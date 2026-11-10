@@ -1,0 +1,142 @@
+package channel
+
+import (
+	"clara-cloud/internal/testutil"
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"clara-cloud/internal/agent"
+	"clara-cloud/internal/blob"
+	"clara-cloud/internal/config"
+	"clara-cloud/internal/db"
+	"github.com/gorilla/websocket"
+)
+
+func TestWeComRoundTripAndDurableOutbox(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
+	defer cancel()
+	output := make(chan string, 1)
+	upgrader := websocket.Upgrader{}
+	fixture := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		socket, err := upgrader.Upgrade(w, r, nil)
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		defer socket.Close()
+		var sub struct {
+			Cmd     string
+			Headers map[string]string
+			Body    map[string]string
+		}
+		if err := socket.ReadJSON(&sub); err != nil {
+			t.Error(err)
+			return
+		}
+		if sub.Cmd != "aibot_subscribe" || sub.Body["bot_id"] != "bot" || sub.Body["secret"] != "secret" {
+			t.Errorf("bad subscription: %v", sub.Cmd)
+			return
+		}
+		if err := socket.WriteJSON(map[string]any{"headers": sub.Headers, "errcode": 0}); err != nil {
+			t.Error(err)
+			return
+		}
+		for range 2 {
+			if err := socket.WriteJSON(map[string]any{"cmd": "aibot_msg_callback", "headers": map[string]string{"req_id": "fixture-1"},
+				"body": map[string]any{"msgid": "unique", "chatid": "test-peer", "chattype": "single", "text": map[string]string{"content": "channel fixture"}}}); err != nil {
+				t.Error(err)
+				return
+			}
+		}
+		for {
+			var message struct {
+				Cmd     string
+				Headers map[string]string
+				Body    struct {
+					ChatID   string `json:"chatid"`
+					Markdown map[string]string
+				}
+			}
+			if err := socket.ReadJSON(&message); err != nil {
+				return
+			}
+			if message.Cmd == "aibot_send_msg" && message.Body.ChatID == "test-peer" {
+				select {
+				case output <- message.Body.Markdown["content"]:
+				default:
+				}
+			}
+			_ = socket.WriteJSON(map[string]any{"headers": message.Headers, "errcode": 0})
+		}
+	}))
+	defer fixture.Close()
+	cfg := config.Env{DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20, SecretsConfigKey: base64.StdEncoding.EncodeToString(make([]byte, 32)),
+		WeComSocketURL: "ws" + strings.TrimPrefix(fixture.URL, "http")}
+	database, err := db.Open(ctx, cfg.DataRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer database.Close()
+	if err := testutil.Account(ctx, database, "test", "channel@test.local"); err != nil {
+		t.Fatal(err)
+	}
+	blobs, err := blob.New(ctx, database, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	agents := agent.New(database, blobs, nil, agent.Demo{}, 2, slog.Default())
+	channels, err := New(agents, cfg, slog.Default())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := channels.Put(ctx, "test", "", "wecom", "test-peer", "bot:secret", true); err != nil {
+		t.Fatal(err)
+	}
+	workers, stop := context.WithCancel(ctx)
+	agentDone, channelDone := make(chan struct{}), make(chan struct{})
+	go func() { defer close(agentDone); agents.Run(workers) }()
+	go func() { defer close(channelDone); channels.Run(workers) }()
+	defer func() { stop(); <-agentDone; <-channelDone }()
+	select {
+	case answer := <-output:
+		if answer != "Clara 演示回复：channel fixture" {
+			t.Fatalf("answer %q", answer)
+		}
+	case <-ctx.Done():
+		t.Fatal("missing WeCom delivery")
+	}
+	for {
+		var status string
+		var count int
+		err := database.For(db.Conversations).QueryRowContext(ctx, "SELECT state,(SELECT count(*) FROM messages WHERE role='channel') FROM channel_outbox LIMIT 1").Scan(&status, &count)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if count != 1 {
+			t.Fatalf("duplicate inbound messages: %d", count)
+		}
+		if status == "delivered" {
+			break
+		}
+		select {
+		case <-ctx.Done():
+			t.Fatal("send acknowledgment not persisted")
+		case <-time.After(20 * time.Millisecond):
+		}
+	}
+	var encrypted []byte
+	if err := database.For(db.Conversations).QueryRowContext(ctx, "SELECT credential FROM channel_bindings LIMIT 1").Scan(&encrypted); err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := json.Marshal(encrypted)
+	if strings.Contains(string(encrypted), "bot:secret") || len(raw) == 0 {
+		t.Fatal("unencrypted channel credentials")
+	}
+}

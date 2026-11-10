@@ -1,0 +1,11 @@
+version: v2
+plugins:
+  - local: [go, tool, protoc-gen-go]
+    out: internal/rpc
+    opt: paths=source_relative
+  - local: [go, tool, protoc-gen-connect-go]
+    out: internal/rpc
+    opt: paths=source_relative
+  - local: ./web/node_modules/.bin/protoc-gen-es
+    out: web/src/rpc
+    opt: target=ts

@@ -1,0 +1,294 @@
+import { useEffect, useRef, useState } from 'react'
+import { ArrowDown, ArrowUp, Download, Plus, Trash2 } from 'lucide-react'
+import { api } from './api'
+import { ChipSelect, Switch } from './form-controls'
+import { AsyncSelect, type LoadOptions } from './dropdown'
+import { CredentialLine, type CredentialDraft } from './credential-line'
+import { defaultEffortLabel, effortOrder } from './reasoning'
+import { DataTable, EditDialog, field, message, PanelStatus, usePanel } from './panels'
+import type { ManagedModel, ModelCandidate, ModelChannel } from './rpc/clara/v1/models_pb'
+
+const protocols=[['responses','Responses'],['completions','Chat Completions']] as const
+const protocolOptions=protocols.map(([value,label])=>({value,label}))
+const modalityOptions=[['text','文本'],['image','图片'],['audio','音频'],['file','文件'],['video','视频']].map(([value,label])=>({value,label}))
+let rowSequence=0
+const rowID=()=>String(++rowSequence)
+const pageSize=30
+function routingOptions(kind:string,id='',excluded:string[]=[]):LoadOptions {
+  return (search,offset,signal)=>api.listRoutingOptions({kind,id,search,offset,limit:pageSize,excluded},{signal})
+}
+
+
+export function Channels() {
+  const panel=usePanel(signal=>api.listModelChannels({}, {signal}))
+  const [edit,setEdit]=useState<ModelChannel|'new'>()
+  const [remove,setRemove]=useState<ModelChannel>()
+  return <>
+    <div className="panel-actions"><button className="primary" onClick={()=>setEdit('new')}>新建模型渠道</button>
+      <button className="chip" onClick={()=>void panel.refresh()}>刷新</button></div>
+    <PanelStatus {...panel} />
+    {panel.data && <DataTable columns={['渠道','上游协议','可用模型','密钥','操作']} rows={panel.data.channels.map(channel=>({id:channel.id,cells:[
+      <span>{channel.name}{!channel.enabled && '（停用）'}<small>{channel.endpoint}</small></span>,
+      channel.protocols.map(p=>protocols.find(([id])=>id===p)?.[1]??p).join('、'),
+      channel.models.join('、'),channel.keys.filter(key=>key.enabled).length,
+      <div className="panel-actions"><button className="chip" onClick={()=>setEdit(channel)}>编辑</button>
+        <button className="chip danger" onClick={()=>setRemove(channel)}>删除</button></div>,
+    ]}))} />}
+    {edit && <ChannelEditor value={edit==='new'?undefined:edit} close={()=>setEdit(undefined)} refresh={panel.refresh} />}
+    {remove && <EditDialog title="删除模型渠道" close={()=>setRemove(undefined)} submit="确认删除" save={async()=>{
+      await api.deleteModelChannel({id:remove.id});await panel.refresh()
+    }}><p>删除 {remove.name}？请先从模型候选列表移除对该渠道的引用。</p></EditDialog>}
+  </>
+}
+
+function ChannelEditor({value,close,refresh}: {value?:ModelChannel;close:()=>void;refresh:()=>Promise<void>}) {
+  const [keys,setKeys]=useState<(CredentialDraft & {row:string; id:string; hasSecret:boolean})[]>(()=>
+    (value?.keys??[]).map(key=>({row:rowID(),id:key.id,name:key.name,enabled:key.enabled,stored:true,hasSecret:key.hasSecret})))
+  const [headers,setHeaders]=useState<(CredentialDraft & {row:string; original:string})[]>(()=>
+    (value?.headers??[]).map(header=>({row:rowID(),name:header.name,original:header.name,stored:true})))
+  const [parameters,setParameters]=useState(!value?.hasParameters)
+  const [selectedProtocols,setProtocols]=useState(value?.protocols??['responses'])
+  const [models,setModels]=useState(value?.models??[])
+  const [catalog,setCatalog]=useState<{id:string;total:number}>()
+  const [catalogError,setCatalogError]=useState('')
+  const [loading,setLoading]=useState(false)
+  const pending=useRef<AbortController>(null)
+  useEffect(()=>()=>pending.current?.abort(),[])
+  function draft(data:FormData) {
+    return {
+      id:value?.id,name:field(data,'name'),endpoint:field(data,'endpoint'),protocols:selectedProtocols,
+      models,enabled:data.has('enabled'),
+      keys:keys.map(key=>({id:key.id,name:key.name.trim(),enabled:!!key.enabled,secret:key.value})),
+      headers:headers.map(header=>({name:header.name.trim(),value:header.value??(header.stored?undefined:'')})),
+      parametersJson:parameters?field(data,'parameters'):undefined,
+    }
+  }
+  async function discover(form:HTMLFormElement|null) {
+    if(!form || loading) return
+    const channel=draft(new FormData(form))
+    if (!channel.endpoint) {setCatalogError('请先填写上游 API 地址');return}
+    const request=new AbortController()
+    pending.current=request
+    setLoading(true)
+    setCatalogError('')
+    try {
+      const result=await api.discoverChannelModels({channel,limit:pageSize},{signal:request.signal})
+      if(request.signal.aborted)return
+      setCatalog({id:result.discoveryId,total:result.total})
+      if(!result.total && !models.length) setCatalogError('上游返回了空模型列表，可手动添加模型 ID。')
+    } catch (reason) {
+      if(!request.signal.aborted)setCatalogError(message(reason))
+    } finally {
+      if(!request.signal.aborted)setLoading(false)
+    }
+  }
+  return <EditDialog className="model-editor" title={value?'编辑模型渠道':'新建模型渠道'} close={close} save={async data=>{
+    if (!selectedProtocols.length) throw new Error('至少选择一种上游协议')
+    if (!models.length) throw new Error('至少选择一个可用上游模型')
+    await api.putModelChannel({channel:draft(data)})
+    await refresh()
+  }}>
+    <section className="config-section">
+      <div className="config-heading"><h3>连接</h3><Switch label="启用渠道" name="enabled" defaultChecked={value?.enabled??true} /></div>
+      <div className="config-grid">
+        <label>渠道名称<input name="name" required maxLength={120} defaultValue={value?.name} /></label>
+        <label>上游 API 地址<input name="endpoint" type="url" required defaultValue={value?.endpoint} placeholder="https://upstream.example/v1"
+          onChange={()=>{pending.current?.abort();setLoading(false);setCatalog(undefined);setCatalogError('')}} /></label>
+      </div>
+      <ChipSelect label="上游协议" options={protocolOptions} value={selectedProtocols} change={setProtocols} />
+    </section>
+    <section className="config-section">
+      <div className="config-heading"><h3>密钥（{keys.length}）</h3>
+        <button type="button" className="icon" title="添加密钥" aria-label="添加密钥"
+          onClick={()=>setKeys(items=>[...items,{id:'',name:'',stored:false,hasSecret:false,enabled:true,row:rowID()}])}><Plus /></button></div>
+      {keys.map(key=><CredentialLine key={key.row} kind="密钥" draft={key}
+        reveal={value && key.hasSecret?async signal=>(await api.revealModelChannelValue({
+          channelId:value.id,field:{case:'keyId',value:key.id},
+        },{signal})).value:undefined}
+        change={next=>setKeys(items=>items.map(item=>item.row===key.row?{...item,...next}:item))}
+        remove={()=>setKeys(items=>items.filter(item=>item.row!==key.row))} />)}
+    </section>
+    <details className="config-section config-advanced" open={headers.length>0 || !!value?.hasParameters || undefined}>
+      <summary>自定义 Header 与参数</summary>
+      <div className="config-heading"><small>自定义 Header 最后应用，可覆盖默认鉴权。</small>
+        <button type="button" className="icon" title="添加 Header" aria-label="添加 Header"
+          onClick={()=>setHeaders(items=>[...items,{original:'',name:'',stored:false,row:rowID()}])}><Plus /></button></div>
+      {headers.map(header=><CredentialLine key={header.row} kind="Header" draft={header} lockedName={header.stored}
+        reveal={value && header.stored?async signal=>(await api.revealModelChannelValue({
+          channelId:value.id,field:{case:'headerName',value:header.original},
+        },{signal})).value:undefined}
+        change={next=>setHeaders(items=>items.map(item=>item.row===header.row?{...item,...next}:item))}
+        remove={()=>setHeaders(items=>items.filter(item=>item.row!==header.row))} />)}
+      {value?.hasParameters && <Switch label="替换已存参数（留空清除）" checked={parameters} onChange={e=>setParameters(e.target.checked)} />}
+      {parameters && <label>自定义 JSON 参数<textarea name="parameters" rows={3} spellCheck={false} placeholder={'{"temperature": 0.7}'} /></label>}
+    </details>
+    <section className="config-section">
+      <div className="config-heading"><div><h3>可用模型</h3><small>拉取后选择要启用的模型，也可手动输入 ID。</small></div>
+        <button type="button" className="chip" disabled={loading} onClick={event=>void discover(event.currentTarget.form)}><Download />{loading?'正在拉取…':'拉取模型'}</button></div>
+      {catalogError && <p className="error" role="alert">{catalogError}</p>}
+      <ChipSelect label="可用上游模型" value={models} change={setModels} placeholder="搜索模型或输入模型 ID" allowCustom
+        total={catalog?.total} sourceKey={JSON.stringify([catalog?.id,models])}
+        load={catalog?routingOptions('discovery',catalog.id,models):undefined} />
+    </section>
+  </EditDialog>
+}
+
+type Candidate = Pick<ModelCandidate,'channelId'|'upstreamModel'|'keyId'|'channelName'|'keyName'>
+
+function ActiveUpstream({model,refresh}: {model:ManagedModel;refresh:()=>Promise<void>}) {
+  const [busy,setBusy]=useState(false)
+  const [error,setError]=useState('')
+  const active=model.candidates[model.active]
+  if(!active) return '—'
+  return <div className="active-upstream">
+    <span>{active.upstreamModel}
+      <small>{[model.activeTarget?.channelName||active.channelName,model.activeTarget?.keyName].filter(Boolean).join(' · ') || '当前上游不可用'}</small>
+    </span>
+    <AsyncSelect compact label={'切换 '+(model.displayName||model.id)+' 的当前上游'} placeholder="切换当前上游"
+      disabled={busy} selected={model.activeTarget} sourceKey={model.id+':'+model.revision} load={routingOptions('targets',model.id)} change={option=>{
+        if(option.candidate===undefined)return
+        setError('')
+        setBusy(true)
+        void api.switchManagedModelUpstream({modelId:model.id,candidate:option.candidate,keyId:option.keyId,revision:model.revision})
+          .then(refresh).catch(reason=>{setError(message(reason));void refresh()}).finally(()=>setBusy(false))
+      }} />
+    {error && <small className="error" role="alert">{error}</small>}
+  </div>
+}
+
+export function Models() {
+  const panel=usePanel(signal=>api.listManagedModels({}, {signal}))
+  const [edit,setEdit]=useState<ManagedModel|'new'>()
+  const [remove,setRemove]=useState<ManagedModel>()
+  return <>
+    <div className="panel-actions"><button className="primary" onClick={()=>setEdit('new')}>新建模型</button>
+      <button className="chip" onClick={()=>void panel.refresh()}>刷新</button></div>
+    <PanelStatus {...panel} />
+    {panel.data && <DataTable columns={['模型','可见性','当前上游','切换方式','价格','操作']} rows={panel.data.models.map(model=>({
+      id:model.id,cells:[
+        <span>{model.displayName||model.id}<small>{model.id}</small></span>,
+        [model.apiEnabled?'API':'',model.internalEnabled?'应用内':''].filter(Boolean).join('、')||'隐藏',
+        <ActiveUpstream model={model} refresh={panel.refresh} />,model.automatic?'故障自动切换':'手动',
+        model.price?<span>{model.price.input} / {model.price.output}<small>每百万输入 / 输出 token{model.price.currency?' · '+model.price.currency:''}</small></span>:'—',
+        <div className="panel-actions"><button className="chip" onClick={()=>setEdit(model)}>编辑</button>
+          <button className="chip danger" onClick={()=>setRemove(model)}>删除</button></div>,
+      ],
+    }))} />}
+    {edit && <ModelEditor value={edit==='new'?undefined:edit} currency={panel.data?.billingCurrency??''} close={()=>setEdit(undefined)} refresh={panel.refresh} />}
+    {remove && <EditDialog title="删除模型" close={()=>setRemove(undefined)} submit="确认删除" save={async()=>{
+      await api.deleteManagedModel({id:remove.id});await panel.refresh()
+    }}><p>删除 {remove.displayName||remove.id}？引用此模型的客户端需要重新选择。</p></EditDialog>}
+  </>
+}
+
+function ModelEditor({value,currency,close,refresh}: {value?:ManagedModel;currency:string;close:()=>void;refresh:()=>Promise<void>}) {
+  const [candidates,setCandidates]=useState(()=>value?.candidates.map(item=>({channelId:item.channelId,upstreamModel:item.upstreamModel,keyId:item.keyId,channelName:item.channelName,keyName:item.keyName,row:rowID()}))??[])
+  const [originalActive]=useState(()=>candidates[value?.active??0])
+  const [priced,setPriced]=useState(!!value?.price)
+  const [modalities,setModalities]=useState(value?.modalities??['text','image'])
+  const [levels,setLevels]=useState(()=>{
+    const saved=value?.reasoningLevels.length?value.reasoningLevels:value?.reasoningEfforts.map(level=>({level,displayName:''}))??[]
+    return saved.map(({level,displayName})=>({level,displayName,row:rowID()}))
+  })
+  const [reasoning,setReasoning]=useState(levels.length>0)
+  const available=effortOrder.filter(level=>!levels.some(row=>row.level===level))
+  function addLevel() {
+    const level=available[0]
+    if(level)setLevels(items=>[...items,{level,displayName:'',row:rowID()}])
+  }
+  function move(index:number,offset:number) {
+    setCandidates(list=>{
+      const next=list.slice()
+      const item=next.splice(index,1)[0]
+      next.splice(index+offset,0,item)
+      return next
+    })
+  }
+  function update(row:string,change:Partial<Candidate>) {
+    setCandidates(list=>list.map(item=>item.row===row?{...item,...change}:item))
+  }
+  return <EditDialog className="model-editor" title={value?'编辑模型':'新建模型'} close={close} save={async data=>{
+    if (!modalities.length) throw new Error('至少选择一种输入模态')
+    if(candidates.some(item=>!item.channelId || !item.upstreamModel)) throw new Error('请为每个候选选择渠道和模型')
+    const active=Math.max(0,candidates.findIndex(item=>item.row===originalActive?.row))
+    const target=candidates[active]
+    const same=target?.channelId===originalActive?.channelId && target?.upstreamModel===originalActive?.upstreamModel && target?.keyId===originalActive?.keyId
+    await api.putManagedModel({model:{
+      id:field(data,'id'),displayName:field(data,'displayName'),apiEnabled:data.has('api'),internalEnabled:data.has('internal'),
+      contextWindow:BigInt(field(data,'context')||'0'),maxOutputTokens:BigInt(field(data,'outputLimit')||'0'),
+      modalities,reasoningLevels:reasoning?levels.map(({level,displayName})=>({level,displayName})):[],
+      automatic:field(data,'mode')==='automatic',active,activeKeyId:same?value?.activeKeyId:target?.keyId,revision:value?.revision??0n,
+      candidates:candidates.map(({channelId,upstreamModel,keyId})=>({channelId,upstreamModel,keyId})),
+      price:priced?{input:field(data,'inputPrice'),cacheRead:field(data,'cachePrice'),output:field(data,'outputPrice')}:undefined,
+    }})
+    await refresh()
+  }}>
+    <section className="config-section">
+      <div className="config-heading"><h3>基本信息</h3></div>
+      <div className="config-grid">
+        <label>模型 API ID<input name="id" defaultValue={value?.id} readOnly={!!value} maxLength={120} required /></label>
+        <label>显示名称<input name="displayName" defaultValue={value?.displayName} maxLength={120} /></label>
+        <label>上下文窗口（token）<input name="context" type="number" min="1" defaultValue={value?.contextWindow?String(value.contextWindow):undefined} /></label>
+        <label>最大输出（可选）<input name="outputLimit" type="number" min="1" defaultValue={value?.maxOutputTokens?String(value.maxOutputTokens):undefined} /></label>
+      </div>
+      <div className="config-grid">
+        <Switch label="对 API 可用" name="api" defaultChecked={value?.apiEnabled??true} />
+        <Switch label="在应用内可用" name="internal" defaultChecked={value?.internalEnabled??true} />
+      </div>
+      <ChipSelect label="输入模态" options={modalityOptions} value={modalities} change={setModalities} />
+    </section>
+    <section className="config-section">
+      <div className="config-heading"><div><h3>推理强度</h3><small>请求使用左侧固定档位。右侧名称显示在 Agent 中，留空使用默认名称。</small></div>
+        <Switch label="启用推理强度" checked={reasoning} onChange={event=>setReasoning(event.target.checked)} /></div>
+      {reasoning && <>
+        {levels.length>0 && <div className="reasoning-mapping mapping-labels"><span>固定档位</span><span>显示名称</span></div>}
+        {levels.map(item=><div className="reasoning-mapping" key={item.row}>
+          <select aria-label="推理档位" value={item.level} onChange={event=>{
+            const level=event.target.value
+            setLevels(items=>items.map(row=>row.row===item.row?{...row,level}:row))
+          }}>{effortOrder.filter(level=>level===item.level||available.includes(level)).map(level=>
+            <option value={level} key={level}>{level}</option>)}</select>
+          <input aria-label={item.level+' 档位显示名称'} value={item.displayName} maxLength={128} placeholder={defaultEffortLabel(item.level)}
+            onChange={event=>setLevels(items=>items.map(row=>row.row===item.row?{...row,displayName:event.target.value}:row))} />
+          <button type="button" className="icon danger" aria-label={'移除 '+item.level+' 档位'}
+            onClick={()=>setLevels(items=>items.filter(row=>row.row!==item.row))}><Trash2 /></button>
+        </div>)}
+        <button type="button" className="chip" disabled={!available.length} onClick={addLevel}><Plus />添加档位</button>
+      </>}
+    </section>
+    <section className="config-section">
+      <div className="config-heading"><h3>候选上游</h3></div>
+      <label>切换方式<select name="mode" defaultValue={value?.automatic?'automatic':'manual'}><option value="manual">手动固定</option><option value="automatic">故障自动切换</option></select></label>
+      <div className="upstream-candidates">
+        {candidates.map((item,index)=><div className="upstream-candidate" key={item.row}>
+            <AsyncSelect label={'渠道 '+(index+1)} placeholder="选择渠道" sourceKey="channels" load={routingOptions('channels')}
+              selected={item.channelId?{value:item.channelId,label:item.channelName||item.channelId}:undefined}
+              change={option=>{
+                if(option.value!==item.channelId)update(item.row,{channelId:option.value,channelName:option.label,upstreamModel:'',keyId:'',keyName:''})
+              }} />
+            <AsyncSelect label={'上游模型 '+(index+1)} placeholder="选择模型" sourceKey={item.channelId} load={routingOptions('models',item.channelId)}
+              disabled={!item.channelId} selected={item.upstreamModel?{value:item.upstreamModel,label:item.upstreamModel}:undefined}
+              change={option=>update(item.row,{upstreamModel:option.value})} />
+            <AsyncSelect label={'密钥 '+(index+1)} placeholder="全部启用密钥" sourceKey={item.channelId} load={routingOptions('keys',item.channelId)}
+              disabled={!item.channelId} selected={{value:item.keyId,label:item.keyName||item.keyId||'全部启用密钥'}}
+              change={option=>update(item.row,{keyId:option.value,keyName:option.label})} />
+            <div className="credential-actions">
+              <button type="button" className="icon" title="上移" aria-label="上移候选" disabled={index===0} onClick={()=>move(index,-1)}><ArrowUp /></button>
+              <button type="button" className="icon" title="下移" aria-label="下移候选" disabled={index===candidates.length-1} onClick={()=>move(index,1)}><ArrowDown /></button>
+              <button type="button" className="icon danger" title="移除" aria-label="移除候选" onClick={()=>setCandidates(list=>list.filter(value=>value.row!==item.row))}><Trash2 /></button>
+            </div>
+          </div>)}
+        <button type="button" className="chip" onClick={()=>setCandidates(items=>[...items,{row:rowID(),channelId:'',channelName:'',upstreamModel:'',keyId:'',keyName:''}])}><Plus />添加候选</button>
+      </div>
+    </section>
+    <section className="config-section">
+      <div className="config-heading"><div><h3>每百万 token 单价</h3>{currency && <small>全局币种 {currency}</small>}</div>
+        <Switch label="配置单价" checked={priced} onChange={event=>setPriced(event.target.checked)} /></div>
+      {priced && <div className="panel-repeat">
+        <label>输入<input name="inputPrice" required inputMode="decimal" defaultValue={value?.price?.input} /></label>
+        <label>缓存读取（可选）<input name="cachePrice" inputMode="decimal" defaultValue={value?.price?.cacheRead} /></label>
+        <label>输出<input name="outputPrice" required inputMode="decimal" defaultValue={value?.price?.output} /></label>
+      </div>}
+    </section>
+  </EditDialog>
+}

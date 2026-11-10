@@ -1,0 +1,510 @@
+package relay
+
+import (
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"slices"
+	"strconv"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"clara-cloud/internal/audit"
+	"clara-cloud/internal/auth"
+	"clara-cloud/internal/config"
+	"clara-cloud/internal/db"
+	"clara-cloud/internal/requestlog"
+	"clara-code/pkg/model"
+	"github.com/coder/websocket"
+	"github.com/coder/websocket/wsjson"
+)
+
+func TestDirectRoutesUseCustomHeadersAndParameters(t *testing.T) {
+	ctx := context.Background()
+	cfg := config.Env{DataRoot: t.TempDir(), BillingCurrency: " cny ", SecretsConfigKey: base64.StdEncoding.EncodeToString(make([]byte, 32))}
+	database, err := db.Open(ctx, cfg.DataRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer database.Close()
+	if _, err := database.ExecContext(ctx, "INSERT INTO accounts(id,email,password_hash,created_at) VALUES('test','relay@test.local','',0)"); err != nil {
+		t.Fatal(err)
+	}
+	authentication := auth.Service{DB: database, Config: cfg}
+	token, _, err := authentication.RotateKey(ctx, audit.Actor{Identity: "test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	service, err := New(database, authentication, cfg, slog.Default())
+	if err != nil {
+		t.Fatal(err)
+	}
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var value map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&value); err != nil {
+			t.Error(err)
+			return
+		}
+		if value["model"] != "target" || r.Header.Get("Authorization") != "Bearer custom" || value["temperature"] != 0.7 || value["vendor_extension"] != "preserved" {
+			t.Errorf("incorrect upstream request: %v %v", value, r.Header.Get("Authorization"))
+		}
+		if r.URL.Path == "/v1/responses" {
+			if got, ok := value["reasoning"].(map[string]any); !ok || got["effort"] != "high" || got["summary"] != "auto" {
+				t.Errorf("Responses reasoning changed: %v", value["reasoning"])
+			}
+			if value["max_output_tokens"] != float64(32) {
+				t.Error("output limit was not capped")
+			}
+			writeResponsesFixture(w, "hello")
+			return
+		}
+		if value["reasoning_effort"] != "none" {
+			t.Errorf("Chat Completions effort changed: %v", value["reasoning_effort"])
+		}
+		if r.URL.Path != "/v1/chat/completions" || value["max_tokens"] != float64(32) {
+			t.Errorf("unexpected chat request: %s %v", r.URL.Path, value)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"id":"chat","model":"target","choices":[],"usage":{"prompt_tokens":2,"completion_tokens":3,"total_tokens":5}}`)
+	}))
+	defer upstream.Close()
+	key, header, params := "upstream-key", "Bearer custom", `{"temperature":0.7,"reasoning":{"effort":"minimal"},"reasoning_effort":"minimal"}`
+	channel, err := service.PutChannel(ctx, audit.Actor{}, Channel{Name: "direct", Endpoint: upstream.URL, Enabled: true,
+		Protocols: []string{"responses", "completions"}, Models: []string{"target"}, Keys: []Key{{Name: "key", Enabled: true, Secret: &key}},
+		Headers: []Header{{Name: "authorization", Value: &header}}, Parameters: &params})
+	if err != nil {
+		t.Fatal(err)
+	}
+	model, err := service.PutModel(ctx, audit.Actor{}, Model{ID: "fixture", APIEnabled: true, MaxOutput: 32, Candidates: []Candidate{{ChannelID: channel.ID, Model: "target"}},
+		Price:           &Price{Currency: "USD", Input: "0.1", Output: "1.00"},
+		ReasoningLevels: []ReasoningLevel{{Level: "high", DisplayName: "高档"}, {Level: "none"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	legacy := `[{"Level":"none","APIValue":""},{"Level":"high","APIValue":"高档"}]`
+	if _, err := service.DB.ExecContext(ctx, "UPDATE managed_models SET config=json_set(config,'$.ReasoningLevels',json(?)) WHERE id=?", legacy, model.ID); err != nil {
+		t.Fatal(err)
+	}
+	saved, err := service.model(ctx, model.ID, false)
+	if err != nil || !slices.Equal(saved.ReasoningLevels, model.ReasoningLevels) {
+		t.Fatalf("legacy reasoning levels: %+v, %v", saved.ReasoningLevels, err)
+	}
+	original := `{ "model":"fixture","stream":true,"max_output_tokens":64,"vendor_extension":"preserved","temperature":0.1,"input":[{"role":"user","content":[{"type":"input_image","image_url":"data:image/png;base64,Y2xhcmE="}]}],"reasoning":{"effort":"high","summary":"auto"},"reasoning_effort":"none"}`
+	for _, path := range []string{"/v1/responses", "/v1/chat/completions"} {
+		req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(original))
+		req.Header.Set("Authorization", "Bearer "+token)
+		out := httptest.NewRecorder()
+		service.ServeHTTP(out, req)
+		if out.Code != 200 || !strings.Contains(out.Body.String(), `"model":"fixture"`) {
+			t.Fatalf("%s: %d %s", path, out.Code, out.Body)
+		}
+		logs, err := service.logs.Snapshot(ctx, requestlog.Filter{}, 0)
+		if err != nil || len(logs.Entries) == 0 {
+			t.Fatalf("snapshot: %+v %v", logs, err)
+		}
+		entry := logs.Entries[0]
+		if entry.Upstream == nil || entry.Upstream.Model != "target" || entry.Upstream.KeyName != "key" || entry.TPS == nil || *entry.TPS <= 0 {
+			t.Fatalf("upstream summary: %+v", entry)
+		}
+		assertRequestBody(t, service.logs, entry.Sequence, "input", "saved", original)
+		assertRequestBody(t, service.logs, entry.Sequence, "output", "saved", out.Body.String())
+	}
+	model.Price = &Price{Currency: "USD", Input: "1", Output: "2"}
+	if _, err := service.PutModel(ctx, audit.Actor{}, model); err != nil {
+		t.Fatal(err)
+	}
+	logs, err := service.logs.Snapshot(ctx, requestlog.Filter{}, 0)
+	if err != nil || len(logs.Entries) != 2 || logs.Tokens != 9 || !strings.Contains(string(logs.Entries[0].Price), `"output":"1.00"`) || !strings.Contains(string(logs.Entries[0].Price), `"currency":"CNY"`) {
+		t.Fatalf("request history %+v: %v", logs, err)
+	}
+	if _, _, err := authentication.RotateKey(ctx, audit.Actor{Identity: "test"}); err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequest(http.MethodGet, "/v1/models", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	out := httptest.NewRecorder()
+	service.ServeHTTP(out, req)
+	if out.Code != 401 {
+		t.Fatal("old API key remained active")
+	}
+	out = httptest.NewRecorder()
+	service.ServeHTTP(out, httptest.NewRequest(http.MethodPost, "/v1/messages", nil))
+	if out.Code != 404 {
+		t.Fatal("removed protocol still accepted")
+	}
+}
+
+func writeResponsesFixture(w http.ResponseWriter, text string) {
+	w.Header().Set("Content-Type", "text/event-stream")
+	resource := `{"id":"resp_up","object":"response","created_at":1,"completed_at":2,"status":"completed","model":"upstream","output":[{"type":"message","id":"msg_up","status":"completed","role":"assistant","content":[{"type":"output_text","text":` + strconv.Quote(text) + `,"annotations":[]}]}],"usage":{"input_tokens":2,"output_tokens":2,"total_tokens":4,"input_tokens_details":{"cached_tokens":0},"output_tokens_details":{"reasoning_tokens":0}}}`
+	for _, event := range []string{
+		`{"type":"response.created","sequence_number":0,"response":` + resource + `}`,
+		`{"type":"response.output_item.added","sequence_number":1,"output_index":0,"item":{"type":"message","id":"msg_up","status":"in_progress","role":"assistant","content":[]}}`,
+		`{"type":"response.output_text.delta","sequence_number":2,"item_id":"msg_up","output_index":0,"content_index":0,"delta":` + strconv.Quote(text) + `}`,
+		`{"type":"response.completed","sequence_number":3,"response":` + resource + `}`,
+	} {
+		_, _ = io.WriteString(w, "data: "+event+"\n\n")
+	}
+}
+
+func TestCoreRelayContinuationAndAgentTransport(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	cfg := config.Env{DataRoot: t.TempDir()}
+	database, err := db.Open(ctx, cfg.DataRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer database.Close()
+	authentication := auth.Service{DB: database, Config: cfg}
+	tokens := make(map[string]string)
+	for _, account := range []string{"one", "two"} {
+		if _, err := database.ExecContext(ctx, "INSERT INTO accounts(id,email,password_hash,created_at) VALUES(?,?,?,0)", account, account+"@test.local", ""); err != nil {
+			t.Fatal(err)
+		}
+		token, _, err := authentication.RotateKey(ctx, audit.Actor{Identity: account})
+		if err != nil {
+			t.Fatal(err)
+		}
+		tokens[account] = token
+	}
+	service, err := New(database, authentication, cfg, slog.Default())
+	if err != nil {
+		t.Fatal(err)
+	}
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var input struct {
+			Stream          bool
+			Model           string
+			Reasoning       struct{ Effort string }
+			ReasoningEffort string `json:"reasoning_effort"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
+			t.Error(err)
+			return
+		}
+		if r.URL.Path == "/v1/chat/completions" {
+			if input.Model != "chat-target" {
+				t.Errorf("completions model %q", input.Model)
+			}
+			if !input.Stream {
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = io.WriteString(w, `{"id":"chat","model":"chat-target","choices":[{"index":0,"message":{"role":"assistant","content":"chat route"},"finish_reason":"stop"}]}`)
+				return
+			}
+			text := input.ReasoningEffort
+			if text == "" {
+				text = "chat route"
+			}
+			w.Header().Set("Content-Type", "text/event-stream")
+			_, _ = io.WriteString(w, `data: {"id":"cmpl","model":"chat-target","choices":[{"index":0,"delta":{"content":`+strconv.Quote(text)+`},"finish_reason":"stop"}]}`+"\n\ndata: [DONE]\n\n")
+			return
+		}
+		if r.URL.Path == "/v1/responses/compact" {
+			w.WriteHeader(404)
+			return
+		}
+		if input.Model != "target" && input.Model != "replacement" {
+			t.Errorf("upstream model %q", input.Model)
+		}
+		text := input.Reasoning.Effort
+		if text == "" {
+			text = "answer"
+		}
+		if input.Model == "replacement" {
+			text = "new route"
+		}
+		if !input.Stream {
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(map[string]any{"id": "native", "status": "completed", "model": input.Model, "output": []any{
+				map[string]any{"type": "message", "role": "assistant", "content": []any{map[string]string{"type": "output_text", "text": text}}},
+			}})
+			return
+		}
+		writeResponsesFixture(w, text)
+	}))
+	defer upstream.Close()
+	responses, err := service.PutChannel(ctx, audit.Actor{}, Channel{Name: "responses", Endpoint: upstream.URL, Enabled: true, Protocols: []string{"responses"}, Models: []string{"target", "replacement"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	both, err := service.PutChannel(ctx, audit.Actor{}, Channel{Name: "both", Endpoint: upstream.URL, Enabled: true, Protocols: []string{"responses", "completions"}, Models: []string{"chat-target"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	chat, err := service.PutChannel(ctx, audit.Actor{}, Channel{Name: "chat", Endpoint: upstream.URL, Enabled: true, Protocols: []string{"completions"}, Models: []string{"chat-target"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	levels := []ReasoningLevel{{Level: "none", DisplayName: "关闭"}, {Level: "low", DisplayName: "低"}, {Level: "high", DisplayName: "中"}, {Level: "max", DisplayName: "高"}}
+	for _, entry := range []Model{
+		{ID: "fixture", APIEnabled: true, InternalEnabled: true, ReasoningLevels: []ReasoningLevel{{Level: "high", DisplayName: "高档"}}, Candidates: []Candidate{{ChannelID: responses.ID, Model: "target"}}},
+		{ID: "named-responses", InternalEnabled: true, ReasoningLevels: levels, Candidates: []Candidate{{ChannelID: responses.ID, Model: "target"}}},
+		{ID: "named-completions", InternalEnabled: true, ReasoningLevels: levels, Candidates: []Candidate{{ChannelID: chat.ID, Model: "chat-target"}}},
+		{ID: "responses-only", APIEnabled: true, Candidates: []Candidate{{ChannelID: responses.ID, Model: "target"}}},
+		{ID: "completions-only", APIEnabled: true, Candidates: []Candidate{{ChannelID: chat.ID, Model: "chat-target"}}},
+		{ID: "dual", APIEnabled: true, Candidates: []Candidate{{ChannelID: both.ID, Model: "chat-target"}}},
+	} {
+		if _, err := service.PutModel(ctx, audit.Actor{}, entry); err != nil {
+			t.Fatal(err)
+		}
+	}
+	send := func(account, path, body string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body)).WithContext(ctx)
+		req.Header.Set("Authorization", "Bearer "+tokens[account])
+		out := httptest.NewRecorder()
+		service.ServeHTTP(out, req)
+		return out
+	}
+	first := send("one", "/v1/responses", `{"model":"fixture","input":"first"}`)
+	var result struct{ ID string }
+	if err := json.Unmarshal(first.Body.Bytes(), &result); err != nil || result.ID == "" || first.Code != 200 {
+		t.Fatalf("initial response %d %s", first.Code, first.Body)
+	}
+	body := `{"model":"fixture","input":"next","previous_response_id":` + strconv.Quote(result.ID) + `}`
+	if out := send("two", "/v1/responses", body); out.Code != 400 {
+		t.Fatalf("cross-account continuation: %d", out.Code)
+	}
+	if out := send("one", "/v1/responses", body); out.Code != 200 {
+		t.Fatalf("same-account continuation: %d %s", out.Code, out.Body)
+	}
+	if out := send("one", "/v1/responses/compact", body); out.Code != 200 || !strings.Contains(out.Body.String(), "response.compaction") {
+		t.Fatalf("compact: %d %s", out.Code, out.Body)
+	}
+	compact := waitRequestLog(t, ctx, service.logs, func(e requestlog.Entry) bool { return e.Alias == "fixture" })
+	var compactAttempts []requestlog.Attempt
+	if err := json.Unmarshal(compact.Attempts, &compactAttempts); err != nil || len(compactAttempts) != 1 ||
+		len(compactAttempts[0].Errors) != 1 || compactAttempts[0].Errors[0].Status != 404 || compact.State != "succeeded" {
+		t.Fatalf("compact fallback: %s %v", compact.Attempts, err)
+	}
+	if out := send("one", "/v1/chat/completions", `{"model":"dual","messages":[{"role":"user","content":"test"}]}`); out.Code != 200 || !strings.Contains(out.Body.String(), "chat route") {
+		t.Fatalf("matching chat route: %d %s", out.Code, out.Body)
+	}
+	if out := send("one", "/v1/chat/completions", `{"model":"responses-only","messages":[{"role":"user","content":"convert"}]}`); out.Code != 200 || !strings.Contains(out.Body.String(), "answer") {
+		t.Fatalf("converted completions: %d %s", out.Code, out.Body)
+	}
+	if out := send("one", "/v1/responses", `{"model":"completions-only","input":"convert"}`); out.Code != 200 || !strings.Contains(out.Body.String(), "chat route") {
+		t.Fatalf("converted responses: %d %s", out.Code, out.Body)
+	}
+	if out := send("one", "/v1/responses", `{"model":"unknown","input":"test"}`); out.Code != http.StatusNotFound {
+		t.Fatalf("unknown alias: %d %s", out.Code, out.Body)
+	}
+	server := httptest.NewServer(service)
+	defer server.Close()
+	ws, _, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(server.URL, "http")+"/v1/responses", &websocket.DialOptions{HTTPHeader: http.Header{"Authorization": {"Bearer " + tokens["one"]}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ws.CloseNow()
+	rawSocket := `{ "type":"response.create", "model":"fixture", "input":"socket", "store":false, "reasoning":{"effort":"high"} }`
+	if err := ws.Write(ctx, websocket.MessageText, []byte(rawSocket)); err != nil {
+		t.Fatal(err)
+	}
+	var socketOutput strings.Builder
+	for {
+		_, frame, err := ws.Read(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		socketOutput.Write(frame)
+		socketOutput.WriteByte('\n')
+		var event struct{ Type string }
+		if err := json.Unmarshal(frame, &event); err != nil {
+			t.Fatal(err)
+		}
+		if event.Type == "response.completed" {
+			break
+		}
+		if event.Type == "response.failed" || event.Type == "error" {
+			t.Fatalf("WebSocket event %q", event.Type)
+		}
+	}
+	if !strings.Contains(socketOutput.String(), `"delta":"high"`) {
+		t.Fatalf("WebSocket effort changed: %s", socketOutput.String())
+	}
+	socketEntry := waitRequestLog(t, ctx, service.logs, func(e requestlog.Entry) bool { return e.Protocol == "responses.websocket" })
+	assertRequestBody(t, service.logs, socketEntry.Sequence, "input", "saved", rawSocket)
+	assertRequestBody(t, service.logs, socketEntry.Sequence, "output", "saved", socketOutput.String())
+	for _, alias := range []string{"named-responses", "named-completions"} {
+		agent, err := service.AgentModel(ctx, "one", alias, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, level := range levels {
+			stream, err := agent.Stream(ctx, model.Call{Prompt: []model.Message{model.NewUserMessage("internal")},
+				ProviderOptions: model.ProviderOptions{ReasoningEffort: model.ReasoningEffortOption(model.ReasoningEffort(level.Level))}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var text strings.Builder
+			for part := range stream {
+				if part.Type == model.StreamPartTypeTextDelta {
+					text.WriteString(part.Delta)
+				}
+			}
+			if text.String() != level.Level {
+				t.Fatalf("%s level %s: upstream received %q", alias, level.Level, text.String())
+			}
+		}
+	}
+	route, err := service.model(ctx, "fixture", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	route.Candidates[0].Model = "replacement"
+	if _, err := service.PutModel(ctx, audit.Actor{}, route); err != nil {
+		t.Fatal(err)
+	}
+	if out := send("one", "/v1/responses", `{"model":"fixture","input":"updated"}`); out.Code != 200 || !strings.Contains(out.Body.String(), "new route") {
+		t.Fatalf("updated route: %d %s", out.Code, out.Body)
+	}
+	if err := wsjson.Write(ctx, ws, map[string]any{"type": "response.create", "model": "fixture", "input": "existing stream"}); err != nil {
+		t.Fatal(err)
+	}
+	for {
+		var event struct {
+			Type     string
+			Response json.RawMessage
+		}
+		if err := wsjson.Read(ctx, ws, &event); err != nil {
+			t.Fatal(err)
+		}
+		if event.Type == "response.completed" {
+			if !strings.Contains(string(event.Response), "new route") {
+				t.Fatalf("existing WebSocket did not pick up the new route: %s", event.Response)
+			}
+			break
+		}
+		if event.Type == "response.failed" || event.Type == "error" {
+			t.Fatalf("WebSocket event %q", event.Type)
+		}
+	}
+}
+
+func TestStickyFailoverReplaysContinuationAndDoesNotReplayPartialStreams(t *testing.T) {
+	ctx := context.Background()
+	cfg := config.Env{DataRoot: t.TempDir()}
+	root, err := db.Open(ctx, cfg.DataRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	if _, err := root.ExecContext(ctx, "INSERT INTO accounts(id,email,password_hash,created_at) VALUES('account','fixture@example.test','',0)"); err != nil {
+		t.Fatal(err)
+	}
+	authenticator := auth.Service{DB: root}
+	token, _, err := authenticator.RotateKey(ctx, audit.Actor{Identity: "account"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	service, err := New(root, authenticator, cfg, slog.Default())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var firstHits, secondHits atomic.Int32
+	first := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		firstHits.Add(1)
+		var body struct {
+			Input    string
+			Previous string `json:"previous_response_id"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		switch body.Input {
+		case "partial":
+			w.Header().Set("Content-Type", "text/event-stream")
+			_, _ = io.WriteString(w, "data: {\"type\":\"response.output_text.delta\",\"delta\":\"partial\"}\n\n")
+			w.(http.Flusher).Flush()
+		case "replay":
+			if body.Previous != "first-id" {
+				t.Errorf("missing native continuation: %+v", body)
+			}
+			w.WriteHeader(429)
+		case "invalid":
+			w.WriteHeader(400)
+		default:
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = io.WriteString(w, `{"id":"first-id","status":"completed","output":[{"id":"old-item","type":"message","role":"assistant","content":[{"type":"output_text","text":"old answer"}]}]}`)
+		}
+	}))
+	defer first.Close()
+	second := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		secondHits.Add(1)
+		raw, _ := io.ReadAll(r.Body)
+		if strings.Contains(string(raw), "replay") && (!strings.Contains(string(raw), "old answer") || strings.Contains(string(raw), "previous_response_id") || strings.Contains(string(raw), "old-item")) {
+			t.Errorf("replayed body is not portable: %s", raw)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"id":"backup-id","status":"completed","output":[{"type":"message","role":"assistant","content":[{"type":"output_text","text":"backup answer"}]}]}`)
+	}))
+	defer second.Close()
+	var candidates []Candidate
+	for _, address := range []string{first.URL, second.URL} {
+		channel, err := service.PutChannel(ctx, audit.Actor{}, Channel{Name: "fixture", Endpoint: address, Enabled: true, Protocols: []string{"responses"}, Models: []string{"upstream"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		candidates = append(candidates, Candidate{ChannelID: channel.ID, Model: "upstream"})
+	}
+	value, err := service.PutModel(ctx, audit.Actor{}, Model{ID: "fixture", APIEnabled: true, Candidates: candidates, Automatic: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	send := func(body string) *httptest.ResponseRecorder {
+		request := httptest.NewRequest(http.MethodPost, "/v1/responses", strings.NewReader(body))
+		request.Header.Set("Authorization", "Bearer "+token)
+		out := httptest.NewRecorder()
+		service.ServeHTTP(out, request)
+		return out
+	}
+	if out := send(`{"model":"fixture","input":"seed"}`); out.Code != 200 {
+		t.Fatalf("seed: %d %s", out.Code, out.Body)
+	}
+	if out := send(`{"model":"fixture","input":"replay","previous_response_id":"first-id"}`); out.Code != 200 || !strings.Contains(out.Body.String(), "backup answer") {
+		t.Fatalf("replay: %d %s", out.Code, out.Body)
+	}
+	if out := send(`{"model":"fixture","input":"sticky"}`); out.Code != 200 || firstHits.Load() != 2 || secondHits.Load() != 2 {
+		t.Fatalf("sticky: %d hits: %d %d", out.Code, firstHits.Load(), secondHits.Load())
+	}
+	value, err = service.model(ctx, value.ID, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	value.Active = 0
+	if _, err = service.PutModel(ctx, audit.Actor{}, value); err != nil {
+		t.Fatal(err)
+	}
+	if out := send(`{"model":"fixture","input":"invalid"}`); out.Code != 400 || secondHits.Load() != 2 {
+		t.Fatalf("invalid request was retried: %d %s", out.Code, out.Body)
+	}
+	out := send(`{"model":"fixture","input":"partial","stream":true}`)
+	if out.Code != 200 || !strings.Contains(out.Body.String(), "upstream_error") || secondHits.Load() != 2 {
+		t.Fatalf("partial stream: %d %s", out.Code, out.Body)
+	}
+	partial := waitRequestLog(t, ctx, service.logs, func(e requestlog.Entry) bool { return e.State == "failed" && e.Status == 502 })
+	var failures []requestlog.Attempt
+	if err := json.Unmarshal(partial.Attempts, &failures); err != nil || len(failures) != 1 ||
+		len(failures[0].Errors) != 1 || failures[0].Errors[0].Code != "upstream_stream_interrupted" || partial.TPS != nil {
+		t.Fatalf("stream interruption was not recorded: %s %v", partial.Attempts, err)
+	}
+	assertRequestBody(t, service.logs, partial.Sequence, "output", "saved", out.Body.String())
+	if out := send(`{"model":"fixture","input":"after partial"}`); out.Code != 200 || secondHits.Load() != 3 {
+		t.Fatalf("partial failure did not switch future requests: %d %s", out.Code, out.Body)
+	}
+	value, err = service.model(ctx, value.ID, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	value.Active, value.Automatic = 0, false
+	if _, err = service.PutModel(ctx, audit.Actor{}, value); err != nil {
+		t.Fatal(err)
+	}
+	if out := send(`{"model":"fixture","input":"replay","previous_response_id":"first-id"}`); out.Code != 429 || secondHits.Load() != 3 {
+		t.Fatalf("manual selection retried: %d %s", out.Code, out.Body)
+	}
+}

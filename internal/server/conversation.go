@@ -1,0 +1,135 @@
+package server
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+
+	"clara-cloud/internal/agent"
+	v1 "clara-cloud/internal/rpc/clara/v1"
+	"connectrpc.com/connect"
+)
+
+func (s *Server) BranchConversation(ctx context.Context, req *connect.Request[v1.BranchConversationRequest]) (*connect.Response[v1.BranchConversationResponse], error) {
+	account, err := s.account(ctx, req.Header())
+	if err != nil {
+		return nil, err
+	}
+	item, err := s.Agents.Branch(ctx, account.ID, req.Msg.Id, req.Msg.Title, req.Msg.MessageId)
+	return response(&v1.BranchConversationResponse{Conversation: asConversation(item)}, s.rpcError(ctx, err))
+}
+
+func (s *Server) CompressConversation(ctx context.Context, req *connect.Request[v1.CompressConversationRequest]) (*connect.Response[v1.CompressConversationResponse], error) {
+	account, err := s.account(ctx, req.Header())
+	if err != nil {
+		return nil, err
+	}
+	err = s.Agents.Compress(ctx, account.ID, req.Msg.Id)
+	return response(&v1.CompressConversationResponse{}, s.rpcError(ctx, err))
+}
+
+func (s *Server) SetPlanMode(ctx context.Context, req *connect.Request[v1.SetPlanModeRequest]) (*connect.Response[v1.SetPlanModeResponse], error) {
+	account, err := s.account(ctx, req.Header())
+	if err != nil {
+		return nil, err
+	}
+	err = s.Agents.SetPlanMode(ctx, account.ID, req.Msg.Id, req.Msg.Enabled)
+	return response(&v1.SetPlanModeResponse{}, s.rpcError(ctx, err))
+}
+
+func (s *Server) ApprovePlan(ctx context.Context, req *connect.Request[v1.ApprovePlanRequest]) (*connect.Response[v1.ApprovePlanResponse], error) {
+	account, err := s.account(ctx, req.Header())
+	if err != nil {
+		return nil, err
+	}
+	msg := req.Msg
+	turn, err := s.Agents.ApprovePlan(ctx, account.ID, msg.Id, msg.MessageId, asModelSelection(msg.ModelSelection))
+	return response(&v1.ApprovePlanResponse{TurnId: turn}, s.rpcError(ctx, err))
+}
+
+func (s *Server) SetMessageFeedback(ctx context.Context, req *connect.Request[v1.SetMessageFeedbackRequest]) (*connect.Response[v1.SetMessageFeedbackResponse], error) {
+	account, err := s.account(ctx, req.Header())
+	if err != nil {
+		return nil, err
+	}
+	msg := req.Msg
+	err = s.Agents.SetMessageFeedback(ctx, account.ID, msg.Id, msg.MessageId, msg.Disliked)
+	return response(&v1.SetMessageFeedbackResponse{}, s.rpcError(ctx, err))
+}
+
+func (s *Server) GetToolCallDetails(ctx context.Context, req *connect.Request[v1.GetToolCallDetailsRequest]) (*connect.Response[v1.GetToolCallDetailsResponse], error) {
+	account, err := s.account(ctx, req.Header())
+	if err != nil {
+		return nil, err
+	}
+	input, output, err := s.Agents.ToolCallDetails(ctx, account.ID, req.Msg.Id, req.Msg.CallSequence)
+	return response(&v1.GetToolCallDetailsResponse{
+		Input: input.Detail, Output: output.Detail, Status: output.Status,
+		InputTruncated: input.Clipped, OutputTruncated: output.Clipped,
+	}, s.rpcError(ctx, err))
+}
+
+func asGoal(value agent.Goal) *v1.Goal {
+	return &v1.Goal{Id: value.ID, Objective: value.Objective, State: value.State, Summary: value.Summary, TurnBudget: value.TurnBudget,
+		TurnsUsed: value.TurnsUsed, TokenBudget: value.TokenBudget, TokensUsed: value.TokensUsed}
+}
+
+func (s *Server) GetGoal(ctx context.Context, req *connect.Request[v1.GetGoalRequest]) (*connect.Response[v1.GetGoalResponse], error) {
+	account, err := s.account(ctx, req.Header())
+	if err != nil {
+		return nil, err
+	}
+	value, err := s.Agents.Goal(ctx, account.ID, req.Msg.Id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return connect.NewResponse(&v1.GetGoalResponse{}), nil
+	}
+	return response(&v1.GetGoalResponse{Goal: asGoal(value)}, s.rpcError(ctx, err))
+}
+
+func (s *Server) SetGoal(ctx context.Context, req *connect.Request[v1.SetGoalRequest]) (*connect.Response[v1.SetGoalResponse], error) {
+	account, err := s.account(ctx, req.Header())
+	if err != nil {
+		return nil, err
+	}
+	msg := req.Msg
+	value, err := s.Agents.SetGoal(ctx, account.ID, msg.Id, msg.Action, msg.Objective, msg.TurnBudget, msg.TokenBudget)
+	return response(&v1.SetGoalResponse{Goal: asGoal(value)}, s.rpcError(ctx, err))
+}
+
+func (s *Server) ConfirmInterruptedTurn(ctx context.Context, req *connect.Request[v1.ConfirmInterruptedTurnRequest]) (*connect.Response[v1.ConfirmInterruptedTurnResponse], error) {
+	account, err := s.account(ctx, req.Header())
+	if err != nil {
+		return nil, err
+	}
+	err = s.Agents.ConfirmInterrupted(ctx, account.ID, req.Msg.Id, req.Msg.TurnId)
+	return response(&v1.ConfirmInterruptedTurnResponse{}, s.rpcError(ctx, err))
+}
+
+func (s *Server) RetryChannelDelivery(ctx context.Context, req *connect.Request[v1.RetryChannelDeliveryRequest]) (*connect.Response[v1.RetryChannelDeliveryResponse], error) {
+	account, err := s.account(ctx, req.Header())
+	if err != nil {
+		return nil, err
+	}
+	err = s.Channels.Retry(ctx, account.ID, req.Msg.Id, req.Msg.TurnId)
+	return response(&v1.RetryChannelDeliveryResponse{}, s.rpcError(ctx, err))
+}
+
+func (s *Server) SetConversationPresentation(ctx context.Context, req *connect.Request[v1.SetConversationPresentationRequest]) (*connect.Response[v1.SetConversationPresentationResponse], error) {
+	account, err := s.account(ctx, req.Header())
+	if err != nil {
+		return nil, err
+	}
+	msg := req.Msg
+	item, err := s.Agents.SetPresentation(ctx, account.ID, msg.Id, agent.Presentation{Title: msg.Title, Color: msg.Color, Pinned: msg.Pinned, ModelAlias: msg.ModelAlias, Effort: msg.ReasoningEffort})
+	return response(&v1.SetConversationPresentationResponse{Conversation: asConversation(item)}, s.rpcError(ctx, err))
+}
+
+func (s *Server) ControlClara(ctx context.Context, req *connect.Request[v1.ControlClaraRequest]) (*connect.Response[v1.ControlClaraResponse], error) {
+	account, err := s.account(ctx, req.Header())
+	if err != nil {
+		return nil, err
+	}
+	action := map[v1.ClaraAction]string{v1.ClaraAction_CLARA_ACTION_PAUSE: "pause", v1.ClaraAction_CLARA_ACTION_RESTART: "restart", v1.ClaraAction_CLARA_ACTION_RESET: "reset"}[req.Msg.Action]
+	item, err := s.Agents.ControlClara(ctx, account.ID, req.Msg.Id, action)
+	return response(&v1.ControlClaraResponse{Conversation: asConversation(item)}, s.rpcError(ctx, err))
+}

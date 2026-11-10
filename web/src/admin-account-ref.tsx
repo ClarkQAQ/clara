@@ -1,0 +1,39 @@
+import { Code, ConnectError } from '@connectrpc/connect'
+import { api } from './api'
+import { dateLabel, PanelStatus, usePanel } from './panels'
+import type { AccountReference } from './rpc/clara/v1/observability_pb'
+import { Dialog } from './workspace'
+
+export function AccountLink({account, fallback='—', open}: {
+  account?:AccountReference;fallback?:string;open:(account:AccountReference)=>void
+}) {
+  if (!account) return <>{fallback}</>
+  return <button className="entity-reference" type="button" onClick={()=>open(account)}>{account.label}</button>
+}
+
+export function AccountInfo({account,close}: {account:AccountReference;close:()=>void}) {
+  const panel=usePanel(async signal=>{
+    if (account.deleted) return null
+    try {
+      return (await api.getAdminAccount({id:account.id},{signal})).account ?? null
+    } catch (reason) {
+      if (ConnectError.from(reason).code===Code.NotFound) return null
+      throw reason
+    }
+  },account.id)
+  const current=panel.data
+  return <Dialog title="账号信息" close={close}>
+    <PanelStatus {...panel} />
+    <dl className="log-fields">
+      <dt>显示名称</dt><dd>{current?.displayName||current?.email||account.label}</dd>
+      <dt>账号 ID</dt><dd>{account.id}</dd>
+      {current && <>
+        <dt>邮箱</dt><dd>{current.email}</dd>
+        <dt>角色</dt><dd>{current.admin?'管理员':'普通账号'}</dd>
+        <dt>状态</dt><dd>{current.disabled?'已停用':'已启用'}</dd>
+        <dt>创建时间</dt><dd>{dateLabel(current.createdAt)}</dd>
+      </>}
+      {current===null && <><dt>状态</dt><dd>已删除账号</dd></>}
+    </dl>
+  </Dialog>
+}

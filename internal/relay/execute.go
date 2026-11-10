@@ -1,0 +1,714 @@
+package relay
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"io"
+	"net"
+	"net/http"
+	"slices"
+	"strings"
+	"time"
+
+	"clara-cloud/internal/requestlog"
+	corerelay "clara-code/pkg/model/relay"
+)
+
+type destination struct {
+	candidate            Candidate
+	channelName, keyName string
+	upstream             corerelay.Upstream
+	params               map[string]json.RawMessage
+}
+
+func (d destination) binding() [32]byte {
+	raw, _ := json.Marshal([]any{d.candidate, d.upstream.BaseURL, d.upstream.APIKey, d.upstream.Headers, d.params})
+	return sha256.Sum256(raw)
+}
+
+func (s *Service) destination(ctx context.Context, candidate Candidate, family string) (destination, error) {
+	out := destination{candidate: candidate}
+	if candidate.ChannelID == "" {
+		protocol := s.Config.ModelProtocol
+		if protocol == "" {
+			protocol = "responses"
+		}
+		if protocol != "responses" && protocol != "completions" {
+			return out, ErrRoute
+		}
+		out.upstream = corerelay.Upstream{BaseURL: baseURL(s.Config.ModelEndpoint), APIKey: s.Config.ModelAPIKey, Protocol: corerelay.Protocol(protocol), Model: candidate.Model}
+		return out, nil
+	}
+	channel, secrets, err := s.channel(ctx, s.DB, candidate.ChannelID)
+	if err != nil {
+		return out, err
+	}
+	out.channelName, out.keyName = channel.Name, KeyName(channel, candidate.KeyID)
+	if !channel.Enabled {
+		return out, ErrRoute
+	}
+	protocol := channel.Protocols[0]
+	if slices.Contains(channel.Protocols, family) {
+		protocol = family
+	}
+	keys := enabledKeys(channel, candidate.KeyID)
+	if len(keys) == 0 || (candidate.KeyID == "" && len(channel.Keys) > 0) {
+		return out, ErrUpstreamUnavailable
+	}
+	key, headers := secrets.Keys[candidate.KeyID], upstreamHeaders(secrets)
+	out.upstream = corerelay.Upstream{BaseURL: baseURL(channel.Endpoint), Protocol: corerelay.Protocol(protocol), Model: candidate.Model, APIKey: key, Headers: headers}
+	out.params = secrets.Parameters
+	return out, nil
+}
+
+func upstreamCredentials(channel Channel, secrets credentials) (string, http.Header) {
+	var credential string
+	for _, key := range channel.Keys {
+		if key.Enabled {
+			credential = secrets.Keys[key.ID]
+			break
+		}
+	}
+	return credential, upstreamHeaders(secrets)
+}
+
+func upstreamHeaders(secrets credentials) http.Header {
+	headers := make(http.Header, len(secrets.Headers))
+	for key, value := range secrets.Headers {
+		headers.Set(key, value)
+	}
+	return headers
+}
+
+func applyHeaders(request *http.Request, headers http.Header) {
+	for key, values := range headers {
+		if key == "Host" {
+			request.Host = values[0]
+			continue
+		}
+		request.Header[key] = slices.Clone(values)
+	}
+}
+
+func writeError(w http.ResponseWriter, status int, code, message string) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(map[string]any{"error": map[string]string{"type": "gateway_error", "code": code, "message": message}})
+}
+
+func newRequest(r *http.Request, raw []byte) *http.Request {
+	r = r.Clone(r.Context())
+	r.Body = io.NopCloser(bytes.NewReader(raw))
+	r.ContentLength = int64(len(raw))
+	return r
+}
+
+func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string, internal bool, socket *continuationStore) {
+	ctx := r.Context()
+	startedAt := time.Now().UnixMilli()
+	defer r.Body.Close()
+	raw, readErr := io.ReadAll(http.MaxBytesReader(w, r.Body, 8<<20))
+	var err error
+	var payload map[string]json.RawMessage
+	var alias string
+	valid := readErr == nil && json.Unmarshal(raw, &payload) == nil && json.Unmarshal(payload["model"], &alias) == nil && modelID.MatchString(alias)
+	family := "responses"
+	if r.URL.Path == "/v1/chat/completions" {
+		family = "completions"
+	}
+	protocol := family
+	if internal {
+		protocol = "agent"
+	}
+	if socket != nil {
+		protocol = "responses.websocket"
+	}
+	var value Model
+	var price json.RawMessage
+	if valid {
+		value, err = s.model(ctx, alias, internal)
+		if value.Price != nil {
+			current := *value.Price
+			current.Currency = s.Config.BillingCurrency
+			price, _ = json.Marshal(current)
+		}
+	}
+	recordAlias := alias
+	if !valid {
+		recordAlias = ""
+	}
+	accountName := ""
+	if identity, lookupErr := s.Auth.DB.Q.AccountByID(ctx, account); lookupErr == nil {
+		accountName = identity.DisplayName
+		if accountName == "" {
+			accountName = identity.Email
+		}
+	}
+	input := requestlog.Body{Data: raw, Format: r.Header.Get("Content-Type"), State: "saved"}
+	if input.Format == "" {
+		input.Format = "application/json"
+	}
+	if readErr != nil {
+		input.State = "incomplete"
+		var tooLarge *http.MaxBytesError
+		if errors.As(readErr, &tooLarge) {
+			input.State = "too_large"
+		}
+	}
+	socketOut, _ := w.(*socketWriter)
+	if socketOut != nil {
+		input = requestlog.Body{Data: socketOut.input, Format: "application/json", State: "saved"}
+	}
+	logID, capturing, logErr := s.logs.StartObserved(ctx, requestlog.Entry{
+		Account: account, AccountName: accountName, Alias: recordAlias, Protocol: protocol, InboundProtocol: family,
+		Started: startedAt, PriceVersion: value.PriceVersion, Price: price,
+	}, input, s.BodyLimit())
+	if logErr != nil {
+		s.Log.Warn("failed to start request log")
+	}
+	var captured *requestlog.Capture
+	if capturing {
+		captured = requestlog.NewCapture(true, s.BodyLimit())
+		if socketOut != nil {
+			socketOut.capture = captured
+		} else {
+			w = captureWriter{w, captured}
+		}
+	}
+	var streaming bool
+	_ = json.Unmarshal(payload["stream"], &streaming)
+	var speed *speedWindow
+	markChunk := func(now time.Time) {
+		if logID == 0 {
+			return
+		}
+		if speed == nil {
+			speed = &speedWindow{}
+			s.requestSpeeds.Store(logID, speed)
+		}
+		speed.add(now)
+	}
+	if streaming && logID != 0 {
+		speed = &speedWindow{}
+		s.requestSpeeds.Store(logID, speed)
+	}
+	status, state := 500, "failed"
+	var attempts []requestlog.Attempt
+	var usage *requestlog.Usage
+	var successful *requestlog.Upstream
+	var tps *float64
+	defer func() {
+		if socketOut != nil && socketOut.err == nil {
+			socketOut.err = socketOut.finish()
+		}
+		if logID == 0 {
+			return
+		}
+		defer s.requestSpeeds.Delete(logID)
+		if ctx.Err() != nil || (socketOut != nil && socketOut.err != nil) {
+			state, successful, tps = "canceled", nil, nil
+		}
+		var output *requestlog.Body
+		if captured != nil {
+			format := w.Header().Get("Content-Type")
+			if socketOut != nil {
+				format = "application/x-ndjson"
+			}
+			body := captured.Body(format)
+			output = &body
+		}
+		done, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+		if err := s.logs.FinishObserved(done, logID, state, status, attempts, usage, successful, tps, output); err != nil {
+			s.Log.Warn("failed to finish request log")
+		}
+	}()
+	persistAttempts := func(values []requestlog.Attempt) {
+		if logID != 0 && ctx.Err() == nil {
+			if err := s.logs.RecordAttempts(ctx, logID, values); err != nil {
+				s.Log.Warn("failed to record request attempt")
+			}
+		}
+	}
+	fail := func(code int, key, message string) {
+		status = code
+		if len(attempts) == 0 || attempts[len(attempts)-1].Status != code {
+			attempts = append(attempts, requestlog.Attempt{Status: code, Result: "failed", Errors: []requestlog.AttemptError{{At: time.Now().UnixMilli(), Status: code, Code: key, Message: message}}})
+		}
+		writeError(w, code, key, message)
+	}
+	if !valid {
+		fail(400, "invalid_request", "需要有效的 model 和 JSON 请求正文")
+		return
+	}
+	if errors.Is(err, sql.ErrNoRows) || errors.Is(err, ErrModel) {
+		fail(404, "model_not_found", "模型不可用")
+		return
+	}
+	if err != nil {
+		fail(503, "catalog_error", "无法读取模型路由")
+		return
+	}
+	if len(value.Candidates) == 0 {
+		fail(503, "upstream_unavailable", "模型未配置上游")
+		return
+	}
+	var prevID string
+	var previous continuation
+	if family == "responses" && len(payload["previous_response_id"]) > 0 && string(payload["previous_response_id"]) != "null" {
+		if json.Unmarshal(payload["previous_response_id"], &prevID) != nil || prevID == "" {
+			fail(400, "invalid_request", "previous_response_id 无效")
+			return
+		}
+		var ok bool
+		key := chainKey{account, alias, prevID}
+		if socket != nil {
+			previous, ok = socket.get(key)
+		}
+		if !ok {
+			previous, ok = s.chains.get(key)
+		}
+		if !ok {
+			fail(400, "previous_response_not_found", "续接上下文不可用，请重新发送完整上下文")
+			return
+		}
+	}
+	order, err := s.targets(ctx, value)
+	if err != nil {
+		fail(503, "catalog_error", "无法读取模型路由")
+		return
+	}
+	expectedRevision := value.Revision
+	advance := func(position int) {
+		if len(order) < 2 {
+			return
+		}
+		next := order[(position+1)%len(order)]
+		updated, err := s.DB.ExecContext(ctx, selectTargetSQL, next.index, next.KeyID, alias, expectedRevision)
+		if err != nil {
+			s.Log.Warn("failed to update model candidate")
+			return
+		}
+		if count, _ := updated.RowsAffected(); count != 0 {
+			expectedRevision++
+		}
+	}
+	for position, target := range order {
+		candidate := target.Candidate
+		started := time.Now()
+		dest, err := s.destination(ctx, candidate, family)
+		last := position == len(order)-1
+		attempt := requestlog.Attempt{Channel: candidate.ChannelID, ChannelName: dest.channelName, Model: candidate.Model, KeyID: candidate.KeyID, KeyName: dest.keyName, Protocol: string(dest.upstream.Protocol)}
+		recordError := func(code int, kind, message string) {
+			at := time.Now()
+			attempt.Errors = append(attempt.Errors, requestlog.AttemptError{At: at.UnixMilli(), DurationMs: at.Sub(started).Milliseconds(), Status: code, Code: kind, Message: boundedError(message)})
+			preview := attempt
+			preview.Status, preview.Result, preview.DurationMs = code, "failed", at.Sub(started).Milliseconds()
+			persistAttempts(append(attempts, preview))
+		}
+		if err != nil {
+			recordError(503, "upstream_unavailable", "渠道或密钥不可用")
+			attempt.Result, attempt.Status, attempt.DurationMs = "unavailable", 503, time.Since(started).Milliseconds()
+			attempts = append(attempts, attempt)
+			advance(position)
+			if !last {
+				continue
+			}
+			fail(503, "upstream_unavailable", "模型上游不可用")
+			return
+		}
+		native := string(dest.upstream.Protocol) == family
+		binding := dest.binding()
+		body := clonePayload(payload)
+		if prevID != "" && (!native || binding != previous.binding || !previous.native) {
+			if !previous.replayable || !replay(body, previous) {
+				recordError(400, "previous_response_not_found", "备用上游无法续接")
+				attempt.Status, attempt.Result, attempt.DurationMs = 400, "failed", time.Since(started).Milliseconds()
+				attempts = append(attempts, attempt)
+				fail(400, "previous_response_not_found", "备用上游无法续接，请重新发送完整上下文")
+				return
+			}
+		}
+		tap := newAttemptWriter(w, alias)
+		var firstChunk time.Time
+		tap.chunk = func() {
+			now := time.Now()
+			if firstChunk.IsZero() {
+				firstChunk = now
+			}
+			markChunk(now)
+		}
+		tap.reportError = recordError
+		result := s.try(r, body, previous, value, dest, native, tap)
+		if socketOut != nil && result.state == "succeeded" && !tap.stream() {
+			recordError(502, "invalid_stream", "上游未返回 Responses 事件流")
+			result = attemptResult{502, "failed", true}
+		}
+		finished := time.Now()
+		status = result.status
+		usage = tap.usage
+		attempt.DurationMs = finished.Sub(started).Milliseconds()
+		attempt.Status, attempt.Result = status, result.state
+		if result.state == "failed" && len(attempt.Errors) == 0 {
+			recordError(status, "upstream_error", "模型请求失败")
+		}
+		attempts = append(attempts, attempt)
+		if result.state == "succeeded" {
+			successful = &requestlog.Upstream{Channel: candidate.ChannelID, ChannelName: dest.channelName, KeyID: candidate.KeyID, KeyName: dest.keyName, Model: candidate.Model, Protocol: attempt.Protocol}
+			if tap.stream() {
+				tps = outputRate(usage, firstChunk, finished)
+			} else {
+				tps = outputRate(usage, started, finished)
+			}
+		}
+		if result.retry && ctx.Err() == nil {
+			advance(position)
+			if !tap.committed && !last {
+				continue
+			}
+		}
+		state = result.state
+		if state == "canceled" {
+			return
+		}
+		if result.retry && tap.committed && !tap.failed && tap.stream() {
+			tap.emitFailure(family)
+		}
+		if !tap.committed && (result.retry || (result.status >= 400 && result.status != tap.status)) {
+			message := "上游拒绝了模型请求"
+			if result.retry {
+				message = "模型上游不可用"
+			}
+			fail(status, "upstream_error", message)
+			return
+		}
+		tap.commit()
+		if tap.writeErr != nil {
+			state, successful, tps = "canceled", nil, nil
+		}
+		if state == "succeeded" && family == "responses" && tap.responseID != "" && r.URL.Path != "/v1/responses/compact" {
+			key := chainKey{account, alias, tap.responseID}
+			storeFlag := string(body["store"])
+			if socket != nil && storeFlag != "true" {
+				socket.put(key, makeContinuation(body, previous, binding, native, tap.output))
+			} else if storeFlag != "false" {
+				s.chains.put(key, makeContinuation(body, previous, binding, native, tap.output))
+			}
+		}
+		return
+	}
+}
+
+func clonePayload(input map[string]json.RawMessage) map[string]json.RawMessage {
+	out := make(map[string]json.RawMessage, len(input))
+	for key, value := range input {
+		out[key] = value
+	}
+	return out
+}
+
+type attemptResult struct {
+	status int
+	state  string
+	retry  bool
+}
+
+func retryable(status int) bool {
+	return status == 401 || status == 403 || status == 429 || status >= 500
+}
+
+func (s *Service) try(r *http.Request, body map[string]json.RawMessage, previous continuation, value Model, dest destination, native bool, out *attemptWriter) attemptResult {
+	upstream := dest.upstream
+	doer := &attemptClient{client: s.client, dest: dest, cap: value.MaxOutput, reportError: out.reportError}
+	upstream.HTTPClient = doer
+	raw, _ := json.Marshal(body)
+	r = newRequest(r, raw)
+	if native {
+		request, err := http.NewRequestWithContext(r.Context(), http.MethodPost, upstream.BaseURL+strings.TrimPrefix(r.URL.Path, "/v1"), bytes.NewReader(raw))
+		if err != nil {
+			return attemptResult{502, "failed", true}
+		}
+		for _, name := range []string{"Accept", "OpenAI-Beta", "OpenAI-Organization", "OpenAI-Project", "User-Agent"} {
+			if val := r.Header.Values(name); len(val) > 0 {
+				request.Header[name] = slices.Clone(val)
+			}
+		}
+		request.Header.Set("Content-Type", "application/json")
+		if upstream.APIKey != "" {
+			request.Header.Set("Authorization", "Bearer "+upstream.APIKey)
+		}
+		response, err := doer.Do(request)
+		if err != nil {
+			return attemptResult{502, "failed", true}
+		}
+		if r.URL.Path == "/v1/responses/compact" && slices.Contains([]int{404, 405, 501}, response.StatusCode) {
+			response.Body.Close()
+			doer.status, doer.failed = 0, false
+			if string(body["previous_response_id"]) != "" && string(body["previous_response_id"]) != "null" && (!previous.replayable || !replay(body, previous)) {
+				writeError(out, 400, "previous_response_not_found", "压缩需要重新发送完整上下文")
+				out.finish()
+				return attemptResult{400, "failed", false}
+			}
+			raw, _ := json.Marshal(body)
+			corerelay.Converter{}.ServeHTTP(out, newRequest(r, raw), out.alias, upstream)
+		} else {
+			defer response.Body.Close()
+			contentType := response.Header.Get("Content-Type")
+			if contentType != "" {
+				out.Header().Set("Content-Type", contentType)
+			}
+			if retryAfter := response.Header.Get("Retry-After"); retryAfter != "" {
+				out.Header().Set("Retry-After", retryAfter)
+			}
+			out.WriteHeader(response.StatusCode)
+			if response.StatusCode < 200 || response.StatusCode >= 300 {
+				writeError(out, response.StatusCode, "upstream_error", "上游拒绝了模型请求")
+			} else if strings.Contains(contentType, "text/event-stream") {
+				if _, err := io.Copy(out, response.Body); err != nil {
+					doer.failed = true
+				}
+			} else {
+				out.Header().Set("Content-Type", "application/json")
+				data, err := io.ReadAll(io.LimitReader(response.Body, (32<<20)+1))
+				if err != nil || len(data) > 32<<20 || !json.Valid(data) {
+					doer.failed = true
+					if err == nil && out.reportError != nil {
+						out.reportError(502, "invalid_upstream_response", "上游未返回有效的 JSON 正文")
+					}
+				} else {
+					_, _ = out.Write(data)
+				}
+			}
+		}
+	} else {
+		corerelay.Converter{}.ServeHTTP(out, r, out.alias, upstream)
+	}
+	out.finish()
+	if doer.usage != nil {
+		out.usage = doer.usage
+	}
+	status := out.status
+	if status == 0 {
+		status = 200
+	}
+	if r.Context().Err() != nil || out.writeErr != nil {
+		return attemptResult{status, "canceled", false}
+	}
+	if doer.failed || out.streamBroken() {
+		if !doer.failed && out.streamBroken() && out.reportError != nil {
+			out.reportError(502, "upstream_stream_interrupted", "上游流式响应中断")
+		}
+		return attemptResult{502, "failed", true}
+	}
+	if doer.status >= 400 {
+		return attemptResult{doer.status, "failed", retryable(doer.status)}
+	}
+	if out.failed {
+		if status < 400 {
+			status = 400
+			if out.retryStream {
+				status = 502
+			}
+		}
+		return attemptResult{status, "failed", out.retryStream}
+	}
+	if status < 200 || status >= 300 {
+		return attemptResult{status, "failed", false}
+	}
+	return attemptResult{status, "succeeded", false}
+}
+
+type attemptClient struct {
+	client      *http.Client
+	dest        destination
+	cap         int64
+	status      int
+	failed      bool
+	usage       *requestlog.Usage
+	reportError func(int, string, string)
+}
+
+func (c *attemptClient) Do(r *http.Request) (*http.Response, error) {
+	raw, err := io.ReadAll(io.LimitReader(r.Body, (32<<20)+1))
+	r.Body.Close()
+	if err != nil {
+		return nil, err
+	}
+	var input map[string]json.RawMessage
+	if len(raw) > 32<<20 || json.Unmarshal(raw, &input) != nil || input == nil {
+		return nil, errors.New("invalid upstream request")
+	}
+	input["model"], _ = json.Marshal(c.dest.candidate.Model)
+	for key, value := range c.dest.params {
+		if _, exists := input[key]; exists && (key == "reasoning" || key == "reasoning_effort") {
+			continue
+		}
+		input[key] = value
+	}
+	if c.cap > 0 {
+		if c.dest.upstream.Protocol == corerelay.ProtocolResponses {
+			capField(input, "max_output_tokens", c.cap, true)
+		} else {
+			if _, ok := input["max_completion_tokens"]; ok {
+				capField(input, "max_completion_tokens", c.cap, true)
+				capField(input, "max_tokens", c.cap, false)
+			} else {
+				capField(input, "max_tokens", c.cap, true)
+			}
+		}
+	}
+	raw, err = json.Marshal(input)
+	if err != nil {
+		return nil, err
+	}
+	request := newRequest(r, raw)
+	request.GetBody = func() (io.ReadCloser, error) { return io.NopCloser(bytes.NewReader(raw)), nil }
+	request.Header.Del("Content-Length")
+	applyHeaders(request, c.dest.upstream.Headers)
+	ctx, cancel := context.WithCancel(request.Context())
+	response, err := c.client.Do(request.WithContext(ctx))
+	c.failed = err != nil
+	if err != nil {
+		cancel()
+		if c.reportError != nil && r.Context().Err() == nil {
+			var timeout net.Error
+			if errors.As(err, &timeout) && timeout.Timeout() {
+				c.reportError(502, "upstream_timeout", "连接上游超时")
+			} else {
+				c.reportError(502, "upstream_connection_error", "连接上游失败")
+			}
+		}
+		return response, err
+	}
+	c.status = response.StatusCode
+	if response.StatusCode >= 400 && c.reportError != nil {
+		diagnostic := time.AfterFunc(350*time.Millisecond, cancel)
+		prefix, err := io.ReadAll(io.LimitReader(response.Body, 64<<10))
+		if !diagnostic.Stop() || err != nil {
+			_ = response.Body.Close()
+			response.Body = io.NopCloser(bytes.NewReader(prefix))
+		} else {
+			response.Body = &replayedBody{Reader: io.MultiReader(bytes.NewReader(prefix), response.Body), Closer: response.Body}
+		}
+		code, message := upstreamError(prefix)
+		c.reportError(response.StatusCode, code, message)
+	}
+	response.Body = &watchedBody{
+		ReadCloser: response.Body, client: c, cancel: cancel, parent: r.Context(),
+		timer: time.AfterFunc(upstreamIdle, cancel),
+		sse:   strings.Contains(response.Header.Get("Content-Type"), "text/event-stream"),
+	}
+	return response, nil
+}
+
+type replayedBody struct {
+	io.Reader
+	io.Closer
+}
+
+func upstreamError(raw []byte) (string, string) {
+	var value struct {
+		Error struct {
+			Code          json.RawMessage
+			Type, Message string
+		}
+	}
+	if json.Unmarshal(raw, &value) != nil {
+		return "upstream_http_error", "上游返回 HTTP 错误"
+	}
+	var code string
+	_ = json.Unmarshal(value.Error.Code, &code)
+	if code == "" {
+		code = value.Error.Type
+	}
+	if code == "" {
+		code = "upstream_http_error"
+	}
+	return boundedError(code), boundedError(value.Error.Message)
+}
+
+func boundedError(value string) string {
+	if len(value) <= 2048 {
+		return value
+	}
+	return strings.ToValidUTF8(value[:2048], "")
+}
+
+const upstreamIdle = 2 * time.Minute
+
+type watchedBody struct {
+	io.ReadCloser
+	client *attemptClient
+	cancel context.CancelFunc
+	parent context.Context
+	timer  *time.Timer
+	sse    bool
+	buffer bytes.Buffer
+}
+
+func (b *watchedBody) Read(p []byte) (int, error) {
+	n, err := b.ReadCloser.Read(p)
+	if n > 0 {
+		b.timer.Reset(upstreamIdle)
+		if b.sse {
+			_, _ = b.buffer.Write(p[:n])
+			for {
+				event := nextEvent(&b.buffer)
+				if event == nil {
+					break
+				}
+				if raw, ok := eventData(event); ok {
+					var data struct {
+						Usage    json.RawMessage
+						Response struct{ Usage json.RawMessage }
+					}
+					if json.Unmarshal(raw, &data) == nil {
+						usage := parseUsage(data.Usage)
+						if usage == nil {
+							usage = parseUsage(data.Response.Usage)
+						}
+						if usage != nil {
+							b.client.usage = usage
+						}
+					}
+				}
+			}
+			if b.buffer.Len() > 32<<20 {
+				b.buffer.Reset()
+			}
+		}
+	}
+	if err != nil && err != io.EOF && !b.client.failed && b.client.status < 400 {
+		b.client.failed = true
+		if b.client.reportError != nil && b.parent.Err() == nil {
+			var timeout net.Error
+			if errors.Is(err, context.Canceled) || (errors.As(err, &timeout) && timeout.Timeout()) {
+				b.client.reportError(502, "upstream_timeout", "读取上游响应超时")
+			} else {
+				b.client.reportError(502, "upstream_stream_read_error", "读取上游响应中断")
+			}
+		}
+	}
+	return n, err
+}
+
+func (b *watchedBody) Close() error {
+	b.timer.Stop()
+	b.cancel()
+	return b.ReadCloser.Close()
+}
+
+func capField(input map[string]json.RawMessage, key string, cap int64, add bool) {
+	var requested int64
+	raw, exists := input[key]
+	if (!exists || string(raw) == "null") && !add {
+		return
+	}
+	if !exists || string(raw) == "null" || (json.Unmarshal(raw, &requested) == nil && requested > cap) {
+		input[key], _ = json.Marshal(cap)
+	}
+}

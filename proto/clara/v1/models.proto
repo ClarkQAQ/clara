@@ -1,0 +1,140 @@
+syntax = "proto3";
+
+package clara.v1;
+
+option go_package = "clara-cloud/internal/rpc/clara/v1;clarav1";
+
+message ModelOption {
+  string alias = 1;
+  repeated string reasoning_efforts = 2;
+  string display_name = 3;
+  int64 context_window = 4;
+  int64 max_output_tokens = 5;
+  repeated string modalities = 6;
+  repeated ReasoningLevel reasoning_levels = 7;
+}
+
+message ListModelsRequest {}
+
+message ListModelsResponse { repeated ModelOption models = 1; string default_alias = 2; }
+
+message ModelChannelKey {
+  string id = 1;
+  string name = 2;
+  bool enabled = 3;
+  bool has_secret = 4;
+  optional string secret = 5;
+}
+message ModelChannelHeader {
+  string name = 1;
+  optional string value = 2;
+}
+message ModelChannel {
+  string id = 1;
+  string name = 2;
+  string endpoint = 3;
+  repeated string protocols = 4;
+  repeated string models = 5;
+  bool enabled = 6;
+  repeated ModelChannelKey keys = 7;
+  repeated ModelChannelHeader headers = 8;
+  optional string parameters_json = 9;
+  bool has_parameters = 10;
+}
+message ModelCandidate {
+  string channel_id = 1;
+  string upstream_model = 2;
+  string key_id = 3;
+  string channel_name = 4;
+  string key_name = 5;
+}
+message ReasoningLevel {
+  string level = 1;
+  string display_name = 2;
+}
+message ModelPrice {
+  string currency = 1;
+  string input = 2;
+  string cache_read = 3;
+  string output = 4;
+}
+message ManagedModel {
+  string id = 1;
+  string display_name = 2;
+  bool api_enabled = 3;
+  bool internal_enabled = 4;
+  int64 context_window = 5;
+  int64 max_output_tokens = 6;
+  repeated string modalities = 7;
+  repeated string reasoning_efforts = 8;
+  repeated ModelCandidate candidates = 9;
+  bool automatic = 10;
+  int32 active = 11;
+  ModelPrice price = 12;
+  int64 revision = 13;
+  repeated ReasoningLevel reasoning_levels = 14;
+  string active_key_id = 15;
+  RoutingOption active_target = 16;
+}
+message ListModelChannelsRequest {}
+message ListModelChannelsResponse { repeated ModelChannel channels = 1; }
+message PutModelChannelRequest { ModelChannel channel = 1; }
+message PutModelChannelResponse { ModelChannel channel = 1; }
+message DeleteModelChannelRequest { string id = 1; }
+message DeleteModelChannelResponse {}
+message ListManagedModelsRequest {}
+message ListManagedModelsResponse {
+  repeated ManagedModel models = 1;
+  string billing_currency = 2;
+}
+message PutManagedModelRequest { ManagedModel model = 1; }
+message PutManagedModelResponse { ManagedModel model = 1; }
+message DeleteManagedModelRequest { string id = 1; }
+message DeleteManagedModelResponse {}
+
+message DiscoverChannelModelsRequest {
+  ModelChannel channel = 1;
+  int32 limit = 2;
+}
+message DiscoverChannelModelsResponse {
+  repeated string models = 1;
+  string discovery_id = 2;
+  int32 total = 3;
+}
+message RoutingOption {
+  string value = 1;
+  string label = 2;
+  int32 candidate = 3;
+  string key_id = 4;
+  string channel_name = 5;
+  string key_name = 6;
+}
+message ListRoutingOptionsRequest {
+  string kind = 1;
+  string id = 2;
+  string search = 3;
+  int32 limit = 4;
+  int32 offset = 5;
+  repeated string excluded = 6;
+}
+message ListRoutingOptionsResponse {
+  repeated RoutingOption options = 1;
+  optional int32 next_offset = 2;
+  int32 total = 3;
+}
+
+message RevealModelChannelValueRequest {
+  string channel_id = 1;
+  oneof field {
+    string key_id = 2;
+    string header_name = 3;
+  }
+}
+message RevealModelChannelValueResponse { string value = 1; }
+message SwitchManagedModelUpstreamRequest {
+  string model_id = 1;
+  int32 candidate = 2;
+  string key_id = 3;
+  int64 revision = 4;
+}
+message SwitchManagedModelUpstreamResponse { ManagedModel model = 1; }

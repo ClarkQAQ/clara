@@ -1,0 +1,149 @@
+syntax = "proto3";
+
+package clara.v1;
+
+option go_package = "clara-cloud/internal/rpc/clara/v1;clarav1";
+
+message GetDiagnosticsRequest {}
+
+message GetDiagnosticsResponse {
+  int64 accounts = 1;
+  int64 queued = 2;
+  int64 running = 3;
+  int64 blobs = 4;
+  int64 blob_bytes = 5;
+}
+
+message AuditEntry {
+  int64 sequence = 1;
+  string actor = 2;
+  string action = 3;
+  string target = 4;
+  int64 created_at = 5;
+  string identity = 6;
+  string before_json = 7;
+  string after_json = 8;
+  string details_json = 9;
+  string result = 10;
+  AccountReference actor_account = 11;
+  AccountReference identity_account = 12;
+  AccountReference target_account = 13;
+}
+
+message LogFilter {
+  int64 from = 1;
+  int64 until = 2;
+  string account = 3;
+  string model = 4;
+  string state = 5;
+  string actor = 6;
+  string action = 7;
+}
+message ListAuditRequest { LogFilter filter = 1; int64 before = 2; }
+
+message ListAuditResponse { repeated AuditEntry entries = 1; int64 next_before = 2; }
+
+message AccountReference {
+  string id = 1;
+  string label = 2;
+  bool deleted = 3;
+}
+message RequestUpstream {
+  string channel_id = 1;
+  string channel_name = 2;
+  string model = 3;
+  string protocol = 4;
+  string key_name = 5;
+}
+message RequestLog {
+  int64 sequence = 1;
+  string account = 2;
+  string alias = 3;
+  string protocol = 4;
+  int32 status = 5;
+  string state = 6;
+  int64 started_at = 7;
+  int64 finished_at = 8;
+  string attempts_json = 9;
+  string usage_json = 10;
+  int64 price_version = 11;
+  string price_json = 12;
+  AccountReference account_reference = 13;
+  string inbound_protocol = 14;
+  RequestUpstream upstream = 15;
+  optional double tps = 16;
+  optional int64 input_tokens = 17;
+  optional int64 output_tokens = 18;
+  optional double cache_hit_rate = 19;
+}
+message UsageHour {
+  int64 start = 1;
+  int64 count = 2;
+  int64 tokens = 3;
+}
+message UsageDay {
+  string date = 1;
+  int64 count = 2;
+  int64 tokens = 3;
+}
+message RequestStats {
+  int64 count = 1;
+  int64 succeeded = 2;
+  int64 tokens = 3;
+  int64 p95_ms = 4;
+  repeated UsageHour hours = 5;
+  repeated UsageDay days = 6;
+}
+message ListRequestLogsRequest {
+  LogFilter filter = 1;
+  int64 before = 2;
+  string timezone = 3;
+  string calendar_end = 4;
+}
+message ListRequestLogsResponse {
+  repeated RequestLog running = 1;
+  repeated RequestLog entries = 2;
+  int64 cursor = 3;
+  int64 next_before = 4;
+  RequestStats stats = 5;
+}
+message WatchRequestLogsRequest { int64 after = 1; }
+message WatchRequestLogsResponse {
+  int64 cursor = 1;
+  RequestLog entry = 2;
+  bool reset = 3;
+  repeated RequestLogSpeed speeds = 4;
+  bool speed_sample = 5;
+}
+message RequestLogSpeed { int64 sequence = 1; double cps = 2; }
+message ClearRequestLogsRequest { int64 from = 1; int64 until = 2; }
+message ClearRequestLogsResponse { int64 removed = 1; }
+message GetLogRetentionRequest {}
+message GetLogRetentionResponse { int32 request_days = 1; int32 request_count = 2; int32 audit_days = 3; bool record_bodies = 4; int64 body_limit_bytes = 5; }
+message SetLogRetentionRequest {
+  optional int32 request_days = 1;
+  optional int32 request_count = 2;
+  optional int32 audit_days = 3;
+  optional bool record_bodies = 4;
+}
+message SetLogRetentionResponse {}
+message ExportRequestLogsRequest { LogFilter filter = 1; }
+message ExportRequestLogsResponse { bytes jsonl = 1; }
+message ExportAuditRequest { LogFilter filter = 1; }
+message ExportAuditResponse { bytes jsonl = 1; }
+
+
+message GetRequestLogBodyRequest {
+  int64 sequence = 1;
+  string direction = 2;
+}
+message GetRequestLogBodyResponse {
+  string state = 1;
+  string format = 2;
+  bytes body = 3;
+}
+message CreateRequestLogExportRequest {
+  LogFilter filter = 1;
+  bool include_bodies = 2;
+}
+message CreateRequestLogExportResponse { string url = 1; }

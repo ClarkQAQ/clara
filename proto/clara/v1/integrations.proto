@@ -1,0 +1,53 @@
+syntax = "proto3";
+
+package clara.v1;
+
+option go_package = "clara-cloud/internal/rpc/clara/v1;clarav1";
+
+message Automation {
+  string id = 1;
+  string title = 2;
+  string expression = 3;
+  string prompt = 4;
+  int64 next_at = 5;
+  bool enabled = 6;
+}
+
+message Channel {
+  string id = 1;
+  string platform = 2;
+  string peer = 3;
+  bool enabled = 4;
+}
+
+message ListAutomationsRequest {}
+
+message ListAutomationsResponse { repeated Automation automations = 1; }
+
+message PutAutomationRequest { Automation automation = 1; }
+
+message PutAutomationResponse { Automation automation = 1; }
+
+message DeleteAutomationRequest { string id = 1; }
+
+message DeleteAutomationResponse {}
+
+message ListChannelsRequest {}
+
+message ListChannelsResponse { repeated Channel channels = 1; }
+
+message PutChannelRequest { Channel channel = 1; string credential = 2; }
+
+message PutChannelResponse { Channel channel = 1; }
+
+message DeleteChannelRequest { string id = 1; }
+
+message DeleteChannelResponse {}
+
+message StartWeChatRequest {}
+
+message StartWeChatResponse { string id = 1; string url = 2; }
+
+message CheckWeChatRequest { string id = 1; string verification = 2; }
+
+message CheckWeChatResponse { string status = 1; }

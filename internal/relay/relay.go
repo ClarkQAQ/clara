@@ -1,0 +1,319 @@
+package relay
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"net/http"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"clara-cloud/internal/auth"
+	"clara-cloud/internal/config"
+	"clara-cloud/internal/db"
+	"clara-cloud/internal/requestlog"
+	"clara-cloud/internal/secret"
+	"clara-code/pkg/model"
+	"clara-code/pkg/model/provider"
+	"github.com/coder/websocket"
+)
+
+type Service struct {
+	requestSpeeds sync.Map
+	discoveries   discoveryCache
+	DB            *db.Store
+	Auth          auth.Service
+	Config        config.Env
+	Log           *slog.Logger
+	key           *secret.Box
+	logs          requestlog.Store
+	client        *http.Client
+	chains        continuationStore
+}
+
+func New(database *db.Store, authentication auth.Service, cfg config.Env, logger *slog.Logger) (*Service, error) {
+	cfg.BillingCurrency = strings.ToUpper(strings.TrimSpace(cfg.BillingCurrency))
+	if cfg.BillingCurrency != "" && !currencyCode.MatchString(cfg.BillingCurrency) {
+		return nil, errors.New("BILLING_CURRENCY must be a three-letter currency code")
+	}
+	key, err := secret.New(cfg.SecretsConfigKey)
+	if err != nil {
+		return nil, err
+	}
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.ResponseHeaderTimeout = 45 * time.Second
+	return &Service{
+		DB: database.For(db.Routing), Auth: authentication, Config: cfg, Log: logger, key: key,
+		logs: requestlog.New(database), client: &http.Client{Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
+		chains: continuationStore{entries: map[chainKey]continuation{}},
+	}, nil
+}
+
+func (s *Service) environmentModel() Model {
+	return Model{ID: s.Config.Model, DisplayName: s.Config.Model, InternalEnabled: true, APIEnabled: true, Modalities: []string{"text", "image"},
+		Candidates: []Candidate{{Model: s.Config.Model}}}
+}
+
+func (s *Service) visible(ctx context.Context, internal bool) ([]Model, error) {
+	list, err := s.Managed(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if s.Config.Model != "" && s.Config.ModelEndpoint != "" && !slices.ContainsFunc(list, func(m Model) bool { return m.ID == s.Config.Model }) {
+		list = append(list, s.environmentModel())
+	}
+	list = slices.DeleteFunc(list, func(m Model) bool {
+		return (internal && !m.InternalEnabled) || (!internal && !m.APIEnabled)
+	})
+	return list, nil
+}
+
+func (s *Service) Models(ctx context.Context) ([]Model, string, error) {
+	if s.Config.ModelDemo {
+		return []Model{{ID: "demo", DisplayName: "demo", Efforts: []string{"low", "medium", "high"}, Modalities: []string{"text", "image"}}}, "demo", nil
+	}
+	values, err := s.visible(ctx, true)
+	if err != nil {
+		return nil, "", err
+	}
+	fallback := ""
+	if len(values) > 0 {
+		fallback = values[0].ID
+	}
+	if slices.ContainsFunc(values, func(m Model) bool { return m.ID == s.Config.Model }) {
+		fallback = s.Config.Model
+	}
+	return values, fallback, nil
+}
+
+func (s *Service) SelectModel(ctx context.Context, _ *sql.Tx, alias, effort string) (string, error) {
+	values, fallback, err := s.Models(ctx)
+	if err != nil {
+		return "", err
+	}
+	if alias == "" {
+		alias = fallback
+	}
+	for _, value := range values {
+		if value.ID == alias && (effort == "" || slices.Contains(value.Efforts, effort)) {
+			return alias, nil
+		}
+	}
+	return "", ErrModel
+}
+
+func (s *Service) AgentModel(ctx context.Context, account, alias, _ string) (model.LanguageModel, error) {
+	alias, err := s.SelectModel(ctx, nil, alias, "")
+	if err != nil {
+		return nil, err
+	}
+	value, err := s.model(ctx, alias, true)
+	if err != nil {
+		return nil, err
+	}
+	options := []provider.Option{
+		provider.WithBaseURL("http://clara-gateway.internal/v1"),
+		provider.WithAPI(provider.APIResponses),
+		provider.WithHTTPClient(&http.Client{Transport: handlerTransport{http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			s.execute(w, r, account, true, nil)
+		})}}),
+	}
+	if len(value.Efforts) > 0 {
+		options = append(options, provider.WithReasoningModels(alias))
+	}
+	client, err := provider.New(options...)
+	if err != nil {
+		return nil, err
+	}
+	language, err := client.LanguageModel(ctx, alias)
+	if err != nil {
+		return nil, err
+	}
+	return &agentModel{LanguageModel: language, window: value.ContextWindow, maxOutput: value.MaxOutput, modalities: value.Modalities, efforts: value.Efforts}, nil
+}
+
+type agentModel struct {
+	model.LanguageModel
+	window, maxOutput int64
+	modalities        []string
+	efforts           []string
+}
+
+func (m *agentModel) ModelLimits() (int64, int64, []string) {
+	return m.window, m.maxOutput, m.modalities
+}
+
+func (m *agentModel) Project(messages []model.Message) []model.Message {
+	projected := slices.Clone(messages)
+	for i, message := range projected {
+		parts := make([]model.MessagePart, 0, len(message.Content))
+		for _, part := range message.Content {
+			if file, ok := model.AsMessagePart[model.FilePart](part); ok {
+				modality, _, _ := strings.Cut(file.MediaType, "/")
+				switch modality {
+				case "image", "audio", "video":
+				default:
+					modality = "file"
+				}
+				if !slices.Contains(m.modalities, modality) {
+					parts = append(parts, model.TextPart{Text: "[附件与当前模型不兼容]"})
+					continue
+				}
+			}
+			parts = append(parts, part)
+		}
+		projected[i].Content = parts
+	}
+	return projected
+}
+
+func (m *agentModel) prepare(call model.Call) model.Call {
+	call.Prompt = m.Project(call.Prompt)
+	if effort := call.ProviderOptions.ReasoningEffort; effort != nil && !slices.Contains(m.efforts, string(*effort)) {
+		call.ProviderOptions.ReasoningEffort = nil
+	}
+	return call
+}
+
+func (m *agentModel) Generate(ctx context.Context, call model.Call) (*model.Response, error) {
+	return m.LanguageModel.Generate(ctx, m.prepare(call))
+}
+
+func (m *agentModel) Stream(ctx context.Context, call model.Call) (model.StreamResponse, error) {
+	return m.LanguageModel.Stream(ctx, m.prepare(call))
+}
+
+func (s *Service) model(ctx context.Context, id string, internal bool) (Model, error) {
+	value, err := scanModel(s.DB.QueryRowContext(ctx, "SELECT "+modelFields+" FROM managed_models WHERE id=?", id))
+	if errors.Is(err, sql.ErrNoRows) && id == s.Config.Model && s.Config.ModelEndpoint != "" {
+		return s.environmentModel(), nil
+	}
+	if err != nil {
+		return value, err
+	}
+	if (internal && !value.InternalEnabled) || (!internal && !value.APIEnabled) {
+		return value, ErrModel
+	}
+	return value, nil
+}
+
+func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	switch r.URL.Path {
+	case "/v1/responses", "/v1/responses/compact", "/v1/chat/completions", "/v1/models", "/v1/healthz":
+	default:
+		http.NotFound(w, r)
+		return
+	}
+	header := r.Header.Get("Authorization")
+	if header == "" {
+		header = "Bearer " + r.Header.Get("X-Api-Key")
+	}
+	account, err := s.Auth.AuthenticateKey(r.Context(), header)
+	if err != nil {
+		writeError(w, http.StatusUnauthorized, "unauthorized", "需要模型访问密钥")
+		return
+	}
+	switch r.URL.Path {
+	case "/v1/healthz":
+		if r.Method == http.MethodGet {
+			_, _ = w.Write([]byte("ok\n"))
+			return
+		}
+	case "/v1/models":
+		if r.Method == http.MethodGet {
+			s.models(w, r)
+			return
+		}
+	case "/v1/responses":
+		if r.Method == http.MethodGet && strings.EqualFold(r.Header.Get("Upgrade"), "websocket") {
+			s.socket(w, r, account, header)
+			return
+		}
+		fallthrough
+	default:
+		if r.Method == http.MethodPost {
+			s.execute(w, r, account, false, nil)
+			return
+		}
+	}
+	http.NotFound(w, r)
+}
+
+func (s *Service) models(w http.ResponseWriter, r *http.Request) {
+	list, err := s.visible(r.Context(), false)
+	if err != nil {
+		writeError(w, 500, "catalog_error", "无法读取模型目录")
+		return
+	}
+	values := make([]map[string]any, 0, len(list))
+	for _, value := range list {
+		values = append(values, map[string]any{"id": value.ID, "object": "model", "owned_by": "clara", "display_name": value.DisplayName,
+			"context_window": value.ContextWindow, "max_output_tokens": value.MaxOutput, "input_modalities": value.Modalities})
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{"object": "list", "data": values})
+}
+
+func (s *Service) socket(w http.ResponseWriter, r *http.Request, account, header string) {
+	conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{})
+	if err != nil {
+		return
+	}
+	defer conn.CloseNow()
+	conn.SetReadLimit(8 << 20)
+	ctx, cancel := context.WithTimeout(r.Context(), time.Hour)
+	defer cancel()
+	frames := make(chan []byte, 1)
+	go func() {
+		defer cancel()
+		for {
+			_, raw, err := conn.Read(ctx)
+			if err != nil {
+				return
+			}
+			select {
+			case frames <- raw:
+			case <-ctx.Done():
+				return
+			}
+		}
+	}()
+	local := &continuationStore{entries: map[chainKey]continuation{}}
+	for {
+		var raw []byte
+		select {
+		case raw = <-frames:
+		case <-ctx.Done():
+			return
+		}
+		if identity, err := s.Auth.AuthenticateKey(ctx, header); err != nil || identity != account {
+			_ = conn.Close(websocket.StatusPolicyViolation, "API key expired")
+			return
+		}
+		payload := map[string]json.RawMessage{}
+		var kind string
+		if json.Unmarshal(raw, &payload) != nil || json.Unmarshal(payload["type"], &kind) != nil || kind != "response.create" {
+			_ = sendSocketError(ctx, conn, 400, "invalid_request", "需要 response.create 消息")
+			continue
+		}
+		delete(payload, "type")
+		payload["stream"] = json.RawMessage("true")
+		body, err := json.Marshal(payload)
+		if err != nil {
+			return
+		}
+		request := newRequest(r.WithContext(ctx), body)
+		request.Method = http.MethodPost
+		request.Header.Del("Upgrade")
+		out := newSocketWriter(ctx, conn)
+		out.input = raw
+		s.execute(out, request, account, false, local)
+		if out.err != nil {
+			return
+		}
+	}
+}

@@ -1,0 +1,9 @@
+.env
+/data/
+/web/node_modules/
+/web/dist/*
+!/web/dist/README.md
+/clara-cloud
+/test-results/
+
+.DS_Store

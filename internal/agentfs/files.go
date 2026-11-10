@@ -1,0 +1,235 @@
+package agentfs
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"path"
+	"strings"
+
+	"clara-cloud/internal/blob"
+	"clara-cloud/internal/device"
+	corefs "clara-code/pkg/tool/fs"
+	"clara-code/pkg/util/errs"
+)
+
+const remotePrefix = "/.clara-devices/"
+
+type Files struct {
+	CwdSource     func() string
+	Store         *blob.Store
+	Devices       *device.Service
+	Account       string
+	Cwd           string
+	RemoteAllowed bool
+}
+
+var _ corefs.FS = Files{}
+
+func (f Files) ResolvePath(value string) (corefs.Path, error) {
+	if strings.HasPrefix(value, remotePrefix) {
+		alias, tail, _ := strings.Cut(strings.TrimPrefix(value, remotePrefix), "/")
+		value = Target{Scheme: "sftp", Alias: alias, Path: "/" + tail}.String()
+	}
+	cwd := f.Cwd
+	if f.CwdSource != nil {
+		cwd = f.CwdSource()
+	}
+	if strings.HasPrefix(cwd, "ssh://") {
+		cwd = "sftp://" + strings.TrimPrefix(cwd, "ssh://")
+	}
+	target, err := Resolve(value, cwd)
+	if err != nil {
+		return "", err
+	}
+	switch target.Scheme {
+	case "sftp":
+		if !f.RemoteAllowed {
+			return "", fs.ErrPermission
+		}
+		return remotePath(target.Alias, target.Path), nil
+	case "local":
+		if target.Path == strings.TrimSuffix(remotePrefix, "/") || strings.HasPrefix(target.Path, remotePrefix) {
+			return "", fs.ErrPermission
+		}
+		return corefs.Path(target.Path), nil
+	default:
+		return "", fmt.Errorf("use sftp:// for remote files")
+	}
+}
+
+func remotePath(alias, name string) corefs.Path {
+	return corefs.Path(strings.TrimSuffix(remotePrefix+alias+name, "/"))
+}
+
+func (f Files) target(value corefs.Path) (Target, error) {
+	canonical, err := f.ResolvePath(value.String())
+	if err != nil {
+		return Target{}, err
+	}
+	if tail, ok := strings.CutPrefix(canonical.String(), remotePrefix); ok {
+		alias, name, _ := strings.Cut(tail, "/")
+		return Target{Scheme: "sftp", Alias: alias, Path: "/" + name}, nil
+	}
+	return Target{Scheme: "local", Path: canonical.String()}, nil
+}
+
+func access[T any](ctx context.Context, f Files, value corefs.Path,
+	local func(string) (T, error),
+	remote func(corefs.FS, Target) (T, error),
+) (T, error) {
+	var zero T
+	target, err := f.target(value)
+	if err != nil {
+		return zero, err
+	}
+	if target.Scheme == "local" {
+		value, err := local(target.Path)
+		switch {
+		case errors.Is(err, fs.ErrNotExist):
+			err = errs.Wrap(errs.CodeNotFound, "path not found", err)
+		case errors.Is(err, fs.ErrExist):
+			err = errs.Wrap(errs.CodeConflict, "path already exists", err)
+		case errors.Is(err, fs.ErrPermission):
+			err = errs.Wrap(errs.CodeForbidden, "permission denied", err)
+		case errors.Is(err, fs.ErrInvalid):
+			err = errs.Wrap(errs.CodeInvalidArgument, "invalid filesystem operation", err)
+		}
+		return value, err
+	}
+	files, close, err := f.Devices.Files(ctx, f.Account, target.Alias)
+	if err != nil {
+		return zero, err
+	}
+	defer close()
+	return remote(files, target)
+}
+
+func entry(value blob.Entry) corefs.Entry {
+	return corefs.Entry{Path: corefs.Path(value.Path), Name: path.Base(value.Path), Size: value.Size,
+		Mode: value.Mode, ModTime: value.Modified, IsDir: value.Mode.IsDir()}
+}
+
+func (f Files) Stat(ctx context.Context, value corefs.Path) (corefs.Entry, error) {
+	return access(ctx, f, value, func(name string) (corefs.Entry, error) {
+		item, err := f.Store.Stat(ctx, f.Account, name)
+		return entry(item), err
+	}, func(files corefs.FS, target Target) (corefs.Entry, error) {
+		item, err := files.Stat(ctx, corefs.Path(target.Path))
+		item.Path = remotePath(target.Alias, item.Path.String())
+		return item, err
+	})
+}
+
+func (f Files) ReadDir(ctx context.Context, value corefs.Path) ([]corefs.Entry, error) {
+	return access(ctx, f, value, func(name string) ([]corefs.Entry, error) {
+		list, err := f.Store.List(ctx, f.Account, name)
+		out := make([]corefs.Entry, 0, len(list))
+		for _, item := range list {
+			out = append(out, entry(item))
+		}
+		return out, err
+	}, func(files corefs.FS, target Target) ([]corefs.Entry, error) {
+		list, err := files.ReadDir(ctx, corefs.Path(target.Path))
+		for i := range list {
+			list[i].Path = remotePath(target.Alias, list[i].Path.String())
+		}
+		return list, err
+	})
+}
+
+func (f Files) Open(ctx context.Context, value corefs.Path) (io.ReadCloser, error) {
+	body, err := f.ReadFile(ctx, value, f.Store.MaxFileBytes())
+	if err != nil {
+		return nil, err
+	}
+	return io.NopCloser(bytes.NewReader(body)), nil
+}
+
+func (f Files) ReadFile(ctx context.Context, value corefs.Path, limit int64) ([]byte, error) {
+	if limit <= 0 || limit > f.Store.MaxFileBytes() {
+		limit = f.Store.MaxFileBytes()
+	}
+	return access(ctx, f, value, func(name string) ([]byte, error) {
+		body, err := f.Store.Read(ctx, f.Account, name)
+		if int64(len(body)) > limit {
+			return nil, fmt.Errorf("file exceeds read limit")
+		}
+		return body, err
+	}, func(files corefs.FS, target Target) ([]byte, error) {
+		return files.ReadFile(ctx, corefs.Path(target.Path), limit)
+	})
+}
+
+func (f Files) ReadAt(ctx context.Context, value corefs.Path, offset, limit int64) ([]byte, error) {
+	if offset < 0 || limit < 0 || limit > f.Store.MaxFileBytes() {
+		return nil, fs.ErrInvalid
+	}
+	return access(ctx, f, value, func(name string) ([]byte, error) {
+		body, err := f.Store.Read(ctx, f.Account, name)
+		if err != nil || offset >= int64(len(body)) {
+			return nil, err
+		}
+		return body[offset : offset+min(limit, int64(len(body))-offset)], nil
+	}, func(files corefs.FS, target Target) ([]byte, error) {
+		return files.ReadAt(ctx, corefs.Path(target.Path), offset, limit)
+	})
+}
+
+func (f Files) WriteFile(ctx context.Context, value corefs.Path, body []byte, options corefs.WriteOptions) (corefs.Entry, error) {
+	return access(ctx, f, value, func(name string) (corefs.Entry, error) {
+		if options.Mode == 0 {
+			options.Mode = 0644
+		}
+		err := f.Store.Write(ctx, f.Account, name, body, options.Mode, options.CreateDirs, options.Overwrite)
+		if err != nil {
+			return corefs.Entry{}, err
+		}
+		item, err := f.Store.Stat(ctx, f.Account, name)
+		return entry(item), err
+	}, func(files corefs.FS, target Target) (corefs.Entry, error) {
+		item, err := files.WriteFile(ctx, corefs.Path(target.Path), body, options)
+		item.Path = remotePath(target.Alias, item.Path.String())
+		return item, err
+	})
+}
+
+func (f Files) MkdirAll(ctx context.Context, value corefs.Path, mode fs.FileMode) error {
+	_, err := access(ctx, f, value, func(name string) (struct{}, error) {
+		return struct{}{}, f.Store.Mkdir(ctx, f.Account, name, mode, true)
+	}, func(files corefs.FS, target Target) (struct{}, error) {
+		return struct{}{}, files.MkdirAll(ctx, corefs.Path(target.Path), mode)
+	})
+	return err
+}
+
+func (f Files) Remove(ctx context.Context, value corefs.Path, options corefs.RemoveOptions) error {
+	_, err := access(ctx, f, value, func(name string) (struct{}, error) {
+		return struct{}{}, f.Store.Remove(ctx, f.Account, name, options.Recursive)
+	}, func(files corefs.FS, target Target) (struct{}, error) {
+		return struct{}{}, files.Remove(ctx, corefs.Path(target.Path), options)
+	})
+	return err
+}
+
+func (f Files) Rename(ctx context.Context, from, to corefs.Path) error {
+	destination, err := f.target(to)
+	if err != nil {
+		return err
+	}
+	_, err = access(ctx, f, from, func(name string) (struct{}, error) {
+		if destination.Scheme != "local" {
+			return struct{}{}, errors.New("use copy for cross-device operations")
+		}
+		return struct{}{}, f.Store.Rename(ctx, f.Account, name, destination.Path)
+	}, func(files corefs.FS, source Target) (struct{}, error) {
+		if destination.Scheme != source.Scheme || destination.Alias != source.Alias {
+			return struct{}{}, errors.New("use copy for cross-device operations")
+		}
+		return struct{}{}, files.Rename(ctx, corefs.Path(source.Path), corefs.Path(destination.Path))
+	})
+	return err
+}

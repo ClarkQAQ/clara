@@ -1,0 +1,73 @@
+syntax = "proto3";
+
+package clara.v1;
+
+option go_package = "clara-cloud/internal/rpc/clara/v1;clarav1";
+
+message File {
+  string path = 1;
+  bool directory = 2;
+  int64 size = 3;
+  int64 modified_at = 4;
+}
+
+message Device {
+  string alias = 1;
+  string address = 2;
+  string username = 3;
+  string fingerprint = 4;
+  bool enabled = 5;
+  int64 checked_at = 6;
+  bool connected = 7;
+}
+
+message ListFilesRequest { string path = 1; string term = 2; }
+
+message ListFilesResponse { repeated File files = 1; }
+
+message ListDevicesRequest {}
+
+message ListDevicesResponse { repeated Device devices = 1; string public_key = 2; }
+
+message PutDeviceRequest { Device device = 1; }
+
+message PutDeviceResponse {}
+
+message GetSpeechRequest {}
+
+message GetSpeechResponse {
+  repeated string voices = 1;
+  string selected = 2;
+}
+
+message SetSpeechRequest { string voice = 1; }
+
+message SetSpeechResponse {}
+
+message SynthesizeSpeechRequest { string text = 1; }
+
+message SynthesizeSpeechResponse { string path = 1; }
+
+message CreateDownloadRequest { string path = 1; }
+
+message CreateDownloadResponse { string url = 1; int64 expires_at = 2; }
+
+message MakeDirectoryRequest { string path = 1; }
+
+message MakeDirectoryResponse {}
+
+message MoveFileRequest { string from = 1; string to = 2; }
+
+message MoveFileResponse {}
+
+message CopyFileRequest { string from = 1; string to = 2; }
+
+message CopyFileResponse {}
+
+message DeleteFileRequest { string path = 1; bool recursive = 2; }
+
+message DeleteFileResponse {}
+
+message ProbeDeviceRequest { string alias = 1; }
+
+message ProbeDeviceResponse { bool connected = 1; }

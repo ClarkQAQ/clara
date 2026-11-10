@@ -1,0 +1,133 @@
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { Search, type LucideIcon } from 'lucide-react'
+import { Dialog } from './workspace'
+
+export function NavSearch({value, change, label}: {value:string;change:(value:string)=>void;label:string}) {
+  return <label className="sidebar-search"><Search /><input aria-label={label} placeholder="搜索" value={value} onChange={event=>change(event.target.value)} /></label>
+}
+
+export function NavGroup({title, items, term, selected, choose}: {
+  title:string;items:readonly (readonly [string,string,LucideIcon])[];term:string;selected?:string;choose:(key:string)=>void
+}) {
+  const visible=items.filter(([,label])=>label.toLowerCase().includes(term.trim().toLowerCase()))
+  if (!visible.length) return null
+  return <nav aria-label={title}>
+    <div className="nav-caption">{title}</div>
+    {visible.map(([key,label,Icon])=>
+      <button type="button" key={key} className={'nav-row '+(selected===key?'selected':'')}
+        aria-current={selected===key?'page':undefined} onClick={()=>choose(key)}><Icon />{label}</button>)}
+  </nav>
+}
+
+export function message(reason:unknown) {
+  return reason instanceof Error ? reason.message : '请求失败'
+}
+
+export function usePanel<T>(load:(signal:AbortSignal)=>Promise<T>, key='') {
+  const [data,setData]=useState<T>()
+  const [error,setError]=useState('')
+  const [busy,setBusy]=useState(true)
+  const active=useRef<AbortController>(null)
+  const read=useRef(load)
+  read.current=load
+  const refresh=useCallback(async (quiet=false)=>{
+    active.current?.abort()
+    const request=new AbortController()
+    active.current=request
+    if (!quiet) setBusy(true)
+    setError('')
+    try {
+      const result=await read.current(request.signal)
+      if (!request.signal.aborted) setData(result)
+    } catch (reason) {
+      if (!request.signal.aborted) setError(message(reason))
+    } finally {
+      if (!request.signal.aborted) setBusy(false)
+    }
+  },[])
+  useEffect(()=>{
+    void refresh()
+    return ()=>active.current?.abort()
+  },[refresh,key])
+  return {data,error,busy,refresh}
+}
+
+export function PanelStatus({busy,error,refresh}: {busy:boolean;error:string;refresh:()=>void}) {
+  return <>
+    {busy && <p className="subtle" role="status">正在读取…</p>}
+    {error && <div role="alert" className="panel-error"><span>{error}</span><button className="chip" onClick={refresh}>重试</button></div>}
+  </>
+}
+
+export function DataTable({columns,rows,empty='没有符合条件的记录'}: {columns:string[];rows:{id:string;cells:ReactNode[]}[];empty?:string}) {
+  if (!rows.length) return <div className="panel-empty subtle">{empty}</div>
+  return <div className="panel-table" tabIndex={0} role="region" aria-label="数据列表">
+    <table><thead><tr>{columns.map(column=><th key={column} scope="col">{column}</th>)}</tr></thead>
+      <tbody>{rows.map(row=><tr key={row.id}>{row.cells.map((cell,index)=><td key={index} data-column={columns[index]}>{cell}</td>)}</tr>)}</tbody>
+    </table>
+  </div>
+}
+
+export function Pager({previous,next}: {previous?:()=>void;next?:()=>void}) {
+  if (!previous && !next) return null
+  return <div className="panel-actions">
+    <button className="chip" disabled={!previous} onClick={previous}>上一页</button>
+    <button className="chip" disabled={!next} onClick={next}>下一页</button>
+  </div>
+}
+
+export function usePagination<T>(first:T) {
+  const [trail,setTrail]=useState([first])
+  return {
+    cursor:trail.at(-1)!,
+    reset:()=>setTrail([first]),
+    previous:trail.length>1?()=>setTrail(values=>values.slice(0,-1)):undefined,
+    next:(value:T)=>setTrail(values=>[...values,value]),
+  }
+}
+
+export function Filters({children, apply}: {children:ReactNode;apply:(data:FormData)=>void}) {
+  return <form className="panel-filters" onSubmit={event=>{event.preventDefault();apply(new FormData(event.currentTarget))}}>
+    {children}<button className="chip">筛选</button>
+  </form>
+}
+
+export function EditDialog({title,close,save,children,submit='保存',className}: {
+  title:string;close:()=>void;save:(data:FormData)=>Promise<unknown>;children:ReactNode;submit?:string;className?:string
+}) {
+  const [busy,setBusy]=useState(false)
+  const [error,setError]=useState('')
+  async function action(event:FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (busy) return
+    setBusy(true)
+    setError('')
+    try {
+      await save(new FormData(event.currentTarget))
+      close()
+    } catch (reason) {
+      setError(message(reason))
+    } finally {setBusy(false)}
+  }
+  return <Dialog title={title} className={className} close={()=>{if(!busy)close()}}>
+    <form className="work-form panel-edit" onSubmit={event=>void action(event)}>
+      <div className="panel-scroll"><fieldset disabled={busy}>{children}</fieldset></div>
+      {error && <p className="error" role="alert">{error}</p>}
+      <div className="panel-actions"><button type="button" className="chip" disabled={busy} onClick={close}>取消</button>
+        <button className="primary" disabled={busy}>{busy?'正在保存…':submit}</button></div>
+    </form>
+  </Dialog>
+}
+
+export function TimeRange({from,until}: {from?:string;until?:string}) {
+  return <><label>开始时间<input type="datetime-local" name="from" defaultValue={from} /></label>
+    <label>结束时间（不含）<input type="datetime-local" name="until" defaultValue={until} /></label></>
+}
+
+export function field(data:FormData,name:string) {return String(data.get(name) ?? '').trim()}
+export function timeValue(data:FormData,name:string) {
+  const value=field(data,name)
+  return value ? BigInt(new Date(value).getTime()) : 0n
+}
+
+export function dateLabel(value:bigint) {return value ? new Date(Number(value)).toLocaleString('zh-CN') : '—'}

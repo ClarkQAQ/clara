@@ -1,0 +1,9 @@
+version: "2"
+sql:
+  - engine: sqlite
+    schema: [internal/db/owners.sql, internal/db/accounts.sql, internal/db/accounts_v2.sql, internal/db/conversations.sql, internal/db/conversations_v2.sql, internal/db/files.sql, internal/db/devices.sql]
+    queries: internal/db/queries.sql
+    gen:
+      go:
+        package: query
+        out: internal/db/query

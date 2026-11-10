@@ -1,0 +1,902 @@
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { mkdtemp, mkdir, readFile, rm } from 'node:fs/promises'
+import { createServer as createHTTPServer } from 'node:http'
+import { createServer } from 'node:net'
+import { tmpdir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { chromium, firefox } from 'playwright'
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+const dir = await mkdtemp(join(tmpdir(), 'clara-e2e-'))
+const results = process.env.CLARA_TEST_RESULTS || join(root,'test-results')
+const port = await new Promise((resolve, reject) => {
+  const server = createServer().listen(0, '127.0.0.1', () => {
+    const port = server.address().port
+    server.close(error => error ? reject(error) : resolve(port))
+  })
+})
+const base = `http://127.0.0.1:${port}`
+const upstream = createHTTPServer(async (request, response) => {
+  if(request.url==='/v1/models'){
+    response.writeHead(200,{'content-type':'application/json'})
+    response.end(JSON.stringify({data:[{id:'native-test'},{id:'unused-test'},...Array.from({length:65},(_,i)=>({id:'fixture-model-'+String(i).padStart(2,'0')}))]}))
+    return
+  }
+  const chunks = []
+  for await (const chunk of request) chunks.push(chunk)
+  const {model,reasoning} = JSON.parse(Buffer.concat(chunks))
+  const usedSecondary=request.headers.authorization==='Bearer fixture-secondary'
+  response.writeHead(200, {'content-type':'application/json'})
+  response.end(JSON.stringify({id:'resp_fixture',model,status:'completed',reasoning,usedSecondary,output:[],usage:{input_tokens:2,output_tokens:3,total_tokens:5}}))
+})
+await new Promise(resolve => upstream.listen(0, '127.0.0.1', resolve))
+const upstreamURL = `http://127.0.0.1:${upstream.address().port}`
+const adminCredentials = {email:'admin@example.test',password:'browser-admin-password'}
+const adminReads = ['ListAccounts','RevealModelChannelValue','ListRoutingOptions','ListModelChannels','ListManagedModels','ListRequestLogs','WatchRequestLogs','ListAudit','GetDiagnostics']
+function rpc(method, payload, token) {
+  return fetch(`${base}/rpc/clara.v1.CloudService/${method}`,{
+    method:'POST',
+    headers:{'content-type':'application/json','connect-protocol-version':'1',...(token ? {authorization:'Bearer '+token} : {})},
+    body:JSON.stringify(payload),
+  })
+}
+
+async function verifyAdmin(browser, viewport, mobile, name, gatewayToken) {
+  const context = await browser.newContext({viewport,hasTouch:mobile,colorScheme:'dark',acceptDownloads:true})
+  const page = await context.newPage()
+  page.setDefaultTimeout(8000)
+  try {
+    const button = label => page.getByRole('button',{name:label,exact:true})
+    const heading = label => page.getByRole('heading',{name:label,exact:true})
+    const rail = page.getByRole('navigation',{name:'主导航'})
+    const admin = page.getByRole('navigation',{name:'后台管理'})
+    const openDrawer = async () => {
+      if (mobile) await button('展开导航').tap()
+    }
+    const clickSection = async label => {
+      await openDrawer()
+      await admin.getByRole('button',{name:label,exact:true}).click()
+      await heading(label).waitFor()
+    }
+    const openSettings = async () => {
+      await openDrawer()
+      await rail.getByRole('button',{name:'设置',exact:true}).click()
+    }
+    const reads=[]
+    page.on('request',request=>{
+      const method=new URL(request.url()).pathname.split('/').at(-1)
+      if(adminReads.includes(method))reads.push(method)
+    })
+
+    await page.goto(base+'/admin/audit')
+    await button('登录').waitFor()
+    assert.deepEqual(reads,[])
+    await page.getByLabel('邮箱').fill(adminCredentials.email)
+    await page.getByLabel('密码').fill(adminCredentials.password)
+    await button('登录').click()
+    await heading('审计记录').waitFor()
+    assert.equal(new URL(page.url()).pathname,'/admin/audit')
+    await openDrawer()
+    assert.equal(await rail.count(),1)
+    await rail.getByRole('button',{name:'主页',exact:true}).click()
+    await heading('我们要做什么？').waitFor()
+
+    const splitter=page.getByRole('separator',{name:'调整侧栏宽度'})
+    const sidebar=page.locator('#workspace-sidebar')
+    const width=async()=>Math.round((await sidebar.boundingBox()).width)
+    await openDrawer()
+    assert.equal(await width(),224)
+    const scrollLayout=await sidebar.evaluate(panel=>{
+      const shortcuts=panel.querySelector('.nav-shortcuts')
+      const [first,second]=[...shortcuts.children].map(row=>row.getBoundingClientRect())
+      const list=panel.querySelector('.nav-content')
+      const before=list.clientWidth
+      const spacer=document.createElement('div')
+      spacer.style.height='2000px'
+      list.appendChild(spacer)
+      const {left,width}=spacer.getBoundingClientRect()
+      const overflowing=list.scrollHeight>list.clientHeight
+      list.scrollTop=200
+      const scrollbar=CSS.supports('selector(::-webkit-scrollbar)')
+        ? [getComputedStyle(list,'::-webkit-scrollbar-thumb').borderTopLeftRadius,getComputedStyle(list,'::-webkit-scrollbar').width]
+        : [
+          // Headless Firefox can suppress native scrollbar widths at the browser level.
+          [...document.styleSheets].some(sheet=>[...sheet.cssRules].some(rule=>
+            rule instanceof CSSStyleRule && rule.style.scrollbarWidth==='thin' && list.matches(rule.selectorText))),
+          getComputedStyle(list).scrollbarColor,
+        ]
+      const result={
+        gap:second.top-first.bottom,before,after:list.clientWidth,overflowing,scrollbar,
+        aligned:left===first.left && width===first.width,
+        firstShortcutUnmoved:shortcuts.firstElementChild.getBoundingClientRect().top===first.top,
+      }
+      spacer.remove()
+      return result
+    })
+    assert.equal(scrollLayout.gap,2)
+    assert.equal(scrollLayout.before,scrollLayout.after)
+    assert(scrollLayout.overflowing && scrollLayout.firstShortcutUnmoved && scrollLayout.aligned)
+    if(name.startsWith('chromium')) assert.deepEqual(scrollLayout.scrollbar,['8px','8px'])
+    else {
+      assert.equal(scrollLayout.scrollbar[0],true)
+      assert.notEqual(scrollLayout.scrollbar[1],'auto')
+    }
+
+    const bounds=await splitter.boundingBox()
+    const startX=Math.round(bounds.x+bounds.width/2)
+    const startY=160
+    const offset=64
+    if(mobile && name.startsWith('chromium')){
+      const touch=await context.newCDPSession(page)
+      const point=x=>[{x,y:startY}]
+      await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:point(startX)})
+      await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:point(startX+offset)})
+      await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+      await touch.detach()
+    }else{
+      await page.mouse.move(startX,startY)
+      await page.mouse.down()
+      await page.mouse.move(startX+offset,startY,{steps:4})
+      await page.mouse.up()
+    }
+    await page.waitForFunction(value=>document.getElementById('workspace-sidebar').getBoundingClientRect().width===value,288)
+    await splitter.press('ArrowRight')
+    assert.equal(await width(),300)
+    assert.equal(await splitter.getAttribute('aria-valuenow'),'300')
+
+    for(const label of ['资料空间','定时任务','设置','主页']){
+      await rail.getByRole('button',{name:label,exact:true}).click()
+      await openDrawer()
+      assert.equal(await width(),300)
+    }
+    if(mobile) await button('关闭导航').click()
+    else {
+      await button('收起侧栏').click()
+      await splitter.waitFor({state:'hidden'})
+      await button('展开导航').click()
+      assert.equal(await width(),300)
+      await page.setViewportSize({width:320,height:viewport.height})
+      await button('展开导航').click()
+      assert.equal(await width(),240)
+      await page.setViewportSize(viewport)
+      await page.waitForFunction(()=>!document.querySelector('main').inert)
+      assert.equal(await width(),300)
+    }
+    await page.reload()
+    await heading('我们要做什么？').waitFor()
+    await openDrawer()
+    assert.equal(await width(),300)
+    if(mobile) await button('关闭导航').click()
+
+    await page.getByRole('textbox',{name:'交给 Clara Cloud'}).fill('后台返回验证')
+    await button('发送消息').click()
+    await page.getByText('Clara 演示回复：后台返回验证',{exact:true}).waitFor()
+    const chatURL=page.url()
+    const draft=page.getByRole('textbox',{name:'发送消息'})
+    await draft.fill('未发送的草稿')
+
+    await openSettings()
+    await clickSection('账号管理')
+    await openDrawer()
+    assert.equal(await width(),300)
+    if(mobile) await button('关闭导航').click()
+    await page.getByRole('row').filter({hasText:adminCredentials.email}).waitFor()
+    await page.screenshot({path:join(results,name+'-admin-accounts.png')})
+    await button('新建账号').click()
+    const email=name+'-created@example.test'
+    await page.getByLabel('账号邮箱').fill(email)
+    await page.getByLabel('初始密码').fill('temporary-account-password')
+    await button('保存').click()
+    const account=page.getByRole('row').filter({hasText:email})
+    await account.waitFor()
+    await page.getByLabel('搜索账号').fill(email)
+    await button('筛选').click()
+    await account.waitFor()
+    await account.getByRole('button',{name:'编辑',exact:true}).click()
+    const displayName='显示名称 '+name
+    await page.getByLabel('显示名称').fill(displayName)
+    await page.getByLabel('管理员权限').check()
+    await button('保存').click()
+    await account.getByText('管理员',{exact:true}).waitFor()
+    await account.getByText(displayName,{exact:true}).waitFor()
+    await account.getByRole('button',{name:'登录链接',exact:true}).click()
+    const grant=await page.getByRole('textbox',{name:'登录链接'}).inputValue()
+    const delegated=await context.newPage()
+    await delegated.goto(grant)
+    await delegated.getByRole('heading',{name:'我们要做什么？'}).waitFor()
+    assert.equal(new URL(delegated.url()).hash,'')
+    await delegated.goto(base+'/admin/diagnostics')
+    await delegated.getByRole('heading',{name:'部署诊断'}).waitFor()
+    await delegated.goto(grant)
+    await delegated.getByRole('alert').getByText('登录链接已使用、已过期或无效').waitFor()
+    await delegated.close()
+    await button('关闭').click()
+
+    await clickSection('模型渠道')
+    await button('新建模型渠道').click()
+    const channelName=name+'-upstream'
+    await page.getByLabel('渠道名称').fill(channelName)
+    await page.getByLabel('上游 API 地址').fill(upstreamURL)
+    await button('添加密钥').click()
+    await page.getByLabel('密钥名称',{exact:true}).fill('Primary')
+    await page.getByLabel('密钥值',{exact:true}).fill('fixture-primary')
+    await button('完成编辑密钥 Primary').click()
+    await button('添加密钥').click()
+    await page.getByLabel('密钥名称',{exact:true}).fill('Secondary')
+    await page.getByLabel('密钥值',{exact:true}).fill('fixture-secondary')
+    await button('完成编辑密钥 Secondary').click()
+    await page.getByText('自定义 Header 与参数',{exact:true}).click()
+    await button('添加 Header').click()
+    await page.getByLabel('Header名称',{exact:true}).fill('X-Fixture')
+    await page.getByLabel('Header值',{exact:true}).fill('fixture-header')
+    await button('完成编辑Header X-Fixture').click()
+    await button('拉取模型').click()
+    const modelPicker=page.getByRole('combobox',{name:'可用上游模型',exact:true})
+    await page.getByPlaceholder('剩余 67 个',{exact:true}).waitFor()
+    await modelPicker.scrollIntoViewIfNeeded()
+    const layout=()=>page.getByRole('dialog').evaluate(dialog=>{
+      const box=dialog.getBoundingClientRect()
+      return [box.y,box.height,dialog.querySelector('.panel-scroll').scrollTop]
+    })
+    const beforePicker=await layout()
+    await modelPicker.click()
+    const popover=page.locator('.dropdown-float:popover-open')
+    await popover.getByRole('option',{name:'fixture-model-00',exact:true}).waitFor()
+    assert.equal(await popover.getByRole('option').count(),30)
+    assert.deepEqual(await layout(),beforePicker)
+    await popover.locator('.dropdown-items').evaluate(list=>{list.scrollTop=list.scrollHeight})
+    await popover.getByRole('option',{name:'fixture-model-59',exact:true}).waitFor()
+    assert.equal(await popover.getByRole('option').count(),60)
+    await modelPicker.fill('native')
+    const upstreamModel=popover.getByRole('option',{name:'native-test',exact:true})
+    if(mobile)await upstreamModel.tap()
+    else await upstreamModel.click()
+    await page.getByPlaceholder('剩余 66 个',{exact:true}).waitFor()
+    await page.screenshot({path:join(results,name+'-channel-editor.png')})
+    await button('保存').click()
+    const channelRow=page.getByRole('row').filter({hasText:channelName})
+    await channelRow.waitFor()
+    await channelRow.getByRole('button',{name:'编辑',exact:true}).click()
+    const geometry=()=>page.getByRole('dialog').evaluate(dialog=>{
+      const boxes=[dialog,...dialog.querySelectorAll('.credential-line,.config-section')]
+      const scroll=dialog.querySelector('.panel-scroll').scrollTop
+      return [scroll,...boxes.map(element=>{
+        const {y,height}=element.getBoundingClientRect()
+        return [y,height]
+      })]
+    })
+    for(const [label,kind,expected] of [
+      ['密钥 Secondary','密钥','fixture-secondary'],
+      ['Header X-Fixture','Header','fixture-header'],
+    ]){
+      const show=button('显示'+label)
+      await show.scrollIntoViewIfNeeded()
+      const before=await geometry()
+      await show.click()
+      const revealed=page.getByRole('textbox',{name:'已保存的'+kind+'值',exact:true})
+      await revealed.waitFor()
+      assert.equal(await revealed.inputValue(),expected)
+      assert.deepEqual(await geometry(),before,kind+' 回显时布局移动')
+      await button('隐藏'+label).click()
+      await revealed.waitFor({state:'hidden'})
+      assert.deepEqual(await geometry(),before,kind+' 隐藏时布局移动')
+    }
+    await button('取消').click()
+
+    await clickSection('模型')
+    await button('新建模型').click()
+    const alias=name+'-relay'
+    await page.getByLabel('模型 API ID').fill(alias)
+    await page.getByLabel('显示名称').fill('测试模型')
+    await page.getByLabel('上下文窗口（token）').fill('8192')
+    await page.getByRole('switch',{name:'启用推理强度'}).check()
+    await button('添加档位').click()
+    await page.getByLabel('推理档位',{exact:true}).selectOption('high')
+    await page.getByLabel('high 档位显示名称',{exact:true}).fill('高档')
+    await page.getByRole('switch',{name:'配置单价'}).check()
+    await page.getByLabel('输入',{exact:true}).fill('0.12')
+    await page.getByLabel('输出',{exact:true}).fill('0.4')
+    assert.equal(await page.getByLabel('币种',{exact:true}).count(),0)
+    const checkScrollGutter=()=>page.locator('.model-editor .panel-scroll').evaluate(scroll=>{
+      const field=scroll.querySelector('.config-section')
+      const fieldset=scroll.querySelector('fieldset')
+      const previousHeight=scroll.style.height
+      const previousFlex=scroll.style.flex
+      scroll.style.flex='none'
+      scroll.style.height='120px'
+      const sections=[...fieldset.children]
+      sections.slice(1).forEach(section=>{section.hidden=true;section.style.display='none'})
+      const box=()=>{const {x,width}=field.getBoundingClientRect();return [x,width,scroll.clientWidth]}
+      const spacer=document.createElement('div')
+      scroll.appendChild(spacer)
+      const shortHeight=field.getBoundingClientRect().height+30
+      scroll.style.height=shortHeight+'px'
+      const short=box()
+      const fits=scroll.scrollHeight===scroll.clientHeight
+      spacer.style.height='200px'
+      const long=box()
+      const overflows=scroll.scrollHeight>scroll.clientHeight
+      spacer.remove()
+      const restored=box()
+      sections.slice(1).forEach(section=>{section.hidden=false;section.style.removeProperty('display')})
+      scroll.style.height=previousHeight
+      scroll.style.flex=previousFlex
+      return {short,long,restored,fits,overflows}
+    })
+    const gutter=await checkScrollGutter()
+    assert(gutter.fits && gutter.overflows)
+    assert.deepEqual(gutter.short,gutter.long,'scrollbar changed horizontal form layout')
+    assert.deepEqual(gutter.short,gutter.restored,'scrollbar removal changed horizontal form layout')
+    await button('添加候选').click()
+    const chooseCandidate=async (label,query,option,checkPaging=false)=>{
+      await button(label).click()
+      const search=popover.getByRole('combobox',{name:'搜索'+label})
+      const aligned=()=>popover.locator('.dropdown-search').evaluate(wrapper=>{
+        const [icon,input]=[wrapper.querySelector('svg'),wrapper.querySelector('input')].map(item=>item.getBoundingClientRect())
+        return Math.abs((icon.y+icon.height/2)-(input.y+input.height/2))<1 && icon.right<input.x
+      })
+      await search.waitFor()
+      assert(await aligned(),label+' search input is misaligned')
+      if(checkPaging){
+        await popover.getByRole('option').nth(29).waitFor({state:'attached'})
+        assert.equal(await popover.getByRole('option').count(),30)
+        const items=popover.locator('.dropdown-items')
+        await items.evaluate(list=>{list.scrollTop=list.scrollHeight})
+        await popover.getByRole('option').nth(30).waitFor({state:'attached'})
+        assert(await aligned(),label+' is misaligned after loading the next page')
+      }
+      await search.fill(query)
+      assert(await aligned(),label+' loading state is misaligned')
+      const row=popover.getByRole('option',{name:option,exact:true})
+      await row.waitFor()
+      assert(await aligned(),label+' search result is misaligned')
+      await row.click()
+    }
+    await chooseCandidate('渠道 1','pagination-end','pagination-end',true)
+    await chooseCandidate('上游模型 1','paging-model-32','paging-model-32',true)
+    await chooseCandidate('密钥 1','paging-key-32','paging-key-32',true)
+    await chooseCandidate('渠道 1',channelName,channelName)
+    await chooseCandidate('上游模型 1','native','native-test')
+    await chooseCandidate('密钥 1','全部','全部启用密钥')
+    await page.screenshot({path:join(results,name+'-model-editor.png')})
+    await button('保存').click()
+    const modelRow=page.getByRole('row').filter({hasText:alias})
+    await modelRow.waitFor()
+    await modelRow.getByRole('button',{name:'编辑',exact:true}).click()
+    assert.equal(await page.getByLabel('high 档位显示名称',{exact:true}).inputValue(),'高档')
+    await button('取消').click()
+    await modelRow.getByRole('button',{name:'切换 测试模型 的当前上游'}).click()
+    await popover.getByRole('option',{name:channelName+' · native-test · Secondary',exact:true}).click()
+    await modelRow.getByText(channelName+' · Secondary',{exact:true}).waitFor()
+    await page.screenshot({path:join(results,name+'-admin-models.png')})
+
+    await clickSection('请求日志')
+    await page.getByRole('heading',{name:'用量热力图',exact:false}).waitFor()
+    const relay=await fetch(base+'/v1/responses',{
+      method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+gatewayToken},
+      body:JSON.stringify({model:alias,input:'browser test',reasoning:{effort:'high'}}),
+    })
+    assert.equal(relay.status,200,await relay.clone().text())
+    const result=await relay.json()
+    assert.equal(result.model,alias)
+    assert.equal(result.reasoning.effort,'high')
+    assert.equal(result.usedSecondary,true)
+    const logRow=page.getByRole('row').filter({hasText:alias})
+    await logRow.waitFor()
+    await logRow.getByText(/ TPS$/).waitFor()
+    await logRow.getByRole('button',{name:adminCredentials.email}).click()
+    await page.getByRole('dialog',{name:'账号信息'}).getByText(adminCredentials.email).first().waitFor()
+    await button('关闭').click()
+    await logRow.getByRole('button',{name:'详情'}).click()
+    await page.getByText(/"input":"browser test"/).waitFor()
+    await button('输出正文').click()
+    await page.getByText(/"usedSecondary":true/).waitFor()
+    await button('关闭').click()
+    assert.equal(await page.getByRole('region',{name:'按日统计'}).getByRole('button').count(),365)
+    const lastDay=page.getByRole('region',{name:'按日统计'}).getByRole('button').last()
+    await lastDay.click()
+    await page.locator('.heat-description').getByText(/请求 · .* token/).waitFor()
+    await button('上一年').click()
+    await button('下一年').waitFor()
+    await button('下一年').click()
+    await page.goBack()
+    await heading('模型').waitFor()
+    await page.goForward()
+    await heading('请求日志').waitFor()
+    await page.screenshot({path:join(results,name+'-admin-requests.png')})
+    const localDate=(offset)=>{
+      const date=new Date(Date.now()+offset)
+      return new Date(date.getTime()-date.getTimezoneOffset()*60000).toISOString().slice(0,16)
+    }
+    await page.getByLabel('开始时间',{exact:true}).fill(localDate(-300000))
+    await page.getByLabel('结束时间（不含）',{exact:true}).fill(localDate(300000))
+    await page.getByLabel('模型 ID',{exact:true}).fill(alias)
+    await button('筛选').click()
+    for(const includeBodies of [false,true]){
+      const pending=page.waitForEvent('download')
+      await button('导出 JSONL').click()
+      if(includeBodies)await page.getByRole('switch',{name:'包含请求和响应正文'}).check()
+      await button('下载').click()
+      const download=await pending
+      assert.equal(download.suggestedFilename(),'request-logs.jsonl')
+      const lines=(await readFile(await download.path(),'utf8')).trim().split('\n').map(JSON.parse)
+      assert.equal(lines.length,1)
+      assert.equal(lines[0].model,alias)
+      assert.equal('input_body' in lines[0],includeBodies)
+      if(includeBodies){
+        assert.equal(JSON.parse(lines[0].input_body.content).input,'browser test')
+        assert.equal(JSON.parse(lines[0].output_body.content).usedSecondary,true)
+      }
+      await page.getByRole('dialog',{name:'导出请求日志'}).waitFor({state:'hidden'})
+    }
+    await button('清除时间段').click()
+    await button('确认清除').click()
+    await page.getByRole('row').filter({hasText:alias}).waitFor({state:'hidden'})
+
+    await clickSection('审计记录')
+    const auditRow=page.getByRole('row').filter({hasText:'account.update'}).first()
+    await auditRow.getByRole('button',{name:displayName}).click()
+    await page.getByRole('dialog',{name:'账号信息'}).getByText(displayName,{exact:true}).waitFor()
+    await button('关闭').click()
+    await auditRow.getByRole('button',{name:'详情'}).click()
+    await page.getByRole('heading',{name:'字段差异'}).waitFor()
+    await button('关闭').click()
+    await clickSection('部署诊断')
+    await page.getByText('SQLite 账号数',{exact:true}).waitFor()
+    await page.screenshot({path:join(results,name+'-admin-diagnostics.png')})
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth),viewport.width)
+    await openDrawer()
+    await rail.getByRole('button',{name:'主页',exact:true}).click()
+    assert.equal(page.url(),chatURL)
+    assert.equal(await draft.inputValue(),'未发送的草稿')
+
+    await page.goto(base+'/admin')
+    await heading('部署诊断').waitFor()
+    assert.equal(new URL(page.url()).pathname,'/admin/diagnostics')
+    assert.equal((await page.request.get(base+'/admin/unknown')).status(),404)
+  } finally {
+    await context.close()
+  }
+}
+
+const binary = process.env.CLARA_TEST_BINARY || 'go'
+const args = process.env.CLARA_TEST_BINARY ? ['server'] : ['run', '.', 'server']
+const server = spawn(binary, args, {
+  cwd: root,
+  env: {...process.env, LISTEN:`127.0.0.1:${port}`, DATA_ROOT:dir, WEB_ROOT:join(root,'web','dist'), ACCOUNT_REGISTRATION:'true', MODEL_DEMO:'true',BILLING_CURRENCY:'',SECRETS_CONFIG_KEY:Buffer.alloc(32).toString('base64')},
+  stdio: ['ignore','ignore','inherit'],
+  detached: true,
+})
+try {
+  let ready = false
+  for (let i = 0; i < 80; i++) {
+    try { ready = (await fetch(base)).ok } catch {}
+    if (ready) break
+    await new Promise(resolve => setTimeout(resolve, 250))
+  }
+  assert(ready, 'Clara Cloud did not start')
+  const registration = await rpc('Register',adminCredentials)
+  assert(registration.ok,await registration.clone().text())
+  const admin = await registration.json()
+  assert.equal(admin.account.admin,true)
+  const rotation = await rpc('RotateAPIKey',{},admin.token)
+  assert(rotation.ok,await rotation.clone().text())
+  const {token:gatewayToken} = await rotation.json()
+  assert(gatewayToken)
+  for(let i=0;i<33;i++){
+    const channel={name:'paging-channel-'+i,endpoint:upstreamURL,enabled:true,protocols:['responses'],models:['native-test']}
+    const created=await rpc('PutModelChannel',{channel},admin.token)
+    assert(created.ok,await created.text())
+  }
+  const numbered=(prefix,i)=>prefix+'-'+String(i).padStart(2,'0')
+  const created=await rpc('PutModelChannel',{channel:{
+    name:'pagination-end',endpoint:upstreamURL,enabled:true,protocols:['responses'],
+    models:Array.from({length:33},(_,i)=>numbered('paging-model',i)),
+    keys:Array.from({length:33},(_,i)=>({name:numbered('paging-key',i),enabled:true,secret:'fixture-paging-key'})),
+  }},admin.token)
+  assert(created.ok,await created.text())
+  await mkdir(results, {recursive:true})
+  for (const [engine, runtime, executablePath] of [
+    ['chromium', chromium, process.env.CHROMIUM_EXECUTABLE],
+    ['firefox', firefox, process.env.FIREFOX_EXECUTABLE],
+  ]) {
+    const browser = await runtime.launch({executablePath})
+    try {
+      for (const [size, viewport] of [
+        ['desktop', {width:1440,height:900}],
+        ['mobile', {width:390,height:844}],
+      ]) {
+        const name = engine + '-' + size
+        const mobile = size === 'mobile'
+        const page = await browser.newPage({viewport, hasTouch:mobile, colorScheme:'dark'})
+        page.setDefaultTimeout(8000)
+        await page.addInitScript(() => {
+          Object.defineProperty(navigator, 'clipboard', {value: {
+            writeText: async text => { window.copiedMessage = text },
+          }})
+        })
+        const button = label => page.getByRole('button',{name:label,exact:true})
+        const heading = label => page.getByRole('heading',{name:label,exact:true})
+        const shot = label => page.screenshot({path:join(results,name+'-'+label+'.png')})
+        const nav = page.getByRole('navigation',{name:'主导航'})
+        const drawer = async () => {
+          if (mobile) await button('展开导航').tap()
+        }
+        const navigate = async label => {
+          await drawer()
+          await nav.getByRole('button',{name:label,exact:true}).click()
+        }
+        const setting = async label => {
+          await drawer()
+          await page.getByRole('complementary',{name:'设置导航'}).getByRole('button',{name:label,exact:true}).click()
+        }
+
+        await page.goto(base)
+        await button('没有账号？注册').click()
+        await page.getByLabel('邮箱').fill(name+'@example.test')
+        await page.getByLabel('密码').fill('browser-test-password')
+        await button('注册').click()
+        await heading('我们要做什么？').waitFor()
+        await shot('home')
+        if (mobile) {
+          await drawer()
+          await nav.waitFor()
+          await shot('drawer')
+          await button('关闭导航').tap()
+        }
+
+        await button('选择模型').click()
+        const effort = page.getByRole('group',{name:'推理强度'})
+        const slider=effort.getByRole('slider',{name:'推理强度'})
+        const bounds=await slider.boundingBox()
+        const end={position:{x:Math.floor(bounds.width)-7,y:15}}
+        if(mobile)await slider.tap(end)
+        else await slider.click(end)
+        assert.equal(await slider.getAttribute('aria-valuetext'),'高')
+        await button('恢复默认推理强度').click()
+        await slider.press('ArrowRight')
+        assert.equal(await slider.getAttribute('aria-valuetext'),'低')
+        await shot('effort')
+        await effort.getByRole('button',{name:/demo/}).click()
+        await page.getByRole('group',{name:'模型目录'}).waitFor()
+        await shot('models')
+        await page.keyboard.press('Escape')
+
+        const catalogRoute='**/clara.v1.CloudService/ListModels'
+        await page.route(catalogRoute,async route=>{
+          const response=await route.fetch()
+          const catalog=await response.json()
+          catalog.models.push(
+            {alias:'managed-effort',displayName:'测试推理档位',reasoningEfforts:['none','low','high','max'],reasoningLevels:[
+              {level:'none',displayName:'关闭'},{level:'low',displayName:'低'},{level:'high',displayName:'中'},{level:'max',displayName:'高'},
+            ]},
+            {alias:'single-effort',displayName:'单档推理',reasoningEfforts:['low']},
+            {alias:'no-effort',displayName:'无推理档位'},
+          )
+          await route.fulfill({response,json:catalog})
+        })
+        await button('选择模型').click()
+        await effort.getByRole('button',{name:/切换模型/}).click()
+        const modelList=page.getByRole('group',{name:'模型目录'})
+        await modelList.getByRole('button',{name:/测试推理档位/}).click()
+        await button('选择模型').click()
+        assert.equal(await effort.locator('.effort-ticks i').count(),4)
+        assert.equal(await slider.getAttribute('max'),'3')
+        assert.equal(await slider.getAttribute('aria-valuetext'),'默认强度')
+        assert.deepEqual(await effort.locator('.effort-levels button').allTextContents(),['关闭','低','中','高'])
+        for(const [key,label] of [['Home','关闭'],['ArrowRight','低'],['ArrowRight','中'],['End','高']]){
+          await slider.press(key)
+          assert.equal(await slider.getAttribute('aria-valuetext'),label)
+          assert.notEqual(await slider.getAttribute('aria-disabled'),'true')
+        }
+        const motion=await effort.evaluate(group=>{
+          const rail=group.querySelector('.effort-fill')
+          const star=group.querySelector('.effort-particles i')
+          return [getComputedStyle(rail).backgroundPosition,getComputedStyle(star).transform]
+        })
+        await page.waitForFunction(([position,transform])=>{
+          const rail=document.querySelector('.effort-fill')
+          const star=document.querySelector('.effort-particles i')
+          return getComputedStyle(rail).backgroundPosition!==position && getComputedStyle(star).transform!==transform
+        },motion)
+        await shot('effort-max')
+        await page.emulateMedia({reducedMotion:'reduce'})
+        const animation=async selector=>effort.locator(selector).first().evaluate(node=>getComputedStyle(node).animationName)
+        assert.equal(await animation('.effort-fill'),'none')
+        assert.equal(await animation('.effort-particles i'),'none')
+        await page.emulateMedia({reducedMotion:'no-preference'})
+
+        await page.reload()
+        await button('选择模型').filter({hasText:'测试推理档位高'}).waitFor()
+        await button('选择模型').click()
+        assert.equal(await slider.getAttribute('aria-valuetext'),'高')
+        await button('恢复默认推理强度').click()
+        assert.equal(await slider.getAttribute('aria-valuetext'),'默认强度')
+        assert.equal(await effort.locator('.effort-particles').count(),0)
+
+        await effort.getByRole('button',{name:/切换模型/}).click()
+        await modelList.getByRole('button',{name:/单档推理/}).click()
+        await button('选择模型').click()
+        assert.equal(await effort.locator('.effort-ticks i').count(),1)
+        assert.equal(await slider.getAttribute('max'),'0')
+        await effort.getByRole('button',{name:'低',exact:true}).click()
+        assert.equal(await slider.getAttribute('aria-valuetext'),'低')
+        await effort.getByRole('button',{name:/切换模型/}).click()
+        await modelList.getByRole('button',{name:/无推理档位/}).click()
+        await button('选择模型').click()
+        await modelList.waitFor()
+        assert.equal(await slider.count(),0)
+        await modelList.getByRole('button',{name:/^默认/}).click()
+        await page.unroute(catalogRoute)
+        await button('选择模型').click()
+        await slider.press('ArrowRight')
+        await page.keyboard.press('Escape')
+
+        await navigate('资料空间')
+        await heading('全部').waitFor()
+        await button('创建').last().click()
+        await button('新建文件夹').click()
+        await page.getByLabel('文件夹名称').fill('工作文件')
+        await page.getByRole('dialog').getByRole('button',{name:'创建'}).click()
+        await button('工作文件').click()
+        const upload = page.waitForEvent('filechooser')
+        await button('上传文件').click()
+        await (await upload).setFiles({name:'reference.txt',mimeType:'text/plain',buffer:Buffer.from('reference for Clara')})
+        await button('reference.txt').waitFor()
+        await shot('library')
+        await button('网格视图').click()
+        assert.equal(await button('网格视图').getAttribute('aria-pressed'),'true')
+        await button('上一级').click()
+        await page.getByRole('textbox',{name:'搜索资料空间'}).fill('reference')
+        await page.locator('.library-open').getByText('reference.txt').waitFor()
+
+        await navigate('主页')
+        await button('添加内容').click()
+        await shot('add')
+        await button('从资料空间添加').click()
+        await page.getByRole('dialog').getByRole('textbox',{name:'搜索资料空间'}).fill('reference')
+        await page.getByRole('dialog').getByRole('button',{name:'reference.txt'}).click()
+        await button('移除 reference.txt').waitFor()
+
+        const composer = page.getByRole('textbox',{name:'交给 Clara Cloud'})
+        await composer.fill('浏览器验证 SLOW_TEST')
+        if (mobile) {
+          await page.setViewportSize({...viewport,height:480})
+          const area = await composer.boundingBox()
+          assert(area && area.y + area.height <= 480,'composer should stay in the visible viewport')
+          await page.setViewportSize(viewport)
+        }
+        await composer.press('Enter')
+        await page.locator('.message.mine').getByText('浏览器验证 SLOW_TEST',{exact:true}).waitFor()
+        await page.reload()
+        await page.getByText(/Clara 演示回复：浏览器验证 SLOW_TEST.*Attachment:/s).waitFor()
+        assert.match(await button('选择模型').innerText(),/低/)
+        await page.getByRole('textbox',{name:'发送消息'}).fill('验证过程 TIMELINE_LIVE_TEST')
+        await button('发送消息').click()
+        const execution = page.getByRole('region',{name:'执行过程'}).last()
+        const timer = execution.getByRole('button',{name:/^用时/})
+        await execution.getByText('正在验证账号沙盒',{exact:true}).waitFor()
+        assert.equal(await timer.getAttribute('aria-expanded'),'true')
+        await execution.getByRole('button',{name:/用时 [1-9] 秒/}).waitFor()
+        const executed = page.getByText('Clara 演示回复：验证过程 TIMELINE_LIVE_TEST',{exact:true})
+        await executed.waitFor()
+        assert.equal(await executed.count(),1)
+        assert.equal(await timer.getAttribute('aria-expanded'),'false')
+        assert.equal(await execution.locator('.tool-group').count(),0)
+        await timer.click()
+        await execution.getByText('运行了命令',{exact:true}).click()
+        const shell = execution.getByRole('button',{name:/已运行 printf sandbox/})
+        assert(await shell.locator('span').evaluate(label => label.scrollWidth > label.clientWidth), 'long command summary should truncate')
+        await shell.click()
+        const shellOutput = execution.getByLabel('工具输出')
+        await shellOutput.waitFor()
+        assert.match(await shellOutput.innerText(), /sandbox\nx{800}\nsandbox log line/)
+        const widths = await execution.locator('.tool-detail').evaluate(detail => {
+          const timeline = detail.closest('.timeline')
+          const process = detail.closest('.turn-process')
+          const rows = detail.closest('.tool-rows')
+          return {
+            panelFits: detail.getBoundingClientRect().right <= process.getBoundingClientRect().right,
+            textFits: [...detail.querySelectorAll('pre')].every(pre => pre.scrollWidth <= pre.clientWidth),
+            verticalScroll: rows.scrollHeight > rows.clientHeight,
+            timelineFits: timeline.scrollWidth <= timeline.clientWidth,
+          }
+        })
+        assert.deepEqual(widths, {panelFits: true, textFits: true, verticalScroll: true, timelineFits: true})
+        await shot('agent-execution')
+        await timer.click()
+
+        await button('聊天选项').click()
+        await button('进入计划模式').click()
+        await page.getByText('计划模式',{exact:true}).waitFor()
+        const chatInput = page.getByRole('textbox',{name:'发送消息'})
+        await chatInput.fill('先讨论计划 PLAN_TEST ASK')
+        await button('发送消息').click()
+        await page.getByLabel('健康检查要返回什么？').selectOption('服务详情')
+        await button('提交回答').click()
+        const planning = page.getByRole('region',{name:'计划过程'}).last()
+        const approval = page.getByRole('region',{name:'实施此计划？'})
+        await approval.waitFor()
+        assert.equal(await planning.locator('.turn-time button').count(),0)
+        assert.equal(await planning.locator('.tool-group[open]').count(),0)
+        await planning.getByText('读取了文件',{exact:true}).click()
+        assert.equal(await planning.locator('.tool-rows .tool-row').count(),2)
+        await planning.locator('.tool-row').first().click()
+        await planning.getByLabel('工具参数').waitFor()
+        await planning.getByText('已询问 1 个问题',{exact:true}).click()
+        await planning.getByText('服务详情',{exact:true}).waitFor()
+        await button('查看完整计划').click()
+        await page.getByRole('dialog',{name:'完整计划'}).getByRole('heading',{name:'添加健康检查',exact:true}).waitFor()
+        await page.keyboard.press('Escape')
+        await button('告诉我怎么改').click()
+        assert(await chatInput.evaluate(input => input === document.activeElement))
+        await chatInput.fill('请修订计划 PLAN_TEST')
+        await button('发送消息').click()
+        await approval.waitFor()
+        await button('跳过').click()
+        await approval.waitFor({state:'hidden'})
+        await page.reload()
+        await page.locator('.proposal-card').nth(1).waitFor()
+        assert.equal(await approval.count(),0)
+        await chatInput.fill('准备执行的计划 PLAN_TEST')
+        await button('发送消息').click()
+        await approval.waitFor()
+        await page.waitForFunction(() => {
+          const timeline = document.querySelector('.timeline')
+          return timeline.scrollHeight - timeline.clientHeight - timeline.scrollTop < 30
+        })
+        await shot('agent-plan')
+        await button('是，实施此计划').click()
+        const implementation = page.locator('.ordinary-message.theirs').filter({hasText:'已实施演示计划。'})
+        await implementation.waitFor()
+        assert.equal(await page.locator('.proposal-card').count(),3)
+        assert.equal(await page.getByText('计划模式',{exact:true}).count(),0)
+        await implementation.getByRole('button',{name:'复制消息',exact:true}).click()
+        assert.equal(await page.evaluate(() => window.copiedMessage),'已实施演示计划。')
+        await implementation.getByRole('button',{name:'点踩',exact:true}).click()
+        await implementation.getByRole('button',{name:'撤销点踩',exact:true}).waitFor()
+        await page.reload()
+        assert.equal(await implementation.getByRole('button',{name:'撤销点踩',exact:true}).getAttribute('aria-pressed'),'true')
+        await implementation.getByRole('button',{name:'撤销点踩',exact:true}).click()
+        await implementation.getByRole('button',{name:'点踩',exact:true}).waitFor()
+
+        const source = page.url()
+        const earlier = page.locator('.ordinary-message.theirs').filter({has:executed})
+        await earlier.getByRole('button',{name:'消息更多操作',exact:true}).focus()
+        assert.equal(await earlier.locator('.message-footer').evaluate(footer => getComputedStyle(footer).opacity),'1')
+        await page.keyboard.press('Enter')
+        await button('分支到新聊天').click()
+        await page.waitForURL(url => url.href !== source)
+        await executed.waitFor()
+        assert.equal(await page.getByText('已实施演示计划。',{exact:true}).count(),0)
+        await drawer()
+        await button('浏览器验证 SLOW_TEST').click()
+        await page.waitForURL(source)
+        await implementation.waitFor()
+        await page.locator('.timeline').evaluate(timeline => {timeline.scrollTop = 0})
+        await button('返回最新消息').click()
+        await button('返回最新消息').waitFor({state:'hidden'})
+        await drawer()
+        await button('会话选项 浏览器验证 SLOW_TEST').click()
+        await shot('recent-menu')
+        await button('置顶').click()
+        await page.locator('.pin-indicator').waitFor()
+        await button('会话选项 浏览器验证 SLOW_TEST').click()
+        await button('重命名').click()
+        await page.getByRole('dialog').getByRole('textbox').fill('已验证的聊天')
+        await page.getByRole('dialog').getByRole('button',{name:'保存'}).click()
+        await button('会话选项 已验证的聊天').waitFor()
+        await button('会话选项 已验证的聊天').click()
+        await button('归档').click()
+        if (mobile) await drawer()
+        await button('Clara').click()
+        await heading('Clara').waitFor()
+        assert.equal((await button('选择模型').innerText()).trim(),'demo')
+        await button('选择模型').click()
+        await effort.getByRole('button',{name:/切换模型/}).click()
+        await modelList.getByRole('button',{name:'demo',exact:true}).click()
+        await modelList.waitFor({state:'hidden'})
+        await button('选择模型').click()
+        await effort.getByRole('button',{name:'中',exact:true}).click()
+        await button('选择模型').filter({hasText:'demo中'}).waitFor()
+        await page.reload()
+        await button('选择模型').filter({hasText:'demo中'}).waitFor()
+        const claraRequest=page.waitForRequest('**/clara.v1.CloudService/SendMessage')
+        await page.getByRole('textbox',{name:'发送消息'}).fill('常驻 Clara 验证')
+        await button('发送消息').click()
+        assert.deepEqual((await claraRequest).postDataJSON().modelSelection,{alias:'demo',effort:'medium'})
+        await page.getByText('Clara 演示回复：常驻 Clara 验证',{exact:true}).waitFor()
+        await navigate('主页')
+        await heading('我们要做什么？').waitFor()
+        await button('选择模型').filter({hasText:'demo低'}).waitFor()
+        if (mobile) await drawer()
+        await button('Clara').click()
+        await button('选择模型').filter({hasText:'demo中'}).waitFor()
+        await button('Clara 详情').click()
+        await page.getByText('账号沙盒').waitFor()
+        await shot('clara-detail')
+        await page.locator('.clara-panel').getByRole('button',{name:'定制 Clara'}).click()
+        await page.getByLabel('Clara 名称').fill('Clara Lab')
+        await button('紫色').click()
+        await shot('clara-customize')
+        await button('保存').click()
+        await page.locator('.clara-panel').getByText('Clara Lab',{exact:true}).waitFor()
+        await button('关闭详情').click()
+        await button('聊天选项').click()
+        await button('暂停').click()
+        await page.getByText('Clara 已暂停 · 新消息将排队').waitFor()
+        await page.getByRole('textbox',{name:'发送消息'}).fill('暂停期间入队')
+        await button('发送消息').click()
+        await page.getByText('已加入队列',{exact:true}).waitFor()
+        await button('聊天选项').click()
+        assert(await button('重置上下文').isDisabled())
+        await button('重启').click()
+        await page.getByText('Clara 演示回复：暂停期间入队',{exact:true}).waitFor()
+        await button('聊天选项').click()
+        page.once('dialog',dialog=>dialog.accept())
+        await button('重置上下文').click()
+        await button('重置上下文').waitFor({state:'hidden'})
+        assert(await page.getByText('Clara 演示回复：常驻 Clara 验证',{exact:true}).isVisible())
+
+        await navigate('定时任务')
+        await heading('安排任务').waitFor()
+        await shot('schedule')
+        await page.locator('.schedule-presets button').first().click()
+        await page.getByLabel('名称',{exact:true}).fill('浏览器测试任务')
+        await button('保存任务').click()
+        await heading('浏览器测试任务').waitFor()
+        await button('暂停').click()
+        await button('启用').waitFor()
+
+        await navigate('设置')
+        await heading('常规').waitFor()
+        assert.equal(await page.getByLabel('普通 Agent 的过程详情').count(),0)
+        assert(await page.getByLabel('Clara 默认隐藏过程').isChecked())
+        await drawer()
+        await page.getByRole('textbox',{name:'搜索设置'}).fill('外观')
+        if (mobile) await shot('settings-drawer')
+        await page.getByRole('complementary',{name:'设置导航'}).getByRole('button',{name:'外观',exact:true}).click()
+        await heading('外观').waitFor()
+        await shot('appearance')
+        await button('浅色').click()
+        await page.reload()
+        assert.equal(await page.locator('html').getAttribute('data-theme'),'light')
+        await navigate('设置')
+        await setting('外观')
+        await button('深色').click()
+        await drawer()
+        await page.getByRole('textbox',{name:'搜索设置'}).clear()
+        await page.getByRole('complementary',{name:'设置导航'}).getByRole('button',{name:'存储',exact:true}).click()
+        await heading('存储').waitFor()
+        await page.getByText(/已使用 [1-9]/).waitFor()
+        await shot('storage')
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth),viewport.width)
+        await drawer()
+        await button('账号菜单').click()
+        assert.equal(await page.getByRole('navigation',{name:'后台管理'}).count(),0)
+        const normalToken = await page.evaluate(() => localStorage.getItem('clara-session'))
+        for (const method of adminReads.filter(method=>method!=='WatchRequestLogs')) {
+          const response = await rpc(method,{},normalToken)
+          assert.equal(response.status,403,method)
+          assert.equal((await response.json()).code,'permission_denied')
+        }
+        await page.goto(base+'/admin/models')
+        await page.getByRole('alert').getByText('需要管理员权限').waitFor()
+        assert.equal(new URL(page.url()).pathname,'/')
+        assert.equal(await heading('模型').count(),0)
+        await page.close()
+        await verifyAdmin(browser,viewport,mobile,name,gatewayToken)
+        console.log(name+': passed')
+      }
+    } finally {
+      await browser.close()
+    }
+  }
+} finally {
+  try { process.kill(-server.pid, 'SIGTERM') } catch {}
+  if (server.exitCode === null) await new Promise(resolve => server.once('exit', resolve))
+  await new Promise(resolve => upstream.close(resolve))
+  await rm(dir,{recursive:true,force:true})
+}
