@@ -140,7 +140,7 @@ func TestCapturedTelemetryWithFailoverAndCancellation(t *testing.T) {
 		}
 		candidates = append(candidates, Candidate{ChannelID: channel.ID, Model: "target"})
 	}
-	if _, err := service.PutModel(ctx, audit.Actor{}, Model{ID: "fixture", APIEnabled: true, Automatic: true, Candidates: candidates}); err != nil {
+	if _, err := service.PutModel(ctx, audit.Actor{}, Model{ID: "fixture", APIEnabled: true, InternalEnabled: true, Automatic: true, Candidates: candidates}); err != nil {
 		t.Fatal(err)
 	}
 	makeRequest := func(ctx context.Context, raw string) *http.Request {
@@ -230,6 +230,15 @@ func TestCapturedTelemetryWithFailoverAndCancellation(t *testing.T) {
 	}
 	assertRequestBody(t, service.logs, wsCanceled.Sequence, "input", "saved", wsInput)
 	assertRequestBody(t, service.logs, wsCanceled.Sequence, "output", "saved", string(frame)+"\n")
+
+	private := httptest.NewRecorder()
+	service.execute(private, makeRequest(WithoutRequestBodyLogging(ctx), `{"model":"fixture","input":"temporary transcript"}`), "fixture", true, nil)
+	privateLog := waitRequestLog(t, ctx, service.logs, func(e requestlog.Entry) bool { return e.Sequence > wsCanceled.Sequence })
+	if private.Code != http.StatusOK || privateLog.Protocol != "agent" || privateLog.State != "succeeded" || len(privateLog.Usage) == 0 {
+		t.Fatalf("temporary request lost metadata: status=%d log=%+v", private.Code, privateLog)
+	}
+	assertRequestBody(t, service.logs, privateLog.Sequence, "input", "unavailable", "")
+	assertRequestBody(t, service.logs, privateLog.Sequence, "output", "unavailable", "")
 }
 
 type signalingWriter struct {

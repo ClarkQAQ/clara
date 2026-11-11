@@ -1,27 +1,37 @@
 package agent
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
+	"image"
+	_ "image/gif"
+	_ "image/jpeg"
+	_ "image/png"
 	"slices"
 	"strings"
 
+	"clara-cloud/internal/blob"
 	"clara-cloud/internal/db/query"
+	_ "golang.org/x/image/webp"
 )
 
 type Presentation struct {
-	Title, Color, ModelAlias, Effort *string
-	Pinned                           *bool
+	Title, Color, ModelAlias, Effort, AvatarPath *string
+	Pinned                                       *bool
 }
 
 func (s *Service) SetPresentation(ctx context.Context, account, conversation string, prefs Presentation) (query.Conversation, error) {
 	var out query.Conversation
 	err := s.DB.Transaction(ctx, func(tx *sql.Tx) error {
-		value, err := query.New(tx).Conversation(ctx, query.ConversationParams{AccountID: account, ID: conversation})
+		q := query.New(tx)
+		value, err := q.Conversation(ctx, query.ConversationParams{AccountID: account, ID: conversation})
 		if err != nil {
 			return err
+		}
+		if value.Locked != 0 && (prefs.Title != nil || prefs.Color != nil || prefs.ModelAlias != nil || prefs.Effort != nil || prefs.AvatarPath != nil) {
+			return ErrLocked
 		}
 		if prefs.Title != nil {
 			title := strings.TrimSpace(*prefs.Title)
@@ -34,6 +44,9 @@ func (s *Service) SetPresentation(ctx context.Context, account, conversation str
 			if value.Kind != "ordinary" {
 				return ErrNotOrdinary
 			}
+			if value.Temporary != 0 {
+				return ErrTemporaryConversation
+			}
 			value.Pinned = flag(*prefs.Pinned)
 		}
 		if prefs.Color != nil {
@@ -41,6 +54,31 @@ func (s *Service) SetPresentation(ctx context.Context, account, conversation str
 				return ErrInvalid
 			}
 			value.Color = *prefs.Color
+		}
+		if prefs.AvatarPath != nil {
+			if value.Kind != "clara" {
+				return ErrInvalid
+			}
+			name := *prefs.AvatarPath
+			if name != "" && !isClaraAvatarPreset(name) {
+				clean, err := blob.Clean(name)
+				if err != nil || clean != name || s.Blobs == nil {
+					return ErrInvalid
+				}
+				info, err := s.Blobs.Stat(ctx, account, name)
+				if err != nil || info.Mode.IsDir() || info.Size > 5<<20 {
+					return ErrInvalid
+				}
+				body, err := s.Blobs.Read(ctx, account, name)
+				if err != nil {
+					return err
+				}
+				config, _, err := image.DecodeConfig(bytes.NewReader(body))
+				if err != nil || config.Width <= 0 || config.Height <= 0 || config.Width > 4096 || config.Height > 4096 {
+					return ErrInvalid
+				}
+			}
+			value.AvatarPath = name
 		}
 		if prefs.ModelAlias != nil || prefs.Effort != nil {
 			if prefs.ModelAlias != nil {
@@ -55,19 +93,29 @@ func (s *Service) SetPresentation(ctx context.Context, account, conversation str
 				}
 			}
 		}
-		_, err = tx.ExecContext(ctx, "UPDATE conversations SET title=?,color=?,pinned=?,model_alias=?,reasoning_effort=? WHERE id=?",
-			value.Title, value.Color, value.Pinned, value.ModelAlias, value.ReasoningEffort, conversation)
+		err = q.UpdateAgentPresentation(ctx, query.UpdateAgentPresentationParams{
+			ID: conversation, Title: value.Title, Color: value.Color, Pinned: value.Pinned,
+			ModelAlias: value.ModelAlias, ReasoningEffort: value.ReasoningEffort, AvatarPath: value.AvatarPath,
+		})
 		out = value
 		return err
 	})
 	return out, err
 }
 
+func isClaraAvatarPreset(name string) bool {
+	return slices.Contains([]string{
+		"preset:clara/gentle", "preset:clara/happy", "preset:clara/shy",
+		"preset:clara/surprised", "preset:clara/wink", "preset:clara/sleepy",
+	}, name)
+}
+
 func (s *Service) ControlClara(ctx context.Context, account, conversation, action string) (query.Conversation, error) {
 	var out query.Conversation
 	var cancelTurn string
 	err := s.DB.Transaction(ctx, func(tx *sql.Tx) error {
-		value, err := query.New(tx).Conversation(ctx, query.ConversationParams{AccountID: account, ID: conversation})
+		q := query.New(tx)
+		value, err := q.Conversation(ctx, query.ConversationParams{AccountID: account, ID: conversation})
 		if err != nil {
 			return err
 		}
@@ -76,53 +124,68 @@ func (s *Service) ControlClara(ctx context.Context, account, conversation, actio
 		}
 		switch action {
 		case "pause":
-			if _, err := tx.ExecContext(ctx, "UPDATE conversations SET paused=1 WHERE id=?", conversation); err != nil {
+			if err := q.PauseAgentConversation(ctx, conversation); err != nil {
 				return err
 			}
-			var raw []byte
-			err := tx.QueryRowContext(ctx, "SELECT id,checkpoint FROM turns WHERE conversation_id=? AND state='running'", conversation).Scan(&cancelTurn, &raw)
+			run, err := q.AgentRunningCheckpoint(ctx, conversation)
 			if errors.Is(err, sql.ErrNoRows) {
 				break
 			}
 			if err != nil {
 				return err
 			}
-			var state checkpoint
-			if len(raw) > 0 {
-				if err := json.Unmarshal(raw, &state); err != nil {
-					return err
-				}
+			cancelTurn = run.ID
+			state, err := readRunCheckpoint(ctx, q, conversation, run.Checkpoint)
+			if err != nil {
+				return err
+			}
+			if err := recoverDeliveries(ctx, tx, cancelTurn, state); err != nil {
+				return err
 			}
 			status, detail := "stopped", ""
 			if state.recoverPending() {
 				status, detail = "interrupted", "有操作结果未知。请核对状态，再发送新消息继续。"
 			}
-			if err := finishTurn(ctx, tx, job{turn: cancelTurn, conversation: conversation}, &state, status, detail); err != nil {
+			if err := finishTurn(ctx, tx, job{turn: cancelTurn, conversation: conversation}, state, status, detail); err != nil {
 				return err
 			}
 		case "restart":
-			if _, err := tx.ExecContext(ctx, "UPDATE conversations SET paused=0 WHERE id=?", conversation); err != nil {
+			if err := q.ResumeAgentConversation(ctx, conversation); err != nil {
+				return err
+			}
+			if err := queueChanged(ctx, tx, conversation); err != nil {
 				return err
 			}
 		case "reset":
 			if err := ensureIdle(ctx, tx, conversation); err != nil {
 				return err
 			}
-			var pending int
-			if err := tx.QueryRowContext(ctx, "SELECT count(*) FROM turns WHERE conversation_id=? AND state='interrupted' AND acknowledged=0", conversation).Scan(&pending); err != nil {
+			unconfirmed, err := q.AgentUnconfirmedCount(ctx, conversation)
+			if err != nil {
+				return err
+			}
+			if unconfirmed != 0 {
+				return ErrConfirmation
+			}
+			pending, err := q.AgentQueuedInputCount(ctx, query.AgentQueuedInputCountParams{
+				ConversationID: conversation, AgentID: conversation,
+			})
+			if err != nil {
 				return err
 			}
 			if pending != 0 {
-				return ErrConfirmation
+				return ErrBusy
 			}
-			if _, err := tx.ExecContext(ctx, `UPDATE conversations SET seed=NULL,context_floor=max(context_floor,
-				coalesce((SELECT max(rowid) FROM turns WHERE conversation_id=?),0)) WHERE id=?`, conversation, conversation); err != nil {
+			if err := q.ResetAgentWorkingContext(ctx, conversation); err != nil {
+				return err
+			}
+			if err := q.ResetAgentContextFloor(ctx, conversation); err != nil {
 				return err
 			}
 		default:
 			return ErrInvalid
 		}
-		out, err = query.New(tx).Conversation(ctx, query.ConversationParams{AccountID: account, ID: conversation})
+		out, err = q.Conversation(ctx, query.ConversationParams{AccountID: account, ID: conversation})
 		return err
 	})
 	if err != nil {

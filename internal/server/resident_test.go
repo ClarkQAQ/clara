@@ -1,0 +1,113 @@
+package server
+
+import (
+	"context"
+	"log/slog"
+	"testing"
+	"time"
+
+	"clara-cloud/internal/agent"
+	"clara-cloud/internal/auth"
+	"clara-cloud/internal/config"
+	"clara-cloud/internal/db"
+	v1 "clara-cloud/internal/rpc/clara/v1"
+	"connectrpc.com/connect"
+)
+
+func TestResidentRPCIdentityIsolationAndCompatibility(t *testing.T) {
+	ctx := context.Background()
+	database, err := db.Open(ctx, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer database.Close()
+	accounts := auth.Service{DB: database, Config: config.Env{Registration: true, SessionTTL: time.Hour}}
+	owner, err := accounts.Register(ctx, "owner@resident.test", "resident-test-password")
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := accounts.Register(ctx, "other@resident.test", "resident-test-password")
+	if err != nil {
+		t.Fatal(err)
+	}
+	token, err := accounts.Issue(ctx, owner.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	foreign, err := accounts.Issue(ctx, other.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	agents := agent.New(database, nil, nil, agent.Demo{}, 2, slog.Default())
+	app := Server{Auth: accounts, Agents: agents, Log: slog.Default()}
+	resident, err := app.GetClara(ctx, preferenceRequest(&v1.GetClaraRequest{}, token))
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := resident.Msg.Presentation.Id
+	legacy, err := app.CreateConversation(ctx, preferenceRequest(&v1.CreateConversationRequest{Clara: true}, token))
+	if err != nil || legacy.Msg.Conversation.Id != id {
+		t.Fatalf("legacy identity changed: %v", err)
+	}
+	if _, err := database.For(db.Conversations).ExecContext(ctx, "UPDATE conversations SET plan_mode=1 WHERE id=?", id); err != nil {
+		t.Fatal(err)
+	}
+	resident, err = app.GetClara(ctx, preferenceRequest(&v1.GetClaraRequest{}, token))
+	if err != nil || resident.Msg.Presentation.PlanMode {
+		t.Fatalf("legacy plan flag leaked through resident presentation: %v", err)
+	}
+	if _, err := app.SetPlanMode(ctx, preferenceRequest(&v1.SetPlanModeRequest{Id: id, Enabled: true}, token)); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("resident plan mode accepted: %v", err)
+	}
+	if _, err := app.GetGoal(ctx, preferenceRequest(&v1.GetGoalRequest{Id: id}, token)); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("resident goal read accepted: %v", err)
+	}
+	if _, err := app.SetGoal(ctx, preferenceRequest(&v1.SetGoalRequest{Id: id, Action: "start", Objective: "unexpected"}, token)); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("resident goal write accepted: %v", err)
+	}
+	if _, err := app.SendClaraMessage(ctx, preferenceRequest(&v1.SendClaraMessageRequest{Id: id, Text: "wrong account"}, foreign)); connect.CodeOf(err) != connect.CodeNotFound {
+		t.Fatalf("cross account send: %v", err)
+	}
+	if _, err := app.GetClaraTimeline(ctx, preferenceRequest(&v1.GetClaraTimelineRequest{Id: id}, foreign)); connect.CodeOf(err) != connect.CodeNotFound {
+		t.Fatalf("cross account read: %v", err)
+	}
+	ordinary, err := agents.Create(ctx, owner.ID, "ordinary", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := app.SendClaraMessage(ctx, preferenceRequest(&v1.SendClaraMessageRequest{Id: ordinary.ID, Text: "wrong runtime"}, token)); connect.CodeOf(err) != connect.CodeNotFound {
+		t.Fatalf("wrong runtime accepted: %v", err)
+	}
+	if _, err := app.SetPlanMode(ctx, preferenceRequest(&v1.SetPlanModeRequest{Id: ordinary.ID, Enabled: true}, token)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := app.SetGoal(ctx, preferenceRequest(&v1.SetGoalRequest{Id: ordinary.ID, Action: "start", Objective: "ordinary goal"}, token)); err != nil {
+		t.Fatal(err)
+	}
+	ordinaryGoal, err := app.GetGoal(ctx, preferenceRequest(&v1.GetGoalRequest{Id: ordinary.ID}, token))
+	if err != nil || ordinaryGoal.Msg.GetGoal().GetObjective() != "ordinary goal" {
+		t.Fatalf("ordinary goal unavailable: %v", err)
+	}
+	ordinaryTimeline, err := app.GetTimeline(ctx, preferenceRequest(&v1.GetTimelineRequest{Id: ordinary.ID}, token))
+	if err != nil || !ordinaryTimeline.Msg.PlanMode {
+		t.Fatalf("ordinary plan mode unavailable: %v", err)
+	}
+	sent, err := app.SendClaraMessage(ctx, preferenceRequest(&v1.SendClaraMessageRequest{Id: id, Text: "web input", RequestId: "one"}, token))
+	if err != nil {
+		t.Fatal(err)
+	}
+	page, err := app.GetClaraTimeline(ctx, preferenceRequest(&v1.GetClaraTimelineRequest{Id: id}, token))
+	if err != nil || len(page.Msg.Messages) != 1 || page.Msg.PlanMode {
+		t.Fatalf("timeline: %v", err)
+	}
+	compat, err := app.GetTimeline(ctx, preferenceRequest(&v1.GetTimelineRequest{Id: id}, token))
+	if err != nil || compat.Msg.PlanMode {
+		t.Fatalf("legacy plan flag leaked through shared timeline: %v", err)
+	}
+	if page.Msg.Messages[0].ChannelId != "web" || page.Msg.Messages[0].ChannelLabel != "Web" {
+		t.Fatal("missing web provenance")
+	}
+	if _, err := app.StopClaraRun(ctx, preferenceRequest(&v1.StopClaraRunRequest{Id: id, TurnId: sent.Msg.TurnId}, token)); err != nil {
+		t.Fatal(err)
+	}
+}

@@ -33,6 +33,57 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
+	// CloudServiceGetClaraProcedure is the fully-qualified name of the CloudService's GetClara RPC.
+	CloudServiceGetClaraProcedure = "/clara.v1.CloudService/GetClara"
+	// CloudServiceSendClaraMessageProcedure is the fully-qualified name of the CloudService's
+	// SendClaraMessage RPC.
+	CloudServiceSendClaraMessageProcedure = "/clara.v1.CloudService/SendClaraMessage"
+	// CloudServiceGetClaraTimelineProcedure is the fully-qualified name of the CloudService's
+	// GetClaraTimeline RPC.
+	CloudServiceGetClaraTimelineProcedure = "/clara.v1.CloudService/GetClaraTimeline"
+	// CloudServiceWatchClaraProcedure is the fully-qualified name of the CloudService's WatchClara RPC.
+	CloudServiceWatchClaraProcedure = "/clara.v1.CloudService/WatchClara"
+	// CloudServiceStopClaraRunProcedure is the fully-qualified name of the CloudService's StopClaraRun
+	// RPC.
+	CloudServiceStopClaraRunProcedure = "/clara.v1.CloudService/StopClaraRun"
+	// CloudServiceRewriteClaraContextProcedure is the fully-qualified name of the CloudService's
+	// RewriteClaraContext RPC.
+	CloudServiceRewriteClaraContextProcedure = "/clara.v1.CloudService/RewriteClaraContext"
+	// CloudServiceFoldConversationProcedure is the fully-qualified name of the CloudService's
+	// FoldConversation RPC.
+	CloudServiceFoldConversationProcedure = "/clara.v1.CloudService/FoldConversation"
+	// CloudServiceUpdateComposerSettingsProcedure is the fully-qualified name of the CloudService's
+	// UpdateComposerSettings RPC.
+	CloudServiceUpdateComposerSettingsProcedure = "/clara.v1.CloudService/UpdateComposerSettings"
+	// CloudServiceGetMessageQueueProcedure is the fully-qualified name of the CloudService's
+	// GetMessageQueue RPC.
+	CloudServiceGetMessageQueueProcedure = "/clara.v1.CloudService/GetMessageQueue"
+	// CloudServiceUpdateMessageQueueProcedure is the fully-qualified name of the CloudService's
+	// UpdateMessageQueue RPC.
+	CloudServiceUpdateMessageQueueProcedure = "/clara.v1.CloudService/UpdateMessageQueue"
+	// CloudServiceGetPreferencesProcedure is the fully-qualified name of the CloudService's
+	// GetPreferences RPC.
+	CloudServiceGetPreferencesProcedure = "/clara.v1.CloudService/GetPreferences"
+	// CloudServiceUpdateAppearanceProcedure is the fully-qualified name of the CloudService's
+	// UpdateAppearance RPC.
+	CloudServiceUpdateAppearanceProcedure = "/clara.v1.CloudService/UpdateAppearance"
+	// CloudServiceUpdateSidebarSettingsProcedure is the fully-qualified name of the CloudService's
+	// UpdateSidebarSettings RPC.
+	CloudServiceUpdateSidebarSettingsProcedure = "/clara.v1.CloudService/UpdateSidebarSettings"
+	// CloudServiceGetSidebarProcedure is the fully-qualified name of the CloudService's GetSidebar RPC.
+	CloudServiceGetSidebarProcedure = "/clara.v1.CloudService/GetSidebar"
+	// CloudServicePutSidebarGroupProcedure is the fully-qualified name of the CloudService's
+	// PutSidebarGroup RPC.
+	CloudServicePutSidebarGroupProcedure = "/clara.v1.CloudService/PutSidebarGroup"
+	// CloudServiceDeleteSidebarGroupProcedure is the fully-qualified name of the CloudService's
+	// DeleteSidebarGroup RPC.
+	CloudServiceDeleteSidebarGroupProcedure = "/clara.v1.CloudService/DeleteSidebarGroup"
+	// CloudServiceReorderSidebarProcedure is the fully-qualified name of the CloudService's
+	// ReorderSidebar RPC.
+	CloudServiceReorderSidebarProcedure = "/clara.v1.CloudService/ReorderSidebar"
+	// CloudServiceMoveSidebarConversationProcedure is the fully-qualified name of the CloudService's
+	// MoveSidebarConversation RPC.
+	CloudServiceMoveSidebarConversationProcedure = "/clara.v1.CloudService/MoveSidebarConversation"
 	// CloudServiceGetAuthMethodsProcedure is the fully-qualified name of the CloudService's
 	// GetAuthMethods RPC.
 	CloudServiceGetAuthMethodsProcedure = "/clara.v1.CloudService/GetAuthMethods"
@@ -85,12 +136,27 @@ const (
 	// CloudServiceListConversationsProcedure is the fully-qualified name of the CloudService's
 	// ListConversations RPC.
 	CloudServiceListConversationsProcedure = "/clara.v1.CloudService/ListConversations"
+	// CloudServiceListConversationActivityProcedure is the fully-qualified name of the CloudService's
+	// ListConversationActivity RPC.
+	CloudServiceListConversationActivityProcedure = "/clara.v1.CloudService/ListConversationActivity"
+	// CloudServiceMarkConversationReadProcedure is the fully-qualified name of the CloudService's
+	// MarkConversationRead RPC.
+	CloudServiceMarkConversationReadProcedure = "/clara.v1.CloudService/MarkConversationRead"
 	// CloudServiceCreateConversationProcedure is the fully-qualified name of the CloudService's
 	// CreateConversation RPC.
 	CloudServiceCreateConversationProcedure = "/clara.v1.CloudService/CreateConversation"
+	// CloudServiceSaveTemporaryConversationProcedure is the fully-qualified name of the CloudService's
+	// SaveTemporaryConversation RPC.
+	CloudServiceSaveTemporaryConversationProcedure = "/clara.v1.CloudService/SaveTemporaryConversation"
+	// CloudServiceDiscardTemporaryConversationProcedure is the fully-qualified name of the
+	// CloudService's DiscardTemporaryConversation RPC.
+	CloudServiceDiscardTemporaryConversationProcedure = "/clara.v1.CloudService/DiscardTemporaryConversation"
 	// CloudServiceUpdateConversationProcedure is the fully-qualified name of the CloudService's
 	// UpdateConversation RPC.
 	CloudServiceUpdateConversationProcedure = "/clara.v1.CloudService/UpdateConversation"
+	// CloudServiceSetConversationLockedProcedure is the fully-qualified name of the CloudService's
+	// SetConversationLocked RPC.
+	CloudServiceSetConversationLockedProcedure = "/clara.v1.CloudService/SetConversationLocked"
 	// CloudServiceBranchConversationProcedure is the fully-qualified name of the CloudService's
 	// BranchConversation RPC.
 	CloudServiceBranchConversationProcedure = "/clara.v1.CloudService/BranchConversation"
@@ -156,6 +222,8 @@ const (
 	CloudServiceProbeDeviceProcedure = "/clara.v1.CloudService/ProbeDevice"
 	// CloudServiceListFilesProcedure is the fully-qualified name of the CloudService's ListFiles RPC.
 	CloudServiceListFilesProcedure = "/clara.v1.CloudService/ListFiles"
+	// CloudServiceListSkillsProcedure is the fully-qualified name of the CloudService's ListSkills RPC.
+	CloudServiceListSkillsProcedure = "/clara.v1.CloudService/ListSkills"
 	// CloudServiceListDevicesProcedure is the fully-qualified name of the CloudService's ListDevices
 	// RPC.
 	CloudServiceListDevicesProcedure = "/clara.v1.CloudService/ListDevices"
@@ -267,6 +335,24 @@ const (
 
 // CloudServiceClient is a client for the clara.v1.CloudService service.
 type CloudServiceClient interface {
+	GetClara(context.Context, *connect.Request[v1.GetClaraRequest]) (*connect.Response[v1.GetClaraResponse], error)
+	SendClaraMessage(context.Context, *connect.Request[v1.SendClaraMessageRequest]) (*connect.Response[v1.SendClaraMessageResponse], error)
+	GetClaraTimeline(context.Context, *connect.Request[v1.GetClaraTimelineRequest]) (*connect.Response[v1.GetClaraTimelineResponse], error)
+	WatchClara(context.Context, *connect.Request[v1.WatchClaraRequest]) (*connect.ServerStreamForClient[v1.WatchClaraResponse], error)
+	StopClaraRun(context.Context, *connect.Request[v1.StopClaraRunRequest]) (*connect.Response[v1.StopClaraRunResponse], error)
+	RewriteClaraContext(context.Context, *connect.Request[v1.RewriteClaraContextRequest]) (*connect.Response[v1.RewriteClaraContextResponse], error)
+	FoldConversation(context.Context, *connect.Request[v1.FoldConversationRequest]) (*connect.Response[v1.FoldConversationResponse], error)
+	UpdateComposerSettings(context.Context, *connect.Request[v1.UpdateComposerSettingsRequest]) (*connect.Response[v1.UpdateComposerSettingsResponse], error)
+	GetMessageQueue(context.Context, *connect.Request[v1.GetMessageQueueRequest]) (*connect.Response[v1.GetMessageQueueResponse], error)
+	UpdateMessageQueue(context.Context, *connect.Request[v1.UpdateMessageQueueRequest]) (*connect.Response[v1.UpdateMessageQueueResponse], error)
+	GetPreferences(context.Context, *connect.Request[v1.GetPreferencesRequest]) (*connect.Response[v1.GetPreferencesResponse], error)
+	UpdateAppearance(context.Context, *connect.Request[v1.UpdateAppearanceRequest]) (*connect.Response[v1.UpdateAppearanceResponse], error)
+	UpdateSidebarSettings(context.Context, *connect.Request[v1.UpdateSidebarSettingsRequest]) (*connect.Response[v1.UpdateSidebarSettingsResponse], error)
+	GetSidebar(context.Context, *connect.Request[v1.GetSidebarRequest]) (*connect.Response[v1.GetSidebarResponse], error)
+	PutSidebarGroup(context.Context, *connect.Request[v1.PutSidebarGroupRequest]) (*connect.Response[v1.PutSidebarGroupResponse], error)
+	DeleteSidebarGroup(context.Context, *connect.Request[v1.DeleteSidebarGroupRequest]) (*connect.Response[v1.DeleteSidebarGroupResponse], error)
+	ReorderSidebar(context.Context, *connect.Request[v1.ReorderSidebarRequest]) (*connect.Response[v1.ReorderSidebarResponse], error)
+	MoveSidebarConversation(context.Context, *connect.Request[v1.MoveSidebarConversationRequest]) (*connect.Response[v1.MoveSidebarConversationResponse], error)
 	GetAuthMethods(context.Context, *connect.Request[v1.GetAuthMethodsRequest]) (*connect.Response[v1.GetAuthMethodsResponse], error)
 	ChangePassword(context.Context, *connect.Request[v1.ChangePasswordRequest]) (*connect.Response[v1.ChangePasswordResponse], error)
 	ListSessions(context.Context, *connect.Request[v1.ListSessionsRequest]) (*connect.Response[v1.ListSessionsResponse], error)
@@ -287,8 +373,13 @@ type CloudServiceClient interface {
 	SetConversationPresentation(context.Context, *connect.Request[v1.SetConversationPresentationRequest]) (*connect.Response[v1.SetConversationPresentationResponse], error)
 	ControlClara(context.Context, *connect.Request[v1.ControlClaraRequest]) (*connect.Response[v1.ControlClaraResponse], error)
 	ListConversations(context.Context, *connect.Request[v1.ListConversationsRequest]) (*connect.Response[v1.ListConversationsResponse], error)
+	ListConversationActivity(context.Context, *connect.Request[v1.ListConversationActivityRequest]) (*connect.Response[v1.ListConversationActivityResponse], error)
+	MarkConversationRead(context.Context, *connect.Request[v1.MarkConversationReadRequest]) (*connect.Response[v1.MarkConversationReadResponse], error)
 	CreateConversation(context.Context, *connect.Request[v1.CreateConversationRequest]) (*connect.Response[v1.CreateConversationResponse], error)
+	SaveTemporaryConversation(context.Context, *connect.Request[v1.SaveTemporaryConversationRequest]) (*connect.Response[v1.SaveTemporaryConversationResponse], error)
+	DiscardTemporaryConversation(context.Context, *connect.Request[v1.DiscardTemporaryConversationRequest]) (*connect.Response[v1.DiscardTemporaryConversationResponse], error)
 	UpdateConversation(context.Context, *connect.Request[v1.UpdateConversationRequest]) (*connect.Response[v1.UpdateConversationResponse], error)
+	SetConversationLocked(context.Context, *connect.Request[v1.SetConversationLockedRequest]) (*connect.Response[v1.SetConversationLockedResponse], error)
 	BranchConversation(context.Context, *connect.Request[v1.BranchConversationRequest]) (*connect.Response[v1.BranchConversationResponse], error)
 	CompressConversation(context.Context, *connect.Request[v1.CompressConversationRequest]) (*connect.Response[v1.CompressConversationResponse], error)
 	SetPlanMode(context.Context, *connect.Request[v1.SetPlanModeRequest]) (*connect.Response[v1.SetPlanModeResponse], error)
@@ -313,6 +404,7 @@ type CloudServiceClient interface {
 	DeleteFile(context.Context, *connect.Request[v1.DeleteFileRequest]) (*connect.Response[v1.DeleteFileResponse], error)
 	ProbeDevice(context.Context, *connect.Request[v1.ProbeDeviceRequest]) (*connect.Response[v1.ProbeDeviceResponse], error)
 	ListFiles(context.Context, *connect.Request[v1.ListFilesRequest]) (*connect.Response[v1.ListFilesResponse], error)
+	ListSkills(context.Context, *connect.Request[v1.ListSkillsRequest]) (*connect.ServerStreamForClient[v1.ListSkillsResponse], error)
 	ListDevices(context.Context, *connect.Request[v1.ListDevicesRequest]) (*connect.Response[v1.ListDevicesResponse], error)
 	PutDevice(context.Context, *connect.Request[v1.PutDeviceRequest]) (*connect.Response[v1.PutDeviceResponse], error)
 	GetSpeech(context.Context, *connect.Request[v1.GetSpeechRequest]) (*connect.Response[v1.GetSpeechResponse], error)
@@ -363,6 +455,114 @@ func NewCloudServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 	baseURL = strings.TrimRight(baseURL, "/")
 	cloudServiceMethods := v1.File_clara_v1_cloud_proto.Services().ByName("CloudService").Methods()
 	return &cloudServiceClient{
+		getClara: connect.NewClient[v1.GetClaraRequest, v1.GetClaraResponse](
+			httpClient,
+			baseURL+CloudServiceGetClaraProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("GetClara")),
+			connect.WithClientOptions(opts...),
+		),
+		sendClaraMessage: connect.NewClient[v1.SendClaraMessageRequest, v1.SendClaraMessageResponse](
+			httpClient,
+			baseURL+CloudServiceSendClaraMessageProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("SendClaraMessage")),
+			connect.WithClientOptions(opts...),
+		),
+		getClaraTimeline: connect.NewClient[v1.GetClaraTimelineRequest, v1.GetClaraTimelineResponse](
+			httpClient,
+			baseURL+CloudServiceGetClaraTimelineProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("GetClaraTimeline")),
+			connect.WithClientOptions(opts...),
+		),
+		watchClara: connect.NewClient[v1.WatchClaraRequest, v1.WatchClaraResponse](
+			httpClient,
+			baseURL+CloudServiceWatchClaraProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("WatchClara")),
+			connect.WithClientOptions(opts...),
+		),
+		stopClaraRun: connect.NewClient[v1.StopClaraRunRequest, v1.StopClaraRunResponse](
+			httpClient,
+			baseURL+CloudServiceStopClaraRunProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("StopClaraRun")),
+			connect.WithClientOptions(opts...),
+		),
+		rewriteClaraContext: connect.NewClient[v1.RewriteClaraContextRequest, v1.RewriteClaraContextResponse](
+			httpClient,
+			baseURL+CloudServiceRewriteClaraContextProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("RewriteClaraContext")),
+			connect.WithClientOptions(opts...),
+		),
+		foldConversation: connect.NewClient[v1.FoldConversationRequest, v1.FoldConversationResponse](
+			httpClient,
+			baseURL+CloudServiceFoldConversationProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("FoldConversation")),
+			connect.WithClientOptions(opts...),
+		),
+		updateComposerSettings: connect.NewClient[v1.UpdateComposerSettingsRequest, v1.UpdateComposerSettingsResponse](
+			httpClient,
+			baseURL+CloudServiceUpdateComposerSettingsProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("UpdateComposerSettings")),
+			connect.WithClientOptions(opts...),
+		),
+		getMessageQueue: connect.NewClient[v1.GetMessageQueueRequest, v1.GetMessageQueueResponse](
+			httpClient,
+			baseURL+CloudServiceGetMessageQueueProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("GetMessageQueue")),
+			connect.WithClientOptions(opts...),
+		),
+		updateMessageQueue: connect.NewClient[v1.UpdateMessageQueueRequest, v1.UpdateMessageQueueResponse](
+			httpClient,
+			baseURL+CloudServiceUpdateMessageQueueProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("UpdateMessageQueue")),
+			connect.WithClientOptions(opts...),
+		),
+		getPreferences: connect.NewClient[v1.GetPreferencesRequest, v1.GetPreferencesResponse](
+			httpClient,
+			baseURL+CloudServiceGetPreferencesProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("GetPreferences")),
+			connect.WithClientOptions(opts...),
+		),
+		updateAppearance: connect.NewClient[v1.UpdateAppearanceRequest, v1.UpdateAppearanceResponse](
+			httpClient,
+			baseURL+CloudServiceUpdateAppearanceProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("UpdateAppearance")),
+			connect.WithClientOptions(opts...),
+		),
+		updateSidebarSettings: connect.NewClient[v1.UpdateSidebarSettingsRequest, v1.UpdateSidebarSettingsResponse](
+			httpClient,
+			baseURL+CloudServiceUpdateSidebarSettingsProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("UpdateSidebarSettings")),
+			connect.WithClientOptions(opts...),
+		),
+		getSidebar: connect.NewClient[v1.GetSidebarRequest, v1.GetSidebarResponse](
+			httpClient,
+			baseURL+CloudServiceGetSidebarProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("GetSidebar")),
+			connect.WithClientOptions(opts...),
+		),
+		putSidebarGroup: connect.NewClient[v1.PutSidebarGroupRequest, v1.PutSidebarGroupResponse](
+			httpClient,
+			baseURL+CloudServicePutSidebarGroupProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("PutSidebarGroup")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteSidebarGroup: connect.NewClient[v1.DeleteSidebarGroupRequest, v1.DeleteSidebarGroupResponse](
+			httpClient,
+			baseURL+CloudServiceDeleteSidebarGroupProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("DeleteSidebarGroup")),
+			connect.WithClientOptions(opts...),
+		),
+		reorderSidebar: connect.NewClient[v1.ReorderSidebarRequest, v1.ReorderSidebarResponse](
+			httpClient,
+			baseURL+CloudServiceReorderSidebarProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("ReorderSidebar")),
+			connect.WithClientOptions(opts...),
+		),
+		moveSidebarConversation: connect.NewClient[v1.MoveSidebarConversationRequest, v1.MoveSidebarConversationResponse](
+			httpClient,
+			baseURL+CloudServiceMoveSidebarConversationProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("MoveSidebarConversation")),
+			connect.WithClientOptions(opts...),
+		),
 		getAuthMethods: connect.NewClient[v1.GetAuthMethodsRequest, v1.GetAuthMethodsResponse](
 			httpClient,
 			baseURL+CloudServiceGetAuthMethodsProcedure,
@@ -483,16 +683,46 @@ func NewCloudServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(cloudServiceMethods.ByName("ListConversations")),
 			connect.WithClientOptions(opts...),
 		),
+		listConversationActivity: connect.NewClient[v1.ListConversationActivityRequest, v1.ListConversationActivityResponse](
+			httpClient,
+			baseURL+CloudServiceListConversationActivityProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("ListConversationActivity")),
+			connect.WithClientOptions(opts...),
+		),
+		markConversationRead: connect.NewClient[v1.MarkConversationReadRequest, v1.MarkConversationReadResponse](
+			httpClient,
+			baseURL+CloudServiceMarkConversationReadProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("MarkConversationRead")),
+			connect.WithClientOptions(opts...),
+		),
 		createConversation: connect.NewClient[v1.CreateConversationRequest, v1.CreateConversationResponse](
 			httpClient,
 			baseURL+CloudServiceCreateConversationProcedure,
 			connect.WithSchema(cloudServiceMethods.ByName("CreateConversation")),
 			connect.WithClientOptions(opts...),
 		),
+		saveTemporaryConversation: connect.NewClient[v1.SaveTemporaryConversationRequest, v1.SaveTemporaryConversationResponse](
+			httpClient,
+			baseURL+CloudServiceSaveTemporaryConversationProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("SaveTemporaryConversation")),
+			connect.WithClientOptions(opts...),
+		),
+		discardTemporaryConversation: connect.NewClient[v1.DiscardTemporaryConversationRequest, v1.DiscardTemporaryConversationResponse](
+			httpClient,
+			baseURL+CloudServiceDiscardTemporaryConversationProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("DiscardTemporaryConversation")),
+			connect.WithClientOptions(opts...),
+		),
 		updateConversation: connect.NewClient[v1.UpdateConversationRequest, v1.UpdateConversationResponse](
 			httpClient,
 			baseURL+CloudServiceUpdateConversationProcedure,
 			connect.WithSchema(cloudServiceMethods.ByName("UpdateConversation")),
+			connect.WithClientOptions(opts...),
+		),
+		setConversationLocked: connect.NewClient[v1.SetConversationLockedRequest, v1.SetConversationLockedResponse](
+			httpClient,
+			baseURL+CloudServiceSetConversationLockedProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("SetConversationLocked")),
 			connect.WithClientOptions(opts...),
 		),
 		branchConversation: connect.NewClient[v1.BranchConversationRequest, v1.BranchConversationResponse](
@@ -637,6 +867,12 @@ func NewCloudServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			httpClient,
 			baseURL+CloudServiceListFilesProcedure,
 			connect.WithSchema(cloudServiceMethods.ByName("ListFiles")),
+			connect.WithClientOptions(opts...),
+		),
+		listSkills: connect.NewClient[v1.ListSkillsRequest, v1.ListSkillsResponse](
+			httpClient,
+			baseURL+CloudServiceListSkillsProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("ListSkills")),
 			connect.WithClientOptions(opts...),
 		),
 		listDevices: connect.NewClient[v1.ListDevicesRequest, v1.ListDevicesResponse](
@@ -866,89 +1102,203 @@ func NewCloudServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 
 // cloudServiceClient implements CloudServiceClient.
 type cloudServiceClient struct {
-	getAuthMethods              *connect.Client[v1.GetAuthMethodsRequest, v1.GetAuthMethodsResponse]
-	changePassword              *connect.Client[v1.ChangePasswordRequest, v1.ChangePasswordResponse]
-	listSessions                *connect.Client[v1.ListSessionsRequest, v1.ListSessionsResponse]
-	revokeSession               *connect.Client[v1.RevokeSessionRequest, v1.RevokeSessionResponse]
-	getAPIKey                   *connect.Client[v1.GetAPIKeyRequest, v1.GetAPIKeyResponse]
-	rotateAPIKey                *connect.Client[v1.RotateAPIKeyRequest, v1.RotateAPIKeyResponse]
-	listAccounts                *connect.Client[v1.ListAccountsRequest, v1.ListAccountsResponse]
-	createAccount               *connect.Client[v1.CreateAccountRequest, v1.CreateAccountResponse]
-	deleteAccount               *connect.Client[v1.DeleteAccountRequest, v1.DeleteAccountResponse]
-	listAudit                   *connect.Client[v1.ListAuditRequest, v1.ListAuditResponse]
-	register                    *connect.Client[v1.RegisterRequest, v1.RegisterResponse]
-	login                       *connect.Client[v1.LoginRequest, v1.LoginResponse]
-	logout                      *connect.Client[v1.LogoutRequest, v1.LogoutResponse]
-	getUsage                    *connect.Client[v1.GetUsageRequest, v1.GetUsageResponse]
-	getAccount                  *connect.Client[v1.GetAccountRequest, v1.GetAccountResponse]
-	updateAccount               *connect.Client[v1.UpdateAccountRequest, v1.UpdateAccountResponse]
-	listModels                  *connect.Client[v1.ListModelsRequest, v1.ListModelsResponse]
-	setConversationPresentation *connect.Client[v1.SetConversationPresentationRequest, v1.SetConversationPresentationResponse]
-	controlClara                *connect.Client[v1.ControlClaraRequest, v1.ControlClaraResponse]
-	listConversations           *connect.Client[v1.ListConversationsRequest, v1.ListConversationsResponse]
-	createConversation          *connect.Client[v1.CreateConversationRequest, v1.CreateConversationResponse]
-	updateConversation          *connect.Client[v1.UpdateConversationRequest, v1.UpdateConversationResponse]
-	branchConversation          *connect.Client[v1.BranchConversationRequest, v1.BranchConversationResponse]
-	compressConversation        *connect.Client[v1.CompressConversationRequest, v1.CompressConversationResponse]
-	setPlanMode                 *connect.Client[v1.SetPlanModeRequest, v1.SetPlanModeResponse]
-	approvePlan                 *connect.Client[v1.ApprovePlanRequest, v1.ApprovePlanResponse]
-	setMessageFeedback          *connect.Client[v1.SetMessageFeedbackRequest, v1.SetMessageFeedbackResponse]
-	getToolCallDetails          *connect.Client[v1.GetToolCallDetailsRequest, v1.GetToolCallDetailsResponse]
-	getGoal                     *connect.Client[v1.GetGoalRequest, v1.GetGoalResponse]
-	setGoal                     *connect.Client[v1.SetGoalRequest, v1.SetGoalResponse]
-	deleteConversation          *connect.Client[v1.DeleteConversationRequest, v1.DeleteConversationResponse]
-	getTimeline                 *connect.Client[v1.GetTimelineRequest, v1.GetTimelineResponse]
-	sendMessage                 *connect.Client[v1.SendMessageRequest, v1.SendMessageResponse]
-	answerQuestion              *connect.Client[v1.AnswerQuestionRequest, v1.AnswerQuestionResponse]
-	confirmInterruptedTurn      *connect.Client[v1.ConfirmInterruptedTurnRequest, v1.ConfirmInterruptedTurnResponse]
-	retryChannelDelivery        *connect.Client[v1.RetryChannelDeliveryRequest, v1.RetryChannelDeliveryResponse]
-	stopTurn                    *connect.Client[v1.StopTurnRequest, v1.StopTurnResponse]
-	watchConversation           *connect.Client[v1.WatchConversationRequest, v1.WatchConversationResponse]
-	searchMessages              *connect.Client[v1.SearchMessagesRequest, v1.SearchMessagesResponse]
-	createDownload              *connect.Client[v1.CreateDownloadRequest, v1.CreateDownloadResponse]
-	makeDirectory               *connect.Client[v1.MakeDirectoryRequest, v1.MakeDirectoryResponse]
-	moveFile                    *connect.Client[v1.MoveFileRequest, v1.MoveFileResponse]
-	copyFile                    *connect.Client[v1.CopyFileRequest, v1.CopyFileResponse]
-	deleteFile                  *connect.Client[v1.DeleteFileRequest, v1.DeleteFileResponse]
-	probeDevice                 *connect.Client[v1.ProbeDeviceRequest, v1.ProbeDeviceResponse]
-	listFiles                   *connect.Client[v1.ListFilesRequest, v1.ListFilesResponse]
-	listDevices                 *connect.Client[v1.ListDevicesRequest, v1.ListDevicesResponse]
-	putDevice                   *connect.Client[v1.PutDeviceRequest, v1.PutDeviceResponse]
-	getSpeech                   *connect.Client[v1.GetSpeechRequest, v1.GetSpeechResponse]
-	setSpeech                   *connect.Client[v1.SetSpeechRequest, v1.SetSpeechResponse]
-	synthesizeSpeech            *connect.Client[v1.SynthesizeSpeechRequest, v1.SynthesizeSpeechResponse]
-	listAutomations             *connect.Client[v1.ListAutomationsRequest, v1.ListAutomationsResponse]
-	putAutomation               *connect.Client[v1.PutAutomationRequest, v1.PutAutomationResponse]
-	deleteAutomation            *connect.Client[v1.DeleteAutomationRequest, v1.DeleteAutomationResponse]
-	listChannels                *connect.Client[v1.ListChannelsRequest, v1.ListChannelsResponse]
-	putChannel                  *connect.Client[v1.PutChannelRequest, v1.PutChannelResponse]
-	deleteChannel               *connect.Client[v1.DeleteChannelRequest, v1.DeleteChannelResponse]
-	startWeChat                 *connect.Client[v1.StartWeChatRequest, v1.StartWeChatResponse]
-	checkWeChat                 *connect.Client[v1.CheckWeChatRequest, v1.CheckWeChatResponse]
-	getDiagnostics              *connect.Client[v1.GetDiagnosticsRequest, v1.GetDiagnosticsResponse]
-	getAdminAccount             *connect.Client[v1.GetAdminAccountRequest, v1.GetAdminAccountResponse]
-	editAccount                 *connect.Client[v1.EditAccountRequest, v1.EditAccountResponse]
-	issueLoginLink              *connect.Client[v1.IssueLoginLinkRequest, v1.IssueLoginLinkResponse]
-	redeemLoginLink             *connect.Client[v1.RedeemLoginLinkRequest, v1.RedeemLoginLinkResponse]
-	revealModelChannelValue     *connect.Client[v1.RevealModelChannelValueRequest, v1.RevealModelChannelValueResponse]
-	switchManagedModelUpstream  *connect.Client[v1.SwitchManagedModelUpstreamRequest, v1.SwitchManagedModelUpstreamResponse]
-	listRoutingOptions          *connect.Client[v1.ListRoutingOptionsRequest, v1.ListRoutingOptionsResponse]
-	discoverChannelModels       *connect.Client[v1.DiscoverChannelModelsRequest, v1.DiscoverChannelModelsResponse]
-	listModelChannels           *connect.Client[v1.ListModelChannelsRequest, v1.ListModelChannelsResponse]
-	putModelChannel             *connect.Client[v1.PutModelChannelRequest, v1.PutModelChannelResponse]
-	deleteModelChannel          *connect.Client[v1.DeleteModelChannelRequest, v1.DeleteModelChannelResponse]
-	listManagedModels           *connect.Client[v1.ListManagedModelsRequest, v1.ListManagedModelsResponse]
-	putManagedModel             *connect.Client[v1.PutManagedModelRequest, v1.PutManagedModelResponse]
-	deleteManagedModel          *connect.Client[v1.DeleteManagedModelRequest, v1.DeleteManagedModelResponse]
-	getRequestLogBody           *connect.Client[v1.GetRequestLogBodyRequest, v1.GetRequestLogBodyResponse]
-	createRequestLogExport      *connect.Client[v1.CreateRequestLogExportRequest, v1.CreateRequestLogExportResponse]
-	listRequestLogs             *connect.Client[v1.ListRequestLogsRequest, v1.ListRequestLogsResponse]
-	watchRequestLogs            *connect.Client[v1.WatchRequestLogsRequest, v1.WatchRequestLogsResponse]
-	clearRequestLogs            *connect.Client[v1.ClearRequestLogsRequest, v1.ClearRequestLogsResponse]
-	getLogRetention             *connect.Client[v1.GetLogRetentionRequest, v1.GetLogRetentionResponse]
-	setLogRetention             *connect.Client[v1.SetLogRetentionRequest, v1.SetLogRetentionResponse]
-	exportRequestLogs           *connect.Client[v1.ExportRequestLogsRequest, v1.ExportRequestLogsResponse]
-	exportAudit                 *connect.Client[v1.ExportAuditRequest, v1.ExportAuditResponse]
+	getClara                     *connect.Client[v1.GetClaraRequest, v1.GetClaraResponse]
+	sendClaraMessage             *connect.Client[v1.SendClaraMessageRequest, v1.SendClaraMessageResponse]
+	getClaraTimeline             *connect.Client[v1.GetClaraTimelineRequest, v1.GetClaraTimelineResponse]
+	watchClara                   *connect.Client[v1.WatchClaraRequest, v1.WatchClaraResponse]
+	stopClaraRun                 *connect.Client[v1.StopClaraRunRequest, v1.StopClaraRunResponse]
+	rewriteClaraContext          *connect.Client[v1.RewriteClaraContextRequest, v1.RewriteClaraContextResponse]
+	foldConversation             *connect.Client[v1.FoldConversationRequest, v1.FoldConversationResponse]
+	updateComposerSettings       *connect.Client[v1.UpdateComposerSettingsRequest, v1.UpdateComposerSettingsResponse]
+	getMessageQueue              *connect.Client[v1.GetMessageQueueRequest, v1.GetMessageQueueResponse]
+	updateMessageQueue           *connect.Client[v1.UpdateMessageQueueRequest, v1.UpdateMessageQueueResponse]
+	getPreferences               *connect.Client[v1.GetPreferencesRequest, v1.GetPreferencesResponse]
+	updateAppearance             *connect.Client[v1.UpdateAppearanceRequest, v1.UpdateAppearanceResponse]
+	updateSidebarSettings        *connect.Client[v1.UpdateSidebarSettingsRequest, v1.UpdateSidebarSettingsResponse]
+	getSidebar                   *connect.Client[v1.GetSidebarRequest, v1.GetSidebarResponse]
+	putSidebarGroup              *connect.Client[v1.PutSidebarGroupRequest, v1.PutSidebarGroupResponse]
+	deleteSidebarGroup           *connect.Client[v1.DeleteSidebarGroupRequest, v1.DeleteSidebarGroupResponse]
+	reorderSidebar               *connect.Client[v1.ReorderSidebarRequest, v1.ReorderSidebarResponse]
+	moveSidebarConversation      *connect.Client[v1.MoveSidebarConversationRequest, v1.MoveSidebarConversationResponse]
+	getAuthMethods               *connect.Client[v1.GetAuthMethodsRequest, v1.GetAuthMethodsResponse]
+	changePassword               *connect.Client[v1.ChangePasswordRequest, v1.ChangePasswordResponse]
+	listSessions                 *connect.Client[v1.ListSessionsRequest, v1.ListSessionsResponse]
+	revokeSession                *connect.Client[v1.RevokeSessionRequest, v1.RevokeSessionResponse]
+	getAPIKey                    *connect.Client[v1.GetAPIKeyRequest, v1.GetAPIKeyResponse]
+	rotateAPIKey                 *connect.Client[v1.RotateAPIKeyRequest, v1.RotateAPIKeyResponse]
+	listAccounts                 *connect.Client[v1.ListAccountsRequest, v1.ListAccountsResponse]
+	createAccount                *connect.Client[v1.CreateAccountRequest, v1.CreateAccountResponse]
+	deleteAccount                *connect.Client[v1.DeleteAccountRequest, v1.DeleteAccountResponse]
+	listAudit                    *connect.Client[v1.ListAuditRequest, v1.ListAuditResponse]
+	register                     *connect.Client[v1.RegisterRequest, v1.RegisterResponse]
+	login                        *connect.Client[v1.LoginRequest, v1.LoginResponse]
+	logout                       *connect.Client[v1.LogoutRequest, v1.LogoutResponse]
+	getUsage                     *connect.Client[v1.GetUsageRequest, v1.GetUsageResponse]
+	getAccount                   *connect.Client[v1.GetAccountRequest, v1.GetAccountResponse]
+	updateAccount                *connect.Client[v1.UpdateAccountRequest, v1.UpdateAccountResponse]
+	listModels                   *connect.Client[v1.ListModelsRequest, v1.ListModelsResponse]
+	setConversationPresentation  *connect.Client[v1.SetConversationPresentationRequest, v1.SetConversationPresentationResponse]
+	controlClara                 *connect.Client[v1.ControlClaraRequest, v1.ControlClaraResponse]
+	listConversations            *connect.Client[v1.ListConversationsRequest, v1.ListConversationsResponse]
+	listConversationActivity     *connect.Client[v1.ListConversationActivityRequest, v1.ListConversationActivityResponse]
+	markConversationRead         *connect.Client[v1.MarkConversationReadRequest, v1.MarkConversationReadResponse]
+	createConversation           *connect.Client[v1.CreateConversationRequest, v1.CreateConversationResponse]
+	saveTemporaryConversation    *connect.Client[v1.SaveTemporaryConversationRequest, v1.SaveTemporaryConversationResponse]
+	discardTemporaryConversation *connect.Client[v1.DiscardTemporaryConversationRequest, v1.DiscardTemporaryConversationResponse]
+	updateConversation           *connect.Client[v1.UpdateConversationRequest, v1.UpdateConversationResponse]
+	setConversationLocked        *connect.Client[v1.SetConversationLockedRequest, v1.SetConversationLockedResponse]
+	branchConversation           *connect.Client[v1.BranchConversationRequest, v1.BranchConversationResponse]
+	compressConversation         *connect.Client[v1.CompressConversationRequest, v1.CompressConversationResponse]
+	setPlanMode                  *connect.Client[v1.SetPlanModeRequest, v1.SetPlanModeResponse]
+	approvePlan                  *connect.Client[v1.ApprovePlanRequest, v1.ApprovePlanResponse]
+	setMessageFeedback           *connect.Client[v1.SetMessageFeedbackRequest, v1.SetMessageFeedbackResponse]
+	getToolCallDetails           *connect.Client[v1.GetToolCallDetailsRequest, v1.GetToolCallDetailsResponse]
+	getGoal                      *connect.Client[v1.GetGoalRequest, v1.GetGoalResponse]
+	setGoal                      *connect.Client[v1.SetGoalRequest, v1.SetGoalResponse]
+	deleteConversation           *connect.Client[v1.DeleteConversationRequest, v1.DeleteConversationResponse]
+	getTimeline                  *connect.Client[v1.GetTimelineRequest, v1.GetTimelineResponse]
+	sendMessage                  *connect.Client[v1.SendMessageRequest, v1.SendMessageResponse]
+	answerQuestion               *connect.Client[v1.AnswerQuestionRequest, v1.AnswerQuestionResponse]
+	confirmInterruptedTurn       *connect.Client[v1.ConfirmInterruptedTurnRequest, v1.ConfirmInterruptedTurnResponse]
+	retryChannelDelivery         *connect.Client[v1.RetryChannelDeliveryRequest, v1.RetryChannelDeliveryResponse]
+	stopTurn                     *connect.Client[v1.StopTurnRequest, v1.StopTurnResponse]
+	watchConversation            *connect.Client[v1.WatchConversationRequest, v1.WatchConversationResponse]
+	searchMessages               *connect.Client[v1.SearchMessagesRequest, v1.SearchMessagesResponse]
+	createDownload               *connect.Client[v1.CreateDownloadRequest, v1.CreateDownloadResponse]
+	makeDirectory                *connect.Client[v1.MakeDirectoryRequest, v1.MakeDirectoryResponse]
+	moveFile                     *connect.Client[v1.MoveFileRequest, v1.MoveFileResponse]
+	copyFile                     *connect.Client[v1.CopyFileRequest, v1.CopyFileResponse]
+	deleteFile                   *connect.Client[v1.DeleteFileRequest, v1.DeleteFileResponse]
+	probeDevice                  *connect.Client[v1.ProbeDeviceRequest, v1.ProbeDeviceResponse]
+	listFiles                    *connect.Client[v1.ListFilesRequest, v1.ListFilesResponse]
+	listSkills                   *connect.Client[v1.ListSkillsRequest, v1.ListSkillsResponse]
+	listDevices                  *connect.Client[v1.ListDevicesRequest, v1.ListDevicesResponse]
+	putDevice                    *connect.Client[v1.PutDeviceRequest, v1.PutDeviceResponse]
+	getSpeech                    *connect.Client[v1.GetSpeechRequest, v1.GetSpeechResponse]
+	setSpeech                    *connect.Client[v1.SetSpeechRequest, v1.SetSpeechResponse]
+	synthesizeSpeech             *connect.Client[v1.SynthesizeSpeechRequest, v1.SynthesizeSpeechResponse]
+	listAutomations              *connect.Client[v1.ListAutomationsRequest, v1.ListAutomationsResponse]
+	putAutomation                *connect.Client[v1.PutAutomationRequest, v1.PutAutomationResponse]
+	deleteAutomation             *connect.Client[v1.DeleteAutomationRequest, v1.DeleteAutomationResponse]
+	listChannels                 *connect.Client[v1.ListChannelsRequest, v1.ListChannelsResponse]
+	putChannel                   *connect.Client[v1.PutChannelRequest, v1.PutChannelResponse]
+	deleteChannel                *connect.Client[v1.DeleteChannelRequest, v1.DeleteChannelResponse]
+	startWeChat                  *connect.Client[v1.StartWeChatRequest, v1.StartWeChatResponse]
+	checkWeChat                  *connect.Client[v1.CheckWeChatRequest, v1.CheckWeChatResponse]
+	getDiagnostics               *connect.Client[v1.GetDiagnosticsRequest, v1.GetDiagnosticsResponse]
+	getAdminAccount              *connect.Client[v1.GetAdminAccountRequest, v1.GetAdminAccountResponse]
+	editAccount                  *connect.Client[v1.EditAccountRequest, v1.EditAccountResponse]
+	issueLoginLink               *connect.Client[v1.IssueLoginLinkRequest, v1.IssueLoginLinkResponse]
+	redeemLoginLink              *connect.Client[v1.RedeemLoginLinkRequest, v1.RedeemLoginLinkResponse]
+	revealModelChannelValue      *connect.Client[v1.RevealModelChannelValueRequest, v1.RevealModelChannelValueResponse]
+	switchManagedModelUpstream   *connect.Client[v1.SwitchManagedModelUpstreamRequest, v1.SwitchManagedModelUpstreamResponse]
+	listRoutingOptions           *connect.Client[v1.ListRoutingOptionsRequest, v1.ListRoutingOptionsResponse]
+	discoverChannelModels        *connect.Client[v1.DiscoverChannelModelsRequest, v1.DiscoverChannelModelsResponse]
+	listModelChannels            *connect.Client[v1.ListModelChannelsRequest, v1.ListModelChannelsResponse]
+	putModelChannel              *connect.Client[v1.PutModelChannelRequest, v1.PutModelChannelResponse]
+	deleteModelChannel           *connect.Client[v1.DeleteModelChannelRequest, v1.DeleteModelChannelResponse]
+	listManagedModels            *connect.Client[v1.ListManagedModelsRequest, v1.ListManagedModelsResponse]
+	putManagedModel              *connect.Client[v1.PutManagedModelRequest, v1.PutManagedModelResponse]
+	deleteManagedModel           *connect.Client[v1.DeleteManagedModelRequest, v1.DeleteManagedModelResponse]
+	getRequestLogBody            *connect.Client[v1.GetRequestLogBodyRequest, v1.GetRequestLogBodyResponse]
+	createRequestLogExport       *connect.Client[v1.CreateRequestLogExportRequest, v1.CreateRequestLogExportResponse]
+	listRequestLogs              *connect.Client[v1.ListRequestLogsRequest, v1.ListRequestLogsResponse]
+	watchRequestLogs             *connect.Client[v1.WatchRequestLogsRequest, v1.WatchRequestLogsResponse]
+	clearRequestLogs             *connect.Client[v1.ClearRequestLogsRequest, v1.ClearRequestLogsResponse]
+	getLogRetention              *connect.Client[v1.GetLogRetentionRequest, v1.GetLogRetentionResponse]
+	setLogRetention              *connect.Client[v1.SetLogRetentionRequest, v1.SetLogRetentionResponse]
+	exportRequestLogs            *connect.Client[v1.ExportRequestLogsRequest, v1.ExportRequestLogsResponse]
+	exportAudit                  *connect.Client[v1.ExportAuditRequest, v1.ExportAuditResponse]
+}
+
+// GetClara calls clara.v1.CloudService.GetClara.
+func (c *cloudServiceClient) GetClara(ctx context.Context, req *connect.Request[v1.GetClaraRequest]) (*connect.Response[v1.GetClaraResponse], error) {
+	return c.getClara.CallUnary(ctx, req)
+}
+
+// SendClaraMessage calls clara.v1.CloudService.SendClaraMessage.
+func (c *cloudServiceClient) SendClaraMessage(ctx context.Context, req *connect.Request[v1.SendClaraMessageRequest]) (*connect.Response[v1.SendClaraMessageResponse], error) {
+	return c.sendClaraMessage.CallUnary(ctx, req)
+}
+
+// GetClaraTimeline calls clara.v1.CloudService.GetClaraTimeline.
+func (c *cloudServiceClient) GetClaraTimeline(ctx context.Context, req *connect.Request[v1.GetClaraTimelineRequest]) (*connect.Response[v1.GetClaraTimelineResponse], error) {
+	return c.getClaraTimeline.CallUnary(ctx, req)
+}
+
+// WatchClara calls clara.v1.CloudService.WatchClara.
+func (c *cloudServiceClient) WatchClara(ctx context.Context, req *connect.Request[v1.WatchClaraRequest]) (*connect.ServerStreamForClient[v1.WatchClaraResponse], error) {
+	return c.watchClara.CallServerStream(ctx, req)
+}
+
+// StopClaraRun calls clara.v1.CloudService.StopClaraRun.
+func (c *cloudServiceClient) StopClaraRun(ctx context.Context, req *connect.Request[v1.StopClaraRunRequest]) (*connect.Response[v1.StopClaraRunResponse], error) {
+	return c.stopClaraRun.CallUnary(ctx, req)
+}
+
+// RewriteClaraContext calls clara.v1.CloudService.RewriteClaraContext.
+func (c *cloudServiceClient) RewriteClaraContext(ctx context.Context, req *connect.Request[v1.RewriteClaraContextRequest]) (*connect.Response[v1.RewriteClaraContextResponse], error) {
+	return c.rewriteClaraContext.CallUnary(ctx, req)
+}
+
+// FoldConversation calls clara.v1.CloudService.FoldConversation.
+func (c *cloudServiceClient) FoldConversation(ctx context.Context, req *connect.Request[v1.FoldConversationRequest]) (*connect.Response[v1.FoldConversationResponse], error) {
+	return c.foldConversation.CallUnary(ctx, req)
+}
+
+// UpdateComposerSettings calls clara.v1.CloudService.UpdateComposerSettings.
+func (c *cloudServiceClient) UpdateComposerSettings(ctx context.Context, req *connect.Request[v1.UpdateComposerSettingsRequest]) (*connect.Response[v1.UpdateComposerSettingsResponse], error) {
+	return c.updateComposerSettings.CallUnary(ctx, req)
+}
+
+// GetMessageQueue calls clara.v1.CloudService.GetMessageQueue.
+func (c *cloudServiceClient) GetMessageQueue(ctx context.Context, req *connect.Request[v1.GetMessageQueueRequest]) (*connect.Response[v1.GetMessageQueueResponse], error) {
+	return c.getMessageQueue.CallUnary(ctx, req)
+}
+
+// UpdateMessageQueue calls clara.v1.CloudService.UpdateMessageQueue.
+func (c *cloudServiceClient) UpdateMessageQueue(ctx context.Context, req *connect.Request[v1.UpdateMessageQueueRequest]) (*connect.Response[v1.UpdateMessageQueueResponse], error) {
+	return c.updateMessageQueue.CallUnary(ctx, req)
+}
+
+// GetPreferences calls clara.v1.CloudService.GetPreferences.
+func (c *cloudServiceClient) GetPreferences(ctx context.Context, req *connect.Request[v1.GetPreferencesRequest]) (*connect.Response[v1.GetPreferencesResponse], error) {
+	return c.getPreferences.CallUnary(ctx, req)
+}
+
+// UpdateAppearance calls clara.v1.CloudService.UpdateAppearance.
+func (c *cloudServiceClient) UpdateAppearance(ctx context.Context, req *connect.Request[v1.UpdateAppearanceRequest]) (*connect.Response[v1.UpdateAppearanceResponse], error) {
+	return c.updateAppearance.CallUnary(ctx, req)
+}
+
+// UpdateSidebarSettings calls clara.v1.CloudService.UpdateSidebarSettings.
+func (c *cloudServiceClient) UpdateSidebarSettings(ctx context.Context, req *connect.Request[v1.UpdateSidebarSettingsRequest]) (*connect.Response[v1.UpdateSidebarSettingsResponse], error) {
+	return c.updateSidebarSettings.CallUnary(ctx, req)
+}
+
+// GetSidebar calls clara.v1.CloudService.GetSidebar.
+func (c *cloudServiceClient) GetSidebar(ctx context.Context, req *connect.Request[v1.GetSidebarRequest]) (*connect.Response[v1.GetSidebarResponse], error) {
+	return c.getSidebar.CallUnary(ctx, req)
+}
+
+// PutSidebarGroup calls clara.v1.CloudService.PutSidebarGroup.
+func (c *cloudServiceClient) PutSidebarGroup(ctx context.Context, req *connect.Request[v1.PutSidebarGroupRequest]) (*connect.Response[v1.PutSidebarGroupResponse], error) {
+	return c.putSidebarGroup.CallUnary(ctx, req)
+}
+
+// DeleteSidebarGroup calls clara.v1.CloudService.DeleteSidebarGroup.
+func (c *cloudServiceClient) DeleteSidebarGroup(ctx context.Context, req *connect.Request[v1.DeleteSidebarGroupRequest]) (*connect.Response[v1.DeleteSidebarGroupResponse], error) {
+	return c.deleteSidebarGroup.CallUnary(ctx, req)
+}
+
+// ReorderSidebar calls clara.v1.CloudService.ReorderSidebar.
+func (c *cloudServiceClient) ReorderSidebar(ctx context.Context, req *connect.Request[v1.ReorderSidebarRequest]) (*connect.Response[v1.ReorderSidebarResponse], error) {
+	return c.reorderSidebar.CallUnary(ctx, req)
+}
+
+// MoveSidebarConversation calls clara.v1.CloudService.MoveSidebarConversation.
+func (c *cloudServiceClient) MoveSidebarConversation(ctx context.Context, req *connect.Request[v1.MoveSidebarConversationRequest]) (*connect.Response[v1.MoveSidebarConversationResponse], error) {
+	return c.moveSidebarConversation.CallUnary(ctx, req)
 }
 
 // GetAuthMethods calls clara.v1.CloudService.GetAuthMethods.
@@ -1051,14 +1401,39 @@ func (c *cloudServiceClient) ListConversations(ctx context.Context, req *connect
 	return c.listConversations.CallUnary(ctx, req)
 }
 
+// ListConversationActivity calls clara.v1.CloudService.ListConversationActivity.
+func (c *cloudServiceClient) ListConversationActivity(ctx context.Context, req *connect.Request[v1.ListConversationActivityRequest]) (*connect.Response[v1.ListConversationActivityResponse], error) {
+	return c.listConversationActivity.CallUnary(ctx, req)
+}
+
+// MarkConversationRead calls clara.v1.CloudService.MarkConversationRead.
+func (c *cloudServiceClient) MarkConversationRead(ctx context.Context, req *connect.Request[v1.MarkConversationReadRequest]) (*connect.Response[v1.MarkConversationReadResponse], error) {
+	return c.markConversationRead.CallUnary(ctx, req)
+}
+
 // CreateConversation calls clara.v1.CloudService.CreateConversation.
 func (c *cloudServiceClient) CreateConversation(ctx context.Context, req *connect.Request[v1.CreateConversationRequest]) (*connect.Response[v1.CreateConversationResponse], error) {
 	return c.createConversation.CallUnary(ctx, req)
 }
 
+// SaveTemporaryConversation calls clara.v1.CloudService.SaveTemporaryConversation.
+func (c *cloudServiceClient) SaveTemporaryConversation(ctx context.Context, req *connect.Request[v1.SaveTemporaryConversationRequest]) (*connect.Response[v1.SaveTemporaryConversationResponse], error) {
+	return c.saveTemporaryConversation.CallUnary(ctx, req)
+}
+
+// DiscardTemporaryConversation calls clara.v1.CloudService.DiscardTemporaryConversation.
+func (c *cloudServiceClient) DiscardTemporaryConversation(ctx context.Context, req *connect.Request[v1.DiscardTemporaryConversationRequest]) (*connect.Response[v1.DiscardTemporaryConversationResponse], error) {
+	return c.discardTemporaryConversation.CallUnary(ctx, req)
+}
+
 // UpdateConversation calls clara.v1.CloudService.UpdateConversation.
 func (c *cloudServiceClient) UpdateConversation(ctx context.Context, req *connect.Request[v1.UpdateConversationRequest]) (*connect.Response[v1.UpdateConversationResponse], error) {
 	return c.updateConversation.CallUnary(ctx, req)
+}
+
+// SetConversationLocked calls clara.v1.CloudService.SetConversationLocked.
+func (c *cloudServiceClient) SetConversationLocked(ctx context.Context, req *connect.Request[v1.SetConversationLockedRequest]) (*connect.Response[v1.SetConversationLockedResponse], error) {
+	return c.setConversationLocked.CallUnary(ctx, req)
 }
 
 // BranchConversation calls clara.v1.CloudService.BranchConversation.
@@ -1179,6 +1554,11 @@ func (c *cloudServiceClient) ProbeDevice(ctx context.Context, req *connect.Reque
 // ListFiles calls clara.v1.CloudService.ListFiles.
 func (c *cloudServiceClient) ListFiles(ctx context.Context, req *connect.Request[v1.ListFilesRequest]) (*connect.Response[v1.ListFilesResponse], error) {
 	return c.listFiles.CallUnary(ctx, req)
+}
+
+// ListSkills calls clara.v1.CloudService.ListSkills.
+func (c *cloudServiceClient) ListSkills(ctx context.Context, req *connect.Request[v1.ListSkillsRequest]) (*connect.ServerStreamForClient[v1.ListSkillsResponse], error) {
+	return c.listSkills.CallServerStream(ctx, req)
 }
 
 // ListDevices calls clara.v1.CloudService.ListDevices.
@@ -1368,6 +1748,24 @@ func (c *cloudServiceClient) ExportAudit(ctx context.Context, req *connect.Reque
 
 // CloudServiceHandler is an implementation of the clara.v1.CloudService service.
 type CloudServiceHandler interface {
+	GetClara(context.Context, *connect.Request[v1.GetClaraRequest]) (*connect.Response[v1.GetClaraResponse], error)
+	SendClaraMessage(context.Context, *connect.Request[v1.SendClaraMessageRequest]) (*connect.Response[v1.SendClaraMessageResponse], error)
+	GetClaraTimeline(context.Context, *connect.Request[v1.GetClaraTimelineRequest]) (*connect.Response[v1.GetClaraTimelineResponse], error)
+	WatchClara(context.Context, *connect.Request[v1.WatchClaraRequest], *connect.ServerStream[v1.WatchClaraResponse]) error
+	StopClaraRun(context.Context, *connect.Request[v1.StopClaraRunRequest]) (*connect.Response[v1.StopClaraRunResponse], error)
+	RewriteClaraContext(context.Context, *connect.Request[v1.RewriteClaraContextRequest]) (*connect.Response[v1.RewriteClaraContextResponse], error)
+	FoldConversation(context.Context, *connect.Request[v1.FoldConversationRequest]) (*connect.Response[v1.FoldConversationResponse], error)
+	UpdateComposerSettings(context.Context, *connect.Request[v1.UpdateComposerSettingsRequest]) (*connect.Response[v1.UpdateComposerSettingsResponse], error)
+	GetMessageQueue(context.Context, *connect.Request[v1.GetMessageQueueRequest]) (*connect.Response[v1.GetMessageQueueResponse], error)
+	UpdateMessageQueue(context.Context, *connect.Request[v1.UpdateMessageQueueRequest]) (*connect.Response[v1.UpdateMessageQueueResponse], error)
+	GetPreferences(context.Context, *connect.Request[v1.GetPreferencesRequest]) (*connect.Response[v1.GetPreferencesResponse], error)
+	UpdateAppearance(context.Context, *connect.Request[v1.UpdateAppearanceRequest]) (*connect.Response[v1.UpdateAppearanceResponse], error)
+	UpdateSidebarSettings(context.Context, *connect.Request[v1.UpdateSidebarSettingsRequest]) (*connect.Response[v1.UpdateSidebarSettingsResponse], error)
+	GetSidebar(context.Context, *connect.Request[v1.GetSidebarRequest]) (*connect.Response[v1.GetSidebarResponse], error)
+	PutSidebarGroup(context.Context, *connect.Request[v1.PutSidebarGroupRequest]) (*connect.Response[v1.PutSidebarGroupResponse], error)
+	DeleteSidebarGroup(context.Context, *connect.Request[v1.DeleteSidebarGroupRequest]) (*connect.Response[v1.DeleteSidebarGroupResponse], error)
+	ReorderSidebar(context.Context, *connect.Request[v1.ReorderSidebarRequest]) (*connect.Response[v1.ReorderSidebarResponse], error)
+	MoveSidebarConversation(context.Context, *connect.Request[v1.MoveSidebarConversationRequest]) (*connect.Response[v1.MoveSidebarConversationResponse], error)
 	GetAuthMethods(context.Context, *connect.Request[v1.GetAuthMethodsRequest]) (*connect.Response[v1.GetAuthMethodsResponse], error)
 	ChangePassword(context.Context, *connect.Request[v1.ChangePasswordRequest]) (*connect.Response[v1.ChangePasswordResponse], error)
 	ListSessions(context.Context, *connect.Request[v1.ListSessionsRequest]) (*connect.Response[v1.ListSessionsResponse], error)
@@ -1388,8 +1786,13 @@ type CloudServiceHandler interface {
 	SetConversationPresentation(context.Context, *connect.Request[v1.SetConversationPresentationRequest]) (*connect.Response[v1.SetConversationPresentationResponse], error)
 	ControlClara(context.Context, *connect.Request[v1.ControlClaraRequest]) (*connect.Response[v1.ControlClaraResponse], error)
 	ListConversations(context.Context, *connect.Request[v1.ListConversationsRequest]) (*connect.Response[v1.ListConversationsResponse], error)
+	ListConversationActivity(context.Context, *connect.Request[v1.ListConversationActivityRequest]) (*connect.Response[v1.ListConversationActivityResponse], error)
+	MarkConversationRead(context.Context, *connect.Request[v1.MarkConversationReadRequest]) (*connect.Response[v1.MarkConversationReadResponse], error)
 	CreateConversation(context.Context, *connect.Request[v1.CreateConversationRequest]) (*connect.Response[v1.CreateConversationResponse], error)
+	SaveTemporaryConversation(context.Context, *connect.Request[v1.SaveTemporaryConversationRequest]) (*connect.Response[v1.SaveTemporaryConversationResponse], error)
+	DiscardTemporaryConversation(context.Context, *connect.Request[v1.DiscardTemporaryConversationRequest]) (*connect.Response[v1.DiscardTemporaryConversationResponse], error)
 	UpdateConversation(context.Context, *connect.Request[v1.UpdateConversationRequest]) (*connect.Response[v1.UpdateConversationResponse], error)
+	SetConversationLocked(context.Context, *connect.Request[v1.SetConversationLockedRequest]) (*connect.Response[v1.SetConversationLockedResponse], error)
 	BranchConversation(context.Context, *connect.Request[v1.BranchConversationRequest]) (*connect.Response[v1.BranchConversationResponse], error)
 	CompressConversation(context.Context, *connect.Request[v1.CompressConversationRequest]) (*connect.Response[v1.CompressConversationResponse], error)
 	SetPlanMode(context.Context, *connect.Request[v1.SetPlanModeRequest]) (*connect.Response[v1.SetPlanModeResponse], error)
@@ -1414,6 +1817,7 @@ type CloudServiceHandler interface {
 	DeleteFile(context.Context, *connect.Request[v1.DeleteFileRequest]) (*connect.Response[v1.DeleteFileResponse], error)
 	ProbeDevice(context.Context, *connect.Request[v1.ProbeDeviceRequest]) (*connect.Response[v1.ProbeDeviceResponse], error)
 	ListFiles(context.Context, *connect.Request[v1.ListFilesRequest]) (*connect.Response[v1.ListFilesResponse], error)
+	ListSkills(context.Context, *connect.Request[v1.ListSkillsRequest], *connect.ServerStream[v1.ListSkillsResponse]) error
 	ListDevices(context.Context, *connect.Request[v1.ListDevicesRequest]) (*connect.Response[v1.ListDevicesResponse], error)
 	PutDevice(context.Context, *connect.Request[v1.PutDeviceRequest]) (*connect.Response[v1.PutDeviceResponse], error)
 	GetSpeech(context.Context, *connect.Request[v1.GetSpeechRequest]) (*connect.Response[v1.GetSpeechResponse], error)
@@ -1460,6 +1864,114 @@ type CloudServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	cloudServiceMethods := v1.File_clara_v1_cloud_proto.Services().ByName("CloudService").Methods()
+	cloudServiceGetClaraHandler := connect.NewUnaryHandler(
+		CloudServiceGetClaraProcedure,
+		svc.GetClara,
+		connect.WithSchema(cloudServiceMethods.ByName("GetClara")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceSendClaraMessageHandler := connect.NewUnaryHandler(
+		CloudServiceSendClaraMessageProcedure,
+		svc.SendClaraMessage,
+		connect.WithSchema(cloudServiceMethods.ByName("SendClaraMessage")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceGetClaraTimelineHandler := connect.NewUnaryHandler(
+		CloudServiceGetClaraTimelineProcedure,
+		svc.GetClaraTimeline,
+		connect.WithSchema(cloudServiceMethods.ByName("GetClaraTimeline")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceWatchClaraHandler := connect.NewServerStreamHandler(
+		CloudServiceWatchClaraProcedure,
+		svc.WatchClara,
+		connect.WithSchema(cloudServiceMethods.ByName("WatchClara")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceStopClaraRunHandler := connect.NewUnaryHandler(
+		CloudServiceStopClaraRunProcedure,
+		svc.StopClaraRun,
+		connect.WithSchema(cloudServiceMethods.ByName("StopClaraRun")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceRewriteClaraContextHandler := connect.NewUnaryHandler(
+		CloudServiceRewriteClaraContextProcedure,
+		svc.RewriteClaraContext,
+		connect.WithSchema(cloudServiceMethods.ByName("RewriteClaraContext")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceFoldConversationHandler := connect.NewUnaryHandler(
+		CloudServiceFoldConversationProcedure,
+		svc.FoldConversation,
+		connect.WithSchema(cloudServiceMethods.ByName("FoldConversation")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceUpdateComposerSettingsHandler := connect.NewUnaryHandler(
+		CloudServiceUpdateComposerSettingsProcedure,
+		svc.UpdateComposerSettings,
+		connect.WithSchema(cloudServiceMethods.ByName("UpdateComposerSettings")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceGetMessageQueueHandler := connect.NewUnaryHandler(
+		CloudServiceGetMessageQueueProcedure,
+		svc.GetMessageQueue,
+		connect.WithSchema(cloudServiceMethods.ByName("GetMessageQueue")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceUpdateMessageQueueHandler := connect.NewUnaryHandler(
+		CloudServiceUpdateMessageQueueProcedure,
+		svc.UpdateMessageQueue,
+		connect.WithSchema(cloudServiceMethods.ByName("UpdateMessageQueue")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceGetPreferencesHandler := connect.NewUnaryHandler(
+		CloudServiceGetPreferencesProcedure,
+		svc.GetPreferences,
+		connect.WithSchema(cloudServiceMethods.ByName("GetPreferences")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceUpdateAppearanceHandler := connect.NewUnaryHandler(
+		CloudServiceUpdateAppearanceProcedure,
+		svc.UpdateAppearance,
+		connect.WithSchema(cloudServiceMethods.ByName("UpdateAppearance")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceUpdateSidebarSettingsHandler := connect.NewUnaryHandler(
+		CloudServiceUpdateSidebarSettingsProcedure,
+		svc.UpdateSidebarSettings,
+		connect.WithSchema(cloudServiceMethods.ByName("UpdateSidebarSettings")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceGetSidebarHandler := connect.NewUnaryHandler(
+		CloudServiceGetSidebarProcedure,
+		svc.GetSidebar,
+		connect.WithSchema(cloudServiceMethods.ByName("GetSidebar")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServicePutSidebarGroupHandler := connect.NewUnaryHandler(
+		CloudServicePutSidebarGroupProcedure,
+		svc.PutSidebarGroup,
+		connect.WithSchema(cloudServiceMethods.ByName("PutSidebarGroup")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceDeleteSidebarGroupHandler := connect.NewUnaryHandler(
+		CloudServiceDeleteSidebarGroupProcedure,
+		svc.DeleteSidebarGroup,
+		connect.WithSchema(cloudServiceMethods.ByName("DeleteSidebarGroup")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceReorderSidebarHandler := connect.NewUnaryHandler(
+		CloudServiceReorderSidebarProcedure,
+		svc.ReorderSidebar,
+		connect.WithSchema(cloudServiceMethods.ByName("ReorderSidebar")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceMoveSidebarConversationHandler := connect.NewUnaryHandler(
+		CloudServiceMoveSidebarConversationProcedure,
+		svc.MoveSidebarConversation,
+		connect.WithSchema(cloudServiceMethods.ByName("MoveSidebarConversation")),
+		connect.WithHandlerOptions(opts...),
+	)
 	cloudServiceGetAuthMethodsHandler := connect.NewUnaryHandler(
 		CloudServiceGetAuthMethodsProcedure,
 		svc.GetAuthMethods,
@@ -1580,16 +2092,46 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(cloudServiceMethods.ByName("ListConversations")),
 		connect.WithHandlerOptions(opts...),
 	)
+	cloudServiceListConversationActivityHandler := connect.NewUnaryHandler(
+		CloudServiceListConversationActivityProcedure,
+		svc.ListConversationActivity,
+		connect.WithSchema(cloudServiceMethods.ByName("ListConversationActivity")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceMarkConversationReadHandler := connect.NewUnaryHandler(
+		CloudServiceMarkConversationReadProcedure,
+		svc.MarkConversationRead,
+		connect.WithSchema(cloudServiceMethods.ByName("MarkConversationRead")),
+		connect.WithHandlerOptions(opts...),
+	)
 	cloudServiceCreateConversationHandler := connect.NewUnaryHandler(
 		CloudServiceCreateConversationProcedure,
 		svc.CreateConversation,
 		connect.WithSchema(cloudServiceMethods.ByName("CreateConversation")),
 		connect.WithHandlerOptions(opts...),
 	)
+	cloudServiceSaveTemporaryConversationHandler := connect.NewUnaryHandler(
+		CloudServiceSaveTemporaryConversationProcedure,
+		svc.SaveTemporaryConversation,
+		connect.WithSchema(cloudServiceMethods.ByName("SaveTemporaryConversation")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceDiscardTemporaryConversationHandler := connect.NewUnaryHandler(
+		CloudServiceDiscardTemporaryConversationProcedure,
+		svc.DiscardTemporaryConversation,
+		connect.WithSchema(cloudServiceMethods.ByName("DiscardTemporaryConversation")),
+		connect.WithHandlerOptions(opts...),
+	)
 	cloudServiceUpdateConversationHandler := connect.NewUnaryHandler(
 		CloudServiceUpdateConversationProcedure,
 		svc.UpdateConversation,
 		connect.WithSchema(cloudServiceMethods.ByName("UpdateConversation")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceSetConversationLockedHandler := connect.NewUnaryHandler(
+		CloudServiceSetConversationLockedProcedure,
+		svc.SetConversationLocked,
+		connect.WithSchema(cloudServiceMethods.ByName("SetConversationLocked")),
 		connect.WithHandlerOptions(opts...),
 	)
 	cloudServiceBranchConversationHandler := connect.NewUnaryHandler(
@@ -1734,6 +2276,12 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 		CloudServiceListFilesProcedure,
 		svc.ListFiles,
 		connect.WithSchema(cloudServiceMethods.ByName("ListFiles")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceListSkillsHandler := connect.NewServerStreamHandler(
+		CloudServiceListSkillsProcedure,
+		svc.ListSkills,
+		connect.WithSchema(cloudServiceMethods.ByName("ListSkills")),
 		connect.WithHandlerOptions(opts...),
 	)
 	cloudServiceListDevicesHandler := connect.NewUnaryHandler(
@@ -1960,6 +2508,42 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 	)
 	return "/clara.v1.CloudService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
+		case CloudServiceGetClaraProcedure:
+			cloudServiceGetClaraHandler.ServeHTTP(w, r)
+		case CloudServiceSendClaraMessageProcedure:
+			cloudServiceSendClaraMessageHandler.ServeHTTP(w, r)
+		case CloudServiceGetClaraTimelineProcedure:
+			cloudServiceGetClaraTimelineHandler.ServeHTTP(w, r)
+		case CloudServiceWatchClaraProcedure:
+			cloudServiceWatchClaraHandler.ServeHTTP(w, r)
+		case CloudServiceStopClaraRunProcedure:
+			cloudServiceStopClaraRunHandler.ServeHTTP(w, r)
+		case CloudServiceRewriteClaraContextProcedure:
+			cloudServiceRewriteClaraContextHandler.ServeHTTP(w, r)
+		case CloudServiceFoldConversationProcedure:
+			cloudServiceFoldConversationHandler.ServeHTTP(w, r)
+		case CloudServiceUpdateComposerSettingsProcedure:
+			cloudServiceUpdateComposerSettingsHandler.ServeHTTP(w, r)
+		case CloudServiceGetMessageQueueProcedure:
+			cloudServiceGetMessageQueueHandler.ServeHTTP(w, r)
+		case CloudServiceUpdateMessageQueueProcedure:
+			cloudServiceUpdateMessageQueueHandler.ServeHTTP(w, r)
+		case CloudServiceGetPreferencesProcedure:
+			cloudServiceGetPreferencesHandler.ServeHTTP(w, r)
+		case CloudServiceUpdateAppearanceProcedure:
+			cloudServiceUpdateAppearanceHandler.ServeHTTP(w, r)
+		case CloudServiceUpdateSidebarSettingsProcedure:
+			cloudServiceUpdateSidebarSettingsHandler.ServeHTTP(w, r)
+		case CloudServiceGetSidebarProcedure:
+			cloudServiceGetSidebarHandler.ServeHTTP(w, r)
+		case CloudServicePutSidebarGroupProcedure:
+			cloudServicePutSidebarGroupHandler.ServeHTTP(w, r)
+		case CloudServiceDeleteSidebarGroupProcedure:
+			cloudServiceDeleteSidebarGroupHandler.ServeHTTP(w, r)
+		case CloudServiceReorderSidebarProcedure:
+			cloudServiceReorderSidebarHandler.ServeHTTP(w, r)
+		case CloudServiceMoveSidebarConversationProcedure:
+			cloudServiceMoveSidebarConversationHandler.ServeHTTP(w, r)
 		case CloudServiceGetAuthMethodsProcedure:
 			cloudServiceGetAuthMethodsHandler.ServeHTTP(w, r)
 		case CloudServiceChangePasswordProcedure:
@@ -2000,10 +2584,20 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 			cloudServiceControlClaraHandler.ServeHTTP(w, r)
 		case CloudServiceListConversationsProcedure:
 			cloudServiceListConversationsHandler.ServeHTTP(w, r)
+		case CloudServiceListConversationActivityProcedure:
+			cloudServiceListConversationActivityHandler.ServeHTTP(w, r)
+		case CloudServiceMarkConversationReadProcedure:
+			cloudServiceMarkConversationReadHandler.ServeHTTP(w, r)
 		case CloudServiceCreateConversationProcedure:
 			cloudServiceCreateConversationHandler.ServeHTTP(w, r)
+		case CloudServiceSaveTemporaryConversationProcedure:
+			cloudServiceSaveTemporaryConversationHandler.ServeHTTP(w, r)
+		case CloudServiceDiscardTemporaryConversationProcedure:
+			cloudServiceDiscardTemporaryConversationHandler.ServeHTTP(w, r)
 		case CloudServiceUpdateConversationProcedure:
 			cloudServiceUpdateConversationHandler.ServeHTTP(w, r)
+		case CloudServiceSetConversationLockedProcedure:
+			cloudServiceSetConversationLockedHandler.ServeHTTP(w, r)
 		case CloudServiceBranchConversationProcedure:
 			cloudServiceBranchConversationHandler.ServeHTTP(w, r)
 		case CloudServiceCompressConversationProcedure:
@@ -2052,6 +2646,8 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 			cloudServiceProbeDeviceHandler.ServeHTTP(w, r)
 		case CloudServiceListFilesProcedure:
 			cloudServiceListFilesHandler.ServeHTTP(w, r)
+		case CloudServiceListSkillsProcedure:
+			cloudServiceListSkillsHandler.ServeHTTP(w, r)
 		case CloudServiceListDevicesProcedure:
 			cloudServiceListDevicesHandler.ServeHTTP(w, r)
 		case CloudServicePutDeviceProcedure:
@@ -2135,6 +2731,78 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 // UnimplementedCloudServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedCloudServiceHandler struct{}
 
+func (UnimplementedCloudServiceHandler) GetClara(context.Context, *connect.Request[v1.GetClaraRequest]) (*connect.Response[v1.GetClaraResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.GetClara is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) SendClaraMessage(context.Context, *connect.Request[v1.SendClaraMessageRequest]) (*connect.Response[v1.SendClaraMessageResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.SendClaraMessage is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) GetClaraTimeline(context.Context, *connect.Request[v1.GetClaraTimelineRequest]) (*connect.Response[v1.GetClaraTimelineResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.GetClaraTimeline is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) WatchClara(context.Context, *connect.Request[v1.WatchClaraRequest], *connect.ServerStream[v1.WatchClaraResponse]) error {
+	return connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.WatchClara is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) StopClaraRun(context.Context, *connect.Request[v1.StopClaraRunRequest]) (*connect.Response[v1.StopClaraRunResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.StopClaraRun is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) RewriteClaraContext(context.Context, *connect.Request[v1.RewriteClaraContextRequest]) (*connect.Response[v1.RewriteClaraContextResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.RewriteClaraContext is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) FoldConversation(context.Context, *connect.Request[v1.FoldConversationRequest]) (*connect.Response[v1.FoldConversationResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.FoldConversation is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) UpdateComposerSettings(context.Context, *connect.Request[v1.UpdateComposerSettingsRequest]) (*connect.Response[v1.UpdateComposerSettingsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.UpdateComposerSettings is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) GetMessageQueue(context.Context, *connect.Request[v1.GetMessageQueueRequest]) (*connect.Response[v1.GetMessageQueueResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.GetMessageQueue is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) UpdateMessageQueue(context.Context, *connect.Request[v1.UpdateMessageQueueRequest]) (*connect.Response[v1.UpdateMessageQueueResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.UpdateMessageQueue is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) GetPreferences(context.Context, *connect.Request[v1.GetPreferencesRequest]) (*connect.Response[v1.GetPreferencesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.GetPreferences is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) UpdateAppearance(context.Context, *connect.Request[v1.UpdateAppearanceRequest]) (*connect.Response[v1.UpdateAppearanceResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.UpdateAppearance is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) UpdateSidebarSettings(context.Context, *connect.Request[v1.UpdateSidebarSettingsRequest]) (*connect.Response[v1.UpdateSidebarSettingsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.UpdateSidebarSettings is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) GetSidebar(context.Context, *connect.Request[v1.GetSidebarRequest]) (*connect.Response[v1.GetSidebarResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.GetSidebar is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) PutSidebarGroup(context.Context, *connect.Request[v1.PutSidebarGroupRequest]) (*connect.Response[v1.PutSidebarGroupResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.PutSidebarGroup is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) DeleteSidebarGroup(context.Context, *connect.Request[v1.DeleteSidebarGroupRequest]) (*connect.Response[v1.DeleteSidebarGroupResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.DeleteSidebarGroup is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) ReorderSidebar(context.Context, *connect.Request[v1.ReorderSidebarRequest]) (*connect.Response[v1.ReorderSidebarResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.ReorderSidebar is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) MoveSidebarConversation(context.Context, *connect.Request[v1.MoveSidebarConversationRequest]) (*connect.Response[v1.MoveSidebarConversationResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.MoveSidebarConversation is not implemented"))
+}
+
 func (UnimplementedCloudServiceHandler) GetAuthMethods(context.Context, *connect.Request[v1.GetAuthMethodsRequest]) (*connect.Response[v1.GetAuthMethodsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.GetAuthMethods is not implemented"))
 }
@@ -2215,12 +2883,32 @@ func (UnimplementedCloudServiceHandler) ListConversations(context.Context, *conn
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.ListConversations is not implemented"))
 }
 
+func (UnimplementedCloudServiceHandler) ListConversationActivity(context.Context, *connect.Request[v1.ListConversationActivityRequest]) (*connect.Response[v1.ListConversationActivityResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.ListConversationActivity is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) MarkConversationRead(context.Context, *connect.Request[v1.MarkConversationReadRequest]) (*connect.Response[v1.MarkConversationReadResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.MarkConversationRead is not implemented"))
+}
+
 func (UnimplementedCloudServiceHandler) CreateConversation(context.Context, *connect.Request[v1.CreateConversationRequest]) (*connect.Response[v1.CreateConversationResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.CreateConversation is not implemented"))
 }
 
+func (UnimplementedCloudServiceHandler) SaveTemporaryConversation(context.Context, *connect.Request[v1.SaveTemporaryConversationRequest]) (*connect.Response[v1.SaveTemporaryConversationResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.SaveTemporaryConversation is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) DiscardTemporaryConversation(context.Context, *connect.Request[v1.DiscardTemporaryConversationRequest]) (*connect.Response[v1.DiscardTemporaryConversationResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.DiscardTemporaryConversation is not implemented"))
+}
+
 func (UnimplementedCloudServiceHandler) UpdateConversation(context.Context, *connect.Request[v1.UpdateConversationRequest]) (*connect.Response[v1.UpdateConversationResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.UpdateConversation is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) SetConversationLocked(context.Context, *connect.Request[v1.SetConversationLockedRequest]) (*connect.Response[v1.SetConversationLockedResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.SetConversationLocked is not implemented"))
 }
 
 func (UnimplementedCloudServiceHandler) BranchConversation(context.Context, *connect.Request[v1.BranchConversationRequest]) (*connect.Response[v1.BranchConversationResponse], error) {
@@ -2317,6 +3005,10 @@ func (UnimplementedCloudServiceHandler) ProbeDevice(context.Context, *connect.Re
 
 func (UnimplementedCloudServiceHandler) ListFiles(context.Context, *connect.Request[v1.ListFilesRequest]) (*connect.Response[v1.ListFilesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.ListFiles is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) ListSkills(context.Context, *connect.Request[v1.ListSkillsRequest], *connect.ServerStream[v1.ListSkillsResponse]) error {
+	return connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.ListSkills is not implemented"))
 }
 
 func (UnimplementedCloudServiceHandler) ListDevices(context.Context, *connect.Request[v1.ListDevicesRequest]) (*connect.Response[v1.ListDevicesResponse], error) {

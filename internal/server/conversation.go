@@ -10,6 +10,24 @@ import (
 	"connectrpc.com/connect"
 )
 
+func (s *Server) SaveTemporaryConversation(ctx context.Context, req *connect.Request[v1.SaveTemporaryConversationRequest]) (*connect.Response[v1.SaveTemporaryConversationResponse], error) {
+	account, err := s.account(ctx, req.Header())
+	if err != nil {
+		return nil, err
+	}
+	value, err := s.Agents.SaveTemporaryConversation(ctx, account.ID, req.Msg.Id)
+	return response(&v1.SaveTemporaryConversationResponse{Conversation: asConversation(value)}, s.rpcError(ctx, err))
+}
+
+func (s *Server) DiscardTemporaryConversation(ctx context.Context, req *connect.Request[v1.DiscardTemporaryConversationRequest]) (*connect.Response[v1.DiscardTemporaryConversationResponse], error) {
+	account, err := s.account(ctx, req.Header())
+	if err != nil {
+		return nil, err
+	}
+	err = s.Agents.DiscardTemporaryConversation(ctx, account.ID, req.Msg.Id)
+	return response(&v1.DiscardTemporaryConversationResponse{}, s.rpcError(ctx, err))
+}
+
 func (s *Server) BranchConversation(ctx context.Context, req *connect.Request[v1.BranchConversationRequest]) (*connect.Response[v1.BranchConversationResponse], error) {
 	account, err := s.account(ctx, req.Header())
 	if err != nil {
@@ -81,6 +99,13 @@ func (s *Server) GetGoal(ctx context.Context, req *connect.Request[v1.GetGoalReq
 	}
 	value, err := s.Agents.Goal(ctx, account.ID, req.Msg.Id)
 	if errors.Is(err, sql.ErrNoRows) {
+		conversation, lookupErr := s.Agents.Get(ctx, account.ID, req.Msg.Id)
+		if lookupErr != nil && !errors.Is(lookupErr, sql.ErrNoRows) {
+			return nil, s.rpcError(ctx, lookupErr)
+		}
+		if conversation.Kind == "clara" {
+			return nil, s.rpcError(ctx, agent.ErrNotOrdinary)
+		}
 		return connect.NewResponse(&v1.GetGoalResponse{}), nil
 	}
 	return response(&v1.GetGoalResponse{Goal: asGoal(value)}, s.rpcError(ctx, err))
@@ -110,7 +135,7 @@ func (s *Server) RetryChannelDelivery(ctx context.Context, req *connect.Request[
 	if err != nil {
 		return nil, err
 	}
-	err = s.Channels.Retry(ctx, account.ID, req.Msg.Id, req.Msg.TurnId)
+	err = s.Channels.Retry(ctx, account.ID, req.Msg.Id, req.Msg.TurnId, req.Msg.MessageId)
 	return response(&v1.RetryChannelDeliveryResponse{}, s.rpcError(ctx, err))
 }
 
@@ -120,7 +145,7 @@ func (s *Server) SetConversationPresentation(ctx context.Context, req *connect.R
 		return nil, err
 	}
 	msg := req.Msg
-	item, err := s.Agents.SetPresentation(ctx, account.ID, msg.Id, agent.Presentation{Title: msg.Title, Color: msg.Color, Pinned: msg.Pinned, ModelAlias: msg.ModelAlias, Effort: msg.ReasoningEffort})
+	item, err := s.Agents.SetPresentation(ctx, account.ID, msg.Id, agent.Presentation{Title: msg.Title, Color: msg.Color, Pinned: msg.Pinned, ModelAlias: msg.ModelAlias, Effort: msg.ReasoningEffort, AvatarPath: msg.AvatarPath})
 	return response(&v1.SetConversationPresentationResponse{Conversation: asConversation(item)}, s.rpcError(ctx, err))
 }
 

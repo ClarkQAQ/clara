@@ -98,6 +98,15 @@ func (s *Store) init(ctx context.Context) error {
 		if s.module == Accounts || s.module == Conversations || s.module == Requests || s.module == Audit {
 			latest = 2
 		}
+		if s.module == Accounts || s.module == Conversations {
+			latest = 3
+		}
+		if s.module == Accounts {
+			latest = 4
+		}
+		if s.module == Conversations {
+			latest = 14
+		}
 		if version < 0 || version > latest {
 			return fmt.Errorf("unknown SQLite schema version %d", version)
 		}
@@ -117,8 +126,8 @@ func (s *Store) init(ctx context.Context) error {
 				return err
 			}
 		}
-		if version < 2 && latest == 2 {
-			schema, err := schemas.ReadFile(string(s.module) + "_v2.sql")
+		for next := max(2, version+1); next <= latest; next++ {
+			schema, err := schemas.ReadFile(fmt.Sprintf("%s_v%d.sql", s.module, next))
 			if err != nil {
 				return err
 			}

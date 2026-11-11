@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowUpRight, Check, ChevronDown, ChevronLeft, ChevronRight, Clock3, File, Folder, Plus, RotateCcw, Search, X, Zap } from 'lucide-react'
 import { api } from './api'
+import { useErrorDialogTarget } from './error-provider'
+import { TooltipButton } from './tooltip'
 import { modelReasoningLevels, type ModelChoice } from './reasoning'
 import type { Automation } from './rpc/clara/v1/integrations_pb'
 import type { File as CloudFile } from './rpc/clara/v1/workspace_pb'
@@ -10,11 +12,17 @@ type Report = (reason:unknown) => void
 
 export function Dialog({ title, close, children, className='' }: {title:string;close:()=>void;children:ReactNode;className?:string}) {
   const ref=useRef<HTMLDialogElement>(null)
+  const registerErrors = useErrorDialogTarget()
   useEffect(() => {
     const dialog=ref.current
-    dialog?.showModal()
-    return () => dialog?.close()
-  },[])
+    if (!dialog) return
+    dialog.showModal()
+    const unregisterErrors = registerErrors(dialog)
+    return () => {
+      unregisterErrors()
+      dialog.close()
+    }
+  },[registerErrors])
   return <dialog ref={ref} aria-label={title} className={'work-dialog '+className}
     onCancel={event=>{event.preventDefault();close()}}
     onClick={event=>{if(event.target===event.currentTarget)close()}}>
@@ -46,6 +54,8 @@ export function ModelPicker({ catalog, choice, change, refresh }: {
   const level=current?.level??''
   const step=current?levels.indexOf(current):0
   const last=levels.length-1
+  const highest=levels[last]
+  const highestLevel=highest?.level==='none' ? undefined : highest?.level
   const fill=!level?'0%':step===last?'100%':`calc(var(--effort-thumb-radius) + (100% - 2 * var(--effort-thumb-radius)) * ${step/last})`
   const label=current?.label??'默认强度'
   const title=model?.displayName||alias||'选择模型'
@@ -78,19 +88,24 @@ export function ModelPicker({ catalog, choice, change, refresh }: {
     void select({...choice,effort},true)
   }
   return <div className="model-anchor" ref={anchor}>
-    <button ref={trigger} type="button" className="model-trigger" aria-label="选择模型" aria-expanded={!!open} onClick={()=>{
+    <TooltipButton ref={trigger} className="model-trigger" label="选择模型" tooltip="选择模型和推理强度" aria-expanded={!!open} onClick={()=>{
       if(!open)refresh()
       setOpen(open ? undefined : 'current')
-    }}><b>{title}</b>{selected && <span>{selected.label}</span>}<ChevronDown /></button>
-    {open==='current' && levels.length>0 && <div className="model-popover effort-popover" role="group" aria-label="推理强度" data-level={level}>
+    }}>
+      <b>{title}</b>
+      {selected && <span data-highest={selected.level===highestLevel}>{selected.label}</span>}
+      <ChevronDown />
+    </TooltipButton>
+    {open==='current' && levels.length>0 && <div className="model-popover effort-popover" role="group" aria-label="推理强度"
+      data-level={level} data-highest={level===highestLevel}>
       <div className="effort-heading">
         <Zap className="effort-mark" aria-hidden="true" />
         <div className="effort-title">
           <strong>{label}</strong>
           <button type="button" className="effort-model" aria-label={'切换模型 '+title} onClick={()=>{setDraft('');setOpen('models')}}><span>{title}</span><ChevronRight /></button>
         </div>
-        <button className="icon effort-reset" type="button" aria-label="恢复默认推理强度" disabled={saving || !choice.effort}
-          onClick={()=>commit('')}><RotateCcw /></button>
+        <TooltipButton className="icon effort-reset" label="恢复默认推理强度" disabled={saving || !choice.effort}
+          onClick={()=>commit('')}><RotateCcw /></TooltipButton>
       </div>
       <div className="effort-track">
         <div className="effort-rail" aria-hidden="true">
@@ -115,19 +130,14 @@ export function ModelPicker({ catalog, choice, change, refresh }: {
           }}
           onBlur={()=>{if(draft && !pending.current)commit(draft)}} />
       </div>
-      <div className="effort-levels">
-        {levels.map(item=><button type="button" key={item.level} title={item.label} aria-pressed={level===item.level} disabled={saving}
-          onClick={()=>commit(item.level)}>{item.label}</button>)}
-      </div>
     </div>}
     {(open==='models' || (open==='current' && !levels.length)) && <div className="model-popover model-list" role="group" aria-label="模型目录">
       <p>选择模型</p>
-      {catalog?.defaultAlias && <button type="button" className="nav-row" disabled={saving} onClick={()=>void select(choice.alias?{alias:'',effort:''}:choice)}>
-        <span>默认<small>{catalog.defaultAlias}</small></span>{!choice.alias && <Check />}</button>}
-      {catalog?.models.map(item=><button type="button" className="nav-row" key={item.alias} disabled={saving} onClick={()=>void select(choice.alias===item.alias?choice:{alias:item.alias,effort:''})}>
-        <span>{item.displayName||item.alias}{item.displayName && item.displayName!==item.alias && <small>{item.alias}</small>}</span>{choice.alias===item.alias && <Check />}</button>)}
+      {catalog?.models.map(item=><button type="button" className="nav-row" key={item.alias} disabled={saving}
+        aria-pressed={alias===item.alias}
+        onClick={()=>void select({alias:item.alias,effort:alias===item.alias?choice.effort:''})}>
+        <span>{item.displayName||item.alias}</span>{alias===item.alias && <Check aria-hidden="true" />}</button>)}
       {!catalog?.models.length && <p>暂无可用模型</p>}
-      {levels.length>0 && <button type="button" className="nav-row" onClick={()=>setOpen('current')}><Zap />推理强度<ChevronRight /></button>}
     </div>}
   </div>
 }
@@ -212,20 +222,7 @@ export function SchedulePage({ item, draft, edit, close, pick, refresh, report }
 }
 
 export const palette=[['gray','银灰'],['blue','天蓝'],['yellow','金黄'],['pink','桃粉'],['lime','青柠'],['purple','紫色']]
-export function Appearance() {
-  const [theme,setTheme]=useState(()=>localStorage.getItem('clara.theme') || 'dark')
-  const [accent,setAccent]=useState(()=>localStorage.getItem('clara.accent') || 'pink')
-  return <><h2>视觉风格</h2>
-    <div className="setting-group"><div className="setting-row"><span>模式</span><div className="theme-choices">
-      {[['system','系统'],['light','浅色'],['dark','深色']].map(([value,label])=><button type="button" key={value} className="theme-choice" data-sample={value}
-        aria-pressed={theme===value} onClick={()=>{setTheme(value);localStorage.setItem('clara.theme',value);document.documentElement.dataset.theme=value}}><i />{label}</button>)}
-    </div></div></div>
-    <div className="setting-group appearance-accent"><label className="setting-row"><span>强调色</span>
-      <select value={accent} onChange={event=>{const value=event.target.value;setAccent(value);localStorage.setItem('clara.accent',value);document.documentElement.dataset.accent=value}}>
-        {palette.map(([value,label])=><option key={value} value={value}>{label}</option>)}
-      </select></label></div>
-  </>
-}
+export { Appearance } from './appearance'
 
 export function formatBytes(value:bigint) {
   const size=Number(value)

@@ -5,6 +5,8 @@ package clara.v1;
 option go_package = "clara-cloud/internal/rpc/clara/v1;clarav1";
 
 import "clara/v1/accounts.proto";
+import "clara/v1/resident.proto";
+import "clara/v1/preferences.proto";
 import "clara/v1/conversations.proto";
 import "clara/v1/integrations.proto";
 import "clara/v1/models.proto";
@@ -12,6 +14,24 @@ import "clara/v1/observability.proto";
 import "clara/v1/workspace.proto";
 
 service CloudService {
+  rpc GetClara(GetClaraRequest) returns (GetClaraResponse);
+  rpc SendClaraMessage(SendClaraMessageRequest) returns (SendClaraMessageResponse);
+  rpc GetClaraTimeline(GetClaraTimelineRequest) returns (GetClaraTimelineResponse);
+  rpc WatchClara(WatchClaraRequest) returns (stream WatchClaraResponse);
+  rpc StopClaraRun(StopClaraRunRequest) returns (StopClaraRunResponse);
+  rpc RewriteClaraContext(RewriteClaraContextRequest) returns (RewriteClaraContextResponse);
+  rpc FoldConversation(FoldConversationRequest) returns (FoldConversationResponse);
+  rpc UpdateComposerSettings(UpdateComposerSettingsRequest) returns (UpdateComposerSettingsResponse);
+  rpc GetMessageQueue(GetMessageQueueRequest) returns (GetMessageQueueResponse);
+  rpc UpdateMessageQueue(UpdateMessageQueueRequest) returns (UpdateMessageQueueResponse);
+  rpc GetPreferences(GetPreferencesRequest) returns (GetPreferencesResponse);
+  rpc UpdateAppearance(UpdateAppearanceRequest) returns (UpdateAppearanceResponse);
+  rpc UpdateSidebarSettings(UpdateSidebarSettingsRequest) returns (UpdateSidebarSettingsResponse);
+  rpc GetSidebar(GetSidebarRequest) returns (GetSidebarResponse);
+  rpc PutSidebarGroup(PutSidebarGroupRequest) returns (PutSidebarGroupResponse);
+  rpc DeleteSidebarGroup(DeleteSidebarGroupRequest) returns (DeleteSidebarGroupResponse);
+  rpc ReorderSidebar(ReorderSidebarRequest) returns (ReorderSidebarResponse);
+  rpc MoveSidebarConversation(MoveSidebarConversationRequest) returns (MoveSidebarConversationResponse);
   rpc GetAuthMethods(GetAuthMethodsRequest) returns (GetAuthMethodsResponse);
   rpc ChangePassword(ChangePasswordRequest) returns (ChangePasswordResponse);
   rpc ListSessions(ListSessionsRequest) returns (ListSessionsResponse);
@@ -32,8 +52,13 @@ service CloudService {
   rpc SetConversationPresentation(SetConversationPresentationRequest) returns (SetConversationPresentationResponse);
   rpc ControlClara(ControlClaraRequest) returns (ControlClaraResponse);
   rpc ListConversations(ListConversationsRequest) returns (ListConversationsResponse);
+  rpc ListConversationActivity(ListConversationActivityRequest) returns (ListConversationActivityResponse);
+  rpc MarkConversationRead(MarkConversationReadRequest) returns (MarkConversationReadResponse);
   rpc CreateConversation(CreateConversationRequest) returns (CreateConversationResponse);
+  rpc SaveTemporaryConversation(SaveTemporaryConversationRequest) returns (SaveTemporaryConversationResponse);
+  rpc DiscardTemporaryConversation(DiscardTemporaryConversationRequest) returns (DiscardTemporaryConversationResponse);
   rpc UpdateConversation(UpdateConversationRequest) returns (UpdateConversationResponse);
+  rpc SetConversationLocked(SetConversationLockedRequest) returns (SetConversationLockedResponse);
   rpc BranchConversation(BranchConversationRequest) returns (BranchConversationResponse);
   rpc CompressConversation(CompressConversationRequest) returns (CompressConversationResponse);
   rpc SetPlanMode(SetPlanModeRequest) returns (SetPlanModeResponse);
@@ -58,6 +83,7 @@ service CloudService {
   rpc DeleteFile(DeleteFileRequest) returns (DeleteFileResponse);
   rpc ProbeDevice(ProbeDeviceRequest) returns (ProbeDeviceResponse);
   rpc ListFiles(ListFilesRequest) returns (ListFilesResponse);
+  rpc ListSkills(ListSkillsRequest) returns (stream ListSkillsResponse);
   rpc ListDevices(ListDevicesRequest) returns (ListDevicesResponse);
   rpc PutDevice(PutDeviceRequest) returns (PutDeviceResponse);
   rpc GetSpeech(GetSpeechRequest) returns (GetSpeechResponse);

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { api } from './api'
+import { useErrorReporter } from './error-provider'
 import type { AccountReference, AuditEntry, LogFilter, RequestLog } from './rpc/clara/v1/observability_pb'
-import { DataTable, dateLabel, EditDialog, field, Filters, message, Pager, PanelStatus, TimeRange, timeValue, usePagination, usePanel } from './panels'
+import { DataTable, dateLabel, EditDialog, field, Filters, Pager, PanelStatus, TimeRange, timeValue, usePagination, usePanel } from './panels'
 import { Dialog, formatBytes } from './workspace'
 import { AccountInfo, AccountLink } from './admin-account-ref'
 import { Heatmap } from './admin-log-calendar'
@@ -186,18 +187,17 @@ export function Audit() {
   const [account,setAccount]=useState<AccountReference>()
   const [retention,setRetention]=useState(false)
   const [exporting,setExporting]=useState(false)
-  const [error,setError]=useState('')
+  const report = useErrorReporter()
   return <>
     <div className="panel-actions"><button className="chip" onClick={()=>setRetention(true)}>保留策略</button>
       <button className="chip" disabled={filter.until<=filter.from||exporting} onClick={()=>{
-        setExporting(true);setError('')
-        void exportLog('audit',api.exportAudit({filter})).catch(reason=>setError(message(reason))).finally(()=>setExporting(false))
+        setExporting(true)
+        void exportLog('audit',api.exportAudit({filter})).catch(report).finally(()=>setExporting(false))
       }}>{exporting?'正在导出…':'导出 JSONL'}</button><button className="chip" onClick={()=>void panel.refresh()}>刷新</button></div>
     <Filters apply={apply}><TimeRange /><label>操作人 ID<input name="actor" /></label>
       <label>动作<input name="action" placeholder="例如 account.update" /></label></Filters>
     <small className="subtle">设置结束时间后可导出该时间范围内的记录。</small>
     <PanelStatus {...panel} />
-    {error && <p className="error" role="alert">{error}</p>}
     {panel.data && <DataTable columns={['时间','动作','操作人','目标','结果','操作']} rows={panel.data.entries.map(item=>({
       id:String(item.sequence),cells:[dateLabel(item.createdAt),item.action,<span><AccountLink account={item.actorAccount} fallback={item.actor} open={setAccount} />
         {item.actor!==item.identity&&<small>以 <AccountLink account={item.identityAccount} fallback={item.identity} open={setAccount} /> 身份</small>}</span>,

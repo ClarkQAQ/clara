@@ -154,3 +154,56 @@ func TestConversationUpgradePreservesLegacyTurnAndMessage(t *testing.T) {
 		t.Fatalf("unexpected migrated row: %+v %t %t %q: %v", mode, disliked, proposal, body, err)
 	}
 }
+
+func TestPreferenceUpgradeFromVersionTwo(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	for _, module := range []Module{Accounts, Conversations} {
+		conn, err := openPool(dir, module)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if module == Conversations {
+			owners, _ := schemas.ReadFile("owners.sql")
+			if _, err = conn.ExecContext(ctx, string(owners)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for _, file := range []string{string(module) + ".sql", string(module) + "_v2.sql"} {
+			schema, err := schemas.ReadFile(file)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err = conn.ExecContext(ctx, string(schema)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		insert := "INSERT INTO accounts(id,email,password_hash,created_at) VALUES('owner','owner@upgrade.test','hash',1)"
+		if module == Conversations {
+			insert = "INSERT INTO account_owners(id) VALUES('owner'); INSERT INTO conversations(id,account_id,title,kind,updated_at,pinned) VALUES('existing','owner','旧聊天','ordinary',123,1)"
+		}
+		if _, err = conn.ExecContext(ctx, insert+"; PRAGMA user_version=2;"); err != nil {
+			t.Fatal(err)
+		}
+		conn.Close()
+	}
+	store, err := Open(ctx, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	var pinned, order, updated int64
+	var group string
+	if err = store.For(Conversations).QueryRowContext(ctx, "SELECT pinned,manual_order,updated_at,group_id FROM conversations WHERE id='existing'").Scan(&pinned, &order, &updated, &group); err != nil {
+		t.Fatal(err)
+	}
+	if pinned != 1 || order != -123 || updated != 123 || group != "" {
+		t.Fatal("migration changed existing conversation")
+	}
+	if _, err = store.For(Conversations).ExecContext(ctx, "INSERT INTO conversations(id,account_id,title,kind,updated_at) VALUES('new','owner','新聊天','ordinary',124)"); err != nil {
+		t.Fatal(err)
+	}
+	if err = store.For(Conversations).QueryRowContext(ctx, "SELECT manual_order FROM conversations WHERE id='new'").Scan(&order); err != nil || order >= -123 {
+		t.Fatalf("new conversation is not first: %d %v", order, err)
+	}
+}

@@ -24,6 +24,23 @@ type AccountOwner struct {
 	ID string
 }
 
+type AccountPreference struct {
+	AccountID         string
+	Appearance        sql.NullString
+	Sidebar           sql.NullString
+	AppearanceVersion int64
+	SidebarVersion    int64
+	Composer          sql.NullString
+	ComposerVersion   int64
+}
+
+type AgentContext struct {
+	OwnerID      string
+	Version      int64
+	History      []byte
+	PromptWindow []byte
+}
+
 type ApiKey struct {
 	Digest    string
 	AccountID string
@@ -75,13 +92,16 @@ type ChannelInput struct {
 }
 
 type ChannelOutbox struct {
-	TurnID    string
-	BindingID string
-	Body      string
-	ReplyKey  string
-	State     string
-	Files     string
-	Progress  int64
+	ID         string
+	TurnID     string
+	MessageID  string
+	BindingID  string
+	Credential []byte
+	Body       string
+	ReplyKey   string
+	State      string
+	Files      string
+	Progress   int64
 }
 
 type Conversation struct {
@@ -102,6 +122,45 @@ type Conversation struct {
 	ContextFloor    int64
 	ModelAlias      string
 	ReasoningEffort string
+	GroupID         string
+	ManualOrder     int64
+	AvatarPath      string
+	QueuePaused     int64
+	QueueVersion    int64
+	Locked          int64
+	ReadSequence    int64
+	Temporary       int64
+}
+
+type ConversationCreateRequest struct {
+	AccountID      string
+	RequestID      string
+	ConversationID string
+	ProjectID      string
+	Title          string
+	Temporary      int64
+}
+
+type ConversationMemoryScope struct {
+	ID          string
+	AccountID   string
+	MemoryScope string
+}
+
+type Delegation struct {
+	ID            string
+	SourceAgentID string
+	SourceRunID   string
+	CallID        string
+	RequestHash   string
+	TargetID      string
+	TargetTitle   string
+	MessageID     string
+	TurnID        string
+	Status        string
+	Result        string
+	CreatedAt     int64
+	FinishedAt    int64
 }
 
 type Device struct {
@@ -164,6 +223,12 @@ type Message struct {
 	CreatedAt      int64
 	Disliked       int64
 	PlanProposal   int64
+	ChannelID      string
+	ChannelLabel   string
+	DeliveryState  string
+	SourceAgentID  string
+	SourceName     string
+	Callback       string
 }
 
 type OidcIdentity struct {
@@ -172,11 +237,124 @@ type OidcIdentity struct {
 	AccountID string
 }
 
+type QuestionWait struct {
+	TurnID         string
+	ConversationID string
+	CallID         string
+	Sequence       int64
+}
+
+type QueueOperation struct {
+	ConversationID string
+	RequestID      string
+	Fingerprint    string
+	Result         string
+}
+
+type ResidentAgent struct {
+	ID        string
+	AccountID string
+	Paused    int64
+}
+
+type ResidentEvent struct {
+	Sequence  int64
+	ID        string
+	AgentID   string
+	RunID     string
+	Kind      string
+	MessageID string
+	Body      string
+	Delivered int64
+	CreatedAt int64
+}
+
+type ResidentRetiredRun struct {
+	RunID  string
+	Reason string
+}
+
+type ResidentRun struct {
+	ID              string
+	ConversationID  string
+	State           string
+	Error           string
+	Acknowledged    int64
+	StartedAt       int64
+	FinishedAt      int64
+	Checkpoint      []byte
+	ModelAlias      string
+	ReasoningEffort string
+	PlanMode        sql.NullInt64
+}
+
+type Run struct {
+	Rowid           int64
+	ID              string
+	ConversationID  string
+	State           string
+	Error           string
+	Acknowledged    int64
+	StartedAt       int64
+	FinishedAt      int64
+	Checkpoint      []byte
+	ModelAlias      string
+	ReasoningEffort string
+	PlanMode        sql.NullInt64
+}
+
 type Session struct {
 	Digest    string
 	AccountID string
 	ExpiresAt int64
 	OriginID  string
+}
+
+type SidebarGroup struct {
+	ID              string
+	AccountID       string
+	Title           string
+	Collapsed       int64
+	Position        int64
+	Icon            string
+	Color           string
+	MemoryMode      string
+	Instructions    string
+	Pinned          int64
+	WorkspaceAccess int64
+}
+
+type SidebarReply struct {
+	ConversationID string
+	Sequence       int64
+	Body           string
+}
+
+type SidebarVersion struct {
+	AccountID string
+	Version   int64
+}
+
+type Submission struct {
+	Sequence        int64
+	ID              string
+	ConversationID  string
+	TurnID          string
+	Role            string
+	Body            string
+	ReplyTo         string
+	Attachments     string
+	Draft           string
+	Skills          string
+	Mode            string
+	Status          string
+	Fingerprint     string
+	ModelAlias      string
+	ReasoningEffort string
+	PlanMode        int64
+	CreatedAt       int64
+	SourceAgentID   string
+	SourceName      string
 }
 
 type Turn struct {

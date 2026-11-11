@@ -2,23 +2,17 @@ package agent
 
 import (
 	"context"
-	"database/sql"
 	"time"
 
 	"clara-cloud/internal/db"
+	"clara-cloud/internal/db/query"
 	"clara-code/pkg/model"
 )
 
-type rowQuerier interface {
-	QueryRowContext(context.Context, string, ...any) *sql.Row
-}
-
 func billingMonth() string { return time.Now().UTC().Format("2006-01") }
 
-func monthUsage(ctx context.Context, connection rowQuerier, account string) (int64, error) {
-	var count int64
-	err := connection.QueryRowContext(ctx, "SELECT coalesce((SELECT tokens FROM usage_months WHERE account_id=? AND month=?),0)", account, billingMonth()).Scan(&count)
-	return count, err
+func monthUsage(ctx context.Context, connection query.DBTX, account string) (int64, error) {
+	return query.New(connection).AgentMonthUsage(ctx, query.AgentMonthUsageParams{AccountID: account, Month: billingMonth()})
 }
 
 func (s *Service) Usage(ctx context.Context, account string) (int64, int64, error) {
@@ -27,11 +21,11 @@ func (s *Service) Usage(ctx context.Context, account string) (int64, int64, erro
 		return 0, 0, err
 	}
 	var bytes int64
-	err = s.DB.For(db.Files).QueryRowContext(ctx, "SELECT coalesce(sum(size),0) FROM files JOIN blobs USING(digest) WHERE account_id=?", account).Scan(&bytes)
+	bytes, err = s.DB.For(db.Files).Q.AgentFileUsage(ctx, account)
 	return tokens, bytes, err
 }
 
-func recordUsage(ctx context.Context, connection executor, account string, usage model.Usage) error {
+func recordUsage(ctx context.Context, connection query.DBTX, account string, usage model.Usage) error {
 	count := usage.TotalTokens
 	if count <= 0 {
 		count = usage.InputTokens + usage.OutputTokens + usage.CacheReadTokens
@@ -39,7 +33,5 @@ func recordUsage(ctx context.Context, connection executor, account string, usage
 	if count <= 0 {
 		return nil
 	}
-	_, err := connection.ExecContext(ctx, `INSERT INTO usage_months(account_id,month,tokens) VALUES(?,?,?)
-	ON CONFLICT(account_id,month) DO UPDATE SET tokens=usage_months.tokens+excluded.tokens`, account, billingMonth(), count)
-	return err
+	return query.New(connection).RecordAgentMonthUsage(ctx, query.RecordAgentMonthUsageParams{AccountID: account, Month: billingMonth(), Tokens: count})
 }

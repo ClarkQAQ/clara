@@ -1,0 +1,44 @@
+.temporary-home {
+  gap: 22px;
+}
+
+.temporary-intro {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  text-align: center;
+}
+
+.temporary-intro h1 {
+  font-size: 25px;
+  font-weight: 580;
+}
+
+.temporary-intro p {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.temporary-toggle[aria-pressed='true'] {
+  background: var(--hover);
+  color: var(--foreground);
+}
+
+.temporary-label {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.temporary-label svg {
+  width: 15px;
+  height: 15px;
+}
+
+.chat-layout[data-start-at-top='true'] .chat-content {
+  padding-block-start: calc(var(--timeline-top-overlap) + 24px);
+}

@@ -1,13 +1,17 @@
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
-import { ArrowRight, BookOpen, ChevronRight, Clock, Copy, GitBranch, Globe, HelpCircle, MoreHorizontal, Pencil, Reply, Search, Terminal, ThumbsDown, Volume2, Wrench, X } from 'lucide-react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { ArrowRight, BookOpen, Brain, ChevronRight, Clock, Copy, GitBranch, Globe, HelpCircle, MoreHorizontal, Pencil, Reply, Search, Terminal, ThumbsDown, Volume2, Wrench, X } from 'lucide-react'
 import { api } from './api'
+import { TooltipButton } from './tooltip'
+import { useReplyPlayback, type ReplyReveal } from './reply-playback'
+import { usePreferences } from './preferences'
+import { ToolOutput } from './diff-code'
 import { TurnMode, type ChatMessage, type Event, type GetToolCallDetailsResponse, type Turn } from './rpc/clara/v1/conversations_pb'
 
 type Report = (error: unknown) => void
 
 const MarkdownView = lazy(() => import('./markdown'))
-export function Markdown({ text }: {text: string}) {
-  return <Suspense fallback={<p>{text}</p>}><MarkdownView text={text} /></Suspense>
+export function Markdown({ text, reveals }: {text: string; reveals?: ReplyReveal[]}) {
+  return <Suspense fallback={<p>{text}</p>}><MarkdownView text={text} reveals={reveals} /></Suspense>
 }
 
 export function isActiveTurn(turn: Turn) {
@@ -28,23 +32,42 @@ function toolCategory(event: Event): Category {
   return name && Object.hasOwn(toolCategories, name) ? name as Category : 'tool'
 }
 
+type ReasoningItem = {kind: 'reasoning'; step: bigint; text: string; streaming: boolean; revision?: number}
+
 type ProcessItem =
   | {kind: 'tools'; events: Event[]}
   | {kind: 'question'; event: Event; answer?: Event}
   | {kind: 'activity'; event: Event}
+  | ReasoningItem
 
-function processItems(events: Event[], finalText?: string) {
+function processItems(events: Event[], active: boolean, finalText?: string) {
   const ordered: Event[] = []
   const results = new Map<bigint, Event>()
+  const reasoningSteps = new Map<bigint, bigint>()
+  let preview: ReasoningItem | undefined
   let stepStart = 0
+  let modelStep = 0n
+  let waiting = true
   let liveText = ''
   for (const event of events) {
     switch (event.kind) {
       case 'text.delta':
         liveText += event.text
         break
-      case 'step':
+      case 'model.start':
+        modelStep = event.sequence
+        preview = undefined
+        stepStart = ordered.length
         liveText = ''
+        waiting = true
+        break
+      case 'model.end':
+        preview = undefined
+        waiting = false
+        break
+      case 'step':
+        if (event.text !== 'final') liveText = ''
+        waiting = false
         stepStart = ordered.length
         break
       case 'step.text':
@@ -54,11 +77,30 @@ function processItems(events: Event[], finalText?: string) {
         break
       case 'progress':
       case 'resume':
+        preview = undefined
         liveText = ''
+        waiting = event.kind === 'resume'
         ordered.push(event)
         break
       case 'tool.result':
         if (event.tool) results.set(event.tool.callSequence, event)
+        break
+      case 'reasoning.preview':
+        if (active) {
+          try {
+            const value = JSON.parse(event.text)
+            if (typeof value?.text === 'string' && value.text) {
+              preview = {kind: 'reasoning', step: modelStep || event.sequence, text: value.text, streaming: value.active === true, revision: Number.isSafeInteger(value.revision) ? value.revision : 0}
+            }
+          } catch { /* Ignore incomplete previews. */ }
+        }
+        break
+      case 'reasoning.text':
+      case 'reasoning.summary':
+        preview = undefined
+        reasoningSteps.set(event.sequence, modelStep || event.sequence)
+        waiting = false
+        ordered.push(event)
         break
       case 'tool':
       case 'tool.call':
@@ -66,6 +108,7 @@ function processItems(events: Event[], finalText?: string) {
       case 'question.answered':
       case 'task':
       case 'plan':
+        waiting = false
         ordered.push(event)
         break
     }
@@ -85,11 +128,14 @@ function processItems(events: Event[], finalText?: string) {
       const last = items.at(-1)
       if (last?.kind === 'tools') last.events.push(event)
       else items.push({kind: 'tools', events: [event]})
+    } else if (event.kind === 'reasoning.summary' || event.kind === 'reasoning.text') {
+      items.push({kind: 'reasoning', step: reasoningSteps.get(event.sequence) ?? event.sequence, text: event.text, streaming: false})
     } else {
       items.push({kind: 'activity', event})
     }
   }
-  return {items, question, results, liveText}
+  if (preview) items.push({...preview, streaming: preview.streaming && !liveText})
+  return {items, question, results, liveText, waiting, modelStep}
 }
 
 function elapsedTime(milliseconds: number) {
@@ -125,38 +171,101 @@ function TurnTime({ turn, expanded, toggle }: {turn: Turn; expanded?: boolean; t
   </div>
 }
 
-export function TurnProcess({ turn, events, finalText, conversation, notices, report }: {
-  turn: Turn; events: Event[]; finalText?: string; conversation: string; notices?: ReactNode; report: Report
+function useFoldContent(open: boolean) {
+  const {reducedMotion} = usePreferences()
+  const [retained, setRetained] = useState(open)
+  useLayoutEffect(() => {
+    if (open || reducedMotion) {
+      setRetained(open)
+      return
+    }
+    if (!retained) return
+    const timer = window.setTimeout(() => setRetained(false), 190)
+    return () => window.clearTimeout(timer)
+  }, [open, reducedMotion, retained])
+  return open || (retained && !reducedMotion)
+}
+
+function FoldContent({open, children}: {open: boolean; children: ReactNode}) {
+  const show = useFoldContent(open)
+  return <div className="timeline-fold" data-open={open} inert={!open}>
+    <div className="timeline-fold-clip">{show && children}</div>
+  </div>
+}
+
+export function TurnProcess({ turn, events, finalText, renderFinal, structured, conversation, notices, report, epoch, animateInitial, onReveal }: {
+  turn: Turn; events: Event[]; finalText?: string; renderFinal?: (draft?: string, reveals?: ReplyReveal[]) => ReactNode; structured?: boolean
+  conversation: string; notices?: ReactNode; report: Report; epoch: number; animateInitial: boolean; onReveal: () => void
 }) {
   const active = isActiveTurn(turn)
   const planning = turn.mode === TurnMode.PLAN
   const [override, setOverride] = useState<{active: boolean; open: boolean}>()
   const open = planning || (override?.active === active ? override.open : active)
-  const {items, question, results, liveText} = processItems(events, finalText)
+  const {items, question, results, liveText, waiting, modelStep} = processItems(events, active, finalText)
   const pending = active ? question : undefined
   const hasDetails = items.some(item => item !== pending) || (active && !!liveText)
+  const target = active ? liveText : finalText ?? ''
+  const playbackEnabled = active || (turn.state === 'completed' && !!renderFinal && !structured)
+  const {text: shown, reveals} = useReplyPlayback(target, modelStep, epoch, playbackEnabled, animateInitial, !active)
+  const showingFinalDraft = !active && playbackEnabled && shown !== target
+  const hasReasoning = items.some(item => item.kind === 'reasoning' && item.step === modelStep)
+  const thinking = turn.state === 'running' && !pending && !hasReasoning && !shown && (waiting || !!liveText)
+  const wasPlaying = useRef(false)
+  useLayoutEffect(() => {
+    if (active || showingFinalDraft || wasPlaying.current) onReveal()
+    wasPlaying.current = showingFinalDraft
+  }, [shown, active, showingFinalDraft, onReveal])
   const pendingCard = pending && <QuestionCard key={String(pending.event.sequence)} event={pending.event} conversation={conversation} report={report} />
-  return <section className="agent-turn" aria-label={planning ? '计划过程' : '执行过程'}>
+  return <><section className="agent-turn" aria-label={planning ? '计划过程' : '执行过程'}>
     {(!planning || active) && <TurnTime turn={turn} expanded={open}
       toggle={!planning && hasDetails ? () => setOverride({active, open: !open}) : undefined} />}
-    {open && <div className="turn-process">
+    <FoldContent open={open}><div className="turn-process">
       {items.map(item => {
         if (item.kind === 'tools') {
           return <ToolGroup key={String(item.events[0].sequence)} events={item.events} results={results} conversation={conversation} active={active} report={report} />
         }
+        if (item.kind === 'reasoning') {
+          return <Reasoning key={'reasoning:' + item.step} item={item} epoch={epoch} animateInitial={animateInitial} onReveal={onReveal} />
+        }
         const key = String(item.event.sequence)
-        if (item.kind === 'question') return item === pending ? pendingCard : <AnsweredQuestion key={key} event={item.event} answer={item.answer} />
+        if (item.kind === 'question') return item === pending ? (open ? pendingCard : null) : <AnsweredQuestion key={key} event={item.event} answer={item.answer} />
         if (item.event.kind === 'progress' || item.event.kind === 'step.text') {
           return <div className="turn-progress" key={key}><Markdown text={item.event.text} /></div>
         }
         return <div className="turn-activity" key={key}><Clock />{item.event.kind === 'plan' ? '更新执行清单' : item.event.text}</div>
       })}
-      {active && liveText && <div className="turn-progress"><Markdown text={liveText} /></div>}
-    </div>}
+      {active && liveText && shown && <div className="turn-progress" data-streaming-reply><Markdown text={shown} reveals={reveals} /></div>}
+    </div></FoldContent>
+    {thinking && <p className="thinking-status" role="status">正在思考</p>}
     {!open && pendingCard}
     {notices}
     {planning && !active && <TurnTime turn={turn} />}
-  </section>
+  </section>{renderFinal?.(showingFinalDraft ? shown : undefined, reveals)}</>
+}
+
+function Reasoning({ item, epoch, animateInitial, onReveal }: {
+  item: ReasoningItem; epoch: number; animateInitial: boolean; onReveal: () => void
+}) {
+  const [override, setOverride] = useState<{streaming: boolean; open: boolean}>()
+  const open = override?.streaming === item.streaming ? override.open : item.streaming
+  const {text: shown, reveals} = useReplyPlayback(item.text, item.step, epoch, item.streaming, animateInitial, !item.streaming, item.revision)
+  const show = useFoldContent(open)
+  useLayoutEffect(() => {
+    if (open && item.streaming) onReveal()
+  }, [open, shown, item.streaming, onReveal])
+  return <details className="tool-group reasoning-summary" open={open}>
+    <summary onClick={event => {
+      event.preventDefault()
+      setOverride({streaming: item.streaming, open: !open})
+    }}>
+      <Brain />
+      {item.streaming ? <span className="thinking-status" role="status">正在思考</span> : <span>思考</span>}
+      <ChevronRight className="disclosure-chevron" />
+    </summary>
+    <div className="timeline-fold-clip" inert={!open}>
+      {show && <div className="tool-rows turn-progress" tabIndex={0} aria-label="思考内容"><Markdown text={shown} reveals={reveals} /></div>}
+    </div>
+  </details>
 }
 
 function ToolGroup({ events, results, conversation, active, report }: {
@@ -166,9 +275,9 @@ function ToolGroup({ events, results, conversation, active, report }: {
   const Icon = toolCategories[categories[0]].icon
   return <details className="tool-group">
     <summary><Icon /><span>{categories.map(category => toolCategories[category].label).join('、')}</span><ChevronRight className="disclosure-chevron" /></summary>
-    <div className="tool-rows" tabIndex={0} aria-label="工具调用列表">
+    <div className="timeline-fold-clip"><div className="tool-rows" tabIndex={0} aria-label="工具调用列表">
       {events.map(event => <ToolRow key={String(event.sequence)} event={event} result={results.get(event.sequence)} conversation={conversation} active={active} report={report} />)}
-    </div>
+    </div></div>
   </details>
 }
 
@@ -205,15 +314,15 @@ function ToolRow({ event, result, conversation, active, report }: {
       {status === 'running' && <small>{active ? '进行中' : '结果未记录'}</small>}
       <ChevronRight className="disclosure-chevron" />
     </button>
-    {open && <div className="tool-detail">
+    <FoldContent open={open}><div className="tool-detail">
       <strong>{event.tool?.category === 'shell' ? 'Shell' : event.tool?.name}</strong>
       {failed ? <button type="button" className="chip" onClick={() => setRetry(retry + 1)}>重新加载详情</button> :
         details ? <>
           {details.input && <pre aria-label="工具参数">{prettyInput(details.input, event.tool?.category === 'shell')}{details.inputTruncated && '\n… 参数已截断'}</pre>}
-          {details.output && <pre aria-label="工具输出">{details.output}{details.outputTruncated && '\n… 输出已截断'}</pre>}
+          {details.output && <ToolOutput text={details.output} truncated={details.outputTruncated} />}
           {!details.output && <small>{details.status === 'running' && active ? '正在等待输出…' : '暂无输出'}</small>}
         </> : <small role="status">正在加载详情…</small>}
-    </div>}
+    </div></FoldContent>
   </div>
 }
 
@@ -269,14 +378,14 @@ function AnsweredQuestion({ event, answer }: {event: Event; answer?: Event}) {
   }
   return <details className="tool-group answered-question">
     <summary><HelpCircle /><span>已询问 {questions.length} 个问题</span><ChevronRight className="disclosure-chevron" /></summary>
-    <dl>{questions.map(question => <div key={question.id}>
+    <div className="timeline-fold-clip"><dl>{questions.map(question => <div key={question.id}>
       <dt>{question.text}</dt><dd>{answers[question.id] || '未回答'}</dd>
-    </div>)}</dl>
+    </div>)}</dl></div>
   </details>
 }
 
 export function Action({ label, children, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement> & {label: string}) {
-  return <button type="button" className="icon" aria-label={label} title={label} {...props}>{children}</button>
+  return <TooltipButton className="icon" label={label} side="above" {...props}>{children}</TooltipButton>
 }
 
 export function CopyAction({ text, label, report }: {text: string; label: string; report: Report}) {
@@ -300,8 +409,8 @@ export function DislikeAction({ disliked, disabled, toggle }: {disliked: boolean
 }
 
 export function MessageActions({ message, report, reply, branch, speak, speaking, disliked, feedbackBusy, toggleFeedback }: {
-  message: ChatMessage; report: Report; reply: () => void; branch?: () => void; speak?: () => void; speaking: boolean;
-  disliked: boolean; feedbackBusy: boolean; toggleFeedback: () => void
+  message: ChatMessage; report: Report; reply?: () => void; branch?: () => void; speak?: () => void; speaking: boolean;
+  disliked: boolean; feedbackBusy: boolean; toggleFeedback?: () => void
 }) {
   const [menu, setMenu] = useState(false)
   const anchor = useRef<HTMLDivElement>(null)
@@ -326,23 +435,23 @@ export function MessageActions({ message, report, reply, branch, speak, speaking
   }, [menu])
   const sent = new Date(Number(message.createdAt))
   const time = <time dateTime={sent.toISOString()}>{sent.toLocaleTimeString('zh-CN', {hour: '2-digit', minute: '2-digit', hour12: false})}</time>
-  const mine = message.role === 'user'
+  const mine = message.role === 'user' || message.role === 'clara'
   const assistant = message.role === 'assistant'
   const text = message.proposal ? [message.proposal.before, message.proposal.markdown, message.proposal.after].filter(Boolean).join('\n\n') : message.text
   return <div className="message-footer">
     {mine && time}
     {text && message.role !== 'attachment' && <CopyAction text={text} label="复制消息" report={report} />}
-    {assistant && !message.proposal && <DislikeAction disliked={disliked} disabled={feedbackBusy} toggle={toggleFeedback} />}
+    {assistant && !message.proposal && toggleFeedback && <DislikeAction disliked={disliked} disabled={feedbackBusy} toggle={toggleFeedback} />}
     {assistant && speak && <Action label="朗读" disabled={speaking} onClick={speak}><Volume2 /></Action>}
-    <div ref={anchor} className="message-menu-anchor" onBlur={event => {
+    {(reply || branch) && <div ref={anchor} className="message-menu-anchor" onBlur={event => {
       if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setMenu(false)
     }}>
-      <button ref={trigger} type="button" className="icon" aria-label="消息更多操作" title="更多" aria-expanded={menu} onClick={() => setMenu(!menu)}><MoreHorizontal /></button>
+      <TooltipButton ref={trigger} className="icon" label="消息更多操作" tooltip="更多" side="above" aria-expanded={menu} onClick={() => setMenu(!menu)}><MoreHorizontal /></TooltipButton>
       {menu && <div className="message-menu">
-        <button type="button" className="nav-row" onClick={() => {setMenu(false); reply()}}><Reply />引用回复</button>
+        {reply && <button type="button" className="nav-row" onClick={() => {setMenu(false); reply()}}><Reply />引用回复</button>}
         {branch && <button type="button" className="nav-row" onClick={() => {setMenu(false); branch()}}><GitBranch />分支到新聊天</button>}
       </div>}
-    </div>
+    </div>}
     {!mine && time}
   </div>
 }

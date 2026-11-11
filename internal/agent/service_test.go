@@ -132,7 +132,7 @@ func TestResumeSameTurn(t *testing.T) {
 	deadline := time.Now().Add(5 * time.Second)
 	for time.Now().Before(deadline) {
 		var status string
-		if err := s.DB.QueryRowContext(ctx, "SELECT state FROM turns WHERE id=?", turn).Scan(&status); err != nil {
+		if err := s.DB.QueryRowContext(ctx, "SELECT state FROM runs WHERE id=?", turn).Scan(&status); err != nil {
 			t.Fatal(err)
 		}
 		if status == "completed" {
@@ -180,7 +180,7 @@ func TestUncertainToolNeverReplayed(t *testing.T) {
 		t.Fatal(err)
 	}
 	var status string
-	if err := s.DB.QueryRowContext(ctx, "SELECT state FROM turns WHERE id=?", turn).Scan(&status); err != nil {
+	if err := s.DB.QueryRowContext(ctx, "SELECT state FROM runs WHERE id=?", turn).Scan(&status); err != nil {
 		t.Fatal(err)
 	}
 	if status != "interrupted" {
@@ -204,8 +204,7 @@ func TestAutomationQueuesOneClaraInput(t *testing.T) {
 		}
 	}
 	var count int
-	if err := s.DB.QueryRowContext(ctx, `SELECT count(*) FROM messages m JOIN conversations c ON c.id=m.conversation_id
-	WHERE m.role='automation' AND c.kind='clara' AND c.account_id='one'`).Scan(&count); err != nil {
+	if err := s.DB.QueryRowContext(ctx, `SELECT count(*) FROM resident_events e JOIN resident_agents a ON a.id=e.agent_id WHERE e.kind='automation' AND a.account_id='one'`).Scan(&count); err != nil {
 		t.Fatal(err)
 	}
 	if count != 1 {
@@ -241,6 +240,9 @@ func TestClaraLifecycleAndModelSnapshot(t *testing.T) {
 	if err != nil || state == nil {
 		t.Fatalf("begin: %v, %v", state, err)
 	}
+	if _, err := s.receive(ctx, j, state); err != nil {
+		t.Fatal(err)
+	}
 	state.Staged = []model.Message{{Role: model.MessageRoleAssistant, Content: []model.MessagePart{
 		model.ToolCallPart{ToolCallID: "remote", ToolName: "exec_command", Input: "{}"},
 	}}}
@@ -259,7 +261,7 @@ func TestClaraLifecycleAndModelSnapshot(t *testing.T) {
 		t.Fatal(err)
 	}
 	var savedModel, savedEffort string
-	if err := s.DB.QueryRowContext(ctx, "SELECT model_alias,reasoning_effort FROM turns WHERE id=?", queued.turn).Scan(&savedModel, &savedEffort); err != nil {
+	if err := s.DB.QueryRowContext(ctx, "SELECT model_alias,reasoning_effort FROM runs WHERE id=?", queued.turn).Scan(&savedModel, &savedEffort); err != nil {
 		t.Fatal(err)
 	}
 	if savedModel != modelA || savedEffort != effort {
@@ -295,7 +297,7 @@ func TestClaraLifecycleAndModelSnapshot(t *testing.T) {
 	if err != nil || state == nil || len(state.History) != 0 {
 		t.Fatalf("old context remained after reset: %v, %v", state, err)
 	}
-	if err := s.DB.QueryRowContext(ctx, "SELECT model_alias FROM turns WHERE id=?", next.turn).Scan(&savedModel); err != nil || savedModel != modelB {
+	if err := s.DB.QueryRowContext(ctx, "SELECT model_alias FROM runs WHERE id=?", next.turn).Scan(&savedModel); err != nil || savedModel != modelB {
 		t.Fatalf("new turn model: %s, %v", savedModel, err)
 	}
 }

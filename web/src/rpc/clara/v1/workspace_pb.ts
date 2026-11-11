@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file clara/v1/workspace.proto.
  */
 export const file_clara_v1_workspace: GenFile = /*@__PURE__*/
-  fileDesc("ChhjbGFyYS92MS93b3Jrc3BhY2UucHJvdG8SCGNsYXJhLnYxIkoKBEZpbGUSDAoEcGF0aBgBIAEoCRIRCglkaXJlY3RvcnkYAiABKAgSDAoEc2l6ZRgDIAEoAxITCgttb2RpZmllZF9hdBgEIAEoAyKHAQoGRGV2aWNlEg0KBWFsaWFzGAEgASgJEg8KB2FkZHJlc3MYAiABKAkSEAoIdXNlcm5hbWUYAyABKAkSEwoLZmluZ2VycHJpbnQYBCABKAkSDwoHZW5hYmxlZBgFIAEoCBISCgpjaGVja2VkX2F0GAYgASgDEhEKCWNvbm5lY3RlZBgHIAEoCCIuChBMaXN0RmlsZXNSZXF1ZXN0EgwKBHBhdGgYASABKAkSDAoEdGVybRgCIAEoCSIyChFMaXN0RmlsZXNSZXNwb25zZRIdCgVmaWxlcxgBIAMoCzIOLmNsYXJhLnYxLkZpbGUiFAoSTGlzdERldmljZXNSZXF1ZXN0IkwKE0xpc3REZXZpY2VzUmVzcG9uc2USIQoHZGV2aWNlcxgBIAMoCzIQLmNsYXJhLnYxLkRldmljZRISCgpwdWJsaWNfa2V5GAIgASgJIjQKEFB1dERldmljZVJlcXVlc3QSIAoGZGV2aWNlGAEgASgLMhAuY2xhcmEudjEuRGV2aWNlIhMKEVB1dERldmljZVJlc3BvbnNlIhIKEEdldFNwZWVjaFJlcXVlc3QiNQoRR2V0U3BlZWNoUmVzcG9uc2USDgoGdm9pY2VzGAEgAygJEhAKCHNlbGVjdGVkGAIgASgJIiEKEFNldFNwZWVjaFJlcXVlc3QSDQoFdm9pY2UYASABKAkiEwoRU2V0U3BlZWNoUmVzcG9uc2UiJwoXU3ludGhlc2l6ZVNwZWVjaFJlcXVlc3QSDAoEdGV4dBgBIAEoCSIoChhTeW50aGVzaXplU3BlZWNoUmVzcG9uc2USDAoEcGF0aBgBIAEoCSIlChVDcmVhdGVEb3dubG9hZFJlcXVlc3QSDAoEcGF0aBgBIAEoCSI5ChZDcmVhdGVEb3dubG9hZFJlc3BvbnNlEgsKA3VybBgBIAEoCRISCgpleHBpcmVzX2F0GAIgASgDIiQKFE1ha2VEaXJlY3RvcnlSZXF1ZXN0EgwKBHBhdGgYASABKAkiFwoVTWFrZURpcmVjdG9yeVJlc3BvbnNlIisKD01vdmVGaWxlUmVxdWVzdBIMCgRmcm9tGAEgASgJEgoKAnRvGAIgASgJIhIKEE1vdmVGaWxlUmVzcG9uc2UiKwoPQ29weUZpbGVSZXF1ZXN0EgwKBGZyb20YASABKAkSCgoCdG8YAiABKAkiEgoQQ29weUZpbGVSZXNwb25zZSI0ChFEZWxldGVGaWxlUmVxdWVzdBIMCgRwYXRoGAEgASgJEhEKCXJlY3Vyc2l2ZRgCIAEoCCIUChJEZWxldGVGaWxlUmVzcG9uc2UiIwoSUHJvYmVEZXZpY2VSZXF1ZXN0Eg0KBWFsaWFzGAEgASgJIigKE1Byb2JlRGV2aWNlUmVzcG9uc2USEQoJY29ubmVjdGVkGAEgASgIQitaKWNsYXJhLWNsb3VkL2ludGVybmFsL3JwYy9jbGFyYS92MTtjbGFyYXYxYgZwcm90bzM");
+  fileDesc("ChhjbGFyYS92MS93b3Jrc3BhY2UucHJvdG8SCGNsYXJhLnYxIkoKBEZpbGUSDAoEcGF0aBgBIAEoCRIRCglkaXJlY3RvcnkYAiABKAgSDAoEc2l6ZRgDIAEoAxITCgttb2RpZmllZF9hdBgEIAEoAyKHAQoGRGV2aWNlEg0KBWFsaWFzGAEgASgJEg8KB2FkZHJlc3MYAiABKAkSEAoIdXNlcm5hbWUYAyABKAkSEwoLZmluZ2VycHJpbnQYBCABKAkSDwoHZW5hYmxlZBgFIAEoCBISCgpjaGVja2VkX2F0GAYgASgDEhEKCWNvbm5lY3RlZBgHIAEoCCIuChBMaXN0RmlsZXNSZXF1ZXN0EgwKBHBhdGgYASABKAkSDAoEdGVybRgCIAEoCSIyChFMaXN0RmlsZXNSZXNwb25zZRIdCgVmaWxlcxgBIAMoCzIOLmNsYXJhLnYxLkZpbGUiOAoFU2tpbGwSDAoEbmFtZRgBIAEoCRITCgtkZXNjcmlwdGlvbhgCIAEoCRIMCgRwYXRoGAMgASgJIhMKEUxpc3RTa2lsbHNSZXF1ZXN0IjUKEkxpc3RTa2lsbHNSZXNwb25zZRIfCgZza2lsbHMYASADKAsyDy5jbGFyYS52MS5Ta2lsbCIUChJMaXN0RGV2aWNlc1JlcXVlc3QiTAoTTGlzdERldmljZXNSZXNwb25zZRIhCgdkZXZpY2VzGAEgAygLMhAuY2xhcmEudjEuRGV2aWNlEhIKCnB1YmxpY19rZXkYAiABKAkiNAoQUHV0RGV2aWNlUmVxdWVzdBIgCgZkZXZpY2UYASABKAsyEC5jbGFyYS52MS5EZXZpY2UiEwoRUHV0RGV2aWNlUmVzcG9uc2UiEgoQR2V0U3BlZWNoUmVxdWVzdCI1ChFHZXRTcGVlY2hSZXNwb25zZRIOCgZ2b2ljZXMYASADKAkSEAoIc2VsZWN0ZWQYAiABKAkiIQoQU2V0U3BlZWNoUmVxdWVzdBINCgV2b2ljZRgBIAEoCSITChFTZXRTcGVlY2hSZXNwb25zZSInChdTeW50aGVzaXplU3BlZWNoUmVxdWVzdBIMCgR0ZXh0GAEgASgJIigKGFN5bnRoZXNpemVTcGVlY2hSZXNwb25zZRIMCgRwYXRoGAEgASgJIiUKFUNyZWF0ZURvd25sb2FkUmVxdWVzdBIMCgRwYXRoGAEgASgJIjkKFkNyZWF0ZURvd25sb2FkUmVzcG9uc2USCwoDdXJsGAEgASgJEhIKCmV4cGlyZXNfYXQYAiABKAMiJAoUTWFrZURpcmVjdG9yeVJlcXVlc3QSDAoEcGF0aBgBIAEoCSIXChVNYWtlRGlyZWN0b3J5UmVzcG9uc2UiKwoPTW92ZUZpbGVSZXF1ZXN0EgwKBGZyb20YASABKAkSCgoCdG8YAiABKAkiEgoQTW92ZUZpbGVSZXNwb25zZSIrCg9Db3B5RmlsZVJlcXVlc3QSDAoEZnJvbRgBIAEoCRIKCgJ0bxgCIAEoCSISChBDb3B5RmlsZVJlc3BvbnNlIjQKEURlbGV0ZUZpbGVSZXF1ZXN0EgwKBHBhdGgYASABKAkSEQoJcmVjdXJzaXZlGAIgASgIIhQKEkRlbGV0ZUZpbGVSZXNwb25zZSIjChJQcm9iZURldmljZVJlcXVlc3QSDQoFYWxpYXMYASABKAkiKAoTUHJvYmVEZXZpY2VSZXNwb25zZRIRCgljb25uZWN0ZWQYASABKAhCK1opY2xhcmEtY2xvdWQvaW50ZXJuYWwvcnBjL2NsYXJhL3YxO2NsYXJhdjFiBnByb3RvMw");
 
 /**
  * @generated from message clara.v1.File
@@ -131,6 +131,63 @@ export const ListFilesResponseSchema: GenMessage<ListFilesResponse> = /*@__PURE_
   messageDesc(file_clara_v1_workspace, 3);
 
 /**
+ * @generated from message clara.v1.Skill
+ */
+export type Skill = Message<"clara.v1.Skill"> & {
+  /**
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * @generated from field: string description = 2;
+   */
+  description: string;
+
+  /**
+   * @generated from field: string path = 3;
+   */
+  path: string;
+};
+
+/**
+ * Describes the message clara.v1.Skill.
+ * Use `create(SkillSchema)` to create a new message.
+ */
+export const SkillSchema: GenMessage<Skill> = /*@__PURE__*/
+  messageDesc(file_clara_v1_workspace, 4);
+
+/**
+ * @generated from message clara.v1.ListSkillsRequest
+ */
+export type ListSkillsRequest = Message<"clara.v1.ListSkillsRequest"> & {
+};
+
+/**
+ * Describes the message clara.v1.ListSkillsRequest.
+ * Use `create(ListSkillsRequestSchema)` to create a new message.
+ */
+export const ListSkillsRequestSchema: GenMessage<ListSkillsRequest> = /*@__PURE__*/
+  messageDesc(file_clara_v1_workspace, 5);
+
+/**
+ * @generated from message clara.v1.ListSkillsResponse
+ */
+export type ListSkillsResponse = Message<"clara.v1.ListSkillsResponse"> & {
+  /**
+   * @generated from field: repeated clara.v1.Skill skills = 1;
+   */
+  skills: Skill[];
+};
+
+/**
+ * Describes the message clara.v1.ListSkillsResponse.
+ * Use `create(ListSkillsResponseSchema)` to create a new message.
+ */
+export const ListSkillsResponseSchema: GenMessage<ListSkillsResponse> = /*@__PURE__*/
+  messageDesc(file_clara_v1_workspace, 6);
+
+/**
  * @generated from message clara.v1.ListDevicesRequest
  */
 export type ListDevicesRequest = Message<"clara.v1.ListDevicesRequest"> & {
@@ -141,7 +198,7 @@ export type ListDevicesRequest = Message<"clara.v1.ListDevicesRequest"> & {
  * Use `create(ListDevicesRequestSchema)` to create a new message.
  */
 export const ListDevicesRequestSchema: GenMessage<ListDevicesRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_workspace, 4);
+  messageDesc(file_clara_v1_workspace, 7);
 
 /**
  * @generated from message clara.v1.ListDevicesResponse
@@ -163,7 +220,7 @@ export type ListDevicesResponse = Message<"clara.v1.ListDevicesResponse"> & {
  * Use `create(ListDevicesResponseSchema)` to create a new message.
  */
 export const ListDevicesResponseSchema: GenMessage<ListDevicesResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_workspace, 5);
+  messageDesc(file_clara_v1_workspace, 8);
 
 /**
  * @generated from message clara.v1.PutDeviceRequest
@@ -180,7 +237,7 @@ export type PutDeviceRequest = Message<"clara.v1.PutDeviceRequest"> & {
  * Use `create(PutDeviceRequestSchema)` to create a new message.
  */
 export const PutDeviceRequestSchema: GenMessage<PutDeviceRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_workspace, 6);
+  messageDesc(file_clara_v1_workspace, 9);
 
 /**
  * @generated from message clara.v1.PutDeviceResponse
@@ -193,7 +250,7 @@ export type PutDeviceResponse = Message<"clara.v1.PutDeviceResponse"> & {
  * Use `create(PutDeviceResponseSchema)` to create a new message.
  */
 export const PutDeviceResponseSchema: GenMessage<PutDeviceResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_workspace, 7);
+  messageDesc(file_clara_v1_workspace, 10);
 
 /**
  * @generated from message clara.v1.GetSpeechRequest
@@ -206,7 +263,7 @@ export type GetSpeechRequest = Message<"clara.v1.GetSpeechRequest"> & {
  * Use `create(GetSpeechRequestSchema)` to create a new message.
  */
 export const GetSpeechRequestSchema: GenMessage<GetSpeechRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_workspace, 8);
+  messageDesc(file_clara_v1_workspace, 11);
 
 /**
  * @generated from message clara.v1.GetSpeechResponse
@@ -228,7 +285,7 @@ export type GetSpeechResponse = Message<"clara.v1.GetSpeechResponse"> & {
  * Use `create(GetSpeechResponseSchema)` to create a new message.
  */
 export const GetSpeechResponseSchema: GenMessage<GetSpeechResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_workspace, 9);
+  messageDesc(file_clara_v1_workspace, 12);
 
 /**
  * @generated from message clara.v1.SetSpeechRequest
@@ -245,7 +302,7 @@ export type SetSpeechRequest = Message<"clara.v1.SetSpeechRequest"> & {
  * Use `create(SetSpeechRequestSchema)` to create a new message.
  */
 export const SetSpeechRequestSchema: GenMessage<SetSpeechRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_workspace, 10);
+  messageDesc(file_clara_v1_workspace, 13);
 
 /**
  * @generated from message clara.v1.SetSpeechResponse
@@ -258,7 +315,7 @@ export type SetSpeechResponse = Message<"clara.v1.SetSpeechResponse"> & {
  * Use `create(SetSpeechResponseSchema)` to create a new message.
  */
 export const SetSpeechResponseSchema: GenMessage<SetSpeechResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_workspace, 11);
+  messageDesc(file_clara_v1_workspace, 14);
 
 /**
  * @generated from message clara.v1.SynthesizeSpeechRequest
@@ -275,7 +332,7 @@ export type SynthesizeSpeechRequest = Message<"clara.v1.SynthesizeSpeechRequest"
  * Use `create(SynthesizeSpeechRequestSchema)` to create a new message.
  */
 export const SynthesizeSpeechRequestSchema: GenMessage<SynthesizeSpeechRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_workspace, 12);
+  messageDesc(file_clara_v1_workspace, 15);
 
 /**
  * @generated from message clara.v1.SynthesizeSpeechResponse
@@ -292,7 +349,7 @@ export type SynthesizeSpeechResponse = Message<"clara.v1.SynthesizeSpeechRespons
  * Use `create(SynthesizeSpeechResponseSchema)` to create a new message.
  */
 export const SynthesizeSpeechResponseSchema: GenMessage<SynthesizeSpeechResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_workspace, 13);
+  messageDesc(file_clara_v1_workspace, 16);
 
 /**
  * @generated from message clara.v1.CreateDownloadRequest
@@ -309,7 +366,7 @@ export type CreateDownloadRequest = Message<"clara.v1.CreateDownloadRequest"> & 
  * Use `create(CreateDownloadRequestSchema)` to create a new message.
  */
 export const CreateDownloadRequestSchema: GenMessage<CreateDownloadRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_workspace, 14);
+  messageDesc(file_clara_v1_workspace, 17);
 
 /**
  * @generated from message clara.v1.CreateDownloadResponse
@@ -331,7 +388,7 @@ export type CreateDownloadResponse = Message<"clara.v1.CreateDownloadResponse"> 
  * Use `create(CreateDownloadResponseSchema)` to create a new message.
  */
 export const CreateDownloadResponseSchema: GenMessage<CreateDownloadResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_workspace, 15);
+  messageDesc(file_clara_v1_workspace, 18);
 
 /**
  * @generated from message clara.v1.MakeDirectoryRequest
@@ -348,7 +405,7 @@ export type MakeDirectoryRequest = Message<"clara.v1.MakeDirectoryRequest"> & {
  * Use `create(MakeDirectoryRequestSchema)` to create a new message.
  */
 export const MakeDirectoryRequestSchema: GenMessage<MakeDirectoryRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_workspace, 16);
+  messageDesc(file_clara_v1_workspace, 19);
 
 /**
  * @generated from message clara.v1.MakeDirectoryResponse
@@ -361,7 +418,7 @@ export type MakeDirectoryResponse = Message<"clara.v1.MakeDirectoryResponse"> & 
  * Use `create(MakeDirectoryResponseSchema)` to create a new message.
  */
 export const MakeDirectoryResponseSchema: GenMessage<MakeDirectoryResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_workspace, 17);
+  messageDesc(file_clara_v1_workspace, 20);
 
 /**
  * @generated from message clara.v1.MoveFileRequest
@@ -383,7 +440,7 @@ export type MoveFileRequest = Message<"clara.v1.MoveFileRequest"> & {
  * Use `create(MoveFileRequestSchema)` to create a new message.
  */
 export const MoveFileRequestSchema: GenMessage<MoveFileRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_workspace, 18);
+  messageDesc(file_clara_v1_workspace, 21);
 
 /**
  * @generated from message clara.v1.MoveFileResponse
@@ -396,7 +453,7 @@ export type MoveFileResponse = Message<"clara.v1.MoveFileResponse"> & {
  * Use `create(MoveFileResponseSchema)` to create a new message.
  */
 export const MoveFileResponseSchema: GenMessage<MoveFileResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_workspace, 19);
+  messageDesc(file_clara_v1_workspace, 22);
 
 /**
  * @generated from message clara.v1.CopyFileRequest
@@ -418,7 +475,7 @@ export type CopyFileRequest = Message<"clara.v1.CopyFileRequest"> & {
  * Use `create(CopyFileRequestSchema)` to create a new message.
  */
 export const CopyFileRequestSchema: GenMessage<CopyFileRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_workspace, 20);
+  messageDesc(file_clara_v1_workspace, 23);
 
 /**
  * @generated from message clara.v1.CopyFileResponse
@@ -431,7 +488,7 @@ export type CopyFileResponse = Message<"clara.v1.CopyFileResponse"> & {
  * Use `create(CopyFileResponseSchema)` to create a new message.
  */
 export const CopyFileResponseSchema: GenMessage<CopyFileResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_workspace, 21);
+  messageDesc(file_clara_v1_workspace, 24);
 
 /**
  * @generated from message clara.v1.DeleteFileRequest
@@ -453,7 +510,7 @@ export type DeleteFileRequest = Message<"clara.v1.DeleteFileRequest"> & {
  * Use `create(DeleteFileRequestSchema)` to create a new message.
  */
 export const DeleteFileRequestSchema: GenMessage<DeleteFileRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_workspace, 22);
+  messageDesc(file_clara_v1_workspace, 25);
 
 /**
  * @generated from message clara.v1.DeleteFileResponse
@@ -466,7 +523,7 @@ export type DeleteFileResponse = Message<"clara.v1.DeleteFileResponse"> & {
  * Use `create(DeleteFileResponseSchema)` to create a new message.
  */
 export const DeleteFileResponseSchema: GenMessage<DeleteFileResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_workspace, 23);
+  messageDesc(file_clara_v1_workspace, 26);
 
 /**
  * @generated from message clara.v1.ProbeDeviceRequest
@@ -483,7 +540,7 @@ export type ProbeDeviceRequest = Message<"clara.v1.ProbeDeviceRequest"> & {
  * Use `create(ProbeDeviceRequestSchema)` to create a new message.
  */
 export const ProbeDeviceRequestSchema: GenMessage<ProbeDeviceRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_workspace, 24);
+  messageDesc(file_clara_v1_workspace, 27);
 
 /**
  * @generated from message clara.v1.ProbeDeviceResponse
@@ -500,5 +557,5 @@ export type ProbeDeviceResponse = Message<"clara.v1.ProbeDeviceResponse"> & {
  * Use `create(ProbeDeviceResponseSchema)` to create a new message.
  */
 export const ProbeDeviceResponseSchema: GenMessage<ProbeDeviceResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_workspace, 25);
+  messageDesc(file_clara_v1_workspace, 28);
 

@@ -64,7 +64,7 @@ func TestBashPersistsToAccountFiles(t *testing.T) {
 	}
 	shell := CommandTool(store, nil, "one", func() string { return "local:///" }, false)
 	files := tool.NewFiles(Files{Store: store, Account: "one"}, nil)
-	result := invoke(t, shell, Command{Script: `command -v cat >/dev/null &&
+	result := invoke(t, shell, Command{Script: `which cat >/dev/null &&
 		mkdir -p /output &&
 		cat /.agents/skills/demo/SKILL.md > /output/response.txt &&
 		echo " world" >> /output/response.txt &&
@@ -102,6 +102,73 @@ func TestBashPersistsToAccountFiles(t *testing.T) {
 	}
 	if _, err := store.Read(ctx, "two", "/output/response.txt"); err != fs.ErrNotExist {
 		t.Fatalf("cross-account read: %v", err)
+	}
+}
+
+func TestBashChecksActualSandboxCommands(t *testing.T) {
+	store, _ := workspaceStore(t)
+	shell := CommandTool(store, nil, "one", func() string { return "local:///" }, false)
+	for _, test := range []struct {
+		script string
+		want   []string
+	}{
+		{script: `which rg jq yq`, want: []string{"Exit 0\n", "/bin/rg\n", "/bin/jq\n", "/bin/yq\n"}},
+		{script: `which git go python3 node npm`, want: []string{"Exit 1\n"}},
+		{script: `git --version`, want: []string{"Exit 127\n", "command not found"}},
+		{script: `sqlite3 :memory: 'select 1'`, want: []string{"Exit 1\n", "sqlite3 not enabled"}},
+		{script: `curl https://example.invalid`, want: []string{"Exit 2\n", "network disabled"}},
+		{script: `printf '<p>offline conversion</p>' | html-to-markdown`, want: []string{"Exit 0\n", "offline conversion"}},
+	} {
+		t.Run(test.script, func(t *testing.T) {
+			result := invoke(t, shell, Command{Script: test.script})
+			if result.IsError || !strings.HasPrefix(result.Content, test.want[0]) {
+				t.Fatalf("command result: %+v", result)
+			}
+			for _, expected := range test.want[1:] {
+				if !strings.Contains(result.Content, expected) {
+					t.Errorf("command result missing %q: %+v", expected, result)
+				}
+			}
+		})
+	}
+}
+
+func TestProjectWorkspaceScopeForFileAndShellTools(t *testing.T) {
+	store, _ := workspaceStore(t)
+	ctx := t.Context()
+	root := ProjectRoot("private")
+	for name, body := range map[string]string{
+		"/secret.txt":                   "account file",
+		ProjectRoot("other") + "/x.txt": "other project",
+		root + "/uploads/input.txt":     "project attachment",
+	} {
+		if err := store.Write(ctx, "one", name, []byte(body), 0600, true, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	files := Files{Store: store, Account: "one", LocalRoot: root, Cwd: "local:///"}.Tools()
+	read := invoke(t, files.Read(), map[string]any{"path": "local:///uploads/input.txt"})
+	if read.IsError || read.Content != "project attachment" {
+		t.Fatalf("project attachment unreadable: %+v", read)
+	}
+	for _, name := range []string{"/secret.txt", "/../../secret.txt", ProjectRoot("other") + "/x.txt"} {
+		if read := invoke(t, files.Read(), map[string]any{"path": name}); !read.IsError {
+			t.Fatalf("project file tool escaped root at %q", name)
+		}
+	}
+	shell := CommandToolInWorkspace(store, nil, "one", root, func() string { return "local:///" }, false)
+	result := invoke(t, shell, Command{Script: `test ! -e /secret.txt &&
+		test ! -e /.agents/projects/other/x.txt &&
+		cat /uploads/input.txt > /saved.txt &&
+		cat /saved.txt`})
+	if result.IsError || result.Content != "Exit 0\nproject attachment" {
+		t.Fatalf("project shell: %+v", result)
+	}
+	if _, err := store.Read(ctx, "one", "/saved.txt"); err != fs.ErrNotExist {
+		t.Fatalf("project shell wrote to account root: %v", err)
+	}
+	if body, err := store.Read(ctx, "one", root+"/saved.txt"); err != nil || string(body) != "project attachment" {
+		t.Fatalf("project shell did not persist its file: %q, %v", body, err)
 	}
 }
 

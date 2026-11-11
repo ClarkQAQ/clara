@@ -7,7 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"path"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -27,12 +27,14 @@ var (
 	ErrConfirmation = errors.New("请先核对上次中断的操作，并确认继续")
 	ErrInvalid      = errors.New("invalid request")
 	ErrArchived     = errors.New("conversation is archived")
+	ErrLocked       = errors.New("聊天已锁定，请先解锁")
 	ErrBusy         = errors.New("conversation has an active turn")
 	ErrNotOrdinary  = errors.New("operation requires an ordinary conversation")
 	ErrStalePlan    = errors.New("此计划已无法实施，请确认当前会话中的最新计划")
 )
 
 type Service struct {
+	Clara                *ResidentRuntime
 	QuotaTokensPerMonth  int64
 	ResolveModel         func(context.Context, string, string, string) (model.LanguageModel, error)
 	SelectModel          func(context.Context, *sql.Tx, string, string) (string, error)
@@ -48,15 +50,23 @@ type Service struct {
 	wake                 chan struct{}
 	mu                   sync.Mutex
 	active               map[string]context.CancelFunc
+	activeAccounts       map[string]string
+	waiting              map[string]bool
 	workers              sync.WaitGroup
 }
 
 func New(database *db.Store, blobs *blob.Store, devices *device.Service, language model.LanguageModel, limit int, logger *slog.Logger) *Service {
-	return &Service{DB: database.For(db.Conversations), Blobs: blobs, Devices: devices, Model: language, MaxTurns: limit, Log: logger,
-		wake: make(chan struct{}, 1), active: make(map[string]context.CancelFunc), runningConversations: make(map[string]bool)}
+	s := &Service{DB: database.For(db.Conversations), Blobs: blobs, Devices: devices, Model: language, MaxTurns: limit, Log: logger,
+		wake: make(chan struct{}, 1), active: make(map[string]context.CancelFunc), activeAccounts: make(map[string]string), waiting: make(map[string]bool), runningConversations: make(map[string]bool)}
+	s.Clara = &ResidentRuntime{service: s, wake: make(chan struct{}, 1)}
+	return s
 }
 
 func (s *Service) signal() {
+	select {
+	case s.Clara.wake <- struct{}{}:
+	default:
+	}
 	select {
 	case s.wake <- struct{}{}:
 	default:
@@ -70,6 +80,17 @@ func (s *Service) Get(ctx context.Context, account, conversation string) (query.
 }
 
 func (s *Service) Create(ctx context.Context, account, title string, clara bool) (query.Conversation, error) {
+	return s.CreateInProject(ctx, account, title, clara, "", "")
+}
+
+func (s *Service) CreateInProject(ctx context.Context, account, title string, clara bool, project, request string) (query.Conversation, error) {
+	return s.createConversation(ctx, account, title, clara, project, request, false)
+}
+
+func (s *Service) createConversation(ctx context.Context, account, title string, clara bool, project, request string, temporary bool) (query.Conversation, error) {
+	if (clara && (project != "" || request != "")) || len(request) > 128 {
+		return query.Conversation{}, ErrInvalid
+	}
 	kind, fallback := "ordinary", "新聊天"
 	if clara {
 		kind, fallback = "clara", "Clara"
@@ -81,15 +102,50 @@ func (s *Service) Create(ctx context.Context, account, title string, clara bool)
 	if len([]rune(title)) > 120 {
 		return query.Conversation{}, ErrInvalid
 	}
-	value := query.Conversation{ID: id.New("chat"), AccountID: account, Title: title, Kind: kind, HideDetails: 1, Color: "blue", Cwd: "local:///", UpdatedAt: now()}
+	var value query.Conversation
 	err := s.DB.Transaction(ctx, func(tx *sql.Tx) error {
-		_, err := tx.ExecContext(ctx, `INSERT INTO conversations(id,account_id,title,kind,updated_at)
-		VALUES(?,?,?,?,?) ON CONFLICT(account_id) WHERE kind='clara' DO NOTHING`, value.ID, account, title, kind, value.UpdatedAt)
-		if err != nil || !clara {
+		q := query.New(tx)
+		if request != "" {
+			record, err := q.FindConversationCreateRequest(ctx, query.FindConversationCreateRequestParams{AccountID: account, RequestID: request})
+			if err == nil {
+				if record.Temporary != flag(temporary) || record.ProjectID != project || (record.Title != "" && record.Title != title) {
+					return ErrInvalid
+				}
+				value, err = q.Conversation(ctx, query.ConversationParams{AccountID: account, ID: record.ConversationID})
+				return err
+			}
+			if !errors.Is(err, sql.ErrNoRows) {
+				return err
+			}
+		}
+		if project != "" {
+			if _, err := q.OwnedSidebarGroup(ctx, query.OwnedSidebarGroupParams{ID: project, AccountID: account}); err != nil {
+				return err
+			}
+		}
+		key := id.New("chat")
+		if err := q.InsertAgentConversation(ctx, query.InsertAgentConversationParams{
+			ID: key, AccountID: account, Title: title, Kind: kind, UpdatedAt: now(), GroupID: project, Temporary: flag(temporary),
+		}); err != nil {
 			return err
 		}
-		return tx.QueryRowContext(ctx, `SELECT id,title,hide_details,cwd,updated_at,color,paused,model_alias,reasoning_effort FROM conversations
-		WHERE account_id=? AND kind='clara'`, account).Scan(&value.ID, &value.Title, &value.HideDetails, &value.Cwd, &value.UpdatedAt, &value.Color, &value.Paused, &value.ModelAlias, &value.ReasoningEffort)
+		if clara {
+			existing, err := q.AgentResidentConversation(ctx, account)
+			if err != nil {
+				return err
+			}
+			key = existing.ID
+		}
+		if request != "" {
+			if err := q.SaveConversationCreateRequest(ctx, query.SaveConversationCreateRequestParams{
+				AccountID: account, RequestID: request, ConversationID: key, ProjectID: project, Title: title, Temporary: flag(temporary),
+			}); err != nil {
+				return err
+			}
+		}
+		var err error
+		value, err = q.Conversation(ctx, query.ConversationParams{AccountID: account, ID: key})
+		return err
 	})
 	return value, err
 }
@@ -98,7 +154,7 @@ func (s *Service) Update(ctx context.Context, account, conversation string, titl
 	var value query.Conversation
 	err := s.DB.Transaction(ctx, func(tx *sql.Tx) error {
 		var err error
-		value, err = query.New(tx).Conversation(ctx, query.ConversationParams{AccountID: account, ID: conversation})
+		value, err = mutableConversation(ctx, query.New(tx), account, conversation)
 		if err != nil {
 			return err
 		}
@@ -118,8 +174,14 @@ func (s *Service) Update(ctx context.Context, account, conversation string, titl
 			if value.Kind != "ordinary" {
 				return ErrNotOrdinary
 			}
+			if value.Temporary != 0 {
+				return ErrTemporaryConversation
+			}
 			if *archived {
 				if err := ensureIdle(ctx, tx, conversation); err != nil {
+					return err
+				}
+				if err := cancelDelegations(ctx, tx, conversation, "", "目标对话已归档"); err != nil {
 					return err
 				}
 			}
@@ -132,8 +194,10 @@ func (s *Service) Update(ctx context.Context, account, conversation string, titl
 			value.HideDetails = flag(*hide)
 		}
 		value.UpdatedAt = now()
-		_, err = tx.ExecContext(ctx, "UPDATE conversations SET title=?,archived=?,hide_details=?,updated_at=? WHERE id=?",
-			value.Title, value.Archived, value.HideDetails, value.UpdatedAt, conversation)
+		err = query.New(tx).UpdateAgentConversation(ctx, query.UpdateAgentConversationParams{
+			Title: value.Title, Archived: value.Archived, HideDetails: value.HideDetails,
+			UpdatedAt: value.UpdatedAt, ID: conversation,
+		})
 		return err
 	})
 	return value, err
@@ -147,8 +211,7 @@ func flag(value bool) int64 {
 }
 
 func ensureIdle(ctx context.Context, tx *sql.Tx, conversation string) error {
-	var exists int
-	err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM turns WHERE conversation_id=? AND state IN ('queued','running'))`, conversation).Scan(&exists)
+	exists, err := query.New(tx).AgentHasActiveRun(ctx, conversation)
 	if err == nil && exists != 0 {
 		return ErrBusy
 	}
@@ -157,7 +220,7 @@ func ensureIdle(ctx context.Context, tx *sql.Tx, conversation string) error {
 
 func (s *Service) Delete(ctx context.Context, account, conversation string, manager bool) error {
 	return s.DB.Transaction(ctx, func(tx *sql.Tx) error {
-		value, err := query.New(tx).Conversation(ctx, query.ConversationParams{AccountID: account, ID: conversation})
+		value, err := mutableConversation(ctx, query.New(tx), account, conversation)
 		if err != nil {
 			return err
 		}
@@ -170,32 +233,36 @@ func (s *Service) Delete(ctx context.Context, account, conversation string, mana
 		if err := ensureIdle(ctx, tx, conversation); err != nil {
 			return err
 		}
-		_, err = tx.ExecContext(ctx, "DELETE FROM conversations WHERE id=?", conversation)
+		if err := cancelDelegations(ctx, tx, conversation, "", "目标对话已删除"); err != nil {
+			return err
+		}
+		err = query.New(tx).DeleteAgentConversation(ctx, conversation)
+		if err != nil {
+			return err
+		}
+		err = query.New(tx).EmitAgentDeletionEvents(ctx, query.EmitAgentDeletionEventsParams{CreatedAt: now(), ConversationID: conversation})
 		return err
 	})
 }
 
 func (s *Service) Send(ctx context.Context, account, conversation, text, reply, request, role string) (string, error) {
+	if role == "automation" || role == "goal" {
+		c, err := s.Get(ctx, account, conversation)
+		if err != nil {
+			return "", err
+		}
+		if c.Kind == "clara" {
+			if role == "goal" {
+				return "", ErrNotOrdinary
+			}
+			return s.Clara.Enqueue(ctx, account, conversation, role, text, request)
+		}
+	}
 	return s.send(ctx, account, conversation, text, reply, request, role, "", "", nil, nil, false, nil)
 }
 
 type ModelSelection struct {
 	Alias, Effort string
-}
-
-func (s *Service) SendWithAttachments(ctx context.Context, account, conversation, text, reply, request string, paths []string, selection *ModelSelection) (string, error) {
-	if len(paths) > 10 {
-		return "", ErrInvalid
-	}
-	files := make([]MessageAttachment, 0, len(paths))
-	for _, name := range paths {
-		clean, err := blob.Clean(name)
-		if err != nil || clean == "/" {
-			return "", ErrInvalid
-		}
-		files = append(files, MessageAttachment{Path: clean, Name: path.Base(clean)})
-	}
-	return s.send(ctx, account, conversation, text, reply, request, "user", "", "", nil, files, false, selection)
 }
 
 type MessageAttachment struct {
@@ -239,11 +306,24 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 		if role == "clara" && value.Kind != "ordinary" {
 			return ErrNotOrdinary
 		}
+		if value.Temporary != 0 && role != "user" {
+			return ErrTemporaryConversation
+		}
+		if value.Kind == "clara" {
+			if role == "goal" || approve {
+				return ErrNotOrdinary
+			}
+			value.PlanMode = 0
+		}
 		if value.Archived != 0 && !approve {
 			return ErrArchived
 		}
 		var previous, previousReply, previousAttachments string
-		err = tx.QueryRowContext(ctx, "SELECT turn_id,body,reply_to,attachments FROM messages WHERE id=?", messageID).Scan(&turn, &previous, &previousReply, &previousAttachments)
+		existing, queryErr := query.New(tx).AgentExistingMessage(ctx, messageID)
+		err = queryErr
+		if err == nil {
+			turn, previous, previousReply, previousAttachments = existing.TurnID, existing.Body, existing.ReplyTo, existing.Attachments
+		}
 		switch {
 		case err == nil:
 			if previous != text || previousReply != reply || previousAttachments != string(attachments) {
@@ -253,15 +333,17 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 		case !errors.Is(err, sql.ErrNoRows):
 			return err
 		}
+		if value.Locked != 0 {
+			return ErrLocked
+		}
 		if approve {
 			if err := approveLatestPlan(ctx, tx, value, reply); err != nil {
 				return err
 			}
 			value.PlanMode = 0
 		}
-		var blocked int
-		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM turns
-		WHERE conversation_id=? AND state='interrupted' AND acknowledged=0)`, conversation).Scan(&blocked); err != nil {
+		blocked, err := query.New(tx).AgentHasUnconfirmedRun(ctx, conversation)
+		if err != nil {
 			return err
 		}
 		if blocked != 0 && value.Paused == 0 {
@@ -277,8 +359,7 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 			}
 		}
 		if reply != "" {
-			var exists int
-			if err := tx.QueryRowContext(ctx, "SELECT 1 FROM messages WHERE conversation_id=? AND id=?", conversation, reply).Scan(&exists); err != nil {
+			if _, err := query.New(tx).AgentReplyExists(ctx, query.AgentReplyExistsParams{ConversationID: conversation, ID: reply}); err != nil {
 				return err
 			}
 		}
@@ -292,21 +373,20 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 				}
 			}
 			if value.ModelAlias != selection.Alias || value.ReasoningEffort != selection.Effort {
-				if _, err := tx.ExecContext(ctx, "UPDATE conversations SET model_alias=?,reasoning_effort=? WHERE id=?", selection.Alias, selection.Effort, conversation); err != nil {
+				if err := query.New(tx).SetAgentModel(ctx, query.SetAgentModelParams{ModelAlias: selection.Alias, ReasoningEffort: selection.Effort, ID: conversation}); err != nil {
 					return err
 				}
 			}
 			value.ReasoningEffort = selection.Effort
 		}
-		err = tx.QueryRowContext(ctx, `SELECT id FROM turns WHERE conversation_id=? AND state IN ('queued','running')`, conversation).Scan(&turn)
+		turn, err = query.New(tx).AgentActiveRun(ctx, conversation)
 		if errors.Is(err, sql.ErrNoRows) {
 			if s.QuotaConcurrentTurns > 0 {
-				var active int
-				if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM turns t JOIN conversations c ON c.id=t.conversation_id
-				WHERE c.account_id=? AND t.state IN ('queued','running')`, account).Scan(&active); err != nil {
+				active, err := query.New(tx).AgentActiveRunCount(ctx, account)
+				if err != nil {
 					return err
 				}
-				if active >= s.QuotaConcurrentTurns {
+				if active >= int64(s.QuotaConcurrentTurns) {
 					return ErrBusy
 				}
 			}
@@ -317,7 +397,7 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 					alias, selectionErr = s.SelectModel(ctx, tx, value.ModelAlias, "")
 					if selectionErr == nil {
 						value.ReasoningEffort = ""
-						if _, err := tx.ExecContext(ctx, "UPDATE conversations SET reasoning_effort='' WHERE id=?", conversation); err != nil {
+						if err := query.New(tx).ClearAgentReasoningEffort(ctx, conversation); err != nil {
 							return err
 						}
 					}
@@ -327,7 +407,10 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 				}
 			}
 			turn = id.New("turn")
-			if _, err := tx.ExecContext(ctx, "INSERT INTO turns(id,conversation_id,state,started_at,model_alias,reasoning_effort,plan_mode) VALUES(?,?,?,?,?,?,?)", turn, conversation, "queued", now(), alias, value.ReasoningEffort, value.PlanMode); err != nil {
+			if err := query.New(tx).InsertQueuedAgentRun(ctx, query.InsertQueuedAgentRunParams{
+				RunID: turn, ConversationID: conversation, StartedAt: now(),
+				ModelAlias: alias, ReasoningEffort: value.ReasoningEffort, PlanMode: sql.NullInt64{Int64: value.PlanMode, Valid: true},
+			}); err != nil {
 				return err
 			}
 		} else if err != nil {
@@ -335,7 +418,10 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 		}
 		for _, file := range files {
 			var digest sql.NullString
-			err := tx.QueryRowContext(ctx, "SELECT digest FROM files.files WHERE account_id=? AND path=?", account, file.Path).Scan(&digest)
+			fileDigest, err := query.New(tx).AgentAttachmentDigest(ctx, query.AgentAttachmentDigestParams{AccountID: account, Path: file.Path})
+			if err == nil {
+				digest = fileDigest
+			}
 			if err != nil {
 				return err
 			}
@@ -343,23 +429,26 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 				return ErrInvalid
 			}
 		}
-		if _, err := tx.ExecContext(ctx, "INSERT INTO messages(id,conversation_id,turn_id,role,body,reply_to,attachments,created_at) VALUES(?,?,?,?,?,?,?,?)",
-			messageID, conversation, turn, role, text, reply, string(attachments), now()); err != nil {
+		if err := query.New(tx).InsertAgentIncomingMessage(ctx, query.InsertAgentIncomingMessageParams{
+			ID: messageID, ConversationID: conversation, TurnID: turn,
+			Role: role, Body: text, ReplyTo: reply,
+			Attachments: string(attachments), CreatedAt: now(),
+		}); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, "INSERT INTO turn_inputs(turn_id,message_id) VALUES(?,?)", turn, messageID); err != nil {
+		if err := query.New(tx).InsertAgentRunInput(ctx, query.InsertAgentRunInputParams{TurnID: turn, MessageID: messageID}); err != nil {
 			return err
 		}
 		if role == "goal" {
-			key, used, ok := strings.Cut(request, ":")
+			key, previousTurns, ok := strings.Cut(request, ":")
 			if !ok {
 				return ErrInvalid
 			}
-			result, err := tx.ExecContext(ctx, "UPDATE goals SET last_turn=?,turns_used=turns_used+1 WHERE id=? AND conversation_id=? AND state='active' AND turns_used=?", turn, key, conversation, used)
+			used, err := strconv.ParseInt(previousTurns, 10, 64)
 			if err != nil {
-				return err
+				return ErrBusy
 			}
-			count, err := result.RowsAffected()
+			count, err := query.New(tx).AdvanceAgentGoalRun(ctx, query.AdvanceAgentGoalRunParams{RunID: turn, GoalID: key, ConversationID: conversation, ExpectedTurns: used})
 			if err != nil {
 				return err
 			}
@@ -368,11 +457,13 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 			}
 		}
 		if binding != "" {
-			var active int
-			if err := tx.QueryRowContext(ctx, "SELECT 1 FROM channel_bindings WHERE id=? AND account_id=? AND enabled=1 AND credential=?", binding, account, version).Scan(&active); err != nil {
+			if _, err := query.New(tx).AgentInboundBindingAuthorized(ctx, query.AgentInboundBindingAuthorizedParams{ID: binding, AccountID: account, Credential: version}); err != nil {
 				return err
 			}
-			if _, err := tx.ExecContext(ctx, "INSERT INTO channel_inputs VALUES(?,?,?)", messageID, binding, replyKey); err != nil {
+			if err := query.New(tx).SetAgentIncomingMessageChannel(ctx, query.SetAgentIncomingMessageChannelParams{BindingID: binding, MessageID: messageID}); err != nil {
+				return err
+			}
+			if err := query.New(tx).InsertAgentChannelInput(ctx, query.InsertAgentChannelInputParams{MessageID: messageID, BindingID: binding, ReplyKey: replyKey}); err != nil {
 				return err
 			}
 		}
@@ -384,7 +475,7 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 			}
 			title = string(runes[:min(36, len(runes))])
 		}
-		if _, err := tx.ExecContext(ctx, "UPDATE conversations SET updated_at=?,title=? WHERE id=?", now(), title, conversation); err != nil {
+		if err := query.New(tx).TouchAgentConversationWithTitle(ctx, query.TouchAgentConversationWithTitleParams{UpdatedAt: now(), Title: title, ID: conversation}); err != nil {
 			return err
 		}
 		return insertEvent(ctx, tx, conversation, turn, "message", "")
@@ -395,30 +486,59 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 	return turn, err
 }
 
-func (s *Service) Stop(ctx context.Context, account, conversation string, manager bool) error {
+func (s *Service) Stop(ctx context.Context, account, conversation string, manager bool, expected ...string) error {
 	var turn string
 	err := s.DB.Transaction(ctx, func(tx *sql.Tx) error {
-		value, err := query.New(tx).Conversation(ctx, query.ConversationParams{AccountID: account, ID: conversation})
+		c, err := mutableConversation(ctx, query.New(tx), account, conversation)
 		if err != nil {
 			return err
 		}
-		if manager && value.Kind != "ordinary" {
+		if manager && c.Kind != "ordinary" {
 			return ErrNotOrdinary
 		}
-		if value.Archived != 0 {
+		if c.Archived != 0 {
 			return ErrArchived
 		}
-		err = tx.QueryRowContext(ctx, `SELECT id FROM turns WHERE conversation_id=? AND state IN ('queued','running')`, conversation).Scan(&turn)
+		activeRun, err := query.New(tx).AgentActiveRunDetails(ctx, conversation)
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil
 		}
 		if err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, "UPDATE turns SET state='stopped',finished_at=? WHERE id=?", now(), turn); err != nil {
+		turn = activeRun.ID
+		if len(expected) > 0 && expected[0] != "" && expected[0] != turn {
+			turn = ""
+			return nil
+		}
+		if err := query.New(tx).PauseAgentQueue(ctx, conversation); err != nil {
 			return err
 		}
-		return insertEvent(ctx, tx, conversation, turn, "state", "stopped")
+		j := job{turn: turn, conversation: conversation, kind: c.Kind}
+		if activeRun.State == "queued" {
+			if err := query.New(tx).StopAgentRun(ctx, query.StopAgentRunParams{FinishedAt: now(), ID: turn}); err != nil {
+				return err
+			}
+			if err := finishDelegations(ctx, tx, turn, "stopped", "", ""); err != nil {
+				return err
+			}
+			if err := releaseInputs(ctx, tx, j); err != nil {
+				return err
+			}
+			return insertEvent(ctx, tx, conversation, turn, "state", "stopped")
+		}
+		state, err := readRunCheckpoint(ctx, query.New(tx), conversation, activeRun.Checkpoint)
+		if err != nil {
+			return err
+		}
+		if err := recoverDeliveries(ctx, tx, turn, state); err != nil {
+			return err
+		}
+		status, detail := "stopped", ""
+		if state.recoverPending() {
+			status, detail = "interrupted", "有操作结果未知。请核对状态后确认继续。"
+		}
+		return finishTurn(ctx, tx, j, state, status, detail)
 	})
 	if err == nil && turn != "" {
 		s.mu.Lock()
@@ -430,13 +550,8 @@ func (s *Service) Stop(ctx context.Context, account, conversation string, manage
 	return err
 }
 
-type executor interface {
-	ExecContext(context.Context, string, ...any) (sql.Result, error)
-}
-
-func insertEvent(ctx context.Context, connection executor, conversation, turn, kind, body string) error {
-	_, err := connection.ExecContext(ctx, "INSERT INTO events(conversation_id,turn_id,kind,body,created_at) VALUES(?,?,?,?,?)", conversation, turn, kind, body, now())
-	return err
+func insertEvent(ctx context.Context, connection query.DBTX, conversation, turn, kind, body string) error {
+	return query.New(connection).InsertAgentEvent(ctx, query.InsertAgentEventParams{ConversationID: conversation, TurnID: turn, Kind: kind, Body: body, CreatedAt: now()})
 }
 
 func (s *Service) Emit(ctx context.Context, conversation, turn, kind, body string) error {
@@ -444,6 +559,9 @@ func (s *Service) Emit(ctx context.Context, conversation, turn, kind, body strin
 }
 
 func (s *Service) Run(ctx context.Context) {
+	done := make(chan struct{})
+	go func() { defer close(done); s.Clara.Run(ctx) }()
+	defer func() { <-done }()
 	defer s.workers.Wait()
 	ticker := time.NewTicker(350 * time.Millisecond)
 	defer ticker.Stop()
@@ -464,54 +582,35 @@ func (s *Service) Run(ctx context.Context) {
 }
 
 func (s *Service) dispatch(ctx context.Context) error {
+	if err := s.promoteQueues(ctx); err != nil {
+		return err
+	}
 	s.mu.Lock()
-	available := s.MaxTurns - len(s.active)
+	available := s.MaxTurns - (len(s.active) - len(s.waiting))
 	s.mu.Unlock()
 	if available < 1 {
 		return nil
 	}
-	rows, err := s.DB.QueryContext(ctx, `SELECT t.id,c.id,c.account_id,c.title,c.kind,c.cwd,coalesce(t.plan_mode,c.plan_mode),t.model_alias,t.reasoning_effort FROM turns t
-	JOIN conversations c ON t.conversation_id=c.id WHERE c.paused=0 AND t.state IN ('queued','running')
-	AND NOT EXISTS (SELECT 1 FROM turns pending WHERE pending.conversation_id=c.id AND pending.state='interrupted' AND pending.acknowledged=0)
-	ORDER BY t.started_at,t.id`)
+	rows, err := s.DB.Q.AgentRunnableOrdinaryRuns(ctx)
 	if err != nil {
 		return err
 	}
-	var jobs []job
-	for rows.Next() {
-		var j job
-		if err := rows.Scan(&j.turn, &j.conversation, &j.account, &j.title, &j.kind, &j.cwd, &j.plan, &j.modelAlias, &j.effort); err != nil {
-			rows.Close()
-			return err
+	for _, row := range rows {
+		j := job{
+			turn: row.RunID, conversation: row.ConversationID, account: row.AccountID,
+			title: row.Title, kind: row.Kind, cwd: row.Cwd, plan: row.PlanMode != 0,
+			modelAlias: row.ModelAlias, effort: row.ReasoningEffort,
 		}
-		jobs = append(jobs, j)
-	}
-	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
-		return err
-	}
-	for _, j := range jobs {
 		if available == 0 {
 			break
 		}
-		s.mu.Lock()
-		if s.active[j.turn] != nil || s.runningConversations[j.conversation] {
-			s.mu.Unlock()
+		run, cancel, ok := s.acquire(ctx, j)
+		if !ok {
 			continue
 		}
-		run, cancel := context.WithCancel(ctx)
-		s.active[j.turn] = cancel
-		s.runningConversations[j.conversation] = true
-		s.mu.Unlock()
 		available--
 		s.workers.Go(func() {
-			defer func() {
-				cancel()
-				s.mu.Lock()
-				delete(s.active, j.turn)
-				delete(s.runningConversations, j.conversation)
-				s.mu.Unlock()
-				s.signal()
-			}()
+			defer s.release(j, cancel)
 			if err := s.run(run, j); err != nil && run.Err() == nil {
 				s.Log.Error("run turn", "turn", j.turn, "conversation", j.conversation, "error", fmt.Sprintf("%T", err))
 			}
@@ -528,19 +627,32 @@ func (s *Service) languageModel(ctx context.Context, account, alias, effort stri
 }
 
 func (s *Service) ConfirmInterrupted(ctx context.Context, account, conversation, turn string) error {
-	result, err := s.DB.ExecContext(ctx, `UPDATE turns SET acknowledged=1 WHERE id=? AND conversation_id=? AND state='interrupted'
-	AND EXISTS (SELECT 1 FROM conversations WHERE id=? AND account_id=?)`, turn, conversation, conversation, account)
-	if err != nil {
-		return err
+	err := s.DB.Transaction(ctx, func(tx *sql.Tx) error {
+		q := query.New(tx)
+		value, err := mutableConversation(ctx, q, account, conversation)
+		if err != nil {
+			return err
+		}
+		var updated int64
+		if value.Kind == "ordinary" {
+			updated, err = q.AcknowledgeOrdinaryInterruption(ctx, query.AcknowledgeOrdinaryInterruptionParams{
+				RunID: turn, ConversationID: conversation, AccountID: account,
+			})
+		} else {
+			updated, err = q.AcknowledgeResidentInterruption(ctx, query.AcknowledgeResidentInterruptionParams{
+				RunID: turn, ConversationID: conversation, AccountID: account,
+			})
+		}
+		if err != nil {
+			return err
+		}
+		if updated == 0 {
+			return sql.ErrNoRows
+		}
+		return insertEvent(ctx, tx, conversation, turn, "state", "interrupted")
+	})
+	if err == nil {
+		s.signal()
 	}
-	n, err := result.RowsAffected()
-	if err != nil {
-		return err
-	}
-	if n == 0 {
-		return sql.ErrNoRows
-	}
-	err = s.Emit(ctx, conversation, turn, "state", "interrupted")
-	s.signal()
 	return err
 }

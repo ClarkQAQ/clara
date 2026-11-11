@@ -7,6 +7,8 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium, firefox } from 'playwright'
+import { verifySessionErrors } from './verify-session-errors.mjs'
+import { verifyTemporaryChat } from './verify-temporary-chat.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const dir = await mkdtemp(join(tmpdir(), 'clara-e2e-'))
@@ -19,6 +21,19 @@ const port = await new Promise((resolve, reject) => {
 })
 const base = `http://127.0.0.1:${port}`
 const upstream = createHTTPServer(async (request, response) => {
+  if(request.url?.startsWith('/bot')){
+    const parts=[]
+    for await (const part of request) parts.push(part)
+    const input=JSON.parse(Buffer.concat(parts))
+    response.writeHead(200,{'content-type':'application/json'})
+    if(request.url.endsWith('/getUpdates')){
+      const bot=Number(request.url.match(/^\/bot(\d+):/)[1])
+      response.end(JSON.stringify({ok:true,result:input.offset>1?[]:[{update_id:1,message:{message_id:1,chat:{id:bot},text:'来自 Telegram 的渠道验证'}}]}))
+    }else{
+      response.end(JSON.stringify({ok:true,result:{message_id:2}}))
+    }
+    return
+  }
   if(request.url==='/v1/models'){
     response.writeHead(200,{'content-type':'application/json'})
     response.end(JSON.stringify({data:[{id:'native-test'},{id:'unused-test'},...Array.from({length:65},(_,i)=>({id:'fixture-model-'+String(i).padStart(2,'0')}))]}))
@@ -48,7 +63,7 @@ async function verifyAdmin(browser, viewport, mobile, name, gatewayToken) {
   const page = await context.newPage()
   page.setDefaultTimeout(8000)
   try {
-    const button = label => page.getByRole('button',{name:label,exact:true})
+    const button = label => page.getByRole('button',{name:label,exact:true}).or(page.getByRole('menuitem',{name:label,exact:true})).or(page.getByRole('menuitemradio',{name:label,exact:true}))
     const heading = label => page.getByRole('heading',{name:label,exact:true})
     const rail = page.getByRole('navigation',{name:'主导航'})
     const admin = page.getByRole('navigation',{name:'后台管理'})
@@ -81,48 +96,63 @@ async function verifyAdmin(browser, viewport, mobile, name, gatewayToken) {
     await openDrawer()
     assert.equal(await rail.count(),1)
     await rail.getByRole('button',{name:'主页',exact:true}).click()
-    await heading('我们要做什么？').waitFor()
+    await page.locator('.home-greeting h1').waitFor()
 
     const splitter=page.getByRole('separator',{name:'调整侧栏宽度'})
     const sidebar=page.locator('#workspace-sidebar')
     const width=async()=>Math.round((await sidebar.boundingBox()).width)
     await openDrawer()
     assert.equal(await width(),224)
-    const scrollLayout=await sidebar.evaluate(panel=>{
+    const scrollLayout=await sidebar.evaluate(async panel=>{
+      const frame=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
       const shortcuts=panel.querySelector('.nav-shortcuts')
       const [first,second]=[...shortcuts.children].map(row=>row.getBoundingClientRect())
-      const list=panel.querySelector('.nav-content')
+      const list=panel.querySelector('.conversation-navigation')
+      const body=list.querySelector('.conversation-scroll-content')
+      const track=panel.querySelector('.conversation-scrollbar')
+      const thumb=track.firstElementChild
+      const row=body.querySelector('.ungrouped-conversations')
+      const initial=row.getBoundingClientRect()
       const before=list.clientWidth
+      const initiallyHidden=track.hidden
       const spacer=document.createElement('div')
       spacer.style.height='2000px'
-      list.appendChild(spacer)
-      const {left,width}=spacer.getBoundingClientRect()
+      body.appendChild(spacer)
+      await frame()
       const overflowing=list.scrollHeight>list.clientHeight
+      const shown=!track.hidden
+      const expanded=row.getBoundingClientRect()
+      const {left,right,width}=track.getBoundingClientRect()
+      const thumbStart=thumb.getBoundingClientRect()
       list.scrollTop=200
-      const scrollbar=CSS.supports('selector(::-webkit-scrollbar)')
-        ? [getComputedStyle(list,'::-webkit-scrollbar-thumb').borderTopLeftRadius,getComputedStyle(list,'::-webkit-scrollbar').width]
-        : [
-          // Headless Firefox can suppress native scrollbar widths at the browser level.
-          [...document.styleSheets].some(sheet=>[...sheet.cssRules].some(rule=>
-            rule instanceof CSSStyleRule && rule.style.scrollbarWidth==='thin' && list.matches(rule.selectorText))),
-          getComputedStyle(list).scrollbarColor,
-        ]
+      await frame()
       const result={
-        gap:second.top-first.bottom,before,after:list.clientWidth,overflowing,scrollbar,
-        aligned:left===first.left && width===first.width,
+        gap:second.top-first.bottom,before,after:list.clientWidth,overflowing,shown,initiallyHidden,
+        aligned:initial.left===first.left && initial.width===first.width,
+        rowStable:initial.left===expanded.left && initial.width===expanded.width,
+        trackClear:left>=expanded.right && right<=panel.getBoundingClientRect().right && width===8,
+        thumbMoved:thumb.getBoundingClientRect().top>thumbStart.top,
+        thumbRadius:getComputedStyle(thumb).borderTopLeftRadius,
         firstShortcutUnmoved:shortcuts.firstElementChild.getBoundingClientRect().top===first.top,
       }
-      spacer.remove()
       return result
     })
     assert.equal(scrollLayout.gap,2)
     assert.equal(scrollLayout.before,scrollLayout.after)
-    assert(scrollLayout.overflowing && scrollLayout.firstShortcutUnmoved && scrollLayout.aligned)
-    if(name.startsWith('chromium')) assert.deepEqual(scrollLayout.scrollbar,['8px','8px'])
-    else {
-      assert.equal(scrollLayout.scrollbar[0],true)
-      assert.notEqual(scrollLayout.scrollbar[1],'auto')
+    assert.equal(scrollLayout.thumbRadius,'8px')
+    assert(scrollLayout.initiallyHidden && scrollLayout.overflowing && scrollLayout.shown)
+    assert(scrollLayout.firstShortcutUnmoved && scrollLayout.aligned && scrollLayout.rowStable)
+    assert(scrollLayout.trackClear && scrollLayout.thumbMoved)
+    if(!mobile) {
+      const thumb=await sidebar.locator('.conversation-scrollbar-thumb').boundingBox()
+      await page.mouse.move(thumb.x+thumb.width/2,thumb.y+thumb.height/2)
+      await page.mouse.down()
+      await page.mouse.move(thumb.x+thumb.width/2,thumb.y+thumb.height/2+30,{steps:5})
+      await page.mouse.up()
+      assert(await sidebar.locator('.conversation-navigation').evaluate(list=>list.scrollTop>200))
     }
+    await sidebar.locator('.conversation-scroll-content').evaluate(body=>body.lastElementChild.remove())
+    await sidebar.locator('.conversation-scrollbar').waitFor({state:'hidden'})
 
     const bounds=await splitter.boundingBox()
     const startX=Math.round(bounds.x+bounds.width/2)
@@ -153,19 +183,101 @@ async function verifyAdmin(browser, viewport, mobile, name, gatewayToken) {
     }
     if(mobile) await button('关闭导航').click()
     else {
+      const openNavigation=button('展开导航')
+      const pinSidebar=button('固定侧栏')
+      const main=page.locator('main.main')
+      const homeRail=rail.getByRole('button',{name:'主页',exact:true})
       await button('收起侧栏').click()
       await splitter.waitFor({state:'hidden'})
-      await button('展开导航').click()
+      await sidebar.waitFor({state:'hidden'})
+      assert.equal(await openNavigation.isVisible(),false)
+      const collapsedBounds=await main.boundingBox()
+      await homeRail.hover()
+      await page.waitForFunction(()=>{
+        const opacity=Number(getComputedStyle(document.getElementById('workspace-sidebar')).opacity)
+        return opacity>0 && opacity<1
+      })
+      await pinSidebar.waitFor()
+      assert.deepEqual(await main.boundingBox(),collapsedBounds)
       assert.equal(await width(),300)
+      await page.waitForFunction(()=>getComputedStyle(document.getElementById('workspace-sidebar')).opacity==='1')
+      await page.screenshot({path:join(results,name+'-sidebar-preview.png')})
+
+      const hoverArea=async (label,title=label)=>{
+        await rail.getByRole('button',{name:label,exact:true}).hover()
+        await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
+        assert.equal(await sidebar.locator('.sidebar-heading strong').textContent(),title)
+        assert.equal(await sidebar.evaluate(node=>getComputedStyle(node).opacity),'1')
+        assert.deepEqual(await main.boundingBox(),collapsedBounds)
+      }
+      for(const label of ['资料空间','定时任务','设置']) {
+        await hoverArea(label)
+        assert.equal(await homeRail.getAttribute('aria-current'),'page')
+        assert(await page.locator('.home-greeting h1').isVisible())
+      }
+      const railBounds=await rail.boundingBox()
+      await page.mouse.move(railBounds.x+railBounds.width/2,railBounds.y+railBounds.height/2)
+      await page.waitForTimeout(220)
+      assert(await pinSidebar.isVisible())
+      await hoverArea('主页','Clara Cloud')
+      await page.mouse.move(viewport.width-50,viewport.height/2)
+      await sidebar.waitFor({state:'hidden'})
+      assert.deepEqual(await main.boundingBox(),collapsedBounds)
+
+      await homeRail.hover()
+      await pinSidebar.waitFor()
+      const recent=sidebar.getByRole('region',{name:'最近会话'})
+      await recent.locator('.sidebar-section-heading').hover()
+      await recent.getByRole('button',{name:'整理侧边栏',exact:true}).click()
+      await page.getByRole('menu',{name:'侧栏选项',exact:true}).getByRole('menuitem',{name:'整理侧边栏',exact:true}).hover()
+      await page.getByRole('menu',{name:'整理侧边栏',exact:true}).getByRole('menuitemradio',{name:'分项目显示',exact:true}).hover()
+      assert(await pinSidebar.isVisible())
+      await page.keyboard.press('Escape')
+      await page.keyboard.press('Escape')
+      await sidebar.waitFor({state:'hidden'})
+      assert(await homeRail.evaluate(node=>document.activeElement===node))
+
+      await page.emulateMedia({reducedMotion:'reduce'})
+      await page.waitForFunction(()=>document.documentElement.dataset.reducedMotion==='true')
+      await homeRail.hover()
+      await pinSidebar.waitFor()
+      assert.equal(await sidebar.evaluate(node=>getComputedStyle(node).transitionDuration),'0s')
+      const composer=page.getByRole('textbox',{name:'交给 Clara Cloud',exact:true})
+      await composer.click()
+      await sidebar.waitFor({state:'hidden'})
+      assert(await composer.evaluate(node=>document.activeElement===node))
+      await page.emulateMedia({reducedMotion:'no-preference'})
+
+      await homeRail.hover()
+      await pinSidebar.waitFor()
+      await page.waitForFunction(()=>getComputedStyle(document.getElementById('workspace-sidebar')).opacity==='1')
+      await hoverArea('资料空间')
+      await sidebar.getByRole('button',{name:'创建',exact:true}).click()
+      await main.getByRole('button',{name:'新建文件夹',exact:true}).waitFor()
+      assert.equal(await main.locator('.topbar').evaluate(node=>node.getBoundingClientRect().height),0)
+      assert.equal(await rail.getByRole('button',{name:'资料空间',exact:true}).getAttribute('aria-current'),'page')
+      await sidebar.waitFor({state:'hidden'})
+
+      await homeRail.hover()
+      await pinSidebar.click()
+      await splitter.waitFor()
+      assert.equal(await width(),300)
+      assert(await page.locator('.home-greeting h1').isVisible())
+      await composer.fill('打开侧栏时保留的草稿')
+      await button('收起侧栏').click()
+      await homeRail.press('Enter')
+      await pinSidebar.press('Enter')
+      assert.equal(await width(),300)
+      assert.equal(await composer.inputValue(),'打开侧栏时保留的草稿')
       await page.setViewportSize({width:320,height:viewport.height})
-      await button('展开导航').click()
+      await openNavigation.click()
       assert.equal(await width(),240)
       await page.setViewportSize(viewport)
       await page.waitForFunction(()=>!document.querySelector('main').inert)
       assert.equal(await width(),300)
     }
     await page.reload()
-    await heading('我们要做什么？').waitFor()
+    await page.locator('.home-greeting h1').waitFor()
     await openDrawer()
     assert.equal(await width(),300)
     if(mobile) await button('关闭导航').click()
@@ -205,7 +317,7 @@ async function verifyAdmin(browser, viewport, mobile, name, gatewayToken) {
     const grant=await page.getByRole('textbox',{name:'登录链接'}).inputValue()
     const delegated=await context.newPage()
     await delegated.goto(grant)
-    await delegated.getByRole('heading',{name:'我们要做什么？'}).waitFor()
+    await delegated.locator('.home-greeting h1').waitFor()
     assert.equal(new URL(delegated.url()).hash,'')
     await delegated.goto(base+'/admin/diagnostics')
     await delegated.getByRole('heading',{name:'部署诊断'}).waitFor()
@@ -465,7 +577,7 @@ const binary = process.env.CLARA_TEST_BINARY || 'go'
 const args = process.env.CLARA_TEST_BINARY ? ['server'] : ['run', '.', 'server']
 const server = spawn(binary, args, {
   cwd: root,
-  env: {...process.env, LISTEN:`127.0.0.1:${port}`, DATA_ROOT:dir, WEB_ROOT:join(root,'web','dist'), ACCOUNT_REGISTRATION:'true', MODEL_DEMO:'true',BILLING_CURRENCY:'',SECRETS_CONFIG_KEY:Buffer.alloc(32).toString('base64')},
+  env: {...process.env, LISTEN:`127.0.0.1:${port}`, DATA_ROOT:dir, WEB_ROOT:join(root,'web','dist'), ACCOUNT_REGISTRATION:'true', MODEL_DEMO:'true',TELEGRAM_API_BASE:upstreamURL,BILLING_CURRENCY:'',SECRETS_CONFIG_KEY:Buffer.alloc(32).toString('base64')},
   stdio: ['ignore','ignore','inherit'],
   detached: true,
 })
@@ -510,6 +622,9 @@ try {
       ]) {
         const name = engine + '-' + size
         const mobile = size === 'mobile'
+        await verifySessionErrors(browser,base,viewport,mobile,admin,join(results,name+'-session-error.png'))
+        console.log(name+': session errors passed')
+        if (process.env.CLARA_TEST_SESSION_ONLY) continue
         const page = await browser.newPage({viewport, hasTouch:mobile, colorScheme:'dark'})
         page.setDefaultTimeout(8000)
         await page.addInitScript(() => {
@@ -517,7 +632,7 @@ try {
             writeText: async text => { window.copiedMessage = text },
           }})
         })
-        const button = label => page.getByRole('button',{name:label,exact:true})
+        const button = label => page.getByRole('button',{name:label,exact:true}).or(page.getByRole('menuitem',{name:label,exact:true})).or(page.getByRole('menuitemradio',{name:label,exact:true}))
         const heading = label => page.getByRole('heading',{name:label,exact:true})
         const shot = label => page.screenshot({path:join(results,name+'-'+label+'.png')})
         const nav = page.getByRole('navigation',{name:'主导航'})
@@ -538,7 +653,7 @@ try {
         await page.getByLabel('邮箱').fill(name+'@example.test')
         await page.getByLabel('密码').fill('browser-test-password')
         await button('注册').click()
-        await heading('我们要做什么？').waitFor()
+        await page.locator('.home-greeting h1').waitFor()
         await shot('home')
         if (mobile) {
           await drawer()
@@ -547,21 +662,63 @@ try {
           await button('关闭导航').tap()
         }
 
-        await button('选择模型').click()
+        const modelTrigger=button('选择模型')
+        const highestEffort=modelTrigger.locator('span[data-highest="true"]')
+        const accentText='color-mix(in srgb,var(--accent) 60%,var(--foreground))'
+        const hasColor=(locator,property,value)=>locator.evaluate((element,{property,value})=>{
+          const probe=document.createElement('span')
+          probe.hidden=true
+          probe.style.setProperty(property,value)
+          document.body.append(probe)
+          const matches=getComputedStyle(element).getPropertyValue(property)===getComputedStyle(probe).getPropertyValue(property)
+          probe.remove()
+          return matches
+        },{property,value})
+        assert(await hasColor(modelTrigger,'background-color','transparent'))
+        assert(await modelTrigger.evaluate(element=>parseFloat(getComputedStyle(element).borderTopLeftRadius)>=element.offsetHeight/2))
+        if(!mobile){
+          await modelTrigger.hover()
+          assert(await hasColor(modelTrigger,'background-color','var(--control)'))
+        }
+        await modelTrigger.click()
         const effort = page.getByRole('group',{name:'推理强度'})
         const slider=effort.getByRole('slider',{name:'推理强度'})
+        const effortTitle=effort.locator('.effort-title strong')
+        const effortFill=effort.locator('.effort-fill')
         const bounds=await slider.boundingBox()
         const end={position:{x:Math.floor(bounds.width)-7,y:15}}
         if(mobile)await slider.tap(end)
         else await slider.click(end)
         assert.equal(await slider.getAttribute('aria-valuetext'),'高')
+        assert(await hasColor(modelTrigger,'background-color','var(--control)'))
+        assert(await hasColor(highestEffort,'color',accentText))
+        assert(await hasColor(effortTitle,'color',accentText))
+        assert(await hasColor(effortFill,'background-color','var(--accent)'))
         await button('恢复默认推理强度').click()
         await slider.press('ArrowRight')
         assert.equal(await slider.getAttribute('aria-valuetext'),'低')
+        assert(await hasColor(modelTrigger.getByText('低',{exact:true}),'color','var(--muted)'))
+        assert.equal(await highestEffort.count(),0)
         await shot('effort')
         await effort.getByRole('button',{name:/demo/}).click()
         await page.getByRole('group',{name:'模型目录'}).waitFor()
+        const initialModels=page.getByRole('group',{name:'模型目录'})
+        assert.deepEqual(await initialModels.getByRole('button').allTextContents(),['demo'])
+        assert.equal(await initialModels.getByRole('button',{name:'demo',exact:true}).getAttribute('aria-pressed'),'true')
         await shot('models')
+        await page.evaluate(()=>document.documentElement.style.setProperty('--interface-size','20px'))
+        await page.setViewportSize({width:320,height:viewport.height})
+        const modelLayout=await initialModels.evaluate(list=>{
+          const bounds=list.getBoundingClientRect()
+          return {left:bounds.left,right:bounds.right,font:getComputedStyle(list.querySelector('button')).fontSize}
+        })
+        assert.equal(modelLayout.font,'20px')
+        assert(modelLayout.left>=0 && modelLayout.right<=320)
+        await page.evaluate(()=>document.documentElement.style.setProperty('--interface-size','14px'))
+        await page.setViewportSize(viewport)
+        await initialModels.getByRole('button',{name:'demo',exact:true}).click()
+        await button('选择模型').click()
+        assert.equal(await slider.getAttribute('aria-valuetext'),'低')
         await page.keyboard.press('Escape')
 
         const catalogRoute='**/clara.v1.CloudService/ListModels'
@@ -585,7 +742,7 @@ try {
         assert.equal(await effort.locator('.effort-ticks i').count(),4)
         assert.equal(await slider.getAttribute('max'),'3')
         assert.equal(await slider.getAttribute('aria-valuetext'),'默认强度')
-        assert.deepEqual(await effort.locator('.effort-levels button').allTextContents(),['关闭','低','中','高'])
+        assert.equal(await effort.locator('.effort-levels').count(),0)
         for(const [key,label] of [['Home','关闭'],['ArrowRight','低'],['ArrowRight','中'],['End','高']]){
           await slider.press(key)
           assert.equal(await slider.getAttribute('aria-valuetext'),label)
@@ -609,26 +766,44 @@ try {
         await page.emulateMedia({reducedMotion:'no-preference'})
 
         await page.reload()
-        await button('选择模型').filter({hasText:'测试推理档位高'}).waitFor()
-        await button('选择模型').click()
+        await modelTrigger.filter({hasText:'测试推理档位高'}).waitFor()
+        assert(await hasColor(highestEffort,'color',accentText))
+        const originalColor=await highestEffort.evaluate(element=>getComputedStyle(element).color)
+        await modelTrigger.click()
         assert.equal(await slider.getAttribute('aria-valuetext'),'高')
+        const originalGradient=await effortFill.evaluate(element=>getComputedStyle(element).backgroundImage)
+        const originalAccent=await page.evaluate(()=>{
+          const root=document.documentElement
+          const previous=root.style.getPropertyValue('--accent')
+          const current=getComputedStyle(root).getPropertyValue('--accent').trim()
+          root.style.setProperty('--accent',current==='#7760ad'?'#1876ab':'#7760ad')
+          return previous
+        })
+        assert(await hasColor(highestEffort,'color',accentText))
+        assert(await hasColor(effortTitle,'color',accentText))
+        assert.notEqual(await highestEffort.evaluate(element=>getComputedStyle(element).color),originalColor)
+        assert.notEqual(await effortFill.evaluate(element=>getComputedStyle(element).backgroundImage),originalGradient)
+        await page.evaluate(accent=>document.documentElement.style.setProperty('--accent',accent),originalAccent)
         await button('恢复默认推理强度').click()
         assert.equal(await slider.getAttribute('aria-valuetext'),'默认强度')
         assert.equal(await effort.locator('.effort-particles').count(),0)
+        await highestEffort.waitFor({state:'detached'})
 
         await effort.getByRole('button',{name:/切换模型/}).click()
         await modelList.getByRole('button',{name:/单档推理/}).click()
         await button('选择模型').click()
         assert.equal(await effort.locator('.effort-ticks i').count(),1)
         assert.equal(await slider.getAttribute('max'),'0')
-        await effort.getByRole('button',{name:'低',exact:true}).click()
+        await slider.press('Enter')
         assert.equal(await slider.getAttribute('aria-valuetext'),'低')
         await effort.getByRole('button',{name:/切换模型/}).click()
         await modelList.getByRole('button',{name:/无推理档位/}).click()
         await button('选择模型').click()
         await modelList.waitFor()
         assert.equal(await slider.count(),0)
-        await modelList.getByRole('button',{name:/^默认/}).click()
+        assert.deepEqual(await modelList.getByRole('button').allTextContents(),['demo','测试推理档位','单档推理','无推理档位'])
+        assert.equal(await modelList.getByRole('button',{name:'无推理档位',exact:true}).getAttribute('aria-pressed'),'true')
+        await modelList.getByRole('button',{name:'demo',exact:true}).click()
         await page.unroute(catalogRoute)
         await button('选择模型').click()
         await slider.press('ArrowRight')
@@ -655,7 +830,7 @@ try {
         await navigate('主页')
         await button('添加内容').click()
         await shot('add')
-        await button('从资料空间添加').click()
+        await page.getByRole('option',{name:'从资料空间添加',exact:true}).click()
         await page.getByRole('dialog').getByRole('textbox',{name:'搜索资料空间'}).fill('reference')
         await page.getByRole('dialog').getByRole('button',{name:'reference.txt'}).click()
         await button('移除 reference.txt').waitFor()
@@ -684,7 +859,7 @@ try {
         await executed.waitFor()
         assert.equal(await executed.count(),1)
         assert.equal(await timer.getAttribute('aria-expanded'),'false')
-        assert.equal(await execution.locator('.tool-group').count(),0)
+        await execution.locator('.tool-group').first().waitFor({state:'detached'})
         await timer.click()
         await execution.getByText('运行了命令',{exact:true}).click()
         const shell = execution.getByRole('button',{name:/已运行 printf sandbox/})
@@ -693,6 +868,12 @@ try {
         const shellOutput = execution.getByLabel('工具输出')
         await shellOutput.waitFor()
         assert.match(await shellOutput.innerText(), /sandbox\nx{800}\nsandbox log line/)
+        await execution.locator('.tool-detail').evaluate(async detail => {
+          const folds = [detail.closest('.timeline-fold'), detail.closest('.tool-group')]
+          const transitions = folds.flatMap(fold => fold.getAnimations({subtree:true}))
+            .filter(animation => animation.transitionProperty === 'grid-template-rows')
+          await Promise.allSettled(transitions.map(animation => animation.finished))
+        })
         const widths = await execution.locator('.tool-detail').evaluate(detail => {
           const timeline = detail.closest('.timeline')
           const process = detail.closest('.turn-process')
@@ -708,6 +889,10 @@ try {
         await shot('agent-execution')
         await timer.click()
 
+        await button('聊天选项').click()
+        await button('持续目标').click()
+        await heading('持续目标').waitFor()
+        await button('关闭').click()
         await button('聊天选项').click()
         await button('进入计划模式').click()
         await page.getByText('计划模式',{exact:true}).waitFor()
@@ -779,43 +964,153 @@ try {
         await button('返回最新消息').click()
         await button('返回最新消息').waitFor({state:'hidden'})
         await drawer()
+        await page.locator('.recent-row').filter({has:page.getByRole('button',{name:'会话选项 浏览器验证 SLOW_TEST',exact:true})}).hover()
         await button('会话选项 浏览器验证 SLOW_TEST').click()
         await shot('recent-menu')
         await button('置顶').click()
-        await page.locator('.pin-indicator').waitFor()
+        const pinnedChat=page.getByRole('region',{name:'置顶会话'}).getByRole('button',{name:'取消置顶 浏览器验证 SLOW_TEST',exact:true})
+        await pinnedChat.waitFor()
+        assert.equal(await pinnedChat.getAttribute('aria-pressed'),'true')
+        await page.locator('.recent-row').filter({has:page.getByRole('button',{name:'会话选项 浏览器验证 SLOW_TEST',exact:true})}).hover()
         await button('会话选项 浏览器验证 SLOW_TEST').click()
         await button('重命名').click()
         await page.getByRole('dialog').getByRole('textbox').fill('已验证的聊天')
         await page.getByRole('dialog').getByRole('button',{name:'保存'}).click()
         await button('会话选项 已验证的聊天').waitFor()
+        await page.locator('.recent-row').filter({has:page.getByRole('button',{name:'会话选项 已验证的聊天',exact:true})}).hover()
         await button('会话选项 已验证的聊天').click()
         await button('归档').click()
+        const residentGoalReads=[]
+        const recordGoalRead=request=>{
+          if(new URL(request.url()).pathname.endsWith('/GetGoal')) residentGoalReads.push(request.postDataJSON()?.id)
+        }
+        page.on('request',recordGoalRead)
         if (mobile) await drawer()
         await button('Clara').click()
         await heading('Clara').waitFor()
+        await button('聊天选项').click()
+        assert.equal(await button('进入计划模式').count(),0)
+        assert.equal(await button('退出计划模式').count(),0)
+        assert.equal(await button('持续目标').count(),0)
+        assert.equal(await page.locator('.clara-chat .chat-badge').filter({hasText:/计划模式|持续目标/}).count(),0)
+        await button('聊天选项').click()
         assert.equal((await button('选择模型').innerText()).trim(),'demo')
         await button('选择模型').click()
         await effort.getByRole('button',{name:/切换模型/}).click()
         await modelList.getByRole('button',{name:'demo',exact:true}).click()
         await modelList.waitFor({state:'hidden'})
         await button('选择模型').click()
-        await effort.getByRole('button',{name:'中',exact:true}).click()
+        await slider.press('Home')
+        await effort.locator('input[aria-disabled="false"]').waitFor()
+        await slider.press('ArrowRight')
         await button('选择模型').filter({hasText:'demo中'}).waitFor()
+        const residentToken=await page.evaluate(()=>localStorage.getItem('clara-session'))
+        const resident=await (await rpc('GetClara',{},residentToken)).json()
+        const legacyDetails=await rpc('UpdateConversation',{id:resident.presentation.id,hideDetails:false},residentToken)
+        assert(legacyDetails.ok,await legacyDetails.text())
         await page.reload()
         await button('选择模型').filter({hasText:'demo中'}).waitFor()
-        const claraRequest=page.waitForRequest('**/clara.v1.CloudService/SendMessage')
-        await page.getByRole('textbox',{name:'发送消息'}).fill('常驻 Clara 验证')
+        assert.equal(await button('显示会话过程').count(),0)
+        assert.equal(await button('隐藏会话过程').count(),0)
+        const claraRequest=page.waitForRequest('**/clara.v1.CloudService/SendClaraMessage')
+        await page.getByRole('textbox',{name:'发送消息'}).fill('常驻 Clara 验证 SLOW_TEST')
         await button('发送消息').click()
         assert.deepEqual((await claraRequest).postDataJSON().modelSelection,{alias:'demo',effort:'medium'})
-        await page.getByText('Clara 演示回复：常驻 Clara 验证',{exact:true}).waitFor()
+        await page.locator('.clara-status').getByText('正在思考',{exact:true}).waitFor()
+        assert.equal(await page.locator('.clara-chat .working').count(),0)
+        await shot('clara-thinking')
+        await page.getByText('Clara 演示回复：常驻 Clara 验证 SLOW_TEST',{exact:true}).waitFor()
+        await page.waitForFunction(()=>document.querySelector('.clara-status')?.textContent==='')
+        assert.equal(await page.locator('.clara-chat .process, .clara-chat .process-toggle, .clara-chat .process-line').count(),0)
+        const residentHistory=await (await rpc('GetClaraTimeline',{id:resident.presentation.id},residentToken)).json()
+        assert(residentHistory.process.some(event=>event.kind==='tool' && event.text==='message_send'))
+        assert(!residentGoalReads.includes(resident.presentation.id))
+        page.off('request',recordGoalRead)
+        await page.route('**/clara.v1.CloudService/GetClaraTimeline',async route=>{
+          const response=await route.fetch()
+          const body=await response.json()
+          body.turns[0].error='测试：操作结果需要核对'
+          body.turns[0].requiresConfirmation=true
+          await route.fulfill({response,json:body})
+        })
+        await page.reload()
+        await page.getByText('测试：操作结果需要核对',{exact:true}).waitFor()
+        await button('已核对，允许继续').waitFor()
+        assert.equal(await page.locator('.clara-chat .process, .clara-chat .process-toggle, .clara-chat .process-line').count(),0)
+        await page.unroute('**/clara.v1.CloudService/GetClaraTimeline')
+        await page.reload()
+        await page.getByText('Clara 演示回复：常驻 Clara 验证 SLOW_TEST',{exact:true}).waitFor()
+        const receipt=page.locator('.mine').filter({hasText:'常驻 Clara 验证 SLOW_TEST'}).locator('.message-channel')
+        await receipt.getByText('已读',{exact:true}).waitFor()
+        assert.match(await receipt.locator('time').innerText(),/^\d{2}:\d{2}$/)
+        assert.equal(await receipt.getByText('Web',{exact:true}).count(),0)
+        const peer=String(Date.now())
+        const sentBubble=page.locator('.mine .bubble').filter({hasText:'常驻 Clara 验证 SLOW_TEST'})
+        assert(await sentBubble.evaluate(element=>{
+          const probe=document.createElement('span')
+          probe.style.background='var(--accent)'
+          document.body.append(probe)
+          const matches=getComputedStyle(element).backgroundColor===getComputedStyle(probe).backgroundColor
+          probe.remove()
+          return matches && element.getBoundingClientRect().width < element.closest('.message').getBoundingClientRect().width*.8
+        }))
+        const chatWidth=await page.locator('.chat-center').evaluate(element=>element.getBoundingClientRect().width)
+        await button('Clara 详情').click()
+        assert.equal(await page.locator('.chat-center').evaluate(element=>element.getBoundingClientRect().width),chatWidth)
+        await button('绑定 Telegram').click()
+        const contact=page.getByRole('dialog',{name:'随时联系 Clara'})
+        await contact.getByRole('tab',{name:'微信',exact:true}).click()
+        await contact.getByRole('button',{name:'连接微信',exact:true}).waitFor()
+        await contact.getByRole('tab',{name:'企业微信',exact:true}).click()
+        await contact.getByLabel('Bot ID:Secret').waitFor()
+        await contact.getByRole('tab',{name:'企业微信',exact:true}).press('Home')
+        assert.equal(await contact.getByRole('tab',{name:'Telegram',exact:true}).getAttribute('aria-selected'),'true')
+        await contact.getByLabel('Chat ID').fill(peer)
+        await contact.getByLabel('Bot Token').fill('invalid-token')
+        await contact.getByRole('button',{name:'添加渠道',exact:true}).click()
+        await contact.getByRole('alert').waitFor()
+        await contact.getByLabel('Bot Token').fill(peer+':'+ 'fixture'.repeat(5))
+        await contact.getByRole('button',{name:'添加渠道',exact:true}).click()
+        await contact.getByText(peer,{exact:true}).waitFor()
+        assert.equal(await contact.getByRole('alert').count(),0)
+        await shot('clara-contact')
+        await contact.getByRole('button',{name:'暂停',exact:true}).click()
+        await contact.getByRole('button',{name:'启用',exact:true}).click()
+        await contact.getByRole('button',{name:'暂停',exact:true}).waitFor()
+        await contact.getByRole('button',{name:'关闭',exact:true}).click()
+        await page.locator('.clara-panel [aria-label="已连接"]').waitFor()
+        await page.keyboard.press('Escape')
+        await page.locator('.clara-panel').waitFor({state:'hidden'})
+        await page.getByText('来自 Telegram 的渠道验证',{exact:true}).waitFor()
+        const externalReply=page.locator('article.message').filter({has:page.getByText('Clara 演示回复：来自 Telegram 的渠道验证',{exact:true})})
+        await externalReply.getByText('已送达',{exact:true}).waitFor()
+        assert.equal(await externalReply.locator('.message-channel').getByText('telegram · '+peer,{exact:true}).count(),1)
+        assert.equal(await page.getByText('Clara 演示回复：来自 Telegram 的渠道验证',{exact:true}).count(),1)
+        await shot('clara-channels')
+        for (const [label,action] of [['折叠上下文','fold'],['压缩上下文','compress']]) {
+          await button('聊天选项').click()
+          const rewritten=page.waitForResponse('**/clara.v1.CloudService/RewriteClaraContext')
+          await button(label).click()
+          assert.equal((await rewritten).status(),200)
+          assert(await page.getByText('Clara 演示回复：常驻 Clara 验证 SLOW_TEST',{exact:true}).isVisible())
+          assert(await page.getByText('Clara 演示回复：来自 Telegram 的渠道验证',{exact:true}).isVisible())
+        }
+        await page.getByRole('textbox',{name:'发送消息'}).fill('折叠压缩后验证')
+        await button('发送消息').click()
+        await page.getByText('Clara 演示回复：折叠压缩后验证',{exact:true}).waitFor()
+
+        await page.reload()
+        await page.getByText('Clara 演示回复：来自 Telegram 的渠道验证',{exact:true}).waitFor()
+        assert.equal(await page.locator('.message-channel').getByText('telegram · '+peer,{exact:true}).count(),2)
+
         await navigate('主页')
-        await heading('我们要做什么？').waitFor()
+        await page.locator('.home-greeting h1').waitFor()
         await button('选择模型').filter({hasText:'demo低'}).waitFor()
         if (mobile) await drawer()
         await button('Clara').click()
         await button('选择模型').filter({hasText:'demo中'}).waitFor()
         await button('Clara 详情').click()
-        await page.getByText('账号沙盒').waitFor()
+        await page.getByText('账号沙盒 · 已就绪').waitFor()
         await shot('clara-detail')
         await page.locator('.clara-panel').getByRole('button',{name:'定制 Clara'}).click()
         await page.getByLabel('Clara 名称').fill('Clara Lab')
@@ -823,13 +1118,22 @@ try {
         await shot('clara-customize')
         await button('保存').click()
         await page.locator('.clara-panel').getByText('Clara Lab',{exact:true}).waitFor()
+        await page.locator('.clara-panel').getByRole('button',{name:'定制 Clara'}).click()
+        await page.getByLabel('Clara 名称').fill('Clara '+ '超长的名称'.repeat(12))
+        await button('保存').click()
+        await page.locator('.clara-identity h1').getByText('Clara '+ '超长的名称'.repeat(12),{exact:true}).waitFor()
+        assert(await page.locator('.clara-identity h1').evaluate(element=>element.scrollWidth>element.clientWidth && element.getBoundingClientRect().right<=innerWidth))
+        assert(await page.locator('.clara-identity').evaluate(element=>element.getBoundingClientRect().width<=240))
+        await page.locator('.clara-panel').getByRole('button',{name:'定制 Clara'}).click()
+        await page.getByLabel('Clara 名称').fill('Clara Lab')
+        await button('保存').click()
         await button('关闭详情').click()
         await button('聊天选项').click()
         await button('暂停').click()
         await page.getByText('Clara 已暂停 · 新消息将排队').waitFor()
         await page.getByRole('textbox',{name:'发送消息'}).fill('暂停期间入队')
         await button('发送消息').click()
-        await page.getByText('已加入队列',{exact:true}).waitFor()
+        await page.locator('.queue-item').filter({hasText:'暂停期间入队'}).waitFor()
         await button('聊天选项').click()
         assert(await button('重置上下文').isDisabled())
         await button('重启').click()
@@ -838,7 +1142,7 @@ try {
         page.once('dialog',dialog=>dialog.accept())
         await button('重置上下文').click()
         await button('重置上下文').waitFor({state:'hidden'})
-        assert(await page.getByText('Clara 演示回复：常驻 Clara 验证',{exact:true}).isVisible())
+        assert(await page.getByText('Clara 演示回复：常驻 Clara 验证 SLOW_TEST',{exact:true}).isVisible())
 
         await navigate('定时任务')
         await heading('安排任务').waitFor()
@@ -853,7 +1157,7 @@ try {
         await navigate('设置')
         await heading('常规').waitFor()
         assert.equal(await page.getByLabel('普通 Agent 的过程详情').count(),0)
-        assert(await page.getByLabel('Clara 默认隐藏过程').isChecked())
+        assert.equal(await page.getByLabel('Clara 默认隐藏过程').count(),0)
         await drawer()
         await page.getByRole('textbox',{name:'搜索设置'}).fill('外观')
         if (mobile) await shot('settings-drawer')
@@ -862,6 +1166,7 @@ try {
         await shot('appearance')
         await button('浅色').click()
         await page.reload()
+        await page.waitForFunction(()=>document.documentElement.dataset.theme==='light')
         assert.equal(await page.locator('html').getAttribute('data-theme'),'light')
         await navigate('设置')
         await setting('外观')
@@ -886,6 +1191,7 @@ try {
         await page.getByRole('alert').getByText('需要管理员权限').waitFor()
         assert.equal(new URL(page.url()).pathname,'/')
         assert.equal(await heading('模型').count(),0)
+        await verifyTemporaryChat(page, { base, mobile, rpc, token: normalToken, shot })
         await page.close()
         await verifyAdmin(browser,viewport,mobile,name,gatewayToken)
         console.log(name+': passed')

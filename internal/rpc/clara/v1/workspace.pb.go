@@ -277,6 +277,146 @@ func (x *ListFilesResponse) GetFiles() []*File {
 	return nil
 }
 
+type Skill struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Description   string                 `protobuf:"bytes,2,opt,name=description,proto3" json:"description,omitempty"`
+	Path          string                 `protobuf:"bytes,3,opt,name=path,proto3" json:"path,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Skill) Reset() {
+	*x = Skill{}
+	mi := &file_clara_v1_workspace_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Skill) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Skill) ProtoMessage() {}
+
+func (x *Skill) ProtoReflect() protoreflect.Message {
+	mi := &file_clara_v1_workspace_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Skill.ProtoReflect.Descriptor instead.
+func (*Skill) Descriptor() ([]byte, []int) {
+	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *Skill) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *Skill) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
+func (x *Skill) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+type ListSkillsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListSkillsRequest) Reset() {
+	*x = ListSkillsRequest{}
+	mi := &file_clara_v1_workspace_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListSkillsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListSkillsRequest) ProtoMessage() {}
+
+func (x *ListSkillsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_clara_v1_workspace_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListSkillsRequest.ProtoReflect.Descriptor instead.
+func (*ListSkillsRequest) Descriptor() ([]byte, []int) {
+	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{5}
+}
+
+type ListSkillsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Skills        []*Skill               `protobuf:"bytes,1,rep,name=skills,proto3" json:"skills,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListSkillsResponse) Reset() {
+	*x = ListSkillsResponse{}
+	mi := &file_clara_v1_workspace_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListSkillsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListSkillsResponse) ProtoMessage() {}
+
+func (x *ListSkillsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_clara_v1_workspace_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListSkillsResponse.ProtoReflect.Descriptor instead.
+func (*ListSkillsResponse) Descriptor() ([]byte, []int) {
+	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *ListSkillsResponse) GetSkills() []*Skill {
+	if x != nil {
+		return x.Skills
+	}
+	return nil
+}
+
 type ListDevicesRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -285,7 +425,7 @@ type ListDevicesRequest struct {
 
 func (x *ListDevicesRequest) Reset() {
 	*x = ListDevicesRequest{}
-	mi := &file_clara_v1_workspace_proto_msgTypes[4]
+	mi := &file_clara_v1_workspace_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -297,7 +437,7 @@ func (x *ListDevicesRequest) String() string {
 func (*ListDevicesRequest) ProtoMessage() {}
 
 func (x *ListDevicesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_workspace_proto_msgTypes[4]
+	mi := &file_clara_v1_workspace_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -310,7 +450,7 @@ func (x *ListDevicesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDevicesRequest.ProtoReflect.Descriptor instead.
 func (*ListDevicesRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{4}
+	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{7}
 }
 
 type ListDevicesResponse struct {
@@ -323,7 +463,7 @@ type ListDevicesResponse struct {
 
 func (x *ListDevicesResponse) Reset() {
 	*x = ListDevicesResponse{}
-	mi := &file_clara_v1_workspace_proto_msgTypes[5]
+	mi := &file_clara_v1_workspace_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -335,7 +475,7 @@ func (x *ListDevicesResponse) String() string {
 func (*ListDevicesResponse) ProtoMessage() {}
 
 func (x *ListDevicesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_workspace_proto_msgTypes[5]
+	mi := &file_clara_v1_workspace_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -348,7 +488,7 @@ func (x *ListDevicesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDevicesResponse.ProtoReflect.Descriptor instead.
 func (*ListDevicesResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{5}
+	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ListDevicesResponse) GetDevices() []*Device {
@@ -374,7 +514,7 @@ type PutDeviceRequest struct {
 
 func (x *PutDeviceRequest) Reset() {
 	*x = PutDeviceRequest{}
-	mi := &file_clara_v1_workspace_proto_msgTypes[6]
+	mi := &file_clara_v1_workspace_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -386,7 +526,7 @@ func (x *PutDeviceRequest) String() string {
 func (*PutDeviceRequest) ProtoMessage() {}
 
 func (x *PutDeviceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_workspace_proto_msgTypes[6]
+	mi := &file_clara_v1_workspace_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -399,7 +539,7 @@ func (x *PutDeviceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PutDeviceRequest.ProtoReflect.Descriptor instead.
 func (*PutDeviceRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{6}
+	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *PutDeviceRequest) GetDevice() *Device {
@@ -417,7 +557,7 @@ type PutDeviceResponse struct {
 
 func (x *PutDeviceResponse) Reset() {
 	*x = PutDeviceResponse{}
-	mi := &file_clara_v1_workspace_proto_msgTypes[7]
+	mi := &file_clara_v1_workspace_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -429,7 +569,7 @@ func (x *PutDeviceResponse) String() string {
 func (*PutDeviceResponse) ProtoMessage() {}
 
 func (x *PutDeviceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_workspace_proto_msgTypes[7]
+	mi := &file_clara_v1_workspace_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -442,7 +582,7 @@ func (x *PutDeviceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PutDeviceResponse.ProtoReflect.Descriptor instead.
 func (*PutDeviceResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{7}
+	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{10}
 }
 
 type GetSpeechRequest struct {
@@ -453,7 +593,7 @@ type GetSpeechRequest struct {
 
 func (x *GetSpeechRequest) Reset() {
 	*x = GetSpeechRequest{}
-	mi := &file_clara_v1_workspace_proto_msgTypes[8]
+	mi := &file_clara_v1_workspace_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -465,7 +605,7 @@ func (x *GetSpeechRequest) String() string {
 func (*GetSpeechRequest) ProtoMessage() {}
 
 func (x *GetSpeechRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_workspace_proto_msgTypes[8]
+	mi := &file_clara_v1_workspace_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -478,7 +618,7 @@ func (x *GetSpeechRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSpeechRequest.ProtoReflect.Descriptor instead.
 func (*GetSpeechRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{8}
+	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{11}
 }
 
 type GetSpeechResponse struct {
@@ -491,7 +631,7 @@ type GetSpeechResponse struct {
 
 func (x *GetSpeechResponse) Reset() {
 	*x = GetSpeechResponse{}
-	mi := &file_clara_v1_workspace_proto_msgTypes[9]
+	mi := &file_clara_v1_workspace_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -503,7 +643,7 @@ func (x *GetSpeechResponse) String() string {
 func (*GetSpeechResponse) ProtoMessage() {}
 
 func (x *GetSpeechResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_workspace_proto_msgTypes[9]
+	mi := &file_clara_v1_workspace_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -516,7 +656,7 @@ func (x *GetSpeechResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSpeechResponse.ProtoReflect.Descriptor instead.
 func (*GetSpeechResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{9}
+	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *GetSpeechResponse) GetVoices() []string {
@@ -542,7 +682,7 @@ type SetSpeechRequest struct {
 
 func (x *SetSpeechRequest) Reset() {
 	*x = SetSpeechRequest{}
-	mi := &file_clara_v1_workspace_proto_msgTypes[10]
+	mi := &file_clara_v1_workspace_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -554,7 +694,7 @@ func (x *SetSpeechRequest) String() string {
 func (*SetSpeechRequest) ProtoMessage() {}
 
 func (x *SetSpeechRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_workspace_proto_msgTypes[10]
+	mi := &file_clara_v1_workspace_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -567,7 +707,7 @@ func (x *SetSpeechRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetSpeechRequest.ProtoReflect.Descriptor instead.
 func (*SetSpeechRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{10}
+	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *SetSpeechRequest) GetVoice() string {
@@ -585,7 +725,7 @@ type SetSpeechResponse struct {
 
 func (x *SetSpeechResponse) Reset() {
 	*x = SetSpeechResponse{}
-	mi := &file_clara_v1_workspace_proto_msgTypes[11]
+	mi := &file_clara_v1_workspace_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -597,7 +737,7 @@ func (x *SetSpeechResponse) String() string {
 func (*SetSpeechResponse) ProtoMessage() {}
 
 func (x *SetSpeechResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_workspace_proto_msgTypes[11]
+	mi := &file_clara_v1_workspace_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -610,7 +750,7 @@ func (x *SetSpeechResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetSpeechResponse.ProtoReflect.Descriptor instead.
 func (*SetSpeechResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{11}
+	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{14}
 }
 
 type SynthesizeSpeechRequest struct {
@@ -622,7 +762,7 @@ type SynthesizeSpeechRequest struct {
 
 func (x *SynthesizeSpeechRequest) Reset() {
 	*x = SynthesizeSpeechRequest{}
-	mi := &file_clara_v1_workspace_proto_msgTypes[12]
+	mi := &file_clara_v1_workspace_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -634,7 +774,7 @@ func (x *SynthesizeSpeechRequest) String() string {
 func (*SynthesizeSpeechRequest) ProtoMessage() {}
 
 func (x *SynthesizeSpeechRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_workspace_proto_msgTypes[12]
+	mi := &file_clara_v1_workspace_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -647,7 +787,7 @@ func (x *SynthesizeSpeechRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SynthesizeSpeechRequest.ProtoReflect.Descriptor instead.
 func (*SynthesizeSpeechRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{12}
+	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *SynthesizeSpeechRequest) GetText() string {
@@ -666,7 +806,7 @@ type SynthesizeSpeechResponse struct {
 
 func (x *SynthesizeSpeechResponse) Reset() {
 	*x = SynthesizeSpeechResponse{}
-	mi := &file_clara_v1_workspace_proto_msgTypes[13]
+	mi := &file_clara_v1_workspace_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -678,7 +818,7 @@ func (x *SynthesizeSpeechResponse) String() string {
 func (*SynthesizeSpeechResponse) ProtoMessage() {}
 
 func (x *SynthesizeSpeechResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_workspace_proto_msgTypes[13]
+	mi := &file_clara_v1_workspace_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -691,7 +831,7 @@ func (x *SynthesizeSpeechResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SynthesizeSpeechResponse.ProtoReflect.Descriptor instead.
 func (*SynthesizeSpeechResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{13}
+	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *SynthesizeSpeechResponse) GetPath() string {
@@ -710,7 +850,7 @@ type CreateDownloadRequest struct {
 
 func (x *CreateDownloadRequest) Reset() {
 	*x = CreateDownloadRequest{}
-	mi := &file_clara_v1_workspace_proto_msgTypes[14]
+	mi := &file_clara_v1_workspace_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -722,7 +862,7 @@ func (x *CreateDownloadRequest) String() string {
 func (*CreateDownloadRequest) ProtoMessage() {}
 
 func (x *CreateDownloadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_workspace_proto_msgTypes[14]
+	mi := &file_clara_v1_workspace_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -735,7 +875,7 @@ func (x *CreateDownloadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateDownloadRequest.ProtoReflect.Descriptor instead.
 func (*CreateDownloadRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{14}
+	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *CreateDownloadRequest) GetPath() string {
@@ -755,7 +895,7 @@ type CreateDownloadResponse struct {
 
 func (x *CreateDownloadResponse) Reset() {
 	*x = CreateDownloadResponse{}
-	mi := &file_clara_v1_workspace_proto_msgTypes[15]
+	mi := &file_clara_v1_workspace_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -767,7 +907,7 @@ func (x *CreateDownloadResponse) String() string {
 func (*CreateDownloadResponse) ProtoMessage() {}
 
 func (x *CreateDownloadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_workspace_proto_msgTypes[15]
+	mi := &file_clara_v1_workspace_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -780,7 +920,7 @@ func (x *CreateDownloadResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateDownloadResponse.ProtoReflect.Descriptor instead.
 func (*CreateDownloadResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{15}
+	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *CreateDownloadResponse) GetUrl() string {
@@ -806,7 +946,7 @@ type MakeDirectoryRequest struct {
 
 func (x *MakeDirectoryRequest) Reset() {
 	*x = MakeDirectoryRequest{}
-	mi := &file_clara_v1_workspace_proto_msgTypes[16]
+	mi := &file_clara_v1_workspace_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -818,7 +958,7 @@ func (x *MakeDirectoryRequest) String() string {
 func (*MakeDirectoryRequest) ProtoMessage() {}
 
 func (x *MakeDirectoryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_workspace_proto_msgTypes[16]
+	mi := &file_clara_v1_workspace_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -831,7 +971,7 @@ func (x *MakeDirectoryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MakeDirectoryRequest.ProtoReflect.Descriptor instead.
 func (*MakeDirectoryRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{16}
+	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *MakeDirectoryRequest) GetPath() string {
@@ -849,7 +989,7 @@ type MakeDirectoryResponse struct {
 
 func (x *MakeDirectoryResponse) Reset() {
 	*x = MakeDirectoryResponse{}
-	mi := &file_clara_v1_workspace_proto_msgTypes[17]
+	mi := &file_clara_v1_workspace_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -861,7 +1001,7 @@ func (x *MakeDirectoryResponse) String() string {
 func (*MakeDirectoryResponse) ProtoMessage() {}
 
 func (x *MakeDirectoryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_workspace_proto_msgTypes[17]
+	mi := &file_clara_v1_workspace_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -874,7 +1014,7 @@ func (x *MakeDirectoryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MakeDirectoryResponse.ProtoReflect.Descriptor instead.
 func (*MakeDirectoryResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{17}
+	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{20}
 }
 
 type MoveFileRequest struct {
@@ -887,7 +1027,7 @@ type MoveFileRequest struct {
 
 func (x *MoveFileRequest) Reset() {
 	*x = MoveFileRequest{}
-	mi := &file_clara_v1_workspace_proto_msgTypes[18]
+	mi := &file_clara_v1_workspace_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -899,7 +1039,7 @@ func (x *MoveFileRequest) String() string {
 func (*MoveFileRequest) ProtoMessage() {}
 
 func (x *MoveFileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_workspace_proto_msgTypes[18]
+	mi := &file_clara_v1_workspace_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -912,7 +1052,7 @@ func (x *MoveFileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MoveFileRequest.ProtoReflect.Descriptor instead.
 func (*MoveFileRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{18}
+	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *MoveFileRequest) GetFrom() string {
@@ -937,7 +1077,7 @@ type MoveFileResponse struct {
 
 func (x *MoveFileResponse) Reset() {
 	*x = MoveFileResponse{}
-	mi := &file_clara_v1_workspace_proto_msgTypes[19]
+	mi := &file_clara_v1_workspace_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -949,7 +1089,7 @@ func (x *MoveFileResponse) String() string {
 func (*MoveFileResponse) ProtoMessage() {}
 
 func (x *MoveFileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_workspace_proto_msgTypes[19]
+	mi := &file_clara_v1_workspace_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -962,7 +1102,7 @@ func (x *MoveFileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MoveFileResponse.ProtoReflect.Descriptor instead.
 func (*MoveFileResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{19}
+	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{22}
 }
 
 type CopyFileRequest struct {
@@ -975,7 +1115,7 @@ type CopyFileRequest struct {
 
 func (x *CopyFileRequest) Reset() {
 	*x = CopyFileRequest{}
-	mi := &file_clara_v1_workspace_proto_msgTypes[20]
+	mi := &file_clara_v1_workspace_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -987,7 +1127,7 @@ func (x *CopyFileRequest) String() string {
 func (*CopyFileRequest) ProtoMessage() {}
 
 func (x *CopyFileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_workspace_proto_msgTypes[20]
+	mi := &file_clara_v1_workspace_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1000,7 +1140,7 @@ func (x *CopyFileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CopyFileRequest.ProtoReflect.Descriptor instead.
 func (*CopyFileRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{20}
+	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *CopyFileRequest) GetFrom() string {
@@ -1025,7 +1165,7 @@ type CopyFileResponse struct {
 
 func (x *CopyFileResponse) Reset() {
 	*x = CopyFileResponse{}
-	mi := &file_clara_v1_workspace_proto_msgTypes[21]
+	mi := &file_clara_v1_workspace_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1037,7 +1177,7 @@ func (x *CopyFileResponse) String() string {
 func (*CopyFileResponse) ProtoMessage() {}
 
 func (x *CopyFileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_workspace_proto_msgTypes[21]
+	mi := &file_clara_v1_workspace_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1050,7 +1190,7 @@ func (x *CopyFileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CopyFileResponse.ProtoReflect.Descriptor instead.
 func (*CopyFileResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{21}
+	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{24}
 }
 
 type DeleteFileRequest struct {
@@ -1063,7 +1203,7 @@ type DeleteFileRequest struct {
 
 func (x *DeleteFileRequest) Reset() {
 	*x = DeleteFileRequest{}
-	mi := &file_clara_v1_workspace_proto_msgTypes[22]
+	mi := &file_clara_v1_workspace_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1075,7 +1215,7 @@ func (x *DeleteFileRequest) String() string {
 func (*DeleteFileRequest) ProtoMessage() {}
 
 func (x *DeleteFileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_workspace_proto_msgTypes[22]
+	mi := &file_clara_v1_workspace_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1088,7 +1228,7 @@ func (x *DeleteFileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteFileRequest.ProtoReflect.Descriptor instead.
 func (*DeleteFileRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{22}
+	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *DeleteFileRequest) GetPath() string {
@@ -1113,7 +1253,7 @@ type DeleteFileResponse struct {
 
 func (x *DeleteFileResponse) Reset() {
 	*x = DeleteFileResponse{}
-	mi := &file_clara_v1_workspace_proto_msgTypes[23]
+	mi := &file_clara_v1_workspace_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1125,7 +1265,7 @@ func (x *DeleteFileResponse) String() string {
 func (*DeleteFileResponse) ProtoMessage() {}
 
 func (x *DeleteFileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_workspace_proto_msgTypes[23]
+	mi := &file_clara_v1_workspace_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1138,7 +1278,7 @@ func (x *DeleteFileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteFileResponse.ProtoReflect.Descriptor instead.
 func (*DeleteFileResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{23}
+	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{26}
 }
 
 type ProbeDeviceRequest struct {
@@ -1150,7 +1290,7 @@ type ProbeDeviceRequest struct {
 
 func (x *ProbeDeviceRequest) Reset() {
 	*x = ProbeDeviceRequest{}
-	mi := &file_clara_v1_workspace_proto_msgTypes[24]
+	mi := &file_clara_v1_workspace_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1162,7 +1302,7 @@ func (x *ProbeDeviceRequest) String() string {
 func (*ProbeDeviceRequest) ProtoMessage() {}
 
 func (x *ProbeDeviceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_workspace_proto_msgTypes[24]
+	mi := &file_clara_v1_workspace_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1175,7 +1315,7 @@ func (x *ProbeDeviceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProbeDeviceRequest.ProtoReflect.Descriptor instead.
 func (*ProbeDeviceRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{24}
+	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *ProbeDeviceRequest) GetAlias() string {
@@ -1194,7 +1334,7 @@ type ProbeDeviceResponse struct {
 
 func (x *ProbeDeviceResponse) Reset() {
 	*x = ProbeDeviceResponse{}
-	mi := &file_clara_v1_workspace_proto_msgTypes[25]
+	mi := &file_clara_v1_workspace_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1206,7 +1346,7 @@ func (x *ProbeDeviceResponse) String() string {
 func (*ProbeDeviceResponse) ProtoMessage() {}
 
 func (x *ProbeDeviceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_workspace_proto_msgTypes[25]
+	mi := &file_clara_v1_workspace_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1219,7 +1359,7 @@ func (x *ProbeDeviceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProbeDeviceResponse.ProtoReflect.Descriptor instead.
 func (*ProbeDeviceResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{25}
+	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ProbeDeviceResponse) GetConnected() bool {
@@ -1253,7 +1393,14 @@ const file_clara_v1_workspace_proto_rawDesc = "" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x12\n" +
 	"\x04term\x18\x02 \x01(\tR\x04term\"9\n" +
 	"\x11ListFilesResponse\x12$\n" +
-	"\x05files\x18\x01 \x03(\v2\x0e.clara.v1.FileR\x05files\"\x14\n" +
+	"\x05files\x18\x01 \x03(\v2\x0e.clara.v1.FileR\x05files\"Q\n" +
+	"\x05Skill\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
+	"\vdescription\x18\x02 \x01(\tR\vdescription\x12\x12\n" +
+	"\x04path\x18\x03 \x01(\tR\x04path\"\x13\n" +
+	"\x11ListSkillsRequest\"=\n" +
+	"\x12ListSkillsResponse\x12'\n" +
+	"\x06skills\x18\x01 \x03(\v2\x0f.clara.v1.SkillR\x06skills\"\x14\n" +
 	"\x12ListDevicesRequest\"`\n" +
 	"\x13ListDevicesResponse\x12*\n" +
 	"\adevices\x18\x01 \x03(\v2\x10.clara.v1.DeviceR\adevices\x12\x1d\n" +
@@ -1311,44 +1458,48 @@ func file_clara_v1_workspace_proto_rawDescGZIP() []byte {
 	return file_clara_v1_workspace_proto_rawDescData
 }
 
-var file_clara_v1_workspace_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
+var file_clara_v1_workspace_proto_msgTypes = make([]protoimpl.MessageInfo, 29)
 var file_clara_v1_workspace_proto_goTypes = []any{
 	(*File)(nil),                     // 0: clara.v1.File
 	(*Device)(nil),                   // 1: clara.v1.Device
 	(*ListFilesRequest)(nil),         // 2: clara.v1.ListFilesRequest
 	(*ListFilesResponse)(nil),        // 3: clara.v1.ListFilesResponse
-	(*ListDevicesRequest)(nil),       // 4: clara.v1.ListDevicesRequest
-	(*ListDevicesResponse)(nil),      // 5: clara.v1.ListDevicesResponse
-	(*PutDeviceRequest)(nil),         // 6: clara.v1.PutDeviceRequest
-	(*PutDeviceResponse)(nil),        // 7: clara.v1.PutDeviceResponse
-	(*GetSpeechRequest)(nil),         // 8: clara.v1.GetSpeechRequest
-	(*GetSpeechResponse)(nil),        // 9: clara.v1.GetSpeechResponse
-	(*SetSpeechRequest)(nil),         // 10: clara.v1.SetSpeechRequest
-	(*SetSpeechResponse)(nil),        // 11: clara.v1.SetSpeechResponse
-	(*SynthesizeSpeechRequest)(nil),  // 12: clara.v1.SynthesizeSpeechRequest
-	(*SynthesizeSpeechResponse)(nil), // 13: clara.v1.SynthesizeSpeechResponse
-	(*CreateDownloadRequest)(nil),    // 14: clara.v1.CreateDownloadRequest
-	(*CreateDownloadResponse)(nil),   // 15: clara.v1.CreateDownloadResponse
-	(*MakeDirectoryRequest)(nil),     // 16: clara.v1.MakeDirectoryRequest
-	(*MakeDirectoryResponse)(nil),    // 17: clara.v1.MakeDirectoryResponse
-	(*MoveFileRequest)(nil),          // 18: clara.v1.MoveFileRequest
-	(*MoveFileResponse)(nil),         // 19: clara.v1.MoveFileResponse
-	(*CopyFileRequest)(nil),          // 20: clara.v1.CopyFileRequest
-	(*CopyFileResponse)(nil),         // 21: clara.v1.CopyFileResponse
-	(*DeleteFileRequest)(nil),        // 22: clara.v1.DeleteFileRequest
-	(*DeleteFileResponse)(nil),       // 23: clara.v1.DeleteFileResponse
-	(*ProbeDeviceRequest)(nil),       // 24: clara.v1.ProbeDeviceRequest
-	(*ProbeDeviceResponse)(nil),      // 25: clara.v1.ProbeDeviceResponse
+	(*Skill)(nil),                    // 4: clara.v1.Skill
+	(*ListSkillsRequest)(nil),        // 5: clara.v1.ListSkillsRequest
+	(*ListSkillsResponse)(nil),       // 6: clara.v1.ListSkillsResponse
+	(*ListDevicesRequest)(nil),       // 7: clara.v1.ListDevicesRequest
+	(*ListDevicesResponse)(nil),      // 8: clara.v1.ListDevicesResponse
+	(*PutDeviceRequest)(nil),         // 9: clara.v1.PutDeviceRequest
+	(*PutDeviceResponse)(nil),        // 10: clara.v1.PutDeviceResponse
+	(*GetSpeechRequest)(nil),         // 11: clara.v1.GetSpeechRequest
+	(*GetSpeechResponse)(nil),        // 12: clara.v1.GetSpeechResponse
+	(*SetSpeechRequest)(nil),         // 13: clara.v1.SetSpeechRequest
+	(*SetSpeechResponse)(nil),        // 14: clara.v1.SetSpeechResponse
+	(*SynthesizeSpeechRequest)(nil),  // 15: clara.v1.SynthesizeSpeechRequest
+	(*SynthesizeSpeechResponse)(nil), // 16: clara.v1.SynthesizeSpeechResponse
+	(*CreateDownloadRequest)(nil),    // 17: clara.v1.CreateDownloadRequest
+	(*CreateDownloadResponse)(nil),   // 18: clara.v1.CreateDownloadResponse
+	(*MakeDirectoryRequest)(nil),     // 19: clara.v1.MakeDirectoryRequest
+	(*MakeDirectoryResponse)(nil),    // 20: clara.v1.MakeDirectoryResponse
+	(*MoveFileRequest)(nil),          // 21: clara.v1.MoveFileRequest
+	(*MoveFileResponse)(nil),         // 22: clara.v1.MoveFileResponse
+	(*CopyFileRequest)(nil),          // 23: clara.v1.CopyFileRequest
+	(*CopyFileResponse)(nil),         // 24: clara.v1.CopyFileResponse
+	(*DeleteFileRequest)(nil),        // 25: clara.v1.DeleteFileRequest
+	(*DeleteFileResponse)(nil),       // 26: clara.v1.DeleteFileResponse
+	(*ProbeDeviceRequest)(nil),       // 27: clara.v1.ProbeDeviceRequest
+	(*ProbeDeviceResponse)(nil),      // 28: clara.v1.ProbeDeviceResponse
 }
 var file_clara_v1_workspace_proto_depIdxs = []int32{
 	0, // 0: clara.v1.ListFilesResponse.files:type_name -> clara.v1.File
-	1, // 1: clara.v1.ListDevicesResponse.devices:type_name -> clara.v1.Device
-	1, // 2: clara.v1.PutDeviceRequest.device:type_name -> clara.v1.Device
-	3, // [3:3] is the sub-list for method output_type
-	3, // [3:3] is the sub-list for method input_type
-	3, // [3:3] is the sub-list for extension type_name
-	3, // [3:3] is the sub-list for extension extendee
-	0, // [0:3] is the sub-list for field type_name
+	4, // 1: clara.v1.ListSkillsResponse.skills:type_name -> clara.v1.Skill
+	1, // 2: clara.v1.ListDevicesResponse.devices:type_name -> clara.v1.Device
+	1, // 3: clara.v1.PutDeviceRequest.device:type_name -> clara.v1.Device
+	4, // [4:4] is the sub-list for method output_type
+	4, // [4:4] is the sub-list for method input_type
+	4, // [4:4] is the sub-list for extension type_name
+	4, // [4:4] is the sub-list for extension extendee
+	0, // [0:4] is the sub-list for field type_name
 }
 
 func init() { file_clara_v1_workspace_proto_init() }
@@ -1362,7 +1513,7 @@ func file_clara_v1_workspace_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_clara_v1_workspace_proto_rawDesc), len(file_clara_v1_workspace_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   26,
+			NumMessages:   29,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

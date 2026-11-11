@@ -1,4 +1,66 @@
+.main {
+  --chat-top-overlap: 22px;
+  --timeline-bottom-overlap: 26px;
+}
+.main:has(.chat-workspace:not([hidden]) .chat-layout:not(.clara-chat)) .topbar {
+  position: relative;
+  z-index: 4;
+  pointer-events: none;
+}
+.main:has(.chat-workspace:not([hidden]) .chat-layout:not(.clara-chat)) .topbar > :is(button, #chat-actions) { pointer-events: auto; }
+.main:has(.chat-workspace:not([hidden]) .chat-layout:not(.clara-chat)) .topbar::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 -16px;
+  background: linear-gradient(var(--base) calc(100% - var(--chat-top-overlap) - 16px), transparent);
+  pointer-events: none;
+  content: "";
+}
+.chat-workspace:has(.chat-layout:not(.clara-chat)):not([hidden]) {
+  margin-block-start: calc(0px - var(--chat-top-overlap));
+}
+.chat-layout { --timeline-top-overlap: var(--chat-top-overlap); }
+.chat-layout.clara-chat { --timeline-top-overlap: 84px; }
 .timeline-region { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.clara-chat .timeline-region { margin-block-start: calc(0px - var(--timeline-top-overlap)); }
+.timeline-region::before, .timeline-region::after {
+  position: absolute;
+  z-index: 1;
+  inset-inline: 0;
+  pointer-events: none;
+}
+.clara-chat .timeline-region::before {
+  inset-block-start: 0;
+  height: calc(var(--timeline-top-overlap) + 16px);
+  background: linear-gradient(var(--base), transparent);
+  content: "";
+}
+.timeline-region::after {
+  inset-block-end: 0;
+  height: calc(var(--timeline-bottom-overlap) + 16px);
+  background: linear-gradient(transparent, var(--base));
+  content: "";
+}
+.chat-layout .timeline {
+  scroll-padding-block: calc(var(--timeline-top-overlap) + 8px) calc(var(--timeline-bottom-overlap) + 8px);
+}
+.chat-layout .chat-content {
+  padding-block-start: calc(var(--timeline-top-overlap) + var(--history-leading-space, 16px));
+  padding-block-end: calc(var(--timeline-bottom-overlap) + var(--history-trailing-space, 14px));
+}
+.timeline[data-follow-motion] .chat-content { transition: padding-block-start 180ms ease-out; }
+.chat-layout .chat-input {
+  position: relative;
+  z-index: 3;
+  margin-block-start: calc(0px - var(--timeline-bottom-overlap));
+}
+.chat-layout .chat-input .composer {
+  background: linear-gradient(color-mix(in srgb, var(--panel) 83%, transparent), var(--panel));
+}
+.clara-chat .clara-identity { z-index: 2; }
+@media (max-width: 760px) {
+  .chat-layout.clara-chat { --timeline-top-overlap: 72px; }
+}
 .composer[hidden] { display: none; }
 
 .ordinary-message.message { flex-direction: column; gap: 4px; align-items: stretch; margin-bottom: 18px; }
@@ -19,7 +81,7 @@
 .message-menu { position: absolute; z-index: 3; left: 0; bottom: 30px; min-width: 150px; padding: 4px; border: 1px solid var(--edge); border-radius: 12px; background: var(--raised); box-shadow: 0 6px 24px #0004; }
 .mine .message-menu { left: auto; right: 0; }
 .message-menu .nav-row { white-space: nowrap; }
-.icon.jump-latest { position: absolute; z-index: 2; left: 50%; bottom: 8px; transform: translateX(-50%); width: 34px; height: 34px; border: 1px solid var(--edge); border-radius: 50%; color: var(--foreground); background: var(--panel); box-shadow: 0 2px 12px #0004; }
+.icon.jump-latest { position: absolute; z-index: 2; left: 50%; bottom: calc(var(--timeline-bottom-overlap) + 8px); transform: translateX(-50%); width: 34px; height: 34px; border: 1px solid var(--edge); border-radius: 50%; color: var(--foreground); background: var(--panel); box-shadow: 0 2px 12px #0004; }
 
 .agent-turn { min-width: 0; margin-bottom: 12px; overflow-wrap: anywhere; }
 .turn-time { display: flex; align-items: center; min-height: 28px; padding: 0 0 4px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
@@ -27,14 +89,40 @@
 .turn-time button:hover, .tool-group summary:hover, button.tool-row:hover { color: var(--foreground); }
 .turn-process:not(:empty) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin: 11px 0; }
 .turn-progress { line-height: 1.6; }
+.thinking-status { width: fit-content; margin: 10px 0 4px; color: var(--muted); font-size: 14px; }
+.reasoning-summary .thinking-status { margin: 0; font-size: inherit; }
+[data-reduced-motion="false"] .thinking-status {
+  background: linear-gradient(105deg, var(--muted) 35%, var(--foreground) 50%, var(--muted) 65%) 120% center / 300% 100%;
+  background-clip: text;
+  color: transparent;
+  animation: thinking-wave 1.9s linear infinite;
+}
+@keyframes thinking-wave { to { background-position: -20% center; } }
+.reasoning-summary .tool-rows { padding: 4px 8px 4px 21px; }
 .turn-progress p + p, .proposal-full p + p { margin-top: 8px; }
 .turn-progress pre, .proposal-card pre, .proposal-full pre { max-width: 100%; overflow: auto; background: var(--base); padding: 8px; border-radius: 8px; }
 .turn-activity, .tool-group, .tool-row { color: var(--muted); font-size: 13px; }
 .tool-group summary { cursor: pointer; list-style: none; }
 .tool-group summary::-webkit-details-marker { display: none; }
 .turn-activity svg, .tool-group svg, .turn-time svg { flex: none; width: 14px; height: 14px; }
-.disclosure-chevron { opacity: .65; }
+.disclosure-chevron { opacity: .65; transition: transform 180ms ease; }
 [aria-expanded="true"] > .disclosure-chevron, details[open] > summary > .disclosure-chevron { transform: rotate(90deg); }
+.timeline-fold, .tool-group::details-content {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 180ms ease, opacity 150ms ease;
+}
+.tool-group::details-content {
+  transition: grid-template-rows 180ms ease, opacity 150ms ease, content-visibility 180ms allow-discrete;
+}
+[data-reduced-motion="true"] .tool-group::details-content { transition: none; }
+.timeline-fold[data-open="true"], .tool-group[open]::details-content { grid-template-rows: 1fr; opacity: 1; }
+.timeline-fold-clip { display: flow-root; min-width: 0; min-height: 0; overflow: clip; }
+.reply-reveal { animation: reveal-reply-text 150ms ease-out; }
+@keyframes reveal-reply-text { from { opacity: .35; } }
+.clara-chat [data-live-message] .message-content { animation: reveal-clara-message 190ms ease-out; }
+@keyframes reveal-clara-message { from { opacity: .35; translate: 0 3px; } }
 .tool-rows { max-height: 230px; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; padding-inline-end: 4px; }
 .tool-row { width: 100%; }
 .tool-row span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

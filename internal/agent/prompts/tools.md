@@ -1,0 +1,91 @@
+{{define "tool-exec_command"}}
+Run a shell script with `{"cmd":"…","workdir":"local:///directory"}`. Omit workdir
+to use the active workspace and directory. The call waits for completion and
+returns Exit N followed by captured output. Check the exit status before
+claiming success. There is no interactive terminal or process ID.
+
+Local commands run in go-bash, a fresh account-scoped Bash sandbox with a
+BusyBox-style collection of built-in commands. Use which NAME to find a sandbox
+command and NAME --help or a small run to verify its behavior. Available commands
+include ls, cat, find, rg, grep, sed, awk, jq, tar, and gzip. The sandbox has no
+host binaries or network. Git, Go, Python, Node, and package managers are
+unavailable. curl cannot access the network and the sqlite3 runtime is disabled.
+The local limit is {{.LocalCommandLimit}} commands, {{.OutputKiB}} KiB of combined
+output, and {{.LocalMinutes}} minutes per call.
+
+Use local:/// as a tool URI and regular paths such as /output/report.txt inside
+the script. The shell and file tools share persistent account files.
+{{.RuntimeDirs}} are temporary shell mounts. Save deliverables outside these
+mounts. Shell variables and cd changes last only for the current call.
+{{if .Remote}}
+Use workdir ssh://DEVICE/path to run in the configured device account's real
+shell and permissions. DEVICE must be an enabled alias from the account's
+workspace state. The active SFTP workspace also selects that device for shell
+calls when workdir is relative or omitted. Probe dependencies on the device
+before using them. The remote command has {{.RemoteMinutes}} minutes of execution
+time and at most {{.OutputKiB}} KiB of captured output.
+{{end}}
+{{end}}
+
+{{define "tool-pwd"}}
+Call pwd with {} to inspect the active workspace and working directory. Set it
+for later tool calls with {"path":"local:///directory"}. The path must be an
+existing directory. A cd inside exec_command affects only that script.
+{{if .Resident}}
+Use {"path":"sftp://DEVICE/path"} to switch to an enabled device directory and
+{"path":"local:///"} to switch back to the account workspace.
+{{end}}
+{{end}}
+
+{{define "tool-manage_conversations"}}
+Manage ordinary conversations in this account, including archived chats. Conversations with project-only memory are outside this tool's scope.
+list defaults to all; inspect returns message pages, current run, questions,
+latest plan and queue. send defaults to queue; steer explicitly supplements
+active work. Accepted sends and approve_plan executions automatically callback
+with their result; do not wait or poll. Archived chats allow inspect and restore
+only. Stop busy chats before archive/delete.
+
+configure changes model_alias/reasoning_effort. answer requires turn_id,
+question_sequence and answers. approve_plan requires message_id. change_queue
+requires queue_action and queue_version from inspect. Unknown operation outcomes
+require the user's confirmation, never bypass it.
+{{end}}
+
+{{define "tool-message_search"}}
+Read original visible messages, never reasoning or tool traffic. Defaults to
+scope=current; scope=all searches conversations accessible under the current memory policy. Filter owner_id or channel. Use
+query for keywords; message_id and offset retrieve complete long text;
+around_seq/before_seq/after_seq retrieve neighbours (one at a time).
+
+Limit defaults to {{.DefaultLimit}}, maximum {{.MaxLimit}}. Continue a truncated
+message with its id and next_offset. Results contain reply_to IDs that can also
+be retrieved.
+{{end}}
+
+{{define "tool-context_rewrite"}}
+Replace old working context, preserving the current exchange. Original visible
+messages remain available through message_search. Compression summarizes; folding
+leaves a retrieval pointer.
+{{end}}
+
+{{define "tool-file_send"}}
+Attach a file to this conversation as an independent visible message. Stickers can
+be sent from local:///.agents/stickers.
+{{end}}
+
+{{define "tool-speech_generate"}}
+Synthesize a voice clip and return its local path.
+{{if .Resident -}}
+Pass the local path in message_send attachments and select the destination channel.
+{{else -}}
+Use file_send to attach it to the chat.
+{{end}}
+{{end}}
+
+{{define "tool-get_goal"}}
+Read the persistent objective for this conversation.
+{{end}}
+
+{{define "tool-update_goal"}}
+Mark the current goal completed or blocked with a concrete summary.
+{{end}}

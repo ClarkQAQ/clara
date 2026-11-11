@@ -110,7 +110,7 @@ func TestApprovePlanTransaction(t *testing.T) {
 	var mode, count int
 	var saved ModelSelection
 	if err := s.DB.QueryRowContext(ctx, `SELECT t.plan_mode,(SELECT count(*) FROM messages WHERE reply_to=?),t.model_alias,t.reasoning_effort
-	FROM turns t WHERE t.id=?`, latest, turn).Scan(&mode, &count, &saved.Alias, &saved.Effort); err != nil || mode != 0 || count != 1 || saved != *selection {
+	FROM runs t WHERE t.id=?`, latest, turn).Scan(&mode, &count, &saved.Alias, &saved.Effort); err != nil || mode != 0 || count != 1 || saved != *selection {
 		t.Fatalf("approved turn: mode=%d messages=%d selection=%+v err=%v", mode, count, saved, err)
 	}
 	j := job{turn: turn, account: "one", conversation: chat.ID, kind: "ordinary"}
@@ -153,7 +153,7 @@ func TestBranchAtReplyWithAndWithoutCheckpoint(t *testing.T) {
 	}
 	for _, fallback := range []bool{false, true} {
 		if fallback {
-			if _, err := s.DB.ExecContext(ctx, "UPDATE turns SET checkpoint=NULL WHERE id=?", first); err != nil {
+			if _, err := s.DB.ExecContext(ctx, "UPDATE runs SET checkpoint=NULL WHERE id=?", first); err != nil {
 				t.Fatal(err)
 			}
 		}

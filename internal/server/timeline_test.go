@@ -44,7 +44,7 @@ func TestTimelineScopesProcessToMessagePage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := agents.DB.ExecContext(ctx, `INSERT INTO turns(id,conversation_id,state,started_at,finished_at,plan_mode)
+	if _, err := agents.DB.ExecContext(ctx, `INSERT INTO runs(id,conversation_id,state,started_at,finished_at,plan_mode)
 	VALUES('legacy',?,'completed',10,40,NULL),('current',?,'running',100,0,1)`, chat.ID, chat.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -62,7 +62,8 @@ func TestTimelineScopesProcessToMessagePage(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := agents.DB.ExecContext(ctx, `INSERT INTO events(conversation_id,turn_id,kind,body,created_at)
-	VALUES(?,'legacy','state','running',20),(?,'legacy','tool','legacy_tool',30),(?,'current','state','running',110)`, chat.ID, chat.ID, chat.ID); err != nil {
+	VALUES(?,'legacy','state','running',20),(?,'legacy','tool','legacy_tool',30),
+	(?,'legacy','reasoning.summary','历史摘要',35),(?,'current','state','running',110)`, chat.ID, chat.ID, chat.ID, chat.ID); err != nil {
 		t.Fatal(err)
 	}
 	call, err := agents.DB.ExecContext(ctx, `INSERT INTO events(conversation_id,turn_id,kind,body,created_at)
@@ -78,6 +79,10 @@ func TestTimelineScopesProcessToMessagePage(t *testing.T) {
 	VALUES(?,'current','tool.result',json_object('call',?,'detail','完整工具结果','status','completed'),130)`, chat.ID, sequence); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := agents.DB.ExecContext(ctx, `INSERT INTO events(conversation_id,turn_id,kind,body,created_at)
+ VALUES(?,'current','reasoning.text','当前思考',140)`, chat.ID); err != nil {
+		t.Fatal(err)
+	}
 	getPage := func(before int64) *v1.GetTimelineResponse {
 		t.Helper()
 		req := connect.NewRequest(&v1.GetTimelineRequest{Id: chat.ID, Before: before})
@@ -89,7 +94,7 @@ func TestTimelineScopesProcessToMessagePage(t *testing.T) {
 		return res.Msg
 	}
 	latest := getPage(0)
-	if !latest.HasOlder || len(latest.Messages) != 500 || len(latest.Turns) != 1 || len(latest.Process) != 2 {
+	if !latest.HasOlder || len(latest.Messages) != 500 || len(latest.Turns) != 1 || len(latest.Process) != 3 {
 		t.Fatalf("unexpected recent page: messages=%d turns=%d events=%d", len(latest.Messages), len(latest.Turns), len(latest.Process))
 	}
 	if turn := latest.Turns[0]; turn.Mode != v1.TurnMode_TURN_MODE_PLAN || turn.StartedAt != 110 || turn.FinishedAt != 0 {
@@ -98,9 +103,13 @@ func TestTimelineScopesProcessToMessagePage(t *testing.T) {
 	if summary := latest.Process[0]; summary.Text != "" || summary.Tool.GetCallSequence() != sequence {
 		t.Fatalf("tool details leaked or summary absent: %v", summary)
 	}
+	if event := latest.Process[2]; event.Kind != "reasoning.text" || event.Text != "当前思考" {
+		t.Fatalf("missing reasoning: %v", event)
+	}
 	old := getPage(latest.Messages[0].Sequence)
 	if old.HasOlder || len(old.Turns) != 1 || old.Turns[0].Mode != v1.TurnMode_TURN_MODE_UNSPECIFIED ||
-		old.Turns[0].StartedAt != 20 || old.Turns[0].FinishedAt != 40 || len(old.Process) != 1 || old.Process[0].Text != "legacy_tool" {
+		old.Turns[0].StartedAt != 20 || old.Turns[0].FinishedAt != 40 || len(old.Process) != 2 ||
+		old.Process[0].Text != "legacy_tool" || old.Process[1].Kind != "reasoning.summary" || old.Process[1].Text != "历史摘要" {
 		t.Fatalf("legacy page lost process data: %v", old)
 	}
 	details := func(token string) (*connect.Response[v1.GetToolCallDetailsResponse], error) {

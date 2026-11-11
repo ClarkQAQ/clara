@@ -91,8 +91,26 @@ func (s *Service) List(ctx context.Context, account string) ([]query.Device, err
 	return list, rows.Err()
 }
 
+// EnabledAliases exposes only the workspace names the account's Clara can use.
+func (s *Service) EnabledAliases(ctx context.Context, account string) ([]string, error) {
+	if s == nil || s.signer == nil {
+		return nil, nil
+	}
+	devices, err := s.List(ctx, account)
+	if err != nil {
+		return nil, err
+	}
+	var aliases []string
+	for _, device := range devices {
+		if device.Enabled != 0 {
+			aliases = append(aliases, device.Alias)
+		}
+	}
+	return aliases, nil
+}
+
 func (s *Service) target(ctx context.Context, account, alias string) (query.Device, ssh.HostKeyCallback, error) {
-	if s.signer == nil {
+	if s == nil || s.signer == nil {
 		return query.Device{}, nil, fmt.Errorf("deployment SSH key is unavailable")
 	}
 	value, err := s.DB.Q.Device(ctx, query.DeviceParams{AccountID: account, Alias: alias})

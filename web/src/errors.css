@@ -1,0 +1,34 @@
+.global-errors {
+  position: fixed;
+  inset: auto max(14px, env(safe-area-inset-right)) max(17px, env(safe-area-inset-bottom)) auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  width: min(400px, calc(100vw - 28px));
+  max-height: calc(100dvh - 34px);
+  overflow-y: auto;
+  background: transparent;
+  color: var(--foreground);
+}
+.global-errors:popover-open {
+  display: grid;
+  gap: 8px;
+}
+.global-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 9px 8px 14px;
+  border: 1px solid color-mix(in srgb, #dc5353 65%, var(--edge));
+  border-radius: 12px;
+  background: color-mix(in srgb, #dc5353 12%, var(--panel));
+  box-shadow: 0 4px 20px #0002;
+  overflow-wrap: anywhere;
+}
+.global-error > span {
+  min-width: 0;
+}
+.global-error > button {
+  flex-shrink: 0;
+}

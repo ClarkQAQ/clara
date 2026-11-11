@@ -1,6 +1,7 @@
 package relay
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"sort"
@@ -10,6 +11,12 @@ import (
 
 	"clara-cloud/internal/requestlog"
 )
+
+type omitRequestBodies struct{}
+
+func WithoutRequestBodyLogging(ctx context.Context) context.Context {
+	return context.WithValue(ctx, omitRequestBodies{}, true)
+}
 
 func (s *Service) BodyLimit() int {
 	if s.Config.RequestLogBodyLimitBytes > 0 {

@@ -22,11 +22,14 @@ import (
 	"time"
 
 	"clara-cloud/internal/agent"
+	"clara-cloud/internal/blob"
 	"clara-cloud/internal/channel/telegram"
 	"clara-cloud/internal/channel/wechat"
 	"clara-cloud/internal/channel/wecom"
 	"clara-cloud/internal/channel/wire"
 	"clara-cloud/internal/config"
+	"clara-cloud/internal/db"
+	"clara-cloud/internal/db/query"
 	"clara-cloud/internal/secret"
 	"clara-code/pkg/util/id"
 )
@@ -42,17 +45,24 @@ type qrAttempt struct {
 	expires             time.Time
 }
 
-type Service struct {
-	agents   *agent.Service
-	config   config.Env
-	key      *secret.Box
-	log      *slog.Logger
-	mu       sync.Mutex
-	attempts map[string]qrAttempt
+type InboundAgent interface {
+	Ensure(context.Context, string) (query.Conversation, error)
+	SendChannel(context.Context, string, string, string, string, string, string, []byte, []agent.MessageAttachment) (string, error)
 }
 
-func New(agents *agent.Service, cfg config.Env, log *slog.Logger) (*Service, error) {
-	service := &Service{agents: agents, config: cfg, log: log, attempts: make(map[string]qrAttempt)}
+type Service struct {
+	database     *db.Store
+	blobs        *blob.Store
+	inboundAgent InboundAgent
+	config       config.Env
+	key          *secret.Box
+	log          *slog.Logger
+	mu           sync.Mutex
+	attempts     map[string]qrAttempt
+}
+
+func New(database *db.Store, blobs *blob.Store, incoming InboundAgent, cfg config.Env, log *slog.Logger) (*Service, error) {
+	service := &Service{database: database.For(db.Conversations), blobs: blobs, inboundAgent: incoming, config: cfg, log: log, attempts: make(map[string]qrAttempt)}
 	var err error
 	service.key, err = secret.New(cfg.SecretsConfigKey)
 	return service, err
@@ -66,33 +76,31 @@ func (s *Service) open(binding string, value []byte) (string, error) {
 }
 
 func (s *Service) List(ctx context.Context, account string) ([]Binding, error) {
-	rows, err := s.agents.DB.QueryContext(ctx, "SELECT id,platform,peer,enabled FROM channel_bindings WHERE account_id=? ORDER BY platform,id", account)
+	rows, err := s.database.Q.ListChannelBindings(ctx, account)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	var output []Binding
-	for rows.Next() {
-		value := Binding{Account: account}
-		if err := rows.Scan(&value.ID, &value.Platform, &value.Peer, &value.Enabled); err != nil {
-			return nil, err
-		}
-		output = append(output, value)
+	for _, row := range rows {
+		output = append(output, Binding{ID: row.ID, Account: account, Platform: row.Platform, Peer: row.Peer, Enabled: row.Enabled != 0})
 	}
-	return output, rows.Err()
+	return output, nil
 }
 
 var telegramToken = regexp.MustCompile(`^[0-9]+:[a-zA-Z0-9_-]{20,}$`)
 
 func (s *Service) Put(ctx context.Context, account, key, platform, peer, credential string, enabled bool) (Binding, error) {
 	peer = strings.TrimSpace(peer)
+	var enabledFlag int64
+	if enabled {
+		enabledFlag = 1
+	}
 	if key != "" && credential == "" {
-		result, err := s.agents.DB.ExecContext(ctx, "UPDATE channel_bindings SET enabled=? WHERE account_id=? AND id=?", enabled, account, key)
+		n, err := s.database.Q.SetChannelBindingEnabled(ctx, query.SetChannelBindingEnabledParams{Enabled: enabledFlag, AccountID: account, ID: key})
 		if err != nil {
 			return Binding{}, err
 		}
-		n, err := result.RowsAffected()
-		if err == nil && n == 0 {
+		if n == 0 {
 			err = sql.ErrNoRows
 		}
 		return Binding{ID: key, Enabled: enabled}, err
@@ -126,34 +134,39 @@ func (s *Service) Put(ctx context.Context, account, key, platform, peer, credent
 	}
 	hash := sha256.Sum256([]byte(credential))
 	value := Binding{ID: key, Account: account, Platform: platform, Peer: peer, Enabled: enabled}
-	err = s.agents.DB.Transaction(ctx, func(tx *sql.Tx) error {
-		result, err := tx.ExecContext(ctx, `INSERT INTO channel_bindings(id,account_id,platform,peer,credential,credential_hash,enabled)
-		VALUES(?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET platform=excluded.platform,peer=excluded.peer,credential=excluded.credential,
-		credential_hash=excluded.credential_hash,enabled=excluded.enabled,cursor='' WHERE account_id=excluded.account_id`,
-			key, account, platform, peer, encrypted, hex.EncodeToString(hash[:]), enabled)
+	err = s.database.Transaction(ctx, func(tx *sql.Tx) error {
+		q := query.New(tx)
+		n, err := q.PutChannelBinding(ctx, query.PutChannelBindingParams{ID: key, AccountID: account, Platform: platform,
+			Peer: peer, Credential: encrypted, CredentialHash: hex.EncodeToString(hash[:]), Enabled: enabledFlag})
 		if err != nil {
 			return fmt.Errorf("%w: bot credentials are already in use or could not be saved", agent.ErrInvalid)
-		}
-		n, err := result.RowsAffected()
-		if err != nil {
-			return err
 		}
 		if n == 0 {
 			return sql.ErrNoRows
 		}
 		// Route changes invalidate previously accepted reply credentials.
-		if _, err := tx.ExecContext(ctx, "DELETE FROM channel_inputs WHERE binding_id=?", key); err != nil {
+		if err := q.CancelChannelMessages(ctx, query.CancelChannelMessagesParams{BindingID: key, AccountID: account}); err != nil {
 			return err
 		}
-		_, err = tx.ExecContext(ctx, "DELETE FROM channel_outbox WHERE binding_id=?", key)
-		return err
+		if err := q.ClearChannelInputs(ctx, key); err != nil {
+			return err
+		}
+		return q.CancelChannelOutbox(ctx, query.CancelChannelOutboxParams{BindingID: key, AccountID: account})
 	})
 	return value, err
 }
 
 func (s *Service) Delete(ctx context.Context, account, key string) error {
-	_, err := s.agents.DB.ExecContext(ctx, "DELETE FROM channel_bindings WHERE id=? AND account_id=?", key, account)
-	return err
+	return s.database.Transaction(ctx, func(tx *sql.Tx) error {
+		q := query.New(tx)
+		if err := q.CancelChannelMessages(ctx, query.CancelChannelMessagesParams{BindingID: key, AccountID: account}); err != nil {
+			return err
+		}
+		if err := q.CancelChannelOutbox(ctx, query.CancelChannelOutboxParams{BindingID: key, AccountID: account}); err != nil {
+			return err
+		}
+		return q.DeleteChannelBinding(ctx, query.DeleteChannelBindingParams{ID: key, AccountID: account})
+	})
 }
 
 func (s *Service) StartWeChat(ctx context.Context, account string) (string, string, error) {
@@ -255,14 +268,17 @@ func (s *Service) Run(ctx context.Context) {
 	if s.key == nil {
 		return
 	}
-	if err := s.agents.DB.Transaction(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO events(conversation_id,turn_id,kind,body,created_at)
-		SELECT t.conversation_id,o.turn_id,'channel.interrupted','外部渠道发送结果未知，请先核对渠道状态。',?
-		FROM channel_outbox o JOIN turns t ON t.id=o.turn_id WHERE o.state='sending'`, time.Now().UnixMilli()); err != nil {
+	if err := s.database.Transaction(ctx, func(tx *sql.Tx) error {
+		q := query.New(tx)
+		if err := q.InsertChannelRecoveryEvents(ctx, query.InsertChannelRecoveryEventsParams{
+			Body: "外部渠道发送结果未知，请先核对渠道状态。", CreatedAt: time.Now().UnixMilli(),
+		}); err != nil {
 			return err
 		}
-		_, err := tx.ExecContext(ctx, "UPDATE channel_outbox SET state='interrupted' WHERE state='sending'")
-		return err
+		if err := q.InterruptSendingChannelMessages(ctx); err != nil {
+			return err
+		}
+		return q.InterruptSendingChannelOutbox(ctx)
 	}); err != nil {
 		s.log.Error("channel recovery failed", "error_type", fmt.Sprintf("%T", err))
 		return
@@ -307,20 +323,16 @@ func (s *Service) Run(ctx context.Context) {
 }
 
 func (s *Service) enabled(ctx context.Context) (map[string]Binding, error) {
-	rows, err := s.agents.DB.QueryContext(ctx, "SELECT id,account_id,platform,peer,credential,cursor FROM channel_bindings WHERE enabled=1")
+	rows, err := s.database.Q.ListEnabledChannelBindings(ctx)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	values := make(map[string]Binding)
-	for rows.Next() {
-		var binding Binding
-		if err := rows.Scan(&binding.ID, &binding.Account, &binding.Platform, &binding.Peer, &binding.Credential, &binding.Cursor); err != nil {
-			return nil, err
-		}
-		values[binding.ID] = binding
+	values := make(map[string]Binding, len(rows))
+	for _, row := range rows {
+		values[row.ID] = Binding{ID: row.ID, Account: row.AccountID, Platform: row.Platform, Peer: row.Peer,
+			Credential: row.Credential, Cursor: row.Cursor}
 	}
-	return values, rows.Err()
+	return values, nil
 }
 
 func (s *Service) adapter(binding Binding) (wire.Adapter, error) {
@@ -373,7 +385,7 @@ func (s *Service) runBinding(ctx context.Context, binding Binding) {
 			return s.inbound(ctx, binding, message)
 		})
 		if err == nil && next != cursor {
-			_, err = s.agents.DB.ExecContext(ctx, "UPDATE channel_bindings SET cursor=? WHERE id=? AND enabled=1 AND credential=?", next, binding.ID, binding.Credential)
+			err = s.database.Q.UpdateChannelCursor(ctx, query.UpdateChannelCursorParams{Cursor: next, ID: binding.ID, Credential: binding.Credential})
 			if err == nil {
 				cursor = next
 			}
@@ -396,15 +408,14 @@ func (s *Service) inbound(ctx context.Context, binding Binding, message wire.Inb
 	if message.Peer != binding.Peer || message.ID == "" {
 		return nil
 	}
-	var enabled int
-	err := s.agents.DB.QueryRowContext(ctx, "SELECT 1 FROM channel_bindings WHERE id=? AND enabled=1 AND credential=?", binding.ID, binding.Credential).Scan(&enabled)
+	_, err := s.database.Q.AgentInboundBindingAuthorized(ctx, query.AgentInboundBindingAuthorizedParams{ID: binding.ID, AccountID: binding.Account, Credential: binding.Credential})
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-	clara, err := s.agents.Create(ctx, binding.Account, "", true)
+	clara, err := s.inboundAgent.Ensure(ctx, binding.Account)
 	if err != nil {
 		return err
 	}
@@ -419,11 +430,11 @@ func (s *Service) inbound(ctx context.Context, binding Binding, message wire.Inb
 		if name == "" || name == "." || name == ".." || name == "/" {
 			name = "file"
 		}
-		if int64(len(file.Body)) > s.agents.Blobs.MaxFileBytes() {
+		if int64(len(file.Body)) > s.blobs.MaxFileBytes() {
 			continue
 		}
 		location := fmt.Sprintf("/uploads/channels/%s/%d/%s", hex.EncodeToString(key[:]), index, name)
-		err := s.agents.Blobs.Write(ctx, binding.Account, location, file.Body, 0600, true, false)
+		err := s.blobs.Write(ctx, binding.Account, location, file.Body, 0600, true, false)
 		if err != nil && !errors.Is(err, fs.ErrExist) {
 			return err
 		}
@@ -432,7 +443,7 @@ func (s *Service) inbound(ctx context.Context, binding Binding, message wire.Inb
 	if strings.TrimSpace(message.Text) == "" && len(attachments) == 0 {
 		return nil
 	}
-	_, err = s.agents.SendChannel(ctx, binding.Account, clara.ID, message.Text, hex.EncodeToString(key[:]), binding.ID,
+	_, err = s.inboundAgent.SendChannel(ctx, binding.Account, clara.ID, message.Text, hex.EncodeToString(key[:]), binding.ID,
 		base64.RawStdEncoding.EncodeToString(reply), binding.Credential, attachments)
 	return err
 }
@@ -453,32 +464,33 @@ func (s *Service) outbox(ctx context.Context, binding Binding, adapter wire.Adap
 }
 
 func (s *Service) deliver(ctx context.Context, binding Binding, adapter wire.Adapter) error {
-	var turn, body, reply, conversation, rawFiles string
-	var progress int
-	err := s.agents.DB.Transaction(ctx, func(tx *sql.Tx) error {
-		err := tx.QueryRowContext(ctx, `SELECT o.turn_id,o.body,o.reply_key,t.conversation_id,o.files,o.progress FROM channel_outbox o
-		JOIN channel_bindings c ON c.id=o.binding_id JOIN turns t ON t.id=o.turn_id
-		WHERE o.binding_id=? AND c.enabled=1 AND c.credential=? AND o.state='pending' ORDER BY o.rowid LIMIT 1`,
-			binding.ID, binding.Credential).Scan(&turn, &body, &reply, &conversation, &rawFiles, &progress)
+	var delivery query.NextChannelDeliveryRow
+	err := s.database.Transaction(ctx, func(tx *sql.Tx) error {
+		q := query.New(tx)
+		var err error
+		delivery, err = q.NextChannelDelivery(ctx, query.NextChannelDeliveryParams{BindingID: binding.ID, Credential: binding.Credential})
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil
 		}
 		if err != nil {
 			return err
 		}
-		_, err = tx.ExecContext(ctx, "UPDATE channel_outbox SET state='sending' WHERE turn_id=?", turn)
-		return err
+		if err := q.SetChannelMessageDeliveryState(ctx, query.SetChannelMessageDeliveryStateParams{DeliveryState: "sending", ID: delivery.MessageID}); err != nil {
+			return err
+		}
+		return q.SetChannelOutboxState(ctx, query.SetChannelOutboxStateParams{State: "sending", ID: delivery.ID})
 	})
-	if err != nil || turn == "" {
+	if err != nil || delivery.TurnID == "" {
 		return err
 	}
+	reply := delivery.ReplyKey
 	raw, err := base64.RawStdEncoding.DecodeString(reply)
-	if err == nil {
+	if err == nil && reply != "" {
 		reply, err = s.open(binding.ID, raw)
 	}
 	if err == nil {
 		send, cancel := context.WithTimeout(ctx, 30*time.Second)
-		err = s.sendOutput(send, binding, adapter, turn, reply, body, rawFiles, progress)
+		err = s.sendOutput(send, binding, adapter, delivery.ID, reply, delivery.Body, delivery.Files, int(delivery.Progress))
 		cancel()
 	}
 	status := "delivered"
@@ -489,11 +501,21 @@ func (s *Service) deliver(ctx context.Context, binding Binding, adapter wire.Ada
 	}
 	persist, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
-	if _, saveErr := s.agents.DB.ExecContext(persist, "UPDATE channel_outbox SET state=? WHERE turn_id=?", status, turn); saveErr != nil {
+	if saveErr := s.database.Transaction(persist, func(tx *sql.Tx) error {
+		q := query.New(tx)
+		if err := q.SetChannelOutboxState(persist, query.SetChannelOutboxStateParams{State: status, ID: delivery.ID}); err != nil {
+			return err
+		}
+		if err := q.SetChannelMessageDeliveryState(persist, query.SetChannelMessageDeliveryStateParams{DeliveryState: status, ID: delivery.MessageID}); err != nil {
+			return err
+		}
+		return q.InsertAgentEvent(persist, query.InsertAgentEventParams{ConversationID: delivery.ConversationID, TurnID: delivery.TurnID,
+			Kind: "message", Body: delivery.MessageID, CreatedAt: time.Now().UnixMilli()})
+	}); saveErr != nil {
 		return errors.Join(err, saveErr)
 	}
 	if status == "interrupted" {
-		_ = s.agents.Emit(persist, conversation, turn, "channel.interrupted", "外部渠道发送结果未知，请先核对渠道状态。")
+		_ = s.emit(persist, delivery.ConversationID, delivery.TurnID, "channel.interrupted", delivery.ID)
 	}
 	if status == "pending" {
 		return nil
@@ -501,24 +523,41 @@ func (s *Service) deliver(ctx context.Context, binding Binding, adapter wire.Ada
 	return err
 }
 
-func (s *Service) Retry(ctx context.Context, account, conversation, turn string) error {
-	return s.agents.DB.Transaction(ctx, func(tx *sql.Tx) error {
-		result, err := tx.ExecContext(ctx, `UPDATE channel_outbox SET state='pending' WHERE turn_id=? AND state='interrupted'
-		AND EXISTS (SELECT 1 FROM channel_bindings c WHERE c.id=channel_outbox.binding_id AND c.account_id=? AND c.enabled=1)
-		AND EXISTS (SELECT 1 FROM turns WHERE id=? AND conversation_id=?)`, turn, account, turn, conversation)
+func (s *Service) Retry(ctx context.Context, account, conversation, turn string, message ...string) error {
+	target := ""
+	if len(message) > 0 {
+		target = message[0]
+	}
+	return s.database.Transaction(ctx, func(tx *sql.Tx) error {
+		q := query.New(tx)
+		value, err := q.Conversation(ctx, query.ConversationParams{AccountID: account, ID: conversation})
 		if err != nil {
 			return err
 		}
-		n, err := result.RowsAffected()
+		if value.Locked != 0 {
+			return agent.ErrLocked
+		}
+		n, err := q.RetryChannelOutbox(ctx, query.RetryChannelOutboxParams{TurnID: turn, MessageID: target, AccountID: account, ConversationID: conversation})
 		if err != nil {
 			return err
 		}
 		if n == 0 {
 			return sql.ErrNoRows
 		}
-		_, err = tx.ExecContext(ctx, "INSERT INTO events(conversation_id,turn_id,kind,body,created_at) VALUES(?,?,'channel.retry','',?)", conversation, turn, time.Now().UnixMilli())
-		return err
+		if err := q.MarkRetriedChannelMessagesPending(ctx, query.MarkRetriedChannelMessagesPendingParams{TurnID: turn, MessageID: target}); err != nil {
+			return err
+		}
+		if err := q.InsertAgentEvent(ctx, query.InsertAgentEventParams{ConversationID: conversation, TurnID: turn,
+			Kind: "message", Body: target, CreatedAt: time.Now().UnixMilli()}); err != nil {
+			return err
+		}
+		return q.InsertAgentEvent(ctx, query.InsertAgentEventParams{ConversationID: conversation, TurnID: turn,
+			Kind: "channel.retry", CreatedAt: time.Now().UnixMilli()})
 	})
+}
+
+func (s *Service) emit(ctx context.Context, owner, run, kind, body string) error {
+	return s.database.Q.InsertAgentEvent(ctx, query.InsertAgentEventParams{ConversationID: owner, TurnID: run, Kind: kind, Body: body, CreatedAt: time.Now().UnixMilli()})
 }
 
 func (s *Service) sendOutput(ctx context.Context, binding Binding, adapter wire.Adapter, turn, reply, body, raw string, progress int) error {
@@ -536,8 +575,7 @@ func (s *Service) sendOutput(ctx context.Context, binding Binding, adapter wire.
 	mark := func(position int) error {
 		persist, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
 		defer cancel()
-		_, err := s.agents.DB.ExecContext(persist, "UPDATE channel_outbox SET progress=? WHERE turn_id=? AND state='sending'", position, turn)
-		return err
+		return s.database.Q.UpdateChannelDeliveryProgress(persist, query.UpdateChannelDeliveryProgressParams{Progress: int64(position), ID: turn})
 	}
 	if progress == 0 {
 		if body != "" {
@@ -552,7 +590,7 @@ func (s *Service) sendOutput(ctx context.Context, binding Binding, adapter wire.
 	}
 	for index := progress - 1; index < len(files); index++ {
 		item := files[index]
-		bytes, err := s.agents.Blobs.Read(ctx, binding.Account, item.Path)
+		bytes, err := s.blobs.Read(ctx, binding.Account, item.Path)
 		if err != nil {
 			return err
 		}

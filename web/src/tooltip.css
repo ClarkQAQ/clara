@@ -1,0 +1,37 @@
+.control-tooltip {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 4px 10px;
+  max-width: min(320px, calc(100vw - 16px));
+  align-items: center;
+  gap: 6px;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+  background: var(--panel);
+  color: var(--foreground);
+  box-shadow: 0 4px 14px #0002;
+  font-size: 13px;
+  line-height: 1.4;
+  pointer-events: none;
+}
+
+.control-tooltip:popover-open {
+  display: flex;
+  animation: tooltip-in 120ms ease-out;
+}
+
+.control-tooltip kbd {
+  flex: none;
+  padding: 0 6px;
+  border-radius: 9px;
+  background: var(--control);
+  font: inherit;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+@keyframes tooltip-in {
+  from { opacity: 0; }
+}

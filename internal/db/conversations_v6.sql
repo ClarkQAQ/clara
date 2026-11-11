@@ -1,0 +1,3 @@
+ALTER TABLE messages ADD COLUMN channel_id TEXT NOT NULL DEFAULT 'web';
+ALTER TABLE messages ADD COLUMN channel_label TEXT NOT NULL DEFAULT 'Web';
+ALTER TABLE messages ADD COLUMN delivery_state TEXT NOT NULL DEFAULT '';

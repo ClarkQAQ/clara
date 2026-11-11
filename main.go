@@ -130,7 +130,7 @@ func serve(ctx context.Context, cfg config.Env) error {
 	agents.QuotaTokensPerMonth = cfg.QuotaTokensPerMonth
 	agents.QuotaConcurrentTurns = cfg.QuotaConcurrentTurns
 	agents.Speech = speech.New(cfg)
-	channels, err := channel.New(agents, cfg, logger)
+	channels, err := channel.New(database, objects, agents.Clara, cfg, logger)
 	if err != nil {
 		return err
 	}
@@ -150,6 +150,9 @@ func serve(ctx context.Context, cfg config.Env) error {
 	agents.SelectModel = relays.SelectModel
 	if !cfg.ModelDemo {
 		agents.ResolveModel = relays.AgentModel
+	}
+	if err := agents.PruneTemporaryConversations(ctx); err != nil {
+		return err
 	}
 	app := &server.Server{Relay: relays, OIDC: oidc, Channels: channels, Agents: agents, Auth: authentication, Blobs: objects, Devices: devices, Log: logger}
 	runCtx, cancel := context.WithCancel(ctx)
@@ -180,6 +183,9 @@ func serve(ctx context.Context, cfg config.Env) error {
 			}
 			select {
 			case <-ticker.C:
+				if err := agents.PruneTemporaryConversations(runCtx); err != nil && runCtx.Err() == nil {
+					logger.Warn("temporary conversation cleanup failed")
+				}
 			case <-runCtx.Done():
 				return
 			}

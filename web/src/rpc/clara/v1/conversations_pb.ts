@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file clara/v1/conversations.proto.
  */
 export const file_clara_v1_conversations: GenFile = /*@__PURE__*/
-  fileDesc("ChxjbGFyYS92MS9jb252ZXJzYXRpb25zLnByb3RvEghjbGFyYS52MSLlAQoMQ29udmVyc2F0aW9uEgoKAmlkGAEgASgJEg0KBXRpdGxlGAIgASgJEg0KBWNsYXJhGAMgASgIEhAKCGFyY2hpdmVkGAQgASgIEhQKDGhpZGVfZGV0YWlscxgFIAEoCBISCgp1cGRhdGVkX2F0GAYgASgDEhEKCXBsYW5fbW9kZRgHIAEoCBIOCgZwaW5uZWQYCCABKAgSDQoFY29sb3IYCSABKAkSDgoGcGF1c2VkGAogASgIEhMKC21vZGVsX2FsaWFzGAsgASgJEhgKEHJlYXNvbmluZ19lZmZvcnQYDCABKAkiLAoORmlsZUF0dGFjaG1lbnQSDAoEcGF0aBgBIAEoCRIMCgRuYW1lGAIgASgJIukBCgtDaGF0TWVzc2FnZRIKCgJpZBgBIAEoCRIPCgd0dXJuX2lkGAIgASgJEgwKBHJvbGUYAyABKAkSDAoEdGV4dBgEIAEoCRIQCghyZXBseV90bxgFIAEoCRISCgpjcmVhdGVkX2F0GAYgASgDEhAKCHNlcXVlbmNlGAcgASgDEi0KC2F0dGFjaG1lbnRzGAggAygLMhguY2xhcmEudjEuRmlsZUF0dGFjaG1lbnQSEAoIZGlzbGlrZWQYCSABKAgSKAoIcHJvcG9zYWwYCiABKAsyFi5jbGFyYS52MS5Qcm9wb3NlZFBsYW4iPwoMUHJvcG9zZWRQbGFuEhAKCG1hcmtkb3duGAEgASgJEg4KBmJlZm9yZRgCIAEoCRINCgVhZnRlchgDIAEoCSKaAQoEVHVybhIKCgJpZBgBIAEoCRINCgVzdGF0ZRgCIAEoCRINCgVlcnJvchgDIAEoCRIdChVyZXF1aXJlc19jb25maXJtYXRpb24YBCABKAgSIAoEbW9kZRgFIAEoDjISLmNsYXJhLnYxLlR1cm5Nb2RlEhIKCnN0YXJ0ZWRfYXQYBiABKAMSEwoLZmluaXNoZWRfYXQYByABKAMiZAoMVG9vbEFjdGl2aXR5EhUKDWNhbGxfc2VxdWVuY2UYASABKAMSDAoEbmFtZRgCIAEoCRIQCghjYXRlZ29yeRgDIAEoCRINCgVsYWJlbBgEIAEoCRIOCgZzdGF0dXMYBSABKAkibAoFRXZlbnQSEAoIc2VxdWVuY2UYASABKAMSDwoHdHVybl9pZBgCIAEoCRIMCgRraW5kGAMgASgJEgwKBHRleHQYBCABKAkSJAoEdG9vbBgFIAEoCzIWLmNsYXJhLnYxLlRvb2xBY3Rpdml0eSJbCglTZWFyY2hIaXQSFwoPY29udmVyc2F0aW9uX2lkGAEgASgJEg0KBXRpdGxlGAIgASgJEiYKB21lc3NhZ2UYAyABKAsyFS5jbGFyYS52MS5DaGF0TWVzc2FnZSIaChhMaXN0Q29udmVyc2F0aW9uc1JlcXVlc3QiSgoZTGlzdENvbnZlcnNhdGlvbnNSZXNwb25zZRItCg1jb252ZXJzYXRpb25zGAEgAygLMhYuY2xhcmEudjEuQ29udmVyc2F0aW9uIjkKGUNyZWF0ZUNvbnZlcnNhdGlvblJlcXVlc3QSDQoFdGl0bGUYASABKAkSDQoFY2xhcmEYAiABKAgiSgoaQ3JlYXRlQ29udmVyc2F0aW9uUmVzcG9uc2USLAoMY29udmVyc2F0aW9uGAEgASgLMhYuY2xhcmEudjEuQ29udmVyc2F0aW9uIpUBChlVcGRhdGVDb252ZXJzYXRpb25SZXF1ZXN0EgoKAmlkGAEgASgJEhIKBXRpdGxlGAIgASgJSACIAQESFQoIYXJjaGl2ZWQYAyABKAhIAYgBARIZCgxoaWRlX2RldGFpbHMYBCABKAhIAogBAUIICgZfdGl0bGVCCwoJX2FyY2hpdmVkQg8KDV9oaWRlX2RldGFpbHMiSgoaVXBkYXRlQ29udmVyc2F0aW9uUmVzcG9uc2USLAoMY29udmVyc2F0aW9uGAEgASgLMhYuY2xhcmEudjEuQ29udmVyc2F0aW9uIicKGURlbGV0ZUNvbnZlcnNhdGlvblJlcXVlc3QSCgoCaWQYASABKAkiHAoaRGVsZXRlQ29udmVyc2F0aW9uUmVzcG9uc2UiPwoSR2V0VGltZWxpbmVSZXF1ZXN0EgoKAmlkGAEgASgJEg0KBWFmdGVyGAIgASgDEg4KBmJlZm9yZRgDIAEoAyK1AQoTR2V0VGltZWxpbmVSZXNwb25zZRInCghtZXNzYWdlcxgBIAMoCzIVLmNsYXJhLnYxLkNoYXRNZXNzYWdlEh0KBXR1cm5zGAIgAygLMg4uY2xhcmEudjEuVHVybhIOCgZjdXJzb3IYAyABKAMSIAoHcHJvY2VzcxgEIAMoCzIPLmNsYXJhLnYxLkV2ZW50EhEKCWhhc19vbGRlchgFIAEoCBIRCglwbGFuX21vZGUYBiABKAgiLwoOTW9kZWxTZWxlY3Rpb24SDQoFYWxpYXMYASABKAkSDgoGZWZmb3J0GAIgASgJIqEBChJTZW5kTWVzc2FnZVJlcXVlc3QSCgoCaWQYASABKAkSDAoEdGV4dBgCIAEoCRIQCghyZXBseV90bxgDIAEoCRISCgpyZXF1ZXN0X2lkGAQgASgJEhgKEGF0dGFjaG1lbnRfcGF0aHMYBSADKAkSMQoPbW9kZWxfc2VsZWN0aW9uGAYgASgLMhguY2xhcmEudjEuTW9kZWxTZWxlY3Rpb24iJgoTU2VuZE1lc3NhZ2VSZXNwb25zZRIPCgd0dXJuX2lkGAEgASgJIh0KD1N0b3BUdXJuUmVxdWVzdBIKCgJpZBgBIAEoCSISChBTdG9wVHVyblJlc3BvbnNlIjUKGFdhdGNoQ29udmVyc2F0aW9uUmVxdWVzdBIKCgJpZBgBIAEoCRINCgVhZnRlchgCIAEoAyI7ChlXYXRjaENvbnZlcnNhdGlvblJlc3BvbnNlEh4KBWV2ZW50GAEgASgLMg8uY2xhcmEudjEuRXZlbnQiJQoVU2VhcmNoTWVzc2FnZXNSZXF1ZXN0EgwKBHRlcm0YASABKAkiOwoWU2VhcmNoTWVzc2FnZXNSZXNwb25zZRIhCgRoaXRzGAEgAygLMhMuY2xhcmEudjEuU2VhcmNoSGl0Ir4BChVBbnN3ZXJRdWVzdGlvblJlcXVlc3QSCgoCaWQYASABKAkSDwoHdHVybl9pZBgCIAEoCRIZChFxdWVzdGlvbl9zZXF1ZW5jZRgDIAEoAxI9CgdhbnN3ZXJzGAQgAygLMiwuY2xhcmEudjEuQW5zd2VyUXVlc3Rpb25SZXF1ZXN0LkFuc3dlcnNFbnRyeRouCgxBbnN3ZXJzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASIYChZBbnN3ZXJRdWVzdGlvblJlc3BvbnNlIkoKGUJyYW5jaENvbnZlcnNhdGlvblJlcXVlc3QSCgoCaWQYASABKAkSDQoFdGl0bGUYAiABKAkSEgoKbWVzc2FnZV9pZBgDIAEoCSJKChpCcmFuY2hDb252ZXJzYXRpb25SZXNwb25zZRIsCgxjb252ZXJzYXRpb24YASABKAsyFi5jbGFyYS52MS5Db252ZXJzYXRpb24iKQobQ29tcHJlc3NDb252ZXJzYXRpb25SZXF1ZXN0EgoKAmlkGAEgASgJIh4KHENvbXByZXNzQ29udmVyc2F0aW9uUmVzcG9uc2UiMQoSU2V0UGxhbk1vZGVSZXF1ZXN0EgoKAmlkGAEgASgJEg8KB2VuYWJsZWQYAiABKAgiFQoTU2V0UGxhbk1vZGVSZXNwb25zZSJnChJBcHByb3ZlUGxhblJlcXVlc3QSCgoCaWQYASABKAkSEgoKbWVzc2FnZV9pZBgCIAEoCRIxCg9tb2RlbF9zZWxlY3Rpb24YAyABKAsyGC5jbGFyYS52MS5Nb2RlbFNlbGVjdGlvbiImChNBcHByb3ZlUGxhblJlc3BvbnNlEg8KB3R1cm5faWQYASABKAkiTQoZU2V0TWVzc2FnZUZlZWRiYWNrUmVxdWVzdBIKCgJpZBgBIAEoCRISCgptZXNzYWdlX2lkGAIgASgJEhAKCGRpc2xpa2VkGAMgASgIIhwKGlNldE1lc3NhZ2VGZWVkYmFja1Jlc3BvbnNlIj4KGUdldFRvb2xDYWxsRGV0YWlsc1JlcXVlc3QSCgoCaWQYASABKAkSFQoNY2FsbF9zZXF1ZW5jZRgCIAEoAyJ+ChpHZXRUb29sQ2FsbERldGFpbHNSZXNwb25zZRINCgVpbnB1dBgBIAEoCRIOCgZvdXRwdXQYAiABKAkSDgoGc3RhdHVzGAMgASgJEhcKD2lucHV0X3RydW5jYXRlZBgEIAEoCBIYChBvdXRwdXRfdHJ1bmNhdGVkGAUgASgIIpkBCgRHb2FsEgoKAmlkGAEgASgJEhEKCW9iamVjdGl2ZRgCIAEoCRINCgVzdGF0ZRgDIAEoCRIPCgdzdW1tYXJ5GAQgASgJEhMKC3R1cm5fYnVkZ2V0GAUgASgDEhIKCnR1cm5zX3VzZWQYBiABKAMSFAoMdG9rZW5fYnVkZ2V0GAcgASgDEhMKC3Rva2Vuc191c2VkGAggASgDIhwKDkdldEdvYWxSZXF1ZXN0EgoKAmlkGAEgASgJIi8KD0dldEdvYWxSZXNwb25zZRIcCgRnb2FsGAEgASgLMg4uY2xhcmEudjEuR29hbCJqCg5TZXRHb2FsUmVxdWVzdBIKCgJpZBgBIAEoCRIOCgZhY3Rpb24YAiABKAkSEQoJb2JqZWN0aXZlGAMgASgJEhMKC3R1cm5fYnVkZ2V0GAQgASgDEhQKDHRva2VuX2J1ZGdldBgFIAEoAyIvCg9TZXRHb2FsUmVzcG9uc2USHAoEZ29hbBgBIAEoCzIOLmNsYXJhLnYxLkdvYWwiPAodQ29uZmlybUludGVycnVwdGVkVHVyblJlcXVlc3QSCgoCaWQYASABKAkSDwoHdHVybl9pZBgCIAEoCSIgCh5Db25maXJtSW50ZXJydXB0ZWRUdXJuUmVzcG9uc2UiOgobUmV0cnlDaGFubmVsRGVsaXZlcnlSZXF1ZXN0EgoKAmlkGAEgASgJEg8KB3R1cm5faWQYAiABKAkiHgocUmV0cnlDaGFubmVsRGVsaXZlcnlSZXNwb25zZSLqAQoiU2V0Q29udmVyc2F0aW9uUHJlc2VudGF0aW9uUmVxdWVzdBIKCgJpZBgBIAEoCRISCgV0aXRsZRgCIAEoCUgAiAEBEhIKBWNvbG9yGAMgASgJSAGIAQESEwoGcGlubmVkGAQgASgISAKIAQESGAoLbW9kZWxfYWxpYXMYBSABKAlIA4gBARIdChByZWFzb25pbmdfZWZmb3J0GAYgASgJSASIAQFCCAoGX3RpdGxlQggKBl9jb2xvckIJCgdfcGlubmVkQg4KDF9tb2RlbF9hbGlhc0ITChFfcmVhc29uaW5nX2VmZm9ydCJTCiNTZXRDb252ZXJzYXRpb25QcmVzZW50YXRpb25SZXNwb25zZRIsCgxjb252ZXJzYXRpb24YASABKAsyFi5jbGFyYS52MS5Db252ZXJzYXRpb24iSAoTQ29udHJvbENsYXJhUmVxdWVzdBIKCgJpZBgBIAEoCRIlCgZhY3Rpb24YAiABKA4yFS5jbGFyYS52MS5DbGFyYUFjdGlvbiJEChRDb250cm9sQ2xhcmFSZXNwb25zZRIsCgxjb252ZXJzYXRpb24YASABKAsyFi5jbGFyYS52MS5Db252ZXJzYXRpb24qUgoIVHVybk1vZGUSGQoVVFVSTl9NT0RFX1VOU1BFQ0lGSUVEEAASFwoTVFVSTl9NT0RFX0VYRUNVVElPThABEhIKDlRVUk5fTU9ERV9QTEFOEAIqdQoLQ2xhcmFBY3Rpb24SHAoYQ0xBUkFfQUNUSU9OX1VOU1BFQ0lGSUVEEAASFgoSQ0xBUkFfQUNUSU9OX1BBVVNFEAESGAoUQ0xBUkFfQUNUSU9OX1JFU1RBUlQQAhIWChJDTEFSQV9BQ1RJT05fUkVTRVQQA0IrWiljbGFyYS1jbG91ZC9pbnRlcm5hbC9ycGMvY2xhcmEvdjE7Y2xhcmF2MWIGcHJvdG8z");
+  fileDesc("ChxjbGFyYS92MS9jb252ZXJzYXRpb25zLnByb3RvEghjbGFyYS52MSLFAgoMQ29udmVyc2F0aW9uEgoKAmlkGAEgASgJEg0KBXRpdGxlGAIgASgJEg0KBWNsYXJhGAMgASgIEhAKCGFyY2hpdmVkGAQgASgIEhQKDGhpZGVfZGV0YWlscxgFIAEoCBISCgp1cGRhdGVkX2F0GAYgASgDEhEKCXBsYW5fbW9kZRgHIAEoCBIOCgZwaW5uZWQYCCABKAgSDQoFY29sb3IYCSABKAkSDgoGcGF1c2VkGAogASgIEhMKC21vZGVsX2FsaWFzGAsgASgJEhgKEHJlYXNvbmluZ19lZmZvcnQYDCABKAkSEAoIZ3JvdXBfaWQYDSABKAkSFAoMbWFudWFsX29yZGVyGA4gASgDEhMKC2F2YXRhcl9wYXRoGA8gASgJEg4KBmxvY2tlZBgRIAEoCBIRCgl0ZW1wb3JhcnkYEiABKAgiLAoORmlsZUF0dGFjaG1lbnQSDAoEcGF0aBgBIAEoCRIMCgRuYW1lGAIgASgJIi8KDU1lc3NhZ2VTb3VyY2USEAoIYWdlbnRfaWQYASABKAkSDAoEbmFtZRgCIAEoCSKtAgoSRGVsZWdhdGlvbkNhbGxiYWNrEhMKC2Rpc3BhdGNoX2lkGAEgASgJEhcKD2NvbnZlcnNhdGlvbl9pZBgCIAEoCRINCgV0aXRsZRgDIAEoCRIPCgd0dXJuX2lkGAQgASgJEhIKCm1lc3NhZ2VfaWQYBSABKAkSDgoGc3RhdHVzGAYgASgJEgwKBHJlYWQYByABKAgSDgoGYW5zd2VyGAggASgJEg0KBWVycm9yGAkgASgJEi0KC2F0dGFjaG1lbnRzGAogAygLMhguY2xhcmEudjEuRmlsZUF0dGFjaG1lbnQSGQoRcXVlc3Rpb25fc2VxdWVuY2UYCyABKAMSFgoOcXVlc3Rpb25zX2pzb24YDCABKAkSFgoOdGFyZ2V0X2RlbGV0ZWQYDSABKAgihQMKC0NoYXRNZXNzYWdlEgoKAmlkGAEgASgJEg8KB3R1cm5faWQYAiABKAkSDAoEcm9sZRgDIAEoCRIMCgR0ZXh0GAQgASgJEhAKCHJlcGx5X3RvGAUgASgJEhIKCmNyZWF0ZWRfYXQYBiABKAMSEAoIc2VxdWVuY2UYByABKAMSLQoLYXR0YWNobWVudHMYCCADKAsyGC5jbGFyYS52MS5GaWxlQXR0YWNobWVudBIQCghkaXNsaWtlZBgJIAEoCBIoCghwcm9wb3NhbBgKIAEoCzIWLmNsYXJhLnYxLlByb3Bvc2VkUGxhbhISCgpjaGFubmVsX2lkGAsgASgJEhUKDWNoYW5uZWxfbGFiZWwYDCABKAkSFgoOZGVsaXZlcnlfc3RhdGUYDSABKAkSJwoGc291cmNlGA4gASgLMhcuY2xhcmEudjEuTWVzc2FnZVNvdXJjZRIuCghjYWxsYmFjaxgPIAEoCzIcLmNsYXJhLnYxLkRlbGVnYXRpb25DYWxsYmFjayI/CgxQcm9wb3NlZFBsYW4SEAoIbWFya2Rvd24YASABKAkSDgoGYmVmb3JlGAIgASgJEg0KBWFmdGVyGAMgASgJIpoBCgRUdXJuEgoKAmlkGAEgASgJEg0KBXN0YXRlGAIgASgJEg0KBWVycm9yGAMgASgJEh0KFXJlcXVpcmVzX2NvbmZpcm1hdGlvbhgEIAEoCBIgCgRtb2RlGAUgASgOMhIuY2xhcmEudjEuVHVybk1vZGUSEgoKc3RhcnRlZF9hdBgGIAEoAxITCgtmaW5pc2hlZF9hdBgHIAEoAyJkCgxUb29sQWN0aXZpdHkSFQoNY2FsbF9zZXF1ZW5jZRgBIAEoAxIMCgRuYW1lGAIgASgJEhAKCGNhdGVnb3J5GAMgASgJEg0KBWxhYmVsGAQgASgJEg4KBnN0YXR1cxgFIAEoCSJsCgVFdmVudBIQCghzZXF1ZW5jZRgBIAEoAxIPCgd0dXJuX2lkGAIgASgJEgwKBGtpbmQYAyABKAkSDAoEdGV4dBgEIAEoCRIkCgR0b29sGAUgASgLMhYuY2xhcmEudjEuVG9vbEFjdGl2aXR5IlsKCVNlYXJjaEhpdBIXCg9jb252ZXJzYXRpb25faWQYASABKAkSDQoFdGl0bGUYAiABKAkSJgoHbWVzc2FnZRgDIAEoCzIVLmNsYXJhLnYxLkNoYXRNZXNzYWdlIhoKGExpc3RDb252ZXJzYXRpb25zUmVxdWVzdCJKChlMaXN0Q29udmVyc2F0aW9uc1Jlc3BvbnNlEi0KDWNvbnZlcnNhdGlvbnMYASADKAsyFi5jbGFyYS52MS5Db252ZXJzYXRpb24iiAEKFENvbnZlcnNhdGlvbkFjdGl2aXR5EgoKAmlkGAEgASgJEg0KBXN0YXRlGAIgASgJEh0KFWxhdGVzdF9yZXBseV9zZXF1ZW5jZRgDIAEoAxIVCg1yZWFkX3NlcXVlbmNlGAQgASgDEg8KB3ByZXZpZXcYBSABKAkSDgoGbG9ja2VkGAYgASgIIiEKH0xpc3RDb252ZXJzYXRpb25BY3Rpdml0eVJlcXVlc3QiVgogTGlzdENvbnZlcnNhdGlvbkFjdGl2aXR5UmVzcG9uc2USMgoKYWN0aXZpdGllcxgBIAMoCzIeLmNsYXJhLnYxLkNvbnZlcnNhdGlvbkFjdGl2aXR5IksKG01hcmtDb252ZXJzYXRpb25SZWFkUmVxdWVzdBIKCgJpZBgBIAEoCRIgChh0aHJvdWdoX21lc3NhZ2Vfc2VxdWVuY2UYAiABKAMiNQocTWFya0NvbnZlcnNhdGlvblJlYWRSZXNwb25zZRIVCg1yZWFkX3NlcXVlbmNlGAEgASgDIjoKHFNldENvbnZlcnNhdGlvbkxvY2tlZFJlcXVlc3QSCgoCaWQYASABKAkSDgoGbG9ja2VkGAIgASgIIk0KHVNldENvbnZlcnNhdGlvbkxvY2tlZFJlc3BvbnNlEiwKDGNvbnZlcnNhdGlvbhgBIAEoCzIWLmNsYXJhLnYxLkNvbnZlcnNhdGlvbiJ0ChlDcmVhdGVDb252ZXJzYXRpb25SZXF1ZXN0Eg0KBXRpdGxlGAEgASgJEg0KBWNsYXJhGAIgASgIEhIKCnByb2plY3RfaWQYAyABKAkSEgoKcmVxdWVzdF9pZBgEIAEoCRIRCgl0ZW1wb3JhcnkYBSABKAgiSgoaQ3JlYXRlQ29udmVyc2F0aW9uUmVzcG9uc2USLAoMY29udmVyc2F0aW9uGAEgASgLMhYuY2xhcmEudjEuQ29udmVyc2F0aW9uIi4KIFNhdmVUZW1wb3JhcnlDb252ZXJzYXRpb25SZXF1ZXN0EgoKAmlkGAEgASgJIlEKIVNhdmVUZW1wb3JhcnlDb252ZXJzYXRpb25SZXNwb25zZRIsCgxjb252ZXJzYXRpb24YASABKAsyFi5jbGFyYS52MS5Db252ZXJzYXRpb24iMQojRGlzY2FyZFRlbXBvcmFyeUNvbnZlcnNhdGlvblJlcXVlc3QSCgoCaWQYASABKAkiJgokRGlzY2FyZFRlbXBvcmFyeUNvbnZlcnNhdGlvblJlc3BvbnNlIpUBChlVcGRhdGVDb252ZXJzYXRpb25SZXF1ZXN0EgoKAmlkGAEgASgJEhIKBXRpdGxlGAIgASgJSACIAQESFQoIYXJjaGl2ZWQYAyABKAhIAYgBARIZCgxoaWRlX2RldGFpbHMYBCABKAhIAogBAUIICgZfdGl0bGVCCwoJX2FyY2hpdmVkQg8KDV9oaWRlX2RldGFpbHMiSgoaVXBkYXRlQ29udmVyc2F0aW9uUmVzcG9uc2USLAoMY29udmVyc2F0aW9uGAEgASgLMhYuY2xhcmEudjEuQ29udmVyc2F0aW9uIicKGURlbGV0ZUNvbnZlcnNhdGlvblJlcXVlc3QSCgoCaWQYASABKAkiHAoaRGVsZXRlQ29udmVyc2F0aW9uUmVzcG9uc2UiPwoSR2V0VGltZWxpbmVSZXF1ZXN0EgoKAmlkGAEgASgJEg0KBWFmdGVyGAIgASgDEg4KBmJlZm9yZRgDIAEoAyLcAQoTR2V0VGltZWxpbmVSZXNwb25zZRInCghtZXNzYWdlcxgBIAMoCzIVLmNsYXJhLnYxLkNoYXRNZXNzYWdlEh0KBXR1cm5zGAIgAygLMg4uY2xhcmEudjEuVHVybhIOCgZjdXJzb3IYAyABKAMSIAoHcHJvY2VzcxgEIAMoCzIPLmNsYXJhLnYxLkV2ZW50EhEKCWhhc19vbGRlchgFIAEoCBIRCglwbGFuX21vZGUYBiABKAgSJQoFcXVldWUYByABKAsyFi5jbGFyYS52MS5NZXNzYWdlUXVldWUiLwoOTW9kZWxTZWxlY3Rpb24SDQoFYWxpYXMYASABKAkSDgoGZWZmb3J0GAIgASgJIisKDUNvbXBvc2VyU2tpbGwSDAoEbmFtZRgBIAEoCRIMCgRwYXRoGAIgASgJIqMCChJTZW5kTWVzc2FnZVJlcXVlc3QSCgoCaWQYASABKAkSDAoEdGV4dBgCIAEoCRIQCghyZXBseV90bxgDIAEoCRISCgpyZXF1ZXN0X2lkGAQgASgJEhgKEGF0dGFjaG1lbnRfcGF0aHMYBSADKAkSMQoPbW9kZWxfc2VsZWN0aW9uGAYgASgLMhguY2xhcmEudjEuTW9kZWxTZWxlY3Rpb24SDAoEbW9kZRgHIAEoCRIUCgxxdWV1ZV9hY3Rpb24YCCABKAkSFQoNcXVldWVfdmVyc2lvbhgJIAEoAxISCgVkcmFmdBgKIAEoCUgAiAEBEicKBnNraWxscxgLIAMoCzIXLmNsYXJhLnYxLkNvbXBvc2VyU2tpbGxCCAoGX2RyYWZ0IkoKE1NlbmRNZXNzYWdlUmVzcG9uc2USDwoHdHVybl9pZBgBIAEoCRISCgptZXNzYWdlX2lkGAIgASgJEg4KBnN0YXR1cxgDIAEoCSLtAQoNUXVldWVkTWVzc2FnZRIKCgJpZBgBIAEoCRIMCgR0ZXh0GAIgASgJEhAKCHJlcGx5X3RvGAMgASgJEi0KC2F0dGFjaG1lbnRzGAQgAygLMhguY2xhcmEudjEuRmlsZUF0dGFjaG1lbnQSDQoFZHJhZnQYBSABKAkSJwoGc2tpbGxzGAYgAygLMhcuY2xhcmEudjEuQ29tcG9zZXJTa2lsbBISCgpjcmVhdGVkX2F0GAcgASgDEgwKBHJvbGUYCCABKAkSJwoGc291cmNlGAkgASgLMhcuY2xhcmEudjEuTWVzc2FnZVNvdXJjZSJaCgxNZXNzYWdlUXVldWUSKQoIbWVzc2FnZXMYASADKAsyFy5jbGFyYS52MS5RdWV1ZWRNZXNzYWdlEg4KBnBhdXNlZBgCIAEoCBIPCgd2ZXJzaW9uGAMgASgDIiQKFkdldE1lc3NhZ2VRdWV1ZVJlcXVlc3QSCgoCaWQYASABKAkiQAoXR2V0TWVzc2FnZVF1ZXVlUmVzcG9uc2USJQoFcXVldWUYASABKAsyFi5jbGFyYS52MS5NZXNzYWdlUXVldWUicAoZVXBkYXRlTWVzc2FnZVF1ZXVlUmVxdWVzdBIKCgJpZBgBIAEoCRISCgptZXNzYWdlX2lkGAIgASgJEg4KBmFjdGlvbhgDIAEoCRIPCgd2ZXJzaW9uGAQgASgDEhIKCnJlcXVlc3RfaWQYBSABKAkibwoaVXBkYXRlTWVzc2FnZVF1ZXVlUmVzcG9uc2USJQoFcXVldWUYASABKAsyFi5jbGFyYS52MS5NZXNzYWdlUXVldWUSKgoJd2l0aGRyYXduGAIgASgLMhcuY2xhcmEudjEuUXVldWVkTWVzc2FnZSIuCg9TdG9wVHVyblJlcXVlc3QSCgoCaWQYASABKAkSDwoHdHVybl9pZBgCIAEoCSISChBTdG9wVHVyblJlc3BvbnNlIjUKGFdhdGNoQ29udmVyc2F0aW9uUmVxdWVzdBIKCgJpZBgBIAEoCRINCgVhZnRlchgCIAEoAyI7ChlXYXRjaENvbnZlcnNhdGlvblJlc3BvbnNlEh4KBWV2ZW50GAEgASgLMg8uY2xhcmEudjEuRXZlbnQiJQoVU2VhcmNoTWVzc2FnZXNSZXF1ZXN0EgwKBHRlcm0YASABKAkiOwoWU2VhcmNoTWVzc2FnZXNSZXNwb25zZRIhCgRoaXRzGAEgAygLMhMuY2xhcmEudjEuU2VhcmNoSGl0Ir4BChVBbnN3ZXJRdWVzdGlvblJlcXVlc3QSCgoCaWQYASABKAkSDwoHdHVybl9pZBgCIAEoCRIZChFxdWVzdGlvbl9zZXF1ZW5jZRgDIAEoAxI9CgdhbnN3ZXJzGAQgAygLMiwuY2xhcmEudjEuQW5zd2VyUXVlc3Rpb25SZXF1ZXN0LkFuc3dlcnNFbnRyeRouCgxBbnN3ZXJzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASIYChZBbnN3ZXJRdWVzdGlvblJlc3BvbnNlIkoKGUJyYW5jaENvbnZlcnNhdGlvblJlcXVlc3QSCgoCaWQYASABKAkSDQoFdGl0bGUYAiABKAkSEgoKbWVzc2FnZV9pZBgDIAEoCSJKChpCcmFuY2hDb252ZXJzYXRpb25SZXNwb25zZRIsCgxjb252ZXJzYXRpb24YASABKAsyFi5jbGFyYS52MS5Db252ZXJzYXRpb24iKQobQ29tcHJlc3NDb252ZXJzYXRpb25SZXF1ZXN0EgoKAmlkGAEgASgJIh4KHENvbXByZXNzQ29udmVyc2F0aW9uUmVzcG9uc2UiMQoSU2V0UGxhbk1vZGVSZXF1ZXN0EgoKAmlkGAEgASgJEg8KB2VuYWJsZWQYAiABKAgiFQoTU2V0UGxhbk1vZGVSZXNwb25zZSJnChJBcHByb3ZlUGxhblJlcXVlc3QSCgoCaWQYASABKAkSEgoKbWVzc2FnZV9pZBgCIAEoCRIxCg9tb2RlbF9zZWxlY3Rpb24YAyABKAsyGC5jbGFyYS52MS5Nb2RlbFNlbGVjdGlvbiImChNBcHByb3ZlUGxhblJlc3BvbnNlEg8KB3R1cm5faWQYASABKAkiTQoZU2V0TWVzc2FnZUZlZWRiYWNrUmVxdWVzdBIKCgJpZBgBIAEoCRISCgptZXNzYWdlX2lkGAIgASgJEhAKCGRpc2xpa2VkGAMgASgIIhwKGlNldE1lc3NhZ2VGZWVkYmFja1Jlc3BvbnNlIj4KGUdldFRvb2xDYWxsRGV0YWlsc1JlcXVlc3QSCgoCaWQYASABKAkSFQoNY2FsbF9zZXF1ZW5jZRgCIAEoAyJ+ChpHZXRUb29sQ2FsbERldGFpbHNSZXNwb25zZRINCgVpbnB1dBgBIAEoCRIOCgZvdXRwdXQYAiABKAkSDgoGc3RhdHVzGAMgASgJEhcKD2lucHV0X3RydW5jYXRlZBgEIAEoCBIYChBvdXRwdXRfdHJ1bmNhdGVkGAUgASgIIpkBCgRHb2FsEgoKAmlkGAEgASgJEhEKCW9iamVjdGl2ZRgCIAEoCRINCgVzdGF0ZRgDIAEoCRIPCgdzdW1tYXJ5GAQgASgJEhMKC3R1cm5fYnVkZ2V0GAUgASgDEhIKCnR1cm5zX3VzZWQYBiABKAMSFAoMdG9rZW5fYnVkZ2V0GAcgASgDEhMKC3Rva2Vuc191c2VkGAggASgDIhwKDkdldEdvYWxSZXF1ZXN0EgoKAmlkGAEgASgJIi8KD0dldEdvYWxSZXNwb25zZRIcCgRnb2FsGAEgASgLMg4uY2xhcmEudjEuR29hbCJqCg5TZXRHb2FsUmVxdWVzdBIKCgJpZBgBIAEoCRIOCgZhY3Rpb24YAiABKAkSEQoJb2JqZWN0aXZlGAMgASgJEhMKC3R1cm5fYnVkZ2V0GAQgASgDEhQKDHRva2VuX2J1ZGdldBgFIAEoAyIvCg9TZXRHb2FsUmVzcG9uc2USHAoEZ29hbBgBIAEoCzIOLmNsYXJhLnYxLkdvYWwiPAodQ29uZmlybUludGVycnVwdGVkVHVyblJlcXVlc3QSCgoCaWQYASABKAkSDwoHdHVybl9pZBgCIAEoCSIgCh5Db25maXJtSW50ZXJydXB0ZWRUdXJuUmVzcG9uc2UiTgobUmV0cnlDaGFubmVsRGVsaXZlcnlSZXF1ZXN0EgoKAmlkGAEgASgJEg8KB3R1cm5faWQYAiABKAkSEgoKbWVzc2FnZV9pZBgDIAEoCSIeChxSZXRyeUNoYW5uZWxEZWxpdmVyeVJlc3BvbnNlIpQCCiJTZXRDb252ZXJzYXRpb25QcmVzZW50YXRpb25SZXF1ZXN0EgoKAmlkGAEgASgJEhIKBXRpdGxlGAIgASgJSACIAQESEgoFY29sb3IYAyABKAlIAYgBARITCgZwaW5uZWQYBCABKAhIAogBARIYCgttb2RlbF9hbGlhcxgFIAEoCUgDiAEBEh0KEHJlYXNvbmluZ19lZmZvcnQYBiABKAlIBIgBARIYCgthdmF0YXJfcGF0aBgHIAEoCUgFiAEBQggKBl90aXRsZUIICgZfY29sb3JCCQoHX3Bpbm5lZEIOCgxfbW9kZWxfYWxpYXNCEwoRX3JlYXNvbmluZ19lZmZvcnRCDgoMX2F2YXRhcl9wYXRoIlMKI1NldENvbnZlcnNhdGlvblByZXNlbnRhdGlvblJlc3BvbnNlEiwKDGNvbnZlcnNhdGlvbhgBIAEoCzIWLmNsYXJhLnYxLkNvbnZlcnNhdGlvbiJIChNDb250cm9sQ2xhcmFSZXF1ZXN0EgoKAmlkGAEgASgJEiUKBmFjdGlvbhgCIAEoDjIVLmNsYXJhLnYxLkNsYXJhQWN0aW9uIkQKFENvbnRyb2xDbGFyYVJlc3BvbnNlEiwKDGNvbnZlcnNhdGlvbhgBIAEoCzIWLmNsYXJhLnYxLkNvbnZlcnNhdGlvbipSCghUdXJuTW9kZRIZChVUVVJOX01PREVfVU5TUEVDSUZJRUQQABIXChNUVVJOX01PREVfRVhFQ1VUSU9OEAESEgoOVFVSTl9NT0RFX1BMQU4QAip1CgtDbGFyYUFjdGlvbhIcChhDTEFSQV9BQ1RJT05fVU5TUEVDSUZJRUQQABIWChJDTEFSQV9BQ1RJT05fUEFVU0UQARIYChRDTEFSQV9BQ1RJT05fUkVTVEFSVBACEhYKEkNMQVJBX0FDVElPTl9SRVNFVBADQitaKWNsYXJhLWNsb3VkL2ludGVybmFsL3JwYy9jbGFyYS92MTtjbGFyYXYxYgZwcm90bzM");
 
 /**
  * @generated from message clara.v1.Conversation
@@ -75,6 +75,31 @@ export type Conversation = Message<"clara.v1.Conversation"> & {
    * @generated from field: string reasoning_effort = 12;
    */
   reasoningEffort: string;
+
+  /**
+   * @generated from field: string group_id = 13;
+   */
+  groupId: string;
+
+  /**
+   * @generated from field: int64 manual_order = 14;
+   */
+  manualOrder: bigint;
+
+  /**
+   * @generated from field: string avatar_path = 15;
+   */
+  avatarPath: string;
+
+  /**
+   * @generated from field: bool locked = 17;
+   */
+  locked: boolean;
+
+  /**
+   * @generated from field: bool temporary = 18;
+   */
+  temporary: boolean;
 };
 
 /**
@@ -105,6 +130,105 @@ export type FileAttachment = Message<"clara.v1.FileAttachment"> & {
  */
 export const FileAttachmentSchema: GenMessage<FileAttachment> = /*@__PURE__*/
   messageDesc(file_clara_v1_conversations, 1);
+
+/**
+ * @generated from message clara.v1.MessageSource
+ */
+export type MessageSource = Message<"clara.v1.MessageSource"> & {
+  /**
+   * @generated from field: string agent_id = 1;
+   */
+  agentId: string;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+};
+
+/**
+ * Describes the message clara.v1.MessageSource.
+ * Use `create(MessageSourceSchema)` to create a new message.
+ */
+export const MessageSourceSchema: GenMessage<MessageSource> = /*@__PURE__*/
+  messageDesc(file_clara_v1_conversations, 2);
+
+/**
+ * @generated from message clara.v1.DelegationCallback
+ */
+export type DelegationCallback = Message<"clara.v1.DelegationCallback"> & {
+  /**
+   * @generated from field: string dispatch_id = 1;
+   */
+  dispatchId: string;
+
+  /**
+   * @generated from field: string conversation_id = 2;
+   */
+  conversationId: string;
+
+  /**
+   * @generated from field: string title = 3;
+   */
+  title: string;
+
+  /**
+   * @generated from field: string turn_id = 4;
+   */
+  turnId: string;
+
+  /**
+   * @generated from field: string message_id = 5;
+   */
+  messageId: string;
+
+  /**
+   * @generated from field: string status = 6;
+   */
+  status: string;
+
+  /**
+   * @generated from field: bool read = 7;
+   */
+  read: boolean;
+
+  /**
+   * @generated from field: string answer = 8;
+   */
+  answer: string;
+
+  /**
+   * @generated from field: string error = 9;
+   */
+  error: string;
+
+  /**
+   * @generated from field: repeated clara.v1.FileAttachment attachments = 10;
+   */
+  attachments: FileAttachment[];
+
+  /**
+   * @generated from field: int64 question_sequence = 11;
+   */
+  questionSequence: bigint;
+
+  /**
+   * @generated from field: string questions_json = 12;
+   */
+  questionsJson: string;
+
+  /**
+   * @generated from field: bool target_deleted = 13;
+   */
+  targetDeleted: boolean;
+};
+
+/**
+ * Describes the message clara.v1.DelegationCallback.
+ * Use `create(DelegationCallbackSchema)` to create a new message.
+ */
+export const DelegationCallbackSchema: GenMessage<DelegationCallback> = /*@__PURE__*/
+  messageDesc(file_clara_v1_conversations, 3);
 
 /**
  * @generated from message clara.v1.ChatMessage
@@ -159,6 +283,31 @@ export type ChatMessage = Message<"clara.v1.ChatMessage"> & {
    * @generated from field: clara.v1.ProposedPlan proposal = 10;
    */
   proposal?: ProposedPlan | undefined;
+
+  /**
+   * @generated from field: string channel_id = 11;
+   */
+  channelId: string;
+
+  /**
+   * @generated from field: string channel_label = 12;
+   */
+  channelLabel: string;
+
+  /**
+   * @generated from field: string delivery_state = 13;
+   */
+  deliveryState: string;
+
+  /**
+   * @generated from field: clara.v1.MessageSource source = 14;
+   */
+  source?: MessageSource | undefined;
+
+  /**
+   * @generated from field: clara.v1.DelegationCallback callback = 15;
+   */
+  callback?: DelegationCallback | undefined;
 };
 
 /**
@@ -166,7 +315,7 @@ export type ChatMessage = Message<"clara.v1.ChatMessage"> & {
  * Use `create(ChatMessageSchema)` to create a new message.
  */
 export const ChatMessageSchema: GenMessage<ChatMessage> = /*@__PURE__*/
-  messageDesc(file_clara_v1_conversations, 2);
+  messageDesc(file_clara_v1_conversations, 4);
 
 /**
  * @generated from message clara.v1.ProposedPlan
@@ -193,7 +342,7 @@ export type ProposedPlan = Message<"clara.v1.ProposedPlan"> & {
  * Use `create(ProposedPlanSchema)` to create a new message.
  */
 export const ProposedPlanSchema: GenMessage<ProposedPlan> = /*@__PURE__*/
-  messageDesc(file_clara_v1_conversations, 3);
+  messageDesc(file_clara_v1_conversations, 5);
 
 /**
  * @generated from message clara.v1.Turn
@@ -240,7 +389,7 @@ export type Turn = Message<"clara.v1.Turn"> & {
  * Use `create(TurnSchema)` to create a new message.
  */
 export const TurnSchema: GenMessage<Turn> = /*@__PURE__*/
-  messageDesc(file_clara_v1_conversations, 4);
+  messageDesc(file_clara_v1_conversations, 6);
 
 /**
  * @generated from message clara.v1.ToolActivity
@@ -277,7 +426,7 @@ export type ToolActivity = Message<"clara.v1.ToolActivity"> & {
  * Use `create(ToolActivitySchema)` to create a new message.
  */
 export const ToolActivitySchema: GenMessage<ToolActivity> = /*@__PURE__*/
-  messageDesc(file_clara_v1_conversations, 5);
+  messageDesc(file_clara_v1_conversations, 7);
 
 /**
  * @generated from message clara.v1.Event
@@ -314,7 +463,7 @@ export type Event = Message<"clara.v1.Event"> & {
  * Use `create(EventSchema)` to create a new message.
  */
 export const EventSchema: GenMessage<Event> = /*@__PURE__*/
-  messageDesc(file_clara_v1_conversations, 6);
+  messageDesc(file_clara_v1_conversations, 8);
 
 /**
  * @generated from message clara.v1.SearchHit
@@ -341,7 +490,7 @@ export type SearchHit = Message<"clara.v1.SearchHit"> & {
  * Use `create(SearchHitSchema)` to create a new message.
  */
 export const SearchHitSchema: GenMessage<SearchHit> = /*@__PURE__*/
-  messageDesc(file_clara_v1_conversations, 7);
+  messageDesc(file_clara_v1_conversations, 9);
 
 /**
  * @generated from message clara.v1.ListConversationsRequest
@@ -354,7 +503,7 @@ export type ListConversationsRequest = Message<"clara.v1.ListConversationsReques
  * Use `create(ListConversationsRequestSchema)` to create a new message.
  */
 export const ListConversationsRequestSchema: GenMessage<ListConversationsRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_conversations, 8);
+  messageDesc(file_clara_v1_conversations, 10);
 
 /**
  * @generated from message clara.v1.ListConversationsResponse
@@ -371,7 +520,157 @@ export type ListConversationsResponse = Message<"clara.v1.ListConversationsRespo
  * Use `create(ListConversationsResponseSchema)` to create a new message.
  */
 export const ListConversationsResponseSchema: GenMessage<ListConversationsResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_conversations, 9);
+  messageDesc(file_clara_v1_conversations, 11);
+
+/**
+ * @generated from message clara.v1.ConversationActivity
+ */
+export type ConversationActivity = Message<"clara.v1.ConversationActivity"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string state = 2;
+   */
+  state: string;
+
+  /**
+   * @generated from field: int64 latest_reply_sequence = 3;
+   */
+  latestReplySequence: bigint;
+
+  /**
+   * @generated from field: int64 read_sequence = 4;
+   */
+  readSequence: bigint;
+
+  /**
+   * @generated from field: string preview = 5;
+   */
+  preview: string;
+
+  /**
+   * @generated from field: bool locked = 6;
+   */
+  locked: boolean;
+};
+
+/**
+ * Describes the message clara.v1.ConversationActivity.
+ * Use `create(ConversationActivitySchema)` to create a new message.
+ */
+export const ConversationActivitySchema: GenMessage<ConversationActivity> = /*@__PURE__*/
+  messageDesc(file_clara_v1_conversations, 12);
+
+/**
+ * @generated from message clara.v1.ListConversationActivityRequest
+ */
+export type ListConversationActivityRequest = Message<"clara.v1.ListConversationActivityRequest"> & {
+};
+
+/**
+ * Describes the message clara.v1.ListConversationActivityRequest.
+ * Use `create(ListConversationActivityRequestSchema)` to create a new message.
+ */
+export const ListConversationActivityRequestSchema: GenMessage<ListConversationActivityRequest> = /*@__PURE__*/
+  messageDesc(file_clara_v1_conversations, 13);
+
+/**
+ * @generated from message clara.v1.ListConversationActivityResponse
+ */
+export type ListConversationActivityResponse = Message<"clara.v1.ListConversationActivityResponse"> & {
+  /**
+   * @generated from field: repeated clara.v1.ConversationActivity activities = 1;
+   */
+  activities: ConversationActivity[];
+};
+
+/**
+ * Describes the message clara.v1.ListConversationActivityResponse.
+ * Use `create(ListConversationActivityResponseSchema)` to create a new message.
+ */
+export const ListConversationActivityResponseSchema: GenMessage<ListConversationActivityResponse> = /*@__PURE__*/
+  messageDesc(file_clara_v1_conversations, 14);
+
+/**
+ * @generated from message clara.v1.MarkConversationReadRequest
+ */
+export type MarkConversationReadRequest = Message<"clara.v1.MarkConversationReadRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: int64 through_message_sequence = 2;
+   */
+  throughMessageSequence: bigint;
+};
+
+/**
+ * Describes the message clara.v1.MarkConversationReadRequest.
+ * Use `create(MarkConversationReadRequestSchema)` to create a new message.
+ */
+export const MarkConversationReadRequestSchema: GenMessage<MarkConversationReadRequest> = /*@__PURE__*/
+  messageDesc(file_clara_v1_conversations, 15);
+
+/**
+ * @generated from message clara.v1.MarkConversationReadResponse
+ */
+export type MarkConversationReadResponse = Message<"clara.v1.MarkConversationReadResponse"> & {
+  /**
+   * @generated from field: int64 read_sequence = 1;
+   */
+  readSequence: bigint;
+};
+
+/**
+ * Describes the message clara.v1.MarkConversationReadResponse.
+ * Use `create(MarkConversationReadResponseSchema)` to create a new message.
+ */
+export const MarkConversationReadResponseSchema: GenMessage<MarkConversationReadResponse> = /*@__PURE__*/
+  messageDesc(file_clara_v1_conversations, 16);
+
+/**
+ * @generated from message clara.v1.SetConversationLockedRequest
+ */
+export type SetConversationLockedRequest = Message<"clara.v1.SetConversationLockedRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: bool locked = 2;
+   */
+  locked: boolean;
+};
+
+/**
+ * Describes the message clara.v1.SetConversationLockedRequest.
+ * Use `create(SetConversationLockedRequestSchema)` to create a new message.
+ */
+export const SetConversationLockedRequestSchema: GenMessage<SetConversationLockedRequest> = /*@__PURE__*/
+  messageDesc(file_clara_v1_conversations, 17);
+
+/**
+ * @generated from message clara.v1.SetConversationLockedResponse
+ */
+export type SetConversationLockedResponse = Message<"clara.v1.SetConversationLockedResponse"> & {
+  /**
+   * @generated from field: clara.v1.Conversation conversation = 1;
+   */
+  conversation?: Conversation | undefined;
+};
+
+/**
+ * Describes the message clara.v1.SetConversationLockedResponse.
+ * Use `create(SetConversationLockedResponseSchema)` to create a new message.
+ */
+export const SetConversationLockedResponseSchema: GenMessage<SetConversationLockedResponse> = /*@__PURE__*/
+  messageDesc(file_clara_v1_conversations, 18);
 
 /**
  * @generated from message clara.v1.CreateConversationRequest
@@ -386,6 +685,21 @@ export type CreateConversationRequest = Message<"clara.v1.CreateConversationRequ
    * @generated from field: bool clara = 2;
    */
   clara: boolean;
+
+  /**
+   * @generated from field: string project_id = 3;
+   */
+  projectId: string;
+
+  /**
+   * @generated from field: string request_id = 4;
+   */
+  requestId: string;
+
+  /**
+   * @generated from field: bool temporary = 5;
+   */
+  temporary: boolean;
 };
 
 /**
@@ -393,7 +707,7 @@ export type CreateConversationRequest = Message<"clara.v1.CreateConversationRequ
  * Use `create(CreateConversationRequestSchema)` to create a new message.
  */
 export const CreateConversationRequestSchema: GenMessage<CreateConversationRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_conversations, 10);
+  messageDesc(file_clara_v1_conversations, 19);
 
 /**
  * @generated from message clara.v1.CreateConversationResponse
@@ -410,7 +724,71 @@ export type CreateConversationResponse = Message<"clara.v1.CreateConversationRes
  * Use `create(CreateConversationResponseSchema)` to create a new message.
  */
 export const CreateConversationResponseSchema: GenMessage<CreateConversationResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_conversations, 11);
+  messageDesc(file_clara_v1_conversations, 20);
+
+/**
+ * @generated from message clara.v1.SaveTemporaryConversationRequest
+ */
+export type SaveTemporaryConversationRequest = Message<"clara.v1.SaveTemporaryConversationRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message clara.v1.SaveTemporaryConversationRequest.
+ * Use `create(SaveTemporaryConversationRequestSchema)` to create a new message.
+ */
+export const SaveTemporaryConversationRequestSchema: GenMessage<SaveTemporaryConversationRequest> = /*@__PURE__*/
+  messageDesc(file_clara_v1_conversations, 21);
+
+/**
+ * @generated from message clara.v1.SaveTemporaryConversationResponse
+ */
+export type SaveTemporaryConversationResponse = Message<"clara.v1.SaveTemporaryConversationResponse"> & {
+  /**
+   * @generated from field: clara.v1.Conversation conversation = 1;
+   */
+  conversation?: Conversation | undefined;
+};
+
+/**
+ * Describes the message clara.v1.SaveTemporaryConversationResponse.
+ * Use `create(SaveTemporaryConversationResponseSchema)` to create a new message.
+ */
+export const SaveTemporaryConversationResponseSchema: GenMessage<SaveTemporaryConversationResponse> = /*@__PURE__*/
+  messageDesc(file_clara_v1_conversations, 22);
+
+/**
+ * @generated from message clara.v1.DiscardTemporaryConversationRequest
+ */
+export type DiscardTemporaryConversationRequest = Message<"clara.v1.DiscardTemporaryConversationRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message clara.v1.DiscardTemporaryConversationRequest.
+ * Use `create(DiscardTemporaryConversationRequestSchema)` to create a new message.
+ */
+export const DiscardTemporaryConversationRequestSchema: GenMessage<DiscardTemporaryConversationRequest> = /*@__PURE__*/
+  messageDesc(file_clara_v1_conversations, 23);
+
+/**
+ * @generated from message clara.v1.DiscardTemporaryConversationResponse
+ */
+export type DiscardTemporaryConversationResponse = Message<"clara.v1.DiscardTemporaryConversationResponse"> & {
+};
+
+/**
+ * Describes the message clara.v1.DiscardTemporaryConversationResponse.
+ * Use `create(DiscardTemporaryConversationResponseSchema)` to create a new message.
+ */
+export const DiscardTemporaryConversationResponseSchema: GenMessage<DiscardTemporaryConversationResponse> = /*@__PURE__*/
+  messageDesc(file_clara_v1_conversations, 24);
 
 /**
  * @generated from message clara.v1.UpdateConversationRequest
@@ -442,7 +820,7 @@ export type UpdateConversationRequest = Message<"clara.v1.UpdateConversationRequ
  * Use `create(UpdateConversationRequestSchema)` to create a new message.
  */
 export const UpdateConversationRequestSchema: GenMessage<UpdateConversationRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_conversations, 12);
+  messageDesc(file_clara_v1_conversations, 25);
 
 /**
  * @generated from message clara.v1.UpdateConversationResponse
@@ -459,7 +837,7 @@ export type UpdateConversationResponse = Message<"clara.v1.UpdateConversationRes
  * Use `create(UpdateConversationResponseSchema)` to create a new message.
  */
 export const UpdateConversationResponseSchema: GenMessage<UpdateConversationResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_conversations, 13);
+  messageDesc(file_clara_v1_conversations, 26);
 
 /**
  * @generated from message clara.v1.DeleteConversationRequest
@@ -476,7 +854,7 @@ export type DeleteConversationRequest = Message<"clara.v1.DeleteConversationRequ
  * Use `create(DeleteConversationRequestSchema)` to create a new message.
  */
 export const DeleteConversationRequestSchema: GenMessage<DeleteConversationRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_conversations, 14);
+  messageDesc(file_clara_v1_conversations, 27);
 
 /**
  * @generated from message clara.v1.DeleteConversationResponse
@@ -489,7 +867,7 @@ export type DeleteConversationResponse = Message<"clara.v1.DeleteConversationRes
  * Use `create(DeleteConversationResponseSchema)` to create a new message.
  */
 export const DeleteConversationResponseSchema: GenMessage<DeleteConversationResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_conversations, 15);
+  messageDesc(file_clara_v1_conversations, 28);
 
 /**
  * @generated from message clara.v1.GetTimelineRequest
@@ -516,7 +894,7 @@ export type GetTimelineRequest = Message<"clara.v1.GetTimelineRequest"> & {
  * Use `create(GetTimelineRequestSchema)` to create a new message.
  */
 export const GetTimelineRequestSchema: GenMessage<GetTimelineRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_conversations, 16);
+  messageDesc(file_clara_v1_conversations, 29);
 
 /**
  * @generated from message clara.v1.GetTimelineResponse
@@ -551,6 +929,11 @@ export type GetTimelineResponse = Message<"clara.v1.GetTimelineResponse"> & {
    * @generated from field: bool plan_mode = 6;
    */
   planMode: boolean;
+
+  /**
+   * @generated from field: clara.v1.MessageQueue queue = 7;
+   */
+  queue?: MessageQueue | undefined;
 };
 
 /**
@@ -558,7 +941,7 @@ export type GetTimelineResponse = Message<"clara.v1.GetTimelineResponse"> & {
  * Use `create(GetTimelineResponseSchema)` to create a new message.
  */
 export const GetTimelineResponseSchema: GenMessage<GetTimelineResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_conversations, 17);
+  messageDesc(file_clara_v1_conversations, 30);
 
 /**
  * @generated from message clara.v1.ModelSelection
@@ -580,7 +963,29 @@ export type ModelSelection = Message<"clara.v1.ModelSelection"> & {
  * Use `create(ModelSelectionSchema)` to create a new message.
  */
 export const ModelSelectionSchema: GenMessage<ModelSelection> = /*@__PURE__*/
-  messageDesc(file_clara_v1_conversations, 18);
+  messageDesc(file_clara_v1_conversations, 31);
+
+/**
+ * @generated from message clara.v1.ComposerSkill
+ */
+export type ComposerSkill = Message<"clara.v1.ComposerSkill"> & {
+  /**
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * @generated from field: string path = 2;
+   */
+  path: string;
+};
+
+/**
+ * Describes the message clara.v1.ComposerSkill.
+ * Use `create(ComposerSkillSchema)` to create a new message.
+ */
+export const ComposerSkillSchema: GenMessage<ComposerSkill> = /*@__PURE__*/
+  messageDesc(file_clara_v1_conversations, 32);
 
 /**
  * @generated from message clara.v1.SendMessageRequest
@@ -615,6 +1020,31 @@ export type SendMessageRequest = Message<"clara.v1.SendMessageRequest"> & {
    * @generated from field: clara.v1.ModelSelection model_selection = 6;
    */
   modelSelection?: ModelSelection | undefined;
+
+  /**
+   * @generated from field: string mode = 7;
+   */
+  mode: string;
+
+  /**
+   * @generated from field: string queue_action = 8;
+   */
+  queueAction: string;
+
+  /**
+   * @generated from field: int64 queue_version = 9;
+   */
+  queueVersion: bigint;
+
+  /**
+   * @generated from field: optional string draft = 10;
+   */
+  draft?: string | undefined;
+
+  /**
+   * @generated from field: repeated clara.v1.ComposerSkill skills = 11;
+   */
+  skills: ComposerSkill[];
 };
 
 /**
@@ -622,7 +1052,7 @@ export type SendMessageRequest = Message<"clara.v1.SendMessageRequest"> & {
  * Use `create(SendMessageRequestSchema)` to create a new message.
  */
 export const SendMessageRequestSchema: GenMessage<SendMessageRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_conversations, 19);
+  messageDesc(file_clara_v1_conversations, 33);
 
 /**
  * @generated from message clara.v1.SendMessageResponse
@@ -632,6 +1062,16 @@ export type SendMessageResponse = Message<"clara.v1.SendMessageResponse"> & {
    * @generated from field: string turn_id = 1;
    */
   turnId: string;
+
+  /**
+   * @generated from field: string message_id = 2;
+   */
+  messageId: string;
+
+  /**
+   * @generated from field: string status = 3;
+   */
+  status: string;
 };
 
 /**
@@ -639,7 +1079,184 @@ export type SendMessageResponse = Message<"clara.v1.SendMessageResponse"> & {
  * Use `create(SendMessageResponseSchema)` to create a new message.
  */
 export const SendMessageResponseSchema: GenMessage<SendMessageResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_conversations, 20);
+  messageDesc(file_clara_v1_conversations, 34);
+
+/**
+ * @generated from message clara.v1.QueuedMessage
+ */
+export type QueuedMessage = Message<"clara.v1.QueuedMessage"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string text = 2;
+   */
+  text: string;
+
+  /**
+   * @generated from field: string reply_to = 3;
+   */
+  replyTo: string;
+
+  /**
+   * @generated from field: repeated clara.v1.FileAttachment attachments = 4;
+   */
+  attachments: FileAttachment[];
+
+  /**
+   * @generated from field: string draft = 5;
+   */
+  draft: string;
+
+  /**
+   * @generated from field: repeated clara.v1.ComposerSkill skills = 6;
+   */
+  skills: ComposerSkill[];
+
+  /**
+   * @generated from field: int64 created_at = 7;
+   */
+  createdAt: bigint;
+
+  /**
+   * @generated from field: string role = 8;
+   */
+  role: string;
+
+  /**
+   * @generated from field: clara.v1.MessageSource source = 9;
+   */
+  source?: MessageSource | undefined;
+};
+
+/**
+ * Describes the message clara.v1.QueuedMessage.
+ * Use `create(QueuedMessageSchema)` to create a new message.
+ */
+export const QueuedMessageSchema: GenMessage<QueuedMessage> = /*@__PURE__*/
+  messageDesc(file_clara_v1_conversations, 35);
+
+/**
+ * @generated from message clara.v1.MessageQueue
+ */
+export type MessageQueue = Message<"clara.v1.MessageQueue"> & {
+  /**
+   * @generated from field: repeated clara.v1.QueuedMessage messages = 1;
+   */
+  messages: QueuedMessage[];
+
+  /**
+   * @generated from field: bool paused = 2;
+   */
+  paused: boolean;
+
+  /**
+   * @generated from field: int64 version = 3;
+   */
+  version: bigint;
+};
+
+/**
+ * Describes the message clara.v1.MessageQueue.
+ * Use `create(MessageQueueSchema)` to create a new message.
+ */
+export const MessageQueueSchema: GenMessage<MessageQueue> = /*@__PURE__*/
+  messageDesc(file_clara_v1_conversations, 36);
+
+/**
+ * @generated from message clara.v1.GetMessageQueueRequest
+ */
+export type GetMessageQueueRequest = Message<"clara.v1.GetMessageQueueRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message clara.v1.GetMessageQueueRequest.
+ * Use `create(GetMessageQueueRequestSchema)` to create a new message.
+ */
+export const GetMessageQueueRequestSchema: GenMessage<GetMessageQueueRequest> = /*@__PURE__*/
+  messageDesc(file_clara_v1_conversations, 37);
+
+/**
+ * @generated from message clara.v1.GetMessageQueueResponse
+ */
+export type GetMessageQueueResponse = Message<"clara.v1.GetMessageQueueResponse"> & {
+  /**
+   * @generated from field: clara.v1.MessageQueue queue = 1;
+   */
+  queue?: MessageQueue | undefined;
+};
+
+/**
+ * Describes the message clara.v1.GetMessageQueueResponse.
+ * Use `create(GetMessageQueueResponseSchema)` to create a new message.
+ */
+export const GetMessageQueueResponseSchema: GenMessage<GetMessageQueueResponse> = /*@__PURE__*/
+  messageDesc(file_clara_v1_conversations, 38);
+
+/**
+ * @generated from message clara.v1.UpdateMessageQueueRequest
+ */
+export type UpdateMessageQueueRequest = Message<"clara.v1.UpdateMessageQueueRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string message_id = 2;
+   */
+  messageId: string;
+
+  /**
+   * @generated from field: string action = 3;
+   */
+  action: string;
+
+  /**
+   * @generated from field: int64 version = 4;
+   */
+  version: bigint;
+
+  /**
+   * @generated from field: string request_id = 5;
+   */
+  requestId: string;
+};
+
+/**
+ * Describes the message clara.v1.UpdateMessageQueueRequest.
+ * Use `create(UpdateMessageQueueRequestSchema)` to create a new message.
+ */
+export const UpdateMessageQueueRequestSchema: GenMessage<UpdateMessageQueueRequest> = /*@__PURE__*/
+  messageDesc(file_clara_v1_conversations, 39);
+
+/**
+ * @generated from message clara.v1.UpdateMessageQueueResponse
+ */
+export type UpdateMessageQueueResponse = Message<"clara.v1.UpdateMessageQueueResponse"> & {
+  /**
+   * @generated from field: clara.v1.MessageQueue queue = 1;
+   */
+  queue?: MessageQueue | undefined;
+
+  /**
+   * @generated from field: clara.v1.QueuedMessage withdrawn = 2;
+   */
+  withdrawn?: QueuedMessage | undefined;
+};
+
+/**
+ * Describes the message clara.v1.UpdateMessageQueueResponse.
+ * Use `create(UpdateMessageQueueResponseSchema)` to create a new message.
+ */
+export const UpdateMessageQueueResponseSchema: GenMessage<UpdateMessageQueueResponse> = /*@__PURE__*/
+  messageDesc(file_clara_v1_conversations, 40);
 
 /**
  * @generated from message clara.v1.StopTurnRequest
@@ -649,6 +1266,11 @@ export type StopTurnRequest = Message<"clara.v1.StopTurnRequest"> & {
    * @generated from field: string id = 1;
    */
   id: string;
+
+  /**
+   * @generated from field: string turn_id = 2;
+   */
+  turnId: string;
 };
 
 /**
@@ -656,7 +1278,7 @@ export type StopTurnRequest = Message<"clara.v1.StopTurnRequest"> & {
  * Use `create(StopTurnRequestSchema)` to create a new message.
  */
 export const StopTurnRequestSchema: GenMessage<StopTurnRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_conversations, 21);
+  messageDesc(file_clara_v1_conversations, 41);
 
 /**
  * @generated from message clara.v1.StopTurnResponse
@@ -669,7 +1291,7 @@ export type StopTurnResponse = Message<"clara.v1.StopTurnResponse"> & {
  * Use `create(StopTurnResponseSchema)` to create a new message.
  */
 export const StopTurnResponseSchema: GenMessage<StopTurnResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_conversations, 22);
+  messageDesc(file_clara_v1_conversations, 42);
 
 /**
  * @generated from message clara.v1.WatchConversationRequest
@@ -691,7 +1313,7 @@ export type WatchConversationRequest = Message<"clara.v1.WatchConversationReques
  * Use `create(WatchConversationRequestSchema)` to create a new message.
  */
 export const WatchConversationRequestSchema: GenMessage<WatchConversationRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_conversations, 23);
+  messageDesc(file_clara_v1_conversations, 43);
 
 /**
  * @generated from message clara.v1.WatchConversationResponse
@@ -708,7 +1330,7 @@ export type WatchConversationResponse = Message<"clara.v1.WatchConversationRespo
  * Use `create(WatchConversationResponseSchema)` to create a new message.
  */
 export const WatchConversationResponseSchema: GenMessage<WatchConversationResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_conversations, 24);
+  messageDesc(file_clara_v1_conversations, 44);
 
 /**
  * @generated from message clara.v1.SearchMessagesRequest
@@ -725,7 +1347,7 @@ export type SearchMessagesRequest = Message<"clara.v1.SearchMessagesRequest"> & 
  * Use `create(SearchMessagesRequestSchema)` to create a new message.
  */
 export const SearchMessagesRequestSchema: GenMessage<SearchMessagesRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_conversations, 25);
+  messageDesc(file_clara_v1_conversations, 45);
 
 /**
  * @generated from message clara.v1.SearchMessagesResponse
@@ -742,7 +1364,7 @@ export type SearchMessagesResponse = Message<"clara.v1.SearchMessagesResponse"> 
  * Use `create(SearchMessagesResponseSchema)` to create a new message.
  */
 export const SearchMessagesResponseSchema: GenMessage<SearchMessagesResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_conversations, 26);
+  messageDesc(file_clara_v1_conversations, 46);
 
 /**
  * @generated from message clara.v1.AnswerQuestionRequest
@@ -774,7 +1396,7 @@ export type AnswerQuestionRequest = Message<"clara.v1.AnswerQuestionRequest"> & 
  * Use `create(AnswerQuestionRequestSchema)` to create a new message.
  */
 export const AnswerQuestionRequestSchema: GenMessage<AnswerQuestionRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_conversations, 27);
+  messageDesc(file_clara_v1_conversations, 47);
 
 /**
  * @generated from message clara.v1.AnswerQuestionResponse
@@ -787,7 +1409,7 @@ export type AnswerQuestionResponse = Message<"clara.v1.AnswerQuestionResponse"> 
  * Use `create(AnswerQuestionResponseSchema)` to create a new message.
  */
 export const AnswerQuestionResponseSchema: GenMessage<AnswerQuestionResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_conversations, 28);
+  messageDesc(file_clara_v1_conversations, 48);
 
 /**
  * @generated from message clara.v1.BranchConversationRequest
@@ -814,7 +1436,7 @@ export type BranchConversationRequest = Message<"clara.v1.BranchConversationRequ
  * Use `create(BranchConversationRequestSchema)` to create a new message.
  */
 export const BranchConversationRequestSchema: GenMessage<BranchConversationRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_conversations, 29);
+  messageDesc(file_clara_v1_conversations, 49);
 
 /**
  * @generated from message clara.v1.BranchConversationResponse
@@ -831,7 +1453,7 @@ export type BranchConversationResponse = Message<"clara.v1.BranchConversationRes
  * Use `create(BranchConversationResponseSchema)` to create a new message.
  */
 export const BranchConversationResponseSchema: GenMessage<BranchConversationResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_conversations, 30);
+  messageDesc(file_clara_v1_conversations, 50);
 
 /**
  * @generated from message clara.v1.CompressConversationRequest
@@ -848,7 +1470,7 @@ export type CompressConversationRequest = Message<"clara.v1.CompressConversation
  * Use `create(CompressConversationRequestSchema)` to create a new message.
  */
 export const CompressConversationRequestSchema: GenMessage<CompressConversationRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_conversations, 31);
+  messageDesc(file_clara_v1_conversations, 51);
 
 /**
  * @generated from message clara.v1.CompressConversationResponse
@@ -861,7 +1483,7 @@ export type CompressConversationResponse = Message<"clara.v1.CompressConversatio
  * Use `create(CompressConversationResponseSchema)` to create a new message.
  */
 export const CompressConversationResponseSchema: GenMessage<CompressConversationResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_conversations, 32);
+  messageDesc(file_clara_v1_conversations, 52);
 
 /**
  * @generated from message clara.v1.SetPlanModeRequest
@@ -883,7 +1505,7 @@ export type SetPlanModeRequest = Message<"clara.v1.SetPlanModeRequest"> & {
  * Use `create(SetPlanModeRequestSchema)` to create a new message.
  */
 export const SetPlanModeRequestSchema: GenMessage<SetPlanModeRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_conversations, 33);
+  messageDesc(file_clara_v1_conversations, 53);
 
 /**
  * @generated from message clara.v1.SetPlanModeResponse
@@ -896,7 +1518,7 @@ export type SetPlanModeResponse = Message<"clara.v1.SetPlanModeResponse"> & {
  * Use `create(SetPlanModeResponseSchema)` to create a new message.
  */
 export const SetPlanModeResponseSchema: GenMessage<SetPlanModeResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_conversations, 34);
+  messageDesc(file_clara_v1_conversations, 54);
 
 /**
  * @generated from message clara.v1.ApprovePlanRequest
@@ -923,7 +1545,7 @@ export type ApprovePlanRequest = Message<"clara.v1.ApprovePlanRequest"> & {
  * Use `create(ApprovePlanRequestSchema)` to create a new message.
  */
 export const ApprovePlanRequestSchema: GenMessage<ApprovePlanRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_conversations, 35);
+  messageDesc(file_clara_v1_conversations, 55);
 
 /**
  * @generated from message clara.v1.ApprovePlanResponse
@@ -940,7 +1562,7 @@ export type ApprovePlanResponse = Message<"clara.v1.ApprovePlanResponse"> & {
  * Use `create(ApprovePlanResponseSchema)` to create a new message.
  */
 export const ApprovePlanResponseSchema: GenMessage<ApprovePlanResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_conversations, 36);
+  messageDesc(file_clara_v1_conversations, 56);
 
 /**
  * @generated from message clara.v1.SetMessageFeedbackRequest
@@ -967,7 +1589,7 @@ export type SetMessageFeedbackRequest = Message<"clara.v1.SetMessageFeedbackRequ
  * Use `create(SetMessageFeedbackRequestSchema)` to create a new message.
  */
 export const SetMessageFeedbackRequestSchema: GenMessage<SetMessageFeedbackRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_conversations, 37);
+  messageDesc(file_clara_v1_conversations, 57);
 
 /**
  * @generated from message clara.v1.SetMessageFeedbackResponse
@@ -980,7 +1602,7 @@ export type SetMessageFeedbackResponse = Message<"clara.v1.SetMessageFeedbackRes
  * Use `create(SetMessageFeedbackResponseSchema)` to create a new message.
  */
 export const SetMessageFeedbackResponseSchema: GenMessage<SetMessageFeedbackResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_conversations, 38);
+  messageDesc(file_clara_v1_conversations, 58);
 
 /**
  * @generated from message clara.v1.GetToolCallDetailsRequest
@@ -1002,7 +1624,7 @@ export type GetToolCallDetailsRequest = Message<"clara.v1.GetToolCallDetailsRequ
  * Use `create(GetToolCallDetailsRequestSchema)` to create a new message.
  */
 export const GetToolCallDetailsRequestSchema: GenMessage<GetToolCallDetailsRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_conversations, 39);
+  messageDesc(file_clara_v1_conversations, 59);
 
 /**
  * @generated from message clara.v1.GetToolCallDetailsResponse
@@ -1039,7 +1661,7 @@ export type GetToolCallDetailsResponse = Message<"clara.v1.GetToolCallDetailsRes
  * Use `create(GetToolCallDetailsResponseSchema)` to create a new message.
  */
 export const GetToolCallDetailsResponseSchema: GenMessage<GetToolCallDetailsResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_conversations, 40);
+  messageDesc(file_clara_v1_conversations, 60);
 
 /**
  * @generated from message clara.v1.Goal
@@ -1091,7 +1713,7 @@ export type Goal = Message<"clara.v1.Goal"> & {
  * Use `create(GoalSchema)` to create a new message.
  */
 export const GoalSchema: GenMessage<Goal> = /*@__PURE__*/
-  messageDesc(file_clara_v1_conversations, 41);
+  messageDesc(file_clara_v1_conversations, 61);
 
 /**
  * @generated from message clara.v1.GetGoalRequest
@@ -1108,7 +1730,7 @@ export type GetGoalRequest = Message<"clara.v1.GetGoalRequest"> & {
  * Use `create(GetGoalRequestSchema)` to create a new message.
  */
 export const GetGoalRequestSchema: GenMessage<GetGoalRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_conversations, 42);
+  messageDesc(file_clara_v1_conversations, 62);
 
 /**
  * @generated from message clara.v1.GetGoalResponse
@@ -1125,7 +1747,7 @@ export type GetGoalResponse = Message<"clara.v1.GetGoalResponse"> & {
  * Use `create(GetGoalResponseSchema)` to create a new message.
  */
 export const GetGoalResponseSchema: GenMessage<GetGoalResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_conversations, 43);
+  messageDesc(file_clara_v1_conversations, 63);
 
 /**
  * @generated from message clara.v1.SetGoalRequest
@@ -1162,7 +1784,7 @@ export type SetGoalRequest = Message<"clara.v1.SetGoalRequest"> & {
  * Use `create(SetGoalRequestSchema)` to create a new message.
  */
 export const SetGoalRequestSchema: GenMessage<SetGoalRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_conversations, 44);
+  messageDesc(file_clara_v1_conversations, 64);
 
 /**
  * @generated from message clara.v1.SetGoalResponse
@@ -1179,7 +1801,7 @@ export type SetGoalResponse = Message<"clara.v1.SetGoalResponse"> & {
  * Use `create(SetGoalResponseSchema)` to create a new message.
  */
 export const SetGoalResponseSchema: GenMessage<SetGoalResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_conversations, 45);
+  messageDesc(file_clara_v1_conversations, 65);
 
 /**
  * @generated from message clara.v1.ConfirmInterruptedTurnRequest
@@ -1201,7 +1823,7 @@ export type ConfirmInterruptedTurnRequest = Message<"clara.v1.ConfirmInterrupted
  * Use `create(ConfirmInterruptedTurnRequestSchema)` to create a new message.
  */
 export const ConfirmInterruptedTurnRequestSchema: GenMessage<ConfirmInterruptedTurnRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_conversations, 46);
+  messageDesc(file_clara_v1_conversations, 66);
 
 /**
  * @generated from message clara.v1.ConfirmInterruptedTurnResponse
@@ -1214,7 +1836,7 @@ export type ConfirmInterruptedTurnResponse = Message<"clara.v1.ConfirmInterrupte
  * Use `create(ConfirmInterruptedTurnResponseSchema)` to create a new message.
  */
 export const ConfirmInterruptedTurnResponseSchema: GenMessage<ConfirmInterruptedTurnResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_conversations, 47);
+  messageDesc(file_clara_v1_conversations, 67);
 
 /**
  * @generated from message clara.v1.RetryChannelDeliveryRequest
@@ -1229,6 +1851,11 @@ export type RetryChannelDeliveryRequest = Message<"clara.v1.RetryChannelDelivery
    * @generated from field: string turn_id = 2;
    */
   turnId: string;
+
+  /**
+   * @generated from field: string message_id = 3;
+   */
+  messageId: string;
 };
 
 /**
@@ -1236,7 +1863,7 @@ export type RetryChannelDeliveryRequest = Message<"clara.v1.RetryChannelDelivery
  * Use `create(RetryChannelDeliveryRequestSchema)` to create a new message.
  */
 export const RetryChannelDeliveryRequestSchema: GenMessage<RetryChannelDeliveryRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_conversations, 48);
+  messageDesc(file_clara_v1_conversations, 68);
 
 /**
  * @generated from message clara.v1.RetryChannelDeliveryResponse
@@ -1249,7 +1876,7 @@ export type RetryChannelDeliveryResponse = Message<"clara.v1.RetryChannelDeliver
  * Use `create(RetryChannelDeliveryResponseSchema)` to create a new message.
  */
 export const RetryChannelDeliveryResponseSchema: GenMessage<RetryChannelDeliveryResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_conversations, 49);
+  messageDesc(file_clara_v1_conversations, 69);
 
 /**
  * @generated from message clara.v1.SetConversationPresentationRequest
@@ -1284,6 +1911,11 @@ export type SetConversationPresentationRequest = Message<"clara.v1.SetConversati
    * @generated from field: optional string reasoning_effort = 6;
    */
   reasoningEffort?: string | undefined;
+
+  /**
+   * @generated from field: optional string avatar_path = 7;
+   */
+  avatarPath?: string | undefined;
 };
 
 /**
@@ -1291,7 +1923,7 @@ export type SetConversationPresentationRequest = Message<"clara.v1.SetConversati
  * Use `create(SetConversationPresentationRequestSchema)` to create a new message.
  */
 export const SetConversationPresentationRequestSchema: GenMessage<SetConversationPresentationRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_conversations, 50);
+  messageDesc(file_clara_v1_conversations, 70);
 
 /**
  * @generated from message clara.v1.SetConversationPresentationResponse
@@ -1308,7 +1940,7 @@ export type SetConversationPresentationResponse = Message<"clara.v1.SetConversat
  * Use `create(SetConversationPresentationResponseSchema)` to create a new message.
  */
 export const SetConversationPresentationResponseSchema: GenMessage<SetConversationPresentationResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_conversations, 51);
+  messageDesc(file_clara_v1_conversations, 71);
 
 /**
  * @generated from message clara.v1.ControlClaraRequest
@@ -1330,7 +1962,7 @@ export type ControlClaraRequest = Message<"clara.v1.ControlClaraRequest"> & {
  * Use `create(ControlClaraRequestSchema)` to create a new message.
  */
 export const ControlClaraRequestSchema: GenMessage<ControlClaraRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_conversations, 52);
+  messageDesc(file_clara_v1_conversations, 72);
 
 /**
  * @generated from message clara.v1.ControlClaraResponse
@@ -1347,7 +1979,7 @@ export type ControlClaraResponse = Message<"clara.v1.ControlClaraResponse"> & {
  * Use `create(ControlClaraResponseSchema)` to create a new message.
  */
 export const ControlClaraResponseSchema: GenMessage<ControlClaraResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_conversations, 53);
+  messageDesc(file_clara_v1_conversations, 73);
 
 /**
  * @generated from enum clara.v1.TurnMode

@@ -1,0 +1,90 @@
+.rail-home {
+  position: relative;
+}
+
+.rail-home-unread,
+.clara-shortcut-unread {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.rail-home-unread {
+  position: absolute;
+  inset: 4px 4px auto auto;
+}
+
+.clara-shortcut-unread {
+  margin-inline-start: auto;
+}
+
+.reply-notices {
+  position: fixed;
+  z-index: 35;
+  inset: max(56px, calc(env(safe-area-inset-top) + 46px)) max(14px, env(safe-area-inset-right)) auto auto;
+  display: grid;
+  gap: 8px;
+  width: min(320px, calc(100vw - 28px));
+  pointer-events: none;
+}
+
+.reply-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 6px;
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  background: var(--panel);
+  box-shadow: 0 4px 20px #0003;
+  pointer-events: auto;
+}
+
+.reply-notice-open {
+  display: grid;
+  flex: 1;
+  gap: 3px;
+  min-width: 0;
+  padding: 7px 9px;
+  text-align: start;
+  border-radius: 9px;
+}
+
+.reply-notice-open:hover {
+  background: var(--hover);
+}
+
+.reply-notice-open strong,
+.reply-notice-open span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reply-notice-open span {
+  color: var(--muted);
+}
+
+.topbar-project-icon {
+  flex: none;
+  margin-inline: 3px;
+}
+
+.locked-chat-input {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  color: var(--muted);
+}
+
+.locked-chat-input span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}

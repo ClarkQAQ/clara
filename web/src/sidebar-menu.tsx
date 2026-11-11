@@ -1,0 +1,253 @@
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import { Check, ChevronLeft, ChevronRight } from 'lucide-react'
+
+export type SidebarMenuItem = {
+  id: string
+  label: string
+  icon?: ReactNode
+  disabled?: boolean
+  danger?: boolean
+  separated?: boolean
+  checked?: boolean
+  checkbox?: boolean
+} & ({ items: SidebarMenuItem[]; action?: never } | { action: () => void; items?: never })
+
+const margin = 8
+const gap = 5
+
+function itemsOf(panel: HTMLElement | null) {
+  return Array.from(panel?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? [])
+}
+
+function fit(position: number, lower: number, upper: number) {
+  return Math.max(lower, Math.min(position, upper))
+}
+
+export function SidebarMenu({ anchor, close, label, items, compact }: {
+  anchor: HTMLButtonElement
+  close: () => void
+  label: string
+  items: SidebarMenuItem[]
+  compact?: boolean
+}) {
+  const popup = useRef<HTMLDivElement>(null)
+  const main = useRef<HTMLDivElement>(null)
+  const submenu = useRef<HTMLDivElement>(null)
+  const parent = useRef<HTMLButtonElement>(null)
+  const moveFocus = useRef<'main' | 'submenu' | 'parent' | undefined>('main')
+  const closeRef = useRef(close)
+  closeRef.current = close
+  const [branch, setBranch] = useState('')
+  const [stacked, setStacked] = useState(() => window.innerWidth < 640)
+  const leave = useRef<number | undefined>(undefined)
+  const current = items.find(item => item.id === branch && item.items)
+  const stackOpen = stacked && !!current
+
+  function closeBranch() {
+    moveFocus.current = 'parent'
+    setBranch('')
+  }
+
+  function enter(item: SidebarMenuItem, focus: boolean) {
+    if (!item.items) {
+      setBranch('')
+      return
+    }
+    if (focus && branch === item.id && !stacked) {
+      itemsOf(submenu.current)[0]?.focus()
+      return
+    }
+    if (focus) moveFocus.current = 'submenu'
+    setBranch(item.id)
+  }
+
+  function leavePopup() {
+    window.clearTimeout(leave.current)
+    leave.current = window.setTimeout(() => {
+      if (!submenu.current?.contains(document.activeElement)) setBranch('')
+    }, 170)
+  }
+
+  useLayoutEffect(() => {
+    const panel = main.current
+    if (!panel) return
+    const viewport = window.visualViewport
+    const scroller = anchor.closest('.conversation-navigation')
+    function place() {
+      if (!panel) return
+      const x = viewport?.offsetLeft ?? 0
+      const y = viewport?.offsetTop ?? 0
+      const width = viewport?.width ?? window.innerWidth
+      const height = viewport?.height ?? window.innerHeight
+      const right = x + width - margin
+      const bottom = y + height - margin
+      const box = anchor.getBoundingClientRect()
+      const visible = scroller?.getBoundingClientRect()
+      if (!anchor.isConnected || !anchor.getClientRects().length ||
+          (visible && (box.bottom <= visible.top || box.top >= visible.bottom))) {
+        closeRef.current()
+        return
+      }
+      setStacked(width < 640)
+      panel.style.maxHeight = Math.max(0, height - margin * 2) + 'px'
+      const left = fit(box.left, x + margin, right - panel.offsetWidth)
+      panel.style.left = left + 'px'
+      panel.style.top = fit(box.bottom + gap, y + margin, bottom - panel.offsetHeight) + 'px'
+      const child = submenu.current
+      const trigger = parent.current
+      if (!child || !trigger) return
+      const rootBox = panel.getBoundingClientRect()
+      child.style.maxHeight = Math.max(0, height - margin * 2) + 'px'
+      const onRight = rootBox.right + gap + child.offsetWidth <= right
+      const childLeft = onRight ? rootBox.right + gap : rootBox.left - gap - child.offsetWidth
+      child.style.left = fit(childLeft, x + margin, right - child.offsetWidth) + 'px'
+      child.style.top = fit(trigger.getBoundingClientRect().top - 8, y + margin, bottom - child.offsetHeight) + 'px'
+    }
+    const resize = new ResizeObserver(place)
+    resize.observe(panel)
+    if (submenu.current) resize.observe(submenu.current)
+    resize.observe(anchor)
+    place()
+    window.addEventListener('resize', place)
+    window.addEventListener('scroll', place, true)
+    viewport?.addEventListener('resize', place)
+    viewport?.addEventListener('scroll', place)
+    return () => {
+      resize.disconnect()
+      window.removeEventListener('resize', place)
+      window.removeEventListener('scroll', place, true)
+      viewport?.removeEventListener('resize', place)
+      viewport?.removeEventListener('scroll', place)
+    }
+  }, [anchor, branch, stacked])
+
+  useLayoutEffect(() => {
+    const outside = (event: PointerEvent) => {
+      const target = event.target as Node
+      if (!popup.current?.contains(target) && !anchor.contains(target)) closeRef.current()
+    }
+    document.addEventListener('pointerdown', outside)
+    return () => {
+      window.clearTimeout(leave.current)
+      document.removeEventListener('pointerdown', outside)
+    }
+  }, [anchor])
+
+  useLayoutEffect(() => {
+    if (moveFocus.current === 'submenu') itemsOf(stacked ? main.current : submenu.current)[stacked ? 1 : 0]?.focus()
+    if (moveFocus.current === 'main') itemsOf(main.current)[0]?.focus()
+    if (moveFocus.current === 'parent') {
+      const trigger = itemsOf(main.current).find(button => button.dataset.returnFocus === 'true')
+      ;(trigger ?? itemsOf(main.current)[0])?.focus({ preventScroll: true })
+    }
+    moveFocus.current = undefined
+  }, [branch, stacked])
+
+  function keyDown(event: KeyboardEvent<HTMLDivElement>, inSubmenu: boolean) {
+    const buttons = itemsOf(event.currentTarget)
+    const index = buttons.indexOf(document.activeElement as HTMLButtonElement)
+    const length = buttons.length
+    switch (event.key) {
+      case 'ArrowDown':
+      case 'ArrowUp':
+      case 'Home':
+      case 'End': {
+        event.preventDefault()
+        if (!length) return
+        const next = event.key === 'Home' ? 0 : event.key === 'End' ? length - 1 :
+          (index + (event.key === 'ArrowDown' ? 1 : -1) + length) % length
+        buttons[next]?.focus()
+        if (!inSubmenu && branch) setBranch('')
+        break
+      }
+      case 'ArrowRight':
+        if (!inSubmenu && buttons[index]?.getAttribute('aria-haspopup') === 'menu') {
+          event.preventDefault()
+          buttons[index].click()
+        }
+        break
+      case 'ArrowLeft':
+      case 'Escape':
+        if (event.key === 'ArrowLeft' && !inSubmenu) break
+        event.preventDefault()
+        event.stopPropagation()
+        if (inSubmenu) closeBranch()
+        else {
+          close()
+          anchor.focus({ preventScroll: true })
+        }
+        break
+      case 'Tab':
+        close()
+        anchor.focus({ preventScroll: true })
+        break
+    }
+  }
+
+  const returnId = useRef('')
+  if (current) returnId.current = current.id
+  function actions(list: SidebarMenuItem[], nested: boolean) {
+    return list.map(item => {
+      const selected = !nested && item.id === branch
+      return <button
+        key={item.id}
+        ref={selected ? parent : undefined}
+        type="button"
+        role={item.checked === undefined ? 'menuitem' : item.checkbox ? 'menuitemcheckbox' : 'menuitemradio'}
+        tabIndex={-1}
+        aria-haspopup={item.items ? 'menu' : undefined}
+        aria-expanded={item.items ? selected : undefined}
+        aria-checked={item.checked}
+        className={item.danger ? 'danger' : undefined}
+        data-return-focus={item.id === returnId.current}
+        data-separated={item.separated}
+        disabled={item.disabled}
+        onPointerEnter={event => {
+          if (!nested && !stacked && !item.disabled && event.pointerType === 'mouse') enter(item, false)
+        }}
+        onClick={() => item.items ? enter(item, true) : item.action()}
+      >
+        {item.icon}
+        <span>{item.label}</span>
+        {item.items && <ChevronRight className="sidebar-menu-trailing" aria-hidden="true" />}
+        {item.checked && <Check className="sidebar-menu-trailing" aria-hidden="true" />}
+      </button>
+    })
+  }
+  return createPortal(
+    <div
+      ref={popup}
+      onPointerEnter={() => window.clearTimeout(leave.current)}
+      onPointerLeave={event => {
+        if (!stacked && event.pointerType === 'mouse') leavePopup()
+      }}
+    >
+      <div
+        ref={main}
+        className="sidebar-popup-panel"
+        data-compact={compact}
+        role="menu"
+        aria-label={stackOpen ? current.label : label}
+        onKeyDown={event => keyDown(event, stackOpen)}
+      >
+        {stackOpen ? <>
+          <button type="button" role="menuitem" tabIndex={-1} onClick={closeBranch}>
+            <ChevronLeft aria-hidden="true" /><span>返回</span>
+          </button>
+          {actions(current.items!, true)}
+        </> : actions(items, false)}
+      </div>
+      {!stacked && current && <div
+        ref={submenu}
+        className="sidebar-popup-panel sidebar-popup-submenu"
+        role="menu"
+        aria-label={current.label}
+        onKeyDown={event => keyDown(event, true)}
+      >
+        {actions(current.items!, true)}
+      </div>}
+    </div>,
+    document.body,
+  )
+}

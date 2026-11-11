@@ -1,8 +1,36 @@
 version: "2"
 sql:
   - engine: sqlite
-    schema: [internal/db/owners.sql, internal/db/accounts.sql, internal/db/accounts_v2.sql, internal/db/conversations.sql, internal/db/conversations_v2.sql, internal/db/files.sql, internal/db/devices.sql]
-    queries: internal/db/queries.sql
+    schema:
+      - internal/db/owners.sql
+      - internal/db/accounts.sql
+      - internal/db/accounts_v2.sql
+      - internal/db/accounts_v3.sql
+      - internal/db/accounts_v4.sql
+      - internal/db/conversations.sql
+      - internal/db/conversations_v2.sql
+      - internal/db/conversations_v3.sql
+      - internal/db/conversations_v4.sql
+      - internal/db/conversations_v5.sql
+      - internal/db/conversations_v6.sql
+      - internal/db/conversations_v7.sql
+      - internal/db/conversations_v8.sql
+      - internal/db/conversations_v9.sql
+      - internal/db/conversations_v10.sql
+      - internal/db/conversations_v11.sql
+      - internal/db/conversations_v12.sql
+      - internal/db/conversations_v13.sql
+      - internal/db/conversations_v14.sql
+      - internal/db/files.sql
+      - internal/db/devices.sql
+    queries:
+      - internal/db/queries.sql
+      - internal/db/context_queries.sql
+      - internal/db/message_queries.sql
+      - internal/db/agent_queries.sql
+      - internal/db/channel_queries.sql
+      - internal/db/server_queries.sql
+      - internal/db/activity_queries.sql
     gen:
       go:
         package: query

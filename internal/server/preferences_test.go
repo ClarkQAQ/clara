@@ -1,0 +1,214 @@
+package server
+
+import (
+	"context"
+	"log/slog"
+	"sync"
+	"testing"
+	"time"
+
+	"clara-cloud/internal/agent"
+	"clara-cloud/internal/auth"
+	"clara-cloud/internal/config"
+	"clara-cloud/internal/db"
+	v1 "clara-cloud/internal/rpc/clara/v1"
+	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
+)
+
+func preferenceRequest[T any](value *T, token string) *connect.Request[T] {
+	req := connect.NewRequest(value)
+	req.Header().Set("Authorization", "Bearer "+token)
+	return req
+}
+func appearanceFixture() *v1.AppearanceSettings {
+	profile := &v1.AppearanceProfile{Preset: "clara", Accent: "pink", InterfaceSize: 14, ContentSize: 15, CodeSize: 12, Contrast: 60}
+	return &v1.AppearanceSettings{Mode: "dark", Shared: profile, Light: proto.Clone(profile).(*v1.AppearanceProfile), Dark: proto.Clone(profile).(*v1.AppearanceProfile), ReducedMotion: "system", DiffStyle: "color"}
+}
+func TestPreferencesIsolationVersionsAndSidebar(t *testing.T) {
+	ctx := context.Background()
+	database, err := db.Open(ctx, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer database.Close()
+	accounts := auth.Service{DB: database, Config: config.Env{Registration: true, SessionTTL: time.Hour}}
+	owner, err := accounts.Register(ctx, "owner@preferences.test", "preferences-owner-password")
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := accounts.Register(ctx, "other@preferences.test", "preferences-other-password")
+	if err != nil {
+		t.Fatal(err)
+	}
+	token, err := accounts.Issue(ctx, owner.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	otherToken, err := accounts.Issue(ctx, other.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	agents := agent.New(database, nil, nil, nil, 1, slog.Default())
+	app := Server{Auth: accounts, Agents: agents, Log: slog.Default()}
+	initial, err := app.GetPreferences(ctx, preferenceRequest(&v1.GetPreferencesRequest{}, token))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if initial.Msg.Preferences.Appearance != nil || initial.Msg.Preferences.AppearanceVersion != 0 {
+		t.Fatal("unexpected initial preference")
+	}
+	saved, err := app.UpdateAppearance(ctx, preferenceRequest(&v1.UpdateAppearanceRequest{Appearance: appearanceFixture()}, token))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved.Msg.Preferences.AppearanceVersion != 1 {
+		t.Fatal("version did not advance")
+	}
+	_, err = app.UpdateAppearance(ctx, preferenceRequest(&v1.UpdateAppearanceRequest{Appearance: appearanceFixture()}, token))
+	if connect.CodeOf(err) != connect.CodeAborted {
+		t.Fatalf("stale appearance accepted: %v", err)
+	}
+	invalid := appearanceFixture()
+	invalid.Shared.ContentSize = 500
+	_, err = app.UpdateAppearance(ctx, preferenceRequest(&v1.UpdateAppearanceRequest{Appearance: invalid, Version: 1}, token))
+	if connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("invalid size accepted: %v", err)
+	}
+	sidebar, err := app.UpdateSidebarSettings(ctx, preferenceRequest(&v1.UpdateSidebarSettingsRequest{Sidebar: &v1.SidebarSettings{Sort: "manual", ShowGroups: true}}, token))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sidebar.Msg.Preferences.AppearanceVersion != 1 || sidebar.Msg.Preferences.SidebarVersion != 1 || !proto.Equal(sidebar.Msg.Preferences.Appearance, appearanceFixture()) {
+		t.Fatal("sidebar save overwrote appearance")
+	}
+	isolated, err := app.GetPreferences(ctx, preferenceRequest(&v1.GetPreferencesRequest{}, otherToken))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if isolated.Msg.Preferences.Appearance != nil || isolated.Msg.Preferences.Sidebar != nil {
+		t.Fatal("preferences leaked across accounts")
+	}
+
+	chat, err := agents.Create(ctx, owner.ID, "聊天", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	foreign, err := agents.Create(ctx, other.ID, "其他账号", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	created, err := app.PutSidebarGroup(ctx, preferenceRequest(&v1.PutSidebarGroupRequest{Group: &v1.SidebarGroup{Title: " 工作 "}}, token))
+	if err != nil {
+		t.Fatal(err)
+	}
+	group := created.Msg.Sidebar.Groups[0]
+	if group.Title != "工作" || created.Msg.Sidebar.Version != 1 || group.GetIcon() != "folder" ||
+		group.GetMemoryMode() != "default" || !group.GetWorkspaceAccess() {
+		t.Fatal("invalid group")
+	}
+	_, err = app.MoveSidebarConversation(ctx, preferenceRequest(&v1.MoveSidebarConversationRequest{Id: foreign.ID, GroupId: group.Id, Version: 1}, token))
+	if connect.CodeOf(err) != connect.CodeNotFound {
+		t.Fatalf("foreign conversation moved: %v", err)
+	}
+	_, err = app.MoveSidebarConversation(ctx, preferenceRequest(&v1.MoveSidebarConversationRequest{
+		Id: chat.ID, GroupId: group.Id, Version: 1, ConversationIds: []string{chat.ID, foreign.ID},
+	}, token))
+	if connect.CodeOf(err) != connect.CodeNotFound {
+		t.Fatalf("atomic move accepted a foreign reorder: %v", err)
+	}
+	unchanged, err := agents.Get(ctx, owner.ID, chat.ID)
+	if err != nil || unchanged.GroupID != "" || unchanged.ManualOrder != chat.ManualOrder {
+		t.Fatalf("failed reorder left a partial move: %+v, %v", unchanged, err)
+	}
+	moved, err := app.MoveSidebarConversation(ctx, preferenceRequest(&v1.MoveSidebarConversationRequest{
+		Id: chat.ID, GroupId: group.Id, Version: 1, ConversationIds: []string{chat.ID},
+	}, token))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = app.MoveSidebarConversation(ctx, preferenceRequest(&v1.MoveSidebarConversationRequest{Id: foreign.ID, GroupId: group.Id}, otherToken))
+	if connect.CodeOf(err) != connect.CodeNotFound {
+		t.Fatalf("foreign group accepted: %v", err)
+	}
+	_, err = app.ReorderSidebar(ctx, preferenceRequest(&v1.ReorderSidebarRequest{ConversationIds: []string{chat.ID, foreign.ID}, Version: moved.Msg.Sidebar.Version}, token))
+	if connect.CodeOf(err) != connect.CodeNotFound {
+		t.Fatalf("foreign reorder accepted: %v", err)
+	}
+	state, err := app.GetSidebar(ctx, preferenceRequest(&v1.GetSidebarRequest{}, token))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if state.Msg.Sidebar.Version != moved.Msg.Sidebar.Version {
+		t.Fatal("failed reorder incremented version")
+	}
+	edited, err := app.PutSidebarGroup(ctx, preferenceRequest(&v1.PutSidebarGroupRequest{
+		Version: state.Msg.Sidebar.Version, Group: &v1.SidebarGroup{
+			Id: group.Id, Title: group.Title, Icon: proto.String("code"), Color: proto.String("#a47cf1"),
+			Instructions: proto.String("  项目说明  "), Pinned: proto.Bool(true), WorkspaceAccess: proto.Bool(false),
+		},
+	}, token))
+	if err != nil {
+		t.Fatal(err)
+	}
+	group = edited.Msg.Sidebar.Groups[0]
+	if group.GetIcon() != "code" || group.GetColor() != "#a47cf1" ||
+		group.GetInstructions() != "项目说明" || !group.GetPinned() || group.GetWorkspaceAccess() {
+		t.Fatalf("project metadata did not persist: %v", group)
+	}
+	_, err = app.PutSidebarGroup(ctx, preferenceRequest(&v1.PutSidebarGroupRequest{
+		Version: edited.Msg.Sidebar.Version,
+		Group:   &v1.SidebarGroup{Id: group.Id, Title: group.Title, MemoryMode: proto.String("project")},
+	}, token))
+	if connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("project memory mode changed after creation: %v", err)
+	}
+	list, err := app.ListConversations(ctx, preferenceRequest(&v1.ListConversationsRequest{}, token))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if list.Msg.Conversations[0].UpdatedAt != chat.UpdatedAt || list.Msg.Conversations[0].GroupId != group.Id {
+		t.Fatal("moving changed activity time or lost group")
+	}
+	_, err = app.UpdateConversation(ctx, preferenceRequest(&v1.UpdateConversationRequest{Id: chat.ID, Archived: proto.Bool(true)}, token))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = app.DeleteSidebarGroup(ctx, preferenceRequest(&v1.DeleteSidebarGroupRequest{Id: group.Id, Version: edited.Msg.Sidebar.Version}, token))
+	if err != nil {
+		t.Fatal(err)
+	}
+	list, err = app.ListConversations(ctx, preferenceRequest(&v1.ListConversationsRequest{}, token))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list.Msg.Conversations) != 1 || list.Msg.Conversations[0].GroupId != "" || !list.Msg.Conversations[0].Archived {
+		t.Fatal("deleting group lost archived conversation")
+	}
+
+	var wg sync.WaitGroup
+	codes := make(chan connect.Code, 2)
+	for range 2 {
+		wg.Go(func() {
+			_, err := app.UpdateAppearance(ctx, preferenceRequest(&v1.UpdateAppearanceRequest{Appearance: appearanceFixture(), Version: 1}, token))
+			if err == nil {
+				codes <- 0
+			} else {
+				codes <- connect.CodeOf(err)
+			}
+		})
+	}
+	wg.Wait()
+	close(codes)
+	failures := 0
+	for code := range codes {
+		if code == connect.CodeAborted {
+			failures++
+		} else if code != connect.Code(0) {
+			t.Fatalf("unexpected concurrent error: %v", code)
+		}
+	}
+	if failures != 1 {
+		t.Fatalf("concurrent saves did not conflict: %d", failures)
+	}
+}

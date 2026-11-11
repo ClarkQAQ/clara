@@ -1,0 +1,108 @@
+syntax = "proto3";
+
+package clara.v1;
+
+option go_package = "clara-cloud/internal/rpc/clara/v1;clarav1";
+
+message AppearanceProfile {
+  string preset = 1;
+  string accent = 2;
+  string light_background = 3;
+  string light_foreground = 4;
+  string dark_background = 5;
+  string dark_foreground = 6;
+  int32 interface_size = 7;
+  int32 content_size = 8;
+  int32 code_size = 9;
+  int32 contrast = 10;
+}
+
+message AppearanceSettings {
+  string mode = 1;
+  bool separate_modes = 2;
+  AppearanceProfile shared = 3;
+  AppearanceProfile light = 4;
+  AppearanceProfile dark = 5;
+  string reduced_motion = 6;
+  bool smart_punctuation = 7;
+  bool full_width = 8;
+  string diff_style = 9;
+  bool separate_initialized = 10;
+}
+
+message SidebarSettings {
+  string sort = 1;
+  bool show_pinned = 2;
+  bool show_groups = 3;
+  bool show_empty_groups = 4;
+  bool manual_initialized = 5;
+  bool hide_project_chats = 6;
+  string chat_type = 7;
+}
+
+message ComposerSettings { string followup_mode = 1; }
+message UpdateComposerSettingsRequest { ComposerSettings composer = 1; int64 version = 2; }
+message UpdateComposerSettingsResponse { Preferences preferences = 1; }
+
+message GetPreferencesRequest {}
+message Preferences {
+  AppearanceSettings appearance = 1;
+  SidebarSettings sidebar = 2;
+  int64 appearance_version = 3;
+  int64 sidebar_version = 4;
+  ComposerSettings composer = 5;
+  int64 composer_version = 6;
+}
+message UpdateAppearanceRequest {
+  AppearanceSettings appearance = 1;
+  int64 version = 2;
+}
+message UpdateSidebarSettingsRequest {
+  SidebarSettings sidebar = 1;
+  int64 version = 2;
+}
+
+message SidebarGroup {
+  string id = 1;
+  string title = 2;
+  bool collapsed = 3;
+  optional string icon = 4;
+  optional string color = 5;
+  optional string memory_mode = 6;
+  optional string instructions = 7;
+  optional bool pinned = 8;
+  optional bool workspace_access = 9;
+}
+message GetSidebarRequest {}
+message SidebarState {
+  repeated SidebarGroup groups = 1;
+  int64 version = 2;
+}
+message PutSidebarGroupRequest {
+  SidebarGroup group = 1;
+  int64 version = 2;
+}
+message DeleteSidebarGroupRequest {
+  string id = 1;
+  int64 version = 2;
+}
+message ReorderSidebarRequest {
+  repeated string group_ids = 1;
+  repeated string conversation_ids = 2;
+  int64 version = 3;
+}
+message MoveSidebarConversationRequest {
+  string id = 1;
+  string group_id = 2;
+  int64 version = 3;
+  repeated string conversation_ids = 4;
+}
+
+message GetPreferencesResponse { Preferences preferences = 1; }
+message UpdateAppearanceResponse { Preferences preferences = 1; }
+message UpdateSidebarSettingsResponse { Preferences preferences = 1; }
+message GetSidebarResponse { SidebarState sidebar = 1; }
+message PutSidebarGroupResponse { SidebarState sidebar = 1; }
+message DeleteSidebarGroupResponse { SidebarState sidebar = 1; }
+message ReorderSidebarResponse { SidebarState sidebar = 1; }
+message MoveSidebarConversationResponse { SidebarState sidebar = 1; }

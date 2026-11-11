@@ -23,7 +23,27 @@ go run . server
 
 ## 执行与存储
 
-- `local:///` 是账号共享工作空间。Agent 文件工具和 go-bash 操作同一棵树。技能放在 `/.agents/skills/<name>/SKILL.md`，贴纸放在 `/.agents/stickers`。Clara 的持久记忆从 `/.agents/MEMORY.md` 加载。
+普通对话与常驻 Clara 使用独立调度器和运行记录，共享模型、文件能力以及账号额度。`resident_agents`、`resident_runs`、`resident_events` 保存 Clara 身份、执行和收件事件；`turns` 只保存普通对话运行。旧会话 ID 保留为消息流和展示设置的兼容入口，`runs` 视图用于统一查询与兼容操作。Clara 空闲时不调用模型，预留内部 tick 事件入口，尚未启动周期 tick。
+
+Clara 通过 `manage_conversations` 管理当前账号的普通对话，包括查看归档记录、创建、代发、停止、改名、置顶、归档/恢复、删除、配置模型、计划模式、答疑、批准计划及队列操作。`send` 默认 `mode=queue`，显式 `mode=steer` 可补充当前执行；返回 `dispatch_id`、`message_id`、状态和已分配的 `turn_id`。代发气泡及队列显示独立的主 Agent 身份，用户发送接口不能指定该身份。
+
+`delegations` 持久化委派与执行关联。成功、失败、停止、未知中断和取消都会生成去重的内部回调，目标对话删除后仍保留结果快照。主 Agent 自动读取回调并决定下一步，暂停、额度不足或等待确认时延后处理。目标 Agent 提问会通知主 Agent，等待答复期间释放计算槽位。主 Agent 可回答问题和批准计划，未知操作结果仍须用户核对确认。用户需要了解结果或进展时，主 Agent 通过 `message_send` 发送普通消息。停止会取消绑定该执行但尚未读取的委派，其他排队消息保留暂停状态。撤销、清空、归档或删除会取消对应的排队委派并回调。
+
+运行 `(cd web && node verify-delegation.mjs)` 可验证确定性模型的创建、委派、自动答疑、内部回调和桌面及移动端的普通消息展示，测试使用临时账号和数据。
+
+`messages` 是永久收发记录，`agent_contexts` 是独立的工作上下文。压缩、折叠、重启和重置只影响上下文；明确删除对话或账号仍删除相应数据。`compress_context` 保存摘要，`fold_context` 保留检索提示和当前交流，`message_search` 支持正文检索、原文分段续读和邻近消息分页，不返回思考或工具调用。普通对话保留分支检查点；Clara 完成运行后释放恢复检查点，下一次运行直接读取持久上下文。
+
+两套 Agent 共用 Clara Code 的提示词组装框架、账号级 `AGENTS.md` 和按工具启用的能力指令。普通 Agent 使用 Coding 基底，支持计划审批和持续目标。Clara 使用独立的秘书、陪伴和管理角色提示词，可用 `get_plan` 和 `update_plan` 管理自己的工作清单。工作区规则、Clara 记忆和当前任务状态通过独立的提示词窗口装入模型请求，窗口与工作上下文一起校验和保存。
+
+Cloud 自有的提示词和工具引导集中在 `internal/agent/prompts` 的 Markdown 模板中，随 Go 二进制嵌入。可用工具、运行模式和工作区参数由 Go 提供。
+
+Clara 的 Web 与外部聊天渠道共享上下文，通过 `channel_list` 发现目标，再用 `message_send(channel, text, attachments?, reply_to?)` 显式发送。Clara 默认直接回复，需要指明上下文时可通过 `reply_to` 选择同一渠道的消息。每次调用发一句简短纯文本，代码或格式化内容通过附件交付。模型普通文本不会自动成为 Clara 回复。每次工具发信独立持久化、去重和投递，结果未知时需核对后重试。Web 汇总所有渠道消息，显示来源／目标和投递状态。普通对话保持流式回复。
+
+Clara 的提示词提供 Web 发信示例，要求问题、进度和结果都通过工具发送。针对已消费的用户／渠道输入，如果模型以非空文本结束却没有对应的发信记录，运行时会持久化一次内部提醒，让模型纠正；仍只输出文本时将运行标为失败。主动空文本结束和内部事件允许静默，内部正文不会自动转为聊天消息。纠正状态随检查点恢复，已有发信记录不会因纠正而重复发送。
+
+分库启动时自动事务迁移旧数据，不调用模型或发送消息。无法确认来源的旧消息显示“历史渠道未知”。旧 Clara 的持续目标停止调度，已有记录保留。Clara 专用 RPC 包括 `GetClara`、`SendClaraMessage`、`GetClaraTimeline`、`WatchClara`、`StopClaraRun`、`ControlClara` 与 `RewriteClaraContext`，旧入口继续兼容。
+
+- `local:///` 是账号共享工作空间。Agent 文件工具和 go-bash 操作同一棵树。本地 go-bash 是无网络的受限命令环境，可用 `which` 查看虚拟路径上的命令。技能放在 `/.agents/skills/<name>/SKILL.md`，贴纸放在 `/.agents/stickers`。Clara 的持久记忆从 `/.agents/MEMORY.md` 加载。
 - Clara 可使用已授权设备。将部署的 SSH 公钥安装到目标账号，并在设置中填写设备别名、主机端口和独立核对过的主机指纹。命令用 `ssh://<别名>/路径`，文件用 `sftp://<别名>/路径`。
 - `BLOB_BACKEND=localfs` 将对象存放在 `DATA_ROOT/blobs`。`s3fs` 使用 AWS SDK 的凭据链，配置 `S3_BUCKET`、`S3_REGION` 和 `S3_PREFIX`，S3 兼容服务可用 `S3_ENDPOINT`。SQLite 仍留在数据目录。每个部署使用独占的桶前缀。切换后端前需迁移已有对象。
 - OIDC 配置 `WEB_PUBLIC_URL` 和 `OIDC_PROVIDERS`，回调地址为 `/oidc/<名称>/callback`。已存在的密码账号不会仅凭同名邮箱自动绑定第三方身份。

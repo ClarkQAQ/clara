@@ -47,7 +47,7 @@ func TestStoppedAndFailedTurnsKeepToolDetails(t *testing.T) {
 			var status string
 			var started, finished int64
 			if err := s.DB.QueryRowContext(ctx, `SELECT t.state,t.finished_at,
-		(SELECT created_at FROM events WHERE turn_id=t.id AND kind='state' AND body='running') FROM turns t WHERE id=?`,
+		(SELECT created_at FROM events WHERE turn_id=t.id AND kind='state' AND body='running') FROM runs t WHERE id=?`,
 				turn).Scan(&status, &finished, &started); err != nil || status != terminal || started <= 0 || finished < started {
 				t.Fatalf("unexpected terminal time: %q [%d, %d] %v", status, started, finished, err)
 			}

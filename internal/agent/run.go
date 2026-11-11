@@ -1,42 +1,66 @@
 package agent
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io/fs"
 	"strings"
 	"sync/atomic"
 	"time"
 
+	"clara-cloud/internal/agent/prompts"
 	"clara-cloud/internal/agentfs"
+	"clara-cloud/internal/db/query"
 	"clara-cloud/internal/relay"
 	"clara-code/pkg/core"
 	"clara-code/pkg/core/prompt"
 	"clara-code/pkg/model"
 	"clara-code/pkg/tool"
-	corefs "clara-code/pkg/tool/fs"
 )
 
 type job struct {
 	turn, conversation, account, title, kind, cwd string
-	modelAlias, effort                            string
-	plan                                          bool
+	modelAlias, effort, retiredMode               string
+	plan, temporary                               bool
+	project                                       query.SidebarGroup
 }
 
+func (j job) inPlanMode() bool { return j.kind == "ordinary" && j.plan }
+
 type checkpoint struct {
-	StagedFinal bool
-	History     []model.Message
-	Staged      []model.Message
-	Results     map[string]model.Message
-	Effects     map[string]bool
-	Final       string
-	Complete    bool
+	PromptWindow     json.RawMessage `json:"-"`
+	Rewrite          *contextRewrite `json:",omitempty"`
+	ContextVersion   int64
+	StagedFinal      bool
+	History          []model.Message
+	Staged           []model.Message
+	Results          map[string]model.Message
+	Effects          map[string]bool
+	Final            string
+	Complete         bool
+	ReplyReminderFor int64 `json:",omitempty"`
 }
 
 func (s *Service) run(ctx context.Context, j job) error {
+	conversation, err := s.Get(ctx, j.account, j.conversation)
+	if err != nil {
+		return err
+	}
+	j.temporary = conversation.Temporary != 0
+	if j.temporary {
+		ctx = relay.WithoutRequestBodyLogging(ctx)
+	}
+	j.project, err = readProject(ctx, s.DB.Q, j.account, conversation.GroupID)
+	if err != nil {
+		return err
+	}
+	return s.execute(ctx, j, s.stream, nil)
+}
+
+func (s *Service) execute(ctx context.Context, j job, stream func(context.Context, job, *checkpoint, model.LanguageModel) error, checkCompletion func(context.Context, job, *checkpoint) error) error {
 	state, err := s.begin(ctx, j)
 	if err != nil {
 		return err
@@ -44,8 +68,24 @@ func (s *Service) run(ctx context.Context, j job) error {
 	if state == nil {
 		return nil
 	}
+	state.discardLegacyPrompt()
+	if j.retiredMode == "" {
+		if err := s.recoverQuestions(ctx, j, state); err != nil {
+			return err
+		}
+	}
+	if err := recoverDeliveries(ctx, s.DB, j.turn, state); err != nil {
+		return err
+	}
 	if state.recoverPending() {
 		return s.finish(ctx, j, state, "interrupted", "有操作已开始，但结果尚未确认。请核对设备或渠道状态，再发送新消息继续。")
+	}
+	if j.retiredMode != "" {
+		detail := "持续目标已停用。"
+		if j.retiredMode == "plan" {
+			detail = "计划模式已停用。"
+		}
+		return s.finish(ctx, j, state, "stopped", detail)
 	}
 	if err := s.save(ctx, j, state); err != nil {
 		return err
@@ -54,16 +94,29 @@ func (s *Service) run(ctx context.Context, j job) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		input, err := s.receive(ctx, j, state)
-		if err != nil {
-			return err
-		}
-		if len(input) == 0 && state.Complete {
+		if state.Complete {
+			if checkCompletion != nil {
+				if err := checkCompletion(ctx, j, state); err != nil {
+					if errors.Is(err, errMessageNotSent) {
+						return s.finish(ctx, j, state, "failed", err.Error())
+					}
+					return err
+				}
+				if !state.Complete {
+					if err := s.save(ctx, j, state); err != nil {
+						return err
+					}
+					continue
+				}
+			}
 			finished, err := s.complete(ctx, j, state)
 			if err != nil || finished {
 				return err
 			}
 			continue
+		}
+		if _, err := s.receive(ctx, j, state); err != nil {
+			return err
 		}
 		language, modelErr := s.languageModel(ctx, j.account, j.modelAlias, j.effort)
 		if language == nil || modelErr != nil {
@@ -73,7 +126,7 @@ func (s *Service) run(ctx context.Context, j job) error {
 			}
 			return s.finish(ctx, j, state, "failed", detail)
 		}
-		if err := s.stream(ctx, j, state, language); err != nil {
+		if err := stream(ctx, j, state, language); err != nil {
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
@@ -94,59 +147,60 @@ func (s *Service) run(ctx context.Context, j job) error {
 }
 
 func (s *Service) begin(ctx context.Context, j job) (*checkpoint, error) {
-	state := &checkpoint{}
+	var state *checkpoint
 	err := s.DB.Transaction(ctx, func(tx *sql.Tx) error {
-		var status string
-		var blocked bool
-		var floor int64
-		var raw []byte
-		err := tx.QueryRowContext(ctx, `SELECT t.state,t.checkpoint,c.paused OR EXISTS
-		(SELECT 1 FROM turns pending WHERE pending.conversation_id=c.id AND pending.state='interrupted' AND pending.acknowledged=0),
-		c.context_floor FROM turns t JOIN conversations c ON c.id=t.conversation_id WHERE t.id=?`, j.turn).Scan(&status, &raw, &blocked, &floor)
+		q := query.New(tx)
+		run, err := q.AgentRunForStart(ctx, j.turn)
 		if err != nil {
 			return err
 		}
-		if blocked || (status != "queued" && status != "running") {
-			state = nil
+		if run.Blocked != 0 || (run.State != "queued" && run.State != "running") {
 			return nil
 		}
-		if len(raw) != 0 {
-			if err := json.Unmarshal(raw, state); err != nil {
-				return err
-			}
-		} else {
-			err := tx.QueryRowContext(ctx, `SELECT checkpoint FROM turns WHERE conversation_id=? AND id<>? AND checkpoint IS NOT NULL
-			AND rowid>? AND state NOT IN ('queued','running') ORDER BY rowid DESC LIMIT 1`, j.conversation, j.turn, floor).Scan(&raw)
-			if err == nil {
-				var prior checkpoint
-				if err := json.Unmarshal(raw, &prior); err != nil {
-					return err
-				}
-				prior.recoverPending()
-				state.History = prior.History
-			} else if !errors.Is(err, sql.ErrNoRows) {
-				return err
-			} else {
-				if err := tx.QueryRowContext(ctx, "SELECT seed FROM conversations WHERE id=?", j.conversation).Scan(&raw); err != nil {
-					return err
-				}
-				if len(raw) > 0 {
-					if err := json.Unmarshal(raw, &state.History); err != nil {
-						return err
-					}
-				}
-			}
+		if run.RetiredMode != j.retiredMode || (run.Paused != 0 && j.retiredMode == "") {
+			return nil
 		}
-		if status == "running" {
+		state, err = readRunCheckpoint(ctx, q, j.conversation, run.Checkpoint)
+		if err != nil {
+			return err
+		}
+
+		if run.State == "running" {
+			if err := clearReasoningPreview(ctx, tx, j.turn); err != nil {
+				return err
+			}
 			return insertEvent(ctx, tx, j.conversation, j.turn, "resume", "已从检查点接续")
 		}
-		if _, err := tx.ExecContext(ctx, "UPDATE turns SET state='running' WHERE id=?", j.turn); err != nil {
+		if err := q.StartAgentRun(ctx, j.turn); err != nil {
 			return err
 		}
 		return insertEvent(ctx, tx, j.conversation, j.turn, "state", "running")
 	})
 	return state, err
 }
+
+func readRunCheckpoint(ctx context.Context, q *query.Queries, owner string, raw []byte) (*checkpoint, error) {
+	working, err := q.AgentWorkingContext(ctx, owner)
+	if err != nil {
+		return nil, err
+	}
+	state := &checkpoint{}
+	if len(raw) > 0 {
+		err = json.Unmarshal(raw, state)
+	} else {
+		err = json.Unmarshal(working.History, &state.History)
+	}
+	if err != nil {
+		return nil, err
+	}
+	state.ContextVersion, state.PromptWindow = working.Version, working.PromptWindow
+	return state, nil
+}
+
+var (
+	toolNotDispatched  = prompts.MustRender("tool-not-dispatched", nil)
+	toolOutcomeUnknown = prompts.MustRender("tool-outcome-unknown", nil)
+)
 
 func (state *checkpoint) recoverPending() bool {
 	var toolResults model.Message
@@ -163,10 +217,10 @@ func (state *checkpoint) recoverPending() bool {
 				toolResults.Content = append(toolResults.Content, result.Content...)
 				continue
 			}
-			detail := "tool was not dispatched before interruption"
+			detail := toolNotDispatched
 			if state.Effects[call.ToolCallID] {
 				unknown = true
-				detail = "tool execution outcome is unknown; verify externally and wait for explicit user confirmation before retrying"
+				detail = toolOutcomeUnknown
 			}
 			toolResults.Content = append(toolResults.Content, model.ToolResultPart{ToolCallID: call.ToolCallID,
 				Output: model.ToolResultOutputContentError{Error: errors.New(detail)}})
@@ -194,32 +248,54 @@ func (state *checkpoint) recoverPending() bool {
 	return unknown
 }
 
-func writeCheckpoint(ctx context.Context, connection executor, turn string, state *checkpoint) error {
-	raw, err := json.Marshal(state)
+func writeCheckpoint(ctx context.Context, tx *sql.Tx, turn string, state *checkpoint) error {
+	persisted := *state
+	persisted.ContextVersion++
+	raw, err := json.Marshal(&persisted)
 	if err != nil {
 		return err
 	}
-	if len(raw) > core.MaxStateBytes {
+	if len(raw) > core.MaxStateBytes || len(state.PromptWindow) > core.MaxContextStateBytes {
 		return fmt.Errorf("agent context limit exceeded")
 	}
-	result, err := connection.ExecContext(ctx, "UPDATE turns SET checkpoint=? WHERE id=? AND state='running'", raw, turn)
+	q := query.New(tx)
+	count, err := q.UpdateTurnCheckpoint(ctx, query.UpdateTurnCheckpointParams{ID: turn, Checkpoint: raw})
 	if err != nil {
 		return err
 	}
-	count, err := result.RowsAffected()
-	if err == nil && count == 0 {
+	if count == 0 {
+		count, err = q.UpdateResidentRunCheckpoint(ctx, query.UpdateResidentRunCheckpointParams{ID: turn, Checkpoint: raw})
+		if err != nil {
+			return err
+		}
+	}
+	if count == 0 {
 		return context.Canceled
 	}
-	return err
+	history, err := json.Marshal(state.History)
+	if err != nil {
+		return err
+	}
+	n, err := q.UpdateAgentWorkingContext(ctx, query.UpdateAgentWorkingContextParams{
+		History: history, PromptWindow: state.PromptWindow, RunID: turn, ExpectedVersion: state.ContextVersion,
+	})
+	if err != nil {
+		return err
+	}
+	if n != 1 {
+		return ErrBusy
+	}
+	state.ContextVersion++
+	return nil
 }
 
 func (s *Service) save(ctx context.Context, j job, state *checkpoint) error {
-	return writeCheckpoint(ctx, s.DB, j.turn, state)
+	return s.DB.Transaction(ctx, func(tx *sql.Tx) error { return writeCheckpoint(ctx, tx, j.turn, state) })
 }
 
-func withAttachments(body, raw string) (string, error) {
-	var files []MessageAttachment
-	if err := json.Unmarshal([]byte(raw), &files); err != nil {
+func withAttachments(body, raw, root string) (string, error) {
+	files, err := decodeVisibleAttachments(raw, root)
+	if err != nil {
 		return "", err
 	}
 	for _, file := range files {
@@ -231,51 +307,69 @@ func withAttachments(body, raw string) (string, error) {
 func (s *Service) receive(ctx context.Context, j job, state *checkpoint) ([]model.Message, error) {
 	var input []model.Message
 	err := s.DB.Transaction(ctx, func(tx *sql.Tx) error {
-		rows, err := tx.QueryContext(ctx, `SELECT m.id,m.role,m.body,m.reply_to,coalesce(r.body,''),m.attachments FROM turn_inputs i
-		JOIN messages m ON m.id=i.message_id LEFT JOIN messages r ON r.id=m.reply_to
-		WHERE i.turn_id=? AND i.delivered=0 ORDER BY m.sequence`, j.turn)
+		q := query.New(tx)
+		root := workspaceRoot(j.project)
+		delivered, err := q.AgentHasDeliveredInput(ctx, j.turn)
+		if err != nil {
+			return err
+		}
+		rows, err := q.AgentPendingRunInputs(ctx, query.AgentPendingRunInputsParams{RunID: j.turn, ProjectWorkspace: flag(root != "")})
 		if err != nil {
 			return err
 		}
 		var ids []string
-		for rows.Next() {
-			var id, role, body, reply, quote, rawFiles string
-			if err := rows.Scan(&id, &role, &body, &reply, &quote, &rawFiles); err != nil {
-				rows.Close()
-				return err
+		bytes := 0
+		for _, row := range rows {
+			body, rawFiles := row.Body, row.Attachments
+			if len(ids) > 0 && bytes+len(body)+len(rawFiles) > 128<<10 {
+				break
 			}
-			if role == "clara" {
+			bytes += len(body) + len(rawFiles)
+			if row.Role == "clara" {
 				body = "Message from the account's Clara supervisor:\n" + body
 			}
-			if reply != "" && id == approvalMessageID(j.conversation, reply) {
-				proposal, ok := ParseProposal(quote)
+			if row.ReplyTo != "" && row.ID == approvalMessageID(j.conversation, row.ReplyTo) {
+				proposal, ok := ParseProposal(row.QuotedBody)
 				if !ok {
-					rows.Close()
 					return ErrInvalid
 				}
 				body += "\n\nImplement the following approved plan:\n\n" + proposal.Markdown
-			} else if quote != "" {
-				chars := []rune(quote)
+			} else if row.QuotedBody != "" {
+				chars := []rune(row.QuotedBody)
 				body = "Replying to the following message:\n" + string(chars[:min(1000, len(chars))]) + "\n\n" + body
 			}
-			body, err = withAttachments(body, rawFiles)
+			body, err = withAttachments(body, rawFiles, root)
 			if err != nil {
-				rows.Close()
 				return err
+			}
+			if row.ChannelID != "" {
+				body = "[channel=" + row.ChannelID + " message_id=" + row.ID + " event=" + row.Role + "]\n" + body
 			}
 			message := model.NewUserMessage(body)
 			message.Metadata = &model.MessageMetadata{Kind: "user", TurnID: j.turn}
+			if delivered != 0 {
+				message.Metadata.Kind = "steering"
+			}
 			input = append(input, message)
-			ids = append(ids, id)
+			ids = append(ids, row.ID)
 		}
-		if err := errors.Join(rows.Err(), rows.Close()); err != nil || len(ids) == 0 {
-			return err
+		if len(ids) == 0 {
+			return nil
 		}
 		next := *state
 		next.Complete = false
 		next.History = append(next.History, input...)
 		for _, id := range ids {
-			if _, err := tx.ExecContext(ctx, "UPDATE turn_inputs SET delivered=1 WHERE turn_id=? AND message_id=?", j.turn, id); err != nil {
+			if err := q.DeliverAgentResidentEvent(ctx, query.DeliverAgentResidentEventParams{ID: id, RunID: j.turn}); err != nil {
+				return err
+			}
+			if err := q.MarkAgentResidentMessageRead(ctx, query.MarkAgentResidentMessageReadParams{EventID: id, RunID: j.turn}); err != nil {
+				return err
+			}
+			if err := q.DeliverAgentRunInput(ctx, query.DeliverAgentRunInputParams{TurnID: j.turn, MessageID: id}); err != nil {
+				return err
+			}
+			if err := q.DeliverAgentSubmission(ctx, id); err != nil {
 				return err
 			}
 		}
@@ -288,114 +382,135 @@ func (s *Service) receive(ctx context.Context, j job, state *checkpoint) ([]mode
 	return input, err
 }
 
-func (s *Service) stream(ctx context.Context, j job, state *checkpoint, language model.LanguageModel) error {
-	clara := j.kind == "clara"
+type toolSetup struct {
+	remote   bool
+	messages func(func() string) []tool.Tool
+}
+
+func (s *Service) assemble(ctx context.Context, j job, setup toolSetup) ([]tool.Tool, func() string, error) {
 	var workspace atomic.Value
-	workspace.Store(j.cwd)
+	initial := j.cwd
+	if initial == "" {
+		initial = "local:///"
+	}
+	workspace.Store(initial)
 	cwd := func() string { return workspace.Load().(string) }
-	files := agentfs.Files{Store: s.Blobs, Devices: s.Devices, Account: j.account, CwdSource: cwd, RemoteAllowed: clara}
-	for _, dir := range []string{"/.agents/skills", "/.agents/stickers"} {
+	root := workspaceRoot(j.project)
+	remote := setup.remote && root == ""
+	files := agentfs.Files{Store: s.Blobs, Devices: s.Devices, Account: j.account, LocalRoot: root, CwdSource: cwd, RemoteAllowed: remote}
+	directories := []string{"/.agents/skills", "/.agents/stickers"}
+	if root != "" {
+		directories = []string{root}
+	}
+	for _, dir := range directories {
 		if err := s.Blobs.Mkdir(ctx, j.account, dir, 0755, true); err != nil {
-			return err
+			return nil, nil, err
 		}
 	}
-	tools := tool.NewFiles(files, nil).All()
-	tools = append(tools, agentfs.CommandTool(s.Blobs, s.Devices, j.account, cwd, clara), s.searchTool(j.account),
-		s.sendFileTool(j, cwd), s.questionTool(j), s.workspaceTool(j, cwd, func(value string) { workspace.Store(value) }))
-	instructions := "You are an Agent in Clara Cloud. Use local:/// for the account workspace. Report outcomes accurately."
-	if clara {
-		instructions = "You are " + j.title + ", the account's persistent Clara supervisor. Manage ordinary Agent conversations when useful. Use local:/// for the default workspace, ssh://DEVICE/path for commands and sftp://DEVICE/path for files on authorized devices."
-	}
-	instructions += "\n" + agentfs.LocalShellInstructions
-	for _, name := range []string{"/AGENTS.md", "/.agents/MEMORY.md"} {
-		if !clara && name == "/.agents/MEMORY.md" {
-			continue
-		}
-		body, err := s.Blobs.Read(ctx, j.account, name)
-		if err == nil {
-			instructions += "\n\n" + string(body[:min(65536, len(body))])
-		} else if !errors.Is(err, fs.ErrNotExist) {
-			return err
-		}
-	}
-	if catalog, err := s.Blobs.List(ctx, j.account, "/.agents/skills"); err == nil {
-		paths := make(map[string]corefs.Path)
-		for _, item := range catalog {
-			if item.Mode.IsDir() {
-				name := corefs.Path(item.Path).Base()
-				paths[name] = corefs.Path(item.Path + "/SKILL.md")
-			}
-		}
-		if len(paths) > 0 {
-			tools = append(tools, tool.ReadSkill(files, paths))
-			instructions += "\nList /.agents/skills to discover available skills. Use read_skill to load one."
-		}
-	} else if !errors.Is(err, fs.ErrNotExist) {
-		return err
-	}
+	tools := files.Tools().All()
+	tools = append(tools, agentfs.CommandToolInWorkspace(s.Blobs, s.Devices, j.account, root, cwd, remote), s.searchTool(j.account, j.conversation),
+		s.workspaceTool(j, cwd, func(value string) { workspace.Store(value) }))
+	tools = append(tools, setup.messages(cwd)...)
 	if s.Speech != nil && s.Speech.Enabled() {
 		tools = append(tools, s.speechTool(j))
 	}
-	if clara {
-		tools = append(tools, s.manageTool(j.account, j.turn))
-	}
 	plan := persistentPlan{s: s, j: j}
 	tools = append(tools, tool.GetPlan(plan), tool.UpdatePlan(plan))
-	tools = append(tools, s.goalTools(j)...)
-	if j.plan {
-		instructions += "\nThis is Plan Mode. Inspect and ask questions. Present a decision-complete plan and let the user enable execution separately."
-		if !clara {
-			instructions += "\nWhen the plan is ready for approval, enclose the complete Markdown plan in one standalone <proposed_plan> block. Put each opening and closing tag on its own line, outside code fences. Begin the plan with a descriptive heading. Do not emit this block while a decision is pending."
-		}
+	if j.kind == "ordinary" && !j.temporary {
+		tools = append(tools, s.goalTools(j)...)
+	}
+	if j.inPlanMode() {
 		tools = tool.PlanTools(tools)
 	}
+	return tools, cwd, nil
+}
+
+func (s *Service) stream(ctx context.Context, j job, state *checkpoint, language model.LanguageModel) error {
+	items, cwd, err := s.assemble(ctx, j, toolSetup{
+		messages: func(cwd func() string) []tool.Tool { return []tool.Tool{s.sendFileTool(j, cwd), s.questionTool(j)} },
+	})
+	if err != nil {
+		return err
+	}
+	return s.streamModel(ctx, j, state, language, items, cwd, codingRole)
+}
+
+func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, language model.LanguageModel, tools []tool.Tool, cwd func() string, role agentRole) error {
+	details := role == codingRole
+	var currentPrompt requestPrompt
+	var nextWindow json.RawMessage
+	editor := &contextEditor{persist: func(rewrite *contextRewrite) error {
+		previous := state.Rewrite
+		state.Rewrite = rewrite
+		if err := s.save(ctx, j, state); err != nil {
+			state.Rewrite = previous
+			return err
+		}
+		return nil
+	}, compress: func(ctx context.Context, history []model.Message) ([]model.Message, error) {
+		result, err := currentPrompt.prepare(ctx, language, history, state.PromptWindow, true)
+		return result.History, err
+	}}
+	if state.Rewrite != nil {
+		editor.replacement = state.Rewrite.History
+		editor.prefix = state.Rewrite.Prefix
+	}
+	tools = append(tools, editor.tools(language)...)
 	var steeringErr error
 	drain := func() []model.Message {
-		if steeringErr != nil {
+		if steeringErr != nil || state.Complete {
 			return nil
 		}
 		var input []model.Message
 		input, steeringErr = s.receive(ctx, j, state)
 		return input
 	}
-	if !j.plan {
-		childFiles := tool.NewFiles(agentfs.Files{Store: s.Blobs, Devices: s.Devices, Account: j.account, Cwd: "local:///"}, nil)
-		childTools := []tool.Tool{childFiles.Read(), childFiles.List(), childFiles.Stat(), childFiles.Grep(), childFiles.Glob(), s.searchTool(j.account)}
+	var tasks *tool.TaskScope
+	if !j.inPlanMode() {
+		childFiles := agentfs.Files{Store: s.Blobs, Devices: s.Devices, Account: j.account, LocalRoot: workspaceRoot(j.project), Cwd: "local:///"}.Tools()
+		childTools := []tool.Tool{childFiles.Read(), childFiles.List(), childFiles.Stat(), childFiles.Instructions(), childFiles.Grep(), childFiles.Glob(), s.searchTool(j.account, j.conversation)}
 		names := make([]string, 0, len(childTools))
 		for _, item := range childTools {
 			names = append(names, item.Info().Name)
 		}
 		manager := tool.NewTaskManager(func(_ context.Context, spec tool.TaskSpec, _ *tool.TaskScope) (tool.TaskSetup, error) {
-			if spec.Role != "researcher" || spec.Model != "" || spec.Reasoning != "" {
+			if spec.Role != "researcher" || spec.Model != "" || spec.Reasoning != "" || spec.ResumeSessionID != "" {
 				return tool.TaskSetup{}, ErrInvalid
 			}
-			return tool.TaskSetup{Model: language, Tools: childTools, Instructions: "You are a read-only researcher delegated by a Clara Cloud Agent."}, nil
+			return tool.TaskSetup{Model: language, Tools: childTools, PrepareStep: func(ctx context.Context, step core.PrepareStepFunctionOptions) (context.Context, core.PrepareStepResult, error) {
+				childPrompt, err := s.modelPrompt(ctx, j, researcherRole, "local:///", childTools, nil)
+				if err != nil {
+					return ctx, core.PrepareStepResult{}, err
+				}
+				result, err := childPrompt.prepare(ctx, language, step.Messages, step.ContextState, false)
+				return ctx, result, err
+			}}, nil
 		}, 3, 1)
-		scope := manager.Scope(ctx, j.turn, tool.ScopeOptions{AllowedTools: names, History: func() []model.Message { return append([]model.Message(nil), state.History...) },
+		tasks = manager.Scope(ctx, j.turn, tool.ScopeOptions{AllowedTools: names, History: func() []model.Message { return append([]model.Message(nil), state.History...) },
 			Publish: func(ctx context.Context, info tool.TaskInfo) error {
 				return s.Emit(ctx, j.conversation, j.turn, "task", info.Name+" · "+info.Status)
 			}})
 		defer func() {
 			cleanup, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
-			_ = scope.Close(cleanup)
+			_ = tasks.Close(cleanup)
 		}()
-		tools = append(tools, tool.SpawnAgent(scope), tool.RunTask(scope), tool.SendMessage(scope), tool.FollowupTask(scope), tool.WaitAgent(scope), tool.ListAgents(scope), tool.CloseAgent(scope), tool.InterruptAgent(scope))
-		instructions += "\nWhen delegating to a child Agent, use the researcher role and wait for the result before finishing."
+		tools = append(tools, tool.SpawnAgent(tasks), tool.RunTask(tasks), tool.SendMessage(tasks), tool.FollowupTask(tasks), tool.WaitAgent(tasks), tool.ListAgents(tasks), tool.CloseAgent(tasks), tool.InterruptAgent(tasks))
 	}
-	engine := core.NewAgent(language, core.WithSystemPrompt(instructions), core.WithTools(tools...), core.WithMaxSteps(40))
+	engine := core.NewAgent(language, core.WithTools(tools...), core.WithMaxSteps(40))
 	var options model.ProviderOptions
 	if j.effort != "" {
 		options.ReasoningEffort = model.ReasoningEffortOption(model.ReasoningEffort(j.effort))
 	}
-	compact := modelCompactor(language)
 	toolCalls := make(map[string]int64)
 	progressSaved := false
+	var reasoning *relay.ReasoningCapture
+	stopPreview := func() {}
+	defer func() { stopPreview() }()
 	_, err := engine.Stream(ctx, core.AgentStreamCall{
 		ProviderOptions: options,
 		Messages:        state.History,
 		Steer:           drain,
-		FollowUp:        drain,
 		PrepareStep: func(ctx context.Context, step core.PrepareStepFunctionOptions) (context.Context, core.PrepareStepResult, error) {
 			if s.QuotaTokensPerMonth > 0 {
 				used, err := monthUsage(ctx, s.DB, j.account)
@@ -406,18 +521,63 @@ func (s *Service) stream(ctx context.Context, j job, state *checkpoint, language
 					return ctx, core.PrepareStepResult{}, ErrTokenQuota
 				}
 			}
-			history, err := compact.Fit(ctx, language, instructions, step.Messages, tools)
-			return ctx, core.PrepareStepResult{History: history}, err
+			history, rewritten := editor.prepare(step.Messages)
+			p, err := s.modelPrompt(ctx, j, role, cwd(), tools, tasks)
+			if err != nil {
+				return ctx, core.PrepareStepResult{}, err
+			}
+			currentPrompt = p
+			window := state.PromptWindow
+			if rewritten {
+				window = nil
+			}
+			result, err := p.prepare(ctx, language, history, window, false)
+			if err != nil {
+				return ctx, core.PrepareStepResult{}, err
+			}
+			if result.History == nil && rewritten {
+				result.History = history
+			}
+			if result.History != nil {
+				editor.observe(result.History)
+			}
+			nextWindow = result.ContextState
+			if details {
+				stopPreview()
+				if err := s.Emit(ctx, j.conversation, j.turn, "model.start", ""); err != nil {
+					return ctx, core.PrepareStepResult{}, err
+				}
+				ctx, reasoning = relay.CaptureReasoning(ctx)
+				stopPreview = s.watchReasoningPreview(ctx, j, reasoning)
+			}
+			return ctx, result, nil
 		},
 		OnHistory: func(history []model.Message) error {
-			state.History = history
-			return s.save(ctx, j, state)
+			oldRewrite, oldHistory, oldWindow := state.Rewrite, state.History, state.PromptWindow
+			state.Rewrite, state.History, state.PromptWindow = nil, history, nextWindow
+			if err := s.save(ctx, j, state); err != nil {
+				state.Rewrite, state.History, state.PromptWindow = oldRewrite, oldHistory, oldWindow
+				return err
+			}
+			return nil
+		},
+		OnContextState: func(window json.RawMessage) error {
+			if bytes.Equal(state.PromptWindow, window) {
+				return nil
+			}
+			previous := state.PromptWindow
+			state.PromptWindow = window
+			if err := s.save(ctx, j, state); err != nil {
+				state.PromptWindow = previous
+				return err
+			}
+			return nil
 		},
 		OnChunk: func(part model.StreamPart) error {
 			if part.Type == model.StreamPartTypeFinish {
 				state.StagedFinal = part.FinishReason == model.FinishReasonStop
 			}
-			if part.Type == model.StreamPartTypeTextDelta && part.Delta != "" {
+			if details && part.Type == model.StreamPartTypeTextDelta && part.Delta != "" {
 				return s.Emit(ctx, j.conversation, j.turn, "text.delta", part.Delta)
 			}
 			return nil
@@ -425,22 +585,38 @@ func (s *Service) stream(ctx context.Context, j job, state *checkpoint, language
 		OnModelMessages: func(messages []model.Message) error {
 			state.Staged, state.Results, state.Effects = messages, make(map[string]model.Message), make(map[string]bool)
 			clear(toolCalls)
-			progressSaved = false
-			if !clara && !state.StagedFinal {
-				if text := toolProgress(messages); text != "" {
-					progressSaved = true
-					return s.DB.Transaction(ctx, func(tx *sql.Tx) error {
-						if err := writeCheckpoint(ctx, tx, j.turn, state); err != nil {
-							return err
-						}
-						return insertEvent(ctx, tx, j.conversation, j.turn, "progress", text)
-					})
-				}
+			if !details {
+				return s.save(ctx, j, state)
 			}
-			return s.save(ctx, j, state)
+			stopPreview()
+			var progress string
+			if !state.StagedFinal {
+				progress = toolProgress(messages)
+			}
+			progressSaved = progress != ""
+			return s.DB.Transaction(ctx, func(tx *sql.Tx) error {
+				if err := writeCheckpoint(ctx, tx, j.turn, state); err != nil {
+					return err
+				}
+				if reasoning != nil {
+					if err := saveReasoningText(ctx, tx, j, reasoning.Text()); err != nil {
+						return err
+					}
+				}
+				if err := clearReasoningPreview(ctx, tx, j.turn); err != nil {
+					return err
+				}
+				if err := insertEvent(ctx, tx, j.conversation, j.turn, "model.end", ""); err != nil {
+					return err
+				}
+				if progressSaved {
+					return insertEvent(ctx, tx, j.conversation, j.turn, "progress", progress)
+				}
+				return nil
+			})
 		},
 		OnToolCall: func(call model.ToolCallContent) error {
-			if clara {
+			if !details {
 				return s.Emit(ctx, j.conversation, j.turn, "tool", call.ToolName)
 			}
 			if call.ToolName == "request_user_input" {
@@ -453,10 +629,10 @@ func (s *Service) stream(ctx context.Context, j job, state *checkpoint, language
 			return err
 		},
 		AuthorizeTool: func(toolCtx context.Context, info model.ToolInfo, call model.ToolCall) error {
-			if j.plan {
+			if j.inPlanMode() {
 				return tool.PlanOnly(toolCtx, info, call)
 			}
-			if info.Effect == tool.EffectRead || info.Name == "request_user_input" {
+			if info.Effect == tool.EffectRead || info.Name == "request_user_input" || info.Name == "compress_context" || info.Name == "fold_context" {
 				return nil
 			}
 			state.Effects[call.ID] = true
@@ -469,7 +645,7 @@ func (s *Service) stream(ctx context.Context, j job, state *checkpoint, language
 			state.Results[result.ToolCallID] = model.Message{Role: model.MessageRoleTool, Content: []model.MessagePart{
 				model.ToolResultPart{ToolCallID: result.ToolCallID, Output: result.Result, ClientMetadata: result.ClientMetadata},
 			}}
-			if sequence := toolCalls[result.ToolCallID]; !clara && sequence != 0 {
+			if sequence := toolCalls[result.ToolCallID]; details && sequence != 0 {
 				return s.DB.Transaction(ctx, func(tx *sql.Tx) error {
 					if err := writeCheckpoint(ctx, tx, j.turn, state); err != nil {
 						return err
@@ -488,7 +664,7 @@ func (s *Service) stream(ctx context.Context, j job, state *checkpoint, language
 					text.WriteString(value.Text)
 				}
 			}
-			if text.Len() > 0 {
+			if !details || text.Len() > 0 {
 				state.Final = text.String()
 			}
 			state.Complete = step.FinishReason == model.FinishReasonStop
@@ -499,28 +675,48 @@ func (s *Service) stream(ctx context.Context, j job, state *checkpoint, language
 				if err := recordUsage(ctx, tx, j.account, step.Usage); err != nil {
 					return err
 				}
-				return chargeGoal(ctx, tx, j.conversation, step.Usage)
+				if j.kind == "ordinary" {
+					return chargeGoal(ctx, tx, j.conversation, step.Usage)
+				}
+				return nil
 			}); err != nil {
 				return err
 			}
-			if !state.Complete && !progressSaved && text.Len() > 0 {
+			if details && !state.Complete && !progressSaved && text.Len() > 0 {
 				if err := s.Emit(ctx, j.conversation, j.turn, "step.text", text.String()); err != nil {
 					return err
 				}
 			}
-			return s.Emit(ctx, j.conversation, j.turn, "step", "")
+			var marker string
+			if details && state.Complete {
+				marker = "final"
+			}
+			return s.Emit(ctx, j.conversation, j.turn, "step", marker)
 		},
 	})
 	return errors.Join(err, steeringErr)
 }
 
+func saveReasoningText(ctx context.Context, tx *sql.Tx, j job, text string) error {
+	if text == "" {
+		return nil
+	}
+	remaining, err := remainingReasoningBytes(ctx, tx, j.turn)
+	if err != nil {
+		return err
+	}
+	if remaining > 0 {
+		text, _ = clipActivity(text, remaining)
+		if text != "" {
+			return insertEvent(ctx, tx, j.conversation, j.turn, "reasoning.text", text)
+		}
+	}
+	return nil
+}
+
 func (s *Service) complete(ctx context.Context, j job, state *checkpoint) (bool, error) {
 	var done bool
 	err := s.DB.Transaction(ctx, func(tx *sql.Tx) error {
-		var pending int
-		if err := tx.QueryRowContext(ctx, "SELECT count(*) FROM turn_inputs WHERE turn_id=? AND delivered=0", j.turn).Scan(&pending); err != nil || pending > 0 {
-			return err
-		}
 		done = true
 		return finishTurn(ctx, tx, j, state, "completed", "")
 	})
@@ -539,37 +735,52 @@ func finishTurn(ctx context.Context, tx *sql.Tx, j job, state *checkpoint, statu
 	if err := writeCheckpoint(ctx, tx, j.turn, state); err != nil {
 		return err
 	}
-	if state.Final != "" {
+	q := query.New(tx)
+	residentIdentity, err := q.AgentResidentIdentityExists(ctx, j.conversation)
+	if err != nil {
+		return err
+	}
+	resident := residentIdentity != 0
+	if state.Final != "" && !resident {
 		isProposal := false
-		if j.plan && j.kind == "ordinary" && status == "completed" {
+		if j.inPlanMode() && status == "completed" {
 			_, isProposal = ParseProposal(state.Final)
 		}
-		_, err := tx.ExecContext(ctx, "INSERT INTO messages(id,conversation_id,turn_id,role,body,created_at,plan_proposal) VALUES(?,?,?,?,?,?,?)",
-			j.turn+":answer", j.conversation, j.turn, "assistant", state.Final, now(), isProposal)
+		err := q.InsertAgentAnswer(ctx, query.InsertAgentAnswerParams{
+			ID: j.turn + ":answer", ConversationID: j.conversation, TurnID: j.turn,
+			Role: "assistant", Body: state.Final, CreatedAt: now(), PlanProposal: flag(isProposal),
+		})
 		if err != nil {
 			return err
 		}
 	}
-	if status == "completed" {
-		_, err := tx.ExecContext(ctx, `INSERT INTO channel_outbox(turn_id,binding_id,body,reply_key,files)
-		SELECT ?, ci.binding_id, ?, ci.reply_key, (SELECT json_group_array(json(body)) FROM
-		(SELECT body FROM messages WHERE turn_id=? AND role='attachment' ORDER BY sequence LIMIT 10))
-		FROM channel_inputs ci
-		WHERE ci.message_id = (SELECT id FROM messages WHERE turn_id=? AND role IN ('user','clara','channel','automation','goal') ORDER BY sequence DESC LIMIT 1)
-		AND (?<>'' OR EXISTS(SELECT 1 FROM messages WHERE turn_id=? AND role='attachment'))`,
-			j.turn, state.Final, j.turn, j.turn, state.Final, j.turn)
-		if err != nil {
+
+	if err := q.FinishAgentRun(ctx, query.FinishAgentRunParams{State: status, Error: detail, FinishedAt: now(), ID: j.turn}); err != nil {
+		return err
+	}
+	if status == "completed" && resident {
+		if err := q.ClearResidentRunCheckpoint(ctx, j.turn); err != nil {
 			return err
 		}
 	}
-	if _, err := tx.ExecContext(ctx, "UPDATE turns SET state=?,error=?,finished_at=? WHERE id=?", status, detail, now(), j.turn); err != nil {
+	if err := q.AdvanceAgentStreamFloor(ctx, query.AdvanceAgentStreamFloorParams{TurnID: j.turn, ID: j.conversation}); err != nil {
 		return err
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE conversations SET stream_floor=max(stream_floor,coalesce(
-	(SELECT max(sequence) FROM events WHERE turn_id=? AND kind='text.delta'),0)) WHERE id=?`, j.turn, j.conversation); err != nil {
+	if err := q.ClearAgentRunDeltas(ctx, j.turn); err != nil {
 		return err
 	}
-	if _, err := tx.ExecContext(ctx, "DELETE FROM events WHERE turn_id=? AND kind='text.delta'", j.turn); err != nil {
+	if status != "completed" && (status != "stopped" || j.retiredMode != "goal") {
+		if err := q.PauseAgentQueue(ctx, j.conversation); err != nil {
+			return err
+		}
+	}
+	if err := finishDelegations(ctx, tx, j.turn, status, state.Final, detail); err != nil {
+		return err
+	}
+	if err := q.DeleteAgentQuestionWait(ctx, j.turn); err != nil {
+		return err
+	}
+	if err := releaseInputs(ctx, tx, j); err != nil {
 		return err
 	}
 	return insertEvent(ctx, tx, j.conversation, j.turn, "state", status)

@@ -28,6 +28,7 @@ type attemptWriter struct {
 	usage                                    *requestlog.Usage
 	chunk                                    func()
 	reportError                              func(int, string, string)
+	reasoning                                *responseReasoning
 }
 
 func newAttemptWriter(w http.ResponseWriter, alias string) *attemptWriter {
@@ -124,6 +125,9 @@ func (w *attemptWriter) event(raw []byte) {
 	}
 	rendered = fmt.Appendf(rendered, "data: %s\n\n", data)
 	w.push(rendered, emit)
+	if w.reasoning != nil && w.committed && emit && w.writeErr == nil && !w.failed {
+		w.reasoning.observe(kind, frame)
+	}
 	if w.chunk != nil && w.committed && w.writeErr == nil && contentChunk(frame) {
 		w.chunk()
 	}

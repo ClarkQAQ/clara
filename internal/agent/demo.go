@@ -16,6 +16,9 @@ func (Demo) Provider() string { return "fixture" }
 func (Demo) Model() string    { return "demo" }
 
 func (Demo) Generate(ctx context.Context, call model.Call) (*model.Response, error) {
+	if response, ok := demoManagement(call); ok {
+		return response, nil
+	}
 	var last string
 	var ranTool bool
 	toolResults := make(map[string]bool)
@@ -28,7 +31,7 @@ func (Demo) Generate(ctx context.Context, call model.Call) (*model.Response, err
 				}
 			}
 		}
-		if message.Role != model.MessageRoleUser {
+		if !demoInput(message) {
 			continue
 		}
 		ranTool = false
@@ -87,7 +90,31 @@ func (Demo) Generate(ctx context.Context, call model.Call) (*model.Response, err
 			model.ToolCallContent{ToolCallID: "demo-shell", ToolName: "exec_command", Input: string(input)},
 		}, FinishReason: model.FinishReasonToolCalls}, nil
 	}
+	for _, info := range call.Tools {
+		if info.GetName() == "message_send" {
+			if toolResults["demo-send"] {
+				return demoText(""), nil
+			}
+			channel := "web"
+			if strings.HasPrefix(last, "[channel=") {
+				channel = strings.SplitN(strings.TrimPrefix(last, "[channel="), " ", 2)[0]
+			}
+			if channel == "internal" {
+				channel = "web"
+			}
+			body := last
+			if strings.HasPrefix(body, "[channel=") {
+				_, body, _ = strings.Cut(body, "\n")
+			}
+			input, _ := json.Marshal(SendOutput{Channel: channel, Text: "Clara 演示回复：" + body})
+			return &model.Response{Content: model.ResponseContent{model.ToolCallContent{ToolCallID: "demo-send", ToolName: "message_send", Input: string(input)}}, FinishReason: model.FinishReasonToolCalls}, nil
+		}
+	}
 	return demoText("Clara 演示回复：" + last), nil
+}
+
+func demoInput(message model.Message) bool {
+	return message.Role == model.MessageRoleUser && (message.Metadata == nil || message.Metadata.Kind != "context")
 }
 
 func demoText(text string) *model.Response {

@@ -1,0 +1,267 @@
+package agent
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"strings"
+	"sync"
+	"time"
+
+	"clara-cloud/internal/agent/prompts"
+	"clara-cloud/internal/db/query"
+	"clara-code/pkg/model"
+	"clara-code/pkg/tool"
+	"clara-code/pkg/util/id"
+)
+
+// ResidentRuntime owns the account agent. Conversation records are retained as
+// stable transcript/settings handles for existing clients, never as its runtime.
+type ResidentRuntime struct {
+	service *Service
+	wake    chan struct{}
+	workers sync.WaitGroup
+}
+
+func (r *ResidentRuntime) Ensure(ctx context.Context, account string) (query.Conversation, error) {
+	return r.service.Create(ctx, account, "", true)
+}
+
+func (r *ResidentRuntime) Run(ctx context.Context) {
+	defer r.workers.Wait()
+	ticker := time.NewTicker(350 * time.Millisecond)
+	defer ticker.Stop()
+	for ctx.Err() == nil {
+		if err := r.dispatch(ctx); err != nil && ctx.Err() == nil {
+			r.service.Log.Error("resident dispatch", "error", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-r.wake:
+		case <-ticker.C:
+		}
+	}
+}
+
+func (r *ResidentRuntime) dispatch(ctx context.Context) error {
+	s := r.service
+	if err := s.promoteQueues(ctx); err != nil {
+		return err
+	}
+	if err := r.promoteEvents(ctx); err != nil {
+		return err
+	}
+	rows, err := s.DB.Q.AgentRunnableResidentRuns(ctx)
+	if err != nil {
+		return err
+	}
+	for _, row := range rows {
+		j := job{
+			turn: row.RunID, conversation: row.AgentID, account: row.AccountID,
+			title: row.Title, cwd: row.Cwd, kind: "clara", retiredMode: row.RetiredMode,
+			modelAlias: row.ModelAlias, effort: row.ReasoningEffort,
+		}
+		run, cancel, ok := s.acquire(ctx, j)
+		if !ok {
+			continue
+		}
+		r.workers.Go(func() {
+			defer s.release(j, cancel)
+			if err := s.execute(run, j, r.stream, r.checkReply); err != nil && run.Err() == nil {
+				s.Log.Error("resident run", "run", j.turn, "error", err)
+			}
+		})
+	}
+	return nil
+}
+
+func (s *Service) acquire(ctx context.Context, j job) (context.Context, context.CancelFunc, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.slotAvailable(j.account) || s.active[j.turn] != nil || s.runningConversations[j.conversation] {
+		return nil, nil, false
+	}
+	run, cancel := context.WithCancel(ctx)
+	s.active[j.turn] = cancel
+	s.activeAccounts[j.turn] = j.account
+	s.runningConversations[j.conversation] = true
+	return run, cancel, true
+}
+
+func (s *Service) release(j job, cancel context.CancelFunc) {
+	cancel()
+	s.mu.Lock()
+	delete(s.active, j.turn)
+	delete(s.activeAccounts, j.turn)
+	delete(s.waiting, j.turn)
+	delete(s.runningConversations, j.conversation)
+	s.mu.Unlock()
+	s.signal()
+}
+
+func (r *ResidentRuntime) stream(ctx context.Context, j job, state *checkpoint, language model.LanguageModel) error {
+	tools, cwd, err := r.service.assemble(ctx, j, toolSetup{
+		remote: true,
+		messages: func(func() string) []tool.Tool {
+			return []tool.Tool{r.service.manageTool(j), r.sendTool(j), r.channelsTool(j.account)}
+		},
+	})
+	if err != nil {
+		return err
+	}
+	return r.service.streamModel(ctx, j, state, language, tools, cwd, residentRole)
+}
+
+var errMessageNotSent = errors.New("Clara 已生成回答，但未通过 message_send 发出。请重试或检查模型的工具调用支持。")
+
+type replyReminderPrompt struct {
+	MessageID string
+	ChannelID string
+}
+
+func (r *ResidentRuntime) checkReply(ctx context.Context, j job, state *checkpoint) error {
+	if strings.TrimSpace(state.Final) == "" {
+		return nil
+	}
+	input, err := r.service.DB.Q.AgentResidentLatestInput(ctx, query.AgentResidentLatestInputParams{AgentID: j.conversation, RunID: j.turn})
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	sent, err := r.service.DB.Q.AgentResidentHasReply(ctx, query.AgentResidentHasReplyParams{ConversationID: j.conversation, After: input.Sequence, TurnID: j.turn})
+	if err != nil {
+		return err
+	}
+	if sent != 0 {
+		return nil
+	}
+	if state.ReplyReminderFor == input.Sequence {
+		state.Complete = false
+		return errMessageNotSent
+	}
+	text, err := prompts.Render("reply-reminder", replyReminderPrompt{MessageID: input.ID, ChannelID: input.ChannelID})
+	if err != nil {
+		return err
+	}
+	state.Complete = false
+	state.ReplyReminderFor = input.Sequence
+	reminder := model.NewUserMessage(text)
+	reminder.Metadata = &model.MessageMetadata{Kind: "reply_reminder", TurnID: j.turn}
+	state.History = append(state.History, reminder)
+	return nil
+}
+
+// Enqueue is also the future tick entry point. No periodic tick is enabled.
+func (r *ResidentRuntime) Enqueue(ctx context.Context, account, owner, kind, body, key string) (string, error) {
+	if kind != "automation" && kind != "tick" {
+		return "", ErrInvalid
+	}
+	s := r.service
+	if key == "" {
+		key = id.New("event")
+	}
+	eventID := owner + ":" + kind + ":" + key
+	var run string
+	err := s.DB.Transaction(ctx, func(tx *sql.Tx) error {
+		c, err := query.New(tx).Conversation(ctx, query.ConversationParams{AccountID: account, ID: owner})
+		if err != nil {
+			return err
+		}
+		if c.Kind != "clara" {
+			return ErrInvalid
+		}
+		existing, err := query.New(tx).AgentResidentEvent(ctx, eventID)
+		if err == nil {
+			if existing.Body != body {
+				return ErrInvalid
+			}
+			run = existing.RunID
+			return nil
+		}
+		if !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+		if err := s.canSubmit(ctx, tx, account, owner); err != nil {
+			return err
+		}
+		run, err = r.eventRun(ctx, tx, c)
+		if err != nil {
+			return err
+		}
+		return query.New(tx).InsertAgentResidentEvent(ctx, query.InsertAgentResidentEventParams{
+			ID: eventID, AgentID: owner, RunID: run, Kind: kind, Body: body, CreatedAt: now(),
+		})
+	})
+	if err == nil {
+		s.signal()
+	}
+	return run, err
+}
+
+func (r *ResidentRuntime) eventRun(ctx context.Context, tx *sql.Tx, c query.Conversation) (string, error) {
+	run, err := query.New(tx).AgentActiveResidentRun(ctx, c.ID)
+	if err == nil {
+		return run, nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return "", err
+	}
+	s := r.service
+	if s.QuotaConcurrentTurns > 0 {
+		active, err := query.New(tx).AgentActiveRunCount(ctx, c.AccountID)
+		if err != nil {
+			return "", err
+		}
+		if active >= int64(s.QuotaConcurrentTurns) {
+			return "", ErrBusy
+		}
+	}
+	alias := c.ModelAlias
+	if s.SelectModel != nil {
+		alias, err = s.SelectModel(ctx, tx, c.ModelAlias, c.ReasoningEffort)
+		if err != nil {
+			return "", err
+		}
+	}
+	run = id.New("resident_run")
+	err = query.New(tx).InsertQueuedResidentRun(ctx, query.InsertQueuedResidentRunParams{
+		RunID: run, ConversationID: c.ID, StartedAt: now(),
+		ModelAlias: alias, ReasoningEffort: c.ReasoningEffort,
+	})
+	return run, err
+}
+
+func (r *ResidentRuntime) promoteEvents(ctx context.Context) error {
+	rows, err := r.service.DB.Q.AgentsWithPendingResidentEvents(ctx)
+	if err != nil {
+		return err
+	}
+	for _, owner := range rows {
+		err := r.service.DB.Transaction(ctx, func(tx *sql.Tx) error {
+			if err := r.service.canSubmit(ctx, tx, owner.AccountID, owner.AgentID); err != nil {
+				return err
+			}
+			c, err := query.New(tx).Conversation(ctx, query.ConversationParams{AccountID: owner.AccountID, ID: owner.AgentID})
+			if err != nil {
+				return err
+			}
+			run, err := r.eventRun(ctx, tx, c)
+			if err != nil {
+				return err
+			}
+			err = query.New(tx).AssignAgentResidentEvents(ctx, query.AssignAgentResidentEventsParams{RunID: run, AgentID: owner.AgentID})
+			return err
+		})
+		if err != nil && !errors.Is(err, ErrBusy) && !errors.Is(err, ErrConfirmation) && !errors.Is(err, ErrTokenQuota) {
+			return err
+		}
+	}
+	return nil
+}
+
+func (r *ResidentRuntime) SendChannel(ctx context.Context, account, owner, text, request, binding, reply string, version []byte, files []MessageAttachment) (string, error) {
+	return r.service.SendChannel(ctx, account, owner, text, request, binding, reply, version, files)
+}

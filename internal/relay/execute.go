@@ -163,16 +163,21 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 	if socketOut != nil {
 		input = requestlog.Body{Data: socketOut.input, Format: "application/json", State: "saved"}
 	}
+	bodyLimit := s.BodyLimit()
+	omitBodies := ctx.Value(omitRequestBodies{}) != nil
+	if omitBodies {
+		bodyLimit = 0
+	}
 	logID, capturing, logErr := s.logs.StartObserved(ctx, requestlog.Entry{
 		Account: account, AccountName: accountName, Alias: recordAlias, Protocol: protocol, InboundProtocol: family,
 		Started: startedAt, PriceVersion: value.PriceVersion, Price: price,
-	}, input, s.BodyLimit())
+	}, input, bodyLimit)
 	if logErr != nil {
 		s.Log.Warn("failed to start request log")
 	}
 	var captured *requestlog.Capture
 	if capturing {
-		captured = requestlog.NewCapture(true, s.BodyLimit())
+		captured = requestlog.NewCapture(true, bodyLimit)
 		if socketOut != nil {
 			socketOut.capture = captured
 		} else {
@@ -304,6 +309,9 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 		last := position == len(order)-1
 		attempt := requestlog.Attempt{Channel: candidate.ChannelID, ChannelName: dest.channelName, Model: candidate.Model, KeyID: candidate.KeyID, KeyName: dest.keyName, Protocol: string(dest.upstream.Protocol)}
 		recordError := func(code int, kind, message string) {
+			if omitBodies {
+				kind, message = "upstream_error", "模型请求失败"
+			}
 			at := time.Now()
 			attempt.Errors = append(attempt.Errors, requestlog.AttemptError{At: at.UnixMilli(), DurationMs: at.Sub(started).Milliseconds(), Status: code, Code: kind, Message: boundedError(message)})
 			preview := attempt
@@ -334,6 +342,13 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 			}
 		}
 		tap := newAttemptWriter(w, alias)
+		if internal && family == "responses" {
+			if capture, ok := ctx.Value(reasoningKey{}).(*ReasoningCapture); ok {
+				tap.reasoning = &responseReasoning{
+					capture: capture, items: make(map[string]*reasoningParts), thinking: make(map[string]bool),
+				}
+			}
+		}
 		var firstChunk time.Time
 		tap.chunk = func() {
 			now := time.Now()
@@ -390,7 +405,7 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 		if tap.writeErr != nil {
 			state, successful, tps = "canceled", nil, nil
 		}
-		if state == "succeeded" && family == "responses" && tap.responseID != "" && r.URL.Path != "/v1/responses/compact" {
+		if !omitBodies && state == "succeeded" && family == "responses" && tap.responseID != "" && r.URL.Path != "/v1/responses/compact" {
 			key := chainKey{account, alias, tap.responseID}
 			storeFlag := string(body["store"])
 			if socket != nil && storeFlag != "true" {
@@ -544,7 +559,7 @@ func (c *attemptClient) Do(r *http.Request) (*http.Response, error) {
 	}
 	input["model"], _ = json.Marshal(c.dest.candidate.Model)
 	for key, value := range c.dest.params {
-		if _, exists := input[key]; exists && (key == "reasoning" || key == "reasoning_effort") {
+		if _, exists := input[key]; exists && (key == "reasoning" || key == "reasoning_effort" || key == "instructions") {
 			continue
 		}
 		input[key] = value

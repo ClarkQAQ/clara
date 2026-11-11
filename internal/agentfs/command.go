@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"clara-cloud/internal/agent/prompts"
 	"clara-cloud/internal/blob"
 	"clara-cloud/internal/device"
 	"clara-code/pkg/tool"
@@ -14,21 +15,50 @@ import (
 	"github.com/mark3labs/go-bash/fs/mountfs"
 )
 
-const LocalShellInstructions = "Local commands run in go-bash, an in-process Bash sandbox with built-in commands and network access disabled. Use command -v to check availability. The account workspace is shared with file tools and persists across calls. The Shell mounts /tmp, /proc, /dev, /etc, /bin, and /usr in memory for each command call; these mounts are separate from the persistent workspace."
+const (
+	commandTimeout       = 5 * time.Minute
+	remoteCommandTimeout = 4 * time.Minute
+	commandOutputLimit   = 64 << 10
+	localCommandLimit    = 5000
+)
 
 var shellRuntimeDirs = [...]string{"/tmp", "/proc", "/dev", "/etc", "/bin", "/usr"}
 
+var (
+	localCommandDescription  = renderCommandDescription(false)
+	remoteCommandDescription = renderCommandDescription(true)
+)
+
 type Command struct {
-	Script  string `json:"cmd"`
-	Workdir string `json:"workdir,omitempty"`
+	Script  string `json:"cmd" description:"Shell script. Use regular filesystem paths inside the script."`
+	Workdir string `json:"workdir,omitempty" description:"Working directory, defaulting to the active workspace and directory."`
+}
+
+type commandPromptData struct {
+	Remote                       bool
+	LocalCommandLimit, OutputKiB int
+	LocalMinutes, RemoteMinutes  int
+	RuntimeDirs                  string
+}
+
+func renderCommandDescription(remote bool) string {
+	return prompts.MustRender("tool-exec_command", commandPromptData{
+		Remote: remote, LocalCommandLimit: localCommandLimit, OutputKiB: commandOutputLimit >> 10,
+		LocalMinutes: int(commandTimeout / time.Minute), RemoteMinutes: int(remoteCommandTimeout / time.Minute),
+		RuntimeDirs: strings.Join(shellRuntimeDirs[:], ", "),
+	})
 }
 
 func CommandTool(store *blob.Store, devices *device.Service, account string, cwd func() string, remote bool) tool.Tool {
-	description := "Run a shell script. Use local:/// for the account workspace. " + LocalShellInstructions
+	return CommandToolInWorkspace(store, devices, account, "", cwd, remote)
+}
+
+func CommandToolInWorkspace(store *blob.Store, devices *device.Service, account, root string, cwd func() string, remote bool) tool.Tool {
+	description := localCommandDescription
 	if remote {
-		description += " Use ssh://DEVICE/path to run a script in the authorized device's shell."
+		description = remoteCommandDescription
 	}
-	return tool.Func(tool.Definition{Name: "exec_command", Description: description, Effects: []tool.Effect{tool.EffectExecute}, Timeout: 5 * time.Minute},
+	return tool.Func(tool.Definition{Name: "exec_command", Description: description, Effects: []tool.Effect{tool.EffectExecute}, Timeout: commandTimeout},
 		func(ctx context.Context, in Command) (tool.Result, error) {
 			workdir := cwd()
 			if strings.HasPrefix(workdir, "sftp://") {
@@ -40,7 +70,10 @@ func CommandTool(store *blob.Store, devices *device.Service, account string, cwd
 			}
 			switch target.Scheme {
 			case "local":
-				return runBash(ctx, store, account, target.Path, in.Script)
+				if name, ok := WorkspaceName(root, target.Path); ok {
+					target.Path = name
+				}
+				return runBash(ctx, store, account, root, target.Path, in.Script)
 			case "ssh":
 				if !remote {
 					return tool.Result{}, fmt.Errorf("remote commands require the account's Clara")
@@ -49,7 +82,7 @@ func CommandTool(store *blob.Store, devices *device.Service, account string, cwd
 				if err != nil {
 					return tool.Result{}, err
 				}
-				process, err := runner.Start(ctx, tool.Spec{Command: in.Script, Workdir: target.Path, Timeout: 4 * time.Minute, MaxOutput: 65536})
+				process, err := runner.Start(ctx, tool.Spec{Command: in.Script, Workdir: target.Path, Timeout: remoteCommandTimeout, MaxOutput: commandOutputLimit})
 				if err != nil {
 					return tool.Result{}, err
 				}
@@ -60,8 +93,8 @@ func CommandTool(store *blob.Store, devices *device.Service, account string, cwd
 					if err != nil {
 						return tool.Result{}, err
 					}
-					if len(output) < 65536 {
-						output += poll.Output[:min(len(poll.Output), 65536-len(output))]
+					if len(output) < commandOutputLimit {
+						output += poll.Output[:min(len(poll.Output), commandOutputLimit-len(output))]
 					}
 					if !poll.Running {
 						return tool.TextResult(fmt.Sprintf("Exit %d\n%s", poll.ExitCode, output)), nil
@@ -73,8 +106,8 @@ func CommandTool(store *blob.Store, devices *device.Service, account string, cwd
 		})
 }
 
-func runBash(ctx context.Context, store *blob.Store, account, cwd, script string) (tool.Result, error) {
-	base := BashFS{Context: ctx, Store: store, Account: account}
+func runBash(ctx context.Context, store *blob.Store, account, root, cwd, script string) (tool.Result, error) {
+	base := BashFS{Context: ctx, Store: store, Account: account, Root: root}
 	workspace, err := mountfs.New(mountfs.Options{Base: base})
 	if err != nil {
 		return tool.Result{}, err
@@ -88,7 +121,7 @@ func runBash(ctx context.Context, store *blob.Store, account, cwd, script string
 	if err != nil || !stat.IsDir() {
 		return tool.Result{}, fmt.Errorf("workdir does not exist or is not a directory")
 	}
-	outputLimit, commandLimit := 65536, 5000
+	outputLimit, commandLimit := commandOutputLimit, localCommandLimit
 	// Let go-bash seed its runtime-only directories without writing its home
 	// skeleton into the account workspace.
 	if err := workspace.Mount("/home", memfs.New()); err != nil {

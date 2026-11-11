@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from './api'
+import { useErrorReporter } from './error-provider'
 import { Switch } from './form-controls'
 import { adminNav, type AdminSection } from './admin-route'
 import { Channels, Models } from './admin-models'
 import { Audit, Requests } from './admin-logs'
 import type { Account } from './rpc/clara/v1/accounts_pb'
-import { DataTable, dateLabel, EditDialog, field, Filters, message, Pager, PanelStatus, TimeRange, timeValue, usePagination, usePanel } from './panels'
+import { DataTable, dateLabel, EditDialog, field, Filters, Pager, PanelStatus, TimeRange, timeValue, usePagination, usePanel } from './panels'
 import { Dialog, formatBytes } from './workspace'
 
 const panels={accounts:Accounts,channels:Channels,models:Models,requests:Requests,audit:Audit,diagnostics:Diagnostics}
@@ -34,23 +35,22 @@ function Accounts({currentAccount,onAccount}: {currentAccount:string;onAccount:(
   const [link,setLink]=useState<{url:string;expires:bigint}>()
   const [copying,setCopying]=useState(false)
   const [copied,setCopied]=useState(false)
-  const [error,setError]=useState('')
+  const report = useErrorReporter()
   const [issuing,setIssuing]=useState(false)
   async function createLink(account:Account) {
-    setError('')
     setIssuing(true)
     setCopied(false)
     try {
       const result=await api.issueLoginLink({id:account.id})
       setLink({url:location.origin+'/#login-link='+result.grant,expires:result.expiresAt})
-    } catch (reason) {setError(message(reason))}
+    } catch (reason) {report(reason)}
     finally {setIssuing(false)}
   }
   async function copy() {
     if (!link) return
     setCopying(true)
     try {await navigator.clipboard.writeText(link.url);setCopied(true)}
-    catch {setError('无法写入剪贴板，请选中链接后复制')}
+    catch {report(new Error('无法写入剪贴板，请选中链接后复制'))}
     finally {setCopying(false)}
   }
   return <>
@@ -69,7 +69,6 @@ function Accounts({currentAccount,onAccount}: {currentAccount:string;onAccount:(
       <TimeRange />
     </Filters>
     <PanelStatus {...panel} />
-    {error && !link && <p role="alert" className="error">{error}</p>}
     {panel.data && <DataTable columns={['账号','角色','状态','创建时间','操作']} rows={panel.data.accounts.map(account=>({id:account.id,cells:[
       <span><span>{account.displayName||account.email}</span><small>{account.displayName?account.email:account.id}</small></span>,
       account.admin?'管理员':'普通账号',account.disabled?'已停用':'已启用',dateLabel(account.createdAt),
@@ -100,12 +99,11 @@ function Accounts({currentAccount,onAccount}: {currentAccount:string;onAccount:(
       await api.deleteAccount({id:remove.id})
       await panel.refresh()
     }}><p>永久删除 {remove.email} 及其会话、文件索引和设备配置？</p></EditDialog>}
-    {link && <Dialog title="一次性登录链接" close={()=>{setLink(undefined);setError('')}}>
+    {link && <Dialog title="一次性登录链接" close={()=>setLink(undefined)}>
       <div className="work-form"><p>有效至 {dateLabel(link.expires)}。打开后将以目标账号身份登录。</p>
         <input aria-label="登录链接" value={link.url} readOnly onFocus={event=>event.currentTarget.select()} />
         <div className="panel-actions"><button className="primary" disabled={copying} onClick={()=>void copy()}>{copied?'已复制':'复制链接'}</button>
           <a className="chip" href={link.url} target="_blank" rel="noopener noreferrer">在新标签页打开</a></div>
-        {error && <p role="alert" className="error">{error}</p>}
       </div>
     </Dialog>}
   </>

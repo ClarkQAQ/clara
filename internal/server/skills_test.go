@@ -1,0 +1,122 @@
+package server
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"clara-cloud/internal/auth"
+	"clara-cloud/internal/blob"
+	"clara-cloud/internal/config"
+	"clara-cloud/internal/db"
+	v1 "clara-cloud/internal/rpc/clara/v1"
+	"clara-cloud/internal/rpc/clara/v1/clarav1connect"
+	"clara-cloud/internal/testutil"
+	"connectrpc.com/connect"
+)
+
+func TestSkillsStreamIsolationAndCancellation(t *testing.T) {
+	ctx := context.Background()
+	cfg := config.Env{DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20, SessionTTL: time.Hour}
+	database, err := db.Open(ctx, cfg.DataRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { database.Close() })
+	store, err := blob.New(ctx, database, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, account := range []string{"one", "two"} {
+		if err := testutil.Account(ctx, database, account, account+"@skills.test"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i := range 73 {
+		name := fmt.Sprintf("/.agents/skills/skill-%03d/SKILL.md", i)
+		body := fmt.Sprintf("---\nname: 技能 %d\ndescription: >-\n  第一行\n  第二行\n---\n内容", i)
+		if err := store.Write(ctx, "one", name, []byte(body), 0600, true, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, name := range []string{"/.agents/skills/nested/child/SKILL.md", "/outside/SKILL.md"} {
+		if err := store.Write(ctx, "one", name, []byte("hidden"), 0600, true, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	app := &Server{Auth: auth.Service{DB: database, Config: cfg}, Blobs: store, Log: slog.Default()}
+	_, handler := clarav1connect.NewCloudServiceHandler(app)
+	server := httptest.NewServer(handler)
+	t.Cleanup(server.Close)
+	client := clarav1connect.NewCloudServiceClient(server.Client(), server.URL)
+	for _, account := range []string{"one", "two"} {
+		token, err := app.Auth.Issue(ctx, account)
+		if err != nil {
+			t.Fatal(err)
+		}
+		stream, err := client.ListSkills(ctx, preferenceRequest(&v1.ListSkillsRequest{}, token))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var skills []*v1.Skill
+		batches := 0
+		for stream.Receive() {
+			batch := stream.Msg().Skills
+			if len(batch) == 0 || len(batch) > 32 {
+				t.Fatalf("unbounded batch: %d", len(batch))
+			}
+			batches++
+			skills = append(skills, batch...)
+		}
+		if err := stream.Err(); err != nil {
+			t.Fatal(err)
+		}
+		stream.Close()
+		if account == "two" && len(skills) != 0 {
+			t.Fatal("cross-account skill leak")
+		}
+		if account == "one" && (len(skills) != 73 || batches != 3 || skills[0].Description != "第一行 第二行" || skills[72].Name != "技能 72") {
+			t.Fatalf("incomplete stream: %d skills, %d batches", len(skills), batches)
+		}
+	}
+	stream, err := client.ListSkills(ctx, connect.NewRequest(&v1.ListSkillsRequest{}))
+	if err == nil {
+		stream.Receive()
+		err = stream.Err()
+		stream.Close()
+	}
+	if connect.CodeOf(err) != connect.CodeUnauthenticated {
+		t.Fatalf("unauthenticated stream: %v", err)
+	}
+	canceled, cancel := context.WithCancel(ctx)
+	batches := 0
+	err = app.streamSkills(canceled, "one", func([]*v1.Skill) error {
+		batches++
+		cancel()
+		return nil
+	})
+	if !errors.Is(err, context.Canceled) || batches != 1 {
+		t.Fatalf("stream ignored cancellation: %v, %d", err, batches)
+	}
+}
+
+func TestSkillHeaders(t *testing.T) {
+	for _, tt := range []struct{ body, name, description string }{
+		{"+++\nname = 'TOML'\ndescription = 'description'\n+++\n", "TOML", "description"},
+		{"\ufeff---\r\nname: YAML\r\ndescription: 中文\r\n---\r\n", "YAML", "中文"},
+		{"plain markdown", "fallback", ""},
+		{"---\nname: [invalid\n---", "fallback", ""},
+		{"---\nname: " + strings.Repeat("x", 9000) + "\n---", "fallback", ""},
+	} {
+		skill := &v1.Skill{Name: "fallback"}
+		readSkillHeader([]byte(tt.body), skill)
+		if skill.Name != tt.name || skill.Description != tt.description {
+			t.Fatalf("header: %+v", skill)
+		}
+	}
+}

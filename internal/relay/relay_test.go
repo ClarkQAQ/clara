@@ -156,7 +156,7 @@ func writeResponsesFixture(w http.ResponseWriter, text string) {
 func TestCoreRelayContinuationAndAgentTransport(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	cfg := config.Env{DataRoot: t.TempDir()}
+	cfg := config.Env{DataRoot: t.TempDir(), SecretsConfigKey: base64.StdEncoding.EncodeToString(make([]byte, 32))}
 	database, err := db.Open(ctx, cfg.DataRoot)
 	if err != nil {
 		t.Fatal(err)
@@ -178,16 +178,52 @@ func TestCoreRelayContinuationAndAgentTransport(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	const (
+		basePrompt   = "fixture framework base"
+		policyPrompt = "fixture tool policy"
+		contextText  = "fixture workspace rules"
+		userText     = "fixture layered agent request"
+	)
+	var checkedPrompts atomic.Int64
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var input struct {
 			Stream          bool
 			Model           string
+			Instructions    string
+			Input           json.RawMessage
+			Messages        json.RawMessage
 			Reasoning       struct{ Effort string }
 			ReasoningEffort string `json:"reasoning_effort"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
 			t.Error(err)
 			return
+		}
+		if strings.Contains(string(input.Input)+string(input.Messages), userText) {
+			checkedPrompts.Add(1)
+			body := input.Input
+			roles := []string{"developer", "user", "user"}
+			texts := []string{policyPrompt, contextText, userText}
+			if r.URL.Path == "/v1/chat/completions" {
+				body = input.Messages
+				roles = []string{"system", "system", "user", "user"}
+				texts = []string{basePrompt, policyPrompt, contextText, userText}
+			} else if input.Instructions != basePrompt {
+				t.Errorf("Responses instructions = %q", input.Instructions)
+			}
+			var messages []struct {
+				Role    string
+				Content json.RawMessage
+			}
+			if err := json.Unmarshal(body, &messages); err != nil || len(messages) != len(roles) {
+				t.Errorf("%s prompt layers: %s (%v)", r.URL.Path, body, err)
+			} else {
+				for index, message := range messages {
+					if message.Role != roles[index] || !strings.Contains(string(message.Content), texts[index]) {
+						t.Errorf("%s prompt layer %d: %+v", r.URL.Path, index, message)
+					}
+				}
+			}
 		}
 		if r.URL.Path == "/v1/chat/completions" {
 			if input.Model != "chat-target" {
@@ -230,7 +266,9 @@ func TestCoreRelayContinuationAndAgentTransport(t *testing.T) {
 		writeResponsesFixture(w, text)
 	}))
 	defer upstream.Close()
-	responses, err := service.PutChannel(ctx, audit.Actor{}, Channel{Name: "responses", Endpoint: upstream.URL, Enabled: true, Protocols: []string{"responses"}, Models: []string{"target", "replacement"}})
+	defaults := `{"instructions":"channel fallback instructions"}`
+	responses, err := service.PutChannel(ctx, audit.Actor{}, Channel{Name: "responses", Endpoint: upstream.URL, Enabled: true,
+		Protocols: []string{"responses"}, Models: []string{"target", "replacement"}, Parameters: &defaults})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -337,7 +375,10 @@ func TestCoreRelayContinuationAndAgentTransport(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, level := range levels {
-			stream, err := agent.Stream(ctx, model.Call{Prompt: []model.Message{model.NewUserMessage("internal")},
+			stream, err := agent.Stream(ctx, model.Call{Prompt: []model.Message{
+				model.NewSystemMessage(basePrompt), model.NewDeveloperMessage(policyPrompt),
+				model.NewUserMessage(contextText), model.NewUserMessage(userText),
+			},
 				ProviderOptions: model.ProviderOptions{ReasoningEffort: model.ReasoningEffortOption(model.ReasoningEffort(level.Level))}})
 			if err != nil {
 				t.Fatal(err)
@@ -352,6 +393,9 @@ func TestCoreRelayContinuationAndAgentTransport(t *testing.T) {
 				t.Fatalf("%s level %s: upstream received %q", alias, level.Level, text.String())
 			}
 		}
+	}
+	if got := checkedPrompts.Load(); got != int64(2*len(levels)) {
+		t.Fatalf("upstream received %d layered prompts, expected %d", got, 2*len(levels))
 	}
 	route, err := service.model(ctx, "fixture", true)
 	if err != nil {

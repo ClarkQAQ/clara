@@ -1,22 +1,30 @@
-package device
+package device_test
 
 import (
-	"clara-cloud/internal/testutil"
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/binary"
+	"encoding/json"
 	"encoding/pem"
 	"net"
+	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"clara-cloud/internal/agentfs"
+	"clara-cloud/internal/blob"
+	"clara-cloud/internal/config"
 	"clara-cloud/internal/db"
 	"clara-cloud/internal/db/query"
+	"clara-cloud/internal/device"
+	"clara-cloud/internal/testutil"
+	"clara-code/pkg/model"
 	"clara-code/pkg/tool"
 	corefs "clara-code/pkg/tool/fs"
 	"github.com/pkg/sftp"
@@ -51,20 +59,20 @@ func TestPinnedDeviceAndSFTP(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer listener.Close()
-	config := &ssh.ServerConfig{PublicKeyCallback: func(_ ssh.ConnMetadata, public ssh.PublicKey) (*ssh.Permissions, error) {
+	sshConfig := &ssh.ServerConfig{PublicKeyCallback: func(_ ssh.ConnMetadata, public ssh.PublicKey) (*ssh.Permissions, error) {
 		if ssh.FingerprintSHA256(public) != ssh.FingerprintSHA256(signer.PublicKey()) {
 			t.Error("unexpected SSH identity")
 		}
 		return nil, nil
 	}}
-	config.AddHostKey(hostSigner)
+	sshConfig.AddHostKey(hostSigner)
 	go func() {
 		for {
 			connection, err := listener.Accept()
 			if err != nil {
 				return
 			}
-			go serveSSH(connection, config)
+			go serveSSH(connection, sshConfig)
 		}
 	}()
 	root, err := filepath.EvalSymlinks(t.TempDir())
@@ -81,13 +89,21 @@ func TestPinnedDeviceAndSFTP(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	devices, err := New(database, base64.StdEncoding.EncodeToString(pem.EncodeToMemory(block)))
+	devices, err := device.New(database, base64.StdEncoding.EncodeToString(pem.EncodeToMemory(block)))
 	if err != nil {
 		t.Fatal(err)
 	}
 	value := query.Device{AccountID: "one", Alias: "fixture", Address: listener.Addr().String(), Username: "clara", Fingerprint: ssh.FingerprintSHA256(hostSigner.PublicKey()), Enabled: 1}
 	if err := devices.Put(ctx, value); err != nil {
 		t.Fatal(err)
+	}
+	other := value
+	other.AccountID, other.Alias = "two", "other-device"
+	if err := devices.Put(ctx, other); err != nil {
+		t.Fatal(err)
+	}
+	if aliases, err := devices.EnabledAliases(ctx, "one"); err != nil || !slices.Equal(aliases, []string{"fixture"}) {
+		t.Fatalf("account aliases %v: %v", aliases, err)
 	}
 	if _, err := devices.Runner(ctx, "two", "fixture"); err == nil {
 		t.Fatal("cross-account SSH accepted")
@@ -118,6 +134,114 @@ func TestPinnedDeviceAndSFTP(t *testing.T) {
 	if err != nil || string(file) != "data" {
 		t.Fatalf("read %q %v", file, err)
 	}
+	store, err := blob.New(ctx, database, config.Env{DataRoot: root, BlobBackend: "localfs", MaxFileBytes: 1 << 20})
+	if err != nil {
+		t.Fatal(err)
+	}
+	remoteDirectory := (&url.URL{Scheme: "sftp", Host: "fixture", Path: root}).String()
+	remoteFile := (&url.URL{Scheme: "sftp", Host: "fixture", Path: name}).String()
+	remoteWorkdir := (&url.URL{Scheme: "ssh", Host: "fixture", Path: root}).String()
+	runTool := func(item tool.Tool, input any) (tool.Result, error) {
+		t.Helper()
+		raw, err := json.Marshal(input)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return item.Run(ctx, model.ToolCall{Input: string(raw)})
+	}
+	localCwd := func() string { return "local:///" }
+	remoteCwd := func() string { return remoteDirectory }
+	for _, test := range []struct {
+		name, account, workdir string
+		cwd                    func() string
+		remote                 bool
+		want                   string
+	}{
+		{name: "explicit SSH", account: "one", workdir: remoteWorkdir, cwd: localCwd, remote: true, want: root + "' || exit\necho device"},
+		{name: "active SFTP routes the shell", account: "one", cwd: remoteCwd, remote: true, want: root + "' || exit\necho device"},
+		{name: "explicit local stays local", account: "one", workdir: "local:///", cwd: remoteCwd, remote: true, want: "Exit 0\ndevice\n"},
+		{name: "ordinary agent cannot use SSH", account: "one", workdir: remoteWorkdir, cwd: localCwd},
+		{name: "other account cannot use SSH", account: "two", workdir: remoteWorkdir, cwd: localCwd, remote: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			shell := agentfs.CommandTool(store, devices, test.account, test.cwd, test.remote)
+			output, err := runTool(shell, agentfs.Command{Script: "echo device", Workdir: test.workdir})
+			if test.want == "" {
+				if err == nil && !output.IsError {
+					t.Fatalf("unexpected command access: %+v", output)
+				}
+			} else if err != nil || output.IsError || !strings.Contains(output.Content, test.want) {
+				t.Fatalf("command output %+v: %v", output, err)
+			}
+		})
+	}
+	active := remoteDirectory
+	fileTools := (agentfs.Files{Store: store, Devices: devices, Account: "one", CwdSource: func() string { return active }, RemoteAllowed: true}).Tools()
+	for _, filePath := range []string{"fixture.txt", name} {
+		if output, err := runTool(fileTools.Read(), map[string]string{"path": filePath}); err != nil || output.IsError || output.Content != "data" {
+			t.Fatalf("read %q in active SFTP workspace %+v: %v", filePath, output, err)
+		}
+	}
+	if output, err := runTool(fileTools.Copy(), map[string]string{"from": remoteFile, "to": "local:///output/fixture.txt"}); err != nil || output.IsError {
+		t.Fatalf("copy remote artifact %+v: %v", output, err)
+	}
+	if output, err := store.Read(ctx, "one", "/output/fixture.txt"); err != nil || string(output) != "data" {
+		t.Fatalf("copied local artifact %q: %v", output, err)
+	}
+	remoteTree := filepath.Join(root, "artifact tree")
+	if err := os.Mkdir(remoteTree, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(remoteTree, "nested.txt"), []byte("nested"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	remoteTreeURI := (&url.URL{Scheme: "sftp", Host: "fixture", Path: remoteTree}).String()
+	if output, err := runTool(fileTools.Copy(), map[string]string{"from": remoteTreeURI, "to": "local:///output/tree"}); err != nil || output.IsError {
+		t.Fatalf("copy remote directory %+v: %v", output, err)
+	}
+	if output, err := store.Read(ctx, "one", "/output/tree/nested.txt"); err != nil || string(output) != "nested" {
+		t.Fatalf("copied local tree entry %q: %v", output, err)
+	}
+	glob, err := runTool(fileTools.Glob(), map[string]string{"path": "local:///output", "pattern": "/output/tree/nested.txt"})
+	if err != nil || glob.IsError || !strings.HasSuffix(glob.Content, "/output/tree/nested.txt") {
+		t.Fatalf("account-root glob from remote workspace %+v: %v", glob, err)
+	}
+	if output, err := runTool(fileTools.Glob(), map[string]string{"path": "local:///output", "pattern": glob.Content}); err != nil || output.IsError || output.Content != glob.Content {
+		t.Fatalf("glob with returned canonical path %+v: %v", output, err)
+	}
+	if output, err := runTool(fileTools.Grep(), map[string]any{"path": ".", "query": "data", "include": []string{name}}); err != nil || output.IsError || !strings.Contains(output.Content, "fixture.txt:1:data") {
+		t.Fatalf("device-root grep %+v: %v", output, err)
+	}
+	if err := store.Write(ctx, "one", "/AGENTS.md", []byte("account workspace rules"), 0600, false, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "AGENTS.md"), []byte("device workspace rules"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	read, err := runTool(fileTools.Read(), map[string]any{"path": "local:///output/fixture.txt", "anchored": true})
+	if err != nil || read.IsError || !strings.Contains(read.Content, "account workspace rules") || strings.Contains(read.Content, "device workspace rules") {
+		t.Fatalf("local read through a remote working directory %+v: %v", read, err)
+	}
+	if output, err := runTool(fileTools.Instructions(), map[string]string{"path": "fixture.txt"}); err != nil || output.IsError || !strings.Contains(output.Content, "device workspace rules") || strings.Contains(output.Content, "account workspace rules") {
+		t.Fatalf("device file instructions %+v: %v", output, err)
+	}
+	active = "local:///"
+	header, _, _ := strings.Cut(read.Content, "\n")
+	if output, err := runTool(fileTools.Edit(), map[string]string{"input": header + "\nPUT 1.=1:\n+edited"}); err != nil || output.IsError {
+		t.Fatalf("edit after switching workspace %+v: %v", output, err)
+	}
+	if output, err := store.Read(ctx, "one", "/output/fixture.txt"); err != nil || string(output) != "edited" {
+		t.Fatalf("edited local artifact %q: %v", output, err)
+	}
+	for _, boundary := range []struct {
+		account string
+		remote  bool
+	}{{account: "one"}, {account: "two", remote: true}} {
+		fileTools := (agentfs.Files{Store: store, Devices: devices, Account: boundary.account, Cwd: "local:///", RemoteAllowed: boundary.remote}).Tools()
+		if output, err := runTool(fileTools.Read(), map[string]string{"path": remoteFile}); err == nil && !output.IsError {
+			t.Fatalf("unexpected SFTP access for %+v: %+v", boundary, output)
+		}
+	}
 	value.Fingerprint = "SHA256:" + base64.RawStdEncoding.EncodeToString(make([]byte, 32))
 	if err := devices.Put(ctx, value); err != nil {
 		t.Fatal(err)
@@ -135,6 +259,9 @@ func TestPinnedDeviceAndSFTP(t *testing.T) {
 	}
 	if _, err := devices.Runner(ctx, "one", "fixture"); err == nil {
 		t.Fatal("revoked device available")
+	}
+	if aliases, err := devices.EnabledAliases(ctx, "one"); err != nil || len(aliases) != 0 {
+		t.Fatalf("revoked device alias %v: %v", aliases, err)
 	}
 }
 
@@ -167,8 +294,13 @@ func serveSSH(connection net.Conn, config *ssh.ServerConfig) {
 					}
 					return
 				case "exec":
+					var payload struct{ Command string }
+					if err := ssh.Unmarshal(req.Payload, &payload); err != nil {
+						_ = req.Reply(false, nil)
+						return
+					}
 					_ = req.Reply(true, nil)
-					_, _ = channel.Write([]byte("cloud\n"))
+					_, _ = channel.Write([]byte(payload.Command + "\n"))
 					_, _ = channel.SendRequest("exit-status", false, binary.BigEndian.AppendUint32(nil, 0))
 					return
 				default:

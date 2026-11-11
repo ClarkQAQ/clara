@@ -5,7 +5,7 @@ import type { ProposedPlan } from './rpc/clara/v1/conversations_pb'
 import { Dialog } from './workspace'
 
 export default function ProposalCard({ proposal, report, disliked, feedbackBusy, toggleFeedback }: {
-  proposal: ProposedPlan; report: (error: unknown) => void; disliked: boolean; feedbackBusy: boolean; toggleFeedback: () => void
+  proposal: ProposedPlan; report: (error: unknown) => void; disliked: boolean; feedbackBusy: boolean; toggleFeedback?: () => void
 }) {
   const [full, setFull] = useState(false)
   function downloadPlan() {
@@ -22,7 +22,7 @@ export default function ProposalCard({ proposal, report, disliked, feedbackBusy,
       <header><span><Lightbulb />计划</span><div>
         <Action label="下载计划" onClick={downloadPlan}><Download /></Action>
         <CopyAction text={proposal.markdown} label="复制计划" report={report} />
-        <DislikeAction disliked={disliked} disabled={feedbackBusy} toggle={toggleFeedback} />
+        {toggleFeedback && <DislikeAction disliked={disliked} disabled={feedbackBusy} toggle={toggleFeedback} />}
         <Action label="查看完整计划" onClick={() => setFull(true)}><Maximize2 /></Action>
       </div></header>
       <div className="proposal-preview" onClick={() => setFull(true)}><Markdown text={proposal.markdown} /></div>

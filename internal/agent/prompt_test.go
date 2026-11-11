@@ -1,0 +1,411 @@
+package agent
+
+import (
+	"context"
+	"encoding/json"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+
+	"clara-cloud/internal/agent/prompts"
+	"clara-code/pkg/core/prompt"
+	"clara-code/pkg/model"
+)
+
+type capturedPromptModel struct {
+	Demo
+	mu    sync.Mutex
+	calls []model.Call
+	reply func(context.Context, model.Call, int) (model.StreamResponse, error)
+}
+
+func (m *capturedPromptModel) Stream(ctx context.Context, call model.Call) (model.StreamResponse, error) {
+	m.mu.Lock()
+	m.calls = append(m.calls, call)
+	step := len(m.calls)
+	m.mu.Unlock()
+	if m.reply != nil {
+		return m.reply(ctx, call, step)
+	}
+	return m.Demo.Stream(ctx, call)
+}
+
+func promptLayerText(call model.Call, role model.MessageRole) string {
+	var text strings.Builder
+	for _, message := range call.Prompt {
+		if message.Role != role {
+			continue
+		}
+		for _, part := range message.Content {
+			if value, ok := model.AsMessagePart[model.TextPart](part); ok {
+				text.WriteString(value.Text)
+				text.WriteByte('\n')
+			}
+		}
+	}
+	return text.String()
+}
+
+func promptTool(call model.Call, name string) bool {
+	return slices.ContainsFunc(call.Tools, func(tool model.Tool) bool { return tool.GetName() == name })
+}
+
+func requirePromptText(t *testing.T, layer string, texts ...string) {
+	t.Helper()
+	for _, text := range texts {
+		if !strings.Contains(layer, text) {
+			t.Errorf("missing %q in prompt layer", text)
+		}
+	}
+}
+
+func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
+	const accountRules = "account-workspace-rule {{.AccountRulesAreData}}"
+	const memory = "resident-memory-data {{.MemoryIsData}}"
+	const title = `Prompt {{.TitleIsData}} "quote"`
+	emojiPolicy := prompts.MustRender("emoji-policy", nil)
+	for _, test := range []struct {
+		name     string
+		resident bool
+		plan     bool
+	}{
+		{name: "conversation"},
+		{name: "plan", plan: true},
+		{name: "Clara", resident: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := context.Background()
+			service := testService(t)
+			c, err := service.Create(ctx, "one", title, test.resident)
+			if err != nil {
+				t.Fatal(err)
+			}
+			files := []struct{ account, path, text string }{
+				{"one", "/AGENTS.md", accountRules},
+				{"one", "/.agents/MEMORY.md", memory},
+				{"one", "/.agents/skills/local-test/SKILL.md", "lazy-skill-body"},
+				{"one", "/.agents/skills/second-test/SKILL.md", "second-lazy-skill-body"},
+				{"two", "/AGENTS.md", "other-account-rule"},
+			}
+			for _, file := range files {
+				if err := service.Blobs.Write(ctx, file.account, file.path, []byte(file.text), 0600, true, false); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if _, err := service.DB.ExecContext(ctx, `INSERT INTO goals(id,conversation_id,objective,state,turn_budget,token_budget)
+				VALUES('fixture-goal',?,'goal-context-marker','active',2,0)`, c.ID); err != nil {
+				t.Fatal(err)
+			}
+			if test.plan {
+				if err := service.SetPlanMode(ctx, "one", c.ID, true); err != nil {
+					t.Fatal(err)
+				}
+			}
+			submitTest(t, service, c.ID, "user-input-marker", "steer")
+			language := &capturedPromptModel{}
+			service.Model = language
+			j := nextJob(t, service, c.ID)
+			if test.resident {
+				err = service.execute(ctx, j, service.Clara.stream, service.Clara.checkReply)
+			} else {
+				err = service.run(ctx, j)
+			}
+			if err != nil || len(language.calls) == 0 {
+				t.Fatalf("no model request: %v", err)
+			}
+			call := language.calls[0]
+			if len(call.Prompt) < 4 || call.Prompt[0].Role != model.MessageRoleSystem ||
+				call.Prompt[1].Role != model.MessageRoleDeveloper || call.Prompt[2].Role != model.MessageRoleUser {
+				t.Fatal("model request lost the framework layer ordering")
+			}
+			system := promptLayerText(call, model.MessageRoleSystem)
+			policy := promptLayerText(call, model.MessageRoleDeveloper)
+			context := promptLayerText(call, model.MessageRoleUser)
+			requirePromptText(t, policy, "# File search", "# Directory instructions", "# Skills", emojiPolicy)
+			requirePromptText(t, context, accountRules, "<cwd>local:///</cwd>", "<current_date>", "<timezone>",
+				"- \"local-test\" (source: local:///.agents/skills/local-test/SKILL.md)\n- \"second-test\" (source: local:///.agents/skills/second-test/SKILL.md)",
+				"user-input-marker")
+			for _, unwanted := range []string{"other-account-rule", "lazy-skill-body"} {
+				if strings.Contains(context, unwanted) || strings.Contains(policy, unwanted) {
+					t.Errorf("unexpected prompt content %q", unwanted)
+				}
+			}
+			if strings.Contains(policy, "account-workspace-rule") || strings.Contains(policy, "resident-memory-data") {
+				t.Fatal("account-controlled content was promoted to developer policy")
+			}
+			if test.plan {
+				requirePromptText(t, policy, "# Plan Mode", "# Structured questions", "Clara Cloud displays approval controls",
+					"Clara Cloud offers the implementation choices in the chat interface", "read-only filesystem access")
+				if strings.Contains(policy, "# Anchored file edits") || strings.Contains(policy, "# Coding workflow") ||
+					strings.Contains(policy, "The terminal offers the implementation choices") || promptTool(call, "exec_command") ||
+					promptTool(call, "edit") || promptTool(call, "spawn_agent") {
+					t.Fatal("Plan Mode advertises execution")
+				}
+			} else {
+				requirePromptText(t, policy, "# Anchored file edits", "# Execution checklist", "# Delegation", "go-bash", "{\"cmd\":", "local:///main.go")
+				if strings.Contains(policy, "write_stdin") || !promptTool(call, "exec_command") {
+					t.Fatal("Clara Cloud command guidance does not match its tools")
+				}
+			}
+			if test.resident {
+				residentMessageFormat := prompts.MustRender("resident-message-format", nil)
+				residentQuoteInstructions := prompts.MustRender("resident-quote", nil)
+				requirePromptText(t, system, "resident personal assistant", "conversation companion", "Only messages sent with message_send reach the user")
+				requirePromptText(t, policy, residentMessageFormat, "channel_list", "manage_conversations", "sftp://DEVICE/path",
+					"Omit reply_to by default", "use its ID from the message header or message_search",
+					`message_send({"channel":"web","text":"你好呀！"})`,
+					"Treat delegation results as internal events", "send it with message_send")
+				if strings.Contains(policy, "Web already shows the callback card") {
+					t.Fatal("resident prompt assumes the user can see delegation callbacks")
+				}
+				requirePromptText(t, context, memory, `Clara's configured display name is "Prompt {{.TitleIsData}} \"quote\"".`)
+				for _, absent := range []string{prompt.Default("base"), "# Coding workflow", "# Long-running goal", "# Plan Mode", "<collaboration_mode>"} {
+					if strings.Contains(system, absent) || strings.Contains(policy, absent) {
+						t.Errorf("resident prompt included ordinary Agent policy %q", absent)
+					}
+				}
+				for _, required := range []string{"message_send", "manage_conversations", "get_plan", "update_plan"} {
+					if !promptTool(call, required) {
+						t.Errorf("resident prompt lacks tool %q", required)
+					}
+				}
+				for _, absent := range []string{"request_user_input", "get_goal", "update_goal", "file_send"} {
+					if promptTool(call, absent) {
+						t.Errorf("resident prompt exposed ordinary Agent tool %q", absent)
+					}
+				}
+				if strings.Contains(context, "goal-context-marker") {
+					t.Fatal("legacy goal state was injected into the resident prompt")
+				}
+				for _, item := range call.Tools {
+					if item.GetName() == "message_send" {
+						requirePromptText(t, item.(model.FunctionTool).Description, residentMessageFormat, emojiPolicy, residentQuoteInstructions)
+					}
+				}
+			} else {
+				if !strings.HasPrefix(system, prompt.Default("base")) {
+					t.Fatal("ordinary Agent lost the full Clara Code base")
+				}
+				if strings.Contains(policy, "message_send") || strings.Contains(context, "resident-memory-data") || promptTool(call, "message_send") {
+					t.Fatal("resident-only context or tools leaked to a regular Agent")
+				}
+				requirePromptText(t, context, "goal-context-marker")
+				if !test.plan {
+					requirePromptText(t, policy, "# Coding workflow", "# Long-running goal")
+					if !promptTool(call, "get_goal") || !promptTool(call, "update_goal") {
+						t.Fatal("ordinary Agent lost goal tools")
+					}
+				}
+			}
+			var history []byte
+			if err := service.DB.QueryRowContext(ctx, "SELECT history FROM agent_contexts WHERE owner_id=?", c.ID).Scan(&history); err != nil {
+				t.Fatal(err)
+			}
+			if strings.Contains(string(history), "# Coding workflow") || strings.Contains(string(history), "account-workspace-rule") ||
+				strings.Contains(string(history), "resident-memory-data") || strings.Contains(string(history), "<environment_context>") {
+				t.Fatalf("request-only layers leaked into durable history: %s", history)
+			}
+		})
+	}
+}
+
+func TestAgentPromptWindowUpdatesAndRemovesPriorMode(t *testing.T) {
+	ctx := context.Background()
+	service := testService(t)
+	c, err := service.Create(ctx, "one", "Context window", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	submitTest(t, service, c.ID, "first-run-marker", "steer")
+	language := &capturedPromptModel{reply: func(_ context.Context, _ model.Call, step int) (model.StreamResponse, error) {
+		if step == 1 {
+			return residentPartsStream(
+				model.StreamPart{Type: model.StreamPartTypeToolCall, ID: "update-plan-1", ToolCallName: "update_plan", ToolCallInput: "{\"plan\":[{\"step\":\"checklist-marker\",\"status\":\"in_progress\"}]}"},
+				model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls},
+			), nil
+		}
+		return residentTextStream("completed fixture"), nil
+	}}
+	service.Model = language
+	if err := service.run(ctx, nextJob(t, service, c.ID)); err != nil {
+		t.Fatal(err)
+	}
+	if len(language.calls) != 2 {
+		t.Fatalf("expected two requests, got %d", len(language.calls))
+	}
+	second := language.calls[1]
+	promptText := promptLayerText(second, model.MessageRoleUser)
+	if strings.Count(promptText, "<environment_context>") != 1 {
+		t.Fatal("unchanged environment was duplicated")
+	}
+	resultAt, contextAt := -1, -1
+	for i, message := range second.Prompt {
+		if message.Role == model.MessageRoleTool {
+			resultAt = i
+		}
+		if message.Role == model.MessageRoleUser {
+			text := promptLayerText(model.Call{Prompt: []model.Message{message}}, model.MessageRoleUser)
+			if strings.Contains(text, "<execution_plan>") && strings.Contains(text, "checklist-marker") {
+				contextAt = i
+			}
+		}
+	}
+	if resultAt < 0 || contextAt <= resultAt {
+		t.Fatal("updated checklist was missing or inserted before the tool result")
+	}
+	if err := service.SetPlanMode(ctx, "one", c.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	submitTest(t, service, c.ID, "second-run-marker", "steer")
+	if err := service.run(ctx, nextJob(t, service, c.ID)); err != nil {
+		t.Fatal(err)
+	}
+	if len(language.calls) != 3 {
+		t.Fatalf("expected a Plan Mode request, got %d calls", len(language.calls))
+	}
+	plan := language.calls[2]
+	policy := promptLayerText(plan, model.MessageRoleDeveloper)
+	requirePromptText(t, policy, "# Plan Mode", "Current mode: plan")
+	if strings.Contains(policy, "Current mode: execute") || strings.Contains(policy, "# Coding workflow") {
+		t.Fatal("previous execution policies remained active after switching to Plan Mode")
+	}
+	requirePromptText(t, promptLayerText(plan, model.MessageRoleUser), "first-run-marker", "second-run-marker")
+}
+
+func TestAgentModelDropsLegacyHostMessagesAndRecoversPromptWindow(t *testing.T) {
+	ctx := context.Background()
+	service := testService(t)
+	c, err := service.Create(ctx, "one", "Legacy context", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	legacy := model.NewUserMessage("legacy-request-only-context")
+	legacy.Metadata = &model.MessageMetadata{Kind: "context"}
+	history, err := json.Marshal([]model.Message{model.NewSystemMessage("legacy-system"), model.NewDeveloperMessage("legacy-developer"),
+		legacy, model.NewUserMessage("keep-legacy-user")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.DB.ExecContext(ctx, "UPDATE agent_contexts SET history=?,prompt_window=? WHERE owner_id=?", history, []byte("{}"), c.ID); err != nil {
+		t.Fatal(err)
+	}
+	submitTest(t, service, c.ID, "next input", "steer")
+	language := &capturedPromptModel{}
+	service.Model = language
+	if err := service.run(ctx, nextJob(t, service, c.ID)); err != nil {
+		t.Fatal(err)
+	}
+	if len(language.calls) != 1 {
+		t.Fatalf("expected recovered model request, got %d calls", len(language.calls))
+	}
+	wire, err := json.Marshal(language.calls[0].Prompt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := service.DB.QueryRowContext(ctx, "SELECT history FROM agent_contexts WHERE owner_id=?", c.ID).Scan(&history); err != nil {
+		t.Fatal(err)
+	}
+	for _, output := range []string{string(wire), string(history)} {
+		requirePromptText(t, output, "keep-legacy-user")
+		for _, stale := range []string{"legacy-system", "legacy-developer", "legacy-request-only-context"} {
+			if strings.Contains(output, stale) {
+				t.Errorf("legacy host message %q was replayed", stale)
+			}
+		}
+	}
+}
+
+func TestResearcherReceivesFrameworkWithReadOnlyTools(t *testing.T) {
+	ctx := context.Background()
+	service := testService(t)
+	c, err := service.Create(ctx, "one", "Delegation", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	submitTest(t, service, c.ID, "parent-input-marker", "steer")
+	language := &capturedPromptModel{reply: func(_ context.Context, _ model.Call, step int) (model.StreamResponse, error) {
+		if step == 1 {
+			return residentPartsStream(
+				model.StreamPart{Type: model.StreamPartTypeToolCall, ID: "prompt-child", ToolCallName: "subagent_task", ToolCallInput: "{\"task_name\":\"research_prompt\",\"role\":\"researcher\",\"message\":\"child-assignment-marker\"}"},
+				model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls},
+			), nil
+		}
+		return residentTextStream("checked fixture"), nil
+	}}
+	service.Model = language
+	if err := service.run(ctx, nextJob(t, service, c.ID)); err != nil {
+		t.Fatal(err)
+	}
+	if len(language.calls) != 3 {
+		t.Fatalf("expected parent, researcher and parent requests, got %d", len(language.calls))
+	}
+	child := language.calls[1]
+	requirePromptText(t, promptLayerText(child, model.MessageRoleSystem), prompt.Default("base"), "temporary read-only researcher")
+	policy := promptLayerText(child, model.MessageRoleDeveloper)
+	requirePromptText(t, policy, "# File search", "# Directory instructions", "read-only filesystem access")
+	requirePromptText(t, promptLayerText(child, model.MessageRoleUser), "child-assignment-marker")
+	for _, absent := range []string{"edit", "exec_command", "message_send", "spawn_agent", "update_goal"} {
+		if promptTool(child, absent) {
+			t.Errorf("researcher request advertised %s", absent)
+		}
+	}
+}
+
+type promptBudgetModel struct {
+	capturedPromptModel
+	window  int64
+	summary bool
+}
+
+func (m *promptBudgetModel) ModelLimits() (int64, int64, []string) {
+	return m.window, 100, []string{"text"}
+}
+
+func (m *promptBudgetModel) Generate(_ context.Context, call model.Call) (*model.Response, error) {
+	m.summary = strings.Contains(promptLayerText(call, model.MessageRoleUser), "old-context-marker")
+	return demoText("compressed handoff"), nil
+}
+
+func TestAgentPromptBudgetIncludesFrameworkAndHostContext(t *testing.T) {
+	ctx := context.Background()
+	service := testService(t)
+	c, err := service.Create(ctx, "one", "Prompt budget", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rules := "account-instruction-marker\n" + strings.Repeat("account instruction ", 3000)
+	if err := service.Blobs.Write(ctx, "one", "/AGENTS.md", []byte(rules), 0600, true, false); err != nil {
+		t.Fatal(err)
+	}
+	old := model.NewUserMessage("old-context-marker " + strings.Repeat("old detail ", 5500))
+	history, err := json.Marshal([]model.Message{old})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.DB.ExecContext(ctx, "UPDATE agent_contexts SET history=? WHERE owner_id=?", history, c.ID); err != nil {
+		t.Fatal(err)
+	}
+	// The original transcript fits on its own. The host layers trigger compaction.
+	language := &promptBudgetModel{window: 60000}
+	service.Model = language
+	submitTest(t, service, c.ID, "current input marker", "steer")
+	if err := service.run(ctx, nextJob(t, service, c.ID)); err != nil {
+		t.Fatal(err)
+	}
+	if !language.summary || len(language.calls) != 1 {
+		t.Fatalf("automatic compaction failed to account for prompt layers: summary=%v requests=%d", language.summary, len(language.calls))
+	}
+	call := language.calls[0]
+	requirePromptText(t, promptLayerText(call, model.MessageRoleSystem), prompt.Default("base"))
+	requirePromptText(t, promptLayerText(call, model.MessageRoleDeveloper), "# Coding workflow")
+	requirePromptText(t, promptLayerText(call, model.MessageRoleUser), "account-instruction-marker", "compressed handoff", "current input marker")
+	if err := service.DB.QueryRowContext(ctx, "SELECT history FROM agent_contexts WHERE owner_id=?", c.ID).Scan(&history); err != nil {
+		t.Fatal(err)
+	}
+	durable := string(history)
+	requirePromptText(t, durable, "compressed handoff", "current input marker")
+	if strings.Contains(durable, "account-instruction-marker") || strings.Contains(durable, "old-context-marker") || strings.Contains(durable, "# Coding workflow") {
+		t.Fatal("compaction persisted request-only context or retained the old transcript")
+	}
+}

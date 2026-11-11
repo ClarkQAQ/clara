@@ -5,6 +5,9 @@ import { CloudService } from './rpc/clara/v1/cloud_pb'
 export const tokenKey = 'clara-session'
 export const api = createClient(CloudService, createConnectTransport({
   baseUrl: new URL('/rpc', location.origin).href,
+  fetch: (input, options) => typeof input === 'string' && input.endsWith('/DiscardTemporaryConversation')
+    ? fetch(input, { ...options, keepalive: true })
+    : fetch(input, options),
   interceptors: [next => async request => {
     const token = (sessionStorage.getItem(tokenKey) ?? localStorage.getItem(tokenKey))
     if (token) request.header.set('Authorization', 'Bearer ' + token)

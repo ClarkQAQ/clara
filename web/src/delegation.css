@@ -1,0 +1,20 @@
+.ordinary-message.manager-message .bubble {
+  background: #126979;
+  color: #fff;
+  border: 1px solid #64bbc7;
+}
+
+.manager-message .message-label {
+  font-size: 11px;
+  font-weight: 600;
+  margin-bottom: 5px;
+  color: #d3f5fa;
+}
+
+.manager-queue-item .manager-label {
+  color: #74c9d5;
+}
+
+[data-theme="light"] .manager-queue-item .manager-label {
+  color: #126979;
+}

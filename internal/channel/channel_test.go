@@ -92,7 +92,7 @@ func TestWeComRoundTripAndDurableOutbox(t *testing.T) {
 		t.Fatal(err)
 	}
 	agents := agent.New(database, blobs, nil, agent.Demo{}, 2, slog.Default())
-	channels, err := New(agents, cfg, slog.Default())
+	channels, err := New(database, blobs, agents.Clara, cfg, slog.Default())
 	if err != nil {
 		t.Fatal(err)
 	}

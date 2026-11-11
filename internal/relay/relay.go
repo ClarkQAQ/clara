@@ -118,6 +118,7 @@ func (s *Service) AgentModel(ctx context.Context, account, alias, _ string) (mod
 	options := []provider.Option{
 		provider.WithBaseURL("http://clara-gateway.internal/v1"),
 		provider.WithAPI(provider.APIResponses),
+		provider.WithSystemInstructions(true),
 		provider.WithHTTPClient(&http.Client{Transport: handlerTransport{http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			s.execute(w, r, account, true, nil)
 		})}}),

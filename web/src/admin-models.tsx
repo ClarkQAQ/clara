@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowDown, ArrowUp, Download, Plus, Trash2 } from 'lucide-react'
 import { api } from './api'
+import { useErrorReporter } from './error-provider'
+import { isFormError } from './errors'
 import { ChipSelect, Switch } from './form-controls'
 import { AsyncSelect, type LoadOptions } from './dropdown'
 import { CredentialLine, type CredentialDraft } from './credential-line'
@@ -51,6 +53,7 @@ function ChannelEditor({value,close,refresh}: {value?:ModelChannel;close:()=>voi
   const [models,setModels]=useState(value?.models??[])
   const [catalog,setCatalog]=useState<{id:string;total:number}>()
   const [catalogError,setCatalogError]=useState('')
+  const report = useErrorReporter()
   const [loading,setLoading]=useState(false)
   const pending=useRef<AbortController>(null)
   useEffect(()=>()=>pending.current?.abort(),[])
@@ -77,7 +80,10 @@ function ChannelEditor({value,close,refresh}: {value?:ModelChannel;close:()=>voi
       setCatalog({id:result.discoveryId,total:result.total})
       if(!result.total && !models.length) setCatalogError('上游返回了空模型列表，可手动添加模型 ID。')
     } catch (reason) {
-      if(!request.signal.aborted)setCatalogError(message(reason))
+      if (!request.signal.aborted) {
+        if (isFormError(reason)) setCatalogError(message(reason))
+        else report(reason)
+      }
     } finally {
       if(!request.signal.aborted)setLoading(false)
     }
@@ -137,7 +143,7 @@ type Candidate = Pick<ModelCandidate,'channelId'|'upstreamModel'|'keyId'|'channe
 
 function ActiveUpstream({model,refresh}: {model:ManagedModel;refresh:()=>Promise<void>}) {
   const [busy,setBusy]=useState(false)
-  const [error,setError]=useState('')
+  const report = useErrorReporter()
   const active=model.candidates[model.active]
   if(!active) return '—'
   return <div className="active-upstream">
@@ -147,12 +153,10 @@ function ActiveUpstream({model,refresh}: {model:ManagedModel;refresh:()=>Promise
     <AsyncSelect compact label={'切换 '+(model.displayName||model.id)+' 的当前上游'} placeholder="切换当前上游"
       disabled={busy} selected={model.activeTarget} sourceKey={model.id+':'+model.revision} load={routingOptions('targets',model.id)} change={option=>{
         if(option.candidate===undefined)return
-        setError('')
         setBusy(true)
         void api.switchManagedModelUpstream({modelId:model.id,candidate:option.candidate,keyId:option.keyId,revision:model.revision})
-          .then(refresh).catch(reason=>{setError(message(reason));void refresh()}).finally(()=>setBusy(false))
+          .then(refresh).catch(reason=>{report(reason);void refresh()}).finally(()=>setBusy(false))
       }} />
-    {error && <small className="error" role="alert">{error}</small>}
   </div>
 }
 

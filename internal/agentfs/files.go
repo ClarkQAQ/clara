@@ -12,25 +12,41 @@ import (
 
 	"clara-cloud/internal/blob"
 	"clara-cloud/internal/device"
+	"clara-code/pkg/tool"
 	corefs "clara-code/pkg/tool/fs"
 	"clara-code/pkg/util/errs"
 )
 
-const remotePrefix = "/.clara-devices/"
+const (
+	remotePrefix   = "/.clara-devices/"
+	localNamespace = remotePrefix + "@local"
+)
 
 type Files struct {
 	CwdSource     func() string
 	Store         *blob.Store
 	Devices       *device.Service
 	Account       string
+	LocalRoot     string
 	Cwd           string
 	RemoteAllowed bool
 }
 
 var _ corefs.FS = Files{}
 
+func (f Files) Tools() *fileTools {
+	items := tool.NewFiles(f, nil)
+	items.InstructionsSource = f.instructionRules
+	return &fileTools{Files: items, storage: f}
+}
+
 func (f Files) ResolvePath(value string) (corefs.Path, error) {
-	if strings.HasPrefix(value, remotePrefix) {
+	if name, ok := localWorkspaceName(value); ok {
+		if !f.RemoteAllowed {
+			return "", fs.ErrPermission
+		}
+		value = Target{Scheme: "local", Path: name}.String()
+	} else if strings.HasPrefix(value, remotePrefix) {
 		alias, tail, _ := strings.Cut(strings.TrimPrefix(value, remotePrefix), "/")
 		value = Target{Scheme: "sftp", Alias: alias, Path: "/" + tail}.String()
 	}
@@ -55,10 +71,31 @@ func (f Files) ResolvePath(value string) (corefs.Path, error) {
 		if target.Path == strings.TrimSuffix(remotePrefix, "/") || strings.HasPrefix(target.Path, remotePrefix) {
 			return "", fs.ErrPermission
 		}
-		return corefs.Path(target.Path), nil
+		if name, ok := WorkspaceName(f.LocalRoot, target.Path); ok {
+			target.Path = name
+		}
+		return f.accountPath(target.Path), nil
 	default:
 		return "", fmt.Errorf("use sftp:// for remote files")
 	}
+}
+
+// Keep an account path explicit when Core resolves it again, even after cwd changes.
+func (f Files) accountPath(name string) corefs.Path {
+	if f.RemoteAllowed {
+		return corefs.Path(strings.TrimSuffix(localNamespace+name, "/"))
+	}
+	return corefs.Path(name)
+}
+
+func localWorkspaceName(value string) (string, bool) {
+	if value == localNamespace {
+		return "/", true
+	}
+	if name, ok := strings.CutPrefix(value, localNamespace+"/"); ok {
+		return "/" + name, true
+	}
+	return "", false
 }
 
 func remotePath(alias, name string) corefs.Path {
@@ -70,11 +107,33 @@ func (f Files) target(value corefs.Path) (Target, error) {
 	if err != nil {
 		return Target{}, err
 	}
+	if name, ok := localWorkspaceName(canonical.String()); ok {
+		return Target{Scheme: "local", Path: name}, nil
+	}
 	if tail, ok := strings.CutPrefix(canonical.String(), remotePrefix); ok {
 		alias, name, _ := strings.Cut(tail, "/")
 		return Target{Scheme: "sftp", Alias: alias, Path: "/" + name}, nil
 	}
 	return Target{Scheme: "local", Path: canonical.String()}, nil
+}
+
+func (f Files) instructionRules(ctx context.Context, name corefs.Path) (string, error) {
+	root, err := f.workspaceRoot(name)
+	if err != nil {
+		return "", err
+	}
+	return corefs.InstructionsFrom(ctx, f, root, name)
+}
+
+func (f Files) workspaceRoot(name corefs.Path) (corefs.Path, error) {
+	target, err := f.target(name)
+	if err != nil {
+		return "", err
+	}
+	if target.Scheme == "sftp" {
+		return remotePath(target.Alias, "/"), nil
+	}
+	return f.accountPath("/"), nil
 }
 
 func access[T any](ctx context.Context, f Files, value corefs.Path,
@@ -87,7 +146,7 @@ func access[T any](ctx context.Context, f Files, value corefs.Path,
 		return zero, err
 	}
 	if target.Scheme == "local" {
-		value, err := local(target.Path)
+		value, err := local(WorkspacePath(f.LocalRoot, target.Path))
 		switch {
 		case errors.Is(err, fs.ErrNotExist):
 			err = errs.Wrap(errs.CodeNotFound, "path not found", err)
@@ -108,15 +167,16 @@ func access[T any](ctx context.Context, f Files, value corefs.Path,
 	return remote(files, target)
 }
 
-func entry(value blob.Entry) corefs.Entry {
-	return corefs.Entry{Path: corefs.Path(value.Path), Name: path.Base(value.Path), Size: value.Size,
+func (f Files) entry(value blob.Entry) corefs.Entry {
+	name, _ := WorkspaceName(f.LocalRoot, value.Path)
+	return corefs.Entry{Path: f.accountPath(name), Name: path.Base(name), Size: value.Size,
 		Mode: value.Mode, ModTime: value.Modified, IsDir: value.Mode.IsDir()}
 }
 
 func (f Files) Stat(ctx context.Context, value corefs.Path) (corefs.Entry, error) {
 	return access(ctx, f, value, func(name string) (corefs.Entry, error) {
 		item, err := f.Store.Stat(ctx, f.Account, name)
-		return entry(item), err
+		return f.entry(item), err
 	}, func(files corefs.FS, target Target) (corefs.Entry, error) {
 		item, err := files.Stat(ctx, corefs.Path(target.Path))
 		item.Path = remotePath(target.Alias, item.Path.String())
@@ -129,7 +189,7 @@ func (f Files) ReadDir(ctx context.Context, value corefs.Path) ([]corefs.Entry, 
 		list, err := f.Store.List(ctx, f.Account, name)
 		out := make([]corefs.Entry, 0, len(list))
 		for _, item := range list {
-			out = append(out, entry(item))
+			out = append(out, f.entry(item))
 		}
 		return out, err
 	}, func(files corefs.FS, target Target) ([]corefs.Entry, error) {
@@ -189,7 +249,7 @@ func (f Files) WriteFile(ctx context.Context, value corefs.Path, body []byte, op
 			return corefs.Entry{}, err
 		}
 		item, err := f.Store.Stat(ctx, f.Account, name)
-		return entry(item), err
+		return f.entry(item), err
 	}, func(files corefs.FS, target Target) (corefs.Entry, error) {
 		item, err := files.WriteFile(ctx, corefs.Path(target.Path), body, options)
 		item.Path = remotePath(target.Alias, item.Path.String())
@@ -208,6 +268,9 @@ func (f Files) MkdirAll(ctx context.Context, value corefs.Path, mode fs.FileMode
 
 func (f Files) Remove(ctx context.Context, value corefs.Path, options corefs.RemoveOptions) error {
 	_, err := access(ctx, f, value, func(name string) (struct{}, error) {
+		if name == f.LocalRoot {
+			return struct{}{}, fs.ErrPermission
+		}
 		return struct{}{}, f.Store.Remove(ctx, f.Account, name, options.Recursive)
 	}, func(files corefs.FS, target Target) (struct{}, error) {
 		return struct{}{}, files.Remove(ctx, corefs.Path(target.Path), options)
@@ -224,7 +287,11 @@ func (f Files) Rename(ctx context.Context, from, to corefs.Path) error {
 		if destination.Scheme != "local" {
 			return struct{}{}, errors.New("use copy for cross-device operations")
 		}
-		return struct{}{}, f.Store.Rename(ctx, f.Account, name, destination.Path)
+		to := WorkspacePath(f.LocalRoot, destination.Path)
+		if name == f.LocalRoot || to == f.LocalRoot {
+			return struct{}{}, fs.ErrPermission
+		}
+		return struct{}{}, f.Store.Rename(ctx, f.Account, name, to)
 	}, func(files corefs.FS, source Target) (struct{}, error) {
 		if destination.Scheme != source.Scheme || destination.Alias != source.Alias {
 			return struct{}{}, errors.New("use copy for cross-device operations")

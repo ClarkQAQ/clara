@@ -7,6 +7,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"clara-cloud/internal/db/query"
 	"clara-code/pkg/model"
 )
 
@@ -64,15 +65,10 @@ func (s *Service) recordToolCall(ctx context.Context, j job, call model.ToolCall
 	if err != nil {
 		return 0, err
 	}
-	result, err := s.DB.ExecContext(ctx, `INSERT INTO events(conversation_id,turn_id,kind,body,created_at)
-	VALUES(?,?,'tool.call',?,?)`, j.conversation, j.turn, string(body), now())
-	if err != nil {
-		return 0, err
-	}
-	return result.LastInsertId()
+	return s.DB.Q.InsertAgentToolCallEvent(ctx, query.InsertAgentToolCallEventParams{ConversationID: j.conversation, TurnID: j.turn, Body: string(body), CreatedAt: now()})
 }
 
-func recordToolResult(ctx context.Context, connection executor, j job, call int64, result model.ToolResultContent) error {
+func recordToolResult(ctx context.Context, connection query.DBTX, j job, call int64, result model.ToolResultContent) error {
 	activity := ToolActivity{Call: call, Status: "completed"}
 	var output string
 	switch value := result.Result.(type) {
@@ -102,11 +98,11 @@ func recordToolResult(ctx context.Context, connection executor, j job, call int6
 
 func (s *Service) ToolCallDetails(ctx context.Context, account, conversation string, sequence int64) (input, output ToolActivity, err error) {
 	var call, result string
-	err = s.DB.QueryRowContext(ctx, `SELECT e.body,coalesce((
-	SELECT r.body FROM events r WHERE r.turn_id=e.turn_id AND r.conversation_id=e.conversation_id
-	AND r.kind='tool.result' AND json_extract(r.body,'$.call')=e.sequence ORDER BY r.sequence DESC LIMIT 1
-	),'') FROM events e JOIN conversations c ON c.id=e.conversation_id
-	WHERE e.sequence=? AND e.kind='tool.call' AND c.id=? AND c.account_id=?`, sequence, conversation, account).Scan(&call, &result)
+	details, queryErr := s.DB.Q.AgentToolCallDetails(ctx, query.AgentToolCallDetailsParams{Sequence: sequence, ConversationID: conversation, AccountID: account})
+	err = queryErr
+	if err == nil {
+		call, result = details.Body, details.Result
+	}
 	if err != nil {
 		return input, output, err
 	}

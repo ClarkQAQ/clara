@@ -122,7 +122,7 @@ func (s Service) Delete(ctx context.Context, actor audit.Actor, id string) error
 			return err
 		}
 		var busy bool
-		err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM conversations.turns t JOIN conversations.conversations c ON c.id=t.conversation_id
+		err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM conversations.runs t JOIN conversations.conversations c ON c.id=t.conversation_id
 		 WHERE c.account_id=? AND t.state IN ('queued','running'))`, id).Scan(&busy)
 		if err != nil {
 			return err

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check, Eye, EyeOff, Pencil, Trash2 } from 'lucide-react'
 import { Switch } from './form-controls'
-import { message } from './panels'
+import { useErrorReporter } from './error-provider'
 
 export type CredentialDraft = {
   name: string
@@ -18,7 +18,7 @@ export function CredentialLine({kind,draft,change,remove,reveal,lockedName=false
   const [visible,setVisible]=useState(false)
   const [storedValue,setStoredValue]=useState<string>()
   const [loading,setLoading]=useState(false)
-  const [error,setError]=useState('')
+  const report = useErrorReporter()
   const pending=useRef<AbortController>(null)
   useEffect(()=>()=>pending.current?.abort(),[])
   const label=kind+(draft.name?' '+draft.name:'')
@@ -33,12 +33,11 @@ export function CredentialLine({kind,draft,change,remove,reveal,lockedName=false
     const request=new AbortController()
     pending.current=request
     setLoading(true)
-    setError('')
     try {
       const value=await reveal(request.signal)
       if(!request.signal.aborted) {setStoredValue(value);setVisible(true)}
     } catch (reason) {
-      if(!request.signal.aborted)setError(message(reason))
+      if(!request.signal.aborted)report(reason)
     } finally {
       if(!request.signal.aborted)setLoading(false)
     }
@@ -66,6 +65,5 @@ export function CredentialLine({kind,draft,change,remove,reveal,lockedName=false
         <button type="button" className="icon danger" aria-label={'移除'+label} title="移除" onClick={remove}><Trash2 /></button>
       </div>
     </div>
-    {error && <small className="error" role="alert">{error}</small>}
   </div>
 }

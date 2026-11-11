@@ -79,7 +79,7 @@ func (q *Queries) AccountBySession(ctx context.Context, arg AccountBySessionPara
 }
 
 const conversation = `-- name: Conversation :one
-SELECT id, account_id, title, kind, archived, hide_details, cwd, plan_mode, seed, stream_floor, updated_at, pinned, color, paused, context_floor, model_alias, reasoning_effort FROM conversations WHERE account_id = ? AND id = ?
+SELECT id, account_id, title, kind, archived, hide_details, cwd, plan_mode, seed, stream_floor, updated_at, pinned, color, paused, context_floor, model_alias, reasoning_effort, group_id, manual_order, avatar_path, queue_paused, queue_version, locked, read_sequence, "temporary" FROM conversations WHERE account_id = ? AND id = ?
 `
 
 type ConversationParams struct {
@@ -108,6 +108,14 @@ func (q *Queries) Conversation(ctx context.Context, arg ConversationParams) (Con
 		&i.ContextFloor,
 		&i.ModelAlias,
 		&i.ReasoningEffort,
+		&i.GroupID,
+		&i.ManualOrder,
+		&i.AvatarPath,
+		&i.QueuePaused,
+		&i.QueueVersion,
+		&i.Locked,
+		&i.ReadSequence,
+		&i.Temporary,
 	)
 	return i, err
 }
@@ -199,7 +207,7 @@ func (q *Queries) File(ctx context.Context, arg FileParams) (File, error) {
 }
 
 const listConversations = `-- name: ListConversations :many
-SELECT id, account_id, title, kind, archived, hide_details, cwd, plan_mode, seed, stream_floor, updated_at, pinned, color, paused, context_floor, model_alias, reasoning_effort FROM conversations WHERE account_id = ? ORDER BY pinned DESC, updated_at DESC, id
+SELECT id, account_id, title, kind, archived, hide_details, cwd, plan_mode, seed, stream_floor, updated_at, pinned, color, paused, context_floor, model_alias, reasoning_effort, group_id, manual_order, avatar_path, queue_paused, queue_version, locked, read_sequence, "temporary" FROM conversations WHERE account_id = ? AND temporary=0 ORDER BY pinned DESC, updated_at DESC, id
 `
 
 func (q *Queries) ListConversations(ctx context.Context, accountID string) ([]Conversation, error) {
@@ -229,6 +237,68 @@ func (q *Queries) ListConversations(ctx context.Context, accountID string) ([]Co
 			&i.ContextFloor,
 			&i.ModelAlias,
 			&i.ReasoningEffort,
+			&i.GroupID,
+			&i.ManualOrder,
+			&i.AvatarPath,
+			&i.QueuePaused,
+			&i.QueueVersion,
+			&i.Locked,
+			&i.ReadSequence,
+			&i.Temporary,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const managedTimeline = `-- name: ManagedTimeline :many
+SELECT sequence, id, conversation_id, turn_id, role, body, reply_to, attachments, created_at, disliked, plan_proposal, channel_id, channel_label, delivery_state, source_agent_id, source_name, callback FROM (
+  SELECT sequence, id, conversation_id, turn_id, role, body, reply_to, attachments, created_at, disliked, plan_proposal, channel_id, channel_label, delivery_state, source_agent_id, source_name, callback FROM messages WHERE conversation_id = ?
+  AND (?2 = 0 OR sequence < ?2)
+  ORDER BY sequence DESC LIMIT 30
+) ORDER BY sequence
+`
+
+type ManagedTimelineParams struct {
+	ConversationID string
+	Before         interface{}
+}
+
+func (q *Queries) ManagedTimeline(ctx context.Context, arg ManagedTimelineParams) ([]Message, error) {
+	rows, err := q.db.QueryContext(ctx, managedTimeline, arg.ConversationID, arg.Before)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Message
+	for rows.Next() {
+		var i Message
+		if err := rows.Scan(
+			&i.Sequence,
+			&i.ID,
+			&i.ConversationID,
+			&i.TurnID,
+			&i.Role,
+			&i.Body,
+			&i.ReplyTo,
+			&i.Attachments,
+			&i.CreatedAt,
+			&i.Disliked,
+			&i.PlanProposal,
+			&i.ChannelID,
+			&i.ChannelLabel,
+			&i.DeliveryState,
+			&i.SourceAgentID,
+			&i.SourceName,
+			&i.Callback,
 		); err != nil {
 			return nil, err
 		}
@@ -244,9 +314,10 @@ func (q *Queries) ListConversations(ctx context.Context, accountID string) ([]Co
 }
 
 const searchMessages = `-- name: SearchMessages :many
-SELECT messages.sequence, messages.id, messages.conversation_id, messages.turn_id, messages.role, messages.body, messages.reply_to, messages.attachments, messages.created_at, messages.disliked, messages.plan_proposal, conversations.title FROM messages
+SELECT messages.sequence, messages.id, messages.conversation_id, messages.turn_id, messages.role, messages.body, messages.reply_to, messages.attachments, messages.created_at, messages.disliked, messages.plan_proposal, messages.channel_id, messages.channel_label, messages.delivery_state, messages.source_agent_id, messages.source_name, messages.callback, conversations.title FROM messages
 JOIN conversations ON conversations.id = messages.conversation_id
-WHERE conversations.account_id = ? AND instr(lower(messages.body), lower(?2)) > 0
+WHERE messages.role IN ('user','assistant','clara','channel','attachment') AND conversations.account_id = ?
+  AND conversations.temporary=0 AND instr(lower(messages.body), lower(?2)) > 0
 ORDER BY messages.sequence DESC LIMIT 50
 `
 
@@ -267,6 +338,12 @@ type SearchMessagesRow struct {
 	CreatedAt      int64
 	Disliked       int64
 	PlanProposal   int64
+	ChannelID      string
+	ChannelLabel   string
+	DeliveryState  string
+	SourceAgentID  string
+	SourceName     string
+	Callback       string
 	Title          string
 }
 
@@ -291,6 +368,12 @@ func (q *Queries) SearchMessages(ctx context.Context, arg SearchMessagesParams) 
 			&i.CreatedAt,
 			&i.Disliked,
 			&i.PlanProposal,
+			&i.ChannelID,
+			&i.ChannelLabel,
+			&i.DeliveryState,
+			&i.SourceAgentID,
+			&i.SourceName,
+			&i.Callback,
 			&i.Title,
 		); err != nil {
 			return nil, err
@@ -307,8 +390,8 @@ func (q *Queries) SearchMessages(ctx context.Context, arg SearchMessagesParams) 
 }
 
 const timeline = `-- name: Timeline :many
-SELECT sequence, id, conversation_id, turn_id, role, body, reply_to, attachments, created_at, disliked, plan_proposal FROM (
-  SELECT sequence, id, conversation_id, turn_id, role, body, reply_to, attachments, created_at, disliked, plan_proposal FROM messages WHERE conversation_id = ? AND sequence > ?2
+SELECT sequence, id, conversation_id, turn_id, role, body, reply_to, attachments, created_at, disliked, plan_proposal, channel_id, channel_label, delivery_state, source_agent_id, source_name, callback FROM (
+  SELECT sequence, id, conversation_id, turn_id, role, body, reply_to, attachments, created_at, disliked, plan_proposal, channel_id, channel_label, delivery_state, source_agent_id, source_name, callback FROM messages WHERE conversation_id = ? AND sequence > ?2
   AND (?3 = 0 OR sequence < ?3)
   ORDER BY sequence DESC LIMIT 500
 ) ORDER BY sequence
@@ -341,6 +424,12 @@ func (q *Queries) Timeline(ctx context.Context, arg TimelineParams) ([]Message, 
 			&i.CreatedAt,
 			&i.Disliked,
 			&i.PlanProposal,
+			&i.ChannelID,
+			&i.ChannelLabel,
+			&i.DeliveryState,
+			&i.SourceAgentID,
+			&i.SourceName,
+			&i.Callback,
 		); err != nil {
 			return nil, err
 		}

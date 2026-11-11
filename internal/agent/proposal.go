@@ -93,9 +93,10 @@ func approveLatestPlan(ctx context.Context, tx *sql.Tx, conversation query.Conve
 		return err
 	}
 	var body string
-	err := tx.QueryRowContext(ctx, `SELECT m.body FROM messages m JOIN turns t ON t.id=m.turn_id AND t.conversation_id=m.conversation_id
-	WHERE m.id=? AND m.conversation_id=? AND m.role='assistant' AND t.state='completed' AND t.plan_mode=1
-	AND m.sequence=(SELECT max(sequence) FROM messages WHERE conversation_id=?)`, message, conversation.ID, conversation.ID).Scan(&body)
+	proposalBody, err := query.New(tx).AgentLatestPlanProposal(ctx, query.AgentLatestPlanProposalParams{MessageID: message, ConversationID: conversation.ID})
+	if err == nil {
+		body = proposalBody
+	}
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrStalePlan
 	}
@@ -105,7 +106,7 @@ func approveLatestPlan(ctx context.Context, tx *sql.Tx, conversation query.Conve
 	if _, ok := ParseProposal(body); !ok {
 		return ErrStalePlan
 	}
-	_, err = tx.ExecContext(ctx, "UPDATE conversations SET plan_mode=0 WHERE id=?", conversation.ID)
+	err = query.New(tx).DisableAgentPlanMode(ctx, conversation.ID)
 	return err
 }
 
@@ -118,13 +119,10 @@ func (s *Service) SetMessageFeedback(ctx context.Context, account, conversation,
 		return err
 	}
 	return s.DB.Transaction(ctx, func(tx *sql.Tx) error {
-		result, err := tx.ExecContext(ctx, `UPDATE messages SET disliked=?
-		WHERE id=? AND conversation_id=? AND role='assistant' AND EXISTS
-		(SELECT 1 FROM conversations WHERE id=? AND account_id=? AND kind='ordinary')`, disliked, message, conversation, conversation, account)
-		if err != nil {
+		if _, err := mutableConversation(ctx, query.New(tx), account, conversation); err != nil {
 			return err
 		}
-		count, err := result.RowsAffected()
+		count, err := query.New(tx).UpdateAgentMessageFeedback(ctx, query.UpdateAgentMessageFeedbackParams{Disliked: flag(disliked), MessageID: message, ConversationID: conversation, AccountID: account})
 		if err != nil {
 			return err
 		}

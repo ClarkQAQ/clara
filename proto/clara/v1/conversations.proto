@@ -17,9 +17,32 @@ message Conversation {
   bool paused = 10;
   string model_alias = 11;
   string reasoning_effort = 12;
+  string group_id = 13;
+  int64 manual_order = 14;
+  string avatar_path = 15;
+  bool locked = 17;
+  bool temporary = 18;
 }
 
 message FileAttachment { string path = 1; string name = 2; }
+
+message MessageSource { string agent_id = 1; string name = 2; }
+
+message DelegationCallback {
+  string dispatch_id = 1;
+  string conversation_id = 2;
+  string title = 3;
+  string turn_id = 4;
+  string message_id = 5;
+  string status = 6;
+  bool read = 7;
+  string answer = 8;
+  string error = 9;
+  repeated FileAttachment attachments = 10;
+  int64 question_sequence = 11;
+  string questions_json = 12;
+  bool target_deleted = 13;
+}
 
 message ChatMessage {
   string id = 1;
@@ -32,6 +55,11 @@ message ChatMessage {
   repeated FileAttachment attachments = 8;
   bool disliked = 9;
   ProposedPlan proposal = 10;
+  string channel_id = 11;
+  string channel_label = 12;
+  string delivery_state = 13;
+  MessageSource source = 14;
+  DelegationCallback callback = 15;
 }
 
 message ProposedPlan { string markdown = 1; string before = 2; string after = 3; }
@@ -78,9 +106,50 @@ message ListConversationsRequest {}
 
 message ListConversationsResponse { repeated Conversation conversations = 1; }
 
-message CreateConversationRequest { string title = 1; bool clara = 2; }
+message ConversationActivity {
+  string id = 1;
+  string state = 2;
+  int64 latest_reply_sequence = 3;
+  int64 read_sequence = 4;
+  string preview = 5;
+  bool locked = 6;
+}
+
+message ListConversationActivityRequest {}
+
+message ListConversationActivityResponse { repeated ConversationActivity activities = 1; }
+
+message MarkConversationReadRequest {
+  string id = 1;
+  int64 through_message_sequence = 2;
+}
+
+message MarkConversationReadResponse { int64 read_sequence = 1; }
+
+message SetConversationLockedRequest {
+  string id = 1;
+  bool locked = 2;
+}
+
+message SetConversationLockedResponse { Conversation conversation = 1; }
+
+message CreateConversationRequest {
+  string title = 1;
+  bool clara = 2;
+  string project_id = 3;
+  string request_id = 4;
+  bool temporary = 5;
+}
 
 message CreateConversationResponse { Conversation conversation = 1; }
+
+message SaveTemporaryConversationRequest { string id = 1; }
+
+message SaveTemporaryConversationResponse { Conversation conversation = 1; }
+
+message DiscardTemporaryConversationRequest { string id = 1; }
+
+message DiscardTemporaryConversationResponse {}
 
 message UpdateConversationRequest {
   string id = 1;
@@ -104,12 +173,15 @@ message GetTimelineResponse {
   repeated Event process = 4;
   bool has_older = 5;
   bool plan_mode = 6;
+  MessageQueue queue = 7;
 }
 
 message ModelSelection {
   string alias = 1;
   string effort = 2;
 }
+
+message ComposerSkill { string name = 1; string path = 2; }
 
 message SendMessageRequest {
   string id = 1;
@@ -118,11 +190,33 @@ message SendMessageRequest {
   string request_id = 4;
   repeated string attachment_paths = 5;
   ModelSelection model_selection = 6;
+  string mode = 7;
+  string queue_action = 8;
+  int64 queue_version = 9;
+  optional string draft = 10;
+  repeated ComposerSkill skills = 11;
 }
 
-message SendMessageResponse { string turn_id = 1; }
+message SendMessageResponse { string turn_id = 1; string message_id = 2; string status = 3; }
 
-message StopTurnRequest { string id = 1; }
+message QueuedMessage {
+  string id = 1;
+  string text = 2;
+  string reply_to = 3;
+  repeated FileAttachment attachments = 4;
+  string draft = 5;
+  repeated ComposerSkill skills = 6;
+  int64 created_at = 7;
+  string role = 8;
+  MessageSource source = 9;
+}
+message MessageQueue { repeated QueuedMessage messages = 1; bool paused = 2; int64 version = 3; }
+message GetMessageQueueRequest { string id = 1; }
+message GetMessageQueueResponse { MessageQueue queue = 1; }
+message UpdateMessageQueueRequest { string id = 1; string message_id = 2; string action = 3; int64 version = 4; string request_id = 5; }
+message UpdateMessageQueueResponse { MessageQueue queue = 1; QueuedMessage withdrawn = 2; }
+
+message StopTurnRequest { string id = 1; string turn_id = 2; }
 
 message StopTurnResponse {}
 
@@ -203,7 +297,7 @@ message ConfirmInterruptedTurnRequest { string id = 1; string turn_id = 2; }
 
 message ConfirmInterruptedTurnResponse {}
 
-message RetryChannelDeliveryRequest { string id = 1; string turn_id = 2; }
+message RetryChannelDeliveryRequest { string id = 1; string turn_id = 2; string message_id = 3; }
 
 message RetryChannelDeliveryResponse {}
 
@@ -214,6 +308,7 @@ message SetConversationPresentationRequest {
   optional bool pinned = 4;
   optional string model_alias = 5;
   optional string reasoning_effort = 6;
+  optional string avatar_path = 7;
 }
 
 message SetConversationPresentationResponse { Conversation conversation = 1; }

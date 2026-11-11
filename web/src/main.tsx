@@ -1,30 +1,50 @@
-import React, { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import React, { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { createPortal } from 'react-dom'
 import {
-  Archive, ArrowDown, ArrowLeft, ArrowUp, File, Folder, History, House,
-  List, LogOut, Monitor, MoreHorizontal, LayoutGrid, Pin, Palette, Database, Link2, Shield, Image, BookOpen, RotateCcw, Pause, SlidersHorizontal, PanelLeft, Paperclip, Plus, Search,
-  Settings, Volume2, Square, SquarePen, Trash2, X, Reply, Clock, ChevronDown, ChevronRight,
+  Archive, ArrowDown, ArrowLeft, ArrowUp, Bookmark, File, Folder, History, House, MessageCircleDashed,
+  List, LogOut, Monitor, MoreHorizontal, LayoutGrid, Palette, Database, Link2, Shield, Image, BookOpen, RotateCcw, Pause, SlidersHorizontal, PanelLeft, Plus, Search,
+  Settings, Volume2, Play, Square, SquarePen, Trash2, X, Reply, Clock, ChevronDown, ChevronRight, Lock, LockOpen,
 } from 'lucide-react'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { api, download, fileRequest, tokenKey } from './api'
+import { ErrorProvider, useErrorReporter } from './error-provider'
+import { errorMessage, isCanceled, isFormError } from './errors'
 import type { Account } from './rpc/clara/v1/accounts_pb'
 import type { Channel } from './rpc/clara/v1/integrations_pb'
-import type { ChatMessage, Conversation, Event, GetTimelineResponse, Goal, SearchHit, Turn } from './rpc/clara/v1/conversations_pb'
-import type { Device, File as ClaraFile } from './rpc/clara/v1/workspace_pb'
+import type { ChatMessage, Conversation, ConversationActivity, Event, GetTimelineResponse, Goal, Turn, MessageQueue, QueuedMessage } from './rpc/clara/v1/conversations_pb'
+import type { SidebarGroup, SidebarState } from './rpc/clara/v1/preferences_pb'
+import type { Device, File as ClaraFile, Skill } from './rpc/clara/v1/workspace_pb'
 import type { ListModelsResponse } from './rpc/clara/v1/models_pb'
 import { AccountSettings, browserToken } from './account'
 import { NavGroup, NavSearch } from './panels'
-import { Switch } from './form-controls'
 import { adminNav, adminPath, adminSection, pendingAdminLogin, rememberedAdminSection, type AdminSection } from './admin-route'
-import { Integrations, channelLabel } from './integrations'
+import { Integrations, channelPlatforms } from './integrations'
 import { ClaraAction, TurnMode } from './rpc/clara/v1/conversations_pb'
 import { isActiveTurn, Markdown, MessageActions, PlanPrompt, QuestionCard, TurnProcess } from './agent-timeline'
 import { Appearance, Dialog, FilePicker, ModelPicker, SchedulePage, Storage, formatBytes, palette, useAutomations } from './workspace'
 import { defaultChoice, resolveModelChoice, type ModelChoice } from './reasoning'
 import { mobileNavigation, SidebarResize } from './sidebar-resize'
+import { useSidebarPreview, type NavigationArea } from './sidebar-preview'
+import { PreferencesProvider, usePreferences } from './preferences'
+import { useChatScroll } from './chat-scroll'
+import { useSmartPunctuation } from './smart-punctuation'
+import { ProjectIcon, SidebarConversations } from './sidebar-conversations'
+import { conversationIndicator, ReplyNotices, useConversationActivity, type ConversationIndicator } from './conversation-activity'
+import { ClaraAvatar, HomeGreeting, claraAvatarPresets } from './clara-avatar'
+import { ComposerActions, type ComposerActionsHandle } from './composer-actions'
+import { useComposerLayout } from './composer-layout'
+import { ChatSearch } from './chat-search'
+import { TooltipButton } from './tooltip'
 import './style.css'
 import './agent-timeline.css'
+import './appearance.css'
+import { ComposerQueue, ComposerSettings } from './composer-queue'
+import './composer.css'
+import './clara-customize.css'
+import './clara-chat.css'
+import './delegation.css'
+import type { ReplyReveal } from './reply-playback'
+import './temporary-chat.css'
 
 document.documentElement.dataset.theme=localStorage.getItem('clara.theme') || 'dark'
 document.documentElement.dataset.accent=localStorage.getItem('clara.accent') || 'pink'
@@ -45,12 +65,15 @@ if(viewport){
 const AdminPage=lazy(()=>import('./admin').then(module=>({default:module.AdminPage})))
 const ProposalCard = lazy(() => import('./proposal-card'))
 
-type Page = 'chat' | 'settings' | 'files' | 'archive' | 'schedule'
-const settingsSections=[
+type Page = NavigationArea | 'archive'
+const personalSettingsSections=[
   ['general','常规',Settings],['appearance','外观',Palette],['account','账号与安全',Shield],
   ['archive','已归档的聊天',Archive],['voice','语音',Volume2],['storage','存储',Database],
+] as const
+const integrationSettingsSections=[
   ['channels','渠道',Link2],['devices','设备',Monitor],
 ] as const
+const settingsSections=[...personalSettingsSections,...integrationSettingsSections] as const
 type Section = typeof settingsSections[number][0]
 const pageNames:Record<Page,string>={chat:'Clara Cloud',settings:'设置',files:'资料空间',archive:'设置',schedule:'定时任务'}
 type AgentKind='clara'|'chat'
@@ -70,8 +93,16 @@ function readModelChoice(account:string,kind:AgentKind):ModelChoice|undefined {
 
 type ErrorHandler = (error: unknown) => void
 
-function IconButton({ label, children, ...rest }: React.ButtonHTMLAttributes<HTMLButtonElement> & {label: string}) {
-  return <button type="button" className="icon" title={label} aria-label={label} {...rest}>{children}</button>
+function IconButton({ className = 'icon', ...props }: React.ComponentProps<typeof TooltipButton>) {
+  return <TooltipButton className={className} {...props} />
+}
+
+const searchShortcut = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl+K'
+
+type TemporaryChat = { id?: string; saving?: Promise<Conversation> }
+
+function discardTemporary(id: string) {
+  return api.discardTemporaryConversation({id}, {timeoutMs: 5000}).then(() => {}, () => {})
 }
 
 function ClaraMark({ size = '', color = 'blue' }: {size?: string;color?:string}) {
@@ -82,7 +113,14 @@ function Login({ onLogin, notice }: {onLogin: (account: Account) => void; notice
   const [register, setRegister] = useState(false)
   const [busy, setBusy] = useState(false)
   const [methods, setMethods] = useState({registration:false, oidc:[] as string[]})
-  useEffect(() => {void api.getAuthMethods({}).then(setMethods).catch(() => {})}, [])
+  const report = useErrorReporter()
+  useEffect(() => {
+    const controller = new AbortController()
+    void api.getAuthMethods({}, {signal: controller.signal}).then(setMethods).catch(reason => {
+      if (!controller.signal.aborted) report(reason)
+    })
+    return () => controller.abort()
+  }, [report])
   const [error, setError] = useState('')
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -96,7 +134,10 @@ function Login({ onLogin, notice }: {onLogin: (account: Account) => void; notice
       sessionStorage.removeItem(tokenKey)
       localStorage.setItem(tokenKey, result.token)
       onLogin(result.account)
-    } catch (reason) { setError(errorMessage(reason)) } finally { setBusy(false) }
+    } catch (reason) {
+      if (isFormError(reason) || ConnectError.from(reason).code === Code.Unauthenticated) setError(errorMessage(reason))
+      else report(reason)
+    } finally { setBusy(false) }
   }
   return <main className="login">
     <form onSubmit={submit} className="login-card">
@@ -117,11 +158,6 @@ function Login({ onLogin, notice }: {onLogin: (account: Account) => void; notice
   </main>
 }
 
-function errorMessage(error: unknown) {
-  if (error instanceof ConnectError) return error.code === Code.Unauthenticated ? '登录信息无效或已过期' : error.rawMessage
-  return error instanceof Error ? error.message : '请求失败'
-}
-
 function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, openAdmin, leaveAdmin }: {
   account: Account
   setAccount: (value: Account | undefined) => void
@@ -132,13 +168,15 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
   leaveAdmin: () => void
 }) {
   const [conversations, setConversations] = useState<Conversation[]>([])
+  const [projects, setProjectsState] = useState<SidebarState>()
   const [active, setActive] = useState(() => new URLSearchParams(workspaceHash.slice(1)).get('chat') ?? '')
+  const [draftProject, setDraftProject] = useState('')
   const [workspacePage, setPage] = useState<Page>('chat')
   const page=admin?'settings':workspacePage
   const [section,setSection]=useState<Section>('general')
   const [settingsTerm,setSettingsTerm]=useState('')
   const [images,setImages]=useState(false)
-  const [fileAction,setFileAction]=useState(0)
+  const [fileCreateOpen,setFileCreateOpen]=useState(false)
   const [scheduleID,setScheduleID]=useState('')
   const [taskDraft,setTaskDraft]=useState<{title:string;expression:string;prompt:string;id?:string;enabled?:boolean}>()
   const [catalog,setCatalog]=useState<ListModelsResponse>()
@@ -147,27 +185,44 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
     chat:readModelChoice(account.id,'chat'),
   }))
   const [savingModel,setSavingModel]=useState(false)
-  const [rowMenu,setRowMenu]=useState('')
-  const [rowAnchor,setRowAnchor]=useState({top:0,left:0})
-  const recentMenu=useRef<HTMLDivElement>(null)
   const [renameItem,setRenameItem]=useState<Conversation>()
   const [scheduleTerm,setScheduleTerm]=useState('')
 
   const [drawer, setDrawer] = useState(false)
   const [sidebar, setSidebar] = useState(true)
+  const {preview, close: closeSidebarPreview, show: showSidebarPreview, trigger: sidebarPreviewTrigger} = useSidebarPreview(!sidebar)
+  const activeArea = page === 'archive' ? 'settings' : page
+  const previewArea = preview?.open ? preview.area : undefined
+  const sidebarArea = !sidebar && !drawer ? preview?.area ?? activeArea : activeArea
   const [profile, setProfile] = useState(false)
   const [search, setSearch] = useState(false)
-  const [error, setError] = useState('')
-  const [initialSend, setInitialSend] = useState(false)
+  const [sendingDraft, setSendingDraft] = useState<number>()
+  const [homeDraft, setHomeDraft] = useState(0)
+  const [temporaryMode, setTemporaryMode] = useState(false)
+  const [temporaryChat, setTemporaryChat] = useState<Conversation>()
+  const [savingTemporary, setSavingTemporary] = useState(false)
   const navButton = useRef<HTMLButtonElement>(null)
-  const draftId = useRef('')
+  const rail = useRef<HTMLElement>(null)
+  const sidebarButton = useRef<HTMLButtonElement>(null)
+  const draft = useRef<{ requestId: string; conversation?: Conversation }>(undefined)
+  const temporary = useRef<TemporaryChat>(undefined)
+  const navigationVersion = useRef(0)
+  const conversationRequest = useRef(0)
   const clara = conversations.find(item => item.clara)
-  const current = conversations.find(item => item.id === active)
+  const current = temporaryChat ?? conversations.find(item => item.id === active)
+  const activeProject = current?.groupId || (!active ? draftProject : '')
+  const project = projects?.groups.find(item => item.id === activeProject)
+  useEffect(() => {
+    if (projects && draftProject && !project) {
+      draft.current = undefined
+      setDraftProject('')
+    }
+  }, [draftProject, project, projects])
   const kind=current?.clara?'clara':'chat'
   const conversationChoice=current ? {alias:current.modelAlias,effort:current.reasoningEffort} : defaultChoice
   const modelChoice=resolveModelChoice(modelChoices[kind]??conversationChoice,catalog)
-  const report: ErrorHandler = reason => setError(errorMessage(reason))
-  const schedule=useAutomations(page==='schedule',report)
+  const report = useErrorReporter()
+  const schedule=useAutomations(page==='schedule' || previewArea==='schedule',report)
   const catalogRequest=useRef<AbortController>(null)
   const showingAdmin=!!admin
   const refreshCatalog=()=>{
@@ -185,65 +240,177 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
   },[showingAdmin])
 
   async function refresh() {
+    const request = ++conversationRequest.current
     const result = await api.listConversations({})
-    setConversations(result.conversations)
+    if (request === conversationRequest.current) setConversations(result.conversations)
   }
 
-  useEffect(() => { void refresh().catch(report) }, [])
+  function setProjects(value: SidebarState) {
+    setProjectsState(previous => previous && previous.version > value.version ? previous : value)
+  }
+
+  async function refreshProjects() {
+    const result = await api.getSidebar({})
+    if (result.sidebar) setProjects(result.sidebar)
+  }
+
   useEffect(() => {
-    const close = (event: KeyboardEvent) => {
+    const sync = () => {
+      if (!document.hidden) void Promise.all([refresh(), refreshProjects()]).catch(report)
+    }
+    void Promise.all([refresh(), refreshProjects()]).catch(report)
+    document.addEventListener('visibilitychange', sync)
+    return () => document.removeEventListener('visibilitychange', sync)
+  }, [])
+
+  const currentChat = page === 'chat' ? active : ''
+  const { activities, notices, foreground, markRead, dismiss } = useConversationActivity(currentChat, refresh)
+  const indicators = useMemo(() => {
+    const result = new Map<string, ConversationIndicator>()
+    for (const item of activities.values()) {
+      const indicator = conversationIndicator(item)
+      if (indicator) result.set(item.id, indicator)
+    }
+    return result
+  }, [activities])
+  const anyUnread = [...activities.values()].some(item => item.latestReplySequence > item.readSequence)
+  const claraUnread = clara && indicators.get(clara.id) === 'unread'
+
+  useEffect(() => {
+    const keys = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || document.querySelector('dialog[open]')) return
       if (event.key === 'Escape') {
         setDrawer(false)
         setProfile(false)
-        setSearch(false)
-        setRowMenu('')
+        closeSidebarPreview()
+        if (document.activeElement?.closest('[data-sidebar-preview] #workspace-sidebar')) {
+          rail.current?.querySelector<HTMLButtonElement>('[data-sidebar-preview-trigger][aria-expanded="true"]')?.focus({preventScroll:true})
+        }
+      }
+      if (!showingAdmin && !event.isComposing && !event.altKey && !event.shiftKey && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault()
+        setSearch(true)
+        setProfile(false)
       }
     }
     const narrow=matchMedia(mobileNavigation)
-    const closeDesktopDrawer=(event:MediaQueryListEvent)=>{if(!event.matches)setDrawer(false)}
-    window.addEventListener('keydown', close)
-    narrow.addEventListener('change',closeDesktopDrawer)
-    return ()=>{
-      window.removeEventListener('keydown',close)
-      narrow.removeEventListener('change',closeDesktopDrawer)
+    const changeNavigation=(event:MediaQueryListEvent)=>{
+      if (event.matches) closeSidebarPreview()
+      else setDrawer(false)
     }
+    window.addEventListener('keydown', keys)
+    narrow.addEventListener('change',changeNavigation)
+    return ()=>{
+      window.removeEventListener('keydown',keys)
+      narrow.removeEventListener('change',changeNavigation)
+    }
+  }, [showingAdmin, closeSidebarPreview])
+
+  const endTemporary = useCallback((pageExit = false) => {
+    const session = temporary.current
+    if (!session) return
+    temporary.current = undefined
+    draft.current = undefined
+    setTemporaryMode(false)
+    setTemporaryChat(undefined)
+    setSavingTemporary(false)
+    const id = session.id
+    if (!id) return
+    if (session.saving) return pageExit ? undefined : session.saving.then(() => {}, () => discardTemporary(id))
+    return discardTemporary(id)
   }, [])
-  useEffect(()=>{
-    if(!rowMenu)return
-    const close=()=>setRowMenu('')
-    const outside=(event:PointerEvent)=>{
-      const target=event.target as HTMLElement
-      if(!recentMenu.current?.contains(target)&&!target.closest('.recent-row .icon'))close()
+
+  useEffect(() => {
+    const pageHide = () => {
+      if (!temporary.current) return
+      navigationVersion.current++
+      void endTemporary(true)
+      setHomeDraft(value => value + 1)
     }
-    document.addEventListener('pointerdown',outside)
-    window.addEventListener('resize',close)
-    window.addEventListener('scroll',close,true)
-    return ()=>{
-      document.removeEventListener('pointerdown',outside)
-      window.removeEventListener('resize',close)
-      window.removeEventListener('scroll',close,true)
+    window.addEventListener('pagehide', pageHide)
+    return () => window.removeEventListener('pagehide', pageHide)
+  }, [endTemporary])
+
+  useEffect(() => {
+    if (showingAdmin && temporary.current) {
+      navigationVersion.current++
+      void endTemporary()
+      setHomeDraft(value => value + 1)
     }
-  },[rowMenu])
+  }, [showingAdmin, endTemporary])
 
   function choose(next: Page, id = '') {
+    navigationVersion.current++
+    void endTemporary()
+    closeSidebarPreview()
     setDrawer(false)
     setProfile(false)
-    setRowMenu('')
+    setSearch(false)
+    setFileCreateOpen(false)
     if (admin) leaveAdmin()
     setPage(next)
     if (next==='chat') {
       setActive(id)
+      setDraftProject('')
       updateWorkspace(id)
+      if(!id) {
+        setHomeDraft(value=>value+1)
+        draft.current = undefined
+      }
     }
   }
 
+  function toggleTemporary() {
+    const enable = !temporary.current
+    choose('chat')
+    if (enable) {
+      temporary.current = {}
+      setTemporaryMode(true)
+    }
+  }
+
+  async function saveTemporary() {
+    const session = temporary.current
+    if (!session?.id || session.saving) return
+    const id = session.id
+    setSavingTemporary(true)
+    const saving = api.saveTemporaryConversation({id}).then(result => {
+      if (!result.conversation) throw new Error('无法保存聊天')
+      return result.conversation
+    })
+    session.saving = saving
+    try {
+      const saved = await saving
+      conversationRequest.current++
+      setConversations(items => [saved, ...items.filter(item => item.id !== id)])
+      if (temporary.current === session) {
+        temporary.current = undefined
+        setActive(id)
+        updateWorkspace(id)
+        setTemporaryChat(undefined)
+        setTemporaryMode(false)
+      }
+    } catch (reason) {
+      if (temporary.current === session) report(reason)
+    } finally {
+      if (temporary.current === session || !temporary.current) setSavingTemporary(false)
+      session.saving = undefined
+    }
+  }
+
+  function newProjectChat(item: SidebarGroup) {
+    choose('chat')
+    setDraftProject(item.id)
+  }
+
   async function openClara() {
+    const origin = navigationVersion.current
     try {
       if (clara) return choose('chat', clara.id)
-      const result = await api.createConversation({clara:true})
+      const result = await api.getClara({}).then(result => ({conversation: result.presentation}))
       if (!result.conversation) throw new Error('无法创建 Clara')
       setConversations(items => [result.conversation!, ...items.filter(item => !item.clara)])
-      choose('chat', result.conversation.id)
+      if (origin === navigationVersion.current) choose('chat', result.conversation.id)
     } catch (reason) { report(reason) }
   }
 
@@ -254,7 +421,8 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
     if(current) {
       setSavingModel(true)
       try {
-        await api.setConversationPresentation({id:current.id,modelAlias:value.alias,reasoningEffort:value.effort})
+        const result = await api.setConversationPresentation({id:current.id,modelAlias:value.alias,reasoningEffort:value.effort})
+        if (result.conversation) setTemporaryChat(item => item?.id === current.id && result.conversation?.temporary ? result.conversation : item)
         setConversations(items=>items.map(item=>item.id===current.id ? {...item,modelAlias:value.alias,reasoningEffort:value.effort} : item))
       } catch(reason) {
         refreshCatalog()
@@ -266,23 +434,49 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
     }
   }
 
-  async function start(text: string, paths: string[], requestId: string) {
-    setInitialSend(true)
+  async function start(text: string, paths: string[], requestId: string, options: ComposerSubmission) {
+    const origin = navigationVersion.current
+    const session = temporary.current
+    const submission = draft.current ??= { requestId: crypto.randomUUID() }
+    setSendingDraft(homeDraft)
     try {
-      if (!draftId.current) {
-        const result = await api.createConversation({})
+      if (!submission.conversation) {
+        const result = await api.createConversation({ projectId: draftProject, requestId: submission.requestId, temporary: !!session })
         if (!result.conversation) throw new Error('无法创建聊天')
-        draftId.current = result.conversation.id
+        submission.conversation = result.conversation
+        if (session) {
+          if (temporary.current !== session) {
+            void discardTemporary(result.conversation.id)
+            return
+          }
+          session.id = result.conversation.id
+        }
       }
-      const id = draftId.current
-      await api.sendMessage({id, text, requestId, attachmentPaths:paths, modelSelection:modelChoice})
-      draftId.current = ''
+      const id = submission.conversation.id
+      await api.sendMessage({id, text, requestId, attachmentPaths:paths, ...options, modelSelection:modelChoice})
+      const firstLine = text.trim().split('\n', 1)[0] || paths[0]?.split('/').at(-1)
+      const opened = firstLine ? {...submission.conversation, title: Array.from(firstLine).slice(0, 36).join('')} : submission.conversation
+      if (session) {
+        if (temporary.current !== session) return
+        setTemporaryChat(opened)
+        draft.current = undefined
+        return
+      }
       await refresh()
-      choose('chat',id)
-    } catch (reason) { report(reason); throw reason } finally { setInitialSend(false) }
+      if (origin === navigationVersion.current) {
+        setConversations(items => items.some(item => item.id === id) ? items : [opened, ...items])
+        draft.current = undefined
+        choose('chat',id)
+      }
+    } catch (reason) {
+      if (!session || temporary.current === session) { report(reason); throw reason }
+    }
+    finally { setSendingDraft(current => current === homeDraft ? undefined : current) }
   }
 
   async function logout() {
+    navigationVersion.current++
+    await endTemporary()
     try { await api.logout({}) } catch (reason) {
       if (ConnectError.from(reason).code !== Code.Unauthenticated) return report(reason)
     }
@@ -292,91 +486,118 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
   }
 
   function toggleSidebar() {
-    if (matchMedia(mobileNavigation).matches) setDrawer(!drawer)
-    else setSidebar(!sidebar)
+    if (matchMedia(mobileNavigation).matches) {
+      setDrawer(!drawer)
+      return
+    }
+    if (previewArea && previewArea !== activeArea) choose(previewArea, previewArea === 'chat' ? active : '')
+    else closeSidebarPreview()
+    setSidebar(!sidebar)
+    requestAnimationFrame(() => {
+      const focus = sidebar
+        ? rail.current?.querySelector<HTMLButtonElement>(`[data-sidebar-preview-trigger="${activeArea}"]`)
+        : sidebarButton.current
+      focus?.focus({preventScroll:true})
+    })
   }
 
   function openSetting(value:Section) {
     setSection(value)
     choose(value==='archive'?'archive':'settings')
   }
-  async function updateRow(item:Conversation, action:'pin'|'archive'|'delete') {
-    try {
-      if(action==='delete' && !confirm('永久删除这段聊天？'))return
-      if(action==='delete')await api.deleteConversation({id:item.id})
-      if(action==='archive')await api.updateConversation({id:item.id,archived:true})
-      if(action==='pin')await api.setConversationPresentation({id:item.id,pinned:!item.pinned})
-      if(action!=='pin' && item.id===active)choose('chat')
-      setRowMenu('')
-      await refresh()
-    } catch(reason){report(reason)}
+  function chooseRail(area: NavigationArea, event: React.MouseEvent<HTMLButtonElement>) {
+    const keyboard = event.detail === 0
+    const touch = 'pointerType' in event.nativeEvent && event.nativeEvent.pointerType === 'touch'
+    const openPreview = !sidebar && !matchMedia(mobileNavigation).matches && (keyboard || touch)
+    if (!openPreview || area !== activeArea) {
+      if (area === 'settings') openSetting('general')
+      else choose(area, area === 'chat' && admin ? active : '')
+    }
+    if (openPreview) {
+      showSidebarPreview(area)
+      if (keyboard) requestAnimationFrame(() => sidebarButton.current?.focus({preventScroll:true}))
+    }
   }
-  const inSettings=page==='settings'||page==='archive'
-  const newTask=()=>{setDrawer(false);setTaskDraft({title:'',expression:'',prompt:''})}
 
-  return <div className={'shell ' + (!sidebar ? 'collapsed ' : '') + (drawer ? 'drawer-open' : '')} data-page={page}>
+  function activateSidebarPage(target: 'files' | 'schedule') {
+    if (page !== target) choose(target)
+    else {
+      closeSidebarPreview()
+      setDrawer(false)
+    }
+  }
+
+  function railButton(area: NavigationArea, label: string, icon: React.ReactNode) {
+    return <IconButton className={area === 'chat' ? 'icon rail-home' : undefined} label={label} side="right"
+      aria-current={activeArea === area ? 'page' : undefined} {...sidebarPreviewTrigger(area)}
+      onClick={event => chooseRail(area, event)}>
+      {icon}{area === 'chat' && anyUnread && <span className="rail-home-unread" aria-label="有未读回复" />}
+    </IconButton>
+  }
+
+  const newTask=()=>{activateSidebarPage('schedule');setTaskDraft({title:'',expression:'',prompt:''})}
+
+  return <PreferencesProvider key={account.id} account={account.id}><div className={'shell ' + (!sidebar ? 'collapsed ' : '') + (drawer ? 'drawer-open' : '')}
+    data-page={page} data-sidebar-preview={previewArea}>
     {drawer && <button className="veil" aria-label="关闭导航" onClick={() => {setDrawer(false); navButton.current?.focus()}} />}
     <div className="navigation">
-      <nav className="rail" aria-label="主导航">
-        <IconButton label="主页" aria-current={page==='chat'?'page':undefined} onClick={() => choose('chat',admin?active:'')}><House /></IconButton>
-        <IconButton label="资料空间" aria-current={page==='files'?'page':undefined} onClick={() => choose('files')}><BookOpen /></IconButton>
-        <IconButton label="定时任务" aria-current={page==='schedule'?'page':undefined} onClick={() => choose('schedule')}><Clock /></IconButton>
+      <nav ref={rail} className="rail" aria-label="主导航">
+        {railButton('chat', '主页', <House />)}
+        {railButton('files', '资料空间', <BookOpen />)}
+        {railButton('schedule', '定时任务', <Clock />)}
         <div className="rail-spacer" />
-        <IconButton label="设置" aria-current={inSettings?'page':undefined} onClick={() => openSetting('general')}><Settings /></IconButton>
-        <button className="avatar" aria-label="账号菜单" aria-expanded={profile} onClick={() => setProfile(!profile)}>{account.email.slice(0,2).toUpperCase()}</button>
+        {railButton('settings', '设置', <Settings />)}
+        <TooltipButton className="avatar" label="账号菜单" side="right" aria-expanded={profile} onClick={() => {
+          closeSidebarPreview()
+          setProfile(!profile)
+        }}>{account.email.slice(0,2).toUpperCase()}</TooltipButton>
       </nav>
-      <aside id="workspace-sidebar" className="sidebar" aria-label={inSettings ? '设置导航' : pageNames[page]+'导航'}>
+      <aside id="workspace-sidebar" className="sidebar" inert={!sidebar && !drawer && !previewArea}
+        aria-label={pageNames[sidebarArea]+'导航'}>
         <div className="sidebar-heading">
-          <strong>{pageNames[page]}</strong>
-          {page==='chat' && <IconButton label="搜索聊天" onClick={() => {setSearch(true); setDrawer(false)}}><Search /></IconButton>}
-          <IconButton label="收起侧栏" onClick={toggleSidebar}><PanelLeft /></IconButton>
+          <strong>{pageNames[sidebarArea]}</strong>
+          {sidebarArea==='chat' && <IconButton label="搜索聊天" shortcut={searchShortcut} aria-keyshortcuts={searchShortcut==='⌘K' ? 'Meta+K' : 'Control+K'} onClick={event => {
+            event.currentTarget.focus({preventScroll:true})
+            setProfile(false)
+            setSearch(true)
+          }}><Search /></IconButton>}
+          <IconButton ref={sidebarButton} label={previewArea ? '固定侧栏' : '收起侧栏'} aria-controls="workspace-sidebar"
+            onClick={toggleSidebar}><PanelLeft /></IconButton>
         </div>
-        {inSettings ? <div className="nav-content">
+        {sidebarArea==='settings' ? <div className="nav-content">
           <NavSearch label="搜索设置" value={settingsTerm} change={setSettingsTerm} />
-          <NavGroup title="个人" items={settingsSections} term={settingsTerm} selected={admin?undefined:section} choose={key=>openSetting(key as Section)} />
+          <NavGroup title="个人" items={personalSettingsSections} term={settingsTerm} selected={admin?undefined:section} choose={key=>openSetting(key as Section)} />
+          <NavGroup title="集成" items={integrationSettingsSections} term={settingsTerm} selected={admin?undefined:section} choose={key=>openSetting(key as Section)} />
           {account.admin && <NavGroup title="后台管理" items={adminNav} term={settingsTerm} selected={admin} choose={key=>{
             setDrawer(false)
+            closeSidebarPreview()
             setSearch(false)
             setProfile(false)
             openAdmin(key as AdminSection)
             requestAnimationFrame(()=>document.querySelector<HTMLElement>('.admin-content h1')?.focus({preventScroll:true}))
           }} />}
-        </div> : page==='files' ? <div className="nav-content">
-          <button className="nav-row" onClick={()=>{setDrawer(false);setFileAction(value=>value+1)}}><Plus />创建</button>
+        </div> : sidebarArea==='files' ? <div className="nav-content">
+          <button className="nav-row" onClick={()=>{activateSidebarPage('files');setFileCreateOpen(true)}}><Plus />创建</button>
           <div className="nav-caption">资料空间</div>
-          <button className={'nav-row '+(!images?'selected':'')} onClick={()=>{setImages(false);setDrawer(false)}}><BookOpen />全部</button>
-          <button className={'nav-row '+(images?'selected':'')} onClick={()=>{setImages(true);setDrawer(false)}}><Image />图像</button>
-        </div> : page==='schedule' ? <div className="nav-content">
+          <button className={'nav-row '+(!images?'selected':'')} onClick={()=>{activateSidebarPage('files');setImages(false)}}><BookOpen />全部</button>
+          <button className={'nav-row '+(images?'selected':'')} onClick={()=>{activateSidebarPage('files');setImages(true)}}><Image />图像</button>
+        </div> : sidebarArea==='schedule' ? <div className="nav-content">
           <button className="nav-row" onClick={newTask}><Plus />新建任务</button>
           {!!schedule.items.length && <label className="sidebar-search"><Search /><input aria-label="搜索任务" placeholder="搜索任务" value={scheduleTerm} onChange={event=>setScheduleTerm(event.target.value)} /></label>}
           {!schedule.items.length && <p className="nav-caption">没有已安排的任务</p>}
           {schedule.items.filter(item=>item.title.toLowerCase().includes(scheduleTerm.trim().toLowerCase())).map(item=>
-            <button className={'nav-row '+(scheduleID===item.id?'selected':'')} key={item.id} onClick={()=>{setScheduleID(item.id);setDrawer(false)}}><Clock />{item.title}</button>)}
-        </div> : <>
+            <button className={'nav-row '+(scheduleID===item.id?'selected':'')} key={item.id} onClick={()=>{activateSidebarPage('schedule');setScheduleID(item.id)}}><Clock />{item.title}</button>)}
+        </div> : null}
+        <div className="sidebar-chat-content" hidden={sidebarArea!=='chat'}>
           <div className="nav-shortcuts">
             <button className="nav-row" onClick={() => choose('chat')}><SquarePen />新聊天</button>
-            <button className={'nav-row ' + (current?.clara ? 'selected' : '')} onClick={() => void openClara()}><ClaraMark color={clara?.color} />{clara?.title ?? 'Clara'}</button>
+            <button className={'nav-row ' + (current?.clara ? 'selected' : '')} aria-label={clara?.title ?? 'Clara'} onClick={() => void openClara()}><ClaraAvatar path={clara?.avatarPath} color={clara?.color} name={clara?.title} />{clara?.title ?? 'Clara'}{claraUnread && <span className="clara-shortcut-unread" aria-label="有未读回复" />}</button>
           </div>
-          <div className="nav-content">
-            <div className="nav-caption recent-heading"><span>最近</span><IconButton label="新聊天" onClick={()=>choose('chat')}><SquarePen /></IconButton></div>
-            {conversations.filter(item => !item.clara && !item.archived).map(item =>
-              <div key={item.id} className={'recent-row '+(item.id===active?'selected':'')} data-open={rowMenu===item.id}>
-                <button className="conversation-link" onClick={() => choose('chat', item.id)}>{item.title}</button>
-                {item.pinned && <Pin className="pin-indicator" />}
-                <IconButton label={'会话选项 '+item.title} aria-expanded={rowMenu===item.id} onClick={event=>{
-                  const anchor=event.currentTarget.getBoundingClientRect()
-                  setRowAnchor({top:Math.max(8,Math.min(anchor.bottom,innerHeight-164)),left:Math.min(anchor.left,innerWidth-168)})
-                  setRowMenu(rowMenu===item.id?'':item.id)
-                }}><MoreHorizontal /></IconButton>
-                {rowMenu===item.id && createPortal(<div ref={recentMenu} className="recent-menu" style={rowAnchor}>
-                  <button className="nav-row" onClick={()=>{setRowMenu('');setRenameItem(item)}}><SquarePen />重命名</button>
-                  <button className="nav-row" onClick={()=>void updateRow(item,'pin')}><Pin />{item.pinned?'取消置顶':'置顶'}</button>
-                  <button className="nav-row" onClick={()=>void updateRow(item,'archive')}><Archive />归档</button>
-                  <button className="nav-row danger" onClick={()=>void updateRow(item,'delete')}><Trash2 />删除</button>
-                </div>,document.body)}
-              </div>)}
-          </div>
-        </>}
+          <SidebarConversations conversations={conversations} active={active} choose={id=>choose('chat',id)} newChat={()=>choose('chat')}
+            rename={setRenameItem} refresh={refresh} report={report} projects={projects} setProjects={setProjects} refreshProjects={refreshProjects}
+            activeProject={activeProject} newProjectChat={newProjectChat} activity={indicators}
+            visible={sidebarArea==='chat' && (sidebar || drawer || !!previewArea)} />
+        </div>
       </aside>
       <SidebarResize />
     </div>
@@ -388,97 +609,224 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
     </div>}
     <main className="main" inert={drawer}>
       <header className="topbar">
-        <button type="button" className="icon nav-open" ref={navButton} title="展开导航" aria-label="展开导航" onClick={toggleSidebar}><PanelLeft /></button>
-        
-        <span className="topbar-title">{page==='chat' ? (current?.clara ? '' : current?.title) : pageNames[page]}</span>
+        <IconButton className="icon nav-open" ref={navButton} label="展开导航" aria-controls="workspace-sidebar"
+          aria-expanded={drawer} onClick={toggleSidebar}><PanelLeft /></IconButton>
+        {page==='chat' && project && <ProjectIcon project={project} className="topbar-project-icon" />}
+        <span className="topbar-title">{page==='chat' ? (current?.clara ? '' : current?.title ?? project?.title) : pageNames[page]}</span>
+        {page==='chat' && temporaryChat && <span className="temporary-label"><MessageCircleDashed />临时聊天</span>}
         <div className="topbar-spacer" />
-        {!current && page==='chat' && <IconButton label="搜索聊天" onClick={() => setSearch(true)}><Search /></IconButton>}
+        {page==='chat' && !active && !project && !current && <IconButton className="icon temporary-toggle" label="临时聊天"
+          tooltip={temporaryMode ? '退出临时聊天' : '临时聊天'} aria-pressed={temporaryMode} onClick={toggleTemporary}><MessageCircleDashed /></IconButton>}
+        {page==='chat' && temporaryChat && <IconButton label="保存聊天" disabled={savingTemporary} onClick={() => void saveTemporary()}><Bookmark /></IconButton>}
         <div id="chat-actions" hidden={page!=='chat'} />
       </header>
       {admin && <Suspense fallback={<section className="page-content settings-content" role="status">正在读取后台…</section>}><AdminPage section={admin} currentAccount={account.id} onAccount={setAccount} /></Suspense>}
-      {!admin && page === 'settings' && <SettingsPage key={section} section={section} openFiles={()=>choose('files')} clara={clara} refresh={refresh} report={report} />}
-      {page === 'files' && <FilesPage report={report} images={images} createAction={fileAction} />}
+      {!admin && page === 'settings' && <SettingsPage key={section} section={section} openFiles={()=>choose('files')} report={report} />}
+      {page === 'files' && <FilesPage report={report} images={images} createOpen={fileCreateOpen} setCreateOpen={setFileCreateOpen} />}
       {page==='schedule' && <SchedulePage item={schedule.items.find(item=>item.id===scheduleID)} draft={taskDraft} edit={setTaskDraft} close={()=>setTaskDraft(undefined)} pick={setScheduleID} refresh={schedule.refresh} report={report} />}
       {page === 'archive' && <section className="page-content"><h1>已归档的聊天</h1>
         {conversations.filter(item => item.archived).map(item => <div className="setting-row" key={item.id}>
           <button className="plain" onClick={() => choose('chat', item.id)}>{item.title}</button>
-          <button className="chip" onClick={() => void api.updateConversation({id:item.id,archived:false}).then(refresh).catch(report)}>恢复</button>
+          <button className="chip" disabled={item.locked} onClick={() => void api.updateConversation({id:item.id,archived:false}).then(refresh).catch(report)}>恢复</button>
         </div>)}
       </section>}
       <div className="chat-workspace" hidden={page!=='chat'}>{current ?
-        <Chat key={current.id} conversation={current} refresh={refresh} goHome={() => choose('chat')} openConversation={id => choose('chat',id)} catalog={catalog} choice={modelChoice} changeModel={changeModel} savingModel={savingModel} refreshCatalog={refreshCatalog} report={report} /> :
+        <Chat key={current.id} conversation={current} refresh={refresh} goHome={() => choose('chat')} openConversation={id => choose('chat',id)}
+          catalog={catalog} choice={modelChoice} changeModel={changeModel} savingModel={savingModel} refreshCatalog={refreshCatalog} report={report}
+          project={project} activity={activities.get(current.id)} visible={foreground && !drawer && !search && currentChat === current.id} markRead={markRead} /> :
         active ? <div className="empty-main"><p>正在读取会话</p><button className="chip" onClick={() => choose('chat')}>返回主页</button></div> :
-          <section className="home">
-            <h1>我们要做什么？</h1>
-            <div className="home-compose"><Composer onSend={start} catalog={catalog} choice={modelChoice} refreshCatalog={refreshCatalog} changeModel={changeModel} report={report} busy={initialSend||savingModel} placeholder="交给 Clara Cloud" onFile={file => uploadAttachment(file).catch(reason => {report(reason);throw reason})} />
-              <div className="composer-tray"><button className="plain" onClick={() => choose('files')}><Folder />文件</button><button className="plain" onClick={() => void openClara()}><ClaraMark />常驻 Clara</button></div>
+          <section className={temporaryMode ? 'home temporary-home' : 'home'}>
+            {temporaryMode ? <div className="temporary-intro">
+              <h1>临时聊天</h1>
+              <p>离开或刷新时结束聊天。点「保存聊天」可将对话加入历史记录。</p>
+            </div> : !project && <HomeGreeting key={homeDraft} avatar={clara?.avatarPath} color={clara?.color} name={clara?.title} />}
+            <div className="home-compose"><Composer key={homeDraft} compact={temporaryMode} focusRequest={homeDraft} onSend={start} catalog={catalog} choice={modelChoice} refreshCatalog={refreshCatalog} changeModel={changeModel}
+              report={report} busy={sendingDraft === homeDraft || savingModel || !!draftProject && !project} placeholder={temporaryMode ? '发送消息' : project ? '在「' + project.title + '」中新建聊天' : '交给 Clara Cloud'}
+              project={project} onFile={file => uploadAttachment(file, draftProject).catch(reason => {report(reason);throw reason})} />
             </div>
           </section>}</div>
     </main>
-    {error && <div className="toast" role="alert"><span>{error}</span><IconButton label="关闭错误" onClick={() => setError('')}><X /></IconButton></div>}
+    <ReplyNotices notices={notices} conversations={conversations} open={id => choose('chat', id)} dismiss={dismiss} />
     {renameItem && <Dialog title="重命名会话" close={()=>setRenameItem(undefined)}><form className="work-form" onSubmit={event=>{
       event.preventDefault()
       const title=String(new FormData(event.currentTarget).get('title'))
       void api.updateConversation({id:renameItem.id,title}).then(refresh).then(()=>setRenameItem(undefined)).catch(report)
     }}><input aria-label="会话名称" name="title" defaultValue={renameItem.title} required maxLength={120} /><button className="primary">保存</button></form></Dialog>}
-    {search && <SearchDialog close={() => setSearch(false)} open={id => {setSearch(false); choose('chat', id)}} />}
-  </div>
+    {search && <ChatSearch conversations={conversations} projects={projects?.groups ?? []} close={() => setSearch(false)}
+      openConversation={id => {
+        choose('chat', id)
+        if (!conversations.some(item => item.id === id)) void refresh().catch(report)
+      }} openProject={newProjectChat} />}
+  </div></PreferencesProvider>
 }
 
-function Composer({ onSend, busy, placeholder, reply, clearReply, stop, onFile, catalog, choice, changeModel, refreshCatalog, report, planPrompt, focusRequest }: {
-  onSend: (text: string, paths: string[], requestId: string) => Promise<void>; busy?: boolean; placeholder: string; reply?: ChatMessage;
-  clearReply?: () => void; stop?: () => void; onFile?: (file: File) => Promise<string>
+type ComposerSubmission = {
+  mode: string
+  queueAction?: string
+  queueVersion?: bigint
+  draft: string
+  skills: Pick<Skill, 'name' | 'path'>[]
+  replyTo?: string
+}
+
+function Composer({ onSend, busy, placeholder, reply, clearReply, stop, onFile, catalog, choice, changeModel, refreshCatalog, report, planPrompt, focusRequest, conversationId, queue, setQueue, project, suspended = false, compact = false }: {
+  conversationId?: string; queue?: MessageQueue; setQueue?: (queue: MessageQueue) => void
+  onSend: (text: string, paths: string[], requestId: string, options: ComposerSubmission) => Promise<void>; busy?: boolean; placeholder: string; reply?: ChatMessage;
+  clearReply?: () => void; stop?: () => Promise<unknown>; onFile?: (file: File) => Promise<string>
   catalog?:ListModelsResponse; choice:ModelChoice; changeModel:(choice:ModelChoice)=>Promise<void>; refreshCatalog:()=>void; report:ErrorHandler
-  planPrompt?: React.ReactNode; focusRequest?: number
+  planPrompt?: React.ReactNode; focusRequest?: number; compact?: boolean; project?: SidebarGroup; suspended?: boolean
 }) {
   const [value, setValue] = useState('')
+  const {appearance, composer: composerPreference, ready: preferencesReady}=usePreferences()
+  const punctuation=useSmartPunctuation(appearance.smartPunctuation,value=>{requestId.current='';setValue(value)})
   const [sending, setSending] = useState(false)
   const [attachments, setAttachments] = useState<{path:string;name:string}[]>([])
+  const workspaceAccess = project?.workspaceAccess !== false
   const requestId = useRef('')
+  const submissionKey = useRef('')
+  const [acting, setActing] = useState(false)
+  const actionLock = useRef(false)
+  const queueRequest = useRef<{key:string;id:string;version:bigint} | undefined>(undefined)
+  const sendLock = useRef(false)
+  const [altHeld, setAltHeld] = useState(false)
+  const [restoredReply, setRestoredReply] = useState<string>()
+  const [confirmation, setConfirmation] = useState<{version: bigint; count: number}>()
   const [uploading, setUploading] = useState(false)
   const input = useRef<HTMLTextAreaElement>(null)
   const uploader = useRef<HTMLInputElement>(null)
   const [addMenu,setAddMenu]=useState(false)
+  const [searchValue,setSearchValue]=useState('')
+  const [skills,setSkills]=useState<Pick<Skill,'name'|'path'>[]>([])
+  const actions=useRef<ComposerActionsHandle>(null)
   const [filePicker,setFilePicker]=useState(false)
-  const addAnchor=useRef<HTMLDivElement>(null)
+  const composer=useRef<HTMLFormElement>(null)
   useLayoutEffect(() => {
     if (focusRequest) input.current?.focus()
   }, [focusRequest])
   useEffect(()=>{
     if(!addMenu)return
-    const close=(event:PointerEvent)=>{if(!addAnchor.current?.contains(event.target as Node))setAddMenu(false)}
+    const close=(event:PointerEvent)=>{if(!composer.current?.contains(event.target as Node) || (event.target as Element).closest('.model-anchor'))setAddMenu(false)}
     const key=(event:KeyboardEvent)=>{if(event.key==='Escape')setAddMenu(false)}
     document.addEventListener('pointerdown',close)
     document.addEventListener('keydown',key)
     return()=>{document.removeEventListener('pointerdown',close);document.removeEventListener('keydown',key)}
   },[addMenu])
+  useComposerLayout(composer, input, addMenu ? searchValue : value, compact, suspended)
   useEffect(() => {
-    if (!input.current) return
-    input.current.style.height = 'auto'
-    input.current.style.height = Math.min(144, input.current.scrollHeight) + 'px'
-  }, [value])
-  async function send() {
-    if ((!value.trim() && !attachments.length) || sending || busy || uploading) return
-    requestId.current ||= crypto.randomUUID()
-    setSending(true)
-    try { await onSend(value, attachments.map(file => file.path), requestId.current); setValue('');setAttachments([]);requestId.current='' } catch { /* The caller displays the error. */ } finally { setSending(false) }
+    if (!workspaceAccess || suspended) setFilePicker(false)
+    if (suspended) {
+      setAddMenu(false)
+      setConfirmation(undefined)
+    }
+  }, [workspaceAccess, suspended])
+  function closeActions() {
+    setAddMenu(false)
+    input.current?.focus()
   }
+  const hasContent = !!value.trim() || attachments.length > 0 || skills.length > 0
+  const blockedProjectInput = project?.workspaceAccess === false &&
+    (skills.length > 0 || attachments.some(file => !file.path.startsWith('/.agents/projects/' + project.id + '/')))
+  const queuePaused = !!queue?.paused && !!queue.messages.length
+  const followup = !!stop || queuePaused
+  function sendMode(invert: boolean) {
+    if (!followup) return 'steer'
+    const mode = composerPreference.followupMode || 'steer'
+    return invert ? mode === 'steer' ? 'queue' : 'steer' : mode
+  }
+  useEffect(() => {
+    const key = (event: KeyboardEvent) => setAltHeld(event.altKey)
+    const reset = () => setAltHeld(false)
+    window.addEventListener('keydown',key)
+    window.addEventListener('keyup',key)
+    window.addEventListener('blur',reset)
+    return () => {window.removeEventListener('keydown',key);window.removeEventListener('keyup',key);window.removeEventListener('blur',reset)}
+  }, [])
+  async function queueAction(action: 'resume' | 'steer' | 'remove' | 'withdraw', item?: QueuedMessage) {
+    if (!conversationId || !queue || actionLock.current || sendLock.current) return
+    if (action === 'withdraw' && (hasContent || reply || restoredReply) && !window.confirm('输入框已有草稿，要替换为这条排队消息吗？')) return
+    actionLock.current = true
+    setActing(true)
+    try {
+      const key = action + ':' + (item?.id ?? '')
+      if (queueRequest.current?.key !== key) queueRequest.current = {key,id:crypto.randomUUID(),version:queue.version}
+      const result = await api.updateMessageQueue({id:conversationId,messageId:item?.id,action,version:queueRequest.current.version,requestId:queueRequest.current.id})
+      queueRequest.current=undefined
+      if (result.queue) setQueue?.(result.queue)
+      if (result.withdrawn) {
+        const item = result.withdrawn
+        setValue(item.draft)
+        setAttachments(item.attachments.map(file => ({path:file.path,name:file.name})))
+        setSkills(item.skills)
+        clearReply?.()
+        setRestoredReply(item.replyTo || undefined)
+        requestId.current = ''
+        setAddMenu(false)
+        input.current?.focus()
+      }
+    } catch (reason) {
+      if ([Code.Aborted,Code.InvalidArgument,Code.FailedPrecondition,Code.NotFound].includes(ConnectError.from(reason).code)) queueRequest.current=undefined
+      report(reason)
+      void api.getMessageQueue({id:conversationId}).then(result => {if(result.queue)setQueue?.(result.queue)}).catch(() => {})
+    } finally {actionLock.current=false;setActing(false)}
+  }
+  async function stopReply() {
+    if (!stop || actionLock.current) return
+    actionLock.current=true
+    setActing(true)
+    try {await stop()} catch(reason) {report(reason)} finally {actionLock.current=false;setActing(false)}
+  }
+  async function send(invert = false, resolution?: 'keep' | 'clear') {
+    if (suspended || addMenu || !hasContent || sendLock.current || actionLock.current || busy || uploading || blockedProjectInput || !preferencesReady) return
+    const mode = resolution ? 'steer' : sendMode(invert)
+    if (mode === 'steer' && queuePaused && !resolution) {
+      setConfirmation({version:queue!.version,count:queue!.messages.length})
+      return
+    }
+    const options: ComposerSubmission = {mode,draft:value,skills,queueAction:resolution,queueVersion:resolution ? confirmation?.version : undefined,replyTo:restoredReply ?? reply?.id}
+    const key = JSON.stringify({...options,modelSelection:choice,queueVersion:String(options.queueVersion ?? ''),paths:attachments.map(file => file.path)})
+    if (submissionKey.current !== key) {requestId.current='';submissionKey.current=key}
+    requestId.current ||= crypto.randomUUID()
+    sendLock.current=true
+    setSending(true)
+    const text = [...skills.map(skill => `使用技能「${skill.name}」（${skill.path}）。`), value].filter(Boolean).join('\n\n')
+    try {
+      await onSend(text, attachments.map(file => file.path), requestId.current, options)
+      setValue('');setAttachments([]);setSkills([]);setRestoredReply(undefined);requestId.current='';setConfirmation(undefined)
+    } catch (reason) {
+      if (ConnectError.from(reason).code === Code.Aborted || ConnectError.from(reason).code === Code.FailedPrecondition) {
+        setConfirmation(undefined)
+        if (conversationId) void api.getMessageQueue({id:conversationId}).then(result => {if(result.queue)setQueue?.(result.queue)}).catch(() => {})
+      }
+    } finally {sendLock.current=false;setSending(false)}
+  }
+  const buttonLabel = hasContent ? sendMode(altHeld) === 'queue' ? '排队发送' : '发送消息' : stop ? '停止回复' : queuePaused ? '继续队列' : '发送消息'
+  if (suspended) return null
   return <>{planPrompt && <div className="plan-composer">
     {planPrompt}<ModelPicker catalog={catalog} choice={choice} change={changeModel} refresh={refreshCatalog} />
   </div>}
-  <form className="composer" hidden={!!planPrompt} onSubmit={event => {event.preventDefault(); void send()}}>
-    {reply && <div className="quote-preview"><Reply /><span>{(reply.proposal?.markdown ?? reply.text).slice(0, 120)}</span><IconButton label="取消引用" onClick={clearReply}><X /></IconButton></div>}
-    {attachments.length>0 && <div className="composer-attachments">{attachments.map(file => <div className="attachment-chip" key={file.path}><File /><span>{file.name}</span><IconButton label={'移除 ' + file.name} onClick={() => {
+  {queue && !planPrompt && <ComposerQueue queue={queue} busy={acting || sending} action={(action,item) => void queueAction(action,item)} report={report} />}
+  <form ref={composer} className="composer" data-compact={compact} data-actions-open={addMenu} hidden={!!planPrompt} onSubmit={event => {event.preventDefault(); void send()}}>
+    {(reply || restoredReply) && <div className="quote-preview"><Reply /><span>{reply ? (reply.proposal?.markdown ?? reply.text).slice(0, 120) : '引用原消息'}</span><IconButton label="取消引用" disabled={sending || acting} onClick={() => {clearReply?.();setRestoredReply(undefined);requestId.current=''}}><X /></IconButton></div>}
+    {(attachments.length>0 || skills.length>0) && <div className="composer-attachments">{attachments.map(file => <div className="attachment-chip" key={file.path}><File /><span>{file.name}</span><IconButton label={'移除 ' + file.name} disabled={sending || acting} onClick={() => {
       requestId.current=''
       setAttachments(items => items.filter(item => item.path !== file.path))
-    }}><X /></IconButton></div>)}</div>}
-    <textarea ref={input} value={value} rows={1} placeholder={placeholder} aria-label={placeholder} onChange={event => {requestId.current='';setValue(event.target.value)}}
-      onKeyDown={event => {if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {event.preventDefault(); void send()}}} />
+    }}><X /></IconButton></div>)}
+    {skills.map(skill => <span className="attachment-chip" key={skill.path}>
+      <span>{skill.name}</span><IconButton label={'移除技能 ' + skill.name} disabled={sending || acting} onClick={() => {setSkills(items => items.filter(item => item.path !== skill.path));requestId.current=''}}><X /></IconButton>
+    </span>)}</div>}
+    {blockedProjectInput && <p className="subtle" role="status">项目已停用资料空间，请移除之前选取的资料和技能。</p>}
+    <textarea onInput={addMenu ? undefined : punctuation.onInput} onCompositionStart={addMenu ? undefined : punctuation.onCompositionStart} onCompositionEnd={addMenu ? undefined : punctuation.onCompositionEnd}
+      ref={input} readOnly={sending || acting} value={addMenu ? searchValue : value} rows={1} placeholder={addMenu ? '搜索操作和技能' : placeholder} aria-label={placeholder}
+      onChange={event => {if(addMenu)setSearchValue(event.target.value);else {requestId.current='';setValue(event.target.value)}}}
+      onKeyDown={event => {
+        if(addMenu) {actions.current?.keyDown(event);return}
+        if(punctuation.onKeyDown(event))return
+        if(event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {event.preventDefault();void send(event.altKey)}
+      }} />
     <div className="composer-tools">
-      {onFile && <><div className="add-anchor" ref={addAnchor}><IconButton label="添加内容" aria-expanded={addMenu} onClick={()=>setAddMenu(!addMenu)} disabled={uploading || attachments.length >= 10}><Plus /></IconButton>
-        {addMenu && <div className="add-popover"><button type="button" className="nav-row" onClick={()=>{setAddMenu(false);uploader.current?.click()}}><Paperclip />添加照片和文件 <small>从设备上传</small></button>
-          <button type="button" className="nav-row" onClick={()=>{setAddMenu(false);setFilePicker(true)}}><BookOpen />从资料空间添加</button></div>}
-        </div>
+      {onFile && <><div className="add-anchor"><IconButton label="添加内容" disabled={sending || acting} aria-expanded={addMenu} aria-haspopup="listbox" onClick={()=>{
+        setSearchValue('');setAddMenu(!addMenu);input.current?.focus()
+      }}><Plus /></IconButton></div>
         <input type="file" hidden ref={uploader} onChange={event => {
           const file = event.target.files?.[0]
           event.target.value = ''
@@ -488,28 +836,52 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, onFile, 
         }} /></>}
       <span className="composer-spacer" />
       <ModelPicker catalog={catalog} choice={choice} change={changeModel} refresh={refreshCatalog} />
-      {stop && <IconButton label="停止回复" onClick={stop}><Square size={16} /></IconButton>}
-      <button type="submit" className="send" aria-label="发送消息" disabled={(!value.trim() && !attachments.length) || sending || busy || uploading}><ArrowUp /></button>
+      <TooltipButton className="send" label={buttonLabel} side="above"
+        tooltip={hasContent && followup ? `${buttonLabel} · 切换${sendMode(altHeld) === 'queue' ? '引导' : '排队'}` : buttonLabel}
+        shortcut={hasContent && followup ? 'Alt' : undefined}
+        disabled={addMenu || sending || acting || (hasContent ? busy || uploading || blockedProjectInput || !preferencesReady : !stop && !queuePaused)}
+        onClick={event => {if(hasContent)void send(event.altKey);else if(stop)void stopReply();else if(queuePaused)void queueAction('resume')}}>
+        {hasContent ? <ArrowUp /> : stop ? <Square className="stop-symbol" size={14} fill="currentColor" /> : queuePaused ? <Play size={20} fill="currentColor" /> : <ArrowUp />}
+      </TooltipButton>
     </div>
-  </form>{filePicker && <FilePicker close={()=>setFilePicker(false)} report={report} pick={file=>{
+    {addMenu && <ComposerActions ref={actions} query={searchValue} input={input.current} close={closeActions} uploadsDisabled={uploading || attachments.length >= 10} workspaceAccess={workspaceAccess}
+      upload={()=>{closeActions();uploader.current?.click()}} files={()=>{closeActions();setFilePicker(true)}}
+      pick={skill=>{setSkills(items=>items.some(item=>item.path===skill.path)?items:[...items,skill]);requestId.current='';closeActions()}} />}
+  </form>
+  {confirmation && <Dialog title="发送消息？" close={() => {if(!sending)setConfirmation(undefined)}} className="send-confirmation">
+    <p>你即将发送一条消息。要清除之前已排队的 {confirmation.count} 条消息吗？</p>
+    <footer><button type="button" className="chip danger" disabled={sending} onClick={() => void send(false,'clear')}>清空队列</button><button type="button" className="primary" disabled={sending} onClick={() => void send(false,'keep')}>发送消息</button></footer>
+  </Dialog>}
+  {filePicker && workspaceAccess && <FilePicker close={()=>setFilePicker(false)} report={report} pick={file=>{
     requestId.current=''
     setAttachments(items=>items.some(item=>item.path===file.path)?items:[...items,{path:file.path,name:file.path.split('/').at(-1) || file.path}])
   }} />}</>
 }
 
-type Timeline = Pick<GetTimelineResponse, 'messages' | 'turns' | 'hasOlder'> & {events: Event[]; planMode?: boolean}
+type Timeline = Pick<GetTimelineResponse, 'messages' | 'turns' | 'hasOlder' | 'queue'> & {
+  events: Event[]; planMode?: boolean; playbackEpoch: number; liveTurns: Set<string>; liveMessages: Set<string>
+}
 
 function mergeEvents(first: Event[], second: Event[]) {
   const bySequence = new Map([...first, ...second].map(event => [event.sequence, event]))
   return [...bySequence.values()].sort((a, b) => a.sequence < b.sequence ? -1 : 1)
 }
 
-function useTimeline(id: string) {
-  const [timeline, setTimeline] = useState<Timeline>({messages: [], turns: [], events: [], hasOlder: false})
+function isDraftEvent(event: Event) {
+  return event.kind === 'text.delta' || event.kind === 'reasoning.preview'
+}
+
+function useTimeline(id: string, smooth: boolean, resident: boolean, refresh: () => Promise<void>) {
+  const [timeline, setTimeline] = useState<Timeline>({
+    messages: [], turns: [], events: [], hasOlder: false, playbackEpoch: 0, liveTurns: new Set(), liveMessages: new Set(),
+  })
   const [online, setOnline] = useState(true)
+  const [missing, setMissing] = useState(false)
   const [paging, setPaging] = useState(false)
   const didPage = useRef(false)
   const loading = useRef(false)
+  const refreshMetadata = useRef(refresh)
+  refreshMetadata.current = refresh
 
   function setFeedback(message: string, disliked: boolean) {
     setTimeline(previous => ({...previous, messages: previous.messages.map(item => item.id === message ? {...item, disliked} : item)}))
@@ -519,8 +891,18 @@ function useTimeline(id: string) {
     const controller = new AbortController()
     const { signal } = controller
     let cursor = 0n
-    async function snapshot() {
-      const value = await api.getTimeline({id}, {signal})
+    let queued: Event[] = []
+    let flushTimer: number | undefined
+    function flush() {
+      window.clearTimeout(flushTimer)
+      flushTimer = undefined
+      if (!queued.length) return
+      const batch = queued
+      queued = []
+      if (!signal.aborted) setTimeline(previous => ({...previous, events: [...previous.events, ...batch]}))
+    }
+    async function snapshot(live: boolean) {
+      const value = await (resident ? api.getClaraTimeline : api.getTimeline)({id}, {signal})
       setTimeline(previous => {
         const first = value.messages[0]?.sequence
         const gap = first !== undefined && previous.messages.length > 0 && first > previous.messages.at(-1)!.sequence
@@ -529,48 +911,93 @@ function useTimeline(id: string) {
         const freshTurns = new Set(value.turns.map(turn => turn.id))
         const olderTurnIDs = new Set(older.map(message => message.turnId))
         const olderTurns = previous.turns.filter(turn => olderTurnIDs.has(turn.id) && !freshTurns.has(turn.id))
-        const oldEvents = previous.events.filter(event => olderTurnIDs.has(event.turnId) && !freshTurns.has(event.turnId) && event.kind !== 'text.delta')
+        const oldEvents = previous.events.filter(event => olderTurnIDs.has(event.turnId) && !freshTurns.has(event.turnId) && !isDraftEvent(event))
+        const liveTurns = new Set<string>()
+        if (live && smooth) {
+          const known = new Set(previous.turns.map(turn => turn.id))
+          for (const turn of value.turns) {
+            if (!known.has(turn.id) || previous.liveTurns.has(turn.id)) liveTurns.add(turn.id)
+          }
+        }
+        const liveMessages = new Set<string>()
+        if (live && resident && !gap) {
+          const known = new Set(previous.messages.map(message => message.id))
+          for (const message of value.messages) {
+            if (message.role === 'assistant' && (!known.has(message.id) || previous.liveMessages.has(message.id))) liveMessages.add(message.id)
+          }
+        }
         return {messages: [...older, ...value.messages], turns: [...value.turns, ...olderTurns],
           events: mergeEvents(oldEvents, value.process), hasOlder: didPage.current && !gap ? previous.hasOlder : value.hasOlder,
-          planMode: value.planMode}
+          queue:previous.queue && value.queue && previous.queue.version > value.queue.version ? previous.queue : value.queue, planMode: value.planMode, playbackEpoch: previous.playbackEpoch + (live ? 0 : 1), liveTurns, liveMessages}
       })
       cursor = value.cursor
     }
     async function watch() {
+      let cursorExpired = false
       while (!signal.aborted) {
+        let watching = false
         try {
-          await snapshot()
+          await snapshot(cursorExpired)
+          cursorExpired = false
           setOnline(true)
-          for await (const item of api.watchConversation({id, after:cursor}, {signal})) {
+          watching = true
+          for await (const item of (resident ? api.watchClara : api.watchConversation)({id, after:cursor}, {signal})) {
             const event = item.event
             if (!event || event.sequence <= cursor) continue
-            if (event.kind === 'state' || event.kind === 'message' || event.kind === 'mode') await snapshot()
+            if (smooth && event.kind === 'text.delta') {
+              cursor = event.sequence
+              queued.push(event)
+              flushTimer ??= window.setTimeout(flush, 33)
+              continue
+            }
+            flush()
+            if (event.kind === 'state' || event.kind === 'message' || event.kind === 'mode' || event.kind === 'queue') await snapshot(true)
             else {
               cursor = event.sequence
+              if (event.kind === 'lock') {
+                void refreshMetadata.current().catch(() => {})
+                continue
+              }
               if (event.kind === 'feedback') {
                 const feedback: {id: string; disliked: boolean} = JSON.parse(event.text)
                 setFeedback(feedback.id, feedback.disliked)
                 continue
               }
               setTimeline(previous => {
-                const clearsDraft = event.kind === 'step' || event.kind === 'progress' || event.kind === 'resume'
-                const events = clearsDraft ? previous.events.filter(item => item.turnId !== event.turnId || item.kind !== 'text.delta') : previous.events
+                const clearsDraft = (event.kind === 'step' && event.text !== 'final') ||
+                  event.kind === 'progress' || event.kind === 'resume' || event.kind === 'model.start'
+                const clearsPreview = ['reasoning.preview', 'reasoning.summary', 'reasoning.text', 'model.start', 'model.end', 'resume'].includes(event.kind)
+                const events = clearsDraft || clearsPreview ? previous.events.filter(item => item.turnId !== event.turnId ||
+                  !((clearsDraft && item.kind === 'text.delta') || (clearsPreview && item.kind === 'reasoning.preview'))) : previous.events
                 return {...previous, events: [...events, event]}
               })
             }
           }
         } catch (reason) {
           if (signal.aborted) return
-          setOnline(false)
           const code = ConnectError.from(reason).code
-          if (code === Code.Unauthenticated || code === Code.NotFound) return
+          if (watching && smooth && code === Code.FailedPrecondition) {
+            flush()
+            cursorExpired = true
+            continue
+          }
+          setOnline(false)
+          if (code === Code.NotFound) {
+            setMissing(true)
+            return
+          }
+          if (code === Code.Unauthenticated) return
         }
+        flush()
         await new Promise(resolve => setTimeout(resolve, 600))
       }
     }
     void watch()
-    return () => controller.abort()
-  }, [id])
+    return () => {
+      controller.abort()
+      window.clearTimeout(flushTimer)
+    }
+  }, [id, smooth, resident])
 
   async function loadOlder(beforeUpdate: () => void) {
     const before = timeline.messages[0]?.sequence
@@ -578,7 +1005,7 @@ function useTimeline(id: string) {
     loading.current = true
     setPaging(true)
     try {
-      const value = await api.getTimeline({id, before})
+      const value = await (resident ? api.getClaraTimeline : api.getTimeline)({id, before})
       beforeUpdate()
       didPage.current = true
       setTimeline(previous => {
@@ -586,24 +1013,31 @@ function useTimeline(id: string) {
         const currentTurns = new Set(previous.turns.map(turn => turn.id))
         return {...previous, messages: [...value.messages.filter(item => item.sequence < first), ...previous.messages],
           turns: [...previous.turns, ...value.turns.filter(turn => !currentTurns.has(turn.id))],
-          events: mergeEvents(value.process.filter(event => event.kind !== 'text.delta'), previous.events), hasOlder: value.hasOlder}
+          events: mergeEvents(value.process.filter(event => !isDraftEvent(event)), previous.events), hasOlder: value.hasOlder}
       })
     } finally {
       loading.current = false
       setPaging(false)
     }
   }
-  return {...timeline, online, paging, loadOlder, setFeedback}
+  const setQueue = (queue: MessageQueue) => setTimeline(previous => ({...previous,queue: !previous.queue || queue.version >= previous.queue.version ? queue : previous.queue}))
+  return {...timeline, online, missing, paging, loadOlder, setFeedback, setQueue}
 }
 
-function Chat({ conversation, refresh, goHome, openConversation, catalog, choice, changeModel, savingModel, refreshCatalog, report }: {
+function Chat({ conversation, refresh, goHome, openConversation, catalog, choice, changeModel, savingModel, refreshCatalog, report, project, activity, visible, markRead }: {
   conversation: Conversation; refresh: () => Promise<void>; goHome: () => void; openConversation: (id:string) => void; catalog?:ListModelsResponse; refreshCatalog:()=>void; report: ErrorHandler
-  choice:ModelChoice; changeModel:(choice:ModelChoice)=>Promise<void>; savingModel:boolean
+  choice:ModelChoice; changeModel:(choice:ModelChoice)=>Promise<void>; savingModel:boolean; project?:SidebarGroup
+  activity?:ConversationActivity; visible:boolean; markRead:(id:string,sequence:bigint)=>void
 }) {
-  const {messages, turns, events, online, hasOlder, paging, loadOlder, planMode: timelineMode, setFeedback} = useTimeline(conversation.id)
-  const [showDetails, setShowDetails] = useState<boolean>()
-  const [bubble, setBubble] = useState<Record<string, boolean>>({})
+  const {messages: timelineMessages, turns, events, online, missing, hasOlder, paging, loadOlder, queue, setQueue, planMode: timelineMode, setFeedback, liveTurns, liveMessages, playbackEpoch} =
+    useTimeline(conversation.id, !conversation.clara, conversation.clara, refresh)
+  const messages = useMemo(() => conversation.clara
+    ? timelineMessages.filter(message => message.role !== 'callback' && !message.callback)
+    : timelineMessages, [conversation.clara, timelineMessages])
   const [panel, setPanel] = useState(false)
+  const [startAtTop] = useState(conversation.temporary)
+  const panelRef = useRef<HTMLElement>(null)
+  const [contactPlatform, setContactPlatform] = useState<string>()
   const [reply, setReply] = useState<ChatMessage>()
   const [menu, setMenu] = useState(false)
   const [devices, setDevices] = useState<Device[]>([])
@@ -613,47 +1047,39 @@ function Chat({ conversation, refresh, goHome, openConversation, catalog, choice
   const [customize,setCustomize]=useState(false)
   const [goalOpen, setGoalOpen] = useState(false)
   const [goal, setGoal] = useState<Goal>()
-  const [awayFromLatest, setAwayFromLatest] = useState(false)
   const [dismissedPlan, setDismissedPlan] = useState('')
   const [approving, setApproving] = useState(false)
+  const [locking, setLocking] = useState(false)
   const [focusRequest, setFocusRequest] = useState(0)
-  useEffect(() => {void api.getGoal({id:conversation.id}).then(value => setGoal(value.goal)).catch(() => {})}, [conversation.id, turns])
-  const scroll = useRef<HTMLDivElement>(null)
-  const pinned = useRef(true)
-  const scrollPosition = useRef(0)
-  const pageAnchor = useRef<{node: HTMLElement; offset: number}>(null)
+  useEffect(() => {
+    if (!conversation.temporary || !missing) return
+    report(new Error('临时聊天已结束'))
+    goHome()
+  }, [conversation.temporary, missing, report, goHome])
+  useEffect(() => {
+    if (visible && activity && activity.latestReplySequence > activity.readSequence &&
+        messages.some(message => message.sequence === activity.latestReplySequence)) {
+      markRead(conversation.id, activity.latestReplySequence)
+    }
+  }, [activity, conversation.id, markRead, messages, visible])
+  useEffect(() => {
+    if (conversation.clara || conversation.temporary) return
+    let active = true
+    void api.getGoal({id:conversation.id}).then(value => {
+      if (active) setGoal(value.goal)
+    }).catch(() => {})
+    return () => {active = false}
+  }, [conversation.id, conversation.clara, conversation.temporary, turns])
   const running = turns.find(isActiveTurn)
-  const outputs = messages.filter(message => message.role === 'attachment').slice(-4)
-  const planMode = timelineMode ?? conversation.planMode
+  const outputs = messages.filter(message => message.role === 'attachment' || message.attachments.length > 0).slice(-4)
+  const planMode = !conversation.clara && (timelineMode ?? conversation.planMode)
   const latest = messages.at(-1)
   const proposalTurn = latest?.proposal && turns.find(turn => turn.id === latest.turnId)
-  const proposal = !conversation.clara && !conversation.archived && planMode && !running && online
+  const proposal = !conversation.archived && !conversation.locked && planMode && !running && !queue?.messages.length && online
     && latest?.proposal && proposalTurn && proposalTurn.mode === TurnMode.PLAN && proposalTurn.state === 'completed'
     && dismissedPlan !== latest.id && !sessionStorage.getItem('clara.plan.dismissed.' + latest.id) ? latest : undefined
 
-  useLayoutEffect(() => {
-    const node = scroll.current
-    const anchor = pageAnchor.current
-    if (node && anchor?.node.isConnected) {
-      node.scrollTop += anchor.node.getBoundingClientRect().top - anchor.offset
-    } else if (node && pinned.current) {
-      node.scrollTop = node.scrollHeight
-      scrollPosition.current = node.scrollTop
-    }
-    pageAnchor.current = null
-  }, [messages, events, turns, proposal?.id])
-
-  useEffect(() => {
-    const node = scroll.current
-    if (!node || conversation.clara) return
-    const resize = new ResizeObserver(() => {
-      if (!pinned.current) return
-      node.scrollTop = node.scrollHeight
-      scrollPosition.current = node.scrollTop
-    })
-    resize.observe(node)
-    return () => resize.disconnect()
-  }, [conversation.clara])
+  const {scroll,pageAnchor,followReveal,jumpToLatest,onScroll,awayFromLatest}=useChatScroll(conversation.clara,[messages,events,turns,proposal?.id])
   useEffect(() => {
     if (panel) {
       void api.listDevices({}).then(value => setDevices(value.devices)).catch(report)
@@ -661,33 +1087,45 @@ function Chat({ conversation, refresh, goHome, openConversation, catalog, choice
     }
   }, [panel])
 
-  useEffect(() => {void api.getSpeech({}).then(value => setSpeechEnabled(value.voices.length > 0)).catch(() => {})}, [])
-
-  function jumpToLatest() {
-    pinned.current = true
-    setAwayFromLatest(false)
-    if (scroll.current) {
-      scroll.current.scrollTop = scroll.current.scrollHeight
-      scrollPosition.current = scroll.current.scrollTop
+  useEffect(() => {
+    if (!panel) return
+    function outside(event: PointerEvent) {
+      const target = event.target as Element
+      if (!panelRef.current?.contains(target) && !target.closest('.floating-actions, dialog')) setPanel(false)
     }
-  }
+    function escape(event: KeyboardEvent) {
+      if (event.key === 'Escape' && !document.querySelector('dialog[open]')) {
+        setPanel(false)
+        document.querySelector<HTMLButtonElement>('[aria-label="Clara 详情"]')?.focus()
+      }
+    }
+    document.addEventListener('pointerdown', outside)
+    document.addEventListener('keydown', escape)
+    return () => {
+      document.removeEventListener('pointerdown', outside)
+      document.removeEventListener('keydown', escape)
+    }
+  }, [panel])
+
+  useEffect(() => {void api.getSpeech({}).then(value => setSpeechEnabled(value.voices.length > 0)).catch(() => {})}, [])
 
   function readOlder() {
     void loadOlder(() => {
-      const top = scroll.current?.getBoundingClientRect().top
-      if (top === undefined || conversation.clara) return
-      const rows = scroll.current!.querySelectorAll<HTMLElement>('[data-timeline-message]')
-      const node = Array.from(rows).find(row => row.getBoundingClientRect().bottom > top)
-      if (node) pageAnchor.current = {node, offset: node.getBoundingClientRect().top}
+      const node = scroll.current
+      if (!node || conversation.clara) return
+      const top = node.getBoundingClientRect().top + (parseFloat(getComputedStyle(node).scrollPaddingBlockStart) || 0)
+      const rows = node.querySelectorAll<HTMLElement>('[data-timeline-message]')
+      const anchor = Array.from(rows).find(row => row.getBoundingClientRect().bottom > top)
+      if (anchor) pageAnchor.current = {node: anchor, offset: anchor.getBoundingClientRect().top}
     }).catch(report)
   }
 
-  async function send(text: string, paths: string[], requestId: string) {
+  async function send(text: string, paths: string[], requestId: string, options: ComposerSubmission) {
     try {
-      await api.sendMessage({id:conversation.id, text, replyTo:reply?.id ?? '', requestId, attachmentPaths:paths, modelSelection:choice})
+      await (conversation.clara ? api.sendClaraMessage : api.sendMessage)({id:conversation.id, text, replyTo:reply?.id ?? '', requestId, attachmentPaths:paths, ...options, modelSelection:choice})
       setReply(undefined)
       jumpToLatest()
-      await refresh()
+      void refresh().catch(report)
     } catch (reason) {report(reason); throw reason}
   }
 
@@ -727,8 +1165,22 @@ function Chat({ conversation, refresh, goHome, openConversation, catalog, choice
     try { await api.deleteConversation({id:conversation.id}); goHome(); await refresh() } catch (reason) {report(reason)}
   }
 
+  async function toggleLock() {
+    if (locking) return
+    setLocking(true)
+    try {
+      await api.setConversationLocked({id:conversation.id, locked:!conversation.locked})
+      await refresh()
+      setMenu(false)
+    } catch (reason) {
+      report(reason)
+    } finally {
+      setLocking(false)
+    }
+  }
+
   async function attach(file: File) {
-    return uploadAttachment(file).catch(reason => {report(reason);throw reason})
+    return uploadAttachment(file, conversation.groupId).catch(reason => {report(reason);throw reason})
   }
 
   const processes = new Map<string, Event[]>()
@@ -738,43 +1190,43 @@ function Chat({ conversation, refresh, goHome, openConversation, catalog, choice
     processes.set(event.turnId, group)
   }
 
-  function process(turn: Turn, finalText?: string) {
+  const progressEvent = running && processes.get(running.id)?.findLast(event => ['tool','step','resume','task','plan'].includes(event.kind))
+  const toolStatus: Record<string,string> = {
+    message_send:'正在写消息', channel_list:'查看渠道', message_search:'翻找记录',
+    compress_context:'整理记忆', fold_context:'整理记忆', exec_command:'执行任务',
+    read:'查阅资料', list:'查看文件', grep:'查找资料', glob:'查找文件',
+  }
+  const residentStatus = !online ? '重新连接中' : conversation.paused ? '已暂停' : running?.state==='queued' ? '等待开始' : running
+    ? progressEvent?.kind==='tool' ? toolStatus[progressEvent.text] ?? '忙着做事' : progressEvent?.kind==='task' ? '协作中' : progressEvent?.kind==='plan' ? '梳理计划' : '正在思考'
+    : ''
+
+  function process(turn: Turn, final?: ChatMessage, renderFinal?: (draft?: string) => React.ReactNode) {
     const group = processes.get(turn.id) ?? []
     const latestDelivery = group.findLast(item => item.kind === 'channel.interrupted' || item.kind === 'channel.retry')
-    const delivery = latestDelivery?.kind === 'channel.interrupted' ? latestDelivery : undefined
+    const delivery = !conversation.clara && latestDelivery?.kind === 'channel.interrupted' ? latestDelivery : undefined
     const notices = <>
       {turn.error && <p className="error">{turn.error}</p>}
-      {turn.requiresConfirmation && <button className="chip" onClick={() => {
+      {turn.requiresConfirmation && <button className="chip" disabled={conversation.locked} onClick={() => {
         if (confirm('确认已核对上一次操作的结果？确认后可以发送新消息继续。')) {
           void api.confirmInterruptedTurn({id:conversation.id,turnId:turn.id}).catch(report)
         }
       }}>已核对，允许继续</button>}
-      {delivery && <div><p className="error">{delivery.text}</p><button className="chip" onClick={() => {
+      {delivery && <div><p className="error">{delivery.text}</p><button className="chip" disabled={conversation.locked} onClick={() => {
         if (confirm('确认渠道没有收到这条回复，再重新发送？')) {
           void api.retryChannelDelivery({id:conversation.id,turnId:turn.id}).catch(report)
         }
       }}>重新发送渠道回复</button></div>}
     </>
     if (!conversation.clara) {
-      return <TurnProcess key={turn.id} turn={turn} events={group} finalText={finalText} conversation={conversation.id} notices={notices} report={report} />
+      return <TurnProcess key={turn.id} turn={turn} events={group} finalText={final?.text} structured={!!final?.proposal}
+        renderFinal={renderFinal} conversation={conversation.id} notices={notices} report={report}
+        epoch={playbackEpoch} animateInitial={liveTurns.has(turn.id)} onReveal={followReveal} />
     }
-    const visible = bubble[turn.id] ?? showDetails ?? (!conversation.hideDetails && isActiveTurn(turn))
-    const details = group.filter(item => ['tool','resume','task','plan','step.text'].includes(item.kind))
-    const lastStep = group.findLast(item => item.kind === 'step')
-    const liveText = group.filter(item => item.kind === 'text.delta' && (!lastStep || item.sequence > lastStep.sequence)).map(item => item.text).join('')
     const pending = group.findLast(item => item.kind === 'question')
     const answered = group.findLast(item => item.kind === 'question.answered')
     const activeQuestion = pending && (!answered || answered.sequence < pending.sequence) && turn.id === running?.id
-    if (!liveText && !details.length && !turn.error && !turn.requiresConfirmation && turn.id !== running?.id && !activeQuestion && !delivery) return null
-    return <div className="process-wrap" key={turn.id}>
-      {turn.id === running?.id && <div className="working"><span className="working-dot" />{turn.state === 'queued' ? '已加入队列' : '正在处理'}</div>}
-      {(liveText || details.length > 0) && <button className="process-toggle" aria-expanded={visible} onClick={() => setBubble(items => ({...items,[turn.id]:!visible}))}>{visible ? <ChevronDown /> : <ChevronRight />}{visible ? '隐藏过程' : '查看过程'}</button>}
-      {visible && <div className="process">
-        {details.map(item => item.kind === 'step.text' ?
-          <Markdown key={String(item.sequence)} text={item.text} /> :
-          <div className="process-line" key={String(item.sequence)}><Clock />{item.kind === 'plan' ? '更新执行清单' : item.text}</div>)}
-        {liveText && <Markdown text={liveText} />}
-      </div>}
+    if (!turn.error && !turn.requiresConfirmation && !activeQuestion) return null
+    return <div className="resident-notice" key={turn.id}>
       {notices}
       {activeQuestion && <QuestionCard event={pending} conversation={conversation.id} report={report} />}
     </div>
@@ -797,7 +1249,7 @@ function Chat({ conversation, refresh, goHome, openConversation, catalog, choice
   const timelineRows = messages.flatMap((message, i) => {
     const turn = byTurn.get(message.turnId)
     const final = turn && finalMessages.get(turn.id) === message.id
-    const endOfUnfinished = turn && !conversation.clara && !finalMessages.has(turn.id) && lastMessages.get(turn.id) === message.id
+    const endOfUnfinished = turn && !conversation.clara && !finalMessages.has(turn.id) && lastMessages.get(turn.id) === message.id && (!isActiveTurn(turn) || i === messages.length - 1)
     const created = new Date(Number(message.createdAt))
     const previous = new Date(Number(messages[i-1]?.createdAt ?? message.createdAt))
     const groupDate = i === 0 || previous.toDateString() !== created.toDateString() || (conversation.clara && +created - +previous > 30*60_000)
@@ -807,98 +1259,119 @@ function Chat({ conversation, refresh, goHome, openConversation, catalog, choice
         ? '今天 ' + created.toLocaleTimeString('zh-CN', {hour: '2-digit', minute: '2-digit'})
         : new Intl.DateTimeFormat('zh-CN', {month:'long', day:'numeric', hour:'2-digit', minute:'2-digit'}).format(created)}
     </time>)
-    if (final) rows.push(process(turn, message.text))
-    rows.push(<Message key={message.id} message={message} quote={byMessage.get(message.replyTo)} onReply={() => {
+    const renderMessage = (draft?: string, reveals?: ReplyReveal[]) => <Message key={message.id} ownerId={conversation.id} message={message} draft={draft}
+      reveals={reveals} live={liveMessages.has(message.id)} quote={byMessage.get(message.replyTo)} onReply={conversation.locked ? undefined : () => {
       setReply(message)
       if (proposal) dismissProposal(proposal)
       if (!conversation.clara) setFocusRequest(value => value + 1)
     }} report={report} speechEnabled={speechEnabled} ordinary={!conversation.clara ? {
-      branch: !running && message.role === 'assistant' ? () => void branch(message.id) : undefined,
-      feedback: async disliked => {
+      branch: !conversation.temporary && !conversation.locked && !running && message.role === 'assistant' ? () => void branch(message.id) : undefined,
+      feedback: conversation.locked ? undefined : async disliked => {
         await api.setMessageFeedback({id: conversation.id, messageId: message.id, disliked})
         setFeedback(message.id, disliked)
       },
-    } : undefined} />)
-    if (endOfUnfinished) rows.push(process(turn))
+    } : undefined} />
+    if (conversation.clara) {
+      rows.push(renderMessage())
+    } else if (final) {
+      rows.push(process(turn, message, renderMessage))
+    } else {
+      if (final) rows.push(process(turn))
+      rows.push(renderMessage())
+    }
+    if (endOfUnfinished && !conversation.clara) rows.push(process(turn))
     return rows
   })
 
-  return <div className={'chat-layout ' + (conversation.clara ? 'clara-chat' : 'ordinary-chat') + (panel ? ' with-panel':'')} data-color={conversation.color}>
-    <div className="floating-actions">
-      {conversation.clara && <IconButton label={showDetails ? '隐藏会话过程' : '显示会话过程'} onClick={() => setShowDetails(showDetails === undefined ? true : !showDetails)}><List /></IconButton>}
-      {conversation.clara && <IconButton label="Clara 详情" aria-pressed={panel} onClick={() => setPanel(!panel)}><SlidersHorizontal /></IconButton>}
-      <div className="menu-anchor">
+  return <div className={'chat-layout ' + (conversation.clara ? 'clara-chat' : 'ordinary-chat') + (panel ? ' with-panel':'')}
+    data-color={conversation.color} data-start-at-top={startAtTop || undefined}>
+    {!conversation.temporary && <div className="floating-actions">
+      {conversation.clara && <IconButton label="Clara 详情" aria-expanded={panel} aria-controls="clara-details" onClick={() => {setPanel(!panel);setMenu(false)}}><SlidersHorizontal /></IconButton>}
+      <div className="menu-anchor chat-options">
         <IconButton label="聊天选项" onClick={() => setMenu(!menu)}><MoreHorizontal /></IconButton>
         {menu && <div className="popup">
-          <button className="nav-row" onClick={() => {setMenu(false);if(conversation.clara)setCustomize(true);else setRename(true)}}><SquarePen />重命名</button>
+          <button className="nav-row" disabled={conversation.locked} onClick={() => {setMenu(false);if(conversation.clara)setCustomize(true);else setRename(true)}}><SquarePen />重命名</button>
+          {!conversation.clara && <button className="nav-row" disabled={locking || !!running} onClick={() => void toggleLock()}>
+            {conversation.locked ? <LockOpen /> : <Lock />}{conversation.locked ? '解锁聊天' : '锁定聊天'}
+          </button>}
           {conversation.clara && <>
             {conversation.paused ? <button className="nav-row" onClick={()=>void control(ClaraAction.RESTART)}><RotateCcw />重启</button> :
               <button className="nav-row" onClick={()=>void control(ClaraAction.PAUSE)}><Pause />暂停</button>}
-            <button className="nav-row" disabled={!!running} onClick={()=>void control(ClaraAction.RESET)}><RotateCcw />重置上下文</button>
+            <button className="nav-row" disabled={!!running || !!queue?.messages.length} onClick={()=>void control(ClaraAction.RESET)}><RotateCcw />重置上下文</button>
           </>}
-          {!conversation.clara && <><button className="nav-row" onClick={() => void archive()}><Archive />{conversation.archived ? '恢复' : '归档'}</button>
-            <button className="nav-row danger" onClick={() => void remove()}><Trash2 />永久删除</button></>}
-          {!conversation.clara && <button className="nav-row" disabled={!!running} onClick={() => void branch()}>创建分支</button>}
-          <button className="nav-row" disabled={!!running} onClick={() => void api.compressConversation({id:conversation.id}).then(() => setMenu(false)).catch(report)}>压缩上下文</button>
-          <button className="nav-row" disabled={!!running || conversation.archived} onClick={() => void api.setPlanMode({id:conversation.id,enabled:!planMode}).then(refresh).then(() => setMenu(false)).catch(report)}>{planMode ? '退出计划模式' : '进入计划模式'}</button>
-          <button className="nav-row" disabled={conversation.archived} onClick={() => {setMenu(false);setGoalOpen(true)}}>持续目标</button>
-          {conversation.clara && <button className="nav-row" onClick={() => {setShowDetails(undefined);setBubble({});setMenu(false)}}><List />恢复默认过程显示</button>}
+          {!conversation.clara && <><button className="nav-row" disabled={conversation.locked} onClick={() => void archive()}><Archive />{conversation.archived ? '恢复' : '归档'}</button>
+            <button className="nav-row danger" disabled={conversation.locked} onClick={() => void remove()}><Trash2 />永久删除</button></>}
+          {!conversation.clara && <button className="nav-row" disabled={conversation.locked || !!running} onClick={() => void branch()}>创建分支</button>}
+          <button className="nav-row" disabled={conversation.locked || !!running || !!queue?.messages.length} onClick={() => void (conversation.clara ? api.rewriteClaraContext({id:conversation.id,action:"compress"}) : api.compressConversation({id:conversation.id})).then(() => setMenu(false)).catch(report)}>压缩上下文</button>
+          <button className="nav-row" disabled={conversation.locked || !!running || !!queue?.messages.length} onClick={() => void (conversation.clara ? api.rewriteClaraContext({id:conversation.id,action:"fold"}) : api.foldConversation({id:conversation.id})).then(() => setMenu(false)).catch(report)}>折叠上下文</button>
+          {!conversation.clara && <>
+            <button className="nav-row" disabled={conversation.locked || !!running || !!queue?.messages.length || conversation.archived} onClick={() => void api.setPlanMode({id:conversation.id,enabled:!planMode}).then(refresh).then(() => setMenu(false)).catch(report)}>{planMode ? '退出计划模式' : '进入计划模式'}</button>
+            <button className="nav-row" disabled={conversation.locked || conversation.archived} onClick={() => {setMenu(false);setGoalOpen(true)}}>持续目标</button>
+          </>}
         </div>}
       </div>
-    </div>
+    </div>}
     <div className="chat-center">
       {conversation.clara && <button type="button" className="clara-identity" onClick={()=>setCustomize(true)} aria-label="定制 Clara">
-        <ClaraMark size="large" color={conversation.color} /><h1>{conversation.title}</h1>
+        <ClaraAvatar size="large" path={conversation.avatarPath} color={conversation.color} name={conversation.title} />
+        <span className="clara-caption"><h1 title={conversation.title}>{conversation.title}</h1><span className="clara-status" role="status" aria-live="polite" data-active={!!running && online && !conversation.paused}>{residentStatus}</span></span>
       </button>}
       <div className="timeline-region">
-        <div className="timeline" ref={scroll} onScroll={event => {
-          const node = event.currentTarget
-          const gap = node.scrollHeight - node.clientHeight - node.scrollTop
-          if (conversation.clara) {
-            pinned.current = gap < 80
-            return
-          }
-          if (gap < 60) pinned.current = true
-          else if (node.scrollTop < scrollPosition.current - 1) pinned.current = false
-          scrollPosition.current = node.scrollTop
-          setAwayFromLatest(!pinned.current)
-        }}>
-          <div className="chat-content">
+        <div className="timeline" ref={scroll} onScroll={onScroll}>
+          <div className="chat-content"><div className="timeline-body">
             {hasOlder && <div className="centered"><button className="chip" disabled={paging} onClick={readOlder}>载入更早的消息</button></div>}
             {!online && <p className="subtle centered">正在重新连接…</p>}
             {conversation.clara && messages.length === 0 && <div className="clara-welcome"><p>我可以和你聊天，也可以创建、跟进和管理普通 Agent 的工作。</p><button className="chip" onClick={()=>setCustomize(true)}>定制 Clara <ChevronRight /></button></div>}
             {timelineRows}
-            {[...turns].reverse().filter(turn => !finalMessages.has(turn.id) && (conversation.clara || !lastMessages.has(turn.id))).map(turn => process(turn))}
-          </div>
+            {[...turns].reverse().filter(turn => (conversation.clara || !finalMessages.has(turn.id)) && (conversation.clara || !lastMessages.has(turn.id) || (isActiveTurn(turn) && messages.at(-1)?.turnId !== turn.id))).map(turn => process(turn))}
+          </div></div>
         </div>
         {!conversation.clara && awayFromLatest && <IconButton className="icon jump-latest" label="返回最新消息" onClick={jumpToLatest}><ArrowDown /></IconButton>}
       </div>
       <div className="chat-input">
         {conversation.paused && <span className="chat-badge">Clara 已暂停 · 新消息将排队</span>}
         {planMode && <span className="chat-badge">计划模式</span>}
-        {goal && <button className="chat-badge" onClick={() => setGoalOpen(true)}>持续目标 · {goal.state} · {String(goal.turnsUsed)}/{String(goal.turnBudget)}</button>}
-        {conversation.archived ? <p className="subtle centered">这段聊天已归档。</p> : <Composer onSend={send} catalog={catalog} choice={choice} changeModel={changeModel} refreshCatalog={refreshCatalog} report={report} busy={savingModel} placeholder="发送消息" reply={reply} clearReply={() => setReply(undefined)} focusRequest={focusRequest}
+        {!conversation.clara && goal && <button className="chat-badge" disabled={conversation.locked} onClick={() => setGoalOpen(true)}>持续目标 · {goal.state} · {String(goal.turnsUsed)}/{String(goal.turnBudget)}</button>}
+        {conversation.locked && <div className="locked-chat-input">
+          <span><Lock />聊天已锁定</span>
+          <button type="button" className="chip" disabled={locking} onClick={() => void toggleLock()}>解锁聊天</button>
+        </div>}
+        {conversation.archived && !conversation.locked && <p className="subtle centered">这段聊天已归档。</p>}
+        {!conversation.archived && <Composer suspended={conversation.locked} compact={conversation.clara || conversation.temporary} onSend={send} conversationId={conversation.id} queue={queue} setQueue={setQueue} catalog={catalog} choice={choice} changeModel={changeModel} refreshCatalog={refreshCatalog} report={report} busy={savingModel} placeholder="发送消息" reply={reply} clearReply={() => setReply(undefined)} focusRequest={focusRequest} project={project}
           planPrompt={proposal && <PlanPrompt busy={approving||savingModel} approve={() => void approvePlan(proposal)} revise={() => dismissProposal(proposal, true)} dismiss={() => dismissProposal(proposal)} />}
-          onFile={attach} stop={running ? () => void api.stopTurn({id:conversation.id}).catch(report) : undefined} />}
+          onFile={attach} stop={running ? () => (conversation.clara ? api.stopClaraRun : api.stopTurn)({id:conversation.id,turnId:running.id}) : undefined} />}
       </div>
     </div>
-    {panel && <aside className="clara-panel">
-      <div className="clara-profile"><ClaraMark size="large" color={conversation.color} /><div><strong>{conversation.title}</strong><div className="subtle">{conversation.paused?'已暂停':messages.length?'上次活跃：'+new Intl.DateTimeFormat('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}).format(Number(messages.at(-1)!.createdAt)):'常驻 Agent'}</div></div><IconButton label="关闭详情" onClick={() => setPanel(false)}><X /></IconButton></div>
-      <button className="chip customize-panel" onClick={()=>setCustomize(true)}><Palette />定制 Clara</button>
-      <div className="device-local"><Monitor /><div>账号沙盒<div className="subtle">local:///</div></div></div>
-      <h3>设备</h3>
-      {devices.length === 0 && <p className="subtle">暂无 SSH 设备</p>}
-      {devices.map(device => <p key={device.alias} className="inline"><Monitor size={16} />{device.alias} · {deviceStatus(device)}</p>)}
-      <h3>渠道</h3>
-      <p className="subtle">{['站内消息',...channels.map(item => channelLabel(item.platform) + (item.enabled ? '' : '（已暂停）'))].join('、')}</p>
-      <h3>近期活动</h3>
-      <p className="subtle">{running?.state==='queued'?'任务已排队':running?'任务执行中':turns.length?'最近任务已结束':'暂无活动'}</p>
-      <h3>输出内容</h3>
-      {!outputs.length && <p className="subtle">暂无输出</p>}
-      {outputs.map(message => <Message key={message.id} message={message} onReply={() => setReply(message)} report={report} />)}
+    {panel && <aside ref={panelRef} id="clara-details" className="clara-panel" aria-label="Clara 资料">
+      <IconButton label="关闭详情" className="icon profile-close" onClick={() => setPanel(false)}><X /></IconButton>
+      <div className="clara-profile">
+        <button className="profile-avatar" aria-label="定制 Clara" onClick={()=>setCustomize(true)}>
+          <ClaraAvatar size="large" path={conversation.avatarPath} color={conversation.color} name={conversation.title} /><span><SquarePen /></span>
+        </button>
+        <div><strong>{conversation.title}</strong><div className="subtle">{conversation.paused?'已暂停':running?'正在工作':messages.length?'上次活跃：'+new Intl.DateTimeFormat('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}).format(Number(messages.at(-1)!.createdAt)):'随时可以开始聊天'}</div></div>
+      </div>
+      <div className="profile-channels">
+        {channelPlatforms.map(({id,label,icon:Icon}) => <button key={id} onClick={()=>{setPanel(false);setContactPlatform(id)}} aria-label={'绑定 '+label}>
+          <Icon /><span>{label}</span>{channels.some(channel=>channel.platform===id && channel.enabled) && <i aria-label="已连接" />}
+        </button>)}
+      </div>
+      <div className="device-local"><span className="workspace-symbol"><Folder /></span><div>{conversation.title} 的工作空间<div className="subtle">账号沙盒 · 已就绪</div></div></div>
+      <section><h3>设备</h3>
+        {devices.length === 0 && <p className="subtle">暂无已连接的设备</p>}
+        {devices.map(device => <div key={device.alias} className="profile-device"><span data-connected={device.connected && device.enabled}><Monitor /></span><div>{device.alias}<small>{deviceStatus(device)}</small></div></div>)}
+      </section>
+      <section><h3>近期活动</h3><p className="subtle">{running?.state==='queued'?'任务已排队':running?'任务执行中':turns.length?'最近任务已结束':'最近无活动'}</p></section>
+      <section><h3>输出内容</h3>
+        {!outputs.length && <p className="subtle">暂无输出文件</p>}
+        {outputs.map(message => message.attachments.length ? message.attachments.map(file=><Attachment key={message.id+file.path} value={file} report={report} />) : <Message key={message.id} ownerId={conversation.id} message={message} onReply={() => setReply(message)} report={report} />)}
+      </section>
     </aside>}
+    {contactPlatform && <Dialog title={'随时联系 '+conversation.title} className="contact-dialog" close={()=>{setContactPlatform(undefined);setPanel(true)}}>
+      <ClaraAvatar size="large" path={conversation.avatarPath} color={conversation.color} name={conversation.title} />
+      <Integrations section="channels" initialPlatform={contactPlatform} onChannelsChange={setChannels} report={report} />
+    </Dialog>}
     {customize && <ClaraCustomize conversation={conversation} close={()=>setCustomize(false)} refresh={refresh} report={report} />}
-    {goalOpen && <div className="modal-veil" onClick={() => setGoalOpen(false)}>
+    {!conversation.clara && !conversation.locked && goalOpen && <div className="modal-veil" onClick={() => setGoalOpen(false)}>
       <form className="modal" onClick={event => event.stopPropagation()} onSubmit={event => {
         event.preventDefault()
         const data = new FormData(event.currentTarget)
@@ -915,7 +1388,7 @@ function Chat({ conversation, refresh, goHome, openConversation, catalog, choice
       <button type="button" className="plain" onClick={() => setGoalOpen(false)}>关闭</button>
       </form>
     </div>}
-    {rename && <div className="modal-veil" onClick={() => setRename(false)}><form className="modal" onClick={event => event.stopPropagation()} onSubmit={event => {
+    {rename && !conversation.locked && <div className="modal-veil" onClick={() => setRename(false)}><form className="modal" onClick={event => event.stopPropagation()} onSubmit={event => {
       event.preventDefault()
       const title = String(new FormData(event.currentTarget).get('title'))
       void api.updateConversation({id:conversation.id,title}).then(refresh).then(() => setRename(false)).catch(report)
@@ -923,14 +1396,20 @@ function Chat({ conversation, refresh, goHome, openConversation, catalog, choice
   </div>
 }
 
-function Message({ message, quote, onReply, report, speechEnabled, ordinary }: {
-  message: ChatMessage; quote?: ChatMessage; onReply: () => void; report: ErrorHandler; speechEnabled?: boolean
-  ordinary?: {branch?: () => void; feedback: (disliked: boolean) => Promise<void>}
+function Message({ ownerId, message, draft, reveals, live, quote, onReply, report, speechEnabled, ordinary }: {
+  ownerId: string; message: ChatMessage; draft?: string; reveals?: ReplyReveal[]; live?: boolean; quote?: ChatMessage; onReply?: () => void; report: ErrorHandler; speechEnabled?: boolean
+  ordinary?: {branch?: () => void; feedback?: (disliked: boolean) => Promise<void>}
 }) {
   const [audio, setAudio] = useState('')
   const [speaking, setSpeaking] = useState(false)
   const [feedbackBusy, setFeedbackBusy] = useState(false)
+  const [fading, setFading] = useState(live ?? false)
   useEffect(() => () => {if (audio) URL.revokeObjectURL(audio)}, [audio])
+  useEffect(() => {
+    if (!fading) return
+    const timer = window.setTimeout(() => setFading(false), 200)
+    return () => window.clearTimeout(timer)
+  }, [fading])
   async function speak() {
     setSpeaking(true)
     try {
@@ -941,31 +1420,43 @@ function Message({ message, quote, onReply, report, speechEnabled, ordinary }: {
     } catch (reason) {report(reason)} finally {setSpeaking(false)}
   }
   async function toggleFeedback() {
-    if (!ordinary || feedbackBusy) return
+    if (!ordinary?.feedback || feedbackBusy) return
     setFeedbackBusy(true)
     try {await ordinary.feedback(!message.disliked)} catch (reason) {report(reason)} finally {setFeedbackBusy(false)}
   }
-  const mine = message.role === 'user'
+  const manager = message.role === 'clara'
+  const mine = message.role === 'user' || message.role === 'channel' || manager
   let attachment: {path:string;name:string;mime?:string} | undefined
   if (message.role === 'attachment') {
     try { attachment = JSON.parse(message.text) } catch { /* Fall back to text for incomplete data. */ }
   }
   const userFiles = ordinary && mine && message.attachments.length > 0
-  return <article className={'message ' + (mine ? 'mine' : 'theirs') + (ordinary ? ' ordinary-message' : '')} data-timeline-message={message.id}>
+  return <article className={'message ' + (mine ? 'mine' : 'theirs') + (ordinary ? ' ordinary-message' : '') + (manager ? ' manager-message' : '')} data-timeline-message={message.id}
+    data-streaming-reply={draft !== undefined ? '' : undefined} data-live-message={fading ? '' : undefined}>
     {userFiles && <div className="message-files">{message.attachments.map(file => <Attachment key={file.path} value={{...file, mime: imageMime(file.name)}} report={report} />)}</div>}
+    <div className="message-content">
     {(!userFiles || quote || message.text) && <div className="bubble">
       {quote && <blockquote>{(quote.proposal?.markdown ?? quote.text).slice(0,140)}</blockquote>}
-      {message.role === 'clara' && <div className="message-label">来自常驻 Clara</div>}
+      {manager && <div className="message-label">来自主 Agent · {message.source?.name || 'Clara'}</div>}
       {attachment ? <Attachment value={attachment} report={report} /> :
         mine ? <span>{message.text}</span> :
         ordinary && message.proposal ? <Suspense fallback={<div className="proposal-card"><div className="proposal-preview" /></div>}>
-          <ProposalCard proposal={message.proposal} report={report} disliked={message.disliked} feedbackBusy={feedbackBusy} toggleFeedback={() => void toggleFeedback()} />
+          <ProposalCard proposal={message.proposal} report={report} disliked={message.disliked} feedbackBusy={feedbackBusy} toggleFeedback={ordinary.feedback ? () => void toggleFeedback() : undefined} />
         </Suspense> :
-        <Markdown text={message.text} />}
+        <Markdown text={draft ?? message.text} reveals={reveals} />}
       {!userFiles && message.attachments.map(file => <Attachment key={file.path} value={file} report={report} />)}
     </div>}
-    {ordinary ? <MessageActions message={message} report={report} reply={onReply} branch={ordinary.branch}
-      speak={speechEnabled ? () => void speak() : undefined} speaking={speaking} disliked={message.disliked} feedbackBusy={feedbackBusy} toggleFeedback={() => void toggleFeedback()} /> :
+      {!ordinary && (mine || message.channelId!=='web' || (message.deliveryState && message.deliveryState!=='delivered')) && <div className="message-channel" data-channel={message.channelId}>
+        {message.channelId!=='web' && <span className="channel-name" title={message.channelLabel || '历史渠道未知'}>{message.channelLabel || '历史渠道未知'}</span>}
+        <span className="message-receipt">{({read:'已读',pending:'待发送',sending:'发送中',delivered:'已送达',interrupted:'待核对',canceled:'已取消'} as Record<string,string>)[message.deliveryState] ?? (mine?'已发送':message.deliveryState)}</span>
+        {mine && <time dateTime={new Date(Number(message.createdAt)).toISOString()}>{new Date(Number(message.createdAt)).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false})}</time>}
+        {message.deliveryState === 'interrupted' && <button className="chip" onClick={() => {
+          if (confirm('确认渠道没有收到这条消息，再重新发送？')) void api.retryChannelDelivery({id:ownerId,turnId:message.turnId,messageId:message.id}).catch(report)
+        }}>重新发送</button>}
+      </div>}
+    </div>
+    {draft !== undefined ? null : ordinary ? <MessageActions message={message} report={report} reply={onReply} branch={ordinary.branch}
+      speak={speechEnabled ? () => void speak() : undefined} speaking={speaking} disliked={message.disliked} feedbackBusy={feedbackBusy} toggleFeedback={ordinary.feedback ? () => void toggleFeedback() : undefined} /> :
     <div className="bubble-actions">
       <IconButton label="引用回复" onClick={onReply}><Reply /></IconButton>
       {speechEnabled && message.role === 'assistant' && <IconButton label="朗读" onClick={() => void speak()} disabled={speaking}><Volume2 /></IconButton>}
@@ -980,8 +1471,9 @@ function imageMime(name: string) {
   if (extension === 'png' || extension === 'gif' || extension === 'webp') return 'image/' + extension
 }
 
-async function uploadAttachment(file: File) {
-  const name = '/uploads/' + crypto.randomUUID() + '/' + file.name.replaceAll('\\', '_')
+async function uploadAttachment(file: File, projectId = '') {
+  const root = projectId ? '/.agents/projects/' + projectId : ''
+  const name = root + '/uploads/' + crypto.randomUUID() + '/' + file.name.replaceAll('\\', '_')
   const result = await fileRequest(name, {method:'PUT',body:file})
   if (!result.ok) throw new Error(await result.text())
   return name
@@ -1017,25 +1509,65 @@ function deviceStatus(device:Device) {
 }
 
 function ClaraCustomize({conversation,close,refresh,report}:{conversation:Conversation;close:()=>void;refresh:()=>Promise<void>;report:ErrorHandler}) {
-  const [title,setTitle]=useState(conversation.title)
-  const [color,setColor]=useState(conversation.color || 'blue')
-  const [saving,setSaving]=useState(false)
+  const [title, setTitle] = useState(conversation.title)
+  const [color, setColor] = useState(conversation.color || 'blue')
+  const [avatarPath, setAvatarPath] = useState(conversation.avatarPath)
+  const [uploading, setUploading] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const uploader = useRef<HTMLInputElement>(null)
+  const busy = uploading || saving
   return <Dialog title="定制 Clara" close={close} className="clara-customize">
-    <form onSubmit={event=>{
+    <form onSubmit={event => {
       event.preventDefault()
+      if (busy || !title.trim()) return
       setSaving(true)
-      void api.setConversationPresentation({id:conversation.id,title,color}).then(refresh).then(close).catch(report).finally(()=>setSaving(false))
+      void api.setConversationPresentation({id:conversation.id,title:title.trim(),color,avatarPath})
+        .then(refresh).then(close).catch(report).finally(() => setSaving(false))
     }}>
-      <div className="custom-options"><h3>颜色</h3><div className="color-options">{palette.map(([key,label])=>
-        <button type="button" key={key} aria-label={label} aria-pressed={color===key} onClick={()=>setColor(key)}><ClaraMark size="large" color={key} /></button>)}</div></div>
-      <div className="custom-preview"><input aria-label="Clara 名称" maxLength={120} required value={title} onChange={event=>setTitle(event.target.value)} />
-        <ClaraMark size="large" color={color} /><button className="primary" disabled={saving || !title.trim()}>保存</button></div>
+      <div className="customize-body">
+        <div className="custom-preview">
+          <ClaraAvatar size="custom-avatar" path={avatarPath} color={color} name={title} />
+          <div className="custom-profile-fields">
+            <label>名称<input aria-label="Clara 名称" maxLength={120} required disabled={saving} value={title} onChange={event => setTitle(event.target.value)} /></label>
+            <div className="custom-upload-actions">
+              <button type="button" className="plain" disabled={busy} onClick={() => uploader.current?.click()}><Image />{uploading ? '上传中…' : '上传头像'}</button>
+              {avatarPath && <button type="button" className="plain" disabled={busy} onClick={() => setAvatarPath('')}>移除头像</button>}
+            </div>
+          </div>
+          <input hidden ref={uploader} aria-label="Clara 头像" type="file" accept="image/png,image/jpeg,image/gif,image/webp" disabled={busy} onChange={event => {
+            const file = event.target.files?.[0]
+            event.target.value = ''
+            if (!file) return
+            if (file.size > 5 * 1024 * 1024) {report(new Error('头像不能超过 5 MB'));return}
+            setUploading(true)
+            void uploadAttachment(file).then(setAvatarPath).catch(report).finally(() => setUploading(false))
+          }} />
+        </div>
+        <fieldset className="custom-options" disabled={busy}>
+          <legend>Clara 角色</legend>
+          <div className="avatar-options">{claraAvatarPresets.map(preset =>
+            <button type="button" key={preset.path} aria-label={'Clara · ' + preset.label} aria-pressed={avatarPath === preset.path} onClick={() => setAvatarPath(preset.path)}>
+              <ClaraAvatar path={preset.path} /><span>{preset.label}</span>
+            </button>)}</div>
+        </fieldset>
+        <fieldset className="custom-options" disabled={busy}>
+          <legend>颜色圆环</legend>
+          <div className="color-options">{palette.map(([key,label]) =>
+            <button type="button" key={key} aria-label={label} aria-pressed={!avatarPath && color === key} onClick={() => {setColor(key);setAvatarPath('')}}>
+              <ClaraMark color={key} />
+            </button>)}</div>
+        </fieldset>
+      </div>
+      <footer className="customize-footer">
+        <button type="button" className="chip" disabled={saving} onClick={close}>取消</button>
+        <button className="primary" disabled={busy || !title.trim()}>{saving ? '保存中…' : '保存'}</button>
+      </footer>
     </form>
   </Dialog>
 }
 
-function SettingsPage({ clara, refresh, report, section, openFiles }: {
-  section:Section;openFiles:()=>void;clara?:Conversation;refresh:()=>Promise<void>;report:ErrorHandler
+function SettingsPage({ report, section, openFiles }: {
+  section:Section;openFiles:()=>void;report:ErrorHandler
 }) {
   const [devices, setDevices] = useState<Device[]>([])
   const [publicKey, setPublicKey] = useState('')
@@ -1049,12 +1581,7 @@ function SettingsPage({ clara, refresh, report, section, openFiles }: {
     <h1>{settingsSections.find(item=>item[0]===section)?.[1]}</h1>
     {section==='appearance' && <Appearance />}
     {section==='storage' && <Storage openFiles={openFiles} report={report} />}
-    {section==='general' && <><h2>消息显示</h2>
-    <div className="setting-group">
-      {clara && <div className="setting-row"><span>Clara 默认隐藏过程<small>常驻 Agent 独立使用此设置</small></span>
-        <Switch label="Clara 默认隐藏过程" visuallyHiddenLabel checked={clara.hideDetails} onChange={event => void api.updateConversation({id:clara.id,hideDetails:event.target.checked}).then(refresh).catch(report)} />
-      </div>}
-    </div></>}
+    {section==='general' && <ComposerSettings report={report} />}
     {section==='devices' && <><h2>SSH 设备</h2>
     <div className="setting-group">
       {devices.map(device => <div className="setting-row" key={device.alias}><span>{device.alias}<small>{device.username}@{device.address}</small></span>
@@ -1091,18 +1618,16 @@ function SettingsPage({ clara, refresh, report, section, openFiles }: {
   </section>
 }
 
-function FilesPage({ report,images,createAction }: {report:ErrorHandler;images:boolean;createAction:number}) {
+function FilesPage({ report,images,createOpen,setCreateOpen }: {report:ErrorHandler;images:boolean;createOpen:boolean;setCreateOpen:(open:boolean)=>void}) {
   const [directory,setDirectory]=useState('/')
   const [files,setFiles]=useState<ClaraFile[]>([])
   const [fileMenu,setFileMenu]=useState('')
   const [term,setTerm]=useState('')
   const [grid,setGrid]=useState(false)
-  const [createOpen,setCreateOpen]=useState(false)
   const [folder,setFolder]=useState(false)
   const [relocate,setRelocate]=useState<{file:ClaraFile;copy:boolean}>()
   const [saving,setSaving]=useState(false)
   const uploader=useRef<HTMLInputElement>(null)
-  const lastAction=useRef(createAction)
   const refresh=async()=>setFiles((await api.listFiles({path:directory,term})).files)
   useEffect(()=>{
     const controller=new AbortController()
@@ -1112,9 +1637,6 @@ function FilesPage({ report,images,createAction }: {report:ErrorHandler;images:b
     },term?180:0)
     return()=>{clearTimeout(timer);controller.abort()}
   },[directory,term])
-  useEffect(()=>{
-    if(createAction!==lastAction.current){lastAction.current=createAction;setCreateOpen(true)}
-  },[createAction])
   async function upload(file:File){
     const result=await fileRequest(directory.replace(/\/$/,'')+'/'+file.name.replaceAll('\\','_'),{method:'PUT',body:file})
     if(!result.ok)throw new Error(await result.text())
@@ -1178,26 +1700,6 @@ function FilesPage({ report,images,createAction }: {report:ErrorHandler;images:b
   </section>
 }
 
-function SearchDialog({ close, open }: {close:()=>void;open:(id:string)=>void}) {
-  const [hits, setHits] = useState<SearchHit[]>([])
-  const [error, setError] = useState('')
-  return <div className="modal-veil" onClick={close}><section className="modal search-modal" role="dialog" aria-modal="true" aria-label="搜索聊天" onClick={event => event.stopPropagation()}>
-    <form className="search-form" onSubmit={event => {
-      event.preventDefault()
-      const term = String(new FormData(event.currentTarget).get('term')).trim()
-      if (!term) return
-      setError('')
-      void api.searchMessages({term}).then(result => setHits(result.hits)).catch(reason => setError(errorMessage(reason)))
-    }}>
-      <Search /><input name="term" autoFocus placeholder="搜索聊天" aria-label="搜索词" />
-      <button className="chip">搜索</button>
-      <IconButton label="关闭搜索" onClick={close}><X /></IconButton>
-    </form>
-    {error && <p className="error">{error}</p>}
-    <div className="search-results">{hits.map(hit => <button className="search-hit" key={hit.message?.id} onClick={() => open(hit.conversationId)}><strong>{hit.title}</strong><span>{hit.message?.text}</span></button>)}</div>
-  </section></div>
-}
-
 const loginGrant=new URLSearchParams(location.hash.slice(1)).get('login-link')
 if(loginGrant) history.replaceState(null,'',location.pathname)
 
@@ -1214,7 +1716,10 @@ function App() {
     return !!token || !!loginGrant
   })
   const [path, setPath] = useState(() => location.pathname)
-  const [denied, setDenied] = useState(false)
+  const report = useErrorReporter()
+  const [attempt, setAttempt] = useState(0)
+  const [restoreFailed, setRestoreFailed] = useState(false)
+  const pendingGrant = useRef(loginGrant)
   const [linkError,setLinkError]=useState('')
   const savedHash = location.pathname === '/' ? location.hash : history.state?.workspaceHash
   const workspaceHash = useRef(typeof savedHash === 'string' && savedHash.startsWith('#chat=') ? savedHash : '')
@@ -1260,7 +1765,7 @@ function App() {
     if (!account || !adminRequested) return
     if (!account.admin) {
       returnToWorkspace(true)
-      setDenied(true)
+      report(new Error('需要管理员权限'))
     } else if (section) {
       localStorage.setItem('clara.admin.last', section)
     } else {
@@ -1270,29 +1775,67 @@ function App() {
 
   useEffect(() => {
     if (!loading) return
-    if (loginGrant) {
-      void api.redeemLoginLink({grant:loginGrant}).then(result=>{
-        sessionStorage.setItem(tokenKey,result.token)
-        setAccount(result.account)
-      }).catch(()=>setLinkError('登录链接已使用、已过期或无效')).finally(()=>setLoading(false))
-      return
+    const controller = new AbortController()
+    const grant = pendingGrant.current
+    const sessionToken = sessionStorage.getItem(tokenKey)
+    const storage = sessionToken !== null ? sessionStorage : localStorage
+    const token = storage.getItem(tokenKey)
+    let superseded = false
+    function current() {
+      if (controller.signal.aborted) return false
+      const activeStorage = sessionStorage.getItem(tokenKey) !== null ? sessionStorage : localStorage
+      if (activeStorage !== storage || storage.getItem(tokenKey) !== token) {
+        superseded = true
+        pendingGrant.current = null
+        setAttempt(value => value + 1)
+        return false
+      }
+      return true
     }
-    void api.getAccount({}).then(result => setAccount(result.account)).catch(() => {
-      if (sessionStorage.getItem(tokenKey)) sessionStorage.removeItem(tokenKey)
-      else localStorage.removeItem(tokenKey)
-    }).finally(() => setLoading(false))
-  }, [])
+    async function restore() {
+      try {
+        const options = {signal: controller.signal, timeoutMs: 15000}
+        const result = grant
+          ? await api.redeemLoginLink({grant}, options)
+          : await api.getAccount({}, options)
+        if (!current()) return
+        if (!result.account) throw new Error('无法读取账号，请重试')
+        if ('token' in result) sessionStorage.setItem(tokenKey, result.token)
+        setAccount(result.account)
+        setRestoreFailed(false)
+      } catch (reason) {
+        if (!current()) return
+        if (ConnectError.from(reason).code === Code.Unauthenticated) {
+          if (!grant) storage.removeItem(tokenKey)
+          setLinkError(grant ? '登录链接已使用、已过期或无效' : '登录信息无效或已过期')
+          setRestoreFailed(false)
+        } else {
+          setRestoreFailed(true)
+          if (!isCanceled(reason)) report(reason)
+        }
+      } finally {
+        if (!controller.signal.aborted && !superseded) setLoading(false)
+      }
+    }
+    void restore()
+    return () => controller.abort()
+  }, [attempt, report])
+  if (restoreFailed) return <main className="login">
+    <section className="login-card" aria-busy={loading}>
+      <ClaraMark size="large" />
+      <h1>{pendingGrant.current ? '暂时无法完成链接登录' : '暂时无法恢复会话'}</h1>
+      <p>请检查网络连接后重试。</p>
+      <button type="button" className="primary" disabled={loading} onClick={() => {
+        setLoading(true)
+        setAttempt(value => value + 1)
+      }}>{loading ? '正在重试…' : '重试'}</button>
+    </section>
+  </main>
   if (loading) return <main className="login"><ClaraMark size="large" /></main>
   if (!account) return <Login onLogin={value=>{setLinkError('');setAccount(value)}} notice={linkError} />
-  return <>
-    <Shell key={account.id} account={account} setAccount={setAccount} workspaceHash={workspaceHash.current}
+  return <Shell key={account.id} account={account} setAccount={setAccount} workspaceHash={workspaceHash.current}
       updateWorkspace={updateWorkspace} admin={inAdmin?section??rememberedAdminSection():undefined}
       openAdmin={navigateAdmin} leaveAdmin={()=>returnToWorkspace()} />
-    {denied && !inAdmin && <div className="toast" role="alert">
-      <span>需要管理员权限</span>
-      <IconButton label="关闭权限提示" onClick={() => setDenied(false)}><X /></IconButton>
-    </div>}
-  </>
 }
 
-createRoot(document.getElementById('root')!).render(<App />)
+createRoot(document.getElementById('root')!).render(<ErrorProvider><App /></ErrorProvider>)

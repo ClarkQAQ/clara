@@ -3,6 +3,7 @@ package agentfs
 import (
 	"fmt"
 	"net/url"
+	"path"
 	"strings"
 
 	"clara-cloud/internal/blob"
@@ -12,6 +13,32 @@ type Target struct {
 	Scheme string
 	Alias  string
 	Path   string
+}
+
+func ProjectRoot(project string) string {
+	return path.Join("/.agents/projects", project)
+}
+
+func WorkspacePath(root, name string) string {
+	if root == "" {
+		return name
+	}
+	name = path.Clean("/" + name)
+	if _, ok := WorkspaceName(root, name); ok {
+		return name
+	}
+	return path.Join(root, name)
+}
+
+func WorkspaceName(root, name string) (string, bool) {
+	if root == "" {
+		return name, true
+	}
+	if name == root {
+		return "/", true
+	}
+	tail, ok := strings.CutPrefix(name, root+"/")
+	return "/" + tail, ok
 }
 
 func Resolve(raw, cwd string) (Target, error) {

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Search, type LucideIcon } from 'lucide-react'
 import { Dialog } from './workspace'
+import { useErrorReporter } from './error-provider'
+import { errorMessage, isFormError } from './errors'
 
 export function NavSearch({value, change, label}: {value:string;change:(value:string)=>void;label:string}) {
   return <label className="sidebar-search"><Search /><input aria-label={label} placeholder="搜索" value={value} onChange={event=>change(event.target.value)} /></label>
@@ -19,11 +21,10 @@ export function NavGroup({title, items, term, selected, choose}: {
   </nav>
 }
 
-export function message(reason:unknown) {
-  return reason instanceof Error ? reason.message : '请求失败'
-}
+export const message = errorMessage
 
 export function usePanel<T>(load:(signal:AbortSignal)=>Promise<T>, key='') {
+  const report = useErrorReporter()
   const [data,setData]=useState<T>()
   const [error,setError]=useState('')
   const [busy,setBusy]=useState(true)
@@ -40,11 +41,14 @@ export function usePanel<T>(load:(signal:AbortSignal)=>Promise<T>, key='') {
       const result=await read.current(request.signal)
       if (!request.signal.aborted) setData(result)
     } catch (reason) {
-      if (!request.signal.aborted) setError(message(reason))
+      if (!request.signal.aborted) {
+        setError('读取失败，请重试')
+        if (!quiet) report(reason)
+      }
     } finally {
       if (!request.signal.aborted) setBusy(false)
     }
-  },[])
+  },[report])
   useEffect(()=>{
     void refresh()
     return ()=>active.current?.abort()
@@ -55,7 +59,7 @@ export function usePanel<T>(load:(signal:AbortSignal)=>Promise<T>, key='') {
 export function PanelStatus({busy,error,refresh}: {busy:boolean;error:string;refresh:()=>void}) {
   return <>
     {busy && <p className="subtle" role="status">正在读取…</p>}
-    {error && <div role="alert" className="panel-error"><span>{error}</span><button className="chip" onClick={refresh}>重试</button></div>}
+    {error && <div role="status" className="panel-error"><span>{error}</span><button className="chip" onClick={refresh}>重试</button></div>}
   </>
 }
 
@@ -97,6 +101,7 @@ export function EditDialog({title,close,save,children,submit='保存',className}
 }) {
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
+  const report = useErrorReporter()
   async function action(event:FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy) return
@@ -106,7 +111,8 @@ export function EditDialog({title,close,save,children,submit='保存',className}
       await save(new FormData(event.currentTarget))
       close()
     } catch (reason) {
-      setError(message(reason))
+      if (isFormError(reason)) setError(message(reason))
+      else report(reason)
     } finally {setBusy(false)}
   }
   return <Dialog title={title} className={className} close={()=>{if(!busy)close()}}>
