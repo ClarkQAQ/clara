@@ -18,7 +18,7 @@ func (Demo) Model() string    { return "demo" }
 
 func (Demo) Generate(ctx context.Context, call model.Call) (*model.Response, error) {
 	if call.ToolChoice != nil && *call.ToolChoice == model.SpecificToolChoice(conversationTitleTool) {
-		return demoConversationTitle(call)
+		return demoConversationTitle(ctx, call)
 	}
 	if response, ok := demoManagement(call); ok {
 		return response, nil
@@ -123,7 +123,7 @@ func (Demo) Generate(ctx context.Context, call model.Call) (*model.Response, err
 	return demoText("Clara 演示回复：" + body), nil
 }
 
-func demoConversationTitle(call model.Call) (*model.Response, error) {
+func demoConversationTitle(ctx context.Context, call model.Call) (*model.Response, error) {
 	if len(call.Prompt) != 2 || len(call.Prompt[1].Content) != 1 {
 		return nil, ErrInvalid
 	}
@@ -131,6 +131,18 @@ func demoConversationTitle(call model.Call) (*model.Response, error) {
 	var input conversationTitleInput
 	if !ok || json.Unmarshal([]byte(text.Text), &input) != nil {
 		return nil, ErrInvalid
+	}
+	if strings.Contains(input.UserMessage, "TITLE_SHIMMER_TEST") {
+		timer := time.NewTimer(2500 * time.Millisecond)
+		defer timer.Stop()
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-timer.C:
+		}
+		if strings.Contains(input.UserMessage, "FAIL_TITLE_SHIMMER_TEST") {
+			return nil, errors.New("fixture title generation failure")
+		}
 	}
 	line, _, _ := strings.Cut(strings.TrimSpace(input.UserMessage), "\n")
 	title := []rune("演示 · " + strings.TrimSpace(line))

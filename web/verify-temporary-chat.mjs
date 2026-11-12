@@ -90,10 +90,17 @@ export async function verifyTemporaryChat(page, { base, mobile, rpc, token, shot
   await goHome()
   await checkRemoved(abandoned)
 
-  const refreshPrompt = '这条聊天刷新后就会结束'
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.waitForFunction(() => document.documentElement.dataset.reducedMotion === 'true')
+  const refreshPrompt = '临时刷新 FAIL_TITLE_SHIMMER_TEST'
   const reloaded = await begin(refreshPrompt)
   await page.getByText('Clara 演示回复：' + refreshPrompt, { exact: true }).waitFor()
-  await title.getByText('演示 · ' + refreshPrompt, { exact: true }).waitFor()
+  const pendingTitle = title.and(page.locator('[data-title-pending="true"]'))
+  await pendingTitle.getByText(refreshPrompt, { exact: true }).waitFor()
+  assert.equal(await pendingTitle.evaluate(element => getComputedStyle(element).animationName), 'none')
+  await pendingTitle.waitFor({ state: 'detached' })
+  await title.getByText(refreshPrompt, { exact: true }).waitFor()
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
   await shot('temporary-chat')
   await page.reload()
   await toggle.waitFor()

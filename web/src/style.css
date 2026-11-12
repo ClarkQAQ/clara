@@ -95,6 +95,26 @@ small, .subtle { color: var(--muted); }
 .topbar { display: flex; align-items: center; gap: 6px; height: max(50px, calc(42px + env(safe-area-inset-top))); padding: env(safe-area-inset-top) 12px 0; flex: none; }
 .topbar-spacer { flex: 1; }
 .topbar-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 620; }
+[data-title-pending='true'] {
+  --title-highlight: color-mix(in srgb, var(--accent) 62%, var(--foreground));
+  color: var(--title-highlight);
+}
+@supports (background-clip: text) {
+  [data-reduced-motion='false'] [data-title-pending='true'] {
+    background: linear-gradient(105deg, var(--muted) 35%, var(--title-highlight) 46%,
+      color-mix(in srgb, var(--accent) 32%, var(--foreground)) 52%, var(--muted) 65%) 120% center / 300% 100%;
+    background-clip: text;
+    color: transparent;
+    animation: thinking-wave 1.9s linear infinite;
+  }
+}
+@media (forced-colors: active) {
+  [data-reduced-motion] [data-title-pending='true'] {
+    background: none;
+    color: inherit;
+    animation: none;
+  }
+}
 .nav-open { display: none; }
 .collapsed :is(.sidebar,.sidebar-resize) { display:none; }
 .sidebar-chat-content { display:flex; flex:1; flex-direction:column; min-height:0; }

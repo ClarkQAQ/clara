@@ -58,7 +58,7 @@ export function useConversationActivity(currentChat: string, conversations: Conv
           const localRead = read.current.get(value.id) ?? 0n
           const item = value.readSequence < localRead ? { ...value, readSequence: localRead } : value
           const old = previous.get(item.id)
-          if (old && old.title === item.title && old.locked === item.locked && old.state === item.state &&
+          if (old && old.title === item.title && old.titlePending === item.titlePending && old.locked === item.locked && old.state === item.state &&
               old.readSequence === item.readSequence && old.latestReplySequence === item.latestReplySequence &&
               old.preview === item.preview && !(item.id === active.current && retryRead.current.delete(item.id))) {
             next.set(item.id, old)

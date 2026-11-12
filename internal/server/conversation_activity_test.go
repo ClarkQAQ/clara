@@ -48,7 +48,7 @@ func TestConversationActivityAndLock(t *testing.T) {
 		}
 		return value.ID
 	}
-	id := chat(owner, "聊天", false)
+	id := chat(owner, "", false)
 	clara := chat(owner, "Clara", true)
 	foreign := chat(other, "其他账号", false)
 
@@ -90,7 +90,7 @@ func TestConversationActivityAndLock(t *testing.T) {
 		return items
 	}
 	items := activity(token)
-	if len(items) != 2 || items[id].State != "running" || items[id].LatestReplySequence != first ||
+	if len(items) != 2 || items[id].TitlePending || items[id].State != "running" || items[id].LatestReplySequence != first ||
 		len([]rune(items[id].Preview)) != 160 || items[clara].State != "queued" || items[clara].LatestReplySequence != claraWeb {
 		t.Fatalf("unexpected activity: %v", items)
 	}
@@ -139,7 +139,8 @@ func TestConversationActivityAndLock(t *testing.T) {
 	}
 
 	exec("UPDATE turns SET state='completed' WHERE id='ordinary-second'")
-	if got := activity(token)[id]; got.State != "" || got.LatestReplySequence != second || got.ReadSequence != first || got.Preview != "第二次回复" {
+	exec("UPDATE conversation_title_jobs SET turn_id='ordinary-second',message_id='user' WHERE conversation_id=?", id)
+	if got := activity(token)[id]; !got.TitlePending || got.State != "" || got.LatestReplySequence != second || got.ReadSequence != first || got.Preview != "第二次回复" {
 		t.Fatalf("completion was lost or prematurely read: %v", got)
 	}
 	failed := "ordinary-failed"
@@ -156,15 +157,15 @@ func TestConversationActivityAndLock(t *testing.T) {
 	if _, err := lock(token, id, true); err != nil {
 		t.Fatalf("lock retry: %v", err)
 	}
-	if got := activity(token)[id]; !got.Locked || got.LatestReplySequence != second || got.Preview != "" {
+	if got := activity(token)[id]; !got.Locked || got.TitlePending || got.LatestReplySequence != second || got.Preview != "" {
 		t.Fatalf("invalid locked activity: %v", got)
 	}
 	list, err := app.ListConversations(ctx, preferenceRequest(&v1.ListConversationsRequest{}, token))
 	if err != nil || !slices.ContainsFunc(list.Msg.Conversations, func(item *v1.Conversation) bool { return item.Id == id && item.Locked }) {
 		t.Fatalf("conversation list lost lock: %v %v", list, err)
 	}
-	if _, err := app.GetTimeline(ctx, preferenceRequest(&v1.GetTimelineRequest{Id: id}, token)); err != nil {
-		t.Fatalf("locked conversation became unreadable: %v", err)
+	if timeline, err := app.GetTimeline(ctx, preferenceRequest(&v1.GetTimelineRequest{Id: id}, token)); err != nil || timeline.Msg.TitlePending {
+		t.Fatalf("locked conversation timeline: %v %v", timeline, err)
 	}
 	if _, err := app.SendMessage(ctx, preferenceRequest(&v1.SendMessageRequest{Id: id, Text: "写入"}, token)); connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("wrote to locked conversation: %v", err)
@@ -188,6 +189,9 @@ func TestConversationActivityAndLock(t *testing.T) {
 	}
 	if value, err := lock(token, id, false); err != nil || value.GetLocked() {
 		t.Fatalf("unlock: %v %v", value, err)
+	}
+	if got := activity(token)[id]; !got.TitlePending {
+		t.Fatalf("unlock did not resume title state: %v", got)
 	}
 	var events int
 	if err := agents.DB.QueryRowContext(ctx, "SELECT count(*) FROM events WHERE conversation_id=? AND kind='lock'", id).Scan(&events); err != nil || events != 2 {

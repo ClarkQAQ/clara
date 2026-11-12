@@ -855,7 +855,7 @@ try {
         await page.getByRole('dialog').getByRole('button',{name:'reference.txt'}).click()
         await button('移除 reference.txt').waitFor()
 
-        const sourcePrompt = '浏览器验证 SLOW_TEST'
+        const sourcePrompt = '首答 SLOW_TEST TITLE_SHIMMER_TEST'
         const sourceTitle = '演示 · ' + sourcePrompt
         const topbarTitle = page.locator('.topbar-title')
         const composer = page.getByRole('textbox',{name:'交给 Clara Cloud'})
@@ -869,9 +869,37 @@ try {
         await composer.press('Enter')
         await page.locator('.message.mine').getByText(sourcePrompt,{exact:true}).waitFor()
         await topbarTitle.getByText(sourcePrompt,{exact:true}).waitFor()
+        const sourceReply = page.getByText(new RegExp('Clara 演示回复：' + sourcePrompt + '.*Attachment:', 's'))
+        await sourceReply.waitFor()
+        await drawer()
+        const pendingTopbar = topbarTitle.and(page.locator('[data-title-pending="true"]'))
+        const pendingSidebar = page.locator('.conversation-navigation').getByRole('button',{name:sourcePrompt,exact:true})
+          .locator('[data-title-pending="true"]')
+        await Promise.all([pendingTopbar.waitFor(), pendingSidebar.waitFor()])
+        for (const pending of [pendingTopbar, pendingSidebar]) {
+          assert.notEqual(await pending.evaluate(element => getComputedStyle(element).animationName), 'none')
+        }
+        assert(await pendingTopbar.evaluate(element => {
+          const root = document.documentElement
+          const previous = root.style.getPropertyValue('--accent')
+          const gradient = getComputedStyle(element).backgroundImage
+          const accent = getComputedStyle(root).getPropertyValue('--accent').trim()
+          root.style.setProperty('--accent', accent === '#1876ab' ? '#7760ad' : '#1876ab')
+          const changed = getComputedStyle(element).backgroundImage !== gradient
+          if (previous) root.style.setProperty('--accent', previous)
+          else root.style.removeProperty('--accent')
+          return changed
+        }), 'the title shimmer should use the theme accent')
+        if (mobile) await button('关闭导航').tap()
         await page.reload()
-        await page.getByText(/Clara 演示回复：浏览器验证 SLOW_TEST.*Attachment:/s).waitFor()
+        await sourceReply.waitFor()
         await topbarTitle.getByText(sourceTitle,{exact:true}).waitFor()
+        await pendingTopbar.waitFor({state:'detached'})
+        await drawer()
+        const completedSidebar = page.locator('.conversation-navigation').getByRole('button',{name:sourceTitle,exact:true})
+        await completedSidebar.waitFor()
+        assert.equal(await completedSidebar.locator('[data-title-pending="true"]').count(),0)
+        if (mobile) await button('关闭导航').tap()
         assert.match(await button('选择模型').innerText(),/低/)
         await page.getByRole('textbox',{name:'发送消息'}).fill('验证过程 TIMELINE_LIVE_TEST')
         await button('发送消息').click()

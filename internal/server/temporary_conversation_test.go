@@ -80,6 +80,18 @@ func TestTemporaryConversationRPC(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("foreign read: %v", err)
 	}
+	if timeline, err := app.GetTimeline(ctx, preferenceRequest(read, token)); err != nil || timeline.Msg.TitlePending {
+		t.Fatalf("temporary title pending before the first reply: %v %v", timeline, err)
+	}
+	if _, err := app.Agents.DB.ExecContext(ctx, "UPDATE turns SET state='completed' WHERE id=?", sent.Msg.TurnId); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := app.Agents.DB.ExecContext(ctx, "UPDATE conversation_title_jobs SET turn_id=?,message_id=? WHERE conversation_id=?", sent.Msg.TurnId, sent.Msg.MessageId, id); err != nil {
+		t.Fatal(err)
+	}
+	if timeline, err := app.GetTimeline(ctx, preferenceRequest(read, token)); err != nil || !timeline.Msg.TitlePending {
+		t.Fatalf("temporary title state after the first reply: %v %v", timeline, err)
+	}
 	save := &v1.SaveTemporaryConversationRequest{Id: id}
 	_, err = app.SaveTemporaryConversation(ctx, preferenceRequest(save, foreign))
 	if connect.CodeOf(err) != connect.CodeNotFound {
@@ -107,13 +119,17 @@ func TestTemporaryConversationRPC(t *testing.T) {
 		t.Fatalf("retried create after save: %v %v", retry, err)
 	}
 	timeline, err := app.GetTimeline(ctx, preferenceRequest(read, token))
-	if err != nil || len(timeline.Msg.Messages) != 1 || timeline.Msg.Messages[0].Id != sent.Msg.MessageId ||
+	if err != nil || !timeline.Msg.TitlePending || len(timeline.Msg.Messages) != 1 || timeline.Msg.Messages[0].Id != sent.Msg.MessageId ||
 		len(timeline.Msg.Turns) != 1 || timeline.Msg.Turns[0].Id != sent.Msg.TurnId {
 		t.Fatalf("save did not preserve timeline: %v %v", timeline, err)
 	}
 	listed, err = app.ListConversations(ctx, preferenceRequest(&v1.ListConversationsRequest{}, token))
 	if err != nil || len(listed.Msg.Conversations) != 1 || listed.Msg.Conversations[0].Id != id {
 		t.Fatalf("saved history: %v %v", listed, err)
+	}
+	activity, err = app.ListConversationActivity(ctx, preferenceRequest(&v1.ListConversationActivityRequest{}, token))
+	if err != nil || len(activity.Msg.Activities) != 1 || activity.Msg.Activities[0].Id != id || !activity.Msg.Activities[0].TitlePending {
+		t.Fatalf("saved title activity: %v %v", activity, err)
 	}
 	results, err = app.SearchMessages(ctx, preferenceRequest(search, token))
 	if err != nil || len(results.Msg.Hits) != 1 || results.Msg.Hits[0].ConversationId != id {

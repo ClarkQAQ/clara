@@ -52,7 +52,7 @@ function shift(ids: string[], item: string, target: string) {
 
 export function SidebarConversations({
   conversations, active, choose, newChat, rename, refresh, report, projects, setProjects,
-  refreshProjects, activeProject, newProjectChat, activity, visible,
+  refreshProjects, activeProject, newProjectChat, activity, titlePending, visible,
 }: {
   conversations: Conversation[]
   active: string
@@ -67,6 +67,7 @@ export function SidebarConversations({
   activeProject: string
   newProjectChat: (project: SidebarGroup) => void
   activity: ReadonlyMap<string, 'queued' | 'running' | 'unread'>
+  titlePending: (id: string) => boolean
   visible: boolean
 }) {
   const { sidebar: settings, setSidebar, ready } = usePreferences()
@@ -386,7 +387,9 @@ export function SidebarConversations({
         onDragLeave={leaveDrop}
         onDrop={event => void dropOn(event, section, item.id)}>
         <TooltipButton className="conversation-link" label={item.title} aria-current={selected ? 'page' : undefined}
-          onClick={() => choose(item.id)}>{item.title}</TooltipButton>
+          onClick={() => choose(item.id)}>
+          <span className="sidebar-conversation-title" data-title-pending={titlePending(item.id) || undefined}>{item.title}</span>
+        </TooltipButton>
         <div className="sidebar-row-trailing">
           {status && <span className="sidebar-row-status" data-status={status} aria-label={status === 'unread' ? '有未读回复' : status === 'queued' ? '已排队' : '正在生成'}
             role="img">{status === 'running' && <LoaderCircle aria-hidden="true" />}</span>}

@@ -327,8 +327,8 @@ func TestConversationTitleRestartsAndRespectsManualTitle(t *testing.T) {
 	}
 	var events int
 	err = s.DB.QueryRowContext(ctx, "SELECT count(*) FROM events WHERE conversation_id=? AND kind='conversation.title'", chat.ID).Scan(&events)
-	if err != nil || events != 0 {
-		t.Fatalf("manual rename caused an automatic title event on turn %s: events=%d error=%v", first.TurnID, events, err)
+	if err != nil || events != 1 {
+		t.Fatalf("manual rename did not invalidate title state once on turn %s: events=%d error=%v", first.TurnID, events, err)
 	}
 }
 
@@ -374,7 +374,7 @@ func TestConversationTitleFailureKeepsFallbackAndConsumesJob(t *testing.T) {
 		(SELECT count(*) FROM conversation_title_jobs WHERE conversation_id=?),
 		(SELECT count(*) FROM events WHERE conversation_id=? AND kind='conversation.title')`,
 		chat.ID, chat.ID).Scan(&pending, &events)
-	if err != nil || pending != 0 || events != 0 || calls.Load() != 1 {
+	if err != nil || pending != 0 || events != 1 || calls.Load() != 1 {
 		t.Fatalf("pending jobs=%d title events=%d calls=%d error=%v", pending, events, calls.Load(), err)
 	}
 }

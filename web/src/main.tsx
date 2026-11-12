@@ -100,6 +100,7 @@ function IconButton({ className = 'icon', ...props }: React.ComponentProps<typeo
 const searchShortcut = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl+K'
 
 type TemporaryChat = { id?: string; saving?: Promise<Conversation> }
+type TimelineTitle = Pick<GetTimelineResponse, 'title' | 'titlePending'>
 
 function discardTemporary(id: string) {
   return api.discardTemporaryConversation({id}, {timeoutMs: 5000}).then(() => {}, () => {})
@@ -204,6 +205,7 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
   const [homeDraft, setHomeDraft] = useState(0)
   const [temporaryMode, setTemporaryMode] = useState(false)
   const [temporaryChat, setTemporaryChat] = useState<Conversation>()
+  const [timelineTitle, setTimelineTitle] = useState<{ id: string; pending: boolean }>()
   const [savingTemporary, setSavingTemporary] = useState(false)
   const navButton = useRef<HTMLButtonElement>(null)
   const rail = useRef<HTMLElement>(null)
@@ -280,6 +282,10 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
   }, [activities])
   const anyUnread = [...activities.values()].some(item => item.latestReplySequence > item.readSequence)
   const claraUnread = clara && indicators.get(clara.id) === 'unread'
+  function titlePending(id: string) {
+    if (current?.id === id && timelineTitle?.id === id) return timelineTitle.pending
+    return activities.get(id)?.titlePending ?? false
+  }
 
   useEffect(() => {
     const keys = (event: KeyboardEvent) => {
@@ -355,6 +361,7 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
     if (admin) leaveAdmin()
     setPage(next)
     if (next==='chat') {
+      if (id !== current?.id) setTimelineTitle(undefined)
       setActive(id)
       setDraftProject('')
       updateWorkspace(id)
@@ -374,8 +381,9 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
     }
   }
 
-  function updateTemporaryTitle(id: string, title: string) {
-    setTemporaryChat(item => item?.id === id && item.title !== title ? {...item, title} : item)
+  function updateTimelineTitle(id: string, {title, titlePending}: TimelineTitle) {
+    setTimelineTitle(previous => previous?.id === id && previous.pending === titlePending ? previous : {id, pending: titlePending})
+    if (title) setTemporaryChat(item => item?.id === id && item.title !== title ? {...item, title} : item)
   }
 
   async function saveTemporary() {
@@ -607,7 +615,7 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
           </div>
           <SidebarConversations conversations={conversations} active={active} choose={id=>choose('chat',id)} newChat={()=>choose('chat')}
             rename={setRenameItem} refresh={refresh} report={report} projects={projects} setProjects={setProjects} refreshProjects={refreshProjects}
-            activeProject={activeProject} newProjectChat={newProjectChat} activity={indicators}
+            activeProject={activeProject} newProjectChat={newProjectChat} activity={indicators} titlePending={titlePending}
             visible={sidebarArea==='chat' && (sidebar || drawer || !!previewArea)} />
         </div>
       </aside>
@@ -624,7 +632,9 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
         <IconButton className="icon nav-open" ref={navButton} label="展开导航" aria-controls="workspace-sidebar"
           aria-expanded={drawer} onClick={toggleSidebar}><PanelLeft /></IconButton>
         {page==='chat' && project && <ProjectIcon project={project} className="topbar-project-icon" />}
-        <span className="topbar-title">{page==='chat' ? (current?.clara ? '' : current?.title ?? project?.title) : pageNames[page]}</span>
+        <span className="topbar-title" data-title-pending={page === 'chat' && current && titlePending(current.id) || undefined}>
+          {page==='chat' ? (current?.clara ? '' : current?.title ?? project?.title) : pageNames[page]}
+        </span>
         {page==='chat' && temporaryChat && <span className="temporary-label"><MessageCircleDashed />临时聊天</span>}
         <div className="topbar-spacer" />
         {page==='chat' && !active && !project && !current && <IconButton className="icon temporary-toggle" label="临时聊天"
@@ -643,7 +653,7 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
         </div>)}
       </section>}
       <div className="chat-workspace" hidden={page!=='chat'}>{current ?
-        <Chat key={current.id} conversation={current} branchSource={branchSource} refresh={refresh} onTemporaryTitle={current.temporary ? updateTemporaryTitle : undefined}
+        <Chat key={current.id} conversation={current} branchSource={branchSource} refresh={refresh} onTitle={updateTimelineTitle}
           goHome={() => choose('chat')} openConversation={id => choose('chat',id)}
           catalog={catalog} choice={modelChoice} changeModel={changeModel} savingModel={savingModel} refreshCatalog={refreshCatalog} report={report}
           project={project} activity={activities.get(current.id)} visible={foreground && !drawer && !search && currentChat === current.id} markRead={markRead} /> :
@@ -907,7 +917,7 @@ function isDraftEvent(event: Event) {
   return event.kind === 'text.delta' || event.kind === 'reasoning.preview'
 }
 
-function useTimeline(id: string, smooth: boolean, resident: boolean, refresh: () => Promise<void>, onTitle?: (id: string, title: string) => void) {
+function useTimeline(id: string, smooth: boolean, resident: boolean, refresh: () => Promise<void>, onTitle: (id: string, value: TimelineTitle) => void) {
   const [timeline, setTimeline] = useState<Timeline>({
     messages: [], turns: [], events: [], contextOperations: [], hasOlder: false, playbackEpoch: 0, liveTurns: new Set(), liveMessages: new Set(),
   })
@@ -942,7 +952,7 @@ function useTimeline(id: string, smooth: boolean, resident: boolean, refresh: ()
     async function snapshot(live: boolean) {
       const value = await (resident ? api.getClaraTimeline : api.getTimeline)({id}, {signal})
       if (signal.aborted) return
-      if ('title' in value && value.title) updateTitle.current?.(id, value.title)
+      if ('titlePending' in value) updateTitle.current(id, value)
       setTimeline(previous => {
         const first = value.messages[0]?.sequence
         const gap = first !== undefined && previous.messages.length > 0 && first > previous.messages.at(-1)!.sequence
@@ -995,15 +1005,12 @@ function useTimeline(id: string, smooth: boolean, resident: boolean, refresh: ()
               continue
             }
             flush()
-            if (['state', 'message', 'mode', 'queue', 'context.operation'].includes(event.kind)) await snapshot(true)
+            if (['state', 'message', 'mode', 'queue', 'context.operation', 'conversation.title'].includes(event.kind)) await snapshot(true)
             else {
               cursor = event.sequence
               if (event.kind === 'lock') {
                 void refreshMetadata.current().catch(() => {})
-                continue
-              }
-              if (event.kind === 'conversation.title') {
-                if (updateTitle.current) await snapshot(true)
+                if (!resident) await snapshot(true)
                 continue
               }
               if (event.kind === 'feedback') {
@@ -1083,14 +1090,14 @@ type ContextRequest = {
   resolve: (operation?: ContextOperation) => void
 }
 
-function Chat({ conversation, branchSource, refresh, onTemporaryTitle, goHome, openConversation, catalog, choice, changeModel, savingModel, refreshCatalog, report, project, activity, visible, markRead }: {
+function Chat({ conversation, branchSource, refresh, onTitle, goHome, openConversation, catalog, choice, changeModel, savingModel, refreshCatalog, report, project, activity, visible, markRead }: {
   conversation: Conversation; refresh: () => Promise<void>; goHome: () => void; openConversation: (id:string) => void; catalog?:ListModelsResponse; refreshCatalog:()=>void; report: ErrorHandler
   choice:ModelChoice; changeModel:(choice:ModelChoice)=>Promise<void>; savingModel:boolean; project?:SidebarGroup; branchSource?:Conversation
   activity?:ConversationActivity; visible:boolean; markRead:(id:string,sequence:bigint)=>void
-  onTemporaryTitle?: (id:string, title:string) => void
+  onTitle: (id: string, value: TimelineTitle) => void
 }) {
   const {messages: timelineMessages, turns, events, contextOperations, online, missing, hasOlder, paging, loadOlder, queue, setQueue, planMode: timelineMode, setFeedback, liveTurns, liveMessages, playbackEpoch} =
-    useTimeline(conversation.id, !conversation.clara, conversation.clara, refresh, onTemporaryTitle)
+    useTimeline(conversation.id, !conversation.clara, conversation.clara, refresh, onTitle)
   const messages = useMemo(() => conversation.clara
     ? timelineMessages.filter(message => message.role !== 'callback' && !message.callback)
     : timelineMessages, [conversation.clara, timelineMessages])

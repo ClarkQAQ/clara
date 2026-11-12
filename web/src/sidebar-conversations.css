@@ -73,6 +73,13 @@
 .conversation-navigation .recent-row {
   min-height: 36px;
 }
+.sidebar-conversation-title {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .sidebar-row-trailing {
   position: relative;
   display: flex;
