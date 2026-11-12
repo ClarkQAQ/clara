@@ -530,16 +530,17 @@ func (x *GetClaraTimelineRequest) GetBefore() int64 {
 }
 
 type GetClaraTimelineResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Messages      []*ChatMessage         `protobuf:"bytes,1,rep,name=messages,proto3" json:"messages,omitempty"`
-	Turns         []*Turn                `protobuf:"bytes,2,rep,name=turns,proto3" json:"turns,omitempty"`
-	Cursor        int64                  `protobuf:"varint,3,opt,name=cursor,proto3" json:"cursor,omitempty"`
-	Process       []*Event               `protobuf:"bytes,4,rep,name=process,proto3" json:"process,omitempty"`
-	HasOlder      bool                   `protobuf:"varint,5,opt,name=has_older,json=hasOlder,proto3" json:"has_older,omitempty"`
-	PlanMode      bool                   `protobuf:"varint,6,opt,name=plan_mode,json=planMode,proto3" json:"plan_mode,omitempty"`
-	Queue         *MessageQueue          `protobuf:"bytes,7,opt,name=queue,proto3" json:"queue,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	Messages          []*ChatMessage         `protobuf:"bytes,1,rep,name=messages,proto3" json:"messages,omitempty"`
+	Turns             []*Turn                `protobuf:"bytes,2,rep,name=turns,proto3" json:"turns,omitempty"`
+	Cursor            int64                  `protobuf:"varint,3,opt,name=cursor,proto3" json:"cursor,omitempty"`
+	Process           []*Event               `protobuf:"bytes,4,rep,name=process,proto3" json:"process,omitempty"`
+	HasOlder          bool                   `protobuf:"varint,5,opt,name=has_older,json=hasOlder,proto3" json:"has_older,omitempty"`
+	PlanMode          bool                   `protobuf:"varint,6,opt,name=plan_mode,json=planMode,proto3" json:"plan_mode,omitempty"`
+	Queue             *MessageQueue          `protobuf:"bytes,7,opt,name=queue,proto3" json:"queue,omitempty"`
+	ContextOperations []*ContextOperation    `protobuf:"bytes,8,rep,name=context_operations,json=contextOperations,proto3" json:"context_operations,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *GetClaraTimelineResponse) Reset() {
@@ -617,6 +618,13 @@ func (x *GetClaraTimelineResponse) GetPlanMode() bool {
 func (x *GetClaraTimelineResponse) GetQueue() *MessageQueue {
 	if x != nil {
 		return x.Queue
+	}
+	return nil
+}
+
+func (x *GetClaraTimelineResponse) GetContextOperations() []*ContextOperation {
+	if x != nil {
+		return x.ContextOperations
 	}
 	return nil
 }
@@ -718,11 +726,12 @@ func (x *WatchClaraResponse) GetEvent() *Event {
 }
 
 type StopClaraRunRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	TurnId        string                 `protobuf:"bytes,2,opt,name=turn_id,json=turnId,proto3" json:"turn_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	Id                 string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	TurnId             string                 `protobuf:"bytes,2,opt,name=turn_id,json=turnId,proto3" json:"turn_id,omitempty"`
+	ContextOperationId string                 `protobuf:"bytes,3,opt,name=context_operation_id,json=contextOperationId,proto3" json:"context_operation_id,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *StopClaraRunRequest) Reset() {
@@ -765,6 +774,13 @@ func (x *StopClaraRunRequest) GetId() string {
 func (x *StopClaraRunRequest) GetTurnId() string {
 	if x != nil {
 		return x.TurnId
+	}
+	return ""
+}
+
+func (x *StopClaraRunRequest) GetContextOperationId() string {
+	if x != nil {
+		return x.ContextOperationId
 	}
 	return ""
 }
@@ -845,7 +861,7 @@ const file_clara_v1_resident_proto_rawDesc = "" +
 	"\x17GetClaraTimelineRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05after\x18\x02 \x01(\x03R\x05after\x12\x16\n" +
-	"\x06before\x18\x03 \x01(\x03R\x06before\"\x9e\x02\n" +
+	"\x06before\x18\x03 \x01(\x03R\x06before\"\xe9\x02\n" +
 	"\x18GetClaraTimelineResponse\x121\n" +
 	"\bmessages\x18\x01 \x03(\v2\x15.clara.v1.ChatMessageR\bmessages\x12$\n" +
 	"\x05turns\x18\x02 \x03(\v2\x0e.clara.v1.TurnR\x05turns\x12\x16\n" +
@@ -853,15 +869,17 @@ const file_clara_v1_resident_proto_rawDesc = "" +
 	"\aprocess\x18\x04 \x03(\v2\x0f.clara.v1.EventR\aprocess\x12\x1b\n" +
 	"\thas_older\x18\x05 \x01(\bR\bhasOlder\x12\x1b\n" +
 	"\tplan_mode\x18\x06 \x01(\bR\bplanMode\x12,\n" +
-	"\x05queue\x18\a \x01(\v2\x16.clara.v1.MessageQueueR\x05queue\"9\n" +
+	"\x05queue\x18\a \x01(\v2\x16.clara.v1.MessageQueueR\x05queue\x12I\n" +
+	"\x12context_operations\x18\b \x03(\v2\x1a.clara.v1.ContextOperationR\x11contextOperations\"9\n" +
 	"\x11WatchClaraRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05after\x18\x02 \x01(\x03R\x05after\";\n" +
 	"\x12WatchClaraResponse\x12%\n" +
-	"\x05event\x18\x01 \x01(\v2\x0f.clara.v1.EventR\x05event\">\n" +
+	"\x05event\x18\x01 \x01(\v2\x0f.clara.v1.EventR\x05event\"p\n" +
 	"\x13StopClaraRunRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
-	"\aturn_id\x18\x02 \x01(\tR\x06turnId\"\x16\n" +
+	"\aturn_id\x18\x02 \x01(\tR\x06turnId\x120\n" +
+	"\x14context_operation_id\x18\x03 \x01(\tR\x12contextOperationId\"\x16\n" +
 	"\x14StopClaraRunResponseB+Z)clara-cloud/internal/rpc/clara/v1;clarav1b\x06proto3"
 
 var (
@@ -899,6 +917,7 @@ var file_clara_v1_resident_proto_goTypes = []any{
 	(*Turn)(nil),                        // 18: clara.v1.Turn
 	(*Event)(nil),                       // 19: clara.v1.Event
 	(*MessageQueue)(nil),                // 20: clara.v1.MessageQueue
+	(*ContextOperation)(nil),            // 21: clara.v1.ContextOperation
 }
 var file_clara_v1_resident_proto_depIdxs = []int32{
 	14, // 0: clara.v1.GetClaraResponse.presentation:type_name -> clara.v1.Conversation
@@ -908,12 +927,13 @@ var file_clara_v1_resident_proto_depIdxs = []int32{
 	18, // 4: clara.v1.GetClaraTimelineResponse.turns:type_name -> clara.v1.Turn
 	19, // 5: clara.v1.GetClaraTimelineResponse.process:type_name -> clara.v1.Event
 	20, // 6: clara.v1.GetClaraTimelineResponse.queue:type_name -> clara.v1.MessageQueue
-	19, // 7: clara.v1.WatchClaraResponse.event:type_name -> clara.v1.Event
-	8,  // [8:8] is the sub-list for method output_type
-	8,  // [8:8] is the sub-list for method input_type
-	8,  // [8:8] is the sub-list for extension type_name
-	8,  // [8:8] is the sub-list for extension extendee
-	0,  // [0:8] is the sub-list for field type_name
+	21, // 7: clara.v1.GetClaraTimelineResponse.context_operations:type_name -> clara.v1.ContextOperation
+	19, // 8: clara.v1.WatchClaraResponse.event:type_name -> clara.v1.Event
+	9,  // [9:9] is the sub-list for method output_type
+	9,  // [9:9] is the sub-list for method input_type
+	9,  // [9:9] is the sub-list for extension type_name
+	9,  // [9:9] is the sub-list for extension extendee
+	0,  // [0:9] is the sub-list for field type_name
 }
 
 func init() { file_clara_v1_resident_proto_init() }

@@ -61,7 +61,7 @@ func (s *Server) GetClaraTimeline(ctx context.Context, req *connect.Request[v1.G
 		return nil, err
 	}
 	m := result.Msg
-	return connect.NewResponse(&v1.GetClaraTimelineResponse{Messages: m.Messages, Turns: m.Turns, Cursor: m.Cursor, Process: m.Process, HasOlder: m.HasOlder, Queue: m.Queue}), nil
+	return connect.NewResponse(&v1.GetClaraTimelineResponse{Messages: m.Messages, Turns: m.Turns, Cursor: m.Cursor, Process: m.Process, HasOlder: m.HasOlder, Queue: m.Queue, ContextOperations: m.ContextOperations}), nil
 }
 func (s *Server) WatchClara(ctx context.Context, req *connect.Request[v1.WatchClaraRequest], stream *connect.ServerStream[v1.WatchClaraResponse]) error {
 	if err := s.residentAccess(ctx, req.Header(), req.Msg.Id); err != nil {
@@ -73,7 +73,7 @@ func (s *Server) StopClaraRun(ctx context.Context, req *connect.Request[v1.StopC
 	if err := s.residentAccess(ctx, req.Header(), req.Msg.Id); err != nil {
 		return nil, err
 	}
-	_, err := s.StopTurn(ctx, forwarded(req.Header(), &v1.StopTurnRequest{Id: req.Msg.Id, TurnId: req.Msg.TurnId}))
+	_, err := s.StopTurn(ctx, forwarded(req.Header(), &v1.StopTurnRequest{Id: req.Msg.Id, TurnId: req.Msg.TurnId, ContextOperationId: req.Msg.ContextOperationId}))
 	return response(&v1.StopClaraRunResponse{}, err)
 }
 func (s *Server) RewriteClaraContext(ctx context.Context, req *connect.Request[v1.RewriteClaraContextRequest]) (*connect.Response[v1.RewriteClaraContextResponse], error) {

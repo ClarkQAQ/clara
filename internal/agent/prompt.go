@@ -36,9 +36,22 @@ var (
 )
 
 type requestPrompt struct {
-	system    string
-	fragments []prompt.Fragment
-	tools     []tool.Tool
+	system          string
+	fragments       []prompt.Fragment
+	tools           []tool.Tool
+	compactionModel model.LanguageModel
+}
+
+type contextCompactionModel struct {
+	model.LanguageModel
+	start func(context.Context) error
+}
+
+func (m contextCompactionModel) Generate(ctx context.Context, call model.Call) (*model.Response, error) {
+	if err := m.start(ctx); err != nil {
+		return nil, err
+	}
+	return m.LanguageModel.Generate(ctx, call)
 }
 
 func developerPolicy(kind, text string) prompt.Fragment {
@@ -362,6 +375,7 @@ func (p requestPrompt) prepare(ctx context.Context, language model.LanguageModel
 	}
 	compact := modelCompactor(language)
 	compact.Force = forceCompact
+	compact.Model = p.compactionModel
 	compact.Transcript = next.Prefix
 	compact.Assemble = func(candidate []model.Message) ([]model.Message, error) {
 		if len(candidate) == len(history) && (len(candidate) == 0 || &candidate[0] == &history[0]) {

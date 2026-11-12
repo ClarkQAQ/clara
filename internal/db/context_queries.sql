@@ -39,8 +39,8 @@ UPDATE conversations SET seed = NULL, context_floor = max(context_floor, coalesc
 ), 0)) WHERE id = sqlc.arg(owner_id);
 
 -- name: ProjectContextMessages :many
-SELECT role, body, attachments FROM (
-  SELECT m.sequence, m.role, m.attachments,
+SELECT id, role, channel_id, created_at, body, attachments FROM (
+  SELECT m.sequence, m.id, m.role, m.channel_id, m.created_at, m.attachments,
     CAST(CASE WHEN CAST(sqlc.arg(project_workspace) AS INTEGER) <> 0 AND p.skills <> '[]' THEN p.draft ELSE m.body END AS TEXT) AS body
   FROM messages m LEFT JOIN submissions p ON p.id = m.id
   WHERE m.conversation_id = sqlc.arg(conversation_id) AND m.role IN ('user', 'assistant', 'clara', 'channel')

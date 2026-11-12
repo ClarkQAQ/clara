@@ -1,0 +1,164 @@
+package agent
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"strings"
+	"testing"
+	"time"
+
+	"clara-code/pkg/model"
+)
+
+type gatedContextSummary struct {
+	capturedPromptModel
+	entered   chan struct{}
+	release   chan struct{}
+	generated bool
+	fail      bool
+}
+
+func (*gatedContextSummary) ModelLimits() (int64, int64, []string) {
+	return 60000, 100, []string{"text"}
+}
+
+func (m *gatedContextSummary) Generate(ctx context.Context, call model.Call) (*model.Response, error) {
+	if m.generated || !demoSummaryRequest(call) {
+		return nil, errors.New("unexpected generation request")
+	}
+	m.generated = true
+	close(m.entered)
+	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case <-m.release:
+		if m.fail {
+			return nil, errors.New("summary generation failed")
+		}
+		return demoText("compressed handoff"), nil
+	}
+}
+
+func TestRunContextOperationQueuesFollowups(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		tool  bool
+		fails bool
+		stops bool
+	}{
+		{name: "automatic compression"},
+		{name: "automatic compression stopped", stops: true},
+		{name: "tool compression", tool: true},
+		{name: "tool compression failure", tool: true, fails: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := testService(t)
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			c, err := s.Create(ctx, "one", "context", false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			oldInput := "old input marker"
+			if !tc.tool {
+				oldInput += strings.Repeat(" old details", 10000)
+			}
+			history, err := json.Marshal([]model.Message{model.NewUserMessage(oldInput)})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := s.DB.ExecContext(ctx, "UPDATE agent_contexts SET history=? WHERE owner_id=?", history, c.ID); err != nil {
+				t.Fatal(err)
+			}
+			modelFixture := &gatedContextSummary{entered: make(chan struct{}), release: make(chan struct{}), fail: tc.fails}
+			if tc.tool {
+				modelFixture.reply = func(ctx context.Context, call model.Call, step int) (model.StreamResponse, error) {
+					if step != 1 {
+						return modelFixture.Demo.Stream(ctx, call)
+					}
+					return func(yield func(model.StreamPart) bool) {
+						if yield(model.StreamPart{Type: model.StreamPartTypeToolCall, ID: "compress", ToolCallName: "compress_context", ToolCallInput: "{}"}) {
+							yield(model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls})
+						}
+					}, nil
+				}
+			}
+			s.Model = modelFixture
+			submitTest(t, s, c.ID, "current input", "steer")
+			j := nextJob(t, s, c.ID)
+			run, cancelRun, ok := s.acquire(ctx, j)
+			if !ok {
+				t.Fatal("could not acquire run")
+			}
+			done := make(chan error, 1)
+			go func() {
+				defer s.release(j, cancelRun)
+				done <- s.run(run, j)
+			}()
+			select {
+			case <-modelFixture.entered:
+			case err := <-done:
+				t.Fatalf("run finished before compression: %v", err)
+			case <-time.After(5 * time.Second):
+				t.Fatal("compression did not start")
+			}
+			var action, state string
+			if err := s.DB.QueryRowContext(ctx, "SELECT action,state FROM context_operations WHERE turn_id=?", j.turn).Scan(&action, &state); err != nil || action != "compress" || state != "running" {
+				t.Fatalf("compression did not publish activity: %q %q %v", action, state, err)
+			}
+			queued := submitTest(t, s, c.ID, "queued during compression", "steer")
+			if queued.Status != "queued" || queued.TurnID != "" {
+				t.Fatalf("follow-up bypassed the queue: %+v", queued)
+			}
+			queue := queueTest(t, s, c.ID)
+			if _, err := s.ChangeQueue(ctx, "one", c.ID, queued.MessageID, "steer", queue.Version); !errors.Is(err, ErrBusy) {
+				t.Fatalf("queue steering was allowed during compression: %v", err)
+			}
+			wantState, wantHistory := "completed", "compressed handoff"
+			if tc.stops {
+				if err := s.Stop(ctx, "one", c.ID, false, j.turn); err != nil {
+					t.Fatal(err)
+				}
+				select {
+				case err := <-done:
+					if !errors.Is(err, context.Canceled) {
+						t.Fatalf("stopped run returned %v", err)
+					}
+				case <-time.After(5 * time.Second):
+					t.Fatal("stopped compression kept running")
+				}
+				wantState, wantHistory = "stopped", "old input marker"
+			} else {
+				close(modelFixture.release)
+				finishedRun(t, done)
+				if tc.fails {
+					wantState, wantHistory = "failed", "old input marker"
+				}
+			}
+			if err := s.DB.QueryRowContext(ctx, "SELECT state FROM context_operations WHERE turn_id=?", j.turn).Scan(&state); err != nil || state != wantState {
+				t.Fatalf("compression state = %q, want %q: %v", state, wantState, err)
+			}
+			if err := s.DB.QueryRowContext(ctx, "SELECT history FROM agent_contexts WHERE owner_id=?", c.ID).Scan(&history); err != nil {
+				t.Fatal(err)
+			}
+			requirePromptText(t, string(history), wantHistory, "current input")
+			if strings.Contains(string(history), "queued during compression") {
+				t.Fatal("queued input steered the current run")
+			}
+			if tc.stops {
+				queue = queueTest(t, s, c.ID)
+				if !queue.Paused || len(queue.Messages) != 1 || queue.Messages[0].ID != queued.MessageID {
+					t.Fatalf("stop did not preserve the paused queue: %+v", queue)
+				}
+				return
+			}
+			if err := s.promoteQueues(ctx); err != nil {
+				t.Fatal(err)
+			}
+			if next := nextJob(t, s, c.ID); next.turn == j.turn {
+				t.Fatal("queued follow-up did not get a new run")
+			}
+		})
+	}
+}

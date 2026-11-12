@@ -11,7 +11,7 @@ import { ErrorProvider, useErrorReporter } from './error-provider'
 import { errorMessage, isCanceled, isFormError } from './errors'
 import type { Account } from './rpc/clara/v1/accounts_pb'
 import type { Channel } from './rpc/clara/v1/integrations_pb'
-import type { ChatMessage, Conversation, ConversationActivity, Event, GetTimelineResponse, Goal, Turn, MessageQueue, QueuedMessage } from './rpc/clara/v1/conversations_pb'
+import type { ChatMessage, ContextOperation, Conversation, ConversationActivity, Event, GetTimelineResponse, Goal, Turn, MessageQueue, QueuedMessage } from './rpc/clara/v1/conversations_pb'
 import type { SidebarGroup, SidebarState } from './rpc/clara/v1/preferences_pb'
 import type { Device, File as ClaraFile, Skill } from './rpc/clara/v1/workspace_pb'
 import type { ListModelsResponse } from './rpc/clara/v1/models_pb'
@@ -20,7 +20,7 @@ import { NavGroup, NavSearch } from './panels'
 import { adminNav, adminPath, adminSection, pendingAdminLogin, rememberedAdminSection, type AdminSection } from './admin-route'
 import { Integrations, channelPlatforms } from './integrations'
 import { ClaraAction, TurnMode } from './rpc/clara/v1/conversations_pb'
-import { isActiveTurn, Markdown, MessageActions, PlanPrompt, QuestionCard, TurnProcess } from './agent-timeline'
+import { ContextOperationStatus, isActiveTurn, Markdown, MessageActions, PlanPrompt, QuestionCard, TurnProcess } from './agent-timeline'
 import { Appearance, Dialog, FilePicker, ModelPicker, SchedulePage, Storage, formatBytes, palette, useAutomations } from './workspace'
 import { defaultChoice, resolveModelChoice, type ModelChoice } from './reasoning'
 import { mobileNavigation, SidebarResize } from './sidebar-resize'
@@ -670,10 +670,10 @@ type ComposerSubmission = {
   replyTo?: string
 }
 
-function Composer({ onSend, busy, placeholder, reply, clearReply, stop, onFile, catalog, choice, changeModel, refreshCatalog, report, planPrompt, focusRequest, conversationId, queue, setQueue, project, suspended = false, compact = false }: {
+function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabel = '停止回复', forceQueue = false, onFile, catalog, choice, changeModel, refreshCatalog, report, planPrompt, focusRequest, conversationId, queue, setQueue, project, suspended = false, compact = false }: {
   conversationId?: string; queue?: MessageQueue; setQueue?: (queue: MessageQueue) => void
   onSend: (text: string, paths: string[], requestId: string, options: ComposerSubmission) => Promise<void>; busy?: boolean; placeholder: string; reply?: ChatMessage;
-  clearReply?: () => void; stop?: () => Promise<unknown>; onFile?: (file: File) => Promise<string>
+  clearReply?: () => void; stop?: () => Promise<unknown>; stopLabel?: string; forceQueue?: boolean; onFile?: (file: File) => Promise<string>
   catalog?:ListModelsResponse; choice:ModelChoice; changeModel:(choice:ModelChoice)=>Promise<void>; refreshCatalog:()=>void; report:ErrorHandler
   planPrompt?: React.ReactNode; focusRequest?: number; compact?: boolean; project?: SidebarGroup; suspended?: boolean
 }) {
@@ -684,7 +684,7 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, onFile, 
   const [attachments, setAttachments] = useState<{path:string;name:string}[]>([])
   const workspaceAccess = project?.workspaceAccess !== false
   const requestId = useRef('')
-  const submissionKey = useRef('')
+  const submission = useRef<{draftKey: string; modeKey: string; contextQueue: boolean}>(undefined)
   const [acting, setActing] = useState(false)
   const actionLock = useRef(false)
   const queueRequest = useRef<{key:string;id:string;version:bigint} | undefined>(undefined)
@@ -720,6 +720,9 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, onFile, 
       setConfirmation(undefined)
     }
   }, [workspaceAccess, suspended])
+  useEffect(() => {
+    if (forceQueue) setConfirmation(undefined)
+  }, [forceQueue])
   function closeActions() {
     setAddMenu(false)
     input.current?.focus()
@@ -729,7 +732,15 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, onFile, 
     (skills.length > 0 || attachments.some(file => !file.path.startsWith('/.agents/projects/' + project.id + '/')))
   const queuePaused = !!queue?.paused && !!queue.messages.length
   const followup = !!stop || queuePaused
+  const draft = useMemo(() => ({
+    draft: value, skills, replyTo: restoredReply ?? reply?.id,
+  }), [value, skills, restoredReply, reply?.id])
+  const paths = useMemo(() => attachments.map(file => file.path), [attachments])
+  const draftKey = useMemo(() => JSON.stringify({...draft, paths, modelSelection:choice}), [draft, paths, choice])
+  const retryContextQueue = !!requestId.current && submission.current?.draftKey === draftKey && submission.current.contextQueue
+  const queueOnly = forceQueue || retryContextQueue
   function sendMode(invert: boolean) {
+    if (queueOnly) return 'queue'
     if (!followup) return 'steer'
     const mode = composerPreference.followupMode || 'steer'
     return invert ? mode === 'steer' ? 'queue' : 'steer' : mode
@@ -744,6 +755,7 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, onFile, 
   }, [])
   async function queueAction(action: 'resume' | 'steer' | 'remove' | 'withdraw', item?: QueuedMessage) {
     if (!conversationId || !queue || actionLock.current || sendLock.current) return
+    if (forceQueue && (action === 'resume' || action === 'steer')) return
     if (action === 'withdraw' && (hasContent || reply || restoredReply) && !window.confirm('输入框已有草稿，要替换为这条排队消息吗？')) return
     actionLock.current = true
     setActing(true)
@@ -778,20 +790,23 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, onFile, 
   }
   async function send(invert = false, resolution?: 'keep' | 'clear') {
     if (suspended || addMenu || !hasContent || sendLock.current || actionLock.current || busy || uploading || blockedProjectInput || !preferencesReady) return
-    const mode = resolution ? 'steer' : sendMode(invert)
-    if (mode === 'steer' && queuePaused && !resolution) {
+    const queueAction = queueOnly ? undefined : resolution
+    const mode = queueAction ? 'steer' : sendMode(invert)
+    if (mode === 'steer' && queuePaused && !queueAction) {
       setConfirmation({version:queue!.version,count:queue!.messages.length})
       return
     }
-    const options: ComposerSubmission = {mode,draft:value,skills,queueAction:resolution,queueVersion:resolution ? confirmation?.version : undefined,replyTo:restoredReply ?? reply?.id}
-    const key = JSON.stringify({...options,modelSelection:choice,queueVersion:String(options.queueVersion ?? ''),paths:attachments.map(file => file.path)})
-    if (submissionKey.current !== key) {requestId.current='';submissionKey.current=key}
+    const queueVersion = queueAction ? confirmation?.version : undefined
+    const options: ComposerSubmission = {...draft, mode, queueAction, queueVersion}
+    const modeKey = JSON.stringify([mode, queueAction, String(queueVersion ?? '')])
+    if (submission.current?.draftKey !== draftKey || submission.current.modeKey !== modeKey) requestId.current=''
+    submission.current = {draftKey, modeKey, contextQueue:queueOnly}
     requestId.current ||= crypto.randomUUID()
     sendLock.current=true
     setSending(true)
     const text = [...skills.map(skill => `使用技能「${skill.name}」（${skill.path}）。`), value].filter(Boolean).join('\n\n')
     try {
-      await onSend(text, attachments.map(file => file.path), requestId.current, options)
+      await onSend(text, paths, requestId.current, options)
       setValue('');setAttachments([]);setSkills([]);setRestoredReply(undefined);requestId.current='';setConfirmation(undefined)
     } catch (reason) {
       if (ConnectError.from(reason).code === Code.Aborted || ConnectError.from(reason).code === Code.FailedPrecondition) {
@@ -800,12 +815,12 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, onFile, 
       }
     } finally {sendLock.current=false;setSending(false)}
   }
-  const buttonLabel = hasContent ? sendMode(altHeld) === 'queue' ? '排队发送' : '发送消息' : stop ? '停止回复' : queuePaused ? '继续队列' : '发送消息'
+  const buttonLabel = hasContent ? sendMode(altHeld) === 'queue' ? '排队发送' : '发送消息' : stop ? stopLabel : queuePaused ? '继续队列' : '发送消息'
   if (suspended) return null
   return <>{planPrompt && <div className="plan-composer">
     {planPrompt}<ModelPicker catalog={catalog} choice={choice} change={changeModel} refresh={refreshCatalog} />
   </div>}
-  {queue && !planPrompt && <ComposerQueue queue={queue} busy={acting || sending} action={(action,item) => void queueAction(action,item)} report={report} />}
+  {queue && !planPrompt && <ComposerQueue queue={queue} busy={acting || sending} forceQueue={forceQueue} action={(action,item) => void queueAction(action,item)} report={report} />}
   <form ref={composer} className="composer" data-compact={compact} data-actions-open={addMenu} hidden={!!planPrompt} onSubmit={event => {event.preventDefault(); void send()}}>
     {(reply || restoredReply) && <div className="quote-preview"><Reply /><span>{reply ? (reply.proposal?.markdown ?? reply.text).slice(0, 120) : '引用原消息'}</span><IconButton label="取消引用" disabled={sending || acting} onClick={() => {clearReply?.();setRestoredReply(undefined);requestId.current=''}}><X /></IconButton></div>}
     {(attachments.length>0 || skills.length>0) && <div className="composer-attachments">{attachments.map(file => <div className="attachment-chip" key={file.path}><File /><span>{file.name}</span><IconButton label={'移除 ' + file.name} disabled={sending || acting} onClick={() => {
@@ -838,9 +853,9 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, onFile, 
       <span className="composer-spacer" />
       <ModelPicker catalog={catalog} choice={choice} change={changeModel} refresh={refreshCatalog} />
       <TooltipButton className="send" label={buttonLabel} side="above"
-        tooltip={hasContent && followup ? `${buttonLabel} · 切换${sendMode(altHeld) === 'queue' ? '引导' : '排队'}` : buttonLabel}
-        shortcut={hasContent && followup ? 'Alt' : undefined}
-        disabled={addMenu || sending || acting || (hasContent ? busy || uploading || blockedProjectInput || !preferencesReady : !stop && !queuePaused)}
+        tooltip={hasContent && followup && !queueOnly ? `${buttonLabel} · 切换${sendMode(altHeld) === 'queue' ? '引导' : '排队'}` : buttonLabel}
+        shortcut={hasContent && followup && !queueOnly ? 'Alt' : undefined}
+        disabled={addMenu || sending || acting || (hasContent ? busy || uploading || blockedProjectInput || !preferencesReady : !stop && (!queuePaused || forceQueue))}
         onClick={event => {if(hasContent)void send(event.altKey);else if(stop)void stopReply();else if(queuePaused)void queueAction('resume')}}>
         {hasContent ? <ArrowUp /> : stop ? <Square className="stop-symbol" size={14} fill="currentColor" /> : queuePaused ? <Play size={20} fill="currentColor" /> : <ArrowUp />}
       </TooltipButton>
@@ -849,7 +864,7 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, onFile, 
       upload={()=>{closeActions();uploader.current?.click()}} files={()=>{closeActions();setFilePicker(true)}}
       pick={skill=>{setSkills(items=>items.some(item=>item.path===skill.path)?items:[...items,skill]);requestId.current='';closeActions()}} />}
   </form>
-  {confirmation && <Dialog title="发送消息？" close={() => {if(!sending)setConfirmation(undefined)}} className="send-confirmation">
+  {confirmation && !forceQueue && <Dialog title="发送消息？" close={() => {if(!sending)setConfirmation(undefined)}} className="send-confirmation">
     <p>你即将发送一条消息。要清除之前已排队的 {confirmation.count} 条消息吗？</p>
     <footer><button type="button" className="chip danger" disabled={sending} onClick={() => void send(false,'clear')}>清空队列</button><button type="button" className="primary" disabled={sending} onClick={() => void send(false,'keep')}>发送消息</button></footer>
   </Dialog>}
@@ -859,7 +874,7 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, onFile, 
   }} />}</>
 }
 
-type Timeline = Pick<GetTimelineResponse, 'messages' | 'turns' | 'hasOlder' | 'queue'> & {
+type Timeline = Pick<GetTimelineResponse, 'messages' | 'turns' | 'hasOlder' | 'queue' | 'contextOperations'> & {
   events: Event[]; planMode?: boolean; playbackEpoch: number; liveTurns: Set<string>; liveMessages: Set<string>
 }
 
@@ -868,13 +883,21 @@ function mergeEvents(first: Event[], second: Event[]) {
   return [...bySequence.values()].sort((a, b) => a.sequence < b.sequence ? -1 : 1)
 }
 
+function mergeContextOperations(first: ContextOperation[], second: ContextOperation[]) {
+  const byId = new Map([...first, ...second].map(operation => [operation.id, operation]))
+  return [...byId.values()].sort((a, b) => {
+    if (a.afterMessageSequence !== b.afterMessageSequence) return a.afterMessageSequence < b.afterMessageSequence ? -1 : 1
+    return a.sequence < b.sequence ? -1 : a.sequence > b.sequence ? 1 : 0
+  })
+}
+
 function isDraftEvent(event: Event) {
   return event.kind === 'text.delta' || event.kind === 'reasoning.preview'
 }
 
 function useTimeline(id: string, smooth: boolean, resident: boolean, refresh: () => Promise<void>) {
   const [timeline, setTimeline] = useState<Timeline>({
-    messages: [], turns: [], events: [], hasOlder: false, playbackEpoch: 0, liveTurns: new Set(), liveMessages: new Set(),
+    messages: [], turns: [], events: [], contextOperations: [], hasOlder: false, playbackEpoch: 0, liveTurns: new Set(), liveMessages: new Set(),
   })
   const [online, setOnline] = useState(true)
   const [missing, setMissing] = useState(false)
@@ -913,6 +936,9 @@ function useTimeline(id: string, smooth: boolean, resident: boolean, refresh: ()
         const olderTurnIDs = new Set(older.map(message => message.turnId))
         const olderTurns = previous.turns.filter(turn => olderTurnIDs.has(turn.id) && !freshTurns.has(turn.id))
         const oldEvents = previous.events.filter(event => olderTurnIDs.has(event.turnId) && !freshTurns.has(event.turnId) && !isDraftEvent(event))
+        const oldOperations = first !== undefined && !gap
+          ? previous.contextOperations.filter(operation => operation.state !== 'running' && operation.afterMessageSequence < first)
+          : []
         const liveTurns = new Set<string>()
         if (live && smooth) {
           const known = new Set(previous.turns.map(turn => turn.id))
@@ -929,6 +955,7 @@ function useTimeline(id: string, smooth: boolean, resident: boolean, refresh: ()
         }
         return {messages: [...older, ...value.messages], turns: [...value.turns, ...olderTurns],
           events: mergeEvents(oldEvents, value.process), hasOlder: didPage.current && !gap ? previous.hasOlder : value.hasOlder,
+          contextOperations: mergeContextOperations(oldOperations, value.contextOperations),
           queue:previous.queue && value.queue && previous.queue.version > value.queue.version ? previous.queue : value.queue, planMode: value.planMode, playbackEpoch: previous.playbackEpoch + (live ? 0 : 1), liveTurns, liveMessages}
       })
       cursor = value.cursor
@@ -952,7 +979,7 @@ function useTimeline(id: string, smooth: boolean, resident: boolean, refresh: ()
               continue
             }
             flush()
-            if (event.kind === 'state' || event.kind === 'message' || event.kind === 'mode' || event.kind === 'queue') await snapshot(true)
+            if (['state', 'message', 'mode', 'queue', 'context.operation'].includes(event.kind)) await snapshot(true)
             else {
               cursor = event.sequence
               if (event.kind === 'lock') {
@@ -1014,7 +1041,8 @@ function useTimeline(id: string, smooth: boolean, resident: boolean, refresh: ()
         const currentTurns = new Set(previous.turns.map(turn => turn.id))
         return {...previous, messages: [...value.messages.filter(item => item.sequence < first), ...previous.messages],
           turns: [...previous.turns, ...value.turns.filter(turn => !currentTurns.has(turn.id))],
-          events: mergeEvents(value.process.filter(event => !isDraftEvent(event)), previous.events), hasOlder: value.hasOlder}
+          events: mergeEvents(value.process.filter(event => !isDraftEvent(event)), previous.events),
+          contextOperations: mergeContextOperations(value.contextOperations, previous.contextOperations), hasOlder: value.hasOlder}
       })
     } finally {
       loading.current = false
@@ -1025,12 +1053,22 @@ function useTimeline(id: string, smooth: boolean, resident: boolean, refresh: ()
   return {...timeline, online, missing, paging, loadOlder, setFeedback, setQueue}
 }
 
+type ContextAction = 'compress' | 'fold'
+type ContextRow = Pick<ContextOperation, 'id' | 'action' | 'state' | 'afterMessageSequence' | 'startedAt' | 'finishedAt'>
+type ContextRequest = {
+  optimistic: ContextRow
+  matches: (operation: ContextOperation) => boolean
+  observed: boolean
+  started: Promise<ContextOperation | undefined>
+  resolve: (operation?: ContextOperation) => void
+}
+
 function Chat({ conversation, refresh, goHome, openConversation, catalog, choice, changeModel, savingModel, refreshCatalog, report, project, activity, visible, markRead }: {
   conversation: Conversation; refresh: () => Promise<void>; goHome: () => void; openConversation: (id:string) => void; catalog?:ListModelsResponse; refreshCatalog:()=>void; report: ErrorHandler
   choice:ModelChoice; changeModel:(choice:ModelChoice)=>Promise<void>; savingModel:boolean; project?:SidebarGroup
   activity?:ConversationActivity; visible:boolean; markRead:(id:string,sequence:bigint)=>void
 }) {
-  const {messages: timelineMessages, turns, events, online, missing, hasOlder, paging, loadOlder, queue, setQueue, planMode: timelineMode, setFeedback, liveTurns, liveMessages, playbackEpoch} =
+  const {messages: timelineMessages, turns, events, contextOperations, online, missing, hasOlder, paging, loadOlder, queue, setQueue, planMode: timelineMode, setFeedback, liveTurns, liveMessages, playbackEpoch} =
     useTimeline(conversation.id, !conversation.clara, conversation.clara, refresh)
   const messages = useMemo(() => conversation.clara
     ? timelineMessages.filter(message => message.role !== 'callback' && !message.callback)
@@ -1052,6 +1090,19 @@ function Chat({ conversation, refresh, goHome, openConversation, catalog, choice
   const [approving, setApproving] = useState(false)
   const [locking, setLocking] = useState(false)
   const [focusRequest, setFocusRequest] = useState(0)
+  const [contextRequest, setContextRequest] = useState<ContextRequest>()
+  const contextRequestRef = useRef<ContextRequest>(undefined)
+  const observedContextOperation = contextRequest && contextOperations.findLast(contextRequest.matches)
+  const optimisticContextOperation = observedContextOperation ? undefined : contextRequest?.optimistic
+  const activeContextOperation = contextOperations.findLast(operation => operation.state === 'running')
+  const contextAction = (activeContextOperation ?? optimisticContextOperation)?.action
+  const manualContextAction = activeContextOperation?.turnId ? undefined : contextAction
+  const forceQueue = !!contextAction
+  useEffect(() => {
+    if (!contextRequest || !observedContextOperation) return
+    contextRequest.observed = true
+    contextRequest.resolve(observedContextOperation.state === 'running' ? observedContextOperation : undefined)
+  }, [contextRequest, observedContextOperation])
   useEffect(() => {
     if (!conversation.temporary || !missing) return
     report(new Error('临时聊天已结束'))
@@ -1076,11 +1127,11 @@ function Chat({ conversation, refresh, goHome, openConversation, catalog, choice
   const planMode = !conversation.clara && (timelineMode ?? conversation.planMode)
   const latest = messages.at(-1)
   const proposalTurn = latest?.proposal && turns.find(turn => turn.id === latest.turnId)
-  const proposal = !conversation.archived && !conversation.locked && planMode && !running && !queue?.messages.length && online
+  const proposal = !conversation.archived && !conversation.locked && planMode && !running && !forceQueue && !queue?.messages.length && online
     && latest?.proposal && proposalTurn && proposalTurn.mode === TurnMode.PLAN && proposalTurn.state === 'completed'
     && dismissedPlan !== latest.id && !sessionStorage.getItem('clara.plan.dismissed.' + latest.id) ? latest : undefined
 
-  const {scroll,pageAnchor,followReveal,jumpToLatest,onScroll,awayFromLatest}=useChatScroll(conversation.clara,[messages,events,turns,proposal?.id])
+  const {scroll,pageAnchor,followReveal,jumpToLatest,onScroll,awayFromLatest}=useChatScroll(conversation.clara,forceQueue,[messages,events,turns,contextOperations,optimisticContextOperation,proposal?.id])
   useEffect(() => {
     if (panel) {
       void api.listDevices({}).then(value => setDevices(value.devices)).catch(report)
@@ -1123,11 +1174,58 @@ function Chat({ conversation, refresh, goHome, openConversation, catalog, choice
 
   async function send(text: string, paths: string[], requestId: string, options: ComposerSubmission) {
     try {
+      // Wait for the rewrite to own the conversation before submitting the queued message.
+      if (contextRequestRef.current) await contextRequestRef.current.started
       await (conversation.clara ? api.sendClaraMessage : api.sendMessage)({id:conversation.id, text, replyTo:reply?.id ?? '', requestId, attachmentPaths:paths, ...options, modelSelection:choice})
       setReply(undefined)
       jumpToLatest()
       void refresh().catch(report)
     } catch (reason) {report(reason); throw reason}
+  }
+
+  async function rewriteContext(action: ContextAction) {
+    if (contextRequestRef.current || forceQueue || running || queue?.messages.length) return
+    const afterMessageSequence = timelineMessages.at(-1)?.sequence ?? 0n
+    const lastOperationSequence = contextOperations.reduce((latest, operation) => operation.sequence > latest ? operation.sequence : latest, 0n)
+    let resolve!: ContextRequest['resolve']
+    const started = new Promise<ContextOperation | undefined>(done => { resolve = done })
+    const request: ContextRequest = {
+      optimistic: {id:'pending-context', action, state:'running', afterMessageSequence, startedAt:BigInt(Date.now()), finishedAt:0n},
+      matches: operation => operation.action === action && !operation.turnId &&
+        operation.sequence > lastOperationSequence && operation.afterMessageSequence >= afterMessageSequence,
+      observed: false, started, resolve,
+    }
+    contextRequestRef.current = request
+    setContextRequest(request)
+    setMenu(false)
+    jumpToLatest()
+    const id = conversation.id
+    try {
+      if (conversation.clara) await api.rewriteClaraContext({id, action})
+      else if (action === 'compress') await api.compressConversation({id})
+      else await api.foldConversation({id})
+    } catch (reason) {
+      if (!request.observed) {
+        const snapshot = await (conversation.clara ? api.getClaraTimeline : api.getTimeline)({id}).catch(() => undefined)
+        if (!snapshot?.contextOperations.some(request.matches)) report(reason)
+      }
+    } finally {
+      request.resolve()
+      contextRequestRef.current = undefined
+      setContextRequest(undefined)
+    }
+  }
+
+  async function stopChat() {
+    const stop = conversation.clara ? api.stopClaraRun : api.stopTurn
+    const id = conversation.id
+    if (manualContextAction) {
+      const operation = activeContextOperation ?? await contextRequest?.started
+      if (operation) await stop({id, contextOperationId:operation.id})
+    } else {
+      const turnId = activeContextOperation?.turnId || running?.id
+      if (turnId) await stop({id, turnId})
+    }
   }
 
   function dismissProposal(message: ChatMessage, revise = false) {
@@ -1197,7 +1295,7 @@ function Chat({ conversation, refresh, goHome, openConversation, catalog, choice
     compress_context:'整理记忆', fold_context:'整理记忆', exec_command:'执行任务',
     read:'查阅资料', list:'查看文件', grep:'查找资料', glob:'查找文件',
   }
-  const residentStatus = !online ? '重新连接中' : conversation.paused ? '已暂停' : running?.state==='queued' ? '等待开始' : running
+  const residentStatus = !online ? '重新连接中' : conversation.paused ? '已暂停' : forceQueue ? '整理记忆' : running?.state==='queued' ? '等待开始' : running
     ? progressEvent?.kind==='tool' ? toolStatus[progressEvent.text] ?? '忙着做事' : progressEvent?.kind==='task' ? '协作中' : progressEvent?.kind==='plan' ? '梳理计划' : '正在思考'
     : ''
 
@@ -1221,7 +1319,8 @@ function Chat({ conversation, refresh, goHome, openConversation, catalog, choice
     if (!conversation.clara) {
       return <TurnProcess key={turn.id} turn={turn} events={group} finalText={final?.text} structured={!!final?.proposal}
         renderFinal={renderFinal} conversation={conversation.id} notices={notices} report={report}
-        epoch={playbackEpoch} animateInitial={liveTurns.has(turn.id)} onReveal={followReveal} />
+        epoch={playbackEpoch} animateInitial={liveTurns.has(turn.id)} onReveal={followReveal}
+        contextOperationRunning={activeContextOperation?.turnId === turn.id} />
     }
     const pending = group.findLast(item => item.kind === 'question')
     const answered = group.findLast(item => item.kind === 'question.answered')
@@ -1247,26 +1346,45 @@ function Chat({ conversation, refresh, goHome, openConversation, catalog, choice
     lastMessages.set(message.turnId, message.id)
     if (message.role === 'assistant' && !finalMessages.has(message.turnId)) finalMessages.set(message.turnId, message.id)
   }
+  let previousDate: Date | undefined
+  function timelineDate(id: string, timestamp: bigint) {
+    const created = new Date(Number(timestamp))
+    const groupDate = !previousDate || previousDate.toDateString() !== created.toDateString() ||
+      (conversation.clara && +created - +previousDate > 30*60_000)
+    previousDate = created
+    if (!groupDate) return null
+    return <time className="time" key={'date:' + id} dateTime={created.toISOString()}>
+      {!conversation.clara && created.toDateString() === new Date().toDateString()
+        ? '今天 ' + created.toLocaleTimeString('zh-CN', {hour: '2-digit', minute: '2-digit'})
+        : new Intl.DateTimeFormat('zh-CN', {month:'long', day:'numeric', hour:'2-digit', minute:'2-digit'}).format(created)}
+    </time>
+  }
+  const contextRows: ContextRow[] = optimisticContextOperation ? [...contextOperations, optimisticContextOperation] : contextOperations
+  let nextContextRow = 0
+  function contextRowsBefore(messageSequence?: bigint) {
+    const rows: React.ReactNode[] = []
+    while (nextContextRow < contextRows.length) {
+      const operation = contextRows[nextContextRow]
+      if (messageSequence !== undefined && operation.afterMessageSequence >= messageSequence) break
+      rows.push(<ContextOperationStatus key={'context:' + operation.id} operation={operation} />)
+      nextContextRow++
+    }
+    if (rows.length) previousDate = undefined
+    return rows
+  }
   const timelineRows = messages.flatMap((message, i) => {
     const turn = byTurn.get(message.turnId)
     const final = turn && finalMessages.get(turn.id) === message.id
     const endOfUnfinished = turn && !conversation.clara && !finalMessages.has(turn.id) && lastMessages.get(turn.id) === message.id && (!isActiveTurn(turn) || i === messages.length - 1)
-    const created = new Date(Number(message.createdAt))
-    const previous = new Date(Number(messages[i-1]?.createdAt ?? message.createdAt))
-    const groupDate = i === 0 || previous.toDateString() !== created.toDateString() || (conversation.clara && +created - +previous > 30*60_000)
-    const rows: React.ReactNode[] = []
-    if (groupDate) rows.push(<time className="time" key={'date:' + message.id} dateTime={created.toISOString()}>
-      {!conversation.clara && created.toDateString() === new Date().toDateString()
-        ? '今天 ' + created.toLocaleTimeString('zh-CN', {hour: '2-digit', minute: '2-digit'})
-        : new Intl.DateTimeFormat('zh-CN', {month:'long', day:'numeric', hour:'2-digit', minute:'2-digit'}).format(created)}
-    </time>)
+    const rows = contextRowsBefore(message.sequence)
+    rows.push(timelineDate(message.id, message.createdAt))
     const renderMessage = (draft?: string, reveals?: ReplyReveal[]) => <Message key={message.id} ownerId={conversation.id} message={message} draft={draft}
       reveals={reveals} live={liveMessages.has(message.id)} quote={byMessage.get(message.replyTo)} onReply={conversation.locked ? undefined : () => {
       setReply(message)
       if (proposal) dismissProposal(proposal)
       if (!conversation.clara) setFocusRequest(value => value + 1)
     }} report={report} speechEnabled={speechEnabled} ordinary={!conversation.clara ? {
-      branch: !conversation.temporary && !conversation.locked && !running && message.role === 'assistant' ? () => void branch(message.id) : undefined,
+      branch: !conversation.temporary && !conversation.locked && !running && !forceQueue && message.role === 'assistant' ? () => void branch(message.id) : undefined,
       feedback: conversation.locked ? undefined : async disliked => {
         await api.setMessageFeedback({id: conversation.id, messageId: message.id, disliked})
         setFeedback(message.id, disliked)
@@ -1283,6 +1401,8 @@ function Chat({ conversation, refresh, goHome, openConversation, catalog, choice
     if (endOfUnfinished && !conversation.clara) rows.push(process(turn))
     return rows
   })
+  timelineRows.push(...contextRowsBefore())
+  const rewriteDisabled = conversation.locked || !!running || forceQueue || !!contextRequest || !!queue?.messages.length
 
   return <div className={'chat-layout ' + (conversation.clara ? 'clara-chat' : 'ordinary-chat') + (panel ? ' with-panel':'')}
     data-color={conversation.color} data-start-at-top={startAtTop || undefined}>
@@ -1292,21 +1412,21 @@ function Chat({ conversation, refresh, goHome, openConversation, catalog, choice
         <IconButton label="聊天选项" onClick={() => setMenu(!menu)}><MoreHorizontal /></IconButton>
         {menu && <div className="popup">
           <button className="nav-row" disabled={conversation.locked} onClick={() => {setMenu(false);if(conversation.clara)setCustomize(true);else setRename(true)}}><SquarePen />重命名</button>
-          {!conversation.clara && <button className="nav-row" disabled={locking || !!running} onClick={() => void toggleLock()}>
+          {!conversation.clara && <button className="nav-row" disabled={locking || !!running || forceQueue} onClick={() => void toggleLock()}>
             {conversation.locked ? <LockOpen /> : <Lock />}{conversation.locked ? '解锁聊天' : '锁定聊天'}
           </button>}
           {conversation.clara && <>
             {conversation.paused ? <button className="nav-row" onClick={()=>void control(ClaraAction.RESTART)}><RotateCcw />重启</button> :
               <button className="nav-row" onClick={()=>void control(ClaraAction.PAUSE)}><Pause />暂停</button>}
-            <button className="nav-row" disabled={!!running || !!queue?.messages.length} onClick={()=>void control(ClaraAction.RESET)}><RotateCcw />重置上下文</button>
+            <button className="nav-row" disabled={!!running || forceQueue || !!queue?.messages.length} onClick={()=>void control(ClaraAction.RESET)}><RotateCcw />重置上下文</button>
           </>}
           {!conversation.clara && <><button className="nav-row" disabled={conversation.locked} onClick={() => void archive()}><Archive />{conversation.archived ? '恢复' : '归档'}</button>
             <button className="nav-row danger" disabled={conversation.locked} onClick={() => void remove()}><Trash2 />永久删除</button></>}
-          {!conversation.clara && <button className="nav-row" disabled={conversation.locked || !!running} onClick={() => void branch()}>创建分支</button>}
-          <button className="nav-row" disabled={conversation.locked || !!running || !!queue?.messages.length} onClick={() => void (conversation.clara ? api.rewriteClaraContext({id:conversation.id,action:"compress"}) : api.compressConversation({id:conversation.id})).then(() => setMenu(false)).catch(report)}>压缩上下文</button>
-          <button className="nav-row" disabled={conversation.locked || !!running || !!queue?.messages.length} onClick={() => void (conversation.clara ? api.rewriteClaraContext({id:conversation.id,action:"fold"}) : api.foldConversation({id:conversation.id})).then(() => setMenu(false)).catch(report)}>折叠上下文</button>
+          {!conversation.clara && <button className="nav-row" disabled={conversation.locked || !!running || forceQueue} onClick={() => void branch()}>创建分支</button>}
+          <button className="nav-row" disabled={rewriteDisabled} onClick={() => void rewriteContext('compress')}>压缩上下文</button>
+          <button className="nav-row" disabled={rewriteDisabled} onClick={() => void rewriteContext('fold')}>折叠上下文</button>
           {!conversation.clara && <>
-            <button className="nav-row" disabled={conversation.locked || !!running || !!queue?.messages.length || conversation.archived} onClick={() => void api.setPlanMode({id:conversation.id,enabled:!planMode}).then(refresh).then(() => setMenu(false)).catch(report)}>{planMode ? '退出计划模式' : '进入计划模式'}</button>
+            <button className="nav-row" disabled={rewriteDisabled || conversation.archived} onClick={() => void api.setPlanMode({id:conversation.id,enabled:!planMode}).then(refresh).then(() => setMenu(false)).catch(report)}>{planMode ? '退出计划模式' : '进入计划模式'}</button>
             <button className="nav-row" disabled={conversation.locked || conversation.archived} onClick={() => {setMenu(false);setGoalOpen(true)}}>持续目标</button>
           </>}
         </div>}
@@ -1315,7 +1435,7 @@ function Chat({ conversation, refresh, goHome, openConversation, catalog, choice
     <div className="chat-center">
       {conversation.clara && <button type="button" className="clara-identity" onClick={()=>setCustomize(true)} aria-label="定制 Clara">
         <ClaraAvatar size="large" path={conversation.avatarPath} color={conversation.color} name={conversation.title} />
-        <span className="clara-caption"><h1 title={conversation.title}>{conversation.title}</h1><span className="clara-status" role="status" aria-live="polite" data-active={!!running && online && !conversation.paused}>{residentStatus}</span></span>
+        <span className="clara-caption"><h1 title={conversation.title}>{conversation.title}</h1><span className="clara-status" role="status" aria-live="polite" data-active={(!!running || forceQueue) && online && !conversation.paused}>{residentStatus}</span></span>
       </button>}
       <div className="timeline-region">
         <div className="timeline" ref={scroll} onScroll={onScroll}>
@@ -1340,7 +1460,8 @@ function Chat({ conversation, refresh, goHome, openConversation, catalog, choice
         {conversation.archived && !conversation.locked && <p className="subtle centered">这段聊天已归档。</p>}
         {!conversation.archived && <Composer suspended={conversation.locked} compact={conversation.clara || conversation.temporary} onSend={send} conversationId={conversation.id} queue={queue} setQueue={setQueue} catalog={catalog} choice={choice} changeModel={changeModel} refreshCatalog={refreshCatalog} report={report} busy={savingModel} placeholder="发送消息" reply={reply} clearReply={() => setReply(undefined)} focusRequest={focusRequest} project={project}
           planPrompt={proposal && <PlanPrompt busy={approving||savingModel} approve={() => void approvePlan(proposal)} revise={() => dismissProposal(proposal, true)} dismiss={() => dismissProposal(proposal)} />}
-          onFile={attach} stop={running ? () => (conversation.clara ? api.stopClaraRun : api.stopTurn)({id:conversation.id,turnId:running.id}) : undefined} />}
+          onFile={attach} forceQueue={forceQueue} stop={forceQueue || running ? stopChat : undefined}
+          stopLabel={manualContextAction ? manualContextAction === 'fold' ? '停止折叠' : '停止压缩' : undefined} />}
       </div>
     </div>
     {panel && <aside ref={panelRef} id="clara-details" className="clara-panel" aria-label="Clara 资料">
@@ -1438,7 +1559,7 @@ function Message({ ownerId, message, draft, reveals, live, quote, onReply, repor
     <div className="message-content">
     {(!userFiles || quote || message.text) && <div className="bubble">
       {quote && <blockquote>{(quote.proposal?.markdown ?? quote.text).slice(0,140)}</blockquote>}
-      {manager && <div className="message-label">来自主 Agent · {message.source?.name || 'Clara'}</div>}
+      {manager && <div className="message-label">来自 {message.source?.name || 'Clara'}</div>}
       {attachment ? <Attachment value={attachment} report={report} /> :
         mine ? <span>{message.text}</span> :
         ordinary && message.proposal ? <Suspense fallback={<div className="proposal-card"><div className="proposal-preview" /></div>}>

@@ -53,12 +53,16 @@ type Service struct {
 	activeAccounts       map[string]string
 	waiting              map[string]bool
 	workers              sync.WaitGroup
+	contextCancels       map[string]context.CancelFunc
+	contextWorkers       sync.WaitGroup
+	contextClosing       bool
 }
 
 func New(database *db.Store, blobs *blob.Store, devices *device.Service, language model.LanguageModel, limit int, logger *slog.Logger) *Service {
 	s := &Service{DB: database.For(db.Conversations), Blobs: blobs, Devices: devices, Model: language, MaxTurns: limit, Log: logger,
 		wake: make(chan struct{}, 1), active: make(map[string]context.CancelFunc), activeAccounts: make(map[string]string), waiting: make(map[string]bool), runningConversations: make(map[string]bool)}
 	s.Clara = &ResidentRuntime{service: s, wake: make(chan struct{}, 1)}
+	s.contextCancels = make(map[string]context.CancelFunc)
 	return s
 }
 
@@ -211,7 +215,7 @@ func flag(value bool) int64 {
 }
 
 func ensureIdle(ctx context.Context, tx *sql.Tx, conversation string) error {
-	exists, err := query.New(tx).AgentHasActiveRun(ctx, conversation)
+	exists, err := query.New(tx).AgentHasActiveWork(ctx, conversation)
 	if err == nil && exists != 0 {
 		return ErrBusy
 	}
@@ -336,6 +340,14 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 		if value.Locked != 0 {
 			return ErrLocked
 		}
+		_, operationErr := query.New(tx).ActiveManualContextOperation(ctx, conversation)
+		deferredChannel := operationErr == nil && binding != "" && value.Kind == "clara"
+		if operationErr == nil && !deferredChannel {
+			return ErrBusy
+		}
+		if operationErr != nil && !errors.Is(operationErr, sql.ErrNoRows) {
+			return operationErr
+		}
 		if approve {
 			if err := approveLatestPlan(ctx, tx, value, reply); err != nil {
 				return err
@@ -379,8 +391,10 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 			}
 			value.ReasoningEffort = selection.Effort
 		}
-		turn, err = query.New(tx).AgentActiveRun(ctx, conversation)
-		if errors.Is(err, sql.ErrNoRows) {
+		if !deferredChannel {
+			turn, err = query.New(tx).AgentActiveRun(ctx, conversation)
+		}
+		if !deferredChannel && errors.Is(err, sql.ErrNoRows) {
 			if s.QuotaConcurrentTurns > 0 {
 				active, err := query.New(tx).AgentActiveRunCount(ctx, account)
 				if err != nil {
@@ -429,14 +443,22 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 				return ErrInvalid
 			}
 		}
+		createdAt := now()
 		if err := query.New(tx).InsertAgentIncomingMessage(ctx, query.InsertAgentIncomingMessageParams{
 			ID: messageID, ConversationID: conversation, TurnID: turn,
 			Role: role, Body: text, ReplyTo: reply,
-			Attachments: string(attachments), CreatedAt: now(),
+			Attachments: string(attachments), CreatedAt: createdAt,
 		}); err != nil {
 			return err
 		}
-		if err := query.New(tx).InsertAgentRunInput(ctx, query.InsertAgentRunInputParams{TurnID: turn, MessageID: messageID}); err != nil {
+		if deferredChannel {
+			err = query.New(tx).InsertDeferredResidentChannelInput(ctx, query.InsertDeferredResidentChannelInputParams{
+				MessageID: messageID, ConversationID: conversation, CreatedAt: createdAt,
+			})
+		} else {
+			err = query.New(tx).InsertAgentRunInput(ctx, query.InsertAgentRunInputParams{TurnID: turn, MessageID: messageID})
+		}
+		if err != nil {
 			return err
 		}
 		if role == "goal" {
@@ -559,6 +581,7 @@ func (s *Service) Emit(ctx context.Context, conversation, turn, kind, body strin
 }
 
 func (s *Service) Run(ctx context.Context) {
+	defer s.closeContextWork()
 	done := make(chan struct{})
 	go func() { defer close(done); s.Clara.Run(ctx) }()
 	defer func() { <-done }()

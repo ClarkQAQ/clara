@@ -55,7 +55,8 @@ func RebaseProjectContext(ctx context.Context, tx *sql.Tx, conversation string, 
 	}
 	history := make([]model.Message, 0, len(rows)-first)
 	for _, row := range rows[first:] {
-		message, err := visibleHistoryMessage(row.Role, row.Body, row.Attachments, root)
+		header := messageHeader{id: row.ID, event: row.Role, channel: row.ChannelID, createdAt: row.CreatedAt}
+		message, err := visibleHistoryMessage(header, row.Body, row.Attachments, root)
 		if err != nil {
 			return err
 		}
@@ -96,15 +97,12 @@ func RebaseProjectContext(ctx context.Context, tx *sql.Tx, conversation string, 
 	return nil
 }
 
-func visibleHistoryMessage(role, body, attachments, root string) (model.Message, error) {
-	if role == "assistant" {
+func visibleHistoryMessage(header messageHeader, body, attachments, root string) (model.Message, error) {
+	if header.event == "assistant" {
 		return model.Message{Role: model.MessageRoleAssistant, Content: []model.MessagePart{model.TextPart{Text: body}}}, nil
 	}
-	if role == "clara" {
-		body = "Message from the account's Clara supervisor:\n" + body
-	}
 	text, err := withAttachments(body, attachments, root)
-	return model.NewUserMessage(text), err
+	return model.NewUserMessage(header.forConversation().prepend(text)), err
 }
 
 func visibleAttachments(files []MessageAttachment, root string) []MessageAttachment {

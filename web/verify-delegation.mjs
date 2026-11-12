@@ -76,9 +76,9 @@ try {
         })
         await page.goto(base)
         const button = label => page.getByRole('button', {name: label, exact: true})
-        const openParent = async () => {
+        const openParent = async (title = 'Clara') => {
           if (mobile) await button('展开导航').click()
-          await page.locator('.nav-shortcuts').getByRole('button', {name: 'Clara', exact: true}).click()
+          await page.locator('.nav-shortcuts').getByRole('button', {name: title, exact: true}).press('Enter')
         }
         const assertNoCallbackRows = async () => {
           const body = page.locator('.clara-chat .timeline-body')
@@ -99,9 +99,15 @@ try {
         await assertNoCallbackRows()
 
         const target = event.conversationId
+        const waitForTargetIdle = () => until(async () => {
+          const {turns} = await rpc('GetTimeline', {id: target}, token)
+          return !turns?.some(turn => ['queued', 'running'].includes(turn.state))
+        })
         const timeline = await rpc('GetTimeline', {id: target}, token)
         assert(timeline.messages.some(message => message.role === 'clara' && message.source.agentId === parent.id))
         assert(timeline.process.some(event => event.kind === 'question.answered'))
+        const customTitle = '星野'
+        await rpc('SetConversationPresentation', {id: parent.id, title: customTitle}, token)
         await page.reload()
         await completed.waitFor()
         await assertNoCallbackRows()
@@ -109,7 +115,7 @@ try {
         if (mobile) await button('展开导航').click()
         await page.locator('.recent-row').getByRole('button', {name: event.title, exact: true}).click()
         await page.locator('.manager-message .message-label').waitFor()
-        assert.equal(await page.locator('.manager-message .message-label').innerText(), '来自主 Agent · Clara')
+        assert.equal(await page.locator('.manager-message .message-label').innerText(), '来自 Clara')
         await rpc('SendMessage', {id: target, text: '用户消息', requestId: 'human', role: 'clara', source: {agentId: parent.id}}, token)
         await until(async () => (await rpc('GetTimeline', {id: target}, token)).messages?.some(message => message.role === 'user' && message.text === '用户消息'))
         const human = page.locator('.message.mine').filter({hasText: '用户消息'}).first()
@@ -117,10 +123,15 @@ try {
         const managerColor = await page.locator('.manager-message .bubble').first().evaluate(node => getComputedStyle(node).backgroundColor)
         const humanColor = await human.locator('.bubble').evaluate(node => getComputedStyle(node).backgroundColor)
         assert.notEqual(managerColor, humanColor)
+        await waitForTargetIdle()
+        const customMessage = '改名后发出的委派消息'
+        await rpc('SendClaraMessage', {id: parent.id, text: 'MANAGER_TOOL_TEST ' + JSON.stringify({action: 'send', id: target, text: customMessage}), requestId: 'renamed-dispatch'}, token)
+        const customLabel = page.locator('.manager-message').filter({hasText: customMessage}).locator('.message-label')
+        assert.equal(await customLabel.innerText(), `来自 ${customTitle}`)
         await page.locator('.manager-message').first().scrollIntoViewIfNeeded()
         await page.screenshot({path: join(results, `${name}-messages.png`)})
 
-        await until(async () => !(await rpc('GetTimeline', {id: target}, token)).turns?.some(turn => ['queued', 'running'].includes(turn.state)))
+        await waitForTargetIdle()
         const waiting = await rpc('SendMessage', {id: target, text: 'PLAN_TEST ASK queue', requestId: 'waiting'}, token)
         await until(async () => (await rpc('GetTimeline', {id: target}, token)).process?.some(event => event.turnId === waiting.turnId && event.kind === 'question'))
         await rpc('SendClaraMessage', {id: parent.id, text: 'MANAGER_TOOL_TEST ' + JSON.stringify({action: 'send', id: target, text: '主 Agent 排队消息'}), requestId: 'queued-dispatch'}, token)
@@ -134,8 +145,8 @@ try {
         await queued.getByRole('button', {name: '删除排队消息'}).click()
         await until(async () => (await rpc('GetClaraTimeline', {id: parent.id}, token)).messages?.some(message => message.callback?.status === 'canceled'))
         await rpc('StopTurn', {id: target, turnId: waiting.turnId}, token)
-        await openParent()
-        await page.getByText(`委派结果：${event.title} · canceled`, {exact: true}).waitFor()
+        await openParent(customTitle)
+        await page.locator('.clara-chat').getByText(`委派结果：${event.title} · canceled`, {exact: true}).waitFor()
         await assertNoCallbackRows()
         await rpc('DeleteConversation', {id: target}, token)
         const history = await rpc('GetClaraTimeline', {id: parent.id}, token)

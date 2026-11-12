@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url'
 import { chromium, firefox } from 'playwright'
 import { verifySessionErrors } from './verify-session-errors.mjs'
 import { verifyTemporaryChat } from './verify-temporary-chat.mjs'
+import { verifyContextOperations } from './verify-context-operations.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const dir = await mkdtemp(join(tmpdir(), 'clara-e2e-'))
@@ -636,6 +637,11 @@ try {
       ]) {
         const name = engine + '-' + size
         const mobile = size === 'mobile'
+        if (!process.env.CLARA_TEST_SESSION_ONLY) {
+          await verifyContextOperations(browser, {base, name, mobile, viewport, results, rpc})
+          console.log(name+': context operations passed')
+        }
+        if (process.env.CLARA_TEST_CONTEXT_ONLY) continue
         await verifySessionErrors(browser,base,viewport,mobile,admin,join(results,name+'-session-error.png'))
         console.log(name+': session errors passed')
         if (process.env.CLARA_TEST_SESSION_ONLY) continue

@@ -251,6 +251,10 @@ func (s *Server) StopTurn(ctx context.Context, req *connect.Request[v1.StopTurnR
 	if err != nil {
 		return nil, err
 	}
+	if req.Msg.ContextOperationId != "" {
+		err := s.Agents.StopContextOperation(ctx, account.ID, req.Msg.Id, req.Msg.ContextOperationId)
+		return response(&v1.StopTurnResponse{}, s.rpcError(ctx, err))
+	}
 	return response(&v1.StopTurnResponse{}, s.rpcError(ctx, s.Agents.Stop(ctx, account.ID, req.Msg.Id, false, req.Msg.TurnId)))
 }
 
@@ -312,6 +316,25 @@ func (s *Server) GetTimeline(ctx context.Context, req *connect.Request[v1.GetTim
 		var includeActive int64
 		if req.Msg.Before == 0 {
 			includeActive = 1
+		}
+		operations := query.TimelineContextOperationsParams{ConversationID: id, FirstMessage: 1, IncludeActive: includeActive}
+		if len(rows) > 0 {
+			operations.FirstMessage = rows[0].Sequence
+			operations.LastMessage = rows[len(rows)-1].Sequence
+		}
+		if !msg.HasOlder && req.Msg.After == 0 {
+			operations.IncludeBeginning = 1
+		}
+		contextOperations, err := q.TimelineContextOperations(ctx, operations)
+		if err != nil {
+			return err
+		}
+		for _, operation := range contextOperations {
+			msg.ContextOperations = append(msg.ContextOperations, &v1.ContextOperation{
+				Id: operation.ID, Sequence: operation.Sequence, Action: operation.Action, State: operation.State,
+				TurnId: operation.TurnID, AfterMessageSequence: operation.AfterMessageSequence,
+				StartedAt: operation.StartedAt, FinishedAt: operation.FinishedAt,
+			})
 		}
 		turns, err := q.TimelineRuns(ctx, query.TimelineRunsParams{ConversationID: id, MessageTurns: string(ids), IncludeActive: includeActive})
 		if err != nil {

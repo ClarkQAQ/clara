@@ -174,6 +174,18 @@ message GetTimelineResponse {
   bool has_older = 5;
   bool plan_mode = 6;
   MessageQueue queue = 7;
+  repeated ContextOperation context_operations = 8;
+}
+
+message ContextOperation {
+  string id = 1;
+  int64 sequence = 2;
+  string action = 3;
+  string state = 4;
+  string turn_id = 5;
+  int64 after_message_sequence = 6;
+  int64 started_at = 7;
+  int64 finished_at = 8;
 }
 
 message ModelSelection {
@@ -216,7 +228,7 @@ message GetMessageQueueResponse { MessageQueue queue = 1; }
 message UpdateMessageQueueRequest { string id = 1; string message_id = 2; string action = 3; int64 version = 4; string request_id = 5; }
 message UpdateMessageQueueResponse { MessageQueue queue = 1; QueuedMessage withdrawn = 2; }
 
-message StopTurnRequest { string id = 1; string turn_id = 2; }
+message StopTurnRequest { string id = 1; string turn_id = 2; string context_operation_id = 3; }
 
 message StopTurnResponse {}
 

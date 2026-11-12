@@ -112,7 +112,7 @@ func isClaraAvatarPreset(name string) bool {
 
 func (s *Service) ControlClara(ctx context.Context, account, conversation, action string) (query.Conversation, error) {
 	var out query.Conversation
-	var cancelTurn string
+	var cancelTurn, cancelOperation string
 	err := s.DB.Transaction(ctx, func(tx *sql.Tx) error {
 		q := query.New(tx)
 		value, err := q.Conversation(ctx, query.ConversationParams{AccountID: account, ID: conversation})
@@ -125,6 +125,14 @@ func (s *Service) ControlClara(ctx context.Context, account, conversation, actio
 		switch action {
 		case "pause":
 			if err := q.PauseAgentConversation(ctx, conversation); err != nil {
+				return err
+			}
+			cancelOperation, err = q.ActiveManualContextOperation(ctx, conversation)
+			if err == nil {
+				if err := pauseAfterContextOperation(ctx, tx, conversation, cancelOperation, "stopped"); err != nil {
+					return err
+				}
+			} else if !errors.Is(err, sql.ErrNoRows) {
 				return err
 			}
 			run, err := q.AgentRunningCheckpoint(ctx, conversation)
@@ -197,6 +205,9 @@ func (s *Service) ControlClara(ctx context.Context, account, conversation, actio
 			cancel()
 		}
 		s.mu.Unlock()
+	}
+	if cancelOperation != "" {
+		s.cancelContextWork(cancelOperation)
 	}
 	s.signal()
 	return out, nil

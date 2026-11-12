@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"clara-cloud/internal/db/query"
-	"clara-cloud/internal/relay"
 	"clara-code/pkg/model"
 	"clara-code/pkg/tool"
 	"clara-code/pkg/util/id"
@@ -107,6 +106,7 @@ func (s *Service) Branch(ctx context.Context, account, conversation, title, mess
 		if len([]rune(title)) > 120 {
 			return ErrInvalid
 		}
+		key := id.New("chat")
 		var through int64
 		var history historySource
 		if messageID == "" {
@@ -116,7 +116,7 @@ func (s *Service) Branch(ctx context.Context, account, conversation, title, mess
 			if err != nil {
 				return err
 			}
-			history.history, through, err = branchHistory(ctx, tx, conversation, messageID, workspaceRoot(project))
+			history.history, through, err = branchHistory(ctx, tx, conversation, messageID, key, workspaceRoot(project))
 			if err != nil {
 				return err
 			}
@@ -128,7 +128,6 @@ func (s *Service) Branch(ctx context.Context, account, conversation, title, mess
 		if err != nil {
 			return err
 		}
-		key := id.New("chat")
 		err = query.New(tx).InsertAgentBranch(ctx, query.InsertAgentBranchParams{
 			ID: key, AccountID: account, Title: title, Kind: "ordinary", UpdatedAt: now(), Seed: raw, GroupID: source.GroupID,
 		})
@@ -145,7 +144,7 @@ func (s *Service) Branch(ctx context.Context, account, conversation, title, mess
 	return out, err
 }
 
-func branchHistory(ctx context.Context, tx *sql.Tx, conversation, messageID, root string) ([]model.Message, int64, error) {
+func branchHistory(ctx context.Context, tx *sql.Tx, conversation, messageID, branchID, root string) ([]model.Message, int64, error) {
 	var through int64
 	var raw []byte
 	branchPoint, err := query.New(tx).AgentBranchCheckpoint(ctx, query.AgentBranchCheckpointParams{ConversationID: conversation, MessageID: messageID})
@@ -173,55 +172,12 @@ func branchHistory(ctx context.Context, tx *sql.Tx, conversation, messageID, roo
 	}
 	var history []model.Message
 	for _, row := range rows {
-		message, err := visibleHistoryMessage(row.Role, row.Body, row.Attachments, root)
+		header := messageHeader{id: branchID + ":" + row.ID, event: row.Role, channel: row.ChannelID, createdAt: row.CreatedAt}
+		message, err := visibleHistoryMessage(header, row.Body, row.Attachments, root)
 		if err != nil {
 			return nil, 0, err
 		}
 		history = append(history, message)
 	}
 	return history, through, nil
-}
-
-func (s *Service) Compress(ctx context.Context, account, conversation string) error {
-	selected, err := mutableConversation(ctx, s.DB.Q, account, conversation)
-	if err != nil {
-		return err
-	}
-	if selected.Temporary != 0 {
-		ctx = relay.WithoutRequestBodyLogging(ctx)
-	}
-	language, modelErr := s.languageModel(ctx, account, selected.ModelAlias, selected.ReasoningEffort)
-	if modelErr != nil || language == nil {
-		return ErrInvalid
-	}
-	var source historySource
-	err = s.DB.Transaction(ctx, func(tx *sql.Tx) error {
-		if _, err := mutableConversation(ctx, query.New(tx), account, conversation); err != nil {
-			return err
-		}
-		if err := ensureIdle(ctx, tx, conversation); err != nil {
-			return err
-		}
-		var err error
-		source, err = readHistory(ctx, tx, conversation)
-		return err
-	})
-	if err != nil {
-		return err
-	}
-	compactor := modelCompactor(language)
-	compactor.Force = true
-	history, err := compactor.Fit(ctx, language, "", source.history, nil)
-	if err != nil || len(history) == 0 {
-		return ErrInvalid
-	}
-	return s.DB.Transaction(ctx, func(tx *sql.Tx) error {
-		if _, err := mutableConversation(ctx, query.New(tx), account, conversation); err != nil {
-			return err
-		}
-		if err := ensureIdle(ctx, tx, conversation); err != nil {
-			return err
-		}
-		return replaceAgentHistory(ctx, tx, conversation, source.version, history)
-	})
 }

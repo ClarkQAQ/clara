@@ -21,11 +21,13 @@ sql:
       - internal/db/conversations_v12.sql
       - internal/db/conversations_v13.sql
       - internal/db/conversations_v14.sql
+      - internal/db/conversations_v15.sql
       - internal/db/files.sql
       - internal/db/devices.sql
     queries:
       - internal/db/queries.sql
       - internal/db/context_queries.sql
+      - internal/db/context_operation_queries.sql
       - internal/db/message_queries.sql
       - internal/db/agent_queries.sql
       - internal/db/channel_queries.sql

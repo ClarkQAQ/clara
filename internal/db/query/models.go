@@ -104,6 +104,18 @@ type ChannelOutbox struct {
 	Progress   int64
 }
 
+type ContextOperation struct {
+	Sequence             int64
+	ID                   string
+	ConversationID       string
+	TurnID               string
+	Action               string
+	State                string
+	AfterMessageSequence int64
+	StartedAt            int64
+	FinishedAt           int64
+}
+
 type Conversation struct {
 	ID              string
 	AccountID       string

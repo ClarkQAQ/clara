@@ -3,7 +3,7 @@ import { usePreferences } from './preferences'
 
 const followDuration = 220
 
-export function useChatScroll(clara: boolean, revision: unknown[]) {
+export function useChatScroll(clara: boolean, contextOperationRunning: boolean, revision: unknown[]) {
   const {reducedMotion} = usePreferences()
   const scroll = useRef<HTMLDivElement>(null)
   const pinned = useRef(true)
@@ -41,7 +41,7 @@ export function useChatScroll(clara: boolean, revision: unknown[]) {
       const top = parseFloat(style.getPropertyValue('--timeline-top-overlap')) || 0
       const bottom = parseFloat(style.getPropertyValue('--timeline-bottom-overlap')) || 0
       const height = Math.max(0, node.clientHeight - top - bottom)
-      const tail = Math.max(64, Math.min(height * 0.22, 180))
+      const tail = contextOperationRunning ? 48 : Math.max(64, Math.min(height * 0.22, 180))
       const bodyHeight = body.getBoundingClientRect().height
       const lead = Math.max(24, height - tail - bodyHeight)
       const animatePadding = !initial && pinned.current && !reducedMotion && !anchor
@@ -93,7 +93,7 @@ export function useChatScroll(clara: boolean, revision: unknown[]) {
       if (progress < 1) state.frame = requestAnimationFrame(tick)
     }
     if (!state.frame) state.frame = requestAnimationFrame(tick)
-  }, [cancelFollow, clara, reducedMotion, stopFollowing])
+  }, [cancelFollow, clara, contextOperationRunning, reducedMotion, stopFollowing])
 
   const followReveal = useCallback(() => {
     if (layoutFrame.current) return

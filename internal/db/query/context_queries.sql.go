@@ -75,8 +75,8 @@ func (q *Queries) ClearProjectTurnCheckpoints(ctx context.Context, conversationI
 }
 
 const projectContextMessages = `-- name: ProjectContextMessages :many
-SELECT role, body, attachments FROM (
-  SELECT m.sequence, m.role, m.attachments,
+SELECT id, role, channel_id, created_at, body, attachments FROM (
+  SELECT m.sequence, m.id, m.role, m.channel_id, m.created_at, m.attachments,
     CAST(CASE WHEN CAST(?1 AS INTEGER) <> 0 AND p.skills <> '[]' THEN p.draft ELSE m.body END AS TEXT) AS body
   FROM messages m LEFT JOIN submissions p ON p.id = m.id
   WHERE m.conversation_id = ?2 AND m.role IN ('user', 'assistant', 'clara', 'channel')
@@ -91,7 +91,10 @@ type ProjectContextMessagesParams struct {
 }
 
 type ProjectContextMessagesRow struct {
+	ID          string
 	Role        string
+	ChannelID   string
+	CreatedAt   int64
 	Body        string
 	Attachments string
 }
@@ -105,7 +108,14 @@ func (q *Queries) ProjectContextMessages(ctx context.Context, arg ProjectContext
 	var items []ProjectContextMessagesRow
 	for rows.Next() {
 		var i ProjectContextMessagesRow
-		if err := rows.Scan(&i.Role, &i.Body, &i.Attachments); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.Role,
+			&i.ChannelID,
+			&i.CreatedAt,
+			&i.Body,
+			&i.Attachments,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

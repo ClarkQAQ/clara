@@ -217,7 +217,7 @@ func (s *Server) changeSidebar(ctx context.Context, account string, version int6
 	return result, s.preferenceError(ctx, err)
 }
 func projectIdle(ctx context.Context, q *query.Queries, account, project string) error {
-	active, err := q.SidebarGroupHasActiveRun(ctx, query.SidebarGroupHasActiveRunParams{AccountID: account, GroupID: project})
+	active, err := q.SidebarGroupHasActiveWork(ctx, query.SidebarGroupHasActiveWorkParams{AccountID: account, GroupID: project})
 	if err == nil && active != 0 {
 		return agent.ErrBusy
 	}
@@ -323,7 +323,7 @@ func (s *Server) MoveSidebarConversation(ctx context.Context, req *connect.Reque
 			return agent.ErrLocked
 		}
 		if item.GroupID != req.Msg.GroupId {
-			active, err := q.AgentHasActiveRun(ctx, item.ID)
+			active, err := q.AgentHasActiveWork(ctx, item.ID)
 			if err != nil {
 				return err
 			}

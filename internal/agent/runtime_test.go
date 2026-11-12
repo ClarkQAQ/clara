@@ -812,11 +812,25 @@ func TestPendingContextRewriteSurvivesCrashBeforeNextStep(t *testing.T) {
 	if _, err := s.receive(ctx, j, state); err != nil {
 		t.Fatal(err)
 	}
-	editor := &contextEditor{persist: func(rewrite *contextRewrite) error { state.Rewrite = rewrite; return s.save(ctx, j, state) }}
+	editor := &contextEditor{
+		persist: func(rewrite *contextRewrite) error { state.Rewrite = rewrite; return s.save(ctx, j, state) },
+		start: func(ctx context.Context, action string) (string, error) {
+			return s.startRunContextOperation(ctx, j, action)
+		},
+		fail: func(string) error { return errors.New("unexpected failure to stage the fold") },
+	}
 	editor.observe(state.History)
 	result, err := editor.tools(Demo{})[1].Run(ctx, model.ToolCall{ID: "fold", Input: "{}"})
 	if err != nil || result.IsError {
 		t.Fatalf("fold: %+v %v", result, err)
+	}
+	if state.Rewrite == nil || state.Rewrite.Operation == "" {
+		t.Fatal("fold activity was not staged with the replacement")
+	}
+	foldOperation := state.Rewrite.Operation
+	orphanedOperation, err := s.startRunContextOperation(ctx, j, "compress")
+	if err != nil {
+		t.Fatal(err)
 	}
 	state.History = append(state.History,
 		model.Message{Role: model.MessageRoleAssistant, Content: []model.MessagePart{model.ToolCallPart{ToolCallID: "fold", ToolName: "fold_context", Input: "{}"}}},
@@ -832,6 +846,12 @@ func TestPendingContextRewriteSurvivesCrashBeforeNextStep(t *testing.T) {
 	}
 	if !language.seen {
 		t.Fatal("recovered run did not invoke model")
+	}
+	for operation, want := range map[string]string{foldOperation: "completed", orphanedOperation: "interrupted"} {
+		var state string
+		if err := s.DB.QueryRowContext(ctx, "SELECT state FROM context_operations WHERE id=?", operation).Scan(&state); err != nil || state != want {
+			t.Fatalf("operation %s state = %q, want %q: %v", operation, state, want, err)
+		}
 	}
 }
 

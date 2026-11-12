@@ -47,7 +47,7 @@ func (s *Service) DiscardTemporaryConversation(ctx context.Context, account, id 
 	if id == "" {
 		return ErrInvalid
 	}
-	var turn string
+	var turn, operation string
 	err := s.DB.Transaction(ctx, func(tx *sql.Tx) error {
 		q := query.New(tx)
 		value, err := q.Conversation(ctx, query.ConversationParams{AccountID: account, ID: id})
@@ -61,10 +61,17 @@ func (s *Service) DiscardTemporaryConversation(ctx context.Context, account, id 
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return err
 		}
+		operation, err = q.ActiveManualContextOperation(ctx, id)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
 		return q.DeleteAgentConversation(ctx, id)
 	})
 	if err == nil && turn != "" {
 		s.cancelTemporaryTurns([]string{turn})
+	}
+	if err == nil && operation != "" {
+		s.cancelContextWork(operation)
 	}
 	return err
 }

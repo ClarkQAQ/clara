@@ -1,11 +1,11 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { ArrowRight, BookOpen, Brain, ChevronRight, Clock, Copy, GitBranch, Globe, HelpCircle, MoreHorizontal, Pencil, Reply, Search, Terminal, ThumbsDown, Volume2, Wrench, X } from 'lucide-react'
+import { ArrowRight, BookOpen, Brain, ChevronRight, Clock, Copy, GitBranch, Globe, HelpCircle, ListEnd, MoreHorizontal, Pencil, Reply, Search, Terminal, ThumbsDown, Volume2, Wrench, X } from 'lucide-react'
 import { api } from './api'
 import { TooltipButton } from './tooltip'
 import { useReplyPlayback, type ReplyReveal } from './reply-playback'
 import { usePreferences } from './preferences'
 import { ToolOutput } from './diff-code'
-import { TurnMode, type ChatMessage, type Event, type GetToolCallDetailsResponse, type Turn } from './rpc/clara/v1/conversations_pb'
+import { TurnMode, type ChatMessage, type ContextOperation, type Event, type GetToolCallDetailsResponse, type Turn } from './rpc/clara/v1/conversations_pb'
 
 type Report = (error: unknown) => void
 
@@ -145,30 +145,51 @@ function elapsedTime(milliseconds: number) {
   return [hours ? `${hours} 小时` : '', minutes ? `${minutes} 分钟` : '', `${seconds % 60} 秒`].filter(Boolean).join(' ')
 }
 
-function TurnTime({ turn, expanded, toggle }: {turn: Turn; expanded?: boolean; toggle?: () => void}) {
+function useElapsedTime(startedAt: bigint, finishedAt: bigint, running: boolean) {
   const [now, setNow] = useState(Date.now)
-  const ticking = turn.state === 'running' && !!turn.startedAt
+  const ticking = running && !!startedAt
   useEffect(() => {
     if (!ticking) return
     setNow(Date.now())
     const timer = window.setInterval(() => setNow(Date.now()), 1000)
     return () => window.clearInterval(timer)
   }, [ticking])
-  const duration = turn.startedAt && (turn.finishedAt || ticking)
-    ? '用时 ' + elapsedTime(Number(turn.finishedAt || now) - Number(turn.startedAt))
+  return startedAt && (finishedAt || ticking)
+    ? elapsedTime(Number(finishedAt || now) - Number(startedAt))
     : ''
+}
+
+function TurnTime({ turn, expanded, toggle }: {turn: Turn; expanded?: boolean; toggle?: () => void}) {
+  const elapsed = useElapsedTime(turn.startedAt, turn.finishedAt, turn.state === 'running')
+  const duration = elapsed && '用时 ' + elapsed
   const status = turn.state === 'queued' ? '已加入队列'
     : turn.state === 'running' ? '正在处理'
     : turn.state === 'stopped' ? '已停止'
     : turn.state === 'failed' ? '执行失败'
     : turn.state === 'interrupted' ? '执行中断' : ''
-  const label = duration ? (status && !ticking ? duration + ' · ' + status : duration) : status
+  const label = duration ? (status && turn.state !== 'running' ? duration + ' · ' + status : duration) : status
   if (!label && !toggle) return null
   return <div className="turn-time">
     {toggle ? <button type="button" onClick={toggle} aria-expanded={expanded}>
       {label || '执行详情'}<ChevronRight className="disclosure-chevron" />
     </button> : <span>{label}</span>}
   </div>
+}
+
+export function ContextOperationStatus({operation}: {operation: Pick<ContextOperation, 'action' | 'state' | 'startedAt' | 'finishedAt'>}) {
+  const running = operation.state === 'running'
+  const folding = operation.action === 'fold'
+  const action = folding ? '折叠' : '压缩'
+  const elapsed = useElapsedTime(operation.startedAt, operation.finishedAt, running)
+  const status = running ? '正在' + action + '上下文' + (folding ? '' : ' · 可能需要几分钟')
+    : operation.state === 'completed' ? '上下文已' + action
+    : operation.state === 'stopped' ? '已停止' + action + '上下文'
+    : operation.state === 'interrupted' ? action + '上下文已中断'
+    : action + '上下文失败'
+  return <section className="agent-turn context-operation" data-action={operation.action} data-state={operation.state} aria-label={action + '上下文'}>
+    {running && elapsed && <div className="turn-time">已处理 {elapsed}</div>}
+    <div className="turn-process"><div className="turn-activity" role="status"><ListEnd aria-hidden="true" />{status}</div></div>
+  </section>
 }
 
 function useFoldContent(open: boolean) {
@@ -193,9 +214,9 @@ function FoldContent({open, children}: {open: boolean; children: ReactNode}) {
   </div>
 }
 
-export function TurnProcess({ turn, events, finalText, renderFinal, structured, conversation, notices, report, epoch, animateInitial, onReveal }: {
+export function TurnProcess({ turn, events, finalText, renderFinal, structured, conversation, notices, report, epoch, animateInitial, onReveal, contextOperationRunning }: {
   turn: Turn; events: Event[]; finalText?: string; renderFinal?: (draft?: string, reveals?: ReplyReveal[]) => ReactNode; structured?: boolean
-  conversation: string; notices?: ReactNode; report: Report; epoch: number; animateInitial: boolean; onReveal: () => void
+  conversation: string; notices?: ReactNode; report: Report; epoch: number; animateInitial: boolean; onReveal: () => void; contextOperationRunning?: boolean
 }) {
   const active = isActiveTurn(turn)
   const planning = turn.mode === TurnMode.PLAN
@@ -209,7 +230,7 @@ export function TurnProcess({ turn, events, finalText, renderFinal, structured, 
   const {text: shown, reveals} = useReplyPlayback(target, modelStep, epoch, playbackEnabled, animateInitial, !active)
   const showingFinalDraft = !active && playbackEnabled && shown !== target
   const hasReasoning = items.some(item => item.kind === 'reasoning' && item.step === modelStep)
-  const thinking = turn.state === 'running' && !pending && !hasReasoning && !shown && (waiting || !!liveText)
+  const thinking = turn.state === 'running' && !contextOperationRunning && !pending && !hasReasoning && !shown && (waiting || !!liveText)
   const wasPlaying = useRef(false)
   useLayoutEffect(() => {
     if (active || showingFinalDraft || wasPlaying.current) onReveal()
@@ -217,7 +238,7 @@ export function TurnProcess({ turn, events, finalText, renderFinal, structured, 
   }, [shown, active, showingFinalDraft, onReveal])
   const pendingCard = pending && <QuestionCard key={String(pending.event.sequence)} event={pending.event} conversation={conversation} report={report} />
   return <><section className="agent-turn" aria-label={planning ? '计划过程' : '执行过程'}>
-    {(!planning || active) && <TurnTime turn={turn} expanded={open}
+    {(!planning || active) && (!contextOperationRunning || hasDetails) && <TurnTime turn={turn} expanded={open}
       toggle={!planning && hasDetails ? () => setOverride({active, open: !open}) : undefined} />}
     <FoldContent open={open}><div className="turn-process">
       {items.map(item => {

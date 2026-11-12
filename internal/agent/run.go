@@ -166,6 +166,13 @@ func (s *Service) begin(ctx context.Context, j job) (*checkpoint, error) {
 		}
 
 		if run.State == "running" {
+			var pendingOperation string
+			if state.Rewrite != nil {
+				pendingOperation = state.Rewrite.Operation
+			}
+			if err := finishRunContextOperations(ctx, tx, j.conversation, j.turn, pendingOperation, "interrupted"); err != nil {
+				return err
+			}
 			if err := clearReasoningPreview(ctx, tx, j.turn); err != nil {
 				return err
 			}
@@ -304,6 +311,33 @@ func withAttachments(body, raw, root string) (string, error) {
 	return body, nil
 }
 
+type messageHeader struct {
+	id, event, channel string
+	createdAt          int64
+}
+
+func (header messageHeader) forConversation() messageHeader {
+	switch header.event {
+	case "user":
+		header.channel = "web"
+	case "clara":
+		header.channel = "internal"
+	case "channel":
+	default:
+		header.channel = ""
+	}
+	return header
+}
+
+func (header messageHeader) prepend(body string) string {
+	if header.channel == "" {
+		return body
+	}
+	messageID, _ := json.Marshal(header.id)
+	timestamp := time.UnixMilli(header.createdAt).UTC().Format(time.RFC3339Nano)
+	return fmt.Sprintf("[channel=%s message_id=%s timestamp=%s event=%s]\n%s", header.channel, messageID, timestamp, header.event, body)
+}
+
 func (s *Service) receive(ctx context.Context, j job, state *checkpoint) ([]model.Message, error) {
 	var input []model.Message
 	err := s.DB.Transaction(ctx, func(tx *sql.Tx) error {
@@ -325,9 +359,6 @@ func (s *Service) receive(ctx context.Context, j job, state *checkpoint) ([]mode
 				break
 			}
 			bytes += len(body) + len(rawFiles)
-			if row.Role == "clara" {
-				body = "Message from the account's Clara supervisor:\n" + body
-			}
 			if row.ReplyTo != "" && row.ID == approvalMessageID(j.conversation, row.ReplyTo) {
 				proposal, ok := ParseProposal(row.QuotedBody)
 				if !ok {
@@ -342,10 +373,11 @@ func (s *Service) receive(ctx context.Context, j job, state *checkpoint) ([]mode
 			if err != nil {
 				return err
 			}
-			if row.ChannelID != "" {
-				body = "[channel=" + row.ChannelID + " message_id=" + row.ID + " event=" + row.Role + "]\n" + body
+			header := messageHeader{id: row.ID, event: row.Role, channel: row.ChannelID, createdAt: row.CreatedAt}
+			if j.kind == "ordinary" {
+				header = header.forConversation()
 			}
-			message := model.NewUserMessage(body)
+			message := model.NewUserMessage(header.prepend(body))
 			message.Metadata = &model.MessageMetadata{Kind: "user", TurnID: j.turn}
 			if delivered != 0 {
 				message.Metadata.Kind = "steering"
@@ -439,18 +471,35 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 	details := role == codingRole
 	var currentPrompt requestPrompt
 	var nextWindow json.RawMessage
-	editor := &contextEditor{persist: func(rewrite *contextRewrite) error {
-		previous := state.Rewrite
-		state.Rewrite = rewrite
-		if err := s.save(ctx, j, state); err != nil {
-			state.Rewrite = previous
-			return err
-		}
-		return nil
-	}, compress: func(ctx context.Context, history []model.Message) ([]model.Message, error) {
-		result, err := currentPrompt.prepare(ctx, language, history, state.PromptWindow, true)
-		return result.History, err
+	var automaticOperation string
+	compactionModel := contextCompactionModel{LanguageModel: language, start: func(ctx context.Context) error {
+		var err error
+		automaticOperation, err = s.startRunContextOperation(ctx, j, "compress")
+		return err
 	}}
+	editor := &contextEditor{
+		persist: func(rewrite *contextRewrite) error {
+			next := *state
+			next.Rewrite = rewrite
+			if err := s.save(ctx, j, &next); err != nil {
+				return err
+			}
+			*state = next
+			return nil
+		},
+		compress: func(ctx context.Context, history []model.Message) ([]model.Message, error) {
+			result, err := currentPrompt.prepare(ctx, language, history, state.PromptWindow, true)
+			return result.History, err
+		},
+		start: func(ctx context.Context, action string) (string, error) {
+			return s.startRunContextOperation(ctx, j, action)
+		},
+		fail: func(operation string) error {
+			return s.DB.Transaction(ctx, func(tx *sql.Tx) error {
+				return finishContextOperation(ctx, tx, j.conversation, operation, "failed")
+			})
+		},
+	}
 	if state.Rewrite != nil {
 		editor.replacement = state.Rewrite.History
 		editor.prefix = state.Rewrite.Prefix
@@ -527,6 +576,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 				return ctx, core.PrepareStepResult{}, err
 			}
 			currentPrompt = p
+			p.compactionModel = compactionModel
 			window := state.PromptWindow
 			if rewritten {
 				window = nil
@@ -553,12 +603,29 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			return ctx, result, nil
 		},
 		OnHistory: func(history []model.Message) error {
-			oldRewrite, oldHistory, oldWindow := state.Rewrite, state.History, state.PromptWindow
-			state.Rewrite, state.History, state.PromptWindow = nil, history, nextWindow
-			if err := s.save(ctx, j, state); err != nil {
-				state.Rewrite, state.History, state.PromptWindow = oldRewrite, oldHistory, oldWindow
+			var toolOperation string
+			if state.Rewrite != nil {
+				toolOperation = state.Rewrite.Operation
+			}
+			next := *state
+			next.Rewrite, next.History, next.PromptWindow = nil, history, nextWindow
+			if err := s.DB.Transaction(ctx, func(tx *sql.Tx) error {
+				if err := writeCheckpoint(ctx, tx, j.turn, &next); err != nil {
+					return err
+				}
+				for _, operation := range []string{toolOperation, automaticOperation} {
+					if operation != "" {
+						if err := finishContextOperation(ctx, tx, j.conversation, operation, "completed"); err != nil {
+							return err
+						}
+					}
+				}
+				return nil
+			}); err != nil {
 				return err
 			}
+			*state = next
+			automaticOperation = ""
 			return nil
 		},
 		OnContextState: func(window json.RawMessage) error {
@@ -733,6 +800,13 @@ func (s *Service) finish(ctx context.Context, j job, state *checkpoint, status, 
 
 func finishTurn(ctx context.Context, tx *sql.Tx, j job, state *checkpoint, status, detail string) error {
 	if err := writeCheckpoint(ctx, tx, j.turn, state); err != nil {
+		return err
+	}
+	operationStatus := status
+	if status == "completed" {
+		operationStatus = "interrupted"
+	}
+	if err := finishRunContextOperations(ctx, tx, j.conversation, j.turn, "", operationStatus); err != nil {
 		return err
 	}
 	q := query.New(tx)

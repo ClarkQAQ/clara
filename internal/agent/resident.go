@@ -187,9 +187,15 @@ func (r *ResidentRuntime) Enqueue(ctx context.Context, account, owner, kind, bod
 		if err := s.canSubmit(ctx, tx, account, owner); err != nil {
 			return err
 		}
-		run, err = r.eventRun(ctx, tx, c)
+		rewriting, err := contextOperationRunning(ctx, query.New(tx), owner)
 		if err != nil {
 			return err
+		}
+		if !rewriting {
+			run, err = r.eventRun(ctx, tx, c)
+			if err != nil {
+				return err
+			}
 		}
 		return query.New(tx).InsertAgentResidentEvent(ctx, query.InsertAgentResidentEventParams{
 			ID: eventID, AgentID: owner, RunID: run, Kind: kind, Body: body, CreatedAt: now(),
@@ -241,19 +247,36 @@ func (r *ResidentRuntime) promoteEvents(ctx context.Context) error {
 	}
 	for _, owner := range rows {
 		err := r.service.DB.Transaction(ctx, func(tx *sql.Tx) error {
+			q := query.New(tx)
+			rewriting, err := contextOperationRunning(ctx, q, owner.AgentID)
+			if err != nil || rewriting {
+				return err
+			}
 			if err := r.service.canSubmit(ctx, tx, owner.AccountID, owner.AgentID); err != nil {
 				return err
 			}
-			c, err := query.New(tx).Conversation(ctx, query.ConversationParams{AccountID: owner.AccountID, ID: owner.AgentID})
+			c, err := q.Conversation(ctx, query.ConversationParams{AccountID: owner.AccountID, ID: owner.AgentID})
 			if err != nil {
 				return err
+			}
+			if c.Paused != 0 || c.QueuePaused != 0 {
+				return nil
 			}
 			run, err := r.eventRun(ctx, tx, c)
 			if err != nil {
 				return err
 			}
-			err = query.New(tx).AssignAgentResidentEvents(ctx, query.AssignAgentResidentEventsParams{RunID: run, AgentID: owner.AgentID})
-			return err
+			if err := q.AssignAgentResidentEvents(ctx, query.AssignAgentResidentEventsParams{RunID: run, AgentID: owner.AgentID}); err != nil {
+				return err
+			}
+			if err := q.SetDeferredResidentChannelTurn(ctx, query.SetDeferredResidentChannelTurnParams{RunID: run, ConversationID: owner.AgentID}); err != nil {
+				return err
+			}
+			count, err := q.AssignDeferredResidentChannelInputs(ctx, query.AssignDeferredResidentChannelInputsParams{RunID: run, ConversationID: owner.AgentID})
+			if err != nil || count == 0 {
+				return err
+			}
+			return insertEvent(ctx, tx, owner.AgentID, run, "message", "")
 		})
 		if err != nil && !errors.Is(err, ErrBusy) && !errors.Is(err, ErrConfirmation) && !errors.Is(err, ErrTokenQuota) {
 			return err

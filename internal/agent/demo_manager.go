@@ -51,11 +51,8 @@ func demoManagement(call model.Call) (*model.Response, bool) {
 		}
 		return invoke("demo-manager-reply", "message_send", SendOutput{Channel: "web", Text: text})
 	}
-	_, body, hasHeader := strings.Cut(incoming, "\n")
-	if !hasHeader {
-		body = incoming
-	}
-	if strings.Contains(strings.SplitN(incoming, "\n", 2)[0], "event=delegation]") {
+	body, _, eventKind := splitDemoInput(incoming)
+	if eventKind == "delegation" {
 		var event DelegationEvent
 		if json.Unmarshal([]byte(body), &event) != nil {
 			return nil, false

@@ -72,10 +72,11 @@ VALUES (sqlc.arg(id), sqlc.arg(account_id), sqlc.arg(title), sqlc.arg(collapsed)
 UPDATE sidebar_groups SET title = ?, collapsed = ?, icon = ?, color = ?, instructions = ?, pinned = ?, workspace_access = ?
 WHERE id = ? AND account_id = ?;
 
--- name: SidebarGroupHasActiveRun :one
+-- name: SidebarGroupHasActiveWork :one
 SELECT CAST(EXISTS (
-  SELECT 1 FROM runs r JOIN conversations c ON c.id = r.conversation_id
-  WHERE c.account_id = ? AND c.group_id = ? AND r.state IN ('queued', 'running')
+  SELECT 1 FROM conversations c WHERE c.account_id = ? AND c.group_id = ?
+    AND (EXISTS(SELECT 1 FROM runs r WHERE r.conversation_id=c.id AND r.state IN ('queued','running'))
+      OR EXISTS(SELECT 1 FROM context_operations o WHERE o.conversation_id=c.id AND o.state='running'))
 ) AS INTEGER);
 
 -- name: ResetSidebarGroupWorkingDirectory :exec

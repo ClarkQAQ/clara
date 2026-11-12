@@ -253,7 +253,18 @@ func (s *Service) submit(ctx context.Context, account, conversation string, in S
 		if c.Archived != 0 {
 			return ErrArchived
 		}
+		rewriting, err := contextOperationRunning(ctx, query.New(tx), conversation)
+		if err != nil {
+			return err
+		}
+		mode, queueAction := in.Mode, in.QueueAction
+		if rewriting {
+			mode, queueAction = "queue", ""
+		}
 		if source != nil && source.Approve {
+			if rewriting {
+				return ErrBusy
+			}
 			if err := approveLatestPlan(ctx, tx, c, in.ReplyTo); err != nil {
 				return err
 			}
@@ -287,18 +298,18 @@ func (s *Service) submit(ctx context.Context, account, conversation string, in S
 				return err
 			}
 		}
-		if in.Mode == "steer" && c.QueuePaused != 0 {
+		if mode == "steer" && c.QueuePaused != 0 {
 			pending, err := query.New(tx).AgentQueuedSubmissionCount(ctx, conversation)
 			if err != nil {
 				return err
 			}
-			if pending > 0 && in.QueueAction == "" {
+			if pending > 0 && queueAction == "" {
 				return ErrQueuePaused
 			}
-			if in.QueueAction != "" && c.QueueVersion != in.QueueVersion {
+			if queueAction != "" && c.QueueVersion != in.QueueVersion {
 				return ErrQueueChanged
 			}
-			if in.QueueAction == "clear" {
+			if queueAction == "clear" {
 				if err := cancelDelegations(ctx, tx, conversation, "", "排队消息已清空"); err != nil {
 					return err
 				}
@@ -310,7 +321,7 @@ func (s *Service) submit(ctx context.Context, account, conversation string, in S
 				return err
 			}
 			c.QueuePaused = 0
-		} else if in.QueueAction != "" {
+		} else if queueAction != "" {
 			return ErrQueueChanged
 		}
 		alias, effort := c.ModelAlias, c.ReasoningEffort
@@ -340,7 +351,7 @@ func (s *Service) submit(ctx context.Context, account, conversation string, in S
 			ID: result.MessageID, ConversationID: conversation, Role: role,
 			SourceAgentID: owner, SourceName: name, Body: in.Text,
 			ReplyTo: in.ReplyTo, Attachments: string(attachments), Draft: draft,
-			Skills: string(skills), Mode: in.Mode, Status: "queued",
+			Skills: string(skills), Mode: mode, Status: "queued",
 			Fingerprint: fingerprint, ModelAlias: alias, ReasoningEffort: effort,
 			PlanMode: c.PlanMode, CreatedAt: now(),
 		}); err != nil {
@@ -360,9 +371,9 @@ func (s *Service) submit(ctx context.Context, account, conversation string, in S
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return err
 		}
-		if (in.Mode == "steer" || turn == "") && c.QueuePaused == 0 && c.Paused == 0 {
+		if !rewriting && (mode == "steer" || turn == "") && c.QueuePaused == 0 && c.Paused == 0 {
 			next := result.MessageID
-			if in.Mode == "queue" {
+			if mode == "queue" {
 				nextSubmission, err := query.New(tx).AgentNextSubmission(ctx, conversation)
 				if err != nil {
 					return err
@@ -586,6 +597,15 @@ func (s *Service) ChangeQueue(ctx context.Context, account, conversation, messag
 		}
 		if version != q.Version {
 			return ErrQueueChanged
+		}
+		if action == "steer" || action == "resume" {
+			rewriting, err := contextOperationRunning(ctx, query.New(tx), conversation)
+			if err != nil {
+				return err
+			}
+			if rewriting {
+				return ErrBusy
+			}
 		}
 		switch action {
 		case "resume":

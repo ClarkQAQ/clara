@@ -2,6 +2,7 @@ package agent
 
 import (
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
@@ -150,6 +151,8 @@ func TestProjectBoundaryRebuildsWorkingContext(t *testing.T) {
 		{"INSERT INTO turns(id,conversation_id,state,started_at,checkpoint) VALUES('old-turn',?,'completed',0,?)", []any{chat.ID, `{"History":` + oldContext + `}`}},
 		{"INSERT INTO turns(id,conversation_id,state,started_at,checkpoint) VALUES('unknown-turn',?,'interrupted',0,?)", []any{chat.ID, `{"History":` + oldContext + `}`}},
 		{`INSERT INTO messages(id,conversation_id,turn_id,role,body,attachments,created_at) VALUES('visible-input',?,'old-turn','user','visible-user','[{"path":"/secret.txt","name":"secret.txt"}]',0)`, []any{chat.ID}},
+		{"INSERT INTO messages(id,conversation_id,turn_id,role,body,created_at) VALUES('visible-delegation',?,'old-turn','clara','visible-task',1)", []any{chat.ID}},
+		{"INSERT INTO messages(id,conversation_id,turn_id,role,body,created_at,channel_id,channel_label) VALUES('visible-channel',?,'old-turn','channel','visible-external',2,'telegram-binding','Telegram')", []any{chat.ID}},
 		{"INSERT INTO messages(id,conversation_id,turn_id,role,body,created_at) VALUES('visible-answer',?,'old-turn','assistant','visible-answer',0)", []any{chat.ID}},
 		{"INSERT INTO messages(id,conversation_id,turn_id,role,body,created_at) VALUES('pending-input',?,'old-turn','user','pending-message',0)", []any{chat.ID}},
 		{"INSERT INTO submissions(id,conversation_id,body,draft,mode,status,created_at) VALUES('pending-input',?,'pending-message','pending-message','queue','queued',0)", []any{chat.ID}},
@@ -213,5 +216,24 @@ func TestProjectBoundaryRebuildsWorkingContext(t *testing.T) {
 	}
 	if seed := string(branch.Seed); strings.Contains(seed, "old-tool-result") || strings.Contains(seed, "secret.txt") || !strings.Contains(seed, "visible-answer") {
 		t.Fatalf("historical branch leaked old working data: %s", seed)
+	}
+	countTest(t, s, 1, "SELECT count(*) FROM messages WHERE id=? AND channel_id='telegram-binding' AND channel_label='Telegram'", branch.ID+":visible-channel")
+	for _, rebuilt := range []struct {
+		history []byte
+		prefix  string
+	}{{working.History, ""}, {branch.Seed, branch.ID + ":"}} {
+		var history []model.Message
+		if err := json.Unmarshal(rebuilt.history, &history); err != nil || len(history) != 4 {
+			t.Fatalf("rebuilt history: %s: %v", rebuilt.history, err)
+		}
+		expectedModelInput{
+			channel: "web", id: rebuilt.prefix + "visible-input", event: "user", timestamp: "1970-01-01T00:00:00Z", body: "visible-user",
+		}.check(t, history[0])
+		expectedModelInput{
+			channel: "internal", id: rebuilt.prefix + "visible-delegation", event: "clara", timestamp: "1970-01-01T00:00:00.001Z", body: "visible-task",
+		}.check(t, history[1])
+		expectedModelInput{
+			channel: "telegram-binding", id: rebuilt.prefix + "visible-channel", event: "channel", timestamp: "1970-01-01T00:00:00.002Z", body: "visible-external",
+		}.check(t, history[2])
 	}
 }

@@ -240,7 +240,7 @@ func (q *Queries) AgentBranchCheckpoint(ctx context.Context, arg AgentBranchChec
 }
 
 const agentBranchMessages = `-- name: AgentBranchMessages :many
-SELECT m.role, m.attachments,
+SELECT m.id, m.role, m.channel_id, m.created_at, m.attachments,
   CAST(CASE WHEN CAST(?1 AS INTEGER) <> 0 AND p.skills <> '[]' THEN p.draft ELSE m.body END AS TEXT) AS body
 FROM messages m LEFT JOIN submissions p ON p.id=m.id
 WHERE m.conversation_id=?2 AND m.sequence<=?3 AND m.role<>'attachment'
@@ -254,7 +254,10 @@ type AgentBranchMessagesParams struct {
 }
 
 type AgentBranchMessagesRow struct {
+	ID          string
 	Role        string
+	ChannelID   string
+	CreatedAt   int64
 	Attachments string
 	Body        string
 }
@@ -268,7 +271,14 @@ func (q *Queries) AgentBranchMessages(ctx context.Context, arg AgentBranchMessag
 	var items []AgentBranchMessagesRow
 	for rows.Next() {
 		var i AgentBranchMessagesRow
-		if err := rows.Scan(&i.Role, &i.Attachments, &i.Body); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.Role,
+			&i.ChannelID,
+			&i.CreatedAt,
+			&i.Attachments,
+			&i.Body,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -508,12 +518,13 @@ func (q *Queries) AgentGoal(ctx context.Context, arg AgentGoalParams) (AgentGoal
 	return i, err
 }
 
-const agentHasActiveRun = `-- name: AgentHasActiveRun :one
-SELECT CAST(EXISTS(SELECT 1 FROM runs WHERE conversation_id=? AND state IN ('queued','running')) AS INTEGER) AS found
+const agentHasActiveWork = `-- name: AgentHasActiveWork :one
+SELECT CAST(EXISTS(SELECT 1 FROM runs r WHERE r.conversation_id=?1 AND r.state IN ('queued','running'))
+  OR EXISTS(SELECT 1 FROM context_operations o WHERE o.conversation_id=?1 AND o.state='running') AS INTEGER) AS found
 `
 
-func (q *Queries) AgentHasActiveRun(ctx context.Context, conversationID string) (int64, error) {
-	row := q.db.QueryRowContext(ctx, agentHasActiveRun, conversationID)
+func (q *Queries) AgentHasActiveWork(ctx context.Context, conversationID string) (int64, error) {
+	row := q.db.QueryRowContext(ctx, agentHasActiveWork, conversationID)
 	var found int64
 	err := row.Scan(&found)
 	return found, err
@@ -781,11 +792,11 @@ func (q *Queries) AgentPendingQuestion(ctx context.Context, conversationID strin
 const agentPendingRunInputs = `-- name: AgentPendingRunInputs :many
 SELECT m.id,m.role,
   CAST(CASE WHEN CAST(?1 AS INTEGER) <> 0 AND p.skills <> '[]' THEN p.draft ELSE m.body END AS TEXT) AS body,
-  m.reply_to,CAST(coalesce(r.body,'') AS TEXT) AS quoted_body,m.attachments,CAST('' AS TEXT) AS channel_id,m.sequence FROM turn_inputs i
+  m.reply_to,CAST(coalesce(r.body,'') AS TEXT) AS quoted_body,m.attachments,m.channel_id,m.sequence,m.created_at FROM turn_inputs i
   JOIN messages m ON m.id=i.message_id LEFT JOIN messages r ON r.id=m.reply_to LEFT JOIN submissions p ON p.id=m.id
   WHERE i.turn_id=?2 AND i.delivered=0 AND NOT EXISTS(SELECT 1 FROM resident_agents a WHERE a.id=m.conversation_id)
   UNION ALL
-  SELECT e.id,e.kind,coalesce(m.body,e.body),coalesce(m.reply_to,''),coalesce(q.body,''),coalesce(m.attachments,'[]'),coalesce(m.channel_id,'internal'),e.sequence
+  SELECT e.id,e.kind,coalesce(m.body,e.body),coalesce(m.reply_to,''),coalesce(q.body,''),coalesce(m.attachments,'[]'),coalesce(m.channel_id,'internal'),e.sequence,coalesce(m.created_at,e.created_at)
   FROM resident_events e LEFT JOIN messages m ON m.id=e.message_id LEFT JOIN messages q ON q.id=m.reply_to
   WHERE e.run_id=?2 AND e.delivered=0 AND e.kind<>'goal' ORDER BY 8 LIMIT 32
 `
@@ -804,6 +815,7 @@ type AgentPendingRunInputsRow struct {
 	Attachments string
 	ChannelID   string
 	Sequence    int64
+	CreatedAt   int64
 }
 
 func (q *Queries) AgentPendingRunInputs(ctx context.Context, arg AgentPendingRunInputsParams) ([]AgentPendingRunInputsRow, error) {
@@ -824,6 +836,7 @@ func (q *Queries) AgentPendingRunInputs(ctx context.Context, arg AgentPendingRun
 			&i.Attachments,
 			&i.ChannelID,
 			&i.Sequence,
+			&i.CreatedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -969,6 +982,7 @@ const agentQueuePromotionCandidate = `-- name: AgentQueuePromotionCandidate :one
 SELECT p.id FROM submissions p JOIN conversations c ON c.id=p.conversation_id
   WHERE c.id=?1 AND c.archived=0 AND c.locked=0 AND c.paused=0 AND c.queue_paused=0 AND p.status='queued'
   AND NOT EXISTS(SELECT 1 FROM runs WHERE conversation_id=c.id AND state IN ('queued','running'))
+  AND NOT EXISTS(SELECT 1 FROM context_operations WHERE conversation_id=c.id AND state='running')
   ORDER BY (p.mode='steer') DESC,p.sequence LIMIT 1
 `
 
@@ -1676,7 +1690,10 @@ func (q *Queries) AgentWebReply(ctx context.Context, arg AgentWebReplyParams) (i
 
 const agentsWithPendingResidentEvents = `-- name: AgentsWithPendingResidentEvents :many
 SELECT DISTINCT e.agent_id,a.account_id FROM resident_events e JOIN resident_agents a ON a.id=e.agent_id
-  JOIN conversations c ON c.id=a.id WHERE e.delivered=0 AND e.run_id='' AND e.message_id='' AND e.kind<>'goal' AND a.paused=0 AND c.queue_paused=0
+  JOIN conversations c ON c.id=a.id WHERE e.delivered=0 AND e.run_id=''
+  AND (e.message_id='' OR (e.kind='channel' AND NOT EXISTS(SELECT 1 FROM submissions p WHERE p.id=e.message_id)))
+  AND e.kind<>'goal' AND a.paused=0 AND c.queue_paused=0
+  AND NOT EXISTS(SELECT 1 FROM context_operations WHERE conversation_id=c.id AND state='running')
 `
 
 type AgentsWithPendingResidentEventsRow struct {
@@ -1711,6 +1728,7 @@ const agentsWithQueuedSubmissions = `-- name: AgentsWithQueuedSubmissions :many
 SELECT c.id,c.account_id FROM conversations c WHERE c.archived=0 AND c.locked=0 AND c.paused=0 AND c.queue_paused=0
   AND EXISTS(SELECT 1 FROM submissions WHERE conversation_id=c.id AND status='queued')
   AND NOT EXISTS(SELECT 1 FROM runs WHERE conversation_id=c.id AND (state IN ('queued','running') OR (state='interrupted' AND acknowledged=0)))
+  AND NOT EXISTS(SELECT 1 FROM context_operations WHERE conversation_id=c.id AND state='running')
 `
 
 type AgentsWithQueuedSubmissionsRow struct {
@@ -1753,6 +1771,26 @@ type AssignAgentResidentEventsParams struct {
 func (q *Queries) AssignAgentResidentEvents(ctx context.Context, arg AssignAgentResidentEventsParams) error {
 	_, err := q.db.ExecContext(ctx, assignAgentResidentEvents, arg.RunID, arg.AgentID)
 	return err
+}
+
+const assignDeferredResidentChannelInputs = `-- name: AssignDeferredResidentChannelInputs :execrows
+INSERT INTO turn_inputs(turn_id,message_id)
+SELECT ?1,e.message_id FROM resident_events e
+WHERE e.agent_id=?2 AND e.run_id='' AND e.kind='channel' AND e.delivered=0 AND e.message_id<>''
+  AND NOT EXISTS(SELECT 1 FROM submissions p WHERE p.id=e.message_id)
+`
+
+type AssignDeferredResidentChannelInputsParams struct {
+	RunID          string
+	ConversationID string
+}
+
+func (q *Queries) AssignDeferredResidentChannelInputs(ctx context.Context, arg AssignDeferredResidentChannelInputsParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, assignDeferredResidentChannelInputs, arg.RunID, arg.ConversationID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const bumpAgentQueue = `-- name: BumpAgentQueue :exec
@@ -1829,8 +1867,9 @@ func (q *Queries) ClearResidentRunCheckpoint(ctx context.Context, id string) err
 }
 
 const copyAgentBranchMessages = `-- name: CopyAgentBranchMessages :exec
-INSERT INTO messages(id,conversation_id,turn_id,role,body,reply_to,attachments,created_at,plan_proposal,source_agent_id,source_name)
-  SELECT ?1 || ':' || id,?1,'',role,body,CASE WHEN reply_to='' THEN '' ELSE ?1 || ':' || reply_to END,attachments,created_at,plan_proposal,source_agent_id,source_name
+INSERT INTO messages(id,conversation_id,turn_id,role,body,reply_to,attachments,created_at,plan_proposal,source_agent_id,source_name,channel_id,channel_label)
+  SELECT ?1 || ':' || id,?1,'',role,body,CASE WHEN reply_to='' THEN '' ELSE ?1 || ':' || reply_to END,
+  attachments,created_at,plan_proposal,source_agent_id,source_name,channel_id,channel_label
   FROM messages WHERE messages.conversation_id=?2 AND (messages.sequence<=?3 OR ?3=0)
   AND NOT EXISTS (SELECT 1 FROM submissions p WHERE p.id=messages.id AND p.status<>'delivered') ORDER BY sequence
 `
@@ -2075,6 +2114,7 @@ SELECT c.id, CAST(coalesce((
   SELECT t.id FROM turns t WHERE t.conversation_id=c.id AND t.state IN ('queued','running')
 ), '') AS TEXT) AS turn_id
 FROM conversations c WHERE c.temporary=1 AND c.updated_at<=?1
+  AND NOT EXISTS(SELECT 1 FROM context_operations WHERE conversation_id=c.id AND state='running' AND turn_id='')
   AND coalesce((
     SELECT e.created_at FROM events e WHERE e.conversation_id=c.id ORDER BY e.sequence DESC LIMIT 1
   ), 0)<=?1
@@ -2705,6 +2745,22 @@ func (q *Queries) InsertAgentToolCallEvent(ctx context.Context, arg InsertAgentT
 	return result.LastInsertId()
 }
 
+const insertDeferredResidentChannelInput = `-- name: InsertDeferredResidentChannelInput :exec
+INSERT INTO resident_events(id,agent_id,run_id,kind,message_id,created_at)
+VALUES(?1,?2,'','channel',?1,?3)
+`
+
+type InsertDeferredResidentChannelInputParams struct {
+	MessageID      string
+	ConversationID string
+	CreatedAt      int64
+}
+
+func (q *Queries) InsertDeferredResidentChannelInput(ctx context.Context, arg InsertDeferredResidentChannelInputParams) error {
+	_, err := q.db.ExecContext(ctx, insertDeferredResidentChannelInput, arg.MessageID, arg.ConversationID, arg.CreatedAt)
+	return err
+}
+
 const insertQueuedAgentRun = `-- name: InsertQueuedAgentRun :exec
 INSERT INTO runs(id,conversation_id,state,started_at,model_alias,reasoning_effort,plan_mode)
 VALUES(?1,?2,'queued',?3,?4,?5,?6)
@@ -3026,6 +3082,22 @@ type SetAgentWorkingDirectoryParams struct {
 
 func (q *Queries) SetAgentWorkingDirectory(ctx context.Context, arg SetAgentWorkingDirectoryParams) error {
 	_, err := q.db.ExecContext(ctx, setAgentWorkingDirectory, arg.Cwd, arg.ID, arg.AccountID)
+	return err
+}
+
+const setDeferredResidentChannelTurn = `-- name: SetDeferredResidentChannelTurn :exec
+UPDATE messages SET turn_id=?1
+WHERE id IN (SELECT e.message_id FROM resident_events e WHERE e.agent_id=?2 AND e.run_id='' AND e.kind='channel' AND e.delivered=0
+  AND NOT EXISTS(SELECT 1 FROM submissions p WHERE p.id=e.message_id))
+`
+
+type SetDeferredResidentChannelTurnParams struct {
+	RunID          string
+	ConversationID string
+}
+
+func (q *Queries) SetDeferredResidentChannelTurn(ctx context.Context, arg SetDeferredResidentChannelTurnParams) error {
+	_, err := q.db.ExecContext(ctx, setDeferredResidentChannelTurn, arg.RunID, arg.ConversationID)
 	return err
 }
 

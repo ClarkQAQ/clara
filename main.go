@@ -151,6 +151,9 @@ func serve(ctx context.Context, cfg config.Env) error {
 	if !cfg.ModelDemo {
 		agents.ResolveModel = relays.AgentModel
 	}
+	if err := agents.RecoverContextOperations(ctx); err != nil {
+		return err
+	}
 	if err := agents.PruneTemporaryConversations(ctx); err != nil {
 		return err
 	}

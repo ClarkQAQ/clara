@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"sync"
@@ -42,26 +43,6 @@ func foldedHistory(history []model.Message) ([]model.Message, error) {
 	return append([]model.Message{notice}, history[cut:]...), nil
 }
 
-func (s *Service) Fold(ctx context.Context, account, owner string) error {
-	return s.DB.Transaction(ctx, func(tx *sql.Tx) error {
-		if _, err := mutableConversation(ctx, query.New(tx), account, owner); err != nil {
-			return err
-		}
-		if err := ensureIdle(ctx, tx, owner); err != nil {
-			return err
-		}
-		source, err := readHistory(ctx, tx, owner)
-		if err != nil {
-			return err
-		}
-		history, err := foldedHistory(source.history)
-		if err != nil {
-			return err
-		}
-		return replaceAgentHistory(ctx, tx, owner, source.version, history)
-	})
-}
-
 func replaceAgentHistory(ctx context.Context, tx *sql.Tx, owner string, version int64, history []model.Message) error {
 	raw, err := json.Marshal(history)
 	if err != nil {
@@ -82,13 +63,16 @@ func replaceAgentHistory(ctx context.Context, tx *sql.Tx, owner string, version 
 // A tool schedules replacement of the observed prefix; the next step retains
 // new tool results and steering appended after that prefix.
 type contextRewrite struct {
-	History []model.Message
-	Prefix  int
+	History   []model.Message
+	Prefix    int
+	Operation string `json:",omitempty"`
 }
 
 type contextEditor struct {
 	persist     func(*contextRewrite) error
 	compress    func(context.Context, []model.Message) ([]model.Message, error)
+	start       func(context.Context, string) (string, error)
+	fail        func(string) error
 	mu          sync.Mutex
 	observed    []model.Message
 	replacement []model.Message
@@ -111,37 +95,49 @@ var contextRewriteDescription = prompts.MustRender("tool-context_rewrite", nil)
 
 func (e *contextEditor) tools(language model.LanguageModel) []tool.Tool {
 	var tools []tool.Tool
-	for _, action := range []string{"compress_context", "fold_context"} {
-		tools = append(tools, tool.Func(tool.Definition{Name: action, Description: contextRewriteDescription, Effects: []tool.Effect{tool.EffectInteraction}}, func(ctx context.Context, _ struct{}) (tool.Result, error) {
+	for _, action := range []string{"compress", "fold"} {
+		tools = append(tools, tool.Func(tool.Definition{Name: action + "_context", Description: contextRewriteDescription, Effects: []tool.Effect{tool.EffectInteraction}}, func(ctx context.Context, _ struct{}) (result tool.Result, err error) {
 			e.mu.Lock()
 			defer e.mu.Unlock()
 			if e.replacement != nil {
 				return tool.ErrorResult("上下文已等待重写，请在下一步骤继续"), nil
 			}
-			var replacement []model.Message
-			var err error
-			if action == "fold_context" {
-				replacement, err = foldedHistory(e.observed)
+			rewrite := contextRewrite{Prefix: len(e.observed)}
+			if e.start != nil {
+				rewrite.Operation, err = e.start(ctx, action)
+				if err != nil {
+					return tool.Result{}, err
+				}
+			}
+			scheduled := false
+			defer func() {
+				if !scheduled && rewrite.Operation != "" {
+					err = errors.Join(err, e.fail(rewrite.Operation))
+				}
+			}()
+			if action == "fold" {
+				rewrite.History, err = foldedHistory(e.observed)
 			} else if e.compress != nil {
-				replacement, err = e.compress(ctx, e.observed)
+				rewrite.History, err = e.compress(ctx, e.observed)
 			} else {
 				compact := modelCompactor(language)
 				compact.Force = true
-				replacement, err = compact.Fit(ctx, language, "", e.observed, nil)
+				rewrite.History, err = compact.Fit(ctx, language, "", e.observed, nil)
 			}
 			if err != nil {
 				return tool.ErrorResult(err.Error()), nil
 			}
-			if replacement == nil {
+			if rewrite.History == nil {
 				return tool.ErrorResult("没有可压缩的历史"), nil
 			}
 			if e.persist != nil {
-				if err := e.persist(&contextRewrite{History: replacement, Prefix: len(e.observed)}); err != nil {
+				if err := e.persist(&rewrite); err != nil {
 					return tool.Result{}, err
 				}
 			}
-			e.replacement = replacement
-			e.prefix = len(e.observed)
+			e.replacement = rewrite.History
+			e.prefix = rewrite.Prefix
+			scheduled = true
 			return tool.TextResult("上下文将在下一步骤更新；原始消息保留，可使用 message_search 查询。"), nil
 		}))
 	}

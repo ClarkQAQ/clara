@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"clara-code/pkg/core/prompt"
 	"clara-code/pkg/model"
 )
 
@@ -42,10 +43,24 @@ func (Demo) Generate(ctx context.Context, call model.Call) (*model.Response, err
 			}
 		}
 	}
-	if strings.HasPrefix(last, "是的，实施此计划\n\nImplement the following approved plan:") {
+	body, channel, _ := splitDemoInput(last)
+	if strings.Contains(body, "SLOW_COMPACTION_TEST") && demoSummaryRequest(call) {
+		timer := time.NewTimer(4500 * time.Millisecond)
+		defer timer.Stop()
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-timer.C:
+		}
+		if strings.Contains(body, "FAIL_COMPACTION_TEST") {
+			return nil, errors.New("fixture compaction failure")
+		}
+		return demoText("已整理演示会话的历史上下文。"), nil
+	}
+	if strings.HasPrefix(body, "是的，实施此计划\n\nImplement the following approved plan:") {
 		return demoText("已实施演示计划。"), nil
 	}
-	if strings.Contains(last, "PLAN_TEST") {
+	if strings.Contains(body, "PLAN_TEST") {
 		if !toolResults["demo-plan-list"] {
 			return &model.Response{Content: model.ResponseContent{
 				model.TextContent{Text: "先检查工作空间。"},
@@ -53,7 +68,7 @@ func (Demo) Generate(ctx context.Context, call model.Call) (*model.Response, err
 				model.ToolCallContent{ToolCallID: "demo-plan-stat", ToolName: "stat", Input: `{"path":"/"}`},
 			}, FinishReason: model.FinishReasonToolCalls}, nil
 		}
-		if strings.Contains(last, "ASK") && !toolResults["demo-plan-question"] {
+		if strings.Contains(body, "ASK") && !toolResults["demo-plan-question"] {
 			return &model.Response{Content: model.ResponseContent{
 				model.ToolCallContent{ToolCallID: "demo-plan-question", ToolName: "request_user_input",
 					Input: `{"questions":[{"id":"check","text":"健康检查要返回什么？","options":["简单状态","服务详情"]}]}`},
@@ -61,7 +76,7 @@ func (Demo) Generate(ctx context.Context, call model.Call) (*model.Response, err
 		}
 		return demoText("可以按下面的步骤实施。\n\n<proposed_plan>\n# 添加健康检查\n\n## 目标\n提供服务健康状态。\n\n## 实现\n添加健康检查端点。\n\n## 验证\n检查响应状态与正文。\n</proposed_plan>"), nil
 	}
-	if strings.Contains(last, "TIMELINE_LIVE_TEST") && ranTool {
+	if strings.Contains(body, "TIMELINE_LIVE_TEST") && ranTool {
 		timer := time.NewTimer(2300 * time.Millisecond)
 		defer timer.Stop()
 		select {
@@ -70,7 +85,7 @@ func (Demo) Generate(ctx context.Context, call model.Call) (*model.Response, err
 		case <-timer.C:
 		}
 	}
-	if strings.Contains(last, "SLOW_TEST") {
+	if strings.Contains(body, "SLOW_TEST") {
 		timer := time.NewTimer(800 * time.Millisecond)
 		defer timer.Stop()
 		select {
@@ -79,9 +94,9 @@ func (Demo) Generate(ctx context.Context, call model.Call) (*model.Response, err
 		case <-timer.C:
 		}
 	}
-	if (strings.Contains(last, "TOOL_TEST") || strings.Contains(last, "TIMELINE_LIVE_TEST")) && !ranTool {
+	if (strings.Contains(body, "TOOL_TEST") || strings.Contains(body, "TIMELINE_LIVE_TEST")) && !ranTool {
 		command := "printf sandbox"
-		if strings.Contains(last, "TIMELINE_LIVE_TEST") {
+		if strings.Contains(body, "TIMELINE_LIVE_TEST") {
 			command += `; printf '\n%s\n' '` + strings.Repeat("x", 800) + `'; printf '` + strings.Repeat(`sandbox log line\n`, 24) + `'`
 		}
 		input, _ := json.Marshal(map[string]string{"cmd": command})
@@ -95,22 +110,41 @@ func (Demo) Generate(ctx context.Context, call model.Call) (*model.Response, err
 			if toolResults["demo-send"] {
 				return demoText(""), nil
 			}
-			channel := "web"
-			if strings.HasPrefix(last, "[channel=") {
-				channel = strings.SplitN(strings.TrimPrefix(last, "[channel="), " ", 2)[0]
-			}
-			if channel == "internal" {
+			if channel == "" || channel == "internal" {
 				channel = "web"
-			}
-			body := last
-			if strings.HasPrefix(body, "[channel=") {
-				_, body, _ = strings.Cut(body, "\n")
 			}
 			input, _ := json.Marshal(SendOutput{Channel: channel, Text: "Clara 演示回复：" + body})
 			return &model.Response{Content: model.ResponseContent{model.ToolCallContent{ToolCallID: "demo-send", ToolName: "message_send", Input: string(input)}}, FinishReason: model.FinishReasonToolCalls}, nil
 		}
 	}
-	return demoText("Clara 演示回复：" + last), nil
+	return demoText("Clara 演示回复：" + body), nil
+}
+
+func demoSummaryRequest(call model.Call) bool {
+	if len(call.Prompt) != 2 || call.Prompt[0].Role != model.MessageRoleSystem || len(call.Prompt[0].Content) != 1 {
+		return false
+	}
+	instructions, ok := model.AsMessagePart[model.TextPart](call.Prompt[0].Content[0])
+	return ok && instructions.Text == prompt.Default("compact")
+}
+
+func splitDemoInput(text string) (body, channel, event string) {
+	header, body, hasBody := strings.Cut(text, "\n")
+	header, hasPrefix := strings.CutPrefix(header, "[channel=")
+	header, hasSuffix := strings.CutSuffix(header, "]")
+	if !hasBody || !hasPrefix || !hasSuffix {
+		return text, "", ""
+	}
+	channel, fields, hasID := strings.Cut(header, " message_id=")
+	eventStart := strings.LastIndex(fields, " event=")
+	if !hasID || channel == "" || eventStart <= 0 {
+		return text, "", ""
+	}
+	event = fields[eventStart+len(" event="):]
+	if event == "" || strings.ContainsAny(event, " \t\r") {
+		return text, "", ""
+	}
+	return body, channel, event
 }
 
 func demoInput(message model.Message) bool {
