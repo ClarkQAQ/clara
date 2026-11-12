@@ -7,7 +7,7 @@ import './conversation-activity.css'
 type ReplyNotice = Pick<ConversationActivity, 'id' | 'latestReplySequence' | 'preview'>
 export type ConversationIndicator = 'queued' | 'running' | 'unread'
 
-export function useConversationActivity(currentChat: string, refreshConversations: () => Promise<void>) {
+export function useConversationActivity(currentChat: string, conversations: Conversation[], refreshConversations: () => Promise<void>) {
   const [activities, setActivities] = useState<ReadonlyMap<string, ConversationActivity>>(new Map())
   const [notices, setNotices] = useState<ReplyNotice[]>([])
   const [foreground, setForeground] = useState(() => !document.hidden)
@@ -16,6 +16,7 @@ export function useConversationActivity(currentChat: string, refreshConversation
   const marking = useRef(new Map<string, bigint>())
   const retryRead = useRef(new Set<string>())
   const active = useRef(currentChat)
+  const listed = useRef(new Map<string, Conversation>())
   const refresh = useRef(refreshConversations)
   const lifecycle = useRef<AbortController>(null)
 
@@ -24,12 +25,17 @@ export function useConversationActivity(currentChat: string, refreshConversation
     refresh.current = refreshConversations
   }, [currentChat, refreshConversations])
 
+  useLayoutEffect(() => {
+    listed.current = new Map(conversations.map(item => [item.id, item]))
+  }, [conversations])
+
   useEffect(() => {
     const controller = new AbortController()
     lifecycle.current = controller
     const { signal } = controller
     let timer: number | undefined
     let pending = false
+    let refreshing = false
     let initialized = false
     const observedReplies = new Map<string, bigint>()
 
@@ -43,13 +49,16 @@ export function useConversationActivity(currentChat: string, refreshConversation
         const previous = latest.current
         const next = new Map<string, ConversationActivity>()
         const replies: ReplyNotice[] = []
-        let locksChanged = false
+        let metadataChanged = listed.current.size !== result.activities.length
         let changed = previous.size !== result.activities.length
         for (const value of result.activities) {
+          const conversation = listed.current.get(value.id)
+          if (!conversation || conversation.locked !== value.locked ||
+              (value.title && conversation.title !== value.title)) metadataChanged = true
           const localRead = read.current.get(value.id) ?? 0n
           const item = value.readSequence < localRead ? { ...value, readSequence: localRead } : value
           const old = previous.get(item.id)
-          if (old && old.locked === item.locked && old.state === item.state &&
+          if (old && old.title === item.title && old.locked === item.locked && old.state === item.state &&
               old.readSequence === item.readSequence && old.latestReplySequence === item.latestReplySequence &&
               old.preview === item.preview && !(item.id === active.current && retryRead.current.delete(item.id))) {
             next.set(item.id, old)
@@ -57,7 +66,6 @@ export function useConversationActivity(currentChat: string, refreshConversation
           }
           changed = true
           next.set(item.id, item)
-          if (old && old.locked !== item.locked) locksChanged = true
           const observed = observedReplies.get(item.id) ?? 0n
           if (initialized && item.id !== active.current &&
               item.latestReplySequence > item.readSequence && item.latestReplySequence > observed) {
@@ -66,6 +74,10 @@ export function useConversationActivity(currentChat: string, refreshConversation
           if (item.latestReplySequence > observed) observedReplies.set(item.id, item.latestReplySequence)
         }
         initialized = true
+        if (metadataChanged && !refreshing) {
+          refreshing = true
+          void refresh.current().catch(() => {}).finally(() => { refreshing = false })
+        }
         if (!changed) return
         latest.current = next
         setActivities(next)
@@ -77,7 +89,6 @@ export function useConversationActivity(currentChat: string, refreshConversation
           })
           return remaining.length === current.length && !replies.length ? current : [...remaining, ...replies].slice(-3)
         })
-        if (locksChanged) void refresh.current().catch(() => {})
       } catch {
         // The next poll can recover a transient connection failure.
       } finally {

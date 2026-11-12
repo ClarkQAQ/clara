@@ -123,26 +123,29 @@ func (ClaraAction) EnumDescriptor() ([]byte, []int) {
 }
 
 type Conversation struct {
-	state           protoimpl.MessageState `protogen:"open.v1"`
-	Id              string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Title           string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
-	Clara           bool                   `protobuf:"varint,3,opt,name=clara,proto3" json:"clara,omitempty"`
-	Archived        bool                   `protobuf:"varint,4,opt,name=archived,proto3" json:"archived,omitempty"`
-	HideDetails     bool                   `protobuf:"varint,5,opt,name=hide_details,json=hideDetails,proto3" json:"hide_details,omitempty"`
-	UpdatedAt       int64                  `protobuf:"varint,6,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
-	PlanMode        bool                   `protobuf:"varint,7,opt,name=plan_mode,json=planMode,proto3" json:"plan_mode,omitempty"`
-	Pinned          bool                   `protobuf:"varint,8,opt,name=pinned,proto3" json:"pinned,omitempty"`
-	Color           string                 `protobuf:"bytes,9,opt,name=color,proto3" json:"color,omitempty"`
-	Paused          bool                   `protobuf:"varint,10,opt,name=paused,proto3" json:"paused,omitempty"`
-	ModelAlias      string                 `protobuf:"bytes,11,opt,name=model_alias,json=modelAlias,proto3" json:"model_alias,omitempty"`
-	ReasoningEffort string                 `protobuf:"bytes,12,opt,name=reasoning_effort,json=reasoningEffort,proto3" json:"reasoning_effort,omitempty"`
-	GroupId         string                 `protobuf:"bytes,13,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
-	ManualOrder     int64                  `protobuf:"varint,14,opt,name=manual_order,json=manualOrder,proto3" json:"manual_order,omitempty"`
-	AvatarPath      string                 `protobuf:"bytes,15,opt,name=avatar_path,json=avatarPath,proto3" json:"avatar_path,omitempty"`
-	Locked          bool                   `protobuf:"varint,17,opt,name=locked,proto3" json:"locked,omitempty"`
-	Temporary       bool                   `protobuf:"varint,18,opt,name=temporary,proto3" json:"temporary,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	state                      protoimpl.MessageState `protogen:"open.v1"`
+	Id                         string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Title                      string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	Clara                      bool                   `protobuf:"varint,3,opt,name=clara,proto3" json:"clara,omitempty"`
+	Archived                   bool                   `protobuf:"varint,4,opt,name=archived,proto3" json:"archived,omitempty"`
+	HideDetails                bool                   `protobuf:"varint,5,opt,name=hide_details,json=hideDetails,proto3" json:"hide_details,omitempty"`
+	UpdatedAt                  int64                  `protobuf:"varint,6,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	PlanMode                   bool                   `protobuf:"varint,7,opt,name=plan_mode,json=planMode,proto3" json:"plan_mode,omitempty"`
+	Pinned                     bool                   `protobuf:"varint,8,opt,name=pinned,proto3" json:"pinned,omitempty"`
+	Color                      string                 `protobuf:"bytes,9,opt,name=color,proto3" json:"color,omitempty"`
+	Paused                     bool                   `protobuf:"varint,10,opt,name=paused,proto3" json:"paused,omitempty"`
+	ModelAlias                 string                 `protobuf:"bytes,11,opt,name=model_alias,json=modelAlias,proto3" json:"model_alias,omitempty"`
+	ReasoningEffort            string                 `protobuf:"bytes,12,opt,name=reasoning_effort,json=reasoningEffort,proto3" json:"reasoning_effort,omitempty"`
+	GroupId                    string                 `protobuf:"bytes,13,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	ManualOrder                int64                  `protobuf:"varint,14,opt,name=manual_order,json=manualOrder,proto3" json:"manual_order,omitempty"`
+	AvatarPath                 string                 `protobuf:"bytes,15,opt,name=avatar_path,json=avatarPath,proto3" json:"avatar_path,omitempty"`
+	Locked                     bool                   `protobuf:"varint,17,opt,name=locked,proto3" json:"locked,omitempty"`
+	Temporary                  bool                   `protobuf:"varint,18,opt,name=temporary,proto3" json:"temporary,omitempty"`
+	BranchSourceId             string                 `protobuf:"bytes,19,opt,name=branch_source_id,json=branchSourceId,proto3" json:"branch_source_id,omitempty"`
+	BranchSourceTitle          string                 `protobuf:"bytes,20,opt,name=branch_source_title,json=branchSourceTitle,proto3" json:"branch_source_title,omitempty"`
+	BranchAfterMessageSequence int64                  `protobuf:"varint,21,opt,name=branch_after_message_sequence,json=branchAfterMessageSequence,proto3" json:"branch_after_message_sequence,omitempty"`
+	unknownFields              protoimpl.UnknownFields
+	sizeCache                  protoimpl.SizeCache
 }
 
 func (x *Conversation) Reset() {
@@ -292,6 +295,27 @@ func (x *Conversation) GetTemporary() bool {
 		return x.Temporary
 	}
 	return false
+}
+
+func (x *Conversation) GetBranchSourceId() string {
+	if x != nil {
+		return x.BranchSourceId
+	}
+	return ""
+}
+
+func (x *Conversation) GetBranchSourceTitle() string {
+	if x != nil {
+		return x.BranchSourceTitle
+	}
+	return ""
+}
+
+func (x *Conversation) GetBranchAfterMessageSequence() int64 {
+	if x != nil {
+		return x.BranchAfterMessageSequence
+	}
+	return 0
 }
 
 type FileAttachment struct {
@@ -1146,6 +1170,8 @@ type ConversationActivity struct {
 	ReadSequence        int64                  `protobuf:"varint,4,opt,name=read_sequence,json=readSequence,proto3" json:"read_sequence,omitempty"`
 	Preview             string                 `protobuf:"bytes,5,opt,name=preview,proto3" json:"preview,omitempty"`
 	Locked              bool                   `protobuf:"varint,6,opt,name=locked,proto3" json:"locked,omitempty"`
+	Title               string                 `protobuf:"bytes,7,opt,name=title,proto3" json:"title,omitempty"`
+	TitlePending        bool                   `protobuf:"varint,8,opt,name=title_pending,json=titlePending,proto3" json:"title_pending,omitempty"`
 	unknownFields       protoimpl.UnknownFields
 	sizeCache           protoimpl.SizeCache
 }
@@ -1218,6 +1244,20 @@ func (x *ConversationActivity) GetPreview() string {
 func (x *ConversationActivity) GetLocked() bool {
 	if x != nil {
 		return x.Locked
+	}
+	return false
+}
+
+func (x *ConversationActivity) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *ConversationActivity) GetTitlePending() bool {
+	if x != nil {
+		return x.TitlePending
 	}
 	return false
 }
@@ -2044,6 +2084,8 @@ type GetTimelineResponse struct {
 	PlanMode          bool                   `protobuf:"varint,6,opt,name=plan_mode,json=planMode,proto3" json:"plan_mode,omitempty"`
 	Queue             *MessageQueue          `protobuf:"bytes,7,opt,name=queue,proto3" json:"queue,omitempty"`
 	ContextOperations []*ContextOperation    `protobuf:"bytes,8,rep,name=context_operations,json=contextOperations,proto3" json:"context_operations,omitempty"`
+	Title             string                 `protobuf:"bytes,9,opt,name=title,proto3" json:"title,omitempty"`
+	TitlePending      bool                   `protobuf:"varint,10,opt,name=title_pending,json=titlePending,proto3" json:"title_pending,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
@@ -2132,6 +2174,20 @@ func (x *GetTimelineResponse) GetContextOperations() []*ContextOperation {
 		return x.ContextOperations
 	}
 	return nil
+}
+
+func (x *GetTimelineResponse) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *GetTimelineResponse) GetTitlePending() bool {
+	if x != nil {
+		return x.TitlePending
+	}
+	return false
 }
 
 type ContextOperation struct {
@@ -4618,7 +4674,7 @@ var File_clara_v1_conversations_proto protoreflect.FileDescriptor
 
 const file_clara_v1_conversations_proto_rawDesc = "" +
 	"\n" +
-	"\x1cclara/v1/conversations.proto\x12\bclara.v1\"\xec\x03\n" +
+	"\x1cclara/v1/conversations.proto\x12\bclara.v1\"\x89\x05\n" +
 	"\fConversation\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x14\n" +
@@ -4640,7 +4696,10 @@ const file_clara_v1_conversations_proto_rawDesc = "" +
 	"\vavatar_path\x18\x0f \x01(\tR\n" +
 	"avatarPath\x12\x16\n" +
 	"\x06locked\x18\x11 \x01(\bR\x06locked\x12\x1c\n" +
-	"\ttemporary\x18\x12 \x01(\bR\ttemporary\"8\n" +
+	"\ttemporary\x18\x12 \x01(\bR\ttemporary\x12(\n" +
+	"\x10branch_source_id\x18\x13 \x01(\tR\x0ebranchSourceId\x12.\n" +
+	"\x13branch_source_title\x18\x14 \x01(\tR\x11branchSourceTitle\x12A\n" +
+	"\x1dbranch_after_message_sequence\x18\x15 \x01(\x03R\x1abranchAfterMessageSequence\"8\n" +
 	"\x0eFileAttachment\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\">\n" +
@@ -4715,14 +4774,16 @@ const file_clara_v1_conversations_proto_rawDesc = "" +
 	"\amessage\x18\x03 \x01(\v2\x15.clara.v1.ChatMessageR\amessage\"\x1a\n" +
 	"\x18ListConversationsRequest\"Y\n" +
 	"\x19ListConversationsResponse\x12<\n" +
-	"\rconversations\x18\x01 \x03(\v2\x16.clara.v1.ConversationR\rconversations\"\xc7\x01\n" +
+	"\rconversations\x18\x01 \x03(\v2\x16.clara.v1.ConversationR\rconversations\"\x82\x02\n" +
 	"\x14ConversationActivity\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05state\x18\x02 \x01(\tR\x05state\x122\n" +
 	"\x15latest_reply_sequence\x18\x03 \x01(\x03R\x13latestReplySequence\x12#\n" +
 	"\rread_sequence\x18\x04 \x01(\x03R\freadSequence\x12\x18\n" +
 	"\apreview\x18\x05 \x01(\tR\apreview\x12\x16\n" +
-	"\x06locked\x18\x06 \x01(\bR\x06locked\"!\n" +
+	"\x06locked\x18\x06 \x01(\bR\x06locked\x12\x14\n" +
+	"\x05title\x18\a \x01(\tR\x05title\x12#\n" +
+	"\rtitle_pending\x18\b \x01(\bR\ftitlePending\"!\n" +
 	"\x1fListConversationActivityRequest\"b\n" +
 	" ListConversationActivityResponse\x12>\n" +
 	"\n" +
@@ -4771,7 +4832,7 @@ const file_clara_v1_conversations_proto_rawDesc = "" +
 	"\x12GetTimelineRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05after\x18\x02 \x01(\x03R\x05after\x12\x16\n" +
-	"\x06before\x18\x03 \x01(\x03R\x06before\"\xe4\x02\n" +
+	"\x06before\x18\x03 \x01(\x03R\x06before\"\x9f\x03\n" +
 	"\x13GetTimelineResponse\x121\n" +
 	"\bmessages\x18\x01 \x03(\v2\x15.clara.v1.ChatMessageR\bmessages\x12$\n" +
 	"\x05turns\x18\x02 \x03(\v2\x0e.clara.v1.TurnR\x05turns\x12\x16\n" +
@@ -4780,7 +4841,10 @@ const file_clara_v1_conversations_proto_rawDesc = "" +
 	"\thas_older\x18\x05 \x01(\bR\bhasOlder\x12\x1b\n" +
 	"\tplan_mode\x18\x06 \x01(\bR\bplanMode\x12,\n" +
 	"\x05queue\x18\a \x01(\v2\x16.clara.v1.MessageQueueR\x05queue\x12I\n" +
-	"\x12context_operations\x18\b \x03(\v2\x1a.clara.v1.ContextOperationR\x11contextOperations\"\xfb\x01\n" +
+	"\x12context_operations\x18\b \x03(\v2\x1a.clara.v1.ContextOperationR\x11contextOperations\x12\x14\n" +
+	"\x05title\x18\t \x01(\tR\x05title\x12#\n" +
+	"\rtitle_pending\x18\n" +
+	" \x01(\bR\ftitlePending\"\xfb\x01\n" +
 	"\x10ContextOperation\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
 	"\bsequence\x18\x02 \x01(\x03R\bsequence\x12\x16\n" +

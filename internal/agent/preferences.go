@@ -39,6 +39,9 @@ func (s *Service) SetPresentation(ctx context.Context, account, conversation str
 				return ErrInvalid
 			}
 			value.Title = title
+			if err := cancelConversationTitleJob(ctx, tx, conversation); err != nil {
+				return err
+			}
 		}
 		if prefs.Pinned != nil {
 			if value.Kind != "ordinary" {

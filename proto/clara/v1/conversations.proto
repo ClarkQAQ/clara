@@ -22,6 +22,9 @@ message Conversation {
   string avatar_path = 15;
   bool locked = 17;
   bool temporary = 18;
+  string branch_source_id = 19;
+  string branch_source_title = 20;
+  int64 branch_after_message_sequence = 21;
 }
 
 message FileAttachment { string path = 1; string name = 2; }
@@ -113,6 +116,8 @@ message ConversationActivity {
   int64 read_sequence = 4;
   string preview = 5;
   bool locked = 6;
+  string title = 7;
+  bool title_pending = 8;
 }
 
 message ListConversationActivityRequest {}
@@ -175,6 +180,8 @@ message GetTimelineResponse {
   bool plan_mode = 6;
   MessageQueue queue = 7;
   repeated ContextOperation context_operations = 8;
+  string title = 9;
+  bool title_pending = 10;
 }
 
 message ContextOperation {

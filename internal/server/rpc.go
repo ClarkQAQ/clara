@@ -85,7 +85,13 @@ func asAccount(value query.Account) *v1.Account {
 }
 
 func asConversation(value query.Conversation) *v1.Conversation {
-	return &v1.Conversation{Id: value.ID, Title: value.Title, Clara: value.Kind == "clara", Archived: value.Archived != 0, HideDetails: value.HideDetails != 0, UpdatedAt: value.UpdatedAt, PlanMode: value.Kind == "ordinary" && value.PlanMode != 0, Pinned: value.Pinned != 0, Color: value.Color, Paused: value.Paused != 0, ModelAlias: value.ModelAlias, ReasoningEffort: value.ReasoningEffort, GroupId: value.GroupID, ManualOrder: value.ManualOrder, AvatarPath: value.AvatarPath, Locked: value.Locked != 0, Temporary: value.Temporary != 0}
+	return &v1.Conversation{
+		Id: value.ID, Title: value.Title, Clara: value.Kind == "clara", Archived: value.Archived != 0, HideDetails: value.HideDetails != 0,
+		UpdatedAt: value.UpdatedAt, PlanMode: value.Kind == "ordinary" && value.PlanMode != 0, Pinned: value.Pinned != 0, Color: value.Color,
+		Paused: value.Paused != 0, ModelAlias: value.ModelAlias, ReasoningEffort: value.ReasoningEffort, GroupId: value.GroupID,
+		ManualOrder: value.ManualOrder, AvatarPath: value.AvatarPath, Locked: value.Locked != 0, Temporary: value.Temporary != 0,
+		BranchSourceId: value.BranchSourceID, BranchSourceTitle: value.BranchSourceTitle, BranchAfterMessageSequence: value.BranchAfterMessageSequence,
+	}
 }
 
 func asMessage(value query.Message) *v1.ChatMessage {
@@ -269,6 +275,14 @@ func (s *Server) GetTimeline(ctx context.Context, req *connect.Request[v1.GetTim
 		conversation, err := q.Conversation(ctx, query.ConversationParams{AccountID: account.ID, ID: req.Msg.Id})
 		if err != nil {
 			return err
+		}
+		msg.Title = conversation.Title
+		if conversation.Locked == 0 {
+			pending, err := q.AgentConversationTitlePending(ctx, conversation.ID)
+			if err != nil {
+				return err
+			}
+			msg.TitlePending = pending != 0
 		}
 		msg.PlanMode = conversation.Kind == "ordinary" && conversation.PlanMode != 0
 		queue, err := agent.ReadQueue(ctx, tx, req.Msg.Id)

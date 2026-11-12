@@ -384,15 +384,7 @@ func (s *Service) submit(ctx context.Context, account, conversation string, in S
 				return err
 			}
 		}
-		title := c.Title
-		if c.Kind == "ordinary" && title == "新聊天" {
-			chars := []rune(strings.SplitN(in.Text, "\n", 2)[0])
-			if len(chars) == 0 && len(files) > 0 {
-				chars = []rune(files[0].Name)
-			}
-			title = string(chars[:min(36, len(chars))])
-		}
-		if err := query.New(tx).RenameAgentConversation(ctx, query.RenameAgentConversationParams{Title: title, ID: conversation}); err != nil {
+		if err := setConversationTitleFallback(ctx, query.New(tx), conversation, in.Text, files); err != nil {
 			return err
 		}
 		if err := queueChanged(ctx, tx, conversation); err != nil {

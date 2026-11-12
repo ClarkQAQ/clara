@@ -117,31 +117,34 @@ type ContextOperation struct {
 }
 
 type Conversation struct {
-	ID              string
-	AccountID       string
-	Title           string
-	Kind            string
-	Archived        int64
-	HideDetails     int64
-	Cwd             string
-	PlanMode        int64
-	Seed            []byte
-	StreamFloor     int64
-	UpdatedAt       int64
-	Pinned          int64
-	Color           string
-	Paused          int64
-	ContextFloor    int64
-	ModelAlias      string
-	ReasoningEffort string
-	GroupID         string
-	ManualOrder     int64
-	AvatarPath      string
-	QueuePaused     int64
-	QueueVersion    int64
-	Locked          int64
-	ReadSequence    int64
-	Temporary       int64
+	ID                         string
+	AccountID                  string
+	Title                      string
+	Kind                       string
+	Archived                   int64
+	HideDetails                int64
+	Cwd                        string
+	PlanMode                   int64
+	Seed                       []byte
+	StreamFloor                int64
+	UpdatedAt                  int64
+	Pinned                     int64
+	Color                      string
+	Paused                     int64
+	ContextFloor               int64
+	ModelAlias                 string
+	ReasoningEffort            string
+	GroupID                    string
+	ManualOrder                int64
+	AvatarPath                 string
+	QueuePaused                int64
+	QueueVersion               int64
+	Locked                     int64
+	ReadSequence               int64
+	Temporary                  int64
+	BranchSourceID             string
+	BranchSourceTitle          string
+	BranchAfterMessageSequence int64
 }
 
 type ConversationCreateRequest struct {
@@ -157,6 +160,14 @@ type ConversationMemoryScope struct {
 	ID          string
 	AccountID   string
 	MemoryScope string
+}
+
+type ConversationTitleJob struct {
+	ConversationID string
+	TurnID         sql.NullString
+	MessageID      sql.NullString
+	Private        int64
+	FallbackSet    int64
 }
 
 type Delegation struct {

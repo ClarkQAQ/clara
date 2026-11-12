@@ -6,6 +6,7 @@ export async function verifyTemporaryChat(page, { base, mobile, rpc, token, shot
   const toggle = button('临时聊天')
   const save = button('保存聊天')
   const label = page.locator('.temporary-label')
+  const title = page.locator('.topbar-title')
   const input = page.getByRole('textbox', { name: '发送消息', exact: true })
   const tooltip = page.locator('.control-tooltip:popover-open')
 
@@ -82,6 +83,7 @@ export async function verifyTemporaryChat(page, { base, mobile, rpc, token, shot
   assert.equal(new URLSearchParams(new URL(page.url()).hash.slice(1)).get('chat'), savedId)
   assert.equal(await input.inputValue(), '保存时仍在编辑的草稿')
   await page.getByText('Clara 演示回复：' + prompt, { exact: true }).waitFor()
+  await title.getByText('演示 · ' + prompt, { exact: true }).waitFor()
 
   await goHome()
   const abandoned = await begin('离开时丢弃 TIMELINE_LIVE_TEST')
@@ -91,6 +93,7 @@ export async function verifyTemporaryChat(page, { base, mobile, rpc, token, shot
   const refreshPrompt = '这条聊天刷新后就会结束'
   const reloaded = await begin(refreshPrompt)
   await page.getByText('Clara 演示回复：' + refreshPrompt, { exact: true }).waitFor()
+  await title.getByText('演示 · ' + refreshPrompt, { exact: true }).waitFor()
   await shot('temporary-chat')
   await page.reload()
   await toggle.waitFor()

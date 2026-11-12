@@ -18,7 +18,7 @@ func TestResidentModesUpgradePreservesInputsAndRecovery(t *testing.T) {
 		}
 		c := store.For(Conversations)
 		checks := map[string]int{
-			"PRAGMA user_version": 15,
+			"PRAGMA user_version": 17,
 			"SELECT count(*) FROM resident_retired_runs WHERE reason='goal'":                                                           2,
 			"SELECT count(*) FROM resident_retired_runs WHERE run_id='plan-run' AND reason='plan'":                                     1,
 			"SELECT count(*) FROM resident_runs WHERE id='queued-goal' AND state='stopped' AND finished_at>0":                          1,

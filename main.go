@@ -147,6 +147,7 @@ func serve(ctx context.Context, cfg config.Env) error {
 	if err := logs.Recover(ctx); err != nil {
 		return err
 	}
+	agents.ListModels = relays.Models
 	agents.SelectModel = relays.SelectModel
 	if !cfg.ModelDemo {
 		agents.ResolveModel = relays.AgentModel

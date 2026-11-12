@@ -1,5 +1,8 @@
 -- name: ListConversationActivity :many
-SELECT c.id, c.locked, c.read_sequence,
+SELECT c.id, c.title, c.locked, c.read_sequence,
+  CAST(c.locked=0 AND EXISTS (
+    SELECT 1 FROM conversation_title_jobs j WHERE j.conversation_id=c.id AND j.turn_id IS NOT NULL
+  ) AS INTEGER) AS title_pending,
   CAST(coalesce(
     (SELECT t.state FROM turns t WHERE t.conversation_id=c.id AND t.state IN ('queued','running')),
     (SELECT t.state FROM resident_runs t WHERE t.conversation_id=c.id AND t.state IN ('queued','running')),

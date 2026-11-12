@@ -10,7 +10,10 @@ import (
 )
 
 const listConversationActivity = `-- name: ListConversationActivity :many
-SELECT c.id, c.locked, c.read_sequence,
+SELECT c.id, c.title, c.locked, c.read_sequence,
+  CAST(c.locked=0 AND EXISTS (
+    SELECT 1 FROM conversation_title_jobs j WHERE j.conversation_id=c.id AND j.turn_id IS NOT NULL
+  ) AS INTEGER) AS title_pending,
   CAST(coalesce(
     (SELECT t.state FROM turns t WHERE t.conversation_id=c.id AND t.state IN ('queued','running')),
     (SELECT t.state FROM resident_runs t WHERE t.conversation_id=c.id AND t.state IN ('queued','running')),
@@ -28,8 +31,10 @@ ORDER BY c.id
 
 type ListConversationActivityRow struct {
 	ID                  string
+	Title               string
 	Locked              int64
 	ReadSequence        int64
+	TitlePending        int64
 	State               string
 	LatestReplySequence int64
 	Preview             string
@@ -46,8 +51,10 @@ func (q *Queries) ListConversationActivity(ctx context.Context, accountID string
 		var i ListConversationActivityRow
 		if err := rows.Scan(
 			&i.ID,
+			&i.Title,
 			&i.Locked,
 			&i.ReadSequence,
+			&i.TitlePending,
 			&i.State,
 			&i.LatestReplySequence,
 			&i.Preview,

@@ -38,6 +38,7 @@ type Service struct {
 	QuotaTokensPerMonth  int64
 	ResolveModel         func(context.Context, string, string, string) (model.LanguageModel, error)
 	SelectModel          func(context.Context, *sql.Tx, string, string) (string, error)
+	ListModels           func(context.Context) ([]relay.Model, string, error)
 	QuotaConcurrentTurns int
 	runningConversations map[string]bool
 	Speech               *speech.Client
@@ -48,6 +49,7 @@ type Service struct {
 	MaxTurns             int
 	Log                  *slog.Logger
 	wake                 chan struct{}
+	titleWake            chan struct{}
 	mu                   sync.Mutex
 	active               map[string]context.CancelFunc
 	activeAccounts       map[string]string
@@ -56,11 +58,14 @@ type Service struct {
 	contextCancels       map[string]context.CancelFunc
 	contextWorkers       sync.WaitGroup
 	contextClosing       bool
+	titleConversation    string
+	titleCancel          context.CancelFunc
 }
 
 func New(database *db.Store, blobs *blob.Store, devices *device.Service, language model.LanguageModel, limit int, logger *slog.Logger) *Service {
 	s := &Service{DB: database.For(db.Conversations), Blobs: blobs, Devices: devices, Model: language, MaxTurns: limit, Log: logger,
 		wake: make(chan struct{}, 1), active: make(map[string]context.CancelFunc), activeAccounts: make(map[string]string), waiting: make(map[string]bool), runningConversations: make(map[string]bool)}
+	s.titleWake = make(chan struct{}, 1)
 	s.Clara = &ResidentRuntime{service: s, wake: make(chan struct{}, 1)}
 	s.contextCancels = make(map[string]context.CancelFunc)
 	return s
@@ -73,6 +78,10 @@ func (s *Service) signal() {
 	}
 	select {
 	case s.wake <- struct{}{}:
+	default:
+	}
+	select {
+	case s.titleWake <- struct{}{}:
 	default:
 	}
 }
@@ -88,18 +97,22 @@ func (s *Service) Create(ctx context.Context, account, title string, clara bool)
 }
 
 func (s *Service) CreateInProject(ctx context.Context, account, title string, clara bool, project, request string) (query.Conversation, error) {
-	return s.createConversation(ctx, account, title, clara, project, request, false)
+	return s.createConversation(ctx, account, title, clara, project, request, false, ModelSelection{})
 }
 
-func (s *Service) createConversation(ctx context.Context, account, title string, clara bool, project, request string, temporary bool) (query.Conversation, error) {
+func (s *Service) createConversation(ctx context.Context, account, title string, clara bool, project, request string, temporary bool, selection ModelSelection) (query.Conversation, error) {
 	if (clara && (project != "" || request != "")) || len(request) > 128 {
 		return query.Conversation{}, ErrInvalid
+	}
+	if selection.Alias == "" && selection.Effort != "" {
+		return query.Conversation{}, fmt.Errorf("%w：指定 reasoning_effort 时需要提供 model_alias", ErrInvalid)
 	}
 	kind, fallback := "ordinary", "新聊天"
 	if clara {
 		kind, fallback = "clara", "Clara"
 	}
 	title = strings.TrimSpace(title)
+	automaticTitle := !clara && title == ""
 	if title == "" {
 		title = fallback
 	}
@@ -127,11 +140,31 @@ func (s *Service) createConversation(ctx context.Context, account, title string,
 				return err
 			}
 		}
+		if selection.Alias != "" {
+			if s.SelectModel == nil {
+				return relay.ErrModel
+			}
+			if _, err := s.SelectModel(ctx, tx, selection.Alias, selection.Effort); err != nil {
+				return err
+			}
+		}
 		key := id.New("chat")
 		if err := q.InsertAgentConversation(ctx, query.InsertAgentConversationParams{
 			ID: key, AccountID: account, Title: title, Kind: kind, UpdatedAt: now(), GroupID: project, Temporary: flag(temporary),
 		}); err != nil {
 			return err
+		}
+		if selection.Alias != "" {
+			if err := q.SetAgentModel(ctx, query.SetAgentModelParams{ID: key, ModelAlias: selection.Alias, ReasoningEffort: selection.Effort}); err != nil {
+				return err
+			}
+		}
+		if automaticTitle {
+			if err := q.InsertAgentConversationTitleJob(ctx, query.InsertAgentConversationTitleJobParams{
+				ConversationID: key, Private: flag(temporary),
+			}); err != nil {
+				return err
+			}
 		}
 		if clara {
 			existing, err := q.AgentResidentConversation(ctx, account)
@@ -157,8 +190,9 @@ func (s *Service) createConversation(ctx context.Context, account, title string,
 func (s *Service) Update(ctx context.Context, account, conversation string, title *string, archived, hide *bool, manager bool) (query.Conversation, error) {
 	var value query.Conversation
 	err := s.DB.Transaction(ctx, func(tx *sql.Tx) error {
+		q := query.New(tx)
 		var err error
-		value, err = mutableConversation(ctx, query.New(tx), account, conversation)
+		value, err = mutableConversation(ctx, q, account, conversation)
 		if err != nil {
 			return err
 		}
@@ -172,6 +206,9 @@ func (s *Service) Update(ctx context.Context, account, conversation string, titl
 			value.Title = strings.TrimSpace(*title)
 			if value.Title == "" || len([]rune(value.Title)) > 120 {
 				return ErrInvalid
+			}
+			if err := cancelConversationTitleJob(ctx, tx, conversation); err != nil {
+				return err
 			}
 		}
 		if archived != nil {
@@ -198,13 +235,30 @@ func (s *Service) Update(ctx context.Context, account, conversation string, titl
 			value.HideDetails = flag(*hide)
 		}
 		value.UpdatedAt = now()
-		err = query.New(tx).UpdateAgentConversation(ctx, query.UpdateAgentConversationParams{
+		return q.UpdateAgentConversation(ctx, query.UpdateAgentConversationParams{
 			Title: value.Title, Archived: value.Archived, HideDetails: value.HideDetails,
 			UpdatedAt: value.UpdatedAt, ID: conversation,
 		})
-		return err
 	})
 	return value, err
+}
+
+func setConversationTitleFallback(ctx context.Context, q *query.Queries, conversation, text string, files []MessageAttachment) error {
+	line, _, _ := strings.Cut(text, "\n")
+	if line == "" && len(files) > 0 {
+		line = files[0].Name
+	}
+	if line == "" {
+		return nil
+	}
+	count, err := q.SetAgentConversationTitleFallback(ctx, conversation)
+	if err != nil || count == 0 {
+		return err
+	}
+	chars := []rune(line)
+	return q.RenameAgentConversation(ctx, query.RenameAgentConversationParams{
+		ID: conversation, Title: string(chars[:min(conversationTitleLimit, len(chars))]),
+	})
 }
 
 func flag(value bool) int64 {
@@ -223,7 +277,7 @@ func ensureIdle(ctx context.Context, tx *sql.Tx, conversation string) error {
 }
 
 func (s *Service) Delete(ctx context.Context, account, conversation string, manager bool) error {
-	return s.DB.Transaction(ctx, func(tx *sql.Tx) error {
+	err := s.DB.Transaction(ctx, func(tx *sql.Tx) error {
 		value, err := mutableConversation(ctx, query.New(tx), account, conversation)
 		if err != nil {
 			return err
@@ -247,6 +301,10 @@ func (s *Service) Delete(ctx context.Context, account, conversation string, mana
 		err = query.New(tx).EmitAgentDeletionEvents(ctx, query.EmitAgentDeletionEventsParams{CreatedAt: now(), ConversationID: conversation})
 		return err
 	})
+	if err == nil {
+		s.cancelConversationTitle(conversation)
+	}
+	return err
 }
 
 func (s *Service) Send(ctx context.Context, account, conversation, text, reply, request, role string) (string, error) {
@@ -489,15 +547,11 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 				return err
 			}
 		}
-		title := value.Title
-		if value.Kind == "ordinary" && title == "新聊天" {
-			runes := []rune(strings.SplitN(text, "\n", 2)[0])
-			if len(runes) == 0 && len(files) > 0 {
-				runes = []rune(files[0].Name)
-			}
-			title = string(runes[:min(36, len(runes))])
+		q := query.New(tx)
+		if err := setConversationTitleFallback(ctx, q, conversation, text, files); err != nil {
+			return err
 		}
-		if err := query.New(tx).TouchAgentConversationWithTitle(ctx, query.TouchAgentConversationWithTitleParams{UpdatedAt: now(), Title: title, ID: conversation}); err != nil {
+		if err := q.TouchAgentConversation(ctx, query.TouchAgentConversationParams{UpdatedAt: now(), ID: conversation}); err != nil {
 			return err
 		}
 		return insertEvent(ctx, tx, conversation, turn, "message", "")
@@ -582,6 +636,12 @@ func (s *Service) Emit(ctx context.Context, conversation, turn, kind, body strin
 
 func (s *Service) Run(ctx context.Context) {
 	defer s.closeContextWork()
+	titlesDone := make(chan struct{})
+	go func() {
+		defer close(titlesDone)
+		s.runConversationTitles(ctx)
+	}()
+	defer func() { <-titlesDone }()
 	done := make(chan struct{})
 	go func() { defer close(done); s.Clara.Run(ctx) }()
 	defer func() { <-done }()

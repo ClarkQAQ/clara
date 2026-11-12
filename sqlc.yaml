@@ -22,6 +22,8 @@ sql:
       - internal/db/conversations_v13.sql
       - internal/db/conversations_v14.sql
       - internal/db/conversations_v15.sql
+      - internal/db/conversations_v16.sql
+      - internal/db/conversations_v17.sql
       - internal/db/files.sql
       - internal/db/devices.sql
     queries:
@@ -30,6 +32,7 @@ sql:
       - internal/db/context_operation_queries.sql
       - internal/db/message_queries.sql
       - internal/db/agent_queries.sql
+      - internal/db/agent_title_queries.sql
       - internal/db/channel_queries.sql
       - internal/db/server_queries.sql
       - internal/db/activity_queries.sql

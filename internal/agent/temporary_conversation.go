@@ -14,7 +14,7 @@ var ErrTemporaryConversation = errors.New("请先将临时聊天保存到历史�
 const temporaryConversationIdleLimit = 24 * time.Hour
 
 func (s *Service) CreateTemporaryConversation(ctx context.Context, account, title, request string) (query.Conversation, error) {
-	return s.createConversation(ctx, account, title, false, "", request, true)
+	return s.createConversation(ctx, account, title, false, "", request, true, ModelSelection{})
 }
 
 func (s *Service) SaveTemporaryConversation(ctx context.Context, account, id string) (query.Conversation, error) {
@@ -48,6 +48,7 @@ func (s *Service) DiscardTemporaryConversation(ctx context.Context, account, id 
 		return ErrInvalid
 	}
 	var turn, operation string
+	var deleted bool
 	err := s.DB.Transaction(ctx, func(tx *sql.Tx) error {
 		q := query.New(tx)
 		value, err := q.Conversation(ctx, query.ConversationParams{AccountID: account, ID: id})
@@ -65,8 +66,15 @@ func (s *Service) DiscardTemporaryConversation(ctx context.Context, account, id 
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return err
 		}
-		return q.DeleteAgentConversation(ctx, id)
+		if err := q.DeleteAgentConversation(ctx, id); err != nil {
+			return err
+		}
+		deleted = true
+		return nil
 	})
+	if err == nil && deleted {
+		s.cancelConversationTitle(id)
+	}
 	if err == nil && turn != "" {
 		s.cancelTemporaryTurns([]string{turn})
 	}
@@ -78,6 +86,7 @@ func (s *Service) DiscardTemporaryConversation(ctx context.Context, account, id 
 
 func (s *Service) PruneTemporaryConversations(ctx context.Context) error {
 	var turns []string
+	var deleted []string
 	err := s.DB.Transaction(ctx, func(tx *sql.Tx) error {
 		q := query.New(tx)
 		rows, err := q.IdleTemporaryConversations(ctx, now()-temporaryConversationIdleLimit.Milliseconds())
@@ -88,16 +97,23 @@ func (s *Service) PruneTemporaryConversations(ctx context.Context) error {
 			if err := q.DeleteAgentConversation(ctx, row.ID); err != nil {
 				return err
 			}
+			deleted = append(deleted, row.ID)
 			if row.TurnID != "" {
 				turns = append(turns, row.TurnID)
 			}
 		}
 		return nil
 	})
-	if err == nil && len(turns) != 0 {
+	if err != nil {
+		return err
+	}
+	for _, id := range deleted {
+		s.cancelConversationTitle(id)
+	}
+	if len(turns) != 0 {
 		s.cancelTemporaryTurns(turns)
 	}
-	return err
+	return nil
 }
 
 func (s *Service) cancelTemporaryTurns(turns []string) {

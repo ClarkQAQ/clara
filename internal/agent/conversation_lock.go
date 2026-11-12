@@ -45,8 +45,12 @@ func (s *Service) SetLocked(ctx context.Context, account, conversation string, l
 		}
 		return insertEvent(ctx, tx, conversation, "", "lock", strconv.FormatBool(locked))
 	})
-	if err == nil && !locked {
-		s.signal()
+	if err == nil {
+		if locked {
+			s.cancelConversationTitle(conversation)
+		} else {
+			s.signal()
+		}
 	}
 	return value, err
 }

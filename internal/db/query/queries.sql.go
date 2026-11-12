@@ -79,7 +79,7 @@ func (q *Queries) AccountBySession(ctx context.Context, arg AccountBySessionPara
 }
 
 const conversation = `-- name: Conversation :one
-SELECT id, account_id, title, kind, archived, hide_details, cwd, plan_mode, seed, stream_floor, updated_at, pinned, color, paused, context_floor, model_alias, reasoning_effort, group_id, manual_order, avatar_path, queue_paused, queue_version, locked, read_sequence, "temporary" FROM conversations WHERE account_id = ? AND id = ?
+SELECT id, account_id, title, kind, archived, hide_details, cwd, plan_mode, seed, stream_floor, updated_at, pinned, color, paused, context_floor, model_alias, reasoning_effort, group_id, manual_order, avatar_path, queue_paused, queue_version, locked, read_sequence, "temporary", branch_source_id, branch_source_title, branch_after_message_sequence FROM conversations WHERE account_id = ? AND id = ?
 `
 
 type ConversationParams struct {
@@ -116,6 +116,9 @@ func (q *Queries) Conversation(ctx context.Context, arg ConversationParams) (Con
 		&i.Locked,
 		&i.ReadSequence,
 		&i.Temporary,
+		&i.BranchSourceID,
+		&i.BranchSourceTitle,
+		&i.BranchAfterMessageSequence,
 	)
 	return i, err
 }
@@ -207,7 +210,7 @@ func (q *Queries) File(ctx context.Context, arg FileParams) (File, error) {
 }
 
 const listConversations = `-- name: ListConversations :many
-SELECT id, account_id, title, kind, archived, hide_details, cwd, plan_mode, seed, stream_floor, updated_at, pinned, color, paused, context_floor, model_alias, reasoning_effort, group_id, manual_order, avatar_path, queue_paused, queue_version, locked, read_sequence, "temporary" FROM conversations WHERE account_id = ? AND temporary=0 ORDER BY pinned DESC, updated_at DESC, id
+SELECT id, account_id, title, kind, archived, hide_details, cwd, plan_mode, seed, stream_floor, updated_at, pinned, color, paused, context_floor, model_alias, reasoning_effort, group_id, manual_order, avatar_path, queue_paused, queue_version, locked, read_sequence, "temporary", branch_source_id, branch_source_title, branch_after_message_sequence FROM conversations WHERE account_id = ? AND temporary=0 ORDER BY pinned DESC, updated_at DESC, id
 `
 
 func (q *Queries) ListConversations(ctx context.Context, accountID string) ([]Conversation, error) {
@@ -245,6 +248,9 @@ func (q *Queries) ListConversations(ctx context.Context, accountID string) ([]Co
 			&i.Locked,
 			&i.ReadSequence,
 			&i.Temporary,
+			&i.BranchSourceID,
+			&i.BranchSourceTitle,
+			&i.BranchAfterMessageSequence,
 		); err != nil {
 			return nil, err
 		}

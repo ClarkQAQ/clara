@@ -2226,17 +2226,20 @@ func (q *Queries) InsertAgentAutomationRun(ctx context.Context, arg InsertAgentA
 }
 
 const insertAgentBranch = `-- name: InsertAgentBranch :exec
-INSERT INTO conversations(id,account_id,title,kind,updated_at,seed,group_id) VALUES(?,?,?,?,?,?,?)
+INSERT INTO conversations(id,account_id,title,kind,updated_at,seed,group_id,branch_source_id,branch_source_title)
+VALUES(?,?,?,?,?,?,?,?,?)
 `
 
 type InsertAgentBranchParams struct {
-	ID        string
-	AccountID string
-	Title     string
-	Kind      string
-	UpdatedAt int64
-	Seed      []byte
-	GroupID   string
+	ID                string
+	AccountID         string
+	Title             string
+	Kind              string
+	UpdatedAt         int64
+	Seed              []byte
+	GroupID           string
+	BranchSourceID    string
+	BranchSourceTitle string
 }
 
 func (q *Queries) InsertAgentBranch(ctx context.Context, arg InsertAgentBranchParams) error {
@@ -2248,6 +2251,8 @@ func (q *Queries) InsertAgentBranch(ctx context.Context, arg InsertAgentBranchPa
 		arg.UpdatedAt,
 		arg.Seed,
 		arg.GroupID,
+		arg.BranchSourceID,
+		arg.BranchSourceTitle,
 	)
 	return err
 }
@@ -2985,7 +2990,7 @@ UPDATE conversations SET temporary=0, updated_at=?1,
   read_sequence=max(read_sequence, coalesce(
     (SELECT max(r.sequence) FROM sidebar_replies r WHERE r.conversation_id=conversations.id), 0))
 WHERE id=?2 AND account_id=?3 AND temporary=1
-RETURNING id, account_id, title, kind, archived, hide_details, cwd, plan_mode, seed, stream_floor, updated_at, pinned, color, paused, context_floor, model_alias, reasoning_effort, group_id, manual_order, avatar_path, queue_paused, queue_version, locked, read_sequence, "temporary"
+RETURNING id, account_id, title, kind, archived, hide_details, cwd, plan_mode, seed, stream_floor, updated_at, pinned, color, paused, context_floor, model_alias, reasoning_effort, group_id, manual_order, avatar_path, queue_paused, queue_version, locked, read_sequence, "temporary", branch_source_id, branch_source_title, branch_after_message_sequence
 `
 
 type SaveTemporaryConversationParams struct {
@@ -3023,8 +3028,22 @@ func (q *Queries) SaveTemporaryConversation(ctx context.Context, arg SaveTempora
 		&i.Locked,
 		&i.ReadSequence,
 		&i.Temporary,
+		&i.BranchSourceID,
+		&i.BranchSourceTitle,
+		&i.BranchAfterMessageSequence,
 	)
 	return i, err
+}
+
+const setAgentBranchBoundary = `-- name: SetAgentBranchBoundary :exec
+UPDATE conversations SET branch_after_message_sequence=coalesce(
+  (SELECT max(sequence) FROM messages WHERE conversation_id=?1), 0
+) WHERE id=?1
+`
+
+func (q *Queries) SetAgentBranchBoundary(ctx context.Context, branchID string) error {
+	_, err := q.db.ExecContext(ctx, setAgentBranchBoundary, branchID)
+	return err
 }
 
 const setAgentIncomingMessageChannel = `-- name: SetAgentIncomingMessageChannel :exec
@@ -3152,21 +3171,6 @@ type TouchAgentConversationParams struct {
 
 func (q *Queries) TouchAgentConversation(ctx context.Context, arg TouchAgentConversationParams) error {
 	_, err := q.db.ExecContext(ctx, touchAgentConversation, arg.UpdatedAt, arg.ID)
-	return err
-}
-
-const touchAgentConversationWithTitle = `-- name: TouchAgentConversationWithTitle :exec
-UPDATE conversations SET updated_at=?,title=? WHERE id=?
-`
-
-type TouchAgentConversationWithTitleParams struct {
-	UpdatedAt int64
-	Title     string
-	ID        string
-}
-
-func (q *Queries) TouchAgentConversationWithTitle(ctx context.Context, arg TouchAgentConversationWithTitleParams) error {
-	_, err := q.db.ExecContext(ctx, touchAgentConversationWithTitle, arg.UpdatedAt, arg.Title, arg.ID)
 	return err
 }
 

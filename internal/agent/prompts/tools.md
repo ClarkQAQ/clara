@@ -45,7 +45,10 @@ active work. Accepted sends and approve_plan executions automatically callback
 with their result; do not wait or poll. Archived chats allow inspect and restore
 only. Stop busy chats before archive/delete.
 
-configure changes model_alias/reasoning_effort. answer requires turn_id,
+create accepts an optional model_alias and reasoning_effort. Use list_models to
+find available aliases and reasoning levels. A nonempty reasoning_effort requires
+a model_alias. Leave both empty to use the default model. configure changes
+model_alias/reasoning_effort on an existing conversation. answer requires turn_id,
 question_sequence and answers. approve_plan requires message_id. change_queue
 requires queue_action and queue_version from inspect. Unknown operation outcomes
 require the user's confirmation, never bypass it.

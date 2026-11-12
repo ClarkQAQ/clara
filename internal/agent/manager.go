@@ -70,7 +70,14 @@ func (s *Service) manage(ctx context.Context, j job, call string, in manageInput
 		}
 		return ordinary, nil
 	case "create":
-		return s.Create(ctx, j.account, in.Title, false)
+		var selection ModelSelection
+		if in.ModelAlias != nil {
+			selection.Alias = *in.ModelAlias
+		}
+		if in.Effort != nil {
+			selection.Effort = *in.Effort
+		}
+		return s.createConversation(ctx, j.account, in.Title, false, "", "", false, selection)
 	case "send", "approve_plan":
 		return s.dispatchMessage(ctx, j, call, in)
 	}

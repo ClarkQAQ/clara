@@ -32,7 +32,8 @@ SELECT body FROM events WHERE conversation_id=? AND kind='plan' ORDER BY sequenc
 UPDATE conversations SET plan_mode=? WHERE id=? AND kind='ordinary';
 
 -- name: InsertAgentBranch :exec
-INSERT INTO conversations(id,account_id,title,kind,updated_at,seed,group_id) VALUES(?,?,?,?,?,?,?);
+INSERT INTO conversations(id,account_id,title,kind,updated_at,seed,group_id,branch_source_id,branch_source_title)
+VALUES(?,?,?,?,?,?,?,?,?);
 
 -- name: CopyAgentBranchMessages :exec
 INSERT INTO messages(id,conversation_id,turn_id,role,body,reply_to,attachments,created_at,plan_proposal,source_agent_id,source_name,channel_id,channel_label)
@@ -40,6 +41,11 @@ INSERT INTO messages(id,conversation_id,turn_id,role,body,reply_to,attachments,c
   attachments,created_at,plan_proposal,source_agent_id,source_name,channel_id,channel_label
   FROM messages WHERE messages.conversation_id=sqlc.arg(source_id) AND (messages.sequence<=sqlc.arg(through) OR sqlc.arg(through)=0)
   AND NOT EXISTS (SELECT 1 FROM submissions p WHERE p.id=messages.id AND p.status<>'delivered') ORDER BY sequence;
+
+-- name: SetAgentBranchBoundary :exec
+UPDATE conversations SET branch_after_message_sequence=coalesce(
+  (SELECT max(sequence) FROM messages WHERE conversation_id=sqlc.arg(branch_id)), 0
+) WHERE id=sqlc.arg(branch_id);
 
 -- name: AgentBranchCheckpoint :one
 SELECT m.sequence,t.checkpoint FROM messages m
@@ -531,9 +537,6 @@ UPDATE messages SET channel_id=sqlc.arg(binding_id),channel_label=(SELECT platfo
 
 -- name: InsertAgentChannelInput :exec
 INSERT INTO channel_inputs(message_id,binding_id,reply_key) VALUES(?,?,?);
-
--- name: TouchAgentConversationWithTitle :exec
-UPDATE conversations SET updated_at=?,title=? WHERE id=?;
 
 -- name: AgentActiveRunDetails :one
 SELECT id,state,checkpoint FROM runs WHERE conversation_id=? AND state IN ('queued','running');

@@ -147,7 +147,7 @@ func TestBranchAtReplyWithAndWithoutCheckpoint(t *testing.T) {
 		return turn
 	}
 	first := send("保留这一轮")
-	send("排除后续内容")
+	second := send("排除后续内容")
 	if _, err := s.Branch(ctx, "two", chat.ID, "", first+":answer"); err == nil {
 		t.Fatal("another account created a branch")
 	}
@@ -162,13 +162,48 @@ func TestBranchAtReplyWithAndWithoutCheckpoint(t *testing.T) {
 			t.Fatal(err)
 		}
 		var count int
-		var seed string
-		if err := s.DB.QueryRowContext(ctx, `SELECT c.seed,(SELECT count(*) FROM messages WHERE conversation_id=c.id)
-		FROM conversations c WHERE c.id=?`, branch.ID).Scan(&seed, &count); err != nil || count != 2 {
+		var sequence int64
+		if err := s.DB.QueryRowContext(ctx, `SELECT count(*),max(sequence) FROM messages WHERE conversation_id=?`,
+			branch.ID).Scan(&count, &sequence); err != nil || count != 2 {
 			t.Fatalf("branch contains %d messages: %v", count, err)
 		}
+		if branch.BranchSourceID != chat.ID || branch.BranchSourceTitle != chat.Title || branch.BranchAfterMessageSequence != sequence {
+			t.Fatalf("branch origin = %q, %q, %d, want %q, %q, %d", branch.BranchSourceID, branch.BranchSourceTitle,
+				branch.BranchAfterMessageSequence, chat.ID, chat.Title, sequence)
+		}
+		seed := string(branch.Seed)
 		if !strings.Contains(seed, "保留这一轮") || strings.Contains(seed, "排除后续内容") {
 			t.Fatalf("invalid branch history: %s", seed)
 		}
+	}
+	whole, err := s.Branch(ctx, "one", chat.ID, "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var lastMessage string
+	if err := s.DB.QueryRowContext(ctx, "SELECT id FROM messages WHERE sequence=? AND conversation_id=?",
+		whole.BranchAfterMessageSequence, whole.ID).Scan(&lastMessage); err != nil || lastMessage != whole.ID+":"+second+":answer" {
+		t.Fatalf("full branch boundary = %q, err=%v", lastMessage, err)
+	}
+}
+
+func TestEmptyBranchRetainsOriginAfterSourceDeletion(t *testing.T) {
+	ctx := t.Context()
+	s := testService(t)
+	source, err := s.Create(ctx, "one", "空会话", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	branch, err := s.Branch(ctx, "one", source.ID, "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Delete(ctx, "one", source.ID, false); err != nil {
+		t.Fatal(err)
+	}
+	branch, err = s.Get(ctx, "one", branch.ID)
+	if err != nil || branch.BranchSourceID != source.ID || branch.BranchSourceTitle != source.Title || branch.BranchAfterMessageSequence != 0 {
+		t.Fatalf("empty branch origin = %q, %q, %d, err=%v", branch.BranchSourceID, branch.BranchSourceTitle,
+			branch.BranchAfterMessageSequence, err)
 	}
 }

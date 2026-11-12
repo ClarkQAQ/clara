@@ -827,6 +827,21 @@ func finishTurn(ctx context.Context, tx *sql.Tx, j job, state *checkpoint, statu
 		if err != nil {
 			return err
 		}
+		if status == "completed" && strings.TrimSpace(state.Final) != "" {
+			input, err := q.AgentConversationTitleInput(ctx, query.AgentConversationTitleInputParams{
+				TurnID: j.turn, ConversationID: j.conversation,
+			})
+			if err != nil && !errors.Is(err, sql.ErrNoRows) {
+				return err
+			}
+			if err == nil {
+				if err := q.SetAgentConversationTitleReply(ctx, query.SetAgentConversationTitleReplyParams{
+					TurnID: j.turn, ConversationID: j.conversation, MessageID: input,
+				}); err != nil {
+					return err
+				}
+			}
+		}
 	}
 
 	if err := q.FinishAgentRun(ctx, query.FinishAgentRunParams{State: status, Error: detail, FinishedAt: now(), ID: j.turn}); err != nil {

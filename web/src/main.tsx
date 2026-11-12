@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import {
   Archive, ArrowDown, ArrowLeft, ArrowUp, Bookmark, File, Folder, History, House, MessageCircleDashed,
   List, LogOut, Monitor, MoreHorizontal, LayoutGrid, Palette, Database, Link2, Shield, Image, BookOpen, RotateCcw, Pause, SlidersHorizontal, PanelLeft, Plus, Search,
-  Settings, Volume2, Play, Square, SquarePen, Trash2, X, Reply, Clock, ChevronDown, ChevronRight, Lock, LockOpen,
+  Settings, Volume2, Play, Square, SquarePen, Trash2, X, Reply, Clock, ChevronDown, ChevronRight, Lock, LockOpen, GitBranch,
 } from 'lucide-react'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { api, download, fileRequest, tokenKey } from './api'
@@ -158,6 +158,10 @@ function Login({ onLogin, notice }: {onLogin: (account: Account) => void; notice
   </main>
 }
 
+function conversationHash(id: string) {
+  return id ? '#chat=' + encodeURIComponent(id) : ''
+}
+
 function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, openAdmin, leaveAdmin }: {
   account: Account
   setAccount: (value: Account | undefined) => void
@@ -210,6 +214,7 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
   const conversationRequest = useRef(0)
   const clara = conversations.find(item => item.clara)
   const current = temporaryChat ?? conversations.find(item => item.id === active)
+  const branchSource = current?.branchSourceId ? conversations.find(item => item.id === current.branchSourceId) : undefined
   const activeProject = current?.groupId || (!active ? draftProject : '')
   const project = projects?.groups.find(item => item.id === activeProject)
   useEffect(() => {
@@ -264,7 +269,7 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
   }, [])
 
   const currentChat = page === 'chat' ? active : ''
-  const { activities, notices, foreground, markRead, dismiss } = useConversationActivity(currentChat, refresh)
+  const { activities, notices, foreground, markRead, dismiss } = useConversationActivity(currentChat, conversations, refresh)
   const indicators = useMemo(() => {
     const result = new Map<string, ConversationIndicator>()
     for (const item of activities.values()) {
@@ -369,6 +374,10 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
     }
   }
 
+  function updateTemporaryTitle(id: string, title: string) {
+    setTemporaryChat(item => item?.id === id && item.title !== title ? {...item, title} : item)
+  }
+
   async function saveTemporary() {
     const session = temporary.current
     if (!session?.id || session.saving) return
@@ -390,6 +399,7 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
         setTemporaryChat(undefined)
         setTemporaryMode(false)
       }
+      void refresh().catch(() => {})
     } catch (reason) {
       if (temporary.current === session) report(reason)
     } finally {
@@ -422,7 +432,8 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
       setSavingModel(true)
       try {
         const result = await api.setConversationPresentation({id:current.id,modelAlias:value.alias,reasoningEffort:value.effort})
-        if (result.conversation) setTemporaryChat(item => item?.id === current.id && result.conversation?.temporary ? result.conversation : item)
+        if (result.conversation) setTemporaryChat(item => item?.id === current.id && result.conversation?.temporary
+          ? {...result.conversation, title: item.title} : item)
         setConversations(items=>items.map(item=>item.id===current.id ? {...item,modelAlias:value.alias,reasoningEffort:value.effort} : item))
       } catch(reason) {
         refreshCatalog()
@@ -632,7 +643,8 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
         </div>)}
       </section>}
       <div className="chat-workspace" hidden={page!=='chat'}>{current ?
-        <Chat key={current.id} conversation={current} refresh={refresh} goHome={() => choose('chat')} openConversation={id => choose('chat',id)}
+        <Chat key={current.id} conversation={current} branchSource={branchSource} refresh={refresh} onTemporaryTitle={current.temporary ? updateTemporaryTitle : undefined}
+          goHome={() => choose('chat')} openConversation={id => choose('chat',id)}
           catalog={catalog} choice={modelChoice} changeModel={changeModel} savingModel={savingModel} refreshCatalog={refreshCatalog} report={report}
           project={project} activity={activities.get(current.id)} visible={foreground && !drawer && !search && currentChat === current.id} markRead={markRead} /> :
         active ? <div className="empty-main"><p>正在读取会话</p><button className="chip" onClick={() => choose('chat')}>返回主页</button></div> :
@@ -895,7 +907,7 @@ function isDraftEvent(event: Event) {
   return event.kind === 'text.delta' || event.kind === 'reasoning.preview'
 }
 
-function useTimeline(id: string, smooth: boolean, resident: boolean, refresh: () => Promise<void>) {
+function useTimeline(id: string, smooth: boolean, resident: boolean, refresh: () => Promise<void>, onTitle?: (id: string, title: string) => void) {
   const [timeline, setTimeline] = useState<Timeline>({
     messages: [], turns: [], events: [], contextOperations: [], hasOlder: false, playbackEpoch: 0, liveTurns: new Set(), liveMessages: new Set(),
   })
@@ -906,6 +918,8 @@ function useTimeline(id: string, smooth: boolean, resident: boolean, refresh: ()
   const loading = useRef(false)
   const refreshMetadata = useRef(refresh)
   refreshMetadata.current = refresh
+  const updateTitle = useRef(onTitle)
+  updateTitle.current = onTitle
 
   function setFeedback(message: string, disliked: boolean) {
     setTimeline(previous => ({...previous, messages: previous.messages.map(item => item.id === message ? {...item, disliked} : item)}))
@@ -927,6 +941,8 @@ function useTimeline(id: string, smooth: boolean, resident: boolean, refresh: ()
     }
     async function snapshot(live: boolean) {
       const value = await (resident ? api.getClaraTimeline : api.getTimeline)({id}, {signal})
+      if (signal.aborted) return
+      if ('title' in value && value.title) updateTitle.current?.(id, value.title)
       setTimeline(previous => {
         const first = value.messages[0]?.sequence
         const gap = first !== undefined && previous.messages.length > 0 && first > previous.messages.at(-1)!.sequence
@@ -984,6 +1000,10 @@ function useTimeline(id: string, smooth: boolean, resident: boolean, refresh: ()
               cursor = event.sequence
               if (event.kind === 'lock') {
                 void refreshMetadata.current().catch(() => {})
+                continue
+              }
+              if (event.kind === 'conversation.title') {
+                if (updateTitle.current) await snapshot(true)
                 continue
               }
               if (event.kind === 'feedback') {
@@ -1063,13 +1083,14 @@ type ContextRequest = {
   resolve: (operation?: ContextOperation) => void
 }
 
-function Chat({ conversation, refresh, goHome, openConversation, catalog, choice, changeModel, savingModel, refreshCatalog, report, project, activity, visible, markRead }: {
+function Chat({ conversation, branchSource, refresh, onTemporaryTitle, goHome, openConversation, catalog, choice, changeModel, savingModel, refreshCatalog, report, project, activity, visible, markRead }: {
   conversation: Conversation; refresh: () => Promise<void>; goHome: () => void; openConversation: (id:string) => void; catalog?:ListModelsResponse; refreshCatalog:()=>void; report: ErrorHandler
-  choice:ModelChoice; changeModel:(choice:ModelChoice)=>Promise<void>; savingModel:boolean; project?:SidebarGroup
+  choice:ModelChoice; changeModel:(choice:ModelChoice)=>Promise<void>; savingModel:boolean; project?:SidebarGroup; branchSource?:Conversation
   activity?:ConversationActivity; visible:boolean; markRead:(id:string,sequence:bigint)=>void
+  onTemporaryTitle?: (id:string, title:string) => void
 }) {
   const {messages: timelineMessages, turns, events, contextOperations, online, missing, hasOlder, paging, loadOlder, queue, setQueue, planMode: timelineMode, setFeedback, liveTurns, liveMessages, playbackEpoch} =
-    useTimeline(conversation.id, !conversation.clara, conversation.clara, refresh)
+    useTimeline(conversation.id, !conversation.clara, conversation.clara, refresh, onTemporaryTitle)
   const messages = useMemo(() => conversation.clara
     ? timelineMessages.filter(message => message.role !== 'callback' && !message.callback)
     : timelineMessages, [conversation.clara, timelineMessages])
@@ -1360,9 +1381,27 @@ function Chat({ conversation, refresh, goHome, openConversation, catalog, choice
     </time>
   }
   const contextRows: ContextRow[] = optimisticContextOperation ? [...contextOperations, optimisticContextOperation] : contextOperations
+  const branchSequence = conversation.branchAfterMessageSequence
+  const firstSequence = messages[0]?.sequence
+  let showBranchOrigin = !!conversation.branchSourceId && (hasOlder
+    ? firstSequence !== undefined && firstSequence <= branchSequence
+    : firstSequence !== undefined || branchSequence === 0n)
   let nextContextRow = 0
-  function contextRowsBefore(messageSequence?: bigint) {
+  function timelineMarkersBefore(messageSequence?: bigint) {
     const rows: React.ReactNode[] = []
+    if (showBranchOrigin && (messageSequence === undefined || messageSequence > branchSequence)) {
+      rows.push(<div className="branch-origin" key="branch-origin">
+        <span className="branch-origin-label">
+          <GitBranch aria-hidden="true" />
+          <span>接续自 {branchSource ? <a href={conversationHash(branchSource.id)} onClick={event => {
+            if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+            event.preventDefault()
+            openConversation(branchSource.id)
+          }}>{branchSource.title}</a> : conversation.branchSourceTitle}</span>
+        </span>
+      </div>)
+      showBranchOrigin = false
+    }
     while (nextContextRow < contextRows.length) {
       const operation = contextRows[nextContextRow]
       if (messageSequence !== undefined && operation.afterMessageSequence >= messageSequence) break
@@ -1376,7 +1415,7 @@ function Chat({ conversation, refresh, goHome, openConversation, catalog, choice
     const turn = byTurn.get(message.turnId)
     const final = turn && finalMessages.get(turn.id) === message.id
     const endOfUnfinished = turn && !conversation.clara && !finalMessages.has(turn.id) && lastMessages.get(turn.id) === message.id && (!isActiveTurn(turn) || i === messages.length - 1)
-    const rows = contextRowsBefore(message.sequence)
+    const rows = timelineMarkersBefore(message.sequence)
     rows.push(timelineDate(message.id, message.createdAt))
     const renderMessage = (draft?: string, reveals?: ReplyReveal[]) => <Message key={message.id} ownerId={conversation.id} message={message} draft={draft}
       reveals={reveals} live={liveMessages.has(message.id)} quote={byMessage.get(message.replyTo)} onReply={conversation.locked ? undefined : () => {
@@ -1401,7 +1440,7 @@ function Chat({ conversation, refresh, goHome, openConversation, catalog, choice
     if (endOfUnfinished && !conversation.clara) rows.push(process(turn))
     return rows
   })
-  timelineRows.push(...contextRowsBefore())
+  timelineRows.push(...timelineMarkersBefore())
   const rewriteDisabled = conversation.locked || !!running || forceQueue || !!contextRequest || !!queue?.messages.length
 
   return <div className={'chat-layout ' + (conversation.clara ? 'clara-chat' : 'ordinary-chat') + (panel ? ' with-panel':'')}
@@ -1867,7 +1906,7 @@ function App() {
   }
 
   function updateWorkspace(id: string) {
-    workspaceHash.current = id ? '#chat=' + encodeURIComponent(id) : ''
+    workspaceHash.current = conversationHash(id)
     if (location.pathname === '/') history.replaceState(null, '', '/' + workspaceHash.current)
     else history.replaceState({workspaceHash: workspaceHash.current}, '', location.href)
   }

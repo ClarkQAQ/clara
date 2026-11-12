@@ -85,7 +85,8 @@ func readHistory(ctx context.Context, tx *sql.Tx, conversation string) (historyS
 func (s *Service) Branch(ctx context.Context, account, conversation, title, messageID string) (query.Conversation, error) {
 	var out query.Conversation
 	err := s.DB.Transaction(ctx, func(tx *sql.Tx) error {
-		source, err := mutableConversation(ctx, query.New(tx), account, conversation)
+		q := query.New(tx)
+		source, err := mutableConversation(ctx, q, account, conversation)
 		if err != nil {
 			return err
 		}
@@ -112,7 +113,7 @@ func (s *Service) Branch(ctx context.Context, account, conversation, title, mess
 		if messageID == "" {
 			history, err = readHistory(ctx, tx, conversation)
 		} else {
-			project, err := readProject(ctx, query.New(tx), account, source.GroupID)
+			project, err := readProject(ctx, q, account, source.GroupID)
 			if err != nil {
 				return err
 			}
@@ -128,17 +129,21 @@ func (s *Service) Branch(ctx context.Context, account, conversation, title, mess
 		if err != nil {
 			return err
 		}
-		err = query.New(tx).InsertAgentBranch(ctx, query.InsertAgentBranchParams{
+		err = q.InsertAgentBranch(ctx, query.InsertAgentBranchParams{
 			ID: key, AccountID: account, Title: title, Kind: "ordinary", UpdatedAt: now(), Seed: raw, GroupID: source.GroupID,
+			BranchSourceID: source.ID, BranchSourceTitle: source.Title,
 		})
 		if err != nil {
 			return err
 		}
-		err = query.New(tx).CopyAgentBranchMessages(ctx, query.CopyAgentBranchMessagesParams{BranchID: key, SourceID: conversation, Through: through})
+		err = q.CopyAgentBranchMessages(ctx, query.CopyAgentBranchMessagesParams{BranchID: key, SourceID: conversation, Through: through})
 		if err != nil {
 			return err
 		}
-		out, err = query.New(tx).Conversation(ctx, query.ConversationParams{AccountID: account, ID: key})
+		if err := q.SetAgentBranchBoundary(ctx, key); err != nil {
+			return err
+		}
+		out, err = q.Conversation(ctx, query.ConversationParams{AccountID: account, ID: key})
 		return err
 	})
 	return out, err

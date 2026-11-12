@@ -26,7 +26,7 @@ func (q *Queries) ConversationMemoryScope(ctx context.Context, arg ConversationM
 }
 
 const listManagedConversations = `-- name: ListManagedConversations :many
-SELECT c.id, c.account_id, c.title, c.kind, c.archived, c.hide_details, c.cwd, c.plan_mode, c.seed, c.stream_floor, c.updated_at, c.pinned, c.color, c.paused, c.context_floor, c.model_alias, c.reasoning_effort, c.group_id, c.manual_order, c.avatar_path, c.queue_paused, c.queue_version, c.locked, c.read_sequence, c."temporary" FROM conversations c JOIN conversation_memory_scope s ON s.id = c.id
+SELECT c.id, c.account_id, c.title, c.kind, c.archived, c.hide_details, c.cwd, c.plan_mode, c.seed, c.stream_floor, c.updated_at, c.pinned, c.color, c.paused, c.context_floor, c.model_alias, c.reasoning_effort, c.group_id, c.manual_order, c.avatar_path, c.queue_paused, c.queue_version, c.locked, c.read_sequence, c."temporary", c.branch_source_id, c.branch_source_title, c.branch_after_message_sequence FROM conversations c JOIN conversation_memory_scope s ON s.id = c.id
 WHERE c.account_id = ? AND c.kind = 'ordinary' AND s.memory_scope = ''
 ORDER BY c.pinned DESC, c.updated_at DESC, c.id
 `
@@ -66,6 +66,9 @@ func (q *Queries) ListManagedConversations(ctx context.Context, accountID string
 			&i.Locked,
 			&i.ReadSequence,
 			&i.Temporary,
+			&i.BranchSourceID,
+			&i.BranchSourceTitle,
+			&i.BranchAfterMessageSequence,
 		); err != nil {
 			return nil, err
 		}
