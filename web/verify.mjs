@@ -219,7 +219,21 @@ async function verifyAdmin(browser, viewport, mobile, name, gatewayToken) {
       await page.mouse.move(railBounds.x+railBounds.width/2,railBounds.y+railBounds.height/2)
       await page.waitForTimeout(220)
       assert(await pinSidebar.isVisible())
-      await hoverArea('主页','Clara Cloud')
+      for(const [label,title,headingLabel] of [
+        ['资料空间','资料空间','全部'],
+        ['定时任务','定时任务','安排任务'],
+        ['设置','设置','常规'],
+        ['主页','Clara Cloud'],
+      ]) {
+        await hoverArea(label,title)
+        const target=rail.getByRole('button',{name:label,exact:true})
+        await target.click()
+        if(headingLabel) await main.getByRole('heading',{name:headingLabel,exact:true}).waitFor()
+        else await page.locator('.home-greeting h1').waitFor()
+        assert.equal(await target.getAttribute('aria-current'),'page')
+        assert.equal(await target.getAttribute('aria-expanded'),'true')
+        assert.equal(await sidebar.evaluate(node=>getComputedStyle(node).opacity),'1')
+      }
       await page.mouse.move(viewport.width-50,viewport.height/2)
       await sidebar.waitFor({state:'hidden'})
       assert.deepEqual(await main.boundingBox(),collapsedBounds)

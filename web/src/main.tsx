@@ -508,8 +508,9 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
   function chooseRail(area: NavigationArea, event: React.MouseEvent<HTMLButtonElement>) {
     const keyboard = event.detail === 0
     const touch = 'pointerType' in event.nativeEvent && event.nativeEvent.pointerType === 'touch'
-    const openPreview = !sidebar && !matchMedia(mobileNavigation).matches && (keyboard || touch)
-    if (!openPreview || area !== activeArea) {
+    const openPreview = !sidebar && !matchMedia(mobileNavigation).matches
+    const openCurrentPreview = openPreview && area === activeArea && (keyboard || touch)
+    if (!openCurrentPreview) {
       if (area === 'settings') openSetting('general')
       else choose(area, area === 'chat' && admin ? active : '')
     }
