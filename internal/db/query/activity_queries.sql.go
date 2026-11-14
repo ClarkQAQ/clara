@@ -15,7 +15,10 @@ SELECT c.id, c.title, c.locked, c.read_sequence,
     SELECT 1 FROM conversation_title_jobs j WHERE j.conversation_id=c.id AND j.turn_id IS NOT NULL
   ) AS INTEGER) AS title_pending,
   CAST(coalesce(
-    (SELECT t.state FROM turns t WHERE t.conversation_id=c.id AND t.state IN ('queued','running')),
+    (SELECT CASE WHEN t.state='running' AND EXISTS (
+      SELECT 1 FROM question_waits w WHERE w.turn_id=t.id AND w.deadline_ms=0 AND w.resolved_at=0
+    ) THEN 'waiting_for_input' ELSE t.state END
+    FROM turns t WHERE t.conversation_id=c.id AND t.state IN ('queued','running')),
     (SELECT t.state FROM resident_runs t WHERE t.conversation_id=c.id AND t.state IN ('queued','running')),
     ''
   ) AS TEXT) AS state,

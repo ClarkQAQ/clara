@@ -16,7 +16,6 @@ import (
 	"clara-cloud/internal/db"
 	"clara-cloud/internal/db/query"
 	"clara-code/pkg/model"
-	"clara-code/pkg/tool"
 	"clara-code/pkg/util/id"
 )
 
@@ -407,6 +406,9 @@ func TestDelegatedQuestionYieldsSlotAndAnswerRace(t *testing.T) {
 	defer cancel()
 	j, state := supervisorTest(t, s)
 	c := ordinaryTest(t, s)
+	if err := s.SetPlanMode(ctx, "one", c.ID, true); err != nil {
+		t.Fatal(err)
+	}
 	d := dispatchTest(t, s, j, manageInput{ID: c.ID, Text: "先询问"})
 	if d.Status != "queued" {
 		t.Fatalf("quota should durably queue dispatch: %+v", d)
@@ -418,11 +420,10 @@ func TestDelegatedQuestionYieldsSlotAndAnswerRace(t *testing.T) {
 		t.Fatal(err)
 	}
 	target := nextJob(t, s, c.ID)
-	run, release, ok := s.acquire(ctx, target)
+	_, release, ok := s.acquire(ctx, target)
 	if !ok {
 		t.Fatal("acquire target")
 	}
-	defer s.release(target, release)
 	state, err := s.begin(ctx, target)
 	if err != nil {
 		t.Fatal(err)
@@ -430,24 +431,15 @@ func TestDelegatedQuestionYieldsSlotAndAnswerRace(t *testing.T) {
 	if _, err := s.receive(ctx, target, state); err != nil {
 		t.Fatal(err)
 	}
-	seq, err := s.openQuestion(ctx, target, "question", []tool.Question{{ID: "choice", Text: "选择", Options: []string{"一", "二"}}})
+	request, err := s.openQuestion(ctx, target, "question", questionInput{
+		Questions: []question{{ID: "choice", Text: "选择", Options: []string{"一", "二"}}},
+	}, model.Usage{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	done := make(chan error, 1)
-	go func() { _, err := s.waitQuestion(run, target, seq); done <- err }()
-	for {
-		s.mu.Lock()
-		waiting := s.waiting[target.turn]
-		s.mu.Unlock()
-		if waiting {
-			break
-		}
-		select {
-		case <-ctx.Done():
-			t.Fatal(ctx.Err())
-		case <-time.After(time.Millisecond):
-		}
+	s.release(target, release)
+	if runnable, err := s.DB.Q.AgentRunnableOrdinaryRuns(ctx); err != nil || len(runnable) != 0 {
+		t.Fatalf("waiting turn was runnable: %v, %v", runnable, err)
 	}
 	if err := s.Clara.promoteEvents(ctx); err != nil {
 		t.Fatal(err)
@@ -464,7 +456,9 @@ func TestDelegatedQuestionYieldsSlotAndAnswerRace(t *testing.T) {
 	var group sync.WaitGroup
 	answers := make(chan error, 2)
 	for _, answer := range []string{"一", "二"} {
-		group.Go(func() { answers <- s.Answer(ctx, "one", c.ID, target.turn, seq, map[string]string{"choice": answer}) })
+		group.Go(func() {
+			answers <- s.Answer(ctx, "one", c.ID, target.turn, request.Sequence, map[string]string{"choice": answer})
+		})
 	}
 	group.Wait()
 	close(answers)
@@ -479,17 +473,21 @@ func TestDelegatedQuestionYieldsSlotAndAnswerRace(t *testing.T) {
 	if success != 1 {
 		t.Fatalf("answer race accepted %d", success)
 	}
-	select {
-	case err := <-done:
-		t.Fatalf("target resumed before the account slot was released: %v", err)
-	case <-time.After(150 * time.Millisecond):
+	if runnable, err := s.DB.Q.AgentRunnableOrdinaryRuns(ctx); err != nil || len(runnable) != 1 || runnable[0].RunID != target.turn {
+		t.Fatalf("answered turn was not runnable: %v, %v", runnable, err)
+	}
+	if _, cancel, ok := s.acquire(ctx, target); ok {
+		s.release(target, cancel)
+		t.Fatal("target resumed before the account slot was released")
 	}
 	if _, err := s.complete(ctx, parent, parentState); err != nil {
 		t.Fatal(err)
 	}
 	s.release(parent, parentCancel)
-	if err := <-done; err != nil {
-		t.Fatal(err)
+	if _, cancel, ok := s.acquire(ctx, target); ok {
+		defer s.release(target, cancel)
+	} else {
+		t.Fatal("target could not resume after the account slot was released")
 	}
 	if err := s.finish(ctx, target, state, "completed", ""); err != nil {
 		t.Fatal(err)
@@ -532,6 +530,9 @@ func TestDelegationQuestionRecovery(t *testing.T) {
 	s := testService(t)
 	ctx := context.Background()
 	c := ordinaryTest(t, s)
+	if err := s.SetPlanMode(ctx, "one", c.ID, true); err != nil {
+		t.Fatal(err)
+	}
 	submitTest(t, s, c.ID, "ask", "steer")
 	j := nextJob(t, s, c.ID)
 	state, err := s.begin(ctx, j)
@@ -539,11 +540,11 @@ func TestDelegationQuestionRecovery(t *testing.T) {
 		t.Fatal(err)
 	}
 	input := `{"questions":[{"id":"q","text":"question"}]}`
-	seq, err := s.openQuestion(ctx, j, "ask", []tool.Question{{ID: "q", Text: "question"}})
+	request, err := s.openQuestion(ctx, j, "ask", questionInput{Questions: []question{{ID: "q", Text: "question"}}}, model.Usage{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Answer(ctx, "one", c.ID, j.turn, seq, map[string]string{"q": "answer"}); err != nil {
+	if err := s.Answer(ctx, "one", c.ID, j.turn, request.Sequence, map[string]string{"q": "answer"}); err != nil {
 		t.Fatal(err)
 	}
 	state.Staged = []model.Message{{Role: model.MessageRoleAssistant, Content: []model.MessagePart{model.ToolCallPart{ToolCallID: "ask", ToolName: "request_user_input", Input: input}}}}

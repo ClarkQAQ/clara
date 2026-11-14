@@ -32,6 +32,8 @@ type Service struct {
 	key           *secret.Box
 	logs          requestlog.Store
 	client        *http.Client
+	titleClient   *http.Client
+	upstreamIdle  time.Duration
 	chains        continuationStore
 }
 
@@ -44,13 +46,17 @@ func New(database *db.Store, authentication auth.Service, cfg config.Env, logger
 	if err != nil {
 		return nil, err
 	}
-	transport := http.DefaultTransport.(*http.Transport).Clone()
-	transport.ResponseHeaderTimeout = 45 * time.Second
 	return &Service{
 		DB: database.For(db.Routing), Auth: authentication, Config: cfg, Log: logger, key: key,
-		logs: requestlog.New(database), client: &http.Client{Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
+		logs: requestlog.New(database), client: newHTTPClient(45 * time.Second), titleClient: newHTTPClient(0), upstreamIdle: 2 * time.Minute,
 		chains: continuationStore{entries: map[chainKey]continuation{}},
 	}, nil
+}
+
+func newHTTPClient(headerTimeout time.Duration) *http.Client {
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.ResponseHeaderTimeout = headerTimeout
+	return &http.Client{Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 }
 
 func (s *Service) environmentModel() Model {

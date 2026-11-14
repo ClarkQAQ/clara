@@ -109,6 +109,28 @@ func TestBashPersistsToAccountFiles(t *testing.T) {
 	}
 }
 
+func TestBashChangesWorkspaceDirectoryForOneCall(t *testing.T) {
+	store, _ := workspaceStore(t)
+	if err := store.Write(t.Context(), "one", "/demo/input.txt", []byte("from demo\n"), 0600, true, false); err != nil {
+		t.Fatal(err)
+	}
+	shell := CommandTool(store, nil, "one", func() string { return DefaultCwd }, false)
+	result := invoke(t, shell, Command{Script: `cd /mnt/space && cd /mnt/space/demo && pwd && cat input.txt`})
+	if result.IsError || result.Content != "Exit 0\n/mnt/space/demo\nfrom demo\n" {
+		t.Fatalf("changing directory in shell: %+v", result)
+	}
+
+	result = invoke(t, shell, Command{Script: "pwd"})
+	if result.IsError || result.Content != "Exit 0\n/mnt/space\n" {
+		t.Fatalf("starting directory of later call: %+v", result)
+	}
+
+	result = invoke(t, shell, Command{Workdir: "local:///mnt/space/demo", Script: "pwd && cat input.txt"})
+	if result.IsError || result.Content != "Exit 0\n/mnt/space/demo\nfrom demo\n" {
+		t.Fatalf("starting directory with explicit workdir: %+v", result)
+	}
+}
+
 func TestBashChecksActualSandboxCommands(t *testing.T) {
 	store, _ := workspaceStore(t)
 	shell := CommandTool(store, nil, "one", func() string { return "local:///" }, false)

@@ -1,0 +1,200 @@
+package relay
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"clara-cloud/internal/auth"
+	"clara-cloud/internal/config"
+	"clara-cloud/internal/db"
+	"clara-cloud/internal/requestlog"
+	"clara-code/pkg/model"
+)
+
+func newTitleRelayTest(t *testing.T, handler http.HandlerFunc) (*Service, model.LanguageModel) {
+	t.Helper()
+	ctx := t.Context()
+	database, err := db.Open(ctx, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { database.Close() })
+	upstream := httptest.NewServer(handler)
+	t.Cleanup(upstream.Close)
+	if _, err := database.ExecContext(ctx, "INSERT INTO accounts(id,email,password_hash,created_at) VALUES('fixture','fixture@test.local','',0)"); err != nil {
+		t.Fatal(err)
+	}
+	relay, err := New(database, auth.Service{DB: database.For(db.Accounts)}, config.Env{
+		Model: "fixture", ModelEndpoint: upstream.URL, ModelProtocol: "responses",
+	}, slog.Default())
+	if err != nil {
+		t.Fatal(err)
+	}
+	language, err := relay.AgentModel(ctx, "fixture", "fixture", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return relay, language
+}
+
+func nextTitleRelayTestLog(t *testing.T, service *Service, after int64) requestlog.Entry {
+	t.Helper()
+	return waitRequestLog(t, t.Context(), service.logs, func(entry requestlog.Entry) bool {
+		return entry.Sequence > after && entry.Finished != 0
+	})
+}
+
+func assertTitleRelayTestFailure(t *testing.T, entry requestlog.Entry, status int, code string) {
+	t.Helper()
+	if entry.Status != status || entry.State != "failed" {
+		t.Fatalf("request log = %+v, want failed with HTTP %d", entry, status)
+	}
+	var attempts []requestlog.Attempt
+	if err := json.Unmarshal(entry.Attempts, &attempts); err != nil {
+		t.Fatal(err)
+	}
+	for _, attempt := range attempts {
+		for _, failure := range attempt.Errors {
+			if failure.Code == code {
+				return
+			}
+		}
+	}
+	t.Fatalf("request attempts = %s, missing %q", entry.Attempts, code)
+}
+
+func TestConversationTitleRequestUsesItsDeadline(t *testing.T) {
+	const ordinaryTimeout = 60 * time.Millisecond
+	call := model.Call{Prompt: []model.Message{model.NewUserMessage("首条消息")}}
+	for _, phase := range []string{"headers", "body"} {
+		t.Run(phase, func(t *testing.T) {
+			started := make(chan struct{}, 1)
+			release := make(chan struct{})
+			service, language := newTitleRelayTest(t, func(w http.ResponseWriter, request *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				if phase == "body" {
+					w.(http.Flusher).Flush()
+				}
+				select {
+				case started <- struct{}{}:
+				case <-request.Context().Done():
+					return
+				}
+				select {
+				case <-release:
+				case <-request.Context().Done():
+					return
+				}
+				_, _ = io.WriteString(w, `{"id":"resp_title","object":"response","status":"completed","output":[{"id":"msg_title","type":"message","status":"completed","role":"assistant","content":[{"type":"output_text","text":"生成的标题"}]}]}`)
+			})
+			if phase == "headers" {
+				service.client.Transport.(*http.Transport).ResponseHeaderTimeout = ordinaryTimeout
+			} else {
+				service.upstreamIdle = ordinaryTimeout
+			}
+			ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+			defer cancel()
+
+			ordinary := httptest.NewRecorder()
+			ordinaryRequest := httptest.NewRequestWithContext(ctx, http.MethodPost, "/v1/responses",
+				strings.NewReader(`{"model":"fixture","input":"首条消息"}`))
+			service.execute(ordinary, ordinaryRequest, "fixture", true, nil)
+			select {
+			case <-started:
+			default:
+				t.Fatal("ordinary request did not reach upstream")
+			}
+			if ordinary.Code != http.StatusBadGateway {
+				t.Fatalf("ordinary request status = %d, body = %s", ordinary.Code, ordinary.Body)
+			}
+			previous := nextTitleRelayTestLog(t, service, 0)
+			assertTitleRelayTestFailure(t, previous, http.StatusBadGateway, "upstream_timeout")
+
+			title := make(chan error, 1)
+			go func() {
+				response, err := language.Generate(WithConversationTitleRequest(ctx), call)
+				if err == nil && (response == nil || response.Content.Text() != "生成的标题") {
+					err = errors.New("missing title response")
+				}
+				title <- err
+			}()
+			select {
+			case <-started:
+			case <-ctx.Done():
+				t.Fatal("title request did not reach upstream")
+			}
+			select {
+			case err := <-title:
+				t.Fatalf("title request ended while upstream was stalled: %v", err)
+			case <-time.After(2 * ordinaryTimeout):
+				close(release)
+			}
+			if err := <-title; err != nil {
+				t.Fatalf("title request: %v", err)
+			}
+			entry := nextTitleRelayTestLog(t, service, previous.Sequence)
+			if entry.State != "succeeded" || entry.Status != http.StatusOK {
+				t.Fatalf("title request log = %+v", entry)
+			}
+		})
+	}
+}
+
+func TestConversationTitleRequestDistinguishesDeadlineFromCancel(t *testing.T) {
+	for _, stop := range []string{"deadline", "cancel"} {
+		t.Run(stop, func(t *testing.T) {
+			started, stopped := make(chan struct{}), make(chan struct{})
+			service, language := newTitleRelayTest(t, func(w http.ResponseWriter, request *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				w.(http.Flusher).Flush()
+				close(started)
+				<-request.Context().Done()
+				close(stopped)
+			})
+			limit := 3 * time.Second
+			if stop == "deadline" {
+				limit = 400 * time.Millisecond
+			}
+			ctx, cancel := context.WithTimeout(t.Context(), limit)
+			defer cancel()
+			result := make(chan error, 1)
+			go func() {
+				requestCtx := WithoutRequestBodyLogging(WithConversationTitleRequest(ctx))
+				_, err := language.Generate(requestCtx, model.Call{
+					Prompt: []model.Message{model.NewUserMessage("首条消息")},
+				})
+				result <- err
+			}()
+			select {
+			case <-started:
+			case <-ctx.Done():
+				t.Fatal("title request did not reach upstream")
+			}
+			if stop == "cancel" {
+				cancel()
+			}
+			if err := <-result; err == nil || !errors.Is(err, ctx.Err()) {
+				t.Fatalf("title request error = %v, context error = %v", err, ctx.Err())
+			}
+			select {
+			case <-stopped:
+			case <-time.After(time.Second):
+				t.Fatal("upstream request was not canceled")
+			}
+			entry := nextTitleRelayTestLog(t, service, 0)
+			if stop == "deadline" {
+				assertTitleRelayTestFailure(t, entry, http.StatusGatewayTimeout, "conversation_title_timeout")
+			} else if entry.State != "canceled" || entry.Status == http.StatusGatewayTimeout {
+				t.Fatalf("canceled title request log = %+v", entry)
+			}
+		})
+	}
+}

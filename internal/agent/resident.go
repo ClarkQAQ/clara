@@ -89,12 +89,28 @@ func (s *Service) acquire(ctx context.Context, j job) (context.Context, context.
 	return run, cancel, true
 }
 
+// The caller holds mu.
+func (s *Service) slotAvailable(account string) bool {
+	if len(s.active) >= s.MaxTurns {
+		return false
+	}
+	if s.QuotaConcurrentTurns <= 0 {
+		return true
+	}
+	active := 0
+	for _, owner := range s.activeAccounts {
+		if owner == account {
+			active++
+		}
+	}
+	return active < s.QuotaConcurrentTurns
+}
+
 func (s *Service) release(j job, cancel context.CancelFunc) {
 	cancel()
 	s.mu.Lock()
 	delete(s.active, j.turn)
 	delete(s.activeAccounts, j.turn)
-	delete(s.waiting, j.turn)
 	delete(s.runningConversations, j.conversation)
 	s.mu.Unlock()
 	s.signal()

@@ -94,10 +94,10 @@ func applyHeaders(request *http.Request, headers http.Header) {
 	}
 }
 
-func writeError(w http.ResponseWriter, status int, code, message string) {
+func writeError(w http.ResponseWriter, status int, code, message string) error {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(map[string]any{"error": map[string]string{"type": "gateway_error", "code": code, "message": message}})
+	return json.NewEncoder(w).Encode(map[string]any{"error": map[string]string{"type": "gateway_error", "code": code, "message": message}})
 }
 
 func newRequest(r *http.Request, raw []byte) *http.Request {
@@ -109,6 +109,8 @@ func newRequest(r *http.Request, raw []byte) *http.Request {
 
 func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string, internal bool, socket *continuationStore) {
 	ctx := r.Context()
+	_, hasDeadline := ctx.Deadline()
+	titleRequest := internal && hasDeadline && ctx.Value(conversationTitleRequest{}) != nil
 	startedAt := time.Now().UnixMilli()
 	defer r.Body.Close()
 	raw, readErr := io.ReadAll(http.MaxBytesReader(w, r.Body, 8<<20))
@@ -202,6 +204,7 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 		s.requestSpeeds.Store(logID, speed)
 	}
 	status, state := 500, "failed"
+	var titleResponseDelivered bool
 	var attempts []requestlog.Attempt
 	var usage *requestlog.Usage
 	var successful *requestlog.Upstream
@@ -214,7 +217,21 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 			return
 		}
 		defer s.requestSpeeds.Delete(logID)
-		if ctx.Err() != nil || (socketOut != nil && socketOut.err != nil) {
+		// Reading and closing a complete title response can cancel the in-process
+		// request before its log is finalized.
+		if titleRequest && !titleResponseDelivered && errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			status, state, successful, tps = http.StatusGatewayTimeout, "failed", nil, nil
+			at := time.Now().UnixMilli()
+			if len(attempts) == 0 || attempts[len(attempts)-1].Result != "canceled" {
+				attempts = append(attempts, requestlog.Attempt{DurationMs: at - startedAt})
+			}
+			attempt := &attempts[len(attempts)-1]
+			attempt.Status, attempt.Result = status, state
+			attempt.Errors = append(attempt.Errors, requestlog.AttemptError{
+				At: at, DurationMs: attempt.DurationMs, Status: status,
+				Code: "conversation_title_timeout", Message: "生成会话标题超时",
+			})
+		} else if (!titleResponseDelivered && ctx.Err() != nil) || (socketOut != nil && socketOut.err != nil) {
 			state, successful, tps = "canceled", nil, nil
 		}
 		var output *requestlog.Body
@@ -240,11 +257,16 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 		}
 	}
 	fail := func(code int, key, message string) {
+		if titleRequest && ctx.Err() != nil {
+			return
+		}
 		status = code
 		if len(attempts) == 0 || attempts[len(attempts)-1].Status != code {
 			attempts = append(attempts, requestlog.Attempt{Status: code, Result: "failed", Errors: []requestlog.AttemptError{{At: time.Now().UnixMilli(), Status: code, Code: key, Message: message}}})
 		}
-		writeError(w, code, key, message)
+		if err := writeError(w, code, key, message); titleRequest && err == nil {
+			titleResponseDelivered = true
+		}
 	}
 	if !valid {
 		fail(400, "invalid_request", "需要有效的 model 和 JSON 请求正文")
@@ -358,7 +380,10 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 			markChunk(now)
 		}
 		tap.reportError = recordError
-		result := s.try(r, body, previous, value, dest, native, tap)
+		result := s.try(r, body, previous, value, dest, native, titleRequest, tap)
+		if titleRequest && ctx.Err() != nil {
+			result.state, result.retry = "canceled", false
+		}
 		if socketOut != nil && result.state == "succeeded" && !tap.stream() {
 			recordError(502, "invalid_stream", "上游未返回 Responses 事件流")
 			result = attemptResult{502, "failed", true}
@@ -404,6 +429,8 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 		tap.commit()
 		if tap.writeErr != nil {
 			state, successful, tps = "canceled", nil, nil
+		} else if titleRequest && !tap.stream() {
+			titleResponseDelivered = true
 		}
 		if !omitBodies && state == "succeeded" && family == "responses" && tap.responseID != "" && r.URL.Path != "/v1/responses/compact" {
 			key := chainKey{account, alias, tap.responseID}
@@ -436,9 +463,12 @@ func retryable(status int) bool {
 	return status == 401 || status == 403 || status == 429 || status >= 500
 }
 
-func (s *Service) try(r *http.Request, body map[string]json.RawMessage, previous continuation, value Model, dest destination, native bool, out *attemptWriter) attemptResult {
+func (s *Service) try(r *http.Request, body map[string]json.RawMessage, previous continuation, value Model, dest destination, native, titleRequest bool, out *attemptWriter) attemptResult {
 	upstream := dest.upstream
-	doer := &attemptClient{client: s.client, dest: dest, cap: value.MaxOutput, reportError: out.reportError}
+	doer := &attemptClient{client: s.client, upstreamIdle: s.upstreamIdle, dest: dest, cap: value.MaxOutput, reportError: out.reportError}
+	if titleRequest {
+		doer.client, doer.upstreamIdle = s.titleClient, 0
+	}
 	upstream.HTTPClient = doer
 	raw, _ := json.Marshal(body)
 	r = newRequest(r, raw)
@@ -538,13 +568,14 @@ func (s *Service) try(r *http.Request, body map[string]json.RawMessage, previous
 }
 
 type attemptClient struct {
-	client      *http.Client
-	dest        destination
-	cap         int64
-	status      int
-	failed      bool
-	usage       *requestlog.Usage
-	reportError func(int, string, string)
+	client       *http.Client
+	upstreamIdle time.Duration
+	dest         destination
+	cap          int64
+	status       int
+	failed       bool
+	usage        *requestlog.Usage
+	reportError  func(int, string, string)
 }
 
 func (c *attemptClient) Do(r *http.Request) (*http.Response, error) {
@@ -612,11 +643,14 @@ func (c *attemptClient) Do(r *http.Request) (*http.Response, error) {
 		code, message := upstreamError(prefix)
 		c.reportError(response.StatusCode, code, message)
 	}
-	response.Body = &watchedBody{
+	body := &watchedBody{
 		ReadCloser: response.Body, client: c, cancel: cancel, parent: r.Context(),
-		timer: time.AfterFunc(upstreamIdle, cancel),
-		sse:   strings.Contains(response.Header.Get("Content-Type"), "text/event-stream"),
+		sse: strings.Contains(response.Header.Get("Content-Type"), "text/event-stream"),
 	}
+	if c.upstreamIdle > 0 {
+		body.timer = time.AfterFunc(c.upstreamIdle, cancel)
+	}
+	response.Body = body
 	return response, nil
 }
 
@@ -653,8 +687,6 @@ func boundedError(value string) string {
 	return strings.ToValidUTF8(value[:2048], "")
 }
 
-const upstreamIdle = 2 * time.Minute
-
 type watchedBody struct {
 	io.ReadCloser
 	client *attemptClient
@@ -668,7 +700,9 @@ type watchedBody struct {
 func (b *watchedBody) Read(p []byte) (int, error) {
 	n, err := b.ReadCloser.Read(p)
 	if n > 0 {
-		b.timer.Reset(upstreamIdle)
+		if b.timer != nil {
+			b.timer.Reset(b.client.upstreamIdle)
+		}
 		if b.sse {
 			_, _ = b.buffer.Write(p[:n])
 			for {
@@ -712,7 +746,9 @@ func (b *watchedBody) Read(p []byte) (int, error) {
 }
 
 func (b *watchedBody) Close() error {
-	b.timer.Stop()
+	if b.timer != nil {
+		b.timer.Stop()
+	}
 	b.cancel()
 	return b.ReadCloser.Close()
 }

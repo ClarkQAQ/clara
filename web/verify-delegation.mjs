@@ -22,7 +22,7 @@ const binary = process.env.CLARA_TEST_BINARY
 const server = spawn(binary || 'go', binary ? ['server'] : ['run', '.', 'server'], {
   cwd: root, detached: true, stdio: ['ignore', 'ignore', 'inherit'],
   env: {...process.env, LISTEN: `127.0.0.1:${port}`, DATA_ROOT: dir, WEB_ROOT: join(root, 'web/dist'),
-    ACCOUNT_REGISTRATION: 'true', MODEL_DEMO: 'true', MAX_CONCURRENT_TURNS: '1', QUOTA_RUNS_CONCURRENT: '1',
+    ACCOUNT_REGISTRATION: 'true', MODEL_DEMO: 'true', MAX_CONCURRENT_TURNS: '2', QUOTA_RUNS_CONCURRENT: '2',
     SECRETS_CONFIG_KEY: Buffer.alloc(32).toString('base64')},
 })
 
@@ -132,8 +132,8 @@ try {
         await page.screenshot({path: join(results, `${name}-messages.png`)})
 
         await waitForTargetIdle()
-        const waiting = await rpc('SendMessage', {id: target, text: 'PLAN_TEST ASK queue', requestId: 'waiting'}, token)
-        await until(async () => (await rpc('GetTimeline', {id: target}, token)).process?.some(event => event.turnId === waiting.turnId && event.kind === 'question'))
+        const waiting = await rpc('SendMessage', {id: target, text: 'QUEUE_HOLD_TEST', requestId: 'waiting'}, token)
+        await until(async () => (await rpc('GetTimeline', {id: target}, token)).process?.some(event => event.turnId === waiting.turnId && event.kind === 'question.async'))
         await rpc('SendClaraMessage', {id: parent.id, text: 'MANAGER_TOOL_TEST ' + JSON.stringify({action: 'send', id: target, text: '主 Agent 排队消息'}), requestId: 'queued-dispatch'}, token)
         await until(async () => (await rpc('GetMessageQueue', {id: target}, token)).queue?.messages?.some(message => message.role === 'clara'))
         const queued = page.locator('.manager-queue-item')

@@ -99,9 +99,14 @@ func demoManagement(call model.Call) (*model.Response, bool) {
 	if json.Unmarshal([]byte(results["demo-manager-create"]), &c) != nil || c.ID == "" {
 		return reply("创建失败")
 	}
+	questions := strings.Contains(body, "ASK")
+	if _, configured := results["demo-manager-plan"]; questions && !configured {
+		enabled := true
+		return invoke("demo-manager-plan", "manage_conversations", manageInput{Action: "plan_mode", ID: c.ID, Enabled: &enabled})
+	}
 	if _, ok := results["demo-manager-send"]; !ok {
 		text := "完成委派测试任务"
-		if strings.Contains(body, "ASK") {
+		if questions {
 			text = "PLAN_TEST ASK"
 		}
 		return invoke("demo-manager-send", "manage_conversations", manageInput{Action: "send", ID: c.ID, Text: text})

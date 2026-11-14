@@ -75,6 +75,9 @@ func (s *Service) execute(ctx context.Context, j job, stream func(context.Contex
 	state.discardLegacyPrompt()
 	if j.retiredMode == "" {
 		if err := s.recoverQuestions(ctx, j, state); err != nil {
+			if errors.Is(err, errQuestionPending) {
+				return nil
+			}
 			return err
 		}
 	}
@@ -134,6 +137,9 @@ func (s *Service) execute(ctx context.Context, j job, stream func(context.Contex
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
+			if errors.Is(err, errQuestionPending) {
+				return nil
+			}
 			if state.recoverPending() {
 				return s.finish(ctx, j, state, "interrupted", "有操作结果未知。请核对状态，再发送新消息继续。")
 			}
@@ -163,6 +169,12 @@ func (s *Service) begin(ctx context.Context, j job) (*checkpoint, error) {
 		}
 		if run.RetiredMode != j.retiredMode || (run.Paused != 0 && j.retiredMode == "") {
 			return nil
+		}
+		if j.retiredMode == "" {
+			waiting, err := q.AgentRunQuestionWaiting(ctx, j.turn)
+			if err != nil || waiting != 0 {
+				return err
+			}
 		}
 		state, err = readRunCheckpoint(ctx, q, j.conversation, run.Checkpoint)
 		if err != nil {
@@ -386,16 +398,19 @@ func (s *Service) receive(ctx context.Context, j job, state *checkpoint) ([]mode
 				break
 			}
 			body, rawFiles := row.Body, row.Attachments
-			if len(ids) > 0 && bytes+len(body)+len(rawFiles) > 128<<10 {
+			size := len(body) + len(rawFiles) + len(row.QuestionQuote)
+			if len(ids) > 0 && bytes+size > 128<<10 {
 				break
 			}
-			bytes += len(body) + len(rawFiles)
+			bytes += size
 			if row.ReplyTo != "" && row.ID == approvalMessageID(j.conversation, row.ReplyTo) {
 				proposal, ok := ParseProposal(row.QuotedBody)
 				if !ok {
 					return ErrInvalid
 				}
 				body += "\n\nImplement the following approved plan:\n\n" + proposal.Markdown
+			} else if row.QuestionQuote != "" {
+				body = withQuestionQuote(body, row.QuestionQuote)
 			} else if row.QuotedBody != "" {
 				chars := []rune(row.QuotedBody)
 				body = "Replying to the following message:\n" + string(chars[:min(1000, len(chars))]) + "\n\n" + body
@@ -494,7 +509,7 @@ func (s *Service) assemble(ctx context.Context, j job, setup toolSetup) ([]tool.
 
 func (s *Service) stream(ctx context.Context, j job, state *checkpoint, language model.LanguageModel) error {
 	items, cwd, err := s.assemble(ctx, j, toolSetup{
-		messages: func(cwd func() string) []tool.Tool { return []tool.Tool{s.sendFileTool(j, cwd), s.questionTool(j)} },
+		messages: func(cwd func() string) []tool.Tool { return []tool.Tool{s.sendFileTool(j, cwd)} },
 	})
 	if err != nil {
 		return err
@@ -504,6 +519,10 @@ func (s *Service) stream(ctx context.Context, j job, state *checkpoint, language
 
 func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, language model.LanguageModel, tools []tool.Tool, cwd func() string, role agentRole) error {
 	details := role == codingRole
+	var stepUsage model.Usage
+	if details {
+		tools = append(tools, s.questionTool(ctx, j, &stepUsage))
+	}
 	var currentPrompt requestPrompt
 	var nextWindow json.RawMessage
 	var childMemory atomic.Pointer[memoryChange]
@@ -710,6 +729,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 		},
 		OnChunk: func(part model.StreamPart) error {
 			if part.Type == model.StreamPartTypeFinish {
+				stepUsage = part.Usage
 				state.StagedFinal = part.FinishReason == model.FinishReasonStop
 			}
 			if details && part.Type == model.StreamPartTypeTextDelta && part.Delta != "" {
@@ -757,7 +777,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			if !details {
 				return s.Emit(ctx, j.conversation, j.turn, "tool", call.ToolName)
 			}
-			if call.ToolName == "request_user_input" {
+			if call.ToolName == questionToolName {
 				return nil
 			}
 			sequence, err := s.recordToolCall(ctx, j, call)
@@ -770,7 +790,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			if j.inPlanMode() {
 				return tool.PlanOnly(toolCtx, info, call)
 			}
-			if info.Effect == tool.EffectRead || info.Name == "request_user_input" || info.Name == "compress_context" || info.Name == "fold_context" ||
+			if info.Effect == tool.EffectRead || info.Name == questionToolName || info.Name == "compress_context" || info.Name == "fold_context" ||
 				(info.Name == faceExpressionToolName && info.Effect == tool.EffectInteraction) {
 				return nil
 			}
@@ -778,6 +798,9 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			return s.save(ctx, j, state)
 		},
 		OnToolResult: func(result model.ToolResultContent) error {
+			if result.ToolName == questionToolName && result.ClientMetadata == pendingQuestionResult {
+				return errQuestionPending
+			}
 			if state.Results == nil {
 				return nil
 			}
@@ -938,7 +961,7 @@ func finishTurn(ctx context.Context, tx *sql.Tx, j job, state *checkpoint, statu
 	if err := finishDelegations(ctx, tx, j.turn, status, state.Final, detail); err != nil {
 		return err
 	}
-	if err := q.DeleteAgentQuestionWait(ctx, j.turn); err != nil {
+	if err := cancelSynchronousQuestions(ctx, tx, j); err != nil {
 		return err
 	}
 	if err := releaseInputs(ctx, tx, j); err != nil {

@@ -18,9 +18,10 @@ import (
 )
 
 const (
-	conversationTitleTool  = "set_conversation_title"
-	conversationTitleEvent = "conversation.title"
-	conversationTitleLimit = 36
+	conversationTitleTool    = "set_conversation_title"
+	conversationTitleEvent   = "conversation.title"
+	conversationTitleLimit   = 36
+	conversationTitleTimeout = 5 * time.Minute
 )
 
 var conversationTitlePrompt = prompts.MustRender("conversation-title.md", nil)
@@ -39,7 +40,7 @@ func generateConversationTitle(ctx context.Context, language model.LanguageModel
 	if err != nil {
 		return "", model.Usage{}, err
 	}
-	choice := model.SpecificToolChoice(conversationTitleTool)
+	choice := model.ToolChoiceAuto
 	var options model.ProviderOptions
 	if effort != "" {
 		options.ReasoningEffort = model.ReasoningEffortOption(model.ReasoningEffort(effort))
@@ -93,7 +94,7 @@ func (s *Service) runConversationTitles(ctx context.Context) {
 	for ctx.Err() == nil {
 		item, err := s.DB.Q.AgentConversationTitleJob(ctx)
 		if err == nil {
-			err = s.processConversationTitle(ctx, item)
+			err = s.processConversationTitle(ctx, item, conversationTitleTimeout)
 			if err == nil {
 				continue
 			}
@@ -109,7 +110,7 @@ func (s *Service) runConversationTitles(ctx context.Context) {
 	}
 }
 
-func (s *Service) processConversationTitle(ctx context.Context, item query.AgentConversationTitleJobRow) error {
+func (s *Service) processConversationTitle(ctx context.Context, item query.AgentConversationTitleJobRow, requestTimeout time.Duration) error {
 	work, cancel := context.WithCancel(ctx)
 	s.mu.Lock()
 	s.titleConversation, s.titleCancel = item.ConversationID, cancel
@@ -142,7 +143,13 @@ func (s *Service) processConversationTitle(ctx context.Context, item query.Agent
 		quotaReached = used >= s.QuotaTokensPerMonth
 	}
 	if !quotaReached {
-		title, usage = s.requestConversationTitle(work, item)
+		request, stopRequest := context.WithTimeout(work, requestTimeout)
+		title, usage = s.requestConversationTitle(relay.WithConversationTitleRequest(request), item)
+		if errors.Is(request.Err(), context.DeadlineExceeded) && work.Err() == nil {
+			title = ""
+			s.Log.Warn("conversation title generation timed out", "conversation", item.ConversationID)
+		}
+		stopRequest()
 	}
 	for work.Err() == nil {
 		if err := s.finishConversationTitle(work, item, title, usage); err == nil {
@@ -159,8 +166,6 @@ func (s *Service) processConversationTitle(ctx context.Context, item query.Agent
 }
 
 func (s *Service) requestConversationTitle(ctx context.Context, item query.AgentConversationTitleJobRow) (string, model.Usage) {
-	ctx, cancel := context.WithTimeout(ctx, time.Minute)
-	defer cancel()
 	if item.Private != 0 {
 		ctx = relay.WithoutRequestBodyLogging(ctx)
 	}
@@ -182,7 +187,9 @@ func (s *Service) requestConversationTitle(ctx context.Context, item query.Agent
 	}
 	title, usage, err := generateConversationTitle(ctx, language, item.ReasoningEffort, user, item.AssistantReply)
 	if err != nil {
-		s.Log.Debug("conversation title generation failed", "conversation", item.ConversationID, "error_type", fmt.Sprintf("%T", err))
+		if ctx.Err() == nil {
+			s.Log.Debug("conversation title generation failed", "conversation", item.ConversationID, "error_type", fmt.Sprintf("%T", err))
+		}
 		return "", usage
 	}
 	return title, usage

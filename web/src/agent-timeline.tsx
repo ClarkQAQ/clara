@@ -1,10 +1,12 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { ArrowRight, BookOpen, Brain, ChevronRight, Clock, Copy, GitBranch, Globe, HelpCircle, ListEnd, MoreHorizontal, Pencil, Reply, Search, Terminal, ThumbsDown, Volume2, Wrench, X } from 'lucide-react'
+import { ArrowRight, BookOpen, Brain, ChevronRight, Clock, Copy, GitBranch, Globe, ListEnd, MoreHorizontal, Pencil, Reply, Search, Terminal, ThumbsDown, Volume2, Wrench, X } from 'lucide-react'
 import { api } from './api'
 import { TooltipButton } from './tooltip'
 import { useReplyPlayback, type ReplyReveal } from './reply-playback'
 import { usePreferences } from './preferences'
 import { ToolOutput } from './diff-code'
+import { QuestionHistory } from './agent-questions'
+import { isQuestionEvent, readQuestionResolution } from './question-events'
 import { TurnMode, type ChatMessage, type ContextOperation, type Event, type GetToolCallDetailsResponse, type Turn } from './rpc/clara/v1/conversations_pb'
 
 type Report = (error: unknown) => void
@@ -36,7 +38,7 @@ type ReasoningItem = {kind: 'reasoning'; step: bigint; text: string; streaming: 
 
 type ProcessItem =
   | {kind: 'tools'; events: Event[]}
-  | {kind: 'question'; event: Event; answer?: Event}
+  | {kind: 'question'; event: Event; resolution?: ReturnType<typeof readQuestionResolution>}
   | {kind: 'activity'; event: Event}
   | ReasoningItem
 
@@ -105,7 +107,9 @@ function processItems(events: Event[], active: boolean, finalText?: string) {
       case 'tool':
       case 'tool.call':
       case 'question':
+      case 'question.async':
       case 'question.answered':
+      case 'question.canceled':
       case 'task':
       case 'plan':
         waiting = false
@@ -114,17 +118,26 @@ function processItems(events: Event[], active: boolean, finalText?: string) {
     }
   }
   const items: ProcessItem[] = []
-  let question: Extract<ProcessItem, {kind: 'question'}> | undefined
+  const questions = new Map<bigint, Extract<ProcessItem, {kind: 'question'}>>()
+  let legacyQuestion: Extract<ProcessItem, {kind: 'question'}> | undefined
   const repeatedFinal = finalText ? ordered.findLast(event => (event.kind === 'step.text' || event.kind === 'progress') && event.text === finalText) : undefined
   for (const event of ordered) {
     if (event === repeatedFinal) continue
-    if (event.kind === 'question') {
-      question = {kind: 'question', event}
-      items.push(question)
-    } else if (event.kind === 'question.answered') {
-      if (question) question.answer = event
-      question = undefined
-    } else if (event.kind === 'tool' || event.kind === 'tool.call') {
+    if (isQuestionEvent(event)) {
+      const item = {kind: 'question', event} as const
+      questions.set(event.sequence, item)
+      if (event.kind === 'question') legacyQuestion = item
+      items.push(item)
+      continue
+    }
+    const resolution = readQuestionResolution(event)
+    if (resolution) {
+      const item = resolution.sequence === undefined ? legacyQuestion : questions.get(resolution.sequence)
+      if (item) item.resolution = resolution
+      if (item === legacyQuestion) legacyQuestion = undefined
+      continue
+    }
+    if (event.kind === 'tool' || event.kind === 'tool.call') {
       const last = items.at(-1)
       if (last?.kind === 'tools') last.events.push(event)
       else items.push({kind: 'tools', events: [event]})
@@ -135,7 +148,7 @@ function processItems(events: Event[], active: boolean, finalText?: string) {
     }
   }
   if (preview) items.push({...preview, streaming: preview.streaming && !liveText})
-  return {items, question, results, liveText, waiting, modelStep}
+  return {items, results, liveText, waiting, modelStep}
 }
 
 function elapsedTime(milliseconds: number) {
@@ -159,11 +172,11 @@ function useElapsedTime(startedAt: bigint, finishedAt: bigint, running: boolean)
     : ''
 }
 
-function TurnTime({ turn, expanded, toggle }: {turn: Turn; expanded?: boolean; toggle?: () => void}) {
-  const elapsed = useElapsedTime(turn.startedAt, turn.finishedAt, turn.state === 'running')
+function TurnTime({ turn, expanded, toggle, waitingForQuestion }: {turn: Turn; expanded?: boolean; toggle?: () => void; waitingForQuestion?: boolean}) {
+  const elapsed = useElapsedTime(turn.startedAt, turn.finishedAt, turn.state === 'running' && !waitingForQuestion)
   const duration = elapsed && '用时 ' + elapsed
   const status = turn.state === 'queued' ? '已加入队列'
-    : turn.state === 'running' ? '正在处理'
+    : turn.state === 'running' ? waitingForQuestion ? '等待回答' : '正在处理'
     : turn.state === 'stopped' ? '已停止'
     : turn.state === 'failed' ? '执行失败'
     : turn.state === 'interrupted' ? '执行中断' : ''
@@ -214,31 +227,31 @@ function FoldContent({open, children}: {open: boolean; children: ReactNode}) {
   </div>
 }
 
-export function TurnProcess({ turn, events, finalText, renderFinal, structured, conversation, notices, report, epoch, animateInitial, onReveal, contextOperationRunning }: {
+export function TurnProcess({ turn, events, finalText, renderFinal, structured, conversation, notices, report, epoch, animateInitial, onReveal, contextOperationRunning, pendingQuestions }: {
   turn: Turn; events: Event[]; finalText?: string; renderFinal?: (draft?: string, reveals?: ReplyReveal[]) => ReactNode; structured?: boolean
   conversation: string; notices?: ReactNode; report: Report; epoch: number; animateInitial: boolean; onReveal: () => void; contextOperationRunning?: boolean
+  pendingQuestions: Set<bigint>
 }) {
   const active = isActiveTurn(turn)
   const planning = turn.mode === TurnMode.PLAN
   const [override, setOverride] = useState<{active: boolean; open: boolean}>()
   const open = planning || (override?.active === active ? override.open : active)
-  const {items, question, results, liveText, waiting, modelStep} = processItems(events, active, finalText)
-  const pending = active ? question : undefined
-  const hasDetails = items.some(item => item !== pending) || (active && !!liveText)
+  const {items, results, liveText, waiting, modelStep} = processItems(events, active, finalText)
+  const hasDetails = items.length > 0 || (active && !!liveText)
+  const waitingForQuestion = turn.state === 'running' && items.some(item => item.kind === 'question' && item.event.kind === 'question' && pendingQuestions.has(item.event.sequence))
   const target = active ? liveText : finalText ?? ''
   const playbackEnabled = active || (turn.state === 'completed' && !!renderFinal && !structured)
   const {text: shown, reveals} = useReplyPlayback(target, modelStep, epoch, playbackEnabled, animateInitial, !active)
   const showingFinalDraft = !active && playbackEnabled && shown !== target
   const hasReasoning = items.some(item => item.kind === 'reasoning' && item.step === modelStep)
-  const thinking = turn.state === 'running' && !contextOperationRunning && !pending && !hasReasoning && !shown && (waiting || !!liveText)
+  const thinking = turn.state === 'running' && !contextOperationRunning && !waitingForQuestion && !hasReasoning && !shown && (waiting || !!liveText)
   const wasPlaying = useRef(false)
   useLayoutEffect(() => {
     if (active || showingFinalDraft || wasPlaying.current) onReveal()
     wasPlaying.current = showingFinalDraft
   }, [shown, active, showingFinalDraft, onReveal])
-  const pendingCard = pending && <QuestionCard key={String(pending.event.sequence)} event={pending.event} conversation={conversation} report={report} />
   return <><section className="agent-turn" aria-label={planning ? '计划过程' : '执行过程'}>
-    {(!planning || active) && (!contextOperationRunning || hasDetails) && <TurnTime turn={turn} expanded={open}
+    {(!planning || active) && (!contextOperationRunning || hasDetails) && <TurnTime turn={turn} expanded={open} waitingForQuestion={waitingForQuestion}
       toggle={!planning && hasDetails ? () => setOverride({active, open: !open}) : undefined} />}
     <FoldContent open={open}><div className="turn-process">
       {items.map(item => {
@@ -249,7 +262,7 @@ export function TurnProcess({ turn, events, finalText, renderFinal, structured, 
           return <Reasoning key={'reasoning:' + item.step} item={item} epoch={epoch} animateInitial={animateInitial} onReveal={onReveal} />
         }
         const key = String(item.event.sequence)
-        if (item.kind === 'question') return item === pending ? (open ? pendingCard : null) : <AnsweredQuestion key={key} event={item.event} answer={item.answer} />
+        if (item.kind === 'question') return <QuestionHistory key={key} event={item.event} resolution={item.resolution} pending={pendingQuestions.has(item.event.sequence)} />
         if (item.event.kind === 'progress' || item.event.kind === 'step.text') {
           return <div className="turn-progress" key={key}><Markdown text={item.event.text} /></div>
         }
@@ -258,7 +271,6 @@ export function TurnProcess({ turn, events, finalText, renderFinal, structured, 
       {active && liveText && shown && <div className="turn-progress" data-streaming-reply data-timeline-turn={turn.id}><Markdown text={shown} reveals={reveals} /></div>}
     </div></FoldContent>
     {thinking && <p className="thinking-status" role="status">正在思考</p>}
-    {!open && pendingCard}
     {notices}
     {planning && !active && <TurnTime turn={turn} />}
   </section>{renderFinal?.(showingFinalDraft ? shown : undefined, reveals)}</>
@@ -358,51 +370,6 @@ function prettyInput(input: string, shell: boolean) {
   } catch {
     return input
   }
-}
-
-type Question = {id: string; text: string; options?: string[]}
-
-function readQuestions(event: Event): Question[] {
-  try {
-    const questions = JSON.parse(event.text)
-    return Array.isArray(questions) ? questions : []
-  } catch {
-    return []
-  }
-}
-
-export function QuestionCard({ event, conversation, report }: {event: Event; conversation: string; report: Report}) {
-  const [submitted, setSubmitted] = useState(false)
-  const questions = readQuestions(event)
-  if (!questions.length) return null
-  return <form className="question" onSubmit={submission => {
-    submission.preventDefault()
-    const data = new FormData(submission.currentTarget)
-    const answers = Object.fromEntries(questions.map(question => [question.id, String(data.get(question.id) ?? '')]))
-    setSubmitted(true)
-    void api.answerQuestion({id: conversation, turnId: event.turnId, questionSequence: event.sequence, answers})
-      .catch(reason => {report(reason); setSubmitted(false)})
-  }}><strong>需要你的回答</strong>
-    {questions.map(question => <label key={question.id}>{question.text}
-      {question.options?.length ? <select name={question.id} required>{question.options.map(option => <option key={option}>{option}</option>)}</select> :
-        <input name={question.id} required maxLength={4096} />}
-    </label>)}
-    <button className="chip" disabled={submitted}>提交回答</button>
-  </form>
-}
-
-function AnsweredQuestion({ event, answer }: {event: Event; answer?: Event}) {
-  const questions = readQuestions(event)
-  let answers: Record<string, string> = {}
-  if (answer) {
-    try { answers = JSON.parse(answer.text) ?? {} } catch { /* Keep the question visible. */ }
-  }
-  return <details className="tool-group answered-question">
-    <summary><HelpCircle /><span>已询问 {questions.length} 个问题</span><ChevronRight className="disclosure-chevron" /></summary>
-    <div className="timeline-fold-clip"><dl>{questions.map(question => <div key={question.id}>
-      <dt>{question.text}</dt><dd>{answers[question.id] || '未回答'}</dd>
-    </div>)}</dl></div>
-  </details>
 }
 
 export function Action({ label, children, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement> & {label: string}) {

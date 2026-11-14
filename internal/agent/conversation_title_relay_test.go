@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -8,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"clara-cloud/internal/audit"
 	"clara-cloud/internal/auth"
 	"clara-cloud/internal/config"
 	"clara-cloud/internal/db"
@@ -26,7 +28,11 @@ func TestTemporaryConversationTitleOmitsRelayBodiesAfterSaving(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			submitTest(t, s, chat.ID, user, "steer")
+			if _, err := s.Submit(ctx, "one", chat.ID, SubmitInput{
+				Text: user, Mode: "steer", Selection: &ModelSelection{Alias: "fixture", Effort: "high"},
+			}); err != nil {
+				t.Fatal(err)
+			}
 			if err := s.run(ctx, nextJob(t, s, chat.ID)); err != nil {
 				t.Fatal(err)
 			}
@@ -35,15 +41,42 @@ func TestTemporaryConversationTitleOmitsRelayBodiesAfterSaving(t *testing.T) {
 			}
 
 			upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				var input map[string]json.RawMessage
+				var input struct {
+					ToolChoice      json.RawMessage `json:"tool_choice"`
+					Input           json.RawMessage
+					Messages        json.RawMessage
+					ReasoningEffort string `json:"reasoning_effort"`
+					Reasoning       struct{ Effort string }
+					Tools           []struct {
+						Type, Name string
+						Function   struct{ Name string }
+					}
+				}
 				if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
 					t.Error(err)
 					w.WriteHeader(http.StatusBadRequest)
 					return
 				}
-				if !strings.Contains(string(input["tool_choice"]), conversationTitleTool) ||
-					!strings.Contains(string(input["input"])+string(input["messages"]), user) {
-					t.Error("title relay request is missing the selected tool or user input")
+				if string(input.ToolChoice) != `"auto"` {
+					w.Header().Set("Content-Type", "application/json")
+					w.WriteHeader(http.StatusBadRequest)
+					fmt.Fprint(w, `{"error":{"message":"Thinking mode does not support this tool_choice","type":"invalid_request_error","code":"invalid_request_error"}}`)
+					return
+				}
+				if len(input.Tools) != 1 || input.Tools[0].Type != "function" ||
+					!strings.Contains(string(input.Input)+string(input.Messages), user) {
+					t.Error("title relay request is missing the function tool or user input")
+					w.WriteHeader(http.StatusBadRequest)
+					return
+				}
+				name, effort := input.Tools[0].Name, input.Reasoning.Effort
+				if protocol == "completions" {
+					name, effort = input.Tools[0].Function.Name, input.ReasoningEffort
+				}
+				if name != conversationTitleTool || effort != "high" {
+					t.Errorf("title relay request tool = %q, effort = %q", name, effort)
+					w.WriteHeader(http.StatusBadRequest)
+					return
 				}
 				if protocol == "completions" {
 					w.Header().Set("Content-Type", "text/event-stream")
@@ -59,10 +92,20 @@ func TestTemporaryConversationTitleOmitsRelayBodiesAfterSaving(t *testing.T) {
 			if _, err := logs.DB.ExecContext(ctx, "UPDATE request_settings SET record_bodies=1"); err != nil {
 				t.Fatal(err)
 			}
-			gateway, err := relay.New(s.DB, auth.Service{DB: s.DB.For(db.Accounts)}, config.Env{
-				Model: "fixture", ModelEndpoint: upstream.URL, ModelProtocol: protocol,
-			}, s.Log)
+			gateway, err := relay.New(s.DB, auth.Service{DB: s.DB.For(db.Accounts)}, config.Env{}, s.Log)
 			if err != nil {
+				t.Fatal(err)
+			}
+			channel, err := gateway.PutChannel(ctx, audit.Actor{}, relay.Channel{
+				Name: "fixture", Endpoint: upstream.URL, Enabled: true, Protocols: []string{protocol}, Models: []string{"fixture"},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := gateway.PutModel(ctx, audit.Actor{}, relay.Model{
+				ID: "fixture", InternalEnabled: true, Efforts: []string{"high"},
+				Candidates: []relay.Candidate{{ChannelID: channel.ID, Model: "fixture"}},
+			}); err != nil {
 				t.Fatal(err)
 			}
 			s.ResolveModel = gateway.AgentModel
@@ -70,7 +113,7 @@ func TestTemporaryConversationTitleOmitsRelayBodiesAfterSaving(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := s.processConversationTitle(ctx, item); err != nil {
+			if err := s.processConversationTitle(ctx, item, conversationTitleTimeout); err != nil {
 				t.Fatal(err)
 			}
 			saved, err := s.Get(ctx, "one", chat.ID)
@@ -78,8 +121,16 @@ func TestTemporaryConversationTitleOmitsRelayBodiesAfterSaving(t *testing.T) {
 				t.Fatalf("saved conversation title = %q, temporary = %d, error = %v", saved.Title, saved.Temporary, err)
 			}
 			var sequence int64
-			if err := logs.DB.QueryRowContext(ctx, "SELECT sequence FROM request_logs WHERE account_id='one' AND state='succeeded'").Scan(&sequence); err != nil {
-				t.Fatal(err)
+			var state string
+			titleTestWait(t, func(ctx context.Context) (string, error) {
+				err := logs.DB.QueryRowContext(ctx, "SELECT sequence, state FROM request_logs WHERE account_id='one'").Scan(&sequence, &state)
+				if err != nil || state == "running" {
+					return "running", err
+				}
+				return "finished", nil
+			}, "finished")
+			if state != "succeeded" {
+				t.Fatalf("title relay log state = %q", state)
 			}
 			for _, direction := range []string{"input", "output"} {
 				body, err := logs.Body(ctx, sequence, direction)

@@ -29,7 +29,7 @@ async function until(check) {
 }
 async function verifyQueueSteering(page,token,temporary) {
  const button=name=>page.getByRole('button',{name,exact:true})
- const prompt='PLAN_TEST ASK 引导测试'
+ const prompt='QUEUE_HOLD_TEST 引导测试'
  await page.goto(base)
  const toggle=button('临时聊天')
  await toggle.waitFor()
@@ -40,7 +40,7 @@ async function verifyQueueSteering(page,token,temporary) {
  const {conversation}=await (await created).json()
  assert.equal(Boolean(conversation.temporary),temporary)
  const {id}=conversation
- await until(async()=> (await rpc('GetTimeline',{id},token)).process?.some(event=>event.kind==='question'))
+ await until(async()=> (await rpc('GetTimeline',{id},token)).process?.some(event=>event.kind==='question.async'))
  const {turnId}= (await rpc('GetTimeline',{id},token)).messages.find(message=>message.text===prompt)
  const queued=[]
  for(const text of ['引导前一条','需要引导的消息','引导后一条']) {
@@ -78,8 +78,8 @@ try {
     const name=engine+(mobile?'-mobile':'-desktop')
     const {token}=await rpc('Register',{email:name+'@queue.test',password:'queue-testing-password'})
     const {conversation}=await rpc('CreateConversation',{title:'队列测试'},token)
-    await rpc('SendMessage',{id:conversation.id,text:'PLAN_TEST ASK',requestId:'initial'},token)
-    await until(async()=> (await rpc('GetTimeline',{id:conversation.id},token)).process?.some(event=>event.kind==='question'))
+    await rpc('SendMessage',{id:conversation.id,text:'QUEUE_HOLD_TEST',requestId:'initial'},token)
+    await until(async()=> (await rpc('GetTimeline',{id:conversation.id},token)).process?.some(event=>event.kind==='question.async'))
     const context=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1440,height:1000},hasTouch:mobile,colorScheme:'dark'})
     const page=await context.newPage()
     page.setDefaultTimeout(10000)
@@ -164,9 +164,9 @@ try {
     })
     await until(async()=>await page.locator('.queue-item').count()===0)
     // Keep and send executes the new message before resuming the existing queue.
-    await rpc('SendMessage',{id:conversation.id,text:'PLAN_TEST ASK second',requestId:'second-run'},token)
+    await rpc('SendMessage',{id:conversation.id,text:'QUEUE_HOLD_TEST second',requestId:'second-run'},token)
     await button('停止回复').waitFor()
-    await until(async()=> (await rpc('GetTimeline',{id:conversation.id},token)).process?.filter(event=>event.kind==='question').length>=2)
+    await until(async()=> (await rpc('GetTimeline',{id:conversation.id},token)).process?.filter(event=>event.kind==='question.async').length>=2)
     await input.fill('保留的排队消息')
     await input.press('Alt+Enter')
     await until(async()=>await page.locator('.queue-item').count()===1)
@@ -182,9 +182,9 @@ try {
     assert(ordered.findIndex(message=>message.text==='Clara 演示回复：优先的新消息')<ordered.findIndex(message=>message.text==='保留的排队消息'))
     await until(async()=>await page.locator('.queue-item').count()===0)
     // Continue starts the saved queue without sending the empty composer.
-    await rpc('SendMessage',{id:conversation.id,text:'PLAN_TEST ASK third',requestId:'third-run'},token)
+    await rpc('SendMessage',{id:conversation.id,text:'QUEUE_HOLD_TEST third',requestId:'third-run'},token)
     await button('停止回复').waitFor()
-    await until(async()=> (await rpc('GetTimeline',{id:conversation.id},token)).process?.filter(event=>event.kind==='question').length>=3)
+    await until(async()=> (await rpc('GetTimeline',{id:conversation.id},token)).process?.filter(event=>event.kind==='question.async').length>=3)
     await input.fill('继续执行的消息')
     await input.press('Alt+Enter')
     await until(async()=>await page.locator('.queue-item').count()===1)

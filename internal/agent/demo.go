@@ -17,7 +17,7 @@ func (Demo) Provider() string { return "fixture" }
 func (Demo) Model() string    { return "demo" }
 
 func (Demo) Generate(ctx context.Context, call model.Call) (*model.Response, error) {
-	if call.ToolChoice != nil && *call.ToolChoice == model.SpecificToolChoice(conversationTitleTool) {
+	if len(call.Tools) == 1 && call.Tools[0].GetName() == conversationTitleTool {
 		return demoConversationTitle(ctx, call)
 	}
 	if response, ok := demoManagement(call); ok {
@@ -66,6 +66,9 @@ func (Demo) Generate(ctx context.Context, call model.Call) (*model.Response, err
 	if strings.HasPrefix(body, "是的，实施此计划\n\nImplement the following approved plan:") {
 		return demoText("已实施演示计划。"), nil
 	}
+	if strings.Contains(body, "QUESTION_UI_TEST") || strings.Contains(body, "QUEUE_HOLD_TEST") {
+		return demoQuestions(body, toolResults), nil
+	}
 	if strings.Contains(body, "PLAN_TEST") {
 		if !toolResults["demo-plan-list"] {
 			return &model.Response{Content: model.ResponseContent{
@@ -75,9 +78,13 @@ func (Demo) Generate(ctx context.Context, call model.Call) (*model.Response, err
 			}, FinishReason: model.FinishReasonToolCalls}, nil
 		}
 		if strings.Contains(body, "ASK") && !toolResults["demo-plan-question"] {
+			input := `{"questions":[{"id":"check","text":"健康检查要返回什么？","options":["简单状态","服务详情"]}]}`
+			if strings.Contains(body, "ASYNC") {
+				input = `{"timeout_ms":80,` + input[1:]
+			}
 			return &model.Response{Content: model.ResponseContent{
 				model.ToolCallContent{ToolCallID: "demo-plan-question", ToolName: "request_user_input",
-					Input: `{"questions":[{"id":"check","text":"健康检查要返回什么？","options":["简单状态","服务详情"]}]}`},
+					Input: input},
 			}, FinishReason: model.FinishReasonToolCalls}, nil
 		}
 		return demoText("可以按下面的步骤实施。\n\n<proposed_plan>\n# 添加健康检查\n\n## 目标\n提供服务健康状态。\n\n## 实现\n添加健康检查端点。\n\n## 验证\n检查响应状态与正文。\n</proposed_plan>"), nil
@@ -124,6 +131,31 @@ func (Demo) Generate(ctx context.Context, call model.Call) (*model.Response, err
 		}
 	}
 	return demoText("Clara 演示回复：" + body), nil
+}
+
+func demoQuestions(body string, results map[string]bool) *model.Response {
+	const color = `{"id":"color","text":"你想选哪个颜色？","options":["蓝色","绿色","橙色"],"option_descriptions":["沿用默认配色","使用绿色配色","使用橙色配色"],"recommended":"蓝色"}`
+	const preference = `{"id":"preference","text":"请描述你的偏好。"}`
+	ask := func(id, input string) *model.Response {
+		return &model.Response{
+			Content:      model.ResponseContent{model.ToolCallContent{ToolCallID: id, ToolName: "request_user_input", Input: input}},
+			FinishReason: model.FinishReasonToolCalls,
+		}
+	}
+	switch {
+	case strings.Contains(body, "QUEUE_HOLD_TEST") && !results["demo-queue-hold"]:
+		return ask("demo-queue-hold", `{"timeout_ms":60000,"questions":[`+color+`]}`)
+	case strings.Contains(body, "QUESTION_UI_TEST SYNC") && !results["demo-question-group"]:
+		return ask("demo-question-group", `{"questions":[`+color+`,`+preference+`]}`)
+	case strings.Contains(body, "QUESTION_UI_TEST GROUP") && !results["demo-question-group"]:
+		return ask("demo-question-group", `{"timeout_ms":80,"questions":[`+color+`,`+preference+`]}`)
+	case strings.Contains(body, "QUESTION_UI_TEST ASYNC") && !results["demo-question-color"]:
+		return ask("demo-question-color", `{"timeout_ms":80,"questions":[`+color+`]}`)
+	case strings.Contains(body, "QUESTION_UI_TEST ASYNC") && !results["demo-question-preference"]:
+		return ask("demo-question-preference", `{"timeout_ms":80,"questions":[`+preference+`]}`)
+	default:
+		return demoText("演示提问已完成。")
+	}
 }
 
 func demoConversationTitle(ctx context.Context, call model.Call) (*model.Response, error) {

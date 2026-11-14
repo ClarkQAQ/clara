@@ -2,11 +2,9 @@ package agent
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"net/http"
 	"path"
-	"slices"
 	"strings"
 
 	"clara-cloud/internal/agent/prompts"
@@ -71,41 +69,6 @@ func (s *Service) sendFileTool(j job, cwd func() string) tool.Tool {
 			}
 			return tool.TextResult("File attached: " + name), err
 		})
-}
-
-func (s *Service) Answer(ctx context.Context, account, conversation, turn string, sequence int64, answers map[string]string) error {
-	return s.DB.Transaction(ctx, func(tx *sql.Tx) error {
-		var current int64
-		var raw, kind string
-		question, err := query.New(tx).AgentOpenQuestionForAnswer(ctx, query.AgentOpenQuestionForAnswerParams{AccountID: account, ConversationID: conversation, TurnID: turn})
-		if err == nil {
-			current, raw, kind = question.Sequence, question.Body, question.Kind
-		}
-		if err != nil {
-			return err
-		}
-		if current != sequence || kind != "question" {
-			return ErrInvalid
-		}
-		var questions []tool.Question
-		if err := json.Unmarshal([]byte(raw), &questions); err != nil {
-			return err
-		}
-		if len(answers) != len(questions) {
-			return ErrInvalid
-		}
-		for _, question := range questions {
-			answer := strings.TrimSpace(answers[question.ID])
-			if answer == "" || len(answer) > 4096 || (len(question.Options) > 0 && !slices.Contains(question.Options, answer)) {
-				return ErrInvalid
-			}
-		}
-		data, err := json.Marshal(answers)
-		if err != nil {
-			return err
-		}
-		return insertEvent(ctx, tx, conversation, turn, "question.answered", string(data))
-	})
 }
 
 func (s *Service) workspaceTool(j job, cwd func() string, set func(string)) tool.Tool {

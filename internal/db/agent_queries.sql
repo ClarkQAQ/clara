@@ -36,9 +36,9 @@ INSERT INTO conversations(id,account_id,title,kind,updated_at,seed,group_id,bran
 VALUES(?,?,?,?,?,?,?,?,?,'local:///mnt/space');
 
 -- name: CopyAgentBranchMessages :exec
-INSERT INTO messages(id,conversation_id,turn_id,role,body,reply_to,attachments,created_at,plan_proposal,source_agent_id,source_name,channel_id,channel_label)
+INSERT INTO messages(id,conversation_id,turn_id,role,body,reply_to,question_quote,attachments,created_at,plan_proposal,source_agent_id,source_name,channel_id,channel_label)
   SELECT sqlc.arg(branch_id) || ':' || id,sqlc.arg(branch_id),'',role,body,CASE WHEN reply_to='' THEN '' ELSE sqlc.arg(branch_id) || ':' || reply_to END,
-  attachments,created_at,plan_proposal,source_agent_id,source_name,channel_id,channel_label
+  question_quote,attachments,created_at,plan_proposal,source_agent_id,source_name,channel_id,channel_label
   FROM messages WHERE messages.conversation_id=sqlc.arg(source_id) AND (messages.sequence<=sqlc.arg(through) OR sqlc.arg(through)=0)
   AND NOT EXISTS (SELECT 1 FROM submissions p WHERE p.id=messages.id AND p.status<>'delivered') ORDER BY sequence;
 
@@ -53,7 +53,7 @@ SELECT m.sequence,t.checkpoint FROM messages m
   WHERE m.conversation_id=sqlc.arg(conversation_id) AND m.id=sqlc.arg(message_id) AND m.role='assistant';
 
 -- name: AgentBranchMessages :many
-SELECT m.id, m.role, m.channel_id, m.created_at, m.attachments,
+SELECT m.id, m.role, m.channel_id, m.created_at, m.attachments, m.question_quote,
   CAST(CASE WHEN CAST(sqlc.arg(project_workspace) AS INTEGER) <> 0 AND p.skills <> '[]' THEN p.draft ELSE m.body END AS TEXT) AS body
 FROM messages m LEFT JOIN submissions p ON p.id=m.id
 WHERE m.conversation_id=sqlc.arg(conversation_id) AND m.sequence<=sqlc.arg(sequence) AND m.role<>'attachment'
@@ -144,7 +144,12 @@ SELECT id,state,error,CAST(state='interrupted' AND acknowledged=0 AS INTEGER) AS
 -- name: AgentPendingQuestion :one
 SELECT e.sequence,e.body FROM question_waits w JOIN events e ON e.sequence=w.sequence
   JOIN turns t ON t.id=w.turn_id WHERE w.conversation_id=? AND t.state='running'
-  AND NOT EXISTS(SELECT 1 FROM events a WHERE a.turn_id=w.turn_id AND a.kind='question.answered' AND a.sequence>w.sequence);
+  AND w.deadline_ms=0 AND w.resolved_at=0 ORDER BY e.sequence LIMIT 1;
+
+-- name: AgentPendingQuestions :many
+SELECT e.sequence,e.turn_id,e.kind,e.body FROM question_waits w JOIN events e ON e.sequence=w.sequence
+  JOIN turns t ON t.id=w.turn_id WHERE w.conversation_id=? AND w.resolved_at=0
+  AND (w.deadline_ms>0 OR t.state='running') ORDER BY e.sequence;
 
 -- name: AgentLatestMessagePlan :one
 SELECT id,plan_proposal FROM messages WHERE conversation_id=? ORDER BY sequence DESC LIMIT 1;
@@ -209,35 +214,40 @@ UPDATE messages SET disliked=sqlc.arg(disliked)
   (SELECT 1 FROM conversations WHERE conversations.id=sqlc.arg(conversation_id) AND account_id=sqlc.arg(account_id) AND kind='ordinary');
 
 -- name: AgentQuestionRequest :one
-SELECT w.sequence,e.body FROM question_waits w JOIN events e ON e.sequence=w.sequence
+SELECT w.sequence,w.deadline_ms,w.resolved_at,w.answers,e.body FROM question_waits w JOIN events e ON e.sequence=w.sequence
   WHERE w.turn_id=sqlc.arg(turn_id) AND w.call_id=sqlc.arg(call_id);
+
+-- name: AgentRunQuestionWaiting :one
+SELECT CAST(EXISTS(SELECT 1 FROM question_waits w WHERE w.turn_id=sqlc.arg(turn_id) AND w.resolved_at=0
+  AND w.deadline_ms=0) AS INTEGER);
 
 -- name: AgentRunIsRunning :one
 SELECT CAST(state='running' AS INTEGER) AS running FROM runs WHERE id=?;
 
 -- name: InsertAgentQuestionEvent :execlastid
-INSERT INTO events(conversation_id,turn_id,kind,body,created_at) VALUES(?,?,'question',?,?);
+INSERT INTO events(conversation_id,turn_id,kind,body,created_at) VALUES(?,?,?,?,?);
 
--- name: UpsertAgentQuestionWait :exec
-INSERT INTO question_waits(turn_id,conversation_id,call_id,sequence) VALUES(?,?,?,?)
-  ON CONFLICT(turn_id) DO UPDATE SET call_id=excluded.call_id,sequence=excluded.sequence;
+-- name: InsertAgentQuestionWait :exec
+INSERT INTO question_waits(turn_id,conversation_id,call_id,sequence,deadline_ms) VALUES(?,?,?,?,?);
 
 -- name: AgentQuestionDelegations :many
 SELECT d.id,d.source_agent_id,d.target_title,d.message_id FROM delegations d
   JOIN turn_inputs i ON i.turn_id=d.turn_id AND i.message_id=d.message_id WHERE d.turn_id=? AND d.status='pending' AND i.delivered=1;
 
--- name: AgentQuestionAnswer :one
-SELECT e.body FROM events e JOIN runs t ON t.id=e.turn_id
-  WHERE e.turn_id=sqlc.arg(turn_id) AND t.state='running' AND e.kind='question.answered' AND e.sequence>sqlc.arg(after) ORDER BY e.sequence LIMIT 1;
+-- name: AgentQuestionResolvedAt :one
+SELECT resolved_at FROM question_waits WHERE sequence=?;
 
--- name: AgentQuestionSequence :one
-SELECT sequence FROM question_waits WHERE turn_id=? AND call_id=?;
+-- name: ResolveAgentQuestion :exec
+UPDATE question_waits SET resolved_at=?,answers=? WHERE sequence=?;
 
 -- name: AgentQueueState :one
 SELECT queue_paused,queue_version FROM conversations WHERE id=?;
 
 -- name: AgentQueuedSubmissions :many
-SELECT id,role,source_agent_id,source_name,body,reply_to,attachments,draft,skills,created_at FROM submissions WHERE conversation_id=? AND status='queued' ORDER BY sequence;
+SELECT id,role,source_agent_id,source_name,body,reply_to,question_quote,attachments,draft,skills,created_at FROM submissions WHERE conversation_id=? AND status='queued' ORDER BY sequence;
+
+-- name: AgentWithdrawnQuestionQuote :one
+SELECT question_quote FROM submissions WHERE conversation_id=? AND id=? AND role='user' AND status='removed' AND question_quote<>'';
 
 -- name: BumpAgentQueue :exec
 UPDATE conversations SET queue_version=queue_version+1,updated_at=? WHERE id=?;
@@ -278,7 +288,7 @@ UPDATE conversations SET reasoning_effort='' WHERE id=?;
 UPDATE conversations SET model_alias=?,reasoning_effort=? WHERE id=?;
 
 -- name: InsertAgentSubmission :exec
-INSERT INTO submissions(id,conversation_id,role,source_agent_id,source_name,body,reply_to,attachments,draft,skills,mode,status,fingerprint,model_alias,reasoning_effort,plan_mode,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?);
+INSERT INTO submissions(id,conversation_id,role,source_agent_id,source_name,body,reply_to,question_quote,attachments,draft,skills,mode,status,fingerprint,model_alias,reasoning_effort,plan_mode,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?);
 
 -- name: InsertAgentDelegation :exec
 INSERT INTO delegations(id,source_agent_id,source_run_id,call_id,request_hash,target_id,target_title,message_id,created_at) VALUES(?,?,?,?,?,?,?,?,?);
@@ -302,7 +312,7 @@ SELECT turn_id,body,reply_to,attachments FROM messages WHERE id=?;
 SELECT CAST(EXISTS(SELECT 1 FROM runs r JOIN conversations c ON c.id=r.conversation_id WHERE r.conversation_id=? AND r.state='interrupted' AND r.acknowledged=0 AND c.paused=0) AS INTEGER) AS blocked;
 
 -- name: AgentSubmissionForRun :one
-SELECT p.role,p.source_agent_id,p.source_name,p.body,p.reply_to,p.attachments,p.model_alias,p.reasoning_effort,
+SELECT p.role,p.source_agent_id,p.source_name,p.body,p.reply_to,p.question_quote,p.attachments,p.model_alias,p.reasoning_effort,
   CAST(CASE WHEN a.id IS NULL THEN p.plan_mode ELSE 0 END AS INTEGER) AS plan_mode,p.created_at
 FROM submissions p LEFT JOIN resident_agents a ON a.id=p.conversation_id
 WHERE p.id=? AND p.conversation_id=? AND p.status='queued';
@@ -310,15 +320,14 @@ WHERE p.id=? AND p.conversation_id=? AND p.status='queued';
 -- name: AgentActiveRunCount :one
 SELECT CAST(count(*) AS INTEGER) FROM runs t JOIN conversations c ON c.id=t.conversation_id
   WHERE c.account_id=sqlc.arg(account_id) AND t.state IN ('queued','running') AND NOT EXISTS (
-  SELECT 1 FROM question_waits w WHERE w.turn_id=t.id AND NOT EXISTS (
-  SELECT 1 FROM events e WHERE e.turn_id=t.id AND e.kind='question.answered' AND e.sequence>w.sequence));
+  SELECT 1 FROM question_waits w WHERE w.turn_id=t.id AND w.resolved_at=0 AND w.deadline_ms=0);
 
 -- name: InsertQueuedAgentRun :exec
 INSERT INTO runs(id,conversation_id,state,started_at,model_alias,reasoning_effort,plan_mode)
 VALUES(sqlc.arg(run_id),sqlc.arg(conversation_id),'queued',sqlc.arg(started_at),sqlc.arg(model_alias),sqlc.arg(reasoning_effort),sqlc.arg(plan_mode));
 
 -- name: InsertAgentSubmissionMessage :exec
-INSERT INTO messages(id,conversation_id,turn_id,role,source_agent_id,source_name,body,reply_to,attachments,created_at) VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET turn_id=excluded.turn_id;
+INSERT INTO messages(id,conversation_id,turn_id,role,source_agent_id,source_name,body,reply_to,question_quote,attachments,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET turn_id=excluded.turn_id;
 
 -- name: InsertAgentRunInput :exec
 INSERT INTO turn_inputs(turn_id,message_id) VALUES(?,?);
@@ -333,8 +342,8 @@ UPDATE delegations SET turn_id=? WHERE message_id=? AND status='pending';
 UPDATE resident_events SET run_id='' WHERE run_id=? AND delivered=0;
 
 -- name: RequeueAgentRunInputs :exec
-INSERT INTO submissions(id,conversation_id,turn_id,role,body,reply_to,attachments,draft,mode,status,model_alias,reasoning_effort,plan_mode,created_at)
-  SELECT m.id,m.conversation_id,'',m.role,m.body,m.reply_to,m.attachments,m.body,'steer','queued',t.model_alias,t.reasoning_effort,coalesce(t.plan_mode,0),m.created_at
+INSERT INTO submissions(id,conversation_id,turn_id,role,body,reply_to,question_quote,attachments,draft,mode,status,model_alias,reasoning_effort,plan_mode,created_at)
+  SELECT m.id,m.conversation_id,'',m.role,m.body,m.reply_to,m.question_quote,m.attachments,m.body,'steer','queued',t.model_alias,t.reasoning_effort,coalesce(t.plan_mode,0),m.created_at
   FROM turn_inputs i JOIN messages m ON m.id=i.message_id JOIN runs t ON t.id=i.turn_id WHERE i.turn_id=? AND i.delivered=0
   ON CONFLICT(id) DO UPDATE SET status='queued',turn_id='';
 
@@ -440,11 +449,11 @@ SELECT CAST(EXISTS(SELECT 1 FROM turn_inputs WHERE turn_id=sqlc.arg(run_id) AND 
 -- name: AgentPendingRunInputs :many
 SELECT m.id,m.role,
   CAST(CASE WHEN CAST(sqlc.arg(project_workspace) AS INTEGER) <> 0 AND p.skills <> '[]' THEN p.draft ELSE m.body END AS TEXT) AS body,
-  m.reply_to,CAST(coalesce(r.body,'') AS TEXT) AS quoted_body,m.attachments,m.channel_id,m.sequence,m.created_at FROM turn_inputs i
+  m.reply_to,CAST(coalesce(r.body,'') AS TEXT) AS quoted_body,m.attachments,m.channel_id,m.sequence,m.created_at,m.question_quote FROM turn_inputs i
   JOIN messages m ON m.id=i.message_id LEFT JOIN messages r ON r.id=m.reply_to LEFT JOIN submissions p ON p.id=m.id
   WHERE i.turn_id=sqlc.arg(run_id) AND i.delivered=0 AND NOT EXISTS(SELECT 1 FROM resident_agents a WHERE a.id=m.conversation_id)
   UNION ALL
-  SELECT e.id,e.kind,coalesce(m.body,e.body),coalesce(m.reply_to,''),coalesce(q.body,''),coalesce(m.attachments,'[]'),coalesce(m.channel_id,'internal'),e.sequence,coalesce(m.created_at,e.created_at)
+  SELECT e.id,e.kind,coalesce(m.body,e.body),coalesce(m.reply_to,''),coalesce(q.body,''),coalesce(m.attachments,'[]'),coalesce(m.channel_id,'internal'),e.sequence,coalesce(m.created_at,e.created_at),coalesce(m.question_quote,'')
   FROM resident_events e LEFT JOIN messages m ON m.id=e.message_id LEFT JOIN messages q ON q.id=m.reply_to
   WHERE e.run_id=sqlc.arg(run_id) AND e.delivered=0 AND e.kind<>'goal' ORDER BY 8 LIMIT 32;
 
@@ -484,8 +493,9 @@ DELETE FROM events WHERE turn_id=? AND kind IN ('text.delta','reasoning.preview'
 -- name: PauseAgentQueue :exec
 UPDATE conversations SET queue_paused=1 WHERE id=?;
 
--- name: DeleteAgentQuestionWait :exec
-DELETE FROM question_waits WHERE turn_id=?;
+-- name: CancelAgentSynchronousQuestions :many
+UPDATE question_waits SET resolved_at=sqlc.arg(resolved_at),answers='' WHERE turn_id=sqlc.arg(turn_id)
+  AND deadline_ms=0 AND resolved_at=0 RETURNING sequence;
 
 -- name: InsertAgentConversation :exec
 INSERT INTO conversations(id,account_id,title,kind,updated_at,group_id,temporary,avatar_path,cwd)
@@ -555,6 +565,7 @@ INSERT INTO events(conversation_id,turn_id,kind,body,created_at) VALUES(?,?,?,?,
 SELECT t.id AS run_id,c.id AS conversation_id,c.account_id,c.title,c.kind,c.cwd,CAST(coalesce(t.plan_mode,c.plan_mode) AS INTEGER) AS plan_mode,t.model_alias,t.reasoning_effort FROM turns t
   JOIN conversations c ON t.conversation_id=c.id WHERE c.paused=0 AND t.state IN ('queued','running')
   AND NOT EXISTS (SELECT 1 FROM runs pending WHERE pending.conversation_id=c.id AND pending.state='interrupted' AND pending.acknowledged=0)
+  AND NOT EXISTS (SELECT 1 FROM question_waits w WHERE w.turn_id=t.id AND w.resolved_at=0 AND w.deadline_ms=0)
   ORDER BY t.started_at,t.id;
 
 -- name: AgentSpeechVoice :one
@@ -575,10 +586,11 @@ SELECT e.body,CAST(coalesce((
 INSERT INTO messages(id,conversation_id,turn_id,role,body,created_at) VALUES(?,?,?,?,?,?);
 
 -- name: AgentOpenQuestionForAnswer :one
-SELECT e.sequence,e.body,e.kind FROM events e
-  JOIN runs t ON t.id=e.turn_id JOIN conversations c ON c.id=t.conversation_id
-  WHERE c.account_id=sqlc.arg(account_id) AND c.id=sqlc.arg(conversation_id) AND t.id=sqlc.arg(turn_id) AND t.state='running'
-  AND e.kind IN ('question','question.answered') ORDER BY e.sequence DESC LIMIT 1;
+SELECT w.deadline_ms,w.resolved_at,w.answers,e.body FROM question_waits w
+  JOIN events e ON e.sequence=w.sequence JOIN turns t ON t.id=w.turn_id JOIN conversations c ON c.id=w.conversation_id
+  WHERE c.account_id=sqlc.arg(account_id) AND c.id=sqlc.arg(conversation_id)
+  AND w.turn_id=sqlc.arg(turn_id) AND w.sequence=sqlc.arg(sequence)
+  AND (w.deadline_ms>0 OR t.state='running' OR (w.resolved_at>0 AND w.answers<>''));
 
 -- name: SetAgentWorkingDirectory :exec
 UPDATE conversations SET cwd=? WHERE id=? AND account_id=?;

@@ -21,7 +21,9 @@ import { NavGroup, NavSearch } from './panels'
 import { adminNav, adminPath, adminSection, pendingAdminLogin, rememberedAdminSection, type AdminSection } from './admin-route'
 import { Integrations, channelPlatforms } from './integrations'
 import { ClaraAction, TurnMode } from './rpc/clara/v1/conversations_pb'
-import { ContextOperationStatus, isActiveTurn, Markdown, MessageActions, PlanPrompt, QuestionCard, TurnProcess } from './agent-timeline'
+import { ContextOperationStatus, isActiveTurn, Markdown, MessageActions, PlanPrompt, TurnProcess } from './agent-timeline'
+import { QuestionCard } from './agent-questions'
+import { updatePendingQuestions } from './question-events'
 import { buildAgentTurnGroups, type AgentTurnGroup } from './agent-turn-groups'
 import { AgentTurnNavigation } from './agent-turn-navigation'
 import { Appearance, Dialog, FilePicker, ModelPicker, SchedulePage, Storage, formatBytes, palette, useAutomations } from './workspace'
@@ -721,14 +723,15 @@ type ComposerSubmission = {
   draft: string
   skills: Pick<Skill, 'name' | 'path'>[]
   replyTo?: string
+  withdrawnMessageId?: string
 }
 
-function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabel = '停止回复', forceQueue = false, onFile, catalog, choice, changeModel, refreshCatalog, report, planPrompt, focusRequest, conversationId, queue, setQueue, project, suspended = false, compact = false, onInputActivity, onActionsOpenChange, visible = true }: {
+function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabel = '停止回复', forceQueue = false, onFile, catalog, choice, changeModel, refreshCatalog, report, planPrompt, focusRequest, conversationId, queue, setQueue, project, suspended = false, questionOpen = false, showAlongsidePlan = false, compact = false, onInputActivity, onActionsOpenChange, visible = true }: {
   conversationId?: string; queue?: MessageQueue; setQueue?: (queue: MessageQueue) => void
   onSend: (text: string, paths: string[], requestId: string, options: ComposerSubmission) => Promise<void>; busy?: boolean; placeholder: string; reply?: ChatMessage;
   clearReply?: () => void; stop?: () => Promise<unknown>; stopLabel?: string; forceQueue?: boolean; onFile?: (file: File) => Promise<string>
   catalog?:ListModelsResponse; choice:ModelChoice; changeModel:(choice:ModelChoice)=>Promise<void>; refreshCatalog:()=>void; report:ErrorHandler
-  planPrompt?: React.ReactNode; focusRequest?: number; compact?: boolean; project?: SidebarGroup; suspended?: boolean
+  planPrompt?: React.ReactNode; focusRequest?: number; compact?: boolean; project?: SidebarGroup; suspended?: boolean; questionOpen?: boolean; showAlongsidePlan?: boolean
   onInputActivity?: (active: boolean) => void; onActionsOpenChange?: (open: boolean) => void; visible?: boolean
 }) {
   const [value, setValue] = useState('')
@@ -745,6 +748,7 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
   const sendLock = useRef(false)
   const [altHeld, setAltHeld] = useState(false)
   const [restoredReply, setRestoredReply] = useState<string>()
+  const [restoredQuestion, setRestoredQuestion] = useState<{id: string; quote: string}>()
   const [confirmation, setConfirmation] = useState<{version: bigint; count: number}>()
   const [uploading, setUploading] = useState(false)
   const input = useRef<HTMLTextAreaElement>(null)
@@ -753,7 +757,8 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
   const [searchValue,setSearchValue]=useState('')
   const [skills,setSkills]=useState<Pick<Skill,'name'|'path'>[]>([])
   const actions=useRef<ComposerActionsHandle>(null)
-  const inputActivity = useInputActivity(onInputActivity, visible && !suspended && !planPrompt && !addMenu && !sending && !acting)
+  const hideComposer = questionOpen || (!!planPrompt && !showAlongsidePlan)
+  const inputActivity = useInputActivity(onInputActivity, visible && !suspended && !hideComposer && !addMenu && !sending && !acting)
   const [filePicker,setFilePicker]=useState(false)
   const composer=useRef<HTMLFormElement>(null)
   useLayoutEffect(() => {
@@ -771,14 +776,17 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
     document.addEventListener('keydown',key)
     return()=>{document.removeEventListener('pointerdown',close);document.removeEventListener('keydown',key)}
   },[addMenu])
-  useComposerLayout(composer, input, addMenu ? searchValue : value, compact, suspended)
+  useComposerLayout(composer, input, addMenu ? searchValue : value, compact, suspended || questionOpen)
   useEffect(() => {
-    if (!workspaceAccess || suspended) setFilePicker(false)
-    if (suspended) {
+    if (!workspaceAccess || suspended || questionOpen) setFilePicker(false)
+    if (suspended || questionOpen) {
       setAddMenu(false)
       setConfirmation(undefined)
     }
-  }, [workspaceAccess, suspended])
+  }, [workspaceAccess, suspended, questionOpen])
+  useEffect(() => {
+    if (reply) setRestoredQuestion(undefined)
+  }, [reply])
   useEffect(() => {
     if (forceQueue) setConfirmation(undefined)
   }, [forceQueue])
@@ -792,8 +800,8 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
   const queuePaused = !!queue?.paused && !!queue.messages.length
   const followup = !!stop || queuePaused
   const draft = useMemo(() => ({
-    draft: value, skills, replyTo: restoredReply ?? reply?.id,
-  }), [value, skills, restoredReply, reply?.id])
+    draft: value, skills, replyTo: restoredReply ?? reply?.id, withdrawnMessageId: reply ? undefined : restoredQuestion?.id,
+  }), [value, skills, restoredReply, reply, restoredQuestion])
   const paths = useMemo(() => attachments.map(file => file.path), [attachments])
   const draftKey = useMemo(() => JSON.stringify({...draft, paths, modelSelection:choice}), [draft, paths, choice])
   const retryContextQueue = !!requestId.current && submission.current?.draftKey === draftKey && submission.current.contextQueue
@@ -815,7 +823,7 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
   async function queueAction(action: 'resume' | 'steer' | 'remove' | 'withdraw', item?: QueuedMessage) {
     if (!conversationId || !queue || actionLock.current || sendLock.current) return
     if (forceQueue && (action === 'resume' || action === 'steer')) return
-    if (action === 'withdraw' && (hasContent || reply || restoredReply) && !window.confirm('输入框已有草稿，要替换为这条排队消息吗？')) return
+    if (action === 'withdraw' && (hasContent || reply || restoredReply || restoredQuestion) && !window.confirm('输入框已有草稿，要替换为这条排队消息吗？')) return
     actionLock.current = true
     setActing(true)
     try {
@@ -831,6 +839,7 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
         setSkills(item.skills)
         clearReply?.()
         setRestoredReply(item.replyTo || undefined)
+        setRestoredQuestion(item.questionQuote ? {id: item.id, quote: item.questionQuote} : undefined)
         requestId.current = ''
         setAddMenu(false)
         input.current?.focus()
@@ -848,7 +857,7 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
     try {await stop()} catch(reason) {report(reason)} finally {actionLock.current=false;setActing(false)}
   }
   async function send(invert = false, resolution?: 'keep' | 'clear') {
-    if (suspended || addMenu || !hasContent || sendLock.current || actionLock.current || busy || uploading || blockedProjectInput || !preferencesReady) return
+    if (suspended || questionOpen || addMenu || !hasContent || sendLock.current || actionLock.current || busy || uploading || blockedProjectInput || !preferencesReady) return
     const queueAction = queueOnly ? undefined : resolution
     const mode = queueAction ? 'steer' : sendMode(invert)
     if (mode === 'steer' && queuePaused && !queueAction) {
@@ -867,7 +876,7 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
     const text = [...skills.map(skill => `使用技能「${skill.name}」（${skill.path}）。`), value].filter(Boolean).join('\n\n')
     try {
       await onSend(text, paths, requestId.current, options)
-      setValue('');setAttachments([]);setSkills([]);setRestoredReply(undefined);requestId.current='';setConfirmation(undefined)
+      setValue('');setAttachments([]);setSkills([]);setRestoredReply(undefined);setRestoredQuestion(undefined);requestId.current='';setConfirmation(undefined)
     } catch (reason) {
       if (ConnectError.from(reason).code === Code.Aborted || ConnectError.from(reason).code === Code.FailedPrecondition) {
         setConfirmation(undefined)
@@ -877,12 +886,12 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
   }
   const buttonLabel = hasContent ? sendMode(altHeld) === 'queue' ? '排队发送' : '发送消息' : stop ? stopLabel : queuePaused ? '继续队列' : '发送消息'
   if (suspended) return null
-  return <>{planPrompt && <div className="plan-composer">
-    {planPrompt}<ModelPicker catalog={catalog} choice={choice} change={changeModel} refresh={refreshCatalog} />
+  return <>{!questionOpen && planPrompt && <div className="plan-composer">
+    {planPrompt}{hideComposer && <ModelPicker catalog={catalog} choice={choice} change={changeModel} refresh={refreshCatalog} />}
   </div>}
-  {queue && !planPrompt && <ComposerQueue queue={queue} busy={acting || sending} forceQueue={forceQueue} action={(action,item) => void queueAction(action,item)} report={report} />}
-  <form ref={composer} className="composer" data-compact={compact} data-actions-open={addMenu} hidden={!!planPrompt} onSubmit={event => {event.preventDefault(); void send()}}>
-    {(reply || restoredReply) && <div className="quote-preview"><Reply /><span>{reply ? (reply.proposal?.markdown ?? reply.text).slice(0, 120) : '引用原消息'}</span><IconButton label="取消引用" disabled={sending || acting} onClick={() => {clearReply?.();setRestoredReply(undefined);requestId.current=''}}><X /></IconButton></div>}
+  {queue && !hideComposer && <ComposerQueue queue={queue} busy={acting || sending} forceQueue={forceQueue} action={(action,item) => void queueAction(action,item)} report={report} />}
+  <form ref={composer} className="composer" data-compact={compact} data-actions-open={addMenu} hidden={hideComposer} onSubmit={event => {event.preventDefault(); void send()}}>
+    {(reply || restoredReply || restoredQuestion) && <div className="quote-preview"><Reply /><span>{reply ? (reply.proposal?.markdown ?? reply.text).slice(0, 120) : restoredQuestion?.quote ?? '引用原消息'}</span><IconButton label="取消引用" disabled={sending || acting} onClick={() => {clearReply?.();setRestoredReply(undefined);setRestoredQuestion(undefined);requestId.current=''}}><X /></IconButton></div>}
     {(attachments.length>0 || skills.length>0) && <div className="composer-attachments">{attachments.map(file => <div className="attachment-chip" key={file.path}><File /><span>{file.name}</span><IconButton label={'移除 ' + file.name} disabled={sending || acting} onClick={() => {
       requestId.current=''
       setAttachments(items => items.filter(item => item.path !== file.path))
@@ -935,22 +944,22 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
         {hasContent ? <ArrowUp /> : stop ? <Square className="stop-symbol" size={14} fill="currentColor" /> : queuePaused ? <Play size={20} fill="currentColor" /> : <ArrowUp />}
       </TooltipButton>
     </div>
-    {addMenu && <ComposerActions ref={actions} query={searchValue} input={input.current} close={closeActions} uploadsDisabled={uploading || attachments.length >= 10} workspaceAccess={workspaceAccess}
+    {addMenu && !questionOpen && <ComposerActions ref={actions} query={searchValue} input={input.current} close={closeActions} uploadsDisabled={uploading || attachments.length >= 10} workspaceAccess={workspaceAccess}
       upload={()=>{closeActions();uploader.current?.click()}} files={()=>{closeActions();setFilePicker(true)}}
       pick={skill=>{setSkills(items=>items.some(item=>item.path===skill.path)?items:[...items,skill]);requestId.current='';closeActions()}} />}
   </form>
-  {confirmation && !forceQueue && <Dialog title="发送消息？" close={() => {if(!sending)setConfirmation(undefined)}} className="send-confirmation">
+  {confirmation && !forceQueue && !questionOpen && <Dialog title="发送消息？" close={() => {if(!sending)setConfirmation(undefined)}} className="send-confirmation">
     <p>你即将发送一条消息。要清除之前已排队的 {confirmation.count} 条消息吗？</p>
     <footer><button type="button" className="chip danger" disabled={sending} onClick={() => void send(false,'clear')}>清空队列</button><button type="button" className="primary" disabled={sending} onClick={() => void send(false,'keep')}>发送消息</button></footer>
   </Dialog>}
-  {filePicker && workspaceAccess && <FilePicker close={()=>setFilePicker(false)} report={report} pick={file=>{
+  {filePicker && workspaceAccess && !questionOpen && <FilePicker close={()=>setFilePicker(false)} report={report} pick={file=>{
     requestId.current=''
     setAttachments(items=>items.some(item=>item.path===file.path)?items:[...items,{path:file.path,name:file.path.split('/').at(-1) || file.path}])
   }} />}</>
 }
 
 type Timeline = Pick<GetTimelineResponse, 'messages' | 'turns' | 'hasOlder' | 'queue' | 'contextOperations'> & {
-  events: Event[]; planMode?: boolean; playbackEpoch: number; liveTurns: Set<string>; liveMessages: Set<string>
+  events: Event[]; pendingQuestions: Event[]; planMode?: boolean; playbackEpoch: number; liveTurns: Set<string>; liveMessages: Set<string>
   connectionEpoch: number
 }
 
@@ -973,7 +982,7 @@ function isDraftEvent(event: Event) {
 
 function useTimeline(id: string, smooth: boolean, resident: boolean, refresh: () => Promise<void>, onTitle: (id: string, value: TimelineTitle) => void, onFace: (event?: Event) => void) {
   const [timeline, setTimeline] = useState<Timeline>({
-    messages: [], turns: [], events: [], contextOperations: [], hasOlder: false, playbackEpoch: 0, connectionEpoch: 0, liveTurns: new Set(), liveMessages: new Set(),
+    messages: [], turns: [], events: [], pendingQuestions: [], contextOperations: [], hasOlder: false, playbackEpoch: 0, connectionEpoch: 0, liveTurns: new Set(), liveMessages: new Set(),
   })
   const [online, setOnline] = useState(true)
   const [missing, setMissing] = useState(false)
@@ -1037,6 +1046,7 @@ function useTimeline(id: string, smooth: boolean, resident: boolean, refresh: ()
         }
         return {messages: [...older, ...value.messages], turns: [...value.turns, ...olderTurns],
           events: mergeEvents(oldEvents, value.process), hasOlder: didPage.current && !gap ? previous.hasOlder : value.hasOlder,
+          pendingQuestions: 'pendingQuestions' in value ? value.pendingQuestions : [],
           contextOperations: mergeContextOperations(oldOperations, value.contextOperations),
           queue:previous.queue && value.queue && previous.queue.version > value.queue.version ? previous.queue : value.queue, planMode: value.planMode,
           playbackEpoch: previous.playbackEpoch + (live ? 0 : 1), connectionEpoch: previous.connectionEpoch + (newSubscription ? 1 : 0), liveTurns, liveMessages}
@@ -1092,7 +1102,7 @@ function useTimeline(id: string, smooth: boolean, resident: boolean, refresh: ()
                 const clearsPreview = ['reasoning.preview', 'reasoning.summary', 'reasoning.text', 'model.start', 'model.end', 'resume'].includes(event.kind)
                 const events = clearsDraft || clearsPreview ? previous.events.filter(item => item.turnId !== event.turnId ||
                   !((clearsDraft && item.kind === 'text.delta') || (clearsPreview && item.kind === 'reasoning.preview'))) : previous.events
-                return {...previous, events: [...events, event]}
+                return {...previous, events: [...events, event], pendingQuestions: updatePendingQuestions(previous.pendingQuestions, event)}
               })
             }
           }
@@ -1170,7 +1180,7 @@ function Chat({ conversation, branchSource, refresh, onTitle, goHome, openConver
   const {reducedMotion} = usePreferences()
   const [inputActive, setInputActive] = useState(false)
   const face = useFaceFeedback(visible)
-  const {messages: timelineMessages, turns, events, contextOperations, online, missing, hasOlder, paging, loadOlder, queue, setQueue, planMode: timelineMode, setFeedback, liveTurns, liveMessages, playbackEpoch, connectionEpoch} =
+  const {messages: timelineMessages, turns, events, pendingQuestions, contextOperations, online, missing, hasOlder, paging, loadOlder, queue, setQueue, planMode: timelineMode, setFeedback, liveTurns, liveMessages, playbackEpoch, connectionEpoch} =
     useTimeline(conversation.id, !conversation.clara, conversation.clara, refresh, onTitle, face.receive)
   useFaceCompletion(turns, connectionEpoch, visible && online, face.complete)
   const messages = useMemo(() => conversation.clara
@@ -1232,6 +1242,11 @@ function Chat({ conversation, branchSource, refresh, onTitle, goHome, openConver
     return () => {active = false}
   }, [conversation.id, conversation.clara, conversation.temporary, turns])
   const running = turns.find(isActiveTurn)
+  const synchronousQuestion = pendingQuestions.find(event => event.kind === 'question' && event.turnId === running?.id)
+  const asynchronousQuestions = useMemo(() => pendingQuestions.filter(event => event.kind === 'question.async'), [pendingQuestions])
+  const pendingQuestionSequences = useMemo(() => new Set(pendingQuestions.map(event => event.sequence)), [pendingQuestions])
+  const showQuestions = !conversation.clara && !conversation.archived && !conversation.locked
+  const questionOpen = showQuestions && !!synchronousQuestion
   const outputs = messages.filter(message => message.role === 'attachment' || message.attachments.length > 0).slice(-4)
   const planMode = !conversation.clara && (timelineMode ?? conversation.planMode)
   const latest = messages.at(-1)
@@ -1414,7 +1429,7 @@ function Chat({ conversation, branchSource, refresh, onTitle, goHome, openConver
   const residentStatus = !online ? '重新连接中' : conversation.paused ? '已暂停' : forceQueue ? '整理记忆' : running?.state==='queued' ? '等待开始' : running
     ? progressEvent?.kind==='tool' ? toolStatus[progressEvent.text] ?? '忙着做事' : progressEvent?.kind==='task' ? '协作中' : progressEvent?.kind==='plan' ? '梳理计划' : '正在思考'
     : ''
-  const faceState = conversationFaceState({online, paused: conversation.paused, organizing: forceQueue, running, turns, events, queued: !!queue?.messages.length, awaitingPlan: !!proposal})
+  const faceState = conversationFaceState({online, paused: conversation.paused, organizing: forceQueue, running, turns, events, queued: !!queue?.messages.length, awaitingPlan: !!proposal, awaitingQuestion: questionOpen})
   const faceStatus = faceStatusLabels[faceState]
   const latestResidentResult = conversation.clara ? turns.find(turn => !isActiveTurn(turn)) : undefined
 
@@ -1440,16 +1455,10 @@ function Chat({ conversation, branchSource, refresh, onTitle, goHome, openConver
       return <TurnProcess key={turn.id} turn={turn} events={group} finalText={final?.text} structured={!!final?.proposal}
         renderFinal={renderFinal} conversation={conversation.id} notices={notices} report={report}
         epoch={playbackEpoch} animateInitial={liveTurns.has(turn.id)} onReveal={followReveal}
-        contextOperationRunning={activeContextOperation?.turnId === turn.id} />
+        contextOperationRunning={activeContextOperation?.turnId === turn.id} pendingQuestions={pendingQuestionSequences} />
     }
-    const pending = group.findLast(item => item.kind === 'question')
-    const answered = group.findLast(item => item.kind === 'question.answered')
-    const activeQuestion = pending && (!answered || answered.sequence < pending.sequence) && turn.id === running?.id
-    if (!error && !turn.requiresConfirmation && !activeQuestion) return null
-    return <div className="resident-notice" key={turn.id}>
-      {notices}
-      {activeQuestion && <QuestionCard event={pending} conversation={conversation.id} report={report} />}
-    </div>
+    if (!error && !turn.requiresConfirmation) return null
+    return <div className="resident-notice" key={turn.id}>{notices}</div>
   }
 
   async function control(action:ClaraAction) {
@@ -1601,7 +1610,13 @@ function Chat({ conversation, branchSource, refresh, onTitle, goHome, openConver
           <button type="button" className="chip" disabled={locking} onClick={() => void toggleLock()}>解锁聊天</button>
         </div>}
         {conversation.archived && !conversation.locked && <p className="subtle centered">这段聊天已归档。</p>}
-        {!conversation.archived && <Composer suspended={conversation.locked} compact={conversation.clara || conversation.temporary} onSend={send} conversationId={conversation.id} queue={queue} setQueue={setQueue} catalog={catalog} choice={choice} changeModel={changeModel} refreshCatalog={refreshCatalog} report={report} busy={savingModel} placeholder="发送消息" reply={reply} clearReply={() => setReply(undefined)} focusRequest={focusRequest} project={project}
+        {showQuestions && asynchronousQuestions.length > 0 && <section className="question-stack" aria-label="待回答的问题" hidden={questionOpen}>
+          {asynchronousQuestions.map(event => <QuestionCard key={event.sequence.toString()} event={event} conversation={conversation.id}
+            disabled={!online || savingModel} report={report} onSubmit={sent => {if (sent) jumpToLatest()}} />)}
+        </section>}
+        {questionOpen && synchronousQuestion && <QuestionCard key={synchronousQuestion.sequence.toString()} event={synchronousQuestion} conversation={conversation.id}
+          selected={visible} disabled={!online} report={report} onSubmit={() => jumpToLatest()} />}
+        {!conversation.archived && <Composer suspended={conversation.locked} questionOpen={questionOpen} showAlongsidePlan={asynchronousQuestions.length > 0} compact={conversation.clara || conversation.temporary} onSend={send} conversationId={conversation.id} queue={queue} setQueue={setQueue} catalog={catalog} choice={choice} changeModel={changeModel} refreshCatalog={refreshCatalog} report={report} busy={savingModel} placeholder="发送消息" reply={reply} clearReply={() => setReply(undefined)} focusRequest={focusRequest} project={project}
           onInputActivity={setInputActive} visible={visible}
           planPrompt={proposal && <PlanPrompt busy={approving||savingModel} approve={() => void approvePlan(proposal)} revise={() => dismissProposal(proposal, true)} dismiss={() => dismissProposal(proposal)} />}
           onFile={attach} forceQueue={forceQueue} stop={forceQueue || running ? stopChat : undefined}
@@ -1703,8 +1718,9 @@ function Message({ ownerId, message, draft, reveals, live, quote, onReply, repor
     data-streaming-reply={draft !== undefined ? '' : undefined} data-live-message={fading ? '' : undefined}>
     {userFiles && <div className="message-files">{message.attachments.map(file => <Attachment key={file.path} value={{...file, mime: imageMime(file.name)}} report={report} />)}</div>}
     <div className="message-content">
-    {(!userFiles || quote || message.text) && <div className="bubble">
-      {quote && <blockquote>{(quote.proposal?.markdown ?? quote.text).slice(0,140)}</blockquote>}
+    {(!userFiles || quote || message.questionQuote || message.text) && <div className="bubble">
+      {message.questionQuote ? <blockquote className="question-quote">{message.questionQuote}</blockquote> :
+        quote && <blockquote>{(quote.proposal?.markdown ?? quote.text).slice(0,140)}</blockquote>}
       {manager && <div className="message-label">来自 {message.source?.name || 'Clara'}</div>}
       {attachment ? <Attachment value={attachment} report={report} /> :
         mine ? <span>{message.text}</span> :

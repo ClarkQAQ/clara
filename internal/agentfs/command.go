@@ -11,14 +11,14 @@ import (
 	"clara-cloud/internal/agent/prompts"
 	"clara-cloud/internal/blob"
 	"clara-cloud/internal/device"
+	gobash "clara-cloud/pkg/go-bash"
+	"clara-cloud/pkg/go-bash/builtins/ln"
+	"clara-cloud/pkg/go-bash/builtins/mv"
+	"clara-cloud/pkg/go-bash/command"
+	bashfs "clara-cloud/pkg/go-bash/fs"
+	"clara-cloud/pkg/go-bash/fs/memfs"
+	"clara-cloud/pkg/go-bash/fs/mountfs"
 	"clara-code/pkg/tool"
-	gobash "github.com/mark3labs/go-bash"
-	"github.com/mark3labs/go-bash/builtins/ln"
-	"github.com/mark3labs/go-bash/builtins/mv"
-	"github.com/mark3labs/go-bash/command"
-	bashfs "github.com/mark3labs/go-bash/fs"
-	"github.com/mark3labs/go-bash/fs/memfs"
-	"github.com/mark3labs/go-bash/fs/mountfs"
 )
 
 const (

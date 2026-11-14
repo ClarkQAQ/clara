@@ -178,7 +178,7 @@ func branchHistory(ctx context.Context, tx *sql.Tx, conversation, messageID, bra
 	var history []model.Message
 	for _, row := range rows {
 		header := messageHeader{id: branchID + ":" + row.ID, event: row.Role, channel: row.ChannelID, createdAt: row.CreatedAt}
-		message, err := visibleHistoryMessage(header, row.Body, row.Attachments, root)
+		message, err := visibleHistoryMessage(header, withQuestionQuote(row.Body, row.QuestionQuote), row.Attachments, root)
 		if err != nil {
 			return nil, 0, err
 		}

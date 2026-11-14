@@ -84,7 +84,7 @@ func (q *Queries) ListManagedConversations(ctx context.Context, accountID string
 }
 
 const recallMessageByID = `-- name: RecallMessageByID :one
-SELECT m.sequence, m.id, m.conversation_id, m.turn_id, m.role, m.body, m.reply_to, m.attachments, m.created_at, m.disliked, m.plan_proposal, m.channel_id, m.channel_label, m.delivery_state, m.source_agent_id, m.source_name, m.callback FROM messages m JOIN conversation_memory_scope c ON c.id = m.conversation_id
+SELECT m.sequence, m.id, m.conversation_id, m.turn_id, m.role, m.body, m.reply_to, m.attachments, m.created_at, m.disliked, m.plan_proposal, m.channel_id, m.channel_label, m.delivery_state, m.source_agent_id, m.source_name, m.callback, m.question_quote FROM messages m JOIN conversation_memory_scope c ON c.id = m.conversation_id
 WHERE m.id = ?1 AND c.account_id = ?2
   AND c.memory_scope = CAST(?3 AS TEXT)
   AND (CAST(?4 AS TEXT) = '' OR m.conversation_id = ?4)
@@ -136,12 +136,13 @@ func (q *Queries) RecallMessageByID(ctx context.Context, arg RecallMessageByIDPa
 		&i.SourceAgentID,
 		&i.SourceName,
 		&i.Callback,
+		&i.QuestionQuote,
 	)
 	return i, err
 }
 
 const recallMessagesAfter = `-- name: RecallMessagesAfter :many
-SELECT m.sequence, m.id, m.conversation_id, m.turn_id, m.role, m.body, m.reply_to, m.attachments, m.created_at, m.disliked, m.plan_proposal, m.channel_id, m.channel_label, m.delivery_state, m.source_agent_id, m.source_name, m.callback FROM messages m
+SELECT m.sequence, m.id, m.conversation_id, m.turn_id, m.role, m.body, m.reply_to, m.attachments, m.created_at, m.disliked, m.plan_proposal, m.channel_id, m.channel_label, m.delivery_state, m.source_agent_id, m.source_name, m.callback, m.question_quote FROM messages m
 WHERE m.conversation_id IN (
   SELECT c.id FROM conversation_memory_scope c WHERE c.account_id = ?1
     AND c.memory_scope = CAST(?2 AS TEXT)
@@ -196,6 +197,7 @@ func (q *Queries) RecallMessagesAfter(ctx context.Context, arg RecallMessagesAft
 			&i.SourceAgentID,
 			&i.SourceName,
 			&i.Callback,
+			&i.QuestionQuote,
 		); err != nil {
 			return nil, err
 		}
@@ -212,7 +214,7 @@ func (q *Queries) RecallMessagesAfter(ctx context.Context, arg RecallMessagesAft
 
 const recallMessagesAround = `-- name: RecallMessagesAround :many
 WITH anchor AS (SELECT CAST(?7 AS INTEGER) AS sequence)
-SELECT m.sequence, m.id, m.conversation_id, m.turn_id, m.role, m.body, m.reply_to, m.attachments, m.created_at, m.disliked, m.plan_proposal, m.channel_id, m.channel_label, m.delivery_state, m.source_agent_id, m.source_name, m.callback FROM messages m
+SELECT m.sequence, m.id, m.conversation_id, m.turn_id, m.role, m.body, m.reply_to, m.attachments, m.created_at, m.disliked, m.plan_proposal, m.channel_id, m.channel_label, m.delivery_state, m.source_agent_id, m.source_name, m.callback, m.question_quote FROM messages m
 WHERE m.conversation_id IN (
   SELECT c.id FROM conversation_memory_scope c WHERE c.account_id = ?1
     AND c.memory_scope = CAST(?2 AS TEXT)
@@ -269,6 +271,7 @@ func (q *Queries) RecallMessagesAround(ctx context.Context, arg RecallMessagesAr
 			&i.SourceAgentID,
 			&i.SourceName,
 			&i.Callback,
+			&i.QuestionQuote,
 		); err != nil {
 			return nil, err
 		}
@@ -284,7 +287,7 @@ func (q *Queries) RecallMessagesAround(ctx context.Context, arg RecallMessagesAr
 }
 
 const recallMessagesBefore = `-- name: RecallMessagesBefore :many
-SELECT m.sequence, m.id, m.conversation_id, m.turn_id, m.role, m.body, m.reply_to, m.attachments, m.created_at, m.disliked, m.plan_proposal, m.channel_id, m.channel_label, m.delivery_state, m.source_agent_id, m.source_name, m.callback FROM messages m
+SELECT m.sequence, m.id, m.conversation_id, m.turn_id, m.role, m.body, m.reply_to, m.attachments, m.created_at, m.disliked, m.plan_proposal, m.channel_id, m.channel_label, m.delivery_state, m.source_agent_id, m.source_name, m.callback, m.question_quote FROM messages m
 WHERE m.conversation_id IN (
   SELECT c.id FROM conversation_memory_scope c WHERE c.account_id = ?1
     AND c.memory_scope = CAST(?2 AS TEXT)
@@ -339,6 +342,7 @@ func (q *Queries) RecallMessagesBefore(ctx context.Context, arg RecallMessagesBe
 			&i.SourceAgentID,
 			&i.SourceName,
 			&i.Callback,
+			&i.QuestionQuote,
 		); err != nil {
 			return nil, err
 		}
@@ -354,7 +358,7 @@ func (q *Queries) RecallMessagesBefore(ctx context.Context, arg RecallMessagesBe
 }
 
 const recallOwnerChannelMessagesAfter = `-- name: RecallOwnerChannelMessagesAfter :many
-SELECT m.sequence, m.id, m.conversation_id, m.turn_id, m.role, m.body, m.reply_to, m.attachments, m.created_at, m.disliked, m.plan_proposal, m.channel_id, m.channel_label, m.delivery_state, m.source_agent_id, m.source_name, m.callback FROM messages m JOIN conversation_memory_scope c ON c.id = m.conversation_id
+SELECT m.sequence, m.id, m.conversation_id, m.turn_id, m.role, m.body, m.reply_to, m.attachments, m.created_at, m.disliked, m.plan_proposal, m.channel_id, m.channel_label, m.delivery_state, m.source_agent_id, m.source_name, m.callback, m.question_quote FROM messages m JOIN conversation_memory_scope c ON c.id = m.conversation_id
 WHERE m.conversation_id = ?1 AND c.account_id = ?2
   AND c.memory_scope = CAST(?3 AS TEXT)
   AND m.channel_id = ?4
@@ -409,6 +413,7 @@ func (q *Queries) RecallOwnerChannelMessagesAfter(ctx context.Context, arg Recal
 			&i.SourceAgentID,
 			&i.SourceName,
 			&i.Callback,
+			&i.QuestionQuote,
 		); err != nil {
 			return nil, err
 		}
@@ -424,7 +429,7 @@ func (q *Queries) RecallOwnerChannelMessagesAfter(ctx context.Context, arg Recal
 }
 
 const recallOwnerChannelMessagesBefore = `-- name: RecallOwnerChannelMessagesBefore :many
-SELECT m.sequence, m.id, m.conversation_id, m.turn_id, m.role, m.body, m.reply_to, m.attachments, m.created_at, m.disliked, m.plan_proposal, m.channel_id, m.channel_label, m.delivery_state, m.source_agent_id, m.source_name, m.callback FROM messages m JOIN conversation_memory_scope c ON c.id = m.conversation_id
+SELECT m.sequence, m.id, m.conversation_id, m.turn_id, m.role, m.body, m.reply_to, m.attachments, m.created_at, m.disliked, m.plan_proposal, m.channel_id, m.channel_label, m.delivery_state, m.source_agent_id, m.source_name, m.callback, m.question_quote FROM messages m JOIN conversation_memory_scope c ON c.id = m.conversation_id
 WHERE m.conversation_id = ?1 AND c.account_id = ?2
   AND c.memory_scope = CAST(?3 AS TEXT)
   AND m.channel_id = ?4
@@ -479,6 +484,7 @@ func (q *Queries) RecallOwnerChannelMessagesBefore(ctx context.Context, arg Reca
 			&i.SourceAgentID,
 			&i.SourceName,
 			&i.Callback,
+			&i.QuestionQuote,
 		); err != nil {
 			return nil, err
 		}
@@ -494,7 +500,7 @@ func (q *Queries) RecallOwnerChannelMessagesBefore(ctx context.Context, arg Reca
 }
 
 const recallOwnerMessagesAfter = `-- name: RecallOwnerMessagesAfter :many
-SELECT m.sequence, m.id, m.conversation_id, m.turn_id, m.role, m.body, m.reply_to, m.attachments, m.created_at, m.disliked, m.plan_proposal, m.channel_id, m.channel_label, m.delivery_state, m.source_agent_id, m.source_name, m.callback FROM messages m JOIN conversation_memory_scope c ON c.id = m.conversation_id
+SELECT m.sequence, m.id, m.conversation_id, m.turn_id, m.role, m.body, m.reply_to, m.attachments, m.created_at, m.disliked, m.plan_proposal, m.channel_id, m.channel_label, m.delivery_state, m.source_agent_id, m.source_name, m.callback, m.question_quote FROM messages m JOIN conversation_memory_scope c ON c.id = m.conversation_id
 WHERE m.conversation_id = ?1 AND c.account_id = ?2
   AND c.memory_scope = CAST(?3 AS TEXT)
   AND m.role IN ('user', 'assistant', 'clara', 'channel', 'attachment')
@@ -546,6 +552,7 @@ func (q *Queries) RecallOwnerMessagesAfter(ctx context.Context, arg RecallOwnerM
 			&i.SourceAgentID,
 			&i.SourceName,
 			&i.Callback,
+			&i.QuestionQuote,
 		); err != nil {
 			return nil, err
 		}
@@ -561,7 +568,7 @@ func (q *Queries) RecallOwnerMessagesAfter(ctx context.Context, arg RecallOwnerM
 }
 
 const recallOwnerMessagesBefore = `-- name: RecallOwnerMessagesBefore :many
-SELECT m.sequence, m.id, m.conversation_id, m.turn_id, m.role, m.body, m.reply_to, m.attachments, m.created_at, m.disliked, m.plan_proposal, m.channel_id, m.channel_label, m.delivery_state, m.source_agent_id, m.source_name, m.callback FROM messages m JOIN conversation_memory_scope c ON c.id = m.conversation_id
+SELECT m.sequence, m.id, m.conversation_id, m.turn_id, m.role, m.body, m.reply_to, m.attachments, m.created_at, m.disliked, m.plan_proposal, m.channel_id, m.channel_label, m.delivery_state, m.source_agent_id, m.source_name, m.callback, m.question_quote FROM messages m JOIN conversation_memory_scope c ON c.id = m.conversation_id
 WHERE m.conversation_id = ?1 AND c.account_id = ?2
   AND c.memory_scope = CAST(?3 AS TEXT)
   AND m.role IN ('user', 'assistant', 'clara', 'channel', 'attachment')
@@ -613,6 +620,7 @@ func (q *Queries) RecallOwnerMessagesBefore(ctx context.Context, arg RecallOwner
 			&i.SourceAgentID,
 			&i.SourceName,
 			&i.Callback,
+			&i.QuestionQuote,
 		); err != nil {
 			return nil, err
 		}

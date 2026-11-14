@@ -33,6 +33,7 @@ export function ComposerQueue({queue, busy, forceQueue, action, report}: {
       <ListEnd className="queue-symbol" aria-hidden="true" />
       <button type="button" className="queue-text" aria-expanded={expanded.includes(item.id)} onClick={() => setExpanded(items => items.includes(item.id) ? items.filter(id => id !== item.id) : [...items,item.id])}>
         {item.role === 'clara' && <small className="manager-label">来自主 Agent · {item.source?.name || 'Clara'}</small>}
+        {item.questionQuote && <small>{item.questionQuote}</small>}
         <span>{item.draft || item.text || item.attachments.map(file => file.name).join('、')}</span>
         {(item.attachments.length > 0 || item.skills.length > 0) && <small>{[...item.attachments.map(file => file.name), ...item.skills.map(skill => skill.name)].join(' · ')}</small>}
       </button>

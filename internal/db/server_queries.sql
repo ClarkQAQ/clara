@@ -32,7 +32,7 @@ ORDER BY t.started_at DESC, t.rowid DESC;
 -- name: TimelineProcessEvents :many
 SELECT e.sequence, e.turn_id, e.kind, e.body FROM events e JOIN runs t ON t.id = e.turn_id
 WHERE e.conversation_id = sqlc.arg(conversation_id) AND e.turn_id IN (SELECT value FROM json_each(CAST(sqlc.arg(turn_ids) AS TEXT)))
-  AND (e.kind IN ('tool','tool.call','tool.result','resume','question','question.answered','step','step.text','progress','task','plan','channel.interrupted','channel.retry',
+  AND (e.kind IN ('tool','tool.call','tool.result','resume','question','question.async','question.answered','question.canceled','step','step.text','progress','task','plan','channel.interrupted','channel.retry',
                   'model.start','model.end','reasoning.summary','reasoning.text')
     OR (e.kind = 'reasoning.preview' AND t.state = 'running')
     OR (e.kind = 'text.delta' AND t.state IN ('queued', 'running') AND e.sequence > coalesce(

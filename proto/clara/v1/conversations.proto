@@ -63,6 +63,7 @@ message ChatMessage {
   string delivery_state = 13;
   MessageSource source = 14;
   DelegationCallback callback = 15;
+  string question_quote = 16;
 }
 
 message ProposedPlan { string markdown = 1; string before = 2; string after = 3; }
@@ -182,6 +183,7 @@ message GetTimelineResponse {
   repeated ContextOperation context_operations = 8;
   string title = 9;
   bool title_pending = 10;
+  repeated Event pending_questions = 11;
 }
 
 message ContextOperation {
@@ -214,6 +216,7 @@ message SendMessageRequest {
   int64 queue_version = 9;
   optional string draft = 10;
   repeated ComposerSkill skills = 11;
+  string withdrawn_message_id = 12;
 }
 
 message SendMessageResponse { string turn_id = 1; string message_id = 2; string status = 3; }
@@ -228,6 +231,7 @@ message QueuedMessage {
   int64 created_at = 7;
   string role = 8;
   MessageSource source = 9;
+  string question_quote = 10;
 }
 message MessageQueue { repeated QueuedMessage messages = 1; bool paused = 2; int64 version = 3; }
 message GetMessageQueueRequest { string id = 1; }
@@ -252,6 +256,8 @@ message AnswerQuestionRequest {
   string turn_id = 2;
   int64 question_sequence = 3;
   map<string, string> answers = 4;
+  repeated string skipped_question_ids = 5;
+  bool dismiss = 6;
 }
 
 message AnswerQuestionResponse {}

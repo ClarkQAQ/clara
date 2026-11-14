@@ -6,6 +6,13 @@ import (
 	"net/http"
 )
 
+type conversationTitleRequest struct{}
+
+// WithConversationTitleRequest selects the caller's deadline for an internal title request.
+func WithConversationTitleRequest(ctx context.Context) context.Context {
+	return context.WithValue(ctx, conversationTitleRequest{}, true)
+}
+
 type handlerTransport struct{ handler http.Handler }
 
 func (t handlerTransport) RoundTrip(request *http.Request) (*http.Response, error) {
@@ -20,10 +27,16 @@ func (t handlerTransport) RoundTrip(request *http.Request) (*http.Response, erro
 			defer request.Body.Close()
 		}
 		t.handler.ServeHTTP(local, request.WithContext(ctx))
-		local.Flush()
+		if ctx.Err() == nil {
+			local.Flush()
+		}
 	}()
 	select {
 	case response := <-result:
+		if err := ctx.Err(); err != nil {
+			_ = body.Close()
+			return nil, err
+		}
 		response.Request = request
 		return response, nil
 	case <-ctx.Done():

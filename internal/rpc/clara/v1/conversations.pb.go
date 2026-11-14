@@ -579,6 +579,7 @@ type ChatMessage struct {
 	DeliveryState string                 `protobuf:"bytes,13,opt,name=delivery_state,json=deliveryState,proto3" json:"delivery_state,omitempty"`
 	Source        *MessageSource         `protobuf:"bytes,14,opt,name=source,proto3" json:"source,omitempty"`
 	Callback      *DelegationCallback    `protobuf:"bytes,15,opt,name=callback,proto3" json:"callback,omitempty"`
+	QuestionQuote string                 `protobuf:"bytes,16,opt,name=question_quote,json=questionQuote,proto3" json:"question_quote,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -716,6 +717,13 @@ func (x *ChatMessage) GetCallback() *DelegationCallback {
 		return x.Callback
 	}
 	return nil
+}
+
+func (x *ChatMessage) GetQuestionQuote() string {
+	if x != nil {
+		return x.QuestionQuote
+	}
+	return ""
 }
 
 type ProposedPlan struct {
@@ -2086,6 +2094,7 @@ type GetTimelineResponse struct {
 	ContextOperations []*ContextOperation    `protobuf:"bytes,8,rep,name=context_operations,json=contextOperations,proto3" json:"context_operations,omitempty"`
 	Title             string                 `protobuf:"bytes,9,opt,name=title,proto3" json:"title,omitempty"`
 	TitlePending      bool                   `protobuf:"varint,10,opt,name=title_pending,json=titlePending,proto3" json:"title_pending,omitempty"`
+	PendingQuestions  []*Event               `protobuf:"bytes,11,rep,name=pending_questions,json=pendingQuestions,proto3" json:"pending_questions,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
@@ -2188,6 +2197,13 @@ func (x *GetTimelineResponse) GetTitlePending() bool {
 		return x.TitlePending
 	}
 	return false
+}
+
+func (x *GetTimelineResponse) GetPendingQuestions() []*Event {
+	if x != nil {
+		return x.PendingQuestions
+	}
+	return nil
 }
 
 type ContextOperation struct {
@@ -2395,20 +2411,21 @@ func (x *ComposerSkill) GetPath() string {
 }
 
 type SendMessageRequest struct {
-	state           protoimpl.MessageState `protogen:"open.v1"`
-	Id              string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Text            string                 `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
-	ReplyTo         string                 `protobuf:"bytes,3,opt,name=reply_to,json=replyTo,proto3" json:"reply_to,omitempty"`
-	RequestId       string                 `protobuf:"bytes,4,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
-	AttachmentPaths []string               `protobuf:"bytes,5,rep,name=attachment_paths,json=attachmentPaths,proto3" json:"attachment_paths,omitempty"`
-	ModelSelection  *ModelSelection        `protobuf:"bytes,6,opt,name=model_selection,json=modelSelection,proto3" json:"model_selection,omitempty"`
-	Mode            string                 `protobuf:"bytes,7,opt,name=mode,proto3" json:"mode,omitempty"`
-	QueueAction     string                 `protobuf:"bytes,8,opt,name=queue_action,json=queueAction,proto3" json:"queue_action,omitempty"`
-	QueueVersion    int64                  `protobuf:"varint,9,opt,name=queue_version,json=queueVersion,proto3" json:"queue_version,omitempty"`
-	Draft           *string                `protobuf:"bytes,10,opt,name=draft,proto3,oneof" json:"draft,omitempty"`
-	Skills          []*ComposerSkill       `protobuf:"bytes,11,rep,name=skills,proto3" json:"skills,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	Id                 string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Text               string                 `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
+	ReplyTo            string                 `protobuf:"bytes,3,opt,name=reply_to,json=replyTo,proto3" json:"reply_to,omitempty"`
+	RequestId          string                 `protobuf:"bytes,4,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	AttachmentPaths    []string               `protobuf:"bytes,5,rep,name=attachment_paths,json=attachmentPaths,proto3" json:"attachment_paths,omitempty"`
+	ModelSelection     *ModelSelection        `protobuf:"bytes,6,opt,name=model_selection,json=modelSelection,proto3" json:"model_selection,omitempty"`
+	Mode               string                 `protobuf:"bytes,7,opt,name=mode,proto3" json:"mode,omitempty"`
+	QueueAction        string                 `protobuf:"bytes,8,opt,name=queue_action,json=queueAction,proto3" json:"queue_action,omitempty"`
+	QueueVersion       int64                  `protobuf:"varint,9,opt,name=queue_version,json=queueVersion,proto3" json:"queue_version,omitempty"`
+	Draft              *string                `protobuf:"bytes,10,opt,name=draft,proto3,oneof" json:"draft,omitempty"`
+	Skills             []*ComposerSkill       `protobuf:"bytes,11,rep,name=skills,proto3" json:"skills,omitempty"`
+	WithdrawnMessageId string                 `protobuf:"bytes,12,opt,name=withdrawn_message_id,json=withdrawnMessageId,proto3" json:"withdrawn_message_id,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *SendMessageRequest) Reset() {
@@ -2518,6 +2535,13 @@ func (x *SendMessageRequest) GetSkills() []*ComposerSkill {
 	return nil
 }
 
+func (x *SendMessageRequest) GetWithdrawnMessageId() string {
+	if x != nil {
+		return x.WithdrawnMessageId
+	}
+	return ""
+}
+
 type SendMessageResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	TurnId        string                 `protobuf:"bytes,1,opt,name=turn_id,json=turnId,proto3" json:"turn_id,omitempty"`
@@ -2589,6 +2613,7 @@ type QueuedMessage struct {
 	CreatedAt     int64                  `protobuf:"varint,7,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	Role          string                 `protobuf:"bytes,8,opt,name=role,proto3" json:"role,omitempty"`
 	Source        *MessageSource         `protobuf:"bytes,9,opt,name=source,proto3" json:"source,omitempty"`
+	QuestionQuote string                 `protobuf:"bytes,10,opt,name=question_quote,json=questionQuote,proto3" json:"question_quote,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2684,6 +2709,13 @@ func (x *QueuedMessage) GetSource() *MessageSource {
 		return x.Source
 	}
 	return nil
+}
+
+func (x *QueuedMessage) GetQuestionQuote() string {
+	if x != nil {
+		return x.QuestionQuote
+	}
+	return ""
 }
 
 type MessageQueue struct {
@@ -3243,13 +3275,15 @@ func (x *SearchMessagesResponse) GetHits() []*SearchHit {
 }
 
 type AnswerQuestionRequest struct {
-	state            protoimpl.MessageState `protogen:"open.v1"`
-	Id               string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	TurnId           string                 `protobuf:"bytes,2,opt,name=turn_id,json=turnId,proto3" json:"turn_id,omitempty"`
-	QuestionSequence int64                  `protobuf:"varint,3,opt,name=question_sequence,json=questionSequence,proto3" json:"question_sequence,omitempty"`
-	Answers          map[string]string      `protobuf:"bytes,4,rep,name=answers,proto3" json:"answers,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	Id                 string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	TurnId             string                 `protobuf:"bytes,2,opt,name=turn_id,json=turnId,proto3" json:"turn_id,omitempty"`
+	QuestionSequence   int64                  `protobuf:"varint,3,opt,name=question_sequence,json=questionSequence,proto3" json:"question_sequence,omitempty"`
+	Answers            map[string]string      `protobuf:"bytes,4,rep,name=answers,proto3" json:"answers,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	SkippedQuestionIds []string               `protobuf:"bytes,5,rep,name=skipped_question_ids,json=skippedQuestionIds,proto3" json:"skipped_question_ids,omitempty"`
+	Dismiss            bool                   `protobuf:"varint,6,opt,name=dismiss,proto3" json:"dismiss,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *AnswerQuestionRequest) Reset() {
@@ -3308,6 +3342,20 @@ func (x *AnswerQuestionRequest) GetAnswers() map[string]string {
 		return x.Answers
 	}
 	return nil
+}
+
+func (x *AnswerQuestionRequest) GetSkippedQuestionIds() []string {
+	if x != nil {
+		return x.SkippedQuestionIds
+	}
+	return nil
+}
+
+func (x *AnswerQuestionRequest) GetDismiss() bool {
+	if x != nil {
+		return x.Dismiss
+	}
+	return false
 }
 
 type AnswerQuestionResponse struct {
@@ -4722,7 +4770,7 @@ const file_clara_v1_conversations_proto_rawDesc = "" +
 	" \x03(\v2\x18.clara.v1.FileAttachmentR\vattachments\x12+\n" +
 	"\x11question_sequence\x18\v \x01(\x03R\x10questionSequence\x12%\n" +
 	"\x0equestions_json\x18\f \x01(\tR\rquestionsJson\x12%\n" +
-	"\x0etarget_deleted\x18\r \x01(\bR\rtargetDeleted\"\x96\x04\n" +
+	"\x0etarget_deleted\x18\r \x01(\bR\rtargetDeleted\"\xbd\x04\n" +
 	"\vChatMessage\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\aturn_id\x18\x02 \x01(\tR\x06turnId\x12\x12\n" +
@@ -4741,7 +4789,8 @@ const file_clara_v1_conversations_proto_rawDesc = "" +
 	"\rchannel_label\x18\f \x01(\tR\fchannelLabel\x12%\n" +
 	"\x0edelivery_state\x18\r \x01(\tR\rdeliveryState\x12/\n" +
 	"\x06source\x18\x0e \x01(\v2\x17.clara.v1.MessageSourceR\x06source\x128\n" +
-	"\bcallback\x18\x0f \x01(\v2\x1c.clara.v1.DelegationCallbackR\bcallback\"X\n" +
+	"\bcallback\x18\x0f \x01(\v2\x1c.clara.v1.DelegationCallbackR\bcallback\x12%\n" +
+	"\x0equestion_quote\x18\x10 \x01(\tR\rquestionQuote\"X\n" +
 	"\fProposedPlan\x12\x1a\n" +
 	"\bmarkdown\x18\x01 \x01(\tR\bmarkdown\x12\x16\n" +
 	"\x06before\x18\x02 \x01(\tR\x06before\x12\x14\n" +
@@ -4832,7 +4881,7 @@ const file_clara_v1_conversations_proto_rawDesc = "" +
 	"\x12GetTimelineRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05after\x18\x02 \x01(\x03R\x05after\x12\x16\n" +
-	"\x06before\x18\x03 \x01(\x03R\x06before\"\x9f\x03\n" +
+	"\x06before\x18\x03 \x01(\x03R\x06before\"\xdd\x03\n" +
 	"\x13GetTimelineResponse\x121\n" +
 	"\bmessages\x18\x01 \x03(\v2\x15.clara.v1.ChatMessageR\bmessages\x12$\n" +
 	"\x05turns\x18\x02 \x03(\v2\x0e.clara.v1.TurnR\x05turns\x12\x16\n" +
@@ -4844,7 +4893,8 @@ const file_clara_v1_conversations_proto_rawDesc = "" +
 	"\x12context_operations\x18\b \x03(\v2\x1a.clara.v1.ContextOperationR\x11contextOperations\x12\x14\n" +
 	"\x05title\x18\t \x01(\tR\x05title\x12#\n" +
 	"\rtitle_pending\x18\n" +
-	" \x01(\bR\ftitlePending\"\xfb\x01\n" +
+	" \x01(\bR\ftitlePending\x12<\n" +
+	"\x11pending_questions\x18\v \x03(\v2\x0f.clara.v1.EventR\x10pendingQuestions\"\xfb\x01\n" +
 	"\x10ContextOperation\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
 	"\bsequence\x18\x02 \x01(\x03R\bsequence\x12\x16\n" +
@@ -4861,7 +4911,7 @@ const file_clara_v1_conversations_proto_rawDesc = "" +
 	"\x06effort\x18\x02 \x01(\tR\x06effort\"7\n" +
 	"\rComposerSkill\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
-	"\x04path\x18\x02 \x01(\tR\x04path\"\x92\x03\n" +
+	"\x04path\x18\x02 \x01(\tR\x04path\"\xc4\x03\n" +
 	"\x12SendMessageRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04text\x18\x02 \x01(\tR\x04text\x12\x19\n" +
@@ -4875,13 +4925,14 @@ const file_clara_v1_conversations_proto_rawDesc = "" +
 	"\rqueue_version\x18\t \x01(\x03R\fqueueVersion\x12\x19\n" +
 	"\x05draft\x18\n" +
 	" \x01(\tH\x00R\x05draft\x88\x01\x01\x12/\n" +
-	"\x06skills\x18\v \x03(\v2\x17.clara.v1.ComposerSkillR\x06skillsB\b\n" +
+	"\x06skills\x18\v \x03(\v2\x17.clara.v1.ComposerSkillR\x06skills\x120\n" +
+	"\x14withdrawn_message_id\x18\f \x01(\tR\x12withdrawnMessageIdB\b\n" +
 	"\x06_draft\"e\n" +
 	"\x13SendMessageResponse\x12\x17\n" +
 	"\aturn_id\x18\x01 \x01(\tR\x06turnId\x12\x1d\n" +
 	"\n" +
 	"message_id\x18\x02 \x01(\tR\tmessageId\x12\x16\n" +
-	"\x06status\x18\x03 \x01(\tR\x06status\"\xb5\x02\n" +
+	"\x06status\x18\x03 \x01(\tR\x06status\"\xdc\x02\n" +
 	"\rQueuedMessage\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04text\x18\x02 \x01(\tR\x04text\x12\x19\n" +
@@ -4892,7 +4943,9 @@ const file_clara_v1_conversations_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\a \x01(\x03R\tcreatedAt\x12\x12\n" +
 	"\x04role\x18\b \x01(\tR\x04role\x12/\n" +
-	"\x06source\x18\t \x01(\v2\x17.clara.v1.MessageSourceR\x06source\"u\n" +
+	"\x06source\x18\t \x01(\v2\x17.clara.v1.MessageSourceR\x06source\x12%\n" +
+	"\x0equestion_quote\x18\n" +
+	" \x01(\tR\rquestionQuote\"u\n" +
 	"\fMessageQueue\x123\n" +
 	"\bmessages\x18\x01 \x03(\v2\x17.clara.v1.QueuedMessageR\bmessages\x12\x16\n" +
 	"\x06paused\x18\x02 \x01(\bR\x06paused\x12\x18\n" +
@@ -4925,12 +4978,14 @@ const file_clara_v1_conversations_proto_rawDesc = "" +
 	"\x15SearchMessagesRequest\x12\x12\n" +
 	"\x04term\x18\x01 \x01(\tR\x04term\"A\n" +
 	"\x16SearchMessagesResponse\x12'\n" +
-	"\x04hits\x18\x01 \x03(\v2\x13.clara.v1.SearchHitR\x04hits\"\xf1\x01\n" +
+	"\x04hits\x18\x01 \x03(\v2\x13.clara.v1.SearchHitR\x04hits\"\xbd\x02\n" +
 	"\x15AnswerQuestionRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\aturn_id\x18\x02 \x01(\tR\x06turnId\x12+\n" +
 	"\x11question_sequence\x18\x03 \x01(\x03R\x10questionSequence\x12F\n" +
-	"\aanswers\x18\x04 \x03(\v2,.clara.v1.AnswerQuestionRequest.AnswersEntryR\aanswers\x1a:\n" +
+	"\aanswers\x18\x04 \x03(\v2,.clara.v1.AnswerQuestionRequest.AnswersEntryR\aanswers\x120\n" +
+	"\x14skipped_question_ids\x18\x05 \x03(\tR\x12skippedQuestionIds\x12\x18\n" +
+	"\adismiss\x18\x06 \x01(\bR\adismiss\x1a:\n" +
 	"\fAnswersEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x18\n" +
@@ -5153,30 +5208,31 @@ var file_clara_v1_conversations_proto_depIdxs = []int32{
 	10, // 16: clara.v1.GetTimelineResponse.process:type_name -> clara.v1.Event
 	39, // 17: clara.v1.GetTimelineResponse.queue:type_name -> clara.v1.MessageQueue
 	33, // 18: clara.v1.GetTimelineResponse.context_operations:type_name -> clara.v1.ContextOperation
-	34, // 19: clara.v1.SendMessageRequest.model_selection:type_name -> clara.v1.ModelSelection
-	35, // 20: clara.v1.SendMessageRequest.skills:type_name -> clara.v1.ComposerSkill
-	3,  // 21: clara.v1.QueuedMessage.attachments:type_name -> clara.v1.FileAttachment
-	35, // 22: clara.v1.QueuedMessage.skills:type_name -> clara.v1.ComposerSkill
-	4,  // 23: clara.v1.QueuedMessage.source:type_name -> clara.v1.MessageSource
-	38, // 24: clara.v1.MessageQueue.messages:type_name -> clara.v1.QueuedMessage
-	39, // 25: clara.v1.GetMessageQueueResponse.queue:type_name -> clara.v1.MessageQueue
-	39, // 26: clara.v1.UpdateMessageQueueResponse.queue:type_name -> clara.v1.MessageQueue
-	38, // 27: clara.v1.UpdateMessageQueueResponse.withdrawn:type_name -> clara.v1.QueuedMessage
-	10, // 28: clara.v1.WatchConversationResponse.event:type_name -> clara.v1.Event
-	11, // 29: clara.v1.SearchMessagesResponse.hits:type_name -> clara.v1.SearchHit
-	77, // 30: clara.v1.AnswerQuestionRequest.answers:type_name -> clara.v1.AnswerQuestionRequest.AnswersEntry
-	2,  // 31: clara.v1.BranchConversationResponse.conversation:type_name -> clara.v1.Conversation
-	34, // 32: clara.v1.ApprovePlanRequest.model_selection:type_name -> clara.v1.ModelSelection
-	64, // 33: clara.v1.GetGoalResponse.goal:type_name -> clara.v1.Goal
-	64, // 34: clara.v1.SetGoalResponse.goal:type_name -> clara.v1.Goal
-	2,  // 35: clara.v1.SetConversationPresentationResponse.conversation:type_name -> clara.v1.Conversation
-	1,  // 36: clara.v1.ControlClaraRequest.action:type_name -> clara.v1.ClaraAction
-	2,  // 37: clara.v1.ControlClaraResponse.conversation:type_name -> clara.v1.Conversation
-	38, // [38:38] is the sub-list for method output_type
-	38, // [38:38] is the sub-list for method input_type
-	38, // [38:38] is the sub-list for extension type_name
-	38, // [38:38] is the sub-list for extension extendee
-	0,  // [0:38] is the sub-list for field type_name
+	10, // 19: clara.v1.GetTimelineResponse.pending_questions:type_name -> clara.v1.Event
+	34, // 20: clara.v1.SendMessageRequest.model_selection:type_name -> clara.v1.ModelSelection
+	35, // 21: clara.v1.SendMessageRequest.skills:type_name -> clara.v1.ComposerSkill
+	3,  // 22: clara.v1.QueuedMessage.attachments:type_name -> clara.v1.FileAttachment
+	35, // 23: clara.v1.QueuedMessage.skills:type_name -> clara.v1.ComposerSkill
+	4,  // 24: clara.v1.QueuedMessage.source:type_name -> clara.v1.MessageSource
+	38, // 25: clara.v1.MessageQueue.messages:type_name -> clara.v1.QueuedMessage
+	39, // 26: clara.v1.GetMessageQueueResponse.queue:type_name -> clara.v1.MessageQueue
+	39, // 27: clara.v1.UpdateMessageQueueResponse.queue:type_name -> clara.v1.MessageQueue
+	38, // 28: clara.v1.UpdateMessageQueueResponse.withdrawn:type_name -> clara.v1.QueuedMessage
+	10, // 29: clara.v1.WatchConversationResponse.event:type_name -> clara.v1.Event
+	11, // 30: clara.v1.SearchMessagesResponse.hits:type_name -> clara.v1.SearchHit
+	77, // 31: clara.v1.AnswerQuestionRequest.answers:type_name -> clara.v1.AnswerQuestionRequest.AnswersEntry
+	2,  // 32: clara.v1.BranchConversationResponse.conversation:type_name -> clara.v1.Conversation
+	34, // 33: clara.v1.ApprovePlanRequest.model_selection:type_name -> clara.v1.ModelSelection
+	64, // 34: clara.v1.GetGoalResponse.goal:type_name -> clara.v1.Goal
+	64, // 35: clara.v1.SetGoalResponse.goal:type_name -> clara.v1.Goal
+	2,  // 36: clara.v1.SetConversationPresentationResponse.conversation:type_name -> clara.v1.Conversation
+	1,  // 37: clara.v1.ControlClaraRequest.action:type_name -> clara.v1.ClaraAction
+	2,  // 38: clara.v1.ControlClaraResponse.conversation:type_name -> clara.v1.Conversation
+	39, // [39:39] is the sub-list for method output_type
+	39, // [39:39] is the sub-list for method input_type
+	39, // [39:39] is the sub-list for extension type_name
+	39, // [39:39] is the sub-list for extension extendee
+	0,  // [0:39] is the sub-list for field type_name
 }
 
 func init() { file_clara_v1_conversations_proto_init() }

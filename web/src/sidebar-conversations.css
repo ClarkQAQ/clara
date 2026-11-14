@@ -110,9 +110,11 @@
   color: var(--muted);
   pointer-events: none;
 }
-.sidebar-row-status[data-status='running'] svg {
+.sidebar-row-status svg {
   width: 13px;
   height: 13px;
+}
+.sidebar-row-status[data-status='running'] svg {
   animation: sidebar-status-spin 1s linear infinite;
 }
 .sidebar-row-status:is([data-status='queued'], [data-status='unread'])::before {

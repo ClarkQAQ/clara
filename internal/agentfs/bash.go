@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"clara-cloud/internal/blob"
-	bashfs "github.com/mark3labs/go-bash/fs"
+	bashfs "clara-cloud/pkg/go-bash/fs"
 )
 
 type BashFS struct {

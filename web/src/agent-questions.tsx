@@ -1,0 +1,158 @@
+import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { ArrowRight, ChevronLeft, ChevronRight, HelpCircle, Pencil, X } from 'lucide-react'
+import { api } from './api'
+import type { readQuestionResolution } from './question-events'
+import type { Event } from './rpc/clara/v1/conversations_pb'
+import { TooltipButton } from './tooltip'
+import './agent-questions.css'
+
+type Question = {
+  id: string
+  text: string
+  options?: string[]
+  option_descriptions?: string[]
+  recommended?: string
+}
+
+function readQuestions(event: Event): Question[] {
+  try {
+    const value = JSON.parse(event.text)
+    return Array.isArray(value) ? value.filter(item => typeof item?.id === 'string' && typeof item?.text === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+type Response = { answer: string; choice?: boolean; skipped?: boolean }
+type Responses = Map<string, Response>
+
+function responseReady(response?: Response) {
+  return !!(response?.skipped || response?.answer.trim())
+}
+
+export function QuestionCard({ event, conversation, disabled, selected, report, onSubmit }: {
+  event: Event; conversation: string; disabled?: boolean; selected?: boolean
+  report: (error: unknown) => void; onSubmit: (sent: boolean) => void
+}) {
+  const synchronous = event.kind === 'question'
+  const questions = useMemo(() => readQuestions(event), [event])
+  const [index, setIndex] = useState(0)
+  const [responses, setResponses] = useState<Responses>(() => new Map())
+  const [sending, setSending] = useState(false)
+  const lock = useRef(false)
+  const heading = useRef<HTMLHeadingElement>(null)
+  const headingID = useId()
+  const question = questions[index]
+
+  useLayoutEffect(() => {
+    if (synchronous && selected) heading.current?.focus({preventScroll: true})
+  }, [synchronous, selected])
+
+  if (!question) return null
+  const response = responses.get(question.id)
+  const options = question.options ?? []
+  const blocked = disabled || sending
+  const complete = (values: Responses) => questions.every(item => responseReady(values.get(item.id)))
+  const freeform = response && !response.choice ? response.answer : ''
+
+  function view(next: number) {
+    setIndex(next)
+    heading.current?.focus({preventScroll: true})
+  }
+
+  function update(value: Response) {
+    const next = new Map(responses).set(question.id, value)
+    setResponses(next)
+    return next
+  }
+
+  async function submit(values: Responses, dismiss = false) {
+    if (blocked || lock.current) return
+    lock.current = true
+    setSending(true)
+    const answers = Object.fromEntries([...values].filter(([, value]) => !value.skipped && value.answer.trim())
+      .map(([id, value]) => [id, value.answer]))
+    const skippedQuestionIds = questions.filter(item => values.get(item.id)?.skipped).map(item => item.id)
+    try {
+      await api.answerQuestion({id: conversation, turnId: event.turnId, questionSequence: event.sequence, answers, skippedQuestionIds, dismiss})
+      onSubmit(!synchronous && Object.keys(answers).length > 0 && !dismiss)
+    } catch (reason) {
+      lock.current = false
+      setSending(false)
+      report(reason)
+    }
+  }
+
+  function advance(values: Responses, sendWhenComplete: boolean) {
+    if (complete(values)) {
+      if (sendWhenComplete) void submit(values)
+      return
+    }
+    const next = questions.findIndex((item, i) => i > index && !responseReady(values.get(item.id)))
+    view(next < 0 ? questions.findIndex(item => !responseReady(values.get(item.id))) : next)
+  }
+
+  return <form className="question-card" data-mode={synchronous ? 'sync' : 'async'} aria-labelledby={headingID} aria-busy={sending}
+    onSubmit={submission => {
+      submission.preventDefault()
+      if (!blocked && responseReady(response)) advance(responses, true)
+    }}>
+    <header className="question-header">
+      {!synchronous && <span className="question-label"><HelpCircle aria-hidden="true" />问题</span>}
+      <h2 id={headingID} ref={heading} tabIndex={-1}>{question.text}</h2>
+      {questions.length > 1 && <nav className="question-pagination" aria-label="问题导航">
+        <TooltipButton className="icon" label="上一个问题" disabled={index === 0 || sending} onClick={() => view(index - 1)}><ChevronLeft /></TooltipButton>
+        <span aria-live="polite">{index + 1} / {questions.length}</span>
+        <TooltipButton className="icon" label="下一个问题" disabled={index === questions.length - 1 || sending} onClick={() => view(index + 1)}><ChevronRight /></TooltipButton>
+      </nav>}
+      <TooltipButton className="icon question-dismiss" label="关闭问题" disabled={blocked} onClick={() => void submit(new Map(), true)}><X /></TooltipButton>
+    </header>
+    {!!options.length && <ol className="question-options">
+      {options.map((option, i) => <li key={`${i}:${option}`}>
+        <button type="button" aria-pressed={response?.choice === true && response.answer === option} disabled={blocked} onClick={() => {
+          const next = update({answer: option, choice: true})
+          if (synchronous) advance(next, true)
+        }}>
+          <span className="question-number" aria-hidden="true">{i + 1}</span>
+          <span className="question-option-content"><span>{option}{question.recommended === option && <small>推荐</small>}</span>
+            {question.option_descriptions?.[i] && <span className="question-description">{question.option_descriptions[i]}</span>}
+          </span>
+          {synchronous && <ArrowRight className="question-option-arrow" aria-hidden="true" />}
+        </button>
+      </li>)}
+    </ol>}
+    <div className="question-actions">
+      <label className="question-freeform"><Pencil aria-hidden="true" />
+        <textarea key={question.id} rows={1} maxLength={4096} aria-label="输入问题答案" aria-describedby={headingID} placeholder={options.length ? '或自行撰写回复' : '输入你的回答'}
+          value={freeform} readOnly={sending} onChange={input => update({answer: input.target.value})}
+          onKeyDown={input => {
+            if (input.key === 'Enter' && !input.shiftKey && !input.nativeEvent.isComposing) {
+              input.preventDefault()
+              input.currentTarget.form?.requestSubmit()
+            }
+          }} />
+      </label>
+      <button type="button" className="chip question-skip" disabled={blocked} onClick={() => {
+        const next = update({answer: '', skipped: true})
+        const onlySkipped = [...next.values()].every(value => value.skipped || !value.answer.trim())
+        advance(next, synchronous || onlySkipped)
+      }}>跳过</button>
+      {(!synchronous || response?.answer || options.length === 0) && <button type="submit" className="chip question-send" disabled={blocked || !responseReady(response)}>
+        {complete(responses) || questions.length === 1 ? '发送' : '下一题'}
+      </button>}
+    </div>
+  </form>
+}
+
+export function QuestionHistory({ event, resolution, pending }: {event: Event; resolution?: ReturnType<typeof readQuestionResolution>; pending?: boolean}) {
+  const questions = readQuestions(event)
+  if (!questions.length) return null
+  return <details className="tool-group answered-question">
+    <summary><HelpCircle /><span>已询问 {questions.length} 个问题</span><ChevronRight className="disclosure-chevron" /></summary>
+    <div className="timeline-fold-clip"><dl>{questions.map(question => <div key={question.id}>
+      <dt>{question.text}</dt>
+      <dd>{resolution && Object.hasOwn(resolution.answers, question.id) ? resolution.answers[question.id] :
+        resolution?.canceled ? '已关闭' : resolution ? '已跳过' : pending ? '待回答' : '未回答'}</dd>
+    </div>)}</dl></div>
+  </details>
+}

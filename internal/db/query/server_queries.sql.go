@@ -449,7 +449,7 @@ func (q *Queries) TimelineHasOlder(ctx context.Context, arg TimelineHasOlderPara
 const timelineProcessEvents = `-- name: TimelineProcessEvents :many
 SELECT e.sequence, e.turn_id, e.kind, e.body FROM events e JOIN runs t ON t.id = e.turn_id
 WHERE e.conversation_id = ?1 AND e.turn_id IN (SELECT value FROM json_each(CAST(?2 AS TEXT)))
-  AND (e.kind IN ('tool','tool.call','tool.result','resume','question','question.answered','step','step.text','progress','task','plan','channel.interrupted','channel.retry',
+  AND (e.kind IN ('tool','tool.call','tool.result','resume','question','question.async','question.answered','question.canceled','step','step.text','progress','task','plan','channel.interrupted','channel.retry',
                   'model.start','model.end','reasoning.summary','reasoning.text')
     OR (e.kind = 'reasoning.preview' AND t.state = 'running')
     OR (e.kind = 'text.delta' AND t.state IN ('queued', 'running') AND e.sequence > coalesce(

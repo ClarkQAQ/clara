@@ -125,3 +125,89 @@ func TestTimelineScopesProcessToMessagePage(t *testing.T) {
 		t.Fatalf("cross-account tool lookup returned %v", err)
 	}
 }
+
+func TestPendingQuestionSurvivesTimelinePagination(t *testing.T) {
+	ctx := t.Context()
+	database, err := db.Open(ctx, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer database.Close()
+	accounts := auth.Service{DB: database, Config: config.Env{Registration: true, SessionTTL: time.Hour}}
+	register := func(email string) (string, string) {
+		t.Helper()
+		account, err := accounts.Register(ctx, email, "timeline-question-password")
+		if err != nil {
+			t.Fatal(err)
+		}
+		token, err := accounts.Issue(ctx, account.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return account.ID, token
+	}
+	owner, token := register("owner@question.test")
+	_, foreign := register("foreign@question.test")
+	agents := agent.New(database, nil, nil, nil, 1, slog.Default())
+	app := Server{Auth: accounts, Agents: agents, Log: slog.Default()}
+	chat, err := agents.Create(ctx, owner, "旧问题", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	exec := func(statement string, args ...any) {
+		t.Helper()
+		if _, err := agents.DB.ExecContext(ctx, statement, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec(`INSERT INTO turns(id,conversation_id,state,started_at,finished_at,plan_mode) VALUES('ask',?,'completed',1,2,0)`, chat.ID)
+	exec(`INSERT INTO messages(id,conversation_id,turn_id,role,body,created_at) VALUES('ask-input',?,'ask','user','请提问',1)`, chat.ID)
+	exec(`INSERT INTO events(conversation_id,turn_id,kind,body,created_at)
+		VALUES(?,'ask','question.async','[{"id":"color","text":"选什么颜色？"}]',1)`, chat.ID)
+	exec(`INSERT INTO question_waits(sequence,turn_id,conversation_id,call_id,deadline_ms)
+		SELECT sequence,turn_id,conversation_id,'tool-call',2 FROM events WHERE conversation_id=? AND kind='question.async'`, chat.ID)
+	exec(`WITH RECURSIVE history(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM history WHERE n<500)
+		INSERT INTO messages(id,conversation_id,turn_id,role,body,created_at) SELECT 'later-'||n,?,'','user','后来的消息',2+n FROM history`, chat.ID)
+	page := func(before int64) *v1.GetTimelineResponse {
+		t.Helper()
+		value, err := app.GetTimeline(ctx, preferenceRequest(&v1.GetTimelineRequest{Id: chat.ID, Before: before}, token))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return value.Msg
+	}
+	latest := page(0)
+	if len(latest.Messages) != 500 || len(latest.Process) != 0 || len(latest.PendingQuestions) != 1 {
+		t.Fatalf("latest page did not include the pending question independently: %v", latest.PendingQuestions)
+	}
+	question := latest.PendingQuestions[0]
+	if question.Kind != "question.async" || question.TurnId != "ask" || question.Sequence > latest.Cursor {
+		t.Fatalf("unexpected pending question: %v", question)
+	}
+	older := page(latest.Messages[0].Sequence)
+	if len(older.PendingQuestions) != 0 || len(older.Process) != 1 || older.Process[0].Sequence != question.Sequence {
+		t.Fatalf("older page scoped the question incorrectly: process=%v pending=%v", older.Process, older.PendingQuestions)
+	}
+	answer := &v1.AnswerQuestionRequest{Id: chat.ID, TurnId: question.TurnId, QuestionSequence: question.Sequence, Answers: map[string]string{"color": "  蓝色\n和绿色  "}}
+	if _, err := app.AnswerQuestion(ctx, preferenceRequest(answer, foreign)); connect.CodeOf(err) != connect.CodeNotFound {
+		t.Fatalf("foreign answer returned %v", err)
+	}
+	for range 2 {
+		if _, err := app.AnswerQuestion(ctx, preferenceRequest(answer, token)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	latest = page(0)
+	if len(latest.PendingQuestions) != 0 {
+		t.Fatalf("answered question is still pending: %v", latest.PendingQuestions)
+	}
+	var matches int
+	for _, message := range latest.Messages {
+		if message.QuestionQuote == "选什么颜色？" && message.Text == answer.Answers["color"] && message.Role == "user" {
+			matches++
+		}
+	}
+	if matches != 1 {
+		t.Fatalf("found %d quoted answer messages, want one", matches)
+	}
+}

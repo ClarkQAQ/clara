@@ -4,7 +4,7 @@ Clara Cloud 在一个 Go 服务中运行普通 Agent 会话和账号唯一的常
 
 ## 本地启动
 
-需要 Go 1.27、Bun，以及位于当前目录旁边的 `clara-code` 和 `go-bash` checkout。构建按 `go.mod` 的相对 `replace` 解析依赖。
+需要 Go 1.27、Bun，以及位于当前目录旁边的 `clara-code` checkout。`go.mod` 按相对路径解析 `clara-code`，go-bash 源码随本仓库维护在 `pkg/go-bash/`。
 
 ```sh
 (cd web && bun install --frozen-lockfile)

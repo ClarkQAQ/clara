@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type DragEvent, type MouseEvent } from 'react'
 import {
-  Archive, ArrowDown, ArrowDownUp, ArrowUp, ChevronRight, Eye, Folder, GripVertical, List,
+  Archive, ArrowDown, ArrowDownUp, ArrowUp, ChevronRight, Eye, Folder, GripVertical, HelpCircle, List,
   LoaderCircle, Lock, MessageCircle, MoreHorizontal, PanelLeft, Pin, PinOff, Plus,
   Settings, SlidersHorizontal, SquarePen, Trash2, Unlock,
 } from 'lucide-react'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { api } from './api'
+import type { ConversationIndicator } from './conversation-activity'
 import { usePreferences } from './preferences'
 import { ProjectIcon, ProjectSettingsDialog, type ProjectSettings } from './project-settings'
 import { SidebarMenu, type SidebarMenuItem } from './sidebar-menu'
@@ -18,6 +19,7 @@ import './sidebar-conversations.css'
 export { ProjectIcon } from './project-settings'
 
 type Section = 'pinned' | 'projects' | 'recent'
+const conversationStatusLabels = {unread: '有未读回复', queued: '已排队', running: '正在生成', waiting_for_input: '等待回答'}
 type RowSection = { kind: 'pinned' } | { kind: 'recent' } | { kind: 'project'; id: string }
 type Menu = { anchor: HTMLButtonElement } & (
   { kind: 'settings'; section: 'projects' | 'recent' } |
@@ -66,7 +68,7 @@ export function SidebarConversations({
   refreshProjects: () => Promise<void>
   activeProject: string
   newProjectChat: (project: SidebarGroup) => void
-  activity: ReadonlyMap<string, 'queued' | 'running' | 'unread'>
+  activity: ReadonlyMap<string, ConversationIndicator>
   titlePending: (id: string) => boolean
   visible: boolean
 }) {
@@ -391,8 +393,8 @@ export function SidebarConversations({
           <span className="sidebar-conversation-title" data-title-pending={titlePending(item.id) || undefined}>{item.title}</span>
         </TooltipButton>
         <div className="sidebar-row-trailing">
-          {status && <span className="sidebar-row-status" data-status={status} aria-label={status === 'unread' ? '有未读回复' : status === 'queued' ? '已排队' : '正在生成'}
-            role="img">{status === 'running' && <LoaderCircle aria-hidden="true" />}</span>}
+          {status && <span className="sidebar-row-status" data-status={status} aria-label={conversationStatusLabels[status]}
+            role="img">{status === 'running' && <LoaderCircle aria-hidden="true" />}{status === 'waiting_for_input' && <HelpCircle aria-hidden="true" />}</span>}
           {!status && item.locked && <Lock className="sidebar-row-status" role="img" aria-label="聊天已锁定" />}
           <TooltipButton className="icon sidebar-pin-button" label={(item.pinned ? '取消置顶 ' : '置顶 ') + item.title}
             tooltip={item.pinned ? '取消置顶' : '置顶'} aria-pressed={item.pinned} disabled={busy}

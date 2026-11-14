@@ -277,6 +277,7 @@ type Message struct {
 	SourceAgentID  string
 	SourceName     string
 	Callback       string
+	QuestionQuote  string
 }
 
 type OidcIdentity struct {
@@ -291,10 +292,13 @@ type ProjectInstructionMigration struct {
 }
 
 type QuestionWait struct {
+	Sequence       int64
 	TurnID         string
 	ConversationID string
 	CallID         string
-	Sequence       int64
+	DeadlineMs     int64
+	ResolvedAt     int64
+	Answers        string
 }
 
 type QueueOperation struct {
@@ -428,6 +432,7 @@ type Submission struct {
 	CreatedAt       int64
 	SourceAgentID   string
 	SourceName      string
+	QuestionQuote   string
 }
 
 type TrashFile struct {

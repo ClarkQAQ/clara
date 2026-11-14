@@ -55,7 +55,7 @@ func RebaseProjectContext(ctx context.Context, tx *sql.Tx, conversation string, 
 	bytes := 0
 	for first > 0 {
 		row := rows[first-1]
-		bytes += len(row.Body) + len(row.Attachments)
+		bytes += len(row.Body) + len(row.Attachments) + len(row.QuestionQuote)
 		if bytes > 1<<20 && first != len(rows) {
 			break
 		}
@@ -64,7 +64,7 @@ func RebaseProjectContext(ctx context.Context, tx *sql.Tx, conversation string, 
 	history := make([]model.Message, 0, len(rows)-first)
 	for _, row := range rows[first:] {
 		header := messageHeader{id: row.ID, event: row.Role, channel: row.ChannelID, createdAt: row.CreatedAt}
-		message, err := visibleHistoryMessage(header, row.Body, row.Attachments, root)
+		message, err := visibleHistoryMessage(header, withQuestionQuote(row.Body, row.QuestionQuote), row.Attachments, root)
 		if err != nil {
 			return err
 		}
@@ -91,6 +91,13 @@ func visibleHistoryMessage(header messageHeader, body, attachments, root string)
 	}
 	text, err := withAttachments(body, attachments, root)
 	return model.NewUserMessage(header.forConversation().prepend(text)), err
+}
+
+func withQuestionQuote(body, quote string) string {
+	if quote == "" {
+		return body
+	}
+	return "Answering the following question(s):\n" + quote + "\n\n" + body
 }
 
 func visibleAttachments(files []MessageAttachment, root string) []MessageAttachment {

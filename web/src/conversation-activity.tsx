@@ -5,7 +5,7 @@ import type { Conversation, ConversationActivity } from './rpc/clara/v1/conversa
 import './conversation-activity.css'
 
 type ReplyNotice = Pick<ConversationActivity, 'id' | 'latestReplySequence' | 'preview'>
-export type ConversationIndicator = 'queued' | 'running' | 'unread'
+export type ConversationIndicator = 'queued' | 'running' | 'waiting_for_input' | 'unread'
 
 export function useConversationActivity(currentChat: string, conversations: Conversation[], refreshConversations: () => Promise<void>) {
   const [activities, setActivities] = useState<ReadonlyMap<string, ConversationActivity>>(new Map())
@@ -144,7 +144,7 @@ export function useConversationActivity(currentChat: string, conversations: Conv
 }
 
 export function conversationIndicator(activity?: ConversationActivity): ConversationIndicator | undefined {
-  if (activity?.state === 'queued' || activity?.state === 'running') return activity.state
+  if (activity?.state === 'queued' || activity?.state === 'running' || activity?.state === 'waiting_for_input') return activity.state
   if (activity && activity.latestReplySequence > activity.readSequence) return 'unread'
 }
 

@@ -123,7 +123,7 @@ func (s *Service) manage(ctx context.Context, j job, call string, in manageInput
 	case "delete":
 		return "deleted", s.Delete(ctx, j.account, in.ID, true)
 	case "answer":
-		return "answered", s.Answer(ctx, j.account, in.ID, in.TurnID, in.QuestionSequence, in.Answers)
+		return "answered", s.Answer(ctx, j.account, in.ID, in.TurnID, in.QuestionSequence, in.Answers, QuestionAnswerOptions{syncOnly: true})
 	case "queue":
 		return s.MessageQueue(ctx, j.account, in.ID)
 	case "change_queue":

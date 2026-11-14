@@ -75,8 +75,8 @@ func (q *Queries) ClearProjectTurnCheckpoints(ctx context.Context, conversationI
 }
 
 const projectContextMessages = `-- name: ProjectContextMessages :many
-SELECT id, role, channel_id, created_at, body, attachments FROM (
-  SELECT m.sequence, m.id, m.role, m.channel_id, m.created_at, m.attachments,
+SELECT id, role, channel_id, created_at, body, attachments, question_quote FROM (
+  SELECT m.sequence, m.id, m.role, m.channel_id, m.created_at, m.attachments, m.question_quote,
     CAST(CASE WHEN CAST(?1 AS INTEGER) <> 0 AND p.skills <> '[]' THEN p.draft ELSE m.body END AS TEXT) AS body
   FROM messages m LEFT JOIN submissions p ON p.id = m.id
   WHERE m.conversation_id = ?2 AND m.role IN ('user', 'assistant', 'clara', 'channel')
@@ -91,12 +91,13 @@ type ProjectContextMessagesParams struct {
 }
 
 type ProjectContextMessagesRow struct {
-	ID          string
-	Role        string
-	ChannelID   string
-	CreatedAt   int64
-	Body        string
-	Attachments string
+	ID            string
+	Role          string
+	ChannelID     string
+	CreatedAt     int64
+	Body          string
+	Attachments   string
+	QuestionQuote string
 }
 
 func (q *Queries) ProjectContextMessages(ctx context.Context, arg ProjectContextMessagesParams) ([]ProjectContextMessagesRow, error) {
@@ -115,6 +116,7 @@ func (q *Queries) ProjectContextMessages(ctx context.Context, arg ProjectContext
 			&i.CreatedAt,
 			&i.Body,
 			&i.Attachments,
+			&i.QuestionQuote,
 		); err != nil {
 			return nil, err
 		}

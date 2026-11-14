@@ -34,6 +34,7 @@ type Submission struct {
 	SourceName    string              `json:"source_name,omitempty"`
 	Text          string              `json:"text"`
 	ReplyTo       string              `json:"replyTo"`
+	QuestionQuote string              `json:"questionQuote,omitempty"`
 	Attachments   []MessageAttachment `json:"attachments"`
 	Draft         string              `json:"draft"`
 	Skills        []ComposerSkill     `json:"skills"`
@@ -53,6 +54,8 @@ type SubmitInput struct {
 	Draft                                       *string
 	Skills                                      []ComposerSkill
 	Selection                                   *ModelSelection
+	WithdrawnMessageID                          string `json:",omitempty"`
+	questionQuote                               string
 }
 
 type SubmissionResult struct{ TurnID, MessageID, Status string }
@@ -72,6 +75,7 @@ func ReadQueue(ctx context.Context, tx query.DBTX, conversation string) (Queue, 
 		var item Submission
 		var files, skills string
 		item.ID, item.Role, item.SourceAgentID, item.SourceName, item.Text, item.ReplyTo, files, item.Draft, skills, item.CreatedAt = row.ID, row.Role, row.SourceAgentID, row.SourceName, row.Body, row.ReplyTo, row.Attachments, row.Draft, row.Skills, row.CreatedAt
+		item.QuestionQuote = row.QuestionQuote
 		if err := json.Unmarshal([]byte(files), &item.Attachments); err != nil {
 			return result, err
 		}
@@ -108,16 +112,34 @@ func (s *Service) Submit(ctx context.Context, account, conversation string, in S
 }
 
 func (s *Service) submit(ctx context.Context, account, conversation string, in SubmitInput, source *dispatchSource) (SubmissionResult, error) {
+	result, err := s.enqueue(ctx, account, conversation, in, source, nil)
+	if err == nil {
+		s.signal()
+	}
+	return result, err
+}
+
+func (s *Service) submitQuestionAnswer(ctx context.Context, tx *sql.Tx, account, conversation, body, quote string) error {
+	_, err := s.enqueue(ctx, account, conversation, SubmitInput{Text: body, questionQuote: quote}, nil, tx)
+	return err
+}
+
+func (s *Service) enqueue(ctx context.Context, account, conversation string, in SubmitInput, source *dispatchSource, answerTx *sql.Tx) (SubmissionResult, error) {
 	var result SubmissionResult
-	in.Text = strings.TrimSpace(in.Text)
+	if answerTx == nil {
+		in.Text = strings.TrimSpace(in.Text)
+	}
 	if in.Mode == "" {
 		in.Mode = "steer"
 	}
 	if (in.Mode != "steer" && in.Mode != "queue") || (in.QueueAction != "" && in.QueueAction != "keep" && in.QueueAction != "clear") ||
-		(in.Text == "" && len(in.Paths) == 0) || len(in.Text) > 65536 || len(in.RequestID) > 100 || len(in.Paths) > 10 || len(in.Skills) > 100 {
+		(strings.TrimSpace(in.Text) == "" && len(in.Paths) == 0) || len(in.Text) > 65536 || len(in.RequestID) > 100 || len(in.Paths) > 10 || len(in.Skills) > 100 {
 		return result, ErrInvalid
 	}
 	if in.QueueAction != "" && in.Mode != "steer" {
+		return result, ErrInvalid
+	}
+	if in.WithdrawnMessageID != "" && in.ReplyTo != "" {
 		return result, ErrInvalid
 	}
 	draft := in.Text
@@ -159,7 +181,9 @@ func (s *Service) submit(ctx context.Context, account, conversation string, in S
 	attachments, _ := json.Marshal(files)
 	skills, _ := json.Marshal(in.Skills)
 	write := s.DB.Transaction
-	if len(files) > 0 {
+	if answerTx != nil {
+		write = func(_ context.Context, fn func(*sql.Tx) error) error { return fn(answerTx) }
+	} else if len(files) > 0 {
 		write = func(ctx context.Context, fn func(*sql.Tx) error) error {
 			return s.DB.Atomic(ctx, []db.Module{db.Files}, fn)
 		}
@@ -298,12 +322,21 @@ func (s *Service) submit(ctx context.Context, account, conversation string, in S
 				return err
 			}
 		}
+		quote := in.questionQuote
+		if in.WithdrawnMessageID != "" {
+			quote, err = query.New(tx).AgentWithdrawnQuestionQuote(ctx, query.AgentWithdrawnQuestionQuoteParams{ConversationID: conversation, ID: in.WithdrawnMessageID})
+			if err != nil {
+				return err
+			}
+		}
 		if mode == "steer" && c.QueuePaused != 0 {
 			pending, err := query.New(tx).AgentQueuedSubmissionCount(ctx, conversation)
 			if err != nil {
 				return err
 			}
-			if pending > 0 && queueAction == "" {
+			if pending > 0 && answerTx != nil {
+				mode = "queue"
+			} else if pending > 0 && queueAction == "" {
 				return ErrQueuePaused
 			}
 			if queueAction != "" && c.QueueVersion != in.QueueVersion {
@@ -317,10 +350,12 @@ func (s *Service) submit(ctx context.Context, account, conversation string, in S
 					return err
 				}
 			}
-			if err := query.New(tx).ResumeAgentQueue(ctx, conversation); err != nil {
-				return err
+			if mode == "steer" {
+				if err := query.New(tx).ResumeAgentQueue(ctx, conversation); err != nil {
+					return err
+				}
+				c.QueuePaused = 0
 			}
-			c.QueuePaused = 0
 		} else if queueAction != "" {
 			return ErrQueueChanged
 		}
@@ -350,7 +385,7 @@ func (s *Service) submit(ctx context.Context, account, conversation string, in S
 		if err := query.New(tx).InsertAgentSubmission(ctx, query.InsertAgentSubmissionParams{
 			ID: result.MessageID, ConversationID: conversation, Role: role,
 			SourceAgentID: owner, SourceName: name, Body: in.Text,
-			ReplyTo: in.ReplyTo, Attachments: string(attachments), Draft: draft,
+			ReplyTo: in.ReplyTo, QuestionQuote: quote, Attachments: string(attachments), Draft: draft,
 			Skills: string(skills), Mode: mode, Status: "queued",
 			Fingerprint: fingerprint, ModelAlias: alias, ReasoningEffort: effort,
 			PlanMode: c.PlanMode, CreatedAt: now(),
@@ -397,9 +432,6 @@ func (s *Service) submit(ctx context.Context, account, conversation string, in S
 		result.TurnID, result.Status = submission.TurnID, submission.Status
 		return nil
 	})
-	if err == nil {
-		s.signal()
-	}
 	return result, err
 }
 
@@ -477,7 +509,7 @@ func (s *Service) attachSubmission(ctx context.Context, tx *sql.Tx, account, con
 	if err := query.New(tx).InsertAgentSubmissionMessage(ctx, query.InsertAgentSubmissionMessageParams{
 		ID: message, ConversationID: conversation, TurnID: turn,
 		Role: role, SourceAgentID: owner, SourceName: name,
-		Body: body, ReplyTo: reply, Attachments: attachments,
+		Body: body, ReplyTo: reply, QuestionQuote: submission.QuestionQuote, Attachments: attachments,
 		CreatedAt: created,
 	}); err != nil {
 		return err

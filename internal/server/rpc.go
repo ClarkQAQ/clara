@@ -99,7 +99,7 @@ func asConversation(value query.Conversation) *v1.Conversation {
 func asMessage(value query.Message) *v1.ChatMessage {
 	var files []agent.MessageAttachment
 	_ = json.Unmarshal([]byte(value.Attachments), &files)
-	message := &v1.ChatMessage{Id: value.ID, TurnId: value.TurnID, Role: value.Role, Text: value.Body, ReplyTo: value.ReplyTo, CreatedAt: value.CreatedAt, Sequence: value.Sequence, Disliked: value.Disliked != 0, ChannelId: value.ChannelID, ChannelLabel: value.ChannelLabel, DeliveryState: value.DeliveryState}
+	message := &v1.ChatMessage{Id: value.ID, TurnId: value.TurnID, Role: value.Role, Text: value.Body, ReplyTo: value.ReplyTo, CreatedAt: value.CreatedAt, Sequence: value.Sequence, Disliked: value.Disliked != 0, ChannelId: value.ChannelID, ChannelLabel: value.ChannelLabel, DeliveryState: value.DeliveryState, QuestionQuote: value.QuestionQuote}
 	if value.SourceAgentID != "" {
 		message.Source = &v1.MessageSource{AgentId: value.SourceAgentID, Name: value.SourceName}
 	}
@@ -250,7 +250,7 @@ func (s *Server) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 	for _, skill := range msg.Skills {
 		skills = append(skills, agent.ComposerSkill{Name: skill.Name, Path: skill.Path})
 	}
-	result, err := s.Agents.Submit(ctx, account.ID, msg.Id, agent.SubmitInput{Text: msg.Text, ReplyTo: msg.ReplyTo, RequestID: msg.RequestId, Paths: msg.AttachmentPaths, Selection: asModelSelection(msg.ModelSelection), Mode: msg.Mode, QueueAction: msg.QueueAction, QueueVersion: msg.QueueVersion, Draft: msg.Draft, Skills: skills})
+	result, err := s.Agents.Submit(ctx, account.ID, msg.Id, agent.SubmitInput{Text: msg.Text, ReplyTo: msg.ReplyTo, RequestID: msg.RequestId, Paths: msg.AttachmentPaths, Selection: asModelSelection(msg.ModelSelection), Mode: msg.Mode, QueueAction: msg.QueueAction, QueueVersion: msg.QueueVersion, Draft: msg.Draft, Skills: skills, WithdrawnMessageID: msg.WithdrawnMessageId})
 	return response(&v1.SendMessageResponse{TurnId: result.TurnID, MessageId: result.MessageID, Status: result.Status}, s.rpcError(ctx, err))
 }
 
@@ -332,6 +332,15 @@ func (s *Server) GetTimeline(ctx context.Context, req *connect.Request[v1.GetTim
 		var includeActive int64
 		if req.Msg.Before == 0 {
 			includeActive = 1
+			if conversation.Kind == "ordinary" {
+				pending, err := q.AgentPendingQuestions(ctx, id)
+				if err != nil {
+					return err
+				}
+				for _, question := range pending {
+					msg.PendingQuestions = append(msg.PendingQuestions, asEvent(query.Event{Sequence: question.Sequence, TurnID: question.TurnID, Kind: question.Kind, Body: question.Body}))
+				}
+			}
 		}
 		operations := query.TimelineContextOperationsParams{ConversationID: id, FirstMessage: 1, IncludeActive: includeActive}
 		if len(rows) > 0 {
@@ -451,7 +460,7 @@ func (s *Server) SearchMessages(ctx context.Context, req *connect.Request[v1.Sea
 	msg := &v1.SearchMessagesResponse{}
 	for _, value := range rows {
 		msg.Hits = append(msg.Hits, &v1.SearchHit{ConversationId: value.ConversationID, Title: value.Title, Message: &v1.ChatMessage{
-			Id: value.ID, Sequence: value.Sequence, TurnId: value.TurnID, Role: value.Role, Text: value.Body, ReplyTo: value.ReplyTo, CreatedAt: value.CreatedAt, ChannelId: value.ChannelID, ChannelLabel: value.ChannelLabel, DeliveryState: value.DeliveryState, Source: &v1.MessageSource{AgentId: value.SourceAgentID, Name: value.SourceName},
+			Id: value.ID, Sequence: value.Sequence, TurnId: value.TurnID, Role: value.Role, Text: value.Body, ReplyTo: value.ReplyTo, CreatedAt: value.CreatedAt, ChannelId: value.ChannelID, ChannelLabel: value.ChannelLabel, DeliveryState: value.DeliveryState, Source: &v1.MessageSource{AgentId: value.SourceAgentID, Name: value.SourceName}, QuestionQuote: value.QuestionQuote,
 		}})
 	}
 	return response(msg, s.rpcError(ctx, err))
@@ -531,7 +540,10 @@ func (s *Server) AnswerQuestion(ctx context.Context, req *connect.Request[v1.Ans
 		return nil, err
 	}
 	msg := req.Msg
-	err = s.Agents.Answer(ctx, account.ID, msg.Id, msg.TurnId, msg.QuestionSequence, msg.Answers)
+	err = s.Agents.Answer(ctx, account.ID, msg.Id, msg.TurnId, msg.QuestionSequence, msg.Answers, agent.QuestionAnswerOptions{
+		SkippedIDs: msg.SkippedQuestionIds,
+		Dismiss:    msg.Dismiss,
+	})
 	return response(&v1.AnswerQuestionResponse{}, s.rpcError(ctx, err))
 }
 

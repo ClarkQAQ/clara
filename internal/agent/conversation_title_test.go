@@ -1,10 +1,12 @@
 package agent
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -37,6 +39,13 @@ func titleTestResponse(input string) *model.Response {
 			ToolCallID: "title", ToolName: titleTestTool, Input: input,
 		}},
 		FinishReason: model.FinishReasonToolCalls,
+	}
+}
+
+func TestDemoGeneratesConversationTitle(t *testing.T) {
+	title, _, err := generateConversationTitle(t.Context(), Demo{}, "high", "整理会议纪要", titleTestReply)
+	if err != nil || title != "演示 · 整理会议纪要" {
+		t.Fatalf("demo title=%q, error=%v", title, err)
 	}
 }
 
@@ -163,7 +172,7 @@ func assertTitleTestPrompt(t *testing.T, got titleTestCall, alias, effort, input
 		t.Fatalf("title model call lost reasoning effort: %+v", options.ReasoningEffort)
 	}
 	choice := got.call.ToolChoice
-	if choice == nil || *choice != model.SpecificToolChoice(titleTestTool) {
+	if choice == nil || *choice != model.ToolChoiceAuto {
 		t.Fatalf("title tool choice=%v", choice)
 	}
 	if len(got.call.Tools) != 1 || got.call.Tools[0].GetName() != titleTestTool {
@@ -376,6 +385,57 @@ func TestConversationTitleFailureKeepsFallbackAndConsumesJob(t *testing.T) {
 		chat.ID, chat.ID).Scan(&pending, &events)
 	if err != nil || pending != 0 || events != 1 || calls.Load() != 1 {
 		t.Fatalf("pending jobs=%d title events=%d calls=%d error=%v", pending, events, calls.Load(), err)
+	}
+}
+
+func TestConversationTitleTimeoutKeepsFallbackAndConsumesJob(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	s := testService(t)
+	chat, err := s.Create(ctx, "one", "", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const fallback = "标题超时后保留首句"
+	submitTest(t, s, chat.ID, fallback, "steer")
+	if err := s.run(ctx, nextJob(t, s, chat.ID)); err != nil {
+		t.Fatal(err)
+	}
+	item, err := s.DB.Q.AgentConversationTitleJob(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var logs bytes.Buffer
+	s.Log = slog.New(slog.NewTextHandler(&logs, nil))
+	s.ResolveModel = func(resolve context.Context, _, _, _ string) (model.LanguageModel, error) {
+		deadline, ok := resolve.Deadline()
+		if !ok {
+			t.Fatal("title model resolution has no deadline")
+		}
+		return conversationTitleTestModel{generate: func(request context.Context, _ model.Call) (*model.Response, error) {
+			if got, ok := request.Deadline(); !ok || !got.Equal(deadline) {
+				t.Fatalf("title generation deadline=%v, want %v", got, deadline)
+			}
+			<-request.Done()
+			return nil, request.Err()
+		}}, nil
+	}
+	if err := s.processConversationTitle(ctx, item, 20*time.Millisecond); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(logs.String(), "conversation title generation timed out") {
+		t.Fatalf("missing title timeout log: %s", logs.String())
+	}
+	if value, err := s.Get(ctx, "one", chat.ID); err != nil || value.Title != fallback {
+		t.Fatalf("fallback title=%q, error=%v", value.Title, err)
+	}
+	if _, err := s.DB.Q.AgentConversationTitleJob(ctx); !errors.Is(err, sql.ErrNoRows) {
+		t.Fatalf("timed-out title task lookup error=%v", err)
+	}
+	var events int
+	err = s.DB.QueryRowContext(ctx, "SELECT count(*) FROM events WHERE conversation_id=? AND kind=?", chat.ID, conversationTitleEvent).Scan(&events)
+	if err != nil || events != 1 {
+		t.Fatalf("title events=%d, error=%v", events, err)
 	}
 }
 

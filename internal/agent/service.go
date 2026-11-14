@@ -53,7 +53,6 @@ type Service struct {
 	mu                   sync.Mutex
 	active               map[string]context.CancelFunc
 	activeAccounts       map[string]string
-	waiting              map[string]bool
 	workers              sync.WaitGroup
 	contextCancels       map[string]context.CancelFunc
 	contextWorkers       sync.WaitGroup
@@ -64,7 +63,7 @@ type Service struct {
 
 func New(database *db.Store, blobs *blob.Store, devices *device.Service, language model.LanguageModel, limit int, logger *slog.Logger) *Service {
 	s := &Service{DB: database.For(db.Conversations), Blobs: blobs, Devices: devices, Model: language, MaxTurns: limit, Log: logger,
-		wake: make(chan struct{}, 1), active: make(map[string]context.CancelFunc), activeAccounts: make(map[string]string), waiting: make(map[string]bool), runningConversations: make(map[string]bool)}
+		wake: make(chan struct{}, 1), active: make(map[string]context.CancelFunc), activeAccounts: make(map[string]string), runningConversations: make(map[string]bool)}
 	s.titleWake = make(chan struct{}, 1)
 	s.Clara = &ResidentRuntime{service: s, wake: make(chan struct{}, 1)}
 	s.contextCancels = make(map[string]context.CancelFunc)
@@ -670,7 +669,7 @@ func (s *Service) dispatch(ctx context.Context) error {
 		return err
 	}
 	s.mu.Lock()
-	available := s.MaxTurns - (len(s.active) - len(s.waiting))
+	available := s.MaxTurns - len(s.active)
 	s.mu.Unlock()
 	if available < 1 {
 		return nil

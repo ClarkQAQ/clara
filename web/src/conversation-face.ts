@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Event, Turn } from './rpc/clara/v1/conversations_pb'
 import type { ClaraFaceState, FaceReaction } from './clara-face'
 import { faceExpressions } from './clara-face-motion'
+import { updatePendingQuestions } from './question-events'
 
 export function readFaceReaction(event: Event, now = Date.now()): FaceReaction | undefined {
   try {
@@ -66,16 +67,15 @@ export function useFaceCompletion(turns: Turn[], epoch: number, visible: boolean
   }, [turns, epoch, visible, complete])
 }
 
-export function conversationFaceState({online, paused, organizing, running, turns, events, queued, awaitingPlan}: {
-  online: boolean; paused: boolean; organizing: boolean; running?: Turn; turns: Turn[]; events: Event[]; queued: boolean; awaitingPlan?: boolean
+export function conversationFaceState({online, paused, organizing, running, turns, events, queued, awaitingPlan, awaitingQuestion}: {
+  online: boolean; paused: boolean; organizing: boolean; running?: Turn; turns: Turn[]; events: Event[]; queued: boolean; awaitingPlan?: boolean; awaitingQuestion?: boolean
 }): ClaraFaceState {
   if (!online) return 'connecting'
   if (paused) return 'paused'
   const latest = turns.reduce<Turn | undefined>((found, turn) => !found || turn.startedAt > found.startedAt ? turn : found, undefined)
   if (latest?.requiresConfirmation || awaitingPlan) return 'waiting'
   const process = running ? events.filter(event => event.turnId === running.id) : []
-  const question = process.findLast(event => event.kind === 'question' || event.kind === 'question.answered')
-  if (question?.kind === 'question') return 'waiting'
+  if (awaitingQuestion ?? process.reduce<Event[]>(updatePendingQuestions, []).some(event => event.kind === 'question')) return 'waiting'
   if (organizing) return 'organizing'
   if (running?.state === 'queued' || (!running && queued)) return 'queued'
   if (running) {

@@ -3,12 +3,13 @@
 ## 项目结构
 
 - `main.go` 是 Go 服务入口。`internal/server/` 处理 HTTP 和 Connect RPC，`internal/agent/` 管理会话，`internal/db/` 存放 SQLite 架构、迁移和查询。
+- `pkg/go-bash/` 维护本地 shell 沙箱的 go-bash 实现。
 - `proto/clara/v1/` 定义 RPC 契约。生成代码位于 `internal/rpc/`、`web/src/rpc/` 和 `internal/db/query/`。
 - React 与 TypeScript 源码及样式位于 `web/src/`，静态资源放在 `web/public/`。Go 二进制嵌入 Vite 生成的 `web/dist/`。
 
 ## 构建与本地开发
 
-使用 Go 1.27 和 Bun。将 `clara-code`、`go-bash` 放在当前目录的同级，以满足 `go.mod` 的相对路径依赖。
+使用 Go 1.27 和 Bun。将 `clara-code` 放在当前目录的同级，以满足 `go.mod` 的相对路径依赖。
 
 - `(cd web && bun install --frozen-lockfile)` 按锁文件安装前端依赖。
 - `go generate ./...` 运行 sqlc 和 Buf 生成代码，并构建 Web 资源。

@@ -11,7 +11,7 @@ func asQueuedMessage(item *agent.Submission) *v1.QueuedMessage {
 	if item == nil {
 		return nil
 	}
-	result := &v1.QueuedMessage{Id: item.ID, Text: item.Text, ReplyTo: item.ReplyTo, Draft: item.Draft, CreatedAt: item.CreatedAt, Role: item.Role}
+	result := &v1.QueuedMessage{Id: item.ID, Text: item.Text, ReplyTo: item.ReplyTo, Draft: item.Draft, CreatedAt: item.CreatedAt, Role: item.Role, QuestionQuote: item.QuestionQuote}
 	if item.SourceAgentID != "" {
 		result.Source = &v1.MessageSource{AgentId: item.SourceAgentID, Name: item.SourceName}
 	}

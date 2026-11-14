@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"reflect"
 	"strings"
@@ -336,6 +337,86 @@ func TestQueueWithdrawPayloadAndMutationRace(t *testing.T) {
 	}
 	if success != 1 || conflict != 1 {
 		t.Fatalf("mutation race: %d/%d", success, conflict)
+	}
+}
+
+func TestQuestionAnswerUsesOrdinaryQueueAndPreservesQuote(t *testing.T) {
+	s := testService(t)
+	ctx := t.Context()
+	c := ordinaryTest(t, s)
+	first := submitTest(t, s, c.ID, "最初的问题", "steer")
+	queued := submitTest(t, s, c.ID, "已经在队列中的消息", "queue")
+	if err := s.Stop(ctx, "one", c.ID, false, first.TurnID); err != nil {
+		t.Fatal(err)
+	}
+	const quote = "你选什么颜色？"
+	const answer = "  蓝色\n浅一点  "
+	writeAnswer := func(tx *sql.Tx) error {
+		return s.submitQuestionAnswer(ctx, tx, "one", c.ID, answer, quote)
+	}
+	rollback := errors.New("test rollback")
+	if err := s.DB.Transaction(ctx, func(tx *sql.Tx) error {
+		if err := writeAnswer(tx); err != nil {
+			return err
+		}
+		return rollback
+	}); !errors.Is(err, rollback) {
+		t.Fatalf("could not roll back answer: %v", err)
+	}
+	if got := queueTest(t, s, c.ID); !got.Paused || len(got.Messages) != 2 {
+		t.Fatalf("rolled-back answer changed queue: %+v", got)
+	}
+	if err := s.DB.Transaction(ctx, writeAnswer); err != nil {
+		t.Fatal(err)
+	}
+	q := queueTest(t, s, c.ID)
+	if !q.Paused || len(q.Messages) != 3 || q.Messages[1].ID != queued.MessageID {
+		t.Fatalf("answer modified paused queue: %+v", q)
+	}
+	item := q.Messages[2]
+	if item.Role != "user" || item.Text != answer || item.QuestionQuote != quote {
+		t.Fatalf("queued answer lost text or quote: %+v", item)
+	}
+	withdrawn, err := s.ChangeQueue(ctx, "one", c.ID, item.ID, "withdraw", q.Version)
+	if err != nil || withdrawn.Withdrawn == nil || withdrawn.Withdrawn.QuestionQuote != quote {
+		t.Fatalf("withdrawn answer lost quote: %+v %v", withdrawn, err)
+	}
+	other := ordinaryTest(t, s)
+	resend := SubmitInput{Text: "改成绿色", Mode: "queue", WithdrawnMessageID: item.ID}
+	if _, err := s.Submit(ctx, "one", other.ID, resend); !errors.Is(err, sql.ErrNoRows) {
+		t.Fatalf("withdrawn reference escaped its conversation: %v", err)
+	}
+	replacement, err := s.Submit(ctx, "one", c.ID, resend)
+	if err != nil {
+		t.Fatal(err)
+	}
+	q = queueTest(t, s, c.ID)
+	if _, err := s.ChangeQueue(ctx, "one", c.ID, replacement.MessageID, "steer", q.Version); err != nil {
+		t.Fatal(err)
+	}
+	j := nextJob(t, s, c.ID)
+	state, err := s.begin(ctx, j)
+	if err != nil {
+		t.Fatal(err)
+	}
+	input, err := s.receive(ctx, j, state)
+	if err != nil || len(input) != 1 || input[0].Role != model.MessageRoleUser {
+		t.Fatalf("answer did not arrive as a user message: %+v %v", input, err)
+	}
+	part, ok := model.AsMessagePart[model.TextPart](input[0].Content[0])
+	if !ok || !strings.HasSuffix(part.Text, "Answering the following question(s):\n"+quote+"\n\n"+resend.Text) {
+		t.Fatalf("ordinary user message lost question context: %+v", part)
+	}
+	if err := s.finish(ctx, j, state, "completed", ""); err != nil {
+		t.Fatal(err)
+	}
+	branch, err := s.Branch(ctx, "one", c.ID, "答复分支", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var copied string
+	if err := s.DB.QueryRowContext(ctx, "SELECT question_quote FROM messages WHERE conversation_id=? AND id=?", branch.ID, branch.ID+":"+replacement.MessageID).Scan(&copied); err != nil || copied != quote {
+		t.Fatalf("branched message lost question quote: %q %v", copied, err)
 	}
 }
 

@@ -19,6 +19,15 @@ func TestProjectInstructionsUpgrade(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := store.For(db.Conversations).ExecContext(ctx, `
+		ALTER TABLE messages DROP COLUMN question_quote;
+		ALTER TABLE submissions DROP COLUMN question_quote;
+		DROP TABLE question_waits;
+		CREATE TABLE question_waits (
+		  turn_id TEXT PRIMARY KEY,
+		  conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+		  call_id TEXT NOT NULL,
+		  sequence INTEGER NOT NULL REFERENCES events(sequence) ON DELETE CASCADE
+		);
 		DROP TABLE project_instruction_migrations;
 		ALTER TABLE sidebar_groups ADD COLUMN memory_mode TEXT NOT NULL DEFAULT 'default';
 		ALTER TABLE sidebar_groups ADD COLUMN instructions TEXT NOT NULL DEFAULT '';
