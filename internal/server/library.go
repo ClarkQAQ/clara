@@ -22,6 +22,9 @@ import (
 
 func (s *Server) libraryRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/library/instructions", s.libraryAuth(s.instructions))
+	mux.HandleFunc("/library/memory", s.libraryAuth(s.importantMemory))
+	mux.HandleFunc("/library/project-instructions", s.libraryAuth(s.projectInstructionsFile))
+	s.registerIndexRoutes(mux)
 	mux.HandleFunc("/library/skills", s.libraryAuth(s.manageSkills))
 	mux.HandleFunc("GET /library/skills/zip", s.libraryAuth(s.downloadSkills))
 	mux.HandleFunc("GET /library/stickers", s.libraryAuth(s.listStickers))

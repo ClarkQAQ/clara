@@ -3,6 +3,7 @@ package agentfs
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"slices"
 	"strings"
 
@@ -24,12 +25,62 @@ func (f *fileTools) All() []tool.Tool {
 		case "glob", "grep":
 			items[i] = f.scopeSearch(item)
 		}
+		items[i] = f.describePaths(items[i])
 	}
 	return items
 }
 
-func (f *fileTools) Glob() tool.Tool { return f.scopeSearch(f.Files.Glob()) }
-func (f *fileTools) Grep() tool.Tool { return f.scopeSearch(f.Files.Grep()) }
+func (f *fileTools) Read() tool.Tool         { return f.describePaths(f.Files.Read()) }
+func (f *fileTools) List() tool.Tool         { return f.describePaths(f.Files.List()) }
+func (f *fileTools) Stat() tool.Tool         { return f.describePaths(f.Files.Stat()) }
+func (f *fileTools) Instructions() tool.Tool { return f.describePaths(f.Files.Instructions()) }
+func (f *fileTools) Glob() tool.Tool         { return f.describePaths(f.scopeSearch(f.Files.Glob())) }
+func (f *fileTools) Grep() tool.Tool         { return f.describePaths(f.scopeSearch(f.Files.Grep())) }
+
+type workspacePaths struct {
+	tool.Tool
+	description string
+}
+
+func (f *fileTools) describePaths(item tool.Tool) tool.Tool {
+	var paths []string
+	if f.storage.LocalRoot == "" && !f.storage.HideMemory {
+		paths = append(paths, "local://"+MemoryPath, "local://"+IndexRoot)
+	}
+	if f.storage.ProjectID != "" {
+		paths = append(paths, "local://"+ProjectInstructionsPath)
+	}
+	if len(paths) == 0 {
+		return item
+	}
+	return workspacePaths{Tool: item, description: "Available memory and project mounts: " + strings.Join(paths, ", ") + "."}
+}
+
+func (p workspacePaths) Info() model.ToolInfo {
+	info := p.Tool.Info()
+	var updated map[string]any
+	for _, field := range []string{"path", "from", "to", "input"} {
+		property, ok := info.Parameters[field].(map[string]any)
+		if !ok || field == "input" && info.Name != "edit" {
+			continue
+		}
+		if updated == nil {
+			updated = maps.Clone(info.Parameters)
+		}
+		property = maps.Clone(property)
+		description, _ := property["description"].(string)
+		property["description"] = strings.TrimSpace(description + " " + p.description)
+		updated[field] = property
+	}
+	if updated != nil {
+		info.Parameters = updated
+		if info.InputSchema != nil {
+			info.InputSchema = maps.Clone(info.InputSchema)
+			info.InputSchema["properties"] = updated
+		}
+	}
+	return info
+}
 
 func (f *fileTools) scopeSearch(item tool.Tool) tool.Tool {
 	if name := item.Info().Name; name == "glob" || name == "grep" {

@@ -63,13 +63,13 @@ UPDATE sidebar_versions SET version = version + 1 WHERE account_id = ? AND versi
 SELECT * FROM sidebar_groups WHERE id = ? AND account_id = ?;
 
 -- name: InsertSidebarGroup :exec
-INSERT INTO sidebar_groups(id, account_id, title, collapsed, icon, color, memory_mode, instructions, pinned, workspace_access, position)
+INSERT INTO sidebar_groups(id, account_id, title, collapsed, icon, color, pinned, workspace_access, position)
 VALUES (sqlc.arg(id), sqlc.arg(account_id), sqlc.arg(title), sqlc.arg(collapsed), sqlc.arg(icon), sqlc.arg(color),
-  sqlc.arg(memory_mode), sqlc.arg(instructions), sqlc.arg(pinned), sqlc.arg(workspace_access),
+  sqlc.arg(pinned), sqlc.arg(workspace_access),
   (SELECT coalesce(max(position), 0) + 1 FROM sidebar_groups WHERE account_id = sqlc.arg(account_id)));
 
 -- name: UpdateSidebarGroup :exec
-UPDATE sidebar_groups SET title = ?, collapsed = ?, icon = ?, color = ?, instructions = ?, pinned = ?, workspace_access = ?
+UPDATE sidebar_groups SET title = ?, collapsed = ?, icon = ?, color = ?, pinned = ?, workspace_access = ?
 WHERE id = ? AND account_id = ?;
 
 -- name: SidebarGroupHasActiveWork :one

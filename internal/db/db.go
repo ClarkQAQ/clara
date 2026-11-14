@@ -108,8 +108,11 @@ func (s *Store) init(ctx context.Context) error {
 		if s.module == Accounts {
 			latest = 4
 		}
+		if s.module == Files {
+			latest = 4
+		}
 		if s.module == Conversations {
-			latest = 18
+			latest = 19
 		}
 		if version < 0 || version > latest {
 			return fmt.Errorf("unknown SQLite schema version %d", version)

@@ -110,9 +110,9 @@ func (q *Queries) FindConversationCreateRequest(ctx context.Context, arg FindCon
 }
 
 const insertSidebarGroup = `-- name: InsertSidebarGroup :exec
-INSERT INTO sidebar_groups(id, account_id, title, collapsed, icon, color, memory_mode, instructions, pinned, workspace_access, position)
+INSERT INTO sidebar_groups(id, account_id, title, collapsed, icon, color, pinned, workspace_access, position)
 VALUES (?1, ?2, ?3, ?4, ?5, ?6,
-  ?7, ?8, ?9, ?10,
+  ?7, ?8,
   (SELECT coalesce(max(position), 0) + 1 FROM sidebar_groups WHERE account_id = ?2))
 `
 
@@ -123,8 +123,6 @@ type InsertSidebarGroupParams struct {
 	Collapsed       int64
 	Icon            string
 	Color           string
-	MemoryMode      string
-	Instructions    string
 	Pinned          int64
 	WorkspaceAccess int64
 }
@@ -137,8 +135,6 @@ func (q *Queries) InsertSidebarGroup(ctx context.Context, arg InsertSidebarGroup
 		arg.Collapsed,
 		arg.Icon,
 		arg.Color,
-		arg.MemoryMode,
-		arg.Instructions,
 		arg.Pinned,
 		arg.WorkspaceAccess,
 	)
@@ -146,7 +142,7 @@ func (q *Queries) InsertSidebarGroup(ctx context.Context, arg InsertSidebarGroup
 }
 
 const listSidebarGroups = `-- name: ListSidebarGroups :many
-SELECT id, account_id, title, collapsed, position, icon, color, memory_mode, instructions, pinned, workspace_access FROM sidebar_groups WHERE account_id = ? ORDER BY position, id
+SELECT id, account_id, title, collapsed, position, icon, color, pinned, workspace_access FROM sidebar_groups WHERE account_id = ? ORDER BY position, id
 `
 
 func (q *Queries) ListSidebarGroups(ctx context.Context, accountID string) ([]SidebarGroup, error) {
@@ -166,8 +162,6 @@ func (q *Queries) ListSidebarGroups(ctx context.Context, accountID string) ([]Si
 			&i.Position,
 			&i.Icon,
 			&i.Color,
-			&i.MemoryMode,
-			&i.Instructions,
 			&i.Pinned,
 			&i.WorkspaceAccess,
 		); err != nil {
@@ -208,7 +202,7 @@ func (q *Queries) MoveSidebarConversation(ctx context.Context, arg MoveSidebarCo
 }
 
 const ownedSidebarGroup = `-- name: OwnedSidebarGroup :one
-SELECT id, account_id, title, collapsed, position, icon, color, memory_mode, instructions, pinned, workspace_access FROM sidebar_groups WHERE id = ? AND account_id = ?
+SELECT id, account_id, title, collapsed, position, icon, color, pinned, workspace_access FROM sidebar_groups WHERE id = ? AND account_id = ?
 `
 
 type OwnedSidebarGroupParams struct {
@@ -227,8 +221,6 @@ func (q *Queries) OwnedSidebarGroup(ctx context.Context, arg OwnedSidebarGroupPa
 		&i.Position,
 		&i.Icon,
 		&i.Color,
-		&i.MemoryMode,
-		&i.Instructions,
 		&i.Pinned,
 		&i.WorkspaceAccess,
 	)
@@ -575,7 +567,7 @@ func (q *Queries) TimelineStreamFloor(ctx context.Context, id string) (int64, er
 }
 
 const updateSidebarGroup = `-- name: UpdateSidebarGroup :exec
-UPDATE sidebar_groups SET title = ?, collapsed = ?, icon = ?, color = ?, instructions = ?, pinned = ?, workspace_access = ?
+UPDATE sidebar_groups SET title = ?, collapsed = ?, icon = ?, color = ?, pinned = ?, workspace_access = ?
 WHERE id = ? AND account_id = ?
 `
 
@@ -584,7 +576,6 @@ type UpdateSidebarGroupParams struct {
 	Collapsed       int64
 	Icon            string
 	Color           string
-	Instructions    string
 	Pinned          int64
 	WorkspaceAccess int64
 	ID              string
@@ -597,7 +588,6 @@ func (q *Queries) UpdateSidebarGroup(ctx context.Context, arg UpdateSidebarGroup
 		arg.Collapsed,
 		arg.Icon,
 		arg.Color,
-		arg.Instructions,
 		arg.Pinned,
 		arg.WorkspaceAccess,
 		arg.ID,

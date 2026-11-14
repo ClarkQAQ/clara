@@ -236,6 +236,22 @@ type Goal struct {
 	LastTurn       string
 }
 
+type IndexDocument struct {
+	ID          int64
+	Digest      string
+	Name        string
+	Description string
+	Tags        string
+	Body        string
+}
+
+type IndexDocumentsFt struct {
+	Name        string
+	Description string
+	Tags        string
+	Body        string
+}
+
 type LoginGrant struct {
 	Digest        string
 	SourceSession string
@@ -267,6 +283,11 @@ type OidcIdentity struct {
 	Issuer    string
 	Subject   string
 	AccountID string
+}
+
+type ProjectInstructionMigration struct {
+	ProjectID string
+	Body      string
 }
 
 type QuestionWait struct {
@@ -350,8 +371,6 @@ type SidebarGroup struct {
 	Position        int64
 	Icon            string
 	Color           string
-	MemoryMode      string
-	Instructions    string
 	Pinned          int64
 	WorkspaceAccess int64
 }

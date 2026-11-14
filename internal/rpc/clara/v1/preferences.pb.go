@@ -710,16 +710,18 @@ func (x *UpdateSidebarSettingsRequest) GetVersion() int64 {
 }
 
 type SidebarGroup struct {
-	state           protoimpl.MessageState `protogen:"open.v1"`
-	Id              string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Title           string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
-	Collapsed       bool                   `protobuf:"varint,3,opt,name=collapsed,proto3" json:"collapsed,omitempty"`
-	Icon            *string                `protobuf:"bytes,4,opt,name=icon,proto3,oneof" json:"icon,omitempty"`
-	Color           *string                `protobuf:"bytes,5,opt,name=color,proto3,oneof" json:"color,omitempty"`
-	MemoryMode      *string                `protobuf:"bytes,6,opt,name=memory_mode,json=memoryMode,proto3,oneof" json:"memory_mode,omitempty"`
-	Instructions    *string                `protobuf:"bytes,7,opt,name=instructions,proto3,oneof" json:"instructions,omitempty"`
-	Pinned          *bool                  `protobuf:"varint,8,opt,name=pinned,proto3,oneof" json:"pinned,omitempty"`
-	WorkspaceAccess *bool                  `protobuf:"varint,9,opt,name=workspace_access,json=workspaceAccess,proto3,oneof" json:"workspace_access,omitempty"`
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Id        string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Title     string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	Collapsed bool                   `protobuf:"varint,3,opt,name=collapsed,proto3" json:"collapsed,omitempty"`
+	Icon      *string                `protobuf:"bytes,4,opt,name=icon,proto3,oneof" json:"icon,omitempty"`
+	Color     *string                `protobuf:"bytes,5,opt,name=color,proto3,oneof" json:"color,omitempty"`
+	// Deprecated: Marked as deprecated in clara/v1/preferences.proto.
+	MemoryMode *string `protobuf:"bytes,6,opt,name=memory_mode,json=memoryMode,proto3,oneof" json:"memory_mode,omitempty"`
+	// Deprecated: Marked as deprecated in clara/v1/preferences.proto.
+	Instructions    *string `protobuf:"bytes,7,opt,name=instructions,proto3,oneof" json:"instructions,omitempty"`
+	Pinned          *bool   `protobuf:"varint,8,opt,name=pinned,proto3,oneof" json:"pinned,omitempty"`
+	WorkspaceAccess *bool   `protobuf:"varint,9,opt,name=workspace_access,json=workspaceAccess,proto3,oneof" json:"workspace_access,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -789,6 +791,7 @@ func (x *SidebarGroup) GetColor() string {
 	return ""
 }
 
+// Deprecated: Marked as deprecated in clara/v1/preferences.proto.
 func (x *SidebarGroup) GetMemoryMode() string {
 	if x != nil && x.MemoryMode != nil {
 		return *x.MemoryMode
@@ -796,6 +799,7 @@ func (x *SidebarGroup) GetMemoryMode() string {
 	return ""
 }
 
+// Deprecated: Marked as deprecated in clara/v1/preferences.proto.
 func (x *SidebarGroup) GetInstructions() string {
 	if x != nil && x.Instructions != nil {
 		return *x.Instructions
@@ -1554,16 +1558,16 @@ const file_clara_v1_preferences_proto_rawDesc = "" +
 	"\aversion\x18\x02 \x01(\x03R\aversion\"m\n" +
 	"\x1cUpdateSidebarSettingsRequest\x123\n" +
 	"\asidebar\x18\x01 \x01(\v2\x19.clara.v1.SidebarSettingsR\asidebar\x12\x18\n" +
-	"\aversion\x18\x02 \x01(\x03R\aversion\"\xf6\x02\n" +
+	"\aversion\x18\x02 \x01(\x03R\aversion\"\xfe\x02\n" +
 	"\fSidebarGroup\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x1c\n" +
 	"\tcollapsed\x18\x03 \x01(\bR\tcollapsed\x12\x17\n" +
 	"\x04icon\x18\x04 \x01(\tH\x00R\x04icon\x88\x01\x01\x12\x19\n" +
-	"\x05color\x18\x05 \x01(\tH\x01R\x05color\x88\x01\x01\x12$\n" +
-	"\vmemory_mode\x18\x06 \x01(\tH\x02R\n" +
-	"memoryMode\x88\x01\x01\x12'\n" +
-	"\finstructions\x18\a \x01(\tH\x03R\finstructions\x88\x01\x01\x12\x1b\n" +
+	"\x05color\x18\x05 \x01(\tH\x01R\x05color\x88\x01\x01\x12(\n" +
+	"\vmemory_mode\x18\x06 \x01(\tB\x02\x18\x01H\x02R\n" +
+	"memoryMode\x88\x01\x01\x12+\n" +
+	"\finstructions\x18\a \x01(\tB\x02\x18\x01H\x03R\finstructions\x88\x01\x01\x12\x1b\n" +
 	"\x06pinned\x18\b \x01(\bH\x04R\x06pinned\x88\x01\x01\x12.\n" +
 	"\x10workspace_access\x18\t \x01(\bH\x05R\x0fworkspaceAccess\x88\x01\x01B\a\n" +
 	"\x05_iconB\b\n" +

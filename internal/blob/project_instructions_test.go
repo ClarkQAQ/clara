@@ -1,0 +1,60 @@
+package blob
+
+import (
+	"testing"
+
+	"clara-cloud/internal/config"
+	"clara-cloud/internal/db"
+	"clara-cloud/internal/testutil"
+)
+
+func TestProjectInstructionsUpgrade(t *testing.T) {
+	ctx := t.Context()
+	root := t.TempDir()
+	store, err := db.Open(ctx, root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := testutil.Account(ctx, store, "one", "owner@project.test"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.For(db.Conversations).ExecContext(ctx, `
+		DROP TABLE project_instruction_migrations;
+		ALTER TABLE sidebar_groups ADD COLUMN memory_mode TEXT NOT NULL DEFAULT 'default';
+		ALTER TABLE sidebar_groups ADD COLUMN instructions TEXT NOT NULL DEFAULT '';
+		INSERT INTO sidebar_groups(id,account_id,title,position,memory_mode,instructions)
+		VALUES('group-test','one','Rules',0,'project','旧项目规则');
+		INSERT INTO conversations(id,account_id,title,kind,updated_at,group_id)
+		VALUES('chat','one','chat','ordinary',1,'group-test');
+		PRAGMA user_version=18;`); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+	store, err = db.Open(ctx, root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	cfg := config.Env{DataRoot: root, BlobBackend: "localfs", MaxFileBytes: 1 << 20, QuotaStorageBytes: 1}
+	for range 2 {
+		files, err := New(ctx, store, cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, err := files.Scope(ProjectInstructions).Read(ctx, "one", ProjectInstructionsFile("group-test"))
+		if err != nil || string(body) != "旧项目规则" {
+			t.Fatalf("migrated rules: %q, %v", body, err)
+		}
+	}
+	var pending int
+	var scope string
+	conversations := store.For(db.Conversations)
+	if err := conversations.QueryRowContext(ctx, "SELECT count(*) FROM project_instruction_migrations").Scan(&pending); err != nil || pending != 0 {
+		t.Fatalf("pending migrations: %d, %v", pending, err)
+	}
+	if err := conversations.QueryRowContext(ctx, "SELECT memory_scope FROM conversation_memory_scope WHERE id='chat'").Scan(&scope); err != nil || scope != "" {
+		t.Fatalf("project retained the old memory mode: %q, %v", scope, err)
+	}
+}

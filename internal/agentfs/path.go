@@ -16,12 +16,17 @@ type Target struct {
 }
 
 const (
-	MountRoot        = "/mnt"
-	SpaceRoot        = MountRoot + "/space"
-	InstructionsPath = MountRoot + "/AGENTS.md"
-	SkillsRoot       = MountRoot + "/skills"
-	StickersRoot     = MountRoot + "/stickers"
-	DefaultCwd       = "local://" + SpaceRoot
+	MountRoot               = "/mnt"
+	SpaceRoot               = MountRoot + "/space"
+	InstructionsPath        = MountRoot + "/AGENTS.md"
+	MemoryPath              = MountRoot + "/MEMORY.md"
+	IndexRoot               = MountRoot + "/index"
+	SkillsRoot              = MountRoot + "/skills"
+	StickersRoot            = MountRoot + "/stickers"
+	ProjectInstructionsRoot = MountRoot + "/project"
+	ProjectInstructionsPath = ProjectInstructionsRoot + "/AGENTS.md"
+	DefaultCwd              = "local://" + SpaceRoot
+	legacyMemoryPath        = "/.agents/MEMORY.md"
 )
 
 type accountMount struct {
@@ -31,6 +36,8 @@ type accountMount struct {
 
 var accountMounts = [...]accountMount{
 	{path: InstructionsPath, legacy: "/AGENTS.md", file: blob.InstructionsPath, scope: blob.Instructions},
+	{path: MemoryPath, legacy: legacyMemoryPath, file: blob.MemoryPath, scope: blob.Memory},
+	{path: IndexRoot, scope: blob.Index},
 	{path: SkillsRoot, legacy: "/.agents/skills", scope: blob.Skills},
 	{path: StickersRoot, legacy: "/.agents/stickers", scope: blob.Stickers},
 }
@@ -96,6 +103,9 @@ func pathIn(name, root string) bool {
 
 // Legacy paths resolve to the same entries without adding a second directory tree.
 func virtualPath(root, name string) string {
+	if root == "" && name == SpaceRoot+legacyMemoryPath {
+		return MemoryPath
+	}
 	if name == "/" || pathIn(name, MountRoot) {
 		return name
 	}
@@ -108,7 +118,7 @@ func virtualPath(root, name string) string {
 			return InstructionsPath
 		}
 		for _, mount := range accountMounts {
-			if name == mount.legacy || (mount.file == "" && pathIn(name, mount.legacy)) {
+			if mount.legacy != "" && (name == mount.legacy || (mount.file == "" && pathIn(name, mount.legacy))) {
 				return mount.path + strings.TrimPrefix(name, mount.legacy)
 			}
 		}

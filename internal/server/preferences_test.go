@@ -104,7 +104,7 @@ func TestPreferencesIsolationVersionsAndSidebar(t *testing.T) {
 	}
 	group := created.Msg.Sidebar.Groups[0]
 	if group.Title != "工作" || created.Msg.Sidebar.Version != 1 || group.GetIcon() != "folder" ||
-		group.GetMemoryMode() != "default" || !group.GetWorkspaceAccess() {
+		group.MemoryMode != nil || group.Instructions != nil || !group.GetWorkspaceAccess() {
 		t.Fatal("invalid group")
 	}
 	_, err = app.MoveSidebarConversation(ctx, preferenceRequest(&v1.MoveSidebarConversationRequest{Id: foreign.ID, GroupId: group.Id, Version: 1}, token))
@@ -145,7 +145,7 @@ func TestPreferencesIsolationVersionsAndSidebar(t *testing.T) {
 	edited, err := app.PutSidebarGroup(ctx, preferenceRequest(&v1.PutSidebarGroupRequest{
 		Version: state.Msg.Sidebar.Version, Group: &v1.SidebarGroup{
 			Id: group.Id, Title: group.Title, Icon: proto.String("code"), Color: proto.String("#a47cf1"),
-			Instructions: proto.String("  项目说明  "), Pinned: proto.Bool(true), WorkspaceAccess: proto.Bool(false),
+			Instructions: proto.String("旧客户端的项目说明"), MemoryMode: proto.String("project"), Pinned: proto.Bool(true), WorkspaceAccess: proto.Bool(false),
 		},
 	}, token))
 	if err != nil {
@@ -153,15 +153,8 @@ func TestPreferencesIsolationVersionsAndSidebar(t *testing.T) {
 	}
 	group = edited.Msg.Sidebar.Groups[0]
 	if group.GetIcon() != "code" || group.GetColor() != "#a47cf1" ||
-		group.GetInstructions() != "项目说明" || !group.GetPinned() || group.GetWorkspaceAccess() {
+		group.Instructions != nil || group.MemoryMode != nil || !group.GetPinned() || group.GetWorkspaceAccess() {
 		t.Fatalf("project metadata did not persist: %v", group)
-	}
-	_, err = app.PutSidebarGroup(ctx, preferenceRequest(&v1.PutSidebarGroupRequest{
-		Version: edited.Msg.Sidebar.Version,
-		Group:   &v1.SidebarGroup{Id: group.Id, Title: group.Title, MemoryMode: proto.String("project")},
-	}, token))
-	if connect.CodeOf(err) != connect.CodeInvalidArgument {
-		t.Fatalf("project memory mode changed after creation: %v", err)
 	}
 	list, err := app.ListConversations(ctx, preferenceRequest(&v1.ListConversationsRequest{}, token))
 	if err != nil {

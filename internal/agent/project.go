@@ -32,6 +32,14 @@ func workspaceRoot(project query.SidebarGroup) string {
 	return ""
 }
 
+func (j job) memoryAllowed() bool {
+	return !j.temporary && workspaceRoot(j.project) == ""
+}
+
+func (j job) workspaceOptions() agentfs.WorkspaceOptions {
+	return agentfs.WorkspaceOptions{ProjectID: j.project.ID, HideMemory: !j.memoryAllowed()}
+}
+
 func RebaseProjectContext(ctx context.Context, tx *sql.Tx, conversation string, project query.SidebarGroup) error {
 	q := query.New(tx)
 	working, err := q.AgentWorkingContext(ctx, conversation)
@@ -74,27 +82,7 @@ func RebaseProjectContext(ctx context.Context, tx *sql.Tx, conversation string, 
 	if err := q.ClearProjectGoalSummary(ctx, conversation); err != nil {
 		return err
 	}
-	if err := insertEvent(ctx, tx, conversation, "", "plan", "{}"); err != nil {
-		return err
-	}
-	if project.MemoryMode == "project" {
-		pending, err := q.AgentCancelableDelegations(ctx, query.AgentCancelableDelegationsParams{ConversationID: conversation})
-		if err != nil || len(pending) == 0 {
-			return err
-		}
-		if err := cancelDelegations(ctx, tx, conversation, "", "会话已移入仅项目记忆的项目"); err != nil {
-			return err
-		}
-		item, err := q.Conversation(ctx, query.ConversationParams{AccountID: project.AccountID, ID: conversation})
-		if err != nil {
-			return err
-		}
-		if err := q.BumpAgentQueue(ctx, query.BumpAgentQueueParams{UpdatedAt: item.UpdatedAt, ID: conversation}); err != nil {
-			return err
-		}
-		return insertEvent(ctx, tx, conversation, "", "queue", "")
-	}
-	return nil
+	return insertEvent(ctx, tx, conversation, "", "plan", "{}")
 }
 
 func visibleHistoryMessage(header messageHeader, body, attachments, root string) (model.Message, error) {

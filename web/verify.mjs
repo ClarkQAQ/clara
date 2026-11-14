@@ -243,7 +243,7 @@ async function verifyAdmin(browser, viewport, mobile, name, gatewayToken) {
       await page.waitForTimeout(220)
       assert(await pinSidebar.isVisible())
       for(const [label,title,headingLabel] of [
-        ['资料空间','资料空间','全部'],
+        ['资料空间','资料空间','文件'],
         ['定时任务','定时任务','安排任务'],
         ['设置','设置','常规'],
         ['主页','Clara Cloud'],
@@ -867,7 +867,7 @@ try {
         await page.keyboard.press('Escape')
 
         await navigate('资料空间')
-        await heading('全部').waitFor()
+        await heading('文件').waitFor()
         await button('创建').last().click()
         await button('新建文件夹').click()
         await page.getByLabel('文件夹名称').fill('工作文件')

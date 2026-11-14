@@ -195,6 +195,10 @@ func (s *ScopedStore) prepareTree(update TreeUpdate, remaining *int, remainingBy
 		if _, exists := files[clean]; exists {
 			return nil, fs.ErrInvalid
 		}
+		name := path.Join(update.Root, file.Path)
+		if s.kind == Index && !validIndexPath(name) {
+			return nil, fs.ErrInvalid
+		}
 		if *remaining == 0 {
 			return nil, ErrTreeLimit
 		}
@@ -212,6 +216,11 @@ func (s *ScopedStore) prepareTree(update TreeUpdate, remaining *int, remainingBy
 			size := int64(len(file.Body))
 			if size > s.maxFile || size > *remainingBytes {
 				return nil, ErrTreeLimit
+			}
+			if s.kind == Index {
+				if err := s.validateIndexDocument(name, file.Body); err != nil {
+					return nil, err
+				}
 			}
 			*remainingBytes -= size
 			file.Mode = file.Mode.Perm()
@@ -334,6 +343,11 @@ func (s *ScopedStore) replaceTrees(ctx context.Context, account string, updates 
 			}
 			for _, entry := range prepared[i] {
 				name := path.Join(update.Root, entry.Path)
+				if s.kind == Index && entry.digest.Valid {
+					if err := putIndexDocument(ctx, tx, entry.digest.String, entry.Body); err != nil {
+						return err
+					}
+				}
 				if _, err := s.insert(ctx, tx, account, name, entry.digest, entry.Mode, entry.modified, ""); err != nil {
 					return err
 				}

@@ -9,6 +9,9 @@ paths relative to the active working directory, absolute paths, or explicit {{if
 {{- if not .ProjectWorkspace }}
 The account also has /mnt/AGENTS.md (global instructions), /mnt/skills (skills), and /mnt/stickers (stickers). Edit the instructions in place. The mount points cannot be deleted, renamed, or replaced. Only ordinary files deleted from /mnt/space go to the account trash. Use copy to transfer files between mount points.
 {{- end }}
+{{- if .Project }}
+The current project's instructions are stored in /mnt/project/AGENTS.md. Use that file for instructions that should apply to every chat in this project.
+{{- end }}
 {{- if .Resident }} Use sftp://DEVICE/path for file tools on enabled devices. DEVICE is an alias listed among the current workspace roots, without a username, password, hostname or port. Device connectivity and permissions are checked by the server on each call. If the requested device has no matching alias, ask the user to identify or configure it.
 {{- if .CanCopy }} To send a remote artifact as an attachment, copy it to account storage first, for example copy({"from":"sftp://DEVICE/path/result.txt","to":"local:///mnt/space/output/result.txt"}), then use the explicit destination local:///mnt/space/output/result.txt in message_send attachments. Use copy for transfers between workspaces; move is limited to one workspace.
 {{- end }}

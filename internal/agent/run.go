@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -32,6 +33,8 @@ func (j job) inPlanMode() bool { return j.kind == "ordinary" && j.plan }
 
 type checkpoint struct {
 	PromptWindow     json.RawMessage `json:"-"`
+	Temporary        bool            `json:",omitempty"`
+	PendingMemory    []memoryChange  `json:",omitempty"`
 	Rewrite          *contextRewrite `json:",omitempty"`
 	ContextVersion   int64
 	StagedFinal      bool
@@ -50,9 +53,6 @@ func (s *Service) run(ctx context.Context, j job) error {
 		return err
 	}
 	j.temporary = conversation.Temporary != 0
-	if j.temporary {
-		ctx = relay.WithoutRequestBodyLogging(ctx)
-	}
 	j.project, err = readProject(ctx, s.DB.Q, j.account, conversation.GroupID)
 	if err != nil {
 		return err
@@ -67,6 +67,10 @@ func (s *Service) execute(ctx context.Context, j job, stream func(context.Contex
 	}
 	if state == nil {
 		return nil
+	}
+	j.temporary = j.temporary || state.Temporary
+	if j.temporary {
+		ctx = relay.WithoutRequestBodyLogging(ctx)
 	}
 	state.discardLegacyPrompt()
 	if j.retiredMode == "" {
@@ -180,6 +184,12 @@ func (s *Service) begin(ctx context.Context, j job) (*checkpoint, error) {
 		}
 		if err := q.StartAgentRun(ctx, j.turn); err != nil {
 			return err
+		}
+		if j.temporary {
+			state.Temporary = true
+			if err := writeCheckpoint(ctx, tx, j.turn, state); err != nil {
+				return err
+			}
 		}
 		return insertEvent(ctx, tx, j.conversation, j.turn, "state", "running")
 	})
@@ -339,21 +349,42 @@ func (header messageHeader) prepend(body string) string {
 }
 
 func (s *Service) receive(ctx context.Context, j job, state *checkpoint) ([]model.Message, error) {
+	root := workspaceRoot(j.project)
+	params := query.AgentPendingRunInputsParams{RunID: j.turn, ProjectWorkspace: flag(root != "")}
+	// Read blobs outside the conversation write transaction. Other writers may
+	// lock the files database before the conversation database.
+	rows, err := s.DB.Q.AgentPendingRunInputs(ctx, params)
+	if err != nil || len(rows) == 0 {
+		return nil, err
+	}
+	memory, err := s.readMemoryChange(ctx, j, state)
+	if err != nil {
+		return nil, err
+	}
 	var input []model.Message
-	err := s.DB.Transaction(ctx, func(tx *sql.Tx) error {
+	var next checkpoint
+	err = s.DB.Transaction(ctx, func(tx *sql.Tx) error {
 		q := query.New(tx)
-		root := workspaceRoot(j.project)
 		delivered, err := q.AgentHasDeliveredInput(ctx, j.turn)
 		if err != nil {
 			return err
 		}
-		rows, err := q.AgentPendingRunInputs(ctx, query.AgentPendingRunInputsParams{RunID: j.turn, ProjectWorkspace: flag(root != "")})
+		pending, err := q.AgentPendingRunInputs(ctx, params)
 		if err != nil {
 			return err
 		}
+		// Only deliver inputs already present when the memory was read. A later
+		// receive will snapshot memory before delivering any newer input.
+		seen := make(map[string]bool, len(rows))
+		for _, row := range rows {
+			seen[row.ID] = true
+		}
 		var ids []string
 		bytes := 0
-		for _, row := range rows {
+		for _, row := range pending {
+			if !seen[row.ID] {
+				break
+			}
 			body, rawFiles := row.Body, row.Attachments
 			if len(ids) > 0 && bytes+len(body)+len(rawFiles) > 128<<10 {
 				break
@@ -388,8 +419,11 @@ func (s *Service) receive(ctx context.Context, j job, state *checkpoint) ([]mode
 		if len(ids) == 0 {
 			return nil
 		}
-		next := *state
+		next = *state
 		next.Complete = false
+		if memory != nil {
+			next.PendingMemory = append(slices.Clone(next.PendingMemory), *memory)
+		}
 		next.History = append(next.History, input...)
 		for _, id := range ids {
 			if err := q.DeliverAgentResidentEvent(ctx, query.DeliverAgentResidentEventParams{ID: id, RunID: j.turn}); err != nil {
@@ -405,13 +439,15 @@ func (s *Service) receive(ctx context.Context, j job, state *checkpoint) ([]mode
 				return err
 			}
 		}
-		if err := writeCheckpoint(ctx, tx, j.turn, &next); err != nil {
-			return err
-		}
-		*state = next
-		return nil
+		return writeCheckpoint(ctx, tx, j.turn, &next)
 	})
-	return input, err
+	if err != nil {
+		return nil, err
+	}
+	if len(input) > 0 {
+		*state = next
+	}
+	return input, nil
 }
 
 type toolSetup struct {
@@ -425,15 +461,21 @@ func (s *Service) assemble(ctx context.Context, j job, setup toolSetup) ([]tool.
 	workspace.Store(agentfs.WorkspaceCwd(j.cwd, root))
 	cwd := func() string { return workspace.Load().(string) }
 	remote := setup.remote && root == ""
-	files := agentfs.Files{Store: s.Blobs, Devices: s.Devices, Account: j.account, LocalRoot: root, CwdSource: cwd, RemoteAllowed: remote}
+	workspaceOptions := j.workspaceOptions()
+	files := agentfs.Files{Store: s.Blobs, Devices: s.Devices, Account: j.account, LocalRoot: root, CwdSource: cwd,
+		RemoteAllowed: remote, WorkspaceOptions: workspaceOptions}
 	if root != "" {
 		if err := s.Blobs.Mkdir(ctx, j.account, root, 0755, true); err != nil {
 			return nil, nil, err
 		}
 	}
 	tools := files.Tools().All()
-	tools = append(tools, agentfs.CommandToolInWorkspace(s.Blobs, s.Devices, j.account, root, cwd, remote), s.searchTool(j.account, j.conversation),
+	namespace := agentfs.Namespace{Store: s.Blobs, Account: j.account, Root: root, WorkspaceOptions: workspaceOptions}
+	tools = append(tools, agentfs.CommandToolWithNamespace(namespace, s.Devices, cwd, remote), s.searchTool(j.account, j.conversation),
 		s.workspaceTool(j, cwd, func(value string) { workspace.Store(value) }))
+	if j.memoryAllowed() {
+		tools = append(tools, s.memoryTools(j.account)...)
+	}
 	tools = append(tools, setup.messages(cwd)...)
 	tools = append(tools, s.faceExpressionTool(j))
 	if s.Speech != nil && s.Speech.Enabled() {
@@ -464,6 +506,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 	details := role == codingRole
 	var currentPrompt requestPrompt
 	var nextWindow json.RawMessage
+	var childMemory atomic.Pointer[memoryChange]
 	var automaticOperation string
 	compactionModel := contextCompactionModel{LanguageModel: language, start: func(ctx context.Context) error {
 		var err error
@@ -509,8 +552,12 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 	}
 	var tasks *tool.TaskScope
 	if !j.inPlanMode() {
-		childFiles := agentfs.Files{Store: s.Blobs, Devices: s.Devices, Account: j.account, LocalRoot: workspaceRoot(j.project), Cwd: "local:///mnt/space"}.Tools()
+		childFiles := agentfs.Files{Store: s.Blobs, Devices: s.Devices, Account: j.account, LocalRoot: workspaceRoot(j.project),
+			Cwd: "local:///mnt/space", WorkspaceOptions: j.workspaceOptions()}.Tools()
 		childTools := []tool.Tool{childFiles.Read(), childFiles.List(), childFiles.Stat(), childFiles.Instructions(), childFiles.Grep(), childFiles.Glob(), s.searchTool(j.account, j.conversation)}
+		if j.memoryAllowed() {
+			childTools = append(childTools, s.memoryTools(j.account)...)
+		}
 		names := make([]string, 0, len(childTools))
 		for _, item := range childTools {
 			names = append(names, item.Info().Name)
@@ -519,10 +566,14 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			if spec.Role != "researcher" || spec.Model != "" || spec.Reasoning != "" || spec.ResumeSessionID != "" {
 				return tool.TaskSetup{}, ErrInvalid
 			}
+			memory := childMemory.Load()
 			return tool.TaskSetup{Model: language, Tools: childTools, PrepareStep: func(ctx context.Context, step core.PrepareStepFunctionOptions) (context.Context, core.PrepareStepResult, error) {
 				childPrompt, err := s.modelPrompt(ctx, j, researcherRole, "local:///mnt/space", childTools, nil)
 				if err != nil {
 					return ctx, core.PrepareStepResult{}, err
+				}
+				if memory != nil {
+					childPrompt.memory = []memoryChange{*memory}
 				}
 				result, err := childPrompt.prepare(ctx, language, step.Messages, step.ContextState, false)
 				return ctx, result, err
@@ -554,6 +605,9 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 		Messages:        state.History,
 		Steer:           drain,
 		PrepareStep: func(ctx context.Context, step core.PrepareStepFunctionOptions) (context.Context, core.PrepareStepResult, error) {
+			if steeringErr != nil {
+				return ctx, core.PrepareStepResult{}, steeringErr
+			}
 			if s.QuotaTokensPerMonth > 0 {
 				used, err := monthUsage(ctx, s.DB, j.account)
 				if err != nil {
@@ -568,9 +622,29 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			if err != nil {
 				return ctx, core.PrepareStepResult{}, err
 			}
-			currentPrompt = p
-			p.compactionModel = compactionModel
 			window := state.PromptWindow
+			if j.memoryAllowed() {
+				prior := memoryFromWindow(window)
+				p.memory = translateMemoryChanges(state.PendingMemory, len(step.Messages)-len(history))
+				memory := prior
+				if len(p.memory) > 0 {
+					memory = p.memory[len(p.memory)-1]
+				}
+				if rewritten && prior.Digest != "" && (len(p.memory) == 0 || p.memory[0].At > 0) {
+					p.memory = append([]memoryChange{prior}, p.memory...)
+				}
+				if memory.Digest == "" {
+					childMemory.Store(nil)
+				} else {
+					memory.At = 0
+					childMemory.Store(&memory)
+				}
+			}
+			currentPrompt = p
+			// Tools run after the assembled window is saved. Their context rewrites
+			// must use the saved anchors rather than replaying pending changes.
+			currentPrompt.memory = nil
+			p.compactionModel = compactionModel
 			if rewritten {
 				window = nil
 			}
@@ -602,6 +676,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			}
 			next := *state
 			next.Rewrite, next.History, next.PromptWindow = nil, history, nextWindow
+			next.PendingMemory = nil
 			if err := s.DB.Transaction(ctx, func(tx *sql.Tx) error {
 				if err := writeCheckpoint(ctx, tx, j.turn, &next); err != nil {
 					return err
@@ -622,15 +697,15 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			return nil
 		},
 		OnContextState: func(window json.RawMessage) error {
-			if bytes.Equal(state.PromptWindow, window) {
+			if bytes.Equal(state.PromptWindow, window) && len(state.PendingMemory) == 0 {
 				return nil
 			}
-			previous := state.PromptWindow
-			state.PromptWindow = window
-			if err := s.save(ctx, j, state); err != nil {
-				state.PromptWindow = previous
+			next := *state
+			next.PromptWindow, next.PendingMemory = window, nil
+			if err := s.save(ctx, j, &next); err != nil {
 				return err
 			}
+			*state = next
 			return nil
 		},
 		OnChunk: func(part model.StreamPart) error {

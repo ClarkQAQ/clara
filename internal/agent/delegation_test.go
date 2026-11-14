@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"clara-cloud/internal/blob"
+	"clara-cloud/internal/config"
 	"clara-cloud/internal/db"
 	"clara-cloud/internal/db/query"
 	"clara-code/pkg/model"
@@ -363,7 +365,11 @@ func TestDelegationCallbackSurvivesRestartPauseAndQuota(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { reopened.Close() })
-	s.DB = reopened.For(db.Conversations)
+	store, err := blob.New(ctx, reopened, config.Env{DataRoot: root, BlobBackend: "localfs", MaxFileBytes: 1 << 20})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s = New(reopened, store, nil, Demo{}, 2, s.Log)
 	if err := s.Clara.promoteEvents(ctx); err != nil {
 		t.Fatal(err)
 	}

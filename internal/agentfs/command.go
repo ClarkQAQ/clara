@@ -60,6 +60,10 @@ func CommandTool(store *blob.Store, devices *device.Service, account string, cwd
 }
 
 func CommandToolInWorkspace(store *blob.Store, devices *device.Service, account, root string, cwd func() string, remote bool) tool.Tool {
+	return CommandToolWithNamespace(Namespace{Store: store, Account: account, Root: root}, devices, cwd, remote)
+}
+
+func CommandToolWithNamespace(namespace Namespace, devices *device.Service, cwd func() string, remote bool) tool.Tool {
 	description := localCommandDescription
 	if remote {
 		description = remoteCommandDescription
@@ -70,18 +74,18 @@ func CommandToolInWorkspace(store *blob.Store, devices *device.Service, account,
 			if strings.HasPrefix(workdir, "sftp://") {
 				workdir = "ssh://" + strings.TrimPrefix(workdir, "sftp://")
 			}
-			target, err := ResolveWorkspace(in.Workdir, workdir, root)
+			target, err := ResolveWorkspace(in.Workdir, workdir, namespace.Root)
 			if err != nil {
 				return tool.Result{}, err
 			}
 			switch target.Scheme {
 			case "local":
-				return runBash(ctx, store, account, root, target.Path, in.Script)
+				return runBash(ctx, namespace, target.Path, in.Script)
 			case "ssh":
 				if !remote {
 					return tool.Result{}, fmt.Errorf("remote commands require the account's Clara")
 				}
-				runner, err := devices.Runner(ctx, account, target.Alias)
+				runner, err := devices.Runner(ctx, namespace.Account, target.Alias)
 				if err != nil {
 					return tool.Result{}, err
 				}
@@ -109,8 +113,8 @@ func CommandToolInWorkspace(store *blob.Store, devices *device.Service, account,
 		})
 }
 
-func runBash(ctx context.Context, store *blob.Store, account, root, cwd, script string) (tool.Result, error) {
-	base := BashFS{Context: ctx, Namespace: Namespace{Store: store, Account: account, Root: root}}
+func runBash(ctx context.Context, namespace Namespace, cwd, script string) (tool.Result, error) {
+	base := BashFS{Context: ctx, Namespace: namespace}
 	workspace, err := mountfs.New(mountfs.Options{Base: base})
 	if err != nil {
 		return tool.Result{}, err

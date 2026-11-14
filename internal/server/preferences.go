@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"clara-cloud/internal/agent"
+	"clara-cloud/internal/blob"
 	"clara-cloud/internal/db"
 	"clara-cloud/internal/db/query"
 	v1 "clara-cloud/internal/rpc/clara/v1"
@@ -174,8 +175,7 @@ func readSidebar(ctx context.Context, q *query.Queries, account string) (*v1.Sid
 	for _, row := range rows {
 		result.Groups = append(result.Groups, &v1.SidebarGroup{
 			Id: row.ID, Title: row.Title, Collapsed: row.Collapsed != 0,
-			Icon: proto.String(row.Icon), Color: proto.String(row.Color), MemoryMode: proto.String(row.MemoryMode),
-			Instructions: proto.String(row.Instructions), Pinned: proto.Bool(row.Pinned != 0),
+			Icon: proto.String(row.Icon), Color: proto.String(row.Color), Pinned: proto.Bool(row.Pinned != 0),
 			WorkspaceAccess: proto.Bool(row.WorkspaceAccess != 0),
 		})
 	}
@@ -195,8 +195,12 @@ func (s *Server) GetSidebar(ctx context.Context, req *connect.Request[v1.GetSide
 	return response(&v1.GetSidebarResponse{Sidebar: result}, s.preferenceError(ctx, err))
 }
 func (s *Server) changeSidebar(ctx context.Context, account string, version int64, change func(*sql.Tx, *query.Queries) error) (*v1.SidebarState, error) {
+	return s.changeSidebarIn(ctx, account, version, s.Auth.DB.For(db.Conversations).Transaction, change)
+}
+
+func (s *Server) changeSidebarIn(ctx context.Context, account string, version int64, transact func(context.Context, func(*sql.Tx) error) error, change func(*sql.Tx, *query.Queries) error) (*v1.SidebarState, error) {
 	var result *v1.SidebarState
-	err := s.Auth.DB.For(db.Conversations).Transaction(ctx, func(tx *sql.Tx) error {
+	err := transact(ctx, func(tx *sql.Tx) error {
 		q := query.New(tx)
 		if err := q.EnsureSidebarVersion(ctx, account); err != nil {
 			return err
@@ -233,7 +237,7 @@ func (s *Server) PutSidebarGroup(ctx context.Context, req *connect.Request[v1.Pu
 		return nil, s.preferenceError(ctx, errPreferencesInvalid)
 	}
 	result, err := s.changeSidebar(ctx, account.ID, req.Msg.Version, func(tx *sql.Tx, q *query.Queries) error {
-		current := query.SidebarGroup{ID: id.New("group"), AccountID: account.ID, Icon: "folder", MemoryMode: "default", WorkspaceAccess: 1}
+		current := query.SidebarGroup{ID: id.New("group"), AccountID: account.ID, Icon: "folder", WorkspaceAccess: 1}
 		if group.Id != "" {
 			var err error
 			current, err = q.OwnedSidebarGroup(ctx, query.OwnedSidebarGroupParams{ID: group.Id, AccountID: account.ID})
@@ -248,7 +252,7 @@ func (s *Server) PutSidebarGroup(ctx context.Context, req *connect.Request[v1.Pu
 		if group.Id == "" {
 			return q.InsertSidebarGroup(ctx, query.InsertSidebarGroupParams{
 				ID: project.ID, AccountID: project.AccountID, Title: project.Title, Collapsed: project.Collapsed,
-				Icon: project.Icon, Color: project.Color, MemoryMode: project.MemoryMode, Instructions: project.Instructions,
+				Icon: project.Icon, Color: project.Color,
 				Pinned: project.Pinned, WorkspaceAccess: project.WorkspaceAccess,
 			})
 		}
@@ -265,7 +269,7 @@ func (s *Server) PutSidebarGroup(ctx context.Context, req *connect.Request[v1.Pu
 		}
 		return q.UpdateSidebarGroup(ctx, query.UpdateSidebarGroupParams{
 			ID: project.ID, AccountID: project.AccountID, Title: project.Title, Collapsed: project.Collapsed,
-			Icon: project.Icon, Color: project.Color, Instructions: project.Instructions, Pinned: project.Pinned,
+			Icon: project.Icon, Color: project.Color, Pinned: project.Pinned,
 			WorkspaceAccess: project.WorkspaceAccess,
 		})
 	})
@@ -280,7 +284,12 @@ func (s *Server) DeleteSidebarGroup(ctx context.Context, req *connect.Request[v1
 	if req.Msg.Id == "" {
 		return nil, s.preferenceError(ctx, errPreferencesInvalid)
 	}
-	result, err := s.changeSidebar(ctx, account.ID, req.Msg.Version, func(tx *sql.Tx, q *query.Queries) error {
+	s.projectInstructions.Lock()
+	defer s.projectInstructions.Unlock()
+	transact := func(ctx context.Context, run func(*sql.Tx) error) error {
+		return s.Auth.DB.For(db.Conversations).Atomic(ctx, []db.Module{db.Files}, run)
+	}
+	result, err := s.changeSidebarIn(ctx, account.ID, req.Msg.Version, transact, func(tx *sql.Tx, q *query.Queries) error {
 		if _, err := q.OwnedSidebarGroup(ctx, query.OwnedSidebarGroupParams{ID: req.Msg.Id, AccountID: account.ID}); err != nil {
 			return err
 		}
@@ -291,6 +300,9 @@ func (s *Server) DeleteSidebarGroup(ctx context.Context, req *connect.Request[v1
 			return err
 		}
 		if err := q.ClearSidebarGroupConversations(ctx, query.ClearSidebarGroupConversationsParams{AccountID: account.ID, GroupID: req.Msg.Id}); err != nil {
+			return err
+		}
+		if err := blob.DeleteProjectInstructions(ctx, tx, account.ID, req.Msg.Id); err != nil {
 			return err
 		}
 		return q.DeleteSidebarGroup(ctx, query.DeleteSidebarGroupParams{AccountID: account.ID, ID: req.Msg.Id})

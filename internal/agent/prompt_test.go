@@ -63,7 +63,7 @@ func requirePromptText(t *testing.T, layer string, texts ...string) {
 
 func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 	const accountRules = "account-workspace-rule {{.AccountRulesAreData}}"
-	const memory = "resident-memory-data {{.MemoryIsData}}"
+	const memory = "account-memory-data {{.MemoryIsData}}"
 	const title = `Prompt {{.TitleIsData}} "quote"`
 	emojiPolicy := prompts.MustRender("emoji-policy", nil)
 	for _, test := range []struct {
@@ -87,13 +87,13 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 				account, path, text string
 			}{
 				{blob.Instructions, "one", "/AGENTS.md", accountRules},
-				{blob.Space, "one", "/.agents/MEMORY.md", memory},
+				{blob.Memory, "one", blob.MemoryPath, memory},
 				{blob.Skills, "one", "/local-test/SKILL.md", "lazy-skill-body"},
 				{blob.Skills, "one", "/second-test/SKILL.md", "second-lazy-skill-body"},
 				{blob.Instructions, "two", "/AGENTS.md", "other-account-rule"},
 			}
 			for _, file := range files {
-				if err := service.Blobs.Scope(file.scope).Write(ctx, file.account, file.path, []byte(file.text), 0600, true, file.scope == blob.Instructions); err != nil {
+				if err := service.Blobs.Scope(file.scope).Write(ctx, file.account, file.path, []byte(file.text), 0600, true, file.scope == blob.Instructions || file.scope == blob.Memory); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -139,8 +139,13 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 					t.Errorf("unexpected prompt content %q", unwanted)
 				}
 			}
-			if strings.Contains(policy, "account-workspace-rule") || strings.Contains(policy, "resident-memory-data") {
+			if strings.Contains(policy, "account-workspace-rule") || strings.Contains(policy, memory) {
 				t.Fatal("account-controlled content was promoted to developer policy")
+			}
+			requirePromptText(t, context, "# MEMORY.md", memory)
+			requirePromptText(t, policy, "INDEX DOCS", "memory_search", "memory_index")
+			if !promptTool(call, "memory_index") || !promptTool(call, "memory_search") {
+				t.Fatal("agent lacks long-term memory tools")
 			}
 			if test.plan {
 				requirePromptText(t, policy, "# Plan Mode", "# Structured questions", "Clara Cloud displays approval controls",
@@ -195,7 +200,7 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 				if !strings.HasPrefix(system, prompt.Default("base")) {
 					t.Fatal("ordinary Agent lost the full Clara Code base")
 				}
-				if strings.Contains(policy, "message_send") || strings.Contains(context, "resident-memory-data") || promptTool(call, "message_send") {
+				if strings.Contains(policy, "message_send") || promptTool(call, "message_send") {
 					t.Fatal("resident-only context or tools leaked to a regular Agent")
 				}
 				requirePromptText(t, context, "goal-context-marker")
@@ -211,7 +216,7 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 				t.Fatal(err)
 			}
 			if strings.Contains(string(history), "# Coding workflow") || strings.Contains(string(history), "account-workspace-rule") ||
-				strings.Contains(string(history), "resident-memory-data") || strings.Contains(string(history), "<environment_context>") {
+				strings.Contains(string(history), memory) || strings.Contains(string(history), "<environment_context>") {
 				t.Fatalf("request-only layers leaked into durable history: %s", history)
 			}
 		})
@@ -365,8 +370,9 @@ func TestResearcherReceivesFrameworkWithReadOnlyTools(t *testing.T) {
 
 type promptBudgetModel struct {
 	capturedPromptModel
-	window  int64
-	summary bool
+	window    int64
+	summary   bool
+	sawMemory bool
 }
 
 func (m *promptBudgetModel) ModelLimits() (int64, int64, []string) {
@@ -374,7 +380,9 @@ func (m *promptBudgetModel) ModelLimits() (int64, int64, []string) {
 }
 
 func (m *promptBudgetModel) Generate(_ context.Context, call model.Call) (*model.Response, error) {
-	m.summary = strings.Contains(promptLayerText(call, model.MessageRoleUser), "old-context-marker")
+	user := promptLayerText(call, model.MessageRoleUser)
+	m.summary = strings.Contains(user, "old-context-marker")
+	m.sawMemory = strings.Contains(user, "obsolete-memory-marker")
 	return demoText("compressed handoff"), nil
 }
 
@@ -394,23 +402,42 @@ func TestAgentPromptBudgetIncludesFrameworkAndHostContext(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := service.DB.ExecContext(ctx, "UPDATE agent_contexts SET history=? WHERE owner_id=?", history, c.ID); err != nil {
+	writeTestMemory(t, service, "obsolete-memory-marker")
+	oldMemory, err := service.readMemoryChange(ctx, job{account: "one"}, &checkpoint{})
+	if err != nil || oldMemory == nil {
+		t.Fatalf("old memory: %+v, %v", oldMemory, err)
+	}
+	assembled, err := service.modelPrompt(ctx, job{account: "one", conversation: c.ID}, codingRole, "", service.memoryTools("one"), nil)
+	if err != nil {
 		t.Fatal(err)
 	}
+	_, previous, err := (prompt.Window{}).Prepare([]model.Message{old}, append(assembled.fragments, oldMemory.fragment()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	window, err := previous.Marshal()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.DB.ExecContext(ctx, "UPDATE agent_contexts SET history=?,prompt_window=? WHERE owner_id=?", history, window, c.ID); err != nil {
+		t.Fatal(err)
+	}
+	writeTestMemory(t, service, "")
 	// The original transcript fits on its own. The host layers trigger compaction.
-	language := &promptBudgetModel{window: 60000}
+	language := &promptBudgetModel{window: 64000}
 	service.Model = language
 	submitTest(t, service, c.ID, "current input marker", "steer")
 	if err := service.run(ctx, nextJob(t, service, c.ID)); err != nil {
 		t.Fatal(err)
 	}
-	if !language.summary || len(language.calls) != 1 {
-		t.Fatalf("automatic compaction failed to account for prompt layers: summary=%v requests=%d", language.summary, len(language.calls))
+	if !language.summary || language.sawMemory || len(language.calls) != 1 {
+		t.Fatalf("unexpected compacted request: summary=%v, stale memory=%v, requests=%d", language.summary, language.sawMemory, len(language.calls))
 	}
 	call := language.calls[0]
 	requirePromptText(t, promptLayerText(call, model.MessageRoleSystem), prompt.Default("base"))
 	requirePromptText(t, promptLayerText(call, model.MessageRoleDeveloper), "# Coding workflow")
 	requirePromptText(t, promptLayerText(call, model.MessageRoleUser), "account-instruction-marker", "compressed handoff", "current input marker")
+	requireMemoryImmediatelyBefore(t, call, "MEMORY.md is now empty", "current input marker")
 	if err := service.DB.QueryRowContext(ctx, "SELECT history FROM agent_contexts WHERE owner_id=?", c.ID).Scan(&history); err != nil {
 		t.Fatal(err)
 	}

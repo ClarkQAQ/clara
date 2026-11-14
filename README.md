@@ -33,7 +33,7 @@ Clara 通过 `manage_conversations` 管理当前账号的普通对话，包括�
 
 `messages` 是永久收发记录，`agent_contexts` 是独立的工作上下文。压缩、折叠、重启和重置只影响上下文；明确删除对话或账号仍删除相应数据。`compress_context` 保存摘要，`fold_context` 保留检索提示和当前交流，`message_search` 支持正文检索、原文分段续读和邻近消息分页，不返回思考或工具调用。普通对话保留分支检查点；Clara 完成运行后释放恢复检查点，下一次运行直接读取持久上下文。
 
-两套 Agent 共用 Clara Code 的提示词组装框架、账号级 `AGENTS.md` 和按工具启用的能力指令。普通 Agent 使用 Coding 基底，支持计划审批和持续目标。Clara 使用独立的秘书、陪伴和管理角色提示词，可用 `get_plan` 和 `update_plan` 管理自己的工作清单。工作区规则、Clara 记忆和当前任务状态通过独立的提示词窗口装入模型请求，窗口与工作上下文一起校验和保存。
+两套 Agent 共用 Clara Code 的提示词组装框架、账号级 `AGENTS.md` 和按工具启用的能力指令。普通 Agent 使用 Coding 基底，支持计划审批和持续目标。Clara 使用独立的秘书、陪伴和管理角色提示词，可用 `get_plan` 和 `update_plan` 管理自己的工作清单。工作区规则、重要记忆和当前任务状态通过独立的提示词窗口装入模型请求，窗口与工作上下文一起校验和保存。
 
 Cloud 自有的提示词和工具引导集中在 `internal/agent/prompts` 的 Markdown 模板中，随 Go 二进制嵌入。可用工具、运行模式和工作区参数由 Go 提供。
 
@@ -47,8 +47,9 @@ Clara 的提示词提供 Web 发信示例，要求问题、进度和结果都通
 
 分库启动时自动事务迁移旧数据，不调用模型或发送消息。无法确认来源的旧消息显示“历史渠道未知”。旧 Clara 的持续目标停止调度，已有记录保留。Clara 专用 RPC 包括 `GetClara`、`SendClaraMessage`、`GetClaraTimeline`、`WatchClara`、`StopClaraRun`、`ControlClara` 与 `RewriteClaraContext`，旧入口继续兼容。
 
-- Agent 默认在 `local:///mnt/space` 工作。文件工具和本地 go-bash 共享这棵资料树；go-bash 无网络，可用 `which` 查询沙箱命令。Clara 的持久记忆从 `/mnt/space/.agents/MEMORY.md` 加载。关闭资料空间访问的项目只挂载自己的 `/mnt/space`。
+- Agent 默认在 `local:///mnt/space` 工作。文件工具和本地 go-bash 共享资料树。go-bash 无网络，可用 `which` 查询沙箱命令。项目设置中的规则保存在 `/mnt/project/AGENTS.md`。关闭资料空间访问时，项目仍可使用自己的文件和规则。
 - 账户全局规则在「设置 → 个性化」编辑，对应 `/mnt/AGENTS.md`；技能和贴纸在资料空间的独立页面管理，对应 `/mnt/skills` 和 `/mnt/stickers`。这些挂载点不可删除或改名，内容计入账户容量。技能支持一个 ZIP 导入多个技能和批量导出，上传同名包时先确认再整包替换。
+- 重要记忆在「设置 → 个性化」编辑，对应 `/mnt/MEMORY.md`，保存角色设定、稳定偏好和重要事实。Agent 在首轮载入，每批新输入到达时按内容摘要检测更新。长期记忆在「资料空间 → 记忆」管理，对应 `/mnt/index` 下的 Markdown 文档。Agent 可通过 `memory_index` 浏览目录、用 `memory_search` 搜索、再读取相关原文。临时聊天保存为普通聊天后，从下一轮开始使用账户记忆。
 - 普通文件和文件夹删除后进入回收站，直到永久删除或到期才释放账户容量。默认保留 7 天，可用 `TRASH_RETENTION` 设置（如 `168h`）；技能和贴纸的删除及替换直接生效。升级会自动迁移旧的全局规则、技能和贴纸；如旧 `AGENTS.override.md` 原本生效，个性化页面可以下载被覆盖的旧规则。
 - Clara 可使用已授权设备。将部署的 SSH 公钥安装到目标账号，并在设置中填写设备别名、主机端口和独立核对过的主机指纹。命令用 `ssh://<别名>/路径`，文件用 `sftp://<别名>/路径`。
 - `BLOB_BACKEND=localfs` 将对象存放在 `DATA_ROOT/blobs`。`s3fs` 使用 AWS SDK 的凭据链，配置 `S3_BUCKET`、`S3_REGION` 和 `S3_PREFIX`，S3 兼容服务可用 `S3_ENDPOINT`。SQLite 仍留在数据目录。每个部署使用独占的桶前缀。切换后端前需迁移已有对象。

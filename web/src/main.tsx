@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { createPortal } from 'react-dom'
 import {
   Archive, ArrowDown, ArrowLeft, ArrowUp, Bookmark, File, Folder, History, House, MessageCircleDashed,
-  List, LogOut, Monitor, MoreHorizontal, LayoutGrid, Palette, Database, Link2, Shield, Image, BookOpen, RotateCcw, Pause, SlidersHorizontal, PanelLeft, Plus, Search,
+  List, LogOut, Monitor, MoreHorizontal, LayoutGrid, Palette, Database, Link2, Shield, Image, BookOpen, Brain, RotateCcw, Pause, SlidersHorizontal, PanelLeft, Plus, Search,
   Settings, Sparkles, Sticker, Volume2, Play, Square, SquarePen, Trash2, X, Reply, Clock, ChevronDown, ChevronRight, Lock, LockOpen, GitBranch,
 } from 'lucide-react'
 import { Code, ConnectError } from '@connectrpc/connect'
@@ -25,8 +25,9 @@ import { ContextOperationStatus, isActiveTurn, Markdown, MessageActions, PlanPro
 import { buildAgentTurnGroups, type AgentTurnGroup } from './agent-turn-groups'
 import { AgentTurnNavigation } from './agent-turn-navigation'
 import { Appearance, Dialog, FilePicker, ModelPicker, SchedulePage, Storage, formatBytes, palette, useAutomations } from './workspace'
-import { GlobalInstructions } from './global-instructions'
+import { GlobalInstructions, ImportantMemory } from './global-instructions'
 import { SkillsPage, StickersPage, TrashPage } from './library-assets'
+import { MemoryPage } from './memory-library'
 import { defaultChoice, resolveModelChoice, type ModelChoice } from './reasoning'
 import { mobileNavigation, SidebarResize } from './sidebar-resize'
 import { useSidebarPreview, type NavigationArea } from './sidebar-preview'
@@ -83,8 +84,8 @@ const integrationSettingsSections=[
 ] as const
 const settingsSections=[...personalSettingsSections,...integrationSettingsSections] as const
 type Section = typeof settingsSections[number][0]
-const managedLibrarySections=[['skills','技能',Sparkles,SkillsPage],['stickers','贴纸',Sticker,StickersPage]] as const
-const librarySections=[['all','全部',BookOpen],['images','图像',Image],...managedLibrarySections] as const
+const managedLibrarySections=[['skills','技能',Sparkles,SkillsPage],['stickers','贴纸',Sticker,StickersPage],['memory','记忆',Brain,MemoryPage]] as const
+const librarySections=[['files','文件',BookOpen],...managedLibrarySections] as const
 type LibrarySection = typeof librarySections[number][0] | 'trash'
 const pageNames:Record<Page,string>={chat:'Clara Cloud',settings:'设置',files:'资料空间',archive:'设置',schedule:'定时任务'}
 type AgentKind='clara'|'chat'
@@ -191,7 +192,7 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
   const page=admin?'settings':workspacePage
   const [section,setSection]=useState<Section>('general')
   const [settingsTerm,setSettingsTerm]=useState('')
-  const [librarySection,setLibrarySection]=useState<LibrarySection>('all')
+  const [librarySection,setLibrarySection]=useState<LibrarySection>('files')
   const ManagedLibraryPage = librarySection==='trash' ? TrashPage : managedLibrarySections.find(([key]) => key===librarySection)?.[3]
   const [fileCreateOpen,setFileCreateOpen]=useState(false)
   const [scheduleID,setScheduleID]=useState('')
@@ -619,7 +620,7 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
           }} />}
         </div> : sidebarArea==='files' ? <>
           <div className="nav-content library-sidebar-links">
-            <button className="nav-row" onClick={()=>{openLibrary('all');setFileCreateOpen(true)}}><Plus />创建</button>
+            <button className="nav-row" onClick={()=>{openLibrary('files');setFileCreateOpen(true)}}><Plus />创建</button>
             <div className="nav-caption">资料空间</div>
             {librarySections.map(([key,label,Icon]) => <button type="button" key={key}
               className={'nav-row '+(librarySection===key?'selected':'')} aria-current={librarySection===key?'page':undefined}
@@ -670,9 +671,9 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
         <div id="chat-actions" hidden={page!=='chat'} />
       </header>
       {admin && <Suspense fallback={<section className="page-content settings-content" role="status">正在读取后台…</section>}><AdminPage section={admin} currentAccount={account.id} onAccount={setAccount} /></Suspense>}
-      {!admin && page === 'settings' && <SettingsPage key={section} section={section} openFiles={()=>openLibrary('all')} report={report} />}
+      {!admin && page === 'settings' && <SettingsPage key={section} section={section} openFiles={()=>openLibrary('files')} report={report} />}
       {page === 'files' && (ManagedLibraryPage ? <ManagedLibraryPage /> :
-        <FilesPage report={report} images={librarySection==='images'} createOpen={fileCreateOpen} setCreateOpen={setFileCreateOpen} />)}
+        <FilesPage report={report} createOpen={fileCreateOpen} setCreateOpen={setFileCreateOpen} />)}
       {page==='schedule' && <SchedulePage item={schedule.items.find(item=>item.id===scheduleID)} draft={taskDraft} edit={setTaskDraft} close={()=>setTaskDraft(undefined)} pick={setScheduleID} refresh={schedule.refresh} report={report} />}
       {page === 'archive' && <section className="page-content"><h1>已归档的聊天</h1>
         {conversations.filter(item => item.archived).map(item => <div className="setting-row" key={item.id}>
@@ -1846,7 +1847,7 @@ function SettingsPage({ report, section, openFiles }: {
   useEffect(() => {if(section==='devices')void refreshDevices().catch(report)}, [section])
   return <section className="page-content settings-content">
     <h1>{settingsSections.find(item=>item[0]===section)?.[1]}</h1>
-    {section==='personalization' && <GlobalInstructions />}
+    {section==='personalization' && <><GlobalInstructions /><ImportantMemory /></>}
     {section==='appearance' && <Appearance />}
     {section==='storage' && <Storage openFiles={openFiles} report={report} />}
     {section==='general' && <ComposerSettings report={report} />}
@@ -1886,7 +1887,7 @@ function SettingsPage({ report, section, openFiles }: {
   </section>
 }
 
-function FilesPage({ report,images,createOpen,setCreateOpen }: {report:ErrorHandler;images:boolean;createOpen:boolean;setCreateOpen:(open:boolean)=>void}) {
+function FilesPage({ report,createOpen,setCreateOpen }: {report:ErrorHandler;createOpen:boolean;setCreateOpen:(open:boolean)=>void}) {
   const [directory,setDirectory]=useState('/')
   const [files,setFiles]=useState<ClaraFile[]>([])
   const [fileMenu,setFileMenu]=useState('')
@@ -1910,10 +1911,9 @@ function FilesPage({ report,images,createOpen,setCreateOpen }: {report:ErrorHand
     if(!result.ok)throw new Error(await result.text())
     await refresh()
   }
-  const shown=files.filter(file=>!images||file.directory||/\.(?:png|jpe?g|gif|webp|svg|avif|bmp|heic)$/i.test(file.path))
   return <section className="library-page">
     <header className="library-heading">
-      <h1>{images?'图像':'全部'}</h1>
+      <h1>文件</h1>
       <div className="library-actions">
         <label className="library-search"><Search /><input aria-label="搜索资料空间" placeholder="搜索" value={term} onChange={event=>setTerm(event.target.value)} /></label>
         <div className="menu-anchor"><button className="primary inline" aria-expanded={createOpen} onClick={()=>setCreateOpen(!createOpen)}>创建 <ChevronDown /></button>
@@ -1931,12 +1931,12 @@ function FilesPage({ report,images,createOpen,setCreateOpen }: {report:ErrorHand
       <IconButton label="列表视图" aria-pressed={!grid} onClick={()=>setGrid(false)}><List /></IconButton>
     </div>
     <input hidden type="file" ref={uploader} onChange={event=>{const file=event.target.files?.[0];event.target.value='';if(file)void upload(file).catch(report)}} />
-    {!shown.length && <div className="library-empty"><BookOpen /><h2>{term?'没有匹配的文件':'把文件放进资料空间'}</h2>
+    {!files.length && <div className="library-empty"><BookOpen /><h2>{term?'没有匹配的文件':'把文件放进资料空间'}</h2>
       <p className="subtle">{term?'试试其他关键词。':'上传文档和图像，聊天时也可以直接添加。'}</p>
       {!term && <button className="chip" onClick={()=>uploader.current?.click()}>上传文件</button>}</div>}
-    {!!shown.length && <div className={'library-items '+(grid?'grid-view':'list-view')}>
+    {!!files.length && <div className={'library-items '+(grid?'grid-view':'list-view')}>
       {!grid && <div className="library-columns"><span>名称</span><span>大小</span><span>上次活动时间</span><span /></div>}
-      {shown.map(file=><div className="library-entry" key={file.path}>
+      {files.map(file=><div className="library-entry" key={file.path}>
         <button className="library-open" onClick={()=>{if(file.directory){setDirectory(file.path);setTerm('')}else void download(file.path).catch(report)}}>
           <span className="library-file-icon">{file.directory?<Folder />:<File />}</span><span>{file.path.split('/').at(-1)}{term&&<small>{file.path}</small>}</span>
         </button>

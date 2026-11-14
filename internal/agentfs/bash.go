@@ -95,6 +95,7 @@ func (f BashFS) OpenFile(name string, flags int, mode os.FileMode) (bashfs.File,
 		readable: flags&os.O_WRONLY == 0, append: flags&os.O_APPEND != 0, created: missing}
 	switch {
 	case missing:
+		err = nil
 		file.dirty = true
 		file.stat = info{blob.Entry{Path: name, Mode: mode, Modified: time.Now()}}
 	case stat.IsDir():
@@ -104,12 +105,13 @@ func (f BashFS) OpenFile(name string, flags int, mode os.FileMode) (bashfs.File,
 	case flags&os.O_TRUNC != 0 && writable:
 		file.dirty = true
 		file.mode = stat.Mode()
+		file.revision, err = f.Namespace.revision(f.Context, name)
 	default:
 		file.mode = stat.Mode()
-		file.data, err = f.ReadFile(name)
-		if err != nil {
-			return nil, err
-		}
+		file.data, file.revision, err = f.Namespace.readVersion(f.Context, name)
+	}
+	if err != nil {
+		return nil, err
 	}
 	return file, nil
 }
@@ -117,6 +119,7 @@ func (f BashFS) OpenFile(name string, flags int, mode os.FileMode) (bashfs.File,
 type handle struct {
 	fs                                                 BashFS
 	name                                               string
+	revision                                           string
 	stat                                               fs.FileInfo
 	mode                                               fs.FileMode
 	data                                               []byte
@@ -227,7 +230,7 @@ func (h *handle) Close() error {
 	}
 	h.closed = true
 	if h.dirty {
-		return h.fs.Namespace.Write(h.fs.Context, h.name, h.data, h.mode, false, !h.created)
+		return h.fs.Namespace.write(h.fs.Context, h.name, h.data, h.mode, false, !h.created, h.revision)
 	}
 	return nil
 }

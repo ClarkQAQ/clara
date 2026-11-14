@@ -107,7 +107,7 @@ func TestQueueOperationsUpgradeFromV13(t *testing.T) {
 			defer store.Close()
 			database := store.For(Conversations)
 			var version int
-			if err := database.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil || version != 18 {
+			if err := database.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil || version != 19 {
 				t.Fatalf("schema version = %d, err = %v", version, err)
 			}
 			state, err := database.Q.AgentQueueState(ctx, "chat")

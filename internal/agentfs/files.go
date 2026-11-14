@@ -30,6 +30,7 @@ type Files struct {
 	LocalRoot     string
 	Cwd           string
 	RemoteAllowed bool
+	WorkspaceOptions
 }
 
 var _ corefs.FS = Files{}
@@ -41,7 +42,7 @@ func (f Files) Tools() *fileTools {
 }
 
 func (f Files) namespace() Namespace {
-	return Namespace{Store: f.Store, Account: f.Account, Root: f.LocalRoot}
+	return Namespace{Store: f.Store, Account: f.Account, Root: f.LocalRoot, WorkspaceOptions: f.WorkspaceOptions}
 }
 
 func (f Files) ResolvePath(value string) (corefs.Path, error) {
@@ -123,9 +124,14 @@ func (f Files) instructionRules(ctx context.Context, name corefs.Path) (string, 
 	if target.Scheme == "sftp" {
 		return corefs.InstructionsFrom(ctx, f, remotePath(target.Alias, "/"), name)
 	}
+	if target.Path == "/" || target.Path == InstructionsPath || target.Path == MemoryPath || target.Path == ProjectInstructionsPath || pathIn(target.Path, IndexRoot) {
+		return "", nil
+	}
 	root := MountRoot
 	if pathIn(target.Path, SpaceRoot) {
 		root = SpaceRoot
+	} else if pathIn(target.Path, ProjectInstructionsRoot) {
+		root = ProjectInstructionsRoot
 	} else {
 		for _, mount := range accountMounts {
 			if mount.file == "" && pathIn(target.Path, mount.path) {
@@ -134,10 +140,15 @@ func (f Files) instructionRules(ctx context.Context, name corefs.Path) (string, 
 			}
 		}
 	}
-	if target.Path == "/" || target.Path == InstructionsPath {
-		return "", nil
+	rules, err := corefs.InstructionsFrom(ctx, f, f.accountPath(root), name)
+	if err != nil || f.ProjectID == "" || root != SpaceRoot {
+		return rules, err
 	}
-	return corefs.InstructionsFrom(ctx, f, f.accountPath(root), name)
+	projectRules, err := f.namespace().Read(ctx, ProjectInstructionsPath)
+	if err != nil || len(projectRules) == 0 {
+		return rules, err
+	}
+	return strings.TrimSpace(ProjectInstructionsPath + "\n" + string(projectRules) + "\n\n" + rules), nil
 }
 
 func (f Files) workspaceRoot(name corefs.Path) (corefs.Path, error) {
@@ -167,6 +178,8 @@ func access[T any](ctx context.Context, f Files, value corefs.Path,
 			err = errs.Wrap(errs.CodeNotFound, "path not found", err)
 		case errors.Is(err, fs.ErrExist):
 			err = errs.Wrap(errs.CodeConflict, "path already exists", err)
+		case errors.Is(err, blob.ErrVersionConflict):
+			err = errs.Wrap(errs.CodeConflict, "file changed after it was read", err)
 		case errors.Is(err, fs.ErrPermission):
 			err = errs.Wrap(errs.CodeForbidden, "permission denied", err)
 		case errors.Is(err, fs.ErrInvalid):
@@ -228,7 +241,10 @@ func (f Files) ReadFile(ctx context.Context, value corefs.Path, limit int64) ([]
 		limit = f.Store.MaxFileBytes()
 	}
 	return access(ctx, f, value, func(name string) ([]byte, error) {
-		body, err := f.namespace().Read(ctx, name)
+		body, revision, err := f.namespace().readVersion(ctx, name)
+		if revisions, _ := ctx.Value(editRevisionsKey{}).(map[string]string); revisions != nil && err == nil && revision != "" {
+			revisions[name] = revision
+		}
 		if int64(len(body)) > limit {
 			return nil, fmt.Errorf("file exceeds read limit")
 		}
@@ -258,7 +274,11 @@ func (f Files) WriteFile(ctx context.Context, value corefs.Path, body []byte, op
 		if options.Mode == 0 {
 			options.Mode = 0644
 		}
-		err := f.namespace().Write(ctx, name, body, options.Mode, options.CreateDirs, options.Overwrite)
+		var revision string
+		if revisions, _ := ctx.Value(editRevisionsKey{}).(map[string]string); options.Overwrite {
+			revision = revisions[name]
+		}
+		err := f.namespace().write(ctx, name, body, options.Mode, options.CreateDirs, options.Overwrite, revision)
 		if err != nil {
 			return corefs.Entry{}, err
 		}

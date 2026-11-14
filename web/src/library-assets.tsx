@@ -8,7 +8,7 @@ import { TooltipButton } from './tooltip'
 import { Dialog, formatBytes } from './workspace'
 import './library-assets.css'
 
-type Action = {title: string; description: ReactNode; label: string; danger?: boolean; run: () => Promise<void>}
+export type Action = {title: string; description: ReactNode; label: string; danger?: boolean; run: () => Promise<void>}
 
 const nameOf = (path: string) => path.split('/').at(-1) || path
 const displayDate = (value: bigint | number) => value ? new Date(Number(value)).toLocaleString('zh-CN', {dateStyle:'medium', timeStyle:'short'}) : '—'
@@ -18,7 +18,7 @@ const supportedStickerTypes = ['image/png', 'image/jpeg', 'image/gif', 'image/we
 type StickerBatch = {controller: AbortController; directory: string; uploaded: number; replaced: number; skipped: number; failed: number}
 type StickerConflict = {batch: StickerBatch; file: File; path: string; remaining: File[]}
 
-function ConfirmAction({ action, close }: {action: Action; close: () => void}) {
+export function ConfirmAction({ action, close }: {action: Action; close: () => void}) {
   const report = useErrorReporter()
   const [busy, setBusy] = useState(false)
   return <Dialog title={action.title} close={() => {if (!busy) close()}}>
@@ -35,11 +35,11 @@ function ConfirmAction({ action, close }: {action: Action; close: () => void}) {
   </Dialog>
 }
 
-function Empty({ icon: Icon, title, children }: {icon: ComponentType; title: string; children?: ReactNode}) {
+export function Empty({ icon: Icon, title, children }: {icon: ComponentType; title: string; children?: ReactNode}) {
   return <div className="library-empty"><Icon /><h2>{title}</h2>{children && <p className="subtle">{children}</p>}</div>
 }
 
-function Loading({ failed, retry }: {failed: boolean; retry: () => void}) {
+export function Loading({ failed, retry }: {failed: boolean; retry: () => void}) {
   return failed ? <button type="button" className="chip library-load" onClick={retry}>重新加载</button> :
     <p className="subtle library-load" role="status">正在加载…</p>
 }

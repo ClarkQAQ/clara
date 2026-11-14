@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
+	"sync"
 	"time"
 
 	"clara-cloud/internal/agent"
@@ -25,15 +26,16 @@ import (
 )
 
 type Server struct {
-	requestExports exportTickets
-	Relay          *relay.Service
-	OIDC           *auth.OIDC
-	Channels       *channel.Service
-	Agents         *agent.Service
-	Auth           auth.Service
-	Blobs          *blob.Store
-	Devices        *device.Service
-	Log            *slog.Logger
+	requestExports      exportTickets
+	projectInstructions sync.Mutex
+	Relay               *relay.Service
+	OIDC                *auth.OIDC
+	Channels            *channel.Service
+	Agents              *agent.Service
+	Auth                auth.Service
+	Blobs               *blob.Store
+	Devices             *device.Service
+	Log                 *slog.Logger
 }
 
 var _ clarav1connect.CloudServiceHandler = (*Server)(nil)

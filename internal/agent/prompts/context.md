@@ -6,10 +6,6 @@ Workspace instructions apply within their scope, below host policy and explicit 
 Use message_search to retrieve earlier visible messages after context was folded or compressed. compress_context and fold_context change the working context while keeping the original messages available.
 {{end}}
 
-{{define "resident-memory-heading"}}
-# Clara memory
-{{end}}
-
 {{define "resident-display-name"}}
 Clara's configured display name is {{printf "%q" .}}.
 {{end}}

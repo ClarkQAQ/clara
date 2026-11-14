@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"slices"
 	"strings"
-	"unicode/utf8"
 
 	"clara-cloud/internal/agent"
 	"clara-cloud/internal/db/query"
@@ -28,15 +27,6 @@ func applyProjectSettings(project query.SidebarGroup, edit *v1.SidebarGroup) (qu
 	if edit.Color != nil {
 		project.Color = edit.GetColor()
 	}
-	if edit.MemoryMode != nil {
-		if edit.Id != "" && edit.GetMemoryMode() != project.MemoryMode {
-			return project, errPreferencesInvalid
-		}
-		project.MemoryMode = edit.GetMemoryMode()
-	}
-	if edit.Instructions != nil {
-		project.Instructions = strings.TrimSpace(edit.GetInstructions())
-	}
 	if edit.Pinned != nil {
 		project.Pinned = booleanInteger(edit.GetPinned())
 	}
@@ -44,9 +34,7 @@ func applyProjectSettings(project query.SidebarGroup, edit *v1.SidebarGroup) (qu
 		project.WorkspaceAccess = booleanInteger(edit.GetWorkspaceAccess())
 	}
 	if !slices.Contains(projectIcons, project.Icon) ||
-		(project.Color != "" && !colorPattern.MatchString(project.Color)) ||
-		(project.MemoryMode != "default" && project.MemoryMode != "project") ||
-		utf8.RuneCountInString(project.Instructions) > 12000 {
+		(project.Color != "" && !colorPattern.MatchString(project.Color)) {
 		return project, errPreferencesInvalid
 	}
 	return project, nil

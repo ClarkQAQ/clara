@@ -17,10 +17,12 @@ func testProject(t *testing.T, s *Service, project string, workspace int64) quer
 	t.Helper()
 	ctx := t.Context()
 	err := s.DB.Q.InsertSidebarGroup(ctx, query.InsertSidebarGroupParams{
-		ID: project, AccountID: "one", Title: project, Icon: "folder", MemoryMode: "project",
-		Instructions: "project-instruction-fixture", WorkspaceAccess: workspace,
+		ID: project, AccountID: "one", Title: project, Icon: "folder", WorkspaceAccess: workspace,
 	})
 	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Blobs.Scope(blob.ProjectInstructions).Write(ctx, "one", blob.ProjectInstructionsFile(project), []byte("project-instruction-fixture"), 0600, false, true); err != nil {
 		t.Fatal(err)
 	}
 	result, err := readProject(ctx, s.DB.Q, "one", project)
@@ -72,12 +74,12 @@ func TestProjectConversationCreationAndMemory(t *testing.T) {
 		input  MessageSearch
 		want   string
 	}{
-		{inside, MessageSearch{Scope: "all"}, "sibling"},
-		{inside, MessageSearch{Scope: "all", Message: "outside"}, ""},
-		{inside, MessageSearch{Owner: ordinary.ID, Around: 1}, ""},
+		{inside, MessageSearch{Scope: "all", Query: "sibling"}, "sibling"},
+		{inside, MessageSearch{Scope: "all", Message: "outside"}, "outside"},
+		{inside, MessageSearch{Owner: ordinary.ID, Around: 1}, "outside"},
 		{inside, MessageSearch{Owner: branch.ID, After: 1, Channel: "web"}, "sibling"},
-		{ordinary, MessageSearch{Scope: "all"}, "outside"},
-		{ordinary, MessageSearch{Scope: "all", Message: "sibling"}, ""},
+		{ordinary, MessageSearch{Scope: "all", Query: "outside"}, "outside"},
+		{ordinary, MessageSearch{Scope: "all", Message: "sibling"}, "sibling"},
 	} {
 		page, err := s.Recall(ctx, "one", test.origin.ID, test.input)
 		if err != nil {
@@ -88,8 +90,8 @@ func TestProjectConversationCreationAndMemory(t *testing.T) {
 			t.Fatalf("recall %+v: %+v, want %q", test.input, page, test.want)
 		}
 	}
-	if err := requireSharedMemory(ctx, s.DB.Q, "one", inside.ID); !errors.Is(err, sql.ErrNoRows) {
-		t.Fatalf("resident can manage a project-only conversation: %v", err)
+	if err := requireSharedMemory(ctx, s.DB.Q, "one", inside.ID); err != nil {
+		t.Fatalf("resident cannot manage a project conversation: %v", err)
 	}
 }
 
@@ -204,9 +206,7 @@ func TestProjectBoundaryRebuildsWorkingContext(t *testing.T) {
 	countTest(t, s, 2, "SELECT count(*) FROM turns WHERE conversation_id=? AND checkpoint IS NULL", chat.ID)
 	countTest(t, s, 1, "SELECT count(*) FROM turns WHERE id='unknown-turn' AND state='interrupted' AND acknowledged=0")
 	countTest(t, s, 1, "SELECT count(*) FROM messages WHERE id='visible-input' AND instr(attachments,'secret.txt')>0")
-	if event := callbackTest(t, s, receipt.ID); event.Status != "canceled" || event.Answer != "" {
-		t.Fatalf("cross-project delegation was not canceled: %+v", event)
-	}
+	countTest(t, s, 1, "SELECT count(*) FROM delegations WHERE id=? AND status='pending'", receipt.ID)
 	plan, err := s.DB.Q.AgentPlan(ctx, chat.ID)
 	if err != nil || plan != "{}" {
 		t.Fatalf("old plan was retained: %q, %v", plan, err)

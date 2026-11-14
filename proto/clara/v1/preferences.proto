@@ -68,8 +68,8 @@ message SidebarGroup {
   bool collapsed = 3;
   optional string icon = 4;
   optional string color = 5;
-  optional string memory_mode = 6;
-  optional string instructions = 7;
+  optional string memory_mode = 6 [deprecated = true];
+  optional string instructions = 7 [deprecated = true];
   optional bool pinned = 8;
   optional bool workspace_access = 9;
 }

@@ -11,7 +11,7 @@ import (
 	"clara-code/pkg/tool/fs/hashline"
 )
 
-func (f *fileTools) Edit() tool.Tool { return f.scopeEdit(f.Files.Edit()) }
+func (f *fileTools) Edit() tool.Tool { return f.describePaths(f.scopeEdit(f.Files.Edit())) }
 
 func (f *fileTools) scopeEdit(item tool.Tool) tool.Tool {
 	return workspaceEdit{Tool: item, storage: f.storage}
@@ -21,6 +21,8 @@ type workspaceEdit struct {
 	tool.Tool
 	storage Files
 }
+
+type editRevisionsKey struct{}
 
 func (e workspaceEdit) Run(ctx context.Context, call model.ToolCall) (tool.Result, error) {
 	var input struct {
@@ -35,7 +37,7 @@ func (e workspaceEdit) Run(ctx context.Context, call model.ToolCall) (tool.Resul
 			}
 		}
 	}
-	return e.Tool.Run(ctx, call)
+	return e.Tool.Run(context.WithValue(ctx, editRevisionsKey{}, make(map[string]string)), call)
 }
 
 // A combined edit and move creates a new file before removing the source.
