@@ -217,6 +217,15 @@ const (
 	CloudServiceCopyFileProcedure = "/clara.v1.CloudService/CopyFile"
 	// CloudServiceDeleteFileProcedure is the fully-qualified name of the CloudService's DeleteFile RPC.
 	CloudServiceDeleteFileProcedure = "/clara.v1.CloudService/DeleteFile"
+	// CloudServiceListTrashProcedure is the fully-qualified name of the CloudService's ListTrash RPC.
+	CloudServiceListTrashProcedure = "/clara.v1.CloudService/ListTrash"
+	// CloudServiceRestoreTrashProcedure is the fully-qualified name of the CloudService's RestoreTrash
+	// RPC.
+	CloudServiceRestoreTrashProcedure = "/clara.v1.CloudService/RestoreTrash"
+	// CloudServicePurgeTrashProcedure is the fully-qualified name of the CloudService's PurgeTrash RPC.
+	CloudServicePurgeTrashProcedure = "/clara.v1.CloudService/PurgeTrash"
+	// CloudServiceClearTrashProcedure is the fully-qualified name of the CloudService's ClearTrash RPC.
+	CloudServiceClearTrashProcedure = "/clara.v1.CloudService/ClearTrash"
 	// CloudServiceProbeDeviceProcedure is the fully-qualified name of the CloudService's ProbeDevice
 	// RPC.
 	CloudServiceProbeDeviceProcedure = "/clara.v1.CloudService/ProbeDevice"
@@ -402,6 +411,10 @@ type CloudServiceClient interface {
 	MoveFile(context.Context, *connect.Request[v1.MoveFileRequest]) (*connect.Response[v1.MoveFileResponse], error)
 	CopyFile(context.Context, *connect.Request[v1.CopyFileRequest]) (*connect.Response[v1.CopyFileResponse], error)
 	DeleteFile(context.Context, *connect.Request[v1.DeleteFileRequest]) (*connect.Response[v1.DeleteFileResponse], error)
+	ListTrash(context.Context, *connect.Request[v1.ListTrashRequest]) (*connect.Response[v1.ListTrashResponse], error)
+	RestoreTrash(context.Context, *connect.Request[v1.RestoreTrashRequest]) (*connect.Response[v1.RestoreTrashResponse], error)
+	PurgeTrash(context.Context, *connect.Request[v1.PurgeTrashRequest]) (*connect.Response[v1.PurgeTrashResponse], error)
+	ClearTrash(context.Context, *connect.Request[v1.ClearTrashRequest]) (*connect.Response[v1.ClearTrashResponse], error)
 	ProbeDevice(context.Context, *connect.Request[v1.ProbeDeviceRequest]) (*connect.Response[v1.ProbeDeviceResponse], error)
 	ListFiles(context.Context, *connect.Request[v1.ListFilesRequest]) (*connect.Response[v1.ListFilesResponse], error)
 	ListSkills(context.Context, *connect.Request[v1.ListSkillsRequest]) (*connect.ServerStreamForClient[v1.ListSkillsResponse], error)
@@ -857,6 +870,30 @@ func NewCloudServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(cloudServiceMethods.ByName("DeleteFile")),
 			connect.WithClientOptions(opts...),
 		),
+		listTrash: connect.NewClient[v1.ListTrashRequest, v1.ListTrashResponse](
+			httpClient,
+			baseURL+CloudServiceListTrashProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("ListTrash")),
+			connect.WithClientOptions(opts...),
+		),
+		restoreTrash: connect.NewClient[v1.RestoreTrashRequest, v1.RestoreTrashResponse](
+			httpClient,
+			baseURL+CloudServiceRestoreTrashProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("RestoreTrash")),
+			connect.WithClientOptions(opts...),
+		),
+		purgeTrash: connect.NewClient[v1.PurgeTrashRequest, v1.PurgeTrashResponse](
+			httpClient,
+			baseURL+CloudServicePurgeTrashProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("PurgeTrash")),
+			connect.WithClientOptions(opts...),
+		),
+		clearTrash: connect.NewClient[v1.ClearTrashRequest, v1.ClearTrashResponse](
+			httpClient,
+			baseURL+CloudServiceClearTrashProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("ClearTrash")),
+			connect.WithClientOptions(opts...),
+		),
 		probeDevice: connect.NewClient[v1.ProbeDeviceRequest, v1.ProbeDeviceResponse](
 			httpClient,
 			baseURL+CloudServiceProbeDeviceProcedure,
@@ -1169,6 +1206,10 @@ type cloudServiceClient struct {
 	moveFile                     *connect.Client[v1.MoveFileRequest, v1.MoveFileResponse]
 	copyFile                     *connect.Client[v1.CopyFileRequest, v1.CopyFileResponse]
 	deleteFile                   *connect.Client[v1.DeleteFileRequest, v1.DeleteFileResponse]
+	listTrash                    *connect.Client[v1.ListTrashRequest, v1.ListTrashResponse]
+	restoreTrash                 *connect.Client[v1.RestoreTrashRequest, v1.RestoreTrashResponse]
+	purgeTrash                   *connect.Client[v1.PurgeTrashRequest, v1.PurgeTrashResponse]
+	clearTrash                   *connect.Client[v1.ClearTrashRequest, v1.ClearTrashResponse]
 	probeDevice                  *connect.Client[v1.ProbeDeviceRequest, v1.ProbeDeviceResponse]
 	listFiles                    *connect.Client[v1.ListFilesRequest, v1.ListFilesResponse]
 	listSkills                   *connect.Client[v1.ListSkillsRequest, v1.ListSkillsResponse]
@@ -1546,6 +1587,26 @@ func (c *cloudServiceClient) DeleteFile(ctx context.Context, req *connect.Reques
 	return c.deleteFile.CallUnary(ctx, req)
 }
 
+// ListTrash calls clara.v1.CloudService.ListTrash.
+func (c *cloudServiceClient) ListTrash(ctx context.Context, req *connect.Request[v1.ListTrashRequest]) (*connect.Response[v1.ListTrashResponse], error) {
+	return c.listTrash.CallUnary(ctx, req)
+}
+
+// RestoreTrash calls clara.v1.CloudService.RestoreTrash.
+func (c *cloudServiceClient) RestoreTrash(ctx context.Context, req *connect.Request[v1.RestoreTrashRequest]) (*connect.Response[v1.RestoreTrashResponse], error) {
+	return c.restoreTrash.CallUnary(ctx, req)
+}
+
+// PurgeTrash calls clara.v1.CloudService.PurgeTrash.
+func (c *cloudServiceClient) PurgeTrash(ctx context.Context, req *connect.Request[v1.PurgeTrashRequest]) (*connect.Response[v1.PurgeTrashResponse], error) {
+	return c.purgeTrash.CallUnary(ctx, req)
+}
+
+// ClearTrash calls clara.v1.CloudService.ClearTrash.
+func (c *cloudServiceClient) ClearTrash(ctx context.Context, req *connect.Request[v1.ClearTrashRequest]) (*connect.Response[v1.ClearTrashResponse], error) {
+	return c.clearTrash.CallUnary(ctx, req)
+}
+
 // ProbeDevice calls clara.v1.CloudService.ProbeDevice.
 func (c *cloudServiceClient) ProbeDevice(ctx context.Context, req *connect.Request[v1.ProbeDeviceRequest]) (*connect.Response[v1.ProbeDeviceResponse], error) {
 	return c.probeDevice.CallUnary(ctx, req)
@@ -1815,6 +1876,10 @@ type CloudServiceHandler interface {
 	MoveFile(context.Context, *connect.Request[v1.MoveFileRequest]) (*connect.Response[v1.MoveFileResponse], error)
 	CopyFile(context.Context, *connect.Request[v1.CopyFileRequest]) (*connect.Response[v1.CopyFileResponse], error)
 	DeleteFile(context.Context, *connect.Request[v1.DeleteFileRequest]) (*connect.Response[v1.DeleteFileResponse], error)
+	ListTrash(context.Context, *connect.Request[v1.ListTrashRequest]) (*connect.Response[v1.ListTrashResponse], error)
+	RestoreTrash(context.Context, *connect.Request[v1.RestoreTrashRequest]) (*connect.Response[v1.RestoreTrashResponse], error)
+	PurgeTrash(context.Context, *connect.Request[v1.PurgeTrashRequest]) (*connect.Response[v1.PurgeTrashResponse], error)
+	ClearTrash(context.Context, *connect.Request[v1.ClearTrashRequest]) (*connect.Response[v1.ClearTrashResponse], error)
 	ProbeDevice(context.Context, *connect.Request[v1.ProbeDeviceRequest]) (*connect.Response[v1.ProbeDeviceResponse], error)
 	ListFiles(context.Context, *connect.Request[v1.ListFilesRequest]) (*connect.Response[v1.ListFilesResponse], error)
 	ListSkills(context.Context, *connect.Request[v1.ListSkillsRequest], *connect.ServerStream[v1.ListSkillsResponse]) error
@@ -2266,6 +2331,30 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(cloudServiceMethods.ByName("DeleteFile")),
 		connect.WithHandlerOptions(opts...),
 	)
+	cloudServiceListTrashHandler := connect.NewUnaryHandler(
+		CloudServiceListTrashProcedure,
+		svc.ListTrash,
+		connect.WithSchema(cloudServiceMethods.ByName("ListTrash")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceRestoreTrashHandler := connect.NewUnaryHandler(
+		CloudServiceRestoreTrashProcedure,
+		svc.RestoreTrash,
+		connect.WithSchema(cloudServiceMethods.ByName("RestoreTrash")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServicePurgeTrashHandler := connect.NewUnaryHandler(
+		CloudServicePurgeTrashProcedure,
+		svc.PurgeTrash,
+		connect.WithSchema(cloudServiceMethods.ByName("PurgeTrash")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceClearTrashHandler := connect.NewUnaryHandler(
+		CloudServiceClearTrashProcedure,
+		svc.ClearTrash,
+		connect.WithSchema(cloudServiceMethods.ByName("ClearTrash")),
+		connect.WithHandlerOptions(opts...),
+	)
 	cloudServiceProbeDeviceHandler := connect.NewUnaryHandler(
 		CloudServiceProbeDeviceProcedure,
 		svc.ProbeDevice,
@@ -2642,6 +2731,14 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 			cloudServiceCopyFileHandler.ServeHTTP(w, r)
 		case CloudServiceDeleteFileProcedure:
 			cloudServiceDeleteFileHandler.ServeHTTP(w, r)
+		case CloudServiceListTrashProcedure:
+			cloudServiceListTrashHandler.ServeHTTP(w, r)
+		case CloudServiceRestoreTrashProcedure:
+			cloudServiceRestoreTrashHandler.ServeHTTP(w, r)
+		case CloudServicePurgeTrashProcedure:
+			cloudServicePurgeTrashHandler.ServeHTTP(w, r)
+		case CloudServiceClearTrashProcedure:
+			cloudServiceClearTrashHandler.ServeHTTP(w, r)
 		case CloudServiceProbeDeviceProcedure:
 			cloudServiceProbeDeviceHandler.ServeHTTP(w, r)
 		case CloudServiceListFilesProcedure:
@@ -2997,6 +3094,22 @@ func (UnimplementedCloudServiceHandler) CopyFile(context.Context, *connect.Reque
 
 func (UnimplementedCloudServiceHandler) DeleteFile(context.Context, *connect.Request[v1.DeleteFileRequest]) (*connect.Response[v1.DeleteFileResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.DeleteFile is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) ListTrash(context.Context, *connect.Request[v1.ListTrashRequest]) (*connect.Response[v1.ListTrashResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.ListTrash is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) RestoreTrash(context.Context, *connect.Request[v1.RestoreTrashRequest]) (*connect.Response[v1.RestoreTrashResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.RestoreTrash is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) PurgeTrash(context.Context, *connect.Request[v1.PurgeTrashRequest]) (*connect.Response[v1.PurgeTrashResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.PurgeTrash is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) ClearTrash(context.Context, *connect.Request[v1.ClearTrashRequest]) (*connect.Response[v1.ClearTrashResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.ClearTrash is not implemented"))
 }
 
 func (UnimplementedCloudServiceHandler) ProbeDevice(context.Context, *connect.Request[v1.ProbeDeviceRequest]) (*connect.Response[v1.ProbeDeviceResponse], error) {

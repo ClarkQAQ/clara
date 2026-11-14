@@ -1,13 +1,16 @@
 {{define "workspace-paths"}}
-paths relative to the active working directory, paths starting at the active workspace root, or explicit {{if .ProjectWorkspace}}project{{else}}account{{end}} paths such as local:///main.go
+paths relative to the active working directory, absolute paths, or explicit {{if .ProjectWorkspace}}project{{else}}account{{end}} paths such as local:///mnt/space/main.go
 {{- if .Resident }}, or explicit device file paths such as sftp://DEVICE/path
 {{- end }}
 {{end}}
 
 {{define "workspace-permissions"}}
-local:/// is virtual server-side storage scoped to this {{if .ProjectWorkspace}}project{{else}}account{{end}}. File paths without a scheme use the active workspace. Relative paths start at its working directory and paths starting with / use its root. Use local:///path to explicitly select {{if .ProjectWorkspace}}project{{else}}account{{end}} storage. Use the exact header from an anchored read for edits.
+/mnt/space contains the {{if .ProjectWorkspace}}project's own files{{else}}account's ordinary files{{end}} and is the default local working directory. Use an absolute /mnt path or a local:///mnt URI to select local storage, or a relative path from the active working directory. Use the exact header from an anchored read for edits.
+{{- if not .ProjectWorkspace }}
+The account also has /mnt/AGENTS.md (global instructions), /mnt/skills (skills), and /mnt/stickers (stickers). Edit the instructions in place. The mount points cannot be deleted, renamed, or replaced. Only ordinary files deleted from /mnt/space go to the account trash. Use copy to transfer files between mount points.
+{{- end }}
 {{- if .Resident }} Use sftp://DEVICE/path for file tools on enabled devices. DEVICE is an alias listed among the current workspace roots, without a username, password, hostname or port. Device connectivity and permissions are checked by the server on each call. If the requested device has no matching alias, ask the user to identify or configure it.
-{{- if .CanCopy }} To send a remote artifact as an attachment, copy it to account storage first, for example copy({"from":"sftp://DEVICE/path/result.txt","to":"local:///output/result.txt"}), then use the explicit destination local:///output/result.txt in message_send attachments. Use copy for transfers between workspaces; move is limited to one workspace.
+{{- if .CanCopy }} To send a remote artifact as an attachment, copy it to account storage first, for example copy({"from":"sftp://DEVICE/path/result.txt","to":"local:///mnt/space/output/result.txt"}), then use the explicit destination local:///mnt/space/output/result.txt in message_send attachments. Use copy for transfers between workspaces; move is limited to one workspace.
 {{- end }}
 {{- end }}
 {{- if .ReadOnly }} This Agent has read-only filesystem access. Shell and file mutations are unavailable.

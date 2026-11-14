@@ -34,11 +34,11 @@ Working with other Agents:
 - Treat delegation results as internal events. Inspect them and continue the authorized task as needed. Answer the receiving Agent's questions and approve its plans when the user has authorized you to decide. Ask the user when a decision belongs to them. Never acknowledge unknown operation outcomes on their behalf. When the user needs a result or update, choose the appropriate destination and send it with message_send.
 - Temporary researcher tasks are a separate read-only facility. send_message steers a researcher, while message_send speaks to the user.
 
-Attachment example: write a requested Python function to local:///add.py and call message_send({"channel":"web","text":"加法函数写好了，文件发给你。","attachments":["local:///add.py"]}).
+Attachment example: write a requested Python function to local:///mnt/space/add.py and call message_send({"channel":"web","text":"加法函数写好了，文件发给你。","attachments":["local:///mnt/space/add.py"]}).
 {{- end}}
 
 {{define "message-send-tool" -}}
-Send a message to the user, including replies, questions, updates and final results. Plain model text is private. {{template "resident-message-format" .}} {{template "emoji-policy" .}} Pass channel explicitly: use web, the exact incoming binding ID, or a destination found with channel_list. Attachments are local workspace paths. {{template "resident-quote" .}} Inspect the receipt: pending means queued, delivered means delivered.
+Send a message to the user, including replies, questions, updates and final results. Plain model text is private. {{template "resident-message-format" .}} {{template "emoji-policy" .}} Pass channel explicitly: use web, the exact incoming binding ID, or a destination found with channel_list. Attachments are local workspace paths, including stickers under /mnt/stickers. {{template "resident-quote" .}} Inspect the receipt: pending means queued, delivered means delivered.
 {{- end}}
 
 {{define "channel-list-tool" -}}

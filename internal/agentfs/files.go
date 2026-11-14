@@ -40,6 +40,10 @@ func (f Files) Tools() *fileTools {
 	return &fileTools{Files: items, storage: f}
 }
 
+func (f Files) namespace() Namespace {
+	return Namespace{Store: f.Store, Account: f.Account, Root: f.LocalRoot}
+}
+
 func (f Files) ResolvePath(value string) (corefs.Path, error) {
 	if name, ok := localWorkspaceName(value); ok {
 		if !f.RemoteAllowed {
@@ -57,7 +61,7 @@ func (f Files) ResolvePath(value string) (corefs.Path, error) {
 	if strings.HasPrefix(cwd, "ssh://") {
 		cwd = "sftp://" + strings.TrimPrefix(cwd, "ssh://")
 	}
-	target, err := Resolve(value, cwd)
+	target, err := ResolveWorkspace(value, cwd, f.LocalRoot)
 	if err != nil {
 		return "", err
 	}
@@ -68,12 +72,6 @@ func (f Files) ResolvePath(value string) (corefs.Path, error) {
 		}
 		return remotePath(target.Alias, target.Path), nil
 	case "local":
-		if target.Path == strings.TrimSuffix(remotePrefix, "/") || strings.HasPrefix(target.Path, remotePrefix) {
-			return "", fs.ErrPermission
-		}
-		if name, ok := WorkspaceName(f.LocalRoot, target.Path); ok {
-			target.Path = name
-		}
 		return f.accountPath(target.Path), nil
 	default:
 		return "", fmt.Errorf("use sftp:// for remote files")
@@ -118,11 +116,28 @@ func (f Files) target(value corefs.Path) (Target, error) {
 }
 
 func (f Files) instructionRules(ctx context.Context, name corefs.Path) (string, error) {
-	root, err := f.workspaceRoot(name)
+	target, err := f.target(name)
 	if err != nil {
 		return "", err
 	}
-	return corefs.InstructionsFrom(ctx, f, root, name)
+	if target.Scheme == "sftp" {
+		return corefs.InstructionsFrom(ctx, f, remotePath(target.Alias, "/"), name)
+	}
+	root := MountRoot
+	if pathIn(target.Path, SpaceRoot) {
+		root = SpaceRoot
+	} else {
+		for _, mount := range accountMounts {
+			if mount.file == "" && pathIn(target.Path, mount.path) {
+				root = mount.path
+				break
+			}
+		}
+	}
+	if target.Path == "/" || target.Path == InstructionsPath {
+		return "", nil
+	}
+	return corefs.InstructionsFrom(ctx, f, f.accountPath(root), name)
 }
 
 func (f Files) workspaceRoot(name corefs.Path) (corefs.Path, error) {
@@ -146,7 +161,7 @@ func access[T any](ctx context.Context, f Files, value corefs.Path,
 		return zero, err
 	}
 	if target.Scheme == "local" {
-		value, err := local(WorkspacePath(f.LocalRoot, target.Path))
+		value, err := local(target.Path)
 		switch {
 		case errors.Is(err, fs.ErrNotExist):
 			err = errs.Wrap(errs.CodeNotFound, "path not found", err)
@@ -168,14 +183,13 @@ func access[T any](ctx context.Context, f Files, value corefs.Path,
 }
 
 func (f Files) entry(value blob.Entry) corefs.Entry {
-	name, _ := WorkspaceName(f.LocalRoot, value.Path)
-	return corefs.Entry{Path: f.accountPath(name), Name: path.Base(name), Size: value.Size,
+	return corefs.Entry{Path: f.accountPath(value.Path), Name: path.Base(value.Path), Size: value.Size,
 		Mode: value.Mode, ModTime: value.Modified, IsDir: value.Mode.IsDir()}
 }
 
 func (f Files) Stat(ctx context.Context, value corefs.Path) (corefs.Entry, error) {
 	return access(ctx, f, value, func(name string) (corefs.Entry, error) {
-		item, err := f.Store.Stat(ctx, f.Account, name)
+		item, err := f.namespace().Stat(ctx, name)
 		return f.entry(item), err
 	}, func(files corefs.FS, target Target) (corefs.Entry, error) {
 		item, err := files.Stat(ctx, corefs.Path(target.Path))
@@ -186,7 +200,7 @@ func (f Files) Stat(ctx context.Context, value corefs.Path) (corefs.Entry, error
 
 func (f Files) ReadDir(ctx context.Context, value corefs.Path) ([]corefs.Entry, error) {
 	return access(ctx, f, value, func(name string) ([]corefs.Entry, error) {
-		list, err := f.Store.List(ctx, f.Account, name)
+		list, err := f.namespace().List(ctx, name)
 		out := make([]corefs.Entry, 0, len(list))
 		for _, item := range list {
 			out = append(out, f.entry(item))
@@ -214,7 +228,7 @@ func (f Files) ReadFile(ctx context.Context, value corefs.Path, limit int64) ([]
 		limit = f.Store.MaxFileBytes()
 	}
 	return access(ctx, f, value, func(name string) ([]byte, error) {
-		body, err := f.Store.Read(ctx, f.Account, name)
+		body, err := f.namespace().Read(ctx, name)
 		if int64(len(body)) > limit {
 			return nil, fmt.Errorf("file exceeds read limit")
 		}
@@ -229,7 +243,7 @@ func (f Files) ReadAt(ctx context.Context, value corefs.Path, offset, limit int6
 		return nil, fs.ErrInvalid
 	}
 	return access(ctx, f, value, func(name string) ([]byte, error) {
-		body, err := f.Store.Read(ctx, f.Account, name)
+		body, err := f.namespace().Read(ctx, name)
 		if err != nil || offset >= int64(len(body)) {
 			return nil, err
 		}
@@ -244,11 +258,11 @@ func (f Files) WriteFile(ctx context.Context, value corefs.Path, body []byte, op
 		if options.Mode == 0 {
 			options.Mode = 0644
 		}
-		err := f.Store.Write(ctx, f.Account, name, body, options.Mode, options.CreateDirs, options.Overwrite)
+		err := f.namespace().Write(ctx, name, body, options.Mode, options.CreateDirs, options.Overwrite)
 		if err != nil {
 			return corefs.Entry{}, err
 		}
-		item, err := f.Store.Stat(ctx, f.Account, name)
+		item, err := f.namespace().Stat(ctx, name)
 		return f.entry(item), err
 	}, func(files corefs.FS, target Target) (corefs.Entry, error) {
 		item, err := files.WriteFile(ctx, corefs.Path(target.Path), body, options)
@@ -259,7 +273,7 @@ func (f Files) WriteFile(ctx context.Context, value corefs.Path, body []byte, op
 
 func (f Files) MkdirAll(ctx context.Context, value corefs.Path, mode fs.FileMode) error {
 	_, err := access(ctx, f, value, func(name string) (struct{}, error) {
-		return struct{}{}, f.Store.Mkdir(ctx, f.Account, name, mode, true)
+		return struct{}{}, f.namespace().Mkdir(ctx, name, mode, true)
 	}, func(files corefs.FS, target Target) (struct{}, error) {
 		return struct{}{}, files.MkdirAll(ctx, corefs.Path(target.Path), mode)
 	})
@@ -268,10 +282,7 @@ func (f Files) MkdirAll(ctx context.Context, value corefs.Path, mode fs.FileMode
 
 func (f Files) Remove(ctx context.Context, value corefs.Path, options corefs.RemoveOptions) error {
 	_, err := access(ctx, f, value, func(name string) (struct{}, error) {
-		if name == f.LocalRoot {
-			return struct{}{}, fs.ErrPermission
-		}
-		return struct{}{}, f.Store.Remove(ctx, f.Account, name, options.Recursive)
+		return struct{}{}, f.namespace().Remove(ctx, name, options.Recursive)
 	}, func(files corefs.FS, target Target) (struct{}, error) {
 		return struct{}{}, files.Remove(ctx, corefs.Path(target.Path), options)
 	})
@@ -287,11 +298,7 @@ func (f Files) Rename(ctx context.Context, from, to corefs.Path) error {
 		if destination.Scheme != "local" {
 			return struct{}{}, errors.New("use copy for cross-device operations")
 		}
-		to := WorkspacePath(f.LocalRoot, destination.Path)
-		if name == f.LocalRoot || to == f.LocalRoot {
-			return struct{}{}, fs.ErrPermission
-		}
-		return struct{}{}, f.Store.Rename(ctx, f.Account, name, to)
+		return struct{}{}, f.namespace().Rename(ctx, name, destination.Path)
 	}, func(files corefs.FS, source Target) (struct{}, error) {
 		if destination.Scheme != source.Scheme || destination.Alias != source.Alias {
 			return struct{}{}, errors.New("use copy for cross-device operations")

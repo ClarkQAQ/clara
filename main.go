@@ -174,6 +174,9 @@ func serve(ctx context.Context, cfg config.Env) error {
 		ticker := time.NewTicker(time.Hour)
 		defer ticker.Stop()
 		for {
+			if err := objects.PurgeExpiredTrash(runCtx, time.Now()); err != nil && runCtx.Err() == nil {
+				logger.Warn("trash cleanup failed", "error_type", fmt.Sprintf("%T", err))
+			}
 			if err := objects.CleanUnreferenced(runCtx, time.Now().Add(-cfg.BlobGrace)); err != nil && runCtx.Err() == nil {
 				logger.Warn("blob cleanup failed", "error_type", fmt.Sprintf("%T", err))
 			}

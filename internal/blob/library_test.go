@@ -1,0 +1,328 @@
+package blob
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"io/fs"
+	"testing"
+	"time"
+
+	"clara-cloud/internal/config"
+	"clara-cloud/internal/db"
+	"clara-cloud/internal/testutil"
+)
+
+func testLibrary(t *testing.T, quota int64) (*Store, *db.Store) {
+	t.Helper()
+	ctx := t.Context()
+	cfg := config.Env{DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20, QuotaStorageBytes: quota, TrashRetention: 2 * time.Hour}
+	database, err := db.Open(ctx, cfg.DataRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = database.Close() })
+	for _, account := range []string{"one", "two"} {
+		if err := testutil.Account(ctx, database, account, account+"@example.test"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	store, err := New(ctx, database, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return store, database
+}
+
+func TestTrashKeepsQuotaUntilExpiryAndRestoresWholeTree(t *testing.T) {
+	store, database := testLibrary(t, 13)
+	ctx := t.Context()
+	if err := store.Write(ctx, "one", "/parent/reports/note", []byte("report"), 0600, true, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Scope(Stickers).Write(ctx, "one", "/cat.png", []byte("1234"), 0600, false, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Remove(ctx, "one", "/parent/reports", false); !errors.Is(err, ErrDirectoryNotEmpty) {
+		t.Fatalf("nonrecursive remove: %v", err)
+	}
+	if err := store.Remove(ctx, "one", "/parent/reports", true); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Remove(ctx, "one", "/parent", false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Stat(ctx, "one", "/parent/reports"); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("deleted tree visible: %v", err)
+	}
+	if err := store.Write(ctx, "one", "/occupied", []byte("1234"), 0600, false, false); !errors.Is(err, ErrQuota) {
+		t.Fatalf("trash or special files did not count toward quota: %v", err)
+	}
+	items, err := store.ListTrash(ctx, "one", "", 1)
+	if err != nil || len(items) != 1 || items[0].Path != "/parent" {
+		t.Fatalf("first page: %+v %v", items, err)
+	}
+	items, err = store.ListTrash(ctx, "one", items[0].ID, 1)
+	if err != nil || len(items) != 1 || !items[0].Directory || items[0].Path != "/parent/reports" || items[0].Size != 6 ||
+		items[0].ExpiresAt.Sub(items[0].DeletedAt) != store.TrashRetention() {
+		t.Fatalf("second page: %+v %v", items, err)
+	}
+	entry := items[0]
+	if err := store.RestoreTrash(ctx, "two", entry.ID); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("restored other account's trash: %v", err)
+	}
+	if err := store.PurgeTrash(ctx, "two", entry.ID); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("purged other account's trash: %v", err)
+	}
+	if err := store.Mkdir(ctx, "one", "/parent/reports", 0755, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.RestoreTrash(ctx, "one", entry.ID); !errors.Is(err, fs.ErrExist) {
+		t.Fatalf("restore did not reject a conflict: %v", err)
+	}
+	if err := store.Remove(ctx, "one", "/parent", true); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Write(ctx, "one", "/parent", []byte("xyz"), 0600, false, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.RestoreTrash(ctx, "one", entry.ID); !errors.Is(err, fs.ErrExist) {
+		t.Fatalf("restore did not report a parent file as a conflict: %v", err)
+	}
+	if err := store.Remove(ctx, "one", "/parent", false); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.RestoreTrash(ctx, "one", entry.ID); err != nil {
+		t.Fatal(err)
+	}
+	body, err := store.Read(ctx, "one", "/parent/reports/note")
+	if err != nil || string(body) != "report" {
+		t.Fatalf("restored contents: %q %v", body, err)
+	}
+	if err := store.Remove(ctx, "one", "/parent", true); err != nil {
+		t.Fatal(err)
+	}
+	files := database.For(db.Files)
+	if _, err := files.ExecContext(ctx, "UPDATE trash_items SET expires_at=? WHERE account_id='one'", time.Now().Add(-time.Minute).UnixMilli()); err != nil {
+		t.Fatal(err)
+	}
+	if used, err := store.Usage(ctx, "one"); err != nil || used != 4 {
+		t.Fatalf("expired trash counted toward quota: %d %v", used, err)
+	}
+	items, err = store.ListTrash(ctx, "one", "", 50)
+	if err != nil || len(items) != 0 {
+		t.Fatalf("expired trash listed: %+v %v", items, err)
+	}
+	if err := store.CleanUnreferenced(ctx, time.Now().Add(time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	var count int
+	if err := files.QueryRowContext(ctx, "SELECT count(*) FROM trash_files WHERE digest IS NOT NULL").Scan(&count); err != nil || count != 2 {
+		t.Fatalf("GC discarded a still-referenced blob: %d %v", count, err)
+	}
+	if err := store.PurgeExpiredTrash(ctx, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.CleanUnreferenced(ctx, time.Now().Add(time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	if err := files.QueryRowContext(ctx, "SELECT count(*) FROM blobs").Scan(&count); err != nil || count != 1 {
+		t.Fatalf("purge did not release expired contents or removed a special file: %d %v", count, err)
+	}
+}
+
+func TestSpecialFilesProtectionAndAtomicTreeReplacement(t *testing.T) {
+	store, _ := testLibrary(t, 10)
+	ctx := t.Context()
+	rules := store.Scope(Instructions)
+	skills := store.Scope(Skills)
+	for _, protected := range []func() error{
+		func() error { return rules.Remove(ctx, "one", InstructionsPath, false) },
+		func() error { return rules.Rename(ctx, "one", InstructionsPath, "/old") },
+		func() error { return rules.Mkdir(ctx, "one", InstructionsPath, 0755, true) },
+		func() error { return skills.Remove(ctx, "one", "/", true) },
+		func() error { return skills.Rename(ctx, "one", "/", "/a") },
+		func() error { return skills.Write(ctx, "one", "/", []byte("replace"), 0600, false, true) },
+	} {
+		if err := protected(); !errors.Is(err, fs.ErrPermission) {
+			t.Fatalf("protected path: %v", err)
+		}
+	}
+	if body, err := rules.Read(ctx, "one", InstructionsPath); err != nil || len(body) != 0 {
+		t.Fatalf("empty global instructions: %q %v", body, err)
+	}
+	if err := rules.Write(ctx, "one", InstructionsPath, []byte("x"), 0600, false, true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Read(ctx, "one", InstructionsPath); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("global instructions leaked into ordinary scope: %v", err)
+	}
+	file := func(name, body string) []TreeFile {
+		return []TreeFile{{Path: name, Body: []byte(body), Mode: 0600}}
+	}
+	first, err := skills.ReplaceTree(ctx, "one", "/first", file("/old/SKILL.md", "123"), "")
+	if err != nil || first == "" {
+		t.Fatalf("initial replacement: %q %v", first, err)
+	}
+	mode := fs.FileMode(0644)
+	if err := skills.SetMetadata(ctx, "one", "/first/old/SKILL.md", &mode, nil); err != nil {
+		t.Fatal(err)
+	}
+	updates := []TreeUpdate{
+		{Root: "/first", Files: file("/SKILL.md", "first"), Expected: first},
+		{Root: "/second", Files: file("/SKILL.md", "second")},
+	}
+	if err := skills.ReplaceTrees(ctx, "one", updates); !errors.Is(err, ErrVersionConflict) {
+		t.Fatalf("stale replacement: %v", err)
+	}
+	versions, err := skills.TreeVersions(ctx, "one", []string{"/first", "/second"})
+	if err != nil || versions["/first"] == first || versions["/second"] != "" {
+		t.Fatalf("partial or unchanged metadata version: %+v %v", versions, err)
+	}
+	updates[0].Expected = versions["/first"]
+	if err := skills.ReplaceTrees(ctx, "one", updates); !errors.Is(err, ErrQuota) {
+		t.Fatalf("quota violation: %v", err)
+	}
+	updates[1].Files = file("/SKILL.md", "two")
+	if err := skills.ReplaceTrees(ctx, "one", updates); err != nil {
+		t.Fatal(err)
+	}
+	trees, err := skills.ReadTrees(ctx, "one", []string{"/first", "/second"})
+	if err != nil || len(trees) != 2 || len(trees["/first"].Files) != 2 ||
+		string(trees["/first"].Files[1].Body) != "first" || string(trees["/second"].Files[1].Body) != "two" {
+		t.Fatalf("replacement snapshot: %+v %v", trees, err)
+	}
+	if _, err := skills.Read(ctx, "one", "/first/old/SKILL.md"); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("overwrite retained an old resource: %v", err)
+	}
+	if err := skills.Remove(ctx, "one", "/first", true); err != nil {
+		t.Fatal(err)
+	}
+	trash, err := store.ListTrash(ctx, "one", "", 50)
+	if err != nil || len(trash) != 0 {
+		t.Fatalf("special deletion entered ordinary trash: %+v %v", trash, err)
+	}
+	if used, err := store.Usage(ctx, "one"); err != nil || used != 4 {
+		t.Fatalf("special deletion did not release quota: %d %v", used, err)
+	}
+}
+
+func TestSnapshotSpecialHonorsTheOuterTransactionAndQuota(t *testing.T) {
+	store, database := testLibrary(t, 8)
+	ctx := t.Context()
+	if err := store.Scope(Stickers).Write(ctx, "one", "/cat.png", []byte("cat"), 0600, false, false); err != nil {
+		t.Fatal(err)
+	}
+	destination := "/.agents/outputs/example/cat.png"
+	snapshot := func(ctx context.Context, tx *sql.Tx, account, to string) error {
+		return store.SnapshotSpecial(ctx, tx, account, Stickers, "/cat.png", to)
+	}
+	aborted := errors.New("abort")
+	conversations := database.For(db.Conversations)
+	if err := conversations.Atomic(ctx, []db.Module{db.Files}, func(tx *sql.Tx) error {
+		if err := snapshot(ctx, tx, "one", destination); err != nil {
+			return err
+		}
+		return aborted
+	}); !errors.Is(err, aborted) {
+		t.Fatalf("snapshot did not run: %v", err)
+	}
+	if _, err := store.Stat(ctx, "one", "/.agents"); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("outer rollback left a partial snapshot: %v", err)
+	}
+	if err := conversations.Atomic(ctx, []db.Module{db.Files}, func(tx *sql.Tx) error {
+		return snapshot(ctx, tx, "one", destination)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := conversations.Atomic(ctx, []db.Module{db.Files}, func(tx *sql.Tx) error {
+		return snapshot(ctx, tx, "one", "/another.png")
+	}); !errors.Is(err, ErrQuota) {
+		t.Fatalf("snapshot not included in quota: %v", err)
+	}
+	body, err := store.Read(ctx, "one", destination)
+	if err != nil || string(body) != "cat" {
+		t.Fatalf("snapshot unreadable: %q %v", body, err)
+	}
+}
+
+func TestRenameReplacingKeepsOriginalsOnFailureAndTrashesTarget(t *testing.T) {
+	store, database := testLibrary(t, 14)
+	ctx := t.Context()
+	write := func(target *ScopedStore, name, body string) {
+		t.Helper()
+		if err := target.Write(ctx, "one", name, []byte(body), 0600, true, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	read := func(target *ScopedStore, name, want string) {
+		t.Helper()
+		got, err := target.Read(ctx, "one", name)
+		if err != nil || string(got) != want {
+			t.Fatalf("read %s: %q %v", name, got, err)
+		}
+	}
+	space := store.Scope(Space)
+	write(space, "/source/new", "new")
+	write(space, "/target/old", "old")
+	if err := space.Rename(ctx, "one", "/source", "/target"); !errors.Is(err, fs.ErrExist) {
+		t.Fatalf("ordinary rename replaced an existing target: %v", err)
+	}
+	if err := space.RenameReplacing(ctx, "one", "/missing", "/target"); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("missing source: %v", err)
+	}
+	if err := space.RenameReplacing(ctx, "one", "/source/new", "/target"); !errors.Is(err, fs.ErrInvalid) {
+		t.Fatalf("different target type: %v", err)
+	}
+	if err := space.RenameReplacing(ctx, "one", "/target/old", "/target"); !errors.Is(err, fs.ErrInvalid) {
+		t.Fatalf("target is ancestor of source: %v", err)
+	}
+	files := database.For(db.Files)
+	if _, err := files.ExecContext(ctx, `CREATE TRIGGER block_rename BEFORE UPDATE OF path ON files
+	WHEN old.path='/source' BEGIN SELECT RAISE(ABORT,'rename blocked'); END`); err != nil {
+		t.Fatal(err)
+	}
+	if err := space.RenameReplacing(ctx, "one", "/source", "/target"); err == nil {
+		t.Fatal("injected rename failure was ignored")
+	}
+	read(space, "/source/new", "new")
+	read(space, "/target/old", "old")
+	items, err := store.ListTrash(ctx, "one", "", 20)
+	if err != nil || len(items) != 0 {
+		t.Fatalf("failed replacement wrote to trash: %+v %v", items, err)
+	}
+	if _, err := files.ExecContext(ctx, "DROP TRIGGER block_rename"); err != nil {
+		t.Fatal(err)
+	}
+	if err := space.RenameReplacing(ctx, "one", "/source", "/target"); err != nil {
+		t.Fatal(err)
+	}
+	read(space, "/target/new", "new")
+	items, err = store.ListTrash(ctx, "one", "", 20)
+	if err != nil || len(items) != 1 || items[0].Path != "/target" || !items[0].Directory || items[0].Size != 3 {
+		t.Fatalf("replaced target missing from trash: %+v %v", items, err)
+	}
+	if err := space.Rename(ctx, "one", "/target", "/source"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.RestoreTrash(ctx, "one", items[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	read(space, "/source/new", "new")
+	read(space, "/target/old", "old")
+
+	skills := store.Scope(Skills)
+	write(skills, "/old/SKILL.md", "old")
+	write(skills, "/new/SKILL.md", "new")
+	if err := skills.RenameReplacing(ctx, "one", "/new", "/old"); err != nil {
+		t.Fatal(err)
+	}
+	read(skills, "/old/SKILL.md", "new")
+	items, err = store.ListTrash(ctx, "one", "", 20)
+	if err != nil || len(items) != 0 {
+		t.Fatalf("special replacement entered ordinary trash: %+v %v", items, err)
+	}
+	if used, err := store.Usage(ctx, "one"); err != nil || used != 9 {
+		t.Fatalf("special replacement did not release quota: %d %v", used, err)
+	}
+}

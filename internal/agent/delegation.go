@@ -7,8 +7,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"strings"
 
+	"clara-cloud/internal/agentfs"
 	"clara-cloud/internal/db/query"
 	"clara-code/pkg/model"
 )
@@ -63,7 +63,15 @@ func (s *Service) dispatchMessage(ctx context.Context, j job, call string, in ma
 	}
 	paths := make([]string, len(in.Attachments))
 	for i, p := range in.Attachments {
-		paths[i] = strings.TrimPrefix(p, "local://")
+		target, err := agentfs.ResolveWorkspace(p, "local:///mnt/space", "")
+		if err != nil || target.Scheme != "local" {
+			return result, ErrInvalid
+		}
+		var ok bool
+		paths[i], ok = agentfs.StoragePath("", target.Path)
+		if !ok {
+			return result, ErrInvalid
+		}
 	}
 	value, err := s.submit(ctx, j.account, in.ID, SubmitInput{Text: text, ReplyTo: reply, RequestID: source.ID(), Mode: mode, Paths: paths, QueueAction: in.QueueAction, QueueVersion: in.QueueVersion}, source)
 	result.MessageID, result.TurnID, result.Status = value.MessageID, value.TurnID, value.Status

@@ -103,8 +103,8 @@ func (s *Service) release(j job, cancel context.CancelFunc) {
 func (r *ResidentRuntime) stream(ctx context.Context, j job, state *checkpoint, language model.LanguageModel) error {
 	tools, cwd, err := r.service.assemble(ctx, j, toolSetup{
 		remote: true,
-		messages: func(func() string) []tool.Tool {
-			return []tool.Tool{r.service.manageTool(j), r.service.listModelsTool(), r.sendTool(j), r.channelsTool(j.account)}
+		messages: func(cwd func() string) []tool.Tool {
+			return []tool.Tool{r.service.manageTool(j), r.service.listModelsTool(), r.sendTool(j, cwd), r.channelsTool(j.account)}
 		},
 	})
 	if err != nil {

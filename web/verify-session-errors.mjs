@@ -8,7 +8,7 @@ const failure = (status, code, message = 'fixture failure') => ({
   body: JSON.stringify({code, message}),
 })
 
-export async function verifySessionErrors(browser, base, viewport, mobile, admin, screenshot) {
+export async function verifySessionErrors(browser, base, viewport, mobile, admin, screenshot, rpc) {
   async function open(tokens = {}) {
     const context = await browser.newContext({viewport, hasTouch: mobile, colorScheme: 'dark'})
     await context.addInitScript(({local, session}) => {
@@ -26,6 +26,55 @@ export async function verifySessionErrors(browser, base, viewport, mobile, admin
   const alerts = page => page.locator('.global-error')
   const login = page => page.getByRole('button', {name: '登录', exact: true})
   const adminPage = page => page.getByRole('heading', {name: '审计记录', exact: true})
+
+  // A completed Clara reply clears the earlier failure notice without deleting its record.
+  {
+    async function request(method, data, token) {
+      const response = await rpc(method, data, token)
+      if (!response.ok) assert.fail(`${method}: ${response.status} ${await response.text()}`)
+      return response.json()
+    }
+    const {token} = await request('Register', {
+      email: `${browser.browserType().name()}-${viewport.width}@run-recovery.test`, password: 'run-recovery-test-password',
+    })
+    const {presentation: {id}} = await request('GetClara', {}, token)
+    const {context, page} = await open({local: token})
+    try {
+      const input = page.getByRole('textbox', {name: '发送消息', exact: true})
+      const send = async text => {
+        await input.fill(text)
+        await page.getByRole('button', {name: '发送消息', exact: true}).click()
+      }
+      const timeline = page.locator('.clara-chat .timeline')
+      const notice = timeline.getByText('运行未完成。请检查模型或服务状态后重试。', {exact: true})
+      await page.goto(`${base}/#chat=${encodeURIComponent(id)}`)
+      await send('FAIL_RUN_TEST')
+      await notice.waitFor()
+
+      const prompt = '失败后成功的回复'
+      const completed = page.waitForResponse(async response => {
+        if (!response.ok() || !response.url().endsWith('/GetClaraTimeline')) return false
+        const {messages, turns} = await response.json()
+        const reply = messages?.find(message => message.role === 'assistant' && message.text === `Clara 演示回复：${prompt}`)
+        return reply && turns?.some(turn => turn.id === reply.turnId && turn.state === 'completed')
+      })
+      await send(prompt)
+      const {turns} = await (await completed).json()
+      assert(turns.some(turn => turn.state === 'failed' && turn.error), '保留失败轮次的服务端记录')
+      const reply = timeline.getByText(`Clara 演示回复：${prompt}`, {exact: true})
+      await reply.waitFor()
+      await notice.waitFor({state: 'detached'})
+
+      await page.reload()
+      await reply.waitFor()
+      assert.equal(await notice.count(), 0, '刷新后不重新显示旧错误')
+      await send('FAIL_RUN_TEST')
+      await notice.waitFor()
+      assert.equal(await notice.count(), 1, '再次失败时只显示当前错误')
+    } finally {
+      await context.close()
+    }
+  }
 
   for (const [name, response] of [
     ['offline', null],

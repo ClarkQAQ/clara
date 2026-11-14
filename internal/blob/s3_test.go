@@ -81,6 +81,9 @@ func TestS3CompatibleRoundTrip(t *testing.T) {
 	if err := store.Remove(ctx, "one", "/file", false); err != nil {
 		t.Fatal(err)
 	}
+	if err := store.ClearTrash(ctx, "one"); err != nil {
+		t.Fatal(err)
+	}
 	if err := store.CleanUnreferenced(ctx, time.Now().Add(time.Second)); err != nil {
 		t.Fatal(err)
 	}

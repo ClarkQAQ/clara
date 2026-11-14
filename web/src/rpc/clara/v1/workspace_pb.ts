@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file clara/v1/workspace.proto.
  */
 export const file_clara_v1_workspace: GenFile = /*@__PURE__*/
-  fileDesc("ChhjbGFyYS92MS93b3Jrc3BhY2UucHJvdG8SCGNsYXJhLnYxIkoKBEZpbGUSDAoEcGF0aBgBIAEoCRIRCglkaXJlY3RvcnkYAiABKAgSDAoEc2l6ZRgDIAEoAxITCgttb2RpZmllZF9hdBgEIAEoAyKHAQoGRGV2aWNlEg0KBWFsaWFzGAEgASgJEg8KB2FkZHJlc3MYAiABKAkSEAoIdXNlcm5hbWUYAyABKAkSEwoLZmluZ2VycHJpbnQYBCABKAkSDwoHZW5hYmxlZBgFIAEoCBISCgpjaGVja2VkX2F0GAYgASgDEhEKCWNvbm5lY3RlZBgHIAEoCCIuChBMaXN0RmlsZXNSZXF1ZXN0EgwKBHBhdGgYASABKAkSDAoEdGVybRgCIAEoCSIyChFMaXN0RmlsZXNSZXNwb25zZRIdCgVmaWxlcxgBIAMoCzIOLmNsYXJhLnYxLkZpbGUiOAoFU2tpbGwSDAoEbmFtZRgBIAEoCRITCgtkZXNjcmlwdGlvbhgCIAEoCRIMCgRwYXRoGAMgASgJIhMKEUxpc3RTa2lsbHNSZXF1ZXN0IjUKEkxpc3RTa2lsbHNSZXNwb25zZRIfCgZza2lsbHMYASADKAsyDy5jbGFyYS52MS5Ta2lsbCIUChJMaXN0RGV2aWNlc1JlcXVlc3QiTAoTTGlzdERldmljZXNSZXNwb25zZRIhCgdkZXZpY2VzGAEgAygLMhAuY2xhcmEudjEuRGV2aWNlEhIKCnB1YmxpY19rZXkYAiABKAkiNAoQUHV0RGV2aWNlUmVxdWVzdBIgCgZkZXZpY2UYASABKAsyEC5jbGFyYS52MS5EZXZpY2UiEwoRUHV0RGV2aWNlUmVzcG9uc2UiEgoQR2V0U3BlZWNoUmVxdWVzdCI1ChFHZXRTcGVlY2hSZXNwb25zZRIOCgZ2b2ljZXMYASADKAkSEAoIc2VsZWN0ZWQYAiABKAkiIQoQU2V0U3BlZWNoUmVxdWVzdBINCgV2b2ljZRgBIAEoCSITChFTZXRTcGVlY2hSZXNwb25zZSInChdTeW50aGVzaXplU3BlZWNoUmVxdWVzdBIMCgR0ZXh0GAEgASgJIigKGFN5bnRoZXNpemVTcGVlY2hSZXNwb25zZRIMCgRwYXRoGAEgASgJIiUKFUNyZWF0ZURvd25sb2FkUmVxdWVzdBIMCgRwYXRoGAEgASgJIjkKFkNyZWF0ZURvd25sb2FkUmVzcG9uc2USCwoDdXJsGAEgASgJEhIKCmV4cGlyZXNfYXQYAiABKAMiJAoUTWFrZURpcmVjdG9yeVJlcXVlc3QSDAoEcGF0aBgBIAEoCSIXChVNYWtlRGlyZWN0b3J5UmVzcG9uc2UiKwoPTW92ZUZpbGVSZXF1ZXN0EgwKBGZyb20YASABKAkSCgoCdG8YAiABKAkiEgoQTW92ZUZpbGVSZXNwb25zZSIrCg9Db3B5RmlsZVJlcXVlc3QSDAoEZnJvbRgBIAEoCRIKCgJ0bxgCIAEoCSISChBDb3B5RmlsZVJlc3BvbnNlIjQKEURlbGV0ZUZpbGVSZXF1ZXN0EgwKBHBhdGgYASABKAkSEQoJcmVjdXJzaXZlGAIgASgIIhQKEkRlbGV0ZUZpbGVSZXNwb25zZSIjChJQcm9iZURldmljZVJlcXVlc3QSDQoFYWxpYXMYASABKAkiKAoTUHJvYmVEZXZpY2VSZXNwb25zZRIRCgljb25uZWN0ZWQYASABKAhCK1opY2xhcmEtY2xvdWQvaW50ZXJuYWwvcnBjL2NsYXJhL3YxO2NsYXJhdjFiBnByb3RvMw");
+  fileDesc("ChhjbGFyYS92MS93b3Jrc3BhY2UucHJvdG8SCGNsYXJhLnYxIkoKBEZpbGUSDAoEcGF0aBgBIAEoCRIRCglkaXJlY3RvcnkYAiABKAgSDAoEc2l6ZRgDIAEoAxITCgttb2RpZmllZF9hdBgEIAEoAyKHAQoGRGV2aWNlEg0KBWFsaWFzGAEgASgJEg8KB2FkZHJlc3MYAiABKAkSEAoIdXNlcm5hbWUYAyABKAkSEwoLZmluZ2VycHJpbnQYBCABKAkSDwoHZW5hYmxlZBgFIAEoCBISCgpjaGVja2VkX2F0GAYgASgDEhEKCWNvbm5lY3RlZBgHIAEoCCIuChBMaXN0RmlsZXNSZXF1ZXN0EgwKBHBhdGgYASABKAkSDAoEdGVybRgCIAEoCSIyChFMaXN0RmlsZXNSZXNwb25zZRIdCgVmaWxlcxgBIAMoCzIOLmNsYXJhLnYxLkZpbGUiOAoFU2tpbGwSDAoEbmFtZRgBIAEoCRITCgtkZXNjcmlwdGlvbhgCIAEoCRIMCgRwYXRoGAMgASgJIhMKEUxpc3RTa2lsbHNSZXF1ZXN0IjUKEkxpc3RTa2lsbHNSZXNwb25zZRIfCgZza2lsbHMYASADKAsyDy5jbGFyYS52MS5Ta2lsbCIUChJMaXN0RGV2aWNlc1JlcXVlc3QiTAoTTGlzdERldmljZXNSZXNwb25zZRIhCgdkZXZpY2VzGAEgAygLMhAuY2xhcmEudjEuRGV2aWNlEhIKCnB1YmxpY19rZXkYAiABKAkiNAoQUHV0RGV2aWNlUmVxdWVzdBIgCgZkZXZpY2UYASABKAsyEC5jbGFyYS52MS5EZXZpY2UiEwoRUHV0RGV2aWNlUmVzcG9uc2UiEgoQR2V0U3BlZWNoUmVxdWVzdCI1ChFHZXRTcGVlY2hSZXNwb25zZRIOCgZ2b2ljZXMYASADKAkSEAoIc2VsZWN0ZWQYAiABKAkiIQoQU2V0U3BlZWNoUmVxdWVzdBINCgV2b2ljZRgBIAEoCSITChFTZXRTcGVlY2hSZXNwb25zZSInChdTeW50aGVzaXplU3BlZWNoUmVxdWVzdBIMCgR0ZXh0GAEgASgJIigKGFN5bnRoZXNpemVTcGVlY2hSZXNwb25zZRIMCgRwYXRoGAEgASgJIiUKFUNyZWF0ZURvd25sb2FkUmVxdWVzdBIMCgRwYXRoGAEgASgJIjkKFkNyZWF0ZURvd25sb2FkUmVzcG9uc2USCwoDdXJsGAEgASgJEhIKCmV4cGlyZXNfYXQYAiABKAMiJAoUTWFrZURpcmVjdG9yeVJlcXVlc3QSDAoEcGF0aBgBIAEoCSIXChVNYWtlRGlyZWN0b3J5UmVzcG9uc2UiKwoPTW92ZUZpbGVSZXF1ZXN0EgwKBGZyb20YASABKAkSCgoCdG8YAiABKAkiEgoQTW92ZUZpbGVSZXNwb25zZSIrCg9Db3B5RmlsZVJlcXVlc3QSDAoEZnJvbRgBIAEoCRIKCgJ0bxgCIAEoCSISChBDb3B5RmlsZVJlc3BvbnNlIjQKEURlbGV0ZUZpbGVSZXF1ZXN0EgwKBHBhdGgYASABKAkSEQoJcmVjdXJzaXZlGAIgASgIIhQKEkRlbGV0ZUZpbGVSZXNwb25zZSJuCglUcmFzaEl0ZW0SCgoCaWQYASABKAkSDAoEcGF0aBgCIAEoCRIRCglkaXJlY3RvcnkYAyABKAgSDAoEc2l6ZRgEIAEoAxISCgpkZWxldGVkX2F0GAUgASgDEhIKCmV4cGlyZXNfYXQYBiABKAMiJgoQTGlzdFRyYXNoUmVxdWVzdBISCgpwYWdlX3Rva2VuGAEgASgJImoKEUxpc3RUcmFzaFJlc3BvbnNlEiIKBWl0ZW1zGAEgAygLMhMuY2xhcmEudjEuVHJhc2hJdGVtEhcKD25leHRfcGFnZV90b2tlbhgCIAEoCRIYChByZXRlbnRpb25fbWlsbGlzGAMgASgDIiEKE1Jlc3RvcmVUcmFzaFJlcXVlc3QSCgoCaWQYASABKAkiFgoUUmVzdG9yZVRyYXNoUmVzcG9uc2UiHwoRUHVyZ2VUcmFzaFJlcXVlc3QSCgoCaWQYASABKAkiFAoSUHVyZ2VUcmFzaFJlc3BvbnNlIhMKEUNsZWFyVHJhc2hSZXF1ZXN0IhQKEkNsZWFyVHJhc2hSZXNwb25zZSIjChJQcm9iZURldmljZVJlcXVlc3QSDQoFYWxpYXMYASABKAkiKAoTUHJvYmVEZXZpY2VSZXNwb25zZRIRCgljb25uZWN0ZWQYASABKAhCK1opY2xhcmEtY2xvdWQvaW50ZXJuYWwvcnBjL2NsYXJhL3YxO2NsYXJhdjFiBnByb3RvMw");
 
 /**
  * @generated from message clara.v1.File
@@ -526,6 +526,178 @@ export const DeleteFileResponseSchema: GenMessage<DeleteFileResponse> = /*@__PUR
   messageDesc(file_clara_v1_workspace, 26);
 
 /**
+ * @generated from message clara.v1.TrashItem
+ */
+export type TrashItem = Message<"clara.v1.TrashItem"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string path = 2;
+   */
+  path: string;
+
+  /**
+   * @generated from field: bool directory = 3;
+   */
+  directory: boolean;
+
+  /**
+   * @generated from field: int64 size = 4;
+   */
+  size: bigint;
+
+  /**
+   * @generated from field: int64 deleted_at = 5;
+   */
+  deletedAt: bigint;
+
+  /**
+   * @generated from field: int64 expires_at = 6;
+   */
+  expiresAt: bigint;
+};
+
+/**
+ * Describes the message clara.v1.TrashItem.
+ * Use `create(TrashItemSchema)` to create a new message.
+ */
+export const TrashItemSchema: GenMessage<TrashItem> = /*@__PURE__*/
+  messageDesc(file_clara_v1_workspace, 27);
+
+/**
+ * @generated from message clara.v1.ListTrashRequest
+ */
+export type ListTrashRequest = Message<"clara.v1.ListTrashRequest"> & {
+  /**
+   * @generated from field: string page_token = 1;
+   */
+  pageToken: string;
+};
+
+/**
+ * Describes the message clara.v1.ListTrashRequest.
+ * Use `create(ListTrashRequestSchema)` to create a new message.
+ */
+export const ListTrashRequestSchema: GenMessage<ListTrashRequest> = /*@__PURE__*/
+  messageDesc(file_clara_v1_workspace, 28);
+
+/**
+ * @generated from message clara.v1.ListTrashResponse
+ */
+export type ListTrashResponse = Message<"clara.v1.ListTrashResponse"> & {
+  /**
+   * @generated from field: repeated clara.v1.TrashItem items = 1;
+   */
+  items: TrashItem[];
+
+  /**
+   * @generated from field: string next_page_token = 2;
+   */
+  nextPageToken: string;
+
+  /**
+   * @generated from field: int64 retention_millis = 3;
+   */
+  retentionMillis: bigint;
+};
+
+/**
+ * Describes the message clara.v1.ListTrashResponse.
+ * Use `create(ListTrashResponseSchema)` to create a new message.
+ */
+export const ListTrashResponseSchema: GenMessage<ListTrashResponse> = /*@__PURE__*/
+  messageDesc(file_clara_v1_workspace, 29);
+
+/**
+ * @generated from message clara.v1.RestoreTrashRequest
+ */
+export type RestoreTrashRequest = Message<"clara.v1.RestoreTrashRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message clara.v1.RestoreTrashRequest.
+ * Use `create(RestoreTrashRequestSchema)` to create a new message.
+ */
+export const RestoreTrashRequestSchema: GenMessage<RestoreTrashRequest> = /*@__PURE__*/
+  messageDesc(file_clara_v1_workspace, 30);
+
+/**
+ * @generated from message clara.v1.RestoreTrashResponse
+ */
+export type RestoreTrashResponse = Message<"clara.v1.RestoreTrashResponse"> & {
+};
+
+/**
+ * Describes the message clara.v1.RestoreTrashResponse.
+ * Use `create(RestoreTrashResponseSchema)` to create a new message.
+ */
+export const RestoreTrashResponseSchema: GenMessage<RestoreTrashResponse> = /*@__PURE__*/
+  messageDesc(file_clara_v1_workspace, 31);
+
+/**
+ * @generated from message clara.v1.PurgeTrashRequest
+ */
+export type PurgeTrashRequest = Message<"clara.v1.PurgeTrashRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message clara.v1.PurgeTrashRequest.
+ * Use `create(PurgeTrashRequestSchema)` to create a new message.
+ */
+export const PurgeTrashRequestSchema: GenMessage<PurgeTrashRequest> = /*@__PURE__*/
+  messageDesc(file_clara_v1_workspace, 32);
+
+/**
+ * @generated from message clara.v1.PurgeTrashResponse
+ */
+export type PurgeTrashResponse = Message<"clara.v1.PurgeTrashResponse"> & {
+};
+
+/**
+ * Describes the message clara.v1.PurgeTrashResponse.
+ * Use `create(PurgeTrashResponseSchema)` to create a new message.
+ */
+export const PurgeTrashResponseSchema: GenMessage<PurgeTrashResponse> = /*@__PURE__*/
+  messageDesc(file_clara_v1_workspace, 33);
+
+/**
+ * @generated from message clara.v1.ClearTrashRequest
+ */
+export type ClearTrashRequest = Message<"clara.v1.ClearTrashRequest"> & {
+};
+
+/**
+ * Describes the message clara.v1.ClearTrashRequest.
+ * Use `create(ClearTrashRequestSchema)` to create a new message.
+ */
+export const ClearTrashRequestSchema: GenMessage<ClearTrashRequest> = /*@__PURE__*/
+  messageDesc(file_clara_v1_workspace, 34);
+
+/**
+ * @generated from message clara.v1.ClearTrashResponse
+ */
+export type ClearTrashResponse = Message<"clara.v1.ClearTrashResponse"> & {
+};
+
+/**
+ * Describes the message clara.v1.ClearTrashResponse.
+ * Use `create(ClearTrashResponseSchema)` to create a new message.
+ */
+export const ClearTrashResponseSchema: GenMessage<ClearTrashResponse> = /*@__PURE__*/
+  messageDesc(file_clara_v1_workspace, 35);
+
+/**
  * @generated from message clara.v1.ProbeDeviceRequest
  */
 export type ProbeDeviceRequest = Message<"clara.v1.ProbeDeviceRequest"> & {
@@ -540,7 +712,7 @@ export type ProbeDeviceRequest = Message<"clara.v1.ProbeDeviceRequest"> & {
  * Use `create(ProbeDeviceRequestSchema)` to create a new message.
  */
 export const ProbeDeviceRequestSchema: GenMessage<ProbeDeviceRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_workspace, 27);
+  messageDesc(file_clara_v1_workspace, 36);
 
 /**
  * @generated from message clara.v1.ProbeDeviceResponse
@@ -557,5 +729,5 @@ export type ProbeDeviceResponse = Message<"clara.v1.ProbeDeviceResponse"> & {
  * Use `create(ProbeDeviceResponseSchema)` to create a new message.
  */
 export const ProbeDeviceResponseSchema: GenMessage<ProbeDeviceResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_workspace, 28);
+  messageDesc(file_clara_v1_workspace, 37);
 

@@ -72,6 +72,10 @@ func Open(ctx context.Context, root string) (*Store, error) {
 			return nil, fmt.Errorf("%s database: %w", module, err)
 		}
 	}
+	if err := group.stores[Conversations].migrateLibraryAttachments(ctx); err != nil {
+		group.close()
+		return nil, fmt.Errorf("library attachment migration: %w", err)
+	}
 	return group.stores[Accounts], nil
 }
 
@@ -95,7 +99,7 @@ func (s *Store) init(ctx context.Context) error {
 			return err
 		}
 		latest := 1
-		if s.module == Accounts || s.module == Conversations || s.module == Requests || s.module == Audit {
+		if s.module == Accounts || s.module == Conversations || s.module == Requests || s.module == Audit || s.module == Files {
 			latest = 2
 		}
 		if s.module == Accounts || s.module == Conversations {
@@ -105,7 +109,7 @@ func (s *Store) init(ctx context.Context) error {
 			latest = 4
 		}
 		if s.module == Conversations {
-			latest = 17
+			latest = 18
 		}
 		if version < 0 || version > latest {
 			return fmt.Errorf("unknown SQLite schema version %d", version)

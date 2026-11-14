@@ -47,6 +47,9 @@ func (Demo) Generate(ctx context.Context, call model.Call) (*model.Response, err
 		}
 	}
 	body, channel, _ := splitDemoInput(last)
+	if body == "FAIL_RUN_TEST" {
+		return nil, errors.New("fixture run failure")
+	}
 	if strings.Contains(body, "SLOW_COMPACTION_TEST") && demoSummaryRequest(call) {
 		timer := time.NewTimer(4500 * time.Millisecond)
 		defer timer.Stop()

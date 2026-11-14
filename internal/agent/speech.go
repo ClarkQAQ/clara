@@ -65,6 +65,6 @@ func (s *Service) speechTool(j job) tool.Tool {
 			Voice string `json:"voice,omitempty"`
 		}) (tool.Result, error) {
 			name, err := s.synthesize(ctx, j.account, workspaceRoot(j.project), in.Voice, in.Text)
-			return tool.TextResult("local://" + name), err
+			return tool.TextResult((agentfs.Target{Scheme: "local", Path: agentfs.SpaceRoot + name}).String()), err
 		})
 }

@@ -1281,6 +1281,426 @@ func (*DeleteFileResponse) Descriptor() ([]byte, []int) {
 	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{26}
 }
 
+type TrashItem struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Path          string                 `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
+	Directory     bool                   `protobuf:"varint,3,opt,name=directory,proto3" json:"directory,omitempty"`
+	Size          int64                  `protobuf:"varint,4,opt,name=size,proto3" json:"size,omitempty"`
+	DeletedAt     int64                  `protobuf:"varint,5,opt,name=deleted_at,json=deletedAt,proto3" json:"deleted_at,omitempty"`
+	ExpiresAt     int64                  `protobuf:"varint,6,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TrashItem) Reset() {
+	*x = TrashItem{}
+	mi := &file_clara_v1_workspace_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TrashItem) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TrashItem) ProtoMessage() {}
+
+func (x *TrashItem) ProtoReflect() protoreflect.Message {
+	mi := &file_clara_v1_workspace_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TrashItem.ProtoReflect.Descriptor instead.
+func (*TrashItem) Descriptor() ([]byte, []int) {
+	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *TrashItem) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *TrashItem) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *TrashItem) GetDirectory() bool {
+	if x != nil {
+		return x.Directory
+	}
+	return false
+}
+
+func (x *TrashItem) GetSize() int64 {
+	if x != nil {
+		return x.Size
+	}
+	return 0
+}
+
+func (x *TrashItem) GetDeletedAt() int64 {
+	if x != nil {
+		return x.DeletedAt
+	}
+	return 0
+}
+
+func (x *TrashItem) GetExpiresAt() int64 {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return 0
+}
+
+type ListTrashRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	PageToken     string                 `protobuf:"bytes,1,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListTrashRequest) Reset() {
+	*x = ListTrashRequest{}
+	mi := &file_clara_v1_workspace_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListTrashRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListTrashRequest) ProtoMessage() {}
+
+func (x *ListTrashRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_clara_v1_workspace_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListTrashRequest.ProtoReflect.Descriptor instead.
+func (*ListTrashRequest) Descriptor() ([]byte, []int) {
+	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *ListTrashRequest) GetPageToken() string {
+	if x != nil {
+		return x.PageToken
+	}
+	return ""
+}
+
+type ListTrashResponse struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Items           []*TrashItem           `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	NextPageToken   string                 `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
+	RetentionMillis int64                  `protobuf:"varint,3,opt,name=retention_millis,json=retentionMillis,proto3" json:"retention_millis,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *ListTrashResponse) Reset() {
+	*x = ListTrashResponse{}
+	mi := &file_clara_v1_workspace_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListTrashResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListTrashResponse) ProtoMessage() {}
+
+func (x *ListTrashResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_clara_v1_workspace_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListTrashResponse.ProtoReflect.Descriptor instead.
+func (*ListTrashResponse) Descriptor() ([]byte, []int) {
+	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *ListTrashResponse) GetItems() []*TrashItem {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+func (x *ListTrashResponse) GetNextPageToken() string {
+	if x != nil {
+		return x.NextPageToken
+	}
+	return ""
+}
+
+func (x *ListTrashResponse) GetRetentionMillis() int64 {
+	if x != nil {
+		return x.RetentionMillis
+	}
+	return 0
+}
+
+type RestoreTrashRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RestoreTrashRequest) Reset() {
+	*x = RestoreTrashRequest{}
+	mi := &file_clara_v1_workspace_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RestoreTrashRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RestoreTrashRequest) ProtoMessage() {}
+
+func (x *RestoreTrashRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_clara_v1_workspace_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RestoreTrashRequest.ProtoReflect.Descriptor instead.
+func (*RestoreTrashRequest) Descriptor() ([]byte, []int) {
+	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *RestoreTrashRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type RestoreTrashResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RestoreTrashResponse) Reset() {
+	*x = RestoreTrashResponse{}
+	mi := &file_clara_v1_workspace_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RestoreTrashResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RestoreTrashResponse) ProtoMessage() {}
+
+func (x *RestoreTrashResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_clara_v1_workspace_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RestoreTrashResponse.ProtoReflect.Descriptor instead.
+func (*RestoreTrashResponse) Descriptor() ([]byte, []int) {
+	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{31}
+}
+
+type PurgeTrashRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PurgeTrashRequest) Reset() {
+	*x = PurgeTrashRequest{}
+	mi := &file_clara_v1_workspace_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PurgeTrashRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PurgeTrashRequest) ProtoMessage() {}
+
+func (x *PurgeTrashRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_clara_v1_workspace_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PurgeTrashRequest.ProtoReflect.Descriptor instead.
+func (*PurgeTrashRequest) Descriptor() ([]byte, []int) {
+	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *PurgeTrashRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type PurgeTrashResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PurgeTrashResponse) Reset() {
+	*x = PurgeTrashResponse{}
+	mi := &file_clara_v1_workspace_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PurgeTrashResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PurgeTrashResponse) ProtoMessage() {}
+
+func (x *PurgeTrashResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_clara_v1_workspace_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PurgeTrashResponse.ProtoReflect.Descriptor instead.
+func (*PurgeTrashResponse) Descriptor() ([]byte, []int) {
+	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{33}
+}
+
+type ClearTrashRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ClearTrashRequest) Reset() {
+	*x = ClearTrashRequest{}
+	mi := &file_clara_v1_workspace_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ClearTrashRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ClearTrashRequest) ProtoMessage() {}
+
+func (x *ClearTrashRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_clara_v1_workspace_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ClearTrashRequest.ProtoReflect.Descriptor instead.
+func (*ClearTrashRequest) Descriptor() ([]byte, []int) {
+	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{34}
+}
+
+type ClearTrashResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ClearTrashResponse) Reset() {
+	*x = ClearTrashResponse{}
+	mi := &file_clara_v1_workspace_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ClearTrashResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ClearTrashResponse) ProtoMessage() {}
+
+func (x *ClearTrashResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_clara_v1_workspace_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ClearTrashResponse.ProtoReflect.Descriptor instead.
+func (*ClearTrashResponse) Descriptor() ([]byte, []int) {
+	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{35}
+}
+
 type ProbeDeviceRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Alias         string                 `protobuf:"bytes,1,opt,name=alias,proto3" json:"alias,omitempty"`
@@ -1290,7 +1710,7 @@ type ProbeDeviceRequest struct {
 
 func (x *ProbeDeviceRequest) Reset() {
 	*x = ProbeDeviceRequest{}
-	mi := &file_clara_v1_workspace_proto_msgTypes[27]
+	mi := &file_clara_v1_workspace_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1302,7 +1722,7 @@ func (x *ProbeDeviceRequest) String() string {
 func (*ProbeDeviceRequest) ProtoMessage() {}
 
 func (x *ProbeDeviceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_workspace_proto_msgTypes[27]
+	mi := &file_clara_v1_workspace_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1315,7 +1735,7 @@ func (x *ProbeDeviceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProbeDeviceRequest.ProtoReflect.Descriptor instead.
 func (*ProbeDeviceRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{27}
+	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *ProbeDeviceRequest) GetAlias() string {
@@ -1334,7 +1754,7 @@ type ProbeDeviceResponse struct {
 
 func (x *ProbeDeviceResponse) Reset() {
 	*x = ProbeDeviceResponse{}
-	mi := &file_clara_v1_workspace_proto_msgTypes[28]
+	mi := &file_clara_v1_workspace_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1346,7 +1766,7 @@ func (x *ProbeDeviceResponse) String() string {
 func (*ProbeDeviceResponse) ProtoMessage() {}
 
 func (x *ProbeDeviceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_workspace_proto_msgTypes[28]
+	mi := &file_clara_v1_workspace_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1359,7 +1779,7 @@ func (x *ProbeDeviceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProbeDeviceResponse.ProtoReflect.Descriptor instead.
 func (*ProbeDeviceResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{28}
+	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *ProbeDeviceResponse) GetConnected() bool {
@@ -1440,7 +1860,31 @@ const file_clara_v1_workspace_proto_rawDesc = "" +
 	"\x11DeleteFileRequest\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x1c\n" +
 	"\trecursive\x18\x02 \x01(\bR\trecursive\"\x14\n" +
-	"\x12DeleteFileResponse\"*\n" +
+	"\x12DeleteFileResponse\"\x9f\x01\n" +
+	"\tTrashItem\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04path\x18\x02 \x01(\tR\x04path\x12\x1c\n" +
+	"\tdirectory\x18\x03 \x01(\bR\tdirectory\x12\x12\n" +
+	"\x04size\x18\x04 \x01(\x03R\x04size\x12\x1d\n" +
+	"\n" +
+	"deleted_at\x18\x05 \x01(\x03R\tdeletedAt\x12\x1d\n" +
+	"\n" +
+	"expires_at\x18\x06 \x01(\x03R\texpiresAt\"1\n" +
+	"\x10ListTrashRequest\x12\x1d\n" +
+	"\n" +
+	"page_token\x18\x01 \x01(\tR\tpageToken\"\x91\x01\n" +
+	"\x11ListTrashResponse\x12)\n" +
+	"\x05items\x18\x01 \x03(\v2\x13.clara.v1.TrashItemR\x05items\x12&\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\x12)\n" +
+	"\x10retention_millis\x18\x03 \x01(\x03R\x0fretentionMillis\"%\n" +
+	"\x13RestoreTrashRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"\x16\n" +
+	"\x14RestoreTrashResponse\"#\n" +
+	"\x11PurgeTrashRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"\x14\n" +
+	"\x12PurgeTrashResponse\"\x13\n" +
+	"\x11ClearTrashRequest\"\x14\n" +
+	"\x12ClearTrashResponse\"*\n" +
 	"\x12ProbeDeviceRequest\x12\x14\n" +
 	"\x05alias\x18\x01 \x01(\tR\x05alias\"3\n" +
 	"\x13ProbeDeviceResponse\x12\x1c\n" +
@@ -1458,7 +1902,7 @@ func file_clara_v1_workspace_proto_rawDescGZIP() []byte {
 	return file_clara_v1_workspace_proto_rawDescData
 }
 
-var file_clara_v1_workspace_proto_msgTypes = make([]protoimpl.MessageInfo, 29)
+var file_clara_v1_workspace_proto_msgTypes = make([]protoimpl.MessageInfo, 38)
 var file_clara_v1_workspace_proto_goTypes = []any{
 	(*File)(nil),                     // 0: clara.v1.File
 	(*Device)(nil),                   // 1: clara.v1.Device
@@ -1487,19 +1931,29 @@ var file_clara_v1_workspace_proto_goTypes = []any{
 	(*CopyFileResponse)(nil),         // 24: clara.v1.CopyFileResponse
 	(*DeleteFileRequest)(nil),        // 25: clara.v1.DeleteFileRequest
 	(*DeleteFileResponse)(nil),       // 26: clara.v1.DeleteFileResponse
-	(*ProbeDeviceRequest)(nil),       // 27: clara.v1.ProbeDeviceRequest
-	(*ProbeDeviceResponse)(nil),      // 28: clara.v1.ProbeDeviceResponse
+	(*TrashItem)(nil),                // 27: clara.v1.TrashItem
+	(*ListTrashRequest)(nil),         // 28: clara.v1.ListTrashRequest
+	(*ListTrashResponse)(nil),        // 29: clara.v1.ListTrashResponse
+	(*RestoreTrashRequest)(nil),      // 30: clara.v1.RestoreTrashRequest
+	(*RestoreTrashResponse)(nil),     // 31: clara.v1.RestoreTrashResponse
+	(*PurgeTrashRequest)(nil),        // 32: clara.v1.PurgeTrashRequest
+	(*PurgeTrashResponse)(nil),       // 33: clara.v1.PurgeTrashResponse
+	(*ClearTrashRequest)(nil),        // 34: clara.v1.ClearTrashRequest
+	(*ClearTrashResponse)(nil),       // 35: clara.v1.ClearTrashResponse
+	(*ProbeDeviceRequest)(nil),       // 36: clara.v1.ProbeDeviceRequest
+	(*ProbeDeviceResponse)(nil),      // 37: clara.v1.ProbeDeviceResponse
 }
 var file_clara_v1_workspace_proto_depIdxs = []int32{
-	0, // 0: clara.v1.ListFilesResponse.files:type_name -> clara.v1.File
-	4, // 1: clara.v1.ListSkillsResponse.skills:type_name -> clara.v1.Skill
-	1, // 2: clara.v1.ListDevicesResponse.devices:type_name -> clara.v1.Device
-	1, // 3: clara.v1.PutDeviceRequest.device:type_name -> clara.v1.Device
-	4, // [4:4] is the sub-list for method output_type
-	4, // [4:4] is the sub-list for method input_type
-	4, // [4:4] is the sub-list for extension type_name
-	4, // [4:4] is the sub-list for extension extendee
-	0, // [0:4] is the sub-list for field type_name
+	0,  // 0: clara.v1.ListFilesResponse.files:type_name -> clara.v1.File
+	4,  // 1: clara.v1.ListSkillsResponse.skills:type_name -> clara.v1.Skill
+	1,  // 2: clara.v1.ListDevicesResponse.devices:type_name -> clara.v1.Device
+	1,  // 3: clara.v1.PutDeviceRequest.device:type_name -> clara.v1.Device
+	27, // 4: clara.v1.ListTrashResponse.items:type_name -> clara.v1.TrashItem
+	5,  // [5:5] is the sub-list for method output_type
+	5,  // [5:5] is the sub-list for method input_type
+	5,  // [5:5] is the sub-list for extension type_name
+	5,  // [5:5] is the sub-list for extension extendee
+	0,  // [0:5] is the sub-list for field type_name
 }
 
 func init() { file_clara_v1_workspace_proto_init() }
@@ -1513,7 +1967,7 @@ func file_clara_v1_workspace_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_clara_v1_workspace_proto_rawDesc), len(file_clara_v1_workspace_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   29,
+			NumMessages:   38,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

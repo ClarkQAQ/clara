@@ -1,5 +1,7 @@
 import { useLayoutEffect, useRef, type PointerEvent, type ReactNode } from 'react'
 
+const scrollbarIdleDelay = 750
+
 export function SidebarScroll({ busy, children }: { busy: boolean; children: ReactNode }) {
   const scroll = useRef<HTMLDivElement>(null)
   const body = useRef<HTMLDivElement>(null)
@@ -13,27 +15,40 @@ export function SidebarScroll({ busy, children }: { busy: boolean; children: Rea
     const rail = track.current
     const handle = thumb.current
     if (!viewport || !content || !rail || !handle) return
+    let hideTimer: number | undefined
 
-    function sync() {
-      if (!viewport || !rail || !handle) return
+    const sync = () => {
       const { clientHeight, scrollHeight, scrollTop } = viewport
       const range = scrollHeight - clientHeight
       rail.hidden = range < 1 || clientHeight < 2
-      if (rail.hidden) return
+      if (rail.hidden) {
+        window.clearTimeout(hideTimer)
+        rail.removeAttribute('data-scrolling')
+        return
+      }
       const height = rail.clientHeight
       const size = Math.min(height, Math.max(24, height * clientHeight / scrollHeight))
       const offset = (height - size) * scrollTop / range
       handle.style.height = size + 'px'
       handle.style.transform = 'translateY(' + offset + 'px)'
     }
+    const showOnScroll = () => {
+      sync()
+      if (rail.hidden) return
+      rail.setAttribute('data-scrolling', '')
+      window.clearTimeout(hideTimer)
+      hideTimer = window.setTimeout(() => rail.removeAttribute('data-scrolling'), scrollbarIdleDelay)
+    }
     const resize = new ResizeObserver(sync)
     resize.observe(viewport)
     resize.observe(content)
-    viewport.addEventListener('scroll', sync, { passive: true })
+    viewport.addEventListener('scroll', showOnScroll, { passive: true })
     sync()
     return () => {
       resize.disconnect()
-      viewport.removeEventListener('scroll', sync)
+      viewport.removeEventListener('scroll', showOnScroll)
+      window.clearTimeout(hideTimer)
+      rail.removeAttribute('data-scrolling')
     }
   }, [])
 

@@ -1,0 +1,247 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #f4f0f2;
+  color: #493c49;
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif;
+}
+main {
+  width: min(1080px, 100%);
+  margin: auto;
+  padding: 32px;
+}
+button, select, input {
+  font: inherit;
+}
+button, select {
+  border: 1px solid #dfd2dc;
+  border-radius: 10px;
+  padding: 8px 12px;
+  color: inherit;
+  background: #fff;
+}
+button {
+  cursor: pointer;
+}
+button:hover {
+  background: #fae7f2;
+}
+button[aria-pressed='true'] {
+  background: #fae7f2;
+  border-color: #c57da7;
+}
+button:focus-visible, select:focus-visible, input:focus-visible {
+  outline: 2px solid #ce82af;
+  outline-offset: 3px;
+}
+.page-title {
+  padding: 8px 4px 28px;
+}
+.page-title p {
+  color: #b870a0;
+  letter-spacing: 2px;
+  font-size: 11px;
+  font-weight: 700;
+}
+h1 {
+  font-size: 28px;
+  margin: 12px 0;
+}
+h2 {
+  font-size: 14px;
+  margin: 0 0 18px;
+  font-weight: 600;
+}
+.page-title span, .gallery-title p {
+  font-size: 13px;
+  color: #907d8b;
+}
+.playground {
+  overflow: hidden;
+  border-radius: 24px;
+  margin-bottom: 30px;
+  background: #fff;
+}
+.stage {
+  display: flex;
+  min-height: 244px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+}
+.stage-poses {
+  display: grid;
+  grid-template-columns: 120px 144px 120px;
+  align-items: center;
+  gap: min(5vw, 56px);
+}
+.stage-face {
+  display: grid;
+  place-items: center;
+  width: 144px;
+  height: 144px;
+}
+.stage-sample {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+}
+.stage-context {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 86px;
+  gap: 6px;
+  border: 1px solid #b88ba33b;
+  border-radius: 14px;
+}
+.stage-context strong {
+  font-size: 12px;
+  font-weight: 600;
+}
+.stage-resident {
+  flex-direction: column;
+}
+.stage p {
+  margin: 0;
+  font-size: 12px;
+  opacity: .6;
+}
+.stage-label {
+  font-size: 12px;
+  border-radius: 20px;
+  padding: 4px 12px;
+  background: #cc8eb22b;
+}
+.dark {
+  background: #211e27;
+  color: #ddcddd;
+}
+.light {
+  background: #fff;
+  color: #725f6e;
+}
+.controls {
+  padding: 24px;
+}
+.expression-buttons {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 6px;
+}
+.expression-buttons button {
+  padding-inline: 4px;
+}
+.control-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 24px;
+  margin-top: 22px;
+  font-size: 13px;
+}
+.control-row label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.checkboxes label {
+  gap: 5px;
+}
+.checkboxes input {
+  accent-color: #c57da7;
+}
+.reset {
+  margin-top: 20px;
+}
+#face-gallery {
+  background: #f4f0f2;
+  padding: 4px;
+}
+.gallery-title {
+  padding: 0 8px 18px;
+}
+.gallery-title h2 {
+  font-size: 21px;
+  margin-bottom: 8px;
+}
+.gallery-title p {
+  margin: 0;
+}
+.gallery-theme {
+  padding: 24px;
+  border-radius: 22px;
+  margin-bottom: 18px;
+}
+.gallery-theme h2 {
+  font-size: 12px;
+  opacity: .7;
+}
+.mood-grid, .state-grid {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 10px;
+}
+.face-sample {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 13px;
+}
+.face-sample > span:last-child {
+  font-size: 11px;
+  white-space: nowrap;
+}
+.actual-smiles {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 26px;
+  margin-bottom: 20px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #b88ba322;
+}
+.size-grid {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 62px;
+  border-top: 1px solid #b88ba322;
+  padding-top: 22px;
+  margin-top: 24px;
+}
+@media (max-width: 760px) {
+  main {
+    padding: 20px 12px;
+  }
+  .controls, .gallery-theme {
+    padding: 20px 14px;
+  }
+  .stage-poses {
+    grid-template-columns: repeat(2, minmax(0, 104px));
+    gap: 6px 12px;
+  }
+  .stage-face {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    justify-self: center;
+  }
+  .expression-buttons {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 20px 6px;
+  }
+  .mood-grid, .state-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 20px 6px;
+  }
+  .size-grid {
+    gap: 22px;
+    flex-wrap: wrap;
+  }
+}

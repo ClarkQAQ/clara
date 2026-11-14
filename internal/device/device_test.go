@@ -212,7 +212,7 @@ func TestPinnedDeviceAndSFTP(t *testing.T) {
 	if output, err := runTool(fileTools.Grep(), map[string]any{"path": ".", "query": "data", "include": []string{name}}); err != nil || output.IsError || !strings.Contains(output.Content, "fixture.txt:1:data") {
 		t.Fatalf("device-root grep %+v: %v", output, err)
 	}
-	if err := store.Write(ctx, "one", "/AGENTS.md", []byte("account workspace rules"), 0600, false, false); err != nil {
+	if err := store.Write(ctx, "one", "/output/AGENTS.md", []byte("account workspace rules"), 0600, false, false); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(root, "AGENTS.md"), []byte("device workspace rules"), 0600); err != nil {

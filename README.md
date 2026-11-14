@@ -37,13 +37,19 @@ Clara 通过 `manage_conversations` 管理当前账号的普通对话，包括�
 
 Cloud 自有的提示词和工具引导集中在 `internal/agent/prompts` 的 Markdown 模板中，随 Go 二进制嵌入。可用工具、运行模式和工作区参数由 Go 提供。
 
+Clara Face 是基于 Clara 角色设定独立绘制的 SVG 动态头像。新建 Clara 默认启用，已有头像可在“定制 Clara”中切换；普通对话在标题前显示独立的 Face。头像保持固定的圆形边界，空闲时朝正面，不跟随鼠标。开心时睁眼微笑，好奇时轻轻侧探，拒绝时左右摆头，动作结束后回正。点击或键盘激活可轻互动。空闲时会自然眨眼、低频自主看向侧边，当前输入框打字时呈现认真听的反应；工作或需要处理的状态不会被输入回应覆盖。减少动态时显示静态表情，导航头像保持静态。
+
+所有顶层 Agent（含计划模式）可用 `face_expression` 表达 `gentle`、`happy`、`shy`、`surprised`、`wink`、`concerned`、`love`、`affirm`、`curious` 或 `refuse`，持续四秒，仅影响当前会话的 Web 头像。肯定和拒绝只表达态度，不表示任务成功或执行失败；刷新、切换会话或重连不补播旧表情，外部聊天渠道不展示。内部 researcher 不提供此工具。
+
 Clara 的 Web 与外部聊天渠道共享上下文，通过 `channel_list` 发现目标，再用 `message_send(channel, text, attachments?, reply_to?)` 显式发送。Clara 默认直接回复，需要指明上下文时可通过 `reply_to` 选择同一渠道的消息。每次调用发一句简短纯文本，代码或格式化内容通过附件交付。模型普通文本不会自动成为 Clara 回复。每次工具发信独立持久化、去重和投递，结果未知时需核对后重试。Web 汇总所有渠道消息，显示来源／目标和投递状态。普通对话保持流式回复。
 
 Clara 的提示词提供 Web 发信示例，要求问题、进度和结果都通过工具发送。针对已消费的用户／渠道输入，如果模型以非空文本结束却没有对应的发信记录，运行时会持久化一次内部提醒，让模型纠正；仍只输出文本时将运行标为失败。主动空文本结束和内部事件允许静默，内部正文不会自动转为聊天消息。纠正状态随检查点恢复，已有发信记录不会因纠正而重复发送。
 
 分库启动时自动事务迁移旧数据，不调用模型或发送消息。无法确认来源的旧消息显示“历史渠道未知”。旧 Clara 的持续目标停止调度，已有记录保留。Clara 专用 RPC 包括 `GetClara`、`SendClaraMessage`、`GetClaraTimeline`、`WatchClara`、`StopClaraRun`、`ControlClara` 与 `RewriteClaraContext`，旧入口继续兼容。
 
-- `local:///` 是账号共享工作空间。Agent 文件工具和 go-bash 操作同一棵树。本地 go-bash 是无网络的受限命令环境，可用 `which` 查看虚拟路径上的命令。技能放在 `/.agents/skills/<name>/SKILL.md`，贴纸放在 `/.agents/stickers`。Clara 的持久记忆从 `/.agents/MEMORY.md` 加载。
+- Agent 默认在 `local:///mnt/space` 工作。文件工具和本地 go-bash 共享这棵资料树；go-bash 无网络，可用 `which` 查询沙箱命令。Clara 的持久记忆从 `/mnt/space/.agents/MEMORY.md` 加载。关闭资料空间访问的项目只挂载自己的 `/mnt/space`。
+- 账户全局规则在「设置 → 个性化」编辑，对应 `/mnt/AGENTS.md`；技能和贴纸在资料空间的独立页面管理，对应 `/mnt/skills` 和 `/mnt/stickers`。这些挂载点不可删除或改名，内容计入账户容量。技能支持一个 ZIP 导入多个技能和批量导出，上传同名包时先确认再整包替换。
+- 普通文件和文件夹删除后进入回收站，直到永久删除或到期才释放账户容量。默认保留 7 天，可用 `TRASH_RETENTION` 设置（如 `168h`）；技能和贴纸的删除及替换直接生效。升级会自动迁移旧的全局规则、技能和贴纸；如旧 `AGENTS.override.md` 原本生效，个性化页面可以下载被覆盖的旧规则。
 - Clara 可使用已授权设备。将部署的 SSH 公钥安装到目标账号，并在设置中填写设备别名、主机端口和独立核对过的主机指纹。命令用 `ssh://<别名>/路径`，文件用 `sftp://<别名>/路径`。
 - `BLOB_BACKEND=localfs` 将对象存放在 `DATA_ROOT/blobs`。`s3fs` 使用 AWS SDK 的凭据链，配置 `S3_BUCKET`、`S3_REGION` 和 `S3_PREFIX`，S3 兼容服务可用 `S3_ENDPOINT`。SQLite 仍留在数据目录。每个部署使用独占的桶前缀。切换后端前需迁移已有对象。
 - OIDC 配置 `WEB_PUBLIC_URL` 和 `OIDC_PROVIDERS`，回调地址为 `/oidc/<名称>/callback`。已存在的密码账号不会仅凭同名邮箱自动绑定第三方身份。
@@ -70,3 +76,7 @@ go tool buf lint
 ```
 
 浏览器验收使用独立的临时数据库和确定性模型。Go 测试使用本地 SSH/SFTP、S3 兼容 HTTP、企微 WebSocket 和模型中继桩，无需使用生产凭据。
+
+Face 状态测试使用 `(cd web && bun test ./face-state.test.ts)`；构建前端后可用 `(cd web && CLARA_TEST_FACE_ONLY=1 node verify.mjs)` 单独验证 Face 的 Chromium/Firefox 桌面与移动流程。
+
+运行 `(cd web && bun run dev)` 后打开 `/face-preview.html` 可交互检查十种情绪、运行状态、输入回应、实际尺寸和减少动态；此入口不加入生产构建。`(cd web && node verify-face-motion.mjs)` 验证动作生命周期并生成 `test-results/clara-face-preview.png` 与 `test-results/clara-face-motion.webm`，用于检查静态眼形和动态节奏。

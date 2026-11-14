@@ -303,6 +303,15 @@ try {
           await send('验证停止')
           await thinking.waitFor()
           await draft.waitFor()
+          if (!mobile) {
+            const liveReply = page.locator('.turn-progress[data-streaming-reply]')
+            const turnId = await liveReply.getAttribute('data-timeline-turn')
+            assert(turnId, '流式回复应关联到同一轮次')
+            await page.waitForFunction(turnId => {
+              const mark = document.querySelector(`.turn-navigation [data-turn-id="${CSS.escape(turnId)}"]`)
+              return mark?.getAttribute('aria-label') === '跳到第 4 轮' && mark.hasAttribute('data-visible')
+            }, turnId)
+          }
           await button('停止回复').click()
           await execution.getByText(/已停止/).waitFor()
           await draft.waitFor({state: 'hidden'})

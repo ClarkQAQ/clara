@@ -10,6 +10,9 @@ import { chromium, firefox } from 'playwright'
 import { verifySessionErrors } from './verify-session-errors.mjs'
 import { verifyTemporaryChat } from './verify-temporary-chat.mjs'
 import { verifyContextOperations } from './verify-context-operations.mjs'
+import { verifyAgentTurnNavigation } from './verify-agent-turn-navigation.mjs'
+import { verifyFace } from './verify-face.mjs'
+import { verifyLibrary } from './verify-library.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const dir = await mkdtemp(join(tmpdir(), 'clara-e2e-'))
@@ -101,6 +104,15 @@ async function verifyAdmin(browser, viewport, mobile, name, gatewayToken) {
 
     const splitter=page.getByRole('separator',{name:'调整侧栏宽度'})
     const sidebar=page.locator('#workspace-sidebar')
+    const conversations=sidebar.locator('.conversation-navigation')
+    const scrollbar=sidebar.locator('.conversation-scrollbar')
+    const scrollThumb=scrollbar.locator('.conversation-scrollbar-thumb')
+    const waitForScrollbar=visible=>page.waitForFunction(visible=>{
+      const track=document.querySelector('#workspace-sidebar .conversation-scrollbar')
+      if(!track || track.hidden) return false
+      const opacity=Number(getComputedStyle(track).opacity)
+      return visible ? opacity>=0.99 : opacity<=0.01
+    },visible)
     const width=async()=>Math.round((await sidebar.boundingBox()).width)
     await openDrawer()
     assert.equal(await width(),224)
@@ -121,18 +133,13 @@ async function verifyAdmin(browser, viewport, mobile, name, gatewayToken) {
       body.appendChild(spacer)
       await frame()
       const overflowing=list.scrollHeight>list.clientHeight
-      const shown=!track.hidden
       const expanded=row.getBoundingClientRect()
       const {left,right,width}=track.getBoundingClientRect()
-      const thumbStart=thumb.getBoundingClientRect()
-      list.scrollTop=200
-      await frame()
       const result={
-        gap:second.top-first.bottom,before,after:list.clientWidth,overflowing,shown,initiallyHidden,
+        gap:second.top-first.bottom,before,after:list.clientWidth,overflowing,initiallyHidden,
         aligned:initial.left===first.left && initial.width===first.width,
         rowStable:initial.left===expanded.left && initial.width===expanded.width,
         trackClear:left>=expanded.right && right<=panel.getBoundingClientRect().right && width===8,
-        thumbMoved:thumb.getBoundingClientRect().top>thumbStart.top,
         thumbRadius:getComputedStyle(thumb).borderTopLeftRadius,
         firstShortcutUnmoved:shortcuts.firstElementChild.getBoundingClientRect().top===first.top,
       }
@@ -141,19 +148,34 @@ async function verifyAdmin(browser, viewport, mobile, name, gatewayToken) {
     assert.equal(scrollLayout.gap,2)
     assert.equal(scrollLayout.before,scrollLayout.after)
     assert.equal(scrollLayout.thumbRadius,'8px')
-    assert(scrollLayout.initiallyHidden && scrollLayout.overflowing && scrollLayout.shown)
+    assert(scrollLayout.initiallyHidden && scrollLayout.overflowing)
     assert(scrollLayout.firstShortcutUnmoved && scrollLayout.aligned && scrollLayout.rowStable)
-    assert(scrollLayout.trackClear && scrollLayout.thumbMoved)
+    assert(scrollLayout.trackClear)
     if(!mobile) {
-      const thumb=await sidebar.locator('.conversation-scrollbar-thumb').boundingBox()
-      await page.mouse.move(thumb.x+thumb.width/2,thumb.y+thumb.height/2)
+      const list=await conversations.boundingBox()
+      await page.mouse.move(list.x+list.width/2,list.y+40)
+    }
+    await waitForScrollbar(false)
+    const thumbStart=await scrollThumb.boundingBox()
+    await conversations.evaluate(list=>{list.scrollTop=200})
+    await waitForScrollbar(true)
+    assert((await scrollThumb.boundingBox()).y>thumbStart.y)
+    await waitForScrollbar(false)
+    if(!mobile) {
+      assert(await conversations.evaluate(list=>list.matches(':hover')),'列表内停留时滚动条仍应自动隐藏')
+      const thumb=await scrollThumb.boundingBox()
+      const x=thumb.x+thumb.width/2
+      const y=thumb.y+thumb.height/2
+      await page.mouse.move(x,y)
+      await waitForScrollbar(true)
       await page.mouse.down()
-      await page.mouse.move(thumb.x+thumb.width/2,thumb.y+thumb.height/2+30,{steps:5})
+      await page.mouse.move(x-16,y+30,{steps:5})
       await page.mouse.up()
-      assert(await sidebar.locator('.conversation-navigation').evaluate(list=>list.scrollTop>200))
+      assert(await conversations.evaluate(list=>list.scrollTop>200))
+      await waitForScrollbar(false)
     }
     await sidebar.locator('.conversation-scroll-content').evaluate(body=>body.lastElementChild.remove())
-    await sidebar.locator('.conversation-scrollbar').waitFor({state:'hidden'})
+    await scrollbar.waitFor({state:'hidden'})
 
     const bounds=await splitter.boundingBox()
     const startX=Math.round(bounds.x+bounds.width/2)
@@ -592,7 +614,7 @@ const binary = process.env.CLARA_TEST_BINARY || 'go'
 const args = process.env.CLARA_TEST_BINARY ? ['server'] : ['run', '.', 'server']
 const server = spawn(binary, args, {
   cwd: root,
-  env: {...process.env, LISTEN:`127.0.0.1:${port}`, DATA_ROOT:dir, WEB_ROOT:join(root,'web','dist'), ACCOUNT_REGISTRATION:'true', MODEL_DEMO:'true',TELEGRAM_API_BASE:upstreamURL,BILLING_CURRENCY:'',SECRETS_CONFIG_KEY:Buffer.alloc(32).toString('base64')},
+  env: {...process.env, LISTEN:`127.0.0.1:${port}`, DATA_ROOT:dir, WEB_ROOT:join(root,'web','dist'), ACCOUNT_REGISTRATION:'true', MODEL_DEMO:'true',TELEGRAM_API_BASE:upstreamURL,BILLING_CURRENCY:'',TRASH_RETENTION:'168h',SECRETS_CONFIG_KEY:Buffer.alloc(32).toString('base64')},
   stdio: ['ignore','ignore','inherit'],
   detached: true,
 })
@@ -637,12 +659,27 @@ try {
       ]) {
         const name = engine + '-' + size
         const mobile = size === 'mobile'
+        if (process.env.CLARA_TEST_LIBRARY_ONLY || !process.env.CLARA_TEST_FACE_ONLY && !process.env.CLARA_TEST_SESSION_ONLY && !process.env.CLARA_TEST_CONTEXT_ONLY && !process.env.CLARA_TEST_TURN_NAVIGATION_ONLY) {
+          await verifyLibrary(browser, {base, name, mobile, viewport, results, rpc})
+          console.log(name+': library passed')
+        }
+        if (process.env.CLARA_TEST_LIBRARY_ONLY) continue
+        if (!process.env.CLARA_TEST_SESSION_ONLY && !process.env.CLARA_TEST_CONTEXT_ONLY && !process.env.CLARA_TEST_TURN_NAVIGATION_ONLY) {
+          await verifyFace(browser, {base, name, mobile, viewport, results, rpc})
+          console.log(name+': Clara Face passed')
+        }
+        if (process.env.CLARA_TEST_FACE_ONLY) continue
+        if (!process.env.CLARA_TEST_SESSION_ONLY && !process.env.CLARA_TEST_CONTEXT_ONLY) {
+          await verifyAgentTurnNavigation(browser, {base, name, mobile, viewport, results, rpc})
+          console.log(name+': agent turn navigation passed')
+        }
+        if (process.env.CLARA_TEST_TURN_NAVIGATION_ONLY) continue
         if (!process.env.CLARA_TEST_SESSION_ONLY) {
           await verifyContextOperations(browser, {base, name, mobile, viewport, results, rpc})
           console.log(name+': context operations passed')
         }
         if (process.env.CLARA_TEST_CONTEXT_ONLY) continue
-        await verifySessionErrors(browser,base,viewport,mobile,admin,join(results,name+'-session-error.png'))
+        await verifySessionErrors(browser,base,viewport,mobile,admin,join(results,name+'-session-error.png'),rpc)
         console.log(name+': session errors passed')
         if (process.env.CLARA_TEST_SESSION_ONLY) continue
         const page = await browser.newPage({viewport, hasTouch:mobile, colorScheme:'dark'})

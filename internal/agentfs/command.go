@@ -3,6 +3,8 @@ package agentfs
 import (
 	"context"
 	"fmt"
+	"io/fs"
+	"slices"
 	"strings"
 	"time"
 
@@ -11,6 +13,10 @@ import (
 	"clara-cloud/internal/device"
 	"clara-code/pkg/tool"
 	gobash "github.com/mark3labs/go-bash"
+	"github.com/mark3labs/go-bash/builtins/ln"
+	"github.com/mark3labs/go-bash/builtins/mv"
+	"github.com/mark3labs/go-bash/command"
+	bashfs "github.com/mark3labs/go-bash/fs"
 	"github.com/mark3labs/go-bash/fs/memfs"
 	"github.com/mark3labs/go-bash/fs/mountfs"
 )
@@ -64,15 +70,12 @@ func CommandToolInWorkspace(store *blob.Store, devices *device.Service, account,
 			if strings.HasPrefix(workdir, "sftp://") {
 				workdir = "ssh://" + strings.TrimPrefix(workdir, "sftp://")
 			}
-			target, err := Resolve(in.Workdir, workdir)
+			target, err := ResolveWorkspace(in.Workdir, workdir, root)
 			if err != nil {
 				return tool.Result{}, err
 			}
 			switch target.Scheme {
 			case "local":
-				if name, ok := WorkspaceName(root, target.Path); ok {
-					target.Path = name
-				}
 				return runBash(ctx, store, account, root, target.Path, in.Script)
 			case "ssh":
 				if !remote {
@@ -107,7 +110,7 @@ func CommandToolInWorkspace(store *blob.Store, devices *device.Service, account,
 }
 
 func runBash(ctx context.Context, store *blob.Store, account, root, cwd, script string) (tool.Result, error) {
-	base := BashFS{Context: ctx, Store: store, Account: account, Root: root}
+	base := BashFS{Context: ctx, Namespace: Namespace{Store: store, Account: account, Root: root}}
 	workspace, err := mountfs.New(mountfs.Options{Base: base})
 	if err != nil {
 		return tool.Result{}, err
@@ -127,8 +130,9 @@ func runBash(ctx context.Context, store *blob.Store, account, root, cwd, script 
 	if err := workspace.Mount("/home", memfs.New()); err != nil {
 		return tool.Result{}, err
 	}
-	runner, err := gobash.New(gobash.BashOptions{FS: workspace,
-		Env:             map[string]string{"HOME": "/", "PATH": "/bin:/usr/bin"},
+	runner, err := gobash.New(gobash.BashOptions{FS: shellWorkspace{FileSystem: workspace, namespace: base.Namespace, ctx: ctx},
+		Env:             map[string]string{"HOME": SpaceRoot, "PATH": "/bin:/usr/bin"},
+		CustomCommands:  []command.Command{safeMove(), safeLink()},
 		ExecutionLimits: &gobash.ExecutionLimits{MaxOutputSize: &outputLimit, MaxCommandCount: &commandLimit}})
 	if err != nil {
 		return tool.Result{}, err
@@ -141,4 +145,106 @@ func runBash(ctx context.Context, store *blob.Store, account, root, cwd, script 
 		return tool.Result{}, err
 	}
 	return tool.TextResult(fmt.Sprintf("Exit %d\n%s%s", result.ExitCode, result.Stdout, result.Stderr)), nil
+}
+
+type shellWorkspace struct {
+	bashfs.FileSystem
+	namespace Namespace
+	ctx       context.Context
+}
+
+func runtimePath(name string) bool {
+	for _, root := range shellRuntimeDirs {
+		if pathIn(name, root) {
+			return true
+		}
+	}
+	return false
+}
+
+func (w shellWorkspace) Rename(from, to string) error {
+	return w.rename(from, to, false)
+}
+
+func (w shellWorkspace) rename(from, to string, overwrite bool) error {
+	var runtime bool
+	for _, name := range []string{from, to} {
+		clean, err := blob.Clean(absolute(name))
+		if err != nil {
+			return err
+		}
+		if runtimePath(clean) {
+			if slices.Contains(shellRuntimeDirs[:], clean) {
+				return fs.ErrPermission
+			}
+			runtime = true
+			continue
+		}
+		entry, err := w.namespace.lookup(clean)
+		if err != nil {
+			return err
+		}
+		if entry.protected {
+			return fs.ErrPermission
+		}
+	}
+	if overwrite && !runtime {
+		return w.namespace.rename(w.ctx, absolute(from), absolute(to), true)
+	}
+	return w.FileSystem.Rename(from, to)
+}
+
+func (w shellWorkspace) Link(from, to string) error {
+	if !runtimePath(bashfs.Clean(absolute(from))) || !runtimePath(bashfs.Clean(absolute(to))) {
+		return fs.ErrPermission
+	}
+	return w.FileSystem.Link(from, to)
+}
+
+// The upstream mv tries to delete an existing target before renaming. Record
+// that it chose to overwrite and leave both operations to the storage transaction.
+func safeMove() command.Command {
+	builtin := mv.New()
+	return command.Define("mv", func(ctx context.Context, args []string, c *command.Context) command.Result {
+		local := *c
+		local.FS = &moveFS{FileSystem: c.FS}
+		return builtin.Execute(ctx, args, &local)
+	})
+}
+
+type moveFS struct {
+	bashfs.FileSystem
+	replace string
+}
+
+func (f *moveFS) RemoveAll(target string) error {
+	f.replace = target
+	return nil
+}
+
+func (f *moveFS) Rename(from, to string) error {
+	overwrite := f.replace == to
+	f.replace = ""
+	if workspace, ok := f.FileSystem.(shellWorkspace); ok {
+		return workspace.rename(from, to, overwrite)
+	}
+	return f.FileSystem.Rename(from, to)
+}
+
+func safeLink() command.Command {
+	builtin := ln.New()
+	return command.Define("ln", func(ctx context.Context, args []string, c *command.Context) command.Result {
+		local := *c
+		local.FS = linkFS{FileSystem: c.FS}
+		return builtin.Execute(ctx, args, &local)
+	})
+}
+
+type linkFS struct{ bashfs.FileSystem }
+
+func (f linkFS) Remove(name string) error {
+	if !runtimePath(bashfs.Clean(absolute(name))) {
+		return fs.ErrPermission
+	}
+	return f.FileSystem.Remove(name)
 }

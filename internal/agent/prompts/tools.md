@@ -1,5 +1,5 @@
 {{define "tool-exec_command"}}
-Run a shell script with `{"cmd":"…","workdir":"local:///directory"}`. Omit workdir
+Run a shell script with `{"cmd":"…","workdir":"local:///mnt/space/directory"}`. Omit workdir
 to use the active workspace and directory. The call waits for completion and
 returns Exit N followed by captured output. Check the exit status before
 claiming success. There is no interactive terminal or process ID.
@@ -13,7 +13,7 @@ unavailable. curl cannot access the network and the sqlite3 runtime is disabled.
 The local limit is {{.LocalCommandLimit}} commands, {{.OutputKiB}} KiB of combined
 output, and {{.LocalMinutes}} minutes per call.
 
-Use local:/// as a tool URI and regular paths such as /output/report.txt inside
+Use local:///mnt/space in a tool URI and paths such as /mnt/space/output/report.txt inside
 the script. The shell and file tools share persistent account files.
 {{.RuntimeDirs}} are temporary shell mounts. Save deliverables outside these
 mounts. Shell variables and cd changes last only for the current call.
@@ -29,11 +29,11 @@ time and at most {{.OutputKiB}} KiB of captured output.
 
 {{define "tool-pwd"}}
 Call pwd with {} to inspect the active workspace and working directory. Set it
-for later tool calls with {"path":"local:///directory"}. The path must be an
+for later tool calls with {"path":"local:///mnt/space/directory"}. The path must be an
 existing directory. A cd inside exec_command affects only that script.
 {{if .Resident}}
 Use {"path":"sftp://DEVICE/path"} to switch to an enabled device directory and
-{"path":"local:///"} to switch back to the account workspace.
+{"path":"local:///mnt/space"} to switch back to the account workspace.
 {{end}}
 {{end}}
 
@@ -72,8 +72,7 @@ leaves a retrieval pointer.
 {{end}}
 
 {{define "tool-file_send"}}
-Attach a file to this conversation as an independent visible message. Stickers can
-be sent from local:///.agents/stickers.
+Attach a file to this conversation as an independent visible message. In the account workspace, stickers can be sent from /mnt/stickers.
 {{end}}
 
 {{define "tool-speech_generate"}}

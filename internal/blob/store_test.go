@@ -66,6 +66,17 @@ func TestDedupAndCleanup(t *testing.T) {
 	if err := store.CleanUnreferenced(ctx, time.Now().Add(time.Second)); err != nil {
 		t.Fatal(err)
 	}
+	if count() != 1 {
+		t.Fatal("trash did not retain the shared blob")
+	}
+	for _, id := range []string{"a", "b"} {
+		if err := store.ClearTrash(ctx, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := store.CleanUnreferenced(ctx, time.Now().Add(time.Second)); err != nil {
+		t.Fatal(err)
+	}
 	if count() != 0 {
 		t.Fatal("unreferenced blob was not removed")
 	}

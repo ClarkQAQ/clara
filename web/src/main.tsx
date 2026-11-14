@@ -1,9 +1,10 @@
 import React, { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
+import { createPortal } from 'react-dom'
 import {
   Archive, ArrowDown, ArrowLeft, ArrowUp, Bookmark, File, Folder, History, House, MessageCircleDashed,
   List, LogOut, Monitor, MoreHorizontal, LayoutGrid, Palette, Database, Link2, Shield, Image, BookOpen, RotateCcw, Pause, SlidersHorizontal, PanelLeft, Plus, Search,
-  Settings, Volume2, Play, Square, SquarePen, Trash2, X, Reply, Clock, ChevronDown, ChevronRight, Lock, LockOpen, GitBranch,
+  Settings, Sparkles, Sticker, Volume2, Play, Square, SquarePen, Trash2, X, Reply, Clock, ChevronDown, ChevronRight, Lock, LockOpen, GitBranch,
 } from 'lucide-react'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { api, download, fileRequest, tokenKey } from './api'
@@ -21,16 +22,23 @@ import { adminNav, adminPath, adminSection, pendingAdminLogin, rememberedAdminSe
 import { Integrations, channelPlatforms } from './integrations'
 import { ClaraAction, TurnMode } from './rpc/clara/v1/conversations_pb'
 import { ContextOperationStatus, isActiveTurn, Markdown, MessageActions, PlanPrompt, QuestionCard, TurnProcess } from './agent-timeline'
+import { buildAgentTurnGroups, type AgentTurnGroup } from './agent-turn-groups'
+import { AgentTurnNavigation } from './agent-turn-navigation'
 import { Appearance, Dialog, FilePicker, ModelPicker, SchedulePage, Storage, formatBytes, palette, useAutomations } from './workspace'
+import { GlobalInstructions } from './global-instructions'
+import { SkillsPage, StickersPage, TrashPage } from './library-assets'
 import { defaultChoice, resolveModelChoice, type ModelChoice } from './reasoning'
 import { mobileNavigation, SidebarResize } from './sidebar-resize'
 import { useSidebarPreview, type NavigationArea } from './sidebar-preview'
 import { PreferencesProvider, usePreferences } from './preferences'
-import { useChatScroll } from './chat-scroll'
+import { getTimelineViewport, useChatScroll } from './chat-scroll'
 import { useSmartPunctuation } from './smart-punctuation'
+import { useInputActivity } from './use-input-activity'
 import { ProjectIcon, SidebarConversations } from './sidebar-conversations'
 import { conversationIndicator, ReplyNotices, useConversationActivity, type ConversationIndicator } from './conversation-activity'
 import { ClaraAvatar, HomeGreeting, claraAvatarPresets } from './clara-avatar'
+import { ClaraFace } from './clara-face'
+import { conversationFaceState, faceStatusLabels, useFaceCompletion, useFaceFeedback } from './conversation-face'
 import { ComposerActions, type ComposerActionsHandle } from './composer-actions'
 import { useComposerLayout } from './composer-layout'
 import { ChatSearch } from './chat-search'
@@ -67,7 +75,7 @@ const ProposalCard = lazy(() => import('./proposal-card'))
 
 type Page = NavigationArea | 'archive'
 const personalSettingsSections=[
-  ['general','常规',Settings],['appearance','外观',Palette],['account','账号与安全',Shield],
+  ['general','常规',Settings],['personalization','个性化',SlidersHorizontal],['appearance','外观',Palette],['account','账号与安全',Shield],
   ['archive','已归档的聊天',Archive],['voice','语音',Volume2],['storage','存储',Database],
 ] as const
 const integrationSettingsSections=[
@@ -75,6 +83,9 @@ const integrationSettingsSections=[
 ] as const
 const settingsSections=[...personalSettingsSections,...integrationSettingsSections] as const
 type Section = typeof settingsSections[number][0]
+const managedLibrarySections=[['skills','技能',Sparkles,SkillsPage],['stickers','贴纸',Sticker,StickersPage]] as const
+const librarySections=[['all','全部',BookOpen],['images','图像',Image],...managedLibrarySections] as const
+type LibrarySection = typeof librarySections[number][0] | 'trash'
 const pageNames:Record<Page,string>={chat:'Clara Cloud',settings:'设置',files:'资料空间',archive:'设置',schedule:'定时任务'}
 type AgentKind='clara'|'chat'
 
@@ -180,7 +191,8 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
   const page=admin?'settings':workspacePage
   const [section,setSection]=useState<Section>('general')
   const [settingsTerm,setSettingsTerm]=useState('')
-  const [images,setImages]=useState(false)
+  const [librarySection,setLibrarySection]=useState<LibrarySection>('all')
+  const ManagedLibraryPage = librarySection==='trash' ? TrashPage : managedLibrarySections.find(([key]) => key===librarySection)?.[3]
   const [fileCreateOpen,setFileCreateOpen]=useState(false)
   const [scheduleID,setScheduleID]=useState('')
   const [taskDraft,setTaskDraft]=useState<{title:string;expression:string;prompt:string;id?:string;enabled?:boolean}>()
@@ -203,10 +215,13 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
   const [search, setSearch] = useState(false)
   const [sendingDraft, setSendingDraft] = useState<number>()
   const [homeDraft, setHomeDraft] = useState(0)
+  const [homeInputActive, setHomeInputActive] = useState(false)
+  const [homeActionsOpen, setHomeActionsOpen] = useState(false)
   const [temporaryMode, setTemporaryMode] = useState(false)
   const [temporaryChat, setTemporaryChat] = useState<Conversation>()
   const [timelineTitle, setTimelineTitle] = useState<{ id: string; pending: boolean }>()
   const [savingTemporary, setSavingTemporary] = useState(false)
+  const [faceSlot, setFaceSlot] = useState<HTMLSpanElement | null>(null)
   const navButton = useRef<HTMLButtonElement>(null)
   const rail = useRef<HTMLElement>(null)
   const sidebarButton = useRef<HTMLButtonElement>(null)
@@ -547,6 +562,12 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
     }
   }
 
+  function openLibrary(value: LibrarySection) {
+    activateSidebarPage('files')
+    setFileCreateOpen(false)
+    setLibrarySection(value)
+  }
+
   function railButton(area: NavigationArea, label: string, icon: React.ReactNode) {
     return <IconButton className={area === 'chat' ? 'icon rail-home' : undefined} label={label} side="right"
       aria-current={activeArea === area ? 'page' : undefined} {...sidebarPreviewTrigger(area)}
@@ -596,12 +617,17 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
             openAdmin(key as AdminSection)
             requestAnimationFrame(()=>document.querySelector<HTMLElement>('.admin-content h1')?.focus({preventScroll:true}))
           }} />}
-        </div> : sidebarArea==='files' ? <div className="nav-content">
-          <button className="nav-row" onClick={()=>{activateSidebarPage('files');setFileCreateOpen(true)}}><Plus />创建</button>
-          <div className="nav-caption">资料空间</div>
-          <button className={'nav-row '+(!images?'selected':'')} onClick={()=>{activateSidebarPage('files');setImages(false)}}><BookOpen />全部</button>
-          <button className={'nav-row '+(images?'selected':'')} onClick={()=>{activateSidebarPage('files');setImages(true)}}><Image />图像</button>
-        </div> : sidebarArea==='schedule' ? <div className="nav-content">
+        </div> : sidebarArea==='files' ? <>
+          <div className="nav-content library-sidebar-links">
+            <button className="nav-row" onClick={()=>{openLibrary('all');setFileCreateOpen(true)}}><Plus />创建</button>
+            <div className="nav-caption">资料空间</div>
+            {librarySections.map(([key,label,Icon]) => <button type="button" key={key}
+              className={'nav-row '+(librarySection===key?'selected':'')} aria-current={librarySection===key?'page':undefined}
+              onClick={()=>openLibrary(key)}><Icon />{label}</button>)}
+          </div>
+          <div className="library-sidebar-footer"><button type="button" className={'nav-row '+(librarySection==='trash'?'selected':'')}
+            aria-current={librarySection==='trash'?'page':undefined} onClick={()=>openLibrary('trash')}><Trash2 />回收站</button></div>
+        </> : sidebarArea==='schedule' ? <div className="nav-content">
           <button className="nav-row" onClick={newTask}><Plus />新建任务</button>
           {!!schedule.items.length && <label className="sidebar-search"><Search /><input aria-label="搜索任务" placeholder="搜索任务" value={scheduleTerm} onChange={event=>setScheduleTerm(event.target.value)} /></label>}
           {!schedule.items.length && <p className="nav-caption">没有已安排的任务</p>}
@@ -611,7 +637,7 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
         <div className="sidebar-chat-content" hidden={sidebarArea!=='chat'}>
           <div className="nav-shortcuts">
             <button className="nav-row" onClick={() => choose('chat')}><SquarePen />新聊天</button>
-            <button className={'nav-row ' + (current?.clara ? 'selected' : '')} aria-label={clara?.title ?? 'Clara'} onClick={() => void openClara()}><ClaraAvatar path={clara?.avatarPath} color={clara?.color} name={clara?.title} />{clara?.title ?? 'Clara'}{claraUnread && <span className="clara-shortcut-unread" aria-label="有未读回复" />}</button>
+            <button className={'nav-row ' + (current?.clara ? 'selected' : '')} aria-label={clara?.title ?? 'Clara'} onClick={() => void openClara()}><ClaraAvatar path={clara?.avatarPath ?? 'preset:clara/face'} color={clara?.color} name={clara?.title} />{clara?.title ?? 'Clara'}{claraUnread && <span className="clara-shortcut-unread" aria-label="有未读回复" />}</button>
           </div>
           <SidebarConversations conversations={conversations} active={active} choose={id=>choose('chat',id)} newChat={()=>choose('chat')}
             rename={setRenameItem} refresh={refresh} report={report} projects={projects} setProjects={setProjects} refreshProjects={refreshProjects}
@@ -632,6 +658,7 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
         <IconButton className="icon nav-open" ref={navButton} label="展开导航" aria-controls="workspace-sidebar"
           aria-expanded={drawer} onClick={toggleSidebar}><PanelLeft /></IconButton>
         {page==='chat' && project && <ProjectIcon project={project} className="topbar-project-icon" />}
+        {page==='chat' && current && !current.clara && <span className="topbar-face-slot" ref={setFaceSlot} />}
         <span className="topbar-title" data-title-pending={page === 'chat' && current && titlePending(current.id) || undefined}>
           {page==='chat' ? (current?.clara ? '' : current?.title ?? project?.title) : pageNames[page]}
         </span>
@@ -643,8 +670,9 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
         <div id="chat-actions" hidden={page!=='chat'} />
       </header>
       {admin && <Suspense fallback={<section className="page-content settings-content" role="status">正在读取后台…</section>}><AdminPage section={admin} currentAccount={account.id} onAccount={setAccount} /></Suspense>}
-      {!admin && page === 'settings' && <SettingsPage key={section} section={section} openFiles={()=>choose('files')} report={report} />}
-      {page === 'files' && <FilesPage report={report} images={images} createOpen={fileCreateOpen} setCreateOpen={setFileCreateOpen} />}
+      {!admin && page === 'settings' && <SettingsPage key={section} section={section} openFiles={()=>openLibrary('all')} report={report} />}
+      {page === 'files' && (ManagedLibraryPage ? <ManagedLibraryPage /> :
+        <FilesPage report={report} images={librarySection==='images'} createOpen={fileCreateOpen} setCreateOpen={setFileCreateOpen} />)}
       {page==='schedule' && <SchedulePage item={schedule.items.find(item=>item.id===scheduleID)} draft={taskDraft} edit={setTaskDraft} close={()=>setTaskDraft(undefined)} pick={setScheduleID} refresh={schedule.refresh} report={report} />}
       {page === 'archive' && <section className="page-content"><h1>已归档的聊天</h1>
         {conversations.filter(item => item.archived).map(item => <div className="setting-row" key={item.id}>
@@ -656,16 +684,18 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
         <Chat key={current.id} conversation={current} branchSource={branchSource} refresh={refresh} onTitle={updateTimelineTitle}
           goHome={() => choose('chat')} openConversation={id => choose('chat',id)}
           catalog={catalog} choice={modelChoice} changeModel={changeModel} savingModel={savingModel} refreshCatalog={refreshCatalog} report={report}
-          project={project} activity={activities.get(current.id)} visible={foreground && !drawer && !search && currentChat === current.id} markRead={markRead} /> :
+          project={project} faceSlot={faceSlot} activity={activities.get(current.id)} visible={foreground && !drawer && !search && page === 'chat' && (current.temporary || currentChat === current.id)} markRead={markRead} /> :
         active ? <div className="empty-main"><p>正在读取会话</p><button className="chip" onClick={() => choose('chat')}>返回主页</button></div> :
           <section className={temporaryMode ? 'home temporary-home' : 'home'}>
             {temporaryMode ? <div className="temporary-intro">
               <h1>临时聊天</h1>
               <p>离开或刷新时结束聊天。点「保存聊天」可将对话加入历史记录。</p>
-            </div> : !project && <HomeGreeting key={homeDraft} avatar={clara?.avatarPath} color={clara?.color} name={clara?.title} />}
+            </div> : !project && <HomeGreeting key={homeDraft} avatar={clara?.avatarPath} color={clara?.color} name={clara?.title}
+              inputActive={homeInputActive} visible={foreground && !drawer && !search && !homeActionsOpen && page === 'chat'} />}
             <div className="home-compose"><Composer key={homeDraft} compact={temporaryMode} focusRequest={homeDraft} onSend={start} catalog={catalog} choice={modelChoice} refreshCatalog={refreshCatalog} changeModel={changeModel}
               report={report} busy={sendingDraft === homeDraft || savingModel || !!draftProject && !project} placeholder={temporaryMode ? '发送消息' : project ? '在「' + project.title + '」中新建聊天' : '交给 Clara Cloud'}
-              project={project} onFile={file => uploadAttachment(file, draftProject).catch(reason => {report(reason);throw reason})} />
+              project={project} onInputActivity={setHomeInputActive} onActionsOpenChange={setHomeActionsOpen} visible={foreground && !drawer && !search && page === 'chat'}
+              onFile={file => uploadAttachment(file, draftProject).catch(reason => {report(reason);throw reason})} />
             </div>
           </section>}</div>
     </main>
@@ -692,12 +722,13 @@ type ComposerSubmission = {
   replyTo?: string
 }
 
-function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabel = '停止回复', forceQueue = false, onFile, catalog, choice, changeModel, refreshCatalog, report, planPrompt, focusRequest, conversationId, queue, setQueue, project, suspended = false, compact = false }: {
+function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabel = '停止回复', forceQueue = false, onFile, catalog, choice, changeModel, refreshCatalog, report, planPrompt, focusRequest, conversationId, queue, setQueue, project, suspended = false, compact = false, onInputActivity, onActionsOpenChange, visible = true }: {
   conversationId?: string; queue?: MessageQueue; setQueue?: (queue: MessageQueue) => void
   onSend: (text: string, paths: string[], requestId: string, options: ComposerSubmission) => Promise<void>; busy?: boolean; placeholder: string; reply?: ChatMessage;
   clearReply?: () => void; stop?: () => Promise<unknown>; stopLabel?: string; forceQueue?: boolean; onFile?: (file: File) => Promise<string>
   catalog?:ListModelsResponse; choice:ModelChoice; changeModel:(choice:ModelChoice)=>Promise<void>; refreshCatalog:()=>void; report:ErrorHandler
   planPrompt?: React.ReactNode; focusRequest?: number; compact?: boolean; project?: SidebarGroup; suspended?: boolean
+  onInputActivity?: (active: boolean) => void; onActionsOpenChange?: (open: boolean) => void; visible?: boolean
 }) {
   const [value, setValue] = useState('')
   const {appearance, composer: composerPreference, ready: preferencesReady}=usePreferences()
@@ -721,11 +752,16 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
   const [searchValue,setSearchValue]=useState('')
   const [skills,setSkills]=useState<Pick<Skill,'name'|'path'>[]>([])
   const actions=useRef<ComposerActionsHandle>(null)
+  const inputActivity = useInputActivity(onInputActivity, visible && !suspended && !planPrompt && !addMenu && !sending && !acting)
   const [filePicker,setFilePicker]=useState(false)
   const composer=useRef<HTMLFormElement>(null)
   useLayoutEffect(() => {
     if (focusRequest) input.current?.focus()
   }, [focusRequest])
+  useLayoutEffect(() => {
+    onActionsOpenChange?.(addMenu)
+  }, [addMenu, onActionsOpenChange])
+  useEffect(() => () => onActionsOpenChange?.(false), [onActionsOpenChange])
   useEffect(()=>{
     if(!addMenu)return
     const close=(event:PointerEvent)=>{if(!composer.current?.contains(event.target as Node) || (event.target as Element).closest('.model-anchor'))setAddMenu(false)}
@@ -825,6 +861,7 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
     submission.current = {draftKey, modeKey, contextQueue:queueOnly}
     requestId.current ||= crypto.randomUUID()
     sendLock.current=true
+    inputActivity.clear()
     setSending(true)
     const text = [...skills.map(skill => `使用技能「${skill.name}」（${skill.path}）。`), value].filter(Boolean).join('\n\n')
     try {
@@ -853,12 +890,27 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
       <span>{skill.name}</span><IconButton label={'移除技能 ' + skill.name} disabled={sending || acting} onClick={() => {setSkills(items => items.filter(item => item.path !== skill.path));requestId.current=''}}><X /></IconButton>
     </span>)}</div>}
     {blockedProjectInput && <p className="subtle" role="status">项目已停用资料空间，请移除之前选取的资料和技能。</p>}
-    <textarea onInput={addMenu ? undefined : punctuation.onInput} onCompositionStart={addMenu ? undefined : punctuation.onCompositionStart} onCompositionEnd={addMenu ? undefined : punctuation.onCompositionEnd}
+    <textarea onInput={event => {
+      if (addMenu) return
+      punctuation.onInput(event)
+      inputActivity.pulse()
+    }} onCompositionStart={() => {
+      if (addMenu) return
+      punctuation.onCompositionStart()
+      inputActivity.pulse()
+    }} onCompositionUpdate={inputActivity.pulse} onCompositionEnd={() => {
+      if (addMenu) return
+      punctuation.onCompositionEnd()
+      inputActivity.pulse()
+    }} onBlur={inputActivity.clear}
       ref={input} readOnly={sending || acting} value={addMenu ? searchValue : value} rows={1} placeholder={addMenu ? '搜索操作和技能' : placeholder} aria-label={placeholder}
       onChange={event => {if(addMenu)setSearchValue(event.target.value);else {requestId.current='';setValue(event.target.value)}}}
       onKeyDown={event => {
         if(addMenu) {actions.current?.keyDown(event);return}
-        if(punctuation.onKeyDown(event))return
+        if(punctuation.onKeyDown(event)) {
+          inputActivity.pulse()
+          return
+        }
         if(event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {event.preventDefault();void send(event.altKey)}
       }} />
     <div className="composer-tools">
@@ -898,6 +950,7 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
 
 type Timeline = Pick<GetTimelineResponse, 'messages' | 'turns' | 'hasOlder' | 'queue' | 'contextOperations'> & {
   events: Event[]; planMode?: boolean; playbackEpoch: number; liveTurns: Set<string>; liveMessages: Set<string>
+  connectionEpoch: number
 }
 
 function mergeEvents(first: Event[], second: Event[]) {
@@ -917,9 +970,9 @@ function isDraftEvent(event: Event) {
   return event.kind === 'text.delta' || event.kind === 'reasoning.preview'
 }
 
-function useTimeline(id: string, smooth: boolean, resident: boolean, refresh: () => Promise<void>, onTitle: (id: string, value: TimelineTitle) => void) {
+function useTimeline(id: string, smooth: boolean, resident: boolean, refresh: () => Promise<void>, onTitle: (id: string, value: TimelineTitle) => void, onFace: (event?: Event) => void) {
   const [timeline, setTimeline] = useState<Timeline>({
-    messages: [], turns: [], events: [], contextOperations: [], hasOlder: false, playbackEpoch: 0, liveTurns: new Set(), liveMessages: new Set(),
+    messages: [], turns: [], events: [], contextOperations: [], hasOlder: false, playbackEpoch: 0, connectionEpoch: 0, liveTurns: new Set(), liveMessages: new Set(),
   })
   const [online, setOnline] = useState(true)
   const [missing, setMissing] = useState(false)
@@ -930,6 +983,8 @@ function useTimeline(id: string, smooth: boolean, resident: boolean, refresh: ()
   refreshMetadata.current = refresh
   const updateTitle = useRef(onTitle)
   updateTitle.current = onTitle
+  const faceEvents = useRef(onFace)
+  faceEvents.current = onFace
 
   function setFeedback(message: string, disliked: boolean) {
     setTimeline(previous => ({...previous, messages: previous.messages.map(item => item.id === message ? {...item, disliked} : item)}))
@@ -949,7 +1004,7 @@ function useTimeline(id: string, smooth: boolean, resident: boolean, refresh: ()
       queued = []
       if (!signal.aborted) setTimeline(previous => ({...previous, events: [...previous.events, ...batch]}))
     }
-    async function snapshot(live: boolean) {
+    async function snapshot(live: boolean, newSubscription = false) {
       const value = await (resident ? api.getClaraTimeline : api.getTimeline)({id}, {signal})
       if (signal.aborted) return
       if ('titlePending' in value) updateTitle.current(id, value)
@@ -982,7 +1037,8 @@ function useTimeline(id: string, smooth: boolean, resident: boolean, refresh: ()
         return {messages: [...older, ...value.messages], turns: [...value.turns, ...olderTurns],
           events: mergeEvents(oldEvents, value.process), hasOlder: didPage.current && !gap ? previous.hasOlder : value.hasOlder,
           contextOperations: mergeContextOperations(oldOperations, value.contextOperations),
-          queue:previous.queue && value.queue && previous.queue.version > value.queue.version ? previous.queue : value.queue, planMode: value.planMode, playbackEpoch: previous.playbackEpoch + (live ? 0 : 1), liveTurns, liveMessages}
+          queue:previous.queue && value.queue && previous.queue.version > value.queue.version ? previous.queue : value.queue, planMode: value.planMode,
+          playbackEpoch: previous.playbackEpoch + (live ? 0 : 1), connectionEpoch: previous.connectionEpoch + (newSubscription ? 1 : 0), liveTurns, liveMessages}
       })
       cursor = value.cursor
     }
@@ -991,13 +1047,24 @@ function useTimeline(id: string, smooth: boolean, resident: boolean, refresh: ()
       while (!signal.aborted) {
         let watching = false
         try {
-          await snapshot(cursorExpired)
+          faceEvents.current()
+          await snapshot(cursorExpired, true)
+          if (signal.aborted) return
           cursorExpired = false
           setOnline(true)
           watching = true
+          let lastFaceSequence = cursor
           for await (const item of (resident ? api.watchClara : api.watchConversation)({id, after:cursor}, {signal})) {
             const event = item.event
-            if (!event || event.sequence <= cursor) continue
+            if (!event || signal.aborted) continue
+            if (event.kind === 'face.expression') {
+              if (event.sequence <= lastFaceSequence) continue
+              lastFaceSequence = event.sequence
+              if (event.sequence > cursor) cursor = event.sequence
+              faceEvents.current(event)
+              continue
+            }
+            if (event.sequence <= cursor) continue
             if (smooth && event.kind === 'text.delta') {
               cursor = event.sequence
               queued.push(event)
@@ -1042,6 +1109,8 @@ function useTimeline(id: string, smooth: boolean, resident: boolean, refresh: ()
             return
           }
           if (code === Code.Unauthenticated) return
+        } finally {
+          if (!signal.aborted) faceEvents.current()
         }
         flush()
         await new Promise(resolve => setTimeout(resolve, 600))
@@ -1090,17 +1159,28 @@ type ContextRequest = {
   resolve: (operation?: ContextOperation) => void
 }
 
-function Chat({ conversation, branchSource, refresh, onTitle, goHome, openConversation, catalog, choice, changeModel, savingModel, refreshCatalog, report, project, activity, visible, markRead }: {
+function Chat({ conversation, branchSource, refresh, onTitle, goHome, openConversation, catalog, choice, changeModel, savingModel, refreshCatalog, report, project, activity, visible, markRead, faceSlot }: {
   conversation: Conversation; refresh: () => Promise<void>; goHome: () => void; openConversation: (id:string) => void; catalog?:ListModelsResponse; refreshCatalog:()=>void; report: ErrorHandler
   choice:ModelChoice; changeModel:(choice:ModelChoice)=>Promise<void>; savingModel:boolean; project?:SidebarGroup; branchSource?:Conversation
   activity?:ConversationActivity; visible:boolean; markRead:(id:string,sequence:bigint)=>void
   onTitle: (id: string, value: TimelineTitle) => void
+  faceSlot: HTMLSpanElement | null
 }) {
-  const {messages: timelineMessages, turns, events, contextOperations, online, missing, hasOlder, paging, loadOlder, queue, setQueue, planMode: timelineMode, setFeedback, liveTurns, liveMessages, playbackEpoch} =
-    useTimeline(conversation.id, !conversation.clara, conversation.clara, refresh, onTitle)
+  const {reducedMotion} = usePreferences()
+  const [inputActive, setInputActive] = useState(false)
+  const face = useFaceFeedback(visible)
+  const {messages: timelineMessages, turns, events, contextOperations, online, missing, hasOlder, paging, loadOlder, queue, setQueue, planMode: timelineMode, setFeedback, liveTurns, liveMessages, playbackEpoch, connectionEpoch} =
+    useTimeline(conversation.id, !conversation.clara, conversation.clara, refresh, onTitle, face.receive)
+  useFaceCompletion(turns, connectionEpoch, visible && online, face.complete)
   const messages = useMemo(() => conversation.clara
     ? timelineMessages.filter(message => message.role !== 'callback' && !message.callback)
     : timelineMessages, [conversation.clara, timelineMessages])
+  const turnGroups = useMemo(() => conversation.clara ? undefined : buildAgentTurnGroups(messages, conversation.branchAfterMessageSequence),
+    [conversation.clara, conversation.branchAfterMessageSequence, messages])
+  const turnNavigation = turnGroups && turnGroups.entries.length > 3 ? turnGroups.entries : undefined
+  const [turnTarget, setTurnTarget] = useState<string>()
+  const turnTargetTimer = useRef<number>(undefined)
+  useEffect(() => () => window.clearTimeout(turnTargetTimer.current), [])
   const [panel, setPanel] = useState(false)
   const [startAtTop] = useState(conversation.temporary)
   const panelRef = useRef<HTMLElement>(null)
@@ -1159,7 +1239,14 @@ function Chat({ conversation, branchSource, refresh, onTitle, goHome, openConver
     && latest?.proposal && proposalTurn && proposalTurn.mode === TurnMode.PLAN && proposalTurn.state === 'completed'
     && dismissedPlan !== latest.id && !sessionStorage.getItem('clara.plan.dismissed.' + latest.id) ? latest : undefined
 
-  const {scroll,pageAnchor,followReveal,jumpToLatest,onScroll,awayFromLatest}=useChatScroll(conversation.clara,forceQueue,[messages,events,turns,contextOperations,optimisticContextOperation,proposal?.id])
+  const {scroll,pageAnchor,followReveal,jumpToLatest,jumpToMessage,onScroll,awayFromLatest}=useChatScroll(conversation.clara,forceQueue,[messages,events,turns,contextOperations,optimisticContextOperation,proposal?.id])
+
+  function jumpToTurn(entry: AgentTurnGroup) {
+    if (!jumpToMessage(entry.targetMessageId)) return
+    window.clearTimeout(turnTargetTimer.current)
+    setTurnTarget(entry.inputMessageId)
+    if (entry.inputMessageId) turnTargetTimer.current = window.setTimeout(() => setTurnTarget(undefined), 1500)
+  }
   useEffect(() => {
     if (panel) {
       void api.listDevices({}).then(value => setDevices(value.devices)).catch(report)
@@ -1193,7 +1280,7 @@ function Chat({ conversation, branchSource, refresh, onTitle, goHome, openConver
     void loadOlder(() => {
       const node = scroll.current
       if (!node || conversation.clara) return
-      const top = node.getBoundingClientRect().top + (parseFloat(getComputedStyle(node).scrollPaddingBlockStart) || 0)
+      const {top} = getTimelineViewport(node)
       const rows = node.querySelectorAll<HTMLElement>('[data-timeline-message]')
       const anchor = Array.from(rows).find(row => row.getBoundingClientRect().bottom > top)
       if (anchor) pageAnchor.current = {node: anchor, offset: anchor.getBoundingClientRect().top}
@@ -1326,13 +1413,17 @@ function Chat({ conversation, branchSource, refresh, onTitle, goHome, openConver
   const residentStatus = !online ? '重新连接中' : conversation.paused ? '已暂停' : forceQueue ? '整理记忆' : running?.state==='queued' ? '等待开始' : running
     ? progressEvent?.kind==='tool' ? toolStatus[progressEvent.text] ?? '忙着做事' : progressEvent?.kind==='task' ? '协作中' : progressEvent?.kind==='plan' ? '梳理计划' : '正在思考'
     : ''
+  const faceState = conversationFaceState({online, paused: conversation.paused, organizing: forceQueue, running, turns, events, queued: !!queue?.messages.length, awaitingPlan: !!proposal})
+  const faceStatus = faceStatusLabels[faceState]
+  const latestResidentResult = conversation.clara ? turns.find(turn => !isActiveTurn(turn)) : undefined
 
   function process(turn: Turn, final?: ChatMessage, renderFinal?: (draft?: string) => React.ReactNode) {
     const group = processes.get(turn.id) ?? []
     const latestDelivery = group.findLast(item => item.kind === 'channel.interrupted' || item.kind === 'channel.retry')
     const delivery = !conversation.clara && latestDelivery?.kind === 'channel.interrupted' ? latestDelivery : undefined
+    const error = !conversation.clara || turn.id === latestResidentResult?.id || turn.requiresConfirmation ? turn.error : ''
     const notices = <>
-      {turn.error && <p className="error">{turn.error}</p>}
+      {error && <p className="error">{error}</p>}
       {turn.requiresConfirmation && <button className="chip" disabled={conversation.locked} onClick={() => {
         if (confirm('确认已核对上一次操作的结果？确认后可以发送新消息继续。')) {
           void api.confirmInterruptedTurn({id:conversation.id,turnId:turn.id}).catch(report)
@@ -1353,7 +1444,7 @@ function Chat({ conversation, branchSource, refresh, onTitle, goHome, openConver
     const pending = group.findLast(item => item.kind === 'question')
     const answered = group.findLast(item => item.kind === 'question.answered')
     const activeQuestion = pending && (!answered || answered.sequence < pending.sequence) && turn.id === running?.id
-    if (!turn.error && !turn.requiresConfirmation && !activeQuestion) return null
+    if (!error && !turn.requiresConfirmation && !activeQuestion) return null
     return <div className="resident-notice" key={turn.id}>
       {notices}
       {activeQuestion && <QuestionCard event={pending} conversation={conversation.id} report={report} />}
@@ -1425,6 +1516,7 @@ function Chat({ conversation, branchSource, refresh, onTitle, goHome, openConver
     const rows = timelineMarkersBefore(message.sequence)
     rows.push(timelineDate(message.id, message.createdAt))
     const renderMessage = (draft?: string, reveals?: ReplyReveal[]) => <Message key={message.id} ownerId={conversation.id} message={message} draft={draft}
+      timelineTurn={turnGroups?.byMessage.get(message.id)} turnTarget={turnTarget === message.id}
       reveals={reveals} live={liveMessages.has(message.id)} quote={byMessage.get(message.replyTo)} onReply={conversation.locked ? undefined : () => {
       setReply(message)
       if (proposal) dismissProposal(proposal)
@@ -1452,6 +1544,8 @@ function Chat({ conversation, branchSource, refresh, onTitle, goHome, openConver
 
   return <div className={'chat-layout ' + (conversation.clara ? 'clara-chat' : 'ordinary-chat') + (panel ? ' with-panel':'')}
     data-color={conversation.color} data-start-at-top={startAtTop || undefined}>
+    {!conversation.clara && faceSlot && createPortal(<ClaraFace state={faceState} expression={face.reaction}
+      interactive visible={visible} reducedMotion={reducedMotion} inputActive={inputActive} label={conversation.title + ' 的头像'} statusLabel={faceStatus} />, faceSlot)}
     {!conversation.temporary && <div className="floating-actions">
       {conversation.clara && <IconButton label="Clara 详情" aria-expanded={panel} aria-controls="clara-details" onClick={() => {setPanel(!panel);setMenu(false)}}><SlidersHorizontal /></IconButton>}
       <div className="menu-anchor chat-options">
@@ -1479,11 +1573,12 @@ function Chat({ conversation, branchSource, refresh, onTitle, goHome, openConver
       </div>
     </div>}
     <div className="chat-center">
-      {conversation.clara && <button type="button" className="clara-identity" onClick={()=>setCustomize(true)} aria-label="定制 Clara">
-        <ClaraAvatar size="large" path={conversation.avatarPath} color={conversation.color} name={conversation.title} />
-        <span className="clara-caption"><h1 title={conversation.title}>{conversation.title}</h1><span className="clara-status" role="status" aria-live="polite" data-active={(!!running || forceQueue) && online && !conversation.paused}>{residentStatus}</span></span>
-      </button>}
-      <div className="timeline-region">
+      {conversation.clara && <div className="clara-identity">
+        <ClaraAvatar size="large" path={conversation.avatarPath} color={conversation.color} name={conversation.title}
+          face={{state: faceState, expression: face.reaction, interactive: true, visible, reducedMotion, inputActive, statusLabel: faceStatus}} />
+        <button type="button" className="clara-caption" onClick={()=>setCustomize(true)} aria-label="定制 Clara"><h1 title={conversation.title}>{conversation.title}</h1><span className="clara-status" role="status" aria-live="polite" data-active={(!!running || forceQueue) && online && !conversation.paused}>{faceState === 'waiting' || faceState === 'error' ? faceStatus : residentStatus}</span></button>
+      </div>}
+      <div className="timeline-region" data-turn-navigation={turnNavigation ? '' : undefined}>
         <div className="timeline" ref={scroll} onScroll={onScroll}>
           <div className="chat-content"><div className="timeline-body">
             {hasOlder && <div className="centered"><button className="chip" disabled={paging} onClick={readOlder}>载入更早的消息</button></div>}
@@ -1493,6 +1588,7 @@ function Chat({ conversation, branchSource, refresh, onTitle, goHome, openConver
             {[...turns].reverse().filter(turn => (conversation.clara || !finalMessages.has(turn.id)) && (conversation.clara || !lastMessages.has(turn.id) || (isActiveTurn(turn) && messages.at(-1)?.turnId !== turn.id))).map(turn => process(turn))}
           </div></div>
         </div>
+        {turnNavigation && <AgentTurnNavigation entries={turnNavigation} scroll={scroll} onJump={jumpToTurn} />}
         {!conversation.clara && awayFromLatest && <IconButton className="icon jump-latest" label="返回最新消息" onClick={jumpToLatest}><ArrowDown /></IconButton>}
       </div>
       <div className="chat-input">
@@ -1505,6 +1601,7 @@ function Chat({ conversation, branchSource, refresh, onTitle, goHome, openConver
         </div>}
         {conversation.archived && !conversation.locked && <p className="subtle centered">这段聊天已归档。</p>}
         {!conversation.archived && <Composer suspended={conversation.locked} compact={conversation.clara || conversation.temporary} onSend={send} conversationId={conversation.id} queue={queue} setQueue={setQueue} catalog={catalog} choice={choice} changeModel={changeModel} refreshCatalog={refreshCatalog} report={report} busy={savingModel} placeholder="发送消息" reply={reply} clearReply={() => setReply(undefined)} focusRequest={focusRequest} project={project}
+          onInputActivity={setInputActive} visible={visible}
           planPrompt={proposal && <PlanPrompt busy={approving||savingModel} approve={() => void approvePlan(proposal)} revise={() => dismissProposal(proposal, true)} dismiss={() => dismissProposal(proposal)} />}
           onFile={attach} forceQueue={forceQueue} stop={forceQueue || running ? stopChat : undefined}
           stopLabel={manualContextAction ? manualContextAction === 'fold' ? '停止折叠' : '停止压缩' : undefined} />}
@@ -1564,9 +1661,10 @@ function Chat({ conversation, branchSource, refresh, onTitle, goHome, openConver
   </div>
 }
 
-function Message({ ownerId, message, draft, reveals, live, quote, onReply, report, speechEnabled, ordinary }: {
+function Message({ ownerId, message, draft, reveals, live, quote, onReply, report, speechEnabled, ordinary, timelineTurn, turnTarget }: {
   ownerId: string; message: ChatMessage; draft?: string; reveals?: ReplyReveal[]; live?: boolean; quote?: ChatMessage; onReply?: () => void; report: ErrorHandler; speechEnabled?: boolean
   ordinary?: {branch?: () => void; feedback?: (disliked: boolean) => Promise<void>}
+  timelineTurn?: string; turnTarget?: boolean
 }) {
   const [audio, setAudio] = useState('')
   const [speaking, setSpeaking] = useState(false)
@@ -1600,6 +1698,7 @@ function Message({ ownerId, message, draft, reveals, live, quote, onReply, repor
   }
   const userFiles = ordinary && mine && message.attachments.length > 0
   return <article className={'message ' + (mine ? 'mine' : 'theirs') + (ordinary ? ' ordinary-message' : '') + (manager ? ' manager-message' : '')} data-timeline-message={message.id}
+    data-timeline-turn={timelineTurn} data-turn-target={turnTarget ? '' : undefined}
     data-streaming-reply={draft !== undefined ? '' : undefined} data-live-message={fading ? '' : undefined}>
     {userFiles && <div className="message-files">{message.attachments.map(file => <Attachment key={file.path} value={{...file, mime: imageMime(file.name)}} report={report} />)}</div>}
     <div className="message-content">
@@ -1747,6 +1846,7 @@ function SettingsPage({ report, section, openFiles }: {
   useEffect(() => {if(section==='devices')void refreshDevices().catch(report)}, [section])
   return <section className="page-content settings-content">
     <h1>{settingsSections.find(item=>item[0]===section)?.[1]}</h1>
+    {section==='personalization' && <GlobalInstructions />}
     {section==='appearance' && <Appearance />}
     {section==='storage' && <Storage openFiles={openFiles} report={report} />}
     {section==='general' && <ComposerSettings report={report} />}
@@ -1845,7 +1945,7 @@ function FilesPage({ report,images,createOpen,setCreateOpen }: {report:ErrorHand
           {fileMenu===file.path && <div className="popup">
             <button className="nav-row" onClick={()=>{setFileMenu('');setRelocate({file,copy:false})}}>移动或重命名</button>
             <button className="nav-row" onClick={()=>{setFileMenu('');setRelocate({file,copy:true})}}>复制</button>
-            <button className="nav-row danger" onClick={()=>{setFileMenu('');if(confirm(file.directory?'删除文件夹及其中的文件？':'删除此文件？'))void api.deleteFile({path:file.path,recursive:file.directory}).then(refresh).catch(report)}}>删除</button>
+            <button className="nav-row danger" onClick={()=>{setFileMenu('');if(!file.directory || confirm('将此文件夹及其中的文件移到回收站？'))void api.deleteFile({path:file.path,recursive:file.directory}).then(refresh).catch(report)}}>移到回收站</button>
           </div>}
         </div>
       </div>)}

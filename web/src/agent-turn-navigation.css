@@ -1,0 +1,55 @@
+.timeline-region[data-turn-navigation] {
+  container: turn-navigation-region / inline-size;
+}
+
+.turn-navigation {
+  display: none;
+  position: absolute;
+  z-index: 2;
+  inset-inline-start: 14px;
+  inset-block: calc(var(--timeline-top-overlap) + 8px) calc(var(--timeline-bottom-overlap) + 8px);
+  margin-block: auto;
+  block-size: max-content;
+  max-block-size: calc(100% - var(--timeline-top-overlap) - var(--timeline-bottom-overlap) - 16px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+@container turn-navigation-region (min-width: 800px) {
+  .turn-navigation { display: block; }
+  .timeline-region[data-turn-navigation] .chat-content {
+    padding-inline-start: max(22px, calc(50px - max(0px, (100% - var(--content) - 44px) / 2)));
+  }
+}
+
+.turn-navigation::-webkit-scrollbar { display: none; }
+
+.turn-navigation button {
+  display: flex;
+  align-items: center;
+  inline-size: 28px;
+  block-size: 10px;
+  padding: 0 1px;
+  border-radius: 3px;
+  outline-offset: -1px;
+  color: color-mix(in srgb, var(--foreground) 24%, var(--base));
+}
+
+.turn-navigation button[data-visible] {
+  color: color-mix(in srgb, var(--foreground) 74%, var(--base));
+}
+
+.turn-navigation button span {
+  inline-size: 6px;
+  block-size: 2px;
+  background: currentColor;
+  transition: inline-size 120ms ease-out, background-color 120ms ease-out;
+}
+
+.turn-navigation button:has(+ button + button:is(:hover, :focus-visible)) span,
+.turn-navigation button:is(:hover, :focus-visible) + button + button span { inline-size: 14px; }
+.turn-navigation button:has(+ button:is(:hover, :focus-visible)) span,
+.turn-navigation button:is(:hover, :focus-visible) + button span { inline-size: 20px; }
+.turn-navigation button:is(:hover, :focus-visible) { color: var(--foreground); }
+.turn-navigation button:is(:hover, :focus-visible) span { inline-size: 26px; }

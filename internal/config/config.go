@@ -54,6 +54,8 @@ type Env struct {
 	S3Prefix string `env:"S3_PREFIX" envDefault:"clara/"`
 	// BlobGrace is the minimum age of an unreferenced object before removal.
 	BlobGrace time.Duration `env:"BLOB_GRACE" envDefault:"24h"`
+	// TrashRetention is how long deleted files can be restored.
+	TrashRetention time.Duration `env:"TRASH_RETENTION" envDefault:"168h"`
 	// MaxFileBytes bounds a single uploaded or generated file.
 	MaxFileBytes int64 `env:"MAX_FILE_BYTES" envDefault:"33554432"`
 	// QuotaStorageBytes caps logical storage per account. Zero is unlimited.
@@ -117,7 +119,7 @@ func Load() (Env, error) {
 	if err := env.Parse(&cfg); err != nil {
 		return Env{}, err
 	}
-	if cfg.MaxConcurrentTurns < 1 || cfg.MaxFileBytes < 1 || cfg.BlobGrace <= 0 || cfg.SessionTTL <= 0 || cfg.QuotaStorageBytes < 0 || cfg.QuotaConcurrentTurns < 0 || cfg.QuotaTokensPerMonth < 0 || cfg.RequestLogBodyLimitBytes < 1 {
+	if cfg.MaxConcurrentTurns < 1 || cfg.MaxFileBytes < 1 || cfg.BlobGrace <= 0 || cfg.TrashRetention <= 0 || cfg.SessionTTL <= 0 || cfg.QuotaStorageBytes < 0 || cfg.QuotaConcurrentTurns < 0 || cfg.QuotaTokensPerMonth < 0 || cfg.RequestLogBodyLimitBytes < 1 {
 		return Env{}, fmt.Errorf("invalid runtime limits")
 	}
 	return cfg, nil

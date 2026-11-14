@@ -1,0 +1,85 @@
+package db
+
+import "testing"
+
+func TestLibraryMigrationKeepsHistoryAndWorkspacePaths(t *testing.T) {
+	ctx := t.Context()
+	root := t.TempDir()
+	store, err := Open(ctx, root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	files := store.For(Files)
+	if _, err := files.ExecContext(ctx, `
+DROP VIEW storage_refs;
+DROP VIEW active_files;
+DROP TABLE trash_files;
+DROP TABLE trash_items;
+DROP TABLE special_legacy_paths;
+DROP TABLE special_files;
+INSERT INTO account_owners VALUES('one'),('two');
+INSERT INTO blobs VALUES('sticker',0,5,1),('override',0,8,1),('base',0,4,1),('regular',0,7,1),('private',0,3,1);
+INSERT INTO files VALUES
+('one','/.agents',NULL,2147484141,1),('one','/.agents/stickers',NULL,2147484141,1),
+('one','/.agents/stickers/fun.png','sticker',384,1),('two','/.agents/stickers/fun.png','private',384,1),
+('one','/AGENTS.override.md','override',384,1),('one','/AGENTS.md','base',384,1),('one','/regular.txt','regular',384,1);
+PRAGMA user_version=1;`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.For(Conversations).ExecContext(ctx, `
+INSERT INTO account_owners VALUES('one'),('two');
+INSERT INTO sidebar_groups(id,account_id,title,position,workspace_access) VALUES('isolated','one','Project',0,0);
+INSERT INTO conversations(id,account_id,title,kind,updated_at,cwd,avatar_path,group_id) VALUES
+('chat','one','Chat','ordinary',1,'local:///.agents/stickers','/.agents/stickers/fun.png',''),
+('project','one','Project','ordinary',1,'local:///.agents/projects/isolated/nested','','isolated'),
+('remote','one','Remote','clara',1,'sftp://device/work','',''),
+('foreign','two','Other','ordinary',1,'local:///','','');
+INSERT INTO messages(id,conversation_id,turn_id,role,body,attachments,created_at) VALUES
+('message','chat','','assistant','sent','[{"path":"/.agents/stickers/fun.png","name":"fun.png"},{"path":"/regular.txt","name":"regular.txt"},"unrelated",true,null]',1),
+('bad','chat','','assistant','sent','["not a file"]',1);
+INSERT INTO channel_bindings(id,account_id,platform,peer,credential,credential_hash,enabled) VALUES('channel','one','telegram','peer',x'00','key',1);
+INSERT INTO channel_outbox(id,turn_id,message_id,binding_id,credential,body,reply_key,files) VALUES
+('out','turn','message','channel',x'00','sent','','[{"path":"/.agents/stickers/fun.png","name":"fun.png"}]');
+PRAGMA user_version=17;`); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+	store, err = Open(ctx, root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	conversations := store.For(Conversations)
+	for id, want := range map[string]string{"chat": "local:///mnt/stickers", "project": "local:///mnt/space/nested", "remote": "sftp://device/work", "foreign": "local:///mnt/space"} {
+		var got string
+		if err := conversations.QueryRowContext(ctx, `SELECT cwd FROM conversations WHERE id=?`, id).Scan(&got); err != nil || got != want {
+			t.Fatalf("%s cwd = %q, want %q: %v", id, got, want, err)
+		}
+	}
+	var copyPath, outbox, avatar, legacy, regular string
+	if err := conversations.QueryRowContext(ctx, `SELECT json_extract(attachments,'$[0].path'),json_extract(attachments,'$[0].legacy_path'),json_extract(attachments,'$[1].path') FROM messages WHERE id='message'`).Scan(&copyPath, &legacy, &regular); err != nil {
+		t.Fatal(err)
+	}
+	if err := conversations.QueryRowContext(ctx, `SELECT json_extract(files,'$[0].path') FROM channel_outbox WHERE id='out'`).Scan(&outbox); err != nil {
+		t.Fatal(err)
+	}
+	if err := conversations.QueryRowContext(ctx, `SELECT avatar_path FROM conversations WHERE id='chat'`).Scan(&avatar); err != nil {
+		t.Fatal(err)
+	}
+	if copyPath == "" || copyPath != outbox || copyPath != avatar || copyPath == legacy || legacy != "/.agents/stickers/fun.png" || regular != "/regular.txt" {
+		t.Fatalf("history references: %q %q %q %q %q", copyPath, outbox, avatar, legacy, regular)
+	}
+	files = store.For(Files)
+	if _, err := files.ExecContext(ctx, `DELETE FROM special_files WHERE account_id='one' AND kind='stickers'`); err != nil {
+		t.Fatal(err)
+	}
+	var snapshot, active, backup string
+	if err := files.QueryRowContext(ctx, `SELECT
+		(SELECT digest FROM files WHERE account_id='one' AND path=?),
+		(SELECT digest FROM special_files WHERE account_id='one' AND kind='instructions'),
+		(SELECT digest FROM special_files WHERE account_id='one' AND kind='legacy_instructions')`, copyPath).Scan(&snapshot, &active, &backup); err != nil || snapshot != "sticker" || active != "override" || backup != "base" {
+		t.Fatalf("migrated content: %q %q %q %v", snapshot, active, backup, err)
+	}
+}

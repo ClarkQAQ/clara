@@ -80,7 +80,7 @@ func TestWorkspacePromptOnlyIncludesAuthorizedDeviceAliases(t *testing.T) {
 			requirePromptText(t, policy, "BusyBox-style", "which NAME", "Exit N", "/output/report.txt", "temporary shell mounts")
 			if test.resident {
 				requirePromptText(t, workspace, "<root>sftp://enabled-fixture/</root>")
-				requirePromptText(t, policy, "ssh://DEVICE/path", "sftp://DEVICE/path", "copy({", "local:///output/result.txt in message_send attachments")
+				requirePromptText(t, policy, "ssh://DEVICE/path", "sftp://DEVICE/path", "copy({", "local:///mnt/space/output/result.txt in message_send attachments")
 				if err := s.Devices.Put(ctx, query.Device{AccountID: "one", Alias: "enabled-fixture"}); err != nil {
 					t.Fatal(err)
 				}

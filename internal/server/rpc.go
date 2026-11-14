@@ -62,9 +62,9 @@ func (s *Server) rpcError(ctx context.Context, err error) error {
 		code = connect.CodeInvalidArgument
 	case errors.Is(err, agent.ErrQueueChanged):
 		code = connect.CodeAborted
-	case errors.Is(err, agent.ErrQueuePaused), errors.Is(err, agent.ErrLocked), errors.Is(err, agent.ErrTemporaryConversation):
+	case errors.Is(err, blob.ErrDirectoryNotEmpty), errors.Is(err, agent.ErrQueuePaused), errors.Is(err, agent.ErrLocked), errors.Is(err, agent.ErrTemporaryConversation):
 		code = connect.CodeFailedPrecondition
-	case errors.Is(err, agent.ErrTokenQuota):
+	case errors.Is(err, agent.ErrTokenQuota), errors.Is(err, blob.ErrQuota):
 		code = connect.CodeResourceExhausted
 	case errors.Is(err, relay.ErrReferenced), errors.Is(err, relay.ErrUpstreamUnavailable), errors.Is(err, relay.ErrRevision), errors.Is(err, auth.ErrBusy), errors.Is(err, auth.ErrProtected), errors.Is(err, auth.ErrInactive), errors.Is(err, agent.ErrArchived), errors.Is(err, agent.ErrBusy), errors.Is(err, agent.ErrConfirmation), errors.Is(err, agent.ErrStalePlan):
 		code = connect.CodeFailedPrecondition
@@ -410,6 +410,10 @@ func (s *Server) watchTimeline(ctx context.Context, headers http.Header, owner s
 			return s.rpcError(ctx, err)
 		}
 		for _, item := range events {
+			if item.Kind == agent.FaceExpressionEventKind && !agent.ActiveFaceExpressionEvent(item.Body, time.Now().UnixMilli()) {
+				cursor = item.Sequence
+				continue
+			}
 			if err := send(asEvent(item)); err != nil {
 				return err
 			}

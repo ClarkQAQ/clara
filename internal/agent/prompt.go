@@ -14,6 +14,7 @@ import (
 
 	"clara-cloud/internal/agent/prompts"
 	"clara-cloud/internal/agentfs"
+	"clara-cloud/internal/blob"
 	"clara-code/pkg/core"
 	"clara-code/pkg/core/prompt"
 	"clara-code/pkg/model"
@@ -64,7 +65,9 @@ func requestContext(kind, source, scope, text string) prompt.Fragment {
 }
 
 func (s *Service) modelPrompt(ctx context.Context, j job, role agentRole, cwd string, tools []tool.Tool, tasks *tool.TaskScope) (requestPrompt, error) {
-	restricted := workspaceRoot(j.project) != ""
+	root := workspaceRoot(j.project)
+	cwd = agentfs.WorkspaceCwd(cwd, root)
+	restricted := root != ""
 	fragments, err := s.accountPromptContext(ctx, j, role, cwd)
 	if err != nil {
 		return requestPrompt{}, err
@@ -95,7 +98,10 @@ func (s *Service) modelPrompt(ctx context.Context, j job, role agentRole, cwd st
 	if mode == prompt.Plan || role == researcherRole {
 		access = "read_only"
 	}
-	roots := []string{"local:///"}
+	roots := []string{"local:///mnt/space"}
+	if !restricted {
+		roots = append(roots, "local:///mnt/AGENTS.md", "local:///mnt/skills", "local:///mnt/stickers")
+	}
 	if role == residentRole {
 		aliases, err := s.Devices.EnabledAliases(ctx, j.account)
 		if err != nil {
@@ -111,7 +117,7 @@ func (s *Service) modelPrompt(ctx context.Context, j job, role agentRole, cwd st
 	command := promptToolDescription(tools, "exec_command")
 	var shell string
 	if command != "" {
-		shell, err = prompts.Render("workspace-shell", len(roots) > 1)
+		shell, err = prompts.Render("workspace-shell", role == residentRole && len(roots) > 4)
 		if err != nil {
 			return requestPrompt{}, err
 		}
@@ -151,7 +157,7 @@ func assemblePrompt(role agentRole, mode prompt.Mode, command string, tools []to
 	if err != nil {
 		return requestPrompt{}, err
 	}
-	params := &prompt.Parameters{Paths: paths, ExamplePath: "local:///main.go", ExampleHeader: "/main.go"}
+	params := &prompt.Parameters{Paths: paths, ExamplePath: "local:///mnt/space/main.go", ExampleHeader: "/mnt/space/main.go"}
 	if data.Resident {
 		files := agentfs.Files{RemoteAllowed: true}
 		header, _ := files.ResolvePath(params.ExamplePath)
@@ -209,6 +215,9 @@ func assemblePrompt(role agentRole, mode prompt.Mode, command string, tools []to
 	if role != researcherRole {
 		selected = append(selected, policyTemplate{"message_history", "message-history"}, policyTemplate{"communication_style", "emoji-policy"})
 	}
+	if promptToolDescription(tools, faceExpressionToolName) != "" {
+		selected = append(selected, policyTemplate{"face_expression", "face-expression-policy"})
+	}
 	policies := make([]prompt.Fragment, 0, len(selected))
 	for _, selection := range selected {
 		text, err := prompts.Render(selection.name, data)
@@ -223,25 +232,27 @@ func assemblePrompt(role agentRole, mode prompt.Mode, command string, tools []to
 func (s *Service) accountPromptContext(ctx context.Context, j job, role agentRole, cwd string) ([]prompt.Fragment, error) {
 	var fragments []prompt.Fragment
 	root := workspaceRoot(j.project)
-	for _, name := range []string{"/AGENTS.override.md", "/AGENTS.md"} {
-		body, err := s.Blobs.Read(ctx, j.account, agentfs.WorkspacePath(root, name))
-		if errors.Is(err, fs.ErrNotExist) {
-			continue
-		}
-		if err != nil {
+	if root == "" {
+		body, err := s.Blobs.Scope(blob.Instructions).Read(ctx, j.account, "/AGENTS.md")
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return nil, err
 		}
-		fragments = append(fragments, requestContext("workspace_instructions", "local://"+name, "local:///", promptFile(body)))
-		break
+		if text := promptFile(body); text != "" {
+			fragments = append(fragments, requestContext("workspace_instructions", "local://"+agentfs.InstructionsPath, "local:///mnt", text))
+		}
 	}
-	if target, err := agentfs.Resolve(cwd, "local:///"); err == nil && target.Scheme == "local" && target.Path != "/" {
-		first, _, _ := strings.Cut(strings.TrimPrefix(target.Path, "/"), "/")
-		files := agentfs.Files{Store: s.Blobs, Account: j.account, LocalRoot: root, Cwd: "local:///"}
-		rules, err := corefs.InstructionsFrom(ctx, files, corefs.Path("/"+first), corefs.Path(target.Path))
-		if err != nil {
-			return nil, err
-		}
-		fragments = append(fragments, requestContext("workspace_instructions", cwd, cwd, rules))
+	space := agentfs.SpaceRoot
+	target, err := agentfs.ResolveWorkspace(cwd, "", root)
+	if err == nil && target.Scheme == "local" && strings.HasPrefix(target.Path, space+"/") {
+		space = target.Path
+	}
+	files := agentfs.Files{Store: s.Blobs, Account: j.account, LocalRoot: root, Cwd: "local:///mnt/space"}
+	rules, err := corefs.InstructionsFrom(ctx, files, corefs.Path(agentfs.SpaceRoot), corefs.Path(space))
+	if err != nil {
+		return nil, err
+	}
+	if rules != "" {
+		fragments = append(fragments, requestContext("workspace_instructions", "local://"+space, "local://"+agentfs.SpaceRoot, rules))
 	}
 	if j.project.ID != "" {
 		project, err := readProject(ctx, s.DB.Q, j.account, j.project.ID)
@@ -263,7 +274,7 @@ func (s *Service) accountPromptContext(ctx context.Context, j job, role agentRol
 			return nil, err
 		}
 		if text := promptFile(body); text != "" {
-			fragments = append(fragments, requestContext("memory", "local://"+memory, "Clara", residentMemoryHeading+"\n\n"+text))
+			fragments = append(fragments, requestContext("memory", "local://"+agentfs.SpaceRoot+memory, "Clara", residentMemoryHeading+"\n\n"+text))
 		}
 		if j.title != "" {
 			name, err := prompts.Render("resident-display-name", j.title)
@@ -289,8 +300,9 @@ func promptFile(body []byte) string {
 }
 
 func (s *Service) promptSkills(ctx context.Context, account string) (tool.Tool, prompt.Fragment, error) {
-	const root = "/.agents/skills"
-	entries, err := s.Blobs.List(ctx, account, root)
+	root := agentfs.SkillsRoot
+	store := s.Blobs.Scope(blob.Skills)
+	entries, err := store.List(ctx, account, "/")
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, prompt.Fragment{}, nil
 	}
@@ -306,15 +318,15 @@ func (s *Service) promptSkills(ctx context.Context, account string) (tool.Tool, 
 		}
 		name := path.Base(item.Path)
 		source := path.Join(item.Path, "SKILL.md")
-		info, err := s.Blobs.Stat(ctx, account, source)
+		info, err := store.Stat(ctx, account, source)
 		if errors.Is(err, fs.ErrNotExist) || err == nil && info.Mode.IsDir() {
 			continue
 		}
 		if err != nil {
 			return nil, prompt.Fragment{}, err
 		}
-		paths[name] = corefs.Path(source)
-		catalog = append(catalog, catalogItem{Name: name, Path: source})
+		paths[name] = corefs.Path(root + source)
+		catalog = append(catalog, catalogItem{Name: name, Path: root + source})
 	}
 	if len(catalog) == 0 {
 		return nil, prompt.Fragment{}, nil
@@ -323,8 +335,8 @@ func (s *Service) promptSkills(ctx context.Context, account string) (tool.Tool, 
 	if err != nil {
 		return nil, prompt.Fragment{}, err
 	}
-	files := agentfs.Files{Store: s.Blobs, Account: account, Cwd: "local:///"}
-	return tool.ReadSkill(files, paths), requestContext("skills", "local://"+root, "local:///", catalogText+"\n"), nil
+	files := agentfs.Files{Store: s.Blobs, Account: account, Cwd: "local:///mnt/space"}
+	return tool.ReadSkill(files, paths), requestContext("skills", "local://"+root, "local:///mnt", catalogText+"\n"), nil
 }
 
 func (s *Service) appendRunContext(ctx context.Context, j job, role agentRole, tasks *tool.TaskScope, fragments []prompt.Fragment) ([]prompt.Fragment, error) {

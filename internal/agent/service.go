@@ -107,9 +107,10 @@ func (s *Service) createConversation(ctx context.Context, account, title string,
 	if selection.Alias == "" && selection.Effort != "" {
 		return query.Conversation{}, fmt.Errorf("%w：指定 reasoning_effort 时需要提供 model_alias", ErrInvalid)
 	}
-	kind, fallback := "ordinary", "新聊天"
+	kind, fallback, avatar := "ordinary", "新聊天", ""
 	if clara {
 		kind, fallback = "clara", "Clara"
+		avatar = claraFaceAvatar
 	}
 	title = strings.TrimSpace(title)
 	automaticTitle := !clara && title == ""
@@ -150,7 +151,7 @@ func (s *Service) createConversation(ctx context.Context, account, title string,
 		}
 		key := id.New("chat")
 		if err := q.InsertAgentConversation(ctx, query.InsertAgentConversationParams{
-			ID: key, AccountID: account, Title: title, Kind: kind, UpdatedAt: now(), GroupID: project, Temporary: flag(temporary),
+			ID: key, AccountID: account, Title: title, Kind: kind, UpdatedAt: now(), GroupID: project, Temporary: flag(temporary), AvatarPath: avatar,
 		}); err != nil {
 			return err
 		}

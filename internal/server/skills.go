@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+	"net/http"
 	"path"
 	"strings"
 
-	"clara-cloud/internal/db"
+	"clara-cloud/internal/agentfs"
+	"clara-cloud/internal/blob"
 	v1 "clara-cloud/internal/rpc/clara/v1"
 	"connectrpc.com/connect"
 	"github.com/BurntSushi/toml"
@@ -25,67 +27,121 @@ func (s *Server) ListSkills(ctx context.Context, req *connect.Request[v1.ListSki
 	return s.rpcError(ctx, err)
 }
 
+type managedSkill struct {
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	Path        string `json:"path"`
+	Size        int64  `json:"size"`
+	ModifiedAt  int64  `json:"modifiedAt"`
+	Valid       bool   `json:"valid"`
+}
+
+func skillSummary(ctx context.Context, store *blob.ScopedStore, account string, item blob.Entry) (managedSkill, error) {
+	id := path.Base(item.Path)
+	result := managedSkill{ID: id, Name: id, Path: agentfs.SkillsRoot + item.Path,
+		Size: item.Size, ModifiedAt: item.Modified.UnixMilli()}
+	if !item.Mode.IsDir() {
+		return result, nil
+	}
+	manifest := item.Path + "/SKILL.md"
+	info, err := store.Stat(ctx, account, manifest)
+	if errors.Is(err, fs.ErrNotExist) || err == nil && info.Mode.IsDir() {
+		return result, nil
+	}
+	if err != nil {
+		return result, err
+	}
+	result.Path = agentfs.SkillsRoot + manifest
+	result.Valid = true
+	result.Size = info.Size
+	result.ModifiedAt = max(result.ModifiedAt, info.Modified.UnixMilli())
+	if info.Size <= 512<<10 {
+		body, err := store.Read(ctx, account, manifest)
+		if errors.Is(err, fs.ErrNotExist) {
+			result.Valid = false
+			return result, nil
+		}
+		if err != nil {
+			return result, err
+		}
+		metadata := &v1.Skill{Name: id}
+		readSkillHeader(body, metadata)
+		result.Name, result.Description = metadata.Name, metadata.Description
+	}
+	return result, nil
+}
+
 func (s *Server) streamSkills(ctx context.Context, account string, emit func([]*v1.Skill) error) error {
-	const prefix = "/.agents/skills/"
-	after := ""
-	for {
-		rows, err := s.Auth.DB.For(db.Files).QueryContext(ctx, `SELECT path FROM files
-		WHERE account_id=? AND path>=? AND path<? AND path>? AND digest IS NOT NULL
-		AND path LIKE '%/SKILL.md' ORDER BY path LIMIT 32`, account, prefix, "/.agents/skills0", after)
+	store := s.Blobs.Scope(blob.Skills)
+	entries, err := store.List(ctx, account, "/")
+	if err != nil {
+		return err
+	}
+	batch := make([]*v1.Skill, 0, 32)
+	for _, entry := range entries {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		skill, err := skillSummary(ctx, store, account, entry)
 		if err != nil {
 			return err
 		}
-		var names []string
-		for rows.Next() {
-			var name string
-			if err = rows.Scan(&name); err != nil {
-				rows.Close()
-				return err
-			}
-			names = append(names, name)
+		if !skill.Valid {
+			continue
 		}
-		err = rows.Err()
-		rows.Close()
-		if err != nil {
-			return err
-		}
-		var batch []*v1.Skill
-		for _, name := range names {
-			if err := ctx.Err(); err != nil {
-				return err
-			}
-			if strings.Count(strings.TrimPrefix(name, prefix), "/") != 1 || path.Base(name) != "SKILL.md" {
-				continue
-			}
-			info, err := s.Blobs.Stat(ctx, account, name)
-			if errors.Is(err, fs.ErrNotExist) {
-				continue
-			}
-			if err != nil {
-				return err
-			}
-			skill := &v1.Skill{Name: path.Base(path.Dir(name)), Path: name}
-			if info.Size <= 512<<10 {
-				body, err := s.Blobs.Read(ctx, account, name)
-				if errors.Is(err, fs.ErrNotExist) {
-					continue
-				}
-				if err != nil {
-					return err
-				}
-				readSkillHeader(body, skill)
-			}
-			batch = append(batch, skill)
-		}
-		if len(batch) > 0 {
+		batch = append(batch, &v1.Skill{Name: skill.Name, Description: skill.Description, Path: skill.Path})
+		if len(batch) == 32 {
 			if err := emit(batch); err != nil {
 				return err
 			}
+			batch = make([]*v1.Skill, 0, 32)
 		}
-		if len(names) < 32 {
-			return nil
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if len(batch) > 0 {
+		return emit(batch)
+	}
+	return nil
+}
+
+func (s *Server) manageSkills(w http.ResponseWriter, r *http.Request, account string) {
+	ctx := r.Context()
+	store := s.Blobs.Scope(blob.Skills)
+	switch r.Method {
+	case http.MethodGet:
+		entries, err := store.List(ctx, account, "/")
+		if err != nil {
+			s.libraryError(w, r, err)
+			return
 		}
-		after = names[len(names)-1]
+		result := make([]managedSkill, 0, len(entries))
+		for _, entry := range entries {
+			skill, err := skillSummary(ctx, store, account, entry)
+			if err != nil {
+				s.libraryError(w, r, err)
+				return
+			}
+			result = append(result, skill)
+		}
+		libraryJSON(w, http.StatusOK, map[string]any{"skills": result})
+	case http.MethodPost:
+		s.uploadSkills(w, r, account)
+	case http.MethodDelete:
+		id := r.URL.Query().Get("id")
+		if id == "" || strings.Contains(id, "/") {
+			s.libraryError(w, r, fs.ErrInvalid)
+			return
+		}
+		if err := store.Remove(ctx, account, "/"+id, true); err != nil {
+			s.libraryError(w, r, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	default:
+		libraryMethod(w, "GET, POST, DELETE")
 	}
 }
 

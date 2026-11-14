@@ -108,6 +108,7 @@ func (s *Service) SetPresentation(ctx context.Context, account, conversation str
 
 func isClaraAvatarPreset(name string) bool {
 	return slices.Contains([]string{
+		claraFaceAvatar,
 		"preset:clara/gentle", "preset:clara/happy", "preset:clara/shy",
 		"preset:clara/surprised", "preset:clara/wink", "preset:clara/sleepy",
 	}, name)

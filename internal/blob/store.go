@@ -1,6 +1,7 @@
 package blob
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"database/sql"
@@ -13,17 +14,43 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"clara-cloud/internal/config"
 	"clara-cloud/internal/db"
 )
 
+type Scope string
+
+const (
+	Space              Scope = ""
+	Instructions       Scope = "instructions"
+	LegacyInstructions Scope = "legacy_instructions"
+	Skills             Scope = "skills"
+	Stickers           Scope = "stickers"
+
+	InstructionsPath = "/AGENTS.md"
+	defaultRetention = 7 * 24 * time.Hour
+)
+
+var ErrQuota = errors.New("account storage quota exceeded")
+
 type Store struct {
-	db      *db.Store
-	backend backend
-	mu      sync.Mutex
-	maxFile int64
-	quota   int64
+	*ScopedStore
+}
+
+type ScopedStore struct {
+	*storage
+	kind Scope
+}
+
+type storage struct {
+	db        *db.Store
+	backend   backend
+	mu        sync.Mutex
+	maxFile   int64
+	quota     int64
+	retention time.Duration
 }
 
 type Entry struct {
@@ -38,10 +65,19 @@ func New(ctx context.Context, database *db.Store, cfg config.Env) (*Store, error
 	if err != nil {
 		return nil, err
 	}
-	return &Store{db: database.For(db.Files), backend: backend, maxFile: cfg.MaxFileBytes, quota: cfg.QuotaStorageBytes}, nil
+	retention := cfg.TrashRetention
+	if retention == 0 {
+		retention = defaultRetention
+	}
+	data := &storage{db: database.For(db.Files), backend: backend, maxFile: cfg.MaxFileBytes, quota: cfg.QuotaStorageBytes, retention: retention}
+	return &Store{ScopedStore: &ScopedStore{storage: data, kind: Space}}, nil
 }
 
-func (s *Store) MaxFileBytes() int64 { return s.maxFile }
+func (s *Store) Scope(kind Scope) *ScopedStore {
+	return &ScopedStore{storage: s.storage, kind: kind}
+}
+
+func (s *storage) MaxFileBytes() int64 { return s.maxFile }
 
 func Clean(name string) (string, error) {
 	if !strings.HasPrefix(name, "/") || strings.ContainsAny(name, "\x00\\") || len(name) > 4096 {
@@ -63,17 +99,60 @@ func Clean(name string) (string, error) {
 	return path.Clean(name), nil
 }
 
-func (s *Store) Stat(ctx context.Context, account, name string) (Entry, error) {
+func (s *ScopedStore) clean(name string) (string, error) {
 	name, err := Clean(name)
+	if err != nil {
+		return "", err
+	}
+	switch s.kind {
+	case Space, Skills, Stickers:
+		return name, nil
+	case Instructions, LegacyInstructions:
+		if name == "/" || name == InstructionsPath {
+			return name, nil
+		}
+	}
+	return "", fs.ErrPermission
+}
+
+func (s *ScopedStore) mutableTree(name string) (string, error) {
+	name, err := s.clean(name)
+	if err != nil {
+		return "", err
+	}
+	if name == "/" || s.kind == Instructions || s.kind == LegacyInstructions {
+		return "", fs.ErrPermission
+	}
+	return name, nil
+}
+
+type rowReader interface {
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+}
+
+const columns = "path, mode, coalesce(size,0), modified_at"
+const subtree = "(path=? OR (path>=? AND path<?))"
+
+func treeArgs(name string) []any { return []any{name, name + "/", name + "0"} }
+
+func (s *ScopedStore) Stat(ctx context.Context, account, name string) (Entry, error) {
+	name, err := s.clean(name)
 	if err != nil {
 		return Entry{}, err
 	}
+	return s.stat(ctx, s.db, account, name)
+}
+
+func (s *ScopedStore) stat(ctx context.Context, q rowReader, account, name string) (Entry, error) {
 	if name == "/" {
 		return Entry{Path: "/", Mode: fs.ModeDir | 0755}, nil
 	}
-	row := s.db.QueryRowContext(ctx, `SELECT path, mode, coalesce(size,0), modified_at FROM files
-	LEFT JOIN blobs USING(digest) WHERE account_id=? AND path=?`, account, name)
-	return scanEntry(row)
+	entry, err := scanEntry(q.QueryRowContext(ctx, "SELECT "+columns+" FROM active_files LEFT JOIN blobs USING(digest) WHERE account_id=? AND kind=? AND path=?", account, s.kind, name))
+	if errors.Is(err, fs.ErrNotExist) && s.kind == Instructions {
+		return Entry{Path: name, Mode: 0600, Modified: time.UnixMilli(0)}, nil
+	}
+	return entry, err
 }
 
 func scanEntry(row interface{ Scan(...any) error }) (Entry, error) {
@@ -87,7 +166,7 @@ func scanEntry(row interface{ Scan(...any) error }) (Entry, error) {
 	return entry, err
 }
 
-func (s *Store) List(ctx context.Context, account, name string) ([]Entry, error) {
+func (s *ScopedStore) List(ctx context.Context, account, name string) ([]Entry, error) {
 	info, err := s.Stat(ctx, account, name)
 	if err != nil {
 		return nil, err
@@ -95,10 +174,24 @@ func (s *Store) List(ctx context.Context, account, name string) ([]Entry, error)
 	if !info.Mode.IsDir() {
 		return nil, fs.ErrInvalid
 	}
+	if s.kind == Instructions || s.kind == LegacyInstructions {
+		entry, err := s.Stat(ctx, account, InstructionsPath)
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		return []Entry{entry}, nil
+	}
 	prefix := strings.TrimSuffix(info.Path, "/") + "/"
-	rows, err := s.db.QueryContext(ctx, `SELECT path, mode, coalesce(size,0), modified_at FROM files
-	LEFT JOIN blobs USING(digest) WHERE account_id=? AND substr(path,1,length(?))=?
-	AND instr(substr(path,length(?)+1),'/')=0 ORDER BY path LIMIT 10001`, account, prefix, prefix, prefix)
+	rows, err := s.db.QueryContext(ctx, "SELECT "+columns+` FROM active_files
+	LEFT JOIN blobs USING(digest) WHERE account_id=? AND kind=? AND substr(path,1,length(?))=?
+	AND instr(substr(path,length(?)+1),'/')=0 ORDER BY path LIMIT 10001`, account, s.kind, prefix, prefix, prefix)
+	return collectEntries(rows, err, 10000)
+}
+
+func collectEntries(rows *sql.Rows, err error, limit int) ([]Entry, error) {
 	if err != nil {
 		return nil, err
 	}
@@ -109,16 +202,16 @@ func (s *Store) List(ctx context.Context, account, name string) ([]Entry, error)
 		if err != nil {
 			return nil, err
 		}
-		entries = append(entries, entry)
-		if len(entries) > 10000 {
+		if len(entries) == limit {
 			return nil, fmt.Errorf("directory entry limit exceeded")
 		}
+		entries = append(entries, entry)
 	}
 	return entries, rows.Err()
 }
 
-func (s *Store) Read(ctx context.Context, account, name string) ([]byte, error) {
-	name, err := Clean(name)
+func (s *ScopedStore) Read(ctx context.Context, account, name string) ([]byte, error) {
+	name, err := s.clean(name)
 	if err != nil {
 		return nil, err
 	}
@@ -127,14 +220,21 @@ func (s *Store) Read(ctx context.Context, account, name string) ([]byte, error) 
 	var key string
 	var size int64
 	var checksum uint32
-	err = s.db.QueryRowContext(ctx, `SELECT digest,size,checksum FROM files JOIN blobs USING(digest)
-	WHERE account_id=? AND path=?`, account, name).Scan(&key, &size, &checksum)
+	err = s.db.QueryRowContext(ctx, `SELECT digest,size,checksum FROM active_files JOIN blobs USING(digest)
+	WHERE account_id=? AND kind=? AND path=?`, account, s.kind, name).Scan(&key, &size, &checksum)
 	if errors.Is(err, sql.ErrNoRows) {
+		if s.kind == Instructions && name == InstructionsPath {
+			return []byte{}, nil
+		}
 		return nil, fs.ErrNotExist
 	}
 	if err != nil {
 		return nil, err
 	}
+	return s.readFileBlob(ctx, name, key, size, checksum)
+}
+
+func (s *storage) readFileBlob(ctx context.Context, name, key string, size int64, checksum uint32) ([]byte, error) {
 	body, err := s.readVerified(ctx, key, size, checksum)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, fmt.Errorf("stored content missing for %q", name)
@@ -142,7 +242,7 @@ func (s *Store) Read(ctx context.Context, account, name string) ([]byte, error) 
 	return body, err
 }
 
-func (s *Store) readVerified(ctx context.Context, key string, size int64, checksum uint32) ([]byte, error) {
+func (s *storage) readVerified(ctx context.Context, key string, size int64, checksum uint32) ([]byte, error) {
 	body, err := s.backend.read(ctx, key, size+1)
 	if err != nil {
 		return nil, err
@@ -154,118 +254,151 @@ func (s *Store) readVerified(ctx context.Context, key string, size int64, checks
 	return body, nil
 }
 
-func (s *Store) Write(ctx context.Context, account, name string, body []byte, mode fs.FileMode, parents, overwrite bool) error {
-	name, err := Clean(name)
-	if err != nil || name == "/" || int64(len(body)) > s.maxFile {
-		return fs.ErrInvalid
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
+func (s *storage) putBlob(ctx context.Context, body []byte, now int64) (string, error) {
 	hash := sha256.Sum256(body)
 	key := hex.EncodeToString(hash[:])
 	checksum, size := crc32.ChecksumIEEE(body), int64(len(body))
-	now := time.Now().UnixMilli()
-	// Register the candidate first so failed writes remain visible to GC.
-	_, err = s.db.ExecContext(ctx, `INSERT INTO blobs VALUES(?,?,?,?)
+	// A failed write leaves its unreferenced candidate eligible for cleanup.
+	_, err := s.db.ExecContext(ctx, `INSERT INTO blobs VALUES(?,?,?,?)
 	ON CONFLICT(digest) DO UPDATE SET touched_at=excluded.touched_at`, key, checksum, size, now)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if _, err := s.readVerified(ctx, key, size, checksum); err != nil {
 		if !errors.Is(err, fs.ErrNotExist) {
-			return err
+			return "", err
 		}
 		if err := s.backend.put(ctx, key, body); err != nil {
-			return err
+			return "", err
 		}
 		if _, err := s.readVerified(ctx, key, size, checksum); err != nil {
-			return err
+			return "", err
 		}
+	}
+	return key, nil
+}
+
+func (s *ScopedStore) table() string {
+	if s.kind == Space {
+		return "files"
+	}
+	return "special_files"
+}
+
+func (s *ScopedStore) filter(account string, extra ...any) (string, []any) {
+	if s.kind == Space {
+		return "account_id=?", append([]any{account}, extra...)
+	}
+	return "account_id=? AND kind=?", append([]any{account, s.kind}, extra...)
+}
+
+func (s *ScopedStore) insert(ctx context.Context, tx *sql.Tx, account, name string, digest any, mode fs.FileMode, now int64, update string) (sql.Result, error) {
+	if s.kind == Space {
+		return tx.ExecContext(ctx, "INSERT INTO files (account_id,path,digest,mode,modified_at) VALUES(?,?,?,?,?)"+update, account, name, digest, mode, now)
+	}
+	return tx.ExecContext(ctx, "INSERT INTO special_files (account_id,kind,path,digest,mode,modified_at) VALUES(?,?,?,?,?,?)"+update, account, s.kind, name, digest, mode, now)
+}
+
+func (s *ScopedStore) Write(ctx context.Context, account, name string, body []byte, mode fs.FileMode, parents, overwrite bool) error {
+	name, err := s.clean(name)
+	if err != nil {
+		return err
+	}
+	if name == "/" || s.kind == LegacyInstructions {
+		return fs.ErrPermission
+	}
+	if int64(len(body)) > s.maxFile {
+		return fs.ErrInvalid
+	}
+	if s.kind == Instructions {
+		if !overwrite {
+			return fs.ErrExist
+		}
+		if !utf8.Valid(body) || bytes.IndexByte(body, 0) != -1 {
+			return fs.ErrInvalid
+		}
+		mode = 0600
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	now := time.Now().UnixMilli()
+	key, err := s.putBlob(ctx, body, now)
+	if err != nil {
+		return err
 	}
 	return s.db.Transaction(ctx, func(tx *sql.Tx) error {
 		if parents {
-			if err := makeDirs(ctx, tx, account, path.Dir(name), 0755); err != nil {
+			if err := s.makeDirs(ctx, tx, account, path.Dir(name), 0755); err != nil {
 				return err
 			}
-		} else if err := isDirectory(ctx, tx, account, path.Dir(name)); err != nil {
+		} else if err := s.isDirectory(ctx, tx, account, path.Dir(name)); err != nil {
 			return err
 		}
 		var previous int64
 		var oldMode fs.FileMode
-		err := tx.QueryRowContext(ctx, `SELECT coalesce(size,0),mode FROM files
-		LEFT JOIN blobs USING(digest) WHERE account_id=? AND path=?`, account, name).Scan(&previous, &oldMode)
+		err := tx.QueryRowContext(ctx, `SELECT coalesce(size,0),mode FROM active_files
+		LEFT JOIN blobs USING(digest) WHERE account_id=? AND kind=? AND path=?`, account, s.kind, name).Scan(&previous, &oldMode)
 		switch {
 		case err == nil && (!overwrite || oldMode.IsDir()):
 			return fs.ErrExist
 		case err != nil && !errors.Is(err, sql.ErrNoRows):
 			return err
 		}
-		if s.quota > 0 {
-			var used int64
-			if err := tx.QueryRowContext(ctx, `SELECT coalesce(sum(size),0)
-			FROM files JOIN blobs USING(digest) WHERE account_id=?`, account).Scan(&used); err != nil {
-				return err
-			}
-			if used-previous+size > s.quota {
-				return fmt.Errorf("account storage quota exceeded")
-			}
+		if err := s.checkQuota(ctx, tx, account, int64(len(body))-previous, time.Now().UnixMilli()); err != nil {
+			return err
 		}
-		_, err = tx.ExecContext(ctx, `INSERT INTO files VALUES(?,?,?,?,?)
-		ON CONFLICT(account_id,path) DO UPDATE SET digest=excluded.digest,mode=excluded.mode,modified_at=excluded.modified_at`,
-			account, name, key, mode.Perm(), now)
+		if err == nil && s.kind == Instructions {
+			mode = oldMode
+		}
+		_, err = s.insert(ctx, tx, account, name, key, mode.Perm(), now,
+			" ON CONFLICT DO UPDATE SET digest=excluded.digest,mode=excluded.mode,modified_at=excluded.modified_at")
 		return err
 	})
 }
 
-func isDirectory(ctx context.Context, tx *sql.Tx, account, name string) error {
-	if name == "/" {
-		return nil
-	}
-	var mode fs.FileMode
-	err := tx.QueryRowContext(ctx, "SELECT mode FROM files WHERE account_id=? AND path=?", account, name).Scan(&mode)
-	if errors.Is(err, sql.ErrNoRows) {
-		return fs.ErrNotExist
-	}
+func (s *ScopedStore) isDirectory(ctx context.Context, tx *sql.Tx, account, name string) error {
+	entry, err := s.stat(ctx, tx, account, name)
 	if err != nil {
 		return err
 	}
-	if !mode.IsDir() {
+	if !entry.Mode.IsDir() {
 		return fs.ErrInvalid
 	}
 	return nil
 }
 
-func makeDirs(ctx context.Context, tx *sql.Tx, account, name string, mode fs.FileMode) error {
+func (s *ScopedStore) makeDirs(ctx context.Context, tx *sql.Tx, account, name string, mode fs.FileMode) error {
 	if name == "/" {
 		return nil
 	}
-	if err := makeDirs(ctx, tx, account, path.Dir(name), mode); err != nil {
+	if err := s.makeDirs(ctx, tx, account, path.Dir(name), mode); err != nil {
 		return err
 	}
-	_, err := tx.ExecContext(ctx, `INSERT INTO files VALUES(?,?,NULL,?,?)
-	ON CONFLICT(account_id,path) DO NOTHING`, account, name, fs.ModeDir|mode.Perm(), time.Now().UnixMilli())
-	if err != nil {
+	if _, err := s.insert(ctx, tx, account, name, nil, fs.ModeDir|mode.Perm(), time.Now().UnixMilli(), " ON CONFLICT DO NOTHING"); err != nil {
 		return err
 	}
-	return isDirectory(ctx, tx, account, name)
+	return s.isDirectory(ctx, tx, account, name)
 }
 
-func (s *Store) Mkdir(ctx context.Context, account, name string, mode fs.FileMode, parents bool) error {
-	name, err := Clean(name)
+func (s *ScopedStore) Mkdir(ctx context.Context, account, name string, mode fs.FileMode, parents bool) error {
+	name, err := s.clean(name)
 	if err != nil {
 		return err
+	}
+	if s.kind == Instructions || s.kind == LegacyInstructions || name == "/" && s.kind != Space {
+		return fs.ErrPermission
 	}
 	return s.db.Transaction(ctx, func(tx *sql.Tx) error {
 		if parents {
-			return makeDirs(ctx, tx, account, name, mode)
+			return s.makeDirs(ctx, tx, account, name, mode)
 		}
 		if name == "/" {
 			return fs.ErrExist
 		}
-		if err := isDirectory(ctx, tx, account, path.Dir(name)); err != nil {
+		if err := s.isDirectory(ctx, tx, account, path.Dir(name)); err != nil {
 			return err
 		}
-		result, err := tx.ExecContext(ctx, "INSERT OR IGNORE INTO files VALUES(?,?,NULL,?,?)", account, name, fs.ModeDir|mode.Perm(), time.Now().UnixMilli())
+		result, err := s.insert(ctx, tx, account, name, nil, fs.ModeDir|mode.Perm(), time.Now().UnixMilli(), " ON CONFLICT DO NOTHING")
 		return affected(result, err, fs.ErrExist)
 	})
 }
@@ -281,40 +414,16 @@ func affected(result sql.Result, err, missing error) error {
 	return err
 }
 
-func (s *Store) Remove(ctx context.Context, account, name string, recursive bool) error {
-	name, err := Clean(name)
-	if err != nil || name == "/" {
-		return fs.ErrInvalid
+func (s *ScopedStore) Rename(ctx context.Context, account, oldName, newName string) error {
+	oldName, err := s.mutableTree(oldName)
+	if err != nil {
+		return err
 	}
-	return s.db.Transaction(ctx, func(tx *sql.Tx) error {
-		prefix := name + "/"
-		if !recursive {
-			var children int
-			err := tx.QueryRowContext(ctx, "SELECT count(*) FROM files WHERE account_id=? AND substr(path,1,length(?))=?", account, prefix, prefix).Scan(&children)
-			if err != nil {
-				return err
-			}
-			if children > 0 {
-				return fmt.Errorf("directory is not empty")
-			}
-		}
-		_, err := tx.ExecContext(ctx, `UPDATE blobs SET touched_at=? WHERE digest IN
-		(SELECT digest FROM files WHERE account_id=? AND (path=? OR substr(path,1,length(?))=?))`, time.Now().UnixMilli(), account, name, prefix, prefix)
-		if err != nil {
-			return err
-		}
-		result, err := tx.ExecContext(ctx, "DELETE FROM files WHERE account_id=? AND (path=? OR substr(path,1,length(?))=?)", account, name, prefix, prefix)
-		return affected(result, err, fs.ErrNotExist)
-	})
-}
-
-func (s *Store) Rename(ctx context.Context, account, oldName, newName string) error {
-	oldName, err := Clean(oldName)
-	if err != nil || oldName == "/" {
-		return fs.ErrInvalid
+	newName, err = s.mutableTree(newName)
+	if err != nil {
+		return err
 	}
-	newName, err = Clean(newName)
-	if err != nil || newName == "/" || strings.HasPrefix(newName, oldName+"/") {
+	if strings.HasPrefix(newName, oldName+"/") {
 		return fs.ErrInvalid
 	}
 	if oldName == newName {
@@ -322,28 +431,77 @@ func (s *Store) Rename(ctx context.Context, account, oldName, newName string) er
 		return err
 	}
 	return s.db.Transaction(ctx, func(tx *sql.Tx) error {
-		if err := isDirectory(ctx, tx, account, path.Dir(newName)); err != nil {
+		if err := s.isDirectory(ctx, tx, account, path.Dir(newName)); err != nil {
 			return err
 		}
-		var present int
-		err := tx.QueryRowContext(ctx, "SELECT count(*) FROM files WHERE account_id=? AND path=?", account, newName).Scan(&present)
-		if err != nil {
+		if err := s.checkMissing(ctx, tx, account, newName); err != nil {
 			return err
 		}
-		if present != 0 {
-			return fs.ErrExist
-		}
-		prefix := oldName + "/"
-		result, err := tx.ExecContext(ctx, `UPDATE files SET path=? || substr(path,length(?)+1)
-		WHERE account_id=? AND (path=? OR substr(path,1,length(?))=?)`, newName, oldName, account, oldName, prefix, prefix)
-		return affected(result, err, fs.ErrNotExist)
+		return s.renameTree(ctx, tx, account, oldName, newName)
 	})
 }
 
-func (s *Store) SetMetadata(ctx context.Context, account, name string, mode *fs.FileMode, modified *time.Time) error {
-	name, err := Clean(name)
-	if err != nil || name == "/" {
+// RenameReplacing moves a tree and applies the scope's removal policy to an
+// existing target in the same transaction.
+func (s *ScopedStore) RenameReplacing(ctx context.Context, account, from, to string) error {
+	from, err := s.mutableTree(from)
+	if err != nil {
+		return err
+	}
+	to, err = s.mutableTree(to)
+	if err != nil {
+		return err
+	}
+	if strings.HasPrefix(to, from+"/") || strings.HasPrefix(from, to+"/") {
 		return fs.ErrInvalid
+	}
+	return s.db.Transaction(ctx, func(tx *sql.Tx) error {
+		source, err := s.stat(ctx, tx, account, from)
+		if err != nil || from == to {
+			return err
+		}
+		if err := s.isDirectory(ctx, tx, account, path.Dir(to)); err != nil {
+			return err
+		}
+		target, err := s.stat(ctx, tx, account, to)
+		switch {
+		case err == nil:
+			if source.Mode.IsDir() != target.Mode.IsDir() {
+				return fs.ErrInvalid
+			}
+			if err := s.removeTree(ctx, tx, account, target); err != nil {
+				return err
+			}
+		case !errors.Is(err, fs.ErrNotExist):
+			return err
+		}
+		return s.renameTree(ctx, tx, account, from, to)
+	})
+}
+
+func (s *ScopedStore) renameTree(ctx context.Context, tx *sql.Tx, account, from, to string) error {
+	where, args := s.filter(account, treeArgs(from)...)
+	result, err := tx.ExecContext(ctx, "UPDATE "+s.table()+" SET path=? || substr(path,length(?)+1) WHERE "+where+" AND "+subtree,
+		append([]any{to, from}, args...)...)
+	return affected(result, err, fs.ErrNotExist)
+}
+
+func (s *ScopedStore) checkMissing(ctx context.Context, tx *sql.Tx, account, name string) error {
+	_, err := s.stat(ctx, tx, account, name)
+	switch {
+	case err == nil:
+		return fs.ErrExist
+	case errors.Is(err, fs.ErrNotExist):
+		return nil
+	default:
+		return err
+	}
+}
+
+func (s *ScopedStore) SetMetadata(ctx context.Context, account, name string, mode *fs.FileMode, modified *time.Time) error {
+	name, err := s.mutableTree(name)
+	if err != nil {
+		return err
 	}
 	var mask, timestamp any
 	if mode != nil {
@@ -352,92 +510,61 @@ func (s *Store) SetMetadata(ctx context.Context, account, name string, mode *fs.
 	if modified != nil {
 		timestamp = modified.UnixMilli()
 	}
-	result, err := s.db.ExecContext(ctx, `UPDATE files SET mode=coalesce((mode & ~511)|?,mode),
-	modified_at=coalesce(?,modified_at) WHERE account_id=? AND path=?`, mask, timestamp, account, name)
+	where, args := s.filter(account, name)
+	result, err := s.db.ExecContext(ctx, "UPDATE "+s.table()+` SET mode=coalesce((mode & ~511)|?,mode),
+	modified_at=coalesce(?,modified_at) WHERE `+where+" AND path=?", append([]any{mask, timestamp}, args...)...)
 	return affected(result, err, fs.ErrNotExist)
 }
 
-func (s *Store) CleanUnreferenced(ctx context.Context, before time.Time) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	rows, err := s.db.QueryContext(ctx, `SELECT digest FROM blobs WHERE touched_at<?
-	AND NOT EXISTS (SELECT 1 FROM files WHERE files.digest=blobs.digest) LIMIT 256`, before.UnixMilli())
+func (s *ScopedStore) Copy(ctx context.Context, account, from, to string) error {
+	from, err := s.mutableTree(from)
 	if err != nil {
 		return err
 	}
-	var keys []string
-	for rows.Next() {
-		var key string
-		if err := rows.Scan(&key); err != nil {
-			rows.Close()
-			return err
-		}
-		keys = append(keys, key)
-	}
-	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+	to, err = s.mutableTree(to)
+	if err != nil {
 		return err
 	}
-	var failures error
-	if backend, ok := s.backend.(local); ok {
-		failures = backend.cleanTemps(before)
-	}
-	for _, key := range keys {
-		err := s.db.Transaction(ctx, func(tx *sql.Tx) error {
-			result, err := tx.ExecContext(ctx, `DELETE FROM blobs WHERE digest=? AND touched_at<?
-			AND NOT EXISTS (SELECT 1 FROM files WHERE files.digest=blobs.digest)`, key, before.UnixMilli())
-			if err != nil {
-				return err
-			}
-			count, err := result.RowsAffected()
-			if count == 0 || err != nil {
-				return err
-			}
-			return s.backend.remove(ctx, key)
-		})
-		failures = errors.Join(failures, err)
-	}
-	return failures
-}
-
-func (s *Store) Copy(ctx context.Context, account, from, to string) error {
-	from, err := Clean(from)
-	if err != nil || from == "/" {
-		return fs.ErrInvalid
-	}
-	to, err = Clean(to)
-	if err != nil || to == "/" || from == to || strings.HasPrefix(to, from+"/") {
+	if from == to || strings.HasPrefix(to, from+"/") {
 		return fs.ErrInvalid
 	}
 	return s.db.Transaction(ctx, func(tx *sql.Tx) error {
-		if err := isDirectory(ctx, tx, account, path.Dir(to)); err != nil {
+		if err := s.isDirectory(ctx, tx, account, path.Dir(to)); err != nil {
 			return err
 		}
-		var destination int
-		if err := tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM files WHERE account_id=? AND path=?)", account, to).Scan(&destination); err != nil {
+		if err := s.checkMissing(ctx, tx, account, to); err != nil {
 			return err
 		}
-		if destination != 0 {
-			return fs.ErrExist
-		}
-		prefix := from + "/"
+		now := time.Now().UnixMilli()
 		if s.quota > 0 {
-			var used, extra int64
-			if err := tx.QueryRowContext(ctx, `SELECT coalesce(sum(size),0),coalesce(sum(CASE WHEN path=? OR substr(path,1,length(?))=? THEN size ELSE 0 END),0)
-			FROM files JOIN blobs USING(digest) WHERE account_id=?`, from, prefix, prefix, account).Scan(&used, &extra); err != nil {
+			extra, err := s.treeSize(ctx, tx, account, from)
+			if err != nil {
 				return err
 			}
-			if used+extra > s.quota {
-				return fmt.Errorf("account storage quota exceeded")
+			if err := s.checkQuota(ctx, tx, account, extra, now); err != nil {
+				return err
 			}
 		}
-		result, err := tx.ExecContext(ctx, `INSERT INTO files(account_id,path,digest,mode,modified_at)
-		SELECT account_id,? || substr(path,length(?)+1),digest,mode,? FROM files
-		WHERE account_id=? AND (path=? OR substr(path,1,length(?))=?)`, to, from, time.Now().UnixMilli(), account, from, prefix, prefix)
+		where, args := s.filter(account, treeArgs(from)...)
+		fields := "account_id"
+		if s.kind != Space {
+			fields += ",kind"
+		}
+		result, err := tx.ExecContext(ctx, "INSERT INTO "+s.table()+"("+fields+",path,digest,mode,modified_at) SELECT "+
+			fields+",? || substr(path,length(?)+1),digest,mode,? FROM "+s.table()+" WHERE "+where+" AND "+subtree,
+			append([]any{to, from, now}, args...)...)
 		return affected(result, err, fs.ErrNotExist)
 	})
 }
 
-func (s *Store) Search(ctx context.Context, account, root, term string) ([]Entry, error) {
+func (s *ScopedStore) treeSize(ctx context.Context, tx *sql.Tx, account, root string) (int64, error) {
+	var size int64
+	err := tx.QueryRowContext(ctx, `SELECT coalesce(sum(size),0) FROM active_files JOIN blobs USING(digest)
+	WHERE account_id=? AND kind=? AND `+subtree, append([]any{account, s.kind}, treeArgs(root)...)...).Scan(&size)
+	return size, err
+}
+
+func (s *ScopedStore) Search(ctx context.Context, account, root, term string) ([]Entry, error) {
 	term = strings.TrimSpace(term)
 	if term == "" {
 		return s.List(ctx, account, root)
@@ -445,25 +572,42 @@ func (s *Store) Search(ctx context.Context, account, root, term string) ([]Entry
 	if len(term) > 512 {
 		return nil, fs.ErrInvalid
 	}
-	root, err := Clean(root)
+	root, err := s.clean(root)
 	if err != nil {
 		return nil, err
 	}
 	prefix := strings.TrimSuffix(root, "/") + "/"
-	rows, err := s.db.QueryContext(ctx, `SELECT path,mode,coalesce(size,0),modified_at FROM files LEFT JOIN blobs USING(digest)
-	WHERE account_id=? AND substr(path,1,length(?))=? AND instr(lower(substr(path,length(?)+1)),lower(?))>0
-	ORDER BY modified_at DESC,path LIMIT 500`, account, prefix, prefix, prefix, term)
+	rows, err := s.db.QueryContext(ctx, "SELECT "+columns+` FROM active_files LEFT JOIN blobs USING(digest)
+	WHERE account_id=? AND kind=? AND substr(path,1,length(?))=? AND instr(lower(substr(path,length(?)+1)),lower(?))>0
+	ORDER BY modified_at DESC,path LIMIT 500`, account, s.kind, prefix, prefix, prefix, term)
+	return collectEntries(rows, err, 500)
+}
+
+func (s *Store) Usage(ctx context.Context, account string) (int64, error) {
+	return storageUsage(ctx, s.db, account, time.Now().UnixMilli())
+}
+
+func storageUsage(ctx context.Context, q rowReader, account string, now int64) (int64, error) {
+	return storageUsageIn(ctx, q, "", account, now)
+}
+
+func storageUsageIn(ctx context.Context, q rowReader, schema, account string, now int64) (int64, error) {
+	var size int64
+	err := q.QueryRowContext(ctx, "SELECT coalesce(sum(size),0) FROM "+schema+"storage_refs JOIN "+schema+`blobs USING(digest)
+	WHERE account_id=? AND (expires_at IS NULL OR expires_at>?)`, account, now).Scan(&size)
+	return size, err
+}
+
+func (s *storage) checkQuota(ctx context.Context, q rowReader, account string, delta, now int64) error {
+	if s.quota == 0 || delta <= 0 {
+		return nil
+	}
+	used, err := storageUsage(ctx, q, account, now)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	defer rows.Close()
-	var result []Entry
-	for rows.Next() {
-		entry, err := scanEntry(rows)
-		if err != nil {
-			return nil, err
-		}
-		result = append(result, entry)
+	if delta > s.quota-used {
+		return ErrQuota
 	}
-	return result, rows.Err()
+	return nil
 }

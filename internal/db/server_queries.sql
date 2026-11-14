@@ -80,20 +80,20 @@ SELECT CAST(EXISTS (
 ) AS INTEGER);
 
 -- name: ResetSidebarGroupWorkingDirectory :exec
-UPDATE conversations SET cwd = 'local:///' WHERE account_id = ? AND group_id = ?;
+UPDATE conversations SET cwd = 'local:///mnt/space' WHERE account_id = ? AND group_id = ?;
 
 -- name: SidebarGroupConversationIDs :many
 SELECT id FROM conversations WHERE account_id = ? AND group_id = ?;
 
 -- name: ClearSidebarGroupConversations :exec
-UPDATE conversations SET group_id = '', cwd = 'local:///' WHERE account_id = ? AND group_id = ?;
+UPDATE conversations SET group_id = '', cwd = 'local:///mnt/space' WHERE account_id = ? AND group_id = ?;
 
 -- name: DeleteSidebarGroup :exec
 DELETE FROM sidebar_groups WHERE account_id = ? AND id = ?;
 
 -- name: MoveSidebarConversation :execrows
 UPDATE conversations SET group_id = sqlc.arg(group_id),
-cwd = CASE WHEN group_id <> sqlc.arg(group_id) THEN 'local:///' ELSE cwd END,
+cwd = CASE WHEN group_id <> sqlc.arg(group_id) THEN 'local:///mnt/space' ELSE cwd END,
 manual_order = (
   SELECT coalesce(min(c.manual_order), 0) - 1 FROM conversations c WHERE c.account_id = sqlc.arg(account_id)
 )

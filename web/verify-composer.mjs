@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium, firefox } from 'playwright'
+import { zipFixture } from './zip-fixture.mjs'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const dir = await mkdtemp(join(tmpdir(), 'clara-composer-'))
@@ -18,6 +19,10 @@ const port = await new Promise((resolve) => {
   })
 })
 const base = 'http://127.0.0.1:' + port
+const skills = zipFixture(Object.fromEntries(Array.from({length:180}, (_, index) => {
+  const number=String(index).padStart(4,'0')
+  return [`skill-${number}/SKILL.md`, `---\nname: Skill ${number}\ndescription: 功能说明 token-${number}\n---\n实际技能内容`]
+})))
 const binary = process.env.CLARA_TEST_BINARY
 const server = spawn(binary || 'go', binary ? ['server'] : ['run', '.', 'server'], {
   cwd: root,
@@ -66,14 +71,10 @@ try {
         const viewport = mobile ? {width:390,height:844} : {width:1440,height:1000}
         const {token} = await rpc('Register', {email:name+'@composer.test',password:'composer-test-password'})
         const {conversation} = await rpc('CreateConversation', {clara:true,title:'Clara Bot'}, token)
-        for (let i=0; i<180; i++) {
-          const number=String(i).padStart(4,'0')
-          const response=await fetch(base+'/files?path='+encodeURIComponent('/.agents/skills/skill-'+number+'/SKILL.md'), {
-            method:'PUT',headers:{authorization:'Bearer '+token},
-            body:`---\nname: Skill ${number}\ndescription: 功能说明 token-${number}\n---\n实际技能内容`,
-          })
-          assert.equal(response.status,204)
-        }
+        const response=await fetch(base+'/library/skills?name=fixtures.zip', {
+          method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/zip'},body:skills,
+        })
+        assert.equal(response.status,204,await response.text())
         const context=await browser.newContext({viewport,hasTouch:mobile,colorScheme:'dark'})
         const page=await context.newPage()
         page.setDefaultTimeout(10000)
@@ -83,7 +84,7 @@ try {
         await page.goto(base)
         await page.locator('.home-greeting h1').waitFor()
         assert.equal(await page.locator('.composer-tray').count(),0)
-        await page.getByRole('img',{name:'Clara Bot 的头像'}).first().waitFor()
+        await page.locator('.home-greeting').getByRole('button',{name:'Clara Bot 的头像'}).waitFor()
         const button=label=>page.getByRole('button',{name:label,exact:true})
         const input=page.getByRole('textbox',{name:'交给 Clara Cloud'})
         const list=page.getByRole('listbox',{name:'添加内容'})
@@ -130,7 +131,7 @@ try {
         const outgoing=page.waitForRequest('**/clara.v1.CloudService/SendMessage')
         const read=page.waitForResponse(response=>response.ok() && response.url().endsWith('/MarkConversationRead'))
         await button('发送消息').click()
-        assert.equal((await outgoing).postDataJSON().text,'使用技能「Skill 0179」（/.agents/skills/skill-0179/SKILL.md）。\n\n保留我的草稿')
+        assert.equal((await outgoing).postDataJSON().text,'使用技能「Skill 0179」（/mnt/skills/skill-0179/SKILL.md）。\n\n保留我的草稿')
         await page.getByText(/Clara 演示回复：使用技能/).waitFor()
         await read
         if(mobile)await button('展开导航').click()
@@ -206,7 +207,7 @@ try {
         await button('Clara 详情').click()
         await page.locator('.clara-panel').getByRole('button',{name:'定制 Clara'}).click()
         const dialog = page.getByRole('dialog', {name:'定制 Clara'})
-        assert.equal(await dialog.locator('.avatar-options button').count(), 6)
+        assert.equal(await dialog.locator('.avatar-options button').count(), 7)
         assert.equal(await dialog.locator('.color-options button').count(), 6)
         assert.equal(await page.getByLabel('Clara 头像',{exact:true}).isVisible(), false)
         for (const expression of ['温柔','开心','害羞','惊讶','困困','眨眼']) {
@@ -278,6 +279,11 @@ try {
         await page.evaluate(()=>document.documentElement.style.setProperty('--interface-size','20px'))
         await page.setViewportSize({width:320,height:480})
         await input.fill('Skill')
+        await until(async () => {
+          const bounds = await list.boundingBox()
+          return bounds && bounds.x >= 0 && bounds.x + bounds.width <= 320
+            && bounds.y >= 0 && bounds.y + bounds.height <= 480
+        })
         const narrow=await list.boundingBox()
         assert(narrow.x>=0 && narrow.x+narrow.width<=320)
         assert(narrow.y>=0 && narrow.y+narrow.height<=480)

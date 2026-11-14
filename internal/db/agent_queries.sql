@@ -32,8 +32,8 @@ SELECT body FROM events WHERE conversation_id=? AND kind='plan' ORDER BY sequenc
 UPDATE conversations SET plan_mode=? WHERE id=? AND kind='ordinary';
 
 -- name: InsertAgentBranch :exec
-INSERT INTO conversations(id,account_id,title,kind,updated_at,seed,group_id,branch_source_id,branch_source_title)
-VALUES(?,?,?,?,?,?,?,?,?);
+INSERT INTO conversations(id,account_id,title,kind,updated_at,seed,group_id,branch_source_id,branch_source_title,cwd)
+VALUES(?,?,?,?,?,?,?,?,?,'local:///mnt/space');
 
 -- name: CopyAgentBranchMessages :exec
 INSERT INTO messages(id,conversation_id,turn_id,role,body,reply_to,attachments,created_at,plan_proposal,source_agent_id,source_name,channel_id,channel_label)
@@ -130,6 +130,10 @@ UPDATE goals SET tokens_used=tokens_used+? WHERE conversation_id=? AND state='ac
 -- name: AgentResidentRunAuthorized :one
 SELECT 1 FROM resident_runs r JOIN resident_agents a ON a.id=r.conversation_id
   WHERE r.id=sqlc.arg(run_id) AND a.id=sqlc.arg(agent_id) AND a.account_id=sqlc.arg(account_id) AND r.state='running';
+
+-- name: AgentFaceRunAuthorized :one
+SELECT 1 FROM runs r JOIN conversations c ON c.id=r.conversation_id
+  WHERE r.id=sqlc.arg(run_id) AND c.id=sqlc.arg(conversation_id) AND c.account_id=sqlc.arg(account_id) AND r.state='running';
 
 -- name: AgentHasOlderMessages :one
 SELECT CAST(EXISTS(SELECT 1 FROM messages WHERE conversation_id=? AND sequence<?) AS INTEGER) AS has_older;
@@ -484,8 +488,8 @@ UPDATE conversations SET queue_paused=1 WHERE id=?;
 DELETE FROM question_waits WHERE turn_id=?;
 
 -- name: InsertAgentConversation :exec
-INSERT INTO conversations(id,account_id,title,kind,updated_at,group_id,temporary)
-  VALUES(?,?,?,?,?,?,?) ON CONFLICT(account_id) WHERE kind='clara' DO NOTHING;
+INSERT INTO conversations(id,account_id,title,kind,updated_at,group_id,temporary,avatar_path,cwd)
+  VALUES(?,?,?,?,?,?,?,?,'local:///mnt/space') ON CONFLICT(account_id) WHERE kind='clara' DO NOTHING;
 
 -- name: AgentResidentConversation :one
 SELECT id,title,hide_details,cwd,updated_at,color,paused,model_alias,reasoning_effort,avatar_path FROM conversations
@@ -582,8 +586,6 @@ UPDATE conversations SET cwd=? WHERE id=? AND account_id=?;
 -- name: AgentMonthUsage :one
 SELECT CAST(coalesce((SELECT tokens FROM usage_months WHERE account_id=? AND month=?),0) AS INTEGER) AS tokens;
 
--- name: AgentFileUsage :one
-SELECT CAST(coalesce(sum(size),0) AS INTEGER) AS bytes FROM files JOIN blobs USING(digest) WHERE account_id=?;
 
 -- name: RecordAgentMonthUsage :exec
 INSERT INTO usage_months(account_id,month,tokens) VALUES(?,?,?)

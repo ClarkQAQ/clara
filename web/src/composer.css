@@ -4,6 +4,26 @@
 .clara-avatar[data-image='true']::after {
   display: none;
 }
+.clara-avatar[data-face='true'] {
+  overflow: visible;
+  background: transparent;
+  border-radius: 0;
+}
+.clara-avatar[data-face='true']::after {
+  display: none;
+}
+.topbar-face-slot {
+  display: flex;
+  align-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  margin-inline-end: 3px;
+  pointer-events: auto;
+}
+.main:has(.ordinary-chat .floating-actions) .topbar {
+  padding-inline-end: 56px;
+}
 .clara-avatar img {
   width: 100%;
   height: 100%;

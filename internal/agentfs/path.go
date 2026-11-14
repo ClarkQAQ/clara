@@ -15,6 +15,26 @@ type Target struct {
 	Path   string
 }
 
+const (
+	MountRoot        = "/mnt"
+	SpaceRoot        = MountRoot + "/space"
+	InstructionsPath = MountRoot + "/AGENTS.md"
+	SkillsRoot       = MountRoot + "/skills"
+	StickersRoot     = MountRoot + "/stickers"
+	DefaultCwd       = "local://" + SpaceRoot
+)
+
+type accountMount struct {
+	path, legacy, file string
+	scope              blob.Scope
+}
+
+var accountMounts = [...]accountMount{
+	{path: InstructionsPath, legacy: "/AGENTS.md", file: blob.InstructionsPath, scope: blob.Instructions},
+	{path: SkillsRoot, legacy: "/.agents/skills", scope: blob.Skills},
+	{path: StickersRoot, legacy: "/.agents/stickers", scope: blob.Stickers},
+}
+
 func ProjectRoot(project string) string {
 	return path.Join("/.agents/projects", project)
 }
@@ -39,6 +59,91 @@ func WorkspaceName(root, name string) (string, bool) {
 	}
 	tail, ok := strings.CutPrefix(name, root+"/")
 	return "/" + tail, ok
+}
+
+func SpacePath(root, physical string) (string, bool) {
+	name, err := blob.Clean(physical)
+	if err != nil {
+		return "", false
+	}
+	name, ok := WorkspaceName(root, name)
+	if !ok {
+		return "", false
+	}
+	return path.Join(SpaceRoot, name), true
+}
+
+func StoragePath(root, virtual string) (string, bool) {
+	name, err := blob.Clean(virtual)
+	if err != nil {
+		return "", false
+	}
+	if name == SpaceRoot {
+		if root == "" {
+			return "/", true
+		}
+		return root, true
+	}
+	if tail, ok := strings.CutPrefix(name, SpaceRoot+"/"); ok {
+		return path.Join("/", root, tail), true
+	}
+	return "", false
+}
+
+func pathIn(name, root string) bool {
+	return name == root || strings.HasPrefix(name, root+"/")
+}
+
+// Legacy paths resolve to the same entries without adding a second directory tree.
+func virtualPath(root, name string) string {
+	if name == "/" || pathIn(name, MountRoot) {
+		return name
+	}
+	if root != "" {
+		if virtual, ok := SpacePath(root, name); ok {
+			return virtual
+		}
+	} else {
+		if name == "/AGENTS.override.md" {
+			return InstructionsPath
+		}
+		for _, mount := range accountMounts {
+			if name == mount.legacy || (mount.file == "" && pathIn(name, mount.legacy)) {
+				return mount.path + strings.TrimPrefix(name, mount.legacy)
+			}
+		}
+	}
+	return path.Join(SpaceRoot, name)
+}
+
+func WorkspaceCwd(cwd, root string) string {
+	if cwd == "" {
+		return DefaultCwd
+	}
+	target, err := Resolve(cwd, "")
+	if err != nil || target.Scheme != "local" {
+		return cwd
+	}
+	target.Path = virtualPath(root, target.Path)
+	return target.String()
+}
+
+func ResolveWorkspace(raw, cwd, root string) (Target, error) {
+	cwd = WorkspaceCwd(cwd, root)
+	if !strings.Contains(raw, "://") && strings.HasPrefix(raw, "/") {
+		name, err := blob.Clean(raw)
+		if err != nil {
+			return Target{}, err
+		}
+		if pathIn(name, MountRoot) {
+			return Target{Scheme: "local", Path: name}, nil
+		}
+	}
+	target, err := Resolve(raw, cwd)
+	if err == nil && target.Scheme == "local" {
+		target.Path = virtualPath(root, target.Path)
+	}
+	return target, err
 }
 
 func Resolve(raw, cwd string) (Target, error) {

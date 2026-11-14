@@ -24,6 +24,11 @@
   inset: 2px 1px 2px auto;
   width: 8px;
   touch-action: none;
+  opacity: 0;
+  transition: opacity 150ms ease-out;
+}
+.conversation-scrollbar:is(:hover, [data-scrolling], [data-dragging='true']) {
+  opacity: 1;
 }
 .conversation-scrollbar-thumb {
   position: absolute;

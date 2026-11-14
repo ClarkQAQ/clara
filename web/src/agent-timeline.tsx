@@ -255,7 +255,7 @@ export function TurnProcess({ turn, events, finalText, renderFinal, structured, 
         }
         return <div className="turn-activity" key={key}><Clock />{item.event.kind === 'plan' ? '更新执行清单' : item.event.text}</div>
       })}
-      {active && liveText && shown && <div className="turn-progress" data-streaming-reply><Markdown text={shown} reveals={reveals} /></div>}
+      {active && liveText && shown && <div className="turn-progress" data-streaming-reply data-timeline-turn={turn.id}><Markdown text={shown} reveals={reveals} /></div>}
     </div></FoldContent>
     {thinking && <p className="thinking-status" role="status">正在思考</p>}
     {!open && pendingCard}

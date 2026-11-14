@@ -38,16 +38,17 @@ func TestSkillsStreamIsolationAndCancellation(t *testing.T) {
 		}
 	}
 	for i := range 73 {
-		name := fmt.Sprintf("/.agents/skills/skill-%03d/SKILL.md", i)
+		name := fmt.Sprintf("/skill-%03d/SKILL.md", i)
 		body := fmt.Sprintf("---\nname: 技能 %d\ndescription: >-\n  第一行\n  第二行\n---\n内容", i)
-		if err := store.Write(ctx, "one", name, []byte(body), 0600, true, false); err != nil {
+		if err := store.Scope(blob.Skills).Write(ctx, "one", name, []byte(body), 0600, true, false); err != nil {
 			t.Fatal(err)
 		}
 	}
-	for _, name := range []string{"/.agents/skills/nested/child/SKILL.md", "/outside/SKILL.md"} {
-		if err := store.Write(ctx, "one", name, []byte("hidden"), 0600, true, false); err != nil {
-			t.Fatal(err)
-		}
+	if err := store.Scope(blob.Skills).Write(ctx, "one", "/nested/child/SKILL.md", []byte("hidden"), 0600, true, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Write(ctx, "one", "/outside/SKILL.md", []byte("hidden"), 0600, true, false); err != nil {
+		t.Fatal(err)
 	}
 	app := &Server{Auth: auth.Service{DB: database, Config: cfg}, Blobs: store, Log: slog.Default()}
 	_, handler := clarav1connect.NewCloudServiceHandler(app)

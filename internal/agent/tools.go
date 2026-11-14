@@ -49,12 +49,12 @@ func (s *Service) sendFileTool(j job, cwd func() string) tool.Tool {
 		func(ctx context.Context, in struct {
 			Path string `json:"path"`
 		}) (tool.Result, error) {
-			target, err := agentfs.Resolve(in.Path, cwd())
+			root := workspaceRoot(j.project)
+			target, err := agentfs.ResolveWorkspace(in.Path, cwd(), root)
 			if err != nil || target.Scheme != "local" || target.Path == "/" {
 				return tool.Result{}, ErrInvalid
 			}
-			root := workspaceRoot(j.project)
-			body, err := s.Blobs.Read(ctx, j.account, agentfs.WorkspacePath(root, target.Path))
+			body, err := (agentfs.Namespace{Store: s.Blobs, Account: j.account, Root: root}).Read(ctx, target.Path)
 			if err != nil {
 				return tool.Result{}, err
 			}
@@ -120,7 +120,8 @@ func (s *Service) workspaceTool(j job, cwd func() string, set func(string)) tool
 			if in.Path == "" {
 				return tool.TextResult(cwd()), nil
 			}
-			target, err := agentfs.Resolve(in.Path, cwd())
+			root := workspaceRoot(j.project)
+			target, err := agentfs.ResolveWorkspace(in.Path, cwd(), root)
 			if err != nil {
 				return tool.Result{}, err
 			}
@@ -145,16 +146,12 @@ func (s *Service) workspaceTool(j job, cwd func() string, set func(string)) tool
 					return tool.Result{}, ErrInvalid
 				}
 			case "local":
-				root := workspaceRoot(j.project)
-				entry, err := s.Blobs.Stat(ctx, j.account, agentfs.WorkspacePath(root, target.Path))
+				entry, err := (agentfs.Namespace{Store: s.Blobs, Account: j.account, Root: root}).Stat(ctx, target.Path)
 				if err != nil {
 					return tool.Result{}, err
 				}
 				if !entry.Mode.IsDir() {
 					return tool.Result{}, ErrInvalid
-				}
-				if name, ok := agentfs.WorkspaceName(root, target.Path); ok {
-					target.Path = name
 				}
 			default:
 				return tool.Result{}, ErrInvalid

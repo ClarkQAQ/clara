@@ -34,6 +34,15 @@ type AccountPreference struct {
 	ComposerVersion   int64
 }
 
+type ActiveFile struct {
+	AccountID  string
+	Kind       string
+	Path       string
+	Digest     sql.NullString
+	Mode       int64
+	ModifiedAt int64
+}
+
 type AgentContext struct {
 	OwnerID      string
 	Version      int64
@@ -358,6 +367,28 @@ type SidebarVersion struct {
 	Version   int64
 }
 
+type SpecialFile struct {
+	AccountID  string
+	Kind       string
+	Path       string
+	Digest     sql.NullString
+	Mode       int64
+	ModifiedAt int64
+}
+
+type SpecialLegacyPath struct {
+	AccountID string
+	OldPath   string
+	Kind      string
+	Path      string
+}
+
+type StorageRef struct {
+	AccountID string
+	Digest    sql.NullString
+	ExpiresAt interface{}
+}
+
 type Submission struct {
 	Sequence        int64
 	ID              string
@@ -378,6 +409,26 @@ type Submission struct {
 	CreatedAt       int64
 	SourceAgentID   string
 	SourceName      string
+}
+
+type TrashFile struct {
+	AccountID  string
+	ItemID     string
+	Path       string
+	Digest     sql.NullString
+	Mode       int64
+	ModifiedAt int64
+}
+
+type TrashItem struct {
+	AccountID string
+	ID        string
+	Kind      string
+	Path      string
+	Directory int64
+	Size      int64
+	DeletedAt int64
+	ExpiresAt int64
 }
 
 type Turn struct {

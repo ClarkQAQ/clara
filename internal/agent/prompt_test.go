@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"clara-cloud/internal/agent/prompts"
+	"clara-cloud/internal/blob"
 	"clara-code/pkg/core/prompt"
 	"clara-code/pkg/model"
 )
@@ -81,15 +82,18 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			files := []struct{ account, path, text string }{
-				{"one", "/AGENTS.md", accountRules},
-				{"one", "/.agents/MEMORY.md", memory},
-				{"one", "/.agents/skills/local-test/SKILL.md", "lazy-skill-body"},
-				{"one", "/.agents/skills/second-test/SKILL.md", "second-lazy-skill-body"},
-				{"two", "/AGENTS.md", "other-account-rule"},
+			files := []struct {
+				scope               blob.Scope
+				account, path, text string
+			}{
+				{blob.Instructions, "one", "/AGENTS.md", accountRules},
+				{blob.Space, "one", "/.agents/MEMORY.md", memory},
+				{blob.Skills, "one", "/local-test/SKILL.md", "lazy-skill-body"},
+				{blob.Skills, "one", "/second-test/SKILL.md", "second-lazy-skill-body"},
+				{blob.Instructions, "two", "/AGENTS.md", "other-account-rule"},
 			}
 			for _, file := range files {
-				if err := service.Blobs.Write(ctx, file.account, file.path, []byte(file.text), 0600, true, false); err != nil {
+				if err := service.Blobs.Scope(file.scope).Write(ctx, file.account, file.path, []byte(file.text), 0600, true, file.scope == blob.Instructions); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -123,8 +127,12 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 			policy := promptLayerText(call, model.MessageRoleDeveloper)
 			context := promptLayerText(call, model.MessageRoleUser)
 			requirePromptText(t, policy, "# File search", "# Directory instructions", "# Skills", emojiPolicy)
-			requirePromptText(t, context, accountRules, "<cwd>local:///</cwd>", "<current_date>", "<timezone>",
-				"- \"local-test\" (source: local:///.agents/skills/local-test/SKILL.md)\n- \"second-test\" (source: local:///.agents/skills/second-test/SKILL.md)",
+			requirePromptText(t, policy, prompts.MustRender("face-expression-policy", nil))
+			if !promptTool(call, faceExpressionToolName) {
+				t.Fatal("top-level Agent lacks Face tool")
+			}
+			requirePromptText(t, context, accountRules, "<cwd>local:///mnt/space</cwd>", "<current_date>", "<timezone>",
+				"- \"local-test\" (source: local:///mnt/skills/local-test/SKILL.md)\n- \"second-test\" (source: local:///mnt/skills/second-test/SKILL.md)",
 				"user-input-marker")
 			for _, unwanted := range []string{"other-account-rule", "lazy-skill-body"} {
 				if strings.Contains(context, unwanted) || strings.Contains(policy, unwanted) {
@@ -143,7 +151,7 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 					t.Fatal("Plan Mode advertises execution")
 				}
 			} else {
-				requirePromptText(t, policy, "# Anchored file edits", "# Execution checklist", "# Delegation", "go-bash", "{\"cmd\":", "local:///main.go")
+				requirePromptText(t, policy, "# Anchored file edits", "# Execution checklist", "# Delegation", "go-bash", "{\"cmd\":", "local:///mnt/space/main.go")
 				if strings.Contains(policy, "write_stdin") || !promptTool(call, "exec_command") {
 					t.Fatal("Clara Cloud command guidance does not match its tools")
 				}
@@ -345,10 +353,13 @@ func TestResearcherReceivesFrameworkWithReadOnlyTools(t *testing.T) {
 	policy := promptLayerText(child, model.MessageRoleDeveloper)
 	requirePromptText(t, policy, "# File search", "# Directory instructions", "read-only filesystem access")
 	requirePromptText(t, promptLayerText(child, model.MessageRoleUser), "child-assignment-marker")
-	for _, absent := range []string{"edit", "exec_command", "message_send", "spawn_agent", "update_goal"} {
+	for _, absent := range []string{"edit", "exec_command", "message_send", "spawn_agent", "update_goal", faceExpressionToolName} {
 		if promptTool(child, absent) {
 			t.Errorf("researcher request advertised %s", absent)
 		}
+	}
+	if strings.Contains(policy, "<face_expression>") {
+		t.Fatal("researcher received Face guidance without its tool")
 	}
 }
 
@@ -375,7 +386,7 @@ func TestAgentPromptBudgetIncludesFrameworkAndHostContext(t *testing.T) {
 		t.Fatal(err)
 	}
 	rules := "account-instruction-marker\n" + strings.Repeat("account instruction ", 3000)
-	if err := service.Blobs.Write(ctx, "one", "/AGENTS.md", []byte(rules), 0600, true, false); err != nil {
+	if err := service.Blobs.Scope(blob.Instructions).Write(ctx, "one", "/AGENTS.md", []byte(rules), 0600, true, true); err != nil {
 		t.Fatal(err)
 	}
 	old := model.NewUserMessage("old-context-marker " + strings.Repeat("old detail ", 5500))

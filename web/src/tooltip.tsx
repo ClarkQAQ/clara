@@ -5,11 +5,12 @@ import './tooltip.css'
 type TooltipButtonProps = ComponentPropsWithRef<'button'> & {
   label: string
   tooltip?: string
+  tooltipDetail?: string
   shortcut?: string
   side?: 'above' | 'below' | 'right'
 }
 
-export function TooltipButton({ label, tooltip = label, shortcut, side = 'below', ref,
+export function TooltipButton({ label, tooltip = label, tooltipDetail, shortcut, side = 'below', ref,
   onPointerEnter, onPointerLeave, onPointerDown, onFocus, onBlur, onClick, children,
   'aria-describedby': describedBy, ...props }: TooltipButtonProps) {
   const id = useId()
@@ -72,10 +73,10 @@ export function TooltipButton({ label, tooltip = label, shortcut, side = 'below'
       window.visualViewport?.removeEventListener('resize', position)
       window.visualViewport?.removeEventListener('scroll', position)
     }
-  }, [anchor, side, tooltip, shortcut])
+  }, [anchor, side, tooltip, tooltipDetail, shortcut])
 
   return <><button ref={ref} type="button" aria-label={label} {...props}
-    aria-describedby={[describedBy, anchor && (shortcut || tooltip !== label) ? id : undefined].filter(Boolean).join(' ') || undefined}
+    aria-describedby={[describedBy, anchor && (shortcut || tooltip !== label || tooltipDetail) ? id : undefined].filter(Boolean).join(' ') || undefined}
     onPointerEnter={event => {
       onPointerEnter?.(event)
       if (event.pointerType === 'touch' || event.currentTarget.disabled || event.defaultPrevented) return
@@ -91,8 +92,10 @@ export function TooltipButton({ label, tooltip = label, shortcut, side = 'below'
     }}
     onBlur={event => { hide(); onBlur?.(event) }}
     onClick={event => { hide(); onClick?.(event) }}>{children}</button>
-    {anchor && createPortal(<div className="control-tooltip" popover="manual" ref={bubble} role="tooltip" id={id}>
-      <span>{tooltip}</span>{shortcut && <kbd>{shortcut}</kbd>}
+    {anchor && createPortal(<div className="control-tooltip" data-detail={tooltipDetail !== undefined ? '' : undefined} popover="manual" ref={bubble} role="tooltip" id={id}>
+      <span className="control-tooltip-title">{tooltip}</span>
+      {shortcut && <kbd>{shortcut}</kbd>}
+      {tooltipDetail && <span className="control-tooltip-detail">{tooltipDetail}</span>}
     </div>, anchor.closest('dialog') ?? document.body)}
   </>
 }

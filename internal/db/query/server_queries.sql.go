@@ -27,7 +27,7 @@ func (q *Queries) AdvanceSidebarVersion(ctx context.Context, arg AdvanceSidebarV
 }
 
 const clearSidebarGroupConversations = `-- name: ClearSidebarGroupConversations :exec
-UPDATE conversations SET group_id = '', cwd = 'local:///' WHERE account_id = ? AND group_id = ?
+UPDATE conversations SET group_id = '', cwd = 'local:///mnt/space' WHERE account_id = ? AND group_id = ?
 `
 
 type ClearSidebarGroupConversationsParams struct {
@@ -186,7 +186,7 @@ func (q *Queries) ListSidebarGroups(ctx context.Context, accountID string) ([]Si
 
 const moveSidebarConversation = `-- name: MoveSidebarConversation :execrows
 UPDATE conversations SET group_id = ?1,
-cwd = CASE WHEN group_id <> ?1 THEN 'local:///' ELSE cwd END,
+cwd = CASE WHEN group_id <> ?1 THEN 'local:///mnt/space' ELSE cwd END,
 manual_order = (
   SELECT coalesce(min(c.manual_order), 0) - 1 FROM conversations c WHERE c.account_id = ?2
 )
@@ -247,7 +247,7 @@ func (q *Queries) ReadSidebarVersion(ctx context.Context, accountID string) (int
 }
 
 const resetSidebarGroupWorkingDirectory = `-- name: ResetSidebarGroupWorkingDirectory :exec
-UPDATE conversations SET cwd = 'local:///' WHERE account_id = ? AND group_id = ?
+UPDATE conversations SET cwd = 'local:///mnt/space' WHERE account_id = ? AND group_id = ?
 `
 
 type ResetSidebarGroupWorkingDirectoryParams struct {

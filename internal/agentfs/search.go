@@ -18,7 +18,12 @@ type fileTools struct {
 func (f *fileTools) All() []tool.Tool {
 	items := f.Files.All()
 	for i, item := range items {
-		items[i] = f.scopeSearch(item)
+		switch item.Info().Name {
+		case "edit":
+			items[i] = f.scopeEdit(item)
+		case "glob", "grep":
+			items[i] = f.scopeSearch(item)
+		}
 	}
 	return items
 }
@@ -27,7 +32,7 @@ func (f *fileTools) Glob() tool.Tool { return f.scopeSearch(f.Files.Glob()) }
 func (f *fileTools) Grep() tool.Tool { return f.scopeSearch(f.Files.Grep()) }
 
 func (f *fileTools) scopeSearch(item tool.Tool) tool.Tool {
-	if name := item.Info().Name; f.storage.RemoteAllowed && (name == "glob" || name == "grep") {
+	if name := item.Info().Name; name == "glob" || name == "grep" {
 		return workspaceSearch{Tool: item, storage: f.storage, glob: name == "glob"}
 	}
 	return item
@@ -70,8 +75,17 @@ func (s workspaceSearch) Run(ctx context.Context, call model.ToolCall) (tool.Res
 		return tool.ErrorResult(err.Error()), nil
 	}
 	for i, pattern := range patterns {
-		if absoluteSearchPattern(pattern) && !strings.HasPrefix(pattern, root.String()+"/") {
-			patterns[i] = root.String() + pattern
+		if !absoluteSearchPattern(pattern) {
+			continue
+		}
+		prefix := strings.TrimSuffix(root.String(), "/")
+		if prefix != "" && strings.HasPrefix(pattern, prefix+"/") {
+			continue
+		}
+		if root == "/" || root.String() == localNamespace {
+			patterns[i] = s.storage.accountPath(virtualPath(s.storage.LocalRoot, pattern)).String()
+		} else {
+			patterns[i] = prefix + pattern
 		}
 	}
 	if s.glob {

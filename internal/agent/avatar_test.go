@@ -15,6 +15,9 @@ func TestClaraAvatarValidationAndPersistence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if clara.AvatarPath != claraFaceAvatar {
+		t.Fatalf("new Clara avatar: %q", clara.AvatarPath)
+	}
 	var picture bytes.Buffer
 	if err := png.Encode(&picture, image.NewRGBA(image.Rect(0, 0, 4, 4))); err != nil {
 		t.Fatal(err)
@@ -45,7 +48,7 @@ func TestClaraAvatarValidationAndPersistence(t *testing.T) {
 	if _, err := s.SetPresentation(ctx, "one", clara.ID, Presentation{AvatarPath: &invalid}); err == nil {
 		t.Fatal("accepted invalid image")
 	}
-	for _, preset := range []string{"gentle", "happy", "shy", "surprised", "wink", "sleepy"} {
+	for _, preset := range []string{"face", "gentle", "happy", "shy", "surprised", "wink", "sleepy"} {
 		name = "preset:clara/" + preset
 		updated, err = s.SetPresentation(ctx, "one", clara.ID, Presentation{AvatarPath: &name})
 		if err != nil || updated.AvatarPath != name {
@@ -72,5 +75,9 @@ func TestClaraAvatarValidationAndPersistence(t *testing.T) {
 	updated, err = s.SetPresentation(ctx, "one", clara.ID, Presentation{AvatarPath: &name})
 	if err != nil || updated.AvatarPath != "" {
 		t.Fatalf("remove avatar: %v", err)
+	}
+	reloaded, err = s.Create(ctx, "one", "", true)
+	if err != nil || reloaded.AvatarPath != "" {
+		t.Fatalf("default overwrote removed avatar: %+v %v", reloaded, err)
 	}
 }

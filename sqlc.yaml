@@ -24,7 +24,9 @@ sql:
       - internal/db/conversations_v15.sql
       - internal/db/conversations_v16.sql
       - internal/db/conversations_v17.sql
+      - internal/db/conversations_v18.sql
       - internal/db/files.sql
+      - internal/db/files_v2.sql
       - internal/db/devices.sql
     queries:
       - internal/db/queries.sql

@@ -81,6 +81,10 @@ service CloudService {
   rpc MoveFile(MoveFileRequest) returns (MoveFileResponse);
   rpc CopyFile(CopyFileRequest) returns (CopyFileResponse);
   rpc DeleteFile(DeleteFileRequest) returns (DeleteFileResponse);
+  rpc ListTrash(ListTrashRequest) returns (ListTrashResponse);
+  rpc RestoreTrash(RestoreTrashRequest) returns (RestoreTrashResponse);
+  rpc PurgeTrash(PurgeTrashRequest) returns (PurgeTrashResponse);
+  rpc ClearTrash(ClearTrashRequest) returns (ClearTrashResponse);
   rpc ProbeDevice(ProbeDeviceRequest) returns (ProbeDeviceResponse);
   rpc ListFiles(ListFilesRequest) returns (ListFilesResponse);
   rpc ListSkills(ListSkillsRequest) returns (stream ListSkillsResponse);

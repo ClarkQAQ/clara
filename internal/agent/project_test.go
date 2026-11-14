@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"clara-cloud/internal/agentfs"
+	"clara-cloud/internal/blob"
 	"clara-cloud/internal/db/query"
 	"clara-code/pkg/model"
 )
@@ -101,12 +102,16 @@ func TestProjectWorkspaceInModelRequest(t *testing.T) {
 		t.Fatal(err)
 	}
 	root := agentfs.ProjectRoot(project.ID)
+	if err := s.Blobs.Scope(blob.Instructions).Write(ctx, "one", "/AGENTS.md", []byte("account-rule-marker"), 0600, false, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Blobs.Scope(blob.Skills).Write(ctx, "one", "/personal/SKILL.md", []byte("account-skill-marker"), 0600, true, false); err != nil {
+		t.Fatal(err)
+	}
 	for name, body := range map[string]string{
-		"/AGENTS.md":                        "account-rule-marker",
-		"/.agents/skills/personal/SKILL.md": "account-skill-marker",
-		"/uploads/private.txt":              "account-file-marker",
-		root + "/AGENTS.md":                 "project-rule-marker",
-		root + "/uploads/public.txt":        "project-file-marker",
+		"/uploads/private.txt":       "account-file-marker",
+		root + "/AGENTS.md":          "project-rule-marker",
+		root + "/uploads/public.txt": "project-file-marker",
 	} {
 		if err := s.Blobs.Write(ctx, "one", name, []byte(body), 0600, true, false); err != nil {
 			t.Fatal(err)
@@ -129,7 +134,7 @@ func TestProjectWorkspaceInModelRequest(t *testing.T) {
 	}
 	request := capture.calls[0]
 	user := promptLayerText(request, model.MessageRoleUser)
-	requirePromptText(t, user, "project-rule-marker", "project-instruction-fixture", "local:///uploads/public.txt")
+	requirePromptText(t, user, "project-rule-marker", "project-instruction-fixture", "local:///mnt/space/uploads/public.txt")
 	if strings.Contains(user, "account-rule-marker") || strings.Contains(user, "account-skill-marker") || promptTool(request, "skill") {
 		t.Fatalf("private account context entered restricted project: %s", user)
 	}

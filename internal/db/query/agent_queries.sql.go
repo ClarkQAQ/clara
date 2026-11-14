@@ -470,15 +470,22 @@ func (q *Queries) AgentExistingSubmission(ctx context.Context, id string) (Agent
 	return i, err
 }
 
-const agentFileUsage = `-- name: AgentFileUsage :one
-SELECT CAST(coalesce(sum(size),0) AS INTEGER) AS bytes FROM files JOIN blobs USING(digest) WHERE account_id=?
+const agentFaceRunAuthorized = `-- name: AgentFaceRunAuthorized :one
+SELECT 1 FROM runs r JOIN conversations c ON c.id=r.conversation_id
+  WHERE r.id=?1 AND c.id=?2 AND c.account_id=?3 AND r.state='running'
 `
 
-func (q *Queries) AgentFileUsage(ctx context.Context, accountID string) (int64, error) {
-	row := q.db.QueryRowContext(ctx, agentFileUsage, accountID)
-	var bytes int64
-	err := row.Scan(&bytes)
-	return bytes, err
+type AgentFaceRunAuthorizedParams struct {
+	RunID          string
+	ConversationID string
+	AccountID      string
+}
+
+func (q *Queries) AgentFaceRunAuthorized(ctx context.Context, arg AgentFaceRunAuthorizedParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, agentFaceRunAuthorized, arg.RunID, arg.ConversationID, arg.AccountID)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const agentGoal = `-- name: AgentGoal :one
@@ -2226,8 +2233,8 @@ func (q *Queries) InsertAgentAutomationRun(ctx context.Context, arg InsertAgentA
 }
 
 const insertAgentBranch = `-- name: InsertAgentBranch :exec
-INSERT INTO conversations(id,account_id,title,kind,updated_at,seed,group_id,branch_source_id,branch_source_title)
-VALUES(?,?,?,?,?,?,?,?,?)
+INSERT INTO conversations(id,account_id,title,kind,updated_at,seed,group_id,branch_source_id,branch_source_title,cwd)
+VALUES(?,?,?,?,?,?,?,?,?,'local:///mnt/space')
 `
 
 type InsertAgentBranchParams struct {
@@ -2273,18 +2280,19 @@ func (q *Queries) InsertAgentChannelInput(ctx context.Context, arg InsertAgentCh
 }
 
 const insertAgentConversation = `-- name: InsertAgentConversation :exec
-INSERT INTO conversations(id,account_id,title,kind,updated_at,group_id,temporary)
-  VALUES(?,?,?,?,?,?,?) ON CONFLICT(account_id) WHERE kind='clara' DO NOTHING
+INSERT INTO conversations(id,account_id,title,kind,updated_at,group_id,temporary,avatar_path,cwd)
+  VALUES(?,?,?,?,?,?,?,?,'local:///mnt/space') ON CONFLICT(account_id) WHERE kind='clara' DO NOTHING
 `
 
 type InsertAgentConversationParams struct {
-	ID        string
-	AccountID string
-	Title     string
-	Kind      string
-	UpdatedAt int64
-	GroupID   string
-	Temporary int64
+	ID         string
+	AccountID  string
+	Title      string
+	Kind       string
+	UpdatedAt  int64
+	GroupID    string
+	Temporary  int64
+	AvatarPath string
 }
 
 func (q *Queries) InsertAgentConversation(ctx context.Context, arg InsertAgentConversationParams) error {
@@ -2296,6 +2304,7 @@ func (q *Queries) InsertAgentConversation(ctx context.Context, arg InsertAgentCo
 		arg.UpdatedAt,
 		arg.GroupID,
 		arg.Temporary,
+		arg.AvatarPath,
 	)
 	return err
 }

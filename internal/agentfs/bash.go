@@ -8,7 +8,6 @@ import (
 	"io/fs"
 	"os"
 	"path"
-	"slices"
 	"strings"
 	"time"
 
@@ -17,10 +16,8 @@ import (
 )
 
 type BashFS struct {
+	Namespace
 	Context context.Context
-	Store   *blob.Store
-	Account string
-	Root    string
 }
 
 var _ bashfs.FileSystem = BashFS{}
@@ -41,42 +38,32 @@ func absolute(name string) string {
 	return name
 }
 
-func (f BashFS) storagePath(name string) string {
-	return WorkspacePath(f.Root, absolute(name))
-}
-
 func (f BashFS) Stat(name string) (fs.FileInfo, error) {
-	entry, err := f.Store.Stat(f.Context, f.Account, f.storagePath(name))
+	entry, err := f.Namespace.Stat(f.Context, absolute(name))
 	if err != nil {
 		return nil, err
 	}
-	entry.Path, _ = WorkspaceName(f.Root, entry.Path)
 	return info{entry}, nil
 }
 
 func (f BashFS) ReadDir(name string) ([]fs.DirEntry, error) {
-	entries, err := f.Store.List(f.Context, f.Account, f.storagePath(name))
+	entries, err := f.Namespace.List(f.Context, absolute(name))
 	if err != nil {
 		return nil, err
 	}
 	result := make([]fs.DirEntry, 0, len(entries))
 	for _, entry := range entries {
-		entry.Path, _ = WorkspaceName(f.Root, entry.Path)
-		// mountfs adds the visible entry for each runtime mount.
-		if slices.Contains(shellRuntimeDirs[:], entry.Path) {
-			continue
-		}
 		result = append(result, fs.FileInfoToDirEntry(info{entry}))
 	}
 	return result, nil
 }
 
 func (f BashFS) ReadFile(name string) ([]byte, error) {
-	return f.Store.Read(f.Context, f.Account, f.storagePath(name))
+	return f.Namespace.Read(f.Context, absolute(name))
 }
 
 func (f BashFS) WriteFile(name string, body []byte, mode os.FileMode) error {
-	return f.Store.Write(f.Context, f.Account, f.storagePath(name), body, mode, false, true)
+	return f.Namespace.Write(f.Context, absolute(name), body, mode, false, true)
 }
 
 func (f BashFS) AppendFile(name string, body []byte, mode os.FileMode) error {
@@ -240,7 +227,7 @@ func (h *handle) Close() error {
 	}
 	h.closed = true
 	if h.dirty {
-		return h.fs.Store.Write(h.fs.Context, h.fs.Account, h.fs.storagePath(h.name), h.data, h.mode, false, !h.created)
+		return h.fs.Namespace.Write(h.fs.Context, h.name, h.data, h.mode, false, !h.created)
 	}
 	return nil
 }
@@ -249,10 +236,10 @@ func (f BashFS) Create(name string) (bashfs.File, error) {
 	return f.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0666)
 }
 func (f BashFS) Mkdir(name string, mode os.FileMode) error {
-	return f.Store.Mkdir(f.Context, f.Account, f.storagePath(name), mode, false)
+	return f.Namespace.Mkdir(f.Context, absolute(name), mode, false)
 }
 func (f BashFS) MkdirAll(name string, mode os.FileMode) error {
-	return f.Store.Mkdir(f.Context, f.Account, f.storagePath(name), mode, true)
+	return f.Namespace.Mkdir(f.Context, absolute(name), mode, true)
 }
 func (f BashFS) Remove(name string) error {
 	return f.remove(name, false)
@@ -265,18 +252,10 @@ func (f BashFS) RemoveAll(name string) error {
 	return err
 }
 func (f BashFS) remove(name string, recursive bool) error {
-	target := f.storagePath(name)
-	if target == f.Root {
-		return fs.ErrPermission
-	}
-	return f.Store.Remove(f.Context, f.Account, target, recursive)
+	return f.Namespace.Remove(f.Context, absolute(name), recursive)
 }
 func (f BashFS) Rename(from, to string) error {
-	source, destination := f.storagePath(from), f.storagePath(to)
-	if source == f.Root || destination == f.Root {
-		return fs.ErrPermission
-	}
-	return f.Store.Rename(f.Context, f.Account, source, destination)
+	return f.Namespace.Rename(f.Context, absolute(from), absolute(to))
 }
 func (f BashFS) Lstat(name string) (os.FileInfo, error) { return f.Stat(name) }
 func (f BashFS) Realpath(name string) (string, error) {
@@ -285,13 +264,13 @@ func (f BashFS) Realpath(name string) (string, error) {
 		return "", err
 	}
 	_, err = f.Stat(name)
-	return name, err
+	return virtualPath(f.Root, name), err
 }
 func (f BashFS) Chmod(name string, mode os.FileMode) error {
-	return f.Store.SetMetadata(f.Context, f.Account, f.storagePath(name), &mode, nil)
+	return f.Namespace.SetMetadata(f.Context, absolute(name), &mode, nil)
 }
 func (f BashFS) Chtimes(name string, _, modified time.Time) error {
-	return f.Store.SetMetadata(f.Context, f.Account, f.storagePath(name), nil, &modified)
+	return f.Namespace.SetMetadata(f.Context, absolute(name), nil, &modified)
 }
 func (BashFS) Symlink(string, string) error    { return bashfs.ErrNotImplemented }
 func (BashFS) Link(string, string) error       { return bashfs.ErrNotImplemented }

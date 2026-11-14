@@ -1,15 +1,17 @@
 package agent
 
 import (
-	"bytes"
 	"context"
+	"crypto/sha256"
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"path"
 	"strings"
 
 	"clara-cloud/internal/agent/prompts"
+	"clara-cloud/internal/agentfs"
 	"clara-cloud/internal/blob"
 	"clara-cloud/internal/db"
 	"clara-cloud/internal/db/query"
@@ -43,7 +45,7 @@ func (t callTool) Run(ctx context.Context, call model.ToolCall) (tool.Result, er
 	return t.invoke(ctx, call)
 }
 
-func (r *ResidentRuntime) sendTool(j job) tool.Tool {
+func (r *ResidentRuntime) sendTool(j job, cwd func() string) tool.Tool {
 	base := tool.Func(tool.Definition{
 		Name: "message_send", Description: messageSendDescription,
 		Effects: []tool.Effect{tool.EffectInteraction},
@@ -53,12 +55,56 @@ func (r *ResidentRuntime) sendTool(j job) tool.Tool {
 		if err := json.Unmarshal([]byte(call.Input), &in); err != nil {
 			return tool.ErrorResult("消息参数无效"), nil
 		}
+		for i, name := range in.Attachments {
+			target, err := agentfs.ResolveWorkspace(name, cwd(), "")
+			if err != nil || target.Scheme != "local" || name == "" {
+				return tool.ErrorResult("附件必须是本地资料路径"), nil
+			}
+			in.Attachments[i] = target.String()
+		}
 		result, err := r.SendOutput(ctx, j.account, j.conversation, j.turn, call.ID, in)
 		if err != nil {
 			return tool.ErrorResult(err.Error()), nil
 		}
 		return resultJSON(result)
 	}}
+}
+
+type outputAttachment struct {
+	scope blob.Scope
+	path  string
+}
+
+func outputSource(name string) (outputAttachment, error) {
+	target, err := agentfs.ResolveWorkspace(name, agentfs.DefaultCwd, "")
+	if err != nil || target.Scheme != "local" || name == "" {
+		return outputAttachment{}, ErrInvalid
+	}
+	scope, location, ok := agentfs.AccountPath("", target.Path)
+	if !ok || location == "/" {
+		return outputAttachment{}, ErrInvalid
+	}
+	return outputAttachment{scope, location}, nil
+}
+
+func matchingOutputAttachments(raw []byte, files []MessageAttachment, sources []outputAttachment) bool {
+	var saved []struct {
+		MessageAttachment
+		LegacyPath string `json:"legacy_path"`
+	}
+	if err := json.Unmarshal(raw, &saved); err != nil || len(saved) != len(files) {
+		return false
+	}
+	for i, previous := range saved {
+		if previous.MessageAttachment == files[i] {
+			continue
+		}
+		legacy, err := outputSource(previous.LegacyPath)
+		if err != nil || legacy != sources[i] {
+			return false
+		}
+	}
+	return true
 }
 
 func (r *ResidentRuntime) SendOutput(ctx context.Context, account, owner, run, call string, in SendOutput) (SentMessage, error) {
@@ -68,13 +114,19 @@ func (r *ResidentRuntime) SendOutput(ctx context.Context, account, owner, run, c
 	}
 	s := r.service
 	files := make([]MessageAttachment, 0, len(in.Attachments))
-	for _, name := range in.Attachments {
-		name = strings.TrimPrefix(name, "local://")
-		clean, err := blob.Clean(name)
-		if err != nil || clean == "/" {
-			return result, ErrInvalid
+	sources := make([]outputAttachment, 0, len(in.Attachments))
+	for i, name := range in.Attachments {
+		source, err := outputSource(name)
+		if err != nil {
+			return result, err
 		}
-		files = append(files, MessageAttachment{Path: clean, Name: path.Base(clean)})
+		location := source.path
+		if source.scope != blob.Space {
+			key := sha256.Sum256(fmt.Appendf(nil, "%s\x00%d\x00%s\x00%s", result.ID, i, source.scope, source.path))
+			location = fmt.Sprintf("/.agents/outputs/%x/%s", key, path.Base(source.path))
+		}
+		files = append(files, MessageAttachment{Path: location, Name: path.Base(source.path)})
+		sources = append(sources, source)
 	}
 	raw, err := json.Marshal(files)
 	if err != nil {
@@ -97,7 +149,7 @@ func (r *ResidentRuntime) SendOutput(ctx context.Context, account, owner, run, c
 			previous, channel, reply, attachments, result.Status = saved.Body, saved.ChannelID, saved.ReplyTo, []byte(saved.Attachments), saved.DeliveryState
 		}
 		if err == nil {
-			if previous != in.Text || channel != in.Channel || reply != in.ReplyTo || !bytes.Equal(attachments, raw) {
+			if previous != in.Text || channel != in.Channel || reply != in.ReplyTo || !matchingOutputAttachments(attachments, files, sources) {
 				return ErrInvalid
 			}
 			return nil
@@ -105,7 +157,14 @@ func (r *ResidentRuntime) SendOutput(ctx context.Context, account, owner, run, c
 		if !errors.Is(err, sql.ErrNoRows) {
 			return err
 		}
-		for _, file := range files {
+		for i, file := range files {
+			source := sources[i]
+			if source.scope != blob.Space {
+				if err := s.Blobs.SnapshotSpecial(ctx, tx, account, source.scope, source.path, file.Path); err != nil {
+					return err
+				}
+				continue
+			}
 			digest, err := query.New(tx).AgentAttachmentDigest(ctx, query.AgentAttachmentDigestParams{AccountID: account, Path: file.Path})
 			if err != nil {
 				return err

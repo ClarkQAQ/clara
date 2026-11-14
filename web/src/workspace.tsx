@@ -238,7 +238,7 @@ export function Storage({ openFiles,report }: {openFiles:()=>void;report:Report}
   return <div className="storage-content">
     {usage && <><strong>已使用 {formatBytes(usage.storageBytes)}{usage.storageQuota ? '，共 '+formatBytes(usage.storageQuota) : ' · 无配额限制'}</strong>
       {!!usage.storageQuota && <progress aria-label="存储使用率" value={Math.min(Number(usage.storageBytes),Number(usage.storageQuota))} max={Number(usage.storageQuota)} />}</>}
-    <h2>管理存储空间</h2><p className="subtle">浏览和整理账号中的文件。</p>
+    <h2>管理存储空间</h2><p className="subtle">普通文件、全局指令、技能、贴纸和回收站共用账户容量。</p>
     <div className="setting-group"><button type="button" className="setting-row storage-link" onClick={openFiles}>文件<ChevronRight /></button></div>
   </div>
 }

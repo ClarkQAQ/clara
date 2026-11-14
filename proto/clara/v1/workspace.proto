@@ -78,6 +78,35 @@ message DeleteFileRequest { string path = 1; bool recursive = 2; }
 
 message DeleteFileResponse {}
 
+message TrashItem {
+  string id = 1;
+  string path = 2;
+  bool directory = 3;
+  int64 size = 4;
+  int64 deleted_at = 5;
+  int64 expires_at = 6;
+}
+
+message ListTrashRequest { string page_token = 1; }
+
+message ListTrashResponse {
+  repeated TrashItem items = 1;
+  string next_page_token = 2;
+  int64 retention_millis = 3;
+}
+
+message RestoreTrashRequest { string id = 1; }
+
+message RestoreTrashResponse {}
+
+message PurgeTrashRequest { string id = 1; }
+
+message PurgeTrashResponse {}
+
+message ClearTrashRequest {}
+
+message ClearTrashResponse {}
+
 message ProbeDeviceRequest { string alias = 1; }
 
 message ProbeDeviceResponse { bool connected = 1; }

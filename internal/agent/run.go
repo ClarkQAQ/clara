@@ -306,7 +306,7 @@ func withAttachments(body, raw, root string) (string, error) {
 		return "", err
 	}
 	for _, file := range files {
-		body += "\nAttachment: " + (agentfs.Target{Scheme: "local", Path: file.Path}).String()
+		body += "\nAttachment: " + (agentfs.Target{Scheme: "local", Path: agentfs.SpaceRoot + file.Path}).String()
 	}
 	return body, nil
 }
@@ -421,21 +421,13 @@ type toolSetup struct {
 
 func (s *Service) assemble(ctx context.Context, j job, setup toolSetup) ([]tool.Tool, func() string, error) {
 	var workspace atomic.Value
-	initial := j.cwd
-	if initial == "" {
-		initial = "local:///"
-	}
-	workspace.Store(initial)
-	cwd := func() string { return workspace.Load().(string) }
 	root := workspaceRoot(j.project)
+	workspace.Store(agentfs.WorkspaceCwd(j.cwd, root))
+	cwd := func() string { return workspace.Load().(string) }
 	remote := setup.remote && root == ""
 	files := agentfs.Files{Store: s.Blobs, Devices: s.Devices, Account: j.account, LocalRoot: root, CwdSource: cwd, RemoteAllowed: remote}
-	directories := []string{"/.agents/skills", "/.agents/stickers"}
 	if root != "" {
-		directories = []string{root}
-	}
-	for _, dir := range directories {
-		if err := s.Blobs.Mkdir(ctx, j.account, dir, 0755, true); err != nil {
+		if err := s.Blobs.Mkdir(ctx, j.account, root, 0755, true); err != nil {
 			return nil, nil, err
 		}
 	}
@@ -443,6 +435,7 @@ func (s *Service) assemble(ctx context.Context, j job, setup toolSetup) ([]tool.
 	tools = append(tools, agentfs.CommandToolInWorkspace(s.Blobs, s.Devices, j.account, root, cwd, remote), s.searchTool(j.account, j.conversation),
 		s.workspaceTool(j, cwd, func(value string) { workspace.Store(value) }))
 	tools = append(tools, setup.messages(cwd)...)
+	tools = append(tools, s.faceExpressionTool(j))
 	if s.Speech != nil && s.Speech.Enabled() {
 		tools = append(tools, s.speechTool(j))
 	}
@@ -516,7 +509,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 	}
 	var tasks *tool.TaskScope
 	if !j.inPlanMode() {
-		childFiles := agentfs.Files{Store: s.Blobs, Devices: s.Devices, Account: j.account, LocalRoot: workspaceRoot(j.project), Cwd: "local:///"}.Tools()
+		childFiles := agentfs.Files{Store: s.Blobs, Devices: s.Devices, Account: j.account, LocalRoot: workspaceRoot(j.project), Cwd: "local:///mnt/space"}.Tools()
 		childTools := []tool.Tool{childFiles.Read(), childFiles.List(), childFiles.Stat(), childFiles.Instructions(), childFiles.Grep(), childFiles.Glob(), s.searchTool(j.account, j.conversation)}
 		names := make([]string, 0, len(childTools))
 		for _, item := range childTools {
@@ -527,7 +520,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 				return tool.TaskSetup{}, ErrInvalid
 			}
 			return tool.TaskSetup{Model: language, Tools: childTools, PrepareStep: func(ctx context.Context, step core.PrepareStepFunctionOptions) (context.Context, core.PrepareStepResult, error) {
-				childPrompt, err := s.modelPrompt(ctx, j, researcherRole, "local:///", childTools, nil)
+				childPrompt, err := s.modelPrompt(ctx, j, researcherRole, "local:///mnt/space", childTools, nil)
 				if err != nil {
 					return ctx, core.PrepareStepResult{}, err
 				}
@@ -683,6 +676,9 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			})
 		},
 		OnToolCall: func(call model.ToolCallContent) error {
+			if call.ToolName == faceExpressionToolName {
+				return nil
+			}
 			if !details {
 				return s.Emit(ctx, j.conversation, j.turn, "tool", call.ToolName)
 			}
@@ -699,7 +695,8 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			if j.inPlanMode() {
 				return tool.PlanOnly(toolCtx, info, call)
 			}
-			if info.Effect == tool.EffectRead || info.Name == "request_user_input" || info.Name == "compress_context" || info.Name == "fold_context" {
+			if info.Effect == tool.EffectRead || info.Name == "request_user_input" || info.Name == "compress_context" || info.Name == "fold_context" ||
+				(info.Name == faceExpressionToolName && info.Effect == tool.EffectInteraction) {
 				return nil
 			}
 			state.Effects[call.ID] = true

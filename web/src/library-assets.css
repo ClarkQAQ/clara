@@ -1,0 +1,32 @@
+.library-sidebar-links { min-height:0; }
+.library-sidebar-footer { flex:none; margin-top:auto; padding:6px 6px max(10px, env(safe-area-inset-bottom)); }
+
+.library-summary { margin-top:12px; line-height:1.5; }
+.library-managed-toolbar { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-block:16px 8px; }
+.library-managed-toolbar:empty { display:none; }
+.library-managed-toolbar code { overflow-wrap:anywhere; }
+.library-load { margin-top:16px; }
+.library-managed-list { list-style:none; padding:0; margin:0; border-top:1px solid var(--line); }
+.library-managed-row { display:flex; align-items:center; gap:10px; min-height:58px; padding:8px 6px; border-bottom:1px solid var(--line); }
+.library-managed-row > input[type=checkbox] { width:16px; height:16px; flex:none; accent-color:var(--accent); }
+.library-managed-row .library-open { flex:1; }
+.library-managed-name { display:grid; gap:2px; flex:1; min-width:0; overflow-wrap:anywhere; }
+.library-row-actions { display:flex; flex:none; align-items:center; gap:2px; }
+.library-confirm { display:grid; gap:14px; overflow-wrap:anywhere; }
+.library-confirm-actions { display:flex; justify-content:flex-end; gap:8px; }
+.library-conflicts { margin:0; padding-inline-start:22px; }
+.sticker-preview { display:grid; place-items:center; min-height:120px; margin-bottom:16px; padding:12px; background:var(--raised); border-radius:12px; }
+.sticker-preview img { max-width:100%; max-height:min(56dvh, 500px); object-fit:contain; }
+
+.global-instructions { display:grid; gap:10px; }
+.global-instructions textarea { min-height:clamp(160px, 36dvh, 420px); width:100%; font-family:ui-monospace, monospace; line-height:1.55; }
+.global-instructions > button { justify-self:start; }
+.library-editor-actions { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+
+@media (max-width:760px) {
+  .library-managed-actions { flex-wrap:wrap; min-width:0; }
+  .library-managed-actions .library-search { min-width:80px; }
+  .library-managed-row { gap:6px; padding-inline:1px; }
+  .library-row-actions { gap:0; }
+  .library-row-actions .icon { width:31px; }
+}

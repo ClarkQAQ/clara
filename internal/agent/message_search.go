@@ -137,23 +137,23 @@ func (s *Service) Recall(ctx context.Context, account, current string, in Messag
 		if err != nil {
 			return page, err
 		}
-		if root != "" {
-			if row.Role == "attachment" {
-				var file attachment
-				if err := json.Unmarshal([]byte(row.Body), &file); err != nil {
-					continue
-				}
-				name, allowed := agentfs.WorkspaceName(root, file.Path)
-				if !allowed {
-					continue
-				}
-				file.Path = name
-				raw, err := json.Marshal(file)
-				if err != nil {
-					return page, err
-				}
-				row.Body = string(raw)
+		if row.Role == "attachment" {
+			var file attachment
+			if err := json.Unmarshal([]byte(row.Body), &file); err != nil {
+				continue
 			}
+			name, allowed := agentfs.SpacePath(root, file.Path)
+			if !allowed {
+				continue
+			}
+			file.Path = name
+			raw, err := json.Marshal(file)
+			if err != nil {
+				return page, err
+			}
+			row.Body = string(raw)
+		}
+		if root != "" {
 			if keyword := strings.ToLower(strings.TrimSpace(in.Query)); keyword != "" {
 				text := row.Body
 				for _, file := range item.Attachments {
@@ -163,6 +163,9 @@ func (s *Service) Recall(ctx context.Context, account, current string, in Messag
 					continue
 				}
 			}
+		}
+		for i := range item.Attachments {
+			item.Attachments[i].Path = agentfs.SpaceRoot + item.Attachments[i].Path
 		}
 		chars := []rune(row.Body)
 		if in.Offset > len(chars) {
