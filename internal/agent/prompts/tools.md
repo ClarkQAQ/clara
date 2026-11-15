@@ -62,7 +62,8 @@ around_seq/before_seq/after_seq retrieve neighbours (one at a time).
 
 Limit defaults to {{.DefaultLimit}}, maximum {{.MaxLimit}}. Continue a truncated
 message with its id and next_offset. Results contain reply_to IDs that can also
-be retrieved.
+be retrieved. Clara's Web messages can include reactions.user_emoji for the
+user's current reaction and reactions.clara_emoji for Clara's current reaction.
 {{end}}
 
 {{define "tool-context_rewrite"}}

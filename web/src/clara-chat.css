@@ -19,8 +19,13 @@
 .clara-chat .theirs .bubble { padding: 10px 17px; background: var(--panel); }
 .clara-chat .mine .bubble, .clara-chat .send { background: var(--accent); color: #fff; }
 .clara-chat .mine .bubble blockquote { color: inherit; opacity: .8; border-color: currentColor; }
-.clara-chat .bubble-actions { align-self: center; }
-.clara-chat .bubble-actions .icon { border-radius: 50%; }
+.clara-chat .bubble-actions { align-self: center; align-items: center; }
+.clara-chat .bubble-actions .icon {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 50%;
+}
 .clara-chat .message-channel { margin: 4px 6px 0; gap: 4px; font-size: 11px; line-height: 1.4; color: var(--muted); opacity: 1; }
 .clara-chat .mine .message-channel { justify-content: flex-end; }
 .clara-chat .mine .bubble { margin-inline-start: auto; }

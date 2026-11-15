@@ -32,6 +32,10 @@ export async function verifyClaraReactions(browser, {base, name, mobile, viewpor
   }
   const picker = page.getByRole('dialog', {name: '添加表情'})
   const emojiButton = value => picker.locator('.clara-reaction-emoji').filter({hasText: new RegExp(`^${value}$`, 'u')})
+  const buttonShape = node => {
+    const {width, height} = node.getBoundingClientRect()
+    return {width, height, radius: getComputedStyle(node).borderRadius}
+  }
 
   try {
     await page.goto(url)
@@ -50,7 +54,21 @@ export async function verifyClaraReactions(browser, {base, name, mobile, viewpor
     await setEmoji(mirrored, 'clara', '👍')
     await page.bringToFront()
 
-    await open(sent)
+    const replyAction = button(sent, '引用回复')
+    const circle = {width: 28, height: 28, radius: '50%'}
+    if (!mobile) await replyAction.hover()
+    assert.deepEqual(await replyAction.evaluate(buttonShape), circle)
+    const quickTrigger = await open(sent)
+    assert.deepEqual(await quickTrigger.evaluate(buttonShape), circle)
+    const smile = await quickTrigger.locator('svg').boundingBox()
+    const replyArrow = await replyAction.locator('svg').boundingBox()
+    assert(smile && replyArrow)
+    assert.equal(smile.width, 15)
+    assert.equal(smile.height, 15)
+    const offset = mobile
+      ? smile.x + smile.width / 2 - (replyArrow.x + replyArrow.width / 2)
+      : smile.y + smile.height / 2 - (replyArrow.y + replyArrow.height / 2)
+    assert(Math.abs(offset) < 0.5, `Message action icons are off center by ${offset}px`)
     if (mobile) await emojiButton('👍').click()
     else {
       await emojiButton('🩷').press('ArrowRight')
@@ -62,6 +80,7 @@ export async function verifyClaraReactions(browser, {base, name, mobile, viewpor
     await setEmoji(sent, 'clara', '👍')
 
     await open(sent)
+    await picker.screenshot({path: join(results, `${name}-clara-quick-reactions.png`)})
     await button(picker, '更多表情').click()
     const search = picker.getByRole('searchbox', {name: '搜索表情'})
     await picker.getByRole('heading', {name: '推荐', exact: true}).waitFor()

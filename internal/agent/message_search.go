@@ -39,17 +39,23 @@ type MessageSearch struct {
 }
 
 type RecalledMessage struct {
-	ID           string              `json:"id"`
-	Owner        string              `json:"owner_id"`
-	Sequence     int64               `json:"sequence"`
-	Role         string              `json:"role"`
-	Channel      string              `json:"channel"`
-	ChannelLabel string              `json:"channel_label"`
-	Text         string              `json:"text"`
-	ReplyTo      string              `json:"reply_to,omitempty"`
-	Attachments  []MessageAttachment `json:"attachments,omitempty"`
-	CreatedAt    int64               `json:"created_at"`
-	NextOffset   int                 `json:"next_offset,omitempty"`
+	ID           string                    `json:"id"`
+	Owner        string                    `json:"owner_id"`
+	Sequence     int64                     `json:"sequence"`
+	Role         string                    `json:"role"`
+	Channel      string                    `json:"channel"`
+	ChannelLabel string                    `json:"channel_label"`
+	Text         string                    `json:"text"`
+	ReplyTo      string                    `json:"reply_to,omitempty"`
+	Attachments  []MessageAttachment       `json:"attachments,omitempty"`
+	Reactions    *RecalledMessageReactions `json:"reactions,omitempty"`
+	CreatedAt    int64                     `json:"created_at"`
+	NextOffset   int                       `json:"next_offset,omitempty"`
+}
+
+type RecalledMessageReactions struct {
+	UserEmoji  string `json:"user_emoji,omitempty"`
+	ClaraEmoji string `json:"clara_emoji,omitempty"`
 }
 
 type SearchPage struct {
@@ -94,6 +100,7 @@ func (s *Service) Recall(ctx context.Context, account, current string, in Messag
 		return page, ErrInvalid
 	}
 	var rows []query.Message
+	var reactions map[string]*RecalledMessageReactions
 	var root string
 	err := s.DB.Transaction(ctx, func(tx *sql.Tx) error {
 		q := query.New(tx)
@@ -118,6 +125,10 @@ func (s *Service) Recall(ctx context.Context, account, current string, in Messag
 		}
 		var err error
 		rows, err = recallRows(ctx, q, account, scope, in)
+		if err != nil {
+			return err
+		}
+		reactions, err = recallMessageReactions(ctx, q, rows)
 		return err
 	})
 	if err != nil {
@@ -132,6 +143,7 @@ func (s *Service) Recall(ctx context.Context, account, current string, in Messag
 		item := RecalledMessage{
 			ID: row.ID, Owner: row.ConversationID, Sequence: row.Sequence, Role: row.Role,
 			Channel: row.ChannelID, ChannelLabel: row.ChannelLabel, ReplyTo: row.ReplyTo, CreatedAt: row.CreatedAt,
+			Reactions: reactions[row.ID],
 		}
 		item.Attachments, err = decodeVisibleAttachments(row.Attachments, root)
 		if err != nil {
@@ -183,6 +195,35 @@ func (s *Service) Recall(ctx context.Context, account, current string, in Messag
 		slices.SortFunc(page.Messages, func(a, b RecalledMessage) int { return cmp.Compare(a.Sequence, b.Sequence) })
 	}
 	return page, nil
+}
+
+func recallMessageReactions(ctx context.Context, q *query.Queries, rows []query.Message) (map[string]*RecalledMessageReactions, error) {
+	var ids []string
+	for _, row := range rows {
+		if row.ChannelID == "web" && (row.Role == "user" || row.Role == "assistant") {
+			ids = append(ids, row.ID)
+		}
+	}
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	raw, err := json.Marshal(ids)
+	if err != nil {
+		return nil, err
+	}
+	values, err := q.ClaraTimelineReactions(ctx, query.ClaraTimelineReactionsParams{
+		MessageIds: string(raw), ReactionsAfter: -1,
+	})
+	if err != nil {
+		return nil, err
+	}
+	reactions := make(map[string]*RecalledMessageReactions, len(values))
+	for _, value := range values {
+		if value.UserEmoji != "" || value.ClaraEmoji != "" {
+			reactions[value.MessageID] = &RecalledMessageReactions{UserEmoji: value.UserEmoji, ClaraEmoji: value.ClaraEmoji}
+		}
+	}
+	return reactions, nil
 }
 
 func recallRows(ctx context.Context, q *query.Queries, account, scope string, in MessageSearch) ([]query.Message, error) {

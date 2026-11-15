@@ -1,3 +1,8 @@
+.clara-reaction-trigger > svg {
+  width: 15px;
+  height: 15px;
+}
+
 .clara-chat .clara-reaction-trigger[aria-expanded='true'] {
   background: var(--hover);
   opacity: 1;
@@ -103,6 +108,8 @@
   font-size: 23px;
   line-height: 1;
 }
+
+.clara-reaction-quick .clara-reaction-emoji > span { transform: translateY(2px); }
 
 .clara-reaction-search {
   display: flex;
