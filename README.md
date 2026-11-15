@@ -13,7 +13,7 @@ cp .env.example .env
 go run . keygen
 ```
 
-把 `keygen` 输出的三项密钥写入本地 `.env`。配置 `MODEL_ENDPOINT`、`MODEL_API_KEY`、`MODEL` 和 `MODEL_PROTOCOL`，或设置 `MODEL_DEMO=true` 使用确定性验证模型。
+把 `keygen` 输出的三项密钥写入本地 `.env`。启动服务必须提供有效的 `SECRETS_CONFIG_KEY`，缺失或格式错误时服务会在打开数据库前退出。配置 `MODEL_ENDPOINT`、`MODEL_API_KEY`、`MODEL` 和 `MODEL_PROTOCOL`，或设置 `MODEL_DEMO=true` 使用确定性验证模型。
 
 ```sh
 go run . server
@@ -56,7 +56,7 @@ Clara 的提示词提供 Web 发信示例，要求问题、进度和结果都通
 - Clara 可使用已授权设备。将部署的 SSH 公钥安装到目标账号，并在设置中填写设备别名、主机端口和独立核对过的主机指纹。命令用 `ssh://<别名>/路径`，文件用 `sftp://<别名>/路径`。
 - `BLOB_BACKEND=localfs` 将对象存放在 `DATA_ROOT/blobs`。`s3fs` 使用 AWS SDK 的凭据链，配置 `S3_BUCKET`、`S3_REGION` 和 `S3_PREFIX`，S3 兼容服务可用 `S3_ENDPOINT`。SQLite 仍留在数据目录。每个部署使用独占的桶前缀。切换后端前需迁移已有对象。
 - OIDC 配置 `WEB_PUBLIC_URL` 和 `OIDC_PROVIDERS`，回调地址为 `/oidc/<名称>/callback`。已存在的密码账号不会仅凭同名邮箱自动绑定第三方身份。
-- 渠道配置需要 `SECRETS_CONFIG_KEY`。微信使用 iLink 扫码，企微使用 AI Bot WebSocket，Telegram 使用 Bot API token 和 Chat ID。自动化用五段 Cron，默认 UTC，也接受 Cron 解析器支持的显式时区。
+- 渠道配置需要 `SECRETS_CONFIG_KEY`。微信使用 iLink 扫码，企微使用 AI Bot WebSocket，Telegram 使用 Bot API token 和 Chat ID。
 - 管理后台位于设置侧栏。先创建模型渠道，配置 Responses、Chat Completions 或两者，再创建对外模型并为它排序候选。每个候选可指定一个密钥或全部启用的密钥。自动模式在有序候选间切换，手动模式只在所选候选的密钥范围内尝试。相同协议直通，其他组合使用 `clara-code/pkg/model/relay` 转换。网关支持 Responses 压缩和 WebSocket。客户端使用在账号设置中生成的独立 API 密钥。上下文续接缓存按账号隔离，缓存丢失时客户端需重发上下文。
 - 渠道密钥、自定义 Header 和 JSON 参数使用 `SECRETS_CONFIG_KEY` 加密。自定义 Header 覆盖默认鉴权，也用于从上游 `/v1/models` 拉取模型。模型可选配固定推理档位和显示名称。Agent 使用固定档位请求上游，留空的显示名称使用默认名称。请求中提供的推理设置优先于渠道的自定义参数。模型价格随请求保留版本和用量。可通过 `BILLING_CURRENCY` 为全站单价指定统一币种，默认留空。修改该设置不会换算金额或改写历史日志。
 - 请求日志默认保留 30 天和 10 万条已结束记录，审计默认保留 90 天。保留策略、按时间段查看及 JSONL 导出都在管理后台。管理员可手动清除指定时间段的已结束请求。
@@ -65,6 +65,24 @@ Clara 的提示词提供 Web 发信示例，要求问题、进度和结果都通
 - 日志可用 `LOG_FILE` 额外收集 JSON 记录。终端按级别高亮，重定向输出为 JSON。部署系统负责轮转该文件。
 
 分库版本从空目录初始化。若已有 `clara.sqlite3`，请将 `DATA_ROOT` 改为新的数据目录。渠道支持文字收发。Telegram 与微信支持普通附件和图片，微信支持语音转写输入。企微出站将附件名称附在消息中。桌面设备接入预留在设备边界。
+
+### 自动化
+
+在侧栏创建规则，输入 Clara 收到事件后应执行的任务。Cron 使用五段表达式，默认 UTC，也支持表达式内指定时区。Cron 规则可「立即运行」一次，包括已暂停的规则。IMAP 通过 TLS 连接公网邮箱，使用账号和应用密码。首次连通后开始收取新邮件，恢复时从上次位置继续收取。
+
+HTTP 和 IMAP 消息都显示在规则详情的收件箱。Clara 将消息读入执行上下文后，状态更新为已读。已启用的规则支持手动添加消息并触发 Clara。删除时会取消尚未交给 Clara 的投递。
+
+从 HTTP 收件箱规则详情复制地址和令牌。令牌加密保存，可在详情中显示或复制。升级后，旧令牌继续接收消息。在详情点击「重置令牌」可生成可查看的新令牌，随后将发送端更新为新值。外部系统可发送任意 JSON（最多 64 KiB），并用可选字符串字段 `subject`、`topic` 和 `body` 提供标题、主题和正文。
+
+```sh
+curl 'https://clara.example.com/automations/<规则ID>/inbox' \
+  -H 'Authorization: Bearer <收件令牌>' \
+  -H 'Content-Type: application/json' \
+  -H 'Idempotency-Key: incident-123' \
+  -d '{"topic":"payments","subject":"服务告警","body":"请检查支付队列"}'
+```
+
+`202` 确认消息已接收，响应含事件 `id`。重试时复用相同的 `Idempotency-Key` 和原始正文，可获得原回执，即使消息已删除。相同键用于不同正文或暂停期间提交新消息时返回 `409`。
 
 ## 验证
 

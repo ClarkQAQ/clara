@@ -64,6 +64,12 @@ function rpc(method, payload, token) {
   })
 }
 
+function captureClipboard() {
+  Object.defineProperty(navigator,'clipboard',{value:{
+    writeText:async text=>{window.copiedMessage=text},
+  }})
+}
+
 async function verifyAdmin(browser, viewport, mobile, name, gatewayToken) {
   const context = await browser.newContext({viewport,hasTouch:mobile,colorScheme:'dark',acceptDownloads:true})
   const page = await context.newPage()
@@ -201,7 +207,7 @@ async function verifyAdmin(browser, viewport, mobile, name, gatewayToken) {
     assert.equal(await width(),300)
     assert.equal(await splitter.getAttribute('aria-valuenow'),'300')
 
-    for(const label of ['资料空间','定时任务','设置','主页']){
+    for(const label of ['资料空间','自动化','设置','主页']){
       await rail.getByRole('button',{name:label,exact:true}).click()
       await openDrawer()
       assert.equal(await width(),300)
@@ -235,7 +241,7 @@ async function verifyAdmin(browser, viewport, mobile, name, gatewayToken) {
         assert.equal(await sidebar.evaluate(node=>getComputedStyle(node).opacity),'1')
         assert.deepEqual(await main.boundingBox(),collapsedBounds)
       }
-      for(const label of ['资料空间','定时任务','设置']) {
+      for(const label of ['资料空间','自动化','设置']) {
         await hoverArea(label)
         assert.equal(await homeRail.getAttribute('aria-current'),'page')
         assert(await page.locator('.home-greeting h1').isVisible())
@@ -246,7 +252,7 @@ async function verifyAdmin(browser, viewport, mobile, name, gatewayToken) {
       assert(await pinSidebar.isVisible())
       for(const [label,title,headingLabel] of [
         ['资料空间','资料空间','文件'],
-        ['定时任务','定时任务','安排任务'],
+        ['自动化','自动化','安排任务'],
         ['设置','设置','常规'],
         ['主页','Clara Cloud'],
       ]) {
@@ -627,6 +633,346 @@ async function verifyAdmin(browser, viewport, mobile, name, gatewayToken) {
   }
 }
 
+async function verifyAutomations(page, {mobile, shot}) {
+  const button = label => page.getByRole('button',{name:label,exact:true}).or(page.getByRole('menuitem',{name:label,exact:true}))
+  const heading = label => page.getByRole('heading',{name:label,exact:true})
+  const confirmation = label => page.getByRole('dialog',{name:label,exact:true})
+  const drawer = async () => {
+    if(mobile)await button('展开导航').tap()
+  }
+  const navigate = async label => {
+    await drawer()
+    await page.getByRole('navigation',{name:'主导航'}).getByRole('button',{name:label,exact:true}).click()
+  }
+  const deletions=[]
+  let viewerReadRequests=0
+  const recordRequest=request=>{
+    const method=new URL(request.url()).pathname.split('/').at(-1)
+    if(method==='DeleteAutomation')deletions.push(request.postDataJSON())
+    if(method==='MarkAutomationMessageRead')viewerReadRequests++
+  }
+  page.on('request',recordRequest)
+  try {
+    await navigate('自动化')
+    await heading('安排任务').waitFor()
+    await shot('schedule')
+    const taskNav=page.getByRole('complementary',{name:'自动化导航'})
+    const taskMain=page.getByRole('main')
+    const mainButton=label=>taskMain.getByRole('button',{name:label,exact:true})
+    const taskRow=title=>taskNav.getByRole('button',{name:title,exact:true})
+    const openTaskNav=async()=>{
+      if(mobile && !await button('关闭导航').isVisible())await drawer()
+    }
+    const selectTask=async title=>{
+      await openTaskNav()
+      await taskRow(title).click()
+      await heading(title).waitFor()
+    }
+    const openTaskMenu=async title=>{
+      await openTaskNav()
+      if(!mobile)await taskRow(title).hover()
+      const menu='任务选项 '+title
+      await taskNav.getByRole('button',{name:menu,exact:true}).click()
+      const popup=page.getByRole('menu',{name:menu,exact:true})
+      await popup.waitFor()
+      return popup
+    }
+    const taskCommand=async (title,action)=>{
+      const menu=await openTaskMenu(title)
+      await menu.getByRole('menuitem',{name:action,exact:true}).click()
+    }
+    const assertNoManualRun=async title=>{
+      assert.equal(await mainButton('立即运行').count(),0)
+      const menu=await openTaskMenu(title)
+      assert.equal(await menu.getByRole('menuitem',{name:'立即运行',exact:true}).count(),0)
+      await page.keyboard.press('Escape')
+      await menu.waitFor({state:'hidden'})
+      if(mobile)await button('关闭导航').tap()
+    }
+    const runTask=async run=>{
+      const queued=page.waitForResponse('**/clara.v1.CloudService/RunAutomationNow')
+      await run()
+      assert((await queued).ok())
+      await page.getByRole('status').filter({hasText:'已加入 Clara 的执行队列'}).waitFor()
+    }
+    const cronTitle='浏览器测试任务'
+    await page.locator('.schedule-presets button').first().click()
+    await page.getByLabel('名称',{exact:true}).fill(cronTitle)
+    await button('保存任务').click()
+    await heading(cronTitle).waitFor()
+    await openTaskNav()
+    await taskNav.getByRole('button',{name:'已启用',exact:true}).waitFor()
+    await taskCommand(cronTitle,'暂停')
+    await button('启用').waitFor()
+    await runTask(()=>mainButton('立即运行').click())
+    await runTask(()=>taskCommand(cronTitle,'立即运行'))
+    await openTaskNav()
+    const pausedGroup=taskNav.getByRole('button',{name:'已暂停',exact:true})
+    await pausedGroup.click()
+    await taskRow(cronTitle).waitFor({state:'hidden'})
+    await pausedGroup.click()
+    await taskRow(cronTitle).waitFor()
+    const taskFilter=taskNav.getByRole('button',{name:'筛选任务',exact:true})
+    await taskFilter.click()
+    const pausedFilter=page.getByRole('menu',{name:'筛选任务',exact:true})
+      .getByRole('menuitemcheckbox',{name:'已暂停',exact:true})
+    await pausedFilter.click()
+    await taskRow(cronTitle).waitFor({state:'hidden'})
+    await pausedFilter.click()
+    await taskRow(cronTitle).waitFor()
+    await taskFilter.click()
+    const searchTask=taskNav.getByRole('button',{name:'搜索任务',exact:true})
+    await searchTask.click()
+    const taskSearch=taskNav.getByRole('textbox',{name:'搜索任务',exact:true})
+    await taskSearch.focus()
+    const searchFocus=await taskSearch.evaluate(input=>{
+      const wrapper=input.closest('.sidebar-search')
+      const probe=document.createElement('span')
+      probe.hidden=true
+      probe.style.color='var(--muted)'
+      wrapper.append(probe)
+      const muted=getComputedStyle(probe).color
+      probe.remove()
+      const outer=getComputedStyle(wrapper)
+      const inner=getComputedStyle(input)
+      return {
+        outer:outer.outlineColor===muted && outer.outlineStyle==='solid' && parseFloat(outer.outlineWidth)>0,
+        inner:inner.outlineStyle!=='none' || inner.boxShadow!=='none',
+      }
+    })
+    assert.deepEqual(searchFocus,{outer:true,inner:false})
+    await taskSearch.fill('没有同名的规则')
+    await taskRow(cronTitle).waitFor({state:'hidden'})
+    await taskSearch.fill('测试任务')
+    await taskRow(cronTitle).waitFor()
+    await taskSearch.clear()
+    await taskCommand(cronTitle,'编辑')
+    const editTask=confirmation('编辑任务')
+    assert.equal(await editTask.getByLabel('名称',{exact:true}).inputValue(),cronTitle)
+    await editTask.getByRole('button',{name:'关闭',exact:true}).click()
+    await editTask.waitFor({state:'hidden'})
+    const deleteTask=confirmation('删除自动化')
+    await taskCommand(cronTitle,'删除')
+    await deleteTask.getByRole('button',{name:'取消',exact:true}).click()
+    await deleteTask.waitFor({state:'hidden'})
+    assert.deepEqual(deletions,[])
+    await heading(cronTitle).waitFor()
+    await page.route('**/clara.v1.CloudService/DeleteAutomation', route=>route.fulfill({
+      status:503, json:{code:'unavailable',message:'定时任务服务暂时不可用'},
+    }),{times:1})
+    await mainButton('删除任务').click()
+    const removeTask=deleteTask.getByRole('button',{name:'删除任务',exact:true})
+    await removeTask.evaluate(button=>{
+      button.click()
+      button.click()
+    })
+    const error=page.getByRole('alert').filter({hasText:'暂时无法连接服务，请检查网络后重试'})
+    await error.waitFor()
+    assert.equal(deletions.length,1)
+    await error.getByRole('button',{name:'关闭错误',exact:true}).click()
+    await page.route('**/clara.v1.CloudService/ListAutomations', route=>route.fulfill({
+      status:503, json:{code:'unavailable',message:'暂时无法刷新定时任务'},
+    }),{times:1})
+    await removeTask.click()
+    await deleteTask.waitFor({state:'hidden'})
+    await heading('安排任务').waitFor()
+    await error.getByRole('button',{name:'关闭错误',exact:true}).click()
+    assert.equal(deletions.length,2)
+    assert(deletions[0].id)
+    assert.deepEqual(deletions[1],deletions[0])
+
+    await page.locator('.schedule-empty').getByRole('button',{name:'新建任务',exact:true}).click()
+    const trigger = page.getByLabel('触发方式',{exact:true})
+    await trigger.selectOption('imap')
+    await page.getByLabel('IMAP 主机',{exact:true}).waitFor()
+    await page.getByLabel('应用密码',{exact:true}).waitFor()
+    await page.getByText('高级',{exact:true}).click()
+    await page.getByLabel('邮箱文件夹',{exact:true}).waitFor()
+    await trigger.selectOption('inbox')
+    const inboxTitle='浏览器收件箱'
+    await page.getByLabel('名称',{exact:true}).fill(inboxTitle)
+    await page.getByLabel('任务内容',{exact:true}).fill('检查外部消息')
+    await button('保存任务').click()
+    await heading(inboxTitle).waitFor()
+    await heading('收件箱').waitFor()
+    await assertNoManualRun(inboxTitle)
+    const addressField=page.getByLabel('收件地址',{exact:true})
+    const tokenField=page.getByLabel('收件令牌',{exact:true})
+    const maskedToken=async()=>{
+      await tokenField.and(page.locator('input[value]:not([value=""])')).waitFor()
+      assert.equal(await tokenField.getAttribute('type'),'password')
+      assert(await tokenField.evaluate(input=>input.readOnly))
+      return tokenField.inputValue()
+    }
+    const inboxAddress=await addressField.inputValue()
+    const inboxToken=await maskedToken()
+    const addressBounds=await addressField.boundingBox()
+    const tokenBounds=await tokenField.boundingBox()
+    assert(tokenBounds.y>=addressBounds.y+addressBounds.height)
+    assert.match(inboxAddress,/\/automations\/[^/]+\/inbox$/)
+    await button('复制令牌').click()
+    await page.waitForFunction(token=>window.copiedMessage===token,inboxToken)
+    assert.equal(await tokenField.getAttribute('type'),'password')
+    await button('显示令牌').click()
+    assert.equal(await tokenField.getAttribute('type'),'text')
+    assert.equal(await tokenField.inputValue(),inboxToken)
+    await button('隐藏令牌').click()
+    assert.equal(await maskedToken(),inboxToken)
+    await button('显示令牌').click()
+    await navigate('主页')
+    await page.locator('.home-greeting h1').waitFor()
+    await navigate('自动化')
+    await selectTask(inboxTitle)
+    assert.equal(await maskedToken(),inboxToken)
+    const apiUsage=page.getByText('API 用法',{exact:true})
+    await apiUsage.click()
+    await page.getByText(/Idempotency-Key/).first().waitFor()
+    await apiUsage.click()
+    const message = {from:'监控服务',subject:'检查支付队列',topic:'支付监控',body:'有一条待处理的外部消息。'}
+    const postInbox = (key,token=inboxToken,payload=message) => fetch(new URL(inboxAddress,base),{
+      method:'POST',
+      headers:{authorization:'Bearer '+token,'content-type':'application/json','idempotency-key':key},
+      body:JSON.stringify(payload),
+    })
+    const session=await page.evaluate(()=>sessionStorage.getItem('clara-session') ?? localStorage.getItem('clara-session'))
+    const clara=await rpc('GetClara',{},session)
+    assert(clara.ok)
+    const {presentation:{id:claraID}}=await clara.json()
+    const controlClara=async action=>{
+      const response=await rpc('ControlClara',{id:claraID,action:'CLARA_ACTION_'+action},session)
+      assert(response.ok)
+      const {conversation}=await response.json()
+      assert.equal(Boolean(conversation.paused),action==='PAUSE')
+    }
+    const reloadInbox=async()=>{
+      await page.reload()
+      await navigate('自动化')
+      await selectTask(inboxTitle)
+    }
+    await controlClara('PAUSE')
+    const firstReceipt=await postInbox('browser-message')
+    assert.equal(firstReceipt.status,202)
+    const inboxReceipt=await firstReceipt.json()
+    assert(inboxReceipt.id)
+    const duplicateReceipt=await postInbox('browser-message')
+    assert.equal(duplicateReceipt.status,202)
+    assert.deepEqual(await duplicateReceipt.json(),inboxReceipt)
+    await button('刷新收件箱').click()
+    const inboxMessage=subject=>page.getByRole('button',{name:subject,exact:true})
+    const inboxRow=subject=>page.getByRole('region',{name:'收件箱',exact:true}).getByRole('listitem')
+      .filter({has:inboxMessage(subject)})
+    const incoming=inboxMessage(message.subject)
+    const incomingRow=inboxRow(message.subject)
+    await incoming.waitFor()
+    assert.equal(await incoming.count(),1)
+    assert.equal(await incoming.locator('svg').count(),0)
+    if(!mobile) {
+      const columns=page.locator('.automation-message-columns')
+      await columns.getByText('标题',{exact:true}).waitFor()
+      await columns.getByText('主题',{exact:true}).waitFor()
+    }
+    await incomingRow.getByText(message.topic,{exact:true}).waitFor()
+    await incomingRow.getByText('未读',{exact:true}).waitFor()
+    const receivedTime=incomingRow.locator('time')
+    assert.equal(await receivedTime.innerText(),await receivedTime.evaluate(element=>{
+      const date=new Date(element.dateTime)
+      const pad=value=>String(value).padStart(2,'0')
+      return `${date.getFullYear()}/${pad(date.getMonth()+1)}/${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
+    }))
+    assert.equal(await incoming.getAttribute('aria-expanded'),'false')
+    await incomingRow.getByRole('button',{name:'展开消息 '+message.subject,exact:true}).click()
+    assert.equal(await incoming.getAttribute('aria-expanded'),'true')
+    const openedBody=incomingRow.getByText(message.body,{exact:true})
+    await openedBody.waitFor()
+    await incomingRow.getByText('未读',{exact:true}).waitFor()
+    await openedBody.scrollIntoViewIfNeeded()
+    await shot('automation-inbox')
+    await button('显示令牌').click()
+    await reloadInbox()
+    assert.equal(await maskedToken(),inboxToken)
+    await incomingRow.getByText('未读',{exact:true}).waitFor()
+    assert.equal(await incoming.getAttribute('aria-expanded'),'false')
+    assert.equal(viewerReadRequests,0)
+    await controlClara('RESTART')
+    await incomingRow.getByText('已读',{exact:true}).waitFor({timeout:15000})
+    await reloadInbox()
+    await incomingRow.getByText('已读',{exact:true}).waitFor()
+
+    const addInboxMessage=async message=>{
+      await button('添加消息').click()
+      const add=confirmation('添加消息')
+      await add.getByLabel('标题',{exact:true}).fill(message.subject)
+      await add.getByLabel('主题',{exact:true}).fill(message.topic)
+      await add.getByLabel('正文',{exact:true}).fill(message.body)
+      const created=page.waitForResponse('**/clara.v1.CloudService/AddAutomationMessage')
+      await add.getByRole('button',{name:'添加',exact:true}).click()
+      assert((await created).ok())
+      await add.waitFor({state:'hidden'})
+      await inboxRow(message.subject).getByText(message.topic,{exact:true}).waitFor()
+    }
+    await addInboxMessage({subject:'手动添加的消息',topic:'回归测试',body:'这条消息来自收件箱界面。'})
+    if(!mobile)await incoming.hover()
+    await button('删除消息 '+message.subject).click()
+    const deleteMessage=confirmation('删除消息')
+    await deleteMessage.getByRole('button',{name:'删除消息',exact:true}).click()
+    await deleteMessage.waitFor({state:'hidden'})
+    await incoming.waitFor({state:'hidden'})
+    const replay=await postInbox('browser-message')
+    assert.equal(replay.status,202)
+    assert.deepEqual(await replay.json(),inboxReceipt)
+    const refreshedInbox=page.waitForResponse('**/clara.v1.CloudService/ListAutomationMessages')
+    await button('刷新收件箱').click()
+    assert((await refreshedInbox).ok())
+    await inboxMessage('手动添加的消息').waitFor()
+    assert.equal(await incoming.count(),0)
+
+    await taskCommand(inboxTitle,'暂停')
+    await button('启用').waitFor()
+    assert(!await button('添加消息').isEnabled())
+    const pausedReceipt=await postInbox('paused-message')
+    assert.equal(pausedReceipt.status,409)
+    assert.equal((await pausedReceipt.json()).error,'paused')
+    await taskCommand(inboxTitle,'继续')
+    await button('暂停').waitFor()
+    assert(await button('添加消息').isEnabled())
+    await button('显示令牌').click()
+    await button('重置令牌').click()
+    const resetToken=confirmation('重置收件令牌')
+    await resetToken.getByRole('button',{name:'重置令牌',exact:true}).click()
+    await resetToken.waitFor({state:'hidden'})
+    const newToken=await maskedToken()
+    assert.notEqual(newToken,inboxToken)
+    const retired=await postInbox('old-token-after-reset')
+    assert.equal(retired.status,401)
+    const afterReset={...message,subject:'重置令牌后的收件'}
+    const current=await postInbox('new-token-after-reset',newToken,afterReset)
+    assert.equal(current.status,202)
+    await button('刷新收件箱').click()
+    await inboxMessage(afterReset.subject).waitFor()
+
+    await openTaskNav()
+    await taskNav.getByRole('button',{name:'新建任务',exact:true}).click()
+    await trigger.selectOption('imap')
+    const imapTitle='浏览器邮件规则'
+    await page.getByLabel('名称',{exact:true}).fill(imapTitle)
+    await page.getByLabel('任务内容',{exact:true}).fill('检查邮箱里的测试事件')
+    await page.getByLabel('IMAP 主机',{exact:true}).fill('imap.example.invalid')
+    await page.getByLabel('账号',{exact:true}).fill('browser@example.invalid')
+    await page.getByLabel('应用密码',{exact:true}).fill('fixture-mail-app-password')
+    await button('保存任务').click()
+    await heading(imapTitle).waitFor()
+    await heading('收件箱').waitFor()
+    await assertNoManualRun(imapTitle)
+    assert.equal(await tokenField.count(),0)
+    await addInboxMessage({subject:'邮箱规则手工测试',topic:'IMAP 测试',body:'无需真实邮箱即可测试规则。'})
+    await taskCommand(imapTitle,'暂停')
+    await button('启用').waitFor()
+    assert(!await button('添加消息').isEnabled())
+  } finally {
+    page.off('request',recordRequest)
+  }
+}
+
 const binary = process.env.CLARA_TEST_BINARY || 'go'
 const args = process.env.CLARA_TEST_BINARY ? ['server'] : ['run', '.', 'server']
 const server = spawn(binary, args, {
@@ -676,6 +1022,28 @@ try {
       ]) {
         const name = engine + '-' + size
         const mobile = size === 'mobile'
+        if(process.env.CLARA_TEST_AUTOMATIONS_ONLY) {
+          const context=await browser.newContext({viewport,hasTouch:mobile,colorScheme:'dark',timezoneId:'Asia/Shanghai'})
+          try {
+            const response=await rpc('Register',{email:'automations-'+name+'@example.test',password:'automations-test-password'})
+            assert(response.ok,await response.clone().text())
+            const {token}=await response.json()
+            await context.addInitScript(token=>{
+              if(!localStorage.getItem('clara-session'))localStorage.setItem('clara-session',token)
+            },token)
+            await context.addInitScript(captureClipboard)
+            const page=await context.newPage()
+            page.setDefaultTimeout(8000)
+            await page.goto(base)
+            await page.locator('.home-greeting h1').waitFor()
+            const shot=label=>page.screenshot({path:join(results,name+'-'+label+'.png')})
+            await verifyAutomations(page,{mobile,shot})
+            console.log(name+': Clara automations passed')
+          } finally {
+            await context.close()
+          }
+          continue
+        }
         if (process.env.CLARA_TEST_REACTIONS_ONLY || !process.env.CLARA_TEST_TURN_REPLIES_ONLY && !process.env.CLARA_TEST_LIBRARY_ONLY && !process.env.CLARA_TEST_FACE_ONLY && !process.env.CLARA_TEST_SESSION_ONLY && !process.env.CLARA_TEST_CONTEXT_ONLY && !process.env.CLARA_TEST_TURN_NAVIGATION_ONLY) {
           await verifyClaraReactions(browser, {base, name, mobile, viewport, results, rpc})
           console.log(name+': Clara reactions passed')
@@ -718,17 +1086,13 @@ try {
           void popup.dismiss()
         })
         const confirmationRequests = []
-        const confirmationMethods = new Set(['ConfirmInterruptedTurn','RetryChannelDelivery','ControlClara','DeleteAutomation','RotateAPIKey'])
+        const confirmationMethods = new Set(['ConfirmInterruptedTurn','RetryChannelDelivery','ControlClara','RotateAPIKey'])
         page.on('request', request => {
           const method = new URL(request.url()).pathname.split('/').at(-1)
           if (confirmationMethods.has(method)) confirmationRequests.push({method, payload:request.postDataJSON()})
         })
         const requestsFor = method => confirmationRequests.filter(request => request.method === method).map(request => request.payload)
-        await page.addInitScript(() => {
-          Object.defineProperty(navigator, 'clipboard', {value: {
-            writeText: async text => { window.copiedMessage = text },
-          }})
-        })
+        await page.addInitScript(captureClipboard)
         const button = label => page.getByRole('button',{name:label,exact:true}).or(page.getByRole('menuitem',{name:label,exact:true})).or(page.getByRole('menuitemradio',{name:label,exact:true}))
         const heading = label => page.getByRole('heading',{name:label,exact:true})
         const confirmation = label => page.getByRole('dialog',{name:label,exact:true})
@@ -1426,45 +1790,8 @@ try {
         assert.deepEqual(requestsFor('ControlClara').slice(resetCount),[{id:resident.presentation.id,action:'CLARA_ACTION_RESET'}])
         assert(await page.getByText('Clara 演示回复：常驻 Clara 验证 SLOW_TEST',{exact:true}).isVisible())
 
-        await navigate('定时任务')
-        await heading('安排任务').waitFor()
-        await shot('schedule')
-        await page.locator('.schedule-presets button').first().click()
-        await page.getByLabel('名称',{exact:true}).fill('浏览器测试任务')
-        await button('保存任务').click()
-        await heading('浏览器测试任务').waitFor()
-        await button('暂停').click()
-        await button('启用').waitFor()
-        const deleteTask=confirmation('删除定时任务')
-        await button('删除').click()
-        await deleteTask.getByRole('button',{name:'取消',exact:true}).click()
-        await deleteTask.waitFor({state:'hidden'})
-        assert.deepEqual(requestsFor('DeleteAutomation'),[])
-        await heading('浏览器测试任务').waitFor()
-        await page.route('**/clara.v1.CloudService/DeleteAutomation', route=>route.fulfill({
-          status:503, json:{code:'unavailable',message:'定时任务服务暂时不可用'},
-        }),{times:1})
-        await button('删除').click()
-        const removeTask=deleteTask.getByRole('button',{name:'删除任务',exact:true})
-        await removeTask.evaluate(button=>{
-          button.click()
-          button.click()
-        })
-        const error=page.getByRole('alert').filter({hasText:'暂时无法连接服务，请检查网络后重试'})
-        await error.waitFor()
-        assert.equal(requestsFor('DeleteAutomation').length,1)
-        await error.getByRole('button',{name:'关闭错误',exact:true}).click()
-        await page.route('**/clara.v1.CloudService/ListAutomations', route=>route.fulfill({
-          status:503, json:{code:'unavailable',message:'暂时无法刷新定时任务'},
-        }),{times:1})
-        await removeTask.click()
-        await deleteTask.waitFor({state:'hidden'})
-        await heading('安排任务').waitFor()
-        await error.getByRole('button',{name:'关闭错误',exact:true}).click()
-        const deletions=requestsFor('DeleteAutomation')
-        assert.equal(deletions.length,2)
-        assert(deletions[0].id)
-        assert.deepEqual(deletions[1],deletions[0])
+        await verifyAutomations(page,{mobile,shot})
+        console.log(name+': Clara automations passed')
 
         await navigate('设置')
         await heading('常规').waitFor()

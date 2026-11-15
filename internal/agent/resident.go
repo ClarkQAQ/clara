@@ -120,13 +120,30 @@ func (r *ResidentRuntime) stream(ctx context.Context, j job, state *checkpoint, 
 	tools, cwd, err := r.service.assemble(ctx, j, toolSetup{
 		remote: true,
 		messages: func(cwd func() string) []tool.Tool {
-			return []tool.Tool{r.service.manageTool(j), r.service.listModelsTool(), r.sendTool(j, cwd), r.reactionTool(j), r.channelsTool(j.account)}
+			return []tool.Tool{
+				r.service.manageTool(j), r.service.listModelsTool(),
+				r.sendTool(j, cwd), r.reactionTool(j), r.channelsTool(j.account), finishSilentlyTool(),
+			}
 		},
 	})
 	if err != nil {
 		return err
 	}
 	return r.service.streamModel(ctx, j, state, language, tools, cwd, residentRole)
+}
+
+const finishSilentlyToolName = "finish_silently"
+
+func finishSilentlyTool() tool.Tool {
+	return tool.Func(tool.Definition{
+		Name:        finishSilentlyToolName,
+		Description: prompts.MustRender("finish-silently-tool", nil),
+		Effects:     []tool.Effect{tool.EffectRead},
+	}, func(context.Context, struct{}) (tool.Result, error) {
+		result := tool.TextResult("Finished silently.")
+		result.StopTurn = true
+		return result, nil
+	})
 }
 
 var errMessageNotSent = errors.New("Clara 已生成回答，但未通过 message_send 发出。请重试或检查模型的工具调用支持。")
@@ -175,51 +192,58 @@ func (r *ResidentRuntime) Enqueue(ctx context.Context, account, owner, kind, bod
 	if kind != "automation" && kind != "tick" {
 		return "", ErrInvalid
 	}
-	s := r.service
 	if key == "" {
 		key = id.New("event")
 	}
-	eventID := owner + ":" + kind + ":" + key
 	var run string
-	err := s.DB.Transaction(ctx, func(tx *sql.Tx) error {
-		c, err := query.New(tx).Conversation(ctx, query.ConversationParams{AccountID: account, ID: owner})
-		if err != nil {
-			return err
-		}
-		if c.Kind != "clara" {
-			return ErrInvalid
-		}
-		existing, err := query.New(tx).AgentResidentEvent(ctx, eventID)
-		if err == nil {
-			if existing.Body != body {
-				return ErrInvalid
-			}
-			run = existing.RunID
-			return nil
-		}
-		if !errors.Is(err, sql.ErrNoRows) {
-			return err
-		}
-		if err := s.canSubmit(ctx, tx, account, owner); err != nil {
-			return err
-		}
-		rewriting, err := contextOperationRunning(ctx, query.New(tx), owner)
-		if err != nil {
-			return err
-		}
-		if !rewriting {
-			run, err = r.eventRun(ctx, tx, c)
-			if err != nil {
-				return err
-			}
-		}
-		return query.New(tx).InsertAgentResidentEvent(ctx, query.InsertAgentResidentEventParams{
-			ID: eventID, AgentID: owner, RunID: run, Kind: kind, Body: body, CreatedAt: now(),
-		})
+	err := r.service.DB.Transaction(ctx, func(tx *sql.Tx) error {
+		var err error
+		run, err = r.enqueue(ctx, tx, account, owner, kind, body, key)
+		return err
 	})
 	if err == nil {
-		s.signal()
+		r.service.signal()
 	}
+	return run, err
+}
+
+func (r *ResidentRuntime) enqueue(ctx context.Context, tx *sql.Tx, account, owner, kind, body, key string) (string, error) {
+	q := query.New(tx)
+	c, err := q.Conversation(ctx, query.ConversationParams{AccountID: account, ID: owner})
+	if err != nil {
+		return "", err
+	}
+	if c.Kind != "clara" {
+		return "", ErrInvalid
+	}
+	eventID := owner + ":" + kind + ":" + key
+	existing, err := q.AgentResidentEvent(ctx, eventID)
+	if err == nil {
+		if existing.Body != body {
+			return "", ErrInvalid
+		}
+		return existing.RunID, nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return "", err
+	}
+	if err := r.service.canSubmit(ctx, tx, account, owner); err != nil {
+		return "", err
+	}
+	rewriting, err := contextOperationRunning(ctx, q, owner)
+	if err != nil {
+		return "", err
+	}
+	var run string
+	if !rewriting {
+		run, err = r.eventRun(ctx, tx, c)
+		if err != nil {
+			return "", err
+		}
+	}
+	err = q.InsertAgentResidentEvent(ctx, query.InsertAgentResidentEventParams{
+		ID: eventID, AgentID: owner, RunID: run, Kind: kind, Body: body, CreatedAt: now(),
+	})
 	return run, err
 }
 

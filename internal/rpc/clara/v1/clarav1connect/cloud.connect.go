@@ -266,6 +266,27 @@ const (
 	// CloudServiceDeleteAutomationProcedure is the fully-qualified name of the CloudService's
 	// DeleteAutomation RPC.
 	CloudServiceDeleteAutomationProcedure = "/clara.v1.CloudService/DeleteAutomation"
+	// CloudServiceListAutomationMessagesProcedure is the fully-qualified name of the CloudService's
+	// ListAutomationMessages RPC.
+	CloudServiceListAutomationMessagesProcedure = "/clara.v1.CloudService/ListAutomationMessages"
+	// CloudServiceAddAutomationMessageProcedure is the fully-qualified name of the CloudService's
+	// AddAutomationMessage RPC.
+	CloudServiceAddAutomationMessageProcedure = "/clara.v1.CloudService/AddAutomationMessage"
+	// CloudServiceMarkAutomationMessageReadProcedure is the fully-qualified name of the CloudService's
+	// MarkAutomationMessageRead RPC.
+	CloudServiceMarkAutomationMessageReadProcedure = "/clara.v1.CloudService/MarkAutomationMessageRead"
+	// CloudServiceDeleteAutomationMessageProcedure is the fully-qualified name of the CloudService's
+	// DeleteAutomationMessage RPC.
+	CloudServiceDeleteAutomationMessageProcedure = "/clara.v1.CloudService/DeleteAutomationMessage"
+	// CloudServiceRunAutomationNowProcedure is the fully-qualified name of the CloudService's
+	// RunAutomationNow RPC.
+	CloudServiceRunAutomationNowProcedure = "/clara.v1.CloudService/RunAutomationNow"
+	// CloudServiceGetAutomationInboxTokenProcedure is the fully-qualified name of the CloudService's
+	// GetAutomationInboxToken RPC.
+	CloudServiceGetAutomationInboxTokenProcedure = "/clara.v1.CloudService/GetAutomationInboxToken"
+	// CloudServiceRotateAutomationInboxTokenProcedure is the fully-qualified name of the CloudService's
+	// RotateAutomationInboxToken RPC.
+	CloudServiceRotateAutomationInboxTokenProcedure = "/clara.v1.CloudService/RotateAutomationInboxToken"
 	// CloudServiceListChannelsProcedure is the fully-qualified name of the CloudService's ListChannels
 	// RPC.
 	CloudServiceListChannelsProcedure = "/clara.v1.CloudService/ListChannels"
@@ -442,6 +463,14 @@ type CloudServiceClient interface {
 	ListAutomations(context.Context, *connect.Request[v1.ListAutomationsRequest]) (*connect.Response[v1.ListAutomationsResponse], error)
 	PutAutomation(context.Context, *connect.Request[v1.PutAutomationRequest]) (*connect.Response[v1.PutAutomationResponse], error)
 	DeleteAutomation(context.Context, *connect.Request[v1.DeleteAutomationRequest]) (*connect.Response[v1.DeleteAutomationResponse], error)
+	ListAutomationMessages(context.Context, *connect.Request[v1.ListAutomationMessagesRequest]) (*connect.Response[v1.ListAutomationMessagesResponse], error)
+	AddAutomationMessage(context.Context, *connect.Request[v1.AddAutomationMessageRequest]) (*connect.Response[v1.AddAutomationMessageResponse], error)
+	// Deprecated: do not use.
+	MarkAutomationMessageRead(context.Context, *connect.Request[v1.MarkAutomationMessageReadRequest]) (*connect.Response[v1.MarkAutomationMessageReadResponse], error)
+	DeleteAutomationMessage(context.Context, *connect.Request[v1.DeleteAutomationMessageRequest]) (*connect.Response[v1.DeleteAutomationMessageResponse], error)
+	RunAutomationNow(context.Context, *connect.Request[v1.RunAutomationNowRequest]) (*connect.Response[v1.RunAutomationNowResponse], error)
+	GetAutomationInboxToken(context.Context, *connect.Request[v1.GetAutomationInboxTokenRequest]) (*connect.Response[v1.GetAutomationInboxTokenResponse], error)
+	RotateAutomationInboxToken(context.Context, *connect.Request[v1.RotateAutomationInboxTokenRequest]) (*connect.Response[v1.RotateAutomationInboxTokenResponse], error)
 	ListChannels(context.Context, *connect.Request[v1.ListChannelsRequest]) (*connect.Response[v1.ListChannelsResponse], error)
 	PutChannel(context.Context, *connect.Request[v1.PutChannelRequest]) (*connect.Response[v1.PutChannelResponse], error)
 	DeleteChannel(context.Context, *connect.Request[v1.DeleteChannelRequest]) (*connect.Response[v1.DeleteChannelResponse], error)
@@ -1000,6 +1029,48 @@ func NewCloudServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(cloudServiceMethods.ByName("DeleteAutomation")),
 			connect.WithClientOptions(opts...),
 		),
+		listAutomationMessages: connect.NewClient[v1.ListAutomationMessagesRequest, v1.ListAutomationMessagesResponse](
+			httpClient,
+			baseURL+CloudServiceListAutomationMessagesProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("ListAutomationMessages")),
+			connect.WithClientOptions(opts...),
+		),
+		addAutomationMessage: connect.NewClient[v1.AddAutomationMessageRequest, v1.AddAutomationMessageResponse](
+			httpClient,
+			baseURL+CloudServiceAddAutomationMessageProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("AddAutomationMessage")),
+			connect.WithClientOptions(opts...),
+		),
+		markAutomationMessageRead: connect.NewClient[v1.MarkAutomationMessageReadRequest, v1.MarkAutomationMessageReadResponse](
+			httpClient,
+			baseURL+CloudServiceMarkAutomationMessageReadProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("MarkAutomationMessageRead")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteAutomationMessage: connect.NewClient[v1.DeleteAutomationMessageRequest, v1.DeleteAutomationMessageResponse](
+			httpClient,
+			baseURL+CloudServiceDeleteAutomationMessageProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("DeleteAutomationMessage")),
+			connect.WithClientOptions(opts...),
+		),
+		runAutomationNow: connect.NewClient[v1.RunAutomationNowRequest, v1.RunAutomationNowResponse](
+			httpClient,
+			baseURL+CloudServiceRunAutomationNowProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("RunAutomationNow")),
+			connect.WithClientOptions(opts...),
+		),
+		getAutomationInboxToken: connect.NewClient[v1.GetAutomationInboxTokenRequest, v1.GetAutomationInboxTokenResponse](
+			httpClient,
+			baseURL+CloudServiceGetAutomationInboxTokenProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("GetAutomationInboxToken")),
+			connect.WithClientOptions(opts...),
+		),
+		rotateAutomationInboxToken: connect.NewClient[v1.RotateAutomationInboxTokenRequest, v1.RotateAutomationInboxTokenResponse](
+			httpClient,
+			baseURL+CloudServiceRotateAutomationInboxTokenProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("RotateAutomationInboxToken")),
+			connect.WithClientOptions(opts...),
+		),
 		listChannels: connect.NewClient[v1.ListChannelsRequest, v1.ListChannelsResponse](
 			httpClient,
 			baseURL+CloudServiceListChannelsProcedure,
@@ -1265,6 +1336,13 @@ type cloudServiceClient struct {
 	listAutomations              *connect.Client[v1.ListAutomationsRequest, v1.ListAutomationsResponse]
 	putAutomation                *connect.Client[v1.PutAutomationRequest, v1.PutAutomationResponse]
 	deleteAutomation             *connect.Client[v1.DeleteAutomationRequest, v1.DeleteAutomationResponse]
+	listAutomationMessages       *connect.Client[v1.ListAutomationMessagesRequest, v1.ListAutomationMessagesResponse]
+	addAutomationMessage         *connect.Client[v1.AddAutomationMessageRequest, v1.AddAutomationMessageResponse]
+	markAutomationMessageRead    *connect.Client[v1.MarkAutomationMessageReadRequest, v1.MarkAutomationMessageReadResponse]
+	deleteAutomationMessage      *connect.Client[v1.DeleteAutomationMessageRequest, v1.DeleteAutomationMessageResponse]
+	runAutomationNow             *connect.Client[v1.RunAutomationNowRequest, v1.RunAutomationNowResponse]
+	getAutomationInboxToken      *connect.Client[v1.GetAutomationInboxTokenRequest, v1.GetAutomationInboxTokenResponse]
+	rotateAutomationInboxToken   *connect.Client[v1.RotateAutomationInboxTokenRequest, v1.RotateAutomationInboxTokenResponse]
 	listChannels                 *connect.Client[v1.ListChannelsRequest, v1.ListChannelsResponse]
 	putChannel                   *connect.Client[v1.PutChannelRequest, v1.PutChannelResponse]
 	deleteChannel                *connect.Client[v1.DeleteChannelRequest, v1.DeleteChannelResponse]
@@ -1726,6 +1804,43 @@ func (c *cloudServiceClient) DeleteAutomation(ctx context.Context, req *connect.
 	return c.deleteAutomation.CallUnary(ctx, req)
 }
 
+// ListAutomationMessages calls clara.v1.CloudService.ListAutomationMessages.
+func (c *cloudServiceClient) ListAutomationMessages(ctx context.Context, req *connect.Request[v1.ListAutomationMessagesRequest]) (*connect.Response[v1.ListAutomationMessagesResponse], error) {
+	return c.listAutomationMessages.CallUnary(ctx, req)
+}
+
+// AddAutomationMessage calls clara.v1.CloudService.AddAutomationMessage.
+func (c *cloudServiceClient) AddAutomationMessage(ctx context.Context, req *connect.Request[v1.AddAutomationMessageRequest]) (*connect.Response[v1.AddAutomationMessageResponse], error) {
+	return c.addAutomationMessage.CallUnary(ctx, req)
+}
+
+// MarkAutomationMessageRead calls clara.v1.CloudService.MarkAutomationMessageRead.
+//
+// Deprecated: do not use.
+func (c *cloudServiceClient) MarkAutomationMessageRead(ctx context.Context, req *connect.Request[v1.MarkAutomationMessageReadRequest]) (*connect.Response[v1.MarkAutomationMessageReadResponse], error) {
+	return c.markAutomationMessageRead.CallUnary(ctx, req)
+}
+
+// DeleteAutomationMessage calls clara.v1.CloudService.DeleteAutomationMessage.
+func (c *cloudServiceClient) DeleteAutomationMessage(ctx context.Context, req *connect.Request[v1.DeleteAutomationMessageRequest]) (*connect.Response[v1.DeleteAutomationMessageResponse], error) {
+	return c.deleteAutomationMessage.CallUnary(ctx, req)
+}
+
+// RunAutomationNow calls clara.v1.CloudService.RunAutomationNow.
+func (c *cloudServiceClient) RunAutomationNow(ctx context.Context, req *connect.Request[v1.RunAutomationNowRequest]) (*connect.Response[v1.RunAutomationNowResponse], error) {
+	return c.runAutomationNow.CallUnary(ctx, req)
+}
+
+// GetAutomationInboxToken calls clara.v1.CloudService.GetAutomationInboxToken.
+func (c *cloudServiceClient) GetAutomationInboxToken(ctx context.Context, req *connect.Request[v1.GetAutomationInboxTokenRequest]) (*connect.Response[v1.GetAutomationInboxTokenResponse], error) {
+	return c.getAutomationInboxToken.CallUnary(ctx, req)
+}
+
+// RotateAutomationInboxToken calls clara.v1.CloudService.RotateAutomationInboxToken.
+func (c *cloudServiceClient) RotateAutomationInboxToken(ctx context.Context, req *connect.Request[v1.RotateAutomationInboxTokenRequest]) (*connect.Response[v1.RotateAutomationInboxTokenResponse], error) {
+	return c.rotateAutomationInboxToken.CallUnary(ctx, req)
+}
+
 // ListChannels calls clara.v1.CloudService.ListChannels.
 func (c *cloudServiceClient) ListChannels(ctx context.Context, req *connect.Request[v1.ListChannelsRequest]) (*connect.Response[v1.ListChannelsResponse], error) {
 	return c.listChannels.CallUnary(ctx, req)
@@ -1959,6 +2074,14 @@ type CloudServiceHandler interface {
 	ListAutomations(context.Context, *connect.Request[v1.ListAutomationsRequest]) (*connect.Response[v1.ListAutomationsResponse], error)
 	PutAutomation(context.Context, *connect.Request[v1.PutAutomationRequest]) (*connect.Response[v1.PutAutomationResponse], error)
 	DeleteAutomation(context.Context, *connect.Request[v1.DeleteAutomationRequest]) (*connect.Response[v1.DeleteAutomationResponse], error)
+	ListAutomationMessages(context.Context, *connect.Request[v1.ListAutomationMessagesRequest]) (*connect.Response[v1.ListAutomationMessagesResponse], error)
+	AddAutomationMessage(context.Context, *connect.Request[v1.AddAutomationMessageRequest]) (*connect.Response[v1.AddAutomationMessageResponse], error)
+	// Deprecated: do not use.
+	MarkAutomationMessageRead(context.Context, *connect.Request[v1.MarkAutomationMessageReadRequest]) (*connect.Response[v1.MarkAutomationMessageReadResponse], error)
+	DeleteAutomationMessage(context.Context, *connect.Request[v1.DeleteAutomationMessageRequest]) (*connect.Response[v1.DeleteAutomationMessageResponse], error)
+	RunAutomationNow(context.Context, *connect.Request[v1.RunAutomationNowRequest]) (*connect.Response[v1.RunAutomationNowResponse], error)
+	GetAutomationInboxToken(context.Context, *connect.Request[v1.GetAutomationInboxTokenRequest]) (*connect.Response[v1.GetAutomationInboxTokenResponse], error)
+	RotateAutomationInboxToken(context.Context, *connect.Request[v1.RotateAutomationInboxTokenRequest]) (*connect.Response[v1.RotateAutomationInboxTokenResponse], error)
 	ListChannels(context.Context, *connect.Request[v1.ListChannelsRequest]) (*connect.Response[v1.ListChannelsResponse], error)
 	PutChannel(context.Context, *connect.Request[v1.PutChannelRequest]) (*connect.Response[v1.PutChannelResponse], error)
 	DeleteChannel(context.Context, *connect.Request[v1.DeleteChannelRequest]) (*connect.Response[v1.DeleteChannelResponse], error)
@@ -2513,6 +2636,48 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(cloudServiceMethods.ByName("DeleteAutomation")),
 		connect.WithHandlerOptions(opts...),
 	)
+	cloudServiceListAutomationMessagesHandler := connect.NewUnaryHandler(
+		CloudServiceListAutomationMessagesProcedure,
+		svc.ListAutomationMessages,
+		connect.WithSchema(cloudServiceMethods.ByName("ListAutomationMessages")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceAddAutomationMessageHandler := connect.NewUnaryHandler(
+		CloudServiceAddAutomationMessageProcedure,
+		svc.AddAutomationMessage,
+		connect.WithSchema(cloudServiceMethods.ByName("AddAutomationMessage")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceMarkAutomationMessageReadHandler := connect.NewUnaryHandler(
+		CloudServiceMarkAutomationMessageReadProcedure,
+		svc.MarkAutomationMessageRead,
+		connect.WithSchema(cloudServiceMethods.ByName("MarkAutomationMessageRead")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceDeleteAutomationMessageHandler := connect.NewUnaryHandler(
+		CloudServiceDeleteAutomationMessageProcedure,
+		svc.DeleteAutomationMessage,
+		connect.WithSchema(cloudServiceMethods.ByName("DeleteAutomationMessage")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceRunAutomationNowHandler := connect.NewUnaryHandler(
+		CloudServiceRunAutomationNowProcedure,
+		svc.RunAutomationNow,
+		connect.WithSchema(cloudServiceMethods.ByName("RunAutomationNow")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceGetAutomationInboxTokenHandler := connect.NewUnaryHandler(
+		CloudServiceGetAutomationInboxTokenProcedure,
+		svc.GetAutomationInboxToken,
+		connect.WithSchema(cloudServiceMethods.ByName("GetAutomationInboxToken")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceRotateAutomationInboxTokenHandler := connect.NewUnaryHandler(
+		CloudServiceRotateAutomationInboxTokenProcedure,
+		svc.RotateAutomationInboxToken,
+		connect.WithSchema(cloudServiceMethods.ByName("RotateAutomationInboxToken")),
+		connect.WithHandlerOptions(opts...),
+	)
 	cloudServiceListChannelsHandler := connect.NewUnaryHandler(
 		CloudServiceListChannelsProcedure,
 		svc.ListChannels,
@@ -2861,6 +3026,20 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 			cloudServicePutAutomationHandler.ServeHTTP(w, r)
 		case CloudServiceDeleteAutomationProcedure:
 			cloudServiceDeleteAutomationHandler.ServeHTTP(w, r)
+		case CloudServiceListAutomationMessagesProcedure:
+			cloudServiceListAutomationMessagesHandler.ServeHTTP(w, r)
+		case CloudServiceAddAutomationMessageProcedure:
+			cloudServiceAddAutomationMessageHandler.ServeHTTP(w, r)
+		case CloudServiceMarkAutomationMessageReadProcedure:
+			cloudServiceMarkAutomationMessageReadHandler.ServeHTTP(w, r)
+		case CloudServiceDeleteAutomationMessageProcedure:
+			cloudServiceDeleteAutomationMessageHandler.ServeHTTP(w, r)
+		case CloudServiceRunAutomationNowProcedure:
+			cloudServiceRunAutomationNowHandler.ServeHTTP(w, r)
+		case CloudServiceGetAutomationInboxTokenProcedure:
+			cloudServiceGetAutomationInboxTokenHandler.ServeHTTP(w, r)
+		case CloudServiceRotateAutomationInboxTokenProcedure:
+			cloudServiceRotateAutomationInboxTokenHandler.ServeHTTP(w, r)
 		case CloudServiceListChannelsProcedure:
 			cloudServiceListChannelsHandler.ServeHTTP(w, r)
 		case CloudServicePutChannelProcedure:
@@ -3270,6 +3449,34 @@ func (UnimplementedCloudServiceHandler) PutAutomation(context.Context, *connect.
 
 func (UnimplementedCloudServiceHandler) DeleteAutomation(context.Context, *connect.Request[v1.DeleteAutomationRequest]) (*connect.Response[v1.DeleteAutomationResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.DeleteAutomation is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) ListAutomationMessages(context.Context, *connect.Request[v1.ListAutomationMessagesRequest]) (*connect.Response[v1.ListAutomationMessagesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.ListAutomationMessages is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) AddAutomationMessage(context.Context, *connect.Request[v1.AddAutomationMessageRequest]) (*connect.Response[v1.AddAutomationMessageResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.AddAutomationMessage is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) MarkAutomationMessageRead(context.Context, *connect.Request[v1.MarkAutomationMessageReadRequest]) (*connect.Response[v1.MarkAutomationMessageReadResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.MarkAutomationMessageRead is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) DeleteAutomationMessage(context.Context, *connect.Request[v1.DeleteAutomationMessageRequest]) (*connect.Response[v1.DeleteAutomationMessageResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.DeleteAutomationMessage is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) RunAutomationNow(context.Context, *connect.Request[v1.RunAutomationNowRequest]) (*connect.Response[v1.RunAutomationNowResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.RunAutomationNow is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) GetAutomationInboxToken(context.Context, *connect.Request[v1.GetAutomationInboxTokenRequest]) (*connect.Response[v1.GetAutomationInboxTokenResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.GetAutomationInboxToken is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) RotateAutomationInboxToken(context.Context, *connect.Request[v1.RotateAutomationInboxTokenRequest]) (*connect.Response[v1.RotateAutomationInboxTokenResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.RotateAutomationInboxToken is not implemented"))
 }
 
 func (UnimplementedCloudServiceHandler) ListChannels(context.Context, *connect.Request[v1.ListChannelsRequest]) (*connect.Response[v1.ListChannelsResponse], error) {

@@ -30,6 +30,9 @@ sql:
       - internal/db/conversations_v21.sql
       - internal/db/conversations_v22.sql
       - internal/db/conversations_v23.sql
+      - internal/db/conversations_v24.sql
+      - internal/db/conversations_v25.sql
+      - internal/db/conversations_v26.sql
       - internal/db/files.sql
       - internal/db/files_v2.sql
       - internal/db/files_v3.sql
@@ -42,6 +45,7 @@ sql:
       - internal/db/message_queries.sql
       - internal/db/reaction_queries.sql
       - internal/db/agent_queries.sql
+      - internal/db/automation_queries.sql
       - internal/db/feedback_queries.sql
       - internal/db/agent_title_queries.sql
       - internal/db/channel_queries.sql

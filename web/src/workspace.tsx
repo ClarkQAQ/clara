@@ -1,11 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowUpRight, Check, ChevronDown, ChevronLeft, ChevronRight, Clock3, File, Folder, Plus, RotateCcw, Search, Zap } from 'lucide-react'
+import { Check, ChevronDown, ChevronLeft, ChevronRight, File, Folder, RotateCcw, Search, Zap } from 'lucide-react'
 import { api } from './api'
-import { ConfirmAction, Dialog, type ConfirmActionOptions } from './dialog'
-import { RoundedTextarea } from './form-controls'
+import { Dialog } from './dialog'
 import { TooltipButton } from './tooltip'
 import { modelReasoningLevels, type ModelChoice } from './reasoning'
-import type { Automation } from './rpc/clara/v1/integrations_pb'
 import type { File as CloudFile } from './rpc/clara/v1/workspace_pb'
 import type { ListModelsResponse } from './rpc/clara/v1/models_pb'
 
@@ -142,78 +140,6 @@ export function FilePicker({ close, pick, report }: {close:()=>void;pick:(file:C
       }}>{file.directory?<Folder />:<File />}{file.path.split('/').at(-1)}</button>)}
     </div>
   </Dialog>
-}
-
-export function useAutomations(enabled:boolean,report:Report) {
-  const [items,setItems]=useState<Automation[]>([])
-  async function refresh(){setItems((await api.listAutomations({})).automations)}
-  useEffect(()=>{if(enabled)void refresh().catch(report)},[enabled])
-  return {items,refresh}
-}
-
-type TaskDraft={title:string;expression:string;prompt:string;id?:string;enabled?:boolean}
-const presets=[
-  ['📝','每日简报','每天汇总我关注的事项和待跟进的工作。','0 9 * * *'],
-  ['📌','检查待办','检查尚未完成的任务，列出下一步和需要我确认的问题。','0 9 * * 1-5'],
-  ['📁','整理文件','查看资料空间的近期文件，列出需要归类的文件。','0 16 * * 5'],
-  ['📚','每周回顾','整理本周已完成的工作、未解决的问题和下周计划。','0 16 * * 5'],
-  ['🕒','进度检查','回顾最近的 Agent 会话，汇总工作进度和阻塞。','0 12 * * 1-5'],
-  ['📅','准备下周','根据近期任务给出下周的工作安排建议。','0 17 * * 0'],
-]
-export function SchedulePage({ item, draft, edit, close, pick, refresh, report }: {
-  item?:Automation;draft?:TaskDraft;edit:(value:TaskDraft)=>void;close:()=>void;pick:(id:string)=>void;refresh:()=>Promise<void>;report:Report
-}) {
-  const [saving,setSaving]=useState(false)
-  const [confirmation, setConfirmation] = useState<ConfirmActionOptions>()
-  return <section className="schedule-page">
-    {item ? <div className="schedule-detail">
-      <span className="schedule-clock"><Clock3 /></span><h1>{item.title}</h1>
-      <div className="setting-group">
-        <div className="setting-row"><span>任务内容</span><p>{item.prompt}</p></div>
-        <div className="setting-row"><span>运行时间</span><code>{item.expression}</code></div>
-        <div className="setting-row"><span>下次执行</span><span>{item.enabled ? new Date(Number(item.nextAt)).toLocaleString() : '已暂停'}</span></div>
-      </div>
-      <div className="inline schedule-actions">
-        <button className="chip" onClick={()=>edit(item)}>编辑任务</button>
-        <button className="chip" onClick={()=>void api.putAutomation({automation:{...item,enabled:!item.enabled}}).then(refresh).catch(report)}>{item.enabled?'暂停':'启用'}</button>
-        <button className="plain danger" onClick={event => {
-          event.currentTarget.focus({preventScroll: true})
-          setConfirmation({
-            title: '删除定时任务',
-            description: `删除「${item.title}」后，它将停止按计划运行。`,
-            label: '删除任务',
-            danger: true,
-            run: async () => {
-              await api.deleteAutomation({ id: item.id })
-              pick('')
-              await refresh().catch(report)
-            },
-          })
-        }}>删除</button>
-      </div>
-    </div> : <div className="schedule-empty">
-      <span className="schedule-clock"><Clock3 /></span><h1>安排任务</h1><p>让 Clara 定期跟进工作，到时间自动执行。</p>
-      <div className="schedule-presets">{presets.map(([icon,title,prompt,expression])=><button key={title} onClick={()=>edit({title,prompt,expression})}>
-        <span aria-hidden="true">{icon}</span><div><strong>{title}</strong><small>{prompt}</small></div><ArrowUpRight className="preset-arrow" />
-      </button>)}</div>
-      <button className="chip schedule-new" onClick={()=>edit({title:'',prompt:'',expression:''})}><Plus />新建任务</button>
-    </div>}
-    {draft && <Dialog title={draft.id?'编辑任务':'新建任务'} close={close}>
-      <form className="work-form" onSubmit={event=>{
-        event.preventDefault()
-        const form=new FormData(event.currentTarget)
-        setSaving(true)
-        void api.putAutomation({automation:{id:draft.id,title:String(form.get('title')),expression:String(form.get('expression')),prompt:String(form.get('prompt')),enabled:draft.enabled??true}})
-          .then(async result=>{await refresh();if(result.automation)pick(result.automation.id);close()}).catch(report).finally(()=>setSaving(false))
-      }}>
-        <label>名称<input name="title" required defaultValue={draft.title} /></label>
-        <label>任务内容<RoundedTextarea name="prompt" required defaultValue={draft.prompt} rows={4} /></label>
-        <label>Cron 表达式（默认 UTC）<input name="expression" required defaultValue={draft.expression} placeholder="0 9 * * 1-5" /></label>
-        <button className="primary" disabled={saving}>保存任务</button>
-      </form>
-    </Dialog>}
-    {confirmation && <ConfirmAction action={confirmation} close={() => setConfirmation(undefined)} />}
-  </section>
 }
 
 export const palette=[['gray','银灰'],['blue','天蓝'],['yellow','金黄'],['pink','桃粉'],['lime','青柠'],['purple','紫色']]

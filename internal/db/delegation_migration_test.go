@@ -53,7 +53,7 @@ func TestDelegationUpgradePreservesVersionSevenData(t *testing.T) {
 		}
 		c := store.For(Conversations)
 		checks := map[string]int{
-			"PRAGMA user_version": 23,
+			"PRAGMA user_version": 26,
 			"SELECT count(*) FROM agent_contexts WHERE owner_id='chat' AND version=4 AND instr(history,'old context')>0 AND prompt_window IS NULL": 1,
 			"SELECT count(*) FROM messages WHERE id='legacy' AND source_agent_id='' AND source_name='' AND callback=''":                            1,
 			"SELECT count(*) FROM submissions WHERE id='queue' AND status='queued' AND role='user' AND source_agent_id=''":                         1,

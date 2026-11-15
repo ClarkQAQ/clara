@@ -28,6 +28,7 @@ import (
 	"clara-cloud/internal/logging"
 	"clara-cloud/internal/relay"
 	"clara-cloud/internal/requestlog"
+	"clara-cloud/internal/secret"
 	"clara-cloud/internal/server"
 	"clara-cloud/internal/speech"
 	"clara-code/pkg/model"
@@ -73,6 +74,13 @@ func run(args []string) error {
 }
 
 func serve(ctx context.Context, cfg config.Env) error {
+	credentials, err := secret.New(cfg.SecretsConfigKey)
+	if err != nil {
+		return err
+	}
+	if credentials == nil {
+		return errors.New("SECRETS_CONFIG_KEY is required to start the server")
+	}
 	if err := os.MkdirAll(cfg.DataRoot, 0700); err != nil {
 		return err
 	}
@@ -127,6 +135,7 @@ func serve(ctx context.Context, cfg config.Env) error {
 		return err
 	}
 	agents := agent.New(database, objects, devices, language, cfg.MaxConcurrentTurns, logger)
+	agents.AutomationSecrets = credentials
 	agents.QuotaTokensPerMonth = cfg.QuotaTokensPerMonth
 	agents.QuotaConcurrentTurns = cfg.QuotaConcurrentTurns
 	agents.Speech = speech.New(cfg)
@@ -167,6 +176,7 @@ func serve(ctx context.Context, cfg config.Env) error {
 	}()
 	var integrations sync.WaitGroup
 	integrations.Go(func() { agents.RunAutomations(runCtx) })
+	integrations.Go(func() { agents.RunAutomationIMAP(runCtx) })
 	integrations.Go(func() { channels.Run(runCtx) })
 	gcDone := make(chan struct{})
 	go func() {

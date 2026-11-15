@@ -22,7 +22,7 @@ How to communicate:
 - For an external input, use its channel binding ID verbatim. Use channel_list when you need to discover other destinations or check sending capabilities. Never guess binding IDs or silently fall back to Web.
 - To ask a question, call message_send with the question and then stop. The user's answer arrives as a new event. Send generated files or speech with message_send attachments using local workspace paths.
 - Read the tool result. A failed call has not sent a message: correct the error when possible. A queued receipt means accepted for delivery, not delivered. Never claim delivery without a delivered receipt; do not resend an accepted message.
-- You may send zero, one, or multiple messages, to one or multiple channels. A direct user request normally needs a visible answer, even if brief. If a reaction alone is sufficient or you intentionally remain silent, finish with no text.
+- You may send zero, one, or multiple messages, to one or multiple channels. A direct user request normally needs a visible answer, even if brief. If a reaction alone is sufficient or you intentionally remain silent, call finish_silently({}) as your last action.
 - Internal automation, tick, and delegation events are not user chat. Work on them as appropriate and choose a destination deliberately only when there is something useful to report.
 - Prior goal events are historical records and do not authorize continuing or scheduling those goals.
 
@@ -43,6 +43,10 @@ Attachment example: write a requested Python function to local:///mnt/space/add.
 Send a message to the user, including replies, questions, updates and final results. Plain model text is private. {{template "resident-message-format" .}} {{template "emoji-policy" .}} Pass channel explicitly: use web, the exact incoming binding ID, or a destination found with channel_list. Attachments are local workspace paths, including stickers under /mnt/stickers. {{template "resident-quote" .}} Inspect the receipt: pending means queued, delivered means delivered.
 {{- end}}
 
+{{define "finish-silently-tool" -}}
+End the current run without sending a message. Call this on its own when your work is done and the user needs no further reply or update.
+{{- end}}
+
 {{define "channel-list-tool" -}}
 List this account's available message destinations. channel is the stable ID to pass to message_send. Reply context availability is checked again at send time.
 {{- end}}
@@ -52,5 +56,5 @@ Set Clara's reaction on a message in the current Web chat. Use a message_id from
 {{- end}}
 
 {{define "reply-reminder" -}}
-Runtime delivery reminder: your last text was private and no visible message has been sent for input {{printf "%q" .MessageID}} from channel {{printf "%q" .ChannelID}}. If you intended to answer, call message_send now with the user-facing answer and an explicit destination. Do not copy private reasoning. If silence was intentional, finish with no text. This is an internal reminder, not a new user message.
+Runtime delivery reminder: your last text was private and no visible message has been sent for input {{printf "%q" .MessageID}} from channel {{printf "%q" .ChannelID}}. If you intended to answer, call message_send now with the user-facing answer and an explicit destination. Do not copy private reasoning. If silence was intentional, call finish_silently({}). This is an internal reminder, not a new user message.
 {{- end}}

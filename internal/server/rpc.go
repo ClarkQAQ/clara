@@ -55,7 +55,7 @@ func (s *Server) rpcError(ctx context.Context, err error) error {
 		code = connect.CodeUnauthenticated
 	case errors.Is(err, auth.ErrRegistration), errors.Is(err, secret.ErrUnavailable):
 		code = connect.CodePermissionDenied
-	case errors.Is(err, auth.ErrEmailInUse), errors.Is(err, fs.ErrExist):
+	case errors.Is(err, auth.ErrEmailInUse), errors.Is(err, fs.ErrExist), errors.Is(err, agent.ErrAutomationInboxConflict):
 		code = connect.CodeAlreadyExists
 	case errors.Is(err, sql.ErrNoRows), errors.Is(err, fs.ErrNotExist):
 		code = connect.CodeNotFound
@@ -64,7 +64,9 @@ func (s *Server) rpcError(ctx context.Context, err error) error {
 		code = connect.CodeInvalidArgument
 	case errors.Is(err, agent.ErrQueueChanged):
 		code = connect.CodeAborted
-	case errors.Is(err, blob.ErrDirectoryNotEmpty), errors.Is(err, agent.ErrQueuePaused), errors.Is(err, agent.ErrLocked), errors.Is(err, agent.ErrTemporaryConversation):
+	case errors.Is(err, blob.ErrDirectoryNotEmpty), errors.Is(err, agent.ErrQueuePaused), errors.Is(err, agent.ErrLocked),
+		errors.Is(err, agent.ErrTemporaryConversation), errors.Is(err, agent.ErrAutomationPaused),
+		errors.Is(err, agent.ErrAutomationRunRequiresCron), errors.Is(err, agent.ErrAutomationInboxTokenUnreadable):
 		code = connect.CodeFailedPrecondition
 	case errors.Is(err, agent.ErrTokenQuota), errors.Is(err, blob.ErrQuota):
 		code = connect.CodeResourceExhausted

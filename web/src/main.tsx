@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom'
 import {
   Archive, ArrowDown, ArrowLeft, ArrowUp, Bookmark, File, Folder, History, House, MessageCircleDashed,
   List, LogOut, Monitor, MoreHorizontal, LayoutGrid, Palette, Database, Link2, Shield, Image, BookOpen, Brain, RotateCcw, Pause, SlidersHorizontal, PanelLeft, Plus, Search,
-  Settings, Sparkles, Sticker, Volume2, Play, Square, SquarePen, Trash2, X, Reply, Clock, ChevronDown, ChevronRight, Lock, LockOpen, GitBranch,
+  Settings, Sparkles, Sticker, Volume2, Play, Square, SquarePen, Trash2, X, Reply, Workflow, ChevronDown, ChevronRight, Lock, LockOpen, GitBranch,
 } from 'lucide-react'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { api, download, fileRequest, tokenKey } from './api'
@@ -28,7 +28,9 @@ import { updatePendingQuestions } from './question-events'
 import { buildAgentTurnGroups, type AgentTurnGroup } from './agent-turn-groups'
 import { collectTurnFiles, isTurnFileMessage, TurnFiles, type TurnFile } from './agent-turn-files'
 import { AgentTurnNavigation } from './agent-turn-navigation'
-import { Appearance, Dialog, FilePicker, ModelPicker, SchedulePage, Storage, formatBytes, palette, useAutomations } from './workspace'
+import { Appearance, Dialog, FilePicker, ModelPicker, Storage, formatBytes, palette } from './workspace'
+import { AutomationsPage, emptyAutomationDraft, useAutomations, type AutomationDraft } from './automations'
+import { AutomationSidebar, AutomationSidebarTools, useAutomationSidebar } from './automation-sidebar'
 import { GlobalInstructions, ImportantMemory } from './global-instructions'
 import { SkillsPage, StickersPage, TrashPage } from './library-assets'
 import { MemoryPage } from './memory-library'
@@ -94,7 +96,7 @@ type Section = typeof settingsSections[number][0]
 const managedLibrarySections=[['skills','技能',Sparkles,SkillsPage],['stickers','贴纸',Sticker,StickersPage],['memory','记忆',Brain,MemoryPage]] as const
 const librarySections=[['files','文件',BookOpen],...managedLibrarySections] as const
 type LibrarySection = typeof librarySections[number][0] | 'trash'
-const pageNames:Record<Page,string>={chat:'Clara Cloud',settings:'设置',files:'资料空间',archive:'设置',schedule:'定时任务'}
+const pageNames:Record<Page,string>={chat:'Clara Cloud',settings:'设置',files:'资料空间',archive:'设置',schedule:'自动化'}
 type AgentKind='clara'|'chat'
 
 function modelChoiceKey(account:string,kind:AgentKind) {
@@ -203,7 +205,7 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
   const ManagedLibraryPage = librarySection==='trash' ? TrashPage : managedLibrarySections.find(([key]) => key===librarySection)?.[3]
   const [fileCreateOpen,setFileCreateOpen]=useState(false)
   const [scheduleID,setScheduleID]=useState('')
-  const [taskDraft,setTaskDraft]=useState<{title:string;expression:string;prompt:string;id?:string;enabled?:boolean}>()
+  const [taskDraft,setTaskDraft]=useState<AutomationDraft>()
   const [catalog,setCatalog]=useState<ListModelsResponse>()
   const [modelChoices,setModelChoices]=useState(()=>({
     clara:readModelChoice(account.id,'clara'),
@@ -211,7 +213,7 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
   }))
   const [savingModel,setSavingModel]=useState(false)
   const [renameItem,setRenameItem]=useState<Conversation>()
-  const [scheduleTerm,setScheduleTerm]=useState('')
+  const automationSidebar=useAutomationSidebar()
 
   const [drawer, setDrawer] = useState(false)
   const [sidebar, setSidebar] = useState(true)
@@ -252,7 +254,7 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
   const conversationChoice=current ? {alias:current.modelAlias,effort:current.reasoningEffort} : defaultChoice
   const modelChoice=resolveModelChoice(modelChoices[kind]??conversationChoice,catalog)
   const report = useErrorReporter()
-  const schedule=useAutomations(page==='schedule' || previewArea==='schedule',report)
+  const schedule=useAutomations(page==='schedule' || previewArea==='schedule', id=>setScheduleID(current=>current===id?'':current))
   const catalogRequest=useRef<AbortController>(null)
   const showingAdmin=!!admin
   const refreshCatalog=()=>{
@@ -584,7 +586,7 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
     </IconButton>
   }
 
-  const newTask=()=>{activateSidebarPage('schedule');setTaskDraft({title:'',expression:'',prompt:''})}
+  const newTask=()=>{activateSidebarPage('schedule');setTaskDraft(emptyAutomationDraft())}
 
   return <PreferencesProvider key={account.id} account={account.id}><div className={'shell ' + (!sidebar ? 'collapsed ' : '') + (drawer ? 'drawer-open' : '')}
     data-page={page} data-sidebar-preview={previewArea}>
@@ -593,7 +595,7 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
       <nav ref={rail} className="rail" aria-label="主导航">
         {railButton('chat', '主页', <House />)}
         {railButton('files', '资料空间', <BookOpen />)}
-        {railButton('schedule', '定时任务', <Clock />)}
+        {railButton('schedule', pageNames.schedule, <Workflow />)}
         <div className="rail-spacer" />
         {railButton('settings', '设置', <Settings />)}
         <TooltipButton className="avatar" label="账号菜单" side="right" aria-expanded={profile} onClick={() => {
@@ -610,6 +612,7 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
             setProfile(false)
             setSearch(true)
           }}><Search /></IconButton>}
+          {sidebarArea==='schedule' && <AutomationSidebarTools sidebar={automationSidebar} />}
           <IconButton ref={sidebarButton} label={previewArea ? '固定侧栏' : '收起侧栏'} aria-controls="workspace-sidebar"
             onClick={toggleSidebar}><PanelLeft /></IconButton>
         </div>
@@ -635,13 +638,8 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
           </div>
           <div className="library-sidebar-footer"><button type="button" className={'nav-row '+(librarySection==='trash'?'selected':'')}
             aria-current={librarySection==='trash'?'page':undefined} onClick={()=>openLibrary('trash')}><Trash2 />回收站</button></div>
-        </> : sidebarArea==='schedule' ? <div className="nav-content">
-          <button className="nav-row" onClick={newTask}><Plus />新建任务</button>
-          {!!schedule.items.length && <label className="sidebar-search"><Search /><input aria-label="搜索任务" placeholder="搜索任务" value={scheduleTerm} onChange={event=>setScheduleTerm(event.target.value)} /></label>}
-          {!schedule.items.length && <p className="nav-caption">没有已安排的任务</p>}
-          {schedule.items.filter(item=>item.title.toLowerCase().includes(scheduleTerm.trim().toLowerCase())).map(item=>
-            <button className={'nav-row '+(scheduleID===item.id?'selected':'')} key={item.id} onClick={()=>{activateSidebarPage('schedule');setScheduleID(item.id)}}><Clock />{item.title}</button>)}
-        </div> : null}
+        </> : sidebarArea==='schedule' ? <AutomationSidebar sidebar={automationSidebar} store={schedule} selected={scheduleID} create={newTask}
+          open={id=>{activateSidebarPage('schedule');setScheduleID(id)}} edit={setTaskDraft} /> : null}
         <div className="sidebar-chat-content" hidden={sidebarArea!=='chat'}>
           <div className="nav-shortcuts">
             <button className="nav-row" onClick={() => choose('chat')}><SquarePen />新聊天</button>
@@ -681,7 +679,8 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
       {!admin && page === 'settings' && <SettingsPage key={section} section={section} openFiles={()=>openLibrary('files')} report={report} />}
       {page === 'files' && (ManagedLibraryPage ? <ManagedLibraryPage /> :
         <FilesPage report={report} createOpen={fileCreateOpen} setCreateOpen={setFileCreateOpen} />)}
-      {page==='schedule' && <SchedulePage item={schedule.items.find(item=>item.id===scheduleID)} draft={taskDraft} edit={setTaskDraft} close={()=>setTaskDraft(undefined)} pick={setScheduleID} refresh={schedule.refresh} report={report} />}
+      {page==='schedule' && <AutomationsPage item={schedule.items.find(item=>item.id===scheduleID)} draft={taskDraft}
+        edit={setTaskDraft} close={()=>setTaskDraft(undefined)} pick={setScheduleID} store={schedule} />}
       {page === 'archive' && <section className="page-content"><h1>已归档的聊天</h1>
         {conversations.filter(item => item.archived).map(item => <div className="setting-row" key={item.id}>
           <button className="plain" onClick={() => choose('chat', item.id)}>{item.title}</button>

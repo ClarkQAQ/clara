@@ -10,7 +10,21 @@ import (
 )
 
 func asAutomation(value agent.Automation) *v1.Automation {
-	return &v1.Automation{Id: value.ID, Title: value.Title, Expression: value.Expression, Prompt: value.Prompt, NextAt: value.Next, Enabled: value.Enabled}
+	item := &v1.Automation{Id: value.ID, Title: value.Title, Prompt: value.Prompt, Enabled: value.Enabled}
+	switch value.Kind {
+	case agent.AutomationInbox:
+		item.Trigger = &v1.Automation_Inbox{Inbox: &v1.AutomationInboxTrigger{}}
+	case agent.AutomationIMAP:
+		item.Trigger = &v1.Automation_Imap{Imap: &v1.AutomationImapTrigger{
+			Host: value.IMAPHost, Port: uint32(value.IMAPPort), Username: value.IMAPUsername, Mailbox: value.IMAPMailbox,
+			HasPassword: value.IMAPHasPassword, LastCheckedAt: value.IMAPLastCheckedAt, Error: value.IMAPError,
+		}}
+	default:
+		item.Expression = value.Expression
+		item.NextAt = value.Next
+		item.Trigger = &v1.Automation_Cron{Cron: &v1.AutomationCronTrigger{Expression: value.Expression}}
+	}
+	return item
 }
 
 func (s *Server) ListAutomations(ctx context.Context, req *connect.Request[v1.ListAutomationsRequest]) (*connect.Response[v1.ListAutomationsResponse], error) {
@@ -35,8 +49,31 @@ func (s *Server) PutAutomation(ctx context.Context, req *connect.Request[v1.PutA
 	if input == nil {
 		return nil, s.rpcError(ctx, agent.ErrInvalid)
 	}
-	value, err := s.Agents.PutAutomation(ctx, account.ID, agent.Automation{ID: input.Id, Title: input.Title, Expression: input.Expression, Prompt: input.Prompt, Enabled: input.Enabled})
-	return response(&v1.PutAutomationResponse{Automation: asAutomation(value)}, s.rpcError(ctx, err))
+	value := agent.Automation{ID: input.Id, Title: input.Title, Prompt: input.Prompt, Enabled: input.Enabled}
+	switch trigger := input.GetTrigger().(type) {
+	case *v1.Automation_Cron:
+		value.Kind = agent.AutomationCron
+		value.Expression = trigger.Cron.GetExpression()
+	case *v1.Automation_Inbox:
+		value.Kind = agent.AutomationInbox
+	case *v1.Automation_Imap:
+		value.Kind = agent.AutomationIMAP
+		value.IMAPHost = trigger.Imap.GetHost()
+		value.IMAPPort = int(trigger.Imap.GetPort())
+		value.IMAPUsername = trigger.Imap.GetUsername()
+		value.IMAPMailbox = trigger.Imap.GetMailbox()
+	default:
+		value.Expression = input.Expression
+	}
+	saved, token, err := s.Agents.PutAutomationWithCredentials(ctx, account.ID, value, req.Msg.ImapPassword)
+	if err != nil {
+		return nil, s.rpcError(ctx, err)
+	}
+	result := connect.NewResponse(&v1.PutAutomationResponse{Automation: asAutomation(saved), InboxToken: token})
+	if token != "" {
+		result.Header().Set("Cache-Control", "no-store")
+	}
+	return result, nil
 }
 
 func (s *Server) DeleteAutomation(ctx context.Context, req *connect.Request[v1.DeleteAutomationRequest]) (*connect.Response[v1.DeleteAutomationResponse], error) {
@@ -46,6 +83,95 @@ func (s *Server) DeleteAutomation(ctx context.Context, req *connect.Request[v1.D
 	}
 	err = s.Agents.DeleteAutomation(ctx, account.ID, req.Msg.Id)
 	return response(&v1.DeleteAutomationResponse{}, s.rpcError(ctx, err))
+}
+
+func (s *Server) ListAutomationMessages(ctx context.Context, req *connect.Request[v1.ListAutomationMessagesRequest]) (*connect.Response[v1.ListAutomationMessagesResponse], error) {
+	account, err := s.account(ctx, req.Header())
+	if err != nil {
+		return nil, err
+	}
+	values, err := s.Agents.ListAutomationMessages(ctx, account.ID, req.Msg.AutomationId, req.Msg.Before)
+	if err != nil {
+		return nil, s.rpcError(ctx, err)
+	}
+	result := &v1.ListAutomationMessagesResponse{}
+	if len(values) > agent.AutomationMessagePageSize {
+		values = values[:agent.AutomationMessagePageSize]
+		result.NextBefore = values[len(values)-1].Cursor
+	}
+	for _, value := range values {
+		result.Messages = append(result.Messages, &v1.AutomationMessage{
+			Id: value.ID, From: value.From, Subject: value.Subject, Body: value.Body, RawJson: value.RawJSON,
+			ReceivedAt: value.ReceivedAt, Delivered: value.Delivered, BodyStatus: value.BodyStatus,
+			Topic: value.Topic, ReadAt: value.ReadAt, ReadByClara: value.ReadByClara,
+		})
+	}
+	return connect.NewResponse(result), nil
+}
+
+func (s *Server) AddAutomationMessage(ctx context.Context, req *connect.Request[v1.AddAutomationMessageRequest]) (*connect.Response[v1.AddAutomationMessageResponse], error) {
+	account, err := s.account(ctx, req.Header())
+	if err != nil {
+		return nil, err
+	}
+	input := req.Msg
+	id, err := s.Agents.AddAutomationMessage(ctx, account.ID, input.AutomationId, input.RequestId, input.Subject, input.Topic, input.Body)
+	return response(&v1.AddAutomationMessageResponse{MessageId: id}, s.rpcError(ctx, err))
+}
+
+func (s *Server) MarkAutomationMessageRead(ctx context.Context, req *connect.Request[v1.MarkAutomationMessageReadRequest]) (*connect.Response[v1.MarkAutomationMessageReadResponse], error) {
+	account, err := s.account(ctx, req.Header())
+	if err != nil {
+		return nil, err
+	}
+	err = s.Agents.CheckAutomationMessageAccess(ctx, account.ID, req.Msg.AutomationId, req.Msg.MessageId)
+	return response(&v1.MarkAutomationMessageReadResponse{}, s.rpcError(ctx, err))
+}
+
+func (s *Server) DeleteAutomationMessage(ctx context.Context, req *connect.Request[v1.DeleteAutomationMessageRequest]) (*connect.Response[v1.DeleteAutomationMessageResponse], error) {
+	account, err := s.account(ctx, req.Header())
+	if err != nil {
+		return nil, err
+	}
+	cancelled, err := s.Agents.DeleteAutomationMessage(ctx, account.ID, req.Msg.AutomationId, req.Msg.MessageId)
+	return response(&v1.DeleteAutomationMessageResponse{DeliveryCancelled: cancelled}, s.rpcError(ctx, err))
+}
+
+func (s *Server) RunAutomationNow(ctx context.Context, req *connect.Request[v1.RunAutomationNowRequest]) (*connect.Response[v1.RunAutomationNowResponse], error) {
+	account, err := s.account(ctx, req.Header())
+	if err != nil {
+		return nil, err
+	}
+	id, err := s.Agents.RunAutomationNow(ctx, account.ID, req.Msg.AutomationId, req.Msg.RequestId)
+	return response(&v1.RunAutomationNowResponse{Id: id}, s.rpcError(ctx, err))
+}
+
+func (s *Server) GetAutomationInboxToken(ctx context.Context, req *connect.Request[v1.GetAutomationInboxTokenRequest]) (*connect.Response[v1.GetAutomationInboxTokenResponse], error) {
+	account, err := s.account(ctx, req.Header())
+	if err != nil {
+		return nil, err
+	}
+	token, err := s.Agents.GetAutomationInboxToken(ctx, account.ID, req.Msg.AutomationId)
+	if err != nil {
+		return nil, s.rpcError(ctx, err)
+	}
+	result := connect.NewResponse(&v1.GetAutomationInboxTokenResponse{Token: token})
+	result.Header().Set("Cache-Control", "no-store")
+	return result, nil
+}
+
+func (s *Server) RotateAutomationInboxToken(ctx context.Context, req *connect.Request[v1.RotateAutomationInboxTokenRequest]) (*connect.Response[v1.RotateAutomationInboxTokenResponse], error) {
+	account, err := s.account(ctx, req.Header())
+	if err != nil {
+		return nil, err
+	}
+	token, err := s.Agents.RotateAutomationInboxToken(ctx, account.ID, req.Msg.AutomationId)
+	if err != nil {
+		return nil, s.rpcError(ctx, err)
+	}
+	result := connect.NewResponse(&v1.RotateAutomationInboxTokenResponse{Token: token})
+	result.Header().Set("Cache-Control", "no-store")
+	return result, nil
 }
 
 func asChannel(value channel.Binding) *v1.Channel {

@@ -1,0 +1,509 @@
+package agent
+
+import (
+	"bytes"
+	"database/sql"
+	"encoding/base64"
+	"errors"
+	"fmt"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"clara-cloud/internal/db"
+	"clara-cloud/internal/secret"
+)
+
+func testAutomationService(t *testing.T) *Service {
+	t.Helper()
+	s := testService(t)
+	var err error
+	s.AutomationSecrets, err = secret.New(base64.StdEncoding.EncodeToString(make([]byte, 32)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+func TestAutomationInboxPaginationAndClaraDispatch(t *testing.T) {
+	s := testAutomationService(t)
+	ctx := t.Context()
+	rule, token, err := s.PutAutomationWithCredentials(ctx, "one", Automation{
+		Kind: AutomationInbox, Title: "收件箱", Prompt: "汇总事件", Enabled: true,
+	}, "")
+	if err != nil || token == "" {
+		t.Fatalf("create inbox: %v, token set=%v", err, token != "")
+	}
+	const payloadFormat = `{"from":"API","subject":"通知 %d","body":"正文","marker":"{{.Task}}","number":1e900}` + "\n "
+	var firstID string
+	for number := range AutomationMessagePageSize + 2 {
+		body := fmt.Sprintf(payloadFormat, number)
+		messageID, err := s.ReceiveAutomationInbox(ctx, rule.ID, token, fmt.Sprint(number), body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if number == 0 {
+			firstID = messageID
+		}
+	}
+	rule.Enabled = false
+	if _, err := s.PutAutomation(ctx, "one", rule); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.ReceiveAutomationInbox(ctx, rule.ID, token, "new", `null`); !errors.Is(err, ErrAutomationPaused) {
+		t.Fatalf("paused inbox accepted new message: %v", err)
+	}
+	if retry, err := s.ReceiveAutomationInbox(ctx, rule.ID, token, "0", fmt.Sprintf(payloadFormat, 0)); err != nil || retry != firstID {
+		t.Fatalf("paused inbox retry returned %q and %v", retry, err)
+	}
+	if _, err := s.ListAutomationMessages(ctx, "two", rule.ID, 0); !errors.Is(err, sql.ErrNoRows) {
+		t.Fatalf("cross-account history: %v", err)
+	}
+	page, err := s.ListAutomationMessages(ctx, "one", rule.ID, 0)
+	if err != nil || len(page) != AutomationMessagePageSize+1 || page[0].Delivered || page[0].From != "API" || page[0].Subject != "通知 21" {
+		t.Fatalf("first page of length %d: %v", len(page), err)
+	}
+	if err := s.tickAutomations(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.tickAutomations(ctx); err != nil {
+		t.Fatal(err)
+	}
+	older, err := s.ListAutomationMessages(ctx, "one", rule.ID, page[AutomationMessagePageSize-1].Cursor)
+	if err != nil || len(older) != 2 || older[1].ID != firstID || !older[1].Delivered || older[1].ReadByClara || older[1].Body != "正文" {
+		t.Fatalf("older page: %+v, %v", older, err)
+	}
+	var eventBody string
+	if err := s.DB.QueryRowContext(ctx, `SELECT e.body FROM resident_events e JOIN resident_agents a ON a.id=e.agent_id
+WHERE a.account_id='one' AND e.kind='automation' AND e.id=a.id||':automation:'||?`, firstID).Scan(&eventBody); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(eventBody, rule.Prompt+"\n\nThe following JSON comes from the HTTP inbox.") ||
+		!strings.HasSuffix(eventBody, "\n"+fmt.Sprintf(payloadFormat, 0)) {
+		t.Fatalf("unexpected Clara input: %q", eventBody)
+	}
+	countTest(t, s, AutomationMessagePageSize+2, "SELECT count(*) FROM resident_events WHERE kind='automation'")
+
+	clara, err := s.Clara.Ensure(ctx, "one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	j := nextJob(t, s, clara.ID)
+	state, err := s.begin(ctx, j)
+	if err != nil || state == nil {
+		t.Fatalf("begin Clara run: %v", err)
+	}
+	if _, err := s.receive(ctx, j, state); err != nil {
+		t.Fatal(err)
+	}
+	older, err = s.ListAutomationMessages(ctx, "one", rule.ID, page[AutomationMessagePageSize-1].Cursor)
+	if err != nil || len(older) != 2 || older[1].ID != firstID || !older[1].ReadByClara || older[1].ReadAt != 0 {
+		t.Fatalf("Clara receipt after reading the input: %+v, %v", older, err)
+	}
+
+	ordinary := ordinaryTest(t, s)
+	if _, err := s.Send(ctx, "one", ordinary.ID, "run automation", "", "no-ordinary", "automation"); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("ordinary agent accepted automation: %v", err)
+	}
+}
+
+func TestAutomationIMAPPollPreservesCursorOnPasswordChange(t *testing.T) {
+	s := testAutomationService(t)
+	ctx := t.Context()
+	rule, _, err := s.PutAutomationWithCredentials(ctx, "one", Automation{
+		Kind: AutomationIMAP, Title: "邮件", Prompt: "归档邮件", Enabled: true,
+		IMAPHost: "mail.example.org", IMAPUsername: "me@example.org",
+	}, "original password")
+	if err != nil || !rule.IMAPHasPassword || rule.IMAPPort != 993 || rule.IMAPMailbox != "INBOX" {
+		t.Fatalf("create IMAP: %+v %v", rule, err)
+	}
+	polls, err := s.DueAutomationIMAPPolls(ctx, now())
+	if err != nil || len(polls) != 1 {
+		t.Fatalf("initial poll: %v, count %d", err, len(polls))
+	}
+	if err := s.CommitAutomationIMAPPoll(ctx, polls[0], 1, 7, 0, nil, ""); err != nil {
+		t.Fatal(err)
+	}
+	polls, err = s.DueAutomationIMAPPolls(ctx, now())
+	if err != nil || len(polls) != 1 || polls[0].IMAPLastUID != 7 {
+		t.Fatalf("poll with baseline: %v, count %d", err, len(polls))
+	}
+	old := polls[0]
+	if _, _, err := s.PutAutomationWithCredentials(ctx, "one", rule, "rotated password"); err != nil {
+		t.Fatal(err)
+	}
+	mail := AutomationIMAPMessage{UID: 8, From: "me@example.org", Subject: "更新", Body: "邮件正文", BodyStatus: "truncated"}
+	if err := s.CommitAutomationIMAPPoll(ctx, old, 1, 8, 0, []AutomationIMAPMessage{mail}, ""); err != nil {
+		t.Fatal(err)
+	}
+	countTest(t, s, 0, "SELECT count(*) FROM automation_messages")
+	polls, err = s.DueAutomationIMAPPolls(ctx, now())
+	if err != nil || len(polls) != 1 || polls[0].IMAPLastUID != 7 || polls[0].TriggerRevision == old.TriggerRevision {
+		t.Fatalf("poll after password change: %v, count %d", err, len(polls))
+	}
+	if err := s.CommitAutomationIMAPPoll(ctx, polls[0], 1, 8, 0, []AutomationIMAPMessage{mail}, ""); err != nil {
+		t.Fatal(err)
+	}
+	stored, err := s.ListAutomationMessages(ctx, "one", rule.ID, 0)
+	if err != nil || len(stored) != 1 || stored[0].BodyStatus != "truncated" || stored[0].Body != mail.Body {
+		t.Fatalf("stored message: %+v, %v", stored, err)
+	}
+	if canceled, err := s.DeleteAutomationMessage(ctx, "one", rule.ID, stored[0].ID); err != nil || !canceled {
+		t.Fatalf("delete pending IMAP message: %v %v", canceled, err)
+	}
+	if _, err := s.DB.ExecContext(ctx, "UPDATE automations SET imap_last_uid=7 WHERE id=?", rule.ID); err != nil {
+		t.Fatal(err)
+	}
+	polls, err = s.DueAutomationIMAPPolls(ctx, now())
+	if err != nil || len(polls) != 1 {
+		t.Fatalf("poll with repeated UID: %v, count %d", err, len(polls))
+	}
+	next := mail
+	next.UID = 9
+	if err := s.CommitAutomationIMAPPoll(ctx, polls[0], 1, 9, 0, []AutomationIMAPMessage{mail, next}, ""); err != nil {
+		t.Fatal(err)
+	}
+	if rows, err := s.ListAutomationMessages(ctx, "one", rule.ID, 0); err != nil || len(rows) != 1 || rows[0].ID == stored[0].ID {
+		t.Fatalf("repeated IMAP UID restored deleted message: %+v %v", rows, err)
+	}
+	rule.IMAPHost = "other.example.org"
+	if _, err := s.PutAutomation(ctx, "one", rule); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("credential reused for different server: %v", err)
+	}
+	if _, _, err := s.PutAutomationWithCredentials(ctx, "one", rule, "other password"); err != nil {
+		t.Fatal(err)
+	}
+	polls, err = s.DueAutomationIMAPPolls(ctx, now())
+	if err != nil || len(polls) != 1 || polls[0].IMAPLastUID != 0 || polls[0].IMAPUIDValidity != 0 {
+		t.Fatalf("poll after endpoint change: %v, count %d", err, len(polls))
+	}
+	if _, err := s.DB.For(db.Accounts).ExecContext(ctx, "UPDATE accounts SET disabled=1 WHERE id='one'"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.CommitAutomationIMAPPoll(ctx, polls[0], 1, 8, 0, []AutomationIMAPMessage{mail}, ""); err != nil {
+		t.Fatal(err)
+	}
+	if disabled, err := s.DueAutomationIMAPPolls(ctx, now()); err != nil || len(disabled) != 0 {
+		t.Fatalf("disabled account polling: %v, count %d", err, len(disabled))
+	}
+	if err := s.deliverAutomationRuns(ctx); err != nil {
+		t.Fatal(err)
+	}
+	countTest(t, s, 2, "SELECT count(*) FROM automation_messages")
+	countTest(t, s, 0, "SELECT count(*) FROM resident_events WHERE kind='automation'")
+	countTest(t, s, 1, "SELECT count(*) FROM automation_runs WHERE next_attempt_at>?", time.Now().UnixMilli())
+}
+
+func TestAutomationInboxReadAndDeletePreserveReceipt(t *testing.T) {
+	s := testAutomationService(t)
+	ctx := t.Context()
+	rule, token, err := s.PutAutomationWithCredentials(ctx, "one", Automation{
+		Kind: AutomationInbox, Title: "收件箱", Prompt: "汇总事件", Enabled: true,
+	}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const raw = `{"topic":"构建","from":"CI","subject":"回归","body":"重跑验证"}`
+	beforeDelivery, err := s.ReceiveAutomationInbox(ctx, rule.ID, token, "before-delivery", raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const legacyReadAt = 321
+	if _, err := s.DB.ExecContext(ctx, "UPDATE automation_messages SET payload_digest=X'',read_at=? WHERE id=?", legacyReadAt, beforeDelivery); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.CheckAutomationMessageAccess(ctx, "two", rule.ID, beforeDelivery); !errors.Is(err, sql.ErrNoRows) {
+		t.Fatalf("cross-account access: %v", err)
+	}
+	if err := s.CheckAutomationMessageAccess(ctx, "one", "different-rule", beforeDelivery); !errors.Is(err, sql.ErrNoRows) {
+		t.Fatalf("cross-rule access: %v", err)
+	}
+	if err := s.CheckAutomationMessageAccess(ctx, "one", rule.ID, beforeDelivery); err != nil {
+		t.Fatal(err)
+	}
+	messages, err := s.ListAutomationMessages(ctx, "one", rule.ID, 0)
+	if err != nil || len(messages) != 1 || messages[0].ReadAt != legacyReadAt || messages[0].ReadByClara || messages[0].Delivered ||
+		messages[0].Topic != "构建" || messages[0].From != "CI" {
+		t.Fatalf("message previously read by a viewer: %+v, %v", messages, err)
+	}
+	selected, err := s.DB.Q.UndeliveredAgentAutomationRuns(ctx, now())
+	if err != nil || len(selected) != 1 || selected[0].ID != beforeDelivery {
+		t.Fatalf("expected dispatcher candidate: %+v, %v", selected, err)
+	}
+	if _, err := s.DeleteAutomationMessage(ctx, "two", rule.ID, beforeDelivery); !errors.Is(err, sql.ErrNoRows) {
+		t.Fatalf("cross-account deletion: %v", err)
+	}
+	for range 2 {
+		if canceled, err := s.DeleteAutomationMessage(ctx, "one", rule.ID, beforeDelivery); err != nil || !canceled {
+			t.Fatalf("delete pending message: %v %v", canceled, err)
+		}
+	}
+	if err := s.deliverAutomationRun(ctx, selected[0].AccountID, selected[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	if rows, err := s.DB.Q.UndeliveredAgentAutomationRuns(ctx, now()); err != nil || len(rows) != 0 {
+		t.Fatalf("canceled candidates: %+v, %v", rows, err)
+	}
+	countTest(t, s, 0, "SELECT count(*) FROM resident_events WHERE kind='automation'")
+	if err := s.CheckAutomationMessageAccess(ctx, "one", rule.ID, beforeDelivery); !errors.Is(err, sql.ErrNoRows) {
+		t.Fatalf("access deleted message: %v", err)
+	}
+
+	afterDelivery, err := s.ReceiveAutomationInbox(ctx, rule.ID, token, "after-delivery", raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.deliverAutomationRuns(ctx); err != nil {
+		t.Fatal(err)
+	}
+	messages, err = s.ListAutomationMessages(ctx, "one", rule.ID, 0)
+	if err != nil || len(messages) != 1 || messages[0].ReadByClara || messages[0].ID != afterDelivery || !messages[0].Delivered {
+		t.Fatalf("delivery incorrectly changed read state: %+v, %v", messages, err)
+	}
+	for range 2 {
+		if canceled, err := s.DeleteAutomationMessage(ctx, "one", rule.ID, afterDelivery); err != nil || canceled {
+			t.Fatalf("delete delivered message: %v %v", canceled, err)
+		}
+	}
+	countTest(t, s, 1, `SELECT count(*) FROM resident_events WHERE kind='automation' AND id LIKE '%'||? AND instr(body,'重跑验证')>0`, afterDelivery)
+	countTest(t, s, 2, `SELECT count(*) FROM automation_messages m JOIN automation_runs r ON r.id=m.id
+WHERE m.deleted_at>0 AND m.sender='' AND m.subject='' AND m.topic='' AND m.body='' AND m.body_status='' AND m.raw_json=''
+AND length(m.payload_digest)=32 AND r.prompt=''`)
+	if rows, err := s.ListAutomationMessages(ctx, "one", rule.ID, 0); err != nil || len(rows) != 0 {
+		t.Fatalf("deleted messages still listed: %+v %v", rows, err)
+	}
+	rule.Enabled = false
+	if _, err := s.PutAutomation(ctx, "one", rule); err != nil {
+		t.Fatal(err)
+	}
+	for key, originalID := range map[string]string{"before-delivery": beforeDelivery, "after-delivery": afterDelivery} {
+		if replay, err := s.ReceiveAutomationInbox(ctx, rule.ID, token, key, raw); err != nil || replay != originalID {
+			t.Fatalf("replay after deletion: %q %v", replay, err)
+		}
+		if _, err := s.ReceiveAutomationInbox(ctx, rule.ID, token, key, raw+" "); !errors.Is(err, ErrAutomationInboxConflict) {
+			t.Fatalf("replay changed raw data: %v", err)
+		}
+	}
+}
+
+func TestAutomationInboxDeleteCompetesWithDispatch(t *testing.T) {
+	s := testAutomationService(t)
+	ctx := t.Context()
+	rule, token, err := s.PutAutomationWithCredentials(ctx, "one", Automation{
+		Kind: AutomationInbox, Title: "竞争测试", Prompt: "汇总事件", Enabled: true,
+	}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	clara, err := s.Clara.Ensure(ctx, "one")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	const entries = 8
+	const raw = `{"topic":"构建","from":"CI","subject":"回归","body":"重跑验证"}`
+	for index := range entries {
+		key := fmt.Sprintf("race-%d", index)
+		messageID, err := s.ReceiveAutomationInbox(ctx, rule.ID, token, key, raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ready := make(chan struct{}, 2)
+		start := make(chan struct{})
+		var competitors sync.WaitGroup
+		var canceled bool
+		var deleteErr, dispatchErr error
+		competitors.Go(func() {
+			ready <- struct{}{}
+			<-start
+			canceled, deleteErr = s.DeleteAutomationMessage(ctx, "one", rule.ID, messageID)
+		})
+		competitors.Go(func() {
+			ready <- struct{}{}
+			<-start
+			dispatchErr = s.deliverAutomationRun(ctx, "one", messageID)
+		})
+		<-ready
+		<-ready
+		close(start)
+		competitors.Wait()
+		if deleteErr != nil || dispatchErr != nil {
+			t.Fatalf("entry %d: deletion error %v, dispatch error %v", index, deleteErr, dispatchErr)
+		}
+		var hasEvent bool
+		eventID := clara.ID + ":automation:" + messageID
+		if err := s.DB.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM resident_events WHERE id=?)", eventID).Scan(&hasEvent); err != nil {
+			t.Fatal(err)
+		}
+		if canceled == hasEvent {
+			t.Fatalf("entry %d: deletion canceled=%v, Clara event exists=%v", index, canceled, hasEvent)
+		}
+		if replay, err := s.ReceiveAutomationInbox(ctx, rule.ID, token, key, raw); err != nil || replay != messageID {
+			t.Fatalf("entry %d replay: %q %v", index, replay, err)
+		}
+	}
+	if messages, err := s.ListAutomationMessages(ctx, "one", rule.ID, 0); err != nil || len(messages) != 0 {
+		t.Fatalf("deleted entries in inbox: %+v %v", messages, err)
+	}
+	if pending, err := s.DB.Q.UndeliveredAgentAutomationRuns(ctx, now()); err != nil || len(pending) != 0 {
+		t.Fatalf("deleted entries still dispatchable: %+v %v", pending, err)
+	}
+	countTest(t, s, entries, `SELECT count(*) FROM automation_messages m JOIN automation_runs r ON r.id=m.id
+WHERE m.automation_id=? AND m.deleted_at>0 AND length(m.payload_digest)=32
+AND m.sender='' AND m.subject='' AND m.topic='' AND m.body='' AND m.raw_json='' AND r.prompt=''`, rule.ID)
+}
+
+func TestAutomationInboxCredentialReadResetAndLegacyAuthentication(t *testing.T) {
+	s := testAutomationService(t)
+	ctx := t.Context()
+	draft := Automation{Kind: AutomationInbox, Title: "收件箱", Prompt: "处理事件", Enabled: true}
+	rule, token, err := s.PutAutomationWithCredentials(ctx, "one", draft, "")
+	if err != nil || token == "" {
+		t.Fatalf("create inbox: token returned=%v, error=%v", token != "", err)
+	}
+	var digest, cipher []byte
+	if err := s.DB.QueryRowContext(ctx, "SELECT inbox_token_hash,inbox_token_ciphertext FROM automations WHERE id=?", rule.ID).Scan(&digest, &cipher); err != nil {
+		t.Fatal(err)
+	}
+	if len(digest) != 32 || len(cipher) == 0 || bytes.Contains(cipher, []byte(token)) {
+		t.Fatal("expected a digest and an encrypted token without the original value")
+	}
+	if current, err := s.GetAutomationInboxToken(ctx, "one", rule.ID); err != nil || current != token {
+		t.Fatalf("read inbox token: same=%v, error=%v", current == token, err)
+	}
+	if _, err := s.GetAutomationInboxToken(ctx, "two", rule.ID); !errors.Is(err, sql.ErrNoRows) {
+		t.Fatalf("cross-account token read: %v", err)
+	}
+	if _, err := s.RotateAutomationInboxToken(ctx, "two", rule.ID); !errors.Is(err, sql.ErrNoRows) {
+		t.Fatalf("cross-account token reset: %v", err)
+	}
+	cron, err := s.PutAutomation(ctx, "one", Automation{
+		Title: "Cron", Prompt: "处理事件", Expression: "0 9 * * *", Enabled: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.GetAutomationInboxToken(ctx, "one", cron.ID); !errors.Is(err, sql.ErrNoRows) {
+		t.Fatalf("token read on Cron: %v", err)
+	}
+	if _, err := s.RotateAutomationInboxToken(ctx, "one", cron.ID); !errors.Is(err, sql.ErrNoRows) {
+		t.Fatalf("token reset on Cron: %v", err)
+	}
+	box := s.AutomationSecrets
+	s.AutomationSecrets = nil
+	if _, err := s.GetAutomationInboxToken(ctx, "one", rule.ID); !errors.Is(err, ErrAutomationInboxTokenUnreadable) {
+		t.Fatalf("read without the encryption key: %v", err)
+	}
+	if _, err := s.RotateAutomationInboxToken(ctx, "one", rule.ID); !errors.Is(err, secret.ErrUnavailable) {
+		t.Fatalf("reset without the encryption key: %v", err)
+	}
+	if _, _, err := s.PutAutomationWithCredentials(ctx, "one", draft, ""); !errors.Is(err, secret.ErrUnavailable) {
+		t.Fatalf("create without the encryption key: %v", err)
+	}
+	countTest(t, s, 1, "SELECT count(*) FROM automations WHERE kind='inbox'")
+	if _, err := s.ReceiveAutomationInbox(ctx, rule.ID, token, "encryption-disabled", "{}"); err != nil {
+		t.Fatalf("receive after failed reset: %v", err)
+	}
+	if _, err := s.DB.ExecContext(ctx, "UPDATE automations SET inbox_token_ciphertext=X'' WHERE id=?", rule.ID); err != nil {
+		t.Fatal(err)
+	}
+	if current, err := s.GetAutomationInboxToken(ctx, "one", rule.ID); err != nil || current != "" {
+		t.Fatalf("read legacy digest-only token: present=%v, error=%v", current != "", err)
+	}
+	if _, err := s.ReceiveAutomationInbox(ctx, rule.ID, token, "legacy", "{}"); err != nil {
+		t.Fatalf("receive with legacy digest-only token: %v", err)
+	}
+	s.AutomationSecrets = box
+	reset, err := s.RotateAutomationInboxToken(ctx, "one", rule.ID)
+	if err != nil || reset == "" || reset == token {
+		t.Fatalf("reset legacy token: new=%v, error=%v", reset != "" && reset != token, err)
+	}
+	if _, err := s.ReceiveAutomationInbox(ctx, rule.ID, token, "invalidated", "{}"); !errors.Is(err, ErrAutomationInboxUnauthorized) {
+		t.Fatalf("old token accepted after reset: %v", err)
+	}
+	if _, err := s.ReceiveAutomationInbox(ctx, rule.ID, reset, "reset", "{}"); err != nil {
+		t.Fatalf("new token rejected after reset: %v", err)
+	}
+	if current, err := s.GetAutomationInboxToken(ctx, "one", rule.ID); err != nil || current != reset {
+		t.Fatalf("read reset token: same=%v, error=%v", current == reset, err)
+	}
+}
+
+func TestAutomationManualAddAndCronRunNow(t *testing.T) {
+	s := testAutomationService(t)
+	ctx := t.Context()
+	for _, kind := range []string{AutomationCron, AutomationInbox, AutomationIMAP} {
+		t.Run(kind, func(t *testing.T) {
+			draft := Automation{Kind: kind, Title: kind, Prompt: "按保存的任务运行", Enabled: true}
+			var password string
+			switch kind {
+			case AutomationCron:
+				draft.Expression = "0 9 * * *"
+			case AutomationIMAP:
+				draft.IMAPHost, draft.IMAPUsername, password = "mail.example.org", "mail@example.org", "password"
+			}
+			rule, _, err := s.PutAutomationWithCredentials(ctx, "one", draft, password)
+			if err != nil {
+				t.Fatal(err)
+			}
+			messageID, err := s.AddAutomationMessage(ctx, "one", rule.ID, "same-key", "主题", "topic", "新增收件")
+			if kind == AutomationCron {
+				if !errors.Is(err, ErrInvalid) {
+					t.Fatalf("manual message on Cron: %v", err)
+				}
+			} else {
+				if err != nil || messageID == "" {
+					t.Fatalf("manual message: %v", err)
+				}
+				if repeated, err := s.AddAutomationMessage(ctx, "one", rule.ID, "same-key", "主题", "topic", "新增收件"); err != nil || repeated != messageID {
+					t.Fatalf("manual repeat: %s %v", repeated, err)
+				}
+				if _, err := s.AddAutomationMessage(ctx, "one", rule.ID, "same-key", "主题", "changed", "新增收件"); !errors.Is(err, ErrAutomationInboxConflict) {
+					t.Fatalf("modified repeat: %v", err)
+				}
+				rows, err := s.ListAutomationMessages(ctx, "one", rule.ID, 0)
+				if err != nil || len(rows) != 1 || rows[0].Topic != "topic" || rows[0].ReadAt != 0 || rows[0].Delivered {
+					t.Fatalf("manual message state: %+v %v", rows, err)
+				}
+			}
+			rule.Enabled = false
+			if rule, err = s.PutAutomation(ctx, "one", rule); err != nil {
+				t.Fatal(err)
+			}
+			if kind != AutomationCron {
+				if _, err := s.AddAutomationMessage(ctx, "one", rule.ID, "new-key", "", "", "新增收件"); !errors.Is(err, ErrAutomationPaused) {
+					t.Fatalf("manual add on paused inbox: %v", err)
+				}
+			}
+			if _, err := s.RunAutomationNow(ctx, "two", rule.ID, "same-key"); !errors.Is(err, sql.ErrNoRows) {
+				t.Fatalf("cross-account run: %v", err)
+			}
+			runID, err := s.RunAutomationNow(ctx, "one", rule.ID, "same-key")
+			if kind != AutomationCron {
+				if !errors.Is(err, ErrAutomationRunRequiresCron) || runID != "" {
+					t.Fatalf("manual run on %s: %q %v", kind, runID, err)
+				}
+				countTest(t, s, 1, "SELECT count(*) FROM automation_runs WHERE automation_id=?", rule.ID)
+				legacy := "legacy_manual_run_" + kind
+				if _, err := s.DB.ExecContext(ctx, "INSERT INTO automation_runs(id,automation_id,account_id,prompt,scheduled_at) VALUES(?,?,'one',?,?)", legacy, rule.ID, rule.Prompt, now()); err != nil {
+					t.Fatal(err)
+				}
+				if err := s.deliverAutomationRun(ctx, "one", legacy); err != nil {
+					t.Fatal(err)
+				}
+				countTest(t, s, 1, "SELECT count(*) FROM resident_events WHERE kind='automation' AND id LIKE '%'||? AND body=?", legacy, rule.Prompt)
+				return
+			}
+			if err != nil || runID == "" {
+				t.Fatalf("paused manual run: %q %v", runID, err)
+			}
+			if retry, err := s.RunAutomationNow(ctx, "one", rule.ID, "same-key"); err != nil || retry != runID {
+				t.Fatalf("manual run retry: %q %v", retry, err)
+			}
+			countTest(t, s, 1, "SELECT count(*) FROM automation_runs WHERE automation_id=? AND prompt=? AND id=?", rule.ID, rule.Prompt, runID)
+			countTest(t, s, 0, "SELECT count(*) FROM automation_messages WHERE id=?", runID)
+			countTest(t, s, 1, "SELECT count(*) FROM automations WHERE id=? AND enabled=0 AND next_at=? AND imap_last_uid=0 AND imap_uid_validity=0", rule.ID, rule.Next)
+		})
+	}
+}

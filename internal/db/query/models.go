@@ -58,22 +58,53 @@ type ApiKey struct {
 }
 
 type Automation struct {
-	ID         string
-	AccountID  string
-	Title      string
-	Expression string
-	Prompt     string
-	NextAt     int64
-	Enabled    int64
+	ID                   string
+	AccountID            string
+	Title                string
+	Expression           string
+	Prompt               string
+	NextAt               int64
+	Enabled              int64
+	Kind                 string
+	InboxTokenHash       []byte
+	TriggerRevision      int64
+	ImapHost             string
+	ImapPort             int64
+	ImapUsername         string
+	ImapMailbox          string
+	ImapPassword         []byte
+	ImapUidValidity      int64
+	ImapLastUid          int64
+	ImapNextCheckAt      int64
+	ImapLastCheckedAt    int64
+	ImapError            string
+	InboxTokenCiphertext []byte
+}
+
+type AutomationMessage struct {
+	Sequence      int64
+	ID            string
+	AutomationID  string
+	SourceKey     string
+	Sender        string
+	Subject       string
+	Body          string
+	BodyStatus    string
+	RawJson       string
+	Topic         string
+	ReadAt        int64
+	DeletedAt     int64
+	PayloadDigest []byte
 }
 
 type AutomationRun struct {
-	ID           string
-	AutomationID string
-	AccountID    string
-	Prompt       string
-	ScheduledAt  int64
-	Delivered    int64
+	ID            string
+	AutomationID  string
+	AccountID     string
+	Prompt        string
+	ScheduledAt   int64
+	Delivered     int64
+	NextAttemptAt int64
 }
 
 type Blob struct {

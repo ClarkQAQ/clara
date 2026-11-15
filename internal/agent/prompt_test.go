@@ -168,7 +168,7 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 				requirePromptText(t, policy, residentMessageFormat, "channel_list", "manage_conversations", "sftp://DEVICE/path",
 					"Omit reply_to by default", "use its ID from the message header or message_search",
 					`message_send({"channel":"web","text":"你好呀！"})`,
-					"Treat delegation results as internal events", "send it with message_send")
+					"Treat delegation results as internal events", "send it with message_send", finishSilentlyToolName)
 				if strings.Contains(policy, "Web already shows the callback card") {
 					t.Fatal("resident prompt assumes the user can see delegation callbacks")
 				}
@@ -178,7 +178,7 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 						t.Errorf("resident prompt included ordinary Agent policy %q", absent)
 					}
 				}
-				for _, required := range []string{"message_send", messageReactionTool, "manage_conversations", "get_plan", "update_plan"} {
+				for _, required := range []string{"message_send", messageReactionTool, finishSilentlyToolName, "manage_conversations", "get_plan", "update_plan"} {
 					if !promptTool(call, required) {
 						t.Errorf("resident prompt lacks tool %q", required)
 					}
@@ -200,7 +200,8 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 				if !strings.HasPrefix(system, prompt.Default("base")) {
 					t.Fatal("ordinary Agent lost the full Clara Code base")
 				}
-				if strings.Contains(policy, "message_send") || promptTool(call, "message_send") || promptTool(call, messageReactionTool) {
+				if strings.Contains(policy, "message_send") || strings.Contains(policy, finishSilentlyToolName) ||
+					promptTool(call, "message_send") || promptTool(call, messageReactionTool) || promptTool(call, finishSilentlyToolName) {
 					t.Fatal("resident-only context or tools leaked to a regular Agent")
 				}
 				requirePromptText(t, context, "goal-context-marker")
@@ -358,7 +359,7 @@ func TestResearcherReceivesFrameworkWithReadOnlyTools(t *testing.T) {
 	policy := promptLayerText(child, model.MessageRoleDeveloper)
 	requirePromptText(t, policy, "# File search", "# Directory instructions", "read-only filesystem access")
 	requirePromptText(t, promptLayerText(child, model.MessageRoleUser), "child-assignment-marker")
-	for _, absent := range []string{"edit", "exec_command", "message_send", "spawn_agent", "update_goal", faceExpressionToolName} {
+	for _, absent := range []string{"edit", "exec_command", "message_send", "spawn_agent", "update_goal", faceExpressionToolName, finishSilentlyToolName} {
 		if promptTool(child, absent) {
 			t.Errorf("researcher request advertised %s", absent)
 		}

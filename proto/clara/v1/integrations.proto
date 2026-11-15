@@ -11,6 +11,41 @@ message Automation {
   string prompt = 4;
   int64 next_at = 5;
   bool enabled = 6;
+  oneof trigger {
+    AutomationCronTrigger cron = 7;
+    AutomationInboxTrigger inbox = 8;
+    AutomationImapTrigger imap = 9;
+  }
+}
+
+message AutomationCronTrigger { string expression = 1; }
+
+message AutomationInboxTrigger {}
+
+message AutomationImapTrigger {
+  string host = 1;
+  uint32 port = 2;
+  string username = 3;
+  string mailbox = 4;
+  bool has_password = 5;
+  int64 last_checked_at = 6;
+  string error = 7;
+}
+
+message AutomationMessage {
+  string id = 1;
+  string from = 2;
+  string subject = 3;
+  string body = 4;
+  string raw_json = 5;
+  int64 received_at = 6;
+  bool delivered = 7;
+  string body_status = 8;
+  string topic = 9;
+  // Historical timestamp from the account owner's view.
+  int64 read_at = 10 [deprecated = true];
+  // Clara received this message into an execution checkpoint.
+  bool read_by_clara = 11;
 }
 
 message Channel {
@@ -24,13 +59,71 @@ message ListAutomationsRequest {}
 
 message ListAutomationsResponse { repeated Automation automations = 1; }
 
-message PutAutomationRequest { Automation automation = 1; }
+message PutAutomationRequest {
+  Automation automation = 1;
+  string imap_password = 2;
+}
 
-message PutAutomationResponse { Automation automation = 1; }
+message PutAutomationResponse {
+  Automation automation = 1;
+  string inbox_token = 2;
+}
 
 message DeleteAutomationRequest { string id = 1; }
 
 message DeleteAutomationResponse {}
+
+message ListAutomationMessagesRequest {
+  string automation_id = 1;
+  int64 before = 2;
+}
+
+message ListAutomationMessagesResponse {
+  repeated AutomationMessage messages = 1;
+  int64 next_before = 2;
+}
+
+message AddAutomationMessageRequest {
+  string automation_id = 1;
+  string request_id = 2;
+  string subject = 3;
+  string topic = 4;
+  string body = 5;
+}
+
+message AddAutomationMessageResponse { string message_id = 1; }
+
+message MarkAutomationMessageReadRequest {
+  string automation_id = 1;
+  string message_id = 2;
+}
+
+message MarkAutomationMessageReadResponse {}
+
+message DeleteAutomationMessageRequest {
+  string automation_id = 1;
+  string message_id = 2;
+}
+
+message DeleteAutomationMessageResponse { bool delivery_cancelled = 1; }
+
+message RunAutomationNowRequest {
+  string automation_id = 1;
+  string request_id = 2;
+}
+
+message RunAutomationNowResponse { string id = 1; }
+
+message GetAutomationInboxTokenRequest { string automation_id = 1; }
+
+message GetAutomationInboxTokenResponse {
+  // Empty for an existing inbox whose token can only be verified by its digest.
+  string token = 1;
+}
+
+message RotateAutomationInboxTokenRequest { string automation_id = 1; }
+
+message RotateAutomationInboxTokenResponse { string token = 1; }
 
 message ListChannelsRequest {}
 

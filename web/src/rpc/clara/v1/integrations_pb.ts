@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file clara/v1/integrations.proto.
  */
 export const file_clara_v1_integrations: GenFile = /*@__PURE__*/
-  fileDesc("ChtjbGFyYS92MS9pbnRlZ3JhdGlvbnMucHJvdG8SCGNsYXJhLnYxIm0KCkF1dG9tYXRpb24SCgoCaWQYASABKAkSDQoFdGl0bGUYAiABKAkSEgoKZXhwcmVzc2lvbhgDIAEoCRIOCgZwcm9tcHQYBCABKAkSDwoHbmV4dF9hdBgFIAEoAxIPCgdlbmFibGVkGAYgASgIIkYKB0NoYW5uZWwSCgoCaWQYASABKAkSEAoIcGxhdGZvcm0YAiABKAkSDAoEcGVlchgDIAEoCRIPCgdlbmFibGVkGAQgASgIIhgKFkxpc3RBdXRvbWF0aW9uc1JlcXVlc3QiRAoXTGlzdEF1dG9tYXRpb25zUmVzcG9uc2USKQoLYXV0b21hdGlvbnMYASADKAsyFC5jbGFyYS52MS5BdXRvbWF0aW9uIkAKFFB1dEF1dG9tYXRpb25SZXF1ZXN0EigKCmF1dG9tYXRpb24YASABKAsyFC5jbGFyYS52MS5BdXRvbWF0aW9uIkEKFVB1dEF1dG9tYXRpb25SZXNwb25zZRIoCgphdXRvbWF0aW9uGAEgASgLMhQuY2xhcmEudjEuQXV0b21hdGlvbiIlChdEZWxldGVBdXRvbWF0aW9uUmVxdWVzdBIKCgJpZBgBIAEoCSIaChhEZWxldGVBdXRvbWF0aW9uUmVzcG9uc2UiFQoTTGlzdENoYW5uZWxzUmVxdWVzdCI7ChRMaXN0Q2hhbm5lbHNSZXNwb25zZRIjCghjaGFubmVscxgBIAMoCzIRLmNsYXJhLnYxLkNoYW5uZWwiSwoRUHV0Q2hhbm5lbFJlcXVlc3QSIgoHY2hhbm5lbBgBIAEoCzIRLmNsYXJhLnYxLkNoYW5uZWwSEgoKY3JlZGVudGlhbBgCIAEoCSI4ChJQdXRDaGFubmVsUmVzcG9uc2USIgoHY2hhbm5lbBgBIAEoCzIRLmNsYXJhLnYxLkNoYW5uZWwiIgoURGVsZXRlQ2hhbm5lbFJlcXVlc3QSCgoCaWQYASABKAkiFwoVRGVsZXRlQ2hhbm5lbFJlc3BvbnNlIhQKElN0YXJ0V2VDaGF0UmVxdWVzdCIuChNTdGFydFdlQ2hhdFJlc3BvbnNlEgoKAmlkGAEgASgJEgsKA3VybBgCIAEoCSI2ChJDaGVja1dlQ2hhdFJlcXVlc3QSCgoCaWQYASABKAkSFAoMdmVyaWZpY2F0aW9uGAIgASgJIiUKE0NoZWNrV2VDaGF0UmVzcG9uc2USDgoGc3RhdHVzGAEgASgJQitaKWNsYXJhLWNsb3VkL2ludGVybmFsL3JwYy9jbGFyYS92MTtjbGFyYXYxYgZwcm90bzM");
+  fileDesc("ChtjbGFyYS92MS9pbnRlZ3JhdGlvbnMucHJvdG8SCGNsYXJhLnYxIo0CCgpBdXRvbWF0aW9uEgoKAmlkGAEgASgJEg0KBXRpdGxlGAIgASgJEhIKCmV4cHJlc3Npb24YAyABKAkSDgoGcHJvbXB0GAQgASgJEg8KB25leHRfYXQYBSABKAMSDwoHZW5hYmxlZBgGIAEoCBIvCgRjcm9uGAcgASgLMh8uY2xhcmEudjEuQXV0b21hdGlvbkNyb25UcmlnZ2VySAASMQoFaW5ib3gYCCABKAsyIC5jbGFyYS52MS5BdXRvbWF0aW9uSW5ib3hUcmlnZ2VySAASLwoEaW1hcBgJIAEoCzIfLmNsYXJhLnYxLkF1dG9tYXRpb25JbWFwVHJpZ2dlckgAQgkKB3RyaWdnZXIiKwoVQXV0b21hdGlvbkNyb25UcmlnZ2VyEhIKCmV4cHJlc3Npb24YASABKAkiGAoWQXV0b21hdGlvbkluYm94VHJpZ2dlciKUAQoVQXV0b21hdGlvbkltYXBUcmlnZ2VyEgwKBGhvc3QYASABKAkSDAoEcG9ydBgCIAEoDRIQCgh1c2VybmFtZRgDIAEoCRIPCgdtYWlsYm94GAQgASgJEhQKDGhhc19wYXNzd29yZBgFIAEoCBIXCg9sYXN0X2NoZWNrZWRfYXQYBiABKAMSDQoFZXJyb3IYByABKAki1gEKEUF1dG9tYXRpb25NZXNzYWdlEgoKAmlkGAEgASgJEgwKBGZyb20YAiABKAkSDwoHc3ViamVjdBgDIAEoCRIMCgRib2R5GAQgASgJEhAKCHJhd19qc29uGAUgASgJEhMKC3JlY2VpdmVkX2F0GAYgASgDEhEKCWRlbGl2ZXJlZBgHIAEoCBITCgtib2R5X3N0YXR1cxgIIAEoCRINCgV0b3BpYxgJIAEoCRITCgdyZWFkX2F0GAogASgDQgIYARIVCg1yZWFkX2J5X2NsYXJhGAsgASgIIkYKB0NoYW5uZWwSCgoCaWQYASABKAkSEAoIcGxhdGZvcm0YAiABKAkSDAoEcGVlchgDIAEoCRIPCgdlbmFibGVkGAQgASgIIhgKFkxpc3RBdXRvbWF0aW9uc1JlcXVlc3QiRAoXTGlzdEF1dG9tYXRpb25zUmVzcG9uc2USKQoLYXV0b21hdGlvbnMYASADKAsyFC5jbGFyYS52MS5BdXRvbWF0aW9uIlcKFFB1dEF1dG9tYXRpb25SZXF1ZXN0EigKCmF1dG9tYXRpb24YASABKAsyFC5jbGFyYS52MS5BdXRvbWF0aW9uEhUKDWltYXBfcGFzc3dvcmQYAiABKAkiVgoVUHV0QXV0b21hdGlvblJlc3BvbnNlEigKCmF1dG9tYXRpb24YASABKAsyFC5jbGFyYS52MS5BdXRvbWF0aW9uEhMKC2luYm94X3Rva2VuGAIgASgJIiUKF0RlbGV0ZUF1dG9tYXRpb25SZXF1ZXN0EgoKAmlkGAEgASgJIhoKGERlbGV0ZUF1dG9tYXRpb25SZXNwb25zZSJGCh1MaXN0QXV0b21hdGlvbk1lc3NhZ2VzUmVxdWVzdBIVCg1hdXRvbWF0aW9uX2lkGAEgASgJEg4KBmJlZm9yZRgCIAEoAyJkCh5MaXN0QXV0b21hdGlvbk1lc3NhZ2VzUmVzcG9uc2USLQoIbWVzc2FnZXMYASADKAsyGy5jbGFyYS52MS5BdXRvbWF0aW9uTWVzc2FnZRITCgtuZXh0X2JlZm9yZRgCIAEoAyJ2ChtBZGRBdXRvbWF0aW9uTWVzc2FnZVJlcXVlc3QSFQoNYXV0b21hdGlvbl9pZBgBIAEoCRISCgpyZXF1ZXN0X2lkGAIgASgJEg8KB3N1YmplY3QYAyABKAkSDQoFdG9waWMYBCABKAkSDAoEYm9keRgFIAEoCSIyChxBZGRBdXRvbWF0aW9uTWVzc2FnZVJlc3BvbnNlEhIKCm1lc3NhZ2VfaWQYASABKAkiTQogTWFya0F1dG9tYXRpb25NZXNzYWdlUmVhZFJlcXVlc3QSFQoNYXV0b21hdGlvbl9pZBgBIAEoCRISCgptZXNzYWdlX2lkGAIgASgJIiMKIU1hcmtBdXRvbWF0aW9uTWVzc2FnZVJlYWRSZXNwb25zZSJLCh5EZWxldGVBdXRvbWF0aW9uTWVzc2FnZVJlcXVlc3QSFQoNYXV0b21hdGlvbl9pZBgBIAEoCRISCgptZXNzYWdlX2lkGAIgASgJIj0KH0RlbGV0ZUF1dG9tYXRpb25NZXNzYWdlUmVzcG9uc2USGgoSZGVsaXZlcnlfY2FuY2VsbGVkGAEgASgIIkQKF1J1bkF1dG9tYXRpb25Ob3dSZXF1ZXN0EhUKDWF1dG9tYXRpb25faWQYASABKAkSEgoKcmVxdWVzdF9pZBgCIAEoCSImChhSdW5BdXRvbWF0aW9uTm93UmVzcG9uc2USCgoCaWQYASABKAkiNwoeR2V0QXV0b21hdGlvbkluYm94VG9rZW5SZXF1ZXN0EhUKDWF1dG9tYXRpb25faWQYASABKAkiMAofR2V0QXV0b21hdGlvbkluYm94VG9rZW5SZXNwb25zZRINCgV0b2tlbhgBIAEoCSI6CiFSb3RhdGVBdXRvbWF0aW9uSW5ib3hUb2tlblJlcXVlc3QSFQoNYXV0b21hdGlvbl9pZBgBIAEoCSIzCiJSb3RhdGVBdXRvbWF0aW9uSW5ib3hUb2tlblJlc3BvbnNlEg0KBXRva2VuGAEgASgJIhUKE0xpc3RDaGFubmVsc1JlcXVlc3QiOwoUTGlzdENoYW5uZWxzUmVzcG9uc2USIwoIY2hhbm5lbHMYASADKAsyES5jbGFyYS52MS5DaGFubmVsIksKEVB1dENoYW5uZWxSZXF1ZXN0EiIKB2NoYW5uZWwYASABKAsyES5jbGFyYS52MS5DaGFubmVsEhIKCmNyZWRlbnRpYWwYAiABKAkiOAoSUHV0Q2hhbm5lbFJlc3BvbnNlEiIKB2NoYW5uZWwYASABKAsyES5jbGFyYS52MS5DaGFubmVsIiIKFERlbGV0ZUNoYW5uZWxSZXF1ZXN0EgoKAmlkGAEgASgJIhcKFURlbGV0ZUNoYW5uZWxSZXNwb25zZSIUChJTdGFydFdlQ2hhdFJlcXVlc3QiLgoTU3RhcnRXZUNoYXRSZXNwb25zZRIKCgJpZBgBIAEoCRILCgN1cmwYAiABKAkiNgoSQ2hlY2tXZUNoYXRSZXF1ZXN0EgoKAmlkGAEgASgJEhQKDHZlcmlmaWNhdGlvbhgCIAEoCSIlChNDaGVja1dlQ2hhdFJlc3BvbnNlEg4KBnN0YXR1cxgBIAEoCUIrWiljbGFyYS1jbG91ZC9pbnRlcm5hbC9ycGMvY2xhcmEvdjE7Y2xhcmF2MWIGcHJvdG8z");
 
 /**
  * @generated from message clara.v1.Automation
@@ -45,6 +45,29 @@ export type Automation = Message<"clara.v1.Automation"> & {
    * @generated from field: bool enabled = 6;
    */
   enabled: boolean;
+
+  /**
+   * @generated from oneof clara.v1.Automation.trigger
+   */
+  trigger: {
+    /**
+     * @generated from field: clara.v1.AutomationCronTrigger cron = 7;
+     */
+    value: AutomationCronTrigger;
+    case: "cron";
+  } | {
+    /**
+     * @generated from field: clara.v1.AutomationInboxTrigger inbox = 8;
+     */
+    value: AutomationInboxTrigger;
+    case: "inbox";
+  } | {
+    /**
+     * @generated from field: clara.v1.AutomationImapTrigger imap = 9;
+     */
+    value: AutomationImapTrigger;
+    case: "imap";
+  } | { case: undefined; value?: undefined };
 };
 
 /**
@@ -53,6 +76,155 @@ export type Automation = Message<"clara.v1.Automation"> & {
  */
 export const AutomationSchema: GenMessage<Automation> = /*@__PURE__*/
   messageDesc(file_clara_v1_integrations, 0);
+
+/**
+ * @generated from message clara.v1.AutomationCronTrigger
+ */
+export type AutomationCronTrigger = Message<"clara.v1.AutomationCronTrigger"> & {
+  /**
+   * @generated from field: string expression = 1;
+   */
+  expression: string;
+};
+
+/**
+ * Describes the message clara.v1.AutomationCronTrigger.
+ * Use `create(AutomationCronTriggerSchema)` to create a new message.
+ */
+export const AutomationCronTriggerSchema: GenMessage<AutomationCronTrigger> = /*@__PURE__*/
+  messageDesc(file_clara_v1_integrations, 1);
+
+/**
+ * @generated from message clara.v1.AutomationInboxTrigger
+ */
+export type AutomationInboxTrigger = Message<"clara.v1.AutomationInboxTrigger"> & {
+};
+
+/**
+ * Describes the message clara.v1.AutomationInboxTrigger.
+ * Use `create(AutomationInboxTriggerSchema)` to create a new message.
+ */
+export const AutomationInboxTriggerSchema: GenMessage<AutomationInboxTrigger> = /*@__PURE__*/
+  messageDesc(file_clara_v1_integrations, 2);
+
+/**
+ * @generated from message clara.v1.AutomationImapTrigger
+ */
+export type AutomationImapTrigger = Message<"clara.v1.AutomationImapTrigger"> & {
+  /**
+   * @generated from field: string host = 1;
+   */
+  host: string;
+
+  /**
+   * @generated from field: uint32 port = 2;
+   */
+  port: number;
+
+  /**
+   * @generated from field: string username = 3;
+   */
+  username: string;
+
+  /**
+   * @generated from field: string mailbox = 4;
+   */
+  mailbox: string;
+
+  /**
+   * @generated from field: bool has_password = 5;
+   */
+  hasPassword: boolean;
+
+  /**
+   * @generated from field: int64 last_checked_at = 6;
+   */
+  lastCheckedAt: bigint;
+
+  /**
+   * @generated from field: string error = 7;
+   */
+  error: string;
+};
+
+/**
+ * Describes the message clara.v1.AutomationImapTrigger.
+ * Use `create(AutomationImapTriggerSchema)` to create a new message.
+ */
+export const AutomationImapTriggerSchema: GenMessage<AutomationImapTrigger> = /*@__PURE__*/
+  messageDesc(file_clara_v1_integrations, 3);
+
+/**
+ * @generated from message clara.v1.AutomationMessage
+ */
+export type AutomationMessage = Message<"clara.v1.AutomationMessage"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string from = 2;
+   */
+  from: string;
+
+  /**
+   * @generated from field: string subject = 3;
+   */
+  subject: string;
+
+  /**
+   * @generated from field: string body = 4;
+   */
+  body: string;
+
+  /**
+   * @generated from field: string raw_json = 5;
+   */
+  rawJson: string;
+
+  /**
+   * @generated from field: int64 received_at = 6;
+   */
+  receivedAt: bigint;
+
+  /**
+   * @generated from field: bool delivered = 7;
+   */
+  delivered: boolean;
+
+  /**
+   * @generated from field: string body_status = 8;
+   */
+  bodyStatus: string;
+
+  /**
+   * @generated from field: string topic = 9;
+   */
+  topic: string;
+
+  /**
+   * Historical timestamp from the account owner's view.
+   *
+   * @generated from field: int64 read_at = 10 [deprecated = true];
+   * @deprecated
+   */
+  readAt: bigint;
+
+  /**
+   * Clara received this message into an execution checkpoint.
+   *
+   * @generated from field: bool read_by_clara = 11;
+   */
+  readByClara: boolean;
+};
+
+/**
+ * Describes the message clara.v1.AutomationMessage.
+ * Use `create(AutomationMessageSchema)` to create a new message.
+ */
+export const AutomationMessageSchema: GenMessage<AutomationMessage> = /*@__PURE__*/
+  messageDesc(file_clara_v1_integrations, 4);
 
 /**
  * @generated from message clara.v1.Channel
@@ -84,7 +256,7 @@ export type Channel = Message<"clara.v1.Channel"> & {
  * Use `create(ChannelSchema)` to create a new message.
  */
 export const ChannelSchema: GenMessage<Channel> = /*@__PURE__*/
-  messageDesc(file_clara_v1_integrations, 1);
+  messageDesc(file_clara_v1_integrations, 5);
 
 /**
  * @generated from message clara.v1.ListAutomationsRequest
@@ -97,7 +269,7 @@ export type ListAutomationsRequest = Message<"clara.v1.ListAutomationsRequest"> 
  * Use `create(ListAutomationsRequestSchema)` to create a new message.
  */
 export const ListAutomationsRequestSchema: GenMessage<ListAutomationsRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_integrations, 2);
+  messageDesc(file_clara_v1_integrations, 6);
 
 /**
  * @generated from message clara.v1.ListAutomationsResponse
@@ -114,7 +286,7 @@ export type ListAutomationsResponse = Message<"clara.v1.ListAutomationsResponse"
  * Use `create(ListAutomationsResponseSchema)` to create a new message.
  */
 export const ListAutomationsResponseSchema: GenMessage<ListAutomationsResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_integrations, 3);
+  messageDesc(file_clara_v1_integrations, 7);
 
 /**
  * @generated from message clara.v1.PutAutomationRequest
@@ -124,6 +296,11 @@ export type PutAutomationRequest = Message<"clara.v1.PutAutomationRequest"> & {
    * @generated from field: clara.v1.Automation automation = 1;
    */
   automation?: Automation | undefined;
+
+  /**
+   * @generated from field: string imap_password = 2;
+   */
+  imapPassword: string;
 };
 
 /**
@@ -131,7 +308,7 @@ export type PutAutomationRequest = Message<"clara.v1.PutAutomationRequest"> & {
  * Use `create(PutAutomationRequestSchema)` to create a new message.
  */
 export const PutAutomationRequestSchema: GenMessage<PutAutomationRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_integrations, 4);
+  messageDesc(file_clara_v1_integrations, 8);
 
 /**
  * @generated from message clara.v1.PutAutomationResponse
@@ -141,6 +318,11 @@ export type PutAutomationResponse = Message<"clara.v1.PutAutomationResponse"> & 
    * @generated from field: clara.v1.Automation automation = 1;
    */
   automation?: Automation | undefined;
+
+  /**
+   * @generated from field: string inbox_token = 2;
+   */
+  inboxToken: string;
 };
 
 /**
@@ -148,7 +330,7 @@ export type PutAutomationResponse = Message<"clara.v1.PutAutomationResponse"> & 
  * Use `create(PutAutomationResponseSchema)` to create a new message.
  */
 export const PutAutomationResponseSchema: GenMessage<PutAutomationResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_integrations, 5);
+  messageDesc(file_clara_v1_integrations, 9);
 
 /**
  * @generated from message clara.v1.DeleteAutomationRequest
@@ -165,7 +347,7 @@ export type DeleteAutomationRequest = Message<"clara.v1.DeleteAutomationRequest"
  * Use `create(DeleteAutomationRequestSchema)` to create a new message.
  */
 export const DeleteAutomationRequestSchema: GenMessage<DeleteAutomationRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_integrations, 6);
+  messageDesc(file_clara_v1_integrations, 10);
 
 /**
  * @generated from message clara.v1.DeleteAutomationResponse
@@ -178,7 +360,288 @@ export type DeleteAutomationResponse = Message<"clara.v1.DeleteAutomationRespons
  * Use `create(DeleteAutomationResponseSchema)` to create a new message.
  */
 export const DeleteAutomationResponseSchema: GenMessage<DeleteAutomationResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_integrations, 7);
+  messageDesc(file_clara_v1_integrations, 11);
+
+/**
+ * @generated from message clara.v1.ListAutomationMessagesRequest
+ */
+export type ListAutomationMessagesRequest = Message<"clara.v1.ListAutomationMessagesRequest"> & {
+  /**
+   * @generated from field: string automation_id = 1;
+   */
+  automationId: string;
+
+  /**
+   * @generated from field: int64 before = 2;
+   */
+  before: bigint;
+};
+
+/**
+ * Describes the message clara.v1.ListAutomationMessagesRequest.
+ * Use `create(ListAutomationMessagesRequestSchema)` to create a new message.
+ */
+export const ListAutomationMessagesRequestSchema: GenMessage<ListAutomationMessagesRequest> = /*@__PURE__*/
+  messageDesc(file_clara_v1_integrations, 12);
+
+/**
+ * @generated from message clara.v1.ListAutomationMessagesResponse
+ */
+export type ListAutomationMessagesResponse = Message<"clara.v1.ListAutomationMessagesResponse"> & {
+  /**
+   * @generated from field: repeated clara.v1.AutomationMessage messages = 1;
+   */
+  messages: AutomationMessage[];
+
+  /**
+   * @generated from field: int64 next_before = 2;
+   */
+  nextBefore: bigint;
+};
+
+/**
+ * Describes the message clara.v1.ListAutomationMessagesResponse.
+ * Use `create(ListAutomationMessagesResponseSchema)` to create a new message.
+ */
+export const ListAutomationMessagesResponseSchema: GenMessage<ListAutomationMessagesResponse> = /*@__PURE__*/
+  messageDesc(file_clara_v1_integrations, 13);
+
+/**
+ * @generated from message clara.v1.AddAutomationMessageRequest
+ */
+export type AddAutomationMessageRequest = Message<"clara.v1.AddAutomationMessageRequest"> & {
+  /**
+   * @generated from field: string automation_id = 1;
+   */
+  automationId: string;
+
+  /**
+   * @generated from field: string request_id = 2;
+   */
+  requestId: string;
+
+  /**
+   * @generated from field: string subject = 3;
+   */
+  subject: string;
+
+  /**
+   * @generated from field: string topic = 4;
+   */
+  topic: string;
+
+  /**
+   * @generated from field: string body = 5;
+   */
+  body: string;
+};
+
+/**
+ * Describes the message clara.v1.AddAutomationMessageRequest.
+ * Use `create(AddAutomationMessageRequestSchema)` to create a new message.
+ */
+export const AddAutomationMessageRequestSchema: GenMessage<AddAutomationMessageRequest> = /*@__PURE__*/
+  messageDesc(file_clara_v1_integrations, 14);
+
+/**
+ * @generated from message clara.v1.AddAutomationMessageResponse
+ */
+export type AddAutomationMessageResponse = Message<"clara.v1.AddAutomationMessageResponse"> & {
+  /**
+   * @generated from field: string message_id = 1;
+   */
+  messageId: string;
+};
+
+/**
+ * Describes the message clara.v1.AddAutomationMessageResponse.
+ * Use `create(AddAutomationMessageResponseSchema)` to create a new message.
+ */
+export const AddAutomationMessageResponseSchema: GenMessage<AddAutomationMessageResponse> = /*@__PURE__*/
+  messageDesc(file_clara_v1_integrations, 15);
+
+/**
+ * @generated from message clara.v1.MarkAutomationMessageReadRequest
+ */
+export type MarkAutomationMessageReadRequest = Message<"clara.v1.MarkAutomationMessageReadRequest"> & {
+  /**
+   * @generated from field: string automation_id = 1;
+   */
+  automationId: string;
+
+  /**
+   * @generated from field: string message_id = 2;
+   */
+  messageId: string;
+};
+
+/**
+ * Describes the message clara.v1.MarkAutomationMessageReadRequest.
+ * Use `create(MarkAutomationMessageReadRequestSchema)` to create a new message.
+ */
+export const MarkAutomationMessageReadRequestSchema: GenMessage<MarkAutomationMessageReadRequest> = /*@__PURE__*/
+  messageDesc(file_clara_v1_integrations, 16);
+
+/**
+ * @generated from message clara.v1.MarkAutomationMessageReadResponse
+ */
+export type MarkAutomationMessageReadResponse = Message<"clara.v1.MarkAutomationMessageReadResponse"> & {
+};
+
+/**
+ * Describes the message clara.v1.MarkAutomationMessageReadResponse.
+ * Use `create(MarkAutomationMessageReadResponseSchema)` to create a new message.
+ */
+export const MarkAutomationMessageReadResponseSchema: GenMessage<MarkAutomationMessageReadResponse> = /*@__PURE__*/
+  messageDesc(file_clara_v1_integrations, 17);
+
+/**
+ * @generated from message clara.v1.DeleteAutomationMessageRequest
+ */
+export type DeleteAutomationMessageRequest = Message<"clara.v1.DeleteAutomationMessageRequest"> & {
+  /**
+   * @generated from field: string automation_id = 1;
+   */
+  automationId: string;
+
+  /**
+   * @generated from field: string message_id = 2;
+   */
+  messageId: string;
+};
+
+/**
+ * Describes the message clara.v1.DeleteAutomationMessageRequest.
+ * Use `create(DeleteAutomationMessageRequestSchema)` to create a new message.
+ */
+export const DeleteAutomationMessageRequestSchema: GenMessage<DeleteAutomationMessageRequest> = /*@__PURE__*/
+  messageDesc(file_clara_v1_integrations, 18);
+
+/**
+ * @generated from message clara.v1.DeleteAutomationMessageResponse
+ */
+export type DeleteAutomationMessageResponse = Message<"clara.v1.DeleteAutomationMessageResponse"> & {
+  /**
+   * @generated from field: bool delivery_cancelled = 1;
+   */
+  deliveryCancelled: boolean;
+};
+
+/**
+ * Describes the message clara.v1.DeleteAutomationMessageResponse.
+ * Use `create(DeleteAutomationMessageResponseSchema)` to create a new message.
+ */
+export const DeleteAutomationMessageResponseSchema: GenMessage<DeleteAutomationMessageResponse> = /*@__PURE__*/
+  messageDesc(file_clara_v1_integrations, 19);
+
+/**
+ * @generated from message clara.v1.RunAutomationNowRequest
+ */
+export type RunAutomationNowRequest = Message<"clara.v1.RunAutomationNowRequest"> & {
+  /**
+   * @generated from field: string automation_id = 1;
+   */
+  automationId: string;
+
+  /**
+   * @generated from field: string request_id = 2;
+   */
+  requestId: string;
+};
+
+/**
+ * Describes the message clara.v1.RunAutomationNowRequest.
+ * Use `create(RunAutomationNowRequestSchema)` to create a new message.
+ */
+export const RunAutomationNowRequestSchema: GenMessage<RunAutomationNowRequest> = /*@__PURE__*/
+  messageDesc(file_clara_v1_integrations, 20);
+
+/**
+ * @generated from message clara.v1.RunAutomationNowResponse
+ */
+export type RunAutomationNowResponse = Message<"clara.v1.RunAutomationNowResponse"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message clara.v1.RunAutomationNowResponse.
+ * Use `create(RunAutomationNowResponseSchema)` to create a new message.
+ */
+export const RunAutomationNowResponseSchema: GenMessage<RunAutomationNowResponse> = /*@__PURE__*/
+  messageDesc(file_clara_v1_integrations, 21);
+
+/**
+ * @generated from message clara.v1.GetAutomationInboxTokenRequest
+ */
+export type GetAutomationInboxTokenRequest = Message<"clara.v1.GetAutomationInboxTokenRequest"> & {
+  /**
+   * @generated from field: string automation_id = 1;
+   */
+  automationId: string;
+};
+
+/**
+ * Describes the message clara.v1.GetAutomationInboxTokenRequest.
+ * Use `create(GetAutomationInboxTokenRequestSchema)` to create a new message.
+ */
+export const GetAutomationInboxTokenRequestSchema: GenMessage<GetAutomationInboxTokenRequest> = /*@__PURE__*/
+  messageDesc(file_clara_v1_integrations, 22);
+
+/**
+ * @generated from message clara.v1.GetAutomationInboxTokenResponse
+ */
+export type GetAutomationInboxTokenResponse = Message<"clara.v1.GetAutomationInboxTokenResponse"> & {
+  /**
+   * Empty for an existing inbox whose token can only be verified by its digest.
+   *
+   * @generated from field: string token = 1;
+   */
+  token: string;
+};
+
+/**
+ * Describes the message clara.v1.GetAutomationInboxTokenResponse.
+ * Use `create(GetAutomationInboxTokenResponseSchema)` to create a new message.
+ */
+export const GetAutomationInboxTokenResponseSchema: GenMessage<GetAutomationInboxTokenResponse> = /*@__PURE__*/
+  messageDesc(file_clara_v1_integrations, 23);
+
+/**
+ * @generated from message clara.v1.RotateAutomationInboxTokenRequest
+ */
+export type RotateAutomationInboxTokenRequest = Message<"clara.v1.RotateAutomationInboxTokenRequest"> & {
+  /**
+   * @generated from field: string automation_id = 1;
+   */
+  automationId: string;
+};
+
+/**
+ * Describes the message clara.v1.RotateAutomationInboxTokenRequest.
+ * Use `create(RotateAutomationInboxTokenRequestSchema)` to create a new message.
+ */
+export const RotateAutomationInboxTokenRequestSchema: GenMessage<RotateAutomationInboxTokenRequest> = /*@__PURE__*/
+  messageDesc(file_clara_v1_integrations, 24);
+
+/**
+ * @generated from message clara.v1.RotateAutomationInboxTokenResponse
+ */
+export type RotateAutomationInboxTokenResponse = Message<"clara.v1.RotateAutomationInboxTokenResponse"> & {
+  /**
+   * @generated from field: string token = 1;
+   */
+  token: string;
+};
+
+/**
+ * Describes the message clara.v1.RotateAutomationInboxTokenResponse.
+ * Use `create(RotateAutomationInboxTokenResponseSchema)` to create a new message.
+ */
+export const RotateAutomationInboxTokenResponseSchema: GenMessage<RotateAutomationInboxTokenResponse> = /*@__PURE__*/
+  messageDesc(file_clara_v1_integrations, 25);
 
 /**
  * @generated from message clara.v1.ListChannelsRequest
@@ -191,7 +654,7 @@ export type ListChannelsRequest = Message<"clara.v1.ListChannelsRequest"> & {
  * Use `create(ListChannelsRequestSchema)` to create a new message.
  */
 export const ListChannelsRequestSchema: GenMessage<ListChannelsRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_integrations, 8);
+  messageDesc(file_clara_v1_integrations, 26);
 
 /**
  * @generated from message clara.v1.ListChannelsResponse
@@ -208,7 +671,7 @@ export type ListChannelsResponse = Message<"clara.v1.ListChannelsResponse"> & {
  * Use `create(ListChannelsResponseSchema)` to create a new message.
  */
 export const ListChannelsResponseSchema: GenMessage<ListChannelsResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_integrations, 9);
+  messageDesc(file_clara_v1_integrations, 27);
 
 /**
  * @generated from message clara.v1.PutChannelRequest
@@ -230,7 +693,7 @@ export type PutChannelRequest = Message<"clara.v1.PutChannelRequest"> & {
  * Use `create(PutChannelRequestSchema)` to create a new message.
  */
 export const PutChannelRequestSchema: GenMessage<PutChannelRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_integrations, 10);
+  messageDesc(file_clara_v1_integrations, 28);
 
 /**
  * @generated from message clara.v1.PutChannelResponse
@@ -247,7 +710,7 @@ export type PutChannelResponse = Message<"clara.v1.PutChannelResponse"> & {
  * Use `create(PutChannelResponseSchema)` to create a new message.
  */
 export const PutChannelResponseSchema: GenMessage<PutChannelResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_integrations, 11);
+  messageDesc(file_clara_v1_integrations, 29);
 
 /**
  * @generated from message clara.v1.DeleteChannelRequest
@@ -264,7 +727,7 @@ export type DeleteChannelRequest = Message<"clara.v1.DeleteChannelRequest"> & {
  * Use `create(DeleteChannelRequestSchema)` to create a new message.
  */
 export const DeleteChannelRequestSchema: GenMessage<DeleteChannelRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_integrations, 12);
+  messageDesc(file_clara_v1_integrations, 30);
 
 /**
  * @generated from message clara.v1.DeleteChannelResponse
@@ -277,7 +740,7 @@ export type DeleteChannelResponse = Message<"clara.v1.DeleteChannelResponse"> & 
  * Use `create(DeleteChannelResponseSchema)` to create a new message.
  */
 export const DeleteChannelResponseSchema: GenMessage<DeleteChannelResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_integrations, 13);
+  messageDesc(file_clara_v1_integrations, 31);
 
 /**
  * @generated from message clara.v1.StartWeChatRequest
@@ -290,7 +753,7 @@ export type StartWeChatRequest = Message<"clara.v1.StartWeChatRequest"> & {
  * Use `create(StartWeChatRequestSchema)` to create a new message.
  */
 export const StartWeChatRequestSchema: GenMessage<StartWeChatRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_integrations, 14);
+  messageDesc(file_clara_v1_integrations, 32);
 
 /**
  * @generated from message clara.v1.StartWeChatResponse
@@ -312,7 +775,7 @@ export type StartWeChatResponse = Message<"clara.v1.StartWeChatResponse"> & {
  * Use `create(StartWeChatResponseSchema)` to create a new message.
  */
 export const StartWeChatResponseSchema: GenMessage<StartWeChatResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_integrations, 15);
+  messageDesc(file_clara_v1_integrations, 33);
 
 /**
  * @generated from message clara.v1.CheckWeChatRequest
@@ -334,7 +797,7 @@ export type CheckWeChatRequest = Message<"clara.v1.CheckWeChatRequest"> & {
  * Use `create(CheckWeChatRequestSchema)` to create a new message.
  */
 export const CheckWeChatRequestSchema: GenMessage<CheckWeChatRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_integrations, 16);
+  messageDesc(file_clara_v1_integrations, 34);
 
 /**
  * @generated from message clara.v1.CheckWeChatResponse
@@ -351,5 +814,5 @@ export type CheckWeChatResponse = Message<"clara.v1.CheckWeChatResponse"> & {
  * Use `create(CheckWeChatResponseSchema)` to create a new message.
  */
 export const CheckWeChatResponseSchema: GenMessage<CheckWeChatResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_integrations, 17);
+  messageDesc(file_clara_v1_integrations, 35);
 

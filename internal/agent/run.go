@@ -771,7 +771,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			})
 		},
 		OnToolCall: func(call model.ToolCallContent) error {
-			if call.ToolName == faceExpressionToolName {
+			if call.ToolName == faceExpressionToolName || call.ToolName == finishSilentlyToolName {
 				return nil
 			}
 			if !details {
@@ -787,6 +787,9 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			return err
 		},
 		AuthorizeTool: func(toolCtx context.Context, info model.ToolInfo, call model.ToolCall) error {
+			if state.Complete {
+				return errors.New("the run has already finished")
+			}
 			if j.inPlanMode() {
 				return tool.PlanOnly(toolCtx, info, call)
 			}
@@ -807,6 +810,10 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			state.Results[result.ToolCallID] = model.Message{Role: model.MessageRoleTool, Content: []model.MessagePart{
 				model.ToolResultPart{ToolCallID: result.ToolCallID, Output: result.Result, ClientMetadata: result.ClientMetadata},
 			}}
+			if result.ToolName == finishSilentlyToolName && result.StopTurn {
+				// Checkpoint completion with the result so a restart can finish the run.
+				state.Complete, state.Final = true, ""
+			}
 			if sequence := toolCalls[result.ToolCallID]; details && sequence != 0 {
 				return s.DB.Transaction(ctx, func(tx *sql.Tx) error {
 					if err := writeCheckpoint(ctx, tx, j.turn, state); err != nil {
@@ -826,10 +833,10 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 					text.WriteString(value.Text)
 				}
 			}
-			if !details || text.Len() > 0 {
+			if !state.Complete && (!details || text.Len() > 0) {
 				state.Final = text.String()
 			}
-			state.Complete = step.FinishReason == model.FinishReasonStop
+			state.Complete = state.Complete || step.FinishReason == model.FinishReasonStop
 			if err := s.DB.Transaction(ctx, func(tx *sql.Tx) error {
 				if err := writeCheckpoint(ctx, tx, j.turn, state); err != nil {
 					return err

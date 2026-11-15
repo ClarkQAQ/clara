@@ -17,6 +17,7 @@ import (
 	"clara-cloud/internal/db/query"
 	"clara-cloud/internal/device"
 	"clara-cloud/internal/relay"
+	"clara-cloud/internal/secret"
 	"clara-cloud/internal/speech"
 	"clara-code/pkg/model"
 	"clara-code/pkg/util/id"
@@ -35,6 +36,7 @@ var (
 
 type Service struct {
 	Clara                *ResidentRuntime
+	AutomationSecrets    *secret.Box
 	QuotaTokensPerMonth  int64
 	ResolveModel         func(context.Context, string, string, string) (model.LanguageModel, error)
 	SelectModel          func(context.Context, *sql.Tx, string, string) (string, error)
@@ -318,6 +320,9 @@ func (s *Service) Send(ctx context.Context, account, conversation, text, reply, 
 				return "", ErrNotOrdinary
 			}
 			return s.Clara.Enqueue(ctx, account, conversation, role, text, request)
+		}
+		if role == "automation" {
+			return "", ErrInvalid
 		}
 	}
 	return s.send(ctx, account, conversation, text, reply, request, role, "", "", nil, nil, false, nil)

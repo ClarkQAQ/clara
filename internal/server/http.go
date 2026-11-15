@@ -26,6 +26,7 @@ func (s *Server) Handler(cfg config.Env) http.Handler {
 	prefix, handler := clarav1connect.NewCloudServiceHandler(s, connect.WithReadMaxBytes(1<<20))
 	mux.Handle("/rpc"+prefix, http.StripPrefix("/rpc", handler))
 	mux.HandleFunc("/files", s.files)
+	mux.HandleFunc("POST /automations/{id}/inbox", s.automationInbox)
 	s.libraryRoutes(mux)
 	mux.HandleFunc("GET /library/download/{ticket}", s.ticketDownload)
 	mux.HandleFunc("GET /admin/request-logs/export/{ticket}", s.downloadRequestLogs)

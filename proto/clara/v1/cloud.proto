@@ -101,6 +101,15 @@ service CloudService {
   rpc ListAutomations(ListAutomationsRequest) returns (ListAutomationsResponse);
   rpc PutAutomation(PutAutomationRequest) returns (PutAutomationResponse);
   rpc DeleteAutomation(DeleteAutomationRequest) returns (DeleteAutomationResponse);
+  rpc ListAutomationMessages(ListAutomationMessagesRequest) returns (ListAutomationMessagesResponse);
+  rpc AddAutomationMessage(AddAutomationMessageRequest) returns (AddAutomationMessageResponse);
+  rpc MarkAutomationMessageRead(MarkAutomationMessageReadRequest) returns (MarkAutomationMessageReadResponse) {
+    option deprecated = true;
+  }
+  rpc DeleteAutomationMessage(DeleteAutomationMessageRequest) returns (DeleteAutomationMessageResponse);
+  rpc RunAutomationNow(RunAutomationNowRequest) returns (RunAutomationNowResponse);
+  rpc GetAutomationInboxToken(GetAutomationInboxTokenRequest) returns (GetAutomationInboxTokenResponse);
+  rpc RotateAutomationInboxToken(RotateAutomationInboxTokenRequest) returns (RotateAutomationInboxTokenResponse);
   rpc ListChannels(ListChannelsRequest) returns (ListChannelsResponse);
   rpc PutChannel(PutChannelRequest) returns (PutChannelResponse);
   rpc DeleteChannel(DeleteChannelRequest) returns (DeleteChannelResponse);

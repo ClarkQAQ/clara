@@ -19,6 +19,23 @@ func TestProjectInstructionsUpgrade(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := store.For(db.Conversations).ExecContext(ctx, `
+		DROP TABLE automation_messages;
+		DROP INDEX automation_pending_runs;
+		ALTER TABLE automation_runs DROP COLUMN next_attempt_at;
+		ALTER TABLE automations DROP COLUMN kind;
+		ALTER TABLE automations DROP COLUMN inbox_token_hash;
+		ALTER TABLE automations DROP COLUMN inbox_token_ciphertext;
+		ALTER TABLE automations DROP COLUMN trigger_revision;
+		ALTER TABLE automations DROP COLUMN imap_host;
+		ALTER TABLE automations DROP COLUMN imap_port;
+		ALTER TABLE automations DROP COLUMN imap_username;
+		ALTER TABLE automations DROP COLUMN imap_mailbox;
+		ALTER TABLE automations DROP COLUMN imap_password;
+		ALTER TABLE automations DROP COLUMN imap_uid_validity;
+		ALTER TABLE automations DROP COLUMN imap_last_uid;
+		ALTER TABLE automations DROP COLUMN imap_next_check_at;
+		ALTER TABLE automations DROP COLUMN imap_last_checked_at;
+		ALTER TABLE automations DROP COLUMN imap_error;
 		DROP TABLE clara_message_reaction_calls;
 		DROP TABLE clara_message_reactions;
 		DROP TABLE message_feedback_snapshot_items;

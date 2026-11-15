@@ -50,20 +50,6 @@ func (q *Queries) AcknowledgeResidentInterruption(ctx context.Context, arg Ackno
 	return result.RowsAffected()
 }
 
-const advanceAgentAutomation = `-- name: AdvanceAgentAutomation :exec
-UPDATE automations SET next_at=? WHERE id=?
-`
-
-type AdvanceAgentAutomationParams struct {
-	NextAt int64
-	ID     string
-}
-
-func (q *Queries) AdvanceAgentAutomation(ctx context.Context, arg AdvanceAgentAutomationParams) error {
-	_, err := q.db.ExecContext(ctx, advanceAgentAutomation, arg.NextAt, arg.ID)
-	return err
-}
-
 const advanceAgentGoalRun = `-- name: AdvanceAgentGoalRun :execrows
 UPDATE goals SET last_turn=?1,turns_used=turns_used+1 WHERE id=?2 AND conversation_id=?3 AND state='active' AND turns_used=?4
 `
@@ -170,49 +156,6 @@ func (q *Queries) AgentAttachmentDigest(ctx context.Context, arg AgentAttachment
 	var digest sql.NullString
 	err := row.Scan(&digest)
 	return digest, err
-}
-
-const agentAutomations = `-- name: AgentAutomations :many
-SELECT id,title,expression,prompt,next_at,enabled FROM automations WHERE account_id=? ORDER BY title,id
-`
-
-type AgentAutomationsRow struct {
-	ID         string
-	Title      string
-	Expression string
-	Prompt     string
-	NextAt     int64
-	Enabled    int64
-}
-
-func (q *Queries) AgentAutomations(ctx context.Context, accountID string) ([]AgentAutomationsRow, error) {
-	rows, err := q.db.QueryContext(ctx, agentAutomations, accountID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []AgentAutomationsRow
-	for rows.Next() {
-		var i AgentAutomationsRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.Title,
-			&i.Expression,
-			&i.Prompt,
-			&i.NextAt,
-			&i.Enabled,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }
 
 const agentBranchCheckpoint = `-- name: AgentBranchCheckpoint :one
@@ -2249,23 +2192,6 @@ func (q *Queries) CopyAgentBranchMessages(ctx context.Context, arg CopyAgentBran
 	return err
 }
 
-const deleteAgentAutomation = `-- name: DeleteAgentAutomation :execrows
-DELETE FROM automations WHERE id=? AND account_id=?
-`
-
-type DeleteAgentAutomationParams struct {
-	ID        string
-	AccountID string
-}
-
-func (q *Queries) DeleteAgentAutomation(ctx context.Context, arg DeleteAgentAutomationParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, deleteAgentAutomation, arg.ID, arg.AccountID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected()
-}
-
 const deleteAgentConversation = `-- name: DeleteAgentConversation :exec
 DELETE FROM conversations WHERE id=?
 `
@@ -2295,15 +2221,6 @@ DELETE FROM turn_inputs WHERE turn_id=? AND delivered=0
 
 func (q *Queries) DeleteUnreadAgentRunInputs(ctx context.Context, turnID string) error {
 	_, err := q.db.ExecContext(ctx, deleteUnreadAgentRunInputs, turnID)
-	return err
-}
-
-const deliverAgentAutomationRun = `-- name: DeliverAgentAutomationRun :exec
-UPDATE automation_runs SET delivered=1 WHERE id=?
-`
-
-func (q *Queries) DeliverAgentAutomationRun(ctx context.Context, id string) error {
-	_, err := q.db.ExecContext(ctx, deliverAgentAutomationRun, id)
 	return err
 }
 
@@ -2475,47 +2392,6 @@ func (q *Queries) DiscardAgentRetryRunMessages(ctx context.Context, arg DiscardA
 	return items, nil
 }
 
-const dueAgentAutomations = `-- name: DueAgentAutomations :many
-SELECT id,account_id,expression,prompt,next_at FROM automations WHERE enabled=1 AND next_at<=? LIMIT 64
-`
-
-type DueAgentAutomationsRow struct {
-	ID         string
-	AccountID  string
-	Expression string
-	Prompt     string
-	NextAt     int64
-}
-
-func (q *Queries) DueAgentAutomations(ctx context.Context, nextAt int64) ([]DueAgentAutomationsRow, error) {
-	rows, err := q.db.QueryContext(ctx, dueAgentAutomations, nextAt)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []DueAgentAutomationsRow
-	for rows.Next() {
-		var i DueAgentAutomationsRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.AccountID,
-			&i.Expression,
-			&i.Prompt,
-			&i.NextAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const emitAgentDeletionEvents = `-- name: EmitAgentDeletionEvents :exec
 INSERT INTO events(conversation_id,turn_id,kind,body,created_at)
   SELECT DISTINCT source_agent_id,'','message','',?1 FROM delegations WHERE target_id=?2
@@ -2648,56 +2524,6 @@ func (q *Queries) InsertAgentAnswer(ctx context.Context, arg InsertAgentAnswerPa
 		arg.Body,
 		arg.CreatedAt,
 		arg.PlanProposal,
-	)
-	return err
-}
-
-const insertAgentAutomation = `-- name: InsertAgentAutomation :exec
-INSERT INTO automations(id,account_id,title,expression,prompt,next_at,enabled) VALUES(?,?,?,?,?,?,?)
-`
-
-type InsertAgentAutomationParams struct {
-	ID         string
-	AccountID  string
-	Title      string
-	Expression string
-	Prompt     string
-	NextAt     int64
-	Enabled    int64
-}
-
-func (q *Queries) InsertAgentAutomation(ctx context.Context, arg InsertAgentAutomationParams) error {
-	_, err := q.db.ExecContext(ctx, insertAgentAutomation,
-		arg.ID,
-		arg.AccountID,
-		arg.Title,
-		arg.Expression,
-		arg.Prompt,
-		arg.NextAt,
-		arg.Enabled,
-	)
-	return err
-}
-
-const insertAgentAutomationRun = `-- name: InsertAgentAutomationRun :exec
-INSERT INTO automation_runs(id,automation_id,account_id,prompt,scheduled_at) VALUES(?,?,?,?,?)
-`
-
-type InsertAgentAutomationRunParams struct {
-	ID           string
-	AutomationID string
-	AccountID    string
-	Prompt       string
-	ScheduledAt  int64
-}
-
-func (q *Queries) InsertAgentAutomationRun(ctx context.Context, arg InsertAgentAutomationRunParams) error {
-	_, err := q.db.ExecContext(ctx, insertAgentAutomationRun,
-		arg.ID,
-		arg.AutomationID,
-		arg.AccountID,
-		arg.Prompt,
-		arg.ScheduledAt,
 	)
 	return err
 }
@@ -3769,39 +3595,6 @@ func (q *Queries) TouchAgentConversation(ctx context.Context, arg TouchAgentConv
 	return err
 }
 
-const undeliveredAgentAutomationRuns = `-- name: UndeliveredAgentAutomationRuns :many
-SELECT id,account_id,prompt FROM automation_runs WHERE delivered=0 ORDER BY scheduled_at LIMIT 64
-`
-
-type UndeliveredAgentAutomationRunsRow struct {
-	ID        string
-	AccountID string
-	Prompt    string
-}
-
-func (q *Queries) UndeliveredAgentAutomationRuns(ctx context.Context) ([]UndeliveredAgentAutomationRunsRow, error) {
-	rows, err := q.db.QueryContext(ctx, undeliveredAgentAutomationRuns)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []UndeliveredAgentAutomationRunsRow
-	for rows.Next() {
-		var i UndeliveredAgentAutomationRunsRow
-		if err := rows.Scan(&i.ID, &i.AccountID, &i.Prompt); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const unlinkAgentDelegationRun = `-- name: UnlinkAgentDelegationRun :exec
 UPDATE delegations SET turn_id='' WHERE id=?
 `
@@ -3809,36 +3602,6 @@ UPDATE delegations SET turn_id='' WHERE id=?
 func (q *Queries) UnlinkAgentDelegationRun(ctx context.Context, id string) error {
 	_, err := q.db.ExecContext(ctx, unlinkAgentDelegationRun, id)
 	return err
-}
-
-const updateAgentAutomation = `-- name: UpdateAgentAutomation :execrows
-UPDATE automations SET title=?,expression=?,prompt=?,next_at=?,enabled=? WHERE id=? AND account_id=?
-`
-
-type UpdateAgentAutomationParams struct {
-	Title      string
-	Expression string
-	Prompt     string
-	NextAt     int64
-	Enabled    int64
-	ID         string
-	AccountID  string
-}
-
-func (q *Queries) UpdateAgentAutomation(ctx context.Context, arg UpdateAgentAutomationParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, updateAgentAutomation,
-		arg.Title,
-		arg.Expression,
-		arg.Prompt,
-		arg.NextAt,
-		arg.Enabled,
-		arg.ID,
-		arg.AccountID,
-	)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected()
 }
 
 const updateAgentConversation = `-- name: UpdateAgentConversation :exec

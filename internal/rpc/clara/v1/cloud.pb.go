@@ -24,7 +24,7 @@ var File_clara_v1_cloud_proto protoreflect.FileDescriptor
 
 const file_clara_v1_cloud_proto_rawDesc = "" +
 	"\n" +
-	"\x14clara/v1/cloud.proto\x12\bclara.v1\x1a\x17clara/v1/accounts.proto\x1a\x17clara/v1/resident.proto\x1a\x1aclara/v1/preferences.proto\x1a\x1cclara/v1/conversations.proto\x1a\x17clara/v1/feedback.proto\x1a\x1bclara/v1/integrations.proto\x1a\x15clara/v1/models.proto\x1a\x1cclara/v1/observability.proto\x1a\x18clara/v1/workspace.proto2\xa7N\n" +
+	"\x14clara/v1/cloud.proto\x12\bclara.v1\x1a\x17clara/v1/accounts.proto\x1a\x17clara/v1/resident.proto\x1a\x1aclara/v1/preferences.proto\x1a\x1cclara/v1/conversations.proto\x1a\x17clara/v1/feedback.proto\x1a\x1bclara/v1/integrations.proto\x1a\x15clara/v1/models.proto\x1a\x1cclara/v1/observability.proto\x1a\x18clara/v1/workspace.proto2\xaaT\n" +
 	"\fCloudService\x12A\n" +
 	"\bGetClara\x12\x19.clara.v1.GetClaraRequest\x1a\x1a.clara.v1.GetClaraResponse\x12Y\n" +
 	"\x10SendClaraMessage\x12!.clara.v1.SendClaraMessageRequest\x1a\".clara.v1.SendClaraMessageResponse\x12Y\n" +
@@ -119,7 +119,14 @@ const file_clara_v1_cloud_proto_rawDesc = "" +
 	"\x10SynthesizeSpeech\x12!.clara.v1.SynthesizeSpeechRequest\x1a\".clara.v1.SynthesizeSpeechResponse\x12V\n" +
 	"\x0fListAutomations\x12 .clara.v1.ListAutomationsRequest\x1a!.clara.v1.ListAutomationsResponse\x12P\n" +
 	"\rPutAutomation\x12\x1e.clara.v1.PutAutomationRequest\x1a\x1f.clara.v1.PutAutomationResponse\x12Y\n" +
-	"\x10DeleteAutomation\x12!.clara.v1.DeleteAutomationRequest\x1a\".clara.v1.DeleteAutomationResponse\x12M\n" +
+	"\x10DeleteAutomation\x12!.clara.v1.DeleteAutomationRequest\x1a\".clara.v1.DeleteAutomationResponse\x12k\n" +
+	"\x16ListAutomationMessages\x12'.clara.v1.ListAutomationMessagesRequest\x1a(.clara.v1.ListAutomationMessagesResponse\x12e\n" +
+	"\x14AddAutomationMessage\x12%.clara.v1.AddAutomationMessageRequest\x1a&.clara.v1.AddAutomationMessageResponse\x12y\n" +
+	"\x19MarkAutomationMessageRead\x12*.clara.v1.MarkAutomationMessageReadRequest\x1a+.clara.v1.MarkAutomationMessageReadResponse\"\x03\x88\x02\x01\x12n\n" +
+	"\x17DeleteAutomationMessage\x12(.clara.v1.DeleteAutomationMessageRequest\x1a).clara.v1.DeleteAutomationMessageResponse\x12Y\n" +
+	"\x10RunAutomationNow\x12!.clara.v1.RunAutomationNowRequest\x1a\".clara.v1.RunAutomationNowResponse\x12n\n" +
+	"\x17GetAutomationInboxToken\x12(.clara.v1.GetAutomationInboxTokenRequest\x1a).clara.v1.GetAutomationInboxTokenResponse\x12w\n" +
+	"\x1aRotateAutomationInboxToken\x12+.clara.v1.RotateAutomationInboxTokenRequest\x1a,.clara.v1.RotateAutomationInboxTokenResponse\x12M\n" +
 	"\fListChannels\x12\x1d.clara.v1.ListChannelsRequest\x1a\x1e.clara.v1.ListChannelsResponse\x12G\n" +
 	"\n" +
 	"PutChannel\x12\x1b.clara.v1.PutChannelRequest\x1a\x1c.clara.v1.PutChannelResponse\x12P\n" +
@@ -238,150 +245,164 @@ var file_clara_v1_cloud_proto_goTypes = []any{
 	(*ListAutomationsRequest)(nil),               // 83: clara.v1.ListAutomationsRequest
 	(*PutAutomationRequest)(nil),                 // 84: clara.v1.PutAutomationRequest
 	(*DeleteAutomationRequest)(nil),              // 85: clara.v1.DeleteAutomationRequest
-	(*ListChannelsRequest)(nil),                  // 86: clara.v1.ListChannelsRequest
-	(*PutChannelRequest)(nil),                    // 87: clara.v1.PutChannelRequest
-	(*DeleteChannelRequest)(nil),                 // 88: clara.v1.DeleteChannelRequest
-	(*StartWeChatRequest)(nil),                   // 89: clara.v1.StartWeChatRequest
-	(*CheckWeChatRequest)(nil),                   // 90: clara.v1.CheckWeChatRequest
-	(*GetDiagnosticsRequest)(nil),                // 91: clara.v1.GetDiagnosticsRequest
-	(*GetAdminAccountRequest)(nil),               // 92: clara.v1.GetAdminAccountRequest
-	(*EditAccountRequest)(nil),                   // 93: clara.v1.EditAccountRequest
-	(*IssueLoginLinkRequest)(nil),                // 94: clara.v1.IssueLoginLinkRequest
-	(*RedeemLoginLinkRequest)(nil),               // 95: clara.v1.RedeemLoginLinkRequest
-	(*RevealModelChannelValueRequest)(nil),       // 96: clara.v1.RevealModelChannelValueRequest
-	(*SwitchManagedModelUpstreamRequest)(nil),    // 97: clara.v1.SwitchManagedModelUpstreamRequest
-	(*ListRoutingOptionsRequest)(nil),            // 98: clara.v1.ListRoutingOptionsRequest
-	(*DiscoverChannelModelsRequest)(nil),         // 99: clara.v1.DiscoverChannelModelsRequest
-	(*ListModelChannelsRequest)(nil),             // 100: clara.v1.ListModelChannelsRequest
-	(*PutModelChannelRequest)(nil),               // 101: clara.v1.PutModelChannelRequest
-	(*DeleteModelChannelRequest)(nil),            // 102: clara.v1.DeleteModelChannelRequest
-	(*ListManagedModelsRequest)(nil),             // 103: clara.v1.ListManagedModelsRequest
-	(*PutManagedModelRequest)(nil),               // 104: clara.v1.PutManagedModelRequest
-	(*DeleteManagedModelRequest)(nil),            // 105: clara.v1.DeleteManagedModelRequest
-	(*GetRequestLogBodyRequest)(nil),             // 106: clara.v1.GetRequestLogBodyRequest
-	(*CreateRequestLogExportRequest)(nil),        // 107: clara.v1.CreateRequestLogExportRequest
-	(*ListRequestLogsRequest)(nil),               // 108: clara.v1.ListRequestLogsRequest
-	(*WatchRequestLogsRequest)(nil),              // 109: clara.v1.WatchRequestLogsRequest
-	(*ClearRequestLogsRequest)(nil),              // 110: clara.v1.ClearRequestLogsRequest
-	(*GetLogRetentionRequest)(nil),               // 111: clara.v1.GetLogRetentionRequest
-	(*SetLogRetentionRequest)(nil),               // 112: clara.v1.SetLogRetentionRequest
-	(*ExportRequestLogsRequest)(nil),             // 113: clara.v1.ExportRequestLogsRequest
-	(*ExportAuditRequest)(nil),                   // 114: clara.v1.ExportAuditRequest
-	(*GetClaraResponse)(nil),                     // 115: clara.v1.GetClaraResponse
-	(*SendClaraMessageResponse)(nil),             // 116: clara.v1.SendClaraMessageResponse
-	(*GetClaraTimelineResponse)(nil),             // 117: clara.v1.GetClaraTimelineResponse
-	(*SetClaraMessageReactionResponse)(nil),      // 118: clara.v1.SetClaraMessageReactionResponse
-	(*WatchClaraResponse)(nil),                   // 119: clara.v1.WatchClaraResponse
-	(*StopClaraRunResponse)(nil),                 // 120: clara.v1.StopClaraRunResponse
-	(*RewriteClaraContextResponse)(nil),          // 121: clara.v1.RewriteClaraContextResponse
-	(*FoldConversationResponse)(nil),             // 122: clara.v1.FoldConversationResponse
-	(*UpdateComposerSettingsResponse)(nil),       // 123: clara.v1.UpdateComposerSettingsResponse
-	(*GetMessageQueueResponse)(nil),              // 124: clara.v1.GetMessageQueueResponse
-	(*UpdateMessageQueueResponse)(nil),           // 125: clara.v1.UpdateMessageQueueResponse
-	(*GetPreferencesResponse)(nil),               // 126: clara.v1.GetPreferencesResponse
-	(*UpdateAppearanceResponse)(nil),             // 127: clara.v1.UpdateAppearanceResponse
-	(*UpdateSidebarSettingsResponse)(nil),        // 128: clara.v1.UpdateSidebarSettingsResponse
-	(*GetSidebarResponse)(nil),                   // 129: clara.v1.GetSidebarResponse
-	(*PutSidebarGroupResponse)(nil),              // 130: clara.v1.PutSidebarGroupResponse
-	(*DeleteSidebarGroupResponse)(nil),           // 131: clara.v1.DeleteSidebarGroupResponse
-	(*ReorderSidebarResponse)(nil),               // 132: clara.v1.ReorderSidebarResponse
-	(*MoveSidebarConversationResponse)(nil),      // 133: clara.v1.MoveSidebarConversationResponse
-	(*GetAuthMethodsResponse)(nil),               // 134: clara.v1.GetAuthMethodsResponse
-	(*ChangePasswordResponse)(nil),               // 135: clara.v1.ChangePasswordResponse
-	(*ListSessionsResponse)(nil),                 // 136: clara.v1.ListSessionsResponse
-	(*RevokeSessionResponse)(nil),                // 137: clara.v1.RevokeSessionResponse
-	(*GetAPIKeyResponse)(nil),                    // 138: clara.v1.GetAPIKeyResponse
-	(*RotateAPIKeyResponse)(nil),                 // 139: clara.v1.RotateAPIKeyResponse
-	(*ListAccountsResponse)(nil),                 // 140: clara.v1.ListAccountsResponse
-	(*CreateAccountResponse)(nil),                // 141: clara.v1.CreateAccountResponse
-	(*DeleteAccountResponse)(nil),                // 142: clara.v1.DeleteAccountResponse
-	(*ListAuditResponse)(nil),                    // 143: clara.v1.ListAuditResponse
-	(*RegisterResponse)(nil),                     // 144: clara.v1.RegisterResponse
-	(*LoginResponse)(nil),                        // 145: clara.v1.LoginResponse
-	(*LogoutResponse)(nil),                       // 146: clara.v1.LogoutResponse
-	(*GetUsageResponse)(nil),                     // 147: clara.v1.GetUsageResponse
-	(*GetAccountResponse)(nil),                   // 148: clara.v1.GetAccountResponse
-	(*UpdateAccountResponse)(nil),                // 149: clara.v1.UpdateAccountResponse
-	(*ListModelsResponse)(nil),                   // 150: clara.v1.ListModelsResponse
-	(*SetConversationPresentationResponse)(nil),  // 151: clara.v1.SetConversationPresentationResponse
-	(*ControlClaraResponse)(nil),                 // 152: clara.v1.ControlClaraResponse
-	(*ListConversationsResponse)(nil),            // 153: clara.v1.ListConversationsResponse
-	(*ListConversationActivityResponse)(nil),     // 154: clara.v1.ListConversationActivityResponse
-	(*MarkConversationReadResponse)(nil),         // 155: clara.v1.MarkConversationReadResponse
-	(*CreateConversationResponse)(nil),           // 156: clara.v1.CreateConversationResponse
-	(*SaveTemporaryConversationResponse)(nil),    // 157: clara.v1.SaveTemporaryConversationResponse
-	(*DiscardTemporaryConversationResponse)(nil), // 158: clara.v1.DiscardTemporaryConversationResponse
-	(*UpdateConversationResponse)(nil),           // 159: clara.v1.UpdateConversationResponse
-	(*SetConversationLockedResponse)(nil),        // 160: clara.v1.SetConversationLockedResponse
-	(*BranchConversationResponse)(nil),           // 161: clara.v1.BranchConversationResponse
-	(*CompressConversationResponse)(nil),         // 162: clara.v1.CompressConversationResponse
-	(*SetPlanModeResponse)(nil),                  // 163: clara.v1.SetPlanModeResponse
-	(*ApprovePlanResponse)(nil),                  // 164: clara.v1.ApprovePlanResponse
-	(*SetMessageFeedbackResponse)(nil),           // 165: clara.v1.SetMessageFeedbackResponse
-	(*ListAdminMessageFeedbackResponse)(nil),     // 166: clara.v1.ListAdminMessageFeedbackResponse
-	(*GetAdminMessageFeedbackResponse)(nil),      // 167: clara.v1.GetAdminMessageFeedbackResponse
-	(*GetToolCallDetailsResponse)(nil),           // 168: clara.v1.GetToolCallDetailsResponse
-	(*GetGoalResponse)(nil),                      // 169: clara.v1.GetGoalResponse
-	(*SetGoalResponse)(nil),                      // 170: clara.v1.SetGoalResponse
-	(*DeleteConversationResponse)(nil),           // 171: clara.v1.DeleteConversationResponse
-	(*GetTimelineResponse)(nil),                  // 172: clara.v1.GetTimelineResponse
-	(*SendMessageResponse)(nil),                  // 173: clara.v1.SendMessageResponse
-	(*RegenerateReplyResponse)(nil),              // 174: clara.v1.RegenerateReplyResponse
-	(*AnswerQuestionResponse)(nil),               // 175: clara.v1.AnswerQuestionResponse
-	(*ConfirmInterruptedTurnResponse)(nil),       // 176: clara.v1.ConfirmInterruptedTurnResponse
-	(*RetryChannelDeliveryResponse)(nil),         // 177: clara.v1.RetryChannelDeliveryResponse
-	(*StopTurnResponse)(nil),                     // 178: clara.v1.StopTurnResponse
-	(*WatchConversationResponse)(nil),            // 179: clara.v1.WatchConversationResponse
-	(*SearchMessagesResponse)(nil),               // 180: clara.v1.SearchMessagesResponse
-	(*CreateDownloadResponse)(nil),               // 181: clara.v1.CreateDownloadResponse
-	(*MakeDirectoryResponse)(nil),                // 182: clara.v1.MakeDirectoryResponse
-	(*MoveFileResponse)(nil),                     // 183: clara.v1.MoveFileResponse
-	(*CopyFileResponse)(nil),                     // 184: clara.v1.CopyFileResponse
-	(*DeleteFileResponse)(nil),                   // 185: clara.v1.DeleteFileResponse
-	(*ListTrashResponse)(nil),                    // 186: clara.v1.ListTrashResponse
-	(*RestoreTrashResponse)(nil),                 // 187: clara.v1.RestoreTrashResponse
-	(*PurgeTrashResponse)(nil),                   // 188: clara.v1.PurgeTrashResponse
-	(*ClearTrashResponse)(nil),                   // 189: clara.v1.ClearTrashResponse
-	(*ProbeDeviceResponse)(nil),                  // 190: clara.v1.ProbeDeviceResponse
-	(*ListFilesResponse)(nil),                    // 191: clara.v1.ListFilesResponse
-	(*ListSkillsResponse)(nil),                   // 192: clara.v1.ListSkillsResponse
-	(*ListDevicesResponse)(nil),                  // 193: clara.v1.ListDevicesResponse
-	(*PutDeviceResponse)(nil),                    // 194: clara.v1.PutDeviceResponse
-	(*GetSpeechResponse)(nil),                    // 195: clara.v1.GetSpeechResponse
-	(*SetSpeechResponse)(nil),                    // 196: clara.v1.SetSpeechResponse
-	(*SynthesizeSpeechResponse)(nil),             // 197: clara.v1.SynthesizeSpeechResponse
-	(*ListAutomationsResponse)(nil),              // 198: clara.v1.ListAutomationsResponse
-	(*PutAutomationResponse)(nil),                // 199: clara.v1.PutAutomationResponse
-	(*DeleteAutomationResponse)(nil),             // 200: clara.v1.DeleteAutomationResponse
-	(*ListChannelsResponse)(nil),                 // 201: clara.v1.ListChannelsResponse
-	(*PutChannelResponse)(nil),                   // 202: clara.v1.PutChannelResponse
-	(*DeleteChannelResponse)(nil),                // 203: clara.v1.DeleteChannelResponse
-	(*StartWeChatResponse)(nil),                  // 204: clara.v1.StartWeChatResponse
-	(*CheckWeChatResponse)(nil),                  // 205: clara.v1.CheckWeChatResponse
-	(*GetDiagnosticsResponse)(nil),               // 206: clara.v1.GetDiagnosticsResponse
-	(*GetAdminAccountResponse)(nil),              // 207: clara.v1.GetAdminAccountResponse
-	(*EditAccountResponse)(nil),                  // 208: clara.v1.EditAccountResponse
-	(*IssueLoginLinkResponse)(nil),               // 209: clara.v1.IssueLoginLinkResponse
-	(*RedeemLoginLinkResponse)(nil),              // 210: clara.v1.RedeemLoginLinkResponse
-	(*RevealModelChannelValueResponse)(nil),      // 211: clara.v1.RevealModelChannelValueResponse
-	(*SwitchManagedModelUpstreamResponse)(nil),   // 212: clara.v1.SwitchManagedModelUpstreamResponse
-	(*ListRoutingOptionsResponse)(nil),           // 213: clara.v1.ListRoutingOptionsResponse
-	(*DiscoverChannelModelsResponse)(nil),        // 214: clara.v1.DiscoverChannelModelsResponse
-	(*ListModelChannelsResponse)(nil),            // 215: clara.v1.ListModelChannelsResponse
-	(*PutModelChannelResponse)(nil),              // 216: clara.v1.PutModelChannelResponse
-	(*DeleteModelChannelResponse)(nil),           // 217: clara.v1.DeleteModelChannelResponse
-	(*ListManagedModelsResponse)(nil),            // 218: clara.v1.ListManagedModelsResponse
-	(*PutManagedModelResponse)(nil),              // 219: clara.v1.PutManagedModelResponse
-	(*DeleteManagedModelResponse)(nil),           // 220: clara.v1.DeleteManagedModelResponse
-	(*GetRequestLogBodyResponse)(nil),            // 221: clara.v1.GetRequestLogBodyResponse
-	(*CreateRequestLogExportResponse)(nil),       // 222: clara.v1.CreateRequestLogExportResponse
-	(*ListRequestLogsResponse)(nil),              // 223: clara.v1.ListRequestLogsResponse
-	(*WatchRequestLogsResponse)(nil),             // 224: clara.v1.WatchRequestLogsResponse
-	(*ClearRequestLogsResponse)(nil),             // 225: clara.v1.ClearRequestLogsResponse
-	(*GetLogRetentionResponse)(nil),              // 226: clara.v1.GetLogRetentionResponse
-	(*SetLogRetentionResponse)(nil),              // 227: clara.v1.SetLogRetentionResponse
-	(*ExportRequestLogsResponse)(nil),            // 228: clara.v1.ExportRequestLogsResponse
-	(*ExportAuditResponse)(nil),                  // 229: clara.v1.ExportAuditResponse
+	(*ListAutomationMessagesRequest)(nil),        // 86: clara.v1.ListAutomationMessagesRequest
+	(*AddAutomationMessageRequest)(nil),          // 87: clara.v1.AddAutomationMessageRequest
+	(*MarkAutomationMessageReadRequest)(nil),     // 88: clara.v1.MarkAutomationMessageReadRequest
+	(*DeleteAutomationMessageRequest)(nil),       // 89: clara.v1.DeleteAutomationMessageRequest
+	(*RunAutomationNowRequest)(nil),              // 90: clara.v1.RunAutomationNowRequest
+	(*GetAutomationInboxTokenRequest)(nil),       // 91: clara.v1.GetAutomationInboxTokenRequest
+	(*RotateAutomationInboxTokenRequest)(nil),    // 92: clara.v1.RotateAutomationInboxTokenRequest
+	(*ListChannelsRequest)(nil),                  // 93: clara.v1.ListChannelsRequest
+	(*PutChannelRequest)(nil),                    // 94: clara.v1.PutChannelRequest
+	(*DeleteChannelRequest)(nil),                 // 95: clara.v1.DeleteChannelRequest
+	(*StartWeChatRequest)(nil),                   // 96: clara.v1.StartWeChatRequest
+	(*CheckWeChatRequest)(nil),                   // 97: clara.v1.CheckWeChatRequest
+	(*GetDiagnosticsRequest)(nil),                // 98: clara.v1.GetDiagnosticsRequest
+	(*GetAdminAccountRequest)(nil),               // 99: clara.v1.GetAdminAccountRequest
+	(*EditAccountRequest)(nil),                   // 100: clara.v1.EditAccountRequest
+	(*IssueLoginLinkRequest)(nil),                // 101: clara.v1.IssueLoginLinkRequest
+	(*RedeemLoginLinkRequest)(nil),               // 102: clara.v1.RedeemLoginLinkRequest
+	(*RevealModelChannelValueRequest)(nil),       // 103: clara.v1.RevealModelChannelValueRequest
+	(*SwitchManagedModelUpstreamRequest)(nil),    // 104: clara.v1.SwitchManagedModelUpstreamRequest
+	(*ListRoutingOptionsRequest)(nil),            // 105: clara.v1.ListRoutingOptionsRequest
+	(*DiscoverChannelModelsRequest)(nil),         // 106: clara.v1.DiscoverChannelModelsRequest
+	(*ListModelChannelsRequest)(nil),             // 107: clara.v1.ListModelChannelsRequest
+	(*PutModelChannelRequest)(nil),               // 108: clara.v1.PutModelChannelRequest
+	(*DeleteModelChannelRequest)(nil),            // 109: clara.v1.DeleteModelChannelRequest
+	(*ListManagedModelsRequest)(nil),             // 110: clara.v1.ListManagedModelsRequest
+	(*PutManagedModelRequest)(nil),               // 111: clara.v1.PutManagedModelRequest
+	(*DeleteManagedModelRequest)(nil),            // 112: clara.v1.DeleteManagedModelRequest
+	(*GetRequestLogBodyRequest)(nil),             // 113: clara.v1.GetRequestLogBodyRequest
+	(*CreateRequestLogExportRequest)(nil),        // 114: clara.v1.CreateRequestLogExportRequest
+	(*ListRequestLogsRequest)(nil),               // 115: clara.v1.ListRequestLogsRequest
+	(*WatchRequestLogsRequest)(nil),              // 116: clara.v1.WatchRequestLogsRequest
+	(*ClearRequestLogsRequest)(nil),              // 117: clara.v1.ClearRequestLogsRequest
+	(*GetLogRetentionRequest)(nil),               // 118: clara.v1.GetLogRetentionRequest
+	(*SetLogRetentionRequest)(nil),               // 119: clara.v1.SetLogRetentionRequest
+	(*ExportRequestLogsRequest)(nil),             // 120: clara.v1.ExportRequestLogsRequest
+	(*ExportAuditRequest)(nil),                   // 121: clara.v1.ExportAuditRequest
+	(*GetClaraResponse)(nil),                     // 122: clara.v1.GetClaraResponse
+	(*SendClaraMessageResponse)(nil),             // 123: clara.v1.SendClaraMessageResponse
+	(*GetClaraTimelineResponse)(nil),             // 124: clara.v1.GetClaraTimelineResponse
+	(*SetClaraMessageReactionResponse)(nil),      // 125: clara.v1.SetClaraMessageReactionResponse
+	(*WatchClaraResponse)(nil),                   // 126: clara.v1.WatchClaraResponse
+	(*StopClaraRunResponse)(nil),                 // 127: clara.v1.StopClaraRunResponse
+	(*RewriteClaraContextResponse)(nil),          // 128: clara.v1.RewriteClaraContextResponse
+	(*FoldConversationResponse)(nil),             // 129: clara.v1.FoldConversationResponse
+	(*UpdateComposerSettingsResponse)(nil),       // 130: clara.v1.UpdateComposerSettingsResponse
+	(*GetMessageQueueResponse)(nil),              // 131: clara.v1.GetMessageQueueResponse
+	(*UpdateMessageQueueResponse)(nil),           // 132: clara.v1.UpdateMessageQueueResponse
+	(*GetPreferencesResponse)(nil),               // 133: clara.v1.GetPreferencesResponse
+	(*UpdateAppearanceResponse)(nil),             // 134: clara.v1.UpdateAppearanceResponse
+	(*UpdateSidebarSettingsResponse)(nil),        // 135: clara.v1.UpdateSidebarSettingsResponse
+	(*GetSidebarResponse)(nil),                   // 136: clara.v1.GetSidebarResponse
+	(*PutSidebarGroupResponse)(nil),              // 137: clara.v1.PutSidebarGroupResponse
+	(*DeleteSidebarGroupResponse)(nil),           // 138: clara.v1.DeleteSidebarGroupResponse
+	(*ReorderSidebarResponse)(nil),               // 139: clara.v1.ReorderSidebarResponse
+	(*MoveSidebarConversationResponse)(nil),      // 140: clara.v1.MoveSidebarConversationResponse
+	(*GetAuthMethodsResponse)(nil),               // 141: clara.v1.GetAuthMethodsResponse
+	(*ChangePasswordResponse)(nil),               // 142: clara.v1.ChangePasswordResponse
+	(*ListSessionsResponse)(nil),                 // 143: clara.v1.ListSessionsResponse
+	(*RevokeSessionResponse)(nil),                // 144: clara.v1.RevokeSessionResponse
+	(*GetAPIKeyResponse)(nil),                    // 145: clara.v1.GetAPIKeyResponse
+	(*RotateAPIKeyResponse)(nil),                 // 146: clara.v1.RotateAPIKeyResponse
+	(*ListAccountsResponse)(nil),                 // 147: clara.v1.ListAccountsResponse
+	(*CreateAccountResponse)(nil),                // 148: clara.v1.CreateAccountResponse
+	(*DeleteAccountResponse)(nil),                // 149: clara.v1.DeleteAccountResponse
+	(*ListAuditResponse)(nil),                    // 150: clara.v1.ListAuditResponse
+	(*RegisterResponse)(nil),                     // 151: clara.v1.RegisterResponse
+	(*LoginResponse)(nil),                        // 152: clara.v1.LoginResponse
+	(*LogoutResponse)(nil),                       // 153: clara.v1.LogoutResponse
+	(*GetUsageResponse)(nil),                     // 154: clara.v1.GetUsageResponse
+	(*GetAccountResponse)(nil),                   // 155: clara.v1.GetAccountResponse
+	(*UpdateAccountResponse)(nil),                // 156: clara.v1.UpdateAccountResponse
+	(*ListModelsResponse)(nil),                   // 157: clara.v1.ListModelsResponse
+	(*SetConversationPresentationResponse)(nil),  // 158: clara.v1.SetConversationPresentationResponse
+	(*ControlClaraResponse)(nil),                 // 159: clara.v1.ControlClaraResponse
+	(*ListConversationsResponse)(nil),            // 160: clara.v1.ListConversationsResponse
+	(*ListConversationActivityResponse)(nil),     // 161: clara.v1.ListConversationActivityResponse
+	(*MarkConversationReadResponse)(nil),         // 162: clara.v1.MarkConversationReadResponse
+	(*CreateConversationResponse)(nil),           // 163: clara.v1.CreateConversationResponse
+	(*SaveTemporaryConversationResponse)(nil),    // 164: clara.v1.SaveTemporaryConversationResponse
+	(*DiscardTemporaryConversationResponse)(nil), // 165: clara.v1.DiscardTemporaryConversationResponse
+	(*UpdateConversationResponse)(nil),           // 166: clara.v1.UpdateConversationResponse
+	(*SetConversationLockedResponse)(nil),        // 167: clara.v1.SetConversationLockedResponse
+	(*BranchConversationResponse)(nil),           // 168: clara.v1.BranchConversationResponse
+	(*CompressConversationResponse)(nil),         // 169: clara.v1.CompressConversationResponse
+	(*SetPlanModeResponse)(nil),                  // 170: clara.v1.SetPlanModeResponse
+	(*ApprovePlanResponse)(nil),                  // 171: clara.v1.ApprovePlanResponse
+	(*SetMessageFeedbackResponse)(nil),           // 172: clara.v1.SetMessageFeedbackResponse
+	(*ListAdminMessageFeedbackResponse)(nil),     // 173: clara.v1.ListAdminMessageFeedbackResponse
+	(*GetAdminMessageFeedbackResponse)(nil),      // 174: clara.v1.GetAdminMessageFeedbackResponse
+	(*GetToolCallDetailsResponse)(nil),           // 175: clara.v1.GetToolCallDetailsResponse
+	(*GetGoalResponse)(nil),                      // 176: clara.v1.GetGoalResponse
+	(*SetGoalResponse)(nil),                      // 177: clara.v1.SetGoalResponse
+	(*DeleteConversationResponse)(nil),           // 178: clara.v1.DeleteConversationResponse
+	(*GetTimelineResponse)(nil),                  // 179: clara.v1.GetTimelineResponse
+	(*SendMessageResponse)(nil),                  // 180: clara.v1.SendMessageResponse
+	(*RegenerateReplyResponse)(nil),              // 181: clara.v1.RegenerateReplyResponse
+	(*AnswerQuestionResponse)(nil),               // 182: clara.v1.AnswerQuestionResponse
+	(*ConfirmInterruptedTurnResponse)(nil),       // 183: clara.v1.ConfirmInterruptedTurnResponse
+	(*RetryChannelDeliveryResponse)(nil),         // 184: clara.v1.RetryChannelDeliveryResponse
+	(*StopTurnResponse)(nil),                     // 185: clara.v1.StopTurnResponse
+	(*WatchConversationResponse)(nil),            // 186: clara.v1.WatchConversationResponse
+	(*SearchMessagesResponse)(nil),               // 187: clara.v1.SearchMessagesResponse
+	(*CreateDownloadResponse)(nil),               // 188: clara.v1.CreateDownloadResponse
+	(*MakeDirectoryResponse)(nil),                // 189: clara.v1.MakeDirectoryResponse
+	(*MoveFileResponse)(nil),                     // 190: clara.v1.MoveFileResponse
+	(*CopyFileResponse)(nil),                     // 191: clara.v1.CopyFileResponse
+	(*DeleteFileResponse)(nil),                   // 192: clara.v1.DeleteFileResponse
+	(*ListTrashResponse)(nil),                    // 193: clara.v1.ListTrashResponse
+	(*RestoreTrashResponse)(nil),                 // 194: clara.v1.RestoreTrashResponse
+	(*PurgeTrashResponse)(nil),                   // 195: clara.v1.PurgeTrashResponse
+	(*ClearTrashResponse)(nil),                   // 196: clara.v1.ClearTrashResponse
+	(*ProbeDeviceResponse)(nil),                  // 197: clara.v1.ProbeDeviceResponse
+	(*ListFilesResponse)(nil),                    // 198: clara.v1.ListFilesResponse
+	(*ListSkillsResponse)(nil),                   // 199: clara.v1.ListSkillsResponse
+	(*ListDevicesResponse)(nil),                  // 200: clara.v1.ListDevicesResponse
+	(*PutDeviceResponse)(nil),                    // 201: clara.v1.PutDeviceResponse
+	(*GetSpeechResponse)(nil),                    // 202: clara.v1.GetSpeechResponse
+	(*SetSpeechResponse)(nil),                    // 203: clara.v1.SetSpeechResponse
+	(*SynthesizeSpeechResponse)(nil),             // 204: clara.v1.SynthesizeSpeechResponse
+	(*ListAutomationsResponse)(nil),              // 205: clara.v1.ListAutomationsResponse
+	(*PutAutomationResponse)(nil),                // 206: clara.v1.PutAutomationResponse
+	(*DeleteAutomationResponse)(nil),             // 207: clara.v1.DeleteAutomationResponse
+	(*ListAutomationMessagesResponse)(nil),       // 208: clara.v1.ListAutomationMessagesResponse
+	(*AddAutomationMessageResponse)(nil),         // 209: clara.v1.AddAutomationMessageResponse
+	(*MarkAutomationMessageReadResponse)(nil),    // 210: clara.v1.MarkAutomationMessageReadResponse
+	(*DeleteAutomationMessageResponse)(nil),      // 211: clara.v1.DeleteAutomationMessageResponse
+	(*RunAutomationNowResponse)(nil),             // 212: clara.v1.RunAutomationNowResponse
+	(*GetAutomationInboxTokenResponse)(nil),      // 213: clara.v1.GetAutomationInboxTokenResponse
+	(*RotateAutomationInboxTokenResponse)(nil),   // 214: clara.v1.RotateAutomationInboxTokenResponse
+	(*ListChannelsResponse)(nil),                 // 215: clara.v1.ListChannelsResponse
+	(*PutChannelResponse)(nil),                   // 216: clara.v1.PutChannelResponse
+	(*DeleteChannelResponse)(nil),                // 217: clara.v1.DeleteChannelResponse
+	(*StartWeChatResponse)(nil),                  // 218: clara.v1.StartWeChatResponse
+	(*CheckWeChatResponse)(nil),                  // 219: clara.v1.CheckWeChatResponse
+	(*GetDiagnosticsResponse)(nil),               // 220: clara.v1.GetDiagnosticsResponse
+	(*GetAdminAccountResponse)(nil),              // 221: clara.v1.GetAdminAccountResponse
+	(*EditAccountResponse)(nil),                  // 222: clara.v1.EditAccountResponse
+	(*IssueLoginLinkResponse)(nil),               // 223: clara.v1.IssueLoginLinkResponse
+	(*RedeemLoginLinkResponse)(nil),              // 224: clara.v1.RedeemLoginLinkResponse
+	(*RevealModelChannelValueResponse)(nil),      // 225: clara.v1.RevealModelChannelValueResponse
+	(*SwitchManagedModelUpstreamResponse)(nil),   // 226: clara.v1.SwitchManagedModelUpstreamResponse
+	(*ListRoutingOptionsResponse)(nil),           // 227: clara.v1.ListRoutingOptionsResponse
+	(*DiscoverChannelModelsResponse)(nil),        // 228: clara.v1.DiscoverChannelModelsResponse
+	(*ListModelChannelsResponse)(nil),            // 229: clara.v1.ListModelChannelsResponse
+	(*PutModelChannelResponse)(nil),              // 230: clara.v1.PutModelChannelResponse
+	(*DeleteModelChannelResponse)(nil),           // 231: clara.v1.DeleteModelChannelResponse
+	(*ListManagedModelsResponse)(nil),            // 232: clara.v1.ListManagedModelsResponse
+	(*PutManagedModelResponse)(nil),              // 233: clara.v1.PutManagedModelResponse
+	(*DeleteManagedModelResponse)(nil),           // 234: clara.v1.DeleteManagedModelResponse
+	(*GetRequestLogBodyResponse)(nil),            // 235: clara.v1.GetRequestLogBodyResponse
+	(*CreateRequestLogExportResponse)(nil),       // 236: clara.v1.CreateRequestLogExportResponse
+	(*ListRequestLogsResponse)(nil),              // 237: clara.v1.ListRequestLogsResponse
+	(*WatchRequestLogsResponse)(nil),             // 238: clara.v1.WatchRequestLogsResponse
+	(*ClearRequestLogsResponse)(nil),             // 239: clara.v1.ClearRequestLogsResponse
+	(*GetLogRetentionResponse)(nil),              // 240: clara.v1.GetLogRetentionResponse
+	(*SetLogRetentionResponse)(nil),              // 241: clara.v1.SetLogRetentionResponse
+	(*ExportRequestLogsResponse)(nil),            // 242: clara.v1.ExportRequestLogsResponse
+	(*ExportAuditResponse)(nil),                  // 243: clara.v1.ExportAuditResponse
 }
 var file_clara_v1_cloud_proto_depIdxs = []int32{
 	0,   // 0: clara.v1.CloudService.GetClara:input_type -> clara.v1.GetClaraRequest
@@ -470,152 +491,166 @@ var file_clara_v1_cloud_proto_depIdxs = []int32{
 	83,  // 83: clara.v1.CloudService.ListAutomations:input_type -> clara.v1.ListAutomationsRequest
 	84,  // 84: clara.v1.CloudService.PutAutomation:input_type -> clara.v1.PutAutomationRequest
 	85,  // 85: clara.v1.CloudService.DeleteAutomation:input_type -> clara.v1.DeleteAutomationRequest
-	86,  // 86: clara.v1.CloudService.ListChannels:input_type -> clara.v1.ListChannelsRequest
-	87,  // 87: clara.v1.CloudService.PutChannel:input_type -> clara.v1.PutChannelRequest
-	88,  // 88: clara.v1.CloudService.DeleteChannel:input_type -> clara.v1.DeleteChannelRequest
-	89,  // 89: clara.v1.CloudService.StartWeChat:input_type -> clara.v1.StartWeChatRequest
-	90,  // 90: clara.v1.CloudService.CheckWeChat:input_type -> clara.v1.CheckWeChatRequest
-	91,  // 91: clara.v1.CloudService.GetDiagnostics:input_type -> clara.v1.GetDiagnosticsRequest
-	92,  // 92: clara.v1.CloudService.GetAdminAccount:input_type -> clara.v1.GetAdminAccountRequest
-	93,  // 93: clara.v1.CloudService.EditAccount:input_type -> clara.v1.EditAccountRequest
-	94,  // 94: clara.v1.CloudService.IssueLoginLink:input_type -> clara.v1.IssueLoginLinkRequest
-	95,  // 95: clara.v1.CloudService.RedeemLoginLink:input_type -> clara.v1.RedeemLoginLinkRequest
-	96,  // 96: clara.v1.CloudService.RevealModelChannelValue:input_type -> clara.v1.RevealModelChannelValueRequest
-	97,  // 97: clara.v1.CloudService.SwitchManagedModelUpstream:input_type -> clara.v1.SwitchManagedModelUpstreamRequest
-	98,  // 98: clara.v1.CloudService.ListRoutingOptions:input_type -> clara.v1.ListRoutingOptionsRequest
-	99,  // 99: clara.v1.CloudService.DiscoverChannelModels:input_type -> clara.v1.DiscoverChannelModelsRequest
-	100, // 100: clara.v1.CloudService.ListModelChannels:input_type -> clara.v1.ListModelChannelsRequest
-	101, // 101: clara.v1.CloudService.PutModelChannel:input_type -> clara.v1.PutModelChannelRequest
-	102, // 102: clara.v1.CloudService.DeleteModelChannel:input_type -> clara.v1.DeleteModelChannelRequest
-	103, // 103: clara.v1.CloudService.ListManagedModels:input_type -> clara.v1.ListManagedModelsRequest
-	104, // 104: clara.v1.CloudService.PutManagedModel:input_type -> clara.v1.PutManagedModelRequest
-	105, // 105: clara.v1.CloudService.DeleteManagedModel:input_type -> clara.v1.DeleteManagedModelRequest
-	106, // 106: clara.v1.CloudService.GetRequestLogBody:input_type -> clara.v1.GetRequestLogBodyRequest
-	107, // 107: clara.v1.CloudService.CreateRequestLogExport:input_type -> clara.v1.CreateRequestLogExportRequest
-	108, // 108: clara.v1.CloudService.ListRequestLogs:input_type -> clara.v1.ListRequestLogsRequest
-	109, // 109: clara.v1.CloudService.WatchRequestLogs:input_type -> clara.v1.WatchRequestLogsRequest
-	110, // 110: clara.v1.CloudService.ClearRequestLogs:input_type -> clara.v1.ClearRequestLogsRequest
-	111, // 111: clara.v1.CloudService.GetLogRetention:input_type -> clara.v1.GetLogRetentionRequest
-	112, // 112: clara.v1.CloudService.SetLogRetention:input_type -> clara.v1.SetLogRetentionRequest
-	113, // 113: clara.v1.CloudService.ExportRequestLogs:input_type -> clara.v1.ExportRequestLogsRequest
-	114, // 114: clara.v1.CloudService.ExportAudit:input_type -> clara.v1.ExportAuditRequest
-	115, // 115: clara.v1.CloudService.GetClara:output_type -> clara.v1.GetClaraResponse
-	116, // 116: clara.v1.CloudService.SendClaraMessage:output_type -> clara.v1.SendClaraMessageResponse
-	117, // 117: clara.v1.CloudService.GetClaraTimeline:output_type -> clara.v1.GetClaraTimelineResponse
-	118, // 118: clara.v1.CloudService.SetClaraMessageReaction:output_type -> clara.v1.SetClaraMessageReactionResponse
-	119, // 119: clara.v1.CloudService.WatchClara:output_type -> clara.v1.WatchClaraResponse
-	120, // 120: clara.v1.CloudService.StopClaraRun:output_type -> clara.v1.StopClaraRunResponse
-	121, // 121: clara.v1.CloudService.RewriteClaraContext:output_type -> clara.v1.RewriteClaraContextResponse
-	122, // 122: clara.v1.CloudService.FoldConversation:output_type -> clara.v1.FoldConversationResponse
-	123, // 123: clara.v1.CloudService.UpdateComposerSettings:output_type -> clara.v1.UpdateComposerSettingsResponse
-	124, // 124: clara.v1.CloudService.GetMessageQueue:output_type -> clara.v1.GetMessageQueueResponse
-	125, // 125: clara.v1.CloudService.UpdateMessageQueue:output_type -> clara.v1.UpdateMessageQueueResponse
-	126, // 126: clara.v1.CloudService.GetPreferences:output_type -> clara.v1.GetPreferencesResponse
-	127, // 127: clara.v1.CloudService.UpdateAppearance:output_type -> clara.v1.UpdateAppearanceResponse
-	128, // 128: clara.v1.CloudService.UpdateSidebarSettings:output_type -> clara.v1.UpdateSidebarSettingsResponse
-	129, // 129: clara.v1.CloudService.GetSidebar:output_type -> clara.v1.GetSidebarResponse
-	130, // 130: clara.v1.CloudService.PutSidebarGroup:output_type -> clara.v1.PutSidebarGroupResponse
-	131, // 131: clara.v1.CloudService.DeleteSidebarGroup:output_type -> clara.v1.DeleteSidebarGroupResponse
-	132, // 132: clara.v1.CloudService.ReorderSidebar:output_type -> clara.v1.ReorderSidebarResponse
-	133, // 133: clara.v1.CloudService.MoveSidebarConversation:output_type -> clara.v1.MoveSidebarConversationResponse
-	134, // 134: clara.v1.CloudService.GetAuthMethods:output_type -> clara.v1.GetAuthMethodsResponse
-	135, // 135: clara.v1.CloudService.ChangePassword:output_type -> clara.v1.ChangePasswordResponse
-	136, // 136: clara.v1.CloudService.ListSessions:output_type -> clara.v1.ListSessionsResponse
-	137, // 137: clara.v1.CloudService.RevokeSession:output_type -> clara.v1.RevokeSessionResponse
-	138, // 138: clara.v1.CloudService.GetAPIKey:output_type -> clara.v1.GetAPIKeyResponse
-	139, // 139: clara.v1.CloudService.RotateAPIKey:output_type -> clara.v1.RotateAPIKeyResponse
-	140, // 140: clara.v1.CloudService.ListAccounts:output_type -> clara.v1.ListAccountsResponse
-	141, // 141: clara.v1.CloudService.CreateAccount:output_type -> clara.v1.CreateAccountResponse
-	142, // 142: clara.v1.CloudService.DeleteAccount:output_type -> clara.v1.DeleteAccountResponse
-	143, // 143: clara.v1.CloudService.ListAudit:output_type -> clara.v1.ListAuditResponse
-	144, // 144: clara.v1.CloudService.Register:output_type -> clara.v1.RegisterResponse
-	145, // 145: clara.v1.CloudService.Login:output_type -> clara.v1.LoginResponse
-	146, // 146: clara.v1.CloudService.Logout:output_type -> clara.v1.LogoutResponse
-	147, // 147: clara.v1.CloudService.GetUsage:output_type -> clara.v1.GetUsageResponse
-	148, // 148: clara.v1.CloudService.GetAccount:output_type -> clara.v1.GetAccountResponse
-	149, // 149: clara.v1.CloudService.UpdateAccount:output_type -> clara.v1.UpdateAccountResponse
-	150, // 150: clara.v1.CloudService.ListModels:output_type -> clara.v1.ListModelsResponse
-	151, // 151: clara.v1.CloudService.SetConversationPresentation:output_type -> clara.v1.SetConversationPresentationResponse
-	152, // 152: clara.v1.CloudService.ControlClara:output_type -> clara.v1.ControlClaraResponse
-	153, // 153: clara.v1.CloudService.ListConversations:output_type -> clara.v1.ListConversationsResponse
-	154, // 154: clara.v1.CloudService.ListConversationActivity:output_type -> clara.v1.ListConversationActivityResponse
-	155, // 155: clara.v1.CloudService.MarkConversationRead:output_type -> clara.v1.MarkConversationReadResponse
-	156, // 156: clara.v1.CloudService.CreateConversation:output_type -> clara.v1.CreateConversationResponse
-	157, // 157: clara.v1.CloudService.SaveTemporaryConversation:output_type -> clara.v1.SaveTemporaryConversationResponse
-	158, // 158: clara.v1.CloudService.DiscardTemporaryConversation:output_type -> clara.v1.DiscardTemporaryConversationResponse
-	159, // 159: clara.v1.CloudService.UpdateConversation:output_type -> clara.v1.UpdateConversationResponse
-	160, // 160: clara.v1.CloudService.SetConversationLocked:output_type -> clara.v1.SetConversationLockedResponse
-	161, // 161: clara.v1.CloudService.BranchConversation:output_type -> clara.v1.BranchConversationResponse
-	162, // 162: clara.v1.CloudService.CompressConversation:output_type -> clara.v1.CompressConversationResponse
-	163, // 163: clara.v1.CloudService.SetPlanMode:output_type -> clara.v1.SetPlanModeResponse
-	164, // 164: clara.v1.CloudService.ApprovePlan:output_type -> clara.v1.ApprovePlanResponse
-	165, // 165: clara.v1.CloudService.SetMessageFeedback:output_type -> clara.v1.SetMessageFeedbackResponse
-	166, // 166: clara.v1.CloudService.ListAdminMessageFeedback:output_type -> clara.v1.ListAdminMessageFeedbackResponse
-	167, // 167: clara.v1.CloudService.GetAdminMessageFeedback:output_type -> clara.v1.GetAdminMessageFeedbackResponse
-	168, // 168: clara.v1.CloudService.GetToolCallDetails:output_type -> clara.v1.GetToolCallDetailsResponse
-	169, // 169: clara.v1.CloudService.GetGoal:output_type -> clara.v1.GetGoalResponse
-	170, // 170: clara.v1.CloudService.SetGoal:output_type -> clara.v1.SetGoalResponse
-	171, // 171: clara.v1.CloudService.DeleteConversation:output_type -> clara.v1.DeleteConversationResponse
-	172, // 172: clara.v1.CloudService.GetTimeline:output_type -> clara.v1.GetTimelineResponse
-	173, // 173: clara.v1.CloudService.SendMessage:output_type -> clara.v1.SendMessageResponse
-	174, // 174: clara.v1.CloudService.RegenerateReply:output_type -> clara.v1.RegenerateReplyResponse
-	175, // 175: clara.v1.CloudService.AnswerQuestion:output_type -> clara.v1.AnswerQuestionResponse
-	176, // 176: clara.v1.CloudService.ConfirmInterruptedTurn:output_type -> clara.v1.ConfirmInterruptedTurnResponse
-	177, // 177: clara.v1.CloudService.RetryChannelDelivery:output_type -> clara.v1.RetryChannelDeliveryResponse
-	178, // 178: clara.v1.CloudService.StopTurn:output_type -> clara.v1.StopTurnResponse
-	179, // 179: clara.v1.CloudService.WatchConversation:output_type -> clara.v1.WatchConversationResponse
-	180, // 180: clara.v1.CloudService.SearchMessages:output_type -> clara.v1.SearchMessagesResponse
-	181, // 181: clara.v1.CloudService.CreateDownload:output_type -> clara.v1.CreateDownloadResponse
-	182, // 182: clara.v1.CloudService.MakeDirectory:output_type -> clara.v1.MakeDirectoryResponse
-	183, // 183: clara.v1.CloudService.MoveFile:output_type -> clara.v1.MoveFileResponse
-	184, // 184: clara.v1.CloudService.CopyFile:output_type -> clara.v1.CopyFileResponse
-	185, // 185: clara.v1.CloudService.DeleteFile:output_type -> clara.v1.DeleteFileResponse
-	186, // 186: clara.v1.CloudService.ListTrash:output_type -> clara.v1.ListTrashResponse
-	187, // 187: clara.v1.CloudService.RestoreTrash:output_type -> clara.v1.RestoreTrashResponse
-	188, // 188: clara.v1.CloudService.PurgeTrash:output_type -> clara.v1.PurgeTrashResponse
-	189, // 189: clara.v1.CloudService.ClearTrash:output_type -> clara.v1.ClearTrashResponse
-	190, // 190: clara.v1.CloudService.ProbeDevice:output_type -> clara.v1.ProbeDeviceResponse
-	191, // 191: clara.v1.CloudService.ListFiles:output_type -> clara.v1.ListFilesResponse
-	192, // 192: clara.v1.CloudService.ListSkills:output_type -> clara.v1.ListSkillsResponse
-	193, // 193: clara.v1.CloudService.ListDevices:output_type -> clara.v1.ListDevicesResponse
-	194, // 194: clara.v1.CloudService.PutDevice:output_type -> clara.v1.PutDeviceResponse
-	195, // 195: clara.v1.CloudService.GetSpeech:output_type -> clara.v1.GetSpeechResponse
-	196, // 196: clara.v1.CloudService.SetSpeech:output_type -> clara.v1.SetSpeechResponse
-	197, // 197: clara.v1.CloudService.SynthesizeSpeech:output_type -> clara.v1.SynthesizeSpeechResponse
-	198, // 198: clara.v1.CloudService.ListAutomations:output_type -> clara.v1.ListAutomationsResponse
-	199, // 199: clara.v1.CloudService.PutAutomation:output_type -> clara.v1.PutAutomationResponse
-	200, // 200: clara.v1.CloudService.DeleteAutomation:output_type -> clara.v1.DeleteAutomationResponse
-	201, // 201: clara.v1.CloudService.ListChannels:output_type -> clara.v1.ListChannelsResponse
-	202, // 202: clara.v1.CloudService.PutChannel:output_type -> clara.v1.PutChannelResponse
-	203, // 203: clara.v1.CloudService.DeleteChannel:output_type -> clara.v1.DeleteChannelResponse
-	204, // 204: clara.v1.CloudService.StartWeChat:output_type -> clara.v1.StartWeChatResponse
-	205, // 205: clara.v1.CloudService.CheckWeChat:output_type -> clara.v1.CheckWeChatResponse
-	206, // 206: clara.v1.CloudService.GetDiagnostics:output_type -> clara.v1.GetDiagnosticsResponse
-	207, // 207: clara.v1.CloudService.GetAdminAccount:output_type -> clara.v1.GetAdminAccountResponse
-	208, // 208: clara.v1.CloudService.EditAccount:output_type -> clara.v1.EditAccountResponse
-	209, // 209: clara.v1.CloudService.IssueLoginLink:output_type -> clara.v1.IssueLoginLinkResponse
-	210, // 210: clara.v1.CloudService.RedeemLoginLink:output_type -> clara.v1.RedeemLoginLinkResponse
-	211, // 211: clara.v1.CloudService.RevealModelChannelValue:output_type -> clara.v1.RevealModelChannelValueResponse
-	212, // 212: clara.v1.CloudService.SwitchManagedModelUpstream:output_type -> clara.v1.SwitchManagedModelUpstreamResponse
-	213, // 213: clara.v1.CloudService.ListRoutingOptions:output_type -> clara.v1.ListRoutingOptionsResponse
-	214, // 214: clara.v1.CloudService.DiscoverChannelModels:output_type -> clara.v1.DiscoverChannelModelsResponse
-	215, // 215: clara.v1.CloudService.ListModelChannels:output_type -> clara.v1.ListModelChannelsResponse
-	216, // 216: clara.v1.CloudService.PutModelChannel:output_type -> clara.v1.PutModelChannelResponse
-	217, // 217: clara.v1.CloudService.DeleteModelChannel:output_type -> clara.v1.DeleteModelChannelResponse
-	218, // 218: clara.v1.CloudService.ListManagedModels:output_type -> clara.v1.ListManagedModelsResponse
-	219, // 219: clara.v1.CloudService.PutManagedModel:output_type -> clara.v1.PutManagedModelResponse
-	220, // 220: clara.v1.CloudService.DeleteManagedModel:output_type -> clara.v1.DeleteManagedModelResponse
-	221, // 221: clara.v1.CloudService.GetRequestLogBody:output_type -> clara.v1.GetRequestLogBodyResponse
-	222, // 222: clara.v1.CloudService.CreateRequestLogExport:output_type -> clara.v1.CreateRequestLogExportResponse
-	223, // 223: clara.v1.CloudService.ListRequestLogs:output_type -> clara.v1.ListRequestLogsResponse
-	224, // 224: clara.v1.CloudService.WatchRequestLogs:output_type -> clara.v1.WatchRequestLogsResponse
-	225, // 225: clara.v1.CloudService.ClearRequestLogs:output_type -> clara.v1.ClearRequestLogsResponse
-	226, // 226: clara.v1.CloudService.GetLogRetention:output_type -> clara.v1.GetLogRetentionResponse
-	227, // 227: clara.v1.CloudService.SetLogRetention:output_type -> clara.v1.SetLogRetentionResponse
-	228, // 228: clara.v1.CloudService.ExportRequestLogs:output_type -> clara.v1.ExportRequestLogsResponse
-	229, // 229: clara.v1.CloudService.ExportAudit:output_type -> clara.v1.ExportAuditResponse
-	115, // [115:230] is the sub-list for method output_type
-	0,   // [0:115] is the sub-list for method input_type
+	86,  // 86: clara.v1.CloudService.ListAutomationMessages:input_type -> clara.v1.ListAutomationMessagesRequest
+	87,  // 87: clara.v1.CloudService.AddAutomationMessage:input_type -> clara.v1.AddAutomationMessageRequest
+	88,  // 88: clara.v1.CloudService.MarkAutomationMessageRead:input_type -> clara.v1.MarkAutomationMessageReadRequest
+	89,  // 89: clara.v1.CloudService.DeleteAutomationMessage:input_type -> clara.v1.DeleteAutomationMessageRequest
+	90,  // 90: clara.v1.CloudService.RunAutomationNow:input_type -> clara.v1.RunAutomationNowRequest
+	91,  // 91: clara.v1.CloudService.GetAutomationInboxToken:input_type -> clara.v1.GetAutomationInboxTokenRequest
+	92,  // 92: clara.v1.CloudService.RotateAutomationInboxToken:input_type -> clara.v1.RotateAutomationInboxTokenRequest
+	93,  // 93: clara.v1.CloudService.ListChannels:input_type -> clara.v1.ListChannelsRequest
+	94,  // 94: clara.v1.CloudService.PutChannel:input_type -> clara.v1.PutChannelRequest
+	95,  // 95: clara.v1.CloudService.DeleteChannel:input_type -> clara.v1.DeleteChannelRequest
+	96,  // 96: clara.v1.CloudService.StartWeChat:input_type -> clara.v1.StartWeChatRequest
+	97,  // 97: clara.v1.CloudService.CheckWeChat:input_type -> clara.v1.CheckWeChatRequest
+	98,  // 98: clara.v1.CloudService.GetDiagnostics:input_type -> clara.v1.GetDiagnosticsRequest
+	99,  // 99: clara.v1.CloudService.GetAdminAccount:input_type -> clara.v1.GetAdminAccountRequest
+	100, // 100: clara.v1.CloudService.EditAccount:input_type -> clara.v1.EditAccountRequest
+	101, // 101: clara.v1.CloudService.IssueLoginLink:input_type -> clara.v1.IssueLoginLinkRequest
+	102, // 102: clara.v1.CloudService.RedeemLoginLink:input_type -> clara.v1.RedeemLoginLinkRequest
+	103, // 103: clara.v1.CloudService.RevealModelChannelValue:input_type -> clara.v1.RevealModelChannelValueRequest
+	104, // 104: clara.v1.CloudService.SwitchManagedModelUpstream:input_type -> clara.v1.SwitchManagedModelUpstreamRequest
+	105, // 105: clara.v1.CloudService.ListRoutingOptions:input_type -> clara.v1.ListRoutingOptionsRequest
+	106, // 106: clara.v1.CloudService.DiscoverChannelModels:input_type -> clara.v1.DiscoverChannelModelsRequest
+	107, // 107: clara.v1.CloudService.ListModelChannels:input_type -> clara.v1.ListModelChannelsRequest
+	108, // 108: clara.v1.CloudService.PutModelChannel:input_type -> clara.v1.PutModelChannelRequest
+	109, // 109: clara.v1.CloudService.DeleteModelChannel:input_type -> clara.v1.DeleteModelChannelRequest
+	110, // 110: clara.v1.CloudService.ListManagedModels:input_type -> clara.v1.ListManagedModelsRequest
+	111, // 111: clara.v1.CloudService.PutManagedModel:input_type -> clara.v1.PutManagedModelRequest
+	112, // 112: clara.v1.CloudService.DeleteManagedModel:input_type -> clara.v1.DeleteManagedModelRequest
+	113, // 113: clara.v1.CloudService.GetRequestLogBody:input_type -> clara.v1.GetRequestLogBodyRequest
+	114, // 114: clara.v1.CloudService.CreateRequestLogExport:input_type -> clara.v1.CreateRequestLogExportRequest
+	115, // 115: clara.v1.CloudService.ListRequestLogs:input_type -> clara.v1.ListRequestLogsRequest
+	116, // 116: clara.v1.CloudService.WatchRequestLogs:input_type -> clara.v1.WatchRequestLogsRequest
+	117, // 117: clara.v1.CloudService.ClearRequestLogs:input_type -> clara.v1.ClearRequestLogsRequest
+	118, // 118: clara.v1.CloudService.GetLogRetention:input_type -> clara.v1.GetLogRetentionRequest
+	119, // 119: clara.v1.CloudService.SetLogRetention:input_type -> clara.v1.SetLogRetentionRequest
+	120, // 120: clara.v1.CloudService.ExportRequestLogs:input_type -> clara.v1.ExportRequestLogsRequest
+	121, // 121: clara.v1.CloudService.ExportAudit:input_type -> clara.v1.ExportAuditRequest
+	122, // 122: clara.v1.CloudService.GetClara:output_type -> clara.v1.GetClaraResponse
+	123, // 123: clara.v1.CloudService.SendClaraMessage:output_type -> clara.v1.SendClaraMessageResponse
+	124, // 124: clara.v1.CloudService.GetClaraTimeline:output_type -> clara.v1.GetClaraTimelineResponse
+	125, // 125: clara.v1.CloudService.SetClaraMessageReaction:output_type -> clara.v1.SetClaraMessageReactionResponse
+	126, // 126: clara.v1.CloudService.WatchClara:output_type -> clara.v1.WatchClaraResponse
+	127, // 127: clara.v1.CloudService.StopClaraRun:output_type -> clara.v1.StopClaraRunResponse
+	128, // 128: clara.v1.CloudService.RewriteClaraContext:output_type -> clara.v1.RewriteClaraContextResponse
+	129, // 129: clara.v1.CloudService.FoldConversation:output_type -> clara.v1.FoldConversationResponse
+	130, // 130: clara.v1.CloudService.UpdateComposerSettings:output_type -> clara.v1.UpdateComposerSettingsResponse
+	131, // 131: clara.v1.CloudService.GetMessageQueue:output_type -> clara.v1.GetMessageQueueResponse
+	132, // 132: clara.v1.CloudService.UpdateMessageQueue:output_type -> clara.v1.UpdateMessageQueueResponse
+	133, // 133: clara.v1.CloudService.GetPreferences:output_type -> clara.v1.GetPreferencesResponse
+	134, // 134: clara.v1.CloudService.UpdateAppearance:output_type -> clara.v1.UpdateAppearanceResponse
+	135, // 135: clara.v1.CloudService.UpdateSidebarSettings:output_type -> clara.v1.UpdateSidebarSettingsResponse
+	136, // 136: clara.v1.CloudService.GetSidebar:output_type -> clara.v1.GetSidebarResponse
+	137, // 137: clara.v1.CloudService.PutSidebarGroup:output_type -> clara.v1.PutSidebarGroupResponse
+	138, // 138: clara.v1.CloudService.DeleteSidebarGroup:output_type -> clara.v1.DeleteSidebarGroupResponse
+	139, // 139: clara.v1.CloudService.ReorderSidebar:output_type -> clara.v1.ReorderSidebarResponse
+	140, // 140: clara.v1.CloudService.MoveSidebarConversation:output_type -> clara.v1.MoveSidebarConversationResponse
+	141, // 141: clara.v1.CloudService.GetAuthMethods:output_type -> clara.v1.GetAuthMethodsResponse
+	142, // 142: clara.v1.CloudService.ChangePassword:output_type -> clara.v1.ChangePasswordResponse
+	143, // 143: clara.v1.CloudService.ListSessions:output_type -> clara.v1.ListSessionsResponse
+	144, // 144: clara.v1.CloudService.RevokeSession:output_type -> clara.v1.RevokeSessionResponse
+	145, // 145: clara.v1.CloudService.GetAPIKey:output_type -> clara.v1.GetAPIKeyResponse
+	146, // 146: clara.v1.CloudService.RotateAPIKey:output_type -> clara.v1.RotateAPIKeyResponse
+	147, // 147: clara.v1.CloudService.ListAccounts:output_type -> clara.v1.ListAccountsResponse
+	148, // 148: clara.v1.CloudService.CreateAccount:output_type -> clara.v1.CreateAccountResponse
+	149, // 149: clara.v1.CloudService.DeleteAccount:output_type -> clara.v1.DeleteAccountResponse
+	150, // 150: clara.v1.CloudService.ListAudit:output_type -> clara.v1.ListAuditResponse
+	151, // 151: clara.v1.CloudService.Register:output_type -> clara.v1.RegisterResponse
+	152, // 152: clara.v1.CloudService.Login:output_type -> clara.v1.LoginResponse
+	153, // 153: clara.v1.CloudService.Logout:output_type -> clara.v1.LogoutResponse
+	154, // 154: clara.v1.CloudService.GetUsage:output_type -> clara.v1.GetUsageResponse
+	155, // 155: clara.v1.CloudService.GetAccount:output_type -> clara.v1.GetAccountResponse
+	156, // 156: clara.v1.CloudService.UpdateAccount:output_type -> clara.v1.UpdateAccountResponse
+	157, // 157: clara.v1.CloudService.ListModels:output_type -> clara.v1.ListModelsResponse
+	158, // 158: clara.v1.CloudService.SetConversationPresentation:output_type -> clara.v1.SetConversationPresentationResponse
+	159, // 159: clara.v1.CloudService.ControlClara:output_type -> clara.v1.ControlClaraResponse
+	160, // 160: clara.v1.CloudService.ListConversations:output_type -> clara.v1.ListConversationsResponse
+	161, // 161: clara.v1.CloudService.ListConversationActivity:output_type -> clara.v1.ListConversationActivityResponse
+	162, // 162: clara.v1.CloudService.MarkConversationRead:output_type -> clara.v1.MarkConversationReadResponse
+	163, // 163: clara.v1.CloudService.CreateConversation:output_type -> clara.v1.CreateConversationResponse
+	164, // 164: clara.v1.CloudService.SaveTemporaryConversation:output_type -> clara.v1.SaveTemporaryConversationResponse
+	165, // 165: clara.v1.CloudService.DiscardTemporaryConversation:output_type -> clara.v1.DiscardTemporaryConversationResponse
+	166, // 166: clara.v1.CloudService.UpdateConversation:output_type -> clara.v1.UpdateConversationResponse
+	167, // 167: clara.v1.CloudService.SetConversationLocked:output_type -> clara.v1.SetConversationLockedResponse
+	168, // 168: clara.v1.CloudService.BranchConversation:output_type -> clara.v1.BranchConversationResponse
+	169, // 169: clara.v1.CloudService.CompressConversation:output_type -> clara.v1.CompressConversationResponse
+	170, // 170: clara.v1.CloudService.SetPlanMode:output_type -> clara.v1.SetPlanModeResponse
+	171, // 171: clara.v1.CloudService.ApprovePlan:output_type -> clara.v1.ApprovePlanResponse
+	172, // 172: clara.v1.CloudService.SetMessageFeedback:output_type -> clara.v1.SetMessageFeedbackResponse
+	173, // 173: clara.v1.CloudService.ListAdminMessageFeedback:output_type -> clara.v1.ListAdminMessageFeedbackResponse
+	174, // 174: clara.v1.CloudService.GetAdminMessageFeedback:output_type -> clara.v1.GetAdminMessageFeedbackResponse
+	175, // 175: clara.v1.CloudService.GetToolCallDetails:output_type -> clara.v1.GetToolCallDetailsResponse
+	176, // 176: clara.v1.CloudService.GetGoal:output_type -> clara.v1.GetGoalResponse
+	177, // 177: clara.v1.CloudService.SetGoal:output_type -> clara.v1.SetGoalResponse
+	178, // 178: clara.v1.CloudService.DeleteConversation:output_type -> clara.v1.DeleteConversationResponse
+	179, // 179: clara.v1.CloudService.GetTimeline:output_type -> clara.v1.GetTimelineResponse
+	180, // 180: clara.v1.CloudService.SendMessage:output_type -> clara.v1.SendMessageResponse
+	181, // 181: clara.v1.CloudService.RegenerateReply:output_type -> clara.v1.RegenerateReplyResponse
+	182, // 182: clara.v1.CloudService.AnswerQuestion:output_type -> clara.v1.AnswerQuestionResponse
+	183, // 183: clara.v1.CloudService.ConfirmInterruptedTurn:output_type -> clara.v1.ConfirmInterruptedTurnResponse
+	184, // 184: clara.v1.CloudService.RetryChannelDelivery:output_type -> clara.v1.RetryChannelDeliveryResponse
+	185, // 185: clara.v1.CloudService.StopTurn:output_type -> clara.v1.StopTurnResponse
+	186, // 186: clara.v1.CloudService.WatchConversation:output_type -> clara.v1.WatchConversationResponse
+	187, // 187: clara.v1.CloudService.SearchMessages:output_type -> clara.v1.SearchMessagesResponse
+	188, // 188: clara.v1.CloudService.CreateDownload:output_type -> clara.v1.CreateDownloadResponse
+	189, // 189: clara.v1.CloudService.MakeDirectory:output_type -> clara.v1.MakeDirectoryResponse
+	190, // 190: clara.v1.CloudService.MoveFile:output_type -> clara.v1.MoveFileResponse
+	191, // 191: clara.v1.CloudService.CopyFile:output_type -> clara.v1.CopyFileResponse
+	192, // 192: clara.v1.CloudService.DeleteFile:output_type -> clara.v1.DeleteFileResponse
+	193, // 193: clara.v1.CloudService.ListTrash:output_type -> clara.v1.ListTrashResponse
+	194, // 194: clara.v1.CloudService.RestoreTrash:output_type -> clara.v1.RestoreTrashResponse
+	195, // 195: clara.v1.CloudService.PurgeTrash:output_type -> clara.v1.PurgeTrashResponse
+	196, // 196: clara.v1.CloudService.ClearTrash:output_type -> clara.v1.ClearTrashResponse
+	197, // 197: clara.v1.CloudService.ProbeDevice:output_type -> clara.v1.ProbeDeviceResponse
+	198, // 198: clara.v1.CloudService.ListFiles:output_type -> clara.v1.ListFilesResponse
+	199, // 199: clara.v1.CloudService.ListSkills:output_type -> clara.v1.ListSkillsResponse
+	200, // 200: clara.v1.CloudService.ListDevices:output_type -> clara.v1.ListDevicesResponse
+	201, // 201: clara.v1.CloudService.PutDevice:output_type -> clara.v1.PutDeviceResponse
+	202, // 202: clara.v1.CloudService.GetSpeech:output_type -> clara.v1.GetSpeechResponse
+	203, // 203: clara.v1.CloudService.SetSpeech:output_type -> clara.v1.SetSpeechResponse
+	204, // 204: clara.v1.CloudService.SynthesizeSpeech:output_type -> clara.v1.SynthesizeSpeechResponse
+	205, // 205: clara.v1.CloudService.ListAutomations:output_type -> clara.v1.ListAutomationsResponse
+	206, // 206: clara.v1.CloudService.PutAutomation:output_type -> clara.v1.PutAutomationResponse
+	207, // 207: clara.v1.CloudService.DeleteAutomation:output_type -> clara.v1.DeleteAutomationResponse
+	208, // 208: clara.v1.CloudService.ListAutomationMessages:output_type -> clara.v1.ListAutomationMessagesResponse
+	209, // 209: clara.v1.CloudService.AddAutomationMessage:output_type -> clara.v1.AddAutomationMessageResponse
+	210, // 210: clara.v1.CloudService.MarkAutomationMessageRead:output_type -> clara.v1.MarkAutomationMessageReadResponse
+	211, // 211: clara.v1.CloudService.DeleteAutomationMessage:output_type -> clara.v1.DeleteAutomationMessageResponse
+	212, // 212: clara.v1.CloudService.RunAutomationNow:output_type -> clara.v1.RunAutomationNowResponse
+	213, // 213: clara.v1.CloudService.GetAutomationInboxToken:output_type -> clara.v1.GetAutomationInboxTokenResponse
+	214, // 214: clara.v1.CloudService.RotateAutomationInboxToken:output_type -> clara.v1.RotateAutomationInboxTokenResponse
+	215, // 215: clara.v1.CloudService.ListChannels:output_type -> clara.v1.ListChannelsResponse
+	216, // 216: clara.v1.CloudService.PutChannel:output_type -> clara.v1.PutChannelResponse
+	217, // 217: clara.v1.CloudService.DeleteChannel:output_type -> clara.v1.DeleteChannelResponse
+	218, // 218: clara.v1.CloudService.StartWeChat:output_type -> clara.v1.StartWeChatResponse
+	219, // 219: clara.v1.CloudService.CheckWeChat:output_type -> clara.v1.CheckWeChatResponse
+	220, // 220: clara.v1.CloudService.GetDiagnostics:output_type -> clara.v1.GetDiagnosticsResponse
+	221, // 221: clara.v1.CloudService.GetAdminAccount:output_type -> clara.v1.GetAdminAccountResponse
+	222, // 222: clara.v1.CloudService.EditAccount:output_type -> clara.v1.EditAccountResponse
+	223, // 223: clara.v1.CloudService.IssueLoginLink:output_type -> clara.v1.IssueLoginLinkResponse
+	224, // 224: clara.v1.CloudService.RedeemLoginLink:output_type -> clara.v1.RedeemLoginLinkResponse
+	225, // 225: clara.v1.CloudService.RevealModelChannelValue:output_type -> clara.v1.RevealModelChannelValueResponse
+	226, // 226: clara.v1.CloudService.SwitchManagedModelUpstream:output_type -> clara.v1.SwitchManagedModelUpstreamResponse
+	227, // 227: clara.v1.CloudService.ListRoutingOptions:output_type -> clara.v1.ListRoutingOptionsResponse
+	228, // 228: clara.v1.CloudService.DiscoverChannelModels:output_type -> clara.v1.DiscoverChannelModelsResponse
+	229, // 229: clara.v1.CloudService.ListModelChannels:output_type -> clara.v1.ListModelChannelsResponse
+	230, // 230: clara.v1.CloudService.PutModelChannel:output_type -> clara.v1.PutModelChannelResponse
+	231, // 231: clara.v1.CloudService.DeleteModelChannel:output_type -> clara.v1.DeleteModelChannelResponse
+	232, // 232: clara.v1.CloudService.ListManagedModels:output_type -> clara.v1.ListManagedModelsResponse
+	233, // 233: clara.v1.CloudService.PutManagedModel:output_type -> clara.v1.PutManagedModelResponse
+	234, // 234: clara.v1.CloudService.DeleteManagedModel:output_type -> clara.v1.DeleteManagedModelResponse
+	235, // 235: clara.v1.CloudService.GetRequestLogBody:output_type -> clara.v1.GetRequestLogBodyResponse
+	236, // 236: clara.v1.CloudService.CreateRequestLogExport:output_type -> clara.v1.CreateRequestLogExportResponse
+	237, // 237: clara.v1.CloudService.ListRequestLogs:output_type -> clara.v1.ListRequestLogsResponse
+	238, // 238: clara.v1.CloudService.WatchRequestLogs:output_type -> clara.v1.WatchRequestLogsResponse
+	239, // 239: clara.v1.CloudService.ClearRequestLogs:output_type -> clara.v1.ClearRequestLogsResponse
+	240, // 240: clara.v1.CloudService.GetLogRetention:output_type -> clara.v1.GetLogRetentionResponse
+	241, // 241: clara.v1.CloudService.SetLogRetention:output_type -> clara.v1.SetLogRetentionResponse
+	242, // 242: clara.v1.CloudService.ExportRequestLogs:output_type -> clara.v1.ExportRequestLogsResponse
+	243, // 243: clara.v1.CloudService.ExportAudit:output_type -> clara.v1.ExportAuditResponse
+	122, // [122:244] is the sub-list for method output_type
+	0,   // [0:122] is the sub-list for method input_type
 	0,   // [0:0] is the sub-list for extension type_name
 	0,   // [0:0] is the sub-list for extension extendee
 	0,   // [0:0] is the sub-list for field type_name

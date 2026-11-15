@@ -7,6 +7,6 @@ export default defineConfig({
   plugins: [react()],
   server: {
     fs: {allow: [fileURLToPath(new URL('.', import.meta.url)), fileURLToPath(new URL('../internal/emoji', import.meta.url))]},
-    proxy: {'/rpc': backend, '/files': backend, '/library': backend, '/v1': backend},
+    proxy: {'/rpc': backend, '/files': backend, '/library': backend, '/v1': backend, '/automations': backend},
   },
 })
