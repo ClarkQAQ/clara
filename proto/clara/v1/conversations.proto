@@ -184,6 +184,17 @@ message GetTimelineResponse {
   string title = 9;
   bool title_pending = 10;
   repeated Event pending_questions = 11;
+  string retry_turn_id = 12;
+  string retry_message_id = 13;
+  int64 timeline_revision = 14;
+  repeated TurnFiles turn_files = 15;
+  int64 branch_after_message_sequence = 16;
+}
+
+message TurnFiles {
+  string group_id = 1;
+  repeated ChatMessage messages = 2;
+  repeated string message_ids = 3;
 }
 
 message ContextOperation {
@@ -220,6 +231,17 @@ message SendMessageRequest {
 }
 
 message SendMessageResponse { string turn_id = 1; string message_id = 2; string status = 3; }
+
+message RegenerateReplyRequest {
+  string id = 1;
+  oneof target {
+    string turn_id = 2;
+    string message_id = 3;
+  }
+  ModelSelection model_selection = 4;
+}
+
+message RegenerateReplyResponse { string turn_id = 1; }
 
 message QueuedMessage {
   string id = 1;

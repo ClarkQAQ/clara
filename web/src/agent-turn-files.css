@@ -1,0 +1,61 @@
+.turn-files {
+  min-width: 0;
+  margin-block: 8px 4px;
+  width: fit-content;
+  max-width: 100%;
+}
+.turn-files[data-turn-target] {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 10px;
+}
+.turn-files .turn-file-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.turn-file {
+  display: flex;
+  min-width: 0;
+  max-width: min(100%, 280px);
+  align-items: center;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  background: var(--panel);
+}
+.turn-file-download {
+  display: flex;
+  min-width: 0;
+  min-height: 38px;
+  align-items: center;
+  gap: 7px;
+  padding: 0 10px;
+  border-radius: 9px;
+  text-align: start;
+  font-size: 13px;
+}
+.turn-file-download span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.turn-file-download svg, .turn-file-link svg { width: 16px; height: 16px; flex: none; color: var(--accent); }
+.turn-file-download:is(:hover, :focus-visible) { background: var(--hover); }
+.turn-file .turn-file-peek { width: 32px; height: 32px; margin-inline-end: 3px; }
+.turn-file .turn-file-peek svg { width: 15px; height: 15px; }
+.turn-file-link {
+  display: inline;
+  padding: 0;
+  color: color-mix(in srgb, var(--accent) 70%, var(--foreground));
+  text-align: start;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+}
+.turn-file-link svg { margin-inline-end: 4px; vertical-align: -.15em; }
+.turn-file-link:hover { text-decoration-style: solid; }
+.work-dialog.turn-file-preview { width: min(620px, calc(100% - 28px)); }
+.turn-file-preview h2 { overflow-wrap: anywhere; }
+.turn-file-preview :is(img, audio) { display: block; max-width: 100%; max-height: 60dvh; margin: 0 auto; }
+.turn-file-preview .chip { display: flex; align-items: center; gap: 6px; margin-block-start: 12px; }
+.turn-file-preview .chip svg { width: 14px; height: 14px; }

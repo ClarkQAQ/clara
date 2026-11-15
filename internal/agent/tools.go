@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"net/http"
 	"path"
@@ -21,6 +22,10 @@ var (
 	ordinaryWorkspaceDescription = prompts.MustRender("tool-pwd", toolRolePromptData{})
 	residentWorkspaceDescription = prompts.MustRender("tool-pwd", toolRolePromptData{Resident: true})
 	fileSendDescription          = prompts.MustRender("tool-file_send", nil)
+	fileLinkLabel                = strings.NewReplacer(
+		`\`, `\\`, `[`, `\[`, `]`, `\]`, `*`, `\*`, `_`, `\_`, "`", "\\`", `~`, `\~`,
+		`<`, `\<`, `>`, `\>`, `&`, `\&`, "\r", " ", "\n", " ",
+	)
 )
 
 func resultJSON(value any) (tool.Result, error) {
@@ -63,11 +68,26 @@ func (s *Service) sendFileTool(j job, cwd func() string) tool.Tool {
 				return tool.Result{}, err
 			}
 			data, _ := json.Marshal(attachment{Path: destination, Name: name, Mime: http.DetectContentType(body)})
-			err = s.DB.Q.InsertAgentFileMessage(ctx, query.InsertAgentFileMessageParams{ID: key, ConversationID: j.conversation, TurnID: j.turn, Role: "attachment", Body: string(data), CreatedAt: now()})
-			if err == nil {
-				err = s.Emit(ctx, j.conversation, j.turn, "message", "")
+			err = s.DB.Transaction(ctx, func(tx *sql.Tx) error {
+				q := query.New(tx)
+				running, err := q.AgentRunIsRunning(ctx, j.turn)
+				if err != nil {
+					return err
+				}
+				if running == 0 {
+					return context.Canceled
+				}
+				if err := q.InsertAgentFileMessage(ctx, query.InsertAgentFileMessageParams{
+					ID: key, ConversationID: j.conversation, TurnID: j.turn, Role: "attachment", Body: string(data), CreatedAt: now(),
+				}); err != nil {
+					return err
+				}
+				return insertEvent(ctx, tx, j.conversation, j.turn, "message", "")
+			})
+			if err != nil {
+				return tool.Result{}, err
 			}
-			return tool.TextResult("File attached: " + name), err
+			return tool.TextResult("File attached: [" + fileLinkLabel.Replace(name) + "](attachment:" + key + ")"), nil
 		})
 }
 

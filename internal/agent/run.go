@@ -600,7 +600,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 		}, 3, 1)
 		tasks = manager.Scope(ctx, j.turn, tool.ScopeOptions{AllowedTools: names, History: func() []model.Message { return append([]model.Message(nil), state.History...) },
 			Publish: func(ctx context.Context, info tool.TaskInfo) error {
-				return s.Emit(ctx, j.conversation, j.turn, "task", info.Name+" · "+info.Status)
+				return s.emitRunning(ctx, j, "task", info.Name+" · "+info.Status)
 			}})
 		defer func() {
 			cleanup, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -680,7 +680,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			nextWindow = result.ContextState
 			if details {
 				stopPreview()
-				if err := s.Emit(ctx, j.conversation, j.turn, "model.start", ""); err != nil {
+				if err := s.emitRunning(ctx, j, "model.start", ""); err != nil {
 					return ctx, core.PrepareStepResult{}, err
 				}
 				ctx, reasoning = relay.CaptureReasoning(ctx)
@@ -733,7 +733,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 				state.StagedFinal = part.FinishReason == model.FinishReasonStop
 			}
 			if details && part.Type == model.StreamPartTypeTextDelta && part.Delta != "" {
-				return s.Emit(ctx, j.conversation, j.turn, "text.delta", part.Delta)
+				return s.emitRunning(ctx, j, "text.delta", part.Delta)
 			}
 			return nil
 		},
@@ -775,7 +775,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 				return nil
 			}
 			if !details {
-				return s.Emit(ctx, j.conversation, j.turn, "tool", call.ToolName)
+				return s.emitRunning(ctx, j, "tool", call.ToolName)
 			}
 			if call.ToolName == questionToolName {
 				return nil
@@ -845,7 +845,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 				return err
 			}
 			if details && !state.Complete && !progressSaved && text.Len() > 0 {
-				if err := s.Emit(ctx, j.conversation, j.turn, "step.text", text.String()); err != nil {
+				if err := s.emitRunning(ctx, j, "step.text", text.String()); err != nil {
 					return err
 				}
 			}
@@ -853,7 +853,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			if details && state.Complete {
 				marker = "final"
 			}
-			return s.Emit(ctx, j.conversation, j.turn, "step", marker)
+			return s.emitRunning(ctx, j, "step", marker)
 		},
 	})
 	return errors.Join(err, steeringErr)

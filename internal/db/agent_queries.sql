@@ -571,9 +571,11 @@ SELECT t.id AS run_id,c.id AS conversation_id,c.account_id,c.title,c.kind,c.cwd,
 -- name: AgentSpeechVoice :one
 SELECT speech_voice FROM accounts WHERE id=?;
 
--- name: InsertAgentToolCallEvent :execlastid
+-- name: InsertAgentToolCallEvent :one
 INSERT INTO events(conversation_id,turn_id,kind,body,created_at)
-  VALUES(?,?,'tool.call',?,?);
+SELECT r.conversation_id,r.id,'tool.call',sqlc.arg(body),sqlc.arg(created_at)
+FROM runs r WHERE r.conversation_id=sqlc.arg(conversation_id) AND r.id=sqlc.arg(turn_id) AND r.state='running'
+RETURNING sequence;
 
 -- name: AgentToolCallDetails :one
 SELECT e.body,CAST(coalesce((
@@ -627,3 +629,99 @@ AND EXISTS (SELECT 1 FROM conversations WHERE conversations.id=sqlc.arg(conversa
 UPDATE resident_runs SET acknowledged=1 WHERE resident_runs.id=sqlc.arg(run_id)
 AND resident_runs.conversation_id=sqlc.arg(conversation_id) AND resident_runs.state='interrupted'
 AND EXISTS (SELECT 1 FROM conversations WHERE conversations.id=sqlc.arg(conversation_id) AND account_id=sqlc.arg(account_id));
+
+-- name: AgentRetryRunCheckpoint :one
+SELECT checkpoint,finished_at FROM turns WHERE conversation_id=sqlc.arg(conversation_id) AND id=sqlc.arg(turn_id);
+
+-- name: AgentPreviousRetryCheckpoint :one
+SELECT previous.checkpoint FROM turns previous
+JOIN turns retried ON retried.conversation_id=previous.conversation_id AND retried.id=?
+WHERE previous.rowid<retried.rowid AND previous.checkpoint IS NOT NULL
+ORDER BY previous.rowid DESC LIMIT 1;
+
+-- name: AgentRetryRunInputs :many
+WITH inputs AS (
+  SELECT m.id,m.sequence,CAST(coalesce(i.delivered,p.status='delivered',0) AS INTEGER) AS delivered
+  FROM messages m LEFT JOIN turn_inputs i ON i.message_id=m.id AND i.turn_id=m.turn_id
+    LEFT JOIN submissions p ON p.id=m.id
+  WHERE m.conversation_id=sqlc.arg(conversation_id) AND m.turn_id=sqlc.arg(turn_id)
+    AND (i.delivered=1 OR p.status IN ('queued','delivered'))
+)
+SELECT id,sequence,delivered FROM inputs
+WHERE delivered=1 OR NOT EXISTS(SELECT 1 FROM inputs WHERE delivered=1)
+ORDER BY sequence;
+
+-- name: AgentRetryInheritedReply :one
+SELECT reply.id,reply.sequence FROM messages reply
+WHERE reply.conversation_id=sqlc.arg(conversation_id) AND reply.sequence<=sqlc.arg(branch_boundary)
+  AND reply.turn_id='' AND reply.role='assistant'
+  AND NOT EXISTS (SELECT 1 FROM messages newer WHERE newer.conversation_id=reply.conversation_id
+    AND newer.sequence>reply.sequence AND newer.role IN ('assistant','user','clara','channel'))
+ORDER BY reply.sequence DESC LIMIT 1;
+
+-- name: AgentRetryInheritedInputs :many
+SELECT input.id,input.sequence,input.role FROM messages input
+WHERE input.conversation_id=sqlc.arg(conversation_id) AND input.turn_id='' AND input.sequence<sqlc.arg(reply_sequence)
+  AND input.sequence>coalesce((SELECT max(m.sequence) FROM messages m
+    WHERE m.conversation_id=input.conversation_id AND m.sequence<sqlc.arg(reply_sequence)
+      AND (m.role='assistant' OR m.turn_id<>'')),0)
+  AND input.role IN ('user','channel','clara') ORDER BY input.sequence;
+
+-- name: AgentRetryVisiblePrefix :many
+SELECT id,role,channel_id,created_at,body,attachments,question_quote FROM (
+  SELECT m.id,m.sequence,m.role,m.channel_id,m.created_at,m.attachments,m.question_quote,
+    CAST(CASE WHEN CAST(sqlc.arg(project_workspace) AS INTEGER)<>0 AND p.skills<>'[]' THEN p.draft ELSE m.body END AS TEXT) AS body
+  FROM messages m LEFT JOIN submissions p ON p.id=m.id
+  WHERE m.conversation_id=sqlc.arg(conversation_id)
+    AND (m.sequence<sqlc.arg(before_sequence) OR (m.turn_id<>'' AND EXISTS (
+      SELECT 1 FROM turns previous JOIN turns retried ON retried.conversation_id=previous.conversation_id
+      WHERE previous.id=m.turn_id AND retried.id=sqlc.arg(turn_id) AND previous.rowid<retried.rowid
+    ))) AND (CAST(sqlc.arg(turn_id) AS TEXT)='' OR m.turn_id<>sqlc.arg(turn_id))
+    AND m.role IN ('user','assistant','clara','channel') AND (p.id IS NULL OR p.status='delivered')
+  ORDER BY m.sequence DESC LIMIT 200
+) ORDER BY sequence;
+
+-- name: ReattachAgentRetryInput :exec
+UPDATE messages SET turn_id=sqlc.arg(turn_id) WHERE id=sqlc.arg(message_id) AND conversation_id=sqlc.arg(conversation_id);
+
+-- name: DiscardAgentRetryRunMessages :many
+DELETE FROM messages WHERE conversation_id=sqlc.arg(conversation_id) AND turn_id=sqlc.arg(turn_id)
+  AND role IN ('assistant','attachment') RETURNING id;
+
+-- name: DiscardAgentRetryInheritedMessages :many
+DELETE FROM messages WHERE messages.conversation_id=sqlc.arg(conversation_id) AND messages.turn_id=''
+  AND (messages.id=sqlc.arg(reply_id) OR (messages.role='attachment' AND messages.sequence>coalesce((
+    SELECT max(m.sequence) FROM messages m WHERE m.conversation_id=sqlc.arg(conversation_id)
+      AND m.sequence<sqlc.arg(reply_sequence) AND (m.role='assistant' OR m.turn_id<>'')
+  ),0))) RETURNING id;
+
+-- name: ClearAgentRetryMessageReference :exec
+UPDATE messages SET reply_to='' WHERE conversation_id=sqlc.arg(conversation_id) AND reply_to=sqlc.arg(removed_id);
+
+-- name: ClearAgentRetrySubmissionReference :exec
+UPDATE submissions SET reply_to='' WHERE conversation_id=sqlc.arg(conversation_id) AND reply_to=sqlc.arg(removed_id);
+
+-- name: DiscardAgentRetryRunEvents :exec
+DELETE FROM events WHERE conversation_id=sqlc.arg(conversation_id) AND turn_id=sqlc.arg(turn_id);
+
+-- name: DiscardAgentRetryContextOperations :exec
+DELETE FROM context_operations WHERE conversation_id=sqlc.arg(conversation_id)
+  AND ((CAST(sqlc.arg(turn_id) AS TEXT)<>'' AND turn_id=sqlc.arg(turn_id))
+    OR (turn_id='' AND ((CAST(sqlc.arg(after_sequence) AS INTEGER)>0 AND after_message_sequence>=sqlc.arg(after_sequence))
+      OR (CAST(sqlc.arg(after_time) AS INTEGER)>0 AND started_at>=sqlc.arg(after_time)))));
+
+-- name: DiscardAgentRetryRun :exec
+DELETE FROM turns WHERE conversation_id=sqlc.arg(conversation_id) AND id=sqlc.arg(turn_id);
+
+-- name: ResetAgentRetryTitle :exec
+UPDATE conversation_title_jobs SET turn_id=NULL,message_id=NULL
+WHERE conversation_id=sqlc.arg(conversation_id) AND turn_id=sqlc.arg(turn_id);
+
+-- name: SetAgentRetryGoalTurn :exec
+UPDATE goals SET last_turn=sqlc.arg(replacement_turn)
+WHERE conversation_id=sqlc.arg(conversation_id) AND last_turn=sqlc.arg(previous_turn);
+
+-- name: InsertRunningAgentEvent :exec
+INSERT INTO events(conversation_id,turn_id,kind,body,created_at)
+SELECT r.conversation_id,r.id,sqlc.arg(kind),sqlc.arg(body),sqlc.arg(created_at)
+FROM runs r WHERE r.id=sqlc.arg(turn_id) AND r.conversation_id=sqlc.arg(conversation_id) AND r.state='running';

@@ -28,8 +28,8 @@ function previewText(message?: ChatMessage) {
   return text || message.attachments.map(file => file.name).filter(Boolean).join('、')
 }
 
-export function buildAgentTurnGroups(messages: ChatMessage[], branchAfterMessageSequence: bigint) {
-  const groups: TurnMessages[] = []
+export function buildAgentTurnGroups(messages: ChatMessage[], branchAfterMessageSequence: bigint, knownGroups: ReadonlyMap<string, string>) {
+  const groups: {messages: TurnMessages; id?: string}[] = []
   const linkedTurns = new Map<string, TurnMessages>()
   let legacy: { messages: TurnMessages; hasReply: boolean } | undefined
 
@@ -38,15 +38,16 @@ export function buildAgentTurnGroups(messages: ChatMessage[], branchAfterMessage
     const assistant = message.role === 'assistant'
     if (!input && !assistant && message.role !== 'attachment') continue
 
-    if (message.turnId) {
+    const groupId = message.turnId || knownGroups.get(message.id)
+    if (groupId) {
       legacy = undefined
-      const group = linkedTurns.get(message.turnId)
+      const group = linkedTurns.get(groupId)
       if (group) {
         group.push(message)
       } else {
         const first: TurnMessages = [message]
-        linkedTurns.set(message.turnId, first)
-        groups.push(first)
+        linkedTurns.set(groupId, first)
+        groups.push({messages: first, id: groupId})
       }
       continue
     }
@@ -56,7 +57,7 @@ export function buildAgentTurnGroups(messages: ChatMessage[], branchAfterMessage
     if (!legacy || crossesBranch || (legacy.hasReply && (input || assistant))) {
       const group: TurnMessages = [message]
       legacy = { messages: group, hasReply: assistant }
-      groups.push(group)
+      groups.push({messages: group})
     } else {
       legacy.messages.push(message)
       legacy.hasReply ||= assistant
@@ -64,12 +65,12 @@ export function buildAgentTurnGroups(messages: ChatMessage[], branchAfterMessage
   }
 
   const byMessage = new Map<string, string>()
-  const entries: AgentTurnGroup[] = groups.map(group => {
+  const entries: AgentTurnGroup[] = groups.map(({messages: group, id: groupId}) => {
     const [first] = group
     const input = group.find(message => message.role === 'user') ?? group.find(isInput)
     const assistant = group.find(message => message.role === 'assistant')
     const attachment = group.find(message => message.role === 'attachment')
-    const id = first.turnId || 'legacy:' + (assistant ?? group.at(-1) ?? first).id
+    const id = groupId ?? 'legacy:' + (assistant ?? group.at(-1) ?? first).id
     for (const message of group) byMessage.set(message.id, id)
     return {
       id,

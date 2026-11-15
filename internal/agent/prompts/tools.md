@@ -72,7 +72,7 @@ leaves a retrieval pointer.
 {{end}}
 
 {{define "tool-file_send"}}
-Attach a file to this conversation as an independent visible message. In the account workspace, stickers can be sent from /mnt/stickers.
+Send a file to this conversation. Sent files appear below the turn. Use the Markdown link returned by this tool to refer to the file in your reply. In the account workspace, stickers can be sent from /mnt/stickers.
 {{end}}
 
 {{define "tool-speech_generate"}}

@@ -68,7 +68,7 @@ func (s *Server) rpcError(ctx context.Context, err error) error {
 		code = connect.CodeFailedPrecondition
 	case errors.Is(err, agent.ErrTokenQuota), errors.Is(err, blob.ErrQuota):
 		code = connect.CodeResourceExhausted
-	case errors.Is(err, relay.ErrReferenced), errors.Is(err, relay.ErrUpstreamUnavailable), errors.Is(err, relay.ErrRevision), errors.Is(err, auth.ErrBusy), errors.Is(err, auth.ErrProtected), errors.Is(err, auth.ErrInactive), errors.Is(err, agent.ErrArchived), errors.Is(err, agent.ErrBusy), errors.Is(err, agent.ErrConfirmation), errors.Is(err, agent.ErrStalePlan):
+	case errors.Is(err, relay.ErrReferenced), errors.Is(err, relay.ErrUpstreamUnavailable), errors.Is(err, relay.ErrRevision), errors.Is(err, auth.ErrBusy), errors.Is(err, auth.ErrProtected), errors.Is(err, auth.ErrInactive), errors.Is(err, agent.ErrArchived), errors.Is(err, agent.ErrBusy), errors.Is(err, agent.ErrConfirmation), errors.Is(err, agent.ErrStalePlan), errors.Is(err, agent.ErrStaleRetry):
 		code = connect.CodeFailedPrecondition
 	case errors.Is(err, fs.ErrPermission):
 		code = connect.CodePermissionDenied
@@ -319,6 +319,13 @@ func (s *Server) GetTimeline(ctx context.Context, req *connect.Request[v1.GetTim
 		if err != nil {
 			return err
 		}
+		if conversation.Kind == "ordinary" {
+			msg.BranchAfterMessageSequence = conversation.BranchAfterMessageSequence
+			msg.TimelineRevision, err = q.TimelineRevision(ctx, id)
+			if err != nil {
+				return err
+			}
+		}
 		messageTurns := make([]string, 0, len(rows))
 		for _, row := range rows {
 			if row.TurnID != "" {
@@ -333,6 +340,10 @@ func (s *Server) GetTimeline(ctx context.Context, req *connect.Request[v1.GetTim
 		if req.Msg.Before == 0 {
 			includeActive = 1
 			if conversation.Kind == "ordinary" {
+				msg.RetryTurnId, msg.RetryMessageId, err = agent.RetryTarget(ctx, tx, conversation)
+				if err != nil {
+					return err
+				}
 				pending, err := q.AgentPendingQuestions(ctx, id)
 				if err != nil {
 					return err
@@ -370,6 +381,16 @@ func (s *Server) GetTimeline(ctx context.Context, req *connect.Request[v1.GetTim
 			msg.Turns = append(msg.Turns, &v1.Turn{Id: turn.ID, State: turn.State, Error: turn.Error, RequiresConfirmation: turn.RequiresConfirmation != 0,
 				Mode: v1.TurnMode(turn.Mode), StartedAt: turn.StartedAt, FinishedAt: turn.FinishedAt})
 			turnIDs = append(turnIDs, turn.ID)
+		}
+		if conversation.Kind == "ordinary" {
+			fileTurnIDs, err := json.Marshal(append(messageTurns, turnIDs...))
+			if err != nil {
+				return err
+			}
+			msg.TurnFiles, err = timelineTurnFiles(ctx, q, conversation, rows, string(fileTurnIDs))
+			if err != nil {
+				return err
+			}
 		}
 		ids, err = json.Marshal(turnIDs)
 		if err != nil {

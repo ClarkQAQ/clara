@@ -634,6 +634,12 @@ func (s *Service) Emit(ctx context.Context, conversation, turn, kind, body strin
 	return insertEvent(ctx, s.DB, conversation, turn, kind, body)
 }
 
+func (s *Service) emitRunning(ctx context.Context, j job, kind, body string) error {
+	return s.DB.Q.InsertRunningAgentEvent(ctx, query.InsertRunningAgentEventParams{
+		ConversationID: j.conversation, TurnID: j.turn, Kind: kind, Body: body, CreatedAt: now(),
+	})
+}
+
 func (s *Service) Run(ctx context.Context) {
 	defer s.closeContextWork()
 	titlesDone := make(chan struct{})

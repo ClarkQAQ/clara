@@ -926,6 +926,20 @@ func (q *Queries) AgentPlan(ctx context.Context, conversationID string) (string,
 	return body, err
 }
 
+const agentPreviousRetryCheckpoint = `-- name: AgentPreviousRetryCheckpoint :one
+SELECT previous.checkpoint FROM turns previous
+JOIN turns retried ON retried.conversation_id=previous.conversation_id AND retried.id=?
+WHERE previous.rowid<retried.rowid AND previous.checkpoint IS NOT NULL
+ORDER BY previous.rowid DESC LIMIT 1
+`
+
+func (q *Queries) AgentPreviousRetryCheckpoint(ctx context.Context, id string) ([]byte, error) {
+	row := q.db.QueryRowContext(ctx, agentPreviousRetryCheckpoint, id)
+	var checkpoint []byte
+	err := row.Scan(&checkpoint)
+	return checkpoint, err
+}
+
 const agentQuestionDelegations = `-- name: AgentQuestionDelegations :many
 SELECT d.id,d.source_agent_id,d.target_title,d.message_id FROM delegations d
   JOIN turn_inputs i ON i.turn_id=d.turn_id AND i.message_id=d.message_id WHERE d.turn_id=? AND d.status='pending' AND i.delivered=1
@@ -1289,6 +1303,211 @@ func (q *Queries) AgentResidentRunAuthorized(ctx context.Context, arg AgentResid
 	var column_1 int64
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const agentRetryInheritedInputs = `-- name: AgentRetryInheritedInputs :many
+SELECT input.id,input.sequence,input.role FROM messages input
+WHERE input.conversation_id=?1 AND input.turn_id='' AND input.sequence<?2
+  AND input.sequence>coalesce((SELECT max(m.sequence) FROM messages m
+    WHERE m.conversation_id=input.conversation_id AND m.sequence<?2
+      AND (m.role='assistant' OR m.turn_id<>'')),0)
+  AND input.role IN ('user','channel','clara') ORDER BY input.sequence
+`
+
+type AgentRetryInheritedInputsParams struct {
+	ConversationID string
+	ReplySequence  int64
+}
+
+type AgentRetryInheritedInputsRow struct {
+	ID       string
+	Sequence int64
+	Role     string
+}
+
+func (q *Queries) AgentRetryInheritedInputs(ctx context.Context, arg AgentRetryInheritedInputsParams) ([]AgentRetryInheritedInputsRow, error) {
+	rows, err := q.db.QueryContext(ctx, agentRetryInheritedInputs, arg.ConversationID, arg.ReplySequence)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AgentRetryInheritedInputsRow
+	for rows.Next() {
+		var i AgentRetryInheritedInputsRow
+		if err := rows.Scan(&i.ID, &i.Sequence, &i.Role); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const agentRetryInheritedReply = `-- name: AgentRetryInheritedReply :one
+SELECT reply.id,reply.sequence FROM messages reply
+WHERE reply.conversation_id=?1 AND reply.sequence<=?2
+  AND reply.turn_id='' AND reply.role='assistant'
+  AND NOT EXISTS (SELECT 1 FROM messages newer WHERE newer.conversation_id=reply.conversation_id
+    AND newer.sequence>reply.sequence AND newer.role IN ('assistant','user','clara','channel'))
+ORDER BY reply.sequence DESC LIMIT 1
+`
+
+type AgentRetryInheritedReplyParams struct {
+	ConversationID string
+	BranchBoundary int64
+}
+
+type AgentRetryInheritedReplyRow struct {
+	ID       string
+	Sequence int64
+}
+
+func (q *Queries) AgentRetryInheritedReply(ctx context.Context, arg AgentRetryInheritedReplyParams) (AgentRetryInheritedReplyRow, error) {
+	row := q.db.QueryRowContext(ctx, agentRetryInheritedReply, arg.ConversationID, arg.BranchBoundary)
+	var i AgentRetryInheritedReplyRow
+	err := row.Scan(&i.ID, &i.Sequence)
+	return i, err
+}
+
+const agentRetryRunCheckpoint = `-- name: AgentRetryRunCheckpoint :one
+SELECT checkpoint,finished_at FROM turns WHERE conversation_id=?1 AND id=?2
+`
+
+type AgentRetryRunCheckpointParams struct {
+	ConversationID string
+	TurnID         string
+}
+
+type AgentRetryRunCheckpointRow struct {
+	Checkpoint []byte
+	FinishedAt int64
+}
+
+func (q *Queries) AgentRetryRunCheckpoint(ctx context.Context, arg AgentRetryRunCheckpointParams) (AgentRetryRunCheckpointRow, error) {
+	row := q.db.QueryRowContext(ctx, agentRetryRunCheckpoint, arg.ConversationID, arg.TurnID)
+	var i AgentRetryRunCheckpointRow
+	err := row.Scan(&i.Checkpoint, &i.FinishedAt)
+	return i, err
+}
+
+const agentRetryRunInputs = `-- name: AgentRetryRunInputs :many
+WITH inputs AS (
+  SELECT m.id,m.sequence,CAST(coalesce(i.delivered,p.status='delivered',0) AS INTEGER) AS delivered
+  FROM messages m LEFT JOIN turn_inputs i ON i.message_id=m.id AND i.turn_id=m.turn_id
+    LEFT JOIN submissions p ON p.id=m.id
+  WHERE m.conversation_id=?1 AND m.turn_id=?2
+    AND (i.delivered=1 OR p.status IN ('queued','delivered'))
+)
+SELECT id,sequence,delivered FROM inputs
+WHERE delivered=1 OR NOT EXISTS(SELECT 1 FROM inputs WHERE delivered=1)
+ORDER BY sequence
+`
+
+type AgentRetryRunInputsParams struct {
+	ConversationID string
+	TurnID         string
+}
+
+type AgentRetryRunInputsRow struct {
+	ID        string
+	Sequence  int64
+	Delivered int64
+}
+
+func (q *Queries) AgentRetryRunInputs(ctx context.Context, arg AgentRetryRunInputsParams) ([]AgentRetryRunInputsRow, error) {
+	rows, err := q.db.QueryContext(ctx, agentRetryRunInputs, arg.ConversationID, arg.TurnID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AgentRetryRunInputsRow
+	for rows.Next() {
+		var i AgentRetryRunInputsRow
+		if err := rows.Scan(&i.ID, &i.Sequence, &i.Delivered); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const agentRetryVisiblePrefix = `-- name: AgentRetryVisiblePrefix :many
+SELECT id,role,channel_id,created_at,body,attachments,question_quote FROM (
+  SELECT m.id,m.sequence,m.role,m.channel_id,m.created_at,m.attachments,m.question_quote,
+    CAST(CASE WHEN CAST(?1 AS INTEGER)<>0 AND p.skills<>'[]' THEN p.draft ELSE m.body END AS TEXT) AS body
+  FROM messages m LEFT JOIN submissions p ON p.id=m.id
+  WHERE m.conversation_id=?2
+    AND (m.sequence<?3 OR (m.turn_id<>'' AND EXISTS (
+      SELECT 1 FROM turns previous JOIN turns retried ON retried.conversation_id=previous.conversation_id
+      WHERE previous.id=m.turn_id AND retried.id=?4 AND previous.rowid<retried.rowid
+    ))) AND (CAST(?4 AS TEXT)='' OR m.turn_id<>?4)
+    AND m.role IN ('user','assistant','clara','channel') AND (p.id IS NULL OR p.status='delivered')
+  ORDER BY m.sequence DESC LIMIT 200
+) ORDER BY sequence
+`
+
+type AgentRetryVisiblePrefixParams struct {
+	ProjectWorkspace int64
+	ConversationID   string
+	BeforeSequence   int64
+	TurnID           string
+}
+
+type AgentRetryVisiblePrefixRow struct {
+	ID            string
+	Role          string
+	ChannelID     string
+	CreatedAt     int64
+	Body          string
+	Attachments   string
+	QuestionQuote string
+}
+
+func (q *Queries) AgentRetryVisiblePrefix(ctx context.Context, arg AgentRetryVisiblePrefixParams) ([]AgentRetryVisiblePrefixRow, error) {
+	rows, err := q.db.QueryContext(ctx, agentRetryVisiblePrefix,
+		arg.ProjectWorkspace,
+		arg.ConversationID,
+		arg.BeforeSequence,
+		arg.TurnID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AgentRetryVisiblePrefixRow
+	for rows.Next() {
+		var i AgentRetryVisiblePrefixRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Role,
+			&i.ChannelID,
+			&i.CreatedAt,
+			&i.Body,
+			&i.Attachments,
+			&i.QuestionQuote,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const agentRunAttachments = `-- name: AgentRunAttachments :many
@@ -1965,6 +2184,34 @@ func (q *Queries) ClearAgentReasoningPreview(ctx context.Context, turnID string)
 	return err
 }
 
+const clearAgentRetryMessageReference = `-- name: ClearAgentRetryMessageReference :exec
+UPDATE messages SET reply_to='' WHERE conversation_id=?1 AND reply_to=?2
+`
+
+type ClearAgentRetryMessageReferenceParams struct {
+	ConversationID string
+	RemovedID      string
+}
+
+func (q *Queries) ClearAgentRetryMessageReference(ctx context.Context, arg ClearAgentRetryMessageReferenceParams) error {
+	_, err := q.db.ExecContext(ctx, clearAgentRetryMessageReference, arg.ConversationID, arg.RemovedID)
+	return err
+}
+
+const clearAgentRetrySubmissionReference = `-- name: ClearAgentRetrySubmissionReference :exec
+UPDATE submissions SET reply_to='' WHERE conversation_id=?1 AND reply_to=?2
+`
+
+type ClearAgentRetrySubmissionReferenceParams struct {
+	ConversationID string
+	RemovedID      string
+}
+
+func (q *Queries) ClearAgentRetrySubmissionReference(ctx context.Context, arg ClearAgentRetrySubmissionReferenceParams) error {
+	_, err := q.db.ExecContext(ctx, clearAgentRetrySubmissionReference, arg.ConversationID, arg.RemovedID)
+	return err
+}
+
 const clearAgentRunDeltas = `-- name: ClearAgentRunDeltas :exec
 DELETE FROM events WHERE turn_id=? AND kind IN ('text.delta','reasoning.preview')
 `
@@ -2104,6 +2351,128 @@ UPDATE conversations SET plan_mode=0 WHERE id=?
 func (q *Queries) DisableAgentPlanMode(ctx context.Context, id string) error {
 	_, err := q.db.ExecContext(ctx, disableAgentPlanMode, id)
 	return err
+}
+
+const discardAgentRetryContextOperations = `-- name: DiscardAgentRetryContextOperations :exec
+DELETE FROM context_operations WHERE conversation_id=?1
+  AND ((CAST(?2 AS TEXT)<>'' AND turn_id=?2)
+    OR (turn_id='' AND ((CAST(?3 AS INTEGER)>0 AND after_message_sequence>=?3)
+      OR (CAST(?4 AS INTEGER)>0 AND started_at>=?4))))
+`
+
+type DiscardAgentRetryContextOperationsParams struct {
+	ConversationID string
+	TurnID         string
+	AfterSequence  int64
+	AfterTime      int64
+}
+
+func (q *Queries) DiscardAgentRetryContextOperations(ctx context.Context, arg DiscardAgentRetryContextOperationsParams) error {
+	_, err := q.db.ExecContext(ctx, discardAgentRetryContextOperations,
+		arg.ConversationID,
+		arg.TurnID,
+		arg.AfterSequence,
+		arg.AfterTime,
+	)
+	return err
+}
+
+const discardAgentRetryInheritedMessages = `-- name: DiscardAgentRetryInheritedMessages :many
+DELETE FROM messages WHERE messages.conversation_id=?1 AND messages.turn_id=''
+  AND (messages.id=?2 OR (messages.role='attachment' AND messages.sequence>coalesce((
+    SELECT max(m.sequence) FROM messages m WHERE m.conversation_id=?1
+      AND m.sequence<?3 AND (m.role='assistant' OR m.turn_id<>'')
+  ),0))) RETURNING id
+`
+
+type DiscardAgentRetryInheritedMessagesParams struct {
+	ConversationID string
+	ReplyID        string
+	ReplySequence  int64
+}
+
+func (q *Queries) DiscardAgentRetryInheritedMessages(ctx context.Context, arg DiscardAgentRetryInheritedMessagesParams) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, discardAgentRetryInheritedMessages, arg.ConversationID, arg.ReplyID, arg.ReplySequence)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const discardAgentRetryRun = `-- name: DiscardAgentRetryRun :exec
+DELETE FROM turns WHERE conversation_id=?1 AND id=?2
+`
+
+type DiscardAgentRetryRunParams struct {
+	ConversationID string
+	TurnID         string
+}
+
+func (q *Queries) DiscardAgentRetryRun(ctx context.Context, arg DiscardAgentRetryRunParams) error {
+	_, err := q.db.ExecContext(ctx, discardAgentRetryRun, arg.ConversationID, arg.TurnID)
+	return err
+}
+
+const discardAgentRetryRunEvents = `-- name: DiscardAgentRetryRunEvents :exec
+DELETE FROM events WHERE conversation_id=?1 AND turn_id=?2
+`
+
+type DiscardAgentRetryRunEventsParams struct {
+	ConversationID string
+	TurnID         string
+}
+
+func (q *Queries) DiscardAgentRetryRunEvents(ctx context.Context, arg DiscardAgentRetryRunEventsParams) error {
+	_, err := q.db.ExecContext(ctx, discardAgentRetryRunEvents, arg.ConversationID, arg.TurnID)
+	return err
+}
+
+const discardAgentRetryRunMessages = `-- name: DiscardAgentRetryRunMessages :many
+DELETE FROM messages WHERE conversation_id=?1 AND turn_id=?2
+  AND role IN ('assistant','attachment') RETURNING id
+`
+
+type DiscardAgentRetryRunMessagesParams struct {
+	ConversationID string
+	TurnID         string
+}
+
+func (q *Queries) DiscardAgentRetryRunMessages(ctx context.Context, arg DiscardAgentRetryRunMessagesParams) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, discardAgentRetryRunMessages, arg.ConversationID, arg.TurnID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const dueAgentAutomations = `-- name: DueAgentAutomations :many
@@ -2864,29 +3233,30 @@ func (q *Queries) InsertAgentSubmissionMessage(ctx context.Context, arg InsertAg
 	return err
 }
 
-const insertAgentToolCallEvent = `-- name: InsertAgentToolCallEvent :execlastid
+const insertAgentToolCallEvent = `-- name: InsertAgentToolCallEvent :one
 INSERT INTO events(conversation_id,turn_id,kind,body,created_at)
-  VALUES(?,?,'tool.call',?,?)
+SELECT r.conversation_id,r.id,'tool.call',?1,?2
+FROM runs r WHERE r.conversation_id=?3 AND r.id=?4 AND r.state='running'
+RETURNING sequence
 `
 
 type InsertAgentToolCallEventParams struct {
-	ConversationID string
-	TurnID         string
 	Body           string
 	CreatedAt      int64
+	ConversationID string
+	TurnID         string
 }
 
 func (q *Queries) InsertAgentToolCallEvent(ctx context.Context, arg InsertAgentToolCallEventParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, insertAgentToolCallEvent,
-		arg.ConversationID,
-		arg.TurnID,
+	row := q.db.QueryRowContext(ctx, insertAgentToolCallEvent,
 		arg.Body,
 		arg.CreatedAt,
+		arg.ConversationID,
+		arg.TurnID,
 	)
-	if err != nil {
-		return 0, err
-	}
-	return result.LastInsertId()
+	var sequence int64
+	err := row.Scan(&sequence)
+	return sequence, err
 }
 
 const insertDeferredResidentChannelInput = `-- name: InsertDeferredResidentChannelInput :exec
@@ -2951,6 +3321,31 @@ func (q *Queries) InsertQueuedResidentRun(ctx context.Context, arg InsertQueuedR
 		arg.StartedAt,
 		arg.ModelAlias,
 		arg.ReasoningEffort,
+	)
+	return err
+}
+
+const insertRunningAgentEvent = `-- name: InsertRunningAgentEvent :exec
+INSERT INTO events(conversation_id,turn_id,kind,body,created_at)
+SELECT r.conversation_id,r.id,?1,?2,?3
+FROM runs r WHERE r.id=?4 AND r.conversation_id=?5 AND r.state='running'
+`
+
+type InsertRunningAgentEventParams struct {
+	Kind           string
+	Body           string
+	CreatedAt      int64
+	TurnID         string
+	ConversationID string
+}
+
+func (q *Queries) InsertRunningAgentEvent(ctx context.Context, arg InsertRunningAgentEventParams) error {
+	_, err := q.db.ExecContext(ctx, insertRunningAgentEvent,
+		arg.Kind,
+		arg.Body,
+		arg.CreatedAt,
+		arg.TurnID,
+		arg.ConversationID,
 	)
 	return err
 }
@@ -3025,6 +3420,21 @@ func (q *Queries) PauseAgentQueue(ctx context.Context, id string) error {
 	return err
 }
 
+const reattachAgentRetryInput = `-- name: ReattachAgentRetryInput :exec
+UPDATE messages SET turn_id=?1 WHERE id=?2 AND conversation_id=?3
+`
+
+type ReattachAgentRetryInputParams struct {
+	TurnID         string
+	MessageID      string
+	ConversationID string
+}
+
+func (q *Queries) ReattachAgentRetryInput(ctx context.Context, arg ReattachAgentRetryInputParams) error {
+	_, err := q.db.ExecContext(ctx, reattachAgentRetryInput, arg.TurnID, arg.MessageID, arg.ConversationID)
+	return err
+}
+
 const recordAgentMonthUsage = `-- name: RecordAgentMonthUsage :exec
 INSERT INTO usage_months(account_id,month,tokens) VALUES(?,?,?)
   ON CONFLICT(account_id,month) DO UPDATE SET tokens=usage_months.tokens+excluded.tokens
@@ -3091,6 +3501,21 @@ INSERT INTO submissions(id,conversation_id,turn_id,role,body,reply_to,question_q
 
 func (q *Queries) RequeueAgentRunInputs(ctx context.Context, turnID string) error {
 	_, err := q.db.ExecContext(ctx, requeueAgentRunInputs, turnID)
+	return err
+}
+
+const resetAgentRetryTitle = `-- name: ResetAgentRetryTitle :exec
+UPDATE conversation_title_jobs SET turn_id=NULL,message_id=NULL
+WHERE conversation_id=?1 AND turn_id=?2
+`
+
+type ResetAgentRetryTitleParams struct {
+	ConversationID string
+	TurnID         sql.NullString
+}
+
+func (q *Queries) ResetAgentRetryTitle(ctx context.Context, arg ResetAgentRetryTitleParams) error {
+	_, err := q.db.ExecContext(ctx, resetAgentRetryTitle, arg.ConversationID, arg.TurnID)
 	return err
 }
 
@@ -3240,6 +3665,22 @@ type SetAgentPlanModeParams struct {
 
 func (q *Queries) SetAgentPlanMode(ctx context.Context, arg SetAgentPlanModeParams) error {
 	_, err := q.db.ExecContext(ctx, setAgentPlanMode, arg.PlanMode, arg.ID)
+	return err
+}
+
+const setAgentRetryGoalTurn = `-- name: SetAgentRetryGoalTurn :exec
+UPDATE goals SET last_turn=?1
+WHERE conversation_id=?2 AND last_turn=?3
+`
+
+type SetAgentRetryGoalTurnParams struct {
+	ReplacementTurn string
+	ConversationID  string
+	PreviousTurn    string
+}
+
+func (q *Queries) SetAgentRetryGoalTurn(ctx context.Context, arg SetAgentRetryGoalTurnParams) error {
+	_, err := q.db.ExecContext(ctx, setAgentRetryGoalTurn, arg.ReplacementTurn, arg.ConversationID, arg.PreviousTurn)
 	return err
 }
 

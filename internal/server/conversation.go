@@ -37,6 +37,16 @@ func (s *Server) BranchConversation(ctx context.Context, req *connect.Request[v1
 	return response(&v1.BranchConversationResponse{Conversation: asConversation(item)}, s.rpcError(ctx, err))
 }
 
+func (s *Server) RegenerateReply(ctx context.Context, req *connect.Request[v1.RegenerateReplyRequest]) (*connect.Response[v1.RegenerateReplyResponse], error) {
+	account, err := s.account(ctx, req.Header())
+	if err != nil {
+		return nil, err
+	}
+	msg := req.Msg
+	turn, err := s.Agents.Regenerate(ctx, account.ID, msg.Id, msg.GetTurnId(), msg.GetMessageId(), asModelSelection(msg.ModelSelection))
+	return response(&v1.RegenerateReplyResponse{TurnId: turn}, s.rpcError(ctx, err))
+}
+
 func (s *Server) CompressConversation(ctx context.Context, req *connect.Request[v1.CompressConversationRequest]) (*connect.Response[v1.CompressConversationResponse], error) {
 	account, err := s.account(ctx, req.Header())
 	if err != nil {

@@ -1,7 +1,8 @@
-import { useState, type ComponentProps } from 'react'
+import { createContext, useContext, useState, type ComponentProps } from 'react'
 import type { Element, Root, Text } from 'hast'
-import ReactMarkdown, { type ExtraProps } from 'react-markdown'
+import ReactMarkdown, { defaultUrlTransform, type ExtraProps } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import { TurnFileLink, turnFileHref, type TurnFile } from './agent-turn-files'
 import { DiffLines } from './diff-code'
 import { replyFadeDuration, type ReplyReveal } from './reply-playback'
 
@@ -54,7 +55,17 @@ function RevealedChunk({at, ...props}: ComponentProps<'span'> & {at: number}) {
   return <span {...props} style={{animationDelay: delay + 'ms'}} />
 }
 
+const FileReferences = createContext<{ links: Map<string, TurnFile>; report: (error: unknown) => void } | undefined>(undefined)
+
+function MarkdownLink({ href, children, node: _, ...props }: ComponentProps<'a'> & ExtraProps) {
+  const references = useContext(FileReferences)
+  const file = href && references?.links.get(href)
+  if (file && references) return <TurnFileLink file={file} report={references.report}>{children}</TurnFileLink>
+  return <a href={href || undefined} {...props}>{children}</a>
+}
+
 const components: ComponentProps<typeof ReactMarkdown>['components'] = {
+  a: MarkdownLink,
   code: ({className, children, node: _, ...props}) =>
     <code className={className} {...props}>{/language-(diff|patch)(?:\s|$)/.test(className ?? '') ? <DiffLines text={String(children)} /> : children}</code>,
   span: ({node, ...props}: ComponentProps<'span'> & ExtraProps) => {
@@ -65,6 +76,20 @@ const components: ComponentProps<typeof ReactMarkdown>['components'] = {
   },
 }
 
-export default function Markdown({text, reveals}: {text: string; reveals?: ReplyReveal[]}) {
-  return <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={reveals?.length ? [markReplyChunks(text, reveals)] : undefined} components={components}>{text}</ReactMarkdown>
+export default function Markdown({ text, reveals, files, report }: {
+  text: string; reveals?: ReplyReveal[]; files?: readonly TurnFile[]; report?: (error: unknown) => void
+}) {
+  const links = new Map<string, TurnFile>()
+  if (files && report) {
+    for (const file of files) {
+      const href = turnFileHref(file)
+      if (href) links.set(href, file)
+    }
+  }
+  return <FileReferences.Provider value={report && links.size ? { links, report } : undefined}>
+    <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={reveals?.length ? [markReplyChunks(text, reveals)] : undefined}
+      components={components} urlTransform={(url, attr, node) => (
+        attr === 'href' && node.tagName === 'a' && links.has(url) ? url : defaultUrlTransform(url)
+      )}>{text}</ReactMarkdown>
+  </FileReferences.Provider>
 }

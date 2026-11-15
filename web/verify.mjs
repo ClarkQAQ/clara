@@ -11,6 +11,7 @@ import { verifySessionErrors } from './verify-session-errors.mjs'
 import { verifyTemporaryChat } from './verify-temporary-chat.mjs'
 import { verifyContextOperations } from './verify-context-operations.mjs'
 import { verifyAgentTurnNavigation } from './verify-agent-turn-navigation.mjs'
+import { verifyTurnReplies } from './verify-turn-replies.mjs'
 import { verifyFace } from './verify-face.mjs'
 import { verifyLibrary } from './verify-library.mjs'
 
@@ -659,6 +660,11 @@ try {
       ]) {
         const name = engine + '-' + size
         const mobile = size === 'mobile'
+        if (process.env.CLARA_TEST_TURN_REPLIES_ONLY || !process.env.CLARA_TEST_LIBRARY_ONLY && !process.env.CLARA_TEST_FACE_ONLY && !process.env.CLARA_TEST_SESSION_ONLY && !process.env.CLARA_TEST_CONTEXT_ONLY && !process.env.CLARA_TEST_TURN_NAVIGATION_ONLY) {
+          await verifyTurnReplies(browser, {base, name, mobile, viewport, rpc})
+          console.log(name+': turn replies passed')
+        }
+        if (process.env.CLARA_TEST_TURN_REPLIES_ONLY) continue
         if (process.env.CLARA_TEST_LIBRARY_ONLY || !process.env.CLARA_TEST_FACE_ONLY && !process.env.CLARA_TEST_SESSION_ONLY && !process.env.CLARA_TEST_CONTEXT_ONLY && !process.env.CLARA_TEST_TURN_NAVIGATION_ONLY) {
           await verifyLibrary(browser, {base, name, mobile, viewport, results, rpc})
           console.log(name+': library passed')

@@ -12,7 +12,7 @@ import { ErrorProvider, useErrorReporter } from './error-provider'
 import { errorMessage, isCanceled, isFormError } from './errors'
 import type { Account } from './rpc/clara/v1/accounts_pb'
 import type { Channel } from './rpc/clara/v1/integrations_pb'
-import type { ChatMessage, ContextOperation, Conversation, ConversationActivity, Event, GetTimelineResponse, Goal, Turn, MessageQueue, QueuedMessage } from './rpc/clara/v1/conversations_pb'
+import type { ChatMessage, ContextOperation, Conversation, ConversationActivity, Event, GetTimelineResponse, Goal, Turn, MessageQueue, QueuedMessage, RegenerateReplyRequest } from './rpc/clara/v1/conversations_pb'
 import type { SidebarGroup, SidebarState } from './rpc/clara/v1/preferences_pb'
 import type { Device, File as ClaraFile, Skill } from './rpc/clara/v1/workspace_pb'
 import type { ListModelsResponse } from './rpc/clara/v1/models_pb'
@@ -25,6 +25,7 @@ import { ContextOperationStatus, isActiveTurn, Markdown, MessageActions, PlanPro
 import { QuestionCard } from './agent-questions'
 import { updatePendingQuestions } from './question-events'
 import { buildAgentTurnGroups, type AgentTurnGroup } from './agent-turn-groups'
+import { collectTurnFiles, isTurnFileMessage, TurnFiles, type TurnFile } from './agent-turn-files'
 import { AgentTurnNavigation } from './agent-turn-navigation'
 import { Appearance, Dialog, FilePicker, ModelPicker, SchedulePage, Storage, formatBytes, palette, useAutomations } from './workspace'
 import { GlobalInstructions, ImportantMemory } from './global-instructions'
@@ -726,13 +727,13 @@ type ComposerSubmission = {
   withdrawnMessageId?: string
 }
 
-function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabel = '停止回复', forceQueue = false, onFile, catalog, choice, changeModel, refreshCatalog, report, planPrompt, focusRequest, conversationId, queue, setQueue, project, suspended = false, questionOpen = false, showAlongsidePlan = false, compact = false, onInputActivity, onActionsOpenChange, visible = true }: {
+function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabel = '停止回复', forceQueue = false, onFile, catalog, choice, changeModel, refreshCatalog, report, planPrompt, focusRequest, conversationId, queue, setQueue, project, suspended = false, questionOpen = false, showAlongsidePlan = false, compact = false, onInputActivity, onActionsOpenChange, visible = true, timelineRevision }: {
   conversationId?: string; queue?: MessageQueue; setQueue?: (queue: MessageQueue) => void
   onSend: (text: string, paths: string[], requestId: string, options: ComposerSubmission) => Promise<void>; busy?: boolean; placeholder: string; reply?: ChatMessage;
   clearReply?: () => void; stop?: () => Promise<unknown>; stopLabel?: string; forceQueue?: boolean; onFile?: (file: File) => Promise<string>
   catalog?:ListModelsResponse; choice:ModelChoice; changeModel:(choice:ModelChoice)=>Promise<void>; refreshCatalog:()=>void; report:ErrorHandler
   planPrompt?: React.ReactNode; focusRequest?: number; compact?: boolean; project?: SidebarGroup; suspended?: boolean; questionOpen?: boolean; showAlongsidePlan?: boolean
-  onInputActivity?: (active: boolean) => void; onActionsOpenChange?: (open: boolean) => void; visible?: boolean
+  onInputActivity?: (active: boolean) => void; onActionsOpenChange?: (open: boolean) => void; visible?: boolean; timelineRevision?: bigint
 }) {
   const [value, setValue] = useState('')
   const {appearance, composer: composerPreference, ready: preferencesReady}=usePreferences()
@@ -787,6 +788,11 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
   useEffect(() => {
     if (reply) setRestoredQuestion(undefined)
   }, [reply])
+  useLayoutEffect(() => {
+    setRestoredReply(undefined)
+    setRestoredQuestion(undefined)
+    requestId.current = ''
+  }, [timelineRevision])
   useEffect(() => {
     if (forceQueue) setConfirmation(undefined)
   }, [forceQueue])
@@ -958,9 +964,20 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
   }} />}</>
 }
 
-type Timeline = Pick<GetTimelineResponse, 'messages' | 'turns' | 'hasOlder' | 'queue' | 'contextOperations'> & {
+type Timeline = Pick<GetTimelineResponse, 'messages' | 'turns' | 'hasOlder' | 'queue' | 'contextOperations' | 'turnFiles' | 'timelineRevision' | 'retryTurnId' | 'retryMessageId'> & {
   events: Event[]; pendingQuestions: Event[]; planMode?: boolean; playbackEpoch: number; liveTurns: Set<string>; liveMessages: Set<string>
-  connectionEpoch: number
+  connectionEpoch: number; branchAfterMessageSequence?: bigint
+}
+
+function mergeTurnFiles(first: Timeline['turnFiles'], second: Timeline['turnFiles']) {
+  const byGroup = new Map(first.map(group => [group.groupId, group]))
+  for (const group of second) {
+    const prior = byGroup.get(group.groupId)
+    byGroup.set(group.groupId, prior?.messageIds.length && group.messageIds.length
+      ? {...group, messageIds: [...new Set([...prior.messageIds, ...group.messageIds])]}
+      : group)
+  }
+  return [...byGroup.values()]
 }
 
 function mergeEvents(first: Event[], second: Event[]) {
@@ -983,12 +1000,14 @@ function isDraftEvent(event: Event) {
 function useTimeline(id: string, smooth: boolean, resident: boolean, refresh: () => Promise<void>, onTitle: (id: string, value: TimelineTitle) => void, onFace: (event?: Event) => void) {
   const [timeline, setTimeline] = useState<Timeline>({
     messages: [], turns: [], events: [], pendingQuestions: [], contextOperations: [], hasOlder: false, playbackEpoch: 0, connectionEpoch: 0, liveTurns: new Set(), liveMessages: new Set(),
+    turnFiles: [], timelineRevision: 0n, retryTurnId: '', retryMessageId: '',
   })
   const [online, setOnline] = useState(true)
   const [missing, setMissing] = useState(false)
   const [paging, setPaging] = useState(false)
   const didPage = useRef(false)
-  const loading = useRef(false)
+  const loading = useRef<AbortController>(undefined)
+  const timelineRevision = useRef(0n)
   const refreshMetadata = useRef(refresh)
   refreshMetadata.current = refresh
   const updateTitle = useRef(onTitle)
@@ -1018,10 +1037,18 @@ function useTimeline(id: string, smooth: boolean, resident: boolean, refresh: ()
       const value = await (resident ? api.getClaraTimeline : api.getTimeline)({id}, {signal})
       if (signal.aborted) return
       if ('titlePending' in value) updateTitle.current(id, value)
+      const revision = 'timelineRevision' in value ? value.timelineRevision : 0n
+      const invalidated = timelineRevision.current !== revision
+      if (invalidated) {
+        timelineRevision.current = revision
+        loading.current?.abort()
+        didPage.current = false
+        if (timelineRevision.current) void refreshMetadata.current().catch(() => {})
+      }
       setTimeline(previous => {
         const first = value.messages[0]?.sequence
-        const gap = first !== undefined && previous.messages.length > 0 && first > previous.messages.at(-1)!.sequence
-          && value.hasOlder && value.messages.length === 500
+        const gap = invalidated || (first !== undefined && previous.messages.length > 0 && first > previous.messages.at(-1)!.sequence
+          && value.hasOlder && value.messages.length === 500)
         const older = first !== undefined && !gap ? previous.messages.filter(item => item.sequence < first) : []
         const freshTurns = new Set(value.turns.map(turn => turn.id))
         const olderTurnIDs = new Set(older.map(message => message.turnId))
@@ -1049,7 +1076,11 @@ function useTimeline(id: string, smooth: boolean, resident: boolean, refresh: ()
           pendingQuestions: 'pendingQuestions' in value ? value.pendingQuestions : [],
           contextOperations: mergeContextOperations(oldOperations, value.contextOperations),
           queue:previous.queue && value.queue && previous.queue.version > value.queue.version ? previous.queue : value.queue, planMode: value.planMode,
-          playbackEpoch: previous.playbackEpoch + (live ? 0 : 1), connectionEpoch: previous.connectionEpoch + (newSubscription ? 1 : 0), liveTurns, liveMessages}
+          playbackEpoch: previous.playbackEpoch + (live && !invalidated ? 0 : 1), connectionEpoch: previous.connectionEpoch + (newSubscription ? 1 : 0),
+          liveTurns, liveMessages, timelineRevision: revision,
+          branchAfterMessageSequence: 'branchAfterMessageSequence' in value ? value.branchAfterMessageSequence : undefined,
+          retryTurnId: 'retryTurnId' in value ? value.retryTurnId : '', retryMessageId: 'retryMessageId' in value ? value.retryMessageId : '',
+          turnFiles: 'turnFiles' in value ? mergeTurnFiles(gap ? [] : previous.turnFiles, value.turnFiles) : []}
       })
       cursor = value.cursor
     }
@@ -1083,7 +1114,7 @@ function useTimeline(id: string, smooth: boolean, resident: boolean, refresh: ()
               continue
             }
             flush()
-            if (['state', 'message', 'mode', 'queue', 'context.operation', 'conversation.title'].includes(event.kind)) await snapshot(true)
+            if (['state', 'message', 'mode', 'queue', 'context.operation', 'conversation.title', 'timeline.regenerated'].includes(event.kind)) await snapshot(true)
             else {
               cursor = event.sequence
               if (event.kind === 'lock') {
@@ -1130,6 +1161,7 @@ function useTimeline(id: string, smooth: boolean, resident: boolean, refresh: ()
     void watch()
     return () => {
       controller.abort()
+      loading.current?.abort()
       window.clearTimeout(flushTimer)
     }
   }, [id, smooth, resident])
@@ -1137,10 +1169,12 @@ function useTimeline(id: string, smooth: boolean, resident: boolean, refresh: ()
   async function loadOlder(beforeUpdate: () => void) {
     const before = timeline.messages[0]?.sequence
     if (!before || loading.current) return
-    loading.current = true
+    const controller = new AbortController()
+    loading.current = controller
     setPaging(true)
     try {
-      const value = await (resident ? api.getClaraTimeline : api.getTimeline)({id, before})
+      const value = await (resident ? api.getClaraTimeline : api.getTimeline)({id, before}, {signal: controller.signal})
+      if (controller.signal.aborted || ('timelineRevision' in value && value.timelineRevision !== timelineRevision.current)) return
       beforeUpdate()
       didPage.current = true
       setTimeline(previous => {
@@ -1149,10 +1183,13 @@ function useTimeline(id: string, smooth: boolean, resident: boolean, refresh: ()
         return {...previous, messages: [...value.messages.filter(item => item.sequence < first), ...previous.messages],
           turns: [...previous.turns, ...value.turns.filter(turn => !currentTurns.has(turn.id))],
           events: mergeEvents(value.process.filter(event => !isDraftEvent(event)), previous.events),
-          contextOperations: mergeContextOperations(value.contextOperations, previous.contextOperations), hasOlder: value.hasOlder}
+          contextOperations: mergeContextOperations(value.contextOperations, previous.contextOperations), hasOlder: value.hasOlder,
+          turnFiles: 'turnFiles' in value ? mergeTurnFiles(value.turnFiles, previous.turnFiles) : []}
       })
+    } catch (reason) {
+      if (!controller.signal.aborted) throw reason
     } finally {
-      loading.current = false
+      loading.current = undefined
       setPaging(false)
     }
   }
@@ -1180,14 +1217,22 @@ function Chat({ conversation, branchSource, refresh, onTitle, goHome, openConver
   const {reducedMotion} = usePreferences()
   const [inputActive, setInputActive] = useState(false)
   const face = useFaceFeedback(visible)
-  const {messages: timelineMessages, turns, events, pendingQuestions, contextOperations, online, missing, hasOlder, paging, loadOlder, queue, setQueue, planMode: timelineMode, setFeedback, liveTurns, liveMessages, playbackEpoch, connectionEpoch} =
+  const {messages: timelineMessages, turns, events, pendingQuestions, contextOperations, online, missing, hasOlder, paging, loadOlder, queue, setQueue, planMode: timelineMode,
+    setFeedback, liveTurns, liveMessages, playbackEpoch, connectionEpoch, retryTurnId, retryMessageId, timelineRevision, turnFiles,
+    branchAfterMessageSequence = conversation.branchAfterMessageSequence} =
     useTimeline(conversation.id, !conversation.clara, conversation.clara, refresh, onTitle, face.receive)
   useFaceCompletion(turns, connectionEpoch, visible && online, face.complete)
   const messages = useMemo(() => conversation.clara
     ? timelineMessages.filter(message => message.role !== 'callback' && !message.callback)
     : timelineMessages, [conversation.clara, timelineMessages])
-  const turnGroups = useMemo(() => conversation.clara ? undefined : buildAgentTurnGroups(messages, conversation.branchAfterMessageSequence),
-    [conversation.clara, conversation.branchAfterMessageSequence, messages])
+  const turnGroups = useMemo(() => {
+    if (conversation.clara) return undefined
+    const knownGroups = new Map<string, string>()
+    for (const group of turnFiles) {
+      for (const id of group.messageIds) knownGroups.set(id, group.groupId)
+    }
+    return buildAgentTurnGroups(messages, branchAfterMessageSequence, knownGroups)
+  }, [conversation.clara, branchAfterMessageSequence, messages, turnFiles])
   const turnNavigation = turnGroups && turnGroups.entries.length > 3 ? turnGroups.entries : undefined
   const [turnTarget, setTurnTarget] = useState<string>()
   const turnTargetTimer = useRef<number>(undefined)
@@ -1207,6 +1252,8 @@ function Chat({ conversation, branchSource, refresh, onTitle, goHome, openConver
   const [goal, setGoal] = useState<Goal>()
   const [dismissedPlan, setDismissedPlan] = useState('')
   const [approving, setApproving] = useState(false)
+  const [retryRevision, setRetryRevision] = useState<bigint>()
+  const retryInFlight = useRef(false)
   const [locking, setLocking] = useState(false)
   const [focusRequest, setFocusRequest] = useState(0)
   const [contextRequest, setContextRequest] = useState<ContextRequest>()
@@ -1242,6 +1289,7 @@ function Chat({ conversation, branchSource, refresh, onTitle, goHome, openConver
     return () => {active = false}
   }, [conversation.id, conversation.clara, conversation.temporary, turns])
   const running = turns.find(isActiveTurn)
+  const retrying = retryRevision === timelineRevision
   const synchronousQuestion = pendingQuestions.find(event => event.kind === 'question' && event.turnId === running?.id)
   const asynchronousQuestions = useMemo(() => pendingQuestions.filter(event => event.kind === 'question.async'), [pendingQuestions])
   const pendingQuestionSequences = useMemo(() => new Set(pendingQuestions.map(event => event.sequence)), [pendingQuestions])
@@ -1256,6 +1304,15 @@ function Chat({ conversation, branchSource, refresh, onTitle, goHome, openConver
     && dismissedPlan !== latest.id && !sessionStorage.getItem('clara.plan.dismissed.' + latest.id) ? latest : undefined
 
   const {scroll,pageAnchor,followReveal,jumpToLatest,jumpToMessage,onScroll,awayFromLatest}=useChatScroll(conversation.clara,forceQueue,[messages,events,turns,contextOperations,optimisticContextOperation,proposal?.id])
+  const observedRevision = useRef(timelineRevision)
+  useLayoutEffect(() => {
+    if (observedRevision.current === timelineRevision) return
+    observedRevision.current = timelineRevision
+    pageAnchor.current = null
+    setReply(undefined)
+    setTurnTarget(undefined)
+    jumpToLatest()
+  }, [timelineRevision])
 
   function jumpToTurn(entry: AgentTurnGroup) {
     if (!jumpToMessage(entry.targetMessageId)) return
@@ -1377,6 +1434,20 @@ function Chat({ conversation, branchSource, refresh, onTitle, goHome, openConver
     } catch (reason) {report(reason)} finally {setApproving(false)}
   }
 
+  async function regenerate(target: RegenerateReplyRequest['target']) {
+    if (retryInFlight.current || retrying || savingModel || !online) return
+    retryInFlight.current = true
+    setRetryRevision(timelineRevision)
+    try {
+      await api.regenerateReply({id: conversation.id, target, modelSelection: choice})
+    } catch (reason) {
+      setRetryRevision(undefined)
+      report(reason)
+    } finally {
+      retryInFlight.current = false
+    }
+  }
+
   async function branch(messageId?: string) {
     try {
       const value = await api.branchConversation({id: conversation.id, messageId})
@@ -1433,7 +1504,7 @@ function Chat({ conversation, branchSource, refresh, onTitle, goHome, openConver
   const faceStatus = faceStatusLabels[faceState]
   const latestResidentResult = conversation.clara ? turns.find(turn => !isActiveTurn(turn)) : undefined
 
-  function process(turn: Turn, final?: ChatMessage, renderFinal?: (draft?: string) => React.ReactNode) {
+  function process(turn: Turn, final?: ChatMessage, renderFinal?: (draft?: string, reveals?: ReplyReveal[]) => React.ReactNode) {
     const group = processes.get(turn.id) ?? []
     const latestDelivery = group.findLast(item => item.kind === 'channel.interrupted' || item.kind === 'channel.retry')
     const delivery = !conversation.clara && latestDelivery?.kind === 'channel.interrupted' ? latestDelivery : undefined
@@ -1452,10 +1523,21 @@ function Chat({ conversation, branchSource, refresh, onTitle, goHome, openConver
       }}>重新发送渠道回复</button></div>}
     </>
     if (!conversation.clara) {
-      return <TurnProcess key={turn.id} turn={turn} events={group} finalText={final?.text} structured={!!final?.proposal}
+      const files = filesByGroup.get(turn.id)
+      const retryDisabled = retrying || !online || savingModel
+      const regenerateTurn = () => void regenerate({case: 'turnId', value: turn.id})
+      const retry = turn.id === retryTurnId && (turn.state === 'stopped' || turn.state === 'failed')
+        ? regenerateTurn : undefined
+      const fileMessage = !final && turn.id === retryTurnId && turn.state === 'completed'
+        ? [...(fileMessagesByGroup.get(turn.id)?.values() ?? [])].find(isTurnFileMessage) : undefined
+      return <React.Fragment key={turn.id}><TurnProcess turn={turn} events={group} finalText={final?.text} structured={!!final?.proposal}
         renderFinal={renderFinal} conversation={conversation.id} notices={notices} report={report}
         epoch={playbackEpoch} animateInitial={liveTurns.has(turn.id)} onReveal={followReveal}
-        contextOperationRunning={activeContextOperation?.turnId === turn.id} pendingQuestions={pendingQuestionSequences} />
+        contextOperationRunning={activeContextOperation?.turnId === turn.id} pendingQuestions={pendingQuestionSequences}
+        files={files} retry={retry} retrying={retryDisabled} />
+        {!final && !!files?.length && renderTurnFiles(turn.id, files, fileMessage && <MessageActions message={fileMessage} report={report}
+          speaking={false} disliked={false} feedbackBusy={false} regenerate={regenerateTurn} retrying={retryDisabled} />)}
+      </React.Fragment>
     }
     if (!error && !turn.requiresConfirmation) return null
     return <div className="resident-notice" key={turn.id}>{notices}</div>
@@ -1470,10 +1552,38 @@ function Chat({ conversation, branchSource, refresh, onTitle, goHome, openConver
   const byMessage = new Map(messages.map(message => [message.id, message]))
   const finalMessages = new Map<string, string>()
   const lastMessages = new Map<string, string>()
+  const navigationTargets = new Map(turnGroups?.entries.map(entry => [entry.id, entry.targetMessageId]))
+  const groupHosts = new Map<string, ChatMessage>()
+  const fileMessagesByGroup = new Map<string, Map<string, ChatMessage>>()
+  function addFileMessages(groupId: string, items: ChatMessage[]) {
+    const group = fileMessagesByGroup.get(groupId) ?? new Map<string, ChatMessage>()
+    for (const item of items) group.set(item.id, item)
+    fileMessagesByGroup.set(groupId, group)
+  }
   for (const message of messages) {
+    const groupId = turnGroups?.byMessage.get(message.id)
+    if (groupId) {
+      if (message.role === 'attachment' || (message.role === 'assistant' && message.attachments.length)) addFileMessages(groupId, [message])
+      if (message.role === 'assistant' || groupHosts.get(groupId)?.role !== 'assistant') groupHosts.set(groupId, message)
+    }
     if (!message.turnId) continue
     lastMessages.set(message.turnId, message.id)
     if (message.role === 'assistant' && !finalMessages.has(message.turnId)) finalMessages.set(message.turnId, message.id)
+  }
+  for (const group of turnFiles) if (groupHosts.has(group.groupId)) addFileMessages(group.groupId, group.messages)
+  const filesByGroup = new Map<string, TurnFile[]>()
+  for (const [groupId, members] of fileMessagesByGroup) {
+    const ordered = [...members.values()].sort((a, b) => a.sequence < b.sequence ? -1 : a.sequence > b.sequence ? 1 : 0)
+    filesByGroup.set(groupId, collectTurnFiles(ordered))
+  }
+  function renderTurnFiles(groupId: string, files: TurnFile[], actions?: React.ReactNode) {
+    const targetId = navigationTargets.get(groupId)
+    const target = targetId ? byMessage.get(targetId) : undefined
+    const anchor = target && isTurnFileMessage(target) ? target.id : undefined
+    return <div className="ordinary-message message theirs" key={'files:' + groupId}>
+      <TurnFiles files={files} report={report} messageId={anchor} groupId={groupId} turnTarget={!!anchor && turnTarget === anchor} />
+      {actions}
+    </div>
   }
   let previousDate: Date | undefined
   function timelineDate(id: string, timestamp: bigint) {
@@ -1489,7 +1599,7 @@ function Chat({ conversation, branchSource, refresh, onTitle, goHome, openConver
     </time>
   }
   const contextRows: ContextRow[] = optimisticContextOperation ? [...contextOperations, optimisticContextOperation] : contextOperations
-  const branchSequence = conversation.branchAfterMessageSequence
+  const branchSequence = branchAfterMessageSequence
   const firstSequence = messages[0]?.sequence
   let showBranchOrigin = !!conversation.branchSourceId && (hasOlder
     ? firstSequence !== undefined && firstSequence <= branchSequence
@@ -1523,30 +1633,33 @@ function Chat({ conversation, branchSource, refresh, onTitle, goHome, openConver
     const turn = byTurn.get(message.turnId)
     const final = turn && finalMessages.get(turn.id) === message.id
     const endOfUnfinished = turn && !conversation.clara && !finalMessages.has(turn.id) && lastMessages.get(turn.id) === message.id && (!isActiveTurn(turn) || i === messages.length - 1)
+    const groupId = turnGroups?.byMessage.get(message.id)
+    const files = groupId ? filesByGroup.get(groupId) : undefined
+    const hostsFiles = !!groupId && groupHosts.get(groupId)?.id === message.id && !!files?.length
+    const fileOnly = !conversation.clara && isTurnFileMessage(message)
+    const retry = message.role === 'assistant' && (message.id === retryMessageId || (final && turn.id === retryTurnId && turn.state === 'completed'))
+      ? () => void regenerate(message.id === retryMessageId ? {case: 'messageId', value: message.id} : {case: 'turnId', value: message.turnId})
+      : undefined
     const rows = timelineMarkersBefore(message.sequence)
-    rows.push(timelineDate(message.id, message.createdAt))
+    if (!fileOnly || hostsFiles) rows.push(timelineDate(message.id, message.createdAt))
     const renderMessage = (draft?: string, reveals?: ReplyReveal[]) => <Message key={message.id} ownerId={conversation.id} message={message} draft={draft}
-      timelineTurn={turnGroups?.byMessage.get(message.id)} turnTarget={turnTarget === message.id}
+      timelineTurn={groupId} turnTarget={turnTarget === message.id} turnFiles={files} showFiles={hostsFiles && message.role === 'assistant'}
       reveals={reveals} live={liveMessages.has(message.id)} quote={byMessage.get(message.replyTo)} onReply={conversation.locked ? undefined : () => {
       setReply(message)
       if (proposal) dismissProposal(proposal)
       if (!conversation.clara) setFocusRequest(value => value + 1)
     }} report={report} speechEnabled={speechEnabled} ordinary={!conversation.clara ? {
       branch: !conversation.temporary && !conversation.locked && !running && !forceQueue && message.role === 'assistant' ? () => void branch(message.id) : undefined,
+      regenerate: retry, retrying: retrying || !online || savingModel,
       feedback: conversation.locked ? undefined : async disliked => {
         await api.setMessageFeedback({id: conversation.id, messageId: message.id, disliked})
         setFeedback(message.id, disliked)
       },
     } : undefined} />
-    if (conversation.clara) {
-      rows.push(renderMessage())
-    } else if (final) {
-      rows.push(process(turn, message, renderMessage))
-    } else {
-      if (final) rows.push(process(turn))
-      rows.push(renderMessage())
-    }
-    if (endOfUnfinished && !conversation.clara) rows.push(process(turn))
+    if (final && !conversation.clara) rows.push(process(turn, message, renderMessage))
+    else if (!fileOnly) rows.push(renderMessage())
+    if (endOfUnfinished) rows.push(process(turn))
+    if (hostsFiles && !turn && message.role !== 'assistant' && files) rows.push(renderTurnFiles(groupId, files))
     return rows
   })
   timelineRows.push(...timelineMarkersBefore())
@@ -1616,7 +1729,7 @@ function Chat({ conversation, branchSource, refresh, onTitle, goHome, openConver
         </section>}
         {questionOpen && synchronousQuestion && <QuestionCard key={synchronousQuestion.sequence.toString()} event={synchronousQuestion} conversation={conversation.id}
           selected={visible} disabled={!online} report={report} onSubmit={() => jumpToLatest()} />}
-        {!conversation.archived && <Composer suspended={conversation.locked} questionOpen={questionOpen} showAlongsidePlan={asynchronousQuestions.length > 0} compact={conversation.clara || conversation.temporary} onSend={send} conversationId={conversation.id} queue={queue} setQueue={setQueue} catalog={catalog} choice={choice} changeModel={changeModel} refreshCatalog={refreshCatalog} report={report} busy={savingModel} placeholder="发送消息" reply={reply} clearReply={() => setReply(undefined)} focusRequest={focusRequest} project={project}
+        {!conversation.archived && <Composer suspended={conversation.locked} questionOpen={questionOpen} showAlongsidePlan={asynchronousQuestions.length > 0} compact={conversation.clara || conversation.temporary} onSend={send} conversationId={conversation.id} queue={queue} setQueue={setQueue} catalog={catalog} choice={choice} changeModel={changeModel} refreshCatalog={refreshCatalog} report={report} busy={savingModel || retrying} placeholder="发送消息" reply={reply} clearReply={() => setReply(undefined)} focusRequest={focusRequest} project={project} timelineRevision={timelineRevision}
           onInputActivity={setInputActive} visible={visible}
           planPrompt={proposal && <PlanPrompt busy={approving||savingModel} approve={() => void approvePlan(proposal)} revise={() => dismissProposal(proposal, true)} dismiss={() => dismissProposal(proposal)} />}
           onFile={attach} forceQueue={forceQueue} stop={forceQueue || running ? stopChat : undefined}
@@ -1677,10 +1790,10 @@ function Chat({ conversation, branchSource, refresh, onTitle, goHome, openConver
   </div>
 }
 
-function Message({ ownerId, message, draft, reveals, live, quote, onReply, report, speechEnabled, ordinary, timelineTurn, turnTarget }: {
+function Message({ ownerId, message, draft, reveals, live, quote, onReply, report, speechEnabled, ordinary, timelineTurn, turnTarget, turnFiles, showFiles }: {
   ownerId: string; message: ChatMessage; draft?: string; reveals?: ReplyReveal[]; live?: boolean; quote?: ChatMessage; onReply?: () => void; report: ErrorHandler; speechEnabled?: boolean
-  ordinary?: {branch?: () => void; feedback?: (disliked: boolean) => Promise<void>}
-  timelineTurn?: string; turnTarget?: boolean
+  ordinary?: {branch?: () => void; feedback?: (disliked: boolean) => Promise<void>; regenerate?: () => void; retrying?: boolean}
+  timelineTurn?: string; turnTarget?: boolean; turnFiles?: TurnFile[]; showFiles?: boolean
 }) {
   const [audio, setAudio] = useState('')
   const [speaking, setSpeaking] = useState(false)
@@ -1725,10 +1838,10 @@ function Message({ ownerId, message, draft, reveals, live, quote, onReply, repor
       {attachment ? <Attachment value={attachment} report={report} /> :
         mine ? <span>{message.text}</span> :
         ordinary && message.proposal ? <Suspense fallback={<div className="proposal-card"><div className="proposal-preview" /></div>}>
-          <ProposalCard proposal={message.proposal} report={report} disliked={message.disliked} feedbackBusy={feedbackBusy} toggleFeedback={ordinary.feedback ? () => void toggleFeedback() : undefined} />
+          <ProposalCard proposal={message.proposal} report={report} files={turnFiles} disliked={message.disliked} feedbackBusy={feedbackBusy} toggleFeedback={ordinary.feedback ? () => void toggleFeedback() : undefined} />
         </Suspense> :
-        <Markdown text={draft ?? message.text} reveals={reveals} />}
-      {!userFiles && message.attachments.map(file => <Attachment key={file.path} value={file} report={report} />)}
+        <Markdown text={draft ?? message.text} reveals={reveals} files={turnFiles} report={report} />}
+      {!userFiles && !(ordinary && message.role === 'assistant') && message.attachments.map(file => <Attachment key={file.path} value={file} report={report} />)}
     </div>}
       {!ordinary && (mine || message.channelId!=='web' || (message.deliveryState && message.deliveryState!=='delivered')) && <div className="message-channel" data-channel={message.channelId}>
         {message.channelId!=='web' && <span className="channel-name" title={message.channelLabel || '历史渠道未知'}>{message.channelLabel || '历史渠道未知'}</span>}
@@ -1739,8 +1852,10 @@ function Message({ ownerId, message, draft, reveals, live, quote, onReply, repor
         }}>重新发送</button>}
       </div>}
     </div>
+    {showFiles && turnFiles && <TurnFiles files={turnFiles} report={report} groupId={timelineTurn} />}
     {draft !== undefined ? null : ordinary ? <MessageActions message={message} report={report} reply={onReply} branch={ordinary.branch}
-      speak={speechEnabled ? () => void speak() : undefined} speaking={speaking} disliked={message.disliked} feedbackBusy={feedbackBusy} toggleFeedback={ordinary.feedback ? () => void toggleFeedback() : undefined} /> :
+      speak={speechEnabled ? () => void speak() : undefined} speaking={speaking} disliked={message.disliked} feedbackBusy={feedbackBusy} toggleFeedback={ordinary.feedback ? () => void toggleFeedback() : undefined}
+      regenerate={ordinary.regenerate} retrying={ordinary.retrying} /> :
     <div className="bubble-actions">
       <IconButton label="引用回复" onClick={onReply}><Reply /></IconButton>
       {speechEnabled && message.role === 'assistant' && <IconButton label="朗读" onClick={() => void speak()} disabled={speaking}><Volume2 /></IconButton>}

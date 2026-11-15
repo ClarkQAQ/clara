@@ -39,7 +39,7 @@ func (p persistentPlan) SetPlan(ctx context.Context, plan tool.PlanState) error 
 	if err != nil {
 		return err
 	}
-	return p.s.Emit(ctx, p.j.conversation, p.j.turn, "plan", string(raw))
+	return p.s.emitRunning(ctx, p.j, "plan", string(raw))
 }
 
 func (s *Service) SetPlanMode(ctx context.Context, account, conversation string, enabled bool) error {

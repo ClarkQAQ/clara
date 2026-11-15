@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { ArrowRight, BookOpen, Brain, ChevronRight, Clock, Copy, GitBranch, Globe, ListEnd, MoreHorizontal, Pencil, Reply, Search, Terminal, ThumbsDown, Volume2, Wrench, X } from 'lucide-react'
+import { ArrowRight, BookOpen, Brain, ChevronRight, Clock, Copy, GitBranch, Globe, ListEnd, MoreHorizontal, Pencil, Reply, RotateCcw, Search, Terminal, ThumbsDown, Volume2, Wrench, X } from 'lucide-react'
 import { api } from './api'
+import type { TurnFile } from './agent-turn-files'
 import { TooltipButton } from './tooltip'
 import { useReplyPlayback, type ReplyReveal } from './reply-playback'
 import { usePreferences } from './preferences'
@@ -12,8 +13,8 @@ import { TurnMode, type ChatMessage, type ContextOperation, type Event, type Get
 type Report = (error: unknown) => void
 
 const MarkdownView = lazy(() => import('./markdown'))
-export function Markdown({ text, reveals }: {text: string; reveals?: ReplyReveal[]}) {
-  return <Suspense fallback={<p>{text}</p>}><MarkdownView text={text} reveals={reveals} /></Suspense>
+export function Markdown({ text, ...props }: React.ComponentProps<typeof MarkdownView>) {
+  return <Suspense fallback={<p>{text}</p>}><MarkdownView text={text} {...props} /></Suspense>
 }
 
 export function isActiveTurn(turn: Turn) {
@@ -227,10 +228,10 @@ function FoldContent({open, children}: {open: boolean; children: ReactNode}) {
   </div>
 }
 
-export function TurnProcess({ turn, events, finalText, renderFinal, structured, conversation, notices, report, epoch, animateInitial, onReveal, contextOperationRunning, pendingQuestions }: {
+export function TurnProcess({ turn, events, finalText, renderFinal, structured, conversation, notices, report, epoch, animateInitial, onReveal, contextOperationRunning, pendingQuestions, files, retry, retrying }: {
   turn: Turn; events: Event[]; finalText?: string; renderFinal?: (draft?: string, reveals?: ReplyReveal[]) => ReactNode; structured?: boolean
   conversation: string; notices?: ReactNode; report: Report; epoch: number; animateInitial: boolean; onReveal: () => void; contextOperationRunning?: boolean
-  pendingQuestions: Set<bigint>
+  pendingQuestions: Set<bigint>; files?: TurnFile[]; retry?: () => void; retrying?: boolean
 }) {
   const active = isActiveTurn(turn)
   const planning = turn.mode === TurnMode.PLAN
@@ -264,15 +265,16 @@ export function TurnProcess({ turn, events, finalText, renderFinal, structured, 
         const key = String(item.event.sequence)
         if (item.kind === 'question') return <QuestionHistory key={key} event={item.event} resolution={item.resolution} pending={pendingQuestions.has(item.event.sequence)} />
         if (item.event.kind === 'progress' || item.event.kind === 'step.text') {
-          return <div className="turn-progress" key={key}><Markdown text={item.event.text} /></div>
+          return <div className="turn-progress" key={key}><Markdown text={item.event.text} files={files} report={report} /></div>
         }
         return <div className="turn-activity" key={key}><Clock />{item.event.kind === 'plan' ? '更新执行清单' : item.event.text}</div>
       })}
-      {active && liveText && shown && <div className="turn-progress" data-streaming-reply data-timeline-turn={turn.id}><Markdown text={shown} reveals={reveals} /></div>}
+      {active && liveText && shown && <div className="turn-progress" data-streaming-reply data-timeline-turn={turn.id}><Markdown text={shown} reveals={reveals} files={files} report={report} /></div>}
     </div></FoldContent>
     {thinking && <p className="thinking-status" role="status">正在思考</p>}
     {notices}
     {planning && !active && <TurnTime turn={turn} />}
+    {retry && <button type="button" className="chip turn-retry" disabled={retrying} onClick={retry}><RotateCcw aria-hidden="true" />{retrying ? '正在重试…' : '重试'}</button>}
   </section>{renderFinal?.(showingFinalDraft ? shown : undefined, reveals)}</>
 }
 
@@ -376,71 +378,103 @@ export function Action({ label, children, ...props }: React.ButtonHTMLAttributes
   return <TooltipButton className="icon" label={label} side="above" {...props}>{children}</TooltipButton>
 }
 
-export function CopyAction({ text, label, report }: {text: string; label: string; report: Report}) {
+export function CopyAction({ text, label, tooltip, report }: {text: string; label: string; tooltip?: string; report: Report}) {
   const [copied, setCopied] = useState(false)
   useEffect(() => {
     if (!copied) return
     const timer = window.setTimeout(() => setCopied(false), 1400)
     return () => window.clearTimeout(timer)
   }, [copied])
-  return <Action label={copied ? '已复制' : label} onClick={() => {
+  return <TooltipButton className="icon" side="above" label={copied ? '已复制' : label} tooltip={copied ? undefined : tooltip} onClick={() => {
     if (!navigator.clipboard) {
       report(new Error('当前页面无法访问剪贴板'))
       return
     }
     void navigator.clipboard.writeText(text).then(() => setCopied(true)).catch(report)
-  }}><Copy /></Action>
+  }}><Copy /></TooltipButton>
 }
 
 export function DislikeAction({ disliked, disabled, toggle }: {disliked: boolean; disabled: boolean; toggle: () => void}) {
   return <Action label={disliked ? '撤销点踩' : '点踩'} aria-pressed={disliked} disabled={disabled} onClick={toggle}><ThumbsDown /></Action>
 }
 
-export function MessageActions({ message, report, reply, branch, speak, speaking, disliked, feedbackBusy, toggleFeedback }: {
+export function MessageActions({ message, report, reply, branch, speak, speaking, disliked, feedbackBusy, toggleFeedback, regenerate, retrying }: {
   message: ChatMessage; report: Report; reply?: () => void; branch?: () => void; speak?: () => void; speaking: boolean;
-  disliked: boolean; feedbackBusy: boolean; toggleFeedback?: () => void
+  disliked: boolean; feedbackBusy: boolean; toggleFeedback?: () => void; regenerate?: () => void; retrying?: boolean
 }) {
   const [menu, setMenu] = useState(false)
   const anchor = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
-  useEffect(() => {
-    if (!menu) return
+  const popup = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const panel = popup.current
+    const button = trigger.current
+    if (!menu || !panel || !button) return
+    panel.showPopover()
+    const viewport = window.visualViewport
+    const position = () => {
+      const left = (viewport?.offsetLeft ?? 0) + 8
+      const top = (viewport?.offsetTop ?? 0) + 8
+      const right = left + (viewport?.width ?? window.innerWidth) - 16
+      const bottom = top + (viewport?.height ?? window.innerHeight) - 16
+      const box = button.getBoundingClientRect()
+      const height = panel.offsetHeight
+      const above = box.top - height - 5
+      const below = box.bottom + 5
+      panel.style.left = Math.max(left, Math.min(mine ? box.right - panel.offsetWidth : box.left, right - panel.offsetWidth)) + 'px'
+      panel.style.top = Math.max(top, Math.min(above >= top ? above : below, bottom - height)) + 'px'
+    }
     const outside = (event: PointerEvent) => {
       if (!anchor.current?.contains(event.target as Node)) setMenu(false)
     }
     const escape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setMenu(false)
-        trigger.current?.focus()
+        button.focus({preventScroll: true})
       }
     }
+    position()
+    const observer = new IntersectionObserver(([entry]) => { if (!entry.isIntersecting) setMenu(false) })
+    observer.observe(button)
     document.addEventListener('pointerdown', outside)
     document.addEventListener('keydown', escape)
+    window.addEventListener('scroll', position, true)
+    window.addEventListener('resize', position)
+    viewport?.addEventListener('resize', position)
+    viewport?.addEventListener('scroll', position)
     return () => {
+      panel.hidePopover()
+      observer.disconnect()
       document.removeEventListener('pointerdown', outside)
       document.removeEventListener('keydown', escape)
+      window.removeEventListener('scroll', position, true)
+      window.removeEventListener('resize', position)
+      viewport?.removeEventListener('resize', position)
+      viewport?.removeEventListener('scroll', position)
     }
-  }, [menu])
+  }, [menu, message.role])
   const sent = new Date(Number(message.createdAt))
-  const time = <time dateTime={sent.toISOString()}>{sent.toLocaleTimeString('zh-CN', {hour: '2-digit', minute: '2-digit', hour12: false})}</time>
-  const mine = message.role === 'user' || message.role === 'clara'
+  const pad = (value: number, width = 2) => String(value).padStart(width, '0')
+  const date = [pad(sent.getFullYear(), 4), pad(sent.getMonth() + 1), pad(sent.getDate())].join('-')
+  const time = [sent.getHours(), sent.getMinutes(), sent.getSeconds()].map(value => pad(value)).join(':')
+  const mine = message.role === 'user' || message.role === 'channel' || message.role === 'clara'
   const assistant = message.role === 'assistant'
   const text = message.proposal ? [message.proposal.before, message.proposal.markdown, message.proposal.after].filter(Boolean).join('\n\n') : message.text
-  return <div className="message-footer">
-    {mine && time}
-    {text && message.role !== 'attachment' && <CopyAction text={text} label="复制消息" report={report} />}
+  return <div className="message-footer" data-menu-open={menu || undefined}>
+    {text && message.role !== 'attachment' && <CopyAction text={text} label="复制消息" tooltip={assistant ? '复制回复' : undefined} report={report} />}
     {assistant && !message.proposal && toggleFeedback && <DislikeAction disliked={disliked} disabled={feedbackBusy} toggle={toggleFeedback} />}
     {assistant && speak && <Action label="朗读" disabled={speaking} onClick={speak}><Volume2 /></Action>}
-    {(reply || branch) && <div ref={anchor} className="message-menu-anchor" onBlur={event => {
+    <div ref={anchor} onBlur={event => {
       if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setMenu(false)
     }}>
       <TooltipButton ref={trigger} className="icon" label="消息更多操作" tooltip="更多" side="above" aria-expanded={menu} onClick={() => setMenu(!menu)}><MoreHorizontal /></TooltipButton>
-      {menu && <div className="message-menu">
+      {menu && <div className="message-menu" ref={popup} popover="manual" role="group" aria-label="消息操作">
+        <time dateTime={sent.toISOString()}>{date} {time}</time>
+        {regenerate && <button type="button" className="nav-row" disabled={retrying} onClick={() => {setMenu(false); regenerate()}}><RotateCcw />重新生成回复</button>}
         {reply && <button type="button" className="nav-row" onClick={() => {setMenu(false); reply()}}><Reply />引用回复</button>}
         {branch && <button type="button" className="nav-row" onClick={() => {setMenu(false); branch()}}><GitBranch />分支到新聊天</button>}
       </div>}
-    </div>}
-    {!mine && time}
+    </div>
   </div>
 }
 

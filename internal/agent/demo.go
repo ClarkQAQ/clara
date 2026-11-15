@@ -24,6 +24,7 @@ func (Demo) Generate(ctx context.Context, call model.Call) (*model.Response, err
 		return response, nil
 	}
 	var last string
+	var lastToolOutput string
 	var ranTool bool
 	toolResults := make(map[string]bool)
 	for _, message := range call.Prompt {
@@ -32,6 +33,9 @@ func (Demo) Generate(ctx context.Context, call model.Call) (*model.Response, err
 			for _, part := range message.Content {
 				if result, ok := model.AsMessagePart[model.ToolResultPart](part); ok {
 					toolResults[result.ToolCallID] = true
+					if output, ok := result.Output.(model.ToolResultOutputContentText); ok {
+						lastToolOutput = output.Text
+					}
 				}
 			}
 		}
@@ -39,6 +43,7 @@ func (Demo) Generate(ctx context.Context, call model.Call) (*model.Response, err
 			continue
 		}
 		ranTool = false
+		lastToolOutput = ""
 		clear(toolResults)
 		for _, part := range message.Content {
 			if text, ok := model.AsMessagePart[model.TextPart](part); ok {
@@ -68,6 +73,9 @@ func (Demo) Generate(ctx context.Context, call model.Call) (*model.Response, err
 	}
 	if strings.Contains(body, "QUESTION_UI_TEST") || strings.Contains(body, "QUEUE_HOLD_TEST") {
 		return demoQuestions(body, toolResults), nil
+	}
+	if body == "TURN_FILES_TEST" || body == "TURN_FILES_TEST ONLY" {
+		return demoTurnFiles(toolResults, lastToolOutput, body == "TURN_FILES_TEST ONLY"), nil
 	}
 	if strings.Contains(body, "PLAN_TEST") {
 		if !toolResults["demo-plan-list"] {
@@ -131,6 +139,33 @@ func (Demo) Generate(ctx context.Context, call model.Call) (*model.Response, err
 		}
 	}
 	return demoText("Clara 演示回复：" + body), nil
+}
+
+func demoTurnFiles(results map[string]bool, output string, fileOnly bool) *model.Response {
+	const first = "turn-first.txt"
+	const second = "turn-second.txt"
+	link := strings.TrimPrefix(output, "File attached: ")
+	var content model.ResponseContent
+	var call model.ToolCallContent
+	switch {
+	case !results["demo-file-write-first"]:
+		call = model.ToolCallContent{ToolCallID: "demo-file-write-first", ToolName: "exec_command", Input: `{"cmd":"printf first > ` + first + `"}`}
+	case !results["demo-file-send-first"]:
+		call = model.ToolCallContent{ToolCallID: "demo-file-send-first", ToolName: "file_send", Input: `{"path":"` + first + `"}`}
+	case !results["demo-file-write-second"]:
+		if !fileOnly {
+			content = append(content, model.TextContent{Text: "第一个文件 " + link})
+		}
+		call = model.ToolCallContent{ToolCallID: "demo-file-write-second", ToolName: "exec_command", Input: `{"cmd":"printf second > ` + second + `"}`}
+	case !results["demo-file-send-second"]:
+		call = model.ToolCallContent{ToolCallID: "demo-file-send-second", ToolName: "file_send", Input: `{"path":"` + second + `"}`}
+	default:
+		if fileOnly {
+			return demoText("")
+		}
+		return demoText("第二个文件 " + link)
+	}
+	return &model.Response{Content: append(content, call), FinishReason: model.FinishReasonToolCalls}
 }
 
 func demoQuestions(body string, results map[string]bool) *model.Response {

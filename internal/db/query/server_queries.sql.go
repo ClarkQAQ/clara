@@ -430,6 +430,63 @@ func (q *Queries) TimelineCursor(ctx context.Context, conversationID string) (in
 	return column_1, err
 }
 
+const timelineFileMessages = `-- name: TimelineFileMessages :many
+SELECT sequence, id, conversation_id, turn_id, role, body, reply_to, attachments, created_at, disliked, plan_proposal, channel_id, channel_label, delivery_state, source_agent_id, source_name, callback, question_quote FROM messages
+WHERE conversation_id = ?1
+  AND (role = 'attachment' OR (role = 'assistant' AND attachments NOT IN ('', '[]', 'null')))
+  AND (turn_id IN (SELECT value FROM json_each(CAST(?2 AS TEXT)))
+    OR id IN (SELECT value FROM json_each(CAST(?3 AS TEXT))))
+ORDER BY sequence
+`
+
+type TimelineFileMessagesParams struct {
+	ConversationID string
+	TurnIds        string
+	LegacyFileIds  string
+}
+
+func (q *Queries) TimelineFileMessages(ctx context.Context, arg TimelineFileMessagesParams) ([]Message, error) {
+	rows, err := q.db.QueryContext(ctx, timelineFileMessages, arg.ConversationID, arg.TurnIds, arg.LegacyFileIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Message
+	for rows.Next() {
+		var i Message
+		if err := rows.Scan(
+			&i.Sequence,
+			&i.ID,
+			&i.ConversationID,
+			&i.TurnID,
+			&i.Role,
+			&i.Body,
+			&i.ReplyTo,
+			&i.Attachments,
+			&i.CreatedAt,
+			&i.Disliked,
+			&i.PlanProposal,
+			&i.ChannelID,
+			&i.ChannelLabel,
+			&i.DeliveryState,
+			&i.SourceAgentID,
+			&i.SourceName,
+			&i.Callback,
+			&i.QuestionQuote,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const timelineHasOlder = `-- name: TimelineHasOlder :one
 SELECT CAST(EXISTS (SELECT 1 FROM messages WHERE conversation_id = ? AND sequence < ?) AS INTEGER)
 `
@@ -444,6 +501,72 @@ func (q *Queries) TimelineHasOlder(ctx context.Context, arg TimelineHasOlderPara
 	var column_1 int64
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const timelineLegacyFileGroupRows = `-- name: TimelineLegacyFileGroupRows :many
+WITH bounds AS (
+  SELECT coalesce((
+    SELECT p.sequence FROM messages p WHERE p.conversation_id = ?1
+      AND p.sequence < ?2 AND (p.turn_id <> '' OR p.role = 'assistant')
+      AND p.role IN ('user', 'channel', 'clara', 'assistant', 'attachment')
+    ORDER BY p.sequence DESC LIMIT 1 OFFSET 1
+  ), 0) AS first_sequence, coalesce((
+    SELECT n.sequence FROM messages n WHERE n.conversation_id = ?1
+      AND n.sequence > ?3 AND (n.turn_id <> '' OR n.role = 'assistant')
+      AND n.role IN ('user', 'channel', 'clara', 'assistant', 'attachment')
+    ORDER BY n.sequence LIMIT 1 OFFSET 1
+  ), 9223372036854775807) AS last_sequence
+)
+SELECT m.id, m.sequence, m.turn_id, m.role,
+  CAST(m.role = 'attachment' OR (m.role = 'assistant' AND m.attachments NOT IN ('', '[]', 'null')) AS INTEGER) AS has_files
+FROM messages m CROSS JOIN bounds
+WHERE m.conversation_id = ?1
+  AND m.role IN ('user', 'channel', 'clara', 'assistant', 'attachment')
+  AND m.sequence BETWEEN bounds.first_sequence AND bounds.last_sequence
+ORDER BY m.sequence
+`
+
+type TimelineLegacyFileGroupRowsParams struct {
+	ConversationID string
+	FirstMessage   int64
+	LastMessage    int64
+}
+
+type TimelineLegacyFileGroupRowsRow struct {
+	ID       string
+	Sequence int64
+	TurnID   string
+	Role     string
+	HasFiles int64
+}
+
+func (q *Queries) TimelineLegacyFileGroupRows(ctx context.Context, arg TimelineLegacyFileGroupRowsParams) ([]TimelineLegacyFileGroupRowsRow, error) {
+	rows, err := q.db.QueryContext(ctx, timelineLegacyFileGroupRows, arg.ConversationID, arg.FirstMessage, arg.LastMessage)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []TimelineLegacyFileGroupRowsRow
+	for rows.Next() {
+		var i TimelineLegacyFileGroupRowsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Sequence,
+			&i.TurnID,
+			&i.Role,
+			&i.HasFiles,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const timelineProcessEvents = `-- name: TimelineProcessEvents :many
@@ -495,6 +618,17 @@ func (q *Queries) TimelineProcessEvents(ctx context.Context, arg TimelineProcess
 		return nil, err
 	}
 	return items, nil
+}
+
+const timelineRevision = `-- name: TimelineRevision :one
+SELECT CAST(coalesce(max(sequence), 0) AS INTEGER) FROM events WHERE conversation_id = ? AND kind = 'timeline.regenerated'
+`
+
+func (q *Queries) TimelineRevision(ctx context.Context, conversationID string) (int64, error) {
+	row := q.db.QueryRowContext(ctx, timelineRevision, conversationID)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const timelineRuns = `-- name: TimelineRuns :many

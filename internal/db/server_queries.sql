@@ -19,6 +19,39 @@ SELECT CAST(EXISTS (SELECT 1 FROM messages WHERE conversation_id = ? AND sequenc
 -- name: TimelineCursor :one
 SELECT CAST(coalesce(max(sequence), 0) AS INTEGER) FROM events WHERE conversation_id = ?;
 
+-- name: TimelineRevision :one
+SELECT CAST(coalesce(max(sequence), 0) AS INTEGER) FROM events WHERE conversation_id = ? AND kind = 'timeline.regenerated';
+
+-- name: TimelineLegacyFileGroupRows :many
+WITH bounds AS (
+  SELECT coalesce((
+    SELECT p.sequence FROM messages p WHERE p.conversation_id = sqlc.arg(conversation_id)
+      AND p.sequence < sqlc.arg(first_message) AND (p.turn_id <> '' OR p.role = 'assistant')
+      AND p.role IN ('user', 'channel', 'clara', 'assistant', 'attachment')
+    ORDER BY p.sequence DESC LIMIT 1 OFFSET 1
+  ), 0) AS first_sequence, coalesce((
+    SELECT n.sequence FROM messages n WHERE n.conversation_id = sqlc.arg(conversation_id)
+      AND n.sequence > sqlc.arg(last_message) AND (n.turn_id <> '' OR n.role = 'assistant')
+      AND n.role IN ('user', 'channel', 'clara', 'assistant', 'attachment')
+    ORDER BY n.sequence LIMIT 1 OFFSET 1
+  ), 9223372036854775807) AS last_sequence
+)
+SELECT m.id, m.sequence, m.turn_id, m.role,
+  CAST(m.role = 'attachment' OR (m.role = 'assistant' AND m.attachments NOT IN ('', '[]', 'null')) AS INTEGER) AS has_files
+FROM messages m CROSS JOIN bounds
+WHERE m.conversation_id = sqlc.arg(conversation_id)
+  AND m.role IN ('user', 'channel', 'clara', 'assistant', 'attachment')
+  AND m.sequence BETWEEN bounds.first_sequence AND bounds.last_sequence
+ORDER BY m.sequence;
+
+-- name: TimelineFileMessages :many
+SELECT * FROM messages
+WHERE conversation_id = sqlc.arg(conversation_id)
+  AND (role = 'attachment' OR (role = 'assistant' AND attachments NOT IN ('', '[]', 'null')))
+  AND (turn_id IN (SELECT value FROM json_each(CAST(sqlc.arg(turn_ids) AS TEXT)))
+    OR id IN (SELECT value FROM json_each(CAST(sqlc.arg(legacy_file_ids) AS TEXT))))
+ORDER BY sequence;
+
 -- name: TimelineRuns :many
 SELECT t.id, t.state, t.error, CAST(t.state = 'interrupted' AND t.acknowledged = 0 AS INTEGER) AS requires_confirmation,
   CAST(coalesce(t.plan_mode + 1, 0) AS INTEGER) AS mode,

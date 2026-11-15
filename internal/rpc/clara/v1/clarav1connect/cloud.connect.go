@@ -188,6 +188,9 @@ const (
 	// CloudServiceSendMessageProcedure is the fully-qualified name of the CloudService's SendMessage
 	// RPC.
 	CloudServiceSendMessageProcedure = "/clara.v1.CloudService/SendMessage"
+	// CloudServiceRegenerateReplyProcedure is the fully-qualified name of the CloudService's
+	// RegenerateReply RPC.
+	CloudServiceRegenerateReplyProcedure = "/clara.v1.CloudService/RegenerateReply"
 	// CloudServiceAnswerQuestionProcedure is the fully-qualified name of the CloudService's
 	// AnswerQuestion RPC.
 	CloudServiceAnswerQuestionProcedure = "/clara.v1.CloudService/AnswerQuestion"
@@ -400,6 +403,7 @@ type CloudServiceClient interface {
 	DeleteConversation(context.Context, *connect.Request[v1.DeleteConversationRequest]) (*connect.Response[v1.DeleteConversationResponse], error)
 	GetTimeline(context.Context, *connect.Request[v1.GetTimelineRequest]) (*connect.Response[v1.GetTimelineResponse], error)
 	SendMessage(context.Context, *connect.Request[v1.SendMessageRequest]) (*connect.Response[v1.SendMessageResponse], error)
+	RegenerateReply(context.Context, *connect.Request[v1.RegenerateReplyRequest]) (*connect.Response[v1.RegenerateReplyResponse], error)
 	AnswerQuestion(context.Context, *connect.Request[v1.AnswerQuestionRequest]) (*connect.Response[v1.AnswerQuestionResponse], error)
 	ConfirmInterruptedTurn(context.Context, *connect.Request[v1.ConfirmInterruptedTurnRequest]) (*connect.Response[v1.ConfirmInterruptedTurnResponse], error)
 	RetryChannelDelivery(context.Context, *connect.Request[v1.RetryChannelDeliveryRequest]) (*connect.Response[v1.RetryChannelDeliveryResponse], error)
@@ -804,6 +808,12 @@ func NewCloudServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(cloudServiceMethods.ByName("SendMessage")),
 			connect.WithClientOptions(opts...),
 		),
+		regenerateReply: connect.NewClient[v1.RegenerateReplyRequest, v1.RegenerateReplyResponse](
+			httpClient,
+			baseURL+CloudServiceRegenerateReplyProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("RegenerateReply")),
+			connect.WithClientOptions(opts...),
+		),
 		answerQuestion: connect.NewClient[v1.AnswerQuestionRequest, v1.AnswerQuestionResponse](
 			httpClient,
 			baseURL+CloudServiceAnswerQuestionProcedure,
@@ -1195,6 +1205,7 @@ type cloudServiceClient struct {
 	deleteConversation           *connect.Client[v1.DeleteConversationRequest, v1.DeleteConversationResponse]
 	getTimeline                  *connect.Client[v1.GetTimelineRequest, v1.GetTimelineResponse]
 	sendMessage                  *connect.Client[v1.SendMessageRequest, v1.SendMessageResponse]
+	regenerateReply              *connect.Client[v1.RegenerateReplyRequest, v1.RegenerateReplyResponse]
 	answerQuestion               *connect.Client[v1.AnswerQuestionRequest, v1.AnswerQuestionResponse]
 	confirmInterruptedTurn       *connect.Client[v1.ConfirmInterruptedTurnRequest, v1.ConfirmInterruptedTurnResponse]
 	retryChannelDelivery         *connect.Client[v1.RetryChannelDeliveryRequest, v1.RetryChannelDeliveryResponse]
@@ -1532,6 +1543,11 @@ func (c *cloudServiceClient) SendMessage(ctx context.Context, req *connect.Reque
 	return c.sendMessage.CallUnary(ctx, req)
 }
 
+// RegenerateReply calls clara.v1.CloudService.RegenerateReply.
+func (c *cloudServiceClient) RegenerateReply(ctx context.Context, req *connect.Request[v1.RegenerateReplyRequest]) (*connect.Response[v1.RegenerateReplyResponse], error) {
+	return c.regenerateReply.CallUnary(ctx, req)
+}
+
 // AnswerQuestion calls clara.v1.CloudService.AnswerQuestion.
 func (c *cloudServiceClient) AnswerQuestion(ctx context.Context, req *connect.Request[v1.AnswerQuestionRequest]) (*connect.Response[v1.AnswerQuestionResponse], error) {
 	return c.answerQuestion.CallUnary(ctx, req)
@@ -1865,6 +1881,7 @@ type CloudServiceHandler interface {
 	DeleteConversation(context.Context, *connect.Request[v1.DeleteConversationRequest]) (*connect.Response[v1.DeleteConversationResponse], error)
 	GetTimeline(context.Context, *connect.Request[v1.GetTimelineRequest]) (*connect.Response[v1.GetTimelineResponse], error)
 	SendMessage(context.Context, *connect.Request[v1.SendMessageRequest]) (*connect.Response[v1.SendMessageResponse], error)
+	RegenerateReply(context.Context, *connect.Request[v1.RegenerateReplyRequest]) (*connect.Response[v1.RegenerateReplyResponse], error)
 	AnswerQuestion(context.Context, *connect.Request[v1.AnswerQuestionRequest]) (*connect.Response[v1.AnswerQuestionResponse], error)
 	ConfirmInterruptedTurn(context.Context, *connect.Request[v1.ConfirmInterruptedTurnRequest]) (*connect.Response[v1.ConfirmInterruptedTurnResponse], error)
 	RetryChannelDelivery(context.Context, *connect.Request[v1.RetryChannelDeliveryRequest]) (*connect.Response[v1.RetryChannelDeliveryResponse], error)
@@ -2263,6 +2280,12 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 		CloudServiceSendMessageProcedure,
 		svc.SendMessage,
 		connect.WithSchema(cloudServiceMethods.ByName("SendMessage")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceRegenerateReplyHandler := connect.NewUnaryHandler(
+		CloudServiceRegenerateReplyProcedure,
+		svc.RegenerateReply,
+		connect.WithSchema(cloudServiceMethods.ByName("RegenerateReply")),
 		connect.WithHandlerOptions(opts...),
 	)
 	cloudServiceAnswerQuestionHandler := connect.NewUnaryHandler(
@@ -2709,6 +2732,8 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 			cloudServiceGetTimelineHandler.ServeHTTP(w, r)
 		case CloudServiceSendMessageProcedure:
 			cloudServiceSendMessageHandler.ServeHTTP(w, r)
+		case CloudServiceRegenerateReplyProcedure:
+			cloudServiceRegenerateReplyHandler.ServeHTTP(w, r)
 		case CloudServiceAnswerQuestionProcedure:
 			cloudServiceAnswerQuestionHandler.ServeHTTP(w, r)
 		case CloudServiceConfirmInterruptedTurnProcedure:
@@ -3050,6 +3075,10 @@ func (UnimplementedCloudServiceHandler) GetTimeline(context.Context, *connect.Re
 
 func (UnimplementedCloudServiceHandler) SendMessage(context.Context, *connect.Request[v1.SendMessageRequest]) (*connect.Response[v1.SendMessageResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.SendMessage is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) RegenerateReply(context.Context, *connect.Request[v1.RegenerateReplyRequest]) (*connect.Response[v1.RegenerateReplyResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.RegenerateReply is not implemented"))
 }
 
 func (UnimplementedCloudServiceHandler) AnswerQuestion(context.Context, *connect.Request[v1.AnswerQuestionRequest]) (*connect.Response[v1.AnswerQuestionResponse], error) {

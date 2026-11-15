@@ -70,6 +70,7 @@ service CloudService {
   rpc DeleteConversation(DeleteConversationRequest) returns (DeleteConversationResponse);
   rpc GetTimeline(GetTimelineRequest) returns (GetTimelineResponse);
   rpc SendMessage(SendMessageRequest) returns (SendMessageResponse);
+  rpc RegenerateReply(RegenerateReplyRequest) returns (RegenerateReplyResponse);
   rpc AnswerQuestion(AnswerQuestionRequest) returns (AnswerQuestionResponse);
   rpc ConfirmInterruptedTurn(ConfirmInterruptedTurnRequest) returns (ConfirmInterruptedTurnResponse);
   rpc RetryChannelDelivery(RetryChannelDeliveryRequest) returns (RetryChannelDeliveryResponse);

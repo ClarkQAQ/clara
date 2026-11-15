@@ -2083,20 +2083,25 @@ func (x *GetTimelineRequest) GetBefore() int64 {
 }
 
 type GetTimelineResponse struct {
-	state             protoimpl.MessageState `protogen:"open.v1"`
-	Messages          []*ChatMessage         `protobuf:"bytes,1,rep,name=messages,proto3" json:"messages,omitempty"`
-	Turns             []*Turn                `protobuf:"bytes,2,rep,name=turns,proto3" json:"turns,omitempty"`
-	Cursor            int64                  `protobuf:"varint,3,opt,name=cursor,proto3" json:"cursor,omitempty"`
-	Process           []*Event               `protobuf:"bytes,4,rep,name=process,proto3" json:"process,omitempty"`
-	HasOlder          bool                   `protobuf:"varint,5,opt,name=has_older,json=hasOlder,proto3" json:"has_older,omitempty"`
-	PlanMode          bool                   `protobuf:"varint,6,opt,name=plan_mode,json=planMode,proto3" json:"plan_mode,omitempty"`
-	Queue             *MessageQueue          `protobuf:"bytes,7,opt,name=queue,proto3" json:"queue,omitempty"`
-	ContextOperations []*ContextOperation    `protobuf:"bytes,8,rep,name=context_operations,json=contextOperations,proto3" json:"context_operations,omitempty"`
-	Title             string                 `protobuf:"bytes,9,opt,name=title,proto3" json:"title,omitempty"`
-	TitlePending      bool                   `protobuf:"varint,10,opt,name=title_pending,json=titlePending,proto3" json:"title_pending,omitempty"`
-	PendingQuestions  []*Event               `protobuf:"bytes,11,rep,name=pending_questions,json=pendingQuestions,proto3" json:"pending_questions,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	state                      protoimpl.MessageState `protogen:"open.v1"`
+	Messages                   []*ChatMessage         `protobuf:"bytes,1,rep,name=messages,proto3" json:"messages,omitempty"`
+	Turns                      []*Turn                `protobuf:"bytes,2,rep,name=turns,proto3" json:"turns,omitempty"`
+	Cursor                     int64                  `protobuf:"varint,3,opt,name=cursor,proto3" json:"cursor,omitempty"`
+	Process                    []*Event               `protobuf:"bytes,4,rep,name=process,proto3" json:"process,omitempty"`
+	HasOlder                   bool                   `protobuf:"varint,5,opt,name=has_older,json=hasOlder,proto3" json:"has_older,omitempty"`
+	PlanMode                   bool                   `protobuf:"varint,6,opt,name=plan_mode,json=planMode,proto3" json:"plan_mode,omitempty"`
+	Queue                      *MessageQueue          `protobuf:"bytes,7,opt,name=queue,proto3" json:"queue,omitempty"`
+	ContextOperations          []*ContextOperation    `protobuf:"bytes,8,rep,name=context_operations,json=contextOperations,proto3" json:"context_operations,omitempty"`
+	Title                      string                 `protobuf:"bytes,9,opt,name=title,proto3" json:"title,omitempty"`
+	TitlePending               bool                   `protobuf:"varint,10,opt,name=title_pending,json=titlePending,proto3" json:"title_pending,omitempty"`
+	PendingQuestions           []*Event               `protobuf:"bytes,11,rep,name=pending_questions,json=pendingQuestions,proto3" json:"pending_questions,omitempty"`
+	RetryTurnId                string                 `protobuf:"bytes,12,opt,name=retry_turn_id,json=retryTurnId,proto3" json:"retry_turn_id,omitempty"`
+	RetryMessageId             string                 `protobuf:"bytes,13,opt,name=retry_message_id,json=retryMessageId,proto3" json:"retry_message_id,omitempty"`
+	TimelineRevision           int64                  `protobuf:"varint,14,opt,name=timeline_revision,json=timelineRevision,proto3" json:"timeline_revision,omitempty"`
+	TurnFiles                  []*TurnFiles           `protobuf:"bytes,15,rep,name=turn_files,json=turnFiles,proto3" json:"turn_files,omitempty"`
+	BranchAfterMessageSequence int64                  `protobuf:"varint,16,opt,name=branch_after_message_sequence,json=branchAfterMessageSequence,proto3" json:"branch_after_message_sequence,omitempty"`
+	unknownFields              protoimpl.UnknownFields
+	sizeCache                  protoimpl.SizeCache
 }
 
 func (x *GetTimelineResponse) Reset() {
@@ -2206,6 +2211,101 @@ func (x *GetTimelineResponse) GetPendingQuestions() []*Event {
 	return nil
 }
 
+func (x *GetTimelineResponse) GetRetryTurnId() string {
+	if x != nil {
+		return x.RetryTurnId
+	}
+	return ""
+}
+
+func (x *GetTimelineResponse) GetRetryMessageId() string {
+	if x != nil {
+		return x.RetryMessageId
+	}
+	return ""
+}
+
+func (x *GetTimelineResponse) GetTimelineRevision() int64 {
+	if x != nil {
+		return x.TimelineRevision
+	}
+	return 0
+}
+
+func (x *GetTimelineResponse) GetTurnFiles() []*TurnFiles {
+	if x != nil {
+		return x.TurnFiles
+	}
+	return nil
+}
+
+func (x *GetTimelineResponse) GetBranchAfterMessageSequence() int64 {
+	if x != nil {
+		return x.BranchAfterMessageSequence
+	}
+	return 0
+}
+
+type TurnFiles struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	GroupId       string                 `protobuf:"bytes,1,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	Messages      []*ChatMessage         `protobuf:"bytes,2,rep,name=messages,proto3" json:"messages,omitempty"`
+	MessageIds    []string               `protobuf:"bytes,3,rep,name=message_ids,json=messageIds,proto3" json:"message_ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TurnFiles) Reset() {
+	*x = TurnFiles{}
+	mi := &file_clara_v1_conversations_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TurnFiles) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TurnFiles) ProtoMessage() {}
+
+func (x *TurnFiles) ProtoReflect() protoreflect.Message {
+	mi := &file_clara_v1_conversations_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TurnFiles.ProtoReflect.Descriptor instead.
+func (*TurnFiles) Descriptor() ([]byte, []int) {
+	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *TurnFiles) GetGroupId() string {
+	if x != nil {
+		return x.GroupId
+	}
+	return ""
+}
+
+func (x *TurnFiles) GetMessages() []*ChatMessage {
+	if x != nil {
+		return x.Messages
+	}
+	return nil
+}
+
+func (x *TurnFiles) GetMessageIds() []string {
+	if x != nil {
+		return x.MessageIds
+	}
+	return nil
+}
+
 type ContextOperation struct {
 	state                protoimpl.MessageState `protogen:"open.v1"`
 	Id                   string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -2222,7 +2322,7 @@ type ContextOperation struct {
 
 func (x *ContextOperation) Reset() {
 	*x = ContextOperation{}
-	mi := &file_clara_v1_conversations_proto_msgTypes[31]
+	mi := &file_clara_v1_conversations_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2234,7 +2334,7 @@ func (x *ContextOperation) String() string {
 func (*ContextOperation) ProtoMessage() {}
 
 func (x *ContextOperation) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_conversations_proto_msgTypes[31]
+	mi := &file_clara_v1_conversations_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2247,7 +2347,7 @@ func (x *ContextOperation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ContextOperation.ProtoReflect.Descriptor instead.
 func (*ContextOperation) Descriptor() ([]byte, []int) {
-	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{31}
+	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *ContextOperation) GetId() string {
@@ -2316,7 +2416,7 @@ type ModelSelection struct {
 
 func (x *ModelSelection) Reset() {
 	*x = ModelSelection{}
-	mi := &file_clara_v1_conversations_proto_msgTypes[32]
+	mi := &file_clara_v1_conversations_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2328,7 +2428,7 @@ func (x *ModelSelection) String() string {
 func (*ModelSelection) ProtoMessage() {}
 
 func (x *ModelSelection) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_conversations_proto_msgTypes[32]
+	mi := &file_clara_v1_conversations_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2341,7 +2441,7 @@ func (x *ModelSelection) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ModelSelection.ProtoReflect.Descriptor instead.
 func (*ModelSelection) Descriptor() ([]byte, []int) {
-	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{32}
+	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *ModelSelection) GetAlias() string {
@@ -2368,7 +2468,7 @@ type ComposerSkill struct {
 
 func (x *ComposerSkill) Reset() {
 	*x = ComposerSkill{}
-	mi := &file_clara_v1_conversations_proto_msgTypes[33]
+	mi := &file_clara_v1_conversations_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2380,7 +2480,7 @@ func (x *ComposerSkill) String() string {
 func (*ComposerSkill) ProtoMessage() {}
 
 func (x *ComposerSkill) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_conversations_proto_msgTypes[33]
+	mi := &file_clara_v1_conversations_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2393,7 +2493,7 @@ func (x *ComposerSkill) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ComposerSkill.ProtoReflect.Descriptor instead.
 func (*ComposerSkill) Descriptor() ([]byte, []int) {
-	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{33}
+	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *ComposerSkill) GetName() string {
@@ -2430,7 +2530,7 @@ type SendMessageRequest struct {
 
 func (x *SendMessageRequest) Reset() {
 	*x = SendMessageRequest{}
-	mi := &file_clara_v1_conversations_proto_msgTypes[34]
+	mi := &file_clara_v1_conversations_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2442,7 +2542,7 @@ func (x *SendMessageRequest) String() string {
 func (*SendMessageRequest) ProtoMessage() {}
 
 func (x *SendMessageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_conversations_proto_msgTypes[34]
+	mi := &file_clara_v1_conversations_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2455,7 +2555,7 @@ func (x *SendMessageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SendMessageRequest.ProtoReflect.Descriptor instead.
 func (*SendMessageRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{34}
+	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *SendMessageRequest) GetId() string {
@@ -2553,7 +2653,7 @@ type SendMessageResponse struct {
 
 func (x *SendMessageResponse) Reset() {
 	*x = SendMessageResponse{}
-	mi := &file_clara_v1_conversations_proto_msgTypes[35]
+	mi := &file_clara_v1_conversations_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2565,7 +2665,7 @@ func (x *SendMessageResponse) String() string {
 func (*SendMessageResponse) ProtoMessage() {}
 
 func (x *SendMessageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_conversations_proto_msgTypes[35]
+	mi := &file_clara_v1_conversations_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2578,7 +2678,7 @@ func (x *SendMessageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SendMessageResponse.ProtoReflect.Descriptor instead.
 func (*SendMessageResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{35}
+	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *SendMessageResponse) GetTurnId() string {
@@ -2602,6 +2702,148 @@ func (x *SendMessageResponse) GetStatus() string {
 	return ""
 }
 
+type RegenerateReplyRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// Types that are valid to be assigned to Target:
+	//
+	//	*RegenerateReplyRequest_TurnId
+	//	*RegenerateReplyRequest_MessageId
+	Target         isRegenerateReplyRequest_Target `protobuf_oneof:"target"`
+	ModelSelection *ModelSelection                 `protobuf:"bytes,4,opt,name=model_selection,json=modelSelection,proto3" json:"model_selection,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *RegenerateReplyRequest) Reset() {
+	*x = RegenerateReplyRequest{}
+	mi := &file_clara_v1_conversations_proto_msgTypes[37]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RegenerateReplyRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RegenerateReplyRequest) ProtoMessage() {}
+
+func (x *RegenerateReplyRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_clara_v1_conversations_proto_msgTypes[37]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RegenerateReplyRequest.ProtoReflect.Descriptor instead.
+func (*RegenerateReplyRequest) Descriptor() ([]byte, []int) {
+	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{37}
+}
+
+func (x *RegenerateReplyRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *RegenerateReplyRequest) GetTarget() isRegenerateReplyRequest_Target {
+	if x != nil {
+		return x.Target
+	}
+	return nil
+}
+
+func (x *RegenerateReplyRequest) GetTurnId() string {
+	if x != nil {
+		if x, ok := x.Target.(*RegenerateReplyRequest_TurnId); ok {
+			return x.TurnId
+		}
+	}
+	return ""
+}
+
+func (x *RegenerateReplyRequest) GetMessageId() string {
+	if x != nil {
+		if x, ok := x.Target.(*RegenerateReplyRequest_MessageId); ok {
+			return x.MessageId
+		}
+	}
+	return ""
+}
+
+func (x *RegenerateReplyRequest) GetModelSelection() *ModelSelection {
+	if x != nil {
+		return x.ModelSelection
+	}
+	return nil
+}
+
+type isRegenerateReplyRequest_Target interface {
+	isRegenerateReplyRequest_Target()
+}
+
+type RegenerateReplyRequest_TurnId struct {
+	TurnId string `protobuf:"bytes,2,opt,name=turn_id,json=turnId,proto3,oneof"`
+}
+
+type RegenerateReplyRequest_MessageId struct {
+	MessageId string `protobuf:"bytes,3,opt,name=message_id,json=messageId,proto3,oneof"`
+}
+
+func (*RegenerateReplyRequest_TurnId) isRegenerateReplyRequest_Target() {}
+
+func (*RegenerateReplyRequest_MessageId) isRegenerateReplyRequest_Target() {}
+
+type RegenerateReplyResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	TurnId        string                 `protobuf:"bytes,1,opt,name=turn_id,json=turnId,proto3" json:"turn_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RegenerateReplyResponse) Reset() {
+	*x = RegenerateReplyResponse{}
+	mi := &file_clara_v1_conversations_proto_msgTypes[38]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RegenerateReplyResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RegenerateReplyResponse) ProtoMessage() {}
+
+func (x *RegenerateReplyResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_clara_v1_conversations_proto_msgTypes[38]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RegenerateReplyResponse.ProtoReflect.Descriptor instead.
+func (*RegenerateReplyResponse) Descriptor() ([]byte, []int) {
+	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{38}
+}
+
+func (x *RegenerateReplyResponse) GetTurnId() string {
+	if x != nil {
+		return x.TurnId
+	}
+	return ""
+}
+
 type QueuedMessage struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -2620,7 +2862,7 @@ type QueuedMessage struct {
 
 func (x *QueuedMessage) Reset() {
 	*x = QueuedMessage{}
-	mi := &file_clara_v1_conversations_proto_msgTypes[36]
+	mi := &file_clara_v1_conversations_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2632,7 +2874,7 @@ func (x *QueuedMessage) String() string {
 func (*QueuedMessage) ProtoMessage() {}
 
 func (x *QueuedMessage) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_conversations_proto_msgTypes[36]
+	mi := &file_clara_v1_conversations_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2645,7 +2887,7 @@ func (x *QueuedMessage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QueuedMessage.ProtoReflect.Descriptor instead.
 func (*QueuedMessage) Descriptor() ([]byte, []int) {
-	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{36}
+	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *QueuedMessage) GetId() string {
@@ -2729,7 +2971,7 @@ type MessageQueue struct {
 
 func (x *MessageQueue) Reset() {
 	*x = MessageQueue{}
-	mi := &file_clara_v1_conversations_proto_msgTypes[37]
+	mi := &file_clara_v1_conversations_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2741,7 +2983,7 @@ func (x *MessageQueue) String() string {
 func (*MessageQueue) ProtoMessage() {}
 
 func (x *MessageQueue) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_conversations_proto_msgTypes[37]
+	mi := &file_clara_v1_conversations_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2754,7 +2996,7 @@ func (x *MessageQueue) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MessageQueue.ProtoReflect.Descriptor instead.
 func (*MessageQueue) Descriptor() ([]byte, []int) {
-	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{37}
+	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *MessageQueue) GetMessages() []*QueuedMessage {
@@ -2787,7 +3029,7 @@ type GetMessageQueueRequest struct {
 
 func (x *GetMessageQueueRequest) Reset() {
 	*x = GetMessageQueueRequest{}
-	mi := &file_clara_v1_conversations_proto_msgTypes[38]
+	mi := &file_clara_v1_conversations_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2799,7 +3041,7 @@ func (x *GetMessageQueueRequest) String() string {
 func (*GetMessageQueueRequest) ProtoMessage() {}
 
 func (x *GetMessageQueueRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_conversations_proto_msgTypes[38]
+	mi := &file_clara_v1_conversations_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2812,7 +3054,7 @@ func (x *GetMessageQueueRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMessageQueueRequest.ProtoReflect.Descriptor instead.
 func (*GetMessageQueueRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{38}
+	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *GetMessageQueueRequest) GetId() string {
@@ -2831,7 +3073,7 @@ type GetMessageQueueResponse struct {
 
 func (x *GetMessageQueueResponse) Reset() {
 	*x = GetMessageQueueResponse{}
-	mi := &file_clara_v1_conversations_proto_msgTypes[39]
+	mi := &file_clara_v1_conversations_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2843,7 +3085,7 @@ func (x *GetMessageQueueResponse) String() string {
 func (*GetMessageQueueResponse) ProtoMessage() {}
 
 func (x *GetMessageQueueResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_conversations_proto_msgTypes[39]
+	mi := &file_clara_v1_conversations_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2856,7 +3098,7 @@ func (x *GetMessageQueueResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMessageQueueResponse.ProtoReflect.Descriptor instead.
 func (*GetMessageQueueResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{39}
+	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *GetMessageQueueResponse) GetQueue() *MessageQueue {
@@ -2879,7 +3121,7 @@ type UpdateMessageQueueRequest struct {
 
 func (x *UpdateMessageQueueRequest) Reset() {
 	*x = UpdateMessageQueueRequest{}
-	mi := &file_clara_v1_conversations_proto_msgTypes[40]
+	mi := &file_clara_v1_conversations_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2891,7 +3133,7 @@ func (x *UpdateMessageQueueRequest) String() string {
 func (*UpdateMessageQueueRequest) ProtoMessage() {}
 
 func (x *UpdateMessageQueueRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_conversations_proto_msgTypes[40]
+	mi := &file_clara_v1_conversations_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2904,7 +3146,7 @@ func (x *UpdateMessageQueueRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateMessageQueueRequest.ProtoReflect.Descriptor instead.
 func (*UpdateMessageQueueRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{40}
+	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *UpdateMessageQueueRequest) GetId() string {
@@ -2952,7 +3194,7 @@ type UpdateMessageQueueResponse struct {
 
 func (x *UpdateMessageQueueResponse) Reset() {
 	*x = UpdateMessageQueueResponse{}
-	mi := &file_clara_v1_conversations_proto_msgTypes[41]
+	mi := &file_clara_v1_conversations_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2964,7 +3206,7 @@ func (x *UpdateMessageQueueResponse) String() string {
 func (*UpdateMessageQueueResponse) ProtoMessage() {}
 
 func (x *UpdateMessageQueueResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_conversations_proto_msgTypes[41]
+	mi := &file_clara_v1_conversations_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2977,7 +3219,7 @@ func (x *UpdateMessageQueueResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateMessageQueueResponse.ProtoReflect.Descriptor instead.
 func (*UpdateMessageQueueResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{41}
+	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *UpdateMessageQueueResponse) GetQueue() *MessageQueue {
@@ -3005,7 +3247,7 @@ type StopTurnRequest struct {
 
 func (x *StopTurnRequest) Reset() {
 	*x = StopTurnRequest{}
-	mi := &file_clara_v1_conversations_proto_msgTypes[42]
+	mi := &file_clara_v1_conversations_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3017,7 +3259,7 @@ func (x *StopTurnRequest) String() string {
 func (*StopTurnRequest) ProtoMessage() {}
 
 func (x *StopTurnRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_conversations_proto_msgTypes[42]
+	mi := &file_clara_v1_conversations_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3030,7 +3272,7 @@ func (x *StopTurnRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StopTurnRequest.ProtoReflect.Descriptor instead.
 func (*StopTurnRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{42}
+	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *StopTurnRequest) GetId() string {
@@ -3062,7 +3304,7 @@ type StopTurnResponse struct {
 
 func (x *StopTurnResponse) Reset() {
 	*x = StopTurnResponse{}
-	mi := &file_clara_v1_conversations_proto_msgTypes[43]
+	mi := &file_clara_v1_conversations_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3074,7 +3316,7 @@ func (x *StopTurnResponse) String() string {
 func (*StopTurnResponse) ProtoMessage() {}
 
 func (x *StopTurnResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_conversations_proto_msgTypes[43]
+	mi := &file_clara_v1_conversations_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3087,7 +3329,7 @@ func (x *StopTurnResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StopTurnResponse.ProtoReflect.Descriptor instead.
 func (*StopTurnResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{43}
+	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{46}
 }
 
 type WatchConversationRequest struct {
@@ -3100,7 +3342,7 @@ type WatchConversationRequest struct {
 
 func (x *WatchConversationRequest) Reset() {
 	*x = WatchConversationRequest{}
-	mi := &file_clara_v1_conversations_proto_msgTypes[44]
+	mi := &file_clara_v1_conversations_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3112,7 +3354,7 @@ func (x *WatchConversationRequest) String() string {
 func (*WatchConversationRequest) ProtoMessage() {}
 
 func (x *WatchConversationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_conversations_proto_msgTypes[44]
+	mi := &file_clara_v1_conversations_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3125,7 +3367,7 @@ func (x *WatchConversationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchConversationRequest.ProtoReflect.Descriptor instead.
 func (*WatchConversationRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{44}
+	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *WatchConversationRequest) GetId() string {
@@ -3151,7 +3393,7 @@ type WatchConversationResponse struct {
 
 func (x *WatchConversationResponse) Reset() {
 	*x = WatchConversationResponse{}
-	mi := &file_clara_v1_conversations_proto_msgTypes[45]
+	mi := &file_clara_v1_conversations_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3163,7 +3405,7 @@ func (x *WatchConversationResponse) String() string {
 func (*WatchConversationResponse) ProtoMessage() {}
 
 func (x *WatchConversationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_conversations_proto_msgTypes[45]
+	mi := &file_clara_v1_conversations_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3176,7 +3418,7 @@ func (x *WatchConversationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchConversationResponse.ProtoReflect.Descriptor instead.
 func (*WatchConversationResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{45}
+	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *WatchConversationResponse) GetEvent() *Event {
@@ -3195,7 +3437,7 @@ type SearchMessagesRequest struct {
 
 func (x *SearchMessagesRequest) Reset() {
 	*x = SearchMessagesRequest{}
-	mi := &file_clara_v1_conversations_proto_msgTypes[46]
+	mi := &file_clara_v1_conversations_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3207,7 +3449,7 @@ func (x *SearchMessagesRequest) String() string {
 func (*SearchMessagesRequest) ProtoMessage() {}
 
 func (x *SearchMessagesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_conversations_proto_msgTypes[46]
+	mi := &file_clara_v1_conversations_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3220,7 +3462,7 @@ func (x *SearchMessagesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchMessagesRequest.ProtoReflect.Descriptor instead.
 func (*SearchMessagesRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{46}
+	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *SearchMessagesRequest) GetTerm() string {
@@ -3239,7 +3481,7 @@ type SearchMessagesResponse struct {
 
 func (x *SearchMessagesResponse) Reset() {
 	*x = SearchMessagesResponse{}
-	mi := &file_clara_v1_conversations_proto_msgTypes[47]
+	mi := &file_clara_v1_conversations_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3251,7 +3493,7 @@ func (x *SearchMessagesResponse) String() string {
 func (*SearchMessagesResponse) ProtoMessage() {}
 
 func (x *SearchMessagesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_conversations_proto_msgTypes[47]
+	mi := &file_clara_v1_conversations_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3264,7 +3506,7 @@ func (x *SearchMessagesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchMessagesResponse.ProtoReflect.Descriptor instead.
 func (*SearchMessagesResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{47}
+	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *SearchMessagesResponse) GetHits() []*SearchHit {
@@ -3288,7 +3530,7 @@ type AnswerQuestionRequest struct {
 
 func (x *AnswerQuestionRequest) Reset() {
 	*x = AnswerQuestionRequest{}
-	mi := &file_clara_v1_conversations_proto_msgTypes[48]
+	mi := &file_clara_v1_conversations_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3300,7 +3542,7 @@ func (x *AnswerQuestionRequest) String() string {
 func (*AnswerQuestionRequest) ProtoMessage() {}
 
 func (x *AnswerQuestionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_conversations_proto_msgTypes[48]
+	mi := &file_clara_v1_conversations_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3313,7 +3555,7 @@ func (x *AnswerQuestionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AnswerQuestionRequest.ProtoReflect.Descriptor instead.
 func (*AnswerQuestionRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{48}
+	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *AnswerQuestionRequest) GetId() string {
@@ -3366,7 +3608,7 @@ type AnswerQuestionResponse struct {
 
 func (x *AnswerQuestionResponse) Reset() {
 	*x = AnswerQuestionResponse{}
-	mi := &file_clara_v1_conversations_proto_msgTypes[49]
+	mi := &file_clara_v1_conversations_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3378,7 +3620,7 @@ func (x *AnswerQuestionResponse) String() string {
 func (*AnswerQuestionResponse) ProtoMessage() {}
 
 func (x *AnswerQuestionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_conversations_proto_msgTypes[49]
+	mi := &file_clara_v1_conversations_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3391,7 +3633,7 @@ func (x *AnswerQuestionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AnswerQuestionResponse.ProtoReflect.Descriptor instead.
 func (*AnswerQuestionResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{49}
+	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{52}
 }
 
 type BranchConversationRequest struct {
@@ -3405,7 +3647,7 @@ type BranchConversationRequest struct {
 
 func (x *BranchConversationRequest) Reset() {
 	*x = BranchConversationRequest{}
-	mi := &file_clara_v1_conversations_proto_msgTypes[50]
+	mi := &file_clara_v1_conversations_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3417,7 +3659,7 @@ func (x *BranchConversationRequest) String() string {
 func (*BranchConversationRequest) ProtoMessage() {}
 
 func (x *BranchConversationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_conversations_proto_msgTypes[50]
+	mi := &file_clara_v1_conversations_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3430,7 +3672,7 @@ func (x *BranchConversationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BranchConversationRequest.ProtoReflect.Descriptor instead.
 func (*BranchConversationRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{50}
+	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *BranchConversationRequest) GetId() string {
@@ -3463,7 +3705,7 @@ type BranchConversationResponse struct {
 
 func (x *BranchConversationResponse) Reset() {
 	*x = BranchConversationResponse{}
-	mi := &file_clara_v1_conversations_proto_msgTypes[51]
+	mi := &file_clara_v1_conversations_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3475,7 +3717,7 @@ func (x *BranchConversationResponse) String() string {
 func (*BranchConversationResponse) ProtoMessage() {}
 
 func (x *BranchConversationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_conversations_proto_msgTypes[51]
+	mi := &file_clara_v1_conversations_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3488,7 +3730,7 @@ func (x *BranchConversationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BranchConversationResponse.ProtoReflect.Descriptor instead.
 func (*BranchConversationResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{51}
+	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *BranchConversationResponse) GetConversation() *Conversation {
@@ -3507,7 +3749,7 @@ type CompressConversationRequest struct {
 
 func (x *CompressConversationRequest) Reset() {
 	*x = CompressConversationRequest{}
-	mi := &file_clara_v1_conversations_proto_msgTypes[52]
+	mi := &file_clara_v1_conversations_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3519,7 +3761,7 @@ func (x *CompressConversationRequest) String() string {
 func (*CompressConversationRequest) ProtoMessage() {}
 
 func (x *CompressConversationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_conversations_proto_msgTypes[52]
+	mi := &file_clara_v1_conversations_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3532,7 +3774,7 @@ func (x *CompressConversationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompressConversationRequest.ProtoReflect.Descriptor instead.
 func (*CompressConversationRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{52}
+	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *CompressConversationRequest) GetId() string {
@@ -3550,7 +3792,7 @@ type CompressConversationResponse struct {
 
 func (x *CompressConversationResponse) Reset() {
 	*x = CompressConversationResponse{}
-	mi := &file_clara_v1_conversations_proto_msgTypes[53]
+	mi := &file_clara_v1_conversations_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3562,7 +3804,7 @@ func (x *CompressConversationResponse) String() string {
 func (*CompressConversationResponse) ProtoMessage() {}
 
 func (x *CompressConversationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_conversations_proto_msgTypes[53]
+	mi := &file_clara_v1_conversations_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3575,7 +3817,7 @@ func (x *CompressConversationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompressConversationResponse.ProtoReflect.Descriptor instead.
 func (*CompressConversationResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{53}
+	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{56}
 }
 
 type SetPlanModeRequest struct {
@@ -3588,7 +3830,7 @@ type SetPlanModeRequest struct {
 
 func (x *SetPlanModeRequest) Reset() {
 	*x = SetPlanModeRequest{}
-	mi := &file_clara_v1_conversations_proto_msgTypes[54]
+	mi := &file_clara_v1_conversations_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3600,7 +3842,7 @@ func (x *SetPlanModeRequest) String() string {
 func (*SetPlanModeRequest) ProtoMessage() {}
 
 func (x *SetPlanModeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_conversations_proto_msgTypes[54]
+	mi := &file_clara_v1_conversations_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3613,7 +3855,7 @@ func (x *SetPlanModeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetPlanModeRequest.ProtoReflect.Descriptor instead.
 func (*SetPlanModeRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{54}
+	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *SetPlanModeRequest) GetId() string {
@@ -3638,7 +3880,7 @@ type SetPlanModeResponse struct {
 
 func (x *SetPlanModeResponse) Reset() {
 	*x = SetPlanModeResponse{}
-	mi := &file_clara_v1_conversations_proto_msgTypes[55]
+	mi := &file_clara_v1_conversations_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3650,7 +3892,7 @@ func (x *SetPlanModeResponse) String() string {
 func (*SetPlanModeResponse) ProtoMessage() {}
 
 func (x *SetPlanModeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_conversations_proto_msgTypes[55]
+	mi := &file_clara_v1_conversations_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3663,7 +3905,7 @@ func (x *SetPlanModeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetPlanModeResponse.ProtoReflect.Descriptor instead.
 func (*SetPlanModeResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{55}
+	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{58}
 }
 
 type ApprovePlanRequest struct {
@@ -3677,7 +3919,7 @@ type ApprovePlanRequest struct {
 
 func (x *ApprovePlanRequest) Reset() {
 	*x = ApprovePlanRequest{}
-	mi := &file_clara_v1_conversations_proto_msgTypes[56]
+	mi := &file_clara_v1_conversations_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3689,7 +3931,7 @@ func (x *ApprovePlanRequest) String() string {
 func (*ApprovePlanRequest) ProtoMessage() {}
 
 func (x *ApprovePlanRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_conversations_proto_msgTypes[56]
+	mi := &file_clara_v1_conversations_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3702,7 +3944,7 @@ func (x *ApprovePlanRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApprovePlanRequest.ProtoReflect.Descriptor instead.
 func (*ApprovePlanRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{56}
+	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *ApprovePlanRequest) GetId() string {
@@ -3735,7 +3977,7 @@ type ApprovePlanResponse struct {
 
 func (x *ApprovePlanResponse) Reset() {
 	*x = ApprovePlanResponse{}
-	mi := &file_clara_v1_conversations_proto_msgTypes[57]
+	mi := &file_clara_v1_conversations_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3747,7 +3989,7 @@ func (x *ApprovePlanResponse) String() string {
 func (*ApprovePlanResponse) ProtoMessage() {}
 
 func (x *ApprovePlanResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_conversations_proto_msgTypes[57]
+	mi := &file_clara_v1_conversations_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3760,7 +4002,7 @@ func (x *ApprovePlanResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApprovePlanResponse.ProtoReflect.Descriptor instead.
 func (*ApprovePlanResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{57}
+	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *ApprovePlanResponse) GetTurnId() string {
@@ -3781,7 +4023,7 @@ type SetMessageFeedbackRequest struct {
 
 func (x *SetMessageFeedbackRequest) Reset() {
 	*x = SetMessageFeedbackRequest{}
-	mi := &file_clara_v1_conversations_proto_msgTypes[58]
+	mi := &file_clara_v1_conversations_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3793,7 +4035,7 @@ func (x *SetMessageFeedbackRequest) String() string {
 func (*SetMessageFeedbackRequest) ProtoMessage() {}
 
 func (x *SetMessageFeedbackRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_conversations_proto_msgTypes[58]
+	mi := &file_clara_v1_conversations_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3806,7 +4048,7 @@ func (x *SetMessageFeedbackRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetMessageFeedbackRequest.ProtoReflect.Descriptor instead.
 func (*SetMessageFeedbackRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{58}
+	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *SetMessageFeedbackRequest) GetId() string {
@@ -3838,7 +4080,7 @@ type SetMessageFeedbackResponse struct {
 
 func (x *SetMessageFeedbackResponse) Reset() {
 	*x = SetMessageFeedbackResponse{}
-	mi := &file_clara_v1_conversations_proto_msgTypes[59]
+	mi := &file_clara_v1_conversations_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3850,7 +4092,7 @@ func (x *SetMessageFeedbackResponse) String() string {
 func (*SetMessageFeedbackResponse) ProtoMessage() {}
 
 func (x *SetMessageFeedbackResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_conversations_proto_msgTypes[59]
+	mi := &file_clara_v1_conversations_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3863,7 +4105,7 @@ func (x *SetMessageFeedbackResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetMessageFeedbackResponse.ProtoReflect.Descriptor instead.
 func (*SetMessageFeedbackResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{59}
+	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{62}
 }
 
 type GetToolCallDetailsRequest struct {
@@ -3876,7 +4118,7 @@ type GetToolCallDetailsRequest struct {
 
 func (x *GetToolCallDetailsRequest) Reset() {
 	*x = GetToolCallDetailsRequest{}
-	mi := &file_clara_v1_conversations_proto_msgTypes[60]
+	mi := &file_clara_v1_conversations_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3888,7 +4130,7 @@ func (x *GetToolCallDetailsRequest) String() string {
 func (*GetToolCallDetailsRequest) ProtoMessage() {}
 
 func (x *GetToolCallDetailsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_conversations_proto_msgTypes[60]
+	mi := &file_clara_v1_conversations_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3901,7 +4143,7 @@ func (x *GetToolCallDetailsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetToolCallDetailsRequest.ProtoReflect.Descriptor instead.
 func (*GetToolCallDetailsRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{60}
+	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *GetToolCallDetailsRequest) GetId() string {
@@ -3931,7 +4173,7 @@ type GetToolCallDetailsResponse struct {
 
 func (x *GetToolCallDetailsResponse) Reset() {
 	*x = GetToolCallDetailsResponse{}
-	mi := &file_clara_v1_conversations_proto_msgTypes[61]
+	mi := &file_clara_v1_conversations_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3943,7 +4185,7 @@ func (x *GetToolCallDetailsResponse) String() string {
 func (*GetToolCallDetailsResponse) ProtoMessage() {}
 
 func (x *GetToolCallDetailsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_conversations_proto_msgTypes[61]
+	mi := &file_clara_v1_conversations_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3956,7 +4198,7 @@ func (x *GetToolCallDetailsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetToolCallDetailsResponse.ProtoReflect.Descriptor instead.
 func (*GetToolCallDetailsResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{61}
+	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *GetToolCallDetailsResponse) GetInput() string {
@@ -4010,7 +4252,7 @@ type Goal struct {
 
 func (x *Goal) Reset() {
 	*x = Goal{}
-	mi := &file_clara_v1_conversations_proto_msgTypes[62]
+	mi := &file_clara_v1_conversations_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4022,7 +4264,7 @@ func (x *Goal) String() string {
 func (*Goal) ProtoMessage() {}
 
 func (x *Goal) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_conversations_proto_msgTypes[62]
+	mi := &file_clara_v1_conversations_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4035,7 +4277,7 @@ func (x *Goal) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Goal.ProtoReflect.Descriptor instead.
 func (*Goal) Descriptor() ([]byte, []int) {
-	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{62}
+	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *Goal) GetId() string {
@@ -4103,7 +4345,7 @@ type GetGoalRequest struct {
 
 func (x *GetGoalRequest) Reset() {
 	*x = GetGoalRequest{}
-	mi := &file_clara_v1_conversations_proto_msgTypes[63]
+	mi := &file_clara_v1_conversations_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4115,7 +4357,7 @@ func (x *GetGoalRequest) String() string {
 func (*GetGoalRequest) ProtoMessage() {}
 
 func (x *GetGoalRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_conversations_proto_msgTypes[63]
+	mi := &file_clara_v1_conversations_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4128,7 +4370,7 @@ func (x *GetGoalRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetGoalRequest.ProtoReflect.Descriptor instead.
 func (*GetGoalRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{63}
+	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *GetGoalRequest) GetId() string {
@@ -4147,7 +4389,7 @@ type GetGoalResponse struct {
 
 func (x *GetGoalResponse) Reset() {
 	*x = GetGoalResponse{}
-	mi := &file_clara_v1_conversations_proto_msgTypes[64]
+	mi := &file_clara_v1_conversations_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4159,7 +4401,7 @@ func (x *GetGoalResponse) String() string {
 func (*GetGoalResponse) ProtoMessage() {}
 
 func (x *GetGoalResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_conversations_proto_msgTypes[64]
+	mi := &file_clara_v1_conversations_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4172,7 +4414,7 @@ func (x *GetGoalResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetGoalResponse.ProtoReflect.Descriptor instead.
 func (*GetGoalResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{64}
+	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *GetGoalResponse) GetGoal() *Goal {
@@ -4195,7 +4437,7 @@ type SetGoalRequest struct {
 
 func (x *SetGoalRequest) Reset() {
 	*x = SetGoalRequest{}
-	mi := &file_clara_v1_conversations_proto_msgTypes[65]
+	mi := &file_clara_v1_conversations_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4207,7 +4449,7 @@ func (x *SetGoalRequest) String() string {
 func (*SetGoalRequest) ProtoMessage() {}
 
 func (x *SetGoalRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_conversations_proto_msgTypes[65]
+	mi := &file_clara_v1_conversations_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4220,7 +4462,7 @@ func (x *SetGoalRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetGoalRequest.ProtoReflect.Descriptor instead.
 func (*SetGoalRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{65}
+	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *SetGoalRequest) GetId() string {
@@ -4267,7 +4509,7 @@ type SetGoalResponse struct {
 
 func (x *SetGoalResponse) Reset() {
 	*x = SetGoalResponse{}
-	mi := &file_clara_v1_conversations_proto_msgTypes[66]
+	mi := &file_clara_v1_conversations_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4279,7 +4521,7 @@ func (x *SetGoalResponse) String() string {
 func (*SetGoalResponse) ProtoMessage() {}
 
 func (x *SetGoalResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_conversations_proto_msgTypes[66]
+	mi := &file_clara_v1_conversations_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4292,7 +4534,7 @@ func (x *SetGoalResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetGoalResponse.ProtoReflect.Descriptor instead.
 func (*SetGoalResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{66}
+	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{69}
 }
 
 func (x *SetGoalResponse) GetGoal() *Goal {
@@ -4312,7 +4554,7 @@ type ConfirmInterruptedTurnRequest struct {
 
 func (x *ConfirmInterruptedTurnRequest) Reset() {
 	*x = ConfirmInterruptedTurnRequest{}
-	mi := &file_clara_v1_conversations_proto_msgTypes[67]
+	mi := &file_clara_v1_conversations_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4324,7 +4566,7 @@ func (x *ConfirmInterruptedTurnRequest) String() string {
 func (*ConfirmInterruptedTurnRequest) ProtoMessage() {}
 
 func (x *ConfirmInterruptedTurnRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_conversations_proto_msgTypes[67]
+	mi := &file_clara_v1_conversations_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4337,7 +4579,7 @@ func (x *ConfirmInterruptedTurnRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfirmInterruptedTurnRequest.ProtoReflect.Descriptor instead.
 func (*ConfirmInterruptedTurnRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{67}
+	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *ConfirmInterruptedTurnRequest) GetId() string {
@@ -4362,7 +4604,7 @@ type ConfirmInterruptedTurnResponse struct {
 
 func (x *ConfirmInterruptedTurnResponse) Reset() {
 	*x = ConfirmInterruptedTurnResponse{}
-	mi := &file_clara_v1_conversations_proto_msgTypes[68]
+	mi := &file_clara_v1_conversations_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4374,7 +4616,7 @@ func (x *ConfirmInterruptedTurnResponse) String() string {
 func (*ConfirmInterruptedTurnResponse) ProtoMessage() {}
 
 func (x *ConfirmInterruptedTurnResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_conversations_proto_msgTypes[68]
+	mi := &file_clara_v1_conversations_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4387,7 +4629,7 @@ func (x *ConfirmInterruptedTurnResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfirmInterruptedTurnResponse.ProtoReflect.Descriptor instead.
 func (*ConfirmInterruptedTurnResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{68}
+	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{71}
 }
 
 type RetryChannelDeliveryRequest struct {
@@ -4401,7 +4643,7 @@ type RetryChannelDeliveryRequest struct {
 
 func (x *RetryChannelDeliveryRequest) Reset() {
 	*x = RetryChannelDeliveryRequest{}
-	mi := &file_clara_v1_conversations_proto_msgTypes[69]
+	mi := &file_clara_v1_conversations_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4413,7 +4655,7 @@ func (x *RetryChannelDeliveryRequest) String() string {
 func (*RetryChannelDeliveryRequest) ProtoMessage() {}
 
 func (x *RetryChannelDeliveryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_conversations_proto_msgTypes[69]
+	mi := &file_clara_v1_conversations_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4426,7 +4668,7 @@ func (x *RetryChannelDeliveryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RetryChannelDeliveryRequest.ProtoReflect.Descriptor instead.
 func (*RetryChannelDeliveryRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{69}
+	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{72}
 }
 
 func (x *RetryChannelDeliveryRequest) GetId() string {
@@ -4458,7 +4700,7 @@ type RetryChannelDeliveryResponse struct {
 
 func (x *RetryChannelDeliveryResponse) Reset() {
 	*x = RetryChannelDeliveryResponse{}
-	mi := &file_clara_v1_conversations_proto_msgTypes[70]
+	mi := &file_clara_v1_conversations_proto_msgTypes[73]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4470,7 +4712,7 @@ func (x *RetryChannelDeliveryResponse) String() string {
 func (*RetryChannelDeliveryResponse) ProtoMessage() {}
 
 func (x *RetryChannelDeliveryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_conversations_proto_msgTypes[70]
+	mi := &file_clara_v1_conversations_proto_msgTypes[73]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4483,7 +4725,7 @@ func (x *RetryChannelDeliveryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RetryChannelDeliveryResponse.ProtoReflect.Descriptor instead.
 func (*RetryChannelDeliveryResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{70}
+	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{73}
 }
 
 type SetConversationPresentationRequest struct {
@@ -4501,7 +4743,7 @@ type SetConversationPresentationRequest struct {
 
 func (x *SetConversationPresentationRequest) Reset() {
 	*x = SetConversationPresentationRequest{}
-	mi := &file_clara_v1_conversations_proto_msgTypes[71]
+	mi := &file_clara_v1_conversations_proto_msgTypes[74]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4513,7 +4755,7 @@ func (x *SetConversationPresentationRequest) String() string {
 func (*SetConversationPresentationRequest) ProtoMessage() {}
 
 func (x *SetConversationPresentationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_conversations_proto_msgTypes[71]
+	mi := &file_clara_v1_conversations_proto_msgTypes[74]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4526,7 +4768,7 @@ func (x *SetConversationPresentationRequest) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use SetConversationPresentationRequest.ProtoReflect.Descriptor instead.
 func (*SetConversationPresentationRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{71}
+	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{74}
 }
 
 func (x *SetConversationPresentationRequest) GetId() string {
@@ -4587,7 +4829,7 @@ type SetConversationPresentationResponse struct {
 
 func (x *SetConversationPresentationResponse) Reset() {
 	*x = SetConversationPresentationResponse{}
-	mi := &file_clara_v1_conversations_proto_msgTypes[72]
+	mi := &file_clara_v1_conversations_proto_msgTypes[75]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4599,7 +4841,7 @@ func (x *SetConversationPresentationResponse) String() string {
 func (*SetConversationPresentationResponse) ProtoMessage() {}
 
 func (x *SetConversationPresentationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_conversations_proto_msgTypes[72]
+	mi := &file_clara_v1_conversations_proto_msgTypes[75]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4612,7 +4854,7 @@ func (x *SetConversationPresentationResponse) ProtoReflect() protoreflect.Messag
 
 // Deprecated: Use SetConversationPresentationResponse.ProtoReflect.Descriptor instead.
 func (*SetConversationPresentationResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{72}
+	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{75}
 }
 
 func (x *SetConversationPresentationResponse) GetConversation() *Conversation {
@@ -4632,7 +4874,7 @@ type ControlClaraRequest struct {
 
 func (x *ControlClaraRequest) Reset() {
 	*x = ControlClaraRequest{}
-	mi := &file_clara_v1_conversations_proto_msgTypes[73]
+	mi := &file_clara_v1_conversations_proto_msgTypes[76]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4644,7 +4886,7 @@ func (x *ControlClaraRequest) String() string {
 func (*ControlClaraRequest) ProtoMessage() {}
 
 func (x *ControlClaraRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_conversations_proto_msgTypes[73]
+	mi := &file_clara_v1_conversations_proto_msgTypes[76]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4657,7 +4899,7 @@ func (x *ControlClaraRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ControlClaraRequest.ProtoReflect.Descriptor instead.
 func (*ControlClaraRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{73}
+	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{76}
 }
 
 func (x *ControlClaraRequest) GetId() string {
@@ -4683,7 +4925,7 @@ type ControlClaraResponse struct {
 
 func (x *ControlClaraResponse) Reset() {
 	*x = ControlClaraResponse{}
-	mi := &file_clara_v1_conversations_proto_msgTypes[74]
+	mi := &file_clara_v1_conversations_proto_msgTypes[77]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4695,7 +4937,7 @@ func (x *ControlClaraResponse) String() string {
 func (*ControlClaraResponse) ProtoMessage() {}
 
 func (x *ControlClaraResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_conversations_proto_msgTypes[74]
+	mi := &file_clara_v1_conversations_proto_msgTypes[77]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4708,7 +4950,7 @@ func (x *ControlClaraResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ControlClaraResponse.ProtoReflect.Descriptor instead.
 func (*ControlClaraResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{74}
+	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{77}
 }
 
 func (x *ControlClaraResponse) GetConversation() *Conversation {
@@ -4881,7 +5123,7 @@ const file_clara_v1_conversations_proto_rawDesc = "" +
 	"\x12GetTimelineRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05after\x18\x02 \x01(\x03R\x05after\x12\x16\n" +
-	"\x06before\x18\x03 \x01(\x03R\x06before\"\xdd\x03\n" +
+	"\x06before\x18\x03 \x01(\x03R\x06before\"\xcf\x05\n" +
 	"\x13GetTimelineResponse\x121\n" +
 	"\bmessages\x18\x01 \x03(\v2\x15.clara.v1.ChatMessageR\bmessages\x12$\n" +
 	"\x05turns\x18\x02 \x03(\v2\x0e.clara.v1.TurnR\x05turns\x12\x16\n" +
@@ -4894,7 +5136,18 @@ const file_clara_v1_conversations_proto_rawDesc = "" +
 	"\x05title\x18\t \x01(\tR\x05title\x12#\n" +
 	"\rtitle_pending\x18\n" +
 	" \x01(\bR\ftitlePending\x12<\n" +
-	"\x11pending_questions\x18\v \x03(\v2\x0f.clara.v1.EventR\x10pendingQuestions\"\xfb\x01\n" +
+	"\x11pending_questions\x18\v \x03(\v2\x0f.clara.v1.EventR\x10pendingQuestions\x12\"\n" +
+	"\rretry_turn_id\x18\f \x01(\tR\vretryTurnId\x12(\n" +
+	"\x10retry_message_id\x18\r \x01(\tR\x0eretryMessageId\x12+\n" +
+	"\x11timeline_revision\x18\x0e \x01(\x03R\x10timelineRevision\x122\n" +
+	"\n" +
+	"turn_files\x18\x0f \x03(\v2\x13.clara.v1.TurnFilesR\tturnFiles\x12A\n" +
+	"\x1dbranch_after_message_sequence\x18\x10 \x01(\x03R\x1abranchAfterMessageSequence\"z\n" +
+	"\tTurnFiles\x12\x19\n" +
+	"\bgroup_id\x18\x01 \x01(\tR\agroupId\x121\n" +
+	"\bmessages\x18\x02 \x03(\v2\x15.clara.v1.ChatMessageR\bmessages\x12\x1f\n" +
+	"\vmessage_ids\x18\x03 \x03(\tR\n" +
+	"messageIds\"\xfb\x01\n" +
 	"\x10ContextOperation\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
 	"\bsequence\x18\x02 \x01(\x03R\bsequence\x12\x16\n" +
@@ -4932,7 +5185,16 @@ const file_clara_v1_conversations_proto_rawDesc = "" +
 	"\aturn_id\x18\x01 \x01(\tR\x06turnId\x12\x1d\n" +
 	"\n" +
 	"message_id\x18\x02 \x01(\tR\tmessageId\x12\x16\n" +
-	"\x06status\x18\x03 \x01(\tR\x06status\"\xdc\x02\n" +
+	"\x06status\x18\x03 \x01(\tR\x06status\"\xb1\x01\n" +
+	"\x16RegenerateReplyRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n" +
+	"\aturn_id\x18\x02 \x01(\tH\x00R\x06turnId\x12\x1f\n" +
+	"\n" +
+	"message_id\x18\x03 \x01(\tH\x00R\tmessageId\x12A\n" +
+	"\x0fmodel_selection\x18\x04 \x01(\v2\x18.clara.v1.ModelSelectionR\x0emodelSelectionB\b\n" +
+	"\x06target\"2\n" +
+	"\x17RegenerateReplyResponse\x12\x17\n" +
+	"\aturn_id\x18\x01 \x01(\tR\x06turnId\"\xdc\x02\n" +
 	"\rQueuedMessage\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04text\x18\x02 \x01(\tR\x04text\x12\x19\n" +
@@ -5107,7 +5369,7 @@ func file_clara_v1_conversations_proto_rawDescGZIP() []byte {
 }
 
 var file_clara_v1_conversations_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_clara_v1_conversations_proto_msgTypes = make([]protoimpl.MessageInfo, 76)
+var file_clara_v1_conversations_proto_msgTypes = make([]protoimpl.MessageInfo, 79)
 var file_clara_v1_conversations_proto_goTypes = []any{
 	(TurnMode)(0),                                // 0: clara.v1.TurnMode
 	(ClaraAction)(0),                             // 1: clara.v1.ClaraAction
@@ -5142,51 +5404,54 @@ var file_clara_v1_conversations_proto_goTypes = []any{
 	(*DeleteConversationResponse)(nil),           // 30: clara.v1.DeleteConversationResponse
 	(*GetTimelineRequest)(nil),                   // 31: clara.v1.GetTimelineRequest
 	(*GetTimelineResponse)(nil),                  // 32: clara.v1.GetTimelineResponse
-	(*ContextOperation)(nil),                     // 33: clara.v1.ContextOperation
-	(*ModelSelection)(nil),                       // 34: clara.v1.ModelSelection
-	(*ComposerSkill)(nil),                        // 35: clara.v1.ComposerSkill
-	(*SendMessageRequest)(nil),                   // 36: clara.v1.SendMessageRequest
-	(*SendMessageResponse)(nil),                  // 37: clara.v1.SendMessageResponse
-	(*QueuedMessage)(nil),                        // 38: clara.v1.QueuedMessage
-	(*MessageQueue)(nil),                         // 39: clara.v1.MessageQueue
-	(*GetMessageQueueRequest)(nil),               // 40: clara.v1.GetMessageQueueRequest
-	(*GetMessageQueueResponse)(nil),              // 41: clara.v1.GetMessageQueueResponse
-	(*UpdateMessageQueueRequest)(nil),            // 42: clara.v1.UpdateMessageQueueRequest
-	(*UpdateMessageQueueResponse)(nil),           // 43: clara.v1.UpdateMessageQueueResponse
-	(*StopTurnRequest)(nil),                      // 44: clara.v1.StopTurnRequest
-	(*StopTurnResponse)(nil),                     // 45: clara.v1.StopTurnResponse
-	(*WatchConversationRequest)(nil),             // 46: clara.v1.WatchConversationRequest
-	(*WatchConversationResponse)(nil),            // 47: clara.v1.WatchConversationResponse
-	(*SearchMessagesRequest)(nil),                // 48: clara.v1.SearchMessagesRequest
-	(*SearchMessagesResponse)(nil),               // 49: clara.v1.SearchMessagesResponse
-	(*AnswerQuestionRequest)(nil),                // 50: clara.v1.AnswerQuestionRequest
-	(*AnswerQuestionResponse)(nil),               // 51: clara.v1.AnswerQuestionResponse
-	(*BranchConversationRequest)(nil),            // 52: clara.v1.BranchConversationRequest
-	(*BranchConversationResponse)(nil),           // 53: clara.v1.BranchConversationResponse
-	(*CompressConversationRequest)(nil),          // 54: clara.v1.CompressConversationRequest
-	(*CompressConversationResponse)(nil),         // 55: clara.v1.CompressConversationResponse
-	(*SetPlanModeRequest)(nil),                   // 56: clara.v1.SetPlanModeRequest
-	(*SetPlanModeResponse)(nil),                  // 57: clara.v1.SetPlanModeResponse
-	(*ApprovePlanRequest)(nil),                   // 58: clara.v1.ApprovePlanRequest
-	(*ApprovePlanResponse)(nil),                  // 59: clara.v1.ApprovePlanResponse
-	(*SetMessageFeedbackRequest)(nil),            // 60: clara.v1.SetMessageFeedbackRequest
-	(*SetMessageFeedbackResponse)(nil),           // 61: clara.v1.SetMessageFeedbackResponse
-	(*GetToolCallDetailsRequest)(nil),            // 62: clara.v1.GetToolCallDetailsRequest
-	(*GetToolCallDetailsResponse)(nil),           // 63: clara.v1.GetToolCallDetailsResponse
-	(*Goal)(nil),                                 // 64: clara.v1.Goal
-	(*GetGoalRequest)(nil),                       // 65: clara.v1.GetGoalRequest
-	(*GetGoalResponse)(nil),                      // 66: clara.v1.GetGoalResponse
-	(*SetGoalRequest)(nil),                       // 67: clara.v1.SetGoalRequest
-	(*SetGoalResponse)(nil),                      // 68: clara.v1.SetGoalResponse
-	(*ConfirmInterruptedTurnRequest)(nil),        // 69: clara.v1.ConfirmInterruptedTurnRequest
-	(*ConfirmInterruptedTurnResponse)(nil),       // 70: clara.v1.ConfirmInterruptedTurnResponse
-	(*RetryChannelDeliveryRequest)(nil),          // 71: clara.v1.RetryChannelDeliveryRequest
-	(*RetryChannelDeliveryResponse)(nil),         // 72: clara.v1.RetryChannelDeliveryResponse
-	(*SetConversationPresentationRequest)(nil),   // 73: clara.v1.SetConversationPresentationRequest
-	(*SetConversationPresentationResponse)(nil),  // 74: clara.v1.SetConversationPresentationResponse
-	(*ControlClaraRequest)(nil),                  // 75: clara.v1.ControlClaraRequest
-	(*ControlClaraResponse)(nil),                 // 76: clara.v1.ControlClaraResponse
-	nil,                                          // 77: clara.v1.AnswerQuestionRequest.AnswersEntry
+	(*TurnFiles)(nil),                            // 33: clara.v1.TurnFiles
+	(*ContextOperation)(nil),                     // 34: clara.v1.ContextOperation
+	(*ModelSelection)(nil),                       // 35: clara.v1.ModelSelection
+	(*ComposerSkill)(nil),                        // 36: clara.v1.ComposerSkill
+	(*SendMessageRequest)(nil),                   // 37: clara.v1.SendMessageRequest
+	(*SendMessageResponse)(nil),                  // 38: clara.v1.SendMessageResponse
+	(*RegenerateReplyRequest)(nil),               // 39: clara.v1.RegenerateReplyRequest
+	(*RegenerateReplyResponse)(nil),              // 40: clara.v1.RegenerateReplyResponse
+	(*QueuedMessage)(nil),                        // 41: clara.v1.QueuedMessage
+	(*MessageQueue)(nil),                         // 42: clara.v1.MessageQueue
+	(*GetMessageQueueRequest)(nil),               // 43: clara.v1.GetMessageQueueRequest
+	(*GetMessageQueueResponse)(nil),              // 44: clara.v1.GetMessageQueueResponse
+	(*UpdateMessageQueueRequest)(nil),            // 45: clara.v1.UpdateMessageQueueRequest
+	(*UpdateMessageQueueResponse)(nil),           // 46: clara.v1.UpdateMessageQueueResponse
+	(*StopTurnRequest)(nil),                      // 47: clara.v1.StopTurnRequest
+	(*StopTurnResponse)(nil),                     // 48: clara.v1.StopTurnResponse
+	(*WatchConversationRequest)(nil),             // 49: clara.v1.WatchConversationRequest
+	(*WatchConversationResponse)(nil),            // 50: clara.v1.WatchConversationResponse
+	(*SearchMessagesRequest)(nil),                // 51: clara.v1.SearchMessagesRequest
+	(*SearchMessagesResponse)(nil),               // 52: clara.v1.SearchMessagesResponse
+	(*AnswerQuestionRequest)(nil),                // 53: clara.v1.AnswerQuestionRequest
+	(*AnswerQuestionResponse)(nil),               // 54: clara.v1.AnswerQuestionResponse
+	(*BranchConversationRequest)(nil),            // 55: clara.v1.BranchConversationRequest
+	(*BranchConversationResponse)(nil),           // 56: clara.v1.BranchConversationResponse
+	(*CompressConversationRequest)(nil),          // 57: clara.v1.CompressConversationRequest
+	(*CompressConversationResponse)(nil),         // 58: clara.v1.CompressConversationResponse
+	(*SetPlanModeRequest)(nil),                   // 59: clara.v1.SetPlanModeRequest
+	(*SetPlanModeResponse)(nil),                  // 60: clara.v1.SetPlanModeResponse
+	(*ApprovePlanRequest)(nil),                   // 61: clara.v1.ApprovePlanRequest
+	(*ApprovePlanResponse)(nil),                  // 62: clara.v1.ApprovePlanResponse
+	(*SetMessageFeedbackRequest)(nil),            // 63: clara.v1.SetMessageFeedbackRequest
+	(*SetMessageFeedbackResponse)(nil),           // 64: clara.v1.SetMessageFeedbackResponse
+	(*GetToolCallDetailsRequest)(nil),            // 65: clara.v1.GetToolCallDetailsRequest
+	(*GetToolCallDetailsResponse)(nil),           // 66: clara.v1.GetToolCallDetailsResponse
+	(*Goal)(nil),                                 // 67: clara.v1.Goal
+	(*GetGoalRequest)(nil),                       // 68: clara.v1.GetGoalRequest
+	(*GetGoalResponse)(nil),                      // 69: clara.v1.GetGoalResponse
+	(*SetGoalRequest)(nil),                       // 70: clara.v1.SetGoalRequest
+	(*SetGoalResponse)(nil),                      // 71: clara.v1.SetGoalResponse
+	(*ConfirmInterruptedTurnRequest)(nil),        // 72: clara.v1.ConfirmInterruptedTurnRequest
+	(*ConfirmInterruptedTurnResponse)(nil),       // 73: clara.v1.ConfirmInterruptedTurnResponse
+	(*RetryChannelDeliveryRequest)(nil),          // 74: clara.v1.RetryChannelDeliveryRequest
+	(*RetryChannelDeliveryResponse)(nil),         // 75: clara.v1.RetryChannelDeliveryResponse
+	(*SetConversationPresentationRequest)(nil),   // 76: clara.v1.SetConversationPresentationRequest
+	(*SetConversationPresentationResponse)(nil),  // 77: clara.v1.SetConversationPresentationResponse
+	(*ControlClaraRequest)(nil),                  // 78: clara.v1.ControlClaraRequest
+	(*ControlClaraResponse)(nil),                 // 79: clara.v1.ControlClaraResponse
+	nil,                                          // 80: clara.v1.AnswerQuestionRequest.AnswersEntry
 }
 var file_clara_v1_conversations_proto_depIdxs = []int32{
 	3,  // 0: clara.v1.DelegationCallback.attachments:type_name -> clara.v1.FileAttachment
@@ -5206,33 +5471,36 @@ var file_clara_v1_conversations_proto_depIdxs = []int32{
 	6,  // 14: clara.v1.GetTimelineResponse.messages:type_name -> clara.v1.ChatMessage
 	8,  // 15: clara.v1.GetTimelineResponse.turns:type_name -> clara.v1.Turn
 	10, // 16: clara.v1.GetTimelineResponse.process:type_name -> clara.v1.Event
-	39, // 17: clara.v1.GetTimelineResponse.queue:type_name -> clara.v1.MessageQueue
-	33, // 18: clara.v1.GetTimelineResponse.context_operations:type_name -> clara.v1.ContextOperation
+	42, // 17: clara.v1.GetTimelineResponse.queue:type_name -> clara.v1.MessageQueue
+	34, // 18: clara.v1.GetTimelineResponse.context_operations:type_name -> clara.v1.ContextOperation
 	10, // 19: clara.v1.GetTimelineResponse.pending_questions:type_name -> clara.v1.Event
-	34, // 20: clara.v1.SendMessageRequest.model_selection:type_name -> clara.v1.ModelSelection
-	35, // 21: clara.v1.SendMessageRequest.skills:type_name -> clara.v1.ComposerSkill
-	3,  // 22: clara.v1.QueuedMessage.attachments:type_name -> clara.v1.FileAttachment
-	35, // 23: clara.v1.QueuedMessage.skills:type_name -> clara.v1.ComposerSkill
-	4,  // 24: clara.v1.QueuedMessage.source:type_name -> clara.v1.MessageSource
-	38, // 25: clara.v1.MessageQueue.messages:type_name -> clara.v1.QueuedMessage
-	39, // 26: clara.v1.GetMessageQueueResponse.queue:type_name -> clara.v1.MessageQueue
-	39, // 27: clara.v1.UpdateMessageQueueResponse.queue:type_name -> clara.v1.MessageQueue
-	38, // 28: clara.v1.UpdateMessageQueueResponse.withdrawn:type_name -> clara.v1.QueuedMessage
-	10, // 29: clara.v1.WatchConversationResponse.event:type_name -> clara.v1.Event
-	11, // 30: clara.v1.SearchMessagesResponse.hits:type_name -> clara.v1.SearchHit
-	77, // 31: clara.v1.AnswerQuestionRequest.answers:type_name -> clara.v1.AnswerQuestionRequest.AnswersEntry
-	2,  // 32: clara.v1.BranchConversationResponse.conversation:type_name -> clara.v1.Conversation
-	34, // 33: clara.v1.ApprovePlanRequest.model_selection:type_name -> clara.v1.ModelSelection
-	64, // 34: clara.v1.GetGoalResponse.goal:type_name -> clara.v1.Goal
-	64, // 35: clara.v1.SetGoalResponse.goal:type_name -> clara.v1.Goal
-	2,  // 36: clara.v1.SetConversationPresentationResponse.conversation:type_name -> clara.v1.Conversation
-	1,  // 37: clara.v1.ControlClaraRequest.action:type_name -> clara.v1.ClaraAction
-	2,  // 38: clara.v1.ControlClaraResponse.conversation:type_name -> clara.v1.Conversation
-	39, // [39:39] is the sub-list for method output_type
-	39, // [39:39] is the sub-list for method input_type
-	39, // [39:39] is the sub-list for extension type_name
-	39, // [39:39] is the sub-list for extension extendee
-	0,  // [0:39] is the sub-list for field type_name
+	33, // 20: clara.v1.GetTimelineResponse.turn_files:type_name -> clara.v1.TurnFiles
+	6,  // 21: clara.v1.TurnFiles.messages:type_name -> clara.v1.ChatMessage
+	35, // 22: clara.v1.SendMessageRequest.model_selection:type_name -> clara.v1.ModelSelection
+	36, // 23: clara.v1.SendMessageRequest.skills:type_name -> clara.v1.ComposerSkill
+	35, // 24: clara.v1.RegenerateReplyRequest.model_selection:type_name -> clara.v1.ModelSelection
+	3,  // 25: clara.v1.QueuedMessage.attachments:type_name -> clara.v1.FileAttachment
+	36, // 26: clara.v1.QueuedMessage.skills:type_name -> clara.v1.ComposerSkill
+	4,  // 27: clara.v1.QueuedMessage.source:type_name -> clara.v1.MessageSource
+	41, // 28: clara.v1.MessageQueue.messages:type_name -> clara.v1.QueuedMessage
+	42, // 29: clara.v1.GetMessageQueueResponse.queue:type_name -> clara.v1.MessageQueue
+	42, // 30: clara.v1.UpdateMessageQueueResponse.queue:type_name -> clara.v1.MessageQueue
+	41, // 31: clara.v1.UpdateMessageQueueResponse.withdrawn:type_name -> clara.v1.QueuedMessage
+	10, // 32: clara.v1.WatchConversationResponse.event:type_name -> clara.v1.Event
+	11, // 33: clara.v1.SearchMessagesResponse.hits:type_name -> clara.v1.SearchHit
+	80, // 34: clara.v1.AnswerQuestionRequest.answers:type_name -> clara.v1.AnswerQuestionRequest.AnswersEntry
+	2,  // 35: clara.v1.BranchConversationResponse.conversation:type_name -> clara.v1.Conversation
+	35, // 36: clara.v1.ApprovePlanRequest.model_selection:type_name -> clara.v1.ModelSelection
+	67, // 37: clara.v1.GetGoalResponse.goal:type_name -> clara.v1.Goal
+	67, // 38: clara.v1.SetGoalResponse.goal:type_name -> clara.v1.Goal
+	2,  // 39: clara.v1.SetConversationPresentationResponse.conversation:type_name -> clara.v1.Conversation
+	1,  // 40: clara.v1.ControlClaraRequest.action:type_name -> clara.v1.ClaraAction
+	2,  // 41: clara.v1.ControlClaraResponse.conversation:type_name -> clara.v1.Conversation
+	42, // [42:42] is the sub-list for method output_type
+	42, // [42:42] is the sub-list for method input_type
+	42, // [42:42] is the sub-list for extension type_name
+	42, // [42:42] is the sub-list for extension extendee
+	0,  // [0:42] is the sub-list for field type_name
 }
 
 func init() { file_clara_v1_conversations_proto_init() }
@@ -5241,15 +5509,19 @@ func file_clara_v1_conversations_proto_init() {
 		return
 	}
 	file_clara_v1_conversations_proto_msgTypes[25].OneofWrappers = []any{}
-	file_clara_v1_conversations_proto_msgTypes[34].OneofWrappers = []any{}
-	file_clara_v1_conversations_proto_msgTypes[71].OneofWrappers = []any{}
+	file_clara_v1_conversations_proto_msgTypes[35].OneofWrappers = []any{}
+	file_clara_v1_conversations_proto_msgTypes[37].OneofWrappers = []any{
+		(*RegenerateReplyRequest_TurnId)(nil),
+		(*RegenerateReplyRequest_MessageId)(nil),
+	}
+	file_clara_v1_conversations_proto_msgTypes[74].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_clara_v1_conversations_proto_rawDesc), len(file_clara_v1_conversations_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   76,
+			NumMessages:   79,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
