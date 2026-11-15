@@ -243,29 +243,38 @@ func (r *ResidentRuntime) channelsTool(account string) tool.Tool {
 	})
 }
 
-// Enqueuing a message is transactional and repeatable. Recover its receipt from
-// the durable transcript if the process died before checkpointing the result.
+// Recover committed tool receipts when the process stopped before checkpointing their results.
 func recoverDeliveries(ctx context.Context, reader query.DBTX, run string, state *checkpoint) error {
 	if err := recoverDispatches(ctx, reader, run, state); err != nil {
 		return err
 	}
+	q := query.New(reader)
 	for _, message := range state.Staged {
 		for _, part := range message.Content {
 			call, ok := model.AsMessagePart[model.ToolCallPart](part)
-			if ok && call.ToolName == "request_user_input" {
+			if !ok {
+				continue
+			}
+			if call.ToolName == "request_user_input" {
 				// Questions have no uncertain external side effect when stopped.
 				delete(state.Effects, call.ToolCallID)
-			}
-			if !ok || call.ToolName != "message_send" {
 				continue
 			}
 			if _, exists := state.Results[call.ToolCallID]; exists {
 				continue
 			}
-			receipt := SentMessage{ID: run + ":send:" + call.ToolCallID}
-			deliveryStatus, err := query.New(reader).AgentSentMessageStatus(ctx, query.AgentSentMessageStatusParams{ID: receipt.ID, TurnID: run})
-			if err == nil {
-				receipt.Status = deliveryStatus
+			var receipt any
+			var err error
+			switch call.ToolName {
+			case "message_send":
+				messageID := run + ":send:" + call.ToolCallID
+				status, lookupErr := q.AgentSentMessageStatus(ctx, query.AgentSentMessageStatusParams{ID: messageID, TurnID: run})
+				receipt, err = SentMessage{ID: messageID, Status: status}, lookupErr
+			case messageReactionTool:
+				callResult, lookupErr := q.ClaraMessageReactionCall(ctx, query.ClaraMessageReactionCallParams{RunID: run, CallID: call.ToolCallID})
+				receipt, err = messageReactionReceipt{MessageID: callResult.MessageID, Emoji: callResult.Emoji}, lookupErr
+			default:
+				continue
 			}
 			if errors.Is(err, sql.ErrNoRows) {
 				delete(state.Effects, call.ToolCallID)

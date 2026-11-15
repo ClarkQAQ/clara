@@ -19,6 +19,8 @@ func TestProjectInstructionsUpgrade(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := store.For(db.Conversations).ExecContext(ctx, `
+		DROP TABLE clara_message_reaction_calls;
+		DROP TABLE clara_message_reactions;
 		DROP TABLE message_feedback_snapshot_items;
 		DROP TABLE message_feedback;
 		ALTER TABLE messages DROP COLUMN feedback_revision;

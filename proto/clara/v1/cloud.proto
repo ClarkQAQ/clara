@@ -18,6 +18,7 @@ service CloudService {
   rpc GetClara(GetClaraRequest) returns (GetClaraResponse);
   rpc SendClaraMessage(SendClaraMessageRequest) returns (SendClaraMessageResponse);
   rpc GetClaraTimeline(GetClaraTimelineRequest) returns (GetClaraTimelineResponse);
+  rpc SetClaraMessageReaction(SetClaraMessageReactionRequest) returns (SetClaraMessageReactionResponse);
   rpc WatchClara(WatchClaraRequest) returns (stream WatchClaraResponse);
   rpc StopClaraRun(StopClaraRunRequest) returns (StopClaraRunResponse);
   rpc RewriteClaraContext(RewriteClaraContextRequest) returns (RewriteClaraContextResponse);

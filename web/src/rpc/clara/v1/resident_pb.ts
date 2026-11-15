@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file clara/v1/resident.proto.
  */
 export const file_clara_v1_resident: GenFile = /*@__PURE__*/
-  fileDesc("ChdjbGFyYS92MS9yZXNpZGVudC5wcm90bxIIY2xhcmEudjEiEQoPR2V0Q2xhcmFSZXF1ZXN0ImgKEEdldENsYXJhUmVzcG9uc2USLAoMcHJlc2VudGF0aW9uGAEgASgLMhYuY2xhcmEudjEuQ29udmVyc2F0aW9uEg0KBXN0YXRlGAIgASgJEhcKD2NvbnRleHRfdmVyc2lvbhgDIAEoAyIlChdGb2xkQ29udmVyc2F0aW9uUmVxdWVzdBIKCgJpZBgBIAEoCSIaChhGb2xkQ29udmVyc2F0aW9uUmVzcG9uc2UiOAoaUmV3cml0ZUNsYXJhQ29udGV4dFJlcXVlc3QSCgoCaWQYASABKAkSDgoGYWN0aW9uGAIgASgJIh0KG1Jld3JpdGVDbGFyYUNvbnRleHRSZXNwb25zZSKoAgoXU2VuZENsYXJhTWVzc2FnZVJlcXVlc3QSCgoCaWQYASABKAkSDAoEdGV4dBgCIAEoCRIQCghyZXBseV90bxgDIAEoCRISCgpyZXF1ZXN0X2lkGAQgASgJEhgKEGF0dGFjaG1lbnRfcGF0aHMYBSADKAkSMQoPbW9kZWxfc2VsZWN0aW9uGAYgASgLMhguY2xhcmEudjEuTW9kZWxTZWxlY3Rpb24SDAoEbW9kZRgHIAEoCRIUCgxxdWV1ZV9hY3Rpb24YCCABKAkSFQoNcXVldWVfdmVyc2lvbhgJIAEoAxISCgVkcmFmdBgKIAEoCUgAiAEBEicKBnNraWxscxgLIAMoCzIXLmNsYXJhLnYxLkNvbXBvc2VyU2tpbGxCCAoGX2RyYWZ0Ik8KGFNlbmRDbGFyYU1lc3NhZ2VSZXNwb25zZRIPCgd0dXJuX2lkGAEgASgJEhIKCm1lc3NhZ2VfaWQYAiABKAkSDgoGc3RhdHVzGAMgASgJIkQKF0dldENsYXJhVGltZWxpbmVSZXF1ZXN0EgoKAmlkGAEgASgJEg0KBWFmdGVyGAIgASgDEg4KBmJlZm9yZRgDIAEoAyKZAgoYR2V0Q2xhcmFUaW1lbGluZVJlc3BvbnNlEicKCG1lc3NhZ2VzGAEgAygLMhUuY2xhcmEudjEuQ2hhdE1lc3NhZ2USHQoFdHVybnMYAiADKAsyDi5jbGFyYS52MS5UdXJuEg4KBmN1cnNvchgDIAEoAxIgCgdwcm9jZXNzGAQgAygLMg8uY2xhcmEudjEuRXZlbnQSEQoJaGFzX29sZGVyGAUgASgIEhEKCXBsYW5fbW9kZRgGIAEoCBIlCgVxdWV1ZRgHIAEoCzIWLmNsYXJhLnYxLk1lc3NhZ2VRdWV1ZRI2ChJjb250ZXh0X29wZXJhdGlvbnMYCCADKAsyGi5jbGFyYS52MS5Db250ZXh0T3BlcmF0aW9uIi4KEVdhdGNoQ2xhcmFSZXF1ZXN0EgoKAmlkGAEgASgJEg0KBWFmdGVyGAIgASgDIjQKEldhdGNoQ2xhcmFSZXNwb25zZRIeCgVldmVudBgBIAEoCzIPLmNsYXJhLnYxLkV2ZW50IlAKE1N0b3BDbGFyYVJ1blJlcXVlc3QSCgoCaWQYASABKAkSDwoHdHVybl9pZBgCIAEoCRIcChRjb250ZXh0X29wZXJhdGlvbl9pZBgDIAEoCSIWChRTdG9wQ2xhcmFSdW5SZXNwb25zZUIrWiljbGFyYS1jbG91ZC9pbnRlcm5hbC9ycGMvY2xhcmEvdjE7Y2xhcmF2MWIGcHJvdG8z", [file_clara_v1_conversations]);
+  fileDesc("ChdjbGFyYS92MS9yZXNpZGVudC5wcm90bxIIY2xhcmEudjEiEQoPR2V0Q2xhcmFSZXF1ZXN0ImgKEEdldENsYXJhUmVzcG9uc2USLAoMcHJlc2VudGF0aW9uGAEgASgLMhYuY2xhcmEudjEuQ29udmVyc2F0aW9uEg0KBXN0YXRlGAIgASgJEhcKD2NvbnRleHRfdmVyc2lvbhgDIAEoAyIlChdGb2xkQ29udmVyc2F0aW9uUmVxdWVzdBIKCgJpZBgBIAEoCSIaChhGb2xkQ29udmVyc2F0aW9uUmVzcG9uc2UiOAoaUmV3cml0ZUNsYXJhQ29udGV4dFJlcXVlc3QSCgoCaWQYASABKAkSDgoGYWN0aW9uGAIgASgJIh0KG1Jld3JpdGVDbGFyYUNvbnRleHRSZXNwb25zZSKoAgoXU2VuZENsYXJhTWVzc2FnZVJlcXVlc3QSCgoCaWQYASABKAkSDAoEdGV4dBgCIAEoCRIQCghyZXBseV90bxgDIAEoCRISCgpyZXF1ZXN0X2lkGAQgASgJEhgKEGF0dGFjaG1lbnRfcGF0aHMYBSADKAkSMQoPbW9kZWxfc2VsZWN0aW9uGAYgASgLMhguY2xhcmEudjEuTW9kZWxTZWxlY3Rpb24SDAoEbW9kZRgHIAEoCRIUCgxxdWV1ZV9hY3Rpb24YCCABKAkSFQoNcXVldWVfdmVyc2lvbhgJIAEoAxISCgVkcmFmdBgKIAEoCUgAiAEBEicKBnNraWxscxgLIAMoCzIXLmNsYXJhLnYxLkNvbXBvc2VyU2tpbGxCCAoGX2RyYWZ0Ik8KGFNlbmRDbGFyYU1lc3NhZ2VSZXNwb25zZRIPCgd0dXJuX2lkGAEgASgJEhIKCm1lc3NhZ2VfaWQYAiABKAkSDgoGc3RhdHVzGAMgASgJInYKF0dldENsYXJhVGltZWxpbmVSZXF1ZXN0EgoKAmlkGAEgASgJEg0KBWFmdGVyGAIgASgDEg4KBmJlZm9yZRgDIAEoAxIcCg9yZWFjdGlvbnNfYWZ0ZXIYBCABKANIAIgBAUISChBfcmVhY3Rpb25zX2FmdGVyItECChhHZXRDbGFyYVRpbWVsaW5lUmVzcG9uc2USJwoIbWVzc2FnZXMYASADKAsyFS5jbGFyYS52MS5DaGF0TWVzc2FnZRIdCgV0dXJucxgCIAMoCzIOLmNsYXJhLnYxLlR1cm4SDgoGY3Vyc29yGAMgASgDEiAKB3Byb2Nlc3MYBCADKAsyDy5jbGFyYS52MS5FdmVudBIRCgloYXNfb2xkZXIYBSABKAgSEQoJcGxhbl9tb2RlGAYgASgIEiUKBXF1ZXVlGAcgASgLMhYuY2xhcmEudjEuTWVzc2FnZVF1ZXVlEjYKEmNvbnRleHRfb3BlcmF0aW9ucxgIIAMoCzIaLmNsYXJhLnYxLkNvbnRleHRPcGVyYXRpb24SNgoJcmVhY3Rpb25zGAkgAygLMiMuY2xhcmEudjEuQ2xhcmFNZXNzYWdlUmVhY3Rpb25TdGF0ZSJpChlDbGFyYU1lc3NhZ2VSZWFjdGlvblN0YXRlEhIKCm1lc3NhZ2VfaWQYASABKAkSEgoKdXNlcl9lbW9qaRgCIAEoCRITCgtjbGFyYV9lbW9qaRgDIAEoCRIPCgd2ZXJzaW9uGAQgASgDIk8KHlNldENsYXJhTWVzc2FnZVJlYWN0aW9uUmVxdWVzdBIKCgJpZBgBIAEoCRISCgptZXNzYWdlX2lkGAIgASgJEg0KBWVtb2ppGAMgASgJIlUKH1NldENsYXJhTWVzc2FnZVJlYWN0aW9uUmVzcG9uc2USMgoFc3RhdGUYASABKAsyIy5jbGFyYS52MS5DbGFyYU1lc3NhZ2VSZWFjdGlvblN0YXRlIi4KEVdhdGNoQ2xhcmFSZXF1ZXN0EgoKAmlkGAEgASgJEg0KBWFmdGVyGAIgASgDIjQKEldhdGNoQ2xhcmFSZXNwb25zZRIeCgVldmVudBgBIAEoCzIPLmNsYXJhLnYxLkV2ZW50IlAKE1N0b3BDbGFyYVJ1blJlcXVlc3QSCgoCaWQYASABKAkSDwoHdHVybl9pZBgCIAEoCRIcChRjb250ZXh0X29wZXJhdGlvbl9pZBgDIAEoCSIWChRTdG9wQ2xhcmFSdW5SZXNwb25zZUIrWiljbGFyYS1jbG91ZC9pbnRlcm5hbC9ycGMvY2xhcmEvdjE7Y2xhcmF2MWIGcHJvdG8z", [file_clara_v1_conversations]);
 
 /**
  * @generated from message clara.v1.GetClaraRequest
@@ -231,6 +231,11 @@ export type GetClaraTimelineRequest = Message<"clara.v1.GetClaraTimelineRequest"
    * @generated from field: int64 before = 3;
    */
   before: bigint;
+
+  /**
+   * @generated from field: optional int64 reactions_after = 4;
+   */
+  reactionsAfter?: bigint | undefined;
 };
 
 /**
@@ -283,6 +288,11 @@ export type GetClaraTimelineResponse = Message<"clara.v1.GetClaraTimelineRespons
    * @generated from field: repeated clara.v1.ContextOperation context_operations = 8;
    */
   contextOperations: ContextOperation[];
+
+  /**
+   * @generated from field: repeated clara.v1.ClaraMessageReactionState reactions = 9;
+   */
+  reactions: ClaraMessageReactionState[];
 };
 
 /**
@@ -291,6 +301,82 @@ export type GetClaraTimelineResponse = Message<"clara.v1.GetClaraTimelineRespons
  */
 export const GetClaraTimelineResponseSchema: GenMessage<GetClaraTimelineResponse> = /*@__PURE__*/
   messageDesc(file_clara_v1_resident, 9);
+
+/**
+ * @generated from message clara.v1.ClaraMessageReactionState
+ */
+export type ClaraMessageReactionState = Message<"clara.v1.ClaraMessageReactionState"> & {
+  /**
+   * @generated from field: string message_id = 1;
+   */
+  messageId: string;
+
+  /**
+   * @generated from field: string user_emoji = 2;
+   */
+  userEmoji: string;
+
+  /**
+   * @generated from field: string clara_emoji = 3;
+   */
+  claraEmoji: string;
+
+  /**
+   * @generated from field: int64 version = 4;
+   */
+  version: bigint;
+};
+
+/**
+ * Describes the message clara.v1.ClaraMessageReactionState.
+ * Use `create(ClaraMessageReactionStateSchema)` to create a new message.
+ */
+export const ClaraMessageReactionStateSchema: GenMessage<ClaraMessageReactionState> = /*@__PURE__*/
+  messageDesc(file_clara_v1_resident, 10);
+
+/**
+ * @generated from message clara.v1.SetClaraMessageReactionRequest
+ */
+export type SetClaraMessageReactionRequest = Message<"clara.v1.SetClaraMessageReactionRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string message_id = 2;
+   */
+  messageId: string;
+
+  /**
+   * @generated from field: string emoji = 3;
+   */
+  emoji: string;
+};
+
+/**
+ * Describes the message clara.v1.SetClaraMessageReactionRequest.
+ * Use `create(SetClaraMessageReactionRequestSchema)` to create a new message.
+ */
+export const SetClaraMessageReactionRequestSchema: GenMessage<SetClaraMessageReactionRequest> = /*@__PURE__*/
+  messageDesc(file_clara_v1_resident, 11);
+
+/**
+ * @generated from message clara.v1.SetClaraMessageReactionResponse
+ */
+export type SetClaraMessageReactionResponse = Message<"clara.v1.SetClaraMessageReactionResponse"> & {
+  /**
+   * @generated from field: clara.v1.ClaraMessageReactionState state = 1;
+   */
+  state?: ClaraMessageReactionState | undefined;
+};
+
+/**
+ * Describes the message clara.v1.SetClaraMessageReactionResponse.
+ * Use `create(SetClaraMessageReactionResponseSchema)` to create a new message.
+ */
+export const SetClaraMessageReactionResponseSchema: GenMessage<SetClaraMessageReactionResponse> = /*@__PURE__*/
+  messageDesc(file_clara_v1_resident, 12);
 
 /**
  * @generated from message clara.v1.WatchClaraRequest
@@ -312,7 +398,7 @@ export type WatchClaraRequest = Message<"clara.v1.WatchClaraRequest"> & {
  * Use `create(WatchClaraRequestSchema)` to create a new message.
  */
 export const WatchClaraRequestSchema: GenMessage<WatchClaraRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_resident, 10);
+  messageDesc(file_clara_v1_resident, 13);
 
 /**
  * @generated from message clara.v1.WatchClaraResponse
@@ -329,7 +415,7 @@ export type WatchClaraResponse = Message<"clara.v1.WatchClaraResponse"> & {
  * Use `create(WatchClaraResponseSchema)` to create a new message.
  */
 export const WatchClaraResponseSchema: GenMessage<WatchClaraResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_resident, 11);
+  messageDesc(file_clara_v1_resident, 14);
 
 /**
  * @generated from message clara.v1.StopClaraRunRequest
@@ -356,7 +442,7 @@ export type StopClaraRunRequest = Message<"clara.v1.StopClaraRunRequest"> & {
  * Use `create(StopClaraRunRequestSchema)` to create a new message.
  */
 export const StopClaraRunRequestSchema: GenMessage<StopClaraRunRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_resident, 12);
+  messageDesc(file_clara_v1_resident, 15);
 
 /**
  * @generated from message clara.v1.StopClaraRunResponse
@@ -369,5 +455,5 @@ export type StopClaraRunResponse = Message<"clara.v1.StopClaraRunResponse"> & {
  * Use `create(StopClaraRunResponseSchema)` to create a new message.
  */
 export const StopClaraRunResponseSchema: GenMessage<StopClaraRunResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_resident, 13);
+  messageDesc(file_clara_v1_resident, 16);
 

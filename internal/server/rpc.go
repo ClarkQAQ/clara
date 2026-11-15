@@ -273,12 +273,21 @@ func (s *Server) GetTimeline(ctx context.Context, req *connect.Request[v1.GetTim
 	if err != nil {
 		return nil, err
 	}
+	msg, err := s.getTimeline(ctx, account.ID, req.Msg, nil)
+	return response(msg, s.rpcError(ctx, err))
+}
+
+func (s *Server) getTimeline(ctx context.Context, account string, req *v1.GetTimelineRequest, reactions *timelineReactions) (*v1.GetTimelineResponse, error) {
 	msg := &v1.GetTimelineResponse{}
-	err = s.Auth.DB.For(db.Conversations).Transaction(ctx, func(tx *sql.Tx) error {
+	id := req.Id
+	err := s.Auth.DB.For(db.Conversations).Transaction(ctx, func(tx *sql.Tx) error {
 		q := query.New(tx)
-		conversation, err := q.Conversation(ctx, query.ConversationParams{AccountID: account.ID, ID: req.Msg.Id})
+		conversation, err := q.Conversation(ctx, query.ConversationParams{AccountID: account, ID: id})
 		if err != nil {
 			return err
+		}
+		if reactions != nil && conversation.Kind != "clara" {
+			return sql.ErrNoRows
 		}
 		msg.Title = conversation.Title
 		if conversation.Locked == 0 {
@@ -289,20 +298,24 @@ func (s *Server) GetTimeline(ctx context.Context, req *connect.Request[v1.GetTim
 			msg.TitlePending = pending != 0
 		}
 		msg.PlanMode = conversation.Kind == "ordinary" && conversation.PlanMode != 0
-		queue, err := agent.ReadQueue(ctx, tx, req.Msg.Id)
+		queue, err := agent.ReadQueue(ctx, tx, id)
 		if err != nil {
 			return err
 		}
 		msg.Queue = asQueue(queue)
-		id := req.Msg.Id
-		rows, err := q.Timeline(ctx, query.TimelineParams{ConversationID: id, After: req.Msg.After, Before: req.Msg.Before})
+		rows, err := q.Timeline(ctx, query.TimelineParams{ConversationID: id, After: req.After, Before: req.Before})
 		if err != nil {
 			return err
+		}
+		if reactions != nil {
+			if err := reactions.load(ctx, q, id, rows); err != nil {
+				return err
+			}
 		}
 		for _, value := range rows {
 			message := asMessage(value)
 			if message.Callback != nil {
-				deleted, err := q.TimelineCallbackTargetDeleted(ctx, query.TimelineCallbackTargetDeletedParams{ID: message.Callback.ConversationId, AccountID: account.ID})
+				deleted, err := q.TimelineCallbackTargetDeleted(ctx, query.TimelineCallbackTargetDeletedParams{ID: message.Callback.ConversationId, AccountID: account})
 				if err != nil {
 					return err
 				}
@@ -339,7 +352,7 @@ func (s *Server) GetTimeline(ctx context.Context, req *connect.Request[v1.GetTim
 			return err
 		}
 		var includeActive int64
-		if req.Msg.Before == 0 {
+		if req.Before == 0 {
 			includeActive = 1
 			if conversation.Kind == "ordinary" {
 				msg.RetryTurnId, msg.RetryMessageId, err = agent.RetryTarget(ctx, tx, conversation)
@@ -360,7 +373,7 @@ func (s *Server) GetTimeline(ctx context.Context, req *connect.Request[v1.GetTim
 			operations.FirstMessage = rows[0].Sequence
 			operations.LastMessage = rows[len(rows)-1].Sequence
 		}
-		if !msg.HasOlder && req.Msg.After == 0 {
+		if !msg.HasOlder && req.After == 0 {
 			operations.IncludeBeginning = 1
 		}
 		contextOperations, err := q.TimelineContextOperations(ctx, operations)
@@ -407,7 +420,7 @@ func (s *Server) GetTimeline(ctx context.Context, req *connect.Request[v1.GetTim
 		}
 		return nil
 	})
-	return response(msg, s.rpcError(ctx, err))
+	return msg, err
 }
 
 func (s *Server) WatchConversation(ctx context.Context, req *connect.Request[v1.WatchConversationRequest], stream *connect.ServerStream[v1.WatchConversationResponse]) error {

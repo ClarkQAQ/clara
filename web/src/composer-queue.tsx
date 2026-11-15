@@ -4,10 +4,11 @@ import type { MessageQueue, QueuedMessage } from './rpc/clara/v1/conversations_p
 import { usePreferences } from './preferences'
 import { TooltipButton } from './tooltip'
 
-export function ComposerQueue({queue, busy, forceQueue, action, report}: {
+export function ComposerQueue({queue, busy, forceQueue, action, report, receipt}: {
   queue: MessageQueue; busy: boolean; forceQueue: boolean
   action: (action: 'resume' | 'steer' | 'remove' | 'withdraw', item?: QueuedMessage) => void
   report: (reason: unknown) => void
+  receipt?: (id: string) => string | undefined
 }) {
   const [expanded, setExpanded] = useState<string[]>([])
   const [menu, setMenu] = useState('')
@@ -37,6 +38,7 @@ export function ComposerQueue({queue, busy, forceQueue, action, report}: {
         <span>{item.draft || item.text || item.attachments.map(file => file.name).join('、')}</span>
         {(item.attachments.length > 0 || item.skills.length > 0) && <small>{[...item.attachments.map(file => file.name), ...item.skills.map(skill => skill.name)].join(' · ')}</small>}
       </button>
+      <QueueReceipt text={receipt?.(item.id)} />
       <button type="button" className="queue-steer" disabled={busy || forceQueue} onClick={() => action('steer',item)}><CornerDownRight />引导</button>
       <TooltipButton className="icon" label="删除排队消息" disabled={busy} onClick={() => action('remove',item)}><Trash2 /></TooltipButton>
       <div className="queue-menu-anchor" data-queue-menu={item.id}>
@@ -48,6 +50,10 @@ export function ComposerQueue({queue, busy, forceQueue, action, report}: {
       </div>
     </div>)}</div>
   </div>
+}
+
+function QueueReceipt({ text }: {text?: string}) {
+  return text ? <span className="message-receipt" role="status">{text}</span> : null
 }
 
 export function ComposerSettings({report}: {report: (reason: unknown) => void}) {

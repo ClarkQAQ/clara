@@ -120,7 +120,7 @@ func (r *ResidentRuntime) stream(ctx context.Context, j job, state *checkpoint, 
 	tools, cwd, err := r.service.assemble(ctx, j, toolSetup{
 		remote: true,
 		messages: func(cwd func() string) []tool.Tool {
-			return []tool.Tool{r.service.manageTool(j), r.service.listModelsTool(), r.sendTool(j, cwd), r.channelsTool(j.account)}
+			return []tool.Tool{r.service.manageTool(j), r.service.listModelsTool(), r.sendTool(j, cwd), r.reactionTool(j), r.channelsTool(j.account)}
 		},
 	})
 	if err != nil {

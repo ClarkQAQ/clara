@@ -42,7 +42,10 @@ import { ProjectIcon, SidebarConversations } from './sidebar-conversations'
 import { conversationIndicator, ReplyNotices, useConversationActivity, type ConversationIndicator } from './conversation-activity'
 import { ClaraAvatar, HomeGreeting, claraAvatarPresets } from './clara-avatar'
 import { ClaraFace } from './clara-face'
+import { ClaraReactionBadges, ClaraReactionButton, rememberClaraReaction } from './clara-reactions'
+import type { ClaraMessageReactionState } from './rpc/clara/v1/resident_pb'
 import { conversationFaceState, faceStatusLabels, useFaceCompletion, useFaceFeedback } from './conversation-face'
+import { useClaraReceipts } from './clara-receipts'
 import { ComposerActions, type ComposerActionsHandle } from './composer-actions'
 import { useComposerLayout } from './composer-layout'
 import { ChatSearch } from './chat-search'
@@ -727,8 +730,9 @@ type ComposerSubmission = {
   withdrawnMessageId?: string
 }
 
-function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabel = '停止回复', forceQueue = false, onFile, catalog, choice, changeModel, refreshCatalog, report, planPrompt, focusRequest, conversationId, queue, setQueue, project, suspended = false, questionOpen = false, showAlongsidePlan = false, compact = false, onInputActivity, onActionsOpenChange, visible = true, timelineRevision }: {
+function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabel = '停止回复', forceQueue = false, onFile, catalog, choice, changeModel, refreshCatalog, report, planPrompt, focusRequest, conversationId, queue, setQueue, queueReceipt, project, suspended = false, questionOpen = false, showAlongsidePlan = false, compact = false, onInputActivity, onActionsOpenChange, visible = true, timelineRevision }: {
   conversationId?: string; queue?: MessageQueue; setQueue?: (queue: MessageQueue) => void
+  queueReceipt?: (id: string) => string | undefined
   onSend: (text: string, paths: string[], requestId: string, options: ComposerSubmission) => Promise<void>; busy?: boolean; placeholder: string; reply?: ChatMessage;
   clearReply?: () => void; stop?: () => Promise<unknown>; stopLabel?: string; forceQueue?: boolean; onFile?: (file: File) => Promise<string>
   catalog?:ListModelsResponse; choice:ModelChoice; changeModel:(choice:ModelChoice)=>Promise<void>; refreshCatalog:()=>void; report:ErrorHandler
@@ -895,7 +899,7 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
   return <>{!questionOpen && planPrompt && <div className="plan-composer">
     {planPrompt}{hideComposer && <ModelPicker catalog={catalog} choice={choice} change={changeModel} refresh={refreshCatalog} />}
   </div>}
-  {queue && !hideComposer && <ComposerQueue queue={queue} busy={acting || sending} forceQueue={forceQueue} action={(action,item) => void queueAction(action,item)} report={report} />}
+  {queue && !hideComposer && <ComposerQueue queue={queue} busy={acting || sending} forceQueue={forceQueue} receipt={queueReceipt} action={(action,item) => void queueAction(action,item)} report={report} />}
   <form ref={composer} className="composer" data-compact={compact} data-actions-open={addMenu} hidden={hideComposer} onSubmit={event => {event.preventDefault(); void send()}}>
     {(reply || restoredReply || restoredQuestion) && <div className="quote-preview"><Reply /><span>{reply ? (reply.proposal?.markdown ?? reply.text).slice(0, 120) : restoredQuestion?.quote ?? '引用原消息'}</span><IconButton label="取消引用" disabled={sending || acting} onClick={() => {clearReply?.();setRestoredReply(undefined);setRestoredQuestion(undefined);requestId.current=''}}><X /></IconButton></div>}
     {(attachments.length>0 || skills.length>0) && <div className="composer-attachments">{attachments.map(file => <div className="attachment-chip" key={file.path}><File /><span>{file.name}</span><IconButton label={'移除 ' + file.name} disabled={sending || acting} onClick={() => {
@@ -965,6 +969,7 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
 }
 
 type FeedbackState = Pick<ChatMessage, 'feedback' | 'feedbackRevision'>
+type ClaraReactionState = Pick<ClaraMessageReactionState, 'messageId' | 'userEmoji' | 'claraEmoji' | 'version'>
 
 type Timeline = Pick<GetTimelineResponse, 'messages' | 'turns' | 'hasOlder' | 'queue' | 'contextOperations' | 'turnFiles' | 'timelineRevision' | 'retryTurnId' | 'retryMessageId'> & {
   events: Event[]; pendingQuestions: Event[]; planMode?: boolean; playbackEpoch: number; liveTurns: Set<string>; liveMessages: Set<string>
@@ -1013,6 +1018,7 @@ function useTimeline(id: string, smooth: boolean, resident: boolean, refresh: ()
   const [online, setOnline] = useState(true)
   const [missing, setMissing] = useState(false)
   const [paging, setPaging] = useState(false)
+  const [reactions, setReactions] = useState<ReadonlyMap<string, ClaraReactionState>>(new Map())
   const didPage = useRef(false)
   const oldestPagedSequence = useRef<bigint>(undefined)
   const loading = useRef<AbortController>(undefined)
@@ -1023,6 +1029,20 @@ function useTimeline(id: string, smooth: boolean, resident: boolean, refresh: ()
   updateTitle.current = onTitle
   const faceEvents = useRef(onFace)
   faceEvents.current = onFace
+
+  function mergeReactions(updates: ClaraReactionState[]) {
+    if (!updates.length) return
+    setReactions(previous => {
+      let merged: Map<string, ClaraReactionState> | undefined
+      for (const update of updates) {
+        const current = (merged ?? previous).get(update.messageId)
+        if (current && current.version >= update.version) continue
+        merged ??= new Map(previous)
+        merged.set(update.messageId, update)
+      }
+      return merged ?? previous
+    })
+  }
 
   function setFeedback(id: string, update: FeedbackState) {
     setTimeline(previous => {
@@ -1051,8 +1071,11 @@ function useTimeline(id: string, smooth: boolean, resident: boolean, refresh: ()
       if (!signal.aborted) setTimeline(previous => ({...previous, events: [...previous.events, ...batch]}))
     }
     async function snapshot(live: boolean, newSubscription = false, cursorExpired = false) {
-      const value = await (resident ? api.getClaraTimeline : api.getTimeline)({id}, {signal})
+      const value = await (resident
+        ? api.getClaraTimeline({id, reactionsAfter: subscribed ? snapshotCursor : undefined}, {signal})
+        : api.getTimeline({id}, {signal}))
       if (signal.aborted) return
+      if ('reactions' in value) mergeReactions(value.reactions)
       if ('titlePending' in value) updateTitle.current(id, value)
       const revision = 'timelineRevision' in value ? value.timelineRevision : 0n
       const invalidated = timelineRevision.current !== revision
@@ -1146,6 +1169,11 @@ function useTimeline(id: string, smooth: boolean, resident: boolean, refresh: ()
             }
             if (event.sequence <= cursor) continue
             cursor = event.sequence
+            if (resident && event.kind === 'message.reaction') {
+              const update: Omit<ClaraReactionState, 'version'> = JSON.parse(event.text)
+              mergeReactions([{...update, version: event.sequence}])
+              continue
+            }
             // Timeline snapshots cover the newest page, so feedback for older messages still needs to be replayed.
             if (event.kind === 'feedback') {
               const {id, feedback, disliked}: {id: string; feedback?: MessageFeedback; disliked?: boolean} = JSON.parse(event.text)
@@ -1216,6 +1244,7 @@ function useTimeline(id: string, smooth: boolean, resident: boolean, refresh: ()
     try {
       const value = await (resident ? api.getClaraTimeline : api.getTimeline)({id, before}, {signal: controller.signal})
       if (controller.signal.aborted || ('timelineRevision' in value && value.timelineRevision !== timelineRevision.current)) return
+      if ('reactions' in value) mergeReactions(value.reactions)
       beforeUpdate()
       didPage.current = true
       const oldest = value.messages[0]?.sequence
@@ -1241,7 +1270,7 @@ function useTimeline(id: string, smooth: boolean, resident: boolean, refresh: ()
     }
   }
   const setQueue = (queue: MessageQueue) => setTimeline(previous => ({...previous,queue: !previous.queue || queue.version >= previous.queue.version ? queue : previous.queue}))
-  return {...timeline, online, missing, paging, loadOlder, setFeedback, setQueue}
+  return {...timeline, online, missing, paging, loadOlder, setFeedback, setQueue, reactions, mergeReactions}
 }
 
 type ContextAction = 'compress' | 'fold'
@@ -1265,13 +1294,14 @@ function Chat({ conversation, branchSource, refresh, onTitle, goHome, openConver
   const [inputActive, setInputActive] = useState(false)
   const face = useFaceFeedback(visible)
   const {messages: timelineMessages, turns, events, pendingQuestions, contextOperations, online, missing, hasOlder, paging, loadOlder, queue, setQueue, planMode: timelineMode,
-    setFeedback, liveTurns, liveMessages, playbackEpoch, connectionEpoch, retryTurnId, retryMessageId, timelineRevision, turnFiles,
+    setFeedback, liveTurns, liveMessages, playbackEpoch, connectionEpoch, retryTurnId, retryMessageId, timelineRevision, turnFiles, reactions, mergeReactions,
     branchAfterMessageSequence = conversation.branchAfterMessageSequence} =
     useTimeline(conversation.id, !conversation.clara, conversation.clara, refresh, onTitle, face.receive)
   useFaceCompletion(turns, connectionEpoch, visible && online, face.complete)
   const messages = useMemo(() => conversation.clara
     ? timelineMessages.filter(message => message.role !== 'callback' && !message.callback)
     : timelineMessages, [conversation.clara, timelineMessages])
+  const { receipts, startSend } = useClaraReceipts(conversation.clara && visible && online, connectionEpoch, messages, turns, queue)
   const turnGroups = useMemo(() => {
     if (conversation.clara) return undefined
     const knownGroups = new Map<string, string>()
@@ -1289,6 +1319,11 @@ function Chat({ conversation, branchSource, refresh, onTitle, goHome, openConver
   const panelRef = useRef<HTMLElement>(null)
   const [contactPlatform, setContactPlatform] = useState<string>()
   const [reply, setReply] = useState<ChatMessage>()
+  const [reactionMenu, setReactionMenu] = useState<string>()
+  const [pendingReactions, setPendingReactions] = useState<ReadonlySet<string>>(new Set())
+  useEffect(() => {
+    if (!visible || !online) setReactionMenu(undefined)
+  }, [visible, online])
   const [menu, setMenu] = useState(false)
   const [devices, setDevices] = useState<Device[]>([])
   const [channels, setChannels] = useState<Channel[]>([])
@@ -1336,6 +1371,7 @@ function Chat({ conversation, branchSource, refresh, onTitle, goHome, openConver
     return () => {active = false}
   }, [conversation.id, conversation.clara, conversation.temporary, turns])
   const running = turns.find(isActiveTurn)
+  const claraTyping = conversation.clara && online && !conversation.paused && running?.state === 'running'
   const retrying = retryRevision === timelineRevision
   const synchronousQuestion = pendingQuestions.find(event => event.kind === 'question' && event.turnId === running?.id)
   const asynchronousQuestions = useMemo(() => pendingQuestions.filter(event => event.kind === 'question.async'), [pendingQuestions])
@@ -1350,7 +1386,7 @@ function Chat({ conversation, branchSource, refresh, onTitle, goHome, openConver
     && latest?.proposal && proposalTurn && proposalTurn.mode === TurnMode.PLAN && proposalTurn.state === 'completed'
     && dismissedPlan !== latest.id && !sessionStorage.getItem('clara.plan.dismissed.' + latest.id) ? latest : undefined
 
-  const {scroll,pageAnchor,followReveal,jumpToLatest,jumpToMessage,onScroll,awayFromLatest}=useChatScroll(conversation.clara,forceQueue,[messages,events,turns,contextOperations,optimisticContextOperation,proposal?.id])
+  const {scroll,pageAnchor,followReveal,jumpToLatest,jumpToMessage,onScroll,awayFromLatest}=useChatScroll(conversation.clara,forceQueue,[messages,events,turns,contextOperations,optimisticContextOperation,proposal?.id,receipts,claraTyping])
   const observedRevision = useRef(timelineRevision)
   useLayoutEffect(() => {
     if (observedRevision.current === timelineRevision) return
@@ -1408,10 +1444,12 @@ function Chat({ conversation, branchSource, refresh, onTitle, goHome, openConver
   }
 
   async function send(text: string, paths: string[], requestId: string, options: ComposerSubmission) {
+    const acknowledge = conversation.clara ? startSend() : undefined
     try {
       // Wait for the rewrite to own the conversation before submitting the queued message.
       if (contextRequestRef.current) await contextRequestRef.current.started
-      await (conversation.clara ? api.sendClaraMessage : api.sendMessage)({id:conversation.id, text, replyTo:reply?.id ?? '', requestId, attachmentPaths:paths, ...options, modelSelection:choice})
+      const result = await (conversation.clara ? api.sendClaraMessage : api.sendMessage)({id:conversation.id, text, replyTo:reply?.id ?? '', requestId, attachmentPaths:paths, ...options, modelSelection:choice})
+      if (result.status !== 'removed') acknowledge?.(result.messageId)
       setReply(undefined)
       jumpToLatest()
       void refresh().catch(report)
@@ -1529,6 +1567,26 @@ function Chat({ conversation, branchSource, refresh, onTitle, goHome, openConver
 
   async function attach(file: File) {
     return uploadAttachment(file, conversation.groupId).catch(reason => {report(reason);throw reason})
+  }
+
+  async function selectReaction(messageId: string, emoji: string) {
+    if (!online || conversation.locked || pendingReactions.has(messageId)) return
+    setPendingReactions(previous => new Set(previous).add(messageId))
+    try {
+      const result = await api.setClaraMessageReaction({id: conversation.id, messageId, emoji})
+      if (result.state) {
+        mergeReactions([result.state])
+        if (result.state.userEmoji) rememberClaraReaction(conversation.id, result.state.userEmoji)
+      }
+    } catch (reason) {
+      report(reason)
+    } finally {
+      setPendingReactions(previous => {
+        const pending = new Set(previous)
+        pending.delete(messageId)
+        return pending
+      })
+    }
   }
 
   const processes = new Map<string, Event[]>()
@@ -1689,7 +1747,18 @@ function Chat({ conversation, branchSource, refresh, onTitle, goHome, openConver
       : undefined
     const rows = timelineMarkersBefore(message.sequence)
     if (!fileOnly || hostsFiles) rows.push(timelineDate(message.id, message.createdAt))
+    const reaction = conversation.clara && message.channelId === 'web' && (message.role === 'user' || message.role === 'assistant') ? {
+      userEmoji: reactions.get(message.id)?.userEmoji, claraEmoji: reactions.get(message.id)?.claraEmoji,
+      recentKey: conversation.id,
+      onSelect: (emoji: string) => void selectReaction(message.id, emoji),
+      disabled: !online || conversation.locked || pendingReactions.has(message.id),
+      open: reactionMenu === message.id,
+      onOpenChange: (open: boolean) => setReactionMenu(current => open ? message.id : current === message.id ? undefined : current),
+    } : undefined
+    const receipt = receipts.get(message.id)
     const renderMessage = (draft?: string, reveals?: ReplyReveal[]) => <Message key={message.id} ownerId={conversation.id} message={message} draft={draft}
+      receipt={receipt?.queued ? undefined : receipt?.text}
+      reaction={reaction}
       timelineTurn={groupId} turnTarget={turnTarget === message.id} turnFiles={files} showFiles={hostsFiles && message.role === 'assistant'}
       reveals={reveals} live={liveMessages.has(message.id)} quote={byMessage.get(message.replyTo)} onReply={conversation.locked ? undefined : () => {
       setReply(message)
@@ -1756,6 +1825,9 @@ function Chat({ conversation, branchSource, refresh, onTitle, goHome, openConver
             {conversation.clara && messages.length === 0 && <div className="clara-welcome"><p>我可以和你聊天，也可以创建、跟进和管理普通 Agent 的工作。</p><button className="chip" onClick={()=>setCustomize(true)}>定制 Clara <ChevronRight /></button></div>}
             {timelineRows}
             {[...turns].reverse().filter(turn => (conversation.clara || !finalMessages.has(turn.id)) && (conversation.clara || !lastMessages.has(turn.id) || (isActiveTurn(turn) && messages.at(-1)?.turnId !== turn.id))).map(turn => process(turn))}
+            {claraTyping && <div className="clara-typing" role="status" aria-label={`${conversation.title} 正在处理`}>
+              <span aria-hidden="true" /><span aria-hidden="true" /><span aria-hidden="true" />
+            </div>}
           </div></div>
         </div>
         {turnNavigation && <AgentTurnNavigation entries={turnNavigation} scroll={scroll} onJump={jumpToTurn} />}
@@ -1778,6 +1850,7 @@ function Chat({ conversation, branchSource, refresh, onTitle, goHome, openConver
           selected={visible} disabled={!online} report={report} onSubmit={() => jumpToLatest()} />}
         {!conversation.archived && <Composer suspended={conversation.locked} questionOpen={questionOpen} showAlongsidePlan={asynchronousQuestions.length > 0} compact={conversation.clara || conversation.temporary} onSend={send} conversationId={conversation.id} queue={queue} setQueue={setQueue} catalog={catalog} choice={choice} changeModel={changeModel} refreshCatalog={refreshCatalog} report={report} busy={savingModel || retrying} placeholder="发送消息" reply={reply} clearReply={() => setReply(undefined)} focusRequest={focusRequest} project={project} timelineRevision={timelineRevision}
           onInputActivity={setInputActive} visible={visible}
+          queueReceipt={id => {const receipt = receipts.get(id); return receipt?.queued ? receipt.text : undefined}}
           planPrompt={proposal && <PlanPrompt busy={approving||savingModel} approve={() => void approvePlan(proposal)} revise={() => dismissProposal(proposal, true)} dismiss={() => dismissProposal(proposal)} />}
           onFile={attach} forceQueue={forceQueue} stop={forceQueue || running ? stopChat : undefined}
           stopLabel={manualContextAction ? manualContextAction === 'fold' ? '停止折叠' : '停止压缩' : undefined} />}
@@ -1837,10 +1910,11 @@ function Chat({ conversation, branchSource, refresh, onTitle, goHome, openConver
   </div>
 }
 
-function Message({ ownerId, message, draft, reveals, live, quote, onReply, report, speechEnabled, ordinary, timelineTurn, turnTarget, turnFiles, showFiles }: {
+function Message({ ownerId, message, draft, reveals, live, quote, onReply, report, speechEnabled, ordinary, timelineTurn, turnTarget, turnFiles, showFiles, reaction, receipt }: {
   ownerId: string; message: ChatMessage; draft?: string; reveals?: ReplyReveal[]; live?: boolean; quote?: ChatMessage; onReply?: () => void; report: ErrorHandler; speechEnabled?: boolean
   ordinary?: {branch?: () => void; feedback?: (value: MessageFeedback) => Promise<void>; regenerate?: () => void; retrying?: boolean}
-  timelineTurn?: string; turnTarget?: boolean; turnFiles?: TurnFile[]; showFiles?: boolean
+  timelineTurn?: string; turnTarget?: boolean; turnFiles?: TurnFile[]; showFiles?: boolean; receipt?: string
+  reaction?: Omit<React.ComponentProps<typeof ClaraReactionButton>, 'messageId'>
 }) {
   const [audio, setAudio] = useState('')
   const [speaking, setSpeaking] = useState(false)
@@ -1894,9 +1968,14 @@ function Message({ ownerId, message, draft, reveals, live, quote, onReply, repor
         </Suspense> :
         <Markdown text={draft ?? message.text} reveals={reveals} files={turnFiles} report={report} />}
       {!userFiles && !(ordinary && message.role === 'assistant') && message.attachments.map(file => <Attachment key={file.path} value={file} report={report} />)}
+      {reaction && <ClaraReactionBadges userEmoji={reaction.userEmoji} claraEmoji={reaction.claraEmoji}
+        onRemove={() => reaction.onSelect('')} disabled={reaction.disabled} />}
     </div>}
-      {!ordinary && (mine || message.channelId!=='web' || (message.deliveryState && message.deliveryState!=='delivered')) && <div className="message-channel" data-channel={message.channelId}>
-        {message.channelId!=='web' && <span className="channel-name" title={message.channelLabel || '历史渠道未知'}>{message.channelLabel || '历史渠道未知'}</span>}
+      {!ordinary && message.channelId === 'web' && receipt && <div className="message-channel" data-channel="web">
+        <span className="message-receipt" role="status">{receipt}</span>
+      </div>}
+      {!ordinary && message.channelId !== 'web' && <div className="message-channel" data-channel={message.channelId}>
+        <span className="channel-name" title={message.channelLabel || '历史渠道未知'}>{message.channelLabel || '历史渠道未知'}</span>
         <span className="message-receipt">{({read:'已读',pending:'待发送',sending:'发送中',delivered:'已送达',interrupted:'待核对',canceled:'已取消'} as Record<string,string>)[message.deliveryState] ?? (mine?'已发送':message.deliveryState)}</span>
         {mine && <time dateTime={new Date(Number(message.createdAt)).toISOString()}>{new Date(Number(message.createdAt)).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false})}</time>}
         {message.deliveryState === 'interrupted' && <button className="chip" onClick={() => {
@@ -1910,6 +1989,7 @@ function Message({ ownerId, message, draft, reveals, live, quote, onReply, repor
       regenerate={ordinary.regenerate} retrying={ordinary.retrying} /> :
     <div className="bubble-actions">
       <IconButton label="引用回复" onClick={onReply}><Reply /></IconButton>
+      {reaction && <ClaraReactionButton messageId={message.id} {...reaction} />}
       {speechEnabled && message.role === 'assistant' && <IconButton label="朗读" onClick={() => void speak()} disabled={speaking}><Volume2 /></IconButton>}
     </div>}
     {audio && <audio className="speech-player" autoPlay controls src={audio} />}

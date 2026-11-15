@@ -41,7 +41,12 @@ message SendClaraMessageRequest {
 
 message SendClaraMessageResponse { string turn_id = 1; string message_id = 2; string status = 3; }
 
-message GetClaraTimelineRequest { string id = 1; int64 after = 2; int64 before = 3; }
+message GetClaraTimelineRequest {
+  string id = 1;
+  int64 after = 2;
+  int64 before = 3;
+  optional int64 reactions_after = 4;
+}
 
 message GetClaraTimelineResponse {
   repeated ChatMessage messages = 1;
@@ -52,7 +57,23 @@ message GetClaraTimelineResponse {
   bool plan_mode = 6;
   MessageQueue queue = 7;
   repeated ContextOperation context_operations = 8;
+  repeated ClaraMessageReactionState reactions = 9;
 }
+
+message ClaraMessageReactionState {
+  string message_id = 1;
+  string user_emoji = 2;
+  string clara_emoji = 3;
+  int64 version = 4;
+}
+
+message SetClaraMessageReactionRequest {
+  string id = 1;
+  string message_id = 2;
+  string emoji = 3;
+}
+
+message SetClaraMessageReactionResponse { ClaraMessageReactionState state = 1; }
 
 message WatchClaraRequest { string id = 1; int64 after = 2; }
 

@@ -470,12 +470,13 @@ func (x *SendClaraMessageResponse) GetStatus() string {
 }
 
 type GetClaraTimelineRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	After         int64                  `protobuf:"varint,2,opt,name=after,proto3" json:"after,omitempty"`
-	Before        int64                  `protobuf:"varint,3,opt,name=before,proto3" json:"before,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Id             string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	After          int64                  `protobuf:"varint,2,opt,name=after,proto3" json:"after,omitempty"`
+	Before         int64                  `protobuf:"varint,3,opt,name=before,proto3" json:"before,omitempty"`
+	ReactionsAfter *int64                 `protobuf:"varint,4,opt,name=reactions_after,json=reactionsAfter,proto3,oneof" json:"reactions_after,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *GetClaraTimelineRequest) Reset() {
@@ -529,16 +530,24 @@ func (x *GetClaraTimelineRequest) GetBefore() int64 {
 	return 0
 }
 
+func (x *GetClaraTimelineRequest) GetReactionsAfter() int64 {
+	if x != nil && x.ReactionsAfter != nil {
+		return *x.ReactionsAfter
+	}
+	return 0
+}
+
 type GetClaraTimelineResponse struct {
-	state             protoimpl.MessageState `protogen:"open.v1"`
-	Messages          []*ChatMessage         `protobuf:"bytes,1,rep,name=messages,proto3" json:"messages,omitempty"`
-	Turns             []*Turn                `protobuf:"bytes,2,rep,name=turns,proto3" json:"turns,omitempty"`
-	Cursor            int64                  `protobuf:"varint,3,opt,name=cursor,proto3" json:"cursor,omitempty"`
-	Process           []*Event               `protobuf:"bytes,4,rep,name=process,proto3" json:"process,omitempty"`
-	HasOlder          bool                   `protobuf:"varint,5,opt,name=has_older,json=hasOlder,proto3" json:"has_older,omitempty"`
-	PlanMode          bool                   `protobuf:"varint,6,opt,name=plan_mode,json=planMode,proto3" json:"plan_mode,omitempty"`
-	Queue             *MessageQueue          `protobuf:"bytes,7,opt,name=queue,proto3" json:"queue,omitempty"`
-	ContextOperations []*ContextOperation    `protobuf:"bytes,8,rep,name=context_operations,json=contextOperations,proto3" json:"context_operations,omitempty"`
+	state             protoimpl.MessageState       `protogen:"open.v1"`
+	Messages          []*ChatMessage               `protobuf:"bytes,1,rep,name=messages,proto3" json:"messages,omitempty"`
+	Turns             []*Turn                      `protobuf:"bytes,2,rep,name=turns,proto3" json:"turns,omitempty"`
+	Cursor            int64                        `protobuf:"varint,3,opt,name=cursor,proto3" json:"cursor,omitempty"`
+	Process           []*Event                     `protobuf:"bytes,4,rep,name=process,proto3" json:"process,omitempty"`
+	HasOlder          bool                         `protobuf:"varint,5,opt,name=has_older,json=hasOlder,proto3" json:"has_older,omitempty"`
+	PlanMode          bool                         `protobuf:"varint,6,opt,name=plan_mode,json=planMode,proto3" json:"plan_mode,omitempty"`
+	Queue             *MessageQueue                `protobuf:"bytes,7,opt,name=queue,proto3" json:"queue,omitempty"`
+	ContextOperations []*ContextOperation          `protobuf:"bytes,8,rep,name=context_operations,json=contextOperations,proto3" json:"context_operations,omitempty"`
+	Reactions         []*ClaraMessageReactionState `protobuf:"bytes,9,rep,name=reactions,proto3" json:"reactions,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
@@ -629,6 +638,185 @@ func (x *GetClaraTimelineResponse) GetContextOperations() []*ContextOperation {
 	return nil
 }
 
+func (x *GetClaraTimelineResponse) GetReactions() []*ClaraMessageReactionState {
+	if x != nil {
+		return x.Reactions
+	}
+	return nil
+}
+
+type ClaraMessageReactionState struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	MessageId     string                 `protobuf:"bytes,1,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
+	UserEmoji     string                 `protobuf:"bytes,2,opt,name=user_emoji,json=userEmoji,proto3" json:"user_emoji,omitempty"`
+	ClaraEmoji    string                 `protobuf:"bytes,3,opt,name=clara_emoji,json=claraEmoji,proto3" json:"clara_emoji,omitempty"`
+	Version       int64                  `protobuf:"varint,4,opt,name=version,proto3" json:"version,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ClaraMessageReactionState) Reset() {
+	*x = ClaraMessageReactionState{}
+	mi := &file_clara_v1_resident_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ClaraMessageReactionState) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ClaraMessageReactionState) ProtoMessage() {}
+
+func (x *ClaraMessageReactionState) ProtoReflect() protoreflect.Message {
+	mi := &file_clara_v1_resident_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ClaraMessageReactionState.ProtoReflect.Descriptor instead.
+func (*ClaraMessageReactionState) Descriptor() ([]byte, []int) {
+	return file_clara_v1_resident_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *ClaraMessageReactionState) GetMessageId() string {
+	if x != nil {
+		return x.MessageId
+	}
+	return ""
+}
+
+func (x *ClaraMessageReactionState) GetUserEmoji() string {
+	if x != nil {
+		return x.UserEmoji
+	}
+	return ""
+}
+
+func (x *ClaraMessageReactionState) GetClaraEmoji() string {
+	if x != nil {
+		return x.ClaraEmoji
+	}
+	return ""
+}
+
+func (x *ClaraMessageReactionState) GetVersion() int64 {
+	if x != nil {
+		return x.Version
+	}
+	return 0
+}
+
+type SetClaraMessageReactionRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	MessageId     string                 `protobuf:"bytes,2,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
+	Emoji         string                 `protobuf:"bytes,3,opt,name=emoji,proto3" json:"emoji,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetClaraMessageReactionRequest) Reset() {
+	*x = SetClaraMessageReactionRequest{}
+	mi := &file_clara_v1_resident_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetClaraMessageReactionRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetClaraMessageReactionRequest) ProtoMessage() {}
+
+func (x *SetClaraMessageReactionRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_clara_v1_resident_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetClaraMessageReactionRequest.ProtoReflect.Descriptor instead.
+func (*SetClaraMessageReactionRequest) Descriptor() ([]byte, []int) {
+	return file_clara_v1_resident_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *SetClaraMessageReactionRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *SetClaraMessageReactionRequest) GetMessageId() string {
+	if x != nil {
+		return x.MessageId
+	}
+	return ""
+}
+
+func (x *SetClaraMessageReactionRequest) GetEmoji() string {
+	if x != nil {
+		return x.Emoji
+	}
+	return ""
+}
+
+type SetClaraMessageReactionResponse struct {
+	state         protoimpl.MessageState     `protogen:"open.v1"`
+	State         *ClaraMessageReactionState `protobuf:"bytes,1,opt,name=state,proto3" json:"state,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetClaraMessageReactionResponse) Reset() {
+	*x = SetClaraMessageReactionResponse{}
+	mi := &file_clara_v1_resident_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetClaraMessageReactionResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetClaraMessageReactionResponse) ProtoMessage() {}
+
+func (x *SetClaraMessageReactionResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_clara_v1_resident_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetClaraMessageReactionResponse.ProtoReflect.Descriptor instead.
+func (*SetClaraMessageReactionResponse) Descriptor() ([]byte, []int) {
+	return file_clara_v1_resident_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *SetClaraMessageReactionResponse) GetState() *ClaraMessageReactionState {
+	if x != nil {
+		return x.State
+	}
+	return nil
+}
+
 type WatchClaraRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -639,7 +827,7 @@ type WatchClaraRequest struct {
 
 func (x *WatchClaraRequest) Reset() {
 	*x = WatchClaraRequest{}
-	mi := &file_clara_v1_resident_proto_msgTypes[10]
+	mi := &file_clara_v1_resident_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -651,7 +839,7 @@ func (x *WatchClaraRequest) String() string {
 func (*WatchClaraRequest) ProtoMessage() {}
 
 func (x *WatchClaraRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_resident_proto_msgTypes[10]
+	mi := &file_clara_v1_resident_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -664,7 +852,7 @@ func (x *WatchClaraRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchClaraRequest.ProtoReflect.Descriptor instead.
 func (*WatchClaraRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_resident_proto_rawDescGZIP(), []int{10}
+	return file_clara_v1_resident_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *WatchClaraRequest) GetId() string {
@@ -690,7 +878,7 @@ type WatchClaraResponse struct {
 
 func (x *WatchClaraResponse) Reset() {
 	*x = WatchClaraResponse{}
-	mi := &file_clara_v1_resident_proto_msgTypes[11]
+	mi := &file_clara_v1_resident_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -702,7 +890,7 @@ func (x *WatchClaraResponse) String() string {
 func (*WatchClaraResponse) ProtoMessage() {}
 
 func (x *WatchClaraResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_resident_proto_msgTypes[11]
+	mi := &file_clara_v1_resident_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -715,7 +903,7 @@ func (x *WatchClaraResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchClaraResponse.ProtoReflect.Descriptor instead.
 func (*WatchClaraResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_resident_proto_rawDescGZIP(), []int{11}
+	return file_clara_v1_resident_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *WatchClaraResponse) GetEvent() *Event {
@@ -736,7 +924,7 @@ type StopClaraRunRequest struct {
 
 func (x *StopClaraRunRequest) Reset() {
 	*x = StopClaraRunRequest{}
-	mi := &file_clara_v1_resident_proto_msgTypes[12]
+	mi := &file_clara_v1_resident_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -748,7 +936,7 @@ func (x *StopClaraRunRequest) String() string {
 func (*StopClaraRunRequest) ProtoMessage() {}
 
 func (x *StopClaraRunRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_resident_proto_msgTypes[12]
+	mi := &file_clara_v1_resident_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -761,7 +949,7 @@ func (x *StopClaraRunRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StopClaraRunRequest.ProtoReflect.Descriptor instead.
 func (*StopClaraRunRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_resident_proto_rawDescGZIP(), []int{12}
+	return file_clara_v1_resident_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *StopClaraRunRequest) GetId() string {
@@ -793,7 +981,7 @@ type StopClaraRunResponse struct {
 
 func (x *StopClaraRunResponse) Reset() {
 	*x = StopClaraRunResponse{}
-	mi := &file_clara_v1_resident_proto_msgTypes[13]
+	mi := &file_clara_v1_resident_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -805,7 +993,7 @@ func (x *StopClaraRunResponse) String() string {
 func (*StopClaraRunResponse) ProtoMessage() {}
 
 func (x *StopClaraRunResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_resident_proto_msgTypes[13]
+	mi := &file_clara_v1_resident_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -818,7 +1006,7 @@ func (x *StopClaraRunResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StopClaraRunResponse.ProtoReflect.Descriptor instead.
 func (*StopClaraRunResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_resident_proto_rawDescGZIP(), []int{13}
+	return file_clara_v1_resident_proto_rawDescGZIP(), []int{16}
 }
 
 var File_clara_v1_resident_proto protoreflect.FileDescriptor
@@ -857,11 +1045,13 @@ const file_clara_v1_resident_proto_rawDesc = "" +
 	"\aturn_id\x18\x01 \x01(\tR\x06turnId\x12\x1d\n" +
 	"\n" +
 	"message_id\x18\x02 \x01(\tR\tmessageId\x12\x16\n" +
-	"\x06status\x18\x03 \x01(\tR\x06status\"W\n" +
+	"\x06status\x18\x03 \x01(\tR\x06status\"\x99\x01\n" +
 	"\x17GetClaraTimelineRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05after\x18\x02 \x01(\x03R\x05after\x12\x16\n" +
-	"\x06before\x18\x03 \x01(\x03R\x06before\"\xe9\x02\n" +
+	"\x06before\x18\x03 \x01(\x03R\x06before\x12,\n" +
+	"\x0freactions_after\x18\x04 \x01(\x03H\x00R\x0ereactionsAfter\x88\x01\x01B\x12\n" +
+	"\x10_reactions_after\"\xac\x03\n" +
 	"\x18GetClaraTimelineResponse\x121\n" +
 	"\bmessages\x18\x01 \x03(\v2\x15.clara.v1.ChatMessageR\bmessages\x12$\n" +
 	"\x05turns\x18\x02 \x03(\v2\x0e.clara.v1.TurnR\x05turns\x12\x16\n" +
@@ -870,7 +1060,23 @@ const file_clara_v1_resident_proto_rawDesc = "" +
 	"\thas_older\x18\x05 \x01(\bR\bhasOlder\x12\x1b\n" +
 	"\tplan_mode\x18\x06 \x01(\bR\bplanMode\x12,\n" +
 	"\x05queue\x18\a \x01(\v2\x16.clara.v1.MessageQueueR\x05queue\x12I\n" +
-	"\x12context_operations\x18\b \x03(\v2\x1a.clara.v1.ContextOperationR\x11contextOperations\"9\n" +
+	"\x12context_operations\x18\b \x03(\v2\x1a.clara.v1.ContextOperationR\x11contextOperations\x12A\n" +
+	"\treactions\x18\t \x03(\v2#.clara.v1.ClaraMessageReactionStateR\treactions\"\x94\x01\n" +
+	"\x19ClaraMessageReactionState\x12\x1d\n" +
+	"\n" +
+	"message_id\x18\x01 \x01(\tR\tmessageId\x12\x1d\n" +
+	"\n" +
+	"user_emoji\x18\x02 \x01(\tR\tuserEmoji\x12\x1f\n" +
+	"\vclara_emoji\x18\x03 \x01(\tR\n" +
+	"claraEmoji\x12\x18\n" +
+	"\aversion\x18\x04 \x01(\x03R\aversion\"e\n" +
+	"\x1eSetClaraMessageReactionRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
+	"\n" +
+	"message_id\x18\x02 \x01(\tR\tmessageId\x12\x14\n" +
+	"\x05emoji\x18\x03 \x01(\tR\x05emoji\"\\\n" +
+	"\x1fSetClaraMessageReactionResponse\x129\n" +
+	"\x05state\x18\x01 \x01(\v2#.clara.v1.ClaraMessageReactionStateR\x05state\"9\n" +
 	"\x11WatchClaraRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05after\x18\x02 \x01(\x03R\x05after\";\n" +
@@ -894,46 +1100,51 @@ func file_clara_v1_resident_proto_rawDescGZIP() []byte {
 	return file_clara_v1_resident_proto_rawDescData
 }
 
-var file_clara_v1_resident_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
+var file_clara_v1_resident_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
 var file_clara_v1_resident_proto_goTypes = []any{
-	(*GetClaraRequest)(nil),             // 0: clara.v1.GetClaraRequest
-	(*GetClaraResponse)(nil),            // 1: clara.v1.GetClaraResponse
-	(*FoldConversationRequest)(nil),     // 2: clara.v1.FoldConversationRequest
-	(*FoldConversationResponse)(nil),    // 3: clara.v1.FoldConversationResponse
-	(*RewriteClaraContextRequest)(nil),  // 4: clara.v1.RewriteClaraContextRequest
-	(*RewriteClaraContextResponse)(nil), // 5: clara.v1.RewriteClaraContextResponse
-	(*SendClaraMessageRequest)(nil),     // 6: clara.v1.SendClaraMessageRequest
-	(*SendClaraMessageResponse)(nil),    // 7: clara.v1.SendClaraMessageResponse
-	(*GetClaraTimelineRequest)(nil),     // 8: clara.v1.GetClaraTimelineRequest
-	(*GetClaraTimelineResponse)(nil),    // 9: clara.v1.GetClaraTimelineResponse
-	(*WatchClaraRequest)(nil),           // 10: clara.v1.WatchClaraRequest
-	(*WatchClaraResponse)(nil),          // 11: clara.v1.WatchClaraResponse
-	(*StopClaraRunRequest)(nil),         // 12: clara.v1.StopClaraRunRequest
-	(*StopClaraRunResponse)(nil),        // 13: clara.v1.StopClaraRunResponse
-	(*Conversation)(nil),                // 14: clara.v1.Conversation
-	(*ModelSelection)(nil),              // 15: clara.v1.ModelSelection
-	(*ComposerSkill)(nil),               // 16: clara.v1.ComposerSkill
-	(*ChatMessage)(nil),                 // 17: clara.v1.ChatMessage
-	(*Turn)(nil),                        // 18: clara.v1.Turn
-	(*Event)(nil),                       // 19: clara.v1.Event
-	(*MessageQueue)(nil),                // 20: clara.v1.MessageQueue
-	(*ContextOperation)(nil),            // 21: clara.v1.ContextOperation
+	(*GetClaraRequest)(nil),                 // 0: clara.v1.GetClaraRequest
+	(*GetClaraResponse)(nil),                // 1: clara.v1.GetClaraResponse
+	(*FoldConversationRequest)(nil),         // 2: clara.v1.FoldConversationRequest
+	(*FoldConversationResponse)(nil),        // 3: clara.v1.FoldConversationResponse
+	(*RewriteClaraContextRequest)(nil),      // 4: clara.v1.RewriteClaraContextRequest
+	(*RewriteClaraContextResponse)(nil),     // 5: clara.v1.RewriteClaraContextResponse
+	(*SendClaraMessageRequest)(nil),         // 6: clara.v1.SendClaraMessageRequest
+	(*SendClaraMessageResponse)(nil),        // 7: clara.v1.SendClaraMessageResponse
+	(*GetClaraTimelineRequest)(nil),         // 8: clara.v1.GetClaraTimelineRequest
+	(*GetClaraTimelineResponse)(nil),        // 9: clara.v1.GetClaraTimelineResponse
+	(*ClaraMessageReactionState)(nil),       // 10: clara.v1.ClaraMessageReactionState
+	(*SetClaraMessageReactionRequest)(nil),  // 11: clara.v1.SetClaraMessageReactionRequest
+	(*SetClaraMessageReactionResponse)(nil), // 12: clara.v1.SetClaraMessageReactionResponse
+	(*WatchClaraRequest)(nil),               // 13: clara.v1.WatchClaraRequest
+	(*WatchClaraResponse)(nil),              // 14: clara.v1.WatchClaraResponse
+	(*StopClaraRunRequest)(nil),             // 15: clara.v1.StopClaraRunRequest
+	(*StopClaraRunResponse)(nil),            // 16: clara.v1.StopClaraRunResponse
+	(*Conversation)(nil),                    // 17: clara.v1.Conversation
+	(*ModelSelection)(nil),                  // 18: clara.v1.ModelSelection
+	(*ComposerSkill)(nil),                   // 19: clara.v1.ComposerSkill
+	(*ChatMessage)(nil),                     // 20: clara.v1.ChatMessage
+	(*Turn)(nil),                            // 21: clara.v1.Turn
+	(*Event)(nil),                           // 22: clara.v1.Event
+	(*MessageQueue)(nil),                    // 23: clara.v1.MessageQueue
+	(*ContextOperation)(nil),                // 24: clara.v1.ContextOperation
 }
 var file_clara_v1_resident_proto_depIdxs = []int32{
-	14, // 0: clara.v1.GetClaraResponse.presentation:type_name -> clara.v1.Conversation
-	15, // 1: clara.v1.SendClaraMessageRequest.model_selection:type_name -> clara.v1.ModelSelection
-	16, // 2: clara.v1.SendClaraMessageRequest.skills:type_name -> clara.v1.ComposerSkill
-	17, // 3: clara.v1.GetClaraTimelineResponse.messages:type_name -> clara.v1.ChatMessage
-	18, // 4: clara.v1.GetClaraTimelineResponse.turns:type_name -> clara.v1.Turn
-	19, // 5: clara.v1.GetClaraTimelineResponse.process:type_name -> clara.v1.Event
-	20, // 6: clara.v1.GetClaraTimelineResponse.queue:type_name -> clara.v1.MessageQueue
-	21, // 7: clara.v1.GetClaraTimelineResponse.context_operations:type_name -> clara.v1.ContextOperation
-	19, // 8: clara.v1.WatchClaraResponse.event:type_name -> clara.v1.Event
-	9,  // [9:9] is the sub-list for method output_type
-	9,  // [9:9] is the sub-list for method input_type
-	9,  // [9:9] is the sub-list for extension type_name
-	9,  // [9:9] is the sub-list for extension extendee
-	0,  // [0:9] is the sub-list for field type_name
+	17, // 0: clara.v1.GetClaraResponse.presentation:type_name -> clara.v1.Conversation
+	18, // 1: clara.v1.SendClaraMessageRequest.model_selection:type_name -> clara.v1.ModelSelection
+	19, // 2: clara.v1.SendClaraMessageRequest.skills:type_name -> clara.v1.ComposerSkill
+	20, // 3: clara.v1.GetClaraTimelineResponse.messages:type_name -> clara.v1.ChatMessage
+	21, // 4: clara.v1.GetClaraTimelineResponse.turns:type_name -> clara.v1.Turn
+	22, // 5: clara.v1.GetClaraTimelineResponse.process:type_name -> clara.v1.Event
+	23, // 6: clara.v1.GetClaraTimelineResponse.queue:type_name -> clara.v1.MessageQueue
+	24, // 7: clara.v1.GetClaraTimelineResponse.context_operations:type_name -> clara.v1.ContextOperation
+	10, // 8: clara.v1.GetClaraTimelineResponse.reactions:type_name -> clara.v1.ClaraMessageReactionState
+	10, // 9: clara.v1.SetClaraMessageReactionResponse.state:type_name -> clara.v1.ClaraMessageReactionState
+	22, // 10: clara.v1.WatchClaraResponse.event:type_name -> clara.v1.Event
+	11, // [11:11] is the sub-list for method output_type
+	11, // [11:11] is the sub-list for method input_type
+	11, // [11:11] is the sub-list for extension type_name
+	11, // [11:11] is the sub-list for extension extendee
+	0,  // [0:11] is the sub-list for field type_name
 }
 
 func init() { file_clara_v1_resident_proto_init() }
@@ -943,13 +1154,14 @@ func file_clara_v1_resident_proto_init() {
 	}
 	file_clara_v1_conversations_proto_init()
 	file_clara_v1_resident_proto_msgTypes[6].OneofWrappers = []any{}
+	file_clara_v1_resident_proto_msgTypes[8].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_clara_v1_resident_proto_rawDesc), len(file_clara_v1_resident_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   14,
+			NumMessages:   17,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

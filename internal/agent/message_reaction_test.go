@@ -1,0 +1,93 @@
+package agent
+
+import (
+	"encoding/json"
+	"testing"
+
+	"clara-code/pkg/model"
+)
+
+func TestClaraReactionToolSetsOwnReactionAndRecoversItsReceipt(t *testing.T) {
+	s := testService(t)
+	ctx := t.Context()
+	c, err := s.Clara.Ensure(ctx, "one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	input := submitTest(t, s, c.ID, "react here", "steer")
+	j := nextJob(t, s, c.ID)
+	reaction := s.Clara.reactionTool(j)
+	call := func(id, value string, wantError bool) {
+		t.Helper()
+		params, err := json.Marshal(map[string]string{"message_id": input.MessageID, "emoji": value})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := reaction.Run(ctx, model.ToolCall{ID: id, Input: string(params)})
+		if err != nil || got.IsError != wantError {
+			t.Fatalf("reaction %q: %+v, %v", value, got, err)
+		}
+	}
+	call("set", "👍", true)
+	if _, err := s.begin(ctx, j); err != nil {
+		t.Fatal(err)
+	}
+	userReaction := make(chan error, 1)
+	go func() {
+		_, err := s.Clara.SetUserMessageReaction(ctx, "one", c.ID, input.MessageID, "😂")
+		userReaction <- err
+	}()
+	call("set", "👍", false)
+	if err := <-userReaction; err != nil {
+		t.Fatal(err)
+	}
+	call("set", "👍", false)
+	call("set", "👎", true)
+	call("same", "👍", false)
+	state, err := s.DB.Q.ClaraMessageReaction(ctx, input.MessageID)
+	if err != nil || state.UserEmoji != "😂" || state.ClaraEmoji != "👍" {
+		t.Fatalf("both reactions: %+v %v", state, err)
+	}
+	countTest(t, s, 2, "SELECT count(*) FROM events WHERE conversation_id=? AND kind='message.reaction'", c.ID)
+	call("clear", "", false)
+	call("set", "👍", false)
+	state, err = s.DB.Q.ClaraMessageReaction(ctx, input.MessageID)
+	if err != nil || state.UserEmoji != "😂" || state.ClaraEmoji != "" {
+		t.Fatalf("cleared Clara reaction: %+v %v", state, err)
+	}
+	countTest(t, s, 3, "SELECT count(*) FROM events WHERE conversation_id=? AND kind='message.reaction'", c.ID)
+
+	lost := &checkpoint{Effects: map[string]bool{"set": true, "same": true, "uncommitted": true}, Staged: []model.Message{{
+		Role: model.MessageRoleAssistant,
+		Content: []model.MessagePart{
+			model.ToolCallPart{ToolCallID: "set", ToolName: messageReactionTool},
+			model.ToolCallPart{ToolCallID: "same", ToolName: messageReactionTool},
+			model.ToolCallPart{ToolCallID: "uncommitted", ToolName: messageReactionTool},
+		},
+	}}}
+	if err := recoverDeliveries(ctx, s.DB, j.turn, lost); err != nil {
+		t.Fatal(err)
+	}
+	want := messageReactionReceipt{MessageID: input.MessageID, Emoji: "👍"}
+	for _, id := range []string{"set", "same"} {
+		result := lost.Results[id]
+		if len(result.Content) != 1 {
+			t.Fatalf("recovered receipt %s has %d results", id, len(result.Content))
+		}
+		part, ok := model.AsMessagePart[model.ToolResultPart](result.Content[0])
+		if !ok {
+			t.Fatalf("recovered receipt %s has invalid result: %+v", id, result.Content[0])
+		}
+		output, ok := part.Output.(model.ToolResultOutputContentText)
+		if !ok {
+			t.Fatalf("recovered receipt %s has output %T", id, part.Output)
+		}
+		var receipt messageReactionReceipt
+		if err := json.Unmarshal([]byte(output.Text), &receipt); err != nil || receipt != want {
+			t.Fatalf("recovered receipt %s = %+v, want %+v: %v", id, receipt, want, err)
+		}
+	}
+	if lost.Effects["uncommitted"] || lost.recoverPending() {
+		t.Fatal("reaction recovery left an uncertain effect")
+	}
+}

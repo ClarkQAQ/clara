@@ -126,6 +126,23 @@ func (Demo) Generate(ctx context.Context, call model.Call) (*model.Response, err
 			model.ToolCallContent{ToolCallID: "demo-shell", ToolName: "exec_command", Input: string(input)},
 		}, FinishReason: model.FinishReasonToolCalls}, nil
 	}
+	if body == "CLARA_REACTION_TEST" && channel == "web" && !toolResults["demo-react"] {
+		for _, info := range call.Tools {
+			if info.GetName() != "message_react" {
+				continue
+			}
+			header, _, _ := strings.Cut(last, "\n")
+			_, fields, _ := strings.Cut(header, " message_id=")
+			var messageID string
+			if err := json.NewDecoder(strings.NewReader(fields)).Decode(&messageID); err != nil {
+				return nil, err
+			}
+			input, _ := json.Marshal(map[string]string{"message_id": messageID, "emoji": "👍"})
+			return &model.Response{Content: model.ResponseContent{model.ToolCallContent{
+				ToolCallID: "demo-react", ToolName: "message_react", Input: string(input),
+			}}, FinishReason: model.FinishReasonToolCalls}, nil
+		}
+	}
 	for _, info := range call.Tools {
 		if info.GetName() == "message_send" {
 			if toolResults["demo-send"] {

@@ -41,6 +41,9 @@ const (
 	// CloudServiceGetClaraTimelineProcedure is the fully-qualified name of the CloudService's
 	// GetClaraTimeline RPC.
 	CloudServiceGetClaraTimelineProcedure = "/clara.v1.CloudService/GetClaraTimeline"
+	// CloudServiceSetClaraMessageReactionProcedure is the fully-qualified name of the CloudService's
+	// SetClaraMessageReaction RPC.
+	CloudServiceSetClaraMessageReactionProcedure = "/clara.v1.CloudService/SetClaraMessageReaction"
 	// CloudServiceWatchClaraProcedure is the fully-qualified name of the CloudService's WatchClara RPC.
 	CloudServiceWatchClaraProcedure = "/clara.v1.CloudService/WatchClara"
 	// CloudServiceStopClaraRunProcedure is the fully-qualified name of the CloudService's StopClaraRun
@@ -356,6 +359,7 @@ type CloudServiceClient interface {
 	GetClara(context.Context, *connect.Request[v1.GetClaraRequest]) (*connect.Response[v1.GetClaraResponse], error)
 	SendClaraMessage(context.Context, *connect.Request[v1.SendClaraMessageRequest]) (*connect.Response[v1.SendClaraMessageResponse], error)
 	GetClaraTimeline(context.Context, *connect.Request[v1.GetClaraTimelineRequest]) (*connect.Response[v1.GetClaraTimelineResponse], error)
+	SetClaraMessageReaction(context.Context, *connect.Request[v1.SetClaraMessageReactionRequest]) (*connect.Response[v1.SetClaraMessageReactionResponse], error)
 	WatchClara(context.Context, *connect.Request[v1.WatchClaraRequest]) (*connect.ServerStreamForClient[v1.WatchClaraResponse], error)
 	StopClaraRun(context.Context, *connect.Request[v1.StopClaraRunRequest]) (*connect.Response[v1.StopClaraRunResponse], error)
 	RewriteClaraContext(context.Context, *connect.Request[v1.RewriteClaraContextRequest]) (*connect.Response[v1.RewriteClaraContextResponse], error)
@@ -496,6 +500,12 @@ func NewCloudServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			httpClient,
 			baseURL+CloudServiceGetClaraTimelineProcedure,
 			connect.WithSchema(cloudServiceMethods.ByName("GetClaraTimeline")),
+			connect.WithClientOptions(opts...),
+		),
+		setClaraMessageReaction: connect.NewClient[v1.SetClaraMessageReactionRequest, v1.SetClaraMessageReactionResponse](
+			httpClient,
+			baseURL+CloudServiceSetClaraMessageReactionProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("SetClaraMessageReaction")),
 			connect.WithClientOptions(opts...),
 		),
 		watchClara: connect.NewClient[v1.WatchClaraRequest, v1.WatchClaraResponse](
@@ -1172,6 +1182,7 @@ type cloudServiceClient struct {
 	getClara                     *connect.Client[v1.GetClaraRequest, v1.GetClaraResponse]
 	sendClaraMessage             *connect.Client[v1.SendClaraMessageRequest, v1.SendClaraMessageResponse]
 	getClaraTimeline             *connect.Client[v1.GetClaraTimelineRequest, v1.GetClaraTimelineResponse]
+	setClaraMessageReaction      *connect.Client[v1.SetClaraMessageReactionRequest, v1.SetClaraMessageReactionResponse]
 	watchClara                   *connect.Client[v1.WatchClaraRequest, v1.WatchClaraResponse]
 	stopClaraRun                 *connect.Client[v1.StopClaraRunRequest, v1.StopClaraRunResponse]
 	rewriteClaraContext          *connect.Client[v1.RewriteClaraContextRequest, v1.RewriteClaraContextResponse]
@@ -1298,6 +1309,11 @@ func (c *cloudServiceClient) SendClaraMessage(ctx context.Context, req *connect.
 // GetClaraTimeline calls clara.v1.CloudService.GetClaraTimeline.
 func (c *cloudServiceClient) GetClaraTimeline(ctx context.Context, req *connect.Request[v1.GetClaraTimelineRequest]) (*connect.Response[v1.GetClaraTimelineResponse], error) {
 	return c.getClaraTimeline.CallUnary(ctx, req)
+}
+
+// SetClaraMessageReaction calls clara.v1.CloudService.SetClaraMessageReaction.
+func (c *cloudServiceClient) SetClaraMessageReaction(ctx context.Context, req *connect.Request[v1.SetClaraMessageReactionRequest]) (*connect.Response[v1.SetClaraMessageReactionResponse], error) {
+	return c.setClaraMessageReaction.CallUnary(ctx, req)
 }
 
 // WatchClara calls clara.v1.CloudService.WatchClara.
@@ -1860,6 +1876,7 @@ type CloudServiceHandler interface {
 	GetClara(context.Context, *connect.Request[v1.GetClaraRequest]) (*connect.Response[v1.GetClaraResponse], error)
 	SendClaraMessage(context.Context, *connect.Request[v1.SendClaraMessageRequest]) (*connect.Response[v1.SendClaraMessageResponse], error)
 	GetClaraTimeline(context.Context, *connect.Request[v1.GetClaraTimelineRequest]) (*connect.Response[v1.GetClaraTimelineResponse], error)
+	SetClaraMessageReaction(context.Context, *connect.Request[v1.SetClaraMessageReactionRequest]) (*connect.Response[v1.SetClaraMessageReactionResponse], error)
 	WatchClara(context.Context, *connect.Request[v1.WatchClaraRequest], *connect.ServerStream[v1.WatchClaraResponse]) error
 	StopClaraRun(context.Context, *connect.Request[v1.StopClaraRunRequest]) (*connect.Response[v1.StopClaraRunResponse], error)
 	RewriteClaraContext(context.Context, *connect.Request[v1.RewriteClaraContextRequest]) (*connect.Response[v1.RewriteClaraContextResponse], error)
@@ -1996,6 +2013,12 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 		CloudServiceGetClaraTimelineProcedure,
 		svc.GetClaraTimeline,
 		connect.WithSchema(cloudServiceMethods.ByName("GetClaraTimeline")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceSetClaraMessageReactionHandler := connect.NewUnaryHandler(
+		CloudServiceSetClaraMessageReactionProcedure,
+		svc.SetClaraMessageReaction,
+		connect.WithSchema(cloudServiceMethods.ByName("SetClaraMessageReaction")),
 		connect.WithHandlerOptions(opts...),
 	)
 	cloudServiceWatchClaraHandler := connect.NewServerStreamHandler(
@@ -2672,6 +2695,8 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 			cloudServiceSendClaraMessageHandler.ServeHTTP(w, r)
 		case CloudServiceGetClaraTimelineProcedure:
 			cloudServiceGetClaraTimelineHandler.ServeHTTP(w, r)
+		case CloudServiceSetClaraMessageReactionProcedure:
+			cloudServiceSetClaraMessageReactionHandler.ServeHTTP(w, r)
 		case CloudServiceWatchClaraProcedure:
 			cloudServiceWatchClaraHandler.ServeHTTP(w, r)
 		case CloudServiceStopClaraRunProcedure:
@@ -2913,6 +2938,10 @@ func (UnimplementedCloudServiceHandler) SendClaraMessage(context.Context, *conne
 
 func (UnimplementedCloudServiceHandler) GetClaraTimeline(context.Context, *connect.Request[v1.GetClaraTimelineRequest]) (*connect.Response[v1.GetClaraTimelineResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.GetClaraTimeline is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) SetClaraMessageReaction(context.Context, *connect.Request[v1.SetClaraMessageReactionRequest]) (*connect.Response[v1.SetClaraMessageReactionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.SetClaraMessageReaction is not implemented"))
 }
 
 func (UnimplementedCloudServiceHandler) WatchClara(context.Context, *connect.Request[v1.WatchClaraRequest], *connect.ServerStream[v1.WatchClaraResponse]) error {

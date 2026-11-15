@@ -107,6 +107,49 @@ func TestResidentRPCIdentityIsolationAndCompatibility(t *testing.T) {
 	if page.Msg.Messages[0].ChannelId != "web" || page.Msg.Messages[0].ChannelLabel != "Web" {
 		t.Fatal("missing web provenance")
 	}
+	reactionRequest := &v1.SetClaraMessageReactionRequest{Id: id, MessageId: sent.Msg.MessageId, Emoji: "👍"}
+	if _, err := app.SetClaraMessageReaction(ctx, preferenceRequest(reactionRequest, foreign)); connect.CodeOf(err) != connect.CodeNotFound {
+		t.Fatalf("foreign reaction accepted: %v", err)
+	}
+	reaction, err := app.SetClaraMessageReaction(ctx, preferenceRequest(reactionRequest, token))
+	if err != nil || reaction.Msg.State.UserEmoji != "👍" || reaction.Msg.State.Version <= page.Msg.Cursor {
+		t.Fatalf("user reaction: %+v %v", reaction, err)
+	}
+	version := reaction.Msg.State.Version
+	repeated, err := app.SetClaraMessageReaction(ctx, preferenceRequest(reactionRequest, token))
+	if err != nil || repeated.Msg.State.Version != version {
+		t.Fatalf("idempotent user reaction: %+v %v", repeated, err)
+	}
+	snapshot, err := app.GetClaraTimeline(ctx, preferenceRequest(&v1.GetClaraTimelineRequest{Id: id}, token))
+	if err != nil || len(snapshot.Msg.Reactions) != 1 || snapshot.Msg.Reactions[0].Version != version {
+		t.Fatalf("snapshot reaction: %+v %v", snapshot, err)
+	}
+	pageEnd := page.Msg.Messages[0].Sequence
+	olderQuery := &v1.GetClaraTimelineRequest{Id: id, Before: pageEnd}
+	excluded, err := app.GetClaraTimeline(ctx, preferenceRequest(olderQuery, token))
+	if err != nil || len(excluded.Msg.Reactions) != 0 {
+		t.Fatalf("reaction outside requested page: %+v %v", excluded, err)
+	}
+	reactionRequest.Emoji = "plain text"
+	if _, err := app.SetClaraMessageReaction(ctx, preferenceRequest(reactionRequest, token)); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("invalid reaction accepted: %v", err)
+	}
+	reactionRequest.Emoji = ""
+	if _, err := app.SetClaraMessageReaction(ctx, preferenceRequest(reactionRequest, token)); err != nil {
+		t.Fatal(err)
+	}
+	olderQuery.ReactionsAfter = &version
+	excluded, err = app.GetClaraTimeline(ctx, preferenceRequest(olderQuery, token))
+	if err != nil || len(excluded.Msg.Messages) != 0 || len(excluded.Msg.Reactions) != 1 {
+		t.Fatalf("missing off-page reaction change: %+v %v", excluded, err)
+	}
+	if clear := excluded.Msg.Reactions[0]; clear.MessageId != sent.Msg.MessageId || clear.UserEmoji != "" || clear.Version <= version || clear.Version > excluded.Msg.Cursor {
+		t.Fatalf("invalid reaction removal: %+v", clear)
+	}
+	reactionRequest.Id = ordinary.ID
+	if _, err := app.SetClaraMessageReaction(ctx, preferenceRequest(reactionRequest, token)); connect.CodeOf(err) != connect.CodeNotFound {
+		t.Fatalf("ordinary conversation accepted: %v", err)
+	}
 	if _, err := app.StopClaraRun(ctx, preferenceRequest(&v1.StopClaraRunRequest{Id: id, TurnId: sent.Msg.TurnId}, token)); err != nil {
 		t.Fatal(err)
 	}

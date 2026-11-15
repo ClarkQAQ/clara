@@ -68,6 +68,8 @@ func TestResidentReadReceiptRequiresCommittedInput(t *testing.T) {
 				}
 			}
 			check("")
+			const notification = "SELECT count(*) FROM events WHERE kind='message' AND body=?"
+			countTest(t, s, 0, notification, input.MessageID)
 			if conflict {
 				state.ContextVersion--
 			}
@@ -77,16 +79,14 @@ func TestResidentReadReceiptRequiresCommittedInput(t *testing.T) {
 					t.Fatalf("expected context conflict: %v", err)
 				}
 				check("")
+				countTest(t, s, 0, notification, input.MessageID)
 				return
 			}
 			if err != nil {
 				t.Fatal(err)
 			}
 			check("read")
-			var count int
-			if err := s.DB.QueryRowContext(ctx, "SELECT count(*) FROM events WHERE kind='message' AND body=?", input.MessageID).Scan(&count); err != nil || count == 0 {
-				t.Fatalf("missing receipt notification: %d %v", count, err)
-			}
+			countTest(t, s, 1, notification, input.MessageID)
 		})
 	}
 }

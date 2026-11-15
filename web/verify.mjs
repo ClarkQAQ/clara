@@ -14,6 +14,7 @@ import { verifyAgentTurnNavigation } from './verify-agent-turn-navigation.mjs'
 import { verifyTurnReplies } from './verify-turn-replies.mjs'
 import { verifyFace } from './verify-face.mjs'
 import { verifyLibrary } from './verify-library.mjs'
+import { verifyClaraReactions } from './verify-clara-reactions.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const dir = await mkdtemp(join(tmpdir(), 'clara-e2e-'))
@@ -675,6 +676,11 @@ try {
       ]) {
         const name = engine + '-' + size
         const mobile = size === 'mobile'
+        if (process.env.CLARA_TEST_REACTIONS_ONLY || !process.env.CLARA_TEST_TURN_REPLIES_ONLY && !process.env.CLARA_TEST_LIBRARY_ONLY && !process.env.CLARA_TEST_FACE_ONLY && !process.env.CLARA_TEST_SESSION_ONLY && !process.env.CLARA_TEST_CONTEXT_ONLY && !process.env.CLARA_TEST_TURN_NAVIGATION_ONLY) {
+          await verifyClaraReactions(browser, {base, name, mobile, viewport, results, rpc})
+          console.log(name+': Clara reactions passed')
+        }
+        if (process.env.CLARA_TEST_REACTIONS_ONLY) continue
         if (process.env.CLARA_TEST_TURN_REPLIES_ONLY || !process.env.CLARA_TEST_LIBRARY_ONLY && !process.env.CLARA_TEST_FACE_ONLY && !process.env.CLARA_TEST_SESSION_ONLY && !process.env.CLARA_TEST_CONTEXT_ONLY && !process.env.CLARA_TEST_TURN_NAVIGATION_ONLY) {
           await verifyTurnReplies(browser, {base, name, mobile, viewport, rpc})
           console.log(name+': turn replies passed')
@@ -1185,13 +1191,27 @@ try {
         assert.equal(await button('显示会话过程').count(),0)
         assert.equal(await button('隐藏会话过程').count(),0)
         const claraRequest=page.waitForRequest('**/clara.v1.CloudService/SendClaraMessage')
+        const typing=page.locator('.clara-chat .clara-typing')
+        const sentMessage=page.locator('.clara-chat .message.mine').filter({hasText:'常驻 Clara 验证 SLOW_TEST'})
+        const receipt=sentMessage.locator('.message-receipt')
         await page.getByRole('textbox',{name:'发送消息'}).fill('常驻 Clara 验证 SLOW_TEST')
         await button('发送消息').click()
         assert.deepEqual((await claraRequest).postDataJSON().modelSelection,{alias:'demo',effort:'medium'})
         await page.locator('.clara-status').getByText('正在思考',{exact:true}).waitFor()
-        assert.equal(await page.locator('.clara-chat .working').count(),0)
+        await typing.waitFor()
+        await receipt.getByText('已读',{exact:true}).waitFor()
+        const dots=typing.locator('span')
+        assert.equal(await dots.count(),3)
+        assert.equal(new Set(await dots.evaluateAll(nodes=>nodes.map(node=>getComputedStyle(node).animationDelay))).size,3)
+        await page.emulateMedia({reducedMotion:'reduce'})
+        await page.waitForFunction(()=>document.documentElement.dataset.reducedMotion==='true')
+        assert.deepEqual(await dots.evaluateAll(nodes=>nodes.map(node=>getComputedStyle(node).animationName)),['none','none','none'])
+        await page.emulateMedia({reducedMotion:'no-preference'})
+        await page.waitForFunction(()=>document.documentElement.dataset.reducedMotion==='false')
         await shot('clara-thinking')
         await page.getByText('Clara 演示回复：常驻 Clara 验证 SLOW_TEST',{exact:true}).waitFor()
+        await receipt.waitFor({state:'hidden'})
+        await typing.waitFor({state:'hidden'})
         await page.waitForFunction(()=>document.querySelector('.clara-status')?.textContent==='')
         assert.equal(await page.locator('.clara-chat .process, .clara-chat .process-toggle, .clara-chat .process-line').count(),0)
         const residentHistory=await (await rpc('GetClaraTimeline',{id:resident.presentation.id},residentToken)).json()
@@ -1212,10 +1232,8 @@ try {
         await page.unroute('**/clara.v1.CloudService/GetClaraTimeline')
         await page.reload()
         await page.getByText('Clara 演示回复：常驻 Clara 验证 SLOW_TEST',{exact:true}).waitFor()
-        const receipt=page.locator('.mine').filter({hasText:'常驻 Clara 验证 SLOW_TEST'}).locator('.message-channel')
-        await receipt.getByText('已读',{exact:true}).waitFor()
-        assert.match(await receipt.locator('time').innerText(),/^\d{2}:\d{2}$/)
-        assert.equal(await receipt.getByText('Web',{exact:true}).count(),0)
+        assert.equal(await sentMessage.locator('.message-channel, time').count(),0)
+        assert(await page.locator('.clara-chat .timeline-body > time').count()>0)
         const peer=String(Date.now())
         const sentBubble=page.locator('.mine .bubble').filter({hasText:'常驻 Clara 验证 SLOW_TEST'})
         assert(await sentBubble.evaluate(element=>{
@@ -1303,13 +1321,22 @@ try {
         await button('聊天选项').click()
         await button('暂停').click()
         await page.getByText('Clara 已暂停 · 新消息将排队').waitFor()
-        await page.getByRole('textbox',{name:'发送消息'}).fill('暂停期间入队')
+        await page.getByRole('textbox',{name:'发送消息'}).fill('暂停期间入队 SLOW_TEST')
         await button('发送消息').click()
-        await page.locator('.queue-item').filter({hasText:'暂停期间入队'}).waitFor()
+        const queued=page.locator('.queue-item').filter({hasText:'暂停期间入队 SLOW_TEST'})
+        const delivered=queued.getByText('已送达',{exact:true})
+        await delivered.waitFor()
+        assert.equal(await queued.getByText('已读',{exact:true}).count(),0)
+        assert.equal(await typing.count(),0)
+        await delivered.waitFor({state:'hidden',timeout:2500})
+        assert(await queued.isVisible())
         await button('聊天选项').click()
         assert(await button('重置上下文').isDisabled())
         await button('重启').click()
-        await page.getByText('Clara 演示回复：暂停期间入队',{exact:true}).waitFor()
+        const promoted=page.locator('.clara-chat .message.mine').filter({hasText:'暂停期间入队 SLOW_TEST'})
+        await promoted.getByText('已读',{exact:true}).waitFor()
+        await page.getByText('Clara 演示回复：暂停期间入队 SLOW_TEST',{exact:true}).waitFor()
+        assert.equal(await promoted.locator('.message-receipt').count(),0)
         await button('聊天选项').click()
         page.once('dialog',dialog=>dialog.accept())
         await button('重置上下文').click()

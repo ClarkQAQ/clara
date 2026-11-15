@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 
 	"clara-cloud/internal/agent"
@@ -52,16 +53,62 @@ func (s *Server) SendClaraMessage(ctx context.Context, req *connect.Request[v1.S
 	}
 	return connect.NewResponse(&v1.SendClaraMessageResponse{TurnId: result.Msg.TurnId, MessageId: result.Msg.MessageId, Status: result.Msg.Status}), nil
 }
-func (s *Server) GetClaraTimeline(ctx context.Context, req *connect.Request[v1.GetClaraTimelineRequest]) (*connect.Response[v1.GetClaraTimelineResponse], error) {
-	if err := s.residentAccess(ctx, req.Header(), req.Msg.Id); err != nil {
-		return nil, err
-	}
-	result, err := s.GetTimeline(ctx, forwarded(req.Header(), &v1.GetTimelineRequest{Id: req.Msg.Id, After: req.Msg.After, Before: req.Msg.Before}))
+func (s *Server) SetClaraMessageReaction(ctx context.Context, req *connect.Request[v1.SetClaraMessageReactionRequest]) (*connect.Response[v1.SetClaraMessageReactionResponse], error) {
+	account, err := s.account(ctx, req.Header())
 	if err != nil {
 		return nil, err
 	}
-	m := result.Msg
-	return connect.NewResponse(&v1.GetClaraTimelineResponse{Messages: m.Messages, Turns: m.Turns, Cursor: m.Cursor, Process: m.Process, HasOlder: m.HasOlder, Queue: m.Queue, ContextOperations: m.ContextOperations}), nil
+	value, err := s.Agents.Clara.SetUserMessageReaction(ctx, account.ID, req.Msg.Id, req.Msg.MessageId, req.Msg.Emoji)
+	return response(&v1.SetClaraMessageReactionResponse{State: asClaraMessageReaction(value)}, s.rpcError(ctx, err))
+}
+
+func asClaraMessageReaction(value query.ClaraMessageReaction) *v1.ClaraMessageReactionState {
+	return &v1.ClaraMessageReactionState{MessageId: value.MessageID, UserEmoji: value.UserEmoji, ClaraEmoji: value.ClaraEmoji, Version: value.Version}
+}
+
+type timelineReactions struct {
+	after  int64
+	states []*v1.ClaraMessageReactionState
+}
+
+func (r *timelineReactions) load(ctx context.Context, q *query.Queries, conversation string, messages []query.Message) error {
+	ids := make([]string, 0, len(messages))
+	for _, message := range messages {
+		ids = append(ids, message.ID)
+	}
+	raw, err := json.Marshal(ids)
+	if err != nil {
+		return err
+	}
+	values, err := q.ClaraTimelineReactions(ctx, query.ClaraTimelineReactionsParams{
+		MessageIds: string(raw), ReactionsAfter: r.after, ConversationID: conversation,
+	})
+	if err != nil {
+		return err
+	}
+	for _, value := range values {
+		r.states = append(r.states, asClaraMessageReaction(value))
+	}
+	return nil
+}
+
+func (s *Server) GetClaraTimeline(ctx context.Context, req *connect.Request[v1.GetClaraTimelineRequest]) (*connect.Response[v1.GetClaraTimelineResponse], error) {
+	account, err := s.account(ctx, req.Header())
+	if err != nil {
+		return nil, err
+	}
+	reactions := timelineReactions{after: -1}
+	if req.Msg.ReactionsAfter != nil {
+		reactions.after = req.Msg.GetReactionsAfter()
+		if reactions.after < 0 {
+			return nil, s.rpcError(ctx, agent.ErrInvalid)
+		}
+	}
+	m, err := s.getTimeline(ctx, account.ID, &v1.GetTimelineRequest{Id: req.Msg.Id, After: req.Msg.After, Before: req.Msg.Before}, &reactions)
+	if err != nil {
+		return nil, s.rpcError(ctx, err)
+	}
+	return connect.NewResponse(&v1.GetClaraTimelineResponse{Messages: m.Messages, Turns: m.Turns, Cursor: m.Cursor, Process: m.Process, HasOlder: m.HasOlder, Queue: m.Queue, ContextOperations: m.ContextOperations, Reactions: reactions.states}), nil
 }
 func (s *Server) WatchClara(ctx context.Context, req *connect.Request[v1.WatchClaraRequest], stream *connect.ServerStream[v1.WatchClaraResponse]) error {
 	if err := s.residentAccess(ctx, req.Header(), req.Msg.Id); err != nil {

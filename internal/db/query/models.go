@@ -113,6 +113,20 @@ type ChannelOutbox struct {
 	Progress   int64
 }
 
+type ClaraMessageReaction struct {
+	MessageID  string
+	UserEmoji  string
+	ClaraEmoji string
+	Version    int64
+}
+
+type ClaraMessageReactionCall struct {
+	RunID     string
+	CallID    string
+	MessageID string
+	Emoji     string
+}
+
 type ContextOperation struct {
 	Sequence             int64
 	ID                   string
