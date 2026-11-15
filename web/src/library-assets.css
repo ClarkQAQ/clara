@@ -12,8 +12,6 @@
 .library-managed-row .library-open { flex:1; }
 .library-managed-name { display:grid; gap:2px; flex:1; min-width:0; overflow-wrap:anywhere; }
 .library-row-actions { display:flex; flex:none; align-items:center; gap:2px; }
-.library-confirm { display:grid; gap:14px; overflow-wrap:anywhere; }
-.library-confirm-actions { display:flex; justify-content:flex-end; gap:8px; }
 .library-conflicts { margin:0; padding-inline-start:22px; }
 .sticker-preview { display:grid; place-items:center; min-height:120px; margin-bottom:16px; padding:12px; background:var(--raised); border-radius:12px; }
 .sticker-preview img { max-width:100%; max-height:min(56dvh, 500px); object-fit:contain; }

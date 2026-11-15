@@ -1,0 +1,20 @@
+.work-dialog.confirmation-dialog {
+  width: min(440px, calc(100% - 28px));
+}
+
+.dialog-confirmation-content {
+  display: grid;
+  gap: 14px;
+  overflow-wrap: anywhere;
+}
+
+.dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.confirmation-dialog .dialog-actions > .danger {
+  color: light-dark(#a1282f, #ff9b9c);
+}

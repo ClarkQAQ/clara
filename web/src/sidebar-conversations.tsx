@@ -7,6 +7,7 @@ import {
 import { Code, ConnectError } from '@connectrpc/connect'
 import { api } from './api'
 import type { ConversationIndicator } from './conversation-activity'
+import { ConfirmAction, type ConfirmActionOptions } from './dialog'
 import { usePreferences } from './preferences'
 import { ProjectIcon, ProjectSettingsDialog, type ProjectSettings } from './project-settings'
 import { SidebarMenu, type SidebarMenuItem } from './sidebar-menu'
@@ -17,6 +18,13 @@ import type { SidebarGroup, SidebarState } from './rpc/clara/v1/preferences_pb'
 import './sidebar-conversations.css'
 
 export { ProjectIcon } from './project-settings'
+
+export const deleteConversationConfirmation = {
+  title: '永久删除聊天',
+  description: '这段聊天及其记录将被永久删除。',
+  label: '永久删除',
+  danger: true,
+} satisfies Omit<ConfirmActionOptions, 'run'>
 
 type Section = 'pinned' | 'projects' | 'recent'
 const conversationStatusLabels = {unread: '有未读回复', queued: '已排队', running: '正在生成', waiting_for_input: '等待回答'}
@@ -74,8 +82,14 @@ export function SidebarConversations({
 }) {
   const { sidebar: settings, setSidebar, ready } = usePreferences()
   const [menu, setMenu] = useState<Menu>()
-  useEffect(() => { if (!visible) setMenu(undefined) }, [visible])
   const [editing, setEditing] = useState<{ project?: SidebarGroup }>()
+  const [confirmation, setConfirmation] = useState<ConfirmActionOptions>()
+  useEffect(() => {
+    if (visible) return
+    setMenu(undefined)
+    setEditing(undefined)
+    setConfirmation(undefined)
+  }, [visible])
   const [busy, setBusy] = useState(false)
   const [sections, setSections] = useState<Record<Section, boolean>>({ pinned: true, projects: true, recent: true })
   const [drop, setDrop] = useState('')
@@ -175,10 +189,18 @@ export function SidebarConversations({
     newProjectChat(project)
   }
 
-  async function deleteProject(project: SidebarGroup) {
-    if (!window.confirm('删除这个项目？项目中的聊天会保留。')) return
-    await mutate(version => api.deleteSidebarGroup({ id: project.id, version }), true)
-    setEditing(undefined)
+  function confirmProjectDeletion(project: SidebarGroup) {
+    setConfirmation({
+      title: '删除项目',
+      description: `将删除项目「${project.title}」。项目中的聊天会保留。`,
+      label: '删除项目',
+      danger: true,
+      run: async () => {
+        await mutate(version => api.deleteSidebarGroup({ id: project.id, version }))
+        setEditing(undefined)
+        await refresh().catch(report)
+      },
+    })
   }
 
   async function saveProject(value: ProjectSettings) {
@@ -301,7 +323,10 @@ export function SidebarConversations({
         { id: 'project-down', label: '下移项目', icon: <ArrowDown />, disabled: index === peers.length - 1, action: () => moveProject(1) },
       ] : []),
       { id: 'delete-project', label: '删除项目', icon: <Trash2 />, danger: true, separated: true,
-        action: () => run(() => deleteProject(project)) },
+        action: () => {
+          closeMenu(true)
+          confirmProjectDeletion(project)
+        } },
     ]
   }
 
@@ -338,10 +363,14 @@ export function SidebarConversations({
         await refresh()
       }) },
       { id: 'delete', label: '删除', icon: <Trash2 />, danger: true, disabled: item.locked, action: () => {
-        if (window.confirm('永久删除这段聊天？')) run(async () => {
-          await api.deleteConversation({ id: item.id })
-          if (item.id === active) newChat()
-          await refresh()
+        closeMenu(true)
+        setConfirmation({
+          ...deleteConversationConfirmation,
+          run: async () => {
+            await api.deleteConversation({ id: item.id })
+            if (item.id === active) newChat()
+            await refresh().catch(report)
+          },
         })
       } },
     )
@@ -484,7 +513,8 @@ export function SidebarConversations({
     {visible && menu && menuItems && <SidebarMenu key={menuKey}
       anchor={menu.anchor} close={closeMenu} label={menu.kind === 'settings' ? '侧栏选项' : menu.kind === 'project' ? '项目选项' : '会话选项'}
       items={menuItems} compact={menu.kind !== 'settings'} />}
-    {editing && <ProjectSettingsDialog project={editing.project} close={() => setEditing(undefined)} save={saveProject}
-      report={report} busy={busy} remove={() => { if (editing.project) void deleteProject(editing.project).catch(report) }} />}
+    {visible && editing && <ProjectSettingsDialog project={editing.project} close={() => setEditing(undefined)} save={saveProject}
+      report={report} busy={busy} remove={() => { if (editing.project) confirmProjectDeletion(editing.project) }} />}
+    {visible && confirmation && <ConfirmAction action={confirmation} close={() => setConfirmation(undefined)} />}
   </SidebarScroll>
 }

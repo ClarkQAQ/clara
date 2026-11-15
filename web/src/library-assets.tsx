@@ -2,13 +2,12 @@ import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 
 import { Code, ConnectError } from '@connectrpc/connect'
 import { ArrowLeft, Download, File, Folder, Image, Plus, Search, Sparkles, SquarePen, Trash2, RotateCcw } from 'lucide-react'
 import { api, downloadResponse, libraryRequest } from './api'
+import { ConfirmAction, Dialog, type ConfirmActionOptions } from './dialog'
 import { useErrorReporter } from './error-provider'
 import { checkLibraryResponse, downloadSkills, listManagedSkills, listStickers, uploadSkillZip, type ManagedSkill, type SkillConflict, type StickerFile } from './library-api'
 import { TooltipButton } from './tooltip'
-import { Dialog, formatBytes } from './workspace'
+import { formatBytes } from './workspace'
 import './library-assets.css'
-
-export type Action = {title: string; description: ReactNode; label: string; danger?: boolean; run: () => Promise<void>}
 
 const nameOf = (path: string) => path.split('/').at(-1) || path
 const displayDate = (value: bigint | number) => value ? new Date(Number(value)).toLocaleString('zh-CN', {dateStyle:'medium', timeStyle:'short'}) : '—'
@@ -17,23 +16,6 @@ const supportedStickerTypes = ['image/png', 'image/jpeg', 'image/gif', 'image/we
 
 type StickerBatch = {controller: AbortController; directory: string; uploaded: number; replaced: number; skipped: number; failed: number}
 type StickerConflict = {batch: StickerBatch; file: File; path: string; remaining: File[]}
-
-export function ConfirmAction({ action, close }: {action: Action; close: () => void}) {
-  const report = useErrorReporter()
-  const [busy, setBusy] = useState(false)
-  return <Dialog title={action.title} close={() => {if (!busy) close()}}>
-    <div className="library-confirm">
-      <p>{action.description}</p>
-      <div className="library-confirm-actions">
-        <button type="button" className="chip" disabled={busy} onClick={close}>取消</button>
-        <button type="button" className={action.danger ? 'chip danger' : 'primary'} disabled={busy} onClick={() => {
-          setBusy(true)
-          void action.run().then(close).catch(report).finally(() => setBusy(false))
-        }}>{busy ? '处理中…' : action.label}</button>
-      </div>
-    </div>
-  </Dialog>
-}
 
 export function Empty({ icon: Icon, title, children }: {icon: ComponentType; title: string; children?: ReactNode}) {
   return <div className="library-empty"><Icon /><h2>{title}</h2>{children && <p className="subtle">{children}</p>}</div>
@@ -53,7 +35,7 @@ export function SkillsPage() {
   const [attempt, setAttempt] = useState(0)
   const [busy, setBusy] = useState(false)
   const [exporting, setExporting] = useState(false)
-  const [action, setAction] = useState<Action>()
+  const [action, setAction] = useState<ConfirmActionOptions>()
   const [conflict, setConflict] = useState<{file: File; value: SkillConflict}>()
   const [status, setStatus] = useState('')
   const uploadInput = useRef<HTMLInputElement>(null)
@@ -159,12 +141,12 @@ export function SkillsPage() {
         </li>)}
       </ul>}
     {conflict && <Dialog title={conflict.value.conflicts.length ? '覆盖同名技能' : '技能列表已更新'} close={() => {if (!busy) setConflict(undefined)}}>
-      <div className="library-confirm">
+      <div className="dialog-confirmation-content">
         {conflict.value.conflicts.length ? <>
           <p>以下技能已存在。覆盖后将使用 ZIP 中的版本，旧版本无法恢复：</p>
           <ul className="library-conflicts">{conflict.value.conflicts.map(id => <li key={id}>{id}</li>)}</ul>
         </> : <p>技能已在其他位置更新。确认后将继续上传。</p>}
-        <div className="library-confirm-actions">
+        <div className="dialog-actions">
           <button type="button" className="chip" disabled={busy} onClick={() => setConflict(undefined)}>取消</button>
           <button type="button" className="primary" disabled={busy} onClick={() => void upload(conflict.file, conflict.value.revision)}>{busy ? '处理中…' : conflict.value.conflicts.length ? '覆盖技能' : '继续上传'}</button>
         </div>
@@ -208,7 +190,7 @@ function StickerPreview({ file, close }: {file: StickerFile; close: () => void})
       {failed ? <p className="subtle">无法预览此文件。你仍可以下载。</p> : preview ?
         <img src={preview} alt={nameOf(file.path)} onError={() => setFailed(true)} /> : <p className="subtle" role="status">正在读取贴纸…</p>}
     </div>
-    <div className="library-confirm-actions"><button type="button" className="chip" onClick={() => void downloadSticker(file.path).catch(report)}><Download />下载贴纸</button></div>
+    <div className="dialog-actions"><button type="button" className="chip" onClick={() => void downloadSticker(file.path).catch(report)}><Download />下载贴纸</button></div>
   </Dialog>
 }
 
@@ -226,7 +208,7 @@ export function StickersPage() {
   const [busy, setBusy] = useState(false)
   const [rename, setRename] = useState<StickerFile>()
   const [preview, setPreview] = useState<StickerFile>()
-  const [action, setAction] = useState<Action>()
+  const [action, setAction] = useState<ConfirmActionOptions>()
   const [status, setStatus] = useState('')
   const [uploading, setUploading] = useState(false)
   const [conflict, setConflict] = useState<StickerConflict>()
@@ -391,9 +373,9 @@ export function StickersPage() {
       </ul>}
     {preview && <StickerPreview file={preview} close={() => setPreview(undefined)} />}
     {conflict && <Dialog title="覆盖同名贴纸" close={() => void resolveConflict(conflict, false)}>
-      <div className="library-confirm">
+      <div className="dialog-confirmation-content">
         <p>贴纸「{conflict.file.name}」已存在。覆盖后将使用上传的文件，旧版本无法恢复。</p>
-        <div className="library-confirm-actions">
+        <div className="dialog-actions">
           <button type="button" className="chip" disabled={busy} onClick={() => void resolveConflict(conflict, false)}>跳过此贴纸</button>
           <button type="button" className="primary" disabled={busy} onClick={() => void resolveConflict(conflict, true)}>{busy ? '正在覆盖…' : '覆盖贴纸'}</button>
         </div>
@@ -431,7 +413,7 @@ export function TrashPage() {
   const [loadFailed, setLoadFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [paging, setPaging] = useState(false)
-  const [action, setAction] = useState<Action>()
+  const [action, setAction] = useState<ConfirmActionOptions>()
   const [restoring, setRestoring] = useState('')
   const [status, setStatus] = useState('')
 

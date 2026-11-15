@@ -26,7 +26,7 @@ export function ErrorProvider({ children }: {children: ReactNode}) {
 
   useLayoutEffect(() => {
     const element = region.current
-    if (!element) return
+    if (!element?.isConnected) return
     element.hidePopover()
     if (errors.length) element.showPopover()
   }, [errors, portalTarget])

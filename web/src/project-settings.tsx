@@ -141,7 +141,10 @@ export function ProjectSettingsDialog({ project, close, save, remove, report, bu
         创建项目后，可以在项目设置中添加项目规则。
       </p>}
       <div className="project-settings-actions">
-        {project && <button type="button" className="chip danger" disabled={busy} onClick={remove}>删除项目</button>}
+        {project && <button type="button" className="chip danger" disabled={busy} onClick={event => {
+          event.currentTarget.focus({preventScroll: true})
+          remove()
+        }}>删除项目</button>}
         <button className="primary" disabled={busy || !value.title.trim()}>{project ? '保存设置' : '创建项目'}</button>
       </div>
     </form>

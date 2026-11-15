@@ -1,0 +1,94 @@
+import { useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { X } from 'lucide-react'
+import { useErrorDialogTarget, useErrorReporter } from './error-provider'
+import './dialog.css'
+
+type DialogProps = {
+  title: string
+  close: () => void
+  children: ReactNode
+  className?: string
+  descriptionId?: string
+  initialFocus?: RefObject<HTMLElement | null>
+  closeDisabled?: boolean
+}
+
+export function Dialog({ title, close, children, className = '', descriptionId, initialFocus, closeDisabled }: DialogProps) {
+  const ref = useRef<HTMLDialogElement>(null)
+  const registerErrors = useErrorDialogTarget()
+  useLayoutEffect(() => {
+    const dialog = ref.current
+    if (!dialog) return
+    dialog.showModal()
+    initialFocus?.current?.focus({preventScroll: true})
+    const unregisterErrors = registerErrors(dialog)
+    return () => {
+      dialog.close()
+      unregisterErrors()
+    }
+  }, [initialFocus, registerErrors])
+
+  return <dialog ref={ref} aria-label={title} aria-describedby={descriptionId} className={'work-dialog ' + className}
+    onCancel={event => {
+      event.preventDefault()
+      if (!closeDisabled) close()
+    }}
+    onClick={event => {
+      if (!closeDisabled && event.target === event.currentTarget) close()
+    }}>
+    <div className="dialog-content">
+      <header>
+        <h2>{title}</h2>
+        <button type="button" className="icon" aria-label="关闭" disabled={closeDisabled} onClick={close}><X /></button>
+      </header>
+      {children}
+    </div>
+  </dialog>
+}
+
+export type ConfirmActionOptions = {
+  title: string
+  description: ReactNode
+  label: string
+  danger?: boolean
+  run: () => Promise<void>
+}
+
+export function ConfirmAction({ action, close }: {action: ConfirmActionOptions; close: () => void}) {
+  const report = useErrorReporter()
+  const descriptionId = useId()
+  const cancel = useRef<HTMLButtonElement>(null)
+  const pending = useRef(false)
+  const [busy, setBusy] = useState(false)
+
+  function dismiss() {
+    if (!pending.current) close()
+  }
+
+  async function submit() {
+    if (pending.current) return
+    pending.current = true
+    setBusy(true)
+    try {
+      await action.run()
+      close()
+    } catch (reason) {
+      report(reason)
+    } finally {
+      pending.current = false
+      setBusy(false)
+    }
+  }
+
+  return <Dialog title={action.title} className="confirmation-dialog" descriptionId={descriptionId} initialFocus={cancel}
+    close={dismiss} closeDisabled={busy}>
+    <div className="dialog-confirmation-content">
+      <div id={descriptionId}>{action.description}</div>
+      <div className="dialog-actions">
+        <button ref={cancel} type="button" className="chip" disabled={busy} onClick={dismiss}>取消</button>
+        <button type="button" className={action.danger ? 'chip danger' : 'primary'} disabled={busy}
+          onClick={() => void submit()}>{busy ? '处理中…' : action.label}</button>
+      </div>
+    </div>
+  </Dialog>
+}

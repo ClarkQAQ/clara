@@ -8,6 +8,7 @@ import {
 } from 'lucide-react'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { api, download, fileRequest, tokenKey } from './api'
+import { ConfirmAction, type ConfirmActionOptions } from './dialog'
 import { ErrorProvider, useErrorReporter } from './error-provider'
 import { errorMessage, isCanceled, isFormError } from './errors'
 import type { Account } from './rpc/clara/v1/accounts_pb'
@@ -38,7 +39,7 @@ import { PreferencesProvider, usePreferences } from './preferences'
 import { getTimelineViewport, useChatScroll } from './chat-scroll'
 import { useSmartPunctuation } from './smart-punctuation'
 import { useInputActivity } from './use-input-activity'
-import { ProjectIcon, SidebarConversations } from './sidebar-conversations'
+import { deleteConversationConfirmation, ProjectIcon, SidebarConversations } from './sidebar-conversations'
 import { conversationIndicator, ReplyNotices, useConversationActivity, type ConversationIndicator } from './conversation-activity'
 import { ClaraAvatar, HomeGreeting, claraAvatarPresets } from './clara-avatar'
 import { ClaraFace } from './clara-face'
@@ -691,7 +692,8 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
         <Chat key={current.id} conversation={current} branchSource={branchSource} refresh={refresh} onTitle={updateTimelineTitle}
           goHome={() => choose('chat')} openConversation={id => choose('chat',id)}
           catalog={catalog} choice={modelChoice} changeModel={changeModel} savingModel={savingModel} refreshCatalog={refreshCatalog} report={report}
-          project={project} faceSlot={faceSlot} activity={activities.get(current.id)} visible={foreground && !drawer && !search && page === 'chat' && (current.temporary || currentChat === current.id)} markRead={markRead} /> :
+          project={project} faceSlot={faceSlot} activity={activities.get(current.id)} pageActive={page === 'chat'}
+          visible={foreground && !drawer && !search && page === 'chat' && (current.temporary || currentChat === current.id)} markRead={markRead} /> :
         active ? <div className="empty-main"><p>正在读取会话</p><button className="chip" onClick={() => choose('chat')}>返回主页</button></div> :
           <section className={temporaryMode ? 'home temporary-home' : 'home'}>
             {temporaryMode ? <div className="temporary-intro">
@@ -730,14 +732,16 @@ type ComposerSubmission = {
   withdrawnMessageId?: string
 }
 
-function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabel = '停止回复', forceQueue = false, onFile, catalog, choice, changeModel, refreshCatalog, report, planPrompt, focusRequest, conversationId, queue, setQueue, queueReceipt, project, suspended = false, questionOpen = false, showAlongsidePlan = false, compact = false, onInputActivity, onActionsOpenChange, visible = true, timelineRevision }: {
+type QueueAction = 'resume' | 'steer' | 'remove' | 'withdraw'
+
+function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabel = '停止回复', forceQueue = false, onFile, catalog, choice, changeModel, refreshCatalog, report, planPrompt, focusRequest, conversationId, queue, setQueue, queueReceipt, project, suspended = false, questionOpen = false, showAlongsidePlan = false, compact = false, onInputActivity, onActionsOpenChange, pageActive = true, visible = true, timelineRevision }: {
   conversationId?: string; queue?: MessageQueue; setQueue?: (queue: MessageQueue) => void
   queueReceipt?: (id: string) => string | undefined
   onSend: (text: string, paths: string[], requestId: string, options: ComposerSubmission) => Promise<void>; busy?: boolean; placeholder: string; reply?: ChatMessage;
   clearReply?: () => void; stop?: () => Promise<unknown>; stopLabel?: string; forceQueue?: boolean; onFile?: (file: File) => Promise<string>
   catalog?:ListModelsResponse; choice:ModelChoice; changeModel:(choice:ModelChoice)=>Promise<void>; refreshCatalog:()=>void; report:ErrorHandler
   planPrompt?: React.ReactNode; focusRequest?: number; compact?: boolean; project?: SidebarGroup; suspended?: boolean; questionOpen?: boolean; showAlongsidePlan?: boolean
-  onInputActivity?: (active: boolean) => void; onActionsOpenChange?: (open: boolean) => void; visible?: boolean; timelineRevision?: bigint
+  onInputActivity?: (active: boolean) => void; onActionsOpenChange?: (open: boolean) => void; pageActive?: boolean; visible?: boolean; timelineRevision?: bigint
 }) {
   const [value, setValue] = useState('')
   const {appearance, composer: composerPreference, ready: preferencesReady}=usePreferences()
@@ -755,6 +759,8 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
   const [restoredReply, setRestoredReply] = useState<string>()
   const [restoredQuestion, setRestoredQuestion] = useState<{id: string; quote: string}>()
   const [confirmation, setConfirmation] = useState<{version: bigint; count: number}>()
+  const [pendingWithdrawal, setPendingWithdrawal] = useState<string>()
+  const focusAfterWithdrawal = useRef(false)
   const [uploading, setUploading] = useState(false)
   const input = useRef<HTMLTextAreaElement>(null)
   const uploader = useRef<HTMLInputElement>(null)
@@ -769,6 +775,11 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
   useLayoutEffect(() => {
     if (focusRequest) input.current?.focus()
   }, [focusRequest])
+  useLayoutEffect(() => {
+    if (pendingWithdrawal || acting || !focusAfterWithdrawal.current) return
+    focusAfterWithdrawal.current = false
+    if (pageActive && !hideComposer && !suspended) input.current?.focus()
+  }, [pendingWithdrawal, acting, pageActive, hideComposer, suspended])
   useLayoutEffect(() => {
     onActionsOpenChange?.(addMenu)
   }, [addMenu, onActionsOpenChange])
@@ -800,6 +811,9 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
   useEffect(() => {
     if (forceQueue) setConfirmation(undefined)
   }, [forceQueue])
+  useEffect(() => {
+    if (!pageActive || suspended || hideComposer) setPendingWithdrawal(undefined)
+  }, [pageActive, suspended, hideComposer])
   function closeActions() {
     setAddMenu(false)
     input.current?.focus()
@@ -830,16 +844,23 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
     window.addEventListener('blur',reset)
     return () => {window.removeEventListener('keydown',key);window.removeEventListener('keyup',key);window.removeEventListener('blur',reset)}
   }, [])
-  async function queueAction(action: 'resume' | 'steer' | 'remove' | 'withdraw', item?: QueuedMessage) {
+  function queueAction(action: QueueAction, item?: QueuedMessage) {
+    if (action === 'withdraw' && item && (hasContent || reply || restoredReply || restoredQuestion)) {
+      if (!actionLock.current && !sendLock.current) setPendingWithdrawal(item.id)
+      return
+    }
+    void updateQueue(action, item?.id).catch(report)
+  }
+
+  async function updateQueue(action: QueueAction, messageId?: string) {
     if (!conversationId || !queue || actionLock.current || sendLock.current) return
     if (forceQueue && (action === 'resume' || action === 'steer')) return
-    if (action === 'withdraw' && (hasContent || reply || restoredReply || restoredQuestion) && !window.confirm('输入框已有草稿，要替换为这条排队消息吗？')) return
     actionLock.current = true
     setActing(true)
     try {
-      const key = action + ':' + (item?.id ?? '')
+      const key = action + ':' + (messageId ?? '')
       if (queueRequest.current?.key !== key) queueRequest.current = {key,id:crypto.randomUUID(),version:queue.version}
-      const result = await api.updateMessageQueue({id:conversationId,messageId:item?.id,action,version:queueRequest.current.version,requestId:queueRequest.current.id})
+      const result = await api.updateMessageQueue({id:conversationId,messageId,action,version:queueRequest.current.version,requestId:queueRequest.current.id})
       queueRequest.current=undefined
       if (result.queue) setQueue?.(result.queue)
       if (result.withdrawn) {
@@ -852,12 +873,13 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
         setRestoredQuestion(item.questionQuote ? {id: item.id, quote: item.questionQuote} : undefined)
         requestId.current = ''
         setAddMenu(false)
-        input.current?.focus()
+        if (pendingWithdrawal) focusAfterWithdrawal.current = true
+        else input.current?.focus()
       }
     } catch (reason) {
       if ([Code.Aborted,Code.InvalidArgument,Code.FailedPrecondition,Code.NotFound].includes(ConnectError.from(reason).code)) queueRequest.current=undefined
-      report(reason)
       void api.getMessageQueue({id:conversationId}).then(result => {if(result.queue)setQueue?.(result.queue)}).catch(() => {})
+      throw reason
     } finally {actionLock.current=false;setActing(false)}
   }
   async function stopReply() {
@@ -899,7 +921,7 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
   return <>{!questionOpen && planPrompt && <div className="plan-composer">
     {planPrompt}{hideComposer && <ModelPicker catalog={catalog} choice={choice} change={changeModel} refresh={refreshCatalog} />}
   </div>}
-  {queue && !hideComposer && <ComposerQueue queue={queue} busy={acting || sending} forceQueue={forceQueue} receipt={queueReceipt} action={(action,item) => void queueAction(action,item)} report={report} />}
+  {queue && !hideComposer && <ComposerQueue queue={queue} busy={acting || sending} forceQueue={forceQueue} receipt={queueReceipt} action={queueAction} report={report} />}
   <form ref={composer} className="composer" data-compact={compact} data-actions-open={addMenu} hidden={hideComposer} onSubmit={event => {event.preventDefault(); void send()}}>
     {(reply || restoredReply || restoredQuestion) && <div className="quote-preview"><Reply /><span>{reply ? (reply.proposal?.markdown ?? reply.text).slice(0, 120) : restoredQuestion?.quote ?? '引用原消息'}</span><IconButton label="取消引用" disabled={sending || acting} onClick={() => {clearReply?.();setRestoredReply(undefined);setRestoredQuestion(undefined);requestId.current=''}}><X /></IconButton></div>}
     {(attachments.length>0 || skills.length>0) && <div className="composer-attachments">{attachments.map(file => <div className="attachment-chip" key={file.path}><File /><span>{file.name}</span><IconButton label={'移除 ' + file.name} disabled={sending || acting} onClick={() => {
@@ -950,7 +972,7 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
         tooltip={hasContent && followup && !queueOnly ? `${buttonLabel} · 切换${sendMode(altHeld) === 'queue' ? '引导' : '排队'}` : buttonLabel}
         shortcut={hasContent && followup && !queueOnly ? 'Alt' : undefined}
         disabled={addMenu || sending || acting || (hasContent ? busy || uploading || blockedProjectInput || !preferencesReady : !stop && (!queuePaused || forceQueue))}
-        onClick={event => {if(hasContent)void send(event.altKey);else if(stop)void stopReply();else if(queuePaused)void queueAction('resume')}}>
+        onClick={event => {if(hasContent)void send(event.altKey);else if(stop)void stopReply();else if(queuePaused)queueAction('resume')}}>
         {hasContent ? <ArrowUp /> : stop ? <Square className="stop-symbol" size={14} fill="currentColor" /> : queuePaused ? <Play size={20} fill="currentColor" /> : <ArrowUp />}
       </TooltipButton>
     </div>
@@ -962,6 +984,13 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
     <p>你即将发送一条消息。要清除之前已排队的 {confirmation.count} 条消息吗？</p>
     <footer><button type="button" className="chip danger" disabled={sending} onClick={() => void send(false,'clear')}>清空队列</button><button type="button" className="primary" disabled={sending} onClick={() => void send(false,'keep')}>发送消息</button></footer>
   </Dialog>}
+  {pageActive && !hideComposer && pendingWithdrawal && <ConfirmAction action={{
+    title: '替换草稿',
+    description: '取回这条排队消息进行编辑会覆盖输入框中的草稿。',
+    label: '替换草稿',
+    danger: true,
+    run: () => updateQueue('withdraw', pendingWithdrawal),
+  }} close={() => setPendingWithdrawal(undefined)} />}
   {filePicker && workspaceAccess && !questionOpen && <FilePicker close={()=>setFilePicker(false)} report={report} pick={file=>{
     requestId.current=''
     setAttachments(items=>items.some(item=>item.path===file.path)?items:[...items,{path:file.path,name:file.path.split('/').at(-1) || file.path}])
@@ -1283,10 +1312,10 @@ type ContextRequest = {
   resolve: (operation?: ContextOperation) => void
 }
 
-function Chat({ conversation, branchSource, refresh, onTitle, goHome, openConversation, catalog, choice, changeModel, savingModel, refreshCatalog, report, project, activity, visible, markRead, faceSlot }: {
+function Chat({ conversation, branchSource, refresh, onTitle, goHome, openConversation, catalog, choice, changeModel, savingModel, refreshCatalog, report, project, activity, pageActive, visible, markRead, faceSlot }: {
   conversation: Conversation; refresh: () => Promise<void>; goHome: () => void; openConversation: (id:string) => void; catalog?:ListModelsResponse; refreshCatalog:()=>void; report: ErrorHandler
   choice:ModelChoice; changeModel:(choice:ModelChoice)=>Promise<void>; savingModel:boolean; project?:SidebarGroup; branchSource?:Conversation
-  activity?:ConversationActivity; visible:boolean; markRead:(id:string,sequence:bigint)=>void
+  activity?:ConversationActivity; pageActive:boolean; visible:boolean; markRead:(id:string,sequence:bigint)=>void
   onTitle: (id: string, value: TimelineTitle) => void
   faceSlot: HTMLSpanElement | null
 }) {
@@ -1325,6 +1354,11 @@ function Chat({ conversation, branchSource, refresh, onTitle, goHome, openConver
     if (!visible || !online) setReactionMenu(undefined)
   }, [visible, online])
   const [menu, setMenu] = useState(false)
+  const chatOptions = useRef<HTMLButtonElement>(null)
+  const [confirmation, setConfirmation] = useState<ConfirmActionOptions>()
+  useEffect(() => {
+    if (!pageActive) setConfirmation(undefined)
+  }, [pageActive])
   const [devices, setDevices] = useState<Device[]>([])
   const [channels, setChannels] = useState<Channel[]>([])
   const [speechEnabled, setSpeechEnabled] = useState(false)
@@ -1546,9 +1580,29 @@ function Chat({ conversation, branchSource, refresh, onTitle, goHome, openConver
     try { await api.updateConversation({id:conversation.id, archived:!conversation.archived}); await refresh(); setMenu(false) } catch (reason) {report(reason)}
   }
 
+  function requestConfirmation(action: ConfirmActionOptions, trigger: HTMLElement | null) {
+    trigger?.focus({preventScroll: true})
+    setConfirmation(action)
+  }
+
+  function confirmFromMenu(action: ConfirmActionOptions) {
+    setMenu(false)
+    requestConfirmation(action, chatOptions.current)
+  }
+
+  function retryDelivery(turnId: string, trigger: HTMLButtonElement, messageId?: string) {
+    requestConfirmation({
+      title: messageId ? '重新发送渠道消息' : '重新发送渠道回复',
+      description: messageId ? '请先核对渠道是否收到这条消息，确认未收到后再重新发送。' : '请先核对渠道是否收到这条回复，确认未收到后再重新发送。',
+      label: '重新发送',
+      run: async () => { await api.retryChannelDelivery({id: conversation.id, turnId, messageId}) },
+    }, trigger)
+  }
+
   async function remove() {
-    if (!confirm('永久删除这段聊天？')) return
-    try { await api.deleteConversation({id:conversation.id}); goHome(); await refresh() } catch (reason) {report(reason)}
+    await api.deleteConversation({id: conversation.id})
+    goHome()
+    await refresh().catch(report)
   }
 
   async function toggleLock() {
@@ -1616,16 +1670,14 @@ function Chat({ conversation, branchSource, refresh, onTitle, goHome, openConver
     const error = !conversation.clara || turn.id === latestResidentResult?.id || turn.requiresConfirmation ? turn.error : ''
     const notices = <>
       {error && <p className="error">{error}</p>}
-      {turn.requiresConfirmation && <button className="chip" disabled={conversation.locked} onClick={() => {
-        if (confirm('确认已核对上一次操作的结果？确认后可以发送新消息继续。')) {
-          void api.confirmInterruptedTurn({id:conversation.id,turnId:turn.id}).catch(report)
-        }
-      }}>已核对，允许继续</button>}
-      {delivery && <div><p className="error">{delivery.text}</p><button className="chip" disabled={conversation.locked} onClick={() => {
-        if (confirm('确认渠道没有收到这条回复，再重新发送？')) {
-          void api.retryChannelDelivery({id:conversation.id,turnId:turn.id}).catch(report)
-        }
-      }}>重新发送渠道回复</button></div>}
+      {turn.requiresConfirmation && <button className="chip" disabled={conversation.locked} onClick={event => requestConfirmation({
+        title: '核对上一次操作',
+        description: '请确认已核对上一次操作的结果。确认后可以发送新消息继续。',
+        label: '允许继续',
+        run: async () => { await api.confirmInterruptedTurn({id: conversation.id, turnId: turn.id}) },
+      }, event.currentTarget)}>已核对，允许继续</button>}
+      {delivery && <div><p className="error">{delivery.text}</p><button className="chip" disabled={conversation.locked}
+        onClick={event => retryDelivery(turn.id, event.currentTarget)}>重新发送渠道回复</button></div>}
     </>
     if (!conversation.clara) {
       const files = filesByGroup.get(turn.id)
@@ -1649,8 +1701,9 @@ function Chat({ conversation, branchSource, refresh, onTitle, goHome, openConver
   }
 
   async function control(action:ClaraAction) {
-    if(action===ClaraAction.RESET && !confirm('重置 Clara 的模型上下文？聊天记录仍可查看。'))return
-    try{await api.controlClara({id:conversation.id,action});setMenu(false);await refresh()}catch(reason){report(reason)}
+    await api.controlClara({id: conversation.id, action})
+    setMenu(false)
+    await refresh().catch(report)
   }
 
   const byTurn = new Map(turns.map(turn => [turn.id, turn]))
@@ -1756,7 +1809,7 @@ function Chat({ conversation, branchSource, refresh, onTitle, goHome, openConver
       onOpenChange: (open: boolean) => setReactionMenu(current => open ? message.id : current === message.id ? undefined : current),
     } : undefined
     const receipt = receipts.get(message.id)
-    const renderMessage = (draft?: string, reveals?: ReplyReveal[]) => <Message key={message.id} ownerId={conversation.id} message={message} draft={draft}
+    const renderMessage = (draft?: string, reveals?: ReplyReveal[]) => <Message key={message.id} message={message} draft={draft} retryDelivery={retryDelivery}
       receipt={receipt?.queued ? undefined : receipt?.text}
       reaction={reaction}
       timelineTurn={groupId} turnTarget={turnTarget === message.id} turnFiles={files} showFiles={hostsFiles && message.role === 'assistant'}
@@ -1788,19 +1841,25 @@ function Chat({ conversation, branchSource, refresh, onTitle, goHome, openConver
     {!conversation.temporary && <div className="floating-actions">
       {conversation.clara && <IconButton label="Clara 详情" aria-expanded={panel} aria-controls="clara-details" onClick={() => {setPanel(!panel);setMenu(false)}}><SlidersHorizontal /></IconButton>}
       <div className="menu-anchor chat-options">
-        <IconButton label="聊天选项" onClick={() => setMenu(!menu)}><MoreHorizontal /></IconButton>
+        <IconButton ref={chatOptions} label="聊天选项" onClick={() => setMenu(!menu)}><MoreHorizontal /></IconButton>
         {menu && <div className="popup">
           <button className="nav-row" disabled={conversation.locked} onClick={() => {setMenu(false);if(conversation.clara)setCustomize(true);else setRename(true)}}><SquarePen />重命名</button>
           {!conversation.clara && <button className="nav-row" disabled={locking || !!running || forceQueue} onClick={() => void toggleLock()}>
             {conversation.locked ? <LockOpen /> : <Lock />}{conversation.locked ? '解锁聊天' : '锁定聊天'}
           </button>}
           {conversation.clara && <>
-            {conversation.paused ? <button className="nav-row" onClick={()=>void control(ClaraAction.RESTART)}><RotateCcw />重启</button> :
-              <button className="nav-row" onClick={()=>void control(ClaraAction.PAUSE)}><Pause />暂停</button>}
-            <button className="nav-row" disabled={!!running || forceQueue || !!queue?.messages.length} onClick={()=>void control(ClaraAction.RESET)}><RotateCcw />重置上下文</button>
+            {conversation.paused ? <button className="nav-row" onClick={() => void control(ClaraAction.RESTART).catch(report)}><RotateCcw />重启</button> :
+              <button className="nav-row" onClick={() => void control(ClaraAction.PAUSE).catch(report)}><Pause />暂停</button>}
+            <button className="nav-row" disabled={!!running || forceQueue || !!queue?.messages.length} onClick={() => confirmFromMenu({
+              title: '重置上下文',
+              description: '这会重置 Clara 的模型上下文。聊天记录仍可查看。',
+              label: '重置上下文',
+              danger: true,
+              run: () => control(ClaraAction.RESET),
+            })}><RotateCcw />重置上下文</button>
           </>}
           {!conversation.clara && <><button className="nav-row" disabled={conversation.locked} onClick={() => void archive()}><Archive />{conversation.archived ? '恢复' : '归档'}</button>
-            <button className="nav-row danger" disabled={conversation.locked} onClick={() => void remove()}><Trash2 />永久删除</button></>}
+            <button className="nav-row danger" disabled={conversation.locked} onClick={() => confirmFromMenu({...deleteConversationConfirmation, run: remove})}><Trash2 />永久删除</button></>}
           {!conversation.clara && <button className="nav-row" disabled={conversation.locked || !!running || forceQueue} onClick={() => void branch()}>创建分支</button>}
           <button className="nav-row" disabled={rewriteDisabled} onClick={() => void rewriteContext('compress')}>压缩上下文</button>
           <button className="nav-row" disabled={rewriteDisabled} onClick={() => void rewriteContext('fold')}>折叠上下文</button>
@@ -1849,7 +1908,7 @@ function Chat({ conversation, branchSource, refresh, onTitle, goHome, openConver
         {questionOpen && synchronousQuestion && <QuestionCard key={synchronousQuestion.sequence.toString()} event={synchronousQuestion} conversation={conversation.id}
           selected={visible} disabled={!online} report={report} onSubmit={() => jumpToLatest()} />}
         {!conversation.archived && <Composer suspended={conversation.locked} questionOpen={questionOpen} showAlongsidePlan={asynchronousQuestions.length > 0} compact={conversation.clara || conversation.temporary} onSend={send} conversationId={conversation.id} queue={queue} setQueue={setQueue} catalog={catalog} choice={choice} changeModel={changeModel} refreshCatalog={refreshCatalog} report={report} busy={savingModel || retrying} placeholder="发送消息" reply={reply} clearReply={() => setReply(undefined)} focusRequest={focusRequest} project={project} timelineRevision={timelineRevision}
-          onInputActivity={setInputActive} visible={visible}
+          onInputActivity={setInputActive} pageActive={pageActive} visible={visible}
           queueReceipt={id => {const receipt = receipts.get(id); return receipt?.queued ? receipt.text : undefined}}
           planPrompt={proposal && <PlanPrompt busy={approving||savingModel} approve={() => void approvePlan(proposal)} revise={() => dismissProposal(proposal, true)} dismiss={() => dismissProposal(proposal)} />}
           onFile={attach} forceQueue={forceQueue} stop={forceQueue || running ? stopChat : undefined}
@@ -1877,7 +1936,7 @@ function Chat({ conversation, branchSource, refresh, onTitle, goHome, openConver
       <section><h3>近期活动</h3><p className="subtle">{running?.state==='queued'?'任务已排队':running?'任务执行中':turns.length?'最近任务已结束':'最近无活动'}</p></section>
       <section><h3>输出内容</h3>
         {!outputs.length && <p className="subtle">暂无输出文件</p>}
-        {outputs.map(message => message.attachments.length ? message.attachments.map(file=><Attachment key={message.id+file.path} value={file} report={report} />) : <Message key={message.id} ownerId={conversation.id} message={message} onReply={() => setReply(message)} report={report} />)}
+        {outputs.map(message => message.attachments.length ? message.attachments.map(file=><Attachment key={message.id+file.path} value={file} report={report} />) : <Message key={message.id} message={message} retryDelivery={retryDelivery} onReply={() => setReply(message)} report={report} />)}
       </section>
     </aside>}
     {contactPlatform && <Dialog title={'随时联系 '+conversation.title} className="contact-dialog" close={()=>{setContactPlatform(undefined);setPanel(true)}}>
@@ -1885,6 +1944,7 @@ function Chat({ conversation, branchSource, refresh, onTitle, goHome, openConver
       <Integrations section="channels" initialPlatform={contactPlatform} onChannelsChange={setChannels} report={report} />
     </Dialog>}
     {customize && <ClaraCustomize conversation={conversation} close={()=>setCustomize(false)} refresh={refresh} report={report} />}
+    {pageActive && confirmation && <ConfirmAction action={confirmation} close={() => setConfirmation(undefined)} />}
     {!conversation.clara && !conversation.locked && goalOpen && <div className="modal-veil" onClick={() => setGoalOpen(false)}>
       <form className="modal" onClick={event => event.stopPropagation()} onSubmit={event => {
         event.preventDefault()
@@ -1910,11 +1970,12 @@ function Chat({ conversation, branchSource, refresh, onTitle, goHome, openConver
   </div>
 }
 
-function Message({ ownerId, message, draft, reveals, live, quote, onReply, report, speechEnabled, ordinary, timelineTurn, turnTarget, turnFiles, showFiles, reaction, receipt }: {
-  ownerId: string; message: ChatMessage; draft?: string; reveals?: ReplyReveal[]; live?: boolean; quote?: ChatMessage; onReply?: () => void; report: ErrorHandler; speechEnabled?: boolean
+function Message({ message, draft, reveals, live, quote, onReply, report, speechEnabled, ordinary, timelineTurn, turnTarget, turnFiles, showFiles, reaction, receipt, retryDelivery }: {
+  message: ChatMessage; draft?: string; reveals?: ReplyReveal[]; live?: boolean; quote?: ChatMessage; onReply?: () => void; report: ErrorHandler; speechEnabled?: boolean
   ordinary?: {branch?: () => void; feedback?: (value: MessageFeedback) => Promise<void>; regenerate?: () => void; retrying?: boolean}
   timelineTurn?: string; turnTarget?: boolean; turnFiles?: TurnFile[]; showFiles?: boolean; receipt?: string
   reaction?: Omit<React.ComponentProps<typeof ClaraReactionButton>, 'messageId'>
+  retryDelivery: (turnId: string, trigger: HTMLButtonElement, messageId: string) => void
 }) {
   const [audio, setAudio] = useState('')
   const [speaking, setSpeaking] = useState(false)
@@ -1978,9 +2039,8 @@ function Message({ ownerId, message, draft, reveals, live, quote, onReply, repor
         <span className="channel-name" title={message.channelLabel || '历史渠道未知'}>{message.channelLabel || '历史渠道未知'}</span>
         <span className="message-receipt">{({read:'已读',pending:'待发送',sending:'发送中',delivered:'已送达',interrupted:'待核对',canceled:'已取消'} as Record<string,string>)[message.deliveryState] ?? (mine?'已发送':message.deliveryState)}</span>
         {mine && <time dateTime={new Date(Number(message.createdAt)).toISOString()}>{new Date(Number(message.createdAt)).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false})}</time>}
-        {message.deliveryState === 'interrupted' && <button className="chip" onClick={() => {
-          if (confirm('确认渠道没有收到这条消息，再重新发送？')) void api.retryChannelDelivery({id:ownerId,turnId:message.turnId,messageId:message.id}).catch(report)
-        }}>重新发送</button>}
+        {message.deliveryState === 'interrupted' && <button className="chip"
+          onClick={event => retryDelivery(message.turnId, event.currentTarget, message.id)}>重新发送</button>}
       </div>}
     </div>
     {showFiles && turnFiles && <TurnFiles files={turnFiles} report={report} groupId={timelineTurn} />}
@@ -2154,6 +2214,8 @@ function FilesPage({ report,createOpen,setCreateOpen }: {report:ErrorHandler;cre
   const [directory,setDirectory]=useState('/')
   const [files,setFiles]=useState<ClaraFile[]>([])
   const [fileMenu,setFileMenu]=useState('')
+  const fileOptions = useRef<HTMLButtonElement>(null)
+  const [confirmation, setConfirmation] = useState<ConfirmActionOptions>()
   const [term,setTerm]=useState('')
   const [grid,setGrid]=useState(false)
   const [folder,setFolder]=useState(false)
@@ -2174,6 +2236,27 @@ function FilesPage({ report,createOpen,setCreateOpen }: {report:ErrorHandler;cre
     if(!result.ok)throw new Error(await result.text())
     await refresh()
   }
+
+  function moveToTrash(file: ClaraFile) {
+    setFileMenu('')
+    async function remove() {
+      await api.deleteFile({path: file.path, recursive: file.directory})
+      await refresh().catch(report)
+    }
+    if (!file.directory) {
+      void remove().catch(report)
+      return
+    }
+    fileOptions.current?.focus({preventScroll: true})
+    setConfirmation({
+      title: '将文件夹移到回收站',
+      description: '将此文件夹及其中的文件移到回收站？',
+      label: '移到回收站',
+      danger: true,
+      run: remove,
+    })
+  }
+
   return <section className="library-page">
     <header className="library-heading">
       <h1>文件</h1>
@@ -2204,11 +2287,14 @@ function FilesPage({ report,createOpen,setCreateOpen }: {report:ErrorHandler;cre
           <span className="library-file-icon">{file.directory?<Folder />:<File />}</span><span>{file.path.split('/').at(-1)}{term&&<small>{file.path}</small>}</span>
         </button>
         <small>{file.directory?'—':formatBytes(file.size)}</small><small>{file.modifiedAt?new Date(Number(file.modifiedAt)).toLocaleDateString():'—'}</small>
-        <div className="menu-anchor"><IconButton label={'文件选项 '+file.path.split('/').at(-1)} aria-expanded={fileMenu===file.path} onClick={()=>setFileMenu(fileMenu===file.path?'':file.path)}><MoreHorizontal /></IconButton>
+        <div className="menu-anchor"><IconButton label={'文件选项 '+file.path.split('/').at(-1)} aria-expanded={fileMenu===file.path} onClick={event => {
+          fileOptions.current = event.currentTarget
+          setFileMenu(fileMenu === file.path ? '' : file.path)
+        }}><MoreHorizontal /></IconButton>
           {fileMenu===file.path && <div className="popup">
             <button className="nav-row" onClick={()=>{setFileMenu('');setRelocate({file,copy:false})}}>移动或重命名</button>
             <button className="nav-row" onClick={()=>{setFileMenu('');setRelocate({file,copy:true})}}>复制</button>
-            <button className="nav-row danger" onClick={()=>{setFileMenu('');if(!file.directory || confirm('将此文件夹及其中的文件移到回收站？'))void api.deleteFile({path:file.path,recursive:file.directory}).then(refresh).catch(report)}}>移到回收站</button>
+            <button className="nav-row danger" onClick={() => moveToTrash(file)}>移到回收站</button>
           </div>}
         </div>
       </div>)}
@@ -2228,6 +2314,7 @@ function FilesPage({ report,createOpen,setCreateOpen }: {report:ErrorHandler;cre
       const request=relocate.copy?api.copyFile({from,to}):api.moveFile({from,to})
       void request.then(refresh).then(()=>setRelocate(undefined)).catch(report).finally(()=>setSaving(false))
     }}><label>目标路径<input name="to" defaultValue={relocate.file.path} required /></label><button className="primary" disabled={saving}>保存</button></form></Dialog>}
+    {confirmation && <ConfirmAction action={confirmation} close={() => setConfirmation(undefined)} />}
   </section>
 }
 

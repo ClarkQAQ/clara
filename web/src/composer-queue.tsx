@@ -13,6 +13,7 @@ export function ComposerQueue({queue, busy, forceQueue, action, report, receipt}
   const [expanded, setExpanded] = useState<string[]>([])
   const [menu, setMenu] = useState('')
   const root = useRef<HTMLDivElement>(null)
+  const menuTrigger = useRef<HTMLButtonElement>(null)
   const {composer, setComposer, composerSaving} = usePreferences()
   useEffect(() => {
     if (!menu) return
@@ -42,9 +43,16 @@ export function ComposerQueue({queue, busy, forceQueue, action, report, receipt}
       <button type="button" className="queue-steer" disabled={busy || forceQueue} onClick={() => action('steer',item)}><CornerDownRight />引导</button>
       <TooltipButton className="icon" label="删除排队消息" disabled={busy} onClick={() => action('remove',item)}><Trash2 /></TooltipButton>
       <div className="queue-menu-anchor" data-queue-menu={item.id}>
-        <TooltipButton className="icon" label="排队消息选项" aria-expanded={menu === item.id} aria-haspopup="menu" disabled={busy} onClick={() => setMenu(menu === item.id ? '' : item.id)}><MoreHorizontal /></TooltipButton>
+        <TooltipButton className="icon" label="排队消息选项" aria-expanded={menu === item.id} aria-haspopup="menu" disabled={busy} onClick={event => {
+          menuTrigger.current = event.currentTarget
+          setMenu(menu === item.id ? '' : item.id)
+        }}><MoreHorizontal /></TooltipButton>
         {menu === item.id && <div className="popup queue-menu" role="menu">
-          {item.role !== 'clara' && <button type="button" role="menuitem" disabled={busy} onClick={() => {setMenu('');action('withdraw',item)}}><Pencil />编辑消息</button>}
+          {item.role !== 'clara' && <button type="button" role="menuitem" disabled={busy} onClick={() => {
+            menuTrigger.current?.focus({preventScroll: true})
+            setMenu('')
+            action('withdraw', item)
+          }}><Pencil />编辑消息</button>}
           <button type="button" role="menuitem" disabled={composerSaving} onClick={() => {setMenu('');void setComposer(composer.followupMode === 'queue' ? 'steer' : 'queue').catch(report)}}><ListEnd />{composer.followupMode === 'queue' ? '停用队列模式' : '启用队列模式'}</button>
         </div>}
       </div>

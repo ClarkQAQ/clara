@@ -1,37 +1,16 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { ArrowUpRight, Check, ChevronDown, ChevronLeft, ChevronRight, Clock3, File, Folder, Plus, RotateCcw, Search, X, Zap } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { ArrowUpRight, Check, ChevronDown, ChevronLeft, ChevronRight, Clock3, File, Folder, Plus, RotateCcw, Search, Zap } from 'lucide-react'
 import { api } from './api'
-import { useErrorDialogTarget } from './error-provider'
+import { ConfirmAction, Dialog, type ConfirmActionOptions } from './dialog'
 import { TooltipButton } from './tooltip'
 import { modelReasoningLevels, type ModelChoice } from './reasoning'
 import type { Automation } from './rpc/clara/v1/integrations_pb'
 import type { File as CloudFile } from './rpc/clara/v1/workspace_pb'
 import type { ListModelsResponse } from './rpc/clara/v1/models_pb'
 
-type Report = (reason:unknown) => void
+export { Dialog }
 
-export function Dialog({ title, close, children, className='' }: {title:string;close:()=>void;children:ReactNode;className?:string}) {
-  const ref=useRef<HTMLDialogElement>(null)
-  const registerErrors = useErrorDialogTarget()
-  useEffect(() => {
-    const dialog=ref.current
-    if (!dialog) return
-    dialog.showModal()
-    const unregisterErrors = registerErrors(dialog)
-    return () => {
-      unregisterErrors()
-      dialog.close()
-    }
-  },[registerErrors])
-  return <dialog ref={ref} aria-label={title} className={'work-dialog '+className}
-    onCancel={event=>{event.preventDefault();close()}}
-    onClick={event=>{if(event.target===event.currentTarget)close()}}>
-    <div className="dialog-content">
-      <header><h2>{title}</h2><button type="button" className="icon" aria-label="关闭" onClick={close}><X /></button></header>
-      {children}
-    </div>
-  </dialog>
-}
+type Report = (reason:unknown) => void
 
 const maxEffortParticles=[
   [5,44],[12,70],[19,27],[26,54],[33,37],[42,66],
@@ -184,6 +163,7 @@ export function SchedulePage({ item, draft, edit, close, pick, refresh, report }
   item?:Automation;draft?:TaskDraft;edit:(value:TaskDraft)=>void;close:()=>void;pick:(id:string)=>void;refresh:()=>Promise<void>;report:Report
 }) {
   const [saving,setSaving]=useState(false)
+  const [confirmation, setConfirmation] = useState<ConfirmActionOptions>()
   return <section className="schedule-page">
     {item ? <div className="schedule-detail">
       <span className="schedule-clock"><Clock3 /></span><h1>{item.title}</h1>
@@ -195,7 +175,20 @@ export function SchedulePage({ item, draft, edit, close, pick, refresh, report }
       <div className="inline schedule-actions">
         <button className="chip" onClick={()=>edit(item)}>编辑任务</button>
         <button className="chip" onClick={()=>void api.putAutomation({automation:{...item,enabled:!item.enabled}}).then(refresh).catch(report)}>{item.enabled?'暂停':'启用'}</button>
-        <button className="plain danger" onClick={()=>{if(confirm('删除这项定时任务？'))void api.deleteAutomation({id:item.id}).then(refresh).then(()=>pick('')).catch(report)}}>删除</button>
+        <button className="plain danger" onClick={event => {
+          event.currentTarget.focus({preventScroll: true})
+          setConfirmation({
+            title: '删除定时任务',
+            description: `删除「${item.title}」后，它将停止按计划运行。`,
+            label: '删除任务',
+            danger: true,
+            run: async () => {
+              await api.deleteAutomation({ id: item.id })
+              pick('')
+              await refresh().catch(report)
+            },
+          })
+        }}>删除</button>
       </div>
     </div> : <div className="schedule-empty">
       <span className="schedule-clock"><Clock3 /></span><h1>安排任务</h1><p>让 Clara 定期跟进工作，到时间自动执行。</p>
@@ -218,6 +211,7 @@ export function SchedulePage({ item, draft, edit, close, pick, refresh, report }
         <button className="primary" disabled={saving}>保存任务</button>
       </form>
     </Dialog>}
+    {confirmation && <ConfirmAction action={confirmation} close={() => setConfirmation(undefined)} />}
   </section>
 }
 

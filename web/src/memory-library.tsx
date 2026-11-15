@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Brain, FileText, Folder, FolderPlus, Plus, Search, SquarePen, Trash2 } from 'lucide-react'
 import { libraryRequest } from './api'
+import { ConfirmAction, Dialog, type ConfirmActionOptions } from './dialog'
 import { useErrorReporter } from './error-provider'
 import { checkLibraryResponse } from './library-api'
-import { ConfirmAction, Empty, Loading, type Action } from './library-assets'
+import { Empty, Loading } from './library-assets'
 import { TooltipButton } from './tooltip'
-import { Dialog } from './workspace'
 
 type MemoryEntry = {
   path: string
@@ -169,7 +169,7 @@ export function MemoryPage() {
   const [loadingMore, setLoadingMore] = useState(false)
   const [editor, setEditor] = useState<{entry?: MemoryEntry}>()
   const [pathDialog, setPathDialog] = useState<{entry?: MemoryEntry}>()
-  const [action, setAction] = useState<Action>()
+  const [action, setAction] = useState<ConfirmActionOptions>()
   const listAbort = useRef<AbortController>(null)
 
   const scope = term ? '/' : directory

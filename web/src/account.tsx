@@ -1,22 +1,53 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { api, tokenKey } from './api'
+import { ConfirmAction } from './dialog'
 import type { Session } from './rpc/clara/v1/accounts_pb'
 
 type Report = (error:unknown) => void
 
 export function AccountSettings({report}: {report:Report}) {
   const [sessions, setSessions] = useState<Session[]>([])
-  const [tail, setTail] = useState('')
+  const [tail, setTail] = useState<string | null>()
   const [key, setKey] = useState('')
+  const [confirmRotation, setConfirmRotation] = useState(false)
+  const [rotating, setRotating] = useState(false)
+  const rotationLock = useRef(false)
   const [changed, setChanged] = useState(false)
   const [usage, setUsage] = useState<{tokens:bigint;tokenQuota:bigint;storageBytes:bigint;storageQuota:bigint}>()
   async function refresh() {
-    const [result, current, report] = await Promise.all([api.listSessions({}), api.getAPIKey({}), api.getUsage({})])
+    const [result, usage] = await Promise.all([api.listSessions({}), api.getUsage({})])
     setSessions(result.sessions)
-    setTail(current.lastFour)
-    setUsage(report)
+    setUsage(usage)
   }
-  useEffect(() => {void refresh().catch(report)}, [])
+  async function loadKey() {
+    setTail(undefined)
+    try {
+      const current = await api.getAPIKey({})
+      setTail(current.lastFour)
+    } catch (reason) {
+      setTail(null)
+      report(reason)
+    }
+  }
+  async function rotateKey() {
+    if (rotationLock.current) return
+    rotationLock.current = true
+    setRotating(true)
+    try {
+      const value = await api.rotateAPIKey({})
+      setKey(value.token)
+      setTail(value.lastFour)
+    } finally {
+      rotationLock.current = false
+      setRotating(false)
+    }
+  }
+  useEffect(() => {
+    void refresh().catch(report)
+    void loadKey()
+  }, [])
+  const keyStatus = tail === undefined ? '正在读取密钥状态…' : tail === null ? '密钥状态读取失败'
+    : tail ? '•••• ' + tail : '尚未生成密钥'
   return <>
     {usage && <><h2>使用情况</h2><div className="setting-group">
       <div className="setting-row"><span>本月 Agent 模型用量</span><small>{String(usage.tokens)}{usage.tokenQuota ? ' / ' + String(usage.tokenQuota) : ''} tokens</small></div>
@@ -48,14 +79,27 @@ export function AccountSettings({report}: {report:Report}) {
     </div>
     <h2>模型 API 密钥</h2>
     <div className="setting-group">
-      <div className="setting-row"><span>{tail ? '•••• ' + tail : '尚未生成密钥'}<small>适用于 /v1 模型接口</small></span>
-        <button className="chip" onClick={() => {
-          if (tail && !confirm('生成新密钥后，旧密钥将立即失效。继续？')) return
-          void api.rotateAPIKey({}).then(value => {setKey(value.token);setTail(value.lastFour)}).catch(report)
-        }}>{tail ? '轮换密钥' : '生成密钥'}</button>
+      <div className="setting-row"><span>{keyStatus}<small>适用于 /v1 模型接口</small></span>
+        <button className="chip" disabled={tail === undefined || rotating} onClick={event => {
+          if (tail === null) {
+            void loadKey()
+          } else if (tail) {
+            event.currentTarget.focus({preventScroll: true})
+            setConfirmRotation(true)
+          } else if (tail === '') {
+            void rotateKey().catch(report)
+          }
+        }}>{tail === null ? '重新读取' : tail ? '轮换密钥' : '生成密钥'}</button>
       </div>
       {key && <label className="setting-row">复制新密钥<input value={key} readOnly onFocus={event => event.target.select()} /></label>}
     </div>
+    {confirmRotation && <ConfirmAction action={{
+      title: '轮换 API 密钥',
+      description: '生成新密钥后，旧密钥将立即失效。',
+      label: '轮换密钥',
+      danger: true,
+      run: rotateKey,
+    }} close={() => setConfirmRotation(false)} />}
   </>
 }
 
