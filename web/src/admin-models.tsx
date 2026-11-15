@@ -3,7 +3,7 @@ import { ArrowDown, ArrowUp, Download, Plus, Trash2 } from 'lucide-react'
 import { api } from './api'
 import { useErrorReporter } from './error-provider'
 import { isFormError } from './errors'
-import { ChipSelect, Switch } from './form-controls'
+import { ChipSelect, RoundedTextarea, Switch } from './form-controls'
 import { AsyncSelect, type LoadOptions } from './dropdown'
 import { CredentialLine, type CredentialDraft } from './credential-line'
 import { defaultEffortLabel, effortOrder } from './reasoning'
@@ -126,7 +126,7 @@ function ChannelEditor({value,close,refresh}: {value?:ModelChannel;close:()=>voi
         change={next=>setHeaders(items=>items.map(item=>item.row===header.row?{...item,...next}:item))}
         remove={()=>setHeaders(items=>items.filter(item=>item.row!==header.row))} />)}
       {value?.hasParameters && <Switch label="替换已存参数（留空清除）" checked={parameters} onChange={e=>setParameters(e.target.checked)} />}
-      {parameters && <label>自定义 JSON 参数<textarea name="parameters" rows={3} spellCheck={false} placeholder={'{"temperature": 0.7}'} /></label>}
+      {parameters && <label>自定义 JSON 参数<RoundedTextarea name="parameters" rows={3} spellCheck={false} placeholder={'{"temperature": 0.7}'} /></label>}
     </details>
     <section className="config-section">
       <div className="config-heading"><div><h3>可用模型</h3><small>拉取后选择要启用的模型，也可手动输入 ID。</small></div>

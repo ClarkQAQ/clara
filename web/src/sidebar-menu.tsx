@@ -231,12 +231,14 @@ export function SidebarMenu({ anchor, close, label, items, compact }: {
         aria-label={stackOpen ? current.label : label}
         onKeyDown={event => keyDown(event, stackOpen)}
       >
-        {stackOpen ? <>
-          <button type="button" role="menuitem" tabIndex={-1} onClick={closeBranch}>
-            <ChevronLeft aria-hidden="true" /><span>返回</span>
-          </button>
-          {actions(current.items!, true)}
-        </> : actions(items, false)}
+        <div className="sidebar-popup-scroll">
+          {stackOpen ? <>
+            <button type="button" role="menuitem" tabIndex={-1} onClick={closeBranch}>
+              <ChevronLeft aria-hidden="true" /><span>返回</span>
+            </button>
+            {actions(current.items!, true)}
+          </> : actions(items, false)}
+        </div>
       </div>
       {!stacked && current && <div
         ref={submenu}
@@ -245,7 +247,7 @@ export function SidebarMenu({ anchor, close, label, items, compact }: {
         aria-label={current.label}
         onKeyDown={event => keyDown(event, true)}
       >
-        {actions(current.items!, true)}
+        <div className="sidebar-popup-scroll">{actions(current.items!, true)}</div>
       </div>}
     </div>,
     document.body,

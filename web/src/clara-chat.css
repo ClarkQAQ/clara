@@ -89,14 +89,14 @@
   max-width: calc(100% - 28px);
   max-height: calc(100% - 72px);
   margin: 0;
-  padding: 24px 20px;
   border: 1px solid var(--edge);
   border-radius: 22px;
   background: var(--panel);
   box-shadow: 0 16px 50px #0003;
 }
+.clara-chat .clara-panel-content { padding: 24px 20px; }
 .clara-chat:has(.clara-panel) .clara-identity { visibility: visible; }
-.clara-panel .profile-close { position: absolute; right: 7px; top: 7px; width: 26px; height: 26px; color: var(--muted); }
+.clara-panel .profile-close { position: absolute; z-index: 1; right: 7px; top: 7px; width: 26px; height: 26px; color: var(--muted); }
 .clara-panel .clara-profile { gap: 16px; margin: 0 8px 22px 0; }
 .clara-profile strong { display: block; font-size: 21px; font-weight: 600; margin-bottom: 3px; overflow-wrap: anywhere; }
 .clara-profile > div {
@@ -154,7 +154,8 @@
   .clara-chat .message-content { max-width: calc(100% - 38px); }
   .clara-chat .bubble { border-radius: 21px; }
   .clara-chat .bubble-actions { gap: 0; flex-direction: column; }
-  .clara-chat .clara-panel { right: 10px; max-width: calc(100% - 20px); padding: 22px 18px; }
+  .clara-chat .clara-panel { right: 10px; max-width: calc(100% - 20px); }
+  .clara-chat .clara-panel-content { padding: 22px 18px; }
   .contact-dialog .dialog-content { padding: 28px 18px 18px; }
   .contact-dialog header h2 { font-size: 22px; }
   .contact-binding { padding: 16px; }

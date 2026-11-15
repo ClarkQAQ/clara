@@ -463,7 +463,7 @@ function MessageActionMenu({ label, tooltip, menuLabel, icon, alignEnd, pressed,
       aria-controls={menu ? id : undefined} aria-pressed={pressed} aria-disabled={busy || undefined}
       onClick={() => {if (!busy) setMenu(!menu)}}>{icon}</TooltipButton>
     {menu && <div id={id} className={className ? `message-menu ${className}` : 'message-menu'} ref={popup} popover="manual" role="group" aria-label={menuLabel}>
-      {children(close)}
+      <div className="message-menu-scroll">{children(close)}</div>
     </div>}
   </div>
 }

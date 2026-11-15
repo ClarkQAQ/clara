@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { AccountInfo, AccountLink } from './admin-account-ref'
 import { api } from './api'
 import { useErrorReporter } from './error-provider'
-import { DataTable, dateLabel, field, Filters, Pager, PanelStatus, TimeRange, timeValue, usePagination, usePanel } from './panels'
+import { DataTable, dateLabel, field, Filters, Pager, PanelStatus, TextPreview, TimeRange, timeValue, usePagination, usePanel } from './panels'
 import { MessageFeedback } from './rpc/clara/v1/conversations_pb'
 import type { FeedbackSnapshotItem, FeedbackSnapshotMessage, ListAdminMessageFeedbackRequest } from './rpc/clara/v1/feedback_pb'
 import type { AccountReference } from './rpc/clara/v1/observability_pb'
@@ -184,6 +184,6 @@ function SnapshotToolBody({label, value, truncated}: {label: string; value: stri
   if (!value && !truncated) return null
   return <section className="log-detail-section feedback-tool-body" aria-label={label}>
     <h3>{label}{truncated && <small>（已截断）</small>}</h3>
-    {value && <pre className="json-preview log-body" tabIndex={0}>{value}</pre>}
+    {value && <TextPreview value={value} bounded />}
   </section>
 }

@@ -2,6 +2,12 @@ import { useId, useRef, useState, type ComponentProps } from 'react'
 import { ChevronDown, X } from 'lucide-react'
 import { DropdownItems, FloatingOptions, dropdownKey, useDropdownOptions, type DropdownOption, type LoadOptions } from './dropdown'
 
+export function RoundedTextarea(props: ComponentProps<'textarea'>) {
+  return <span className="rounded-textarea">
+    <textarea {...props} />
+  </span>
+}
+
 export function Switch({label,visuallyHiddenLabel,...props}: Omit<ComponentProps<'input'>,'type'|'role'> & {label:string;visuallyHiddenLabel?:boolean}) {
   return <label className="field-switch">
     {!visuallyHiddenLabel && <span>{label}</span>}

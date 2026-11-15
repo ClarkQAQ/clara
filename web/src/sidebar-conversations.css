@@ -197,9 +197,9 @@
   position: fixed;
   z-index: 50;
   width: min(232px, calc(100vw - 16px));
-  overflow: auto;
-  overscroll-behavior: contain;
-  padding: 8px;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  overflow: clip;
   background: var(--panel);
   color: var(--foreground);
   border: 1px solid var(--edge);
@@ -210,7 +210,12 @@
 .sidebar-popup-submenu {
   width: min(182px, calc(100vw - 16px));
 }
-.sidebar-popup-panel > button {
+.sidebar-popup-scroll {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 8px;
+}
+.sidebar-popup-scroll > button {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -221,22 +226,22 @@
   text-align: start;
   font-size: 1rem;
 }
-.sidebar-popup-panel > button > span {
+.sidebar-popup-scroll > button > span {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.sidebar-popup-panel > button:is(:hover, :focus-visible, [aria-expanded='true']):enabled {
+.sidebar-popup-scroll > button:is(:hover, :focus-visible, [aria-expanded='true']):enabled {
   background: var(--hover);
 }
-.sidebar-popup-panel > button:focus-visible {
+.sidebar-popup-scroll > button:focus-visible {
   outline-offset: -2px;
 }
-.sidebar-popup-panel > button[data-separated='true'] {
+.sidebar-popup-scroll > button[data-separated='true'] {
   margin-block-start: 9px;
   position: relative;
 }
-.sidebar-popup-panel > button[data-separated='true']::before {
+.sidebar-popup-scroll > button[data-separated='true']::before {
   content: '';
   position: absolute;
   inset: -5px 8px auto;

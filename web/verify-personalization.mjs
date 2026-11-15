@@ -353,6 +353,21 @@ try {
         await projectMenu()
         await menuitem('项目设置').click()
         const projectSettings = page.getByRole('dialog', { name: '项目设置', exact: true })
+        if (mobile) {
+          const saveRules = projectSettings.getByRole('button', { name: '保存项目规则', exact: true })
+          await saveRules.waitFor()
+          await page.setViewportSize({ ...viewport, height: 300 })
+          await saveRules.scrollIntoViewIfNeeded()
+          assert(await saveRules.evaluate(button => {
+            const dialog = button.closest('dialog')
+            const content = dialog.querySelector('.dialog-content')
+            const frame = dialog.getBoundingClientRect()
+            return frame.top >= 0 && frame.bottom <= window.innerHeight &&
+              dialog.scrollTop === 0 && content.scrollTop > 0 &&
+              button.getBoundingClientRect().bottom <= content.getBoundingClientRect().bottom
+          }), '短视口下应能在弹窗内滚动到保存项目规则')
+          await page.setViewportSize(viewport)
+        }
         const projectTitle = projectSettings.getByLabel('项目名称')
         await projectTitle.fill('未保存的项目名称')
         const settingsRemove = projectSettings.getByRole('button', { name: '删除项目', exact: true })
@@ -376,14 +391,26 @@ try {
 
         const deleteChat = page.getByRole('dialog', { name: '永久删除聊天', exact: true })
         const removeChat = deleteChat.getByRole('button', { name: '永久删除', exact: true })
-        await rowMenu(recent, '第三段聊天')
-        await menuitem('删除').click()
-        await deleteChat.getByRole('button', { name: '取消', exact: true }).click()
+        const cancelDelete = deleteChat.getByRole('button', { name: '取消', exact: true })
+        const openDeleteChat = async () => {
+          await rowMenu(recent, '第三段聊天')
+          await menuitem('删除').click()
+          assert(await cancelDelete.evaluate(button => button === document.activeElement))
+        }
+        await openDeleteChat()
+        await deleteChat.getByText('这段聊天及其记录将被永久删除。').click()
+        await deleteChat.waitFor()
+        await page.keyboard.press('Escape')
+        await deleteChat.waitFor({ state: 'hidden' })
+        await openDeleteChat()
+        await page.mouse.click(4, 4)
+        await deleteChat.waitFor({ state: 'hidden' })
+        await openDeleteChat()
+        await cancelDelete.click()
         await deleteChat.waitFor({ state: 'hidden' })
         await chat(recent, '第三段聊天').waitFor()
         assert.deepEqual(deletedChats, [])
-        await rowMenu(recent, '第三段聊天')
-        await menuitem('删除').click()
+        await openDeleteChat()
         await removeChat.click()
         await deleteChat.waitFor({ state: 'hidden' })
         await chat(recent, '第三段聊天').waitFor({ state: 'hidden' })

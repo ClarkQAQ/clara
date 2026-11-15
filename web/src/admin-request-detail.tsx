@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { api } from './api'
 import { AccountLink } from './admin-account-ref'
-import { DataTable, dateLabel, PanelStatus, usePanel } from './panels'
+import { DataTable, dateLabel, PanelStatus, TextPreview, usePanel } from './panels'
 import type { AccountReference, RequestLog } from './rpc/clara/v1/observability_pb'
 import { Dialog, formatBytes } from './workspace'
 
@@ -86,7 +86,7 @@ function LogBody({entry,direction}: {entry:RequestLog;direction:'input'|'output'
           window.setTimeout(()=>URL.revokeObjectURL(url),1000)
         }}>下载原文</button>
       </div>
-      {content?<pre className="json-preview log-body" tabIndex={0}>{content}</pre>:
+      {content?<TextPreview value={content} bounded />:
         <small className="subtle">{content===''?'正文为空':'二进制正文可下载查看'}</small>}
     </>:body&&<small className="subtle">{bodyStates[body.state]??body.state}</small>}
   </>
@@ -113,5 +113,5 @@ function Attempts({value}: {value:string}) {
 }
 
 export function JsonPreview({title,value}: {title:string;value:string}) {
-  return <div className="log-detail-section"><h3>{title}</h3>{value?<pre className="json-preview">{JSON.stringify(JSON.parse(value),null,2)}</pre>:<small>无</small>}</div>
+  return <div className="log-detail-section"><h3>{title}</h3>{value?<TextPreview value={JSON.stringify(JSON.parse(value),null,2)} />:<small>无</small>}</div>
 }

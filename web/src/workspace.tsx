@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowUpRight, Check, ChevronDown, ChevronLeft, ChevronRight, Clock3, File, Folder, Plus, RotateCcw, Search, Zap } from 'lucide-react'
 import { api } from './api'
 import { ConfirmAction, Dialog, type ConfirmActionOptions } from './dialog'
+import { RoundedTextarea } from './form-controls'
 import { TooltipButton } from './tooltip'
 import { modelReasoningLevels, type ModelChoice } from './reasoning'
 import type { Automation } from './rpc/clara/v1/integrations_pb'
@@ -206,7 +207,7 @@ export function SchedulePage({ item, draft, edit, close, pick, refresh, report }
           .then(async result=>{await refresh();if(result.automation)pick(result.automation.id);close()}).catch(report).finally(()=>setSaving(false))
       }}>
         <label>名称<input name="title" required defaultValue={draft.title} /></label>
-        <label>任务内容<textarea name="prompt" required defaultValue={draft.prompt} rows={4} /></label>
+        <label>任务内容<RoundedTextarea name="prompt" required defaultValue={draft.prompt} rows={4} /></label>
         <label>Cron 表达式（默认 UTC）<input name="expression" required defaultValue={draft.expression} placeholder="0 9 * * 1-5" /></label>
         <button className="primary" disabled={saving}>保存任务</button>
       </form>

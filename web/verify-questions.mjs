@@ -97,20 +97,27 @@ try {
           assert(!(await dock.locator('.question-stack').isVisible()))
           assert.equal(await sync.getByText('1 / 2').count(), 1)
           await page.screenshot({path: join(results, `${name}-sync.png`)})
+          await page.setViewportSize({...viewport, height: 240})
+          await sync.getByRole('textbox').scrollIntoViewIfNeeded()
+          assert(await sync.evaluate(card => {
+            const content = card.firstElementChild
+            return content.scrollTop > 0 && card.scrollTop === 0
+          }), '低视口下应由问答卡内层滚动到输入框')
+          await page.setViewportSize(viewport)
           await sync.getByRole('button', {name: /绿色/}).click()
           await sync.getByRole('heading', {name: '请描述你的偏好。'}).waitFor()
           const response = sync.getByRole('textbox')
           await response.fill('希望先验证移动端')
           assert.deepEqual(await response.evaluate(input => {
-            const style = getComputedStyle(input)
-            return {focused: input.matches(':focus-visible'), outline: style.outlineStyle, border: style.borderTopColor, radius: style.borderTopLeftRadius}
-          }), {focused: true, outline: 'none', border: 'rgb(99, 197, 238)', radius: '10px'})
-          await response.screenshot({path: join(results, `${name}-answer-focus.png`)})
+            const frame = getComputedStyle(input.parentElement)
+            return {focused: input.matches(':focus-visible'), border: frame.borderTopColor, radius: frame.borderTopLeftRadius}
+          }), {focused: true, border: 'rgb(99, 197, 238)', radius: '10px'})
+          await sync.locator('.rounded-textarea').screenshot({path: join(results, `${name}-answer-focus.png`)})
           await sync.getByRole('button', {name: '上一个问题'}).click()
           assert.equal(await sync.getByRole('button', {name: /绿色/}).getAttribute('aria-pressed'), 'true')
           await sync.getByRole('button', {name: '下一个问题'}).click()
           assert.equal(await sync.getByRole('textbox').inputValue(), '希望先验证移动端')
-          await sync.getByRole('button', {name: '发送', exact: true}).click()
+          await response.press('Enter')
           await waitTurn(syncRun.turnId)
           await sync.waitFor({state: 'detached'})
           await composer.waitFor()

@@ -3,6 +3,7 @@ import { ArrowLeft, Brain, FileText, Folder, FolderPlus, Plus, Search, SquarePen
 import { libraryRequest } from './api'
 import { ConfirmAction, Dialog, type ConfirmActionOptions } from './dialog'
 import { useErrorReporter } from './error-provider'
+import { RoundedTextarea } from './form-controls'
 import { checkLibraryResponse } from './library-api'
 import { Empty, Loading } from './library-assets'
 import { TooltipButton } from './tooltip'
@@ -102,7 +103,7 @@ function MemoryEditor({ entry, directory, close, saved }: EditorProps) {
       <form className="work-form library-markdown-form" onSubmit={event => {event.preventDefault(); void save()}}>
         {!entry && <label>文件名<input value={name} onChange={event => setName(event.target.value)} readOnly={busy}
           placeholder="偏好.md" required autoFocus /></label>}
-        <label>Markdown 正文<textarea spellCheck={false} value={draft} readOnly={busy}
+        <label>Markdown 正文<RoundedTextarea spellCheck={false} value={draft} readOnly={busy}
           onChange={event => setDraft(event.target.value)} /></label>
         <div className="library-editor-actions">
           <span className="subtle" role="status">{stale ? '此文档已有新版本。可先复制草稿，再载入最新版本。' : ''}</span>

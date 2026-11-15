@@ -1,3 +1,14 @@
+.work-dialog[open]:not(:where(.model-editor, .clara-customize)) {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  overflow: clip;
+}
+
+.work-dialog:not(:where(.model-editor, .clara-customize)) > .dialog-content {
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
 .work-dialog.confirmation-dialog {
   width: min(440px, calc(100% - 28px));
 }

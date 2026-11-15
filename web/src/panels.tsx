@@ -65,10 +65,18 @@ export function PanelStatus({busy,error,refresh}: {busy:boolean;error:string;ref
 
 export function DataTable({columns,rows,empty='没有符合条件的记录'}: {columns:string[];rows:{id:string;cells:ReactNode[]}[];empty?:string}) {
   if (!rows.length) return <div className="panel-empty subtle">{empty}</div>
-  return <div className="panel-table" tabIndex={0} role="region" aria-label="数据列表">
-    <table><thead><tr>{columns.map(column=><th key={column} scope="col">{column}</th>)}</tr></thead>
-      <tbody>{rows.map(row=><tr key={row.id}>{row.cells.map((cell,index)=><td key={index} data-column={columns[index]}>{cell}</td>)}</tr>)}</tbody>
-    </table>
+  return <div className="panel-table">
+    <div className="panel-table-scroll" tabIndex={0} role="region" aria-label="数据列表">
+      <table><thead><tr>{columns.map(column=><th key={column} scope="col">{column}</th>)}</tr></thead>
+        <tbody>{rows.map(row=><tr key={row.id}>{row.cells.map((cell,index)=><td key={index} data-column={columns[index]}>{cell}</td>)}</tr>)}</tbody>
+      </table>
+    </div>
+  </div>
+}
+
+export function TextPreview({value, bounded = false}: {value: string; bounded?: boolean}) {
+  return <div className="json-preview">
+    <pre className={bounded ? 'log-body' : undefined} tabIndex={bounded ? 0 : undefined}>{value}</pre>
   </div>
 }
 

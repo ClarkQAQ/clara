@@ -1,6 +1,7 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowRight, ChevronLeft, ChevronRight, HelpCircle, Pencil, X } from 'lucide-react'
 import { api } from './api'
+import { RoundedTextarea } from './form-controls'
 import type { readQuestionResolution } from './question-events'
 import type { Event } from './rpc/clara/v1/conversations_pb'
 import { TooltipButton } from './tooltip'
@@ -97,49 +98,51 @@ export function QuestionCard({ event, conversation, disabled, selected, report, 
       submission.preventDefault()
       if (!blocked && responseReady(response)) advance(responses, true)
     }}>
-    <header className="question-header">
-      {!synchronous && <span className="question-label"><HelpCircle aria-hidden="true" />问题</span>}
-      <h2 id={headingID} ref={heading} tabIndex={-1}>{question.text}</h2>
-      {questions.length > 1 && <nav className="question-pagination" aria-label="问题导航">
-        <TooltipButton className="icon" label="上一个问题" disabled={index === 0 || sending} onClick={() => view(index - 1)}><ChevronLeft /></TooltipButton>
-        <span aria-live="polite">{index + 1} / {questions.length}</span>
-        <TooltipButton className="icon" label="下一个问题" disabled={index === questions.length - 1 || sending} onClick={() => view(index + 1)}><ChevronRight /></TooltipButton>
-      </nav>}
-      <TooltipButton className="icon question-dismiss" label="关闭问题" disabled={blocked} onClick={() => void submit(new Map(), true)}><X /></TooltipButton>
-    </header>
-    {!!options.length && <ol className="question-options">
-      {options.map((option, i) => <li key={`${i}:${option}`}>
-        <button type="button" aria-pressed={response?.choice === true && response.answer === option} disabled={blocked} onClick={() => {
-          const next = update({answer: option, choice: true})
-          if (synchronous) advance(next, true)
-        }}>
-          <span className="question-number" aria-hidden="true">{i + 1}</span>
-          <span className="question-option-content"><span>{option}{question.recommended === option && <small>推荐</small>}</span>
-            {question.option_descriptions?.[i] && <span className="question-description">{question.option_descriptions[i]}</span>}
-          </span>
-          {synchronous && <ArrowRight className="question-option-arrow" aria-hidden="true" />}
-        </button>
-      </li>)}
-    </ol>}
-    <div className="question-actions">
-      <label className="question-freeform"><Pencil aria-hidden="true" />
-        <textarea key={question.id} rows={1} maxLength={4096} aria-label="输入问题答案" aria-describedby={headingID} placeholder={options.length ? '或自行撰写回复' : '输入你的回答'}
-          value={freeform} readOnly={sending} onChange={input => update({answer: input.target.value})}
-          onKeyDown={input => {
-            if (input.key === 'Enter' && !input.shiftKey && !input.nativeEvent.isComposing) {
-              input.preventDefault()
-              input.currentTarget.form?.requestSubmit()
-            }
-          }} />
-      </label>
-      <button type="button" className="chip question-skip" disabled={blocked} onClick={() => {
-        const next = update({answer: '', skipped: true})
-        const onlySkipped = [...next.values()].every(value => value.skipped || !value.answer.trim())
-        advance(next, synchronous || onlySkipped)
-      }}>跳过</button>
-      {(!synchronous || response?.answer || options.length === 0) && <button type="submit" className="chip question-send" disabled={blocked || !responseReady(response)}>
-        {complete(responses) || questions.length === 1 ? '发送' : '下一题'}
-      </button>}
+    <div className="question-card-content">
+      <header className="question-header">
+        {!synchronous && <span className="question-label"><HelpCircle aria-hidden="true" />问题</span>}
+        <h2 id={headingID} ref={heading} tabIndex={-1}>{question.text}</h2>
+        {questions.length > 1 && <nav className="question-pagination" aria-label="问题导航">
+          <TooltipButton className="icon" label="上一个问题" disabled={index === 0 || sending} onClick={() => view(index - 1)}><ChevronLeft /></TooltipButton>
+          <span aria-live="polite">{index + 1} / {questions.length}</span>
+          <TooltipButton className="icon" label="下一个问题" disabled={index === questions.length - 1 || sending} onClick={() => view(index + 1)}><ChevronRight /></TooltipButton>
+        </nav>}
+        <TooltipButton className="icon question-dismiss" label="关闭问题" disabled={blocked} onClick={() => void submit(new Map(), true)}><X /></TooltipButton>
+      </header>
+      {!!options.length && <ol className="question-options">
+        {options.map((option, i) => <li key={`${i}:${option}`}>
+          <button type="button" aria-pressed={response?.choice === true && response.answer === option} disabled={blocked} onClick={() => {
+            const next = update({answer: option, choice: true})
+            if (synchronous) advance(next, true)
+          }}>
+            <span className="question-number" aria-hidden="true">{i + 1}</span>
+            <span className="question-option-content"><span>{option}{question.recommended === option && <small>推荐</small>}</span>
+              {question.option_descriptions?.[i] && <span className="question-description">{question.option_descriptions[i]}</span>}
+            </span>
+            {synchronous && <ArrowRight className="question-option-arrow" aria-hidden="true" />}
+          </button>
+        </li>)}
+      </ol>}
+      <div className="question-actions">
+        <label className="question-freeform"><Pencil aria-hidden="true" />
+          <RoundedTextarea key={question.id} rows={1} maxLength={4096} aria-label="输入问题答案" aria-describedby={headingID} placeholder={options.length ? '或自行撰写回复' : '输入你的回答'}
+            value={freeform} readOnly={sending} onChange={input => update({answer: input.target.value})}
+            onKeyDown={input => {
+              if (input.key === 'Enter' && !input.shiftKey && !input.nativeEvent.isComposing) {
+                input.preventDefault()
+                input.currentTarget.form?.requestSubmit()
+              }
+            }} />
+        </label>
+        <button type="button" className="chip question-skip" disabled={blocked} onClick={() => {
+          const next = update({answer: '', skipped: true})
+          const onlySkipped = [...next.values()].every(value => value.skipped || !value.answer.trim())
+          advance(next, synchronous || onlySkipped)
+        }}>跳过</button>
+        {(!synchronous || response?.answer || options.length === 0) && <button type="submit" className="chip question-send" disabled={blocked || !responseReady(response)}>
+          {complete(responses) || questions.length === 1 ? '发送' : '下一题'}
+        </button>}
+      </div>
     </div>
   </form>
 }

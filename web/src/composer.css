@@ -64,18 +64,23 @@
   z-index: 20;
   inset-inline: -1px;
   top: calc(100% + 5px);
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
   padding: 7px;
   border: 1px solid var(--line);
   border-radius: 22px;
   background: var(--panel);
   box-shadow: 0 12px 32px #0003;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  overflow: clip;
   font-size: 1rem;
 }
 .composer-actions[data-above='true'] {
   top: auto;
   bottom: calc(100% + 5px);
+}
+.composer-action-scroll {
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .composer-action-list {
   position: relative;

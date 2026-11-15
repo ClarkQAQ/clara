@@ -113,14 +113,16 @@
   margin: 0;
   width: min(208px, calc(100vw - 16px));
   max-height: calc(100dvh - 16px);
-  padding: 6px;
-  overflow: auto;
+  padding: 0;
+  overflow: clip;
   border: 1px solid var(--edge);
   border-radius: 14px;
   background: var(--raised);
   color: var(--foreground);
   box-shadow: 0 6px 24px #0004;
 }
+.message-menu:popover-open { display: grid; grid-template-rows: minmax(0, 1fr); }
+.message-menu-scroll { overflow: auto; padding: 6px; }
 .message-menu time { display: block; padding: 8px 9px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .message-menu .nav-row { white-space: nowrap; }
 .message-menu .nav-row:is(:hover, :focus-visible):enabled, [data-menu-open] > .icon { background: var(--hover); }
@@ -153,7 +155,8 @@
 @keyframes thinking-wave { to { background-position: -20% center; } }
 .reasoning-summary .tool-rows { padding: 4px 8px 4px 21px; }
 .turn-progress p + p, .proposal-full p + p { margin-top: 8px; }
-.turn-progress pre, .proposal-card pre, .proposal-full pre { max-width: 100%; overflow: auto; background: var(--base); padding: 8px; border-radius: 8px; }
+:is(.turn-progress, .proposal-card, .proposal-full) pre { min-width: 0; max-width: 100%; overflow: clip; background: var(--base); padding: 0; border-radius: 8px; }
+:is(.turn-progress, .proposal-card, .proposal-full) pre > code { display: block; overflow: auto; padding: 8px; }
 .turn-activity, .tool-group, .tool-row { color: var(--muted); font-size: 13px; }
 .tool-group summary { cursor: pointer; list-style: none; }
 .tool-group summary::-webkit-details-marker { display: none; }

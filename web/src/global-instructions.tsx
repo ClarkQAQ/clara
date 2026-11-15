@@ -3,6 +3,7 @@ import { Download } from 'lucide-react'
 import { downloadResponse, libraryRequest } from './api'
 import { checkLibraryResponse } from './library-api'
 import { useErrorReporter } from './error-provider'
+import { RoundedTextarea } from './form-controls'
 import './library-assets.css'
 
 type MarkdownSettingsEditorProps = {
@@ -81,7 +82,7 @@ export function MarkdownSettingsEditor({ resource, project, title, hint, placeho
     {saved === undefined ? loadFailed ? <button type="button" className="chip" onClick={reload}>重新加载</button> :
       <p className="subtle" role="status">正在读取 {title}…</p> :
       <form className="work-form" onSubmit={event => { event.preventDefault(); void save() }}>
-        <textarea aria-labelledby={id + '-title'} aria-describedby={id + '-hint'} spellCheck={false}
+        <RoundedTextarea aria-labelledby={id + '-title'} aria-describedby={id + '-hint'} spellCheck={false}
           placeholder={placeholder} value={draft} readOnly={busy || disabled}
           onChange={event => { setDraft(event.target.value); setStatus('') }} />
         <div className="library-editor-actions">

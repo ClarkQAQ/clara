@@ -11,7 +11,7 @@ export function ComposerActions({ ref, query, upload, files, pick, close, input,
   pick: (skill: Skill) => void; close: () => void; input: HTMLTextAreaElement | null; uploadsDisabled: boolean; workspaceAccess?: boolean
 }) {
   const id = useId()
-  const panel = useRef<HTMLDivElement>(null)
+  const scroller = useRef<HTMLDivElement>(null)
   const [skills, setSkills] = useState<Skill[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
@@ -72,7 +72,7 @@ export function ComposerActions({ ref, query, upload, files, pick, close, input,
   }, [search, skills, uploadsDisabled, upload, files, pick, workspaceAccess])
 
   useLayoutEffect(() => {
-    const element = panel.current
+    const element = scroller.current
     const composer = element?.closest('form')
     if (!element || !composer) return
     const measure = () => {
@@ -105,7 +105,7 @@ export function ComposerActions({ ref, query, upload, files, pick, close, input,
   useLayoutEffect(() => {
     setActive(0)
     setScroll(0)
-    if (panel.current) panel.current.scrollTop = 0
+    if (scroller.current) scroller.current.scrollTop = 0
   }, [search])
 
   const first = Math.max(0, Math.floor(scroll / rowHeight) - 3)
@@ -140,7 +140,7 @@ export function ComposerActions({ ref, query, upload, files, pick, close, input,
     event.preventDefault()
     const next = Math.max(0, Math.min(items.length - 1, active + (event.key === 'ArrowDown' ? 1 : -1)))
     setActive(next)
-    const element = panel.current
+    const element = scroller.current
     if (element) {
       const top = next * rowHeight
       if (top < element.scrollTop) element.scrollTop = top
@@ -149,21 +149,23 @@ export function ComposerActions({ ref, query, upload, files, pick, close, input,
     return true
   }}))
 
-  return <div ref={panel} className="composer-actions" data-above={placement.above} id={id} role="listbox" aria-label="添加内容" aria-busy={loading || search !== query}
-    style={{maxHeight: placement.space}} onScroll={event => setScroll(event.currentTarget.scrollTop)}>
-    <div className="composer-action-list" style={{height: items.length * rowHeight}}>
-      {items.slice(first, last).map((item, offset) => {
-        const index = first + offset
-        return <button type="button" key={item.id} id={id + '-' + index} className="composer-action" role="option" aria-selected={index === active}
-          aria-label={item.name} title={item.description} style={{top: index * rowHeight, height: rowHeight}}
-          onPointerMove={() => setActive(index)} onMouseDown={event => event.preventDefault()} onClick={item.run}>
-          {item.skill ? <Sparkles /> : item.id === 'upload' ? <Paperclip /> : <BookOpen />}
-          <span className="composer-action-name">{item.name}</span><span className="composer-action-description">{item.description}</span>
-        </button>
-      })}
+  return <div className="composer-actions" data-above={placement.above} id={id} role="listbox" aria-label="添加内容" aria-busy={loading || search !== query}
+    style={{maxHeight: placement.space}}>
+    <div ref={scroller} className="composer-action-scroll" onScroll={event => setScroll(event.currentTarget.scrollTop)}>
+      <div className="composer-action-list" style={{height: items.length * rowHeight}}>
+        {items.slice(first, last).map((item, offset) => {
+          const index = first + offset
+          return <button type="button" key={item.id} id={id + '-' + index} className="composer-action" role="option" aria-selected={index === active}
+            aria-label={item.name} title={item.description} style={{top: index * rowHeight, height: rowHeight}}
+            onPointerMove={() => setActive(index)} onMouseDown={event => event.preventDefault()} onClick={item.run}>
+            {item.skill ? <Sparkles /> : item.id === 'upload' ? <Paperclip /> : <BookOpen />}
+            <span className="composer-action-name">{item.name}</span><span className="composer-action-description">{item.description}</span>
+          </button>
+        })}
+      </div>
+      {loading && <p className="composer-action-status" role="status">正在加载技能…</p>}
+      {error && <p className="composer-action-status" role="status">技能加载失败 <button type="button" onClick={() => setRetry(value => value + 1)}>重试</button></p>}
+      {!loading && !error && !items.length && <p className="composer-action-status" role="status">没有匹配的操作或技能</p>}
     </div>
-    {loading && <p className="composer-action-status" role="status">正在加载技能…</p>}
-    {error && <p className="composer-action-status" role="status">技能加载失败 <button type="button" onClick={() => setRetry(value => value + 1)}>重试</button></p>}
-    {!loading && !error && !items.length && <p className="composer-action-status" role="status">没有匹配的操作或技能</p>}
   </div>
 }

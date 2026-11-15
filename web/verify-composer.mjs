@@ -106,7 +106,17 @@ try {
         assert(panel.x>=0 && panel.x+panel.width<=viewport.width)
         assert(panel.y>=0 && panel.y+panel.height<=viewport.height)
         await page.screenshot({path:join(results,name+'-actions.png')})
-        await list.evaluate(node=>node.scrollTop=node.scrollHeight)
+        const actionScroll=list.locator('.composer-action-scroll')
+        for(let i=0;i<12;i++) await input.press('ArrowDown')
+        const activeSkill=list.getByRole('option',{name:'Skill 0010',exact:true,selected:true})
+        await activeSkill.waitFor()
+        assert.equal(await input.getAttribute('aria-activedescendant'),await activeSkill.getAttribute('id'))
+        assert(await actionScroll.evaluate(node=>{
+          const bounds=node.getBoundingClientRect()
+          const active=node.querySelector('[aria-selected="true"]').getBoundingClientRect()
+          return node.scrollTop>0 && active.top>=bounds.top-1 && active.bottom<=bounds.bottom+1
+        }))
+        await actionScroll.evaluate(node=>node.scrollTop=node.scrollHeight)
         await list.getByRole('option',{name:'Skill 0179',exact:true}).waitFor()
         assert(await list.getByRole('option').count()<25)
         await input.fill('token-0179')
