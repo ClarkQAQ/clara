@@ -3882,32 +3882,6 @@ func (q *Queries) UpdateAgentGoalStatus(ctx context.Context, arg UpdateAgentGoal
 	return result.RowsAffected()
 }
 
-const updateAgentMessageFeedback = `-- name: UpdateAgentMessageFeedback :execrows
-UPDATE messages SET disliked=?1
-  WHERE messages.id=?2 AND messages.conversation_id=?3 AND role='assistant' AND EXISTS
-  (SELECT 1 FROM conversations WHERE conversations.id=?3 AND account_id=?4 AND kind='ordinary')
-`
-
-type UpdateAgentMessageFeedbackParams struct {
-	Disliked       int64
-	MessageID      string
-	ConversationID string
-	AccountID      string
-}
-
-func (q *Queries) UpdateAgentMessageFeedback(ctx context.Context, arg UpdateAgentMessageFeedbackParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, updateAgentMessageFeedback,
-		arg.Disliked,
-		arg.MessageID,
-		arg.ConversationID,
-		arg.AccountID,
-	)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected()
-}
-
 const updateAgentPresentation = `-- name: UpdateAgentPresentation :exec
 UPDATE conversations SET title=?,color=?,pinned=?,model_alias=?,reasoning_effort=?,avatar_path=? WHERE id=?
 `

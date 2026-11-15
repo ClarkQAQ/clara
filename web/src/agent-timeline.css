@@ -76,7 +76,7 @@
 .ordinary-message.mine > .message-files .file-attachment { justify-items: end; }
 .ordinary-message.mine > .message-files img { max-width: min(100%, 140px); max-height: 120px; }
 .message-footer { display: flex; gap: 2px; min-height: 26px; align-items: center; color: var(--muted); font-size: 12px; opacity: 0; }
-.ordinary-message:hover .message-footer, .ordinary-message:focus-within .message-footer, .message-footer[data-menu-open] { opacity: 1; }
+.ordinary-message:hover .message-footer, .ordinary-message:focus-within .message-footer, .message-footer:has([data-menu-open]) { opacity: 1; }
 .ordinary-message .icon { opacity: 1; }
 .message-footer .icon, .proposal-card .icon, .plan-prompt .icon { width: 26px; height: 26px; border-radius: 8px; }
 .message-footer .icon svg, .proposal-card .icon svg, .plan-prompt .icon svg { width: 14px; height: 14px; }
@@ -123,8 +123,16 @@
 }
 .message-menu time { display: block; padding: 8px 9px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .message-menu .nav-row { white-space: nowrap; }
-.message-menu .nav-row:is(:hover, :focus-visible):enabled, .message-footer .icon[aria-expanded='true'] { background: var(--hover); }
+.message-menu .nav-row:is(:hover, :focus-visible):enabled, [data-menu-open] > .icon { background: var(--hover); }
 .message-menu .nav-row svg, .turn-retry svg { width: 16px; height: 16px; }
+.message-menu.feedback-menu { width: min(132px, calc(100vw - 16px)); }
+.feedback-menu .nav-row[aria-pressed='true'] { color: var(--foreground); }
+.feedback-menu .nav-row .feedback-menu-check { width: 13px; height: 13px; margin-inline-start: auto; color: var(--accent); }
+.feedback-action-icons { position: relative; display: block; width: 17px; height: 17px; }
+.icon .feedback-action-icons svg { position: absolute; width: 11px; height: 11px; }
+.feedback-action-icons svg:first-child { inset: 0 auto auto 0; z-index: 1; }
+.feedback-action-icons svg:last-child { inset: auto 0 0 auto; }
+.message-footer .icon[aria-disabled='true'], .proposal-card .icon[aria-disabled='true'] { cursor: wait; opacity: .6; }
 .turn-retry { display: inline-flex; align-items: center; gap: 6px; margin-block-start: 6px; }
 .icon.jump-latest { position: absolute; z-index: 2; left: 50%; bottom: calc(var(--timeline-bottom-overlap) + 8px); transform: translateX(-50%); width: 34px; height: 34px; border: 1px solid var(--edge); border-radius: 50%; color: var(--foreground); background: var(--panel); box-shadow: 0 2px 12px #0004; }
 

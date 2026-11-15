@@ -21,6 +21,55 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type MessageFeedback int32
+
+const (
+	MessageFeedback_MESSAGE_FEEDBACK_UNSPECIFIED MessageFeedback = 0
+	MessageFeedback_MESSAGE_FEEDBACK_POSITIVE    MessageFeedback = 1
+	MessageFeedback_MESSAGE_FEEDBACK_NEGATIVE    MessageFeedback = 2
+)
+
+// Enum value maps for MessageFeedback.
+var (
+	MessageFeedback_name = map[int32]string{
+		0: "MESSAGE_FEEDBACK_UNSPECIFIED",
+		1: "MESSAGE_FEEDBACK_POSITIVE",
+		2: "MESSAGE_FEEDBACK_NEGATIVE",
+	}
+	MessageFeedback_value = map[string]int32{
+		"MESSAGE_FEEDBACK_UNSPECIFIED": 0,
+		"MESSAGE_FEEDBACK_POSITIVE":    1,
+		"MESSAGE_FEEDBACK_NEGATIVE":    2,
+	}
+)
+
+func (x MessageFeedback) Enum() *MessageFeedback {
+	p := new(MessageFeedback)
+	*p = x
+	return p
+}
+
+func (x MessageFeedback) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (MessageFeedback) Descriptor() protoreflect.EnumDescriptor {
+	return file_clara_v1_conversations_proto_enumTypes[0].Descriptor()
+}
+
+func (MessageFeedback) Type() protoreflect.EnumType {
+	return &file_clara_v1_conversations_proto_enumTypes[0]
+}
+
+func (x MessageFeedback) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use MessageFeedback.Descriptor instead.
+func (MessageFeedback) EnumDescriptor() ([]byte, []int) {
+	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{0}
+}
+
 type TurnMode int32
 
 const (
@@ -54,11 +103,11 @@ func (x TurnMode) String() string {
 }
 
 func (TurnMode) Descriptor() protoreflect.EnumDescriptor {
-	return file_clara_v1_conversations_proto_enumTypes[0].Descriptor()
+	return file_clara_v1_conversations_proto_enumTypes[1].Descriptor()
 }
 
 func (TurnMode) Type() protoreflect.EnumType {
-	return &file_clara_v1_conversations_proto_enumTypes[0]
+	return &file_clara_v1_conversations_proto_enumTypes[1]
 }
 
 func (x TurnMode) Number() protoreflect.EnumNumber {
@@ -67,7 +116,7 @@ func (x TurnMode) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use TurnMode.Descriptor instead.
 func (TurnMode) EnumDescriptor() ([]byte, []int) {
-	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{0}
+	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{1}
 }
 
 type ClaraAction int32
@@ -106,11 +155,11 @@ func (x ClaraAction) String() string {
 }
 
 func (ClaraAction) Descriptor() protoreflect.EnumDescriptor {
-	return file_clara_v1_conversations_proto_enumTypes[1].Descriptor()
+	return file_clara_v1_conversations_proto_enumTypes[2].Descriptor()
 }
 
 func (ClaraAction) Type() protoreflect.EnumType {
-	return &file_clara_v1_conversations_proto_enumTypes[1]
+	return &file_clara_v1_conversations_proto_enumTypes[2]
 }
 
 func (x ClaraAction) Number() protoreflect.EnumNumber {
@@ -119,7 +168,7 @@ func (x ClaraAction) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ClaraAction.Descriptor instead.
 func (ClaraAction) EnumDescriptor() ([]byte, []int) {
-	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{1}
+	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{2}
 }
 
 type Conversation struct {
@@ -563,25 +612,27 @@ func (x *DelegationCallback) GetTargetDeleted() bool {
 }
 
 type ChatMessage struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	TurnId        string                 `protobuf:"bytes,2,opt,name=turn_id,json=turnId,proto3" json:"turn_id,omitempty"`
-	Role          string                 `protobuf:"bytes,3,opt,name=role,proto3" json:"role,omitempty"`
-	Text          string                 `protobuf:"bytes,4,opt,name=text,proto3" json:"text,omitempty"`
-	ReplyTo       string                 `protobuf:"bytes,5,opt,name=reply_to,json=replyTo,proto3" json:"reply_to,omitempty"`
-	CreatedAt     int64                  `protobuf:"varint,6,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	Sequence      int64                  `protobuf:"varint,7,opt,name=sequence,proto3" json:"sequence,omitempty"`
-	Attachments   []*FileAttachment      `protobuf:"bytes,8,rep,name=attachments,proto3" json:"attachments,omitempty"`
-	Disliked      bool                   `protobuf:"varint,9,opt,name=disliked,proto3" json:"disliked,omitempty"`
-	Proposal      *ProposedPlan          `protobuf:"bytes,10,opt,name=proposal,proto3" json:"proposal,omitempty"`
-	ChannelId     string                 `protobuf:"bytes,11,opt,name=channel_id,json=channelId,proto3" json:"channel_id,omitempty"`
-	ChannelLabel  string                 `protobuf:"bytes,12,opt,name=channel_label,json=channelLabel,proto3" json:"channel_label,omitempty"`
-	DeliveryState string                 `protobuf:"bytes,13,opt,name=delivery_state,json=deliveryState,proto3" json:"delivery_state,omitempty"`
-	Source        *MessageSource         `protobuf:"bytes,14,opt,name=source,proto3" json:"source,omitempty"`
-	Callback      *DelegationCallback    `protobuf:"bytes,15,opt,name=callback,proto3" json:"callback,omitempty"`
-	QuestionQuote string                 `protobuf:"bytes,16,opt,name=question_quote,json=questionQuote,proto3" json:"question_quote,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	Id               string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	TurnId           string                 `protobuf:"bytes,2,opt,name=turn_id,json=turnId,proto3" json:"turn_id,omitempty"`
+	Role             string                 `protobuf:"bytes,3,opt,name=role,proto3" json:"role,omitempty"`
+	Text             string                 `protobuf:"bytes,4,opt,name=text,proto3" json:"text,omitempty"`
+	ReplyTo          string                 `protobuf:"bytes,5,opt,name=reply_to,json=replyTo,proto3" json:"reply_to,omitempty"`
+	CreatedAt        int64                  `protobuf:"varint,6,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	Sequence         int64                  `protobuf:"varint,7,opt,name=sequence,proto3" json:"sequence,omitempty"`
+	Attachments      []*FileAttachment      `protobuf:"bytes,8,rep,name=attachments,proto3" json:"attachments,omitempty"`
+	Disliked         bool                   `protobuf:"varint,9,opt,name=disliked,proto3" json:"disliked,omitempty"`
+	Proposal         *ProposedPlan          `protobuf:"bytes,10,opt,name=proposal,proto3" json:"proposal,omitempty"`
+	ChannelId        string                 `protobuf:"bytes,11,opt,name=channel_id,json=channelId,proto3" json:"channel_id,omitempty"`
+	ChannelLabel     string                 `protobuf:"bytes,12,opt,name=channel_label,json=channelLabel,proto3" json:"channel_label,omitempty"`
+	DeliveryState    string                 `protobuf:"bytes,13,opt,name=delivery_state,json=deliveryState,proto3" json:"delivery_state,omitempty"`
+	Source           *MessageSource         `protobuf:"bytes,14,opt,name=source,proto3" json:"source,omitempty"`
+	Callback         *DelegationCallback    `protobuf:"bytes,15,opt,name=callback,proto3" json:"callback,omitempty"`
+	QuestionQuote    string                 `protobuf:"bytes,16,opt,name=question_quote,json=questionQuote,proto3" json:"question_quote,omitempty"`
+	Feedback         MessageFeedback        `protobuf:"varint,17,opt,name=feedback,proto3,enum=clara.v1.MessageFeedback" json:"feedback,omitempty"`
+	FeedbackRevision int64                  `protobuf:"varint,18,opt,name=feedback_revision,json=feedbackRevision,proto3" json:"feedback_revision,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *ChatMessage) Reset() {
@@ -724,6 +775,20 @@ func (x *ChatMessage) GetQuestionQuote() string {
 		return x.QuestionQuote
 	}
 	return ""
+}
+
+func (x *ChatMessage) GetFeedback() MessageFeedback {
+	if x != nil {
+		return x.Feedback
+	}
+	return MessageFeedback_MESSAGE_FEEDBACK_UNSPECIFIED
+}
+
+func (x *ChatMessage) GetFeedbackRevision() int64 {
+	if x != nil {
+		return x.FeedbackRevision
+	}
+	return 0
 }
 
 type ProposedPlan struct {
@@ -4017,6 +4082,7 @@ type SetMessageFeedbackRequest struct {
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	MessageId     string                 `protobuf:"bytes,2,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
 	Disliked      bool                   `protobuf:"varint,3,opt,name=disliked,proto3" json:"disliked,omitempty"`
+	Feedback      *MessageFeedback       `protobuf:"varint,4,opt,name=feedback,proto3,enum=clara.v1.MessageFeedback,oneof" json:"feedback,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4072,10 +4138,19 @@ func (x *SetMessageFeedbackRequest) GetDisliked() bool {
 	return false
 }
 
+func (x *SetMessageFeedbackRequest) GetFeedback() MessageFeedback {
+	if x != nil && x.Feedback != nil {
+		return *x.Feedback
+	}
+	return MessageFeedback_MESSAGE_FEEDBACK_UNSPECIFIED
+}
+
 type SetMessageFeedbackResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	Feedback         MessageFeedback        `protobuf:"varint,1,opt,name=feedback,proto3,enum=clara.v1.MessageFeedback" json:"feedback,omitempty"`
+	FeedbackRevision int64                  `protobuf:"varint,2,opt,name=feedback_revision,json=feedbackRevision,proto3" json:"feedback_revision,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *SetMessageFeedbackResponse) Reset() {
@@ -4106,6 +4181,20 @@ func (x *SetMessageFeedbackResponse) ProtoReflect() protoreflect.Message {
 // Deprecated: Use SetMessageFeedbackResponse.ProtoReflect.Descriptor instead.
 func (*SetMessageFeedbackResponse) Descriptor() ([]byte, []int) {
 	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{62}
+}
+
+func (x *SetMessageFeedbackResponse) GetFeedback() MessageFeedback {
+	if x != nil {
+		return x.Feedback
+	}
+	return MessageFeedback_MESSAGE_FEEDBACK_UNSPECIFIED
+}
+
+func (x *SetMessageFeedbackResponse) GetFeedbackRevision() int64 {
+	if x != nil {
+		return x.FeedbackRevision
+	}
+	return 0
 }
 
 type GetToolCallDetailsRequest struct {
@@ -5012,7 +5101,7 @@ const file_clara_v1_conversations_proto_rawDesc = "" +
 	" \x03(\v2\x18.clara.v1.FileAttachmentR\vattachments\x12+\n" +
 	"\x11question_sequence\x18\v \x01(\x03R\x10questionSequence\x12%\n" +
 	"\x0equestions_json\x18\f \x01(\tR\rquestionsJson\x12%\n" +
-	"\x0etarget_deleted\x18\r \x01(\bR\rtargetDeleted\"\xbd\x04\n" +
+	"\x0etarget_deleted\x18\r \x01(\bR\rtargetDeleted\"\xa1\x05\n" +
 	"\vChatMessage\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\aturn_id\x18\x02 \x01(\tR\x06turnId\x12\x12\n" +
@@ -5032,7 +5121,9 @@ const file_clara_v1_conversations_proto_rawDesc = "" +
 	"\x0edelivery_state\x18\r \x01(\tR\rdeliveryState\x12/\n" +
 	"\x06source\x18\x0e \x01(\v2\x17.clara.v1.MessageSourceR\x06source\x128\n" +
 	"\bcallback\x18\x0f \x01(\v2\x1c.clara.v1.DelegationCallbackR\bcallback\x12%\n" +
-	"\x0equestion_quote\x18\x10 \x01(\tR\rquestionQuote\"X\n" +
+	"\x0equestion_quote\x18\x10 \x01(\tR\rquestionQuote\x125\n" +
+	"\bfeedback\x18\x11 \x01(\x0e2\x19.clara.v1.MessageFeedbackR\bfeedback\x12+\n" +
+	"\x11feedback_revision\x18\x12 \x01(\x03R\x10feedbackRevision\"X\n" +
 	"\fProposedPlan\x12\x1a\n" +
 	"\bmarkdown\x18\x01 \x01(\tR\bmarkdown\x12\x16\n" +
 	"\x06before\x18\x02 \x01(\tR\x06before\x12\x14\n" +
@@ -5272,13 +5363,17 @@ const file_clara_v1_conversations_proto_rawDesc = "" +
 	"message_id\x18\x02 \x01(\tR\tmessageId\x12A\n" +
 	"\x0fmodel_selection\x18\x03 \x01(\v2\x18.clara.v1.ModelSelectionR\x0emodelSelection\".\n" +
 	"\x13ApprovePlanResponse\x12\x17\n" +
-	"\aturn_id\x18\x01 \x01(\tR\x06turnId\"f\n" +
+	"\aturn_id\x18\x01 \x01(\tR\x06turnId\"\xaf\x01\n" +
 	"\x19SetMessageFeedbackRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
 	"message_id\x18\x02 \x01(\tR\tmessageId\x12\x1a\n" +
-	"\bdisliked\x18\x03 \x01(\bR\bdisliked\"\x1c\n" +
-	"\x1aSetMessageFeedbackResponse\"P\n" +
+	"\bdisliked\x18\x03 \x01(\bR\bdisliked\x12:\n" +
+	"\bfeedback\x18\x04 \x01(\x0e2\x19.clara.v1.MessageFeedbackH\x00R\bfeedback\x88\x01\x01B\v\n" +
+	"\t_feedback\"\x80\x01\n" +
+	"\x1aSetMessageFeedbackResponse\x125\n" +
+	"\bfeedback\x18\x01 \x01(\x0e2\x19.clara.v1.MessageFeedbackR\bfeedback\x12+\n" +
+	"\x11feedback_revision\x18\x02 \x01(\x03R\x10feedbackRevision\"P\n" +
 	"\x19GetToolCallDetailsRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12#\n" +
 	"\rcall_sequence\x18\x02 \x01(\x03R\fcallSequence\"\xb6\x01\n" +
@@ -5345,7 +5440,11 @@ const file_clara_v1_conversations_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12-\n" +
 	"\x06action\x18\x02 \x01(\x0e2\x15.clara.v1.ClaraActionR\x06action\"R\n" +
 	"\x14ControlClaraResponse\x12:\n" +
-	"\fconversation\x18\x01 \x01(\v2\x16.clara.v1.ConversationR\fconversation*R\n" +
+	"\fconversation\x18\x01 \x01(\v2\x16.clara.v1.ConversationR\fconversation*q\n" +
+	"\x0fMessageFeedback\x12 \n" +
+	"\x1cMESSAGE_FEEDBACK_UNSPECIFIED\x10\x00\x12\x1d\n" +
+	"\x19MESSAGE_FEEDBACK_POSITIVE\x10\x01\x12\x1d\n" +
+	"\x19MESSAGE_FEEDBACK_NEGATIVE\x10\x02*R\n" +
 	"\bTurnMode\x12\x19\n" +
 	"\x15TURN_MODE_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13TURN_MODE_EXECUTION\x10\x01\x12\x12\n" +
@@ -5368,139 +5467,143 @@ func file_clara_v1_conversations_proto_rawDescGZIP() []byte {
 	return file_clara_v1_conversations_proto_rawDescData
 }
 
-var file_clara_v1_conversations_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
+var file_clara_v1_conversations_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
 var file_clara_v1_conversations_proto_msgTypes = make([]protoimpl.MessageInfo, 79)
 var file_clara_v1_conversations_proto_goTypes = []any{
-	(TurnMode)(0),                                // 0: clara.v1.TurnMode
-	(ClaraAction)(0),                             // 1: clara.v1.ClaraAction
-	(*Conversation)(nil),                         // 2: clara.v1.Conversation
-	(*FileAttachment)(nil),                       // 3: clara.v1.FileAttachment
-	(*MessageSource)(nil),                        // 4: clara.v1.MessageSource
-	(*DelegationCallback)(nil),                   // 5: clara.v1.DelegationCallback
-	(*ChatMessage)(nil),                          // 6: clara.v1.ChatMessage
-	(*ProposedPlan)(nil),                         // 7: clara.v1.ProposedPlan
-	(*Turn)(nil),                                 // 8: clara.v1.Turn
-	(*ToolActivity)(nil),                         // 9: clara.v1.ToolActivity
-	(*Event)(nil),                                // 10: clara.v1.Event
-	(*SearchHit)(nil),                            // 11: clara.v1.SearchHit
-	(*ListConversationsRequest)(nil),             // 12: clara.v1.ListConversationsRequest
-	(*ListConversationsResponse)(nil),            // 13: clara.v1.ListConversationsResponse
-	(*ConversationActivity)(nil),                 // 14: clara.v1.ConversationActivity
-	(*ListConversationActivityRequest)(nil),      // 15: clara.v1.ListConversationActivityRequest
-	(*ListConversationActivityResponse)(nil),     // 16: clara.v1.ListConversationActivityResponse
-	(*MarkConversationReadRequest)(nil),          // 17: clara.v1.MarkConversationReadRequest
-	(*MarkConversationReadResponse)(nil),         // 18: clara.v1.MarkConversationReadResponse
-	(*SetConversationLockedRequest)(nil),         // 19: clara.v1.SetConversationLockedRequest
-	(*SetConversationLockedResponse)(nil),        // 20: clara.v1.SetConversationLockedResponse
-	(*CreateConversationRequest)(nil),            // 21: clara.v1.CreateConversationRequest
-	(*CreateConversationResponse)(nil),           // 22: clara.v1.CreateConversationResponse
-	(*SaveTemporaryConversationRequest)(nil),     // 23: clara.v1.SaveTemporaryConversationRequest
-	(*SaveTemporaryConversationResponse)(nil),    // 24: clara.v1.SaveTemporaryConversationResponse
-	(*DiscardTemporaryConversationRequest)(nil),  // 25: clara.v1.DiscardTemporaryConversationRequest
-	(*DiscardTemporaryConversationResponse)(nil), // 26: clara.v1.DiscardTemporaryConversationResponse
-	(*UpdateConversationRequest)(nil),            // 27: clara.v1.UpdateConversationRequest
-	(*UpdateConversationResponse)(nil),           // 28: clara.v1.UpdateConversationResponse
-	(*DeleteConversationRequest)(nil),            // 29: clara.v1.DeleteConversationRequest
-	(*DeleteConversationResponse)(nil),           // 30: clara.v1.DeleteConversationResponse
-	(*GetTimelineRequest)(nil),                   // 31: clara.v1.GetTimelineRequest
-	(*GetTimelineResponse)(nil),                  // 32: clara.v1.GetTimelineResponse
-	(*TurnFiles)(nil),                            // 33: clara.v1.TurnFiles
-	(*ContextOperation)(nil),                     // 34: clara.v1.ContextOperation
-	(*ModelSelection)(nil),                       // 35: clara.v1.ModelSelection
-	(*ComposerSkill)(nil),                        // 36: clara.v1.ComposerSkill
-	(*SendMessageRequest)(nil),                   // 37: clara.v1.SendMessageRequest
-	(*SendMessageResponse)(nil),                  // 38: clara.v1.SendMessageResponse
-	(*RegenerateReplyRequest)(nil),               // 39: clara.v1.RegenerateReplyRequest
-	(*RegenerateReplyResponse)(nil),              // 40: clara.v1.RegenerateReplyResponse
-	(*QueuedMessage)(nil),                        // 41: clara.v1.QueuedMessage
-	(*MessageQueue)(nil),                         // 42: clara.v1.MessageQueue
-	(*GetMessageQueueRequest)(nil),               // 43: clara.v1.GetMessageQueueRequest
-	(*GetMessageQueueResponse)(nil),              // 44: clara.v1.GetMessageQueueResponse
-	(*UpdateMessageQueueRequest)(nil),            // 45: clara.v1.UpdateMessageQueueRequest
-	(*UpdateMessageQueueResponse)(nil),           // 46: clara.v1.UpdateMessageQueueResponse
-	(*StopTurnRequest)(nil),                      // 47: clara.v1.StopTurnRequest
-	(*StopTurnResponse)(nil),                     // 48: clara.v1.StopTurnResponse
-	(*WatchConversationRequest)(nil),             // 49: clara.v1.WatchConversationRequest
-	(*WatchConversationResponse)(nil),            // 50: clara.v1.WatchConversationResponse
-	(*SearchMessagesRequest)(nil),                // 51: clara.v1.SearchMessagesRequest
-	(*SearchMessagesResponse)(nil),               // 52: clara.v1.SearchMessagesResponse
-	(*AnswerQuestionRequest)(nil),                // 53: clara.v1.AnswerQuestionRequest
-	(*AnswerQuestionResponse)(nil),               // 54: clara.v1.AnswerQuestionResponse
-	(*BranchConversationRequest)(nil),            // 55: clara.v1.BranchConversationRequest
-	(*BranchConversationResponse)(nil),           // 56: clara.v1.BranchConversationResponse
-	(*CompressConversationRequest)(nil),          // 57: clara.v1.CompressConversationRequest
-	(*CompressConversationResponse)(nil),         // 58: clara.v1.CompressConversationResponse
-	(*SetPlanModeRequest)(nil),                   // 59: clara.v1.SetPlanModeRequest
-	(*SetPlanModeResponse)(nil),                  // 60: clara.v1.SetPlanModeResponse
-	(*ApprovePlanRequest)(nil),                   // 61: clara.v1.ApprovePlanRequest
-	(*ApprovePlanResponse)(nil),                  // 62: clara.v1.ApprovePlanResponse
-	(*SetMessageFeedbackRequest)(nil),            // 63: clara.v1.SetMessageFeedbackRequest
-	(*SetMessageFeedbackResponse)(nil),           // 64: clara.v1.SetMessageFeedbackResponse
-	(*GetToolCallDetailsRequest)(nil),            // 65: clara.v1.GetToolCallDetailsRequest
-	(*GetToolCallDetailsResponse)(nil),           // 66: clara.v1.GetToolCallDetailsResponse
-	(*Goal)(nil),                                 // 67: clara.v1.Goal
-	(*GetGoalRequest)(nil),                       // 68: clara.v1.GetGoalRequest
-	(*GetGoalResponse)(nil),                      // 69: clara.v1.GetGoalResponse
-	(*SetGoalRequest)(nil),                       // 70: clara.v1.SetGoalRequest
-	(*SetGoalResponse)(nil),                      // 71: clara.v1.SetGoalResponse
-	(*ConfirmInterruptedTurnRequest)(nil),        // 72: clara.v1.ConfirmInterruptedTurnRequest
-	(*ConfirmInterruptedTurnResponse)(nil),       // 73: clara.v1.ConfirmInterruptedTurnResponse
-	(*RetryChannelDeliveryRequest)(nil),          // 74: clara.v1.RetryChannelDeliveryRequest
-	(*RetryChannelDeliveryResponse)(nil),         // 75: clara.v1.RetryChannelDeliveryResponse
-	(*SetConversationPresentationRequest)(nil),   // 76: clara.v1.SetConversationPresentationRequest
-	(*SetConversationPresentationResponse)(nil),  // 77: clara.v1.SetConversationPresentationResponse
-	(*ControlClaraRequest)(nil),                  // 78: clara.v1.ControlClaraRequest
-	(*ControlClaraResponse)(nil),                 // 79: clara.v1.ControlClaraResponse
-	nil,                                          // 80: clara.v1.AnswerQuestionRequest.AnswersEntry
+	(MessageFeedback)(0),                         // 0: clara.v1.MessageFeedback
+	(TurnMode)(0),                                // 1: clara.v1.TurnMode
+	(ClaraAction)(0),                             // 2: clara.v1.ClaraAction
+	(*Conversation)(nil),                         // 3: clara.v1.Conversation
+	(*FileAttachment)(nil),                       // 4: clara.v1.FileAttachment
+	(*MessageSource)(nil),                        // 5: clara.v1.MessageSource
+	(*DelegationCallback)(nil),                   // 6: clara.v1.DelegationCallback
+	(*ChatMessage)(nil),                          // 7: clara.v1.ChatMessage
+	(*ProposedPlan)(nil),                         // 8: clara.v1.ProposedPlan
+	(*Turn)(nil),                                 // 9: clara.v1.Turn
+	(*ToolActivity)(nil),                         // 10: clara.v1.ToolActivity
+	(*Event)(nil),                                // 11: clara.v1.Event
+	(*SearchHit)(nil),                            // 12: clara.v1.SearchHit
+	(*ListConversationsRequest)(nil),             // 13: clara.v1.ListConversationsRequest
+	(*ListConversationsResponse)(nil),            // 14: clara.v1.ListConversationsResponse
+	(*ConversationActivity)(nil),                 // 15: clara.v1.ConversationActivity
+	(*ListConversationActivityRequest)(nil),      // 16: clara.v1.ListConversationActivityRequest
+	(*ListConversationActivityResponse)(nil),     // 17: clara.v1.ListConversationActivityResponse
+	(*MarkConversationReadRequest)(nil),          // 18: clara.v1.MarkConversationReadRequest
+	(*MarkConversationReadResponse)(nil),         // 19: clara.v1.MarkConversationReadResponse
+	(*SetConversationLockedRequest)(nil),         // 20: clara.v1.SetConversationLockedRequest
+	(*SetConversationLockedResponse)(nil),        // 21: clara.v1.SetConversationLockedResponse
+	(*CreateConversationRequest)(nil),            // 22: clara.v1.CreateConversationRequest
+	(*CreateConversationResponse)(nil),           // 23: clara.v1.CreateConversationResponse
+	(*SaveTemporaryConversationRequest)(nil),     // 24: clara.v1.SaveTemporaryConversationRequest
+	(*SaveTemporaryConversationResponse)(nil),    // 25: clara.v1.SaveTemporaryConversationResponse
+	(*DiscardTemporaryConversationRequest)(nil),  // 26: clara.v1.DiscardTemporaryConversationRequest
+	(*DiscardTemporaryConversationResponse)(nil), // 27: clara.v1.DiscardTemporaryConversationResponse
+	(*UpdateConversationRequest)(nil),            // 28: clara.v1.UpdateConversationRequest
+	(*UpdateConversationResponse)(nil),           // 29: clara.v1.UpdateConversationResponse
+	(*DeleteConversationRequest)(nil),            // 30: clara.v1.DeleteConversationRequest
+	(*DeleteConversationResponse)(nil),           // 31: clara.v1.DeleteConversationResponse
+	(*GetTimelineRequest)(nil),                   // 32: clara.v1.GetTimelineRequest
+	(*GetTimelineResponse)(nil),                  // 33: clara.v1.GetTimelineResponse
+	(*TurnFiles)(nil),                            // 34: clara.v1.TurnFiles
+	(*ContextOperation)(nil),                     // 35: clara.v1.ContextOperation
+	(*ModelSelection)(nil),                       // 36: clara.v1.ModelSelection
+	(*ComposerSkill)(nil),                        // 37: clara.v1.ComposerSkill
+	(*SendMessageRequest)(nil),                   // 38: clara.v1.SendMessageRequest
+	(*SendMessageResponse)(nil),                  // 39: clara.v1.SendMessageResponse
+	(*RegenerateReplyRequest)(nil),               // 40: clara.v1.RegenerateReplyRequest
+	(*RegenerateReplyResponse)(nil),              // 41: clara.v1.RegenerateReplyResponse
+	(*QueuedMessage)(nil),                        // 42: clara.v1.QueuedMessage
+	(*MessageQueue)(nil),                         // 43: clara.v1.MessageQueue
+	(*GetMessageQueueRequest)(nil),               // 44: clara.v1.GetMessageQueueRequest
+	(*GetMessageQueueResponse)(nil),              // 45: clara.v1.GetMessageQueueResponse
+	(*UpdateMessageQueueRequest)(nil),            // 46: clara.v1.UpdateMessageQueueRequest
+	(*UpdateMessageQueueResponse)(nil),           // 47: clara.v1.UpdateMessageQueueResponse
+	(*StopTurnRequest)(nil),                      // 48: clara.v1.StopTurnRequest
+	(*StopTurnResponse)(nil),                     // 49: clara.v1.StopTurnResponse
+	(*WatchConversationRequest)(nil),             // 50: clara.v1.WatchConversationRequest
+	(*WatchConversationResponse)(nil),            // 51: clara.v1.WatchConversationResponse
+	(*SearchMessagesRequest)(nil),                // 52: clara.v1.SearchMessagesRequest
+	(*SearchMessagesResponse)(nil),               // 53: clara.v1.SearchMessagesResponse
+	(*AnswerQuestionRequest)(nil),                // 54: clara.v1.AnswerQuestionRequest
+	(*AnswerQuestionResponse)(nil),               // 55: clara.v1.AnswerQuestionResponse
+	(*BranchConversationRequest)(nil),            // 56: clara.v1.BranchConversationRequest
+	(*BranchConversationResponse)(nil),           // 57: clara.v1.BranchConversationResponse
+	(*CompressConversationRequest)(nil),          // 58: clara.v1.CompressConversationRequest
+	(*CompressConversationResponse)(nil),         // 59: clara.v1.CompressConversationResponse
+	(*SetPlanModeRequest)(nil),                   // 60: clara.v1.SetPlanModeRequest
+	(*SetPlanModeResponse)(nil),                  // 61: clara.v1.SetPlanModeResponse
+	(*ApprovePlanRequest)(nil),                   // 62: clara.v1.ApprovePlanRequest
+	(*ApprovePlanResponse)(nil),                  // 63: clara.v1.ApprovePlanResponse
+	(*SetMessageFeedbackRequest)(nil),            // 64: clara.v1.SetMessageFeedbackRequest
+	(*SetMessageFeedbackResponse)(nil),           // 65: clara.v1.SetMessageFeedbackResponse
+	(*GetToolCallDetailsRequest)(nil),            // 66: clara.v1.GetToolCallDetailsRequest
+	(*GetToolCallDetailsResponse)(nil),           // 67: clara.v1.GetToolCallDetailsResponse
+	(*Goal)(nil),                                 // 68: clara.v1.Goal
+	(*GetGoalRequest)(nil),                       // 69: clara.v1.GetGoalRequest
+	(*GetGoalResponse)(nil),                      // 70: clara.v1.GetGoalResponse
+	(*SetGoalRequest)(nil),                       // 71: clara.v1.SetGoalRequest
+	(*SetGoalResponse)(nil),                      // 72: clara.v1.SetGoalResponse
+	(*ConfirmInterruptedTurnRequest)(nil),        // 73: clara.v1.ConfirmInterruptedTurnRequest
+	(*ConfirmInterruptedTurnResponse)(nil),       // 74: clara.v1.ConfirmInterruptedTurnResponse
+	(*RetryChannelDeliveryRequest)(nil),          // 75: clara.v1.RetryChannelDeliveryRequest
+	(*RetryChannelDeliveryResponse)(nil),         // 76: clara.v1.RetryChannelDeliveryResponse
+	(*SetConversationPresentationRequest)(nil),   // 77: clara.v1.SetConversationPresentationRequest
+	(*SetConversationPresentationResponse)(nil),  // 78: clara.v1.SetConversationPresentationResponse
+	(*ControlClaraRequest)(nil),                  // 79: clara.v1.ControlClaraRequest
+	(*ControlClaraResponse)(nil),                 // 80: clara.v1.ControlClaraResponse
+	nil,                                          // 81: clara.v1.AnswerQuestionRequest.AnswersEntry
 }
 var file_clara_v1_conversations_proto_depIdxs = []int32{
-	3,  // 0: clara.v1.DelegationCallback.attachments:type_name -> clara.v1.FileAttachment
-	3,  // 1: clara.v1.ChatMessage.attachments:type_name -> clara.v1.FileAttachment
-	7,  // 2: clara.v1.ChatMessage.proposal:type_name -> clara.v1.ProposedPlan
-	4,  // 3: clara.v1.ChatMessage.source:type_name -> clara.v1.MessageSource
-	5,  // 4: clara.v1.ChatMessage.callback:type_name -> clara.v1.DelegationCallback
-	0,  // 5: clara.v1.Turn.mode:type_name -> clara.v1.TurnMode
-	9,  // 6: clara.v1.Event.tool:type_name -> clara.v1.ToolActivity
-	6,  // 7: clara.v1.SearchHit.message:type_name -> clara.v1.ChatMessage
-	2,  // 8: clara.v1.ListConversationsResponse.conversations:type_name -> clara.v1.Conversation
-	14, // 9: clara.v1.ListConversationActivityResponse.activities:type_name -> clara.v1.ConversationActivity
-	2,  // 10: clara.v1.SetConversationLockedResponse.conversation:type_name -> clara.v1.Conversation
-	2,  // 11: clara.v1.CreateConversationResponse.conversation:type_name -> clara.v1.Conversation
-	2,  // 12: clara.v1.SaveTemporaryConversationResponse.conversation:type_name -> clara.v1.Conversation
-	2,  // 13: clara.v1.UpdateConversationResponse.conversation:type_name -> clara.v1.Conversation
-	6,  // 14: clara.v1.GetTimelineResponse.messages:type_name -> clara.v1.ChatMessage
-	8,  // 15: clara.v1.GetTimelineResponse.turns:type_name -> clara.v1.Turn
-	10, // 16: clara.v1.GetTimelineResponse.process:type_name -> clara.v1.Event
-	42, // 17: clara.v1.GetTimelineResponse.queue:type_name -> clara.v1.MessageQueue
-	34, // 18: clara.v1.GetTimelineResponse.context_operations:type_name -> clara.v1.ContextOperation
-	10, // 19: clara.v1.GetTimelineResponse.pending_questions:type_name -> clara.v1.Event
-	33, // 20: clara.v1.GetTimelineResponse.turn_files:type_name -> clara.v1.TurnFiles
-	6,  // 21: clara.v1.TurnFiles.messages:type_name -> clara.v1.ChatMessage
-	35, // 22: clara.v1.SendMessageRequest.model_selection:type_name -> clara.v1.ModelSelection
-	36, // 23: clara.v1.SendMessageRequest.skills:type_name -> clara.v1.ComposerSkill
-	35, // 24: clara.v1.RegenerateReplyRequest.model_selection:type_name -> clara.v1.ModelSelection
-	3,  // 25: clara.v1.QueuedMessage.attachments:type_name -> clara.v1.FileAttachment
-	36, // 26: clara.v1.QueuedMessage.skills:type_name -> clara.v1.ComposerSkill
-	4,  // 27: clara.v1.QueuedMessage.source:type_name -> clara.v1.MessageSource
-	41, // 28: clara.v1.MessageQueue.messages:type_name -> clara.v1.QueuedMessage
-	42, // 29: clara.v1.GetMessageQueueResponse.queue:type_name -> clara.v1.MessageQueue
-	42, // 30: clara.v1.UpdateMessageQueueResponse.queue:type_name -> clara.v1.MessageQueue
-	41, // 31: clara.v1.UpdateMessageQueueResponse.withdrawn:type_name -> clara.v1.QueuedMessage
-	10, // 32: clara.v1.WatchConversationResponse.event:type_name -> clara.v1.Event
-	11, // 33: clara.v1.SearchMessagesResponse.hits:type_name -> clara.v1.SearchHit
-	80, // 34: clara.v1.AnswerQuestionRequest.answers:type_name -> clara.v1.AnswerQuestionRequest.AnswersEntry
-	2,  // 35: clara.v1.BranchConversationResponse.conversation:type_name -> clara.v1.Conversation
-	35, // 36: clara.v1.ApprovePlanRequest.model_selection:type_name -> clara.v1.ModelSelection
-	67, // 37: clara.v1.GetGoalResponse.goal:type_name -> clara.v1.Goal
-	67, // 38: clara.v1.SetGoalResponse.goal:type_name -> clara.v1.Goal
-	2,  // 39: clara.v1.SetConversationPresentationResponse.conversation:type_name -> clara.v1.Conversation
-	1,  // 40: clara.v1.ControlClaraRequest.action:type_name -> clara.v1.ClaraAction
-	2,  // 41: clara.v1.ControlClaraResponse.conversation:type_name -> clara.v1.Conversation
-	42, // [42:42] is the sub-list for method output_type
-	42, // [42:42] is the sub-list for method input_type
-	42, // [42:42] is the sub-list for extension type_name
-	42, // [42:42] is the sub-list for extension extendee
-	0,  // [0:42] is the sub-list for field type_name
+	4,  // 0: clara.v1.DelegationCallback.attachments:type_name -> clara.v1.FileAttachment
+	4,  // 1: clara.v1.ChatMessage.attachments:type_name -> clara.v1.FileAttachment
+	8,  // 2: clara.v1.ChatMessage.proposal:type_name -> clara.v1.ProposedPlan
+	5,  // 3: clara.v1.ChatMessage.source:type_name -> clara.v1.MessageSource
+	6,  // 4: clara.v1.ChatMessage.callback:type_name -> clara.v1.DelegationCallback
+	0,  // 5: clara.v1.ChatMessage.feedback:type_name -> clara.v1.MessageFeedback
+	1,  // 6: clara.v1.Turn.mode:type_name -> clara.v1.TurnMode
+	10, // 7: clara.v1.Event.tool:type_name -> clara.v1.ToolActivity
+	7,  // 8: clara.v1.SearchHit.message:type_name -> clara.v1.ChatMessage
+	3,  // 9: clara.v1.ListConversationsResponse.conversations:type_name -> clara.v1.Conversation
+	15, // 10: clara.v1.ListConversationActivityResponse.activities:type_name -> clara.v1.ConversationActivity
+	3,  // 11: clara.v1.SetConversationLockedResponse.conversation:type_name -> clara.v1.Conversation
+	3,  // 12: clara.v1.CreateConversationResponse.conversation:type_name -> clara.v1.Conversation
+	3,  // 13: clara.v1.SaveTemporaryConversationResponse.conversation:type_name -> clara.v1.Conversation
+	3,  // 14: clara.v1.UpdateConversationResponse.conversation:type_name -> clara.v1.Conversation
+	7,  // 15: clara.v1.GetTimelineResponse.messages:type_name -> clara.v1.ChatMessage
+	9,  // 16: clara.v1.GetTimelineResponse.turns:type_name -> clara.v1.Turn
+	11, // 17: clara.v1.GetTimelineResponse.process:type_name -> clara.v1.Event
+	43, // 18: clara.v1.GetTimelineResponse.queue:type_name -> clara.v1.MessageQueue
+	35, // 19: clara.v1.GetTimelineResponse.context_operations:type_name -> clara.v1.ContextOperation
+	11, // 20: clara.v1.GetTimelineResponse.pending_questions:type_name -> clara.v1.Event
+	34, // 21: clara.v1.GetTimelineResponse.turn_files:type_name -> clara.v1.TurnFiles
+	7,  // 22: clara.v1.TurnFiles.messages:type_name -> clara.v1.ChatMessage
+	36, // 23: clara.v1.SendMessageRequest.model_selection:type_name -> clara.v1.ModelSelection
+	37, // 24: clara.v1.SendMessageRequest.skills:type_name -> clara.v1.ComposerSkill
+	36, // 25: clara.v1.RegenerateReplyRequest.model_selection:type_name -> clara.v1.ModelSelection
+	4,  // 26: clara.v1.QueuedMessage.attachments:type_name -> clara.v1.FileAttachment
+	37, // 27: clara.v1.QueuedMessage.skills:type_name -> clara.v1.ComposerSkill
+	5,  // 28: clara.v1.QueuedMessage.source:type_name -> clara.v1.MessageSource
+	42, // 29: clara.v1.MessageQueue.messages:type_name -> clara.v1.QueuedMessage
+	43, // 30: clara.v1.GetMessageQueueResponse.queue:type_name -> clara.v1.MessageQueue
+	43, // 31: clara.v1.UpdateMessageQueueResponse.queue:type_name -> clara.v1.MessageQueue
+	42, // 32: clara.v1.UpdateMessageQueueResponse.withdrawn:type_name -> clara.v1.QueuedMessage
+	11, // 33: clara.v1.WatchConversationResponse.event:type_name -> clara.v1.Event
+	12, // 34: clara.v1.SearchMessagesResponse.hits:type_name -> clara.v1.SearchHit
+	81, // 35: clara.v1.AnswerQuestionRequest.answers:type_name -> clara.v1.AnswerQuestionRequest.AnswersEntry
+	3,  // 36: clara.v1.BranchConversationResponse.conversation:type_name -> clara.v1.Conversation
+	36, // 37: clara.v1.ApprovePlanRequest.model_selection:type_name -> clara.v1.ModelSelection
+	0,  // 38: clara.v1.SetMessageFeedbackRequest.feedback:type_name -> clara.v1.MessageFeedback
+	0,  // 39: clara.v1.SetMessageFeedbackResponse.feedback:type_name -> clara.v1.MessageFeedback
+	68, // 40: clara.v1.GetGoalResponse.goal:type_name -> clara.v1.Goal
+	68, // 41: clara.v1.SetGoalResponse.goal:type_name -> clara.v1.Goal
+	3,  // 42: clara.v1.SetConversationPresentationResponse.conversation:type_name -> clara.v1.Conversation
+	2,  // 43: clara.v1.ControlClaraRequest.action:type_name -> clara.v1.ClaraAction
+	3,  // 44: clara.v1.ControlClaraResponse.conversation:type_name -> clara.v1.Conversation
+	45, // [45:45] is the sub-list for method output_type
+	45, // [45:45] is the sub-list for method input_type
+	45, // [45:45] is the sub-list for extension type_name
+	45, // [45:45] is the sub-list for extension extendee
+	0,  // [0:45] is the sub-list for field type_name
 }
 
 func init() { file_clara_v1_conversations_proto_init() }
@@ -5514,13 +5617,14 @@ func file_clara_v1_conversations_proto_init() {
 		(*RegenerateReplyRequest_TurnId)(nil),
 		(*RegenerateReplyRequest_MessageId)(nil),
 	}
+	file_clara_v1_conversations_proto_msgTypes[61].OneofWrappers = []any{}
 	file_clara_v1_conversations_proto_msgTypes[74].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_clara_v1_conversations_proto_rawDesc), len(file_clara_v1_conversations_proto_rawDesc)),
-			NumEnums:      2,
+			NumEnums:      3,
 			NumMessages:   79,
 			NumExtensions: 0,
 			NumServices:   0,

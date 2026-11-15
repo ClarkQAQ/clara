@@ -1,5 +1,5 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { ArrowRight, BookOpen, Brain, ChevronRight, Clock, Copy, GitBranch, Globe, ListEnd, MoreHorizontal, Pencil, Reply, RotateCcw, Search, Terminal, ThumbsDown, Volume2, Wrench, X } from 'lucide-react'
+import { lazy, Suspense, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { ArrowRight, BookOpen, Brain, Check, ChevronRight, Clock, Copy, GitBranch, Globe, ListEnd, MoreHorizontal, Pencil, Reply, RotateCcw, Search, Terminal, ThumbsDown, ThumbsUp, Volume2, Wrench, X } from 'lucide-react'
 import { api } from './api'
 import type { TurnFile } from './agent-turn-files'
 import { TooltipButton } from './tooltip'
@@ -8,7 +8,7 @@ import { usePreferences } from './preferences'
 import { ToolOutput } from './diff-code'
 import { QuestionHistory } from './agent-questions'
 import { isQuestionEvent, readQuestionResolution } from './question-events'
-import { TurnMode, type ChatMessage, type ContextOperation, type Event, type GetToolCallDetailsResponse, type Turn } from './rpc/clara/v1/conversations_pb'
+import { MessageFeedback, TurnMode, type ChatMessage, type ContextOperation, type Event, type GetToolCallDetailsResponse, type Turn } from './rpc/clara/v1/conversations_pb'
 
 type Report = (error: unknown) => void
 
@@ -394,18 +394,20 @@ export function CopyAction({ text, label, tooltip, report }: {text: string; labe
   }}><Copy /></TooltipButton>
 }
 
-export function DislikeAction({ disliked, disabled, toggle }: {disliked: boolean; disabled: boolean; toggle: () => void}) {
-  return <Action label={disliked ? '撤销点踩' : '点踩'} aria-pressed={disliked} disabled={disabled} onClick={toggle}><ThumbsDown /></Action>
-}
-
-export function MessageActions({ message, report, reply, branch, speak, speaking, disliked, feedbackBusy, toggleFeedback, regenerate, retrying }: {
-  message: ChatMessage; report: Report; reply?: () => void; branch?: () => void; speak?: () => void; speaking: boolean;
-  disliked: boolean; feedbackBusy: boolean; toggleFeedback?: () => void; regenerate?: () => void; retrying?: boolean
+function MessageActionMenu({ label, tooltip, menuLabel, icon, alignEnd, pressed, busy, focusFirst, className, children }: {
+  label: string; tooltip?: string; menuLabel: string; icon: ReactNode; alignEnd?: boolean
+  pressed?: boolean; busy?: boolean; focusFirst?: boolean; className?: string
+  children: (close: (restoreFocus?: boolean) => void) => ReactNode
 }) {
   const [menu, setMenu] = useState(false)
+  const id = useId()
   const anchor = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const popup = useRef<HTMLDivElement>(null)
+  function close(restoreFocus = false) {
+    setMenu(false)
+    if (restoreFocus) trigger.current?.focus({preventScroll: true})
+  }
   useLayoutEffect(() => {
     const panel = popup.current
     const button = trigger.current
@@ -421,7 +423,7 @@ export function MessageActions({ message, report, reply, branch, speak, speaking
       const height = panel.offsetHeight
       const above = box.top - height - 5
       const below = box.bottom + 5
-      panel.style.left = Math.max(left, Math.min(mine ? box.right - panel.offsetWidth : box.left, right - panel.offsetWidth)) + 'px'
+      panel.style.left = Math.max(left, Math.min(alignEnd ? box.right - panel.offsetWidth : box.left, right - panel.offsetWidth)) + 'px'
       panel.style.top = Math.max(top, Math.min(above >= top ? above : below, bottom - height)) + 'px'
     }
     const outside = (event: PointerEvent) => {
@@ -434,6 +436,7 @@ export function MessageActions({ message, report, reply, branch, speak, speaking
       }
     }
     position()
+    if (focusFirst) panel.querySelector('button')?.focus({preventScroll: true})
     const observer = new IntersectionObserver(([entry]) => { if (!entry.isIntersecting) setMenu(false) })
     observer.observe(button)
     document.addEventListener('pointerdown', outside)
@@ -452,7 +455,44 @@ export function MessageActions({ message, report, reply, branch, speak, speaking
       viewport?.removeEventListener('resize', position)
       viewport?.removeEventListener('scroll', position)
     }
-  }, [menu, message.role])
+  }, [menu, alignEnd, focusFirst])
+  return <div ref={anchor} data-menu-open={menu || undefined} onBlur={event => {
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) close()
+  }}>
+    <TooltipButton ref={trigger} className="icon" label={label} tooltip={tooltip} side="above" aria-expanded={menu}
+      aria-controls={menu ? id : undefined} aria-pressed={pressed} aria-disabled={busy || undefined}
+      onClick={() => {if (!busy) setMenu(!menu)}}>{icon}</TooltipButton>
+    {menu && <div id={id} className={className ? `message-menu ${className}` : 'message-menu'} ref={popup} popover="manual" role="group" aria-label={menuLabel}>
+      {children(close)}
+    </div>}
+  </div>
+}
+
+export type FeedbackActionProps = {value: MessageFeedback; busy: boolean; select: (value: MessageFeedback) => void}
+
+const feedbackOptions = [
+  {value: MessageFeedback.POSITIVE, label: '回复优秀', icon: ThumbsUp},
+  {value: MessageFeedback.NEGATIVE, label: '回复不佳', icon: ThumbsDown},
+]
+
+export function FeedbackAction({ value, busy, select }: FeedbackActionProps) {
+  const current = feedbackOptions.find(option => option.value === value)
+  const icon = current ? <current.icon /> : <span className="feedback-action-icons" aria-hidden="true"><ThumbsUp /><ThumbsDown /></span>
+  return <MessageActionMenu label="评价回复" menuLabel="回复评价" className="feedback-menu" icon={icon} pressed={!!current} busy={busy} focusFirst>
+    {close => feedbackOptions.map(({value: option, label, icon: Icon}) => {
+      const selected = value === option
+      return <button key={option} type="button" className="nav-row" aria-pressed={selected} onClick={() => {
+        close(true)
+        select(selected ? MessageFeedback.UNSPECIFIED : option)
+      }}><Icon />{label}{selected && <Check className="feedback-menu-check" />}</button>
+    })}
+  </MessageActionMenu>
+}
+
+export function MessageActions({ message, report, reply, branch, speak, speaking, feedback, regenerate, retrying }: {
+  message: ChatMessage; report: Report; reply?: () => void; branch?: () => void; speak?: () => void; speaking: boolean;
+  feedback?: FeedbackActionProps; regenerate?: () => void; retrying?: boolean
+}) {
   const sent = new Date(Number(message.createdAt))
   const pad = (value: number, width = 2) => String(value).padStart(width, '0')
   const date = [pad(sent.getFullYear(), 4), pad(sent.getMonth() + 1), pad(sent.getDate())].join('-')
@@ -460,21 +500,18 @@ export function MessageActions({ message, report, reply, branch, speak, speaking
   const mine = message.role === 'user' || message.role === 'channel' || message.role === 'clara'
   const assistant = message.role === 'assistant'
   const text = message.proposal ? [message.proposal.before, message.proposal.markdown, message.proposal.after].filter(Boolean).join('\n\n') : message.text
-  return <div className="message-footer" data-menu-open={menu || undefined}>
+  return <div className="message-footer">
     {text && message.role !== 'attachment' && <CopyAction text={text} label="复制消息" tooltip={assistant ? '复制回复' : undefined} report={report} />}
-    {assistant && !message.proposal && toggleFeedback && <DislikeAction disliked={disliked} disabled={feedbackBusy} toggle={toggleFeedback} />}
+    {assistant && !message.proposal && feedback && <FeedbackAction {...feedback} />}
     {assistant && speak && <Action label="朗读" disabled={speaking} onClick={speak}><Volume2 /></Action>}
-    <div ref={anchor} onBlur={event => {
-      if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setMenu(false)
-    }}>
-      <TooltipButton ref={trigger} className="icon" label="消息更多操作" tooltip="更多" side="above" aria-expanded={menu} onClick={() => setMenu(!menu)}><MoreHorizontal /></TooltipButton>
-      {menu && <div className="message-menu" ref={popup} popover="manual" role="group" aria-label="消息操作">
+    <MessageActionMenu label="消息更多操作" tooltip="更多" menuLabel="消息操作" icon={<MoreHorizontal />} alignEnd={mine}>
+      {close => <>
         <time dateTime={sent.toISOString()}>{date} {time}</time>
-        {regenerate && <button type="button" className="nav-row" disabled={retrying} onClick={() => {setMenu(false); regenerate()}}><RotateCcw />重新生成回复</button>}
-        {reply && <button type="button" className="nav-row" onClick={() => {setMenu(false); reply()}}><Reply />引用回复</button>}
-        {branch && <button type="button" className="nav-row" onClick={() => {setMenu(false); branch()}}><GitBranch />分支到新聊天</button>}
-      </div>}
-    </div>
+        {regenerate && <button type="button" className="nav-row" disabled={retrying} onClick={() => {close(); regenerate()}}><RotateCcw />重新生成回复</button>}
+        {reply && <button type="button" className="nav-row" onClick={() => {close(); reply()}}><Reply />引用回复</button>}
+        {branch && <button type="button" className="nav-row" onClick={() => {close(); branch()}}><GitBranch />分支到新聊天</button>}
+      </>}
+    </MessageActionMenu>
   </div>
 }
 

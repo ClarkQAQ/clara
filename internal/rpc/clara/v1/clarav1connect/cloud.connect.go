@@ -172,6 +172,12 @@ const (
 	// CloudServiceSetMessageFeedbackProcedure is the fully-qualified name of the CloudService's
 	// SetMessageFeedback RPC.
 	CloudServiceSetMessageFeedbackProcedure = "/clara.v1.CloudService/SetMessageFeedback"
+	// CloudServiceListAdminMessageFeedbackProcedure is the fully-qualified name of the CloudService's
+	// ListAdminMessageFeedback RPC.
+	CloudServiceListAdminMessageFeedbackProcedure = "/clara.v1.CloudService/ListAdminMessageFeedback"
+	// CloudServiceGetAdminMessageFeedbackProcedure is the fully-qualified name of the CloudService's
+	// GetAdminMessageFeedback RPC.
+	CloudServiceGetAdminMessageFeedbackProcedure = "/clara.v1.CloudService/GetAdminMessageFeedback"
 	// CloudServiceGetToolCallDetailsProcedure is the fully-qualified name of the CloudService's
 	// GetToolCallDetails RPC.
 	CloudServiceGetToolCallDetailsProcedure = "/clara.v1.CloudService/GetToolCallDetails"
@@ -397,6 +403,8 @@ type CloudServiceClient interface {
 	SetPlanMode(context.Context, *connect.Request[v1.SetPlanModeRequest]) (*connect.Response[v1.SetPlanModeResponse], error)
 	ApprovePlan(context.Context, *connect.Request[v1.ApprovePlanRequest]) (*connect.Response[v1.ApprovePlanResponse], error)
 	SetMessageFeedback(context.Context, *connect.Request[v1.SetMessageFeedbackRequest]) (*connect.Response[v1.SetMessageFeedbackResponse], error)
+	ListAdminMessageFeedback(context.Context, *connect.Request[v1.ListAdminMessageFeedbackRequest]) (*connect.Response[v1.ListAdminMessageFeedbackResponse], error)
+	GetAdminMessageFeedback(context.Context, *connect.Request[v1.GetAdminMessageFeedbackRequest]) (*connect.Response[v1.GetAdminMessageFeedbackResponse], error)
 	GetToolCallDetails(context.Context, *connect.Request[v1.GetToolCallDetailsRequest]) (*connect.Response[v1.GetToolCallDetailsResponse], error)
 	GetGoal(context.Context, *connect.Request[v1.GetGoalRequest]) (*connect.Response[v1.GetGoalResponse], error)
 	SetGoal(context.Context, *connect.Request[v1.SetGoalRequest]) (*connect.Response[v1.SetGoalResponse], error)
@@ -770,6 +778,18 @@ func NewCloudServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			httpClient,
 			baseURL+CloudServiceSetMessageFeedbackProcedure,
 			connect.WithSchema(cloudServiceMethods.ByName("SetMessageFeedback")),
+			connect.WithClientOptions(opts...),
+		),
+		listAdminMessageFeedback: connect.NewClient[v1.ListAdminMessageFeedbackRequest, v1.ListAdminMessageFeedbackResponse](
+			httpClient,
+			baseURL+CloudServiceListAdminMessageFeedbackProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("ListAdminMessageFeedback")),
+			connect.WithClientOptions(opts...),
+		),
+		getAdminMessageFeedback: connect.NewClient[v1.GetAdminMessageFeedbackRequest, v1.GetAdminMessageFeedbackResponse](
+			httpClient,
+			baseURL+CloudServiceGetAdminMessageFeedbackProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("GetAdminMessageFeedback")),
 			connect.WithClientOptions(opts...),
 		),
 		getToolCallDetails: connect.NewClient[v1.GetToolCallDetailsRequest, v1.GetToolCallDetailsResponse](
@@ -1199,6 +1219,8 @@ type cloudServiceClient struct {
 	setPlanMode                  *connect.Client[v1.SetPlanModeRequest, v1.SetPlanModeResponse]
 	approvePlan                  *connect.Client[v1.ApprovePlanRequest, v1.ApprovePlanResponse]
 	setMessageFeedback           *connect.Client[v1.SetMessageFeedbackRequest, v1.SetMessageFeedbackResponse]
+	listAdminMessageFeedback     *connect.Client[v1.ListAdminMessageFeedbackRequest, v1.ListAdminMessageFeedbackResponse]
+	getAdminMessageFeedback      *connect.Client[v1.GetAdminMessageFeedbackRequest, v1.GetAdminMessageFeedbackResponse]
 	getToolCallDetails           *connect.Client[v1.GetToolCallDetailsRequest, v1.GetToolCallDetailsResponse]
 	getGoal                      *connect.Client[v1.GetGoalRequest, v1.GetGoalResponse]
 	setGoal                      *connect.Client[v1.SetGoalRequest, v1.SetGoalResponse]
@@ -1511,6 +1533,16 @@ func (c *cloudServiceClient) ApprovePlan(ctx context.Context, req *connect.Reque
 // SetMessageFeedback calls clara.v1.CloudService.SetMessageFeedback.
 func (c *cloudServiceClient) SetMessageFeedback(ctx context.Context, req *connect.Request[v1.SetMessageFeedbackRequest]) (*connect.Response[v1.SetMessageFeedbackResponse], error) {
 	return c.setMessageFeedback.CallUnary(ctx, req)
+}
+
+// ListAdminMessageFeedback calls clara.v1.CloudService.ListAdminMessageFeedback.
+func (c *cloudServiceClient) ListAdminMessageFeedback(ctx context.Context, req *connect.Request[v1.ListAdminMessageFeedbackRequest]) (*connect.Response[v1.ListAdminMessageFeedbackResponse], error) {
+	return c.listAdminMessageFeedback.CallUnary(ctx, req)
+}
+
+// GetAdminMessageFeedback calls clara.v1.CloudService.GetAdminMessageFeedback.
+func (c *cloudServiceClient) GetAdminMessageFeedback(ctx context.Context, req *connect.Request[v1.GetAdminMessageFeedbackRequest]) (*connect.Response[v1.GetAdminMessageFeedbackResponse], error) {
+	return c.getAdminMessageFeedback.CallUnary(ctx, req)
 }
 
 // GetToolCallDetails calls clara.v1.CloudService.GetToolCallDetails.
@@ -1875,6 +1907,8 @@ type CloudServiceHandler interface {
 	SetPlanMode(context.Context, *connect.Request[v1.SetPlanModeRequest]) (*connect.Response[v1.SetPlanModeResponse], error)
 	ApprovePlan(context.Context, *connect.Request[v1.ApprovePlanRequest]) (*connect.Response[v1.ApprovePlanResponse], error)
 	SetMessageFeedback(context.Context, *connect.Request[v1.SetMessageFeedbackRequest]) (*connect.Response[v1.SetMessageFeedbackResponse], error)
+	ListAdminMessageFeedback(context.Context, *connect.Request[v1.ListAdminMessageFeedbackRequest]) (*connect.Response[v1.ListAdminMessageFeedbackResponse], error)
+	GetAdminMessageFeedback(context.Context, *connect.Request[v1.GetAdminMessageFeedbackRequest]) (*connect.Response[v1.GetAdminMessageFeedbackResponse], error)
 	GetToolCallDetails(context.Context, *connect.Request[v1.GetToolCallDetailsRequest]) (*connect.Response[v1.GetToolCallDetailsResponse], error)
 	GetGoal(context.Context, *connect.Request[v1.GetGoalRequest]) (*connect.Response[v1.GetGoalResponse], error)
 	SetGoal(context.Context, *connect.Request[v1.SetGoalRequest]) (*connect.Response[v1.SetGoalResponse], error)
@@ -2244,6 +2278,18 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 		CloudServiceSetMessageFeedbackProcedure,
 		svc.SetMessageFeedback,
 		connect.WithSchema(cloudServiceMethods.ByName("SetMessageFeedback")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceListAdminMessageFeedbackHandler := connect.NewUnaryHandler(
+		CloudServiceListAdminMessageFeedbackProcedure,
+		svc.ListAdminMessageFeedback,
+		connect.WithSchema(cloudServiceMethods.ByName("ListAdminMessageFeedback")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceGetAdminMessageFeedbackHandler := connect.NewUnaryHandler(
+		CloudServiceGetAdminMessageFeedbackProcedure,
+		svc.GetAdminMessageFeedback,
+		connect.WithSchema(cloudServiceMethods.ByName("GetAdminMessageFeedback")),
 		connect.WithHandlerOptions(opts...),
 	)
 	cloudServiceGetToolCallDetailsHandler := connect.NewUnaryHandler(
@@ -2720,6 +2766,10 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 			cloudServiceApprovePlanHandler.ServeHTTP(w, r)
 		case CloudServiceSetMessageFeedbackProcedure:
 			cloudServiceSetMessageFeedbackHandler.ServeHTTP(w, r)
+		case CloudServiceListAdminMessageFeedbackProcedure:
+			cloudServiceListAdminMessageFeedbackHandler.ServeHTTP(w, r)
+		case CloudServiceGetAdminMessageFeedbackProcedure:
+			cloudServiceGetAdminMessageFeedbackHandler.ServeHTTP(w, r)
 		case CloudServiceGetToolCallDetailsProcedure:
 			cloudServiceGetToolCallDetailsHandler.ServeHTTP(w, r)
 		case CloudServiceGetGoalProcedure:
@@ -3051,6 +3101,14 @@ func (UnimplementedCloudServiceHandler) ApprovePlan(context.Context, *connect.Re
 
 func (UnimplementedCloudServiceHandler) SetMessageFeedback(context.Context, *connect.Request[v1.SetMessageFeedbackRequest]) (*connect.Response[v1.SetMessageFeedbackResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.SetMessageFeedback is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) ListAdminMessageFeedback(context.Context, *connect.Request[v1.ListAdminMessageFeedbackRequest]) (*connect.Response[v1.ListAdminMessageFeedbackResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.ListAdminMessageFeedback is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) GetAdminMessageFeedback(context.Context, *connect.Request[v1.GetAdminMessageFeedbackRequest]) (*connect.Response[v1.GetAdminMessageFeedbackResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.GetAdminMessageFeedback is not implemented"))
 }
 
 func (UnimplementedCloudServiceHandler) GetToolCallDetails(context.Context, *connect.Request[v1.GetToolCallDetailsRequest]) (*connect.Response[v1.GetToolCallDetailsResponse], error) {

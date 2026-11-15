@@ -1,0 +1,62 @@
+.work-dialog.feedback-detail {
+  width: min(720px, calc(100% - 28px));
+}
+
+.feedback-snapshot {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.feedback-snapshot-item {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+
+.feedback-snapshot-item[data-target] {
+  border-color: var(--accent);
+  background: var(--raised);
+}
+
+.feedback-snapshot-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  margin-bottom: 4px;
+}
+
+.feedback-snapshot-item small {
+  color: var(--muted);
+}
+
+.feedback-snapshot-text {
+  margin: 6px 0 0;
+  white-space: pre-wrap;
+}
+
+.feedback-snapshot-item blockquote {
+  margin: 6px 0;
+  padding-inline-start: 8px;
+  border-inline-start: 2px solid var(--edge);
+  color: var(--muted);
+  white-space: pre-wrap;
+}
+
+.feedback-snapshot-attachments {
+  margin: 6px 0 0;
+  padding-inline-start: 1em;
+  color: var(--muted);
+}
+
+.feedback-snapshot-item summary {
+  cursor: pointer;
+}
+
+.feedback-tool-body {
+  margin-top: 10px;
+}

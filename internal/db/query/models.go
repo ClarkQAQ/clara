@@ -260,24 +260,46 @@ type LoginGrant struct {
 }
 
 type Message struct {
-	Sequence       int64
-	ID             string
-	ConversationID string
-	TurnID         string
-	Role           string
-	Body           string
-	ReplyTo        string
-	Attachments    string
-	CreatedAt      int64
-	Disliked       int64
-	PlanProposal   int64
-	ChannelID      string
-	ChannelLabel   string
-	DeliveryState  string
-	SourceAgentID  string
-	SourceName     string
-	Callback       string
-	QuestionQuote  string
+	Sequence         int64
+	ID               string
+	ConversationID   string
+	TurnID           string
+	Role             string
+	Body             string
+	ReplyTo          string
+	Attachments      string
+	CreatedAt        int64
+	Disliked         int64
+	PlanProposal     int64
+	ChannelID        string
+	ChannelLabel     string
+	DeliveryState    string
+	SourceAgentID    string
+	SourceName       string
+	Callback         string
+	QuestionQuote    string
+	Feedback         int64
+	FeedbackRevision int64
+}
+
+type MessageFeedback struct {
+	ID                int64
+	AccountID         string
+	ConversationID    string
+	ConversationTitle string
+	MessageID         string
+	Feedback          int64
+	CreatedAt         int64
+	UpdatedAt         int64
+}
+
+type MessageFeedbackSnapshotItem struct {
+	FeedbackID int64
+	Position   int64
+	TurnID     string
+	CreatedAt  int64
+	Kind       string
+	Body       string
 }
 
 type OidcIdentity struct {

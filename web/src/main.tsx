@@ -20,8 +20,8 @@ import { AccountSettings, browserToken } from './account'
 import { NavGroup, NavSearch } from './panels'
 import { adminNav, adminPath, adminSection, pendingAdminLogin, rememberedAdminSection, type AdminSection } from './admin-route'
 import { Integrations, channelPlatforms } from './integrations'
-import { ClaraAction, TurnMode } from './rpc/clara/v1/conversations_pb'
-import { ContextOperationStatus, isActiveTurn, Markdown, MessageActions, PlanPrompt, TurnProcess } from './agent-timeline'
+import { ClaraAction, MessageFeedback, TurnMode } from './rpc/clara/v1/conversations_pb'
+import { ContextOperationStatus, isActiveTurn, Markdown, MessageActions, PlanPrompt, TurnProcess, type FeedbackActionProps } from './agent-timeline'
 import { QuestionCard } from './agent-questions'
 import { updatePendingQuestions } from './question-events'
 import { buildAgentTurnGroups, type AgentTurnGroup } from './agent-turn-groups'
@@ -964,9 +964,17 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
   }} />}</>
 }
 
+type FeedbackState = Pick<ChatMessage, 'feedback' | 'feedbackRevision'>
+
 type Timeline = Pick<GetTimelineResponse, 'messages' | 'turns' | 'hasOlder' | 'queue' | 'contextOperations' | 'turnFiles' | 'timelineRevision' | 'retryTurnId' | 'retryMessageId'> & {
   events: Event[]; pendingQuestions: Event[]; planMode?: boolean; playbackEpoch: number; liveTurns: Set<string>; liveMessages: Set<string>
   connectionEpoch: number; branchAfterMessageSequence?: bigint
+  feedbackUpdates: ReadonlyMap<string, FeedbackState>
+}
+
+function mergeMessageFeedback(message: ChatMessage, update?: FeedbackState): ChatMessage {
+  if (!update || update.feedbackRevision <= message.feedbackRevision) return message
+  return {...message, feedback: update.feedback, feedbackRevision: update.feedbackRevision, disliked: update.feedback === MessageFeedback.NEGATIVE}
 }
 
 function mergeTurnFiles(first: Timeline['turnFiles'], second: Timeline['turnFiles']) {
@@ -1000,12 +1008,13 @@ function isDraftEvent(event: Event) {
 function useTimeline(id: string, smooth: boolean, resident: boolean, refresh: () => Promise<void>, onTitle: (id: string, value: TimelineTitle) => void, onFace: (event?: Event) => void) {
   const [timeline, setTimeline] = useState<Timeline>({
     messages: [], turns: [], events: [], pendingQuestions: [], contextOperations: [], hasOlder: false, playbackEpoch: 0, connectionEpoch: 0, liveTurns: new Set(), liveMessages: new Set(),
-    turnFiles: [], timelineRevision: 0n, retryTurnId: '', retryMessageId: '',
+    turnFiles: [], timelineRevision: 0n, retryTurnId: '', retryMessageId: '', feedbackUpdates: new Map(),
   })
   const [online, setOnline] = useState(true)
   const [missing, setMissing] = useState(false)
   const [paging, setPaging] = useState(false)
   const didPage = useRef(false)
+  const oldestPagedSequence = useRef<bigint>(undefined)
   const loading = useRef<AbortController>(undefined)
   const timelineRevision = useRef(0n)
   const refreshMetadata = useRef(refresh)
@@ -1015,14 +1024,22 @@ function useTimeline(id: string, smooth: boolean, resident: boolean, refresh: ()
   const faceEvents = useRef(onFace)
   faceEvents.current = onFace
 
-  function setFeedback(message: string, disliked: boolean) {
-    setTimeline(previous => ({...previous, messages: previous.messages.map(item => item.id === message ? {...item, disliked} : item)}))
+  function setFeedback(id: string, update: FeedbackState) {
+    setTimeline(previous => {
+      const current = previous.feedbackUpdates.get(id)
+      if (current && current.feedbackRevision >= update.feedbackRevision) return previous
+      const feedbackUpdates = new Map(previous.feedbackUpdates).set(id, update)
+      const messages = previous.messages.map(message => message.id === id ? mergeMessageFeedback(message, update) : message)
+      return {...previous, messages, feedbackUpdates}
+    })
   }
 
   useEffect(() => {
     const controller = new AbortController()
     const { signal } = controller
     let cursor = 0n
+    let snapshotCursor = 0n
+    let subscribed = false
     let queued: Event[] = []
     let flushTimer: number | undefined
     function flush() {
@@ -1033,7 +1050,7 @@ function useTimeline(id: string, smooth: boolean, resident: boolean, refresh: ()
       queued = []
       if (!signal.aborted) setTimeline(previous => ({...previous, events: [...previous.events, ...batch]}))
     }
-    async function snapshot(live: boolean, newSubscription = false) {
+    async function snapshot(live: boolean, newSubscription = false, cursorExpired = false) {
       const value = await (resident ? api.getClaraTimeline : api.getTimeline)({id}, {signal})
       if (signal.aborted) return
       if ('titlePending' in value) updateTitle.current(id, value)
@@ -1043,13 +1060,32 @@ function useTimeline(id: string, smooth: boolean, resident: boolean, refresh: ()
         timelineRevision.current = revision
         loading.current?.abort()
         didPage.current = false
+        oldestPagedSequence.current = undefined
         if (timelineRevision.current) void refreshMetadata.current().catch(() => {})
       }
+      const recoveredFeedback = new Map<string, FeedbackState>()
+      const first = value.messages[0]?.sequence
+      const oldest = oldestPagedSequence.current
+      if (cursorExpired && !resident && oldest !== undefined && first !== undefined) {
+        loading.current?.abort()
+        let before = first
+        while (before > oldest) {
+          const page = await api.getTimeline({id, before, after: oldest - 1n}, {signal})
+          if (signal.aborted) return
+          if (page.timelineRevision !== revision || !page.messages.length) break
+          for (const message of page.messages) recoveredFeedback.set(message.id, message)
+          before = page.messages[0].sequence
+        }
+      }
       setTimeline(previous => {
-        const first = value.messages[0]?.sequence
         const gap = invalidated || (first !== undefined && previous.messages.length > 0 && first > previous.messages.at(-1)!.sequence
           && value.hasOlder && value.messages.length === 500)
-        const older = first !== undefined && !gap ? previous.messages.filter(item => item.sequence < first) : []
+        const older = first !== undefined && !gap
+          ? previous.messages.filter(item => item.sequence < first).map(message => mergeMessageFeedback(message, recoveredFeedback.get(message.id)))
+          : []
+        const previousByID = new Map(previous.messages.map(message => [message.id, message]))
+        const messages = value.messages.map(message => mergeMessageFeedback(
+          mergeMessageFeedback(message, previousByID.get(message.id)), previous.feedbackUpdates.get(message.id)))
         const freshTurns = new Set(value.turns.map(turn => turn.id))
         const olderTurnIDs = new Set(older.map(message => message.turnId))
         const olderTurns = previous.turns.filter(turn => olderTurnIDs.has(turn.id) && !freshTurns.has(turn.id))
@@ -1071,7 +1107,7 @@ function useTimeline(id: string, smooth: boolean, resident: boolean, refresh: ()
             if (message.role === 'assistant' && (!known.has(message.id) || previous.liveMessages.has(message.id))) liveMessages.add(message.id)
           }
         }
-        return {messages: [...older, ...value.messages], turns: [...value.turns, ...olderTurns],
+        return {messages: [...older, ...messages], turns: [...value.turns, ...olderTurns], feedbackUpdates: previous.feedbackUpdates,
           events: mergeEvents(oldEvents, value.process), hasOlder: didPage.current && !gap ? previous.hasOlder : value.hasOlder,
           pendingQuestions: 'pendingQuestions' in value ? value.pendingQuestions : [],
           contextOperations: mergeContextOperations(oldOperations, value.contextOperations),
@@ -1082,7 +1118,8 @@ function useTimeline(id: string, smooth: boolean, resident: boolean, refresh: ()
           retryTurnId: 'retryTurnId' in value ? value.retryTurnId : '', retryMessageId: 'retryMessageId' in value ? value.retryMessageId : '',
           turnFiles: 'turnFiles' in value ? mergeTurnFiles(gap ? [] : previous.turnFiles, value.turnFiles) : []}
       })
-      cursor = value.cursor
+      snapshotCursor = value.cursor
+      if (!subscribed || resident || cursorExpired || invalidated) cursor = snapshotCursor
     }
     async function watch() {
       let cursorExpired = false
@@ -1090,12 +1127,13 @@ function useTimeline(id: string, smooth: boolean, resident: boolean, refresh: ()
         let watching = false
         try {
           faceEvents.current()
-          await snapshot(cursorExpired, true)
+          await snapshot(cursorExpired, true, cursorExpired)
           if (signal.aborted) return
+          subscribed = true
           cursorExpired = false
           setOnline(true)
           watching = true
-          let lastFaceSequence = cursor
+          let lastFaceSequence = snapshotCursor
           for await (const item of (resident ? api.watchClara : api.watchConversation)({id, after:cursor}, {signal})) {
             const event = item.event
             if (!event || signal.aborted) continue
@@ -1107,8 +1145,17 @@ function useTimeline(id: string, smooth: boolean, resident: boolean, refresh: ()
               continue
             }
             if (event.sequence <= cursor) continue
+            cursor = event.sequence
+            // Timeline snapshots cover the newest page, so feedback for older messages still needs to be replayed.
+            if (event.kind === 'feedback') {
+              const {id, feedback, disliked}: {id: string; feedback?: MessageFeedback; disliked?: boolean} = JSON.parse(event.text)
+              setFeedback(id, {
+                feedback: feedback ?? (disliked ? MessageFeedback.NEGATIVE : MessageFeedback.UNSPECIFIED), feedbackRevision: event.sequence,
+              })
+              continue
+            }
+            if (event.sequence <= snapshotCursor) continue
             if (smooth && event.kind === 'text.delta') {
-              cursor = event.sequence
               queued.push(event)
               flushTimer ??= window.setTimeout(flush, 33)
               continue
@@ -1116,15 +1163,9 @@ function useTimeline(id: string, smooth: boolean, resident: boolean, refresh: ()
             flush()
             if (['state', 'message', 'mode', 'queue', 'context.operation', 'conversation.title', 'timeline.regenerated'].includes(event.kind)) await snapshot(true)
             else {
-              cursor = event.sequence
               if (event.kind === 'lock') {
                 void refreshMetadata.current().catch(() => {})
                 if (!resident) await snapshot(true)
-                continue
-              }
-              if (event.kind === 'feedback') {
-                const feedback: {id: string; disliked: boolean} = JSON.parse(event.text)
-                setFeedback(feedback.id, feedback.disliked)
                 continue
               }
               setTimeline(previous => {
@@ -1177,10 +1218,16 @@ function useTimeline(id: string, smooth: boolean, resident: boolean, refresh: ()
       if (controller.signal.aborted || ('timelineRevision' in value && value.timelineRevision !== timelineRevision.current)) return
       beforeUpdate()
       didPage.current = true
+      const oldest = value.messages[0]?.sequence
+      if (oldest !== undefined && (oldestPagedSequence.current === undefined || oldest < oldestPagedSequence.current)) {
+        oldestPagedSequence.current = oldest
+      }
       setTimeline(previous => {
         const first = previous.messages[0]?.sequence ?? before
         const currentTurns = new Set(previous.turns.map(turn => turn.id))
-        return {...previous, messages: [...value.messages.filter(item => item.sequence < first), ...previous.messages],
+        const older = value.messages.filter(item => item.sequence < first)
+          .map(message => mergeMessageFeedback(message, previous.feedbackUpdates.get(message.id)))
+        return {...previous, messages: [...older, ...previous.messages],
           turns: [...previous.turns, ...value.turns.filter(turn => !currentTurns.has(turn.id))],
           events: mergeEvents(value.process.filter(event => !isDraftEvent(event)), previous.events),
           contextOperations: mergeContextOperations(value.contextOperations, previous.contextOperations), hasOlder: value.hasOlder,
@@ -1536,7 +1583,7 @@ function Chat({ conversation, branchSource, refresh, onTitle, goHome, openConver
         contextOperationRunning={activeContextOperation?.turnId === turn.id} pendingQuestions={pendingQuestionSequences}
         files={files} retry={retry} retrying={retryDisabled} />
         {!final && !!files?.length && renderTurnFiles(turn.id, files, fileMessage && <MessageActions message={fileMessage} report={report}
-          speaking={false} disliked={false} feedbackBusy={false} regenerate={regenerateTurn} retrying={retryDisabled} />)}
+          speaking={false} regenerate={regenerateTurn} retrying={retryDisabled} />)}
       </React.Fragment>
     }
     if (!error && !turn.requiresConfirmation) return null
@@ -1651,9 +1698,9 @@ function Chat({ conversation, branchSource, refresh, onTitle, goHome, openConver
     }} report={report} speechEnabled={speechEnabled} ordinary={!conversation.clara ? {
       branch: !conversation.temporary && !conversation.locked && !running && !forceQueue && message.role === 'assistant' ? () => void branch(message.id) : undefined,
       regenerate: retry, retrying: retrying || !online || savingModel,
-      feedback: conversation.locked ? undefined : async disliked => {
-        await api.setMessageFeedback({id: conversation.id, messageId: message.id, disliked})
-        setFeedback(message.id, disliked)
+      feedback: conversation.locked || conversation.temporary || message.role !== 'assistant' || draft !== undefined ? undefined : async feedback => {
+        const result = await api.setMessageFeedback({id: conversation.id, messageId: message.id, feedback})
+        setFeedback(message.id, result)
       },
     } : undefined} />
     if (final && !conversation.clara) rows.push(process(turn, message, renderMessage))
@@ -1792,7 +1839,7 @@ function Chat({ conversation, branchSource, refresh, onTitle, goHome, openConver
 
 function Message({ ownerId, message, draft, reveals, live, quote, onReply, report, speechEnabled, ordinary, timelineTurn, turnTarget, turnFiles, showFiles }: {
   ownerId: string; message: ChatMessage; draft?: string; reveals?: ReplyReveal[]; live?: boolean; quote?: ChatMessage; onReply?: () => void; report: ErrorHandler; speechEnabled?: boolean
-  ordinary?: {branch?: () => void; feedback?: (disliked: boolean) => Promise<void>; regenerate?: () => void; retrying?: boolean}
+  ordinary?: {branch?: () => void; feedback?: (value: MessageFeedback) => Promise<void>; regenerate?: () => void; retrying?: boolean}
   timelineTurn?: string; turnTarget?: boolean; turnFiles?: TurnFile[]; showFiles?: boolean
 }) {
   const [audio, setAudio] = useState('')
@@ -1814,10 +1861,15 @@ function Message({ ownerId, message, draft, reveals, live, quote, onReply, repor
       setAudio(URL.createObjectURL(new Blob([await file.arrayBuffer()], {type:'audio/wav'})))
     } catch (reason) {report(reason)} finally {setSpeaking(false)}
   }
-  async function toggleFeedback() {
-    if (!ordinary?.feedback || feedbackBusy) return
-    setFeedbackBusy(true)
-    try {await ordinary.feedback(!message.disliked)} catch (reason) {report(reason)} finally {setFeedbackBusy(false)}
+  const submitFeedback = ordinary?.feedback
+  const feedback: FeedbackActionProps | undefined = submitFeedback && {
+    value: message.feedback,
+    busy: feedbackBusy,
+    select: async value => {
+      if (feedbackBusy) return
+      setFeedbackBusy(true)
+      try {await submitFeedback(value)} catch (reason) {report(reason)} finally {setFeedbackBusy(false)}
+    },
   }
   const manager = message.role === 'clara'
   const mine = message.role === 'user' || message.role === 'channel' || manager
@@ -1838,7 +1890,7 @@ function Message({ ownerId, message, draft, reveals, live, quote, onReply, repor
       {attachment ? <Attachment value={attachment} report={report} /> :
         mine ? <span>{message.text}</span> :
         ordinary && message.proposal ? <Suspense fallback={<div className="proposal-card"><div className="proposal-preview" /></div>}>
-          <ProposalCard proposal={message.proposal} report={report} files={turnFiles} disliked={message.disliked} feedbackBusy={feedbackBusy} toggleFeedback={ordinary.feedback ? () => void toggleFeedback() : undefined} />
+          <ProposalCard proposal={message.proposal} report={report} files={turnFiles} feedback={feedback} />
         </Suspense> :
         <Markdown text={draft ?? message.text} reveals={reveals} files={turnFiles} report={report} />}
       {!userFiles && !(ordinary && message.role === 'assistant') && message.attachments.map(file => <Attachment key={file.path} value={file} report={report} />)}
@@ -1854,7 +1906,7 @@ function Message({ ownerId, message, draft, reveals, live, quote, onReply, repor
     </div>
     {showFiles && turnFiles && <TurnFiles files={turnFiles} report={report} groupId={timelineTurn} />}
     {draft !== undefined ? null : ordinary ? <MessageActions message={message} report={report} reply={onReply} branch={ordinary.branch}
-      speak={speechEnabled ? () => void speak() : undefined} speaking={speaking} disliked={message.disliked} feedbackBusy={feedbackBusy} toggleFeedback={ordinary.feedback ? () => void toggleFeedback() : undefined}
+      speak={speechEnabled ? () => void speak() : undefined} speaking={speaking} feedback={feedback}
       regenerate={ordinary.regenerate} retrying={ordinary.retrying} /> :
     <div className="bubble-actions">
       <IconButton label="引用回复" onClick={onReply}><Reply /></IconButton>

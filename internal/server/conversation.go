@@ -81,8 +81,15 @@ func (s *Server) SetMessageFeedback(ctx context.Context, req *connect.Request[v1
 		return nil, err
 	}
 	msg := req.Msg
-	err = s.Agents.SetMessageFeedback(ctx, account.ID, msg.Id, msg.MessageId, msg.Disliked)
-	return response(&v1.SetMessageFeedbackResponse{}, s.rpcError(ctx, err))
+	feedback := msg.GetFeedback()
+	if msg.Feedback == nil && msg.Disliked {
+		feedback = v1.MessageFeedback_MESSAGE_FEEDBACK_NEGATIVE
+	}
+	if !validMessageFeedback(feedback) {
+		return nil, s.rpcError(ctx, agent.ErrInvalid)
+	}
+	revision, err := s.Agents.SetMessageFeedback(ctx, account.ID, msg.Id, msg.MessageId, int64(feedback))
+	return response(&v1.SetMessageFeedbackResponse{Feedback: feedback, FeedbackRevision: revision}, s.rpcError(ctx, err))
 }
 
 func (s *Server) GetToolCallDetails(ctx context.Context, req *connect.Request[v1.GetToolCallDetailsRequest]) (*connect.Response[v1.GetToolCallDetailsResponse], error) {

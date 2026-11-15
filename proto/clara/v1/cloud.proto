@@ -8,6 +8,7 @@ import "clara/v1/accounts.proto";
 import "clara/v1/resident.proto";
 import "clara/v1/preferences.proto";
 import "clara/v1/conversations.proto";
+import "clara/v1/feedback.proto";
 import "clara/v1/integrations.proto";
 import "clara/v1/models.proto";
 import "clara/v1/observability.proto";
@@ -64,6 +65,8 @@ service CloudService {
   rpc SetPlanMode(SetPlanModeRequest) returns (SetPlanModeResponse);
   rpc ApprovePlan(ApprovePlanRequest) returns (ApprovePlanResponse);
   rpc SetMessageFeedback(SetMessageFeedbackRequest) returns (SetMessageFeedbackResponse);
+  rpc ListAdminMessageFeedback(ListAdminMessageFeedbackRequest) returns (ListAdminMessageFeedbackResponse);
+  rpc GetAdminMessageFeedback(GetAdminMessageFeedbackRequest) returns (GetAdminMessageFeedbackResponse);
   rpc GetToolCallDetails(GetToolCallDetailsRequest) returns (GetToolCallDetailsResponse);
   rpc GetGoal(GetGoalRequest) returns (GetGoalResponse);
   rpc SetGoal(SetGoalRequest) returns (SetGoalResponse);

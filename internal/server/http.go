@@ -48,7 +48,7 @@ func (s *Server) Handler(cfg config.Env) http.Handler {
 		}
 		http.ServeFileFS(w, r, root, "index.html")
 	}
-	for _, route := range []string{"/{$}", "/admin", "/admin/accounts", "/admin/models", "/admin/channels", "/admin/requests", "/admin/audit", "/admin/diagnostics"} {
+	for _, route := range []string{"/{$}", "/admin", "/admin/accounts", "/admin/models", "/admin/channels", "/admin/requests", "/admin/feedback", "/admin/audit", "/admin/diagnostics"} {
 		mux.HandleFunc("GET "+route, serveApp)
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

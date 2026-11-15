@@ -3,13 +3,14 @@ import { api } from './api'
 import { useErrorReporter } from './error-provider'
 import { Switch } from './form-controls'
 import { adminNav, type AdminSection } from './admin-route'
+import { AdminFeedback } from './admin-feedback'
 import { Channels, Models } from './admin-models'
 import { Audit, Requests } from './admin-logs'
 import type { Account } from './rpc/clara/v1/accounts_pb'
 import { DataTable, dateLabel, EditDialog, field, Filters, Pager, PanelStatus, TimeRange, timeValue, usePagination, usePanel } from './panels'
 import { Dialog, formatBytes } from './workspace'
 
-const panels={accounts:Accounts,channels:Channels,models:Models,requests:Requests,audit:Audit,diagnostics:Diagnostics}
+const panels={accounts:Accounts,channels:Channels,models:Models,requests:Requests,feedback:AdminFeedback,audit:Audit,diagnostics:Diagnostics}
 
 export function AdminPage({section,currentAccount,onAccount}: {section:AdminSection;currentAccount:string;onAccount:(account:Account)=>void}) {
   const title=adminNav.find(([key])=>key===section)?.[1]

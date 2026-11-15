@@ -208,11 +208,6 @@ SELECT m.body FROM messages m JOIN turns t ON t.id=m.turn_id AND t.conversation_
 -- name: DisableAgentPlanMode :exec
 UPDATE conversations SET plan_mode=0 WHERE id=?;
 
--- name: UpdateAgentMessageFeedback :execrows
-UPDATE messages SET disliked=sqlc.arg(disliked)
-  WHERE messages.id=sqlc.arg(message_id) AND messages.conversation_id=sqlc.arg(conversation_id) AND role='assistant' AND EXISTS
-  (SELECT 1 FROM conversations WHERE conversations.id=sqlc.arg(conversation_id) AND account_id=sqlc.arg(account_id) AND kind='ordinary');
-
 -- name: AgentQuestionRequest :one
 SELECT w.sequence,w.deadline_ms,w.resolved_at,w.answers,e.body FROM question_waits w JOIN events e ON e.sequence=w.sequence
   WHERE w.turn_id=sqlc.arg(turn_id) AND w.call_id=sqlc.arg(call_id);

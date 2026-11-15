@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -108,27 +107,4 @@ func approveLatestPlan(ctx context.Context, tx *sql.Tx, conversation query.Conve
 	}
 	err = query.New(tx).DisableAgentPlanMode(ctx, conversation.ID)
 	return err
-}
-
-func (s *Service) SetMessageFeedback(ctx context.Context, account, conversation, message string, disliked bool) error {
-	body, err := json.Marshal(struct {
-		ID       string `json:"id"`
-		Disliked bool   `json:"disliked"`
-	}{message, disliked})
-	if err != nil {
-		return err
-	}
-	return s.DB.Transaction(ctx, func(tx *sql.Tx) error {
-		if _, err := mutableConversation(ctx, query.New(tx), account, conversation); err != nil {
-			return err
-		}
-		count, err := query.New(tx).UpdateAgentMessageFeedback(ctx, query.UpdateAgentMessageFeedbackParams{Disliked: flag(disliked), MessageID: message, ConversationID: conversation, AccountID: account})
-		if err != nil {
-			return err
-		}
-		if count == 0 {
-			return sql.ErrNoRows
-		}
-		return insertEvent(ctx, tx, conversation, "", "feedback", string(body))
-	})
 }

@@ -431,7 +431,7 @@ func (q *Queries) TimelineCursor(ctx context.Context, conversationID string) (in
 }
 
 const timelineFileMessages = `-- name: TimelineFileMessages :many
-SELECT sequence, id, conversation_id, turn_id, role, body, reply_to, attachments, created_at, disliked, plan_proposal, channel_id, channel_label, delivery_state, source_agent_id, source_name, callback, question_quote FROM messages
+SELECT sequence, id, conversation_id, turn_id, role, body, reply_to, attachments, created_at, disliked, plan_proposal, channel_id, channel_label, delivery_state, source_agent_id, source_name, callback, question_quote, feedback, feedback_revision FROM messages
 WHERE conversation_id = ?1
   AND (role = 'attachment' OR (role = 'assistant' AND attachments NOT IN ('', '[]', 'null')))
   AND (turn_id IN (SELECT value FROM json_each(CAST(?2 AS TEXT)))
@@ -473,6 +473,8 @@ func (q *Queries) TimelineFileMessages(ctx context.Context, arg TimelineFileMess
 			&i.SourceName,
 			&i.Callback,
 			&i.QuestionQuote,
+			&i.Feedback,
+			&i.FeedbackRevision,
 		); err != nil {
 			return nil, err
 		}

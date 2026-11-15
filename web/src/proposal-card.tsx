@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { Download, Lightbulb, Maximize2 } from 'lucide-react'
-import { Action, CopyAction, DislikeAction, Markdown } from './agent-timeline'
+import { Action, CopyAction, FeedbackAction, Markdown, type FeedbackActionProps } from './agent-timeline'
 import type { TurnFile } from './agent-turn-files'
 import type { ProposedPlan } from './rpc/clara/v1/conversations_pb'
 import { Dialog } from './workspace'
 
-export default function ProposalCard({ proposal, report, disliked, feedbackBusy, toggleFeedback, files }: {
-  proposal: ProposedPlan; report: (error: unknown) => void; disliked: boolean; feedbackBusy: boolean; toggleFeedback?: () => void; files?: TurnFile[]
+export default function ProposalCard({ proposal, report, feedback, files }: {
+  proposal: ProposedPlan; report: (error: unknown) => void; feedback?: FeedbackActionProps; files?: TurnFile[]
 }) {
   const [full, setFull] = useState(false)
   function downloadPlan() {
@@ -23,7 +23,7 @@ export default function ProposalCard({ proposal, report, disliked, feedbackBusy,
       <header><span><Lightbulb />计划</span><div>
         <Action label="下载计划" onClick={downloadPlan}><Download /></Action>
         <CopyAction text={proposal.markdown} label="复制计划" report={report} />
-        {toggleFeedback && <DislikeAction disliked={disliked} disabled={feedbackBusy} toggle={toggleFeedback} />}
+        {feedback && <FeedbackAction {...feedback} />}
         <Action label="查看完整计划" onClick={() => setFull(true)}><Maximize2 /></Action>
       </div></header>
       <div className="proposal-preview" onClick={event => {

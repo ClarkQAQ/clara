@@ -83,6 +83,7 @@ export async function verifyTemporaryChat(page, { base, mobile, rpc, token, shot
   assert.equal(new URLSearchParams(new URL(page.url()).hash.slice(1)).get('chat'), savedId)
   assert.equal(await input.inputValue(), '保存时仍在编辑的草稿')
   await page.getByText('Clara 演示回复：' + prompt, { exact: true }).waitFor()
+  await button('评价回复').waitFor()
   await title.getByText('演示 · ' + prompt, { exact: true }).waitFor()
 
   await goHome()
@@ -95,6 +96,7 @@ export async function verifyTemporaryChat(page, { base, mobile, rpc, token, shot
   const refreshPrompt = '临时刷新 FAIL_TITLE_SHIMMER_TEST'
   const reloaded = await begin(refreshPrompt)
   await page.getByText('Clara 演示回复：' + refreshPrompt, { exact: true }).waitFor()
+  assert.equal(await button('评价回复').count(), 0)
   const pendingTitle = title.and(page.locator('[data-title-pending="true"]'))
   await pendingTitle.getByText(refreshPrompt, { exact: true }).waitFor()
   assert.equal(await pendingTitle.evaluate(element => getComputedStyle(element).animationName), 'none')

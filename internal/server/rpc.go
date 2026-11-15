@@ -100,6 +100,8 @@ func asMessage(value query.Message) *v1.ChatMessage {
 	var files []agent.MessageAttachment
 	_ = json.Unmarshal([]byte(value.Attachments), &files)
 	message := &v1.ChatMessage{Id: value.ID, TurnId: value.TurnID, Role: value.Role, Text: value.Body, ReplyTo: value.ReplyTo, CreatedAt: value.CreatedAt, Sequence: value.Sequence, Disliked: value.Disliked != 0, ChannelId: value.ChannelID, ChannelLabel: value.ChannelLabel, DeliveryState: value.DeliveryState, QuestionQuote: value.QuestionQuote}
+	message.Feedback = v1.MessageFeedback(value.Feedback)
+	message.FeedbackRevision = value.FeedbackRevision
 	if value.SourceAgentID != "" {
 		message.Source = &v1.MessageSource{AgentId: value.SourceAgentID, Name: value.SourceName}
 	}

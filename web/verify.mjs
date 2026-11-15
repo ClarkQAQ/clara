@@ -54,7 +54,7 @@ const upstream = createHTTPServer(async (request, response) => {
 await new Promise(resolve => upstream.listen(0, '127.0.0.1', resolve))
 const upstreamURL = `http://127.0.0.1:${upstream.address().port}`
 const adminCredentials = {email:'admin@example.test',password:'browser-admin-password'}
-const adminReads = ['ListAccounts','RevealModelChannelValue','ListRoutingOptions','ListModelChannels','ListManagedModels','ListRequestLogs','WatchRequestLogs','ListAudit','GetDiagnostics']
+const adminReads = ['ListAccounts','RevealModelChannelValue','ListRoutingOptions','ListModelChannels','ListManagedModels','ListRequestLogs','WatchRequestLogs','ListAudit','GetDiagnostics','ListAdminMessageFeedback','GetAdminMessageFeedback']
 function rpc(method, payload, token) {
   return fetch(`${base}/rpc/clara.v1.CloudService/${method}`,{
     method:'POST',
@@ -606,6 +606,21 @@ async function verifyAdmin(browser, viewport, mobile, name, gatewayToken) {
     await heading('部署诊断').waitFor()
     assert.equal(new URL(page.url()).pathname,'/admin/diagnostics')
     assert.equal((await page.request.get(base+'/admin/unknown')).status(),404)
+
+    await clickSection('回复评价')
+    await page.reload()
+    await heading('回复评价').waitFor()
+    assert.equal(new URL(page.url()).pathname,'/admin/feedback')
+    const withdrawn = page.getByRole('row').filter({hasText:name+'@example.test'}).filter({hasText:'已撤回'})
+    await withdrawn.getByRole('button',{name:'查看快照',exact:true}).click()
+    const snapshot = page.getByRole('dialog',{name:'对话快照'})
+    await snapshot.getByText('被评回复',{exact:true}).waitFor()
+    await snapshot.getByText('已实施演示计划。',{exact:true}).waitFor()
+    const shellSnapshot = snapshot.locator('summary').filter({hasText:'exec_command'}).first()
+    await shellSnapshot.click()
+    await snapshot.getByText(/sandbox log line/).last().waitFor()
+    await page.screenshot({path:join(results,name+'-admin-feedback.png')})
+    await snapshot.getByRole('button',{name:'关闭',exact:true}).click()
   } finally {
     await context.close()
   }
@@ -688,7 +703,8 @@ try {
         await verifySessionErrors(browser,base,viewport,mobile,admin,join(results,name+'-session-error.png'),rpc)
         console.log(name+': session errors passed')
         if (process.env.CLARA_TEST_SESSION_ONLY) continue
-        const page = await browser.newPage({viewport, hasTouch:mobile, colorScheme:'dark'})
+        const chatContext = await browser.newContext({viewport, hasTouch:mobile, colorScheme:'dark'})
+        const page = await chatContext.newPage()
         page.setDefaultTimeout(8000)
         await page.addInitScript(() => {
           Object.defineProperty(navigator, 'clipboard', {value: {
@@ -1031,6 +1047,10 @@ try {
           return timeline.scrollHeight - timeline.clientHeight - timeline.scrollTop < 30
         })
         await shot('agent-plan')
+        const planFeedback = page.locator('.proposal-card').last().getByRole('button',{name:'评价回复',exact:true})
+        await planFeedback.click()
+        await button('回复优秀').click()
+        await planFeedback.and(page.locator('[aria-pressed="true"]')).waitFor()
         await button('是，实施此计划').click()
         const implementation = page.locator('.ordinary-message.theirs').filter({hasText:'已实施演示计划。'})
         await implementation.waitFor()
@@ -1038,12 +1058,43 @@ try {
         assert.equal(await page.getByText('计划模式',{exact:true}).count(),0)
         await implementation.getByRole('button',{name:'复制消息',exact:true}).click()
         assert.equal(await page.evaluate(() => window.copiedMessage),'已实施演示计划。')
-        await implementation.getByRole('button',{name:'点踩',exact:true}).click()
-        await implementation.getByRole('button',{name:'撤销点踩',exact:true}).waitFor()
-        await page.reload()
-        assert.equal(await implementation.getByRole('button',{name:'撤销点踩',exact:true}).getAttribute('aria-pressed'),'true')
-        await implementation.getByRole('button',{name:'撤销点踩',exact:true}).click()
-        await implementation.getByRole('button',{name:'点踩',exact:true}).waitFor()
+        const feedback = implementation.getByRole('button',{name:'评价回复',exact:true})
+        const pressed = value => page.locator(`[aria-pressed="${value}"]`)
+        const positive = button('回复优秀')
+        const negative = button('回复不佳')
+        await feedback.focus()
+        await page.keyboard.press('Enter')
+        await positive.waitFor()
+        await page.keyboard.press('Escape')
+        await positive.waitFor({state:'hidden'})
+        assert(await feedback.evaluate(element=>element===document.activeElement))
+        if (mobile) await feedback.tap()
+        else await feedback.click()
+        await shot('reply-feedback')
+        await positive.click()
+        await feedback.and(pressed(true)).waitFor()
+
+        const feedbackPeer = await chatContext.newPage()
+        feedbackPeer.setDefaultTimeout(8000)
+        try {
+          await feedbackPeer.goto(page.url())
+          const peerFeedback = feedbackPeer.locator('.ordinary-message.theirs').filter({hasText:'已实施演示计划。'})
+            .getByRole('button',{name:'评价回复',exact:true})
+          await peerFeedback.click()
+          const peerNegative = feedbackPeer.getByRole('button',{name:'回复不佳',exact:true})
+          await feedbackPeer.getByRole('button',{name:'回复优秀',exact:true}).and(feedbackPeer.locator('[aria-pressed="true"]')).waitFor()
+          await peerNegative.click()
+          await peerNegative.waitFor({state:'hidden'})
+          await page.bringToFront()
+          await feedback.click()
+          await negative.and(pressed(true)).waitFor()
+          await page.reload()
+          await feedback.click()
+          await negative.and(pressed(true)).click()
+          await feedback.and(pressed(false)).waitFor()
+        } finally {
+          await feedbackPeer.close()
+        }
 
         const source = page.url()
         const earlier = page.locator('.ordinary-message.theirs').filter({has:executed})
@@ -1328,7 +1379,7 @@ try {
         await failedRefresh
         await page.locator('.conversation-navigation').getByRole('button', { name: '演示 · ' + backgroundPrompt, exact: true }).waitFor()
 
-        await page.close()
+        await chatContext.close()
         await verifyAdmin(browser,viewport,mobile,name,gatewayToken)
         console.log(name+': passed')
       }

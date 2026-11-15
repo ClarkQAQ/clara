@@ -32,6 +32,10 @@ PRAGMA user_version=1;`); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := store.For(Conversations).ExecContext(ctx, `
+DROP TABLE message_feedback_snapshot_items;
+DROP TABLE message_feedback;
+ALTER TABLE messages DROP COLUMN feedback_revision;
+ALTER TABLE messages DROP COLUMN feedback;
 DROP TABLE question_waits;
 CREATE TABLE question_waits (
   turn_id TEXT PRIMARY KEY,
