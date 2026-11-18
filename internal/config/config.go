@@ -15,8 +15,10 @@ import (
 type Env struct {
 	// Listen is the HTTP listen address.
 	Listen string `env:"LISTEN" envDefault:"127.0.0.1:8080"`
-	// DataRoot holds SQLite and local Blob data.
+	// DataRoot holds the SQLite database and local Blob data.
 	DataRoot string `env:"DATA_ROOT" envDefault:"./data"`
+	// DatabaseURL selects a PostgreSQL database; SQLite is used when unset.
+	DatabaseURL string `env:"DATABASE_URL" envDefault:""`
 	// WebRoot overrides embedded browser assets with a directory.
 	WebRoot string `env:"WEB_ROOT" envDefault:""`
 	// Registration enables self-service signup.
@@ -55,12 +57,18 @@ type Env struct {
 	BlobBackend string `env:"BLOB_BACKEND" envDefault:"localfs"`
 	// S3Bucket holds immutable objects for this deployment.
 	S3Bucket string `env:"S3_BUCKET" envDefault:""`
-	// S3Endpoint overrides the AWS endpoint for S3-compatible storage.
+	// S3Endpoint is the path-style endpoint. Empty uses the regional Amazon S3 endpoint.
 	S3Endpoint string `env:"S3_ENDPOINT" envDefault:""`
 	// S3Region is the region used for S3 request signing.
 	S3Region string `env:"S3_REGION" envDefault:"us-east-1"`
 	// S3Prefix namespaces this deployment in its bucket.
 	S3Prefix string `env:"S3_PREFIX" envDefault:"clara/"`
+	// S3AccessKeyID identifies the credentials and is required for s3fs.
+	S3AccessKeyID string `env:"S3_ACCESS_KEY_ID" envDefault:""`
+	// S3SecretAccessKey signs S3 requests and is required for s3fs.
+	S3SecretAccessKey string `env:"S3_SECRET_ACCESS_KEY" envDefault:""`
+	// S3SessionToken is the optional session token for temporary S3 credentials.
+	S3SessionToken string `env:"S3_SESSION_TOKEN" envDefault:""`
 	// BlobGrace is the minimum age of an unreferenced object before removal.
 	BlobGrace time.Duration `env:"BLOB_GRACE" envDefault:"24h"`
 	// TrashRetention is how long deleted files can be restored.

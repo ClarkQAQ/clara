@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"strings"
 
-	"clara-cloud/internal/db/query"
+	"clara-cloud/ent"
 	"clara-code/pkg/model"
 )
 
@@ -95,7 +95,7 @@ func demoManagement(call model.Call) (*model.Response, bool) {
 	if _, ok := results["demo-manager-create"]; !ok {
 		return invoke("demo-manager-create", "manage_conversations", manageInput{Action: "create", Title: "主 Agent 委派测试"})
 	}
-	var c query.Conversation
+	var c ent.Conversation
 	if json.Unmarshal([]byte(results["demo-manager-create"]), &c) != nil || c.ID == "" {
 		return reply("创建失败")
 	}

@@ -6,25 +6,23 @@ import (
 	"testing"
 	"time"
 
+	"clara-cloud/ent/contextoperation"
 	"clara-cloud/internal/agent"
 	"clara-cloud/internal/auth"
 	"clara-cloud/internal/config"
-	"clara-cloud/internal/db"
 	v1 "clara-cloud/internal/rpc/clara/v1"
+	"clara-cloud/internal/testutil"
 )
 
 func TestContextOperationsFollowTimelinePages(t *testing.T) {
 	ctx := t.Context()
-	database, err := db.Open(ctx, t.TempDir())
+	database, err := testutil.Open(ctx, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer database.Close()
 	accounts := auth.Service{DB: database, Config: config.Env{Registration: true, SessionTTL: time.Hour}}
-	owner, err := accounts.Register(ctx, "owner@context-operations.test", "context-operations-password")
-	if err != nil {
-		t.Fatal(err)
-	}
+	owner := seedServerAccount(t, ctx, database, "owner@context-operations.test", false)
 	token, err := accounts.Issue(ctx, owner.ID)
 	if err != nil {
 		t.Fatal(err)
@@ -39,15 +37,25 @@ func TestContextOperationsFollowTimelinePages(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := agents.DB.ExecContext(ctx, `WITH RECURSIVE history(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM history WHERE n < 502)
-		INSERT INTO messages(id,conversation_id,turn_id,role,body,created_at) SELECT 'message-' || n,?,'','user','历史消息',n FROM history`, chat.ID); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := agents.DB.ExecContext(ctx, `INSERT INTO context_operations(id,conversation_id,action,state,after_message_sequence,started_at,finished_at) VALUES
-		('initial',?,'fold','failed',0,1,2), ('early-1',?,'compress','completed',2,3,4), ('early-2',?,'fold','completed',2,5,6),
-		('boundary',?,'fold','completed',3,7,8), ('recent',?,'compress','completed',502,9,10), ('clara-live',?,'compress','running',0,11,0)`,
-		chat.ID, chat.ID, chat.ID, chat.ID, chat.ID, clara.ID); err != nil {
-		t.Fatal(err)
+	seedUserMessages(t, ctx, database.Message, chat.ID, "message-", "历史消息", 502, 0)
+	for _, operation := range []struct {
+		key, id              string
+		action               contextoperation.Action
+		state                contextoperation.State
+		after, start, finish int64
+	}{
+		{"initial", chat.ID, contextoperation.ActionFold, contextoperation.StateFailed, 0, 1, 2},
+		{"early-1", chat.ID, contextoperation.ActionCompress, contextoperation.StateCompleted, 2, 3, 4},
+		{"early-2", chat.ID, contextoperation.ActionFold, contextoperation.StateCompleted, 2, 5, 6},
+		{"boundary", chat.ID, contextoperation.ActionFold, contextoperation.StateCompleted, 3, 7, 8},
+		{"recent", chat.ID, contextoperation.ActionCompress, contextoperation.StateCompleted, 502, 9, 10},
+		{"clara-live", clara.ID, contextoperation.ActionCompress, contextoperation.StateRunning, 0, 11, 0},
+	} {
+		if err := database.ContextOperation.Create().SetKey(operation.key).SetConversationID(operation.id).
+			SetAction(operation.action).SetState(operation.state).SetAfterMessageSequence(operation.after).
+			SetStartedAt(operation.start).SetFinishedAt(operation.finish).Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
 	}
 	read := func(before int64) *v1.GetTimelineResponse {
 		t.Helper()

@@ -1,7 +1,6 @@
 package blob
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -9,13 +8,8 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"clara-cloud/internal/config"
-	"github.com/aws/aws-sdk-go-v2/aws"
-	awsconfig "github.com/aws/aws-sdk-go-v2/config"
-	"github.com/aws/aws-sdk-go-v2/service/s3"
-	"github.com/aws/smithy-go"
 )
 
 type backend interface {
@@ -79,61 +73,12 @@ func (l local) remove(ctx context.Context, key string) error {
 	return err
 }
 
-type objectStore struct {
-	client *s3.Client
-	bucket string
-	prefix string
-}
-
-func (s objectStore) put(ctx context.Context, key string, body []byte) error {
-	_, err := s.client.PutObject(ctx, &s3.PutObjectInput{
-		Bucket: aws.String(s.bucket), Key: aws.String(s.prefix + key),
-		Body: bytes.NewReader(body), ContentLength: aws.Int64(int64(len(body))),
-	})
-	return err
-}
-
-func (s objectStore) read(ctx context.Context, key string, limit int64) ([]byte, error) {
-	result, err := s.client.GetObject(ctx, &s3.GetObjectInput{Bucket: aws.String(s.bucket), Key: aws.String(s.prefix + key)})
-	if err != nil {
-		var failure smithy.APIError
-		if errors.As(err, &failure) && (failure.ErrorCode() == "NoSuchKey" || failure.ErrorCode() == "NotFound") {
-			return nil, fs.ErrNotExist
-		}
-		return nil, err
-	}
-	defer result.Body.Close()
-	return io.ReadAll(io.LimitReader(result.Body, limit))
-}
-
-func (s objectStore) remove(ctx context.Context, key string) error {
-	_, err := s.client.DeleteObject(ctx, &s3.DeleteObjectInput{Bucket: aws.String(s.bucket), Key: aws.String(s.prefix + key)})
-	return err
-}
-
-func openBackend(ctx context.Context, cfg config.Env) (backend, error) {
+func openBackend(cfg config.Env) (backend, error) {
 	switch cfg.BlobBackend {
 	case "localfs":
 		return local{root: filepath.Join(cfg.DataRoot, "blobs")}, nil
 	case "s3fs":
-		if cfg.S3Bucket == "" {
-			return nil, fmt.Errorf("S3_BUCKET is required")
-		}
-		credentials, err := awsconfig.LoadDefaultConfig(ctx, awsconfig.WithRegion(cfg.S3Region))
-		if err != nil {
-			return nil, err
-		}
-		client := s3.NewFromConfig(credentials, func(options *s3.Options) {
-			if cfg.S3Endpoint != "" {
-				options.BaseEndpoint = aws.String(cfg.S3Endpoint)
-				options.UsePathStyle = true
-			}
-		})
-		prefix := strings.Trim(cfg.S3Prefix, "/")
-		if prefix != "" {
-			prefix += "/"
-		}
-		return objectStore{client: client, bucket: cfg.S3Bucket, prefix: prefix}, nil
+		return openS3Backend(cfg)
 	default:
 		return nil, fmt.Errorf("unknown Blob backend %q", cfg.BlobBackend)
 	}

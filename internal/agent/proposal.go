@@ -3,12 +3,13 @@ package agent
 import (
 	"context"
 	"crypto/sha256"
-	"database/sql"
-	"errors"
 	"fmt"
 	"strings"
 
-	"clara-cloud/internal/db/query"
+	"clara-cloud/ent"
+	"clara-cloud/ent/message"
+	"clara-cloud/ent/run"
+	entsql "entgo.io/ent/dialect/sql"
 )
 
 type Proposal struct {
@@ -78,33 +79,41 @@ func (s *Service) ApprovePlan(ctx context.Context, account, conversation, messag
 	return s.send(ctx, account, conversation, "是的，实施此计划", message, "", "user", "", "", nil, nil, true, selection)
 }
 
-func approveLatestPlan(ctx context.Context, tx *sql.Tx, conversation query.Conversation, message string) error {
+func approveLatestPlan(ctx context.Context, tx *ent.Tx, conversation *ent.Conversation, key string) error {
 	if conversation.Kind != "ordinary" {
 		return ErrNotOrdinary
 	}
-	if conversation.Archived != 0 {
+	if conversation.Archived {
 		return ErrArchived
 	}
-	if conversation.PlanMode == 0 {
+	if !conversation.PlanMode {
 		return ErrStalePlan
 	}
 	if err := ensureIdle(ctx, tx, conversation.ID); err != nil {
 		return err
 	}
-	var body string
-	proposalBody, err := query.New(tx).AgentLatestPlanProposal(ctx, query.AgentLatestPlanProposalParams{MessageID: message, ConversationID: conversation.ID})
-	if err == nil {
-		body = proposalBody
-	}
-	if errors.Is(err, sql.ErrNoRows) {
+	latest, err := tx.Message.Query().Where(message.ConversationIDEQ(conversation.ID)).
+		Order(message.ByID(entsql.OrderDesc())).First(ctx)
+	if ent.IsNotFound(err) {
 		return ErrStalePlan
 	}
 	if err != nil {
 		return err
 	}
-	if _, ok := ParseProposal(body); !ok {
+	if latest.Key != key || latest.Role != "assistant" {
 		return ErrStalePlan
 	}
-	err = query.New(tx).DisableAgentPlanMode(ctx, conversation.ID)
+	_, err = tx.Run.Query().Where(run.IDEQ(latest.TurnID), run.ConversationIDEQ(conversation.ID),
+		run.KindEQ(run.KindOrdinary), run.StateEQ(run.StateCompleted), run.PlanModeEQ(true)).OnlyID(ctx)
+	if ent.IsNotFound(err) {
+		return ErrStalePlan
+	}
+	if err != nil {
+		return err
+	}
+	if _, ok := ParseProposal(latest.Body); !ok {
+		return ErrStalePlan
+	}
+	err = tx.Conversation.UpdateOneID(conversation.ID).SetPlanMode(false).Exec(ctx)
 	return err
 }

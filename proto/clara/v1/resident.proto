@@ -6,79 +6,160 @@ option go_package = "clara-cloud/internal/rpc/clara/v1;clarav1";
 
 import "clara/v1/conversations.proto";
 
+// 读取当前账号的常驻 Clara。首次调用会初始化常驻会话。
 message GetClaraRequest {}
 
+// 常驻 Clara 的会话配置和运行状态。
 message GetClaraResponse {
+  // 常驻 Clara 的会话资料与展示配置。
   Conversation presentation = 1;
+  // 当前状态，可取 idle、paused、queued、running 或 blocked。
   string state = 2;
+  // 当前工作上下文版本。
   int64 context_version = 3;
 }
 
-message FoldConversationRequest { string id = 1; }
+// 折叠普通会话的较早工作上下文，保留最近的完整交流。
+message FoldConversationRequest {
+  // 要折叠上下文的普通会话 ID。
+  string id = 1;
+}
 
+// 已折叠会话的工作上下文。可见聊天历史仍可读取。
 message FoldConversationResponse {}
 
+// 折叠或压缩常驻 Clara 的工作上下文。
 message RewriteClaraContextRequest {
+  // 常驻 Clara 会话 ID。
   string id = 1;
+  // 可取 fold 或 compress。fold 折叠较早交流，compress 由模型压缩上下文。
   string action = 2;
 }
 
+// 常驻 Clara 的工作上下文已重写。
 message RewriteClaraContextResponse {}
 
+// 将消息直接发给常驻 Clara 或加入等待队列。
 message SendClaraMessageRequest {
+  // 目标常驻 Clara 会话 ID。
   string id = 1;
+  // 消息正文。无正文时必须提供附件。
   string text = 2;
+  // 要引用的同一会话消息 ID。无需引用时留空。
   string reply_to = 3;
+  // 客户端幂等键。重试同一次提交时复用。
   string request_id = 4;
+  // 随消息提交的文件路径。
   repeated string attachment_paths = 5;
+  // 此次发送采用的模型和推理设置。省略时沿用会话配置。
   ModelSelection model_selection = 6;
+  // 提交方式，可取 steer 或 queue。留空时使用 steer。
   string mode = 7;
+  // steer 提交时可选的队列处理方式，可取 keep 或 clear。
   string queue_action = 8;
+  // 执行队列处理前要求的当前队列版本。
   int64 queue_version = 9;
+  // 消息撤回到编辑器时使用的草稿。省略时使用正文。
   optional string draft = 10;
+  // 随消息选择的技能。
   repeated ComposerSkill skills = 11;
 }
 
-message SendClaraMessageResponse { string turn_id = 1; string message_id = 2; string status = 3; }
+// 一条常驻 Clara 消息的提交结果。
+message SendClaraMessageResponse {
+  // 已分配的轮次 ID。消息仍在等待队列时可为空。
+  string turn_id = 1;
+  // 消息 ID。
+  string message_id = 2;
+  // 消息当前的提交状态。
+  string status = 3;
+}
 
+// 读取常驻 Clara 的消息页及关联状态。消息游标与事件游标独立。
 message GetClaraTimelineRequest {
+  // 常驻 Clara 会话 ID。
   string id = 1;
+  // 消息序号的排除下界。为 0 时不设下界。
   int64 after = 2;
+  // 消息序号的排除上界。为 0 时不设上界。
   int64 before = 3;
+  // 额外获取版本大于此值的表态变更。省略时只返回当前页消息的表态。
   optional int64 reactions_after = 4;
 }
 
+// 常驻 Clara 的一页消息及当前时间线状态。
 message GetClaraTimelineResponse {
+  // 当前范围内最新的至多 500 条消息，按消息序号升序排列。
   repeated ChatMessage messages = 1;
+  // 与当前页相关的轮次。读取最新页时也会包含活动轮次。
   repeated Turn turns = 2;
+  // 当前时间线事件游标，供 WatchClara 续接。
   int64 cursor = 3;
+  // 关联轮次的执行过程事件。
   repeated Event process = 4;
+  // 当前页最早消息之前是否还有更早的消息。
   bool has_older = 5;
+  // 为接口兼容保留的计划模式标记，常驻 Clara 始终为假。
   bool plan_mode = 6;
+  // 当前消息队列状态。
   MessageQueue queue = 7;
+  // 与时间线当前范围相关的上下文操作。
   repeated ContextOperation context_operations = 8;
+  // 当前页消息的表态和请求指定的增量表态，按版本升序排列。
   repeated ClaraMessageReactionState reactions = 9;
 }
 
+// 当前账号和常驻 Clara 对同一条消息的表态。
 message ClaraMessageReactionState {
+  // 被表态的消息 ID。
   string message_id = 1;
+  // 当前账号的表态。为空时表示未表态。
   string user_emoji = 2;
+  // 常驻 Clara 的表态。为空时表示未表态。
   string clara_emoji = 3;
+  // 表态版本，可用作增量读取的游标。
   int64 version = 4;
 }
 
+// 设置当前账号对常驻 Clara 会话中一条 Web 消息的表态。
 message SetClaraMessageReactionRequest {
+  // 常驻 Clara 会话 ID。
   string id = 1;
+  // 要表态的消息 ID。
   string message_id = 2;
+  // 支持的表情符号。空字符串撤销当前账号的表态。
   string emoji = 3;
 }
 
-message SetClaraMessageReactionResponse { ClaraMessageReactionState state = 1; }
+// 表态更新结果。
+message SetClaraMessageReactionResponse {
+  // 更新后的双方表态及版本。
+  ClaraMessageReactionState state = 1;
+}
 
-message WatchClaraRequest { string id = 1; int64 after = 2; }
+// 订阅常驻 Clara 的时间线。
+message WatchClaraRequest {
+  // 常驻 Clara 会话 ID。
+  string id = 1;
+  // 从此事件游标之后开始接收。可使用 GetClaraTimeline 返回的 cursor。
+  int64 after = 2;
+}
 
-message WatchClaraResponse { Event event = 1; }
+// 常驻 Clara 时间线的一帧。
+message WatchClaraResponse {
+  // 新产生的时间线事件。心跳帧省略该字段。
+  Event event = 1;
+}
 
-message StopClaraRunRequest { string id = 1; string turn_id = 2; string context_operation_id = 3; }
+// 停止常驻 Clara 的活动轮次或指定上下文操作。
+message StopClaraRunRequest {
+  // 常驻 Clara 会话 ID。
+  string id = 1;
+  // 要停止的轮次 ID。留空时匹配当前活动轮次。
+  string turn_id = 2;
+  // 要停止的上下文操作 ID。非空时优先处理该操作。
+  string context_operation_id = 3;
+}
 
+// 停止常驻 Clara 的请求已处理。
 message StopClaraRunResponse {}

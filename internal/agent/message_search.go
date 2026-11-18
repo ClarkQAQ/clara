@@ -3,16 +3,18 @@ package agent
 import (
 	"cmp"
 	"context"
-	"database/sql"
 	"encoding/json"
-	"errors"
 	"slices"
 	"strings"
 
+	"clara-cloud/ent"
+	"clara-cloud/ent/claramessagereaction"
+	"clara-cloud/ent/conversation"
+	"clara-cloud/ent/message"
 	"clara-cloud/internal/agent/prompts"
 	"clara-cloud/internal/agentfs"
-	"clara-cloud/internal/db/query"
 	"clara-code/pkg/tool"
+	entsql "entgo.io/ent/dialect/sql"
 )
 
 const (
@@ -99,36 +101,35 @@ func (s *Service) Recall(ctx context.Context, account, current string, in Messag
 	if len(in.Query) > 1024 {
 		return page, ErrInvalid
 	}
-	var rows []query.Message
+	var rows []*ent.Message
 	var reactions map[string]*RecalledMessageReactions
 	var root string
-	err := s.DB.Transaction(ctx, func(tx *sql.Tx) error {
-		q := query.New(tx)
+	err := s.DB.Read(ctx, func(tx *ent.Tx) error {
+		client := tx.Client()
 		scope := ""
 		if current != "" {
-			conversation, err := q.Conversation(ctx, query.ConversationParams{AccountID: account, ID: current})
-			if errors.Is(err, sql.ErrNoRows) {
+			chat, err := tx.Conversation.Query().Where(conversation.AccountIDEQ(account), conversation.IDEQ(current)).Only(ctx)
+			if ent.IsNotFound(err) {
 				return nil
 			}
 			if err != nil {
 				return err
 			}
-			project, err := readProject(ctx, q, account, conversation.GroupID)
+			project, err := readProject(ctx, client, account, chat.GroupID)
 			if err != nil {
 				return err
 			}
 			root = workspaceRoot(project)
-			scope, err = q.ConversationMemoryScope(ctx, query.ConversationMemoryScopeParams{AccountID: account, ID: current})
-			if err != nil {
-				return err
+			if chat.Temporary {
+				scope = chat.ID
 			}
 		}
 		var err error
-		rows, err = recallRows(ctx, q, account, scope, in)
+		rows, err = recallRows(ctx, client, account, scope, in)
 		if err != nil {
 			return err
 		}
-		reactions, err = recallMessageReactions(ctx, q, rows)
+		reactions, err = recallMessageReactions(ctx, client, rows)
 		return err
 	})
 	if err != nil {
@@ -141,11 +142,11 @@ func (s *Service) Recall(ctx context.Context, account, current string, in Messag
 			break
 		}
 		item := RecalledMessage{
-			ID: row.ID, Owner: row.ConversationID, Sequence: row.Sequence, Role: row.Role,
+			ID: row.Key, Owner: row.ConversationID, Sequence: row.ID, Role: row.Role,
 			Channel: row.ChannelID, ChannelLabel: row.ChannelLabel, ReplyTo: row.ReplyTo, CreatedAt: row.CreatedAt,
-			Reactions: reactions[row.ID],
+			Reactions: reactions[row.Key],
 		}
-		item.Attachments, err = decodeVisibleAttachments(row.Attachments, root)
+		item.Attachments, err = decodeVisibleAttachments(string(row.Attachments), root)
 		if err != nil {
 			return page, err
 		}
@@ -197,80 +198,77 @@ func (s *Service) Recall(ctx context.Context, account, current string, in Messag
 	return page, nil
 }
 
-func recallMessageReactions(ctx context.Context, q *query.Queries, rows []query.Message) (map[string]*RecalledMessageReactions, error) {
-	var ids []string
+func recallMessageReactions(ctx context.Context, client *ent.Client, rows []*ent.Message) (map[string]*RecalledMessageReactions, error) {
+	keys := make(map[int64]string, len(rows))
+	var ids []int64
 	for _, row := range rows {
 		if row.ChannelID == "web" && (row.Role == "user" || row.Role == "assistant") {
+			keys[row.ID] = row.Key
 			ids = append(ids, row.ID)
 		}
 	}
 	if len(ids) == 0 {
 		return nil, nil
 	}
-	raw, err := json.Marshal(ids)
-	if err != nil {
-		return nil, err
-	}
-	values, err := q.ClaraTimelineReactions(ctx, query.ClaraTimelineReactionsParams{
-		MessageIds: string(raw), ReactionsAfter: -1,
-	})
+	values, err := client.ClaraMessageReaction.Query().Where(claramessagereaction.MessageIDIn(ids...)).All(ctx)
 	if err != nil {
 		return nil, err
 	}
 	reactions := make(map[string]*RecalledMessageReactions, len(values))
 	for _, value := range values {
 		if value.UserEmoji != "" || value.ClaraEmoji != "" {
-			reactions[value.MessageID] = &RecalledMessageReactions{UserEmoji: value.UserEmoji, ClaraEmoji: value.ClaraEmoji}
+			reactions[keys[value.MessageID]] = &RecalledMessageReactions{UserEmoji: value.UserEmoji, ClaraEmoji: value.ClaraEmoji}
 		}
 	}
 	return reactions, nil
 }
 
-func recallRows(ctx context.Context, q *query.Queries, account, scope string, in MessageSearch) ([]query.Message, error) {
-	keyword := strings.TrimSpace(in.Query)
-	size := int64(in.Limit + 1)
-	switch {
-	case in.Message != "":
-		row, err := q.RecallMessageByID(ctx, query.RecallMessageByIDParams{
-			MessageID: in.Message, AccountID: account, MemoryScope: scope, OwnerID: in.Owner, ChannelID: in.Channel,
-			Keyword: keyword, BeforeSeq: in.Before, AfterSeq: in.After,
-		})
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil, nil
-		}
-		if err != nil {
-			return nil, err
-		}
-		return []query.Message{row}, nil
-	case in.Around > 0:
-		return q.RecallMessagesAround(ctx, query.RecallMessagesAroundParams{
-			AccountID: account, MemoryScope: scope, OwnerID: in.Owner, ChannelID: in.Channel, Keyword: keyword, AroundSeq: in.Around, PageSize: size,
-		})
-	case in.Owner != "" && in.Channel != "" && in.After > 0:
-		return q.RecallOwnerChannelMessagesAfter(ctx, query.RecallOwnerChannelMessagesAfterParams{
-			OwnerID: in.Owner, AccountID: account, MemoryScope: scope, ChannelID: in.Channel, Keyword: keyword, AfterSeq: in.After, PageSize: size,
-		})
-	case in.Owner != "" && in.Channel != "":
-		return q.RecallOwnerChannelMessagesBefore(ctx, query.RecallOwnerChannelMessagesBeforeParams{
-			OwnerID: in.Owner, AccountID: account, MemoryScope: scope, ChannelID: in.Channel, Keyword: keyword, BeforeSeq: in.Before, PageSize: size,
-		})
-	case in.Owner != "" && in.After > 0:
-		return q.RecallOwnerMessagesAfter(ctx, query.RecallOwnerMessagesAfterParams{
-			OwnerID: in.Owner, AccountID: account, MemoryScope: scope, Keyword: keyword, AfterSeq: in.After, PageSize: size,
-		})
-	case in.Owner != "":
-		return q.RecallOwnerMessagesBefore(ctx, query.RecallOwnerMessagesBeforeParams{
-			OwnerID: in.Owner, AccountID: account, MemoryScope: scope, Keyword: keyword, BeforeSeq: in.Before, PageSize: size,
-		})
-	case in.After > 0:
-		return q.RecallMessagesAfter(ctx, query.RecallMessagesAfterParams{
-			AccountID: account, MemoryScope: scope, ChannelID: in.Channel, Keyword: keyword, AfterSeq: in.After, PageSize: size,
-		})
-	default:
-		return q.RecallMessagesBefore(ctx, query.RecallMessagesBeforeParams{
-			AccountID: account, MemoryScope: scope, ChannelID: in.Channel, Keyword: keyword, BeforeSeq: in.Before, PageSize: size,
+func recallRows(ctx context.Context, client *ent.Client, account, scope string, in MessageSearch) ([]*ent.Message, error) {
+	chats := client.Conversation.Query().Where(conversation.AccountIDEQ(account), conversation.TemporaryEQ(scope != ""))
+	if scope != "" {
+		chats.Where(conversation.IDEQ(scope))
+	}
+	rows := chats.QueryMessages().Where(message.RoleIn("user", "assistant", "clara", "channel", "attachment"))
+	if in.Owner != "" {
+		rows.Where(message.ConversationIDEQ(in.Owner))
+	}
+	if in.Channel != "" {
+		rows.Where(message.ChannelIDEQ(in.Channel))
+	}
+	if keyword := strings.TrimSpace(in.Query); keyword != "" {
+		pattern := "%" + strings.NewReplacer("!", "!!", "%", "!%", "_", "!_").Replace(keyword) + "%"
+		rows.Where(func(m *entsql.Selector) {
+			m.Where(entsql.P(func(b *entsql.Builder) {
+				b.WriteString("LOWER(").Ident(m.C(message.FieldBody)).WriteString(" || ' ' || CAST(").
+					Ident(m.C(message.FieldAttachments)).WriteString(" AS TEXT)) LIKE LOWER(").
+					Arg(pattern).WriteString(") ESCAPE '!'")
+			}))
 		})
 	}
+	if in.Before > 0 {
+		rows.Where(message.IDLT(in.Before))
+	}
+	if in.After > 0 {
+		rows.Where(message.IDGT(in.After))
+	}
+	if in.Message != "" {
+		return rows.Where(message.KeyEQ(in.Message)).All(ctx)
+	}
+	switch {
+	case in.Around > 0:
+		rows.Order(func(m *entsql.Selector) {
+			m.OrderExpr(entsql.ExprFunc(func(b *entsql.Builder) {
+				b.WriteString("ABS(").Ident(m.C(message.FieldID)).WriteString(" - ").Arg(in.Around).WriteByte(')')
+			})).OrderBy(m.C(message.FieldID))
+		})
+		// The conversation traversal yields unique messages through a single FK.
+		rows.Unique(false)
+	case in.After > 0:
+		rows.Order(message.ByID())
+	default:
+		rows.Order(message.ByID(entsql.OrderDesc()))
+	}
+	return rows.Limit(in.Limit + 1).All(ctx)
 }
 
 func (s *Service) searchTool(account, current string) tool.Tool {

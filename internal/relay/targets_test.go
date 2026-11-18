@@ -1,7 +1,6 @@
 package relay
 
 import (
-	"context"
 	"encoding/base64"
 	"errors"
 	"io"
@@ -12,22 +11,31 @@ import (
 	"strings"
 	"testing"
 
+	"clara-cloud/ent"
 	"clara-cloud/internal/audit"
 	"clara-cloud/internal/auth"
 	"clara-cloud/internal/config"
-	"clara-cloud/internal/db"
+	"clara-cloud/internal/db/entstore"
 	"clara-cloud/internal/requestlog"
+	"clara-cloud/internal/testutil"
+	"clara-cloud/internal/testutil/postgresfixture"
 )
 
 func TestKeyScopedRoutingAndDirectSwitch(t *testing.T) {
-	ctx := context.Background()
+	t.Run("SQLite", func(t *testing.T) { testKeyScopedRouting(t, "") })
+	t.Run("Postgres", func(t *testing.T) { testKeyScopedRouting(t, postgresfixture.DSN(t)) })
+}
+
+func testKeyScopedRouting(t *testing.T, dsn string) {
+	t.Helper()
+	ctx := t.Context()
 	cfg := config.Env{DataRoot: t.TempDir(), SecretsConfigKey: base64.StdEncoding.EncodeToString(make([]byte, 32))}
-	root, err := db.Open(ctx, cfg.DataRoot)
+	root, err := entstore.Initialize(ctx, entstore.Config{DataRoot: cfg.DataRoot, DatabaseURL: dsn})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer root.Close()
-	if _, err := root.ExecContext(ctx, "INSERT INTO accounts(id,email,password_hash,created_at) VALUES('account','routing@example.test','',0)"); err != nil {
+	if err := testutil.Account(ctx, root, "account", "routing@example.test"); err != nil {
 		t.Fatal(err)
 	}
 	authenticator := auth.Service{DB: root}
@@ -63,6 +71,7 @@ func TestKeyScopedRoutingAndDirectSwitch(t *testing.T) {
 	value, err := service.PutModel(ctx, actor, Model{ID: "model", APIEnabled: true, Candidates: []Candidate{
 		{ChannelID: channel.ID, Model: "upstream"},
 		{ChannelID: channel.ID, Model: "upstream", KeyID: channel.Keys[0].ID},
+		{ChannelID: channel.ID, Model: "upstream", KeyID: channel.Keys[1].ID},
 	}})
 	if err != nil {
 		t.Fatal(err)
@@ -129,8 +138,50 @@ func TestKeyScopedRoutingAndDirectSwitch(t *testing.T) {
 		strings.Contains(string(logs.Entries[0].Attempts), second) {
 		t.Fatalf("request did not report key ID safely: %+v %v", logs, err)
 	}
+	third, err := service.SwitchTarget(ctx, actor, value.ID, 2, "", exact.Revision+1)
+	if err != nil || third.Active != 2 {
+		t.Fatalf("third target: %+v %v", third, err)
+	}
+	persisted, err := service.model(ctx, value.ID, false)
+	if err != nil || persisted.Active != third.Active || persisted.ActiveKeyID != third.ActiveKeyID || persisted.Revision != third.Revision {
+		t.Fatalf("persisted target: %+v %v", persisted, err)
+	}
+	if err := root.ManagedModel.Create().SetID("preexisting").SetActive(true).SetConfig(`{"ID":"preexisting","APIEnabled":true}`).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	preexisting, err := service.model(ctx, "preexisting", false)
+	if err != nil || preexisting.Active != 1 {
+		t.Fatalf("existing Ent active target: %+v %v", preexisting, err)
+	}
 	channel.Keys = channel.Keys[1:]
 	if _, err := service.PutChannel(ctx, actor, channel); !errors.Is(err, ErrReferenced) {
 		t.Fatalf("removed a referenced key: %v", err)
+	}
+}
+
+func TestSelectModelReadsItsTransaction(t *testing.T) {
+	ctx := t.Context()
+	store, err := testutil.Open(ctx, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	service, err := New(store, auth.Service{DB: store}, config.Env{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = store.Write(ctx, func(tx *ent.Tx) error {
+		if err := tx.ManagedModel.Create().SetID("candidate").
+			SetConfig(`{"ID":"candidate","InternalEnabled":true,"Efforts":["low"]}`).Exec(ctx); err != nil {
+			return err
+		}
+		selected, err := service.SelectModel(ctx, tx, "", "low")
+		if selected != "candidate" || err != nil {
+			t.Errorf("selected %q from the transaction: %v", selected, err)
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 }

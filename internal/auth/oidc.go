@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/subtle"
-	"database/sql"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -16,9 +15,6 @@ import (
 	"time"
 
 	"clara-cloud/internal/config"
-	"clara-cloud/internal/db"
-	"clara-cloud/internal/db/query"
-	"clara-code/pkg/util/id"
 	"github.com/coreos/go-oidc/v3/oidc"
 	"golang.org/x/oauth2"
 )
@@ -198,25 +194,7 @@ func (o *OIDC) callback(w http.ResponseWriter, r *http.Request, item providerCon
 	if err := identity.Claims(&claims); err != nil {
 		return err
 	}
-	var account string
-	err = o.auth.DB.Atomic(ctx, db.OwnerModules(), func(tx *sql.Tx) error {
-		err := tx.QueryRowContext(ctx, "SELECT account_id FROM oidc_identities WHERE issuer=? AND subject=?", item.issuer, identity.Subject).Scan(&account)
-		if err == nil {
-			return nil
-		}
-		if !errors.Is(err, sql.ErrNoRows) || !claims.Verified || len(claims.Email) > 254 || !strings.Contains(claims.Email, "@") {
-			return ErrCredentials
-		}
-		if _, err := query.New(tx).AccountByEmail(ctx, claims.Email); !errors.Is(err, sql.ErrNoRows) {
-			return ErrCredentials
-		}
-		account = id.New("account")
-		if err := insertAccount(ctx, tx, &query.Account{ID: account, Email: strings.ToLower(claims.Email), CreatedAt: time.Now().UnixMilli()}); err != nil {
-			return err
-		}
-		_, err = tx.ExecContext(ctx, "INSERT INTO oidc_identities VALUES(?,?,?)", item.issuer, identity.Subject, account)
-		return err
-	})
+	account, err := o.auth.oidcIdentity(ctx, item.issuer, identity.Subject, claims.Email, claims.Verified)
 	if err != nil {
 		return err
 	}

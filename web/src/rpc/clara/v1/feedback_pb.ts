@@ -17,45 +17,63 @@ export const file_clara_v1_feedback: GenFile = /*@__PURE__*/
   fileDesc("ChdjbGFyYS92MS9mZWVkYmFjay5wcm90bxIIY2xhcmEudjEi8gEKGUFkbWluTWVzc2FnZUZlZWRiYWNrRW50cnkSCgoCaWQYASABKAMSKwoHYWNjb3VudBgCIAEoCzIaLmNsYXJhLnYxLkFjY291bnRSZWZlcmVuY2USFwoPY29udmVyc2F0aW9uX2lkGAMgASgJEhoKEmNvbnZlcnNhdGlvbl90aXRsZRgEIAEoCRISCgptZXNzYWdlX2lkGAUgASgJEisKCGZlZWRiYWNrGAYgASgOMhkuY2xhcmEudjEuTWVzc2FnZUZlZWRiYWNrEhIKCmNyZWF0ZWRfYXQYByABKAMSEgoKdXBkYXRlZF9hdBgIIAEoAyKFAQoXRmVlZGJhY2tTbmFwc2hvdE1lc3NhZ2USCgoCaWQYASABKAkSDAoEcm9sZRgCIAEoCRIMCgR0ZXh0GAMgASgJEhAKCHJlcGx5X3RvGAQgASgJEhYKDnF1ZXN0aW9uX3F1b3RlGAUgASgJEhgKEGF0dGFjaG1lbnRfbmFtZXMYBiADKAkipwEKFEZlZWRiYWNrU25hcHNob3RUb29sEgwKBG5hbWUYASABKAkSEAoIY2F0ZWdvcnkYAiABKAkSDQoFbGFiZWwYAyABKAkSDgoGc3RhdHVzGAQgASgJEg0KBWlucHV0GAUgASgJEg4KBm91dHB1dBgGIAEoCRIXCg9pbnB1dF90cnVuY2F0ZWQYByABKAgSGAoQb3V0cHV0X3RydW5jYXRlZBgIIAEoCCK+AQoURmVlZGJhY2tTbmFwc2hvdEl0ZW0SEAoIcG9zaXRpb24YASABKAMSDwoHdHVybl9pZBgCIAEoCRISCgpjcmVhdGVkX2F0GAMgASgDEjQKB21lc3NhZ2UYBCABKAsyIS5jbGFyYS52MS5GZWVkYmFja1NuYXBzaG90TWVzc2FnZUgAEi4KBHRvb2wYBSABKAsyHi5jbGFyYS52MS5GZWVkYmFja1NuYXBzaG90VG9vbEgAQgkKB2NvbnRlbnQinQEKH0xpc3RBZG1pbk1lc3NhZ2VGZWVkYmFja1JlcXVlc3QSEgoKYWNjb3VudF9pZBgBIAEoCRIuCgZzdGF0dXMYAiABKA4yGS5jbGFyYS52MS5NZXNzYWdlRmVlZGJhY2tIAIgBARIMCgRmcm9tGAMgASgDEg0KBXVudGlsGAQgASgDEg4KBmN1cnNvchgFIAEoCUIJCgdfc3RhdHVzIm0KIExpc3RBZG1pbk1lc3NhZ2VGZWVkYmFja1Jlc3BvbnNlEjQKB2VudHJpZXMYASADKAsyIy5jbGFyYS52MS5BZG1pbk1lc3NhZ2VGZWVkYmFja0VudHJ5EhMKC25leHRfY3Vyc29yGAIgASgJIjwKHkdldEFkbWluTWVzc2FnZUZlZWRiYWNrUmVxdWVzdBIKCgJpZBgBIAEoAxIOCgZiZWZvcmUYAiABKAMimQEKH0dldEFkbWluTWVzc2FnZUZlZWRiYWNrUmVzcG9uc2USMgoFZW50cnkYASABKAsyIy5jbGFyYS52MS5BZG1pbk1lc3NhZ2VGZWVkYmFja0VudHJ5Ei0KBWl0ZW1zGAIgAygLMh4uY2xhcmEudjEuRmVlZGJhY2tTbmFwc2hvdEl0ZW0SEwoLbmV4dF9iZWZvcmUYAyABKANCK1opY2xhcmEtY2xvdWQvaW50ZXJuYWwvcnBjL2NsYXJhL3YxO2NsYXJhdjFiBnByb3RvMw", [file_clara_v1_conversations, file_clara_v1_observability]);
 
 /**
+ * AdminMessageFeedbackEntry 是管理员可查看的消息反馈记录。
+ *
  * @generated from message clara.v1.AdminMessageFeedbackEntry
  */
 export type AdminMessageFeedbackEntry = Message<"clara.v1.AdminMessageFeedbackEntry"> & {
   /**
+   * 反馈记录标识，用于读取快照详情。
+   *
    * @generated from field: int64 id = 1;
    */
   id: bigint;
 
   /**
+   * 提交反馈的账号引用。
+   *
    * @generated from field: clara.v1.AccountReference account = 2;
    */
   account?: AccountReference | undefined;
 
   /**
+   * 被反馈消息所属的会话标识。
+   *
    * @generated from field: string conversation_id = 3;
    */
   conversationId: string;
 
   /**
+   * 记录中保存的会话标题。
+   *
    * @generated from field: string conversation_title = 4;
    */
   conversationTitle: string;
 
   /**
+   * 被反馈的消息标识。
+   *
    * @generated from field: string message_id = 5;
    */
   messageId: string;
 
   /**
+   * 当前记录的反馈状态。
+   *
    * @generated from field: clara.v1.MessageFeedback feedback = 6;
    */
   feedback: MessageFeedback;
 
   /**
+   * 记录创建时间，Unix 毫秒时间戳。
+   *
    * @generated from field: int64 created_at = 7;
    */
   createdAt: bigint;
 
   /**
+   * 最近更新时间，Unix 毫秒时间戳。
+   *
    * @generated from field: int64 updated_at = 8;
    */
   updatedAt: bigint;
@@ -69,35 +87,49 @@ export const AdminMessageFeedbackEntrySchema: GenMessage<AdminMessageFeedbackEnt
   messageDesc(file_clara_v1_feedback, 0);
 
 /**
+ * FeedbackSnapshotMessage 保存提交反馈时的消息内容。
+ *
  * @generated from message clara.v1.FeedbackSnapshotMessage
  */
 export type FeedbackSnapshotMessage = Message<"clara.v1.FeedbackSnapshotMessage"> & {
   /**
+   * 快照中的消息标识。
+   *
    * @generated from field: string id = 1;
    */
   id: string;
 
   /**
+   * 消息发送方角色。
+   *
    * @generated from field: string role = 2;
    */
   role: string;
 
   /**
+   * 保存的消息文本。
+   *
    * @generated from field: string text = 3;
    */
   text: string;
 
   /**
+   * 被回复的消息标识。没有明确的回复目标时为空。
+   *
    * @generated from field: string reply_to = 4;
    */
   replyTo: string;
 
   /**
+   * 消息引用的问题文本。
+   *
    * @generated from field: string question_quote = 5;
    */
   questionQuote: string;
 
   /**
+   * 消息携带的附件名称。
+   *
    * @generated from field: repeated string attachment_names = 6;
    */
   attachmentNames: string[];
@@ -111,45 +143,63 @@ export const FeedbackSnapshotMessageSchema: GenMessage<FeedbackSnapshotMessage> 
   messageDesc(file_clara_v1_feedback, 1);
 
 /**
+ * FeedbackSnapshotTool 保存提交反馈时的工具调用摘要。
+ *
  * @generated from message clara.v1.FeedbackSnapshotTool
  */
 export type FeedbackSnapshotTool = Message<"clara.v1.FeedbackSnapshotTool"> & {
   /**
+   * 工具名称。
+   *
    * @generated from field: string name = 1;
    */
   name: string;
 
   /**
+   * 工具类别。
+   *
    * @generated from field: string category = 2;
    */
   category: string;
 
   /**
+   * 工具活动的显示标签。
+   *
    * @generated from field: string label = 3;
    */
   label: string;
 
   /**
+   * 工具执行状态。
+   *
    * @generated from field: string status = 4;
    */
   status: string;
 
   /**
+   * 保存的工具输入。
+   *
    * @generated from field: string input = 5;
    */
   input: string;
 
   /**
+   * 保存的工具输出。
+   *
    * @generated from field: string output = 6;
    */
   output: string;
 
   /**
+   * 工具输入超过快照限制且已截断时为 true。
+   *
    * @generated from field: bool input_truncated = 7;
    */
   inputTruncated: boolean;
 
   /**
+   * 工具输出超过快照限制且已截断时为 true。
+   *
    * @generated from field: bool output_truncated = 8;
    */
   outputTruncated: boolean;
@@ -163,35 +213,49 @@ export const FeedbackSnapshotToolSchema: GenMessage<FeedbackSnapshotTool> = /*@_
   messageDesc(file_clara_v1_feedback, 2);
 
 /**
+ * FeedbackSnapshotItem 是反馈上下文中的一条消息或工具活动。
+ *
  * @generated from message clara.v1.FeedbackSnapshotItem
  */
 export type FeedbackSnapshotItem = Message<"clara.v1.FeedbackSnapshotItem"> & {
   /**
+   * 条目在快照中的位置，用作详情分页游标。
+   *
    * @generated from field: int64 position = 1;
    */
   position: bigint;
 
   /**
+   * 条目所属的执行轮次标识。
+   *
    * @generated from field: string turn_id = 2;
    */
   turnId: string;
 
   /**
+   * 条目的时间，Unix 毫秒时间戳。
+   *
    * @generated from field: int64 created_at = 3;
    */
   createdAt: bigint;
 
   /**
+   * 快照条目的内容类型。
+   *
    * @generated from oneof clara.v1.FeedbackSnapshotItem.content
    */
   content: {
     /**
+     * 保存的消息内容。
+     *
      * @generated from field: clara.v1.FeedbackSnapshotMessage message = 4;
      */
     value: FeedbackSnapshotMessage;
     case: "message";
   } | {
     /**
+     * 保存的工具调用摘要。
+     *
      * @generated from field: clara.v1.FeedbackSnapshotTool tool = 5;
      */
     value: FeedbackSnapshotTool;
@@ -207,30 +271,42 @@ export const FeedbackSnapshotItemSchema: GenMessage<FeedbackSnapshotItem> = /*@_
   messageDesc(file_clara_v1_feedback, 3);
 
 /**
+ * ListAdminMessageFeedbackRequest 指定管理员查询消息反馈的筛选条件和游标。
+ *
  * @generated from message clara.v1.ListAdminMessageFeedbackRequest
  */
 export type ListAdminMessageFeedbackRequest = Message<"clara.v1.ListAdminMessageFeedbackRequest"> & {
   /**
+   * 只查询此账号的反馈。留空时查询所有账号。
+   *
    * @generated from field: string account_id = 1;
    */
   accountId: string;
 
   /**
+   * 只查询指定反馈状态。省略时不按状态筛选。
+   *
    * @generated from field: optional clara.v1.MessageFeedback status = 2;
    */
   status?: MessageFeedback | undefined;
 
   /**
+   * 最早更新时间（含），Unix 毫秒时间戳。
+   *
    * @generated from field: int64 from = 3;
    */
   from: bigint;
 
   /**
+   * 最晚更新时间（不含），Unix 毫秒时间戳。为 0 时无上限。
+   *
    * @generated from field: int64 until = 4;
    */
   until: bigint;
 
   /**
+   * 上一页返回的 nextCursor。留空时读取最新一页。
+   *
    * @generated from field: string cursor = 5;
    */
   cursor: string;
@@ -244,15 +320,21 @@ export const ListAdminMessageFeedbackRequestSchema: GenMessage<ListAdminMessageF
   messageDesc(file_clara_v1_feedback, 4);
 
 /**
+ * ListAdminMessageFeedbackResponse 返回一页消息反馈记录。
+ *
  * @generated from message clara.v1.ListAdminMessageFeedbackResponse
  */
 export type ListAdminMessageFeedbackResponse = Message<"clara.v1.ListAdminMessageFeedbackResponse"> & {
   /**
+   * 当前页记录，按更新时间及记录标识降序排列，最多 50 条。
+   *
    * @generated from field: repeated clara.v1.AdminMessageFeedbackEntry entries = 1;
    */
   entries: AdminMessageFeedbackEntry[];
 
   /**
+   * 继续读取较早记录的游标。为空时无下一页。
+   *
    * @generated from field: string next_cursor = 2;
    */
   nextCursor: string;
@@ -266,15 +348,21 @@ export const ListAdminMessageFeedbackResponseSchema: GenMessage<ListAdminMessage
   messageDesc(file_clara_v1_feedback, 5);
 
 /**
+ * GetAdminMessageFeedbackRequest 请求读取反馈记录及其上下文快照。
+ *
  * @generated from message clara.v1.GetAdminMessageFeedbackRequest
  */
 export type GetAdminMessageFeedbackRequest = Message<"clara.v1.GetAdminMessageFeedbackRequest"> & {
   /**
+   * 反馈记录标识，必须大于 0。
+   *
    * @generated from field: int64 id = 1;
    */
   id: bigint;
 
   /**
+   * 只读取位置严格早于该值的快照条目。为 0 时读取最后一页。
+   *
    * @generated from field: int64 before = 2;
    */
   before: bigint;
@@ -288,20 +376,28 @@ export const GetAdminMessageFeedbackRequestSchema: GenMessage<GetAdminMessageFee
   messageDesc(file_clara_v1_feedback, 6);
 
 /**
+ * GetAdminMessageFeedbackResponse 返回反馈记录及按顺序排列的一页快照。
+ *
  * @generated from message clara.v1.GetAdminMessageFeedbackResponse
  */
 export type GetAdminMessageFeedbackResponse = Message<"clara.v1.GetAdminMessageFeedbackResponse"> & {
   /**
+   * 请求的反馈记录。
+   *
    * @generated from field: clara.v1.AdminMessageFeedbackEntry entry = 1;
    */
   entry?: AdminMessageFeedbackEntry | undefined;
 
   /**
+   * 当前页快照条目，按位置升序排列，最多 25 条。
+   *
    * @generated from field: repeated clara.v1.FeedbackSnapshotItem items = 2;
    */
   items: FeedbackSnapshotItem[];
 
   /**
+   * 读取较早一页时传给 before。为 0 时无更早条目。
+   *
    * @generated from field: int64 next_before = 3;
    */
   nextBefore: bigint;

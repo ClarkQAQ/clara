@@ -2,9 +2,9 @@ package server
 
 import (
 	"context"
-	"encoding/json"
 	"strings"
 
+	"clara-cloud/ent/account"
 	v1 "clara-cloud/internal/rpc/clara/v1"
 )
 
@@ -13,24 +13,19 @@ func (s *Server) accountLabels(ctx context.Context, ids []string) (map[string]st
 	if len(ids) == 0 {
 		return result, nil
 	}
-	raw, err := json.Marshal(ids)
+	rows, err := s.Auth.DB.Account.Query().Where(account.IDIn(ids...)).
+		Select(account.FieldID, account.FieldDisplayName, account.FieldEmail).All(ctx)
 	if err != nil {
 		return nil, err
 	}
-	rows, err := s.Auth.DB.QueryContext(ctx, `SELECT id,coalesce(nullif(display_name,''),email)
-	FROM accounts WHERE id IN (SELECT value FROM json_each(?))`, string(raw))
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var id, label string
-		if err := rows.Scan(&id, &label); err != nil {
-			return nil, err
+	for _, row := range rows {
+		label := row.DisplayName
+		if label == "" {
+			label = row.Email
 		}
-		result[id] = label
+		result[row.ID] = label
 	}
-	return result, rows.Err()
+	return result, nil
 }
 
 func accountReference(labels map[string]string, id, snapshot string) *v1.AccountReference {

@@ -20,8 +20,6 @@ import (
 	"clara-cloud/internal/agentfs"
 	"clara-cloud/internal/blob"
 	"clara-cloud/internal/config"
-	"clara-cloud/internal/db"
-	"clara-cloud/internal/db/query"
 	"clara-cloud/internal/device"
 	"clara-cloud/internal/testutil"
 	"clara-code/pkg/model"
@@ -79,7 +77,7 @@ func TestPinnedDeviceAndSFTP(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	database, err := db.Open(ctx, root)
+	database, err := testutil.Open(ctx, root)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,7 +91,7 @@ func TestPinnedDeviceAndSFTP(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	value := query.Device{AccountID: "one", Alias: "fixture", Address: listener.Addr().String(), Username: "clara", Fingerprint: ssh.FingerprintSHA256(hostSigner.PublicKey()), Enabled: 1}
+	value := device.Config{AccountID: "one", Alias: "fixture", Address: listener.Addr().String(), Username: "clara", Fingerprint: ssh.FingerprintSHA256(hostSigner.PublicKey()), Enabled: true}
 	if err := devices.Put(ctx, value); err != nil {
 		t.Fatal(err)
 	}
@@ -253,7 +251,7 @@ func TestPinnedDeviceAndSFTP(t *testing.T) {
 	if _, err := runner.Start(ctx, tool.Spec{Command: "echo denied"}); err == nil {
 		t.Fatal("untrusted host key accepted")
 	}
-	value.Enabled = 0
+	value.Enabled = false
 	if err := devices.Put(ctx, value); err != nil {
 		t.Fatal(err)
 	}

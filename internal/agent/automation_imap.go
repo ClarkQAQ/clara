@@ -17,6 +17,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"clara-cloud/internal/db/entstore"
 	"github.com/emersion/go-imap/v2"
 	"github.com/emersion/go-imap/v2/imapclient"
 	_ "github.com/emersion/go-message/charset"
@@ -46,8 +47,9 @@ type imapMailboxRead struct {
 func (s *Service) RunAutomationIMAP(ctx context.Context) {
 	ticker := time.NewTicker(automationIMAPScanInterval)
 	defer ticker.Stop()
+	pollCtx := entstore.WithoutDebugLogging(ctx)
 	for ctx.Err() == nil {
-		polls, err := s.DueAutomationIMAPPolls(ctx, now())
+		polls, err := s.DueAutomationIMAPPolls(pollCtx, now())
 		if err != nil && ctx.Err() == nil {
 			s.Log.WarnContext(ctx, "IMAP poll lookup failed", "error_type", fmt.Sprintf("%T", err))
 		}

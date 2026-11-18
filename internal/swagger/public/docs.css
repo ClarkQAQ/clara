@@ -1,0 +1,7 @@
+body {
+  margin: 0;
+}
+
+api-request[accept*="application/connect+"]::part(wrap-request-btn) {
+  display: none;
+}

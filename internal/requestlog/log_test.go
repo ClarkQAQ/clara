@@ -2,16 +2,16 @@ package requestlog
 
 import (
 	"context"
-	"database/sql"
 	"testing"
 	"time"
 
-	"clara-cloud/internal/db"
+	"clara-cloud/ent"
+	"clara-cloud/internal/testutil"
 )
 
 func TestSnapshotReplayRetentionAndRecovery(t *testing.T) {
 	ctx := context.Background()
-	root, err := db.Open(ctx, t.TempDir())
+	root, err := testutil.Open(ctx, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,7 +45,7 @@ func TestSnapshotReplayRetentionAndRecovery(t *testing.T) {
 	if err != nil || len(changes) != 4 || changes[3].Entry.Sequence != b {
 		t.Fatalf("replay %+v %v", changes, err)
 	}
-	if _, err := logs.DB.ExecContext(ctx, "UPDATE request_settings SET max_entries=1"); err != nil {
+	if err := root.RequestSetting.UpdateOneID(1).SetMaxEntries(1).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	c := start("new")
@@ -54,7 +54,7 @@ func TestSnapshotReplayRetentionAndRecovery(t *testing.T) {
 	if err != nil || snapshot.Count != 1 || snapshot.Tokens != 4 || len(snapshot.Hours) != 1 || len(snapshot.Running) != 1 || snapshot.Entries[0].Sequence != c {
 		t.Fatalf("retained snapshot %+v %v", snapshot, err)
 	}
-	if _, err := logs.DB.ExecContext(ctx, "UPDATE request_settings SET cursor_floor=?", before.Cursor+1); err != nil {
+	if err := root.RequestSetting.UpdateOneID(1).SetCursorFloor(before.Cursor + 1).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	changes, err = logs.Updates(ctx, before.Cursor)
@@ -72,8 +72,8 @@ func TestSnapshotReplayRetentionAndRecovery(t *testing.T) {
 	if err := logs.Export(ctx, Filter{From: created, Until: created + 1}, func(e Entry) error { exported = append(exported, e); return nil }); err != nil || len(exported) != 1 {
 		t.Fatalf("export %+v %v", exported, err)
 	}
-	err = logs.DB.Transaction(ctx, func(tx *sql.Tx) error {
-		count, err := Clear(ctx, tx, created, created+1)
+	err = root.Write(ctx, func(tx *ent.Tx) error {
+		count, err := logs.Clear(ctx, tx, created, created+1)
 		if count != 1 {
 			t.Errorf("cleared %d records", count)
 		}
@@ -93,7 +93,7 @@ func TestSnapshotReplayRetentionAndRecovery(t *testing.T) {
 
 func TestDailyUsageHonorsLocalMidnightAndDST(t *testing.T) {
 	ctx := context.Background()
-	root, err := db.Open(ctx, t.TempDir())
+	root, err := testutil.Open(ctx, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,7 +111,7 @@ func TestDailyUsageHonorsLocalMidnightAndDST(t *testing.T) {
 		return at.UnixMilli()
 	}
 	logs := New(root)
-	if _, err := logs.DB.ExecContext(ctx, "UPDATE request_settings SET days=3650"); err != nil {
+	if err := root.RequestSetting.UpdateOneID(1).SetDays(3650).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	for _, value := range []string{
@@ -128,7 +128,7 @@ func TestDailyUsageHonorsLocalMidnightAndDST(t *testing.T) {
 		if err := logs.Finish(ctx, id, "succeeded", 200, nil, &Usage{Total: &total}); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := logs.DB.ExecContext(ctx, "UPDATE request_logs SET created_at=? WHERE sequence=?", stamp(value), id); err != nil {
+		if err := root.RequestLog.UpdateOneID(id).SetCreatedAt(stamp(value)).Exec(ctx); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -151,7 +151,7 @@ func TestDailyUsageHonorsLocalMidnightAndDST(t *testing.T) {
 
 func TestBodyRetentionLimitAndClear(t *testing.T) {
 	ctx := context.Background()
-	root, err := db.Open(ctx, t.TempDir())
+	root, err := testutil.Open(ctx, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -176,7 +176,7 @@ func TestBodyRetentionLimitAndClear(t *testing.T) {
 	}
 	verify(id, "input", "too_large", "")
 	verify(id, "output", "pending", "")
-	if _, err := logs.DB.ExecContext(ctx, "UPDATE request_settings SET record_bodies=0"); err != nil {
+	if err := root.RequestSetting.UpdateOneID(1).SetRecordBodies(false).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	capture := NewCapture(enabled, 4)
@@ -192,14 +192,13 @@ func TestBodyRetentionLimitAndClear(t *testing.T) {
 	finish(disabled, nil)
 	verify(disabled, "input", "disabled", "")
 	verify(disabled, "output", "disabled", "")
-	if err := logs.DB.Transaction(ctx, func(tx *sql.Tx) error {
-		_, err := Clear(ctx, tx, 0, time.Now().Add(time.Hour).UnixMilli())
+	if err := root.Write(ctx, func(tx *ent.Tx) error {
+		_, err := logs.Clear(ctx, tx, 0, time.Now().Add(time.Hour).UnixMilli())
 		return err
 	}); err != nil {
 		t.Fatal(err)
 	}
-	var count int
-	if err := logs.DB.QueryRowContext(ctx, "SELECT count(*) FROM request_bodies").Scan(&count); err != nil || count != 0 {
+	if count, err := root.RequestBody.Query().Count(ctx); err != nil || count != 0 {
 		t.Fatalf("body rows after clear: %d %v", count, err)
 	}
 }

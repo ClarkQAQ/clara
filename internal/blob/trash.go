@@ -2,13 +2,23 @@ package blob
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"io/fs"
 	"path"
+	"slices"
+	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
+	"clara-cloud/ent"
+	storedblob "clara-cloud/ent/blob"
+	"clara-cloud/ent/file"
+	"clara-cloud/ent/predicate"
+	"clara-cloud/ent/trashfile"
+	"clara-cloud/ent/trashitem"
 	"clara-code/pkg/util/id"
+	"entgo.io/ent/dialect"
 )
 
 var ErrDirectoryNotEmpty = errors.New("directory is not empty")
@@ -30,15 +40,20 @@ func (s *ScopedStore) Remove(ctx context.Context, account, name string, recursiv
 	if err != nil {
 		return err
 	}
-	return s.db.Transaction(ctx, func(tx *sql.Tx) error {
-		entry, err := s.stat(ctx, tx, account, name)
+	return s.writeAccount(ctx, account, s.kind != Space, func(tx *ent.Tx) error {
+		client := tx.Client()
+		entry, err := s.stat(ctx, client, account, name)
 		if err != nil {
 			return err
 		}
 		if entry.Mode.IsDir() && !recursive {
+			filter := descendantPaths(name + "/")
 			var hasChildren bool
-			err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM active_files WHERE account_id=? AND kind=? AND path>=? AND path<?)`,
-				account, s.kind, name+"/", name+"0").Scan(&hasChildren)
+			if s.kind == Space {
+				hasChildren, err = client.File.Query().Where(file.AccountIDEQ(account), filter).Exist(ctx)
+			} else {
+				hasChildren, err = s.specialFiles(client, account).Where(filter).Exist(ctx)
+			}
 			if err != nil {
 				return err
 			}
@@ -50,81 +65,109 @@ func (s *ScopedStore) Remove(ctx context.Context, account, name string, recursiv
 	})
 }
 
-func (s *ScopedStore) removeTree(ctx context.Context, tx *sql.Tx, account string, entry Entry) error {
-	where, args := s.filter(account, treeArgs(entry.Path)...)
+func (s *ScopedStore) removeTree(ctx context.Context, tx *ent.Tx, account string, entry Entry) error {
+	entries, err := s.subtreeFiles(ctx, tx.Client(), account, entry.Path)
+	if err != nil {
+		return err
+	}
 	now := time.Now()
 	if s.kind == Space {
-		if err := s.trashTree(ctx, tx, account, entry, now, where, args); err != nil {
+		if err := s.trashTree(ctx, tx, account, entry, entries, now); err != nil {
 			return err
 		}
-	} else if _, err := tx.ExecContext(ctx, "UPDATE blobs SET touched_at=? WHERE digest IN (SELECT digest FROM "+s.table()+
-		" WHERE "+where+" AND "+subtree+")", append([]any{now.UnixMilli()}, args...)...); err != nil {
+	}
+	if err := s.deleteTree(ctx, tx, account, entry.Path); err != nil {
 		return err
 	}
-	_, err := tx.ExecContext(ctx, "DELETE FROM "+s.table()+" WHERE "+where+" AND "+subtree, args...)
-	return err
+	if s.kind != Space {
+		return s.releaseBlobs(ctx, tx, fileDigests(entries), now.UnixMilli())
+	}
+	return nil
 }
 
-func (s *ScopedStore) trashTree(ctx context.Context, tx *sql.Tx, account string, entry Entry, now time.Time, where string, args []any) error {
-	size := entry.Size
-	if entry.Mode.IsDir() {
-		var err error
-		size, err = s.treeSize(ctx, tx, account, entry.Path)
-		if err != nil {
+func (s *ScopedStore) trashTree(ctx context.Context, tx *ent.Tx, account string, entry Entry, entries []fileEntry, now time.Time) error {
+	var size int64
+	for _, item := range entries {
+		size += item.Size
+	}
+	key := id.New("trash")
+	display := strings.ToValidUTF8(entry.Path, string(unicode.ReplacementChar))
+	if err := tx.TrashItem.Create().SetID(key).SetAccountID(account).SetKind(string(s.kind)).
+		SetPath(display).SetDirectory(entry.Mode.IsDir()).SetSize(size).
+		SetDeletedAt(now.UnixMilli()).SetExpiresAt(now.Add(s.retention).UnixMilli()).Exec(ctx); err != nil {
+		return err
+	}
+	for batch := range slices.Chunk(entries, fileBatchSize) {
+		builders := make([]*ent.TrashFileCreate, 0, len(batch))
+		for _, item := range batch {
+			builders = append(builders, tx.TrashFile.Create().SetItemID(key).SetPath([]byte(item.Path)).
+				SetMode(int64(item.Mode)).SetModifiedAt(item.Modified.UnixMilli()).SetNillableDigest(item.digest))
+		}
+		if err := tx.TrashFile.CreateBulk(builders...).Exec(ctx); err != nil {
 			return err
 		}
 	}
-	key := id.New("trash")
-	if _, err := tx.ExecContext(ctx, `INSERT INTO trash_items (account_id,id,kind,path,directory,size,deleted_at,expires_at)
-	VALUES(?,?,?,?,?,?,?,?)`, account, key, s.kind, entry.Path, entry.Mode.IsDir(), size, now.UnixMilli(), now.Add(s.retention).UnixMilli()); err != nil {
-		return err
-	}
-	_, err := tx.ExecContext(ctx, `INSERT INTO trash_files (account_id,item_id,path,digest,mode,modified_at)
-	SELECT account_id,?,path,digest,mode,modified_at FROM files WHERE `+where+" AND "+subtree,
-		append([]any{key}, args...)...)
-	return err
+	return nil
 }
 
 func (s *Store) ListTrash(ctx context.Context, account, cursor string, limit int) ([]TrashItem, error) {
 	if limit < 1 || limit > 1001 || len(cursor) > 128 {
 		return nil, fs.ErrInvalid
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT id,kind,path,directory,size,deleted_at,expires_at FROM trash_items
-	WHERE account_id=? AND kind='' AND expires_at>? AND (?='' OR id<?) ORDER BY id DESC LIMIT ?`,
-		account, time.Now().UnixMilli(), cursor, cursor, limit)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
 	var items []TrashItem
-	for rows.Next() {
-		var item TrashItem
-		var deletedAt, expiresAt int64
-		if err := rows.Scan(&item.ID, &item.Scope, &item.Path, &item.Directory, &item.Size, &deletedAt, &expiresAt); err != nil {
-			return nil, err
+	err := s.db.Read(ctx, func(tx *ent.Tx) error {
+		query := tx.TrashItem.Query().Where(trashitem.AccountIDEQ(account), trashitem.KindEQ(string(Space)),
+			trashitem.ExpiresAtGT(time.Now().UnixMilli()))
+		if cursor != "" {
+			query.Where(trashitem.IDLT(cursor))
 		}
-		item.DeletedAt = time.UnixMilli(deletedAt)
-		item.ExpiresAt = time.UnixMilli(expiresAt)
-		items = append(items, item)
-	}
-	return items, rows.Err()
+		rows, err := query.Order(ent.Desc(trashitem.FieldID)).Limit(limit).All(ctx)
+		if err != nil {
+			return err
+		}
+		for _, row := range rows {
+			name := row.Path
+			if !utf8.ValidString(name) || strings.ContainsRune(name, unicode.ReplacementChar) {
+				root, err := row.QueryTrashFiles().Order(ent.Asc(trashfile.FieldPath)).First(ctx)
+				if err == nil {
+					name = string(root.Path)
+				} else if !ent.IsNotFound(err) {
+					return err
+				}
+			}
+			items = append(items, TrashItem{
+				ID: row.ID, Scope: Scope(row.Kind), Path: name, Directory: row.Directory, Size: row.Size,
+				DeletedAt: time.UnixMilli(row.DeletedAt), ExpiresAt: time.UnixMilli(row.ExpiresAt),
+			})
+		}
+		return nil
+	})
+	return items, err
 }
 
 func (s *Store) RestoreTrash(ctx context.Context, account, key string) error {
-	return s.db.Transaction(ctx, func(tx *sql.Tx) error {
-		var name string
-		err := tx.QueryRowContext(ctx, `SELECT path FROM trash_items WHERE account_id=? AND id=? AND kind='' AND expires_at>?`,
-			account, key, time.Now().UnixMilli()).Scan(&name)
-		if errors.Is(err, sql.ErrNoRows) {
-			return fs.ErrNotExist
+	return s.writeAccount(ctx, account, false, func(tx *ent.Tx) error {
+		query := tx.TrashItem.Query().Where(trashitem.AccountIDEQ(account), trashitem.IDEQ(key), trashitem.KindEQ(string(Space)),
+			trashitem.ExpiresAtGT(time.Now().UnixMilli()))
+		if s.db.Dialect() == dialect.Postgres {
+			query.ForUpdate()
 		}
+		item, err := query.Only(ctx)
+		if err != nil {
+			return fileError(err)
+		}
+		files, err := item.QueryTrashFiles().Order(ent.Asc(trashfile.FieldPath)).All(ctx)
 		if err != nil {
 			return err
+		}
+		name := item.Path
+		if len(files) > 0 {
+			name = string(files[0].Path)
 		}
 		if _, err := s.mutableTree(name); err != nil {
 			return err
 		}
-		if err := s.checkMissing(ctx, tx, account, name); err != nil {
+		if err := s.checkMissing(ctx, tx.Client(), account, name); err != nil {
 			return err
 		}
 		if err := s.makeDirs(ctx, tx, account, path.Dir(name), 0755); err != nil {
@@ -133,78 +176,82 @@ func (s *Store) RestoreTrash(ctx context.Context, account, key string) error {
 			}
 			return err
 		}
-		_, err = tx.ExecContext(ctx, `INSERT INTO files (account_id,path,digest,mode,modified_at)
-		SELECT account_id,path,digest,mode,modified_at FROM trash_files WHERE account_id=? AND item_id=?`, account, key)
-		if err != nil {
+		entries := make([]fileEntry, 0, len(files))
+		for _, item := range files {
+			entries = append(entries, activeEntry(item.ID, item.Path, item.Mode, item.ModifiedAt, item.Digest, nil))
+		}
+		if err := s.createFiles(ctx, tx, account, entries); err != nil {
 			return err
 		}
-		_, err = tx.ExecContext(ctx, "DELETE FROM trash_items WHERE account_id=? AND id=?", account, key)
-		return err
+		return fileError(tx.TrashItem.DeleteOneID(key).Exec(ctx))
 	})
 }
 
 func (s *Store) PurgeTrash(ctx context.Context, account, key string) error {
-	return s.purgeTrash(ctx, time.Now(), true, "account_id=? AND id=? AND kind=''", account, key)
+	return s.writeAccount(ctx, account, true, func(tx *ent.Tx) error {
+		return purgeTrash(ctx, tx, time.Now(), true, trashitem.AccountIDEQ(account), trashitem.IDEQ(key), trashitem.KindEQ(string(Space)))
+	})
 }
 
 func (s *Store) ClearTrash(ctx context.Context, account string) error {
-	return s.purgeTrash(ctx, time.Now(), false, "account_id=? AND kind=''", account)
+	err := s.writeAccount(ctx, account, true, func(tx *ent.Tx) error {
+		return purgeTrash(ctx, tx, time.Now(), false, trashitem.AccountIDEQ(account), trashitem.KindEQ(string(Space)))
+	})
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	return err
 }
 
 func (s *Store) PurgeExpiredTrash(ctx context.Context, now time.Time) error {
-	return s.purgeTrash(ctx, now, false, "expires_at<=?", now.UnixMilli())
-}
-
-func (s *Store) purgeTrash(ctx context.Context, now time.Time, required bool, where string, args ...any) error {
-	return s.db.Transaction(ctx, func(tx *sql.Tx) error {
-		_, err := tx.ExecContext(ctx, `UPDATE blobs SET touched_at=? WHERE digest IN (
-		SELECT digest FROM trash_files WHERE (account_id,item_id) IN (SELECT account_id,id FROM trash_items WHERE `+where+"))",
-			append([]any{now.UnixMilli()}, args...)...)
-		if err != nil {
+	return s.db.Write(ctx, func(tx *ent.Tx) error {
+		if err := s.db.LockInstallation(ctx, tx); err != nil {
 			return err
 		}
-		result, err := tx.ExecContext(ctx, "DELETE FROM trash_items WHERE "+where, args...)
-		if required {
-			return affected(result, err, fs.ErrNotExist)
-		}
-		return err
+		return purgeTrash(ctx, tx, now, false, trashitem.ExpiresAtLTE(now.UnixMilli()))
 	})
+}
+
+func purgeTrash(ctx context.Context, tx *ent.Tx, now time.Time, required bool, filters ...predicate.TrashItem) error {
+	if _, err := tx.Blob.Update().Where(storedblob.HasTrashFilesWith(trashfile.HasItemWith(filters...))).
+		SetTouchedAt(now.UnixMilli()).Save(ctx); err != nil {
+		return err
+	}
+	count, err := tx.TrashItem.Delete().Where(filters...).Exec(ctx)
+	if err == nil && required && count == 0 {
+		return fs.ErrNotExist
+	}
+	return err
 }
 
 func (s *Store) CleanUnreferenced(ctx context.Context, before time.Time) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	const unreferenced = `touched_at<?
-	AND NOT EXISTS (SELECT 1 FROM files WHERE files.digest=blobs.digest)
-	AND NOT EXISTS (SELECT 1 FROM special_files WHERE special_files.digest=blobs.digest)
-	AND NOT EXISTS (SELECT 1 FROM trash_files WHERE trash_files.digest=blobs.digest)`
-	rows, err := s.db.QueryContext(ctx, "SELECT digest FROM blobs WHERE "+unreferenced+" LIMIT 256", before.UnixMilli())
+	unreferenced := storedblob.And(
+		storedblob.TouchedAtLT(before.UnixMilli()),
+		storedblob.Not(storedblob.HasFiles()),
+		storedblob.Not(storedblob.HasSpecialFiles()),
+		storedblob.Not(storedblob.HasTrashFiles()),
+	)
+	keys, err := s.db.Blob.Query().Where(unreferenced).Limit(256).IDs(ctx)
 	if err != nil {
-		return err
-	}
-	var keys []string
-	for rows.Next() {
-		var key string
-		if err := rows.Scan(&key); err != nil {
-			rows.Close()
-			return err
-		}
-		keys = append(keys, key)
-	}
-	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
 		return err
 	}
 	var failures error
 	if backend, ok := s.backend.(local); ok {
-		failures = backend.cleanTemps(before)
-	}
-	for _, key := range keys {
-		err := s.db.Transaction(ctx, func(tx *sql.Tx) error {
-			result, err := tx.ExecContext(ctx, "DELETE FROM blobs WHERE digest=? AND "+unreferenced, key, before.UnixMilli())
-			if err != nil {
+		failures = s.db.Write(ctx, func(tx *ent.Tx) error {
+			if err := s.db.LockInstallation(ctx, tx); err != nil {
 				return err
 			}
-			count, err := result.RowsAffected()
+			return backend.cleanTemps(before)
+		})
+	}
+	for _, key := range keys {
+		err := s.db.Write(ctx, func(tx *ent.Tx) error {
+			if err := s.db.LockInstallation(ctx, tx); err != nil {
+				return err
+			}
+			count, err := tx.Blob.Delete().Where(storedblob.IDEQ(key), unreferenced).Exec(ctx)
 			if count == 0 || err != nil {
 				return err
 			}

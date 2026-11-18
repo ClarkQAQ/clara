@@ -15,105 +15,147 @@ export const file_clara_v1_conversations: GenFile = /*@__PURE__*/
   fileDesc("ChxjbGFyYS92MS9jb252ZXJzYXRpb25zLnByb3RvEghjbGFyYS52MSKjAwoMQ29udmVyc2F0aW9uEgoKAmlkGAEgASgJEg0KBXRpdGxlGAIgASgJEg0KBWNsYXJhGAMgASgIEhAKCGFyY2hpdmVkGAQgASgIEhQKDGhpZGVfZGV0YWlscxgFIAEoCBISCgp1cGRhdGVkX2F0GAYgASgDEhEKCXBsYW5fbW9kZRgHIAEoCBIOCgZwaW5uZWQYCCABKAgSDQoFY29sb3IYCSABKAkSDgoGcGF1c2VkGAogASgIEhMKC21vZGVsX2FsaWFzGAsgASgJEhgKEHJlYXNvbmluZ19lZmZvcnQYDCABKAkSEAoIZ3JvdXBfaWQYDSABKAkSFAoMbWFudWFsX29yZGVyGA4gASgDEhMKC2F2YXRhcl9wYXRoGA8gASgJEg4KBmxvY2tlZBgRIAEoCBIRCgl0ZW1wb3JhcnkYEiABKAgSGAoQYnJhbmNoX3NvdXJjZV9pZBgTIAEoCRIbChNicmFuY2hfc291cmNlX3RpdGxlGBQgASgJEiUKHWJyYW5jaF9hZnRlcl9tZXNzYWdlX3NlcXVlbmNlGBUgASgDIiwKDkZpbGVBdHRhY2htZW50EgwKBHBhdGgYASABKAkSDAoEbmFtZRgCIAEoCSIvCg1NZXNzYWdlU291cmNlEhAKCGFnZW50X2lkGAEgASgJEgwKBG5hbWUYAiABKAkirQIKEkRlbGVnYXRpb25DYWxsYmFjaxITCgtkaXNwYXRjaF9pZBgBIAEoCRIXCg9jb252ZXJzYXRpb25faWQYAiABKAkSDQoFdGl0bGUYAyABKAkSDwoHdHVybl9pZBgEIAEoCRISCgptZXNzYWdlX2lkGAUgASgJEg4KBnN0YXR1cxgGIAEoCRIMCgRyZWFkGAcgASgIEg4KBmFuc3dlchgIIAEoCRINCgVlcnJvchgJIAEoCRItCgthdHRhY2htZW50cxgKIAMoCzIYLmNsYXJhLnYxLkZpbGVBdHRhY2htZW50EhkKEXF1ZXN0aW9uX3NlcXVlbmNlGAsgASgDEhYKDnF1ZXN0aW9uc19qc29uGAwgASgJEhYKDnRhcmdldF9kZWxldGVkGA0gASgIIuUDCgtDaGF0TWVzc2FnZRIKCgJpZBgBIAEoCRIPCgd0dXJuX2lkGAIgASgJEgwKBHJvbGUYAyABKAkSDAoEdGV4dBgEIAEoCRIQCghyZXBseV90bxgFIAEoCRISCgpjcmVhdGVkX2F0GAYgASgDEhAKCHNlcXVlbmNlGAcgASgDEi0KC2F0dGFjaG1lbnRzGAggAygLMhguY2xhcmEudjEuRmlsZUF0dGFjaG1lbnQSEAoIZGlzbGlrZWQYCSABKAgSKAoIcHJvcG9zYWwYCiABKAsyFi5jbGFyYS52MS5Qcm9wb3NlZFBsYW4SEgoKY2hhbm5lbF9pZBgLIAEoCRIVCg1jaGFubmVsX2xhYmVsGAwgASgJEhYKDmRlbGl2ZXJ5X3N0YXRlGA0gASgJEicKBnNvdXJjZRgOIAEoCzIXLmNsYXJhLnYxLk1lc3NhZ2VTb3VyY2USLgoIY2FsbGJhY2sYDyABKAsyHC5jbGFyYS52MS5EZWxlZ2F0aW9uQ2FsbGJhY2sSFgoOcXVlc3Rpb25fcXVvdGUYECABKAkSKwoIZmVlZGJhY2sYESABKA4yGS5jbGFyYS52MS5NZXNzYWdlRmVlZGJhY2sSGQoRZmVlZGJhY2tfcmV2aXNpb24YEiABKAMiPwoMUHJvcG9zZWRQbGFuEhAKCG1hcmtkb3duGAEgASgJEg4KBmJlZm9yZRgCIAEoCRINCgVhZnRlchgDIAEoCSKaAQoEVHVybhIKCgJpZBgBIAEoCRINCgVzdGF0ZRgCIAEoCRINCgVlcnJvchgDIAEoCRIdChVyZXF1aXJlc19jb25maXJtYXRpb24YBCABKAgSIAoEbW9kZRgFIAEoDjISLmNsYXJhLnYxLlR1cm5Nb2RlEhIKCnN0YXJ0ZWRfYXQYBiABKAMSEwoLZmluaXNoZWRfYXQYByABKAMiZAoMVG9vbEFjdGl2aXR5EhUKDWNhbGxfc2VxdWVuY2UYASABKAMSDAoEbmFtZRgCIAEoCRIQCghjYXRlZ29yeRgDIAEoCRINCgVsYWJlbBgEIAEoCRIOCgZzdGF0dXMYBSABKAkibAoFRXZlbnQSEAoIc2VxdWVuY2UYASABKAMSDwoHdHVybl9pZBgCIAEoCRIMCgRraW5kGAMgASgJEgwKBHRleHQYBCABKAkSJAoEdG9vbBgFIAEoCzIWLmNsYXJhLnYxLlRvb2xBY3Rpdml0eSJbCglTZWFyY2hIaXQSFwoPY29udmVyc2F0aW9uX2lkGAEgASgJEg0KBXRpdGxlGAIgASgJEiYKB21lc3NhZ2UYAyABKAsyFS5jbGFyYS52MS5DaGF0TWVzc2FnZSIaChhMaXN0Q29udmVyc2F0aW9uc1JlcXVlc3QiSgoZTGlzdENvbnZlcnNhdGlvbnNSZXNwb25zZRItCg1jb252ZXJzYXRpb25zGAEgAygLMhYuY2xhcmEudjEuQ29udmVyc2F0aW9uIq4BChRDb252ZXJzYXRpb25BY3Rpdml0eRIKCgJpZBgBIAEoCRINCgVzdGF0ZRgCIAEoCRIdChVsYXRlc3RfcmVwbHlfc2VxdWVuY2UYAyABKAMSFQoNcmVhZF9zZXF1ZW5jZRgEIAEoAxIPCgdwcmV2aWV3GAUgASgJEg4KBmxvY2tlZBgGIAEoCBINCgV0aXRsZRgHIAEoCRIVCg10aXRsZV9wZW5kaW5nGAggASgIIiEKH0xpc3RDb252ZXJzYXRpb25BY3Rpdml0eVJlcXVlc3QiVgogTGlzdENvbnZlcnNhdGlvbkFjdGl2aXR5UmVzcG9uc2USMgoKYWN0aXZpdGllcxgBIAMoCzIeLmNsYXJhLnYxLkNvbnZlcnNhdGlvbkFjdGl2aXR5IlQKIVdhdGNoQ29udmVyc2F0aW9uV29ya3NwYWNlUmVxdWVzdBIXCg9jb252ZXJzYXRpb25faWQYASABKAkSFgoOdGltZWxpbmVfYWZ0ZXIYAiABKAMifAoaQ29udmVyc2F0aW9uV29ya3NwYWNlRW50cnkSLAoMY29udmVyc2F0aW9uGAEgASgLMhYuY2xhcmEudjEuQ29udmVyc2F0aW9uEjAKCGFjdGl2aXR5GAIgASgLMh4uY2xhcmEudjEuQ29udmVyc2F0aW9uQWN0aXZpdHkiZAokQ29udmVyc2F0aW9uV29ya3NwYWNlU2lkZWJhclNldHRpbmdzEisKCHNldHRpbmdzGAEgASgLMhkuY2xhcmEudjEuU2lkZWJhclNldHRpbmdzEg8KB3ZlcnNpb24YAiABKAMiyQEKHUNvbnZlcnNhdGlvbldvcmtzcGFjZVNuYXBzaG90EjUKB2VudHJpZXMYASADKAsyJC5jbGFyYS52MS5Db252ZXJzYXRpb25Xb3Jrc3BhY2VFbnRyeRInCgdzaWRlYmFyGAIgASgLMhYuY2xhcmEudjEuU2lkZWJhclN0YXRlEkgKEHNpZGViYXJfc2V0dGluZ3MYAyABKAsyLi5jbGFyYS52MS5Db252ZXJzYXRpb25Xb3Jrc3BhY2VTaWRlYmFyU2V0dGluZ3Mi3QEKHENvbnZlcnNhdGlvbldvcmtzcGFjZUNoYW5nZXMSNQoHdXBzZXJ0cxgBIAMoCzIkLmNsYXJhLnYxLkNvbnZlcnNhdGlvbldvcmtzcGFjZUVudHJ5EhMKC3JlbW92ZWRfaWRzGAIgAygJEicKB3NpZGViYXIYAyABKAsyFi5jbGFyYS52MS5TaWRlYmFyU3RhdGUSSAoQc2lkZWJhcl9zZXR0aW5ncxgEIAEoCzIuLmNsYXJhLnYxLkNvbnZlcnNhdGlvbldvcmtzcGFjZVNpZGViYXJTZXR0aW5ncyJNChlUaW1lbGluZVN1YnNjcmlwdGlvbkVycm9yEjAKBGNvZGUYASABKA4yIi5jbGFyYS52MS5UaW1lbGluZVN1YnNjcmlwdGlvbkNvZGUikAIKIldhdGNoQ29udmVyc2F0aW9uV29ya3NwYWNlUmVzcG9uc2USOwoIc25hcHNob3QYASABKAsyJy5jbGFyYS52MS5Db252ZXJzYXRpb25Xb3Jrc3BhY2VTbmFwc2hvdEgAEjkKB2NoYW5nZXMYAiABKAsyJi5jbGFyYS52MS5Db252ZXJzYXRpb25Xb3Jrc3BhY2VDaGFuZ2VzSAASKQoOdGltZWxpbmVfZXZlbnQYAyABKAsyDy5jbGFyYS52MS5FdmVudEgAEj0KDnRpbWVsaW5lX2Vycm9yGAQgASgLMiMuY2xhcmEudjEuVGltZWxpbmVTdWJzY3JpcHRpb25FcnJvckgAQggKBnVwZGF0ZSJLChtNYXJrQ29udmVyc2F0aW9uUmVhZFJlcXVlc3QSCgoCaWQYASABKAkSIAoYdGhyb3VnaF9tZXNzYWdlX3NlcXVlbmNlGAIgASgDIjUKHE1hcmtDb252ZXJzYXRpb25SZWFkUmVzcG9uc2USFQoNcmVhZF9zZXF1ZW5jZRgBIAEoAyI6ChxTZXRDb252ZXJzYXRpb25Mb2NrZWRSZXF1ZXN0EgoKAmlkGAEgASgJEg4KBmxvY2tlZBgCIAEoCCJNCh1TZXRDb252ZXJzYXRpb25Mb2NrZWRSZXNwb25zZRIsCgxjb252ZXJzYXRpb24YASABKAsyFi5jbGFyYS52MS5Db252ZXJzYXRpb24idAoZQ3JlYXRlQ29udmVyc2F0aW9uUmVxdWVzdBINCgV0aXRsZRgBIAEoCRINCgVjbGFyYRgCIAEoCBISCgpwcm9qZWN0X2lkGAMgASgJEhIKCnJlcXVlc3RfaWQYBCABKAkSEQoJdGVtcG9yYXJ5GAUgASgIIkoKGkNyZWF0ZUNvbnZlcnNhdGlvblJlc3BvbnNlEiwKDGNvbnZlcnNhdGlvbhgBIAEoCzIWLmNsYXJhLnYxLkNvbnZlcnNhdGlvbiIuCiBTYXZlVGVtcG9yYXJ5Q29udmVyc2F0aW9uUmVxdWVzdBIKCgJpZBgBIAEoCSJRCiFTYXZlVGVtcG9yYXJ5Q29udmVyc2F0aW9uUmVzcG9uc2USLAoMY29udmVyc2F0aW9uGAEgASgLMhYuY2xhcmEudjEuQ29udmVyc2F0aW9uIjEKI0Rpc2NhcmRUZW1wb3JhcnlDb252ZXJzYXRpb25SZXF1ZXN0EgoKAmlkGAEgASgJIiYKJERpc2NhcmRUZW1wb3JhcnlDb252ZXJzYXRpb25SZXNwb25zZSKVAQoZVXBkYXRlQ29udmVyc2F0aW9uUmVxdWVzdBIKCgJpZBgBIAEoCRISCgV0aXRsZRgCIAEoCUgAiAEBEhUKCGFyY2hpdmVkGAMgASgISAGIAQESGQoMaGlkZV9kZXRhaWxzGAQgASgISAKIAQFCCAoGX3RpdGxlQgsKCV9hcmNoaXZlZEIPCg1faGlkZV9kZXRhaWxzIkoKGlVwZGF0ZUNvbnZlcnNhdGlvblJlc3BvbnNlEiwKDGNvbnZlcnNhdGlvbhgBIAEoCzIWLmNsYXJhLnYxLkNvbnZlcnNhdGlvbiInChlEZWxldGVDb252ZXJzYXRpb25SZXF1ZXN0EgoKAmlkGAEgASgJIhwKGkRlbGV0ZUNvbnZlcnNhdGlvblJlc3BvbnNlIj8KEkdldFRpbWVsaW5lUmVxdWVzdBIKCgJpZBgBIAEoCRINCgVhZnRlchgCIAEoAxIOCgZiZWZvcmUYAyABKAMiggQKE0dldFRpbWVsaW5lUmVzcG9uc2USJwoIbWVzc2FnZXMYASADKAsyFS5jbGFyYS52MS5DaGF0TWVzc2FnZRIdCgV0dXJucxgCIAMoCzIOLmNsYXJhLnYxLlR1cm4SDgoGY3Vyc29yGAMgASgDEiAKB3Byb2Nlc3MYBCADKAsyDy5jbGFyYS52MS5FdmVudBIRCgloYXNfb2xkZXIYBSABKAgSEQoJcGxhbl9tb2RlGAYgASgIEiUKBXF1ZXVlGAcgASgLMhYuY2xhcmEudjEuTWVzc2FnZVF1ZXVlEjYKEmNvbnRleHRfb3BlcmF0aW9ucxgIIAMoCzIaLmNsYXJhLnYxLkNvbnRleHRPcGVyYXRpb24SDQoFdGl0bGUYCSABKAkSFQoNdGl0bGVfcGVuZGluZxgKIAEoCBIqChFwZW5kaW5nX3F1ZXN0aW9ucxgLIAMoCzIPLmNsYXJhLnYxLkV2ZW50EhUKDXJldHJ5X3R1cm5faWQYDCABKAkSGAoQcmV0cnlfbWVzc2FnZV9pZBgNIAEoCRIZChF0aW1lbGluZV9yZXZpc2lvbhgOIAEoAxInCgp0dXJuX2ZpbGVzGA8gAygLMhMuY2xhcmEudjEuVHVybkZpbGVzEiUKHWJyYW5jaF9hZnRlcl9tZXNzYWdlX3NlcXVlbmNlGBAgASgDIlsKCVR1cm5GaWxlcxIQCghncm91cF9pZBgBIAEoCRInCghtZXNzYWdlcxgCIAMoCzIVLmNsYXJhLnYxLkNoYXRNZXNzYWdlEhMKC21lc3NhZ2VfaWRzGAMgAygJIqkBChBDb250ZXh0T3BlcmF0aW9uEgoKAmlkGAEgASgJEhAKCHNlcXVlbmNlGAIgASgDEg4KBmFjdGlvbhgDIAEoCRINCgVzdGF0ZRgEIAEoCRIPCgd0dXJuX2lkGAUgASgJEh4KFmFmdGVyX21lc3NhZ2Vfc2VxdWVuY2UYBiABKAMSEgoKc3RhcnRlZF9hdBgHIAEoAxITCgtmaW5pc2hlZF9hdBgIIAEoAyIvCg5Nb2RlbFNlbGVjdGlvbhINCgVhbGlhcxgBIAEoCRIOCgZlZmZvcnQYAiABKAkiKwoNQ29tcG9zZXJTa2lsbBIMCgRuYW1lGAEgASgJEgwKBHBhdGgYAiABKAkiwQIKElNlbmRNZXNzYWdlUmVxdWVzdBIKCgJpZBgBIAEoCRIMCgR0ZXh0GAIgASgJEhAKCHJlcGx5X3RvGAMgASgJEhIKCnJlcXVlc3RfaWQYBCABKAkSGAoQYXR0YWNobWVudF9wYXRocxgFIAMoCRIxCg9tb2RlbF9zZWxlY3Rpb24YBiABKAsyGC5jbGFyYS52MS5Nb2RlbFNlbGVjdGlvbhIMCgRtb2RlGAcgASgJEhQKDHF1ZXVlX2FjdGlvbhgIIAEoCRIVCg1xdWV1ZV92ZXJzaW9uGAkgASgDEhIKBWRyYWZ0GAogASgJSACIAQESJwoGc2tpbGxzGAsgAygLMhcuY2xhcmEudjEuQ29tcG9zZXJTa2lsbBIcChR3aXRoZHJhd25fbWVzc2FnZV9pZBgMIAEoCUIICgZfZHJhZnQiSgoTU2VuZE1lc3NhZ2VSZXNwb25zZRIPCgd0dXJuX2lkGAEgASgJEhIKCm1lc3NhZ2VfaWQYAiABKAkSDgoGc3RhdHVzGAMgASgJIooBChZSZWdlbmVyYXRlUmVwbHlSZXF1ZXN0EgoKAmlkGAEgASgJEhEKB3R1cm5faWQYAiABKAlIABIUCgptZXNzYWdlX2lkGAMgASgJSAASMQoPbW9kZWxfc2VsZWN0aW9uGAQgASgLMhguY2xhcmEudjEuTW9kZWxTZWxlY3Rpb25CCAoGdGFyZ2V0IioKF1JlZ2VuZXJhdGVSZXBseVJlc3BvbnNlEg8KB3R1cm5faWQYASABKAkihQIKDVF1ZXVlZE1lc3NhZ2USCgoCaWQYASABKAkSDAoEdGV4dBgCIAEoCRIQCghyZXBseV90bxgDIAEoCRItCgthdHRhY2htZW50cxgEIAMoCzIYLmNsYXJhLnYxLkZpbGVBdHRhY2htZW50Eg0KBWRyYWZ0GAUgASgJEicKBnNraWxscxgGIAMoCzIXLmNsYXJhLnYxLkNvbXBvc2VyU2tpbGwSEgoKY3JlYXRlZF9hdBgHIAEoAxIMCgRyb2xlGAggASgJEicKBnNvdXJjZRgJIAEoCzIXLmNsYXJhLnYxLk1lc3NhZ2VTb3VyY2USFgoOcXVlc3Rpb25fcXVvdGUYCiABKAkiWgoMTWVzc2FnZVF1ZXVlEikKCG1lc3NhZ2VzGAEgAygLMhcuY2xhcmEudjEuUXVldWVkTWVzc2FnZRIOCgZwYXVzZWQYAiABKAgSDwoHdmVyc2lvbhgDIAEoAyIkChZHZXRNZXNzYWdlUXVldWVSZXF1ZXN0EgoKAmlkGAEgASgJIkAKF0dldE1lc3NhZ2VRdWV1ZVJlc3BvbnNlEiUKBXF1ZXVlGAEgASgLMhYuY2xhcmEudjEuTWVzc2FnZVF1ZXVlInAKGVVwZGF0ZU1lc3NhZ2VRdWV1ZVJlcXVlc3QSCgoCaWQYASABKAkSEgoKbWVzc2FnZV9pZBgCIAEoCRIOCgZhY3Rpb24YAyABKAkSDwoHdmVyc2lvbhgEIAEoAxISCgpyZXF1ZXN0X2lkGAUgASgJIm8KGlVwZGF0ZU1lc3NhZ2VRdWV1ZVJlc3BvbnNlEiUKBXF1ZXVlGAEgASgLMhYuY2xhcmEudjEuTWVzc2FnZVF1ZXVlEioKCXdpdGhkcmF3bhgCIAEoCzIXLmNsYXJhLnYxLlF1ZXVlZE1lc3NhZ2UiTAoPU3RvcFR1cm5SZXF1ZXN0EgoKAmlkGAEgASgJEg8KB3R1cm5faWQYAiABKAkSHAoUY29udGV4dF9vcGVyYXRpb25faWQYAyABKAkiEgoQU3RvcFR1cm5SZXNwb25zZSI1ChhXYXRjaENvbnZlcnNhdGlvblJlcXVlc3QSCgoCaWQYASABKAkSDQoFYWZ0ZXIYAiABKAMiOwoZV2F0Y2hDb252ZXJzYXRpb25SZXNwb25zZRIeCgVldmVudBgBIAEoCzIPLmNsYXJhLnYxLkV2ZW50IiUKFVNlYXJjaE1lc3NhZ2VzUmVxdWVzdBIMCgR0ZXJtGAEgASgJIjsKFlNlYXJjaE1lc3NhZ2VzUmVzcG9uc2USIQoEaGl0cxgBIAMoCzITLmNsYXJhLnYxLlNlYXJjaEhpdCLtAQoVQW5zd2VyUXVlc3Rpb25SZXF1ZXN0EgoKAmlkGAEgASgJEg8KB3R1cm5faWQYAiABKAkSGQoRcXVlc3Rpb25fc2VxdWVuY2UYAyABKAMSPQoHYW5zd2VycxgEIAMoCzIsLmNsYXJhLnYxLkFuc3dlclF1ZXN0aW9uUmVxdWVzdC5BbnN3ZXJzRW50cnkSHAoUc2tpcHBlZF9xdWVzdGlvbl9pZHMYBSADKAkSDwoHZGlzbWlzcxgGIAEoCBouCgxBbnN3ZXJzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASIYChZBbnN3ZXJRdWVzdGlvblJlc3BvbnNlIkoKGUJyYW5jaENvbnZlcnNhdGlvblJlcXVlc3QSCgoCaWQYASABKAkSDQoFdGl0bGUYAiABKAkSEgoKbWVzc2FnZV9pZBgDIAEoCSJKChpCcmFuY2hDb252ZXJzYXRpb25SZXNwb25zZRIsCgxjb252ZXJzYXRpb24YASABKAsyFi5jbGFyYS52MS5Db252ZXJzYXRpb24iKQobQ29tcHJlc3NDb252ZXJzYXRpb25SZXF1ZXN0EgoKAmlkGAEgASgJIh4KHENvbXByZXNzQ29udmVyc2F0aW9uUmVzcG9uc2UiMQoSU2V0UGxhbk1vZGVSZXF1ZXN0EgoKAmlkGAEgASgJEg8KB2VuYWJsZWQYAiABKAgiFQoTU2V0UGxhbk1vZGVSZXNwb25zZSJnChJBcHByb3ZlUGxhblJlcXVlc3QSCgoCaWQYASABKAkSEgoKbWVzc2FnZV9pZBgCIAEoCRIxCg9tb2RlbF9zZWxlY3Rpb24YAyABKAsyGC5jbGFyYS52MS5Nb2RlbFNlbGVjdGlvbiImChNBcHByb3ZlUGxhblJlc3BvbnNlEg8KB3R1cm5faWQYASABKAkijAEKGVNldE1lc3NhZ2VGZWVkYmFja1JlcXVlc3QSCgoCaWQYASABKAkSEgoKbWVzc2FnZV9pZBgCIAEoCRIQCghkaXNsaWtlZBgDIAEoCBIwCghmZWVkYmFjaxgEIAEoDjIZLmNsYXJhLnYxLk1lc3NhZ2VGZWVkYmFja0gAiAEBQgsKCV9mZWVkYmFjayJkChpTZXRNZXNzYWdlRmVlZGJhY2tSZXNwb25zZRIrCghmZWVkYmFjaxgBIAEoDjIZLmNsYXJhLnYxLk1lc3NhZ2VGZWVkYmFjaxIZChFmZWVkYmFja19yZXZpc2lvbhgCIAEoAyI+ChlHZXRUb29sQ2FsbERldGFpbHNSZXF1ZXN0EgoKAmlkGAEgASgJEhUKDWNhbGxfc2VxdWVuY2UYAiABKAMifgoaR2V0VG9vbENhbGxEZXRhaWxzUmVzcG9uc2USDQoFaW5wdXQYASABKAkSDgoGb3V0cHV0GAIgASgJEg4KBnN0YXR1cxgDIAEoCRIXCg9pbnB1dF90cnVuY2F0ZWQYBCABKAgSGAoQb3V0cHV0X3RydW5jYXRlZBgFIAEoCCKZAQoER29hbBIKCgJpZBgBIAEoCRIRCglvYmplY3RpdmUYAiABKAkSDQoFc3RhdGUYAyABKAkSDwoHc3VtbWFyeRgEIAEoCRITCgt0dXJuX2J1ZGdldBgFIAEoAxISCgp0dXJuc191c2VkGAYgASgDEhQKDHRva2VuX2J1ZGdldBgHIAEoAxITCgt0b2tlbnNfdXNlZBgIIAEoAyIcCg5HZXRHb2FsUmVxdWVzdBIKCgJpZBgBIAEoCSIvCg9HZXRHb2FsUmVzcG9uc2USHAoEZ29hbBgBIAEoCzIOLmNsYXJhLnYxLkdvYWwiagoOU2V0R29hbFJlcXVlc3QSCgoCaWQYASABKAkSDgoGYWN0aW9uGAIgASgJEhEKCW9iamVjdGl2ZRgDIAEoCRITCgt0dXJuX2J1ZGdldBgEIAEoAxIUCgx0b2tlbl9idWRnZXQYBSABKAMiLwoPU2V0R29hbFJlc3BvbnNlEhwKBGdvYWwYASABKAsyDi5jbGFyYS52MS5Hb2FsIjwKHUNvbmZpcm1JbnRlcnJ1cHRlZFR1cm5SZXF1ZXN0EgoKAmlkGAEgASgJEg8KB3R1cm5faWQYAiABKAkiIAoeQ29uZmlybUludGVycnVwdGVkVHVyblJlc3BvbnNlIk4KG1JldHJ5Q2hhbm5lbERlbGl2ZXJ5UmVxdWVzdBIKCgJpZBgBIAEoCRIPCgd0dXJuX2lkGAIgASgJEhIKCm1lc3NhZ2VfaWQYAyABKAkiHgocUmV0cnlDaGFubmVsRGVsaXZlcnlSZXNwb25zZSKUAgoiU2V0Q29udmVyc2F0aW9uUHJlc2VudGF0aW9uUmVxdWVzdBIKCgJpZBgBIAEoCRISCgV0aXRsZRgCIAEoCUgAiAEBEhIKBWNvbG9yGAMgASgJSAGIAQESEwoGcGlubmVkGAQgASgISAKIAQESGAoLbW9kZWxfYWxpYXMYBSABKAlIA4gBARIdChByZWFzb25pbmdfZWZmb3J0GAYgASgJSASIAQESGAoLYXZhdGFyX3BhdGgYByABKAlIBYgBAUIICgZfdGl0bGVCCAoGX2NvbG9yQgkKB19waW5uZWRCDgoMX21vZGVsX2FsaWFzQhMKEV9yZWFzb25pbmdfZWZmb3J0Qg4KDF9hdmF0YXJfcGF0aCJTCiNTZXRDb252ZXJzYXRpb25QcmVzZW50YXRpb25SZXNwb25zZRIsCgxjb252ZXJzYXRpb24YASABKAsyFi5jbGFyYS52MS5Db252ZXJzYXRpb24iSAoTQ29udHJvbENsYXJhUmVxdWVzdBIKCgJpZBgBIAEoCRIlCgZhY3Rpb24YAiABKA4yFS5jbGFyYS52MS5DbGFyYUFjdGlvbiJEChRDb250cm9sQ2xhcmFSZXNwb25zZRIsCgxjb252ZXJzYXRpb24YASABKAsyFi5jbGFyYS52MS5Db252ZXJzYXRpb24ioAEKHUdldENvbnZlcnNhdGlvbkNvbnRleHRSZXF1ZXN0EgoKAmlkGAEgASgJEjEKD21vZGVsX3NlbGVjdGlvbhgCIAEoCzIYLmNsYXJhLnYxLk1vZGVsU2VsZWN0aW9uEhMKBmJlZm9yZRgDIAEoA0gAiAEBEhQKB3ZlcnNpb24YBCABKANIAYgBAUIJCgdfYmVmb3JlQgoKCF92ZXJzaW9uIsADCh5HZXRDb252ZXJzYXRpb25Db250ZXh0UmVzcG9uc2USEwoLY2FwdHVyZWRfYXQYASABKAMSDwoHdmVyc2lvbhgCIAEoAxIVCg1tZXNzYWdlX2NvdW50GAMgASgDEhgKC25leHRfYmVmb3JlGAQgASgDSACIAQESNQoHcnVudGltZRgFIAEoCzIkLmNsYXJhLnYxLkNvbnZlcnNhdGlvbkNvbnRleHRSdW50aW1lEjgKDHJlY2VudF91c2FnZRgGIAEoCzIiLmNsYXJhLnYxLkNvbnZlcnNhdGlvbkNvbnRleHRVc2FnZRI0Cgdwcm9tcHRzGAcgAygLMiMuY2xhcmEudjEuQ29udmVyc2F0aW9uQ29udGV4dFByb21wdBI2CghtZXNzYWdlcxgIIAMoCzIkLmNsYXJhLnYxLkNvbnZlcnNhdGlvbkNvbnRleHRNZXNzYWdlEjAKBXRvb2xzGAkgAygLMiEuY2xhcmEudjEuQ29udmVyc2F0aW9uQ29udGV4dFRvb2wSEwoLaGFzX2hhbmRvZmYYCiABKAgSEQoJdHJ1bmNhdGVkGAsgASgIQg4KDF9uZXh0X2JlZm9yZSL3BAoaQ29udmVyc2F0aW9uQ29udGV4dFJ1bnRpbWUSDQoFbW9kZWwYASABKAkSGAoQcmVhc29uaW5nX2VmZm9ydBgCIAEoCRIMCgRtb2RlGAMgASgJEhoKDWNvbnRleHRfbGltaXQYBCABKANIAIgBARIZCgxvdXRwdXRfbGltaXQYBSABKANIAYgBARIoChtjb21wYWN0aW9uX3RocmVzaG9sZF90b2tlbnMYBiABKANIAogBARInChpjb21wYWN0aW9uX3RocmVzaG9sZF9ieXRlcxgHIAEoA0gDiAEBEiMKFmVzdGltYXRlZF9pbnB1dF90b2tlbnMYCCABKANIBIgBARIkChdlc3RpbWF0ZWRfcHJvbXB0X3Rva2VucxgJIAEoA0gFiAEBEiIKFWVzdGltYXRlZF90b29sX3Rva2VucxgKIAEoA0gGiAEBEiUKGGVzdGltYXRlZF9tZXNzYWdlX3Rva2VucxgLIAEoA0gHiAEBEg8KB3J1bm5pbmcYDCABKAgSIQoZb3Zlcl9jb21wYWN0aW9uX3RocmVzaG9sZBgNIAEoCEIQCg5fY29udGV4dF9saW1pdEIPCg1fb3V0cHV0X2xpbWl0Qh4KHF9jb21wYWN0aW9uX3RocmVzaG9sZF90b2tlbnNCHQobX2NvbXBhY3Rpb25fdGhyZXNob2xkX2J5dGVzQhkKF19lc3RpbWF0ZWRfaW5wdXRfdG9rZW5zQhoKGF9lc3RpbWF0ZWRfcHJvbXB0X3Rva2Vuc0IYChZfZXN0aW1hdGVkX3Rvb2xfdG9rZW5zQhsKGV9lc3RpbWF0ZWRfbWVzc2FnZV90b2tlbnMi8QEKGENvbnZlcnNhdGlvbkNvbnRleHRVc2FnZRIOCgZydW5faWQYASABKAkSDQoFc3RhdGUYAiABKAkSEwoLZmluaXNoZWRfYXQYAyABKAMSDQoFY2FsbHMYBCABKAMSFgoOcmVwb3J0ZWRfY2FsbHMYBSABKAMSFAoMaW5wdXRfdG9rZW5zGAYgASgDEhUKDW91dHB1dF90b2tlbnMYByABKAMSFAoMdG90YWxfdG9rZW5zGAggASgDEhkKEWNhY2hlX3JlYWRfdG9rZW5zGAkgASgDEhwKFGNhY2hlX3JlcG9ydGVkX2NhbGxzGAogASgDIosBChlDb252ZXJzYXRpb25Db250ZXh0UHJvbXB0EgwKBGtpbmQYASABKAkSDgoGc291cmNlGAIgASgJEg0KBXNjb3BlGAMgASgJEgwKBHJvbGUYBCABKAkSDAoEdGV4dBgFIAEoCRISCgpjaGFyYWN0ZXJzGAYgASgDEhEKCXRydW5jYXRlZBgHIAEoCCKMAQoaQ29udmVyc2F0aW9uQ29udGV4dE1lc3NhZ2USDQoFaW5kZXgYASABKAMSDAoEcm9sZRgCIAEoCRIMCgRraW5kGAMgASgJEjAKBXBhcnRzGAQgAygLMiEuY2xhcmEudjEuQ29udmVyc2F0aW9uQ29udGV4dFBhcnQSEQoJdHJ1bmNhdGVkGAUgASgIIqIBChdDb252ZXJzYXRpb25Db250ZXh0UGFydBIMCgRraW5kGAEgASgJEgwKBHRleHQYAiABKAkSEQoJdG9vbF9uYW1lGAMgASgJEg8KB2NhbGxfaWQYBCABKAkSDgoGc3RhdHVzGAUgASgJEhIKCm1lZGlhX3R5cGUYBiABKAkSEAoIZmlsZW5hbWUYByABKAkSEQoJdHJ1bmNhdGVkGAggASgIImUKF0NvbnZlcnNhdGlvbkNvbnRleHRUb29sEgwKBG5hbWUYASABKAkSEwoLZGVzY3JpcHRpb24YAiABKAkSFAoMaW5wdXRfc2NoZW1hGAMgASgJEhEKCXRydW5jYXRlZBgEIAEoCCpxCg9NZXNzYWdlRmVlZGJhY2sSIAocTUVTU0FHRV9GRUVEQkFDS19VTlNQRUNJRklFRBAAEh0KGU1FU1NBR0VfRkVFREJBQ0tfUE9TSVRJVkUQARIdChlNRVNTQUdFX0ZFRURCQUNLX05FR0FUSVZFEAIqUgoIVHVybk1vZGUSGQoVVFVSTl9NT0RFX1VOU1BFQ0lGSUVEEAASFwoTVFVSTl9NT0RFX0VYRUNVVElPThABEhIKDlRVUk5fTU9ERV9QTEFOEAIqnwEKGFRpbWVsaW5lU3Vic2NyaXB0aW9uQ29kZRIqCiZUSU1FTElORV9TVUJTQ1JJUFRJT05fQ09ERV9VTlNQRUNJRklFRBAAEi0KKVRJTUVMSU5FX1NVQlNDUklQVElPTl9DT0RFX0NVUlNPUl9FWFBJUkVEEAESKAokVElNRUxJTkVfU1VCU0NSSVBUSU9OX0NPREVfTk9UX0ZPVU5EEAIqdQoLQ2xhcmFBY3Rpb24SHAoYQ0xBUkFfQUNUSU9OX1VOU1BFQ0lGSUVEEAASFgoSQ0xBUkFfQUNUSU9OX1BBVVNFEAESGAoUQ0xBUkFfQUNUSU9OX1JFU1RBUlQQAhIWChJDTEFSQV9BQ1RJT05fUkVTRVQQA0IrWiljbGFyYS1jbG91ZC9pbnRlcm5hbC9ycGMvY2xhcmEvdjE7Y2xhcmF2MWIGcHJvdG8z", [file_clara_v1_preferences]);
 
 /**
+ * 当前账号的一项会话及其展示和运行配置。
+ *
  * @generated from message clara.v1.Conversation
  */
 export type Conversation = Message<"clara.v1.Conversation"> & {
   /**
+   * 会话 ID。
+   *
    * @generated from field: string id = 1;
    */
   id: string;
 
   /**
+   * 当前显示标题。
+   *
    * @generated from field: string title = 2;
    */
   title: string;
 
   /**
+   * 是否为账号的常驻 Clara 会话。
+   *
    * @generated from field: bool clara = 3;
    */
   clara: boolean;
 
   /**
+   * 普通会话是否已归档。
+   *
    * @generated from field: bool archived = 4;
    */
   archived: boolean;
 
   /**
+   * 常驻 Clara 是否隐藏执行详情。
+   *
    * @generated from field: bool hide_details = 5;
    */
   hideDetails: boolean;
 
   /**
+   * 最后更新时间，Unix 毫秒。
+   *
    * @generated from field: int64 updated_at = 6;
    */
   updatedAt: bigint;
 
   /**
+   * 普通会话是否启用计划模式。
+   *
    * @generated from field: bool plan_mode = 7;
    */
   planMode: boolean;
 
   /**
+   * 普通会话是否在侧栏置顶。
+   *
    * @generated from field: bool pinned = 8;
    */
   pinned: boolean;
 
   /**
+   * 会话的强调色名称。
+   *
    * @generated from field: string color = 9;
    */
   color: string;
 
   /**
+   * 会话是否暂停。
+   *
    * @generated from field: bool paused = 10;
    */
   paused: boolean;
 
   /**
+   * 会话默认模型别名。为空时使用服务默认选择。
+   *
    * @generated from field: string model_alias = 11;
    */
   modelAlias: string;
 
   /**
+   * 会话默认推理档位。为空时使用模型默认选择。
+   *
    * @generated from field: string reasoning_effort = 12;
    */
   reasoningEffort: string;
 
   /**
+   * 所属项目分组的 ID。未分组时为空。
+   *
    * @generated from field: string group_id = 13;
    */
   groupId: string;
 
   /**
+   * 侧栏手动排序位置。
+   *
    * @generated from field: int64 manual_order = 14;
    */
   manualOrder: bigint;
 
   /**
+   * 会话头像的文件路径或预设标识。
+   *
    * @generated from field: string avatar_path = 15;
    */
   avatarPath: string;
 
   /**
+   * 普通会话是否锁定。
+   *
    * @generated from field: bool locked = 17;
    */
   locked: boolean;
 
   /**
+   * 是否为尚未保存的临时会话。
+   *
    * @generated from field: bool temporary = 18;
    */
   temporary: boolean;
 
   /**
+   * 创建分支时的原始会话 ID。
+   *
    * @generated from field: string branch_source_id = 19;
    */
   branchSourceId: string;
 
   /**
+   * 创建分支时记录的原始会话标题。
+   *
    * @generated from field: string branch_source_title = 20;
    */
   branchSourceTitle: string;
 
   /**
+   * 分支中最后一条继承消息的序号。
+   *
    * @generated from field: int64 branch_after_message_sequence = 21;
    */
   branchAfterMessageSequence: bigint;
@@ -127,15 +169,21 @@ export const ConversationSchema: GenMessage<Conversation> = /*@__PURE__*/
   messageDesc(file_clara_v1_conversations, 0);
 
 /**
+ * 消息关联的工作空间文件。
+ *
  * @generated from message clara.v1.FileAttachment
  */
 export type FileAttachment = Message<"clara.v1.FileAttachment"> & {
   /**
+   * 文件的工作空间路径。
+   *
    * @generated from field: string path = 1;
    */
   path: string;
 
   /**
+   * 显示给用户的文件名。
+   *
    * @generated from field: string name = 2;
    */
   name: string;
@@ -149,15 +197,21 @@ export const FileAttachmentSchema: GenMessage<FileAttachment> = /*@__PURE__*/
   messageDesc(file_clara_v1_conversations, 1);
 
 /**
+ * 消息由其他 Agent 发出时记录的身份。
+ *
  * @generated from message clara.v1.MessageSource
  */
 export type MessageSource = Message<"clara.v1.MessageSource"> & {
   /**
+   * 发出消息的 Agent ID。
+   *
    * @generated from field: string agent_id = 1;
    */
   agentId: string;
 
   /**
+   * 发出消息的 Agent 显示名。
+   *
    * @generated from field: string name = 2;
    */
   name: string;
@@ -171,70 +225,98 @@ export const MessageSourceSchema: GenMessage<MessageSource> = /*@__PURE__*/
   messageDesc(file_clara_v1_conversations, 2);
 
 /**
+ * 常驻 Clara 收到的委派状态或结果快照。
+ *
  * @generated from message clara.v1.DelegationCallback
  */
 export type DelegationCallback = Message<"clara.v1.DelegationCallback"> & {
   /**
+   * 委派 ID。
+   *
    * @generated from field: string dispatch_id = 1;
    */
   dispatchId: string;
 
   /**
+   * 委派目标会话 ID。
+   *
    * @generated from field: string conversation_id = 2;
    */
   conversationId: string;
 
   /**
+   * 委派目标的会话标题快照。
+   *
    * @generated from field: string title = 3;
    */
   title: string;
 
   /**
+   * 目标会话中处理委派的轮次 ID。
+   *
    * @generated from field: string turn_id = 4;
    */
   turnId: string;
 
   /**
+   * 委派相关的消息 ID。
+   *
    * @generated from field: string message_id = 5;
    */
   messageId: string;
 
   /**
+   * 委派回调对应的处理状态。
+   *
    * @generated from field: string status = 6;
    */
   status: string;
 
   /**
+   * 常驻 Clara 是否已读取此回调。
+   *
    * @generated from field: bool read = 7;
    */
   read: boolean;
 
   /**
+   * 委派结果文本。
+   *
    * @generated from field: string answer = 8;
    */
   answer: string;
 
   /**
+   * 执行失败或结束时的错误详情。
+   *
    * @generated from field: string error = 9;
    */
   error: string;
 
   /**
+   * 委派结果关联的文件。
+   *
    * @generated from field: repeated clara.v1.FileAttachment attachments = 10;
    */
   attachments: FileAttachment[];
 
   /**
+   * 委派提问在目标时间线中的事件序号。
+   *
    * @generated from field: int64 question_sequence = 11;
    */
   questionSequence: bigint;
 
   /**
+   * 编码为 JSON 字符串的待回答问题集合。
+   *
    * @generated from field: string questions_json = 12;
    */
   questionsJson: string;
 
   /**
+   * 委派对应的会话是否已被删除。
+   *
    * @generated from field: bool target_deleted = 13;
    */
   targetDeleted: boolean;
@@ -248,95 +330,133 @@ export const DelegationCallbackSchema: GenMessage<DelegationCallback> = /*@__PUR
   messageDesc(file_clara_v1_conversations, 3);
 
 /**
+ * 会话时间线中的一条可见消息及其关联信息。
+ *
  * @generated from message clara.v1.ChatMessage
  */
 export type ChatMessage = Message<"clara.v1.ChatMessage"> & {
   /**
+   * 消息 ID，用于引用消息或提交反馈。
+   *
    * @generated from field: string id = 1;
    */
   id: string;
 
   /**
+   * 生成或处理此消息的轮次 ID。
+   *
    * @generated from field: string turn_id = 2;
    */
   turnId: string;
 
   /**
+   * 消息角色，例如 user、assistant 或 callback。
+   *
    * @generated from field: string role = 3;
    */
   role: string;
 
   /**
+   * 消息正文。
+   *
    * @generated from field: string text = 4;
    */
   text: string;
 
   /**
+   * 被引用的消息 ID。无引用时为空。
+   *
    * @generated from field: string reply_to = 5;
    */
   replyTo: string;
 
   /**
+   * 消息创建时间，Unix 毫秒。
+   *
    * @generated from field: int64 created_at = 6;
    */
   createdAt: bigint;
 
   /**
+   * 用于消息排序和分页的序号。
+   *
    * @generated from field: int64 sequence = 7;
    */
   sequence: bigint;
 
   /**
+   * 随消息附带的工作空间文件。
+   *
    * @generated from field: repeated clara.v1.FileAttachment attachments = 8;
    */
   attachments: FileAttachment[];
 
   /**
+   * 兼容旧客户端的负面反馈标记。
+   *
    * @generated from field: bool disliked = 9;
    */
   disliked: boolean;
 
   /**
+   * 此消息包含的计划提案。普通消息省略。
+   *
    * @generated from field: clara.v1.ProposedPlan proposal = 10;
    */
   proposal?: ProposedPlan | undefined;
 
   /**
+   * 关联外部渠道或 Web 界面的标识。
+   *
    * @generated from field: string channel_id = 11;
    */
   channelId: string;
 
   /**
+   * 渠道的显示名称。
+   *
    * @generated from field: string channel_label = 12;
    */
   channelLabel: string;
 
   /**
+   * 消息的外部渠道投递状态。
+   *
    * @generated from field: string delivery_state = 13;
    */
   deliveryState: string;
 
   /**
+   * 代发消息的 Agent 身份。
+   *
    * @generated from field: clara.v1.MessageSource source = 14;
    */
   source?: MessageSource | undefined;
 
   /**
+   * 从委派目标收到的状态或结果快照。
+   *
    * @generated from field: clara.v1.DelegationCallback callback = 15;
    */
   callback?: DelegationCallback | undefined;
 
   /**
+   * 回复待回答问题时引用的问题文字。
+   *
    * @generated from field: string question_quote = 16;
    */
   questionQuote: string;
 
   /**
+   * 当前的消息反馈。
+   *
    * @generated from field: clara.v1.MessageFeedback feedback = 17;
    */
   feedback: MessageFeedback;
 
   /**
+   * 反馈版本，可用于识别较新的变更。
+   *
    * @generated from field: int64 feedback_revision = 18;
    */
   feedbackRevision: bigint;
@@ -350,20 +470,28 @@ export const ChatMessageSchema: GenMessage<ChatMessage> = /*@__PURE__*/
   messageDesc(file_clara_v1_conversations, 4);
 
 /**
+ * 从模型回复中提取的计划及其上下文。
+ *
  * @generated from message clara.v1.ProposedPlan
  */
 export type ProposedPlan = Message<"clara.v1.ProposedPlan"> & {
   /**
+   * 计划正文，使用 Markdown。
+   *
    * @generated from field: string markdown = 1;
    */
   markdown: string;
 
   /**
+   * 消息在计划之前的内容。
+   *
    * @generated from field: string before = 2;
    */
   before: string;
 
   /**
+   * 消息在计划之后的内容。
+   *
    * @generated from field: string after = 3;
    */
   after: string;
@@ -377,40 +505,56 @@ export const ProposedPlanSchema: GenMessage<ProposedPlan> = /*@__PURE__*/
   messageDesc(file_clara_v1_conversations, 5);
 
 /**
+ * 一次会话执行的状态及起止信息。
+ *
  * @generated from message clara.v1.Turn
  */
 export type Turn = Message<"clara.v1.Turn"> & {
   /**
+   * 轮次 ID。
+   *
    * @generated from field: string id = 1;
    */
   id: string;
 
   /**
+   * 轮次状态，例如 queued、running、completed、failed、stopped 或 interrupted。
+   *
    * @generated from field: string state = 2;
    */
   state: string;
 
   /**
+   * 执行失败或中断时的说明。
+   *
    * @generated from field: string error = 3;
    */
   error: string;
 
   /**
+   * 是否需要用户核对中断的外部操作并确认。
+   *
    * @generated from field: bool requires_confirmation = 4;
    */
   requiresConfirmation: boolean;
 
   /**
+   * 此轮次采用的工作模式。
+   *
    * @generated from field: clara.v1.TurnMode mode = 5;
    */
   mode: TurnMode;
 
   /**
+   * 轮次创建排队的时间，Unix 毫秒。
+   *
    * @generated from field: int64 started_at = 6;
    */
   startedAt: bigint;
 
   /**
+   * 结束时间，Unix 毫秒。尚未结束时为 0。
+   *
    * @generated from field: int64 finished_at = 7;
    */
   finishedAt: bigint;
@@ -424,30 +568,42 @@ export const TurnSchema: GenMessage<Turn> = /*@__PURE__*/
   messageDesc(file_clara_v1_conversations, 6);
 
 /**
+ * 时间线中一次工具调用的概要。
+ *
  * @generated from message clara.v1.ToolActivity
  */
 export type ToolActivity = Message<"clara.v1.ToolActivity"> & {
   /**
+   * 工具调用起始事件的序号，可用来查询详情。
+   *
    * @generated from field: int64 call_sequence = 1;
    */
   callSequence: bigint;
 
   /**
+   * 工具名。
+   *
    * @generated from field: string name = 2;
    */
   name: string;
 
   /**
+   * 工具活动类别。
+   *
    * @generated from field: string category = 3;
    */
   category: string;
 
   /**
+   * 供界面显示的调用摘要。
+   *
    * @generated from field: string label = 4;
    */
   label: string;
 
   /**
+   * 工具调用状态。
+   *
    * @generated from field: string status = 5;
    */
   status: string;
@@ -461,30 +617,42 @@ export const ToolActivitySchema: GenMessage<ToolActivity> = /*@__PURE__*/
   messageDesc(file_clara_v1_conversations, 7);
 
 /**
+ * 会话时间线中的一条事件。事件序号与消息序号独立。
+ *
  * @generated from message clara.v1.Event
  */
 export type Event = Message<"clara.v1.Event"> & {
   /**
+   * 用于事件排序和流式续接的序号。
+   *
    * @generated from field: int64 sequence = 1;
    */
   sequence: bigint;
 
   /**
+   * 关联的轮次 ID。会话级事件可为空。
+   *
    * @generated from field: string turn_id = 2;
    */
   turnId: string;
 
   /**
+   * 事件类型，例如 state、tool.call 或 tool.result。
+   *
    * @generated from field: string kind = 3;
    */
   kind: string;
 
   /**
+   * 由事件类型定义的文本或编码为字符串的事件数据。
+   *
    * @generated from field: string text = 4;
    */
   text: string;
 
   /**
+   * 工具调用或结果事件的结构化摘要。
+   *
    * @generated from field: clara.v1.ToolActivity tool = 5;
    */
   tool?: ToolActivity | undefined;
@@ -498,20 +666,28 @@ export const EventSchema: GenMessage<Event> = /*@__PURE__*/
   messageDesc(file_clara_v1_conversations, 8);
 
 /**
+ * 一条消息搜索结果。
+ *
  * @generated from message clara.v1.SearchHit
  */
 export type SearchHit = Message<"clara.v1.SearchHit"> & {
   /**
+   * 命中消息所属的会话 ID。
+   *
    * @generated from field: string conversation_id = 1;
    */
   conversationId: string;
 
   /**
+   * 命中会话的当前标题。
+   *
    * @generated from field: string title = 2;
    */
   title: string;
 
   /**
+   * 命中的消息。
+   *
    * @generated from field: clara.v1.ChatMessage message = 3;
    */
   message?: ChatMessage | undefined;
@@ -525,6 +701,8 @@ export const SearchHitSchema: GenMessage<SearchHit> = /*@__PURE__*/
   messageDesc(file_clara_v1_conversations, 9);
 
 /**
+ * 列出当前账号的持久会话。
+ *
  * @generated from message clara.v1.ListConversationsRequest
  */
 export type ListConversationsRequest = Message<"clara.v1.ListConversationsRequest"> & {
@@ -538,10 +716,14 @@ export const ListConversationsRequestSchema: GenMessage<ListConversationsRequest
   messageDesc(file_clara_v1_conversations, 10);
 
 /**
+ * 当前账号的会话列表。
+ *
  * @generated from message clara.v1.ListConversationsResponse
  */
 export type ListConversationsResponse = Message<"clara.v1.ListConversationsResponse"> & {
   /**
+   * 包含普通会话和已初始化的常驻 Clara。按置顶和最近更新时间排列。
+   *
    * @generated from field: repeated clara.v1.Conversation conversations = 1;
    */
   conversations: Conversation[];
@@ -555,45 +737,63 @@ export const ListConversationsResponseSchema: GenMessage<ListConversationsRespon
   messageDesc(file_clara_v1_conversations, 11);
 
 /**
+ * 侧栏展示所需的会话执行、未读和标题摘要。
+ *
  * @generated from message clara.v1.ConversationActivity
  */
 export type ConversationActivity = Message<"clara.v1.ConversationActivity"> & {
   /**
+   * 会话 ID。
+   *
    * @generated from field: string id = 1;
    */
   id: string;
 
   /**
+   * 当前执行状态。没有活动轮次时可为空。
+   *
    * @generated from field: string state = 2;
    */
   state: string;
 
   /**
+   * 最近一条可用于未读提示的回复序号。
+   *
    * @generated from field: int64 latest_reply_sequence = 3;
    */
   latestReplySequence: bigint;
 
   /**
+   * 已记录的已读回复序号。
+   *
    * @generated from field: int64 read_sequence = 4;
    */
   readSequence: bigint;
 
   /**
+   * 最近回复的文字预览。
+   *
    * @generated from field: string preview = 5;
    */
   preview: string;
 
   /**
+   * 会话当前是否锁定。
+   *
    * @generated from field: bool locked = 6;
    */
   locked: boolean;
 
   /**
+   * 当前显示的会话标题。
+   *
    * @generated from field: string title = 7;
    */
   title: string;
 
   /**
+   * 是否正在等待自动生成标题。
+   *
    * @generated from field: bool title_pending = 8;
    */
   titlePending: boolean;
@@ -607,6 +807,8 @@ export const ConversationActivitySchema: GenMessage<ConversationActivity> = /*@_
   messageDesc(file_clara_v1_conversations, 12);
 
 /**
+ * 查询当前账号的持久会话活动。
+ *
  * @generated from message clara.v1.ListConversationActivityRequest
  */
 export type ListConversationActivityRequest = Message<"clara.v1.ListConversationActivityRequest"> & {
@@ -620,10 +822,14 @@ export const ListConversationActivityRequestSchema: GenMessage<ListConversationA
   messageDesc(file_clara_v1_conversations, 13);
 
 /**
+ * 执行状态、未读进度和预览摘要列表。
+ *
  * @generated from message clara.v1.ListConversationActivityResponse
  */
 export type ListConversationActivityResponse = Message<"clara.v1.ListConversationActivityResponse"> & {
   /**
+   * 当前账号各持久会话的活动摘要。
+   *
    * @generated from field: repeated clara.v1.ConversationActivity activities = 1;
    */
   activities: ConversationActivity[];
@@ -637,15 +843,21 @@ export const ListConversationActivityResponseSchema: GenMessage<ListConversation
   messageDesc(file_clara_v1_conversations, 14);
 
 /**
+ * 订阅会话工作区状态，并可同时续接一个会话的时间线。
+ *
  * @generated from message clara.v1.WatchConversationWorkspaceRequest
  */
 export type WatchConversationWorkspaceRequest = Message<"clara.v1.WatchConversationWorkspaceRequest"> & {
   /**
+   * 要订阅时间线的会话 ID。留空时只跟踪工作区。
+   *
    * @generated from field: string conversation_id = 1;
    */
   conversationId: string;
 
   /**
+   * 时间线事件的排除游标。可以使用最近读取的时间线 cursor。
+   *
    * @generated from field: int64 timeline_after = 2;
    */
   timelineAfter: bigint;
@@ -659,15 +871,21 @@ export const WatchConversationWorkspaceRequestSchema: GenMessage<WatchConversati
   messageDesc(file_clara_v1_conversations, 15);
 
 /**
+ * 工作区内一项会话及其活动摘要。
+ *
  * @generated from message clara.v1.ConversationWorkspaceEntry
  */
 export type ConversationWorkspaceEntry = Message<"clara.v1.ConversationWorkspaceEntry"> & {
   /**
+   * 会话资料。
+   *
    * @generated from field: clara.v1.Conversation conversation = 1;
    */
   conversation?: Conversation | undefined;
 
   /**
+   * 执行和未读状态摘要。
+   *
    * @generated from field: clara.v1.ConversationActivity activity = 2;
    */
   activity?: ConversationActivity | undefined;
@@ -681,15 +899,21 @@ export const ConversationWorkspaceEntrySchema: GenMessage<ConversationWorkspaceE
   messageDesc(file_clara_v1_conversations, 16);
 
 /**
+ * 工作区快照或变更携带的侧栏显示设置。
+ *
  * @generated from message clara.v1.ConversationWorkspaceSidebarSettings
  */
 export type ConversationWorkspaceSidebarSettings = Message<"clara.v1.ConversationWorkspaceSidebarSettings"> & {
   /**
+   * 已保存的侧栏显示偏好。未保存时省略。
+   *
    * @generated from field: clara.v1.SidebarSettings settings = 1;
    */
   settings?: SidebarSettings | undefined;
 
   /**
+   * 侧栏显示偏好的版本。
+   *
    * @generated from field: int64 version = 2;
    */
   version: bigint;
@@ -703,20 +927,28 @@ export const ConversationWorkspaceSidebarSettingsSchema: GenMessage<Conversation
   messageDesc(file_clara_v1_conversations, 17);
 
 /**
+ * 工作区订阅的完整初始状态。
+ *
  * @generated from message clara.v1.ConversationWorkspaceSnapshot
  */
 export type ConversationWorkspaceSnapshot = Message<"clara.v1.ConversationWorkspaceSnapshot"> & {
   /**
+   * 当前账号的会话和活动列表。
+   *
    * @generated from field: repeated clara.v1.ConversationWorkspaceEntry entries = 1;
    */
   entries: ConversationWorkspaceEntry[];
 
   /**
+   * 当前侧栏分组及其版本。
+   *
    * @generated from field: clara.v1.SidebarState sidebar = 2;
    */
   sidebar?: SidebarState | undefined;
 
   /**
+   * 当前已保存的侧栏显示设置及其版本。
+   *
    * @generated from field: clara.v1.ConversationWorkspaceSidebarSettings sidebar_settings = 3;
    */
   sidebarSettings?: ConversationWorkspaceSidebarSettings | undefined;
@@ -730,25 +962,35 @@ export const ConversationWorkspaceSnapshotSchema: GenMessage<ConversationWorkspa
   messageDesc(file_clara_v1_conversations, 18);
 
 /**
+ * 对上次工作区状态的增量更新。
+ *
  * @generated from message clara.v1.ConversationWorkspaceChanges
  */
 export type ConversationWorkspaceChanges = Message<"clara.v1.ConversationWorkspaceChanges"> & {
   /**
+   * 新增或更新的完整会话条目。
+   *
    * @generated from field: repeated clara.v1.ConversationWorkspaceEntry upserts = 1;
    */
   upserts: ConversationWorkspaceEntry[];
 
   /**
+   * 已移出列表的会话 ID。
+   *
    * @generated from field: repeated string removed_ids = 2;
    */
   removedIds: string[];
 
   /**
+   * 变更后的分组状态。没有分组变更时省略。
+   *
    * @generated from field: clara.v1.SidebarState sidebar = 3;
    */
   sidebar?: SidebarState | undefined;
 
   /**
+   * 变更后的侧栏显示偏好。没有对应变更时省略。
+   *
    * @generated from field: clara.v1.ConversationWorkspaceSidebarSettings sidebar_settings = 4;
    */
   sidebarSettings?: ConversationWorkspaceSidebarSettings | undefined;
@@ -762,10 +1004,14 @@ export const ConversationWorkspaceChangesSchema: GenMessage<ConversationWorkspac
   messageDesc(file_clara_v1_conversations, 19);
 
 /**
+ * 工作区流内报告的时间线错误。工作区订阅继续。
+ *
  * @generated from message clara.v1.TimelineSubscriptionError
  */
 export type TimelineSubscriptionError = Message<"clara.v1.TimelineSubscriptionError"> & {
   /**
+   * 结束时间线订阅的原因。
+   *
    * @generated from field: clara.v1.TimelineSubscriptionCode code = 1;
    */
   code: TimelineSubscriptionCode;
@@ -779,32 +1025,44 @@ export const TimelineSubscriptionErrorSchema: GenMessage<TimelineSubscriptionErr
   messageDesc(file_clara_v1_conversations, 20);
 
 /**
+ * 工作区订阅中的快照、增量、时间线数据或心跳。
+ *
  * @generated from message clara.v1.WatchConversationWorkspaceResponse
  */
 export type WatchConversationWorkspaceResponse = Message<"clara.v1.WatchConversationWorkspaceResponse"> & {
   /**
+   * 单帧携带的一种更新。心跳帧未设置此值。
+   *
    * @generated from oneof clara.v1.WatchConversationWorkspaceResponse.update
    */
   update: {
     /**
+     * 建立订阅时发送的完整工作区状态。
+     *
      * @generated from field: clara.v1.ConversationWorkspaceSnapshot snapshot = 1;
      */
     value: ConversationWorkspaceSnapshot;
     case: "snapshot";
   } | {
     /**
+     * 对上个工作区状态的增量。
+     *
      * @generated from field: clara.v1.ConversationWorkspaceChanges changes = 2;
      */
     value: ConversationWorkspaceChanges;
     case: "changes";
   } | {
     /**
+     * 所订阅会话的一个时间线事件。
+     *
      * @generated from field: clara.v1.Event timeline_event = 3;
      */
     value: Event;
     case: "timelineEvent";
   } | {
     /**
+     * 时间线订阅错误。后续仍可接收工作区更新。
+     *
      * @generated from field: clara.v1.TimelineSubscriptionError timeline_error = 4;
      */
     value: TimelineSubscriptionError;
@@ -820,15 +1078,21 @@ export const WatchConversationWorkspaceResponseSchema: GenMessage<WatchConversat
   messageDesc(file_clara_v1_conversations, 21);
 
 /**
+ * 推进会话的已读回复游标。
+ *
  * @generated from message clara.v1.MarkConversationReadRequest
  */
 export type MarkConversationReadRequest = Message<"clara.v1.MarkConversationReadRequest"> & {
   /**
+   * 目标会话 ID。
+   *
    * @generated from field: string id = 1;
    */
   id: string;
 
   /**
+   * 同一会话中可报告为已读的助手回复序号，包含该条回复。
+   *
    * @generated from field: int64 through_message_sequence = 2;
    */
   throughMessageSequence: bigint;
@@ -842,10 +1106,14 @@ export const MarkConversationReadRequestSchema: GenMessage<MarkConversationReadR
   messageDesc(file_clara_v1_conversations, 22);
 
 /**
+ * 更新后的已读进度。
+ *
  * @generated from message clara.v1.MarkConversationReadResponse
  */
 export type MarkConversationReadResponse = Message<"clara.v1.MarkConversationReadResponse"> & {
   /**
+   * 当前已读序号。重复报告更早的消息不会降低它。
+   *
    * @generated from field: int64 read_sequence = 1;
    */
   readSequence: bigint;
@@ -859,15 +1127,21 @@ export const MarkConversationReadResponseSchema: GenMessage<MarkConversationRead
   messageDesc(file_clara_v1_conversations, 23);
 
 /**
+ * 设置指定普通会话的锁定状态。
+ *
  * @generated from message clara.v1.SetConversationLockedRequest
  */
 export type SetConversationLockedRequest = Message<"clara.v1.SetConversationLockedRequest"> & {
   /**
+   * 普通会话 ID。
+   *
    * @generated from field: string id = 1;
    */
   id: string;
 
   /**
+   * 为真时锁定，为假时解锁。
+   *
    * @generated from field: bool locked = 2;
    */
   locked: boolean;
@@ -881,10 +1155,14 @@ export const SetConversationLockedRequestSchema: GenMessage<SetConversationLocke
   messageDesc(file_clara_v1_conversations, 24);
 
 /**
+ * 保存锁定状态后的会话。
+ *
  * @generated from message clara.v1.SetConversationLockedResponse
  */
 export type SetConversationLockedResponse = Message<"clara.v1.SetConversationLockedResponse"> & {
   /**
+   * 更新后的会话资料。
+   *
    * @generated from field: clara.v1.Conversation conversation = 1;
    */
   conversation?: Conversation | undefined;
@@ -898,30 +1176,42 @@ export const SetConversationLockedResponseSchema: GenMessage<SetConversationLock
   messageDesc(file_clara_v1_conversations, 25);
 
 /**
+ * 创建普通会话，或取得当前账号唯一的常驻 Clara 会话。
+ *
  * @generated from message clara.v1.CreateConversationRequest
  */
 export type CreateConversationRequest = Message<"clara.v1.CreateConversationRequest"> & {
   /**
+   * 初始标题。普通会话留空时先使用默认标题，再从对话生成标题。
+   *
    * @generated from field: string title = 1;
    */
   title: string;
 
   /**
+   * 为真时取得或创建常驻 Clara，不可同时指定项目、幂等键或临时状态。
+   *
    * @generated from field: bool clara = 2;
    */
   clara: boolean;
 
   /**
+   * 普通会话的项目分组 ID。留空时不分组。
+   *
    * @generated from field: string project_id = 3;
    */
   projectId: string;
 
   /**
+   * 普通会话创建的幂等键。重试同一次创建时复用。
+   *
    * @generated from field: string request_id = 4;
    */
   requestId: string;
 
   /**
+   * 是否创建临时普通会话。临时会话不能放入项目分组。
+   *
    * @generated from field: bool temporary = 5;
    */
   temporary: boolean;
@@ -935,10 +1225,14 @@ export const CreateConversationRequestSchema: GenMessage<CreateConversationReque
   messageDesc(file_clara_v1_conversations, 26);
 
 /**
+ * 会话创建或常驻会话获取结果。
+ *
  * @generated from message clara.v1.CreateConversationResponse
  */
 export type CreateConversationResponse = Message<"clara.v1.CreateConversationResponse"> & {
   /**
+   * 新建或已经存在的会话。
+   *
    * @generated from field: clara.v1.Conversation conversation = 1;
    */
   conversation?: Conversation | undefined;
@@ -952,10 +1246,14 @@ export const CreateConversationResponseSchema: GenMessage<CreateConversationResp
   messageDesc(file_clara_v1_conversations, 27);
 
 /**
+ * 将临时普通会话保存为持久会话。
+ *
  * @generated from message clara.v1.SaveTemporaryConversationRequest
  */
 export type SaveTemporaryConversationRequest = Message<"clara.v1.SaveTemporaryConversationRequest"> & {
   /**
+   * 要保存的临时会话 ID。
+   *
    * @generated from field: string id = 1;
    */
   id: string;
@@ -969,10 +1267,14 @@ export const SaveTemporaryConversationRequestSchema: GenMessage<SaveTemporaryCon
   messageDesc(file_clara_v1_conversations, 28);
 
 /**
+ * 临时会话保存结果。
+ *
  * @generated from message clara.v1.SaveTemporaryConversationResponse
  */
 export type SaveTemporaryConversationResponse = Message<"clara.v1.SaveTemporaryConversationResponse"> & {
   /**
+   * 保存后的会话资料。
+   *
    * @generated from field: clara.v1.Conversation conversation = 1;
    */
   conversation?: Conversation | undefined;
@@ -986,10 +1288,14 @@ export const SaveTemporaryConversationResponseSchema: GenMessage<SaveTemporaryCo
   messageDesc(file_clara_v1_conversations, 29);
 
 /**
+ * 丢弃临时普通会话。
+ *
  * @generated from message clara.v1.DiscardTemporaryConversationRequest
  */
 export type DiscardTemporaryConversationRequest = Message<"clara.v1.DiscardTemporaryConversationRequest"> & {
   /**
+   * 要丢弃的临时会话 ID。
+   *
    * @generated from field: string id = 1;
    */
   id: string;
@@ -1003,6 +1309,8 @@ export const DiscardTemporaryConversationRequestSchema: GenMessage<DiscardTempor
   messageDesc(file_clara_v1_conversations, 30);
 
 /**
+ * 临时会话已丢弃。
+ *
  * @generated from message clara.v1.DiscardTemporaryConversationResponse
  */
 export type DiscardTemporaryConversationResponse = Message<"clara.v1.DiscardTemporaryConversationResponse"> & {
@@ -1016,25 +1324,35 @@ export const DiscardTemporaryConversationResponseSchema: GenMessage<DiscardTempo
   messageDesc(file_clara_v1_conversations, 31);
 
 /**
+ * 更新会话名、普通会话归档状态或常驻 Clara 详情显示设置。
+ *
  * @generated from message clara.v1.UpdateConversationRequest
  */
 export type UpdateConversationRequest = Message<"clara.v1.UpdateConversationRequest"> & {
   /**
+   * 要更新的会话 ID。
+   *
    * @generated from field: string id = 1;
    */
   id: string;
 
   /**
+   * 新标题。省略时保留原值，显式提供时不得为空。
+   *
    * @generated from field: optional string title = 2;
    */
   title?: string | undefined;
 
   /**
+   * 是否归档普通会话。省略时保留原值。
+   *
    * @generated from field: optional bool archived = 3;
    */
   archived?: boolean | undefined;
 
   /**
+   * 是否隐藏常驻 Clara 的执行详情。省略时保留原值。
+   *
    * @generated from field: optional bool hide_details = 4;
    */
   hideDetails?: boolean | undefined;
@@ -1048,10 +1366,14 @@ export const UpdateConversationRequestSchema: GenMessage<UpdateConversationReque
   messageDesc(file_clara_v1_conversations, 32);
 
 /**
+ * 更新指定字段后的会话。
+ *
  * @generated from message clara.v1.UpdateConversationResponse
  */
 export type UpdateConversationResponse = Message<"clara.v1.UpdateConversationResponse"> & {
   /**
+   * 更新后的会话资料。
+   *
    * @generated from field: clara.v1.Conversation conversation = 1;
    */
   conversation?: Conversation | undefined;
@@ -1065,10 +1387,14 @@ export const UpdateConversationResponseSchema: GenMessage<UpdateConversationResp
   messageDesc(file_clara_v1_conversations, 33);
 
 /**
+ * 删除普通会话。
+ *
  * @generated from message clara.v1.DeleteConversationRequest
  */
 export type DeleteConversationRequest = Message<"clara.v1.DeleteConversationRequest"> & {
   /**
+   * 要删除的普通会话 ID。
+   *
    * @generated from field: string id = 1;
    */
   id: string;
@@ -1082,6 +1408,8 @@ export const DeleteConversationRequestSchema: GenMessage<DeleteConversationReque
   messageDesc(file_clara_v1_conversations, 34);
 
 /**
+ * 会话已删除。
+ *
  * @generated from message clara.v1.DeleteConversationResponse
  */
 export type DeleteConversationResponse = Message<"clara.v1.DeleteConversationResponse"> & {
@@ -1095,20 +1423,28 @@ export const DeleteConversationResponseSchema: GenMessage<DeleteConversationResp
   messageDesc(file_clara_v1_conversations, 35);
 
 /**
+ * 用消息序号指定会话消息页。返回的事件 cursor 用于另行订阅。
+ *
  * @generated from message clara.v1.GetTimelineRequest
  */
 export type GetTimelineRequest = Message<"clara.v1.GetTimelineRequest"> & {
   /**
+   * 目标会话 ID。
+   *
    * @generated from field: string id = 1;
    */
   id: string;
 
   /**
+   * 消息序号的排除下界。为 0 时不设下界。
+   *
    * @generated from field: int64 after = 2;
    */
   after: bigint;
 
   /**
+   * 消息序号的排除上界。为 0 时不设上界。
+   *
    * @generated from field: int64 before = 3;
    */
   before: bigint;
@@ -1122,85 +1458,119 @@ export const GetTimelineRequestSchema: GenMessage<GetTimelineRequest> = /*@__PUR
   messageDesc(file_clara_v1_conversations, 36);
 
 /**
+ * 会话消息页、关联执行数据和当前状态。
+ *
  * @generated from message clara.v1.GetTimelineResponse
  */
 export type GetTimelineResponse = Message<"clara.v1.GetTimelineResponse"> & {
   /**
+   * 当前范围内最新的至多 500 条消息，按消息序号升序排列。
+   *
    * @generated from field: repeated clara.v1.ChatMessage messages = 1;
    */
   messages: ChatMessage[];
 
   /**
+   * 当前消息页关联的轮次，最新页也包含活动轮次。
+   *
    * @generated from field: repeated clara.v1.Turn turns = 2;
    */
   turns: Turn[];
 
   /**
+   * 当前时间线事件游标，用于续接事件流。
+   *
    * @generated from field: int64 cursor = 3;
    */
   cursor: bigint;
 
   /**
+   * 当前轮次相关的执行过程事件。
+   *
    * @generated from field: repeated clara.v1.Event process = 4;
    */
   process: Event[];
 
   /**
+   * 当前页最早消息之前是否还有更早的消息。
+   *
    * @generated from field: bool has_older = 5;
    */
   hasOlder: boolean;
 
   /**
+   * 普通会话当前是否启用计划模式。
+   *
    * @generated from field: bool plan_mode = 6;
    */
   planMode: boolean;
 
   /**
+   * 当前等待队列及其版本。
+   *
    * @generated from field: clara.v1.MessageQueue queue = 7;
    */
   queue?: MessageQueue | undefined;
 
   /**
+   * 当前范围相关的上下文折叠或压缩操作。
+   *
    * @generated from field: repeated clara.v1.ContextOperation context_operations = 8;
    */
   contextOperations: ContextOperation[];
 
   /**
+   * 当前会话标题。
+   *
    * @generated from field: string title = 9;
    */
   title: string;
 
   /**
+   * 是否正在等待自动生成标题。
+   *
    * @generated from field: bool title_pending = 10;
    */
   titlePending: boolean;
 
   /**
+   * 普通会话最新页中的待答问题事件。
+   *
    * @generated from field: repeated clara.v1.Event pending_questions = 11;
    */
   pendingQuestions: Event[];
 
   /**
+   * 当前可重试的轮次 ID。使用此值时无需 retry_message_id。
+   *
    * @generated from field: string retry_turn_id = 12;
    */
   retryTurnId: string;
 
   /**
+   * 当前可重试的回复消息 ID。使用此值时无需 retry_turn_id。
+   *
    * @generated from field: string retry_message_id = 13;
    */
   retryMessageId: string;
 
   /**
+   * 最近一次重新生成答复的时间线事件序号。
+   *
    * @generated from field: int64 timeline_revision = 14;
    */
   timelineRevision: bigint;
 
   /**
+   * 关联执行轮次产生的文件消息分组。
+   *
    * @generated from field: repeated clara.v1.TurnFiles turn_files = 15;
    */
   turnFiles: TurnFiles[];
 
   /**
+   * 分支中最后一条继承消息的序号。非分支或无继承消息时为 0。
+   *
    * @generated from field: int64 branch_after_message_sequence = 16;
    */
   branchAfterMessageSequence: bigint;
@@ -1214,20 +1584,28 @@ export const GetTimelineResponseSchema: GenMessage<GetTimelineResponse> = /*@__P
   messageDesc(file_clara_v1_conversations, 37);
 
 /**
+ * 一组应在时间线中一起展示的轮次文件消息。
+ *
  * @generated from message clara.v1.TurnFiles
  */
 export type TurnFiles = Message<"clara.v1.TurnFiles"> & {
   /**
+   * 文件消息组的稳定标识。
+   *
    * @generated from field: string group_id = 1;
    */
   groupId: string;
 
   /**
+   * 文件组包含的消息。
+   *
    * @generated from field: repeated clara.v1.ChatMessage messages = 2;
    */
   messages: ChatMessage[];
 
   /**
+   * 文件组包含的消息 ID。
+   *
    * @generated from field: repeated string message_ids = 3;
    */
   messageIds: string[];
@@ -1241,45 +1619,63 @@ export const TurnFilesSchema: GenMessage<TurnFiles> = /*@__PURE__*/
   messageDesc(file_clara_v1_conversations, 38);
 
 /**
+ * 会话工作上下文的一次折叠或压缩操作。
+ *
  * @generated from message clara.v1.ContextOperation
  */
 export type ContextOperation = Message<"clara.v1.ContextOperation"> & {
   /**
+   * 操作 ID，可用于请求停止。
+   *
    * @generated from field: string id = 1;
    */
   id: string;
 
   /**
+   * 对应的时间线事件序号。
+   *
    * @generated from field: int64 sequence = 2;
    */
   sequence: bigint;
 
   /**
+   * 操作类型，例如 fold 或 compress。
+   *
    * @generated from field: string action = 3;
    */
   action: string;
 
   /**
+   * 操作状态，例如 running、completed、failed、stopped 或 interrupted。
+   *
    * @generated from field: string state = 4;
    */
   state: string;
 
   /**
+   * 触发该操作的轮次 ID。手动操作可为空。
+   *
    * @generated from field: string turn_id = 5;
    */
   turnId: string;
 
   /**
+   * 操作在时间线中对应的前一条消息序号。
+   *
    * @generated from field: int64 after_message_sequence = 6;
    */
   afterMessageSequence: bigint;
 
   /**
+   * 操作开始时间，Unix 毫秒。
+   *
    * @generated from field: int64 started_at = 7;
    */
   startedAt: bigint;
 
   /**
+   * 操作结束时间，Unix 毫秒。未结束时为 0。
+   *
    * @generated from field: int64 finished_at = 8;
    */
   finishedAt: bigint;
@@ -1293,15 +1689,21 @@ export const ContextOperationSchema: GenMessage<ContextOperation> = /*@__PURE__*
   messageDesc(file_clara_v1_conversations, 39);
 
 /**
+ * 单次调用的模型及推理配置。
+ *
  * @generated from message clara.v1.ModelSelection
  */
 export type ModelSelection = Message<"clara.v1.ModelSelection"> & {
   /**
+   * 可用模型的别名。
+   *
    * @generated from field: string alias = 1;
    */
   alias: string;
 
   /**
+   * 用于选定模型的推理档位。
+   *
    * @generated from field: string effort = 2;
    */
   effort: string;
@@ -1315,15 +1717,21 @@ export const ModelSelectionSchema: GenMessage<ModelSelection> = /*@__PURE__*/
   messageDesc(file_clara_v1_conversations, 40);
 
 /**
+ * 用户发送消息时选择加载的一项技能。
+ *
  * @generated from message clara.v1.ComposerSkill
  */
 export type ComposerSkill = Message<"clara.v1.ComposerSkill"> & {
   /**
+   * 技能名称。
+   *
    * @generated from field: string name = 1;
    */
   name: string;
 
   /**
+   * 技能清单路径。
+   *
    * @generated from field: string path = 2;
    */
   path: string;
@@ -1337,65 +1745,91 @@ export const ComposerSkillSchema: GenMessage<ComposerSkill> = /*@__PURE__*/
   messageDesc(file_clara_v1_conversations, 41);
 
 /**
+ * 提交消息，可为当前轮次补充内容或加入等待队列。
+ *
  * @generated from message clara.v1.SendMessageRequest
  */
 export type SendMessageRequest = Message<"clara.v1.SendMessageRequest"> & {
   /**
+   * 目标会话 ID。
+   *
    * @generated from field: string id = 1;
    */
   id: string;
 
   /**
+   * 消息正文。无正文时必须提供附件，正文最多 65536 字节。
+   *
    * @generated from field: string text = 2;
    */
   text: string;
 
   /**
+   * 要引用的同一会话消息 ID。与 withdrawn_message_id 互斥。
+   *
    * @generated from field: string reply_to = 3;
    */
   replyTo: string;
 
   /**
+   * 客户端幂等键。重试同一次提交时复用，最多 100 字节。
+   *
    * @generated from field: string request_id = 4;
    */
   requestId: string;
 
   /**
+   * 随消息提交的文件路径，最多十项。
+   *
    * @generated from field: repeated string attachment_paths = 5;
    */
   attachmentPaths: string[];
 
   /**
+   * 此次发送采用的模型和推理设置。省略时沿用会话配置。
+   *
    * @generated from field: clara.v1.ModelSelection model_selection = 6;
    */
   modelSelection?: ModelSelection | undefined;
 
   /**
+   * 提交方式，可取 steer 或 queue。留空时使用 steer。
+   *
    * @generated from field: string mode = 7;
    */
   mode: string;
 
   /**
+   * steer 提交时可选的队列处理方式，可取 keep 或 clear。
+   *
    * @generated from field: string queue_action = 8;
    */
   queueAction: string;
 
   /**
+   * 执行队列处理前要求的当前队列版本。
+   *
    * @generated from field: int64 queue_version = 9;
    */
   queueVersion: bigint;
 
   /**
+   * 用于撤回后继续编辑的草稿。省略时使用正文。
+   *
    * @generated from field: optional string draft = 10;
    */
   draft?: string | undefined;
 
   /**
+   * 随消息选择加载的技能，最多 100 项。
+   *
    * @generated from field: repeated clara.v1.ComposerSkill skills = 11;
    */
   skills: ComposerSkill[];
 
   /**
+   * 重新发送撤回草稿时使用的原排队消息 ID。与 reply_to 互斥。
+   *
    * @generated from field: string withdrawn_message_id = 12;
    */
   withdrawnMessageId: string;
@@ -1409,20 +1843,28 @@ export const SendMessageRequestSchema: GenMessage<SendMessageRequest> = /*@__PUR
   messageDesc(file_clara_v1_conversations, 42);
 
 /**
+ * 提交的消息、已分配轮次及提交状态。
+ *
  * @generated from message clara.v1.SendMessageResponse
  */
 export type SendMessageResponse = Message<"clara.v1.SendMessageResponse"> & {
   /**
+   * 已分配的轮次 ID。消息仍在等待队列时可为空。
+   *
    * @generated from field: string turn_id = 1;
    */
   turnId: string;
 
   /**
+   * 本次提交的消息 ID。
+   *
    * @generated from field: string message_id = 2;
    */
   messageId: string;
 
   /**
+   * 提交状态，例如 queued、steering 或 delivered。
+   *
    * @generated from field: string status = 3;
    */
   status: string;
@@ -1436,25 +1878,35 @@ export const SendMessageResponseSchema: GenMessage<SendMessageResponse> = /*@__P
   messageDesc(file_clara_v1_conversations, 43);
 
 /**
+ * 根据当前仍可重试的轮次或回复消息重新生成答复。
+ *
  * @generated from message clara.v1.RegenerateReplyRequest
  */
 export type RegenerateReplyRequest = Message<"clara.v1.RegenerateReplyRequest"> & {
   /**
+   * 普通会话 ID。
+   *
    * @generated from field: string id = 1;
    */
   id: string;
 
   /**
+   * 必须指定一项重试目标，可从最新的 GetTimeline 响应获取。
+   *
    * @generated from oneof clara.v1.RegenerateReplyRequest.target
    */
   target: {
     /**
+     * 当前可重试的轮次 ID。
+     *
      * @generated from field: string turn_id = 2;
      */
     value: string;
     case: "turnId";
   } | {
     /**
+     * 当前可重试的回复消息 ID，例如分支继承的回复。
+     *
      * @generated from field: string message_id = 3;
      */
     value: string;
@@ -1462,6 +1914,8 @@ export type RegenerateReplyRequest = Message<"clara.v1.RegenerateReplyRequest"> 
   } | { case: undefined; value?: undefined };
 
   /**
+   * 此次重试的模型和推理设置。省略时沿用会话配置。
+   *
    * @generated from field: clara.v1.ModelSelection model_selection = 4;
    */
   modelSelection?: ModelSelection | undefined;
@@ -1475,10 +1929,14 @@ export const RegenerateReplyRequestSchema: GenMessage<RegenerateReplyRequest> = 
   messageDesc(file_clara_v1_conversations, 44);
 
 /**
+ * 重新生成答复时创建的新轮次。
+ *
  * @generated from message clara.v1.RegenerateReplyResponse
  */
 export type RegenerateReplyResponse = Message<"clara.v1.RegenerateReplyResponse"> & {
   /**
+   * 新轮次 ID。
+   *
    * @generated from field: string turn_id = 1;
    */
   turnId: string;
@@ -1492,55 +1950,77 @@ export const RegenerateReplyResponseSchema: GenMessage<RegenerateReplyResponse> 
   messageDesc(file_clara_v1_conversations, 45);
 
 /**
+ * 等待执行的消息及其编辑数据。
+ *
  * @generated from message clara.v1.QueuedMessage
  */
 export type QueuedMessage = Message<"clara.v1.QueuedMessage"> & {
   /**
+   * 等待消息 ID。
+   *
    * @generated from field: string id = 1;
    */
   id: string;
 
   /**
+   * 将提交给模型的正文。
+   *
    * @generated from field: string text = 2;
    */
   text: string;
 
   /**
+   * 被引用的消息 ID。
+   *
    * @generated from field: string reply_to = 3;
    */
   replyTo: string;
 
   /**
+   * 等待提交的附件。
+   *
    * @generated from field: repeated clara.v1.FileAttachment attachments = 4;
    */
   attachments: FileAttachment[];
 
   /**
+   * 撤回消息时可恢复的草稿内容。
+   *
    * @generated from field: string draft = 5;
    */
   draft: string;
 
   /**
+   * 随消息选中的技能。
+   *
    * @generated from field: repeated clara.v1.ComposerSkill skills = 6;
    */
   skills: ComposerSkill[];
 
   /**
+   * 消息入队时间，Unix 毫秒。
+   *
    * @generated from field: int64 created_at = 7;
    */
   createdAt: bigint;
 
   /**
+   * 消息角色，例如 user 或 clara。
+   *
    * @generated from field: string role = 8;
    */
   role: string;
 
   /**
+   * Clara 代发时携带的 Agent 身份。
+   *
    * @generated from field: clara.v1.MessageSource source = 9;
    */
   source?: MessageSource | undefined;
 
   /**
+   * 关联的原问题文字。
+   *
    * @generated from field: string question_quote = 10;
    */
   questionQuote: string;
@@ -1554,20 +2034,28 @@ export const QueuedMessageSchema: GenMessage<QueuedMessage> = /*@__PURE__*/
   messageDesc(file_clara_v1_conversations, 46);
 
 /**
+ * 指定会话当前的等待队列。
+ *
  * @generated from message clara.v1.MessageQueue
  */
 export type MessageQueue = Message<"clara.v1.MessageQueue"> & {
   /**
+   * 按等待顺序排列的消息。
+   *
    * @generated from field: repeated clara.v1.QueuedMessage messages = 1;
    */
   messages: QueuedMessage[];
 
   /**
+   * 队列推进是否已暂停。
+   *
    * @generated from field: bool paused = 2;
    */
   paused: boolean;
 
   /**
+   * 当前队列版本，用于提交基于现状的变更。
+   *
    * @generated from field: int64 version = 3;
    */
   version: bigint;
@@ -1581,10 +2069,14 @@ export const MessageQueueSchema: GenMessage<MessageQueue> = /*@__PURE__*/
   messageDesc(file_clara_v1_conversations, 47);
 
 /**
+ * 查询指定会话的等待队列。
+ *
  * @generated from message clara.v1.GetMessageQueueRequest
  */
 export type GetMessageQueueRequest = Message<"clara.v1.GetMessageQueueRequest"> & {
   /**
+   * 目标会话 ID。
+   *
    * @generated from field: string id = 1;
    */
   id: string;
@@ -1598,10 +2090,14 @@ export const GetMessageQueueRequestSchema: GenMessage<GetMessageQueueRequest> = 
   messageDesc(file_clara_v1_conversations, 48);
 
 /**
+ * 当前队列及其版本。
+ *
  * @generated from message clara.v1.GetMessageQueueResponse
  */
 export type GetMessageQueueResponse = Message<"clara.v1.GetMessageQueueResponse"> & {
   /**
+   * 当前队列状态。
+   *
    * @generated from field: clara.v1.MessageQueue queue = 1;
    */
   queue?: MessageQueue | undefined;
@@ -1615,30 +2111,42 @@ export const GetMessageQueueResponseSchema: GenMessage<GetMessageQueueResponse> 
   messageDesc(file_clara_v1_conversations, 49);
 
 /**
+ * 根据读取的版本对等待队列执行操作。
+ *
  * @generated from message clara.v1.UpdateMessageQueueRequest
  */
 export type UpdateMessageQueueRequest = Message<"clara.v1.UpdateMessageQueueRequest"> & {
   /**
+   * 目标会话 ID。
+   *
    * @generated from field: string id = 1;
    */
   id: string;
 
   /**
+   * 要立即发送、移除或撤回的等待消息 ID。resume 时可留空。
+   *
    * @generated from field: string message_id = 2;
    */
   messageId: string;
 
   /**
+   * 队列操作，可取 steer、remove、withdraw 或 resume。
+   *
    * @generated from field: string action = 3;
    */
   action: string;
 
   /**
+   * 操作前读取的队列版本。版本不匹配时返回 ABORTED。
+   *
    * @generated from field: int64 version = 4;
    */
   version: bigint;
 
   /**
+   * 客户端幂等键。重试同一次操作时复用。
+   *
    * @generated from field: string request_id = 5;
    */
   requestId: string;
@@ -1652,15 +2160,21 @@ export const UpdateMessageQueueRequestSchema: GenMessage<UpdateMessageQueueReque
   messageDesc(file_clara_v1_conversations, 50);
 
 /**
+ * 队列操作后的状态及可能撤回的消息。
+ *
  * @generated from message clara.v1.UpdateMessageQueueResponse
  */
 export type UpdateMessageQueueResponse = Message<"clara.v1.UpdateMessageQueueResponse"> & {
   /**
+   * 操作后的队列。
+   *
    * @generated from field: clara.v1.MessageQueue queue = 1;
    */
   queue?: MessageQueue | undefined;
 
   /**
+   * withdraw 撤回的消息，其余操作省略。
+   *
    * @generated from field: clara.v1.QueuedMessage withdrawn = 2;
    */
   withdrawn?: QueuedMessage | undefined;
@@ -1674,20 +2188,28 @@ export const UpdateMessageQueueResponseSchema: GenMessage<UpdateMessageQueueResp
   messageDesc(file_clara_v1_conversations, 51);
 
 /**
+ * 停止活动轮次或指定的上下文操作。
+ *
  * @generated from message clara.v1.StopTurnRequest
  */
 export type StopTurnRequest = Message<"clara.v1.StopTurnRequest"> & {
   /**
+   * 目标会话 ID。
+   *
    * @generated from field: string id = 1;
    */
   id: string;
 
   /**
+   * 要停止的轮次 ID。留空匹配当前活动轮次。
+   *
    * @generated from field: string turn_id = 2;
    */
   turnId: string;
 
   /**
+   * 要停止的上下文操作 ID。非空时优先处理该操作。
+   *
    * @generated from field: string context_operation_id = 3;
    */
   contextOperationId: string;
@@ -1701,6 +2223,8 @@ export const StopTurnRequestSchema: GenMessage<StopTurnRequest> = /*@__PURE__*/
   messageDesc(file_clara_v1_conversations, 52);
 
 /**
+ * 停止请求已处理。
+ *
  * @generated from message clara.v1.StopTurnResponse
  */
 export type StopTurnResponse = Message<"clara.v1.StopTurnResponse"> & {
@@ -1714,15 +2238,21 @@ export const StopTurnResponseSchema: GenMessage<StopTurnResponse> = /*@__PURE__*
   messageDesc(file_clara_v1_conversations, 53);
 
 /**
+ * 订阅指定会话的时间线事件。
+ *
  * @generated from message clara.v1.WatchConversationRequest
  */
 export type WatchConversationRequest = Message<"clara.v1.WatchConversationRequest"> & {
   /**
+   * 目标会话 ID。
+   *
    * @generated from field: string id = 1;
    */
   id: string;
 
   /**
+   * 从此事件游标之后开始接收。可使用 GetTimeline 返回的 cursor。
+   *
    * @generated from field: int64 after = 2;
    */
   after: bigint;
@@ -1736,10 +2266,14 @@ export const WatchConversationRequestSchema: GenMessage<WatchConversationRequest
   messageDesc(file_clara_v1_conversations, 54);
 
 /**
+ * 会话流中的一帧。
+ *
  * @generated from message clara.v1.WatchConversationResponse
  */
 export type WatchConversationResponse = Message<"clara.v1.WatchConversationResponse"> & {
   /**
+   * 新产生的时间线事件。心跳帧省略该字段。
+   *
    * @generated from field: clara.v1.Event event = 1;
    */
   event?: Event | undefined;
@@ -1753,10 +2287,14 @@ export const WatchConversationResponseSchema: GenMessage<WatchConversationRespon
   messageDesc(file_clara_v1_conversations, 55);
 
 /**
+ * 在当前账号的可搜索会话中查询消息。
+ *
  * @generated from message clara.v1.SearchMessagesRequest
  */
 export type SearchMessagesRequest = Message<"clara.v1.SearchMessagesRequest"> & {
   /**
+   * 要查找的文本。
+   *
    * @generated from field: string term = 1;
    */
   term: string;
@@ -1770,10 +2308,14 @@ export const SearchMessagesRequestSchema: GenMessage<SearchMessagesRequest> = /*
   messageDesc(file_clara_v1_conversations, 56);
 
 /**
+ * 匹配关键词的消息列表。
+ *
  * @generated from message clara.v1.SearchMessagesResponse
  */
 export type SearchMessagesResponse = Message<"clara.v1.SearchMessagesResponse"> & {
   /**
+   * 当前账号可访问的命中项。
+   *
    * @generated from field: repeated clara.v1.SearchHit hits = 1;
    */
   hits: SearchHit[];
@@ -1787,35 +2329,49 @@ export const SearchMessagesResponseSchema: GenMessage<SearchMessagesResponse> = 
   messageDesc(file_clara_v1_conversations, 57);
 
 /**
+ * 对一次尚在等待的问题事件提交答案或跳过决定。
+ *
  * @generated from message clara.v1.AnswerQuestionRequest
  */
 export type AnswerQuestionRequest = Message<"clara.v1.AnswerQuestionRequest"> & {
   /**
+   * 目标会话 ID。
+   *
    * @generated from field: string id = 1;
    */
   id: string;
 
   /**
+   * 提问所属的轮次 ID。
+   *
    * @generated from field: string turn_id = 2;
    */
   turnId: string;
 
   /**
+   * 问题事件的时间线序号。
+   *
    * @generated from field: int64 question_sequence = 3;
    */
   questionSequence: bigint;
 
   /**
+   * 按问题 ID 索引的答案。
+   *
    * @generated from field: map<string, string> answers = 4;
    */
   answers: { [key: string]: string };
 
   /**
+   * 本次主动跳过的问题 ID。
+   *
    * @generated from field: repeated string skipped_question_ids = 5;
    */
   skippedQuestionIds: string[];
 
   /**
+   * 是否关闭整份待答问题。
+   *
    * @generated from field: bool dismiss = 6;
    */
   dismiss: boolean;
@@ -1829,6 +2385,8 @@ export const AnswerQuestionRequestSchema: GenMessage<AnswerQuestionRequest> = /*
   messageDesc(file_clara_v1_conversations, 58);
 
 /**
+ * 问题答复已经处理。
+ *
  * @generated from message clara.v1.AnswerQuestionResponse
  */
 export type AnswerQuestionResponse = Message<"clara.v1.AnswerQuestionResponse"> & {
@@ -1842,20 +2400,28 @@ export const AnswerQuestionResponseSchema: GenMessage<AnswerQuestionResponse> = 
   messageDesc(file_clara_v1_conversations, 59);
 
 /**
+ * 从现有普通会话创建独立分支。
+ *
  * @generated from message clara.v1.BranchConversationRequest
  */
 export type BranchConversationRequest = Message<"clara.v1.BranchConversationRequest"> & {
   /**
+   * 分支的来源会话 ID。
+   *
    * @generated from field: string id = 1;
    */
   id: string;
 
   /**
+   * 新分支标题。留空时根据来源会话标题生成。
+   *
    * @generated from field: string title = 2;
    */
   title: string;
 
   /**
+   * 分支截止的消息 ID。留空时继承来源会话完整历史。
+   *
    * @generated from field: string message_id = 3;
    */
   messageId: string;
@@ -1869,10 +2435,14 @@ export const BranchConversationRequestSchema: GenMessage<BranchConversationReque
   messageDesc(file_clara_v1_conversations, 60);
 
 /**
+ * 创建的分支会话。
+ *
  * @generated from message clara.v1.BranchConversationResponse
  */
 export type BranchConversationResponse = Message<"clara.v1.BranchConversationResponse"> & {
   /**
+   * 新分支的资料与来源信息。
+   *
    * @generated from field: clara.v1.Conversation conversation = 1;
    */
   conversation?: Conversation | undefined;
@@ -1886,10 +2456,14 @@ export const BranchConversationResponseSchema: GenMessage<BranchConversationResp
   messageDesc(file_clara_v1_conversations, 61);
 
 /**
+ * 使用模型压缩指定会话的工作上下文。
+ *
  * @generated from message clara.v1.CompressConversationRequest
  */
 export type CompressConversationRequest = Message<"clara.v1.CompressConversationRequest"> & {
   /**
+   * 目标会话 ID。
+   *
    * @generated from field: string id = 1;
    */
   id: string;
@@ -1903,6 +2477,8 @@ export const CompressConversationRequestSchema: GenMessage<CompressConversationR
   messageDesc(file_clara_v1_conversations, 62);
 
 /**
+ * 手动压缩已完成。可见聊天历史仍可读取。
+ *
  * @generated from message clara.v1.CompressConversationResponse
  */
 export type CompressConversationResponse = Message<"clara.v1.CompressConversationResponse"> & {
@@ -1916,15 +2492,21 @@ export const CompressConversationResponseSchema: GenMessage<CompressConversation
   messageDesc(file_clara_v1_conversations, 63);
 
 /**
+ * 设置普通会话后续轮次是否采用计划模式。
+ *
  * @generated from message clara.v1.SetPlanModeRequest
  */
 export type SetPlanModeRequest = Message<"clara.v1.SetPlanModeRequest"> & {
   /**
+   * 普通会话 ID。
+   *
    * @generated from field: string id = 1;
    */
   id: string;
 
   /**
+   * 是否开启计划模式。
+   *
    * @generated from field: bool enabled = 2;
    */
   enabled: boolean;
@@ -1938,6 +2520,8 @@ export const SetPlanModeRequestSchema: GenMessage<SetPlanModeRequest> = /*@__PUR
   messageDesc(file_clara_v1_conversations, 64);
 
 /**
+ * 普通会话的计划模式已更新。
+ *
  * @generated from message clara.v1.SetPlanModeResponse
  */
 export type SetPlanModeResponse = Message<"clara.v1.SetPlanModeResponse"> & {
@@ -1951,20 +2535,28 @@ export const SetPlanModeResponseSchema: GenMessage<SetPlanModeResponse> = /*@__P
   messageDesc(file_clara_v1_conversations, 65);
 
 /**
+ * 批准普通会话的有效计划提案。
+ *
  * @generated from message clara.v1.ApprovePlanRequest
  */
 export type ApprovePlanRequest = Message<"clara.v1.ApprovePlanRequest"> & {
   /**
+   * 普通会话 ID。
+   *
    * @generated from field: string id = 1;
    */
   id: string;
 
   /**
+   * 包含计划提案的消息 ID。
+   *
    * @generated from field: string message_id = 2;
    */
   messageId: string;
 
   /**
+   * 获批计划执行时所用的模型和推理设置。省略时沿用会话配置。
+   *
    * @generated from field: clara.v1.ModelSelection model_selection = 3;
    */
   modelSelection?: ModelSelection | undefined;
@@ -1978,10 +2570,14 @@ export const ApprovePlanRequestSchema: GenMessage<ApprovePlanRequest> = /*@__PUR
   messageDesc(file_clara_v1_conversations, 66);
 
 /**
+ * 批准计划后启动的执行信息。
+ *
  * @generated from message clara.v1.ApprovePlanResponse
  */
 export type ApprovePlanResponse = Message<"clara.v1.ApprovePlanResponse"> & {
   /**
+   * 新的执行轮次 ID。
+   *
    * @generated from field: string turn_id = 1;
    */
   turnId: string;
@@ -1995,25 +2591,35 @@ export const ApprovePlanResponseSchema: GenMessage<ApprovePlanResponse> = /*@__P
   messageDesc(file_clara_v1_conversations, 67);
 
 /**
+ * 设置或清除普通会话的消息反馈。
+ *
  * @generated from message clara.v1.SetMessageFeedbackRequest
  */
 export type SetMessageFeedbackRequest = Message<"clara.v1.SetMessageFeedbackRequest"> & {
   /**
+   * 消息所属的普通会话 ID。
+   *
    * @generated from field: string id = 1;
    */
   id: string;
 
   /**
+   * 要评价的消息 ID。
+   *
    * @generated from field: string message_id = 2;
    */
   messageId: string;
 
   /**
+   * 兼容旧客户端的负面反馈标记。仅省略 feedback 时读取。
+   *
    * @generated from field: bool disliked = 3;
    */
   disliked: boolean;
 
   /**
+   * 新评价。显式指定未评价时清除，省略时按 disliked 计算。
+   *
    * @generated from field: optional clara.v1.MessageFeedback feedback = 4;
    */
   feedback?: MessageFeedback | undefined;
@@ -2027,15 +2633,21 @@ export const SetMessageFeedbackRequestSchema: GenMessage<SetMessageFeedbackReque
   messageDesc(file_clara_v1_conversations, 68);
 
 /**
+ * 最新反馈状态及版本。
+ *
  * @generated from message clara.v1.SetMessageFeedbackResponse
  */
 export type SetMessageFeedbackResponse = Message<"clara.v1.SetMessageFeedbackResponse"> & {
   /**
+   * 当前已保存的评价。
+   *
    * @generated from field: clara.v1.MessageFeedback feedback = 1;
    */
   feedback: MessageFeedback;
 
   /**
+   * 当前反馈版本。
+   *
    * @generated from field: int64 feedback_revision = 2;
    */
   feedbackRevision: bigint;
@@ -2049,15 +2661,21 @@ export const SetMessageFeedbackResponseSchema: GenMessage<SetMessageFeedbackResp
   messageDesc(file_clara_v1_conversations, 69);
 
 /**
+ * 读取一个工具调用的详情。
+ *
  * @generated from message clara.v1.GetToolCallDetailsRequest
  */
 export type GetToolCallDetailsRequest = Message<"clara.v1.GetToolCallDetailsRequest"> & {
   /**
+   * 目标会话 ID。
+   *
    * @generated from field: string id = 1;
    */
   id: string;
 
   /**
+   * 工具调用起始事件的序号。
+   *
    * @generated from field: int64 call_sequence = 2;
    */
   callSequence: bigint;
@@ -2071,30 +2689,42 @@ export const GetToolCallDetailsRequestSchema: GenMessage<GetToolCallDetailsReque
   messageDesc(file_clara_v1_conversations, 70);
 
 /**
+ * 工具调用的输入、结果和状态。
+ *
  * @generated from message clara.v1.GetToolCallDetailsResponse
  */
 export type GetToolCallDetailsResponse = Message<"clara.v1.GetToolCallDetailsResponse"> & {
   /**
+   * 工具调用输入文本。
+   *
    * @generated from field: string input = 1;
    */
   input: string;
 
   /**
+   * 工具调用输出文本。
+   *
    * @generated from field: string output = 2;
    */
   output: string;
 
   /**
+   * 工具调用结果状态。
+   *
    * @generated from field: string status = 3;
    */
   status: string;
 
   /**
+   * 输入详情是否截断。
+   *
    * @generated from field: bool input_truncated = 4;
    */
   inputTruncated: boolean;
 
   /**
+   * 输出详情是否截断。
+   *
    * @generated from field: bool output_truncated = 5;
    */
   outputTruncated: boolean;
@@ -2108,45 +2738,63 @@ export const GetToolCallDetailsResponseSchema: GenMessage<GetToolCallDetailsResp
   messageDesc(file_clara_v1_conversations, 71);
 
 /**
+ * 普通会话的持续目标及其执行预算。
+ *
  * @generated from message clara.v1.Goal
  */
 export type Goal = Message<"clara.v1.Goal"> & {
   /**
+   * 目标 ID。
+   *
    * @generated from field: string id = 1;
    */
   id: string;
 
   /**
+   * 目标描述。
+   *
    * @generated from field: string objective = 2;
    */
   objective: string;
 
   /**
+   * 当前状态，例如 active、paused、blocked、stopped 或 budget_exhausted。
+   *
    * @generated from field: string state = 3;
    */
   state: string;
 
   /**
+   * 当前保存的目标进度摘要。
+   *
    * @generated from field: string summary = 4;
    */
   summary: string;
 
   /**
+   * 该目标可使用的轮次数上限。
+   *
    * @generated from field: int64 turn_budget = 5;
    */
   turnBudget: bigint;
 
   /**
+   * 该目标已使用的轮次数。
+   *
    * @generated from field: int64 turns_used = 6;
    */
   turnsUsed: bigint;
 
   /**
+   * 该目标可使用的模型令牌上限。为 0 时不限制令牌。
+   *
    * @generated from field: int64 token_budget = 7;
    */
   tokenBudget: bigint;
 
   /**
+   * 该目标已使用的模型令牌数。
+   *
    * @generated from field: int64 tokens_used = 8;
    */
   tokensUsed: bigint;
@@ -2160,10 +2808,14 @@ export const GoalSchema: GenMessage<Goal> = /*@__PURE__*/
   messageDesc(file_clara_v1_conversations, 72);
 
 /**
+ * 读取指定普通会话的当前目标。
+ *
  * @generated from message clara.v1.GetGoalRequest
  */
 export type GetGoalRequest = Message<"clara.v1.GetGoalRequest"> & {
   /**
+   * 普通会话 ID。
+   *
    * @generated from field: string id = 1;
    */
   id: string;
@@ -2177,10 +2829,14 @@ export const GetGoalRequestSchema: GenMessage<GetGoalRequest> = /*@__PURE__*/
   messageDesc(file_clara_v1_conversations, 73);
 
 /**
+ * 当前目标的状态和预算。
+ *
  * @generated from message clara.v1.GetGoalResponse
  */
 export type GetGoalResponse = Message<"clara.v1.GetGoalResponse"> & {
   /**
+   * 会话当前目标。没有目标时省略。
+   *
    * @generated from field: clara.v1.Goal goal = 1;
    */
   goal?: Goal | undefined;
@@ -2194,30 +2850,42 @@ export const GetGoalResponseSchema: GenMessage<GetGoalResponse> = /*@__PURE__*/
   messageDesc(file_clara_v1_conversations, 74);
 
 /**
+ * 创建、暂停、恢复或停止普通会话的持续目标。
+ *
  * @generated from message clara.v1.SetGoalRequest
  */
 export type SetGoalRequest = Message<"clara.v1.SetGoalRequest"> & {
   /**
+   * 普通会话 ID。
+   *
    * @generated from field: string id = 1;
    */
   id: string;
 
   /**
+   * 目标操作，可取 start、pause、resume 或 stop。
+   *
    * @generated from field: string action = 2;
    */
   action: string;
 
   /**
+   * start 时提供的目标文字，最多 8192 字节。
+   *
    * @generated from field: string objective = 3;
    */
   objective: string;
 
   /**
+   * start 时的轮次预算。为 0 时使用 5，最多 100。
+   *
    * @generated from field: int64 turn_budget = 4;
    */
   turnBudget: bigint;
 
   /**
+   * start 时的模型令牌预算。为 0 时不限制令牌。
+   *
    * @generated from field: int64 token_budget = 5;
    */
   tokenBudget: bigint;
@@ -2231,10 +2899,14 @@ export const SetGoalRequestSchema: GenMessage<SetGoalRequest> = /*@__PURE__*/
   messageDesc(file_clara_v1_conversations, 75);
 
 /**
+ * 目标变更后的状态及用量。
+ *
  * @generated from message clara.v1.SetGoalResponse
  */
 export type SetGoalResponse = Message<"clara.v1.SetGoalResponse"> & {
   /**
+   * 创建或更新后的目标。
+   *
    * @generated from field: clara.v1.Goal goal = 1;
    */
   goal?: Goal | undefined;
@@ -2248,15 +2920,21 @@ export const SetGoalResponseSchema: GenMessage<SetGoalResponse> = /*@__PURE__*/
   messageDesc(file_clara_v1_conversations, 76);
 
 /**
+ * 确认已核对中断轮次的不确定外部操作。
+ *
  * @generated from message clara.v1.ConfirmInterruptedTurnRequest
  */
 export type ConfirmInterruptedTurnRequest = Message<"clara.v1.ConfirmInterruptedTurnRequest"> & {
   /**
+   * 目标会话 ID。
+   *
    * @generated from field: string id = 1;
    */
   id: string;
 
   /**
+   * 要确认的中断轮次 ID。
+   *
    * @generated from field: string turn_id = 2;
    */
   turnId: string;
@@ -2270,6 +2948,8 @@ export const ConfirmInterruptedTurnRequestSchema: GenMessage<ConfirmInterruptedT
   messageDesc(file_clara_v1_conversations, 77);
 
 /**
+ * 中断轮次已确认。
+ *
  * @generated from message clara.v1.ConfirmInterruptedTurnResponse
  */
 export type ConfirmInterruptedTurnResponse = Message<"clara.v1.ConfirmInterruptedTurnResponse"> & {
@@ -2283,20 +2963,28 @@ export const ConfirmInterruptedTurnResponseSchema: GenMessage<ConfirmInterrupted
   messageDesc(file_clara_v1_conversations, 78);
 
 /**
+ * 重试指定回复的外部渠道投递。
+ *
  * @generated from message clara.v1.RetryChannelDeliveryRequest
  */
 export type RetryChannelDeliveryRequest = Message<"clara.v1.RetryChannelDeliveryRequest"> & {
   /**
+   * 回复所属的会话 ID。
+   *
    * @generated from field: string id = 1;
    */
   id: string;
 
   /**
+   * 回复所属的轮次 ID。
+   *
    * @generated from field: string turn_id = 2;
    */
   turnId: string;
 
   /**
+   * 需要重试投递的回复消息 ID。
+   *
    * @generated from field: string message_id = 3;
    */
   messageId: string;
@@ -2310,6 +2998,8 @@ export const RetryChannelDeliveryRequestSchema: GenMessage<RetryChannelDeliveryR
   messageDesc(file_clara_v1_conversations, 79);
 
 /**
+ * 渠道投递重试请求已处理。
+ *
  * @generated from message clara.v1.RetryChannelDeliveryResponse
  */
 export type RetryChannelDeliveryResponse = Message<"clara.v1.RetryChannelDeliveryResponse"> & {
@@ -2323,40 +3013,56 @@ export const RetryChannelDeliveryResponseSchema: GenMessage<RetryChannelDelivery
   messageDesc(file_clara_v1_conversations, 80);
 
 /**
+ * 更新会话的外观或模型偏好。仅修改显式提供的字段。
+ *
  * @generated from message clara.v1.SetConversationPresentationRequest
  */
 export type SetConversationPresentationRequest = Message<"clara.v1.SetConversationPresentationRequest"> & {
   /**
+   * 目标会话 ID。
+   *
    * @generated from field: string id = 1;
    */
   id: string;
 
   /**
+   * 新会话标题。省略时保留原值。
+   *
    * @generated from field: optional string title = 2;
    */
   title?: string | undefined;
 
   /**
+   * 常驻 Clara 的强调色，可取 gray、blue、yellow、pink、lime 或 purple。
+   *
    * @generated from field: optional string color = 3;
    */
   color?: string | undefined;
 
   /**
+   * 持久普通会话是否置顶。省略时保留原值。
+   *
    * @generated from field: optional bool pinned = 4;
    */
   pinned?: boolean | undefined;
 
   /**
+   * 会话默认模型别名。省略时保留原值。
+   *
    * @generated from field: optional string model_alias = 5;
    */
   modelAlias?: string | undefined;
 
   /**
+   * 会话默认推理档位。省略时保留原值。
+   *
    * @generated from field: optional string reasoning_effort = 6;
    */
   reasoningEffort?: string | undefined;
 
   /**
+   * 常驻 Clara 的头像文件路径或预设标识。空字符串清除设置。
+   *
    * @generated from field: optional string avatar_path = 7;
    */
   avatarPath?: string | undefined;
@@ -2370,10 +3076,14 @@ export const SetConversationPresentationRequestSchema: GenMessage<SetConversatio
   messageDesc(file_clara_v1_conversations, 81);
 
 /**
+ * 更新外观或模型偏好后的会话。
+ *
  * @generated from message clara.v1.SetConversationPresentationResponse
  */
 export type SetConversationPresentationResponse = Message<"clara.v1.SetConversationPresentationResponse"> & {
   /**
+   * 更新后的会话资料。
+   *
    * @generated from field: clara.v1.Conversation conversation = 1;
    */
   conversation?: Conversation | undefined;
@@ -2387,15 +3097,21 @@ export const SetConversationPresentationResponseSchema: GenMessage<SetConversati
   messageDesc(file_clara_v1_conversations, 82);
 
 /**
+ * 暂停、恢复或重置常驻 Clara。
+ *
  * @generated from message clara.v1.ControlClaraRequest
  */
 export type ControlClaraRequest = Message<"clara.v1.ControlClaraRequest"> & {
   /**
+   * 常驻 Clara 会话 ID。
+   *
    * @generated from field: string id = 1;
    */
   id: string;
 
   /**
+   * 要执行的控制操作。
+   *
    * @generated from field: clara.v1.ClaraAction action = 2;
    */
   action: ClaraAction;
@@ -2409,10 +3125,14 @@ export const ControlClaraRequestSchema: GenMessage<ControlClaraRequest> = /*@__P
   messageDesc(file_clara_v1_conversations, 83);
 
 /**
+ * 控制操作执行后的会话。
+ *
  * @generated from message clara.v1.ControlClaraResponse
  */
 export type ControlClaraResponse = Message<"clara.v1.ControlClaraResponse"> & {
   /**
+   * 更新后的常驻 Clara 会话资料。
+   *
    * @generated from field: clara.v1.Conversation conversation = 1;
    */
   conversation?: Conversation | undefined;
@@ -2426,25 +3146,35 @@ export const ControlClaraResponseSchema: GenMessage<ControlClaraResponse> = /*@_
   messageDesc(file_clara_v1_conversations, 84);
 
 /**
+ * 检查会话工作上下文，或读取同一版本的较早消息。
+ *
  * @generated from message clara.v1.GetConversationContextRequest
  */
 export type GetConversationContextRequest = Message<"clara.v1.GetConversationContextRequest"> & {
   /**
+   * 目标会话 ID。
+   *
    * @generated from field: string id = 1;
    */
   id: string;
 
   /**
+   * 首次查询空闲会话时用于估算的模型和推理设置。省略时使用当前配置。
+   *
    * @generated from field: clara.v1.ModelSelection model_selection = 2;
    */
   modelSelection?: ModelSelection | undefined;
 
   /**
+   * 消息索引的排除上界。读取旧页时使用 next_before，并同时传入 version。
+   *
    * @generated from field: optional int64 before = 3;
    */
   before?: bigint | undefined;
 
   /**
+   * 首次查询返回的上下文版本。读取旧页时与 before 成对提供。
+   *
    * @generated from field: optional int64 version = 4;
    */
   version?: bigint | undefined;
@@ -2458,60 +3188,84 @@ export const GetConversationContextRequestSchema: GenMessage<GetConversationCont
   messageDesc(file_clara_v1_conversations, 85);
 
 /**
+ * 当前工作上下文快照或同一快照的一页较早消息。
+ *
  * @generated from message clara.v1.GetConversationContextResponse
  */
 export type GetConversationContextResponse = Message<"clara.v1.GetConversationContextResponse"> & {
   /**
+   * 快照采集时间，Unix 毫秒。翻页时不返回。
+   *
    * @generated from field: int64 captured_at = 1;
    */
   capturedAt: bigint;
 
   /**
+   * 工作上下文版本，翻页时需传回。
+   *
    * @generated from field: int64 version = 2;
    */
   version: bigint;
 
   /**
+   * 工作上下文中的消息总数。
+   *
    * @generated from field: int64 message_count = 3;
    */
   messageCount: bigint;
 
   /**
+   * 较早消息页的游标。没有更早消息时省略。
+   *
    * @generated from field: optional int64 next_before = 4;
    */
   nextBefore?: bigint | undefined;
 
   /**
+   * 首次查询返回的当前模型和容量估算。
+   *
    * @generated from field: clara.v1.ConversationContextRuntime runtime = 5;
    */
   runtime?: ConversationContextRuntime | undefined;
 
   /**
+   * 最近一次有用量记录的轮次统计。
+   *
    * @generated from field: clara.v1.ConversationContextUsage recent_usage = 6;
    */
   recentUsage?: ConversationContextUsage | undefined;
 
   /**
+   * 首次查询返回的提示词分段。
+   *
    * @generated from field: repeated clara.v1.ConversationContextPrompt prompts = 7;
    */
   prompts: ConversationContextPrompt[];
 
   /**
+   * 当前页工作上下文消息。
+   *
    * @generated from field: repeated clara.v1.ConversationContextMessage messages = 8;
    */
   messages: ConversationContextMessage[];
 
   /**
+   * 首次查询返回的工具定义预览。
+   *
    * @generated from field: repeated clara.v1.ConversationContextTool tools = 9;
    */
   tools: ConversationContextTool[];
 
   /**
+   * 当前读取范围内是否包含上下文交接记录。
+   *
    * @generated from field: bool has_handoff = 10;
    */
   hasHandoff: boolean;
 
   /**
+   * 响应中的预览内容是否因显示上限截断。
+   *
    * @generated from field: bool truncated = 11;
    */
   truncated: boolean;
@@ -2525,70 +3279,98 @@ export const GetConversationContextResponseSchema: GenMessage<GetConversationCon
   messageDesc(file_clara_v1_conversations, 86);
 
 /**
+ * 当前模型、上下文容量及预计输入令牌。
+ *
  * @generated from message clara.v1.ConversationContextRuntime
  */
 export type ConversationContextRuntime = Message<"clara.v1.ConversationContextRuntime"> & {
   /**
+   * 模型别名。
+   *
    * @generated from field: string model = 1;
    */
   model: string;
 
   /**
+   * 当前推理档位。
+   *
    * @generated from field: string reasoning_effort = 2;
    */
   reasoningEffort: string;
 
   /**
+   * 当前工作模式。
+   *
    * @generated from field: string mode = 3;
    */
   mode: string;
 
   /**
+   * 模型上下文窗口上限，单位为令牌。未知时省略。
+   *
    * @generated from field: optional int64 context_limit = 4;
    */
   contextLimit?: bigint | undefined;
 
   /**
+   * 模型输出上限，单位为令牌。未知时省略。
+   *
    * @generated from field: optional int64 output_limit = 5;
    */
   outputLimit?: bigint | undefined;
 
   /**
+   * 触发上下文压缩的令牌阈值。未提供时省略。
+   *
    * @generated from field: optional int64 compaction_threshold_tokens = 6;
    */
   compactionThresholdTokens?: bigint | undefined;
 
   /**
+   * 触发上下文压缩的字节阈值。未提供时省略。
+   *
    * @generated from field: optional int64 compaction_threshold_bytes = 7;
    */
   compactionThresholdBytes?: bigint | undefined;
 
   /**
+   * 下次模型请求的预计输入令牌总数。
+   *
    * @generated from field: optional int64 estimated_input_tokens = 8;
    */
   estimatedInputTokens?: bigint | undefined;
 
   /**
+   * 提示词预计占用的令牌数。
+   *
    * @generated from field: optional int64 estimated_prompt_tokens = 9;
    */
   estimatedPromptTokens?: bigint | undefined;
 
   /**
+   * 工具定义预计占用的令牌数。
+   *
    * @generated from field: optional int64 estimated_tool_tokens = 10;
    */
   estimatedToolTokens?: bigint | undefined;
 
   /**
+   * 工作上下文消息预计占用的令牌数。
+   *
    * @generated from field: optional int64 estimated_message_tokens = 11;
    */
   estimatedMessageTokens?: bigint | undefined;
 
   /**
+   * 当前是否存在活动轮次。
+   *
    * @generated from field: bool running = 12;
    */
   running: boolean;
 
   /**
+   * 预计请求是否已超过压缩阈值。
+   *
    * @generated from field: bool over_compaction_threshold = 13;
    */
   overCompactionThreshold: boolean;
@@ -2602,55 +3384,77 @@ export const ConversationContextRuntimeSchema: GenMessage<ConversationContextRun
   messageDesc(file_clara_v1_conversations, 87);
 
 /**
+ * 最近一次记录的轮次模型用量。
+ *
  * @generated from message clara.v1.ConversationContextUsage
  */
 export type ConversationContextUsage = Message<"clara.v1.ConversationContextUsage"> & {
   /**
+   * 对应用量的轮次 ID。
+   *
    * @generated from field: string run_id = 1;
    */
   runId: string;
 
   /**
+   * 轮次结束状态。
+   *
    * @generated from field: string state = 2;
    */
   state: string;
 
   /**
+   * 轮次结束时间，Unix 毫秒。
+   *
    * @generated from field: int64 finished_at = 3;
    */
   finishedAt: bigint;
 
   /**
+   * 此轮次的模型调用数。
+   *
    * @generated from field: int64 calls = 4;
    */
   calls: bigint;
 
   /**
+   * 此轮次中报告了用量的模型调用数。
+   *
    * @generated from field: int64 reported_calls = 5;
    */
   reportedCalls: bigint;
 
   /**
+   * 已报告的输入令牌数。
+   *
    * @generated from field: int64 input_tokens = 6;
    */
   inputTokens: bigint;
 
   /**
+   * 已报告的输出令牌数。
+   *
    * @generated from field: int64 output_tokens = 7;
    */
   outputTokens: bigint;
 
   /**
+   * 已报告的令牌总数。
+   *
    * @generated from field: int64 total_tokens = 8;
    */
   totalTokens: bigint;
 
   /**
+   * 从缓存读取的已报告令牌数。
+   *
    * @generated from field: int64 cache_read_tokens = 9;
    */
   cacheReadTokens: bigint;
 
   /**
+   * 报告了缓存用量的模型调用数。
+   *
    * @generated from field: int64 cache_reported_calls = 10;
    */
   cacheReportedCalls: bigint;
@@ -2664,40 +3468,56 @@ export const ConversationContextUsageSchema: GenMessage<ConversationContextUsage
   messageDesc(file_clara_v1_conversations, 88);
 
 /**
+ * 模型提示词的一段预览。
+ *
  * @generated from message clara.v1.ConversationContextPrompt
  */
 export type ConversationContextPrompt = Message<"clara.v1.ConversationContextPrompt"> & {
   /**
+   * 提示词片段的类型。
+   *
    * @generated from field: string kind = 1;
    */
   kind: string;
 
   /**
+   * 片段来源。
+   *
    * @generated from field: string source = 2;
    */
   source: string;
 
   /**
+   * 片段的适用范围。
+   *
    * @generated from field: string scope = 3;
    */
   scope: string;
 
   /**
+   * 片段对应的模型消息角色。
+   *
    * @generated from field: string role = 4;
    */
   role: string;
 
   /**
+   * 提示词内容预览。
+   *
    * @generated from field: string text = 5;
    */
   text: string;
 
   /**
+   * 截断前的字符数量。
+   *
    * @generated from field: int64 characters = 6;
    */
   characters: bigint;
 
   /**
+   * 预览文本是否截断。
+   *
    * @generated from field: bool truncated = 7;
    */
   truncated: boolean;
@@ -2711,30 +3531,42 @@ export const ConversationContextPromptSchema: GenMessage<ConversationContextProm
   messageDesc(file_clara_v1_conversations, 89);
 
 /**
+ * 模型工作上下文中的一条消息预览。
+ *
  * @generated from message clara.v1.ConversationContextMessage
  */
 export type ConversationContextMessage = Message<"clara.v1.ConversationContextMessage"> & {
   /**
+   * 此消息在工作上下文中从 1 开始的索引。
+   *
    * @generated from field: int64 index = 1;
    */
   index: bigint;
 
   /**
+   * 模型消息的角色。
+   *
    * @generated from field: string role = 2;
    */
   role: string;
 
   /**
+   * 消息的用途标识，例如 handoff。
+   *
    * @generated from field: string kind = 3;
    */
   kind: string;
 
   /**
+   * 消息中可用于检查的内容片段。
+   *
    * @generated from field: repeated clara.v1.ConversationContextPart parts = 4;
    */
   parts: ConversationContextPart[];
 
   /**
+   * 消息内容是否截断。
+   *
    * @generated from field: bool truncated = 5;
    */
   truncated: boolean;
@@ -2748,45 +3580,63 @@ export const ConversationContextMessageSchema: GenMessage<ConversationContextMes
   messageDesc(file_clara_v1_conversations, 90);
 
 /**
+ * 工作上下文消息的一项文本、工具调用或附件预览。
+ *
  * @generated from message clara.v1.ConversationContextPart
  */
 export type ConversationContextPart = Message<"clara.v1.ConversationContextPart"> & {
   /**
+   * 内容片段类型。
+   *
    * @generated from field: string kind = 1;
    */
   kind: string;
 
   /**
+   * 片段的文字预览。
+   *
    * @generated from field: string text = 2;
    */
   text: string;
 
   /**
+   * 片段关联的工具名称。
+   *
    * @generated from field: string tool_name = 3;
    */
   toolName: string;
 
   /**
+   * 片段关联的工具调用 ID。
+   *
    * @generated from field: string call_id = 4;
    */
   callId: string;
 
   /**
+   * 工具结果状态。
+   *
    * @generated from field: string status = 5;
    */
   status: string;
 
   /**
+   * 附件文件的媒体类型。
+   *
    * @generated from field: string media_type = 6;
    */
   mediaType: string;
 
   /**
+   * 附件文件名。
+   *
    * @generated from field: string filename = 7;
    */
   filename: string;
 
   /**
+   * 此内容片段是否截断。
+   *
    * @generated from field: bool truncated = 8;
    */
   truncated: boolean;
@@ -2800,25 +3650,35 @@ export const ConversationContextPartSchema: GenMessage<ConversationContextPart> 
   messageDesc(file_clara_v1_conversations, 91);
 
 /**
+ * 可用于当前会话的模型工具定义预览。
+ *
  * @generated from message clara.v1.ConversationContextTool
  */
 export type ConversationContextTool = Message<"clara.v1.ConversationContextTool"> & {
   /**
+   * 工具名。
+   *
    * @generated from field: string name = 1;
    */
   name: string;
 
   /**
+   * 工具用途说明。
+   *
    * @generated from field: string description = 2;
    */
   description: string;
 
   /**
+   * 工具输入的 JSON Schema 文本预览。
+   *
    * @generated from field: string input_schema = 3;
    */
   inputSchema: string;
 
   /**
+   * 工具定义预览是否截断。
+   *
    * @generated from field: bool truncated = 4;
    */
   truncated: boolean;
@@ -2832,20 +3692,28 @@ export const ConversationContextToolSchema: GenMessage<ConversationContextTool> 
   messageDesc(file_clara_v1_conversations, 92);
 
 /**
+ * 当前账号对一条普通会话消息的评价。
+ *
  * @generated from enum clara.v1.MessageFeedback
  */
 export enum MessageFeedback {
   /**
+   * 未评价。更新时使用此值可清除评价。
+   *
    * @generated from enum value: MESSAGE_FEEDBACK_UNSPECIFIED = 0;
    */
   UNSPECIFIED = 0,
 
   /**
+   * 正面评价。
+   *
    * @generated from enum value: MESSAGE_FEEDBACK_POSITIVE = 1;
    */
   POSITIVE = 1,
 
   /**
+   * 负面评价。
+   *
    * @generated from enum value: MESSAGE_FEEDBACK_NEGATIVE = 2;
    */
   NEGATIVE = 2,
@@ -2858,20 +3726,28 @@ export const MessageFeedbackSchema: GenEnum<MessageFeedback> = /*@__PURE__*/
   enumDesc(file_clara_v1_conversations, 0);
 
 /**
+ * 创建轮次时采用的工作模式。
+ *
  * @generated from enum clara.v1.TurnMode
  */
 export enum TurnMode {
   /**
+   * 未记录轮次模式。
+   *
    * @generated from enum value: TURN_MODE_UNSPECIFIED = 0;
    */
   UNSPECIFIED = 0,
 
   /**
+   * 执行模式。
+   *
    * @generated from enum value: TURN_MODE_EXECUTION = 1;
    */
   EXECUTION = 1,
 
   /**
+   * 计划模式。
+   *
    * @generated from enum value: TURN_MODE_PLAN = 2;
    */
   PLAN = 2,
@@ -2884,20 +3760,28 @@ export const TurnModeSchema: GenEnum<TurnMode> = /*@__PURE__*/
   enumDesc(file_clara_v1_conversations, 1);
 
 /**
+ * 工作区流内的时间线订阅错误类型。
+ *
  * @generated from enum clara.v1.TimelineSubscriptionCode
  */
 export enum TimelineSubscriptionCode {
   /**
+   * 未指定错误类型。
+   *
    * @generated from enum value: TIMELINE_SUBSCRIPTION_CODE_UNSPECIFIED = 0;
    */
   UNSPECIFIED = 0,
 
   /**
+   * 事件游标过期，需要重新读取时间线。
+   *
    * @generated from enum value: TIMELINE_SUBSCRIPTION_CODE_CURSOR_EXPIRED = 1;
    */
   CURSOR_EXPIRED = 1,
 
   /**
+   * 会话不存在或当前账号无权访问。
+   *
    * @generated from enum value: TIMELINE_SUBSCRIPTION_CODE_NOT_FOUND = 2;
    */
   NOT_FOUND = 2,
@@ -2910,25 +3794,35 @@ export const TimelineSubscriptionCodeSchema: GenEnum<TimelineSubscriptionCode> =
   enumDesc(file_clara_v1_conversations, 2);
 
 /**
+ * 可对常驻 Clara 执行的控制操作。
+ *
  * @generated from enum clara.v1.ClaraAction
  */
 export enum ClaraAction {
   /**
+   * 未指定操作，无效。
+   *
    * @generated from enum value: CLARA_ACTION_UNSPECIFIED = 0;
    */
   UNSPECIFIED = 0,
 
   /**
+   * 暂停 Clara 并停止正在运行的轮次。
+   *
    * @generated from enum value: CLARA_ACTION_PAUSE = 1;
    */
   PAUSE = 1,
 
   /**
+   * 恢复 Clara 及其队列推进。
+   *
    * @generated from enum value: CLARA_ACTION_RESTART = 2;
    */
   RESTART = 2,
 
   /**
+   * 在工作已处理完毕后清空工作上下文，保留可见消息。
+   *
    * @generated from enum value: CLARA_ACTION_RESET = 3;
    */
   RESET = 3,

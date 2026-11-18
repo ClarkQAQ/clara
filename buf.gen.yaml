@@ -9,3 +9,7 @@ plugins:
   - local: ./web/node_modules/.bin/protoc-gen-es
     out: web/src/rpc
     opt: target=ts
+  - local: [go, tool, protoc-gen-doc]
+    out: docs
+    strategy: all
+    opt: docs/connectrpc.http.tmpl,api.http

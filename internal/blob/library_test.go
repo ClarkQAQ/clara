@@ -2,26 +2,43 @@ package blob
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"io/fs"
+	"os"
 	"testing"
 	"time"
 
+	"clara-cloud/ent"
+	"clara-cloud/ent/trashfile"
+	"clara-cloud/ent/trashitem"
 	"clara-cloud/internal/config"
-	"clara-cloud/internal/db"
+	"clara-cloud/internal/db/entstore"
 	"clara-cloud/internal/testutil"
+	"clara-cloud/internal/testutil/postgresfixture"
 )
 
-func testLibrary(t *testing.T, quota int64) (*Store, *db.Store) {
+func openBlobTestDB(t *testing.T, root string) *entstore.Store {
 	t.Helper()
 	ctx := t.Context()
-	cfg := config.Env{DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20, QuotaStorageBytes: quota, TrashRetention: 2 * time.Hour}
-	database, err := db.Open(ctx, cfg.DataRoot)
+	var database *entstore.Store
+	var err error
+	if os.Getenv("TEST_POSTGRES_DSN") != "" {
+		database, err = entstore.Initialize(ctx, entstore.Config{DataRoot: root, DatabaseURL: postgresfixture.DSN(t)})
+	} else {
+		database, err = testutil.Open(ctx, root)
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = database.Close() })
+	return database
+}
+
+func testLibrary(t *testing.T, quota int64) (*Store, *entstore.Store) {
+	t.Helper()
+	ctx := t.Context()
+	cfg := config.Env{DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20, QuotaStorageBytes: quota, TrashRetention: 2 * time.Hour}
+	database := openBlobTestDB(t, cfg.DataRoot)
 	for _, account := range []string{"one", "two"} {
 		if err := testutil.Account(ctx, database, account, account+"@example.test"); err != nil {
 			t.Fatal(err)
@@ -102,8 +119,8 @@ func TestTrashKeepsQuotaUntilExpiryAndRestoresWholeTree(t *testing.T) {
 	if err := store.Remove(ctx, "one", "/parent", true); err != nil {
 		t.Fatal(err)
 	}
-	files := database.For(db.Files)
-	if _, err := files.ExecContext(ctx, "UPDATE trash_items SET expires_at=? WHERE account_id='one'", time.Now().Add(-time.Minute).UnixMilli()); err != nil {
+	if _, err := database.TrashItem.Update().Where(trashitem.AccountIDEQ("one")).
+		SetExpiresAt(time.Now().Add(-time.Minute).UnixMilli()).Save(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if used, err := store.Usage(ctx, "one"); err != nil || used != 4 {
@@ -116,8 +133,7 @@ func TestTrashKeepsQuotaUntilExpiryAndRestoresWholeTree(t *testing.T) {
 	if err := store.CleanUnreferenced(ctx, time.Now().Add(time.Second)); err != nil {
 		t.Fatal(err)
 	}
-	var count int
-	if err := files.QueryRowContext(ctx, "SELECT count(*) FROM trash_files WHERE digest IS NOT NULL").Scan(&count); err != nil || count != 2 {
+	if count, err := database.TrashFile.Query().Where(trashfile.DigestNotNil()).Count(ctx); err != nil || count != 2 {
 		t.Fatalf("GC discarded a still-referenced blob: %d %v", count, err)
 	}
 	if err := store.PurgeExpiredTrash(ctx, time.Now()); err != nil {
@@ -126,7 +142,7 @@ func TestTrashKeepsQuotaUntilExpiryAndRestoresWholeTree(t *testing.T) {
 	if err := store.CleanUnreferenced(ctx, time.Now().Add(time.Second)); err != nil {
 		t.Fatal(err)
 	}
-	if err := files.QueryRowContext(ctx, "SELECT count(*) FROM blobs").Scan(&count); err != nil || count != 1 {
+	if count, err := database.Blob.Query().Count(ctx); err != nil || count != 1 {
 		t.Fatalf("purge did not release expired contents or removed a special file: %d %v", count, err)
 	}
 }
@@ -214,12 +230,11 @@ func TestSnapshotSpecialHonorsTheOuterTransactionAndQuota(t *testing.T) {
 		t.Fatal(err)
 	}
 	destination := "/.agents/outputs/example/cat.png"
-	snapshot := func(ctx context.Context, tx *sql.Tx, account, to string) error {
+	snapshot := func(ctx context.Context, tx *ent.Tx, account, to string) error {
 		return store.SnapshotSpecial(ctx, tx, account, Stickers, "/cat.png", to)
 	}
 	aborted := errors.New("abort")
-	conversations := database.For(db.Conversations)
-	if err := conversations.Atomic(ctx, []db.Module{db.Files}, func(tx *sql.Tx) error {
+	if err := database.Write(ctx, func(tx *ent.Tx) error {
 		if err := snapshot(ctx, tx, "one", destination); err != nil {
 			return err
 		}
@@ -230,12 +245,12 @@ func TestSnapshotSpecialHonorsTheOuterTransactionAndQuota(t *testing.T) {
 	if _, err := store.Stat(ctx, "one", "/.agents"); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("outer rollback left a partial snapshot: %v", err)
 	}
-	if err := conversations.Atomic(ctx, []db.Module{db.Files}, func(tx *sql.Tx) error {
+	if err := database.Write(ctx, func(tx *ent.Tx) error {
 		return snapshot(ctx, tx, "one", destination)
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := conversations.Atomic(ctx, []db.Module{db.Files}, func(tx *sql.Tx) error {
+	if err := database.Write(ctx, func(tx *ent.Tx) error {
 		return snapshot(ctx, tx, "one", "/another.png")
 	}); !errors.Is(err, ErrQuota) {
 		t.Fatalf("snapshot not included in quota: %v", err)
@@ -277,13 +292,18 @@ func TestRenameReplacingKeepsOriginalsOnFailureAndTrashesTarget(t *testing.T) {
 	if err := space.RenameReplacing(ctx, "one", "/target/old", "/target"); !errors.Is(err, fs.ErrInvalid) {
 		t.Fatalf("target is ancestor of source: %v", err)
 	}
-	files := database.For(db.Files)
-	if _, err := files.ExecContext(ctx, `CREATE TRIGGER block_rename BEFORE UPDATE OF path ON files
-	WHEN old.path='/source' BEGIN SELECT RAISE(ABORT,'rename blocked'); END`); err != nil {
-		t.Fatal(err)
-	}
-	if err := space.RenameReplacing(ctx, "one", "/source", "/target"); err == nil {
-		t.Fatal("injected rename failure was ignored")
+	blocked := errors.New("rename blocked")
+	blockRename := true
+	database.File.Use(func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, mutation ent.Mutation) (ent.Value, error) {
+			if name, changed := mutation.Field("path"); blockRename && changed && mutation.Op() == ent.OpUpdateOne && string(name.([]byte)) == "/target" {
+				return nil, blocked
+			}
+			return next.Mutate(ctx, mutation)
+		})
+	})
+	if err := space.RenameReplacing(ctx, "one", "/source", "/target"); !errors.Is(err, blocked) {
+		t.Fatalf("injected rename failure was ignored: %v", err)
 	}
 	read(space, "/source/new", "new")
 	read(space, "/target/old", "old")
@@ -291,9 +311,7 @@ func TestRenameReplacingKeepsOriginalsOnFailureAndTrashesTarget(t *testing.T) {
 	if err != nil || len(items) != 0 {
 		t.Fatalf("failed replacement wrote to trash: %+v %v", items, err)
 	}
-	if _, err := files.ExecContext(ctx, "DROP TRIGGER block_rename"); err != nil {
-		t.Fatal(err)
-	}
+	blockRename = false
 	if err := space.RenameReplacing(ctx, "one", "/source", "/target"); err != nil {
 		t.Fatal(err)
 	}

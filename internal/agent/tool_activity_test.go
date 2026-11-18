@@ -5,6 +5,8 @@ import (
 	"errors"
 	"testing"
 
+	"clara-cloud/ent"
+	"clara-cloud/ent/event"
 	"clara-code/pkg/model"
 )
 
@@ -31,8 +33,10 @@ func TestStoppedAndFailedTurnsKeepToolDetails(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := recordToolResult(ctx, s.DB, j, call, model.ToolResultContent{
-				Result: model.ToolResultOutputContentError{Error: errors.New("命令出错")},
+			if err := s.DB.Write(ctx, func(tx *ent.Tx) error {
+				return recordToolResult(ctx, s.DB, tx, j, call, model.ToolResultContent{
+					Result: model.ToolResultOutputContentError{Error: errors.New("命令出错")},
+				})
 			}); err != nil {
 				t.Fatal(err)
 			}
@@ -44,12 +48,17 @@ func TestStoppedAndFailedTurnsKeepToolDetails(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			var status string
-			var started, finished int64
-			if err := s.DB.QueryRowContext(ctx, `SELECT t.state,t.finished_at,
-		(SELECT created_at FROM events WHERE turn_id=t.id AND kind='state' AND body='running') FROM runs t WHERE id=?`,
-				turn).Scan(&status, &finished, &started); err != nil || status != terminal || started <= 0 || finished < started {
-				t.Fatalf("unexpected terminal time: %q [%d, %d] %v", status, started, finished, err)
+			current, err := s.DB.Run.Get(ctx, turn)
+			if err != nil {
+				t.Fatal(err)
+			}
+			started, err := s.DB.Event.Query().Where(event.TurnIDEQ(turn), event.KindEQ("state"),
+				event.BodyEQ("running")).Only(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(current.State) != terminal || started.CreatedAt <= 0 || current.FinishedAt < started.CreatedAt {
+				t.Fatalf("unexpected terminal time: %q [%d, %d]", current.State, started.CreatedAt, current.FinishedAt)
 			}
 			args, result, err := s.ToolCallDetails(ctx, "one", chat.ID, call)
 			if err != nil || args.Detail != input || result.Status != "failed" || result.Detail != "命令出错" {

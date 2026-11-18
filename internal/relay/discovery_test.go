@@ -15,13 +15,13 @@ import (
 	"clara-cloud/internal/audit"
 	"clara-cloud/internal/auth"
 	"clara-cloud/internal/config"
-	"clara-cloud/internal/db"
+	"clara-cloud/internal/testutil"
 )
 
 func TestModelDiscoveryUsesDraftAndSavedCredentials(t *testing.T) {
 	ctx := context.Background()
 	cfg := config.Env{DataRoot: t.TempDir(), SecretsConfigKey: base64.StdEncoding.EncodeToString(make([]byte, 32))}
-	root, err := db.Open(ctx, cfg.DataRoot)
+	root, err := testutil.Open(ctx, cfg.DataRoot)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -3,13 +3,18 @@ package agent
 import (
 	"context"
 	"crypto/sha256"
-	"database/sql"
 	"encoding/json"
-	"errors"
 	"fmt"
 
+	"clara-cloud/ent"
+	"clara-cloud/ent/delegation"
+	"clara-cloud/ent/message"
+	"clara-cloud/ent/residentagent"
+	"clara-cloud/ent/residentevent"
+	"clara-cloud/ent/submission"
+	"clara-cloud/ent/turninput"
 	"clara-cloud/internal/agentfs"
-	"clara-cloud/internal/db/query"
+	"clara-cloud/internal/db/entstore"
 	"clara-code/pkg/model"
 )
 
@@ -82,65 +87,90 @@ func dispatchHash(conversation string, raw []byte, approve bool) string {
 	return fmt.Sprintf("%x", sha256.Sum256([]byte(fmt.Sprintf("%s\x00%t\x00%s", conversation, approve, raw))))
 }
 
-func delegationEvent(ctx context.Context, tx *sql.Tx, eventID, owner string, event DelegationEvent) error {
+func delegationEvent(ctx context.Context, store *entstore.Store, tx *ent.Tx, eventID, owner string, event DelegationEvent) error {
 	raw, err := json.Marshal(event)
 	if err != nil {
 		return err
 	}
-	if err := query.New(tx).InsertAgentDelegationEvent(ctx, query.InsertAgentDelegationEventParams{ID: eventID, AgentID: owner, Body: string(raw), CreatedAt: now()}); err != nil {
-		return err
-	}
-	if err := query.New(tx).InsertAgentDelegationCallback(ctx, query.InsertAgentDelegationCallbackParams{ID: eventID, ConversationID: owner, Body: event.Title + " · " + event.Status, Callback: string(raw), CreatedAt: now()}); err != nil {
-		return err
-	}
-	if err := query.New(tx).TouchAgentConversation(ctx, query.TouchAgentConversationParams{UpdatedAt: now(), ID: owner}); err != nil {
-		return err
-	}
-	return insertEvent(ctx, tx, owner, "", "message", eventID)
-}
-
-func finishDelegations(ctx context.Context, tx *sql.Tx, turn, status, answer, detail string) error {
-	rows, err := query.New(tx).AgentRunDelegations(ctx, turn)
+	chat, err := store.LockConversation(ctx, tx, owner)
 	if err != nil {
 		return err
 	}
-	type pending struct {
-		owner string
-		event DelegationEvent
+	residentID, err := tx.ResidentAgent.Query().Where(residentagent.ConversationIDEQ(owner)).OnlyID(ctx)
+	if err != nil {
+		return err
 	}
-	var items []pending
-	for _, row := range rows {
-		item := pending{event: DelegationEvent{TurnID: turn, Status: status, Answer: answer, Error: detail}}
-		item.event.DispatchID, item.owner, item.event.ConversationID, item.event.Title, item.event.MessageID, item.event.Read = row.ID, row.SourceAgentID, row.TargetID, row.TargetTitle, row.MessageID, row.Delivered != 0
-		items = append(items, item)
+	at := now()
+	if err := tx.ResidentEvent.Create().SetKey(eventID).SetAgentID(residentID).SetRunID("").
+		SetKind("delegation").SetBody(string(raw)).SetCreatedAt(at).
+		OnConflictColumns(residentevent.FieldKey).Ignore().Exec(ctx); err != nil {
+		return err
 	}
-	if len(items) == 0 {
-		return nil
+	if err := tx.Message.Create().SetKey(eventID).SetConversationID(owner).SetTurnID("").
+		SetRole("callback").SetBody(event.Title + " · " + event.Status).SetCallback(string(raw)).SetCreatedAt(at).
+		OnConflictColumns(message.FieldKey).Ignore().Exec(ctx); err != nil {
+		return err
+	}
+	if err := tx.Conversation.UpdateOneID(owner).SetUpdatedAt(at).Exec(ctx); err != nil {
+		return err
+	}
+	_, err = store.AppendTimeline(ctx, tx, entstore.TimelineEvent{
+		ConversationID: owner, Kind: "message", Body: eventID, CreatedAt: at,
+	})
+	if err == nil {
+		store.NotifyAccountActivityAfterCommit(tx, chat.AccountID)
+	}
+	return err
+}
+
+func finishDelegations(ctx context.Context, store *entstore.Store, tx *ent.Tx, turn, status, answer, detail string) error {
+	rows, err := tx.Delegation.Query().Where(delegation.TurnIDEQ(turn), delegation.StatusEQ("pending")).
+		Order(delegation.ByID()).All(ctx)
+	if err != nil || len(rows) == 0 {
+		return err
 	}
 	files, err := turnAttachments(ctx, tx, turn)
 	if err != nil {
 		return err
 	}
-	for _, item := range items {
-		if !item.event.Read && status == "completed" {
-			if err := query.New(tx).UnlinkAgentDelegationRun(ctx, item.event.DispatchID); err != nil {
+	for _, row := range rows {
+		read, err := tx.TurnInput.Query().Where(turninput.TurnIDEQ(turn), turninput.DeliveredEQ(true),
+			turninput.HasMessageWith(message.KeyEQ(row.MessageID))).Exist(ctx)
+		if err != nil {
+			return err
+		}
+		if !read && status == "completed" {
+			if err := tx.Delegation.UpdateOneID(row.ID).SetTurnID("").Exec(ctx); err != nil {
 				return err
 			}
 			continue
 		}
-		if !item.event.Read {
-			item.event.Status, item.event.Answer, item.event.Error = "canceled", "", "执行已结束，委派指令尚未读取"
-		} else {
-			item.event.Attachments = files
-		}
-		if err := finishDelegation(ctx, tx, item.owner, item.event); err != nil {
+		title := row.TargetTitle
+		target, err := tx.Conversation.Get(ctx, row.TargetID)
+		if err != nil && !ent.IsNotFound(err) {
 			return err
 		}
-		if !item.event.Read {
-			if err := query.New(tx).DeleteAgentRunInput(ctx, query.DeleteAgentRunInputParams{TurnID: turn, MessageID: item.event.MessageID}); err != nil {
+		if target != nil {
+			title = target.Title
+		}
+		event := DelegationEvent{
+			DispatchID: row.ID, ConversationID: row.TargetID, MessageID: row.MessageID,
+			Title: title, TurnID: turn, Status: status, Answer: answer, Error: detail, Read: read,
+		}
+		if read {
+			event.Attachments = files
+		} else {
+			event.Status, event.Answer, event.Error = "canceled", "", "执行已结束，委派指令尚未读取"
+		}
+		if err := finishDelegation(ctx, store, tx, row.SourceAgentID, event); err != nil {
+			return err
+		}
+		if !read {
+			if _, err := tx.TurnInput.Delete().Where(turninput.TurnIDEQ(turn),
+				turninput.HasMessageWith(message.KeyEQ(row.MessageID))).Exec(ctx); err != nil {
 				return err
 			}
-			if err := query.New(tx).RemoveAgentSubmission(ctx, item.event.MessageID); err != nil {
+			if err := tx.Submission.Update().Where(submission.KeyEQ(row.MessageID)).SetStatus(submission.StatusRemoved).Exec(ctx); err != nil {
 				return err
 			}
 		}
@@ -148,62 +178,65 @@ func finishDelegations(ctx context.Context, tx *sql.Tx, turn, status, answer, de
 	return nil
 }
 
-func finishDelegation(ctx context.Context, tx *sql.Tx, owner string, event DelegationEvent) error {
+func finishDelegation(ctx context.Context, store *entstore.Store, tx *ent.Tx, owner string, event DelegationEvent) error {
 	raw, err := json.Marshal(event)
 	if err != nil {
 		return err
 	}
-	n, err := query.New(tx).FinishAgentDelegation(ctx, query.FinishAgentDelegationParams{Status: event.Status, Result: string(raw), FinishedAt: now(), ID: event.DispatchID})
+	n, err := tx.Delegation.Update().Where(delegation.IDEQ(event.DispatchID), delegation.StatusEQ("pending")).
+		SetStatus(event.Status).SetResult(string(raw)).SetFinishedAt(now()).Save(ctx)
 	if err != nil || n == 0 {
 		return err
 	}
-	return delegationEvent(ctx, tx, event.DispatchID+":terminal", owner, event)
+	return delegationEvent(ctx, store, tx, event.DispatchID+":terminal", owner, event)
 }
 
-func cancelDelegations(ctx context.Context, tx *sql.Tx, conversation, message, detail string) error {
-	rows, err := query.New(tx).AgentCancelableDelegations(ctx, query.AgentCancelableDelegationsParams{ConversationID: conversation, MessageID: message})
+func cancelDelegations(ctx context.Context, store *entstore.Store, tx *ent.Tx, conversation, messageID, detail string) error {
+	pending := tx.Submission.Query().Where(submission.ConversationIDEQ(conversation), submission.StatusEQ(submission.StatusQueued))
+	if messageID != "" {
+		pending.Where(submission.KeyEQ(messageID))
+	}
+	keys, err := pending.Select(submission.FieldKey).Strings(ctx)
+	if err != nil || len(keys) == 0 {
+		return err
+	}
+	rows, err := tx.Delegation.Query().Where(delegation.TargetIDEQ(conversation), delegation.StatusEQ("pending"),
+		delegation.MessageIDIn(keys...)).Order(delegation.ByID()).All(ctx)
 	if err != nil {
 		return err
 	}
-	type pending struct {
-		owner string
-		event DelegationEvent
-	}
-	var items []pending
 	for _, row := range rows {
-		item := pending{event: DelegationEvent{ConversationID: conversation, Status: "canceled", Error: detail}}
-		item.event.DispatchID, item.owner, item.event.Title, item.event.MessageID, item.event.TurnID = row.ID, row.SourceAgentID, row.TargetTitle, row.MessageID, row.TurnID
-		items = append(items, item)
-	}
-	for _, item := range items {
-		if err := finishDelegation(ctx, tx, item.owner, item.event); err != nil {
+		event := DelegationEvent{
+			DispatchID: row.ID, ConversationID: conversation, Title: row.TargetTitle, MessageID: row.MessageID,
+			TurnID: row.TurnID, Status: "canceled", Error: detail,
+		}
+		if err := finishDelegation(ctx, store, tx, row.SourceAgentID, event); err != nil {
 			return err
 		}
-		if err := query.New(tx).RemoveAgentSubmission(ctx, item.event.MessageID); err != nil {
+		if err := tx.Submission.Update().Where(submission.KeyEQ(row.MessageID)).SetStatus(submission.StatusRemoved).Exec(ctx); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func turnAttachments(ctx context.Context, tx *sql.Tx, turn string) ([]MessageAttachment, error) {
-	rows, err := query.New(tx).AgentRunAttachments(ctx, turn)
+func turnAttachments(ctx context.Context, tx *ent.Tx, turn string) ([]MessageAttachment, error) {
+	rows, err := tx.Message.Query().Where(message.TurnIDEQ(turn), message.RoleIn("attachment", "assistant")).
+		Order(message.ByID()).All(ctx)
 	if err != nil {
 		return nil, err
 	}
 	var result []MessageAttachment
 	for _, row := range rows {
-		var role, body, raw string
-		role, body, raw = row.Role, row.Body, row.Attachments
-		if role == "attachment" {
+		if row.Role == "attachment" {
 			var file MessageAttachment
-			if err := json.Unmarshal([]byte(body), &file); err != nil {
+			if err := json.Unmarshal([]byte(row.Body), &file); err != nil {
 				return nil, err
 			}
 			result = append(result, file)
 		} else {
 			var files []MessageAttachment
-			if err := json.Unmarshal([]byte(raw), &files); err != nil {
+			if err := json.Unmarshal(row.Attachments, &files); err != nil {
 				return nil, err
 			}
 			result = append(result, files...)
@@ -212,7 +245,22 @@ func turnAttachments(ctx context.Context, tx *sql.Tx, turn string) ([]MessageAtt
 	return result, nil
 }
 
-func recoverDispatches(ctx context.Context, reader query.DBTX, run string, state *checkpoint) error {
+func readDelegationReceipt(ctx context.Context, client *ent.Client, pending *ent.Delegation) (DispatchReceipt, error) {
+	result := DispatchReceipt{ID: pending.ID, MessageID: pending.MessageID, TurnID: pending.TurnID, Status: pending.Status}
+	if pending.Status == "pending" {
+		result.Status = "queued"
+		input, err := client.Submission.Query().Where(submission.KeyEQ(pending.MessageID)).Only(ctx)
+		if err == nil {
+			result.Status = string(input.Status)
+		}
+		if err != nil && !ent.IsNotFound(err) {
+			return result, err
+		}
+	}
+	return result, nil
+}
+
+func recoverDispatches(ctx context.Context, reader *ent.Client, run string, state *checkpoint) error {
 	for _, message := range state.Staged {
 		for _, part := range message.Content {
 			call, ok := model.AsMessagePart[model.ToolCallPart](part)
@@ -226,15 +274,15 @@ func recoverDispatches(ctx context.Context, reader query.DBTX, run string, state
 			if json.Unmarshal([]byte(call.Input), &in) != nil || (in.Action != "send" && in.Action != "approve_plan") {
 				continue
 			}
-			var receipt DispatchReceipt
-			saved, err := query.New(reader).AgentDelegationReceipt(ctx, query.AgentDelegationReceiptParams{SourceRunID: run, CallID: call.ToolCallID})
-			if err == nil {
-				receipt.ID, receipt.MessageID, receipt.TurnID, receipt.Status = saved.ID, saved.MessageID, saved.TurnID, saved.Status
-			}
-			if errors.Is(err, sql.ErrNoRows) {
+			saved, err := reader.Delegation.Query().Where(delegation.SourceRunIDEQ(run), delegation.CallIDEQ(call.ToolCallID)).Only(ctx)
+			if ent.IsNotFound(err) {
 				delete(state.Effects, call.ToolCallID)
 				continue
 			}
+			if err != nil {
+				return err
+			}
+			receipt, err := readDelegationReceipt(ctx, reader, saved)
 			if err != nil {
 				return err
 			}

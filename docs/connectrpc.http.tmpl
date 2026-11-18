@@ -1,0 +1,107 @@
+{{- define "jsonName" -}}
+{{- untitle (camelcase .) -}}
+{{- end -}}
+
+{{- define "comment" -}}
+{{- range splitList "\n" . -}}
+{{- if . -}}{{ printf "# %s\n" . }}{{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "object" -}}
+{{- if ge (len .Indent) 12 -}}
+{}
+{{- else -}}
+{{- $fields := list -}}
+{{- $oneofs := dict -}}
+{{- range .Message.Fields -}}
+  {{- if and .IsOneof (eq .Label "optional") -}}
+    {{- continue -}}
+  {{- end -}}
+  {{- if .IsOneof -}}
+    {{- if hasKey $oneofs .OneofDecl -}}{{- continue -}}{{- end -}}
+    {{- $_ := set $oneofs .OneofDecl true -}}
+  {{- end -}}
+  {{- $fields = append $fields . -}}
+{{- end -}}
+{{- if not $fields -}}
+{}
+{{- else -}}
+{{- $indent := printf "%s  " .Indent -}}
+{{- printf "{\n" -}}
+{{- range $i, $field := $fields -}}
+{{ $indent }}"{{ template "jsonName" $field.Name }}": {{ template "value" (dict "Field" $field "Messages" $.Messages "Enums" $.Enums "Indent" $indent) }}{{ if lt (add1 $i) (len $fields) }},{{ end }}{{ "\n" }}
+{{- end -}}
+{{ .Indent }}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "value" -}}
+{{- $field := .Field -}}
+{{- $type := $field.FullType -}}
+{{- if $field.IsMap -}}
+{}
+{{- else if eq $field.Label "repeated" -}}
+[]
+{{- else if hasKey .Messages $type -}}
+{{- template "object" (dict "Message" (index .Messages $type) "Messages" .Messages "Enums" .Enums "Indent" .Indent) -}}
+{{- else if hasKey .Enums $type -}}
+{{- $values := (index .Enums $type).Values -}}
+{{- $value := index $values 0 -}}
+{{- if gt (len $values) 1 -}}{{- $value = index $values 1 -}}{{- end -}}
+{{- toJson $value.Name -}}
+{{- else if and (eq .Indent "  ") (has $field.Name (list "email" "password")) -}}
+"{{ "{{" }}{{ $field.Name }}{{ "}}" }}"
+{{- else if eq $type "bytes" -}}
+""
+{{- else if eq $type "string" -}}
+"<{{ template "jsonName" $field.Name }}>"
+{{- else if eq $type "bool" -}}
+false
+{{- else if has $type (list "int64" "uint64" "sint64" "fixed64" "sfixed64") -}}
+"0"
+{{- else -}}
+0
+{{- end -}}
+{{- end -}}
+
+{{- $messages := dict -}}
+{{- $enums := dict -}}
+{{- range .Files -}}
+  {{- range .Messages -}}{{- $_ := set $messages .FullName . -}}{{- end -}}
+  {{- range .Enums -}}{{- $_ := set $enums .FullName . -}}{{- end -}}
+{{- end -}}
+{{- $anonymous := list "GetAuthMethods" "Register" "Login" "RedeemLoginLink" -}}
+# 由 protoc-gen-doc 从 proto 生成，请修改模板或 proto 注释后重新生成。
+# 在本地测试账号上填写变量。Login 返回的 token 填入 @token，无需 Bearer 前缀。
+# 发送其他请求前，按字段说明替换占位符。
+@host = http://127.0.0.1:8080/rpc
+@email = developer@example.test
+@password = replace-with-your-local-password
+@token = replace-with-session-token
+{{ range .Files }}{{ range .Services -}}
+{{ $service := .FullName }}
+{{ template "comment" .Description -}}
+{{ range .Methods }}
+### {{ .Name }}{{ if or .RequestStreaming .ResponseStreaming }}（流式）{{ end }}
+{{ template "comment" .Description -}}
+{{ if or .RequestStreaming .ResponseStreaming -}}
+# /rpc/{{ $service }}/{{ .Name }}
+# 请求 {{ .RequestFullType }}，响应 {{ .ResponseFullType }}。
+# 使用 Connect 客户端调用，协议见 https://connectrpc.com/docs/protocol/。
+{{ else -}}
+{{- $message := index $messages .RequestFullType -}}
+{{- range $message.Fields -}}
+# {{ template "jsonName" .Name }} ({{ if .Label }}{{ .Label }} {{ end }}{{ .FullType }}){{ if and .IsOneof (ne .Label "optional") }} [{{ .OneofDecl }}]{{ end }}{{ if .Description }} — {{ .Description | splitList "\n" | join " " }}{{ end }}
+{{ end -}}
+# @name {{ .Name }}
+POST {{ "{{" }}host{{ "}}" }}/{{ $service }}/{{ .Name }}
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+{{ if not (has .Name $anonymous) -}}
+Authorization: Bearer {{ "{{" }}token{{ "}}" }}
+{{ end }}
+{{ template "object" (dict "Message" $message "Messages" $messages "Enums" $enums "Indent" "") }}
+{{ end }}{{ end }}{{ end }}{{ end -}}

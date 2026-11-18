@@ -16,7 +16,7 @@ const base='http://127.0.0.1:'+port
 const binary=process.env.CLARA_TEST_BINARY
 const server=spawn(binary||'go',binary?['server']:['run','.','server'],{
  cwd:root,detached:true,stdio:['ignore','ignore','inherit'],
- env:{...process.env,LISTEN:'127.0.0.1:'+port,DATA_ROOT:dir,WEB_ROOT:join(root,'web/dist'),ACCOUNT_REGISTRATION:'true',MODEL_DEMO:'true',SECRETS_CONFIG_KEY:Buffer.alloc(32).toString('base64')},
+ env:{...process.env,LISTEN:'127.0.0.1:'+port,DATA_ROOT:dir, DATABASE_URL: '',WEB_ROOT:join(root,'web/dist'),ACCOUNT_REGISTRATION:'true',MODEL_DEMO:'true',SECRETS_CONFIG_KEY:Buffer.alloc(32).toString('base64')},
 })
 async function rpc(method,payload,token) {
  const response=await fetch(base+'/rpc/clara.v1.CloudService/'+method,{method:'POST',headers:{'content-type':'application/json','connect-protocol-version':'1',...(token?{authorization:'Bearer '+token}:{})},body:JSON.stringify(payload)})

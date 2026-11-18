@@ -1,11 +1,17 @@
 package agent
 
 import (
+	"cmp"
 	"context"
-	"database/sql"
 	"encoding/json"
+	"slices"
 
-	"clara-cloud/internal/db/query"
+	"clara-cloud/ent"
+	"clara-cloud/ent/event"
+	"clara-cloud/ent/message"
+	"clara-cloud/ent/messagefeedback"
+	"clara-cloud/ent/messagefeedbacksnapshotitem"
+	"clara-cloud/internal/db/entstore"
 )
 
 const (
@@ -20,29 +26,32 @@ type feedbackEvent struct {
 	Disliked bool   `json:"disliked"`
 }
 
-func (s *Service) SetMessageFeedback(ctx context.Context, account, conversation, message string, feedback int64) (int64, error) {
+func (s *Service) SetMessageFeedback(ctx context.Context, account, conversation, key string, feedback int64) (int64, error) {
 	if feedback < feedbackNone || feedback > feedbackNegative {
 		return 0, ErrInvalid
 	}
 	disliked := feedback == feedbackNegative
-	body, err := json.Marshal(feedbackEvent{ID: message, Feedback: feedback, Disliked: disliked})
+	body, err := json.Marshal(feedbackEvent{ID: key, Feedback: feedback, Disliked: disliked})
 	if err != nil {
 		return 0, err
 	}
 	var revision int64
-	err = s.DB.Transaction(ctx, func(tx *sql.Tx) error {
-		q := query.New(tx)
-		chat, err := mutableConversation(ctx, q, account, conversation)
+	err = s.DB.Write(ctx, func(tx *ent.Tx) error {
+		if _, err := s.DB.LockAccount(ctx, tx, account); err != nil {
+			return err
+		}
+		chat, err := mutableConversation(ctx, s.DB, tx, account, conversation)
 		if err != nil {
 			return err
 		}
-		if chat.Kind != "ordinary" {
-			return sql.ErrNoRows
-		}
-		if chat.Temporary != 0 {
+		switch {
+		case chat.Kind != "ordinary":
+			return &ent.NotFoundError{}
+		case chat.Temporary:
 			return ErrTemporaryConversation
 		}
-		target, err := q.AgentFeedbackTarget(ctx, query.AgentFeedbackTargetParams{MessageID: message, ConversationID: conversation})
+		target, err := tx.Message.Query().Where(message.KeyEQ(key), message.ConversationIDEQ(conversation),
+			message.RoleEQ("assistant")).Only(ctx)
 		if err != nil {
 			return err
 		}
@@ -50,39 +59,186 @@ func (s *Service) SetMessageFeedback(ctx context.Context, account, conversation,
 			revision = target.FeedbackRevision
 			return nil
 		}
-
 		at := now()
-		revision, err = q.InsertAgentFeedbackEvent(ctx, query.InsertAgentFeedbackEventParams{
-			ConversationID: conversation, Body: string(body), CreatedAt: at,
+		change, err := s.DB.AppendTimeline(ctx, tx, entstore.TimelineEvent{
+			ConversationID: conversation, Kind: "feedback", Body: string(body), CreatedAt: at,
 		})
 		if err != nil {
 			return err
 		}
-		if err := q.UpdateAgentMessageFeedback(ctx, query.UpdateAgentMessageFeedbackParams{
-			MessageID: message, ConversationID: conversation, Feedback: feedback, FeedbackRevision: revision, Disliked: flag(disliked),
-		}); err != nil {
+		revision = change.ID
+		if err := tx.Message.UpdateOneID(target.ID).SetFeedback(feedback).SetFeedbackRevision(revision).
+			SetDisliked(disliked).Exec(ctx); err != nil {
 			return err
 		}
-		if feedback == feedbackNone {
-			return q.WithdrawMessageFeedback(ctx, query.WithdrawMessageFeedbackParams{MessageID: message, UpdatedAt: at})
-		}
-
-		firstFeedbackID, err := q.SaveMessageFeedback(ctx, query.SaveMessageFeedbackParams{
-			ID: revision, AccountID: account, ConversationID: conversation, ConversationTitle: chat.Title, MessageID: message, Feedback: feedback, Now: at,
-		})
-		if err != nil {
+		existing, err := tx.MessageFeedback.Update().Where(messagefeedback.MessageIDEQ(key)).
+			SetFeedback(feedback).SetUpdatedAt(at).Save(ctx)
+		if err != nil || existing != 0 || feedback == feedbackNone {
 			return err
 		}
-		// Existing feedback keeps the ID and snapshot of its first submission.
-		if firstFeedbackID != revision {
-			return nil
+		if err := tx.MessageFeedback.Create().SetID(revision).SetAccountID(account).SetConversationID(conversation).
+			SetConversationTitle(chat.Title).SetMessageID(key).SetFeedback(feedback).SetCreatedAt(at).SetUpdatedAt(at).Exec(ctx); err != nil {
+			return err
 		}
-		return q.CaptureMessageFeedbackSnapshot(ctx, query.CaptureMessageFeedbackSnapshotParams{
-			FeedbackID: firstFeedbackID, ConversationID: conversation, TargetSequence: target.Sequence, TargetCreatedAt: target.CreatedAt,
-		})
+		return captureFeedbackSnapshot(ctx, tx, revision, target)
 	})
 	if err != nil {
 		return 0, err
 	}
 	return revision, nil
+}
+
+type feedbackSnapshot struct {
+	sequence, anchor, createdAt int64
+	order                       int
+	turn                        string
+	kind                        messagefeedbacksnapshotitem.Kind
+	body                        any
+}
+
+type feedbackSnapshotMessage struct {
+	ID              string   `json:"id"`
+	Role            string   `json:"role"`
+	Text            string   `json:"text"`
+	ReplyTo         string   `json:"reply_to"`
+	QuestionQuote   string   `json:"question_quote"`
+	AttachmentNames []string `json:"attachment_names"`
+}
+
+type feedbackSnapshotTool struct {
+	Name            string `json:"name"`
+	Category        string `json:"category"`
+	Label           string `json:"label"`
+	Status          string `json:"status"`
+	Input           string `json:"input"`
+	Output          string `json:"output"`
+	InputTruncated  bool   `json:"input_truncated"`
+	OutputTruncated bool   `json:"output_truncated"`
+}
+
+func captureFeedbackSnapshot(ctx context.Context, tx *ent.Tx, feedback int64, target *ent.Message) error {
+	rows, err := tx.Message.Query().Where(message.ConversationIDEQ(target.ConversationID),
+		message.IDLTE(target.ID), visiblePersistedMessage).Order(message.ByID()).All(ctx)
+	if err != nil {
+		return err
+	}
+	items := make([]feedbackSnapshot, 0, len(rows))
+	type turnAnchor struct {
+		assistant, last int64
+	}
+	anchors := make(map[string]turnAnchor)
+	for _, row := range rows {
+		if row.TurnID != "" {
+			anchor := anchors[row.TurnID]
+			anchor.last = row.ID
+			if row.Role == "assistant" {
+				anchor.assistant = row.ID
+			}
+			anchors[row.TurnID] = anchor
+		}
+		items = append(items, feedbackSnapshot{
+			sequence: row.ID, anchor: row.ID, order: 1, turn: row.TurnID, createdAt: row.CreatedAt,
+			kind: messagefeedbacksnapshotitem.KindMessage, body: feedbackMessageSnapshot(row),
+		})
+	}
+	if len(anchors) > 0 {
+		events, err := tx.Event.Query().Where(event.ConversationIDEQ(target.ConversationID), event.CreatedAtLTE(target.CreatedAt),
+			event.KindIn("tool", "tool.call", "tool.result")).Order(event.ByID()).All(ctx)
+		if err != nil {
+			return err
+		}
+		results := make(map[string]map[int64]ToolActivity)
+		for _, row := range events {
+			if row.Kind != "tool.result" || anchors[row.TurnID].last == 0 {
+				continue
+			}
+			var result ToolActivity
+			if json.Unmarshal([]byte(row.Body), &result) != nil || result.Call == 0 {
+				continue
+			}
+			if results[row.TurnID] == nil {
+				results[row.TurnID] = make(map[int64]ToolActivity)
+			}
+			results[row.TurnID][result.Call] = result
+		}
+		for _, row := range events {
+			anchor := anchors[row.TurnID]
+			if anchor.last == 0 || row.Kind == "tool.result" {
+				continue
+			}
+			position, order := anchor.last, 2
+			if anchor.assistant != 0 {
+				position, order = anchor.assistant, 0
+			}
+			items = append(items, feedbackSnapshot{
+				sequence: row.ID, anchor: position, order: order, turn: row.TurnID, createdAt: row.CreatedAt,
+				kind: messagefeedbacksnapshotitem.KindTool, body: feedbackToolSnapshot(row, results[row.TurnID][row.ID]),
+			})
+		}
+	}
+	slices.SortFunc(items, func(a, b feedbackSnapshot) int {
+		if order := cmp.Compare(a.anchor, b.anchor); order != 0 {
+			return order
+		}
+		if order := cmp.Compare(a.order, b.order); order != 0 {
+			return order
+		}
+		return cmp.Compare(a.sequence, b.sequence)
+	})
+	const batchSize = 100
+	for offset := 0; offset < len(items); offset += batchSize {
+		var batch []*ent.MessageFeedbackSnapshotItemCreate
+		for i, item := range items[offset:min(offset+batchSize, len(items))] {
+			body, err := json.Marshal(item.body)
+			if err != nil {
+				return err
+			}
+			batch = append(batch, tx.MessageFeedbackSnapshotItem.Create().SetFeedbackID(feedback).
+				SetPosition(int64(offset+i+1)).SetTurnID(item.turn).SetCreatedAt(item.createdAt).SetKind(item.kind).SetBody(body))
+		}
+		if err := tx.MessageFeedbackSnapshotItem.CreateBulk(batch...).Exec(ctx); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func feedbackMessageSnapshot(row *ent.Message) feedbackSnapshotMessage {
+	value := feedbackSnapshotMessage{
+		ID: row.Key, Role: row.Role, Text: row.Body, ReplyTo: row.ReplyTo, QuestionQuote: row.QuestionQuote,
+		AttachmentNames: []string{},
+	}
+	var files []json.RawMessage
+	if row.Role == "attachment" {
+		value.Text = ""
+		files = []json.RawMessage{json.RawMessage(row.Body)}
+	} else {
+		_ = json.Unmarshal(row.Attachments, &files)
+	}
+	for _, raw := range files {
+		var file struct {
+			Name string `json:"name"`
+		}
+		if json.Unmarshal(raw, &file) == nil && file.Name != "" {
+			value.AttachmentNames = append(value.AttachmentNames, file.Name)
+		}
+	}
+	return value
+}
+
+func feedbackToolSnapshot(row *ent.Event, result ToolActivity) feedbackSnapshotTool {
+	var call ToolActivity
+	if row.Kind == "tool" {
+		call.Name = row.Body
+	} else {
+		_ = json.Unmarshal([]byte(row.Body), &call)
+	}
+	status := result.Status
+	if status == "" {
+		status = call.Status
+	}
+	return feedbackSnapshotTool{
+		Name: call.Name, Category: call.Category, Label: call.Label, Status: status,
+		Input: call.Detail, Output: result.Detail, InputTruncated: call.Clipped, OutputTruncated: result.Clipped,
+	}
 }

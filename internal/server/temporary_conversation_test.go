@@ -5,17 +5,20 @@ import (
 	"testing"
 	"time"
 
+	"clara-cloud/ent/conversationtitlejob"
+	"clara-cloud/ent/message"
+	"clara-cloud/ent/run"
 	"clara-cloud/internal/agent"
 	"clara-cloud/internal/auth"
 	"clara-cloud/internal/config"
-	"clara-cloud/internal/db"
 	v1 "clara-cloud/internal/rpc/clara/v1"
+	"clara-cloud/internal/testutil"
 	"connectrpc.com/connect"
 )
 
 func TestTemporaryConversationRPC(t *testing.T) {
 	ctx := t.Context()
-	database, err := db.Open(ctx, t.TempDir())
+	database, err := testutil.Open(ctx, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -24,10 +27,7 @@ func TestTemporaryConversationRPC(t *testing.T) {
 	app := Server{Auth: accounts, Agents: agent.New(database, nil, nil, agent.Demo{}, 1, slog.Default()), Log: slog.Default()}
 	issue := func(email string) string {
 		t.Helper()
-		account, err := accounts.Register(ctx, email, "temporary-conversation-password")
-		if err != nil {
-			t.Fatal(err)
-		}
+		account := seedServerAccount(t, ctx, database, email, false)
 		token, err := accounts.Issue(ctx, account.ID)
 		if err != nil {
 			t.Fatal(err)
@@ -83,10 +83,15 @@ func TestTemporaryConversationRPC(t *testing.T) {
 	if timeline, err := app.GetTimeline(ctx, preferenceRequest(read, token)); err != nil || timeline.Msg.TitlePending {
 		t.Fatalf("temporary title pending before the first reply: %v %v", timeline, err)
 	}
-	if _, err := app.Agents.DB.ExecContext(ctx, "UPDATE turns SET state='completed' WHERE id=?", sent.Msg.TurnId); err != nil {
+	if err := database.Run.UpdateOneID(sent.Msg.TurnId).SetState(run.StateCompleted).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := app.Agents.DB.ExecContext(ctx, "UPDATE conversation_title_jobs SET turn_id=?,message_id=? WHERE conversation_id=?", sent.Msg.TurnId, sent.Msg.MessageId, id); err != nil {
+	messageID, err := database.Message.Query().Where(message.KeyEQ(sent.Msg.MessageId)).OnlyID(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := database.ConversationTitleJob.Update().Where(conversationtitlejob.ConversationIDEQ(id)).
+		SetTurnID(sent.Msg.TurnId).SetMessageID(messageID).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if timeline, err := app.GetTimeline(ctx, preferenceRequest(read, token)); err != nil || !timeline.Msg.TitlePending {

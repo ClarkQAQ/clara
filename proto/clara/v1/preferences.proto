@@ -4,105 +4,242 @@ package clara.v1;
 
 option go_package = "clara-cloud/internal/rpc/clara/v1;clarav1";
 
+// 一套主题颜色、字号和对比度设置。
 message AppearanceProfile {
+  // 基础主题，可取 clara、neutral 或 paper。
   string preset = 1;
+  // 强调色。可用 gray、blue、yellow、pink、lime、purple 或十六进制 RGB 颜色。
   string accent = 2;
+  // 浅色背景，使用十六进制 RGB 颜色。为空时沿用主题。
   string light_background = 3;
+  // 浅色前景，使用十六进制 RGB 颜色。为空时沿用主题。
   string light_foreground = 4;
+  // 深色背景，使用十六进制 RGB 颜色。为空时沿用主题。
   string dark_background = 5;
+  // 深色前景，使用十六进制 RGB 颜色。为空时沿用主题。
   string dark_foreground = 6;
+  // 界面字号，范围为 12 至 20 像素。
   int32 interface_size = 7;
+  // 正文字号，范围为 12 至 24 像素。
   int32 content_size = 8;
+  // 代码字号，范围为 10 至 20 像素。
   int32 code_size = 9;
+  // 对比度，取 0 至 100 的整数。
   int32 contrast = 10;
 }
 
+// 当前账号的主题和消息显示偏好。
 message AppearanceSettings {
+  // 明暗模式，可取 dark、light 或 system。
   string mode = 1;
+  // 是否为深色和浅色模式分别应用设置。
   bool separate_modes = 2;
+  // 共用主题配置。
   AppearanceProfile shared = 3;
+  // 浅色模式配置。
   AppearanceProfile light = 4;
+  // 深色模式配置。
   AppearanceProfile dark = 5;
+  // 动效减少策略，可取 system、on 或 off。
   string reduced_motion = 6;
+  // 是否启用智能标点显示。
   bool smart_punctuation = 7;
+  // 是否使用全宽内容布局。
   bool full_width = 8;
+  // 差异显示样式，可取 color 或 sign。
   string diff_style = 9;
+  // 是否已经初始化分别设置的深浅色主题。
   bool separate_initialized = 10;
 }
 
+// 当前账号的侧栏显示和排序偏好。
 message SidebarSettings {
+  // 排序方式，可取 updated 或 manual。
   string sort = 1;
+  // 是否显示置顶会话。
   bool show_pinned = 2;
+  // 是否显示分组。
   bool show_groups = 3;
+  // 是否显示没有会话的分组。
   bool show_empty_groups = 4;
+  // 是否已初始化手动排序。
   bool manual_initialized = 5;
+  // 兼容旧版本的项目会话隐藏标记。
   bool hide_project_chats = 6;
+  // 会话类型筛选，可取 all、ordinary 或 project。空字符串表示未设置。
   string chat_type = 7;
 }
 
-message ComposerSettings { string followup_mode = 1; }
-message UpdateComposerSettingsRequest { ComposerSettings composer = 1; int64 version = 2; }
-message UpdateComposerSettingsResponse { Preferences preferences = 1; }
+// 当前账号的消息编辑器偏好。
+message ComposerSettings {
+  // 在执行期间发送后续消息的默认方式，可取 steer 或 queue。
+  string followup_mode = 1;
+}
 
+// 按版本替换消息编辑器偏好。
+message UpdateComposerSettingsRequest {
+  // 要保存的消息编辑器设置。
+  ComposerSettings composer = 1;
+  // 读取到的编辑器设置版本。版本不匹配时返回 ABORTED。
+  int64 version = 2;
+}
+
+// 编辑器设置保存后的账号偏好。
+message UpdateComposerSettingsResponse {
+  // 保存后的偏好和版本。
+  Preferences preferences = 1;
+}
+
+// 读取当前账号偏好。
 message GetPreferencesRequest {}
+
+// 当前账号各类偏好及其独立的变更版本。
 message Preferences {
+  // 已保存的外观设置。未保存时省略。
   AppearanceSettings appearance = 1;
+  // 已保存的侧栏设置。未保存时省略。
   SidebarSettings sidebar = 2;
+  // 外观设置当前版本。
   int64 appearance_version = 3;
+  // 侧栏设置当前版本。
   int64 sidebar_version = 4;
+  // 已保存的消息编辑器设置。未保存时省略。
   ComposerSettings composer = 5;
+  // 消息编辑器设置当前版本。
   int64 composer_version = 6;
 }
+
+// 按版本替换外观设置。
 message UpdateAppearanceRequest {
+  // 完整的外观设置，包含共用、浅色和深色配置。
   AppearanceSettings appearance = 1;
-  int64 version = 2;
-}
-message UpdateSidebarSettingsRequest {
-  SidebarSettings sidebar = 1;
+  // 读取到的外观设置版本。版本不匹配时返回 ABORTED。
   int64 version = 2;
 }
 
+// 按版本替换侧栏显示偏好。
+message UpdateSidebarSettingsRequest {
+  // 要保存的侧栏设置。
+  SidebarSettings sidebar = 1;
+  // 读取到的侧栏设置版本。版本不匹配时返回 ABORTED。
+  int64 version = 2;
+}
+
+// 用于组织会话和配置项目工作空间的侧栏分组。
 message SidebarGroup {
+  // 分组 ID。创建分组时留空。
   string id = 1;
+  // 分组标题，去除首尾空白后不能为空，最多 80 个 Unicode 字符。
   string title = 2;
+  // 分组是否折叠。
   bool collapsed = 3;
+  // 分组图标。更新时省略则保留原值。
   optional string icon = 4;
+  // 十六进制 RGB 分组颜色。省略时保留原值，空字符串清除颜色。
   optional string color = 5;
+  // 已弃用的项目记忆模式字段。
   optional string memory_mode = 6 [deprecated = true];
+  // 已弃用的内联项目指令字段。项目指令由工作空间文件保存。
   optional string instructions = 7 [deprecated = true];
+  // 分组是否置顶。更新时省略则保留原值。
   optional bool pinned = 8;
+  // 分组会话是否可访问账号工作空间。更新时省略则保留原值。
   optional bool workspace_access = 9;
 }
+
+// 读取当前账号的分组状态。
 message GetSidebarRequest {}
+
+// 账号的有序侧栏分组及其更新版本。
 message SidebarState {
+  // 当前排列顺序的分组列表。
   repeated SidebarGroup groups = 1;
+  // 侧栏分组与排序的当前版本。
   int64 version = 2;
 }
+
+// 按版本创建或更新侧栏分组。
 message PutSidebarGroupRequest {
+  // 要保存的分组资料。
   SidebarGroup group = 1;
+  // 读取到的分组版本。版本不匹配时返回 ABORTED。
   int64 version = 2;
 }
+
+// 按版本删除侧栏分组。
 message DeleteSidebarGroupRequest {
+  // 要删除的分组 ID。
   string id = 1;
+  // 读取到的分组版本。版本不匹配时返回 ABORTED。
   int64 version = 2;
 }
+
+// 按版本保存侧栏中的分组及会话顺序。
 message ReorderSidebarRequest {
+  // 按所需顺序排列的分组 ID。
   repeated string group_ids = 1;
+  // 按所需顺序排列的会话 ID。
   repeated string conversation_ids = 2;
+  // 读取到的分组版本。版本不匹配时返回 ABORTED。
   int64 version = 3;
 }
+
+// 按版本将普通会话移动到指定分组。
 message MoveSidebarConversationRequest {
+  // 要移动的会话 ID。
   string id = 1;
+  // 目标分组 ID。空字符串表示移出当前分组。
   string group_id = 2;
+  // 读取到的分组版本。版本不匹配时返回 ABORTED。
   int64 version = 3;
+  // 可选的目标列表顺序。提供非空列表时必须包含被移动的会话。
   repeated string conversation_ids = 4;
 }
 
-message GetPreferencesResponse { Preferences preferences = 1; }
-message UpdateAppearanceResponse { Preferences preferences = 1; }
-message UpdateSidebarSettingsResponse { Preferences preferences = 1; }
-message GetSidebarResponse { SidebarState sidebar = 1; }
-message PutSidebarGroupResponse { SidebarState sidebar = 1; }
-message DeleteSidebarGroupResponse { SidebarState sidebar = 1; }
-message ReorderSidebarResponse { SidebarState sidebar = 1; }
-message MoveSidebarConversationResponse { SidebarState sidebar = 1; }
+// 当前账号的已保存偏好及各自版本。
+message GetPreferencesResponse {
+  // 当前账号偏好。
+  Preferences preferences = 1;
+}
+
+// 保存外观设置后的状态。
+message UpdateAppearanceResponse {
+  // 保存后的偏好和版本。
+  Preferences preferences = 1;
+}
+
+// 保存侧栏设置后的状态。
+message UpdateSidebarSettingsResponse {
+  // 保存后的偏好和版本。
+  Preferences preferences = 1;
+}
+
+// 当前账号的侧栏分组状态。
+message GetSidebarResponse {
+  // 当前分组及版本。
+  SidebarState sidebar = 1;
+}
+
+// 创建或更新分组后的状态。
+message PutSidebarGroupResponse {
+  // 保存后的分组及版本。
+  SidebarState sidebar = 1;
+}
+
+// 删除分组后的状态。
+message DeleteSidebarGroupResponse {
+  // 剩余分组及更新后的版本。
+  SidebarState sidebar = 1;
+}
+
+// 保存侧栏顺序后的状态。
+message ReorderSidebarResponse {
+  // 更新后的分组及版本。
+  SidebarState sidebar = 1;
+}
+
+// 移动会话后的分组状态。
+message MoveSidebarConversationResponse {
+  // 更新后的分组及版本。
+  SidebarState sidebar = 1;
+}

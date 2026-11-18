@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"clara-cloud/ent/event"
+	"clara-cloud/ent/run"
 	"clara-code/pkg/model"
 	"clara-code/pkg/tool"
 )
@@ -75,16 +77,13 @@ func TestFaceExpressionValidationAndRunIsolation(t *testing.T) {
 			if _, err := s.faceExpressionTool(foreign).Run(ctx, call); err == nil {
 				t.Fatal("run expressed an emotion in another conversation")
 			}
-			if _, err := s.DB.ExecContext(ctx, "UPDATE runs SET state='stopped' WHERE id=?", j.turn); err != nil {
+			if err := s.DB.Run.UpdateOneID(j.turn).SetState(run.StateStopped).Exec(ctx); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := face.Run(ctx, call); err == nil {
 				t.Fatal("stopped run expressed an emotion")
 			}
-			var count int
-			if err := s.DB.QueryRowContext(ctx, "SELECT count(*) FROM events WHERE kind=?", FaceExpressionEventKind).Scan(&count); err != nil || count != len(expressions) {
-				t.Fatalf("unexpected Face event count: %d %v", count, err)
-			}
+			countTest(t, len(expressions), s.DB.Event.Query().Where(event.KindEQ(FaceExpressionEventKind)))
 		})
 	}
 }
@@ -142,10 +141,7 @@ func TestFaceExpressionDoesNotBlockRecovery(t *testing.T) {
 			if unknown := recovered.recoverPending(); unknown != mixed {
 				t.Fatalf("recovery unknown=%v, mixed=%v", unknown, mixed)
 			}
-			var count int
-			if err := s.DB.QueryRowContext(ctx, "SELECT count(*) FROM events WHERE turn_id=? AND kind IN ('tool','tool.call','tool.result')", j.turn).Scan(&count); err != nil || count != 0 {
-				t.Fatalf("Face leaked tool progress: %d %v", count, err)
-			}
+			countTest(t, 0, s.DB.Event.Query().Where(event.TurnIDEQ(j.turn), event.KindIn("tool", "tool.call", "tool.result")))
 		})
 	}
 }
@@ -174,8 +170,5 @@ func TestTemporaryAgentCanExpressEmotion(t *testing.T) {
 	if err := s.run(ctx, nextJob(t, s, chat.ID)); err != nil {
 		t.Fatal(err)
 	}
-	var count int
-	if err := s.DB.QueryRowContext(ctx, "SELECT count(*) FROM events WHERE conversation_id=? AND kind=?", chat.ID, FaceExpressionEventKind).Scan(&count); err != nil || count != 1 {
-		t.Fatalf("temporary Face events: %d %v", count, err)
-	}
+	countTest(t, 1, s.DB.Event.Query().Where(event.ConversationIDEQ(chat.ID), event.KindEQ(FaceExpressionEventKind)))
 }

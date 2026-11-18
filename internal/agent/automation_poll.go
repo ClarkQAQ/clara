@@ -3,13 +3,13 @@ package agent
 import (
 	"context"
 	"crypto/sha256"
-	"database/sql"
 	"encoding/json"
-	"errors"
 	"fmt"
 
-	"clara-cloud/internal/db"
-	"clara-cloud/internal/db/query"
+	"clara-cloud/ent"
+	"clara-cloud/ent/account"
+	"clara-cloud/ent/automation"
+	"clara-cloud/ent/automationmessage"
 	"clara-code/pkg/util/id"
 )
 
@@ -31,68 +31,58 @@ type AutomationIMAPMessage struct {
 func automationIMAPScope(automationID string) string { return "automation.imap:" + automationID }
 
 func (s *Service) DueAutomationIMAPPolls(ctx context.Context, nowAt int64) ([]AutomationIMAPPoll, error) {
-	rows, err := s.DB.Q.DueAutomationIMAPPolls(ctx, nowAt)
+	rows, err := s.DB.Automation.Query().Where(automation.KindEQ(automation.KindImap), automation.EnabledEQ(true),
+		automation.ImapNextCheckAtLTE(nowAt), automation.HasAccountWith(account.DisabledEQ(false))).
+		Order(ent.Asc(automation.FieldImapNextCheckAt, automation.FieldID)).All(ctx)
 	if err != nil {
 		return nil, err
 	}
 	polls := make([]AutomationIMAPPoll, 0, len(rows))
-	activeAccounts := make(map[string]bool)
 	for _, row := range rows {
-		active, checked := activeAccounts[row.AccountID]
-		if !checked {
-			err := requireAutomationAccount(ctx, s.DB.For(db.Accounts).Q, row.AccountID)
-			if err != nil && !errors.Is(err, errAutomationAccountInactive) {
-				return nil, err
-			}
-			active = err == nil
-			activeAccounts[row.AccountID] = active
-		}
-		if !active {
-			continue
-		}
 		polls = append(polls, AutomationIMAPPoll{
 			AutomationID: row.ID, AccountID: row.AccountID, TriggerRevision: row.TriggerRevision,
 			IMAPHost: row.ImapHost, IMAPPort: row.ImapPort, IMAPUsername: row.ImapUsername,
 			IMAPMailbox: row.ImapMailbox, IMAPPassword: row.ImapPassword,
-			IMAPUIDValidity: row.ImapUidValidity, IMAPLastUID: row.ImapLastUid, IMAPNextCheckAt: row.ImapNextCheckAt,
+			IMAPUIDValidity: row.ImapUIDValidity, IMAPLastUID: row.ImapLastUID, IMAPNextCheckAt: row.ImapNextCheckAt,
 		})
 	}
 	return polls, nil
 }
 
 func (s *Service) CommitAutomationIMAPPoll(ctx context.Context, poll AutomationIMAPPoll, uidValidity, lastUID, nextPollAt int64, messages []AutomationIMAPMessage, status string) error {
-	return s.DB.Atomic(ctx, []db.Module{db.Accounts}, func(tx *sql.Tx) error {
-		q := query.New(tx)
-		rule, err := q.AgentAutomation(ctx, query.AgentAutomationParams{ID: poll.AutomationID, AccountID: poll.AccountID})
-		if errors.Is(err, sql.ErrNoRows) {
+	return s.DB.Write(ctx, func(tx *ent.Tx) error {
+		owner, err := s.DB.LockAccount(ctx, tx, poll.AccountID)
+		if ent.IsNotFound(err) {
+			return nil
+		}
+		if err != nil || owner.Disabled {
+			return err
+		}
+		rule, err := ownedAutomation(ctx, tx.Client(), poll.AccountID, poll.AutomationID)
+		if ent.IsNotFound(err) {
 			return nil
 		}
 		if err != nil {
 			return err
 		}
-		if rule.Enabled == 0 || rule.Kind != AutomationIMAP || rule.TriggerRevision != poll.TriggerRevision ||
-			rule.ImapNextCheckAt != poll.IMAPNextCheckAt || rule.ImapUidValidity != poll.IMAPUIDValidity || rule.ImapLastUid != poll.IMAPLastUID {
+		if !rule.Enabled || rule.Kind != automation.KindImap || rule.TriggerRevision != poll.TriggerRevision ||
+			rule.ImapNextCheckAt != poll.IMAPNextCheckAt || rule.ImapUIDValidity != poll.IMAPUIDValidity || rule.ImapLastUID != poll.IMAPLastUID {
 			return nil
 		}
-		if err := requireAutomationAccount(ctx, q, rule.AccountID); err != nil {
-			if errors.Is(err, errAutomationAccountInactive) {
-				return nil
-			}
-			return err
-		}
 		if status != "" {
-			uidValidity, lastUID = rule.ImapUidValidity, rule.ImapLastUid
+			uidValidity, lastUID = rule.ImapUIDValidity, rule.ImapLastUID
 			messages = nil
 		}
 		mailbox := sha256.Sum256(fmt.Appendf(nil, "%s\x00%d\x00%s\x00%s", rule.ImapHost, rule.ImapPort, rule.ImapUsername, rule.ImapMailbox))
 		for _, mail := range messages {
 			key := fmt.Sprintf("imap:%x:%d:%d", mailbox, uidValidity, mail.UID)
-			_, err := q.AutomationMessageBySource(ctx, query.AutomationMessageBySourceParams{AutomationID: rule.ID, SourceKey: key})
-			if err == nil {
-				continue
-			}
-			if !errors.Is(err, sql.ErrNoRows) {
+			saved, err := tx.AutomationMessage.Query().Where(automationmessage.AutomationIDEQ(rule.ID),
+				automationmessage.SourceKeyEQ(key)).Exist(ctx)
+			if err != nil {
 				return err
+			}
+			if saved {
+				continue
 			}
 			body, err := json.Marshal(mail)
 			if err != nil {
@@ -101,13 +91,11 @@ func (s *Service) CommitAutomationIMAPPoll(ctx context.Context, poll AutomationI
 			message := AutomationMessage{
 				ID: id.New("automation_message"), From: mail.From, Subject: mail.Subject, Body: mail.Body, BodyStatus: mail.BodyStatus,
 			}
-			if err := insertAutomationMessage(ctx, q, rule, key, "an IMAP email", string(body), message); err != nil {
+			if err := insertAutomationMessage(ctx, tx, rule, key, "an IMAP email", string(body), message); err != nil {
 				return err
 			}
 		}
-		return q.UpdateAutomationIMAPPoll(ctx, query.UpdateAutomationIMAPPollParams{
-			ID: rule.ID, ImapUidValidity: uidValidity, ImapLastUid: lastUID,
-			ImapNextCheckAt: nextPollAt, ImapLastCheckedAt: now(), ImapError: status,
-		})
+		return tx.Automation.UpdateOneID(rule.ID).SetImapUIDValidity(uidValidity).SetImapLastUID(lastUID).
+			SetImapNextCheckAt(nextPollAt).SetImapLastCheckedAt(now()).SetImapError(status).Exec(ctx)
 	})
 }

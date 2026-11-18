@@ -3,7 +3,6 @@ package blob
 import (
 	"context"
 	"crypto/sha256"
-	"database/sql"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -12,6 +11,9 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"clara-cloud/ent"
+	"clara-cloud/ent/file"
 )
 
 const (
@@ -43,36 +45,32 @@ type TreeUpdate struct {
 
 type treeEntry struct {
 	TreeFile
-	digest   sql.NullString
+	digest   *string
 	size     int64
 	checksum uint32
 	modified int64
 }
 
-func (s *ScopedStore) readTreeEntries(ctx context.Context, tx *sql.Tx, account, root string, limit int) ([]treeEntry, error) {
-	rows, err := tx.QueryContext(ctx, `SELECT path,mode,digest,coalesce(size,0),coalesce(checksum,0),modified_at
-	FROM active_files LEFT JOIN blobs USING(digest) WHERE account_id=? AND kind=? AND `+subtree+" ORDER BY path LIMIT ?",
-		append(append([]any{account, s.kind}, treeArgs(root)...), limit+1)...)
+func (s *ScopedStore) readTreeEntries(ctx context.Context, client *ent.Client, account, root string, limit int) ([]treeEntry, error) {
+	files, err := s.listFiles(ctx, client, account, pathTree(root), limit+1, ent.Asc(file.FieldPath))
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	var entries []treeEntry
-	for rows.Next() {
-		if len(entries) >= limit {
-			return nil, ErrTreeLimit
-		}
-		var item treeEntry
-		if err := rows.Scan(&item.Path, &item.Mode, &item.digest, &item.size, &item.checksum, &item.modified); err != nil {
-			return nil, err
-		}
-		item.Path = strings.TrimPrefix(item.Path, root)
-		if item.Path == "" {
-			item.Path = "/"
-		}
-		entries = append(entries, item)
+	if len(files) > limit {
+		return nil, ErrTreeLimit
 	}
-	return entries, rows.Err()
+	entries := make([]treeEntry, 0, len(files))
+	for _, entry := range files {
+		name := strings.TrimPrefix(entry.Path, root)
+		if name == "" {
+			name = "/"
+		}
+		entries = append(entries, treeEntry{
+			TreeFile: TreeFile{Path: name, Mode: entry.Mode}, digest: entry.digest, size: entry.Size,
+			checksum: entry.checksum, modified: entry.Modified.UnixMilli(),
+		})
+	}
+	return entries, nil
 }
 
 func versionFor(entries []treeEntry) string {
@@ -81,7 +79,11 @@ func versionFor(entries []treeEntry) string {
 	}
 	hash := sha256.New()
 	for _, item := range entries {
-		_, _ = fmt.Fprintf(hash, "%q\x00%s\x00%d\x00%d\n", item.Path, item.digest.String, item.Mode, item.modified)
+		var digest string
+		if item.digest != nil {
+			digest = *item.digest
+		}
+		_, _ = fmt.Fprintf(hash, "%q\x00%s\x00%d\x00%d\n", item.Path, digest, item.Mode, item.modified)
 	}
 	return hex.EncodeToString(hash.Sum(nil))
 }
@@ -112,10 +114,10 @@ func (s *ScopedStore) TreeVersions(ctx context.Context, account string, roots []
 		return nil, err
 	}
 	versions := make(map[string]string, len(roots))
-	err = s.db.Transaction(ctx, func(tx *sql.Tx) error {
+	err = s.db.Read(ctx, func(tx *ent.Tx) error {
 		remaining := MaxTreeEntries
 		for _, root := range roots {
-			entries, err := s.readTreeEntries(ctx, tx, account, root, remaining)
+			entries, err := s.readTreeEntries(ctx, tx.Client(), account, root, remaining)
 			if err != nil {
 				return err
 			}
@@ -137,13 +139,13 @@ func (s *ScopedStore) ReadTrees(ctx context.Context, account string, roots []str
 	if err != nil {
 		return nil, err
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	s.mu.RLock()
+	defer s.mu.RUnlock()
 	snapshots := make(map[string][]treeEntry, len(roots))
-	err = s.db.Transaction(ctx, func(tx *sql.Tx) error {
+	err = s.db.Read(ctx, func(tx *ent.Tx) error {
 		remainingBytes, remainingEntries := int64(MaxTreeBytes), MaxTreeEntries
 		for _, root := range roots {
-			entries, err := s.readTreeEntries(ctx, tx, account, root, remainingEntries)
+			entries, err := s.readTreeEntries(ctx, tx.Client(), account, root, remainingEntries)
 			if err != nil {
 				return err
 			}
@@ -164,15 +166,13 @@ func (s *ScopedStore) ReadTrees(ctx context.Context, account string, roots []str
 	if err != nil {
 		return nil, err
 	}
-	// The metadata is a snapshot, and the lock keeps GC from removing its
-	// immutable objects while they are being read.
 	trees := make(map[string]Tree, len(roots))
 	for _, root := range roots {
 		entries := snapshots[root]
 		tree := Tree{Version: versionFor(entries), Files: make([]TreeFile, 0, len(entries))}
 		for _, entry := range entries {
-			if entry.digest.Valid {
-				body, err := s.readFileBlob(ctx, path.Join(root, entry.Path), entry.digest.String, entry.size, entry.checksum)
+			if entry.digest != nil {
+				body, err := s.readFileBlob(ctx, path.Join(root, entry.Path), *entry.digest, entry.size, entry.checksum)
 				if err != nil {
 					return nil, err
 				}
@@ -306,55 +306,47 @@ func (s *ScopedStore) replaceTrees(ctx context.Context, account string, updates 
 		prepared[i] = entries
 	}
 	total := MaxTreeBytes - remainingBytes
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	// Avoid writing objects for known stale requests or over-quota uploads.
-	if err := s.db.Transaction(ctx, func(tx *sql.Tx) error {
-		return s.checkUpdates(ctx, tx, account, updates, total)
-	}); err != nil {
-		return nil, err
-	}
-	now := time.Now().UnixMilli()
-	for _, entries := range prepared {
-		for i := range entries {
-			entry := &entries[i]
-			entry.modified = now
-			if !entry.Mode.IsDir() {
-				key, err := s.putBlob(ctx, entry.Body, now)
-				if err != nil {
-					return nil, err
-				}
-				entry.digest = sql.NullString{String: key, Valid: true}
-			}
-		}
-	}
 	versions := make(map[string]string, len(updates))
-	err := s.db.Transaction(ctx, func(tx *sql.Tx) error {
-		if err := s.checkUpdates(ctx, tx, account, updates, total); err != nil {
+	err := s.writeUploads(ctx, account, func(tx *ent.Tx, uploads *[]string) error {
+		previous, err := s.checkUpdates(ctx, tx.Client(), account, updates, total)
+		if err != nil {
 			return err
 		}
+		now := time.Now().UnixMilli()
 		for i, update := range updates {
 			if err := s.makeDirs(ctx, tx, account, path.Dir(update.Root), 0755); err != nil {
 				return err
 			}
-			where, args := s.filter(account, treeArgs(update.Root)...)
-			if _, err := tx.ExecContext(ctx, "DELETE FROM "+s.table()+" WHERE "+where+" AND "+subtree, args...); err != nil {
+			if err := s.deleteTree(ctx, tx, account, update.Root); err != nil {
 				return err
 			}
-			for _, entry := range prepared[i] {
-				name := path.Join(update.Root, entry.Path)
-				if s.kind == Index && entry.digest.Valid {
-					if err := putIndexDocument(ctx, tx, entry.digest.String, entry.Body); err != nil {
+			entries := make([]fileEntry, 0, len(prepared[i]))
+			for j := range prepared[i] {
+				entry := &prepared[i][j]
+				entry.modified = now
+				if !entry.Mode.IsDir() {
+					key, err := s.putBlob(ctx, tx, entry.Body, now, uploads)
+					if err != nil {
 						return err
 					}
+					entry.digest = &key
+					if s.kind == Index {
+						if err := putIndexDocument(ctx, tx, key, entry.Body); err != nil {
+							return err
+						}
+					}
 				}
-				if _, err := s.insert(ctx, tx, account, name, entry.digest, entry.Mode, entry.modified, ""); err != nil {
-					return err
-				}
+				entries = append(entries, fileEntry{
+					Entry:  Entry{Path: path.Join(update.Root, entry.Path), Mode: entry.Mode, Modified: time.UnixMilli(now)},
+					digest: entry.digest,
+				})
+			}
+			if err := s.createFiles(ctx, tx, account, entries); err != nil {
+				return err
 			}
 			versions[update.Root] = versionFor(prepared[i])
 		}
-		return nil
+		return s.releaseBlobs(ctx, tx, previous, now)
 	})
 	if err != nil {
 		return nil, err
@@ -362,20 +354,28 @@ func (s *ScopedStore) replaceTrees(ctx context.Context, account string, updates 
 	return versions, nil
 }
 
-func (s *ScopedStore) checkUpdates(ctx context.Context, tx *sql.Tx, account string, updates []TreeUpdate, total int64) error {
+func (s *ScopedStore) checkUpdates(ctx context.Context, client *ent.Client, account string, updates []TreeUpdate, total int64) ([]string, error) {
+	var previous []string
 	remaining := MaxTreeEntries
 	for _, update := range updates {
-		entries, err := s.readTreeEntries(ctx, tx, account, update.Root, remaining)
+		entries, err := s.readTreeEntries(ctx, client, account, update.Root, remaining)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		if versionFor(entries) != update.Expected {
-			return ErrVersionConflict
+			return nil, ErrVersionConflict
 		}
 		remaining -= len(entries)
 		for _, entry := range entries {
 			total -= entry.size
+			if entry.digest != nil {
+				previous = append(previous, *entry.digest)
+			}
 		}
 	}
-	return s.checkQuota(ctx, tx, account, total, time.Now().UnixMilli())
+	if err := s.checkQuota(ctx, client, account, total, time.Now().UnixMilli()); err != nil {
+		return nil, err
+	}
+	slices.Sort(previous)
+	return slices.Compact(previous), nil
 }

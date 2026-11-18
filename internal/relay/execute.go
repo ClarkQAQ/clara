@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -16,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"clara-cloud/ent"
 	"clara-cloud/internal/requestlog"
 	corerelay "clara-code/pkg/model/relay"
 )
@@ -45,7 +45,7 @@ func (s *Service) destination(ctx context.Context, candidate Candidate, family s
 		out.upstream = corerelay.Upstream{BaseURL: baseURL(s.Config.ModelEndpoint), APIKey: s.Config.ModelAPIKey, Protocol: corerelay.Protocol(protocol), Model: candidate.Model}
 		return out, nil
 	}
-	channel, secrets, err := s.channel(ctx, s.DB, candidate.ChannelID)
+	channel, secrets, err := s.channel(ctx, s.DB.Client, candidate.ChannelID)
 	if err != nil {
 		return out, err
 	}
@@ -147,7 +147,7 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 		recordAlias = ""
 	}
 	accountName := ""
-	if identity, lookupErr := s.Auth.DB.Q.AccountByID(ctx, account); lookupErr == nil {
+	if identity, lookupErr := s.DB.Account.Get(ctx, account); lookupErr == nil {
 		accountName = identity.DisplayName
 		if accountName == "" {
 			accountName = identity.Email
@@ -290,7 +290,7 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 		fail(400, "invalid_request", "需要有效的 model 和 JSON 请求正文")
 		return
 	}
-	if errors.Is(err, sql.ErrNoRows) || errors.Is(err, ErrModel) {
+	if ent.IsNotFound(err) || errors.Is(err, ErrModel) {
 		fail(404, "model_not_found", "模型不可用")
 		return
 	}
@@ -333,12 +333,12 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 			return
 		}
 		next := order[(position+1)%len(order)]
-		updated, err := s.DB.ExecContext(ctx, selectTargetSQL, next.index, next.KeyID, alias, expectedRevision)
+		updated, err := s.advanceTarget(ctx, alias, next.index, next.KeyID, expectedRevision)
 		if err != nil {
 			logger.WarnContext(ctx, "model relay candidate update failed", "error_type", fmt.Sprintf("%T", err))
 			return
 		}
-		if count, _ := updated.RowsAffected(); count != 0 {
+		if updated {
 			expectedRevision++
 		}
 	}

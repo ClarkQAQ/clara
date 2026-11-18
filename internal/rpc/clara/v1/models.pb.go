@@ -21,17 +21,25 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// ModelOption 描述客户端可为 Clara 或普通会话选择的模型。
 type ModelOption struct {
-	state            protoimpl.MessageState `protogen:"open.v1"`
-	Alias            string                 `protobuf:"bytes,1,opt,name=alias,proto3" json:"alias,omitempty"`
-	ReasoningEfforts []string               `protobuf:"bytes,2,rep,name=reasoning_efforts,json=reasoningEfforts,proto3" json:"reasoning_efforts,omitempty"`
-	DisplayName      string                 `protobuf:"bytes,3,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
-	ContextWindow    int64                  `protobuf:"varint,4,opt,name=context_window,json=contextWindow,proto3" json:"context_window,omitempty"`
-	MaxOutputTokens  int64                  `protobuf:"varint,5,opt,name=max_output_tokens,json=maxOutputTokens,proto3" json:"max_output_tokens,omitempty"`
-	Modalities       []string               `protobuf:"bytes,6,rep,name=modalities,proto3" json:"modalities,omitempty"`
-	ReasoningLevels  []*ReasoningLevel      `protobuf:"bytes,7,rep,name=reasoning_levels,json=reasoningLevels,proto3" json:"reasoning_levels,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 请求中用于选择模型的别名。
+	Alias string `protobuf:"bytes,1,opt,name=alias,proto3" json:"alias,omitempty"`
+	// 模型支持的推理强度标识。
+	ReasoningEfforts []string `protobuf:"bytes,2,rep,name=reasoning_efforts,json=reasoningEfforts,proto3" json:"reasoning_efforts,omitempty"`
+	// 模型的显示名称。
+	DisplayName string `protobuf:"bytes,3,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
+	// 上下文窗口的 token 数。未配置时为 0。
+	ContextWindow int64 `protobuf:"varint,4,opt,name=context_window,json=contextWindow,proto3" json:"context_window,omitempty"`
+	// 最大输出 token 数。未配置时为 0。
+	MaxOutputTokens int64 `protobuf:"varint,5,opt,name=max_output_tokens,json=maxOutputTokens,proto3" json:"max_output_tokens,omitempty"`
+	// 模型支持的输入模态。
+	Modalities []string `protobuf:"bytes,6,rep,name=modalities,proto3" json:"modalities,omitempty"`
+	// 推理档位的请求值和显示名称。
+	ReasoningLevels []*ReasoningLevel `protobuf:"bytes,7,rep,name=reasoning_levels,json=reasoningLevels,proto3" json:"reasoning_levels,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *ModelOption) Reset() {
@@ -113,6 +121,7 @@ func (x *ModelOption) GetReasoningLevels() []*ReasoningLevel {
 	return nil
 }
 
+// ListModelsRequest 请求列出会话可选择的模型。
 type ListModelsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -149,10 +158,13 @@ func (*ListModelsRequest) Descriptor() ([]byte, []int) {
 	return file_clara_v1_models_proto_rawDescGZIP(), []int{1}
 }
 
+// ListModelsResponse 返回模型选项和默认模型。
 type ListModelsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Models        []*ModelOption         `protobuf:"bytes,1,rep,name=models,proto3" json:"models,omitempty"`
-	DefaultAlias  string                 `protobuf:"bytes,2,opt,name=default_alias,json=defaultAlias,proto3" json:"default_alias,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 可用于会话的模型。
+	Models []*ModelOption `protobuf:"bytes,1,rep,name=models,proto3" json:"models,omitempty"`
+	// 默认模型别名。没有可用模型时为空。
+	DefaultAlias  string `protobuf:"bytes,2,opt,name=default_alias,json=defaultAlias,proto3" json:"default_alias,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -201,13 +213,19 @@ func (x *ListModelsResponse) GetDefaultAlias() string {
 	return ""
 }
 
+// ModelChannelKey 描述模型渠道用于访问上游的一个密钥条目。
 type ModelChannelKey struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	Enabled       bool                   `protobuf:"varint,3,opt,name=enabled,proto3" json:"enabled,omitempty"`
-	HasSecret     bool                   `protobuf:"varint,4,opt,name=has_secret,json=hasSecret,proto3" json:"has_secret,omitempty"`
-	Secret        *string                `protobuf:"bytes,5,opt,name=secret,proto3,oneof" json:"secret,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 密钥条目标识。新增密钥条目时留空。
+	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// 管理界面显示的密钥名称。
+	Name string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	// 密钥是否可用于路由。启用的密钥必须有密钥值。
+	Enabled bool `protobuf:"varint,3,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	// 服务报告此条目是否保存了密钥值。
+	HasSecret bool `protobuf:"varint,4,opt,name=has_secret,json=hasSecret,proto3" json:"has_secret,omitempty"`
+	// 写入时的新密钥值。省略时保留原值，显式空字符串清除原值。
+	Secret        *string `protobuf:"bytes,5,opt,name=secret,proto3,oneof" json:"secret,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -277,10 +295,13 @@ func (x *ModelChannelKey) GetSecret() string {
 	return ""
 }
 
+// ModelChannelHeader 描述发送给上游服务器的自定义请求头。
 type ModelChannelHeader struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	Value         *string                `protobuf:"bytes,2,opt,name=value,proto3,oneof" json:"value,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// HTTP 请求头名称，服务端将其规范化。
+	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// 新的请求头值。更新已有请求头时省略以保留原值。
+	Value         *string `protobuf:"bytes,2,opt,name=value,proto3,oneof" json:"value,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -329,20 +350,31 @@ func (x *ModelChannelHeader) GetValue() string {
 	return ""
 }
 
+// ModelChannel 配置模型请求可以使用的一个上游渠道。
 type ModelChannel struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	Id             string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Name           string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	Endpoint       string                 `protobuf:"bytes,3,opt,name=endpoint,proto3" json:"endpoint,omitempty"`
-	Protocols      []string               `protobuf:"bytes,4,rep,name=protocols,proto3" json:"protocols,omitempty"`
-	Models         []string               `protobuf:"bytes,5,rep,name=models,proto3" json:"models,omitempty"`
-	Enabled        bool                   `protobuf:"varint,6,opt,name=enabled,proto3" json:"enabled,omitempty"`
-	Keys           []*ModelChannelKey     `protobuf:"bytes,7,rep,name=keys,proto3" json:"keys,omitempty"`
-	Headers        []*ModelChannelHeader  `protobuf:"bytes,8,rep,name=headers,proto3" json:"headers,omitempty"`
-	ParametersJson *string                `protobuf:"bytes,9,opt,name=parameters_json,json=parametersJson,proto3,oneof" json:"parameters_json,omitempty"`
-	HasParameters  bool                   `protobuf:"varint,10,opt,name=has_parameters,json=hasParameters,proto3" json:"has_parameters,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 渠道标识。新建时留空，由服务生成。
+	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// 渠道的显示名称。
+	Name string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	// 上游 HTTP 或 HTTPS API 基础地址。
+	Endpoint string `protobuf:"bytes,3,opt,name=endpoint,proto3" json:"endpoint,omitempty"`
+	// 渠道支持的接口协议，可包含 responses 与 completions。
+	Protocols []string `protobuf:"bytes,4,rep,name=protocols,proto3" json:"protocols,omitempty"`
+	// 允许此渠道用于路由的上游模型名称。
+	Models []string `protobuf:"bytes,5,rep,name=models,proto3" json:"models,omitempty"`
+	// 渠道是否可用于模型路由。
+	Enabled bool `protobuf:"varint,6,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	// 渠道密钥条目。查询响应只返回标识、名称和状态。
+	Keys []*ModelChannelKey `protobuf:"bytes,7,rep,name=keys,proto3" json:"keys,omitempty"`
+	// 上游自定义请求头。查询响应只返回名称。
+	Headers []*ModelChannelHeader `protobuf:"bytes,8,rep,name=headers,proto3" json:"headers,omitempty"`
+	// 写入时提供的自定义参数 JSON 对象。省略时保留原值，空字符串清除全部自定义参数。
+	ParametersJson *string `protobuf:"bytes,9,opt,name=parameters_json,json=parametersJson,proto3,oneof" json:"parameters_json,omitempty"`
+	// 服务报告渠道是否已保存自定义请求参数。
+	HasParameters bool `protobuf:"varint,10,opt,name=has_parameters,json=hasParameters,proto3" json:"has_parameters,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ModelChannel) Reset() {
@@ -445,13 +477,19 @@ func (x *ModelChannel) GetHasParameters() bool {
 	return false
 }
 
+// ModelCandidate 是受管模型的一个有序上游候选配置。
 type ModelCandidate struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	ChannelId     string                 `protobuf:"bytes,1,opt,name=channel_id,json=channelId,proto3" json:"channel_id,omitempty"`
-	UpstreamModel string                 `protobuf:"bytes,2,opt,name=upstream_model,json=upstreamModel,proto3" json:"upstream_model,omitempty"`
-	KeyId         string                 `protobuf:"bytes,3,opt,name=key_id,json=keyId,proto3" json:"key_id,omitempty"`
-	ChannelName   string                 `protobuf:"bytes,4,opt,name=channel_name,json=channelName,proto3" json:"channel_name,omitempty"`
-	KeyName       string                 `protobuf:"bytes,5,opt,name=key_name,json=keyName,proto3" json:"key_name,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 该候选使用的渠道标识。
+	ChannelId string `protobuf:"bytes,1,opt,name=channel_id,json=channelId,proto3" json:"channel_id,omitempty"`
+	// 该候选使用的上游模型名称。
+	UpstreamModel string `protobuf:"bytes,2,opt,name=upstream_model,json=upstreamModel,proto3" json:"upstream_model,omitempty"`
+	// 指定密钥标识。留空时允许使用渠道的全部启用密钥。
+	KeyId string `protobuf:"bytes,3,opt,name=key_id,json=keyId,proto3" json:"key_id,omitempty"`
+	// 渠道的显示名称，由服务端填充。
+	ChannelName string `protobuf:"bytes,4,opt,name=channel_name,json=channelName,proto3" json:"channel_name,omitempty"`
+	// 指定密钥的显示名称，由服务端填充。
+	KeyName       string `protobuf:"bytes,5,opt,name=key_name,json=keyName,proto3" json:"key_name,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -521,10 +559,13 @@ func (x *ModelCandidate) GetKeyName() string {
 	return ""
 }
 
+// ReasoningLevel 描述一个可选推理档位。
 type ReasoningLevel struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Level         string                 `protobuf:"bytes,1,opt,name=level,proto3" json:"level,omitempty"`
-	DisplayName   string                 `protobuf:"bytes,2,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 在请求中设置的档位标识。
+	Level string `protobuf:"bytes,1,opt,name=level,proto3" json:"level,omitempty"`
+	// 档位的自定义显示名称。
+	DisplayName   string `protobuf:"bytes,2,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -573,12 +614,17 @@ func (x *ReasoningLevel) GetDisplayName() string {
 	return ""
 }
 
+// ModelPrice 描述受管模型每百万 token 的价格。
 type ModelPrice struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Currency      string                 `protobuf:"bytes,1,opt,name=currency,proto3" json:"currency,omitempty"`
-	Input         string                 `protobuf:"bytes,2,opt,name=input,proto3" json:"input,omitempty"`
-	CacheRead     string                 `protobuf:"bytes,3,opt,name=cache_read,json=cacheRead,proto3" json:"cache_read,omitempty"`
-	Output        string                 `protobuf:"bytes,4,opt,name=output,proto3" json:"output,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 部署的统一计价币种，由服务端填充。
+	Currency string `protobuf:"bytes,1,opt,name=currency,proto3" json:"currency,omitempty"`
+	// 每百万输入 token 的单价，使用十进制字符串。
+	Input string `protobuf:"bytes,2,opt,name=input,proto3" json:"input,omitempty"`
+	// 每百万缓存读取 token 的单价，使用十进制字符串。可留空。
+	CacheRead string `protobuf:"bytes,3,opt,name=cache_read,json=cacheRead,proto3" json:"cache_read,omitempty"`
+	// 每百万输出 token 的单价，使用十进制字符串。
+	Output        string `protobuf:"bytes,4,opt,name=output,proto3" json:"output,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -641,26 +687,43 @@ func (x *ModelPrice) GetOutput() string {
 	return ""
 }
 
+// ManagedModel 描述管理员配置的模型、路由候选和计价。
 type ManagedModel struct {
-	state            protoimpl.MessageState `protogen:"open.v1"`
-	Id               string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	DisplayName      string                 `protobuf:"bytes,2,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
-	ApiEnabled       bool                   `protobuf:"varint,3,opt,name=api_enabled,json=apiEnabled,proto3" json:"api_enabled,omitempty"`
-	InternalEnabled  bool                   `protobuf:"varint,4,opt,name=internal_enabled,json=internalEnabled,proto3" json:"internal_enabled,omitempty"`
-	ContextWindow    int64                  `protobuf:"varint,5,opt,name=context_window,json=contextWindow,proto3" json:"context_window,omitempty"`
-	MaxOutputTokens  int64                  `protobuf:"varint,6,opt,name=max_output_tokens,json=maxOutputTokens,proto3" json:"max_output_tokens,omitempty"`
-	Modalities       []string               `protobuf:"bytes,7,rep,name=modalities,proto3" json:"modalities,omitempty"`
-	ReasoningEfforts []string               `protobuf:"bytes,8,rep,name=reasoning_efforts,json=reasoningEfforts,proto3" json:"reasoning_efforts,omitempty"`
-	Candidates       []*ModelCandidate      `protobuf:"bytes,9,rep,name=candidates,proto3" json:"candidates,omitempty"`
-	Automatic        bool                   `protobuf:"varint,10,opt,name=automatic,proto3" json:"automatic,omitempty"`
-	Active           int32                  `protobuf:"varint,11,opt,name=active,proto3" json:"active,omitempty"`
-	Price            *ModelPrice            `protobuf:"bytes,12,opt,name=price,proto3" json:"price,omitempty"`
-	Revision         int64                  `protobuf:"varint,13,opt,name=revision,proto3" json:"revision,omitempty"`
-	ReasoningLevels  []*ReasoningLevel      `protobuf:"bytes,14,rep,name=reasoning_levels,json=reasoningLevels,proto3" json:"reasoning_levels,omitempty"`
-	ActiveKeyId      string                 `protobuf:"bytes,15,opt,name=active_key_id,json=activeKeyId,proto3" json:"active_key_id,omitempty"`
-	ActiveTarget     *RoutingOption         `protobuf:"bytes,16,opt,name=active_target,json=activeTarget,proto3" json:"active_target,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 模型标识，也是对外或会话请求使用的模型别名。
+	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// 模型的显示名称。
+	DisplayName string `protobuf:"bytes,2,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
+	// 是否通过模型中继 API 提供此模型。
+	ApiEnabled bool `protobuf:"varint,3,opt,name=api_enabled,json=apiEnabled,proto3" json:"api_enabled,omitempty"`
+	// 是否允许 Clara 和普通会话选择此模型。
+	InternalEnabled bool `protobuf:"varint,4,opt,name=internal_enabled,json=internalEnabled,proto3" json:"internal_enabled,omitempty"`
+	// 上下文窗口的 token 数。为 0 时不指定。
+	ContextWindow int64 `protobuf:"varint,5,opt,name=context_window,json=contextWindow,proto3" json:"context_window,omitempty"`
+	// 最大输出 token 数。为 0 时不指定。
+	MaxOutputTokens int64 `protobuf:"varint,6,opt,name=max_output_tokens,json=maxOutputTokens,proto3" json:"max_output_tokens,omitempty"`
+	// 支持的输入模态。留空时默认为 text 和 image。
+	Modalities []string `protobuf:"bytes,7,rep,name=modalities,proto3" json:"modalities,omitempty"`
+	// 兼容使用的推理强度标识列表。
+	ReasoningEfforts []string `protobuf:"bytes,8,rep,name=reasoning_efforts,json=reasoningEfforts,proto3" json:"reasoning_efforts,omitempty"`
+	// 按路由顺序排列的上游候选。
+	Candidates []*ModelCandidate `protobuf:"bytes,9,rep,name=candidates,proto3" json:"candidates,omitempty"`
+	// 为 true 时按路由候选顺序自动尝试可用上游。
+	Automatic bool `protobuf:"varint,10,opt,name=automatic,proto3" json:"automatic,omitempty"`
+	// 手动模式选中的候选在 candidates 中从 0 开始的索引。
+	Active int32 `protobuf:"varint,11,opt,name=active,proto3" json:"active,omitempty"`
+	// 模型计价配置。省略时表示未配置价格。
+	Price *ModelPrice `protobuf:"bytes,12,opt,name=price,proto3" json:"price,omitempty"`
+	// 并发控制版本。更新时传入最新版本，新建时为 0。
+	Revision int64 `protobuf:"varint,13,opt,name=revision,proto3" json:"revision,omitempty"`
+	// 推理档位的请求值及显示名称。
+	ReasoningLevels []*ReasoningLevel `protobuf:"bytes,14,rep,name=reasoning_levels,json=reasoningLevels,proto3" json:"reasoning_levels,omitempty"`
+	// 手动模式选中的密钥标识。
+	ActiveKeyId string `protobuf:"bytes,15,opt,name=active_key_id,json=activeKeyId,proto3" json:"active_key_id,omitempty"`
+	// 服务端解析的当前可用目标。没有可用目标时省略。
+	ActiveTarget  *RoutingOption `protobuf:"bytes,16,opt,name=active_target,json=activeTarget,proto3" json:"active_target,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ManagedModel) Reset() {
@@ -805,6 +868,7 @@ func (x *ManagedModel) GetActiveTarget() *RoutingOption {
 	return nil
 }
 
+// ListModelChannelsRequest 请求管理员列出模型渠道。
 type ListModelChannelsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -841,9 +905,11 @@ func (*ListModelChannelsRequest) Descriptor() ([]byte, []int) {
 	return file_clara_v1_models_proto_rawDescGZIP(), []int{10}
 }
 
+// ListModelChannelsResponse 返回当前模型渠道配置。
 type ListModelChannelsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Channels      []*ModelChannel        `protobuf:"bytes,1,rep,name=channels,proto3" json:"channels,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 渠道配置及已保存的凭据状态。
+	Channels      []*ModelChannel `protobuf:"bytes,1,rep,name=channels,proto3" json:"channels,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -885,9 +951,11 @@ func (x *ListModelChannelsResponse) GetChannels() []*ModelChannel {
 	return nil
 }
 
+// PutModelChannelRequest 提交模型渠道配置。
 type PutModelChannelRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Channel       *ModelChannel          `protobuf:"bytes,1,opt,name=channel,proto3" json:"channel,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 要创建或更新的渠道。
+	Channel       *ModelChannel `protobuf:"bytes,1,opt,name=channel,proto3" json:"channel,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -929,9 +997,11 @@ func (x *PutModelChannelRequest) GetChannel() *ModelChannel {
 	return nil
 }
 
+// PutModelChannelResponse 返回保存结果。
 type PutModelChannelResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Channel       *ModelChannel          `protobuf:"bytes,1,opt,name=channel,proto3" json:"channel,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 已保存的渠道配置。
+	Channel       *ModelChannel `protobuf:"bytes,1,opt,name=channel,proto3" json:"channel,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -973,9 +1043,11 @@ func (x *PutModelChannelResponse) GetChannel() *ModelChannel {
 	return nil
 }
 
+// DeleteModelChannelRequest 指定要删除的模型渠道。
 type DeleteModelChannelRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 渠道标识。删除前须解除受管模型中对此渠道的引用。
+	Id            string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1017,6 +1089,7 @@ func (x *DeleteModelChannelRequest) GetId() string {
 	return ""
 }
 
+// DeleteModelChannelResponse 确认渠道删除成功。
 type DeleteModelChannelResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -1053,6 +1126,7 @@ func (*DeleteModelChannelResponse) Descriptor() ([]byte, []int) {
 	return file_clara_v1_models_proto_rawDescGZIP(), []int{15}
 }
 
+// ListManagedModelsRequest 请求管理员列出受管模型。
 type ListManagedModelsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -1089,10 +1163,13 @@ func (*ListManagedModelsRequest) Descriptor() ([]byte, []int) {
 	return file_clara_v1_models_proto_rawDescGZIP(), []int{16}
 }
 
+// ListManagedModelsResponse 返回受管模型及部署计价币种。
 type ListManagedModelsResponse struct {
-	state           protoimpl.MessageState `protogen:"open.v1"`
-	Models          []*ManagedModel        `protobuf:"bytes,1,rep,name=models,proto3" json:"models,omitempty"`
-	BillingCurrency string                 `protobuf:"bytes,2,opt,name=billing_currency,json=billingCurrency,proto3" json:"billing_currency,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 受管模型的配置列表。
+	Models []*ManagedModel `protobuf:"bytes,1,rep,name=models,proto3" json:"models,omitempty"`
+	// 部署统一计价币种。未设置时为空。
+	BillingCurrency string `protobuf:"bytes,2,opt,name=billing_currency,json=billingCurrency,proto3" json:"billing_currency,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -1141,9 +1218,11 @@ func (x *ListManagedModelsResponse) GetBillingCurrency() string {
 	return ""
 }
 
+// PutManagedModelRequest 提交受管模型配置。
 type PutManagedModelRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Model         *ManagedModel          `protobuf:"bytes,1,opt,name=model,proto3" json:"model,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 要创建或更新的模型配置及当前版本。
+	Model         *ManagedModel `protobuf:"bytes,1,opt,name=model,proto3" json:"model,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1185,9 +1264,11 @@ func (x *PutManagedModelRequest) GetModel() *ManagedModel {
 	return nil
 }
 
+// PutManagedModelResponse 返回保存结果。
 type PutManagedModelResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Model         *ManagedModel          `protobuf:"bytes,1,opt,name=model,proto3" json:"model,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 已保存的模型配置及新的版本。
+	Model         *ManagedModel `protobuf:"bytes,1,opt,name=model,proto3" json:"model,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1229,9 +1310,11 @@ func (x *PutManagedModelResponse) GetModel() *ManagedModel {
 	return nil
 }
 
+// DeleteManagedModelRequest 指定要删除的受管模型。
 type DeleteManagedModelRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 模型标识。
+	Id            string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1273,6 +1356,7 @@ func (x *DeleteManagedModelRequest) GetId() string {
 	return ""
 }
 
+// DeleteManagedModelResponse 确认模型删除成功。
 type DeleteManagedModelResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -1309,10 +1393,13 @@ func (*DeleteManagedModelResponse) Descriptor() ([]byte, []int) {
 	return file_clara_v1_models_proto_rawDescGZIP(), []int{21}
 }
 
+// DiscoverChannelModelsRequest 使用渠道配置查询上游模型目录。
 type DiscoverChannelModelsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Channel       *ModelChannel          `protobuf:"bytes,1,opt,name=channel,proto3" json:"channel,omitempty"`
-	Limit         int32                  `protobuf:"varint,2,opt,name=limit,proto3" json:"limit,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 用于查询的渠道配置。已选的 models 从首批结果中排除。
+	Channel *ModelChannel `protobuf:"bytes,1,opt,name=channel,proto3" json:"channel,omitempty"`
+	// 首批返回数量。非正数使用 30，最大为 100。
+	Limit         int32 `protobuf:"varint,2,opt,name=limit,proto3" json:"limit,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1361,11 +1448,15 @@ func (x *DiscoverChannelModelsRequest) GetLimit() int32 {
 	return 0
 }
 
+// DiscoverChannelModelsResponse 返回上游目录的首批可选模型与临时发现标识。
 type DiscoverChannelModelsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Models        []string               `protobuf:"bytes,1,rep,name=models,proto3" json:"models,omitempty"`
-	DiscoveryId   string                 `protobuf:"bytes,2,opt,name=discovery_id,json=discoveryId,proto3" json:"discovery_id,omitempty"`
-	Total         int32                  `protobuf:"varint,3,opt,name=total,proto3" json:"total,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 首批尚未选择的上游模型名称。
+	Models []string `protobuf:"bytes,1,rep,name=models,proto3" json:"models,omitempty"`
+	// 临时目录标识，可作为 ListRoutingOptions 的 discovery 查询标识。
+	DiscoveryId string `protobuf:"bytes,2,opt,name=discovery_id,json=discoveryId,proto3" json:"discovery_id,omitempty"`
+	// 上游目录中尚未选择的模型总数。
+	Total         int32 `protobuf:"varint,3,opt,name=total,proto3" json:"total,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1421,14 +1512,21 @@ func (x *DiscoverChannelModelsResponse) GetTotal() int32 {
 	return 0
 }
 
+// RoutingOption 是管理界面可以选用的渠道、模型、密钥或上游目标。
 type RoutingOption struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Value         string                 `protobuf:"bytes,1,opt,name=value,proto3" json:"value,omitempty"`
-	Label         string                 `protobuf:"bytes,2,opt,name=label,proto3" json:"label,omitempty"`
-	Candidate     int32                  `protobuf:"varint,3,opt,name=candidate,proto3" json:"candidate,omitempty"`
-	KeyId         string                 `protobuf:"bytes,4,opt,name=key_id,json=keyId,proto3" json:"key_id,omitempty"`
-	ChannelName   string                 `protobuf:"bytes,5,opt,name=channel_name,json=channelName,proto3" json:"channel_name,omitempty"`
-	KeyName       string                 `protobuf:"bytes,6,opt,name=key_name,json=keyName,proto3" json:"key_name,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 选项值，其含义随查询类型变化。
+	Value string `protobuf:"bytes,1,opt,name=value,proto3" json:"value,omitempty"`
+	// 选项的显示标签。
+	Label string `protobuf:"bytes,2,opt,name=label,proto3" json:"label,omitempty"`
+	// 上游目标选项对应的候选索引，从 0 开始。
+	Candidate int32 `protobuf:"varint,3,opt,name=candidate,proto3" json:"candidate,omitempty"`
+	// 上游目标选项对应的密钥标识。
+	KeyId string `protobuf:"bytes,4,opt,name=key_id,json=keyId,proto3" json:"key_id,omitempty"`
+	// 上游目标使用的渠道显示名称。
+	ChannelName string `protobuf:"bytes,5,opt,name=channel_name,json=channelName,proto3" json:"channel_name,omitempty"`
+	// 上游目标使用的密钥显示名称。
+	KeyName       string `protobuf:"bytes,6,opt,name=key_name,json=keyName,proto3" json:"key_name,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1505,14 +1603,21 @@ func (x *RoutingOption) GetKeyName() string {
 	return ""
 }
 
+// ListRoutingOptionsRequest 分页搜索供管理员配置模型路由的选项。
 type ListRoutingOptionsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Kind          string                 `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
-	Id            string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
-	Search        string                 `protobuf:"bytes,3,opt,name=search,proto3" json:"search,omitempty"`
-	Limit         int32                  `protobuf:"varint,4,opt,name=limit,proto3" json:"limit,omitempty"`
-	Offset        int32                  `protobuf:"varint,5,opt,name=offset,proto3" json:"offset,omitempty"`
-	Excluded      []string               `protobuf:"bytes,6,rep,name=excluded,proto3" json:"excluded,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 查询类型，取值为 channels、models、keys、targets 或 discovery。
+	Kind string `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
+	// models 和 keys 使用渠道标识，targets 使用模型标识，discovery 使用临时目录标识。
+	Id string `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
+	// 用于过滤选项的搜索词。
+	Search string `protobuf:"bytes,3,opt,name=search,proto3" json:"search,omitempty"`
+	// 分页大小。非正数使用 30，最大为 100。
+	Limit int32 `protobuf:"varint,4,opt,name=limit,proto3" json:"limit,omitempty"`
+	// 从匹配结果中跳过的数量。读取后续页时可传入 nextOffset。
+	Offset int32 `protobuf:"varint,5,opt,name=offset,proto3" json:"offset,omitempty"`
+	// discovery 查询中要排除的上游模型名称。
+	Excluded      []string `protobuf:"bytes,6,rep,name=excluded,proto3" json:"excluded,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1589,11 +1694,15 @@ func (x *ListRoutingOptionsRequest) GetExcluded() []string {
 	return nil
 }
 
+// ListRoutingOptionsResponse 返回匹配选项的一页结果。
 type ListRoutingOptionsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Options       []*RoutingOption       `protobuf:"bytes,1,rep,name=options,proto3" json:"options,omitempty"`
-	NextOffset    *int32                 `protobuf:"varint,2,opt,name=next_offset,json=nextOffset,proto3,oneof" json:"next_offset,omitempty"`
-	Total         int32                  `protobuf:"varint,3,opt,name=total,proto3" json:"total,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 当前页的路由选项。
+	Options []*RoutingOption `protobuf:"bytes,1,rep,name=options,proto3" json:"options,omitempty"`
+	// 下一页偏移量。省略时无下一页。
+	NextOffset *int32 `protobuf:"varint,2,opt,name=next_offset,json=nextOffset,proto3,oneof" json:"next_offset,omitempty"`
+	// 分页前的匹配总数。
+	Total         int32 `protobuf:"varint,3,opt,name=total,proto3" json:"total,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1649,9 +1758,13 @@ func (x *ListRoutingOptionsResponse) GetTotal() int32 {
 	return 0
 }
 
+// RevealModelChannelValueRequest 请管理员读取一项已保存的渠道凭据。
 type RevealModelChannelValueRequest struct {
-	state     protoimpl.MessageState `protogen:"open.v1"`
-	ChannelId string                 `protobuf:"bytes,1,opt,name=channel_id,json=channelId,proto3" json:"channel_id,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 渠道标识。
+	ChannelId string `protobuf:"bytes,1,opt,name=channel_id,json=channelId,proto3" json:"channel_id,omitempty"`
+	// 要读取的凭据类型。
+	//
 	// Types that are valid to be assigned to Field:
 	//
 	//	*RevealModelChannelValueRequest_KeyId
@@ -1728,10 +1841,12 @@ type isRevealModelChannelValueRequest_Field interface {
 }
 
 type RevealModelChannelValueRequest_KeyId struct {
+	// 要读取的密钥条目标识。
 	KeyId string `protobuf:"bytes,2,opt,name=key_id,json=keyId,proto3,oneof"`
 }
 
 type RevealModelChannelValueRequest_HeaderName struct {
+	// 要读取的自定义请求头名称。
 	HeaderName string `protobuf:"bytes,3,opt,name=header_name,json=headerName,proto3,oneof"`
 }
 
@@ -1739,9 +1854,11 @@ func (*RevealModelChannelValueRequest_KeyId) isRevealModelChannelValueRequest_Fi
 
 func (*RevealModelChannelValueRequest_HeaderName) isRevealModelChannelValueRequest_Field() {}
 
+// RevealModelChannelValueResponse 返回所请求凭据的明文。
 type RevealModelChannelValueResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Value         string                 `protobuf:"bytes,1,opt,name=value,proto3" json:"value,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 密钥或自定义请求头的原始值。
+	Value         string `protobuf:"bytes,1,opt,name=value,proto3" json:"value,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1783,12 +1900,17 @@ func (x *RevealModelChannelValueResponse) GetValue() string {
 	return ""
 }
 
+// SwitchManagedModelUpstreamRequest 在指定模型版本上切换手动路由目标。
 type SwitchManagedModelUpstreamRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	ModelId       string                 `protobuf:"bytes,1,opt,name=model_id,json=modelId,proto3" json:"model_id,omitempty"`
-	Candidate     int32                  `protobuf:"varint,2,opt,name=candidate,proto3" json:"candidate,omitempty"`
-	KeyId         string                 `protobuf:"bytes,3,opt,name=key_id,json=keyId,proto3" json:"key_id,omitempty"`
-	Revision      int64                  `protobuf:"varint,4,opt,name=revision,proto3" json:"revision,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 要切换的受管模型标识。
+	ModelId string `protobuf:"bytes,1,opt,name=model_id,json=modelId,proto3" json:"model_id,omitempty"`
+	// 目标候选在模型候选列表中的索引，从 0 开始。
+	Candidate int32 `protobuf:"varint,2,opt,name=candidate,proto3" json:"candidate,omitempty"`
+	// 要使用的目标密钥标识。留空时选择首个可用密钥，无需密钥的目标也使用空字符串。
+	KeyId string `protobuf:"bytes,3,opt,name=key_id,json=keyId,proto3" json:"key_id,omitempty"`
+	// 当前模型配置版本，用于检测并发更新。
+	Revision      int64 `protobuf:"varint,4,opt,name=revision,proto3" json:"revision,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1851,9 +1973,11 @@ func (x *SwitchManagedModelUpstreamRequest) GetRevision() int64 {
 	return 0
 }
 
+// SwitchManagedModelUpstreamResponse 返回切换后的模型。
 type SwitchManagedModelUpstreamResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Model         *ManagedModel          `protobuf:"bytes,1,opt,name=model,proto3" json:"model,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 已保存的新路由配置及版本。
+	Model         *ManagedModel `protobuf:"bytes,1,opt,name=model,proto3" json:"model,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }

@@ -1,8 +1,8 @@
 package relay
 
 import (
+	"cmp"
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -12,8 +12,10 @@ import (
 	"slices"
 	"strings"
 
+	"clara-cloud/ent"
+	"clara-cloud/ent/managedmodel"
+	"clara-cloud/ent/modelchannel"
 	"clara-cloud/internal/audit"
-	"clara-cloud/internal/db"
 	"clara-code/pkg/util/id"
 	"golang.org/x/net/http/httpguts"
 )
@@ -142,54 +144,50 @@ func protectedParameter(name string) bool {
 	}
 }
 
-func (s *Service) Channels(ctx context.Context) ([]Channel, error) {
-	return listConfig(ctx, s.DB, "SELECT config FROM model_channels ORDER BY id", func(row scanner) (Channel, error) {
-		var item Channel
-		var raw string
-		if err := row.Scan(&raw); err != nil {
-			return item, err
+func (s *Service) writeRouting(ctx context.Context, apply func(*ent.Tx) error) error {
+	return s.DB.Write(ctx, func(tx *ent.Tx) error {
+		if err := s.DB.LockInstallation(ctx, tx); err != nil {
+			return err
 		}
-		err := json.Unmarshal([]byte(raw), &item)
-		return item, err
+		return apply(tx)
 	})
 }
 
-type scanner interface{ Scan(...any) error }
-type queryer interface {
-	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
-	QueryRowContext(context.Context, string, ...any) *sql.Row
-}
-
-func listConfig[T any](ctx context.Context, q queryer, statement string, decode func(scanner) (T, error), args ...any) ([]T, error) {
-	rows, err := q.QueryContext(ctx, statement, args...)
+func (s *Service) Channels(ctx context.Context) ([]Channel, error) {
+	rows, err := s.DB.ModelChannel.Query().Select(modelchannel.FieldID, modelchannel.FieldConfig).All(ctx)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	var list []T
-	for rows.Next() {
-		value, err := decode(rows)
+	slices.SortFunc(rows, func(a, b *ent.ModelChannel) int { return cmp.Compare(a.ID, b.ID) })
+	var channels []Channel
+	for _, row := range rows {
+		value, err := decodeChannel(row)
 		if err != nil {
 			return nil, err
 		}
-		list = append(list, value)
+		channels = append(channels, value)
 	}
-	return list, rows.Err()
+	return channels, nil
 }
 
-func (s *Service) channel(ctx context.Context, q queryer, key string) (Channel, credentials, error) {
+func decodeChannel(row *ent.ModelChannel) (Channel, error) {
 	var value Channel
+	err := json.Unmarshal([]byte(row.Config), &value)
+	return value, err
+}
+
+func (s *Service) channel(ctx context.Context, client *ent.Client, key string) (Channel, credentials, error) {
 	secret := credentials{Keys: map[string]string{}, Headers: map[string]string{}}
-	var raw string
-	var encrypted []byte
-	if err := q.QueryRowContext(ctx, "SELECT config,credentials FROM model_channels WHERE id=?", key).Scan(&raw, &encrypted); err != nil {
+	row, err := client.ModelChannel.Get(ctx, key)
+	if err != nil {
+		return Channel{}, secret, err
+	}
+	value, err := decodeChannel(row)
+	if err != nil {
 		return value, secret, err
 	}
-	if err := json.Unmarshal([]byte(raw), &value); err != nil {
-		return value, secret, err
-	}
-	if len(encrypted) > 0 {
-		raw, err := s.key.OpenText("model-channel:"+key, encrypted)
+	if len(row.Credentials) > 0 {
+		raw, err := s.key.OpenText("model-channel:"+key, row.Credentials)
 		if err != nil {
 			return value, secret, err
 		}
@@ -223,15 +221,16 @@ func (s *Service) PutChannel(ctx context.Context, actor audit.Actor, value Chann
 	if value.ID == "" {
 		value.ID = id.New("model-channel")
 	}
-	err := s.DB.Atomic(ctx, []db.Module{db.Accounts, db.Audit}, func(tx *sql.Tx) error {
-		old, previous, err := s.channel(ctx, tx, value.ID)
-		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+	err := s.writeRouting(ctx, func(tx *ent.Tx) error {
+		old, previous, err := s.channel(ctx, tx.Client(), value.ID)
+		if err != nil && !ent.IsNotFound(err) {
 			return err
 		}
+		found := err == nil
 		var before any
-		if err == nil {
+		if found {
 			before = old
-			if err := checkReferences(ctx, tx, value.ID, value.Models, value.Keys); err != nil {
+			if err := checkReferences(ctx, tx.Client(), value.ID, value.Models, value.Keys); err != nil {
 				return err
 			}
 		}
@@ -269,7 +268,18 @@ func (s *Service) PutChannel(ctx context.Context, actor audit.Actor, value Chann
 		if err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO model_channels VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET config=excluded.config,credentials=excluded.credentials`, value.ID, string(raw), encrypted); err != nil {
+		if found {
+			update := tx.ModelChannel.UpdateOneID(value.ID).SetConfig(string(raw))
+			if encrypted == nil {
+				update.ClearCredentials()
+			} else {
+				update.SetCredentials(encrypted)
+			}
+			err = update.Exec(ctx)
+		} else {
+			err = tx.ModelChannel.Create().SetID(value.ID).SetConfig(string(raw)).SetCredentials(encrypted).Exec(ctx)
+		}
+		if err != nil {
 			return err
 		}
 		return audit.Record(ctx, tx, actor, "model_channel.put", value.ID, before, value, map[string]bool{
@@ -388,19 +398,14 @@ func unique(values []string) []string {
 	return out
 }
 
-func checkReferences(ctx context.Context, q queryer, id string, models []string, keys []Key) error {
-	rows, err := q.QueryContext(ctx, "SELECT config FROM managed_models")
+func checkReferences(ctx context.Context, client *ent.Client, id string, models []string, keys []Key) error {
+	rows, err := client.ManagedModel.Query().Select(managedmodel.FieldConfig).All(ctx)
 	if err != nil {
 		return err
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var raw string
+	for _, row := range rows {
 		var model Model
-		if err := rows.Scan(&raw); err != nil {
-			return err
-		}
-		if err := json.Unmarshal([]byte(raw), &model); err != nil {
+		if err := json.Unmarshal([]byte(row.Config), &model); err != nil {
 			return err
 		}
 		for _, candidate := range model.Candidates {
@@ -409,21 +414,19 @@ func checkReferences(ctx context.Context, q queryer, id string, models []string,
 			}
 		}
 	}
-	return rows.Err()
+	return nil
 }
 
 func hasKey(keys []Key, id string) bool {
 	return slices.ContainsFunc(keys, func(key Key) bool { return key.ID == id })
 }
 
-func channelConfig(ctx context.Context, q queryer, id string) (Channel, error) {
-	var value Channel
-	var raw string
-	if err := q.QueryRowContext(ctx, "SELECT config FROM model_channels WHERE id=?", id).Scan(&raw); err != nil {
-		return value, err
+func channelConfig(ctx context.Context, client *ent.Client, id string) (Channel, error) {
+	row, err := client.ModelChannel.Query().Where(modelchannel.IDEQ(id)).Select(modelchannel.FieldConfig).Only(ctx)
+	if err != nil {
+		return Channel{}, err
 	}
-	err := json.Unmarshal([]byte(raw), &value)
-	return value, err
+	return decodeChannel(row)
 }
 
 func (s *Service) RevealChannelValue(ctx context.Context, actor audit.Actor, channelID, keyID, header string) (string, error) {
@@ -431,8 +434,8 @@ func (s *Service) RevealChannelValue(ctx context.Context, actor audit.Actor, cha
 		return "", ErrRoute
 	}
 	var value string
-	err := s.DB.Atomic(ctx, []db.Module{db.Accounts, db.Audit}, func(tx *sql.Tx) error {
-		_, secrets, err := s.channel(ctx, tx, channelID)
+	err := s.writeRouting(ctx, func(tx *ent.Tx) error {
+		_, secrets, err := s.channel(ctx, tx.Client(), channelID)
 		if err != nil {
 			return err
 		}
@@ -447,7 +450,7 @@ func (s *Service) RevealChannelValue(ctx context.Context, actor audit.Actor, cha
 			details["header_name"] = header
 		}
 		if !found {
-			return sql.ErrNoRows
+			return &ent.NotFoundError{}
 		}
 		return audit.Record(ctx, tx, actor, "model_channel.value.reveal", channelID, nil, nil, details)
 	})
@@ -458,39 +461,63 @@ func (s *Service) RevealChannelValue(ctx context.Context, actor audit.Actor, cha
 }
 
 func (s *Service) DeleteChannel(ctx context.Context, actor audit.Actor, id string) error {
-	return s.DB.Atomic(ctx, []db.Module{db.Accounts, db.Audit}, func(tx *sql.Tx) error {
-		var value Channel
-		var raw string
-		if err := tx.QueryRowContext(ctx, "SELECT config FROM model_channels WHERE id=?", id).Scan(&raw); err != nil {
+	return s.writeRouting(ctx, func(tx *ent.Tx) error {
+		value, err := channelConfig(ctx, tx.Client(), id)
+		if err != nil {
 			return err
 		}
-		if err := json.Unmarshal([]byte(raw), &value); err != nil {
+		if err := checkReferences(ctx, tx.Client(), id, nil, nil); err != nil {
 			return err
 		}
-		if err := checkReferences(ctx, tx, id, nil, nil); err != nil {
-			return err
-		}
-		if _, err := tx.ExecContext(ctx, "DELETE FROM model_channels WHERE id=?", id); err != nil {
+		if err := tx.ModelChannel.DeleteOneID(id).Exec(ctx); err != nil {
 			return err
 		}
 		return audit.Record(ctx, tx, actor, "model_channel.delete", id, value, nil, nil)
 	})
 }
 
-const modelFields = "config,active,revision,price_version"
+type storedModel struct {
+	Model
+	ActiveIndex int `json:"active_index"`
+}
 
-func scanModel(row scanner) (Model, error) {
-	var value Model
-	var raw string
-	if err := row.Scan(&raw, &value.Active, &value.Revision, &value.PriceVersion); err != nil {
-		return value, err
+func decodeModel(row *ent.ManagedModel) (Model, error) {
+	value := storedModel{Model: Model{Revision: row.Revision, PriceVersion: row.PriceVersion}}
+	if row.Active {
+		value.ActiveIndex = 1
 	}
-	err := json.Unmarshal([]byte(raw), &value)
-	return value, err
+	err := json.Unmarshal([]byte(row.Config), &value)
+	value.Active = value.ActiveIndex
+	return value.Model, err
+}
+
+func modelConfig(ctx context.Context, client *ent.Client, id string) (Model, error) {
+	row, err := client.ManagedModel.Get(ctx, id)
+	if err != nil {
+		return Model{}, err
+	}
+	return decodeModel(row)
 }
 
 func (s *Service) Managed(ctx context.Context) ([]Model, error) {
-	return listConfig(ctx, s.DB, "SELECT "+modelFields+" FROM managed_models ORDER BY id", scanModel)
+	return managedModels(ctx, s.DB.Client)
+}
+
+func managedModels(ctx context.Context, client *ent.Client) ([]Model, error) {
+	rows, err := client.ManagedModel.Query().All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	slices.SortFunc(rows, func(a, b *ent.ManagedModel) int { return cmp.Compare(a.ID, b.ID) })
+	var models []Model
+	for _, row := range rows {
+		value, err := decodeModel(row)
+		if err != nil {
+			return nil, err
+		}
+		models = append(models, value)
+	}
+	return models, nil
 }
 
 func (s *Service) PutModel(ctx context.Context, actor audit.Actor, value Model) (Model, error) {
@@ -520,13 +547,14 @@ func (s *Service) PutModel(ctx context.Context, actor audit.Actor, value Model) 
 			return Model{}, ErrRoute
 		}
 	}
-	err := s.DB.Atomic(ctx, []db.Module{db.Accounts, db.Audit}, func(tx *sql.Tx) error {
-		old, err := scanModel(tx.QueryRowContext(ctx, "SELECT "+modelFields+" FROM managed_models WHERE id=?", value.ID))
-		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+	err := s.writeRouting(ctx, func(tx *ent.Tx) error {
+		old, err := modelConfig(ctx, tx.Client(), value.ID)
+		if err != nil && !ent.IsNotFound(err) {
 			return err
 		}
+		found := err == nil
 		var before any
-		if err == nil {
+		if found {
 			before = modelAudit(old)
 		}
 		if value.Revision != old.Revision {
@@ -538,7 +566,7 @@ func (s *Service) PutModel(ctx context.Context, actor audit.Actor, value Model) 
 				return ErrRoute
 			}
 			seen[candidate] = true
-			channel, err := channelConfig(ctx, tx, candidate.ChannelID)
+			channel, err := channelConfig(ctx, tx.Client(), candidate.ChannelID)
 			if err != nil {
 				return err
 			}
@@ -566,19 +594,26 @@ func (s *Service) PutModel(ctx context.Context, actor audit.Actor, value Model) 
 				if err != nil {
 					return err
 				}
-				if err := tx.QueryRowContext(ctx, "INSERT INTO model_prices(model_id,price) VALUES(?,?) RETURNING version", value.ID, string(raw)).Scan(&value.PriceVersion); err != nil {
+				price, err := tx.ModelPrice.Create().SetModelID(value.ID).SetPrice(string(raw)).Save(ctx)
+				if err != nil {
 					return err
 				}
+				value.PriceVersion = price.ID
 			}
 		}
 		value.Revision++
-		raw, err := json.Marshal(value)
+		raw, err := json.Marshal(storedModel{Model: value, ActiveIndex: value.Active})
 		if err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO managed_models(id,config,active,revision,price_version) VALUES(?,?,?,?,?)
-		ON CONFLICT(id) DO UPDATE SET config=excluded.config,active=excluded.active,revision=excluded.revision,price_version=excluded.price_version`,
-			value.ID, string(raw), value.Active, value.Revision, value.PriceVersion); err != nil {
+		if found {
+			err = tx.ManagedModel.UpdateOneID(value.ID).SetConfig(string(raw)).SetActive(value.Active != 0).
+				SetRevision(value.Revision).SetPriceVersion(value.PriceVersion).Exec(ctx)
+		} else {
+			err = tx.ManagedModel.Create().SetID(value.ID).SetConfig(string(raw)).SetActive(value.Active != 0).
+				SetRevision(value.Revision).SetPriceVersion(value.PriceVersion).Exec(ctx)
+		}
+		if err != nil {
 			return err
 		}
 		return audit.Record(ctx, tx, actor, "model.put", value.ID, before, modelAudit(value), nil)
@@ -595,12 +630,12 @@ func modelAudit(value Model) any {
 }
 
 func (s *Service) DeleteModel(ctx context.Context, actor audit.Actor, id string) error {
-	return s.DB.Atomic(ctx, []db.Module{db.Accounts, db.Audit}, func(tx *sql.Tx) error {
-		old, err := scanModel(tx.QueryRowContext(ctx, "SELECT "+modelFields+" FROM managed_models WHERE id=?", id))
+	return s.writeRouting(ctx, func(tx *ent.Tx) error {
+		old, err := modelConfig(ctx, tx.Client(), id)
 		if err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, "DELETE FROM managed_models WHERE id=?", id); err != nil {
+		if err := tx.ManagedModel.DeleteOneID(id).Exec(ctx); err != nil {
 			return err
 		}
 		return audit.Record(ctx, tx, actor, "model.delete", id, modelAudit(old), nil, nil)

@@ -3,7 +3,6 @@ package agent
 import (
 	"context"
 	"crypto/sha256"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -11,10 +10,20 @@ import (
 	"slices"
 	"strings"
 
+	"clara-cloud/ent"
+	"clara-cloud/ent/contextoperation"
+	conv "clara-cloud/ent/conversation"
+	"clara-cloud/ent/delegation"
+	msg "clara-cloud/ent/message"
+	"clara-cloud/ent/predicate"
+	"clara-cloud/ent/queueoperation"
+	"clara-cloud/ent/residentevent"
+	"clara-cloud/ent/run"
+	sub "clara-cloud/ent/submission"
+	"clara-cloud/ent/turninput"
 	"clara-cloud/internal/agentfs"
 	"clara-cloud/internal/blob"
-	"clara-cloud/internal/db"
-	"clara-cloud/internal/db/query"
+	"clara-cloud/internal/db/entstore"
 	"clara-cloud/internal/logging"
 	"clara-cloud/internal/relay"
 	"clara-code/pkg/util/id"
@@ -61,26 +70,30 @@ type SubmitInput struct {
 
 type SubmissionResult struct{ TurnID, MessageID, Status string }
 
-func ReadQueue(ctx context.Context, tx query.DBTX, conversation string) (Queue, error) {
+func queuedSubmissions(conversation string) []predicate.Submission {
+	return []predicate.Submission{sub.ConversationIDEQ(conversation), sub.StatusEQ(sub.StatusQueued)}
+}
+
+func ReadQueue(ctx context.Context, tx *ent.Tx, conversation string) (Queue, error) {
 	var result Queue
-	queue, err := query.New(tx).AgentQueueState(ctx, conversation)
+	chat, err := tx.Conversation.Get(ctx, conversation)
 	if err != nil {
 		return result, err
 	}
-	result.Paused, result.Version = queue.QueuePaused != 0, queue.QueueVersion
-	rows, err := query.New(tx).AgentQueuedSubmissions(ctx, conversation)
+	result.Paused, result.Version = chat.QueuePaused, chat.QueueVersion
+	rows, err := tx.Submission.Query().Where(queuedSubmissions(conversation)...).Order(ent.Asc(sub.FieldID)).All(ctx)
 	if err != nil {
 		return result, err
 	}
 	for _, row := range rows {
-		var item Submission
-		var files, skills string
-		item.ID, item.Role, item.SourceAgentID, item.SourceName, item.Text, item.ReplyTo, files, item.Draft, skills, item.CreatedAt = row.ID, row.Role, row.SourceAgentID, row.SourceName, row.Body, row.ReplyTo, row.Attachments, row.Draft, row.Skills, row.CreatedAt
-		item.QuestionQuote = row.QuestionQuote
-		if err := json.Unmarshal([]byte(files), &item.Attachments); err != nil {
+		item := Submission{
+			ID: row.Key, Role: row.Role, SourceAgentID: row.SourceAgentID, SourceName: row.SourceName, Text: row.Body,
+			ReplyTo: row.ReplyTo, QuestionQuote: row.QuestionQuote, Draft: row.Draft, CreatedAt: row.CreatedAt,
+		}
+		if err := json.Unmarshal(row.Attachments, &item.Attachments); err != nil {
 			return result, err
 		}
-		if err := json.Unmarshal([]byte(skills), &item.Skills); err != nil {
+		if err := json.Unmarshal(row.Skills, &item.Skills); err != nil {
 			return result, err
 		}
 		result.Messages = append(result.Messages, item)
@@ -88,17 +101,21 @@ func ReadQueue(ctx context.Context, tx query.DBTX, conversation string) (Queue, 
 	return result, nil
 }
 
-func queueChanged(ctx context.Context, tx *sql.Tx, conversation string) error {
-	if err := query.New(tx).BumpAgentQueue(ctx, query.BumpAgentQueueParams{UpdatedAt: now(), ID: conversation}); err != nil {
+func queueChanged(ctx context.Context, store *entstore.Store, tx *ent.Tx, conversation string) error {
+	chat, err := tx.Conversation.UpdateOneID(conversation).AddQueueVersion(1).SetUpdatedAt(now()).Save(ctx)
+	if err != nil {
 		return err
 	}
-	return insertEvent(ctx, tx, conversation, "", "queue", "")
+	if !chat.Temporary {
+		store.NotifyAccountActivityAfterCommit(tx, chat.AccountID)
+	}
+	return insertEvent(ctx, store, tx, conversation, "", "queue", "")
 }
 
 func (s *Service) MessageQueue(ctx context.Context, account, conversation string) (Queue, error) {
 	var result Queue
-	err := s.DB.Transaction(ctx, func(tx *sql.Tx) error {
-		if _, err := query.New(tx).Conversation(ctx, query.ConversationParams{AccountID: account, ID: conversation}); err != nil {
+	err := s.DB.Read(ctx, func(tx *ent.Tx) error {
+		if _, err := ownedConversation(ctx, tx.Client(), account, conversation); err != nil {
 			return err
 		}
 		var err error
@@ -121,12 +138,12 @@ func (s *Service) submit(ctx context.Context, account, conversation string, in S
 	return result, err
 }
 
-func (s *Service) submitQuestionAnswer(ctx context.Context, tx *sql.Tx, account, conversation, body, quote string) error {
+func (s *Service) submitQuestionAnswer(ctx context.Context, tx *ent.Tx, account, conversation, body, quote string) error {
 	_, err := s.enqueue(ctx, account, conversation, SubmitInput{Text: body, questionQuote: quote}, nil, tx)
 	return err
 }
 
-func (s *Service) enqueue(ctx context.Context, account, conversation string, in SubmitInput, source *dispatchSource, answerTx *sql.Tx) (SubmissionResult, error) {
+func (s *Service) enqueue(ctx context.Context, account, conversation string, in SubmitInput, source *dispatchSource, answerTx *ent.Tx) (SubmissionResult, error) {
 	var result SubmissionResult
 	if answerTx == nil {
 		in.Text = strings.TrimSpace(in.Text)
@@ -182,37 +199,45 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 	}
 	attachments, _ := json.Marshal(files)
 	skills, _ := json.Marshal(in.Skills)
-	write := s.DB.Transaction
+	write := s.DB.Write
 	if answerTx != nil {
-		write = func(_ context.Context, fn func(*sql.Tx) error) error { return fn(answerTx) }
-	} else if len(files) > 0 {
-		write = func(ctx context.Context, fn func(*sql.Tx) error) error {
-			return s.DB.Atomic(ctx, []db.Module{db.Files}, fn)
-		}
+		write = func(_ context.Context, fn func(*ent.Tx) error) error { return fn(answerTx) }
 	}
-	err = write(ctx, func(tx *sql.Tx) error {
+	err = write(ctx, func(tx *ent.Tx) error {
+		if answerTx == nil {
+			if _, err := s.DB.LockAccount(ctx, tx, account); err != nil {
+				return err
+			}
+		}
 		if source != nil {
-			delegatorName, err := query.New(tx).AgentDelegatorName(ctx, query.AgentDelegatorNameParams{RunID: source.Run, ConversationID: owner, AccountID: account})
+			delegator, err := tx.Run.Query().Where(run.IDEQ(source.Run), run.ConversationIDEQ(owner), run.StateEQ(run.StateRunning),
+				run.KindEQ(run.KindClara), run.HasConversationWith(conv.AccountIDEQ(account))).WithConversation().Only(ctx)
 			if err != nil {
 				return err
 			}
-			name = delegatorName
-			var hash string
-			existingDispatch, err := query.New(tx).AgentDispatchByID(ctx, source.ID())
+			name = delegator.Edges.Conversation.Title
+			existing, err := tx.Delegation.Get(ctx, source.ID())
 			if err == nil {
-				hash, result.MessageID, result.TurnID, result.Status = existingDispatch.RequestHash, existingDispatch.MessageID, existingDispatch.TurnID, existingDispatch.Status
-			}
-			if err == nil {
-				if hash != dispatchHash(conversation, raw, source.Approve) {
+				if existing.RequestHash != dispatchHash(conversation, raw, source.Approve) {
 					return fmt.Errorf("%w: 同一委派调用不能修改参数", ErrInvalid)
+				}
+				result.MessageID, result.TurnID, result.Status = existing.MessageID, existing.TurnID, existing.Status
+				if result.Status == "pending" {
+					result.Status = "queued"
+					item, err := tx.Submission.Query().Where(sub.KeyEQ(existing.MessageID)).Only(ctx)
+					if err == nil {
+						result.Status = string(item.Status)
+					} else if !ent.IsNotFound(err) {
+						return err
+					}
 				}
 				return nil
 			}
-			if !errors.Is(err, sql.ErrNoRows) {
+			if !ent.IsNotFound(err) {
 				return err
 			}
 		}
-		c, err := query.New(tx).Conversation(ctx, query.ConversationParams{AccountID: account, ID: conversation})
+		c, err := lockOwnedConversation(ctx, s.DB, tx, account, conversation)
 		if err != nil {
 			return err
 		}
@@ -220,27 +245,30 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 			return ErrNotOrdinary
 		}
 		if source != nil {
-			if err := requireSharedMemory(ctx, query.New(tx), account, conversation); err != nil {
+			if err := requireSharedMemory(ctx, tx.Client(), account, conversation); err != nil {
 				return err
 			}
 		}
 		if c.Kind == "clara" {
-			c.PlanMode = 0
+			c.PlanMode = false
 		}
 		if source != nil && source.Approve {
-			exists, err := query.New(tx).AgentHasSubmissionOrMessage(ctx, result.MessageID)
+			exists, err := tx.Message.Query().Where(msg.KeyEQ(result.MessageID)).Exist(ctx)
+			if err == nil && !exists {
+				exists, err = tx.Submission.Query().Where(sub.KeyEQ(result.MessageID)).Exist(ctx)
+			}
 			if err != nil {
 				return err
 			}
-			if exists != 0 {
+			if exists {
 				return ErrStalePlan
 			}
 		}
 		var previous string
-		existing, queryErr := query.New(tx).AgentExistingSubmission(ctx, result.MessageID)
+		existing, queryErr := tx.Submission.Query().Where(sub.KeyEQ(result.MessageID)).Only(ctx)
 		err = queryErr
 		if err == nil {
-			previous, result.TurnID, result.Status = existing.Fingerprint, existing.TurnID, existing.Status
+			previous, result.TurnID, result.Status = existing.Fingerprint, existing.TurnID, string(existing.Status)
 		}
 		if err == nil {
 			if previous == "" {
@@ -252,7 +280,7 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 			}
 			return nil
 		}
-		if !errors.Is(err, sql.ErrNoRows) {
+		if !ent.IsNotFound(err) {
 			return err
 		}
 		oldTurn, found, err := existingSubmission(ctx, tx, result.MessageID, in, files)
@@ -262,24 +290,22 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 		if found {
 			result.TurnID = oldTurn
 			result.Status = "delivered"
-			var unread bool
-			unreadValue, err := query.New(tx).AgentUnreadRunInput(ctx, result.MessageID)
+			unread, err := tx.TurnInput.Query().Where(turninput.DeliveredEQ(false), turninput.HasMessageWith(msg.KeyEQ(result.MessageID))).Exist(ctx)
 			if err != nil {
 				return err
 			}
-			unread = unreadValue != 0
 			if unread {
 				result.Status = "steering"
 			}
 			return nil
 		}
-		if c.Locked != 0 {
+		if c.Locked {
 			return ErrLocked
 		}
-		if c.Archived != 0 {
+		if c.Archived {
 			return ErrArchived
 		}
-		rewriting, err := contextOperationRunning(ctx, query.New(tx), conversation)
+		rewriting, err := contextOperationRunning(ctx, tx.Client(), conversation)
 		if err != nil {
 			return err
 		}
@@ -294,12 +320,12 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 			if err := approveLatestPlan(ctx, tx, c, in.ReplyTo); err != nil {
 				return err
 			}
-			c.PlanMode = 0
+			c.PlanMode = false
 		}
 		if err := s.canSubmit(ctx, tx, account, conversation); err != nil {
 			return err
 		}
-		project, err := readProject(ctx, query.New(tx), account, c.GroupID)
+		project, err := readProject(ctx, tx.Client(), account, c.GroupID)
 		if err != nil {
 			return err
 		}
@@ -311,28 +337,26 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 			if _, allowed := agentfs.WorkspaceName(root, file.Path); !allowed {
 				return ErrInvalid
 			}
-			digest, err := query.New(tx).AgentAttachmentDigest(ctx, query.AgentAttachmentDigestParams{AccountID: account, Path: file.Path})
-			if err != nil {
-				return err
-			}
-			if !digest.Valid {
-				return ErrInvalid
-			}
+		}
+		if err := validateAttachmentFiles(ctx, tx, account, files); err != nil {
+			return err
 		}
 		if in.ReplyTo != "" {
-			if _, err := query.New(tx).AgentReplyExists(ctx, query.AgentReplyExistsParams{ConversationID: conversation, ID: in.ReplyTo}); err != nil {
+			if _, err := replyMessage(ctx, tx.Client(), conversation, in.ReplyTo); err != nil {
 				return err
 			}
 		}
 		quote := in.questionQuote
 		if in.WithdrawnMessageID != "" {
-			quote, err = query.New(tx).AgentWithdrawnQuestionQuote(ctx, query.AgentWithdrawnQuestionQuoteParams{ConversationID: conversation, ID: in.WithdrawnMessageID})
+			withdrawn, err := tx.Submission.Query().Where(sub.ConversationIDEQ(conversation), sub.KeyEQ(in.WithdrawnMessageID),
+				sub.StatusEQ(sub.StatusRemoved)).Only(ctx)
 			if err != nil {
 				return err
 			}
+			quote = withdrawn.QuestionQuote
 		}
-		if mode == "steer" && c.QueuePaused != 0 {
-			pending, err := query.New(tx).AgentQueuedSubmissionCount(ctx, conversation)
+		if mode == "steer" && c.QueuePaused {
+			pending, err := tx.Submission.Query().Where(queuedSubmissions(conversation)...).Count(ctx)
 			if err != nil {
 				return err
 			}
@@ -345,18 +369,18 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 				return ErrQueueChanged
 			}
 			if queueAction == "clear" {
-				if err := cancelDelegations(ctx, tx, conversation, "", "排队消息已清空"); err != nil {
+				if err := cancelDelegations(ctx, s.DB, tx, conversation, "", "排队消息已清空"); err != nil {
 					return err
 				}
-				if err := query.New(tx).RemoveAgentQueuedSubmissions(ctx, conversation); err != nil {
+				if err := removeSubmissions(ctx, tx, conversation, ""); err != nil {
 					return err
 				}
 			}
 			if mode == "steer" {
-				if err := query.New(tx).ResumeAgentQueue(ctx, conversation); err != nil {
+				if err := tx.Conversation.UpdateOneID(conversation).SetQueuePaused(false).Exec(ctx); err != nil {
 					return err
 				}
-				c.QueuePaused = 0
+				c.QueuePaused = false
 			}
 		} else if queueAction != "" {
 			return ErrQueueChanged
@@ -372,7 +396,7 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 				alias, err = s.SelectModel(ctx, tx, requested, "")
 				if err == nil {
 					effort = ""
-					err = query.New(tx).ClearAgentReasoningEffort(ctx, conversation)
+					err = tx.Conversation.UpdateOneID(conversation).SetReasoningEffort("").Exec(ctx)
 				}
 			}
 			if err != nil {
@@ -380,71 +404,72 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 			}
 		}
 		if in.Selection != nil {
-			if err := query.New(tx).SetAgentModel(ctx, query.SetAgentModelParams{ModelAlias: in.Selection.Alias, ReasoningEffort: effort, ID: conversation}); err != nil {
+			if err := tx.Conversation.UpdateOneID(conversation).SetModelAlias(in.Selection.Alias).SetReasoningEffort(effort).Exec(ctx); err != nil {
 				return err
 			}
 		}
-		if err := query.New(tx).InsertAgentSubmission(ctx, query.InsertAgentSubmissionParams{
-			ID: result.MessageID, ConversationID: conversation, Role: role,
-			SourceAgentID: owner, SourceName: name, Body: in.Text,
-			ReplyTo: in.ReplyTo, QuestionQuote: quote, Attachments: string(attachments), Draft: draft,
-			Skills: string(skills), Mode: mode, Status: "queued",
-			Fingerprint: fingerprint, ModelAlias: alias, ReasoningEffort: effort,
-			PlanMode: c.PlanMode, CreatedAt: now(),
-		}); err != nil {
+		created := now()
+		item, err := tx.Submission.Create().SetKey(result.MessageID).SetConversationID(conversation).SetRole(role).
+			SetSourceAgentID(owner).SetSourceName(name).SetBody(in.Text).SetReplyTo(in.ReplyTo).SetQuestionQuote(quote).
+			SetAttachments(attachments).SetDraft(draft).SetSkills(skills).SetMode(sub.Mode(mode)).SetStatus(sub.StatusQueued).
+			SetFingerprint(fingerprint).SetModelAlias(alias).SetReasoningEffort(effort).SetPlanMode(c.PlanMode).SetCreatedAt(created).Save(ctx)
+		if err != nil {
 			return err
 		}
+		if c.Kind == conv.KindClara {
+			if err := upsertResidentInput(ctx, tx, conversation, item.Key, item.Role, "", created); err != nil {
+				return err
+			}
+		}
 		if source != nil {
-			if err := query.New(tx).InsertAgentDelegation(ctx, query.InsertAgentDelegationParams{
-				ID: source.ID(), SourceAgentID: owner, SourceRunID: source.Run,
-				CallID: source.Call, RequestHash: dispatchHash(conversation, raw, source.Approve), TargetID: conversation,
-				TargetTitle: c.Title, MessageID: result.MessageID, CreatedAt: now(),
-			}); err != nil {
+			if err := tx.Delegation.Create().SetID(source.ID()).SetSourceAgentID(owner).SetSourceRunID(source.Run).
+				SetCallID(source.Call).SetRequestHash(dispatchHash(conversation, raw, source.Approve)).
+				SetTargetID(conversation).SetTargetTitle(c.Title).SetMessageID(result.MessageID).SetCreatedAt(created).Exec(ctx); err != nil {
 				return err
 			}
 		}
 		var turn string
-		turn, err = query.New(tx).AgentActiveRun(ctx, conversation)
-		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		turn, err = activeRunID(ctx, tx.Client(), conversation)
+		if err != nil && !ent.IsNotFound(err) {
 			return err
 		}
-		if !rewriting && (mode == "steer" || turn == "") && c.QueuePaused == 0 && c.Paused == 0 {
+		if !rewriting && (mode == "steer" || turn == "") && !c.QueuePaused && !c.Paused {
 			next := result.MessageID
 			if mode == "queue" {
-				nextSubmission, err := query.New(tx).AgentNextSubmission(ctx, conversation)
+				nextSubmission, err := nextQueuedSubmission(ctx, tx, conversation)
 				if err != nil {
 					return err
 				}
 				next = nextSubmission
 			}
-			if err := s.attachSubmission(ctx, tx, account, conversation, next, turn); err != nil && !(source != nil && errors.Is(err, ErrBusy)) {
+			if err := s.attachSubmission(ctx, tx, c, next, turn); err != nil && !(source != nil && errors.Is(err, ErrBusy)) {
 				return err
 			}
 		}
-		if err := setConversationTitleFallback(ctx, query.New(tx), conversation, in.Text, files); err != nil {
+		if err := setConversationTitleFallback(ctx, tx, conversation, in.Text, files); err != nil {
 			return err
 		}
-		if err := queueChanged(ctx, tx, conversation); err != nil {
+		if err := queueChanged(ctx, s.DB, tx, conversation); err != nil {
 			return err
 		}
-		submission, err := query.New(tx).AgentSubmissionStatus(ctx, result.MessageID)
+		submission, err := tx.Submission.Get(ctx, item.ID)
 		if err != nil {
 			return err
 		}
-		result.TurnID, result.Status = submission.TurnID, submission.Status
+		result.TurnID, result.Status = submission.TurnID, string(submission.Status)
 		return nil
 	})
 	return result, err
 }
 
 // Older clients may retry a submission whose receipt predates the queue schema.
-func existingSubmission(ctx context.Context, tx *sql.Tx, message string, in SubmitInput, files []MessageAttachment) (string, bool, error) {
+func existingSubmission(ctx context.Context, tx *ent.Tx, message string, in SubmitInput, files []MessageAttachment) (string, bool, error) {
 	var turn, body, reply, raw string
-	existing, err := query.New(tx).AgentExistingMessage(ctx, message)
+	existing, err := tx.Message.Query().Where(msg.KeyEQ(message)).Only(ctx)
 	if err == nil {
-		turn, body, reply, raw = existing.TurnID, existing.Body, existing.ReplyTo, existing.Attachments
+		turn, body, reply, raw = existing.TurnID, existing.Body, existing.ReplyTo, string(existing.Attachments)
 	}
-	if errors.Is(err, sql.ErrNoRows) {
+	if ent.IsNotFound(err) {
 		return "", false, nil
 	}
 	if err != nil {
@@ -460,18 +485,17 @@ func existingSubmission(ctx context.Context, tx *sql.Tx, message string, in Subm
 	return turn, true, nil
 }
 
-func (s *Service) canSubmit(ctx context.Context, tx *sql.Tx, account, conversation string) error {
-	var blocked bool
-	blockedValue, err := query.New(tx).AgentHasUnconfirmedRunWhenActive(ctx, conversation)
+func (s *Service) canSubmit(ctx context.Context, tx *ent.Tx, account, conversation string) error {
+	blocked, err := tx.Run.Query().Where(run.ConversationIDEQ(conversation), unconfirmedRun(),
+		run.HasConversationWith(conv.PausedEQ(false))).Exist(ctx)
 	if err != nil {
 		return err
 	}
-	blocked = blockedValue != 0
 	if blocked {
 		return ErrConfirmation
 	}
 	if s.QuotaTokensPerMonth > 0 {
-		used, err := monthUsage(ctx, tx, account)
+		used, err := monthUsage(ctx, tx.Client(), account)
 		if err != nil {
 			return err
 		}
@@ -482,91 +506,148 @@ func (s *Service) canSubmit(ctx context.Context, tx *sql.Tx, account, conversati
 	return nil
 }
 
-func (s *Service) attachSubmission(ctx context.Context, tx *sql.Tx, account, conversation, message, turn string) error {
-	var role, owner, name, body, reply, attachments, alias, effort string
-	var plan, created int64
-	submission, err := query.New(tx).AgentSubmissionForRun(ctx, query.AgentSubmissionForRunParams{ID: message, ConversationID: conversation})
+func nextQueuedSubmission(ctx context.Context, tx *ent.Tx, conversation string) (string, error) {
+	for _, mode := range []sub.Mode{sub.ModeSteer, sub.ModeQueue} {
+		item, err := tx.Submission.Query().Where(queuedSubmissions(conversation)...).Where(sub.ModeEQ(mode)).
+			Order(ent.Asc(sub.FieldID)).First(ctx)
+		if err == nil {
+			return item.Key, nil
+		}
+		if !ent.IsNotFound(err) {
+			return "", err
+		}
+	}
+	return "", &ent.NotFoundError{}
+}
+
+func (s *Service) attachSubmission(ctx context.Context, tx *ent.Tx, chat *ent.Conversation, message, turn string) error {
+	item, err := tx.Submission.Query().Where(queuedSubmissions(chat.ID)...).Where(sub.KeyEQ(message)).Only(ctx)
 	if err != nil {
 		return err
 	}
-	role, owner, name, body, reply, attachments, alias, effort, plan, created = submission.Role, submission.SourceAgentID, submission.SourceName, submission.Body, submission.ReplyTo, submission.Attachments, submission.ModelAlias, submission.ReasoningEffort, submission.PlanMode, submission.CreatedAt
 	if turn == "" {
 		if s.QuotaConcurrentTurns > 0 {
-			active, err := query.New(tx).AgentActiveRunCount(ctx, account)
+			active, err := activeRunCount(ctx, tx.Client(), chat.AccountID)
 			if err != nil {
 				return err
 			}
-			if active >= int64(s.QuotaConcurrentTurns) {
+			if active >= s.QuotaConcurrentTurns {
 				return ErrBusy
 			}
 		}
 		turn = id.New("turn")
-		if err := query.New(tx).InsertQueuedAgentRun(ctx, query.InsertQueuedAgentRunParams{
-			RunID: turn, ConversationID: conversation, StartedAt: now(),
-			ModelAlias: alias, ReasoningEffort: effort, PlanMode: sql.NullInt64{Int64: plan, Valid: true},
-		}); err != nil {
+		if _, err := createQueuedRun(ctx, tx, chat, turn, item.ModelAlias, item.ReasoningEffort, item.PlanMode && chat.Kind == conv.KindOrdinary); err != nil {
 			return err
 		}
 	}
-	if err := query.New(tx).InsertAgentSubmissionMessage(ctx, query.InsertAgentSubmissionMessageParams{
-		ID: message, ConversationID: conversation, TurnID: turn,
-		Role: role, SourceAgentID: owner, SourceName: name,
-		Body: body, ReplyTo: reply, QuestionQuote: submission.QuestionQuote, Attachments: attachments,
-		CreatedAt: created,
-	}); err != nil {
+	incoming, err := tx.Message.Query().Where(msg.KeyEQ(message)).Only(ctx)
+	if ent.IsNotFound(err) {
+		incoming, err = tx.Message.Create().SetKey(message).SetConversationID(chat.ID).SetTurnID(turn).SetRole(item.Role).
+			SetSourceAgentID(item.SourceAgentID).SetSourceName(item.SourceName).SetBody(item.Body).SetReplyTo(item.ReplyTo).
+			SetQuestionQuote(item.QuestionQuote).SetAttachments(item.Attachments).SetCreatedAt(item.CreatedAt).Save(ctx)
+	} else if err == nil {
+		err = tx.Message.UpdateOneID(incoming.ID).SetTurnID(turn).Exec(ctx)
+	}
+	if err != nil {
 		return err
 	}
-	if err := query.New(tx).InsertAgentRunInput(ctx, query.InsertAgentRunInputParams{TurnID: turn, MessageID: message}); err != nil {
+	if err := addRunInput(ctx, tx, incoming, turn); err != nil {
 		return err
 	}
-	if err := query.New(tx).SteerAgentSubmission(ctx, query.SteerAgentSubmissionParams{TurnID: turn, ID: message}); err != nil {
+	if err := tx.Submission.UpdateOneID(item.ID).SetTurnID(turn).SetStatus(sub.StatusSteering).Exec(ctx); err != nil {
 		return err
 	}
-	if err := query.New(tx).LinkAgentDelegationRun(ctx, query.LinkAgentDelegationRunParams{TurnID: turn, MessageID: message}); err != nil {
+	if err := tx.Delegation.Update().Where(delegation.MessageIDEQ(message), delegation.StatusEQ("pending")).SetTurnID(turn).Exec(ctx); err != nil {
 		return err
 	}
-	return insertEvent(ctx, tx, conversation, turn, "message", "")
+	return insertEvent(ctx, s.DB, tx, chat.ID, turn, "message", "")
+}
+
+func removeSubmissions(ctx context.Context, tx *ent.Tx, conversation, key string) error {
+	query := tx.Submission.Query().Where(queuedSubmissions(conversation)...)
+	if key != "" {
+		query.Where(sub.KeyEQ(key))
+	}
+	items, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, item := range items {
+		if err := tx.Submission.UpdateOneID(item.ID).SetStatus(sub.StatusRemoved).Exec(ctx); err != nil {
+			return err
+		}
+		if err := tx.ResidentEvent.Update().Where(residentevent.KeyEQ(item.Key), residentevent.DeliveredEQ(false)).
+			SetDelivered(true).SetRunID("").Exec(ctx); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // Unread inputs survive the end of a run, including legacy channel submissions.
-func releaseInputs(ctx context.Context, tx *sql.Tx, j job) error {
-	if err := query.New(tx).ReleaseAgentResidentEvents(ctx, j.turn); err != nil {
+func releaseInputs(ctx context.Context, store *entstore.Store, tx *ent.Tx, j job) error {
+	if err := tx.ResidentEvent.Update().Where(residentevent.RunIDEQ(j.turn), residentevent.DeliveredEQ(false)).SetRunID("").Exec(ctx); err != nil {
 		return err
 	}
-	if err := query.New(tx).RequeueAgentRunInputs(ctx, j.turn); err != nil {
+	current, err := tx.Run.Get(ctx, j.turn)
+	if err != nil {
 		return err
 	}
-	if err := query.New(tx).DeleteUnreadAgentRunInputs(ctx, j.turn); err != nil {
+	pending := []predicate.TurnInput{turninput.TurnIDEQ(j.turn), turninput.DeliveredEQ(false)}
+	inputs, err := tx.TurnInput.Query().Where(pending...).WithMessage().Order(ent.Asc(turninput.FieldID)).All(ctx)
+	if err != nil {
 		return err
 	}
-	return queueChanged(ctx, tx, j.conversation)
+	for _, input := range inputs {
+		message := input.Edges.Message
+		if err := tx.Submission.Create().SetKey(message.Key).SetConversationID(message.ConversationID).SetRole(message.Role).
+			SetBody(message.Body).SetReplyTo(message.ReplyTo).SetQuestionQuote(message.QuestionQuote).SetAttachments(message.Attachments).
+			SetDraft(message.Body).SetMode(sub.ModeSteer).SetStatus(sub.StatusQueued).SetModelAlias(current.ModelAlias).
+			SetReasoningEffort(current.ReasoningEffort).SetPlanMode(current.PlanMode != nil && *current.PlanMode).SetCreatedAt(message.CreatedAt).
+			OnConflictColumns(sub.FieldKey).Update(func(update *ent.SubmissionUpsert) {
+			update.SetStatus(sub.StatusQueued).SetTurnID("")
+		}).Exec(ctx); err != nil {
+			return err
+		}
+	}
+	if _, err := tx.TurnInput.Delete().Where(pending...).Exec(ctx); err != nil {
+		return err
+	}
+	return queueChanged(ctx, store, tx, j.conversation)
 }
 
 func (s *Service) promoteQueues(ctx context.Context) error {
-	rows, err := s.DB.Q.AgentsWithQueuedSubmissions(ctx)
+	eligible := []predicate.Conversation{conv.ArchivedEQ(false), conv.LockedEQ(false), conv.PausedEQ(false), conv.QueuePausedEQ(false),
+		conv.HasSubmissionsWith(sub.StatusEQ(sub.StatusQueued)),
+		conv.Not(conv.HasRunsWith(run.Or(activeRunState(), unconfirmedRun()))),
+		conv.Not(conv.HasContextOperationsWith(contextoperation.StateEQ(contextoperation.StateRunning)))}
+	rows, err := s.DB.Conversation.Query().Where(eligible...).All(entstore.WithoutDebugLogging(ctx))
 	if err != nil {
 		return err
 	}
 	for _, c := range rows {
-		err := s.DB.Transaction(ctx, func(tx *sql.Tx) error {
-			var message string
-			nextSubmission, err := query.New(tx).AgentQueuePromotionCandidate(ctx, c.ID)
-			if err == nil {
-				message = nextSubmission
+		err := s.DB.Write(ctx, func(tx *ent.Tx) error {
+			if _, err := s.DB.LockAccount(ctx, tx, c.AccountID); err != nil {
+				return ent.MaskNotFound(err)
 			}
-			if errors.Is(err, sql.ErrNoRows) {
-				return nil
+			if _, err := s.DB.LockConversation(ctx, tx, c.ID); err != nil {
+				return ent.MaskNotFound(err)
 			}
+			chat, err := tx.Conversation.Query().Where(eligible...).Where(conv.IDEQ(c.ID)).Only(ctx)
 			if err != nil {
+				return ent.MaskNotFound(err)
+			}
+			next, err := nextQueuedSubmission(ctx, tx, chat.ID)
+			if err != nil {
+				return ent.MaskNotFound(err)
+			}
+			if err := s.canSubmit(ctx, tx, chat.AccountID, chat.ID); err != nil {
 				return err
 			}
-			if err := s.canSubmit(ctx, tx, c.AccountID, c.ID); err != nil {
+			if err := s.attachSubmission(ctx, tx, chat, next, ""); err != nil {
 				return err
 			}
-			if err := s.attachSubmission(ctx, tx, c.AccountID, c.ID, message, ""); err != nil {
-				return err
-			}
-			return queueChanged(ctx, tx, c.ID)
+			return queueChanged(ctx, s.DB, tx, chat.ID)
 		})
 		if err != nil && !errors.Is(err, ErrBusy) && !errors.Is(err, ErrTokenQuota) && !errors.Is(err, ErrConfirmation) {
 			return err
@@ -590,17 +671,20 @@ func (s *Service) ChangeQueue(ctx context.Context, account, conversation, messag
 		return result, ErrInvalid
 	}
 	fingerprint := fmt.Sprintf("%s:%s:%d", action, message, version)
-	err := s.DB.Transaction(ctx, func(tx *sql.Tx) error {
-		c, err := query.New(tx).Conversation(ctx, query.ConversationParams{AccountID: account, ID: conversation})
+	err := s.DB.Write(ctx, func(tx *ent.Tx) error {
+		if _, err := s.DB.LockAccount(ctx, tx, account); err != nil {
+			return err
+		}
+		c, err := lockOwnedConversation(ctx, s.DB, tx, account, conversation)
 		if err != nil {
 			return err
 		}
-		if c.Archived != 0 {
+		if c.Archived {
 			return ErrArchived
 		}
 		if request != "" {
 			var prior, raw string
-			operation, err := query.New(tx).AgentQueueOperation(ctx, query.AgentQueueOperationParams{ConversationID: conversation, RequestID: request})
+			operation, err := tx.QueueOperation.Query().Where(queueoperation.ConversationIDEQ(conversation), queueoperation.RequestIDEQ(request)).Only(ctx)
 			if err == nil {
 				prior, raw = operation.Fingerprint, operation.Result
 			}
@@ -610,11 +694,11 @@ func (s *Service) ChangeQueue(ctx context.Context, account, conversation, messag
 				}
 				return json.Unmarshal([]byte(raw), &result)
 			}
-			if !errors.Is(err, sql.ErrNoRows) {
+			if !ent.IsNotFound(err) {
 				return err
 			}
 		}
-		if c.Locked != 0 {
+		if c.Locked {
 			return ErrLocked
 		}
 		q, err := ReadQueue(ctx, tx, conversation)
@@ -625,7 +709,7 @@ func (s *Service) ChangeQueue(ctx context.Context, account, conversation, messag
 			return ErrQueueChanged
 		}
 		if action == "steer" || action == "resume" {
-			rewriting, err := contextOperationRunning(ctx, query.New(tx), conversation)
+			rewriting, err := contextOperationRunning(ctx, tx.Client(), conversation)
 			if err != nil {
 				return err
 			}
@@ -635,13 +719,13 @@ func (s *Service) ChangeQueue(ctx context.Context, account, conversation, messag
 		}
 		switch action {
 		case "resume":
-			if c.Paused != 0 {
+			if c.Paused {
 				return ErrBusy
 			}
 			if err := s.canSubmit(ctx, tx, account, conversation); err != nil {
 				return err
 			}
-			if err := query.New(tx).ResumeAgentQueue(ctx, conversation); err != nil {
+			if err := tx.Conversation.UpdateOneID(conversation).SetQueuePaused(false).Exec(ctx); err != nil {
 				return err
 			}
 		case "steer", "remove", "withdraw":
@@ -662,31 +746,31 @@ func (s *Service) ChangeQueue(ctx context.Context, account, conversation, messag
 				if err := s.canSubmit(ctx, tx, account, conversation); err != nil {
 					return err
 				}
-				if c.Paused != 0 {
+				if c.Paused {
 					return ErrBusy
 				}
-				if err := query.New(tx).ResumeAgentQueue(ctx, conversation); err != nil {
+				if err := tx.Conversation.UpdateOneID(conversation).SetQueuePaused(false).Exec(ctx); err != nil {
 					return err
 				}
 				var turn string
-				activeRun, err := query.New(tx).AgentActiveRun(ctx, conversation)
+				activeRun, err := activeRunID(ctx, tx.Client(), conversation)
 				if err == nil {
 					turn = activeRun
 				}
-				if err != nil && !errors.Is(err, sql.ErrNoRows) {
+				if err != nil && !ent.IsNotFound(err) {
 					return err
 				}
-				if err := query.New(tx).ChangeAgentSubmissionToSteer(ctx, message); err != nil {
+				if err := tx.Submission.Update().Where(sub.KeyEQ(message)).SetMode(sub.ModeSteer).Exec(ctx); err != nil {
 					return err
 				}
-				if err := s.attachSubmission(ctx, tx, account, conversation, message, turn); err != nil {
+				if err := s.attachSubmission(ctx, tx, c, message, turn); err != nil {
 					return err
 				}
 			} else {
-				if err := cancelDelegations(ctx, tx, conversation, message, "排队消息已取消"); err != nil {
+				if err := cancelDelegations(ctx, s.DB, tx, conversation, message, "排队消息已取消"); err != nil {
 					return err
 				}
-				if err := query.New(tx).RemoveAgentSubmission(ctx, message); err != nil {
+				if err := removeSubmissions(ctx, tx, conversation, message); err != nil {
 					return err
 				}
 				if action == "withdraw" {
@@ -696,7 +780,7 @@ func (s *Service) ChangeQueue(ctx context.Context, account, conversation, messag
 		default:
 			return ErrInvalid
 		}
-		if err := queueChanged(ctx, tx, conversation); err != nil {
+		if err := queueChanged(ctx, s.DB, tx, conversation); err != nil {
 			return err
 		}
 		result.Queue, err = ReadQueue(ctx, tx, conversation)
@@ -708,7 +792,7 @@ func (s *Service) ChangeQueue(ctx context.Context, account, conversation, messag
 			if err != nil {
 				return err
 			}
-			err = query.New(tx).InsertAgentQueueOperation(ctx, query.InsertAgentQueueOperationParams{ConversationID: conversation, RequestID: request, Fingerprint: fingerprint, Result: string(raw)})
+			err = tx.QueueOperation.Create().SetConversationID(conversation).SetRequestID(request).SetFingerprint(fingerprint).SetResult(string(raw)).Exec(ctx)
 			return err
 		}
 		return nil

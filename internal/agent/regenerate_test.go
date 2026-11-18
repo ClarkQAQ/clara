@@ -2,17 +2,133 @@ package agent
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
 
-	"clara-cloud/internal/db/query"
+	"clara-cloud/ent"
+	"clara-cloud/ent/event"
+	"clara-cloud/ent/message"
+	"clara-cloud/ent/submission"
+	"clara-cloud/ent/turninput"
+	"clara-cloud/internal/config"
+	"clara-cloud/internal/db/entstore"
 	"clara-cloud/internal/relay"
+	"clara-cloud/internal/testutil/postgresfixture"
 	"clara-code/pkg/model"
 )
+
+func TestRunOrdinalAcrossContextFloorAndRegeneration(t *testing.T) {
+	for _, backend := range []string{"sqlite", "postgres"} {
+		t.Run(backend, func(t *testing.T) {
+			ctx := t.Context()
+			var s *Service
+			if backend == "postgres" {
+				dsn := postgresfixture.DSN(t)
+				cfg := config.Env{DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20}
+				db, err := entstore.Initialize(ctx, entstore.Config{DataRoot: cfg.DataRoot, DatabaseURL: dsn})
+				if err != nil {
+					t.Fatal(err)
+				}
+				s = testServiceWithDatabase(t, db, cfg)
+			} else {
+				s = testService(t)
+			}
+			c := ordinaryTest(t, s)
+			if err := s.DB.Conversation.UpdateOneID(c.ID).SetContextFloor(40).Exec(ctx); err != nil {
+				t.Fatal(err)
+			}
+			activity, stopActivity := s.DB.WatchAccountActivity("one")
+			defer stopActivity()
+			foreignActivity, stopForeign := s.DB.WatchAccountActivity("two")
+			defer stopForeign()
+			checkActivity := func(action string) {
+				t.Helper()
+				select {
+				case <-activity:
+				default:
+					t.Fatalf("missing workspace notification after %s", action)
+				}
+				select {
+				case <-foreignActivity:
+					t.Fatalf("unexpected workspace notification for another account after %s", action)
+				default:
+				}
+			}
+			if err := s.SetPlanMode(ctx, "one", c.ID, true); err != nil {
+				t.Fatal(err)
+			}
+			checkActivity("plan mode change")
+			timeline, unwatch := s.DB.WatchTimeline(c.ID)
+			defer unwatch()
+			first := submitTest(t, s, c.ID, "ordinal 100%_literal", "steer")
+			checkActivity("submission")
+			select {
+			case <-timeline:
+			default:
+				t.Fatal("committed submission did not wake the timeline")
+			}
+			current, err := s.DB.Client.Run.Get(ctx, first.TurnID)
+			if err != nil || current.Sequence != 41 {
+				t.Fatalf("first run above context floor: %v %v", current, err)
+			}
+			j := nextJob(t, s, c.ID)
+			if state, err := s.begin(ctx, j); err != nil || state == nil {
+				t.Fatalf("start run: %v %v", state, err)
+			}
+			checkActivity("run start")
+			if err := s.run(ctx, j); err != nil {
+				t.Fatal(err)
+			}
+			checkActivity("run completion")
+			createDelivery := func(key, turn string, sequence int64) {
+				t.Helper()
+				if err := s.DB.ChannelDelivery.Create().SetID(key).SetTurnID(turn).SetBindingID("fixture").
+					SetCredential([]byte{1}).SetBody("pending reply").SetReplyKey("").SetSequence(sequence).Exec(ctx); err != nil {
+					t.Fatal(err)
+				}
+			}
+			createDelivery("retired-delivery", first.TurnID, 1)
+			createDelivery("unrelated-delivery", "different-run", 2)
+			usage, err := readLatestContextUsage(ctx, s.DB.Client, c.ID)
+			if err != nil || usage == nil || usage.RunID != first.TurnID {
+				t.Fatalf("finished run was excluded by the context floor: %v %v", usage, err)
+			}
+			replacement, err := s.Regenerate(ctx, "one", c.ID, first.TurnID, "", nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			checkActivity("regeneration")
+			current, err = s.DB.Client.Run.Get(ctx, replacement)
+			if err != nil || current.Sequence != 42 {
+				t.Fatalf("regenerated run reused an ordinal: %v %v", current, err)
+			}
+			if _, err := s.DB.Client.Run.Get(ctx, first.TurnID); !ent.IsNotFound(err) {
+				t.Fatalf("regenerated run retained the old run: %v", err)
+			}
+			if _, err := s.DB.ChannelDelivery.Get(ctx, "retired-delivery"); !ent.IsNotFound(err) {
+				t.Fatalf("regenerated run retained its delivery: %v", err)
+			}
+			createDelivery("replacement-delivery", replacement, 3)
+			if err := s.Stop(ctx, "one", c.ID, false); err != nil {
+				t.Fatal(err)
+			}
+			checkActivity("run stop")
+			if err := s.Delete(ctx, "one", c.ID, false); err != nil {
+				t.Fatal(err)
+			}
+			checkActivity("conversation deletion")
+			if _, err := s.DB.ChannelDelivery.Get(ctx, "replacement-delivery"); !ent.IsNotFound(err) {
+				t.Fatalf("deleted conversation retained its delivery: %v", err)
+			}
+			if _, err := s.DB.ChannelDelivery.Get(ctx, "unrelated-delivery"); err != nil {
+				t.Fatalf("unrelated delivery removed: %v", err)
+			}
+		})
+	}
+}
 
 func TestRegenerateReplacesLatestRunAndModelContext(t *testing.T) {
 	ctx := t.Context()
@@ -32,13 +148,11 @@ func TestRegenerateReplacesLatestRunAndModelContext(t *testing.T) {
 	if err := s.run(ctx, nextJob(t, s, c.ID)); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.DB.Q.InsertAgentFileMessage(ctx, query.InsertAgentFileMessageParams{
-		ID: "old-file", ConversationID: c.ID, TurnID: second.TurnID, Role: "attachment",
-		Body: `{"name":"old.txt","path":"/file.txt"}`, CreatedAt: now(),
-	}); err != nil {
+	if err := s.DB.Message.Create().SetKey("old-file").SetConversationID(c.ID).SetTurnID(second.TurnID).
+		SetRole("attachment").SetBody(`{"name":"old.txt","path":"/file.txt"}`).SetCreatedAt(now()).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.DB.Q.PauseAgentQueue(ctx, c.ID); err != nil {
+	if err := s.DB.Conversation.UpdateOneID(c.ID).SetQueuePaused(true).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	queued, err := s.Submit(ctx, "one", c.ID, SubmitInput{Text: "queued prompt", Mode: "queue", ReplyTo: second.TurnID + ":answer"})
@@ -48,10 +162,10 @@ func TestRegenerateReplacesLatestRunAndModelContext(t *testing.T) {
 	if _, err := s.Regenerate(ctx, "one", c.ID, first.TurnID, "", nil); !errors.Is(err, ErrStaleRetry) {
 		t.Fatalf("regenerated a historical turn: %v", err)
 	}
-	if _, err := s.Regenerate(ctx, "two", c.ID, second.TurnID, "", nil); !errors.Is(err, sql.ErrNoRows) {
+	if _, err := s.Regenerate(ctx, "two", c.ID, second.TurnID, "", nil); !ent.IsNotFound(err) {
 		t.Fatalf("regenerated another account's turn: %v", err)
 	}
-	s.SelectModel = func(_ context.Context, _ *sql.Tx, alias, effort string) (string, error) {
+	s.SelectModel = func(_ context.Context, _ *ent.Tx, alias, effort string) (string, error) {
 		if alias != "selected-model" || effort != "high" {
 			return "", relay.ErrModel
 		}
@@ -60,7 +174,7 @@ func TestRegenerateReplacesLatestRunAndModelContext(t *testing.T) {
 	if _, err := s.Regenerate(ctx, "one", c.ID, second.TurnID, "", &ModelSelection{Alias: "invalid"}); !errors.Is(err, relay.ErrModel) {
 		t.Fatalf("expected model selection error: %v", err)
 	}
-	countTest(t, s, 1, "SELECT count(*) FROM messages WHERE id=?", second.TurnID+":answer")
+	countTest(t, 1, s.DB.Message.Query().Where(message.KeyEQ(second.TurnID+":answer")))
 	if err := s.SetPlanMode(ctx, "one", c.ID, true); err != nil {
 		t.Fatal(err)
 	}
@@ -72,11 +186,11 @@ func TestRegenerateReplacesLatestRunAndModelContext(t *testing.T) {
 	if got := nextJob(t, s, c.ID); got.turn != replacement || got.modelAlias != "selected-model" || got.effort != "high" || !got.plan {
 		t.Fatalf("replacement settings: %+v", got)
 	}
-	countTest(t, s, 1, "SELECT count(*) FROM messages WHERE id=? AND turn_id=? AND reply_to=?", second.MessageID, replacement, first.TurnID+":answer")
-	countTest(t, s, 1, "SELECT count(*) FROM submissions WHERE id=? AND status='queued' AND reply_to=''", queued.MessageID)
-	countTest(t, s, 0, "SELECT count(*) FROM messages WHERE id IN (?,?)", second.TurnID+":answer", "old-file")
-	countTest(t, s, 0, "SELECT count(*) FROM events WHERE turn_id=?", second.TurnID)
-	countTest(t, s, 1, "SELECT count(*) FROM events WHERE conversation_id=? AND kind=?", c.ID, TimelineRegeneratedEvent)
+	countTest(t, 1, s.DB.Message.Query().Where(message.KeyEQ(second.MessageID), message.TurnIDEQ(replacement), message.ReplyToEQ(first.TurnID+":answer")))
+	countTest(t, 1, s.DB.Submission.Query().Where(submission.KeyEQ(queued.MessageID), submission.StatusEQ(submission.StatusQueued), submission.ReplyToEQ("")))
+	countTest(t, 0, s.DB.Message.Query().Where(message.KeyIn(second.TurnID+":answer", "old-file")))
+	countTest(t, 0, s.DB.Event.Query().Where(event.TurnIDEQ(second.TurnID)))
+	countTest(t, 1, s.DB.Event.Query().Where(event.ConversationIDEQ(c.ID), event.KindEQ(TimelineRegeneratedEvent)))
 
 	language := &capturedPromptModel{}
 	s.Model = language
@@ -127,8 +241,8 @@ func TestRegenerateStoppedAndFailedRunPreservesQueue(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := s.DB.Transaction(ctx, func(tx *sql.Tx) error {
-				current, err := query.New(tx).Conversation(ctx, query.ConversationParams{AccountID: "one", ID: c.ID})
+			if err := s.DB.Read(ctx, func(tx *ent.Tx) error {
+				current, err := ownedConversation(ctx, tx.Client(), "one", c.ID)
 				if err != nil {
 					return err
 				}
@@ -148,7 +262,7 @@ func TestRegenerateStoppedAndFailedRunPreservesQueue(t *testing.T) {
 			if !queue.Paused || len(queue.Messages) != 1 || queue.Messages[0].ID != queued.MessageID {
 				t.Fatalf("independent queue changed: %+v", queue)
 			}
-			countTest(t, s, 1, "SELECT count(*) FROM turn_inputs WHERE turn_id=? AND message_id=? AND delivered=0", replacement, first.MessageID)
+			countTest(t, 1, s.DB.TurnInput.Query().Where(turninput.TurnIDEQ(replacement), turninput.DeliveredEQ(false), turninput.HasMessageWith(message.KeyEQ(first.MessageID))))
 			if err := s.run(ctx, nextJob(t, s, c.ID)); err != nil {
 				t.Fatal(err)
 			}
@@ -186,10 +300,14 @@ func TestRegenerateInheritedReplyUsesLocalBranchHistory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	countTest(t, s, 1, "SELECT count(*) FROM messages WHERE id=?", inherited.TurnID+":answer")
-	countTest(t, s, 1, "SELECT count(*) FROM messages WHERE turn_id=? AND id=?", replacement, input)
-	countTest(t, s, 0, "SELECT count(*) FROM messages WHERE id=?", reply)
-	countTest(t, s, 1, "SELECT count(*) FROM conversations c JOIN messages m ON m.sequence=c.branch_after_message_sequence WHERE c.id=? AND m.id=?", branch.ID, input)
+	countTest(t, 1, s.DB.Message.Query().Where(message.KeyEQ(inherited.TurnID+":answer")))
+	countTest(t, 1, s.DB.Message.Query().Where(message.TurnIDEQ(replacement), message.KeyEQ(input)))
+	countTest(t, 0, s.DB.Message.Query().Where(message.KeyEQ(reply)))
+	current, err := s.Get(ctx, "one", branch.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	countTest(t, 1, s.DB.Message.Query().Where(message.IDEQ(current.BranchAfterMessageSequence), message.KeyEQ(input)))
 	if err := s.Delete(ctx, "one", source.ID, false); err != nil {
 		t.Fatal(err)
 	}
@@ -220,19 +338,17 @@ func TestRegenerateConcurrentFileOnlyReply(t *testing.T) {
 	if _, err := s.receive(ctx, j, state); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.DB.Q.InsertAgentFileMessage(ctx, query.InsertAgentFileMessageParams{
-		ID: "file-only", ConversationID: c.ID, TurnID: j.turn, Role: "attachment",
-		Body: `{"name":"file.txt","path":"/file.txt"}`, CreatedAt: now(),
-	}); err != nil {
+	if err := s.DB.Message.Create().SetKey("file-only").SetConversationID(c.ID).SetTurnID(j.turn).
+		SetRole("attachment").SetBody(`{"name":"file.txt","path":"/file.txt"}`).SetCreatedAt(now()).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.finish(ctx, j, state, "completed", ""); err != nil {
 		t.Fatal(err)
 	}
-	countTest(t, s, 0, "SELECT count(*) FROM messages WHERE turn_id=? AND role='assistant'", j.turn)
+	countTest(t, 0, s.DB.Message.Query().Where(message.TurnIDEQ(j.turn), message.RoleEQ("assistant")))
 	// Upgraded copies and imported data may retain a delivered receipt as the
 	// only record of delivery. It still identifies the same input message.
-	if err := s.DB.Q.DeleteAgentRunInput(ctx, query.DeleteAgentRunInputParams{TurnID: j.turn, MessageID: first.MessageID}); err != nil {
+	if _, err := s.DB.TurnInput.Delete().Where(turninput.TurnIDEQ(j.turn), turninput.HasMessageWith(message.KeyEQ(first.MessageID))).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	start := make(chan struct{})
@@ -260,9 +376,9 @@ func TestRegenerateConcurrentFileOnlyReply(t *testing.T) {
 		t.Fatalf("got %d successful regeneration requests", successes)
 	}
 	replacement := nextJob(t, s, c.ID)
-	countTest(t, s, 1, "SELECT count(*) FROM messages WHERE id=? AND turn_id=?", first.MessageID, replacement.turn)
-	countTest(t, s, 0, "SELECT count(*) FROM messages WHERE id='file-only'")
-	countTest(t, s, 1, "SELECT count(*) FROM events WHERE conversation_id=? AND kind=?", c.ID, TimelineRegeneratedEvent)
+	countTest(t, 1, s.DB.Message.Query().Where(message.KeyEQ(first.MessageID), message.TurnIDEQ(replacement.turn)))
+	countTest(t, 0, s.DB.Message.Query().Where(message.KeyEQ("file-only")))
+	countTest(t, 1, s.DB.Event.Query().Where(event.ConversationIDEQ(c.ID), event.KindEQ(TimelineRegeneratedEvent)))
 }
 
 func TestRegenerateReplaysSteeringAfterRetryStoppedBeforeStart(t *testing.T) {
@@ -302,7 +418,7 @@ func TestRegenerateReplaysSteeringAfterRetryStoppedBeforeStart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	countTest(t, s, 2, "SELECT count(*) FROM turn_inputs WHERE turn_id=? AND message_id IN (?,?)", replacement, first.MessageID, steering.MessageID)
+	countTest(t, 2, s.DB.TurnInput.Query().Where(turninput.TurnIDEQ(replacement), turninput.HasMessageWith(message.KeyIn(first.MessageID, steering.MessageID))))
 	queue := queueTest(t, s, c.ID)
 	if len(queue.Messages) != 1 || queue.Messages[0].ID != unread.MessageID {
 		t.Fatalf("unread steering did not remain queued: %+v", queue)

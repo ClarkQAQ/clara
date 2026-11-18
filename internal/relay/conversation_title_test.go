@@ -14,25 +14,25 @@ import (
 
 	"clara-cloud/internal/auth"
 	"clara-cloud/internal/config"
-	"clara-cloud/internal/db"
 	"clara-cloud/internal/requestlog"
+	"clara-cloud/internal/testutil"
 	"clara-code/pkg/model"
 )
 
 func newTitleRelayTest(t *testing.T, handler http.HandlerFunc) (*Service, model.LanguageModel) {
 	t.Helper()
 	ctx := t.Context()
-	database, err := db.Open(ctx, t.TempDir())
+	database, err := testutil.Open(ctx, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { database.Close() })
 	upstream := httptest.NewServer(handler)
 	t.Cleanup(upstream.Close)
-	if _, err := database.ExecContext(ctx, "INSERT INTO accounts(id,email,password_hash,created_at) VALUES('fixture','fixture@test.local','',0)"); err != nil {
+	if err := testutil.Account(ctx, database, "fixture", "fixture@test.local"); err != nil {
 		t.Fatal(err)
 	}
-	relay, err := New(database, auth.Service{DB: database.For(db.Accounts)}, config.Env{
+	relay, err := New(database, auth.Service{DB: database}, config.Env{
 		Model: "fixture", ModelEndpoint: upstream.URL, ModelProtocol: "responses",
 	}, slog.Default())
 	if err != nil {

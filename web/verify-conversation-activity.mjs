@@ -192,6 +192,10 @@ export async function verifyConversationSync({ base, rpc }) {
   const { token: desktopToken } = await request('Register', credentials)
   const { token: mobileToken } = await request('Login', credentials)
   assert.notEqual(desktopToken, mobileToken)
+  const profile = { preset: 'clara', accent: 'pink', interfaceSize: 14, contentSize: 15, codeSize: 12, contrast: 60 }
+  await request('UpdateAppearance', {
+    appearance: { mode: 'dark', shared: profile, light: profile, dark: profile, reducedMotion: 'system', diffStyle: 'color' },
+  }, desktopToken)
   const { presentation: clara } = await request('GetClara', {}, desktopToken)
 
   const desktop = await chromium.launch({ executablePath: process.env.CHROMIUM_EXECUTABLE })
@@ -263,10 +267,11 @@ export async function verifyConversationSync({ base, rpc }) {
       await mobilePage.evaluate(() => { window.workspaceConnection.offline = false })
       await mobilePage.waitForFunction(previous => window.workspaceConnection.connected > previous, connections)
       await mobileUI.status(backgroundTitle, '有未读回复').waitFor()
-      const read = waitForRead(mobilePage, background.id)
+      const read = mobilePage.waitForRequest(req => req.url().endsWith('/MarkConversationRead') &&
+        req.postDataJSON().id === background.id)
       await mobileUI.openChat(mobileUI.chat(backgroundTitle))
       await mobileUI.reply(backgroundPrompt).waitFor()
-      await read
+      assert(BigInt((await read).postDataJSON().throughMessageSequence) > 0n)
       await desktopUI.status(backgroundTitle, '有未读回复').waitFor({ state: 'hidden' })
       await desktopNotice.waitFor({ state: 'hidden' })
 

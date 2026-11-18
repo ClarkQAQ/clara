@@ -7,7 +7,9 @@ import (
 	"sync"
 	"testing"
 
+	"clara-cloud/ent/message"
 	"clara-code/pkg/model"
+	entsql "entgo.io/ent/dialect/sql"
 )
 
 func TestParseProposal(t *testing.T) {
@@ -82,7 +84,7 @@ func TestApprovePlanTransaction(t *testing.T) {
 		t.Fatalf("quota did not stop approval: %v", err)
 	}
 	unchanged, err := s.Get(ctx, "one", chat.ID)
-	if err != nil || unchanged.PlanMode != 1 || unchanged.ModelAlias != "" || unchanged.ReasoningEffort != "" {
+	if err != nil || !unchanged.PlanMode || unchanged.ModelAlias != "" || unchanged.ReasoningEffort != "" {
 		t.Fatalf("approval was not rolled back: %#v %v", unchanged, err)
 	}
 	if err := s.Stop(ctx, "one", other.ID, false); err != nil {
@@ -107,12 +109,11 @@ func TestApprovePlanTransaction(t *testing.T) {
 			t.Fatalf("duplicate approval created a new turn: %q != %q", id, turn)
 		}
 	}
-	var mode, count int
-	var saved ModelSelection
-	if err := s.DB.QueryRowContext(ctx, `SELECT t.plan_mode,(SELECT count(*) FROM messages WHERE reply_to=?),t.model_alias,t.reasoning_effort
-	FROM runs t WHERE t.id=?`, latest, turn).Scan(&mode, &count, &saved.Alias, &saved.Effort); err != nil || mode != 0 || count != 1 || saved != *selection {
-		t.Fatalf("approved turn: mode=%d messages=%d selection=%+v err=%v", mode, count, saved, err)
+	current, err := s.DB.Run.Get(ctx, turn)
+	if err != nil || current.PlanMode == nil || *current.PlanMode || current.ModelAlias != selection.Alias || current.ReasoningEffort != selection.Effort {
+		t.Fatalf("approved turn: %+v, %v", current, err)
 	}
+	countTest(t, 1, s.DB.Message.Query().Where(message.ReplyToEQ(latest)))
 	j := job{turn: turn, account: "one", conversation: chat.ID, kind: "ordinary"}
 	state, err := s.begin(ctx, j)
 	if err != nil {
@@ -153,7 +154,7 @@ func TestBranchAtReplyWithAndWithoutCheckpoint(t *testing.T) {
 	}
 	for _, fallback := range []bool{false, true} {
 		if fallback {
-			if _, err := s.DB.ExecContext(ctx, "UPDATE runs SET checkpoint=NULL WHERE id=?", first); err != nil {
+			if err := s.DB.Run.UpdateOneID(first).ClearCheckpoint().Exec(ctx); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -161,11 +162,11 @@ func TestBranchAtReplyWithAndWithoutCheckpoint(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		var count int
-		var sequence int64
-		if err := s.DB.QueryRowContext(ctx, `SELECT count(*),max(sequence) FROM messages WHERE conversation_id=?`,
-			branch.ID).Scan(&count, &sequence); err != nil || count != 2 {
-			t.Fatalf("branch contains %d messages: %v", count, err)
+		messages := s.DB.Message.Query().Where(message.ConversationIDEQ(branch.ID))
+		countTest(t, 2, messages.Clone())
+		sequence, err := messages.Order(message.ByID(entsql.OrderDesc())).FirstID(ctx)
+		if err != nil {
+			t.Fatal(err)
 		}
 		if branch.BranchSourceID != chat.ID || branch.BranchSourceTitle != chat.Title || branch.BranchAfterMessageSequence != sequence {
 			t.Fatalf("branch origin = %q, %q, %d, want %q, %q, %d", branch.BranchSourceID, branch.BranchSourceTitle,
@@ -180,9 +181,9 @@ func TestBranchAtReplyWithAndWithoutCheckpoint(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var lastMessage string
-	if err := s.DB.QueryRowContext(ctx, "SELECT id FROM messages WHERE sequence=? AND conversation_id=?",
-		whole.BranchAfterMessageSequence, whole.ID).Scan(&lastMessage); err != nil || lastMessage != whole.ID+":"+second+":answer" {
+	lastMessage, err := s.DB.Message.Query().Where(message.IDEQ(whole.BranchAfterMessageSequence),
+		message.ConversationIDEQ(whole.ID)).Select(message.FieldKey).String(ctx)
+	if err != nil || lastMessage != whole.ID+":"+second+":answer" {
 		t.Fatalf("full branch boundary = %q, err=%v", lastMessage, err)
 	}
 }

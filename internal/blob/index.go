@@ -3,7 +3,6 @@ package blob
 import (
 	"bytes"
 	"context"
-	"database/sql"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
@@ -14,6 +13,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"clara-cloud/ent"
+	"clara-cloud/ent/indexdocument"
 	"github.com/BurntSushi/toml"
 	"gopkg.in/yaml.v3"
 )
@@ -68,15 +69,15 @@ func (s *ScopedStore) validateIndexDocument(name string, body []byte) error {
 	return nil
 }
 
-func putIndexDocument(ctx context.Context, tx *sql.Tx, digest string, body []byte) error {
+func putIndexDocument(ctx context.Context, tx *ent.Tx, digest string, body []byte) error {
 	name, description, tags := indexMetadata(string(body))
 	encoded, err := json.Marshal(tags)
 	if err != nil {
 		return err
 	}
-	_, err = tx.ExecContext(ctx, `INSERT INTO index_documents(digest,name,description,tags,body) VALUES(?,?,?,?,?)
-	ON CONFLICT(digest) DO NOTHING`, digest, name, description, string(encoded), string(body))
-	return err
+	return tx.IndexDocument.Create().SetDigest(digest).SetName(name).SetDescription(description).
+		SetTags(string(encoded)).SetBody(string(body)).
+		OnConflictColumns(indexdocument.FieldDigest).Ignore().Exec(ctx)
 }
 
 func indexMetadata(body string) (string, string, []string) {
@@ -136,26 +137,6 @@ func indexLabel(text string, limit int) string {
 	return text
 }
 
-func (s *ScopedStore) validateIndexDestination(ctx context.Context, tx *sql.Tx, account, from, to string) error {
-	entry, err := s.stat(ctx, tx, account, from)
-	if err != nil {
-		return err
-	}
-	if !entry.Mode.IsDir() {
-		return validateIndexFilename(to)
-	}
-	if len(to) > len(from) {
-		var size int
-		err = tx.QueryRowContext(ctx, `SELECT max(length(CAST(path AS BLOB))) FROM special_files
-		WHERE account_id=? AND kind='index' AND `+subtree,
-			append([]any{account}, treeArgs(from)...)...).Scan(&size)
-		if err == nil && size+len(to)-len(from) > 4096 {
-			return fs.ErrInvalid
-		}
-	}
-	return err
-}
-
 func (s *ScopedStore) ListIndex(ctx context.Context, account, root, cursor string) (IndexPage, error) {
 	return s.SearchIndex(ctx, account, root, "", cursor)
 }
@@ -180,65 +161,53 @@ func (s *ScopedStore) SearchIndex(ctx context.Context, account, root, term, curs
 	if err != nil {
 		return page, err
 	}
-	const fields = `f.path,f.mode,coalesce(b.size,0),f.modified_at,coalesce(f.digest,''),
-	coalesce(d.name,''),coalesce(d.description,''),coalesce(d.tags,'[]')`
-	const from = ` FROM special_files f LEFT JOIN index_documents d ON f.digest=d.digest
-	LEFT JOIN blobs b ON f.digest=b.digest
-	WHERE f.account_id=?1 AND f.kind='index' AND f.path>?2 AND f.path<?3`
-	const order = ` ORDER BY f.path LIMIT ?5`
-	upper := prefix[:len(prefix)-1] + "0"
-	pathOffset := utf8.RuneCountInString(prefix) + 1
-	var rows *sql.Rows
-	if term == "" {
-		rows, err = s.db.QueryContext(ctx, `SELECT `+fields+`,''`+from+
-			` AND instr(substr(f.path,?4),'/')=0`+order, account, after, upper, pathOffset, indexPageSize+1)
-	} else {
-		// The trigram tokenizer indexes substrings of three characters or more.
-		// One- and two-character queries use a literal substring within the account scope.
-		pattern := `d.id IN (SELECT rowid FROM index_documents_fts WHERE index_documents_fts MATCH ?7)`
-		word := `"` + strings.ReplaceAll(term, `"`, `""`) + `"`
-		if utf8.RuneCountInString(term) < 3 {
-			pattern = `instr(lower(d.body),lower(?7))>0 OR instr(lower(d.name),lower(?7))>0
-			OR instr(lower(d.description),lower(?7))>0 OR instr(lower(d.tags),lower(?7))>0`
-			word = term
-		}
-		rows, err = s.db.QueryContext(ctx, `SELECT `+fields+`,
-		CASE WHEN instr(lower(d.body),lower(?6))>0
-		THEN substr(d.body,max(1,instr(lower(d.body),lower(?6))-40),length(?6)+100)
-		ELSE '' END`+from+` AND f.digest IS NOT NULL
-		AND (instr(lower(substr(f.path,?4)),lower(?6))>0 OR `+pattern+`)`+order,
-			account, after, upper, pathOffset, indexPageSize+1, term, word)
-	}
+	results, err := s.db.SearchIndex(ctx, account, prefix, after, term)
 	if err != nil {
 		return page, err
 	}
-	defer rows.Close()
-	for rows.Next() {
-		if len(page.Files) == indexPageSize {
-			page.NextCursor = base64.RawURLEncoding.EncodeToString([]byte(key + page.Files[len(page.Files)-1].Path))
-			break
+	for _, file := range results.Files {
+		item := IndexDocument{
+			Path: string(file.Path), Directory: fs.FileMode(file.Mode).IsDir(),
+			ModifiedAt: file.ModifiedAt, Tags: []string{},
 		}
-		var item IndexDocument
-		var mode fs.FileMode
-		var tags string
-		if err := rows.Scan(&item.Path, &mode, &item.Size, &item.ModifiedAt, &item.Revision,
-			&item.Name, &item.Description, &tags, &item.Snippet); err != nil {
-			return IndexPage{}, err
+		if object := file.Edges.Blob; object != nil {
+			item.Size = object.Size
+			item.Revision = object.ID
+			if document := object.Edges.IndexDocuments; document != nil {
+				item.Name = document.Name
+				item.Description = document.Description
+				if err := json.Unmarshal([]byte(document.Tags), &item.Tags); err != nil {
+					return IndexPage{}, err
+				}
+				item.Snippet = indexSnippet(document.Body, document.SearchBody, term)
+			}
 		}
-		item.Directory = mode.IsDir()
 		if item.Name == "" {
 			item.Name = path.Base(item.Path)
 			if !item.Directory {
 				item.Name = strings.TrimSuffix(item.Name, path.Ext(item.Name))
 			}
 		}
-		if err := json.Unmarshal([]byte(tags), &item.Tags); err != nil {
-			return IndexPage{}, err
-		}
-		item.Snippet = strings.Join(strings.Fields(item.Snippet), " ")
 		page.Files = append(page.Files, item)
 	}
-	return page, rows.Err()
+	if results.NextPath != "" {
+		page.NextCursor = base64.RawURLEncoding.EncodeToString([]byte(key + results.NextPath))
+	}
+	return page, nil
+}
+
+func indexSnippet(body, searchable, term string) string {
+	if term == "" {
+		return ""
+	}
+	offset := strings.Index(searchable, strings.ToLower(term))
+	if offset < 0 {
+		return ""
+	}
+	start := max(0, utf8.RuneCountInString(searchable[:offset])-40)
+	end := start + utf8.RuneCountInString(term) + 100
+	runes := []rune(body)
+	return strings.Join(strings.Fields(string(runes[start:min(end, len(runes))])), " ")
 }
 
 func indexCursorKey(account, prefix, term string) string {

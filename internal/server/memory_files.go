@@ -2,14 +2,12 @@ package server
 
 import (
 	"crypto/sha256"
-	"database/sql"
 	"errors"
 	"fmt"
 	"net/http"
 
+	"clara-cloud/ent"
 	"clara-cloud/internal/blob"
-	"clara-cloud/internal/db"
-	"clara-cloud/internal/db/query"
 )
 
 func (s *Server) importantMemory(w http.ResponseWriter, r *http.Request, account string) {
@@ -22,9 +20,9 @@ func (s *Server) projectInstructionsFile(w http.ResponseWriter, r *http.Request,
 		s.projectInstructions.Lock()
 		defer s.projectInstructions.Unlock()
 	}
-	_, err := s.Auth.DB.For(db.Conversations).Q.OwnedSidebarGroup(r.Context(), query.OwnedSidebarGroupParams{ID: project, AccountID: account})
+	_, err := ownedSidebarGroup(r.Context(), s.Auth.DB.Client, account, project)
 	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
+		if ent.IsNotFound(err) {
 			http.NotFound(w, r)
 		} else {
 			s.libraryError(w, r, err)

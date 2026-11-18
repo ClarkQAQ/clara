@@ -10,7 +10,7 @@ import (
 	"clara-cloud/internal/agent"
 	"clara-cloud/internal/auth"
 	"clara-cloud/internal/config"
-	"clara-cloud/internal/db"
+	"clara-cloud/internal/db/entstore"
 	v1 "clara-cloud/internal/rpc/clara/v1"
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
@@ -26,21 +26,14 @@ func appearanceFixture() *v1.AppearanceSettings {
 	return &v1.AppearanceSettings{Mode: "dark", Shared: profile, Light: proto.Clone(profile).(*v1.AppearanceProfile), Dark: proto.Clone(profile).(*v1.AppearanceProfile), ReducedMotion: "system", DiffStyle: "color"}
 }
 func TestPreferencesIsolationVersionsAndSidebar(t *testing.T) {
+	forEachServerDatabase(t, checkPreferencesIsolationVersionsAndSidebar)
+}
+
+func checkPreferencesIsolationVersionsAndSidebar(t *testing.T, database *entstore.Store) {
 	ctx := context.Background()
-	database, err := db.Open(ctx, t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer database.Close()
 	accounts := auth.Service{DB: database, Config: config.Env{Registration: true, SessionTTL: time.Hour}}
-	owner, err := accounts.Register(ctx, "owner@preferences.test", "preferences-owner-password")
-	if err != nil {
-		t.Fatal(err)
-	}
-	other, err := accounts.Register(ctx, "other@preferences.test", "preferences-other-password")
-	if err != nil {
-		t.Fatal(err)
-	}
+	owner := seedServerAccount(t, ctx, database, "owner@preferences.test", false)
+	other := seedServerAccount(t, ctx, database, "other@preferences.test", false)
 	token, err := accounts.Issue(ctx, owner.ID)
 	if err != nil {
 		t.Fatal(err)

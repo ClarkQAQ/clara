@@ -1,0 +1,2097 @@
+# 由 protoc-gen-doc 从 proto 生成，请修改模板或 proto 注释后重新生成。
+# 在本地测试账号上填写变量。Login 返回的 token 填入 @token，无需 Bearer 前缀。
+# 发送其他请求前，按字段说明替换占位符。
+@host = http://127.0.0.1:8080/rpc
+@email = developer@example.test
+@password = replace-with-your-local-password
+@token = replace-with-session-token
+
+# CloudService 提供账号、会话、工作空间、集成和运维接口。
+
+### GetClara
+# GetClara 读取当前账号的常驻 Clara 状态，首次访问时初始化常驻会话。
+# @name GetClara
+POST {{host}}/clara.v1.CloudService/GetClara
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{}
+
+### SendClaraMessage
+# SendClaraMessage 向常驻 Clara 发送或排队一条消息，返回消息与执行状态。
+# id (string) — 目标常驻 Clara 会话 ID。
+# text (string) — 消息正文。无正文时必须提供附件。
+# replyTo (string) — 要引用的同一会话消息 ID。无需引用时留空。
+# requestId (string) — 客户端幂等键。重试同一次提交时复用。
+# attachmentPaths (repeated string) — 随消息提交的文件路径。
+# modelSelection (clara.v1.ModelSelection) — 此次发送采用的模型和推理设置。省略时沿用会话配置。
+# mode (string) — 提交方式，可取 steer 或 queue。留空时使用 steer。
+# queueAction (string) — steer 提交时可选的队列处理方式，可取 keep 或 clear。
+# queueVersion (int64) — 执行队列处理前要求的当前队列版本。
+# draft (optional string) — 消息撤回到编辑器时使用的草稿。省略时使用正文。
+# skills (repeated clara.v1.ComposerSkill) — 随消息选择的技能。
+# @name SendClaraMessage
+POST {{host}}/clara.v1.CloudService/SendClaraMessage
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>",
+  "text": "<text>",
+  "replyTo": "<replyTo>",
+  "requestId": "<requestId>",
+  "attachmentPaths": [],
+  "modelSelection": {
+    "alias": "<alias>",
+    "effort": "<effort>"
+  },
+  "mode": "<mode>",
+  "queueAction": "<queueAction>",
+  "queueVersion": "0",
+  "skills": []
+}
+
+### GetClaraTimeline
+# GetClaraTimeline 分页读取常驻 Clara 的时间线、上下文操作和消息表态。
+# id (string) — 常驻 Clara 会话 ID。
+# after (int64) — 消息序号的排除下界。为 0 时不设下界。
+# before (int64) — 消息序号的排除上界。为 0 时不设上界。
+# reactionsAfter (optional int64) — 额外获取版本大于此值的表态变更。省略时只返回当前页消息的表态。
+# @name GetClaraTimeline
+POST {{host}}/clara.v1.CloudService/GetClaraTimeline
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>",
+  "after": "0",
+  "before": "0"
+}
+
+### SetClaraMessageReaction
+# SetClaraMessageReaction 设置当前账号对常驻 Clara 消息的表态，传空字符串可撤销。
+# id (string) — 常驻 Clara 会话 ID。
+# messageId (string) — 要表态的消息 ID。
+# emoji (string) — 支持的表情符号。空字符串撤销当前账号的表态。
+# @name SetClaraMessageReaction
+POST {{host}}/clara.v1.CloudService/SetClaraMessageReaction
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>",
+  "messageId": "<messageId>",
+  "emoji": "<emoji>"
+}
+
+### WatchClara（流式）
+# WatchClara 从指定事件游标继续接收常驻 Clara 的时间线事件。
+# 每个数据帧承载 WatchClaraResponse，空消息为心跳。游标过期时重新读取时间线。
+# 订阅持续至客户端取消或服务端结束。
+# /rpc/clara.v1.CloudService/WatchClara
+# 请求 clara.v1.WatchClaraRequest，响应 clara.v1.WatchClaraResponse。
+# 使用 Connect 客户端调用，协议见 https://connectrpc.com/docs/protocol/。
+
+### StopClaraRun
+# StopClaraRun 停止常驻 Clara 的指定执行轮次或上下文操作。
+# id (string) — 常驻 Clara 会话 ID。
+# turnId (string) — 要停止的轮次 ID。留空时匹配当前活动轮次。
+# contextOperationId (string) — 要停止的上下文操作 ID。非空时优先处理该操作。
+# @name StopClaraRun
+POST {{host}}/clara.v1.CloudService/StopClaraRun
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>",
+  "turnId": "<turnId>",
+  "contextOperationId": "<contextOperationId>"
+}
+
+### RewriteClaraContext
+# RewriteClaraContext 重写常驻 Clara 的工作上下文，操作可选择折叠或压缩。
+# id (string) — 常驻 Clara 会话 ID。
+# action (string) — 可取 fold 或 compress。fold 折叠较早交流，compress 由模型压缩上下文。
+# @name RewriteClaraContext
+POST {{host}}/clara.v1.CloudService/RewriteClaraContext
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>",
+  "action": "<action>"
+}
+
+### FoldConversation
+# FoldConversation 折叠普通会话工作上下文中的较早交流，保留最近交流。
+# id (string) — 要折叠上下文的普通会话 ID。
+# @name FoldConversation
+POST {{host}}/clara.v1.CloudService/FoldConversation
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>"
+}
+
+### UpdateComposerSettings
+# UpdateComposerSettings 按版本更新当前账号的消息编辑器设置。
+# composer (clara.v1.ComposerSettings) — 要保存的消息编辑器设置。
+# version (int64) — 读取到的编辑器设置版本。版本不匹配时返回 ABORTED。
+# @name UpdateComposerSettings
+POST {{host}}/clara.v1.CloudService/UpdateComposerSettings
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "composer": {
+    "followupMode": "<followupMode>"
+  },
+  "version": "0"
+}
+
+### GetMessageQueue
+# GetMessageQueue 读取指定会话的等待消息、暂停标记及队列版本。
+# id (string) — 目标会话 ID。
+# @name GetMessageQueue
+POST {{host}}/clara.v1.CloudService/GetMessageQueue
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>"
+}
+
+### UpdateMessageQueue
+# UpdateMessageQueue 按当前版本撤回、移除或立即发送等待消息，也可恢复暂停的队列。
+# id (string) — 目标会话 ID。
+# messageId (string) — 要立即发送、移除或撤回的等待消息 ID。resume 时可留空。
+# action (string) — 队列操作，可取 steer、remove、withdraw 或 resume。
+# version (int64) — 操作前读取的队列版本。版本不匹配时返回 ABORTED。
+# requestId (string) — 客户端幂等键。重试同一次操作时复用。
+# @name UpdateMessageQueue
+POST {{host}}/clara.v1.CloudService/UpdateMessageQueue
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>",
+  "messageId": "<messageId>",
+  "action": "<action>",
+  "version": "0",
+  "requestId": "<requestId>"
+}
+
+### GetPreferences
+# GetPreferences 读取当前账号的外观、侧栏和消息编辑器设置及各自版本。
+# @name GetPreferences
+POST {{host}}/clara.v1.CloudService/GetPreferences
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{}
+
+### UpdateAppearance
+# UpdateAppearance 按版本更新当前账号的外观设置。
+# appearance (clara.v1.AppearanceSettings) — 完整的外观设置，包含共用、浅色和深色配置。
+# version (int64) — 读取到的外观设置版本。版本不匹配时返回 ABORTED。
+# @name UpdateAppearance
+POST {{host}}/clara.v1.CloudService/UpdateAppearance
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "appearance": {
+    "mode": "<mode>",
+    "separateModes": false,
+    "shared": {
+      "preset": "<preset>",
+      "accent": "<accent>",
+      "lightBackground": "<lightBackground>",
+      "lightForeground": "<lightForeground>",
+      "darkBackground": "<darkBackground>",
+      "darkForeground": "<darkForeground>",
+      "interfaceSize": 0,
+      "contentSize": 0,
+      "codeSize": 0,
+      "contrast": 0
+    },
+    "light": {
+      "preset": "<preset>",
+      "accent": "<accent>",
+      "lightBackground": "<lightBackground>",
+      "lightForeground": "<lightForeground>",
+      "darkBackground": "<darkBackground>",
+      "darkForeground": "<darkForeground>",
+      "interfaceSize": 0,
+      "contentSize": 0,
+      "codeSize": 0,
+      "contrast": 0
+    },
+    "dark": {
+      "preset": "<preset>",
+      "accent": "<accent>",
+      "lightBackground": "<lightBackground>",
+      "lightForeground": "<lightForeground>",
+      "darkBackground": "<darkBackground>",
+      "darkForeground": "<darkForeground>",
+      "interfaceSize": 0,
+      "contentSize": 0,
+      "codeSize": 0,
+      "contrast": 0
+    },
+    "reducedMotion": "<reducedMotion>",
+    "smartPunctuation": false,
+    "fullWidth": false,
+    "diffStyle": "<diffStyle>",
+    "separateInitialized": false
+  },
+  "version": "0"
+}
+
+### UpdateSidebarSettings
+# UpdateSidebarSettings 按版本更新当前账号的侧栏设置。
+# sidebar (clara.v1.SidebarSettings) — 要保存的侧栏设置。
+# version (int64) — 读取到的侧栏设置版本。版本不匹配时返回 ABORTED。
+# @name UpdateSidebarSettings
+POST {{host}}/clara.v1.CloudService/UpdateSidebarSettings
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "sidebar": {
+    "sort": "<sort>",
+    "showPinned": false,
+    "showGroups": false,
+    "showEmptyGroups": false,
+    "manualInitialized": false,
+    "hideProjectChats": false,
+    "chatType": "<chatType>"
+  },
+  "version": "0"
+}
+
+### GetSidebar
+# GetSidebar 读取当前账号的侧栏分组及变更版本。
+# @name GetSidebar
+POST {{host}}/clara.v1.CloudService/GetSidebar
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{}
+
+### PutSidebarGroup
+# PutSidebarGroup 按版本创建或更新侧栏分组。
+# group (clara.v1.SidebarGroup) — 要保存的分组资料。
+# version (int64) — 读取到的分组版本。版本不匹配时返回 ABORTED。
+# @name PutSidebarGroup
+POST {{host}}/clara.v1.CloudService/PutSidebarGroup
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "group": {
+    "id": "<id>",
+    "title": "<title>",
+    "collapsed": false
+  },
+  "version": "0"
+}
+
+### DeleteSidebarGroup
+# DeleteSidebarGroup 按版本删除侧栏分组，并将其会话移到未分组列表。
+# id (string) — 要删除的分组 ID。
+# version (int64) — 读取到的分组版本。版本不匹配时返回 ABORTED。
+# @name DeleteSidebarGroup
+POST {{host}}/clara.v1.CloudService/DeleteSidebarGroup
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>",
+  "version": "0"
+}
+
+### ReorderSidebar
+# ReorderSidebar 按版本保存侧栏分组与会话顺序。
+# groupIds (repeated string) — 按所需顺序排列的分组 ID。
+# conversationIds (repeated string) — 按所需顺序排列的会话 ID。
+# version (int64) — 读取到的分组版本。版本不匹配时返回 ABORTED。
+# @name ReorderSidebar
+POST {{host}}/clara.v1.CloudService/ReorderSidebar
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "groupIds": [],
+  "conversationIds": [],
+  "version": "0"
+}
+
+### MoveSidebarConversation
+# MoveSidebarConversation 按版本将指定会话移到目标分组，并可同时设置目标列表的顺序。
+# id (string) — 要移动的会话 ID。
+# groupId (string) — 目标分组 ID。空字符串表示移出当前分组。
+# version (int64) — 读取到的分组版本。版本不匹配时返回 ABORTED。
+# conversationIds (repeated string) — 可选的目标列表顺序。提供非空列表时必须包含被移动的会话。
+# @name MoveSidebarConversation
+POST {{host}}/clara.v1.CloudService/MoveSidebarConversation
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>",
+  "groupId": "<groupId>",
+  "version": "0",
+  "conversationIds": []
+}
+
+### GetAuthMethods
+# GetAuthMethods 查询站点是否开放密码注册及已启用的 OpenID Connect 登录方式。
+# 此接口无需会话令牌。
+# @name GetAuthMethods
+POST {{host}}/clara.v1.CloudService/GetAuthMethods
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+
+{}
+
+### ChangePassword
+# ChangePassword 校验旧密码并设置新密码。
+# oldPassword (string) — 当前密码。
+# newPassword (string) — 新密码，长度为 10 至 1024 字节。
+# @name ChangePassword
+POST {{host}}/clara.v1.CloudService/ChangePassword
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "oldPassword": "<oldPassword>",
+  "newPassword": "<newPassword>"
+}
+
+### ListSessions
+# ListSessions 列出当前账号尚未过期的登录会话。
+# @name ListSessions
+POST {{host}}/clara.v1.CloudService/ListSessions
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{}
+
+### RevokeSession
+# RevokeSession 撤销属于当前账号的指定登录会话。
+# id (string) — ListSessions 返回的会话 ID。
+# @name RevokeSession
+POST {{host}}/clara.v1.CloudService/RevokeSession
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>"
+}
+
+### GetAPIKey
+# GetAPIKey 读取当前账号的模型中继 API 密钥摘要。
+# @name GetAPIKey
+POST {{host}}/clara.v1.CloudService/GetAPIKey
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{}
+
+### RotateAPIKey
+# RotateAPIKey 轮换模型中继 API 密钥，并在本次响应中返回新密钥。
+# @name RotateAPIKey
+POST {{host}}/clara.v1.CloudService/RotateAPIKey
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{}
+
+### ListAccounts
+# ListAccounts 分页查询账号，支持按关键词、角色、启用状态和创建时间筛选。
+# 需要管理员权限。
+# search (string) — 对邮箱、账号 ID 或显示名做不区分大小写的子串匹配。
+# admin (optional bool) — 仅返回指定角色的账号。省略时不限角色。
+# enabled (optional bool) — 仅返回指定启用状态的账号。省略时不限状态。
+# from (int64) — 创建时间的包含下界，Unix 毫秒。
+# until (int64) — 创建时间的排除上界，Unix 毫秒。为 0 时无上界。
+# oldestFirst (bool) — 为真时按创建时间和 ID 升序排列，否则降序。
+# cursor (string) — 前一页返回的续页游标。首次查询时留空，翻页时保持筛选和排序一致。
+# limit (int32) — 每页数量。非正数使用 50，最多 200。
+# @name ListAccounts
+POST {{host}}/clara.v1.CloudService/ListAccounts
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "search": "<search>",
+  "from": "0",
+  "until": "0",
+  "oldestFirst": false,
+  "cursor": "<cursor>",
+  "limit": 0
+}
+
+### CreateAccount
+# CreateAccount 为指定邮箱创建账号。
+# 需要管理员权限。
+# email (string) — 新账号的登录邮箱。
+# password (string) — 初始密码，长度为 10 至 1024 字节。
+# @name CreateAccount
+POST {{host}}/clara.v1.CloudService/CreateAccount
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "email": "{{email}}",
+  "password": "{{password}}"
+}
+
+### DeleteAccount
+# DeleteAccount 删除指定账号。
+# 需要管理员权限。
+# id (string) — 要删除的账号 ID。
+# @name DeleteAccount
+POST {{host}}/clara.v1.CloudService/DeleteAccount
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>"
+}
+
+### ListAudit
+# ListAudit 分页查询审计记录。
+# 需要管理员权限。
+# filter (clara.v1.LogFilter) — 时间、发起者和操作名筛选条件。
+# before (int64) — 只返回序号严格小于该值的记录。为 0 时读取最新一页。
+# @name ListAudit
+POST {{host}}/clara.v1.CloudService/ListAudit
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "filter": {
+    "from": "0",
+    "until": "0",
+    "account": "<account>",
+    "model": "<model>",
+    "state": "<state>",
+    "actor": "<actor>",
+    "action": "<action>"
+  },
+  "before": "0"
+}
+
+### Register
+# Register 使用邮箱和密码自助注册，并返回登录会话。
+# 此接口无需会话令牌。站点必须开放密码注册。
+# email (string) — 用于登录的邮箱。
+# password (string) — 初始密码，长度为 10 至 1024 字节。
+# @name Register
+POST {{host}}/clara.v1.CloudService/Register
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+
+{
+  "email": "{{email}}",
+  "password": "{{password}}"
+}
+
+### Login
+# Login 使用邮箱和密码登录，并返回登录会话。
+# 此接口无需会话令牌。
+# email (string) — 账号邮箱。
+# password (string) — 当前密码。
+# @name Login
+POST {{host}}/clara.v1.CloudService/Login
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+
+{
+  "email": "{{email}}",
+  "password": "{{password}}"
+}
+
+### Logout
+# Logout 撤销请求中提供的当前会话令牌。
+# @name Logout
+POST {{host}}/clara.v1.CloudService/Logout
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{}
+
+### GetUsage
+# GetUsage 读取当前账号本月令牌用量、文件存储用量及配额。
+# @name GetUsage
+POST {{host}}/clara.v1.CloudService/GetUsage
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{}
+
+### GetAccount
+# GetAccount 读取当前登录账号资料。
+# @name GetAccount
+POST {{host}}/clara.v1.CloudService/GetAccount
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{}
+
+### UpdateAccount
+# UpdateAccount 更新当前账号是否实时显示执行详情。
+# detailsLive (bool) — 是否实时显示执行详情。
+# @name UpdateAccount
+POST {{host}}/clara.v1.CloudService/UpdateAccount
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "detailsLive": false
+}
+
+### ListModels
+# ListModels 列出当前账号可选的模型和推理档位。
+# @name ListModels
+POST {{host}}/clara.v1.CloudService/ListModels
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{}
+
+### SetConversationPresentation
+# SetConversationPresentation 更新普通会话或常驻 Clara 的外观和模型偏好。
+# id (string) — 目标会话 ID。
+# title (optional string) — 新会话标题。省略时保留原值。
+# color (optional string) — 常驻 Clara 的强调色，可取 gray、blue、yellow、pink、lime 或 purple。
+# pinned (optional bool) — 持久普通会话是否置顶。省略时保留原值。
+# modelAlias (optional string) — 会话默认模型别名。省略时保留原值。
+# reasoningEffort (optional string) — 会话默认推理档位。省略时保留原值。
+# avatarPath (optional string) — 常驻 Clara 的头像文件路径或预设标识。空字符串清除设置。
+# @name SetConversationPresentation
+POST {{host}}/clara.v1.CloudService/SetConversationPresentation
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>"
+}
+
+### ControlClara
+# ControlClara 暂停、重启或重置当前账号的常驻 Clara。
+# id (string) — 常驻 Clara 会话 ID。
+# action (clara.v1.ClaraAction) — 要执行的控制操作。
+# @name ControlClara
+POST {{host}}/clara.v1.CloudService/ControlClara
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>",
+  "action": "CLARA_ACTION_PAUSE"
+}
+
+### ListConversations
+# ListConversations 列出当前账号可见的会话。
+# @name ListConversations
+POST {{host}}/clara.v1.CloudService/ListConversations
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{}
+
+### ListConversationActivity
+# ListConversationActivity 读取当前账号的会话执行状态、未读进度及最近回复预览。
+# @name ListConversationActivity
+POST {{host}}/clara.v1.CloudService/ListConversationActivity
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{}
+
+### WatchConversationWorkspace（流式）
+# WatchConversationWorkspace 订阅会话工作区快照、后续变更和可选的时间线事件。
+# 每个数据帧承载 WatchConversationWorkspaceResponse，首帧是工作区快照，空消息为心跳。
+# 时间线订阅错误在流内报告，工作区订阅可继续。
+# /rpc/clara.v1.CloudService/WatchConversationWorkspace
+# 请求 clara.v1.WatchConversationWorkspaceRequest，响应 clara.v1.WatchConversationWorkspaceResponse。
+# 使用 Connect 客户端调用，协议见 https://connectrpc.com/docs/protocol/。
+
+### MarkConversationRead
+# MarkConversationRead 推进指定会话的已读回复位置。
+# id (string) — 目标会话 ID。
+# throughMessageSequence (int64) — 同一会话中可报告为已读的助手回复序号，包含该条回复。
+# @name MarkConversationRead
+POST {{host}}/clara.v1.CloudService/MarkConversationRead
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>",
+  "throughMessageSequence": "0"
+}
+
+### CreateConversation
+# CreateConversation 创建会话，可指定项目、临时状态和幂等键。也可获取或初始化账号的常驻 Clara 会话。
+# title (string) — 初始标题。普通会话留空时先使用默认标题，再从对话生成标题。
+# clara (bool) — 为真时取得或创建常驻 Clara，不可同时指定项目、幂等键或临时状态。
+# projectId (string) — 普通会话的项目分组 ID。留空时不分组。
+# requestId (string) — 普通会话创建的幂等键。重试同一次创建时复用。
+# temporary (bool) — 是否创建临时普通会话。临时会话不能放入项目分组。
+# @name CreateConversation
+POST {{host}}/clara.v1.CloudService/CreateConversation
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "title": "<title>",
+  "clara": false,
+  "projectId": "<projectId>",
+  "requestId": "<requestId>",
+  "temporary": false
+}
+
+### SaveTemporaryConversation
+# SaveTemporaryConversation 将临时普通会话保存为持久会话。
+# id (string) — 要保存的临时会话 ID。
+# @name SaveTemporaryConversation
+POST {{host}}/clara.v1.CloudService/SaveTemporaryConversation
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>"
+}
+
+### DiscardTemporaryConversation
+# DiscardTemporaryConversation 丢弃临时普通会话。
+# id (string) — 要丢弃的临时会话 ID。
+# @name DiscardTemporaryConversation
+POST {{host}}/clara.v1.CloudService/DiscardTemporaryConversation
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>"
+}
+
+### UpdateConversation
+# UpdateConversation 更新会话名称、普通会话的归档状态或常驻 Clara 的详情显示设置。
+# id (string) — 要更新的会话 ID。
+# title (optional string) — 新标题。省略时保留原值，显式提供时不得为空。
+# archived (optional bool) — 是否归档普通会话。省略时保留原值。
+# hideDetails (optional bool) — 是否隐藏常驻 Clara 的执行详情。省略时保留原值。
+# @name UpdateConversation
+POST {{host}}/clara.v1.CloudService/UpdateConversation
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>"
+}
+
+### SetConversationLocked
+# SetConversationLocked 锁定或解锁普通会话。
+# id (string) — 普通会话 ID。
+# locked (bool) — 为真时锁定，为假时解锁。
+# @name SetConversationLocked
+POST {{host}}/clara.v1.CloudService/SetConversationLocked
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>",
+  "locked": false
+}
+
+### BranchConversation
+# BranchConversation 从指定普通会话分支，可复制到指定消息处的历史。
+# id (string) — 分支的来源会话 ID。
+# title (string) — 新分支标题。留空时根据来源会话标题生成。
+# messageId (string) — 分支截止的消息 ID。留空时继承来源会话完整历史。
+# @name BranchConversation
+POST {{host}}/clara.v1.CloudService/BranchConversation
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>",
+  "title": "<title>",
+  "messageId": "<messageId>"
+}
+
+### CompressConversation
+# CompressConversation 使用模型压缩指定会话的工作上下文。
+# id (string) — 目标会话 ID。
+# @name CompressConversation
+POST {{host}}/clara.v1.CloudService/CompressConversation
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>"
+}
+
+### SetPlanMode
+# SetPlanMode 开启或关闭普通会话的计划模式。
+# id (string) — 普通会话 ID。
+# enabled (bool) — 是否开启计划模式。
+# @name SetPlanMode
+POST {{host}}/clara.v1.CloudService/SetPlanMode
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>",
+  "enabled": false
+}
+
+### ApprovePlan
+# ApprovePlan 批准指定会话的最新有效计划，并开启执行轮次。
+# id (string) — 普通会话 ID。
+# messageId (string) — 包含计划提案的消息 ID。
+# modelSelection (clara.v1.ModelSelection) — 获批计划执行时所用的模型和推理设置。省略时沿用会话配置。
+# @name ApprovePlan
+POST {{host}}/clara.v1.CloudService/ApprovePlan
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>",
+  "messageId": "<messageId>",
+  "modelSelection": {
+    "alias": "<alias>",
+    "effort": "<effort>"
+  }
+}
+
+### SetMessageFeedback
+# SetMessageFeedback 设置或清除当前账号对一条普通会话消息的反馈。
+# id (string) — 消息所属的普通会话 ID。
+# messageId (string) — 要评价的消息 ID。
+# disliked (bool) — 兼容旧客户端的负面反馈标记。仅省略 feedback 时读取。
+# feedback (optional clara.v1.MessageFeedback) — 新评价。显式指定未评价时清除，省略时按 disliked 计算。
+# @name SetMessageFeedback
+POST {{host}}/clara.v1.CloudService/SetMessageFeedback
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>",
+  "messageId": "<messageId>",
+  "disliked": false
+}
+
+### ListAdminMessageFeedback
+# ListAdminMessageFeedback 分页查询账号提交的消息反馈。
+# 需要管理员权限。
+# accountId (string) — 只查询此账号的反馈。留空时查询所有账号。
+# status (optional clara.v1.MessageFeedback) — 只查询指定反馈状态。省略时不按状态筛选。
+# from (int64) — 最早更新时间（含），Unix 毫秒时间戳。
+# until (int64) — 最晚更新时间（不含），Unix 毫秒时间戳。为 0 时无上限。
+# cursor (string) — 上一页返回的 nextCursor。留空时读取最新一页。
+# @name ListAdminMessageFeedback
+POST {{host}}/clara.v1.CloudService/ListAdminMessageFeedback
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "accountId": "<accountId>",
+  "from": "0",
+  "until": "0",
+  "cursor": "<cursor>"
+}
+
+### GetAdminMessageFeedback
+# GetAdminMessageFeedback 读取指定消息反馈的快照和相关详情。
+# 需要管理员权限。
+# id (int64) — 反馈记录标识，必须大于 0。
+# before (int64) — 只读取位置严格早于该值的快照条目。为 0 时读取最后一页。
+# @name GetAdminMessageFeedback
+POST {{host}}/clara.v1.CloudService/GetAdminMessageFeedback
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "0",
+  "before": "0"
+}
+
+### GetToolCallDetails
+# GetToolCallDetails 读取当前会话中某次工具调用的参数、结果与截断状态。
+# id (string) — 目标会话 ID。
+# callSequence (int64) — 工具调用起始事件的序号。
+# @name GetToolCallDetails
+POST {{host}}/clara.v1.CloudService/GetToolCallDetails
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>",
+  "callSequence": "0"
+}
+
+### GetGoal
+# GetGoal 读取普通会话的当前目标与预算用量。
+# id (string) — 普通会话 ID。
+# @name GetGoal
+POST {{host}}/clara.v1.CloudService/GetGoal
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>"
+}
+
+### SetGoal
+# SetGoal 为普通会话创建、暂停、恢复或停止目标。
+# id (string) — 普通会话 ID。
+# action (string) — 目标操作，可取 start、pause、resume 或 stop。
+# objective (string) — start 时提供的目标文字，最多 8192 字节。
+# turnBudget (int64) — start 时的轮次预算。为 0 时使用 5，最多 100。
+# tokenBudget (int64) — start 时的模型令牌预算。为 0 时不限制令牌。
+# @name SetGoal
+POST {{host}}/clara.v1.CloudService/SetGoal
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>",
+  "action": "<action>",
+  "objective": "<objective>",
+  "turnBudget": "0",
+  "tokenBudget": "0"
+}
+
+### DeleteConversation
+# DeleteConversation 删除指定普通会话。
+# id (string) — 要删除的普通会话 ID。
+# @name DeleteConversation
+POST {{host}}/clara.v1.CloudService/DeleteConversation
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>"
+}
+
+### GetTimeline
+# GetTimeline 分页读取会话的消息、轮次、执行过程和队列状态。
+# id (string) — 目标会话 ID。
+# after (int64) — 消息序号的排除下界。为 0 时不设下界。
+# before (int64) — 消息序号的排除上界。为 0 时不设上界。
+# @name GetTimeline
+POST {{host}}/clara.v1.CloudService/GetTimeline
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>",
+  "after": "0",
+  "before": "0"
+}
+
+### SendMessage
+# SendMessage 向普通会话发送或排队消息，或将消息补充到正在运行的轮次。
+# id (string) — 目标会话 ID。
+# text (string) — 消息正文。无正文时必须提供附件，正文最多 65536 字节。
+# replyTo (string) — 要引用的同一会话消息 ID。与 withdrawn_message_id 互斥。
+# requestId (string) — 客户端幂等键。重试同一次提交时复用，最多 100 字节。
+# attachmentPaths (repeated string) — 随消息提交的文件路径，最多十项。
+# modelSelection (clara.v1.ModelSelection) — 此次发送采用的模型和推理设置。省略时沿用会话配置。
+# mode (string) — 提交方式，可取 steer 或 queue。留空时使用 steer。
+# queueAction (string) — steer 提交时可选的队列处理方式，可取 keep 或 clear。
+# queueVersion (int64) — 执行队列处理前要求的当前队列版本。
+# draft (optional string) — 用于撤回后继续编辑的草稿。省略时使用正文。
+# skills (repeated clara.v1.ComposerSkill) — 随消息选择加载的技能，最多 100 项。
+# withdrawnMessageId (string) — 重新发送撤回草稿时使用的原排队消息 ID。与 reply_to 互斥。
+# @name SendMessage
+POST {{host}}/clara.v1.CloudService/SendMessage
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>",
+  "text": "<text>",
+  "replyTo": "<replyTo>",
+  "requestId": "<requestId>",
+  "attachmentPaths": [],
+  "modelSelection": {
+    "alias": "<alias>",
+    "effort": "<effort>"
+  },
+  "mode": "<mode>",
+  "queueAction": "<queueAction>",
+  "queueVersion": "0",
+  "skills": [],
+  "withdrawnMessageId": "<withdrawnMessageId>"
+}
+
+### RegenerateReply
+# RegenerateReply 根据当前仍可重试的轮次或回复消息重新生成答复。
+# id (string) — 普通会话 ID。
+# turnId (string) [target] — 当前可重试的轮次 ID。
+# messageId (string) [target] — 当前可重试的回复消息 ID，例如分支继承的回复。
+# modelSelection (clara.v1.ModelSelection) — 此次重试的模型和推理设置。省略时沿用会话配置。
+# @name RegenerateReply
+POST {{host}}/clara.v1.CloudService/RegenerateReply
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>",
+  "turnId": "<turnId>",
+  "modelSelection": {
+    "alias": "<alias>",
+    "effort": "<effort>"
+  }
+}
+
+### AnswerQuestion
+# AnswerQuestion 提交对执行中待回答问题的答案或跳过决定。
+# id (string) — 目标会话 ID。
+# turnId (string) — 提问所属的轮次 ID。
+# questionSequence (int64) — 问题事件的时间线序号。
+# answers (repeated clara.v1.AnswerQuestionRequest.AnswersEntry) — 按问题 ID 索引的答案。
+# skippedQuestionIds (repeated string) — 本次主动跳过的问题 ID。
+# dismiss (bool) — 是否关闭整份待答问题。
+# @name AnswerQuestion
+POST {{host}}/clara.v1.CloudService/AnswerQuestion
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>",
+  "turnId": "<turnId>",
+  "questionSequence": "0",
+  "answers": {},
+  "skippedQuestionIds": [],
+  "dismiss": false
+}
+
+### ConfirmInterruptedTurn
+# ConfirmInterruptedTurn 确认已核对中断时不确定的外部操作，解除该轮次的确认等待。
+# id (string) — 目标会话 ID。
+# turnId (string) — 要确认的中断轮次 ID。
+# @name ConfirmInterruptedTurn
+POST {{host}}/clara.v1.CloudService/ConfirmInterruptedTurn
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>",
+  "turnId": "<turnId>"
+}
+
+### RetryChannelDelivery
+# RetryChannelDelivery 重试向外部渠道发送指定轮次的回复。
+# id (string) — 回复所属的会话 ID。
+# turnId (string) — 回复所属的轮次 ID。
+# messageId (string) — 需要重试投递的回复消息 ID。
+# @name RetryChannelDelivery
+POST {{host}}/clara.v1.CloudService/RetryChannelDelivery
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>",
+  "turnId": "<turnId>",
+  "messageId": "<messageId>"
+}
+
+### StopTurn
+# StopTurn 停止指定普通会话的执行轮次或上下文操作。
+# id (string) — 目标会话 ID。
+# turnId (string) — 要停止的轮次 ID。留空匹配当前活动轮次。
+# contextOperationId (string) — 要停止的上下文操作 ID。非空时优先处理该操作。
+# @name StopTurn
+POST {{host}}/clara.v1.CloudService/StopTurn
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>",
+  "turnId": "<turnId>",
+  "contextOperationId": "<contextOperationId>"
+}
+
+### WatchConversation（流式）
+# WatchConversation 从指定事件游标继续接收会话时间线事件。
+# 每个数据帧承载 WatchConversationResponse，空消息为心跳。游标过期时重新读取时间线。
+# 订阅持续至客户端取消或服务端结束。
+# /rpc/clara.v1.CloudService/WatchConversation
+# 请求 clara.v1.WatchConversationRequest，响应 clara.v1.WatchConversationResponse。
+# 使用 Connect 客户端调用，协议见 https://connectrpc.com/docs/protocol/。
+
+### SearchMessages
+# SearchMessages 按关键词搜索当前账号可见的消息。
+# term (string) — 要查找的文本。
+# @name SearchMessages
+POST {{host}}/clara.v1.CloudService/SearchMessages
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "term": "<term>"
+}
+
+### CreateDownload
+# CreateDownload 为工作空间文件创建短期下载凭据。
+# path (string) — 工作空间内已存在的文件路径。
+# @name CreateDownload
+POST {{host}}/clara.v1.CloudService/CreateDownload
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "path": "<path>"
+}
+
+### MakeDirectory
+# MakeDirectory 在工作空间中创建目录。
+# path (string) — 新目录路径。父目录应已存在。
+# @name MakeDirectory
+POST {{host}}/clara.v1.CloudService/MakeDirectory
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "path": "<path>"
+}
+
+### MoveFile
+# MoveFile 将文件或目录移动到指定路径。
+# from (string) — 源文件或源目录路径。
+# to (string) — 新路径，父目录应已存在。
+# @name MoveFile
+POST {{host}}/clara.v1.CloudService/MoveFile
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "from": "<from>",
+  "to": "<to>"
+}
+
+### CopyFile
+# CopyFile 将文件或目录复制到指定路径。
+# from (string) — 源文件或源目录路径。复制目录时包含子项。
+# to (string) — 新路径，父目录应已存在。
+# @name CopyFile
+POST {{host}}/clara.v1.CloudService/CopyFile
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "from": "<from>",
+  "to": "<to>"
+}
+
+### DeleteFile
+# DeleteFile 删除工作空间文件或目录。
+# path (string) — 文件或目录路径。
+# recursive (bool) — 为 true 时允许一并删除目录中的子项。
+# @name DeleteFile
+POST {{host}}/clara.v1.CloudService/DeleteFile
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "path": "<path>",
+  "recursive": false
+}
+
+### ListTrash
+# ListTrash 列出回收站中可恢复的文件和目录。
+# pageToken (string) — 上一页返回的 nextPageToken。留空时读取第一页。
+# @name ListTrash
+POST {{host}}/clara.v1.CloudService/ListTrash
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "pageToken": "<pageToken>"
+}
+
+### RestoreTrash
+# RestoreTrash 恢复指定回收站条目。
+# id (string) — 尚未到期的回收站条目标识。
+# @name RestoreTrash
+POST {{host}}/clara.v1.CloudService/RestoreTrash
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>"
+}
+
+### PurgeTrash
+# PurgeTrash 永久删除指定回收站条目。
+# id (string) — 回收站条目标识。
+# @name PurgeTrash
+POST {{host}}/clara.v1.CloudService/PurgeTrash
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>"
+}
+
+### ClearTrash
+# ClearTrash 永久删除回收站中的全部条目。
+# @name ClearTrash
+POST {{host}}/clara.v1.CloudService/ClearTrash
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{}
+
+### ProbeDevice
+# ProbeDevice 探测指定设备的连接状态及主机指纹。
+# alias (string) — 设备别名。
+# @name ProbeDevice
+POST {{host}}/clara.v1.CloudService/ProbeDevice
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "alias": "<alias>"
+}
+
+### ListFiles
+# ListFiles 列出工作空间指定目录中的条目。
+# path (string) — 目录路径，留空时使用根目录 /。
+# term (string) — 搜索词。留空时列出直接子项，否则在子树中按相对路径匹配，最多返回 500 项。
+# @name ListFiles
+POST {{host}}/clara.v1.CloudService/ListFiles
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "path": "<path>",
+  "term": "<term>"
+}
+
+### ListSkills（流式）
+# ListSkills 按批次流式列出当前账号可用的技能。
+# 每个数据帧承载一批技能 ListSkillsResponse。接收完所有批次后流正常结束。
+# /rpc/clara.v1.CloudService/ListSkills
+# 请求 clara.v1.ListSkillsRequest，响应 clara.v1.ListSkillsResponse。
+# 使用 Connect 客户端调用，协议见 https://connectrpc.com/docs/protocol/。
+
+### ListDevices
+# ListDevices 列出当前账号配置的 SSH 设备。
+# @name ListDevices
+POST {{host}}/clara.v1.CloudService/ListDevices
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{}
+
+### PutDevice
+# PutDevice 保存当前账号的一项 SSH 设备配置。
+# device (clara.v1.Device) — 要保存的配置。探测时间和连接结果由服务端维护。
+# @name PutDevice
+POST {{host}}/clara.v1.CloudService/PutDevice
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "device": {
+    "alias": "<alias>",
+    "address": "<address>",
+    "username": "<username>",
+    "fingerprint": "<fingerprint>",
+    "enabled": false,
+    "checkedAt": "0",
+    "connected": false
+  }
+}
+
+### GetSpeech
+# GetSpeech 读取语音合成可用性、音色和当前账号偏好。
+# @name GetSpeech
+POST {{host}}/clara.v1.CloudService/GetSpeech
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{}
+
+### SetSpeech
+# SetSpeech 更新当前账号的语音合成偏好。
+# voice (string) — 可用语音别名。留空时清除账号选择并使用部署默认语音。
+# @name SetSpeech
+POST {{host}}/clara.v1.CloudService/SetSpeech
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "voice": "<voice>"
+}
+
+### SynthesizeSpeech
+# SynthesizeSpeech 按当前或指定的音色合成文本语音。
+# text (string) — 使用账号当前语音朗读的文本。
+# @name SynthesizeSpeech
+POST {{host}}/clara.v1.CloudService/SynthesizeSpeech
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "text": "<text>"
+}
+
+### ListAutomations
+# ListAutomations 列出当前账号的自动化规则。
+# @name ListAutomations
+POST {{host}}/clara.v1.CloudService/ListAutomations
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{}
+
+### PutAutomation
+# PutAutomation 创建或更新当前账号的一项自动化规则。
+# automation (clara.v1.Automation) — 要保存的规则。更新已有规则时提供其 id。
+# imapPassword (string) — IMAP 密码。新建规则或变更服务器、端口、用户名时必填，其他编辑留空时保留原密码。
+# @name PutAutomation
+POST {{host}}/clara.v1.CloudService/PutAutomation
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "automation": {
+    "id": "<id>",
+    "title": "<title>",
+    "expression": "<expression>",
+    "prompt": "<prompt>",
+    "nextAt": "0",
+    "enabled": false,
+    "cron": {
+      "expression": "<expression>"
+    }
+  },
+  "imapPassword": "<imapPassword>"
+}
+
+### DeleteAutomation
+# DeleteAutomation 删除自动化规则并清理其未投递任务。
+# id (string) — 当前账号的自动化规则标识。
+# @name DeleteAutomation
+POST {{host}}/clara.v1.CloudService/DeleteAutomation
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>"
+}
+
+### ListAutomationMessages
+# ListAutomationMessages 分页读取自动化规则的收件箱消息。
+# automationId (string) — 自动化规则标识。
+# before (int64) — 上一页返回的 nextBefore。为 0 时读取最新一页。
+# @name ListAutomationMessages
+POST {{host}}/clara.v1.CloudService/ListAutomationMessages
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "automationId": "<automationId>",
+  "before": "0"
+}
+
+### AddAutomationMessage
+# AddAutomationMessage 向自动化收件箱添加消息并触发 Clara 处理。
+# automationId (string) — 自动化规则标识。首次投递要求规则处于启用状态。
+# requestId (string) — 客户端幂等键，长度为 1 至 128 个可打印的非空格 ASCII 字符。同一消息重试时复用。
+# subject (string) — 可选的消息标题。
+# topic (string) — 可选的主题标签。
+# body (string) — 消息正文，去除空白后必须有内容。
+# @name AddAutomationMessage
+POST {{host}}/clara.v1.CloudService/AddAutomationMessage
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "automationId": "<automationId>",
+  "requestId": "<requestId>",
+  "subject": "<subject>",
+  "topic": "<topic>",
+  "body": "<body>"
+}
+
+### MarkAutomationMessageRead
+# MarkAutomationMessageRead 已弃用。仅校验自动化收件消息是否可访问。
+# 当前处理进度由 Clara 读取消息后自动更新，可通过 ListAutomationMessages 获取。
+# automationId (string) — 消息所属的自动化规则标识。
+# messageId (string) — 需要校验访问权限的消息标识。
+# @name MarkAutomationMessageRead
+POST {{host}}/clara.v1.CloudService/MarkAutomationMessageRead
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "automationId": "<automationId>",
+  "messageId": "<messageId>"
+}
+
+### DeleteAutomationMessage
+# DeleteAutomationMessage 删除指定自动化收件消息。
+# automationId (string) — 消息所属的自动化规则标识。
+# messageId (string) — 要删除的消息标识。
+# @name DeleteAutomationMessage
+POST {{host}}/clara.v1.CloudService/DeleteAutomationMessage
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "automationId": "<automationId>",
+  "messageId": "<messageId>"
+}
+
+### RunAutomationNow
+# RunAutomationNow 立即触发一次支持手动运行的 Cron 自动化。
+# automationId (string) — 需要执行的 Cron 规则标识。
+# requestId (string) — 客户端幂等键，长度为 1 至 128 个可打印的非空格 ASCII 字符。
+# @name RunAutomationNow
+POST {{host}}/clara.v1.CloudService/RunAutomationNow
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "automationId": "<automationId>",
+  "requestId": "<requestId>"
+}
+
+### GetAutomationInboxToken
+# GetAutomationInboxToken 读取 HTTP 自动化收件箱的地址和可读取的令牌。
+# automationId (string) — HTTP 收件箱规则标识。
+# @name GetAutomationInboxToken
+POST {{host}}/clara.v1.CloudService/GetAutomationInboxToken
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "automationId": "<automationId>"
+}
+
+### RotateAutomationInboxToken
+# RotateAutomationInboxToken 为 HTTP 自动化收件箱轮换令牌。
+# automationId (string) — HTTP 收件箱规则标识。
+# @name RotateAutomationInboxToken
+POST {{host}}/clara.v1.CloudService/RotateAutomationInboxToken
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "automationId": "<automationId>"
+}
+
+### ListChannels
+# ListChannels 列出当前账号配置的外部消息渠道。
+# @name ListChannels
+POST {{host}}/clara.v1.CloudService/ListChannels
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{}
+
+### PutChannel
+# PutChannel 创建或更新当前账号的一项外部消息渠道。
+# channel (clara.v1.Channel) — 要保存的渠道配置。
+# credential (string) — 平台凭据。编辑现有绑定时留空只更新启用状态。
+# @name PutChannel
+POST {{host}}/clara.v1.CloudService/PutChannel
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "channel": {
+    "id": "<id>",
+    "platform": "<platform>",
+    "peer": "<peer>",
+    "enabled": false
+  },
+  "credential": "<credential>"
+}
+
+### DeleteChannel
+# DeleteChannel 删除指定外部消息渠道。
+# id (string) — 当前账号的渠道绑定标识。
+# @name DeleteChannel
+POST {{host}}/clara.v1.CloudService/DeleteChannel
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>"
+}
+
+### StartWeChat
+# StartWeChat 发起微信渠道的二维码登录。
+# @name StartWeChat
+POST {{host}}/clara.v1.CloudService/StartWeChat
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{}
+
+### CheckWeChat
+# CheckWeChat 查询微信扫码登录进度，确认后保存渠道。
+# id (string) — StartWeChat 返回的绑定会话标识。
+# verification (string) — 微信要求的附加验证码。仅查询扫码状态时留空。
+# @name CheckWeChat
+POST {{host}}/clara.v1.CloudService/CheckWeChat
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>",
+  "verification": "<verification>"
+}
+
+### GetDiagnostics
+# GetDiagnostics 读取站点的账号、执行轮次和 Blob 存储统计。
+# 需要管理员权限。
+# @name GetDiagnostics
+POST {{host}}/clara.v1.CloudService/GetDiagnostics
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{}
+
+### GetAdminAccount
+# GetAdminAccount 读取指定账号的资料。
+# 需要管理员权限。
+# id (string) — 要查询的账号 ID。
+# @name GetAdminAccount
+POST {{host}}/clara.v1.CloudService/GetAdminAccount
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>"
+}
+
+### EditAccount
+# EditAccount 编辑指定账号的资料、角色、启用状态或密码。
+# 需要管理员权限。
+# id (string) — 要编辑的账号 ID。
+# email (string) — 保存后的登录邮箱。
+# admin (bool) — 保存后的管理员标记。
+# enabled (bool) — 保存后的启用状态。
+# password (string) — 新密码。留空时保留原密码。
+# displayName (optional string) — 新显示名。省略时保留原值，空字符串清除显示名。
+# @name EditAccount
+POST {{host}}/clara.v1.CloudService/EditAccount
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>",
+  "email": "{{email}}",
+  "admin": false,
+  "enabled": false,
+  "password": "{{password}}"
+}
+
+### IssueLoginLink
+# IssueLoginLink 为指定账号签发短期、一次性登录授权。
+# 需要管理员权限。
+# id (string) — 目标账号 ID。
+# @name IssueLoginLink
+POST {{host}}/clara.v1.CloudService/IssueLoginLink
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>"
+}
+
+### RedeemLoginLink
+# RedeemLoginLink 将一次性登录授权兑换为会话令牌。
+# 此接口无需会话令牌。
+# grant (string) — IssueLoginLink 返回的授权值。
+# @name RedeemLoginLink
+POST {{host}}/clara.v1.CloudService/RedeemLoginLink
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+
+{
+  "grant": "<grant>"
+}
+
+### RevealModelChannelValue
+# RevealModelChannelValue 读取指定模型渠道的受保护配置值。
+# 需要管理员权限。
+# channelId (string) — 渠道标识。
+# keyId (string) [field] — 要读取的密钥条目标识。
+# headerName (string) [field] — 要读取的自定义请求头名称。
+# @name RevealModelChannelValue
+POST {{host}}/clara.v1.CloudService/RevealModelChannelValue
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "channelId": "<channelId>",
+  "keyId": "<keyId>"
+}
+
+### SwitchManagedModelUpstream
+# SwitchManagedModelUpstream 切换托管模型的上游选择方式或当前候选。
+# 需要管理员权限。
+# modelId (string) — 要切换的受管模型标识。
+# candidate (int32) — 目标候选在模型候选列表中的索引，从 0 开始。
+# keyId (string) — 要使用的目标密钥标识。留空时选择首个可用密钥，无需密钥的目标也使用空字符串。
+# revision (int64) — 当前模型配置版本，用于检测并发更新。
+# @name SwitchManagedModelUpstream
+POST {{host}}/clara.v1.CloudService/SwitchManagedModelUpstream
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "modelId": "<modelId>",
+  "candidate": 0,
+  "keyId": "<keyId>",
+  "revision": "0"
+}
+
+### ListRoutingOptions
+# ListRoutingOptions 列出可用于模型路由的上游选项。
+# 需要管理员权限。
+# kind (string) — 查询类型，取值为 channels、models、keys、targets 或 discovery。
+# id (string) — models 和 keys 使用渠道标识，targets 使用模型标识，discovery 使用临时目录标识。
+# search (string) — 用于过滤选项的搜索词。
+# limit (int32) — 分页大小。非正数使用 30，最大为 100。
+# offset (int32) — 从匹配结果中跳过的数量。读取后续页时可传入 nextOffset。
+# excluded (repeated string) — discovery 查询中要排除的上游模型名称。
+# @name ListRoutingOptions
+POST {{host}}/clara.v1.CloudService/ListRoutingOptions
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "kind": "<kind>",
+  "id": "<id>",
+  "search": "<search>",
+  "limit": 0,
+  "offset": 0,
+  "excluded": []
+}
+
+### DiscoverChannelModels
+# DiscoverChannelModels 从指定上游发现并分页返回模型列表。
+# 需要管理员权限。
+# channel (clara.v1.ModelChannel) — 用于查询的渠道配置。已选的 models 从首批结果中排除。
+# limit (int32) — 首批返回数量。非正数使用 30，最大为 100。
+# @name DiscoverChannelModels
+POST {{host}}/clara.v1.CloudService/DiscoverChannelModels
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "channel": {
+    "id": "<id>",
+    "name": "<name>",
+    "endpoint": "<endpoint>",
+    "protocols": [],
+    "models": [],
+    "enabled": false,
+    "keys": [],
+    "headers": [],
+    "hasParameters": false
+  },
+  "limit": 0
+}
+
+### ListModelChannels
+# ListModelChannels 列出模型渠道及其配置摘要。
+# 需要管理员权限。
+# @name ListModelChannels
+POST {{host}}/clara.v1.CloudService/ListModelChannels
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{}
+
+### PutModelChannel
+# PutModelChannel 创建或更新模型渠道及其模型配置。
+# 需要管理员权限。
+# channel (clara.v1.ModelChannel) — 要创建或更新的渠道。
+# @name PutModelChannel
+POST {{host}}/clara.v1.CloudService/PutModelChannel
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "channel": {
+    "id": "<id>",
+    "name": "<name>",
+    "endpoint": "<endpoint>",
+    "protocols": [],
+    "models": [],
+    "enabled": false,
+    "keys": [],
+    "headers": [],
+    "hasParameters": false
+  }
+}
+
+### DeleteModelChannel
+# DeleteModelChannel 删除指定模型渠道。
+# 需要管理员权限。
+# id (string) — 渠道标识。删除前须解除受管模型中对此渠道的引用。
+# @name DeleteModelChannel
+POST {{host}}/clara.v1.CloudService/DeleteModelChannel
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>"
+}
+
+### ListManagedModels
+# ListManagedModels 列出托管模型与当前路由配置。
+# 需要管理员权限。
+# @name ListManagedModels
+POST {{host}}/clara.v1.CloudService/ListManagedModels
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{}
+
+### PutManagedModel
+# PutManagedModel 创建或更新一个托管模型。
+# 需要管理员权限。
+# model (clara.v1.ManagedModel) — 要创建或更新的模型配置及当前版本。
+# @name PutManagedModel
+POST {{host}}/clara.v1.CloudService/PutManagedModel
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "model": {
+    "id": "<id>",
+    "displayName": "<displayName>",
+    "apiEnabled": false,
+    "internalEnabled": false,
+    "contextWindow": "0",
+    "maxOutputTokens": "0",
+    "modalities": [],
+    "reasoningEfforts": [],
+    "candidates": [],
+    "automatic": false,
+    "active": 0,
+    "price": {
+      "currency": "<currency>",
+      "input": "<input>",
+      "cacheRead": "<cacheRead>",
+      "output": "<output>"
+    },
+    "revision": "0",
+    "reasoningLevels": [],
+    "activeKeyId": "<activeKeyId>",
+    "activeTarget": {
+      "value": "<value>",
+      "label": "<label>",
+      "candidate": 0,
+      "keyId": "<keyId>",
+      "channelName": "<channelName>",
+      "keyName": "<keyName>"
+    }
+  }
+}
+
+### DeleteManagedModel
+# DeleteManagedModel 删除指定托管模型。
+# 需要管理员权限。
+# id (string) — 模型标识。
+# @name DeleteManagedModel
+POST {{host}}/clara.v1.CloudService/DeleteManagedModel
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>"
+}
+
+### GetRequestLogBody
+# GetRequestLogBody 读取已保存的请求日志正文。
+# 需要管理员权限。
+# sequence (int64) — 请求日志序号，必须大于 0。
+# direction (string) — 正文方向，取值为 input 或 output。
+# @name GetRequestLogBody
+POST {{host}}/clara.v1.CloudService/GetRequestLogBody
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "sequence": "0",
+  "direction": "<direction>"
+}
+
+### CreateRequestLogExport
+# CreateRequestLogExport 为符合条件的请求日志生成短期下载凭据。
+# 需要管理员权限。
+# filter (clara.v1.LogFilter) — 已结束请求的筛选条件，必须提供有效的结束时间 until。
+# includeBodies (bool) — 为 true 时导出也包含已保存的输入和输出正文。
+# @name CreateRequestLogExport
+POST {{host}}/clara.v1.CloudService/CreateRequestLogExport
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "filter": {
+    "from": "0",
+    "until": "0",
+    "account": "<account>",
+    "model": "<model>",
+    "state": "<state>",
+    "actor": "<actor>",
+    "action": "<action>"
+  },
+  "includeBodies": false
+}
+
+### ListRequestLogs
+# ListRequestLogs 分页查询模型请求日志。
+# 需要管理员权限。
+# filter (clara.v1.LogFilter) — 已结束请求的筛选条件。
+# before (int64) — 只返回序号严格小于该值的已结束记录。为 0 时读取最新一页。
+# timezone (string) — 日历汇总的 IANA 时区。只提供 calendarEnd 时默认使用 UTC。
+# calendarEnd (string) — 日历汇总的结束日期，格式为 YYYY-MM-DD。统计区间最多 365 天。
+# @name ListRequestLogs
+POST {{host}}/clara.v1.CloudService/ListRequestLogs
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "filter": {
+    "from": "0",
+    "until": "0",
+    "account": "<account>",
+    "model": "<model>",
+    "state": "<state>",
+    "actor": "<actor>",
+    "action": "<action>"
+  },
+  "before": "0",
+  "timezone": "<timezone>",
+  "calendarEnd": "<calendarEnd>"
+}
+
+### WatchRequestLogs（流式）
+# WatchRequestLogs 订阅模型请求日志的实时变更。
+# 需要管理员权限。每个数据帧承载 WatchRequestLogsResponse，可表示日志变更、速度采样或心跳。
+# 收到重置标记后流结束，客户端应重新分页读取。
+# /rpc/clara.v1.CloudService/WatchRequestLogs
+# 请求 clara.v1.WatchRequestLogsRequest，响应 clara.v1.WatchRequestLogsResponse。
+# 使用 Connect 客户端调用，协议见 https://connectrpc.com/docs/protocol/。
+
+### ClearRequestLogs
+# ClearRequestLogs 清除指定时间范围内已结束的模型请求日志。
+# 需要管理员权限。
+# from (int64) — 最早请求开始时间（含），Unix 毫秒时间戳。
+# until (int64) — 最晚请求开始时间（不含），Unix 毫秒时间戳，必须晚于 from。
+# @name ClearRequestLogs
+POST {{host}}/clara.v1.CloudService/ClearRequestLogs
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "from": "0",
+  "until": "0"
+}
+
+### GetLogRetention
+# GetLogRetention 读取请求日志及审计日志的保留策略。
+# 需要管理员权限。
+# @name GetLogRetention
+POST {{host}}/clara.v1.CloudService/GetLogRetention
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{}
+
+### SetLogRetention
+# SetLogRetention 更新请求日志及审计日志的保留策略。
+# 需要管理员权限。
+# requestDays (optional int32) — 已结束请求日志的保留天数，取值 1 至 3650。省略时保留当前值。
+# requestCount (optional int32) — 已结束请求日志的保留条数，取值 1 至 1000000。省略时保留当前值。
+# auditDays (optional int32) — 审计日志保留天数，取值 1 至 3650。省略时保留当前值。
+# recordBodies (optional bool) — 是否记录新请求的正文。省略时保留当前值。
+# @name SetLogRetention
+POST {{host}}/clara.v1.CloudService/SetLogRetention
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{}
+
+### ExportRequestLogs（流式）
+# ExportRequestLogs 流式导出符合筛选条件的请求日志 JSONL。
+# 需要管理员权限。每个数据帧承载 ExportRequestLogsResponse，按顺序拼接其中的 JSONL 数据块。
+# 全部记录发送后流结束。
+# /rpc/clara.v1.CloudService/ExportRequestLogs
+# 请求 clara.v1.ExportRequestLogsRequest，响应 clara.v1.ExportRequestLogsResponse。
+# 使用 Connect 客户端调用，协议见 https://connectrpc.com/docs/protocol/。
+
+### ExportAudit（流式）
+# ExportAudit 流式导出符合筛选条件的审计日志 JSONL。
+# 需要管理员权限。每个数据帧承载 ExportAuditResponse，按顺序拼接其中的 JSONL 数据块。
+# 全部记录发送后流结束。
+# /rpc/clara.v1.CloudService/ExportAudit
+# 请求 clara.v1.ExportAuditRequest，响应 clara.v1.ExportAuditResponse。
+# 使用 Connect 客户端调用，协议见 https://connectrpc.com/docs/protocol/。
+
+### GetConversationContext
+# GetConversationContext 读取指定会话的工作上下文快照和模型运行指标，可分页查看消息。
+# id (string) — 目标会话 ID。
+# modelSelection (clara.v1.ModelSelection) — 首次查询空闲会话时用于估算的模型和推理设置。省略时使用当前配置。
+# before (optional int64) — 消息索引的排除上界。读取旧页时使用 next_before，并同时传入 version。
+# version (optional int64) — 首次查询返回的上下文版本。读取旧页时与 before 成对提供。
+# @name GetConversationContext
+POST {{host}}/clara.v1.CloudService/GetConversationContext
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>",
+  "modelSelection": {
+    "alias": "<alias>",
+    "effort": "<effort>"
+  }
+}

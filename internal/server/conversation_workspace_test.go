@@ -2,29 +2,33 @@ package server
 
 import (
 	"context"
-	"database/sql"
 	"log/slog"
 	"net/http/httptest"
 	"slices"
 	"testing"
 	"time"
 
+	"clara-cloud/ent"
+	"clara-cloud/ent/run"
 	"clara-cloud/internal/agent"
 	"clara-cloud/internal/config"
+	"clara-cloud/internal/db/entstore"
 	v1 "clara-cloud/internal/rpc/clara/v1"
 	"clara-cloud/internal/rpc/clara/v1/clarav1connect"
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 )
 
-func testConversationStreams(t *testing.T) (libraryFixture, clarav1connect.CloudServiceClient) {
+func testConversationStreams(t *testing.T, store *entstore.Store) (libraryFixture, clarav1connect.CloudServiceClient) {
 	t.Helper()
-	fixture := testLibrary(t, 0)
+	fixture := testLibraryWithStore(t, config.Env{
+		DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20, SessionTTL: time.Hour,
+	}, store)
 	app := fixture.app
 	app.Agents = agent.New(app.Auth.DB, app.Blobs, nil, agent.Demo{}, 1, slog.Default())
 	http := httptest.NewServer(app.Handler(config.Env{}))
 	t.Cleanup(http.Close)
-	return fixture, clarav1connect.NewCloudServiceClient(http.Client(), http.URL+"/rpc")
+	return fixture, clarav1connect.NewCloudServiceClient(http.Client(), http.URL+"/rpc", connect.WithProtoJSON())
 }
 
 func receiveStream[T any](t *testing.T, stream *connect.ServerStreamForClient[T]) *T {
@@ -36,7 +40,11 @@ func receiveStream[T any](t *testing.T, stream *connect.ServerStreamForClient[T]
 }
 
 func TestConversationWorkspaceStreamsChangesAndRecovers(t *testing.T) {
-	fixture, client := testConversationStreams(t)
+	forEachServerDatabase(t, checkConversationWorkspaceStreamsChangesAndRecovers)
+}
+
+func checkConversationWorkspaceStreamsChangesAndRecovers(t *testing.T, store *entstore.Store) {
+	fixture, client := testConversationStreams(t, store)
 	app := fixture.app
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
@@ -89,17 +97,29 @@ func TestConversationWorkspaceStreamsChangesAndRecovers(t *testing.T) {
 		t.Fatalf("foreign account snapshot: %v", entries)
 	}
 
-	var sequence int64
-	err = app.Agents.DB.Transaction(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO runs(id,conversation_id,state,started_at,plan_mode) VALUES('sync-turn',?,'completed',1,0)`, id); err != nil {
-			return err
+	writeReply := func(id, turn, key, body string) int64 {
+		t.Helper()
+		var sequence int64
+		err := app.Auth.DB.Write(ctx, func(tx *ent.Tx) error {
+			if err := tx.Run.Create().SetID(turn).SetConversationID(id).SetKind(run.KindOrdinary).
+				SetState(run.StateCompleted).SetPlanMode(false).SetStartedAt(1).SetSequence(1).Exec(ctx); err != nil {
+				return err
+			}
+			row, err := tx.Message.Create().SetKey(key).SetConversationID(id).SetTurnID(turn).
+				SetRole("assistant").SetBody(body).SetCreatedAt(1).Save(ctx)
+			if err != nil {
+				return err
+			}
+			sequence = row.ID
+			app.Auth.DB.NotifyAccountActivityAfterCommit(tx, "one")
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
 		}
-		return tx.QueryRowContext(ctx, `INSERT INTO messages(id,conversation_id,turn_id,role,body,created_at)
-			VALUES('sync-reply',?,'sync-turn','assistant','新回复',1) RETURNING sequence`, id).Scan(&sequence)
-	})
-	if err != nil {
-		t.Fatal(err)
+		return sequence
 	}
+	sequence := writeReply(id, "sync-turn", "sync-reply", "新回复")
 	if changes := receiveStream(t, device).GetChanges(); len(changes.GetUpserts()) != 1 || changes.Upserts[0].GetActivity().GetPreview() != "新回复" {
 		t.Fatalf("reply was not pushed: %v", changes)
 	}
@@ -108,6 +128,25 @@ func TestConversationWorkspaceStreamsChangesAndRecovers(t *testing.T) {
 	}
 	if changes := receiveStream(t, device).GetChanges(); len(changes.GetUpserts()) != 1 || changes.Upserts[0].GetActivity().GetReadSequence() != sequence {
 		t.Fatalf("read state was not pushed: %v", changes)
+	}
+	for _, locked := range []bool{true, false} {
+		if _, err := app.SetConversationLocked(ctx, preferenceRequest(&v1.SetConversationLockedRequest{Id: id, Locked: locked}, owner)); err != nil {
+			t.Fatal(err)
+		}
+		changes := receiveStream(t, device).GetChanges()
+		if len(changes.GetUpserts()) != 1 || changes.Upserts[0].GetActivity().GetLocked() != locked {
+			t.Fatalf("lock state %t was not pushed: %v", locked, changes)
+		}
+	}
+	for _, pinned := range []bool{true, false} {
+		result, err := app.SetConversationPresentation(ctx, preferenceRequest(&v1.SetConversationPresentationRequest{Id: id, Pinned: proto.Bool(pinned)}, owner))
+		if err != nil || result.Msg.GetConversation().GetPinned() != pinned {
+			t.Fatalf("set pinned state %t: %v, %v", pinned, result, err)
+		}
+		changes := receiveStream(t, device).GetChanges()
+		if len(changes.GetUpserts()) != 1 || changes.Upserts[0].GetConversation().GetPinned() != pinned {
+			t.Fatalf("pinned state %t was not pushed: %v", pinned, changes)
+		}
 	}
 
 	disconnect()
@@ -124,14 +163,46 @@ func TestConversationWorkspaceStreamsChangesAndRecovers(t *testing.T) {
 	if _, err := app.UpdateSidebarSettings(ctx, preferenceRequest(&v1.UpdateSidebarSettingsRequest{Sidebar: &v1.SidebarSettings{Sort: "manual"}}, owner)); err != nil {
 		t.Fatal(err)
 	}
+	background := create(owner, "后台聊天", false)
+	backgroundSequence := writeReply(background, "background-turn", "background-reply", "离线期间回复")
+	if _, err := app.UpdateConversation(ctx, preferenceRequest(&v1.UpdateConversationRequest{Id: background, Title: proto.String("后台生成的标题")}, owner)); err != nil {
+		t.Fatal(err)
+	}
 	device = watch(ctx, second)
 	snapshot := receiveStream(t, device).GetSnapshot()
-	if len(snapshot.GetEntries()) != 2 || !slices.ContainsFunc(snapshot.Entries, func(entry *v1.ConversationWorkspaceEntry) bool {
+	if len(snapshot.GetEntries()) != 3 || !slices.ContainsFunc(snapshot.Entries, func(entry *v1.ConversationWorkspaceEntry) bool {
 		return entry.GetConversation().GetId() == id && entry.GetConversation().GetTitle() == "离线期间改名" && entry.GetActivity().GetReadSequence() == sequence
 	}) || !slices.ContainsFunc(snapshot.Entries, func(entry *v1.ConversationWorkspaceEntry) bool {
 		return entry.GetConversation().GetId() == temporary && !entry.GetConversation().GetTemporary()
 	}) || len(snapshot.GetSidebar().GetGroups()) != 1 || snapshot.GetSidebarSettings().GetSettings().GetSort() != "manual" {
 		t.Fatalf("incomplete reconnect snapshot: %v", snapshot)
+	}
+	backgroundIndex := slices.IndexFunc(snapshot.Entries, func(entry *v1.ConversationWorkspaceEntry) bool {
+		return entry.GetConversation().GetId() == background
+	})
+	if backgroundIndex < 0 {
+		t.Fatalf("missing background conversation from reconnect snapshot: %v", snapshot)
+	}
+	backgroundEntry := snapshot.Entries[backgroundIndex]
+	activity := backgroundEntry.GetActivity()
+	if backgroundEntry.GetConversation().GetTitle() != "后台生成的标题" ||
+		activity.GetLatestReplySequence() != backgroundSequence || activity.GetReadSequence() >= backgroundSequence {
+		t.Fatalf("background activity after reconnect: %v", backgroundEntry)
+	}
+	timeline, err := client.GetTimeline(ctx, preferenceRequest(&v1.GetTimelineRequest{Id: background}, second))
+	if err != nil || len(timeline.Msg.Messages) != 1 || timeline.Msg.Messages[0].Id != "background-reply" ||
+		timeline.Msg.Messages[0].Sequence != activity.GetLatestReplySequence() {
+		t.Fatalf("timeline and workspace use different reply sequences: %v, %v (%v)", timeline, activity, err)
+	}
+	marked, err := client.MarkConversationRead(ctx, preferenceRequest(&v1.MarkConversationReadRequest{
+		Id: background, ThroughMessageSequence: timeline.Msg.Messages[0].Sequence,
+	}, second))
+	if err != nil || marked.Msg.ReadSequence != backgroundSequence {
+		t.Fatalf("mark background reply after reconnect: %v %v", marked, err)
+	}
+	if changes := receiveStream(t, device).GetChanges(); len(changes.GetUpserts()) != 1 ||
+		changes.Upserts[0].GetActivity().GetId() != background || changes.Upserts[0].GetActivity().GetReadSequence() != backgroundSequence {
+		t.Fatalf("background read state was not pushed: %v", changes)
 	}
 	if _, err := app.DeleteSidebarGroup(ctx, preferenceRequest(&v1.DeleteSidebarGroupRequest{
 		Id: group.Msg.Sidebar.Groups[0].Id, Version: group.Msg.Sidebar.Version,
@@ -158,7 +229,11 @@ func TestConversationWorkspaceStreamsChangesAndRecovers(t *testing.T) {
 }
 
 func TestConversationTimelineStreamsGoalAndResumes(t *testing.T) {
-	fixture, client := testConversationStreams(t)
+	forEachServerDatabase(t, checkConversationTimelineStreamsGoalAndResumes)
+}
+
+func checkConversationTimelineStreamsGoalAndResumes(t *testing.T, store *entstore.Store) {
+	fixture, client := testConversationStreams(t, store)
 	app := fixture.app
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
@@ -202,7 +277,7 @@ func TestConversationTimelineStreamsGoalAndResumes(t *testing.T) {
 	if event.GetKind() != "goal.changed" || event.GetSequence() <= second.Sequence {
 		t.Fatalf("goal event was not replayed: %v", event)
 	}
-	if _, err := app.Agents.DB.ExecContext(ctx, "UPDATE conversations SET stream_floor=? WHERE id=?", event.Sequence, chat.ID); err != nil {
+	if err := app.Auth.DB.Conversation.UpdateOneID(chat.ID).SetStreamFloor(event.Sequence).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if expired := watch(ctx, first.Sequence); expired.Receive() || connect.CodeOf(expired.Err()) != connect.CodeFailedPrecondition {
@@ -211,7 +286,11 @@ func TestConversationTimelineStreamsGoalAndResumes(t *testing.T) {
 }
 
 func TestConversationWorkspaceMultiplexesTimeline(t *testing.T) {
-	fixture, client := testConversationStreams(t)
+	forEachServerDatabase(t, checkConversationWorkspaceMultiplexesTimeline)
+}
+
+func checkConversationWorkspaceMultiplexesTimeline(t *testing.T, store *entstore.Store) {
+	fixture, client := testConversationStreams(t, store)
 	app := fixture.app
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
@@ -236,8 +315,13 @@ func TestConversationWorkspaceMultiplexesTimeline(t *testing.T) {
 		}
 		stream := watch("one", 0)
 		var sequence int64
-		if err := app.Agents.DB.QueryRowContext(ctx, `INSERT INTO events(conversation_id,turn_id,kind,body,created_at)
-			VALUES(?,'','message','',1) RETURNING sequence`, chat.ID).Scan(&sequence); err != nil {
+		if err := app.Auth.DB.Write(ctx, func(tx *ent.Tx) error {
+			row, err := app.Auth.DB.AppendTimeline(ctx, tx, entstore.TimelineEvent{ConversationID: chat.ID, Kind: "message", CreatedAt: 1})
+			if err == nil {
+				sequence = row.ID
+			}
+			return err
+		}); err != nil {
 			t.Fatal(err)
 		}
 		if event := receiveStream(t, stream).GetTimelineEvent(); event.GetKind() != "message" || event.GetSequence() != sequence {
@@ -257,7 +341,7 @@ func TestConversationWorkspaceMultiplexesTimeline(t *testing.T) {
 			t.Fatalf("foreign timeline access: %v", rejection)
 		}
 		_ = foreign.Close()
-		if _, err := app.Agents.DB.ExecContext(ctx, "UPDATE conversations SET stream_floor=? WHERE id=?", sequence, chat.ID); err != nil {
+		if err := app.Auth.DB.Conversation.UpdateOneID(chat.ID).SetStreamFloor(sequence).Exec(ctx); err != nil {
 			t.Fatal(err)
 		}
 		stale := watch("one", 0)

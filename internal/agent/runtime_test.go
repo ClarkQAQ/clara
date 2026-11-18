@@ -3,13 +3,21 @@ package agent
 import (
 	"bytes"
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
 	"testing"
 
+	"clara-cloud/ent"
+	"clara-cloud/ent/agentcontext"
+	"clara-cloud/ent/contextoperation"
+	"clara-cloud/ent/event"
+	"clara-cloud/ent/message"
+	"clara-cloud/ent/residentagent"
+	"clara-cloud/ent/residentretiredrun"
+	"clara-cloud/ent/run"
+	"clara-cloud/ent/submission"
 	"clara-code/pkg/core/prompt"
 	"clara-code/pkg/model"
 )
@@ -25,10 +33,7 @@ func TestIndependentResidentRuntimeAndSilentCompletion(t *testing.T) {
 		t.Fatal(err)
 	}
 	j := nextJob(t, s, c.ID)
-	var ordinary int
-	if err := s.DB.QueryRowContext(ctx, "SELECT count(*) FROM turns WHERE id=?", j.turn).Scan(&ordinary); err != nil || ordinary != 0 {
-		t.Fatalf("resident entered ordinary runtime: %d %v", ordinary, err)
-	}
+	countTest(t, 0, s.DB.Client.Run.Query().Where(run.IDEQ(j.turn), run.KindEQ(run.KindOrdinary)))
 	s.Model = quietModel{}
 	if err := s.execute(ctx, j, s.Clara.stream, s.Clara.checkReply); err != nil {
 		t.Fatal(err)
@@ -37,9 +42,9 @@ func TestIndependentResidentRuntimeAndSilentCompletion(t *testing.T) {
 	if len(messages) != 0 {
 		t.Fatalf("internal prose became a message: %v", messages)
 	}
-	var state string
-	if err := s.DB.QueryRowContext(ctx, "SELECT state FROM resident_runs WHERE id=?", j.turn).Scan(&state); err != nil || state != "completed" {
-		t.Fatalf("%s %v", state, err)
+	finished, err := s.DB.Client.Run.Get(ctx, j.turn)
+	if err != nil || finished.State != run.StateCompleted || finished.Kind != run.KindClara {
+		t.Fatalf("resident run did not complete: %v %v", finished, err)
 	}
 }
 
@@ -62,14 +67,14 @@ func TestResidentReadReceiptRequiresCommittedInput(t *testing.T) {
 			}
 			check := func(want string) {
 				t.Helper()
-				var status string
-				if err := s.DB.QueryRowContext(ctx, "SELECT delivery_state FROM messages WHERE id=?", input.MessageID).Scan(&status); err != nil || status != want {
-					t.Fatalf("receipt=%q want=%q error=%v", status, want, err)
+				saved, err := replyMessage(ctx, s.DB.Client, c.ID, input.MessageID)
+				if err != nil || saved.DeliveryState != want {
+					t.Fatalf("delivery state = %v, want %q: %v", saved, want, err)
 				}
 			}
 			check("")
-			const notification = "SELECT count(*) FROM events WHERE kind='message' AND body=?"
-			countTest(t, s, 0, notification, input.MessageID)
+			notification := s.DB.Event.Query().Where(event.KindEQ("message"), event.BodyEQ(input.MessageID))
+			countTest(t, 0, notification.Clone())
 			if conflict {
 				state.ContextVersion--
 			}
@@ -79,14 +84,14 @@ func TestResidentReadReceiptRequiresCommittedInput(t *testing.T) {
 					t.Fatalf("expected context conflict: %v", err)
 				}
 				check("")
-				countTest(t, s, 0, notification, input.MessageID)
+				countTest(t, 0, notification.Clone())
 				return
 			}
 			if err != nil {
 				t.Fatal(err)
 			}
 			check("read")
-			countTest(t, s, 1, notification, input.MessageID)
+			countTest(t, 1, notification.Clone())
 		})
 	}
 }
@@ -125,14 +130,14 @@ func TestResidentPromptWindowSurvivesRecoveryAndPause(t *testing.T) {
 	if _, err := s.ControlClara(ctx, "one", resident.ID, "pause"); err != nil {
 		t.Fatal(err)
 	}
-	paused, err := s.DB.Q.AgentWorkingContext(ctx, resident.ID)
+	paused, err := workingContext(ctx, s.DB.Client, resident.ID)
 	if err != nil || !bytes.Equal(paused.PromptWindow, state.PromptWindow) {
 		t.Fatalf("pause changed the prompt window: %v", err)
 	}
 	if _, err := s.ControlClara(ctx, "one", resident.ID, "reset"); err != nil {
 		t.Fatal(err)
 	}
-	reset, err := s.DB.Q.AgentWorkingContext(ctx, resident.ID)
+	reset, err := workingContext(ctx, s.DB.Client, resident.ID)
 	if err != nil || len(reset.PromptWindow) != 0 || string(reset.History) != "[]" {
 		t.Fatalf("reset kept prompt state: %+v %v", reset, err)
 	}
@@ -260,10 +265,11 @@ func TestResidentReplyCorrection(t *testing.T) {
 			if err := s.execute(ctx, j, s.Clara.stream, s.Clara.checkReply); err != nil {
 				t.Fatal(err)
 			}
-			var status, detail string
-			if err := s.DB.QueryRowContext(ctx, "SELECT state,error FROM resident_runs WHERE id=?", j.turn).Scan(&status, &detail); err != nil {
+			current, err := s.DB.Client.Run.Get(ctx, j.turn)
+			if err != nil {
 				t.Fatal(err)
 			}
+			status, detail := string(current.State), current.Error
 			if status != test.status || language.calls != len(test.script) {
 				t.Fatalf("status=%s calls=%d", status, language.calls)
 			}
@@ -322,9 +328,9 @@ func TestResidentReplyCorrectionSurvivesRestart(t *testing.T) {
 			if err := s.execute(ctx, j, s.Clara.stream, s.Clara.checkReply); err != nil {
 				t.Fatal(err)
 			}
-			var status string
-			if err := s.DB.QueryRowContext(ctx, "SELECT state FROM resident_runs WHERE id=?", j.turn).Scan(&status); err != nil || status != "failed" {
-				t.Fatalf("correction budget reset after restart: %s %v", status, err)
+			current, err := s.DB.Client.Run.Get(ctx, j.turn)
+			if err != nil || current.State != "failed" {
+				t.Fatalf("correction budget reset after restart: %v %v", current, err)
 			}
 			if language.calls != 1 || len(transcript(t, s, c.ID)) != 1 {
 				t.Fatal("restart repeated correction or published private text")
@@ -366,10 +372,11 @@ func TestResidentExplicitSilenceSurvivesRestart(t *testing.T) {
 	if err := s.execute(ctx, j, s.Clara.stream, s.Clara.checkReply); err != nil {
 		t.Fatal(err)
 	}
-	var status, detail string
-	if err := s.DB.QueryRowContext(ctx, "SELECT state,error FROM resident_runs WHERE id=?", j.turn).Scan(&status, &detail); err != nil {
+	current, err := s.DB.Client.Run.Get(ctx, j.turn)
+	if err != nil {
 		t.Fatal(err)
 	}
+	status, detail := string(current.State), current.Error
 	if status != "completed" || detail != "" || len(language.calls) != 0 {
 		t.Fatalf("after restart: status=%q error=%q model calls=%d", status, detail, len(language.calls))
 	}
@@ -438,7 +445,8 @@ func TestResidentMessageSendIsExplicitMultipleAndIdempotent(t *testing.T) {
 		t.Fatal(err)
 	}
 	submitTest(t, s, c.ID, "newer input", "steer")
-	if _, err := s.DB.ExecContext(ctx, "INSERT INTO channel_bindings(id,account_id,platform,peer,credential,credential_hash,enabled) VALUES('telegram','one','telegram','peer',x'01','hash',1)"); err != nil {
+	if err := s.DB.ChannelBinding.Create().SetID("telegram").SetAccountID("one").SetPlatform("telegram").
+		SetPeer("peer").SetCredential([]byte{1}).SetCredentialHash("hash").SetEnabled(true).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	for _, test := range []struct {
@@ -461,7 +469,7 @@ func TestResidentMessageSendIsExplicitMultipleAndIdempotent(t *testing.T) {
 		if result.Status != expected {
 			t.Fatalf("status %s", result.Status)
 		}
-		saved, err := s.DB.Q.AgentSentMessage(ctx, result.ID)
+		saved, err := replyMessage(ctx, s.DB.Client, c.ID, result.ID)
 		if err != nil || saved.ReplyTo != test.in.ReplyTo {
 			t.Fatalf("reply_to for %s = %q, want %q: %v", test.call, saved.ReplyTo, test.in.ReplyTo, err)
 		}
@@ -477,13 +485,8 @@ func TestResidentMessageSendIsExplicitMultipleAndIdempotent(t *testing.T) {
 	if _, err := s.Clara.SendOutput(ctx, "two", c.ID, j.turn, "other", SendOutput{Channel: "web", Text: "cross account"}); err == nil {
 		t.Fatal("cross account send")
 	}
-	var count int
-	if err := s.DB.QueryRowContext(ctx, "SELECT count(*) FROM messages WHERE role='assistant'").Scan(&count); err != nil || count != 3 {
-		t.Fatalf("%d %v", count, err)
-	}
-	if err := s.DB.QueryRowContext(ctx, "SELECT count(*) FROM channel_outbox").Scan(&count); err != nil || count != 1 {
-		t.Fatalf("%d %v", count, err)
-	}
+	countTest(t, 3, s.DB.Message.Query().Where(message.RoleEQ("assistant")))
+	countTest(t, 1, s.DB.ChannelDelivery.Query())
 }
 
 func TestLargeTranscriptHasIndependentBoundedContextAndRecall(t *testing.T) {
@@ -496,22 +499,30 @@ func TestLargeTranscriptHasIndependentBoundedContextAndRecall(t *testing.T) {
 	long := strings.Repeat("历史正文", 4000)
 	history := []model.Message{model.NewUserMessage("old question"), {Role: model.MessageRoleAssistant, Content: []model.MessagePart{model.TextPart{Text: "old answer"}}}, model.NewUserMessage("current question")}
 	raw, _ := json.Marshal(history)
-	err = s.DB.Transaction(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, `WITH RECURSIVE n(x) AS (VALUES(1) UNION ALL SELECT x+1 FROM n WHERE x<10000)
- INSERT INTO messages(id,conversation_id,turn_id,role,body,created_at) SELECT 'historic-'||x,?,'','user','visible message '||x,x FROM n`, c.ID); err != nil {
+	err = s.DB.Write(ctx, func(tx *ent.Tx) error {
+		for base := 1; base <= 10000; base += 100 {
+			batch := make([]*ent.MessageCreate, 0, 100)
+			for i := base; i < base+100; i++ {
+				row := tx.Message.Create().SetKey(fmt.Sprintf("historic-%d", i)).SetConversationID(c.ID).SetTurnID("").
+					SetRole("user").SetBody(fmt.Sprintf("visible message %d", i)).SetCreatedAt(int64(i))
+				if i == 9 || i == 11 {
+					row.SetChannelID("other-channel")
+				}
+				batch = append(batch, row)
+			}
+			if err := tx.Message.CreateBulk(batch...).Exec(ctx); err != nil {
+				return err
+			}
+		}
+		if err := tx.Message.Create().SetKey("long").SetConversationID(c.ID).SetTurnID("").SetRole("assistant").
+			SetBody(long).SetCreatedAt(10001).Exec(ctx); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, "INSERT INTO messages(id,conversation_id,turn_id,role,body,created_at) VALUES('long',?,'','assistant',?,10001)", c.ID, long); err != nil {
+		if err := tx.Event.Create().SetConversationID(c.ID).SetTurnID("").SetKind("reasoning.text").
+			SetBody("secret tool thought").SetCreatedAt(1).Exec(ctx); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, "UPDATE messages SET channel_id='other-channel' WHERE id IN ('historic-9','historic-11')"); err != nil {
-			return err
-		}
-		if _, err := tx.ExecContext(ctx, "INSERT INTO events(conversation_id,turn_id,kind,body,created_at) VALUES(?,'','reasoning.text','secret tool thought',1)", c.ID); err != nil {
-			return err
-		}
-		_, err := tx.ExecContext(ctx, "UPDATE agent_contexts SET history=? WHERE owner_id=?", raw, c.ID)
-		return err
+		return tx.AgentContext.Update().Where(agentcontext.ConversationIDEQ(c.ID)).SetHistory(raw).Exec(ctx)
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -584,15 +595,19 @@ func TestLargeTranscriptHasIndependentBoundedContextAndRecall(t *testing.T) {
 	if restored.String() != long {
 		t.Fatal("long message was irreversibly truncated")
 	}
+	branch, err := s.Branch(ctx, "one", c.ID, "full copy", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	countTest(t, 10001, s.DB.Message.Query().Where(message.ConversationIDEQ(branch.ID)))
+	countTest(t, 1, s.DB.Message.Query().Where(message.ConversationIDEQ(branch.ID),
+		message.IDEQ(branch.BranchAfterMessageSequence), message.KeyEQ(branch.ID+":long")))
 	submitTest(t, s, c.ID, "next", "steer")
 	state, err := s.begin(ctx, nextJob(t, s, c.ID))
 	if err != nil || len(state.History) > 3 {
 		t.Fatalf("loaded transcript as context: %+v %v", state, err)
 	}
-	var count int
-	if err := s.DB.QueryRowContext(ctx, "SELECT count(*) FROM messages WHERE conversation_id=?", c.ID).Scan(&count); err != nil || count != 10002 {
-		t.Fatalf("lost messages: %d %v", count, err)
-	}
+	countTest(t, 10002, s.DB.Message.Query().Where(message.ConversationIDEQ(c.ID)))
 }
 
 func TestContextRewritePreservesCurrentToolsAndNewInput(t *testing.T) {
@@ -634,8 +649,8 @@ func TestOnlyOrdinaryConversationsCanRunGoals(t *testing.T) {
 	}
 	// Even if an old database row is present, the scheduler only dispatches
 	// ordinary conversations.
-	if _, err := s.DB.ExecContext(ctx, `INSERT INTO goals(id,conversation_id,objective,state,turn_budget,token_budget)
- VALUES('old-goal',?,'old objective','active',2,0)`, resident.ID); err != nil {
+	if err := s.DB.Goal.Create().SetID("old-goal").SetConversationID(resident.ID).
+		SetObjective("old objective").SetState("active").SetTurnBudget(2).SetTokenBudget(0).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	c, err := s.Create(ctx, "one", "Ordinary goal", false)
@@ -654,10 +669,8 @@ func TestOnlyOrdinaryConversationsCanRunGoals(t *testing.T) {
 	if err != nil || updated.TurnsUsed != 1 {
 		t.Fatalf("ordinary goal: %+v %v", updated, err)
 	}
-	var residentRuns int
-	if err := s.DB.QueryRowContext(ctx, "SELECT count(*) FROM resident_runs WHERE conversation_id=?", resident.ID).Scan(&residentRuns); err != nil || residentRuns != 0 {
-		t.Fatalf("resident goal dispatched %d runs: %v", residentRuns, err)
-	}
+	countTest(t, 2, s.DB.Event.Query().Where(event.ConversationIDEQ(c.ID), event.KindEQ("goal.changed")))
+	countTest(t, 0, s.DB.Client.Run.Query().Where(run.ConversationIDEQ(resident.ID), run.KindEQ(run.KindClara)))
 }
 
 func TestRetiredResidentModesRecoverWithoutModelAndRetainUnreadInput(t *testing.T) {
@@ -694,27 +707,30 @@ func TestRetiredResidentModesRecoverWithoutModelAndRetainUnreadInput(t *testing.
 						t.Fatal(err)
 					}
 				}
-				if _, err := s.DB.ExecContext(ctx, `INSERT INTO resident_events(id,agent_id,run_id,kind,body,delivered,created_at)
- VALUES('legacy-goal',?,?,'goal','retired objective',1,1)`, c.ID, j.turn); err != nil {
+				if err := seedRetiredGoal(t, s, c.ID, j.turn, "legacy-goal"); err != nil {
 					t.Fatal(err)
 				}
 			}
 			if tc.paused {
-				if _, err := s.DB.ExecContext(ctx, "UPDATE conversations SET paused=1 WHERE id=?", c.ID); err != nil {
+				if err := s.DB.Write(ctx, func(tx *ent.Tx) error {
+					if err := tx.Conversation.UpdateOneID(c.ID).SetPaused(true).Exec(ctx); err != nil {
+						return err
+					}
+					return tx.ResidentAgent.Update().Where(residentagent.ConversationIDEQ(c.ID)).SetPaused(true).Exec(ctx)
+				}); err != nil {
 					t.Fatal(err)
 				}
 			}
-			if _, err := s.DB.ExecContext(ctx, "INSERT INTO resident_retired_runs(run_id,reason) VALUES(?,?)", j.turn, tc.reason); err != nil {
+			if err := s.DB.ResidentRetiredRun.Create().SetRunID(j.turn).SetReason(residentretiredrun.Reason(tc.reason)).Exec(ctx); err != nil {
 				t.Fatal(err)
 			}
 			if err := s.Clara.dispatch(ctx); err != nil {
 				t.Fatal(err)
 			}
 			s.Clara.workers.Wait()
-			var status string
-			var acknowledged int
-			if err := s.DB.QueryRowContext(ctx, "SELECT state,acknowledged FROM resident_runs WHERE id=?", j.turn).Scan(&status, &acknowledged); err != nil || status != tc.wantState || acknowledged != 0 {
-				t.Fatalf("state=%s acknowledged=%d error=%v", status, acknowledged, err)
+			current, err := s.DB.Client.Run.Get(ctx, j.turn)
+			if err != nil || string(current.State) != tc.wantState || current.Acknowledged {
+				t.Fatalf("retired run: %v %v", current, err)
 			}
 			queue := queueTest(t, s, c.ID)
 			if queue.Paused != tc.wantQueuePaused || len(queue.Messages) != 1 || queue.Messages[0].ID != input.MessageID {
@@ -727,6 +743,17 @@ func TestRetiredResidentModesRecoverWithoutModelAndRetainUnreadInput(t *testing.
 	}
 }
 
+func seedRetiredGoal(t *testing.T, s *Service, conversation, turn, key string) error {
+	t.Helper()
+	ctx := t.Context()
+	owner, err := residentIdentity(ctx, s.DB.Client, conversation)
+	if err != nil {
+		return err
+	}
+	return s.DB.ResidentEvent.Create().SetKey(key).SetAgentID(owner).SetRunID(turn).SetKind("goal").
+		SetBody("retired objective").SetDelivered(true).SetCreatedAt(1).Exec(ctx)
+}
+
 func TestResidentGoalRetirementDoesNotTurnNewInputIntoSteering(t *testing.T) {
 	s := testService(t)
 	ctx := context.Background()
@@ -736,8 +763,7 @@ func TestResidentGoalRetirementDoesNotTurnNewInputIntoSteering(t *testing.T) {
 	}
 	submitTest(t, s, c.ID, "fresh user input", "steer")
 	j := nextJob(t, s, c.ID)
-	if _, err := s.DB.ExecContext(ctx, `INSERT INTO resident_events(id,agent_id,run_id,kind,body,delivered,created_at)
- VALUES('retired',?,?,'goal','retired objective',1,1)`, c.ID, j.turn); err != nil {
+	if err := seedRetiredGoal(t, s, c.ID, j.turn, "retired"); err != nil {
 		t.Fatal(err)
 	}
 	state, err := s.begin(ctx, j)
@@ -759,7 +785,7 @@ func TestResidentNewRunsDoNotSnapshotLegacyPlanFlags(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := s.DB.ExecContext(ctx, "UPDATE conversations SET plan_mode=1 WHERE id=?", c.ID); err != nil {
+			if err := s.DB.Conversation.UpdateOneID(c.ID).SetPlanMode(true).Exec(ctx); err != nil {
 				t.Fatal(err)
 			}
 			switch kind {
@@ -772,7 +798,7 @@ func TestResidentNewRunsDoNotSnapshotLegacyPlanFlags(t *testing.T) {
 					t.Fatal(err)
 				}
 				input := submitTest(t, s, c.ID, "queued request", "queue")
-				if _, err := s.DB.ExecContext(ctx, "UPDATE submissions SET plan_mode=1 WHERE id=?", input.MessageID); err != nil {
+				if err := s.DB.Submission.Update().Where(submission.KeyEQ(input.MessageID)).SetPlanMode(true).Exec(ctx); err != nil {
 					t.Fatal(err)
 				}
 				if _, err := s.ControlClara(ctx, "one", c.ID, "restart"); err != nil {
@@ -819,13 +845,10 @@ func TestResidentSendReceiptRecoveredWithoutDuplicate(t *testing.T) {
 	if err := s.execute(ctx, j, s.Clara.stream, s.Clara.checkReply); err != nil {
 		t.Fatal(err)
 	}
-	var count int
-	if err := s.DB.QueryRowContext(ctx, "SELECT count(*) FROM messages WHERE body='sent before crash'").Scan(&count); err != nil || count != 1 {
-		t.Fatalf("duplicate sends: %d %v", count, err)
-	}
-	var status string
-	if err := s.DB.QueryRowContext(ctx, "SELECT state FROM resident_runs WHERE id=?", j.turn).Scan(&status); err != nil || status != "completed" {
-		t.Fatalf("recoverable send blocked: %s %v", status, err)
+	countTest(t, 1, s.DB.Message.Query().Where(message.BodyEQ("sent before crash")))
+	current, err := s.DB.Client.Run.Get(ctx, j.turn)
+	if err != nil || current.State != "completed" {
+		t.Fatalf("recoverable send blocked: %v %v", current, err)
 	}
 }
 
@@ -871,7 +894,7 @@ func TestPendingContextRewriteSurvivesCrashBeforeNextStep(t *testing.T) {
 		t.Fatal(err)
 	}
 	old, _ := json.Marshal([]model.Message{model.NewUserMessage("obsolete-original-input")})
-	if _, err := s.DB.ExecContext(ctx, "UPDATE agent_contexts SET history=? WHERE owner_id=?", old, c.ID); err != nil {
+	if err := s.DB.AgentContext.Update().Where(agentcontext.ConversationIDEQ(c.ID)).SetHistory(old).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	submitTest(t, s, c.ID, "keep-current-input", "steer")
@@ -919,9 +942,9 @@ func TestPendingContextRewriteSurvivesCrashBeforeNextStep(t *testing.T) {
 		t.Fatal("recovered run did not invoke model")
 	}
 	for operation, want := range map[string]string{foldOperation: "completed", orphanedOperation: "interrupted"} {
-		var state string
-		if err := s.DB.QueryRowContext(ctx, "SELECT state FROM context_operations WHERE id=?", operation).Scan(&state); err != nil || state != want {
-			t.Fatalf("operation %s state = %q, want %q: %v", operation, state, want, err)
+		stored, err := s.DB.ContextOperation.Query().Where(contextoperation.KeyEQ(operation)).Only(ctx)
+		if err != nil || string(stored.State) != want {
+			t.Fatalf("operation %s = %v, want %q: %v", operation, stored, want, err)
 		}
 	}
 }

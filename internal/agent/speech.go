@@ -8,7 +8,6 @@ import (
 
 	"clara-cloud/internal/agent/prompts"
 	"clara-cloud/internal/agentfs"
-	"clara-cloud/internal/db"
 	"clara-cloud/internal/speech"
 	"clara-code/pkg/tool"
 	"clara-code/pkg/util/id"
@@ -28,11 +27,11 @@ func (s *Service) synthesize(ctx context.Context, account, root, voice, text str
 		return "", ErrInvalid
 	}
 	if voice == "" {
-		savedVoice, err := s.DB.For(db.Accounts).Q.AgentSpeechVoice(ctx, account)
+		owner, err := s.DB.Account.Get(ctx, account)
 		if err != nil {
 			return "", err
 		}
-		voice = savedVoice
+		voice = owner.SpeechVoice
 	}
 	var pcm bytes.Buffer
 	metadata, err := s.Speech.SynthesizeLive(ctx, voice, text, speech.Options{}, func(chunk []byte) error {

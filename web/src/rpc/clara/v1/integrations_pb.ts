@@ -13,56 +13,78 @@ export const file_clara_v1_integrations: GenFile = /*@__PURE__*/
   fileDesc("ChtjbGFyYS92MS9pbnRlZ3JhdGlvbnMucHJvdG8SCGNsYXJhLnYxIo0CCgpBdXRvbWF0aW9uEgoKAmlkGAEgASgJEg0KBXRpdGxlGAIgASgJEhIKCmV4cHJlc3Npb24YAyABKAkSDgoGcHJvbXB0GAQgASgJEg8KB25leHRfYXQYBSABKAMSDwoHZW5hYmxlZBgGIAEoCBIvCgRjcm9uGAcgASgLMh8uY2xhcmEudjEuQXV0b21hdGlvbkNyb25UcmlnZ2VySAASMQoFaW5ib3gYCCABKAsyIC5jbGFyYS52MS5BdXRvbWF0aW9uSW5ib3hUcmlnZ2VySAASLwoEaW1hcBgJIAEoCzIfLmNsYXJhLnYxLkF1dG9tYXRpb25JbWFwVHJpZ2dlckgAQgkKB3RyaWdnZXIiKwoVQXV0b21hdGlvbkNyb25UcmlnZ2VyEhIKCmV4cHJlc3Npb24YASABKAkiGAoWQXV0b21hdGlvbkluYm94VHJpZ2dlciKUAQoVQXV0b21hdGlvbkltYXBUcmlnZ2VyEgwKBGhvc3QYASABKAkSDAoEcG9ydBgCIAEoDRIQCgh1c2VybmFtZRgDIAEoCRIPCgdtYWlsYm94GAQgASgJEhQKDGhhc19wYXNzd29yZBgFIAEoCBIXCg9sYXN0X2NoZWNrZWRfYXQYBiABKAMSDQoFZXJyb3IYByABKAki1gEKEUF1dG9tYXRpb25NZXNzYWdlEgoKAmlkGAEgASgJEgwKBGZyb20YAiABKAkSDwoHc3ViamVjdBgDIAEoCRIMCgRib2R5GAQgASgJEhAKCHJhd19qc29uGAUgASgJEhMKC3JlY2VpdmVkX2F0GAYgASgDEhEKCWRlbGl2ZXJlZBgHIAEoCBITCgtib2R5X3N0YXR1cxgIIAEoCRINCgV0b3BpYxgJIAEoCRITCgdyZWFkX2F0GAogASgDQgIYARIVCg1yZWFkX2J5X2NsYXJhGAsgASgIIkYKB0NoYW5uZWwSCgoCaWQYASABKAkSEAoIcGxhdGZvcm0YAiABKAkSDAoEcGVlchgDIAEoCRIPCgdlbmFibGVkGAQgASgIIhgKFkxpc3RBdXRvbWF0aW9uc1JlcXVlc3QiRAoXTGlzdEF1dG9tYXRpb25zUmVzcG9uc2USKQoLYXV0b21hdGlvbnMYASADKAsyFC5jbGFyYS52MS5BdXRvbWF0aW9uIlcKFFB1dEF1dG9tYXRpb25SZXF1ZXN0EigKCmF1dG9tYXRpb24YASABKAsyFC5jbGFyYS52MS5BdXRvbWF0aW9uEhUKDWltYXBfcGFzc3dvcmQYAiABKAkiVgoVUHV0QXV0b21hdGlvblJlc3BvbnNlEigKCmF1dG9tYXRpb24YASABKAsyFC5jbGFyYS52MS5BdXRvbWF0aW9uEhMKC2luYm94X3Rva2VuGAIgASgJIiUKF0RlbGV0ZUF1dG9tYXRpb25SZXF1ZXN0EgoKAmlkGAEgASgJIhoKGERlbGV0ZUF1dG9tYXRpb25SZXNwb25zZSJGCh1MaXN0QXV0b21hdGlvbk1lc3NhZ2VzUmVxdWVzdBIVCg1hdXRvbWF0aW9uX2lkGAEgASgJEg4KBmJlZm9yZRgCIAEoAyJkCh5MaXN0QXV0b21hdGlvbk1lc3NhZ2VzUmVzcG9uc2USLQoIbWVzc2FnZXMYASADKAsyGy5jbGFyYS52MS5BdXRvbWF0aW9uTWVzc2FnZRITCgtuZXh0X2JlZm9yZRgCIAEoAyJ2ChtBZGRBdXRvbWF0aW9uTWVzc2FnZVJlcXVlc3QSFQoNYXV0b21hdGlvbl9pZBgBIAEoCRISCgpyZXF1ZXN0X2lkGAIgASgJEg8KB3N1YmplY3QYAyABKAkSDQoFdG9waWMYBCABKAkSDAoEYm9keRgFIAEoCSIyChxBZGRBdXRvbWF0aW9uTWVzc2FnZVJlc3BvbnNlEhIKCm1lc3NhZ2VfaWQYASABKAkiTQogTWFya0F1dG9tYXRpb25NZXNzYWdlUmVhZFJlcXVlc3QSFQoNYXV0b21hdGlvbl9pZBgBIAEoCRISCgptZXNzYWdlX2lkGAIgASgJIiMKIU1hcmtBdXRvbWF0aW9uTWVzc2FnZVJlYWRSZXNwb25zZSJLCh5EZWxldGVBdXRvbWF0aW9uTWVzc2FnZVJlcXVlc3QSFQoNYXV0b21hdGlvbl9pZBgBIAEoCRISCgptZXNzYWdlX2lkGAIgASgJIj0KH0RlbGV0ZUF1dG9tYXRpb25NZXNzYWdlUmVzcG9uc2USGgoSZGVsaXZlcnlfY2FuY2VsbGVkGAEgASgIIkQKF1J1bkF1dG9tYXRpb25Ob3dSZXF1ZXN0EhUKDWF1dG9tYXRpb25faWQYASABKAkSEgoKcmVxdWVzdF9pZBgCIAEoCSImChhSdW5BdXRvbWF0aW9uTm93UmVzcG9uc2USCgoCaWQYASABKAkiNwoeR2V0QXV0b21hdGlvbkluYm94VG9rZW5SZXF1ZXN0EhUKDWF1dG9tYXRpb25faWQYASABKAkiMAofR2V0QXV0b21hdGlvbkluYm94VG9rZW5SZXNwb25zZRINCgV0b2tlbhgBIAEoCSI6CiFSb3RhdGVBdXRvbWF0aW9uSW5ib3hUb2tlblJlcXVlc3QSFQoNYXV0b21hdGlvbl9pZBgBIAEoCSIzCiJSb3RhdGVBdXRvbWF0aW9uSW5ib3hUb2tlblJlc3BvbnNlEg0KBXRva2VuGAEgASgJIhUKE0xpc3RDaGFubmVsc1JlcXVlc3QiOwoUTGlzdENoYW5uZWxzUmVzcG9uc2USIwoIY2hhbm5lbHMYASADKAsyES5jbGFyYS52MS5DaGFubmVsIksKEVB1dENoYW5uZWxSZXF1ZXN0EiIKB2NoYW5uZWwYASABKAsyES5jbGFyYS52MS5DaGFubmVsEhIKCmNyZWRlbnRpYWwYAiABKAkiOAoSUHV0Q2hhbm5lbFJlc3BvbnNlEiIKB2NoYW5uZWwYASABKAsyES5jbGFyYS52MS5DaGFubmVsIiIKFERlbGV0ZUNoYW5uZWxSZXF1ZXN0EgoKAmlkGAEgASgJIhcKFURlbGV0ZUNoYW5uZWxSZXNwb25zZSIUChJTdGFydFdlQ2hhdFJlcXVlc3QiLgoTU3RhcnRXZUNoYXRSZXNwb25zZRIKCgJpZBgBIAEoCRILCgN1cmwYAiABKAkiNgoSQ2hlY2tXZUNoYXRSZXF1ZXN0EgoKAmlkGAEgASgJEhQKDHZlcmlmaWNhdGlvbhgCIAEoCSIlChNDaGVja1dlQ2hhdFJlc3BvbnNlEg4KBnN0YXR1cxgBIAEoCUIrWiljbGFyYS1jbG91ZC9pbnRlcm5hbC9ycGMvY2xhcmEvdjE7Y2xhcmF2MWIGcHJvdG8z");
 
 /**
+ * Automation 是向常驻 Clara 投递任务或消息的自动化规则。
+ *
  * @generated from message clara.v1.Automation
  */
 export type Automation = Message<"clara.v1.Automation"> & {
   /**
+   * 自动化规则标识。创建规则时留空。
+   *
    * @generated from field: string id = 1;
    */
   id: string;
 
   /**
+   * 规则在界面中的标题。
+   *
    * @generated from field: string title = 2;
    */
   title: string;
 
   /**
+   * 兼容旧客户端的 Cron 表达式。写入时仅在省略 trigger 时使用。
+   *
    * @generated from field: string expression = 3;
    */
   expression: string;
 
   /**
+   * 触发时交给 Clara 的任务指令。
+   *
    * @generated from field: string prompt = 4;
    */
   prompt: string;
 
   /**
+   * 下次 Cron 执行时间，Unix 毫秒时间戳。由服务端计算，其他触发方式为 0。
+   *
    * @generated from field: int64 next_at = 5;
    */
   nextAt: bigint;
 
   /**
+   * 是否启用自动触发。
+   *
    * @generated from field: bool enabled = 6;
    */
   enabled: boolean;
 
   /**
+   * 自动化的触发方式，创建后固定。
+   *
    * @generated from oneof clara.v1.Automation.trigger
    */
   trigger: {
     /**
+     * 按计划定时触发。
+     *
      * @generated from field: clara.v1.AutomationCronTrigger cron = 7;
      */
     value: AutomationCronTrigger;
     case: "cron";
   } | {
     /**
+     * 收到 HTTP 收件箱消息时触发。
+     *
      * @generated from field: clara.v1.AutomationInboxTrigger inbox = 8;
      */
     value: AutomationInboxTrigger;
     case: "inbox";
   } | {
     /**
+     * 收到指定 IMAP 邮箱的新邮件时触发。
+     *
      * @generated from field: clara.v1.AutomationImapTrigger imap = 9;
      */
     value: AutomationImapTrigger;
@@ -78,10 +100,14 @@ export const AutomationSchema: GenMessage<Automation> = /*@__PURE__*/
   messageDesc(file_clara_v1_integrations, 0);
 
 /**
+ * AutomationCronTrigger 描述按 Cron 调度的触发条件。
+ *
  * @generated from message clara.v1.AutomationCronTrigger
  */
 export type AutomationCronTrigger = Message<"clara.v1.AutomationCronTrigger"> & {
   /**
+   * 五段 Cron 表达式，默认以 UTC 计算，也支持在表达式中指定时区。
+   *
    * @generated from field: string expression = 1;
    */
   expression: string;
@@ -95,6 +121,8 @@ export const AutomationCronTriggerSchema: GenMessage<AutomationCronTrigger> = /*
   messageDesc(file_clara_v1_integrations, 1);
 
 /**
+ * AutomationInboxTrigger 选择由 HTTP 收件箱触发的规则。
+ *
  * @generated from message clara.v1.AutomationInboxTrigger
  */
 export type AutomationInboxTrigger = Message<"clara.v1.AutomationInboxTrigger"> & {
@@ -108,40 +136,56 @@ export const AutomationInboxTriggerSchema: GenMessage<AutomationInboxTrigger> = 
   messageDesc(file_clara_v1_integrations, 2);
 
 /**
+ * AutomationImapTrigger 描述通过 TLS 连接 IMAP 邮箱的配置和最近轮询状态。
+ *
  * @generated from message clara.v1.AutomationImapTrigger
  */
 export type AutomationImapTrigger = Message<"clara.v1.AutomationImapTrigger"> & {
   /**
+   * IMAP 服务器主机名或 IP 地址。
+   *
    * @generated from field: string host = 1;
    */
   host: string;
 
   /**
+   * IMAP 服务器端口。为 0 时使用 993。
+   *
    * @generated from field: uint32 port = 2;
    */
   port: number;
 
   /**
+   * IMAP 登录用户名。
+   *
    * @generated from field: string username = 3;
    */
   username: string;
 
   /**
+   * 要轮询的邮箱文件夹。留空时使用 INBOX。
+   *
    * @generated from field: string mailbox = 4;
    */
   mailbox: string;
 
   /**
+   * 是否已保存 IMAP 密码，由服务端返回。
+   *
    * @generated from field: bool has_password = 5;
    */
   hasPassword: boolean;
 
   /**
+   * 最近一次检查时间，Unix 毫秒时间戳。尚未检查时为 0。
+   *
    * @generated from field: int64 last_checked_at = 6;
    */
   lastCheckedAt: bigint;
 
   /**
+   * 最近一次轮询错误。为空时没有记录到错误。
+   *
    * @generated from field: string error = 7;
    */
   error: string;
@@ -155,56 +199,76 @@ export const AutomationImapTriggerSchema: GenMessage<AutomationImapTrigger> = /*
   messageDesc(file_clara_v1_integrations, 3);
 
 /**
+ * AutomationMessage 是自动化收件箱中的一条消息及其投递状态。
+ *
  * @generated from message clara.v1.AutomationMessage
  */
 export type AutomationMessage = Message<"clara.v1.AutomationMessage"> & {
   /**
+   * 消息标识，用于检查访问权限或删除。
+   *
    * @generated from field: string id = 1;
    */
   id: string;
 
   /**
+   * 消息发送方，通常由邮件提供。
+   *
    * @generated from field: string from = 2;
    */
   from: string;
 
   /**
+   * 消息标题。
+   *
    * @generated from field: string subject = 3;
    */
   subject: string;
 
   /**
+   * 可供 Clara 阅读的消息正文。
+   *
    * @generated from field: string body = 4;
    */
   body: string;
 
   /**
+   * JSON 文本形式的原始收件箱载荷。
+   *
    * @generated from field: string raw_json = 5;
    */
   rawJson: string;
 
   /**
+   * 收件时间，Unix 毫秒时间戳。
+   *
    * @generated from field: int64 received_at = 6;
    */
   receivedAt: bigint;
 
   /**
+   * 关联自动化执行是否已投递到 Clara 的事件收件箱。
+   *
    * @generated from field: bool delivered = 7;
    */
   delivered: boolean;
 
   /**
+   * 正文提取状态。truncated 表示已截断，unavailable 表示无法提取。
+   *
    * @generated from field: string body_status = 8;
    */
   bodyStatus: string;
 
   /**
+   * 发送方提供的主题标签。
+   *
    * @generated from field: string topic = 9;
    */
   topic: string;
 
   /**
-   * Historical timestamp from the account owner's view.
+   * 已弃用的账号所有者已读时间，Unix 毫秒时间戳，仅保留历史值。
    *
    * @generated from field: int64 read_at = 10 [deprecated = true];
    * @deprecated
@@ -212,7 +276,7 @@ export type AutomationMessage = Message<"clara.v1.AutomationMessage"> & {
   readAt: bigint;
 
   /**
-   * Clara received this message into an execution checkpoint.
+   * Clara 是否已将该消息读入执行检查点。
    *
    * @generated from field: bool read_by_clara = 11;
    */
@@ -227,25 +291,35 @@ export const AutomationMessageSchema: GenMessage<AutomationMessage> = /*@__PURE_
   messageDesc(file_clara_v1_integrations, 4);
 
 /**
+ * Channel 描述当前账号与外部消息平台的绑定。
+ *
  * @generated from message clara.v1.Channel
  */
 export type Channel = Message<"clara.v1.Channel"> & {
   /**
+   * 绑定标识。新建时可留空，由服务生成。
+   *
    * @generated from field: string id = 1;
    */
   id: string;
 
   /**
+   * 平台标识，取值为 telegram、wecom 或 wechat。
+   *
    * @generated from field: string platform = 2;
    */
   platform: string;
 
   /**
+   * 平台上的对端标识，例如 Telegram 的 Chat ID。
+   *
    * @generated from field: string peer = 3;
    */
   peer: string;
 
   /**
+   * 是否启用此绑定的消息收发。
+   *
    * @generated from field: bool enabled = 4;
    */
   enabled: boolean;
@@ -259,6 +333,8 @@ export const ChannelSchema: GenMessage<Channel> = /*@__PURE__*/
   messageDesc(file_clara_v1_integrations, 5);
 
 /**
+ * ListAutomationsRequest 请求列出当前账号的自动化规则。
+ *
  * @generated from message clara.v1.ListAutomationsRequest
  */
 export type ListAutomationsRequest = Message<"clara.v1.ListAutomationsRequest"> & {
@@ -272,10 +348,14 @@ export const ListAutomationsRequestSchema: GenMessage<ListAutomationsRequest> = 
   messageDesc(file_clara_v1_integrations, 6);
 
 /**
+ * ListAutomationsResponse 返回当前账号的自动化规则。
+ *
  * @generated from message clara.v1.ListAutomationsResponse
  */
 export type ListAutomationsResponse = Message<"clara.v1.ListAutomationsResponse"> & {
   /**
+   * 按标题和标识排序的规则。
+   *
    * @generated from field: repeated clara.v1.Automation automations = 1;
    */
   automations: Automation[];
@@ -289,15 +369,21 @@ export const ListAutomationsResponseSchema: GenMessage<ListAutomationsResponse> 
   messageDesc(file_clara_v1_integrations, 7);
 
 /**
+ * PutAutomationRequest 创建或更新一条自动化规则。
+ *
  * @generated from message clara.v1.PutAutomationRequest
  */
 export type PutAutomationRequest = Message<"clara.v1.PutAutomationRequest"> & {
   /**
+   * 要保存的规则。更新已有规则时提供其 id。
+   *
    * @generated from field: clara.v1.Automation automation = 1;
    */
   automation?: Automation | undefined;
 
   /**
+   * IMAP 密码。新建规则或变更服务器、端口、用户名时必填，其他编辑留空时保留原密码。
+   *
    * @generated from field: string imap_password = 2;
    */
   imapPassword: string;
@@ -311,15 +397,21 @@ export const PutAutomationRequestSchema: GenMessage<PutAutomationRequest> = /*@_
   messageDesc(file_clara_v1_integrations, 8);
 
 /**
+ * PutAutomationResponse 返回保存后的规则及可能新签发的令牌。
+ *
  * @generated from message clara.v1.PutAutomationResponse
  */
 export type PutAutomationResponse = Message<"clara.v1.PutAutomationResponse"> & {
   /**
+   * 已保存的规则和服务端计算的状态。
+   *
    * @generated from field: clara.v1.Automation automation = 1;
    */
   automation?: Automation | undefined;
 
   /**
+   * 仅创建 HTTP 收件箱规则时返回的投递令牌。
+   *
    * @generated from field: string inbox_token = 2;
    */
   inboxToken: string;
@@ -333,10 +425,14 @@ export const PutAutomationResponseSchema: GenMessage<PutAutomationResponse> = /*
   messageDesc(file_clara_v1_integrations, 9);
 
 /**
+ * DeleteAutomationRequest 指定要删除的自动化规则。
+ *
  * @generated from message clara.v1.DeleteAutomationRequest
  */
 export type DeleteAutomationRequest = Message<"clara.v1.DeleteAutomationRequest"> & {
   /**
+   * 当前账号的自动化规则标识。
+   *
    * @generated from field: string id = 1;
    */
   id: string;
@@ -350,6 +446,8 @@ export const DeleteAutomationRequestSchema: GenMessage<DeleteAutomationRequest> 
   messageDesc(file_clara_v1_integrations, 10);
 
 /**
+ * DeleteAutomationResponse 确认删除规则的请求成功完成。
+ *
  * @generated from message clara.v1.DeleteAutomationResponse
  */
 export type DeleteAutomationResponse = Message<"clara.v1.DeleteAutomationResponse"> & {
@@ -363,15 +461,21 @@ export const DeleteAutomationResponseSchema: GenMessage<DeleteAutomationResponse
   messageDesc(file_clara_v1_integrations, 11);
 
 /**
+ * ListAutomationMessagesRequest 分页读取指定规则的收件箱。
+ *
  * @generated from message clara.v1.ListAutomationMessagesRequest
  */
 export type ListAutomationMessagesRequest = Message<"clara.v1.ListAutomationMessagesRequest"> & {
   /**
+   * 自动化规则标识。
+   *
    * @generated from field: string automation_id = 1;
    */
   automationId: string;
 
   /**
+   * 上一页返回的 nextBefore。为 0 时读取最新一页。
+   *
    * @generated from field: int64 before = 2;
    */
   before: bigint;
@@ -385,15 +489,21 @@ export const ListAutomationMessagesRequestSchema: GenMessage<ListAutomationMessa
   messageDesc(file_clara_v1_integrations, 12);
 
 /**
+ * ListAutomationMessagesResponse 返回按收件顺序从新到旧排列的消息。
+ *
  * @generated from message clara.v1.ListAutomationMessagesResponse
  */
 export type ListAutomationMessagesResponse = Message<"clara.v1.ListAutomationMessagesResponse"> & {
   /**
+   * 当前页的未删除消息。
+   *
    * @generated from field: repeated clara.v1.AutomationMessage messages = 1;
    */
   messages: AutomationMessage[];
 
   /**
+   * 继续读取较早消息的游标。为 0 时无下一页。
+   *
    * @generated from field: int64 next_before = 2;
    */
   nextBefore: bigint;
@@ -407,30 +517,42 @@ export const ListAutomationMessagesResponseSchema: GenMessage<ListAutomationMess
   messageDesc(file_clara_v1_integrations, 13);
 
 /**
+ * AddAutomationMessageRequest 为 HTTP 或 IMAP 收件箱手动添加一条待投递消息。
+ *
  * @generated from message clara.v1.AddAutomationMessageRequest
  */
 export type AddAutomationMessageRequest = Message<"clara.v1.AddAutomationMessageRequest"> & {
   /**
+   * 自动化规则标识。首次投递要求规则处于启用状态。
+   *
    * @generated from field: string automation_id = 1;
    */
   automationId: string;
 
   /**
+   * 客户端幂等键，长度为 1 至 128 个可打印的非空格 ASCII 字符。同一消息重试时复用。
+   *
    * @generated from field: string request_id = 2;
    */
   requestId: string;
 
   /**
+   * 可选的消息标题。
+   *
    * @generated from field: string subject = 3;
    */
   subject: string;
 
   /**
+   * 可选的主题标签。
+   *
    * @generated from field: string topic = 4;
    */
   topic: string;
 
   /**
+   * 消息正文，去除空白后必须有内容。
+   *
    * @generated from field: string body = 5;
    */
   body: string;
@@ -444,10 +566,14 @@ export const AddAutomationMessageRequestSchema: GenMessage<AddAutomationMessageR
   messageDesc(file_clara_v1_integrations, 14);
 
 /**
+ * AddAutomationMessageResponse 返回接收回执。
+ *
  * @generated from message clara.v1.AddAutomationMessageResponse
  */
 export type AddAutomationMessageResponse = Message<"clara.v1.AddAutomationMessageResponse"> & {
   /**
+   * 已接收消息的标识。同一幂等键及相同内容会返回相同标识。
+   *
    * @generated from field: string message_id = 1;
    */
   messageId: string;
@@ -461,15 +587,21 @@ export const AddAutomationMessageResponseSchema: GenMessage<AddAutomationMessage
   messageDesc(file_clara_v1_integrations, 15);
 
 /**
+ * MarkAutomationMessageReadRequest 是已弃用的兼容请求，只校验消息访问权限。
+ *
  * @generated from message clara.v1.MarkAutomationMessageReadRequest
  */
 export type MarkAutomationMessageReadRequest = Message<"clara.v1.MarkAutomationMessageReadRequest"> & {
   /**
+   * 消息所属的自动化规则标识。
+   *
    * @generated from field: string automation_id = 1;
    */
   automationId: string;
 
   /**
+   * 需要校验访问权限的消息标识。
+   *
    * @generated from field: string message_id = 2;
    */
   messageId: string;
@@ -483,6 +615,8 @@ export const MarkAutomationMessageReadRequestSchema: GenMessage<MarkAutomationMe
   messageDesc(file_clara_v1_integrations, 16);
 
 /**
+ * MarkAutomationMessageReadResponse 确认调用者可以访问消息。
+ *
  * @generated from message clara.v1.MarkAutomationMessageReadResponse
  */
 export type MarkAutomationMessageReadResponse = Message<"clara.v1.MarkAutomationMessageReadResponse"> & {
@@ -496,15 +630,21 @@ export const MarkAutomationMessageReadResponseSchema: GenMessage<MarkAutomationM
   messageDesc(file_clara_v1_integrations, 17);
 
 /**
+ * DeleteAutomationMessageRequest 从指定规则的收件箱删除消息。
+ *
  * @generated from message clara.v1.DeleteAutomationMessageRequest
  */
 export type DeleteAutomationMessageRequest = Message<"clara.v1.DeleteAutomationMessageRequest"> & {
   /**
+   * 消息所属的自动化规则标识。
+   *
    * @generated from field: string automation_id = 1;
    */
   automationId: string;
 
   /**
+   * 要删除的消息标识。
+   *
    * @generated from field: string message_id = 2;
    */
   messageId: string;
@@ -518,10 +658,14 @@ export const DeleteAutomationMessageRequestSchema: GenMessage<DeleteAutomationMe
   messageDesc(file_clara_v1_integrations, 18);
 
 /**
+ * DeleteAutomationMessageResponse 返回删除时的投递取消结果。
+ *
  * @generated from message clara.v1.DeleteAutomationMessageResponse
  */
 export type DeleteAutomationMessageResponse = Message<"clara.v1.DeleteAutomationMessageResponse"> & {
   /**
+   * 为 true 时表示尚未投递到 Clara 事件收件箱的关联执行已取消。
+   *
    * @generated from field: bool delivery_cancelled = 1;
    */
   deliveryCancelled: boolean;
@@ -535,15 +679,21 @@ export const DeleteAutomationMessageResponseSchema: GenMessage<DeleteAutomationM
   messageDesc(file_clara_v1_integrations, 19);
 
 /**
+ * RunAutomationNowRequest 为 Cron 规则安排一次立即执行，也适用于已暂停的规则。
+ *
  * @generated from message clara.v1.RunAutomationNowRequest
  */
 export type RunAutomationNowRequest = Message<"clara.v1.RunAutomationNowRequest"> & {
   /**
+   * 需要执行的 Cron 规则标识。
+   *
    * @generated from field: string automation_id = 1;
    */
   automationId: string;
 
   /**
+   * 客户端幂等键，长度为 1 至 128 个可打印的非空格 ASCII 字符。
+   *
    * @generated from field: string request_id = 2;
    */
   requestId: string;
@@ -557,10 +707,14 @@ export const RunAutomationNowRequestSchema: GenMessage<RunAutomationNowRequest> 
   messageDesc(file_clara_v1_integrations, 20);
 
 /**
+ * RunAutomationNowResponse 返回本次安排的自动化执行标识。
+ *
  * @generated from message clara.v1.RunAutomationNowResponse
  */
 export type RunAutomationNowResponse = Message<"clara.v1.RunAutomationNowResponse"> & {
   /**
+   * 自动化执行标识。相同规则和幂等键会得到同一标识。
+   *
    * @generated from field: string id = 1;
    */
   id: string;
@@ -574,10 +728,14 @@ export const RunAutomationNowResponseSchema: GenMessage<RunAutomationNowResponse
   messageDesc(file_clara_v1_integrations, 21);
 
 /**
+ * GetAutomationInboxTokenRequest 读取当前账号指定 HTTP 收件箱的投递令牌。
+ *
  * @generated from message clara.v1.GetAutomationInboxTokenRequest
  */
 export type GetAutomationInboxTokenRequest = Message<"clara.v1.GetAutomationInboxTokenRequest"> & {
   /**
+   * HTTP 收件箱规则标识。
+   *
    * @generated from field: string automation_id = 1;
    */
   automationId: string;
@@ -591,11 +749,13 @@ export const GetAutomationInboxTokenRequestSchema: GenMessage<GetAutomationInbox
   messageDesc(file_clara_v1_integrations, 22);
 
 /**
+ * GetAutomationInboxTokenResponse 返回用于 HTTP 投递的令牌。
+ *
  * @generated from message clara.v1.GetAutomationInboxTokenResponse
  */
 export type GetAutomationInboxTokenResponse = Message<"clara.v1.GetAutomationInboxTokenResponse"> & {
   /**
-   * Empty for an existing inbox whose token can only be verified by its digest.
+   * Bearer 投递令牌。旧规则只保存校验摘要时为空。
    *
    * @generated from field: string token = 1;
    */
@@ -610,10 +770,14 @@ export const GetAutomationInboxTokenResponseSchema: GenMessage<GetAutomationInbo
   messageDesc(file_clara_v1_integrations, 23);
 
 /**
+ * RotateAutomationInboxTokenRequest 为指定 HTTP 收件箱重置投递令牌。
+ *
  * @generated from message clara.v1.RotateAutomationInboxTokenRequest
  */
 export type RotateAutomationInboxTokenRequest = Message<"clara.v1.RotateAutomationInboxTokenRequest"> & {
   /**
+   * HTTP 收件箱规则标识。
+   *
    * @generated from field: string automation_id = 1;
    */
   automationId: string;
@@ -627,10 +791,14 @@ export const RotateAutomationInboxTokenRequestSchema: GenMessage<RotateAutomatio
   messageDesc(file_clara_v1_integrations, 24);
 
 /**
+ * RotateAutomationInboxTokenResponse 返回新的投递令牌。
+ *
  * @generated from message clara.v1.RotateAutomationInboxTokenResponse
  */
 export type RotateAutomationInboxTokenResponse = Message<"clara.v1.RotateAutomationInboxTokenResponse"> & {
   /**
+   * 新的 Bearer 投递令牌。签发后旧令牌失效。
+   *
    * @generated from field: string token = 1;
    */
   token: string;
@@ -644,6 +812,8 @@ export const RotateAutomationInboxTokenResponseSchema: GenMessage<RotateAutomati
   messageDesc(file_clara_v1_integrations, 25);
 
 /**
+ * ListChannelsRequest 请求列出当前账号的消息渠道绑定。
+ *
  * @generated from message clara.v1.ListChannelsRequest
  */
 export type ListChannelsRequest = Message<"clara.v1.ListChannelsRequest"> & {
@@ -657,10 +827,14 @@ export const ListChannelsRequestSchema: GenMessage<ListChannelsRequest> = /*@__P
   messageDesc(file_clara_v1_integrations, 26);
 
 /**
+ * ListChannelsResponse 返回当前账号的渠道绑定。
+ *
  * @generated from message clara.v1.ListChannelsResponse
  */
 export type ListChannelsResponse = Message<"clara.v1.ListChannelsResponse"> & {
   /**
+   * 已保存的渠道和启用状态。
+   *
    * @generated from field: repeated clara.v1.Channel channels = 1;
    */
   channels: Channel[];
@@ -674,15 +848,21 @@ export const ListChannelsResponseSchema: GenMessage<ListChannelsResponse> = /*@_
   messageDesc(file_clara_v1_integrations, 27);
 
 /**
+ * PutChannelRequest 保存外部消息渠道或更新现有绑定的启用状态。
+ *
  * @generated from message clara.v1.PutChannelRequest
  */
 export type PutChannelRequest = Message<"clara.v1.PutChannelRequest"> & {
   /**
+   * 要保存的渠道配置。
+   *
    * @generated from field: clara.v1.Channel channel = 1;
    */
   channel?: Channel | undefined;
 
   /**
+   * 平台凭据。编辑现有绑定时留空只更新启用状态。
+   *
    * @generated from field: string credential = 2;
    */
   credential: string;
@@ -696,10 +876,14 @@ export const PutChannelRequestSchema: GenMessage<PutChannelRequest> = /*@__PURE_
   messageDesc(file_clara_v1_integrations, 28);
 
 /**
+ * PutChannelResponse 返回本次保存操作的结果。
+ *
  * @generated from message clara.v1.PutChannelResponse
  */
 export type PutChannelResponse = Message<"clara.v1.PutChannelResponse"> & {
   /**
+   * 保存后的绑定。仅切换启用状态时响应只有绑定标识和启用值。
+   *
    * @generated from field: clara.v1.Channel channel = 1;
    */
   channel?: Channel | undefined;
@@ -713,10 +897,14 @@ export const PutChannelResponseSchema: GenMessage<PutChannelResponse> = /*@__PUR
   messageDesc(file_clara_v1_integrations, 29);
 
 /**
+ * DeleteChannelRequest 指定要移除的消息渠道绑定。
+ *
  * @generated from message clara.v1.DeleteChannelRequest
  */
 export type DeleteChannelRequest = Message<"clara.v1.DeleteChannelRequest"> & {
   /**
+   * 当前账号的渠道绑定标识。
+   *
    * @generated from field: string id = 1;
    */
   id: string;
@@ -730,6 +918,8 @@ export const DeleteChannelRequestSchema: GenMessage<DeleteChannelRequest> = /*@_
   messageDesc(file_clara_v1_integrations, 30);
 
 /**
+ * DeleteChannelResponse 确认删除绑定的请求成功完成。
+ *
  * @generated from message clara.v1.DeleteChannelResponse
  */
 export type DeleteChannelResponse = Message<"clara.v1.DeleteChannelResponse"> & {
@@ -743,6 +933,8 @@ export const DeleteChannelResponseSchema: GenMessage<DeleteChannelResponse> = /*
   messageDesc(file_clara_v1_integrations, 31);
 
 /**
+ * StartWeChatRequest 为当前账号发起一次微信扫码绑定。
+ *
  * @generated from message clara.v1.StartWeChatRequest
  */
 export type StartWeChatRequest = Message<"clara.v1.StartWeChatRequest"> & {
@@ -756,15 +948,21 @@ export const StartWeChatRequestSchema: GenMessage<StartWeChatRequest> = /*@__PUR
   messageDesc(file_clara_v1_integrations, 32);
 
 /**
+ * StartWeChatResponse 返回需要扫码的内容和查询进度的标识。
+ *
  * @generated from message clara.v1.StartWeChatResponse
  */
 export type StartWeChatResponse = Message<"clara.v1.StartWeChatResponse"> & {
   /**
+   * 临时绑定会话标识，传给 CheckWeChat。
+   *
    * @generated from field: string id = 1;
    */
   id: string;
 
   /**
+   * 微信返回的二维码地址。
+   *
    * @generated from field: string url = 2;
    */
   url: string;
@@ -778,15 +976,21 @@ export const StartWeChatResponseSchema: GenMessage<StartWeChatResponse> = /*@__P
   messageDesc(file_clara_v1_integrations, 33);
 
 /**
+ * CheckWeChatRequest 查询扫码绑定进度并在需要时提交验证码。
+ *
  * @generated from message clara.v1.CheckWeChatRequest
  */
 export type CheckWeChatRequest = Message<"clara.v1.CheckWeChatRequest"> & {
   /**
+   * StartWeChat 返回的绑定会话标识。
+   *
    * @generated from field: string id = 1;
    */
   id: string;
 
   /**
+   * 微信要求的附加验证码。仅查询扫码状态时留空。
+   *
    * @generated from field: string verification = 2;
    */
   verification: string;
@@ -800,10 +1004,14 @@ export const CheckWeChatRequestSchema: GenMessage<CheckWeChatRequest> = /*@__PUR
   messageDesc(file_clara_v1_integrations, 34);
 
 /**
+ * CheckWeChatResponse 返回微信扫码绑定进度。
+ *
  * @generated from message clara.v1.CheckWeChatResponse
  */
 export type CheckWeChatResponse = Message<"clara.v1.CheckWeChatResponse"> & {
   /**
+   * 微信扫码状态。confirmed 表示绑定已保存，expired 表示扫码已失效。
+   *
    * @generated from field: string status = 1;
    */
   status: string;

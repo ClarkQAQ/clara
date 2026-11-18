@@ -9,11 +9,12 @@ import (
 	"testing"
 	"time"
 
+	"clara-cloud/ent/run"
 	"clara-cloud/internal/agent"
 	"clara-cloud/internal/auth"
 	"clara-cloud/internal/config"
-	"clara-cloud/internal/db"
 	v1 "clara-cloud/internal/rpc/clara/v1"
+	"clara-cloud/internal/testutil"
 	"connectrpc.com/connect"
 )
 
@@ -25,16 +26,13 @@ func TestFaceEventsAreLiveOnlyAndExpiredBatchesAdvance(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			ctx := t.Context()
-			database, err := db.Open(ctx, t.TempDir())
+			database, err := testutil.Open(ctx, t.TempDir())
 			if err != nil {
 				t.Fatal(err)
 			}
 			defer database.Close()
 			accounts := auth.Service{DB: database, Config: config.Env{Registration: true, SessionTTL: time.Hour}}
-			owner, err := accounts.Register(ctx, "owner@face.test", "face-test-password")
-			if err != nil {
-				t.Fatal(err)
-			}
+			owner := seedServerAccount(t, ctx, database, "owner@face.test", false)
 			token, err := accounts.Issue(ctx, owner.ID)
 			if err != nil {
 				t.Fatal(err)
@@ -45,10 +43,11 @@ func TestFaceEventsAreLiveOnlyAndExpiredBatchesAdvance(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := agents.DB.ExecContext(ctx, `INSERT INTO runs(id,conversation_id,state,started_at) VALUES('face-run',?,'running',?)`, chat.ID, time.Now().UnixMilli()); err != nil {
+			if err := testRun(database.Run, chat, "face-run", run.StateRunning, time.Now().UnixMilli(), 1).Exec(ctx); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := agents.DB.ExecContext(ctx, `INSERT INTO messages(id,conversation_id,turn_id,role,body,created_at) VALUES('face-input',?,'face-run','user','hello',?)`, chat.ID, time.Now().UnixMilli()); err != nil {
+			if err := database.Message.Create().SetKey("face-input").SetConversationID(chat.ID).SetTurnID("face-run").
+				SetRole("user").SetBody("hello").SetCreatedAt(time.Now().UnixMilli()).Exec(ctx); err != nil {
 				t.Fatal(err)
 			}
 			emit := func(body string) {
@@ -119,10 +118,7 @@ func TestFaceEventsAreLiveOnlyAndExpiredBatchesAdvance(t *testing.T) {
 					t.Fatalf("unexpected Face event: %+v, want %s", event, fresh[i])
 				}
 			}
-			foreign, err := accounts.Register(ctx, "foreign@face.test", "face-test-password")
-			if err != nil {
-				t.Fatal(err)
-			}
+			foreign := seedServerAccount(t, ctx, database, "foreign@face.test", false)
 			foreignToken, err := accounts.Issue(ctx, foreign.ID)
 			if err != nil {
 				t.Fatal(err)

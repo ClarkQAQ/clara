@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"testing"
 
+	"clara-cloud/ent"
+	"clara-cloud/ent/run"
 	"clara-code/pkg/model"
 )
 
@@ -19,7 +21,7 @@ func TestContextUsageLatestFinishedRun(t *testing.T) {
 			}
 			read := func() *ContextUsage {
 				t.Helper()
-				usage, err := readLatestContextUsage(ctx, s.DB.Q, chat.ID)
+				usage, err := readLatestContextUsage(ctx, s.DB.Client, chat.ID)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -71,13 +73,24 @@ func TestContextUsageLatestFinishedRun(t *testing.T) {
 				got.TotalTokens != 23 || got.CacheReadTokens != 5 || got.CacheReportedCalls != 2 {
 				t.Fatalf("observed usage = %+v", got)
 			}
-			if _, err := s.DB.ExecContext(ctx, `INSERT INTO runs(id,conversation_id,state,started_at) VALUES('legacy',?,'queued',?)`, chat.ID, got.FinishedAt+1); err != nil {
+			if err := s.DB.Write(ctx, func(tx *ent.Tx) error {
+				chat, err := s.DB.LockConversation(ctx, tx, chat.ID)
+				if err != nil {
+					return err
+				}
+				sequence, err := nextRunSequence(ctx, tx, chat)
+				if err != nil {
+					return err
+				}
+				return tx.Run.Create().SetID("legacy").SetConversationID(chat.ID).SetKind(run.Kind(chat.Kind)).
+					SetSequence(sequence).SetState(run.StateQueued).SetStartedAt(got.FinishedAt + 1).Exec(ctx)
+			}); err != nil {
 				t.Fatal(err)
 			}
 			if latest := read(); latest == nil || *latest != *got {
 				t.Fatalf("queued run hid prior usage: %+v", latest)
 			}
-			if _, err := s.DB.ExecContext(ctx, `UPDATE runs SET state='completed', finished_at=? WHERE id='legacy'`, got.FinishedAt+2); err != nil {
+			if err := s.DB.Client.Run.UpdateOneID("legacy").SetState(run.StateCompleted).SetFinishedAt(got.FinishedAt + 2).Exec(ctx); err != nil {
 				t.Fatal(err)
 			}
 			if latest := read(); latest == nil || latest.RunID != "legacy" || latest.Calls != 0 || latest.ReportedCalls != 0 {
@@ -94,7 +107,7 @@ func TestContextUsageLatestFinishedRun(t *testing.T) {
 			if latest := read(); latest != nil {
 				t.Fatalf("deleted context retained usage: %+v", latest)
 			}
-			countTest(t, s, 0, "SELECT count(*) FROM agent_context_run_usage")
+			countTest(t, 0, s.DB.AgentContextRunUsage.Query())
 		})
 	}
 }

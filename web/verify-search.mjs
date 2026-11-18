@@ -21,7 +21,7 @@ const base = `http://127.0.0.1:${port}`
 const binary = process.env.CLARA_TEST_BINARY
 const server = spawn(binary || 'go', binary ? ['server'] : ['run', '.', 'server'], {
   cwd: root, detached: true, stdio: ['ignore', 'ignore', 'inherit'],
-  env: { ...process.env, LISTEN: `127.0.0.1:${port}`, DATA_ROOT: dir, WEB_ROOT: join(root, 'web/dist'),
+  env: { ...process.env, LISTEN: `127.0.0.1:${port}`, DATA_ROOT: dir, DATABASE_URL: '', WEB_ROOT: join(root, 'web/dist'),
     ACCOUNT_REGISTRATION: 'true', MODEL_DEMO: 'true', SECRETS_CONFIG_KEY: Buffer.alloc(32).toString('base64') },
 })
 

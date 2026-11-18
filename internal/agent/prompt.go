@@ -2,7 +2,6 @@ package agent
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"io/fs"
@@ -12,6 +11,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"clara-cloud/ent"
 	"clara-cloud/internal/agent/prompts"
 	"clara-cloud/internal/agentfs"
 	"clara-cloud/internal/blob"
@@ -100,7 +100,7 @@ func (s *Service) modelPrompt(ctx context.Context, j job, role agentRole, cwd st
 	if !restricted {
 		roots = append(roots, "local:///mnt/AGENTS.md", "local:///mnt/skills", "local:///mnt/stickers")
 	}
-	if j.project.ID != "" {
+	if j.project != nil && j.project.ID != "" {
 		roots = append(roots, "local://"+agentfs.ProjectInstructionsRoot)
 	}
 	if j.memoryAllowed() {
@@ -134,7 +134,7 @@ func (s *Service) modelPrompt(ctx context.Context, j job, role agentRole, cwd st
 	at := time.Now()
 	fragments = append(fragments, (prompt.Environment{Cwd: cwd, Shell: shell, CurrentDate: at.Format(time.DateOnly),
 		Timezone: localtime.Zone(at), WorkspaceRoots: roots, FileSystemAccess: access}).Fragments()...)
-	return assemblePrompt(role, mode, command, tools, fragments, restricted, j.project.ID != "")
+	return assemblePrompt(role, mode, command, tools, fragments, restricted, j.project != nil && j.project.ID != "")
 }
 
 func promptToolDescription(tools []tool.Tool, name string) string {
@@ -251,7 +251,7 @@ func (s *Service) accountPromptContext(ctx context.Context, j job, role agentRol
 			fragments = append(fragments, requestContext("workspace_instructions", "local://"+agentfs.InstructionsPath, "local:///mnt", text))
 		}
 	}
-	if j.project.ID != "" {
+	if j.project != nil && j.project.ID != "" {
 		body, err := s.Blobs.Scope(blob.ProjectInstructions).Read(ctx, j.account, blob.ProjectInstructionsFile(j.project.ID))
 		if err != nil {
 			return nil, err
@@ -347,7 +347,7 @@ func (s *Service) appendRunContext(ctx context.Context, j job, role agentRole, t
 	}
 	if role == codingRole {
 		goal, err := s.Goal(ctx, j.account, j.conversation)
-		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		if err != nil && !ent.IsNotFound(err) {
 			return nil, err
 		}
 		if goal.State == "active" || goal.State == "paused" {

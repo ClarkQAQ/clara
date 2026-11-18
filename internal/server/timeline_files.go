@@ -2,33 +2,32 @@ package server
 
 import (
 	"context"
-	"encoding/json"
+	"math"
 
-	"clara-cloud/internal/db/query"
+	"clara-cloud/ent"
+	"clara-cloud/ent/message"
 	v1 "clara-cloud/internal/rpc/clara/v1"
 )
 
-func timelineTurnFiles(ctx context.Context, q *query.Queries, conversation query.Conversation, page []query.Message, turnIDs string) ([]*v1.TurnFiles, error) {
-	legacyIDs, legacyGroups, err := timelineLegacyFileGroups(ctx, q, conversation, page)
+func timelineTurnFiles(ctx context.Context, tx *ent.Tx, conversation *ent.Conversation, page []*ent.Message, turnIDs []string) ([]*v1.TurnFiles, error) {
+	legacyIDs, legacyGroups, err := timelineLegacyFileGroups(ctx, tx, conversation, page)
 	if err != nil {
 		return nil, err
 	}
-	legacy, err := json.Marshal(legacyIDs)
-	if err != nil {
-		return nil, err
-	}
-	rows, err := q.TimelineFileMessages(ctx, query.TimelineFileMessagesParams{
-		ConversationID: conversation.ID, TurnIds: turnIDs, LegacyFileIds: string(legacy),
-	})
+	rows, err := tx.Message.Query().Where(message.ConversationIDEQ(conversation.ID), message.RoleIn("attachment", "assistant"),
+		message.Or(message.TurnIDIn(turnIDs...), message.KeyIn(legacyIDs...))).Order(ent.Asc(message.FieldID)).All(ctx)
 	if err != nil {
 		return nil, err
 	}
 	var groups []*v1.TurnFiles
 	linked := make(map[string]*v1.TurnFiles)
 	for _, row := range rows {
+		if !hasTimelineFiles(row) {
+			continue
+		}
 		group := linked[row.TurnID]
 		if row.TurnID == "" {
-			group = legacyGroups[row.ID]
+			group = legacyGroups[row.Key]
 		} else if group == nil {
 			group = &v1.TurnFiles{GroupId: row.TurnID}
 			linked[row.TurnID] = group
@@ -44,7 +43,12 @@ func timelineTurnFiles(ctx context.Context, q *query.Queries, conversation query
 	return groups, nil
 }
 
-func timelineLegacyFileGroups(ctx context.Context, q *query.Queries, conversation query.Conversation, page []query.Message) ([]string, map[string]*v1.TurnFiles, error) {
+func hasTimelineFiles(row *ent.Message) bool {
+	attachments := string(row.Attachments)
+	return row.Role == "attachment" || (row.Role == "assistant" && attachments != "" && attachments != "[]" && attachments != "null")
+}
+
+func timelineLegacyFileGroups(ctx context.Context, tx *ent.Tx, conversation *ent.Conversation, page []*ent.Message) ([]string, map[string]*v1.TurnFiles, error) {
 	onPage := make(map[string]bool)
 	var first, last int64
 	for _, row := range page {
@@ -53,19 +57,31 @@ func timelineLegacyFileGroups(ctx context.Context, q *query.Queries, conversatio
 		}
 		switch row.Role {
 		case "user", "channel", "clara", "assistant", "attachment":
-			onPage[row.ID] = true
+			onPage[row.Key] = true
 			if first == 0 {
-				first = row.Sequence
+				first = row.ID
 			}
-			last = row.Sequence
+			last = row.ID
 		}
 	}
 	if first == 0 {
 		return nil, nil, nil
 	}
-	rows, err := q.TimelineLegacyFileGroupRows(ctx, query.TimelineLegacyFileGroupRowsParams{
-		ConversationID: conversation.ID, FirstMessage: first, LastMessage: last,
-	})
+	relevant := tx.Message.Query().Where(message.ConversationIDEQ(conversation.ID),
+		message.RoleIn("user", "channel", "clara", "assistant", "attachment"))
+	boundaryRows := relevant.Clone().Where(message.Or(message.TurnIDNEQ(""), message.RoleEQ("assistant")))
+	lower, err := boundaryRows.Clone().Where(message.IDLT(first)).Order(ent.Desc(message.FieldID)).Offset(1).FirstID(ctx)
+	if err != nil && !ent.IsNotFound(err) {
+		return nil, nil, err
+	}
+	upper, err := boundaryRows.Where(message.IDGT(last)).Order(ent.Asc(message.FieldID)).Offset(1).FirstID(ctx)
+	if ent.IsNotFound(err) {
+		upper = math.MaxInt64
+	} else if err != nil {
+		return nil, nil, err
+	}
+	rows, err := relevant.Where(message.IDGTE(lower), message.IDLTE(upper)).Order(ent.Asc(message.FieldID)).
+		Select(message.FieldID, message.FieldKey, message.FieldTurnID, message.FieldRole, message.FieldAttachments).All(ctx)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -94,21 +110,21 @@ func timelineLegacyFileGroups(ctx context.Context, q *query.Queries, conversatio
 			continue
 		}
 		boundary := conversation.BranchAfterMessageSequence
-		if start != 0 && (start <= boundary && row.Sequence > boundary || assistant != "" && row.Role != "attachment") {
+		if start != 0 && (start <= boundary && row.ID > boundary || assistant != "" && row.Role != "attachment") {
 			finish()
 		}
 		if start == 0 {
-			start = row.Sequence
+			start = row.ID
 		}
 		if row.Role == "assistant" {
-			assistant = row.ID
+			assistant = row.Key
 		}
-		tail = row.ID
-		if row.HasFiles != 0 {
-			fileIDs = append(fileIDs, row.ID)
+		tail = row.Key
+		if hasTimelineFiles(row) {
+			fileIDs = append(fileIDs, row.Key)
 		}
-		if onPage[row.ID] {
-			visibleIDs = append(visibleIDs, row.ID)
+		if onPage[row.Key] {
+			visibleIDs = append(visibleIDs, row.Key)
 		}
 	}
 	finish()

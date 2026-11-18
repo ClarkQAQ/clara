@@ -4,143 +4,282 @@ package clara.v1;
 
 option go_package = "clara-cloud/internal/rpc/clara/v1;clarav1";
 
+// Automation 是向常驻 Clara 投递任务或消息的自动化规则。
 message Automation {
+  // 自动化规则标识。创建规则时留空。
   string id = 1;
+  // 规则在界面中的标题。
   string title = 2;
+  // 兼容旧客户端的 Cron 表达式。写入时仅在省略 trigger 时使用。
   string expression = 3;
+  // 触发时交给 Clara 的任务指令。
   string prompt = 4;
+  // 下次 Cron 执行时间，Unix 毫秒时间戳。由服务端计算，其他触发方式为 0。
   int64 next_at = 5;
+  // 是否启用自动触发。
   bool enabled = 6;
+  // 自动化的触发方式，创建后固定。
   oneof trigger {
+    // 按计划定时触发。
     AutomationCronTrigger cron = 7;
+    // 收到 HTTP 收件箱消息时触发。
     AutomationInboxTrigger inbox = 8;
+    // 收到指定 IMAP 邮箱的新邮件时触发。
     AutomationImapTrigger imap = 9;
   }
 }
 
-message AutomationCronTrigger { string expression = 1; }
+// AutomationCronTrigger 描述按 Cron 调度的触发条件。
+message AutomationCronTrigger {
+  // 五段 Cron 表达式，默认以 UTC 计算，也支持在表达式中指定时区。
+  string expression = 1;
+}
 
+// AutomationInboxTrigger 选择由 HTTP 收件箱触发的规则。
 message AutomationInboxTrigger {}
 
+// AutomationImapTrigger 描述通过 TLS 连接 IMAP 邮箱的配置和最近轮询状态。
 message AutomationImapTrigger {
+  // IMAP 服务器主机名或 IP 地址。
   string host = 1;
+  // IMAP 服务器端口。为 0 时使用 993。
   uint32 port = 2;
+  // IMAP 登录用户名。
   string username = 3;
+  // 要轮询的邮箱文件夹。留空时使用 INBOX。
   string mailbox = 4;
+  // 是否已保存 IMAP 密码，由服务端返回。
   bool has_password = 5;
+  // 最近一次检查时间，Unix 毫秒时间戳。尚未检查时为 0。
   int64 last_checked_at = 6;
+  // 最近一次轮询错误。为空时没有记录到错误。
   string error = 7;
 }
 
+// AutomationMessage 是自动化收件箱中的一条消息及其投递状态。
 message AutomationMessage {
+  // 消息标识，用于检查访问权限或删除。
   string id = 1;
+  // 消息发送方，通常由邮件提供。
   string from = 2;
+  // 消息标题。
   string subject = 3;
+  // 可供 Clara 阅读的消息正文。
   string body = 4;
+  // JSON 文本形式的原始收件箱载荷。
   string raw_json = 5;
+  // 收件时间，Unix 毫秒时间戳。
   int64 received_at = 6;
+  // 关联自动化执行是否已投递到 Clara 的事件收件箱。
   bool delivered = 7;
+  // 正文提取状态。truncated 表示已截断，unavailable 表示无法提取。
   string body_status = 8;
+  // 发送方提供的主题标签。
   string topic = 9;
-  // Historical timestamp from the account owner's view.
+  // 已弃用的账号所有者已读时间，Unix 毫秒时间戳，仅保留历史值。
   int64 read_at = 10 [deprecated = true];
-  // Clara received this message into an execution checkpoint.
+  // Clara 是否已将该消息读入执行检查点。
   bool read_by_clara = 11;
 }
 
+// Channel 描述当前账号与外部消息平台的绑定。
 message Channel {
+  // 绑定标识。新建时可留空，由服务生成。
   string id = 1;
+  // 平台标识，取值为 telegram、wecom 或 wechat。
   string platform = 2;
+  // 平台上的对端标识，例如 Telegram 的 Chat ID。
   string peer = 3;
+  // 是否启用此绑定的消息收发。
   bool enabled = 4;
 }
 
+// ListAutomationsRequest 请求列出当前账号的自动化规则。
 message ListAutomationsRequest {}
 
-message ListAutomationsResponse { repeated Automation automations = 1; }
+// ListAutomationsResponse 返回当前账号的自动化规则。
+message ListAutomationsResponse {
+  // 按标题和标识排序的规则。
+  repeated Automation automations = 1;
+}
 
+// PutAutomationRequest 创建或更新一条自动化规则。
 message PutAutomationRequest {
+  // 要保存的规则。更新已有规则时提供其 id。
   Automation automation = 1;
+  // IMAP 密码。新建规则或变更服务器、端口、用户名时必填，其他编辑留空时保留原密码。
   string imap_password = 2;
 }
 
+// PutAutomationResponse 返回保存后的规则及可能新签发的令牌。
 message PutAutomationResponse {
+  // 已保存的规则和服务端计算的状态。
   Automation automation = 1;
+  // 仅创建 HTTP 收件箱规则时返回的投递令牌。
   string inbox_token = 2;
 }
 
-message DeleteAutomationRequest { string id = 1; }
+// DeleteAutomationRequest 指定要删除的自动化规则。
+message DeleteAutomationRequest {
+  // 当前账号的自动化规则标识。
+  string id = 1;
+}
 
+// DeleteAutomationResponse 确认删除规则的请求成功完成。
 message DeleteAutomationResponse {}
 
+// ListAutomationMessagesRequest 分页读取指定规则的收件箱。
 message ListAutomationMessagesRequest {
+  // 自动化规则标识。
   string automation_id = 1;
+  // 上一页返回的 nextBefore。为 0 时读取最新一页。
   int64 before = 2;
 }
 
+// ListAutomationMessagesResponse 返回按收件顺序从新到旧排列的消息。
 message ListAutomationMessagesResponse {
+  // 当前页的未删除消息。
   repeated AutomationMessage messages = 1;
+  // 继续读取较早消息的游标。为 0 时无下一页。
   int64 next_before = 2;
 }
 
+// AddAutomationMessageRequest 为 HTTP 或 IMAP 收件箱手动添加一条待投递消息。
 message AddAutomationMessageRequest {
+  // 自动化规则标识。首次投递要求规则处于启用状态。
   string automation_id = 1;
+  // 客户端幂等键，长度为 1 至 128 个可打印的非空格 ASCII 字符。同一消息重试时复用。
   string request_id = 2;
+  // 可选的消息标题。
   string subject = 3;
+  // 可选的主题标签。
   string topic = 4;
+  // 消息正文，去除空白后必须有内容。
   string body = 5;
 }
 
-message AddAutomationMessageResponse { string message_id = 1; }
+// AddAutomationMessageResponse 返回接收回执。
+message AddAutomationMessageResponse {
+  // 已接收消息的标识。同一幂等键及相同内容会返回相同标识。
+  string message_id = 1;
+}
 
+// MarkAutomationMessageReadRequest 是已弃用的兼容请求，只校验消息访问权限。
 message MarkAutomationMessageReadRequest {
+  // 消息所属的自动化规则标识。
   string automation_id = 1;
+  // 需要校验访问权限的消息标识。
   string message_id = 2;
 }
 
+// MarkAutomationMessageReadResponse 确认调用者可以访问消息。
 message MarkAutomationMessageReadResponse {}
 
+// DeleteAutomationMessageRequest 从指定规则的收件箱删除消息。
 message DeleteAutomationMessageRequest {
+  // 消息所属的自动化规则标识。
   string automation_id = 1;
+  // 要删除的消息标识。
   string message_id = 2;
 }
 
-message DeleteAutomationMessageResponse { bool delivery_cancelled = 1; }
+// DeleteAutomationMessageResponse 返回删除时的投递取消结果。
+message DeleteAutomationMessageResponse {
+  // 为 true 时表示尚未投递到 Clara 事件收件箱的关联执行已取消。
+  bool delivery_cancelled = 1;
+}
 
+// RunAutomationNowRequest 为 Cron 规则安排一次立即执行，也适用于已暂停的规则。
 message RunAutomationNowRequest {
+  // 需要执行的 Cron 规则标识。
   string automation_id = 1;
+  // 客户端幂等键，长度为 1 至 128 个可打印的非空格 ASCII 字符。
   string request_id = 2;
 }
 
-message RunAutomationNowResponse { string id = 1; }
+// RunAutomationNowResponse 返回本次安排的自动化执行标识。
+message RunAutomationNowResponse {
+  // 自动化执行标识。相同规则和幂等键会得到同一标识。
+  string id = 1;
+}
 
-message GetAutomationInboxTokenRequest { string automation_id = 1; }
+// GetAutomationInboxTokenRequest 读取当前账号指定 HTTP 收件箱的投递令牌。
+message GetAutomationInboxTokenRequest {
+  // HTTP 收件箱规则标识。
+  string automation_id = 1;
+}
 
+// GetAutomationInboxTokenResponse 返回用于 HTTP 投递的令牌。
 message GetAutomationInboxTokenResponse {
-  // Empty for an existing inbox whose token can only be verified by its digest.
+  // Bearer 投递令牌。旧规则只保存校验摘要时为空。
   string token = 1;
 }
 
-message RotateAutomationInboxTokenRequest { string automation_id = 1; }
+// RotateAutomationInboxTokenRequest 为指定 HTTP 收件箱重置投递令牌。
+message RotateAutomationInboxTokenRequest {
+  // HTTP 收件箱规则标识。
+  string automation_id = 1;
+}
 
-message RotateAutomationInboxTokenResponse { string token = 1; }
+// RotateAutomationInboxTokenResponse 返回新的投递令牌。
+message RotateAutomationInboxTokenResponse {
+  // 新的 Bearer 投递令牌。签发后旧令牌失效。
+  string token = 1;
+}
 
+// ListChannelsRequest 请求列出当前账号的消息渠道绑定。
 message ListChannelsRequest {}
 
-message ListChannelsResponse { repeated Channel channels = 1; }
+// ListChannelsResponse 返回当前账号的渠道绑定。
+message ListChannelsResponse {
+  // 已保存的渠道和启用状态。
+  repeated Channel channels = 1;
+}
 
-message PutChannelRequest { Channel channel = 1; string credential = 2; }
+// PutChannelRequest 保存外部消息渠道或更新现有绑定的启用状态。
+message PutChannelRequest {
+  // 要保存的渠道配置。
+  Channel channel = 1;
+  // 平台凭据。编辑现有绑定时留空只更新启用状态。
+  string credential = 2;
+}
 
-message PutChannelResponse { Channel channel = 1; }
+// PutChannelResponse 返回本次保存操作的结果。
+message PutChannelResponse {
+  // 保存后的绑定。仅切换启用状态时响应只有绑定标识和启用值。
+  Channel channel = 1;
+}
 
-message DeleteChannelRequest { string id = 1; }
+// DeleteChannelRequest 指定要移除的消息渠道绑定。
+message DeleteChannelRequest {
+  // 当前账号的渠道绑定标识。
+  string id = 1;
+}
 
+// DeleteChannelResponse 确认删除绑定的请求成功完成。
 message DeleteChannelResponse {}
 
+// StartWeChatRequest 为当前账号发起一次微信扫码绑定。
 message StartWeChatRequest {}
 
-message StartWeChatResponse { string id = 1; string url = 2; }
+// StartWeChatResponse 返回需要扫码的内容和查询进度的标识。
+message StartWeChatResponse {
+  // 临时绑定会话标识，传给 CheckWeChat。
+  string id = 1;
+  // 微信返回的二维码地址。
+  string url = 2;
+}
 
-message CheckWeChatRequest { string id = 1; string verification = 2; }
+// CheckWeChatRequest 查询扫码绑定进度并在需要时提交验证码。
+message CheckWeChatRequest {
+  // StartWeChat 返回的绑定会话标识。
+  string id = 1;
+  // 微信要求的附加验证码。仅查询扫码状态时留空。
+  string verification = 2;
+}
 
-message CheckWeChatResponse { string status = 1; }
+// CheckWeChatResponse 返回微信扫码绑定进度。
+message CheckWeChatResponse {
+  // 微信扫码状态。confirmed 表示绑定已保存，expired 表示扫码已失效。
+  string status = 1;
+}

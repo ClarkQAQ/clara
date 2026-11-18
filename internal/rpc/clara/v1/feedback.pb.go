@@ -21,18 +21,27 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// AdminMessageFeedbackEntry 是管理员可查看的消息反馈记录。
 type AdminMessageFeedbackEntry struct {
-	state             protoimpl.MessageState `protogen:"open.v1"`
-	Id                int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
-	Account           *AccountReference      `protobuf:"bytes,2,opt,name=account,proto3" json:"account,omitempty"`
-	ConversationId    string                 `protobuf:"bytes,3,opt,name=conversation_id,json=conversationId,proto3" json:"conversation_id,omitempty"`
-	ConversationTitle string                 `protobuf:"bytes,4,opt,name=conversation_title,json=conversationTitle,proto3" json:"conversation_title,omitempty"`
-	MessageId         string                 `protobuf:"bytes,5,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
-	Feedback          MessageFeedback        `protobuf:"varint,6,opt,name=feedback,proto3,enum=clara.v1.MessageFeedback" json:"feedback,omitempty"`
-	CreatedAt         int64                  `protobuf:"varint,7,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	UpdatedAt         int64                  `protobuf:"varint,8,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 反馈记录标识，用于读取快照详情。
+	Id int64 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	// 提交反馈的账号引用。
+	Account *AccountReference `protobuf:"bytes,2,opt,name=account,proto3" json:"account,omitempty"`
+	// 被反馈消息所属的会话标识。
+	ConversationId string `protobuf:"bytes,3,opt,name=conversation_id,json=conversationId,proto3" json:"conversation_id,omitempty"`
+	// 记录中保存的会话标题。
+	ConversationTitle string `protobuf:"bytes,4,opt,name=conversation_title,json=conversationTitle,proto3" json:"conversation_title,omitempty"`
+	// 被反馈的消息标识。
+	MessageId string `protobuf:"bytes,5,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
+	// 当前记录的反馈状态。
+	Feedback MessageFeedback `protobuf:"varint,6,opt,name=feedback,proto3,enum=clara.v1.MessageFeedback" json:"feedback,omitempty"`
+	// 记录创建时间，Unix 毫秒时间戳。
+	CreatedAt int64 `protobuf:"varint,7,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	// 最近更新时间，Unix 毫秒时间戳。
+	UpdatedAt     int64 `protobuf:"varint,8,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *AdminMessageFeedbackEntry) Reset() {
@@ -121,14 +130,21 @@ func (x *AdminMessageFeedbackEntry) GetUpdatedAt() int64 {
 	return 0
 }
 
+// FeedbackSnapshotMessage 保存提交反馈时的消息内容。
 type FeedbackSnapshotMessage struct {
-	state           protoimpl.MessageState `protogen:"open.v1"`
-	Id              string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Role            string                 `protobuf:"bytes,2,opt,name=role,proto3" json:"role,omitempty"`
-	Text            string                 `protobuf:"bytes,3,opt,name=text,proto3" json:"text,omitempty"`
-	ReplyTo         string                 `protobuf:"bytes,4,opt,name=reply_to,json=replyTo,proto3" json:"reply_to,omitempty"`
-	QuestionQuote   string                 `protobuf:"bytes,5,opt,name=question_quote,json=questionQuote,proto3" json:"question_quote,omitempty"`
-	AttachmentNames []string               `protobuf:"bytes,6,rep,name=attachment_names,json=attachmentNames,proto3" json:"attachment_names,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 快照中的消息标识。
+	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// 消息发送方角色。
+	Role string `protobuf:"bytes,2,opt,name=role,proto3" json:"role,omitempty"`
+	// 保存的消息文本。
+	Text string `protobuf:"bytes,3,opt,name=text,proto3" json:"text,omitempty"`
+	// 被回复的消息标识。没有明确的回复目标时为空。
+	ReplyTo string `protobuf:"bytes,4,opt,name=reply_to,json=replyTo,proto3" json:"reply_to,omitempty"`
+	// 消息引用的问题文本。
+	QuestionQuote string `protobuf:"bytes,5,opt,name=question_quote,json=questionQuote,proto3" json:"question_quote,omitempty"`
+	// 消息携带的附件名称。
+	AttachmentNames []string `protobuf:"bytes,6,rep,name=attachment_names,json=attachmentNames,proto3" json:"attachment_names,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -205,16 +221,25 @@ func (x *FeedbackSnapshotMessage) GetAttachmentNames() []string {
 	return nil
 }
 
+// FeedbackSnapshotTool 保存提交反馈时的工具调用摘要。
 type FeedbackSnapshotTool struct {
-	state           protoimpl.MessageState `protogen:"open.v1"`
-	Name            string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	Category        string                 `protobuf:"bytes,2,opt,name=category,proto3" json:"category,omitempty"`
-	Label           string                 `protobuf:"bytes,3,opt,name=label,proto3" json:"label,omitempty"`
-	Status          string                 `protobuf:"bytes,4,opt,name=status,proto3" json:"status,omitempty"`
-	Input           string                 `protobuf:"bytes,5,opt,name=input,proto3" json:"input,omitempty"`
-	Output          string                 `protobuf:"bytes,6,opt,name=output,proto3" json:"output,omitempty"`
-	InputTruncated  bool                   `protobuf:"varint,7,opt,name=input_truncated,json=inputTruncated,proto3" json:"input_truncated,omitempty"`
-	OutputTruncated bool                   `protobuf:"varint,8,opt,name=output_truncated,json=outputTruncated,proto3" json:"output_truncated,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 工具名称。
+	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// 工具类别。
+	Category string `protobuf:"bytes,2,opt,name=category,proto3" json:"category,omitempty"`
+	// 工具活动的显示标签。
+	Label string `protobuf:"bytes,3,opt,name=label,proto3" json:"label,omitempty"`
+	// 工具执行状态。
+	Status string `protobuf:"bytes,4,opt,name=status,proto3" json:"status,omitempty"`
+	// 保存的工具输入。
+	Input string `protobuf:"bytes,5,opt,name=input,proto3" json:"input,omitempty"`
+	// 保存的工具输出。
+	Output string `protobuf:"bytes,6,opt,name=output,proto3" json:"output,omitempty"`
+	// 工具输入超过快照限制且已截断时为 true。
+	InputTruncated bool `protobuf:"varint,7,opt,name=input_truncated,json=inputTruncated,proto3" json:"input_truncated,omitempty"`
+	// 工具输出超过快照限制且已截断时为 true。
+	OutputTruncated bool `protobuf:"varint,8,opt,name=output_truncated,json=outputTruncated,proto3" json:"output_truncated,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -305,11 +330,17 @@ func (x *FeedbackSnapshotTool) GetOutputTruncated() bool {
 	return false
 }
 
+// FeedbackSnapshotItem 是反馈上下文中的一条消息或工具活动。
 type FeedbackSnapshotItem struct {
-	state     protoimpl.MessageState `protogen:"open.v1"`
-	Position  int64                  `protobuf:"varint,1,opt,name=position,proto3" json:"position,omitempty"`
-	TurnId    string                 `protobuf:"bytes,2,opt,name=turn_id,json=turnId,proto3" json:"turn_id,omitempty"`
-	CreatedAt int64                  `protobuf:"varint,3,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 条目在快照中的位置，用作详情分页游标。
+	Position int64 `protobuf:"varint,1,opt,name=position,proto3" json:"position,omitempty"`
+	// 条目所属的执行轮次标识。
+	TurnId string `protobuf:"bytes,2,opt,name=turn_id,json=turnId,proto3" json:"turn_id,omitempty"`
+	// 条目的时间，Unix 毫秒时间戳。
+	CreatedAt int64 `protobuf:"varint,3,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	// 快照条目的内容类型。
+	//
 	// Types that are valid to be assigned to Content:
 	//
 	//	*FeedbackSnapshotItem_Message
@@ -400,10 +431,12 @@ type isFeedbackSnapshotItem_Content interface {
 }
 
 type FeedbackSnapshotItem_Message struct {
+	// 保存的消息内容。
 	Message *FeedbackSnapshotMessage `protobuf:"bytes,4,opt,name=message,proto3,oneof"`
 }
 
 type FeedbackSnapshotItem_Tool struct {
+	// 保存的工具调用摘要。
 	Tool *FeedbackSnapshotTool `protobuf:"bytes,5,opt,name=tool,proto3,oneof"`
 }
 
@@ -411,13 +444,19 @@ func (*FeedbackSnapshotItem_Message) isFeedbackSnapshotItem_Content() {}
 
 func (*FeedbackSnapshotItem_Tool) isFeedbackSnapshotItem_Content() {}
 
+// ListAdminMessageFeedbackRequest 指定管理员查询消息反馈的筛选条件和游标。
 type ListAdminMessageFeedbackRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	AccountId     string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
-	Status        *MessageFeedback       `protobuf:"varint,2,opt,name=status,proto3,enum=clara.v1.MessageFeedback,oneof" json:"status,omitempty"`
-	From          int64                  `protobuf:"varint,3,opt,name=from,proto3" json:"from,omitempty"`
-	Until         int64                  `protobuf:"varint,4,opt,name=until,proto3" json:"until,omitempty"`
-	Cursor        string                 `protobuf:"bytes,5,opt,name=cursor,proto3" json:"cursor,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 只查询此账号的反馈。留空时查询所有账号。
+	AccountId string `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	// 只查询指定反馈状态。省略时不按状态筛选。
+	Status *MessageFeedback `protobuf:"varint,2,opt,name=status,proto3,enum=clara.v1.MessageFeedback,oneof" json:"status,omitempty"`
+	// 最早更新时间（含），Unix 毫秒时间戳。
+	From int64 `protobuf:"varint,3,opt,name=from,proto3" json:"from,omitempty"`
+	// 最晚更新时间（不含），Unix 毫秒时间戳。为 0 时无上限。
+	Until int64 `protobuf:"varint,4,opt,name=until,proto3" json:"until,omitempty"`
+	// 上一页返回的 nextCursor。留空时读取最新一页。
+	Cursor        string `protobuf:"bytes,5,opt,name=cursor,proto3" json:"cursor,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -487,10 +526,13 @@ func (x *ListAdminMessageFeedbackRequest) GetCursor() string {
 	return ""
 }
 
+// ListAdminMessageFeedbackResponse 返回一页消息反馈记录。
 type ListAdminMessageFeedbackResponse struct {
-	state         protoimpl.MessageState       `protogen:"open.v1"`
-	Entries       []*AdminMessageFeedbackEntry `protobuf:"bytes,1,rep,name=entries,proto3" json:"entries,omitempty"`
-	NextCursor    string                       `protobuf:"bytes,2,opt,name=next_cursor,json=nextCursor,proto3" json:"next_cursor,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 当前页记录，按更新时间及记录标识降序排列，最多 50 条。
+	Entries []*AdminMessageFeedbackEntry `protobuf:"bytes,1,rep,name=entries,proto3" json:"entries,omitempty"`
+	// 继续读取较早记录的游标。为空时无下一页。
+	NextCursor    string `protobuf:"bytes,2,opt,name=next_cursor,json=nextCursor,proto3" json:"next_cursor,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -539,10 +581,13 @@ func (x *ListAdminMessageFeedbackResponse) GetNextCursor() string {
 	return ""
 }
 
+// GetAdminMessageFeedbackRequest 请求读取反馈记录及其上下文快照。
 type GetAdminMessageFeedbackRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
-	Before        int64                  `protobuf:"varint,2,opt,name=before,proto3" json:"before,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 反馈记录标识，必须大于 0。
+	Id int64 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	// 只读取位置严格早于该值的快照条目。为 0 时读取最后一页。
+	Before        int64 `protobuf:"varint,2,opt,name=before,proto3" json:"before,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -591,11 +636,15 @@ func (x *GetAdminMessageFeedbackRequest) GetBefore() int64 {
 	return 0
 }
 
+// GetAdminMessageFeedbackResponse 返回反馈记录及按顺序排列的一页快照。
 type GetAdminMessageFeedbackResponse struct {
-	state         protoimpl.MessageState     `protogen:"open.v1"`
-	Entry         *AdminMessageFeedbackEntry `protobuf:"bytes,1,opt,name=entry,proto3" json:"entry,omitempty"`
-	Items         []*FeedbackSnapshotItem    `protobuf:"bytes,2,rep,name=items,proto3" json:"items,omitempty"`
-	NextBefore    int64                      `protobuf:"varint,3,opt,name=next_before,json=nextBefore,proto3" json:"next_before,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 请求的反馈记录。
+	Entry *AdminMessageFeedbackEntry `protobuf:"bytes,1,opt,name=entry,proto3" json:"entry,omitempty"`
+	// 当前页快照条目，按位置升序排列，最多 25 条。
+	Items []*FeedbackSnapshotItem `protobuf:"bytes,2,rep,name=items,proto3" json:"items,omitempty"`
+	// 读取较早一页时传给 before。为 0 时无更早条目。
+	NextBefore    int64 `protobuf:"varint,3,opt,name=next_before,json=nextBefore,proto3" json:"next_before,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }

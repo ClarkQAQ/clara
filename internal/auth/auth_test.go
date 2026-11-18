@@ -7,14 +7,16 @@ import (
 	"sync"
 	"testing"
 
+	"clara-cloud/ent/account"
+	"clara-cloud/ent/auditentry"
 	"clara-cloud/internal/config"
-	"clara-cloud/internal/db"
+	"clara-cloud/internal/testutil"
 )
 
 func TestRegisterFirstAdministratorAndPromoteExisting(t *testing.T) {
 	ctx := context.Background()
 	cfg := config.Env{DataRoot: t.TempDir()}
-	database, err := db.Open(ctx, cfg.DataRoot)
+	database, err := testutil.Open(ctx, cfg.DataRoot)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,21 +38,22 @@ func TestRegisterFirstAdministratorAndPromoteExisting(t *testing.T) {
 		})
 	}
 	workers.Wait()
-	var admins, count int
-	if err := database.QueryRowContext(ctx, "SELECT sum(admin),count(*) FROM accounts").Scan(&admins, &count); err != nil || admins != 1 || count != 4 {
-		t.Fatalf("admins %d, accounts %d, err %v", admins, count, err)
+	if count, err := database.Account.Query().Count(ctx); err != nil || count != 4 {
+		t.Fatalf("accounts %d, err %v", count, err)
 	}
-	var email string
-	if err := database.QueryRowContext(ctx, "SELECT email FROM accounts WHERE admin=0 LIMIT 1").Scan(&email); err != nil {
+	if count, err := database.Account.Query().Where(account.AdminEQ(true)).Count(ctx); err != nil || count != 1 {
+		t.Fatalf("admins %d, err %v", count, err)
+	}
+	record, err := database.Account.Query().Where(account.AdminEQ(false)).First(ctx)
+	if err != nil {
 		t.Fatal(err)
 	}
 	for range 2 {
-		if err := service.Promote(ctx, email); err != nil {
+		if err := service.Promote(ctx, record.Email); err != nil {
 			t.Fatal(err)
 		}
 	}
-	var audits int
-	if err := database.For(db.Audit).QueryRowContext(ctx, "SELECT count(*) FROM audit_entries WHERE action='account.promote'").Scan(&audits); err != nil || audits != 1 {
+	if audits, err := database.AuditEntry.Query().Where(auditentry.ActionEQ("account.promote")).Count(ctx); err != nil || audits != 1 {
 		t.Fatalf("promotions %d, err %v", audits, err)
 	}
 }

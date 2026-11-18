@@ -9,10 +9,10 @@ import (
 	"strings"
 	"testing"
 
+	logrow "clara-cloud/ent/requestlog"
 	"clara-cloud/internal/audit"
 	"clara-cloud/internal/auth"
 	"clara-cloud/internal/config"
-	"clara-cloud/internal/db"
 	"clara-cloud/internal/relay"
 	"clara-cloud/internal/requestlog"
 )
@@ -89,10 +89,10 @@ func TestTemporaryConversationTitleOmitsRelayBodiesAfterSaving(t *testing.T) {
 			}))
 			defer upstream.Close()
 			logs := requestlog.New(s.DB)
-			if _, err := logs.DB.ExecContext(ctx, "UPDATE request_settings SET record_bodies=1"); err != nil {
+			if err := s.DB.RequestSetting.UpdateOneID(1).SetRecordBodies(true).Exec(ctx); err != nil {
 				t.Fatal(err)
 			}
-			gateway, err := relay.New(s.DB, auth.Service{DB: s.DB.For(db.Accounts)}, config.Env{}, s.Log)
+			gateway, err := relay.New(s.DB, auth.Service{DB: s.DB}, config.Env{}, s.Log)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -109,7 +109,7 @@ func TestTemporaryConversationTitleOmitsRelayBodiesAfterSaving(t *testing.T) {
 				t.Fatal(err)
 			}
 			s.ResolveModel = gateway.AgentModel
-			item, err := s.DB.Q.AgentConversationTitleJob(ctx)
+			item, err := s.nextConversationTitleJob(ctx)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -117,15 +117,19 @@ func TestTemporaryConversationTitleOmitsRelayBodiesAfterSaving(t *testing.T) {
 				t.Fatal(err)
 			}
 			saved, err := s.Get(ctx, "one", chat.ID)
-			if err != nil || saved.Temporary != 0 || saved.Title != title {
-				t.Fatalf("saved conversation title = %q, temporary = %d, error = %v", saved.Title, saved.Temporary, err)
+			if err != nil || saved.Temporary || saved.Title != title {
+				t.Fatalf("saved conversation title = %q, temporary = %v, error = %v", saved.Title, saved.Temporary, err)
 			}
 			var sequence int64
 			var state string
 			titleTestWait(t, func(ctx context.Context) (string, error) {
-				err := logs.DB.QueryRowContext(ctx, "SELECT sequence, state FROM request_logs WHERE account_id='one'").Scan(&sequence, &state)
-				if err != nil || state == "running" {
-					return "running", err
+				row, err := s.DB.RequestLog.Query().Where(logrow.AccountIDEQ("one")).Only(ctx)
+				if err != nil {
+					return "", err
+				}
+				sequence, state = row.ID, string(row.State)
+				if state == "running" {
+					return "running", nil
 				}
 				return "finished", nil
 			}, "finished")
@@ -138,7 +142,7 @@ func TestTemporaryConversationTitleOmitsRelayBodiesAfterSaving(t *testing.T) {
 					t.Fatalf("%s body was not omitted: state = %q, size = %d, error = %v", direction, body.State, len(body.Data), err)
 				}
 			}
-			if used, err := monthUsage(ctx, s.DB, "one"); err != nil || used != 10 {
+			if used, err := monthUsage(ctx, s.DB.Client, "one"); err != nil || used != 10 {
 				t.Fatalf("title model usage = %d, error = %v", used, err)
 			}
 		})

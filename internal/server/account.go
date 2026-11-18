@@ -8,10 +8,11 @@ import (
 	"sort"
 	"strings"
 
+	"clara-cloud/ent"
+	"clara-cloud/ent/account"
 	"clara-cloud/internal/agent"
 	"clara-cloud/internal/audit"
 	"clara-cloud/internal/auth"
-	"clara-cloud/internal/db/query"
 	v1 "clara-cloud/internal/rpc/clara/v1"
 	"connectrpc.com/connect"
 )
@@ -86,12 +87,12 @@ func (s *Server) RotateAPIKey(ctx context.Context, req *connect.Request[v1.Rotat
 	return response(&v1.RotateAPIKeyResponse{Token: token, LastFour: value.LastFour}, s.rpcError(ctx, err))
 }
 
-func (s *Server) admin(ctx context.Context, header interface{ Get(string) string }) (query.Account, error) {
+func (s *Server) admin(ctx context.Context, header interface{ Get(string) string }) (*ent.Account, error) {
 	account, err := s.Auth.Authenticate(ctx, header.Get("Authorization"))
 	if err != nil {
 		return account, s.rpcError(ctx, err)
 	}
-	if account.Admin == 0 {
+	if !account.Admin {
 		return account, connect.NewError(connect.CodePermissionDenied, errors.New("需要管理员权限"))
 	}
 	return account, nil
@@ -136,48 +137,52 @@ func (s *Server) ListAccounts(ctx context.Context, req *connect.Request[v1.ListA
 			return nil, s.rpcError(ctx, agent.ErrInvalid)
 		}
 	}
-	var admin, disabled any
+	accounts := s.Auth.DB.Account.Query().Where(account.CreatedAtGTE(input.From))
 	if input.Admin != nil {
-		admin = *input.Admin
+		accounts.Where(account.AdminEQ(*input.Admin))
 	}
 	if input.Enabled != nil {
-		disabled = !*input.Enabled
+		accounts.Where(account.DisabledEQ(!*input.Enabled))
+	}
+	if input.Until != 0 {
+		accounts.Where(account.CreatedAtLT(input.Until))
+	}
+	if term := strings.TrimSpace(input.Search); term != "" {
+		accounts.Where(account.Or(account.EmailContainsFold(term), account.IDContainsFold(term), account.DisplayNameContainsFold(term)))
 	}
 	limit := int(input.Limit)
 	if limit <= 0 {
 		limit = 50
 	}
 	limit = min(limit, 200)
-	op, order := "<", "DESC"
 	if input.OldestFirst {
-		op, order = ">", "ASC"
+		accounts.Order(ent.Asc(account.FieldCreatedAt, account.FieldID))
+		if cursor.ID != "" {
+			accounts.Where(account.Or(account.CreatedAtGT(cursor.At),
+				account.And(account.CreatedAtEQ(cursor.At), account.IDGT(cursor.ID))))
+		}
+	} else {
+		accounts.Order(ent.Desc(account.FieldCreatedAt, account.FieldID))
+		if cursor.ID != "" {
+			accounts.Where(account.Or(account.CreatedAtLT(cursor.At),
+				account.And(account.CreatedAtEQ(cursor.At), account.IDLT(cursor.ID))))
+		}
 	}
-	term := strings.ToLower(strings.TrimSpace(input.Search))
-	rows, err := s.Auth.DB.QueryContext(ctx, `SELECT id,email,admin,disabled,details_live,created_at,display_name FROM accounts
-	WHERE (instr(lower(email),?)>0 OR instr(lower(id),?)>0 OR instr(lower(display_name),?)>0)
-	AND (? IS NULL OR admin=?) AND (? IS NULL OR disabled=?)
-	AND created_at>=? AND (?=0 OR created_at<?)
-	AND (?='' OR (created_at,id) `+op+` (?,?)) ORDER BY created_at `+order+`,id `+order+` LIMIT ?`,
-		term, term, term, admin, admin, disabled, disabled, input.From, input.Until, input.Until, cursor.ID, cursor.At, cursor.ID, limit+1)
+	rows, err := accounts.Limit(limit + 1).All(ctx)
 	if err != nil {
 		return nil, s.rpcError(ctx, err)
 	}
-	defer rows.Close()
 	msg := &v1.ListAccountsResponse{}
-	for rows.Next() {
-		if len(msg.Accounts) == limit {
-			last := msg.Accounts[limit-1]
-			raw, _ := json.Marshal(accountCursor{last.CreatedAt, last.Id})
-			msg.NextCursor = base64.RawURLEncoding.EncodeToString(raw)
-			break
-		}
-		var value query.Account
-		if err := rows.Scan(&value.ID, &value.Email, &value.Admin, &value.Disabled, &value.DetailsLive, &value.CreatedAt, &value.DisplayName); err != nil {
-			return nil, s.rpcError(ctx, err)
-		}
+	if len(rows) > limit {
+		last := rows[limit-1]
+		raw, _ := json.Marshal(accountCursor{last.CreatedAt, last.ID})
+		msg.NextCursor = base64.RawURLEncoding.EncodeToString(raw)
+		rows = rows[:limit]
+	}
+	for _, value := range rows {
 		msg.Accounts = append(msg.Accounts, asAccount(value))
 	}
-	return response(msg, s.rpcError(ctx, rows.Err()))
+	return connect.NewResponse(msg), nil
 }
 
 func (s *Server) CreateAccount(ctx context.Context, req *connect.Request[v1.CreateAccountRequest]) (*connect.Response[v1.CreateAccountResponse], error) {
@@ -234,6 +239,6 @@ func (s *Server) GetAdminAccount(ctx context.Context, req *connect.Request[v1.Ge
 	if _, err := s.admin(ctx, req.Header()); err != nil {
 		return nil, err
 	}
-	value, err := s.Auth.DB.Q.AccountByID(ctx, req.Msg.Id)
+	value, err := s.Auth.DB.Account.Get(ctx, req.Msg.Id)
 	return response(&v1.GetAdminAccountResponse{Account: asAccount(value)}, s.rpcError(ctx, err))
 }

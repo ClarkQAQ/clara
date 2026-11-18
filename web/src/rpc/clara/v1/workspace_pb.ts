@@ -13,25 +13,35 @@ export const file_clara_v1_workspace: GenFile = /*@__PURE__*/
   fileDesc("ChhjbGFyYS92MS93b3Jrc3BhY2UucHJvdG8SCGNsYXJhLnYxIkoKBEZpbGUSDAoEcGF0aBgBIAEoCRIRCglkaXJlY3RvcnkYAiABKAgSDAoEc2l6ZRgDIAEoAxITCgttb2RpZmllZF9hdBgEIAEoAyKHAQoGRGV2aWNlEg0KBWFsaWFzGAEgASgJEg8KB2FkZHJlc3MYAiABKAkSEAoIdXNlcm5hbWUYAyABKAkSEwoLZmluZ2VycHJpbnQYBCABKAkSDwoHZW5hYmxlZBgFIAEoCBISCgpjaGVja2VkX2F0GAYgASgDEhEKCWNvbm5lY3RlZBgHIAEoCCIuChBMaXN0RmlsZXNSZXF1ZXN0EgwKBHBhdGgYASABKAkSDAoEdGVybRgCIAEoCSIyChFMaXN0RmlsZXNSZXNwb25zZRIdCgVmaWxlcxgBIAMoCzIOLmNsYXJhLnYxLkZpbGUiOAoFU2tpbGwSDAoEbmFtZRgBIAEoCRITCgtkZXNjcmlwdGlvbhgCIAEoCRIMCgRwYXRoGAMgASgJIhMKEUxpc3RTa2lsbHNSZXF1ZXN0IjUKEkxpc3RTa2lsbHNSZXNwb25zZRIfCgZza2lsbHMYASADKAsyDy5jbGFyYS52MS5Ta2lsbCIUChJMaXN0RGV2aWNlc1JlcXVlc3QiTAoTTGlzdERldmljZXNSZXNwb25zZRIhCgdkZXZpY2VzGAEgAygLMhAuY2xhcmEudjEuRGV2aWNlEhIKCnB1YmxpY19rZXkYAiABKAkiNAoQUHV0RGV2aWNlUmVxdWVzdBIgCgZkZXZpY2UYASABKAsyEC5jbGFyYS52MS5EZXZpY2UiEwoRUHV0RGV2aWNlUmVzcG9uc2UiEgoQR2V0U3BlZWNoUmVxdWVzdCI1ChFHZXRTcGVlY2hSZXNwb25zZRIOCgZ2b2ljZXMYASADKAkSEAoIc2VsZWN0ZWQYAiABKAkiIQoQU2V0U3BlZWNoUmVxdWVzdBINCgV2b2ljZRgBIAEoCSITChFTZXRTcGVlY2hSZXNwb25zZSInChdTeW50aGVzaXplU3BlZWNoUmVxdWVzdBIMCgR0ZXh0GAEgASgJIigKGFN5bnRoZXNpemVTcGVlY2hSZXNwb25zZRIMCgRwYXRoGAEgASgJIiUKFUNyZWF0ZURvd25sb2FkUmVxdWVzdBIMCgRwYXRoGAEgASgJIjkKFkNyZWF0ZURvd25sb2FkUmVzcG9uc2USCwoDdXJsGAEgASgJEhIKCmV4cGlyZXNfYXQYAiABKAMiJAoUTWFrZURpcmVjdG9yeVJlcXVlc3QSDAoEcGF0aBgBIAEoCSIXChVNYWtlRGlyZWN0b3J5UmVzcG9uc2UiKwoPTW92ZUZpbGVSZXF1ZXN0EgwKBGZyb20YASABKAkSCgoCdG8YAiABKAkiEgoQTW92ZUZpbGVSZXNwb25zZSIrCg9Db3B5RmlsZVJlcXVlc3QSDAoEZnJvbRgBIAEoCRIKCgJ0bxgCIAEoCSISChBDb3B5RmlsZVJlc3BvbnNlIjQKEURlbGV0ZUZpbGVSZXF1ZXN0EgwKBHBhdGgYASABKAkSEQoJcmVjdXJzaXZlGAIgASgIIhQKEkRlbGV0ZUZpbGVSZXNwb25zZSJuCglUcmFzaEl0ZW0SCgoCaWQYASABKAkSDAoEcGF0aBgCIAEoCRIRCglkaXJlY3RvcnkYAyABKAgSDAoEc2l6ZRgEIAEoAxISCgpkZWxldGVkX2F0GAUgASgDEhIKCmV4cGlyZXNfYXQYBiABKAMiJgoQTGlzdFRyYXNoUmVxdWVzdBISCgpwYWdlX3Rva2VuGAEgASgJImoKEUxpc3RUcmFzaFJlc3BvbnNlEiIKBWl0ZW1zGAEgAygLMhMuY2xhcmEudjEuVHJhc2hJdGVtEhcKD25leHRfcGFnZV90b2tlbhgCIAEoCRIYChByZXRlbnRpb25fbWlsbGlzGAMgASgDIiEKE1Jlc3RvcmVUcmFzaFJlcXVlc3QSCgoCaWQYASABKAkiFgoUUmVzdG9yZVRyYXNoUmVzcG9uc2UiHwoRUHVyZ2VUcmFzaFJlcXVlc3QSCgoCaWQYASABKAkiFAoSUHVyZ2VUcmFzaFJlc3BvbnNlIhMKEUNsZWFyVHJhc2hSZXF1ZXN0IhQKEkNsZWFyVHJhc2hSZXNwb25zZSIjChJQcm9iZURldmljZVJlcXVlc3QSDQoFYWxpYXMYASABKAkiKAoTUHJvYmVEZXZpY2VSZXNwb25zZRIRCgljb25uZWN0ZWQYASABKAhCK1opY2xhcmEtY2xvdWQvaW50ZXJuYWwvcnBjL2NsYXJhL3YxO2NsYXJhdjFiBnByb3RvMw");
 
 /**
+ * File 描述账号工作空间中的文件或目录。
+ *
  * @generated from message clara.v1.File
  */
 export type File = Message<"clara.v1.File"> & {
   /**
+   * 工作空间内以 / 开头的路径。
+   *
    * @generated from field: string path = 1;
    */
   path: string;
 
   /**
+   * 为 true 时表示目录。
+   *
    * @generated from field: bool directory = 2;
    */
   directory: boolean;
 
   /**
+   * 文件大小，单位为字节。
+   *
    * @generated from field: int64 size = 3;
    */
   size: bigint;
 
   /**
+   * 最后修改时间，Unix 毫秒时间戳。
+   *
    * @generated from field: int64 modified_at = 4;
    */
   modifiedAt: bigint;
@@ -45,40 +55,56 @@ export const FileSchema: GenMessage<File> = /*@__PURE__*/
   messageDesc(file_clara_v1_workspace, 0);
 
 /**
+ * Device 描述账号的 SSH 设备配置及最近一次探测结果。
+ *
  * @generated from message clara.v1.Device
  */
 export type Device = Message<"clara.v1.Device"> & {
   /**
+   * 账号内唯一的设备别名，用于 SSH 和 SFTP 路径。
+   *
    * @generated from field: string alias = 1;
    */
   alias: string;
 
   /**
+   * SSH 主机和端口，格式为 host:port。
+   *
    * @generated from field: string address = 2;
    */
   address: string;
 
   /**
+   * SSH 登录用户名。
+   *
    * @generated from field: string username = 3;
    */
   username: string;
 
   /**
+   * 可信主机公钥指纹，格式为 SHA256:<指纹>。
+   *
    * @generated from field: string fingerprint = 4;
    */
   fingerprint: string;
 
   /**
+   * 是否允许 Clara 访问设备。保存时可传 false 和空地址，仅停用现有设备。
+   *
    * @generated from field: bool enabled = 5;
    */
   enabled: boolean;
 
   /**
+   * 最近一次探测时间，Unix 毫秒时间戳。为 0 时表示尚未探测。
+   *
    * @generated from field: int64 checked_at = 6;
    */
   checkedAt: bigint;
 
   /**
+   * 最近一次 SFTP 探测是否成功。
+   *
    * @generated from field: bool connected = 7;
    */
   connected: boolean;
@@ -92,15 +118,21 @@ export const DeviceSchema: GenMessage<Device> = /*@__PURE__*/
   messageDesc(file_clara_v1_workspace, 1);
 
 /**
+ * ListFilesRequest 指定要列出或搜索的工作空间目录。
+ *
  * @generated from message clara.v1.ListFilesRequest
  */
 export type ListFilesRequest = Message<"clara.v1.ListFilesRequest"> & {
   /**
+   * 目录路径，留空时使用根目录 /。
+   *
    * @generated from field: string path = 1;
    */
   path: string;
 
   /**
+   * 搜索词。留空时列出直接子项，否则在子树中按相对路径匹配，最多返回 500 项。
+   *
    * @generated from field: string term = 2;
    */
   term: string;
@@ -114,10 +146,14 @@ export const ListFilesRequestSchema: GenMessage<ListFilesRequest> = /*@__PURE__*
   messageDesc(file_clara_v1_workspace, 2);
 
 /**
+ * ListFilesResponse 返回匹配的工作空间条目。
+ *
  * @generated from message clara.v1.ListFilesResponse
  */
 export type ListFilesResponse = Message<"clara.v1.ListFilesResponse"> & {
   /**
+   * 匹配的文件和目录。
+   *
    * @generated from field: repeated clara.v1.File files = 1;
    */
   files: File[];
@@ -131,20 +167,28 @@ export const ListFilesResponseSchema: GenMessage<ListFilesResponse> = /*@__PURE_
   messageDesc(file_clara_v1_workspace, 3);
 
 /**
+ * Skill 描述账号已安装的技能。
+ *
  * @generated from message clara.v1.Skill
  */
 export type Skill = Message<"clara.v1.Skill"> & {
   /**
+   * 技能显示名称，缺少有效清单名称时使用目录名。
+   *
    * @generated from field: string name = 1;
    */
   name: string;
 
   /**
+   * 技能清单中的用途说明。
+   *
    * @generated from field: string description = 2;
    */
   description: string;
 
   /**
+   * 技能清单 SKILL.md 在 Clara 虚拟文件系统中的路径。
+   *
    * @generated from field: string path = 3;
    */
   path: string;
@@ -158,6 +202,8 @@ export const SkillSchema: GenMessage<Skill> = /*@__PURE__*/
   messageDesc(file_clara_v1_workspace, 4);
 
 /**
+ * ListSkillsRequest 请求枚举当前账号的技能。
+ *
  * @generated from message clara.v1.ListSkillsRequest
  */
 export type ListSkillsRequest = Message<"clara.v1.ListSkillsRequest"> & {
@@ -171,10 +217,14 @@ export const ListSkillsRequestSchema: GenMessage<ListSkillsRequest> = /*@__PURE_
   messageDesc(file_clara_v1_workspace, 5);
 
 /**
+ * ListSkillsResponse 是技能清单流中的一批结果。
+ *
  * @generated from message clara.v1.ListSkillsResponse
  */
 export type ListSkillsResponse = Message<"clara.v1.ListSkillsResponse"> & {
   /**
+   * 本批有效技能，最多 32 项。空清单时可以直接结束流。
+   *
    * @generated from field: repeated clara.v1.Skill skills = 1;
    */
   skills: Skill[];
@@ -188,6 +238,8 @@ export const ListSkillsResponseSchema: GenMessage<ListSkillsResponse> = /*@__PUR
   messageDesc(file_clara_v1_workspace, 6);
 
 /**
+ * ListDevicesRequest 请求列出当前账号的设备和服务的 SSH 公钥。
+ *
  * @generated from message clara.v1.ListDevicesRequest
  */
 export type ListDevicesRequest = Message<"clara.v1.ListDevicesRequest"> & {
@@ -201,15 +253,21 @@ export const ListDevicesRequestSchema: GenMessage<ListDevicesRequest> = /*@__PUR
   messageDesc(file_clara_v1_workspace, 7);
 
 /**
+ * ListDevicesResponse 返回设备列表和安装在远程主机上的公钥。
+ *
  * @generated from message clara.v1.ListDevicesResponse
  */
 export type ListDevicesResponse = Message<"clara.v1.ListDevicesResponse"> & {
   /**
+   * 按别名排序的设备配置和最近探测状态。
+   *
    * @generated from field: repeated clara.v1.Device devices = 1;
    */
   devices: Device[];
 
   /**
+   * authorized_keys 格式的服务 SSH 公钥。服务未配置 SSH 密钥时为空。
+   *
    * @generated from field: string public_key = 2;
    */
   publicKey: string;
@@ -223,10 +281,14 @@ export const ListDevicesResponseSchema: GenMessage<ListDevicesResponse> = /*@__P
   messageDesc(file_clara_v1_workspace, 8);
 
 /**
+ * PutDeviceRequest 按设备别名创建、更新或停用设备。
+ *
  * @generated from message clara.v1.PutDeviceRequest
  */
 export type PutDeviceRequest = Message<"clara.v1.PutDeviceRequest"> & {
   /**
+   * 要保存的配置。探测时间和连接结果由服务端维护。
+   *
    * @generated from field: clara.v1.Device device = 1;
    */
   device?: Device | undefined;
@@ -240,6 +302,8 @@ export const PutDeviceRequestSchema: GenMessage<PutDeviceRequest> = /*@__PURE__*
   messageDesc(file_clara_v1_workspace, 9);
 
 /**
+ * PutDeviceResponse 确认设备操作成功。
+ *
  * @generated from message clara.v1.PutDeviceResponse
  */
 export type PutDeviceResponse = Message<"clara.v1.PutDeviceResponse"> & {
@@ -253,6 +317,8 @@ export const PutDeviceResponseSchema: GenMessage<PutDeviceResponse> = /*@__PURE_
   messageDesc(file_clara_v1_workspace, 10);
 
 /**
+ * GetSpeechRequest 请求读取当前账号的语音配置。
+ *
  * @generated from message clara.v1.GetSpeechRequest
  */
 export type GetSpeechRequest = Message<"clara.v1.GetSpeechRequest"> & {
@@ -266,15 +332,21 @@ export const GetSpeechRequestSchema: GenMessage<GetSpeechRequest> = /*@__PURE__*
   messageDesc(file_clara_v1_workspace, 11);
 
 /**
+ * GetSpeechResponse 返回可选语音和当前选择。
+ *
  * @generated from message clara.v1.GetSpeechResponse
  */
 export type GetSpeechResponse = Message<"clara.v1.GetSpeechResponse"> & {
   /**
+   * 服务配置的语音别名。未启用语音合成时为空。
+   *
    * @generated from field: repeated string voices = 1;
    */
   voices: string[];
 
   /**
+   * 账号选择的语音。账号未选择且服务已启用时，返回部署默认语音。
+   *
    * @generated from field: string selected = 2;
    */
   selected: string;
@@ -288,10 +360,14 @@ export const GetSpeechResponseSchema: GenMessage<GetSpeechResponse> = /*@__PURE_
   messageDesc(file_clara_v1_workspace, 12);
 
 /**
+ * SetSpeechRequest 设置账号的语音选择。
+ *
  * @generated from message clara.v1.SetSpeechRequest
  */
 export type SetSpeechRequest = Message<"clara.v1.SetSpeechRequest"> & {
   /**
+   * 可用语音别名。留空时清除账号选择并使用部署默认语音。
+   *
    * @generated from field: string voice = 1;
    */
   voice: string;
@@ -305,6 +381,8 @@ export const SetSpeechRequestSchema: GenMessage<SetSpeechRequest> = /*@__PURE__*
   messageDesc(file_clara_v1_workspace, 13);
 
 /**
+ * SetSpeechResponse 确认语音选择保存成功。
+ *
  * @generated from message clara.v1.SetSpeechResponse
  */
 export type SetSpeechResponse = Message<"clara.v1.SetSpeechResponse"> & {
@@ -318,10 +396,14 @@ export const SetSpeechResponseSchema: GenMessage<SetSpeechResponse> = /*@__PURE_
   messageDesc(file_clara_v1_workspace, 14);
 
 /**
+ * SynthesizeSpeechRequest 指定要合成语音的文本。
+ *
  * @generated from message clara.v1.SynthesizeSpeechRequest
  */
 export type SynthesizeSpeechRequest = Message<"clara.v1.SynthesizeSpeechRequest"> & {
   /**
+   * 使用账号当前语音朗读的文本。
+   *
    * @generated from field: string text = 1;
    */
   text: string;
@@ -335,10 +417,14 @@ export const SynthesizeSpeechRequestSchema: GenMessage<SynthesizeSpeechRequest> 
   messageDesc(file_clara_v1_workspace, 15);
 
 /**
+ * SynthesizeSpeechResponse 返回合成音频的工作空间位置。
+ *
  * @generated from message clara.v1.SynthesizeSpeechResponse
  */
 export type SynthesizeSpeechResponse = Message<"clara.v1.SynthesizeSpeechResponse"> & {
   /**
+   * 生成的 WAV 文件路径。
+   *
    * @generated from field: string path = 1;
    */
   path: string;
@@ -352,10 +438,14 @@ export const SynthesizeSpeechResponseSchema: GenMessage<SynthesizeSpeechResponse
   messageDesc(file_clara_v1_workspace, 16);
 
 /**
+ * CreateDownloadRequest 指定要为其签发临时下载链接的文件。
+ *
  * @generated from message clara.v1.CreateDownloadRequest
  */
 export type CreateDownloadRequest = Message<"clara.v1.CreateDownloadRequest"> & {
   /**
+   * 工作空间内已存在的文件路径。
+   *
    * @generated from field: string path = 1;
    */
   path: string;
@@ -369,15 +459,21 @@ export const CreateDownloadRequestSchema: GenMessage<CreateDownloadRequest> = /*
   messageDesc(file_clara_v1_workspace, 17);
 
 /**
+ * CreateDownloadResponse 返回绑定到文件当前内容的签名链接。
+ *
  * @generated from message clara.v1.CreateDownloadResponse
  */
 export type CreateDownloadResponse = Message<"clara.v1.CreateDownloadResponse"> & {
   /**
+   * 同源下载地址，可在到期前直接获取。文件内容改变时链接失效。
+   *
    * @generated from field: string url = 1;
    */
   url: string;
 
   /**
+   * 链接到期时间，Unix 毫秒时间戳。
+   *
    * @generated from field: int64 expires_at = 2;
    */
   expiresAt: bigint;
@@ -391,10 +487,14 @@ export const CreateDownloadResponseSchema: GenMessage<CreateDownloadResponse> = 
   messageDesc(file_clara_v1_workspace, 18);
 
 /**
+ * MakeDirectoryRequest 指定要创建的工作空间目录。
+ *
  * @generated from message clara.v1.MakeDirectoryRequest
  */
 export type MakeDirectoryRequest = Message<"clara.v1.MakeDirectoryRequest"> & {
   /**
+   * 新目录路径。父目录应已存在。
+   *
    * @generated from field: string path = 1;
    */
   path: string;
@@ -408,6 +508,8 @@ export const MakeDirectoryRequestSchema: GenMessage<MakeDirectoryRequest> = /*@_
   messageDesc(file_clara_v1_workspace, 19);
 
 /**
+ * MakeDirectoryResponse 确认目录创建成功。
+ *
  * @generated from message clara.v1.MakeDirectoryResponse
  */
 export type MakeDirectoryResponse = Message<"clara.v1.MakeDirectoryResponse"> & {
@@ -421,15 +523,21 @@ export const MakeDirectoryResponseSchema: GenMessage<MakeDirectoryResponse> = /*
   messageDesc(file_clara_v1_workspace, 20);
 
 /**
+ * MoveFileRequest 指定要移动或重命名的工作空间条目。
+ *
  * @generated from message clara.v1.MoveFileRequest
  */
 export type MoveFileRequest = Message<"clara.v1.MoveFileRequest"> & {
   /**
+   * 源文件或源目录路径。
+   *
    * @generated from field: string from = 1;
    */
   from: string;
 
   /**
+   * 新路径，父目录应已存在。
+   *
    * @generated from field: string to = 2;
    */
   to: string;
@@ -443,6 +551,8 @@ export const MoveFileRequestSchema: GenMessage<MoveFileRequest> = /*@__PURE__*/
   messageDesc(file_clara_v1_workspace, 21);
 
 /**
+ * MoveFileResponse 确认移动成功。
+ *
  * @generated from message clara.v1.MoveFileResponse
  */
 export type MoveFileResponse = Message<"clara.v1.MoveFileResponse"> & {
@@ -456,15 +566,21 @@ export const MoveFileResponseSchema: GenMessage<MoveFileResponse> = /*@__PURE__*
   messageDesc(file_clara_v1_workspace, 22);
 
 /**
+ * CopyFileRequest 指定要复制的工作空间条目。
+ *
  * @generated from message clara.v1.CopyFileRequest
  */
 export type CopyFileRequest = Message<"clara.v1.CopyFileRequest"> & {
   /**
+   * 源文件或源目录路径。复制目录时包含子项。
+   *
    * @generated from field: string from = 1;
    */
   from: string;
 
   /**
+   * 新路径，父目录应已存在。
+   *
    * @generated from field: string to = 2;
    */
   to: string;
@@ -478,6 +594,8 @@ export const CopyFileRequestSchema: GenMessage<CopyFileRequest> = /*@__PURE__*/
   messageDesc(file_clara_v1_workspace, 23);
 
 /**
+ * CopyFileResponse 确认复制成功。
+ *
  * @generated from message clara.v1.CopyFileResponse
  */
 export type CopyFileResponse = Message<"clara.v1.CopyFileResponse"> & {
@@ -491,15 +609,21 @@ export const CopyFileResponseSchema: GenMessage<CopyFileResponse> = /*@__PURE__*
   messageDesc(file_clara_v1_workspace, 24);
 
 /**
+ * DeleteFileRequest 指定要移入回收站的工作空间条目。
+ *
  * @generated from message clara.v1.DeleteFileRequest
  */
 export type DeleteFileRequest = Message<"clara.v1.DeleteFileRequest"> & {
   /**
+   * 文件或目录路径。
+   *
    * @generated from field: string path = 1;
    */
   path: string;
 
   /**
+   * 为 true 时允许一并删除目录中的子项。
+   *
    * @generated from field: bool recursive = 2;
    */
   recursive: boolean;
@@ -513,6 +637,8 @@ export const DeleteFileRequestSchema: GenMessage<DeleteFileRequest> = /*@__PURE_
   messageDesc(file_clara_v1_workspace, 25);
 
 /**
+ * DeleteFileResponse 确认删除成功。
+ *
  * @generated from message clara.v1.DeleteFileResponse
  */
 export type DeleteFileResponse = Message<"clara.v1.DeleteFileResponse"> & {
@@ -526,35 +652,49 @@ export const DeleteFileResponseSchema: GenMessage<DeleteFileResponse> = /*@__PUR
   messageDesc(file_clara_v1_workspace, 26);
 
 /**
+ * TrashItem 描述当前账号回收站中仍可恢复的条目。
+ *
  * @generated from message clara.v1.TrashItem
  */
 export type TrashItem = Message<"clara.v1.TrashItem"> & {
   /**
+   * 回收站条目标识，用于恢复或永久删除。
+   *
    * @generated from field: string id = 1;
    */
   id: string;
 
   /**
+   * 删除前的工作空间路径。
+   *
    * @generated from field: string path = 2;
    */
   path: string;
 
   /**
+   * 为 true 时表示删除的是目录。
+   *
    * @generated from field: bool directory = 3;
    */
   directory: boolean;
 
   /**
+   * 条目占用的逻辑存储空间，单位为字节。
+   *
    * @generated from field: int64 size = 4;
    */
   size: bigint;
 
   /**
+   * 移入回收站的时间，Unix 毫秒时间戳。
+   *
    * @generated from field: int64 deleted_at = 5;
    */
   deletedAt: bigint;
 
   /**
+   * 可恢复期限的结束时间，Unix 毫秒时间戳。
+   *
    * @generated from field: int64 expires_at = 6;
    */
   expiresAt: bigint;
@@ -568,10 +708,14 @@ export const TrashItemSchema: GenMessage<TrashItem> = /*@__PURE__*/
   messageDesc(file_clara_v1_workspace, 27);
 
 /**
+ * ListTrashRequest 分页列出当前账号回收站的条目。
+ *
  * @generated from message clara.v1.ListTrashRequest
  */
 export type ListTrashRequest = Message<"clara.v1.ListTrashRequest"> & {
   /**
+   * 上一页返回的 nextPageToken。留空时读取第一页。
+   *
    * @generated from field: string page_token = 1;
    */
   pageToken: string;
@@ -585,20 +729,28 @@ export const ListTrashRequestSchema: GenMessage<ListTrashRequest> = /*@__PURE__*
   messageDesc(file_clara_v1_workspace, 28);
 
 /**
+ * ListTrashResponse 返回仍可恢复的回收站条目和分页信息。
+ *
  * @generated from message clara.v1.ListTrashResponse
  */
 export type ListTrashResponse = Message<"clara.v1.ListTrashResponse"> & {
   /**
+   * 本页回收站条目，最多 50 项。
+   *
    * @generated from field: repeated clara.v1.TrashItem items = 1;
    */
   items: TrashItem[];
 
   /**
+   * 读取下一页的游标。为空时已到最后一页。
+   *
    * @generated from field: string next_page_token = 2;
    */
   nextPageToken: string;
 
   /**
+   * 新删除条目的保留时长，单位为毫秒。
+   *
    * @generated from field: int64 retention_millis = 3;
    */
   retentionMillis: bigint;
@@ -612,10 +764,14 @@ export const ListTrashResponseSchema: GenMessage<ListTrashResponse> = /*@__PURE_
   messageDesc(file_clara_v1_workspace, 29);
 
 /**
+ * RestoreTrashRequest 指定要恢复到原路径的回收站条目。
+ *
  * @generated from message clara.v1.RestoreTrashRequest
  */
 export type RestoreTrashRequest = Message<"clara.v1.RestoreTrashRequest"> & {
   /**
+   * 尚未到期的回收站条目标识。
+   *
    * @generated from field: string id = 1;
    */
   id: string;
@@ -629,6 +785,8 @@ export const RestoreTrashRequestSchema: GenMessage<RestoreTrashRequest> = /*@__P
   messageDesc(file_clara_v1_workspace, 30);
 
 /**
+ * RestoreTrashResponse 确认条目恢复成功。
+ *
  * @generated from message clara.v1.RestoreTrashResponse
  */
 export type RestoreTrashResponse = Message<"clara.v1.RestoreTrashResponse"> & {
@@ -642,10 +800,14 @@ export const RestoreTrashResponseSchema: GenMessage<RestoreTrashResponse> = /*@_
   messageDesc(file_clara_v1_workspace, 31);
 
 /**
+ * PurgeTrashRequest 指定要永久删除的回收站条目。
+ *
  * @generated from message clara.v1.PurgeTrashRequest
  */
 export type PurgeTrashRequest = Message<"clara.v1.PurgeTrashRequest"> & {
   /**
+   * 回收站条目标识。
+   *
    * @generated from field: string id = 1;
    */
   id: string;
@@ -659,6 +821,8 @@ export const PurgeTrashRequestSchema: GenMessage<PurgeTrashRequest> = /*@__PURE_
   messageDesc(file_clara_v1_workspace, 32);
 
 /**
+ * PurgeTrashResponse 确认永久删除成功。
+ *
  * @generated from message clara.v1.PurgeTrashResponse
  */
 export type PurgeTrashResponse = Message<"clara.v1.PurgeTrashResponse"> & {
@@ -672,6 +836,8 @@ export const PurgeTrashResponseSchema: GenMessage<PurgeTrashResponse> = /*@__PUR
   messageDesc(file_clara_v1_workspace, 33);
 
 /**
+ * ClearTrashRequest 请求永久删除当前账号回收站中的全部工作空间条目。
+ *
  * @generated from message clara.v1.ClearTrashRequest
  */
 export type ClearTrashRequest = Message<"clara.v1.ClearTrashRequest"> & {
@@ -685,6 +851,8 @@ export const ClearTrashRequestSchema: GenMessage<ClearTrashRequest> = /*@__PURE_
   messageDesc(file_clara_v1_workspace, 34);
 
 /**
+ * ClearTrashResponse 确认回收站已清空。
+ *
  * @generated from message clara.v1.ClearTrashResponse
  */
 export type ClearTrashResponse = Message<"clara.v1.ClearTrashResponse"> & {
@@ -698,10 +866,14 @@ export const ClearTrashResponseSchema: GenMessage<ClearTrashResponse> = /*@__PUR
   messageDesc(file_clara_v1_workspace, 35);
 
 /**
+ * ProbeDeviceRequest 指定要尝试连接的已启用设备。
+ *
  * @generated from message clara.v1.ProbeDeviceRequest
  */
 export type ProbeDeviceRequest = Message<"clara.v1.ProbeDeviceRequest"> & {
   /**
+   * 设备别名。
+   *
    * @generated from field: string alias = 1;
    */
   alias: string;
@@ -715,10 +887,14 @@ export const ProbeDeviceRequestSchema: GenMessage<ProbeDeviceRequest> = /*@__PUR
   messageDesc(file_clara_v1_workspace, 36);
 
 /**
+ * ProbeDeviceResponse 返回本次 SFTP 探测结果。
+ *
  * @generated from message clara.v1.ProbeDeviceResponse
  */
 export type ProbeDeviceResponse = Message<"clara.v1.ProbeDeviceResponse"> & {
   /**
+   * 为 true 时表示设备通过主机指纹校验且 SFTP 连接成功。
+   *
    * @generated from field: bool connected = 1;
    */
   connected: boolean;

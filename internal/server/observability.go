@@ -2,16 +2,17 @@ package server
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"io"
 	"os"
 	"strings"
 	"time"
 
+	"clara-cloud/ent"
+	"clara-cloud/ent/auditentry"
 	"clara-cloud/internal/agent"
 	"clara-cloud/internal/audit"
-	"clara-cloud/internal/db"
+	"clara-cloud/internal/db/entstore"
 	"clara-cloud/internal/requestlog"
 	v1 "clara-cloud/internal/rpc/clara/v1"
 	"connectrpc.com/connect"
@@ -130,8 +131,9 @@ func (s *Server) WatchRequestLogs(ctx context.Context, req *connect.Request[v1.W
 	defer speeds.Stop()
 	heartbeat := time.NewTicker(10 * time.Second)
 	defer heartbeat.Stop()
+	pollCtx := entstore.WithoutDebugLogging(ctx)
 	for {
-		changes, err := store.Updates(ctx, cursor)
+		changes, err := store.Updates(pollCtx, cursor)
 		if err != nil {
 			return s.rpcError(ctx, err)
 		}
@@ -193,8 +195,8 @@ func (s *Server) ClearRequestLogs(ctx context.Context, req *connect.Request[v1.C
 		return nil, s.rpcError(ctx, agent.ErrInvalid)
 	}
 	msg := &v1.ClearRequestLogsResponse{}
-	err = s.Auth.DB.For(db.Requests).Atomic(ctx, []db.Module{db.Accounts, db.Audit}, func(tx *sql.Tx) error {
-		removed, err := requestlog.Clear(ctx, tx, from, until)
+	err = s.Auth.DB.Write(ctx, func(tx *ent.Tx) error {
+		removed, err := requestlog.New(s.Auth.DB).Clear(ctx, tx, from, until)
 		if err != nil {
 			return err
 		}
@@ -274,10 +276,19 @@ func (s *Server) GetLogRetention(ctx context.Context, req *connect.Request[v1.Ge
 		limit = requestlog.DefaultBodyLimit
 	}
 	msg := &v1.GetLogRetentionResponse{BodyLimitBytes: int64(limit)}
-	if err := s.Auth.DB.For(db.Requests).QueryRowContext(ctx, "SELECT days,max_entries,record_bodies FROM request_settings").Scan(&msg.RequestDays, &msg.RequestCount, &msg.RecordBodies); err != nil {
-		return nil, s.rpcError(ctx, err)
-	}
-	err := s.Auth.DB.For(db.Audit).QueryRowContext(ctx, "SELECT days FROM audit_settings").Scan(&msg.AuditDays)
+	err := s.Auth.DB.Read(ctx, func(tx *ent.Tx) error {
+		request, err := tx.RequestSetting.Query().Only(ctx)
+		if err != nil {
+			return err
+		}
+		audit, err := tx.AuditSetting.Query().Only(ctx)
+		if err != nil {
+			return err
+		}
+		msg.RequestDays, msg.RequestCount, msg.RecordBodies = int32(request.Days), int32(request.MaxEntries), request.RecordBodies
+		msg.AuditDays = int32(audit.Days)
+		return nil
+	})
 	return response(msg, s.rpcError(ctx, err))
 }
 
@@ -295,36 +306,40 @@ func (s *Server) SetLogRetention(ctx context.Context, req *connect.Request[v1.Se
 			return nil, s.rpcError(ctx, agent.ErrInvalid)
 		}
 	}
-	err = s.Auth.DB.For(db.Requests).Atomic(ctx, []db.Module{db.Accounts, db.Audit}, func(tx *sql.Tx) error {
-		var days, count, auditDays int32
-		var recordBodies bool
-		if err := tx.QueryRowContext(ctx, "SELECT days,max_entries,(SELECT days FROM audit.audit_settings),record_bodies FROM request_settings").Scan(&days, &count, &auditDays, &recordBodies); err != nil {
+	err = s.Auth.DB.Write(ctx, func(tx *ent.Tx) error {
+		request, err := s.Auth.DB.LockRequestSettings(ctx, tx)
+		if err != nil {
 			return err
 		}
+		settings, err := tx.AuditSetting.Query().Only(ctx)
+		if err != nil {
+			return err
+		}
+		days, count, recordBodies, auditDays := request.Days, request.MaxEntries, request.RecordBodies, settings.Days
 		before := map[string]any{"request_days": days, "request_count": count, "audit_days": auditDays, "record_bodies": recordBodies}
 		if m.RequestDays != nil {
-			days = *m.RequestDays
+			days = int64(*m.RequestDays)
 		}
 		if m.RequestCount != nil {
-			count = *m.RequestCount
+			count = int64(*m.RequestCount)
 		}
 		if m.AuditDays != nil {
-			auditDays = *m.AuditDays
+			auditDays = int64(*m.AuditDays)
 		}
 		if m.RecordBodies != nil {
 			recordBodies = *m.RecordBodies
 		}
 		after := map[string]any{"request_days": days, "request_count": count, "audit_days": auditDays, "record_bodies": recordBodies}
-		if _, err := tx.ExecContext(ctx, "UPDATE request_settings SET days=?,max_entries=?,record_bodies=?", days, count, recordBodies); err != nil {
+		if err := tx.RequestSetting.UpdateOneID(request.ID).SetDays(days).SetMaxEntries(count).SetRecordBodies(recordBodies).Exec(ctx); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, "UPDATE audit.audit_settings SET days=?", auditDays); err != nil {
+		if err := tx.AuditSetting.UpdateOneID(settings.ID).SetDays(auditDays).Exec(ctx); err != nil {
 			return err
 		}
-		if err := requestlog.Prune(ctx, tx); err != nil {
+		if err := requestlog.New(s.Auth.DB).Prune(ctx, tx); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, "DELETE FROM audit.audit_entries WHERE created_at<?", time.Now().Add(-time.Duration(auditDays)*24*time.Hour).UnixMilli()); err != nil {
+		if _, err := tx.AuditEntry.Delete().Where(auditentry.CreatedAtLT(time.Now().Add(-time.Duration(auditDays) * 24 * time.Hour).UnixMilli())).Exec(ctx); err != nil {
 			return err
 		}
 		return audit.Record(ctx, tx, actor, "logs.retention.update", "logs", before, after, nil)

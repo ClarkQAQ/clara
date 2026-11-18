@@ -2,31 +2,40 @@ package agent
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
+	"slices"
 
+	"clara-cloud/ent"
+	"clara-cloud/ent/agentcontext"
+	"clara-cloud/ent/agentcontextrunusage"
+	"clara-cloud/ent/conversation"
+	"clara-cloud/ent/goal"
+	"clara-cloud/ent/message"
+	"clara-cloud/ent/run"
+	"clara-cloud/ent/sidebargroup"
+	"clara-cloud/ent/submission"
 	"clara-cloud/internal/agentfs"
-	"clara-cloud/internal/db/query"
+	"clara-cloud/internal/db/entstore"
 	"clara-code/pkg/model"
+	entsql "entgo.io/ent/dialect/sql"
 )
 
-func requireSharedMemory(ctx context.Context, q *query.Queries, account, conversation string) error {
-	scope, err := q.ConversationMemoryScope(ctx, query.ConversationMemoryScopeParams{AccountID: account, ID: conversation})
-	if err == nil && scope != "" {
-		return sql.ErrNoRows
-	}
+func requireSharedMemory(ctx context.Context, client *ent.Client, account, id string) error {
+	_, err := client.Conversation.Query().Where(
+		conversation.AccountIDEQ(account), conversation.IDEQ(id), conversation.TemporaryEQ(false),
+	).OnlyID(ctx)
 	return err
 }
 
-func readProject(ctx context.Context, q *query.Queries, account, project string) (query.SidebarGroup, error) {
+func readProject(ctx context.Context, client *ent.Client, account, project string) (*ent.SidebarGroup, error) {
 	if project == "" {
-		return query.SidebarGroup{}, nil
+		return &ent.SidebarGroup{}, nil
 	}
-	return q.OwnedSidebarGroup(ctx, query.OwnedSidebarGroupParams{AccountID: account, ID: project})
+	return client.SidebarGroup.Query().Where(sidebargroup.AccountIDEQ(account), sidebargroup.IDEQ(project)).Only(ctx)
 }
 
-func workspaceRoot(project query.SidebarGroup) string {
-	if project.ID != "" && project.WorkspaceAccess == 0 {
+func workspaceRoot(project *ent.SidebarGroup) string {
+	if project != nil && project.ID != "" && !project.WorkspaceAccess {
 		return agentfs.ProjectRoot(project.ID)
 	}
 	return ""
@@ -37,52 +46,118 @@ func (j job) memoryAllowed() bool {
 }
 
 func (j job) workspaceOptions() agentfs.WorkspaceOptions {
-	return agentfs.WorkspaceOptions{ProjectID: j.project.ID, HideMemory: !j.memoryAllowed()}
+	options := agentfs.WorkspaceOptions{HideMemory: !j.memoryAllowed()}
+	if j.project != nil {
+		options.ProjectID = j.project.ID
+	}
+	return options
 }
 
-func RebaseProjectContext(ctx context.Context, tx *sql.Tx, conversation string, project query.SidebarGroup) error {
-	q := query.New(tx)
-	working, err := q.AgentWorkingContext(ctx, conversation)
+func (s *Service) RebaseProjectContext(ctx context.Context, tx *ent.Tx, id string, project *ent.SidebarGroup) error {
+	chat, err := s.DB.LockConversation(ctx, tx, id)
+	if err != nil {
+		return err
+	}
+	working, err := tx.AgentContext.Query().Where(agentcontext.ConversationIDEQ(id)).Only(ctx)
 	if err != nil {
 		return err
 	}
 	root := workspaceRoot(project)
-	rows, err := q.ProjectContextMessages(ctx, query.ProjectContextMessagesParams{ConversationID: conversation, ProjectWorkspace: flag(root != "")})
+	rows, err := tx.Message.Query().Where(message.ConversationIDEQ(id), message.RoleIn("user", "assistant", "clara", "channel"),
+		visiblePersistedMessage).Order(message.ByID(entsql.OrderDesc())).Limit(200).All(ctx)
 	if err != nil {
 		return err
 	}
-	first := len(rows)
-	bytes := 0
-	for first > 0 {
-		row := rows[first-1]
-		bytes += len(row.Body) + len(row.Attachments) + len(row.QuestionQuote)
-		if bytes > 1<<20 && first != len(rows) {
-			break
+	drafts := make(map[string]string)
+	if root != "" && len(rows) > 0 {
+		keys := make([]string, 0, len(rows))
+		for _, row := range rows {
+			keys = append(keys, row.Key)
 		}
-		first--
-	}
-	history := make([]model.Message, 0, len(rows)-first)
-	for _, row := range rows[first:] {
-		header := messageHeader{id: row.ID, event: row.Role, channel: row.ChannelID, createdAt: row.CreatedAt}
-		message, err := visibleHistoryMessage(header, withQuestionQuote(row.Body, row.QuestionQuote), row.Attachments, root)
+		inputs, err := tx.Submission.Query().Where(submission.KeyIn(keys...)).All(ctx)
 		if err != nil {
 			return err
 		}
-		history = append(history, message)
+		for _, input := range inputs {
+			var skills []json.RawMessage
+			if err := json.Unmarshal(input.Skills, &skills); err != nil {
+				return err
+			}
+			if len(skills) != 0 {
+				drafts[input.Key] = input.Draft
+			}
+		}
 	}
-	if err := replaceAgentHistory(ctx, tx, conversation, working.Version, history); err != nil {
+	history := make([]model.Message, 0, len(rows))
+	bytes := 0
+	for _, row := range rows {
+		body := row.Body
+		if draft, exists := drafts[row.Key]; exists {
+			body = draft
+		}
+		bytes += len(body) + len(row.Attachments) + len(row.QuestionQuote)
+		if bytes > 1<<20 && len(history) > 0 {
+			break
+		}
+		header := messageHeader{id: row.Key, event: row.Role, channel: row.ChannelID, createdAt: row.CreatedAt}
+		value, err := visibleHistoryMessage(header, withQuestionQuote(body, row.QuestionQuote), string(row.Attachments), root)
+		if err != nil {
+			return err
+		}
+		history = append(history, value)
+	}
+	slices.Reverse(history)
+	if err := replaceAgentHistory(ctx, tx, id, working.Version, history); err != nil {
 		return err
 	}
-	if err := q.ResetAgentContextFloor(ctx, conversation); err != nil {
+	if err := resetProjectContextFloor(ctx, tx, chat); err != nil {
 		return err
 	}
-	if err := q.ClearProjectTurnCheckpoints(ctx, conversation); err != nil {
+	if err := tx.Run.Update().Where(run.ConversationIDEQ(id), run.KindEQ(run.KindOrdinary),
+		run.CheckpointNotNil()).ClearCheckpoint().Exec(ctx); err != nil {
 		return err
 	}
-	if err := q.ClearProjectGoalSummary(ctx, conversation); err != nil {
+	changed, err := tx.Goal.Update().Where(goal.ConversationIDEQ(id), goal.SummaryNEQ("")).SetSummary("").Save(ctx)
+	if err != nil {
 		return err
 	}
-	return insertEvent(ctx, tx, conversation, "", "plan", "{}")
+	if changed != 0 {
+		if err := appendGoalChange(ctx, s.DB, tx, id); err != nil {
+			return err
+		}
+	}
+	_, err = s.DB.AppendTimeline(ctx, tx, entstore.TimelineEvent{
+		ConversationID: id, Kind: "plan", Body: "{}", CreatedAt: now(),
+	})
+	return err
+}
+
+func visiblePersistedMessage(selected *entsql.Selector) {
+	pending := entsql.Table(submission.Table)
+	selected.Where(entsql.NotExists(entsql.Select(pending.C(submission.FieldID)).From(pending).Where(entsql.And(
+		entsql.ColumnsEQ(pending.C(submission.FieldKey), selected.C(message.FieldKey)),
+		entsql.NEQ(pending.C(submission.FieldStatus), submission.StatusDelivered),
+	))))
+}
+
+func resetProjectContextFloor(ctx context.Context, tx *ent.Tx, chat *ent.Conversation) error {
+	latest, err := tx.Run.Query().Where(run.ConversationIDEQ(chat.ID)).
+		Order(run.BySequence(entsql.OrderDesc())).First(ctx)
+	if err != nil && !ent.IsNotFound(err) {
+		return err
+	}
+	floor := chat.ContextFloor
+	if latest != nil {
+		floor = max(floor, latest.Sequence)
+	}
+	if err := tx.Conversation.UpdateOneID(chat.ID).ClearSeed().SetContextFloor(floor).Exec(ctx); err != nil {
+		return err
+	}
+	if floor > chat.ContextFloor {
+		_, err := tx.AgentContextRunUsage.Delete().Where(agentcontextrunusage.ConversationIDEQ(chat.ID)).Exec(ctx)
+		return err
+	}
+	return nil
 }
 
 func visibleHistoryMessage(header messageHeader, body, attachments, root string) (model.Message, error) {

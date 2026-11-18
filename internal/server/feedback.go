@@ -2,16 +2,16 @@ package server
 
 import (
 	"context"
-	"database/sql"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
 
+	"clara-cloud/ent"
+	"clara-cloud/ent/messagefeedback"
+	"clara-cloud/ent/messagefeedbacksnapshotitem"
 	"clara-cloud/internal/agent"
-	"clara-cloud/internal/db"
-	"clara-cloud/internal/db/query"
 	v1 "clara-cloud/internal/rpc/clara/v1"
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/encoding/protojson"
@@ -23,7 +23,7 @@ func validMessageFeedback(value v1.MessageFeedback) bool {
 		value == v1.MessageFeedback_MESSAGE_FEEDBACK_NEGATIVE
 }
 
-func asAdminFeedback(value query.MessageFeedback, labels map[string]string) *v1.AdminMessageFeedbackEntry {
+func asAdminFeedback(value *ent.MessageFeedback, labels map[string]string) *v1.AdminMessageFeedbackEntry {
 	return &v1.AdminMessageFeedbackEntry{
 		Id: value.ID, Account: accountReference(labels, value.AccountID, ""), ConversationId: value.ConversationID,
 		ConversationTitle: value.ConversationTitle, MessageId: value.MessageID, Feedback: v1.MessageFeedback(value.Feedback),
@@ -45,15 +45,19 @@ func (s *Server) ListAdminMessageFeedback(ctx context.Context, req *connect.Requ
 		return nil, s.rpcError(ctx, agent.ErrInvalid)
 	}
 	const pageSize = 50
-	params := query.ListMessageFeedbackParams{
-		AccountID: strings.TrimSpace(input.AccountId), From: input.From, Until: input.Until,
-		Feedback: -1, PageSize: pageSize + 1,
+	entries := s.Auth.DB.MessageFeedback.Query().Where(messagefeedback.UpdatedAtGTE(input.From)).
+		Order(ent.Desc(messagefeedback.FieldUpdatedAt, messagefeedback.FieldID)).Limit(pageSize + 1)
+	if account := strings.TrimSpace(input.AccountId); account != "" {
+		entries.Where(messagefeedback.AccountIDEQ(account))
+	}
+	if input.Until != 0 {
+		entries.Where(messagefeedback.UpdatedAtLT(input.Until))
 	}
 	if input.Status != nil {
 		if !validMessageFeedback(*input.Status) {
 			return nil, s.rpcError(ctx, agent.ErrInvalid)
 		}
-		params.Feedback = int64(*input.Status)
+		entries.Where(messagefeedback.FeedbackEQ(int64(*input.Status)))
 	}
 	if input.Cursor != "" {
 		if len(input.Cursor) > 128 {
@@ -64,9 +68,10 @@ func (s *Server) ListAdminMessageFeedback(ctx context.Context, req *connect.Requ
 		if err != nil || json.Unmarshal(raw, &cursor) != nil || cursor.At <= 0 || cursor.ID <= 0 {
 			return nil, s.rpcError(ctx, agent.ErrInvalid)
 		}
-		params.BeforeUpdatedAt, params.BeforeID = cursor.At, cursor.ID
+		entries.Where(messagefeedback.Or(messagefeedback.UpdatedAtLT(cursor.At),
+			messagefeedback.And(messagefeedback.UpdatedAtEQ(cursor.At), messagefeedback.IDLT(cursor.ID))))
 	}
-	rows, err := s.Auth.DB.For(db.Conversations).Q.ListMessageFeedback(ctx, params)
+	rows, err := entries.All(ctx)
 	if err != nil {
 		return nil, s.rpcError(ctx, err)
 	}
@@ -93,7 +98,7 @@ func (s *Server) ListAdminMessageFeedback(ctx context.Context, req *connect.Requ
 	return result, nil
 }
 
-func asFeedbackSnapshotItem(value query.MessageFeedbackSnapshotItem) (*v1.FeedbackSnapshotItem, error) {
+func asFeedbackSnapshotItem(value *ent.MessageFeedbackSnapshotItem) (*v1.FeedbackSnapshotItem, error) {
 	msg := &v1.FeedbackSnapshotItem{Position: value.Position, TurnId: value.TurnID, CreatedAt: value.CreatedAt}
 	switch value.Kind {
 	case "message":
@@ -123,18 +128,20 @@ func (s *Server) GetAdminMessageFeedback(ctx context.Context, req *connect.Reque
 		return nil, s.rpcError(ctx, agent.ErrInvalid)
 	}
 	const pageSize = 25
-	var entry query.MessageFeedback
-	var rows []query.MessageFeedbackSnapshotItem
-	err := s.Auth.DB.For(db.Conversations).Transaction(ctx, func(tx *sql.Tx) error {
-		q := query.New(tx)
+	var entry *ent.MessageFeedback
+	var rows []*ent.MessageFeedbackSnapshotItem
+	err := s.Auth.DB.Read(ctx, func(tx *ent.Tx) error {
 		var err error
-		entry, err = q.GetMessageFeedback(ctx, input.Id)
+		entry, err = tx.MessageFeedback.Get(ctx, input.Id)
 		if err != nil {
 			return err
 		}
-		rows, err = q.ListMessageFeedbackSnapshot(ctx, query.ListMessageFeedbackSnapshotParams{
-			FeedbackID: entry.ID, BeforePosition: input.Before, PageSize: pageSize + 1,
-		})
+		items := tx.MessageFeedbackSnapshotItem.Query().Where(messagefeedbacksnapshotitem.FeedbackIDEQ(entry.ID)).
+			Order(ent.Desc(messagefeedbacksnapshotitem.FieldPosition)).Limit(pageSize + 1)
+		if input.Before != 0 {
+			items.Where(messagefeedbacksnapshotitem.PositionLT(input.Before))
+		}
+		rows, err = items.All(ctx)
 		return err
 	})
 	if err != nil {

@@ -7,31 +7,31 @@ import (
 	"testing"
 	"time"
 
+	"clara-cloud/ent"
+	"clara-cloud/ent/conversationtitlejob"
+	"clara-cloud/ent/event"
+	"clara-cloud/ent/run"
 	"clara-cloud/internal/agent"
 	"clara-cloud/internal/auth"
 	"clara-cloud/internal/config"
-	"clara-cloud/internal/db"
+	"clara-cloud/internal/db/entstore"
 	v1 "clara-cloud/internal/rpc/clara/v1"
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 )
 
 func TestConversationActivityAndLock(t *testing.T) {
+	forEachServerDatabase(t, checkConversationActivityAndLock)
+}
+
+func checkConversationActivityAndLock(t *testing.T, database *entstore.Store) {
 	ctx := t.Context()
-	database, err := db.Open(ctx, t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer database.Close()
 	accounts := auth.Service{DB: database, Config: config.Env{Registration: true, SessionTTL: time.Hour}}
 	agents := agent.New(database, nil, nil, nil, 1, slog.Default())
 	app := Server{Auth: accounts, Agents: agents, Log: slog.Default()}
 	account := func(email string) (string, string) {
 		t.Helper()
-		value, err := accounts.Register(ctx, email, "conversation-activity-password")
-		if err != nil {
-			t.Fatal(err)
-		}
+		value := seedServerAccount(t, ctx, database, email, false)
 		token, err := accounts.Issue(ctx, value.ID)
 		if err != nil {
 			t.Fatal(err)
@@ -40,35 +40,35 @@ func TestConversationActivityAndLock(t *testing.T) {
 	}
 	owner, token := account("owner@conversation-activity.test")
 	other, otherToken := account("other@conversation-activity.test")
-	chat := func(account, title string, clara bool) string {
+	chat := func(account, title string, clara bool) *ent.Conversation {
 		t.Helper()
 		value, err := agents.Create(ctx, account, title, clara)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return value.ID
+		return value
 	}
-	id := chat(owner, "", false)
-	clara := chat(owner, "Clara", true)
-	foreign := chat(other, "其他账号", false)
+	ordinary := chat(owner, "", false)
+	resident := chat(owner, "Clara", true)
+	foreignChat := chat(other, "其他账号", false)
+	id, clara, foreign := ordinary.ID, resident.ID, foreignChat.ID
 
-	exec := func(sql string, args ...any) {
-		t.Helper()
-		if _, err := agents.DB.ExecContext(ctx, sql, args...); err != nil {
-			t.Fatal(err)
-		}
+	if err := database.Run.CreateBulk(
+		testRun(database.Run, ordinary, "ordinary-first", run.StateCompleted, 1, 1).SetPlanMode(false),
+		testRun(database.Run, ordinary, "ordinary-second", run.StateRunning, 2, 2).SetPlanMode(false),
+		testRun(database.Run, resident, "clara-run", run.StateQueued, 2, 1).SetPlanMode(false),
+		testRun(database.Run, foreignChat, "foreign-run", run.StateCompleted, 1, 1).SetPlanMode(false),
+	).Exec(ctx); err != nil {
+		t.Fatal(err)
 	}
-	exec(`INSERT INTO runs(id,conversation_id,state,started_at,plan_mode) VALUES
-		('ordinary-first',?,'completed',1,0),('ordinary-second',?,'running',2,0),('clara-run',?,'queued',2,0),
-		('foreign-run',?,'completed',1,0)`, id, id, clara, foreign)
 	insert := func(id, conversation, turn, role, body, channel string) int64 {
 		t.Helper()
-		var sequence int64
-		if err := agents.DB.QueryRowContext(ctx, `INSERT INTO messages(id,conversation_id,turn_id,role,body,channel_id,created_at)
-			VALUES(?,?,?,?,?,?,1) RETURNING sequence`, id, conversation, turn, role, body, channel).Scan(&sequence); err != nil {
+		row, err := database.Message.Create().SetKey(id).SetConversationID(conversation).SetTurnID(turn).
+			SetRole(role).SetBody(body).SetChannelID(channel).SetCreatedAt(1).Save(ctx)
+		if err != nil {
 			t.Fatal(err)
 		}
-		return sequence
+		return row.ID
 	}
 	first := insert("first", id, "ordinary-first", "assistant", strings.Repeat("早", 220), "")
 	second := insert("second", id, "ordinary-second", "assistant", "第二次回复", "")
@@ -138,13 +138,20 @@ func TestConversationActivityAndLock(t *testing.T) {
 		t.Fatalf("locked Clara: %v", err)
 	}
 
-	exec("UPDATE turns SET state='completed' WHERE id='ordinary-second'")
-	exec("UPDATE conversation_title_jobs SET turn_id='ordinary-second',message_id='user' WHERE conversation_id=?", id)
+	if err := database.Run.UpdateOneID("ordinary-second").SetState(run.StateCompleted).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := database.ConversationTitleJob.Update().Where(conversationtitlejob.ConversationIDEQ(id)).
+		SetTurnID("ordinary-second").SetMessageID(userInput).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
 	if got := activity(token)[id]; !got.TitlePending || got.State != "" || got.LatestReplySequence != second || got.ReadSequence != first || got.Preview != "第二次回复" {
 		t.Fatalf("completion was lost or prematurely read: %v", got)
 	}
 	failed := "ordinary-failed"
-	exec("INSERT INTO turns(id,conversation_id,state,started_at,plan_mode) VALUES(?,?,'failed',3,0)", failed, id)
+	if err := testRun(database.Run, ordinary, failed, run.StateFailed, 3, 3).SetPlanMode(false).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
 	insert("partial", id, failed, "assistant", "失败的部分输出", "")
 	insert("branch-copy", id, "", "assistant", "分支历史", "")
 	if got := activity(token)[id].LatestReplySequence; got != second {
@@ -193,8 +200,7 @@ func TestConversationActivityAndLock(t *testing.T) {
 	if got := activity(token)[id]; !got.TitlePending {
 		t.Fatalf("unlock did not resume title state: %v", got)
 	}
-	var events int
-	if err := agents.DB.QueryRowContext(ctx, "SELECT count(*) FROM events WHERE conversation_id=? AND kind='lock'", id).Scan(&events); err != nil || events != 2 {
+	if events, err := database.Event.Query().Where(event.ConversationIDEQ(id), event.KindEQ("lock")).Count(ctx); err != nil || events != 2 {
 		t.Fatalf("lock should emit once per change: %d %v", events, err)
 	}
 	if _, err := app.UpdateConversation(ctx, preferenceRequest(&v1.UpdateConversationRequest{Id: id, Archived: proto.Bool(true)}, token)); err != nil {

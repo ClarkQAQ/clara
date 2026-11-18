@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"clara-cloud/ent/agentcontext"
 	"clara-cloud/internal/blob"
 	"clara-code/pkg/model"
 )
@@ -115,10 +116,11 @@ func TestImportantMemoryRecoversInputBatchesWithTheirSnapshots(t *testing.T) {
 	if strings.Count(user, "snapshot-steered") != 1 || strings.Contains(user, "unobserved snapshot") || !strings.Contains(user, "steered second input") {
 		t.Fatalf("recovery replayed the wrong snapshot or omitted an input: %s", user)
 	}
-	var history string
-	if err := s.DB.QueryRowContext(ctx, "SELECT history FROM agent_contexts WHERE owner_id=?", chat.ID).Scan(&history); err != nil {
+	row, err := s.DB.AgentContext.Query().Where(agentcontext.ConversationIDEQ(chat.ID)).Only(ctx)
+	if err != nil {
 		t.Fatal(err)
 	}
+	history := string(row.History)
 	if strings.Contains(history, "snapshot-first") || strings.Contains(history, "snapshot-steered") {
 		t.Fatalf("important memory was persisted as conversation history: %s", history)
 	}

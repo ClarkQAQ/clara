@@ -2,13 +2,16 @@ package agent
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"strconv"
 	"strings"
 
+	"clara-cloud/ent"
+	"clara-cloud/ent/conversation"
+	"clara-cloud/ent/goal"
+	"clara-cloud/ent/run"
 	"clara-cloud/internal/agent/prompts"
-	"clara-cloud/internal/db/query"
+	"clara-cloud/internal/db/entstore"
 	"clara-code/pkg/model"
 	"clara-code/pkg/tool"
 	"clara-code/pkg/util/id"
@@ -24,31 +27,43 @@ type Goal struct {
 	TurnBudget, TurnsUsed, TokenBudget, TokensUsed int64
 }
 
-func (s *Service) Goal(ctx context.Context, account, conversation string) (Goal, error) {
-	row, err := s.DB.Q.AgentGoal(ctx, query.AgentGoalParams{AccountID: account, ID: conversation})
-	return Goal(row), err
+func goalValue(row *ent.Goal) Goal {
+	return Goal{
+		ID: row.ID, Objective: row.Objective, State: row.State, Summary: row.Summary,
+		TurnBudget: row.TurnBudget, TurnsUsed: row.TurnsUsed, TokenBudget: row.TokenBudget, TokensUsed: row.TokensUsed,
+	}
+}
+
+func (s *Service) Goal(ctx context.Context, account, conversationID string) (Goal, error) {
+	row, err := s.DB.Goal.Query().Where(goal.ConversationIDEQ(conversationID),
+		goal.HasConversationWith(conversation.AccountIDEQ(account), conversation.KindEQ(conversation.KindOrdinary))).Only(ctx)
+	if err != nil {
+		return Goal{}, err
+	}
+	return goalValue(row), nil
 }
 
 func (s *Service) SetGoal(ctx context.Context, account, conversation, action, objective string, turns, tokens int64) (Goal, error) {
 	var result Goal
-	err := s.DB.Transaction(ctx, func(tx *sql.Tx) error {
-		q := query.New(tx)
-		item, err := mutableConversation(ctx, q, account, conversation)
+	err := s.DB.Write(ctx, func(tx *ent.Tx) error {
+		item, err := mutableConversation(ctx, s.DB, tx, account, conversation)
 		if err != nil {
 			return err
 		}
-		if item.Kind != "ordinary" {
+		switch {
+		case item.Kind != "ordinary":
 			return ErrNotOrdinary
-		}
-		if item.Temporary != 0 {
+		case item.Temporary:
 			return ErrTemporaryConversation
-		}
-		if item.Archived != 0 {
+		case item.Archived:
 			return ErrArchived
 		}
-		var n int64
-		switch action {
-		case "start":
+
+		row, err := tx.Goal.Query().Where(goal.ConversationIDEQ(conversation)).Only(ctx)
+		if err != nil && !ent.IsNotFound(err) {
+			return err
+		}
+		if action == "start" {
 			objective = strings.TrimSpace(objective)
 			if objective == "" || len(objective) > 8192 || turns < 0 || turns > 100 || tokens < 0 {
 				return ErrInvalid
@@ -56,52 +71,99 @@ func (s *Service) SetGoal(ctx context.Context, account, conversation, action, ob
 			if turns == 0 {
 				turns = 5
 			}
-			n, err = q.InsertAgentGoal(ctx, query.InsertAgentGoalParams{ID: id.New("goal"), ConversationID: conversation, Objective: objective, TurnBudget: turns, TokenBudget: tokens})
-		case "pause":
-			n, err = q.PauseAgentGoal(ctx, conversation)
-		case "resume":
-			n, err = q.ResumeAgentGoal(ctx, conversation)
-		case "stop":
-			n, err = q.StopAgentGoal(ctx, conversation)
-		default:
-			return ErrInvalid
+			if row != nil {
+				if row.State == "active" || row.State == "paused" {
+					return ErrBusy
+				}
+				if err := tx.Goal.DeleteOneID(row.ID).Exec(ctx); err != nil {
+					return err
+				}
+			}
+			row, err = tx.Goal.Create().SetID(id.New("goal")).SetConversationID(conversation).
+				SetObjective(objective).SetState("active").SetTurnBudget(turns).SetTokenBudget(tokens).Save(ctx)
+		} else {
+			if row == nil {
+				return ErrInvalid
+			}
+			change := tx.Goal.UpdateOneID(row.ID)
+			switch {
+			case action == "pause" && row.State == "active":
+				change.SetState("paused")
+			case action == "resume" && (row.State == "paused" || row.State == "blocked"):
+				change.SetState("active").SetSummary("").SetLastTurn("")
+			case action == "stop" && (row.State == "active" || row.State == "paused" || row.State == "blocked"):
+				change.SetState("stopped")
+			default:
+				return ErrInvalid
+			}
+			row, err = change.Save(ctx)
 		}
 		if err != nil {
 			return err
 		}
-		if n == 0 {
-			if action == "start" {
-				return ErrBusy
-			}
-			return ErrInvalid
-		}
-		row, err := q.AgentGoal(ctx, query.AgentGoalParams{AccountID: account, ID: conversation})
-		result = Goal(row)
-		return err
+		result = goalValue(row)
+		return appendGoalChange(ctx, s.DB, tx, conversation)
 	})
 	return result, err
 }
 
+func appendGoalChange(ctx context.Context, store *entstore.Store, tx *ent.Tx, conversation string) error {
+	_, err := store.AppendTimeline(ctx, tx, entstore.TimelineEvent{
+		ConversationID: conversation, Kind: "goal.changed", CreatedAt: now(),
+	})
+	return err
+}
+
 func (s *Service) tickGoals(ctx context.Context) error {
-	rows, err := s.DB.Q.AgentPendingGoals(ctx)
+	rows, err := s.DB.Goal.Query().Where(goal.StateEQ("active"), goal.HasConversationWith(
+		conversation.KindEQ(conversation.KindOrdinary), conversation.ArchivedEQ(false),
+		conversation.LockedEQ(false), conversation.PausedEQ(false),
+		conversation.Not(conversation.HasRunsWith(run.StateIn(run.StateQueued, run.StateRunning))),
+	)).Limit(64).WithConversation().All(entstore.WithoutDebugLogging(ctx))
 	if err != nil {
 		return err
 	}
-	for _, j := range rows {
+	for _, row := range rows {
+		var previous run.State
+		if row.LastTurn != "" {
+			last, err := s.DB.Run.Get(ctx, row.LastTurn)
+			if err != nil && !ent.IsNotFound(err) {
+				return err
+			}
+			if last != nil {
+				previous = last.State
+			}
+		}
+		var state string
 		switch {
-		case j.PreviousState != "" && j.PreviousState != "completed":
-			if err := s.DB.Q.PauseAgentGoalAtTick(ctx, j.ID); err != nil {
-				return err
-			}
-		case j.TurnsUsed >= j.TurnBudget || (j.TokenBudget > 0 && j.TokensUsed >= j.TokenBudget):
-			if err := s.DB.Q.ExhaustAgentGoal(ctx, j.ID); err != nil {
-				return err
-			}
+		case previous != "" && previous != run.StateCompleted:
+			state = "paused"
+		case row.TurnsUsed >= row.TurnBudget || (row.TokenBudget > 0 && row.TokensUsed >= row.TokenBudget):
+			state = "budget_exhausted"
 		default:
-			key := j.ID + ":" + strconv.FormatInt(j.TurnsUsed, 10)
-			if _, err := s.Send(ctx, j.AccountID, j.ConversationID, "持续目标："+j.Objective, "", key, "goal"); err != nil && !errors.Is(err, ErrBusy) && !errors.Is(err, ErrTokenQuota) && !errors.Is(err, ErrConfirmation) && !errors.Is(err, ErrLocked) {
+			key := row.ID + ":" + strconv.FormatInt(row.TurnsUsed, 10)
+			if _, err := s.Send(ctx, row.Edges.Conversation.AccountID, row.ConversationID, "持续目标："+row.Objective, "", key, "goal"); err != nil &&
+				!errors.Is(err, ErrBusy) && !errors.Is(err, ErrTokenQuota) && !errors.Is(err, ErrConfirmation) && !errors.Is(err, ErrLocked) {
 				return err
 			}
+			continue
+		}
+		if err := s.DB.Write(ctx, func(tx *ent.Tx) error {
+			chat, err := s.DB.LockConversation(ctx, tx, row.ConversationID)
+			if ent.IsNotFound(err) {
+				return nil
+			}
+			if err != nil || chat.Locked {
+				return err
+			}
+			count, err := tx.Goal.Update().Where(goal.IDEQ(row.ID), goal.StateEQ("active"),
+				goal.LastTurnEQ(row.LastTurn), goal.TurnsUsedEQ(row.TurnsUsed)).SetState(state).Save(ctx)
+			if err != nil || count == 0 {
+				return err
+			}
+			return appendGoalChange(ctx, s.DB, tx, row.ConversationID)
+		}); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -124,19 +186,29 @@ func (s *Service) goalTools(j job) []tool.Tool {
 			if strings.TrimSpace(in.Summary) == "" || len(in.Summary) > 4096 || (in.Status != "completed" && in.Status != "blocked") {
 				return tool.Result{}, ErrInvalid
 			}
-			n, err := s.DB.Q.UpdateAgentGoalStatus(ctx, query.UpdateAgentGoalStatusParams{State: in.Status, Summary: in.Summary, ConversationID: j.conversation})
+			err := s.DB.Write(ctx, func(tx *ent.Tx) error {
+				if _, err := lockOwnedConversation(ctx, s.DB, tx, j.account, j.conversation); err != nil {
+					return err
+				}
+				count, err := tx.Goal.Update().Where(goal.ConversationIDEQ(j.conversation), goal.StateEQ("active")).
+					SetState(in.Status).SetSummary(in.Summary).Save(ctx)
+				if err != nil {
+					return err
+				}
+				if count == 0 {
+					return ErrInvalid
+				}
+				return appendGoalChange(ctx, s.DB, tx, j.conversation)
+			})
 			if err != nil {
 				return tool.Result{}, err
-			}
-			if n == 0 {
-				return tool.Result{}, ErrInvalid
 			}
 			return tool.TextResult("Goal " + in.Status), nil
 		})
 	return []tool.Tool{read, update}
 }
 
-func chargeGoal(ctx context.Context, tx query.DBTX, conversation string, usage model.Usage) error {
+func chargeGoal(ctx context.Context, store *entstore.Store, tx *ent.Tx, conversation string, usage model.Usage) error {
 	count := usage.TotalTokens
 	if count <= 0 {
 		count = usage.InputTokens + usage.OutputTokens
@@ -144,5 +216,12 @@ func chargeGoal(ctx context.Context, tx query.DBTX, conversation string, usage m
 	if count <= 0 {
 		return nil
 	}
-	return query.New(tx).ChargeAgentGoal(ctx, query.ChargeAgentGoalParams{TokensUsed: count, ConversationID: conversation})
+	if _, err := store.LockConversation(ctx, tx, conversation); err != nil {
+		return err
+	}
+	changed, err := tx.Goal.Update().Where(goal.ConversationIDEQ(conversation), goal.StateEQ("active")).AddTokensUsed(count).Save(ctx)
+	if err != nil || changed == 0 {
+		return err
+	}
+	return appendGoalChange(ctx, store, tx, conversation)
 }

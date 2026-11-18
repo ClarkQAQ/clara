@@ -1,0 +1,276 @@
+package requestlog
+
+import (
+	"context"
+	"encoding/json"
+	"time"
+
+	"clara-cloud/ent"
+	"clara-cloud/ent/requestbody"
+	"clara-cloud/ent/requestchange"
+	"clara-cloud/ent/requestlog"
+	"clara-cloud/internal/db/entstore"
+	entsql "entgo.io/ent/dialect/sql"
+)
+
+type Store struct {
+	DB *entstore.Store
+}
+
+func New(database *entstore.Store) Store {
+	return Store{DB: database}
+}
+
+func (s Store) write(ctx context.Context, apply func(*ent.Tx, *ent.RequestSetting) error) error {
+	return s.DB.Write(ctx, func(tx *ent.Tx) error {
+		settings, err := s.DB.LockRequestSettings(ctx, tx)
+		if err != nil {
+			return err
+		}
+		return apply(tx, settings)
+	})
+}
+
+func (s Store) Start(ctx context.Context, account, alias, protocol string, priceVersion int64, price json.RawMessage) (int64, error) {
+	id, _, err := s.StartObserved(ctx, Entry{Account: account, Alias: alias, Protocol: protocol, PriceVersion: priceVersion, Price: price}, Body{}, 0)
+	return id, err
+}
+
+func (s Store) StartObserved(ctx context.Context, entry Entry, input Body, limit int) (int64, bool, error) {
+	if entry.Started == 0 {
+		entry.Started = time.Now().UnixMilli()
+	}
+	var id int64
+	var enabled bool
+	err := s.write(ctx, func(tx *ent.Tx, settings *ent.RequestSetting) error {
+		create := tx.RequestLog.Create().SetAccountID(entry.Account).SetAccountName(entry.AccountName).
+			SetAlias(entry.Alias).SetProtocol(entry.Protocol).SetInboundProtocol(entry.InboundProtocol).
+			SetCreatedAt(entry.Started).SetPriceVersion(entry.PriceVersion).SetState("running")
+		if len(entry.Price) != 0 {
+			create.SetPrice(entry.Price)
+		}
+		row, err := create.Save(ctx)
+		if err != nil {
+			return err
+		}
+		id = row.ID
+		if limit > 0 {
+			enabled = settings.RecordBodies
+			outputState := "disabled"
+			if !enabled {
+				input.State = "disabled"
+			} else {
+				outputState = "pending"
+				if len(input.Data) > limit {
+					input.State = "too_large"
+				}
+			}
+			if input.State != "saved" {
+				input.Data = nil
+			}
+			if err := saveEntBody(ctx, tx, id, requestbody.DirectionInput, input); err != nil {
+				return err
+			}
+			if err := saveEntBody(ctx, tx, id, requestbody.DirectionOutput, Body{State: outputState}); err != nil {
+				return err
+			}
+		}
+		return appendEntChange(ctx, tx, id)
+	})
+	if err != nil {
+		return 0, false, err
+	}
+	return id, enabled, nil
+}
+
+func saveEntBody(ctx context.Context, tx *ent.Tx, sequence int64, direction requestbody.Direction, body Body) error {
+	create := tx.RequestBody.Create().SetSequence(sequence).SetDirection(direction).
+		SetState(body.State).SetFormat(body.Format)
+	if body.Data != nil {
+		create.SetBody(body.Data)
+	}
+	return create.OnConflictColumns(requestbody.FieldSequence, requestbody.FieldDirection).
+		Update(func(update *ent.RequestBodyUpsert) {
+			update.SetState(body.State).SetFormat(body.Format)
+			if body.Data == nil {
+				update.ClearBody()
+			} else {
+				update.SetBody(body.Data)
+			}
+		}).Exec(ctx)
+}
+
+func (s Store) Finish(ctx context.Context, id int64, state string, status int, attempts []Attempt, usage *Usage) error {
+	return s.FinishObserved(ctx, id, state, status, attempts, usage, nil, nil, nil)
+}
+
+func (s Store) FinishObserved(ctx context.Context, id int64, state string, status int, attempts []Attempt, usage *Usage, upstream *Upstream, tps *float64, output *Body) error {
+	if attempts == nil {
+		attempts = []Attempt{}
+	}
+	raw, err := json.Marshal(attempts)
+	if err != nil {
+		return err
+	}
+	var usageJSON, upstreamJSON json.RawMessage
+	var tokens *int64
+	if usage != nil {
+		usageJSON, err = json.Marshal(usage)
+		if err != nil {
+			return err
+		}
+		tokens = usage.Total
+		if tokens == nil && usage.Input != nil && usage.Output != nil {
+			total := *usage.Input + *usage.Output
+			tokens = &total
+		}
+	}
+	if upstream != nil {
+		upstreamJSON, err = json.Marshal(upstream)
+		if err != nil {
+			return err
+		}
+	}
+	return s.write(ctx, func(tx *ent.Tx, settings *ent.RequestSetting) error {
+		finish := tx.RequestLog.Update().Where(requestlog.IDEQ(id), requestlog.FinishedAtEQ(0)).
+			SetState(state).SetStatus(int64(status)).SetFinishedAt(time.Now().UnixMilli()).SetAttempts(raw)
+		if usageJSON != nil {
+			finish.SetUsage(usageJSON)
+		} else {
+			finish.ClearUsage()
+		}
+		if upstreamJSON != nil {
+			finish.SetUpstream(upstreamJSON)
+		} else {
+			finish.ClearUpstream()
+		}
+		if tokens != nil {
+			finish.SetTokens(*tokens)
+		} else {
+			finish.ClearTokens()
+		}
+		if tps != nil {
+			finish.SetTps(*tps)
+		} else {
+			finish.ClearTps()
+		}
+		count, err := finish.Save(ctx)
+		if err != nil {
+			return err
+		}
+		settings.CompletedCount += int64(count)
+		if output != nil {
+			if err := saveEntBody(ctx, tx, id, requestbody.DirectionOutput, *output); err != nil {
+				return err
+			}
+		}
+		if err := appendEntChange(ctx, tx, id); err != nil {
+			return err
+		}
+		return pruneEnt(ctx, tx, settings)
+	})
+}
+
+func (s Store) RecordAttempts(ctx context.Context, id int64, attempts []Attempt) error {
+	raw, err := json.Marshal(attempts)
+	if err != nil {
+		return err
+	}
+	return s.write(ctx, func(tx *ent.Tx, _ *ent.RequestSetting) error {
+		if err := tx.RequestLog.Update().Where(requestlog.IDEQ(id), requestlog.FinishedAtEQ(0)).SetAttempts(raw).Exec(ctx); err != nil {
+			return err
+		}
+		return appendEntChange(ctx, tx, id)
+	})
+}
+
+func (s Store) Recover(ctx context.Context) error {
+	return s.write(ctx, func(tx *ent.Tx, settings *ent.RequestSetting) error {
+		count, err := tx.RequestLog.Update().Where(requestlog.FinishedAtEQ(0)).
+			SetState("interrupted").SetFinishedAt(time.Now().UnixMilli()).Save(ctx)
+		if err != nil {
+			return err
+		}
+		settings.CompletedCount += int64(count)
+		if count > 0 {
+			if err := tx.RequestBody.Update().Where(requestbody.StateEQ("pending")).SetState("interrupted").Exec(ctx); err != nil {
+				return err
+			}
+			if err := appendEntChange(ctx, tx, 0); err != nil {
+				return err
+			}
+		}
+		return pruneEnt(ctx, tx, settings)
+	})
+}
+
+func (s Store) Prune(ctx context.Context, tx *ent.Tx) error {
+	settings, err := s.DB.LockRequestSettings(ctx, tx)
+	if err != nil {
+		return err
+	}
+	return pruneEnt(ctx, tx, settings)
+}
+
+func pruneEnt(ctx context.Context, tx *ent.Tx, settings *ent.RequestSetting) error {
+	cutoff := time.Now().UnixMilli() - settings.Days*86400000
+	aged, err := tx.RequestLog.Delete().Where(requestlog.FinishedAtGT(0), requestlog.CreatedAtLT(cutoff)).Exec(ctx)
+	if err != nil {
+		return err
+	}
+	settings.CompletedCount -= int64(aged)
+	var excess int
+	for settings.CompletedCount > settings.MaxEntries {
+		batch := int(min(1000, settings.CompletedCount-settings.MaxEntries))
+		ids, err := tx.RequestLog.Query().Where(requestlog.FinishedAtGT(0)).
+			Order(requestlog.ByCreatedAt(), requestlog.ByID()).Limit(batch).IDs(ctx)
+		if err != nil {
+			return err
+		}
+		if len(ids) == 0 {
+			settings.CompletedCount = 0
+			break
+		}
+		deleted, err := tx.RequestLog.Delete().Where(requestlog.IDIn(ids...)).Exec(ctx)
+		if err != nil {
+			return err
+		}
+		excess += deleted
+		settings.CompletedCount -= int64(deleted)
+	}
+	if aged+excess > 0 {
+		if err := appendEntChange(ctx, tx, 0); err != nil {
+			return err
+		}
+	}
+	latest, err := tx.RequestChange.Query().Order(requestchange.ByID(entsql.OrderDesc())).FirstID(ctx)
+	if err != nil && !ent.IsNotFound(err) {
+		return err
+	}
+	floor := max(settings.CursorFloor, latest-100000)
+	if err := tx.RequestSetting.UpdateOneID(1).SetCursorFloor(floor).
+		SetCompletedCount(max(0, settings.CompletedCount)).Exec(ctx); err != nil {
+		return err
+	}
+	_, err = tx.RequestChange.Delete().Where(requestchange.IDLTE(floor)).Exec(ctx)
+	return err
+}
+
+func (s Store) Clear(ctx context.Context, tx *ent.Tx, from, until int64) (int64, error) {
+	settings, err := s.DB.LockRequestSettings(ctx, tx)
+	if err != nil {
+		return 0, err
+	}
+	count, err := tx.RequestLog.Delete().Where(requestlog.FinishedAtGT(0), requestlog.CreatedAtGTE(from), requestlog.CreatedAtLT(until)).Exec(ctx)
+	if err != nil || count == 0 {
+		return int64(count), err
+	}
+	if err := tx.RequestSetting.UpdateOneID(1).SetCompletedCount(max(0, settings.CompletedCount-int64(count))).Exec(ctx); err != nil {
+		return 0, err
+	}
+	return int64(count), appendEntChange(ctx, tx, 0)
+}
+
+func appendEntChange(ctx context.Context, tx *ent.Tx, sequence int64) error {
+	return tx.RequestChange.Create().SetRequestSequence(sequence).Exec(ctx)
+}

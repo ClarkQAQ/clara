@@ -2,24 +2,32 @@ package agent
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"fmt"
 	"time"
 
-	"clara-cloud/internal/db/query"
+	"clara-cloud/ent"
+	"clara-cloud/ent/event"
+	"clara-cloud/ent/run"
+	"clara-cloud/internal/db/entstore"
 	"clara-cloud/internal/relay"
 )
 
 const reasoningPreviewInterval = 120 * time.Millisecond
 
-func remainingReasoningBytes(ctx context.Context, reader query.DBTX, turn string) (int, error) {
-	used, err := query.New(reader).AgentReasoningBytes(ctx, turn)
-	return max(0, (16<<10)-int(used)), err
+func remainingReasoningBytes(ctx context.Context, client *ent.Client, turn string) (int, error) {
+	bodies, err := client.Event.Query().Where(event.TurnIDEQ(turn), event.KindIn("reasoning.summary", "reasoning.text")).
+		Select(event.FieldBody).Strings(ctx)
+	remaining := 16 << 10
+	for _, body := range bodies {
+		remaining -= len(body)
+	}
+	return max(0, remaining), err
 }
 
-func clearReasoningPreview(ctx context.Context, connection query.DBTX, turn string) error {
-	return query.New(connection).ClearAgentReasoningPreview(ctx, turn)
+func clearReasoningPreview(ctx context.Context, client *ent.Client, turn string) error {
+	_, err := client.Event.Delete().Where(event.TurnIDEQ(turn), event.KindEQ("reasoning.preview")).Exec(ctx)
+	return err
 }
 
 func (s *Service) watchReasoningPreview(ctx context.Context, j job, capture *relay.ReasoningCapture) func() {
@@ -61,7 +69,7 @@ func (s *Service) publishReasoningPreviews(ctx context.Context, j job, updates <
 		timerC = nil
 		if remaining < 0 {
 			var err error
-			remaining, err = remainingReasoningBytes(ctx, s.DB, j.turn)
+			remaining, err = remainingReasoningBytes(ctx, s.DB.Client, j.turn)
 			if err != nil || remaining == 0 {
 				return err
 			}
@@ -74,11 +82,28 @@ func (s *Service) publishReasoningPreviews(ctx context.Context, j job, updates <
 		if err != nil {
 			return err
 		}
-		if err := s.DB.Transaction(ctx, func(tx *sql.Tx) error {
-			if err := clearReasoningPreview(ctx, tx, j.turn); err != nil {
+		if err := s.DB.Write(ctx, func(tx *ent.Tx) error {
+			if _, err := s.DB.LockConversation(ctx, tx, j.conversation); err != nil {
+				if ent.IsNotFound(err) {
+					return nil
+				}
 				return err
 			}
-			return query.New(tx).InsertAgentReasoningPreview(ctx, query.InsertAgentReasoningPreviewParams{Body: string(body), CreatedAt: now(), ID: j.turn})
+			if err := clearReasoningPreview(ctx, tx.Client(), j.turn); err != nil {
+				return err
+			}
+			_, err := tx.Run.Query().Where(run.IDEQ(j.turn), run.ConversationIDEQ(j.conversation), run.StateEQ(run.StateRunning)).OnlyID(ctx)
+			if ent.IsNotFound(err) {
+				return nil
+			}
+			if err != nil {
+				return err
+			}
+			_, err = s.DB.AppendTimeline(ctx, tx, entstore.TimelineEvent{
+				ConversationID: j.conversation, TurnID: j.turn,
+				Kind: "reasoning.preview", Body: string(body), CreatedAt: now(),
+			})
+			return err
 		}); err != nil {
 			return err
 		}

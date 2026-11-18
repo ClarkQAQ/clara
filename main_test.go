@@ -14,9 +14,11 @@ import (
 	"testing"
 	"time"
 
+	"clara-cloud/ent/account"
 	"clara-cloud/internal/auth"
 	"clara-cloud/internal/config"
-	"clara-cloud/internal/db"
+	"clara-cloud/internal/db/entstore"
+	"clara-cloud/internal/logging"
 	"clara-cloud/internal/testutil"
 )
 
@@ -52,7 +54,10 @@ func TestServeFlushesHTTPAndWorkerLogsOnShutdown(t *testing.T) {
 		Debug:            true,
 		LogFile:          filepath.Join(root, "clara.jsonl"),
 	}
-	ctx, cancel := context.WithCancel(t.Context())
+	const startupRequestID, startupRunID = "startup-request", "startup-run"
+	startupCtx := logging.WithRequestID(t.Context(), startupRequestID)
+	startupCtx = logging.WithRunID(startupCtx, startupRunID)
+	ctx, cancel := context.WithCancel(startupCtx)
 	var serveErr error
 	stopped := make(chan struct{})
 	go func() {
@@ -66,8 +71,10 @@ func TestServeFlushesHTTPAndWorkerLogsOnShutdown(t *testing.T) {
 	type logEntry struct {
 		Level     string `json:"level"`
 		Message   string `json:"msg"`
+		Component string `json:"component"`
 		Address   string `json:"address"`
 		RequestID string `json:"request_id"`
+		RunID     string `json:"run_id"`
 	}
 	readLogs := func() []logEntry {
 		t.Helper()
@@ -138,14 +145,44 @@ func TestServeFlushesHTTPAndWorkerLogsOnShutdown(t *testing.T) {
 	case <-time.After(15 * time.Second):
 		t.Fatal("server did not shut down")
 	}
-	var requestLogged, workerStopped, serverStopped bool
+	var requestLogged, workerStopped, serverStopped, entLogged bool
 	for _, entry := range readLogs() {
 		requestLogged = requestLogged || entry.Level == "INFO" && entry.RequestID == requestID
 		workerStopped = workerStopped || entry.Level == "DEBUG" && entry.Message == "worker stopped"
 		serverStopped = serverStopped || entry.Message == "Clara Cloud stopped"
+		if entry.Component == "ent" {
+			if entry.Level != "DEBUG" {
+				t.Fatalf("Ent log level = %q, want DEBUG", entry.Level)
+			}
+			fromStartup := entry.RequestID == startupRequestID && entry.RunID == startupRunID
+			entLogged = entLogged || fromStartup && strings.Contains(entry.Message, "query=")
+		}
 	}
-	if !requestLogged || !workerStopped || !serverStopped {
-		t.Fatalf("missing log records after shutdown: request=%t worker=%t server=%t", requestLogged, workerStopped, serverStopped)
+	if !requestLogged || !workerStopped || !serverStopped || !entLogged {
+		t.Fatalf("missing log records after shutdown: request=%t worker=%t server=%t ent=%t", requestLogged, workerStopped, serverStopped, entLogged)
+	}
+	db, err := entstore.Open(t.Context(), entstore.Config{DataRoot: root})
+	if err != nil {
+		t.Fatalf("server did not create a WAL-enabled Ent database: %v", err)
+	}
+	defer db.Close()
+	for _, name := range []string{"accounts", "conversations", "files", "devices", "routing", "requests", "audit"} {
+		if _, err := os.Stat(filepath.Join(root, name+".sqlite3")); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("server created old split database %s: %v", name, err)
+		}
+	}
+}
+
+func TestAdminDoesNotCreateDatabase(t *testing.T) {
+	t.Chdir(t.TempDir())
+	root := filepath.Join(t.TempDir(), "unused")
+	t.Setenv("DATA_ROOT", root)
+	t.Setenv("DATABASE_URL", "")
+	if err := run([]string{"admin", "someone@example.test"}); err == nil || !strings.Contains(err.Error(), "database not initialized") {
+		t.Fatalf("unexpected error for empty database: %v", err)
+	}
+	if _, err := os.Stat(root); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("administrator command touched an uninitialized data directory: %v", err)
 	}
 }
 
@@ -153,8 +190,9 @@ func TestAdminCommandOnlyPromotesExistingAccount(t *testing.T) {
 	t.Chdir(t.TempDir())
 	root := t.TempDir()
 	t.Setenv("DATA_ROOT", root)
+	t.Setenv("DATABASE_URL", "")
 	ctx := context.Background()
-	store, err := db.Open(ctx, root)
+	store, err := testutil.Open(ctx, root)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -170,8 +208,8 @@ func TestAdminCommandOnlyPromotesExistingAccount(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	var count, admins int
-	if err := store.QueryRowContext(ctx, "SELECT count(*),sum(admin) FROM accounts").Scan(&count, &admins); err != nil || count != 1 || admins != 1 {
-		t.Fatalf("accounts %d, administrators %d: %v", count, admins, err)
+	value, err := store.Account.Query().Where(account.EmailEQ("owner@example.test")).Only(ctx)
+	if err != nil || !value.Admin {
+		t.Fatalf("existing account not promoted: %v", err)
 	}
 }

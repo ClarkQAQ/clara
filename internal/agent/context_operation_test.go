@@ -2,7 +2,6 @@ package agent
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"slices"
@@ -10,11 +9,13 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/internal/db/query"
+	"clara-cloud/ent"
+	"clara-cloud/ent/agentcontext"
+	"clara-cloud/ent/contextoperation"
 	"clara-code/pkg/model"
 )
 
-func seedManualContext(t *testing.T, s *Service, clara bool) (query.Conversation, []byte) {
+func seedManualContext(t *testing.T, s *Service, clara bool) (*ent.Conversation, []byte) {
 	t.Helper()
 	ctx := t.Context()
 	c, err := s.Create(ctx, "one", "context", clara)
@@ -29,12 +30,11 @@ func seedManualContext(t *testing.T, s *Service, clara bool) (query.Conversation
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.DB.ExecContext(ctx, "UPDATE agent_contexts SET history=? WHERE owner_id=?", history, c.ID); err != nil {
+	if err := s.DB.AgentContext.Update().Where(agentcontext.ConversationIDEQ(c.ID)).SetHistory(history).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.DB.Q.InsertAgentIncomingMessage(ctx, query.InsertAgentIncomingMessageParams{
-		ID: c.ID + ":old", ConversationID: c.ID, Role: "user", Body: "old context", CreatedAt: now(),
-	}); err != nil {
+	if err := s.DB.Message.Create().SetKey(c.ID + ":old").SetConversationID(c.ID).SetTurnID("").
+		SetRole("user").SetBody("old context").SetCreatedAt(now()).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	return c, history
@@ -68,7 +68,7 @@ func TestManualContextOperationQueue(t *testing.T) {
 			case <-time.After(5 * time.Second):
 				t.Fatal("compression never started")
 			}
-			operation, err := s.DB.Q.ActiveManualContextOperation(ctx, c.ID)
+			operation, err := s.DB.ContextOperation.Query().Where(manualContextOperation(c.ID)...).Only(ctx)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -79,7 +79,7 @@ func TestManualContextOperationQueue(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := s.StopContextOperation(ctx, "two", other.ID, operation); err != nil {
+			if err := s.StopContextOperation(ctx, "two", other.ID, operation.Key); err != nil {
 				t.Fatal(err)
 			}
 			first := submitTest(t, s, c.ID, "first", "steer")
@@ -111,7 +111,7 @@ func TestManualContextOperationQueue(t *testing.T) {
 				cancel()
 			}
 			if tc.result == "stopped" {
-				if err := s.StopContextOperation(ctx, "one", c.ID, operation); err != nil {
+				if err := s.StopContextOperation(ctx, "one", c.ID, operation.Key); err != nil {
 					t.Fatal(err)
 				}
 			} else {
@@ -125,17 +125,18 @@ func TestManualContextOperationQueue(t *testing.T) {
 			case <-time.After(5 * time.Second):
 				t.Fatal("compression did not settle")
 			}
-			var status string
-			var anchor, messageSequence, started, finished int64
-			if err := s.DB.QueryRowContext(ctx, `SELECT o.state,o.after_message_sequence,m.sequence,o.started_at,o.finished_at
-				FROM context_operations o JOIN messages m ON m.id=? WHERE o.id=?`, c.ID+":old", operation).
-				Scan(&status, &anchor, &messageSequence, &started, &finished); err != nil {
+			result, err := s.DB.ContextOperation.Get(ctx, operation.ID)
+			if err != nil {
 				t.Fatal(err)
 			}
-			if status != tc.result || anchor != messageSequence || started == 0 || finished < started {
-				t.Fatalf("incorrect operation: %s anchor %d/%d time %d/%d", status, anchor, messageSequence, started, finished)
+			old, err := replyMessage(ctx, s.DB.Client, c.ID, c.ID+":old")
+			if err != nil {
+				t.Fatal(err)
 			}
-			contextAfter, err := s.DB.Q.AgentWorkingContext(ctx, c.ID)
+			if string(result.State) != tc.result || result.AfterMessageSequence != old.ID || result.StartedAt == 0 || result.FinishedAt < result.StartedAt {
+				t.Fatalf("incorrect operation: %v, message sequence %d", result, old.ID)
+			}
+			contextAfter, err := workingContext(ctx, s.DB.Client, c.ID)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -173,9 +174,13 @@ func TestManualContextOperationDefersClaraChannel(t *testing.T) {
 	s := testService(t)
 	t.Cleanup(s.closeContextWork)
 	c, _ := seedManualContext(t, s, true)
+	files := []MessageAttachment{{Path: "/channel-input.txt", Name: "channel-input.txt"}}
+	if err := s.Blobs.Write(ctx, "one", files[0].Path, []byte("channel attachment"), 0600, true, false); err != nil {
+		t.Fatal(err)
+	}
 	credential := []byte("credential")
-	if _, err := s.DB.ExecContext(ctx, `INSERT INTO channel_bindings(id,account_id,platform,peer,credential,credential_hash,enabled)
-		VALUES('binding','one','telegram','peer',?,'hash',1)`, credential); err != nil {
+	if err := s.DB.ChannelBinding.Create().SetID("binding").SetAccountID("one").SetPlatform("telegram").SetPeer("peer").
+		SetCredential(credential).SetCredentialHash("hash").SetEnabled(true).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	fixture := &gatedContextSummary{entered: make(chan struct{}), release: make(chan struct{})}
@@ -189,14 +194,14 @@ func TestManualContextOperationDefersClaraChannel(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("compression never started")
 	}
-	turn, err := s.SendChannel(ctx, "one", c.ID, "channel input", "channel-id", "binding", "reply", credential, nil)
+	turn, err := s.SendChannel(ctx, "one", c.ID, "channel input", "channel-id", "binding", "reply", credential, files)
 	if err != nil || turn != "" {
 		t.Fatalf("channel input started a run during compression: %q %v", turn, err)
 	}
 	if err := s.Clara.promoteEvents(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.DB.Q.AgentActiveRun(ctx, c.ID); !errors.Is(err, sql.ErrNoRows) {
+	if _, err := activeRunID(ctx, s.DB.Client, c.ID); !ent.IsNotFound(err) {
 		t.Fatalf("channel event promoted during compression: %v", err)
 	}
 	close(fixture.release)
@@ -205,13 +210,17 @@ func TestManualContextOperationDefersClaraChannel(t *testing.T) {
 		t.Fatal(err)
 	}
 	job := nextJob(t, s, c.ID)
-	rows, err := s.DB.Q.AgentPendingRunInputs(ctx, query.AgentPendingRunInputsParams{RunID: job.turn})
+	rows, err := pendingRunInputs(ctx, s.DB.Client, job, "")
 	if err != nil || len(rows) != 1 || rows[0].Body != "channel input" || rows[0].ChannelID != "binding" {
 		t.Fatalf("deferred channel did not reach the next run: %+v %v", rows, err)
 	}
-	turn, err = s.SendChannel(ctx, "one", c.ID, "channel input", "channel-id", "binding", "reply", credential, nil)
+	turn, err = s.SendChannel(ctx, "one", c.ID, "channel input", "channel-id", "binding", "reply", credential, files)
 	if err != nil || turn != job.turn {
 		t.Fatalf("channel retry lost its original run: %q %v", turn, err)
+	}
+	files[0].Name = "different.txt"
+	if _, err := s.SendChannel(ctx, "one", c.ID, "channel input", "channel-id", "binding", "reply", credential, files); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("channel retry accepted a changed attachment: %v", err)
 	}
 }
 
@@ -219,8 +228,8 @@ func TestRecoverManualContextOperation(t *testing.T) {
 	ctx := t.Context()
 	s := testService(t)
 	c, original := seedManualContext(t, s, false)
-	if err := s.DB.Transaction(ctx, func(tx *sql.Tx) error {
-		return insertContextOperation(ctx, tx, c.ID, "", "orphaned", "compress")
+	if err := s.DB.Write(ctx, func(tx *ent.Tx) error {
+		return insertContextOperation(ctx, s.DB, tx, c.ID, "", "orphaned", "compress")
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -232,15 +241,15 @@ func TestRecoverManualContextOperation(t *testing.T) {
 	if err := restarted.RecoverContextOperations(ctx); err != nil {
 		t.Fatal(err)
 	}
-	var state string
-	if err := s.DB.QueryRowContext(ctx, "SELECT state FROM context_operations WHERE id='orphaned'").Scan(&state); err != nil || state != "interrupted" {
-		t.Fatalf("orphan operation has state %q: %v", state, err)
+	result, err := s.DB.ContextOperation.Query().Where(contextoperation.KeyEQ("orphaned")).Only(ctx)
+	if err != nil || result.State != contextoperation.StateInterrupted {
+		t.Fatalf("orphan operation state: %v %v", result, err)
 	}
 	queue := queueTest(t, s, c.ID)
 	if !queue.Paused || len(queue.Messages) != 1 {
 		t.Fatalf("restart changed the queued input: %+v", queue)
 	}
-	working, err := s.DB.Q.AgentWorkingContext(ctx, c.ID)
+	working, err := workingContext(ctx, s.DB.Client, c.ID)
 	if err != nil || !slices.Equal(original, working.History) {
 		t.Fatalf("restart changed context: %s %v", working.History, err)
 	}

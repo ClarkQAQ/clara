@@ -2,37 +2,53 @@ package agent
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
+	"slices"
 
-	"clara-cloud/internal/db/query"
+	"clara-cloud/ent"
+	"clara-cloud/ent/contextoperation"
+	"clara-cloud/ent/conversationtitlejob"
+	"clara-cloud/ent/event"
+	"clara-cloud/ent/goal"
+	"clara-cloud/ent/message"
+	"clara-cloud/ent/predicate"
+	"clara-cloud/ent/run"
+	"clara-cloud/ent/submission"
+	"clara-cloud/ent/turninput"
+	"clara-cloud/internal/db/entstore"
 	"clara-cloud/internal/relay"
 	"clara-code/pkg/model"
 	"clara-code/pkg/util/id"
+	entsql "entgo.io/ent/dialect/sql"
 )
 
 const TimelineRegeneratedEvent = "timeline.regenerated"
 
 var ErrStaleRetry = errors.New("只能重新生成当前最新一轮回复")
 
-type retryInput struct {
-	id       string
-	sequence int64
-}
-
 type retryTarget struct {
-	turnID string
-	reply  query.AgentRetryInheritedReplyRow
-	input  []retryInput
+	run   *ent.Run
+	reply *ent.Message
+	input []*ent.Message
 
 	// The original input was still queued when the run stopped.
 	neverReceived bool
 }
 
+func (t retryTarget) IDs() (turn, reply string) {
+	if t.run != nil {
+		turn = t.run.ID
+	}
+	if t.reply != nil {
+		reply = t.reply.Key
+	}
+	return turn, reply
+}
+
 // RetryTarget returns the only target that can be regenerated in this snapshot.
-func RetryTarget(ctx context.Context, tx *sql.Tx, conversation query.Conversation) (turnID, messageID string, err error) {
-	if conversation.Kind != "ordinary" || conversation.Archived != 0 || conversation.Locked != 0 || conversation.Paused != 0 {
+func RetryTarget(ctx context.Context, tx *ent.Tx, conversation *ent.Conversation) (turnID, messageID string, err error) {
+	if conversation.Kind != "ordinary" || conversation.Archived || conversation.Locked || conversation.Paused {
 		return "", "", nil
 	}
 	if err := ensureIdle(ctx, tx, conversation.ID); err != nil {
@@ -41,60 +57,101 @@ func RetryTarget(ctx context.Context, tx *sql.Tx, conversation query.Conversatio
 		}
 		return "", "", err
 	}
-	q := query.New(tx)
-	blocked, err := q.AgentHasUnconfirmedRun(ctx, conversation.ID)
-	if err != nil || blocked != 0 {
+	blocked, err := hasUnconfirmedRun(ctx, tx.Client(), conversation.ID)
+	if err != nil || blocked {
 		return "", "", err
 	}
-	target, err := latestRetryTarget(ctx, q, conversation)
+	target, err := latestRetryTarget(ctx, tx.Client(), conversation)
 	if err != nil || len(target.input) == 0 {
 		return "", "", err
 	}
-	return target.turnID, target.reply.ID, nil
+	turnID, messageID = target.IDs()
+	return turnID, messageID, nil
 }
 
-func latestRetryTarget(ctx context.Context, q *query.Queries, conversation query.Conversation) (retryTarget, error) {
-	run, err := q.AgentLatestOrdinaryRun(ctx, conversation.ID)
+func latestRetryTarget(ctx context.Context, client *ent.Client, conversation *ent.Conversation) (retryTarget, error) {
+	current, err := latestOrdinaryRun(ctx, client, conversation.ID)
 	if err == nil {
-		if run.State != "completed" && run.State != "failed" && run.State != "stopped" {
+		switch current.State {
+		case run.StateCompleted, run.StateFailed, run.StateStopped:
+			return retryRunTarget(ctx, client, current)
+		default:
 			return retryTarget{}, nil
 		}
-		rows, err := q.AgentRetryRunInputs(ctx, query.AgentRetryRunInputsParams{ConversationID: conversation.ID, TurnID: run.ID})
-		if err != nil {
-			return retryTarget{}, err
-		}
-		target := retryTarget{turnID: run.ID}
-		if len(rows) != 0 {
-			target.neverReceived = rows[0].Delivered == 0
-		}
-		for _, row := range rows {
-			target.input = append(target.input, retryInput{id: row.ID, sequence: row.Sequence})
-		}
-		return target, nil
 	}
-	if !errors.Is(err, sql.ErrNoRows) || conversation.BranchAfterMessageSequence == 0 {
-		if errors.Is(err, sql.ErrNoRows) {
-			err = nil
-		}
+	if !ent.IsNotFound(err) {
 		return retryTarget{}, err
 	}
-
-	reply, err := q.AgentRetryInheritedReply(ctx, query.AgentRetryInheritedReplyParams{ConversationID: conversation.ID, BranchBoundary: conversation.BranchAfterMessageSequence})
-	if errors.Is(err, sql.ErrNoRows) {
+	if conversation.BranchAfterMessageSequence == 0 {
+		return retryTarget{}, nil
+	}
+	reply, err := client.Message.Query().Where(message.ConversationIDEQ(conversation.ID), conversationalMessage()).
+		Order(ent.Desc(message.FieldID)).First(ctx)
+	if ent.IsNotFound(err) {
 		return retryTarget{}, nil
 	}
 	if err != nil {
 		return retryTarget{}, err
 	}
-	rows, err := q.AgentRetryInheritedInputs(ctx, query.AgentRetryInheritedInputsParams{ConversationID: conversation.ID, ReplySequence: reply.Sequence})
+	if reply.TurnID != "" || reply.Role != "assistant" || reply.ID > conversation.BranchAfterMessageSequence {
+		return retryTarget{}, nil
+	}
+	boundary, err := inheritedInputBoundary(ctx, client, reply)
 	if err != nil {
 		return retryTarget{}, err
 	}
-	target := retryTarget{reply: reply}
+	inputs, err := client.Message.Query().Where(message.ConversationIDEQ(conversation.ID), message.TurnIDEQ(""),
+		message.IDGT(boundary), message.IDLT(reply.ID), message.RoleIn("user", "channel", "clara")).
+		Order(ent.Asc(message.FieldID)).All(ctx)
+	return retryTarget{reply: reply, input: inputs}, err
+}
+
+func retryRunTarget(ctx context.Context, client *ent.Client, current *ent.Run) (retryTarget, error) {
+	rows, err := client.Message.Query().Where(message.ConversationIDEQ(current.ConversationID), message.TurnIDEQ(current.ID)).
+		WithTurnInputs(func(q *ent.TurnInputQuery) { q.Where(turninput.TurnIDEQ(current.ID)) }).
+		Order(ent.Asc(message.FieldID)).All(ctx)
+	if err != nil {
+		return retryTarget{}, err
+	}
+	target := retryTarget{run: current}
+	var delivered, queued []*ent.Message
 	for _, row := range rows {
-		target.input = append(target.input, retryInput{id: row.ID, sequence: row.Sequence})
+		if len(row.Edges.TurnInputs) > 0 && row.Edges.TurnInputs[0].Delivered {
+			delivered = append(delivered, row)
+			continue
+		}
+		item, err := client.Submission.Query().Where(submission.KeyEQ(row.Key),
+			submission.StatusIn(submission.StatusQueued, submission.StatusDelivered)).Only(ctx)
+		if ent.IsNotFound(err) {
+			continue
+		}
+		if err != nil {
+			return retryTarget{}, err
+		}
+		if len(row.Edges.TurnInputs) == 0 && item.Status == submission.StatusDelivered {
+			delivered = append(delivered, row)
+		} else {
+			queued = append(queued, row)
+		}
+	}
+	target.input = delivered
+	if len(delivered) == 0 {
+		target.input, target.neverReceived = queued, len(queued) > 0
 	}
 	return target, nil
+}
+
+func conversationalMessage() predicate.Message {
+	return message.RoleIn("user", "assistant", "clara", "channel")
+}
+
+func inheritedInputBoundary(ctx context.Context, client *ent.Client, reply *ent.Message) (int64, error) {
+	sequence, err := client.Message.Query().Where(message.ConversationIDEQ(reply.ConversationID), message.IDLT(reply.ID),
+		message.Or(message.RoleEQ("assistant"), message.TurnIDNEQ(""))).Order(ent.Desc(message.FieldID)).FirstID(ctx)
+	if ent.IsNotFound(err) {
+		return 0, nil
+	}
+	return sequence, err
 }
 
 func (s *Service) Regenerate(ctx context.Context, account, conversation, turnID, messageID string, selection *ModelSelection) (string, error) {
@@ -102,19 +159,21 @@ func (s *Service) Regenerate(ctx context.Context, account, conversation, turnID,
 		return "", ErrInvalid
 	}
 	var replacement string
-	err := s.DB.Transaction(ctx, func(tx *sql.Tx) error {
-		q := query.New(tx)
-		c, err := mutableConversation(ctx, q, account, conversation)
+	err := s.DB.Write(ctx, func(tx *ent.Tx) error {
+		if _, err := s.DB.LockAccount(ctx, tx, account); err != nil {
+			return err
+		}
+		c, err := mutableConversation(ctx, s.DB, tx, account, conversation)
 		if err != nil {
 			return err
 		}
 		if c.Kind != "ordinary" {
 			return ErrNotOrdinary
 		}
-		if c.Archived != 0 {
+		if c.Archived {
 			return ErrArchived
 		}
-		if c.Paused != 0 {
+		if c.Paused {
 			return ErrBusy
 		}
 		if err := ensureIdle(ctx, tx, conversation); err != nil {
@@ -123,19 +182,20 @@ func (s *Service) Regenerate(ctx context.Context, account, conversation, turnID,
 		if err := s.canSubmit(ctx, tx, account, conversation); err != nil {
 			return err
 		}
-		target, err := latestRetryTarget(ctx, q, c)
+		target, err := latestRetryTarget(ctx, tx.Client(), c)
 		if err != nil {
 			return err
 		}
-		if len(target.input) == 0 || turnID != target.turnID || messageID != target.reply.ID {
+		targetTurn, targetReply := target.IDs()
+		if len(target.input) == 0 || turnID != targetTurn || messageID != targetReply {
 			return ErrStaleRetry
 		}
 		if s.QuotaConcurrentTurns > 0 {
-			active, err := q.AgentActiveRunCount(ctx, account)
+			active, err := activeRunCount(ctx, tx.Client(), account)
 			if err != nil {
 				return err
 			}
-			if active >= int64(s.QuotaConcurrentTurns) {
+			if active >= s.QuotaConcurrentTurns {
 				return ErrBusy
 			}
 		}
@@ -153,53 +213,43 @@ func (s *Service) Regenerate(ctx context.Context, account, conversation, turnID,
 				return err
 			}
 		}
-		var stored query.AgentRetryRunCheckpointRow
-		if turnID != "" {
-			stored, err = q.AgentRetryRunCheckpoint(ctx, query.AgentRetryRunCheckpointParams{ConversationID: conversation, TurnID: turnID})
-			if err != nil {
-				return err
-			}
-		}
-		source, err := retryHistory(ctx, tx, c, target, stored.Checkpoint)
+		source, err := retryHistory(ctx, tx, c, target)
 		if err != nil {
 			return err
 		}
 		if err := replaceAgentHistory(ctx, tx, conversation, source.version, source.history); err != nil {
 			return err
 		}
-		if err := discardRetryOutput(ctx, q, conversation, target, stored.FinishedAt); err != nil {
+		// Keep the old run in the ordinal calculation, even when it will be removed.
+		replacement = id.New("turn")
+		if _, err := createQueuedRun(ctx, tx, c, replacement, alias, effort, c.PlanMode); err != nil {
 			return err
 		}
-
-		replacement = id.New("turn")
-		if err := q.InsertQueuedAgentRun(ctx, query.InsertQueuedAgentRunParams{
-			RunID: replacement, ConversationID: conversation, StartedAt: now(),
-			ModelAlias: alias, ReasoningEffort: effort, PlanMode: sql.NullInt64{Int64: c.PlanMode, Valid: true},
-		}); err != nil {
+		if err := discardRetryOutput(ctx, tx, conversation, target); err != nil {
 			return err
 		}
 		if turnID != "" {
-			if err := q.SetAgentRetryGoalTurn(ctx, query.SetAgentRetryGoalTurnParams{
-				ConversationID: conversation, PreviousTurn: turnID, ReplacementTurn: replacement,
-			}); err != nil {
+			if err := tx.Goal.Update().Where(goal.ConversationIDEQ(conversation), goal.LastTurnEQ(turnID)).
+				SetLastTurn(replacement).Exec(ctx); err != nil {
 				return err
 			}
 		}
 		for _, input := range target.input {
-			if err := q.ReattachAgentRetryInput(ctx, query.ReattachAgentRetryInputParams{TurnID: replacement, MessageID: input.id, ConversationID: conversation}); err != nil {
+			if err := tx.Message.UpdateOneID(input.ID).SetTurnID(replacement).Exec(ctx); err != nil {
 				return err
 			}
-			if err := q.InsertAgentRunInput(ctx, query.InsertAgentRunInputParams{TurnID: replacement, MessageID: input.id}); err != nil {
+			if err := addRunInput(ctx, tx, input, replacement); err != nil {
 				return err
 			}
-			if err := q.SteerAgentSubmission(ctx, query.SteerAgentSubmissionParams{TurnID: replacement, ID: input.id}); err != nil {
+			if err := tx.Submission.Update().Where(submission.KeyEQ(input.Key)).SetTurnID(replacement).
+				SetStatus(submission.StatusSteering).Exec(ctx); err != nil {
 				return err
 			}
 		}
-		if err := queueChanged(ctx, tx, conversation); err != nil {
+		if err := queueChanged(ctx, s.DB, tx, conversation); err != nil {
 			return err
 		}
-		return insertEvent(ctx, tx, conversation, "", TimelineRegeneratedEvent, "")
+		return insertEvent(ctx, s.DB, tx, conversation, "", TimelineRegeneratedEvent, "")
 	})
 	if err != nil {
 		return "", err
@@ -208,30 +258,30 @@ func (s *Service) Regenerate(ctx context.Context, account, conversation, turnID,
 	return replacement, nil
 }
 
-func retryHistory(ctx context.Context, tx *sql.Tx, conversation query.Conversation, target retryTarget, rawCheckpoint []byte) (historySource, error) {
-	q := query.New(tx)
+func retryHistory(ctx context.Context, tx *ent.Tx, conversation *ent.Conversation, target retryTarget) (historySource, error) {
 	source, err := readHistory(ctx, tx, conversation.ID)
 	if err != nil || target.neverReceived {
 		return source, err
 	}
-	if len(rawCheckpoint) != 0 {
+	if target.run != nil && len(target.run.Checkpoint) != 0 {
 		var saved checkpoint
-		if err := json.Unmarshal(rawCheckpoint, &saved); err != nil {
+		if err := json.Unmarshal(target.run.Checkpoint, &saved); err != nil {
 			return source, err
 		}
 		for i, message := range saved.History {
-			if message.Metadata != nil && message.Metadata.Kind == "user" && message.Metadata.TurnID == target.turnID {
+			if message.Metadata != nil && message.Metadata.Kind == "user" && message.Metadata.TurnID == target.run.ID {
 				source.history = removeLegacyPrompt(saved.History[:i])
 				return source, nil
 			}
 		}
-		raw, err := q.AgentPreviousRetryCheckpoint(ctx, target.turnID)
-		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		prior, err := tx.Run.Query().Where(run.ConversationIDEQ(conversation.ID), run.KindEQ(run.KindOrdinary),
+			run.SequenceLT(target.run.Sequence), run.CheckpointNotNil()).Order(ent.Desc(run.FieldSequence)).First(ctx)
+		if err != nil && !ent.IsNotFound(err) {
 			return source, err
 		}
-		if len(raw) != 0 {
+		if prior != nil && len(prior.Checkpoint) != 0 {
 			var previous checkpoint
-			if err := json.Unmarshal(raw, &previous); err != nil {
+			if err := json.Unmarshal(prior.Checkpoint, &previous); err != nil {
 				return source, err
 			}
 			source.history = removeLegacyPrompt(previous.History)
@@ -239,87 +289,121 @@ func retryHistory(ctx context.Context, tx *sql.Tx, conversation query.Conversati
 		}
 	}
 
-	project, err := readProject(ctx, q, conversation.AccountID, conversation.GroupID)
+	project, err := readProject(ctx, tx.Client(), conversation.AccountID, conversation.GroupID)
 	if err != nil {
 		return source, err
 	}
 	root := workspaceRoot(project)
-	rows, err := q.AgentRetryVisiblePrefix(ctx, query.AgentRetryVisiblePrefixParams{
-		ConversationID: conversation.ID, TurnID: target.turnID,
-		BeforeSequence: target.input[0].sequence, ProjectWorkspace: flag(root != ""),
-	})
+	prefix := message.IDLT(target.input[0].ID)
+	query := tx.Message.Query().Where(message.ConversationIDEQ(conversation.ID), conversationalMessage(), withoutUndeliveredSubmission())
+	if target.run != nil {
+		prefix = message.Or(prefix, earlierRunMessage(target.run.Sequence))
+		query.Where(message.TurnIDNEQ(target.run.ID))
+	}
+	rows, err := query.Where(prefix).Order(ent.Desc(message.FieldID)).Limit(200).All(ctx)
 	if err != nil {
 		return source, err
 	}
-	source.history = make([]model.Message, 0, len(rows))
-	bytes := 0
-	first := len(rows)
-	for first > 0 {
-		row := rows[first-1]
-		bytes += len(row.Body) + len(row.Attachments) + len(row.QuestionQuote)
-		if bytes > 1<<20 && first != len(rows) {
-			break
-		}
-		first--
+	type historyRow struct {
+		message *ent.Message
+		body    string
 	}
-	for _, row := range rows[first:] {
-		header := messageHeader{id: row.ID, event: row.Role, channel: row.ChannelID, createdAt: row.CreatedAt}
-		message, err := visibleHistoryMessage(header, withQuestionQuote(row.Body, row.QuestionQuote), row.Attachments, root)
+	var visible []historyRow
+	bytes := 0
+	for _, row := range rows {
+		body, err := historyMessageBody(ctx, tx.Client(), row, root)
 		if err != nil {
 			return source, err
 		}
-		source.history = append(source.history, message)
+		bytes += len(body) + len(row.Attachments) + len(row.QuestionQuote)
+		if bytes > 1<<20 && len(visible) > 0 {
+			break
+		}
+		visible = append(visible, historyRow{message: row, body: body})
+	}
+	slices.Reverse(visible)
+	source.history = make([]model.Message, 0, len(visible))
+	for _, item := range visible {
+		row := item.message
+		header := messageHeader{id: row.Key, event: row.Role, channel: row.ChannelID, createdAt: row.CreatedAt}
+		value, err := visibleHistoryMessage(header, withQuestionQuote(item.body, row.QuestionQuote), string(row.Attachments), root)
+		if err != nil {
+			return source, err
+		}
+		source.history = append(source.history, value)
 	}
 	return source, nil
 }
 
-func discardRetryOutput(ctx context.Context, q *query.Queries, conversation string, target retryTarget, finishedAt int64) error {
-	if target.turnID == "" {
-		removed, err := q.DiscardAgentRetryInheritedMessages(ctx, query.DiscardAgentRetryInheritedMessagesParams{
-			ConversationID: conversation, ReplyID: target.reply.ID, ReplySequence: target.reply.Sequence,
-		})
+func earlierRunMessage(sequence int64) predicate.Message {
+	return func(selector *entsql.Selector) {
+		prior := entsql.Table(run.Table)
+		earlier := entsql.Dialect(selector.Dialect()).Select(prior.C(run.FieldID)).From(prior).
+			Where(entsql.And(entsql.ColumnsEQ(prior.C(run.FieldID), selector.C(message.FieldTurnID)),
+				entsql.ColumnsEQ(prior.C(run.FieldConversationID), selector.C(message.FieldConversationID)),
+				entsql.EQ(prior.C(run.FieldKind), run.KindOrdinary), entsql.LT(prior.C(run.FieldSequence), sequence)))
+		selector.Where(entsql.Exists(earlier))
+	}
+}
+
+func discardRetryOutput(ctx context.Context, tx *ent.Tx, conversation string, target retryTarget) error {
+	if target.run == nil {
+		boundary, err := inheritedInputBoundary(ctx, tx.Client(), target.reply)
 		if err != nil {
 			return err
 		}
-		if err := clearRetryReferences(ctx, q, conversation, removed); err != nil {
+		filter := message.And(message.ConversationIDEQ(conversation), message.TurnIDEQ(""),
+			message.Or(message.IDEQ(target.reply.ID), message.And(message.RoleEQ("attachment"), message.IDGT(boundary))))
+		if err := discardRetryMessages(ctx, tx, conversation, filter); err != nil {
 			return err
 		}
-		if err := q.DiscardAgentRetryContextOperations(ctx, query.DiscardAgentRetryContextOperationsParams{
-			ConversationID: conversation, AfterSequence: target.reply.Sequence,
-		}); err != nil {
+		if _, err := tx.ContextOperation.Delete().Where(contextoperation.ConversationIDEQ(conversation), contextoperation.TurnIDEQ(""),
+			contextoperation.AfterMessageSequenceGTE(target.reply.ID)).Exec(ctx); err != nil {
 			return err
 		}
-		return q.SetAgentBranchBoundary(ctx, conversation)
+		_, err = updateBranchBoundary(ctx, tx, conversation)
+		return err
 	}
 
-	turn := target.turnID
-	if err := q.ResetAgentRetryTitle(ctx, query.ResetAgentRetryTitleParams{ConversationID: conversation, TurnID: sql.NullString{String: turn, Valid: true}}); err != nil {
+	turn := target.run.ID
+	if err := tx.ConversationTitleJob.Update().Where(conversationtitlejob.ConversationIDEQ(conversation), conversationtitlejob.TurnIDEQ(turn)).
+		ClearTurnID().ClearMessageID().Exec(ctx); err != nil {
 		return err
 	}
-	removed, err := q.DiscardAgentRetryRunMessages(ctx, query.DiscardAgentRetryRunMessagesParams{ConversationID: conversation, TurnID: turn})
-	if err != nil {
+	filter := message.And(message.ConversationIDEQ(conversation), message.TurnIDEQ(turn), message.RoleIn("assistant", "attachment"))
+	if err := discardRetryMessages(ctx, tx, conversation, filter); err != nil {
 		return err
 	}
-	if err := clearRetryReferences(ctx, q, conversation, removed); err != nil {
+	if _, err := tx.Event.Delete().Where(event.ConversationIDEQ(conversation), event.TurnIDEQ(turn)).Exec(ctx); err != nil {
 		return err
 	}
-	if err := q.DiscardAgentRetryRunEvents(ctx, query.DiscardAgentRetryRunEventsParams{ConversationID: conversation, TurnID: turn}); err != nil {
+	operations := contextoperation.TurnIDEQ(turn)
+	if target.run.FinishedAt > 0 {
+		operations = contextoperation.Or(operations, contextoperation.And(contextoperation.TurnIDEQ(""),
+			contextoperation.StartedAtGTE(target.run.FinishedAt)))
+	}
+	if _, err := tx.ContextOperation.Delete().Where(contextoperation.ConversationIDEQ(conversation), operations).Exec(ctx); err != nil {
 		return err
 	}
-	if err := q.DiscardAgentRetryContextOperations(ctx, query.DiscardAgentRetryContextOperationsParams{
-		ConversationID: conversation, TurnID: turn, AfterTime: finishedAt,
-	}); err != nil {
+	if err := entstore.DeleteRunDeliveries(ctx, tx, turn); err != nil {
 		return err
 	}
-	return q.DiscardAgentRetryRun(ctx, query.DiscardAgentRetryRunParams{ConversationID: conversation, TurnID: turn})
+	return tx.Run.DeleteOneID(turn).Exec(ctx)
 }
 
-func clearRetryReferences(ctx context.Context, q *query.Queries, conversation string, removed []string) error {
-	for _, message := range removed {
-		if err := q.ClearAgentRetryMessageReference(ctx, query.ClearAgentRetryMessageReferenceParams{ConversationID: conversation, RemovedID: message}); err != nil {
+func discardRetryMessages(ctx context.Context, tx *ent.Tx, conversation string, filter predicate.Message) error {
+	removed, err := tx.Message.Query().Where(filter).Select(message.FieldKey).Strings(ctx)
+	if err != nil || len(removed) == 0 {
+		return err
+	}
+	if _, err := tx.Message.Delete().Where(filter).Exec(ctx); err != nil {
+		return err
+	}
+	for _, key := range removed {
+		if err := tx.Message.Update().Where(message.ConversationIDEQ(conversation), message.ReplyToEQ(key)).SetReplyTo("").Exec(ctx); err != nil {
 			return err
 		}
-		if err := q.ClearAgentRetrySubmissionReference(ctx, query.ClearAgentRetrySubmissionReferenceParams{ConversationID: conversation, RemovedID: message}); err != nil {
+		if err := tx.Submission.Update().Where(submission.ConversationIDEQ(conversation), submission.ReplyToEQ(key)).SetReplyTo("").Exec(ctx); err != nil {
 			return err
 		}
 	}

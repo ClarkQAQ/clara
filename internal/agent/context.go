@@ -2,15 +2,15 @@ package agent
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
 	"sync"
 
+	"clara-cloud/ent"
+	"clara-cloud/ent/agentcontext"
 	"clara-cloud/internal/agent/prompts"
-	"clara-cloud/internal/db/query"
 	"clara-code/pkg/core/prompt"
 	"clara-code/pkg/model"
 	"clara-code/pkg/tool"
@@ -43,14 +43,13 @@ func foldedHistory(history []model.Message) ([]model.Message, error) {
 	return append([]model.Message{notice}, history[cut:]...), nil
 }
 
-func replaceAgentHistory(ctx context.Context, tx *sql.Tx, owner string, version int64, history []model.Message) error {
+func replaceAgentHistory(ctx context.Context, tx *ent.Tx, owner string, version int64, history []model.Message) error {
 	raw, err := json.Marshal(history)
 	if err != nil {
 		return err
 	}
-	count, err := query.New(tx).ReplaceAgentHistory(ctx, query.ReplaceAgentHistoryParams{
-		OwnerID: owner, History: raw, ExpectedVersion: version,
-	})
+	count, err := tx.AgentContext.Update().Where(agentcontext.ConversationIDEQ(owner), agentcontext.VersionEQ(version)).
+		SetHistory(raw).ClearPromptWindow().AddVersion(1).Save(ctx)
 	if err != nil {
 		return err
 	}

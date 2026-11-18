@@ -1,8 +1,8 @@
 package relay
 
 import (
+	"cmp"
 	"context"
-	"database/sql"
 	"errors"
 	"fmt"
 	"slices"
@@ -10,6 +10,8 @@ import (
 	"sync"
 	"time"
 
+	"clara-cloud/ent"
+	"clara-cloud/ent/modelchannel"
 	"clara-code/pkg/util/id"
 )
 
@@ -82,23 +84,12 @@ func (s *Service) RoutingOptions(ctx context.Context, owner, kind, key, search s
 	}
 	limit = RoutingLimit(limit)
 	if kind == "channels" {
-		const from = ` FROM model_channels WHERE instr(lower(json_extract(config,'$.Name')),?)>0 OR instr(lower(id),?)>0`
-		var total int
-		if err := s.DB.QueryRowContext(ctx, "SELECT count(*)"+from, search, search).Scan(&total); err != nil {
-			return nil, 0, err
-		}
-		options, err := listConfig(ctx, s.DB, `SELECT id,json_extract(config,'$.Name') || CASE json_extract(config,'$.Enabled') WHEN 0 THEN '（停用）' ELSE '' END`+from+
-			` ORDER BY lower(json_extract(config,'$.Name')),id LIMIT ? OFFSET ?`, func(row scanner) (RoutingOption, error) {
-			var option RoutingOption
-			err := row.Scan(&option.Value, &option.Label)
-			return option, err
-		}, search, search, limit, offset)
-		return options, total, err
+		return s.channelOptions(ctx, search, limit, offset)
 	}
 	var options []RoutingOption
 	switch kind {
 	case "models", "keys":
-		channel, err := channelConfig(ctx, s.DB, key)
+		channel, err := channelConfig(ctx, s.DB.Client, key)
 		if err != nil {
 			return nil, 0, err
 		}
@@ -119,7 +110,7 @@ func (s *Service) RoutingOptions(ctx context.Context, owner, kind, key, search s
 			}
 		}
 	case "targets":
-		model, err := scanModel(s.DB.QueryRowContext(ctx, "SELECT "+modelFields+" FROM managed_models WHERE id=?", key))
+		model, err := modelConfig(ctx, s.DB.Client, key)
 		if err != nil {
 			return nil, 0, err
 		}
@@ -146,6 +137,53 @@ func (s *Service) RoutingOptions(ctx context.Context, owner, kind, key, search s
 		return nil, 0, ErrRoute
 	}
 	return optionPage(options, search, limit, offset)
+}
+
+func (s *Service) channelOptions(ctx context.Context, search string, limit, offset int) ([]RoutingOption, int, error) {
+	rows, err := s.DB.ModelChannel.Query().Select(modelchannel.FieldID, modelchannel.FieldConfig).All(ctx)
+	if err != nil {
+		return nil, 0, err
+	}
+	type match struct {
+		RoutingOption
+		name string
+	}
+	var matches []match
+	for _, row := range rows {
+		channel, err := decodeChannel(row)
+		if err != nil {
+			return nil, 0, err
+		}
+		name := asciiLower(channel.Name)
+		if !strings.Contains(name, search) && !strings.Contains(asciiLower(row.ID), search) {
+			continue
+		}
+		label := channel.Name
+		if !channel.Enabled {
+			label += "（停用）"
+		}
+		matches = append(matches, match{RoutingOption: RoutingOption{Value: row.ID, Label: label}, name: name})
+	}
+	slices.SortFunc(matches, func(a, b match) int {
+		if order := cmp.Compare(a.name, b.name); order != 0 {
+			return order
+		}
+		return cmp.Compare(a.Value, b.Value)
+	})
+	var options []RoutingOption
+	for _, item := range matches[min(offset, len(matches)):min(offset+limit, len(matches))] {
+		options = append(options, item.RoutingOption)
+	}
+	return options, len(matches), nil
+}
+
+func asciiLower(text string) string {
+	return strings.Map(func(r rune) rune {
+		if r >= 'A' && r <= 'Z' {
+			return r + ('a' - 'A')
+		}
+		return r
+	}, text)
 }
 
 func discoveryPage(models, excluded []string, search string, limit, offset int) ([]RoutingOption, int, error) {
@@ -189,8 +227,8 @@ func (s *Service) RoutingChannels(ctx context.Context, models []Model) (map[stri
 			if _, ok := channels[candidate.ChannelID]; ok {
 				continue
 			}
-			channel, err := channelConfig(ctx, s.DB, candidate.ChannelID)
-			if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			channel, err := channelConfig(ctx, s.DB.Client, candidate.ChannelID)
+			if err != nil && !ent.IsNotFound(err) {
 				return nil, err
 			}
 			channels[candidate.ChannelID] = channel

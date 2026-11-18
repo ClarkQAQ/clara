@@ -2,27 +2,34 @@ package agent
 
 import (
 	"context"
-	"database/sql"
-	"errors"
 	"time"
 
-	"clara-cloud/internal/db/query"
+	"clara-cloud/ent"
+	"clara-cloud/ent/agentcontextrunusage"
+	"clara-cloud/ent/run"
+	"clara-cloud/ent/usagemonth"
 	"clara-code/pkg/model"
 )
 
 func billingMonth() string { return time.Now().UTC().Format("2006-01") }
 
-func monthUsage(ctx context.Context, connection query.DBTX, account string) (int64, error) {
-	return query.New(connection).AgentMonthUsage(ctx, query.AgentMonthUsageParams{AccountID: account, Month: billingMonth()})
+func monthUsage(ctx context.Context, client *ent.Client, account string) (int64, error) {
+	value, err := client.UsageMonth.Query().Where(usagemonth.AccountIDEQ(account), usagemonth.MonthEQ(billingMonth())).Only(ctx)
+	if ent.IsNotFound(err) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	return value.Tokens, nil
 }
 
 func (s *Service) Usage(ctx context.Context, account string) (int64, int64, error) {
-	tokens, err := monthUsage(ctx, s.DB, account)
+	tokens, err := monthUsage(ctx, s.DB.Client, account)
 	if err != nil {
 		return 0, 0, err
 	}
-	var bytes int64
-	bytes, err = s.Blobs.Usage(ctx, account)
+	bytes, err := s.Blobs.Usage(ctx, account)
 	return tokens, bytes, err
 }
 
@@ -33,12 +40,14 @@ func totalUsageTokens(usage model.Usage) int64 {
 	return usage.InputTokens + usage.OutputTokens + usage.CacheReadTokens
 }
 
-func recordUsage(ctx context.Context, connection query.DBTX, account string, usage model.Usage) error {
+func recordUsage(ctx context.Context, tx *ent.Tx, account string, usage model.Usage) error {
 	count := totalUsageTokens(usage)
 	if count <= 0 {
 		return nil
 	}
-	return query.New(connection).RecordAgentMonthUsage(ctx, query.RecordAgentMonthUsageParams{AccountID: account, Month: billingMonth(), Tokens: count})
+	return tx.UsageMonth.Create().SetAccountID(account).SetMonth(billingMonth()).SetTokens(count).
+		OnConflictColumns(usagemonth.FieldAccountID, usagemonth.FieldMonth).
+		Update(func(update *ent.UsageMonthUpsert) { update.AddTokens(count) }).Exec(ctx)
 }
 
 type ContextUsage struct {
@@ -48,26 +57,49 @@ type ContextUsage struct {
 	CacheReadTokens, CacheReportedCalls    int64
 }
 
-func recordContextUsage(ctx context.Context, tx *sql.Tx, j job, usage model.Usage) error {
+func recordContextUsage(ctx context.Context, tx *ent.Tx, j job, usage model.Usage) error {
 	count := totalUsageTokens(usage)
+	input := usage.InputTokens + usage.CacheReadTokens
 	cacheReported := usage.CacheReadReported || usage.CacheReadTokens > 0
-	return query.New(tx).AddAgentContextUsage(ctx, query.AddAgentContextUsageParams{
-		ConversationID: j.conversation, RunID: j.turn,
-		ReportedCalls: flag(count > 0 || cacheReported),
-		InputTokens:   usage.InputTokens + usage.CacheReadTokens,
-		OutputTokens:  usage.OutputTokens, TotalTokens: count,
-		CacheReadTokens: usage.CacheReadTokens, CacheReportedCalls: flag(cacheReported),
-	})
+	reported := flag(count > 0 || cacheReported)
+	cacheCalls := flag(cacheReported)
+	return tx.AgentContextRunUsage.Create().SetConversationID(j.conversation).SetRunID(j.turn).SetCalls(1).
+		SetReportedCalls(reported).SetInputTokens(input).SetOutputTokens(usage.OutputTokens).SetTotalTokens(count).
+		SetCacheReadTokens(usage.CacheReadTokens).SetCacheReportedCalls(cacheCalls).
+		OnConflictColumns(agentcontextrunusage.FieldConversationID, agentcontextrunusage.FieldRunID).
+		Update(func(update *ent.AgentContextRunUsageUpsert) {
+			update.AddCalls(1).AddReportedCalls(reported).AddInputTokens(input).AddOutputTokens(usage.OutputTokens).
+				AddTotalTokens(count).AddCacheReadTokens(usage.CacheReadTokens).AddCacheReportedCalls(cacheCalls)
+		}).Exec(ctx)
 }
 
-func readLatestContextUsage(ctx context.Context, q *query.Queries, conversation string) (*ContextUsage, error) {
-	row, err := q.LatestAgentContextUsage(ctx, conversation)
-	if errors.Is(err, sql.ErrNoRows) {
+func readLatestContextUsage(ctx context.Context, client *ent.Client, conversation string) (*ContextUsage, error) {
+	chat, err := client.Conversation.Get(ctx, conversation)
+	if ent.IsNotFound(err) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	value := ContextUsage(row)
-	return &value, nil
+	latest, err := client.Run.Query().Where(run.ConversationIDEQ(conversation), run.SequenceGT(chat.ContextFloor), run.FinishedAtGT(0)).
+		Order(ent.Desc(run.FieldFinishedAt, run.FieldSequence)).First(ctx)
+	if ent.IsNotFound(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	value := &ContextUsage{RunID: latest.ID, State: string(latest.State), FinishedAt: latest.FinishedAt}
+	row, err := client.AgentContextRunUsage.Query().Where(agentcontextrunusage.ConversationIDEQ(conversation),
+		agentcontextrunusage.RunIDEQ(latest.ID)).Only(ctx)
+	if ent.IsNotFound(err) {
+		return value, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	value.Calls, value.ReportedCalls = row.Calls, row.ReportedCalls
+	value.InputTokens, value.OutputTokens, value.TotalTokens = row.InputTokens, row.OutputTokens, row.TotalTokens
+	value.CacheReadTokens, value.CacheReportedCalls = row.CacheReadTokens, row.CacheReportedCalls
+	return value, nil
 }

@@ -6,17 +6,20 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
-	"database/sql"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"strings"
 	"unicode/utf8"
 
+	"clara-cloud/ent"
+	"clara-cloud/ent/automation"
+	"clara-cloud/ent/automationmessage"
+	"clara-cloud/ent/residentagent"
+	"clara-cloud/ent/residentevent"
 	"clara-cloud/internal/agent/prompts"
-	"clara-cloud/internal/db"
-	"clara-cloud/internal/db/query"
 	"clara-code/pkg/util/id"
+	entsql "entgo.io/ent/dialect/sql"
 )
 
 const (
@@ -59,7 +62,7 @@ func (s *Service) newAutomationInboxToken(automationID string) (automationInboxT
 func automationInboxScope(automationID string) string { return "automation.inbox:" + automationID }
 
 func (s *Service) GetAutomationInboxToken(ctx context.Context, account, automationID string) (string, error) {
-	row, err := s.DB.Q.AutomationInboxCredential(ctx, query.AutomationInboxCredentialParams{ID: automationID, AccountID: account})
+	row, err := automationInboxQuery(s.DB.Client, automationID).Where(automation.AccountIDEQ(account)).Only(ctx)
 	if err != nil {
 		return "", err
 	}
@@ -75,9 +78,11 @@ func (s *Service) GetAutomationInboxToken(ctx context.Context, account, automati
 
 func (s *Service) RotateAutomationInboxToken(ctx context.Context, account, automationID string) (string, error) {
 	var token automationInboxToken
-	err := s.DB.Transaction(ctx, func(tx *sql.Tx) error {
-		q := query.New(tx)
-		if _, err := q.AutomationInboxCredential(ctx, query.AutomationInboxCredentialParams{ID: automationID, AccountID: account}); err != nil {
+	err := s.DB.Write(ctx, func(tx *ent.Tx) error {
+		if _, err := s.DB.LockAccount(ctx, tx, account); err != nil {
+			return err
+		}
+		if _, err := automationInboxQuery(tx.Client(), automationID).Where(automation.AccountIDEQ(account)).OnlyID(ctx); err != nil {
 			return err
 		}
 		var err error
@@ -85,9 +90,8 @@ func (s *Service) RotateAutomationInboxToken(ctx context.Context, account, autom
 		if err != nil {
 			return err
 		}
-		return q.UpdateAutomationInboxToken(ctx, query.UpdateAutomationInboxTokenParams{
-			ID: automationID, AccountID: account, InboxTokenHash: token.digest, InboxTokenCiphertext: token.ciphertext,
-		})
+		return tx.Automation.UpdateOneID(automationID).
+			SetInboxTokenHash(token.digest).SetInboxTokenCiphertext(token.ciphertext).Exec(ctx)
 	})
 	if err != nil {
 		return "", err
@@ -96,27 +100,31 @@ func (s *Service) RotateAutomationInboxToken(ctx context.Context, account, autom
 }
 
 func (s *Service) AuthorizeAutomationInbox(ctx context.Context, automationID, token string) error {
-	_, err := authorizeAutomationInbox(ctx, s.DB.Q, s.DB.For(db.Accounts).Q, automationID, token)
+	_, err := authorizeAutomationInbox(ctx, s.DB.Client, automationID, token)
 	return err
 }
 
-func authorizeAutomationInbox(ctx context.Context, q, accounts *query.Queries, automationID, token string) (query.AutomationInboxRow, error) {
+func automationInboxQuery(client *ent.Client, key string) *ent.AutomationQuery {
+	return client.Automation.Query().Where(automation.IDEQ(key), automation.KindEQ(automation.KindInbox))
+}
+
+func authorizeAutomationInbox(ctx context.Context, client *ent.Client, automationID, token string) (*ent.Automation, error) {
 	if len(token) != base64.RawURLEncoding.EncodedLen(32) {
-		return query.AutomationInboxRow{}, ErrAutomationInboxUnauthorized
+		return nil, ErrAutomationInboxUnauthorized
 	}
-	row, err := q.AutomationInbox(ctx, automationID)
-	if errors.Is(err, sql.ErrNoRows) {
-		return row, ErrAutomationInboxUnauthorized
+	row, err := automationInboxQuery(client, automationID).Only(ctx)
+	if ent.IsNotFound(err) {
+		return nil, ErrAutomationInboxUnauthorized
 	}
 	if err != nil {
-		return row, err
+		return nil, err
 	}
 	if !automationInboxTokenMatches(token, row.InboxTokenHash) {
-		return row, ErrAutomationInboxUnauthorized
+		return nil, ErrAutomationInboxUnauthorized
 	}
-	err = requireAutomationAccount(ctx, accounts, row.AccountID)
+	err = requireAutomationAccount(ctx, client, row.AccountID)
 	if errors.Is(err, errAutomationAccountInactive) {
-		return row, ErrAutomationInboxUnauthorized
+		return nil, ErrAutomationInboxUnauthorized
 	}
 	return row, err
 }
@@ -133,15 +141,23 @@ func (s *Service) ReceiveAutomationInbox(ctx context.Context, automationID, toke
 	if sourceKey != "" {
 		sourceKey = "http:" + sourceKey
 	}
+	inbox, err := authorizeAutomationInbox(ctx, s.DB.Client, automationID, token)
+	if err != nil {
+		return "", err
+	}
 	var messageID string
-	err := s.DB.Atomic(ctx, []db.Module{db.Accounts}, func(tx *sql.Tx) error {
-		q := query.New(tx)
-		inbox, err := authorizeAutomationInbox(ctx, q, q, automationID, token)
+	err = s.DB.Write(ctx, func(tx *ent.Tx) error {
+		if _, err := s.DB.LockAccount(ctx, tx, inbox.AccountID); err != nil {
+			if ent.IsNotFound(err) {
+				return ErrAutomationInboxUnauthorized
+			}
+			return err
+		}
+		rule, err := authorizeAutomationInbox(ctx, tx.Client(), automationID, token)
 		if err != nil {
 			return err
 		}
-		rule := query.Automation{ID: inbox.ID, AccountID: inbox.AccountID, Prompt: inbox.Prompt, Enabled: inbox.Enabled}
-		messageID, err = queueAutomationInboxMessage(ctx, q, rule, sourceKey, "the HTTP inbox", automationInboxMessage(body))
+		messageID, err = queueAutomationInboxMessage(ctx, tx, rule, sourceKey, "the HTTP inbox", automationInboxMessage(body))
 		return err
 	})
 	if err != nil {
@@ -169,22 +185,22 @@ func (s *Service) AddAutomationMessage(ctx context.Context, account, automationI
 	}
 	message := AutomationMessage{Subject: subject, Topic: topic, Body: body, RawJSON: string(payload)}
 	var messageID string
-	err = s.DB.Atomic(ctx, []db.Module{db.Accounts}, func(tx *sql.Tx) error {
-		q := query.New(tx)
-		rule, err := q.AgentAutomation(ctx, query.AgentAutomationParams{ID: automationID, AccountID: account})
+	err = s.DB.Write(ctx, func(tx *ent.Tx) error {
+		owner, err := s.DB.LockAccount(ctx, tx, account)
+		if err != nil {
+			return err
+		}
+		rule, err := ownedAutomation(ctx, tx.Client(), account, automationID)
 		if err != nil {
 			return err
 		}
 		if rule.Kind != AutomationInbox && rule.Kind != AutomationIMAP {
 			return ErrInvalid
 		}
-		if err := requireAutomationAccount(ctx, q, account); err != nil {
-			if errors.Is(err, errAutomationAccountInactive) {
-				return sql.ErrNoRows
-			}
-			return err
+		if owner.Disabled {
+			return &ent.NotFoundError{}
 		}
-		messageID, err = queueAutomationInboxMessage(ctx, q, rule, "manual:"+requestID, "a manually added inbox message", message)
+		messageID, err = queueAutomationInboxMessage(ctx, tx, rule, "manual:"+requestID, "a manually added inbox message", message)
 		return err
 	})
 	if err != nil {
@@ -205,28 +221,28 @@ func validAutomationRequestID(key string) bool {
 	return true
 }
 
-func queueAutomationInboxMessage(ctx context.Context, q *query.Queries, rule query.Automation, sourceKey, source string, message AutomationMessage) (string, error) {
+func queueAutomationInboxMessage(ctx context.Context, tx *ent.Tx, rule *ent.Automation, sourceKey, source string, message AutomationMessage) (string, error) {
 	if sourceKey != "" {
-		previous, err := q.AutomationMessageBySource(ctx, query.AutomationMessageBySourceParams{AutomationID: rule.ID, SourceKey: sourceKey})
+		previous, err := tx.AutomationMessage.Query().Where(automationmessage.AutomationIDEQ(rule.ID), automationmessage.SourceKeyEQ(sourceKey)).Only(ctx)
 		if err == nil {
 			digest := sha256.Sum256([]byte(message.RawJSON))
-			if !bytes.Equal(automationPayloadDigest(previous.PayloadDigest, previous.RawJson), digest[:]) {
+			if !bytes.Equal(automationPayloadDigest(previous.PayloadDigest, previous.RawJSON), digest[:]) {
 				return "", ErrAutomationInboxConflict
 			}
-			return previous.ID, nil
+			return previous.RunID, nil
 		}
-		if !errors.Is(err, sql.ErrNoRows) {
+		if !ent.IsNotFound(err) {
 			return "", err
 		}
 	}
-	if rule.Enabled == 0 {
+	if !rule.Enabled {
 		return "", ErrAutomationPaused
 	}
 	message.ID = id.New("automation_message")
 	if sourceKey == "" {
 		sourceKey = "generated:" + message.ID
 	}
-	err := insertAutomationMessage(ctx, q, rule, sourceKey, source, message.RawJSON, message)
+	err := insertAutomationMessage(ctx, tx, rule, sourceKey, source, message.RawJSON, message)
 	return message.ID, err
 }
 
@@ -241,24 +257,20 @@ func automationInboxMessage(body string) AutomationMessage {
 	return message
 }
 
-func insertAutomationMessage(ctx context.Context, q *query.Queries, rule query.Automation, sourceKey, source, payload string, message AutomationMessage) error {
+func insertAutomationMessage(ctx context.Context, tx *ent.Tx, rule *ent.Automation, sourceKey, source, payload string, message AutomationMessage) error {
 	instruction, err := prompts.Render("automation-input", struct {
 		Task, Source string
 	}{Task: rule.Prompt, Source: source})
 	if err != nil {
 		return err
 	}
-	if err := q.InsertAgentAutomationRun(ctx, query.InsertAgentAutomationRunParams{
-		ID: message.ID, AutomationID: rule.ID, AccountID: rule.AccountID,
-		Prompt: instruction + "\n" + payload, ScheduledAt: now(),
-	}); err != nil {
+	if err := tx.AutomationRun.Create().SetID(message.ID).SetAutomationID(rule.ID).SetAccountID(rule.AccountID).
+		SetPrompt(instruction + "\n" + payload).SetScheduledAt(now()).Exec(ctx); err != nil {
 		return err
 	}
-	return q.InsertAutomationMessage(ctx, query.InsertAutomationMessageParams{
-		ID: message.ID, AutomationID: rule.ID, SourceKey: sourceKey, Sender: message.From,
-		Subject: message.Subject, Topic: message.Topic, Body: message.Body, BodyStatus: message.BodyStatus,
-		RawJson: message.RawJSON, PayloadDigest: automationPayloadDigest(nil, payload),
-	})
+	return tx.AutomationMessage.Create().SetRunID(message.ID).SetAutomationID(rule.ID).SetSourceKey(sourceKey).
+		SetSender(message.From).SetSubject(message.Subject).SetTopic(message.Topic).SetBody(message.Body).
+		SetBodyStatus(message.BodyStatus).SetRawJSON(message.RawJSON).SetPayloadDigest(automationPayloadDigest(nil, payload)).Exec(ctx)
 }
 
 func automationPayloadDigest(saved []byte, payload string) []byte {
@@ -273,56 +285,84 @@ func (s *Service) ListAutomationMessages(ctx context.Context, account, automatio
 	if before < 0 {
 		return nil, ErrInvalid
 	}
-	if _, err := s.DB.Q.AgentAutomation(ctx, query.AgentAutomationParams{ID: automationID, AccountID: account}); err != nil {
-		return nil, err
-	}
-	rows, err := s.DB.Q.ListAutomationMessages(ctx, query.ListAutomationMessagesParams{
-		AccountID: account, AutomationID: automationID, Before: before, PageLimit: AutomationMessagePageSize + 1,
+	var messages []AutomationMessage
+	err := s.DB.Read(ctx, func(tx *ent.Tx) error {
+		if _, err := ownedAutomation(ctx, tx.Client(), account, automationID); err != nil {
+			return err
+		}
+		selected := tx.AutomationMessage.Query().Where(automationmessage.AutomationIDEQ(automationID), automationmessage.DeletedAtEQ(0))
+		if before > 0 {
+			selected.Where(automationmessage.IDLT(before))
+		}
+		rows, err := selected.Order(automationmessage.ByID(entsql.OrderDesc())).Limit(AutomationMessagePageSize + 1).
+			WithRun().All(ctx)
+		if err != nil {
+			return err
+		}
+		read := make(map[string]bool, len(rows))
+		resident, err := tx.ResidentAgent.Query().Where(residentagent.AccountIDEQ(account)).Only(ctx)
+		if err != nil && !ent.IsNotFound(err) {
+			return err
+		}
+		prefix := ""
+		if resident != nil && len(rows) > 0 {
+			prefix = resident.ConversationID + ":automation:"
+			keys := make([]string, 0, len(rows))
+			for _, row := range rows {
+				keys = append(keys, prefix+row.RunID)
+			}
+			events, err := tx.ResidentEvent.Query().Where(residentevent.AgentIDEQ(resident.ID), residentevent.KindEQ("automation"),
+				residentevent.DeliveredEQ(true), residentevent.KeyIn(keys...)).Select(residentevent.FieldKey).Strings(ctx)
+			if err != nil {
+				return err
+			}
+			for _, key := range events {
+				read[key] = true
+			}
+		}
+		messages = make([]AutomationMessage, 0, len(rows))
+		for _, row := range rows {
+			run := row.Edges.Run
+			messages = append(messages, AutomationMessage{
+				ID: row.RunID, From: row.Sender, Subject: row.Subject, Topic: row.Topic, Body: row.Body, BodyStatus: row.BodyStatus,
+				RawJSON: row.RawJSON, Cursor: row.ID, ReceivedAt: run.ScheduledAt, ReadAt: row.ReadAt,
+				Delivered: run.Delivered, ReadByClara: read[prefix+row.RunID],
+			})
+		}
+		return nil
 	})
-	if err != nil {
-		return nil, err
-	}
-	messages := make([]AutomationMessage, 0, len(rows))
-	for _, row := range rows {
-		messages = append(messages, AutomationMessage{
-			ID: row.ID, From: row.Sender, Subject: row.Subject, Topic: row.Topic, Body: row.Body, BodyStatus: row.BodyStatus,
-			RawJSON: row.RawJson, Cursor: row.Sequence, ReceivedAt: row.ScheduledAt, ReadAt: row.ReadAt, Delivered: row.Delivered != 0,
-			ReadByClara: row.ReadByClara != 0,
-		})
-	}
-	return messages, nil
+	return messages, err
 }
 
 func (s *Service) CheckAutomationMessageAccess(ctx context.Context, account, automationID, messageID string) error {
-	_, err := s.DB.Q.VisibleAutomationMessage(ctx, query.VisibleAutomationMessageParams{
-		ID: messageID, AutomationID: automationID, AccountID: account,
-	})
+	_, err := s.DB.AutomationMessage.Query().Where(automationmessage.RunIDEQ(messageID),
+		automationmessage.AutomationIDEQ(automationID), automationmessage.DeletedAtEQ(0),
+		automationmessage.HasAutomationWith(automation.AccountIDEQ(account))).OnlyID(ctx)
 	return err
 }
 
 func (s *Service) DeleteAutomationMessage(ctx context.Context, account, automationID, messageID string) (bool, error) {
 	var canceled bool
-	err := s.DB.Transaction(ctx, func(tx *sql.Tx) error {
-		q := query.New(tx)
-		value, err := q.AutomationMessageForDeletion(ctx, query.AutomationMessageForDeletionParams{
-			ID: messageID, AutomationID: automationID, AccountID: account,
-		})
+	err := s.DB.Write(ctx, func(tx *ent.Tx) error {
+		if _, err := s.DB.LockAccount(ctx, tx, account); err != nil {
+			return err
+		}
+		value, err := tx.AutomationMessage.Query().Where(automationmessage.RunIDEQ(messageID),
+			automationmessage.AutomationIDEQ(automationID), automationmessage.HasAutomationWith(automation.AccountIDEQ(account))).
+			WithRun().Only(ctx)
 		if err != nil {
 			return err
 		}
-		canceled = value.Delivered == 0
+		canceled = !value.Edges.Run.Delivered
 		if value.DeletedAt != 0 {
 			return nil
 		}
-		if err := q.DeleteAutomationMessageContent(ctx, query.DeleteAutomationMessageContentParams{
-			ID: messageID, DeletedAt: now(), PayloadDigest: automationPayloadDigest(value.PayloadDigest, value.RawJson),
-		}); err != nil {
+		if err := tx.AutomationMessage.UpdateOneID(value.ID).SetDeletedAt(now()).
+			SetPayloadDigest(automationPayloadDigest(value.PayloadDigest, value.RawJSON)).
+			SetSender("").SetSubject("").SetTopic("").SetBody("").SetBodyStatus("").SetRawJSON("").Exec(ctx); err != nil {
 			return err
 		}
-		if err := q.DeleteAutomationRunPrompt(ctx, messageID); err != nil {
-			return err
-		}
-		return nil
+		return tx.AutomationRun.UpdateOneID(messageID).SetPrompt("").Exec(ctx)
 	})
 	return canceled && err == nil, err
 }

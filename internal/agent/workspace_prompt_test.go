@@ -8,7 +8,6 @@ import (
 	"strings"
 	"testing"
 
-	"clara-cloud/internal/db/query"
 	"clara-cloud/internal/device"
 	"clara-code/pkg/model"
 	"golang.org/x/crypto/ssh"
@@ -32,10 +31,10 @@ func TestWorkspacePromptOnlyIncludesAuthorizedDeviceAliases(t *testing.T) {
 	const address = "127.0.0.1:49100"
 	const username = "prompt-fixture-username"
 	fingerprint := "SHA256:" + base64.RawStdEncoding.EncodeToString(make([]byte, 32))
-	for _, item := range []query.Device{
-		{AccountID: "one", Alias: "enabled-fixture", Enabled: 1},
+	for _, item := range []device.Config{
+		{AccountID: "one", Alias: "enabled-fixture", Enabled: true},
 		{AccountID: "one", Alias: "disabled-fixture"},
-		{AccountID: "two", Alias: "foreign-fixture", Enabled: 1},
+		{AccountID: "two", Alias: "foreign-fixture", Enabled: true},
 	} {
 		item.Address, item.Username, item.Fingerprint = address, username, fingerprint
 		if err := s.Devices.Put(ctx, item); err != nil {
@@ -81,7 +80,7 @@ func TestWorkspacePromptOnlyIncludesAuthorizedDeviceAliases(t *testing.T) {
 			if test.resident {
 				requirePromptText(t, workspace, "<root>sftp://enabled-fixture/</root>")
 				requirePromptText(t, policy, "ssh://DEVICE/path", "sftp://DEVICE/path", "copy({", "local:///mnt/space/output/result.txt in message_send attachments")
-				if err := s.Devices.Put(ctx, query.Device{AccountID: "one", Alias: "enabled-fixture"}); err != nil {
+				if err := s.Devices.Put(ctx, device.Config{AccountID: "one", Alias: "enabled-fixture"}); err != nil {
 					t.Fatal(err)
 				}
 				next := request("Which devices are still available?")

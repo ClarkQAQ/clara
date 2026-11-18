@@ -1,9 +1,7 @@
 package server
 
 import (
-	"clara-cloud/internal/db"
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"io/fs"
@@ -12,11 +10,15 @@ import (
 	"sync"
 	"time"
 
+	"clara-cloud/ent"
+	blobentity "clara-cloud/ent/blob"
+	"clara-cloud/ent/conversation"
+	"clara-cloud/ent/event"
+	"clara-cloud/ent/run"
 	"clara-cloud/internal/agent"
 	"clara-cloud/internal/auth"
 	"clara-cloud/internal/blob"
 	"clara-cloud/internal/channel"
-	"clara-cloud/internal/db/query"
 	"clara-cloud/internal/device"
 	"clara-cloud/internal/relay"
 	v1 "clara-cloud/internal/rpc/clara/v1"
@@ -40,7 +42,7 @@ type Server struct {
 
 var _ clarav1connect.CloudServiceHandler = (*Server)(nil)
 
-func (s *Server) account(ctx context.Context, header http.Header) (query.Account, error) {
+func (s *Server) account(ctx context.Context, header http.Header) (*ent.Account, error) {
 	account, err := s.Auth.Authenticate(ctx, header.Get("Authorization"))
 	return account, s.rpcError(ctx, err)
 }
@@ -57,7 +59,7 @@ func (s *Server) rpcError(ctx context.Context, err error) error {
 		code = connect.CodePermissionDenied
 	case errors.Is(err, auth.ErrEmailInUse), errors.Is(err, fs.ErrExist), errors.Is(err, agent.ErrAutomationInboxConflict):
 		code = connect.CodeAlreadyExists
-	case errors.Is(err, sql.ErrNoRows), errors.Is(err, fs.ErrNotExist):
+	case ent.IsNotFound(err), errors.Is(err, fs.ErrNotExist):
 		code = connect.CodeNotFound
 		err = errors.New("未找到资源")
 	case errors.Is(err, agent.ErrInvalid), errors.Is(err, auth.ErrDisplayName), errors.Is(err, relay.ErrRoute), errors.Is(err, relay.ErrModel), errors.Is(err, device.ErrInvalid), errors.Is(err, agent.ErrNotOrdinary), errors.Is(err, fs.ErrInvalid):
@@ -84,24 +86,30 @@ func (s *Server) rpcError(ctx context.Context, err error) error {
 	return connect.NewError(code, err)
 }
 
-func asAccount(value query.Account) *v1.Account {
-	return &v1.Account{Id: value.ID, Email: value.Email, DisplayName: value.DisplayName, Admin: value.Admin != 0, DetailsLive: value.DetailsLive != 0, Disabled: value.Disabled != 0, CreatedAt: value.CreatedAt}
+func asAccount(value *ent.Account) *v1.Account {
+	if value == nil {
+		return nil
+	}
+	return &v1.Account{Id: value.ID, Email: value.Email, DisplayName: value.DisplayName, Admin: value.Admin, DetailsLive: value.DetailsLive, Disabled: value.Disabled, CreatedAt: value.CreatedAt}
 }
 
-func asConversation(value query.Conversation) *v1.Conversation {
+func asConversation(value *ent.Conversation) *v1.Conversation {
+	if value == nil {
+		return nil
+	}
 	return &v1.Conversation{
-		Id: value.ID, Title: value.Title, Clara: value.Kind == "clara", Archived: value.Archived != 0, HideDetails: value.HideDetails != 0,
-		UpdatedAt: value.UpdatedAt, PlanMode: value.Kind == "ordinary" && value.PlanMode != 0, Pinned: value.Pinned != 0, Color: value.Color,
-		Paused: value.Paused != 0, ModelAlias: value.ModelAlias, ReasoningEffort: value.ReasoningEffort, GroupId: value.GroupID,
-		ManualOrder: value.ManualOrder, AvatarPath: value.AvatarPath, Locked: value.Locked != 0, Temporary: value.Temporary != 0,
+		Id: value.ID, Title: value.Title, Clara: value.Kind == conversation.KindClara, Archived: value.Archived, HideDetails: value.HideDetails,
+		UpdatedAt: value.UpdatedAt, PlanMode: value.Kind == conversation.KindOrdinary && value.PlanMode, Pinned: value.Pinned, Color: value.Color,
+		Paused: value.Paused, ModelAlias: value.ModelAlias, ReasoningEffort: value.ReasoningEffort, GroupId: value.GroupID,
+		ManualOrder: value.ManualOrder, AvatarPath: value.AvatarPath, Locked: value.Locked, Temporary: value.Temporary,
 		BranchSourceId: value.BranchSourceID, BranchSourceTitle: value.BranchSourceTitle, BranchAfterMessageSequence: value.BranchAfterMessageSequence,
 	}
 }
 
-func asMessage(value query.Message) *v1.ChatMessage {
+func asMessage(value *ent.Message) *v1.ChatMessage {
 	var files []agent.MessageAttachment
 	_ = json.Unmarshal([]byte(value.Attachments), &files)
-	message := &v1.ChatMessage{Id: value.ID, TurnId: value.TurnID, Role: value.Role, Text: value.Body, ReplyTo: value.ReplyTo, CreatedAt: value.CreatedAt, Sequence: value.Sequence, Disliked: value.Disliked != 0, ChannelId: value.ChannelID, ChannelLabel: value.ChannelLabel, DeliveryState: value.DeliveryState, QuestionQuote: value.QuestionQuote}
+	message := &v1.ChatMessage{Id: value.Key, TurnId: value.TurnID, Role: value.Role, Text: value.Body, ReplyTo: value.ReplyTo, CreatedAt: value.CreatedAt, Sequence: value.ID, Disliked: value.Disliked, ChannelId: value.ChannelID, ChannelLabel: value.ChannelLabel, DeliveryState: value.DeliveryState, QuestionQuote: value.QuestionQuote}
 	message.Feedback = v1.MessageFeedback(value.Feedback)
 	message.FeedbackRevision = value.FeedbackRevision
 	if value.SourceAgentID != "" {
@@ -116,7 +124,7 @@ func asMessage(value query.Message) *v1.ChatMessage {
 			}
 		}
 	}
-	if value.PlanProposal != 0 {
+	if value.PlanProposal {
 		if proposal, ok := agent.ParseProposal(value.Body); ok {
 			message.Proposal = &v1.ProposedPlan{Markdown: proposal.Markdown, Before: proposal.Before, After: proposal.After}
 		}
@@ -127,14 +135,14 @@ func asMessage(value query.Message) *v1.ChatMessage {
 	return message
 }
 
-func asEvent(value query.Event) *v1.Event {
-	event := &v1.Event{Sequence: value.Sequence, TurnId: value.TurnID, Kind: value.Kind, Text: value.Body}
+func asEvent(value *ent.Event) *v1.Event {
+	event := &v1.Event{Sequence: value.ID, TurnId: value.TurnID, Kind: value.Kind, Text: value.Body}
 	if value.Kind == "tool.call" || value.Kind == "tool.result" {
 		event.Text = ""
 		var activity agent.ToolActivity
 		if json.Unmarshal([]byte(value.Body), &activity) == nil {
 			if value.Kind == "tool.call" {
-				activity.Call = value.Sequence
+				activity.Call = value.ID
 			}
 			event.Tool = &v1.ToolActivity{CallSequence: activity.Call, Name: activity.Name, Category: activity.Category,
 				Label: activity.Label, Status: activity.Status}
@@ -182,11 +190,7 @@ func (s *Server) UpdateAccount(ctx context.Context, req *connect.Request[v1.Upda
 	if err != nil {
 		return nil, err
 	}
-	account.DetailsLive = 0
-	if req.Msg.DetailsLive {
-		account.DetailsLive = 1
-	}
-	_, err = s.Auth.DB.ExecContext(ctx, "UPDATE accounts SET details_live=? WHERE id=?", account.DetailsLive, account.ID)
+	account, err = s.Auth.DB.Account.UpdateOneID(account.ID).SetDetailsLive(req.Msg.DetailsLive).Save(ctx)
 	return response(&v1.UpdateAccountResponse{Account: asAccount(account)}, s.rpcError(ctx, err))
 }
 
@@ -195,7 +199,7 @@ func (s *Server) ListConversations(ctx context.Context, req *connect.Request[v1.
 	if err != nil {
 		return nil, err
 	}
-	items, err := s.Auth.DB.For(db.Conversations).Q.ListConversations(ctx, account.ID)
+	items, err := listedConversations(ctx, s.Auth.DB.Client, account.ID)
 	msg := &v1.ListConversationsResponse{}
 	for _, item := range items {
 		msg.Conversations = append(msg.Conversations, asConversation(item))
@@ -279,152 +283,6 @@ func (s *Server) GetTimeline(ctx context.Context, req *connect.Request[v1.GetTim
 	return response(msg, s.rpcError(ctx, err))
 }
 
-func (s *Server) getTimeline(ctx context.Context, account string, req *v1.GetTimelineRequest, reactions *timelineReactions) (*v1.GetTimelineResponse, error) {
-	msg := &v1.GetTimelineResponse{}
-	id := req.Id
-	err := s.Auth.DB.For(db.Conversations).Transaction(ctx, func(tx *sql.Tx) error {
-		q := query.New(tx)
-		conversation, err := q.Conversation(ctx, query.ConversationParams{AccountID: account, ID: id})
-		if err != nil {
-			return err
-		}
-		if reactions != nil && conversation.Kind != "clara" {
-			return sql.ErrNoRows
-		}
-		msg.Title = conversation.Title
-		if conversation.Locked == 0 {
-			pending, err := q.AgentConversationTitlePending(ctx, conversation.ID)
-			if err != nil {
-				return err
-			}
-			msg.TitlePending = pending != 0
-		}
-		msg.PlanMode = conversation.Kind == "ordinary" && conversation.PlanMode != 0
-		queue, err := agent.ReadQueue(ctx, tx, id)
-		if err != nil {
-			return err
-		}
-		msg.Queue = asQueue(queue)
-		rows, err := q.Timeline(ctx, query.TimelineParams{ConversationID: id, After: req.After, Before: req.Before})
-		if err != nil {
-			return err
-		}
-		if reactions != nil {
-			if err := reactions.load(ctx, q, id, rows); err != nil {
-				return err
-			}
-		}
-		for _, value := range rows {
-			message := asMessage(value)
-			if message.Callback != nil {
-				deleted, err := q.TimelineCallbackTargetDeleted(ctx, query.TimelineCallbackTargetDeletedParams{ID: message.Callback.ConversationId, AccountID: account})
-				if err != nil {
-					return err
-				}
-				message.Callback.TargetDeleted = deleted != 0
-			}
-			msg.Messages = append(msg.Messages, message)
-		}
-		if len(rows) > 0 {
-			older, err := q.TimelineHasOlder(ctx, query.TimelineHasOlderParams{ConversationID: id, Sequence: rows[0].Sequence})
-			if err != nil {
-				return err
-			}
-			msg.HasOlder = older != 0
-		}
-		msg.Cursor, err = q.TimelineCursor(ctx, id)
-		if err != nil {
-			return err
-		}
-		if conversation.Kind == "ordinary" {
-			msg.BranchAfterMessageSequence = conversation.BranchAfterMessageSequence
-			msg.TimelineRevision, err = q.TimelineRevision(ctx, id)
-			if err != nil {
-				return err
-			}
-		}
-		messageTurns := make([]string, 0, len(rows))
-		for _, row := range rows {
-			if row.TurnID != "" {
-				messageTurns = append(messageTurns, row.TurnID)
-			}
-		}
-		ids, err := json.Marshal(messageTurns)
-		if err != nil {
-			return err
-		}
-		var includeActive int64
-		if req.Before == 0 {
-			includeActive = 1
-			if conversation.Kind == "ordinary" {
-				msg.RetryTurnId, msg.RetryMessageId, err = agent.RetryTarget(ctx, tx, conversation)
-				if err != nil {
-					return err
-				}
-				pending, err := q.AgentPendingQuestions(ctx, id)
-				if err != nil {
-					return err
-				}
-				for _, question := range pending {
-					msg.PendingQuestions = append(msg.PendingQuestions, asEvent(query.Event{Sequence: question.Sequence, TurnID: question.TurnID, Kind: question.Kind, Body: question.Body}))
-				}
-			}
-		}
-		operations := query.TimelineContextOperationsParams{ConversationID: id, FirstMessage: 1, IncludeActive: includeActive}
-		if len(rows) > 0 {
-			operations.FirstMessage = rows[0].Sequence
-			operations.LastMessage = rows[len(rows)-1].Sequence
-		}
-		if !msg.HasOlder && req.After == 0 {
-			operations.IncludeBeginning = 1
-		}
-		contextOperations, err := q.TimelineContextOperations(ctx, operations)
-		if err != nil {
-			return err
-		}
-		for _, operation := range contextOperations {
-			msg.ContextOperations = append(msg.ContextOperations, &v1.ContextOperation{
-				Id: operation.ID, Sequence: operation.Sequence, Action: operation.Action, State: operation.State,
-				TurnId: operation.TurnID, AfterMessageSequence: operation.AfterMessageSequence,
-				StartedAt: operation.StartedAt, FinishedAt: operation.FinishedAt,
-			})
-		}
-		turns, err := q.TimelineRuns(ctx, query.TimelineRunsParams{ConversationID: id, MessageTurns: string(ids), IncludeActive: includeActive})
-		if err != nil {
-			return err
-		}
-		turnIDs := make([]string, 0, len(turns))
-		for _, turn := range turns {
-			msg.Turns = append(msg.Turns, &v1.Turn{Id: turn.ID, State: turn.State, Error: turn.Error, RequiresConfirmation: turn.RequiresConfirmation != 0,
-				Mode: v1.TurnMode(turn.Mode), StartedAt: turn.StartedAt, FinishedAt: turn.FinishedAt})
-			turnIDs = append(turnIDs, turn.ID)
-		}
-		if conversation.Kind == "ordinary" {
-			fileTurnIDs, err := json.Marshal(append(messageTurns, turnIDs...))
-			if err != nil {
-				return err
-			}
-			msg.TurnFiles, err = timelineTurnFiles(ctx, q, conversation, rows, string(fileTurnIDs))
-			if err != nil {
-				return err
-			}
-		}
-		ids, err = json.Marshal(turnIDs)
-		if err != nil {
-			return err
-		}
-		process, err := q.TimelineProcessEvents(ctx, query.TimelineProcessEventsParams{ConversationID: id, TurnIds: string(ids)})
-		if err != nil {
-			return err
-		}
-		for _, value := range process {
-			msg.Process = append(msg.Process, asEvent(query.Event{Sequence: value.Sequence, TurnID: value.TurnID, Kind: value.Kind, Body: value.Body}))
-		}
-		return nil
-	})
-	return msg, err
-}
-
 func (s *Server) WatchConversation(ctx context.Context, req *connect.Request[v1.WatchConversationRequest], stream *connect.ServerStream[v1.WatchConversationResponse]) error {
 	return s.watchTimeline(ctx, req.Header(), req.Msg.Id, req.Msg.After, func(event *v1.Event) error { return stream.Send(&v1.WatchConversationResponse{Event: event}) })
 }
@@ -441,12 +299,12 @@ func (s *Server) watchTimeline(ctx context.Context, headers http.Header, owner s
 	if cursor < 0 {
 		return s.rpcError(ctx, agent.ErrInvalid)
 	}
-	store := s.Auth.DB.For(db.Conversations)
+	store := s.Auth.DB
 	changes, stop := store.WatchTimeline(owner)
 	defer stop()
 	revalidate := time.NewTicker(15 * time.Second)
 	defer revalidate.Stop()
-	if err := s.drainTimelineEvents(ctx, owner, &cursor, send); err != nil {
+	if err := s.drainTimelineEvents(ctx, account.ID, owner, &cursor, send); err != nil {
 		return err
 	}
 	for {
@@ -454,15 +312,15 @@ func (s *Server) watchTimeline(ctx context.Context, headers http.Header, owner s
 		case <-ctx.Done():
 			return ctx.Err()
 		case <-changes:
-			if err := s.drainTimelineEvents(ctx, owner, &cursor, send); err != nil {
+			if err := s.drainTimelineEvents(ctx, account.ID, owner, &cursor, send); err != nil {
 				return err
 			}
 		case <-revalidate.C:
 			if _, err := s.account(ctx, headers); err != nil {
 				return err
 			}
-			if _, err := s.Agents.Get(ctx, account.ID, owner); err != nil {
-				return s.rpcError(ctx, err)
+			if err := s.drainTimelineEvents(ctx, account.ID, owner, &cursor, send); err != nil {
+				return err
 			}
 			if err := send(nil); err != nil {
 				return err
@@ -471,18 +329,20 @@ func (s *Server) watchTimeline(ctx context.Context, headers http.Header, owner s
 	}
 }
 
-// drainTimelineEvents reads durable events for a conversation already authorized by the caller.
-func (s *Server) drainTimelineEvents(ctx context.Context, owner string, cursor *int64, send func(*v1.Event) error) error {
-	store := s.Auth.DB.For(db.Conversations)
+func (s *Server) drainTimelineEvents(ctx context.Context, account, owner string, cursor *int64, send func(*v1.Event) error) error {
 	for {
 		var floor int64
-		var events []query.Event
-		err := store.Transaction(ctx, func(tx *sql.Tx) error {
-			q := query.New(tx)
-			var err error
-			floor, err = q.TimelineStreamFloor(ctx, owner)
-			if err == nil && *cursor >= floor {
-				events, err = q.Events(ctx, query.EventsParams{ConversationID: owner, Sequence: *cursor})
+		var events []*ent.Event
+		err := s.Auth.DB.Read(ctx, func(tx *ent.Tx) error {
+			row, err := tx.Conversation.Query().Where(conversation.IDEQ(owner), conversation.AccountIDEQ(account)).
+				Select(conversation.FieldStreamFloor).Only(ctx)
+			if err != nil {
+				return err
+			}
+			floor = row.StreamFloor
+			if *cursor >= floor {
+				events, err = tx.Event.Query().Where(event.ConversationIDEQ(owner), event.IDGT(*cursor)).
+					Order(ent.Asc(event.FieldID)).Limit(128).All(ctx)
 			}
 			return err
 		})
@@ -498,7 +358,7 @@ func (s *Server) drainTimelineEvents(ctx context.Context, owner string, cursor *
 					return err
 				}
 			}
-			*cursor = item.Sequence
+			*cursor = item.ID
 		}
 		if len(events) < 128 {
 			return nil
@@ -546,7 +406,7 @@ func (s *Server) ListDevices(ctx context.Context, req *connect.Request[v1.ListDe
 	list, err := s.Devices.List(ctx, account.ID)
 	msg := &v1.ListDevicesResponse{PublicKey: s.Devices.PublicKey()}
 	for _, value := range list {
-		msg.Devices = append(msg.Devices, &v1.Device{Alias: value.Alias, Address: value.Address, Username: value.Username, Fingerprint: value.Fingerprint, Enabled: value.Enabled != 0, CheckedAt: value.CheckedAt, Connected: value.Connected != 0})
+		msg.Devices = append(msg.Devices, &v1.Device{Alias: value.Alias, Address: value.Address, Username: value.Username, Fingerprint: value.Fingerprint, Enabled: value.Enabled, CheckedAt: value.CheckedAt, Connected: value.Connected})
 	}
 	return response(msg, s.rpcError(ctx, err))
 }
@@ -560,11 +420,7 @@ func (s *Server) PutDevice(ctx context.Context, req *connect.Request[v1.PutDevic
 	if value == nil {
 		return nil, s.rpcError(ctx, agent.ErrInvalid)
 	}
-	var enabled int64
-	if value.Enabled {
-		enabled = 1
-	}
-	err = s.Devices.Put(ctx, query.Device{AccountID: account.ID, Alias: value.Alias, Address: value.Address, Username: value.Username, Fingerprint: value.Fingerprint, Enabled: enabled})
+	err = s.Devices.Put(ctx, device.Config{AccountID: account.ID, Alias: value.Alias, Address: value.Address, Username: value.Username, Fingerprint: value.Fingerprint, Enabled: value.Enabled})
 	return response(&v1.PutDeviceResponse{}, s.rpcError(ctx, err))
 }
 
@@ -573,19 +429,46 @@ func (s *Server) GetDiagnostics(ctx context.Context, req *connect.Request[v1.Get
 	if err != nil {
 		return nil, err
 	}
-	if account.Admin == 0 {
+	if !account.Admin {
 		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("需要管理员权限"))
 	}
 	msg := &v1.GetDiagnosticsResponse{}
-	if err := s.Auth.DB.For(db.Accounts).QueryRowContext(ctx, "SELECT count(*) FROM accounts").Scan(&msg.Accounts); err != nil {
-		return response(msg, s.rpcError(ctx, err))
-	}
-	runs, err := s.Auth.DB.For(db.Conversations).Q.DiagnosticActiveRuns(ctx)
-	if err != nil {
-		return response(msg, s.rpcError(ctx, err))
-	}
-	msg.Queued, msg.Running = runs.Queued, runs.Running
-	err = s.Auth.DB.For(db.Files).QueryRowContext(ctx, "SELECT count(*),coalesce(sum(size),0) FROM blobs").Scan(&msg.Blobs, &msg.BlobBytes)
+	err = s.Auth.DB.Read(ctx, func(tx *ent.Tx) error {
+		accounts, err := tx.Account.Query().Count(ctx)
+		if err != nil {
+			return err
+		}
+		msg.Accounts = int64(accounts)
+		var states []struct {
+			State run.State
+			Count int64
+		}
+		err = tx.Run.Query().Where(run.StateIn(run.StateQueued, run.StateRunning)).
+			GroupBy(run.FieldState).Aggregate(ent.Count()).Scan(ctx, &states)
+		if err != nil {
+			return err
+		}
+		for _, row := range states {
+			switch row.State {
+			case run.StateQueued:
+				msg.Queued = row.Count
+			case run.StateRunning:
+				msg.Running = row.Count
+			}
+		}
+		var totals []struct {
+			Count int64
+			Sum   *int64
+		}
+		if err := tx.Blob.Query().Aggregate(ent.Count(), ent.Sum(blobentity.FieldSize)).Scan(ctx, &totals); err != nil {
+			return err
+		}
+		msg.Blobs = totals[0].Count
+		if totals[0].Sum != nil {
+			msg.BlobBytes = *totals[0].Sum
+		}
+		return nil
+	})
 	return response(msg, s.rpcError(ctx, err))
 }
 
@@ -628,7 +511,7 @@ func (s *Server) SetSpeech(ctx context.Context, req *connect.Request[v1.SetSpeec
 	if _, err := s.Agents.Speech.Resolve(req.Msg.Voice); err != nil {
 		return nil, s.rpcError(ctx, agent.ErrInvalid)
 	}
-	_, err = s.Auth.DB.ExecContext(ctx, "UPDATE accounts SET speech_voice=? WHERE id=?", req.Msg.Voice, account.ID)
+	err = s.Auth.DB.Account.UpdateOneID(account.ID).SetSpeechVoice(req.Msg.Voice).Exec(ctx)
 	return response(&v1.SetSpeechResponse{}, s.rpcError(ctx, err))
 }
 

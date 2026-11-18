@@ -1,13 +1,17 @@
 package entstore
 
 import (
+	"bytes"
 	"context"
-	"crypto/rand"
+	"encoding/json"
 	"errors"
 	"fmt"
-	"net/url"
+	"io"
+	"log"
+	"log/slog"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -17,8 +21,8 @@ import (
 	"clara-cloud/ent/account"
 	"clara-cloud/ent/conversation"
 	"clara-cloud/ent/run"
+	"clara-cloud/internal/testutil/postgresfixture"
 	"entgo.io/ent/dialect"
-	"github.com/jackc/pgx/v5"
 )
 
 func TestStore(t *testing.T) {
@@ -26,36 +30,161 @@ func TestStore(t *testing.T) {
 		exerciseStore(t, Config{DataRoot: t.TempDir()}, dialect.SQLite)
 	})
 	t.Run("PostgreSQL", func(t *testing.T) {
-		dsn := os.Getenv("TEST_POSTGRES_DSN")
-		if dsn == "" {
-			t.Skip("TEST_POSTGRES_DSN is not configured")
-		}
-		ctx := t.Context()
-		conn, err := pgx.Connect(ctx, dsn)
-		if err != nil {
-			t.Fatalf("connect to test PostgreSQL: %v", err)
-		}
-		t.Cleanup(func() { _ = conn.Close(context.Background()) })
-		name := "clara_test_" + strings.ToLower(rand.Text())
-		identifier := pgx.Identifier{name}.Sanitize()
-		if _, err := conn.Exec(ctx, "CREATE SCHEMA "+identifier); err != nil {
-			t.Fatalf("create isolated test schema: %v", err)
-		}
-		t.Cleanup(func() {
-			ctx := context.Background()
-			if _, err := conn.Exec(ctx, "DROP SCHEMA IF EXISTS "+identifier+" CASCADE"); err != nil {
-				t.Errorf("remove test schema: %v", err)
+		exerciseStore(t, Config{DataRoot: t.TempDir(), DatabaseURL: postgresfixture.DSN(t)}, dialect.Postgres)
+	})
+}
+
+func TestStoreEntLogLevels(t *testing.T) {
+	for _, level := range []slog.Level{slog.LevelDebug, slog.LevelInfo} {
+		t.Run(level.String(), func(t *testing.T) {
+			var output bytes.Buffer
+			previousLogger, previousWriter, previousFlags := slog.Default(), log.Writer(), log.Flags()
+			slog.SetDefault(slog.New(slog.NewJSONHandler(&output, &slog.HandlerOptions{Level: level, AddSource: true})))
+			t.Cleanup(func() {
+				slog.SetDefault(previousLogger)
+				log.SetOutput(previousWriter)
+				log.SetFlags(previousFlags)
+			})
+
+			ctx := t.Context()
+			store, err := Initialize(ctx, Config{DataRoot: t.TempDir()})
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = store.Close() })
+			if _, err := store.Installation.Get(ctx, installationID); err != nil {
+				t.Fatal(err)
+			}
+
+			if level == slog.LevelInfo {
+				if output.Len() != 0 {
+					t.Fatalf("unexpected Ent logs at info level: %s", &output)
+				}
+				return
+			}
+
+			const runID = "debug-checkpoint"
+			payload := bytes.Repeat([]byte{0, 253, 255, 17}, 4096)
+			if err := store.Account.Create().SetID("owner").SetEmail("debug@example.test").SetPasswordHash("demo").SetCreatedAt(1).Exec(ctx); err != nil {
+				t.Fatal(err)
+			}
+			if err := store.Conversation.Create().SetID("chat").SetAccountID("owner").SetKind(conversation.KindOrdinary).SetTitle("chat").SetUpdatedAt(1).Exec(ctx); err != nil {
+				t.Fatal(err)
+			}
+			if err := store.Run.Create().SetID(runID).SetConversationID("chat").SetSequence(1).SetKind(run.KindOrdinary).
+				SetState(run.StateRunning).SetStartedAt(1).Exec(ctx); err != nil {
+				t.Fatal(err)
+			}
+			var updateLine, txQueryLine int
+			if err := store.Write(ctx, func(tx *ent.Tx) error {
+				_, _, updateLine, _ = runtime.Caller(0)
+				if err := tx.Run.Update().Where(run.IDEQ(runID)).SetCheckpoint(payload).Exec(ctx); err != nil {
+					return err
+				}
+				_, _, txQueryLine, _ = runtime.Caller(0)
+				_, err := tx.Run.Query().Where(run.CheckpointEQ(payload), run.IDEQ(runID)).Only(ctx)
+				return err
+			}); err != nil {
+				t.Fatal(err)
+			}
+			_, file, queryLine, _ := runtime.Caller(0)
+			saved, err := store.Run.Query().Where(run.CheckpointEQ(payload), run.IDEQ(runID)).Only(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !bytes.Equal(saved.Checkpoint, payload) {
+				t.Fatal("database checkpoint differs from the bound bytes")
+			}
+
+			wantArgs := fmt.Sprintf("args=[<%d bytes> %s]", len(payload), runID)
+			wantCallLines := map[string]int{
+				"driver.Query: query=SELECT": queryLine + 1,
+				").Query: query=SELECT":      txQueryLine + 1,
+				").Exec: query=UPDATE":       updateLine + 1,
+			}
+			var messages strings.Builder
+			decoder := json.NewDecoder(&output)
+			for {
+				var record struct {
+					Level     string        `json:"level"`
+					Component string        `json:"component"`
+					Message   string        `json:"msg"`
+					Duration  time.Duration `json:"duration"`
+					Source    slog.Source   `json:"source"`
+				}
+				err := decoder.Decode(&record)
+				if err == io.EOF {
+					break
+				}
+				if err != nil {
+					t.Fatal(err)
+				}
+				if record.Level != "DEBUG" || record.Component != "ent" {
+					t.Fatalf("unexpected Ent log attributes: %v", record)
+				}
+				messages.WriteString(record.Message + "\n")
+				if !strings.Contains(record.Message, wantArgs) {
+					continue
+				}
+				for operation, wantLine := range wantCallLines {
+					if !strings.Contains(record.Message, operation) {
+						continue
+					}
+					if record.Duration <= 0 {
+						t.Errorf("Ent %q duration = %s, want a positive duration", operation, record.Duration)
+					}
+					if record.Source.File != file || record.Source.Line != wantLine ||
+						!strings.Contains(record.Source.Function, ".TestStoreEntLogLevels") {
+						t.Errorf("Ent %q source = %+v, want %s:%d in TestStoreEntLogLevels", operation, record.Source, file, wantLine)
+					}
+					delete(wantCallLines, operation)
+				}
+			}
+			logs := messages.String()
+			for _, want := range []string{"driver.Query: query=SELECT", "args=[" + installationID + "]", "driver.BeginTx(", "): committed"} {
+				if !strings.Contains(logs, want) {
+					t.Errorf("Ent debug logs missing %q", want)
+				}
+			}
+			if strings.Contains(logs, "[0 253 255 17 0 253 255 17 ") {
+				t.Error("Ent debug logs contain raw checkpoint bytes")
+			}
+			for operation := range wantCallLines {
+				t.Errorf("Ent debug logs missing %q on %q", wantArgs, operation)
 			}
 		})
-		target, err := url.Parse(dsn)
-		if err != nil {
-			t.Fatal("TEST_POSTGRES_DSN must be a PostgreSQL URL")
+	}
+}
+
+func TestPostgreSQLServerLock(t *testing.T) {
+	cfg := Config{DataRoot: t.TempDir(), DatabaseURL: postgresfixture.DSN(t)}
+	ctx := t.Context()
+	server, err := InitializeServer(ctx, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = server.Close() })
+	second := cfg
+	second.DataRoot = t.TempDir()
+	if duplicate, err := InitializeServer(ctx, second); !errors.Is(err, ErrDatabaseInUse) {
+		if duplicate != nil {
+			_ = duplicate.Close()
 		}
-		params := target.Query()
-		params.Set("search_path", name)
-		target.RawQuery = params.Encode()
-		exerciseStore(t, Config{DataRoot: t.TempDir(), DatabaseURL: target.String()}, dialect.Postgres)
-	})
+		t.Fatalf("simultaneous server returned %v", err)
+	}
+	admin, err := Open(ctx, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer admin.Close()
+	if err := server.Close(); err != nil {
+		t.Fatal(err)
+	}
+	restarted, err := InitializeServer(ctx, second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer restarted.Close()
 }
 
 func exerciseStore(t *testing.T, cfg Config, wantDialect string) {

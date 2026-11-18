@@ -6,6 +6,10 @@ import (
 	"testing"
 	"time"
 
+	"clara-cloud/ent/channeldelivery"
+	"clara-cloud/ent/message"
+	"clara-cloud/ent/residentevent"
+	"clara-cloud/ent/submission"
 	"clara-code/pkg/model"
 )
 
@@ -45,7 +49,7 @@ func TestConversationAgentModelInput(t *testing.T) {
 	chat := ordinaryTest(t, s)
 	created := time.Date(2026, time.November, 12, 8, 0, 0, 123*int(time.Millisecond), time.UTC)
 	first := submitTest(t, s, chat.ID, "账户消息", "queue")
-	if _, err := s.DB.ExecContext(ctx, "UPDATE messages SET created_at=? WHERE id=?", created.UnixMilli(), first.MessageID); err != nil {
+	if err := s.DB.Message.Update().Where(message.KeyEQ(first.MessageID)).SetCreatedAt(created.UnixMilli()).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	j := nextJob(t, s, chat.ID)
@@ -64,14 +68,14 @@ func TestConversationAgentModelInput(t *testing.T) {
 	if queued.Status != "queued" {
 		t.Fatalf("expected queued input: %+v", queued)
 	}
-	if _, err := s.DB.ExecContext(ctx, "UPDATE submissions SET created_at=? WHERE id=?", created.Add(time.Second).UnixMilli(), queued.MessageID); err != nil {
+	if err := s.DB.Submission.Update().Where(submission.KeyEQ(queued.MessageID)).SetCreatedAt(created.Add(time.Second).UnixMilli()).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	steered := dispatchTest(t, s, parent, manageInput{ID: chat.ID, Text: "主 Agent 消息", ReplyTo: first.MessageID, Mode: "steer"})
 	if steered.TurnID != j.turn {
 		t.Fatalf("steering targeted %q, want %q", steered.TurnID, j.turn)
 	}
-	if _, err := s.DB.ExecContext(ctx, "UPDATE messages SET created_at=? WHERE id=?", created.Add(2*time.Second).UnixMilli(), steered.MessageID); err != nil {
+	if err := s.DB.Message.Update().Where(message.KeyEQ(steered.MessageID)).SetCreatedAt(created.Add(2 * time.Second).UnixMilli()).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	supervisorInput := expectedModelInput{
@@ -84,7 +88,7 @@ func TestConversationAgentModelInput(t *testing.T) {
 	}
 	supervisorInput.check(t, input[0])
 
-	if _, err := s.DB.ExecContext(ctx, "UPDATE messages SET created_at=0 WHERE id=?", first.MessageID); err != nil {
+	if err := s.DB.Message.Update().Where(message.KeyEQ(first.MessageID)).SetCreatedAt(0).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	resumed, err := s.begin(ctx, j)
@@ -125,7 +129,8 @@ func TestResidentAgentModelInput(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.DB.ExecContext(ctx, "INSERT INTO channel_bindings(id,account_id,platform,peer,credential,credential_hash,enabled) VALUES('telegram-binding','one','telegram','peer',x'01','hash',1)"); err != nil {
+	if err := s.DB.ChannelBinding.Create().SetID("telegram-binding").SetAccountID("one").SetPlatform("telegram").
+		SetPeer("peer").SetCredential([]byte{1}).SetCredentialHash("hash").SetEnabled(true).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.Clara.SendChannel(ctx, "one", resident.ID, "Telegram message", "incoming", "telegram-binding", "original-reply-key", []byte{1}, nil); err != nil {
@@ -136,10 +141,10 @@ func TestResidentAgentModelInput(t *testing.T) {
 	}
 	j := nextJob(t, s, resident.ID)
 	created := time.Date(2026, time.November, 12, 8, 0, 0, 123*int(time.Millisecond), time.UTC)
-	if _, err := s.DB.ExecContext(ctx, "UPDATE messages SET created_at=? WHERE conversation_id=?", created.UnixMilli(), resident.ID); err != nil {
+	if err := s.DB.Message.Update().Where(message.ConversationIDEQ(resident.ID)).SetCreatedAt(created.UnixMilli()).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.DB.ExecContext(ctx, "UPDATE resident_events SET created_at=? WHERE run_id=?", created.Add(time.Second).UnixMilli(), j.turn); err != nil {
+	if err := s.DB.ResidentEvent.Update().Where(residentevent.RunIDEQ(j.turn)).SetCreatedAt(created.Add(time.Second).UnixMilli()).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	state, err := s.begin(ctx, j)
@@ -160,9 +165,9 @@ func TestResidentAgentModelInput(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		countTest(t, s, 1, "SELECT count(*) FROM messages WHERE id=? AND reply_to=? AND channel_id=?", receipt.ID, want.id, want.channel)
+		countTest(t, 1, s.DB.Message.Query().Where(message.KeyEQ(receipt.ID), message.ReplyToEQ(want.id), message.ChannelIDEQ(want.channel)))
 	}
-	countTest(t, s, 1, "SELECT count(*) FROM channel_outbox WHERE reply_key='original-reply-key' AND binding_id='telegram-binding'")
+	countTest(t, 1, s.DB.ChannelDelivery.Query().Where(channeldelivery.ReplyKeyEQ("original-reply-key"), channeldelivery.BindingIDEQ("telegram-binding")))
 	expectedModelInput{
 		channel: "internal", id: resident.ID + ":tick:tick-input", event: "tick", timestamp: "2026-11-12T08:00:01.123Z", body: "Tick event",
 	}.check(t, input[2])

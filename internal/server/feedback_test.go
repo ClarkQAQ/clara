@@ -10,29 +10,23 @@ import (
 	"clara-cloud/internal/agent"
 	"clara-cloud/internal/auth"
 	"clara-cloud/internal/config"
-	"clara-cloud/internal/db"
 	v1 "clara-cloud/internal/rpc/clara/v1"
 	"clara-cloud/internal/rpc/clara/v1/clarav1connect"
+	"clara-cloud/internal/testutil"
 	"connectrpc.com/connect"
 )
 
 func TestMessageFeedbackRPC(t *testing.T) {
 	ctx := context.Background()
-	database, err := db.Open(ctx, t.TempDir())
+	database, err := testutil.Open(ctx, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer database.Close()
 	cfg := config.Env{Registration: true, SessionTTL: time.Hour}
 	accounts := auth.Service{DB: database, Config: cfg}
-	admin, err := accounts.Register(ctx, "admin@example.test", "admin-test-password")
-	if err != nil {
-		t.Fatal(err)
-	}
-	owner, err := accounts.Register(ctx, "feedback@example.test", "feedback-test-password")
-	if err != nil {
-		t.Fatal(err)
-	}
+	admin := seedServerAccount(t, ctx, database, "admin@example.test", true)
+	owner := seedServerAccount(t, ctx, database, "feedback@example.test", false)
 	adminToken, err := accounts.Issue(ctx, admin.ID)
 	if err != nil {
 		t.Fatal(err)
@@ -50,13 +44,10 @@ func TestMessageFeedbackRPC(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := agents.DB.ExecContext(ctx, `WITH RECURSIVE numbers(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM numbers WHERE n<30)
-		INSERT INTO messages(id,conversation_id,turn_id,role,body,created_at)
-		SELECT 'input-'||n,?,'','user','对话上下文',n FROM numbers`, chat.ID); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := agents.DB.ExecContext(ctx, `INSERT INTO messages(id,conversation_id,turn_id,role,body,attachments,created_at)
-		VALUES('target',?,'','assistant','被评价的回复','[{"path":"/file.txt","name":"file.txt"}]',31)`, chat.ID); err != nil {
+	seedUserMessages(t, ctx, database.Message, chat.ID, "input-", "对话上下文", 30, 0)
+	if err := database.Message.Create().SetKey("target").SetConversationID(chat.ID).SetTurnID("").
+		SetRole("assistant").SetBody("被评价的回复").SetAttachments([]byte(`[{"path":"/file.txt","name":"file.txt"}]`)).
+		SetCreatedAt(31).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 

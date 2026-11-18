@@ -3,14 +3,14 @@ package agent
 import (
 	"cmp"
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"slices"
 	"strings"
 	"unicode/utf8"
 
-	"clara-cloud/internal/db/query"
+	"clara-cloud/ent"
+	"clara-cloud/ent/run"
 	"clara-cloud/internal/relay"
 	"clara-code/pkg/core/prompt"
 	"clara-code/pkg/model"
@@ -124,55 +124,51 @@ func (s *Service) InspectContext(ctx context.Context, account, conversation stri
 
 func (s *Service) readContextInspection(ctx context.Context, account, conversation string, before, version *int64, inspection *ContextInspection) (job, *checkpoint, error) {
 	var j job
-	tx, err := s.DB.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
-	if err != nil {
-		return j, nil, err
-	}
-	defer tx.Rollback()
-	q := query.New(tx)
-	selected, err := q.Conversation(ctx, query.ConversationParams{AccountID: account, ID: conversation})
-	if err != nil {
-		return j, nil, err
-	}
-	working, err := q.AgentWorkingContext(ctx, conversation)
-	if err != nil {
-		return j, nil, err
-	}
-	if version != nil && *version != working.Version {
-		return j, nil, ErrContextChanged
-	}
-	inspection.Version = working.Version
+	var working *ent.AgentContext
 	var runningCheckpoint []byte
-	if before == nil {
+	err := s.DB.Read(ctx, func(tx *ent.Tx) error {
+		client := tx.Client()
+		selected, err := ownedConversation(ctx, client, account, conversation)
+		if err != nil {
+			return err
+		}
+		working, err = workingContext(ctx, client, conversation)
+		if err != nil {
+			return err
+		}
+		if version != nil && *version != working.Version {
+			return ErrContextChanged
+		}
+		inspection.Version = working.Version
+		if before != nil {
+			return nil
+		}
 		inspection.InspectedAt = now()
-		j = job{conversation: conversation, account: account, title: selected.Title, kind: selected.Kind, cwd: selected.Cwd,
-			modelAlias: selected.ModelAlias, effort: selected.ReasoningEffort, plan: selected.PlanMode != 0, temporary: selected.Temporary != 0}
-		j.project, err = readProject(ctx, q, account, selected.GroupID)
+		j = job{conversation: conversation, account: account, title: selected.Title, kind: string(selected.Kind), cwd: selected.Cwd,
+			modelAlias: selected.ModelAlias, effort: selected.ReasoningEffort, plan: selected.PlanMode, temporary: selected.Temporary}
+		j.project, err = readProject(ctx, client, account, selected.GroupID)
 		if err != nil {
-			return j, nil, err
+			return err
 		}
-		active, err := q.AgentActiveContextRun(ctx, conversation)
-		if err != nil && !errors.Is(err, sql.ErrNoRows) {
-			return j, nil, err
+		active, err := tx.Run.Query().Where(run.ConversationIDEQ(conversation), activeRunState()).Only(ctx)
+		if err != nil && !ent.IsNotFound(err) {
+			return err
 		}
-		if err == nil {
+		if active != nil {
 			inspection.Active = true
-			inspection.activeState = active.State
-			j.turn, j.modelAlias, j.effort, j.plan = active.ID, active.ModelAlias, active.ReasoningEffort, active.PlanMode != 0
-		}
-		if active.State == "running" {
-			run, err := q.AgentRunningCheckpoint(ctx, conversation)
-			if err != nil {
-				return j, nil, err
+			inspection.activeState = string(active.State)
+			j.turn, j.modelAlias, j.effort = active.ID, active.ModelAlias, active.ReasoningEffort
+			if active.PlanMode != nil {
+				j.plan = *active.PlanMode
 			}
-			runningCheckpoint = run.Checkpoint
+			if active.State == run.StateRunning {
+				runningCheckpoint = active.Checkpoint
+			}
 		}
-		inspection.Usage, err = readLatestContextUsage(ctx, q, conversation)
-		if err != nil {
-			return j, nil, err
-		}
-	}
-	if err := tx.Commit(); err != nil {
+		inspection.Usage, err = readLatestContextUsage(ctx, client, conversation)
+		return err
+	})
+	if err != nil {
 		return j, nil, err
 	}
 	state := &checkpoint{PromptWindow: working.PromptWindow}

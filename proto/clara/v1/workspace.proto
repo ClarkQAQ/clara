@@ -4,109 +4,241 @@ package clara.v1;
 
 option go_package = "clara-cloud/internal/rpc/clara/v1;clarav1";
 
+// File 描述账号工作空间中的文件或目录。
 message File {
+  // 工作空间内以 / 开头的路径。
   string path = 1;
+  // 为 true 时表示目录。
   bool directory = 2;
+  // 文件大小，单位为字节。
   int64 size = 3;
+  // 最后修改时间，Unix 毫秒时间戳。
   int64 modified_at = 4;
 }
 
+// Device 描述账号的 SSH 设备配置及最近一次探测结果。
 message Device {
+  // 账号内唯一的设备别名，用于 SSH 和 SFTP 路径。
   string alias = 1;
+  // SSH 主机和端口，格式为 host:port。
   string address = 2;
+  // SSH 登录用户名。
   string username = 3;
+  // 可信主机公钥指纹，格式为 SHA256:<指纹>。
   string fingerprint = 4;
+  // 是否允许 Clara 访问设备。保存时可传 false 和空地址，仅停用现有设备。
   bool enabled = 5;
+  // 最近一次探测时间，Unix 毫秒时间戳。为 0 时表示尚未探测。
   int64 checked_at = 6;
+  // 最近一次 SFTP 探测是否成功。
   bool connected = 7;
 }
 
-message ListFilesRequest { string path = 1; string term = 2; }
+// ListFilesRequest 指定要列出或搜索的工作空间目录。
+message ListFilesRequest {
+  // 目录路径，留空时使用根目录 /。
+  string path = 1;
+  // 搜索词。留空时列出直接子项，否则在子树中按相对路径匹配，最多返回 500 项。
+  string term = 2;
+}
 
-message ListFilesResponse { repeated File files = 1; }
+// ListFilesResponse 返回匹配的工作空间条目。
+message ListFilesResponse {
+  // 匹配的文件和目录。
+  repeated File files = 1;
+}
 
+// Skill 描述账号已安装的技能。
 message Skill {
+  // 技能显示名称，缺少有效清单名称时使用目录名。
   string name = 1;
+  // 技能清单中的用途说明。
   string description = 2;
+  // 技能清单 SKILL.md 在 Clara 虚拟文件系统中的路径。
   string path = 3;
 }
 
+// ListSkillsRequest 请求枚举当前账号的技能。
 message ListSkillsRequest {}
 
-message ListSkillsResponse { repeated Skill skills = 1; }
+// ListSkillsResponse 是技能清单流中的一批结果。
+message ListSkillsResponse {
+  // 本批有效技能，最多 32 项。空清单时可以直接结束流。
+  repeated Skill skills = 1;
+}
 
+// ListDevicesRequest 请求列出当前账号的设备和服务的 SSH 公钥。
 message ListDevicesRequest {}
 
-message ListDevicesResponse { repeated Device devices = 1; string public_key = 2; }
+// ListDevicesResponse 返回设备列表和安装在远程主机上的公钥。
+message ListDevicesResponse {
+  // 按别名排序的设备配置和最近探测状态。
+  repeated Device devices = 1;
+  // authorized_keys 格式的服务 SSH 公钥。服务未配置 SSH 密钥时为空。
+  string public_key = 2;
+}
 
-message PutDeviceRequest { Device device = 1; }
+// PutDeviceRequest 按设备别名创建、更新或停用设备。
+message PutDeviceRequest {
+  // 要保存的配置。探测时间和连接结果由服务端维护。
+  Device device = 1;
+}
 
+// PutDeviceResponse 确认设备操作成功。
 message PutDeviceResponse {}
 
+// GetSpeechRequest 请求读取当前账号的语音配置。
 message GetSpeechRequest {}
 
+// GetSpeechResponse 返回可选语音和当前选择。
 message GetSpeechResponse {
+  // 服务配置的语音别名。未启用语音合成时为空。
   repeated string voices = 1;
+  // 账号选择的语音。账号未选择且服务已启用时，返回部署默认语音。
   string selected = 2;
 }
 
-message SetSpeechRequest { string voice = 1; }
+// SetSpeechRequest 设置账号的语音选择。
+message SetSpeechRequest {
+  // 可用语音别名。留空时清除账号选择并使用部署默认语音。
+  string voice = 1;
+}
 
+// SetSpeechResponse 确认语音选择保存成功。
 message SetSpeechResponse {}
 
-message SynthesizeSpeechRequest { string text = 1; }
+// SynthesizeSpeechRequest 指定要合成语音的文本。
+message SynthesizeSpeechRequest {
+  // 使用账号当前语音朗读的文本。
+  string text = 1;
+}
 
-message SynthesizeSpeechResponse { string path = 1; }
+// SynthesizeSpeechResponse 返回合成音频的工作空间位置。
+message SynthesizeSpeechResponse {
+  // 生成的 WAV 文件路径。
+  string path = 1;
+}
 
-message CreateDownloadRequest { string path = 1; }
+// CreateDownloadRequest 指定要为其签发临时下载链接的文件。
+message CreateDownloadRequest {
+  // 工作空间内已存在的文件路径。
+  string path = 1;
+}
 
-message CreateDownloadResponse { string url = 1; int64 expires_at = 2; }
+// CreateDownloadResponse 返回绑定到文件当前内容的签名链接。
+message CreateDownloadResponse {
+  // 同源下载地址，可在到期前直接获取。文件内容改变时链接失效。
+  string url = 1;
+  // 链接到期时间，Unix 毫秒时间戳。
+  int64 expires_at = 2;
+}
 
-message MakeDirectoryRequest { string path = 1; }
+// MakeDirectoryRequest 指定要创建的工作空间目录。
+message MakeDirectoryRequest {
+  // 新目录路径。父目录应已存在。
+  string path = 1;
+}
 
+// MakeDirectoryResponse 确认目录创建成功。
 message MakeDirectoryResponse {}
 
-message MoveFileRequest { string from = 1; string to = 2; }
+// MoveFileRequest 指定要移动或重命名的工作空间条目。
+message MoveFileRequest {
+  // 源文件或源目录路径。
+  string from = 1;
+  // 新路径，父目录应已存在。
+  string to = 2;
+}
 
+// MoveFileResponse 确认移动成功。
 message MoveFileResponse {}
 
-message CopyFileRequest { string from = 1; string to = 2; }
+// CopyFileRequest 指定要复制的工作空间条目。
+message CopyFileRequest {
+  // 源文件或源目录路径。复制目录时包含子项。
+  string from = 1;
+  // 新路径，父目录应已存在。
+  string to = 2;
+}
 
+// CopyFileResponse 确认复制成功。
 message CopyFileResponse {}
 
-message DeleteFileRequest { string path = 1; bool recursive = 2; }
+// DeleteFileRequest 指定要移入回收站的工作空间条目。
+message DeleteFileRequest {
+  // 文件或目录路径。
+  string path = 1;
+  // 为 true 时允许一并删除目录中的子项。
+  bool recursive = 2;
+}
 
+// DeleteFileResponse 确认删除成功。
 message DeleteFileResponse {}
 
+// TrashItem 描述当前账号回收站中仍可恢复的条目。
 message TrashItem {
+  // 回收站条目标识，用于恢复或永久删除。
   string id = 1;
+  // 删除前的工作空间路径。
   string path = 2;
+  // 为 true 时表示删除的是目录。
   bool directory = 3;
+  // 条目占用的逻辑存储空间，单位为字节。
   int64 size = 4;
+  // 移入回收站的时间，Unix 毫秒时间戳。
   int64 deleted_at = 5;
+  // 可恢复期限的结束时间，Unix 毫秒时间戳。
   int64 expires_at = 6;
 }
 
-message ListTrashRequest { string page_token = 1; }
+// ListTrashRequest 分页列出当前账号回收站的条目。
+message ListTrashRequest {
+  // 上一页返回的 nextPageToken。留空时读取第一页。
+  string page_token = 1;
+}
 
+// ListTrashResponse 返回仍可恢复的回收站条目和分页信息。
 message ListTrashResponse {
+  // 本页回收站条目，最多 50 项。
   repeated TrashItem items = 1;
+  // 读取下一页的游标。为空时已到最后一页。
   string next_page_token = 2;
+  // 新删除条目的保留时长，单位为毫秒。
   int64 retention_millis = 3;
 }
 
-message RestoreTrashRequest { string id = 1; }
+// RestoreTrashRequest 指定要恢复到原路径的回收站条目。
+message RestoreTrashRequest {
+  // 尚未到期的回收站条目标识。
+  string id = 1;
+}
 
+// RestoreTrashResponse 确认条目恢复成功。
 message RestoreTrashResponse {}
 
-message PurgeTrashRequest { string id = 1; }
+// PurgeTrashRequest 指定要永久删除的回收站条目。
+message PurgeTrashRequest {
+  // 回收站条目标识。
+  string id = 1;
+}
 
+// PurgeTrashResponse 确认永久删除成功。
 message PurgeTrashResponse {}
 
+// ClearTrashRequest 请求永久删除当前账号回收站中的全部工作空间条目。
 message ClearTrashRequest {}
 
+// ClearTrashResponse 确认回收站已清空。
 message ClearTrashResponse {}
 
-message ProbeDeviceRequest { string alias = 1; }
+// ProbeDeviceRequest 指定要尝试连接的已启用设备。
+message ProbeDeviceRequest {
+  // 设备别名。
+  string alias = 1;
+}
 
-message ProbeDeviceResponse { bool connected = 1; }
+// ProbeDeviceResponse 返回本次 SFTP 探测结果。
+message ProbeDeviceResponse {
+  // 为 true 时表示设备通过主机指纹校验且 SFTP 连接成功。
+  bool connected = 1;
+}

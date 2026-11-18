@@ -2,42 +2,63 @@ package agent
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"time"
 
-	"clara-cloud/internal/db/query"
+	"clara-cloud/ent"
+	"clara-cloud/ent/contextoperation"
+	"clara-cloud/ent/conversation"
+	"clara-cloud/ent/conversationcreaterequest"
+	"clara-cloud/ent/event"
+	"clara-cloud/ent/message"
+	"clara-cloud/ent/run"
+	"clara-cloud/internal/db/entstore"
+	entsql "entgo.io/ent/dialect/sql"
 )
 
 var ErrTemporaryConversation = errors.New("请先将临时聊天保存到历史记录")
 
 const temporaryConversationIdleLimit = 24 * time.Hour
 
-func (s *Service) CreateTemporaryConversation(ctx context.Context, account, title, request string) (query.Conversation, error) {
+func (s *Service) CreateTemporaryConversation(ctx context.Context, account, title, request string) (*ent.Conversation, error) {
 	return s.createConversation(ctx, account, title, false, "", request, true, ModelSelection{})
 }
 
-func (s *Service) SaveTemporaryConversation(ctx context.Context, account, id string) (query.Conversation, error) {
+func (s *Service) SaveTemporaryConversation(ctx context.Context, account, id string) (*ent.Conversation, error) {
 	if id == "" {
-		return query.Conversation{}, ErrInvalid
+		return nil, ErrInvalid
 	}
-	var saved query.Conversation
-	err := s.DB.Transaction(ctx, func(tx *sql.Tx) error {
-		q := query.New(tx)
-		value, err := q.Conversation(ctx, query.ConversationParams{AccountID: account, ID: id})
+	var saved *ent.Conversation
+	err := s.DB.Write(ctx, func(tx *ent.Tx) error {
+		value, err := lockOwnedConversation(ctx, s.DB, tx, account, id)
 		if err != nil {
 			return err
 		}
-		if value.Kind != "ordinary" {
+		if value.Kind != conversation.KindOrdinary {
 			return ErrNotOrdinary
 		}
-		if value.Temporary == 0 {
+		if !value.Temporary {
 			saved = value
 			return nil
 		}
-		saved, err = q.SaveTemporaryConversation(ctx, query.SaveTemporaryConversationParams{
-			ID: id, AccountID: account, UpdatedAt: now(),
-		})
+		latest, err := tx.Message.Query().Where(message.ConversationIDEQ(id), message.RoleEQ("assistant"),
+			func(m *entsql.Selector) {
+				r := entsql.Table(run.Table)
+				m.Where(entsql.Exists(entsql.Select(r.C(run.FieldID)).From(r).Where(entsql.And(
+					entsql.ColumnsEQ(r.C(run.FieldID), m.C(message.FieldTurnID)),
+					entsql.ColumnsEQ(r.C(run.FieldConversationID), m.C(message.FieldConversationID)),
+					entsql.EQ(r.C(run.FieldKind), run.KindOrdinary),
+					entsql.EQ(r.C(run.FieldState), run.StateCompleted),
+				))))
+			}).Order(message.ByID(entsql.OrderDesc())).FirstID(ctx)
+		if err != nil && !ent.IsNotFound(err) {
+			return err
+		}
+		saved, err = tx.Conversation.UpdateOneID(id).SetTemporary(false).
+			SetUpdatedAt(now()).SetReadSequence(max(value.ReadSequence, latest)).Save(ctx)
+		if err == nil {
+			s.DB.NotifyAccountActivityAfterCommit(tx, account)
+		}
 		return err
 	})
 	return saved, err
@@ -49,28 +70,26 @@ func (s *Service) DiscardTemporaryConversation(ctx context.Context, account, id 
 	}
 	var turn, operation string
 	var deleted bool
-	err := s.DB.Transaction(ctx, func(tx *sql.Tx) error {
-		q := query.New(tx)
-		value, err := q.Conversation(ctx, query.ConversationParams{AccountID: account, ID: id})
-		if errors.Is(err, sql.ErrNoRows) {
+	err := s.DB.Write(ctx, func(tx *ent.Tx) error {
+		value, err := lockOwnedConversation(ctx, s.DB, tx, account, id)
+		if ent.IsNotFound(err) {
 			return nil
 		}
-		if err != nil || value.Temporary == 0 {
+		if err != nil || !value.Temporary {
 			return err
 		}
-		turn, err = q.AgentActiveRun(ctx, id)
-		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		turn, err = temporaryActiveTurn(ctx, tx, id)
+		if err != nil {
 			return err
 		}
-		operation, err = q.ActiveManualContextOperation(ctx, id)
-		if err != nil && !errors.Is(err, sql.ErrNoRows) {
-			return err
-		}
-		if err := q.DeleteAgentConversation(ctx, id); err != nil {
+		operation, err = tx.ContextOperation.Query().Where(contextoperation.ConversationIDEQ(id),
+			contextoperation.TurnIDEQ(""), contextoperation.StateEQ(contextoperation.StateRunning)).
+			Select(contextoperation.FieldKey).String(ctx)
+		if err != nil && !ent.IsNotFound(err) {
 			return err
 		}
 		deleted = true
-		return nil
+		return deleteTemporaryConversation(ctx, tx, value)
 	})
 	if err == nil && deleted {
 		s.cancelConversationTitle(id)
@@ -84,22 +103,72 @@ func (s *Service) DiscardTemporaryConversation(ctx context.Context, account, id 
 	return err
 }
 
+func temporaryActiveTurn(ctx context.Context, tx *ent.Tx, id string) (string, error) {
+	turn, err := tx.Run.Query().Where(run.ConversationIDEQ(id), run.KindEQ(run.KindOrdinary),
+		run.StateIn(run.StateQueued, run.StateRunning)).OnlyID(ctx)
+	return turn, ent.MaskNotFound(err)
+}
+
+func deleteTemporaryConversation(ctx context.Context, tx *ent.Tx, value *ent.Conversation) error {
+	if err := tx.ConversationCreateRequest.Update().Where(
+		conversationcreaterequest.AccountIDEQ(value.AccountID),
+		conversationcreaterequest.ConversationIDEQ(value.ID),
+		conversationcreaterequest.TemporaryEQ(true),
+	).SetTitle("").Exec(ctx); err != nil {
+		return err
+	}
+	if err := entstore.DeleteConversationDeliveries(ctx, tx, value.ID); err != nil {
+		return err
+	}
+	return tx.Conversation.DeleteOneID(value.ID).Exec(ctx)
+}
+
 func (s *Service) PruneTemporaryConversations(ctx context.Context) error {
-	var turns []string
-	var deleted []string
-	err := s.DB.Transaction(ctx, func(tx *sql.Tx) error {
-		q := query.New(tx)
-		rows, err := q.IdleTemporaryConversations(ctx, now()-temporaryConversationIdleLimit.Milliseconds())
+	var turns, deleted []string
+	cutoff := now() - temporaryConversationIdleLimit.Milliseconds()
+	err := s.DB.Write(ctx, func(tx *ent.Tx) error {
+		ids, err := tx.Conversation.Query().Where(conversation.TemporaryEQ(true), conversation.UpdatedAtLTE(cutoff)).
+			Order(conversation.ByID()).IDs(ctx)
 		if err != nil {
 			return err
 		}
-		for _, row := range rows {
-			if err := q.DeleteAgentConversation(ctx, row.ID); err != nil {
+		for _, id := range ids {
+			row, err := s.DB.LockConversation(ctx, tx, id)
+			if ent.IsNotFound(err) {
+				continue
+			}
+			if err != nil {
 				return err
 			}
-			deleted = append(deleted, row.ID)
-			if row.TurnID != "" {
-				turns = append(turns, row.TurnID)
+			if !row.Temporary || row.UpdatedAt > cutoff {
+				continue
+			}
+			busy, err := tx.ContextOperation.Query().Where(contextoperation.ConversationIDEQ(id),
+				contextoperation.TurnIDEQ(""), contextoperation.StateEQ(contextoperation.StateRunning)).Exist(ctx)
+			if err != nil {
+				return err
+			}
+			if busy {
+				continue
+			}
+			latest, err := tx.Event.Query().Where(event.ConversationIDEQ(id)).
+				Order(event.ByID(entsql.OrderDesc())).First(ctx)
+			if err != nil && !ent.IsNotFound(err) {
+				return err
+			}
+			if latest != nil && latest.CreatedAt > cutoff {
+				continue
+			}
+			turn, err := temporaryActiveTurn(ctx, tx, id)
+			if err != nil {
+				return err
+			}
+			if err := deleteTemporaryConversation(ctx, tx, row); err != nil {
+				return err
+			}
+			deleted = append(deleted, id)
+			if turn != "" {
+				turns = append(turns, turn)
 			}
 		}
 		return nil

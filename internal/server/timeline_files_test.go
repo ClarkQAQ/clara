@@ -6,25 +6,23 @@ import (
 	"testing"
 	"time"
 
+	"clara-cloud/ent/run"
 	"clara-cloud/internal/agent"
 	"clara-cloud/internal/auth"
 	"clara-cloud/internal/config"
-	"clara-cloud/internal/db"
 	v1 "clara-cloud/internal/rpc/clara/v1"
+	"clara-cloud/internal/testutil"
 )
 
 func TestTimelineFilesIncludeBothSidesOfPageBoundary(t *testing.T) {
 	ctx := t.Context()
-	database, err := db.Open(ctx, t.TempDir())
+	database, err := testutil.Open(ctx, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = database.Close() })
 	accounts := auth.Service{DB: database, Config: config.Env{Registration: true, SessionTTL: time.Hour}}
-	account, err := accounts.Register(ctx, "file-pages@example.test", "file-pages-test-password")
-	if err != nil {
-		t.Fatal(err)
-	}
+	account := seedServerAccount(t, ctx, database, "file-pages@example.test", false)
 	token, err := accounts.Issue(ctx, account.ID)
 	if err != nil {
 		t.Fatal(err)
@@ -41,8 +39,7 @@ func TestTimelineFilesIncludeBothSidesOfPageBoundary(t *testing.T) {
 			turn := ""
 			if name == "linked" {
 				turn = chat.ID + ":turn"
-				if _, err := agents.DB.ExecContext(ctx, `INSERT INTO turns (id, conversation_id, state, started_at, plan_mode)
-					VALUES (?, ?, 'completed', 1, 0)`, turn, chat.ID); err != nil {
+				if err := testRun(database.Run, chat, turn, run.StateCompleted, 1, 1).SetPlanMode(false).Exec(ctx); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -53,14 +50,13 @@ func TestTimelineFilesIncludeBothSidesOfPageBoundary(t *testing.T) {
 				{"reply", "assistant", "here are the files"},
 				{"late", "attachment", `{"name":"b.txt","path":"/late/b.txt"}`},
 			} {
-				var sequence int64
-				err := agents.DB.QueryRowContext(ctx, `INSERT INTO messages (id, conversation_id, turn_id, role, body, created_at)
-					VALUES (?, ?, ?, ?, ?, 1) RETURNING sequence`, chat.ID+":"+message.suffix, chat.ID, turn, message.role, message.body).Scan(&sequence)
+				row, err := database.Message.Create().SetKey(chat.ID + ":" + message.suffix).SetConversationID(chat.ID).
+					SetTurnID(turn).SetRole(message.role).SetBody(message.body).SetCreatedAt(1).Save(ctx)
 				if err != nil {
 					t.Fatal(err)
 				}
 				if message.role == "assistant" {
-					replySequence = sequence
+					replySequence = row.ID
 				}
 			}
 			group := turn

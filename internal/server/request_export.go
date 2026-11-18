@@ -13,8 +13,9 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"clara-cloud/ent/account"
+	"clara-cloud/ent/session"
 	"clara-cloud/internal/agent"
-	"clara-cloud/internal/db/query"
 	"clara-cloud/internal/requestlog"
 	v1 "clara-cloud/internal/rpc/clara/v1"
 	"connectrpc.com/connect"
@@ -82,8 +83,9 @@ func (s *Server) downloadRequestLogs(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	account, err := s.Auth.DB.Q.AccountBySession(r.Context(), query.AccountBySessionParams{Digest: ticket.Session, ExpiresAt: time.Now().UnixMilli()})
-	if err != nil || account.Admin == 0 {
+	allowed, err := s.Auth.DB.Account.Query().Where(account.Admin(true), account.Disabled(false),
+		account.HasSessionsWith(session.IDEQ(ticket.Session), session.ExpiresAtGT(time.Now().UnixMilli()))).Exist(r.Context())
+	if err != nil || !allowed {
 		http.NotFound(w, r)
 		return
 	}

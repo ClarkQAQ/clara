@@ -21,7 +21,7 @@ func (s *Service) DiscoverModels(ctx context.Context, channel Channel) ([]string
 	}
 	var previous credentials
 	if channel.ID != "" {
-		stored, values, err := s.channel(ctx, s.DB, channel.ID)
+		stored, values, err := s.channel(ctx, s.DB.Client, channel.ID)
 		if err != nil {
 			return nil, err
 		}

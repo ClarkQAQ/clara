@@ -2,17 +2,148 @@ package auth
 
 import (
 	"context"
-	"crypto/rand"
-	"database/sql"
-	"encoding/hex"
-	"errors"
 	"strings"
 	"time"
 
+	"clara-cloud/ent"
+	entaccount "clara-cloud/ent/account"
+	"clara-cloud/ent/apikey"
+	"clara-cloud/ent/logingrant"
+	"clara-cloud/ent/session"
 	"clara-cloud/internal/audit"
-	"clara-cloud/internal/db"
-	"clara-cloud/internal/db/query"
+	entsql "entgo.io/ent/dialect/sql"
 )
+
+func (s Service) APIKey(ctx context.Context, accountID string) (KeyInfo, error) {
+	value, err := s.DB.APIKey.Query().Where(apikey.AccountIDEQ(accountID)).Only(ctx)
+	if ent.IsNotFound(err) {
+		return KeyInfo{}, nil
+	}
+	if err != nil {
+		return KeyInfo{}, err
+	}
+	return KeyInfo{LastFour: value.LastFour, CreatedAt: value.CreatedAt}, nil
+}
+
+func (s Service) RotateKey(ctx context.Context, actor audit.Actor) (string, KeyInfo, error) {
+	value, err := randomToken()
+	if err != nil {
+		return "", KeyInfo{}, err
+	}
+	token := "clara_" + value
+	info := KeyInfo{LastFour: token[len(token)-4:], CreatedAt: time.Now().UnixMilli()}
+	err = s.write(ctx, func(tx *ent.Tx) error {
+		removed, err := tx.APIKey.Delete().Where(apikey.AccountIDEQ(actor.Identity)).Exec(ctx)
+		if err != nil {
+			return err
+		}
+		if err := tx.APIKey.Create().SetID(digest(token)).SetAccountID(actor.Identity).
+			SetLastFour(info.LastFour).SetCreatedAt(info.CreatedAt).Exec(ctx); err != nil {
+			return err
+		}
+		return audit.Record(ctx, tx, actor, "account.api_key.rotate", actor.Identity,
+			map[string]bool{"configured": removed != 0}, map[string]any{"configured": true, "created_at": info.CreatedAt}, nil)
+	})
+	if err != nil {
+		return "", KeyInfo{}, err
+	}
+	return token, info, nil
+}
+
+func (s Service) AuthenticateKey(ctx context.Context, header string) (string, error) {
+	token, ok := strings.CutPrefix(header, "Bearer ")
+	if !ok || !strings.HasPrefix(token, "clara_") || len(token) != 70 {
+		return "", ErrCredentials
+	}
+	value, err := s.DB.APIKey.Query().Where(apikey.IDEQ(digest(token)),
+		apikey.HasAccountWith(entaccount.DisabledEQ(false))).Only(ctx)
+	if ent.IsNotFound(err) {
+		return "", ErrCredentials
+	}
+	if err != nil {
+		return "", err
+	}
+	return value.AccountID, nil
+}
+
+func (s Service) Sessions(ctx context.Context, accountID string) ([]SessionInfo, error) {
+	rows, err := s.DB.Session.Query().Where(session.AccountIDEQ(accountID), session.ExpiresAtGT(time.Now().UnixMilli())).
+		Order(session.ByExpiresAt(entsql.OrderDesc())).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var result []SessionInfo
+	for _, row := range rows {
+		result = append(result, SessionInfo{ID: row.ID, Expires: row.ExpiresAt})
+	}
+	return result, nil
+}
+
+func (s Service) RevokeSession(ctx context.Context, actor audit.Actor, key string) error {
+	return s.write(ctx, func(tx *ent.Tx) error {
+		removed, err := tx.Session.Delete().Where(session.IDEQ(key), session.AccountIDEQ(actor.Identity)).Exec(ctx)
+		if err != nil || removed == 0 {
+			return err
+		}
+		return audit.Record(ctx, tx, actor, "account.session.revoke", actor.Identity,
+			map[string]bool{"active": true}, map[string]bool{"active": false}, nil)
+	})
+}
+
+func (s Service) ChangePassword(ctx context.Context, value *ent.Account, actor audit.Actor, old, password, authorization string) error {
+	release, err := passwordWork(ctx)
+	if err != nil {
+		return err
+	}
+	defer release()
+	if len(old) > 1024 || len(password) < 10 || len(password) > 1024 || !VerifyPassword(value.PasswordHash, old) {
+		return ErrCredentials
+	}
+	hash, err := HashPassword(password)
+	if err != nil {
+		return err
+	}
+	token, _ := strings.CutPrefix(authorization, "Bearer ")
+	return s.write(ctx, func(tx *ent.Tx) error {
+		changed, err := tx.Account.Update().Where(entaccount.IDEQ(value.ID), entaccount.PasswordHashEQ(value.PasswordHash)).
+			SetPasswordHash(hash).Save(ctx)
+		if err != nil {
+			return err
+		}
+		if changed == 0 {
+			return ErrCredentials
+		}
+		removed, err := tx.Session.Delete().Where(session.AccountIDEQ(value.ID), session.IDNEQ(digest(token))).Exec(ctx)
+		if err != nil {
+			return err
+		}
+		return audit.Record(ctx, tx, actor, "account.password.change", value.ID, nil, nil, map[string]int{"revoked_sessions": removed})
+	})
+}
+
+func (s Service) Actor(ctx context.Context, authorization, identity string) (audit.Actor, error) {
+	token := strings.TrimPrefix(authorization, "Bearer ")
+	row, err := s.DB.Session.Query().Where(session.IDEQ(digest(token)),
+		session.AccountIDEQ(identity), session.ExpiresAtGT(time.Now().UnixMilli())).Only(ctx)
+	if ent.IsNotFound(err) {
+		return audit.Actor{}, ErrCredentials
+	}
+	if err != nil {
+		return audit.Actor{}, err
+	}
+	return audit.Actor{Origin: row.OriginID, Identity: identity}, nil
+}
+
+func (s Service) PruneCredentials(ctx context.Context, cutoff time.Time) error {
+	return s.write(ctx, func(tx *ent.Tx) error {
+		expired := cutoff.UnixMilli()
+		if _, err := tx.Session.Delete().Where(session.ExpiresAtLTE(expired)).Exec(ctx); err != nil {
+			return err
+		}
+		_, err := tx.LoginGrant.Delete().Where(logingrant.ExpiresAtLTE(expired)).Exec(ctx)
+		return err
+	})
+}
 
 type KeyInfo struct {
 	LastFour  string
@@ -22,119 +153,4 @@ type KeyInfo struct {
 type SessionInfo struct {
 	ID      string
 	Expires int64
-}
-
-func (s Service) APIKey(ctx context.Context, account string) (KeyInfo, error) {
-	var value KeyInfo
-	err := s.DB.QueryRowContext(ctx, "SELECT last_four,created_at FROM api_keys WHERE account_id=?", account).Scan(&value.LastFour, &value.CreatedAt)
-	if errors.Is(err, sql.ErrNoRows) {
-		err = nil
-	}
-	return value, err
-}
-
-func (s Service) RotateKey(ctx context.Context, actor audit.Actor) (string, KeyInfo, error) {
-	var raw [32]byte
-	if _, err := rand.Read(raw[:]); err != nil {
-		return "", KeyInfo{}, err
-	}
-	token := "clara_" + hex.EncodeToString(raw[:])
-	info := KeyInfo{LastFour: token[len(token)-4:], CreatedAt: time.Now().UnixMilli()}
-	err := s.DB.Atomic(ctx, []db.Module{db.Audit}, func(tx *sql.Tx) error {
-		var previous sql.NullInt64
-		if err := tx.QueryRowContext(ctx, "SELECT (SELECT created_at FROM api_keys WHERE account_id=?)", actor.Identity).Scan(&previous); err != nil {
-			return err
-		}
-		_, err := tx.ExecContext(ctx, `INSERT INTO api_keys VALUES(?,?,?,?) ON CONFLICT(account_id)
-		DO UPDATE SET digest=excluded.digest,last_four=excluded.last_four,created_at=excluded.created_at`,
-			digest(token), actor.Identity, info.LastFour, info.CreatedAt)
-		if err != nil {
-			return err
-		}
-		return audit.Record(ctx, tx, actor, "account.api_key.rotate", actor.Identity,
-			map[string]bool{"configured": previous.Valid}, map[string]any{"configured": true, "created_at": info.CreatedAt}, nil)
-	})
-	return token, info, err
-}
-
-func (s Service) AuthenticateKey(ctx context.Context, header string) (string, error) {
-	token, ok := strings.CutPrefix(header, "Bearer ")
-	if !ok || !strings.HasPrefix(token, "clara_") || len(token) != 70 {
-		return "", ErrCredentials
-	}
-	var account string
-	err := s.DB.QueryRowContext(ctx, "SELECT account_id FROM api_keys JOIN accounts ON accounts.id=api_keys.account_id WHERE digest=? AND accounts.disabled=0", digest(token)).Scan(&account)
-	if errors.Is(err, sql.ErrNoRows) {
-		err = ErrCredentials
-	}
-	return account, err
-}
-
-func (s Service) Sessions(ctx context.Context, account string) ([]SessionInfo, error) {
-	rows, err := s.DB.QueryContext(ctx, "SELECT digest,expires_at FROM sessions WHERE account_id=? AND expires_at>? ORDER BY expires_at DESC", account, time.Now().UnixMilli())
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var result []SessionInfo
-	for rows.Next() {
-		var item SessionInfo
-		if err := rows.Scan(&item.ID, &item.Expires); err != nil {
-			return nil, err
-		}
-		result = append(result, item)
-	}
-	return result, rows.Err()
-}
-
-func (s Service) RevokeSession(ctx context.Context, actor audit.Actor, key string) error {
-	return s.DB.Atomic(ctx, []db.Module{db.Audit}, func(tx *sql.Tx) error {
-		result, err := tx.ExecContext(ctx, "DELETE FROM sessions WHERE digest=? AND account_id=?", key, actor.Identity)
-		if err != nil {
-			return err
-		}
-		count, err := result.RowsAffected()
-		if err != nil || count == 0 {
-			return err
-		}
-		return audit.Record(ctx, tx, actor, "account.session.revoke", actor.Identity, map[string]bool{"active": true}, map[string]bool{"active": false}, nil)
-	})
-}
-
-func (s Service) ChangePassword(ctx context.Context, account query.Account, actor audit.Actor, old, password, authorization string) error {
-	release, err := passwordWork(ctx)
-	if err != nil {
-		return err
-	}
-	defer release()
-	if len(old) > 1024 || len(password) < 10 || len(password) > 1024 || !VerifyPassword(account.PasswordHash, old) {
-		return ErrCredentials
-	}
-	hash, err := HashPassword(password)
-	if err != nil {
-		return err
-	}
-	token, _ := strings.CutPrefix(authorization, "Bearer ")
-	return s.DB.Atomic(ctx, []db.Module{db.Audit}, func(tx *sql.Tx) error {
-		result, err := tx.ExecContext(ctx, "UPDATE accounts SET password_hash=? WHERE id=? AND password_hash=?", hash, account.ID, account.PasswordHash)
-		if err != nil {
-			return err
-		}
-		n, err := result.RowsAffected()
-		if err != nil {
-			return err
-		}
-		if n == 0 {
-			return ErrCredentials
-		}
-		result, err = tx.ExecContext(ctx, "DELETE FROM sessions WHERE account_id=? AND digest<>?", account.ID, digest(token))
-		if err != nil {
-			return err
-		}
-		count, err := result.RowsAffected()
-		if err != nil {
-			return err
-		}
-		return audit.Record(ctx, tx, actor, "account.password.change", account.ID, nil, nil, map[string]int64{"revoked_sessions": count})
-	})
 }

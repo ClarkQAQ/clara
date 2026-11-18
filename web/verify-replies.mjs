@@ -118,7 +118,7 @@ const base = 'http://127.0.0.1:' + port
 const binary = process.env.CLARA_TEST_BINARY
 const app = spawn(binary || 'go', binary ? ['server'] : ['run', '.', 'server'], {
   cwd: root, detached: true, stdio: ['ignore', 'ignore', 'inherit'],
-  env: {...process.env, LISTEN: '127.0.0.1:' + port, DATA_ROOT: dir, WEB_ROOT: resolve(root, 'web/dist'),
+  env: {...process.env, LISTEN: '127.0.0.1:' + port, DATA_ROOT: dir, DATABASE_URL: '', WEB_ROOT: resolve(root, 'web/dist'),
     ACCOUNT_REGISTRATION: 'true', MODEL_DEMO: 'false', MODEL: 'reply-fixture', MODEL_PROTOCOL: 'responses',
     MODEL_ENDPOINT: 'http://127.0.0.1:' + upstream.address().port + '/v1', MODEL_API_KEY: 'fixture',
     SECRETS_CONFIG_KEY: Buffer.alloc(32).toString('base64')},

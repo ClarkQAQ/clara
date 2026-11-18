@@ -3,15 +3,18 @@ package agent
 import (
 	"context"
 	"crypto/sha256"
-	"database/sql"
 	"errors"
 	"fmt"
 	"net/netip"
 	"strings"
 	"time"
 
-	"clara-cloud/internal/db"
-	"clara-cloud/internal/db/query"
+	"clara-cloud/ent"
+	"clara-cloud/ent/account"
+	"clara-cloud/ent/automation"
+	"clara-cloud/ent/automationmessage"
+	"clara-cloud/ent/automationrun"
+	"clara-cloud/internal/db/entstore"
 	"clara-cloud/internal/logging"
 	"clara-code/pkg/util/id"
 	"github.com/robfig/cron/v3"
@@ -41,18 +44,18 @@ var (
 	ErrAutomationRunRequiresCron = errors.New("仅定时任务支持立即运行")
 )
 
-func automationFromRow(row query.Automation) Automation {
+func automationFromRow(row *ent.Automation) Automation {
 	return Automation{
-		ID: row.ID, Kind: row.Kind, Title: row.Title, Expression: row.Expression,
-		Prompt: row.Prompt, Next: row.NextAt, Enabled: row.Enabled != 0,
+		ID: row.ID, Kind: string(row.Kind), Title: row.Title, Expression: row.Expression,
+		Prompt: row.Prompt, Next: row.NextAt, Enabled: row.Enabled,
 		IMAPHost: row.ImapHost, IMAPPort: int(row.ImapPort), IMAPUsername: row.ImapUsername,
 		IMAPMailbox: row.ImapMailbox, IMAPHasPassword: len(row.ImapPassword) != 0,
 		IMAPLastCheckedAt: row.ImapLastCheckedAt, IMAPError: row.ImapError,
 	}
 }
 
-func (s *Service) ListAutomations(ctx context.Context, account string) ([]Automation, error) {
-	rows, err := s.DB.Q.AgentAutomations(ctx, account)
+func (s *Service) ListAutomations(ctx context.Context, owner string) ([]Automation, error) {
+	rows, err := s.DB.Automation.Query().Where(automation.AccountIDEQ(owner)).Order(ent.Asc(automation.FieldTitle, automation.FieldID)).All(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -72,10 +75,12 @@ func (s *Service) PutAutomationWithCredentials(ctx context.Context, account stri
 	if err := value.validate(password); err != nil {
 		return Automation{}, "", err
 	}
-	var saved query.Automation
+	var saved *ent.Automation
 	inboxToken := automationInboxToken{digest: []byte{}, ciphertext: []byte{}}
-	err := s.DB.Transaction(ctx, func(tx *sql.Tx) error {
-		q := query.New(tx)
+	err := s.DB.Write(ctx, func(tx *ent.Tx) error {
+		if _, err := s.DB.LockAccount(ctx, tx, account); err != nil {
+			return err
+		}
 		if value.ID == "" {
 			value.ID = id.New("automation")
 			var err error
@@ -92,20 +97,18 @@ func (s *Service) PutAutomationWithCredentials(ctx context.Context, account stri
 			if err != nil {
 				return err
 			}
-			saved, err = q.InsertAgentAutomation(ctx, query.InsertAgentAutomationParams{
-				ID: value.ID, AccountID: account, Kind: value.Kind, Title: value.Title,
-				Expression: value.Expression, Prompt: value.Prompt, NextAt: value.Next, Enabled: flag(value.Enabled),
-				InboxTokenHash: inboxToken.digest, InboxTokenCiphertext: inboxToken.ciphertext,
-				ImapHost: value.IMAPHost, ImapPort: int64(value.IMAPPort),
-				ImapUsername: value.IMAPUsername, ImapMailbox: value.IMAPMailbox, ImapPassword: credential,
-			})
+			saved, err = tx.Automation.Create().SetID(value.ID).SetAccountID(account).SetKind(automation.Kind(value.Kind)).
+				SetTitle(value.Title).SetExpression(value.Expression).SetPrompt(value.Prompt).SetNextAt(value.Next).
+				SetEnabled(value.Enabled).SetInboxTokenHash(inboxToken.digest).SetInboxTokenCiphertext(inboxToken.ciphertext).
+				SetImapHost(value.IMAPHost).SetImapPort(int64(value.IMAPPort)).SetImapUsername(value.IMAPUsername).
+				SetImapMailbox(value.IMAPMailbox).SetImapPassword(credential).Save(ctx)
 			return err
 		}
-		previous, err := q.AgentAutomation(ctx, query.AgentAutomationParams{ID: value.ID, AccountID: account})
+		previous, err := ownedAutomation(ctx, tx.Client(), account, value.ID)
 		if err != nil {
 			return err
 		}
-		if previous.Kind != value.Kind {
+		if string(previous.Kind) != value.Kind {
 			return fmt.Errorf("%w：触发方式在创建后固定", ErrInvalid)
 		}
 		endpointChanged := value.Kind == AutomationIMAP && (previous.ImapHost != value.IMAPHost ||
@@ -113,21 +116,25 @@ func (s *Service) PutAutomationWithCredentials(ctx context.Context, account stri
 		if endpointChanged && password == "" {
 			return fmt.Errorf("%w：修改 IMAP 服务器、端口或用户名时请重新输入密码", ErrInvalid)
 		}
-		credential := previous.ImapPassword
+		resetPoll := value.Kind == AutomationIMAP && (endpointChanged || previous.ImapMailbox != value.IMAPMailbox)
+		revisionChange := value.Kind == AutomationIMAP && (resetPoll || password != "" || previous.Enabled != value.Enabled)
+		change := tx.Automation.UpdateOneID(value.ID).SetTitle(value.Title).SetExpression(value.Expression).
+			SetPrompt(value.Prompt).SetNextAt(value.Next).SetEnabled(value.Enabled).SetImapHost(value.IMAPHost).
+			SetImapPort(int64(value.IMAPPort)).SetImapUsername(value.IMAPUsername).SetImapMailbox(value.IMAPMailbox)
 		if password != "" {
-			credential, err = s.AutomationSecrets.SealText(automationIMAPScope(value.ID), password)
+			credential, err := s.AutomationSecrets.SealText(automationIMAPScope(value.ID), password)
 			if err != nil {
 				return err
 			}
+			change.SetImapPassword(credential)
 		}
-		resetPoll := value.Kind == AutomationIMAP && (endpointChanged || previous.ImapMailbox != value.IMAPMailbox)
-		revisionChange := value.Kind == AutomationIMAP && (resetPoll || password != "" || previous.Enabled != flag(value.Enabled))
-		saved, err = q.UpdateAgentAutomation(ctx, query.UpdateAgentAutomationParams{
-			ID: value.ID, AccountID: account, Title: value.Title, Expression: value.Expression, Prompt: value.Prompt,
-			NextAt: value.Next, Enabled: flag(value.Enabled), ImapHost: value.IMAPHost, ImapPort: int64(value.IMAPPort),
-			ImapUsername: value.IMAPUsername, ImapMailbox: value.IMAPMailbox, ImapPassword: credential,
-			RevisionChange: flag(revisionChange), ResetPoll: flag(resetPoll),
-		})
+		if revisionChange {
+			change.AddTriggerRevision(1).SetImapNextCheckAt(0)
+		}
+		if resetPoll {
+			change.SetImapUIDValidity(0).SetImapLastUID(0).SetImapLastCheckedAt(0).SetImapError("")
+		}
+		saved, err = change.Save(ctx)
 		return err
 	})
 	if err != nil {
@@ -187,9 +194,18 @@ func (a *Automation) validate(password string) error {
 	return nil
 }
 
+func ownedAutomation(ctx context.Context, client *ent.Client, owner, key string) (*ent.Automation, error) {
+	return client.Automation.Query().Where(automation.AccountIDEQ(owner), automation.IDEQ(key)).Only(ctx)
+}
+
 func (s *Service) DeleteAutomation(ctx context.Context, account, key string) error {
-	_, err := s.DB.Q.DeleteAgentAutomation(ctx, query.DeleteAgentAutomationParams{ID: key, AccountID: account})
-	return err
+	return s.DB.Write(ctx, func(tx *ent.Tx) error {
+		if _, err := s.DB.LockAccount(ctx, tx, account); err != nil {
+			return ent.MaskNotFound(err)
+		}
+		_, err := tx.Automation.Delete().Where(automation.IDEQ(key), automation.AccountIDEQ(account)).Exec(ctx)
+		return err
+	})
 }
 
 func (s *Service) RunAutomationNow(ctx context.Context, account, automationID, requestID string) (string, error) {
@@ -198,24 +214,23 @@ func (s *Service) RunAutomationNow(ctx context.Context, account, automationID, r
 	}
 	digest := sha256.Sum256([]byte(automationID + "\x00" + requestID))
 	runID := fmt.Sprintf("manual_run_%x", digest)
-	err := s.DB.Atomic(ctx, []db.Module{db.Accounts}, func(tx *sql.Tx) error {
-		q := query.New(tx)
-		rule, err := q.AgentAutomation(ctx, query.AgentAutomationParams{ID: automationID, AccountID: account})
+	err := s.DB.Write(ctx, func(tx *ent.Tx) error {
+		owner, err := s.DB.LockAccount(ctx, tx, account)
 		if err != nil {
 			return err
 		}
-		if err := requireAutomationAccount(ctx, q, account); err != nil {
-			if errors.Is(err, errAutomationAccountInactive) {
-				return sql.ErrNoRows
-			}
+		rule, err := ownedAutomation(ctx, tx.Client(), account, automationID)
+		if err != nil {
 			return err
 		}
-		if rule.Kind != AutomationCron {
+		if owner.Disabled {
+			return &ent.NotFoundError{}
+		}
+		if rule.Kind != automation.KindCron {
 			return ErrAutomationRunRequiresCron
 		}
-		return q.InsertManualAgentAutomationRun(ctx, query.InsertManualAgentAutomationRunParams{
-			ID: runID, AutomationID: rule.ID, AccountID: rule.AccountID, Prompt: rule.Prompt, ScheduledAt: now(),
-		})
+		return tx.AutomationRun.Create().SetID(runID).SetAutomationID(rule.ID).SetAccountID(rule.AccountID).
+			SetPrompt(rule.Prompt).SetScheduledAt(now()).OnConflictColumns(automationrun.FieldID).Ignore().Exec(ctx)
 	})
 	if err != nil {
 		return "", err
@@ -243,39 +258,66 @@ func (s *Service) tickAutomations(ctx context.Context) error {
 }
 
 func (s *Service) scheduleCronAutomations(ctx context.Context) error {
+	current := time.Now().UTC()
+	rows, err := s.DB.Automation.Query().Where(automation.KindEQ(automation.KindCron), automation.EnabledEQ(true),
+		automation.NextAtGT(0), automation.NextAtLTE(current.UnixMilli())).
+		Order(ent.Asc(automation.FieldNextAt, automation.FieldID)).Limit(64).All(entstore.WithoutDebugLogging(ctx))
+	if err != nil {
+		return err
+	}
 	var count int
-	err := s.DB.Transaction(ctx, func(tx *sql.Tx) error {
-		q := query.New(tx)
-		current := time.Now().UTC()
-		rows, err := q.DueAgentAutomations(ctx, current.UnixMilli())
-		if err != nil {
-			return err
-		}
-		for _, j := range rows {
-			schedule, err := cronParser.Parse(j.Expression)
+	var failures error
+	for _, row := range rows {
+		scheduled := false
+		err := s.DB.Write(ctx, func(tx *ent.Tx) error {
+			if _, err := s.DB.LockAccount(ctx, tx, row.AccountID); err != nil {
+				return ent.MaskNotFound(err)
+			}
+			rule, err := ownedAutomation(ctx, tx.Client(), row.AccountID, row.ID)
+			if err != nil {
+				return ent.MaskNotFound(err)
+			}
+			if !rule.Enabled || rule.Kind != automation.KindCron || rule.NextAt <= 0 || rule.NextAt > current.UnixMilli() {
+				return nil
+			}
+			schedule, err := cronParser.Parse(rule.Expression)
 			if err != nil {
 				return err
 			}
-			if err := q.InsertAgentAutomationRun(ctx, query.InsertAgentAutomationRunParams{
-				ID: id.New("scheduled"), AutomationID: j.ID, AccountID: j.AccountID, Prompt: j.Prompt, ScheduledAt: j.NextAt,
-			}); err != nil {
+			if err := tx.AutomationRun.Create().SetID(id.New("scheduled")).SetAutomationID(rule.ID).
+				SetAccountID(rule.AccountID).SetPrompt(rule.Prompt).SetScheduledAt(rule.NextAt).Exec(ctx); err != nil {
 				return err
 			}
-			if err := q.AdvanceAgentAutomation(ctx, query.AdvanceAgentAutomationParams{NextAt: schedule.Next(current).UnixMilli(), ID: j.ID}); err != nil {
+			if err := tx.Automation.UpdateOneID(rule.ID).SetNextAt(schedule.Next(current).UnixMilli()).Exec(ctx); err != nil {
 				return err
 			}
+			scheduled = true
+			return nil
+		})
+		if err != nil {
+			failures = errors.Join(failures, err)
+		} else if scheduled {
+			count++
 		}
-		count = len(rows)
-		return nil
-	})
-	if err == nil && count > 0 {
+	}
+	if count > 0 {
 		s.Log.DebugContext(ctx, "cron automation runs scheduled", "count", count)
 	}
-	return err
+	return failures
+}
+
+func pendingAutomationRuns(client *ent.Client) *ent.AutomationRunQuery {
+	return client.AutomationRun.Query().Where(automationrun.DeliveredEQ(false),
+		automationrun.Not(automationrun.HasAutomationMessagesWith(automationmessage.DeletedAtGT(0))))
+}
+
+func (s *Service) readyAutomationRuns(ctx context.Context, at int64) ([]*ent.AutomationRun, error) {
+	return pendingAutomationRuns(s.DB.Client).Where(automationrun.NextAttemptAtLTE(at)).
+		Order(ent.Asc(automationrun.FieldScheduledAt, automationrun.FieldID)).Limit(64).All(ctx)
 }
 
 func (s *Service) deliverAutomationRuns(ctx context.Context) error {
-	rows, err := s.DB.Q.UndeliveredAgentAutomationRuns(ctx, now())
+	rows, err := s.readyAutomationRuns(entstore.WithoutDebugLogging(ctx), now())
 	if err != nil {
 		return err
 	}
@@ -291,16 +333,15 @@ func (s *Service) deliverAutomationRuns(ctx context.Context) error {
 		if !errors.Is(err, ErrBusy) && !errors.Is(err, ErrTokenQuota) && !errors.Is(err, ErrConfirmation) && !errors.Is(err, errAutomationAccountInactive) {
 			failures = errors.Join(failures, err)
 		}
-		retryErr := s.DB.Q.RetryAgentAutomationRun(ctx, query.RetryAgentAutomationRunParams{
-			ID: item.ID, NextAttemptAt: time.Now().Add(30 * time.Second).UnixMilli(),
-		})
+		retryErr := s.DB.AutomationRun.Update().Where(automationrun.IDEQ(item.ID), automationrun.DeliveredEQ(false)).
+			SetNextAttemptAt(time.Now().Add(30 * time.Second).UnixMilli()).Exec(ctx)
 		failures = errors.Join(failures, retryErr)
 	}
 	return failures
 }
 
 func (s *Service) deliverAutomationRun(ctx context.Context, account, key string) error {
-	if err := requireAutomationAccount(ctx, s.DB.For(db.Accounts).Q, account); err != nil {
+	if err := requireAutomationAccount(ctx, s.DB.Client, account); err != nil {
 		return err
 	}
 	clara, err := s.Clara.Ensure(ctx, account)
@@ -309,25 +350,29 @@ func (s *Service) deliverAutomationRun(ctx context.Context, account, key string)
 	}
 	var runID string
 	var delivered bool
-	err = s.DB.Atomic(ctx, []db.Module{db.Accounts}, func(tx *sql.Tx) error {
-		q := query.New(tx)
-		item, err := q.UndeliveredAgentAutomationRun(ctx, key)
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil
+	err = s.DB.Write(ctx, func(tx *ent.Tx) error {
+		owner, err := s.DB.LockAccount(ctx, tx, account)
+		if ent.IsNotFound(err) {
+			return errAutomationAccountInactive
 		}
 		if err != nil {
 			return err
 		}
-		if err := requireAutomationAccount(ctx, q, item.AccountID); err != nil {
-			return err
+		item, err := pendingAutomationRuns(tx.Client()).Where(automationrun.IDEQ(key), automationrun.AccountIDEQ(account)).Only(ctx)
+		if err != nil {
+			return ent.MaskNotFound(err)
 		}
-		runID, err = s.Clara.enqueue(ctx, tx, item.AccountID, clara.ID, "automation", item.Prompt, key)
+		if owner.Disabled {
+			return errAutomationAccountInactive
+		}
+		runID, err = s.Clara.enqueue(ctx, tx, account, clara.ID, "automation", item.Prompt, key)
 		if err != nil {
 			return err
 		}
-		if err := q.DeliverAgentAutomationRun(ctx, key); err != nil {
+		if err := tx.AutomationRun.UpdateOneID(key).SetDelivered(true).Exec(ctx); err != nil {
 			return err
 		}
+		s.DB.NotifyAccountActivityAfterCommit(tx, account)
 		delivered = true
 		return nil
 	})
@@ -340,9 +385,9 @@ func (s *Service) deliverAutomationRun(ctx context.Context, account, key string)
 	return err
 }
 
-func requireAutomationAccount(ctx context.Context, accounts *query.Queries, accountID string) error {
-	owner, err := accounts.AccountByID(ctx, accountID)
-	if errors.Is(err, sql.ErrNoRows) || owner.Disabled != 0 {
+func requireAutomationAccount(ctx context.Context, client *ent.Client, accountID string) error {
+	_, err := client.Account.Query().Where(account.IDEQ(accountID), account.DisabledEQ(false)).OnlyID(ctx)
+	if ent.IsNotFound(err) {
 		return errAutomationAccountInactive
 	}
 	return err

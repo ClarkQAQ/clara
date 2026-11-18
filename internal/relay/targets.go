@@ -2,12 +2,12 @@ package relay
 
 import (
 	"context"
-	"database/sql"
-	"errors"
+	"encoding/json"
 	"slices"
 
+	"clara-cloud/ent"
+	"clara-cloud/ent/managedmodel"
 	"clara-cloud/internal/audit"
-	"clara-cloud/internal/db"
 )
 
 type routeTarget struct {
@@ -40,8 +40,8 @@ func (s *Service) targets(ctx context.Context, model Model) ([]routeTarget, erro
 			channel, ok := channels[candidate.ChannelID]
 			if !ok {
 				var err error
-				channel, err = channelConfig(ctx, s.DB, candidate.ChannelID)
-				if err != nil && !errors.Is(err, sql.ErrNoRows) {
+				channel, err = channelConfig(ctx, s.DB.Client, candidate.ChannelID)
+				if err != nil && !ent.IsNotFound(err) {
 					return nil, err
 				}
 				channels[candidate.ChannelID] = channel
@@ -78,15 +78,50 @@ func (s *Service) targets(ctx context.Context, model Model) ([]routeTarget, erro
 	}), nil
 }
 
-const selectTargetSQL = `UPDATE managed_models
-SET active=?,config=json_set(config,'$.active_key_id',?),revision=revision+1
-WHERE id=? AND revision=?`
+func updateTarget(ctx context.Context, tx *ent.Tx, row *ent.ManagedModel, index int, keyID string) error {
+	var config map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(row.Config), &config); err != nil {
+		return err
+	}
+	if config == nil {
+		config = make(map[string]json.RawMessage)
+	}
+	config["active_index"], _ = json.Marshal(index)
+	config["active_key_id"], _ = json.Marshal(keyID)
+	raw, err := json.Marshal(config)
+	if err != nil {
+		return err
+	}
+	return tx.ManagedModel.UpdateOneID(row.ID).SetActive(index != 0).SetConfig(string(raw)).AddRevision(1).Exec(ctx)
+}
+
+func (s *Service) advanceTarget(ctx context.Context, id string, index int, keyID string, revision int64) (bool, error) {
+	updated := false
+	err := s.writeRouting(ctx, func(tx *ent.Tx) error {
+		row, err := tx.ManagedModel.Query().Where(managedmodel.IDEQ(id), managedmodel.RevisionEQ(revision)).Only(ctx)
+		if ent.IsNotFound(err) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if err := updateTarget(ctx, tx, row, index, keyID); err != nil {
+			return err
+		}
+		updated = true
+		return nil
+	})
+	return updated, err
+}
 
 func (s *Service) SwitchTarget(ctx context.Context, actor audit.Actor, id string, index int, keyID string, revision int64) (Model, error) {
 	var value Model
-	err := s.DB.Atomic(ctx, []db.Module{db.Accounts, db.Audit}, func(tx *sql.Tx) error {
-		var err error
-		value, err = scanModel(tx.QueryRowContext(ctx, "SELECT "+modelFields+" FROM managed_models WHERE id=?", id))
+	err := s.writeRouting(ctx, func(tx *ent.Tx) error {
+		row, err := tx.ManagedModel.Get(ctx, id)
+		if err != nil {
+			return err
+		}
+		value, err = decodeModel(row)
 		if err != nil {
 			return err
 		}
@@ -97,7 +132,7 @@ func (s *Service) SwitchTarget(ctx context.Context, actor audit.Actor, id string
 			return ErrRoute
 		}
 		candidate := value.Candidates[index]
-		channel, err := channelConfig(ctx, tx, candidate.ChannelID)
+		channel, err := channelConfig(ctx, tx.Client(), candidate.ChannelID)
 		if err != nil {
 			return err
 		}
@@ -115,7 +150,7 @@ func (s *Service) SwitchTarget(ctx context.Context, actor audit.Actor, id string
 			return nil
 		}
 		before := map[string]any{"candidate": value.Active, "key_id": value.ActiveKeyID}
-		if _, err := tx.ExecContext(ctx, selectTargetSQL, index, keyID, id, revision); err != nil {
+		if err := updateTarget(ctx, tx, row, index, keyID); err != nil {
 			return err
 		}
 		value.Active, value.ActiveKeyID = index, keyID

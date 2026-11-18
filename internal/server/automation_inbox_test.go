@@ -86,7 +86,7 @@ func TestAutomationInboxHTTPAndRPC(t *testing.T) {
 	if strings.Contains(listed.Msg.String(), inbox.InboxToken) {
 		t.Fatal("inbox token exposed by the rules list")
 	}
-	if _, err := app.Agents.DB.ExecContext(ctx, "UPDATE automations SET inbox_token_ciphertext=X'' WHERE id=?", inbox.Automation.Id); err != nil {
+	if err := app.Auth.DB.Automation.UpdateOneID(inbox.Automation.Id).SetInboxTokenCiphertext([]byte{}).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	assertToken("")
@@ -240,7 +240,7 @@ func TestAutomationInboxHTTPAndRPC(t *testing.T) {
 	if value := post(rotation.Msg.Token, "first", mediaType, message, false, http.StatusAccepted); value["id"] != receipt {
 		t.Fatal("rotation did not preserve the receipt")
 	}
-	if _, err := app.Auth.DB.ExecContext(ctx, "UPDATE accounts SET disabled=1 WHERE id='one'"); err != nil {
+	if err := app.Auth.DB.Account.UpdateOneID("one").SetDisabled(true).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	post(rotation.Msg.Token, "first", mediaType, message, false, http.StatusUnauthorized)

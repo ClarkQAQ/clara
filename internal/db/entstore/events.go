@@ -5,9 +5,6 @@ import (
 	"sync"
 
 	"clara-cloud/ent"
-	"clara-cloud/ent/conversation"
-	"clara-cloud/ent/requestsetting"
-	"entgo.io/ent/dialect"
 )
 
 type eventTopic struct {
@@ -66,6 +63,10 @@ func (s *Store) NotifyAccountActivityAfterCommit(tx *ent.Tx, accountID string) {
 	s.notifyAfterCommit(tx, eventTopic{accountID: accountID})
 }
 
+func (s *Store) NotifyTimelineAfterCommit(tx *ent.Tx, conversationID string) {
+	s.notifyAfterCommit(tx, eventTopic{conversationID: conversationID})
+}
+
 func (s *Store) notifyAfterCommit(tx *ent.Tx, topic eventTopic) {
 	tx.OnCommit(func(next ent.Committer) ent.Committer {
 		return ent.CommitFunc(func(ctx context.Context, tx *ent.Tx) error {
@@ -87,11 +88,7 @@ type TimelineEvent struct {
 }
 
 func (s *Store) AppendTimeline(ctx context.Context, tx *ent.Tx, event TimelineEvent) (*ent.Event, error) {
-	owner := tx.Conversation.Query().Where(conversation.IDEQ(event.ConversationID))
-	if s.dialect == dialect.Postgres {
-		owner.ForUpdate()
-	}
-	if _, err := owner.Select(conversation.FieldID).Only(ctx); err != nil {
+	if _, err := s.LockConversation(ctx, tx, event.ConversationID); err != nil {
 		return nil, err
 	}
 	row, err := tx.Event.Create().SetConversationID(event.ConversationID).SetTurnID(event.TurnID).
@@ -99,16 +96,12 @@ func (s *Store) AppendTimeline(ctx context.Context, tx *ent.Tx, event TimelineEv
 	if err != nil {
 		return nil, err
 	}
-	s.notifyAfterCommit(tx, eventTopic{conversationID: event.ConversationID})
+	s.NotifyTimelineAfterCommit(tx, event.ConversationID)
 	return row, nil
 }
 
 func (s *Store) AppendRequestChange(ctx context.Context, tx *ent.Tx, requestSequence int64) (*ent.RequestChange, error) {
-	settings := tx.RequestSetting.Query().Where(requestsetting.IDEQ(1))
-	if s.dialect == dialect.Postgres {
-		settings.ForUpdate()
-	}
-	if _, err := settings.Select(requestsetting.FieldID).Only(ctx); err != nil {
+	if _, err := s.LockRequestSettings(ctx, tx); err != nil {
 		return nil, err
 	}
 	return tx.RequestChange.Create().SetRequestSequence(requestSequence).Save(ctx)

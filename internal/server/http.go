@@ -18,6 +18,7 @@ import (
 	"clara-cloud/internal/config"
 	v1 "clara-cloud/internal/rpc/clara/v1"
 	"clara-cloud/internal/rpc/clara/v1/clarav1connect"
+	"clara-cloud/internal/swagger"
 	"clara-cloud/web"
 	"connectrpc.com/connect"
 	"github.com/labstack/echo/v5"
@@ -49,6 +50,8 @@ func (s *Server) Handler(cfg config.Env) http.Handler {
 	}
 	app.Any("/rpc"+prefix+"*", rpc)
 	app.Any("/rpc"+strings.TrimSuffix(prefix, "/"), appendTrailingSlash)
+	app.Match([]string{http.MethodGet, http.MethodHead}, "/rpc/swagger", appendTrailingSlash)
+	registerGet(app, "/rpc/swagger/*", http.StripPrefix("/rpc/swagger", swagger.Handler()))
 	app.Any("/files", echo.WrapHandler(http.HandlerFunc(s.files)))
 	app.POST("/automations/:id/inbox", echo.WrapHandler(http.HandlerFunc(s.automationInbox)))
 	s.libraryRoutes(app)

@@ -94,6 +94,10 @@ export async function verifyClaraReactions(browser, {base, name, mobile, viewpor
     await emojiButton('🔥').click()
     await setEmoji(mirrored, 'user', '🔥')
     await setEmoji(mirrored, 'clara', '👍')
+    await page.waitForFunction(chat => {
+      const recent = JSON.parse(localStorage.getItem(`clara.recent-reactions.${chat}`) ?? '[]')
+      return recent[0] === '🔥'
+    }, id)
 
     await page.reload()
     await setEmoji(sent, 'user', '🔥')

@@ -2,15 +2,13 @@ package server
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"time"
 
-	"clara-cloud/internal/db"
-	"clara-cloud/internal/db/query"
+	"clara-cloud/ent"
+	"clara-cloud/ent/accountpreference"
 	v1 "clara-cloud/internal/rpc/clara/v1"
 	"connectrpc.com/connect"
-	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -22,11 +20,22 @@ func (s *Server) WatchConversationWorkspace(ctx context.Context, req *connect.Re
 	if req.Msg.TimelineAfter < 0 {
 		return connect.NewError(connect.CodeInvalidArgument, errors.New("无效的时间线游标"))
 	}
-	conversations := s.Auth.DB.For(db.Conversations)
-	watch := conversations.WatchConversationActivity(account.ID)
-	defer watch.Close()
+	store := s.Auth.DB
+	activityChanges, stopActivity := store.WatchAccountActivity(account.ID)
+	defer stopActivity()
+	timelineID, cursor := req.Msg.ConversationId, req.Msg.TimelineAfter
+	var timelineChanges <-chan struct{}
+	var stopTimeline func()
+	if timelineID != "" {
+		timelineChanges, stopTimeline = store.WatchTimeline(timelineID)
+	}
+	defer func() {
+		if stopTimeline != nil {
+			stopTimeline()
+		}
+	}()
 
-	previous, err := s.readConversationWorkspace(ctx, account.ID, watch.SetConversations)
+	previous, err := s.readConversationWorkspace(ctx, account.ID)
 	if err != nil {
 		return s.rpcError(ctx, err)
 	}
@@ -36,14 +45,6 @@ func (s *Server) WatchConversationWorkspace(ctx context.Context, req *connect.Re
 		return err
 	}
 
-	timelineID, cursor := req.Msg.ConversationId, req.Msg.TimelineAfter
-	var timelineChanges <-chan struct{}
-	var stopTimeline func()
-	defer func() {
-		if stopTimeline != nil {
-			stopTimeline()
-		}
-	}()
 	sendTimelineError := func(err error) error {
 		var code v1.TimelineSubscriptionCode
 		switch connect.CodeOf(err) {
@@ -64,7 +65,7 @@ func (s *Server) WatchConversationWorkspace(ctx context.Context, req *connect.Re
 		})
 	}
 	sendTimeline := func() error {
-		err := s.drainTimelineEvents(ctx, timelineID, &cursor, func(event *v1.Event) error {
+		err := s.drainTimelineEvents(ctx, account.ID, timelineID, &cursor, func(event *v1.Event) error {
 			return stream.Send(&v1.WatchConversationWorkspaceResponse{
 				Update: &v1.WatchConversationWorkspaceResponse_TimelineEvent{TimelineEvent: event},
 			})
@@ -74,17 +75,24 @@ func (s *Server) WatchConversationWorkspace(ctx context.Context, req *connect.Re
 		}
 		return nil
 	}
-	if timelineID != "" {
-		if _, err := s.Agents.Get(ctx, account.ID, timelineID); err != nil {
-			if err := sendTimelineError(s.rpcError(ctx, err)); err != nil {
-				return err
-			}
-		} else {
-			timelineChanges, stopTimeline = conversations.WatchTimeline(timelineID)
-			if err := sendTimeline(); err != nil {
-				return err
-			}
+	if timelineChanges != nil {
+		if err := sendTimeline(); err != nil {
+			return err
 		}
+	}
+	sendChanges := func() error {
+		current, err := s.readConversationWorkspace(ctx, account.ID)
+		if err != nil {
+			return s.rpcError(ctx, err)
+		}
+		changes := diffConversationWorkspace(previous, current)
+		previous = current
+		if changes == nil {
+			return nil
+		}
+		return stream.Send(&v1.WatchConversationWorkspaceResponse{
+			Update: &v1.WatchConversationWorkspaceResponse_Changes{Changes: changes},
+		})
 	}
 
 	heartbeat := time.NewTicker(15 * time.Second)
@@ -97,6 +105,14 @@ func (s *Server) WatchConversationWorkspace(ctx context.Context, req *connect.Re
 			if _, err := s.account(ctx, req.Header()); err != nil {
 				return err
 			}
+			if timelineChanges != nil {
+				if err := sendTimeline(); err != nil {
+					return err
+				}
+			}
+			if err := sendChanges(); err != nil {
+				return err
+			}
 			if err := stream.Send(&v1.WatchConversationWorkspaceResponse{}); err != nil {
 				return err
 			}
@@ -104,82 +120,55 @@ func (s *Server) WatchConversationWorkspace(ctx context.Context, req *connect.Re
 			if err := sendTimeline(); err != nil {
 				return err
 			}
-		case <-watch.Changes:
-			current, err := s.readConversationWorkspace(ctx, account.ID, watch.SetConversations)
-			if err != nil {
-				return s.rpcError(ctx, err)
-			}
-			changes := diffConversationWorkspace(previous, current)
-			previous = current
-			if changes == nil {
-				continue
-			}
-			if err := stream.Send(&v1.WatchConversationWorkspaceResponse{
-				Update: &v1.WatchConversationWorkspaceResponse_Changes{Changes: changes},
-			}); err != nil {
+		case <-activityChanges:
+			if err := sendChanges(); err != nil {
 				return err
 			}
 		}
 	}
 }
 
-func (s *Server) readConversationWorkspace(ctx context.Context, account string, setConversations func([]string)) (*v1.ConversationWorkspaceSnapshot, error) {
+func (s *Server) readConversationWorkspace(ctx context.Context, account string) (*v1.ConversationWorkspaceSnapshot, error) {
 	result := &v1.ConversationWorkspaceSnapshot{}
-	err := s.Auth.DB.For(db.Conversations).Transaction(ctx, func(tx *sql.Tx) error {
-		q := query.New(tx)
-		conversations, err := q.ListConversations(ctx, account)
+	err := s.Auth.DB.Read(ctx, func(tx *ent.Tx) error {
+		conversations, err := listedConversations(ctx, tx.Client(), account)
 		if err != nil {
 			return err
 		}
-		activity, err := q.ListConversationActivity(ctx, account)
+		activity, err := readConversationActivity(ctx, tx, account, conversations)
 		if err != nil {
 			return err
 		}
-		result.Sidebar, err = readSidebar(ctx, q, account)
+		result.Sidebar, err = readSidebar(ctx, tx.Client(), account)
 		if err != nil {
 			return err
 		}
 
-		byID := make(map[string]*v1.ConversationActivity, len(activity))
-		for _, row := range activity {
-			byID[row.ID] = asConversationActivity(row)
-		}
-		ids := make([]string, 0, len(conversations))
 		result.Entries = make([]*v1.ConversationWorkspaceEntry, 0, len(conversations))
-		for _, row := range conversations {
-			ids = append(ids, row.ID)
+		for i, row := range conversations {
 			result.Entries = append(result.Entries, &v1.ConversationWorkspaceEntry{
-				Conversation: asConversation(row), Activity: byID[row.ID],
+				Conversation: asConversation(row), Activity: activity[i],
 			})
 		}
-		// Register new conversation topics before a writer can commit changes for them.
-		setConversations(ids)
-		return nil
+		result.SidebarSettings, err = readWorkspaceSidebarSettings(ctx, tx, account)
+		return err
 	})
-	if err != nil {
-		return nil, err
-	}
-	result.SidebarSettings, err = readWorkspaceSidebarSettings(ctx, s.Auth.DB, account)
 	return result, err
 }
 
-func readWorkspaceSidebarSettings(ctx context.Context, q preferenceReader, account string) (*v1.ConversationWorkspaceSidebarSettings, error) {
+func readWorkspaceSidebarSettings(ctx context.Context, tx *ent.Tx, account string) (*v1.ConversationWorkspaceSidebarSettings, error) {
 	result := &v1.ConversationWorkspaceSidebarSettings{}
-	var raw sql.NullString
-	err := q.QueryRowContext(ctx, "SELECT sidebar,sidebar_version FROM account_preferences WHERE account_id=?", account).Scan(&raw, &result.Version)
-	if errors.Is(err, sql.ErrNoRows) {
+	row, err := tx.AccountPreference.Query().Where(accountpreference.AccountIDEQ(account)).
+		Select(accountpreference.FieldSidebar, accountpreference.FieldSidebarVersion).Only(ctx)
+	if ent.IsNotFound(err) {
 		return result, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	if raw.Valid {
-		result.Settings = &v1.SidebarSettings{}
-		if err := protojson.Unmarshal([]byte(raw.String), result.Settings); err != nil {
-			return nil, err
-		}
-	}
-	return result, nil
+	result.Version = row.SidebarVersion
+	result.Settings, err = decodeSidebarSettings(row.Sidebar)
+	return result, err
 }
 
 func diffConversationWorkspace(previous, current *v1.ConversationWorkspaceSnapshot) *v1.ConversationWorkspaceChanges {

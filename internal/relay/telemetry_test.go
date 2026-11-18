@@ -15,8 +15,8 @@ import (
 	"clara-cloud/internal/audit"
 	"clara-cloud/internal/auth"
 	"clara-cloud/internal/config"
-	"clara-cloud/internal/db"
 	"clara-cloud/internal/requestlog"
+	"clara-cloud/internal/testutil"
 	"github.com/coder/websocket"
 )
 
@@ -77,12 +77,15 @@ func TestSpeedWindowAndMissingTPS(t *testing.T) {
 func TestCapturedTelemetryWithFailoverAndCancellation(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	root, err := db.Open(ctx, t.TempDir())
+	root, err := testutil.Open(ctx, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer root.Close()
-	if _, err := root.ExecContext(ctx, "INSERT INTO accounts(id,email,display_name,password_hash,created_at) VALUES('fixture','fixture@test.local','Fixture Name','',0)"); err != nil {
+	if err := testutil.Account(ctx, root, "fixture", "fixture@test.local"); err != nil {
+		t.Fatal(err)
+	}
+	if err := root.Account.UpdateOneID("fixture").SetDisplayName("Fixture Name").Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	authenticator := auth.Service{DB: root}

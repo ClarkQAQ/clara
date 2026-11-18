@@ -2,7 +2,6 @@ package agent
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -11,10 +10,17 @@ import (
 	"testing"
 	"time"
 
+	"clara-cloud/ent"
+	"clara-cloud/ent/conversation"
+	"clara-cloud/ent/delegation"
+	"clara-cloud/ent/event"
+	"clara-cloud/ent/message"
+	"clara-cloud/ent/residentevent"
+	"clara-cloud/ent/run"
 	"clara-cloud/internal/blob"
 	"clara-cloud/internal/config"
-	"clara-cloud/internal/db"
-	"clara-cloud/internal/db/query"
+	"clara-cloud/internal/db/entstore"
+	"clara-cloud/internal/testutil"
 	"clara-code/pkg/model"
 	"clara-code/pkg/util/id"
 )
@@ -40,7 +46,7 @@ func supervisorTest(t *testing.T, s *Service) (job, *checkpoint) {
 	return j, state
 }
 
-func ordinaryTest(t *testing.T, s *Service) query.Conversation {
+func ordinaryTest(t *testing.T, s *Service) *ent.Conversation {
 	t.Helper()
 	c, err := s.Create(context.Background(), "one", "目标对话", false)
 	if err != nil {
@@ -63,23 +69,31 @@ func dispatchTest(t *testing.T, s *Service, j job, in manageInput) DispatchRecei
 
 func callbackTest(t *testing.T, s *Service, id string) DelegationEvent {
 	t.Helper()
-	var raw string
-	if err := s.DB.QueryRowContext(context.Background(), "SELECT result FROM delegations WHERE id=?", id).Scan(&raw); err != nil {
+	row, err := s.DB.Delegation.Get(t.Context(), id)
+	if err != nil {
 		t.Fatal(err)
 	}
 	var event DelegationEvent
+	raw := row.Result
 	if err := json.Unmarshal([]byte(raw), &event); err != nil {
 		t.Fatalf("callback %q: %v", raw, err)
 	}
 	return event
 }
 
-func countTest(t *testing.T, s *Service, want int, query string, args ...any) {
+func countTest(t *testing.T, want int, query interface {
+	Count(context.Context) (int, error)
+}) {
 	t.Helper()
-	var got int
-	if err := s.DB.QueryRowContext(context.Background(), query, args...).Scan(&got); err != nil || got != want {
-		t.Fatalf("%s: got %d want %d: %v", query, got, want, err)
+	got, err := query.Count(t.Context())
+	if err != nil || got != want {
+		t.Fatalf("%T: got %d want %d: %v", query, got, want, err)
 	}
+}
+
+func runnableOrdinaryForTest(ctx context.Context, client *ent.Client) ([]*ent.Run, error) {
+	return client.Run.Query().Where(run.KindEQ(run.KindOrdinary), activeRunState(), withoutSynchronousQuestion(),
+		run.HasConversationWith(conversation.PausedEQ(false), conversation.Not(conversation.HasRunsWith(unconfirmedRun())))).All(ctx)
 }
 
 func TestManagerDispatchIdempotencyAndCallback(t *testing.T) {
@@ -116,10 +130,11 @@ func TestManagerDispatchIdempotencyAndCallback(t *testing.T) {
 	if _, err := s.dispatchMessage(ctx, j, call, in); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("conflicting replay: %v", err)
 	}
-	countTest(t, s, 1, "SELECT count(*) FROM delegations")
-	countTest(t, s, 1, "SELECT count(*) FROM messages WHERE id=? AND role='clara' AND source_agent_id=? AND source_name='Clara'", first.MessageID, j.conversation)
+	countTest(t, 1, s.DB.Delegation.Query())
+	countTest(t, 1, s.DB.Message.Query().Where(message.KeyEQ(first.MessageID), message.RoleEQ("clara"),
+		message.SourceAgentIDEQ(j.conversation), message.SourceNameEQ("Clara")))
 	staged := &checkpoint{Staged: []model.Message{{Role: model.MessageRoleAssistant, Content: []model.MessagePart{model.ToolCallPart{ToolCallID: call, ToolName: "manage_conversations", Input: string(raw)}}}}, Effects: map[string]bool{call: true}}
-	if err := recoverDeliveries(ctx, s.DB, j.turn, staged); err != nil {
+	if err := recoverDeliveries(ctx, s.DB.Client, j.turn, staged); err != nil {
 		t.Fatal(err)
 	}
 	if staged.recoverPending() {
@@ -135,19 +150,21 @@ func TestManagerDispatchIdempotencyAndCallback(t *testing.T) {
 	if event.Status != "completed" || !event.Read || !strings.Contains(event.Answer, "执行委派") {
 		t.Fatalf("callback: %+v", event)
 	}
-	if err := s.DB.Transaction(ctx, func(tx *sql.Tx) error { return finishDelegations(ctx, tx, first.TurnID, "completed", "duplicate", "") }); err != nil {
+	if err := s.DB.Write(ctx, func(tx *ent.Tx) error {
+		return finishDelegations(ctx, s.DB, tx, first.TurnID, "completed", "duplicate", "")
+	}); err != nil {
 		t.Fatal(err)
 	}
-	countTest(t, s, 1, "SELECT count(*) FROM resident_events WHERE kind='delegation'")
-	countTest(t, s, 1, "SELECT count(*) FROM messages WHERE role='callback'")
+	countTest(t, 1, s.DB.ResidentEvent.Query().Where(residentevent.KindEQ("delegation")))
+	countTest(t, 1, s.DB.Message.Query().Where(message.RoleEQ("callback")))
 	if err := s.Clara.promoteEvents(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.execute(ctx, nextJob(t, s, j.conversation), s.Clara.stream, s.Clara.checkReply); err != nil {
 		t.Fatal(err)
 	}
-	countTest(t, s, 1, "SELECT count(*) FROM resident_events WHERE kind='delegation' AND delivered=1")
-	countTest(t, s, 1, "SELECT count(*) FROM messages WHERE conversation_id=? AND role='assistant'", j.conversation)
+	countTest(t, 1, s.DB.ResidentEvent.Query().Where(residentevent.KindEQ("delegation"), residentevent.DeliveredEQ(true)))
+	countTest(t, 1, s.DB.Message.Query().Where(message.ConversationIDEQ(j.conversation), message.RoleEQ("assistant")))
 }
 
 func TestDelegationTerminalStates(t *testing.T) {
@@ -239,8 +256,8 @@ func TestDelegationQueueCancellationAndBoundary(t *testing.T) {
 					if _, err := s.complete(ctx, target, state); err != nil {
 						t.Fatal(err)
 					}
-					countTest(t, s, 0, "SELECT count(*) FROM resident_events WHERE kind='delegation'")
-					countTest(t, s, 1, "SELECT count(*) FROM delegations WHERE id=? AND status='pending' AND turn_id=''", d.ID)
+					countTest(t, 0, s.DB.ResidentEvent.Query().Where(residentevent.KindEQ("delegation")))
+					countTest(t, 1, s.DB.Delegation.Query().Where(delegation.IDEQ(d.ID), delegation.StatusEQ("pending"), delegation.TurnIDEQ("")))
 					if err := s.promoteQueues(ctx); err != nil {
 						t.Fatal(err)
 					}
@@ -263,7 +280,7 @@ func TestDelegationQueueCancellationAndBoundary(t *testing.T) {
 			if e.Status != want {
 				t.Fatalf("callback: %+v", e)
 			}
-			countTest(t, s, 1, "SELECT count(*) FROM resident_events WHERE kind='delegation'")
+			countTest(t, 1, s.DB.ResidentEvent.Query().Where(residentevent.KindEQ("delegation")))
 		})
 	}
 }
@@ -302,7 +319,7 @@ func TestManagerScopeInspectAndApproval(t *testing.T) {
 		t.Fatalf("plan inspect: %+v %v", view, err)
 	}
 	approved := dispatchTest(t, s, j, manageInput{Action: "approve_plan", ID: c.ID, MessageID: view.PlanMessageID})
-	countTest(t, s, 1, "SELECT count(*) FROM messages WHERE id=? AND role='clara' AND source_agent_id=?", approved.MessageID, j.conversation)
+	countTest(t, 1, s.DB.Message.Query().Where(message.KeyEQ(approved.MessageID), message.RoleEQ("clara"), message.SourceAgentIDEQ(j.conversation)))
 	if err := s.run(ctx, nextJob(t, s, c.ID)); err != nil {
 		t.Fatal(err)
 	}
@@ -314,7 +331,7 @@ func TestManagerScopeInspectAndApproval(t *testing.T) {
 		t.Fatal(err)
 	}
 	result, err := s.manage(ctx, j, "list", manageInput{Action: "list"})
-	if err != nil || len(result.([]query.Conversation)) != 1 {
+	if err != nil || len(result.([]*ent.Conversation)) != 1 {
 		t.Fatalf("list archived: %+v %v", result, err)
 	}
 	if _, err := s.manage(ctx, j, "inspect", manageInput{Action: "inspect", ID: c.ID}); err != nil {
@@ -326,8 +343,22 @@ func TestManagerScopeInspectAndApproval(t *testing.T) {
 }
 
 func TestDelegationCallbackSurvivesRestartPauseAndQuota(t *testing.T) {
-	s := testService(t)
-	ctx := context.Background()
+	ctx := t.Context()
+	root := t.TempDir()
+	cfg := config.Env{DataRoot: root, BlobBackend: "localfs", MaxFileBytes: 1 << 20}
+	database, err := testutil.Open(ctx, root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { database.Close() })
+	if err := testutil.Account(ctx, database, "one", "one@test.local"); err != nil {
+		t.Fatal(err)
+	}
+	blobs, err := blob.New(ctx, database, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := New(database, blobs, nil, Demo{}, 2, nil)
 	j, state := supervisorTest(t, s)
 	c := ordinaryTest(t, s)
 	d := dispatchTest(t, s, j, manageInput{ID: c.ID, Text: "重启后回调"})
@@ -340,26 +371,10 @@ func TestDelegationCallbackSurvivesRestartPauseAndQuota(t *testing.T) {
 	if err := s.run(ctx, nextJob(t, s, c.ID)); err != nil {
 		t.Fatal(err)
 	}
-	var root string
-	rows, err := s.DB.QueryContext(ctx, "PRAGMA database_list")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for rows.Next() {
-		var seq int
-		var name, path string
-		if err := rows.Scan(&seq, &name, &path); err != nil {
-			t.Fatal(err)
-		}
-		if name == "main" {
-			root = strings.TrimSuffix(path, "/conversations.sqlite3")
-		}
-	}
-	rows.Close()
 	if err := s.DB.Close(); err != nil {
 		t.Fatal(err)
 	}
-	reopened, err := db.Open(ctx, root)
+	reopened, err := entstore.Open(ctx, entstore.Config{DataRoot: root})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -372,7 +387,7 @@ func TestDelegationCallbackSurvivesRestartPauseAndQuota(t *testing.T) {
 	if err := s.Clara.promoteEvents(ctx); err != nil {
 		t.Fatal(err)
 	}
-	countTest(t, s, 1, "SELECT count(*) FROM resident_events WHERE kind='delegation' AND run_id='' AND delivered=0")
+	countTest(t, 1, s.DB.ResidentEvent.Query().Where(residentevent.KindEQ("delegation"), residentevent.RunIDEQ(""), residentevent.DeliveredEQ(false)))
 	if _, err := s.ControlClara(ctx, "one", j.conversation, "restart"); err != nil {
 		t.Fatal(err)
 	}
@@ -382,7 +397,7 @@ func TestDelegationCallbackSurvivesRestartPauseAndQuota(t *testing.T) {
 	if err := s.Clara.promoteEvents(ctx); err != nil {
 		t.Fatal(err)
 	}
-	countTest(t, s, 1, "SELECT count(*) FROM resident_events WHERE kind='delegation' AND run_id=''")
+	countTest(t, 1, s.DB.ResidentEvent.Query().Where(residentevent.KindEQ("delegation"), residentevent.RunIDEQ("")))
 	if err := s.Stop(ctx, "one", busy.ID, false); err != nil {
 		t.Fatal(err)
 	}
@@ -392,7 +407,7 @@ func TestDelegationCallbackSurvivesRestartPauseAndQuota(t *testing.T) {
 	if err := s.execute(ctx, nextJob(t, s, j.conversation), s.Clara.stream, s.Clara.checkReply); err != nil {
 		t.Fatal(err)
 	}
-	countTest(t, s, 1, "SELECT count(*) FROM resident_events WHERE kind='delegation' AND delivered=1")
+	countTest(t, 1, s.DB.ResidentEvent.Query().Where(residentevent.KindEQ("delegation"), residentevent.DeliveredEQ(true)))
 	if e := callbackTest(t, s, d.ID); e.Status != "completed" {
 		t.Fatalf("%+v", e)
 	}
@@ -438,7 +453,7 @@ func TestDelegatedQuestionYieldsSlotAndAnswerRace(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.release(target, release)
-	if runnable, err := s.DB.Q.AgentRunnableOrdinaryRuns(ctx); err != nil || len(runnable) != 0 {
+	if runnable, err := runnableOrdinaryForTest(ctx, s.DB.Client); err != nil || len(runnable) != 0 {
 		t.Fatalf("waiting turn was runnable: %v, %v", runnable, err)
 	}
 	if err := s.Clara.promoteEvents(ctx); err != nil {
@@ -473,7 +488,7 @@ func TestDelegatedQuestionYieldsSlotAndAnswerRace(t *testing.T) {
 	if success != 1 {
 		t.Fatalf("answer race accepted %d", success)
 	}
-	if runnable, err := s.DB.Q.AgentRunnableOrdinaryRuns(ctx); err != nil || len(runnable) != 1 || runnable[0].RunID != target.turn {
+	if runnable, err := runnableOrdinaryForTest(ctx, s.DB.Client); err != nil || len(runnable) != 1 || runnable[0].ID != target.turn {
 		t.Fatalf("answered turn was not runnable: %v, %v", runnable, err)
 	}
 	if _, cancel, ok := s.acquire(ctx, target); ok {
@@ -512,7 +527,8 @@ func TestDelegationMultipleSteersAndAttachments(t *testing.T) {
 	if _, err := s.receive(ctx, target, state); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.DB.ExecContext(ctx, "INSERT INTO messages(id,conversation_id,turn_id,role,body,created_at) VALUES(?,?,?,'attachment',?,?)", "output", c.ID, target.turn, `{"path":"/result.txt","name":"result.txt"}`, now()); err != nil {
+	if err := s.DB.Message.Create().SetKey("output").SetConversationID(c.ID).SetTurnID(target.turn).SetRole("attachment").
+		SetBody(`{"path":"/result.txt","name":"result.txt"}`).SetCreatedAt(now()).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.complete(ctx, target, state); err != nil {
@@ -523,7 +539,7 @@ func TestDelegationMultipleSteersAndAttachments(t *testing.T) {
 			t.Fatalf("%+v", e)
 		}
 	}
-	countTest(t, s, 2, "SELECT count(*) FROM resident_events WHERE kind='delegation'")
+	countTest(t, 2, s.DB.ResidentEvent.Query().Where(residentevent.KindEQ("delegation")))
 }
 
 func TestDelegationQuestionRecovery(t *testing.T) {
@@ -554,7 +570,7 @@ func TestDelegationQuestionRecovery(t *testing.T) {
 	if state.recoverPending() {
 		t.Fatal("answered question recovered as unknown side effect")
 	}
-	countTest(t, s, 1, "SELECT count(*) FROM events WHERE turn_id=? AND kind='question'", j.turn)
+	countTest(t, 1, s.DB.Event.Query().Where(event.TurnIDEQ(j.turn), event.KindEQ("question")))
 	if !strings.Contains(fmt.Sprint(state.History), "answer") {
 		t.Fatal("answer not recovered")
 	}
@@ -577,8 +593,9 @@ func TestSupervisorCreatesDelegatesAnswersAndReceivesCallback(t *testing.T) {
 	go func() { defer close(done); s.Run(ctx) }()
 	defer func() { cancel(); <-done }()
 	for {
-		var complete bool
-		if err := s.DB.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM messages WHERE conversation_id=? AND role='assistant' AND body LIKE '委派结果：%completed')`, parent.ID).Scan(&complete); err != nil {
+		complete, err := s.DB.Message.Query().Where(message.ConversationIDEQ(parent.ID), message.RoleEQ("assistant"),
+			message.BodyHasPrefix("委派结果："), message.BodyHasSuffix("completed")).Exist(ctx)
+		if err != nil {
 			t.Fatal(err)
 		}
 		if complete {
@@ -590,8 +607,8 @@ func TestSupervisorCreatesDelegatesAnswersAndReceivesCallback(t *testing.T) {
 		case <-time.After(20 * time.Millisecond):
 		}
 	}
-	countTest(t, s, 1, "SELECT count(*) FROM delegations WHERE status='completed'")
-	countTest(t, s, 2, "SELECT count(*) FROM resident_events WHERE kind='delegation' AND delivered=1")
-	countTest(t, s, 1, "SELECT count(*) FROM events WHERE kind='question.answered'")
-	countTest(t, s, 1, "SELECT count(*) FROM conversations WHERE kind='ordinary'")
+	countTest(t, 1, s.DB.Delegation.Query().Where(delegation.StatusEQ("completed")))
+	countTest(t, 2, s.DB.ResidentEvent.Query().Where(residentevent.KindEQ("delegation"), residentevent.DeliveredEQ(true)))
+	countTest(t, 1, s.DB.Event.Query().Where(event.KindEQ("question.answered")))
+	countTest(t, 1, s.DB.Conversation.Query().Where(conversation.KindEQ(conversation.KindOrdinary)))
 }

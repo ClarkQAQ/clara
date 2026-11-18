@@ -1,10 +1,8 @@
 package channel
 
 import (
-	"clara-cloud/internal/testutil"
 	"context"
 	"encoding/base64"
-	"encoding/json"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -12,15 +10,24 @@ import (
 	"testing"
 	"time"
 
+	"clara-cloud/ent/message"
 	"clara-cloud/internal/agent"
 	"clara-cloud/internal/blob"
 	"clara-cloud/internal/config"
-	"clara-cloud/internal/db"
+	"clara-cloud/internal/db/entstore"
+	"clara-cloud/internal/testutil"
+	"clara-cloud/internal/testutil/postgresfixture"
 	"github.com/gorilla/websocket"
 )
 
 func TestWeComRoundTripAndDurableOutbox(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
+	t.Run("SQLite", func(t *testing.T) { testWeComRoundTrip(t, "") })
+	t.Run("Postgres", func(t *testing.T) { testWeComRoundTrip(t, postgresfixture.DSN(t)) })
+}
+
+func testWeComRoundTrip(t *testing.T, dsn string) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 12*time.Second)
 	defer cancel()
 	output := make(chan string, 1)
 	upgrader := websocket.Upgrader{}
@@ -79,7 +86,7 @@ func TestWeComRoundTripAndDurableOutbox(t *testing.T) {
 	defer fixture.Close()
 	cfg := config.Env{DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20, SecretsConfigKey: base64.StdEncoding.EncodeToString(make([]byte, 32)),
 		WeComSocketURL: "ws" + strings.TrimPrefix(fixture.URL, "http")}
-	database, err := db.Open(ctx, cfg.DataRoot)
+	database, err := entstore.Initialize(ctx, entstore.Config{DataRoot: cfg.DataRoot, DatabaseURL: dsn})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,19 +117,30 @@ func TestWeComRoundTripAndDurableOutbox(t *testing.T) {
 			t.Fatalf("answer %q", answer)
 		}
 	case <-ctx.Done():
-		t.Fatal("missing WeCom delivery")
+		check, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Second)
+		defer cancel()
+		runs, err := database.Run.Query().All(check)
+		if err == nil {
+			for _, run := range runs {
+				t.Logf("run %s: state=%s error=%q", run.ID, run.State, run.Error)
+			}
+		}
+		deliveries, deliveryErr := database.ChannelDelivery.Query().Count(check)
+		t.Fatalf("missing WeCom delivery: %d run(s), %d outbox row(s), lookup errors: %v %v", len(runs), deliveries, err, deliveryErr)
 	}
 	for {
-		var status string
-		var count int
-		err := database.For(db.Conversations).QueryRowContext(ctx, "SELECT state,(SELECT count(*) FROM messages WHERE role='channel') FROM channel_outbox LIMIT 1").Scan(&status, &count)
+		delivery, err := database.ChannelDelivery.Query().Only(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		count, err := database.Message.Query().Where(message.RoleEQ("channel")).Count(ctx)
 		if err != nil {
 			t.Fatal(err)
 		}
 		if count != 1 {
 			t.Fatalf("duplicate inbound messages: %d", count)
 		}
-		if status == "delivered" {
+		if delivery.State == "delivered" {
 			break
 		}
 		select {
@@ -131,12 +149,15 @@ func TestWeComRoundTripAndDurableOutbox(t *testing.T) {
 		case <-time.After(20 * time.Millisecond):
 		}
 	}
-	var encrypted []byte
-	if err := database.For(db.Conversations).QueryRowContext(ctx, "SELECT credential FROM channel_bindings LIMIT 1").Scan(&encrypted); err != nil {
+	stored, err := database.ChannelBinding.Query().Only(ctx)
+	if err != nil {
 		t.Fatal(err)
 	}
-	raw, _ := json.Marshal(encrypted)
-	if strings.Contains(string(encrypted), "bot:secret") || len(raw) == 0 {
+	if strings.Contains(string(stored.Credential), "bot:secret") || len(stored.Credential) == 0 {
 		t.Fatal("unencrypted channel credentials")
+	}
+	credential, err := channels.open(stored.ID, stored.Credential)
+	if err != nil || credential != "bot:secret" {
+		t.Fatalf("stored channel credential did not decrypt: %v", err)
 	}
 }

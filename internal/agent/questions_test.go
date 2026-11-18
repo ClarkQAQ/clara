@@ -6,6 +6,9 @@ import (
 	"testing"
 	"time"
 
+	"clara-cloud/ent"
+	"clara-cloud/ent/event"
+	"clara-cloud/ent/questionwait"
 	"clara-code/pkg/model"
 )
 
@@ -47,17 +50,17 @@ func TestSynchronousQuestionSuspendsAndRestoresToolResult(t *testing.T) {
 		t.Fatalf("suspended run made %d model calls", len(language.calls))
 	}
 	restarted := New(s.DB, s.Blobs, s.Devices, language, s.MaxTurns, s.Log)
-	pending, err := restarted.DB.Q.AgentPendingQuestions(ctx, chat.ID)
+	pending, err := pendingQuestionsForTest(ctx, restarted.DB.Client, chat.ID)
 	if err != nil || len(pending) != 1 || pending[0].Kind != "question" {
 		t.Fatalf("pending synchronous question = %v, %v", pending, err)
 	}
-	if runnable, err := restarted.DB.Q.AgentRunnableOrdinaryRuns(ctx); err != nil || len(runnable) != 0 {
+	if runnable, err := runnableOrdinaryForTest(ctx, restarted.DB.Client); err != nil || len(runnable) != 0 {
 		t.Fatalf("restarted service scheduled a waiting turn: %v, %v", runnable, err)
 	}
 	if err := restarted.run(ctx, j); err != nil || len(language.calls) != 1 {
 		t.Fatalf("suspended run restarted without an answer: %v", err)
 	}
-	sequence := pending[0].Sequence
+	sequence := pending[0].ID
 	answers := map[string]string{"choice": " 自定义答案 "}
 	options := QuestionAnswerOptions{SkippedIDs: []string{"text"}}
 	if err := restarted.Answer(ctx, "one", chat.ID, j.turn, sequence, answers, options); err != nil {
@@ -72,14 +75,14 @@ func TestSynchronousQuestionSuspendsAndRestoresToolResult(t *testing.T) {
 	if err := restarted.Answer(ctx, "one", chat.ID, j.turn, sequence, answers, options); err != nil {
 		t.Fatalf("identical retry after completion: %v", err)
 	}
-	if usage, err := monthUsage(ctx, s.DB, "one"); err != nil || usage != 5 {
+	if usage, err := monthUsage(ctx, s.DB.Client, "one"); err != nil || usage != 5 {
 		t.Fatalf("suspended step usage = %d, %v", usage, err)
 	}
-	if usage, err := readLatestContextUsage(ctx, s.DB.Q, chat.ID); err != nil || usage == nil ||
+	if usage, err := readLatestContextUsage(ctx, s.DB.Client, chat.ID); err != nil || usage == nil ||
 		usage.RunID != j.turn || usage.Calls != 2 || usage.ReportedCalls != 1 || usage.TotalTokens != 5 {
 		t.Fatalf("suspended run observed usage = %+v, %v", usage, err)
 	}
-	countTest(t, s, 1, "SELECT count(*) FROM events WHERE kind='question.answered'")
+	countTest(t, 1, s.DB.Event.Query().Where(event.KindEQ("question.answered")))
 }
 
 func TestQuestionToolRequiresPlanForSynchronousWait(t *testing.T) {
@@ -97,7 +100,12 @@ func TestQuestionToolRequiresPlanForSynchronousWait(t *testing.T) {
 			t.Fatalf("execution accepted invalid question %s: %+v, %v", input, result, err)
 		}
 	}
-	countTest(t, s, 0, "SELECT count(*) FROM question_waits")
+	countTest(t, 0, s.DB.QuestionWait.Query())
+}
+
+func pendingQuestionsForTest(ctx context.Context, client *ent.Client, conversation string) ([]*ent.Event, error) {
+	return client.QuestionWait.Query().Where(questionwait.ConversationIDEQ(conversation), questionwait.ResolvedAtEQ(0)).
+		QueryEvent().Order(event.ByID()).All(ctx)
 }
 
 func questionTestResults(call model.Call) map[string]model.ToolResultOutputContent {
@@ -144,7 +152,7 @@ func TestAsyncQuestionContinuesWithUserMessageAfterEarlyAnswer(t *testing.T) {
 	poll := time.NewTicker(10 * time.Millisecond)
 	defer poll.Stop()
 	for {
-		pending, err := s.DB.Q.AgentPendingQuestions(ctx, chat.ID)
+		pending, err := pendingQuestionsForTest(ctx, s.DB.Client, chat.ID)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -152,7 +160,7 @@ func TestAsyncQuestionContinuesWithUserMessageAfterEarlyAnswer(t *testing.T) {
 			if pending[0].Kind != "question.async" {
 				t.Fatalf("unexpected pending question: %+v", pending)
 			}
-			if err := s.Answer(ctx, "one", chat.ID, j.turn, pending[0].Sequence, map[string]string{"text": "去散步"}); err != nil {
+			if err := s.Answer(ctx, "one", chat.ID, j.turn, pending[0].ID, map[string]string{"text": "去散步"}); err != nil {
 				t.Fatal(err)
 			}
 			break
@@ -205,12 +213,12 @@ func TestAsyncQuestionRecoveryUsesStoredDeadline(t *testing.T) {
 	tick := time.NewTicker(10 * time.Millisecond)
 	defer tick.Stop()
 	for sequence == 0 {
-		pending, err := s.DB.Q.AgentPendingQuestions(ctx, chat.ID)
+		pending, err := pendingQuestionsForTest(ctx, s.DB.Client, chat.ID)
 		if err != nil {
 			t.Fatal(err)
 		}
 		if len(pending) == 1 {
-			sequence = pending[0].Sequence
+			sequence = pending[0].ID
 			break
 		}
 		select {
@@ -222,7 +230,7 @@ func TestAsyncQuestionRecoveryUsesStoredDeadline(t *testing.T) {
 	cancelInitial()
 	<-opened
 	deadline := now() + 75
-	if _, err := s.DB.ExecContext(ctx, "UPDATE question_waits SET deadline_ms=? WHERE sequence=?", deadline, sequence); err != nil {
+	if err := s.DB.QuestionWait.Update().Where(questionwait.EventSequenceEQ(sequence)).SetDeadlineMs(deadline).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 
@@ -240,8 +248,8 @@ func TestAsyncQuestionRecoveryUsesStoredDeadline(t *testing.T) {
 	if err := restarted.run(ctx, j); err != nil {
 		t.Fatal(err)
 	}
-	pending, err := s.DB.Q.AgentPendingQuestions(ctx, chat.ID)
-	if err != nil || len(pending) != 1 || pending[0].Sequence != sequence || now() < deadline {
+	pending, err := pendingQuestionsForTest(ctx, s.DB.Client, chat.ID)
+	if err != nil || len(pending) != 1 || pending[0].ID != sequence || now() < deadline {
 		t.Fatalf("expired async question was not retained: %v, %v", pending, err)
 	}
 	if err := s.Answer(ctx, "one", chat.ID, j.turn, sequence, map[string]string{"text": "迟到的答案"}); err != nil {

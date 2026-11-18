@@ -1,0 +1,62 @@
+openapi_options:
+  file:
+    - file: clara/v1/cloud.proto
+      option:
+        info:
+          title: Clara Cloud Connect API
+          version: v1
+          description: |
+            Clara Cloud 的账号、会话、工作区、集成与管理接口。
+
+            一元调用使用 ProtoJSON，字段名为 lowerCamelCase，64 位整数应写成十进制字符串。发送 `Connect-Protocol-Version: 1`。一元调用失败时，Connect 返回 HTTP 错误状态码和包含 `code`、`message` 及可选 `details` 的 JSON。
+
+            在鉴权框输入完整的 `Bearer <会话令牌>`，会话令牌可从 `Login` 的响应取得。模型中继 API 密钥用于 `/v1`。标有管理员权限的接口需要管理员账号的会话令牌。
+
+            流式接口使用 Connect 客户端。每帧包含 1 字节标志、4 字节大端长度和消息，最后一帧表示流结束并可携带错误信息。详见 [Connect 协议](https://connectrpc.com/docs/protocol/)。
+        base_path: /rpc
+        consumes: [application/json]
+        produces: [application/json]
+        security_definitions:
+          security:
+            SessionToken:
+              type: TYPE_API_KEY
+              in: IN_HEADER
+              name: Authorization
+              description: 输入完整的 Bearer <会话令牌>。
+        security:
+          - security_requirement:
+              SessionToken: {}
+  method:
+    - method: clara.v1.CloudService.GetAuthMethods
+      option: &anonymous
+        # An empty requirement makes the generator emit an explicit empty security array.
+        security: [{}]
+    - method: clara.v1.CloudService.Register
+      option: *anonymous
+    - method: clara.v1.CloudService.Login
+      option: *anonymous
+    - method: clara.v1.CloudService.RedeemLoginLink
+      option: *anonymous
+    - method: clara.v1.CloudService.WatchClara
+      option: &server_stream
+        consumes: &framed [application/connect+json, application/connect+proto]
+        produces: *framed
+        responses:
+          '200':
+            description: Connect 流式信封。文档中的请求与响应消息类型对应信封内的载荷。
+            schema:
+              json_schema:
+                type: [STRING]
+                format: binary
+    - method: clara.v1.CloudService.WatchConversationWorkspace
+      option: *server_stream
+    - method: clara.v1.CloudService.WatchConversation
+      option: *server_stream
+    - method: clara.v1.CloudService.ListSkills
+      option: *server_stream
+    - method: clara.v1.CloudService.WatchRequestLogs
+      option: *server_stream
+    - method: clara.v1.CloudService.ExportRequestLogs
+      option: *server_stream
+    - method: clara.v1.CloudService.ExportAudit
+      option: *server_stream

@@ -2,15 +2,21 @@ package agent
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
-	"errors"
 	"strings"
 
-	"clara-cloud/internal/db/query"
+	"clara-cloud/ent"
+	"clara-cloud/ent/agentcontext"
+	conv "clara-cloud/ent/conversation"
+	"clara-cloud/ent/event"
+	"clara-cloud/ent/message"
+	"clara-cloud/ent/predicate"
+	"clara-cloud/ent/run"
+	"clara-cloud/ent/submission"
 	"clara-code/pkg/model"
 	"clara-code/pkg/tool"
 	"clara-code/pkg/util/id"
+	entsql "entgo.io/ent/dialect/sql"
 )
 
 type persistentPlan struct {
@@ -20,18 +26,15 @@ type persistentPlan struct {
 
 func (p persistentPlan) GetPlan(ctx context.Context) (tool.PlanState, error) {
 	var plan tool.PlanState
-	var raw string
-	planBody, err := p.s.DB.Q.AgentPlan(ctx, p.j.conversation)
-	if err == nil {
-		raw = planBody
-	}
-	if errors.Is(err, sql.ErrNoRows) {
+	row, err := p.s.DB.Event.Query().Where(event.ConversationIDEQ(p.j.conversation), event.KindEQ("plan")).
+		Order(ent.Desc(event.FieldID)).First(ctx)
+	if ent.IsNotFound(err) {
 		return plan, nil
 	}
 	if err != nil {
 		return plan, err
 	}
-	return plan, json.Unmarshal([]byte(raw), &plan)
+	return plan, json.Unmarshal([]byte(row.Body), &plan)
 }
 
 func (p persistentPlan) SetPlan(ctx context.Context, plan tool.PlanState) error {
@@ -43,24 +46,27 @@ func (p persistentPlan) SetPlan(ctx context.Context, plan tool.PlanState) error 
 }
 
 func (s *Service) SetPlanMode(ctx context.Context, account, conversation string, enabled bool) error {
-	return s.DB.Transaction(ctx, func(tx *sql.Tx) error {
-		item, err := mutableConversation(ctx, query.New(tx), account, conversation)
+	return s.DB.Write(ctx, func(tx *ent.Tx) error {
+		item, err := mutableConversation(ctx, s.DB, tx, account, conversation)
 		if err != nil {
 			return err
 		}
 		if item.Kind != "ordinary" {
 			return ErrNotOrdinary
 		}
-		if item.Archived != 0 {
+		if item.Archived {
 			return ErrArchived
 		}
 		if err := ensureIdle(ctx, tx, conversation); err != nil {
 			return err
 		}
-		if err := query.New(tx).SetAgentPlanMode(ctx, query.SetAgentPlanModeParams{PlanMode: flag(enabled), ID: conversation}); err != nil {
+		if err := tx.Conversation.UpdateOneID(conversation).SetPlanMode(enabled).Exec(ctx); err != nil {
 			return err
 		}
-		return insertEvent(ctx, tx, conversation, "", "mode", "")
+		if !item.Temporary {
+			s.DB.NotifyAccountActivityAfterCommit(tx, account)
+		}
+		return insertEvent(ctx, s.DB, tx, conversation, "", "mode", "")
 	})
 }
 
@@ -69,12 +75,12 @@ type historySource struct {
 	history []model.Message
 }
 
-func readHistory(ctx context.Context, tx *sql.Tx, conversation string) (historySource, error) {
-	value, err := query.New(tx).AgentWorkingContext(ctx, conversation)
-	source := historySource{version: value.Version}
+func readHistory(ctx context.Context, tx *ent.Tx, conversation string) (historySource, error) {
+	value, err := workingContext(ctx, tx.Client(), conversation)
 	if err != nil {
-		return source, err
+		return historySource{}, err
 	}
+	source := historySource{version: value.Version}
 	if err := json.Unmarshal(value.History, &source.history); err != nil {
 		return source, err
 	}
@@ -82,18 +88,24 @@ func readHistory(ctx context.Context, tx *sql.Tx, conversation string) (historyS
 	return source, nil
 }
 
-func (s *Service) Branch(ctx context.Context, account, conversation, title, messageID string) (query.Conversation, error) {
-	var out query.Conversation
-	err := s.DB.Transaction(ctx, func(tx *sql.Tx) error {
-		q := query.New(tx)
-		source, err := mutableConversation(ctx, q, account, conversation)
+func workingContext(ctx context.Context, client *ent.Client, conversation string) (*ent.AgentContext, error) {
+	return client.AgentContext.Query().Where(agentcontext.ConversationIDEQ(conversation)).Only(ctx)
+}
+
+func (s *Service) Branch(ctx context.Context, account, conversation, title, messageID string) (*ent.Conversation, error) {
+	var out *ent.Conversation
+	err := s.DB.Write(ctx, func(tx *ent.Tx) error {
+		if _, err := s.DB.LockAccount(ctx, tx, account); err != nil {
+			return err
+		}
+		source, err := mutableConversation(ctx, s.DB, tx, account, conversation)
 		if err != nil {
 			return err
 		}
 		if source.Kind != "ordinary" {
 			return ErrNotOrdinary
 		}
-		if source.Temporary != 0 {
+		if source.Temporary {
 			return ErrTemporaryConversation
 		}
 		if err := ensureIdle(ctx, tx, conversation); err != nil {
@@ -113,7 +125,7 @@ func (s *Service) Branch(ctx context.Context, account, conversation, title, mess
 		if messageID == "" {
 			history, err = readHistory(ctx, tx, conversation)
 		} else {
-			project, err := readProject(ctx, q, account, source.GroupID)
+			project, err := readProject(ctx, tx.Client(), account, source.GroupID)
 			if err != nil {
 				return err
 			}
@@ -129,37 +141,37 @@ func (s *Service) Branch(ctx context.Context, account, conversation, title, mess
 		if err != nil {
 			return err
 		}
-		err = q.InsertAgentBranch(ctx, query.InsertAgentBranchParams{
-			ID: key, AccountID: account, Title: title, Kind: "ordinary", UpdatedAt: now(), Seed: raw, GroupID: source.GroupID,
-			BranchSourceID: source.ID, BranchSourceTitle: source.Title,
-		})
+		out, err = createConversationRecord(ctx, tx, key, account, title, conv.KindOrdinary, source.GroupID,
+			func(create *ent.ConversationCreate) {
+				create.SetSeed(raw).SetBranchSourceID(source.ID).SetBranchSourceTitle(source.Title)
+			})
 		if err != nil {
 			return err
 		}
-		err = q.CopyAgentBranchMessages(ctx, query.CopyAgentBranchMessagesParams{BranchID: key, SourceID: conversation, Through: through})
-		if err != nil {
+		if err := copyBranchMessages(ctx, tx, key, conversation, through); err != nil {
 			return err
 		}
-		if err := q.SetAgentBranchBoundary(ctx, key); err != nil {
-			return err
+		out, err = updateBranchBoundary(ctx, tx, key)
+		if err == nil {
+			s.DB.NotifyAccountActivityAfterCommit(tx, account)
 		}
-		out, err = q.Conversation(ctx, query.ConversationParams{AccountID: account, ID: key})
 		return err
 	})
 	return out, err
 }
 
-func branchHistory(ctx context.Context, tx *sql.Tx, conversation, messageID, branchID, root string) ([]model.Message, int64, error) {
-	var through int64
-	var raw []byte
-	branchPoint, err := query.New(tx).AgentBranchCheckpoint(ctx, query.AgentBranchCheckpointParams{ConversationID: conversation, MessageID: messageID})
-	if err == nil {
-		through, raw = branchPoint.Sequence, branchPoint.Checkpoint
-	}
+func branchHistory(ctx context.Context, tx *ent.Tx, conversation, messageID, branchID, root string) ([]model.Message, int64, error) {
+	point, err := tx.Message.Query().Where(message.ConversationIDEQ(conversation), message.KeyEQ(messageID), message.RoleEQ("assistant")).Only(ctx)
 	if err != nil {
 		return nil, 0, err
 	}
-	if len(raw) > 0 {
+	through := point.ID
+	prior, err := tx.Run.Query().Where(run.IDEQ(point.TurnID), run.ConversationIDEQ(conversation)).Only(ctx)
+	if err != nil && !ent.IsNotFound(err) {
+		return nil, 0, err
+	}
+	if prior != nil && len(prior.Checkpoint) > 0 {
+		raw := prior.Checkpoint
 		var state checkpoint
 		if err := json.Unmarshal(raw, &state); err != nil {
 			return nil, 0, err
@@ -169,20 +181,105 @@ func branchHistory(ctx context.Context, tx *sql.Tx, conversation, messageID, bra
 			return history, through, nil
 		}
 	}
-	rows, err := query.New(tx).AgentBranchMessages(ctx, query.AgentBranchMessagesParams{
-		ConversationID: conversation, Sequence: through, ProjectWorkspace: flag(root != ""),
-	})
+	rows, err := branchMessages(tx.Client(), conversation, through).All(ctx)
 	if err != nil {
 		return nil, 0, err
 	}
 	var history []model.Message
 	for _, row := range rows {
-		header := messageHeader{id: branchID + ":" + row.ID, event: row.Role, channel: row.ChannelID, createdAt: row.CreatedAt}
-		message, err := visibleHistoryMessage(header, withQuestionQuote(row.Body, row.QuestionQuote), row.Attachments, root)
+		if row.Role == "attachment" {
+			continue
+		}
+		body, err := historyMessageBody(ctx, tx.Client(), row, root)
 		if err != nil {
 			return nil, 0, err
 		}
-		history = append(history, message)
+		header := messageHeader{id: branchID + ":" + row.Key, event: row.Role, channel: row.ChannelID, createdAt: row.CreatedAt}
+		value, err := visibleHistoryMessage(header, withQuestionQuote(body, row.QuestionQuote), string(row.Attachments), root)
+		if err != nil {
+			return nil, 0, err
+		}
+		history = append(history, value)
 	}
 	return history, through, nil
+}
+
+func branchMessages(client *ent.Client, conversation string, through int64) *ent.MessageQuery {
+	query := client.Message.Query().Where(message.ConversationIDEQ(conversation), withoutUndeliveredSubmission())
+	if through != 0 {
+		query.Where(message.IDLTE(through))
+	}
+	return query.Order(ent.Asc(message.FieldID))
+}
+
+func copyBranchMessages(ctx context.Context, tx *ent.Tx, branch, source string, through int64) error {
+	const pageSize = 100
+	query := branchMessages(tx.Client(), source, through).Limit(pageSize)
+	page := query.Clone()
+	for {
+		rows, err := page.All(ctx)
+		if err != nil || len(rows) == 0 {
+			return err
+		}
+		batch := make([]*ent.MessageCreate, 0, len(rows))
+		for _, row := range rows {
+			reply := row.ReplyTo
+			if reply != "" {
+				reply = branch + ":" + reply
+			}
+			batch = append(batch, tx.Message.Create().SetKey(branch+":"+row.Key).SetConversationID(branch).SetTurnID("").
+				SetRole(row.Role).SetBody(row.Body).SetReplyTo(reply).SetQuestionQuote(row.QuestionQuote).
+				SetAttachments(row.Attachments).SetCreatedAt(row.CreatedAt).SetPlanProposal(row.PlanProposal).
+				SetSourceAgentID(row.SourceAgentID).SetSourceName(row.SourceName).
+				SetChannelID(row.ChannelID).SetChannelLabel(row.ChannelLabel))
+		}
+		if err := tx.Message.CreateBulk(batch...).Exec(ctx); err != nil || len(rows) < pageSize {
+			return err
+		}
+		page = query.Clone().Where(message.IDGT(rows[len(rows)-1].ID))
+	}
+}
+
+func withoutUndeliveredSubmission() predicate.Message {
+	return func(selector *entsql.Selector) {
+		item := entsql.Table(submission.Table)
+		invisible := entsql.Dialect(selector.Dialect()).Select(item.C(submission.FieldID)).From(item).
+			Where(entsql.And(entsql.ColumnsEQ(item.C(submission.FieldKey), selector.C(message.FieldKey)),
+				entsql.NEQ(item.C(submission.FieldStatus), submission.StatusDelivered)))
+		selector.Where(entsql.NotExists(invisible))
+	}
+}
+
+func historyMessageBody(ctx context.Context, client *ent.Client, value *ent.Message, root string) (string, error) {
+	if root == "" {
+		return value.Body, nil
+	}
+	item, err := client.Submission.Query().Where(submission.KeyEQ(value.Key)).Only(ctx)
+	if ent.IsNotFound(err) {
+		return value.Body, nil
+	}
+	if err != nil {
+		return "", err
+	}
+	if string(item.Skills) != "[]" {
+		return item.Draft, nil
+	}
+	return value.Body, nil
+}
+
+func latestMessageSequence(ctx context.Context, client *ent.Client, conversation string) (int64, error) {
+	sequence, err := client.Message.Query().Where(message.ConversationIDEQ(conversation)).
+		Order(ent.Desc(message.FieldID)).FirstID(ctx)
+	if ent.IsNotFound(err) {
+		return 0, nil
+	}
+	return sequence, err
+}
+
+func updateBranchBoundary(ctx context.Context, tx *ent.Tx, conversation string) (*ent.Conversation, error) {
+	sequence, err := latestMessageSequence(ctx, tx.Client(), conversation)
+	if err != nil {
+		return nil, err
+	}
+	return tx.Conversation.UpdateOneID(conversation).SetBranchAfterMessageSequence(sequence).Save(ctx)
 }

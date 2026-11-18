@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"testing"
 
+	"clara-cloud/ent/channelbinding"
+	"clara-cloud/ent/channeldelivery"
 	"clara-cloud/internal/blob"
 )
 
@@ -23,8 +25,9 @@ func TestResidentSpecialAttachmentIsSnapshottedAndIdempotent(t *testing.T) {
 	if err := stickers.Write(ctx, "one", "/fun.png", []byte("original"), 0600, false, false); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.DB.ExecContext(ctx, `INSERT INTO channel_bindings(id,account_id,platform,peer,credential,credential_hash,enabled)
-		VALUES('telegram','one','telegram','peer',x'01','hash',1)`); err != nil {
+	if err := s.DB.ChannelBinding.Create().SetID("telegram").SetAccountID("one").
+		SetPlatform(channelbinding.PlatformTelegram).SetPeer("peer").SetCredential([]byte{1}).
+		SetCredentialHash("hash").SetEnabled(true).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	in := SendOutput{Channel: "telegram", Attachments: []string{"local:///mnt/stickers/fun.png"}}
@@ -32,12 +35,16 @@ func TestResidentSpecialAttachmentIsSnapshottedAndIdempotent(t *testing.T) {
 	if err != nil || result.Status != "pending" {
 		t.Fatalf("send result: %+v %v", result, err)
 	}
-	var raw string
-	if err := s.DB.QueryRowContext(ctx, "SELECT files FROM channel_outbox WHERE message_id=?", result.ID).Scan(&raw); err != nil {
+	delivery, err := s.DB.ChannelDelivery.Query().Where(channeldelivery.MessageIDEQ(result.ID)).Only(ctx)
+	if err != nil {
 		t.Fatal(err)
 	}
+	raw := delivery.Files
+	if delivery.BindingID != "telegram" || delivery.Sequence != 1 {
+		t.Fatalf("outbound delivery: %+v", delivery)
+	}
 	var files []MessageAttachment
-	if err := json.Unmarshal([]byte(raw), &files); err != nil || len(files) != 1 || files[0].Name != "fun.png" {
+	if err := json.Unmarshal(raw, &files); err != nil || len(files) != 1 || files[0].Name != "fun.png" {
 		t.Fatalf("outbound files: %s %v", raw, err)
 	}
 	if err := stickers.Remove(ctx, "one", "/fun.png", false); err != nil {
@@ -52,5 +59,5 @@ func TestResidentSpecialAttachmentIsSnapshottedAndIdempotent(t *testing.T) {
 	if err != nil || string(body) != "original" {
 		t.Fatalf("snapshot after source deletion: %q %v", body, err)
 	}
-	countTest(t, s, 1, "SELECT count(*) FROM channel_outbox WHERE message_id=?", result.ID)
+	countTest(t, 1, s.DB.ChannelDelivery.Query().Where(channeldelivery.MessageIDEQ(result.ID)))
 }

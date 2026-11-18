@@ -2,16 +2,14 @@ package testutil
 
 import (
 	"context"
-	"database/sql"
 
-	"clara-cloud/internal/db"
+	"clara-cloud/internal/db/entstore"
 )
 
-func Account(ctx context.Context, store *db.Store, id, email string) error {
-	return store.Atomic(ctx, db.OwnerModules(), func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, "INSERT INTO accounts(id,email,password_hash,created_at) VALUES(?,?,'',0)", id, email); err != nil {
-			return err
-		}
-		return db.AddOwners(ctx, tx, id)
-	})
+func Open(ctx context.Context, root string) (*entstore.Store, error) {
+	return entstore.Initialize(ctx, entstore.Config{DataRoot: root})
+}
+
+func Account(ctx context.Context, store *entstore.Store, id, email string) error {
+	return store.Account.Create().SetID(id).SetEmail(email).SetPasswordHash("").SetCreatedAt(0).Exec(ctx)
 }

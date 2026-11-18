@@ -32,6 +32,7 @@ const server = spawn(binary || 'go', binary ? ['server'] : ['run', '.', 'server'
     ...process.env,
     LISTEN: '127.0.0.1:' + port,
     DATA_ROOT: dir,
+    DATABASE_URL: '',
     WEB_ROOT: join(root, 'web/dist'),
     ACCOUNT_REGISTRATION: 'true',
     MODEL_DEMO: 'true',

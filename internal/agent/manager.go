@@ -2,13 +2,16 @@ package agent
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
-	"errors"
 	"fmt"
+	"slices"
 
+	"clara-cloud/ent"
+	conv "clara-cloud/ent/conversation"
+	"clara-cloud/ent/message"
+	"clara-cloud/ent/questionwait"
+	"clara-cloud/ent/run"
 	"clara-cloud/internal/agent/prompts"
-	"clara-cloud/internal/db/query"
 	"clara-code/pkg/model"
 	"clara-code/pkg/tool"
 )
@@ -53,22 +56,17 @@ func (s *Service) manageTool(j job) tool.Tool {
 }
 
 func (s *Service) manage(ctx context.Context, j job, call string, in manageInput) (any, error) {
-	if _, err := s.DB.Q.AgentResidentRunAuthorized(ctx, query.AgentResidentRunAuthorizedParams{RunID: j.turn, AgentID: j.conversation, AccountID: j.account}); err != nil {
+	if _, err := s.DB.Client.Run.Query().Where(run.IDEQ(j.turn), run.ConversationIDEQ(j.conversation), run.KindEQ(run.KindClara),
+		run.StateEQ(run.StateRunning), run.HasConversationWith(conv.AccountIDEQ(j.account), conv.HasResidentAgents())).OnlyID(ctx); err != nil {
 		return nil, err
 	}
 	switch in.Action {
 	case "list":
-		items, err := s.DB.Q.ListManagedConversations(ctx, j.account)
-		if err != nil {
-			return nil, err
+		query := s.DB.Conversation.Query().Where(conv.AccountIDEQ(j.account), conv.KindEQ(conv.KindOrdinary), conv.TemporaryEQ(false))
+		if in.Archived != nil {
+			query.Where(conv.ArchivedEQ(*in.Archived))
 		}
-		ordinary := []query.Conversation{}
-		for _, item := range items {
-			if in.Archived == nil || (item.Archived != 0) == *in.Archived {
-				ordinary = append(ordinary, item)
-			}
-		}
-		return ordinary, nil
+		return query.Order(ent.Desc(conv.FieldPinned, conv.FieldUpdatedAt), ent.Asc(conv.FieldID)).All(ctx)
 	case "create":
 		var selection ModelSelection
 		if in.ModelAlias != nil {
@@ -88,13 +86,13 @@ func (s *Service) manage(ctx context.Context, j job, call string, in manageInput
 	if c.Kind != "ordinary" {
 		return nil, ErrNotOrdinary
 	}
-	if err := requireSharedMemory(ctx, s.DB.Q, j.account, c.ID); err != nil {
+	if err := requireSharedMemory(ctx, s.DB.Client, j.account, c.ID); err != nil {
 		return nil, err
 	}
 	if in.Action == "inspect" {
 		return s.inspectConversation(ctx, c, in.Before)
 	}
-	if c.Archived != 0 && in.Action != "restore" {
+	if c.Archived && in.Action != "restore" {
 		return nil, ErrArchived
 	}
 	switch in.Action {
@@ -141,62 +139,103 @@ type managedQuestion struct {
 	Questions json.RawMessage `json:"questions"`
 }
 
-type managedConversation struct {
-	Conversation         query.Conversation `json:"conversation"`
-	State                string             `json:"state"`
-	TurnID               string             `json:"turn_id,omitempty"`
-	Error                string             `json:"error,omitempty"`
-	RequiresConfirmation bool               `json:"requires_confirmation"`
-	Messages             []query.Message    `json:"messages"`
-	HasOlder             bool               `json:"has_older"`
-	Before               int64              `json:"next_before,omitempty"`
-	Question             *managedQuestion   `json:"question,omitempty"`
-	PlanMessageID        string             `json:"plan_message_id,omitempty"`
-	Queue                Queue              `json:"queue"`
+type managedMessage struct {
+	Sequence, CreatedAt, Feedback, FeedbackRevision int64
+	ID, ConversationID, TurnID, Role, Body, ReplyTo string
+	Attachments, ChannelID, ChannelLabel            string
+	DeliveryState, SourceAgentID, SourceName        string
+	Callback, QuestionQuote                         string
+	Disliked, PlanProposal                          bool
 }
 
-func (s *Service) inspectConversation(ctx context.Context, c query.Conversation, before int64) (managedConversation, error) {
-	result := managedConversation{Conversation: c, State: "idle", Messages: []query.Message{}}
+type managedConversation struct {
+	Conversation         *ent.Conversation `json:"conversation"`
+	State                string            `json:"state"`
+	TurnID               string            `json:"turn_id,omitempty"`
+	Error                string            `json:"error,omitempty"`
+	RequiresConfirmation bool              `json:"requires_confirmation"`
+	Messages             []managedMessage  `json:"messages"`
+	HasOlder             bool              `json:"has_older"`
+	Before               int64             `json:"next_before,omitempty"`
+	Question             *managedQuestion  `json:"question,omitempty"`
+	PlanMessageID        string            `json:"plan_message_id,omitempty"`
+	Queue                Queue             `json:"queue"`
+}
+
+func latestOrdinaryRun(ctx context.Context, client *ent.Client, conversation string) (*ent.Run, error) {
+	return client.Run.Query().Where(run.ConversationIDEQ(conversation), run.KindEQ(run.KindOrdinary)).
+		Order(ent.Desc(run.FieldStartedAt, run.FieldSequence)).First(ctx)
+}
+
+func (s *Service) inspectConversation(ctx context.Context, c *ent.Conversation, before int64) (managedConversation, error) {
+	result := managedConversation{Conversation: c, State: "idle", Messages: []managedMessage{}}
 	if before < 0 {
 		return result, ErrInvalid
 	}
-	err := s.DB.Transaction(ctx, func(tx *sql.Tx) error {
-		q := query.New(tx)
-		if err := requireSharedMemory(ctx, q, c.AccountID, c.ID); err != nil {
+	err := s.DB.Read(ctx, func(tx *ent.Tx) error {
+		client := tx.Client()
+		if err := requireSharedMemory(ctx, client, c.AccountID, c.ID); err != nil {
 			return err
 		}
-		messages, err := q.ManagedTimeline(ctx, query.ManagedTimelineParams{ConversationID: c.ID, Before: before})
+		current, err := ownedConversation(ctx, client, c.AccountID, c.ID)
 		if err != nil {
 			return err
 		}
-		result.Messages = append(result.Messages, messages...)
+		result.Conversation = current
+		page := tx.Message.Query().Where(message.ConversationIDEQ(c.ID))
+		if before > 0 {
+			page.Where(message.IDLT(before))
+		}
+		messages, err := page.Order(ent.Desc(message.FieldID)).Limit(30).All(ctx)
+		if err != nil {
+			return err
+		}
+		slices.Reverse(messages)
+		for _, row := range messages {
+			result.Messages = append(result.Messages, managedMessage{
+				Sequence: row.ID, ID: row.Key, ConversationID: row.ConversationID, TurnID: row.TurnID,
+				Role: row.Role, Body: row.Body, ReplyTo: row.ReplyTo, Attachments: string(row.Attachments), CreatedAt: row.CreatedAt,
+				Disliked: row.Disliked, PlanProposal: row.PlanProposal, ChannelID: row.ChannelID, ChannelLabel: row.ChannelLabel,
+				DeliveryState: row.DeliveryState, SourceAgentID: row.SourceAgentID, SourceName: row.SourceName,
+				Callback: row.Callback, QuestionQuote: row.QuestionQuote, Feedback: row.Feedback, FeedbackRevision: row.FeedbackRevision,
+			})
+		}
 		if len(messages) > 0 {
-			result.Before = messages[0].Sequence
-			hasOlder, err := query.New(tx).AgentHasOlderMessages(ctx, query.AgentHasOlderMessagesParams{ConversationID: c.ID, Sequence: result.Before})
+			result.Before = messages[0].ID
+			result.HasOlder, err = tx.Message.Query().Where(message.ConversationIDEQ(c.ID), message.IDLT(result.Before)).Exist(ctx)
 			if err != nil {
 				return err
 			}
-			result.HasOlder = hasOlder != 0
 		}
-		latestRun, err := query.New(tx).AgentLatestOrdinaryRun(ctx, c.ID)
+		latest, err := latestOrdinaryRun(ctx, client, c.ID)
 		if err == nil {
-			result.TurnID, result.State, result.Error, result.RequiresConfirmation = latestRun.ID, latestRun.State, latestRun.Error, latestRun.RequiresConfirmation != 0
-		}
-		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			result.TurnID, result.State, result.Error = latest.ID, string(latest.State), latest.Error
+			result.RequiresConfirmation = latest.State == run.StateInterrupted && !latest.Acknowledged
+		} else if !ent.IsNotFound(err) {
 			return err
 		}
-		pendingQuestion, err := query.New(tx).AgentPendingQuestion(ctx, c.ID)
-		if err == nil {
-			result.Question = &managedQuestion{Sequence: pendingQuestion.Sequence, Questions: json.RawMessage(pendingQuestion.Body)}
-		} else if !errors.Is(err, sql.ErrNoRows) {
+		running, err := tx.Run.Query().Where(run.ConversationIDEQ(c.ID), run.KindEQ(run.KindOrdinary), run.StateEQ(run.StateRunning)).OnlyID(ctx)
+		if err != nil && !ent.IsNotFound(err) {
 			return err
 		}
-		latest, err := query.New(tx).AgentLatestMessagePlan(ctx, c.ID)
-		if err != nil && !errors.Is(err, sql.ErrNoRows) {
-			return err
+		if running != "" {
+			pending, err := tx.QuestionWait.Query().Where(questionwait.ConversationIDEQ(c.ID), questionwait.TurnIDEQ(running),
+				questionwait.ResolvedAtEQ(0), questionwait.DeadlineMsEQ(0)).
+				WithEvent().Order(ent.Asc(questionwait.FieldEventSequence)).First(ctx)
+			if err == nil {
+				result.Question = &managedQuestion{Sequence: pending.EventSequence, Questions: json.RawMessage(pending.Edges.Event.Body)}
+			} else if !ent.IsNotFound(err) {
+				return err
+			}
 		}
-		if c.PlanMode != 0 && latest.PlanProposal != 0 && result.State == "completed" {
-			result.PlanMessageID = latest.ID
+		if current.PlanMode && result.State == "completed" {
+			last, err := tx.Message.Query().Where(message.ConversationIDEQ(c.ID)).Order(ent.Desc(message.FieldID)).First(ctx)
+			if err != nil && !ent.IsNotFound(err) {
+				return err
+			}
+			if last != nil && last.PlanProposal {
+				result.PlanMessageID = last.Key
+			}
 		}
 		result.Queue, err = ReadQueue(ctx, tx, c.ID)
 		return err

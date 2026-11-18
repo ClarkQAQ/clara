@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
-	"database/sql"
 	"encoding/base64"
 	"encoding/pem"
 	"errors"
@@ -21,13 +20,14 @@ import (
 	"syscall"
 	"time"
 
+	"clara-cloud/ent"
 	"clara-cloud/internal/agent"
 	"clara-cloud/internal/audit"
 	"clara-cloud/internal/auth"
 	"clara-cloud/internal/blob"
 	"clara-cloud/internal/channel"
 	"clara-cloud/internal/config"
-	"clara-cloud/internal/db"
+	"clara-cloud/internal/db/entstore"
 	"clara-cloud/internal/device"
 	"clara-cloud/internal/logging"
 	"clara-cloud/internal/relay"
@@ -64,7 +64,7 @@ func run(args []string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	if len(args) == 2 && args[0] == "admin" {
-		database, err := db.Open(ctx, cfg.DataRoot)
+		database, err := entstore.Open(ctx, databaseConfig(cfg))
 		if err != nil {
 			return err
 		}
@@ -75,6 +75,10 @@ func run(args []string) error {
 		return errors.New("usage: clara-cloud [server | keygen | admin EMAIL]")
 	}
 	return serve(ctx, cfg)
+}
+
+func databaseConfig(cfg config.Env) entstore.Config {
+	return entstore.Config{DataRoot: cfg.DataRoot, DatabaseURL: cfg.DatabaseURL}
 }
 
 func serve(ctx context.Context, cfg config.Env) error {
@@ -114,24 +118,24 @@ func serve(ctx context.Context, cfg config.Env) error {
 		"remote", strings.TrimSpace(cfg.GluglogEndpoint) != "", "remote_level", cfg.GluglogLevel.String(), "log_file", cfg.LogFile != "")
 	injector := do.New()
 	do.ProvideValue(injector, cfg)
-	do.Provide(injector, func(i do.Injector) (*db.Store, error) {
-		return db.Open(ctx, do.MustInvoke[config.Env](i).DataRoot)
+	do.Provide(injector, func(i do.Injector) (*entstore.Store, error) {
+		return entstore.InitializeServer(ctx, databaseConfig(do.MustInvoke[config.Env](i)))
 	})
 	do.Provide(injector, func(i do.Injector) (*blob.Store, error) {
-		database, err := do.Invoke[*db.Store](i)
+		database, err := do.Invoke[*entstore.Store](i)
 		if err != nil {
 			return nil, err
 		}
 		return blob.New(ctx, database, do.MustInvoke[config.Env](i))
 	})
 	do.Provide(injector, func(i do.Injector) (*device.Service, error) {
-		database, err := do.Invoke[*db.Store](i)
+		database, err := do.Invoke[*entstore.Store](i)
 		if err != nil {
 			return nil, err
 		}
 		return device.New(database, do.MustInvoke[config.Env](i).SSHPrivateKey)
 	})
-	database, err := do.Invoke[*db.Store](injector)
+	database, err := do.Invoke[*entstore.Store](injector)
 	if err != nil {
 		return err
 	}
@@ -216,13 +220,10 @@ func serve(ctx context.Context, cfg config.Env) error {
 			if err := objects.CleanUnreferenced(runCtx, started.Add(-cfg.BlobGrace)); err != nil && runCtx.Err() == nil {
 				logger.Warn("blob cleanup failed", "error_type", fmt.Sprintf("%T", err))
 			}
-			if _, err := database.ExecContext(runCtx, "DELETE FROM sessions WHERE expires_at<=?", started.UnixMilli()); err != nil && runCtx.Err() == nil {
-				logger.Warn("session cleanup failed", "error_type", fmt.Sprintf("%T", err))
+			if err := authentication.PruneCredentials(runCtx, started); err != nil && runCtx.Err() == nil {
+				logger.Warn("session and login grant cleanup failed", "error_type", fmt.Sprintf("%T", err))
 			}
-			if _, err := database.ExecContext(runCtx, "DELETE FROM login_grants WHERE expires_at<=?", started.UnixMilli()); err != nil && runCtx.Err() == nil {
-				logger.Warn("login grant cleanup failed", "error_type", fmt.Sprintf("%T", err))
-			}
-			if err := logs.DB.Transaction(runCtx, func(tx *sql.Tx) error { return requestlog.Prune(runCtx, tx) }); err != nil && runCtx.Err() == nil {
+			if err := database.Write(runCtx, func(tx *ent.Tx) error { return logs.Prune(runCtx, tx) }); err != nil && runCtx.Err() == nil {
 				logger.Warn("request log cleanup failed", "error_type", fmt.Sprintf("%T", err))
 			}
 			if err := audit.Prune(runCtx, database); err != nil && runCtx.Err() == nil {

@@ -4,6 +4,9 @@ import (
 	"encoding/json"
 	"testing"
 
+	"clara-cloud/ent/claramessagereaction"
+	"clara-cloud/ent/event"
+	"clara-cloud/ent/message"
 	"clara-code/pkg/model"
 )
 
@@ -44,18 +47,19 @@ func TestClaraReactionToolSetsOwnReactionAndRecoversItsReceipt(t *testing.T) {
 	call("set", "👍", false)
 	call("set", "👎", true)
 	call("same", "👍", false)
-	state, err := s.DB.Q.ClaraMessageReaction(ctx, input.MessageID)
+	reactionState := s.DB.ClaraMessageReaction.Query().Where(claramessagereaction.HasMessageWith(message.KeyEQ(input.MessageID)))
+	state, err := reactionState.Clone().Only(ctx)
 	if err != nil || state.UserEmoji != "😂" || state.ClaraEmoji != "👍" {
 		t.Fatalf("both reactions: %+v %v", state, err)
 	}
-	countTest(t, s, 2, "SELECT count(*) FROM events WHERE conversation_id=? AND kind='message.reaction'", c.ID)
+	countTest(t, 2, s.DB.Event.Query().Where(event.ConversationIDEQ(c.ID), event.KindEQ("message.reaction")))
 	call("clear", "", false)
 	call("set", "👍", false)
-	state, err = s.DB.Q.ClaraMessageReaction(ctx, input.MessageID)
+	state, err = reactionState.Clone().Only(ctx)
 	if err != nil || state.UserEmoji != "😂" || state.ClaraEmoji != "" {
 		t.Fatalf("cleared Clara reaction: %+v %v", state, err)
 	}
-	countTest(t, s, 3, "SELECT count(*) FROM events WHERE conversation_id=? AND kind='message.reaction'", c.ID)
+	countTest(t, 3, s.DB.Event.Query().Where(event.ConversationIDEQ(c.ID), event.KindEQ("message.reaction")))
 
 	lost := &checkpoint{Effects: map[string]bool{"set": true, "same": true, "uncommitted": true}, Staged: []model.Message{{
 		Role: model.MessageRoleAssistant,
@@ -65,7 +69,7 @@ func TestClaraReactionToolSetsOwnReactionAndRecoversItsReceipt(t *testing.T) {
 			model.ToolCallPart{ToolCallID: "uncommitted", ToolName: messageReactionTool},
 		},
 	}}}
-	if err := recoverDeliveries(ctx, s.DB, j.turn, lost); err != nil {
+	if err := recoverDeliveries(ctx, s.DB.Client, j.turn, lost); err != nil {
 		t.Fatal(err)
 	}
 	want := messageReactionReceipt{MessageID: input.MessageID, Emoji: "👍"}

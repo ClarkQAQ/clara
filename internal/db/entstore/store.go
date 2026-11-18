@@ -5,10 +5,13 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
+	"time"
 
 	"clara-cloud/ent"
 	"clara-cloud/ent/auditsetting"
@@ -24,6 +27,11 @@ import (
 
 const SQLiteFilename = "clara-ent.sqlite3"
 
+const installationID = "clara"
+const serverLockKey int64 = 0x436c617261436c64
+
+var ErrDatabaseInUse = errors.New("another Clara Cloud server owns this PostgreSQL database")
+
 type Config struct {
 	DataRoot    string
 	DatabaseURL string
@@ -31,19 +39,26 @@ type Config struct {
 
 type Store struct {
 	*ent.Client
-	dialect string
-	watches eventWatches
+	dialect    string
+	watches    eventWatches
+	serverLock *sql.Conn
+	closeOnce  sync.Once
+	closeErr   error
 }
 
 func Open(ctx context.Context, cfg Config) (*Store, error) {
-	return open(ctx, cfg, false)
+	return open(ctx, cfg, false, false)
 }
 
 func Initialize(ctx context.Context, cfg Config) (*Store, error) {
-	return open(ctx, cfg, true)
+	return open(ctx, cfg, true, false)
 }
 
-func open(ctx context.Context, cfg Config, initialize bool) (*Store, error) {
+func InitializeServer(ctx context.Context, cfg Config) (*Store, error) {
+	return open(ctx, cfg, true, true)
+}
+
+func open(ctx context.Context, cfg Config, initialize, server bool) (*Store, error) {
 	if cfg.DataRoot == "" {
 		return nil, errors.New("DATA_ROOT is required")
 	}
@@ -58,7 +73,16 @@ func open(ctx context.Context, cfg Config, initialize bool) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	store := &Store{Client: ent.NewClient(ent.Driver(entsql.OpenDB(backend, pool))), dialect: backend}
+	sqlDriver := entsql.OpenDB(backend, pool)
+	var driver dialect.Driver = sqlDriver
+	logger := slog.Default()
+	if logger.Enabled(ctx, slog.LevelDebug) {
+		driver = &debugDriver{
+			debugStatements: debugStatements{ExecQuerier: sqlDriver, logger: logger.With("component", "ent"), name: "driver"},
+			driver:          sqlDriver,
+		}
+	}
+	store := &Store{Client: ent.NewClient(ent.Driver(driver)), dialect: backend}
 	ready := false
 	defer func() {
 		if !ready {
@@ -70,6 +94,11 @@ func open(ctx context.Context, cfg Config, initialize bool) (*Store, error) {
 			return nil, errors.New("could not connect to the configured PostgreSQL database; check DATABASE_URL and database permissions")
 		}
 		return nil, fmt.Errorf("open SQLite: %w", err)
+	}
+	if server && backend == dialect.Postgres {
+		if err := store.lockPostgres(ctx, pool); err != nil {
+			return nil, err
+		}
 	}
 	if backend == dialect.SQLite {
 		var mode string
@@ -91,11 +120,40 @@ func open(ctx context.Context, cfg Config, initialize bool) (*Store, error) {
 		if err := store.seed(ctx); err != nil {
 			return nil, fmt.Errorf("initialize database defaults: %w", err)
 		}
-	} else if initialized, err := store.Installation.Query().Where(installation.IDEQ("clara")).Exist(ctx); err != nil || !initialized {
+	} else if initialized, err := store.Installation.Query().Where(installation.IDEQ(installationID)).Exist(ctx); err != nil || !initialized {
 		return nil, errors.New("database not initialized; start Clara Cloud with this database configuration first")
 	}
 	ready = true
 	return store, nil
+}
+
+func (s *Store) lockPostgres(ctx context.Context, pool *sql.DB) error {
+	conn, err := pool.Conn(ctx)
+	if err != nil {
+		return fmt.Errorf("acquire PostgreSQL server connection: %w", err)
+	}
+	var locked bool
+	if err := conn.QueryRowContext(ctx, "SELECT pg_try_advisory_lock(hashtextextended(current_schema()::text, $1))", serverLockKey).Scan(&locked); err != nil {
+		return errors.Join(fmt.Errorf("acquire PostgreSQL server lock: %w", err), conn.Close())
+	}
+	if !locked {
+		return errors.Join(ErrDatabaseInUse, conn.Close())
+	}
+	s.serverLock = conn
+	return nil
+}
+
+func (s *Store) Close() error {
+	s.closeOnce.Do(func() {
+		if s.serverLock != nil {
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			_, unlock := s.serverLock.ExecContext(ctx, "SELECT pg_advisory_unlock(hashtextextended(current_schema()::text, $1))", serverLockKey)
+			s.closeErr = errors.Join(unlock, s.serverLock.Close())
+		}
+		s.closeErr = errors.Join(s.closeErr, s.Client.Close())
+	})
+	return s.closeErr
 }
 
 func rejectLegacy(root string) error {
@@ -156,7 +214,7 @@ func (s *Store) Dialect() string { return s.dialect }
 
 func (s *Store) seed(ctx context.Context) error {
 	return s.Write(ctx, func(tx *ent.Tx) error {
-		if err := tx.Installation.Create().SetID("clara").OnConflictColumns(installation.FieldID).Ignore().Exec(ctx); err != nil {
+		if err := tx.Installation.Create().SetID(installationID).OnConflictColumns(installation.FieldID).Ignore().Exec(ctx); err != nil {
 			return err
 		}
 		if err := tx.AuditSetting.Create().SetID(1).OnConflictColumns(auditsetting.FieldID).Ignore().Exec(ctx); err != nil {

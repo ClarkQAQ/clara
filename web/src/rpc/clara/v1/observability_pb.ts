@@ -13,6 +13,8 @@ export const file_clara_v1_observability: GenFile = /*@__PURE__*/
   fileDesc("ChxjbGFyYS92MS9vYnNlcnZhYmlsaXR5LnByb3RvEghjbGFyYS52MSIXChVHZXREaWFnbm9zdGljc1JlcXVlc3QibgoWR2V0RGlhZ25vc3RpY3NSZXNwb25zZRIQCghhY2NvdW50cxgBIAEoAxIOCgZxdWV1ZWQYAiABKAMSDwoHcnVubmluZxgDIAEoAxINCgVibG9icxgEIAEoAxISCgpibG9iX2J5dGVzGAUgASgDIt8CCgpBdWRpdEVudHJ5EhAKCHNlcXVlbmNlGAEgASgDEg0KBWFjdG9yGAIgASgJEg4KBmFjdGlvbhgDIAEoCRIOCgZ0YXJnZXQYBCABKAkSEgoKY3JlYXRlZF9hdBgFIAEoAxIQCghpZGVudGl0eRgGIAEoCRITCgtiZWZvcmVfanNvbhgHIAEoCRISCgphZnRlcl9qc29uGAggASgJEhQKDGRldGFpbHNfanNvbhgJIAEoCRIOCgZyZXN1bHQYCiABKAkSMQoNYWN0b3JfYWNjb3VudBgLIAEoCzIaLmNsYXJhLnYxLkFjY291bnRSZWZlcmVuY2USNAoQaWRlbnRpdHlfYWNjb3VudBgMIAEoCzIaLmNsYXJhLnYxLkFjY291bnRSZWZlcmVuY2USMgoOdGFyZ2V0X2FjY291bnQYDSABKAsyGi5jbGFyYS52MS5BY2NvdW50UmVmZXJlbmNlInYKCUxvZ0ZpbHRlchIMCgRmcm9tGAEgASgDEg0KBXVudGlsGAIgASgDEg8KB2FjY291bnQYAyABKAkSDQoFbW9kZWwYBCABKAkSDQoFc3RhdGUYBSABKAkSDQoFYWN0b3IYBiABKAkSDgoGYWN0aW9uGAcgASgJIkcKEExpc3RBdWRpdFJlcXVlc3QSIwoGZmlsdGVyGAEgASgLMhMuY2xhcmEudjEuTG9nRmlsdGVyEg4KBmJlZm9yZRgCIAEoAyJPChFMaXN0QXVkaXRSZXNwb25zZRIlCgdlbnRyaWVzGAEgAygLMhQuY2xhcmEudjEuQXVkaXRFbnRyeRITCgtuZXh0X2JlZm9yZRgCIAEoAyI+ChBBY2NvdW50UmVmZXJlbmNlEgoKAmlkGAEgASgJEg0KBWxhYmVsGAIgASgJEg8KB2RlbGV0ZWQYAyABKAgibgoPUmVxdWVzdFVwc3RyZWFtEhIKCmNoYW5uZWxfaWQYASABKAkSFAoMY2hhbm5lbF9uYW1lGAIgASgJEg0KBW1vZGVsGAMgASgJEhAKCHByb3RvY29sGAQgASgJEhAKCGtleV9uYW1lGAUgASgJIpAECgpSZXF1ZXN0TG9nEhAKCHNlcXVlbmNlGAEgASgDEg8KB2FjY291bnQYAiABKAkSDQoFYWxpYXMYAyABKAkSEAoIcHJvdG9jb2wYBCABKAkSDgoGc3RhdHVzGAUgASgFEg0KBXN0YXRlGAYgASgJEhIKCnN0YXJ0ZWRfYXQYByABKAMSEwoLZmluaXNoZWRfYXQYCCABKAMSFQoNYXR0ZW1wdHNfanNvbhgJIAEoCRISCgp1c2FnZV9qc29uGAogASgJEhUKDXByaWNlX3ZlcnNpb24YCyABKAMSEgoKcHJpY2VfanNvbhgMIAEoCRI1ChFhY2NvdW50X3JlZmVyZW5jZRgNIAEoCzIaLmNsYXJhLnYxLkFjY291bnRSZWZlcmVuY2USGAoQaW5ib3VuZF9wcm90b2NvbBgOIAEoCRIrCgh1cHN0cmVhbRgPIAEoCzIZLmNsYXJhLnYxLlJlcXVlc3RVcHN0cmVhbRIQCgN0cHMYECABKAFIAIgBARIZCgxpbnB1dF90b2tlbnMYESABKANIAYgBARIaCg1vdXRwdXRfdG9rZW5zGBIgASgDSAKIAQESGwoOY2FjaGVfaGl0X3JhdGUYEyABKAFIA4gBAUIGCgRfdHBzQg8KDV9pbnB1dF90b2tlbnNCEAoOX291dHB1dF90b2tlbnNCEQoPX2NhY2hlX2hpdF9yYXRlIjkKCVVzYWdlSG91chINCgVzdGFydBgBIAEoAxINCgVjb3VudBgCIAEoAxIOCgZ0b2tlbnMYAyABKAMiNwoIVXNhZ2VEYXkSDAoEZGF0ZRgBIAEoCRINCgVjb3VudBgCIAEoAxIOCgZ0b2tlbnMYAyABKAMilgEKDFJlcXVlc3RTdGF0cxINCgVjb3VudBgBIAEoAxIRCglzdWNjZWVkZWQYAiABKAMSDgoGdG9rZW5zGAMgASgDEg4KBnA5NV9tcxgEIAEoAxIiCgVob3VycxgFIAMoCzITLmNsYXJhLnYxLlVzYWdlSG91chIgCgRkYXlzGAYgAygLMhIuY2xhcmEudjEuVXNhZ2VEYXkidQoWTGlzdFJlcXVlc3RMb2dzUmVxdWVzdBIjCgZmaWx0ZXIYASABKAsyEy5jbGFyYS52MS5Mb2dGaWx0ZXISDgoGYmVmb3JlGAIgASgDEhAKCHRpbWV6b25lGAMgASgJEhQKDGNhbGVuZGFyX2VuZBgEIAEoCSKzAQoXTGlzdFJlcXVlc3RMb2dzUmVzcG9uc2USJQoHcnVubmluZxgBIAMoCzIULmNsYXJhLnYxLlJlcXVlc3RMb2cSJQoHZW50cmllcxgCIAMoCzIULmNsYXJhLnYxLlJlcXVlc3RMb2cSDgoGY3Vyc29yGAMgASgDEhMKC25leHRfYmVmb3JlGAQgASgDEiUKBXN0YXRzGAUgASgLMhYuY2xhcmEudjEuUmVxdWVzdFN0YXRzIigKF1dhdGNoUmVxdWVzdExvZ3NSZXF1ZXN0Eg0KBWFmdGVyGAEgASgDIp8BChhXYXRjaFJlcXVlc3RMb2dzUmVzcG9uc2USDgoGY3Vyc29yGAEgASgDEiMKBWVudHJ5GAIgASgLMhQuY2xhcmEudjEuUmVxdWVzdExvZxINCgVyZXNldBgDIAEoCBIpCgZzcGVlZHMYBCADKAsyGS5jbGFyYS52MS5SZXF1ZXN0TG9nU3BlZWQSFAoMc3BlZWRfc2FtcGxlGAUgASgIIjAKD1JlcXVlc3RMb2dTcGVlZBIQCghzZXF1ZW5jZRgBIAEoAxILCgNjcHMYAiABKAEiNgoXQ2xlYXJSZXF1ZXN0TG9nc1JlcXVlc3QSDAoEZnJvbRgBIAEoAxINCgV1bnRpbBgCIAEoAyIrChhDbGVhclJlcXVlc3RMb2dzUmVzcG9uc2USDwoHcmVtb3ZlZBgBIAEoAyIYChZHZXRMb2dSZXRlbnRpb25SZXF1ZXN0IosBChdHZXRMb2dSZXRlbnRpb25SZXNwb25zZRIUCgxyZXF1ZXN0X2RheXMYASABKAUSFQoNcmVxdWVzdF9jb3VudBgCIAEoBRISCgphdWRpdF9kYXlzGAMgASgFEhUKDXJlY29yZF9ib2RpZXMYBCABKAgSGAoQYm9keV9saW1pdF9ieXRlcxgFIAEoAyLIAQoWU2V0TG9nUmV0ZW50aW9uUmVxdWVzdBIZCgxyZXF1ZXN0X2RheXMYASABKAVIAIgBARIaCg1yZXF1ZXN0X2NvdW50GAIgASgFSAGIAQESFwoKYXVkaXRfZGF5cxgDIAEoBUgCiAEBEhoKDXJlY29yZF9ib2RpZXMYBCABKAhIA4gBAUIPCg1fcmVxdWVzdF9kYXlzQhAKDl9yZXF1ZXN0X2NvdW50Qg0KC19hdWRpdF9kYXlzQhAKDl9yZWNvcmRfYm9kaWVzIhkKF1NldExvZ1JldGVudGlvblJlc3BvbnNlIj8KGEV4cG9ydFJlcXVlc3RMb2dzUmVxdWVzdBIjCgZmaWx0ZXIYASABKAsyEy5jbGFyYS52MS5Mb2dGaWx0ZXIiKgoZRXhwb3J0UmVxdWVzdExvZ3NSZXNwb25zZRINCgVqc29ubBgBIAEoDCI5ChJFeHBvcnRBdWRpdFJlcXVlc3QSIwoGZmlsdGVyGAEgASgLMhMuY2xhcmEudjEuTG9nRmlsdGVyIiQKE0V4cG9ydEF1ZGl0UmVzcG9uc2USDQoFanNvbmwYASABKAwiPwoYR2V0UmVxdWVzdExvZ0JvZHlSZXF1ZXN0EhAKCHNlcXVlbmNlGAEgASgDEhEKCWRpcmVjdGlvbhgCIAEoCSJIChlHZXRSZXF1ZXN0TG9nQm9keVJlc3BvbnNlEg0KBXN0YXRlGAEgASgJEg4KBmZvcm1hdBgCIAEoCRIMCgRib2R5GAMgASgMIlwKHUNyZWF0ZVJlcXVlc3RMb2dFeHBvcnRSZXF1ZXN0EiMKBmZpbHRlchgBIAEoCzITLmNsYXJhLnYxLkxvZ0ZpbHRlchIWCg5pbmNsdWRlX2JvZGllcxgCIAEoCCItCh5DcmVhdGVSZXF1ZXN0TG9nRXhwb3J0UmVzcG9uc2USCwoDdXJsGAEgASgJQitaKWNsYXJhLWNsb3VkL2ludGVybmFsL3JwYy9jbGFyYS92MTtjbGFyYXYxYgZwcm90bzM");
 
 /**
+ * GetDiagnosticsRequest 请求管理员读取整套部署的运行和存储计数。
+ *
  * @generated from message clara.v1.GetDiagnosticsRequest
  */
 export type GetDiagnosticsRequest = Message<"clara.v1.GetDiagnosticsRequest"> & {
@@ -26,30 +28,42 @@ export const GetDiagnosticsRequestSchema: GenMessage<GetDiagnosticsRequest> = /*
   messageDesc(file_clara_v1_observability, 0);
 
 /**
+ * GetDiagnosticsResponse 返回部署级诊断快照。
+ *
  * @generated from message clara.v1.GetDiagnosticsResponse
  */
 export type GetDiagnosticsResponse = Message<"clara.v1.GetDiagnosticsResponse"> & {
   /**
+   * 已存在的账号总数。
+   *
    * @generated from field: int64 accounts = 1;
    */
   accounts: bigint;
 
   /**
+   * 当前处于排队状态的执行数。
+   *
    * @generated from field: int64 queued = 2;
    */
   queued: bigint;
 
   /**
+   * 当前处于运行状态的执行数。
+   *
    * @generated from field: int64 running = 3;
    */
   running: bigint;
 
   /**
+   * Blob 存储中的对象数。
+   *
    * @generated from field: int64 blobs = 4;
    */
   blobs: bigint;
 
   /**
+   * Blob 对象大小总和，单位为字节。
+   *
    * @generated from field: int64 blob_bytes = 5;
    */
   blobBytes: bigint;
@@ -63,70 +77,98 @@ export const GetDiagnosticsResponseSchema: GenMessage<GetDiagnosticsResponse> = 
   messageDesc(file_clara_v1_observability, 1);
 
 /**
+ * AuditEntry 记录一项需要审计的操作。
+ *
  * @generated from message clara.v1.AuditEntry
  */
 export type AuditEntry = Message<"clara.v1.AuditEntry"> & {
   /**
+   * 审计条目序号，可用于列表分页。
+   *
    * @generated from field: int64 sequence = 1;
    */
   sequence: bigint;
 
   /**
+   * 操作发起者的标识。
+   *
    * @generated from field: string actor = 2;
    */
   actor: string;
 
   /**
+   * 审计操作名，例如 account.delete。
+   *
    * @generated from field: string action = 3;
    */
   action: string;
 
   /**
+   * 操作目标的标识。
+   *
    * @generated from field: string target = 4;
    */
   target: string;
 
   /**
+   * 操作记录时间，Unix 毫秒时间戳。
+   *
    * @generated from field: int64 created_at = 5;
    */
   createdAt: bigint;
 
   /**
+   * 执行操作时使用的身份标识。
+   *
    * @generated from field: string identity = 6;
    */
   identity: string;
 
   /**
+   * 操作前的快照，使用 JSON 文本。没有快照时为空。
+   *
    * @generated from field: string before_json = 7;
    */
   beforeJson: string;
 
   /**
+   * 操作后的快照，使用 JSON 文本。没有快照时为空。
+   *
    * @generated from field: string after_json = 8;
    */
   afterJson: string;
 
   /**
+   * 额外的审计详情，使用 JSON 文本。
+   *
    * @generated from field: string details_json = 9;
    */
   detailsJson: string;
 
   /**
+   * 记录的操作结果。
+   *
    * @generated from field: string result = 10;
    */
   result: string;
 
   /**
+   * 发起者为账号时的账号引用。
+   *
    * @generated from field: clara.v1.AccountReference actor_account = 11;
    */
   actorAccount?: AccountReference | undefined;
 
   /**
+   * 执行身份为账号时的账号引用。
+   *
    * @generated from field: clara.v1.AccountReference identity_account = 12;
    */
   identityAccount?: AccountReference | undefined;
 
   /**
+   * 操作目标为账号时的账号引用。
+   *
    * @generated from field: clara.v1.AccountReference target_account = 13;
    */
   targetAccount?: AccountReference | undefined;
@@ -140,40 +182,56 @@ export const AuditEntrySchema: GenMessage<AuditEntry> = /*@__PURE__*/
   messageDesc(file_clara_v1_observability, 2);
 
 /**
+ * LogFilter 描述请求日志或审计查询使用的时间范围和筛选条件。
+ *
  * @generated from message clara.v1.LogFilter
  */
 export type LogFilter = Message<"clara.v1.LogFilter"> & {
   /**
+   * 最早的请求开始时间或审计时间（含），Unix 毫秒时间戳。
+   *
    * @generated from field: int64 from = 1;
    */
   from: bigint;
 
   /**
+   * 最晚的请求开始时间或审计时间（不含），Unix 毫秒时间戳。普通查询为 0 时无上限。
+   *
    * @generated from field: int64 until = 2;
    */
   until: bigint;
 
   /**
+   * 请求日志的账号标识。留空时不按账号筛选。
+   *
    * @generated from field: string account = 3;
    */
   account: string;
 
   /**
+   * 请求日志的模型别名。留空时不按模型筛选。
+   *
    * @generated from field: string model = 4;
    */
   model: string;
 
   /**
+   * 请求日志状态。留空时不按状态筛选。
+   *
    * @generated from field: string state = 5;
    */
   state: string;
 
   /**
+   * 审计操作的发起者或执行身份标识。留空时不筛选。
+   *
    * @generated from field: string actor = 6;
    */
   actor: string;
 
   /**
+   * 审计操作名。留空时不按操作名筛选。
+   *
    * @generated from field: string action = 7;
    */
   action: string;
@@ -187,15 +245,21 @@ export const LogFilterSchema: GenMessage<LogFilter> = /*@__PURE__*/
   messageDesc(file_clara_v1_observability, 3);
 
 /**
+ * ListAuditRequest 分页读取管理员可见的审计日志。
+ *
  * @generated from message clara.v1.ListAuditRequest
  */
 export type ListAuditRequest = Message<"clara.v1.ListAuditRequest"> & {
   /**
+   * 时间、发起者和操作名筛选条件。
+   *
    * @generated from field: clara.v1.LogFilter filter = 1;
    */
   filter?: LogFilter | undefined;
 
   /**
+   * 只返回序号严格小于该值的记录。为 0 时读取最新一页。
+   *
    * @generated from field: int64 before = 2;
    */
   before: bigint;
@@ -209,15 +273,21 @@ export const ListAuditRequestSchema: GenMessage<ListAuditRequest> = /*@__PURE__*
   messageDesc(file_clara_v1_observability, 4);
 
 /**
+ * ListAuditResponse 返回一页审计日志。
+ *
  * @generated from message clara.v1.ListAuditResponse
  */
 export type ListAuditResponse = Message<"clara.v1.ListAuditResponse"> & {
   /**
+   * 当前页的记录，按序号降序排列，最多 50 条。
+   *
    * @generated from field: repeated clara.v1.AuditEntry entries = 1;
    */
   entries: AuditEntry[];
 
   /**
+   * 读取较早一页时传给 before。为 0 时无更早记录。
+   *
    * @generated from field: int64 next_before = 2;
    */
   nextBefore: bigint;
@@ -231,20 +301,28 @@ export const ListAuditResponseSchema: GenMessage<ListAuditResponse> = /*@__PURE_
   messageDesc(file_clara_v1_observability, 5);
 
 /**
+ * AccountReference 是日志、审计和反馈中使用的账号引用。
+ *
  * @generated from message clara.v1.AccountReference
  */
 export type AccountReference = Message<"clara.v1.AccountReference"> & {
   /**
+   * 账号标识。
+   *
    * @generated from field: string id = 1;
    */
   id: string;
 
   /**
+   * 账号显示名或邮箱。已删除账号可使用历史标签。
+   *
    * @generated from field: string label = 2;
    */
   label: string;
 
   /**
+   * 原账号已经不存在时为 true。
+   *
    * @generated from field: bool deleted = 3;
    */
   deleted: boolean;
@@ -258,30 +336,42 @@ export const AccountReferenceSchema: GenMessage<AccountReference> = /*@__PURE__*
   messageDesc(file_clara_v1_observability, 6);
 
 /**
+ * RequestUpstream 描述日志记录的上游模型目标。
+ *
  * @generated from message clara.v1.RequestUpstream
  */
 export type RequestUpstream = Message<"clara.v1.RequestUpstream"> & {
   /**
+   * 上游渠道标识。
+   *
    * @generated from field: string channel_id = 1;
    */
   channelId: string;
 
   /**
+   * 请求发生时记录的渠道名称。
+   *
    * @generated from field: string channel_name = 2;
    */
   channelName: string;
 
   /**
+   * 实际请求的上游模型名。
+   *
    * @generated from field: string model = 3;
    */
   model: string;
 
   /**
+   * 上游接口协议。
+   *
    * @generated from field: string protocol = 4;
    */
   protocol: string;
 
   /**
+   * 使用的密钥名称。
+   *
    * @generated from field: string key_name = 5;
    */
   keyName: string;
@@ -295,100 +385,140 @@ export const RequestUpstreamSchema: GenMessage<RequestUpstream> = /*@__PURE__*/
   messageDesc(file_clara_v1_observability, 7);
 
 /**
+ * RequestLog 记录一次模型请求的运行状态、用量和上游信息。
+ *
  * @generated from message clara.v1.RequestLog
  */
 export type RequestLog = Message<"clara.v1.RequestLog"> & {
   /**
+   * 请求日志序号，用于分页和读取正文。
+   *
    * @generated from field: int64 sequence = 1;
    */
   sequence: bigint;
 
   /**
+   * 发起模型请求的账号标识。
+   *
    * @generated from field: string account = 2;
    */
   account: string;
 
   /**
+   * 客户端请求的模型别名。
+   *
    * @generated from field: string alias = 3;
    */
   alias: string;
 
   /**
+   * 记录的请求协议或入口类型。
+   *
    * @generated from field: string protocol = 4;
    */
   protocol: string;
 
   /**
+   * 记录的 HTTP 状态码。尚无状态码时为 0。
+   *
    * @generated from field: int32 status = 5;
    */
   status: number;
 
   /**
+   * 记录的请求状态。
+   *
    * @generated from field: string state = 6;
    */
   state: string;
 
   /**
+   * 请求开始时间，Unix 毫秒时间戳。
+   *
    * @generated from field: int64 started_at = 7;
    */
   startedAt: bigint;
 
   /**
+   * 请求结束时间，Unix 毫秒时间戳。仍在运行时为 0。
+   *
    * @generated from field: int64 finished_at = 8;
    */
   finishedAt: bigint;
 
   /**
+   * 各次上游尝试的 JSON 文本。
+   *
    * @generated from field: string attempts_json = 9;
    */
   attemptsJson: string;
 
   /**
+   * 模型用量的 JSON 文本。未获得用量时为空。
+   *
    * @generated from field: string usage_json = 10;
    */
   usageJson: string;
 
   /**
+   * 请求使用的计价版本。未配置价格时为 0。
+   *
    * @generated from field: int64 price_version = 11;
    */
   priceVersion: bigint;
 
   /**
+   * 请求使用的计价快照，采用 JSON 文本。
+   *
    * @generated from field: string price_json = 12;
    */
   priceJson: string;
 
   /**
+   * 请求发起账号的显示信息。
+   *
    * @generated from field: clara.v1.AccountReference account_reference = 13;
    */
   accountReference?: AccountReference | undefined;
 
   /**
+   * 客户端发送请求使用的入口协议。
+   *
    * @generated from field: string inbound_protocol = 14;
    */
   inboundProtocol: string;
 
   /**
+   * 已记录的实际使用目标。
+   *
    * @generated from field: clara.v1.RequestUpstream upstream = 15;
    */
   upstream?: RequestUpstream | undefined;
 
   /**
+   * 已采集的输出速度，单位为每秒 token 数。
+   *
    * @generated from field: optional double tps = 16;
    */
   tps?: number | undefined;
 
   /**
+   * 上游报告的输入 token 数。
+   *
    * @generated from field: optional int64 input_tokens = 17;
    */
   inputTokens?: bigint | undefined;
 
   /**
+   * 上游报告的输出 token 数。
+   *
    * @generated from field: optional int64 output_tokens = 18;
    */
   outputTokens?: bigint | undefined;
 
   /**
+   * 缓存命中的输入 token 占输入总量的比例，0.5 表示 50%。
+   *
    * @generated from field: optional double cache_hit_rate = 19;
    */
   cacheHitRate?: number | undefined;
@@ -402,20 +532,28 @@ export const RequestLogSchema: GenMessage<RequestLog> = /*@__PURE__*/
   messageDesc(file_clara_v1_observability, 8);
 
 /**
+ * UsageHour 是一个 UTC 整点区间内的请求用量。
+ *
  * @generated from message clara.v1.UsageHour
  */
 export type UsageHour = Message<"clara.v1.UsageHour"> & {
   /**
+   * 该小时的起始时间，Unix 毫秒时间戳。
+   *
    * @generated from field: int64 start = 1;
    */
   start: bigint;
 
   /**
+   * 小时内开始的已结束请求数。
+   *
    * @generated from field: int64 count = 2;
    */
   count: bigint;
 
   /**
+   * 该小时已记录的 token 用量。
+   *
    * @generated from field: int64 tokens = 3;
    */
   tokens: bigint;
@@ -429,20 +567,28 @@ export const UsageHourSchema: GenMessage<UsageHour> = /*@__PURE__*/
   messageDesc(file_clara_v1_observability, 9);
 
 /**
+ * UsageDay 是指定时区内一个日历日的请求用量。
+ *
  * @generated from message clara.v1.UsageDay
  */
 export type UsageDay = Message<"clara.v1.UsageDay"> & {
   /**
+   * 查询时区的日期，格式为 YYYY-MM-DD。
+   *
    * @generated from field: string date = 1;
    */
   date: string;
 
   /**
+   * 当天开始的已结束请求数。
+   *
    * @generated from field: int64 count = 2;
    */
   count: bigint;
 
   /**
+   * 当天已记录的 token 用量。
+   *
    * @generated from field: int64 tokens = 3;
    */
   tokens: bigint;
@@ -456,35 +602,49 @@ export const UsageDaySchema: GenMessage<UsageDay> = /*@__PURE__*/
   messageDesc(file_clara_v1_observability, 10);
 
 /**
+ * RequestStats 汇总满足筛选条件的全部已结束请求。
+ *
  * @generated from message clara.v1.RequestStats
  */
 export type RequestStats = Message<"clara.v1.RequestStats"> & {
   /**
+   * 已结束请求总数。
+   *
    * @generated from field: int64 count = 1;
    */
   count: bigint;
 
   /**
+   * 成功完成的请求数。
+   *
    * @generated from field: int64 succeeded = 2;
    */
   succeeded: bigint;
 
   /**
+   * 已记录的 token 总用量。
+   *
    * @generated from field: int64 tokens = 3;
    */
   tokens: bigint;
 
   /**
+   * 请求耗时的第 95 百分位数，单位为毫秒。
+   *
    * @generated from field: int64 p95_ms = 4;
    */
   p95Ms: bigint;
 
   /**
+   * 按小时汇总的用量，使用 UTC。
+   *
    * @generated from field: repeated clara.v1.UsageHour hours = 5;
    */
   hours: UsageHour[];
 
   /**
+   * 启用日历统计时按查询时区逐日汇总的用量。
+   *
    * @generated from field: repeated clara.v1.UsageDay days = 6;
    */
   days: UsageDay[];
@@ -498,25 +658,35 @@ export const RequestStatsSchema: GenMessage<RequestStats> = /*@__PURE__*/
   messageDesc(file_clara_v1_observability, 11);
 
 /**
+ * ListRequestLogsRequest 查询请求日志快照和可选的日历汇总。
+ *
  * @generated from message clara.v1.ListRequestLogsRequest
  */
 export type ListRequestLogsRequest = Message<"clara.v1.ListRequestLogsRequest"> & {
   /**
+   * 已结束请求的筛选条件。
+   *
    * @generated from field: clara.v1.LogFilter filter = 1;
    */
   filter?: LogFilter | undefined;
 
   /**
+   * 只返回序号严格小于该值的已结束记录。为 0 时读取最新一页。
+   *
    * @generated from field: int64 before = 2;
    */
   before: bigint;
 
   /**
+   * 日历汇总的 IANA 时区。只提供 calendarEnd 时默认使用 UTC。
+   *
    * @generated from field: string timezone = 3;
    */
   timezone: string;
 
   /**
+   * 日历汇总的结束日期，格式为 YYYY-MM-DD。统计区间最多 365 天。
+   *
    * @generated from field: string calendar_end = 4;
    */
   calendarEnd: string;
@@ -530,30 +700,42 @@ export const ListRequestLogsRequestSchema: GenMessage<ListRequestLogsRequest> = 
   messageDesc(file_clara_v1_observability, 12);
 
 /**
+ * ListRequestLogsResponse 返回运行中请求、已结束请求及汇总。
+ *
  * @generated from message clara.v1.ListRequestLogsResponse
  */
 export type ListRequestLogsResponse = Message<"clara.v1.ListRequestLogsResponse"> & {
   /**
+   * 当前所有运行中的请求。
+   *
    * @generated from field: repeated clara.v1.RequestLog running = 1;
    */
   running: RequestLog[];
 
   /**
+   * 当前页的已结束请求，按序号降序排列，最多 50 条。
+   *
    * @generated from field: repeated clara.v1.RequestLog entries = 2;
    */
   entries: RequestLog[];
 
   /**
+   * 快照对应的增量游标，可传给 WatchRequestLogs。
+   *
    * @generated from field: int64 cursor = 3;
    */
   cursor: bigint;
 
   /**
+   * 读取较早一页时传给 before。为 0 时无更早记录。
+   *
    * @generated from field: int64 next_before = 4;
    */
   nextBefore: bigint;
 
   /**
+   * 对筛选范围的汇总，覆盖全部匹配记录。
+   *
    * @generated from field: clara.v1.RequestStats stats = 5;
    */
   stats?: RequestStats | undefined;
@@ -567,10 +749,14 @@ export const ListRequestLogsResponseSchema: GenMessage<ListRequestLogsResponse> 
   messageDesc(file_clara_v1_observability, 13);
 
 /**
+ * WatchRequestLogsRequest 从给定游标开始订阅请求日志变化。
+ *
  * @generated from message clara.v1.WatchRequestLogsRequest
  */
 export type WatchRequestLogsRequest = Message<"clara.v1.WatchRequestLogsRequest"> & {
   /**
+   * 列表快照或最近一条流消息的 cursor。流只补发比它更新的变化。
+   *
    * @generated from field: int64 after = 1;
    */
   after: bigint;
@@ -584,30 +770,42 @@ export const WatchRequestLogsRequestSchema: GenMessage<WatchRequestLogsRequest> 
   messageDesc(file_clara_v1_observability, 14);
 
 /**
+ * WatchRequestLogsResponse 是日志订阅中的变化、速度采样、心跳或重置通知。
+ *
  * @generated from message clara.v1.WatchRequestLogsResponse
  */
 export type WatchRequestLogsResponse = Message<"clara.v1.WatchRequestLogsResponse"> & {
   /**
+   * 本条消息对应的增量游标。
+   *
    * @generated from field: int64 cursor = 1;
    */
   cursor: bigint;
 
   /**
+   * 本次变化关联的请求日志。心跳及独立速度采样时省略。
+   *
    * @generated from field: clara.v1.RequestLog entry = 2;
    */
   entry?: RequestLog | undefined;
 
   /**
+   * 为 true 时流将结束，客户端应重新读取列表快照。
+   *
    * @generated from field: bool reset = 3;
    */
   reset: boolean;
 
   /**
+   * 本次速度采样中的运行中请求。
+   *
    * @generated from field: repeated clara.v1.RequestLogSpeed speeds = 4;
    */
   speeds: RequestLogSpeed[];
 
   /**
+   * 为 true 时本条消息是速度采样，speeds 可为空。
+   *
    * @generated from field: bool speed_sample = 5;
    */
   speedSample: boolean;
@@ -621,15 +819,21 @@ export const WatchRequestLogsResponseSchema: GenMessage<WatchRequestLogsResponse
   messageDesc(file_clara_v1_observability, 15);
 
 /**
+ * RequestLogSpeed 是运行中模型请求的实时输出速度样本。
+ *
  * @generated from message clara.v1.RequestLogSpeed
  */
 export type RequestLogSpeed = Message<"clara.v1.RequestLogSpeed"> & {
   /**
+   * 请求日志序号。
+   *
    * @generated from field: int64 sequence = 1;
    */
   sequence: bigint;
 
   /**
+   * 实时输出速度，单位为每秒字符数。
+   *
    * @generated from field: double cps = 2;
    */
   cps: number;
@@ -643,15 +847,21 @@ export const RequestLogSpeedSchema: GenMessage<RequestLogSpeed> = /*@__PURE__*/
   messageDesc(file_clara_v1_observability, 16);
 
 /**
+ * ClearRequestLogsRequest 请求删除指定时间范围内的已结束请求日志。
+ *
  * @generated from message clara.v1.ClearRequestLogsRequest
  */
 export type ClearRequestLogsRequest = Message<"clara.v1.ClearRequestLogsRequest"> & {
   /**
+   * 最早请求开始时间（含），Unix 毫秒时间戳。
+   *
    * @generated from field: int64 from = 1;
    */
   from: bigint;
 
   /**
+   * 最晚请求开始时间（不含），Unix 毫秒时间戳，必须晚于 from。
+   *
    * @generated from field: int64 until = 2;
    */
   until: bigint;
@@ -665,10 +875,14 @@ export const ClearRequestLogsRequestSchema: GenMessage<ClearRequestLogsRequest> 
   messageDesc(file_clara_v1_observability, 17);
 
 /**
+ * ClearRequestLogsResponse 返回删除结果。
+ *
  * @generated from message clara.v1.ClearRequestLogsResponse
  */
 export type ClearRequestLogsResponse = Message<"clara.v1.ClearRequestLogsResponse"> & {
   /**
+   * 实际删除的日志条数。
+   *
    * @generated from field: int64 removed = 1;
    */
   removed: bigint;
@@ -682,6 +896,8 @@ export const ClearRequestLogsResponseSchema: GenMessage<ClearRequestLogsResponse
   messageDesc(file_clara_v1_observability, 18);
 
 /**
+ * GetLogRetentionRequest 请求读取当前日志保留策略。
+ *
  * @generated from message clara.v1.GetLogRetentionRequest
  */
 export type GetLogRetentionRequest = Message<"clara.v1.GetLogRetentionRequest"> & {
@@ -695,30 +911,42 @@ export const GetLogRetentionRequestSchema: GenMessage<GetLogRetentionRequest> = 
   messageDesc(file_clara_v1_observability, 19);
 
 /**
+ * GetLogRetentionResponse 返回当前的请求和审计日志保留限制。
+ *
  * @generated from message clara.v1.GetLogRetentionResponse
  */
 export type GetLogRetentionResponse = Message<"clara.v1.GetLogRetentionResponse"> & {
   /**
+   * 已结束请求日志的最大保留天数。
+   *
    * @generated from field: int32 request_days = 1;
    */
   requestDays: number;
 
   /**
+   * 已结束请求日志的最大保留条数。
+   *
    * @generated from field: int32 request_count = 2;
    */
   requestCount: number;
 
   /**
+   * 审计日志的最大保留天数。
+   *
    * @generated from field: int32 audit_days = 3;
    */
   auditDays: number;
 
   /**
+   * 是否为新的请求记录输入和输出正文。
+   *
    * @generated from field: bool record_bodies = 4;
    */
   recordBodies: boolean;
 
   /**
+   * 单侧正文的保存上限，单位为字节。
+   *
    * @generated from field: int64 body_limit_bytes = 5;
    */
   bodyLimitBytes: bigint;
@@ -732,25 +960,35 @@ export const GetLogRetentionResponseSchema: GenMessage<GetLogRetentionResponse> 
   messageDesc(file_clara_v1_observability, 20);
 
 /**
+ * SetLogRetentionRequest 更新提供的日志保留设置，并清理超出新限制的记录。
+ *
  * @generated from message clara.v1.SetLogRetentionRequest
  */
 export type SetLogRetentionRequest = Message<"clara.v1.SetLogRetentionRequest"> & {
   /**
+   * 已结束请求日志的保留天数，取值 1 至 3650。省略时保留当前值。
+   *
    * @generated from field: optional int32 request_days = 1;
    */
   requestDays?: number | undefined;
 
   /**
+   * 已结束请求日志的保留条数，取值 1 至 1000000。省略时保留当前值。
+   *
    * @generated from field: optional int32 request_count = 2;
    */
   requestCount?: number | undefined;
 
   /**
+   * 审计日志保留天数，取值 1 至 3650。省略时保留当前值。
+   *
    * @generated from field: optional int32 audit_days = 3;
    */
   auditDays?: number | undefined;
 
   /**
+   * 是否记录新请求的正文。省略时保留当前值。
+   *
    * @generated from field: optional bool record_bodies = 4;
    */
   recordBodies?: boolean | undefined;
@@ -764,6 +1002,8 @@ export const SetLogRetentionRequestSchema: GenMessage<SetLogRetentionRequest> = 
   messageDesc(file_clara_v1_observability, 21);
 
 /**
+ * SetLogRetentionResponse 确认保留策略已更新。
+ *
  * @generated from message clara.v1.SetLogRetentionResponse
  */
 export type SetLogRetentionResponse = Message<"clara.v1.SetLogRetentionResponse"> & {
@@ -777,10 +1017,14 @@ export const SetLogRetentionResponseSchema: GenMessage<SetLogRetentionResponse> 
   messageDesc(file_clara_v1_observability, 22);
 
 /**
+ * ExportRequestLogsRequest 请求流式导出已结束的请求日志元数据。
+ *
  * @generated from message clara.v1.ExportRequestLogsRequest
  */
 export type ExportRequestLogsRequest = Message<"clara.v1.ExportRequestLogsRequest"> & {
   /**
+   * 导出筛选条件，必须提供有效的结束时间 until。
+   *
    * @generated from field: clara.v1.LogFilter filter = 1;
    */
   filter?: LogFilter | undefined;
@@ -794,10 +1038,14 @@ export const ExportRequestLogsRequestSchema: GenMessage<ExportRequestLogsRequest
   messageDesc(file_clara_v1_observability, 23);
 
 /**
+ * ExportRequestLogsResponse 是请求日志 JSONL 文件的一块数据。
+ *
  * @generated from message clara.v1.ExportRequestLogsResponse
  */
 export type ExportRequestLogsResponse = Message<"clara.v1.ExportRequestLogsResponse"> & {
   /**
+   * JSONL 字节块，可能跨越行边界。按收到的顺序拼接，在 ProtoJSON 中为 Base64 字符串。
+   *
    * @generated from field: bytes jsonl = 1;
    */
   jsonl: Uint8Array;
@@ -811,10 +1059,14 @@ export const ExportRequestLogsResponseSchema: GenMessage<ExportRequestLogsRespon
   messageDesc(file_clara_v1_observability, 24);
 
 /**
+ * ExportAuditRequest 请求流式导出审计日志。
+ *
  * @generated from message clara.v1.ExportAuditRequest
  */
 export type ExportAuditRequest = Message<"clara.v1.ExportAuditRequest"> & {
   /**
+   * 导出筛选条件，必须提供有效的结束时间 until。
+   *
    * @generated from field: clara.v1.LogFilter filter = 1;
    */
   filter?: LogFilter | undefined;
@@ -828,10 +1080,14 @@ export const ExportAuditRequestSchema: GenMessage<ExportAuditRequest> = /*@__PUR
   messageDesc(file_clara_v1_observability, 25);
 
 /**
+ * ExportAuditResponse 是审计日志 JSONL 文件的一块数据。
+ *
  * @generated from message clara.v1.ExportAuditResponse
  */
 export type ExportAuditResponse = Message<"clara.v1.ExportAuditResponse"> & {
   /**
+   * JSONL 字节块，可能跨越行边界。按收到的顺序拼接，在 ProtoJSON 中为 Base64 字符串。
+   *
    * @generated from field: bytes jsonl = 1;
    */
   jsonl: Uint8Array;
@@ -845,15 +1101,21 @@ export const ExportAuditResponseSchema: GenMessage<ExportAuditResponse> = /*@__P
   messageDesc(file_clara_v1_observability, 26);
 
 /**
+ * GetRequestLogBodyRequest 指定要读取的请求日志和正文方向。
+ *
  * @generated from message clara.v1.GetRequestLogBodyRequest
  */
 export type GetRequestLogBodyRequest = Message<"clara.v1.GetRequestLogBodyRequest"> & {
   /**
+   * 请求日志序号，必须大于 0。
+   *
    * @generated from field: int64 sequence = 1;
    */
   sequence: bigint;
 
   /**
+   * 正文方向，取值为 input 或 output。
+   *
    * @generated from field: string direction = 2;
    */
   direction: string;
@@ -867,20 +1129,28 @@ export const GetRequestLogBodyRequestSchema: GenMessage<GetRequestLogBodyRequest
   messageDesc(file_clara_v1_observability, 27);
 
 /**
+ * GetRequestLogBodyResponse 返回正文的保存状态和可用的原始数据。
+ *
  * @generated from message clara.v1.GetRequestLogBodyResponse
  */
 export type GetRequestLogBodyResponse = Message<"clara.v1.GetRequestLogBodyResponse"> & {
   /**
+   * 正文保存状态，例如 saved、pending、disabled、too_large 或 unavailable。
+   *
    * @generated from field: string state = 1;
    */
   state: string;
 
   /**
+   * 正文的媒体类型，已知时返回。
+   *
    * @generated from field: string format = 2;
    */
   format: string;
 
   /**
+   * 已保存的正文原始字节。在 ProtoJSON 中为 Base64 字符串。
+   *
    * @generated from field: bytes body = 3;
    */
   body: Uint8Array;
@@ -894,15 +1164,21 @@ export const GetRequestLogBodyResponseSchema: GenMessage<GetRequestLogBodyRespon
   messageDesc(file_clara_v1_observability, 28);
 
 /**
+ * CreateRequestLogExportRequest 请求创建一个下载请求日志的临时链接。
+ *
  * @generated from message clara.v1.CreateRequestLogExportRequest
  */
 export type CreateRequestLogExportRequest = Message<"clara.v1.CreateRequestLogExportRequest"> & {
   /**
+   * 已结束请求的筛选条件，必须提供有效的结束时间 until。
+   *
    * @generated from field: clara.v1.LogFilter filter = 1;
    */
   filter?: LogFilter | undefined;
 
   /**
+   * 为 true 时导出也包含已保存的输入和输出正文。
+   *
    * @generated from field: bool include_bodies = 2;
    */
   includeBodies: boolean;
@@ -916,10 +1192,14 @@ export const CreateRequestLogExportRequestSchema: GenMessage<CreateRequestLogExp
   messageDesc(file_clara_v1_observability, 29);
 
 /**
+ * CreateRequestLogExportResponse 返回一次性 JSONL 下载链接。
+ *
  * @generated from message clara.v1.CreateRequestLogExportResponse
  */
 export type CreateRequestLogExportResponse = Message<"clara.v1.CreateRequestLogExportResponse"> & {
   /**
+   * 同源下载地址，一分钟内有效，并在使用时校验发起会话仍具有管理员权限。
+   *
    * @generated from field: string url = 1;
    */
   url: string;

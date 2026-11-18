@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"clara-cloud/ent/agentcontext"
+	"clara-cloud/ent/contextoperation"
 	"clara-code/pkg/model"
 )
 
@@ -68,7 +70,7 @@ func TestRunContextOperationQueuesFollowups(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := s.DB.ExecContext(ctx, "UPDATE agent_contexts SET history=? WHERE owner_id=?", history, c.ID); err != nil {
+			if err := s.DB.AgentContext.Update().Where(agentcontext.ConversationIDEQ(c.ID)).SetHistory(history).Exec(ctx); err != nil {
 				t.Fatal(err)
 			}
 			modelFixture := &gatedContextSummary{entered: make(chan struct{}), release: make(chan struct{}), fail: tc.fails}
@@ -103,9 +105,9 @@ func TestRunContextOperationQueuesFollowups(t *testing.T) {
 			case <-time.After(5 * time.Second):
 				t.Fatal("compression did not start")
 			}
-			var action, state string
-			if err := s.DB.QueryRowContext(ctx, "SELECT action,state FROM context_operations WHERE turn_id=?", j.turn).Scan(&action, &state); err != nil || action != "compress" || state != "running" {
-				t.Fatalf("compression did not publish activity: %q %q %v", action, state, err)
+			operation, err := s.DB.ContextOperation.Query().Where(contextoperation.TurnIDEQ(j.turn)).Only(ctx)
+			if err != nil || operation.Action != contextoperation.ActionCompress || operation.State != contextoperation.StateRunning {
+				t.Fatalf("compression did not publish activity: %v %v", operation, err)
 			}
 			queued := submitTest(t, s, c.ID, "queued during compression", "steer")
 			if queued.Status != "queued" || queued.TurnID != "" {
@@ -136,12 +138,15 @@ func TestRunContextOperationQueuesFollowups(t *testing.T) {
 					wantState, wantHistory = "failed", "old input marker"
 				}
 			}
-			if err := s.DB.QueryRowContext(ctx, "SELECT state FROM context_operations WHERE turn_id=?", j.turn).Scan(&state); err != nil || state != wantState {
-				t.Fatalf("compression state = %q, want %q: %v", state, wantState, err)
+			operation, err = s.DB.ContextOperation.Get(ctx, operation.ID)
+			if err != nil || string(operation.State) != wantState {
+				t.Fatalf("compression state: %v %v", operation, err)
 			}
-			if err := s.DB.QueryRowContext(ctx, "SELECT history FROM agent_contexts WHERE owner_id=?", c.ID).Scan(&history); err != nil {
+			working, err := workingContext(ctx, s.DB.Client, c.ID)
+			if err != nil {
 				t.Fatal(err)
 			}
+			history = working.History
 			requirePromptText(t, string(history), wantHistory, "current input")
 			if strings.Contains(string(history), "queued during compression") {
 				t.Fatal("queued input steered the current run")

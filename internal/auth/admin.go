@@ -2,172 +2,162 @@ package auth
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"strings"
 	"time"
 	"unicode"
 	"unicode/utf8"
 
+	"clara-cloud/ent"
+	entaccount "clara-cloud/ent/account"
+	"clara-cloud/ent/conversation"
+	"clara-cloud/ent/logingrant"
+	"clara-cloud/ent/run"
+	"clara-cloud/ent/session"
 	"clara-cloud/internal/audit"
-	"clara-cloud/internal/db"
-	"clara-cloud/internal/db/query"
+	"clara-cloud/internal/db/entstore"
 )
 
-var ErrProtected = errors.New("无法更改当前账号或最后一个启用的管理员")
-var ErrInactive = errors.New("目标账号已停用")
-var ErrDisplayName = errors.New("显示名最多 80 个字符，且不能包含控制字符")
-var ErrBusy = errors.New("账号还有排队或进行中的会话")
-
-func snapshot(value query.Account) map[string]any {
-	return map[string]any{"email": value.Email, "display_name": value.DisplayName, "admin": value.Admin != 0, "enabled": value.Disabled == 0, "created_at": value.CreatedAt}
-}
-
-func (s Service) Actor(ctx context.Context, authorization string, identity string) (audit.Actor, error) {
-	var origin string
-	err := s.DB.QueryRowContext(ctx, "SELECT origin_id FROM sessions WHERE digest=? AND account_id=? AND expires_at>?",
-		digest(strings.TrimPrefix(authorization, "Bearer ")), identity, time.Now().UnixMilli()).Scan(&origin)
-	if errors.Is(err, sql.ErrNoRows) {
-		err = ErrCredentials
-	}
-	return audit.Actor{Origin: origin, Identity: identity}, err
-}
-
-type Edit struct {
-	ID, Email, Password string
-	DisplayName         *string
-	Admin, Enabled      bool
-}
-
-func (s Service) Edit(ctx context.Context, actor audit.Actor, input Edit) (query.Account, error) {
+func (s Service) Edit(ctx context.Context, actor audit.Actor, input Edit) (*ent.Account, error) {
 	email, err := normalizeEmail(input.Email)
 	if err != nil {
-		return query.Account{}, err
+		return nil, err
 	}
-	var displayName any
+	var displayName *string
 	if input.DisplayName != nil {
 		name := strings.TrimSpace(*input.DisplayName)
 		if utf8.RuneCountInString(name) > 80 || strings.IndexFunc(name, unicode.IsControl) >= 0 {
-			return query.Account{}, ErrDisplayName
+			return nil, ErrDisplayName
 		}
-		displayName = name
+		displayName = &name
 	}
 	var hash string
 	if input.Password != "" {
 		hash, err = passwordHash(ctx, input.Password)
 		if err != nil {
-			return query.Account{}, err
+			return nil, err
 		}
 	}
-	var value query.Account
-	err = s.DB.Atomic(ctx, []db.Module{db.Audit}, func(tx *sql.Tx) error {
-		value, err = query.New(tx).AccountByID(ctx, input.ID)
+	var value *ent.Account
+	err = s.write(ctx, func(tx *ent.Tx) error {
+		current, err := s.DB.LockAccount(ctx, tx, input.ID)
 		if err != nil {
 			return err
 		}
-		if err := protect(ctx, tx, actor, value, input.Admin, input.Enabled); err != nil {
+		if err := protectEnt(ctx, tx, actor, current, input.Admin, input.Enabled); err != nil {
 			return err
 		}
-		before := snapshot(value)
-		var exists bool
-		if err := tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM accounts WHERE email=? AND id<>?)", email, input.ID).Scan(&exists); err != nil {
+		inUse, err := tx.Account.Query().Where(entaccount.EmailEqualFold(email), entaccount.IDNEQ(input.ID)).Exist(ctx)
+		if err != nil {
 			return err
 		}
-		if exists {
+		if inUse {
 			return ErrEmailInUse
 		}
-		_, err = tx.ExecContext(ctx, `UPDATE accounts SET email=?,display_name=coalesce(?,display_name),admin=?,disabled=?,password_hash=coalesce(nullif(?,''),password_hash) WHERE id=?`,
-			email, displayName, input.Admin, !input.Enabled, hash, input.ID)
+		update := tx.Account.UpdateOneID(input.ID).SetEmail(email).SetAdmin(input.Admin).
+			SetDisabled(!input.Enabled).SetNillableDisplayName(displayName)
+		if hash != "" {
+			update.SetPasswordHash(hash)
+		}
+		value, err = update.Save(ctx)
 		if err != nil {
 			return err
 		}
 		if !input.Enabled || hash != "" {
-			if _, err := tx.ExecContext(ctx, "DELETE FROM sessions WHERE account_id=?", input.ID); err != nil {
+			if _, err := tx.Session.Delete().Where(session.AccountIDEQ(input.ID)).Exec(ctx); err != nil {
 				return err
 			}
 		}
-		value, err = query.New(tx).AccountByID(ctx, input.ID)
-		if err != nil {
-			return err
-		}
-		return audit.Record(ctx, tx, actor, "account.update", input.ID, before, snapshot(value), map[string]bool{"password_reset": hash != ""})
+		return audit.Record(ctx, tx, actor, "account.update", input.ID,
+			entSnapshot(current), entSnapshot(value), map[string]bool{"password_reset": hash != ""})
 	})
-	return value, err
+	if err != nil {
+		return nil, err
+	}
+	return value.Unwrap(), nil
 }
 
-func protect(ctx context.Context, tx *sql.Tx, actor audit.Actor, value query.Account, admin, enabled bool) error {
+func protectEnt(ctx context.Context, tx *ent.Tx, actor audit.Actor, value *ent.Account, admin, enabled bool) error {
 	if value.ID == actor.Identity && (!admin || !enabled) {
 		return ErrProtected
 	}
-	if value.Admin == 0 || value.Disabled != 0 || (admin && enabled) {
+	if !value.Admin || value.Disabled || (admin && enabled) {
 		return nil
 	}
-	var count int
-	if err := tx.QueryRowContext(ctx, "SELECT count(*) FROM accounts WHERE admin=1 AND disabled=0").Scan(&count); err != nil {
+	otherAdmin, err := tx.Account.Query().Where(entaccount.AdminEQ(true), entaccount.DisabledEQ(false), entaccount.IDNEQ(value.ID)).Exist(ctx)
+	if err != nil {
 		return err
 	}
-	if count <= 1 {
+	if !otherAdmin {
 		return ErrProtected
 	}
 	return nil
 }
 
-func (s Service) Delete(ctx context.Context, actor audit.Actor, id string) error {
-	return s.DB.Atomic(ctx, append(db.OwnerModules(), db.Audit), func(tx *sql.Tx) error {
-		value, err := query.New(tx).AccountByID(ctx, id)
+func (s Service) Delete(ctx context.Context, actor audit.Actor, accountID string) error {
+	return s.write(ctx, func(tx *ent.Tx) error {
+		value, err := s.DB.LockAccount(ctx, tx, accountID)
 		if err != nil {
 			return err
 		}
-		if err := protect(ctx, tx, actor, value, false, false); err != nil {
+		if err := protectEnt(ctx, tx, actor, value, false, false); err != nil {
 			return err
 		}
-		var busy bool
-		err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM conversations.runs t JOIN conversations.conversations c ON c.id=t.conversation_id
-		 WHERE c.account_id=? AND t.state IN ('queued','running'))`, id).Scan(&busy)
+		busy, err := tx.Run.Query().Where(run.StateIn(run.StateQueued, run.StateRunning),
+			run.HasConversationWith(conversation.AccountIDEQ(accountID))).Exist(ctx)
 		if err != nil {
 			return err
 		}
 		if busy {
 			return ErrBusy
 		}
-		for _, module := range db.OwnerModules() {
-			if _, err := tx.ExecContext(ctx, "DELETE FROM "+string(module)+".account_owners WHERE id=?", id); err != nil {
-				return err
-			}
-		}
-		if err := audit.Record(ctx, tx, actor, "account.delete", id, snapshot(value), nil, nil); err != nil {
+		if err := audit.Record(ctx, tx, actor, "account.delete", accountID, entSnapshot(value), nil, nil); err != nil {
 			return err
 		}
-		_, err = tx.ExecContext(ctx, "DELETE FROM accounts WHERE id=?", id)
-		return err
+		ids, err := tx.Conversation.Query().Where(conversation.AccountIDEQ(accountID)).IDs(ctx)
+		if err != nil {
+			return err
+		}
+		if err := entstore.DeleteConversationDeliveries(ctx, tx, ids...); err != nil {
+			return err
+		}
+		if err := tx.Account.DeleteOneID(accountID).Exec(ctx); err != nil {
+			return err
+		}
+		for _, conversationID := range ids {
+			s.DB.NotifyTimelineAfterCommit(tx, conversationID)
+		}
+		s.DB.NotifyAccountActivityAfterCommit(tx, accountID)
+		return nil
 	})
 }
 
-func (s Service) Grant(ctx context.Context, authorization, target string) (string, int64, error) {
+func (s Service) Grant(ctx context.Context, authorization, targetID string) (string, int64, error) {
 	token, err := randomToken()
 	if err != nil {
 		return "", 0, err
 	}
 	var expires int64
-	err = s.DB.Atomic(ctx, []db.Module{db.Audit}, func(tx *sql.Tx) error {
+	err = s.write(ctx, func(tx *ent.Tx) error {
 		source := digest(strings.TrimPrefix(authorization, "Bearer "))
 		now := time.Now()
-		actor, end, err := adminSession(ctx, tx, source, now.UnixMilli())
+		actor, end, err := entAdminSession(ctx, tx, source, now.UnixMilli())
 		if err != nil {
 			return err
 		}
-		value, err := query.New(tx).AccountByID(ctx, target)
+		target, err := tx.Account.Get(ctx, targetID)
 		if err != nil {
 			return err
 		}
-		if value.Disabled != 0 {
+		if target.Disabled {
 			return ErrInactive
 		}
 		expires = min(now.Add(5*time.Minute).UnixMilli(), end)
-		if _, err := tx.ExecContext(ctx, "INSERT INTO login_grants VALUES(?,?,?,?)", digest(token), source, target, expires); err != nil {
+		if err := tx.LoginGrant.Create().SetID(digest(token)).SetSourceSession(source).
+			SetTargetID(targetID).SetExpiresAt(expires).Exec(ctx); err != nil {
 			return err
 		}
-		return audit.Record(ctx, tx, actor, "account.login_link.create", target, nil, nil, map[string]int64{"expires_at": expires})
+		return audit.Record(ctx, tx, actor, "account.login_link.create", targetID, nil, nil, map[string]int64{"expires_at": expires})
 	})
 	if err != nil {
 		return "", 0, err
@@ -175,59 +165,74 @@ func (s Service) Grant(ctx context.Context, authorization, target string) (strin
 	return token, expires, nil
 }
 
-func (s Service) Redeem(ctx context.Context, grant string) (query.Account, string, error) {
+func (s Service) Redeem(ctx context.Context, grant string) (*ent.Account, string, error) {
 	if len(grant) != 64 {
-		return query.Account{}, "", ErrCredentials
+		return nil, "", ErrCredentials
 	}
 	token, err := randomToken()
 	if err != nil {
-		return query.Account{}, "", err
+		return nil, "", err
 	}
-	var value query.Account
-	err = s.DB.Atomic(ctx, []db.Module{db.Audit}, func(tx *sql.Tx) error {
+	var value *ent.Account
+	err = s.write(ctx, func(tx *ent.Tx) error {
 		now := time.Now()
-		var source, target string
-		err := tx.QueryRowContext(ctx, "DELETE FROM login_grants WHERE digest=? AND expires_at>? RETURNING source_session,target_id", digest(grant), now.UnixMilli()).Scan(&source, &target)
-		if errors.Is(err, sql.ErrNoRows) {
+		row, err := tx.LoginGrant.Query().Where(logingrant.IDEQ(digest(grant)), logingrant.ExpiresAtGT(now.UnixMilli())).Only(ctx)
+		if ent.IsNotFound(err) {
 			return ErrCredentials
 		}
 		if err != nil {
 			return err
 		}
-		actor, end, err := adminSession(ctx, tx, source, now.UnixMilli())
+		actor, end, err := entAdminSession(ctx, tx, row.SourceSession, now.UnixMilli())
 		if err != nil {
 			return err
 		}
-		value, err = query.New(tx).AccountByID(ctx, target)
+		value, err = tx.Account.Get(ctx, row.TargetID)
 		if err != nil {
 			return err
 		}
-		if value.Disabled != 0 {
+		if value.Disabled {
 			return ErrCredentials
+		}
+		if err := tx.LoginGrant.DeleteOneID(row.ID).Exec(ctx); err != nil {
+			return err
 		}
 		origin := actor.Origin
 		if origin == "" {
 			origin = actor.Identity
 		}
 		expires := min(end, now.Add(15*time.Minute).UnixMilli())
-		if _, err := tx.ExecContext(ctx, "INSERT INTO sessions(digest,account_id,expires_at,origin_id) VALUES(?,?,?,?)", digest(token), target, expires, origin); err != nil {
+		if err := tx.Session.Create().SetID(digest(token)).SetAccountID(value.ID).
+			SetExpiresAt(expires).SetOriginID(origin).Exec(ctx); err != nil {
 			return err
 		}
-		return audit.Record(ctx, tx, actor, "account.login_link.redeem", target, nil, nil, map[string]int64{"session_expires_at": expires})
+		return audit.Record(ctx, tx, actor, "account.login_link.redeem", value.ID, nil, nil, map[string]int64{"session_expires_at": expires})
 	})
 	if err != nil {
-		return query.Account{}, "", err
+		return nil, "", err
 	}
-	return value, token, nil
+	return value.Unwrap(), token, nil
 }
 
-func adminSession(ctx context.Context, tx *sql.Tx, digest string, now int64) (audit.Actor, int64, error) {
-	var actor audit.Actor
-	var expires int64
-	err := tx.QueryRowContext(ctx, `SELECT s.origin_id,s.account_id,s.expires_at FROM sessions s JOIN accounts a ON a.id=s.account_id
-	 WHERE s.digest=? AND s.expires_at>? AND a.admin=1 AND a.disabled=0`, digest, now).Scan(&actor.Origin, &actor.Identity, &expires)
-	if errors.Is(err, sql.ErrNoRows) {
-		err = ErrCredentials
+func entAdminSession(ctx context.Context, tx *ent.Tx, tokenDigest string, now int64) (audit.Actor, int64, error) {
+	row, err := tx.Session.Query().Where(session.IDEQ(tokenDigest), session.ExpiresAtGT(now),
+		session.HasAccountWith(entaccount.AdminEQ(true), entaccount.DisabledEQ(false))).Only(ctx)
+	if ent.IsNotFound(err) {
+		return audit.Actor{}, 0, ErrCredentials
 	}
-	return actor, expires, err
+	if err != nil {
+		return audit.Actor{}, 0, err
+	}
+	return audit.Actor{Origin: row.OriginID, Identity: row.AccountID}, row.ExpiresAt, nil
+}
+
+var ErrProtected = errors.New("无法更改当前账号或最后一个启用的管理员")
+var ErrInactive = errors.New("目标账号已停用")
+var ErrDisplayName = errors.New("显示名最多 80 个字符，且不能包含控制字符")
+var ErrBusy = errors.New("账号还有排队或进行中的会话")
+
+type Edit struct {
+	ID, Email, Password string
+	DisplayName         *string
+	Admin, Enabled      bool
 }

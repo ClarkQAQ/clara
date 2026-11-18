@@ -1,0 +1,267 @@
+package server
+
+import (
+	"context"
+	"slices"
+
+	"clara-cloud/ent"
+	"clara-cloud/ent/contextoperation"
+	"clara-cloud/ent/conversation"
+	"clara-cloud/ent/conversationtitlejob"
+	"clara-cloud/ent/event"
+	"clara-cloud/ent/message"
+	"clara-cloud/ent/predicate"
+	"clara-cloud/ent/questionwait"
+	"clara-cloud/ent/run"
+	"clara-cloud/internal/agent"
+	v1 "clara-cloud/internal/rpc/clara/v1"
+	entsql "entgo.io/ent/dialect/sql"
+)
+
+func listedConversations(ctx context.Context, client *ent.Client, account string) ([]*ent.Conversation, error) {
+	return client.Conversation.Query().Where(conversation.AccountIDEQ(account), conversation.Temporary(false)).
+		Order(ent.Desc(conversation.FieldPinned, conversation.FieldUpdatedAt), ent.Asc(conversation.FieldID)).All(ctx)
+}
+
+func (s *Server) getTimeline(ctx context.Context, account string, req *v1.GetTimelineRequest, reactions *timelineReactions) (*v1.GetTimelineResponse, error) {
+	msg := &v1.GetTimelineResponse{}
+	id := req.Id
+	err := s.Auth.DB.Read(ctx, func(tx *ent.Tx) error {
+		chat := tx.Conversation.Query().Where(conversation.AccountIDEQ(account), conversation.IDEQ(id))
+		if reactions != nil {
+			chat.Where(conversation.KindEQ(conversation.KindClara))
+		}
+		selected, err := chat.Only(ctx)
+		if err != nil {
+			return err
+		}
+		msg.Title = selected.Title
+		if !selected.Locked {
+			msg.TitlePending, err = tx.ConversationTitleJob.Query().Where(
+				conversationtitlejob.ConversationIDEQ(id), conversationtitlejob.TurnIDNotNil()).Exist(ctx)
+			if err != nil {
+				return err
+			}
+		}
+		msg.PlanMode = selected.Kind == conversation.KindOrdinary && selected.PlanMode
+		queue, err := agent.ReadQueue(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		msg.Queue = asQueue(queue)
+
+		page := tx.Message.Query().Where(message.ConversationIDEQ(id), message.IDGT(req.After)).
+			Order(ent.Desc(message.FieldID)).Limit(500)
+		if req.Before != 0 {
+			page.Where(message.IDLT(req.Before))
+		}
+		rows, err := page.All(ctx)
+		if err != nil {
+			return err
+		}
+		slices.Reverse(rows)
+		if reactions != nil {
+			if err := reactions.load(ctx, tx, id, rows); err != nil {
+				return err
+			}
+		}
+		var messageTurns []string
+		for _, row := range rows {
+			value := asMessage(row)
+			if value.Callback != nil {
+				exists, err := tx.Conversation.Query().Where(conversation.IDEQ(value.Callback.ConversationId),
+					conversation.AccountIDEQ(account)).Exist(ctx)
+				if err != nil {
+					return err
+				}
+				value.Callback.TargetDeleted = !exists
+			}
+			msg.Messages = append(msg.Messages, value)
+			if row.TurnID != "" {
+				messageTurns = append(messageTurns, row.TurnID)
+			}
+		}
+		if len(rows) != 0 {
+			msg.HasOlder, err = tx.Message.Query().Where(message.ConversationIDEQ(id), message.IDLT(rows[0].ID)).Exist(ctx)
+			if err != nil {
+				return err
+			}
+		}
+		msg.Cursor, err = latestTimelineSequence(ctx, tx, event.ConversationIDEQ(id))
+		if err != nil {
+			return err
+		}
+
+		includeActive := req.Before == 0
+		if selected.Kind == conversation.KindOrdinary {
+			msg.BranchAfterMessageSequence = selected.BranchAfterMessageSequence
+			msg.TimelineRevision, err = latestTimelineSequence(ctx, tx, event.ConversationIDEQ(id), event.KindEQ("timeline.regenerated"))
+			if err != nil {
+				return err
+			}
+			if includeActive {
+				msg.RetryTurnId, msg.RetryMessageId, err = agent.RetryTarget(ctx, tx, selected)
+				if err != nil {
+					return err
+				}
+				msg.PendingQuestions, err = pendingTimelineQuestions(ctx, tx, id)
+				if err != nil {
+					return err
+				}
+			}
+		}
+		msg.ContextOperations, err = timelineContextOperations(ctx, tx, id, rows, !msg.HasOlder && req.After == 0, includeActive)
+		if err != nil {
+			return err
+		}
+		turns, err := timelineRuns(ctx, tx, id, messageTurns, includeActive)
+		if err != nil {
+			return err
+		}
+		msg.Turns, msg.Process, err = timelineProcess(ctx, tx, id, turns)
+		if err != nil {
+			return err
+		}
+		if selected.Kind == conversation.KindOrdinary {
+			for _, turn := range turns {
+				messageTurns = append(messageTurns, turn.ID)
+			}
+			msg.TurnFiles, err = timelineTurnFiles(ctx, tx, selected, rows, messageTurns)
+		}
+		return err
+	})
+	return msg, err
+}
+
+func latestTimelineSequence(ctx context.Context, tx *ent.Tx, filters ...predicate.Event) (int64, error) {
+	id, err := tx.Event.Query().Where(filters...).Order(ent.Desc(event.FieldID)).FirstID(ctx)
+	return id, ent.MaskNotFound(err)
+}
+
+func pendingTimelineQuestions(ctx context.Context, tx *ent.Tx, id string) ([]*v1.Event, error) {
+	waiting := questionwait.And(questionwait.ConversationIDEQ(id), questionwait.ResolvedAtEQ(0), func(s *entsql.Selector) {
+		turn := entsql.Dialect(s.Dialect()).Table(run.Table).As("question_turn")
+		s.Where(entsql.Exists(s.New().Select(turn.C(run.FieldID)).From(turn).Where(entsql.And(
+			entsql.ColumnsEQ(turn.C(run.FieldID), s.C(questionwait.FieldTurnID)),
+			entsql.Or(entsql.GT(s.C(questionwait.FieldDeadlineMs), 0), entsql.EQ(turn.C(run.FieldState), run.StateRunning)),
+		))))
+	})
+	rows, err := tx.Event.Query().Where(event.ConversationIDEQ(id), event.HasQuestionWaitsWith(waiting)).
+		Order(ent.Asc(event.FieldID)).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var result []*v1.Event
+	for _, row := range rows {
+		result = append(result, asEvent(row))
+	}
+	return result, nil
+}
+
+func timelineContextOperations(ctx context.Context, tx *ent.Tx, id string, page []*ent.Message, includeBeginning, includeActive bool) ([]*v1.ContextOperation, error) {
+	var filters []predicate.ContextOperation
+	if len(page) > 0 {
+		filters = append(filters, contextoperation.And(contextoperation.AfterMessageSequenceGT(0),
+			contextoperation.AfterMessageSequenceGTE(page[0].ID), contextoperation.AfterMessageSequenceLTE(page[len(page)-1].ID)))
+	}
+	if includeBeginning {
+		filters = append(filters, contextoperation.AfterMessageSequenceEQ(0))
+	}
+	if includeActive {
+		filters = append(filters, contextoperation.StateEQ(contextoperation.StateRunning))
+	}
+	if len(filters) == 0 {
+		return nil, nil
+	}
+	rows, err := tx.ContextOperation.Query().Where(contextoperation.ConversationIDEQ(id), contextoperation.Or(filters...)).
+		Order(ent.Asc(contextoperation.FieldAfterMessageSequence, contextoperation.FieldID)).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var result []*v1.ContextOperation
+	for _, row := range rows {
+		result = append(result, &v1.ContextOperation{
+			Id: row.Key, Sequence: row.ID, Action: string(row.Action), State: string(row.State),
+			TurnId: row.TurnID, AfterMessageSequence: row.AfterMessageSequence, StartedAt: row.StartedAt, FinishedAt: row.FinishedAt,
+		})
+	}
+	return result, nil
+}
+
+func timelineRuns(ctx context.Context, tx *ent.Tx, id string, turnIDs []string, includeActive bool) ([]*ent.Run, error) {
+	matching := run.IDIn(turnIDs...)
+	if includeActive {
+		matching = run.Or(matching, run.StateIn(run.StateQueued, run.StateRunning),
+			run.And(run.StateEQ(run.StateInterrupted), run.Acknowledged(false)))
+	}
+	return tx.Run.Query().Where(run.ConversationIDEQ(id), matching).
+		Order(ent.Desc(run.FieldStartedAt, run.FieldSequence)).All(ctx)
+}
+
+func timelineProcess(ctx context.Context, tx *ent.Tx, id string, turns []*ent.Run) ([]*v1.Turn, []*v1.Event, error) {
+	if len(turns) == 0 {
+		return nil, nil, nil
+	}
+	turnIDs := make([]string, 0, len(turns))
+	var active, running []string
+	for _, turn := range turns {
+		turnIDs = append(turnIDs, turn.ID)
+		if turn.State == run.StateQueued || turn.State == run.StateRunning {
+			active = append(active, turn.ID)
+		}
+		if turn.State == run.StateRunning {
+			running = append(running, turn.ID)
+		}
+	}
+	events := tx.Event.Query().Where(event.ConversationIDEQ(id), event.TurnIDIn(turnIDs...))
+	var transitions []struct {
+		TurnID string `json:"turn_id"`
+		Min    int64
+	}
+	if err := events.Clone().Where(event.KindEQ("state"), event.BodyEQ("running")).GroupBy(event.FieldTurnID).
+		Aggregate(ent.Min(event.FieldCreatedAt)).Scan(ctx, &transitions); err != nil {
+		return nil, nil, err
+	}
+	started := make(map[string]int64, len(transitions))
+	for _, row := range transitions {
+		started[row.TurnID] = row.Min
+	}
+	result := make([]*v1.Turn, 0, len(turns))
+	for _, row := range turns {
+		mode := v1.TurnMode_TURN_MODE_UNSPECIFIED
+		if row.PlanMode != nil {
+			mode = v1.TurnMode_TURN_MODE_EXECUTION
+			if *row.PlanMode {
+				mode = v1.TurnMode_TURN_MODE_PLAN
+			}
+		}
+		result = append(result, &v1.Turn{Id: row.ID, State: string(row.State), Error: row.Error, Mode: mode,
+			RequiresConfirmation: row.State == run.StateInterrupted && !row.Acknowledged,
+			StartedAt:            started[row.ID], FinishedAt: row.FinishedAt})
+	}
+	kinds := event.KindIn("tool", "tool.call", "tool.result", "resume", "question", "question.async", "question.answered",
+		"question.canceled", "step", "step.text", "progress", "task", "plan", "channel.interrupted", "channel.retry",
+		"model.start", "model.end", "reasoning.summary", "reasoning.text")
+	rows, err := events.Where(event.Or(kinds, event.And(event.KindEQ("reasoning.preview"), event.TurnIDIn(running...)),
+		event.And(event.KindEQ("text.delta"), event.TurnIDIn(active...), afterProcessBoundary))).
+		Order(ent.Asc(event.FieldID)).All(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	var process []*v1.Event
+	for _, row := range rows {
+		process = append(process, asEvent(row))
+	}
+	return result, process, nil
+}
+
+func afterProcessBoundary(s *entsql.Selector) {
+	boundary := entsql.Dialect(s.Dialect()).Table(event.Table).As("boundary")
+	s.Where(entsql.NotExists(s.New().Select(boundary.C(event.FieldID)).From(boundary).Where(entsql.And(
+		entsql.ColumnsEQ(boundary.C(event.FieldConversationID), s.C(event.FieldConversationID)),
+		entsql.ColumnsEQ(boundary.C(event.FieldTurnID), s.C(event.FieldTurnID)),
+		entsql.ColumnsGT(boundary.C(event.FieldID), s.C(event.FieldID)),
+		entsql.Or(entsql.In(boundary.C(event.FieldKind), "progress", "resume", "model.start"),
+			entsql.And(entsql.EQ(boundary.C(event.FieldKind), "step"), entsql.NEQ(boundary.C(event.FieldBody), "final"))),
+	))))
+}

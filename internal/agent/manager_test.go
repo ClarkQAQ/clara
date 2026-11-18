@@ -5,10 +5,12 @@ import (
 	"strings"
 	"testing"
 
+	"clara-cloud/ent"
+	"clara-cloud/ent/conversation"
+	"clara-cloud/ent/conversationtitlejob"
 	"clara-cloud/internal/audit"
 	"clara-cloud/internal/auth"
 	"clara-cloud/internal/config"
-	"clara-cloud/internal/db/query"
 	"clara-cloud/internal/relay"
 	"clara-code/pkg/model"
 	"clara-code/pkg/tool"
@@ -68,8 +70,8 @@ func TestManagerCreateConversationModel(t *testing.T) {
 			if !result.IsError || !strings.Contains(result.Content, test.wantError) {
 				t.Fatalf("create result = %+v, want error containing %q", result, test.wantError)
 			}
-			countTest(t, s, 0, "SELECT count(*) FROM conversations WHERE kind='ordinary'")
-			countTest(t, s, 0, "SELECT count(*) FROM conversation_title_jobs")
+			countTest(t, 0, s.DB.Conversation.Query().Where(conversation.KindEQ(conversation.KindOrdinary)))
+			countTest(t, 0, s.DB.ConversationTitleJob.Query())
 		})
 	}
 
@@ -86,7 +88,7 @@ func TestManagerCreateConversationModel(t *testing.T) {
 			if result.IsError {
 				t.Fatalf("create result = %+v", result)
 			}
-			var created query.Conversation
+			var created ent.Conversation
 			if err := json.Unmarshal([]byte(result.Content), &created); err != nil {
 				t.Fatal(err)
 			}
@@ -97,7 +99,7 @@ func TestManagerCreateConversationModel(t *testing.T) {
 			if err != nil || saved.ModelAlias != test.alias || saved.ReasoningEffort != test.effort {
 				t.Fatalf("saved model = %q, effort = %q, err = %v", saved.ModelAlias, saved.ReasoningEffort, err)
 			}
-			countTest(t, s, 1, "SELECT count(*) FROM conversation_title_jobs WHERE conversation_id=?", created.ID)
+			countTest(t, 1, s.DB.ConversationTitleJob.Query().Where(conversationtitlejob.ConversationIDEQ(created.ID)))
 
 			dispatchTest(t, s, j, manageInput{ID: created.ID, Text: "执行任务"})
 			first := nextJob(t, s, created.ID)

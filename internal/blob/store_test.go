@@ -1,25 +1,21 @@
 package blob
 
 import (
-	"clara-cloud/internal/testutil"
 	"context"
 	"io/fs"
 	"sync"
 	"testing"
 	"time"
 
+	"clara-cloud/ent/file"
 	"clara-cloud/internal/config"
-	"clara-cloud/internal/db"
+	"clara-cloud/internal/testutil"
 )
 
 func TestDedupAndCleanup(t *testing.T) {
 	ctx := context.Background()
 	cfg := config.Env{DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20}
-	database, err := db.Open(ctx, cfg.DataRoot)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer database.Close()
+	database := openBlobTestDB(t, cfg.DataRoot)
 	store, err := New(ctx, database, cfg)
 	if err != nil {
 		t.Fatal(err)
@@ -39,8 +35,8 @@ func TestDedupAndCleanup(t *testing.T) {
 	}
 	group.Wait()
 	count := func() int {
-		var n int
-		if err := database.For(db.Files).QueryRowContext(ctx, "SELECT count(*) FROM blobs").Scan(&n); err != nil {
+		n, err := database.Blob.Query().Count(ctx)
+		if err != nil {
 			t.Fatal(err)
 		}
 		return n
@@ -79,5 +75,56 @@ func TestDedupAndCleanup(t *testing.T) {
 	}
 	if count() != 0 {
 		t.Fatal("unreferenced blob was not removed")
+	}
+}
+
+func TestOrdinaryPathsPreserveBytesAndRenameKeepsIDs(t *testing.T) {
+	store, database := testLibrary(t, 0)
+	ctx := t.Context()
+	const root = "/日本語"
+	const base = "\xffReport"
+	name := root + "/" + base
+	if err := store.Write(ctx, "one", name, []byte("body"), 0600, true, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Write(ctx, "one", root+"/nested/child", []byte("nested"), 0600, true, false); err != nil {
+		t.Fatal(err)
+	}
+	entries, err := store.List(ctx, "one", root)
+	if err != nil || len(entries) != 2 || entries[0].Path != root+"/nested" || entries[1].Path != name {
+		t.Fatalf("list: %+v %v", entries, err)
+	}
+	results, err := store.Search(ctx, "one", root, "\xffREPORT")
+	if err != nil || len(results) != 1 || results[0].Path != name {
+		t.Fatalf("search: %+v %v", results, err)
+	}
+	getID := func(path string) int64 {
+		t.Helper()
+		rowID, err := database.File.Query().Where(file.AccountIDEQ("one"), file.PathEQ([]byte(path))).OnlyID(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return rowID
+	}
+	original := getID(name)
+	if err := store.Rename(ctx, "one", root, "/renamed"); err != nil {
+		t.Fatal(err)
+	}
+	name = "/renamed/" + base
+	if current := getID(name); current != original {
+		t.Fatalf("rename changed ID: %d -> %d", original, current)
+	}
+	if err := store.Remove(ctx, "one", name, false); err != nil {
+		t.Fatal(err)
+	}
+	trash, err := store.ListTrash(ctx, "one", "", 10)
+	if err != nil || len(trash) != 1 || trash[0].Path != name {
+		t.Fatalf("trash: %+v %v", trash, err)
+	}
+	if err := store.RestoreTrash(ctx, "one", trash[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	if body, err := store.Read(ctx, "one", name); err != nil || string(body) != "body" {
+		t.Fatalf("restored bytes: %q %v", body, err)
 	}
 }

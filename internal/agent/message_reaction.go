@@ -2,12 +2,15 @@ package agent
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
 
+	"clara-cloud/ent"
+	"clara-cloud/ent/claramessagereaction"
+	"clara-cloud/ent/message"
+	"clara-cloud/ent/residentagent"
 	"clara-cloud/internal/agent/prompts"
-	"clara-cloud/internal/db/query"
+	"clara-cloud/internal/db/entstore"
 	"clara-cloud/internal/emoji"
 	"clara-code/pkg/model"
 	"clara-code/pkg/tool"
@@ -41,32 +44,44 @@ func canonicalReaction(value string) (string, error) {
 	return "", ErrInvalid
 }
 
-func (r *ResidentRuntime) SetUserMessageReaction(ctx context.Context, account, conversation, messageID, value string) (query.ClaraMessageReaction, error) {
-	var state query.ClaraMessageReaction
+type MessageReaction struct {
+	MessageID, UserEmoji, ClaraEmoji string
+	Version                          int64
+}
+
+func (r *ResidentRuntime) SetUserMessageReaction(ctx context.Context, account, conversation, messageID, value string) (MessageReaction, error) {
+	var state MessageReaction
 	canonical, err := canonicalReaction(value)
 	if err != nil {
 		return state, err
 	}
-	err = r.service.DB.Transaction(ctx, func(tx *sql.Tx) error {
-		state, err = setMessageReaction(ctx, query.New(tx), account, conversation, "", messageID, canonical)
+	if messageID == "" {
+		return state, ErrInvalid
+	}
+	err = r.service.DB.Write(ctx, func(tx *ent.Tx) error {
+		if _, err := lockOwnedConversation(ctx, r.service.DB, tx, account, conversation); err != nil {
+			return err
+		}
+		state, err = r.setMessageReaction(ctx, tx, account, conversation, "", messageID, canonical)
 		return err
 	})
 	return state, err
 }
 
-func setMessageReaction(ctx context.Context, q *query.Queries, account, conversation, run, messageID, value string) (query.ClaraMessageReaction, error) {
-	if messageID == "" {
-		return query.ClaraMessageReaction{}, ErrInvalid
+func (r *ResidentRuntime) setMessageReaction(ctx context.Context, tx *ent.Tx, account, conversation, run, messageID, value string) (MessageReaction, error) {
+	if _, err := tx.ResidentAgent.Query().Where(residentagent.AccountIDEQ(account), residentagent.ConversationIDEQ(conversation)).OnlyID(ctx); err != nil {
+		return MessageReaction{}, err
 	}
-	if _, err := q.ClaraMessageReactionTarget(ctx, query.ClaraMessageReactionTargetParams{
-		AccountID: account, ConversationID: conversation, MessageID: messageID,
-	}); err != nil {
-		return query.ClaraMessageReaction{}, err
+	target, err := tx.Message.Query().Where(message.ConversationIDEQ(conversation), message.KeyEQ(messageID),
+		message.ChannelIDEQ("web"), message.RoleIn("user", "assistant")).OnlyID(ctx)
+	if err != nil {
+		return MessageReaction{}, err
 	}
-	state, err := q.ClaraMessageReaction(ctx, messageID)
-	if errors.Is(err, sql.ErrNoRows) {
-		state.MessageID = messageID
-	} else if err != nil {
+	state := MessageReaction{MessageID: messageID}
+	previous, err := tx.ClaraMessageReaction.Query().Where(claramessagereaction.MessageIDEQ(target)).Only(ctx)
+	if err == nil {
+		state.UserEmoji, state.ClaraEmoji, state.Version = previous.UserEmoji, previous.ClaraEmoji, previous.Version
+	} else if !ent.IsNotFound(err) {
 		return state, err
 	}
 	selected := &state.UserEmoji
@@ -83,13 +98,17 @@ func setMessageReaction(ctx context.Context, q *query.Queries, account, conversa
 	if err != nil {
 		return state, err
 	}
-	state.Version, err = q.InsertClaraMessageReactionEvent(ctx, query.InsertClaraMessageReactionEventParams{
-		ConversationID: conversation, TurnID: run, Body: string(body), CreatedAt: now(),
+	event, err := r.service.DB.AppendTimeline(ctx, tx, entstore.TimelineEvent{
+		ConversationID: conversation, TurnID: run, Kind: "message.reaction", Body: string(body), CreatedAt: now(),
 	})
 	if err != nil {
 		return state, err
 	}
-	return state, q.UpsertClaraMessageReaction(ctx, query.UpsertClaraMessageReactionParams(state))
+	state.Version = event.ID
+	err = tx.ClaraMessageReaction.Create().SetMessageID(target).SetUserEmoji(state.UserEmoji).
+		SetClaraEmoji(state.ClaraEmoji).SetVersion(state.Version).
+		OnConflictColumns(claramessagereaction.FieldMessageID).UpdateNewValues().Exec(ctx)
+	return state, err
 }
 
 func (r *ResidentRuntime) reactionTool(j job) tool.Tool {
@@ -108,32 +127,28 @@ func (r *ResidentRuntime) reactionTool(j job) tool.Tool {
 			return tool.ErrorResult("请使用一个有效的表情"), nil
 		}
 		receipt := messageReactionReceipt{MessageID: input.MessageID, Emoji: canonical}
-		err = r.service.DB.Transaction(ctx, func(tx *sql.Tx) error {
-			q := query.New(tx)
-			if _, err := q.AgentResidentRunAuthorized(ctx, query.AgentResidentRunAuthorizedParams{
-				RunID: j.turn, AgentID: j.conversation, AccountID: j.account,
-			}); err != nil {
+		err = r.service.DB.Write(ctx, func(tx *ent.Tx) error {
+			if err := r.lockResidentEffect(ctx, tx, j.account, j.conversation, j.turn); err != nil {
 				return err
 			}
-			saved, err := q.ClaraMessageReactionCall(ctx, query.ClaraMessageReactionCallParams{RunID: j.turn, CallID: call.ID})
+			saved, err := readMessageReactionCall(ctx, tx.Client(), j.turn, call.ID)
 			if err == nil {
 				if saved.MessageID != receipt.MessageID || saved.Emoji != receipt.Emoji {
 					return ErrInvalid
 				}
 				return nil
 			}
-			if !errors.Is(err, sql.ErrNoRows) {
+			if !ent.IsNotFound(err) {
 				return err
 			}
-			if _, err := setMessageReaction(ctx, q, j.account, j.conversation, j.turn, receipt.MessageID, receipt.Emoji); err != nil {
+			if _, err := r.setMessageReaction(ctx, tx, j.account, j.conversation, j.turn, receipt.MessageID, receipt.Emoji); err != nil {
 				return err
 			}
-			return q.InsertClaraMessageReactionCall(ctx, query.InsertClaraMessageReactionCallParams{
-				RunID: j.turn, CallID: call.ID, MessageID: receipt.MessageID, Emoji: receipt.Emoji,
-			})
+			return tx.ClaraMessageReactionCall.Create().SetRunID(j.turn).SetCallID(call.ID).
+				SetMessageID(receipt.MessageID).SetEmoji(receipt.Emoji).Exec(ctx)
 		})
 		switch {
-		case errors.Is(err, sql.ErrNoRows):
+		case ent.IsNotFound(err):
 			return tool.ErrorResult("这条消息无法添加表情"), nil
 		case errors.Is(err, ErrInvalid):
 			return tool.ErrorResult("该调用已经使用其他参数"), nil

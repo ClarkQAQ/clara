@@ -2,13 +2,17 @@ package server
 
 import (
 	"context"
-	"database/sql"
 	"slices"
 	"strings"
 
+	"clara-cloud/ent"
+	"clara-cloud/ent/contextoperation"
+	"clara-cloud/ent/conversation"
+	"clara-cloud/ent/run"
+	"clara-cloud/ent/sidebargroup"
 	"clara-cloud/internal/agent"
-	"clara-cloud/internal/db/query"
 	v1 "clara-cloud/internal/rpc/clara/v1"
+	"entgo.io/ent/dialect"
 )
 
 var projectIcons = []string{
@@ -18,9 +22,9 @@ var projectIcons = []string{
 	"wrench", "paw", "flask", "brain", "heart", "gift",
 }
 
-func applyProjectSettings(project query.SidebarGroup, edit *v1.SidebarGroup) (query.SidebarGroup, error) {
+func applyProjectSettings(project ent.SidebarGroup, edit *v1.SidebarGroup) (ent.SidebarGroup, error) {
 	project.Title = strings.TrimSpace(edit.Title)
-	project.Collapsed = booleanInteger(edit.Collapsed)
+	project.Collapsed = edit.Collapsed
 	if edit.Icon != nil {
 		project.Icon = edit.GetIcon()
 	}
@@ -28,10 +32,10 @@ func applyProjectSettings(project query.SidebarGroup, edit *v1.SidebarGroup) (qu
 		project.Color = edit.GetColor()
 	}
 	if edit.Pinned != nil {
-		project.Pinned = booleanInteger(edit.GetPinned())
+		project.Pinned = edit.GetPinned()
 	}
 	if edit.WorkspaceAccess != nil {
-		project.WorkspaceAccess = booleanInteger(edit.GetWorkspaceAccess())
+		project.WorkspaceAccess = edit.GetWorkspaceAccess()
 	}
 	if !slices.Contains(projectIcons, project.Icon) ||
 		(project.Color != "" && !colorPattern.MatchString(project.Color)) {
@@ -40,20 +44,47 @@ func applyProjectSettings(project query.SidebarGroup, edit *v1.SidebarGroup) (qu
 	return project, nil
 }
 
-func booleanInteger(value bool) int64 {
-	if value {
-		return 1
-	}
-	return 0
+func ownedSidebarGroup(ctx context.Context, client *ent.Client, account, id string) (*ent.SidebarGroup, error) {
+	return client.SidebarGroup.Query().Where(sidebargroup.AccountIDEQ(account), sidebargroup.IDEQ(id)).Only(ctx)
 }
 
-func rebaseGroupContexts(ctx context.Context, tx *sql.Tx, q *query.Queries, account, id string, project query.SidebarGroup) error {
-	conversations, err := q.SidebarGroupConversationIDs(ctx, query.SidebarGroupConversationIDsParams{AccountID: account, GroupID: id})
+func (s *Server) lockOwnedConversation(ctx context.Context, tx *ent.Tx, account, id string) (*ent.Conversation, error) {
+	owned := tx.Conversation.Query().Where(conversation.IDEQ(id), conversation.AccountIDEQ(account))
+	if s.Auth.DB.Dialect() == dialect.Postgres {
+		owned.ForUpdate()
+	}
+	return owned.Only(ctx)
+}
+
+func conversationIdle(ctx context.Context, tx *ent.Tx, id string) error {
+	active, err := tx.Conversation.Query().Where(conversation.IDEQ(id), conversation.Or(
+		conversation.HasRunsWith(run.StateIn(run.StateQueued, run.StateRunning)),
+		conversation.HasContextOperationsWith(contextoperation.StateEQ(contextoperation.StateRunning)),
+	)).Exist(ctx)
+	if err == nil && active {
+		return agent.ErrBusy
+	}
+	return err
+}
+
+func (s *Server) rebaseGroupContexts(ctx context.Context, tx *ent.Tx, account, id string, project *ent.SidebarGroup) error {
+	groupChats := tx.Conversation.Query().Where(conversation.AccountIDEQ(account), conversation.GroupIDEQ(id)).
+		Order(ent.Asc(conversation.FieldID))
+	if s.Auth.DB.Dialect() == dialect.Postgres {
+		groupChats.ForUpdate()
+	}
+	conversations, err := groupChats.IDs(ctx)
 	if err != nil {
 		return err
 	}
-	for _, conversation := range conversations {
-		if err := agent.RebaseProjectContext(ctx, tx, conversation, project); err != nil {
+	for _, id := range conversations {
+		if err := conversationIdle(ctx, tx, id); err != nil {
+			return err
+		}
+		if err := tx.Conversation.UpdateOneID(id).SetGroupID(project.ID).SetCwd("local:///mnt/space").Exec(ctx); err != nil {
+			return err
+		}
+		if err := s.Agents.RebaseProjectContext(ctx, tx, id, project); err != nil {
 			return err
 		}
 	}

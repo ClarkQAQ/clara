@@ -2,11 +2,15 @@ package server
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 
+	"clara-cloud/ent"
+	"clara-cloud/ent/agentcontext"
+	"clara-cloud/ent/claramessagereaction"
+	"clara-cloud/ent/message"
+	"clara-cloud/ent/residentagent"
+	"clara-cloud/ent/run"
 	"clara-cloud/internal/agent"
-	"clara-cloud/internal/db/query"
 	v1 "clara-cloud/internal/rpc/clara/v1"
 	"connectrpc.com/connect"
 )
@@ -20,8 +24,36 @@ func (s *Server) GetClara(ctx context.Context, req *connect.Request[v1.GetClaraR
 	if err != nil {
 		return nil, s.rpcError(ctx, err)
 	}
-	state, err := s.Agents.DB.Q.ResidentPresentationState(ctx, c.ID)
-	result := &v1.GetClaraResponse{Presentation: asConversation(c), State: state.State, ContextVersion: state.ContextVersion}
+	result := &v1.GetClaraResponse{Presentation: asConversation(c)}
+	err = s.Auth.DB.Read(ctx, func(tx *ent.Tx) error {
+		resident, err := tx.ResidentAgent.Query().Where(residentagent.ConversationIDEQ(c.ID), residentagent.AccountIDEQ(account.ID)).Only(ctx)
+		if err != nil {
+			return err
+		}
+		working, err := tx.AgentContext.Query().Where(agentcontext.ConversationIDEQ(c.ID)).Select(agentcontext.FieldVersion).Only(ctx)
+		if err != nil {
+			return err
+		}
+		result.ContextVersion, result.State = working.Version, "idle"
+		if resident.Paused {
+			result.State = "paused"
+			return nil
+		}
+		active, err := tx.Run.Query().Where(run.ConversationIDEQ(c.ID), run.KindEQ(run.KindClara),
+			run.Or(run.StateIn(run.StateRunning, run.StateQueued), run.And(run.StateEQ(run.StateInterrupted), run.Acknowledged(false)))).
+			Select(run.FieldState).All(ctx)
+		if err != nil {
+			return err
+		}
+		for _, row := range active {
+			if row.State == run.StateInterrupted {
+				result.State = "blocked"
+				break
+			}
+			result.State = string(row.State)
+		}
+		return nil
+	})
 	return response(result, s.rpcError(ctx, err))
 }
 
@@ -30,7 +62,7 @@ func (s *Server) residentAccess(ctx context.Context, headers http.Header, id str
 	if err != nil {
 		return err
 	}
-	_, err = s.Agents.DB.Q.ResidentIDForAccount(ctx, query.ResidentIDForAccountParams{ID: id, AccountID: account.ID})
+	_, err = s.Auth.DB.ResidentAgent.Query().Where(residentagent.ConversationIDEQ(id), residentagent.AccountIDEQ(account.ID)).OnlyID(ctx)
 	return s.rpcError(ctx, err)
 }
 
@@ -59,11 +91,9 @@ func (s *Server) SetClaraMessageReaction(ctx context.Context, req *connect.Reque
 		return nil, err
 	}
 	value, err := s.Agents.Clara.SetUserMessageReaction(ctx, account.ID, req.Msg.Id, req.Msg.MessageId, req.Msg.Emoji)
-	return response(&v1.SetClaraMessageReactionResponse{State: asClaraMessageReaction(value)}, s.rpcError(ctx, err))
-}
-
-func asClaraMessageReaction(value query.ClaraMessageReaction) *v1.ClaraMessageReactionState {
-	return &v1.ClaraMessageReactionState{MessageId: value.MessageID, UserEmoji: value.UserEmoji, ClaraEmoji: value.ClaraEmoji, Version: value.Version}
+	return response(&v1.SetClaraMessageReactionResponse{State: &v1.ClaraMessageReactionState{
+		MessageId: value.MessageID, UserEmoji: value.UserEmoji, ClaraEmoji: value.ClaraEmoji, Version: value.Version,
+	}}, s.rpcError(ctx, err))
 }
 
 type timelineReactions struct {
@@ -71,23 +101,25 @@ type timelineReactions struct {
 	states []*v1.ClaraMessageReactionState
 }
 
-func (r *timelineReactions) load(ctx context.Context, q *query.Queries, conversation string, messages []query.Message) error {
-	ids := make([]string, 0, len(messages))
+func (r *timelineReactions) load(ctx context.Context, tx *ent.Tx, conversation string, messages []*ent.Message) error {
+	ids := make([]int64, 0, len(messages))
 	for _, message := range messages {
 		ids = append(ids, message.ID)
 	}
-	raw, err := json.Marshal(ids)
-	if err != nil {
-		return err
+	selected := claramessagereaction.MessageIDIn(ids...)
+	if r.after >= 0 {
+		selected = claramessagereaction.Or(selected, claramessagereaction.And(claramessagereaction.VersionGT(r.after),
+			claramessagereaction.HasMessageWith(message.ConversationIDEQ(conversation))))
 	}
-	values, err := q.ClaraTimelineReactions(ctx, query.ClaraTimelineReactionsParams{
-		MessageIds: string(raw), ReactionsAfter: r.after, ConversationID: conversation,
-	})
+	values, err := tx.ClaraMessageReaction.Query().Where(selected).Order(ent.Asc(claramessagereaction.FieldVersion)).
+		WithMessage(func(q *ent.MessageQuery) { q.Select(message.FieldKey) }).All(ctx)
 	if err != nil {
 		return err
 	}
 	for _, value := range values {
-		r.states = append(r.states, asClaraMessageReaction(value))
+		r.states = append(r.states, &v1.ClaraMessageReactionState{
+			MessageId: value.Edges.Message.Key, UserEmoji: value.UserEmoji, ClaraEmoji: value.ClaraEmoji, Version: value.Version,
+		})
 	}
 	return nil
 }

@@ -16,6 +16,7 @@ import { verifyFace } from './verify-face.mjs'
 import { verifyLibrary } from './verify-library.mjs'
 import { verifyClaraReactions } from './verify-clara-reactions.mjs'
 import { verifyConversationSync } from './verify-conversation-activity.mjs'
+import { verifySwagger } from './verify-swagger.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const dir = await mkdtemp(join(tmpdir(), 'clara-e2e-'))
@@ -1066,7 +1067,7 @@ const binary = process.env.CLARA_TEST_BINARY || 'go'
 const args = process.env.CLARA_TEST_BINARY ? ['server'] : ['run', '.', 'server']
 const server = spawn(binary, args, {
   cwd: root,
-  env: {...process.env, LISTEN:`127.0.0.1:${port}`, DATA_ROOT:dir, WEB_ROOT:join(root,'web','dist'), ACCOUNT_REGISTRATION:'true', MODEL_DEMO:'true',TELEGRAM_API_BASE:upstreamURL,BILLING_CURRENCY:'',TRASH_RETENTION:'168h',SECRETS_CONFIG_KEY:Buffer.alloc(32).toString('base64')},
+  env: {...process.env, LISTEN:`127.0.0.1:${port}`, DATA_ROOT:dir, DATABASE_URL: '', WEB_ROOT:join(root,'web','dist'), ACCOUNT_REGISTRATION:'true', MODEL_DEMO:'true',TELEGRAM_API_BASE:upstreamURL,BILLING_CURRENCY:'',TRASH_RETENTION:'168h',SECRETS_CONFIG_KEY:Buffer.alloc(32).toString('base64')},
   stdio: ['ignore','ignore','inherit'],
   detached: true,
 })
@@ -1100,6 +1101,7 @@ try {
   assert(created.ok,await created.text())
   await mkdir(results, {recursive:true})
   const conversationSyncOnly = process.env.CLARA_TEST_CONVERSATION_SYNC_ONLY
+  const swaggerOnly = process.env.CLARA_TEST_SWAGGER_ONLY
   const focusedRun = Object.entries(process.env).some(([key,value]) => value && /^CLARA_TEST_.*_ONLY$/.test(key))
   if (conversationSyncOnly || !focusedRun) {
     await verifyConversationSync({base,rpc})
@@ -1112,6 +1114,11 @@ try {
     if (conversationSyncOnly) break
     const browser = await runtime.launch({executablePath})
     try {
+      if (swaggerOnly || !focusedRun) {
+        await verifySwagger(browser, {base, account: admin.account, token: admin.token})
+        console.log(engine + ': Swagger docs passed')
+      }
+      if (swaggerOnly) continue
       for (const [size, viewport] of [
         ['desktop', {width:1440,height:900}],
         ['mobile', {width:390,height:844}],

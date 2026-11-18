@@ -1,29 +1,45 @@
 package agent
 
 import (
-	"clara-cloud/internal/testutil"
+	"bytes"
 	"context"
 	"errors"
+	"log"
 	"log/slog"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"clara-cloud/ent"
+	"clara-cloud/ent/residentagent"
+	"clara-cloud/ent/residentevent"
 	"clara-cloud/internal/blob"
 	"clara-cloud/internal/config"
-	"clara-cloud/internal/db"
+	"clara-cloud/internal/db/entstore"
+	"clara-cloud/internal/testutil"
 	"clara-code/pkg/model"
 )
 
 func testService(t *testing.T) *Service {
 	t.Helper()
+	return testServiceAt(t, t.TempDir())
+}
+
+func testServiceAt(t *testing.T, root string) *Service {
+	t.Helper()
 	ctx := context.Background()
-	cfg := config.Env{DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20}
-	database, err := db.Open(ctx, cfg.DataRoot)
+	cfg := config.Env{DataRoot: root, BlobBackend: "localfs", MaxFileBytes: 1 << 20}
+	database, err := testutil.Open(ctx, cfg.DataRoot)
 	if err != nil {
 		t.Fatal(err)
 	}
+	return testServiceWithDatabase(t, database, cfg)
+}
+
+func testServiceWithDatabase(t *testing.T, database *entstore.Store, cfg config.Env) *Service {
+	t.Helper()
+	ctx := t.Context()
 	t.Cleanup(func() { database.Close() })
 	for _, account := range []string{"one", "two"} {
 		if err := testutil.Account(ctx, database, account, account+"@test.local"); err != nil {
@@ -35,6 +51,56 @@ func testService(t *testing.T) *Service {
 		t.Fatal(err)
 	}
 	return New(database, store, nil, Demo{}, 2, slog.Default())
+}
+
+func TestIdlePollsSuppressQueryLogs(t *testing.T) {
+	var output bytes.Buffer
+	previousLogger, previousWriter, previousFlags := slog.Default(), log.Writer(), log.Flags()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&output, &slog.HandlerOptions{Level: slog.LevelDebug})))
+	t.Cleanup(func() {
+		slog.SetDefault(previousLogger)
+		log.SetOutput(previousWriter)
+		log.SetFlags(previousFlags)
+	})
+
+	s := testService(t)
+	output.Reset()
+	ctx := t.Context()
+	if err := s.dispatch(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Clara.dispatch(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.nextConversationTitleJob(ctx); !ent.IsNotFound(err) {
+		t.Fatalf("expected an empty title queue, got %v", err)
+	}
+	if err := s.tickAutomations(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.tickGoals(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(output.String(), "component=ent") {
+		t.Errorf("unexpected Ent logs during idle polling:\n%s", output.String())
+	}
+
+	output.Reset()
+	if _, err := s.DB.Run.Query().All(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.DB.ResidentAgent.Query().All(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.DB.Conversation.Query().All(ctx); err != nil {
+		t.Fatal(err)
+	}
+	logs := output.String()
+	for _, table := range []string{"`runs`", "`resident_agents`", "`conversations`"} {
+		if !strings.Contains(logs, " FROM "+table) {
+			t.Errorf("expected a query log for %s outside polling", table)
+		}
+	}
 }
 
 func TestAccountClaraAndArchivedSearch(t *testing.T) {
@@ -131,15 +197,17 @@ func TestResumeSameTurn(t *testing.T) {
 	defer func() { stop(); <-done }()
 	deadline := time.Now().Add(5 * time.Second)
 	for time.Now().Before(deadline) {
-		var status string
-		if err := s.DB.QueryRowContext(ctx, "SELECT state FROM runs WHERE id=?", turn).Scan(&status); err != nil {
+		saved, err := s.DB.Client.Run.Get(ctx, turn)
+		if err != nil {
 			t.Fatal(err)
 		}
+		status := string(saved.State)
 		if status == "completed" {
-			var body string
-			if err := s.DB.QueryRowContext(ctx, "SELECT body FROM messages WHERE id=?", turn+":answer").Scan(&body); err != nil {
+			answer, err := replyMessage(ctx, s.DB.Client, c.ID, turn+":answer")
+			if err != nil {
 				t.Fatal(err)
 			}
+			body := answer.Body
 			if !strings.Contains(body, "continue after request is gone") {
 				t.Fatal(body)
 			}
@@ -179,10 +247,11 @@ func TestUncertainToolNeverReplayed(t *testing.T) {
 	if err := s.run(ctx, j); err != nil {
 		t.Fatal(err)
 	}
-	var status string
-	if err := s.DB.QueryRowContext(ctx, "SELECT state FROM runs WHERE id=?", turn).Scan(&status); err != nil {
+	saved, err := s.DB.Client.Run.Get(ctx, turn)
+	if err != nil {
 		t.Fatal(err)
 	}
+	status := string(saved.State)
 	if status != "interrupted" {
 		t.Fatalf("state %s", status)
 	}
@@ -195,7 +264,7 @@ func TestAutomationQueuesOneClaraInput(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.DB.ExecContext(ctx, "UPDATE automations SET next_at=1 WHERE id=?", item.ID); err != nil {
+	if err := s.DB.Automation.UpdateOneID(item.ID).SetNextAt(1).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	for range 2 {
@@ -203,8 +272,9 @@ func TestAutomationQueuesOneClaraInput(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	var count int
-	if err := s.DB.QueryRowContext(ctx, `SELECT count(*) FROM resident_events e JOIN resident_agents a ON a.id=e.agent_id WHERE e.kind='automation' AND a.account_id='one'`).Scan(&count); err != nil {
+	count, err := s.DB.ResidentEvent.Query().Where(residentevent.KindEQ("automation"),
+		residentevent.HasAgentWith(residentagent.AccountIDEQ("one"))).Count(ctx)
+	if err != nil {
 		t.Fatal(err)
 	}
 	if count != 1 {
@@ -260,10 +330,11 @@ func TestClaraLifecycleAndModelSnapshot(t *testing.T) {
 	if _, err := s.SetPresentation(ctx, "one", c.ID, Presentation{ModelAlias: &modelB}); err != nil {
 		t.Fatal(err)
 	}
-	var savedModel, savedEffort string
-	if err := s.DB.QueryRowContext(ctx, "SELECT model_alias,reasoning_effort FROM runs WHERE id=?", queued.turn).Scan(&savedModel, &savedEffort); err != nil {
+	stored, err := s.DB.Client.Run.Get(ctx, queued.turn)
+	if err != nil {
 		t.Fatal(err)
 	}
+	savedModel, savedEffort := stored.ModelAlias, stored.ReasoningEffort
 	if savedModel != modelA || savedEffort != effort {
 		t.Fatalf("changed queued model to %s (%s)", savedModel, savedEffort)
 	}
@@ -297,7 +368,8 @@ func TestClaraLifecycleAndModelSnapshot(t *testing.T) {
 	if err != nil || state == nil || len(state.History) != 0 {
 		t.Fatalf("old context remained after reset: %v, %v", state, err)
 	}
-	if err := s.DB.QueryRowContext(ctx, "SELECT model_alias FROM runs WHERE id=?", next.turn).Scan(&savedModel); err != nil || savedModel != modelB {
-		t.Fatalf("new turn model: %s, %v", savedModel, err)
+	stored, err = s.DB.Client.Run.Get(ctx, next.turn)
+	if err != nil || stored.ModelAlias != modelB {
+		t.Fatalf("new turn model: %v, %v", stored, err)
 	}
 }

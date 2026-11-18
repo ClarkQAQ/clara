@@ -14,7 +14,6 @@ import (
 
 	"clara-cloud/internal/blob"
 	"clara-cloud/internal/config"
-	"clara-cloud/internal/db"
 	"clara-cloud/internal/testutil"
 	"clara-code/pkg/model"
 	"clara-code/pkg/tool"
@@ -25,7 +24,7 @@ func workspaceStore(t *testing.T) (*blob.Store, string) {
 	t.Helper()
 	ctx := t.Context()
 	cfg := config.Env{DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20}
-	database, err := db.Open(ctx, cfg.DataRoot)
+	database, err := testutil.Open(ctx, cfg.DataRoot)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -3,7 +3,6 @@ package agent
 import (
 	"bytes"
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -12,9 +11,19 @@ import (
 	"sync/atomic"
 	"time"
 
+	"clara-cloud/ent"
+	"clara-cloud/ent/agentcontext"
+	"clara-cloud/ent/conversationtitlejob"
+	"clara-cloud/ent/event"
+	"clara-cloud/ent/message"
+	"clara-cloud/ent/questionwait"
+	"clara-cloud/ent/residentevent"
+	"clara-cloud/ent/run"
+	"clara-cloud/ent/submission"
+	"clara-cloud/ent/turninput"
 	"clara-cloud/internal/agent/prompts"
 	"clara-cloud/internal/agentfs"
-	"clara-cloud/internal/db/query"
+	"clara-cloud/internal/db/entstore"
 	"clara-cloud/internal/logging"
 	"clara-cloud/internal/relay"
 	"clara-code/pkg/core"
@@ -27,7 +36,7 @@ type job struct {
 	turn, conversation, account, title, kind, cwd string
 	modelAlias, effort, retiredMode               string
 	plan, temporary                               bool
-	project                                       query.SidebarGroup
+	project                                       *ent.SidebarGroup
 }
 
 func (j job) inPlanMode() bool { return j.kind == "ordinary" && j.plan }
@@ -53,8 +62,8 @@ func (s *Service) run(ctx context.Context, j job) error {
 	if err != nil {
 		return err
 	}
-	j.temporary = conversation.Temporary != 0
-	j.project, err = readProject(ctx, s.DB.Q, j.account, conversation.GroupID)
+	j.temporary = conversation.Temporary
+	j.project, err = readProject(ctx, s.DB.Client, j.account, conversation.GroupID)
 	if err != nil {
 		return err
 	}
@@ -84,7 +93,7 @@ func (s *Service) execute(ctx context.Context, j job, stream func(context.Contex
 			return err
 		}
 	}
-	if err := recoverDeliveries(ctx, s.DB, j.turn, state); err != nil {
+	if err := recoverDeliveries(ctx, s.DB.Client, j.turn, state); err != nil {
 		return err
 	}
 	if state.recoverPending() {
@@ -164,53 +173,72 @@ func (s *Service) execute(ctx context.Context, j job, stream func(context.Contex
 func (s *Service) begin(ctx context.Context, j job) (*checkpoint, error) {
 	var state *checkpoint
 	var resumed bool
-	err := s.DB.Transaction(ctx, func(tx *sql.Tx) error {
-		q := query.New(tx)
-		run, err := q.AgentRunForStart(ctx, j.turn)
+	err := s.DB.Write(ctx, func(tx *ent.Tx) error {
+		chat, err := lockOwnedConversation(ctx, s.DB, tx, j.account, j.conversation)
+		if ent.IsNotFound(err) {
+			return nil
+		}
 		if err != nil {
 			return err
 		}
-		if run.Blocked != 0 || (run.State != "queued" && run.State != "running") {
+		current, err := tx.Run.Query().Where(run.IDEQ(j.turn), run.ConversationIDEQ(j.conversation), activeRunState()).
+			WithResidentRetiredRuns().Only(ctx)
+		if ent.IsNotFound(err) {
 			return nil
 		}
-		if run.RetiredMode != j.retiredMode || (run.Paused != 0 && j.retiredMode == "") {
+		if err != nil {
+			return err
+		}
+		blocked, err := hasUnconfirmedRun(ctx, tx.Client(), j.conversation)
+		if err != nil || blocked {
+			return err
+		}
+		retired := ""
+		if current.Edges.ResidentRetiredRuns != nil {
+			retired = string(current.Edges.ResidentRetiredRuns.Reason)
+		}
+		if retired != j.retiredMode || (chat.Paused && retired == "") {
 			return nil
 		}
-		if j.retiredMode == "" {
-			waiting, err := q.AgentRunQuestionWaiting(ctx, j.turn)
-			if err != nil || waiting != 0 {
+		if retired == "" {
+			waiting, err := tx.QuestionWait.Query().Where(questionwait.TurnIDEQ(j.turn),
+				questionwait.ResolvedAtEQ(0), questionwait.DeadlineMsEQ(0)).Exist(ctx)
+			if err != nil || waiting {
 				return err
 			}
 		}
-		state, err = readRunCheckpoint(ctx, q, j.conversation, run.Checkpoint)
+		state, err = readRunCheckpoint(ctx, tx.Client(), j.conversation, current.Checkpoint)
 		if err != nil {
 			return err
 		}
 
-		if run.State == "running" {
+		if current.State == run.StateRunning {
 			resumed = true
 			var pendingOperation string
 			if state.Rewrite != nil {
 				pendingOperation = state.Rewrite.Operation
 			}
-			if err := finishRunContextOperations(ctx, tx, j.conversation, j.turn, pendingOperation, "interrupted"); err != nil {
+			if err := finishRunContextOperations(ctx, s.DB, tx, j.conversation, j.turn, pendingOperation, "interrupted"); err != nil {
 				return err
 			}
-			if err := clearReasoningPreview(ctx, tx, j.turn); err != nil {
+			if err := clearReasoningPreview(ctx, tx.Client(), j.turn); err != nil {
 				return err
 			}
-			return insertEvent(ctx, tx, j.conversation, j.turn, "resume", "已从检查点接续")
+			return insertEvent(ctx, s.DB, tx, j.conversation, j.turn, "resume", "已从检查点接续")
 		}
-		if err := q.StartAgentRun(ctx, j.turn); err != nil {
+		if err := tx.Run.UpdateOneID(j.turn).SetState(run.StateRunning).Exec(ctx); err != nil {
 			return err
+		}
+		if !chat.Temporary {
+			s.DB.NotifyAccountActivityAfterCommit(tx, chat.AccountID)
 		}
 		if j.temporary {
 			state.Temporary = true
-			if err := writeCheckpoint(ctx, tx, j.turn, state); err != nil {
+			if err := writeCheckpoint(ctx, s.DB, tx, j, state); err != nil {
 				return err
 			}
 		}
-		return insertEvent(ctx, tx, j.conversation, j.turn, "state", "running")
+		return insertEvent(ctx, s.DB, tx, j.conversation, j.turn, "state", "running")
 	})
 	if err == nil && state != nil {
 		s.Log.DebugContext(ctx, "agent run started", "conversation_id", j.conversation, "kind", j.kind, "resumed", resumed)
@@ -218,8 +246,8 @@ func (s *Service) begin(ctx context.Context, j job) (*checkpoint, error) {
 	return state, err
 }
 
-func readRunCheckpoint(ctx context.Context, q *query.Queries, owner string, raw []byte) (*checkpoint, error) {
-	working, err := q.AgentWorkingContext(ctx, owner)
+func readRunCheckpoint(ctx context.Context, client *ent.Client, owner string, raw []byte) (*checkpoint, error) {
+	working, err := workingContext(ctx, client, owner)
 	if err != nil {
 		return nil, err
 	}
@@ -287,7 +315,7 @@ func (state *checkpoint) recoverPending() bool {
 	return unknown
 }
 
-func writeCheckpoint(ctx context.Context, tx *sql.Tx, turn string, state *checkpoint) error {
+func writeCheckpoint(ctx context.Context, store *entstore.Store, tx *ent.Tx, j job, state *checkpoint) error {
 	persisted := *state
 	persisted.ContextVersion++
 	raw, err := json.Marshal(&persisted)
@@ -297,16 +325,13 @@ func writeCheckpoint(ctx context.Context, tx *sql.Tx, turn string, state *checkp
 	if len(raw) > core.MaxStateBytes || len(state.PromptWindow) > core.MaxContextStateBytes {
 		return fmt.Errorf("agent context limit exceeded")
 	}
-	q := query.New(tx)
-	count, err := q.UpdateTurnCheckpoint(ctx, query.UpdateTurnCheckpointParams{ID: turn, Checkpoint: raw})
-	if err != nil {
+	if _, err := store.LockConversation(ctx, tx, j.conversation); err != nil {
 		return err
 	}
-	if count == 0 {
-		count, err = q.UpdateResidentRunCheckpoint(ctx, query.UpdateResidentRunCheckpointParams{ID: turn, Checkpoint: raw})
-		if err != nil {
-			return err
-		}
+	count, err := tx.Run.Update().Where(run.IDEQ(j.turn), run.ConversationIDEQ(j.conversation), run.StateEQ(run.StateRunning)).
+		SetCheckpoint(raw).Save(ctx)
+	if err != nil {
+		return err
 	}
 	if count == 0 {
 		return context.Canceled
@@ -315,21 +340,34 @@ func writeCheckpoint(ctx context.Context, tx *sql.Tx, turn string, state *checkp
 	if err != nil {
 		return err
 	}
-	n, err := q.UpdateAgentWorkingContext(ctx, query.UpdateAgentWorkingContextParams{
-		History: history, PromptWindow: state.PromptWindow, RunID: turn, ExpectedVersion: state.ContextVersion,
-	})
+	update := tx.AgentContext.Update().Where(agentcontext.ConversationIDEQ(j.conversation), agentcontext.VersionEQ(state.ContextVersion)).
+		SetHistory(history).AddVersion(1)
+	if state.PromptWindow == nil {
+		update.ClearPromptWindow()
+	} else {
+		update.SetPromptWindow(state.PromptWindow)
+	}
+	n, err := update.Save(ctx)
 	if err != nil {
 		return err
 	}
 	if n != 1 {
 		return ErrBusy
 	}
-	state.ContextVersion++
+	tx.OnCommit(func(next ent.Committer) ent.Committer {
+		return ent.CommitFunc(func(ctx context.Context, committing *ent.Tx) error {
+			if err := next.Commit(ctx, committing); err != nil {
+				return err
+			}
+			state.ContextVersion = persisted.ContextVersion
+			return nil
+		})
+	})
 	return nil
 }
 
 func (s *Service) save(ctx context.Context, j job, state *checkpoint) error {
-	return s.DB.Transaction(ctx, func(tx *sql.Tx) error { return writeCheckpoint(ctx, tx, j.turn, state) })
+	return s.DB.Write(ctx, func(tx *ent.Tx) error { return writeCheckpoint(ctx, s.DB, tx, j, state) })
 }
 
 func withAttachments(body, raw, root string) (string, error) {
@@ -372,10 +410,12 @@ func (header messageHeader) prepend(body string) string {
 
 func (s *Service) receive(ctx context.Context, j job, state *checkpoint) ([]model.Message, error) {
 	root := workspaceRoot(j.project)
-	params := query.AgentPendingRunInputsParams{RunID: j.turn, ProjectWorkspace: flag(root != "")}
-	// Read blobs outside the conversation write transaction. Other writers may
-	// lock the files database before the conversation database.
-	rows, err := s.DB.Q.AgentPendingRunInputs(ctx, params)
+	var rows []pendingRunInput
+	err := s.DB.Read(ctx, func(tx *ent.Tx) error {
+		var err error
+		rows, err = pendingRunInputs(ctx, tx.Client(), j, root)
+		return err
+	})
 	if err != nil || len(rows) == 0 {
 		return nil, err
 	}
@@ -385,13 +425,15 @@ func (s *Service) receive(ctx context.Context, j job, state *checkpoint) ([]mode
 	}
 	var input []model.Message
 	var next checkpoint
-	err = s.DB.Transaction(ctx, func(tx *sql.Tx) error {
-		q := query.New(tx)
-		delivered, err := q.AgentHasDeliveredInput(ctx, j.turn)
+	err = s.DB.Write(ctx, func(tx *ent.Tx) error {
+		if _, err := s.DB.LockConversation(ctx, tx, j.conversation); err != nil {
+			return err
+		}
+		delivered, err := hasDeliveredInput(ctx, tx, j)
 		if err != nil {
 			return err
 		}
-		pending, err := q.AgentPendingRunInputs(ctx, params)
+		pending, err := pendingRunInputs(ctx, tx.Client(), j, root)
 		if err != nil {
 			return err
 		}
@@ -401,7 +443,7 @@ func (s *Service) receive(ctx context.Context, j job, state *checkpoint) ([]mode
 		for _, row := range rows {
 			seen[row.ID] = true
 		}
-		var ids []string
+		var consumed []pendingRunInput
 		bytes := 0
 		for _, row := range pending {
 			if !seen[row.ID] {
@@ -409,7 +451,7 @@ func (s *Service) receive(ctx context.Context, j job, state *checkpoint) ([]mode
 			}
 			body, rawFiles := row.Body, row.Attachments
 			size := len(body) + len(rawFiles) + len(row.QuestionQuote)
-			if len(ids) > 0 && bytes+size > 128<<10 {
+			if len(consumed) > 0 && bytes+size > 128<<10 {
 				break
 			}
 			bytes += size
@@ -435,13 +477,13 @@ func (s *Service) receive(ctx context.Context, j job, state *checkpoint) ([]mode
 			}
 			message := model.NewUserMessage(header.prepend(body))
 			message.Metadata = &model.MessageMetadata{Kind: "user", TurnID: j.turn}
-			if delivered != 0 {
+			if delivered {
 				message.Metadata.Kind = "steering"
 			}
 			input = append(input, message)
-			ids = append(ids, row.ID)
+			consumed = append(consumed, row)
 		}
-		if len(ids) == 0 {
+		if len(consumed) == 0 {
 			return nil
 		}
 		next = *state
@@ -450,21 +492,12 @@ func (s *Service) receive(ctx context.Context, j job, state *checkpoint) ([]mode
 			next.PendingMemory = append(slices.Clone(next.PendingMemory), *memory)
 		}
 		next.History = append(next.History, input...)
-		for _, id := range ids {
-			if err := q.DeliverAgentResidentEvent(ctx, query.DeliverAgentResidentEventParams{ID: id, RunID: j.turn}); err != nil {
-				return err
-			}
-			if err := q.MarkAgentResidentMessageRead(ctx, query.MarkAgentResidentMessageReadParams{EventID: id, RunID: j.turn}); err != nil {
-				return err
-			}
-			if err := q.DeliverAgentRunInput(ctx, query.DeliverAgentRunInputParams{TurnID: j.turn, MessageID: id}); err != nil {
-				return err
-			}
-			if err := q.DeliverAgentSubmission(ctx, id); err != nil {
+		for _, row := range consumed {
+			if err := s.deliverRunInput(ctx, tx, j, row); err != nil {
 				return err
 			}
 		}
-		return writeCheckpoint(ctx, tx, j.turn, &next)
+		return writeCheckpoint(ctx, s.DB, tx, j, &next)
 	})
 	if err != nil {
 		return nil, err
@@ -473,6 +506,100 @@ func (s *Service) receive(ctx context.Context, j job, state *checkpoint) ([]mode
 		*state = next
 	}
 	return input, nil
+}
+
+type pendingRunInput struct {
+	ID, Role, Body, ReplyTo, QuotedBody, Attachments, ChannelID, QuestionQuote string
+	CreatedAt, MessageID, ResidentEventID                                      int64
+}
+
+func pendingRunInputs(ctx context.Context, client *ent.Client, j job, root string) ([]pendingRunInput, error) {
+	var inputs []pendingRunInput
+	if j.kind == "clara" {
+		events, err := client.ResidentEvent.Query().Where(residentevent.RunIDEQ(j.turn), residentevent.DeliveredEQ(false),
+			residentevent.KindNEQ("goal")).Order(ent.Asc(residentevent.FieldID)).Limit(32).All(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, event := range events {
+			row := pendingRunInput{ID: event.Key, Role: event.Kind, Body: event.Body, Attachments: "[]",
+				ChannelID: "internal", CreatedAt: event.CreatedAt, ResidentEventID: event.ID}
+			if event.MessageID != "" {
+				source, err := replyMessage(ctx, client, j.conversation, event.MessageID)
+				if err != nil && !ent.IsNotFound(err) {
+					return nil, err
+				}
+				if source != nil {
+					row.MessageID, row.Body, row.ReplyTo, row.Attachments = source.ID, source.Body, source.ReplyTo, string(source.Attachments)
+					row.ChannelID, row.CreatedAt, row.QuestionQuote = source.ChannelID, source.CreatedAt, source.QuestionQuote
+				}
+			}
+			inputs = append(inputs, row)
+		}
+	} else {
+		messages, err := client.Message.Query().Where(message.HasTurnInputsWith(turninput.TurnIDEQ(j.turn), turninput.DeliveredEQ(false))).
+			Order(ent.Asc(message.FieldID)).Limit(32).All(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, source := range messages {
+			body, err := historyMessageBody(ctx, client, source, root)
+			if err != nil {
+				return nil, err
+			}
+			inputs = append(inputs, pendingRunInput{ID: source.Key, Role: source.Role, Body: body, ReplyTo: source.ReplyTo,
+				Attachments: string(source.Attachments), ChannelID: source.ChannelID, QuestionQuote: source.QuestionQuote,
+				CreatedAt: source.CreatedAt, MessageID: source.ID})
+		}
+	}
+	for i := range inputs {
+		if inputs[i].ReplyTo == "" {
+			continue
+		}
+		quoted, err := replyMessage(ctx, client, j.conversation, inputs[i].ReplyTo)
+		if err == nil {
+			inputs[i].QuotedBody = quoted.Body
+		} else if !ent.IsNotFound(err) {
+			return nil, err
+		}
+	}
+	return inputs, nil
+}
+
+func hasDeliveredInput(ctx context.Context, tx *ent.Tx, j job) (bool, error) {
+	delivered, err := tx.TurnInput.Query().Where(turninput.TurnIDEQ(j.turn), turninput.DeliveredEQ(true)).Exist(ctx)
+	if err != nil || delivered || j.kind != "clara" {
+		return delivered, err
+	}
+	return tx.ResidentEvent.Query().Where(residentevent.RunIDEQ(j.turn), residentevent.DeliveredEQ(true),
+		residentevent.KindNEQ("goal")).Exist(ctx)
+}
+
+func (s *Service) deliverRunInput(ctx context.Context, tx *ent.Tx, j job, row pendingRunInput) error {
+	if row.ResidentEventID != 0 {
+		if err := tx.ResidentEvent.UpdateOneID(row.ResidentEventID).SetDelivered(true).Exec(ctx); err != nil {
+			return err
+		}
+		if row.MessageID != 0 && (row.Role == "user" || row.Role == "channel") {
+			count, err := tx.Message.Update().Where(message.IDEQ(row.MessageID), message.DeliveryStateNEQ("read")).
+				SetDeliveryState("read").Save(ctx)
+			if err != nil {
+				return err
+			}
+			if count > 0 {
+				if err := insertEvent(ctx, s.DB, tx, j.conversation, j.turn, "message", row.ID); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	if row.MessageID != 0 {
+		if err := tx.TurnInput.Update().Where(turninput.TurnIDEQ(j.turn), turninput.MessageIDEQ(row.MessageID)).
+			SetDelivered(true).Exec(ctx); err != nil {
+			return err
+		}
+	}
+	return tx.Submission.Update().Where(submission.KeyEQ(row.ID)).SetStatus(submission.StatusDelivered).Exec(ctx)
 }
 
 func (s *Service) assembleTools(j job) ([]tool.Tool, func() string) {
@@ -567,8 +694,8 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			return s.startRunContextOperation(ctx, j, action)
 		},
 		fail: func(operation string) error {
-			return s.DB.Transaction(ctx, func(tx *sql.Tx) error {
-				return finishContextOperation(ctx, tx, j.conversation, operation, "failed")
+			return s.DB.Write(ctx, func(tx *ent.Tx) error {
+				return finishContextOperation(ctx, s.DB, tx, j.conversation, operation, "failed")
 			})
 		},
 	}
@@ -651,7 +778,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 				return ctx, core.PrepareStepResult{}, steeringErr
 			}
 			if s.QuotaTokensPerMonth > 0 {
-				used, err := monthUsage(ctx, s.DB, j.account)
+				used, err := monthUsage(ctx, s.DB.Client, j.account)
 				if err != nil {
 					return ctx, core.PrepareStepResult{}, err
 				}
@@ -719,13 +846,13 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			next := *state
 			next.Rewrite, next.History, next.PromptWindow = nil, history, nextWindow
 			next.PendingMemory = nil
-			if err := s.DB.Transaction(ctx, func(tx *sql.Tx) error {
-				if err := writeCheckpoint(ctx, tx, j.turn, &next); err != nil {
+			if err := s.DB.Write(ctx, func(tx *ent.Tx) error {
+				if err := writeCheckpoint(ctx, s.DB, tx, j, &next); err != nil {
 					return err
 				}
 				for _, operation := range []string{toolOperation, automaticOperation} {
 					if operation != "" {
-						if err := finishContextOperation(ctx, tx, j.conversation, operation, "completed"); err != nil {
+						if err := finishContextOperation(ctx, s.DB, tx, j.conversation, operation, "completed"); err != nil {
 							return err
 						}
 					}
@@ -771,8 +898,8 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 				}
 			}
 			progressSaved = progress != ""
-			return s.DB.Transaction(ctx, func(tx *sql.Tx) error {
-				if err := writeCheckpoint(ctx, tx, j.turn, state); err != nil {
+			return s.DB.Write(ctx, func(tx *ent.Tx) error {
+				if err := writeCheckpoint(ctx, s.DB, tx, j, state); err != nil {
 					return err
 				}
 				if err := recordContextUsage(ctx, tx, j, stepUsage); err != nil {
@@ -782,18 +909,18 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 					return nil
 				}
 				if reasoning != nil {
-					if err := saveReasoningText(ctx, tx, j, reasoning.Text()); err != nil {
+					if err := s.saveReasoningText(ctx, tx, j, reasoning.Text()); err != nil {
 						return err
 					}
 				}
-				if err := clearReasoningPreview(ctx, tx, j.turn); err != nil {
+				if err := clearReasoningPreview(ctx, tx.Client(), j.turn); err != nil {
 					return err
 				}
-				if err := insertEvent(ctx, tx, j.conversation, j.turn, "model.end", ""); err != nil {
+				if err := insertEvent(ctx, s.DB, tx, j.conversation, j.turn, "model.end", ""); err != nil {
 					return err
 				}
 				if progressSaved {
-					return insertEvent(ctx, tx, j.conversation, j.turn, "progress", progress)
+					return insertEvent(ctx, s.DB, tx, j.conversation, j.turn, "progress", progress)
 				}
 				return nil
 			})
@@ -843,11 +970,11 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 				state.Complete, state.Final = true, ""
 			}
 			if sequence := toolCalls[result.ToolCallID]; details && sequence != 0 {
-				return s.DB.Transaction(ctx, func(tx *sql.Tx) error {
-					if err := writeCheckpoint(ctx, tx, j.turn, state); err != nil {
+				return s.DB.Write(ctx, func(tx *ent.Tx) error {
+					if err := writeCheckpoint(ctx, s.DB, tx, j, state); err != nil {
 						return err
 					}
-					return recordToolResult(ctx, tx, j, sequence, result)
+					return recordToolResult(ctx, s.DB, tx, j, sequence, result)
 				})
 			}
 			return s.save(ctx, j, state)
@@ -865,15 +992,18 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 				state.Final = text.String()
 			}
 			state.Complete = state.Complete || step.FinishReason == model.FinishReasonStop
-			if err := s.DB.Transaction(ctx, func(tx *sql.Tx) error {
-				if err := writeCheckpoint(ctx, tx, j.turn, state); err != nil {
+			if err := s.DB.Write(ctx, func(tx *ent.Tx) error {
+				if _, err := s.DB.LockAccount(ctx, tx, j.account); err != nil {
+					return err
+				}
+				if err := writeCheckpoint(ctx, s.DB, tx, j, state); err != nil {
 					return err
 				}
 				if err := recordUsage(ctx, tx, j.account, step.Usage); err != nil {
 					return err
 				}
 				if j.kind == "ordinary" {
-					return chargeGoal(ctx, tx, j.conversation, step.Usage)
+					return chargeGoal(ctx, s.DB, tx, j.conversation, step.Usage)
 				}
 				return nil
 			}); err != nil {
@@ -896,18 +1026,18 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 	return errors.Join(err, steeringErr)
 }
 
-func saveReasoningText(ctx context.Context, tx *sql.Tx, j job, text string) error {
+func (s *Service) saveReasoningText(ctx context.Context, tx *ent.Tx, j job, text string) error {
 	if text == "" {
 		return nil
 	}
-	remaining, err := remainingReasoningBytes(ctx, tx, j.turn)
+	remaining, err := remainingReasoningBytes(ctx, tx.Client(), j.turn)
 	if err != nil {
 		return err
 	}
 	if remaining > 0 {
 		text, _ = clipActivity(text, remaining)
 		if text != "" {
-			return insertEvent(ctx, tx, j.conversation, j.turn, "reasoning.text", text)
+			return insertEvent(ctx, s.DB, tx, j.conversation, j.turn, "reasoning.text", text)
 		}
 	}
 	return nil
@@ -915,9 +1045,12 @@ func saveReasoningText(ctx context.Context, tx *sql.Tx, j job, text string) erro
 
 func (s *Service) complete(ctx context.Context, j job, state *checkpoint) (bool, error) {
 	var done bool
-	err := s.DB.Transaction(ctx, func(tx *sql.Tx) error {
+	err := s.DB.Write(ctx, func(tx *ent.Tx) error {
+		if _, err := s.DB.LockAccount(ctx, tx, j.account); err != nil {
+			return err
+		}
 		done = true
-		return finishTurn(ctx, tx, j, state, "completed", "")
+		return finishTurn(ctx, s.DB, tx, j, state, "completed", "")
 	})
 	if err == nil {
 		s.Log.DebugContext(ctx, "agent run finished", "status", "completed")
@@ -928,8 +1061,11 @@ func (s *Service) complete(ctx context.Context, j job, state *checkpoint) (bool,
 func (s *Service) finish(ctx context.Context, j job, state *checkpoint, status, detail string) error {
 	write, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	err := s.DB.Transaction(write, func(tx *sql.Tx) error {
-		return finishTurn(write, tx, j, state, status, detail)
+	err := s.DB.Write(write, func(tx *ent.Tx) error {
+		if _, err := s.DB.LockAccount(write, tx, j.account); err != nil {
+			return err
+		}
+		return finishTurn(write, s.DB, tx, j, state, status, detail)
 	})
 	if err == nil {
 		s.Log.DebugContext(ctx, "agent run finished", "status", status)
@@ -937,81 +1073,88 @@ func (s *Service) finish(ctx context.Context, j job, state *checkpoint, status, 
 	return err
 }
 
-func finishTurn(ctx context.Context, tx *sql.Tx, j job, state *checkpoint, status, detail string) error {
-	if err := writeCheckpoint(ctx, tx, j.turn, state); err != nil {
+func finishTurn(ctx context.Context, store *entstore.Store, tx *ent.Tx, j job, state *checkpoint, status, detail string) error {
+	if err := writeCheckpoint(ctx, store, tx, j, state); err != nil {
 		return err
 	}
 	operationStatus := status
 	if status == "completed" {
 		operationStatus = "interrupted"
 	}
-	if err := finishRunContextOperations(ctx, tx, j.conversation, j.turn, "", operationStatus); err != nil {
+	if err := finishRunContextOperations(ctx, store, tx, j.conversation, j.turn, "", operationStatus); err != nil {
 		return err
 	}
-	q := query.New(tx)
-	residentIdentity, err := q.AgentResidentIdentityExists(ctx, j.conversation)
+	current, err := tx.Run.Get(ctx, j.turn)
 	if err != nil {
 		return err
 	}
-	resident := residentIdentity != 0
+	resident := current.Kind == run.KindClara
 	if state.Final != "" && !resident {
-		isProposal := false
+		var isProposal bool
 		if j.inPlanMode() && status == "completed" {
 			_, isProposal = ParseProposal(state.Final)
 		}
-		err := q.InsertAgentAnswer(ctx, query.InsertAgentAnswerParams{
-			ID: j.turn + ":answer", ConversationID: j.conversation, TurnID: j.turn,
-			Role: "assistant", Body: state.Final, CreatedAt: now(), PlanProposal: flag(isProposal),
-		})
-		if err != nil {
+		if err := tx.Message.Create().SetKey(j.turn + ":answer").SetConversationID(j.conversation).SetTurnID(j.turn).
+			SetRole("assistant").SetBody(state.Final).SetCreatedAt(now()).SetPlanProposal(isProposal).Exec(ctx); err != nil {
 			return err
 		}
 		if status == "completed" && strings.TrimSpace(state.Final) != "" {
-			input, err := q.AgentConversationTitleInput(ctx, query.AgentConversationTitleInputParams{
-				TurnID: j.turn, ConversationID: j.conversation,
-			})
-			if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			pending, err := tx.ConversationTitleJob.Query().Where(conversationtitlejob.ConversationIDEQ(j.conversation),
+				conversationtitlejob.TurnIDIsNil()).Only(ctx)
+			if err != nil && !ent.IsNotFound(err) {
 				return err
 			}
-			if err == nil {
-				if err := q.SetAgentConversationTitleReply(ctx, query.SetAgentConversationTitleReplyParams{
-					TurnID: j.turn, ConversationID: j.conversation, MessageID: input,
-				}); err != nil {
+			if pending != nil {
+				input, err := tx.Message.Query().Where(message.ConversationIDEQ(j.conversation), message.RoleIn("user", "channel"),
+					message.HasTurnInputsWith(turninput.TurnIDEQ(j.turn), turninput.DeliveredEQ(true))).
+					Order(ent.Asc(message.FieldID)).First(ctx)
+				if err != nil && !ent.IsNotFound(err) {
 					return err
+				}
+				if input != nil {
+					if err := tx.ConversationTitleJob.UpdateOneID(pending.ID).SetTurnID(j.turn).SetMessageID(input.ID).Exec(ctx); err != nil {
+						return err
+					}
 				}
 			}
 		}
 	}
 
-	if err := q.FinishAgentRun(ctx, query.FinishAgentRunParams{State: status, Error: detail, FinishedAt: now(), ID: j.turn}); err != nil {
-		return err
-	}
+	finish := tx.Run.UpdateOneID(j.turn).SetState(run.State(status)).SetError(detail).SetFinishedAt(now())
 	if status == "completed" && resident {
-		if err := q.ClearResidentRunCheckpoint(ctx, j.turn); err != nil {
-			return err
-		}
+		finish.ClearCheckpoint()
 	}
-	if err := q.AdvanceAgentStreamFloor(ctx, query.AdvanceAgentStreamFloorParams{TurnID: j.turn, ID: j.conversation}); err != nil {
+	if err := finish.Exec(ctx); err != nil {
 		return err
 	}
-	if err := q.ClearAgentRunDeltas(ctx, j.turn); err != nil {
+	floor, err := tx.Event.Query().Where(event.TurnIDEQ(j.turn), event.KindEQ("text.delta")).Order(ent.Desc(event.FieldID)).FirstID(ctx)
+	if err != nil && !ent.IsNotFound(err) {
 		return err
 	}
+	chat, err := tx.Conversation.Get(ctx, j.conversation)
+	if err != nil {
+		return err
+	}
+	update := tx.Conversation.UpdateOneID(j.conversation).SetStreamFloor(max(chat.StreamFloor, floor))
 	if status != "completed" && (status != "stopped" || j.retiredMode != "goal") {
-		if err := q.PauseAgentQueue(ctx, j.conversation); err != nil {
-			return err
-		}
+		update.SetQueuePaused(true)
 	}
-	if err := finishDelegations(ctx, tx, j.turn, status, state.Final, detail); err != nil {
+	if err := update.Exec(ctx); err != nil {
 		return err
 	}
-	if err := cancelSynchronousQuestions(ctx, tx, j); err != nil {
+	if _, err := tx.Event.Delete().Where(event.TurnIDEQ(j.turn), event.KindIn("text.delta", "reasoning.preview")).Exec(ctx); err != nil {
 		return err
 	}
-	if err := releaseInputs(ctx, tx, j); err != nil {
+	if err := finishDelegations(ctx, store, tx, j.turn, status, state.Final, detail); err != nil {
 		return err
 	}
-	return insertEvent(ctx, tx, j.conversation, j.turn, "state", status)
+	if err := cancelSynchronousQuestions(ctx, store, tx, j); err != nil {
+		return err
+	}
+	if err := releaseInputs(ctx, store, tx, j); err != nil {
+		return err
+	}
+	return insertEvent(ctx, store, tx, j.conversation, j.turn, "state", status)
 }
 
 func modelCompactor(language model.LanguageModel) prompt.Compactor {

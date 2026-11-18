@@ -4,100 +4,277 @@ package clara.v1;
 
 option go_package = "clara-cloud/internal/rpc/clara/v1;clarav1";
 
+// 当前账号或管理员查询所得的账号资料。
 message Account {
+  // 账号 ID。
   string id = 1;
+  // 登录邮箱。
   string email = 2;
+  // 是否拥有管理员权限。
   bool admin = 3;
+  // 是否实时显示执行详情。
   bool details_live = 4;
+  // 账号是否已禁用。
   bool disabled = 5;
+  // 创建时间，Unix 毫秒。
   int64 created_at = 6;
+  // 显示名。未设置时为空。
   string display_name = 7;
 }
 
-message RegisterRequest { string email = 1; string password = 2; }
+// 使用邮箱和密码自助注册。
+message RegisterRequest {
+  // 用于登录的邮箱。
+  string email = 1;
+  // 初始密码，长度为 10 至 1024 字节。
+  string password = 2;
+}
 
-message RegisterResponse { string token = 1; Account account = 2; }
+// 注册结果及新建的登录会话。
+message RegisterResponse {
+  // 会话令牌，用于 Authorization 请求头中的 Bearer 凭据。
+  string token = 1;
+  // 新建的账号资料。
+  Account account = 2;
+}
 
-message LoginRequest { string email = 1; string password = 2; }
+// 使用密码建立登录会话。
+message LoginRequest {
+  // 账号邮箱。
+  string email = 1;
+  // 当前密码。
+  string password = 2;
+}
 
-message LoginResponse { string token = 1; Account account = 2; }
+// 密码登录结果。
+message LoginResponse {
+  // 会话令牌，用于 Authorization 请求头中的 Bearer 凭据。
+  string token = 1;
+  // 已登录的账号资料。
+  Account account = 2;
+}
 
+// 注销会话。会话令牌来自请求头。
 message LogoutRequest {}
 
+// 会话注销成功。
 message LogoutResponse {}
 
+// 读取当前登录账号。账号由请求头的会话令牌确定。
 message GetAccountRequest {}
 
-message GetAccountResponse { Account account = 1; }
+// 当前登录账号的资料。
+message GetAccountResponse {
+  // 当前登录账号。
+  Account account = 1;
+}
 
-message UpdateAccountRequest { bool details_live = 1; }
+// 保存当前账号的详情显示偏好。
+message UpdateAccountRequest {
+  // 是否实时显示执行详情。
+  bool details_live = 1;
+}
 
-message UpdateAccountResponse { Account account = 1; }
+// 保存账号偏好后的结果。
+message UpdateAccountResponse {
+  // 更新后的账号资料。
+  Account account = 1;
+}
 
+// 查询站点提供的登录方式。此接口无需登录。
 message GetAuthMethodsRequest {}
 
-message GetAuthMethodsResponse { bool registration = 1; repeated string oidc = 2; }
+// 站点注册和第三方登录配置。
+message GetAuthMethodsResponse {
+  // 是否开放密码自助注册。
+  bool registration = 1;
+  // 已启用的 OpenID Connect 提供商名称。
+  repeated string oidc = 2;
+}
 
-message ChangePasswordRequest { string old_password = 1; string new_password = 2; }
+// 用当前密码确认身份并更新密码。
+message ChangePasswordRequest {
+  // 当前密码。
+  string old_password = 1;
+  // 新密码，长度为 10 至 1024 字节。
+  string new_password = 2;
+}
 
+// 密码已更新。当前会话保持有效，其余登录会话已撤销。
 message ChangePasswordResponse {}
 
-message Session { string id = 1; int64 expires_at = 2; }
+// 当前账号的一个有效登录会话。
+message Session {
+  // 用于撤销会话的标识。
+  string id = 1;
+  // 会话到期时间，Unix 毫秒。
+  int64 expires_at = 2;
+}
 
+// 查询当前账号的有效登录会话。
 message ListSessionsRequest {}
 
-message ListSessionsResponse { repeated Session sessions = 1; }
+// 当前账号的会话列表。
+message ListSessionsResponse {
+  // 未过期会话，按到期时间从晚到早排列。
+  repeated Session sessions = 1;
+}
 
-message RevokeSessionRequest { string id = 1; }
+// 撤销当前账号的一条会话。
+message RevokeSessionRequest {
+  // ListSessions 返回的会话 ID。
+  string id = 1;
+}
 
+// 会话撤销请求已处理。
 message RevokeSessionResponse {}
 
+// 查询当前账号的模型中继密钥摘要。
 message GetAPIKeyRequest {}
 
-message GetAPIKeyResponse { string last_four = 1; int64 created_at = 2; }
+// 模型中继密钥摘要。
+message GetAPIKeyResponse {
+  // 已配置密钥的最后四个字符。未配置时为空。
+  string last_four = 1;
+  // 密钥创建时间，Unix 毫秒。未配置时为 0。
+  int64 created_at = 2;
+}
 
+// 创建新的模型中继密钥并使旧密钥失效。
 message RotateAPIKeyRequest {}
 
-message RotateAPIKeyResponse { string token = 1; string last_four = 2; }
+// 新模型中继密钥及摘要。
+message RotateAPIKeyResponse {
+  // 完整的新模型中继密钥，仅在此响应中返回。
+  string token = 1;
+  // 密钥的最后四个字符。
+  string last_four = 2;
+}
 
+// 筛选和分页查询站点账号，需要管理员权限。
 message ListAccountsRequest {
+  // 对邮箱、账号 ID 或显示名做不区分大小写的子串匹配。
   string search = 1;
+  // 仅返回指定角色的账号。省略时不限角色。
   optional bool admin = 2;
+  // 仅返回指定启用状态的账号。省略时不限状态。
   optional bool enabled = 3;
+  // 创建时间的包含下界，Unix 毫秒。
   int64 from = 4;
+  // 创建时间的排除上界，Unix 毫秒。为 0 时无上界。
   int64 until = 5;
+  // 为真时按创建时间和 ID 升序排列，否则降序。
   bool oldest_first = 6;
+  // 前一页返回的续页游标。首次查询时留空，翻页时保持筛选和排序一致。
   string cursor = 7;
+  // 每页数量。非正数使用 50，最多 200。
   int32 limit = 8;
 }
 
-message ListAccountsResponse { repeated Account accounts = 1; string next_cursor = 2; }
+// 一页账号资料及续页游标。
+message ListAccountsResponse {
+  // 当前页的账号资料。
+  repeated Account accounts = 1;
+  // 续页游标。为空时已到最后一页。
+  string next_cursor = 2;
+}
 
-message CreateAccountRequest { string email = 1; string password = 2; }
+// 管理员为指定邮箱创建账号。
+message CreateAccountRequest {
+  // 新账号的登录邮箱。
+  string email = 1;
+  // 初始密码，长度为 10 至 1024 字节。
+  string password = 2;
+}
 
-message CreateAccountResponse { Account account = 1; }
+// 管理员创建账号后的结果。
+message CreateAccountResponse {
+  // 新建的账号资料。
+  Account account = 1;
+}
 
-message DeleteAccountRequest { string id = 1; }
+// 管理员删除账号。
+message DeleteAccountRequest {
+  // 要删除的账号 ID。
+  string id = 1;
+}
 
+// 账号已删除。
 message DeleteAccountResponse {}
 
+// 查询当前账号用量。
 message GetUsageRequest {}
 
-message GetUsageResponse { int64 tokens = 1; int64 token_quota = 2; int64 storage_bytes = 3; int64 storage_quota = 4; }
+// 当前账号的令牌和存储用量与配额。
+message GetUsageResponse {
+  // 当前 UTC 自然月已用的模型令牌数。
+  int64 tokens = 1;
+  // 每月模型令牌配额。为 0 时无限制。
+  int64 token_quota = 2;
+  // 已计入配额的文件存储用量，单位为字节。
+  int64 storage_bytes = 3;
+  // 文件存储配额，单位为字节。为 0 时无限制。
+  int64 storage_quota = 4;
+}
 
+// 管理员保存指定账号的资料和状态。
 message EditAccountRequest {
+  // 要编辑的账号 ID。
   string id = 1;
+  // 保存后的登录邮箱。
   string email = 2;
+  // 保存后的管理员标记。
   bool admin = 3;
+  // 保存后的启用状态。
   bool enabled = 4;
+  // 新密码。留空时保留原密码。
   string password = 5;
+  // 新显示名。省略时保留原值，空字符串清除显示名。
   optional string display_name = 6;
 }
-message EditAccountResponse { Account account = 1; }
-message IssueLoginLinkRequest { string id = 1; }
-message IssueLoginLinkResponse { string grant = 1; int64 expires_at = 2; }
-message RedeemLoginLinkRequest { string grant = 1; }
-message RedeemLoginLinkResponse { string token = 1; Account account = 2; }
 
-message GetAdminAccountRequest { string id = 1; }
-message GetAdminAccountResponse { Account account = 1; }
+// 管理员编辑账号后的结果。
+message EditAccountResponse {
+  // 更新后的账号资料。
+  Account account = 1;
+}
+
+// 管理员为指定已启用账号签发登录授权。
+message IssueLoginLinkRequest {
+  // 目标账号 ID。
+  string id = 1;
+}
+
+// 一次性登录授权及到期时间。
+message IssueLoginLinkResponse {
+  // 用于兑换会话的一次性授权。
+  string grant = 1;
+  // 到期时间，Unix 毫秒。授权最多有效五分钟，且不超过签发者的会话有效期。
+  int64 expires_at = 2;
+}
+
+// 使用一次性授权建立登录会话。
+message RedeemLoginLinkRequest {
+  // IssueLoginLink 返回的授权值。
+  string grant = 1;
+}
+
+// 兑换登录授权后的会话和账号。
+message RedeemLoginLinkResponse {
+  // 会话令牌，用于 Authorization 请求头中的 Bearer 凭据。
+  string token = 1;
+  // 目标账号资料。
+  Account account = 2;
+}
+
+// 管理员读取指定账号的资料。
+message GetAdminAccountRequest {
+  // 要查询的账号 ID。
+  string id = 1;
+}
+
+// 管理员查询单个账号的结果。
+message GetAdminAccountResponse {
+  // 目标账号资料。
+  Account account = 1;
+}

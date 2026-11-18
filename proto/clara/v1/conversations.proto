@@ -6,516 +6,1082 @@ option go_package = "clara-cloud/internal/rpc/clara/v1;clarav1";
 
 import "clara/v1/preferences.proto";
 
+// 当前账号的一项会话及其展示和运行配置。
 message Conversation {
+  // 会话 ID。
   string id = 1;
+  // 当前显示标题。
   string title = 2;
+  // 是否为账号的常驻 Clara 会话。
   bool clara = 3;
+  // 普通会话是否已归档。
   bool archived = 4;
+  // 常驻 Clara 是否隐藏执行详情。
   bool hide_details = 5;
+  // 最后更新时间，Unix 毫秒。
   int64 updated_at = 6;
+  // 普通会话是否启用计划模式。
   bool plan_mode = 7;
+  // 普通会话是否在侧栏置顶。
   bool pinned = 8;
+  // 会话的强调色名称。
   string color = 9;
+  // 会话是否暂停。
   bool paused = 10;
+  // 会话默认模型别名。为空时使用服务默认选择。
   string model_alias = 11;
+  // 会话默认推理档位。为空时使用模型默认选择。
   string reasoning_effort = 12;
+  // 所属项目分组的 ID。未分组时为空。
   string group_id = 13;
+  // 侧栏手动排序位置。
   int64 manual_order = 14;
+  // 会话头像的文件路径或预设标识。
   string avatar_path = 15;
+  // 普通会话是否锁定。
   bool locked = 17;
+  // 是否为尚未保存的临时会话。
   bool temporary = 18;
+  // 创建分支时的原始会话 ID。
   string branch_source_id = 19;
+  // 创建分支时记录的原始会话标题。
   string branch_source_title = 20;
+  // 分支中最后一条继承消息的序号。
   int64 branch_after_message_sequence = 21;
 }
 
-message FileAttachment { string path = 1; string name = 2; }
+// 消息关联的工作空间文件。
+message FileAttachment {
+  // 文件的工作空间路径。
+  string path = 1;
+  // 显示给用户的文件名。
+  string name = 2;
+}
 
-message MessageSource { string agent_id = 1; string name = 2; }
+// 消息由其他 Agent 发出时记录的身份。
+message MessageSource {
+  // 发出消息的 Agent ID。
+  string agent_id = 1;
+  // 发出消息的 Agent 显示名。
+  string name = 2;
+}
 
+// 常驻 Clara 收到的委派状态或结果快照。
 message DelegationCallback {
+  // 委派 ID。
   string dispatch_id = 1;
+  // 委派目标会话 ID。
   string conversation_id = 2;
+  // 委派目标的会话标题快照。
   string title = 3;
+  // 目标会话中处理委派的轮次 ID。
   string turn_id = 4;
+  // 委派相关的消息 ID。
   string message_id = 5;
+  // 委派回调对应的处理状态。
   string status = 6;
+  // 常驻 Clara 是否已读取此回调。
   bool read = 7;
+  // 委派结果文本。
   string answer = 8;
+  // 执行失败或结束时的错误详情。
   string error = 9;
+  // 委派结果关联的文件。
   repeated FileAttachment attachments = 10;
+  // 委派提问在目标时间线中的事件序号。
   int64 question_sequence = 11;
+  // 编码为 JSON 字符串的待回答问题集合。
   string questions_json = 12;
+  // 委派对应的会话是否已被删除。
   bool target_deleted = 13;
 }
 
+// 当前账号对一条普通会话消息的评价。
 enum MessageFeedback {
+  // 未评价。更新时使用此值可清除评价。
   MESSAGE_FEEDBACK_UNSPECIFIED = 0;
+  // 正面评价。
   MESSAGE_FEEDBACK_POSITIVE = 1;
+  // 负面评价。
   MESSAGE_FEEDBACK_NEGATIVE = 2;
 }
 
+// 会话时间线中的一条可见消息及其关联信息。
 message ChatMessage {
+  // 消息 ID，用于引用消息或提交反馈。
   string id = 1;
+  // 生成或处理此消息的轮次 ID。
   string turn_id = 2;
+  // 消息角色，例如 user、assistant 或 callback。
   string role = 3;
+  // 消息正文。
   string text = 4;
+  // 被引用的消息 ID。无引用时为空。
   string reply_to = 5;
+  // 消息创建时间，Unix 毫秒。
   int64 created_at = 6;
+  // 用于消息排序和分页的序号。
   int64 sequence = 7;
+  // 随消息附带的工作空间文件。
   repeated FileAttachment attachments = 8;
+  // 兼容旧客户端的负面反馈标记。
   bool disliked = 9;
+  // 此消息包含的计划提案。普通消息省略。
   ProposedPlan proposal = 10;
+  // 关联外部渠道或 Web 界面的标识。
   string channel_id = 11;
+  // 渠道的显示名称。
   string channel_label = 12;
+  // 消息的外部渠道投递状态。
   string delivery_state = 13;
+  // 代发消息的 Agent 身份。
   MessageSource source = 14;
+  // 从委派目标收到的状态或结果快照。
   DelegationCallback callback = 15;
+  // 回复待回答问题时引用的问题文字。
   string question_quote = 16;
+  // 当前的消息反馈。
   MessageFeedback feedback = 17;
+  // 反馈版本，可用于识别较新的变更。
   int64 feedback_revision = 18;
 }
 
-message ProposedPlan { string markdown = 1; string before = 2; string after = 3; }
+// 从模型回复中提取的计划及其上下文。
+message ProposedPlan {
+  // 计划正文，使用 Markdown。
+  string markdown = 1;
+  // 消息在计划之前的内容。
+  string before = 2;
+  // 消息在计划之后的内容。
+  string after = 3;
+}
 
+// 创建轮次时采用的工作模式。
 enum TurnMode {
+  // 未记录轮次模式。
   TURN_MODE_UNSPECIFIED = 0;
+  // 执行模式。
   TURN_MODE_EXECUTION = 1;
+  // 计划模式。
   TURN_MODE_PLAN = 2;
 }
 
+// 一次会话执行的状态及起止信息。
 message Turn {
+  // 轮次 ID。
   string id = 1;
+  // 轮次状态，例如 queued、running、completed、failed、stopped 或 interrupted。
   string state = 2;
+  // 执行失败或中断时的说明。
   string error = 3;
+  // 是否需要用户核对中断的外部操作并确认。
   bool requires_confirmation = 4;
+  // 此轮次采用的工作模式。
   TurnMode mode = 5;
+  // 轮次创建排队的时间，Unix 毫秒。
   int64 started_at = 6;
+  // 结束时间，Unix 毫秒。尚未结束时为 0。
   int64 finished_at = 7;
 }
 
+// 时间线中一次工具调用的概要。
 message ToolActivity {
+  // 工具调用起始事件的序号，可用来查询详情。
   int64 call_sequence = 1;
+  // 工具名。
   string name = 2;
+  // 工具活动类别。
   string category = 3;
+  // 供界面显示的调用摘要。
   string label = 4;
+  // 工具调用状态。
   string status = 5;
 }
 
+// 会话时间线中的一条事件。事件序号与消息序号独立。
 message Event {
+  // 用于事件排序和流式续接的序号。
   int64 sequence = 1;
+  // 关联的轮次 ID。会话级事件可为空。
   string turn_id = 2;
+  // 事件类型，例如 state、tool.call 或 tool.result。
   string kind = 3;
+  // 由事件类型定义的文本或编码为字符串的事件数据。
   string text = 4;
+  // 工具调用或结果事件的结构化摘要。
   ToolActivity tool = 5;
 }
 
+// 一条消息搜索结果。
 message SearchHit {
+  // 命中消息所属的会话 ID。
   string conversation_id = 1;
+  // 命中会话的当前标题。
   string title = 2;
+  // 命中的消息。
   ChatMessage message = 3;
 }
 
+// 列出当前账号的持久会话。
 message ListConversationsRequest {}
 
-message ListConversationsResponse { repeated Conversation conversations = 1; }
+// 当前账号的会话列表。
+message ListConversationsResponse {
+  // 包含普通会话和已初始化的常驻 Clara。按置顶和最近更新时间排列。
+  repeated Conversation conversations = 1;
+}
 
+// 侧栏展示所需的会话执行、未读和标题摘要。
 message ConversationActivity {
+  // 会话 ID。
   string id = 1;
+  // 当前执行状态。没有活动轮次时可为空。
   string state = 2;
+  // 最近一条可用于未读提示的回复序号。
   int64 latest_reply_sequence = 3;
+  // 已记录的已读回复序号。
   int64 read_sequence = 4;
+  // 最近回复的文字预览。
   string preview = 5;
+  // 会话当前是否锁定。
   bool locked = 6;
+  // 当前显示的会话标题。
   string title = 7;
+  // 是否正在等待自动生成标题。
   bool title_pending = 8;
 }
 
+// 查询当前账号的持久会话活动。
 message ListConversationActivityRequest {}
 
-message ListConversationActivityResponse { repeated ConversationActivity activities = 1; }
+// 执行状态、未读进度和预览摘要列表。
+message ListConversationActivityResponse {
+  // 当前账号各持久会话的活动摘要。
+  repeated ConversationActivity activities = 1;
+}
 
+// 订阅会话工作区状态，并可同时续接一个会话的时间线。
 message WatchConversationWorkspaceRequest {
+  // 要订阅时间线的会话 ID。留空时只跟踪工作区。
   string conversation_id = 1;
+  // 时间线事件的排除游标。可以使用最近读取的时间线 cursor。
   int64 timeline_after = 2;
 }
 
+// 工作区内一项会话及其活动摘要。
 message ConversationWorkspaceEntry {
+  // 会话资料。
   Conversation conversation = 1;
+  // 执行和未读状态摘要。
   ConversationActivity activity = 2;
 }
 
+// 工作区快照或变更携带的侧栏显示设置。
 message ConversationWorkspaceSidebarSettings {
+  // 已保存的侧栏显示偏好。未保存时省略。
   SidebarSettings settings = 1;
+  // 侧栏显示偏好的版本。
   int64 version = 2;
 }
 
+// 工作区订阅的完整初始状态。
 message ConversationWorkspaceSnapshot {
+  // 当前账号的会话和活动列表。
   repeated ConversationWorkspaceEntry entries = 1;
+  // 当前侧栏分组及其版本。
   SidebarState sidebar = 2;
+  // 当前已保存的侧栏显示设置及其版本。
   ConversationWorkspaceSidebarSettings sidebar_settings = 3;
 }
 
+// 对上次工作区状态的增量更新。
 message ConversationWorkspaceChanges {
+  // 新增或更新的完整会话条目。
   repeated ConversationWorkspaceEntry upserts = 1;
+  // 已移出列表的会话 ID。
   repeated string removed_ids = 2;
+  // 变更后的分组状态。没有分组变更时省略。
   SidebarState sidebar = 3;
+  // 变更后的侧栏显示偏好。没有对应变更时省略。
   ConversationWorkspaceSidebarSettings sidebar_settings = 4;
 }
 
+// 工作区流内的时间线订阅错误类型。
 enum TimelineSubscriptionCode {
+  // 未指定错误类型。
   TIMELINE_SUBSCRIPTION_CODE_UNSPECIFIED = 0;
+  // 事件游标过期，需要重新读取时间线。
   TIMELINE_SUBSCRIPTION_CODE_CURSOR_EXPIRED = 1;
+  // 会话不存在或当前账号无权访问。
   TIMELINE_SUBSCRIPTION_CODE_NOT_FOUND = 2;
 }
 
-message TimelineSubscriptionError { TimelineSubscriptionCode code = 1; }
+// 工作区流内报告的时间线错误。工作区订阅继续。
+message TimelineSubscriptionError {
+  // 结束时间线订阅的原因。
+  TimelineSubscriptionCode code = 1;
+}
 
+// 工作区订阅中的快照、增量、时间线数据或心跳。
 message WatchConversationWorkspaceResponse {
+  // 单帧携带的一种更新。心跳帧未设置此值。
   oneof update {
+    // 建立订阅时发送的完整工作区状态。
     ConversationWorkspaceSnapshot snapshot = 1;
+    // 对上个工作区状态的增量。
     ConversationWorkspaceChanges changes = 2;
+    // 所订阅会话的一个时间线事件。
     Event timeline_event = 3;
+    // 时间线订阅错误。后续仍可接收工作区更新。
     TimelineSubscriptionError timeline_error = 4;
   }
 }
 
+// 推进会话的已读回复游标。
 message MarkConversationReadRequest {
+  // 目标会话 ID。
   string id = 1;
+  // 同一会话中可报告为已读的助手回复序号，包含该条回复。
   int64 through_message_sequence = 2;
 }
 
-message MarkConversationReadResponse { int64 read_sequence = 1; }
+// 更新后的已读进度。
+message MarkConversationReadResponse {
+  // 当前已读序号。重复报告更早的消息不会降低它。
+  int64 read_sequence = 1;
+}
 
+// 设置指定普通会话的锁定状态。
 message SetConversationLockedRequest {
+  // 普通会话 ID。
   string id = 1;
+  // 为真时锁定，为假时解锁。
   bool locked = 2;
 }
 
-message SetConversationLockedResponse { Conversation conversation = 1; }
+// 保存锁定状态后的会话。
+message SetConversationLockedResponse {
+  // 更新后的会话资料。
+  Conversation conversation = 1;
+}
 
+// 创建普通会话，或取得当前账号唯一的常驻 Clara 会话。
 message CreateConversationRequest {
+  // 初始标题。普通会话留空时先使用默认标题，再从对话生成标题。
   string title = 1;
+  // 为真时取得或创建常驻 Clara，不可同时指定项目、幂等键或临时状态。
   bool clara = 2;
+  // 普通会话的项目分组 ID。留空时不分组。
   string project_id = 3;
+  // 普通会话创建的幂等键。重试同一次创建时复用。
   string request_id = 4;
+  // 是否创建临时普通会话。临时会话不能放入项目分组。
   bool temporary = 5;
 }
 
-message CreateConversationResponse { Conversation conversation = 1; }
+// 会话创建或常驻会话获取结果。
+message CreateConversationResponse {
+  // 新建或已经存在的会话。
+  Conversation conversation = 1;
+}
 
-message SaveTemporaryConversationRequest { string id = 1; }
+// 将临时普通会话保存为持久会话。
+message SaveTemporaryConversationRequest {
+  // 要保存的临时会话 ID。
+  string id = 1;
+}
 
-message SaveTemporaryConversationResponse { Conversation conversation = 1; }
+// 临时会话保存结果。
+message SaveTemporaryConversationResponse {
+  // 保存后的会话资料。
+  Conversation conversation = 1;
+}
 
-message DiscardTemporaryConversationRequest { string id = 1; }
+// 丢弃临时普通会话。
+message DiscardTemporaryConversationRequest {
+  // 要丢弃的临时会话 ID。
+  string id = 1;
+}
 
+// 临时会话已丢弃。
 message DiscardTemporaryConversationResponse {}
 
+// 更新会话名、普通会话归档状态或常驻 Clara 详情显示设置。
 message UpdateConversationRequest {
+  // 要更新的会话 ID。
   string id = 1;
+  // 新标题。省略时保留原值，显式提供时不得为空。
   optional string title = 2;
+  // 是否归档普通会话。省略时保留原值。
   optional bool archived = 3;
+  // 是否隐藏常驻 Clara 的执行详情。省略时保留原值。
   optional bool hide_details = 4;
 }
 
-message UpdateConversationResponse { Conversation conversation = 1; }
+// 更新指定字段后的会话。
+message UpdateConversationResponse {
+  // 更新后的会话资料。
+  Conversation conversation = 1;
+}
 
-message DeleteConversationRequest { string id = 1; }
+// 删除普通会话。
+message DeleteConversationRequest {
+  // 要删除的普通会话 ID。
+  string id = 1;
+}
 
+// 会话已删除。
 message DeleteConversationResponse {}
 
-message GetTimelineRequest { string id = 1; int64 after = 2; int64 before = 3; }
+// 用消息序号指定会话消息页。返回的事件 cursor 用于另行订阅。
+message GetTimelineRequest {
+  // 目标会话 ID。
+  string id = 1;
+  // 消息序号的排除下界。为 0 时不设下界。
+  int64 after = 2;
+  // 消息序号的排除上界。为 0 时不设上界。
+  int64 before = 3;
+}
 
+// 会话消息页、关联执行数据和当前状态。
 message GetTimelineResponse {
+  // 当前范围内最新的至多 500 条消息，按消息序号升序排列。
   repeated ChatMessage messages = 1;
+  // 当前消息页关联的轮次，最新页也包含活动轮次。
   repeated Turn turns = 2;
+  // 当前时间线事件游标，用于续接事件流。
   int64 cursor = 3;
+  // 当前轮次相关的执行过程事件。
   repeated Event process = 4;
+  // 当前页最早消息之前是否还有更早的消息。
   bool has_older = 5;
+  // 普通会话当前是否启用计划模式。
   bool plan_mode = 6;
+  // 当前等待队列及其版本。
   MessageQueue queue = 7;
+  // 当前范围相关的上下文折叠或压缩操作。
   repeated ContextOperation context_operations = 8;
+  // 当前会话标题。
   string title = 9;
+  // 是否正在等待自动生成标题。
   bool title_pending = 10;
+  // 普通会话最新页中的待答问题事件。
   repeated Event pending_questions = 11;
+  // 当前可重试的轮次 ID。使用此值时无需 retry_message_id。
   string retry_turn_id = 12;
+  // 当前可重试的回复消息 ID。使用此值时无需 retry_turn_id。
   string retry_message_id = 13;
+  // 最近一次重新生成答复的时间线事件序号。
   int64 timeline_revision = 14;
+  // 关联执行轮次产生的文件消息分组。
   repeated TurnFiles turn_files = 15;
+  // 分支中最后一条继承消息的序号。非分支或无继承消息时为 0。
   int64 branch_after_message_sequence = 16;
 }
 
+// 一组应在时间线中一起展示的轮次文件消息。
 message TurnFiles {
+  // 文件消息组的稳定标识。
   string group_id = 1;
+  // 文件组包含的消息。
   repeated ChatMessage messages = 2;
+  // 文件组包含的消息 ID。
   repeated string message_ids = 3;
 }
 
+// 会话工作上下文的一次折叠或压缩操作。
 message ContextOperation {
+  // 操作 ID，可用于请求停止。
   string id = 1;
+  // 对应的时间线事件序号。
   int64 sequence = 2;
+  // 操作类型，例如 fold 或 compress。
   string action = 3;
+  // 操作状态，例如 running、completed、failed、stopped 或 interrupted。
   string state = 4;
+  // 触发该操作的轮次 ID。手动操作可为空。
   string turn_id = 5;
+  // 操作在时间线中对应的前一条消息序号。
   int64 after_message_sequence = 6;
+  // 操作开始时间，Unix 毫秒。
   int64 started_at = 7;
+  // 操作结束时间，Unix 毫秒。未结束时为 0。
   int64 finished_at = 8;
 }
 
+// 单次调用的模型及推理配置。
 message ModelSelection {
+  // 可用模型的别名。
   string alias = 1;
+  // 用于选定模型的推理档位。
   string effort = 2;
 }
 
-message ComposerSkill { string name = 1; string path = 2; }
+// 用户发送消息时选择加载的一项技能。
+message ComposerSkill {
+  // 技能名称。
+  string name = 1;
+  // 技能清单路径。
+  string path = 2;
+}
 
+// 提交消息，可为当前轮次补充内容或加入等待队列。
 message SendMessageRequest {
+  // 目标会话 ID。
   string id = 1;
+  // 消息正文。无正文时必须提供附件，正文最多 65536 字节。
   string text = 2;
+  // 要引用的同一会话消息 ID。与 withdrawn_message_id 互斥。
   string reply_to = 3;
+  // 客户端幂等键。重试同一次提交时复用，最多 100 字节。
   string request_id = 4;
+  // 随消息提交的文件路径，最多十项。
   repeated string attachment_paths = 5;
+  // 此次发送采用的模型和推理设置。省略时沿用会话配置。
   ModelSelection model_selection = 6;
+  // 提交方式，可取 steer 或 queue。留空时使用 steer。
   string mode = 7;
+  // steer 提交时可选的队列处理方式，可取 keep 或 clear。
   string queue_action = 8;
+  // 执行队列处理前要求的当前队列版本。
   int64 queue_version = 9;
+  // 用于撤回后继续编辑的草稿。省略时使用正文。
   optional string draft = 10;
+  // 随消息选择加载的技能，最多 100 项。
   repeated ComposerSkill skills = 11;
+  // 重新发送撤回草稿时使用的原排队消息 ID。与 reply_to 互斥。
   string withdrawn_message_id = 12;
 }
 
-message SendMessageResponse { string turn_id = 1; string message_id = 2; string status = 3; }
+// 提交的消息、已分配轮次及提交状态。
+message SendMessageResponse {
+  // 已分配的轮次 ID。消息仍在等待队列时可为空。
+  string turn_id = 1;
+  // 本次提交的消息 ID。
+  string message_id = 2;
+  // 提交状态，例如 queued、steering 或 delivered。
+  string status = 3;
+}
 
+// 根据当前仍可重试的轮次或回复消息重新生成答复。
 message RegenerateReplyRequest {
+  // 普通会话 ID。
   string id = 1;
+  // 必须指定一项重试目标，可从最新的 GetTimeline 响应获取。
   oneof target {
+    // 当前可重试的轮次 ID。
     string turn_id = 2;
+    // 当前可重试的回复消息 ID，例如分支继承的回复。
     string message_id = 3;
   }
+  // 此次重试的模型和推理设置。省略时沿用会话配置。
   ModelSelection model_selection = 4;
 }
 
-message RegenerateReplyResponse { string turn_id = 1; }
+// 重新生成答复时创建的新轮次。
+message RegenerateReplyResponse {
+  // 新轮次 ID。
+  string turn_id = 1;
+}
 
+// 等待执行的消息及其编辑数据。
 message QueuedMessage {
+  // 等待消息 ID。
   string id = 1;
+  // 将提交给模型的正文。
   string text = 2;
+  // 被引用的消息 ID。
   string reply_to = 3;
+  // 等待提交的附件。
   repeated FileAttachment attachments = 4;
+  // 撤回消息时可恢复的草稿内容。
   string draft = 5;
+  // 随消息选中的技能。
   repeated ComposerSkill skills = 6;
+  // 消息入队时间，Unix 毫秒。
   int64 created_at = 7;
+  // 消息角色，例如 user 或 clara。
   string role = 8;
+  // Clara 代发时携带的 Agent 身份。
   MessageSource source = 9;
+  // 关联的原问题文字。
   string question_quote = 10;
 }
-message MessageQueue { repeated QueuedMessage messages = 1; bool paused = 2; int64 version = 3; }
-message GetMessageQueueRequest { string id = 1; }
-message GetMessageQueueResponse { MessageQueue queue = 1; }
-message UpdateMessageQueueRequest { string id = 1; string message_id = 2; string action = 3; int64 version = 4; string request_id = 5; }
-message UpdateMessageQueueResponse { MessageQueue queue = 1; QueuedMessage withdrawn = 2; }
 
-message StopTurnRequest { string id = 1; string turn_id = 2; string context_operation_id = 3; }
+// 指定会话当前的等待队列。
+message MessageQueue {
+  // 按等待顺序排列的消息。
+  repeated QueuedMessage messages = 1;
+  // 队列推进是否已暂停。
+  bool paused = 2;
+  // 当前队列版本，用于提交基于现状的变更。
+  int64 version = 3;
+}
 
+// 查询指定会话的等待队列。
+message GetMessageQueueRequest {
+  // 目标会话 ID。
+  string id = 1;
+}
+
+// 当前队列及其版本。
+message GetMessageQueueResponse {
+  // 当前队列状态。
+  MessageQueue queue = 1;
+}
+
+// 根据读取的版本对等待队列执行操作。
+message UpdateMessageQueueRequest {
+  // 目标会话 ID。
+  string id = 1;
+  // 要立即发送、移除或撤回的等待消息 ID。resume 时可留空。
+  string message_id = 2;
+  // 队列操作，可取 steer、remove、withdraw 或 resume。
+  string action = 3;
+  // 操作前读取的队列版本。版本不匹配时返回 ABORTED。
+  int64 version = 4;
+  // 客户端幂等键。重试同一次操作时复用。
+  string request_id = 5;
+}
+
+// 队列操作后的状态及可能撤回的消息。
+message UpdateMessageQueueResponse {
+  // 操作后的队列。
+  MessageQueue queue = 1;
+  // withdraw 撤回的消息，其余操作省略。
+  QueuedMessage withdrawn = 2;
+}
+
+// 停止活动轮次或指定的上下文操作。
+message StopTurnRequest {
+  // 目标会话 ID。
+  string id = 1;
+  // 要停止的轮次 ID。留空匹配当前活动轮次。
+  string turn_id = 2;
+  // 要停止的上下文操作 ID。非空时优先处理该操作。
+  string context_operation_id = 3;
+}
+
+// 停止请求已处理。
 message StopTurnResponse {}
 
-message WatchConversationRequest { string id = 1; int64 after = 2; }
-
-message WatchConversationResponse { Event event = 1; }
-
-message SearchMessagesRequest { string term = 1; }
-
-message SearchMessagesResponse { repeated SearchHit hits = 1; }
-
-message AnswerQuestionRequest {
+// 订阅指定会话的时间线事件。
+message WatchConversationRequest {
+  // 目标会话 ID。
   string id = 1;
+  // 从此事件游标之后开始接收。可使用 GetTimeline 返回的 cursor。
+  int64 after = 2;
+}
+
+// 会话流中的一帧。
+message WatchConversationResponse {
+  // 新产生的时间线事件。心跳帧省略该字段。
+  Event event = 1;
+}
+
+// 在当前账号的可搜索会话中查询消息。
+message SearchMessagesRequest {
+  // 要查找的文本。
+  string term = 1;
+}
+
+// 匹配关键词的消息列表。
+message SearchMessagesResponse {
+  // 当前账号可访问的命中项。
+  repeated SearchHit hits = 1;
+}
+
+// 对一次尚在等待的问题事件提交答案或跳过决定。
+message AnswerQuestionRequest {
+  // 目标会话 ID。
+  string id = 1;
+  // 提问所属的轮次 ID。
   string turn_id = 2;
+  // 问题事件的时间线序号。
   int64 question_sequence = 3;
+  // 按问题 ID 索引的答案。
   map<string, string> answers = 4;
+  // 本次主动跳过的问题 ID。
   repeated string skipped_question_ids = 5;
+  // 是否关闭整份待答问题。
   bool dismiss = 6;
 }
 
+// 问题答复已经处理。
 message AnswerQuestionResponse {}
 
-message BranchConversationRequest { string id = 1; string title = 2; string message_id = 3; }
+// 从现有普通会话创建独立分支。
+message BranchConversationRequest {
+  // 分支的来源会话 ID。
+  string id = 1;
+  // 新分支标题。留空时根据来源会话标题生成。
+  string title = 2;
+  // 分支截止的消息 ID。留空时继承来源会话完整历史。
+  string message_id = 3;
+}
 
-message BranchConversationResponse { Conversation conversation = 1; }
+// 创建的分支会话。
+message BranchConversationResponse {
+  // 新分支的资料与来源信息。
+  Conversation conversation = 1;
+}
 
-message CompressConversationRequest { string id = 1; }
+// 使用模型压缩指定会话的工作上下文。
+message CompressConversationRequest {
+  // 目标会话 ID。
+  string id = 1;
+}
 
+// 手动压缩已完成。可见聊天历史仍可读取。
 message CompressConversationResponse {}
 
-message SetPlanModeRequest { string id = 1; bool enabled = 2; }
+// 设置普通会话后续轮次是否采用计划模式。
+message SetPlanModeRequest {
+  // 普通会话 ID。
+  string id = 1;
+  // 是否开启计划模式。
+  bool enabled = 2;
+}
 
+// 普通会话的计划模式已更新。
 message SetPlanModeResponse {}
 
+// 批准普通会话的有效计划提案。
 message ApprovePlanRequest {
+  // 普通会话 ID。
   string id = 1;
+  // 包含计划提案的消息 ID。
   string message_id = 2;
+  // 获批计划执行时所用的模型和推理设置。省略时沿用会话配置。
   ModelSelection model_selection = 3;
 }
-message ApprovePlanResponse { string turn_id = 1; }
 
+// 批准计划后启动的执行信息。
+message ApprovePlanResponse {
+  // 新的执行轮次 ID。
+  string turn_id = 1;
+}
+
+// 设置或清除普通会话的消息反馈。
 message SetMessageFeedbackRequest {
+  // 消息所属的普通会话 ID。
   string id = 1;
+  // 要评价的消息 ID。
   string message_id = 2;
+  // 兼容旧客户端的负面反馈标记。仅省略 feedback 时读取。
   bool disliked = 3;
+  // 新评价。显式指定未评价时清除，省略时按 disliked 计算。
   optional MessageFeedback feedback = 4;
 }
+
+// 最新反馈状态及版本。
 message SetMessageFeedbackResponse {
+  // 当前已保存的评价。
   MessageFeedback feedback = 1;
+  // 当前反馈版本。
   int64 feedback_revision = 2;
 }
 
-message GetToolCallDetailsRequest { string id = 1; int64 call_sequence = 2; }
+// 读取一个工具调用的详情。
+message GetToolCallDetailsRequest {
+  // 目标会话 ID。
+  string id = 1;
+  // 工具调用起始事件的序号。
+  int64 call_sequence = 2;
+}
+
+// 工具调用的输入、结果和状态。
 message GetToolCallDetailsResponse {
+  // 工具调用输入文本。
   string input = 1;
+  // 工具调用输出文本。
   string output = 2;
+  // 工具调用结果状态。
   string status = 3;
+  // 输入详情是否截断。
   bool input_truncated = 4;
+  // 输出详情是否截断。
   bool output_truncated = 5;
 }
 
+// 普通会话的持续目标及其执行预算。
 message Goal {
+  // 目标 ID。
   string id = 1;
+  // 目标描述。
   string objective = 2;
+  // 当前状态，例如 active、paused、blocked、stopped 或 budget_exhausted。
   string state = 3;
+  // 当前保存的目标进度摘要。
   string summary = 4;
+  // 该目标可使用的轮次数上限。
   int64 turn_budget = 5;
+  // 该目标已使用的轮次数。
   int64 turns_used = 6;
+  // 该目标可使用的模型令牌上限。为 0 时不限制令牌。
   int64 token_budget = 7;
+  // 该目标已使用的模型令牌数。
   int64 tokens_used = 8;
 }
 
-message GetGoalRequest { string id = 1; }
-
-message GetGoalResponse { Goal goal = 1; }
-
-message SetGoalRequest {
+// 读取指定普通会话的当前目标。
+message GetGoalRequest {
+  // 普通会话 ID。
   string id = 1;
+}
+
+// 当前目标的状态和预算。
+message GetGoalResponse {
+  // 会话当前目标。没有目标时省略。
+  Goal goal = 1;
+}
+
+// 创建、暂停、恢复或停止普通会话的持续目标。
+message SetGoalRequest {
+  // 普通会话 ID。
+  string id = 1;
+  // 目标操作，可取 start、pause、resume 或 stop。
   string action = 2;
+  // start 时提供的目标文字，最多 8192 字节。
   string objective = 3;
+  // start 时的轮次预算。为 0 时使用 5，最多 100。
   int64 turn_budget = 4;
+  // start 时的模型令牌预算。为 0 时不限制令牌。
   int64 token_budget = 5;
 }
 
-message SetGoalResponse { Goal goal = 1; }
+// 目标变更后的状态及用量。
+message SetGoalResponse {
+  // 创建或更新后的目标。
+  Goal goal = 1;
+}
 
-message ConfirmInterruptedTurnRequest { string id = 1; string turn_id = 2; }
+// 确认已核对中断轮次的不确定外部操作。
+message ConfirmInterruptedTurnRequest {
+  // 目标会话 ID。
+  string id = 1;
+  // 要确认的中断轮次 ID。
+  string turn_id = 2;
+}
 
+// 中断轮次已确认。
 message ConfirmInterruptedTurnResponse {}
 
-message RetryChannelDeliveryRequest { string id = 1; string turn_id = 2; string message_id = 3; }
+// 重试指定回复的外部渠道投递。
+message RetryChannelDeliveryRequest {
+  // 回复所属的会话 ID。
+  string id = 1;
+  // 回复所属的轮次 ID。
+  string turn_id = 2;
+  // 需要重试投递的回复消息 ID。
+  string message_id = 3;
+}
 
+// 渠道投递重试请求已处理。
 message RetryChannelDeliveryResponse {}
 
+// 更新会话的外观或模型偏好。仅修改显式提供的字段。
 message SetConversationPresentationRequest {
+  // 目标会话 ID。
   string id = 1;
+  // 新会话标题。省略时保留原值。
   optional string title = 2;
+  // 常驻 Clara 的强调色，可取 gray、blue、yellow、pink、lime 或 purple。
   optional string color = 3;
+  // 持久普通会话是否置顶。省略时保留原值。
   optional bool pinned = 4;
+  // 会话默认模型别名。省略时保留原值。
   optional string model_alias = 5;
+  // 会话默认推理档位。省略时保留原值。
   optional string reasoning_effort = 6;
+  // 常驻 Clara 的头像文件路径或预设标识。空字符串清除设置。
   optional string avatar_path = 7;
 }
 
-message SetConversationPresentationResponse { Conversation conversation = 1; }
+// 更新外观或模型偏好后的会话。
+message SetConversationPresentationResponse {
+  // 更新后的会话资料。
+  Conversation conversation = 1;
+}
 
+// 可对常驻 Clara 执行的控制操作。
 enum ClaraAction {
+  // 未指定操作，无效。
   CLARA_ACTION_UNSPECIFIED = 0;
+  // 暂停 Clara 并停止正在运行的轮次。
   CLARA_ACTION_PAUSE = 1;
+  // 恢复 Clara 及其队列推进。
   CLARA_ACTION_RESTART = 2;
+  // 在工作已处理完毕后清空工作上下文，保留可见消息。
   CLARA_ACTION_RESET = 3;
 }
 
-message ControlClaraRequest { string id = 1; ClaraAction action = 2; }
-
-message ControlClaraResponse { Conversation conversation = 1; }
-
-message GetConversationContextRequest {
+// 暂停、恢复或重置常驻 Clara。
+message ControlClaraRequest {
+  // 常驻 Clara 会话 ID。
   string id = 1;
+  // 要执行的控制操作。
+  ClaraAction action = 2;
+}
+
+// 控制操作执行后的会话。
+message ControlClaraResponse {
+  // 更新后的常驻 Clara 会话资料。
+  Conversation conversation = 1;
+}
+
+// 检查会话工作上下文，或读取同一版本的较早消息。
+message GetConversationContextRequest {
+  // 目标会话 ID。
+  string id = 1;
+  // 首次查询空闲会话时用于估算的模型和推理设置。省略时使用当前配置。
   ModelSelection model_selection = 2;
+  // 消息索引的排除上界。读取旧页时使用 next_before，并同时传入 version。
   optional int64 before = 3;
+  // 首次查询返回的上下文版本。读取旧页时与 before 成对提供。
   optional int64 version = 4;
 }
 
+// 当前工作上下文快照或同一快照的一页较早消息。
 message GetConversationContextResponse {
+  // 快照采集时间，Unix 毫秒。翻页时不返回。
   int64 captured_at = 1;
+  // 工作上下文版本，翻页时需传回。
   int64 version = 2;
+  // 工作上下文中的消息总数。
   int64 message_count = 3;
+  // 较早消息页的游标。没有更早消息时省略。
   optional int64 next_before = 4;
+  // 首次查询返回的当前模型和容量估算。
   ConversationContextRuntime runtime = 5;
+  // 最近一次有用量记录的轮次统计。
   ConversationContextUsage recent_usage = 6;
+  // 首次查询返回的提示词分段。
   repeated ConversationContextPrompt prompts = 7;
+  // 当前页工作上下文消息。
   repeated ConversationContextMessage messages = 8;
+  // 首次查询返回的工具定义预览。
   repeated ConversationContextTool tools = 9;
+  // 当前读取范围内是否包含上下文交接记录。
   bool has_handoff = 10;
+  // 响应中的预览内容是否因显示上限截断。
   bool truncated = 11;
 }
 
+// 当前模型、上下文容量及预计输入令牌。
 message ConversationContextRuntime {
+  // 模型别名。
   string model = 1;
+  // 当前推理档位。
   string reasoning_effort = 2;
+  // 当前工作模式。
   string mode = 3;
+  // 模型上下文窗口上限，单位为令牌。未知时省略。
   optional int64 context_limit = 4;
+  // 模型输出上限，单位为令牌。未知时省略。
   optional int64 output_limit = 5;
+  // 触发上下文压缩的令牌阈值。未提供时省略。
   optional int64 compaction_threshold_tokens = 6;
+  // 触发上下文压缩的字节阈值。未提供时省略。
   optional int64 compaction_threshold_bytes = 7;
+  // 下次模型请求的预计输入令牌总数。
   optional int64 estimated_input_tokens = 8;
+  // 提示词预计占用的令牌数。
   optional int64 estimated_prompt_tokens = 9;
+  // 工具定义预计占用的令牌数。
   optional int64 estimated_tool_tokens = 10;
+  // 工作上下文消息预计占用的令牌数。
   optional int64 estimated_message_tokens = 11;
+  // 当前是否存在活动轮次。
   bool running = 12;
+  // 预计请求是否已超过压缩阈值。
   bool over_compaction_threshold = 13;
 }
 
+// 最近一次记录的轮次模型用量。
 message ConversationContextUsage {
+  // 对应用量的轮次 ID。
   string run_id = 1;
+  // 轮次结束状态。
   string state = 2;
+  // 轮次结束时间，Unix 毫秒。
   int64 finished_at = 3;
+  // 此轮次的模型调用数。
   int64 calls = 4;
+  // 此轮次中报告了用量的模型调用数。
   int64 reported_calls = 5;
+  // 已报告的输入令牌数。
   int64 input_tokens = 6;
+  // 已报告的输出令牌数。
   int64 output_tokens = 7;
+  // 已报告的令牌总数。
   int64 total_tokens = 8;
+  // 从缓存读取的已报告令牌数。
   int64 cache_read_tokens = 9;
+  // 报告了缓存用量的模型调用数。
   int64 cache_reported_calls = 10;
 }
 
+// 模型提示词的一段预览。
 message ConversationContextPrompt {
+  // 提示词片段的类型。
   string kind = 1;
+  // 片段来源。
   string source = 2;
+  // 片段的适用范围。
   string scope = 3;
+  // 片段对应的模型消息角色。
   string role = 4;
+  // 提示词内容预览。
   string text = 5;
+  // 截断前的字符数量。
   int64 characters = 6;
+  // 预览文本是否截断。
   bool truncated = 7;
 }
 
+// 模型工作上下文中的一条消息预览。
 message ConversationContextMessage {
+  // 此消息在工作上下文中从 1 开始的索引。
   int64 index = 1;
+  // 模型消息的角色。
   string role = 2;
+  // 消息的用途标识，例如 handoff。
   string kind = 3;
+  // 消息中可用于检查的内容片段。
   repeated ConversationContextPart parts = 4;
+  // 消息内容是否截断。
   bool truncated = 5;
 }
 
+// 工作上下文消息的一项文本、工具调用或附件预览。
 message ConversationContextPart {
+  // 内容片段类型。
   string kind = 1;
+  // 片段的文字预览。
   string text = 2;
+  // 片段关联的工具名称。
   string tool_name = 3;
+  // 片段关联的工具调用 ID。
   string call_id = 4;
+  // 工具结果状态。
   string status = 5;
+  // 附件文件的媒体类型。
   string media_type = 6;
+  // 附件文件名。
   string filename = 7;
+  // 此内容片段是否截断。
   bool truncated = 8;
 }
 
+// 可用于当前会话的模型工具定义预览。
 message ConversationContextTool {
+  // 工具名。
   string name = 1;
+  // 工具用途说明。
   string description = 2;
+  // 工具输入的 JSON Schema 文本预览。
   string input_schema = 3;
+  // 工具定义预览是否截断。
   bool truncated = 4;
 }

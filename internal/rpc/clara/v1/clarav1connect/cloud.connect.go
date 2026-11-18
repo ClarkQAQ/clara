@@ -383,130 +383,337 @@ const (
 
 // CloudServiceClient is a client for the clara.v1.CloudService service.
 type CloudServiceClient interface {
+	// GetClara 读取当前账号的常驻 Clara 状态，首次访问时初始化常驻会话。
 	GetClara(context.Context, *connect.Request[v1.GetClaraRequest]) (*connect.Response[v1.GetClaraResponse], error)
+	// SendClaraMessage 向常驻 Clara 发送或排队一条消息，返回消息与执行状态。
 	SendClaraMessage(context.Context, *connect.Request[v1.SendClaraMessageRequest]) (*connect.Response[v1.SendClaraMessageResponse], error)
+	// GetClaraTimeline 分页读取常驻 Clara 的时间线、上下文操作和消息表态。
 	GetClaraTimeline(context.Context, *connect.Request[v1.GetClaraTimelineRequest]) (*connect.Response[v1.GetClaraTimelineResponse], error)
+	// SetClaraMessageReaction 设置当前账号对常驻 Clara 消息的表态，传空字符串可撤销。
 	SetClaraMessageReaction(context.Context, *connect.Request[v1.SetClaraMessageReactionRequest]) (*connect.Response[v1.SetClaraMessageReactionResponse], error)
+	// WatchClara 从指定事件游标继续接收常驻 Clara 的时间线事件。
+	//
+	// 每个数据帧承载 WatchClaraResponse，空消息为心跳。游标过期时重新读取时间线。
+	// 订阅持续至客户端取消或服务端结束。
 	WatchClara(context.Context, *connect.Request[v1.WatchClaraRequest]) (*connect.ServerStreamForClient[v1.WatchClaraResponse], error)
+	// StopClaraRun 停止常驻 Clara 的指定执行轮次或上下文操作。
 	StopClaraRun(context.Context, *connect.Request[v1.StopClaraRunRequest]) (*connect.Response[v1.StopClaraRunResponse], error)
+	// RewriteClaraContext 重写常驻 Clara 的工作上下文，操作可选择折叠或压缩。
 	RewriteClaraContext(context.Context, *connect.Request[v1.RewriteClaraContextRequest]) (*connect.Response[v1.RewriteClaraContextResponse], error)
+	// FoldConversation 折叠普通会话工作上下文中的较早交流，保留最近交流。
 	FoldConversation(context.Context, *connect.Request[v1.FoldConversationRequest]) (*connect.Response[v1.FoldConversationResponse], error)
+	// UpdateComposerSettings 按版本更新当前账号的消息编辑器设置。
 	UpdateComposerSettings(context.Context, *connect.Request[v1.UpdateComposerSettingsRequest]) (*connect.Response[v1.UpdateComposerSettingsResponse], error)
+	// GetMessageQueue 读取指定会话的等待消息、暂停标记及队列版本。
 	GetMessageQueue(context.Context, *connect.Request[v1.GetMessageQueueRequest]) (*connect.Response[v1.GetMessageQueueResponse], error)
+	// UpdateMessageQueue 按当前版本撤回、移除或立即发送等待消息，也可恢复暂停的队列。
 	UpdateMessageQueue(context.Context, *connect.Request[v1.UpdateMessageQueueRequest]) (*connect.Response[v1.UpdateMessageQueueResponse], error)
+	// GetPreferences 读取当前账号的外观、侧栏和消息编辑器设置及各自版本。
 	GetPreferences(context.Context, *connect.Request[v1.GetPreferencesRequest]) (*connect.Response[v1.GetPreferencesResponse], error)
+	// UpdateAppearance 按版本更新当前账号的外观设置。
 	UpdateAppearance(context.Context, *connect.Request[v1.UpdateAppearanceRequest]) (*connect.Response[v1.UpdateAppearanceResponse], error)
+	// UpdateSidebarSettings 按版本更新当前账号的侧栏设置。
 	UpdateSidebarSettings(context.Context, *connect.Request[v1.UpdateSidebarSettingsRequest]) (*connect.Response[v1.UpdateSidebarSettingsResponse], error)
+	// GetSidebar 读取当前账号的侧栏分组及变更版本。
 	GetSidebar(context.Context, *connect.Request[v1.GetSidebarRequest]) (*connect.Response[v1.GetSidebarResponse], error)
+	// PutSidebarGroup 按版本创建或更新侧栏分组。
 	PutSidebarGroup(context.Context, *connect.Request[v1.PutSidebarGroupRequest]) (*connect.Response[v1.PutSidebarGroupResponse], error)
+	// DeleteSidebarGroup 按版本删除侧栏分组，并将其会话移到未分组列表。
 	DeleteSidebarGroup(context.Context, *connect.Request[v1.DeleteSidebarGroupRequest]) (*connect.Response[v1.DeleteSidebarGroupResponse], error)
+	// ReorderSidebar 按版本保存侧栏分组与会话顺序。
 	ReorderSidebar(context.Context, *connect.Request[v1.ReorderSidebarRequest]) (*connect.Response[v1.ReorderSidebarResponse], error)
+	// MoveSidebarConversation 按版本将指定会话移到目标分组，并可同时设置目标列表的顺序。
 	MoveSidebarConversation(context.Context, *connect.Request[v1.MoveSidebarConversationRequest]) (*connect.Response[v1.MoveSidebarConversationResponse], error)
+	// GetAuthMethods 查询站点是否开放密码注册及已启用的 OpenID Connect 登录方式。
+	//
+	// 此接口无需会话令牌。
 	GetAuthMethods(context.Context, *connect.Request[v1.GetAuthMethodsRequest]) (*connect.Response[v1.GetAuthMethodsResponse], error)
+	// ChangePassword 校验旧密码并设置新密码。
 	ChangePassword(context.Context, *connect.Request[v1.ChangePasswordRequest]) (*connect.Response[v1.ChangePasswordResponse], error)
+	// ListSessions 列出当前账号尚未过期的登录会话。
 	ListSessions(context.Context, *connect.Request[v1.ListSessionsRequest]) (*connect.Response[v1.ListSessionsResponse], error)
+	// RevokeSession 撤销属于当前账号的指定登录会话。
 	RevokeSession(context.Context, *connect.Request[v1.RevokeSessionRequest]) (*connect.Response[v1.RevokeSessionResponse], error)
+	// GetAPIKey 读取当前账号的模型中继 API 密钥摘要。
 	GetAPIKey(context.Context, *connect.Request[v1.GetAPIKeyRequest]) (*connect.Response[v1.GetAPIKeyResponse], error)
+	// RotateAPIKey 轮换模型中继 API 密钥，并在本次响应中返回新密钥。
 	RotateAPIKey(context.Context, *connect.Request[v1.RotateAPIKeyRequest]) (*connect.Response[v1.RotateAPIKeyResponse], error)
+	// ListAccounts 分页查询账号，支持按关键词、角色、启用状态和创建时间筛选。
+	//
+	// 需要管理员权限。
 	ListAccounts(context.Context, *connect.Request[v1.ListAccountsRequest]) (*connect.Response[v1.ListAccountsResponse], error)
+	// CreateAccount 为指定邮箱创建账号。
+	//
+	// 需要管理员权限。
 	CreateAccount(context.Context, *connect.Request[v1.CreateAccountRequest]) (*connect.Response[v1.CreateAccountResponse], error)
+	// DeleteAccount 删除指定账号。
+	//
+	// 需要管理员权限。
 	DeleteAccount(context.Context, *connect.Request[v1.DeleteAccountRequest]) (*connect.Response[v1.DeleteAccountResponse], error)
+	// ListAudit 分页查询审计记录。
+	//
+	// 需要管理员权限。
 	ListAudit(context.Context, *connect.Request[v1.ListAuditRequest]) (*connect.Response[v1.ListAuditResponse], error)
+	// Register 使用邮箱和密码自助注册，并返回登录会话。
+	//
+	// 此接口无需会话令牌。站点必须开放密码注册。
 	Register(context.Context, *connect.Request[v1.RegisterRequest]) (*connect.Response[v1.RegisterResponse], error)
+	// Login 使用邮箱和密码登录，并返回登录会话。
+	//
+	// 此接口无需会话令牌。
 	Login(context.Context, *connect.Request[v1.LoginRequest]) (*connect.Response[v1.LoginResponse], error)
+	// Logout 撤销请求中提供的当前会话令牌。
 	Logout(context.Context, *connect.Request[v1.LogoutRequest]) (*connect.Response[v1.LogoutResponse], error)
+	// GetUsage 读取当前账号本月令牌用量、文件存储用量及配额。
 	GetUsage(context.Context, *connect.Request[v1.GetUsageRequest]) (*connect.Response[v1.GetUsageResponse], error)
+	// GetAccount 读取当前登录账号资料。
 	GetAccount(context.Context, *connect.Request[v1.GetAccountRequest]) (*connect.Response[v1.GetAccountResponse], error)
+	// UpdateAccount 更新当前账号是否实时显示执行详情。
 	UpdateAccount(context.Context, *connect.Request[v1.UpdateAccountRequest]) (*connect.Response[v1.UpdateAccountResponse], error)
+	// ListModels 列出当前账号可选的模型和推理档位。
 	ListModels(context.Context, *connect.Request[v1.ListModelsRequest]) (*connect.Response[v1.ListModelsResponse], error)
+	// SetConversationPresentation 更新普通会话或常驻 Clara 的外观和模型偏好。
 	SetConversationPresentation(context.Context, *connect.Request[v1.SetConversationPresentationRequest]) (*connect.Response[v1.SetConversationPresentationResponse], error)
+	// ControlClara 暂停、重启或重置当前账号的常驻 Clara。
 	ControlClara(context.Context, *connect.Request[v1.ControlClaraRequest]) (*connect.Response[v1.ControlClaraResponse], error)
+	// ListConversations 列出当前账号可见的会话。
 	ListConversations(context.Context, *connect.Request[v1.ListConversationsRequest]) (*connect.Response[v1.ListConversationsResponse], error)
+	// ListConversationActivity 读取当前账号的会话执行状态、未读进度及最近回复预览。
 	ListConversationActivity(context.Context, *connect.Request[v1.ListConversationActivityRequest]) (*connect.Response[v1.ListConversationActivityResponse], error)
+	// WatchConversationWorkspace 订阅会话工作区快照、后续变更和可选的时间线事件。
+	//
+	// 每个数据帧承载 WatchConversationWorkspaceResponse，首帧是工作区快照，空消息为心跳。
+	// 时间线订阅错误在流内报告，工作区订阅可继续。
 	WatchConversationWorkspace(context.Context, *connect.Request[v1.WatchConversationWorkspaceRequest]) (*connect.ServerStreamForClient[v1.WatchConversationWorkspaceResponse], error)
+	// MarkConversationRead 推进指定会话的已读回复位置。
 	MarkConversationRead(context.Context, *connect.Request[v1.MarkConversationReadRequest]) (*connect.Response[v1.MarkConversationReadResponse], error)
+	// CreateConversation 创建会话，可指定项目、临时状态和幂等键。也可获取或初始化账号的常驻 Clara 会话。
 	CreateConversation(context.Context, *connect.Request[v1.CreateConversationRequest]) (*connect.Response[v1.CreateConversationResponse], error)
+	// SaveTemporaryConversation 将临时普通会话保存为持久会话。
 	SaveTemporaryConversation(context.Context, *connect.Request[v1.SaveTemporaryConversationRequest]) (*connect.Response[v1.SaveTemporaryConversationResponse], error)
+	// DiscardTemporaryConversation 丢弃临时普通会话。
 	DiscardTemporaryConversation(context.Context, *connect.Request[v1.DiscardTemporaryConversationRequest]) (*connect.Response[v1.DiscardTemporaryConversationResponse], error)
+	// UpdateConversation 更新会话名称、普通会话的归档状态或常驻 Clara 的详情显示设置。
 	UpdateConversation(context.Context, *connect.Request[v1.UpdateConversationRequest]) (*connect.Response[v1.UpdateConversationResponse], error)
+	// SetConversationLocked 锁定或解锁普通会话。
 	SetConversationLocked(context.Context, *connect.Request[v1.SetConversationLockedRequest]) (*connect.Response[v1.SetConversationLockedResponse], error)
+	// BranchConversation 从指定普通会话分支，可复制到指定消息处的历史。
 	BranchConversation(context.Context, *connect.Request[v1.BranchConversationRequest]) (*connect.Response[v1.BranchConversationResponse], error)
+	// CompressConversation 使用模型压缩指定会话的工作上下文。
 	CompressConversation(context.Context, *connect.Request[v1.CompressConversationRequest]) (*connect.Response[v1.CompressConversationResponse], error)
+	// SetPlanMode 开启或关闭普通会话的计划模式。
 	SetPlanMode(context.Context, *connect.Request[v1.SetPlanModeRequest]) (*connect.Response[v1.SetPlanModeResponse], error)
+	// ApprovePlan 批准指定会话的最新有效计划，并开启执行轮次。
 	ApprovePlan(context.Context, *connect.Request[v1.ApprovePlanRequest]) (*connect.Response[v1.ApprovePlanResponse], error)
+	// SetMessageFeedback 设置或清除当前账号对一条普通会话消息的反馈。
 	SetMessageFeedback(context.Context, *connect.Request[v1.SetMessageFeedbackRequest]) (*connect.Response[v1.SetMessageFeedbackResponse], error)
+	// ListAdminMessageFeedback 分页查询账号提交的消息反馈。
+	//
+	// 需要管理员权限。
 	ListAdminMessageFeedback(context.Context, *connect.Request[v1.ListAdminMessageFeedbackRequest]) (*connect.Response[v1.ListAdminMessageFeedbackResponse], error)
+	// GetAdminMessageFeedback 读取指定消息反馈的快照和相关详情。
+	//
+	// 需要管理员权限。
 	GetAdminMessageFeedback(context.Context, *connect.Request[v1.GetAdminMessageFeedbackRequest]) (*connect.Response[v1.GetAdminMessageFeedbackResponse], error)
+	// GetToolCallDetails 读取当前会话中某次工具调用的参数、结果与截断状态。
 	GetToolCallDetails(context.Context, *connect.Request[v1.GetToolCallDetailsRequest]) (*connect.Response[v1.GetToolCallDetailsResponse], error)
+	// GetGoal 读取普通会话的当前目标与预算用量。
 	GetGoal(context.Context, *connect.Request[v1.GetGoalRequest]) (*connect.Response[v1.GetGoalResponse], error)
+	// SetGoal 为普通会话创建、暂停、恢复或停止目标。
 	SetGoal(context.Context, *connect.Request[v1.SetGoalRequest]) (*connect.Response[v1.SetGoalResponse], error)
+	// DeleteConversation 删除指定普通会话。
 	DeleteConversation(context.Context, *connect.Request[v1.DeleteConversationRequest]) (*connect.Response[v1.DeleteConversationResponse], error)
+	// GetTimeline 分页读取会话的消息、轮次、执行过程和队列状态。
 	GetTimeline(context.Context, *connect.Request[v1.GetTimelineRequest]) (*connect.Response[v1.GetTimelineResponse], error)
+	// SendMessage 向普通会话发送或排队消息，或将消息补充到正在运行的轮次。
 	SendMessage(context.Context, *connect.Request[v1.SendMessageRequest]) (*connect.Response[v1.SendMessageResponse], error)
+	// RegenerateReply 根据当前仍可重试的轮次或回复消息重新生成答复。
 	RegenerateReply(context.Context, *connect.Request[v1.RegenerateReplyRequest]) (*connect.Response[v1.RegenerateReplyResponse], error)
+	// AnswerQuestion 提交对执行中待回答问题的答案或跳过决定。
 	AnswerQuestion(context.Context, *connect.Request[v1.AnswerQuestionRequest]) (*connect.Response[v1.AnswerQuestionResponse], error)
+	// ConfirmInterruptedTurn 确认已核对中断时不确定的外部操作，解除该轮次的确认等待。
 	ConfirmInterruptedTurn(context.Context, *connect.Request[v1.ConfirmInterruptedTurnRequest]) (*connect.Response[v1.ConfirmInterruptedTurnResponse], error)
+	// RetryChannelDelivery 重试向外部渠道发送指定轮次的回复。
 	RetryChannelDelivery(context.Context, *connect.Request[v1.RetryChannelDeliveryRequest]) (*connect.Response[v1.RetryChannelDeliveryResponse], error)
+	// StopTurn 停止指定普通会话的执行轮次或上下文操作。
 	StopTurn(context.Context, *connect.Request[v1.StopTurnRequest]) (*connect.Response[v1.StopTurnResponse], error)
+	// WatchConversation 从指定事件游标继续接收会话时间线事件。
+	//
+	// 每个数据帧承载 WatchConversationResponse，空消息为心跳。游标过期时重新读取时间线。
+	// 订阅持续至客户端取消或服务端结束。
 	WatchConversation(context.Context, *connect.Request[v1.WatchConversationRequest]) (*connect.ServerStreamForClient[v1.WatchConversationResponse], error)
+	// SearchMessages 按关键词搜索当前账号可见的消息。
 	SearchMessages(context.Context, *connect.Request[v1.SearchMessagesRequest]) (*connect.Response[v1.SearchMessagesResponse], error)
+	// CreateDownload 为工作空间文件创建短期下载凭据。
 	CreateDownload(context.Context, *connect.Request[v1.CreateDownloadRequest]) (*connect.Response[v1.CreateDownloadResponse], error)
+	// MakeDirectory 在工作空间中创建目录。
 	MakeDirectory(context.Context, *connect.Request[v1.MakeDirectoryRequest]) (*connect.Response[v1.MakeDirectoryResponse], error)
+	// MoveFile 将文件或目录移动到指定路径。
 	MoveFile(context.Context, *connect.Request[v1.MoveFileRequest]) (*connect.Response[v1.MoveFileResponse], error)
+	// CopyFile 将文件或目录复制到指定路径。
 	CopyFile(context.Context, *connect.Request[v1.CopyFileRequest]) (*connect.Response[v1.CopyFileResponse], error)
+	// DeleteFile 删除工作空间文件或目录。
 	DeleteFile(context.Context, *connect.Request[v1.DeleteFileRequest]) (*connect.Response[v1.DeleteFileResponse], error)
+	// ListTrash 列出回收站中可恢复的文件和目录。
 	ListTrash(context.Context, *connect.Request[v1.ListTrashRequest]) (*connect.Response[v1.ListTrashResponse], error)
+	// RestoreTrash 恢复指定回收站条目。
 	RestoreTrash(context.Context, *connect.Request[v1.RestoreTrashRequest]) (*connect.Response[v1.RestoreTrashResponse], error)
+	// PurgeTrash 永久删除指定回收站条目。
 	PurgeTrash(context.Context, *connect.Request[v1.PurgeTrashRequest]) (*connect.Response[v1.PurgeTrashResponse], error)
+	// ClearTrash 永久删除回收站中的全部条目。
 	ClearTrash(context.Context, *connect.Request[v1.ClearTrashRequest]) (*connect.Response[v1.ClearTrashResponse], error)
+	// ProbeDevice 探测指定设备的连接状态及主机指纹。
 	ProbeDevice(context.Context, *connect.Request[v1.ProbeDeviceRequest]) (*connect.Response[v1.ProbeDeviceResponse], error)
+	// ListFiles 列出工作空间指定目录中的条目。
 	ListFiles(context.Context, *connect.Request[v1.ListFilesRequest]) (*connect.Response[v1.ListFilesResponse], error)
+	// ListSkills 按批次流式列出当前账号可用的技能。
+	//
+	// 每个数据帧承载一批技能 ListSkillsResponse。接收完所有批次后流正常结束。
 	ListSkills(context.Context, *connect.Request[v1.ListSkillsRequest]) (*connect.ServerStreamForClient[v1.ListSkillsResponse], error)
+	// ListDevices 列出当前账号配置的 SSH 设备。
 	ListDevices(context.Context, *connect.Request[v1.ListDevicesRequest]) (*connect.Response[v1.ListDevicesResponse], error)
+	// PutDevice 保存当前账号的一项 SSH 设备配置。
 	PutDevice(context.Context, *connect.Request[v1.PutDeviceRequest]) (*connect.Response[v1.PutDeviceResponse], error)
+	// GetSpeech 读取语音合成可用性、音色和当前账号偏好。
 	GetSpeech(context.Context, *connect.Request[v1.GetSpeechRequest]) (*connect.Response[v1.GetSpeechResponse], error)
+	// SetSpeech 更新当前账号的语音合成偏好。
 	SetSpeech(context.Context, *connect.Request[v1.SetSpeechRequest]) (*connect.Response[v1.SetSpeechResponse], error)
+	// SynthesizeSpeech 按当前或指定的音色合成文本语音。
 	SynthesizeSpeech(context.Context, *connect.Request[v1.SynthesizeSpeechRequest]) (*connect.Response[v1.SynthesizeSpeechResponse], error)
+	// ListAutomations 列出当前账号的自动化规则。
 	ListAutomations(context.Context, *connect.Request[v1.ListAutomationsRequest]) (*connect.Response[v1.ListAutomationsResponse], error)
+	// PutAutomation 创建或更新当前账号的一项自动化规则。
 	PutAutomation(context.Context, *connect.Request[v1.PutAutomationRequest]) (*connect.Response[v1.PutAutomationResponse], error)
+	// DeleteAutomation 删除自动化规则并清理其未投递任务。
 	DeleteAutomation(context.Context, *connect.Request[v1.DeleteAutomationRequest]) (*connect.Response[v1.DeleteAutomationResponse], error)
+	// ListAutomationMessages 分页读取自动化规则的收件箱消息。
 	ListAutomationMessages(context.Context, *connect.Request[v1.ListAutomationMessagesRequest]) (*connect.Response[v1.ListAutomationMessagesResponse], error)
+	// AddAutomationMessage 向自动化收件箱添加消息并触发 Clara 处理。
 	AddAutomationMessage(context.Context, *connect.Request[v1.AddAutomationMessageRequest]) (*connect.Response[v1.AddAutomationMessageResponse], error)
+	// MarkAutomationMessageRead 已弃用。仅校验自动化收件消息是否可访问。
+	//
+	// 当前处理进度由 Clara 读取消息后自动更新，可通过 ListAutomationMessages 获取。
+	//
 	// Deprecated: do not use.
 	MarkAutomationMessageRead(context.Context, *connect.Request[v1.MarkAutomationMessageReadRequest]) (*connect.Response[v1.MarkAutomationMessageReadResponse], error)
+	// DeleteAutomationMessage 删除指定自动化收件消息。
 	DeleteAutomationMessage(context.Context, *connect.Request[v1.DeleteAutomationMessageRequest]) (*connect.Response[v1.DeleteAutomationMessageResponse], error)
+	// RunAutomationNow 立即触发一次支持手动运行的 Cron 自动化。
 	RunAutomationNow(context.Context, *connect.Request[v1.RunAutomationNowRequest]) (*connect.Response[v1.RunAutomationNowResponse], error)
+	// GetAutomationInboxToken 读取 HTTP 自动化收件箱的地址和可读取的令牌。
 	GetAutomationInboxToken(context.Context, *connect.Request[v1.GetAutomationInboxTokenRequest]) (*connect.Response[v1.GetAutomationInboxTokenResponse], error)
+	// RotateAutomationInboxToken 为 HTTP 自动化收件箱轮换令牌。
 	RotateAutomationInboxToken(context.Context, *connect.Request[v1.RotateAutomationInboxTokenRequest]) (*connect.Response[v1.RotateAutomationInboxTokenResponse], error)
+	// ListChannels 列出当前账号配置的外部消息渠道。
 	ListChannels(context.Context, *connect.Request[v1.ListChannelsRequest]) (*connect.Response[v1.ListChannelsResponse], error)
+	// PutChannel 创建或更新当前账号的一项外部消息渠道。
 	PutChannel(context.Context, *connect.Request[v1.PutChannelRequest]) (*connect.Response[v1.PutChannelResponse], error)
+	// DeleteChannel 删除指定外部消息渠道。
 	DeleteChannel(context.Context, *connect.Request[v1.DeleteChannelRequest]) (*connect.Response[v1.DeleteChannelResponse], error)
+	// StartWeChat 发起微信渠道的二维码登录。
 	StartWeChat(context.Context, *connect.Request[v1.StartWeChatRequest]) (*connect.Response[v1.StartWeChatResponse], error)
+	// CheckWeChat 查询微信扫码登录进度，确认后保存渠道。
 	CheckWeChat(context.Context, *connect.Request[v1.CheckWeChatRequest]) (*connect.Response[v1.CheckWeChatResponse], error)
+	// GetDiagnostics 读取站点的账号、执行轮次和 Blob 存储统计。
+	//
+	// 需要管理员权限。
 	GetDiagnostics(context.Context, *connect.Request[v1.GetDiagnosticsRequest]) (*connect.Response[v1.GetDiagnosticsResponse], error)
+	// GetAdminAccount 读取指定账号的资料。
+	//
+	// 需要管理员权限。
 	GetAdminAccount(context.Context, *connect.Request[v1.GetAdminAccountRequest]) (*connect.Response[v1.GetAdminAccountResponse], error)
+	// EditAccount 编辑指定账号的资料、角色、启用状态或密码。
+	//
+	// 需要管理员权限。
 	EditAccount(context.Context, *connect.Request[v1.EditAccountRequest]) (*connect.Response[v1.EditAccountResponse], error)
+	// IssueLoginLink 为指定账号签发短期、一次性登录授权。
+	//
+	// 需要管理员权限。
 	IssueLoginLink(context.Context, *connect.Request[v1.IssueLoginLinkRequest]) (*connect.Response[v1.IssueLoginLinkResponse], error)
+	// RedeemLoginLink 将一次性登录授权兑换为会话令牌。
+	//
+	// 此接口无需会话令牌。
 	RedeemLoginLink(context.Context, *connect.Request[v1.RedeemLoginLinkRequest]) (*connect.Response[v1.RedeemLoginLinkResponse], error)
+	// RevealModelChannelValue 读取指定模型渠道的受保护配置值。
+	//
+	// 需要管理员权限。
 	RevealModelChannelValue(context.Context, *connect.Request[v1.RevealModelChannelValueRequest]) (*connect.Response[v1.RevealModelChannelValueResponse], error)
+	// SwitchManagedModelUpstream 切换托管模型的上游选择方式或当前候选。
+	//
+	// 需要管理员权限。
 	SwitchManagedModelUpstream(context.Context, *connect.Request[v1.SwitchManagedModelUpstreamRequest]) (*connect.Response[v1.SwitchManagedModelUpstreamResponse], error)
+	// ListRoutingOptions 列出可用于模型路由的上游选项。
+	//
+	// 需要管理员权限。
 	ListRoutingOptions(context.Context, *connect.Request[v1.ListRoutingOptionsRequest]) (*connect.Response[v1.ListRoutingOptionsResponse], error)
+	// DiscoverChannelModels 从指定上游发现并分页返回模型列表。
+	//
+	// 需要管理员权限。
 	DiscoverChannelModels(context.Context, *connect.Request[v1.DiscoverChannelModelsRequest]) (*connect.Response[v1.DiscoverChannelModelsResponse], error)
+	// ListModelChannels 列出模型渠道及其配置摘要。
+	//
+	// 需要管理员权限。
 	ListModelChannels(context.Context, *connect.Request[v1.ListModelChannelsRequest]) (*connect.Response[v1.ListModelChannelsResponse], error)
+	// PutModelChannel 创建或更新模型渠道及其模型配置。
+	//
+	// 需要管理员权限。
 	PutModelChannel(context.Context, *connect.Request[v1.PutModelChannelRequest]) (*connect.Response[v1.PutModelChannelResponse], error)
+	// DeleteModelChannel 删除指定模型渠道。
+	//
+	// 需要管理员权限。
 	DeleteModelChannel(context.Context, *connect.Request[v1.DeleteModelChannelRequest]) (*connect.Response[v1.DeleteModelChannelResponse], error)
+	// ListManagedModels 列出托管模型与当前路由配置。
+	//
+	// 需要管理员权限。
 	ListManagedModels(context.Context, *connect.Request[v1.ListManagedModelsRequest]) (*connect.Response[v1.ListManagedModelsResponse], error)
+	// PutManagedModel 创建或更新一个托管模型。
+	//
+	// 需要管理员权限。
 	PutManagedModel(context.Context, *connect.Request[v1.PutManagedModelRequest]) (*connect.Response[v1.PutManagedModelResponse], error)
+	// DeleteManagedModel 删除指定托管模型。
+	//
+	// 需要管理员权限。
 	DeleteManagedModel(context.Context, *connect.Request[v1.DeleteManagedModelRequest]) (*connect.Response[v1.DeleteManagedModelResponse], error)
+	// GetRequestLogBody 读取已保存的请求日志正文。
+	//
+	// 需要管理员权限。
 	GetRequestLogBody(context.Context, *connect.Request[v1.GetRequestLogBodyRequest]) (*connect.Response[v1.GetRequestLogBodyResponse], error)
+	// CreateRequestLogExport 为符合条件的请求日志生成短期下载凭据。
+	//
+	// 需要管理员权限。
 	CreateRequestLogExport(context.Context, *connect.Request[v1.CreateRequestLogExportRequest]) (*connect.Response[v1.CreateRequestLogExportResponse], error)
+	// ListRequestLogs 分页查询模型请求日志。
+	//
+	// 需要管理员权限。
 	ListRequestLogs(context.Context, *connect.Request[v1.ListRequestLogsRequest]) (*connect.Response[v1.ListRequestLogsResponse], error)
+	// WatchRequestLogs 订阅模型请求日志的实时变更。
+	//
+	// 需要管理员权限。每个数据帧承载 WatchRequestLogsResponse，可表示日志变更、速度采样或心跳。
+	// 收到重置标记后流结束，客户端应重新分页读取。
 	WatchRequestLogs(context.Context, *connect.Request[v1.WatchRequestLogsRequest]) (*connect.ServerStreamForClient[v1.WatchRequestLogsResponse], error)
+	// ClearRequestLogs 清除指定时间范围内已结束的模型请求日志。
+	//
+	// 需要管理员权限。
 	ClearRequestLogs(context.Context, *connect.Request[v1.ClearRequestLogsRequest]) (*connect.Response[v1.ClearRequestLogsResponse], error)
+	// GetLogRetention 读取请求日志及审计日志的保留策略。
+	//
+	// 需要管理员权限。
 	GetLogRetention(context.Context, *connect.Request[v1.GetLogRetentionRequest]) (*connect.Response[v1.GetLogRetentionResponse], error)
+	// SetLogRetention 更新请求日志及审计日志的保留策略。
+	//
+	// 需要管理员权限。
 	SetLogRetention(context.Context, *connect.Request[v1.SetLogRetentionRequest]) (*connect.Response[v1.SetLogRetentionResponse], error)
+	// ExportRequestLogs 流式导出符合筛选条件的请求日志 JSONL。
+	//
+	// 需要管理员权限。每个数据帧承载 ExportRequestLogsResponse，按顺序拼接其中的 JSONL 数据块。
+	// 全部记录发送后流结束。
 	ExportRequestLogs(context.Context, *connect.Request[v1.ExportRequestLogsRequest]) (*connect.ServerStreamForClient[v1.ExportRequestLogsResponse], error)
+	// ExportAudit 流式导出符合筛选条件的审计日志 JSONL。
+	//
+	// 需要管理员权限。每个数据帧承载 ExportAuditResponse，按顺序拼接其中的 JSONL 数据块。
+	// 全部记录发送后流结束。
 	ExportAudit(context.Context, *connect.Request[v1.ExportAuditRequest]) (*connect.ServerStreamForClient[v1.ExportAuditResponse], error)
+	// GetConversationContext 读取指定会话的工作上下文快照和模型运行指标，可分页查看消息。
 	GetConversationContext(context.Context, *connect.Request[v1.GetConversationContextRequest]) (*connect.Response[v1.GetConversationContextResponse], error)
 }
 
@@ -2020,130 +2227,337 @@ func (c *cloudServiceClient) GetConversationContext(ctx context.Context, req *co
 
 // CloudServiceHandler is an implementation of the clara.v1.CloudService service.
 type CloudServiceHandler interface {
+	// GetClara 读取当前账号的常驻 Clara 状态，首次访问时初始化常驻会话。
 	GetClara(context.Context, *connect.Request[v1.GetClaraRequest]) (*connect.Response[v1.GetClaraResponse], error)
+	// SendClaraMessage 向常驻 Clara 发送或排队一条消息，返回消息与执行状态。
 	SendClaraMessage(context.Context, *connect.Request[v1.SendClaraMessageRequest]) (*connect.Response[v1.SendClaraMessageResponse], error)
+	// GetClaraTimeline 分页读取常驻 Clara 的时间线、上下文操作和消息表态。
 	GetClaraTimeline(context.Context, *connect.Request[v1.GetClaraTimelineRequest]) (*connect.Response[v1.GetClaraTimelineResponse], error)
+	// SetClaraMessageReaction 设置当前账号对常驻 Clara 消息的表态，传空字符串可撤销。
 	SetClaraMessageReaction(context.Context, *connect.Request[v1.SetClaraMessageReactionRequest]) (*connect.Response[v1.SetClaraMessageReactionResponse], error)
+	// WatchClara 从指定事件游标继续接收常驻 Clara 的时间线事件。
+	//
+	// 每个数据帧承载 WatchClaraResponse，空消息为心跳。游标过期时重新读取时间线。
+	// 订阅持续至客户端取消或服务端结束。
 	WatchClara(context.Context, *connect.Request[v1.WatchClaraRequest], *connect.ServerStream[v1.WatchClaraResponse]) error
+	// StopClaraRun 停止常驻 Clara 的指定执行轮次或上下文操作。
 	StopClaraRun(context.Context, *connect.Request[v1.StopClaraRunRequest]) (*connect.Response[v1.StopClaraRunResponse], error)
+	// RewriteClaraContext 重写常驻 Clara 的工作上下文，操作可选择折叠或压缩。
 	RewriteClaraContext(context.Context, *connect.Request[v1.RewriteClaraContextRequest]) (*connect.Response[v1.RewriteClaraContextResponse], error)
+	// FoldConversation 折叠普通会话工作上下文中的较早交流，保留最近交流。
 	FoldConversation(context.Context, *connect.Request[v1.FoldConversationRequest]) (*connect.Response[v1.FoldConversationResponse], error)
+	// UpdateComposerSettings 按版本更新当前账号的消息编辑器设置。
 	UpdateComposerSettings(context.Context, *connect.Request[v1.UpdateComposerSettingsRequest]) (*connect.Response[v1.UpdateComposerSettingsResponse], error)
+	// GetMessageQueue 读取指定会话的等待消息、暂停标记及队列版本。
 	GetMessageQueue(context.Context, *connect.Request[v1.GetMessageQueueRequest]) (*connect.Response[v1.GetMessageQueueResponse], error)
+	// UpdateMessageQueue 按当前版本撤回、移除或立即发送等待消息，也可恢复暂停的队列。
 	UpdateMessageQueue(context.Context, *connect.Request[v1.UpdateMessageQueueRequest]) (*connect.Response[v1.UpdateMessageQueueResponse], error)
+	// GetPreferences 读取当前账号的外观、侧栏和消息编辑器设置及各自版本。
 	GetPreferences(context.Context, *connect.Request[v1.GetPreferencesRequest]) (*connect.Response[v1.GetPreferencesResponse], error)
+	// UpdateAppearance 按版本更新当前账号的外观设置。
 	UpdateAppearance(context.Context, *connect.Request[v1.UpdateAppearanceRequest]) (*connect.Response[v1.UpdateAppearanceResponse], error)
+	// UpdateSidebarSettings 按版本更新当前账号的侧栏设置。
 	UpdateSidebarSettings(context.Context, *connect.Request[v1.UpdateSidebarSettingsRequest]) (*connect.Response[v1.UpdateSidebarSettingsResponse], error)
+	// GetSidebar 读取当前账号的侧栏分组及变更版本。
 	GetSidebar(context.Context, *connect.Request[v1.GetSidebarRequest]) (*connect.Response[v1.GetSidebarResponse], error)
+	// PutSidebarGroup 按版本创建或更新侧栏分组。
 	PutSidebarGroup(context.Context, *connect.Request[v1.PutSidebarGroupRequest]) (*connect.Response[v1.PutSidebarGroupResponse], error)
+	// DeleteSidebarGroup 按版本删除侧栏分组，并将其会话移到未分组列表。
 	DeleteSidebarGroup(context.Context, *connect.Request[v1.DeleteSidebarGroupRequest]) (*connect.Response[v1.DeleteSidebarGroupResponse], error)
+	// ReorderSidebar 按版本保存侧栏分组与会话顺序。
 	ReorderSidebar(context.Context, *connect.Request[v1.ReorderSidebarRequest]) (*connect.Response[v1.ReorderSidebarResponse], error)
+	// MoveSidebarConversation 按版本将指定会话移到目标分组，并可同时设置目标列表的顺序。
 	MoveSidebarConversation(context.Context, *connect.Request[v1.MoveSidebarConversationRequest]) (*connect.Response[v1.MoveSidebarConversationResponse], error)
+	// GetAuthMethods 查询站点是否开放密码注册及已启用的 OpenID Connect 登录方式。
+	//
+	// 此接口无需会话令牌。
 	GetAuthMethods(context.Context, *connect.Request[v1.GetAuthMethodsRequest]) (*connect.Response[v1.GetAuthMethodsResponse], error)
+	// ChangePassword 校验旧密码并设置新密码。
 	ChangePassword(context.Context, *connect.Request[v1.ChangePasswordRequest]) (*connect.Response[v1.ChangePasswordResponse], error)
+	// ListSessions 列出当前账号尚未过期的登录会话。
 	ListSessions(context.Context, *connect.Request[v1.ListSessionsRequest]) (*connect.Response[v1.ListSessionsResponse], error)
+	// RevokeSession 撤销属于当前账号的指定登录会话。
 	RevokeSession(context.Context, *connect.Request[v1.RevokeSessionRequest]) (*connect.Response[v1.RevokeSessionResponse], error)
+	// GetAPIKey 读取当前账号的模型中继 API 密钥摘要。
 	GetAPIKey(context.Context, *connect.Request[v1.GetAPIKeyRequest]) (*connect.Response[v1.GetAPIKeyResponse], error)
+	// RotateAPIKey 轮换模型中继 API 密钥，并在本次响应中返回新密钥。
 	RotateAPIKey(context.Context, *connect.Request[v1.RotateAPIKeyRequest]) (*connect.Response[v1.RotateAPIKeyResponse], error)
+	// ListAccounts 分页查询账号，支持按关键词、角色、启用状态和创建时间筛选。
+	//
+	// 需要管理员权限。
 	ListAccounts(context.Context, *connect.Request[v1.ListAccountsRequest]) (*connect.Response[v1.ListAccountsResponse], error)
+	// CreateAccount 为指定邮箱创建账号。
+	//
+	// 需要管理员权限。
 	CreateAccount(context.Context, *connect.Request[v1.CreateAccountRequest]) (*connect.Response[v1.CreateAccountResponse], error)
+	// DeleteAccount 删除指定账号。
+	//
+	// 需要管理员权限。
 	DeleteAccount(context.Context, *connect.Request[v1.DeleteAccountRequest]) (*connect.Response[v1.DeleteAccountResponse], error)
+	// ListAudit 分页查询审计记录。
+	//
+	// 需要管理员权限。
 	ListAudit(context.Context, *connect.Request[v1.ListAuditRequest]) (*connect.Response[v1.ListAuditResponse], error)
+	// Register 使用邮箱和密码自助注册，并返回登录会话。
+	//
+	// 此接口无需会话令牌。站点必须开放密码注册。
 	Register(context.Context, *connect.Request[v1.RegisterRequest]) (*connect.Response[v1.RegisterResponse], error)
+	// Login 使用邮箱和密码登录，并返回登录会话。
+	//
+	// 此接口无需会话令牌。
 	Login(context.Context, *connect.Request[v1.LoginRequest]) (*connect.Response[v1.LoginResponse], error)
+	// Logout 撤销请求中提供的当前会话令牌。
 	Logout(context.Context, *connect.Request[v1.LogoutRequest]) (*connect.Response[v1.LogoutResponse], error)
+	// GetUsage 读取当前账号本月令牌用量、文件存储用量及配额。
 	GetUsage(context.Context, *connect.Request[v1.GetUsageRequest]) (*connect.Response[v1.GetUsageResponse], error)
+	// GetAccount 读取当前登录账号资料。
 	GetAccount(context.Context, *connect.Request[v1.GetAccountRequest]) (*connect.Response[v1.GetAccountResponse], error)
+	// UpdateAccount 更新当前账号是否实时显示执行详情。
 	UpdateAccount(context.Context, *connect.Request[v1.UpdateAccountRequest]) (*connect.Response[v1.UpdateAccountResponse], error)
+	// ListModels 列出当前账号可选的模型和推理档位。
 	ListModels(context.Context, *connect.Request[v1.ListModelsRequest]) (*connect.Response[v1.ListModelsResponse], error)
+	// SetConversationPresentation 更新普通会话或常驻 Clara 的外观和模型偏好。
 	SetConversationPresentation(context.Context, *connect.Request[v1.SetConversationPresentationRequest]) (*connect.Response[v1.SetConversationPresentationResponse], error)
+	// ControlClara 暂停、重启或重置当前账号的常驻 Clara。
 	ControlClara(context.Context, *connect.Request[v1.ControlClaraRequest]) (*connect.Response[v1.ControlClaraResponse], error)
+	// ListConversations 列出当前账号可见的会话。
 	ListConversations(context.Context, *connect.Request[v1.ListConversationsRequest]) (*connect.Response[v1.ListConversationsResponse], error)
+	// ListConversationActivity 读取当前账号的会话执行状态、未读进度及最近回复预览。
 	ListConversationActivity(context.Context, *connect.Request[v1.ListConversationActivityRequest]) (*connect.Response[v1.ListConversationActivityResponse], error)
+	// WatchConversationWorkspace 订阅会话工作区快照、后续变更和可选的时间线事件。
+	//
+	// 每个数据帧承载 WatchConversationWorkspaceResponse，首帧是工作区快照，空消息为心跳。
+	// 时间线订阅错误在流内报告，工作区订阅可继续。
 	WatchConversationWorkspace(context.Context, *connect.Request[v1.WatchConversationWorkspaceRequest], *connect.ServerStream[v1.WatchConversationWorkspaceResponse]) error
+	// MarkConversationRead 推进指定会话的已读回复位置。
 	MarkConversationRead(context.Context, *connect.Request[v1.MarkConversationReadRequest]) (*connect.Response[v1.MarkConversationReadResponse], error)
+	// CreateConversation 创建会话，可指定项目、临时状态和幂等键。也可获取或初始化账号的常驻 Clara 会话。
 	CreateConversation(context.Context, *connect.Request[v1.CreateConversationRequest]) (*connect.Response[v1.CreateConversationResponse], error)
+	// SaveTemporaryConversation 将临时普通会话保存为持久会话。
 	SaveTemporaryConversation(context.Context, *connect.Request[v1.SaveTemporaryConversationRequest]) (*connect.Response[v1.SaveTemporaryConversationResponse], error)
+	// DiscardTemporaryConversation 丢弃临时普通会话。
 	DiscardTemporaryConversation(context.Context, *connect.Request[v1.DiscardTemporaryConversationRequest]) (*connect.Response[v1.DiscardTemporaryConversationResponse], error)
+	// UpdateConversation 更新会话名称、普通会话的归档状态或常驻 Clara 的详情显示设置。
 	UpdateConversation(context.Context, *connect.Request[v1.UpdateConversationRequest]) (*connect.Response[v1.UpdateConversationResponse], error)
+	// SetConversationLocked 锁定或解锁普通会话。
 	SetConversationLocked(context.Context, *connect.Request[v1.SetConversationLockedRequest]) (*connect.Response[v1.SetConversationLockedResponse], error)
+	// BranchConversation 从指定普通会话分支，可复制到指定消息处的历史。
 	BranchConversation(context.Context, *connect.Request[v1.BranchConversationRequest]) (*connect.Response[v1.BranchConversationResponse], error)
+	// CompressConversation 使用模型压缩指定会话的工作上下文。
 	CompressConversation(context.Context, *connect.Request[v1.CompressConversationRequest]) (*connect.Response[v1.CompressConversationResponse], error)
+	// SetPlanMode 开启或关闭普通会话的计划模式。
 	SetPlanMode(context.Context, *connect.Request[v1.SetPlanModeRequest]) (*connect.Response[v1.SetPlanModeResponse], error)
+	// ApprovePlan 批准指定会话的最新有效计划，并开启执行轮次。
 	ApprovePlan(context.Context, *connect.Request[v1.ApprovePlanRequest]) (*connect.Response[v1.ApprovePlanResponse], error)
+	// SetMessageFeedback 设置或清除当前账号对一条普通会话消息的反馈。
 	SetMessageFeedback(context.Context, *connect.Request[v1.SetMessageFeedbackRequest]) (*connect.Response[v1.SetMessageFeedbackResponse], error)
+	// ListAdminMessageFeedback 分页查询账号提交的消息反馈。
+	//
+	// 需要管理员权限。
 	ListAdminMessageFeedback(context.Context, *connect.Request[v1.ListAdminMessageFeedbackRequest]) (*connect.Response[v1.ListAdminMessageFeedbackResponse], error)
+	// GetAdminMessageFeedback 读取指定消息反馈的快照和相关详情。
+	//
+	// 需要管理员权限。
 	GetAdminMessageFeedback(context.Context, *connect.Request[v1.GetAdminMessageFeedbackRequest]) (*connect.Response[v1.GetAdminMessageFeedbackResponse], error)
+	// GetToolCallDetails 读取当前会话中某次工具调用的参数、结果与截断状态。
 	GetToolCallDetails(context.Context, *connect.Request[v1.GetToolCallDetailsRequest]) (*connect.Response[v1.GetToolCallDetailsResponse], error)
+	// GetGoal 读取普通会话的当前目标与预算用量。
 	GetGoal(context.Context, *connect.Request[v1.GetGoalRequest]) (*connect.Response[v1.GetGoalResponse], error)
+	// SetGoal 为普通会话创建、暂停、恢复或停止目标。
 	SetGoal(context.Context, *connect.Request[v1.SetGoalRequest]) (*connect.Response[v1.SetGoalResponse], error)
+	// DeleteConversation 删除指定普通会话。
 	DeleteConversation(context.Context, *connect.Request[v1.DeleteConversationRequest]) (*connect.Response[v1.DeleteConversationResponse], error)
+	// GetTimeline 分页读取会话的消息、轮次、执行过程和队列状态。
 	GetTimeline(context.Context, *connect.Request[v1.GetTimelineRequest]) (*connect.Response[v1.GetTimelineResponse], error)
+	// SendMessage 向普通会话发送或排队消息，或将消息补充到正在运行的轮次。
 	SendMessage(context.Context, *connect.Request[v1.SendMessageRequest]) (*connect.Response[v1.SendMessageResponse], error)
+	// RegenerateReply 根据当前仍可重试的轮次或回复消息重新生成答复。
 	RegenerateReply(context.Context, *connect.Request[v1.RegenerateReplyRequest]) (*connect.Response[v1.RegenerateReplyResponse], error)
+	// AnswerQuestion 提交对执行中待回答问题的答案或跳过决定。
 	AnswerQuestion(context.Context, *connect.Request[v1.AnswerQuestionRequest]) (*connect.Response[v1.AnswerQuestionResponse], error)
+	// ConfirmInterruptedTurn 确认已核对中断时不确定的外部操作，解除该轮次的确认等待。
 	ConfirmInterruptedTurn(context.Context, *connect.Request[v1.ConfirmInterruptedTurnRequest]) (*connect.Response[v1.ConfirmInterruptedTurnResponse], error)
+	// RetryChannelDelivery 重试向外部渠道发送指定轮次的回复。
 	RetryChannelDelivery(context.Context, *connect.Request[v1.RetryChannelDeliveryRequest]) (*connect.Response[v1.RetryChannelDeliveryResponse], error)
+	// StopTurn 停止指定普通会话的执行轮次或上下文操作。
 	StopTurn(context.Context, *connect.Request[v1.StopTurnRequest]) (*connect.Response[v1.StopTurnResponse], error)
+	// WatchConversation 从指定事件游标继续接收会话时间线事件。
+	//
+	// 每个数据帧承载 WatchConversationResponse，空消息为心跳。游标过期时重新读取时间线。
+	// 订阅持续至客户端取消或服务端结束。
 	WatchConversation(context.Context, *connect.Request[v1.WatchConversationRequest], *connect.ServerStream[v1.WatchConversationResponse]) error
+	// SearchMessages 按关键词搜索当前账号可见的消息。
 	SearchMessages(context.Context, *connect.Request[v1.SearchMessagesRequest]) (*connect.Response[v1.SearchMessagesResponse], error)
+	// CreateDownload 为工作空间文件创建短期下载凭据。
 	CreateDownload(context.Context, *connect.Request[v1.CreateDownloadRequest]) (*connect.Response[v1.CreateDownloadResponse], error)
+	// MakeDirectory 在工作空间中创建目录。
 	MakeDirectory(context.Context, *connect.Request[v1.MakeDirectoryRequest]) (*connect.Response[v1.MakeDirectoryResponse], error)
+	// MoveFile 将文件或目录移动到指定路径。
 	MoveFile(context.Context, *connect.Request[v1.MoveFileRequest]) (*connect.Response[v1.MoveFileResponse], error)
+	// CopyFile 将文件或目录复制到指定路径。
 	CopyFile(context.Context, *connect.Request[v1.CopyFileRequest]) (*connect.Response[v1.CopyFileResponse], error)
+	// DeleteFile 删除工作空间文件或目录。
 	DeleteFile(context.Context, *connect.Request[v1.DeleteFileRequest]) (*connect.Response[v1.DeleteFileResponse], error)
+	// ListTrash 列出回收站中可恢复的文件和目录。
 	ListTrash(context.Context, *connect.Request[v1.ListTrashRequest]) (*connect.Response[v1.ListTrashResponse], error)
+	// RestoreTrash 恢复指定回收站条目。
 	RestoreTrash(context.Context, *connect.Request[v1.RestoreTrashRequest]) (*connect.Response[v1.RestoreTrashResponse], error)
+	// PurgeTrash 永久删除指定回收站条目。
 	PurgeTrash(context.Context, *connect.Request[v1.PurgeTrashRequest]) (*connect.Response[v1.PurgeTrashResponse], error)
+	// ClearTrash 永久删除回收站中的全部条目。
 	ClearTrash(context.Context, *connect.Request[v1.ClearTrashRequest]) (*connect.Response[v1.ClearTrashResponse], error)
+	// ProbeDevice 探测指定设备的连接状态及主机指纹。
 	ProbeDevice(context.Context, *connect.Request[v1.ProbeDeviceRequest]) (*connect.Response[v1.ProbeDeviceResponse], error)
+	// ListFiles 列出工作空间指定目录中的条目。
 	ListFiles(context.Context, *connect.Request[v1.ListFilesRequest]) (*connect.Response[v1.ListFilesResponse], error)
+	// ListSkills 按批次流式列出当前账号可用的技能。
+	//
+	// 每个数据帧承载一批技能 ListSkillsResponse。接收完所有批次后流正常结束。
 	ListSkills(context.Context, *connect.Request[v1.ListSkillsRequest], *connect.ServerStream[v1.ListSkillsResponse]) error
+	// ListDevices 列出当前账号配置的 SSH 设备。
 	ListDevices(context.Context, *connect.Request[v1.ListDevicesRequest]) (*connect.Response[v1.ListDevicesResponse], error)
+	// PutDevice 保存当前账号的一项 SSH 设备配置。
 	PutDevice(context.Context, *connect.Request[v1.PutDeviceRequest]) (*connect.Response[v1.PutDeviceResponse], error)
+	// GetSpeech 读取语音合成可用性、音色和当前账号偏好。
 	GetSpeech(context.Context, *connect.Request[v1.GetSpeechRequest]) (*connect.Response[v1.GetSpeechResponse], error)
+	// SetSpeech 更新当前账号的语音合成偏好。
 	SetSpeech(context.Context, *connect.Request[v1.SetSpeechRequest]) (*connect.Response[v1.SetSpeechResponse], error)
+	// SynthesizeSpeech 按当前或指定的音色合成文本语音。
 	SynthesizeSpeech(context.Context, *connect.Request[v1.SynthesizeSpeechRequest]) (*connect.Response[v1.SynthesizeSpeechResponse], error)
+	// ListAutomations 列出当前账号的自动化规则。
 	ListAutomations(context.Context, *connect.Request[v1.ListAutomationsRequest]) (*connect.Response[v1.ListAutomationsResponse], error)
+	// PutAutomation 创建或更新当前账号的一项自动化规则。
 	PutAutomation(context.Context, *connect.Request[v1.PutAutomationRequest]) (*connect.Response[v1.PutAutomationResponse], error)
+	// DeleteAutomation 删除自动化规则并清理其未投递任务。
 	DeleteAutomation(context.Context, *connect.Request[v1.DeleteAutomationRequest]) (*connect.Response[v1.DeleteAutomationResponse], error)
+	// ListAutomationMessages 分页读取自动化规则的收件箱消息。
 	ListAutomationMessages(context.Context, *connect.Request[v1.ListAutomationMessagesRequest]) (*connect.Response[v1.ListAutomationMessagesResponse], error)
+	// AddAutomationMessage 向自动化收件箱添加消息并触发 Clara 处理。
 	AddAutomationMessage(context.Context, *connect.Request[v1.AddAutomationMessageRequest]) (*connect.Response[v1.AddAutomationMessageResponse], error)
+	// MarkAutomationMessageRead 已弃用。仅校验自动化收件消息是否可访问。
+	//
+	// 当前处理进度由 Clara 读取消息后自动更新，可通过 ListAutomationMessages 获取。
+	//
 	// Deprecated: do not use.
 	MarkAutomationMessageRead(context.Context, *connect.Request[v1.MarkAutomationMessageReadRequest]) (*connect.Response[v1.MarkAutomationMessageReadResponse], error)
+	// DeleteAutomationMessage 删除指定自动化收件消息。
 	DeleteAutomationMessage(context.Context, *connect.Request[v1.DeleteAutomationMessageRequest]) (*connect.Response[v1.DeleteAutomationMessageResponse], error)
+	// RunAutomationNow 立即触发一次支持手动运行的 Cron 自动化。
 	RunAutomationNow(context.Context, *connect.Request[v1.RunAutomationNowRequest]) (*connect.Response[v1.RunAutomationNowResponse], error)
+	// GetAutomationInboxToken 读取 HTTP 自动化收件箱的地址和可读取的令牌。
 	GetAutomationInboxToken(context.Context, *connect.Request[v1.GetAutomationInboxTokenRequest]) (*connect.Response[v1.GetAutomationInboxTokenResponse], error)
+	// RotateAutomationInboxToken 为 HTTP 自动化收件箱轮换令牌。
 	RotateAutomationInboxToken(context.Context, *connect.Request[v1.RotateAutomationInboxTokenRequest]) (*connect.Response[v1.RotateAutomationInboxTokenResponse], error)
+	// ListChannels 列出当前账号配置的外部消息渠道。
 	ListChannels(context.Context, *connect.Request[v1.ListChannelsRequest]) (*connect.Response[v1.ListChannelsResponse], error)
+	// PutChannel 创建或更新当前账号的一项外部消息渠道。
 	PutChannel(context.Context, *connect.Request[v1.PutChannelRequest]) (*connect.Response[v1.PutChannelResponse], error)
+	// DeleteChannel 删除指定外部消息渠道。
 	DeleteChannel(context.Context, *connect.Request[v1.DeleteChannelRequest]) (*connect.Response[v1.DeleteChannelResponse], error)
+	// StartWeChat 发起微信渠道的二维码登录。
 	StartWeChat(context.Context, *connect.Request[v1.StartWeChatRequest]) (*connect.Response[v1.StartWeChatResponse], error)
+	// CheckWeChat 查询微信扫码登录进度，确认后保存渠道。
 	CheckWeChat(context.Context, *connect.Request[v1.CheckWeChatRequest]) (*connect.Response[v1.CheckWeChatResponse], error)
+	// GetDiagnostics 读取站点的账号、执行轮次和 Blob 存储统计。
+	//
+	// 需要管理员权限。
 	GetDiagnostics(context.Context, *connect.Request[v1.GetDiagnosticsRequest]) (*connect.Response[v1.GetDiagnosticsResponse], error)
+	// GetAdminAccount 读取指定账号的资料。
+	//
+	// 需要管理员权限。
 	GetAdminAccount(context.Context, *connect.Request[v1.GetAdminAccountRequest]) (*connect.Response[v1.GetAdminAccountResponse], error)
+	// EditAccount 编辑指定账号的资料、角色、启用状态或密码。
+	//
+	// 需要管理员权限。
 	EditAccount(context.Context, *connect.Request[v1.EditAccountRequest]) (*connect.Response[v1.EditAccountResponse], error)
+	// IssueLoginLink 为指定账号签发短期、一次性登录授权。
+	//
+	// 需要管理员权限。
 	IssueLoginLink(context.Context, *connect.Request[v1.IssueLoginLinkRequest]) (*connect.Response[v1.IssueLoginLinkResponse], error)
+	// RedeemLoginLink 将一次性登录授权兑换为会话令牌。
+	//
+	// 此接口无需会话令牌。
 	RedeemLoginLink(context.Context, *connect.Request[v1.RedeemLoginLinkRequest]) (*connect.Response[v1.RedeemLoginLinkResponse], error)
+	// RevealModelChannelValue 读取指定模型渠道的受保护配置值。
+	//
+	// 需要管理员权限。
 	RevealModelChannelValue(context.Context, *connect.Request[v1.RevealModelChannelValueRequest]) (*connect.Response[v1.RevealModelChannelValueResponse], error)
+	// SwitchManagedModelUpstream 切换托管模型的上游选择方式或当前候选。
+	//
+	// 需要管理员权限。
 	SwitchManagedModelUpstream(context.Context, *connect.Request[v1.SwitchManagedModelUpstreamRequest]) (*connect.Response[v1.SwitchManagedModelUpstreamResponse], error)
+	// ListRoutingOptions 列出可用于模型路由的上游选项。
+	//
+	// 需要管理员权限。
 	ListRoutingOptions(context.Context, *connect.Request[v1.ListRoutingOptionsRequest]) (*connect.Response[v1.ListRoutingOptionsResponse], error)
+	// DiscoverChannelModels 从指定上游发现并分页返回模型列表。
+	//
+	// 需要管理员权限。
 	DiscoverChannelModels(context.Context, *connect.Request[v1.DiscoverChannelModelsRequest]) (*connect.Response[v1.DiscoverChannelModelsResponse], error)
+	// ListModelChannels 列出模型渠道及其配置摘要。
+	//
+	// 需要管理员权限。
 	ListModelChannels(context.Context, *connect.Request[v1.ListModelChannelsRequest]) (*connect.Response[v1.ListModelChannelsResponse], error)
+	// PutModelChannel 创建或更新模型渠道及其模型配置。
+	//
+	// 需要管理员权限。
 	PutModelChannel(context.Context, *connect.Request[v1.PutModelChannelRequest]) (*connect.Response[v1.PutModelChannelResponse], error)
+	// DeleteModelChannel 删除指定模型渠道。
+	//
+	// 需要管理员权限。
 	DeleteModelChannel(context.Context, *connect.Request[v1.DeleteModelChannelRequest]) (*connect.Response[v1.DeleteModelChannelResponse], error)
+	// ListManagedModels 列出托管模型与当前路由配置。
+	//
+	// 需要管理员权限。
 	ListManagedModels(context.Context, *connect.Request[v1.ListManagedModelsRequest]) (*connect.Response[v1.ListManagedModelsResponse], error)
+	// PutManagedModel 创建或更新一个托管模型。
+	//
+	// 需要管理员权限。
 	PutManagedModel(context.Context, *connect.Request[v1.PutManagedModelRequest]) (*connect.Response[v1.PutManagedModelResponse], error)
+	// DeleteManagedModel 删除指定托管模型。
+	//
+	// 需要管理员权限。
 	DeleteManagedModel(context.Context, *connect.Request[v1.DeleteManagedModelRequest]) (*connect.Response[v1.DeleteManagedModelResponse], error)
+	// GetRequestLogBody 读取已保存的请求日志正文。
+	//
+	// 需要管理员权限。
 	GetRequestLogBody(context.Context, *connect.Request[v1.GetRequestLogBodyRequest]) (*connect.Response[v1.GetRequestLogBodyResponse], error)
+	// CreateRequestLogExport 为符合条件的请求日志生成短期下载凭据。
+	//
+	// 需要管理员权限。
 	CreateRequestLogExport(context.Context, *connect.Request[v1.CreateRequestLogExportRequest]) (*connect.Response[v1.CreateRequestLogExportResponse], error)
+	// ListRequestLogs 分页查询模型请求日志。
+	//
+	// 需要管理员权限。
 	ListRequestLogs(context.Context, *connect.Request[v1.ListRequestLogsRequest]) (*connect.Response[v1.ListRequestLogsResponse], error)
+	// WatchRequestLogs 订阅模型请求日志的实时变更。
+	//
+	// 需要管理员权限。每个数据帧承载 WatchRequestLogsResponse，可表示日志变更、速度采样或心跳。
+	// 收到重置标记后流结束，客户端应重新分页读取。
 	WatchRequestLogs(context.Context, *connect.Request[v1.WatchRequestLogsRequest], *connect.ServerStream[v1.WatchRequestLogsResponse]) error
+	// ClearRequestLogs 清除指定时间范围内已结束的模型请求日志。
+	//
+	// 需要管理员权限。
 	ClearRequestLogs(context.Context, *connect.Request[v1.ClearRequestLogsRequest]) (*connect.Response[v1.ClearRequestLogsResponse], error)
+	// GetLogRetention 读取请求日志及审计日志的保留策略。
+	//
+	// 需要管理员权限。
 	GetLogRetention(context.Context, *connect.Request[v1.GetLogRetentionRequest]) (*connect.Response[v1.GetLogRetentionResponse], error)
+	// SetLogRetention 更新请求日志及审计日志的保留策略。
+	//
+	// 需要管理员权限。
 	SetLogRetention(context.Context, *connect.Request[v1.SetLogRetentionRequest]) (*connect.Response[v1.SetLogRetentionResponse], error)
+	// ExportRequestLogs 流式导出符合筛选条件的请求日志 JSONL。
+	//
+	// 需要管理员权限。每个数据帧承载 ExportRequestLogsResponse，按顺序拼接其中的 JSONL 数据块。
+	// 全部记录发送后流结束。
 	ExportRequestLogs(context.Context, *connect.Request[v1.ExportRequestLogsRequest], *connect.ServerStream[v1.ExportRequestLogsResponse]) error
+	// ExportAudit 流式导出符合筛选条件的审计日志 JSONL。
+	//
+	// 需要管理员权限。每个数据帧承载 ExportAuditResponse，按顺序拼接其中的 JSONL 数据块。
+	// 全部记录发送后流结束。
 	ExportAudit(context.Context, *connect.Request[v1.ExportAuditRequest], *connect.ServerStream[v1.ExportAuditResponse]) error
+	// GetConversationContext 读取指定会话的工作上下文快照和模型运行指标，可分页查看消息。
 	GetConversationContext(context.Context, *connect.Request[v1.GetConversationContextRequest]) (*connect.Response[v1.GetConversationContextResponse], error)
 }
 

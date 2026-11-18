@@ -2,13 +2,14 @@ package agent
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"slices"
 	"time"
 
+	"clara-cloud/ent"
+	"clara-cloud/ent/run"
 	"clara-cloud/internal/agent/prompts"
-	"clara-cloud/internal/db/query"
+	"clara-cloud/internal/db/entstore"
 	"clara-code/pkg/tool"
 )
 
@@ -52,10 +53,11 @@ func (s *Service) faceExpressionTool(j job) tool.Tool {
 		Expression string `json:"expression"`
 	}) (tool.Result, error) {
 		var event faceExpressionEvent
-		err := s.DB.Transaction(ctx, func(tx *sql.Tx) error {
-			if _, err := query.New(tx).AgentFaceRunAuthorized(ctx, query.AgentFaceRunAuthorizedParams{
-				RunID: j.turn, ConversationID: j.conversation, AccountID: j.account,
-			}); err != nil {
+		err := s.DB.Write(ctx, func(tx *ent.Tx) error {
+			if _, err := lockOwnedConversation(ctx, s.DB, tx, j.account, j.conversation); err != nil {
+				return err
+			}
+			if _, err := tx.Run.Query().Where(run.IDEQ(j.turn), run.ConversationIDEQ(j.conversation), run.StateEQ(run.StateRunning)).OnlyID(ctx); err != nil {
 				return err
 			}
 			event = faceExpressionEvent{Expression: input.Expression, ExpiresAt: now() + faceExpressionDuration.Milliseconds()}
@@ -63,7 +65,11 @@ func (s *Service) faceExpressionTool(j job) tool.Tool {
 			if err != nil {
 				return err
 			}
-			return insertEvent(ctx, tx, j.conversation, j.turn, FaceExpressionEventKind, string(body))
+			_, err = s.DB.AppendTimeline(ctx, tx, entstore.TimelineEvent{
+				ConversationID: j.conversation, TurnID: j.turn,
+				Kind: FaceExpressionEventKind, Body: string(body), CreatedAt: now(),
+			})
+			return err
 		})
 		if err != nil {
 			return tool.Result{}, err

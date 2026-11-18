@@ -1,0 +1,15 @@
+version: v2
+plugins:
+  - local: [go, tool, protoc-gen-openapi]
+    out: internal/swagger/docs
+    strategy: all
+    opt:
+      - generate_unbound_methods=true
+      - json_names_for_fields=true
+      - allow_merge=true
+      - merge_file_name=api
+      - openapi_configuration=docs/swagger.yaml
+      - disable_default_errors=true
+      - enable_rpc_deprecation=true
+      - enable_field_deprecation=true
+      - use_allof_for_refs=true

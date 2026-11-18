@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// GetDiagnosticsRequest 请求管理员读取整套部署的运行和存储计数。
 type GetDiagnosticsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -57,13 +58,19 @@ func (*GetDiagnosticsRequest) Descriptor() ([]byte, []int) {
 	return file_clara_v1_observability_proto_rawDescGZIP(), []int{0}
 }
 
+// GetDiagnosticsResponse 返回部署级诊断快照。
 type GetDiagnosticsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Accounts      int64                  `protobuf:"varint,1,opt,name=accounts,proto3" json:"accounts,omitempty"`
-	Queued        int64                  `protobuf:"varint,2,opt,name=queued,proto3" json:"queued,omitempty"`
-	Running       int64                  `protobuf:"varint,3,opt,name=running,proto3" json:"running,omitempty"`
-	Blobs         int64                  `protobuf:"varint,4,opt,name=blobs,proto3" json:"blobs,omitempty"`
-	BlobBytes     int64                  `protobuf:"varint,5,opt,name=blob_bytes,json=blobBytes,proto3" json:"blob_bytes,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 已存在的账号总数。
+	Accounts int64 `protobuf:"varint,1,opt,name=accounts,proto3" json:"accounts,omitempty"`
+	// 当前处于排队状态的执行数。
+	Queued int64 `protobuf:"varint,2,opt,name=queued,proto3" json:"queued,omitempty"`
+	// 当前处于运行状态的执行数。
+	Running int64 `protobuf:"varint,3,opt,name=running,proto3" json:"running,omitempty"`
+	// Blob 存储中的对象数。
+	Blobs int64 `protobuf:"varint,4,opt,name=blobs,proto3" json:"blobs,omitempty"`
+	// Blob 对象大小总和，单位为字节。
+	BlobBytes     int64 `protobuf:"varint,5,opt,name=blob_bytes,json=blobBytes,proto3" json:"blob_bytes,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -133,23 +140,37 @@ func (x *GetDiagnosticsResponse) GetBlobBytes() int64 {
 	return 0
 }
 
+// AuditEntry 记录一项需要审计的操作。
 type AuditEntry struct {
-	state           protoimpl.MessageState `protogen:"open.v1"`
-	Sequence        int64                  `protobuf:"varint,1,opt,name=sequence,proto3" json:"sequence,omitempty"`
-	Actor           string                 `protobuf:"bytes,2,opt,name=actor,proto3" json:"actor,omitempty"`
-	Action          string                 `protobuf:"bytes,3,opt,name=action,proto3" json:"action,omitempty"`
-	Target          string                 `protobuf:"bytes,4,opt,name=target,proto3" json:"target,omitempty"`
-	CreatedAt       int64                  `protobuf:"varint,5,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	Identity        string                 `protobuf:"bytes,6,opt,name=identity,proto3" json:"identity,omitempty"`
-	BeforeJson      string                 `protobuf:"bytes,7,opt,name=before_json,json=beforeJson,proto3" json:"before_json,omitempty"`
-	AfterJson       string                 `protobuf:"bytes,8,opt,name=after_json,json=afterJson,proto3" json:"after_json,omitempty"`
-	DetailsJson     string                 `protobuf:"bytes,9,opt,name=details_json,json=detailsJson,proto3" json:"details_json,omitempty"`
-	Result          string                 `protobuf:"bytes,10,opt,name=result,proto3" json:"result,omitempty"`
-	ActorAccount    *AccountReference      `protobuf:"bytes,11,opt,name=actor_account,json=actorAccount,proto3" json:"actor_account,omitempty"`
-	IdentityAccount *AccountReference      `protobuf:"bytes,12,opt,name=identity_account,json=identityAccount,proto3" json:"identity_account,omitempty"`
-	TargetAccount   *AccountReference      `protobuf:"bytes,13,opt,name=target_account,json=targetAccount,proto3" json:"target_account,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 审计条目序号，可用于列表分页。
+	Sequence int64 `protobuf:"varint,1,opt,name=sequence,proto3" json:"sequence,omitempty"`
+	// 操作发起者的标识。
+	Actor string `protobuf:"bytes,2,opt,name=actor,proto3" json:"actor,omitempty"`
+	// 审计操作名，例如 account.delete。
+	Action string `protobuf:"bytes,3,opt,name=action,proto3" json:"action,omitempty"`
+	// 操作目标的标识。
+	Target string `protobuf:"bytes,4,opt,name=target,proto3" json:"target,omitempty"`
+	// 操作记录时间，Unix 毫秒时间戳。
+	CreatedAt int64 `protobuf:"varint,5,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	// 执行操作时使用的身份标识。
+	Identity string `protobuf:"bytes,6,opt,name=identity,proto3" json:"identity,omitempty"`
+	// 操作前的快照，使用 JSON 文本。没有快照时为空。
+	BeforeJson string `protobuf:"bytes,7,opt,name=before_json,json=beforeJson,proto3" json:"before_json,omitempty"`
+	// 操作后的快照，使用 JSON 文本。没有快照时为空。
+	AfterJson string `protobuf:"bytes,8,opt,name=after_json,json=afterJson,proto3" json:"after_json,omitempty"`
+	// 额外的审计详情，使用 JSON 文本。
+	DetailsJson string `protobuf:"bytes,9,opt,name=details_json,json=detailsJson,proto3" json:"details_json,omitempty"`
+	// 记录的操作结果。
+	Result string `protobuf:"bytes,10,opt,name=result,proto3" json:"result,omitempty"`
+	// 发起者为账号时的账号引用。
+	ActorAccount *AccountReference `protobuf:"bytes,11,opt,name=actor_account,json=actorAccount,proto3" json:"actor_account,omitempty"`
+	// 执行身份为账号时的账号引用。
+	IdentityAccount *AccountReference `protobuf:"bytes,12,opt,name=identity_account,json=identityAccount,proto3" json:"identity_account,omitempty"`
+	// 操作目标为账号时的账号引用。
+	TargetAccount *AccountReference `protobuf:"bytes,13,opt,name=target_account,json=targetAccount,proto3" json:"target_account,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *AuditEntry) Reset() {
@@ -273,15 +294,23 @@ func (x *AuditEntry) GetTargetAccount() *AccountReference {
 	return nil
 }
 
+// LogFilter 描述请求日志或审计查询使用的时间范围和筛选条件。
 type LogFilter struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	From          int64                  `protobuf:"varint,1,opt,name=from,proto3" json:"from,omitempty"`
-	Until         int64                  `protobuf:"varint,2,opt,name=until,proto3" json:"until,omitempty"`
-	Account       string                 `protobuf:"bytes,3,opt,name=account,proto3" json:"account,omitempty"`
-	Model         string                 `protobuf:"bytes,4,opt,name=model,proto3" json:"model,omitempty"`
-	State         string                 `protobuf:"bytes,5,opt,name=state,proto3" json:"state,omitempty"`
-	Actor         string                 `protobuf:"bytes,6,opt,name=actor,proto3" json:"actor,omitempty"`
-	Action        string                 `protobuf:"bytes,7,opt,name=action,proto3" json:"action,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 最早的请求开始时间或审计时间（含），Unix 毫秒时间戳。
+	From int64 `protobuf:"varint,1,opt,name=from,proto3" json:"from,omitempty"`
+	// 最晚的请求开始时间或审计时间（不含），Unix 毫秒时间戳。普通查询为 0 时无上限。
+	Until int64 `protobuf:"varint,2,opt,name=until,proto3" json:"until,omitempty"`
+	// 请求日志的账号标识。留空时不按账号筛选。
+	Account string `protobuf:"bytes,3,opt,name=account,proto3" json:"account,omitempty"`
+	// 请求日志的模型别名。留空时不按模型筛选。
+	Model string `protobuf:"bytes,4,opt,name=model,proto3" json:"model,omitempty"`
+	// 请求日志状态。留空时不按状态筛选。
+	State string `protobuf:"bytes,5,opt,name=state,proto3" json:"state,omitempty"`
+	// 审计操作的发起者或执行身份标识。留空时不筛选。
+	Actor string `protobuf:"bytes,6,opt,name=actor,proto3" json:"actor,omitempty"`
+	// 审计操作名。留空时不按操作名筛选。
+	Action        string `protobuf:"bytes,7,opt,name=action,proto3" json:"action,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -365,10 +394,13 @@ func (x *LogFilter) GetAction() string {
 	return ""
 }
 
+// ListAuditRequest 分页读取管理员可见的审计日志。
 type ListAuditRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Filter        *LogFilter             `protobuf:"bytes,1,opt,name=filter,proto3" json:"filter,omitempty"`
-	Before        int64                  `protobuf:"varint,2,opt,name=before,proto3" json:"before,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 时间、发起者和操作名筛选条件。
+	Filter *LogFilter `protobuf:"bytes,1,opt,name=filter,proto3" json:"filter,omitempty"`
+	// 只返回序号严格小于该值的记录。为 0 时读取最新一页。
+	Before        int64 `protobuf:"varint,2,opt,name=before,proto3" json:"before,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -417,10 +449,13 @@ func (x *ListAuditRequest) GetBefore() int64 {
 	return 0
 }
 
+// ListAuditResponse 返回一页审计日志。
 type ListAuditResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Entries       []*AuditEntry          `protobuf:"bytes,1,rep,name=entries,proto3" json:"entries,omitempty"`
-	NextBefore    int64                  `protobuf:"varint,2,opt,name=next_before,json=nextBefore,proto3" json:"next_before,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 当前页的记录，按序号降序排列，最多 50 条。
+	Entries []*AuditEntry `protobuf:"bytes,1,rep,name=entries,proto3" json:"entries,omitempty"`
+	// 读取较早一页时传给 before。为 0 时无更早记录。
+	NextBefore    int64 `protobuf:"varint,2,opt,name=next_before,json=nextBefore,proto3" json:"next_before,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -469,11 +504,15 @@ func (x *ListAuditResponse) GetNextBefore() int64 {
 	return 0
 }
 
+// AccountReference 是日志、审计和反馈中使用的账号引用。
 type AccountReference struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Label         string                 `protobuf:"bytes,2,opt,name=label,proto3" json:"label,omitempty"`
-	Deleted       bool                   `protobuf:"varint,3,opt,name=deleted,proto3" json:"deleted,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 账号标识。
+	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// 账号显示名或邮箱。已删除账号可使用历史标签。
+	Label string `protobuf:"bytes,2,opt,name=label,proto3" json:"label,omitempty"`
+	// 原账号已经不存在时为 true。
+	Deleted       bool `protobuf:"varint,3,opt,name=deleted,proto3" json:"deleted,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -529,13 +568,19 @@ func (x *AccountReference) GetDeleted() bool {
 	return false
 }
 
+// RequestUpstream 描述日志记录的上游模型目标。
 type RequestUpstream struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	ChannelId     string                 `protobuf:"bytes,1,opt,name=channel_id,json=channelId,proto3" json:"channel_id,omitempty"`
-	ChannelName   string                 `protobuf:"bytes,2,opt,name=channel_name,json=channelName,proto3" json:"channel_name,omitempty"`
-	Model         string                 `protobuf:"bytes,3,opt,name=model,proto3" json:"model,omitempty"`
-	Protocol      string                 `protobuf:"bytes,4,opt,name=protocol,proto3" json:"protocol,omitempty"`
-	KeyName       string                 `protobuf:"bytes,5,opt,name=key_name,json=keyName,proto3" json:"key_name,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 上游渠道标识。
+	ChannelId string `protobuf:"bytes,1,opt,name=channel_id,json=channelId,proto3" json:"channel_id,omitempty"`
+	// 请求发生时记录的渠道名称。
+	ChannelName string `protobuf:"bytes,2,opt,name=channel_name,json=channelName,proto3" json:"channel_name,omitempty"`
+	// 实际请求的上游模型名。
+	Model string `protobuf:"bytes,3,opt,name=model,proto3" json:"model,omitempty"`
+	// 上游接口协议。
+	Protocol string `protobuf:"bytes,4,opt,name=protocol,proto3" json:"protocol,omitempty"`
+	// 使用的密钥名称。
+	KeyName       string `protobuf:"bytes,5,opt,name=key_name,json=keyName,proto3" json:"key_name,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -605,29 +650,49 @@ func (x *RequestUpstream) GetKeyName() string {
 	return ""
 }
 
+// RequestLog 记录一次模型请求的运行状态、用量和上游信息。
 type RequestLog struct {
-	state            protoimpl.MessageState `protogen:"open.v1"`
-	Sequence         int64                  `protobuf:"varint,1,opt,name=sequence,proto3" json:"sequence,omitempty"`
-	Account          string                 `protobuf:"bytes,2,opt,name=account,proto3" json:"account,omitempty"`
-	Alias            string                 `protobuf:"bytes,3,opt,name=alias,proto3" json:"alias,omitempty"`
-	Protocol         string                 `protobuf:"bytes,4,opt,name=protocol,proto3" json:"protocol,omitempty"`
-	Status           int32                  `protobuf:"varint,5,opt,name=status,proto3" json:"status,omitempty"`
-	State            string                 `protobuf:"bytes,6,opt,name=state,proto3" json:"state,omitempty"`
-	StartedAt        int64                  `protobuf:"varint,7,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
-	FinishedAt       int64                  `protobuf:"varint,8,opt,name=finished_at,json=finishedAt,proto3" json:"finished_at,omitempty"`
-	AttemptsJson     string                 `protobuf:"bytes,9,opt,name=attempts_json,json=attemptsJson,proto3" json:"attempts_json,omitempty"`
-	UsageJson        string                 `protobuf:"bytes,10,opt,name=usage_json,json=usageJson,proto3" json:"usage_json,omitempty"`
-	PriceVersion     int64                  `protobuf:"varint,11,opt,name=price_version,json=priceVersion,proto3" json:"price_version,omitempty"`
-	PriceJson        string                 `protobuf:"bytes,12,opt,name=price_json,json=priceJson,proto3" json:"price_json,omitempty"`
-	AccountReference *AccountReference      `protobuf:"bytes,13,opt,name=account_reference,json=accountReference,proto3" json:"account_reference,omitempty"`
-	InboundProtocol  string                 `protobuf:"bytes,14,opt,name=inbound_protocol,json=inboundProtocol,proto3" json:"inbound_protocol,omitempty"`
-	Upstream         *RequestUpstream       `protobuf:"bytes,15,opt,name=upstream,proto3" json:"upstream,omitempty"`
-	Tps              *float64               `protobuf:"fixed64,16,opt,name=tps,proto3,oneof" json:"tps,omitempty"`
-	InputTokens      *int64                 `protobuf:"varint,17,opt,name=input_tokens,json=inputTokens,proto3,oneof" json:"input_tokens,omitempty"`
-	OutputTokens     *int64                 `protobuf:"varint,18,opt,name=output_tokens,json=outputTokens,proto3,oneof" json:"output_tokens,omitempty"`
-	CacheHitRate     *float64               `protobuf:"fixed64,19,opt,name=cache_hit_rate,json=cacheHitRate,proto3,oneof" json:"cache_hit_rate,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 请求日志序号，用于分页和读取正文。
+	Sequence int64 `protobuf:"varint,1,opt,name=sequence,proto3" json:"sequence,omitempty"`
+	// 发起模型请求的账号标识。
+	Account string `protobuf:"bytes,2,opt,name=account,proto3" json:"account,omitempty"`
+	// 客户端请求的模型别名。
+	Alias string `protobuf:"bytes,3,opt,name=alias,proto3" json:"alias,omitempty"`
+	// 记录的请求协议或入口类型。
+	Protocol string `protobuf:"bytes,4,opt,name=protocol,proto3" json:"protocol,omitempty"`
+	// 记录的 HTTP 状态码。尚无状态码时为 0。
+	Status int32 `protobuf:"varint,5,opt,name=status,proto3" json:"status,omitempty"`
+	// 记录的请求状态。
+	State string `protobuf:"bytes,6,opt,name=state,proto3" json:"state,omitempty"`
+	// 请求开始时间，Unix 毫秒时间戳。
+	StartedAt int64 `protobuf:"varint,7,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
+	// 请求结束时间，Unix 毫秒时间戳。仍在运行时为 0。
+	FinishedAt int64 `protobuf:"varint,8,opt,name=finished_at,json=finishedAt,proto3" json:"finished_at,omitempty"`
+	// 各次上游尝试的 JSON 文本。
+	AttemptsJson string `protobuf:"bytes,9,opt,name=attempts_json,json=attemptsJson,proto3" json:"attempts_json,omitempty"`
+	// 模型用量的 JSON 文本。未获得用量时为空。
+	UsageJson string `protobuf:"bytes,10,opt,name=usage_json,json=usageJson,proto3" json:"usage_json,omitempty"`
+	// 请求使用的计价版本。未配置价格时为 0。
+	PriceVersion int64 `protobuf:"varint,11,opt,name=price_version,json=priceVersion,proto3" json:"price_version,omitempty"`
+	// 请求使用的计价快照，采用 JSON 文本。
+	PriceJson string `protobuf:"bytes,12,opt,name=price_json,json=priceJson,proto3" json:"price_json,omitempty"`
+	// 请求发起账号的显示信息。
+	AccountReference *AccountReference `protobuf:"bytes,13,opt,name=account_reference,json=accountReference,proto3" json:"account_reference,omitempty"`
+	// 客户端发送请求使用的入口协议。
+	InboundProtocol string `protobuf:"bytes,14,opt,name=inbound_protocol,json=inboundProtocol,proto3" json:"inbound_protocol,omitempty"`
+	// 已记录的实际使用目标。
+	Upstream *RequestUpstream `protobuf:"bytes,15,opt,name=upstream,proto3" json:"upstream,omitempty"`
+	// 已采集的输出速度，单位为每秒 token 数。
+	Tps *float64 `protobuf:"fixed64,16,opt,name=tps,proto3,oneof" json:"tps,omitempty"`
+	// 上游报告的输入 token 数。
+	InputTokens *int64 `protobuf:"varint,17,opt,name=input_tokens,json=inputTokens,proto3,oneof" json:"input_tokens,omitempty"`
+	// 上游报告的输出 token 数。
+	OutputTokens *int64 `protobuf:"varint,18,opt,name=output_tokens,json=outputTokens,proto3,oneof" json:"output_tokens,omitempty"`
+	// 缓存命中的输入 token 占输入总量的比例，0.5 表示 50%。
+	CacheHitRate  *float64 `protobuf:"fixed64,19,opt,name=cache_hit_rate,json=cacheHitRate,proto3,oneof" json:"cache_hit_rate,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *RequestLog) Reset() {
@@ -793,11 +858,15 @@ func (x *RequestLog) GetCacheHitRate() float64 {
 	return 0
 }
 
+// UsageHour 是一个 UTC 整点区间内的请求用量。
 type UsageHour struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Start         int64                  `protobuf:"varint,1,opt,name=start,proto3" json:"start,omitempty"`
-	Count         int64                  `protobuf:"varint,2,opt,name=count,proto3" json:"count,omitempty"`
-	Tokens        int64                  `protobuf:"varint,3,opt,name=tokens,proto3" json:"tokens,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 该小时的起始时间，Unix 毫秒时间戳。
+	Start int64 `protobuf:"varint,1,opt,name=start,proto3" json:"start,omitempty"`
+	// 小时内开始的已结束请求数。
+	Count int64 `protobuf:"varint,2,opt,name=count,proto3" json:"count,omitempty"`
+	// 该小时已记录的 token 用量。
+	Tokens        int64 `protobuf:"varint,3,opt,name=tokens,proto3" json:"tokens,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -853,11 +922,15 @@ func (x *UsageHour) GetTokens() int64 {
 	return 0
 }
 
+// UsageDay 是指定时区内一个日历日的请求用量。
 type UsageDay struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Date          string                 `protobuf:"bytes,1,opt,name=date,proto3" json:"date,omitempty"`
-	Count         int64                  `protobuf:"varint,2,opt,name=count,proto3" json:"count,omitempty"`
-	Tokens        int64                  `protobuf:"varint,3,opt,name=tokens,proto3" json:"tokens,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 查询时区的日期，格式为 YYYY-MM-DD。
+	Date string `protobuf:"bytes,1,opt,name=date,proto3" json:"date,omitempty"`
+	// 当天开始的已结束请求数。
+	Count int64 `protobuf:"varint,2,opt,name=count,proto3" json:"count,omitempty"`
+	// 当天已记录的 token 用量。
+	Tokens        int64 `protobuf:"varint,3,opt,name=tokens,proto3" json:"tokens,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -913,14 +986,21 @@ func (x *UsageDay) GetTokens() int64 {
 	return 0
 }
 
+// RequestStats 汇总满足筛选条件的全部已结束请求。
 type RequestStats struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Count         int64                  `protobuf:"varint,1,opt,name=count,proto3" json:"count,omitempty"`
-	Succeeded     int64                  `protobuf:"varint,2,opt,name=succeeded,proto3" json:"succeeded,omitempty"`
-	Tokens        int64                  `protobuf:"varint,3,opt,name=tokens,proto3" json:"tokens,omitempty"`
-	P95Ms         int64                  `protobuf:"varint,4,opt,name=p95_ms,json=p95Ms,proto3" json:"p95_ms,omitempty"`
-	Hours         []*UsageHour           `protobuf:"bytes,5,rep,name=hours,proto3" json:"hours,omitempty"`
-	Days          []*UsageDay            `protobuf:"bytes,6,rep,name=days,proto3" json:"days,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 已结束请求总数。
+	Count int64 `protobuf:"varint,1,opt,name=count,proto3" json:"count,omitempty"`
+	// 成功完成的请求数。
+	Succeeded int64 `protobuf:"varint,2,opt,name=succeeded,proto3" json:"succeeded,omitempty"`
+	// 已记录的 token 总用量。
+	Tokens int64 `protobuf:"varint,3,opt,name=tokens,proto3" json:"tokens,omitempty"`
+	// 请求耗时的第 95 百分位数，单位为毫秒。
+	P95Ms int64 `protobuf:"varint,4,opt,name=p95_ms,json=p95Ms,proto3" json:"p95_ms,omitempty"`
+	// 按小时汇总的用量，使用 UTC。
+	Hours []*UsageHour `protobuf:"bytes,5,rep,name=hours,proto3" json:"hours,omitempty"`
+	// 启用日历统计时按查询时区逐日汇总的用量。
+	Days          []*UsageDay `protobuf:"bytes,6,rep,name=days,proto3" json:"days,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -997,12 +1077,17 @@ func (x *RequestStats) GetDays() []*UsageDay {
 	return nil
 }
 
+// ListRequestLogsRequest 查询请求日志快照和可选的日历汇总。
 type ListRequestLogsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Filter        *LogFilter             `protobuf:"bytes,1,opt,name=filter,proto3" json:"filter,omitempty"`
-	Before        int64                  `protobuf:"varint,2,opt,name=before,proto3" json:"before,omitempty"`
-	Timezone      string                 `protobuf:"bytes,3,opt,name=timezone,proto3" json:"timezone,omitempty"`
-	CalendarEnd   string                 `protobuf:"bytes,4,opt,name=calendar_end,json=calendarEnd,proto3" json:"calendar_end,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 已结束请求的筛选条件。
+	Filter *LogFilter `protobuf:"bytes,1,opt,name=filter,proto3" json:"filter,omitempty"`
+	// 只返回序号严格小于该值的已结束记录。为 0 时读取最新一页。
+	Before int64 `protobuf:"varint,2,opt,name=before,proto3" json:"before,omitempty"`
+	// 日历汇总的 IANA 时区。只提供 calendarEnd 时默认使用 UTC。
+	Timezone string `protobuf:"bytes,3,opt,name=timezone,proto3" json:"timezone,omitempty"`
+	// 日历汇总的结束日期，格式为 YYYY-MM-DD。统计区间最多 365 天。
+	CalendarEnd   string `protobuf:"bytes,4,opt,name=calendar_end,json=calendarEnd,proto3" json:"calendar_end,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1065,13 +1150,19 @@ func (x *ListRequestLogsRequest) GetCalendarEnd() string {
 	return ""
 }
 
+// ListRequestLogsResponse 返回运行中请求、已结束请求及汇总。
 type ListRequestLogsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Running       []*RequestLog          `protobuf:"bytes,1,rep,name=running,proto3" json:"running,omitempty"`
-	Entries       []*RequestLog          `protobuf:"bytes,2,rep,name=entries,proto3" json:"entries,omitempty"`
-	Cursor        int64                  `protobuf:"varint,3,opt,name=cursor,proto3" json:"cursor,omitempty"`
-	NextBefore    int64                  `protobuf:"varint,4,opt,name=next_before,json=nextBefore,proto3" json:"next_before,omitempty"`
-	Stats         *RequestStats          `protobuf:"bytes,5,opt,name=stats,proto3" json:"stats,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 当前所有运行中的请求。
+	Running []*RequestLog `protobuf:"bytes,1,rep,name=running,proto3" json:"running,omitempty"`
+	// 当前页的已结束请求，按序号降序排列，最多 50 条。
+	Entries []*RequestLog `protobuf:"bytes,2,rep,name=entries,proto3" json:"entries,omitempty"`
+	// 快照对应的增量游标，可传给 WatchRequestLogs。
+	Cursor int64 `protobuf:"varint,3,opt,name=cursor,proto3" json:"cursor,omitempty"`
+	// 读取较早一页时传给 before。为 0 时无更早记录。
+	NextBefore int64 `protobuf:"varint,4,opt,name=next_before,json=nextBefore,proto3" json:"next_before,omitempty"`
+	// 对筛选范围的汇总，覆盖全部匹配记录。
+	Stats         *RequestStats `protobuf:"bytes,5,opt,name=stats,proto3" json:"stats,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1141,9 +1232,11 @@ func (x *ListRequestLogsResponse) GetStats() *RequestStats {
 	return nil
 }
 
+// WatchRequestLogsRequest 从给定游标开始订阅请求日志变化。
 type WatchRequestLogsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	After         int64                  `protobuf:"varint,1,opt,name=after,proto3" json:"after,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 列表快照或最近一条流消息的 cursor。流只补发比它更新的变化。
+	After         int64 `protobuf:"varint,1,opt,name=after,proto3" json:"after,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1185,13 +1278,19 @@ func (x *WatchRequestLogsRequest) GetAfter() int64 {
 	return 0
 }
 
+// WatchRequestLogsResponse 是日志订阅中的变化、速度采样、心跳或重置通知。
 type WatchRequestLogsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Cursor        int64                  `protobuf:"varint,1,opt,name=cursor,proto3" json:"cursor,omitempty"`
-	Entry         *RequestLog            `protobuf:"bytes,2,opt,name=entry,proto3" json:"entry,omitempty"`
-	Reset_        bool                   `protobuf:"varint,3,opt,name=reset,proto3" json:"reset,omitempty"`
-	Speeds        []*RequestLogSpeed     `protobuf:"bytes,4,rep,name=speeds,proto3" json:"speeds,omitempty"`
-	SpeedSample   bool                   `protobuf:"varint,5,opt,name=speed_sample,json=speedSample,proto3" json:"speed_sample,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 本条消息对应的增量游标。
+	Cursor int64 `protobuf:"varint,1,opt,name=cursor,proto3" json:"cursor,omitempty"`
+	// 本次变化关联的请求日志。心跳及独立速度采样时省略。
+	Entry *RequestLog `protobuf:"bytes,2,opt,name=entry,proto3" json:"entry,omitempty"`
+	// 为 true 时流将结束，客户端应重新读取列表快照。
+	Reset_ bool `protobuf:"varint,3,opt,name=reset,proto3" json:"reset,omitempty"`
+	// 本次速度采样中的运行中请求。
+	Speeds []*RequestLogSpeed `protobuf:"bytes,4,rep,name=speeds,proto3" json:"speeds,omitempty"`
+	// 为 true 时本条消息是速度采样，speeds 可为空。
+	SpeedSample   bool `protobuf:"varint,5,opt,name=speed_sample,json=speedSample,proto3" json:"speed_sample,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1261,10 +1360,13 @@ func (x *WatchRequestLogsResponse) GetSpeedSample() bool {
 	return false
 }
 
+// RequestLogSpeed 是运行中模型请求的实时输出速度样本。
 type RequestLogSpeed struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Sequence      int64                  `protobuf:"varint,1,opt,name=sequence,proto3" json:"sequence,omitempty"`
-	Cps           float64                `protobuf:"fixed64,2,opt,name=cps,proto3" json:"cps,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 请求日志序号。
+	Sequence int64 `protobuf:"varint,1,opt,name=sequence,proto3" json:"sequence,omitempty"`
+	// 实时输出速度，单位为每秒字符数。
+	Cps           float64 `protobuf:"fixed64,2,opt,name=cps,proto3" json:"cps,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1313,10 +1415,13 @@ func (x *RequestLogSpeed) GetCps() float64 {
 	return 0
 }
 
+// ClearRequestLogsRequest 请求删除指定时间范围内的已结束请求日志。
 type ClearRequestLogsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	From          int64                  `protobuf:"varint,1,opt,name=from,proto3" json:"from,omitempty"`
-	Until         int64                  `protobuf:"varint,2,opt,name=until,proto3" json:"until,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 最早请求开始时间（含），Unix 毫秒时间戳。
+	From int64 `protobuf:"varint,1,opt,name=from,proto3" json:"from,omitempty"`
+	// 最晚请求开始时间（不含），Unix 毫秒时间戳，必须晚于 from。
+	Until         int64 `protobuf:"varint,2,opt,name=until,proto3" json:"until,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1365,9 +1470,11 @@ func (x *ClearRequestLogsRequest) GetUntil() int64 {
 	return 0
 }
 
+// ClearRequestLogsResponse 返回删除结果。
 type ClearRequestLogsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Removed       int64                  `protobuf:"varint,1,opt,name=removed,proto3" json:"removed,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 实际删除的日志条数。
+	Removed       int64 `protobuf:"varint,1,opt,name=removed,proto3" json:"removed,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1409,6 +1516,7 @@ func (x *ClearRequestLogsResponse) GetRemoved() int64 {
 	return 0
 }
 
+// GetLogRetentionRequest 请求读取当前日志保留策略。
 type GetLogRetentionRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -1445,13 +1553,19 @@ func (*GetLogRetentionRequest) Descriptor() ([]byte, []int) {
 	return file_clara_v1_observability_proto_rawDescGZIP(), []int{19}
 }
 
+// GetLogRetentionResponse 返回当前的请求和审计日志保留限制。
 type GetLogRetentionResponse struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	RequestDays    int32                  `protobuf:"varint,1,opt,name=request_days,json=requestDays,proto3" json:"request_days,omitempty"`
-	RequestCount   int32                  `protobuf:"varint,2,opt,name=request_count,json=requestCount,proto3" json:"request_count,omitempty"`
-	AuditDays      int32                  `protobuf:"varint,3,opt,name=audit_days,json=auditDays,proto3" json:"audit_days,omitempty"`
-	RecordBodies   bool                   `protobuf:"varint,4,opt,name=record_bodies,json=recordBodies,proto3" json:"record_bodies,omitempty"`
-	BodyLimitBytes int64                  `protobuf:"varint,5,opt,name=body_limit_bytes,json=bodyLimitBytes,proto3" json:"body_limit_bytes,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 已结束请求日志的最大保留天数。
+	RequestDays int32 `protobuf:"varint,1,opt,name=request_days,json=requestDays,proto3" json:"request_days,omitempty"`
+	// 已结束请求日志的最大保留条数。
+	RequestCount int32 `protobuf:"varint,2,opt,name=request_count,json=requestCount,proto3" json:"request_count,omitempty"`
+	// 审计日志的最大保留天数。
+	AuditDays int32 `protobuf:"varint,3,opt,name=audit_days,json=auditDays,proto3" json:"audit_days,omitempty"`
+	// 是否为新的请求记录输入和输出正文。
+	RecordBodies bool `protobuf:"varint,4,opt,name=record_bodies,json=recordBodies,proto3" json:"record_bodies,omitempty"`
+	// 单侧正文的保存上限，单位为字节。
+	BodyLimitBytes int64 `protobuf:"varint,5,opt,name=body_limit_bytes,json=bodyLimitBytes,proto3" json:"body_limit_bytes,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -1521,12 +1635,17 @@ func (x *GetLogRetentionResponse) GetBodyLimitBytes() int64 {
 	return 0
 }
 
+// SetLogRetentionRequest 更新提供的日志保留设置，并清理超出新限制的记录。
 type SetLogRetentionRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	RequestDays   *int32                 `protobuf:"varint,1,opt,name=request_days,json=requestDays,proto3,oneof" json:"request_days,omitempty"`
-	RequestCount  *int32                 `protobuf:"varint,2,opt,name=request_count,json=requestCount,proto3,oneof" json:"request_count,omitempty"`
-	AuditDays     *int32                 `protobuf:"varint,3,opt,name=audit_days,json=auditDays,proto3,oneof" json:"audit_days,omitempty"`
-	RecordBodies  *bool                  `protobuf:"varint,4,opt,name=record_bodies,json=recordBodies,proto3,oneof" json:"record_bodies,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 已结束请求日志的保留天数，取值 1 至 3650。省略时保留当前值。
+	RequestDays *int32 `protobuf:"varint,1,opt,name=request_days,json=requestDays,proto3,oneof" json:"request_days,omitempty"`
+	// 已结束请求日志的保留条数，取值 1 至 1000000。省略时保留当前值。
+	RequestCount *int32 `protobuf:"varint,2,opt,name=request_count,json=requestCount,proto3,oneof" json:"request_count,omitempty"`
+	// 审计日志保留天数，取值 1 至 3650。省略时保留当前值。
+	AuditDays *int32 `protobuf:"varint,3,opt,name=audit_days,json=auditDays,proto3,oneof" json:"audit_days,omitempty"`
+	// 是否记录新请求的正文。省略时保留当前值。
+	RecordBodies  *bool `protobuf:"varint,4,opt,name=record_bodies,json=recordBodies,proto3,oneof" json:"record_bodies,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1589,6 +1708,7 @@ func (x *SetLogRetentionRequest) GetRecordBodies() bool {
 	return false
 }
 
+// SetLogRetentionResponse 确认保留策略已更新。
 type SetLogRetentionResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -1625,9 +1745,11 @@ func (*SetLogRetentionResponse) Descriptor() ([]byte, []int) {
 	return file_clara_v1_observability_proto_rawDescGZIP(), []int{22}
 }
 
+// ExportRequestLogsRequest 请求流式导出已结束的请求日志元数据。
 type ExportRequestLogsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Filter        *LogFilter             `protobuf:"bytes,1,opt,name=filter,proto3" json:"filter,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 导出筛选条件，必须提供有效的结束时间 until。
+	Filter        *LogFilter `protobuf:"bytes,1,opt,name=filter,proto3" json:"filter,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1669,9 +1791,11 @@ func (x *ExportRequestLogsRequest) GetFilter() *LogFilter {
 	return nil
 }
 
+// ExportRequestLogsResponse 是请求日志 JSONL 文件的一块数据。
 type ExportRequestLogsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Jsonl         []byte                 `protobuf:"bytes,1,opt,name=jsonl,proto3" json:"jsonl,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// JSONL 字节块，可能跨越行边界。按收到的顺序拼接，在 ProtoJSON 中为 Base64 字符串。
+	Jsonl         []byte `protobuf:"bytes,1,opt,name=jsonl,proto3" json:"jsonl,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1713,9 +1837,11 @@ func (x *ExportRequestLogsResponse) GetJsonl() []byte {
 	return nil
 }
 
+// ExportAuditRequest 请求流式导出审计日志。
 type ExportAuditRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Filter        *LogFilter             `protobuf:"bytes,1,opt,name=filter,proto3" json:"filter,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 导出筛选条件，必须提供有效的结束时间 until。
+	Filter        *LogFilter `protobuf:"bytes,1,opt,name=filter,proto3" json:"filter,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1757,9 +1883,11 @@ func (x *ExportAuditRequest) GetFilter() *LogFilter {
 	return nil
 }
 
+// ExportAuditResponse 是审计日志 JSONL 文件的一块数据。
 type ExportAuditResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Jsonl         []byte                 `protobuf:"bytes,1,opt,name=jsonl,proto3" json:"jsonl,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// JSONL 字节块，可能跨越行边界。按收到的顺序拼接，在 ProtoJSON 中为 Base64 字符串。
+	Jsonl         []byte `protobuf:"bytes,1,opt,name=jsonl,proto3" json:"jsonl,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1801,10 +1929,13 @@ func (x *ExportAuditResponse) GetJsonl() []byte {
 	return nil
 }
 
+// GetRequestLogBodyRequest 指定要读取的请求日志和正文方向。
 type GetRequestLogBodyRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Sequence      int64                  `protobuf:"varint,1,opt,name=sequence,proto3" json:"sequence,omitempty"`
-	Direction     string                 `protobuf:"bytes,2,opt,name=direction,proto3" json:"direction,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 请求日志序号，必须大于 0。
+	Sequence int64 `protobuf:"varint,1,opt,name=sequence,proto3" json:"sequence,omitempty"`
+	// 正文方向，取值为 input 或 output。
+	Direction     string `protobuf:"bytes,2,opt,name=direction,proto3" json:"direction,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1853,11 +1984,15 @@ func (x *GetRequestLogBodyRequest) GetDirection() string {
 	return ""
 }
 
+// GetRequestLogBodyResponse 返回正文的保存状态和可用的原始数据。
 type GetRequestLogBodyResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	State         string                 `protobuf:"bytes,1,opt,name=state,proto3" json:"state,omitempty"`
-	Format        string                 `protobuf:"bytes,2,opt,name=format,proto3" json:"format,omitempty"`
-	Body          []byte                 `protobuf:"bytes,3,opt,name=body,proto3" json:"body,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 正文保存状态，例如 saved、pending、disabled、too_large 或 unavailable。
+	State string `protobuf:"bytes,1,opt,name=state,proto3" json:"state,omitempty"`
+	// 正文的媒体类型，已知时返回。
+	Format string `protobuf:"bytes,2,opt,name=format,proto3" json:"format,omitempty"`
+	// 已保存的正文原始字节。在 ProtoJSON 中为 Base64 字符串。
+	Body          []byte `protobuf:"bytes,3,opt,name=body,proto3" json:"body,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1913,10 +2048,13 @@ func (x *GetRequestLogBodyResponse) GetBody() []byte {
 	return nil
 }
 
+// CreateRequestLogExportRequest 请求创建一个下载请求日志的临时链接。
 type CreateRequestLogExportRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Filter        *LogFilter             `protobuf:"bytes,1,opt,name=filter,proto3" json:"filter,omitempty"`
-	IncludeBodies bool                   `protobuf:"varint,2,opt,name=include_bodies,json=includeBodies,proto3" json:"include_bodies,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 已结束请求的筛选条件，必须提供有效的结束时间 until。
+	Filter *LogFilter `protobuf:"bytes,1,opt,name=filter,proto3" json:"filter,omitempty"`
+	// 为 true 时导出也包含已保存的输入和输出正文。
+	IncludeBodies bool `protobuf:"varint,2,opt,name=include_bodies,json=includeBodies,proto3" json:"include_bodies,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1965,9 +2103,11 @@ func (x *CreateRequestLogExportRequest) GetIncludeBodies() bool {
 	return false
 }
 
+// CreateRequestLogExportResponse 返回一次性 JSONL 下载链接。
 type CreateRequestLogExportResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Url           string                 `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 同源下载地址，一分钟内有效，并在使用时校验发起会话仍具有管理员权限。
+	Url           string `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }

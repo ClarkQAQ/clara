@@ -2,19 +2,28 @@ package agent
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"fmt"
 	"strings"
 	"sync"
 	"time"
 
+	"clara-cloud/ent"
+	"clara-cloud/ent/contextoperation"
+	conv "clara-cloud/ent/conversation"
+	"clara-cloud/ent/message"
+	"clara-cloud/ent/predicate"
+	"clara-cloud/ent/residentagent"
+	"clara-cloud/ent/residentevent"
+	"clara-cloud/ent/run"
+	"clara-cloud/ent/submission"
 	"clara-cloud/internal/agent/prompts"
-	"clara-cloud/internal/db/query"
+	"clara-cloud/internal/db/entstore"
 	"clara-cloud/internal/logging"
 	"clara-code/pkg/model"
 	"clara-code/pkg/tool"
 	"clara-code/pkg/util/id"
+	entsql "entgo.io/ent/dialect/sql"
 )
 
 // ResidentRuntime owns the account agent. Conversation records are retained as
@@ -25,7 +34,7 @@ type ResidentRuntime struct {
 	workers sync.WaitGroup
 }
 
-func (r *ResidentRuntime) Ensure(ctx context.Context, account string) (query.Conversation, error) {
+func (r *ResidentRuntime) Ensure(ctx context.Context, account string) (*ent.Conversation, error) {
 	return r.service.Create(ctx, account, "", true)
 }
 
@@ -54,15 +63,25 @@ func (r *ResidentRuntime) dispatch(ctx context.Context) error {
 	if err := r.promoteEvents(ctx); err != nil {
 		return err
 	}
-	rows, err := s.DB.Q.AgentRunnableResidentRuns(ctx)
+	rows, err := s.DB.Client.Run.Query().Where(run.KindEQ(run.KindClara), activeRunState(),
+		run.HasConversationWith(conv.Not(conv.HasRunsWith(unconfirmedRun())), conv.HasResidentAgents()),
+		run.Or(run.HasResidentRetiredRuns(), run.HasConversationWith(conv.HasResidentAgentsWith(residentagent.PausedEQ(false))))).
+		WithConversation().WithResidentRetiredRuns().Order(ent.Asc(run.FieldStartedAt, run.FieldID)).All(entstore.WithoutDebugLogging(ctx))
 	if err != nil {
 		return err
 	}
 	for _, row := range rows {
+		chat := row.Edges.Conversation
+		if chat == nil {
+			continue
+		}
 		j := job{
-			turn: row.RunID, conversation: row.AgentID, account: row.AccountID,
-			title: row.Title, cwd: row.Cwd, kind: "clara", retiredMode: row.RetiredMode,
+			turn: row.ID, conversation: chat.ID, account: chat.AccountID,
+			title: chat.Title, cwd: chat.Cwd, kind: "clara",
 			modelAlias: row.ModelAlias, effort: row.ReasoningEffort,
+		}
+		if row.Edges.ResidentRetiredRuns != nil {
+			j.retiredMode = string(row.Edges.ResidentRetiredRuns.Reason)
 		}
 		run, cancel, ok := s.acquire(ctx, j)
 		if !ok {
@@ -155,30 +174,44 @@ func (r *ResidentRuntime) checkReply(ctx context.Context, j job, state *checkpoi
 	if strings.TrimSpace(state.Final) == "" {
 		return nil
 	}
-	input, err := r.service.DB.Q.AgentResidentLatestInput(ctx, query.AgentResidentLatestInputParams{AgentID: j.conversation, RunID: j.turn})
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil
-	}
+	client := r.service.DB.Client
+	events, err := client.ResidentEvent.Query().Where(residentevent.RunIDEQ(j.turn), residentevent.DeliveredEQ(true),
+		residentevent.MessageIDNEQ(""), residentevent.HasAgentWith(residentagent.ConversationIDEQ(j.conversation))).
+		Order(ent.Desc(residentevent.FieldID)).All(ctx)
 	if err != nil {
 		return err
 	}
-	sent, err := r.service.DB.Q.AgentResidentHasReply(ctx, query.AgentResidentHasReplyParams{ConversationID: j.conversation, After: input.Sequence, TurnID: j.turn})
+	var input *ent.Message
+	for _, event := range events {
+		input, err = replyMessage(ctx, client, j.conversation, event.MessageID)
+		if err == nil {
+			break
+		}
+		if !ent.IsNotFound(err) {
+			return err
+		}
+	}
+	if input == nil {
+		return nil
+	}
+	sent, err := client.Message.Query().Where(message.ConversationIDEQ(j.conversation), message.IDGT(input.ID),
+		message.TurnIDEQ(j.turn), message.RoleEQ("assistant")).Exist(ctx)
 	if err != nil {
 		return err
 	}
-	if sent != 0 {
+	if sent {
 		return nil
 	}
-	if state.ReplyReminderFor == input.Sequence {
+	if state.ReplyReminderFor == input.ID {
 		state.Complete = false
 		return errMessageNotSent
 	}
-	text, err := prompts.Render("reply-reminder", replyReminderPrompt{MessageID: input.ID, ChannelID: input.ChannelID})
+	text, err := prompts.Render("reply-reminder", replyReminderPrompt{MessageID: input.Key, ChannelID: input.ChannelID})
 	if err != nil {
 		return err
 	}
 	state.Complete = false
-	state.ReplyReminderFor = input.Sequence
+	state.ReplyReminderFor = input.ID
 	reminder := model.NewUserMessage(text)
 	reminder.Metadata = &model.MessageMetadata{Kind: "reply_reminder", TurnID: j.turn}
 	state.History = append(state.History, reminder)
@@ -194,7 +227,7 @@ func (r *ResidentRuntime) Enqueue(ctx context.Context, account, owner, kind, bod
 		key = id.New("event")
 	}
 	var run string
-	err := r.service.DB.Transaction(ctx, func(tx *sql.Tx) error {
+	err := r.service.DB.Write(ctx, func(tx *ent.Tx) error {
 		var err error
 		run, err = r.enqueue(ctx, tx, account, owner, kind, body, key)
 		return err
@@ -206,9 +239,11 @@ func (r *ResidentRuntime) Enqueue(ctx context.Context, account, owner, kind, bod
 	return run, err
 }
 
-func (r *ResidentRuntime) enqueue(ctx context.Context, tx *sql.Tx, account, owner, kind, body, key string) (string, error) {
-	q := query.New(tx)
-	c, err := q.Conversation(ctx, query.ConversationParams{AccountID: account, ID: owner})
+func (r *ResidentRuntime) enqueue(ctx context.Context, tx *ent.Tx, account, owner, kind, body, key string) (string, error) {
+	if _, err := r.service.DB.LockAccount(ctx, tx, account); err != nil {
+		return "", err
+	}
+	c, err := lockOwnedConversation(ctx, r.service.DB, tx, account, owner)
 	if err != nil {
 		return "", err
 	}
@@ -216,20 +251,20 @@ func (r *ResidentRuntime) enqueue(ctx context.Context, tx *sql.Tx, account, owne
 		return "", ErrInvalid
 	}
 	eventID := owner + ":" + kind + ":" + key
-	existing, err := q.AgentResidentEvent(ctx, eventID)
+	existing, err := tx.ResidentEvent.Query().Where(residentevent.KeyEQ(eventID)).Only(ctx)
 	if err == nil {
 		if existing.Body != body {
 			return "", ErrInvalid
 		}
 		return existing.RunID, nil
 	}
-	if !errors.Is(err, sql.ErrNoRows) {
+	if !ent.IsNotFound(err) {
 		return "", err
 	}
 	if err := r.service.canSubmit(ctx, tx, account, owner); err != nil {
 		return "", err
 	}
-	rewriting, err := contextOperationRunning(ctx, q, owner)
+	rewriting, err := contextOperationRunning(ctx, tx.Client(), owner)
 	if err != nil {
 		return "", err
 	}
@@ -240,27 +275,30 @@ func (r *ResidentRuntime) enqueue(ctx context.Context, tx *sql.Tx, account, owne
 			return "", err
 		}
 	}
-	err = q.InsertAgentResidentEvent(ctx, query.InsertAgentResidentEventParams{
-		ID: eventID, AgentID: owner, RunID: run, Kind: kind, Body: body, CreatedAt: now(),
-	})
+	agentID, err := residentIdentity(ctx, tx.Client(), owner)
+	if err != nil {
+		return "", err
+	}
+	err = tx.ResidentEvent.Create().SetKey(eventID).SetAgentID(agentID).SetRunID(run).
+		SetKind(kind).SetBody(body).SetCreatedAt(now()).Exec(ctx)
 	return run, err
 }
 
-func (r *ResidentRuntime) eventRun(ctx context.Context, tx *sql.Tx, c query.Conversation) (string, error) {
-	run, err := query.New(tx).AgentActiveResidentRun(ctx, c.ID)
+func (r *ResidentRuntime) eventRun(ctx context.Context, tx *ent.Tx, c *ent.Conversation) (string, error) {
+	run, err := activeRunID(ctx, tx.Client(), c.ID)
 	if err == nil {
 		return run, nil
 	}
-	if !errors.Is(err, sql.ErrNoRows) {
+	if !ent.IsNotFound(err) {
 		return "", err
 	}
 	s := r.service
 	if s.QuotaConcurrentTurns > 0 {
-		active, err := query.New(tx).AgentActiveRunCount(ctx, c.AccountID)
+		active, err := activeRunCount(ctx, tx.Client(), c.AccountID)
 		if err != nil {
 			return "", err
 		}
-		if active >= int64(s.QuotaConcurrentTurns) {
+		if active >= s.QuotaConcurrentTurns {
 			return "", ErrBusy
 		}
 	}
@@ -272,56 +310,122 @@ func (r *ResidentRuntime) eventRun(ctx context.Context, tx *sql.Tx, c query.Conv
 		}
 	}
 	run = id.New("resident_run")
-	err = query.New(tx).InsertQueuedResidentRun(ctx, query.InsertQueuedResidentRunParams{
-		RunID: run, ConversationID: c.ID, StartedAt: now(),
-		ModelAlias: alias, ReasoningEffort: c.ReasoningEffort,
-	})
+	_, err = createQueuedRun(ctx, tx, c, run, alias, c.ReasoningEffort, false)
+	if err == nil {
+		s.DB.NotifyAccountActivityAfterCommit(tx, c.AccountID)
+	}
 	return run, err
 }
 
+func residentIdentity(ctx context.Context, client *ent.Client, conversation string) (int64, error) {
+	return client.ResidentAgent.Query().Where(residentagent.ConversationIDEQ(conversation)).OnlyID(ctx)
+}
+
+func addRunInput(ctx context.Context, tx *ent.Tx, input *ent.Message, turn string) error {
+	if err := tx.TurnInput.Create().SetTurnID(turn).SetMessageID(input.ID).Exec(ctx); err != nil {
+		return err
+	}
+	current, err := tx.Run.Get(ctx, turn)
+	if err != nil || current.Kind != run.KindClara {
+		return err
+	}
+	return addResidentInput(ctx, tx, input, turn)
+}
+
+func addResidentInput(ctx context.Context, tx *ent.Tx, input *ent.Message, turn string) error {
+	return upsertResidentInput(ctx, tx, input.ConversationID, input.Key, input.Role, turn, input.CreatedAt)
+}
+
+func upsertResidentInput(ctx context.Context, tx *ent.Tx, conversation, key, kind, turn string, created int64) error {
+	agentID, err := residentIdentity(ctx, tx.Client(), conversation)
+	if err != nil {
+		return err
+	}
+	return tx.ResidentEvent.Create().SetKey(key).SetAgentID(agentID).SetRunID(turn).
+		SetKind(kind).SetMessageID(key).SetCreatedAt(created).
+		OnConflictColumns(residentevent.FieldKey).Update(func(update *ent.ResidentEventUpsert) {
+		update.SetRunID(turn).SetDelivered(false)
+	}).Exec(ctx)
+}
+
 func (r *ResidentRuntime) promoteEvents(ctx context.Context) error {
-	rows, err := r.service.DB.Q.AgentsWithPendingResidentEvents(ctx)
+	s := r.service
+	eligible := []predicate.ResidentEvent{residentevent.RunIDEQ(""), residentevent.DeliveredEQ(false), residentevent.KindNEQ("goal"),
+		residentevent.Or(residentevent.MessageIDEQ(""), residentevent.And(residentevent.KindEQ("channel"), withoutResidentSubmission()))}
+	rows, err := s.DB.ResidentAgent.Query().Where(residentagent.PausedEQ(false), residentagent.HasResidentEventsWith(eligible...),
+		residentagent.HasConversationWith(conv.PausedEQ(false), conv.QueuePausedEQ(false),
+			conv.Not(conv.HasContextOperationsWith(contextoperation.StateEQ(contextoperation.StateRunning))))).
+		All(entstore.WithoutDebugLogging(ctx))
 	if err != nil {
 		return err
 	}
 	for _, owner := range rows {
-		err := r.service.DB.Transaction(ctx, func(tx *sql.Tx) error {
-			q := query.New(tx)
-			rewriting, err := contextOperationRunning(ctx, q, owner.AgentID)
+		err := s.DB.Write(ctx, func(tx *ent.Tx) error {
+			if _, err := s.DB.LockAccount(ctx, tx, owner.AccountID); err != nil {
+				return ent.MaskNotFound(err)
+			}
+			c, err := lockOwnedConversation(ctx, s.DB, tx, owner.AccountID, owner.ConversationID)
+			if err != nil {
+				return ent.MaskNotFound(err)
+			}
+			if c.Paused || c.QueuePaused {
+				return nil
+			}
+			rewriting, err := contextOperationRunning(ctx, tx.Client(), c.ID)
 			if err != nil || rewriting {
 				return err
 			}
-			if err := r.service.canSubmit(ctx, tx, owner.AccountID, owner.AgentID); err != nil {
+			pending, err := tx.ResidentEvent.Query().Where(eligible...).Where(residentevent.AgentIDEQ(owner.ID)).
+				Order(ent.Asc(residentevent.FieldID)).All(ctx)
+			if err != nil || len(pending) == 0 {
 				return err
 			}
-			c, err := q.Conversation(ctx, query.ConversationParams{AccountID: owner.AccountID, ID: owner.AgentID})
+			if err := s.canSubmit(ctx, tx, owner.AccountID, c.ID); err != nil {
+				return err
+			}
+			turn, err := r.eventRun(ctx, tx, c)
 			if err != nil {
 				return err
 			}
-			if c.Paused != 0 || c.QueuePaused != 0 {
-				return nil
+			var channelInputs bool
+			for _, item := range pending {
+				if item.MessageID == "" {
+					if err := tx.ResidentEvent.UpdateOneID(item.ID).SetRunID(turn).Exec(ctx); err != nil {
+						return err
+					}
+					continue
+				}
+				incoming, err := replyMessage(ctx, tx.Client(), c.ID, item.MessageID)
+				if err != nil {
+					return err
+				}
+				if err := tx.Message.UpdateOneID(incoming.ID).SetTurnID(turn).Exec(ctx); err != nil {
+					return err
+				}
+				if err := addRunInput(ctx, tx, incoming, turn); err != nil {
+					return err
+				}
+				channelInputs = true
 			}
-			run, err := r.eventRun(ctx, tx, c)
-			if err != nil {
-				return err
+			if channelInputs {
+				return insertEvent(ctx, s.DB, tx, c.ID, turn, "message", "")
 			}
-			if err := q.AssignAgentResidentEvents(ctx, query.AssignAgentResidentEventsParams{RunID: run, AgentID: owner.AgentID}); err != nil {
-				return err
-			}
-			if err := q.SetDeferredResidentChannelTurn(ctx, query.SetDeferredResidentChannelTurnParams{RunID: run, ConversationID: owner.AgentID}); err != nil {
-				return err
-			}
-			count, err := q.AssignDeferredResidentChannelInputs(ctx, query.AssignDeferredResidentChannelInputsParams{RunID: run, ConversationID: owner.AgentID})
-			if err != nil || count == 0 {
-				return err
-			}
-			return insertEvent(ctx, tx, owner.AgentID, run, "message", "")
+			return nil
 		})
 		if err != nil && !errors.Is(err, ErrBusy) && !errors.Is(err, ErrConfirmation) && !errors.Is(err, ErrTokenQuota) {
 			return err
 		}
 	}
 	return nil
+}
+
+func withoutResidentSubmission() predicate.ResidentEvent {
+	return func(selector *entsql.Selector) {
+		item := entsql.Table(submission.Table)
+		submitted := entsql.Dialect(selector.Dialect()).Select(item.C(submission.FieldID)).From(item).
+			Where(entsql.ColumnsEQ(item.C(submission.FieldKey), selector.C(residentevent.FieldMessageID)))
+		selector.Where(entsql.NotExists(submitted))
+	}
 }
 
 func (r *ResidentRuntime) SendChannel(ctx context.Context, account, owner, text, request, binding, reply string, version []byte, files []MessageAttachment) (string, error) {

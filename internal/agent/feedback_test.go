@@ -1,43 +1,84 @@
 package agent
 
 import (
-	"database/sql"
+	"context"
 	"encoding/json"
 	"errors"
-	"reflect"
+	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
-	"clara-cloud/internal/db/query"
+	"clara-cloud/ent"
+	"clara-cloud/ent/event"
+	"clara-cloud/ent/message"
+	"clara-cloud/ent/messagefeedback"
+	snapshot "clara-cloud/ent/messagefeedbacksnapshotitem"
+	"clara-cloud/ent/submission"
+	"clara-cloud/internal/config"
+	entsql "entgo.io/ent/dialect/sql"
 )
 
+func forEachFeedbackService(t *testing.T, check func(*testing.T, *Service)) {
+	t.Helper()
+	for _, backend := range []string{"sqlite", "postgres"} {
+		t.Run(backend, func(t *testing.T) {
+			store := openAgentFeatureTestStore(t, backend)
+			cfg := config.Env{DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20}
+			check(t, testServiceWithDatabase(t, store, cfg))
+		})
+	}
+}
+
+func readFeedbackMessage(t *testing.T, item *ent.MessageFeedbackSnapshotItem) feedbackSnapshotMessage {
+	t.Helper()
+	var body feedbackSnapshotMessage
+	if err := json.Unmarshal(item.Body, &body); err != nil {
+		t.Fatal(err)
+	}
+	return body
+}
+
 func TestMessageFeedbackKeepsFirstSnapshot(t *testing.T) {
+	forEachFeedbackService(t, checkMessageFeedbackKeepsFirstSnapshot)
+}
+
+func checkMessageFeedbackKeepsFirstSnapshot(t *testing.T, s *Service) {
 	ctx := t.Context()
-	s := testService(t)
 	chat := ordinaryTest(t, s)
-	if _, err := s.DB.ExecContext(ctx, `INSERT INTO messages(id,conversation_id,turn_id,role,body,created_at,attachments,reply_to,question_quote) VALUES
-		('prompt',?1,'turn','user','原始问题',10,'[{"name":"输入.txt","path":"/private"},"legacy"]','','引用'),
-		('file',?1,'turn','attachment','{"name":"结果.txt","path":"/private"}',12,'[]','',''),
-		('queued',?1,'another','user','排队输入',12,'[]','',''),
-		('steer',?1,'turn','user','插话',9,'[]','',''),
-		('reply',?1,'turn','assistant','原始回复',13,'[]','prompt',''),
-		('future',?1,'another','assistant','后续回复',14,'[]','','')`, chat.ID); err != nil {
+	fixtures := []struct {
+		key, turn, role, body, attachments, replyTo, quote string
+		at                                                 int64
+	}{
+		{"prompt", "turn", "user", "原始问题", `[{"name":"输入.txt","path":"/private"},"legacy"]`, "", "引用", 10},
+		{"file", "turn", "attachment", `{"name":"结果.txt","path":"/private"}`, "[]", "", "", 12},
+		{"queued", "another", "user", "排队输入", "[]", "", "", 12},
+		{"steer", "turn", "user", "插话", "[]", "", "", 9},
+		{"reply", "turn", "assistant", "原始回复", "[]", "prompt", "", 13},
+		{"future", "another", "assistant", "后续回复", "[]", "", "", 14},
+	}
+	for _, fixture := range fixtures {
+		if err := s.DB.Message.Create().SetKey(fixture.key).SetConversationID(chat.ID).SetTurnID(fixture.turn).
+			SetRole(fixture.role).SetBody(fixture.body).SetCreatedAt(fixture.at).SetAttachments(json.RawMessage(fixture.attachments)).
+			SetReplyTo(fixture.replyTo).SetQuestionQuote(fixture.quote).Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.DB.Submission.Create().SetKey("queued").SetConversationID(chat.ID).SetBody("排队输入").
+		SetMode(submission.ModeQueue).SetStatus(submission.StatusQueued).SetCreatedAt(12).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.DB.ExecContext(ctx, `INSERT INTO submissions(id,conversation_id,body,mode,status,created_at) VALUES('queued',?,'排队输入','queue','queued',12)`, chat.ID); err != nil {
-		t.Fatal(err)
-	}
-	var call int64
-	err := s.DB.QueryRowContext(ctx, `INSERT INTO events(conversation_id,turn_id,kind,body,created_at) VALUES
-		(?,'turn','tool.call','{"name":"read","category":"read","label":"输入.txt","detail":"工具输入","clipped":true}',11)
-		RETURNING sequence`, chat.ID).Scan(&call)
+	call, err := s.DB.Event.Create().SetConversationID(chat.ID).SetTurnID("turn").SetKind("tool.call").SetCreatedAt(11).
+		SetBody(`{"name":"read","category":"read","label":"输入.txt","detail":"工具输入","clipped":true}`).Save(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.DB.ExecContext(ctx, `INSERT INTO events(conversation_id,turn_id,kind,body,created_at) VALUES
-		(?1,'turn','tool.result',json_object('call',?2,'status','completed','detail','工具输出'),12),
-		(?1,'turn','tool','after_target',14),
-		(?1,'another','tool','another_turn',11)`, chat.ID, call); err != nil {
+	if err := s.DB.Event.CreateBulk(
+		s.DB.Event.Create().SetConversationID(chat.ID).SetTurnID("turn").SetKind("tool.result").SetCreatedAt(12).
+			SetBody(fmt.Sprintf(`{"call":%d,"status":"completed","detail":"工具输出"}`, call.ID)),
+		s.DB.Event.Create().SetConversationID(chat.ID).SetTurnID("turn").SetKind("tool").SetCreatedAt(14).SetBody("after_target"),
+		s.DB.Event.Create().SetConversationID(chat.ID).SetTurnID("another").SetKind("tool").SetCreatedAt(11).SetBody("another_turn"),
+	).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 
@@ -45,27 +86,31 @@ func TestMessageFeedbackKeepsFirstSnapshot(t *testing.T) {
 	if err != nil || id <= 0 {
 		t.Fatalf("first feedback = %d, %v", id, err)
 	}
-	first, err := s.DB.Q.GetMessageFeedback(ctx, id)
+	first, err := s.DB.MessageFeedback.Get(ctx, id)
 	if err != nil || first.AccountID != "one" || first.ConversationID != chat.ID || first.ConversationTitle != chat.Title ||
 		first.MessageID != "reply" || first.Feedback != feedbackPositive || first.CreatedAt <= 0 || first.CreatedAt != first.UpdatedAt {
 		t.Fatalf("first record = %+v, %v", first, err)
 	}
-	params := query.ListMessageFeedbackSnapshotParams{FeedbackID: id, PageSize: 2}
-	latest, err := s.DB.Q.ListMessageFeedbackSnapshot(ctx, params)
-	if err != nil || len(latest) != 2 || latest[0].Position != 5 || latest[0].Kind != "message" ||
-		!strings.Contains(latest[0].Body, `"text":"原始回复"`) || !strings.Contains(latest[0].Body, `"reply_to":"prompt"`) ||
-		latest[1].Kind != "tool" || latest[1].TurnID != "turn" {
+	itemsByPosition := s.DB.MessageFeedbackSnapshotItem.Query().Where(snapshot.FeedbackIDEQ(id)).Order(snapshot.ByPosition(entsql.OrderDesc()))
+	latest, err := itemsByPosition.Clone().Limit(2).All(ctx)
+	if err != nil || len(latest) != 2 || latest[0].Position != 5 || latest[0].Kind != "message" || latest[1].Kind != "tool" || latest[1].TurnID != "turn" {
 		t.Fatalf("latest snapshot = %+v, %v", latest, err)
 	}
-	params.BeforePosition = latest[1].Position
-	olderParams := params
-	olderParams.PageSize = 10
-	older, err := s.DB.Q.ListMessageFeedbackSnapshot(ctx, olderParams)
-	if err != nil || len(older) != 3 || !strings.Contains(older[0].Body, `"id":"steer"`) ||
-		!strings.Contains(older[1].Body, `"attachment_names":["结果.txt"]`) || strings.Contains(older[1].Body, "/private") ||
-		older[2].CreatedAt != 10 || !strings.Contains(older[2].Body, `"attachment_names":["输入.txt"]`) ||
-		!strings.Contains(older[2].Body, `"question_quote":"引用"`) || strings.Contains(older[2].Body, "/private") {
+	if body := readFeedbackMessage(t, latest[0]); body.Text != "原始回复" || body.ReplyTo != "prompt" {
+		t.Fatalf("reply snapshot = %+v", body)
+	}
+	older, err := itemsByPosition.Clone().Where(snapshot.PositionLT(latest[1].Position)).Limit(10).All(ctx)
+	if err != nil || len(older) != 3 || older[2].CreatedAt != 10 {
 		t.Fatalf("older snapshot = %+v, %v", older, err)
+	}
+	if body := readFeedbackMessage(t, older[0]); body.ID != "steer" {
+		t.Fatalf("steering snapshot = %+v", body)
+	}
+	if body := readFeedbackMessage(t, older[1]); !slices.Equal(body.AttachmentNames, []string{"结果.txt"}) || strings.Contains(string(older[1].Body), "/private") {
+		t.Fatalf("output attachment snapshot = %s", older[1].Body)
+	}
+	if body := readFeedbackMessage(t, older[2]); !slices.Equal(body.AttachmentNames, []string{"输入.txt"}) || body.QuestionQuote != "引用" || strings.Contains(string(older[2].Body), "/private") {
+		t.Fatalf("input attachment snapshot = %s", older[2].Body)
 	}
 	var tool struct {
 		Name, Category, Label, Status, Input, Output string
@@ -77,7 +122,7 @@ func TestMessageFeedbackKeepsFirstSnapshot(t *testing.T) {
 		!tool.InputTruncated || tool.OutputTruncated {
 		t.Fatalf("tool snapshot = %+v, %v", tool, err)
 	}
-	if _, err := s.DB.ExecContext(ctx, `UPDATE messages SET body='改写后的回复' WHERE id='reply'`); err != nil {
+	if err := s.DB.Message.Update().Where(message.KeyEQ("reply")).SetBody("改写后的回复").Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	previous := id
@@ -90,35 +135,43 @@ func TestMessageFeedbackKeepsFirstSnapshot(t *testing.T) {
 		if again, err := s.SetMessageFeedback(ctx, "one", chat.ID, "reply", state); err != nil || again != revision {
 			t.Fatalf("duplicate feedback %d = %d, %v", state, again, err)
 		}
-		var current, storedRevision, disliked int64
-		if err := s.DB.QueryRowContext(ctx, `SELECT feedback,feedback_revision,disliked FROM messages WHERE id='reply'`).Scan(&current, &storedRevision, &disliked); err != nil ||
-			current != state || storedRevision != revision || disliked != flag(state == feedbackNegative) {
-			t.Fatalf("message feedback = %d/%d/%d, %v", current, storedRevision, disliked, err)
+		current, err := s.DB.Message.Query().Where(message.KeyEQ("reply")).Only(ctx)
+		if err != nil || current.Feedback != state || current.FeedbackRevision != revision || current.Disliked != (state == feedbackNegative) {
+			t.Fatalf("message feedback = %+v, %v", current, err)
 		}
-		var raw string
-		if err := s.DB.QueryRowContext(ctx, `SELECT body FROM events WHERE sequence=? AND kind='feedback'`, revision).Scan(&raw); err != nil {
+		change, err := s.DB.Event.Query().Where(event.IDEQ(revision), event.KindEQ("feedback")).Only(ctx)
+		if err != nil {
 			t.Fatal(err)
 		}
 		var event feedbackEvent
-		if err := json.Unmarshal([]byte(raw), &event); err != nil || event != (feedbackEvent{ID: "reply", Feedback: state, Disliked: state == feedbackNegative}) {
+		if err := json.Unmarshal([]byte(change.Body), &event); err != nil || event != (feedbackEvent{ID: "reply", Feedback: state, Disliked: state == feedbackNegative}) {
 			t.Fatalf("feedback event = %+v, %v", event, err)
 		}
-		entries, err := s.DB.Q.ListMessageFeedback(ctx, query.ListMessageFeedbackParams{Feedback: state, AccountID: "one", From: first.CreatedAt, PageSize: 2})
+		entries, err := s.DB.MessageFeedback.Query().Where(messagefeedback.FeedbackEQ(state), messagefeedback.AccountIDEQ("one"),
+			messagefeedback.UpdatedAtGTE(first.CreatedAt)).Limit(2).All(ctx)
 		if err != nil || len(entries) != 1 || entries[0].ID != id || entries[0].CreatedAt != first.CreatedAt || entries[0].UpdatedAt < first.UpdatedAt {
 			t.Fatalf("filtered feedback %d = %+v, %v", state, entries, err)
 		}
 	}
-	params.BeforePosition = 0
-	unchanged, err := s.DB.Q.ListMessageFeedbackSnapshot(ctx, params)
-	if err != nil || !reflect.DeepEqual(unchanged, latest) {
+	unchanged, err := itemsByPosition.Clone().Limit(2).All(ctx)
+	if err != nil || len(unchanged) != len(latest) {
 		t.Fatalf("snapshot changed = %+v, %v", unchanged, err)
 	}
-	countTest(t, s, 4, `SELECT count(*) FROM events WHERE kind='feedback'`)
+	for i, item := range unchanged {
+		previous := latest[i]
+		if item.ID != previous.ID || item.Position != previous.Position || string(item.Body) != string(previous.Body) {
+			t.Fatalf("snapshot item changed: %+v, previously %+v", item, previous)
+		}
+	}
+	countTest(t, 4, s.DB.Event.Query().Where(event.KindEQ("feedback")))
 }
 
 func TestMessageFeedbackSurvivesRegenerationAndChatDeletion(t *testing.T) {
+	forEachFeedbackService(t, checkMessageFeedbackSurvivesRegenerationAndChatDeletion)
+}
+
+func checkMessageFeedbackSurvivesRegenerationAndChatDeletion(t *testing.T, s *Service) {
 	ctx := t.Context()
-	s := testService(t)
 	chat := ordinaryTest(t, s)
 	turn := submitTest(t, s, chat.ID, "保留原回复", "steer")
 	if err := s.run(ctx, nextJob(t, s, chat.ID)); err != nil {
@@ -132,34 +185,38 @@ func TestMessageFeedbackSurvivesRegenerationAndChatDeletion(t *testing.T) {
 	if _, err := s.Regenerate(ctx, "one", chat.ID, turn.TurnID, "", nil); err != nil {
 		t.Fatal(err)
 	}
-	countTest(t, s, 0, `SELECT count(*) FROM messages WHERE id=?`, reply)
+	countTest(t, 0, s.DB.Message.Query().Where(message.KeyEQ(reply)))
 	if err := s.run(ctx, nextJob(t, s, chat.ID)); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.Delete(ctx, "one", chat.ID, false); err != nil {
 		t.Fatal(err)
 	}
-	entry, err := s.DB.Q.GetMessageFeedback(ctx, id)
+	entry, err := s.DB.MessageFeedback.Get(ctx, id)
 	if err != nil || entry.Feedback != feedbackNegative {
 		t.Fatalf("feedback after deletion = %+v, %v", entry, err)
 	}
-	items, err := s.DB.Q.ListMessageFeedbackSnapshot(ctx, query.ListMessageFeedbackSnapshotParams{FeedbackID: id, PageSize: 50})
-	if err != nil || len(items) < 2 || !strings.Contains(items[0].Body, `"id":"`+reply+`"`) {
+	items, err := s.DB.MessageFeedbackSnapshotItem.Query().Where(snapshot.FeedbackIDEQ(id)).
+		Order(snapshot.ByPosition(entsql.OrderDesc())).Limit(50).All(ctx)
+	if err != nil || len(items) < 2 || readFeedbackMessage(t, items[0]).ID != reply {
 		t.Fatalf("snapshot after deletion = %+v, %v", items, err)
 	}
-	if _, err := s.DB.ExecContext(ctx, `DELETE FROM account_owners WHERE id='one'`); err != nil {
+	if err := s.DB.Account.DeleteOneID("one").Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	countTest(t, s, 0, `SELECT count(*) FROM message_feedback WHERE id=?`, id)
-	countTest(t, s, 0, `SELECT count(*) FROM message_feedback_snapshot_items WHERE feedback_id=?`, id)
+	countTest(t, 0, s.DB.MessageFeedback.Query().Where(messagefeedback.IDEQ(id)))
+	countTest(t, 0, s.DB.MessageFeedbackSnapshotItem.Query().Where(snapshot.FeedbackIDEQ(id)))
 }
 
 func TestConcurrentMessageFeedbackKeepsLatestRevision(t *testing.T) {
+	forEachFeedbackService(t, checkConcurrentMessageFeedbackKeepsLatestRevision)
+}
+
+func checkConcurrentMessageFeedbackKeepsLatestRevision(t *testing.T, s *Service) {
 	ctx := t.Context()
-	s := testService(t)
 	chat := ordinaryTest(t, s)
-	if _, err := s.DB.ExecContext(ctx, `INSERT INTO messages(id,conversation_id,turn_id,role,body,created_at)
-		VALUES('reply',?,'','assistant','原始回复',1)`, chat.ID); err != nil {
+	if err := s.DB.Message.Create().SetKey("reply").SetConversationID(chat.ID).SetTurnID("").SetRole("assistant").
+		SetBody("原始回复").SetCreatedAt(1).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	type result struct {
@@ -184,20 +241,23 @@ func TestConcurrentMessageFeedbackKeepsLatestRevision(t *testing.T) {
 	if first.err != nil || last.err != nil || first.revision <= 0 || last.revision <= first.revision {
 		t.Fatalf("concurrent feedback results = %+v, %+v", first, last)
 	}
-	target, err := s.DB.Q.AgentFeedbackTarget(ctx, query.AgentFeedbackTargetParams{MessageID: "reply", ConversationID: chat.ID})
+	target, err := s.DB.Message.Query().Where(message.KeyEQ("reply"), message.ConversationIDEQ(chat.ID)).Only(ctx)
 	if err != nil || target.Feedback != last.feedback || target.FeedbackRevision != last.revision {
 		t.Fatalf("committed feedback = %+v, %v, want %+v", target, err, last)
 	}
-	entries, err := s.DB.Q.ListMessageFeedback(ctx, query.ListMessageFeedbackParams{Feedback: -1, PageSize: 2})
+	entries, err := s.DB.MessageFeedback.Query().Limit(2).All(ctx)
 	if err != nil || len(entries) != 1 || entries[0].ID != first.revision || entries[0].Feedback != last.feedback {
 		t.Fatalf("concurrent feedback entries = %+v, %v", entries, err)
 	}
-	countTest(t, s, 1, `SELECT count(*) FROM message_feedback_snapshot_items WHERE feedback_id=?`, first.revision)
+	countTest(t, 1, s.DB.MessageFeedbackSnapshotItem.Query().Where(snapshot.FeedbackIDEQ(first.revision)))
 }
 
 func TestMessageFeedbackAuthorizationAndRollback(t *testing.T) {
+	forEachFeedbackService(t, checkMessageFeedbackAuthorizationAndRollback)
+}
+
+func checkMessageFeedbackAuthorizationAndRollback(t *testing.T, s *Service) {
 	ctx := t.Context()
-	s := testService(t)
 	chat := ordinaryTest(t, s)
 	temporary, err := s.CreateTemporaryConversation(ctx, "one", "临时对话", "")
 	if err != nil {
@@ -207,9 +267,12 @@ func TestMessageFeedbackAuthorizationAndRollback(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.DB.ExecContext(ctx, `INSERT INTO messages(id,conversation_id,turn_id,role,body,created_at) VALUES
-		('reply',?1,'','assistant','回复',1),('user',?1,'','user','提问',1),
-		('temporary',?2,'','assistant','临时回复',1),('resident',?3,'','assistant','常驻回复',1)`, chat.ID, temporary.ID, resident.ID); err != nil {
+	if err := s.DB.Message.CreateBulk(
+		s.DB.Message.Create().SetKey("reply").SetConversationID(chat.ID).SetTurnID("").SetRole("assistant").SetBody("回复").SetCreatedAt(1),
+		s.DB.Message.Create().SetKey("user").SetConversationID(chat.ID).SetTurnID("").SetRole("user").SetBody("提问").SetCreatedAt(1),
+		s.DB.Message.Create().SetKey("temporary").SetConversationID(temporary.ID).SetTurnID("").SetRole("assistant").SetBody("临时回复").SetCreatedAt(1),
+		s.DB.Message.Create().SetKey("resident").SetConversationID(resident.ID).SetTurnID("").SetRole("assistant").SetBody("常驻回复").SetCreatedAt(1),
+	).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	for _, test := range []struct {
@@ -217,13 +280,13 @@ func TestMessageFeedbackAuthorizationAndRollback(t *testing.T) {
 		feedback                       int64
 		want                           error
 	}{
-		{"two", chat.ID, "reply", feedbackPositive, sql.ErrNoRows},
-		{"one", chat.ID, "user", feedbackPositive, sql.ErrNoRows},
-		{"one", resident.ID, "resident", feedbackPositive, sql.ErrNoRows},
+		{"two", chat.ID, "reply", feedbackPositive, &ent.NotFoundError{}},
+		{"one", chat.ID, "user", feedbackPositive, &ent.NotFoundError{}},
+		{"one", resident.ID, "resident", feedbackPositive, &ent.NotFoundError{}},
 		{"one", temporary.ID, "temporary", feedbackPositive, ErrTemporaryConversation},
 		{"one", chat.ID, "reply", 99, ErrInvalid},
 	} {
-		if revision, err := s.SetMessageFeedback(ctx, test.account, test.conversation, test.message, test.feedback); revision != 0 || !errors.Is(err, test.want) {
+		if revision, err := s.SetMessageFeedback(ctx, test.account, test.conversation, test.message, test.feedback); revision != 0 || !(errors.Is(err, test.want) || (ent.IsNotFound(test.want) && ent.IsNotFound(err))) {
 			t.Fatalf("feedback for %s/%s = %d, %v, want %v", test.account, test.message, revision, err, test.want)
 		}
 	}
@@ -236,14 +299,16 @@ func TestMessageFeedbackAuthorizationAndRollback(t *testing.T) {
 	if _, err := s.SetLocked(ctx, "one", chat.ID, false); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.DB.ExecContext(ctx, `CREATE TRIGGER block_snapshot BEFORE INSERT ON message_feedback_snapshot_items
-		BEGIN SELECT RAISE(ABORT, 'snapshot test failure'); END`); err != nil {
-		t.Fatal(err)
-	}
+	s.DB.MessageFeedbackSnapshotItem.Use(func(ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(context.Context, ent.Mutation) (ent.Value, error) {
+			return nil, errors.New("snapshot test failure")
+		})
+	})
 	if revision, err := s.SetMessageFeedback(ctx, "one", chat.ID, "reply", feedbackNegative); revision != 0 || err == nil || !strings.Contains(err.Error(), "snapshot test failure") {
 		t.Fatalf("failed snapshot = %d, %v", revision, err)
 	}
-	countTest(t, s, 1, `SELECT count(*) FROM messages WHERE id='reply' AND feedback=0 AND feedback_revision=0 AND disliked=0`)
-	countTest(t, s, 0, `SELECT count(*) FROM message_feedback`)
-	countTest(t, s, 0, `SELECT count(*) FROM events WHERE kind='feedback'`)
+	countTest(t, 1, s.DB.Message.Query().Where(message.KeyEQ("reply"), message.FeedbackEQ(0),
+		message.FeedbackRevisionEQ(0), message.DislikedEQ(false)))
+	countTest(t, 0, s.DB.MessageFeedback.Query())
+	countTest(t, 0, s.DB.Event.Query().Where(event.KindEQ("feedback")))
 }

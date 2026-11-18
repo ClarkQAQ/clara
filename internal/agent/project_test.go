@@ -1,32 +1,33 @@
 package agent
 
 import (
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
 
+	"clara-cloud/ent"
+	"clara-cloud/ent/agentcontext"
+	"clara-cloud/ent/delegation"
+	"clara-cloud/ent/event"
+	"clara-cloud/ent/message"
+	"clara-cloud/ent/run"
+	"clara-cloud/ent/submission"
 	"clara-cloud/internal/agentfs"
 	"clara-cloud/internal/blob"
-	"clara-cloud/internal/db/query"
 	"clara-code/pkg/model"
+	entsql "entgo.io/ent/dialect/sql"
 )
 
-func testProject(t *testing.T, s *Service, project string, workspace int64) query.SidebarGroup {
+func testProject(t *testing.T, s *Service, project string, workspace int64) *ent.SidebarGroup {
 	t.Helper()
 	ctx := t.Context()
-	err := s.DB.Q.InsertSidebarGroup(ctx, query.InsertSidebarGroupParams{
-		ID: project, AccountID: "one", Title: project, Icon: "folder", WorkspaceAccess: workspace,
-	})
+	result, err := s.DB.SidebarGroup.Create().SetID(project).SetAccountID("one").
+		SetTitle(project).SetPosition(0).SetWorkspaceAccess(workspace != 0).Save(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := s.Blobs.Scope(blob.ProjectInstructions).Write(ctx, "one", blob.ProjectInstructionsFile(project), []byte("project-instruction-fixture"), 0600, false, true); err != nil {
-		t.Fatal(err)
-	}
-	result, err := readProject(ctx, s.DB.Q, "one", project)
-	if err != nil {
 		t.Fatal(err)
 	}
 	return result
@@ -37,7 +38,7 @@ func TestProjectConversationCreationAndMemory(t *testing.T) {
 	ctx := t.Context()
 	private := testProject(t, s, "private", 1)
 	second := testProject(t, s, "another", 1)
-	create := func(project, request string) query.Conversation {
+	create := func(project, request string) *ent.Conversation {
 		t.Helper()
 		chat, err := s.CreateInProject(ctx, "one", "", false, project, request)
 		if err != nil || chat.GroupID != project {
@@ -52,7 +53,7 @@ func TestProjectConversationCreationAndMemory(t *testing.T) {
 	if _, err := s.CreateInProject(ctx, "one", "", false, second.ID, "stable-draft"); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("reused request for a different project: %v", err)
 	}
-	if _, err := s.CreateInProject(ctx, "two", "", false, private.ID, "foreign"); !errors.Is(err, sql.ErrNoRows) {
+	if _, err := s.CreateInProject(ctx, "two", "", false, private.ID, "foreign"); !ent.IsNotFound(err) {
 		t.Fatalf("foreign project create: %v", err)
 	}
 	branch, err := s.Branch(ctx, "one", inside.ID, "", "")
@@ -61,16 +62,17 @@ func TestProjectConversationCreationAndMemory(t *testing.T) {
 	}
 
 	ordinary := create("", "")
-	for _, message := range []struct{ id, chat string }{
+	for _, fixture := range []struct{ id, chat string }{
 		{"outside", ordinary.ID}, {"sibling", branch.ID}, {"other-project", create(second.ID, "").ID},
 	} {
-		_, err := s.DB.ExecContext(ctx, "INSERT INTO messages(id,conversation_id,turn_id,role,body,created_at) VALUES(?,?,'','user',?,0)", message.id, message.chat, message.id)
+		err := s.DB.Message.Create().SetKey(fixture.id).SetConversationID(fixture.chat).SetTurnID("").
+			SetRole("user").SetBody(fixture.id).SetCreatedAt(0).Exec(ctx)
 		if err != nil {
 			t.Fatal(err)
 		}
 	}
 	for _, test := range []struct {
-		origin query.Conversation
+		origin *ent.Conversation
 		input  MessageSearch
 		want   string
 	}{
@@ -83,14 +85,14 @@ func TestProjectConversationCreationAndMemory(t *testing.T) {
 	} {
 		page, err := s.Recall(ctx, "one", test.origin.ID, test.input)
 		if err != nil {
-			t.Fatal(err)
+			t.Fatalf("recall %+v: %v", test.input, err)
 		}
 		if test.want == "" && len(page.Messages) != 0 ||
 			test.want != "" && (len(page.Messages) != 1 || page.Messages[0].ID != test.want) {
 			t.Fatalf("recall %+v: %+v, want %q", test.input, page, test.want)
 		}
 	}
-	if err := requireSharedMemory(ctx, s.DB.Q, "one", inside.ID); err != nil {
+	if err := requireSharedMemory(ctx, s.DB.Client, "one", inside.ID); err != nil {
 		t.Fatalf("resident cannot manage a project conversation: %v", err)
 	}
 }
@@ -149,50 +151,69 @@ func TestProjectBoundaryRebuildsWorkingContext(t *testing.T) {
 	chat := ordinaryTest(t, s)
 	project := testProject(t, s, "private-boundary", 0)
 	oldContext := `[{"role":"user","content":[{"type":"text","text":"old-tool-result"}]}]`
-	for _, fixture := range []struct {
-		statement string
-		args      []any
-	}{
-		{"UPDATE conversations SET queue_paused=1, seed=? WHERE id=?", []any{oldContext, chat.ID}},
-		{"UPDATE agent_contexts SET history=?,prompt_window='{}' WHERE owner_id=?", []any{oldContext, chat.ID}},
-		{"INSERT INTO turns(id,conversation_id,state,started_at,checkpoint) VALUES('old-turn',?,'completed',0,?)", []any{chat.ID, `{"History":` + oldContext + `}`}},
-		{"INSERT INTO turns(id,conversation_id,state,started_at,checkpoint) VALUES('unknown-turn',?,'interrupted',0,?)", []any{chat.ID, `{"History":` + oldContext + `}`}},
-		{`INSERT INTO messages(id,conversation_id,turn_id,role,body,attachments,created_at) VALUES('visible-input',?,'old-turn','user','visible-user','[{"path":"/secret.txt","name":"secret.txt"}]',0)`, []any{chat.ID}},
-		{"INSERT INTO messages(id,conversation_id,turn_id,role,body,created_at) VALUES('visible-delegation',?,'old-turn','clara','visible-task',1)", []any{chat.ID}},
-		{"INSERT INTO messages(id,conversation_id,turn_id,role,body,created_at,channel_id,channel_label) VALUES('visible-channel',?,'old-turn','channel','visible-external',2,'telegram-binding','Telegram')", []any{chat.ID}},
-		{"INSERT INTO messages(id,conversation_id,turn_id,role,body,created_at) VALUES('visible-answer',?,'old-turn','assistant','visible-answer',0)", []any{chat.ID}},
-		{"INSERT INTO messages(id,conversation_id,turn_id,role,body,created_at) VALUES('pending-input',?,'old-turn','user','pending-message',0)", []any{chat.ID}},
-		{"INSERT INTO submissions(id,conversation_id,body,draft,mode,status,created_at) VALUES('pending-input',?,'pending-message','pending-message','queue','queued',0)", []any{chat.ID}},
-		{"INSERT INTO goals(id,conversation_id,objective,state,summary,turn_budget,token_budget) VALUES('old-goal',?,'visible-goal','paused','old-goal-summary',5,0)", []any{chat.ID}},
-	} {
-		if _, err := s.DB.ExecContext(ctx, fixture.statement, fixture.args...); err != nil {
-			t.Fatal(err)
+	if err := s.DB.Write(ctx, func(tx *ent.Tx) error {
+		if err := tx.Conversation.UpdateOneID(chat.ID).SetQueuePaused(true).SetSeed([]byte(oldContext)).Exec(ctx); err != nil {
+			return err
 		}
+		if err := tx.AgentContext.Update().Where(agentcontext.ConversationIDEQ(chat.ID)).
+			SetHistory([]byte(oldContext)).SetPromptWindow([]byte("{}")).Exec(ctx); err != nil {
+			return err
+		}
+		checkpoint := []byte(`{"History":` + oldContext + `}`)
+		if err := tx.Run.CreateBulk(
+			tx.Run.Create().SetID("old-turn").SetConversationID(chat.ID).SetKind(run.KindOrdinary).
+				SetState(run.StateCompleted).SetSequence(1).SetStartedAt(0).SetCheckpoint(checkpoint),
+			tx.Run.Create().SetID("unknown-turn").SetConversationID(chat.ID).SetKind(run.KindOrdinary).
+				SetState(run.StateInterrupted).SetSequence(2).SetStartedAt(0).SetCheckpoint(checkpoint),
+		).Exec(ctx); err != nil {
+			return err
+		}
+		newMessage := func(key, role, body string, at int64) *ent.MessageCreate {
+			return tx.Message.Create().SetKey(key).SetConversationID(chat.ID).SetTurnID("old-turn").
+				SetRole(role).SetBody(body).SetCreatedAt(at)
+		}
+		if err := tx.Message.CreateBulk(
+			newMessage("visible-input", "user", "visible-user", 0).SetAttachments(json.RawMessage(`[{"path":"/secret.txt","name":"secret.txt"}]`)),
+			newMessage("visible-delegation", "clara", "visible-task", 1),
+			newMessage("visible-channel", "channel", "visible-external", 2).SetChannelID("telegram-binding").SetChannelLabel("Telegram"),
+			newMessage("visible-answer", "assistant", "visible-answer", 0),
+			newMessage("pending-input", "user", "pending-message", 0),
+		).Exec(ctx); err != nil {
+			return err
+		}
+		if err := tx.Submission.Create().SetKey("pending-input").SetConversationID(chat.ID).
+			SetBody("pending-message").SetDraft("pending-message").SetMode(submission.ModeQueue).
+			SetStatus(submission.StatusQueued).SetCreatedAt(0).Exec(ctx); err != nil {
+			return err
+		}
+		return tx.Goal.Create().SetID("old-goal").SetConversationID(chat.ID).SetObjective("visible-goal").
+			SetState("paused").SetSummary("old-goal-summary").SetTurnBudget(5).SetTokenBudget(0).Exec(ctx)
+	}); err != nil {
+		t.Fatal(err)
 	}
 	if err := s.Emit(ctx, chat.ID, "", "plan", `{"steps":[{"text":"old-plan"}]}`); err != nil {
 		t.Fatal(err)
 	}
 	// Queue the delegation first, then restore the unacknowledged interruption.
-	if _, err := s.DB.ExecContext(ctx, "UPDATE turns SET acknowledged=1 WHERE id='unknown-turn'"); err != nil {
+	if err := s.DB.Run.UpdateOneID("unknown-turn").SetAcknowledged(true).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	receipt := dispatchTest(t, s, supervisor, manageInput{ID: chat.ID, Text: "outside delegate"})
 	if receipt.Status != "queued" {
 		t.Fatalf("delegation fixture not queued: %+v", receipt)
 	}
-	if _, err := s.DB.ExecContext(ctx, "UPDATE turns SET acknowledged=0 WHERE id='unknown-turn'"); err != nil {
+	if err := s.DB.Run.UpdateOneID("unknown-turn").SetAcknowledged(false).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.DB.Transaction(ctx, func(tx *sql.Tx) error {
-		q := query.New(tx)
-		if _, err := q.MoveSidebarConversation(ctx, query.MoveSidebarConversationParams{GroupID: project.ID, AccountID: "one", ID: chat.ID}); err != nil {
+	if err := s.DB.Write(ctx, func(tx *ent.Tx) error {
+		if err := tx.Conversation.UpdateOneID(chat.ID).SetGroupID(project.ID).Exec(ctx); err != nil {
 			return err
 		}
-		return RebaseProjectContext(ctx, tx, chat.ID, project)
+		return s.RebaseProjectContext(ctx, tx, chat.ID, project)
 	}); err != nil {
 		t.Fatal(err)
 	}
-	working, err := s.DB.Q.AgentWorkingContext(ctx, chat.ID)
+	working, err := s.DB.AgentContext.Query().Where(agentcontext.ConversationIDEQ(chat.ID)).Only(ctx)
 	if err != nil || len(working.PromptWindow) != 0 {
 		t.Fatalf("old prompt window was retained: %+v, %v", working, err)
 	}
@@ -203,13 +224,17 @@ func TestProjectBoundaryRebuildsWorkingContext(t *testing.T) {
 		}
 	}
 	requirePromptText(t, history, "visible-user", "visible-answer")
-	countTest(t, s, 2, "SELECT count(*) FROM turns WHERE conversation_id=? AND checkpoint IS NULL", chat.ID)
-	countTest(t, s, 1, "SELECT count(*) FROM turns WHERE id='unknown-turn' AND state='interrupted' AND acknowledged=0")
-	countTest(t, s, 1, "SELECT count(*) FROM messages WHERE id='visible-input' AND instr(attachments,'secret.txt')>0")
-	countTest(t, s, 1, "SELECT count(*) FROM delegations WHERE id=? AND status='pending'", receipt.ID)
-	plan, err := s.DB.Q.AgentPlan(ctx, chat.ID)
-	if err != nil || plan != "{}" {
-		t.Fatalf("old plan was retained: %q, %v", plan, err)
+	countTest(t, 2, s.DB.Run.Query().Where(run.ConversationIDEQ(chat.ID), run.CheckpointIsNil()))
+	countTest(t, 1, s.DB.Run.Query().Where(run.IDEQ("unknown-turn"), run.StateEQ(run.StateInterrupted), run.AcknowledgedEQ(false)))
+	stored, err := s.DB.Message.Query().Where(message.KeyEQ("visible-input")).Only(ctx)
+	if err != nil || !strings.Contains(string(stored.Attachments), "secret.txt") {
+		t.Fatalf("source attachment lost: %+v, %v", stored, err)
+	}
+	countTest(t, 1, s.DB.Delegation.Query().Where(delegation.IDEQ(receipt.ID), delegation.StatusEQ("pending")))
+	plan, err := s.DB.Event.Query().Where(event.ConversationIDEQ(chat.ID), event.KindEQ("plan")).
+		Order(event.ByID(entsql.OrderDesc())).First(ctx)
+	if err != nil || plan.Body != "{}" {
+		t.Fatalf("old plan was retained: %+v, %v", plan, err)
 	}
 	goal, err := s.Goal(ctx, "one", chat.ID)
 	if err != nil || goal.Objective != "visible-goal" || goal.Summary != "" || goal.State != "paused" {
@@ -222,7 +247,8 @@ func TestProjectBoundaryRebuildsWorkingContext(t *testing.T) {
 	if seed := string(branch.Seed); strings.Contains(seed, "old-tool-result") || strings.Contains(seed, "secret.txt") || !strings.Contains(seed, "visible-answer") {
 		t.Fatalf("historical branch leaked old working data: %s", seed)
 	}
-	countTest(t, s, 1, "SELECT count(*) FROM messages WHERE id=? AND channel_id='telegram-binding' AND channel_label='Telegram'", branch.ID+":visible-channel")
+	countTest(t, 1, s.DB.Message.Query().Where(message.KeyEQ(branch.ID+":visible-channel"),
+		message.ChannelIDEQ("telegram-binding"), message.ChannelLabelEQ("Telegram")))
 	for _, rebuilt := range []struct {
 		history []byte
 		prefix  string

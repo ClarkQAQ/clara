@@ -1,35 +1,30 @@
 package server
 
 import (
-	"context"
+	"fmt"
 	"log/slog"
 	"testing"
 	"time"
 
+	"clara-cloud/ent"
+	"clara-cloud/ent/run"
 	"clara-cloud/internal/agent"
 	"clara-cloud/internal/auth"
 	"clara-cloud/internal/config"
-	"clara-cloud/internal/db"
+	"clara-cloud/internal/db/entstore"
 	v1 "clara-cloud/internal/rpc/clara/v1"
 	"connectrpc.com/connect"
 )
 
 func TestTimelineScopesProcessToMessagePage(t *testing.T) {
-	ctx := context.Background()
-	database, err := db.Open(ctx, t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer database.Close()
+	forEachServerDatabase(t, checkTimelineScopesProcessToMessagePage)
+}
+
+func checkTimelineScopesProcessToMessagePage(t *testing.T, database *entstore.Store) {
+	ctx := t.Context()
 	accounts := auth.Service{DB: database, Config: config.Env{Registration: true, SessionTTL: time.Hour}}
-	owner, err := accounts.Register(ctx, "owner@example.test", "timeline-owner-password")
-	if err != nil {
-		t.Fatal(err)
-	}
-	member, err := accounts.Register(ctx, "member@example.test", "timeline-member-password")
-	if err != nil {
-		t.Fatal(err)
-	}
+	owner := seedServerAccount(t, ctx, database, "owner@example.test", false)
+	member := seedServerAccount(t, ctx, database, "member@example.test", false)
 	ownerToken, err := accounts.Issue(ctx, owner.ID)
 	if err != nil {
 		t.Fatal(err)
@@ -44,43 +39,45 @@ func TestTimelineScopesProcessToMessagePage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := agents.DB.ExecContext(ctx, `INSERT INTO runs(id,conversation_id,state,started_at,finished_at,plan_mode)
-	VALUES('legacy',?,'completed',10,40,NULL),('current',?,'running',100,0,1)`, chat.ID, chat.ID); err != nil {
+	if err := database.Run.CreateBulk(
+		testRun(database.Run, chat, "legacy", run.StateCompleted, 10, 1).SetFinishedAt(40),
+		testRun(database.Run, chat, "current", run.StateRunning, 100, 2).SetPlanMode(true),
+	).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := agents.DB.ExecContext(ctx, `INSERT INTO messages(id,conversation_id,turn_id,role,body,created_at)
-	VALUES('legacy-answer',?,'legacy','assistant','旧回复',40)`, chat.ID); err != nil {
+	if err := database.Message.Create().SetKey("legacy-answer").SetConversationID(chat.ID).SetTurnID("legacy").
+		SetRole("assistant").SetBody("旧回复").SetCreatedAt(40).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := agents.DB.ExecContext(ctx, `WITH RECURSIVE numbers(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM numbers WHERE n<500)
-	INSERT INTO messages(id,conversation_id,turn_id,role,body,created_at)
-	SELECT 'copy-'||n,?,'','user','分支历史',n+40 FROM numbers`, chat.ID); err != nil {
+	seedUserMessages(t, ctx, database.Message, chat.ID, "copy-", "分支历史", 500, 40)
+	if err := database.Message.Create().SetKey("current-input").SetConversationID(chat.ID).SetTurnID("current").
+		SetRole("user").SetBody("当前请求").SetCreatedAt(541).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := agents.DB.ExecContext(ctx, `INSERT INTO messages(id,conversation_id,turn_id,role,body,created_at)
-	VALUES('current-input',?,'current','user','当前请求',541)`, chat.ID); err != nil {
+	event := func(turn, kind, body string, createdAt int64) *ent.EventCreate {
+		return database.Event.Create().SetConversationID(chat.ID).SetTurnID(turn).SetKind(kind).SetBody(body).SetCreatedAt(createdAt)
+	}
+	if err := database.Event.CreateBulk(
+		event("legacy", "state", "running", 20),
+		event("legacy", "tool", "legacy_tool", 30),
+		event("legacy", "reasoning.summary", "历史摘要", 35),
+		event("legacy", "reasoning.preview", "过期预览", 36),
+		event("current", "state", "running", 110),
+	).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := agents.DB.ExecContext(ctx, `INSERT INTO events(conversation_id,turn_id,kind,body,created_at)
-	VALUES(?,'legacy','state','running',20),(?,'legacy','tool','legacy_tool',30),
-	(?,'legacy','reasoning.summary','历史摘要',35),(?,'current','state','running',110)`, chat.ID, chat.ID, chat.ID, chat.ID); err != nil {
-		t.Fatal(err)
-	}
-	call, err := agents.DB.ExecContext(ctx, `INSERT INTO events(conversation_id,turn_id,kind,body,created_at)
-	VALUES(?,'current','tool.call','{"name":"read","category":"read","detail":"完整工具参数","status":"running"}',120)`, chat.ID)
+	call, err := event("current", "tool.call", `{"name":"read","category":"read","detail":"完整工具参数","status":"running"}`, 120).Save(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	sequence, err := call.LastInsertId()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := agents.DB.ExecContext(ctx, `INSERT INTO events(conversation_id,turn_id,kind,body,created_at)
-	VALUES(?,'current','tool.result',json_object('call',?,'detail','完整工具结果','status','completed'),130)`, chat.ID, sequence); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := agents.DB.ExecContext(ctx, `INSERT INTO events(conversation_id,turn_id,kind,body,created_at)
- VALUES(?,'current','reasoning.text','当前思考',140)`, chat.ID); err != nil {
+	sequence := call.ID
+	if err := database.Event.CreateBulk(
+		event("current", "tool.result", fmt.Sprintf(`{"call":%d,"detail":"完整工具结果","status":"completed"}`, sequence), 130),
+		event("current", "reasoning.text", "当前思考", 140),
+		event("current", "text.delta", "旧的部分回复", 150),
+		event("current", "progress", "", 160),
+		event("current", "text.delta", "当前部分回复", 170),
+	).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	getPage := func(before int64) *v1.GetTimelineResponse {
@@ -94,7 +91,7 @@ func TestTimelineScopesProcessToMessagePage(t *testing.T) {
 		return res.Msg
 	}
 	latest := getPage(0)
-	if !latest.HasOlder || len(latest.Messages) != 500 || len(latest.Turns) != 1 || len(latest.Process) != 3 {
+	if !latest.HasOlder || len(latest.Messages) != 500 || len(latest.Turns) != 1 || len(latest.Process) != 5 {
 		t.Fatalf("unexpected recent page: messages=%d turns=%d events=%d", len(latest.Messages), len(latest.Turns), len(latest.Process))
 	}
 	if turn := latest.Turns[0]; turn.Mode != v1.TurnMode_TURN_MODE_PLAN || turn.StartedAt != 110 || turn.FinishedAt != 0 {
@@ -105,6 +102,9 @@ func TestTimelineScopesProcessToMessagePage(t *testing.T) {
 	}
 	if event := latest.Process[2]; event.Kind != "reasoning.text" || event.Text != "当前思考" {
 		t.Fatalf("missing reasoning: %v", event)
+	}
+	if event := latest.Process[4]; event.Kind != "text.delta" || event.Text != "当前部分回复" {
+		t.Fatalf("invalid process delta after progress: %v", event)
 	}
 	old := getPage(latest.Messages[0].Sequence)
 	if old.HasOlder || len(old.Turns) != 1 || old.Turns[0].Mode != v1.TurnMode_TURN_MODE_UNSPECIFIED ||
@@ -127,19 +127,15 @@ func TestTimelineScopesProcessToMessagePage(t *testing.T) {
 }
 
 func TestPendingQuestionSurvivesTimelinePagination(t *testing.T) {
+	forEachServerDatabase(t, checkPendingQuestionSurvivesTimelinePagination)
+}
+
+func checkPendingQuestionSurvivesTimelinePagination(t *testing.T, database *entstore.Store) {
 	ctx := t.Context()
-	database, err := db.Open(ctx, t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer database.Close()
 	accounts := auth.Service{DB: database, Config: config.Env{Registration: true, SessionTTL: time.Hour}}
 	register := func(email string) (string, string) {
 		t.Helper()
-		account, err := accounts.Register(ctx, email, "timeline-question-password")
-		if err != nil {
-			t.Fatal(err)
-		}
+		account := seedServerAccount(t, ctx, database, email, false)
 		token, err := accounts.Issue(ctx, account.ID)
 		if err != nil {
 			t.Fatal(err)
@@ -154,20 +150,23 @@ func TestPendingQuestionSurvivesTimelinePagination(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	exec := func(statement string, args ...any) {
-		t.Helper()
-		if _, err := agents.DB.ExecContext(ctx, statement, args...); err != nil {
-			t.Fatal(err)
-		}
+	if err := testRun(database.Run, chat, "ask", run.StateCompleted, 1, 1).SetFinishedAt(2).SetPlanMode(false).Exec(ctx); err != nil {
+		t.Fatal(err)
 	}
-	exec(`INSERT INTO turns(id,conversation_id,state,started_at,finished_at,plan_mode) VALUES('ask',?,'completed',1,2,0)`, chat.ID)
-	exec(`INSERT INTO messages(id,conversation_id,turn_id,role,body,created_at) VALUES('ask-input',?,'ask','user','请提问',1)`, chat.ID)
-	exec(`INSERT INTO events(conversation_id,turn_id,kind,body,created_at)
-		VALUES(?,'ask','question.async','[{"id":"color","text":"选什么颜色？"}]',1)`, chat.ID)
-	exec(`INSERT INTO question_waits(sequence,turn_id,conversation_id,call_id,deadline_ms)
-		SELECT sequence,turn_id,conversation_id,'tool-call',2 FROM events WHERE conversation_id=? AND kind='question.async'`, chat.ID)
-	exec(`WITH RECURSIVE history(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM history WHERE n<500)
-		INSERT INTO messages(id,conversation_id,turn_id,role,body,created_at) SELECT 'later-'||n,?,'','user','后来的消息',2+n FROM history`, chat.ID)
+	if err := database.Message.Create().SetKey("ask-input").SetConversationID(chat.ID).SetTurnID("ask").
+		SetRole("user").SetBody("请提问").SetCreatedAt(1).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	waitEvent, err := database.Event.Create().SetConversationID(chat.ID).SetTurnID("ask").SetKind("question.async").
+		SetBody(`[{"id":"color","text":"选什么颜色？"}]`).SetCreatedAt(1).Save(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := database.QuestionWait.Create().SetEventSequence(waitEvent.ID).SetConversationID(chat.ID).SetTurnID("ask").
+		SetCallID("tool-call").SetDeadlineMs(2).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	seedUserMessages(t, ctx, database.Message, chat.ID, "later-", "后来的消息", 500, 2)
 	page := func(before int64) *v1.GetTimelineResponse {
 		t.Helper()
 		value, err := app.GetTimeline(ctx, preferenceRequest(&v1.GetTimelineRequest{Id: chat.ID, Before: before}, token))

@@ -2,7 +2,6 @@ package relay
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"log/slog"
@@ -12,9 +11,10 @@ import (
 	"sync"
 	"time"
 
+	"clara-cloud/ent"
 	"clara-cloud/internal/auth"
 	"clara-cloud/internal/config"
-	"clara-cloud/internal/db"
+	"clara-cloud/internal/db/entstore"
 	"clara-cloud/internal/requestlog"
 	"clara-cloud/internal/secret"
 	"clara-code/pkg/model"
@@ -25,7 +25,7 @@ import (
 type Service struct {
 	requestSpeeds sync.Map
 	discoveries   discoveryCache
-	DB            *db.Store
+	DB            *entstore.Store
 	Auth          auth.Service
 	Config        config.Env
 	Log           *slog.Logger
@@ -37,7 +37,7 @@ type Service struct {
 	chains        continuationStore
 }
 
-func New(database *db.Store, authentication auth.Service, cfg config.Env, logger *slog.Logger) (*Service, error) {
+func New(database *entstore.Store, authentication auth.Service, cfg config.Env, logger *slog.Logger) (*Service, error) {
 	cfg.BillingCurrency = strings.ToUpper(strings.TrimSpace(cfg.BillingCurrency))
 	if cfg.BillingCurrency != "" && !currencyCode.MatchString(cfg.BillingCurrency) {
 		return nil, errors.New("BILLING_CURRENCY must be a three-letter currency code")
@@ -50,7 +50,7 @@ func New(database *db.Store, authentication auth.Service, cfg config.Env, logger
 		logger = slog.Default()
 	}
 	return &Service{
-		DB: database.For(db.Routing), Auth: authentication, Config: cfg, Log: logger, key: key,
+		DB: database, Auth: authentication, Config: cfg, Log: logger, key: key,
 		logs: requestlog.New(database), client: newHTTPClient(45 * time.Second), titleClient: newHTTPClient(0), upstreamIdle: 2 * time.Minute,
 		chains: continuationStore{entries: map[chainKey]continuation{}},
 	}, nil
@@ -67,8 +67,8 @@ func (s *Service) environmentModel() Model {
 		Candidates: []Candidate{{Model: s.Config.Model}}}
 }
 
-func (s *Service) visible(ctx context.Context, internal bool) ([]Model, error) {
-	list, err := s.Managed(ctx)
+func (s *Service) visible(ctx context.Context, client *ent.Client, internal bool) ([]Model, error) {
+	list, err := managedModels(ctx, client)
 	if err != nil {
 		return nil, err
 	}
@@ -82,10 +82,14 @@ func (s *Service) visible(ctx context.Context, internal bool) ([]Model, error) {
 }
 
 func (s *Service) Models(ctx context.Context) ([]Model, string, error) {
+	return s.modelsForAgent(ctx, s.DB.Client)
+}
+
+func (s *Service) modelsForAgent(ctx context.Context, client *ent.Client) ([]Model, string, error) {
 	if s.Config.ModelDemo {
 		return []Model{{ID: "demo", DisplayName: "demo", Efforts: []string{"low", "medium", "high"}, Modalities: []string{"text", "image"}}}, "demo", nil
 	}
-	values, err := s.visible(ctx, true)
+	values, err := s.visible(ctx, client, true)
 	if err != nil {
 		return nil, "", err
 	}
@@ -99,8 +103,12 @@ func (s *Service) Models(ctx context.Context) ([]Model, string, error) {
 	return values, fallback, nil
 }
 
-func (s *Service) SelectModel(ctx context.Context, _ *sql.Tx, alias, effort string) (string, error) {
-	values, fallback, err := s.Models(ctx)
+func (s *Service) SelectModel(ctx context.Context, tx *ent.Tx, alias, effort string) (string, error) {
+	client := s.DB.Client
+	if tx != nil {
+		client = tx.Client()
+	}
+	values, fallback, err := s.modelsForAgent(ctx, client)
 	if err != nil {
 		return "", err
 	}
@@ -198,8 +206,8 @@ func (m *agentModel) Stream(ctx context.Context, call model.Call) (model.StreamR
 }
 
 func (s *Service) model(ctx context.Context, id string, internal bool) (Model, error) {
-	value, err := scanModel(s.DB.QueryRowContext(ctx, "SELECT "+modelFields+" FROM managed_models WHERE id=?", id))
-	if errors.Is(err, sql.ErrNoRows) && id == s.Config.Model && s.Config.ModelEndpoint != "" {
+	value, err := modelConfig(ctx, s.DB.Client, id)
+	if ent.IsNotFound(err) && id == s.Config.Model && s.Config.ModelEndpoint != "" {
 		return s.environmentModel(), nil
 	}
 	if err != nil {
@@ -254,7 +262,7 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) models(w http.ResponseWriter, r *http.Request) {
-	list, err := s.visible(r.Context(), false)
+	list, err := s.visible(r.Context(), s.DB.Client, false)
 	if err != nil {
 		writeError(w, 500, "catalog_error", "无法读取模型目录")
 		return

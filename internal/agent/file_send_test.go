@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"clara-cloud/ent/event"
+	"clara-cloud/ent/message"
 	"clara-cloud/internal/agentfs"
 	"clara-code/pkg/model"
 )
@@ -26,25 +28,20 @@ func TestOrdinaryTurnSendsFilesAcrossToolCalls(t *testing.T) {
 	if err := s.run(ctx, j); err != nil {
 		t.Fatal(err)
 	}
-	rows, err := s.DB.QueryContext(ctx, `SELECT id,body FROM messages WHERE turn_id=? AND role='attachment' ORDER BY sequence`, turn)
+	rows, err := s.DB.Message.Query().Where(message.TurnIDEQ(turn), message.RoleEQ("attachment")).Order(message.ByID()).All(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer rows.Close()
 	wanted := []struct {
 		name, text string
 	}{{"turn-first.txt", "first"}, {"turn-second.txt", "second"}}
 	var links []string
-	for rows.Next() {
+	for _, row := range rows {
 		if len(links) == len(wanted) {
 			t.Fatal("unexpected third attachment")
 		}
-		var key, raw string
-		if err := rows.Scan(&key, &raw); err != nil {
-			t.Fatal(err)
-		}
 		var file attachment
-		if err := json.Unmarshal([]byte(raw), &file); err != nil {
+		if err := json.Unmarshal([]byte(row.Body), &file); err != nil {
 			t.Fatal(err)
 		}
 		body, err := s.Blobs.Read(ctx, "one", file.Path)
@@ -52,19 +49,17 @@ func TestOrdinaryTurnSendsFilesAcrossToolCalls(t *testing.T) {
 		if err != nil || file.Name != expected.name || string(body) != expected.text {
 			t.Fatalf("unexpected attachment %q: %q (%v)", file.Name, body, err)
 		}
-		links = append(links, "["+file.Name+"](attachment:"+key+")")
-	}
-	if err := rows.Err(); err != nil {
-		t.Fatal(err)
+		links = append(links, "["+file.Name+"](attachment:"+row.Key+")")
 	}
 	if len(links) != len(wanted) {
 		t.Fatalf("got %d files, want %d", len(links), len(wanted))
 	}
-	var first, final string
-	if err := s.DB.QueryRowContext(ctx, `SELECT body FROM events WHERE turn_id=? AND kind='progress'`, turn).Scan(&first); err != nil {
+	first, err := s.DB.Event.Query().Where(event.TurnIDEQ(turn), event.KindEQ("progress")).Select(event.FieldBody).String(ctx)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.DB.QueryRowContext(ctx, `SELECT body FROM messages WHERE turn_id=? AND role='assistant'`, turn).Scan(&final); err != nil {
+	final, err := s.DB.Message.Query().Where(message.TurnIDEQ(turn), message.RoleEQ("assistant")).Select(message.FieldBody).String(ctx)
+	if err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(first, links[0]) || !strings.Contains(final, links[1]) {

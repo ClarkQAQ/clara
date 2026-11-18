@@ -9,27 +9,21 @@ import (
 	"clara-cloud/internal/agent"
 	"clara-cloud/internal/auth"
 	"clara-cloud/internal/config"
-	"clara-cloud/internal/db"
 	v1 "clara-cloud/internal/rpc/clara/v1"
+	"clara-cloud/internal/testutil"
 	"connectrpc.com/connect"
 )
 
 func TestComposerPreferencesAndQueueRPC(t *testing.T) {
 	ctx := context.Background()
-	database, err := db.Open(ctx, t.TempDir())
+	database, err := testutil.Open(ctx, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer database.Close()
 	accounts := auth.Service{DB: database, Config: config.Env{Registration: true, SessionTTL: time.Hour}}
-	owner, err := accounts.Register(ctx, "composer@test.local", "composer-test-password")
-	if err != nil {
-		t.Fatal(err)
-	}
-	other, err := accounts.Register(ctx, "other-composer@test.local", "composer-test-password")
-	if err != nil {
-		t.Fatal(err)
-	}
+	owner := seedServerAccount(t, ctx, database, "composer@test.local", false)
+	other := seedServerAccount(t, ctx, database, "other-composer@test.local", false)
 	token, err := accounts.Issue(ctx, owner.ID)
 	if err != nil {
 		t.Fatal(err)

@@ -7,8 +7,13 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"clara-cloud/internal/db/query"
+	"clara-cloud/ent"
+	"clara-cloud/ent/conversation"
+	"clara-cloud/ent/event"
+	"clara-cloud/ent/run"
+	"clara-cloud/internal/db/entstore"
 	"clara-code/pkg/model"
+	entsql "entgo.io/ent/dialect/sql"
 )
 
 type ToolActivity struct {
@@ -65,10 +70,27 @@ func (s *Service) recordToolCall(ctx context.Context, j job, call model.ToolCall
 	if err != nil {
 		return 0, err
 	}
-	return s.DB.Q.InsertAgentToolCallEvent(ctx, query.InsertAgentToolCallEventParams{ConversationID: j.conversation, TurnID: j.turn, Body: string(body), CreatedAt: now()})
+	var sequence int64
+	err = s.DB.Write(ctx, func(tx *ent.Tx) error {
+		if _, err := s.DB.LockConversation(ctx, tx, j.conversation); err != nil {
+			return err
+		}
+		if _, err := tx.Run.Query().Where(run.IDEQ(j.turn), run.ConversationIDEQ(j.conversation),
+			run.StateEQ(run.StateRunning)).OnlyID(ctx); err != nil {
+			return err
+		}
+		saved, err := s.DB.AppendTimeline(ctx, tx, entstore.TimelineEvent{
+			ConversationID: j.conversation, TurnID: j.turn, Kind: "tool.call", Body: string(body), CreatedAt: now(),
+		})
+		if err == nil {
+			sequence = saved.ID
+		}
+		return err
+	})
+	return sequence, err
 }
 
-func recordToolResult(ctx context.Context, connection query.DBTX, j job, call int64, result model.ToolResultContent) error {
+func recordToolResult(ctx context.Context, store *entstore.Store, tx *ent.Tx, j job, call int64, result model.ToolResultContent) error {
 	activity := ToolActivity{Call: call, Status: "completed"}
 	var output string
 	switch value := result.Result.(type) {
@@ -88,7 +110,10 @@ func recordToolResult(ctx context.Context, connection query.DBTX, j job, call in
 	if err != nil {
 		return err
 	}
-	return insertEvent(ctx, connection, j.conversation, j.turn, "tool.result", string(body))
+	_, err = store.AppendTimeline(ctx, tx, entstore.TimelineEvent{
+		ConversationID: j.conversation, TurnID: j.turn, Kind: "tool.result", Body: string(body), CreatedAt: now(),
+	})
+	return err
 }
 
 func toolTextStatus(name, text string) string {
@@ -101,24 +126,31 @@ func toolTextStatus(name, text string) string {
 	return "completed"
 }
 
-func (s *Service) ToolCallDetails(ctx context.Context, account, conversation string, sequence int64) (input, output ToolActivity, err error) {
-	var call, result string
-	details, queryErr := s.DB.Q.AgentToolCallDetails(ctx, query.AgentToolCallDetailsParams{Sequence: sequence, ConversationID: conversation, AccountID: account})
-	err = queryErr
-	if err == nil {
-		call, result = details.Body, details.Result
-	}
-	if err != nil {
-		return input, output, err
-	}
-	if err = json.Unmarshal([]byte(call), &input); err != nil {
-		return input, output, err
-	}
-	if result == "" {
+func (s *Service) ToolCallDetails(ctx context.Context, account, id string, sequence int64) (input, output ToolActivity, err error) {
+	err = s.DB.Read(ctx, func(tx *ent.Tx) error {
+		call, err := tx.Event.Query().Where(event.IDEQ(sequence), event.KindEQ("tool.call"),
+			event.ConversationIDEQ(id), event.HasConversationWith(conversation.AccountIDEQ(account))).Only(ctx)
+		if err != nil {
+			return err
+		}
+		if err := json.Unmarshal([]byte(call.Body), &input); err != nil {
+			return err
+		}
 		output.Status = input.Status
-		return input, output, nil
-	}
-	err = json.Unmarshal([]byte(result), &output)
+		results, err := tx.Event.Query().Where(event.ConversationIDEQ(id), event.TurnIDEQ(call.TurnID),
+			event.KindEQ("tool.result")).Order(event.ByID(entsql.OrderDesc())).All(ctx)
+		if err != nil {
+			return err
+		}
+		for _, candidate := range results {
+			var result ToolActivity
+			if json.Unmarshal([]byte(candidate.Body), &result) == nil && result.Call == sequence {
+				output = result
+				break
+			}
+		}
+		return nil
+	})
 	return input, output, err
 }
 

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"clara-cloud/internal/db"
+	"clara-cloud/ent/indexdocument"
 )
 
 func TestIndexSearchSharesTheDocumentTree(t *testing.T) {
@@ -81,8 +81,7 @@ func TestIndexSearchSharesTheDocumentTree(t *testing.T) {
 	if err := store.Remove(ctx, "two", filename, false); err != nil {
 		t.Fatal(err)
 	}
-	var count int
-	if err := database.For(db.Files).QueryRowContext(ctx, `SELECT count(*) FROM index_documents_fts WHERE index_documents_fts MATCH '"alpha beta"'`).Scan(&count); err != nil || count != 0 {
+	if count, err := database.IndexDocument.Query().Where(indexdocument.SearchBodyContains("alpha beta")).Count(ctx); err != nil || count != 0 {
 		t.Fatalf("unreferenced content still indexed: %d %v", count, err)
 	}
 }

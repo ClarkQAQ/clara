@@ -8,6 +8,7 @@ import (
 	"sync"
 	"testing"
 
+	"clara-cloud/ent/agentcontext"
 	"clara-cloud/internal/agent/prompts"
 	"clara-cloud/internal/blob"
 	"clara-code/pkg/core/prompt"
@@ -97,8 +98,8 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			if _, err := service.DB.ExecContext(ctx, `INSERT INTO goals(id,conversation_id,objective,state,turn_budget,token_budget)
-				VALUES('fixture-goal',?,'goal-context-marker','active',2,0)`, c.ID); err != nil {
+			if err := service.DB.Goal.Create().SetID("fixture-goal").SetConversationID(c.ID).
+				SetObjective("goal-context-marker").SetState("active").SetTurnBudget(2).SetTokenBudget(0).Exec(ctx); err != nil {
 				t.Fatal(err)
 			}
 			if test.plan {
@@ -212,10 +213,11 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 					}
 				}
 			}
-			var history []byte
-			if err := service.DB.QueryRowContext(ctx, "SELECT history FROM agent_contexts WHERE owner_id=?", c.ID).Scan(&history); err != nil {
+			working, err := workingContext(ctx, service.DB.Client, c.ID)
+			if err != nil {
 				t.Fatal(err)
 			}
+			history := working.History
 			if strings.Contains(string(history), "# Coding workflow") || strings.Contains(string(history), "account-workspace-rule") ||
 				strings.Contains(string(history), memory) || strings.Contains(string(history), "<environment_context>") {
 				t.Fatalf("request-only layers leaked into durable history: %s", history)
@@ -301,7 +303,7 @@ func TestAgentModelDropsLegacyHostMessagesAndRecoversPromptWindow(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := service.DB.ExecContext(ctx, "UPDATE agent_contexts SET history=?,prompt_window=? WHERE owner_id=?", history, []byte("{}"), c.ID); err != nil {
+	if err := service.DB.AgentContext.Update().Where(agentcontext.ConversationIDEQ(c.ID)).SetHistory(history).SetPromptWindow([]byte("{}")).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	submitTest(t, service, c.ID, "next input", "steer")
@@ -317,9 +319,11 @@ func TestAgentModelDropsLegacyHostMessagesAndRecoversPromptWindow(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := service.DB.QueryRowContext(ctx, "SELECT history FROM agent_contexts WHERE owner_id=?", c.ID).Scan(&history); err != nil {
+	working, err := workingContext(ctx, service.DB.Client, c.ID)
+	if err != nil {
 		t.Fatal(err)
 	}
+	history = working.History
 	for _, output := range []string{string(wire), string(history)} {
 		requirePromptText(t, output, "keep-legacy-user")
 		for _, stale := range []string{"legacy-system", "legacy-developer", "legacy-request-only-context"} {
@@ -420,7 +424,7 @@ func TestAgentPromptBudgetIncludesFrameworkAndHostContext(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := service.DB.ExecContext(ctx, "UPDATE agent_contexts SET history=?,prompt_window=? WHERE owner_id=?", history, window, c.ID); err != nil {
+	if err := service.DB.AgentContext.Update().Where(agentcontext.ConversationIDEQ(c.ID)).SetHistory(history).SetPromptWindow(window).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	writeTestMemory(t, service, "")
@@ -439,9 +443,11 @@ func TestAgentPromptBudgetIncludesFrameworkAndHostContext(t *testing.T) {
 	requirePromptText(t, promptLayerText(call, model.MessageRoleDeveloper), "# Coding workflow")
 	requirePromptText(t, promptLayerText(call, model.MessageRoleUser), "account-instruction-marker", "compressed handoff", "current input marker")
 	requireMemoryImmediatelyBefore(t, call, "MEMORY.md is now empty", "current input marker")
-	if err := service.DB.QueryRowContext(ctx, "SELECT history FROM agent_contexts WHERE owner_id=?", c.ID).Scan(&history); err != nil {
+	working, err := workingContext(ctx, service.DB.Client, c.ID)
+	if err != nil {
 		t.Fatal(err)
 	}
+	history = working.History
 	durable := string(history)
 	requirePromptText(t, durable, "compressed handoff", "current input marker")
 	if strings.Contains(durable, "account-instruction-marker") || strings.Contains(durable, "old-context-marker") || strings.Contains(durable, "# Coding workflow") {

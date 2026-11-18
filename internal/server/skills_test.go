@@ -13,7 +13,6 @@ import (
 	"clara-cloud/internal/auth"
 	"clara-cloud/internal/blob"
 	"clara-cloud/internal/config"
-	"clara-cloud/internal/db"
 	v1 "clara-cloud/internal/rpc/clara/v1"
 	"clara-cloud/internal/rpc/clara/v1/clarav1connect"
 	"clara-cloud/internal/testutil"
@@ -23,7 +22,7 @@ import (
 func TestSkillsStreamIsolationAndCancellation(t *testing.T) {
 	ctx := context.Background()
 	cfg := config.Env{DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20, SessionTTL: time.Hour}
-	database, err := db.Open(ctx, cfg.DataRoot)
+	database, err := testutil.Open(ctx, cfg.DataRoot)
 	if err != nil {
 		t.Fatal(err)
 	}

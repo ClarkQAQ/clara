@@ -7,67 +7,115 @@ import "clara/v1/observability.proto";
 
 option go_package = "clara-cloud/internal/rpc/clara/v1;clarav1";
 
+// AdminMessageFeedbackEntry 是管理员可查看的消息反馈记录。
 message AdminMessageFeedbackEntry {
+  // 反馈记录标识，用于读取快照详情。
   int64 id = 1;
+  // 提交反馈的账号引用。
   AccountReference account = 2;
+  // 被反馈消息所属的会话标识。
   string conversation_id = 3;
+  // 记录中保存的会话标题。
   string conversation_title = 4;
+  // 被反馈的消息标识。
   string message_id = 5;
+  // 当前记录的反馈状态。
   MessageFeedback feedback = 6;
+  // 记录创建时间，Unix 毫秒时间戳。
   int64 created_at = 7;
+  // 最近更新时间，Unix 毫秒时间戳。
   int64 updated_at = 8;
 }
 
+// FeedbackSnapshotMessage 保存提交反馈时的消息内容。
 message FeedbackSnapshotMessage {
+  // 快照中的消息标识。
   string id = 1;
+  // 消息发送方角色。
   string role = 2;
+  // 保存的消息文本。
   string text = 3;
+  // 被回复的消息标识。没有明确的回复目标时为空。
   string reply_to = 4;
+  // 消息引用的问题文本。
   string question_quote = 5;
+  // 消息携带的附件名称。
   repeated string attachment_names = 6;
 }
 
+// FeedbackSnapshotTool 保存提交反馈时的工具调用摘要。
 message FeedbackSnapshotTool {
+  // 工具名称。
   string name = 1;
+  // 工具类别。
   string category = 2;
+  // 工具活动的显示标签。
   string label = 3;
+  // 工具执行状态。
   string status = 4;
+  // 保存的工具输入。
   string input = 5;
+  // 保存的工具输出。
   string output = 6;
+  // 工具输入超过快照限制且已截断时为 true。
   bool input_truncated = 7;
+  // 工具输出超过快照限制且已截断时为 true。
   bool output_truncated = 8;
 }
 
+// FeedbackSnapshotItem 是反馈上下文中的一条消息或工具活动。
 message FeedbackSnapshotItem {
+  // 条目在快照中的位置，用作详情分页游标。
   int64 position = 1;
+  // 条目所属的执行轮次标识。
   string turn_id = 2;
+  // 条目的时间，Unix 毫秒时间戳。
   int64 created_at = 3;
+  // 快照条目的内容类型。
   oneof content {
+    // 保存的消息内容。
     FeedbackSnapshotMessage message = 4;
+    // 保存的工具调用摘要。
     FeedbackSnapshotTool tool = 5;
   }
 }
 
+// ListAdminMessageFeedbackRequest 指定管理员查询消息反馈的筛选条件和游标。
 message ListAdminMessageFeedbackRequest {
+  // 只查询此账号的反馈。留空时查询所有账号。
   string account_id = 1;
+  // 只查询指定反馈状态。省略时不按状态筛选。
   optional MessageFeedback status = 2;
+  // 最早更新时间（含），Unix 毫秒时间戳。
   int64 from = 3;
+  // 最晚更新时间（不含），Unix 毫秒时间戳。为 0 时无上限。
   int64 until = 4;
+  // 上一页返回的 nextCursor。留空时读取最新一页。
   string cursor = 5;
 }
 
+// ListAdminMessageFeedbackResponse 返回一页消息反馈记录。
 message ListAdminMessageFeedbackResponse {
+  // 当前页记录，按更新时间及记录标识降序排列，最多 50 条。
   repeated AdminMessageFeedbackEntry entries = 1;
+  // 继续读取较早记录的游标。为空时无下一页。
   string next_cursor = 2;
 }
 
+// GetAdminMessageFeedbackRequest 请求读取反馈记录及其上下文快照。
 message GetAdminMessageFeedbackRequest {
+  // 反馈记录标识，必须大于 0。
   int64 id = 1;
+  // 只读取位置严格早于该值的快照条目。为 0 时读取最后一页。
   int64 before = 2;
 }
 
+// GetAdminMessageFeedbackResponse 返回反馈记录及按顺序排列的一页快照。
 message GetAdminMessageFeedbackResponse {
+  // 请求的反馈记录。
   AdminMessageFeedbackEntry entry = 1;
+  // 当前页快照条目，按位置升序排列，最多 25 条。
   repeated FeedbackSnapshotItem items = 2;
+  // 读取较早一页时传给 before。为 0 时无更早条目。
   int64 next_before = 3;
 }

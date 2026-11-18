@@ -11,8 +11,9 @@ import (
 	"strings"
 	"time"
 
-	"clara-cloud/internal/db"
-	"clara-cloud/internal/db/query"
+	"clara-cloud/ent"
+	"clara-cloud/ent/device"
+	"clara-cloud/internal/db/entstore"
 	"clara-code/pkg/tool"
 	corefs "clara-code/pkg/tool/fs"
 	"clara-code/pkg/tool/fs/sftp"
@@ -24,13 +25,18 @@ var ErrInvalid = errors.New("invalid device configuration")
 var aliasPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
 
 type Service struct {
-	DB         *db.Store
+	DB         *entstore.Store
 	privateKey []byte
 	signer     ssh.Signer
 }
 
-func New(database *db.Store, encoded string) (*Service, error) {
-	s := &Service{DB: database.For(db.Devices)}
+type Config struct {
+	AccountID, Alias, Address, Username, Fingerprint string
+	Enabled                                          bool
+}
+
+func New(database *entstore.Store, encoded string) (*Service, error) {
+	s := &Service{DB: database}
 	if encoded == "" {
 		return s, nil
 	}
@@ -53,13 +59,13 @@ func (s *Service) PublicKey() string {
 	return strings.TrimSpace(string(ssh.MarshalAuthorizedKey(s.signer.PublicKey())))
 }
 
-func (s *Service) Put(ctx context.Context, value query.Device) error {
+func (s *Service) Put(ctx context.Context, value Config) error {
 	if !aliasPattern.MatchString(value.Alias) {
 		return fmt.Errorf("%w: invalid device alias", ErrInvalid)
 	}
-	if value.Enabled == 0 && value.Address == "" {
-		_, err := s.DB.ExecContext(ctx, "UPDATE devices SET enabled=0 WHERE account_id=? AND alias=?", value.AccountID, value.Alias)
-		return err
+	if !value.Enabled && value.Address == "" {
+		return s.DB.Device.Update().Where(device.AccountIDEQ(value.AccountID), device.AliasEQ(value.Alias)).
+			SetEnabled(false).Exec(ctx)
 	}
 	host, portText, err := net.SplitHostPort(value.Address)
 	port, portErr := strconv.Atoi(portText)
@@ -68,27 +74,16 @@ func (s *Service) Put(ctx context.Context, value query.Device) error {
 		len(value.Username) > 128 || !strings.HasPrefix(value.Fingerprint, "SHA256:") || keyErr != nil || len(key) != 32 {
 		return fmt.Errorf("%w: provide host:port, username and a trusted SHA256 host fingerprint", ErrInvalid)
 	}
-	_, err = s.DB.ExecContext(ctx, `INSERT INTO devices(account_id,alias,address,username,fingerprint,enabled) VALUES(?,?,?,?,?,?)
-	ON CONFLICT(account_id,alias) DO UPDATE SET address=excluded.address,username=excluded.username,
-	fingerprint=excluded.fingerprint,enabled=excluded.enabled,checked_at=0,connected=0`, value.AccountID, value.Alias, value.Address, value.Username, value.Fingerprint, value.Enabled)
-	return err
+	return s.DB.Device.Create().SetAccountID(value.AccountID).SetAlias(value.Alias).
+		SetAddress(value.Address).SetUsername(value.Username).SetFingerprint(value.Fingerprint).SetEnabled(value.Enabled).
+		OnConflictColumns(device.FieldAccountID, device.FieldAlias).Update(func(update *ent.DeviceUpsert) {
+		update.SetAddress(value.Address).SetUsername(value.Username).SetFingerprint(value.Fingerprint).
+			SetEnabled(value.Enabled).SetCheckedAt(0).SetConnected(false)
+	}).Exec(ctx)
 }
 
-func (s *Service) List(ctx context.Context, account string) ([]query.Device, error) {
-	rows, err := s.DB.QueryContext(ctx, "SELECT account_id,alias,address,username,fingerprint,enabled,checked_at,connected FROM devices WHERE account_id=? ORDER BY alias", account)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var list []query.Device
-	for rows.Next() {
-		var value query.Device
-		if err := rows.Scan(&value.AccountID, &value.Alias, &value.Address, &value.Username, &value.Fingerprint, &value.Enabled, &value.CheckedAt, &value.Connected); err != nil {
-			return nil, err
-		}
-		list = append(list, value)
-	}
-	return list, rows.Err()
+func (s *Service) List(ctx context.Context, account string) ([]*ent.Device, error) {
+	return s.DB.Device.Query().Where(device.AccountIDEQ(account)).Order(device.ByAlias()).All(ctx)
 }
 
 // EnabledAliases exposes only the workspace names the account's Clara can use.
@@ -96,24 +91,27 @@ func (s *Service) EnabledAliases(ctx context.Context, account string) ([]string,
 	if s == nil || s.signer == nil {
 		return nil, nil
 	}
-	devices, err := s.List(ctx, account)
+	devices, err := s.DB.Device.Query().Where(device.AccountIDEQ(account), device.EnabledEQ(true)).
+		Order(device.ByAlias()).Select(device.FieldAlias).All(ctx)
 	if err != nil {
 		return nil, err
 	}
 	var aliases []string
 	for _, device := range devices {
-		if device.Enabled != 0 {
-			aliases = append(aliases, device.Alias)
-		}
+		aliases = append(aliases, device.Alias)
 	}
 	return aliases, nil
 }
 
-func (s *Service) target(ctx context.Context, account, alias string) (query.Device, ssh.HostKeyCallback, error) {
+func (s *Service) enabled(ctx context.Context, account, alias string) (*ent.Device, error) {
+	return s.DB.Device.Query().Where(device.AccountIDEQ(account), device.AliasEQ(alias), device.EnabledEQ(true)).Only(ctx)
+}
+
+func (s *Service) target(ctx context.Context, account, alias string) (*ent.Device, ssh.HostKeyCallback, error) {
 	if s == nil || s.signer == nil {
-		return query.Device{}, nil, fmt.Errorf("deployment SSH key is unavailable")
+		return nil, nil, fmt.Errorf("deployment SSH key is unavailable")
 	}
-	value, err := s.DB.Q.Device(ctx, query.DeviceParams{AccountID: account, Alias: alias})
+	value, err := s.enabled(ctx, account, alias)
 	if err != nil {
 		return value, nil, err
 	}
@@ -148,7 +146,7 @@ func (s *Service) Files(ctx context.Context, account, alias string) (corefs.FS, 
 }
 
 func (s *Service) Probe(ctx context.Context, account, alias string) (bool, error) {
-	item, err := s.DB.Q.Device(ctx, query.DeviceParams{AccountID: account, Alias: alias})
+	item, err := s.enabled(ctx, account, alias)
 	if err != nil {
 		return false, err
 	}
@@ -162,7 +160,9 @@ func (s *Service) Probe(ctx context.Context, account, alias string) (bool, error
 	if ctx.Err() != nil {
 		return false, ctx.Err()
 	}
-	_, err = s.DB.ExecContext(ctx, `UPDATE devices SET checked_at=?,connected=? WHERE account_id=? AND alias=? AND enabled=1 AND address=? AND fingerprint=? AND username=?`,
-		time.Now().UnixMilli(), up, account, alias, item.Address, item.Fingerprint, item.Username)
+	err = s.DB.Device.Update().Where(device.IDEQ(item.ID), device.AccountIDEQ(account),
+		device.AliasEQ(alias), device.EnabledEQ(true), device.AddressEQ(item.Address),
+		device.FingerprintEQ(item.Fingerprint), device.UsernameEQ(item.Username)).
+		SetCheckedAt(time.Now().UnixMilli()).SetConnected(up).Exec(ctx)
 	return up, err
 }

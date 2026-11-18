@@ -2,7 +2,6 @@ package agent
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -12,9 +11,11 @@ import (
 	"testing"
 	"time"
 
+	"clara-cloud/ent"
+	"clara-cloud/ent/event"
+	"clara-cloud/ent/message"
 	"clara-cloud/internal/auth"
 	"clara-cloud/internal/config"
-	"clara-cloud/internal/db"
 	"clara-cloud/internal/relay"
 )
 
@@ -85,7 +86,7 @@ func TestReasoningPersistsWithTurn(t *testing.T) {
 			if variant == "converted" {
 				cfg.ModelProtocol = "completions"
 			}
-			gateway, err := relay.New(s.DB, auth.Service{DB: s.DB.For(db.Accounts)}, cfg, s.Log)
+			gateway, err := relay.New(s.DB, auth.Service{DB: s.DB}, cfg, s.Log)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -101,27 +102,24 @@ func TestReasoningPersistsWithTurn(t *testing.T) {
 			if err := s.run(ctx, job{turn: turn, account: "one", conversation: chat.ID, kind: "ordinary", cwd: "local:///"}); err != nil {
 				t.Fatal(err)
 			}
-			var state, text string
-			if err := s.DB.QueryRowContext(ctx, `SELECT t.state,coalesce(m.body,'') FROM runs t
-			LEFT JOIN messages m ON m.turn_id=t.id AND m.role='assistant' WHERE t.id=?`, turn).Scan(&state, &text); err != nil || state != "completed" || text != final {
-				t.Fatalf("unexpected turn result: %s %q %v", state, text, err)
-			}
-			rows, err := s.DB.QueryContext(ctx, `SELECT kind,body FROM events WHERE turn_id=?
-			AND kind IN ('model.start','reasoning.summary','reasoning.text','reasoning.preview','model.end','text.delta','step') ORDER BY sequence`, turn)
+			current, err := s.DB.Run.Get(ctx, turn)
 			if err != nil {
 				t.Fatal(err)
 			}
-			defer rows.Close()
-			var got []string
-			for rows.Next() {
-				var kind, body string
-				if err := rows.Scan(&kind, &body); err != nil {
-					t.Fatal(err)
-				}
-				got = append(got, kind+":"+body)
+			text, err := s.DB.Message.Query().Where(message.TurnIDEQ(turn), message.RoleEQ("assistant")).
+				Select(message.FieldBody).String(ctx)
+			if err != nil || current.State != "completed" || text != final {
+				t.Fatalf("unexpected turn result: %s %q %v", current.State, text, err)
 			}
-			if err := rows.Err(); err != nil {
+			rows, err := s.DB.Event.Query().Where(event.TurnIDEQ(turn), event.KindIn(
+				"model.start", "reasoning.summary", "reasoning.text", "reasoning.preview", "model.end", "text.delta", "step",
+			)).Order(event.ByID()).All(ctx)
+			if err != nil {
 				t.Fatal(err)
+			}
+			var got []string
+			for _, row := range rows {
+				got = append(got, row.Kind+":"+row.Body)
 			}
 			want := []string{"model.start:"}
 			if variant != "none" {
@@ -175,7 +173,7 @@ func TestReasoningLivePreview(t *testing.T) {
 			if variant == "converted" {
 				protocol = "completions"
 			}
-			gateway, err := relay.New(s.DB, auth.Service{DB: s.DB.For(db.Accounts)}, config.Env{Model: "fixture", ModelEndpoint: upstream.URL, ModelProtocol: protocol}, s.Log)
+			gateway, err := relay.New(s.DB, auth.Service{DB: s.DB}, config.Env{Model: "fixture", ModelEndpoint: upstream.URL, ModelProtocol: protocol}, s.Log)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -201,8 +199,8 @@ func TestReasoningLivePreview(t *testing.T) {
 			ticker := time.NewTicker(10 * time.Millisecond)
 			defer ticker.Stop()
 			for {
-				var body string
-				err := s.DB.QueryRowContext(ctx, "SELECT body FROM events WHERE turn_id=? AND kind='reasoning.preview'", turn).Scan(&body)
+				body, err := s.DB.Event.Query().Where(event.TurnIDEQ(turn), event.KindEQ("reasoning.preview")).
+					Select(event.FieldBody).String(ctx)
 				if err == nil {
 					var preview relay.ReasoningPreview
 					if err := json.Unmarshal([]byte(body), &preview); err != nil {
@@ -213,7 +211,7 @@ func TestReasoningLivePreview(t *testing.T) {
 					}
 					break
 				}
-				if err != sql.ErrNoRows {
+				if !ent.IsNotFound(err) {
 					t.Fatal(err)
 				}
 				select {
@@ -228,14 +226,12 @@ func TestReasoningLivePreview(t *testing.T) {
 			if err := <-done; err != nil {
 				t.Fatal(err)
 			}
-			var text string
-			if err := s.DB.QueryRowContext(ctx, "SELECT body FROM events WHERE turn_id=? AND kind='reasoning.text'", turn).Scan(&text); err != nil || text != "实时思考" {
+			text, err := s.DB.Event.Query().Where(event.TurnIDEQ(turn), event.KindEQ("reasoning.text")).
+				Select(event.FieldBody).String(ctx)
+			if err != nil || text != "实时思考" {
 				t.Fatalf("persisted: %q, %v", text, err)
 			}
-			var previews int
-			if err := s.DB.QueryRowContext(ctx, "SELECT count(*) FROM events WHERE turn_id=? AND kind='reasoning.preview'", turn).Scan(&previews); err != nil || previews != 0 {
-				t.Fatalf("previews: %d, %v", previews, err)
-			}
+			countTest(t, 0, s.DB.Event.Query().Where(event.TurnIDEQ(turn), event.KindEQ("reasoning.preview")))
 		})
 	}
 }
@@ -254,17 +250,18 @@ func TestReasoningBudgetIncludesLegacySummary(t *testing.T) {
 	if err := s.Emit(ctx, chat.ID, turn, "reasoning.summary", strings.Repeat("x", (16<<10)-5)); err != nil {
 		t.Fatal(err)
 	}
-	err = s.DB.Transaction(ctx, func(tx *sql.Tx) error {
-		return saveReasoningText(ctx, tx, job{turn: turn, conversation: chat.ID}, "正文内容")
+	err = s.DB.Write(ctx, func(tx *ent.Tx) error {
+		return s.saveReasoningText(ctx, tx, job{turn: turn, conversation: chat.ID}, "正文内容")
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	var body string
-	if err := s.DB.QueryRowContext(ctx, "SELECT body FROM events WHERE turn_id=? AND kind='reasoning.text'", turn).Scan(&body); err != nil || body != "正" {
+	body, err := s.DB.Event.Query().Where(event.TurnIDEQ(turn), event.KindEQ("reasoning.text")).
+		Select(event.FieldBody).String(ctx)
+	if err != nil || body != "正" {
 		t.Fatalf("clipped: %q, %v", body, err)
 	}
-	remaining, err := remainingReasoningBytes(ctx, s.DB, turn)
+	remaining, err := remainingReasoningBytes(ctx, s.DB.Client, turn)
 	if err != nil || remaining != 2 {
 		t.Fatalf("remaining: %d, %v", remaining, err)
 	}

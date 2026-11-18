@@ -20,9 +20,9 @@ import (
 	"clara-cloud/internal/audit"
 	"clara-cloud/internal/auth"
 	"clara-cloud/internal/config"
-	"clara-cloud/internal/db"
 	"clara-cloud/internal/logging"
 	"clara-cloud/internal/requestlog"
+	"clara-cloud/internal/testutil"
 	"clara-code/pkg/model"
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
@@ -31,12 +31,12 @@ import (
 func TestDirectRoutesUseCustomHeadersAndParameters(t *testing.T) {
 	ctx := context.Background()
 	cfg := config.Env{DataRoot: t.TempDir(), BillingCurrency: " cny ", SecretsConfigKey: base64.StdEncoding.EncodeToString(make([]byte, 32))}
-	database, err := db.Open(ctx, cfg.DataRoot)
+	database, err := testutil.Open(ctx, cfg.DataRoot)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer database.Close()
-	if _, err := database.ExecContext(ctx, "INSERT INTO accounts(id,email,password_hash,created_at) VALUES('test','relay@test.local','',0)"); err != nil {
+	if err := testutil.Account(ctx, database, "test", "relay@test.local"); err != nil {
 		t.Fatal(err)
 	}
 	authentication := auth.Service{DB: database, Config: cfg}
@@ -90,8 +90,20 @@ func TestDirectRoutesUseCustomHeadersAndParameters(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	legacy := `[{"Level":"none","APIValue":""},{"Level":"high","APIValue":"高档"}]`
-	if _, err := service.DB.ExecContext(ctx, "UPDATE managed_models SET config=json_set(config,'$.ReasoningLevels',json(?)) WHERE id=?", legacy, model.ID); err != nil {
+	row, err := database.ManagedModel.Get(ctx, model.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var stored map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(row.Config), &stored); err != nil {
+		t.Fatal(err)
+	}
+	stored["ReasoningLevels"] = json.RawMessage(`[{"Level":"none","APIValue":""},{"Level":"high","APIValue":"高档"}]`)
+	legacy, err := json.Marshal(stored)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := database.ManagedModel.UpdateOneID(model.ID).SetConfig(string(legacy)).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	saved, err := service.model(ctx, model.ID, false)
@@ -161,7 +173,7 @@ func TestCoreRelayContinuationAndAgentTransport(t *testing.T) {
 	defer cancel()
 	file := filepath.Join(t.TempDir(), "diagnostics.jsonl")
 	cfg := config.Env{DataRoot: t.TempDir(), SecretsConfigKey: base64.StdEncoding.EncodeToString(make([]byte, 32)), Debug: true, LogFile: file}
-	database, err := db.Open(ctx, cfg.DataRoot)
+	database, err := testutil.Open(ctx, cfg.DataRoot)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -169,7 +181,7 @@ func TestCoreRelayContinuationAndAgentTransport(t *testing.T) {
 	authentication := auth.Service{DB: database, Config: cfg}
 	tokens := make(map[string]string)
 	for _, account := range []string{"one", "two"} {
-		if _, err := database.ExecContext(ctx, "INSERT INTO accounts(id,email,password_hash,created_at) VALUES(?,?,?,0)", account, account+"@test.local", ""); err != nil {
+		if err := testutil.Account(ctx, database, account, account+"@test.local"); err != nil {
 			t.Fatal(err)
 		}
 		token, _, err := authentication.RotateKey(ctx, audit.Actor{Identity: account})
@@ -466,12 +478,12 @@ func TestStickyFailoverReplaysContinuationAndDoesNotReplayPartialStreams(t *test
 	ctx := context.Background()
 	file := filepath.Join(t.TempDir(), "diagnostics.jsonl")
 	cfg := config.Env{DataRoot: t.TempDir(), Debug: true, LogFile: file}
-	root, err := db.Open(ctx, cfg.DataRoot)
+	root, err := testutil.Open(ctx, cfg.DataRoot)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer root.Close()
-	if _, err := root.ExecContext(ctx, "INSERT INTO accounts(id,email,password_hash,created_at) VALUES('account','fixture@example.test','',0)"); err != nil {
+	if err := testutil.Account(ctx, root, "account", "fixture@example.test"); err != nil {
 		t.Fatal(err)
 	}
 	authenticator := auth.Service{DB: root}

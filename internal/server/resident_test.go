@@ -9,27 +9,21 @@ import (
 	"clara-cloud/internal/agent"
 	"clara-cloud/internal/auth"
 	"clara-cloud/internal/config"
-	"clara-cloud/internal/db"
 	v1 "clara-cloud/internal/rpc/clara/v1"
+	"clara-cloud/internal/testutil"
 	"connectrpc.com/connect"
 )
 
 func TestResidentRPCIdentityIsolationAndCompatibility(t *testing.T) {
 	ctx := context.Background()
-	database, err := db.Open(ctx, t.TempDir())
+	database, err := testutil.Open(ctx, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer database.Close()
 	accounts := auth.Service{DB: database, Config: config.Env{Registration: true, SessionTTL: time.Hour}}
-	owner, err := accounts.Register(ctx, "owner@resident.test", "resident-test-password")
-	if err != nil {
-		t.Fatal(err)
-	}
-	other, err := accounts.Register(ctx, "other@resident.test", "resident-test-password")
-	if err != nil {
-		t.Fatal(err)
-	}
+	owner := seedServerAccount(t, ctx, database, "owner@resident.test", false)
+	other := seedServerAccount(t, ctx, database, "other@resident.test", false)
 	token, err := accounts.Issue(ctx, owner.ID)
 	if err != nil {
 		t.Fatal(err)
@@ -49,7 +43,7 @@ func TestResidentRPCIdentityIsolationAndCompatibility(t *testing.T) {
 	if err != nil || legacy.Msg.Conversation.Id != id {
 		t.Fatalf("legacy identity changed: %v", err)
 	}
-	if _, err := database.For(db.Conversations).ExecContext(ctx, "UPDATE conversations SET plan_mode=1 WHERE id=?", id); err != nil {
+	if err := database.Conversation.UpdateOneID(id).SetPlanMode(true).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	resident, err = app.GetClara(ctx, preferenceRequest(&v1.GetClaraRequest{}, token))

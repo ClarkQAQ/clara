@@ -2,12 +2,15 @@ package agent
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"testing"
 	"time"
 
-	"clara-cloud/internal/db/query"
+	"clara-cloud/ent"
+	"clara-cloud/ent/channeldelivery"
+	"clara-cloud/ent/conversation"
+	"clara-cloud/ent/conversationcreaterequest"
+	"clara-cloud/ent/event"
 )
 
 func TestTemporaryConversationMemoryIsolation(t *testing.T) {
@@ -21,16 +24,16 @@ func TestTemporaryConversationMemoryIsolation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, item := range []query.Conversation{temporary, ordinary} {
+	for _, item := range []*ent.Conversation{temporary, ordinary} {
 		submitTest(t, s, item.ID, item.ID, "steer")
 	}
-	for _, item := range []query.Conversation{temporary, ordinary} {
+	for _, item := range []*ent.Conversation{temporary, ordinary} {
 		page, err := s.Recall(ctx, "one", item.ID, MessageSearch{Scope: "all"})
 		if err != nil || len(page.Messages) != 1 || page.Messages[0].Owner != item.ID {
 			t.Fatalf("recall from %s: %+v %v", item.ID, page, err)
 		}
 	}
-	if err := requireSharedMemory(ctx, s.DB.Q, "one", temporary.ID); !errors.Is(err, sql.ErrNoRows) {
+	if err := requireSharedMemory(ctx, s.DB.Client, "one", temporary.ID); !ent.IsNotFound(err) {
 		t.Fatalf("Clara can manage temporary conversation: %v", err)
 	}
 	if _, err := s.Branch(ctx, "one", temporary.ID, "", ""); !errors.Is(err, ErrTemporaryConversation) {
@@ -44,7 +47,7 @@ func TestTemporaryConversationMemoryIsolation(t *testing.T) {
 func TestTemporaryConversationDiscardAndPrune(t *testing.T) {
 	ctx := t.Context()
 	s := testService(t)
-	create := func(request string) query.Conversation {
+	create := func(request string) *ent.Conversation {
 		t.Helper()
 		value, err := s.CreateTemporaryConversation(ctx, "one", "temporary draft title", request)
 		if err != nil {
@@ -62,23 +65,31 @@ func TestTemporaryConversationDiscardAndPrune(t *testing.T) {
 		t.Cleanup(func() { s.release(j, cancel) })
 		return run
 	}
-	assertRemoved := func(item query.Conversation, run context.Context) {
+	assertRemoved := func(item *ent.Conversation, run context.Context) {
 		t.Helper()
 		if !errors.Is(run.Err(), context.Canceled) {
 			t.Fatal("turn was not canceled")
 		}
-		if _, err := s.Get(ctx, "one", item.ID); !errors.Is(err, sql.ErrNoRows) {
+		if _, err := s.Get(ctx, "one", item.ID); !ent.IsNotFound(err) {
 			t.Fatalf("temporary still present: %v", err)
 		}
-		if _, err := s.DB.Q.AgentActiveRun(ctx, item.ID); !errors.Is(err, sql.ErrNoRows) {
+		if _, err := activeRunID(ctx, s.DB.Client, item.ID); !ent.IsNotFound(err) {
 			t.Fatalf("active run still present: %v", err)
 		}
 		if got := transcript(t, s, item.ID); len(got) != 0 {
 			t.Fatalf("temporary transcript still present: %v", got)
 		}
 	}
+	seedDelivery := func(turn string, sequence int64) {
+		t.Helper()
+		if err := s.DB.ChannelDelivery.Create().SetID(turn).SetTurnID(turn).SetBindingID("fixture").
+			SetCredential([]byte{1}).SetBody("fixture").SetReplyKey("").SetSequence(sequence).Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
 	discarded := create("discarded")
-	submitTest(t, s, discarded.ID, "discard me", "steer")
+	discardedInput := submitTest(t, s, discarded.ID, "discard me", "steer")
+	seedDelivery(discardedInput.TurnID, 1)
 	discardedRun := active(discarded.ID)
 	for range 2 {
 		if err := s.DiscardTemporaryConversation(ctx, "one", discarded.ID); err != nil {
@@ -86,13 +97,15 @@ func TestTemporaryConversationDiscardAndPrune(t *testing.T) {
 		}
 	}
 	assertRemoved(discarded, discardedRun)
-	if _, err := s.SaveTemporaryConversation(ctx, "one", discarded.ID); !errors.Is(err, sql.ErrNoRows) {
+	countTest(t, 0, s.DB.ChannelDelivery.Query().Where(channeldelivery.TurnIDEQ(discardedInput.TurnID)))
+	if _, err := s.SaveTemporaryConversation(ctx, "one", discarded.ID); !ent.IsNotFound(err) {
 		t.Fatalf("late save: %v", err)
 	}
-	if _, err := s.CreateTemporaryConversation(ctx, "one", "temporary draft title", "discarded"); !errors.Is(err, sql.ErrNoRows) {
+	if _, err := s.CreateTemporaryConversation(ctx, "one", "temporary draft title", "discarded"); !ent.IsNotFound(err) {
 		t.Fatalf("late create replay: %v", err)
 	}
-	record, err := s.DB.Q.FindConversationCreateRequest(ctx, query.FindConversationCreateRequestParams{AccountID: "one", RequestID: "discarded"})
+	record, err := s.DB.ConversationCreateRequest.Query().Where(conversationcreaterequest.AccountIDEQ("one"),
+		conversationcreaterequest.RequestIDEQ("discarded")).Only(ctx)
 	if err != nil || record.Title != "" {
 		t.Fatalf("temporary create title still present: %+v %v", record, err)
 	}
@@ -103,13 +116,16 @@ func TestTemporaryConversationDiscardAndPrune(t *testing.T) {
 	if _, err := s.SaveTemporaryConversation(ctx, "one", saved.ID); err != nil {
 		t.Fatal(err)
 	}
-	submitTest(t, s, stale.ID, "expired", "steer")
+	staleInput := submitTest(t, s, stale.ID, "expired", "steer")
+	seedDelivery(staleInput.TurnID, 2)
+	recentInput := submitTest(t, s, recent.ID, "retain", "steer")
+	seedDelivery(recentInput.TurnID, 3)
 	staleRun := active(stale.ID)
 	expired := now() - (25 * time.Hour).Milliseconds()
-	if _, err := s.DB.ExecContext(ctx, "UPDATE conversations SET updated_at=? WHERE id IN (?,?,?)", expired, stale.ID, recent.ID, saved.ID); err != nil {
+	if err := s.DB.Conversation.Update().Where(conversation.IDIn(stale.ID, recent.ID, saved.ID)).SetUpdatedAt(expired).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.DB.ExecContext(ctx, "UPDATE events SET created_at=? WHERE conversation_id=?", expired, stale.ID); err != nil {
+	if err := s.DB.Event.Update().Where(event.ConversationIDEQ(stale.ID)).SetCreatedAt(expired).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.Emit(ctx, recent.ID, "", "state", "recent activity"); err != nil {
@@ -119,7 +135,9 @@ func TestTemporaryConversationDiscardAndPrune(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertRemoved(stale, staleRun)
-	for _, item := range []query.Conversation{recent, saved} {
+	countTest(t, 0, s.DB.ChannelDelivery.Query().Where(channeldelivery.TurnIDEQ(staleInput.TurnID)))
+	countTest(t, 1, s.DB.ChannelDelivery.Query().Where(channeldelivery.TurnIDEQ(recentInput.TurnID)))
+	for _, item := range []*ent.Conversation{recent, saved} {
 		if _, err := s.Get(ctx, "one", item.ID); err != nil {
 			t.Fatalf("unexpectedly pruned %s: %v", item.ID, err)
 		}

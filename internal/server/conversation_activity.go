@@ -2,11 +2,19 @@ package server
 
 import (
 	"context"
+	"strings"
 
+	"clara-cloud/ent"
+	"clara-cloud/ent/conversation"
+	"clara-cloud/ent/conversationtitlejob"
+	"clara-cloud/ent/message"
+	"clara-cloud/ent/questionwait"
+	"clara-cloud/ent/residentagent"
+	"clara-cloud/ent/run"
 	"clara-cloud/internal/agent"
-	"clara-cloud/internal/db/query"
 	v1 "clara-cloud/internal/rpc/clara/v1"
 	"connectrpc.com/connect"
+	entsql "entgo.io/ent/dialect/sql"
 )
 
 func (s *Server) ListConversationActivity(ctx context.Context, req *connect.Request[v1.ListConversationActivityRequest]) (*connect.Response[v1.ListConversationActivityResponse], error) {
@@ -14,22 +22,135 @@ func (s *Server) ListConversationActivity(ctx context.Context, req *connect.Requ
 	if err != nil {
 		return nil, err
 	}
-	rows, err := s.Agents.DB.Q.ListConversationActivity(ctx, account.ID)
-	if err != nil {
-		return nil, s.rpcError(ctx, err)
-	}
-	result := &v1.ListConversationActivityResponse{Activities: make([]*v1.ConversationActivity, 0, len(rows))}
-	for _, row := range rows {
-		result.Activities = append(result.Activities, asConversationActivity(row))
-	}
-	return connect.NewResponse(result), nil
+	result := &v1.ListConversationActivityResponse{}
+	err = s.Auth.DB.Read(ctx, func(tx *ent.Tx) error {
+		rows, err := tx.Conversation.Query().Where(conversation.AccountIDEQ(account.ID), conversation.Temporary(false)).
+			Order(ent.Asc(conversation.FieldID)).Select(conversation.FieldID, conversation.FieldTitle,
+			conversation.FieldLocked, conversation.FieldReadSequence).All(ctx)
+		if err != nil {
+			return err
+		}
+		result.Activities, err = readConversationActivity(ctx, tx, account.ID, rows)
+		return err
+	})
+	return response(result, s.rpcError(ctx, err))
 }
 
-func asConversationActivity(row query.ListConversationActivityRow) *v1.ConversationActivity {
-	return &v1.ConversationActivity{
-		Id: row.ID, Title: row.Title, TitlePending: row.TitlePending != 0, State: row.State, Locked: row.Locked != 0,
-		LatestReplySequence: row.LatestReplySequence, ReadSequence: row.ReadSequence, Preview: row.Preview,
+func readConversationActivity(ctx context.Context, tx *ent.Tx, account string, chats []*ent.Conversation) ([]*v1.ConversationActivity, error) {
+	if len(chats) == 0 {
+		return nil, nil
 	}
+	owned := conversation.And(conversation.AccountIDEQ(account), conversation.Temporary(false))
+	result := make([]*v1.ConversationActivity, 0, len(chats))
+	byID := make(map[string]*v1.ConversationActivity, len(chats))
+	for _, chat := range chats {
+		row := &v1.ConversationActivity{Id: chat.ID, Title: chat.Title, Locked: chat.Locked, ReadSequence: chat.ReadSequence}
+		byID[chat.ID] = row
+		result = append(result, row)
+	}
+	titleJobs, err := tx.ConversationTitleJob.Query().Where(conversationtitlejob.TurnIDNotNil(),
+		conversationtitlejob.HasConversationWith(owned, conversation.Locked(false))).
+		Select(conversationtitlejob.FieldConversationID).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, row := range titleJobs {
+		byID[row.ConversationID].TitlePending = true
+	}
+
+	runs, err := tx.Run.Query().Where(run.HasConversationWith(owned), run.StateIn(run.StateQueued, run.StateRunning)).
+		Select(run.FieldID, run.FieldConversationID, run.FieldState).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var running []string
+	for _, row := range runs {
+		byID[row.ConversationID].State = string(row.State)
+		if row.State == run.StateRunning {
+			running = append(running, row.ID)
+		}
+	}
+	if len(running) != 0 {
+		waits, err := tx.QuestionWait.Query().Where(questionwait.HasConversationWith(owned), questionwait.TurnIDIn(running...),
+			questionwait.DeadlineMsEQ(0), questionwait.ResolvedAtEQ(0)).Select(questionwait.FieldConversationID).All(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, row := range waits {
+			byID[row.ConversationID].State = "waiting_for_input"
+		}
+	}
+
+	replies, err := tx.Message.Query().Where(message.RoleEQ("assistant"), message.HasConversationWith(owned, conversation.Archived(false)),
+		latestSidebarReply).Select(message.FieldID, message.FieldConversationID, message.FieldBody).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, reply := range replies {
+		row := byID[reply.ConversationID]
+		row.LatestReplySequence = reply.ID
+		if !row.Locked && reply.ID > row.ReadSequence {
+			preview := []rune(strings.Trim(reply.Body, " "))
+			row.Preview = string(preview[:min(len(preview), 160)])
+		}
+	}
+	return result, nil
+}
+
+func latestSidebarReply(s *entsql.Selector) {
+	candidate := entsql.Dialect(s.Dialect()).Table(message.Table).As("reply")
+	scope := s.New().Select(entsql.Max(candidate.C(message.FieldID))).From(candidate)
+	scope.Where(entsql.And(
+		entsql.ColumnsEQ(candidate.C(message.FieldConversationID), s.C(message.FieldConversationID)),
+		entsql.EQ(candidate.C(message.FieldRole), "assistant"),
+		sidebarReplyEligibility(scope, candidate),
+	))
+	s.Where(entsql.EQ(s.C(message.FieldID), scope))
+}
+
+func sidebarReplyEligibility(s *entsql.Selector, row interface{ C(string) string }) *entsql.Predicate {
+	dialect := entsql.Dialect(s.Dialect())
+	completed := dialect.Table(run.Table).As("completed_run")
+	resident := dialect.Table(residentagent.Table).As("reply_resident")
+	return entsql.Or(
+		entsql.Exists(s.New().Select(completed.C(run.FieldID)).From(completed).Where(entsql.And(
+			entsql.ColumnsEQ(completed.C(run.FieldID), row.C(message.FieldTurnID)),
+			entsql.ColumnsEQ(completed.C(run.FieldConversationID), row.C(message.FieldConversationID)),
+			entsql.EQ(completed.C(run.FieldState), run.StateCompleted),
+		))),
+		entsql.And(entsql.EQ(row.C(message.FieldChannelID), "web"),
+			entsql.Exists(s.New().Select(resident.C(residentagent.FieldID)).From(resident).Where(
+				entsql.ColumnsEQ(resident.C(residentagent.FieldConversationID), row.C(message.FieldConversationID)),
+			))),
+	)
+}
+
+func (s *Server) markConversationRead(ctx context.Context, account, id string, through int64) (int64, error) {
+	var sequence int64
+	err := s.Auth.DB.Write(ctx, func(tx *ent.Tx) error {
+		row, err := s.lockOwnedConversation(ctx, tx, account, id)
+		if err != nil {
+			return err
+		}
+		found, err := tx.Message.Query().Where(message.ConversationIDEQ(id), message.IDEQ(through), message.RoleEQ("assistant"),
+			func(s *entsql.Selector) { s.Where(sidebarReplyEligibility(s, s)) }).Exist(ctx)
+		if err != nil {
+			return err
+		}
+		if !found {
+			return &ent.NotFoundError{}
+		}
+		sequence = max(row.ReadSequence, through)
+		if sequence == row.ReadSequence {
+			return nil
+		}
+		if err := tx.Conversation.UpdateOneID(id).SetReadSequence(sequence).Exec(ctx); err != nil {
+			return err
+		}
+		s.Auth.DB.NotifyAccountActivityAfterCommit(tx, account)
+		return nil
+	})
+	return sequence, err
 }
 
 func (s *Server) MarkConversationRead(ctx context.Context, req *connect.Request[v1.MarkConversationReadRequest]) (*connect.Response[v1.MarkConversationReadResponse], error) {
@@ -41,9 +162,7 @@ func (s *Server) MarkConversationRead(ctx context.Context, req *connect.Request[
 	if msg.Id == "" || msg.ThroughMessageSequence <= 0 {
 		return nil, s.rpcError(ctx, agent.ErrInvalid)
 	}
-	sequence, err := s.Agents.DB.Q.MarkConversationRead(ctx, query.MarkConversationReadParams{
-		AccountID: account.ID, ConversationID: msg.Id, ThroughMessageSequence: msg.ThroughMessageSequence,
-	})
+	sequence, err := s.markConversationRead(ctx, account.ID, msg.Id, msg.ThroughMessageSequence)
 	return response(&v1.MarkConversationReadResponse{ReadSequence: sequence}, s.rpcError(ctx, err))
 }
 

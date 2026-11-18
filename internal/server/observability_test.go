@@ -4,41 +4,144 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"log"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"clara-cloud/ent"
 	"clara-cloud/internal/audit"
 	"clara-cloud/internal/auth"
 	"clara-cloud/internal/config"
-	"clara-cloud/internal/db"
+	"clara-cloud/internal/db/entstore"
 	"clara-cloud/internal/requestlog"
 	v1 "clara-cloud/internal/rpc/clara/v1"
 	"clara-cloud/internal/rpc/clara/v1/clarav1connect"
+	"clara-cloud/internal/testutil"
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 )
+
+func TestDiagnosticsCountsBlobBytes(t *testing.T) {
+	forEachServerDatabase(t, func(t *testing.T, store *entstore.Store) {
+		ctx := t.Context()
+		admin := seedServerAccount(t, ctx, store, "admin@diagnostics.test", true)
+		app := &Server{Auth: auth.Service{DB: store, Config: config.Env{SessionTTL: time.Hour}}, Log: slog.Default()}
+		token, err := app.Auth.Issue(ctx, admin.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req := preferenceRequest(&v1.GetDiagnosticsRequest{}, token)
+		if result, err := app.GetDiagnostics(ctx, req); err != nil || result.Msg.Accounts != 1 || result.Msg.Blobs != 0 || result.Msg.BlobBytes != 0 {
+			t.Fatalf("diagnostics for empty blob storage: %v %v", result, err)
+		}
+		if err := store.Blob.CreateBulk(
+			store.Blob.Create().SetID("first").SetChecksum(1).SetSize(7).SetTouchedAt(0),
+			store.Blob.Create().SetID("second").SetChecksum(2).SetSize(12).SetTouchedAt(0),
+		).Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if result, err := app.GetDiagnostics(ctx, req); err != nil || result.Msg.Blobs != 2 || result.Msg.BlobBytes != 19 {
+			t.Fatalf("diagnostics for stored blobs: %v %v", result, err)
+		}
+	})
+}
+
+func TestLogRetentionPrunesAndAudits(t *testing.T) {
+	forEachServerDatabase(t, func(t *testing.T, store *entstore.Store) {
+		ctx := t.Context()
+		admin := seedServerAccount(t, ctx, store, "admin@retention.test", true)
+		app := &Server{Auth: auth.Service{DB: store, Config: config.Env{SessionTTL: time.Hour}}, Log: slog.Default()}
+		token, err := app.Auth.Issue(ctx, admin.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		logs := requestlog.New(store)
+		aged, err := logs.Start(ctx, admin.ID, "model", "responses", 0, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := logs.Finish(ctx, aged, "succeeded", 200, nil, nil); err != nil {
+			t.Fatal(err)
+		}
+		created := time.Now()
+		cutoff := created.Add(-48 * time.Hour).UnixMilli()
+		if err := store.RequestLog.UpdateOneID(aged).SetCreatedAt(cutoff).Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if err := store.Write(ctx, func(tx *ent.Tx) error {
+			return audit.Record(ctx, tx, audit.Actor{Identity: admin.ID}, "test.old", "test", nil, nil, nil)
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if err := store.AuditEntry.Update().SetCreatedAt(cutoff).Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+		request := &v1.SetLogRetentionRequest{
+			RequestDays: proto.Int32(1), RequestCount: proto.Int32(7), AuditDays: proto.Int32(1), RecordBodies: proto.Bool(true),
+		}
+		if _, err := app.SetLogRetention(ctx, preferenceRequest(request, token)); err != nil {
+			t.Fatal(err)
+		}
+		settings, err := app.GetLogRetention(ctx, preferenceRequest(&v1.GetLogRetentionRequest{}, token))
+		if err != nil || settings.Msg.RequestDays != 1 || settings.Msg.RequestCount != 7 ||
+			settings.Msg.AuditDays != 1 || !settings.Msg.RecordBodies {
+			t.Fatalf("retention settings: %v %v", settings, err)
+		}
+		if _, err := store.RequestLog.Get(ctx, aged); !ent.IsNotFound(err) {
+			t.Fatalf("aged request was not pruned: %v", err)
+		}
+		if _, err := app.ClearRequestLogs(ctx, preferenceRequest(&v1.ClearRequestLogsRequest{
+			From: created.Add(-time.Hour).UnixMilli(), Until: created.Add(time.Hour).UnixMilli(),
+		}, token)); err != nil {
+			t.Fatal(err)
+		}
+		recorded, err := app.ListAudit(ctx, preferenceRequest(&v1.ListAuditRequest{}, token))
+		if err != nil || len(recorded.Msg.Entries) != 2 ||
+			recorded.Msg.Entries[0].Action != "requests.clear" || recorded.Msg.Entries[1].Action != "logs.retention.update" {
+			t.Fatalf("retention audit: %v %v", recorded, err)
+		}
+	})
+}
 
 func TestRequestStreamReplaysAcrossConnections(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	cfg := config.Env{Registration: true, SessionTTL: time.Hour}
-	root, err := db.Open(ctx, t.TempDir())
+	var pollLogged, writeLogged atomic.Bool
+	logger := slog.New(slog.NewTextHandler(io.Discard, &slog.HandlerOptions{
+		Level: slog.LevelDebug,
+		ReplaceAttr: func(_ []string, attr slog.Attr) slog.Attr {
+			if attr.Key == slog.MessageKey {
+				message := attr.Value.String()
+				if strings.Contains(message, "FROM `request_changes` WHERE") && strings.Contains(message, " > ?") {
+					pollLogged.Store(true)
+				}
+				if strings.Contains(message, "INSERT INTO `request_changes`") {
+					writeLogged.Store(true)
+				}
+			}
+			return attr
+		},
+	}))
+	dir := t.TempDir()
+	previousLogger, writer, flags := slog.Default(), log.Writer(), log.Flags()
+	slog.SetDefault(logger)
+	root, err := testutil.Open(ctx, dir)
+	slog.SetDefault(previousLogger)
+	log.SetOutput(writer)
+	log.SetFlags(flags)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer root.Close()
 	authenticator := auth.Service{DB: root, Config: cfg}
-	admin, err := authenticator.Register(ctx, "admin@example.test", "admin-password")
-	if err != nil {
-		t.Fatal(err)
-	}
-	member, err := authenticator.Register(ctx, "member@example.test", "member-password")
-	if err != nil {
-		t.Fatal(err)
-	}
+	admin := seedServerAccount(t, ctx, root, "admin@example.test", true)
+	member := seedServerAccount(t, ctx, root, "member@example.test", false)
 	app := &Server{Auth: authenticator, Log: slog.Default()}
 	server := httptest.NewServer(app.Handler(cfg))
 	defer server.Close()
@@ -97,25 +200,25 @@ func TestRequestStreamReplaysAcrossConnections(t *testing.T) {
 	if !reconnected.Receive() || reconnected.Msg().Cursor <= cursor || reconnected.Msg().GetEntry().GetState() != "succeeded" {
 		t.Fatalf("replayed event: %v", reconnected.Err())
 	}
+	if pollLogged.Load() {
+		t.Error("request change polling SQL was logged")
+	}
+	if !writeLogged.Load() {
+		t.Error("request change writes were not logged")
+	}
 }
 
 func TestLogBodyAuthorizationAndAccountSnapshots(t *testing.T) {
 	ctx := context.Background()
 	cfg := config.Env{Registration: true, SessionTTL: time.Hour}
-	root, err := db.Open(ctx, t.TempDir())
+	root, err := testutil.Open(ctx, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer root.Close()
 	authn := auth.Service{DB: root, Config: cfg}
-	admin, err := authn.Register(ctx, "admin@example.test", "admin-password")
-	if err != nil {
-		t.Fatal(err)
-	}
-	member, err := authn.Register(ctx, "member@example.test", "member-password")
-	if err != nil {
-		t.Fatal(err)
-	}
+	admin := seedServerAccount(t, ctx, root, "admin@example.test", true)
+	member := seedServerAccount(t, ctx, root, "member@example.test", false)
 	grant := func(id string) string {
 		t.Helper()
 		token, err := authn.Issue(ctx, id)

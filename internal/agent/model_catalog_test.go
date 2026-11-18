@@ -10,7 +10,6 @@ import (
 	"testing"
 
 	"clara-cloud/internal/config"
-	"clara-cloud/internal/db"
 	"clara-cloud/internal/relay"
 	"clara-code/pkg/model"
 )
@@ -31,7 +30,7 @@ func readModelCatalog(t *testing.T, service *Service, input string) modelCatalog
 func TestListModelsCatalogVisibilityAndPagination(t *testing.T) {
 	ctx := context.Background()
 	service := testService(t)
-	routing := &relay.Service{DB: service.DB.For(db.Routing), Config: config.Env{Model: "a-env", ModelEndpoint: "https://model.test"}}
+	routing := &relay.Service{DB: service.DB, Config: config.Env{Model: "a-env", ModelEndpoint: "https://model.test"}}
 	service.ListModels = routing.Models
 	for _, entry := range []relay.Model{
 		{ID: "c-custom", DisplayName: "Custom", InternalEnabled: true, Efforts: []string{"high"}, ReasoningLevels: []relay.ReasoningLevel{{Level: "high", DisplayName: "Thorough"}}},
@@ -42,7 +41,7 @@ func TestListModelsCatalogVisibilityAndPagination(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := routing.DB.ExecContext(ctx, `INSERT INTO managed_models(id,config) VALUES(?,?)`, entry.ID, string(raw)); err != nil {
+		if err := routing.DB.ManagedModel.Create().SetID(entry.ID).SetConfig(string(raw)).Exec(ctx); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -58,7 +57,7 @@ func TestListModelsCatalogVisibilityAndPagination(t *testing.T) {
 	if decoded, err := base64.RawURLEncoding.DecodeString(first.NextCursor); err != nil || string(decoded) != "b-legacy" {
 		t.Fatalf("unexpected cursor %q: %v", first.NextCursor, err)
 	}
-	if _, err := routing.DB.ExecContext(ctx, `DELETE FROM managed_models WHERE id=?`, "b-legacy"); err != nil {
+	if err := routing.DB.ManagedModel.DeleteOneID("b-legacy").Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	last := readModelCatalog(t, service, fmt.Sprintf(`{"limit":1,"cursor":%q}`, first.NextCursor))

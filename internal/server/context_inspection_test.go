@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"testing"
 
+	"clara-cloud/ent/agentcontext"
 	"clara-cloud/internal/agent"
 	v1 "clara-cloud/internal/rpc/clara/v1"
 	"clara-code/pkg/model"
@@ -34,7 +35,7 @@ func TestGetConversationContextAccessAndPagination(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, id := range []string{ordinary.ID, resident.ID} {
-		if _, err := app.Agents.DB.ExecContext(ctx, "UPDATE agent_contexts SET history=? WHERE owner_id=?", raw, id); err != nil {
+		if err := app.Auth.DB.AgentContext.Update().Where(agentcontext.ConversationIDEQ(id)).SetHistory(raw).Exec(ctx); err != nil {
 			t.Fatal(err)
 		}
 		request := &v1.GetConversationContextRequest{Id: id}
@@ -67,7 +68,7 @@ func TestGetConversationContextAccessAndPagination(t *testing.T) {
 		if page.NextBefore != nil || len(page.Messages) != 2 || page.Messages[0].Index != 1 || page.Messages[1].Parts[0].Text != "上下文 #2" {
 			t.Fatalf("invalid older page: %v", page.Messages)
 		}
-		if _, err := app.Agents.DB.ExecContext(ctx, "UPDATE agent_contexts SET version=version+1 WHERE owner_id=?", id); err != nil {
+		if err := app.Auth.DB.AgentContext.Update().Where(agentcontext.ConversationIDEQ(id)).AddVersion(1).Exec(ctx); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := app.GetConversationContext(ctx, preferenceRequest(older, fixture.token["one"])); connect.CodeOf(err) != connect.CodeFailedPrecondition {

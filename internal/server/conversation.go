@@ -1,13 +1,11 @@
 package server
 
 import (
-	"context"
-	"database/sql"
-	"errors"
-
+	"clara-cloud/ent"
 	"clara-cloud/internal/agent"
 	v1 "clara-cloud/internal/rpc/clara/v1"
 	"connectrpc.com/connect"
+	"context"
 )
 
 func (s *Server) SaveTemporaryConversation(ctx context.Context, req *connect.Request[v1.SaveTemporaryConversationRequest]) (*connect.Response[v1.SaveTemporaryConversationResponse], error) {
@@ -115,12 +113,12 @@ func (s *Server) GetGoal(ctx context.Context, req *connect.Request[v1.GetGoalReq
 		return nil, err
 	}
 	value, err := s.Agents.Goal(ctx, account.ID, req.Msg.Id)
-	if errors.Is(err, sql.ErrNoRows) {
+	if ent.IsNotFound(err) {
 		conversation, lookupErr := s.Agents.Get(ctx, account.ID, req.Msg.Id)
-		if lookupErr != nil && !errors.Is(lookupErr, sql.ErrNoRows) {
+		if lookupErr != nil && !ent.IsNotFound(lookupErr) {
 			return nil, s.rpcError(ctx, lookupErr)
 		}
-		if conversation.Kind == "clara" {
+		if conversation != nil && conversation.Kind == "clara" {
 			return nil, s.rpcError(ctx, agent.ErrNotOrdinary)
 		}
 		return connect.NewResponse(&v1.GetGoalResponse{}), nil

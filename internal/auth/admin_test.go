@@ -2,7 +2,6 @@ package auth
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"strings"
 	"sync"
@@ -10,14 +9,17 @@ import (
 	"testing"
 	"time"
 
+	"clara-cloud/ent"
+	"clara-cloud/ent/conversation"
+	"clara-cloud/ent/run"
 	"clara-cloud/internal/audit"
 	"clara-cloud/internal/config"
-	"clara-cloud/internal/db"
+	"clara-cloud/internal/testutil"
 )
 
 func TestDelegationIsSingleUseAndKeepsOriginalActor(t *testing.T) {
 	ctx := context.Background()
-	root, err := db.Open(ctx, t.TempDir())
+	root, err := testutil.Open(ctx, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,8 +53,8 @@ func TestDelegationIsSingleUseAndKeepsOriginalActor(t *testing.T) {
 			if errors.Is(err, ErrCredentials) {
 				return
 			}
-			if err != nil || account.Admin == 0 || account.ID != target.ID {
-				t.Errorf("redeem: %v %v", account.ID, err)
+			if err != nil || !account.Admin || account.ID != target.ID {
+				t.Errorf("redeem: %v %v", account, err)
 				return
 			}
 			if calls.Add(1) == 1 {
@@ -66,7 +68,7 @@ func TestDelegationIsSingleUseAndKeepsOriginalActor(t *testing.T) {
 	}
 	bearer := "Bearer " + redeemed
 	value, err := s.Authenticate(ctx, bearer)
-	if err != nil || value.Admin == 0 {
+	if err != nil || !value.Admin {
 		t.Fatalf("delegated administrator rejected: %v", err)
 	}
 	actor, err := s.Actor(ctx, bearer, target.ID)
@@ -95,7 +97,7 @@ func TestDelegationIsSingleUseAndKeepsOriginalActor(t *testing.T) {
 
 func TestAccountChangesRevokeCredentialsAndDeleteOwners(t *testing.T) {
 	ctx := context.Background()
-	root, err := db.Open(ctx, t.TempDir())
+	root, err := testutil.Open(ctx, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -130,19 +132,21 @@ func TestAccountChangesRevokeCredentialsAndDeleteOwners(t *testing.T) {
 	if _, err := s.AuthenticateKey(ctx, "Bearer "+key); !errors.Is(err, ErrCredentials) {
 		t.Fatalf("disabled API key: %v", err)
 	}
-	conversations := root.For(db.Conversations)
 	queued := make(chan struct{})
 	commit := make(chan struct{})
 	writeDone := make(chan error, 1)
 	go func() {
-		writeDone <- conversations.Transaction(ctx, func(tx *sql.Tx) error {
+		writeDone <- root.Write(ctx, func(tx *ent.Tx) error {
 			defer close(queued)
-			_, err := tx.ExecContext(ctx, "INSERT INTO conversations(id,account_id,title,kind,updated_at) VALUES('c',?,'test','ordinary',0)", member.ID)
-			if err != nil {
+			if _, err := root.LockAccount(ctx, tx, member.ID); err != nil {
 				return err
 			}
-			_, err = tx.ExecContext(ctx, "INSERT INTO turns(id,conversation_id,state,started_at) VALUES('t','c','queued',0)")
-			if err != nil {
+			if err := tx.Conversation.Create().SetID("c").SetAccountID(member.ID).SetTitle("test").
+				SetKind(conversation.KindOrdinary).SetUpdatedAt(0).Exec(ctx); err != nil {
+				return err
+			}
+			if err := tx.Run.Create().SetID("t").SetConversationID("c").SetKind(run.KindOrdinary).
+				SetState(run.StateQueued).SetSequence(1).SetStartedAt(0).Exec(ctx); err != nil {
 				return err
 			}
 			queued <- struct{}{}
@@ -160,17 +164,17 @@ func TestAccountChangesRevokeCredentialsAndDeleteOwners(t *testing.T) {
 	if err := <-deletion; !errors.Is(err, ErrBusy) {
 		t.Fatalf("deleted account with active turn: %v", err)
 	}
-	if _, err := conversations.ExecContext(ctx, "UPDATE turns SET state='completed'"); err != nil {
+	if err := root.Run.UpdateOneID("t").SetState(run.StateCompleted).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.Delete(ctx, actor, member.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := conversations.ExecContext(ctx, "INSERT INTO conversations(id,account_id,title,kind,updated_at) VALUES('late',?,'test','ordinary',0)", member.ID); err == nil {
-		t.Fatal("late write resurrected owner")
+	if err := root.Conversation.Create().SetID("late").SetAccountID(member.ID).SetTitle("test").
+		SetKind(conversation.KindOrdinary).SetUpdatedAt(0).Exec(ctx); !ent.IsConstraintError(err) {
+		t.Fatalf("late write did not fail the owner constraint: %v", err)
 	}
-	var count int
-	if err := conversations.QueryRowContext(ctx, "SELECT count(*) FROM conversations").Scan(&count); err != nil || count != 0 {
+	if count, err := root.Conversation.Query().Count(ctx); err != nil || count != 0 {
 		t.Fatalf("orphan conversations: %d %v", count, err)
 	}
 }

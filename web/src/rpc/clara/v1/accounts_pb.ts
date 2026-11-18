@@ -13,40 +13,56 @@ export const file_clara_v1_accounts: GenFile = /*@__PURE__*/
   fileDesc("ChdjbGFyYS92MS9hY2NvdW50cy5wcm90bxIIY2xhcmEudjEihQEKB0FjY291bnQSCgoCaWQYASABKAkSDQoFZW1haWwYAiABKAkSDQoFYWRtaW4YAyABKAgSFAoMZGV0YWlsc19saXZlGAQgASgIEhAKCGRpc2FibGVkGAUgASgIEhIKCmNyZWF0ZWRfYXQYBiABKAMSFAoMZGlzcGxheV9uYW1lGAcgASgJIjIKD1JlZ2lzdGVyUmVxdWVzdBINCgVlbWFpbBgBIAEoCRIQCghwYXNzd29yZBgCIAEoCSJFChBSZWdpc3RlclJlc3BvbnNlEg0KBXRva2VuGAEgASgJEiIKB2FjY291bnQYAiABKAsyES5jbGFyYS52MS5BY2NvdW50Ii8KDExvZ2luUmVxdWVzdBINCgVlbWFpbBgBIAEoCRIQCghwYXNzd29yZBgCIAEoCSJCCg1Mb2dpblJlc3BvbnNlEg0KBXRva2VuGAEgASgJEiIKB2FjY291bnQYAiABKAsyES5jbGFyYS52MS5BY2NvdW50Ig8KDUxvZ291dFJlcXVlc3QiEAoOTG9nb3V0UmVzcG9uc2UiEwoRR2V0QWNjb3VudFJlcXVlc3QiOAoSR2V0QWNjb3VudFJlc3BvbnNlEiIKB2FjY291bnQYASABKAsyES5jbGFyYS52MS5BY2NvdW50IiwKFFVwZGF0ZUFjY291bnRSZXF1ZXN0EhQKDGRldGFpbHNfbGl2ZRgBIAEoCCI7ChVVcGRhdGVBY2NvdW50UmVzcG9uc2USIgoHYWNjb3VudBgBIAEoCzIRLmNsYXJhLnYxLkFjY291bnQiFwoVR2V0QXV0aE1ldGhvZHNSZXF1ZXN0IjwKFkdldEF1dGhNZXRob2RzUmVzcG9uc2USFAoMcmVnaXN0cmF0aW9uGAEgASgIEgwKBG9pZGMYAiADKAkiQwoVQ2hhbmdlUGFzc3dvcmRSZXF1ZXN0EhQKDG9sZF9wYXNzd29yZBgBIAEoCRIUCgxuZXdfcGFzc3dvcmQYAiABKAkiGAoWQ2hhbmdlUGFzc3dvcmRSZXNwb25zZSIpCgdTZXNzaW9uEgoKAmlkGAEgASgJEhIKCmV4cGlyZXNfYXQYAiABKAMiFQoTTGlzdFNlc3Npb25zUmVxdWVzdCI7ChRMaXN0U2Vzc2lvbnNSZXNwb25zZRIjCghzZXNzaW9ucxgBIAMoCzIRLmNsYXJhLnYxLlNlc3Npb24iIgoUUmV2b2tlU2Vzc2lvblJlcXVlc3QSCgoCaWQYASABKAkiFwoVUmV2b2tlU2Vzc2lvblJlc3BvbnNlIhIKEEdldEFQSUtleVJlcXVlc3QiOgoRR2V0QVBJS2V5UmVzcG9uc2USEQoJbGFzdF9mb3VyGAEgASgJEhIKCmNyZWF0ZWRfYXQYAiABKAMiFQoTUm90YXRlQVBJS2V5UmVxdWVzdCI4ChRSb3RhdGVBUElLZXlSZXNwb25zZRINCgV0b2tlbhgBIAEoCRIRCglsYXN0X2ZvdXIYAiABKAkitwEKE0xpc3RBY2NvdW50c1JlcXVlc3QSDgoGc2VhcmNoGAEgASgJEhIKBWFkbWluGAIgASgISACIAQESFAoHZW5hYmxlZBgDIAEoCEgBiAEBEgwKBGZyb20YBCABKAMSDQoFdW50aWwYBSABKAMSFAoMb2xkZXN0X2ZpcnN0GAYgASgIEg4KBmN1cnNvchgHIAEoCRINCgVsaW1pdBgIIAEoBUIICgZfYWRtaW5CCgoIX2VuYWJsZWQiUAoUTGlzdEFjY291bnRzUmVzcG9uc2USIwoIYWNjb3VudHMYASADKAsyES5jbGFyYS52MS5BY2NvdW50EhMKC25leHRfY3Vyc29yGAIgASgJIjcKFENyZWF0ZUFjY291bnRSZXF1ZXN0Eg0KBWVtYWlsGAEgASgJEhAKCHBhc3N3b3JkGAIgASgJIjsKFUNyZWF0ZUFjY291bnRSZXNwb25zZRIiCgdhY2NvdW50GAEgASgLMhEuY2xhcmEudjEuQWNjb3VudCIiChREZWxldGVBY2NvdW50UmVxdWVzdBIKCgJpZBgBIAEoCSIXChVEZWxldGVBY2NvdW50UmVzcG9uc2UiEQoPR2V0VXNhZ2VSZXF1ZXN0ImUKEEdldFVzYWdlUmVzcG9uc2USDgoGdG9rZW5zGAEgASgDEhMKC3Rva2VuX3F1b3RhGAIgASgDEhUKDXN0b3JhZ2VfYnl0ZXMYAyABKAMSFQoNc3RvcmFnZV9xdW90YRgEIAEoAyKNAQoSRWRpdEFjY291bnRSZXF1ZXN0EgoKAmlkGAEgASgJEg0KBWVtYWlsGAIgASgJEg0KBWFkbWluGAMgASgIEg8KB2VuYWJsZWQYBCABKAgSEAoIcGFzc3dvcmQYBSABKAkSGQoMZGlzcGxheV9uYW1lGAYgASgJSACIAQFCDwoNX2Rpc3BsYXlfbmFtZSI5ChNFZGl0QWNjb3VudFJlc3BvbnNlEiIKB2FjY291bnQYASABKAsyES5jbGFyYS52MS5BY2NvdW50IiMKFUlzc3VlTG9naW5MaW5rUmVxdWVzdBIKCgJpZBgBIAEoCSI7ChZJc3N1ZUxvZ2luTGlua1Jlc3BvbnNlEg0KBWdyYW50GAEgASgJEhIKCmV4cGlyZXNfYXQYAiABKAMiJwoWUmVkZWVtTG9naW5MaW5rUmVxdWVzdBINCgVncmFudBgBIAEoCSJMChdSZWRlZW1Mb2dpbkxpbmtSZXNwb25zZRINCgV0b2tlbhgBIAEoCRIiCgdhY2NvdW50GAIgASgLMhEuY2xhcmEudjEuQWNjb3VudCIkChZHZXRBZG1pbkFjY291bnRSZXF1ZXN0EgoKAmlkGAEgASgJIj0KF0dldEFkbWluQWNjb3VudFJlc3BvbnNlEiIKB2FjY291bnQYASABKAsyES5jbGFyYS52MS5BY2NvdW50QitaKWNsYXJhLWNsb3VkL2ludGVybmFsL3JwYy9jbGFyYS92MTtjbGFyYXYxYgZwcm90bzM");
 
 /**
+ * 当前账号或管理员查询所得的账号资料。
+ *
  * @generated from message clara.v1.Account
  */
 export type Account = Message<"clara.v1.Account"> & {
   /**
+   * 账号 ID。
+   *
    * @generated from field: string id = 1;
    */
   id: string;
 
   /**
+   * 登录邮箱。
+   *
    * @generated from field: string email = 2;
    */
   email: string;
 
   /**
+   * 是否拥有管理员权限。
+   *
    * @generated from field: bool admin = 3;
    */
   admin: boolean;
 
   /**
+   * 是否实时显示执行详情。
+   *
    * @generated from field: bool details_live = 4;
    */
   detailsLive: boolean;
 
   /**
+   * 账号是否已禁用。
+   *
    * @generated from field: bool disabled = 5;
    */
   disabled: boolean;
 
   /**
+   * 创建时间，Unix 毫秒。
+   *
    * @generated from field: int64 created_at = 6;
    */
   createdAt: bigint;
 
   /**
+   * 显示名。未设置时为空。
+   *
    * @generated from field: string display_name = 7;
    */
   displayName: string;
@@ -60,15 +76,21 @@ export const AccountSchema: GenMessage<Account> = /*@__PURE__*/
   messageDesc(file_clara_v1_accounts, 0);
 
 /**
+ * 使用邮箱和密码自助注册。
+ *
  * @generated from message clara.v1.RegisterRequest
  */
 export type RegisterRequest = Message<"clara.v1.RegisterRequest"> & {
   /**
+   * 用于登录的邮箱。
+   *
    * @generated from field: string email = 1;
    */
   email: string;
 
   /**
+   * 初始密码，长度为 10 至 1024 字节。
+   *
    * @generated from field: string password = 2;
    */
   password: string;
@@ -82,15 +104,21 @@ export const RegisterRequestSchema: GenMessage<RegisterRequest> = /*@__PURE__*/
   messageDesc(file_clara_v1_accounts, 1);
 
 /**
+ * 注册结果及新建的登录会话。
+ *
  * @generated from message clara.v1.RegisterResponse
  */
 export type RegisterResponse = Message<"clara.v1.RegisterResponse"> & {
   /**
+   * 会话令牌，用于 Authorization 请求头中的 Bearer 凭据。
+   *
    * @generated from field: string token = 1;
    */
   token: string;
 
   /**
+   * 新建的账号资料。
+   *
    * @generated from field: clara.v1.Account account = 2;
    */
   account?: Account | undefined;
@@ -104,15 +132,21 @@ export const RegisterResponseSchema: GenMessage<RegisterResponse> = /*@__PURE__*
   messageDesc(file_clara_v1_accounts, 2);
 
 /**
+ * 使用密码建立登录会话。
+ *
  * @generated from message clara.v1.LoginRequest
  */
 export type LoginRequest = Message<"clara.v1.LoginRequest"> & {
   /**
+   * 账号邮箱。
+   *
    * @generated from field: string email = 1;
    */
   email: string;
 
   /**
+   * 当前密码。
+   *
    * @generated from field: string password = 2;
    */
   password: string;
@@ -126,15 +160,21 @@ export const LoginRequestSchema: GenMessage<LoginRequest> = /*@__PURE__*/
   messageDesc(file_clara_v1_accounts, 3);
 
 /**
+ * 密码登录结果。
+ *
  * @generated from message clara.v1.LoginResponse
  */
 export type LoginResponse = Message<"clara.v1.LoginResponse"> & {
   /**
+   * 会话令牌，用于 Authorization 请求头中的 Bearer 凭据。
+   *
    * @generated from field: string token = 1;
    */
   token: string;
 
   /**
+   * 已登录的账号资料。
+   *
    * @generated from field: clara.v1.Account account = 2;
    */
   account?: Account | undefined;
@@ -148,6 +188,8 @@ export const LoginResponseSchema: GenMessage<LoginResponse> = /*@__PURE__*/
   messageDesc(file_clara_v1_accounts, 4);
 
 /**
+ * 注销会话。会话令牌来自请求头。
+ *
  * @generated from message clara.v1.LogoutRequest
  */
 export type LogoutRequest = Message<"clara.v1.LogoutRequest"> & {
@@ -161,6 +203,8 @@ export const LogoutRequestSchema: GenMessage<LogoutRequest> = /*@__PURE__*/
   messageDesc(file_clara_v1_accounts, 5);
 
 /**
+ * 会话注销成功。
+ *
  * @generated from message clara.v1.LogoutResponse
  */
 export type LogoutResponse = Message<"clara.v1.LogoutResponse"> & {
@@ -174,6 +218,8 @@ export const LogoutResponseSchema: GenMessage<LogoutResponse> = /*@__PURE__*/
   messageDesc(file_clara_v1_accounts, 6);
 
 /**
+ * 读取当前登录账号。账号由请求头的会话令牌确定。
+ *
  * @generated from message clara.v1.GetAccountRequest
  */
 export type GetAccountRequest = Message<"clara.v1.GetAccountRequest"> & {
@@ -187,10 +233,14 @@ export const GetAccountRequestSchema: GenMessage<GetAccountRequest> = /*@__PURE_
   messageDesc(file_clara_v1_accounts, 7);
 
 /**
+ * 当前登录账号的资料。
+ *
  * @generated from message clara.v1.GetAccountResponse
  */
 export type GetAccountResponse = Message<"clara.v1.GetAccountResponse"> & {
   /**
+   * 当前登录账号。
+   *
    * @generated from field: clara.v1.Account account = 1;
    */
   account?: Account | undefined;
@@ -204,10 +254,14 @@ export const GetAccountResponseSchema: GenMessage<GetAccountResponse> = /*@__PUR
   messageDesc(file_clara_v1_accounts, 8);
 
 /**
+ * 保存当前账号的详情显示偏好。
+ *
  * @generated from message clara.v1.UpdateAccountRequest
  */
 export type UpdateAccountRequest = Message<"clara.v1.UpdateAccountRequest"> & {
   /**
+   * 是否实时显示执行详情。
+   *
    * @generated from field: bool details_live = 1;
    */
   detailsLive: boolean;
@@ -221,10 +275,14 @@ export const UpdateAccountRequestSchema: GenMessage<UpdateAccountRequest> = /*@_
   messageDesc(file_clara_v1_accounts, 9);
 
 /**
+ * 保存账号偏好后的结果。
+ *
  * @generated from message clara.v1.UpdateAccountResponse
  */
 export type UpdateAccountResponse = Message<"clara.v1.UpdateAccountResponse"> & {
   /**
+   * 更新后的账号资料。
+   *
    * @generated from field: clara.v1.Account account = 1;
    */
   account?: Account | undefined;
@@ -238,6 +296,8 @@ export const UpdateAccountResponseSchema: GenMessage<UpdateAccountResponse> = /*
   messageDesc(file_clara_v1_accounts, 10);
 
 /**
+ * 查询站点提供的登录方式。此接口无需登录。
+ *
  * @generated from message clara.v1.GetAuthMethodsRequest
  */
 export type GetAuthMethodsRequest = Message<"clara.v1.GetAuthMethodsRequest"> & {
@@ -251,15 +311,21 @@ export const GetAuthMethodsRequestSchema: GenMessage<GetAuthMethodsRequest> = /*
   messageDesc(file_clara_v1_accounts, 11);
 
 /**
+ * 站点注册和第三方登录配置。
+ *
  * @generated from message clara.v1.GetAuthMethodsResponse
  */
 export type GetAuthMethodsResponse = Message<"clara.v1.GetAuthMethodsResponse"> & {
   /**
+   * 是否开放密码自助注册。
+   *
    * @generated from field: bool registration = 1;
    */
   registration: boolean;
 
   /**
+   * 已启用的 OpenID Connect 提供商名称。
+   *
    * @generated from field: repeated string oidc = 2;
    */
   oidc: string[];
@@ -273,15 +339,21 @@ export const GetAuthMethodsResponseSchema: GenMessage<GetAuthMethodsResponse> = 
   messageDesc(file_clara_v1_accounts, 12);
 
 /**
+ * 用当前密码确认身份并更新密码。
+ *
  * @generated from message clara.v1.ChangePasswordRequest
  */
 export type ChangePasswordRequest = Message<"clara.v1.ChangePasswordRequest"> & {
   /**
+   * 当前密码。
+   *
    * @generated from field: string old_password = 1;
    */
   oldPassword: string;
 
   /**
+   * 新密码，长度为 10 至 1024 字节。
+   *
    * @generated from field: string new_password = 2;
    */
   newPassword: string;
@@ -295,6 +367,8 @@ export const ChangePasswordRequestSchema: GenMessage<ChangePasswordRequest> = /*
   messageDesc(file_clara_v1_accounts, 13);
 
 /**
+ * 密码已更新。当前会话保持有效，其余登录会话已撤销。
+ *
  * @generated from message clara.v1.ChangePasswordResponse
  */
 export type ChangePasswordResponse = Message<"clara.v1.ChangePasswordResponse"> & {
@@ -308,15 +382,21 @@ export const ChangePasswordResponseSchema: GenMessage<ChangePasswordResponse> = 
   messageDesc(file_clara_v1_accounts, 14);
 
 /**
+ * 当前账号的一个有效登录会话。
+ *
  * @generated from message clara.v1.Session
  */
 export type Session = Message<"clara.v1.Session"> & {
   /**
+   * 用于撤销会话的标识。
+   *
    * @generated from field: string id = 1;
    */
   id: string;
 
   /**
+   * 会话到期时间，Unix 毫秒。
+   *
    * @generated from field: int64 expires_at = 2;
    */
   expiresAt: bigint;
@@ -330,6 +410,8 @@ export const SessionSchema: GenMessage<Session> = /*@__PURE__*/
   messageDesc(file_clara_v1_accounts, 15);
 
 /**
+ * 查询当前账号的有效登录会话。
+ *
  * @generated from message clara.v1.ListSessionsRequest
  */
 export type ListSessionsRequest = Message<"clara.v1.ListSessionsRequest"> & {
@@ -343,10 +425,14 @@ export const ListSessionsRequestSchema: GenMessage<ListSessionsRequest> = /*@__P
   messageDesc(file_clara_v1_accounts, 16);
 
 /**
+ * 当前账号的会话列表。
+ *
  * @generated from message clara.v1.ListSessionsResponse
  */
 export type ListSessionsResponse = Message<"clara.v1.ListSessionsResponse"> & {
   /**
+   * 未过期会话，按到期时间从晚到早排列。
+   *
    * @generated from field: repeated clara.v1.Session sessions = 1;
    */
   sessions: Session[];
@@ -360,10 +446,14 @@ export const ListSessionsResponseSchema: GenMessage<ListSessionsResponse> = /*@_
   messageDesc(file_clara_v1_accounts, 17);
 
 /**
+ * 撤销当前账号的一条会话。
+ *
  * @generated from message clara.v1.RevokeSessionRequest
  */
 export type RevokeSessionRequest = Message<"clara.v1.RevokeSessionRequest"> & {
   /**
+   * ListSessions 返回的会话 ID。
+   *
    * @generated from field: string id = 1;
    */
   id: string;
@@ -377,6 +467,8 @@ export const RevokeSessionRequestSchema: GenMessage<RevokeSessionRequest> = /*@_
   messageDesc(file_clara_v1_accounts, 18);
 
 /**
+ * 会话撤销请求已处理。
+ *
  * @generated from message clara.v1.RevokeSessionResponse
  */
 export type RevokeSessionResponse = Message<"clara.v1.RevokeSessionResponse"> & {
@@ -390,6 +482,8 @@ export const RevokeSessionResponseSchema: GenMessage<RevokeSessionResponse> = /*
   messageDesc(file_clara_v1_accounts, 19);
 
 /**
+ * 查询当前账号的模型中继密钥摘要。
+ *
  * @generated from message clara.v1.GetAPIKeyRequest
  */
 export type GetAPIKeyRequest = Message<"clara.v1.GetAPIKeyRequest"> & {
@@ -403,15 +497,21 @@ export const GetAPIKeyRequestSchema: GenMessage<GetAPIKeyRequest> = /*@__PURE__*
   messageDesc(file_clara_v1_accounts, 20);
 
 /**
+ * 模型中继密钥摘要。
+ *
  * @generated from message clara.v1.GetAPIKeyResponse
  */
 export type GetAPIKeyResponse = Message<"clara.v1.GetAPIKeyResponse"> & {
   /**
+   * 已配置密钥的最后四个字符。未配置时为空。
+   *
    * @generated from field: string last_four = 1;
    */
   lastFour: string;
 
   /**
+   * 密钥创建时间，Unix 毫秒。未配置时为 0。
+   *
    * @generated from field: int64 created_at = 2;
    */
   createdAt: bigint;
@@ -425,6 +525,8 @@ export const GetAPIKeyResponseSchema: GenMessage<GetAPIKeyResponse> = /*@__PURE_
   messageDesc(file_clara_v1_accounts, 21);
 
 /**
+ * 创建新的模型中继密钥并使旧密钥失效。
+ *
  * @generated from message clara.v1.RotateAPIKeyRequest
  */
 export type RotateAPIKeyRequest = Message<"clara.v1.RotateAPIKeyRequest"> & {
@@ -438,15 +540,21 @@ export const RotateAPIKeyRequestSchema: GenMessage<RotateAPIKeyRequest> = /*@__P
   messageDesc(file_clara_v1_accounts, 22);
 
 /**
+ * 新模型中继密钥及摘要。
+ *
  * @generated from message clara.v1.RotateAPIKeyResponse
  */
 export type RotateAPIKeyResponse = Message<"clara.v1.RotateAPIKeyResponse"> & {
   /**
+   * 完整的新模型中继密钥，仅在此响应中返回。
+   *
    * @generated from field: string token = 1;
    */
   token: string;
 
   /**
+   * 密钥的最后四个字符。
+   *
    * @generated from field: string last_four = 2;
    */
   lastFour: string;
@@ -460,45 +568,63 @@ export const RotateAPIKeyResponseSchema: GenMessage<RotateAPIKeyResponse> = /*@_
   messageDesc(file_clara_v1_accounts, 23);
 
 /**
+ * 筛选和分页查询站点账号，需要管理员权限。
+ *
  * @generated from message clara.v1.ListAccountsRequest
  */
 export type ListAccountsRequest = Message<"clara.v1.ListAccountsRequest"> & {
   /**
+   * 对邮箱、账号 ID 或显示名做不区分大小写的子串匹配。
+   *
    * @generated from field: string search = 1;
    */
   search: string;
 
   /**
+   * 仅返回指定角色的账号。省略时不限角色。
+   *
    * @generated from field: optional bool admin = 2;
    */
   admin?: boolean | undefined;
 
   /**
+   * 仅返回指定启用状态的账号。省略时不限状态。
+   *
    * @generated from field: optional bool enabled = 3;
    */
   enabled?: boolean | undefined;
 
   /**
+   * 创建时间的包含下界，Unix 毫秒。
+   *
    * @generated from field: int64 from = 4;
    */
   from: bigint;
 
   /**
+   * 创建时间的排除上界，Unix 毫秒。为 0 时无上界。
+   *
    * @generated from field: int64 until = 5;
    */
   until: bigint;
 
   /**
+   * 为真时按创建时间和 ID 升序排列，否则降序。
+   *
    * @generated from field: bool oldest_first = 6;
    */
   oldestFirst: boolean;
 
   /**
+   * 前一页返回的续页游标。首次查询时留空，翻页时保持筛选和排序一致。
+   *
    * @generated from field: string cursor = 7;
    */
   cursor: string;
 
   /**
+   * 每页数量。非正数使用 50，最多 200。
+   *
    * @generated from field: int32 limit = 8;
    */
   limit: number;
@@ -512,15 +638,21 @@ export const ListAccountsRequestSchema: GenMessage<ListAccountsRequest> = /*@__P
   messageDesc(file_clara_v1_accounts, 24);
 
 /**
+ * 一页账号资料及续页游标。
+ *
  * @generated from message clara.v1.ListAccountsResponse
  */
 export type ListAccountsResponse = Message<"clara.v1.ListAccountsResponse"> & {
   /**
+   * 当前页的账号资料。
+   *
    * @generated from field: repeated clara.v1.Account accounts = 1;
    */
   accounts: Account[];
 
   /**
+   * 续页游标。为空时已到最后一页。
+   *
    * @generated from field: string next_cursor = 2;
    */
   nextCursor: string;
@@ -534,15 +666,21 @@ export const ListAccountsResponseSchema: GenMessage<ListAccountsResponse> = /*@_
   messageDesc(file_clara_v1_accounts, 25);
 
 /**
+ * 管理员为指定邮箱创建账号。
+ *
  * @generated from message clara.v1.CreateAccountRequest
  */
 export type CreateAccountRequest = Message<"clara.v1.CreateAccountRequest"> & {
   /**
+   * 新账号的登录邮箱。
+   *
    * @generated from field: string email = 1;
    */
   email: string;
 
   /**
+   * 初始密码，长度为 10 至 1024 字节。
+   *
    * @generated from field: string password = 2;
    */
   password: string;
@@ -556,10 +694,14 @@ export const CreateAccountRequestSchema: GenMessage<CreateAccountRequest> = /*@_
   messageDesc(file_clara_v1_accounts, 26);
 
 /**
+ * 管理员创建账号后的结果。
+ *
  * @generated from message clara.v1.CreateAccountResponse
  */
 export type CreateAccountResponse = Message<"clara.v1.CreateAccountResponse"> & {
   /**
+   * 新建的账号资料。
+   *
    * @generated from field: clara.v1.Account account = 1;
    */
   account?: Account | undefined;
@@ -573,10 +715,14 @@ export const CreateAccountResponseSchema: GenMessage<CreateAccountResponse> = /*
   messageDesc(file_clara_v1_accounts, 27);
 
 /**
+ * 管理员删除账号。
+ *
  * @generated from message clara.v1.DeleteAccountRequest
  */
 export type DeleteAccountRequest = Message<"clara.v1.DeleteAccountRequest"> & {
   /**
+   * 要删除的账号 ID。
+   *
    * @generated from field: string id = 1;
    */
   id: string;
@@ -590,6 +736,8 @@ export const DeleteAccountRequestSchema: GenMessage<DeleteAccountRequest> = /*@_
   messageDesc(file_clara_v1_accounts, 28);
 
 /**
+ * 账号已删除。
+ *
  * @generated from message clara.v1.DeleteAccountResponse
  */
 export type DeleteAccountResponse = Message<"clara.v1.DeleteAccountResponse"> & {
@@ -603,6 +751,8 @@ export const DeleteAccountResponseSchema: GenMessage<DeleteAccountResponse> = /*
   messageDesc(file_clara_v1_accounts, 29);
 
 /**
+ * 查询当前账号用量。
+ *
  * @generated from message clara.v1.GetUsageRequest
  */
 export type GetUsageRequest = Message<"clara.v1.GetUsageRequest"> & {
@@ -616,25 +766,35 @@ export const GetUsageRequestSchema: GenMessage<GetUsageRequest> = /*@__PURE__*/
   messageDesc(file_clara_v1_accounts, 30);
 
 /**
+ * 当前账号的令牌和存储用量与配额。
+ *
  * @generated from message clara.v1.GetUsageResponse
  */
 export type GetUsageResponse = Message<"clara.v1.GetUsageResponse"> & {
   /**
+   * 当前 UTC 自然月已用的模型令牌数。
+   *
    * @generated from field: int64 tokens = 1;
    */
   tokens: bigint;
 
   /**
+   * 每月模型令牌配额。为 0 时无限制。
+   *
    * @generated from field: int64 token_quota = 2;
    */
   tokenQuota: bigint;
 
   /**
+   * 已计入配额的文件存储用量，单位为字节。
+   *
    * @generated from field: int64 storage_bytes = 3;
    */
   storageBytes: bigint;
 
   /**
+   * 文件存储配额，单位为字节。为 0 时无限制。
+   *
    * @generated from field: int64 storage_quota = 4;
    */
   storageQuota: bigint;
@@ -648,35 +808,49 @@ export const GetUsageResponseSchema: GenMessage<GetUsageResponse> = /*@__PURE__*
   messageDesc(file_clara_v1_accounts, 31);
 
 /**
+ * 管理员保存指定账号的资料和状态。
+ *
  * @generated from message clara.v1.EditAccountRequest
  */
 export type EditAccountRequest = Message<"clara.v1.EditAccountRequest"> & {
   /**
+   * 要编辑的账号 ID。
+   *
    * @generated from field: string id = 1;
    */
   id: string;
 
   /**
+   * 保存后的登录邮箱。
+   *
    * @generated from field: string email = 2;
    */
   email: string;
 
   /**
+   * 保存后的管理员标记。
+   *
    * @generated from field: bool admin = 3;
    */
   admin: boolean;
 
   /**
+   * 保存后的启用状态。
+   *
    * @generated from field: bool enabled = 4;
    */
   enabled: boolean;
 
   /**
+   * 新密码。留空时保留原密码。
+   *
    * @generated from field: string password = 5;
    */
   password: string;
 
   /**
+   * 新显示名。省略时保留原值，空字符串清除显示名。
+   *
    * @generated from field: optional string display_name = 6;
    */
   displayName?: string | undefined;
@@ -690,10 +864,14 @@ export const EditAccountRequestSchema: GenMessage<EditAccountRequest> = /*@__PUR
   messageDesc(file_clara_v1_accounts, 32);
 
 /**
+ * 管理员编辑账号后的结果。
+ *
  * @generated from message clara.v1.EditAccountResponse
  */
 export type EditAccountResponse = Message<"clara.v1.EditAccountResponse"> & {
   /**
+   * 更新后的账号资料。
+   *
    * @generated from field: clara.v1.Account account = 1;
    */
   account?: Account | undefined;
@@ -707,10 +885,14 @@ export const EditAccountResponseSchema: GenMessage<EditAccountResponse> = /*@__P
   messageDesc(file_clara_v1_accounts, 33);
 
 /**
+ * 管理员为指定已启用账号签发登录授权。
+ *
  * @generated from message clara.v1.IssueLoginLinkRequest
  */
 export type IssueLoginLinkRequest = Message<"clara.v1.IssueLoginLinkRequest"> & {
   /**
+   * 目标账号 ID。
+   *
    * @generated from field: string id = 1;
    */
   id: string;
@@ -724,15 +906,21 @@ export const IssueLoginLinkRequestSchema: GenMessage<IssueLoginLinkRequest> = /*
   messageDesc(file_clara_v1_accounts, 34);
 
 /**
+ * 一次性登录授权及到期时间。
+ *
  * @generated from message clara.v1.IssueLoginLinkResponse
  */
 export type IssueLoginLinkResponse = Message<"clara.v1.IssueLoginLinkResponse"> & {
   /**
+   * 用于兑换会话的一次性授权。
+   *
    * @generated from field: string grant = 1;
    */
   grant: string;
 
   /**
+   * 到期时间，Unix 毫秒。授权最多有效五分钟，且不超过签发者的会话有效期。
+   *
    * @generated from field: int64 expires_at = 2;
    */
   expiresAt: bigint;
@@ -746,10 +934,14 @@ export const IssueLoginLinkResponseSchema: GenMessage<IssueLoginLinkResponse> = 
   messageDesc(file_clara_v1_accounts, 35);
 
 /**
+ * 使用一次性授权建立登录会话。
+ *
  * @generated from message clara.v1.RedeemLoginLinkRequest
  */
 export type RedeemLoginLinkRequest = Message<"clara.v1.RedeemLoginLinkRequest"> & {
   /**
+   * IssueLoginLink 返回的授权值。
+   *
    * @generated from field: string grant = 1;
    */
   grant: string;
@@ -763,15 +955,21 @@ export const RedeemLoginLinkRequestSchema: GenMessage<RedeemLoginLinkRequest> = 
   messageDesc(file_clara_v1_accounts, 36);
 
 /**
+ * 兑换登录授权后的会话和账号。
+ *
  * @generated from message clara.v1.RedeemLoginLinkResponse
  */
 export type RedeemLoginLinkResponse = Message<"clara.v1.RedeemLoginLinkResponse"> & {
   /**
+   * 会话令牌，用于 Authorization 请求头中的 Bearer 凭据。
+   *
    * @generated from field: string token = 1;
    */
   token: string;
 
   /**
+   * 目标账号资料。
+   *
    * @generated from field: clara.v1.Account account = 2;
    */
   account?: Account | undefined;
@@ -785,10 +983,14 @@ export const RedeemLoginLinkResponseSchema: GenMessage<RedeemLoginLinkResponse> 
   messageDesc(file_clara_v1_accounts, 37);
 
 /**
+ * 管理员读取指定账号的资料。
+ *
  * @generated from message clara.v1.GetAdminAccountRequest
  */
 export type GetAdminAccountRequest = Message<"clara.v1.GetAdminAccountRequest"> & {
   /**
+   * 要查询的账号 ID。
+   *
    * @generated from field: string id = 1;
    */
   id: string;
@@ -802,10 +1004,14 @@ export const GetAdminAccountRequestSchema: GenMessage<GetAdminAccountRequest> = 
   messageDesc(file_clara_v1_accounts, 38);
 
 /**
+ * 管理员查询单个账号的结果。
+ *
  * @generated from message clara.v1.GetAdminAccountResponse
  */
 export type GetAdminAccountResponse = Message<"clara.v1.GetAdminAccountResponse"> & {
   /**
+   * 目标账号资料。
+   *
    * @generated from field: clara.v1.Account account = 1;
    */
   account?: Account | undefined;

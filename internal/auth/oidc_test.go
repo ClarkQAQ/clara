@@ -15,8 +15,9 @@ import (
 	"testing"
 	"time"
 
+	entaccount "clara-cloud/ent/account"
 	"clara-cloud/internal/config"
-	"clara-cloud/internal/db"
+	"clara-cloud/internal/testutil"
 )
 
 func TestOIDCFirstAccountIsAdministrator(t *testing.T) {
@@ -69,7 +70,7 @@ func TestOIDCFirstAccountIsAdministrator(t *testing.T) {
 	}))
 	defer provider.Close()
 	ctx := context.Background()
-	store, err := db.Open(ctx, t.TempDir())
+	store, err := testutil.Open(ctx, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,8 +94,8 @@ func TestOIDCFirstAccountIsAdministrator(t *testing.T) {
 	if result.Code != http.StatusFound {
 		t.Fatalf("callback: %d %s", result.Code, result.Body.String())
 	}
-	account, err := store.Q.AccountByEmail(ctx, "oidc@example.test")
-	if err != nil || account.Admin != 1 || account.PasswordHash != "" {
-		t.Fatalf("account: %v, admin: %d", err, account.Admin)
+	account, err := store.Account.Query().Where(entaccount.EmailEQ("oidc@example.test")).Only(ctx)
+	if err != nil || !account.Admin || account.PasswordHash != "" {
+		t.Fatalf("OIDC account: %v (%v)", account, err)
 	}
 }

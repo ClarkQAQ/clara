@@ -13,7 +13,6 @@ import (
 	"clara-cloud/internal/auth"
 	"clara-cloud/internal/blob"
 	"clara-cloud/internal/config"
-	"clara-cloud/internal/db"
 	v1 "clara-cloud/internal/rpc/clara/v1"
 	"connectrpc.com/connect"
 )
@@ -21,7 +20,7 @@ import (
 func TestSignedDownloadRangeAndChangedContents(t *testing.T) {
 	ctx := context.Background()
 	cfg := config.Env{DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20, SessionTTL: time.Hour, WebSessionKey: base64.StdEncoding.EncodeToString(make([]byte, 32))}
-	database, err := db.Open(ctx, cfg.DataRoot)
+	database, err := testutil.Open(ctx, cfg.DataRoot)
 	if err != nil {
 		t.Fatal(err)
 	}

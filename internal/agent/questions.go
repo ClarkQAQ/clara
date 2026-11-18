@@ -2,7 +2,6 @@ package agent
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -12,7 +11,13 @@ import (
 	"strings"
 	"time"
 
-	"clara-cloud/internal/db/query"
+	"clara-cloud/ent"
+	"clara-cloud/ent/delegation"
+	"clara-cloud/ent/message"
+	"clara-cloud/ent/questionwait"
+	"clara-cloud/ent/run"
+	"clara-cloud/ent/turninput"
+	"clara-cloud/internal/db/entstore"
 	"clara-code/pkg/model"
 	"clara-code/pkg/tool"
 )
@@ -107,29 +112,47 @@ func (in questionInput) validate() error {
 	return nil
 }
 
-func (s *Service) openQuestion(ctx context.Context, j job, call string, in questionInput, usage model.Usage) (query.AgentQuestionRequestRow, error) {
-	var request query.AgentQuestionRequestRow
+type questionRequest struct {
+	Sequence, DeadlineMs, ResolvedAt int64
+	Answers, Body                    string
+}
+
+func readQuestion(ctx context.Context, client *ent.Client, turn, call string) (questionRequest, error) {
+	row, err := client.QuestionWait.Query().Where(questionwait.TurnIDEQ(turn), questionwait.CallIDEQ(call)).WithEvent().Only(ctx)
+	if err != nil {
+		return questionRequest{}, err
+	}
+	return questionRequest{row.EventSequence, row.DeadlineMs, row.ResolvedAt, row.Answers, row.Edges.Event.Body}, nil
+}
+
+func (s *Service) openQuestion(ctx context.Context, j job, call string, in questionInput, usage model.Usage) (questionRequest, error) {
+	var request questionRequest
 	body, err := json.Marshal(in.Questions)
 	if err != nil {
 		return request, err
 	}
-	err = s.DB.Transaction(ctx, func(tx *sql.Tx) error {
-		q := query.New(tx)
-		request, err = q.AgentQuestionRequest(ctx, query.AgentQuestionRequestParams{TurnID: j.turn, CallID: call})
+	err = s.DB.Write(ctx, func(tx *ent.Tx) error {
+		if _, err := s.DB.LockAccount(ctx, tx, j.account); err != nil {
+			return err
+		}
+		if _, err := lockOwnedConversation(ctx, s.DB, tx, j.account, j.conversation); err != nil {
+			return err
+		}
+		request, err = readQuestion(ctx, tx.Client(), j.turn, call)
 		if err == nil {
 			if request.Body != string(body) || (request.DeadlineMs > 0) != (in.TimeoutMS > 0) {
 				return ErrInvalid
 			}
 			return nil
 		}
-		if !errors.Is(err, sql.ErrNoRows) {
+		if !ent.IsNotFound(err) {
 			return err
 		}
-		running, err := q.AgentRunIsRunning(ctx, j.turn)
+		running, err := tx.Run.Get(ctx, j.turn)
 		if err != nil {
 			return err
 		}
-		if running == 0 {
+		if running.State != run.StateRunning || running.ConversationID != j.conversation {
 			return context.Canceled
 		}
 		created := now()
@@ -138,15 +161,15 @@ func (s *Service) openQuestion(ctx context.Context, j job, call string, in quest
 			kind = "question.async"
 			request.DeadlineMs = created + in.TimeoutMS
 		}
-		request.Sequence, err = q.InsertAgentQuestionEvent(ctx, query.InsertAgentQuestionEventParams{
+		posted, err := s.DB.AppendTimeline(ctx, tx, entstore.TimelineEvent{
 			ConversationID: j.conversation, TurnID: j.turn, Kind: kind, Body: string(body), CreatedAt: created,
 		})
 		if err != nil {
 			return err
 		}
-		if err := q.InsertAgentQuestionWait(ctx, query.InsertAgentQuestionWaitParams{
-			TurnID: j.turn, ConversationID: j.conversation, CallID: call, Sequence: request.Sequence, DeadlineMs: request.DeadlineMs,
-		}); err != nil {
+		request.Sequence = posted.ID
+		if err := tx.QuestionWait.Create().SetTurnID(j.turn).SetConversationID(j.conversation).
+			SetCallID(call).SetEventSequence(posted.ID).SetDeadlineMs(request.DeadlineMs).Exec(ctx); err != nil {
 			return err
 		}
 		if request.DeadlineMs > 0 {
@@ -155,19 +178,28 @@ func (s *Service) openQuestion(ctx context.Context, j job, call string, in quest
 		if err := recordUsage(ctx, tx, j.account, usage); err != nil {
 			return err
 		}
-		if err := chargeGoal(ctx, tx, j.conversation, usage); err != nil {
+		if err := chargeGoal(ctx, s.DB, tx, j.conversation, usage); err != nil {
 			return err
 		}
-		rows, err := q.AgentQuestionDelegations(ctx, j.turn)
+		s.DB.NotifyAccountActivityAfterCommit(tx, j.account)
+		rows, err := tx.Delegation.Query().Where(delegation.TurnIDEQ(j.turn), delegation.StatusEQ("pending")).Order(delegation.ByID()).All(ctx)
 		if err != nil {
 			return err
 		}
 		for _, row := range rows {
+			delivered, err := tx.TurnInput.Query().Where(turninput.TurnIDEQ(j.turn), turninput.DeliveredEQ(true),
+				turninput.HasMessageWith(message.KeyEQ(row.MessageID))).Exist(ctx)
+			if err != nil {
+				return err
+			}
+			if !delivered {
+				continue
+			}
 			event := DelegationEvent{
 				ConversationID: j.conversation, TurnID: j.turn, Status: "waiting_for_input", Read: true,
 				QuestionSequence: request.Sequence, Questions: body, DispatchID: row.ID, Title: row.TargetTitle, MessageID: row.MessageID,
 			}
-			if err := delegationEvent(ctx, tx, fmt.Sprintf("%s:question:%d", row.ID, request.Sequence), row.SourceAgentID, event); err != nil {
+			if err := delegationEvent(ctx, s.DB, tx, fmt.Sprintf("%s:question:%d", row.ID, request.Sequence), row.SourceAgentID, event); err != nil {
 				return err
 			}
 		}
@@ -186,7 +218,7 @@ func asyncQuestionResult(sequence int64) (tool.Result, error) {
 	}{"posted", strconv.FormatInt(sequence, 10)})
 }
 
-func (s *Service) waitForAsyncQuestion(ctx context.Context, request query.AgentQuestionRequestRow) error {
+func (s *Service) waitForAsyncQuestion(ctx context.Context, request questionRequest) error {
 	if request.ResolvedAt != 0 || now() >= request.DeadlineMs {
 		return ctx.Err()
 	}
@@ -194,15 +226,16 @@ func (s *Service) waitForAsyncQuestion(ctx context.Context, request query.AgentQ
 	defer cancel()
 	poll := time.NewTicker(50 * time.Millisecond)
 	defer poll.Stop()
+	pollCtx := entstore.WithoutDebugLogging(wait)
 	for {
-		resolved, err := s.DB.Q.AgentQuestionResolvedAt(wait, request.Sequence)
+		row, err := s.DB.QuestionWait.Query().Where(questionwait.EventSequenceEQ(request.Sequence)).Only(pollCtx)
 		if err != nil {
 			if wait.Err() != nil {
 				return ctx.Err()
 			}
 			return err
 		}
-		if resolved != 0 {
+		if row.ResolvedAt != 0 {
 			return nil
 		}
 		select {
@@ -223,8 +256,8 @@ func (s *Service) recoverQuestions(ctx context.Context, j job, state *checkpoint
 			if _, ok := state.Results[call.ToolCallID]; ok {
 				continue
 			}
-			request, err := s.DB.Q.AgentQuestionRequest(ctx, query.AgentQuestionRequestParams{TurnID: j.turn, CallID: call.ToolCallID})
-			if errors.Is(err, sql.ErrNoRows) {
+			request, err := readQuestion(ctx, s.DB.Client, j.turn, call.ToolCallID)
+			if ent.IsNotFound(err) {
 				delete(state.Effects, call.ToolCallID)
 				continue
 			}
@@ -269,29 +302,37 @@ func (s *Service) Answer(ctx context.Context, account, conversation, turn string
 	if sequence <= 0 {
 		return ErrInvalid
 	}
-	err := s.DB.Transaction(ctx, func(tx *sql.Tx) error {
-		q := query.New(tx)
-		conversationState, err := mutableConversation(ctx, q, account, conversation)
+	err := s.DB.Write(ctx, func(tx *ent.Tx) error {
+		if _, err := s.DB.LockAccount(ctx, tx, account); err != nil {
+			return err
+		}
+		conversationState, err := mutableConversation(ctx, s.DB, tx, account, conversation)
 		if err != nil {
 			return err
 		}
-		if conversationState.Archived != 0 {
+		if conversationState.Archived {
 			return ErrArchived
 		}
 		if conversationState.Kind != "ordinary" {
 			return ErrNotOrdinary
 		}
-		request, err := q.AgentOpenQuestionForAnswer(ctx, query.AgentOpenQuestionForAnswerParams{
-			AccountID: account, ConversationID: conversation, TurnID: turn, Sequence: sequence,
-		})
+		request, err := tx.QuestionWait.Query().Where(questionwait.ConversationIDEQ(conversation),
+			questionwait.TurnIDEQ(turn), questionwait.EventSequenceEQ(sequence)).WithEvent().Only(ctx)
 		if err != nil {
 			return err
+		}
+		current, err := tx.Run.Query().Where(run.IDEQ(turn), run.ConversationIDEQ(conversation), run.KindEQ(run.KindOrdinary)).Only(ctx)
+		if err != nil {
+			return err
+		}
+		if request.DeadlineMs == 0 && current.State != run.StateRunning && (request.ResolvedAt == 0 || request.Answers == "") {
+			return &ent.NotFoundError{}
 		}
 		if option.syncOnly && request.DeadlineMs > 0 {
 			return fmt.Errorf("%w: 异步问题由用户在聊天中回答", ErrInvalid)
 		}
 		var questions []question
-		if err := json.Unmarshal([]byte(request.Body), &questions); err != nil {
+		if err := json.Unmarshal([]byte(request.Edges.Event.Body), &questions); err != nil {
 			return err
 		}
 		clean, err := validateQuestionAnswers(questions, answers, option)
@@ -308,11 +349,14 @@ func (s *Service) Answer(ctx context.Context, account, conversation, turn string
 			}
 			return ErrInvalid
 		}
-		if err := q.ResolveAgentQuestion(ctx, query.ResolveAgentQuestionParams{ResolvedAt: now(), Answers: string(raw), Sequence: sequence}); err != nil {
+		if err := tx.QuestionWait.UpdateOneID(request.ID).SetResolvedAt(now()).SetAnswers(string(raw)).Exec(ctx); err != nil {
 			return err
 		}
-		if err := questionResolutionEvent(ctx, tx, conversation, turn, "question.answered", sequence, clean); err != nil {
+		if err := questionResolutionEvent(ctx, s.DB, tx, conversation, turn, "question.answered", sequence, clean); err != nil {
 			return err
+		}
+		if request.DeadlineMs == 0 {
+			s.DB.NotifyAccountActivityAfterCommit(tx, account)
 		}
 		if request.DeadlineMs > 0 && len(clean) > 0 {
 			body, quote := questionReplyText(questions, clean)
@@ -377,7 +421,7 @@ func questionReplyText(questions []question, answers map[string]string) (body, q
 	return strings.Join(responses, "\n"), strings.Join(prompts, "\n")
 }
 
-func questionResolutionEvent(ctx context.Context, tx *sql.Tx, conversation, turn, kind string, sequence int64, answers map[string]string) error {
+func questionResolutionEvent(ctx context.Context, store *entstore.Store, tx *ent.Tx, conversation, turn, kind string, sequence int64, answers map[string]string) error {
 	body, err := json.Marshal(struct {
 		QuestionSequence string            `json:"question_sequence"`
 		Answers          map[string]string `json:"answers"`
@@ -385,16 +429,23 @@ func questionResolutionEvent(ctx context.Context, tx *sql.Tx, conversation, turn
 	if err != nil {
 		return err
 	}
-	return insertEvent(ctx, tx, conversation, turn, kind, string(body))
+	_, err = store.AppendTimeline(ctx, tx, entstore.TimelineEvent{
+		ConversationID: conversation, TurnID: turn, Kind: kind, Body: string(body), CreatedAt: now(),
+	})
+	return err
 }
 
-func cancelSynchronousQuestions(ctx context.Context, tx *sql.Tx, j job) error {
-	sequences, err := query.New(tx).CancelAgentSynchronousQuestions(ctx, query.CancelAgentSynchronousQuestionsParams{TurnID: j.turn, ResolvedAt: now()})
+func cancelSynchronousQuestions(ctx context.Context, store *entstore.Store, tx *ent.Tx, j job) error {
+	waits := tx.QuestionWait.Query().Where(questionwait.TurnIDEQ(j.turn), questionwait.DeadlineMsEQ(0), questionwait.ResolvedAtEQ(0))
+	rows, err := waits.Order(questionwait.ByEventSequence()).All(ctx)
 	if err != nil {
 		return err
 	}
-	for _, sequence := range sequences {
-		if err := questionResolutionEvent(ctx, tx, j.conversation, j.turn, "question.canceled", sequence, map[string]string{}); err != nil {
+	for _, row := range rows {
+		if err := tx.QuestionWait.UpdateOneID(row.ID).SetResolvedAt(now()).SetAnswers("").Exec(ctx); err != nil {
+			return err
+		}
+		if err := questionResolutionEvent(ctx, store, tx, j.conversation, j.turn, "question.canceled", row.EventSequence, map[string]string{}); err != nil {
 			return err
 		}
 	}

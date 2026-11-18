@@ -2,7 +2,6 @@ package agent
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"reflect"
 	"strings"
@@ -10,9 +9,12 @@ import (
 	"testing"
 	"time"
 
+	"clara-cloud/ent"
+	"clara-cloud/ent/message"
+	"clara-cloud/ent/run"
 	"clara-cloud/internal/blob"
 	"clara-cloud/internal/config"
-	"clara-cloud/internal/db"
+	"clara-cloud/internal/db/entstore"
 	"clara-code/pkg/model"
 )
 
@@ -34,31 +36,27 @@ func queueTest(t *testing.T, s *Service, c string) Queue {
 }
 func nextJob(t *testing.T, s *Service, c string) job {
 	t.Helper()
-	var j job
-	err := s.DB.QueryRowContext(context.Background(), `SELECT t.id,c.id,c.account_id,c.title,c.kind,c.cwd,t.model_alias,t.reasoning_effort,t.plan_mode FROM runs t JOIN conversations c ON c.id=t.conversation_id WHERE c.id=? AND t.state IN ('queued','running')`, c).
-		Scan(&j.turn, &j.conversation, &j.account, &j.title, &j.kind, &j.cwd, &j.modelAlias, &j.effort, &j.plan)
+	current, err := s.DB.Client.Run.Query().Where(run.ConversationIDEQ(c), activeRunState()).WithConversation().Only(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
-	return j
+	chat := current.Edges.Conversation
+	plan := chat.PlanMode
+	if current.PlanMode != nil {
+		plan = *current.PlanMode
+	}
+	return job{turn: current.ID, conversation: chat.ID, account: chat.AccountID, title: chat.Title, kind: string(chat.Kind),
+		cwd: chat.Cwd, modelAlias: current.ModelAlias, effort: current.ReasoningEffort, plan: plan, temporary: chat.Temporary}
 }
 func transcript(t *testing.T, s *Service, c string) []string {
 	t.Helper()
-	rows, err := s.DB.QueryContext(context.Background(), "SELECT role||':'||body FROM messages WHERE conversation_id=? ORDER BY sequence", c)
+	rows, err := s.DB.Message.Query().Where(message.ConversationIDEQ(c)).Order(ent.Asc(message.FieldID)).All(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer rows.Close()
 	var result []string
-	for rows.Next() {
-		var body string
-		if err := rows.Scan(&body); err != nil {
-			t.Fatal(err)
-		}
-		result = append(result, body)
-	}
-	if err := rows.Err(); err != nil {
-		t.Fatal(err)
+	for _, row := range rows {
+		result = append(result, row.Role+":"+row.Body)
 	}
 	return result
 }
@@ -155,10 +153,11 @@ func TestSteeringAtSafeBoundaryAndFinalBoundary(t *testing.T) {
 				if len(got) != 3 || got[2] != "assistant:Clara 演示回复：new instruction" {
 					t.Fatalf("unexpected steered transcript: %v", got)
 				}
-				var raw []byte
-				if err := s.DB.QueryRowContext(ctx, "SELECT checkpoint FROM runs WHERE id=?", first.TurnID).Scan(&raw); err != nil {
+				current, err := s.DB.Client.Run.Get(ctx, first.TurnID)
+				if err != nil {
 					t.Fatal(err)
 				}
+				raw := current.Checkpoint
 				if !strings.Contains(string(raw), `"kind":"steering"`) {
 					t.Fatalf("steering metadata missing: %s", raw)
 				}
@@ -244,8 +243,10 @@ func TestQueueStopConfirmAndIdempotency(t *testing.T) {
 			if err := s.promoteQueues(ctx); err != nil {
 				t.Fatal(err)
 			}
-			var active int
-			s.DB.QueryRowContext(ctx, "SELECT count(*) FROM runs WHERE conversation_id=? AND state IN ('queued','running')", c.ID).Scan(&active)
+			active, err := s.DB.Client.Run.Query().Where(run.ConversationIDEQ(c.ID), activeRunState()).Count(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
 			if active != 0 {
 				t.Fatal("stopped queue restarted")
 			}
@@ -351,11 +352,11 @@ func TestQuestionAnswerUsesOrdinaryQueueAndPreservesQuote(t *testing.T) {
 	}
 	const quote = "你选什么颜色？"
 	const answer = "  蓝色\n浅一点  "
-	writeAnswer := func(tx *sql.Tx) error {
+	writeAnswer := func(tx *ent.Tx) error {
 		return s.submitQuestionAnswer(ctx, tx, "one", c.ID, answer, quote)
 	}
 	rollback := errors.New("test rollback")
-	if err := s.DB.Transaction(ctx, func(tx *sql.Tx) error {
+	if err := s.DB.Write(ctx, func(tx *ent.Tx) error {
 		if err := writeAnswer(tx); err != nil {
 			return err
 		}
@@ -366,7 +367,7 @@ func TestQuestionAnswerUsesOrdinaryQueueAndPreservesQuote(t *testing.T) {
 	if got := queueTest(t, s, c.ID); !got.Paused || len(got.Messages) != 2 {
 		t.Fatalf("rolled-back answer changed queue: %+v", got)
 	}
-	if err := s.DB.Transaction(ctx, writeAnswer); err != nil {
+	if err := s.DB.Write(ctx, writeAnswer); err != nil {
 		t.Fatal(err)
 	}
 	q := queueTest(t, s, c.ID)
@@ -383,7 +384,7 @@ func TestQuestionAnswerUsesOrdinaryQueueAndPreservesQuote(t *testing.T) {
 	}
 	other := ordinaryTest(t, s)
 	resend := SubmitInput{Text: "改成绿色", Mode: "queue", WithdrawnMessageID: item.ID}
-	if _, err := s.Submit(ctx, "one", other.ID, resend); !errors.Is(err, sql.ErrNoRows) {
+	if _, err := s.Submit(ctx, "one", other.ID, resend); !ent.IsNotFound(err) {
 		t.Fatalf("withdrawn reference escaped its conversation: %v", err)
 	}
 	replacement, err := s.Submit(ctx, "one", c.ID, resend)
@@ -414,14 +415,15 @@ func TestQuestionAnswerUsesOrdinaryQueueAndPreservesQuote(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var copied string
-	if err := s.DB.QueryRowContext(ctx, "SELECT question_quote FROM messages WHERE conversation_id=? AND id=?", branch.ID, branch.ID+":"+replacement.MessageID).Scan(&copied); err != nil || copied != quote {
-		t.Fatalf("branched message lost question quote: %q %v", copied, err)
+	copied, err := replyMessage(ctx, s.DB.Client, branch.ID, branch.ID+":"+replacement.MessageID)
+	if err != nil || copied.QuestionQuote != quote {
+		t.Fatalf("branched message lost question quote: %v %v", copied, err)
 	}
 }
 
 func TestQueueReopensFromDatabase(t *testing.T) {
-	s := testService(t)
+	root := t.TempDir()
+	s := testServiceAt(t, root)
 	ctx := context.Background()
 	c, _ := s.Create(ctx, "one", "", false)
 	submitTest(t, s, c.ID, "first", "steer")
@@ -434,12 +436,7 @@ func TestQueueReopensFromDatabase(t *testing.T) {
 	if err := s.Stop(ctx, "one", c.ID, false); err != nil {
 		t.Fatal(err)
 	}
-	var databasePath string
-	if err := s.DB.QueryRowContext(ctx, "SELECT file FROM pragma_database_list WHERE name='main'").Scan(&databasePath); err != nil {
-		t.Fatal(err)
-	}
-	root := strings.TrimSuffix(databasePath, "/conversations.sqlite3")
-	reopened, err := db.Open(ctx, root)
+	reopened, err := entstore.Open(ctx, entstore.Config{DataRoot: root})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -497,8 +494,8 @@ func TestFinishAndStopCannotCompleteTwice(t *testing.T) {
 			}
 		})
 		wg.Wait()
-		var count int
-		if err := s.DB.QueryRowContext(ctx, "SELECT count(*) FROM messages WHERE id=?", j.turn+":answer").Scan(&count); err != nil {
+		count, err := s.DB.Message.Query().Where(message.KeyEQ(j.turn + ":answer")).Count(ctx)
+		if err != nil {
 			t.Fatal(err)
 		}
 		if count > 1 {
@@ -625,8 +622,8 @@ func TestLegacyMessageRetryDoesNotStartAnotherTurn(t *testing.T) {
 	if err != nil || result.TurnID != turn || result.Status != "delivered" {
 		t.Fatalf("legacy retry was not recognized: %+v %v", result, err)
 	}
-	var count int
-	if err := s.DB.QueryRowContext(ctx, "SELECT count(*) FROM runs WHERE conversation_id=?", c.ID).Scan(&count); err != nil {
+	count, err := s.DB.Client.Run.Query().Where(run.ConversationIDEQ(c.ID)).Count(ctx)
+	if err != nil {
 		t.Fatal(err)
 	}
 	if count != 1 {

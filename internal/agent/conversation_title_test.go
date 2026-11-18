@@ -3,7 +3,6 @@ package agent
 import (
 	"bytes"
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"log/slog"
@@ -12,6 +11,10 @@ import (
 	"testing"
 	"time"
 
+	"clara-cloud/ent"
+	"clara-cloud/ent/conversationtitlejob"
+	"clara-cloud/ent/event"
+	"clara-cloud/ent/message"
 	"clara-code/pkg/model"
 )
 
@@ -253,31 +256,36 @@ func TestConversationTitleRunsAfterCommittedFirstReply(t *testing.T) {
 	startTitleTestWorker(t, s.Run)
 	got := receiveTitleTestCall(t, calls)
 	assertTitleTestPrompt(t, got, "selected-model", "high", input)
-	var state, reply string
-	err = s.DB.QueryRowContext(ctx, `SELECT t.state, m.body FROM turns t JOIN messages m
-		ON m.turn_id=t.id AND m.role='assistant' WHERE t.id=?`, first.TurnID).Scan(&state, &reply)
-	if err != nil || state != "completed" || reply != titleTestReply {
-		t.Fatalf("title started before the first reply committed: state=%q reply=%q error=%v", state, reply, err)
+	current, err := s.DB.Run.Get(ctx, first.TurnID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reply, err := s.DB.Message.Query().Where(message.TurnIDEQ(first.TurnID), message.RoleEQ("assistant")).
+		Select(message.FieldBody).String(ctx)
+	if err != nil || current.State != "completed" || reply != titleTestReply {
+		t.Fatalf("title started before the first reply committed: state=%q reply=%q error=%v", current.State, reply, err)
 	}
 	if got, err := lookupTitle(ctx); err != nil || got != fallback {
 		t.Fatalf("title during generation=%q, error=%v", got, err)
 	}
 	second := submitTest(t, s, chat.ID, "继续聊下一轮。", "steer")
 	titleTestWait(t, func(ctx context.Context) (string, error) {
-		var state string
-		err := s.DB.QueryRowContext(ctx, "SELECT state FROM turns WHERE id=?", second.TurnID).Scan(&state)
-		return state, err
+		current, err := s.DB.Run.Get(ctx, second.TurnID)
+		if err != nil {
+			return "", err
+		}
+		return string(current.State), nil
 	}, "completed")
 	close(release)
 	titleTestWait(t, lookupTitle, generated)
 
-	var events, afterReply int
-	err = s.DB.QueryRowContext(ctx, `SELECT count(*), coalesce(sum(sequence >
-		(SELECT max(sequence) FROM events WHERE turn_id=? AND kind='state' AND body='completed')),0)
-		FROM events WHERE conversation_id=? AND kind='conversation.title'`, first.TurnID, chat.ID).Scan(&events, &afterReply)
-	if err != nil || events != 1 || afterReply != 1 {
-		t.Fatalf("title events=%d, after reply=%d, error=%v", events, afterReply, err)
+	finished, err := s.DB.Event.Query().Where(event.TurnIDEQ(first.TurnID), event.KindEQ("state"), event.BodyEQ("completed")).OnlyID(ctx)
+	if err != nil {
+		t.Fatal(err)
 	}
+	events := s.DB.Event.Query().Where(event.ConversationIDEQ(chat.ID), event.KindEQ(conversationTitleEvent))
+	countTest(t, 1, events.Clone())
+	countTest(t, 1, events.Where(event.IDGT(finished)))
 }
 
 func TestConversationTitleRestartsAndRespectsManualTitle(t *testing.T) {
@@ -291,7 +299,7 @@ func TestConversationTitleRestartsAndRespectsManualTitle(t *testing.T) {
 		t.Fatal(err)
 	}
 	fallback := "后台运行之前的消息"
-	first, err := s.Submit(ctx, "one", chat.ID, SubmitInput{
+	_, err = s.Submit(ctx, "one", chat.ID, SubmitInput{
 		Text: fallback, Mode: "steer", Selection: &ModelSelection{Alias: "first-model", Effort: "high"},
 	})
 	if err != nil {
@@ -334,11 +342,7 @@ func TestConversationTitleRestartsAndRespectsManualTitle(t *testing.T) {
 	if value, err := s.Get(ctx, "one", chat.ID); err != nil || value.Title != fallback {
 		t.Fatalf("manual title changed: title=%q error=%v", value.Title, err)
 	}
-	var events int
-	err = s.DB.QueryRowContext(ctx, "SELECT count(*) FROM events WHERE conversation_id=? AND kind='conversation.title'", chat.ID).Scan(&events)
-	if err != nil || events != 1 {
-		t.Fatalf("manual rename did not invalidate title state once on turn %s: events=%d error=%v", first.TurnID, events, err)
-	}
+	countTest(t, 1, s.DB.Event.Query().Where(event.ConversationIDEQ(chat.ID), event.KindEQ(conversationTitleEvent)))
 }
 
 func TestConversationTitleFailureKeepsFallbackAndConsumesJob(t *testing.T) {
@@ -361,11 +365,11 @@ func TestConversationTitleFailureKeepsFallbackAndConsumesJob(t *testing.T) {
 
 	startTitleTestWorker(t, s.runConversationTitles)
 	titleTestWait(t, func(ctx context.Context) (string, error) {
-		var state string
-		err := s.DB.QueryRowContext(ctx, `SELECT CASE WHEN EXISTS(
-			SELECT 1 FROM conversation_title_jobs WHERE conversation_id=?
-		) THEN 'pending' ELSE 'finished' END`, chat.ID).Scan(&state)
-		return state, err
+		pending, err := s.DB.ConversationTitleJob.Query().Where(conversationtitlejob.ConversationIDEQ(chat.ID)).Exist(ctx)
+		if pending {
+			return "pending", err
+		}
+		return "finished", err
 	}, "finished")
 	if calls.Load() != 1 {
 		t.Fatalf("expected one failed title call, got %d", calls.Load())
@@ -378,13 +382,10 @@ func TestConversationTitleFailureKeepsFallbackAndConsumesJob(t *testing.T) {
 	if value, err := s.Get(ctx, "one", chat.ID); err != nil || value.Title != fallback {
 		t.Fatalf("fallback title=%q, error=%v", value.Title, err)
 	}
-	var pending, events int
-	err = s.DB.QueryRowContext(ctx, `SELECT
-		(SELECT count(*) FROM conversation_title_jobs WHERE conversation_id=?),
-		(SELECT count(*) FROM events WHERE conversation_id=? AND kind='conversation.title')`,
-		chat.ID, chat.ID).Scan(&pending, &events)
-	if err != nil || pending != 0 || events != 1 || calls.Load() != 1 {
-		t.Fatalf("pending jobs=%d title events=%d calls=%d error=%v", pending, events, calls.Load(), err)
+	countTest(t, 0, s.DB.ConversationTitleJob.Query().Where(conversationtitlejob.ConversationIDEQ(chat.ID)))
+	countTest(t, 1, s.DB.Event.Query().Where(event.ConversationIDEQ(chat.ID), event.KindEQ(conversationTitleEvent)))
+	if calls.Load() != 1 {
+		t.Fatalf("title generation calls=%d", calls.Load())
 	}
 }
 
@@ -401,7 +402,7 @@ func TestConversationTitleTimeoutKeepsFallbackAndConsumesJob(t *testing.T) {
 	if err := s.run(ctx, nextJob(t, s, chat.ID)); err != nil {
 		t.Fatal(err)
 	}
-	item, err := s.DB.Q.AgentConversationTitleJob(ctx)
+	item, err := s.nextConversationTitleJob(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -429,14 +430,10 @@ func TestConversationTitleTimeoutKeepsFallbackAndConsumesJob(t *testing.T) {
 	if value, err := s.Get(ctx, "one", chat.ID); err != nil || value.Title != fallback {
 		t.Fatalf("fallback title=%q, error=%v", value.Title, err)
 	}
-	if _, err := s.DB.Q.AgentConversationTitleJob(ctx); !errors.Is(err, sql.ErrNoRows) {
+	if _, err := s.nextConversationTitleJob(ctx); !ent.IsNotFound(err) {
 		t.Fatalf("timed-out title task lookup error=%v", err)
 	}
-	var events int
-	err = s.DB.QueryRowContext(ctx, "SELECT count(*) FROM events WHERE conversation_id=? AND kind=?", chat.ID, conversationTitleEvent).Scan(&events)
-	if err != nil || events != 1 {
-		t.Fatalf("title events=%d, error=%v", events, err)
-	}
+	countTest(t, 1, s.DB.Event.Query().Where(event.ConversationIDEQ(chat.ID), event.KindEQ(conversationTitleEvent)))
 }
 
 func TestTemporaryAttachmentTitleStopsWhenDiscarded(t *testing.T) {
@@ -484,7 +481,7 @@ func TestTemporaryAttachmentTitleStopsWhenDiscarded(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("discard did not cancel the title request")
 	}
-	if _, err := s.DB.Q.AgentConversationTitleJob(ctx); !errors.Is(err, sql.ErrNoRows) {
+	if _, err := s.nextConversationTitleJob(ctx); !ent.IsNotFound(err) {
 		t.Fatalf("discarded title task lookup error=%v", err)
 	}
 }

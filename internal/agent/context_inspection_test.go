@@ -2,7 +2,6 @@ package agent
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"io/fs"
@@ -11,9 +10,9 @@ import (
 	"testing"
 	"unicode/utf8"
 
+	"clara-cloud/ent"
 	"clara-cloud/internal/agentfs"
 	"clara-cloud/internal/blob"
-	"clara-cloud/internal/db/query"
 	"clara-cloud/internal/relay"
 	"clara-code/pkg/model"
 )
@@ -46,7 +45,7 @@ func TestContextInspectionMatchesConversationTools(t *testing.T) {
 			if err := s.Blobs.Scope(blob.Instructions).Write(ctx, "one", "/AGENTS.md", []byte("workspace-rule-marker"), 0600, true, true); err != nil {
 				t.Fatal(err)
 			}
-			initial, err := s.DB.Q.AgentWorkingContext(ctx, c.ID)
+			initial, err := workingContext(ctx, s.DB.Client, c.ID)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -68,7 +67,7 @@ func TestContextInspectionMatchesConversationTools(t *testing.T) {
 				!inspectionHasPrompt(preview, "workspace_instructions", "workspace-rule-marker") {
 				t.Fatal("runtime memory or workspace instructions missing")
 			}
-			working, err := s.DB.Q.AgentWorkingContext(ctx, c.ID)
+			working, err := workingContext(ctx, s.DB.Client, c.ID)
 			if err != nil || working.Version != initial.Version || len(language.calls) != 0 {
 				t.Fatalf("inspection changed working context or called model: versions=%d/%d model calls=%d error=%v", initial.Version, working.Version, len(language.calls), err)
 			}
@@ -111,7 +110,7 @@ func (m inspectionSelectedModel) Model() string { return m.alias }
 func TestContextInspectionUsesComposerModelUntilRunIsQueued(t *testing.T) {
 	ctx := t.Context()
 	s := testService(t)
-	s.SelectModel = func(_ context.Context, _ *sql.Tx, alias, _ string) (string, error) { return alias, nil }
+	s.SelectModel = func(_ context.Context, _ *ent.Tx, alias, _ string) (string, error) { return alias, nil }
 	s.ResolveModel = func(_ context.Context, _, alias, _ string) (model.LanguageModel, error) {
 		return inspectionSelectedModel{alias: alias}, nil
 	}
@@ -150,7 +149,7 @@ func TestContextInspectionAllowsUnavailableModelAndNeverCompacts(t *testing.T) {
 	if !preview.WillCompact || preview.ContextWindow != 1000 || preview.OutputLimit != 200 || preview.CompactionThresholdTokens != 800 {
 		t.Fatalf("bad resolved compaction threshold: %d / %d / %d over=%t", preview.ContextWindow, preview.OutputLimit, preview.CompactionThresholdTokens, preview.WillCompact)
 	}
-	s.SelectModel = func(_ context.Context, _ *sql.Tx, _, _ string) (string, error) { return "", relay.ErrModel }
+	s.SelectModel = func(_ context.Context, _ *ent.Tx, _, _ string) (string, error) { return "", relay.ErrModel }
 	preview, err = s.InspectContext(ctx, "one", c.ID, &ModelSelection{Alias: "removed"}, nil, nil)
 	if err != nil || preview.ModelAlias != "" || len(preview.PromptSections) == 0 {
 		t.Fatalf("removed model blocked inspection: model=%q prompts=%d error=%v", preview.ModelAlias, len(preview.PromptSections), err)
@@ -173,7 +172,7 @@ func TestContextInspectionRespectsIsolatedWorkspaces(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, conversation := range []query.Conversation{inside, temporary} {
+	for _, conversation := range []*ent.Conversation{inside, temporary} {
 		snapshot, err := s.InspectContext(ctx, "one", conversation.ID, nil, nil, nil)
 		if err != nil {
 			t.Fatal(err)
@@ -216,8 +215,8 @@ func TestContextInspectionProjectsWorkHistory(t *testing.T) {
 			model.ToolResultPart{ToolCallID: "call-1", Output: model.ToolResultOutputContentText{Text: "Exit 1\n" + long}},
 		}},
 	}
-	if err := s.DB.Transaction(ctx, func(tx *sql.Tx) error {
-		working, err := query.New(tx).AgentWorkingContext(ctx, c.ID)
+	if err := s.DB.Write(ctx, func(tx *ent.Tx) error {
+		working, err := workingContext(ctx, tx.Client(), c.ID)
 		if err != nil {
 			return err
 		}

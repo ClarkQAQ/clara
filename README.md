@@ -1,6 +1,6 @@
 # Clara Cloud
 
-Clara Cloud 在一个 Go 服务中运行普通 Agent 会话和账号唯一的常驻 Clara。常驻 Clara 能创建、跟进和管理同账号的普通会话。账号、会话、文件索引、设备、模型路由、请求日志与审计分别使用 SQLite，账号工作空间使用 SHA-256 寻址的 Blob 存储。
+Clara Cloud 在一个 Go 服务中运行普通 Agent 会话和账号唯一的常驻 Clara。常驻 Clara 能创建、跟进和管理同账号的普通会话。业务数据统一使用 Ent，默认存到本地 SQLite；账号工作空间使用 SHA-256 寻址的 Blob 存储。
 
 ## 本地启动
 
@@ -24,9 +24,19 @@ go run . server
 
 默认监听 `http://127.0.0.1:8080`。密码注册仅在 `ACCOUNT_REGISTRATION=true` 时开放。全新数据库的首位成功开户账号（含已配置的 OIDC）自动成为管理员。用 `go run . admin admin@example.test` 提升已注册账号，重复执行安全，邮箱不存在时报错。生产运行可用 `go build -o clara-cloud .` 生成带 Web 资源的二进制，数据目录应持久化。一个数据目录由一个服务进程持有。
 
+`DATABASE_URL` 留空时，服务使用 `DATA_ROOT/clara-ent.sqlite3` 并启用 WAL。填写 PostgreSQL 连接 URL 可切换到独占数据库，连接账号需具备初始化表的权限；一个数据库只运行一个服务进程。服务启动时由 Ent 建表并应用兼容性增量变更，`admin` 只连接已经初始化的库。不再支持旧分库或自动搬迁旧数据；切换后端不会搬迁任何数据或 Blob。
+
+## API 文档
+
+服务启动后访问 [RapiDoc](http://127.0.0.1:8080/rpc/swagger/)，可浏览 [Swagger JSON](http://127.0.0.1:8080/rpc/swagger/api.json) 并试调一元 Connect RPC。先调用 `Login` 获取会话令牌，在文档的鉴权框填入完整的 `Bearer <会话令牌>`。管理员接口需要管理员会话。模型中继 `/v1` 使用账号设置里生成的独立 API 密钥。
+
+在支持 HTTP 请求文件的编辑器中打开 [docs/api.http](docs/api.http)。填写本地测试账号的邮箱与密码，运行 `Login`，再把响应中的 `token` 填入 `@token`。可以用 `GetAuthMethods` 验证匿名访问，用 `GetAccount` 验证登录状态。调用流式方法时请使用 Connect 客户端，游标及响应事件见各接口的说明。
+
+接口说明维护在 `proto/clara/v1/`。修改后运行 `go generate .`，重新生成 Go、Connect 和 TypeScript 代码、Swagger JSON 以及 `docs/api.http`。
+
 ## 执行与存储
 
-普通对话与常驻 Clara 使用独立调度器和运行记录，共享模型、文件能力以及账号额度。`resident_agents`、`resident_runs`、`resident_events` 保存 Clara 身份、执行和收件事件；`turns` 只保存普通对话运行。旧会话 ID 保留为消息流和展示设置的兼容入口，`runs` 视图用于统一查询与兼容操作。Clara 空闲时不调用模型，预留内部 tick 事件入口，尚未启动周期 tick。
+普通对话与常驻 Clara 使用独立调度器，共享模型、文件能力以及账号额度。两类执行都存入 `runs`，按运行类型区分；`resident_agents` 和 `resident_events` 保存 Clara 身份和收件事件。Clara 空闲时不调用模型，预留内部 tick 事件入口，尚未启动周期 tick。
 
 Clara 通过 `manage_conversations` 管理当前账号的普通对话，包括查看归档记录、创建、代发、停止、改名、置顶、归档/恢复、删除、配置模型、计划模式、答疑、批准计划及队列操作。`send` 默认 `mode=queue`，显式 `mode=steer` 可补充当前执行；返回 `dispatch_id`、`message_id`、状态和已分配的 `turn_id`。代发气泡及队列显示独立的主 Agent 身份，用户发送接口不能指定该身份。
 
@@ -50,14 +60,18 @@ Clara 的 Web 与外部聊天渠道共享上下文，通过 `channel_list` 发�
 
 Clara 的提示词提供 Web 发信示例，要求问题、进度和结果都通过工具发送。针对已消费的用户／渠道输入，如果模型以非空文本结束却没有对应的发信记录，运行时会持久化一次内部提醒，让模型纠正；仍只输出文本时将运行标为失败。主动空文本结束和内部事件允许静默，内部正文不会自动转为聊天消息。纠正状态随检查点恢复，已有发信记录不会因纠正而重复发送。
 
-分库启动时自动事务迁移旧数据，不调用模型或发送消息。无法确认来源的旧消息显示“历史渠道未知”。旧 Clara 的持续目标停止调度，已有记录保留。Clara 专用 RPC 包括 `GetClara`、`SendClaraMessage`、`GetClaraTimeline`、`WatchClara`、`StopClaraRun`、`ControlClara` 与 `RewriteClaraContext`，旧入口继续兼容。
+无法确认来源的旧消息显示“历史渠道未知”。Clara 专用 RPC 包括 `GetClara`、`SendClaraMessage`、`GetClaraTimeline`、`WatchClara`、`StopClaraRun`、`ControlClara` 与 `RewriteClaraContext`，原有 RPC 入口继续兼容。
 
 - Agent 默认在 `local:///mnt/space` 工作。文件工具和本地 go-bash 共享资料树。go-bash 无网络，可用 `which` 查询沙箱命令。项目设置中的规则保存在 `/mnt/project/AGENTS.md`。关闭资料空间访问时，项目仍可使用自己的文件和规则。
 - 账户全局规则在「设置 → 个性化」编辑，对应 `/mnt/AGENTS.md`；技能和贴纸在资料空间的独立页面管理，对应 `/mnt/skills` 和 `/mnt/stickers`。这些挂载点不可删除或改名，内容计入账户容量。技能支持一个 ZIP 导入多个技能和批量导出，上传同名包时先确认再整包替换。
 - 重要记忆在「设置 → 个性化」编辑，对应 `/mnt/MEMORY.md`，保存角色设定、稳定偏好和重要事实。Agent 在首轮载入，每批新输入到达时按内容摘要检测更新。长期记忆在「资料空间 → 记忆」管理，对应 `/mnt/index` 下的 Markdown 文档。Agent 可通过 `memory_index` 浏览目录、用 `memory_search` 搜索、再读取相关原文。临时聊天保存为普通聊天后，从下一轮开始使用账户记忆。
-- 普通文件和文件夹删除后进入回收站，直到永久删除或到期才释放账户容量。默认保留 7 天，可用 `TRASH_RETENTION` 设置（如 `168h`）；技能和贴纸的删除及替换直接生效。升级会自动迁移旧的全局规则、技能和贴纸；如旧 `AGENTS.override.md` 原本生效，个性化页面可以下载被覆盖的旧规则。
+- 普通文件和文件夹删除后进入回收站，直到永久删除或到期才释放账户容量。默认保留 7 天，可用 `TRASH_RETENTION` 设置（如 `168h`）；技能和贴纸的删除及替换直接生效。
 - Clara 可使用已授权设备。将部署的 SSH 公钥安装到目标账号，并在设置中填写设备别名、主机端口和独立核对过的主机指纹。命令用 `ssh://<别名>/路径`，文件用 `sftp://<别名>/路径`。
-- `BLOB_BACKEND=localfs` 将对象存放在 `DATA_ROOT/blobs`。`s3fs` 使用 AWS SDK 的凭据链，配置 `S3_BUCKET`、`S3_REGION` 和 `S3_PREFIX`，S3 兼容服务可用 `S3_ENDPOINT`。SQLite 仍留在数据目录。每个部署使用独占的桶前缀。切换后端前需迁移已有对象。
+- `BLOB_BACKEND=localfs` 将对象存放在 `DATA_ROOT/blobs`。Blob 后端独立于数据库选择。切换 Blob 后端前需迁移已有对象。
+
+  使用 `BLOB_BACKEND=s3fs` 时，设置 `S3_BUCKET`、`S3_ACCESS_KEY_ID` 和 `S3_SECRET_ACCESS_KEY`。每个部署使用独占的 `S3_PREFIX`。`S3_REGION` 默认是 `us-east-1`，可按提供商要求设置签名区域。`S3_ENDPOINT` 留空时使用 Amazon S3 区域端点，填写时使用自定义端点的路径式寻址。AWS S3 的凭据需要桶上的 `s3:ListBucket` 权限，以及对象前缀上的 `s3:GetObject`、`s3:PutObject` 和 `s3:DeleteObject` 权限。
+
+  从旧版升级时，将 `AWS_ACCESS_KEY_ID`、`AWS_SECRET_ACCESS_KEY` 和临时凭据的 `AWS_SESSION_TOKEN` 分别迁到 `S3_ACCESS_KEY_ID`、`S3_SECRET_ACCESS_KEY` 和 `S3_SESSION_TOKEN`。原本依赖 AWS 配置文件、SSO 或 IAM 角色的部署，由部署系统获取凭据并提供同一组变量。轮换临时凭据后重启服务。沿用原桶、前缀和端点即可访问现有对象。
 - OIDC 配置 `WEB_PUBLIC_URL` 和 `OIDC_PROVIDERS`，回调地址为 `/oidc/<名称>/callback`。已存在的密码账号不会仅凭同名邮箱自动绑定第三方身份。
 - 渠道配置需要 `SECRETS_CONFIG_KEY`。微信使用 iLink 扫码，企微使用 AI Bot WebSocket，Telegram 使用 Bot API token 和 Chat ID。
 - 管理后台位于设置侧栏。先创建模型渠道，配置 Responses、Chat Completions 或两者，再创建对外模型并为它排序候选。每个候选可指定一个密钥或全部启用的密钥。自动模式在有序候选间切换，手动模式只在所选候选的密钥范围内尝试。相同协议直通，其他组合使用 `clara-code/pkg/model/relay` 转换。网关支持 Responses 压缩和 WebSocket。客户端使用在账号设置中生成的独立 API 密钥。上下文续接缓存按账号隔离，缓存丢失时客户端需重发上下文。
@@ -68,7 +82,7 @@ Clara 的提示词提供 Web 发信示例，要求问题、进度和结果都通
 - 运行日志输出到 stderr，交互终端按级别着色。`STD_LOG_LEVEL` 默认是 `info`，`DEBUG=true` 开启本地 Debug 日志。可通过 `LOG_FILE` 额外写入 JSON 日志，文件轮转由部署系统负责。
 - 设置 `GLUGLOG_ENDPOINT` 可将运行日志批量上传到 Gluglog。`GLUGLOG_TENANT_ID` 默认是 `default`，`GLUGLOG_LEVEL` 独立控制上传级别，默认是 `info`。
 
-分库版本从空目录初始化。若已有 `clara.sqlite3`，请将 `DATA_ROOT` 改为新的数据目录。渠道支持文字收发。Telegram 与微信支持普通附件和图片，微信支持语音转写输入。企微出站将附件名称附在消息中。桌面设备接入预留在设备边界。
+渠道支持文字收发。Telegram 与微信支持普通附件和图片，微信支持语音转写输入。企微出站将附件名称附在消息中。桌面设备接入预留在设备边界。
 
 ### 自动化
 
@@ -104,9 +118,9 @@ go tool buf lint
 
 ### Ent 持久层验证
 
-Ent Schema 和双后端存储组件尚未接入服务入口；运行中的服务仍使用现有 SQLite 分库。Ent 代码由 `go generate ./ent` 调用固定版本的 `go tool ent` 生成，不需要脚本、Atlas CLI 或托管服务。Go 依赖缓存就绪后可离线生成。
+Ent Schema 位于 `ent/schema/`。通过 `go generate ./ent` 调用固定版本的 `go tool ent` 生成，不需要脚本、Atlas CLI 或托管服务。Go 依赖缓存就绪后可离线生成。
 
-`go test -v ./internal/db/entstore` 默认使用临时 SQLite。要运行同一组 PostgreSQL 用例，将 `TEST_POSTGRES_DSN` 设为本机专用测试库的连接 URL；测试会创建并删除独立的临时 schema，连接用户需有建 schema 权限。不配置时会明确跳过 PostgreSQL 用例。
+`go test -v ./internal/db/entstore` 默认使用临时 SQLite。要运行 PostgreSQL 用例，将 `TEST_POSTGRES_DSN` 设为本机专用测试库的连接 URL；测试会创建并删除独立的临时 schema，连接用户需有建 schema 权限。不配置时会明确跳过 PostgreSQL 用例。可通过 `CLARA_MIGRATED_SNAPSHOT` 指定已停机并完成检查点的 Ent 数据目录，再运行 `go test ./internal/db/entstore -run TestMigratedSnapshot`；测试只改副本，不启动后台任务。
 
 Face 状态测试使用 `(cd web && bun test ./face-state.test.ts)`；构建前端后可用 `(cd web && CLARA_TEST_FACE_ONLY=1 node verify.mjs)` 单独验证 Face 的 Chromium/Firefox 桌面与移动流程。
 

@@ -4,19 +4,217 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
-	"database/sql"
 	"encoding/hex"
 	"errors"
 	"net/mail"
 	"strings"
 	"time"
 
+	"clara-cloud/ent"
+	entaccount "clara-cloud/ent/account"
+	"clara-cloud/ent/oidcidentity"
+	"clara-cloud/ent/session"
 	"clara-cloud/internal/audit"
 	"clara-cloud/internal/config"
-	"clara-cloud/internal/db"
-	"clara-cloud/internal/db/query"
+	"clara-cloud/internal/db/entstore"
 	"clara-code/pkg/util/id"
 )
+
+type Service struct {
+	DB     *entstore.Store
+	Config config.Env
+}
+
+func (s Service) write(ctx context.Context, apply func(*ent.Tx) error) error {
+	return s.DB.Write(ctx, func(tx *ent.Tx) error {
+		if err := s.DB.LockInstallation(ctx, tx); err != nil {
+			return err
+		}
+		return apply(tx)
+	})
+}
+
+func (s Service) Register(ctx context.Context, email, password string) (*ent.Account, error) {
+	if !s.Config.Registration {
+		return nil, ErrRegistration
+	}
+	return s.create(ctx, email, password, nil)
+}
+
+func (s Service) Create(ctx context.Context, email, password string, actor audit.Actor) (*ent.Account, error) {
+	return s.create(ctx, email, password, &actor)
+}
+
+func (s Service) create(ctx context.Context, email, password string, actor *audit.Actor) (*ent.Account, error) {
+	email, err := normalizeEmail(email)
+	if err != nil {
+		return nil, err
+	}
+	hash, err := passwordHash(ctx, password)
+	if err != nil {
+		return nil, err
+	}
+	var value *ent.Account
+	err = s.write(ctx, func(tx *ent.Tx) error {
+		created, err := insertEntAccount(ctx, tx, email, hash)
+		if err != nil {
+			return err
+		}
+		value = created
+		if actor != nil {
+			return audit.Record(ctx, tx, *actor, "account.create", value.ID, nil, entSnapshot(value), nil)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return value.Unwrap(), nil
+}
+
+func insertEntAccount(ctx context.Context, tx *ent.Tx, email, hash string) (*ent.Account, error) {
+	exists, err := tx.Account.Query().Where(entaccount.EmailEqualFold(email)).Exist(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if exists {
+		return nil, ErrEmailInUse
+	}
+	anyAccount, err := tx.Account.Query().Exist(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return tx.Account.Create().SetID(id.New("account")).SetEmail(email).SetPasswordHash(hash).
+		SetAdmin(!anyAccount).SetCreatedAt(time.Now().UnixMilli()).Save(ctx)
+}
+
+func (s Service) Login(ctx context.Context, email, password string) (*ent.Account, error) {
+	if len(password) > 1024 || len(email) > 254 {
+		return nil, ErrCredentials
+	}
+	release, err := passwordWork(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
+	value, err := s.DB.Account.Query().Where(entaccount.EmailEqualFold(strings.TrimSpace(email))).Only(ctx)
+	if ent.IsNotFound(err) {
+		_, _ = HashPassword(password)
+		return nil, ErrCredentials
+	}
+	if err != nil {
+		return nil, err
+	}
+	if value.Disabled || !VerifyPassword(value.PasswordHash, password) {
+		return nil, ErrCredentials
+	}
+	return value, nil
+}
+
+func (s Service) Issue(ctx context.Context, accountID string) (string, error) {
+	token, err := randomToken()
+	if err != nil {
+		return "", err
+	}
+	err = s.write(ctx, func(tx *ent.Tx) error {
+		value, err := s.DB.LockAccount(ctx, tx, accountID)
+		if ent.IsNotFound(err) {
+			return ErrCredentials
+		}
+		if err != nil {
+			return err
+		}
+		if value.Disabled {
+			return ErrCredentials
+		}
+		return tx.Session.Create().SetID(digest(token)).SetAccountID(accountID).
+			SetExpiresAt(time.Now().Add(s.Config.SessionTTL).UnixMilli()).Exec(ctx)
+	})
+	if err != nil {
+		return "", err
+	}
+	return token, nil
+}
+
+func (s Service) Authenticate(ctx context.Context, header string) (*ent.Account, error) {
+	token, ok := strings.CutPrefix(header, "Bearer ")
+	if !ok || len(token) != 64 {
+		return nil, ErrCredentials
+	}
+	value, err := s.DB.Account.Query().Where(entaccount.DisabledEQ(false),
+		entaccount.HasSessionsWith(session.IDEQ(digest(token)), session.ExpiresAtGT(time.Now().UnixMilli()))).Only(ctx)
+	if ent.IsNotFound(err) {
+		return nil, ErrCredentials
+	}
+	return value, err
+}
+
+func (s Service) Revoke(ctx context.Context, header string) error {
+	token, ok := strings.CutPrefix(header, "Bearer ")
+	if !ok {
+		return ErrCredentials
+	}
+	return s.write(ctx, func(tx *ent.Tx) error {
+		_, err := tx.Session.Delete().Where(session.IDEQ(digest(token))).Exec(ctx)
+		return err
+	})
+}
+
+func (s Service) Promote(ctx context.Context, email string) error {
+	email, err := normalizeEmail(email)
+	if err != nil {
+		return err
+	}
+	return s.write(ctx, func(tx *ent.Tx) error {
+		value, err := tx.Account.Query().Where(entaccount.EmailEqualFold(email)).Only(ctx)
+		if ent.IsNotFound(err) {
+			return ErrAccountMissing
+		}
+		if err != nil || value.Admin {
+			return err
+		}
+		before := entSnapshot(value)
+		value, err = tx.Account.UpdateOneID(value.ID).SetAdmin(true).Save(ctx)
+		if err != nil {
+			return err
+		}
+		return audit.Record(ctx, tx, audit.Actor{Identity: "cli"}, "account.promote", value.ID, before, entSnapshot(value), nil)
+	})
+}
+
+func (s Service) oidcIdentity(ctx context.Context, issuer, subject, email string, verified bool) (string, error) {
+	var accountID string
+	err := s.write(ctx, func(tx *ent.Tx) error {
+		identity, err := tx.OIDCIdentity.Query().Where(oidcidentity.IssuerEQ(issuer), oidcidentity.SubjectEQ(subject)).Only(ctx)
+		if err == nil {
+			accountID = identity.AccountID
+			return nil
+		}
+		if !ent.IsNotFound(err) || !verified || len(email) > 254 || !strings.Contains(email, "@") {
+			return ErrCredentials
+		}
+		value, err := insertEntAccount(ctx, tx, strings.ToLower(email), "")
+		if err == ErrEmailInUse {
+			return ErrCredentials
+		}
+		if err != nil {
+			return err
+		}
+		accountID = value.ID
+		return tx.OIDCIdentity.Create().SetIssuer(issuer).SetSubject(subject).SetAccountID(accountID).Exec(ctx)
+	})
+	if err != nil {
+		return "", err
+	}
+	return accountID, nil
+}
+
+func entSnapshot(value *ent.Account) map[string]any {
+	return map[string]any{
+		"email": value.Email, "display_name": value.DisplayName, "admin": value.Admin,
+		"enabled": !value.Disabled, "created_at": value.CreatedAt,
+	}
+}
 
 var (
 	ErrCredentials  = errors.New("invalid email or password")
@@ -33,18 +231,6 @@ func passwordWork(ctx context.Context) (func(), error) {
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}
-}
-
-type Service struct {
-	DB     *db.Store
-	Config config.Env
-}
-
-func (s Service) Register(ctx context.Context, email, password string) (query.Account, error) {
-	if !s.Config.Registration {
-		return query.Account{}, ErrRegistration
-	}
-	return s.create(ctx, email, password, nil)
 }
 
 func normalizeEmail(email string) (string, error) {
@@ -68,76 +254,6 @@ func passwordHash(ctx context.Context, password string) (string, error) {
 	return HashPassword(password)
 }
 
-func (s Service) Create(ctx context.Context, email, password string, actor audit.Actor) (query.Account, error) {
-	return s.create(ctx, email, password, &actor)
-}
-
-func (s Service) create(ctx context.Context, email, password string, actor *audit.Actor) (query.Account, error) {
-	email, err := normalizeEmail(email)
-	if err != nil {
-		return query.Account{}, err
-	}
-	hash, err := passwordHash(ctx, password)
-	if err != nil {
-		return query.Account{}, err
-	}
-	account := query.Account{ID: id.New("account"), Email: email, PasswordHash: hash, CreatedAt: time.Now().UnixMilli()}
-	modules := db.OwnerModules()
-	if actor != nil {
-		modules = append(modules, db.Audit)
-	}
-	err = s.DB.Atomic(ctx, modules, func(tx *sql.Tx) error {
-		if err := insertAccount(ctx, tx, &account); err != nil {
-			return err
-		}
-		if actor != nil {
-			return audit.Record(ctx, tx, *actor, "account.create", account.ID, nil, snapshot(account), nil)
-		}
-		return nil
-	})
-	return account, err
-}
-
-func (s Service) Login(ctx context.Context, email, password string) (query.Account, error) {
-	if len(password) > 1024 || len(email) > 254 {
-		return query.Account{}, ErrCredentials
-	}
-	release, err := passwordWork(ctx)
-	if err != nil {
-		return query.Account{}, err
-	}
-	defer release()
-	account, err := s.DB.Q.AccountByEmail(ctx, strings.TrimSpace(email))
-	if errors.Is(err, sql.ErrNoRows) {
-		// Use the same work factor for unknown accounts.
-		_, _ = HashPassword(password)
-		return query.Account{}, ErrCredentials
-	}
-	if err != nil {
-		return query.Account{}, err
-	}
-	if account.Disabled != 0 || !VerifyPassword(account.PasswordHash, password) {
-		return query.Account{}, ErrCredentials
-	}
-	return account, nil
-}
-
-func (s Service) Issue(ctx context.Context, account string) (string, error) {
-	token, err := randomToken()
-	if err != nil {
-		return "", err
-	}
-	result, err := s.DB.ExecContext(ctx, `INSERT INTO sessions(digest,account_id,expires_at)
-	SELECT ?,id,? FROM accounts WHERE id=? AND disabled=0`, digest(token), time.Now().Add(s.Config.SessionTTL).UnixMilli(), account)
-	if err != nil {
-		return "", err
-	}
-	if count, err := result.RowsAffected(); err != nil || count == 0 {
-		return "", errors.Join(ErrCredentials, err)
-	}
-	return token, nil
-}
-
 func randomToken() (string, error) {
 	var raw [32]byte
 	if _, err := rand.Read(raw[:]); err != nil {
@@ -151,61 +267,4 @@ func digest(token string) string {
 	return hex.EncodeToString(hash[:])
 }
 
-func (s Service) Authenticate(ctx context.Context, header string) (query.Account, error) {
-	token, ok := strings.CutPrefix(header, "Bearer ")
-	if !ok || len(token) != 64 {
-		return query.Account{}, ErrCredentials
-	}
-	account, err := s.DB.Q.AccountBySession(ctx, query.AccountBySessionParams{Digest: digest(token), ExpiresAt: time.Now().UnixMilli()})
-	if errors.Is(err, sql.ErrNoRows) {
-		err = ErrCredentials
-	}
-	return account, err
-}
-
-func (s Service) Revoke(ctx context.Context, header string) error {
-	token, ok := strings.CutPrefix(header, "Bearer ")
-	if !ok {
-		return ErrCredentials
-	}
-	_, err := s.DB.ExecContext(ctx, "DELETE FROM sessions WHERE digest=?", digest(token))
-	return err
-}
-
 var ErrAccountMissing = errors.New("registered account not found")
-
-func insertAccount(ctx context.Context, tx *sql.Tx, account *query.Account) error {
-	err := tx.QueryRowContext(ctx, `INSERT INTO accounts(id,email,password_hash,admin,created_at)
-	VALUES(?,?,?,NOT EXISTS(SELECT 1 FROM accounts),?) ON CONFLICT(email) DO NOTHING RETURNING admin`,
-		account.ID, account.Email, account.PasswordHash, account.CreatedAt).Scan(&account.Admin)
-	if errors.Is(err, sql.ErrNoRows) {
-		return ErrEmailInUse
-	}
-	if err != nil {
-		return err
-	}
-	return db.AddOwners(ctx, tx, account.ID)
-}
-
-func (s Service) Promote(ctx context.Context, email string) error {
-	email = strings.ToLower(strings.TrimSpace(email))
-	parsed, err := mail.ParseAddress(email)
-	if err != nil || parsed.Address != email || len(email) > 254 {
-		return ErrCredentials
-	}
-	return s.DB.Atomic(ctx, []db.Module{db.Audit}, func(tx *sql.Tx) error {
-		value, err := query.New(tx).AccountByEmail(ctx, email)
-		if errors.Is(err, sql.ErrNoRows) {
-			return ErrAccountMissing
-		}
-		if err != nil || value.Admin != 0 {
-			return err
-		}
-		before := snapshot(value)
-		if _, err := tx.ExecContext(ctx, "UPDATE accounts SET admin=1 WHERE id=?", value.ID); err != nil {
-			return err
-		}
-		value.Admin = 1
-		return audit.Record(ctx, tx, audit.Actor{Identity: "cli"}, "account.promote", value.ID, before, snapshot(value), nil)
-	})
-}

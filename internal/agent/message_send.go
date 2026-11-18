@@ -3,20 +3,29 @@ package agent
 import (
 	"context"
 	"crypto/sha256"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"path"
 	"strings"
 
+	"clara-cloud/ent"
+	"clara-cloud/ent/channelbinding"
+	"clara-cloud/ent/channeldelivery"
+	"clara-cloud/ent/channelinput"
+	"clara-cloud/ent/claramessagereactioncall"
+	"clara-cloud/ent/file"
+	"clara-cloud/ent/message"
+	"clara-cloud/ent/predicate"
+	"clara-cloud/ent/residentagent"
+	runrow "clara-cloud/ent/run"
 	"clara-cloud/internal/agent/prompts"
 	"clara-cloud/internal/agentfs"
 	"clara-cloud/internal/blob"
-	"clara-cloud/internal/db"
-	"clara-cloud/internal/db/query"
+	"clara-cloud/internal/db/entstore"
 	"clara-code/pkg/model"
 	"clara-code/pkg/tool"
+	entsql "entgo.io/ent/dialect/sql"
 )
 
 var (
@@ -132,89 +141,127 @@ func (r *ResidentRuntime) SendOutput(ctx context.Context, account, owner, run, c
 	if err != nil {
 		return result, err
 	}
-	write := s.DB.Transaction
-	if len(files) > 0 {
-		write = func(ctx context.Context, f func(*sql.Tx) error) error {
-			return s.DB.Atomic(ctx, []db.Module{db.Files}, f)
-		}
-	}
-	err = write(ctx, func(tx *sql.Tx) error {
-		if _, err := query.New(tx).AgentResidentRunAuthorized(ctx, query.AgentResidentRunAuthorizedParams{RunID: run, AgentID: owner, AccountID: account}); err != nil {
+	err = s.DB.Write(ctx, func(tx *ent.Tx) error {
+		if _, err := s.DB.LockAccount(ctx, tx, account); err != nil {
 			return err
 		}
-		var previous, channel, reply string
-		var attachments []byte
-		saved, err := query.New(tx).AgentSentMessage(ctx, result.ID)
-		if err == nil {
-			previous, channel, reply, attachments, result.Status = saved.Body, saved.ChannelID, saved.ReplyTo, []byte(saved.Attachments), saved.DeliveryState
+		if err := r.lockResidentEffect(ctx, tx, account, owner, run); err != nil {
+			return err
 		}
+		saved, err := tx.Message.Query().Where(message.KeyEQ(result.ID)).Only(ctx)
 		if err == nil {
-			if previous != in.Text || channel != in.Channel || reply != in.ReplyTo || !matchingOutputAttachments(attachments, files, sources) {
+			if saved.Body != in.Text || saved.ChannelID != in.Channel || saved.ReplyTo != in.ReplyTo ||
+				!matchingOutputAttachments(saved.Attachments, files, sources) {
 				return ErrInvalid
 			}
+			result.Status = saved.DeliveryState
 			return nil
 		}
-		if !errors.Is(err, sql.ErrNoRows) {
+		if !ent.IsNotFound(err) {
 			return err
 		}
-		for i, file := range files {
+		for i, attachment := range files {
 			source := sources[i]
 			if source.scope != blob.Space {
-				if err := s.Blobs.SnapshotSpecial(ctx, tx, account, source.scope, source.path, file.Path); err != nil {
+				if err := s.Blobs.SnapshotSpecial(ctx, tx, account, source.scope, source.path, attachment.Path); err != nil {
 					return err
 				}
 				continue
 			}
-			digest, err := query.New(tx).AgentAttachmentDigest(ctx, query.AgentAttachmentDigestParams{AccountID: account, Path: file.Path})
+			hash := sha256.Sum256([]byte(attachment.Path))
+			entry, err := tx.File.Query().Where(file.AccountIDEQ(account), file.PathHashEQ(hash[:]), file.PathEQ([]byte(attachment.Path))).Only(ctx)
 			if err != nil {
 				return err
 			}
-			if !digest.Valid {
+			if entry.Digest == nil {
 				return ErrInvalid
 			}
 		}
-		var credential []byte
 		label, replyKey := "Web", ""
 		result.Status = "delivered"
+		var binding *ent.ChannelBinding
 		if in.Channel != "web" {
-			var platform string
-			binding, err := query.New(tx).AgentSendBinding(ctx, query.AgentSendBindingParams{ID: in.Channel, AccountID: account})
+			binding, err = tx.ChannelBinding.Query().Where(channelbinding.IDEQ(in.Channel),
+				channelbinding.AccountIDEQ(account), channelbinding.EnabledEQ(true)).Only(ctx)
 			if err != nil {
 				return err
 			}
-			platform, label, credential = binding.Platform, binding.Label, binding.Credential
-			replyKey, err = query.New(tx).AgentChannelReplyKey(ctx, query.AgentChannelReplyKeyParams{
-				BindingID: in.Channel, ConversationID: owner, ReplyTo: in.ReplyTo,
-			})
-			if err != nil && (!errors.Is(err, sql.ErrNoRows) || in.ReplyTo != "" || platform == "wechat" || platform == "wecom") {
+			label = channelBindingLabel(binding)
+			replyKey, err = channelReplyKey(ctx, tx, binding.ID, owner, in.ReplyTo)
+			if err != nil && (!ent.IsNotFound(err) || in.ReplyTo != "" || binding.Platform != channelbinding.PlatformTelegram) {
 				return errors.New("该渠道没有可用的回复上下文")
 			}
 			result.Status = "pending"
 		} else if in.ReplyTo != "" {
-			if _, err := query.New(tx).AgentWebReply(ctx, query.AgentWebReplyParams{ID: in.ReplyTo, ConversationID: owner}); err != nil {
+			if _, err := tx.Message.Query().Where(message.KeyEQ(in.ReplyTo), message.ConversationIDEQ(owner),
+				message.ChannelIDEQ("web")).OnlyID(ctx); err != nil {
 				return err
 			}
 		}
-		if err := query.New(tx).InsertAgentSentMessage(ctx, query.InsertAgentSentMessageParams{
-			MessageID: result.ID, ConversationID: owner, RunID: run,
-			Body: in.Text, ReplyTo: in.ReplyTo, Attachments: string(raw),
-			CreatedAt: now(), ChannelID: in.Channel, ChannelLabel: label,
-			DeliveryState: result.Status,
-		}); err != nil {
+		if err := tx.Message.Create().SetKey(result.ID).SetConversationID(owner).SetTurnID(run).
+			SetRole("assistant").SetBody(in.Text).SetReplyTo(in.ReplyTo).SetAttachments(raw).
+			SetCreatedAt(now()).SetChannelID(in.Channel).SetChannelLabel(label).SetDeliveryState(result.Status).Exec(ctx); err != nil {
 			return err
 		}
-		if in.Channel != "web" {
-			if err := query.New(tx).InsertAgentOutboxMessage(ctx, query.InsertAgentOutboxMessageParams{
-				ID: result.ID, TurnID: run, MessageID: result.ID,
-				BindingID: in.Channel, Credential: credential, Body: in.Text,
-				ReplyKey: replyKey, Files: string(raw),
-			}); err != nil {
+		if binding != nil {
+			latest, err := tx.ChannelDelivery.Query().Where(channeldelivery.BindingIDEQ(binding.ID)).
+				Order(channeldelivery.BySequence(entsql.OrderDesc())).First(ctx)
+			if err != nil && !ent.IsNotFound(err) {
+				return err
+			}
+			next := int64(1)
+			if latest != nil {
+				next = latest.Sequence + 1
+			}
+			if err := tx.ChannelDelivery.Create().SetID(result.ID).SetTurnID(run).SetMessageID(result.ID).
+				SetBindingID(binding.ID).SetCredential(binding.Credential).SetBody(in.Text).
+				SetReplyKey(replyKey).SetFiles(raw).SetSequence(next).Exec(ctx); err != nil {
 				return err
 			}
 		}
-		return insertEvent(ctx, tx, owner, run, "message", result.ID)
+		_, err = s.DB.AppendTimeline(ctx, tx, entstore.TimelineEvent{
+			ConversationID: owner, TurnID: run, Kind: "message", Body: result.ID, CreatedAt: now(),
+		})
+		if err == nil && binding == nil {
+			s.DB.NotifyAccountActivityAfterCommit(tx, account)
+		}
+		return err
 	})
 	return result, err
+}
+
+func (r *ResidentRuntime) lockResidentEffect(ctx context.Context, tx *ent.Tx, account, owner, run string) error {
+	if _, err := lockOwnedConversation(ctx, r.service.DB, tx, account, owner); err != nil {
+		return err
+	}
+	if _, err := tx.ResidentAgent.Query().Where(residentagent.ConversationIDEQ(owner), residentagent.AccountIDEQ(account)).OnlyID(ctx); err != nil {
+		return err
+	}
+	_, err := tx.Run.Query().Where(runrow.IDEQ(run), runrow.ConversationIDEQ(owner),
+		runrow.KindEQ(runrow.KindClara), runrow.StateEQ(runrow.StateRunning)).OnlyID(ctx)
+	return err
+}
+
+func channelBindingLabel(binding *ent.ChannelBinding) string {
+	return string(binding.Platform) + " · " + binding.Peer
+}
+
+func channelReplyKey(ctx context.Context, tx *ent.Tx, binding, owner, reply string) (string, error) {
+	matches := []predicate.Message{message.ConversationIDEQ(owner)}
+	if reply != "" {
+		matches = append(matches, message.KeyEQ(reply))
+	}
+	row, err := tx.ChannelInput.Query().Where(channelinput.BindingIDEQ(binding), channelinput.HasMessageWith(matches...)).
+		Order(channelinput.ByMessageID(entsql.OrderDesc())).First(ctx)
+	if err != nil {
+		return "", err
+	}
+	return row.ReplyKey, nil
+}
+
+func readMessageReactionCall(ctx context.Context, client *ent.Client, run, call string) (*ent.ClaraMessageReactionCall, error) {
+	return client.ClaraMessageReactionCall.Query().Where(claramessagereactioncall.RunIDEQ(run),
+		claramessagereactioncall.CallIDEQ(call)).Only(ctx)
 }
 
 func (r *ResidentRuntime) channelsTool(account string) tool.Tool {
@@ -230,27 +277,43 @@ func (r *ResidentRuntime) channelsTool(account string) tool.Tool {
 			Attachments   bool   `json:"attachments"`
 		}
 		items := []channel{{ID: "web", Label: "Web", CanSend: true, Attachments: true}}
-		rows, err := r.service.DB.Q.AgentSendBindings(ctx, account)
+		err := r.service.DB.Read(ctx, func(tx *ent.Tx) error {
+			bindings := tx.ChannelBinding.Query().Where(channelbinding.AccountIDEQ(account), channelbinding.EnabledEQ(true))
+			rows, err := bindings.Clone().Order(ent.Asc(channelbinding.FieldPlatform, channelbinding.FieldID)).All(ctx)
+			if err != nil {
+				return err
+			}
+			withInputs, err := bindings.Where(channelbinding.HasChannelInputs()).IDs(ctx)
+			if err != nil {
+				return err
+			}
+			available := make(map[string]bool, len(withInputs))
+			for _, id := range withInputs {
+				available[id] = true
+			}
+			for _, row := range rows {
+				telegram := row.Platform == channelbinding.PlatformTelegram
+				items = append(items, channel{
+					ID: row.ID, Label: channelBindingLabel(row), ReplyRequired: !telegram,
+					CanSend: telegram || available[row.ID], Attachments: telegram || row.Platform == channelbinding.PlatformWechat,
+				})
+			}
+			return nil
+		})
 		if err != nil {
 			return tool.Result{}, err
-		}
-		for _, row := range rows {
-			var c channel
-			c.ID, c.Label, c.ReplyRequired, c.CanSend, c.Attachments = row.ID, row.Label, row.ReplyRequired != 0, row.CanSend != 0, row.Attachments != 0
-			items = append(items, c)
 		}
 		return resultJSON(items)
 	})
 }
 
 // Recover committed tool receipts when the process stopped before checkpointing their results.
-func recoverDeliveries(ctx context.Context, reader query.DBTX, run string, state *checkpoint) error {
+func recoverDeliveries(ctx context.Context, reader *ent.Client, run string, state *checkpoint) error {
 	if err := recoverDispatches(ctx, reader, run, state); err != nil {
 		return err
 	}
-	q := query.New(reader)
-	for _, message := range state.Staged {
-		for _, part := range message.Content {
+	for _, staged := range state.Staged {
+		for _, part := range staged.Content {
 			call, ok := model.AsMessagePart[model.ToolCallPart](part)
 			if !ok {
 				continue
@@ -268,15 +331,21 @@ func recoverDeliveries(ctx context.Context, reader query.DBTX, run string, state
 			switch call.ToolName {
 			case "message_send":
 				messageID := run + ":send:" + call.ToolCallID
-				status, lookupErr := q.AgentSentMessageStatus(ctx, query.AgentSentMessageStatusParams{ID: messageID, TurnID: run})
-				receipt, err = SentMessage{ID: messageID, Status: status}, lookupErr
+				saved, lookupErr := reader.Message.Query().Where(message.KeyEQ(messageID), message.TurnIDEQ(run)).Only(ctx)
+				err = lookupErr
+				if err == nil {
+					receipt = SentMessage{ID: messageID, Status: saved.DeliveryState}
+				}
 			case messageReactionTool:
-				callResult, lookupErr := q.ClaraMessageReactionCall(ctx, query.ClaraMessageReactionCallParams{RunID: run, CallID: call.ToolCallID})
-				receipt, err = messageReactionReceipt{MessageID: callResult.MessageID, Emoji: callResult.Emoji}, lookupErr
+				callResult, lookupErr := readMessageReactionCall(ctx, reader, run, call.ToolCallID)
+				err = lookupErr
+				if err == nil {
+					receipt = messageReactionReceipt{MessageID: callResult.MessageID, Emoji: callResult.Emoji}
+				}
 			default:
 				continue
 			}
-			if errors.Is(err, sql.ErrNoRows) {
+			if ent.IsNotFound(err) {
 				delete(state.Effects, call.ToolCallID)
 				continue
 			}

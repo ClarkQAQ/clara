@@ -2,11 +2,13 @@ package agent
 
 import (
 	"context"
-	"database/sql"
-	"errors"
 	"time"
 
-	"clara-cloud/internal/db/query"
+	"clara-cloud/ent"
+	"clara-cloud/ent/contextoperation"
+	"clara-cloud/ent/predicate"
+	"clara-cloud/ent/run"
+	"clara-cloud/internal/db/entstore"
 	"clara-cloud/internal/relay"
 	"clara-code/pkg/model"
 	"clara-code/pkg/util/id"
@@ -14,32 +16,43 @@ import (
 
 const contextOperationEvent = "context.operation"
 
-func contextOperationRunning(ctx context.Context, q *query.Queries, conversation string) (bool, error) {
-	active, err := q.ActiveContextOperation(ctx, conversation)
-	return active != 0, err
+func contextOperationRunning(ctx context.Context, client *ent.Client, conversation string) (bool, error) {
+	return client.ContextOperation.Query().Where(contextoperation.ConversationIDEQ(conversation),
+		contextoperation.StateEQ(contextoperation.StateRunning)).Exist(ctx)
 }
 
-func insertContextOperation(ctx context.Context, tx *sql.Tx, conversation, turn, operation, action string) error {
-	err := query.New(tx).InsertContextOperation(ctx, query.InsertContextOperationParams{
-		ID: operation, ConversationID: conversation, TurnID: turn, Action: action, StartedAt: now(),
-	})
+func manualContextOperation(conversation string) []predicate.ContextOperation {
+	return []predicate.ContextOperation{contextoperation.ConversationIDEQ(conversation), contextoperation.TurnIDEQ(""),
+		contextoperation.StateEQ(contextoperation.StateRunning)}
+}
+
+func insertContextOperation(ctx context.Context, store *entstore.Store, tx *ent.Tx, conversation, turn, operation, action string) error {
+	sequence, err := latestMessageSequence(ctx, tx.Client(), conversation)
 	if err != nil {
 		return err
 	}
-	return insertEvent(ctx, tx, conversation, turn, contextOperationEvent, "")
+	if err := tx.ContextOperation.Create().SetKey(operation).SetConversationID(conversation).SetTurnID(turn).
+		SetAction(contextoperation.Action(action)).SetState(contextoperation.StateRunning).SetAfterMessageSequence(sequence).
+		SetStartedAt(now()).Exec(ctx); err != nil {
+		return err
+	}
+	return insertEvent(ctx, store, tx, conversation, turn, contextOperationEvent, "")
 }
 
 func (s *Service) startRunContextOperation(ctx context.Context, j job, action string) (string, error) {
 	operation := id.New("context")
-	err := s.DB.Transaction(ctx, func(tx *sql.Tx) error {
-		run, err := query.New(tx).AgentRunForStart(ctx, j.turn)
+	err := s.DB.Write(ctx, func(tx *ent.Tx) error {
+		if _, err := s.DB.LockConversation(ctx, tx, j.conversation); err != nil {
+			return err
+		}
+		active, err := tx.Run.Query().Where(run.IDEQ(j.turn), run.ConversationIDEQ(j.conversation), run.StateEQ(run.StateRunning)).Exist(ctx)
 		if err != nil {
 			return err
 		}
-		if run.State != "running" {
+		if !active {
 			return context.Canceled
 		}
-		return insertContextOperation(ctx, tx, j.conversation, j.turn, operation, action)
+		return insertContextOperation(ctx, s.DB, tx, j.conversation, j.turn, operation, action)
 	})
 	if err != nil {
 		return "", err
@@ -47,24 +60,26 @@ func (s *Service) startRunContextOperation(ctx context.Context, j job, action st
 	return operation, nil
 }
 
-func finishContextOperation(ctx context.Context, tx *sql.Tx, conversation, operation, state string) error {
-	count, err := query.New(tx).FinishContextOperation(ctx, query.FinishContextOperationParams{
-		ID: operation, ConversationID: conversation, State: state, FinishedAt: now(),
-	})
+func finishContextOperation(ctx context.Context, store *entstore.Store, tx *ent.Tx, conversation, operation, state string) error {
+	if _, err := store.LockConversation(ctx, tx, conversation); err != nil {
+		return ent.MaskNotFound(err)
+	}
+	count, err := tx.ContextOperation.Update().Where(contextoperation.KeyEQ(operation), contextoperation.ConversationIDEQ(conversation),
+		contextoperation.StateEQ(contextoperation.StateRunning)).SetState(contextoperation.State(state)).SetFinishedAt(now()).Save(ctx)
 	if err != nil || count == 0 {
 		return err
 	}
-	return insertEvent(ctx, tx, conversation, "", contextOperationEvent, "")
+	return insertEvent(ctx, store, tx, conversation, "", contextOperationEvent, "")
 }
 
-func finishRunContextOperations(ctx context.Context, tx *sql.Tx, conversation, turn, except, state string) error {
-	count, err := query.New(tx).FinishRunContextOperations(ctx, query.FinishRunContextOperationsParams{
-		ConversationID: conversation, TurnID: turn, ExceptID: except, State: state, FinishedAt: now(),
-	})
+func finishRunContextOperations(ctx context.Context, store *entstore.Store, tx *ent.Tx, conversation, turn, except, state string) error {
+	count, err := tx.ContextOperation.Update().Where(contextoperation.ConversationIDEQ(conversation), contextoperation.TurnIDEQ(turn),
+		contextoperation.StateEQ(contextoperation.StateRunning), contextoperation.KeyNEQ(except)).
+		SetState(contextoperation.State(state)).SetFinishedAt(now()).Save(ctx)
 	if err != nil || count == 0 {
 		return err
 	}
-	return insertEvent(ctx, tx, conversation, turn, contextOperationEvent, "")
+	return insertEvent(ctx, store, tx, conversation, turn, contextOperationEvent, "")
 }
 
 func (s *Service) Compress(ctx context.Context, account, conversation string) error {
@@ -83,11 +98,11 @@ func (s *Service) rewriteContext(ctx context.Context, account, conversation, act
 	}
 	defer done()
 
-	var selected query.Conversation
+	var selected *ent.Conversation
 	var source historySource
-	err = s.DB.Transaction(ctx, func(tx *sql.Tx) error {
+	err = s.DB.Write(ctx, func(tx *ent.Tx) error {
 		var err error
-		selected, err = mutableConversation(ctx, query.New(tx), account, conversation)
+		selected, err = mutableConversation(ctx, s.DB, tx, account, conversation)
 		if err != nil {
 			return err
 		}
@@ -98,7 +113,7 @@ func (s *Service) rewriteContext(ctx context.Context, account, conversation, act
 		if err != nil {
 			return err
 		}
-		return insertContextOperation(ctx, tx, conversation, "", operation, action)
+		return insertContextOperation(ctx, s.DB, tx, conversation, "", operation, action)
 	})
 	if err != nil {
 		return err
@@ -108,7 +123,7 @@ func (s *Service) rewriteContext(ctx context.Context, account, conversation, act
 	if action == "fold" {
 		history, err = foldedHistory(source.history)
 	} else {
-		if selected.Temporary != 0 {
+		if selected.Temporary {
 			work = relay.WithoutRequestBodyLogging(work)
 		}
 		history, err = s.compactHistory(work, selected, source.history)
@@ -117,9 +132,12 @@ func (s *Service) rewriteContext(ctx context.Context, account, conversation, act
 	cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 	defer cancel()
 	var ownsOperation bool
-	err = s.DB.Transaction(cleanup, func(tx *sql.Tx) error {
-		active, err := query.New(tx).ActiveManualContextOperation(cleanup, conversation)
-		if errors.Is(err, sql.ErrNoRows) || (err == nil && active != operation) {
+	err = s.DB.Write(cleanup, func(tx *ent.Tx) error {
+		if _, err := s.DB.LockConversation(cleanup, tx, conversation); err != nil {
+			return ent.MaskNotFound(err)
+		}
+		active, err := tx.ContextOperation.Query().Where(manualContextOperation(conversation)...).Only(cleanup)
+		if ent.IsNotFound(err) || (err == nil && active.Key != operation) {
 			return nil
 		}
 		if err != nil {
@@ -137,9 +155,9 @@ func (s *Service) rewriteContext(ctx context.Context, account, conversation, act
 			if work.Err() != nil {
 				state = "interrupted"
 			}
-			return pauseAfterContextOperation(cleanup, tx, conversation, operation, state)
+			return pauseAfterContextOperation(cleanup, s.DB, tx, conversation, operation, state)
 		}
-		return finishContextOperation(cleanup, tx, conversation, operation, "completed")
+		return finishContextOperation(cleanup, s.DB, tx, conversation, operation, "completed")
 	})
 	s.signal()
 	if err != nil || !ownsOperation {
@@ -148,7 +166,7 @@ func (s *Service) rewriteContext(ctx context.Context, account, conversation, act
 	return rewriteErr
 }
 
-func (s *Service) compactHistory(ctx context.Context, selected query.Conversation, source []model.Message) ([]model.Message, error) {
+func (s *Service) compactHistory(ctx context.Context, selected *ent.Conversation, source []model.Message) ([]model.Message, error) {
 	language, err := s.languageModel(ctx, selected.AccountID, selected.ModelAlias, selected.ReasoningEffort)
 	if err != nil || language == nil {
 		return nil, ErrInvalid
@@ -162,32 +180,31 @@ func (s *Service) compactHistory(ctx context.Context, selected query.Conversatio
 	return history, nil
 }
 
-func pauseAfterContextOperation(ctx context.Context, tx *sql.Tx, conversation, operation, state string) error {
-	if err := finishContextOperation(ctx, tx, conversation, operation, state); err != nil {
+func pauseAfterContextOperation(ctx context.Context, store *entstore.Store, tx *ent.Tx, conversation, operation, state string) error {
+	if err := finishContextOperation(ctx, store, tx, conversation, operation, state); err != nil {
 		return err
 	}
-	if err := query.New(tx).PauseAgentQueue(ctx, conversation); err != nil {
+	if err := tx.Conversation.UpdateOneID(conversation).SetQueuePaused(true).Exec(ctx); err != nil {
 		return err
 	}
-	return queueChanged(ctx, tx, conversation)
+	return queueChanged(ctx, store, tx, conversation)
 }
 
 func (s *Service) StopContextOperation(ctx context.Context, account, conversation, operation string) error {
 	var stopped bool
-	err := s.DB.Transaction(ctx, func(tx *sql.Tx) error {
-		q := query.New(tx)
-		if _, err := mutableConversation(ctx, q, account, conversation); err != nil {
+	err := s.DB.Write(ctx, func(tx *ent.Tx) error {
+		if _, err := mutableConversation(ctx, s.DB, tx, account, conversation); err != nil {
 			return err
 		}
-		active, err := q.ActiveManualContextOperation(ctx, conversation)
-		if errors.Is(err, sql.ErrNoRows) || (err == nil && active != operation) {
+		active, err := tx.ContextOperation.Query().Where(manualContextOperation(conversation)...).Only(ctx)
+		if ent.IsNotFound(err) || (err == nil && active.Key != operation) {
 			return nil
 		}
 		if err != nil {
 			return err
 		}
 		stopped = true
-		return pauseAfterContextOperation(ctx, tx, conversation, operation, "stopped")
+		return pauseAfterContextOperation(ctx, s.DB, tx, conversation, operation, "stopped")
 	})
 	if err == nil && stopped {
 		s.cancelContextWork(operation)
@@ -196,13 +213,20 @@ func (s *Service) StopContextOperation(ctx context.Context, account, conversatio
 }
 
 func (s *Service) RecoverContextOperations(ctx context.Context) error {
-	return s.DB.Transaction(ctx, func(tx *sql.Tx) error {
-		items, err := query.New(tx).UnfinishedManualContextOperations(ctx)
+	return s.DB.Write(ctx, func(tx *ent.Tx) error {
+		items, err := tx.ContextOperation.Query().Where(contextoperation.TurnIDEQ(""), contextoperation.StateEQ(contextoperation.StateRunning)).
+			Order(ent.Asc(contextoperation.FieldConversationID)).All(ctx)
 		if err != nil {
 			return err
 		}
 		for _, item := range items {
-			if err := pauseAfterContextOperation(ctx, tx, item.ConversationID, item.ID, "interrupted"); err != nil {
+			if _, err := s.DB.LockConversation(ctx, tx, item.ConversationID); err != nil {
+				if ent.IsNotFound(err) {
+					continue
+				}
+				return err
+			}
+			if err := pauseAfterContextOperation(ctx, s.DB, tx, item.ConversationID, item.Key, "interrupted"); err != nil {
 				return err
 			}
 		}

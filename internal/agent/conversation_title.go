@@ -2,7 +2,6 @@ package agent
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -11,11 +10,17 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"clara-cloud/ent"
+	"clara-cloud/ent/conversation"
+	"clara-cloud/ent/conversationtitlejob"
+	"clara-cloud/ent/message"
+	"clara-cloud/ent/submission"
 	"clara-cloud/internal/agent/prompts"
-	"clara-cloud/internal/db/query"
+	"clara-cloud/internal/db/entstore"
 	"clara-cloud/internal/logging"
 	"clara-cloud/internal/relay"
 	"clara-code/pkg/model"
+	entsql "entgo.io/ent/dialect/sql"
 )
 
 const (
@@ -89,18 +94,65 @@ func titleLineBreakOrControl(r rune) bool {
 	return unicode.IsControl(r) || r == '\u2028' || r == '\u2029'
 }
 
+type conversationTitleJob struct {
+	ConversationID, AccountID, TurnID, ModelAlias, ReasoningEffort string
+	UserBody, SubmittedBody, AssistantReply                        string
+	Attachments                                                    []byte
+	Private                                                        bool
+}
+
+func (s *Service) nextConversationTitleJob(ctx context.Context) (conversationTitleJob, error) {
+	var item conversationTitleJob
+	pollCtx := entstore.WithoutDebugLogging(ctx)
+	err := s.DB.Read(pollCtx, func(tx *ent.Tx) error {
+		pending, err := tx.ConversationTitleJob.Query().Where(
+			conversationtitlejob.TurnIDNotNil(),
+			conversationtitlejob.HasConversationWith(conversation.LockedEQ(false)),
+		).Order(func(j *entsql.Selector) {
+			reply := entsql.Table(message.Table).As("title_reply")
+			j.Join(reply).OnP(entsql.And(
+				entsql.ColumnsEQ(reply.C(message.FieldConversationID), j.C(conversationtitlejob.FieldConversationID)),
+				entsql.P(func(b *entsql.Builder) {
+					b.Ident(reply.C(message.FieldKey)).WriteOp(entsql.OpEQ).
+						Ident(j.C(conversationtitlejob.FieldTurnID)).WriteString(" || ").Arg(":answer")
+				}),
+			)).OrderBy(reply.C(message.FieldID))
+		}).Unique(false).WithConversation().WithTurn().WithMessage().First(pollCtx)
+		if err != nil {
+			return err
+		}
+		chat, turn, input := pending.Edges.Conversation, pending.Edges.Turn, pending.Edges.Message
+		answer, err := tx.Message.Query().Where(message.KeyEQ(turn.ID+":answer"), message.ConversationIDEQ(chat.ID)).Only(ctx)
+		if err != nil {
+			return err
+		}
+		item = conversationTitleJob{
+			ConversationID: chat.ID, AccountID: chat.AccountID, TurnID: turn.ID,
+			ModelAlias: turn.ModelAlias, ReasoningEffort: turn.ReasoningEffort,
+			UserBody: input.Body, SubmittedBody: input.Body, AssistantReply: answer.Body,
+			Attachments: input.Attachments, Private: pending.Private,
+		}
+		staged, err := tx.Submission.Query().Where(submission.KeyEQ(input.Key)).Only(ctx)
+		if err == nil {
+			item.UserBody = staged.Draft
+		}
+		return ent.MaskNotFound(err)
+	})
+	return item, err
+}
+
 func (s *Service) runConversationTitles(ctx context.Context) {
 	ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()
 	for ctx.Err() == nil {
-		item, err := s.DB.Q.AgentConversationTitleJob(ctx)
+		item, err := s.nextConversationTitleJob(ctx)
 		if err == nil {
 			err = s.processConversationTitle(ctx, item, conversationTitleTimeout)
 			if err == nil {
 				continue
 			}
 		}
-		if !errors.Is(err, sql.ErrNoRows) && ctx.Err() == nil {
+		if !ent.IsNotFound(err) && ctx.Err() == nil {
 			s.Log.WarnContext(ctx, "conversation title worker", "error_type", fmt.Sprintf("%T", err))
 		}
 		select {
@@ -111,7 +163,7 @@ func (s *Service) runConversationTitles(ctx context.Context) {
 	}
 }
 
-func (s *Service) processConversationTitle(ctx context.Context, item query.AgentConversationTitleJobRow, requestTimeout time.Duration) error {
+func (s *Service) processConversationTitle(ctx context.Context, item conversationTitleJob, requestTimeout time.Duration) error {
 	work, cancel := context.WithCancel(logging.WithRunID(ctx, item.TurnID))
 	s.mu.Lock()
 	s.titleConversation, s.titleCancel = item.ConversationID, cancel
@@ -124,20 +176,24 @@ func (s *Service) processConversationTitle(ctx context.Context, item query.Agent
 	}()
 
 	// The job can be canceled between loading it and registering its cancel function.
-	_, err := s.DB.Q.AgentConversationTitleJobReady(work, query.AgentConversationTitleJobReadyParams{
-		ConversationID: item.ConversationID, TurnID: item.TurnID,
-	})
-	if errors.Is(err, sql.ErrNoRows) || work.Err() != nil {
+	ready, err := s.DB.ConversationTitleJob.Query().Where(
+		conversationtitlejob.ConversationIDEQ(item.ConversationID), conversationtitlejob.TurnIDEQ(item.TurnID),
+		conversationtitlejob.HasConversationWith(conversation.LockedEQ(false)),
+	).Exist(work)
+	if work.Err() != nil {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
+	if !ready {
+		return nil
+	}
 	var title string
 	var usage model.Usage
 	var quotaReached bool
 	if s.QuotaTokensPerMonth > 0 {
-		used, err := monthUsage(work, s.DB, item.AccountID)
+		used, err := monthUsage(work, s.DB.Client, item.AccountID)
 		if err != nil {
 			return err
 		}
@@ -167,8 +223,8 @@ func (s *Service) processConversationTitle(ctx context.Context, item query.Agent
 	return nil
 }
 
-func (s *Service) requestConversationTitle(ctx context.Context, item query.AgentConversationTitleJobRow) (string, model.Usage) {
-	if item.Private != 0 {
+func (s *Service) requestConversationTitle(ctx context.Context, item conversationTitleJob) (string, model.Usage) {
+	if item.Private {
 		ctx = relay.WithoutRequestBodyLogging(ctx)
 	}
 	user := item.UserBody
@@ -197,43 +253,59 @@ func (s *Service) requestConversationTitle(ctx context.Context, item query.Agent
 	return title, usage
 }
 
-func (s *Service) finishConversationTitle(ctx context.Context, item query.AgentConversationTitleJobRow, title string, usage model.Usage) error {
-	return s.DB.Transaction(ctx, func(tx *sql.Tx) error {
-		q := query.New(tx)
-		conversation, err := q.Conversation(ctx, query.ConversationParams{ID: item.ConversationID, AccountID: item.AccountID})
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil
+func (s *Service) finishConversationTitle(ctx context.Context, item conversationTitleJob, title string, usage model.Usage) error {
+	return s.DB.Write(ctx, func(tx *ent.Tx) error {
+		if _, err := s.DB.LockAccount(ctx, tx, item.AccountID); err != nil {
+			return ent.MaskNotFound(err)
 		}
+		chat, err := lockOwnedConversation(ctx, s.DB, tx, item.AccountID, item.ConversationID)
 		if err != nil {
-			return err
+			return ent.MaskNotFound(err)
 		}
 		if err := recordUsage(ctx, tx, item.AccountID, usage); err != nil {
 			return err
 		}
-		removed, err := q.RemoveAgentConversationTitleJob(ctx, query.RemoveAgentConversationTitleJobParams{
-			ConversationID: item.ConversationID, TurnID: item.TurnID,
-		})
+		if chat.Locked {
+			return nil
+		}
+		removed, err := tx.ConversationTitleJob.Delete().Where(
+			conversationtitlejob.ConversationIDEQ(item.ConversationID), conversationtitlejob.TurnIDEQ(item.TurnID),
+		).Exec(ctx)
 		if err != nil || removed == 0 {
 			return err
 		}
-		if title != "" && title != conversation.Title {
-			if err := q.RenameAgentConversation(ctx, query.RenameAgentConversationParams{ID: item.ConversationID, Title: title}); err != nil {
+		if title != "" && title != chat.Title {
+			if err := tx.Conversation.UpdateOneID(chat.ID).SetTitle(title).Exec(ctx); err != nil {
 				return err
 			}
 		}
-		return insertEvent(ctx, tx, item.ConversationID, "", conversationTitleEvent, "")
+		return notifyTitleChanged(ctx, s.DB, tx, chat)
 	})
 }
 
-func cancelConversationTitleJob(ctx context.Context, tx *sql.Tx, conversation string) error {
-	pending, err := query.New(tx).CancelAgentConversationTitleJob(ctx, conversation)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil
+func cancelConversationTitleJob(ctx context.Context, store *entstore.Store, tx *ent.Tx, conversation string) error {
+	pending, err := tx.ConversationTitleJob.Query().Where(conversationtitlejob.ConversationIDEQ(conversation)).
+		WithConversation().Only(ctx)
+	if err != nil {
+		return ent.MaskNotFound(err)
 	}
-	if err != nil || pending == 0 {
+	if err := tx.ConversationTitleJob.DeleteOneID(pending.ID).Exec(ctx); err != nil {
 		return err
 	}
-	return insertEvent(ctx, tx, conversation, "", conversationTitleEvent, "")
+	if pending.TurnID == nil {
+		return nil
+	}
+	return notifyTitleChanged(ctx, store, tx, pending.Edges.Conversation)
+}
+
+func notifyTitleChanged(ctx context.Context, store *entstore.Store, tx *ent.Tx, chat *ent.Conversation) error {
+	_, err := store.AppendTimeline(ctx, tx, entstore.TimelineEvent{
+		ConversationID: chat.ID, Kind: conversationTitleEvent, CreatedAt: now(),
+	})
+	if err == nil && !chat.Temporary {
+		store.NotifyAccountActivityAfterCommit(tx, chat.AccountID)
+	}
+	return err
 }
 
 func (s *Service) cancelConversationTitle(conversation string) {
