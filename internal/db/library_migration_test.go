@@ -32,6 +32,9 @@ PRAGMA user_version=1;`); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := store.For(Conversations).ExecContext(ctx, `
+DROP TRIGGER goal_inserted;
+DROP TRIGGER goal_updated;
+DROP TRIGGER goal_deleted;
 DROP TRIGGER context_usage_turn_deleted;
 DROP TRIGGER context_usage_resident_run_deleted;
 DROP TRIGGER context_usage_floor_advanced;

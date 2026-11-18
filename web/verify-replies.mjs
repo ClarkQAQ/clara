@@ -8,6 +8,7 @@ import { join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium, firefox } from 'playwright'
+import { controlWorkspaceConnection, interruptTimelineOnReload } from './verify-conversation-activity.mjs'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const dir = await mkdtemp(join(tmpdir(), 'clara-replies-'))
@@ -140,6 +141,7 @@ try {
         try {
           const page = await context.newPage()
           page.setDefaultTimeout(8000)
+          await controlWorkspaceConnection(page)
           const button = label => page.getByRole('button', {name: label, exact: true})
           const draft = page.locator('[data-streaming-reply]').last()
           const thinking = page.getByRole('status').filter({hasText: '正在思考'})
@@ -276,7 +278,7 @@ try {
           await send('验证分块重连')
           await execution.locator('.reasoning-summary[open]').getByText(mobile ? '原生' : '原', {exact: true}).waitFor()
           const reconnect = page.getByText('正在重新连接…', {exact: true})
-          await page.route('**/WatchConversation', route => route.abort('connectionreset'), {times: 1})
+          await interruptTimelineOnReload(page)
           await page.reload()
           await reconnect.waitFor()
           await reconnect.waitFor({state: 'hidden'})
@@ -353,7 +355,7 @@ try {
 
           await send('验证正文重连')
           await summaryContent.getByText(mobile ? '正文思考' : '正文思', {exact: true}).waitFor()
-          await page.route('**/WatchConversation', route => route.abort('connectionreset'), {times: 1})
+          await interruptTimelineOnReload(page)
           await page.reload()
           await reconnect.waitFor()
           await reconnect.waitFor({state: 'hidden'})

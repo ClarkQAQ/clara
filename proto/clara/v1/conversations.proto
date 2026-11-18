@@ -4,6 +4,8 @@ package clara.v1;
 
 option go_package = "clara-cloud/internal/rpc/clara/v1;clarav1";
 
+import "clara/v1/preferences.proto";
+
 message Conversation {
   string id = 1;
   string title = 2;
@@ -132,6 +134,51 @@ message ConversationActivity {
 message ListConversationActivityRequest {}
 
 message ListConversationActivityResponse { repeated ConversationActivity activities = 1; }
+
+message WatchConversationWorkspaceRequest {
+  string conversation_id = 1;
+  int64 timeline_after = 2;
+}
+
+message ConversationWorkspaceEntry {
+  Conversation conversation = 1;
+  ConversationActivity activity = 2;
+}
+
+message ConversationWorkspaceSidebarSettings {
+  SidebarSettings settings = 1;
+  int64 version = 2;
+}
+
+message ConversationWorkspaceSnapshot {
+  repeated ConversationWorkspaceEntry entries = 1;
+  SidebarState sidebar = 2;
+  ConversationWorkspaceSidebarSettings sidebar_settings = 3;
+}
+
+message ConversationWorkspaceChanges {
+  repeated ConversationWorkspaceEntry upserts = 1;
+  repeated string removed_ids = 2;
+  SidebarState sidebar = 3;
+  ConversationWorkspaceSidebarSettings sidebar_settings = 4;
+}
+
+enum TimelineSubscriptionCode {
+  TIMELINE_SUBSCRIPTION_CODE_UNSPECIFIED = 0;
+  TIMELINE_SUBSCRIPTION_CODE_CURSOR_EXPIRED = 1;
+  TIMELINE_SUBSCRIPTION_CODE_NOT_FOUND = 2;
+}
+
+message TimelineSubscriptionError { TimelineSubscriptionCode code = 1; }
+
+message WatchConversationWorkspaceResponse {
+  oneof update {
+    ConversationWorkspaceSnapshot snapshot = 1;
+    ConversationWorkspaceChanges changes = 2;
+    Event timeline_event = 3;
+    TimelineSubscriptionError timeline_error = 4;
+  }
+}
 
 message MarkConversationReadRequest {
   string id = 1;

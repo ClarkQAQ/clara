@@ -4,7 +4,6 @@ import {
   LoaderCircle, Lock, MessageCircle, MoreHorizontal, PanelLeft, Pin, PinOff, Plus,
   Settings, SlidersHorizontal, SquarePen, Trash2, Unlock,
 } from 'lucide-react'
-import { Code, ConnectError } from '@connectrpc/connect'
 import { api } from './api'
 import type { ConversationIndicator } from './conversation-activity'
 import { ConfirmAction, type ConfirmActionOptions } from './dialog'
@@ -61,19 +60,16 @@ function shift(ids: string[], item: string, target: string) {
 }
 
 export function SidebarConversations({
-  conversations, active, choose, newChat, rename, refresh, report, projects, setProjects,
-  refreshProjects, activeProject, newProjectChat, activity, titlePending, visible,
+  conversations, active, choose, newChat, rename, report, projects,
+  activeProject, newProjectChat, activity, titlePending, visible,
 }: {
   conversations: Conversation[]
   active: string
   choose: (id: string) => void
   newChat: () => void
   rename: (item: Conversation) => void
-  refresh: () => Promise<void>
   report: (error: unknown) => void
   projects?: SidebarState
-  setProjects: (value: SidebarState) => void
-  refreshProjects: () => Promise<void>
   activeProject: string
   newProjectChat: (project: SidebarGroup) => void
   activity: ReadonlyMap<string, ConversationIndicator>
@@ -90,13 +86,13 @@ export function SidebarConversations({
     setEditing(undefined)
     setConfirmation(undefined)
   }, [visible])
-  const [busy, setBusy] = useState(false)
+  const [writingSidebar, setWritingSidebar] = useState(false)
   const [sections, setSections] = useState<Record<Section, boolean>>({ pinned: true, projects: true, recent: true })
   const [drop, setDrop] = useState('')
-  const projectsRef = useRef(projects)
-  projectsRef.current = projects
+  const acknowledgedVersion = useRef(0n)
   const writing = useRef(false)
   const dragging = useRef<DragSource | null>(null)
+  const busy = writingSidebar || !!projects && projects.version < acknowledgedVersion.current
 
   const groups = projects?.groups ?? []
   const groupIds = new Set(groups.map(project => project.id))
@@ -133,24 +129,16 @@ export function SidebarConversations({
     return ordered.filter(item => !pinned(item) && item.groupId === section.id)
   }
 
-  async function mutate(change: (version: bigint) => Promise<{ sidebar?: SidebarState }>, reload = false) {
-    if (writing.current || !projectsRef.current) return
+  async function mutate(change: (version: bigint) => Promise<{ sidebar?: SidebarState }>) {
+    if (writing.current || !projects || projects.version < acknowledgedVersion.current) return
     writing.current = true
-    setBusy(true)
+    setWritingSidebar(true)
     try {
-      const result = await change(projectsRef.current.version)
-      if (result.sidebar) {
-        projectsRef.current = result.sidebar
-        setProjects(result.sidebar)
-      }
-      if (reload) await refresh()
-    } catch (reason) {
-      if (ConnectError.from(reason).code === Code.Aborted)
-        await Promise.allSettled([refreshProjects(), refresh()])
-      throw reason
+      const result = await change(projects.version)
+      if (result.sidebar && result.sidebar.version > acknowledgedVersion.current) acknowledgedVersion.current = result.sidebar.version
     } finally {
       writing.current = false
-      setBusy(false)
+      setWritingSidebar(false)
     }
   }
 
@@ -171,12 +159,12 @@ export function SidebarConversations({
   async function changeSort(sort: string) {
     if (sort === settings.sort) return
     if (sort === 'manual' && !settings.manualInitialized)
-      await mutate(version => api.reorderSidebar({ version, conversationIds: ordered.map(item => item.id) }), true)
+      await mutate(version => api.reorderSidebar({ version, conversationIds: ordered.map(item => item.id) }))
     await setSidebar({ ...settings, sort, manualInitialized: settings.manualInitialized || sort === 'manual' })
   }
 
   async function move(id: string, groupId: string, conversationIds?: string[]) {
-    await mutate(version => api.moveSidebarConversation({ version, id, groupId, conversationIds }), true)
+    await mutate(version => api.moveSidebarConversation({ version, id, groupId, conversationIds }))
   }
 
   async function putProject(project: SidebarGroup) {
@@ -198,7 +186,6 @@ export function SidebarConversations({
       run: async () => {
         await mutate(version => api.deleteSidebarGroup({ id: project.id, version }))
         setEditing(undefined)
-        await refresh().catch(report)
       },
     })
   }
@@ -259,7 +246,7 @@ export function SidebarConversations({
       const conversationIds = before && settings.sort === 'manual'
         ? reorder(ordered.map(chat => chat.id), item.id, before) : undefined
       if (groupId !== item.groupId) await move(item.id, groupId, conversationIds)
-      else if (conversationIds) await mutate(version => api.reorderSidebar({ version, conversationIds }), true)
+      else if (conversationIds) await mutate(version => api.reorderSidebar({ version, conversationIds }))
     } catch (reason) {
       report(reason)
     }
@@ -332,7 +319,6 @@ export function SidebarConversations({
 
   async function togglePin(item: Conversation) {
     await api.setConversationPresentation({ id: item.id, pinned: !item.pinned })
-    await refresh()
     if (!item.pinned) setSections(previous => ({ ...previous, pinned: true }))
   }
 
@@ -343,14 +329,14 @@ export function SidebarConversations({
       const target = peers[index + direction]
       if (!target) return
       const conversationIds = shift(ordered.map(chat => chat.id), item.id, target.id)
-      run(() => mutate(version => api.reorderSidebar({ version, conversationIds }), true))
+      run(() => mutate(version => api.reorderSidebar({ version, conversationIds })))
     }
     const root: SidebarMenuItem[] = [
       { id: 'rename', label: '重命名', icon: <SquarePen />, disabled: item.locked, action: () => { closeMenu(true); rename(item) } },
       { id: 'pin', label: item.pinned ? '取消置顶' : '置顶', icon: item.pinned ? <PinOff /> : <Pin />,
         action: () => run(() => togglePin(item)) },
       { id: 'lock', label: item.locked ? '解锁聊天' : '锁定聊天', icon: item.locked ? <Unlock /> : <Lock />,
-        action: () => run(async () => { await api.setConversationLocked({ id: item.id, locked: !item.locked }); await refresh() }) },
+        action: () => run(() => api.setConversationLocked({ id: item.id, locked: !item.locked })) },
     ]
     if (settings.sort === 'manual') root.push(
       { id: 'up', label: '上移会话', icon: <ArrowUp />, disabled: index <= 0, action: () => moveInList(-1) },
@@ -360,7 +346,6 @@ export function SidebarConversations({
       { id: 'archive', label: '归档', icon: <Archive />, separated: true, disabled: item.locked, action: () => run(async () => {
         await api.updateConversation({ id: item.id, archived: true })
         if (item.id === active) newChat()
-        await refresh()
       }) },
       { id: 'delete', label: '删除', icon: <Trash2 />, danger: true, disabled: item.locked, action: () => {
         closeMenu(true)
@@ -369,7 +354,6 @@ export function SidebarConversations({
           run: async () => {
             await api.deleteConversation({ id: item.id })
             if (item.id === active) newChat()
-            await refresh().catch(report)
           },
         })
       } },

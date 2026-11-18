@@ -20,12 +20,16 @@ func (s *Server) ListConversationActivity(ctx context.Context, req *connect.Requ
 	}
 	result := &v1.ListConversationActivityResponse{Activities: make([]*v1.ConversationActivity, 0, len(rows))}
 	for _, row := range rows {
-		result.Activities = append(result.Activities, &v1.ConversationActivity{
-			Id: row.ID, Title: row.Title, TitlePending: row.TitlePending != 0, State: row.State, Locked: row.Locked != 0,
-			LatestReplySequence: row.LatestReplySequence, ReadSequence: row.ReadSequence, Preview: row.Preview,
-		})
+		result.Activities = append(result.Activities, asConversationActivity(row))
 	}
 	return connect.NewResponse(result), nil
+}
+
+func asConversationActivity(row query.ListConversationActivityRow) *v1.ConversationActivity {
+	return &v1.ConversationActivity{
+		Id: row.ID, Title: row.Title, TitlePending: row.TitlePending != 0, State: row.State, Locked: row.Locked != 0,
+		LatestReplySequence: row.LatestReplySequence, ReadSequence: row.ReadSequence, Preview: row.Preview,
+	}
 }
 
 func (s *Server) MarkConversationRead(ctx context.Context, req *connect.Request[v1.MarkConversationReadRequest]) (*connect.Response[v1.MarkConversationReadResponse], error) {

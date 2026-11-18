@@ -11,6 +11,7 @@ import { create, fromJson, toJson } from '@bufbuild/protobuf'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { api } from './api'
 import { errorMessage as message } from './errors'
+import type { ConversationWorkspaceSidebarSettings } from './rpc/clara/v1/conversations_pb'
 import {
   ComposerSettingsSchema,
   type ComposerSettings,
@@ -209,7 +210,9 @@ const PreferencesContext = createContext<Preferences>({
 })
 export const usePreferences = () => useContext(PreferencesContext)
 
-export function PreferencesProvider({ account, children }: { account: string; children: ReactNode }) {
+export function PreferencesProvider({ account, workspaceSidebar, children }: {
+  account: string; workspaceSidebar?: ConversationWorkspaceSidebarSettings; children: ReactNode
+}) {
   const [appearance, setAppearanceState] = useState(() => cachedAppearance(account))
   const [composer, setComposerState] = useState(defaultComposer)
   const [composerSaving, setComposerSaving] = useState(false)
@@ -261,6 +264,16 @@ export function PreferencesProvider({ account, children }: { account: string; ch
     }
   }
 
+  function applySidebar(value: SidebarSettings | undefined, version: bigint) {
+    if (version < versions.current.sidebar) return
+    versions.current.sidebar = version
+    setSidebarState(value ?? defaultSidebar())
+  }
+
+  useLayoutEffect(() => {
+    if (workspaceSidebar) applySidebar(workspaceSidebar.settings, workspaceSidebar.version)
+  }, [workspaceSidebar])
+
   async function refresh() {
     if (composerWriting.current || writing.current || dirty.current || sidebarWriting.current || pendingSidebar.current) return
     const generation = ++request.current
@@ -274,7 +287,7 @@ export function PreferencesProvider({ account, children }: { account: string; ch
         sidebarWriting.current || composerWriting.current
       )
         return
-      versions.current = { appearance: value.appearanceVersion, sidebar: value.sidebarVersion }
+      versions.current.appearance = value.appearanceVersion
       let pending: { version: string; appearance: unknown } | undefined
       try {
         pending = JSON.parse(localStorage.getItem(pendingKey) ?? 'null') ?? undefined
@@ -299,7 +312,7 @@ export function PreferencesProvider({ account, children }: { account: string; ch
       } else dirty.current = true
       setComposerState(value.composer ?? defaultComposer())
       composerVersion.current = value.composerVersion
-      setSidebarState(value.sidebar ?? defaultSidebar())
+      applySidebar(value.sidebar, value.sidebarVersion)
       setReady(true)
       setLoadIssue('')
       setAppearanceIssue('')
@@ -378,16 +391,14 @@ export function PreferencesProvider({ account, children }: { account: string; ch
         .updateSidebarSettings({ sidebar: value, version: versions.current.sidebar })
         .then((result) => result.preferences!)
       if (!alive.current) return
-      versions.current.sidebar = result.sidebarVersion
-      setSidebarState(result.sidebar ?? value)
+      applySidebar(result.sidebar ?? value, result.sidebarVersion)
       pendingSidebar.current = undefined
       setSidebarIssue('')
     } catch (reason) {
       if (ConnectError.from(reason).code === Code.Aborted) {
         const result = await api.getPreferences({}).then((result) => result.preferences!)
         if (!alive.current) return
-        versions.current.sidebar = result.sidebarVersion
-        setSidebarState(result.sidebar ?? defaultSidebar())
+        applySidebar(result.sidebar, result.sidebarVersion)
         pendingSidebar.current = undefined
       }
       if (alive.current) setSidebarIssue('侧栏设置未保存：' + message(reason))

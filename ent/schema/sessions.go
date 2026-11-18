@@ -1,0 +1,41 @@
+package schema
+
+import (
+	"entgo.io/ent"
+	"entgo.io/ent/dialect/entsql"
+	"entgo.io/ent/schema"
+	"entgo.io/ent/schema/edge"
+	"entgo.io/ent/schema/field"
+	"entgo.io/ent/schema/index"
+)
+
+type Session struct {
+	ent.Schema
+}
+
+func (Session) Annotations() []schema.Annotation {
+	return []schema.Annotation{entsql.Table("sessions")}
+}
+
+func (Session) Fields() []ent.Field {
+	return []ent.Field{
+		field.String("id").StorageKey("digest").NotEmpty(),
+		field.String("account_id"),
+		field.Int64("expires_at"),
+		field.String("origin_id").Default(""),
+	}
+}
+
+func (Session) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.From("account", Account.Type).Ref("sessions").Field("account_id").Unique().Required(),
+		edge.To("login_grants", LoginGrant.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+	}
+}
+
+func (Session) Indexes() []ent.Index {
+	return []ent.Index{
+		index.Fields("expires_at").StorageKey("sessions_expiry"),
+		index.Fields("account_id").StorageKey("sessions_account"),
+	}
+}

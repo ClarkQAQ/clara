@@ -441,40 +441,22 @@ func (s *Server) watchTimeline(ctx context.Context, headers http.Header, owner s
 	if cursor < 0 {
 		return s.rpcError(ctx, agent.ErrInvalid)
 	}
-	ticker := time.NewTicker(200 * time.Millisecond)
-	defer ticker.Stop()
+	store := s.Auth.DB.For(db.Conversations)
+	changes, stop := store.WatchTimeline(owner)
+	defer stop()
 	revalidate := time.NewTicker(15 * time.Second)
 	defer revalidate.Stop()
-	q := s.Auth.DB.For(db.Conversations).Q
+	if err := s.drainTimelineEvents(ctx, owner, &cursor, send); err != nil {
+		return err
+	}
 	for {
-		floor, err := q.TimelineStreamFloor(ctx, owner)
-		if err != nil {
-			return s.rpcError(ctx, err)
-		}
-		if cursor < floor {
-			return connect.NewError(connect.CodeFailedPrecondition, errors.New("事件游标已过期，请重新读取会话"))
-		}
-		events, err := q.Events(ctx, query.EventsParams{ConversationID: owner, Sequence: cursor})
-		if err != nil {
-			return s.rpcError(ctx, err)
-		}
-		for _, item := range events {
-			if item.Kind == agent.FaceExpressionEventKind && !agent.ActiveFaceExpressionEvent(item.Body, time.Now().UnixMilli()) {
-				cursor = item.Sequence
-				continue
-			}
-			if err := send(asEvent(item)); err != nil {
-				return err
-			}
-			cursor = item.Sequence
-		}
-		if len(events) == 128 {
-			continue
-		}
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
-		case <-ticker.C:
+		case <-changes:
+			if err := s.drainTimelineEvents(ctx, owner, &cursor, send); err != nil {
+				return err
+			}
 		case <-revalidate.C:
 			if _, err := s.account(ctx, headers); err != nil {
 				return err
@@ -485,6 +467,41 @@ func (s *Server) watchTimeline(ctx context.Context, headers http.Header, owner s
 			if err := send(nil); err != nil {
 				return err
 			}
+		}
+	}
+}
+
+// drainTimelineEvents reads durable events for a conversation already authorized by the caller.
+func (s *Server) drainTimelineEvents(ctx context.Context, owner string, cursor *int64, send func(*v1.Event) error) error {
+	store := s.Auth.DB.For(db.Conversations)
+	for {
+		var floor int64
+		var events []query.Event
+		err := store.Transaction(ctx, func(tx *sql.Tx) error {
+			q := query.New(tx)
+			var err error
+			floor, err = q.TimelineStreamFloor(ctx, owner)
+			if err == nil && *cursor >= floor {
+				events, err = q.Events(ctx, query.EventsParams{ConversationID: owner, Sequence: *cursor})
+			}
+			return err
+		})
+		if err != nil {
+			return s.rpcError(ctx, err)
+		}
+		if *cursor < floor {
+			return connect.NewError(connect.CodeFailedPrecondition, errors.New("事件游标已过期，请重新读取会话"))
+		}
+		for _, item := range events {
+			if item.Kind != agent.FaceExpressionEventKind || agent.ActiveFaceExpressionEvent(item.Body, time.Now().UnixMilli()) {
+				if err := send(asEvent(item)); err != nil {
+					return err
+				}
+			}
+			*cursor = item.Sequence
+		}
+		if len(events) < 128 {
+			return nil
 		}
 	}
 }

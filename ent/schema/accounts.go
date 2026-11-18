@@ -1,0 +1,62 @@
+package schema
+
+import (
+	"entgo.io/ent"
+	"entgo.io/ent/dialect/entsql"
+	"entgo.io/ent/schema"
+	"entgo.io/ent/schema/edge"
+	"entgo.io/ent/schema/field"
+	"entgo.io/ent/schema/index"
+)
+
+type Account struct {
+	ent.Schema
+}
+
+func (Account) Annotations() []schema.Annotation {
+	return []schema.Annotation{entsql.Table("accounts")}
+}
+
+func (Account) Fields() []ent.Field {
+	return []ent.Field{
+		field.String("id").NotEmpty(),
+		field.String("email"),
+		field.String("password_hash").Sensitive(),
+		field.Bool("admin").Default(false),
+		field.Bool("disabled").Default(false),
+		field.Bool("details_live").Default(false),
+		field.String("speech_voice").Default(""),
+		field.Int64("created_at"),
+		field.String("display_name").Default(""),
+	}
+}
+
+func (Account) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.To("account_preferences", AccountPreference.Type).Unique().Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("api_keys", APIKey.Type).Unique().Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("automation_runs", AutomationRun.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("automations", Automation.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("channel_bindings", ChannelBinding.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("conversation_create_requests", ConversationCreateRequest.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("conversations", Conversation.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("devices", Device.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("files", File.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("login_grants", LoginGrant.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("feedback_entries", MessageFeedback.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("oidc_identities", OIDCIdentity.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("resident_agents", ResidentAgent.Type).Unique().Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("sessions", Session.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("sidebar_groups", SidebarGroup.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("sidebar_versions", SidebarVersion.Type).Unique().Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("special_files", SpecialFile.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("trash_items", TrashItem.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("usage_months", UsageMonth.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+	}
+}
+
+func (Account) Indexes() []ent.Index {
+	return []ent.Index{
+		index.Fields("email").Unique(),
+	}
+}

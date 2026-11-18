@@ -15,6 +15,7 @@ import { verifyTurnReplies } from './verify-turn-replies.mjs'
 import { verifyFace } from './verify-face.mjs'
 import { verifyLibrary } from './verify-library.mjs'
 import { verifyClaraReactions } from './verify-clara-reactions.mjs'
+import { verifyConversationSync } from './verify-conversation-activity.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const dir = await mkdtemp(join(tmpdir(), 'clara-e2e-'))
@@ -1098,10 +1099,17 @@ try {
   }},admin.token)
   assert(created.ok,await created.text())
   await mkdir(results, {recursive:true})
+  const conversationSyncOnly = process.env.CLARA_TEST_CONVERSATION_SYNC_ONLY
+  const focusedRun = Object.entries(process.env).some(([key,value]) => value && /^CLARA_TEST_.*_ONLY$/.test(key))
+  if (conversationSyncOnly || !focusedRun) {
+    await verifyConversationSync({base,rpc})
+    console.log('chromium-desktop + firefox-mobile: conversation sync passed')
+  }
   for (const [engine, runtime, executablePath] of [
     ['chromium', chromium, process.env.CHROMIUM_EXECUTABLE],
     ['firefox', firefox, process.env.FIREFOX_EXECUTABLE],
   ]) {
+    if (conversationSyncOnly) break
     const browser = await runtime.launch({executablePath})
     try {
       for (const [size, viewport] of [
@@ -1947,20 +1955,6 @@ try {
         assert.equal(new URL(page.url()).pathname,'/')
         assert.equal(await heading('模型').count(),0)
         await verifyTemporaryChat(page, { base, mobile, rpc, token: normalToken, shot })
-
-        await drawer()
-        const failedRefresh = page.waitForResponse(response => response.status() === 503 && response.url().endsWith('/ListConversations'))
-        await page.route('**/clara.v1.CloudService/ListConversations', route => route.fulfill({
-          status: 503, json: { code: 'unavailable', message: '会话列表暂时不可用' },
-        }), { times: 1 })
-        const created = await rpc('CreateConversation', {}, normalToken)
-        assert(created.ok, await created.clone().text())
-        const { conversation: backgroundChat } = await created.json()
-        const backgroundPrompt = '后台标题验证 SLOW_TEST'
-        const sent = await rpc('SendMessage', { id: backgroundChat.id, text: backgroundPrompt }, normalToken)
-        assert(sent.ok, await sent.text())
-        await failedRefresh
-        await page.locator('.conversation-navigation').getByRole('button', { name: '演示 · ' + backgroundPrompt, exact: true }).waitFor()
 
         assert.deepEqual(nativeDialogs,[])
         await chatContext.close()

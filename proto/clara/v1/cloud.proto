@@ -55,6 +55,7 @@ service CloudService {
   rpc ControlClara(ControlClaraRequest) returns (ControlClaraResponse);
   rpc ListConversations(ListConversationsRequest) returns (ListConversationsResponse);
   rpc ListConversationActivity(ListConversationActivityRequest) returns (ListConversationActivityResponse);
+  rpc WatchConversationWorkspace(WatchConversationWorkspaceRequest) returns (stream WatchConversationWorkspaceResponse);
   rpc MarkConversationRead(MarkConversationReadRequest) returns (MarkConversationReadResponse);
   rpc CreateConversation(CreateConversationRequest) returns (CreateConversationResponse);
   rpc SaveTemporaryConversation(SaveTemporaryConversationRequest) returns (SaveTemporaryConversationResponse);

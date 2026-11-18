@@ -102,6 +102,12 @@ go tool buf lint
 
 浏览器验收使用独立的临时数据库和确定性模型。Go 测试使用本地 SSH/SFTP、S3 兼容 HTTP、企微 WebSocket 和模型中继桩，无需使用生产凭据。
 
+### Ent 持久层验证
+
+Ent Schema 和双后端存储组件尚未接入服务入口；运行中的服务仍使用现有 SQLite 分库。Ent 代码由 `go generate ./ent` 调用固定版本的 `go tool ent` 生成，不需要脚本、Atlas CLI 或托管服务。Go 依赖缓存就绪后可离线生成。
+
+`go test -v ./internal/db/entstore` 默认使用临时 SQLite。要运行同一组 PostgreSQL 用例，将 `TEST_POSTGRES_DSN` 设为本机专用测试库的连接 URL；测试会创建并删除独立的临时 schema，连接用户需有建 schema 权限。不配置时会明确跳过 PostgreSQL 用例。
+
 Face 状态测试使用 `(cd web && bun test ./face-state.test.ts)`；构建前端后可用 `(cd web && CLARA_TEST_FACE_ONLY=1 node verify.mjs)` 单独验证 Face 的 Chromium/Firefox 桌面与移动流程。
 
 运行 `(cd web && bun run dev)` 后打开 `/face-preview.html` 可交互检查十种情绪、运行状态、输入回应、实际尺寸和减少动态；此入口不加入生产构建。`(cd web && node verify-face-motion.mjs)` 验证动作生命周期并生成 `test-results/clara-face-preview.png` 与 `test-results/clara-face-motion.webm`，用于检查静态眼形和动态节奏。

@@ -10,6 +10,7 @@ async function installFaceStream(page, conversations) {
     const snapshots = new Map(conversations.map(conversation => [conversation.id, {
       cursor: '100', messages: [], turns: [], process: [], contextOperations: [],
     }]))
+    const workspace = { entries: conversations.map(conversation => ({ conversation, activity: { id: conversation.id } })) }
     const reads = new Map()
     const subscriptions = new Map()
     const envelope = (value, flags = 0) => {
@@ -25,7 +26,10 @@ async function installFaceStream(page, conversations) {
       emit(id, event) {
         const controller = streams.get(id)
         if (!controller) throw new Error('Face fixture has no active stream for ' + id)
-        controller.enqueue(envelope({event}))
+        controller.enqueue(envelope({timelineEvent: event}))
+      },
+      heartbeat(id) {
+        streams.get(id).enqueue(envelope({}))
       },
       disconnect(id) {
         streams.get(id)?.error(new TypeError('Face fixture connection reset'))
@@ -34,7 +38,11 @@ async function installFaceStream(page, conversations) {
       endConnect(id, code) {
         const controller = streams.get(id)
         if (!controller) throw new Error('Face fixture has no active stream for ' + id)
-        controller.enqueue(envelope(code ? {error: {code, message: 'Face fixture stream ended'}} : {}, 2))
+        if (code === 'failed_precondition') {
+          controller.enqueue(envelope({timelineError: {code: 'TIMELINE_SUBSCRIPTION_CODE_CURSOR_EXPIRED'}}))
+          return
+        }
+        controller.enqueue(envelope({}, 2))
         controller.close()
         streams.delete(id)
       },
@@ -47,21 +55,23 @@ async function installFaceStream(page, conversations) {
     window.fetch = async (input, options) => {
       const url = typeof input === 'string' ? input : input.url
       const method = url?.split('/').at(-1)
-      const watching = method === 'WatchConversation' || method === 'WatchClara'
+      const watching = method === 'WatchConversationWorkspace'
       if (!watching && method !== 'GetTimeline' && method !== 'GetClaraTimeline') return originalFetch(input, options)
       const body = typeof options.body === 'string' ? encoder.encode(options.body) : options.body
       const payload = JSON.parse(decoder.decode(watching ? body.subarray(5) : body))
-      if (!snapshots.has(payload.id)) return originalFetch(input, options)
+      const id = watching ? payload.conversationId : payload.id
+      if (!snapshots.has(id)) return originalFetch(input, options)
       if (!watching) {
-        reads.set(payload.id, (reads.get(payload.id) ?? 0) + 1)
-        return new Response(JSON.stringify(snapshots.get(payload.id)), {headers: {'content-type': 'application/json'}})
+        reads.set(id, (reads.get(id) ?? 0) + 1)
+        return new Response(JSON.stringify(snapshots.get(id)), {headers: {'content-type': 'application/json'}})
       }
-      subscriptions.set(payload.id, (subscriptions.get(payload.id) ?? 0) + 1)
+      subscriptions.set(id, (subscriptions.get(id) ?? 0) + 1)
       const stream = new ReadableStream({
         start(controller) {
-          streams.set(payload.id, controller)
+          streams.set(id, controller)
+          controller.enqueue(envelope({snapshot: workspace}))
           options.signal?.addEventListener('abort', () => {
-            if (streams.get(payload.id) === controller) streams.delete(payload.id)
+            if (streams.get(id) === controller) streams.delete(id)
             try { controller.error(new DOMException('Aborted', 'AbortError')) } catch {}
           }, {once: true})
         },
@@ -246,6 +256,12 @@ export async function verifyFace(browser, {base, name, mobile, viewport, results
       }, {id, value, sequence})
       await page.waitForFunction(({id, reads}) => window.__faceFixture.reads.get(id) > reads, {id, reads})
     }
+    async function advanceIdleTime() {
+      for (let interval = 0; interval < 4; interval++) {
+        await page.clock.fastForward(16000)
+        await page.evaluate(id => window.__faceFixture.heartbeat(id), ordinary.id)
+      }
+    }
 
     await snapshot(ordinary.id, {cursor: '103'}, 101)
     await emit(ordinary.id, 102, 'shy')
@@ -300,7 +316,7 @@ export async function verifyFace(browser, {base, name, mobile, viewport, results
     await page.clock.runFor(1000)
     await expression(ordinaryFace, 'happy')
     await page.locator('.timeline').getByText('表情之间的流式正文完整保留', {exact: false}).waitFor()
-    await page.clock.fastForward(61000)
+    await advanceIdleTime()
     assert.equal(await ordinaryFace.getAttribute('data-sleeping'), 'false', '运行中的 Agent 不打瞌睡')
 
     await snapshot(ordinary.id, {cursor: '115', turns: [{...turn, state: 'completed', finishedAt: String(Date.now())}]}, 114)
@@ -317,7 +333,7 @@ export async function verifyFace(browser, {base, name, mobile, viewport, results
     await page.clock.fastForward(4100)
     await snapshot(ordinary.id, {cursor: '120', turns: [], messages: []}, 119)
     await ordinaryFace.locator(':scope[data-state="idle"]').waitFor()
-    await page.clock.fastForward(61000)
+    await advanceIdleTime()
     await ordinaryFace.locator(':scope[data-sleeping="true"]').waitFor()
     await page.getByRole('textbox', {name: '发送消息', exact: true}).fill('唤醒')
     await ordinaryFace.locator(':scope[data-sleeping="false"]').waitFor()

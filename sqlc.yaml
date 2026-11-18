@@ -34,6 +34,7 @@ sql:
       - internal/db/conversations_v25.sql
       - internal/db/conversations_v26.sql
       - internal/db/conversations_v27.sql
+      - internal/db/conversations_v28.sql
       - internal/db/files.sql
       - internal/db/files_v2.sql
       - internal/db/files_v3.sql

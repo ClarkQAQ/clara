@@ -142,6 +142,9 @@ const (
 	// CloudServiceListConversationActivityProcedure is the fully-qualified name of the CloudService's
 	// ListConversationActivity RPC.
 	CloudServiceListConversationActivityProcedure = "/clara.v1.CloudService/ListConversationActivity"
+	// CloudServiceWatchConversationWorkspaceProcedure is the fully-qualified name of the CloudService's
+	// WatchConversationWorkspace RPC.
+	CloudServiceWatchConversationWorkspaceProcedure = "/clara.v1.CloudService/WatchConversationWorkspace"
 	// CloudServiceMarkConversationReadProcedure is the fully-qualified name of the CloudService's
 	// MarkConversationRead RPC.
 	CloudServiceMarkConversationReadProcedure = "/clara.v1.CloudService/MarkConversationRead"
@@ -420,6 +423,7 @@ type CloudServiceClient interface {
 	ControlClara(context.Context, *connect.Request[v1.ControlClaraRequest]) (*connect.Response[v1.ControlClaraResponse], error)
 	ListConversations(context.Context, *connect.Request[v1.ListConversationsRequest]) (*connect.Response[v1.ListConversationsResponse], error)
 	ListConversationActivity(context.Context, *connect.Request[v1.ListConversationActivityRequest]) (*connect.Response[v1.ListConversationActivityResponse], error)
+	WatchConversationWorkspace(context.Context, *connect.Request[v1.WatchConversationWorkspaceRequest]) (*connect.ServerStreamForClient[v1.WatchConversationWorkspaceResponse], error)
 	MarkConversationRead(context.Context, *connect.Request[v1.MarkConversationReadRequest]) (*connect.Response[v1.MarkConversationReadResponse], error)
 	CreateConversation(context.Context, *connect.Request[v1.CreateConversationRequest]) (*connect.Response[v1.CreateConversationResponse], error)
 	SaveTemporaryConversation(context.Context, *connect.Request[v1.SaveTemporaryConversationRequest]) (*connect.Response[v1.SaveTemporaryConversationResponse], error)
@@ -755,6 +759,12 @@ func NewCloudServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			httpClient,
 			baseURL+CloudServiceListConversationActivityProcedure,
 			connect.WithSchema(cloudServiceMethods.ByName("ListConversationActivity")),
+			connect.WithClientOptions(opts...),
+		),
+		watchConversationWorkspace: connect.NewClient[v1.WatchConversationWorkspaceRequest, v1.WatchConversationWorkspaceResponse](
+			httpClient,
+			baseURL+CloudServiceWatchConversationWorkspaceProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("WatchConversationWorkspace")),
 			connect.WithClientOptions(opts...),
 		),
 		markConversationRead: connect.NewClient[v1.MarkConversationReadRequest, v1.MarkConversationReadResponse](
@@ -1300,6 +1310,7 @@ type cloudServiceClient struct {
 	controlClara                 *connect.Client[v1.ControlClaraRequest, v1.ControlClaraResponse]
 	listConversations            *connect.Client[v1.ListConversationsRequest, v1.ListConversationsResponse]
 	listConversationActivity     *connect.Client[v1.ListConversationActivityRequest, v1.ListConversationActivityResponse]
+	watchConversationWorkspace   *connect.Client[v1.WatchConversationWorkspaceRequest, v1.WatchConversationWorkspaceResponse]
 	markConversationRead         *connect.Client[v1.MarkConversationReadRequest, v1.MarkConversationReadResponse]
 	createConversation           *connect.Client[v1.CreateConversationRequest, v1.CreateConversationResponse]
 	saveTemporaryConversation    *connect.Client[v1.SaveTemporaryConversationRequest, v1.SaveTemporaryConversationResponse]
@@ -1583,6 +1594,11 @@ func (c *cloudServiceClient) ListConversations(ctx context.Context, req *connect
 // ListConversationActivity calls clara.v1.CloudService.ListConversationActivity.
 func (c *cloudServiceClient) ListConversationActivity(ctx context.Context, req *connect.Request[v1.ListConversationActivityRequest]) (*connect.Response[v1.ListConversationActivityResponse], error) {
 	return c.listConversationActivity.CallUnary(ctx, req)
+}
+
+// WatchConversationWorkspace calls clara.v1.CloudService.WatchConversationWorkspace.
+func (c *cloudServiceClient) WatchConversationWorkspace(ctx context.Context, req *connect.Request[v1.WatchConversationWorkspaceRequest]) (*connect.ServerStreamForClient[v1.WatchConversationWorkspaceResponse], error) {
+	return c.watchConversationWorkspace.CallServerStream(ctx, req)
 }
 
 // MarkConversationRead calls clara.v1.CloudService.MarkConversationRead.
@@ -2044,6 +2060,7 @@ type CloudServiceHandler interface {
 	ControlClara(context.Context, *connect.Request[v1.ControlClaraRequest]) (*connect.Response[v1.ControlClaraResponse], error)
 	ListConversations(context.Context, *connect.Request[v1.ListConversationsRequest]) (*connect.Response[v1.ListConversationsResponse], error)
 	ListConversationActivity(context.Context, *connect.Request[v1.ListConversationActivityRequest]) (*connect.Response[v1.ListConversationActivityResponse], error)
+	WatchConversationWorkspace(context.Context, *connect.Request[v1.WatchConversationWorkspaceRequest], *connect.ServerStream[v1.WatchConversationWorkspaceResponse]) error
 	MarkConversationRead(context.Context, *connect.Request[v1.MarkConversationReadRequest]) (*connect.Response[v1.MarkConversationReadResponse], error)
 	CreateConversation(context.Context, *connect.Request[v1.CreateConversationRequest]) (*connect.Response[v1.CreateConversationResponse], error)
 	SaveTemporaryConversation(context.Context, *connect.Request[v1.SaveTemporaryConversationRequest]) (*connect.Response[v1.SaveTemporaryConversationResponse], error)
@@ -2375,6 +2392,12 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 		CloudServiceListConversationActivityProcedure,
 		svc.ListConversationActivity,
 		connect.WithSchema(cloudServiceMethods.ByName("ListConversationActivity")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceWatchConversationWorkspaceHandler := connect.NewServerStreamHandler(
+		CloudServiceWatchConversationWorkspaceProcedure,
+		svc.WatchConversationWorkspace,
+		connect.WithSchema(cloudServiceMethods.ByName("WatchConversationWorkspace")),
 		connect.WithHandlerOptions(opts...),
 	)
 	cloudServiceMarkConversationReadHandler := connect.NewUnaryHandler(
@@ -2957,6 +2980,8 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 			cloudServiceListConversationsHandler.ServeHTTP(w, r)
 		case CloudServiceListConversationActivityProcedure:
 			cloudServiceListConversationActivityHandler.ServeHTTP(w, r)
+		case CloudServiceWatchConversationWorkspaceProcedure:
+			cloudServiceWatchConversationWorkspaceHandler.ServeHTTP(w, r)
 		case CloudServiceMarkConversationReadProcedure:
 			cloudServiceMarkConversationReadHandler.ServeHTTP(w, r)
 		case CloudServiceCreateConversationProcedure:
@@ -3290,6 +3315,10 @@ func (UnimplementedCloudServiceHandler) ListConversations(context.Context, *conn
 
 func (UnimplementedCloudServiceHandler) ListConversationActivity(context.Context, *connect.Request[v1.ListConversationActivityRequest]) (*connect.Response[v1.ListConversationActivityResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.ListConversationActivity is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) WatchConversationWorkspace(context.Context, *connect.Request[v1.WatchConversationWorkspaceRequest], *connect.ServerStream[v1.WatchConversationWorkspaceResponse]) error {
+	return connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.WatchConversationWorkspace is not implemented"))
 }
 
 func (UnimplementedCloudServiceHandler) MarkConversationRead(context.Context, *connect.Request[v1.MarkConversationReadRequest]) (*connect.Response[v1.MarkConversationReadResponse], error) {

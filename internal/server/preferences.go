@@ -159,6 +159,9 @@ func (s *Server) UpdateSidebarSettings(ctx context.Context, req *connect.Request
 		return nil, s.preferenceError(ctx, errPreferencesInvalid)
 	}
 	result, err := s.savePreference(ctx, account.ID, "sidebar", req.Msg.Version, req.Msg.Sidebar)
+	if err == nil {
+		s.Auth.DB.NotifyConversationActivity(account.ID)
+	}
 	return response(&v1.UpdateSidebarSettingsResponse{Preferences: result}, err)
 }
 

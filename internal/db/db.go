@@ -12,7 +12,7 @@ import (
 	"slices"
 
 	"clara-cloud/internal/db/query"
-	_ "modernc.org/sqlite"
+	"modernc.org/sqlite"
 )
 
 //go:embed *.sql
@@ -40,8 +40,9 @@ type Store struct {
 }
 
 type databases struct {
-	root   string
-	stores map[Module]*Store
+	root    string
+	stores  map[Module]*Store
+	changes conversationChanges
 }
 
 func Open(ctx context.Context, root string) (*Store, error) {
@@ -59,7 +60,7 @@ func Open(ctx context.Context, root string) (*Store, error) {
 	}
 	group := &databases{root: root, stores: make(map[Module]*Store)}
 	for _, module := range modules {
-		pool, err := openPool(root, module)
+		pool, err := group.openPool(module, module == Conversations)
 		if err != nil {
 			group.close()
 			return nil, err
@@ -80,7 +81,11 @@ func Open(ctx context.Context, root string) (*Store, error) {
 }
 
 func openPool(root string, module Module) (*sql.DB, error) {
-	path := filepath.Join(root, string(module)+".sqlite3")
+	return (&databases{root: root}).openPool(module, false)
+}
+
+func (d *databases) openPool(module Module, watchConversations bool) (*sql.DB, error) {
+	path := filepath.Join(d.root, string(module)+".sqlite3")
 	file, err := os.OpenFile(path, os.O_CREATE|os.O_RDONLY, 0600)
 	if err != nil {
 		return nil, err
@@ -89,7 +94,14 @@ func openPool(root string, module Module) (*sql.DB, error) {
 		return nil, err
 	}
 	uri := url.URL{Scheme: "file", Path: path, RawQuery: "_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_pragma=journal_mode(DELETE)&_pragma=synchronous(FULL)&_txlock=immediate"}
-	return sql.Open("sqlite", uri.String())
+	connector, err := sqlite.NewConnector(uri.String())
+	if err != nil {
+		return nil, err
+	}
+	if watchConversations {
+		connector = conversationConnector{Connector: connector, primary: module == Conversations, changes: &d.changes}
+	}
+	return sql.OpenDB(connector), nil
 }
 
 func (s *Store) init(ctx context.Context) error {
@@ -112,7 +124,7 @@ func (s *Store) init(ctx context.Context) error {
 			latest = 4
 		}
 		if s.module == Conversations {
-			latest = 27
+			latest = 28
 		}
 		if version < 0 || version > latest {
 			return fmt.Errorf("unknown SQLite schema version %d", version)
@@ -184,7 +196,7 @@ func transact(ctx context.Context, db beginner, run func(*sql.Tx) error) error {
 
 // Atomic opens a dedicated connection so attached schemas never leak into the regular pools.
 func (s *Store) Atomic(ctx context.Context, attach []Module, run func(*sql.Tx) error) error {
-	pool, err := openPool(s.group.root, s.module)
+	pool, err := s.group.openPool(s.module, s.module == Conversations || slices.Contains(attach, Conversations))
 	if err != nil {
 		return err
 	}

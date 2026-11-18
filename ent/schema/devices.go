@@ -1,0 +1,44 @@
+package schema
+
+import (
+	"entgo.io/ent"
+	"entgo.io/ent/dialect/entsql"
+	"entgo.io/ent/schema"
+	"entgo.io/ent/schema/edge"
+	"entgo.io/ent/schema/field"
+	"entgo.io/ent/schema/index"
+)
+
+type Device struct {
+	ent.Schema
+}
+
+func (Device) Annotations() []schema.Annotation {
+	return []schema.Annotation{entsql.Table("devices")}
+}
+
+func (Device) Fields() []ent.Field {
+	return []ent.Field{
+		field.Int64("id"),
+		field.String("account_id"),
+		field.String("alias"),
+		field.String("address"),
+		field.String("username"),
+		field.String("fingerprint"),
+		field.Bool("enabled").Default(true),
+		field.Int64("checked_at").Default(0),
+		field.Bool("connected").Default(false),
+	}
+}
+
+func (Device) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.From("account", Account.Type).Ref("devices").Field("account_id").Unique().Required(),
+	}
+}
+
+func (Device) Indexes() []ent.Index {
+	return []ent.Index{
+		index.Fields("account_id", "alias").Unique(),
+	}
+}

@@ -6,6 +6,7 @@ import {tmpdir} from 'node:os'
 import {join, resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {chromium, firefox} from 'playwright'
+import {watchedConversation} from './verify-conversation-activity.mjs'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const dir = await mkdtemp(join(tmpdir(), 'clara-delegation-'))
@@ -66,14 +67,19 @@ try {
         page.on('pageerror', error => errors.push(error.message))
         await page.addInitScript(token => localStorage.setItem('clara-session', token), token)
         const callbackTime = new Date('2000-01-01T12:00:00Z')
-        await page.route('**/clara.v1.CloudService/GetClaraTimeline', async route => {
-          const response = await route.fetch()
-          const body = await response.json()
-          for (const message of body.messages ?? []) {
-            if (message.role === 'callback') message.createdAt = String(callbackTime.getTime())
+        await page.addInitScript(createdAt => {
+          const fetchUpstream = window.fetch.bind(window)
+          window.fetch = async (input, options) => {
+            const response = await fetchUpstream(input, options)
+            const url = input instanceof Request ? input.url : String(input)
+            if (!response.ok || !url.endsWith('/GetClaraTimeline')) return response
+            const body = await response.json()
+            for (const message of body.messages ?? []) {
+              if (message.role === 'callback') message.createdAt = createdAt
+            }
+            return new Response(JSON.stringify(body), {headers: response.headers})
           }
-          await route.fulfill({response, json: body})
-        })
+        }, String(callbackTime.getTime()))
         await page.goto(base)
         const button = label => page.getByRole('button', {name: label, exact: true})
         const openParent = async (title = 'Clara') => {
@@ -85,7 +91,7 @@ try {
           assert.equal(await body.locator('.delegation-card').count(), 0)
           assert.equal(await body.locator(`time.time[datetime="${callbackTime.toISOString()}"]`).count(), 0)
         }
-        const watch = page.waitForRequest('**/clara.v1.CloudService/WatchClara')
+        const watch = page.waitForRequest(request => watchedConversation(request) === parent.id)
         await openParent()
         await watch
         await rpc('SendClaraMessage', {id: parent.id, text: 'DELEGATION_TEST ASK', requestId: 'complete-loop'}, token)
