@@ -50,6 +50,18 @@ type AgentContext struct {
 	PromptWindow []byte
 }
 
+type AgentContextRunUsage struct {
+	ConversationID     string
+	RunID              string
+	Calls              int64
+	ReportedCalls      int64
+	InputTokens        int64
+	OutputTokens       int64
+	TotalTokens        int64
+	CacheReadTokens    int64
+	CacheReportedCalls int64
+}
+
 type ApiKey struct {
 	Digest    string
 	AccountID string

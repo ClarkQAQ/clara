@@ -64,7 +64,7 @@ func (s *Server) rpcError(ctx context.Context, err error) error {
 		code = connect.CodeInvalidArgument
 	case errors.Is(err, agent.ErrQueueChanged):
 		code = connect.CodeAborted
-	case errors.Is(err, blob.ErrDirectoryNotEmpty), errors.Is(err, agent.ErrQueuePaused), errors.Is(err, agent.ErrLocked),
+	case errors.Is(err, blob.ErrDirectoryNotEmpty), errors.Is(err, agent.ErrQueuePaused), errors.Is(err, agent.ErrLocked), errors.Is(err, agent.ErrContextChanged),
 		errors.Is(err, agent.ErrTemporaryConversation), errors.Is(err, agent.ErrAutomationPaused),
 		errors.Is(err, agent.ErrAutomationRunRequiresCron), errors.Is(err, agent.ErrAutomationInboxTokenUnreadable):
 		code = connect.CodeFailedPrecondition

@@ -53,3 +53,34 @@ UPDATE turns SET checkpoint = NULL WHERE conversation_id = ? AND checkpoint IS N
 
 -- name: ClearProjectGoalSummary :exec
 UPDATE goals SET summary = '' WHERE conversation_id = ?;
+
+-- name: AddAgentContextUsage :exec
+INSERT INTO agent_context_run_usage(conversation_id,run_id,calls,reported_calls,input_tokens,output_tokens,total_tokens,cache_read_tokens,cache_reported_calls)
+VALUES(?,?,1,?,?,?,?,?,?)
+ON CONFLICT(conversation_id,run_id) DO UPDATE SET
+  calls=calls+excluded.calls, reported_calls=reported_calls+excluded.reported_calls,
+  input_tokens=input_tokens+excluded.input_tokens, output_tokens=output_tokens+excluded.output_tokens,
+  total_tokens=total_tokens+excluded.total_tokens, cache_read_tokens=cache_read_tokens+excluded.cache_read_tokens,
+  cache_reported_calls=cache_reported_calls+excluded.cache_reported_calls;
+
+-- name: LatestAgentContextUsage :one
+SELECT r.id AS run_id,r.state,r.finished_at,
+  CAST(coalesce(u.calls,0) AS INTEGER) AS calls,
+  CAST(coalesce(u.reported_calls,0) AS INTEGER) AS reported_calls,
+  CAST(coalesce(u.input_tokens,0) AS INTEGER) AS input_tokens,
+  CAST(coalesce(u.output_tokens,0) AS INTEGER) AS output_tokens,
+  CAST(coalesce(u.total_tokens,0) AS INTEGER) AS total_tokens,
+  CAST(coalesce(u.cache_read_tokens,0) AS INTEGER) AS cache_read_tokens,
+  CAST(coalesce(u.cache_reported_calls,0) AS INTEGER) AS cache_reported_calls
+FROM (
+  SELECT candidate.id,candidate.conversation_id,candidate.state,candidate.finished_at FROM runs candidate
+  WHERE candidate.conversation_id=sqlc.arg(conversation_id) AND candidate.finished_at>0
+    AND candidate.rowid>(SELECT context_floor FROM conversations WHERE id=sqlc.arg(conversation_id))
+  ORDER BY candidate.finished_at DESC,candidate.rowid DESC LIMIT 1
+) r LEFT JOIN agent_context_run_usage u ON u.conversation_id=r.conversation_id AND u.run_id=r.id;
+
+-- name: AgentActiveContextRun :one
+SELECT r.id, r.state, r.model_alias, r.reasoning_effort, CAST(coalesce(r.plan_mode, c.plan_mode) AS INTEGER) AS plan_mode
+FROM runs r JOIN conversations c ON c.id = r.conversation_id
+WHERE r.conversation_id = ? AND r.state IN ('running','queued')
+ORDER BY (r.state = 'running') DESC, r.started_at DESC, r.id DESC LIMIT 1;

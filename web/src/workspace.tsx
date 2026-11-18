@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react'
 import { Check, ChevronDown, ChevronLeft, ChevronRight, File, Folder, RotateCcw, Search, Zap } from 'lucide-react'
 import { api } from './api'
 import { Dialog } from './dialog'
@@ -16,13 +16,17 @@ const maxEffortParticles=[
   [48,23],[55,53],[63,71],[71,37],[79,61],[87,30],[94,55],
 ]
 
-export function ModelPicker({ catalog, choice, change, refresh }: {
-  catalog?:ListModelsResponse;choice:ModelChoice;change:(choice:ModelChoice)=>Promise<void>;refresh:()=>void
+export type ModelPickerHandle = { open: () => void; close: () => void }
+
+export function ModelPicker({ ref, catalog, choice, change, refresh, onTriggerOpen }: {
+  ref?: Ref<ModelPickerHandle>;catalog?:ListModelsResponse;choice:ModelChoice;change:(choice:ModelChoice)=>Promise<void>;refresh:()=>void;onTriggerOpen?:()=>void
 }) {
   const [open,setOpen]=useState<'current'|'models'>()
   const [saving,setSaving]=useState(false)
   const anchor=useRef<HTMLDivElement>(null)
   const trigger=useRef<HTMLButtonElement>(null)
+  const panel=useRef<HTMLDivElement>(null)
+  const focusPanel=useRef(false)
   const alias=choice.alias || catalog?.defaultAlias || ''
   const model=catalog?.models.find(item=>item.alias===alias)
   const levels=modelReasoningLevels(model)
@@ -38,6 +42,22 @@ export function ModelPicker({ catalog, choice, change, refresh }: {
   const label=current?.label??'默认强度'
   const title=model?.displayName||alias||'选择模型'
   const pending=useRef(false)
+  function openPicker() {
+    refresh()
+    setOpen('current')
+  }
+  useImperativeHandle(ref, () => ({
+    open() {
+      focusPanel.current = true
+      openPicker()
+    },
+    close: () => setOpen(undefined),
+  }))
+  useLayoutEffect(() => {
+    if (!open || !focusPanel.current) return
+    focusPanel.current = false
+    panel.current?.focus({preventScroll: true})
+  }, [open])
   useEffect(()=>{
     if(!open)return
     const outside=(event:PointerEvent)=>{if(!anchor.current?.contains(event.target as Node))setOpen(undefined)}
@@ -66,15 +86,20 @@ export function ModelPicker({ catalog, choice, change, refresh }: {
     void select({...choice,effort},true)
   }
   return <div className="model-anchor" ref={anchor}>
-    <TooltipButton ref={trigger} className="model-trigger" label="选择模型" tooltip="选择模型和推理强度" aria-expanded={!!open} onClick={()=>{
-      if(!open)refresh()
-      setOpen(open ? undefined : 'current')
-    }}>
+    <TooltipButton ref={trigger} className="model-trigger" label="选择模型" tooltip="选择模型和推理强度" aria-expanded={!!open}
+      onFocus={event => {if (open) event.preventDefault()}} onPointerEnter={event => {if (open) event.preventDefault()}}
+      onClick={()=>{
+        if (open) setOpen(undefined)
+        else {
+          onTriggerOpen?.()
+          openPicker()
+        }
+      }}>
       <b>{title}</b>
       {selected && <span data-highest={selected.level===highestLevel}>{selected.label}</span>}
       <ChevronDown />
     </TooltipButton>
-    {open==='current' && levels.length>0 && <div className="model-popover effort-popover" role="group" aria-label="推理强度"
+    {open==='current' && levels.length>0 && <div ref={panel} tabIndex={-1} className="model-popover effort-popover" role="group" aria-label="推理强度"
       data-level={level} data-highest={level===highestLevel}>
       <div className="effort-heading">
         <Zap className="effort-mark" aria-hidden="true" />
@@ -109,7 +134,7 @@ export function ModelPicker({ catalog, choice, change, refresh }: {
           onBlur={()=>{if(draft && !pending.current)commit(draft)}} />
       </div>
     </div>}
-    {(open==='models' || (open==='current' && !levels.length)) && <div className="model-popover model-list" role="group" aria-label="模型目录">
+    {(open==='models' || (open==='current' && !levels.length)) && <div ref={panel} tabIndex={-1} className="model-popover model-list" role="group" aria-label="模型目录">
       <p>选择模型</p>
       {catalog?.models.map(item=><button type="button" className="nav-row" key={item.alias} disabled={saving}
         aria-pressed={alias===item.alias}

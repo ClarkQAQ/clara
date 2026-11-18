@@ -16,6 +16,7 @@ import (
 	"clara-cloud/internal/db"
 	"clara-cloud/internal/db/query"
 	"clara-cloud/internal/device"
+	"clara-cloud/internal/logging"
 	"clara-cloud/internal/relay"
 	"clara-cloud/internal/secret"
 	"clara-cloud/internal/speech"
@@ -64,6 +65,9 @@ type Service struct {
 }
 
 func New(database *db.Store, blobs *blob.Store, devices *device.Service, language model.LanguageModel, limit int, logger *slog.Logger) *Service {
+	if logger == nil {
+		logger = slog.Default()
+	}
 	s := &Service{DB: database.For(db.Conversations), Blobs: blobs, Devices: devices, Model: language, MaxTurns: limit, Log: logger,
 		wake: make(chan struct{}, 1), active: make(map[string]context.CancelFunc), activeAccounts: make(map[string]string), runningConversations: make(map[string]bool)}
 	s.titleWake = make(chan struct{}, 1)
@@ -562,6 +566,7 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 		return insertEvent(ctx, tx, conversation, turn, "message", "")
 	})
 	if err == nil {
+		s.Log.DebugContext(logging.WithRunID(ctx, turn), "agent message accepted", "conversation_id", conversation)
 		s.signal()
 	}
 	return turn, err
@@ -569,6 +574,7 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 
 func (s *Service) Stop(ctx context.Context, account, conversation string, manager bool, expected ...string) error {
 	var turn string
+	status := "stopped"
 	err := s.DB.Transaction(ctx, func(tx *sql.Tx) error {
 		c, err := mutableConversation(ctx, query.New(tx), account, conversation)
 		if err != nil {
@@ -615,7 +621,7 @@ func (s *Service) Stop(ctx context.Context, account, conversation string, manage
 		if err := recoverDeliveries(ctx, tx, turn, state); err != nil {
 			return err
 		}
-		status, detail := "stopped", ""
+		detail := ""
 		if state.recoverPending() {
 			status, detail = "interrupted", "有操作结果未知。请核对状态后确认继续。"
 		}
@@ -627,6 +633,7 @@ func (s *Service) Stop(ctx context.Context, account, conversation string, manage
 			cancel()
 		}
 		s.mu.Unlock()
+		s.Log.DebugContext(logging.WithRunID(ctx, turn), "agent run finished", "conversation_id", conversation, "status", status)
 	}
 	return err
 }
@@ -664,7 +671,7 @@ func (s *Service) Run(ctx context.Context) {
 			return
 		}
 		if err := s.dispatch(ctx); err != nil && ctx.Err() == nil {
-			s.Log.Error("dispatch turn", "error", err)
+			s.Log.ErrorContext(ctx, "agent dispatch failed", "kind", "ordinary", "error_type", fmt.Sprintf("%T", err))
 		}
 		select {
 		case <-ctx.Done():
@@ -706,7 +713,8 @@ func (s *Service) dispatch(ctx context.Context) error {
 		s.workers.Go(func() {
 			defer s.release(j, cancel)
 			if err := s.run(run, j); err != nil && run.Err() == nil {
-				s.Log.Error("run turn", "turn", j.turn, "conversation", j.conversation, "error", fmt.Sprintf("%T", err))
+				s.Log.ErrorContext(logging.WithRunID(run, j.turn), "agent run failed", "conversation_id", j.conversation,
+					"kind", j.kind, "error_type", fmt.Sprintf("%T", err))
 			}
 		})
 	}

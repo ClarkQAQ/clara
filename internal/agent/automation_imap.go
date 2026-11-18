@@ -49,7 +49,7 @@ func (s *Service) RunAutomationIMAP(ctx context.Context) {
 	for ctx.Err() == nil {
 		polls, err := s.DueAutomationIMAPPolls(ctx, now())
 		if err != nil && ctx.Err() == nil {
-			s.Log.Warn("IMAP poll lookup failed", "error_type", fmt.Sprintf("%T", err))
+			s.Log.WarnContext(ctx, "IMAP poll lookup failed", "error_type", fmt.Sprintf("%T", err))
 		}
 		var workers sync.WaitGroup
 		for _, poll := range polls[:min(automationIMAPParallel, len(polls))] {
@@ -65,6 +65,7 @@ func (s *Service) RunAutomationIMAP(ctx context.Context) {
 }
 
 func (s *Service) pollAutomationIMAP(ctx context.Context, poll AutomationIMAPPoll) {
+	started := time.Now()
 	var result imapMailboxRead
 	status := ""
 	password, err := s.AutomationSecrets.OpenText(automationIMAPScope(poll.AutomationID), poll.IMAPPassword)
@@ -85,9 +86,17 @@ func (s *Service) pollAutomationIMAP(ctx context.Context, poll AutomationIMAPPol
 	if result.more {
 		nextPollAt = now()
 	}
-	if err := s.CommitAutomationIMAPPoll(ctx, poll, result.uidValidity, result.lastUID, nextPollAt, result.messages, status); err != nil && ctx.Err() == nil {
-		s.Log.Warn("IMAP poll persistence failed", "automation", poll.AutomationID, "error_type", fmt.Sprintf("%T", err))
+	if err := s.CommitAutomationIMAPPoll(ctx, poll, result.uidValidity, result.lastUID, nextPollAt, result.messages, status); err != nil {
+		if ctx.Err() == nil {
+			s.Log.WarnContext(ctx, "IMAP poll persistence failed", "automation_id", poll.AutomationID, "error_type", fmt.Sprintf("%T", err))
+		}
+		return
 	}
+	if status != "" {
+		s.Log.WarnContext(ctx, "IMAP poll failed", "automation_id", poll.AutomationID, "reason", status, "duration", time.Since(started))
+		return
+	}
+	s.Log.DebugContext(ctx, "IMAP poll finished", "automation_id", poll.AutomationID, "message_count", len(result.messages), "more", result.more, "duration", time.Since(started))
 }
 
 type imapDial func(context.Context, string, int64) (net.Conn, error)

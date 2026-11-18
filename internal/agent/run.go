@@ -15,6 +15,7 @@ import (
 	"clara-cloud/internal/agent/prompts"
 	"clara-cloud/internal/agentfs"
 	"clara-cloud/internal/db/query"
+	"clara-cloud/internal/logging"
 	"clara-cloud/internal/relay"
 	"clara-code/pkg/core"
 	"clara-code/pkg/core/prompt"
@@ -61,6 +62,7 @@ func (s *Service) run(ctx context.Context, j job) error {
 }
 
 func (s *Service) execute(ctx context.Context, j job, stream func(context.Context, job, *checkpoint, model.LanguageModel) error, checkCompletion func(context.Context, job, *checkpoint) error) error {
+	ctx = logging.WithRunID(ctx, j.turn)
 	state, err := s.begin(ctx, j)
 	if err != nil {
 		return err
@@ -76,6 +78,7 @@ func (s *Service) execute(ctx context.Context, j job, stream func(context.Contex
 	if j.retiredMode == "" {
 		if err := s.recoverQuestions(ctx, j, state); err != nil {
 			if errors.Is(err, errQuestionPending) {
+				s.Log.DebugContext(ctx, "agent run waiting for user input")
 				return nil
 			}
 			return err
@@ -127,6 +130,7 @@ func (s *Service) execute(ctx context.Context, j job, stream func(context.Contex
 		}
 		language, modelErr := s.languageModel(ctx, j.account, j.modelAlias, j.effort)
 		if language == nil || modelErr != nil {
+			s.Log.WarnContext(ctx, "agent model unavailable", "error_type", fmt.Sprintf("%T", modelErr))
 			detail := "尚未配置模型。"
 			if errors.Is(modelErr, relay.ErrModel) {
 				detail = modelErr.Error()
@@ -138,6 +142,7 @@ func (s *Service) execute(ctx context.Context, j job, stream func(context.Contex
 				return ctx.Err()
 			}
 			if errors.Is(err, errQuestionPending) {
+				s.Log.DebugContext(ctx, "agent run waiting for user input")
 				return nil
 			}
 			if state.recoverPending() {
@@ -146,7 +151,7 @@ func (s *Service) execute(ctx context.Context, j job, stream func(context.Contex
 			if errors.Is(err, ErrTokenQuota) {
 				return s.finish(ctx, j, state, "failed", ErrTokenQuota.Error())
 			}
-			s.Log.Warn("model or checkpoint failed", "turn", j.turn, "error_type", fmt.Sprintf("%T", err))
+			s.Log.WarnContext(ctx, "agent model or checkpoint failed", "error_type", fmt.Sprintf("%T", err))
 			return s.finish(ctx, j, state, "failed", "运行未完成。请检查模型或服务状态后重试。")
 		}
 		state.Complete = true
@@ -158,6 +163,7 @@ func (s *Service) execute(ctx context.Context, j job, stream func(context.Contex
 
 func (s *Service) begin(ctx context.Context, j job) (*checkpoint, error) {
 	var state *checkpoint
+	var resumed bool
 	err := s.DB.Transaction(ctx, func(tx *sql.Tx) error {
 		q := query.New(tx)
 		run, err := q.AgentRunForStart(ctx, j.turn)
@@ -182,6 +188,7 @@ func (s *Service) begin(ctx context.Context, j job) (*checkpoint, error) {
 		}
 
 		if run.State == "running" {
+			resumed = true
 			var pendingOperation string
 			if state.Rewrite != nil {
 				pendingOperation = state.Rewrite.Operation
@@ -205,6 +212,9 @@ func (s *Service) begin(ctx context.Context, j job) (*checkpoint, error) {
 		}
 		return insertEvent(ctx, tx, j.conversation, j.turn, "state", "running")
 	})
+	if err == nil && state != nil {
+		s.Log.DebugContext(ctx, "agent run started", "conversation_id", j.conversation, "kind", j.kind, "resumed", resumed)
+	}
 	return state, err
 }
 
@@ -465,25 +475,15 @@ func (s *Service) receive(ctx context.Context, j job, state *checkpoint) ([]mode
 	return input, nil
 }
 
-type toolSetup struct {
-	remote   bool
-	messages func(func() string) []tool.Tool
-}
-
-func (s *Service) assemble(ctx context.Context, j job, setup toolSetup) ([]tool.Tool, func() string, error) {
+func (s *Service) assembleTools(j job) ([]tool.Tool, func() string) {
 	var workspace atomic.Value
 	root := workspaceRoot(j.project)
 	workspace.Store(agentfs.WorkspaceCwd(j.cwd, root))
 	cwd := func() string { return workspace.Load().(string) }
-	remote := setup.remote && root == ""
+	remote := j.kind == "clara" && root == ""
 	workspaceOptions := j.workspaceOptions()
 	files := agentfs.Files{Store: s.Blobs, Devices: s.Devices, Account: j.account, LocalRoot: root, CwdSource: cwd,
 		RemoteAllowed: remote, WorkspaceOptions: workspaceOptions}
-	if root != "" {
-		if err := s.Blobs.Mkdir(ctx, j.account, root, 0755, true); err != nil {
-			return nil, nil, err
-		}
-	}
 	tools := files.Tools().All()
 	namespace := agentfs.Namespace{Store: s.Blobs, Account: j.account, Root: root, WorkspaceOptions: workspaceOptions}
 	tools = append(tools, agentfs.CommandToolWithNamespace(namespace, s.Devices, cwd, remote), s.searchTool(j.account, j.conversation),
@@ -491,7 +491,11 @@ func (s *Service) assemble(ctx context.Context, j job, setup toolSetup) ([]tool.
 	if j.memoryAllowed() {
 		tools = append(tools, s.memoryTools(j.account)...)
 	}
-	tools = append(tools, setup.messages(cwd)...)
+	if j.kind == "clara" {
+		tools = append(tools, s.Clara.messagingTools(j, cwd)...)
+	} else {
+		tools = append(tools, s.sendFileTool(j, cwd))
+	}
 	tools = append(tools, s.faceExpressionTool(j))
 	if s.Speech != nil && s.Speech.Enabled() {
 		tools = append(tools, s.speechTool(j))
@@ -504,25 +508,38 @@ func (s *Service) assemble(ctx context.Context, j job, setup toolSetup) ([]tool.
 	if j.inPlanMode() {
 		tools = tool.PlanTools(tools)
 	}
-	return tools, cwd, nil
+	return tools, cwd
 }
 
 func (s *Service) stream(ctx context.Context, j job, state *checkpoint, language model.LanguageModel) error {
-	items, cwd, err := s.assemble(ctx, j, toolSetup{
-		messages: func(cwd func() string) []tool.Tool { return []tool.Tool{s.sendFileTool(j, cwd)} },
-	})
-	if err != nil {
-		return err
+	return s.streamConversation(ctx, j, state, language, codingRole)
+}
+
+func (s *Service) streamConversation(ctx context.Context, j job, state *checkpoint, language model.LanguageModel, role agentRole) error {
+	if root := workspaceRoot(j.project); root != "" {
+		if err := s.Blobs.Mkdir(ctx, j.account, root, 0755, true); err != nil {
+			return err
+		}
 	}
-	return s.streamModel(ctx, j, state, language, items, cwd, codingRole)
+	tools, cwd := s.assembleTools(j)
+	return s.streamModel(ctx, j, state, language, tools, cwd, role)
+}
+
+func (s *Service) appendRunTools(ctx context.Context, j job, tools []tool.Tool, language model.LanguageModel, editor *contextEditor, tasks *tool.TaskScope, stepUsage *model.Usage) []tool.Tool {
+	if j.kind == "ordinary" {
+		tools = append(tools, s.questionTool(ctx, j, stepUsage))
+	}
+	tools = append(tools, editor.tools(language)...)
+	if !j.inPlanMode() {
+		tools = append(tools, tool.SpawnAgent(tasks), tool.RunTask(tasks), tool.SendMessage(tasks), tool.FollowupTask(tasks),
+			tool.WaitAgent(tasks), tool.ListAgents(tasks), tool.CloseAgent(tasks), tool.InterruptAgent(tasks))
+	}
+	return tools
 }
 
 func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, language model.LanguageModel, tools []tool.Tool, cwd func() string, role agentRole) error {
 	details := role == codingRole
 	var stepUsage model.Usage
-	if details {
-		tools = append(tools, s.questionTool(ctx, j, &stepUsage))
-	}
 	var currentPrompt requestPrompt
 	var nextWindow json.RawMessage
 	var childMemory atomic.Pointer[memoryChange]
@@ -559,7 +576,6 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 		editor.replacement = state.Rewrite.History
 		editor.prefix = state.Rewrite.Prefix
 	}
-	tools = append(tools, editor.tools(language)...)
 	var steeringErr error
 	drain := func() []model.Message {
 		if steeringErr != nil || state.Complete {
@@ -607,8 +623,8 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			defer cancel()
 			_ = tasks.Close(cleanup)
 		}()
-		tools = append(tools, tool.SpawnAgent(tasks), tool.RunTask(tasks), tool.SendMessage(tasks), tool.FollowupTask(tasks), tool.WaitAgent(tasks), tool.ListAgents(tasks), tool.CloseAgent(tasks), tool.InterruptAgent(tasks))
 	}
+	tools = s.appendRunTools(ctx, j, tools, language, editor, tasks, &stepUsage)
 	engine := core.NewAgent(language, core.WithTools(tools...), core.WithMaxSteps(40))
 	var options model.ProviderOptions
 	if j.effort != "" {
@@ -617,12 +633,19 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 	toolCalls := make(map[string]int64)
 	progressSaved := false
 	var reasoning *relay.ReasoningCapture
+	var stepNumber int
+	var stepStarted time.Time
 	stopPreview := func() {}
 	defer func() { stopPreview() }()
 	_, err := engine.Stream(ctx, core.AgentStreamCall{
 		ProviderOptions: options,
 		Messages:        state.History,
 		Steer:           drain,
+		OnStepStart: func(step int) error {
+			stepNumber, stepStarted = step, time.Now()
+			s.Log.DebugContext(ctx, "agent model step started", "step", step)
+			return nil
+		},
 		PrepareStep: func(ctx context.Context, step core.PrepareStepFunctionOptions) (context.Context, core.PrepareStepResult, error) {
 			if steeringErr != nil {
 				return ctx, core.PrepareStepResult{}, steeringErr
@@ -740,18 +763,23 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 		OnModelMessages: func(messages []model.Message) error {
 			state.Staged, state.Results, state.Effects = messages, make(map[string]model.Message), make(map[string]bool)
 			clear(toolCalls)
-			if !details {
-				return s.save(ctx, j, state)
-			}
-			stopPreview()
 			var progress string
-			if !state.StagedFinal {
-				progress = toolProgress(messages)
+			if details {
+				stopPreview()
+				if !state.StagedFinal {
+					progress = toolProgress(messages)
+				}
 			}
 			progressSaved = progress != ""
 			return s.DB.Transaction(ctx, func(tx *sql.Tx) error {
 				if err := writeCheckpoint(ctx, tx, j.turn, state); err != nil {
 					return err
+				}
+				if err := recordContextUsage(ctx, tx, j, stepUsage); err != nil {
+					return err
+				}
+				if !details {
+					return nil
 				}
 				if reasoning != nil {
 					if err := saveReasoningText(ctx, tx, j, reasoning.Text()); err != nil {
@@ -860,6 +888,8 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			if details && state.Complete {
 				marker = "final"
 			}
+			s.Log.DebugContext(ctx, "agent model step finished", "step", stepNumber, "duration", time.Since(stepStarted),
+				"input_tokens", step.Usage.InputTokens, "output_tokens", step.Usage.OutputTokens)
 			return s.emitRunning(ctx, j, "step", marker)
 		},
 	})
@@ -889,15 +919,22 @@ func (s *Service) complete(ctx context.Context, j job, state *checkpoint) (bool,
 		done = true
 		return finishTurn(ctx, tx, j, state, "completed", "")
 	})
+	if err == nil {
+		s.Log.DebugContext(ctx, "agent run finished", "status", "completed")
+	}
 	return done, err
 }
 
 func (s *Service) finish(ctx context.Context, j job, state *checkpoint, status, detail string) error {
 	write, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	return s.DB.Transaction(write, func(tx *sql.Tx) error {
+	err := s.DB.Transaction(write, func(tx *sql.Tx) error {
 		return finishTurn(write, tx, j, state, status, detail)
 	})
+	if err == nil {
+		s.Log.DebugContext(ctx, "agent run finished", "status", status)
+	}
+	return err
 }
 
 func finishTurn(ctx context.Context, tx *sql.Tx, j job, state *checkpoint, status, detail string) error {

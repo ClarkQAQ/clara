@@ -166,7 +166,7 @@ try {
           await page.getByLabel('邮箱').fill(name + '@test.example')
           await page.getByLabel('密码').fill('reply-fixture-password')
           await button('注册').click()
-          await page.getByRole('textbox', {name: '交给 Clara Cloud'}).fill('验证分块')
+          await page.getByRole('textbox', {name: '交给 Clara'}).fill('验证分块')
           await button('发送消息').click()
           await thinking.waitFor()
           assert.equal(await thinking.evaluate(node => getComputedStyle(node).animationName), mobile ? 'none' : 'thinking-wave')
@@ -372,7 +372,7 @@ try {
           await checkContent()
           await button('聊天选项').click()
           await button('进入计划模式').click()
-          await page.getByText('计划模式', {exact: true}).waitFor()
+          await page.locator('.composer-plan-mode').waitFor()
           await send('计划模式验证结束帧')
           const plan = page.getByRole('region', {name: '计划过程'}).last()
           await checkThinking(plan)
@@ -401,7 +401,7 @@ try {
 
           if (mobile) await button('展开导航').click()
           await page.locator('.nav-shortcuts').getByRole('button', {name: '新聊天', exact: true}).click()
-          await page.getByRole('textbox', {name: '交给 Clara Cloud'}).fill('短聊天无摘要')
+          await page.getByRole('textbox', {name: '交给 Clara'}).fill('短聊天无摘要')
           await button('发送消息').click()
           await page.getByText('普通完整回复', {exact: true}).waitFor()
           await page.locator('.chat-content').evaluate(content => {

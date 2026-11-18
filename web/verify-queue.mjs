@@ -34,7 +34,7 @@ async function verifyQueueSteering(page,token,temporary) {
  const toggle=button('临时聊天')
  await toggle.waitFor()
  if(temporary)await toggle.click()
- await page.getByRole('textbox',{name:temporary?'发送消息':'交给 Clara Cloud',exact:true}).fill(prompt)
+ await page.getByRole('textbox',{name:temporary?'发送消息':'交给 Clara',exact:true}).fill(prompt)
  const created=page.waitForResponse('**/clara.v1.CloudService/CreateConversation')
  await button('发送消息').click()
  const {conversation}=await (await created).json()
@@ -224,7 +224,8 @@ try {
     await page.reload()
     if(await page.locator('.home-greeting').count()) {if(mobile)await button('展开导航').click();await button('队列测试').click()}
     if(mobile)await button('展开导航').click()
-    await button('设置').click()
+    await button('账号菜单').click()
+    await page.getByRole('group',{name:'账号菜单',exact:true}).getByRole('button',{name:'设置',exact:true}).click()
     await page.getByRole('heading',{name:'常规',exact:true}).waitFor()
     const settings=page.getByRole('group',{name:'后续消息处理方式'})
     await settings.waitFor()

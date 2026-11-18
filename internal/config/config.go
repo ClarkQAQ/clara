@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"log/slog"
 	"os"
 	"time"
 
@@ -36,10 +37,18 @@ type Env struct {
 	BillingCurrency string `env:"BILLING_CURRENCY" envDefault:""`
 	// RequestLogBodyLimitBytes caps each stored request and response body.
 	RequestLogBodyLimitBytes int `env:"REQUEST_LOG_BODY_LIMIT_BYTES" envDefault:"2097152"`
-	// StdLogLevel is the minimum severity written to standard output.
+	// Debug enables debug logs on the console and in the optional log file.
+	Debug bool `env:"DEBUG" envDefault:"false"`
+	// StdLogLevel is the minimum severity written to local logs.
 	StdLogLevel string `env:"STD_LOG_LEVEL" envDefault:"info"`
 	// LogFile optionally receives a structured JSON copy of deployment logs.
 	LogFile string `env:"LOG_FILE" envDefault:""`
+	// GluglogEndpoint is the base HTTP URL of the optional remote log collector.
+	GluglogEndpoint string `env:"GLUGLOG_ENDPOINT" envDefault:""`
+	// GluglogTenantID selects the tenant used by the remote log collector.
+	GluglogTenantID string `env:"GLUGLOG_TENANT_ID" envDefault:"default"`
+	// GluglogLevel is the minimum severity sent to the remote log collector.
+	GluglogLevel slog.Level `env:"GLUGLOG_LEVEL" envDefault:"info"`
 	// SSHPrivateKey is a base64 OpenSSH private key produced by keygen.
 	SSHPrivateKey string `env:"SECRETS_SSH_PRIVATE_KEY" envDefault:""`
 	// BlobBackend is localfs or s3fs.
@@ -109,6 +118,17 @@ type Env struct {
 	QuotaConcurrentTurns int `env:"QUOTA_RUNS_CONCURRENT" envDefault:"4"`
 	// WebSessionKey signs short-lived file downloads. Generate it with keygen.
 	WebSessionKey string `env:"WEB_SESSION_KEY" envDefault:""`
+}
+
+func (e Env) ConsoleLogLevel() slog.Level {
+	if e.Debug {
+		return slog.LevelDebug
+	}
+	var level slog.Level
+	if err := level.UnmarshalText([]byte(e.StdLogLevel)); err != nil {
+		return slog.LevelInfo
+	}
+	return level
 }
 
 func Load() (Env, error) {

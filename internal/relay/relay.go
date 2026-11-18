@@ -46,6 +46,9 @@ func New(database *db.Store, authentication auth.Service, cfg config.Env, logger
 	if err != nil {
 		return nil, err
 	}
+	if logger == nil {
+		logger = slog.Default()
+	}
 	return &Service{
 		DB: database.For(db.Routing), Auth: authentication, Config: cfg, Log: logger, key: key,
 		logs: requestlog.New(database), client: newHTTPClient(45 * time.Second), titleClient: newHTTPClient(0), upstreamIdle: 2 * time.Minute,

@@ -12,11 +12,6 @@ import (
 	"clara-cloud/internal/blob"
 )
 
-func (s *Server) registerIndexRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("/library/index", s.libraryAuth(s.manageIndex))
-	mux.HandleFunc("/library/index/file", s.libraryAuth(s.indexFile))
-}
-
 func (s *Server) manageIndex(w http.ResponseWriter, r *http.Request, account string) {
 	args := r.URL.Query()
 	name := args.Get("path")

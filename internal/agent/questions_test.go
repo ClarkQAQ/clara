@@ -75,6 +75,10 @@ func TestSynchronousQuestionSuspendsAndRestoresToolResult(t *testing.T) {
 	if usage, err := monthUsage(ctx, s.DB, "one"); err != nil || usage != 5 {
 		t.Fatalf("suspended step usage = %d, %v", usage, err)
 	}
+	if usage, err := readLatestContextUsage(ctx, s.DB.Q, chat.ID); err != nil || usage == nil ||
+		usage.RunID != j.turn || usage.Calls != 2 || usage.ReportedCalls != 1 || usage.TotalTokens != 5 {
+		t.Fatalf("suspended run observed usage = %+v, %v", usage, err)
+	}
 	countTest(t, s, 1, "SELECT count(*) FROM events WHERE kind='question.answered'")
 }
 

@@ -4,12 +4,14 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"strings"
 	"sync"
 	"time"
 
 	"clara-cloud/internal/agent/prompts"
 	"clara-cloud/internal/db/query"
+	"clara-cloud/internal/logging"
 	"clara-code/pkg/model"
 	"clara-code/pkg/tool"
 	"clara-code/pkg/util/id"
@@ -33,7 +35,7 @@ func (r *ResidentRuntime) Run(ctx context.Context) {
 	defer ticker.Stop()
 	for ctx.Err() == nil {
 		if err := r.dispatch(ctx); err != nil && ctx.Err() == nil {
-			r.service.Log.Error("resident dispatch", "error", err)
+			r.service.Log.ErrorContext(ctx, "agent dispatch failed", "kind", "clara", "error_type", fmt.Sprintf("%T", err))
 		}
 		select {
 		case <-ctx.Done():
@@ -69,7 +71,8 @@ func (r *ResidentRuntime) dispatch(ctx context.Context) error {
 		r.workers.Go(func() {
 			defer s.release(j, cancel)
 			if err := s.execute(run, j, r.stream, r.checkReply); err != nil && run.Err() == nil {
-				s.Log.Error("resident run", "run", j.turn, "error", err)
+				s.Log.ErrorContext(logging.WithRunID(run, j.turn), "agent run failed", "conversation_id", j.conversation,
+					"kind", j.kind, "error_type", fmt.Sprintf("%T", err))
 			}
 		})
 	}
@@ -117,19 +120,14 @@ func (s *Service) release(j job, cancel context.CancelFunc) {
 }
 
 func (r *ResidentRuntime) stream(ctx context.Context, j job, state *checkpoint, language model.LanguageModel) error {
-	tools, cwd, err := r.service.assemble(ctx, j, toolSetup{
-		remote: true,
-		messages: func(cwd func() string) []tool.Tool {
-			return []tool.Tool{
-				r.service.manageTool(j), r.service.listModelsTool(),
-				r.sendTool(j, cwd), r.reactionTool(j), r.channelsTool(j.account), finishSilentlyTool(),
-			}
-		},
-	})
-	if err != nil {
-		return err
+	return r.service.streamConversation(ctx, j, state, language, residentRole)
+}
+
+func (r *ResidentRuntime) messagingTools(j job, cwd func() string) []tool.Tool {
+	return []tool.Tool{
+		r.service.manageTool(j), r.service.listModelsTool(),
+		r.sendTool(j, cwd), r.reactionTool(j), r.channelsTool(j.account), finishSilentlyTool(),
 	}
-	return r.service.streamModel(ctx, j, state, language, tools, cwd, residentRole)
 }
 
 const finishSilentlyToolName = "finish_silently"
@@ -202,6 +200,7 @@ func (r *ResidentRuntime) Enqueue(ctx context.Context, account, owner, kind, bod
 		return err
 	})
 	if err == nil {
+		r.service.Log.DebugContext(logging.WithRunID(ctx, run), "resident event accepted", "conversation_id", owner, "kind", kind)
 		r.service.signal()
 	}
 	return run, err

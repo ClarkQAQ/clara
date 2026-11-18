@@ -280,7 +280,9 @@ func (s *Service) Run(ctx context.Context) {
 		}
 		return q.InterruptSendingChannelOutbox(ctx)
 	}); err != nil {
-		s.log.Error("channel recovery failed", "error_type", fmt.Sprintf("%T", err))
+		if ctx.Err() == nil {
+			s.log.ErrorContext(ctx, "channel recovery failed", "error_type", fmt.Sprintf("%T", err))
+		}
 		return
 	}
 	workers := map[string]worker{}
@@ -369,11 +371,14 @@ func (s *Service) adapter(binding Binding) (wire.Adapter, error) {
 }
 
 func (s *Service) runBinding(ctx context.Context, binding Binding) {
+	logger := s.log.With("binding_id", binding.ID, "platform", binding.Platform)
 	adapter, err := s.adapter(binding)
 	if err != nil {
-		s.log.Warn("channel credentials unavailable", "binding", binding.ID)
+		logger.WarnContext(ctx, "channel adapter unavailable", "error_type", fmt.Sprintf("%T", err))
 		return
 	}
+	logger.DebugContext(ctx, "channel binding started")
+	defer logger.DebugContext(ctx, "channel binding stopped")
 	defer adapter.Close()
 	var group sync.WaitGroup
 	group.Go(func() { s.outbox(ctx, binding, adapter) })
@@ -391,7 +396,7 @@ func (s *Service) runBinding(ctx context.Context, binding Binding) {
 			}
 		}
 		if err != nil && ctx.Err() == nil {
-			s.log.Warn("channel receive failed", "platform", binding.Platform, "binding", binding.ID, "error_type", fmt.Sprintf("%T", err))
+			logger.WarnContext(ctx, "channel receive failed", "error_type", fmt.Sprintf("%T", err))
 		}
 		if err != nil || time.Since(started) < time.Second {
 			timer := time.NewTimer(2 * time.Second)
@@ -443,8 +448,12 @@ func (s *Service) inbound(ctx context.Context, binding Binding, message wire.Inb
 	if strings.TrimSpace(message.Text) == "" && len(attachments) == 0 {
 		return nil
 	}
-	_, err = s.inboundAgent.SendChannel(ctx, binding.Account, clara.ID, message.Text, hex.EncodeToString(key[:]), binding.ID,
+	runID, err := s.inboundAgent.SendChannel(ctx, binding.Account, clara.ID, message.Text, hex.EncodeToString(key[:]), binding.ID,
 		base64.RawStdEncoding.EncodeToString(reply), binding.Credential, attachments)
+	if err == nil {
+		s.log.DebugContext(ctx, "channel input accepted", "binding_id", binding.ID, "platform", binding.Platform,
+			"run_id", runID, "attachment_count", len(attachments))
+	}
 	return err
 }
 
@@ -453,7 +462,7 @@ func (s *Service) outbox(ctx context.Context, binding Binding, adapter wire.Adap
 	defer ticker.Stop()
 	for {
 		if err := s.deliver(ctx, binding, adapter); err != nil && ctx.Err() == nil {
-			s.log.Warn("channel delivery failed", "binding", binding.ID, "error_type", fmt.Sprintf("%T", err))
+			s.log.WarnContext(ctx, "channel delivery failed", "binding_id", binding.ID, "platform", binding.Platform, "error_type", fmt.Sprintf("%T", err))
 		}
 		select {
 		case <-ctx.Done():
@@ -483,6 +492,7 @@ func (s *Service) deliver(ctx context.Context, binding Binding, adapter wire.Ada
 	if err != nil || delivery.TurnID == "" {
 		return err
 	}
+	started := time.Now()
 	reply := delivery.ReplyKey
 	raw, err := base64.RawStdEncoding.DecodeString(reply)
 	if err == nil && reply != "" {
@@ -517,6 +527,8 @@ func (s *Service) deliver(ctx context.Context, binding Binding, adapter wire.Ada
 	if status == "interrupted" {
 		_ = s.emit(persist, delivery.ConversationID, delivery.TurnID, "channel.interrupted", delivery.ID)
 	}
+	s.log.DebugContext(persist, "channel delivery saved", "binding_id", binding.ID, "platform", binding.Platform,
+		"run_id", delivery.TurnID, "status", status, "duration", time.Since(started))
 	if status == "pending" {
 		return nil
 	}

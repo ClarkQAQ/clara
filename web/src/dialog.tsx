@@ -8,13 +8,16 @@ type DialogProps = {
   close: () => void
   children: ReactNode
   className?: string
+  description?: string
   descriptionId?: string
+  headerActions?: ReactNode
   initialFocus?: RefObject<HTMLElement | null>
   closeDisabled?: boolean
 }
 
-export function Dialog({ title, close, children, className = '', descriptionId, initialFocus, closeDisabled }: DialogProps) {
+export function Dialog({ title, close, children, className = '', description, descriptionId, headerActions, initialFocus, closeDisabled }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null)
+  const headerDescription = useId()
   const registerErrors = useErrorDialogTarget()
   useLayoutEffect(() => {
     const dialog = ref.current
@@ -28,7 +31,8 @@ export function Dialog({ title, close, children, className = '', descriptionId, 
     }
   }, [initialFocus, registerErrors])
 
-  return <dialog ref={ref} aria-label={title} aria-describedby={descriptionId} className={'work-dialog ' + className}
+  const closeButton = <button type="button" className="icon" aria-label="关闭" disabled={closeDisabled} onClick={close}><X /></button>
+  return <dialog ref={ref} aria-label={title} aria-describedby={description ? headerDescription : descriptionId} className={'work-dialog ' + className}
     onCancel={event => {
       event.preventDefault()
       if (!closeDisabled) close()
@@ -38,8 +42,11 @@ export function Dialog({ title, close, children, className = '', descriptionId, 
     }}>
     <div className="dialog-content">
       <header>
-        <h2>{title}</h2>
-        <button type="button" className="icon" aria-label="关闭" disabled={closeDisabled} onClick={close}><X /></button>
+        {description ? <div className="dialog-heading">
+          <h2>{title}</h2>
+          <p id={headerDescription}>{description}</p>
+        </div> : <h2>{title}</h2>}
+        {headerActions ? <div className="dialog-header-actions">{headerActions}{closeButton}</div> : closeButton}
       </header>
       {children}
     </div>

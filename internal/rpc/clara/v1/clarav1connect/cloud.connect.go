@@ -373,6 +373,9 @@ const (
 	// CloudServiceExportAuditProcedure is the fully-qualified name of the CloudService's ExportAudit
 	// RPC.
 	CloudServiceExportAuditProcedure = "/clara.v1.CloudService/ExportAudit"
+	// CloudServiceGetConversationContextProcedure is the fully-qualified name of the CloudService's
+	// GetConversationContext RPC.
+	CloudServiceGetConversationContextProcedure = "/clara.v1.CloudService/GetConversationContext"
 )
 
 // CloudServiceClient is a client for the clara.v1.CloudService service.
@@ -500,6 +503,7 @@ type CloudServiceClient interface {
 	SetLogRetention(context.Context, *connect.Request[v1.SetLogRetentionRequest]) (*connect.Response[v1.SetLogRetentionResponse], error)
 	ExportRequestLogs(context.Context, *connect.Request[v1.ExportRequestLogsRequest]) (*connect.ServerStreamForClient[v1.ExportRequestLogsResponse], error)
 	ExportAudit(context.Context, *connect.Request[v1.ExportAuditRequest]) (*connect.ServerStreamForClient[v1.ExportAuditResponse], error)
+	GetConversationContext(context.Context, *connect.Request[v1.GetConversationContextRequest]) (*connect.Response[v1.GetConversationContextResponse], error)
 }
 
 // NewCloudServiceClient constructs a client for the clara.v1.CloudService service. By default, it
@@ -1245,6 +1249,12 @@ func NewCloudServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(cloudServiceMethods.ByName("ExportAudit")),
 			connect.WithClientOptions(opts...),
 		),
+		getConversationContext: connect.NewClient[v1.GetConversationContextRequest, v1.GetConversationContextResponse](
+			httpClient,
+			baseURL+CloudServiceGetConversationContextProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("GetConversationContext")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -1372,6 +1382,7 @@ type cloudServiceClient struct {
 	setLogRetention              *connect.Client[v1.SetLogRetentionRequest, v1.SetLogRetentionResponse]
 	exportRequestLogs            *connect.Client[v1.ExportRequestLogsRequest, v1.ExportRequestLogsResponse]
 	exportAudit                  *connect.Client[v1.ExportAuditRequest, v1.ExportAuditResponse]
+	getConversationContext       *connect.Client[v1.GetConversationContextRequest, v1.GetConversationContextResponse]
 }
 
 // GetClara calls clara.v1.CloudService.GetClara.
@@ -1986,6 +1997,11 @@ func (c *cloudServiceClient) ExportAudit(ctx context.Context, req *connect.Reque
 	return c.exportAudit.CallServerStream(ctx, req)
 }
 
+// GetConversationContext calls clara.v1.CloudService.GetConversationContext.
+func (c *cloudServiceClient) GetConversationContext(ctx context.Context, req *connect.Request[v1.GetConversationContextRequest]) (*connect.Response[v1.GetConversationContextResponse], error) {
+	return c.getConversationContext.CallUnary(ctx, req)
+}
+
 // CloudServiceHandler is an implementation of the clara.v1.CloudService service.
 type CloudServiceHandler interface {
 	GetClara(context.Context, *connect.Request[v1.GetClaraRequest]) (*connect.Response[v1.GetClaraResponse], error)
@@ -2111,6 +2127,7 @@ type CloudServiceHandler interface {
 	SetLogRetention(context.Context, *connect.Request[v1.SetLogRetentionRequest]) (*connect.Response[v1.SetLogRetentionResponse], error)
 	ExportRequestLogs(context.Context, *connect.Request[v1.ExportRequestLogsRequest], *connect.ServerStream[v1.ExportRequestLogsResponse]) error
 	ExportAudit(context.Context, *connect.Request[v1.ExportAuditRequest], *connect.ServerStream[v1.ExportAuditResponse]) error
+	GetConversationContext(context.Context, *connect.Request[v1.GetConversationContextRequest]) (*connect.Response[v1.GetConversationContextResponse], error)
 }
 
 // NewCloudServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -2852,6 +2869,12 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(cloudServiceMethods.ByName("ExportAudit")),
 		connect.WithHandlerOptions(opts...),
 	)
+	cloudServiceGetConversationContextHandler := connect.NewUnaryHandler(
+		CloudServiceGetConversationContextProcedure,
+		svc.GetConversationContext,
+		connect.WithSchema(cloudServiceMethods.ByName("GetConversationContext")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/clara.v1.CloudService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case CloudServiceGetClaraProcedure:
@@ -3098,6 +3121,8 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 			cloudServiceExportRequestLogsHandler.ServeHTTP(w, r)
 		case CloudServiceExportAuditProcedure:
 			cloudServiceExportAuditHandler.ServeHTTP(w, r)
+		case CloudServiceGetConversationContextProcedure:
+			cloudServiceGetConversationContextHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -3593,4 +3618,8 @@ func (UnimplementedCloudServiceHandler) ExportRequestLogs(context.Context, *conn
 
 func (UnimplementedCloudServiceHandler) ExportAudit(context.Context, *connect.Request[v1.ExportAuditRequest], *connect.ServerStream[v1.ExportAuditResponse]) error {
 	return connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.ExportAudit is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) GetConversationContext(context.Context, *connect.Request[v1.GetConversationContextRequest]) (*connect.Response[v1.GetConversationContextResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.GetConversationContext is not implemented"))
 }

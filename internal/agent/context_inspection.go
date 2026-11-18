@@ -1,0 +1,445 @@
+package agent
+
+import (
+	"cmp"
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"slices"
+	"strings"
+	"unicode/utf8"
+
+	"clara-cloud/internal/db/query"
+	"clara-cloud/internal/relay"
+	"clara-code/pkg/core/prompt"
+	"clara-code/pkg/model"
+	"clara-code/pkg/model/schema"
+)
+
+const (
+	contextPageSize    = 50
+	contextDetailLimit = 16 << 10
+	contextPartLimit   = 128
+)
+
+var ErrContextChanged = errors.New("上下文已更新，请刷新后查看")
+
+type ContextInspection struct {
+	Version, InspectedAt, MessageCount                   int64
+	Before                                               *int64
+	ModelAlias, ReasoningEffort, Mode                    string
+	ContextWindow, OutputLimit                           int64
+	CompactionThresholdTokens, CompactionThresholdBytes  int64
+	InputTokens, PromptTokens, ToolTokens, HistoryTokens int64
+	Active, WillCompact, HasHandoff, Truncated           bool
+	PromptSections                                       []ContextPromptSection
+	Messages                                             []ContextMessage
+	Tools                                                []ContextTool
+	Usage                                                *ContextUsage
+	activeState                                          string
+}
+
+type ContextPromptSection struct {
+	Kind, Source, Scope, Role, Text string
+	Characters                      int64
+	Truncated                       bool
+}
+
+type ContextMessage struct {
+	Index      int64
+	Role, Kind string
+	Parts      []ContextPart
+	Truncated  bool
+}
+
+type ContextPart struct {
+	Kind, Text, ToolName, CallID, Status, MediaType, Filename string
+	Truncated                                                 bool
+}
+
+type ContextTool struct {
+	Name, Description, InputSchema string
+	Truncated                      bool
+}
+
+func (s *Service) InspectContext(ctx context.Context, account, conversation string, choice *ModelSelection, before, version *int64) (ContextInspection, error) {
+	var inspection ContextInspection
+	if conversation == "" || (before == nil) != (version == nil) || before != nil && *before < 2 {
+		return inspection, ErrInvalid
+	}
+	j, state, err := s.readContextInspection(ctx, account, conversation, before, version, &inspection)
+	if err != nil {
+		return ContextInspection{}, err
+	}
+	if err := inspection.setMessagePage(state.History, before); err != nil {
+		return ContextInspection{}, err
+	}
+	if before != nil {
+		return inspection, nil
+	}
+
+	explicitChoice := choice != nil && !inspection.Active
+	if explicitChoice {
+		j.modelAlias, j.effort = choice.Alias, choice.Effort
+	}
+	language, err := s.inspectionModel(ctx, &j, explicitChoice)
+	if err != nil {
+		return ContextInspection{}, err
+	}
+	inspection.ModelAlias, inspection.ReasoningEffort = j.modelAlias, j.effort
+	role := codingRole
+	inspection.Mode = string(prompt.Execute)
+	if j.kind == "clara" {
+		role = residentRole
+	} else if j.inPlanMode() {
+		inspection.Mode = string(prompt.Plan)
+	}
+	tools, cwd := s.assembleTools(j)
+	tools = s.appendRunTools(ctx, j, tools, language, &contextEditor{}, nil, new(model.Usage))
+	p, err := s.modelPrompt(ctx, j, role, cwd(), tools, nil)
+	if err != nil {
+		return ContextInspection{}, err
+	}
+	p.memory = state.PendingMemory
+	if inspection.activeState != "running" {
+		change, err := s.readMemoryChange(ctx, j, state)
+		if err != nil {
+			return ContextInspection{}, err
+		}
+		if change != nil {
+			p.memory = append(p.memory, *change)
+		}
+	}
+	window, _ := prompt.LoadWindow(state.PromptWindow)
+	request, next, err := p.prepareWindow(state.History, window)
+	if err != nil {
+		return ContextInspection{}, err
+	}
+	if err := inspection.setPrompt(p, request, next, language); err != nil {
+		return ContextInspection{}, err
+	}
+	return inspection, nil
+}
+
+func (s *Service) readContextInspection(ctx context.Context, account, conversation string, before, version *int64, inspection *ContextInspection) (job, *checkpoint, error) {
+	var j job
+	tx, err := s.DB.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return j, nil, err
+	}
+	defer tx.Rollback()
+	q := query.New(tx)
+	selected, err := q.Conversation(ctx, query.ConversationParams{AccountID: account, ID: conversation})
+	if err != nil {
+		return j, nil, err
+	}
+	working, err := q.AgentWorkingContext(ctx, conversation)
+	if err != nil {
+		return j, nil, err
+	}
+	if version != nil && *version != working.Version {
+		return j, nil, ErrContextChanged
+	}
+	inspection.Version = working.Version
+	var runningCheckpoint []byte
+	if before == nil {
+		inspection.InspectedAt = now()
+		j = job{conversation: conversation, account: account, title: selected.Title, kind: selected.Kind, cwd: selected.Cwd,
+			modelAlias: selected.ModelAlias, effort: selected.ReasoningEffort, plan: selected.PlanMode != 0, temporary: selected.Temporary != 0}
+		j.project, err = readProject(ctx, q, account, selected.GroupID)
+		if err != nil {
+			return j, nil, err
+		}
+		active, err := q.AgentActiveContextRun(ctx, conversation)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return j, nil, err
+		}
+		if err == nil {
+			inspection.Active = true
+			inspection.activeState = active.State
+			j.turn, j.modelAlias, j.effort, j.plan = active.ID, active.ModelAlias, active.ReasoningEffort, active.PlanMode != 0
+		}
+		if active.State == "running" {
+			run, err := q.AgentRunningCheckpoint(ctx, conversation)
+			if err != nil {
+				return j, nil, err
+			}
+			runningCheckpoint = run.Checkpoint
+		}
+		inspection.Usage, err = readLatestContextUsage(ctx, q, conversation)
+		if err != nil {
+			return j, nil, err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return j, nil, err
+	}
+	state := &checkpoint{PromptWindow: working.PromptWindow}
+	if len(runningCheckpoint) > 0 {
+		var pending struct {
+			PendingMemory []memoryChange
+			Temporary     bool
+		}
+		if err := json.Unmarshal(runningCheckpoint, &pending); err != nil {
+			return j, nil, err
+		}
+		state.PendingMemory = pending.PendingMemory
+		j.temporary = j.temporary || pending.Temporary
+	}
+	if err := json.Unmarshal(working.History, &state.History); err != nil {
+		return j, nil, err
+	}
+	state.discardLegacyPrompt()
+	return j, state, nil
+}
+
+func (s *Service) inspectionModel(ctx context.Context, j *job, explicit bool) (model.LanguageModel, error) {
+	if s.SelectModel != nil {
+		alias, err := s.SelectModel(ctx, nil, j.modelAlias, j.effort)
+		if errors.Is(err, relay.ErrModel) && !explicit && j.effort != "" {
+			alias, err = s.SelectModel(ctx, nil, j.modelAlias, "")
+			if err == nil {
+				j.effort = ""
+			}
+		}
+		if errors.Is(err, relay.ErrModel) {
+			j.modelAlias, j.effort = "", ""
+			return nil, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		j.modelAlias = alias
+	}
+	language, err := s.languageModel(ctx, j.account, j.modelAlias, j.effort)
+	if errors.Is(err, relay.ErrModel) || language == nil && err == nil {
+		j.modelAlias, j.effort = "", ""
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	j.modelAlias = language.Model()
+	return language, nil
+}
+
+func (out *ContextInspection) setPrompt(p requestPrompt, request []model.Message, window prompt.Window, language model.LanguageModel) error {
+	out.addPrompt(prompt.Fragment{Kind: "base", Source: "prompt", Role: model.MessageRoleSystem, Text: p.system})
+	for _, fragment := range window.Snapshot {
+		out.addPrompt(fragment)
+	}
+
+	definitions := make([]model.ToolInfo, 0, len(p.tools))
+	for _, tool := range p.tools {
+		info := tool.Info()
+		definitions = append(definitions, info)
+		input := info.InputSchema
+		if input == nil {
+			input = map[string]any{"type": "object", "properties": info.Parameters, "required": info.Required}
+		}
+		raw, err := json.Marshal(input)
+		if err != nil {
+			return err
+		}
+		// Normalize our copy just as core does before dispatch.
+		var normalized map[string]any
+		if err := json.Unmarshal(raw, &normalized); err != nil {
+			return err
+		}
+		schema.Normalize(normalized)
+		raw, err = json.Marshal(normalized)
+		if err != nil {
+			return err
+		}
+		detail := ContextTool{Name: info.Name}
+		var clipped bool
+		detail.Description, clipped = clipActivity(info.Description, contextDetailLimit)
+		detail.InputSchema, detail.Truncated = clipActivity(string(raw), contextDetailLimit)
+		detail.Truncated = detail.Truncated || clipped
+		out.Truncated = out.Truncated || detail.Truncated
+		out.Tools = append(out.Tools, detail)
+	}
+	slices.SortFunc(out.Tools, func(a, b ContextTool) int { return cmp.Compare(a.Name, b.Name) })
+
+	budget := modelCompactor(language)
+	if limits, ok := language.(interface {
+		ModelLimits() (int64, int64, []string)
+	}); ok {
+		out.ContextWindow, out.OutputLimit, _ = limits.ModelLimits()
+	}
+	out.CompactionThresholdBytes = int64(budget.BudgetBytes)
+	out.CompactionThresholdTokens = budget.TriggerTokens
+	if budget.BudgetTokens > 0 && (budget.TriggerTokens <= 0 || budget.TriggerTokens > budget.BudgetTokens) {
+		out.CompactionThresholdTokens = budget.BudgetTokens
+	}
+	if budget.Project != nil {
+		request = budget.Project(request)
+	}
+	total, err := prompt.Measure(p.system, request, definitions)
+	if err != nil {
+		return err
+	}
+	out.InputTokens = total.Tokens
+	out.WillCompact = out.CompactionThresholdBytes > 0 && int64(total.Bytes) > out.CompactionThresholdBytes ||
+		out.CompactionThresholdTokens > 0 && total.Tokens > out.CompactionThresholdTokens
+
+	var historyMessages []model.Message
+	for _, message := range request {
+		if message.Metadata == nil || message.Metadata.Kind != "context" {
+			historyMessages = append(historyMessages, message)
+		}
+	}
+	historyOnly, err := prompt.Measure("", historyMessages, nil)
+	if err != nil {
+		return err
+	}
+	toolsOnly, err := prompt.Measure("", nil, definitions)
+	if err != nil {
+		return err
+	}
+	empty, err := prompt.Measure("", nil, nil)
+	if err != nil {
+		return err
+	}
+	out.HistoryTokens = max(0, historyOnly.Tokens-empty.Tokens)
+	out.ToolTokens = max(0, toolsOnly.Tokens-empty.Tokens)
+	out.PromptTokens = max(0, out.InputTokens-out.HistoryTokens-out.ToolTokens)
+	return nil
+}
+
+func (out *ContextInspection) addPrompt(fragment prompt.Fragment) {
+	if fragment.Text == "" {
+		return
+	}
+	text, truncated := clipActivity(fragment.Text, contextDetailLimit)
+	out.Truncated = out.Truncated || truncated
+	out.PromptSections = append(out.PromptSections, ContextPromptSection{
+		Kind: fragment.Kind, Source: fragment.Source, Scope: fragment.Scope, Role: string(fragment.Role),
+		Text: text, Characters: int64(utf8.RuneCountInString(fragment.Text)), Truncated: truncated,
+	})
+}
+
+func (out *ContextInspection) setMessagePage(history []model.Message, before *int64) error {
+	out.MessageCount = int64(len(history))
+	end := len(history)
+	if before != nil {
+		if *before > int64(end) {
+			return ErrInvalid
+		}
+		end = int(*before - 1)
+	}
+	start := max(0, end-contextPageSize)
+	if start > 0 {
+		cursor := int64(start + 1)
+		out.Before = &cursor
+	}
+	names := make(map[string]string)
+	for i, message := range history[:end] {
+		handoff := isInspectionHandoff(message)
+		out.HasHandoff = out.HasHandoff || handoff
+		entry := ContextMessage{Index: int64(i + 1), Role: string(message.Role)}
+		if message.Metadata != nil {
+			entry.Kind = message.Metadata.Kind
+		} else if handoff {
+			entry.Kind = "handoff"
+		}
+		for _, part := range message.Content {
+			if call, ok := model.AsMessagePart[model.ToolCallPart](part); ok {
+				names[call.ToolCallID] = call.ToolName
+			}
+			if i < start {
+				continue
+			}
+			if len(entry.Parts) >= contextPartLimit {
+				entry.Truncated = true
+				continue
+			}
+			view, ok := inspectContextPart(part, names)
+			if !ok {
+				continue
+			}
+			entry.Parts = append(entry.Parts, view)
+		}
+		if i >= start {
+			entry.clip()
+			out.Truncated = out.Truncated || entry.Truncated
+			out.Messages = append(out.Messages, entry)
+		}
+	}
+	return nil
+}
+
+func (message *ContextMessage) clip() {
+	remaining := contextDetailLimit
+	for i := range message.Parts {
+		part := &message.Parts[i]
+		part.clip(&remaining, 512, &part.ToolName, &part.CallID, &part.MediaType, &part.Filename)
+		message.Truncated = message.Truncated || part.Truncated
+	}
+	for _, kind := range []string{"text", "tool_call", "tool_result", "reasoning"} {
+		for i := range message.Parts {
+			part := &message.Parts[i]
+			if part.Kind == kind {
+				part.clip(&remaining, contextDetailLimit, &part.Text)
+				message.Truncated = message.Truncated || part.Truncated
+			}
+		}
+	}
+}
+
+func (part *ContextPart) clip(remaining *int, limit int, fields ...*string) {
+	for _, field := range fields {
+		var truncated bool
+		*field, truncated = clipActivity(*field, min(limit, *remaining))
+		*remaining -= len(*field)
+		part.Truncated = part.Truncated || truncated
+	}
+}
+
+func isInspectionHandoff(message model.Message) bool {
+	if message.Metadata != nil {
+		return message.Metadata.Kind == "handoff"
+	}
+	return message.Role == model.MessageRoleUser && slices.ContainsFunc(message.Content, func(part model.MessagePart) bool {
+		text, ok := model.AsMessagePart[model.TextPart](part)
+		return ok && strings.HasPrefix(text.Text, "Prior conversation handoff:\n")
+	})
+}
+
+func inspectContextPart(raw model.MessagePart, names map[string]string) (ContextPart, bool) {
+	switch part := raw.(type) {
+	case model.TextPart:
+		return ContextPart{Kind: "text", Text: part.Text}, true
+	case model.ReasoningPart:
+		return ContextPart{Kind: "reasoning", Text: part.Text}, part.Text != ""
+	case model.FilePart:
+		return ContextPart{Kind: "file", Filename: part.Filename, MediaType: part.MediaType}, true
+	case model.ToolCallPart:
+		return ContextPart{Kind: "tool_call", Text: part.Input, ToolName: part.ToolName, CallID: part.ToolCallID}, true
+	case model.ToolResultPart:
+		value := ContextPart{Kind: "tool_result", ToolName: names[part.ToolCallID], CallID: part.ToolCallID, Status: "completed"}
+		switch part.Output.(type) {
+		case model.ToolResultOutputContentText, *model.ToolResultOutputContentText:
+			text, _ := model.AsToolResultOutputType[model.ToolResultOutputContentText](part.Output)
+			value.Text = text.Text
+			value.Status = toolTextStatus(value.ToolName, value.Text)
+		case model.ToolResultOutputContentError, *model.ToolResultOutputContentError:
+			detail, _ := model.AsToolResultOutputType[model.ToolResultOutputContentError](part.Output)
+			value.Status = "failed"
+			if detail.Error != nil {
+				value.Text = detail.Error.Error()
+			}
+		case model.ToolResultOutputContentMedia, *model.ToolResultOutputContentMedia:
+			detail, _ := model.AsToolResultOutputType[model.ToolResultOutputContentMedia](part.Output)
+			value.Text, value.MediaType = detail.Text, detail.MediaType
+		default:
+			value.Status = "unknown"
+		}
+		return value, true
+	default:
+		// Durable History is decoded into value parts. Future part types can be
+		// skipped without serializing provider metadata or embedded media.
+		return ContextPart{}, false
+	}
+}

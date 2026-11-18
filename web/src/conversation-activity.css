@@ -30,6 +30,8 @@
   pointer-events: none;
 }
 
+.drawer-open .reply-notices { display: none; }
+
 .reply-notice {
   display: flex;
   align-items: flex-start;

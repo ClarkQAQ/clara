@@ -7,7 +7,9 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
+	"log/slog"
 	"net"
 	"net/http"
 	"slices"
@@ -111,7 +113,8 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 	ctx := r.Context()
 	_, hasDeadline := ctx.Deadline()
 	titleRequest := internal && hasDeadline && ctx.Value(conversationTitleRequest{}) != nil
-	startedAt := time.Now().UnixMilli()
+	started := time.Now()
+	startedAt := started.UnixMilli()
 	defer r.Body.Close()
 	raw, readErr := io.ReadAll(http.MaxBytesReader(w, r.Body, 8<<20))
 	var err error
@@ -174,8 +177,12 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 		Account: account, AccountName: accountName, Alias: recordAlias, Protocol: protocol, InboundProtocol: family,
 		Started: startedAt, PriceVersion: value.PriceVersion, Price: price,
 	}, input, bodyLimit)
+	logger := s.Log.With("protocol", protocol, "model_alias", value.ID)
+	if logID != 0 {
+		logger = logger.With("request_log_id", logID)
+	}
 	if logErr != nil {
-		s.Log.Warn("failed to start request log")
+		logger.WarnContext(ctx, "model request log start failed", "error_type", fmt.Sprintf("%T", logErr))
 	}
 	var captured *requestlog.Capture
 	if capturing {
@@ -188,6 +195,7 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 	}
 	var streaming bool
 	_ = json.Unmarshal(payload["stream"], &streaming)
+	logger.DebugContext(ctx, "model relay started", "streaming", streaming, "title_request", titleRequest)
 	var speed *speedWindow
 	markChunk := func(now time.Time) {
 		if logID == 0 {
@@ -204,7 +212,9 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 		s.requestSpeeds.Store(logID, speed)
 	}
 	status, state := 500, "failed"
+	var failureCode string
 	var titleResponseDelivered bool
+	var candidateAttempts int
 	var attempts []requestlog.Attempt
 	var usage *requestlog.Usage
 	var successful *requestlog.Upstream
@@ -213,14 +223,11 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 		if socketOut != nil && socketOut.err == nil {
 			socketOut.err = socketOut.finish()
 		}
-		if logID == 0 {
-			return
-		}
-		defer s.requestSpeeds.Delete(logID)
 		// Reading and closing a complete title response can cancel the in-process
 		// request before its log is finalized.
 		if titleRequest && !titleResponseDelivered && errors.Is(ctx.Err(), context.DeadlineExceeded) {
 			status, state, successful, tps = http.StatusGatewayTimeout, "failed", nil, nil
+			failureCode = "conversation_title_timeout"
 			at := time.Now().UnixMilli()
 			if len(attempts) == 0 || attempts[len(attempts)-1].Result != "canceled" {
 				attempts = append(attempts, requestlog.Attempt{DurationMs: at - startedAt})
@@ -234,6 +241,16 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 		} else if (!titleResponseDelivered && ctx.Err() != nil) || (socketOut != nil && socketOut.err != nil) {
 			state, successful, tps = "canceled", nil, nil
 		}
+		level := slog.LevelDebug
+		if state == "failed" && status >= 500 {
+			level = slog.LevelWarn
+		}
+		logger.Log(ctx, level, "model relay finished", "status", status, "state", state,
+			"failure_code", failureCode, "candidate_attempts", candidateAttempts, "duration", time.Since(started))
+		if logID == 0 {
+			return
+		}
+		defer s.requestSpeeds.Delete(logID)
 		var output *requestlog.Body
 		if captured != nil {
 			format := w.Header().Get("Content-Type")
@@ -246,13 +263,13 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 		done, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 		defer cancel()
 		if err := s.logs.FinishObserved(done, logID, state, status, attempts, usage, successful, tps, output); err != nil {
-			s.Log.Warn("failed to finish request log")
+			logger.WarnContext(done, "model request log finish failed", "error_type", fmt.Sprintf("%T", err))
 		}
 	}()
 	persistAttempts := func(values []requestlog.Attempt) {
 		if logID != 0 && ctx.Err() == nil {
 			if err := s.logs.RecordAttempts(ctx, logID, values); err != nil {
-				s.Log.Warn("failed to record request attempt")
+				logger.WarnContext(ctx, "model request attempt log failed", "error_type", fmt.Sprintf("%T", err))
 			}
 		}
 	}
@@ -261,6 +278,7 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 			return
 		}
 		status = code
+		failureCode = key
 		if len(attempts) == 0 || attempts[len(attempts)-1].Status != code {
 			attempts = append(attempts, requestlog.Attempt{Status: code, Result: "failed", Errors: []requestlog.AttemptError{{At: time.Now().UnixMilli(), Status: code, Code: key, Message: message}}})
 		}
@@ -317,14 +335,20 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 		next := order[(position+1)%len(order)]
 		updated, err := s.DB.ExecContext(ctx, selectTargetSQL, next.index, next.KeyID, alias, expectedRevision)
 		if err != nil {
-			s.Log.Warn("failed to update model candidate")
+			logger.WarnContext(ctx, "model relay candidate update failed", "error_type", fmt.Sprintf("%T", err))
 			return
 		}
 		if count, _ := updated.RowsAffected(); count != 0 {
 			expectedRevision++
 		}
 	}
+	logAttempt := func(position int, attempt requestlog.Attempt, fallback bool) {
+		logger.DebugContext(ctx, "model relay candidate finished", "candidate", position+1, "channel_id", attempt.Channel,
+			"upstream_protocol", attempt.Protocol, "status", attempt.Status, "state", attempt.Result,
+			"duration_ms", attempt.DurationMs, "fallback", fallback)
+	}
 	for position, target := range order {
+		candidateAttempts++
 		candidate := target.Candidate
 		started := time.Now()
 		dest, err := s.destination(ctx, candidate, family)
@@ -344,6 +368,7 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 			recordError(503, "upstream_unavailable", "渠道或密钥不可用")
 			attempt.Result, attempt.Status, attempt.DurationMs = "unavailable", 503, time.Since(started).Milliseconds()
 			attempts = append(attempts, attempt)
+			logAttempt(position, attempt, !last)
 			advance(position)
 			if !last {
 				continue
@@ -359,6 +384,7 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 				recordError(400, "previous_response_not_found", "备用上游无法续接")
 				attempt.Status, attempt.Result, attempt.DurationMs = 400, "failed", time.Since(started).Milliseconds()
 				attempts = append(attempts, attempt)
+				logAttempt(position, attempt, false)
 				fail(400, "previous_response_not_found", "备用上游无法续接，请重新发送完整上下文")
 				return
 			}
@@ -408,9 +434,11 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 		if result.retry && ctx.Err() == nil {
 			advance(position)
 			if !tap.committed && !last {
+				logAttempt(position, attempt, true)
 				continue
 			}
 		}
+		logAttempt(position, attempt, false)
 		state = result.state
 		if state == "canceled" {
 			return

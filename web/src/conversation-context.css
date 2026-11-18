@@ -1,0 +1,251 @@
+.work-dialog.conversation-context {
+  --context-gutter: clamp(14px, 3vw, 24px);
+  width: min(760px, calc(100% - 28px));
+  max-height: min(800px, calc(var(--visible-height, 100dvh) - 28px));
+}
+
+.work-dialog.conversation-context > .dialog-content {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  overflow: hidden;
+  padding: 0;
+}
+
+.conversation-context .dialog-content > header {
+  align-items: start;
+  margin: 0;
+  padding: 12px var(--context-gutter);
+  border-block-end: 1px solid var(--line);
+}
+
+.conversation-context .dialog-heading p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.conversation-context .dialog-header-actions {
+  display: flex;
+  gap: 2px;
+}
+
+.conversation-context .dialog-header-actions .icon {
+  width: 38px;
+  height: 38px;
+}
+
+.conversation-context .dialog-header-actions .icon svg {
+  width: 17px;
+  height: 17px;
+}
+
+.context-content {
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 16px var(--context-gutter) 24px;
+}
+
+.context-content:focus-visible {
+  outline-offset: -2px;
+}
+
+.context-sections {
+  display: grid;
+  gap: 24px;
+}
+
+.context-section {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.context-section-heading,
+.context-message-heading,
+.context-page {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.context-section-heading h3 {
+  font-size: 1rem;
+  font-weight: 560;
+}
+
+.context-section-heading > span,
+.context-message-heading,
+.context-note,
+.context-page > span {
+  color: var(--muted);
+  font-size: 0.86rem;
+  overflow-wrap: anywhere;
+}
+
+.context-note {
+  margin: 0;
+}
+
+.context-group,
+.context-timeline {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.context-group > * + *,
+.context-message + .context-message {
+  border-block-start: 1px solid var(--line);
+}
+
+.context-metric {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr);
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  overflow-wrap: anywhere;
+  font-size: 0.92rem;
+}
+
+.context-metric small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+}
+
+.context-metric dd {
+  margin: 0;
+  color: var(--text-secondary);
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.context-timeline {
+  list-style: none;
+}
+
+.context-message {
+  display: grid;
+  gap: 7px;
+  padding: 10px 12px;
+}
+
+.context-text,
+.context-detail pre {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+
+.context-file {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.86rem;
+  overflow-wrap: anywhere;
+}
+
+.context-disclosure {
+  min-width: 0;
+}
+
+.context-message .context-disclosure {
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+
+.context-disclosure > summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 8px 12px;
+  overflow-wrap: anywhere;
+  list-style: none;
+  cursor: pointer;
+}
+
+.context-disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+
+.context-disclosure > summary:focus-visible {
+  outline-offset: -2px;
+  border-radius: 8px;
+}
+
+.context-disclosure > summary:hover {
+  background: var(--hover);
+}
+
+.context-disclosure > summary > span {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 3px 8px;
+  min-width: 0;
+}
+
+.context-disclosure > summary > small,
+.context-disclosure > summary > svg,
+.context-call-id {
+  color: var(--muted);
+}
+
+.context-file svg,
+.context-disclosure > summary > svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+}
+
+.context-disclosure[open] > summary > svg {
+  transform: rotate(90deg);
+}
+
+.context-detail {
+  display: grid;
+  gap: 8px;
+  padding: 0 12px 12px;
+  min-width: 0;
+}
+
+.context-detail pre,
+.context-disclosure code,
+.context-message-heading code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+  font-size: 0.85em;
+}
+
+.context-detail pre {
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--raised);
+}
+
+.context-fallback {
+  display: flex;
+  justify-content: flex-end;
+  margin-block: 4px 8px;
+}
+
+@media (max-width: 480px) {
+  .conversation-context .dialog-content > header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .conversation-context .dialog-header-actions .icon {
+    width: 34px;
+    height: 38px;
+  }
+}

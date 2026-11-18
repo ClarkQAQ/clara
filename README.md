@@ -4,14 +4,17 @@ Clara Cloud 在一个 Go 服务中运行普通 Agent 会话和账号唯一的常
 
 ## 本地启动
 
-需要 Go 1.27、Bun，以及位于当前目录旁边的 `clara-code` checkout。`go.mod` 按相对路径解析 `clara-code`，go-bash 源码随本仓库维护在 `pkg/go-bash/`。
+需要 Go 1.27 和 Bun。`go.mod` 从 Forgejo 拉取固定版本的 Clara Code 和 Gluglog，go-bash 源码随本仓库维护在 `pkg/go-bash/`。
 
 ```sh
+sh scripts/verify-go-modules.sh
 (cd web && bun install --frozen-lockfile)
 go generate ./...
 cp .env.example .env
 go run . keygen
 ```
+
+校验脚本下载依赖，并用临时模块清单调用原生 `go mod verify`，按实际下载名称校验替换模块的缓存。单独运行 `go mod verify` 会触发 Go 对短模块名的[已知校验问题](https://github.com/golang/go/issues/49118)。需要联调同级的 Clara Code checkout 时，可用 `go work init . ../clara-code` 创建本地 workspace。
 
 把 `keygen` 输出的三项密钥写入本地 `.env`。启动服务必须提供有效的 `SECRETS_CONFIG_KEY`，缺失或格式错误时服务会在打开数据库前退出。配置 `MODEL_ENDPOINT`、`MODEL_API_KEY`、`MODEL` 和 `MODEL_PROTOCOL`，或设置 `MODEL_DEMO=true` 使用确定性验证模型。
 
@@ -62,7 +65,8 @@ Clara 的提示词提供 Web 发信示例，要求问题、进度和结果都通
 - 请求日志默认保留 30 天和 10 万条已结束记录，审计默认保留 90 天。保留策略、按时间段查看及 JSONL 导出都在管理后台。管理员可手动清除指定时间段的已结束请求。
 - 请求日志默认记录输入和输出原文，管理员可在保留策略中关闭。两侧分别受 `REQUEST_LOG_BODY_LIMIT_BYTES` 限制，默认各为 2 MiB。超限时舍弃该侧正文。JSONL 默认导出元数据，勾选后可包含已保存的正文。
 - 语音配置沿用 Breeze TTS 的环境变量。
-- 日志可用 `LOG_FILE` 额外收集 JSON 记录。终端按级别高亮，重定向输出为 JSON。部署系统负责轮转该文件。
+- 运行日志输出到 stderr，交互终端按级别着色。`STD_LOG_LEVEL` 默认是 `info`，`DEBUG=true` 开启本地 Debug 日志。可通过 `LOG_FILE` 额外写入 JSON 日志，文件轮转由部署系统负责。
+- 设置 `GLUGLOG_ENDPOINT` 可将运行日志批量上传到 Gluglog。`GLUGLOG_TENANT_ID` 默认是 `default`，`GLUGLOG_LEVEL` 独立控制上传级别，默认是 `info`。
 
 分库版本从空目录初始化。若已有 `clara.sqlite3`，请将 `DATA_ROOT` 改为新的数据目录。渠道支持文字收发。Telegram 与微信支持普通附件和图片，微信支持语音转写输入。企微出站将附件名称附在消息中。桌面设备接入预留在设备边界。
 

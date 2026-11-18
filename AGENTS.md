@@ -9,7 +9,7 @@
 
 ## 构建与本地开发
 
-使用 Go 1.27 和 Bun。将 `clara-code` 放在当前目录的同级，以满足 `go.mod` 的相对路径依赖。
+使用 Go 1.27 和 Bun。运行 `sh scripts/verify-go-modules.sh` 下载依赖并校验模块缓存，Clara Code 和 Gluglog 使用 `go.mod` 中固定的 Forgejo 版本。
 
 - `(cd web && bun install --frozen-lockfile)` 按锁文件安装前端依赖。
 - `go generate ./...` 运行 sqlc 和 Buf 生成代码，并构建 Web 资源。

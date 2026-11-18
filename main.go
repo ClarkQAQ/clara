@@ -9,10 +9,14 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"log"
+	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -93,11 +97,21 @@ func serve(ctx context.Context, cfg config.Env) error {
 		return errors.New("another Clara Cloud server owns this data directory")
 	}
 	defer lock.Close()
-	logger, flush, err := logging.New(cfg.StdLogLevel, cfg.LogFile)
+	logger, flush, err := logging.New(cfg)
 	if err != nil {
 		return err
 	}
-	defer flush()
+	previousLogger := slog.Default()
+	previousLogOutput, previousLogFlags := log.Writer(), log.Flags()
+	slog.SetDefault(logger)
+	defer func() {
+		slog.SetDefault(previousLogger)
+		log.SetOutput(previousLogOutput)
+		log.SetFlags(previousLogFlags)
+		flush()
+	}()
+	logger.Info("logger initialized", "debug", cfg.Debug, "console_level", cfg.ConsoleLogLevel().String(),
+		"remote", strings.TrimSpace(cfg.GluglogEndpoint) != "", "remote_level", cfg.GluglogLevel.String(), "log_file", cfg.LogFile != "")
 	injector := do.New()
 	do.ProvideValue(injector, cfg)
 	do.Provide(injector, func(i do.Injector) (*db.Store, error) {
@@ -130,6 +144,7 @@ func serve(ctx context.Context, cfg config.Env) error {
 	if err != nil {
 		return err
 	}
+	logger.Debug("storage initialized", "blob_backend", cfg.BlobBackend)
 	language, err := openModel(cfg)
 	if err != nil {
 		return err
@@ -167,63 +182,95 @@ func serve(ctx context.Context, cfg config.Env) error {
 	if err := agents.PruneTemporaryConversations(ctx); err != nil {
 		return err
 	}
+	logger.Debug("services initialized", "model_demo", cfg.ModelDemo, "environment_model", cfg.Model != "",
+		"oidc_enabled", cfg.OIDCProviders != "", "speech_enabled", agents.Speech.Enabled(), "max_concurrent_turns", cfg.MaxConcurrentTurns)
 	app := &server.Server{Relay: relays, OIDC: oidc, Channels: channels, Agents: agents, Auth: authentication, Blobs: objects, Devices: devices, Log: logger}
+	handler := app.Handler(cfg)
+	listener, err := net.Listen("tcp", cfg.Listen)
+	if err != nil {
+		logger.Error("HTTP listen failed", "error_type", fmt.Sprintf("%T", err))
+		return err
+	}
 	runCtx, cancel := context.WithCancel(ctx)
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		agents.Run(runCtx)
-	}()
-	var integrations sync.WaitGroup
-	integrations.Go(func() { agents.RunAutomations(runCtx) })
-	integrations.Go(func() { agents.RunAutomationIMAP(runCtx) })
-	integrations.Go(func() { channels.Run(runCtx) })
-	gcDone := make(chan struct{})
-	go func() {
-		defer close(gcDone)
+	defer cancel()
+	var workers sync.WaitGroup
+	startWorker := func(name string, run func(context.Context)) {
+		workers.Go(func() {
+			logger.Debug("worker started", "worker", name)
+			defer logger.Debug("worker stopped", "worker", name)
+			run(runCtx)
+		})
+	}
+	startWorker("agent", agents.Run)
+	startWorker("automation", agents.RunAutomations)
+	startWorker("automation_imap", agents.RunAutomationIMAP)
+	startWorker("channel", channels.Run)
+	startWorker("maintenance", func(runCtx context.Context) {
 		ticker := time.NewTicker(time.Hour)
 		defer ticker.Stop()
-		for {
-			if err := objects.PurgeExpiredTrash(runCtx, time.Now()); err != nil && runCtx.Err() == nil {
+		for runCtx.Err() == nil {
+			started := time.Now()
+			if err := objects.PurgeExpiredTrash(runCtx, started); err != nil && runCtx.Err() == nil {
 				logger.Warn("trash cleanup failed", "error_type", fmt.Sprintf("%T", err))
 			}
-			if err := objects.CleanUnreferenced(runCtx, time.Now().Add(-cfg.BlobGrace)); err != nil && runCtx.Err() == nil {
+			if err := objects.CleanUnreferenced(runCtx, started.Add(-cfg.BlobGrace)); err != nil && runCtx.Err() == nil {
 				logger.Warn("blob cleanup failed", "error_type", fmt.Sprintf("%T", err))
 			}
-			_, _ = database.ExecContext(runCtx, "DELETE FROM sessions WHERE expires_at<=?", time.Now().UnixMilli())
-			_, _ = database.ExecContext(runCtx, "DELETE FROM login_grants WHERE expires_at<=?", time.Now().UnixMilli())
+			if _, err := database.ExecContext(runCtx, "DELETE FROM sessions WHERE expires_at<=?", started.UnixMilli()); err != nil && runCtx.Err() == nil {
+				logger.Warn("session cleanup failed", "error_type", fmt.Sprintf("%T", err))
+			}
+			if _, err := database.ExecContext(runCtx, "DELETE FROM login_grants WHERE expires_at<=?", started.UnixMilli()); err != nil && runCtx.Err() == nil {
+				logger.Warn("login grant cleanup failed", "error_type", fmt.Sprintf("%T", err))
+			}
 			if err := logs.DB.Transaction(runCtx, func(tx *sql.Tx) error { return requestlog.Prune(runCtx, tx) }); err != nil && runCtx.Err() == nil {
-				logger.Warn("request log cleanup failed")
+				logger.Warn("request log cleanup failed", "error_type", fmt.Sprintf("%T", err))
 			}
 			if err := audit.Prune(runCtx, database); err != nil && runCtx.Err() == nil {
-				logger.Warn("audit cleanup failed")
+				logger.Warn("audit cleanup failed", "error_type", fmt.Sprintf("%T", err))
+			}
+			if runCtx.Err() == nil {
+				logger.Debug("maintenance pass finished", "duration", time.Since(started))
 			}
 			select {
 			case <-ticker.C:
 				if err := agents.PruneTemporaryConversations(runCtx); err != nil && runCtx.Err() == nil {
-					logger.Warn("temporary conversation cleanup failed")
+					logger.Warn("temporary conversation cleanup failed", "error_type", fmt.Sprintf("%T", err))
 				}
 			case <-runCtx.Done():
 				return
 			}
 		}
-	}()
-	defer func() { cancel(); <-done; <-gcDone; integrations.Wait() }()
-	httpServer := &http.Server{Addr: cfg.Listen, Handler: app.Handler(cfg), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 60 * time.Second, IdleTimeout: 90 * time.Second}
-	httpServer.RegisterOnShutdown(cancel)
-	stopServer := context.AfterFunc(runCtx, func() {
+	})
+	httpServer := &http.Server{
+		Addr:              cfg.Listen,
+		Handler:           handler,
+		ErrorLog:          slog.NewLogLogger(logger.Handler(), slog.LevelError),
+		BaseContext:       func(net.Listener) context.Context { return runCtx },
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       60 * time.Second,
+		IdleTimeout:       90 * time.Second,
+	}
+	shutdownDone := make(chan struct{})
+	context.AfterFunc(runCtx, func() {
+		defer close(shutdownDone)
+		logger.Info("Clara Cloud shutting down")
 		shutdown, stop := context.WithTimeout(context.Background(), 10*time.Second)
 		defer stop()
 		if err := httpServer.Shutdown(shutdown); err != nil {
+			logger.Warn("HTTP shutdown failed", "error_type", fmt.Sprintf("%T", err))
 			_ = httpServer.Close()
 		}
 	})
-	defer stopServer()
-	logger.Info("Clara Cloud listening", "address", cfg.Listen)
-	err = httpServer.ListenAndServe()
+	logger.Info("Clara Cloud listening", "address", listener.Addr().String())
+	err = httpServer.Serve(listener)
+	cancel()
+	<-shutdownDone
+	workers.Wait()
 	if errors.Is(err, http.ErrServerClosed) {
+		logger.Info("Clara Cloud stopped")
 		return nil
 	}
+	logger.Error("HTTP server failed", "error_type", fmt.Sprintf("%T", err))
 	return err
 }
 

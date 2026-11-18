@@ -19,6 +19,12 @@ func TestProjectInstructionsUpgrade(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := store.For(db.Conversations).ExecContext(ctx, `
+		DROP TRIGGER context_usage_turn_deleted;
+		DROP TRIGGER context_usage_resident_run_deleted;
+		DROP TRIGGER context_usage_floor_advanced;
+		DROP INDEX context_finished_turns;
+		DROP INDEX context_finished_resident_runs;
+		DROP TABLE agent_context_run_usage;
 		DROP TABLE automation_messages;
 		DROP INDEX automation_pending_runs;
 		ALTER TABLE automation_runs DROP COLUMN next_attempt_at;

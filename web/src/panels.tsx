@@ -8,13 +8,13 @@ export function NavSearch({value, change, label}: {value:string;change:(value:st
   return <label className="sidebar-search"><Search /><input aria-label={label} placeholder="搜索" value={value} onChange={event=>change(event.target.value)} /></label>
 }
 
-export function NavGroup({title, items, term, selected, choose}: {
-  title:string;items:readonly (readonly [string,string,LucideIcon])[];term:string;selected?:string;choose:(key:string)=>void
+export function NavGroup<Key extends string>({title, items, term, selected, choose, showCaption = true}: {
+  title:string;items:readonly (readonly [Key,string,LucideIcon])[];term:string;selected?:string;choose:(key:Key)=>void;showCaption?:boolean
 }) {
   const visible=items.filter(([,label])=>label.toLowerCase().includes(term.trim().toLowerCase()))
   if (!visible.length) return null
   return <nav aria-label={title}>
-    <div className="nav-caption">{title}</div>
+    {showCaption && <div className="nav-caption">{title}</div>}
     {visible.map(([key,label,Icon])=>
       <button type="button" key={key} className={'nav-row '+(selected===key?'selected':'')}
         aria-current={selected===key?'page':undefined} onClick={()=>choose(key)}><Icon />{label}</button>)}

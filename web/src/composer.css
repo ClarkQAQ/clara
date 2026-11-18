@@ -176,6 +176,30 @@
   width: 100%;
   margin-top: auto;
 }
+.composer-start-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+.composer-plan-mode {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  padding-inline: 7px;
+  border-radius: 18px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.composer-plan-mode:enabled:hover {
+  background: var(--control);
+  color: var(--foreground);
+}
+.composer-plan-mode svg {
+  width: 1.1rem;
+  height: 1.1rem;
+}
 .composer .send {
   flex-shrink: 0;
   width: 36px;
@@ -339,7 +363,7 @@
 .composer[data-compact='true'] .attachment-chip {
   max-width: 100%;
 }
-.composer[data-compact='true'] .add-anchor {
+.composer[data-compact='true'] .composer-start-tools {
   grid-area: add;
   align-self: end;
 }

@@ -28,7 +28,7 @@ func (s *Service) watchReasoningPreview(ctx context.Context, j job, capture *rel
 	go func() {
 		defer close(done)
 		if err := s.publishReasoningPreviews(ctx, j, capture.Updates()); err != nil && ctx.Err() == nil {
-			s.Log.Warn("reasoning preview failed", "turn", j.turn, "error_type", fmt.Sprintf("%T", err))
+			s.Log.WarnContext(ctx, "reasoning preview failed", "error_type", fmt.Sprintf("%T", err))
 		}
 	}()
 	return func() {

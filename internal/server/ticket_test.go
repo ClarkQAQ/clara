@@ -56,6 +56,11 @@ func TestSignedDownloadRangeAndChangedContents(t *testing.T) {
 	if recorder.Code != http.StatusPartialContent || recorder.Body.String() != "234" {
 		t.Fatalf("range %d %q", recorder.Code, recorder.Body.String())
 	}
+	recorder = httptest.NewRecorder()
+	handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodHead, result.Msg.Url, nil))
+	if recorder.Code != http.StatusOK || recorder.Header().Get("Content-Length") != "10" || recorder.Body.Len() != 0 {
+		t.Fatalf("HEAD %d %q %q", recorder.Code, recorder.Header().Get("Content-Length"), recorder.Body.String())
+	}
 	if err := objects.Write(ctx, "test", "/report.txt", []byte("new content"), 0600, false, true); err != nil {
 		t.Fatal(err)
 	}

@@ -1,0 +1,260 @@
+package agent
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"io/fs"
+	"slices"
+	"strings"
+	"testing"
+	"unicode/utf8"
+
+	"clara-cloud/internal/agentfs"
+	"clara-cloud/internal/blob"
+	"clara-cloud/internal/db/query"
+	"clara-cloud/internal/relay"
+	"clara-code/pkg/model"
+)
+
+func TestContextInspectionMatchesConversationTools(t *testing.T) {
+	for _, scenario := range []struct {
+		name  string
+		plan  bool
+		clara bool
+	}{
+		{name: "execute"},
+		{name: "plan", plan: true},
+		{name: "clara", clara: true},
+	} {
+		t.Run(scenario.name, func(t *testing.T) {
+			ctx := t.Context()
+			s := testService(t)
+			language := &capturedPromptModel{}
+			s.Model = language
+			c, err := s.Create(ctx, "one", "检查上下文", scenario.clara)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if scenario.plan {
+				if err := s.SetPlanMode(ctx, "one", c.ID, true); err != nil {
+					t.Fatal(err)
+				}
+			}
+			writeTestMemory(t, s, "account-memory-marker")
+			if err := s.Blobs.Scope(blob.Instructions).Write(ctx, "one", "/AGENTS.md", []byte("workspace-rule-marker"), 0600, true, true); err != nil {
+				t.Fatal(err)
+			}
+			initial, err := s.DB.Q.AgentWorkingContext(ctx, c.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			preview, err := s.InspectContext(ctx, "one", c.ID, nil, nil, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			mode := "execute"
+			if scenario.plan {
+				mode = "plan"
+			}
+			if preview.Mode != mode || preview.Active || preview.ModelAlias != "demo" || preview.MessageCount != 0 || preview.InputTokens <= preview.ToolTokens {
+				t.Fatalf("unexpected initial context: mode=%q model=%q active=%t messages=%d tokens=%d", preview.Mode, preview.ModelAlias, preview.Active, preview.MessageCount, preview.InputTokens)
+			}
+			if preview.InputTokens != preview.PromptTokens+preview.HistoryTokens+preview.ToolTokens {
+				t.Fatalf("input estimate does not match its split: total=%d prompt=%d history=%d tools=%d", preview.InputTokens, preview.PromptTokens, preview.HistoryTokens, preview.ToolTokens)
+			}
+			if !inspectionHasPrompt(preview, memoryFragmentKind, "account-memory-marker") ||
+				!inspectionHasPrompt(preview, "workspace_instructions", "workspace-rule-marker") {
+				t.Fatal("runtime memory or workspace instructions missing")
+			}
+			working, err := s.DB.Q.AgentWorkingContext(ctx, c.ID)
+			if err != nil || working.Version != initial.Version || len(language.calls) != 0 {
+				t.Fatalf("inspection changed working context or called model: versions=%d/%d model calls=%d error=%v", initial.Version, working.Version, len(language.calls), err)
+			}
+
+			submitTest(t, s, c.ID, "你好", "steer")
+			j := nextJob(t, s, c.ID)
+			if scenario.clara {
+				err = s.execute(ctx, j, s.Clara.stream, s.Clara.checkReply)
+			} else {
+				err = s.run(ctx, j)
+			}
+			if err != nil || len(language.calls) == 0 {
+				t.Fatalf("run calls=%d: %v", len(language.calls), err)
+			}
+			first := language.calls[0]
+			if len(first.Tools) != len(preview.Tools) {
+				t.Fatalf("preview tools=%d model tools=%d", len(preview.Tools), len(first.Tools))
+			}
+			for i, item := range preview.Tools {
+				if item.Name != first.Tools[i].GetName() {
+					t.Errorf("tool %d: preview=%q model=%q", i, item.Name, first.Tools[i].GetName())
+				}
+			}
+			requirePromptText(t, promptLayerText(first, model.MessageRoleUser), "account-memory-marker", "workspace-rule-marker")
+		})
+	}
+}
+
+type inspectionLimitModel struct{ Demo }
+
+func (inspectionLimitModel) ModelLimits() (int64, int64, []string) { return 1000, 200, nil }
+
+type inspectionSelectedModel struct {
+	Demo
+	alias string
+}
+
+func (m inspectionSelectedModel) Model() string { return m.alias }
+
+func TestContextInspectionUsesComposerModelUntilRunIsQueued(t *testing.T) {
+	ctx := t.Context()
+	s := testService(t)
+	s.SelectModel = func(_ context.Context, _ *sql.Tx, alias, _ string) (string, error) { return alias, nil }
+	s.ResolveModel = func(_ context.Context, _, alias, _ string) (model.LanguageModel, error) {
+		return inspectionSelectedModel{alias: alias}, nil
+	}
+	c, err := s.Create(ctx, "one", "模型设置", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	alias, effort := "configured", "low"
+	if _, err := s.SetPresentation(ctx, "one", c.ID, Presentation{ModelAlias: &alias, Effort: &effort}); err != nil {
+		t.Fatal(err)
+	}
+	composer := &ModelSelection{Alias: "composer", Effort: "high"}
+	preview, err := s.InspectContext(ctx, "one", c.ID, composer, nil, nil)
+	if err != nil || preview.Active || preview.ModelAlias != composer.Alias || preview.ReasoningEffort != composer.Effort {
+		t.Fatalf("idle context ignored the composer: model=%q effort=%q active=%t err=%v", preview.ModelAlias, preview.ReasoningEffort, preview.Active, err)
+	}
+	submitTest(t, s, c.ID, "你好", "steer")
+	preview, err = s.InspectContext(ctx, "one", c.ID, composer, nil, nil)
+	if err != nil || !preview.Active || preview.ModelAlias != alias || preview.ReasoningEffort != effort {
+		t.Fatalf("queued context ignored the run settings: model=%q effort=%q active=%t err=%v", preview.ModelAlias, preview.ReasoningEffort, preview.Active, err)
+	}
+}
+
+func TestContextInspectionAllowsUnavailableModelAndNeverCompacts(t *testing.T) {
+	ctx := t.Context()
+	s := testService(t)
+	c, err := s.Create(ctx, "one", "先检查再运行", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Model = inspectionLimitModel{}
+	preview, err := s.InspectContext(ctx, "one", c.ID, nil, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !preview.WillCompact || preview.ContextWindow != 1000 || preview.OutputLimit != 200 || preview.CompactionThresholdTokens != 800 {
+		t.Fatalf("bad resolved compaction threshold: %d / %d / %d over=%t", preview.ContextWindow, preview.OutputLimit, preview.CompactionThresholdTokens, preview.WillCompact)
+	}
+	s.SelectModel = func(_ context.Context, _ *sql.Tx, _, _ string) (string, error) { return "", relay.ErrModel }
+	preview, err = s.InspectContext(ctx, "one", c.ID, &ModelSelection{Alias: "removed"}, nil, nil)
+	if err != nil || preview.ModelAlias != "" || len(preview.PromptSections) == 0 {
+		t.Fatalf("removed model blocked inspection: model=%q prompts=%d error=%v", preview.ModelAlias, len(preview.PromptSections), err)
+	}
+}
+
+func TestContextInspectionRespectsIsolatedWorkspaces(t *testing.T) {
+	ctx := t.Context()
+	s := testService(t)
+	writeTestMemory(t, s, "shared-memory")
+	if err := s.Blobs.Scope(blob.Instructions).Write(ctx, "one", "/AGENTS.md", []byte("shared-instructions"), 0600, false, true); err != nil {
+		t.Fatal(err)
+	}
+	project := testProject(t, s, "isolated-preview", 0)
+	inside, err := s.CreateInProject(ctx, "one", "隔离项目", false, project.ID, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	temporary, err := s.CreateTemporaryConversation(ctx, "one", "临时聊天", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, conversation := range []query.Conversation{inside, temporary} {
+		snapshot, err := s.InspectContext(ctx, "one", conversation.ID, nil, nil, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if inspectionHasPrompt(snapshot, memoryFragmentKind, "shared-memory") ||
+			slices.ContainsFunc(snapshot.Tools, func(tool ContextTool) bool { return tool.Name == "memory_search" }) {
+			t.Fatalf("shared memory exposed in %s", conversation.Title)
+		}
+		projectPrompt := inspectionHasPrompt(snapshot, "workspace_instructions", "project-instruction-fixture")
+		sharedPrompt := inspectionHasPrompt(snapshot, "workspace_instructions", "shared-instructions")
+		if projectPrompt != (conversation.ID == inside.ID) || sharedPrompt != (conversation.ID == temporary.ID) {
+			t.Fatalf("wrong workspace instructions in %s: project=%t shared=%t", conversation.Title, projectPrompt, sharedPrompt)
+		}
+	}
+	if _, err := s.Blobs.Stat(ctx, "one", agentfs.ProjectRoot(project.ID)); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("preview changed project workspace: %v", err)
+	}
+}
+
+func TestContextInspectionProjectsWorkHistory(t *testing.T) {
+	ctx := t.Context()
+	s := testService(t)
+	c, err := s.Create(ctx, "one", "消息时序", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	encrypted := "secret-reasoning-state"
+	binaryData := "secret-media-payload"
+	long := strings.Repeat("消息", contextDetailLimit)
+	history := []model.Message{
+		model.NewUserMessage("Prior conversation handoff:\n压缩摘要"),
+		{Role: model.MessageRoleAssistant, Content: []model.MessagePart{
+			model.ReasoningPart{Text: "可见思考" + long, ItemID: "hidden-provider-id", Encrypted: &encrypted},
+			model.TextPart{Text: "回答"},
+			model.ReasoningPart{Encrypted: &encrypted},
+			model.FilePart{Filename: "照片.png", MediaType: "image/png", Data: []byte(binaryData)},
+			model.ToolCallPart{ToolName: "exec_command", ToolCallID: "call-1", Input: `{"cmd":"exit 1"}`},
+		}},
+		{Role: model.MessageRoleTool, Content: []model.MessagePart{
+			model.ToolResultPart{ToolCallID: "call-1", Output: model.ToolResultOutputContentText{Text: "Exit 1\n" + long}},
+		}},
+	}
+	if err := s.DB.Transaction(ctx, func(tx *sql.Tx) error {
+		working, err := query.New(tx).AgentWorkingContext(ctx, c.ID)
+		if err != nil {
+			return err
+		}
+		return replaceAgentHistory(ctx, tx, c.ID, working.Version, history)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	preview, err := s.InspectContext(ctx, "one", c.ID, nil, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !preview.HasHandoff || !preview.Truncated || len(preview.Messages) != 3 || preview.Messages[0].Kind != "handoff" {
+		t.Fatalf("unexpected timeline: count=%d handoff=%t truncated=%t", len(preview.Messages), preview.HasHandoff, preview.Truncated)
+	}
+	assistant := preview.Messages[1]
+	got := assistant.Parts
+	if len(got) != 4 || got[0].Kind != "reasoning" || !strings.HasPrefix(got[0].Text, "可见思考") || !got[0].Truncated ||
+		got[1].Text != "回答" || got[2].MediaType != "image/png" || got[3].ToolName != "exec_command" || got[3].Text != `{"cmd":"exit 1"}` {
+		t.Fatal("assistant parts lost their order, text, or tool call details")
+	}
+	result := preview.Messages[2].Parts[0]
+	if result.ToolName != "exec_command" || result.Status != "failed" || !result.Truncated || !utf8.ValidString(result.Text) {
+		t.Fatalf("invalid tool result: name=%q status=%q size=%d", result.ToolName, result.Status, len(result.Text))
+	}
+	encoded, err := json.Marshal(preview)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, private := range []string{encrypted, binaryData, "hidden-provider-id"} {
+		if strings.Contains(string(encoded), private) {
+			t.Errorf("provider or media data leaked: %q", private)
+		}
+	}
+}
+
+func inspectionHasPrompt(preview ContextInspection, kind, text string) bool {
+	return slices.ContainsFunc(preview.PromptSections, func(item ContextPromptSection) bool {
+		return item.Kind == kind && strings.Contains(item.Text, text)
+	})
+}

@@ -121,7 +121,12 @@ try {
             .click()
         }
         const appearancePage = async () => {
-          await navigate('设置')
+          await drawer()
+          await button('账号菜单').click()
+          await page
+            .getByRole('group', { name: '账号菜单', exact: true })
+            .getByRole('button', { name: '设置', exact: true })
+            .click()
           await drawer()
           await page
             .getByRole('complementary', { name: '设置导航' })
@@ -556,7 +561,7 @@ try {
         }
 
         await navigate('主页')
-        const home = page.getByRole('textbox', { name: '交给 Clara Cloud', exact: true })
+        const home = page.getByRole('textbox', { name: '交给 Clara', exact: true })
         const beforeNew=(await rpc('ListConversations',{},token)).conversations.length
         await home.fill('未发送的草稿')
         await drawer()

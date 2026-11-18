@@ -1,0 +1,87 @@
+package server
+
+import (
+	"context"
+
+	"clara-cloud/internal/agent"
+	v1 "clara-cloud/internal/rpc/clara/v1"
+	"connectrpc.com/connect"
+)
+
+func (s *Server) GetConversationContext(ctx context.Context, req *connect.Request[v1.GetConversationContextRequest]) (*connect.Response[v1.GetConversationContextResponse], error) {
+	account, err := s.account(ctx, req.Header())
+	if err != nil {
+		return nil, err
+	}
+	var choice *agent.ModelSelection
+	if selection := req.Msg.ModelSelection; selection != nil {
+		choice = &agent.ModelSelection{Alias: selection.Alias, Effort: selection.Effort}
+	}
+	snapshot, err := s.Agents.InspectContext(ctx, account.ID, req.Msg.Id, choice, req.Msg.Before, req.Msg.Version)
+	if err != nil {
+		return nil, s.rpcError(ctx, err)
+	}
+	result := connect.NewResponse(asContextInspection(snapshot))
+	result.Header().Set("Cache-Control", "private, no-store")
+	return result, nil
+}
+
+func asContextInspection(snapshot agent.ContextInspection) *v1.GetConversationContextResponse {
+	out := &v1.GetConversationContextResponse{
+		CapturedAt: snapshot.InspectedAt, Version: snapshot.Version,
+		MessageCount: snapshot.MessageCount, NextBefore: snapshot.Before,
+		HasHandoff: snapshot.HasHandoff, Truncated: snapshot.Truncated,
+	}
+	if snapshot.InspectedAt != 0 {
+		out.Runtime = &v1.ConversationContextRuntime{
+			Model: snapshot.ModelAlias, ReasoningEffort: snapshot.ReasoningEffort, Mode: snapshot.Mode,
+			ContextLimit: positiveContextValue(snapshot.ContextWindow), OutputLimit: positiveContextValue(snapshot.OutputLimit),
+			CompactionThresholdTokens: positiveContextValue(snapshot.CompactionThresholdTokens),
+			CompactionThresholdBytes:  positiveContextValue(snapshot.CompactionThresholdBytes),
+			Running:                   snapshot.Active, OverCompactionThreshold: snapshot.WillCompact,
+		}
+		if snapshot.InputTokens > 0 {
+			out.Runtime.EstimatedInputTokens = &snapshot.InputTokens
+			out.Runtime.EstimatedPromptTokens = &snapshot.PromptTokens
+			out.Runtime.EstimatedToolTokens = &snapshot.ToolTokens
+			out.Runtime.EstimatedMessageTokens = &snapshot.HistoryTokens
+		}
+	}
+	if usage := snapshot.Usage; usage != nil {
+		out.RecentUsage = &v1.ConversationContextUsage{
+			RunId: usage.RunID, State: usage.State, FinishedAt: usage.FinishedAt,
+			Calls: usage.Calls, ReportedCalls: usage.ReportedCalls, CacheReportedCalls: usage.CacheReportedCalls,
+			InputTokens: usage.InputTokens, OutputTokens: usage.OutputTokens,
+			TotalTokens: usage.TotalTokens, CacheReadTokens: usage.CacheReadTokens,
+		}
+	}
+	for _, prompt := range snapshot.PromptSections {
+		out.Prompts = append(out.Prompts, &v1.ConversationContextPrompt{
+			Kind: prompt.Kind, Source: prompt.Source, Scope: prompt.Scope, Role: prompt.Role,
+			Text: prompt.Text, Characters: prompt.Characters, Truncated: prompt.Truncated,
+		})
+	}
+	for _, message := range snapshot.Messages {
+		row := &v1.ConversationContextMessage{Index: message.Index, Role: message.Role, Kind: message.Kind, Truncated: message.Truncated}
+		for _, part := range message.Parts {
+			row.Parts = append(row.Parts, &v1.ConversationContextPart{
+				Kind: part.Kind, Text: part.Text, ToolName: part.ToolName, CallId: part.CallID,
+				Status: part.Status, MediaType: part.MediaType, Filename: part.Filename, Truncated: part.Truncated,
+			})
+		}
+		out.Messages = append(out.Messages, row)
+	}
+	for _, item := range snapshot.Tools {
+		out.Tools = append(out.Tools, &v1.ConversationContextTool{
+			Name: item.Name, Description: item.Description, InputSchema: item.InputSchema, Truncated: item.Truncated,
+		})
+	}
+	return out
+}
+
+func positiveContextValue(value int64) *int64 {
+	if value <= 0 {
+		return nil
+	}
+	return &value
+}

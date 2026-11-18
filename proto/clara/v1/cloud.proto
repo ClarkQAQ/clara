@@ -139,4 +139,5 @@ service CloudService {
   rpc SetLogRetention(SetLogRetentionRequest) returns (SetLogRetentionResponse);
   rpc ExportRequestLogs(ExportRequestLogsRequest) returns (stream ExportRequestLogsResponse);
   rpc ExportAudit(ExportAuditRequest) returns (stream ExportAuditResponse);
+  rpc GetConversationContext(GetConversationContextRequest) returns (GetConversationContextResponse);
 }

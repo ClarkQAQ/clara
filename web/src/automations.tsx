@@ -13,18 +13,57 @@ import { TooltipButton } from './tooltip'
 import { AutomationSchema, type Automation, type AutomationMessage, type ListAutomationMessagesResponse } from './rpc/clara/v1/integrations_pb'
 import './automations.css'
 
-export type AutomationDraft = Pick<Automation, 'title' | 'expression' | 'prompt'> & Partial<Pick<Automation, 'id' | 'enabled' | 'trigger'>>
+type AutomationInput = MessageInitShape<typeof AutomationSchema>
+
+export type AutomationDraft = Pick<Automation, 'title' | 'expression' | 'prompt'> &
+  Partial<Pick<Automation, 'id' | 'enabled'>> & { trigger?: AutomationInput['trigger'] }
 
 type TriggerKind = NonNullable<Automation['trigger']['case']>
 export const triggerLabels: Record<TriggerKind, string> = { cron: '定时', inbox: '收件箱', imap: 'IMAP 邮件' }
 
-const presets = [
-  ['📝','每日简报','每天汇总我关注的事项和待跟进的工作。','0 9 * * *'],
-  ['📌','检查待办','检查尚未完成的任务，列出下一步和需要我确认的问题。','0 9 * * 1-5'],
-  ['📁','整理文件','查看资料空间的近期文件，列出需要归类的文件。','0 16 * * 5'],
-  ['📚','每周回顾','整理本周已完成的工作、未解决的问题和下周计划。','0 16 * * 5'],
-  ['🕒','进度检查','回顾最近的 Agent 会话，汇总工作进度和阻塞。','0 12 * * 1-5'],
-  ['📅','准备下周','根据近期任务给出下周的工作安排建议。','0 17 * * 0'],
+const presets: AutomationDraft[] = [
+  {
+    title: '每日简报',
+    prompt: '每天汇总我关注的事项和待跟进的工作。',
+    expression: '0 9 * * *',
+  },
+  {
+    title: '检查待办',
+    prompt: '检查尚未完成的任务，列出下一步和需要我确认的问题。',
+    expression: '0 9 * * 1-5',
+  },
+  {
+    title: '整理文件',
+    prompt: '查看资料空间的近期文件，列出需要归类的文件。',
+    expression: '0 16 * * 5',
+  },
+  {
+    title: '每周回顾',
+    prompt: '整理本周已完成的工作、未解决的问题和下周计划。',
+    expression: '0 16 * * 5',
+  },
+  {
+    title: '进度检查',
+    prompt: '回顾最近的 Agent 会话，汇总工作进度和阻塞。',
+    expression: '0 12 * * 1-5',
+  },
+  {
+    title: '准备下周',
+    prompt: '根据近期任务给出下周的工作安排建议。',
+    expression: '0 17 * * 0',
+  },
+  {
+    title: '处理系统告警',
+    prompt: '收到系统告警后，汇总异常现象和已知影响，列出需要跟进的事项。',
+    expression: '',
+    trigger: { case: 'inbox', value: {} },
+  },
+  {
+    title: '整理新邮件',
+    prompt: '收到新邮件后，概述邮件内容，列出需要回复或跟进的事项。',
+    expression: '',
+    trigger: { case: 'imap', value: {} },
+  },
 ]
 
 export function emptyAutomationDraft(): AutomationDraft {
@@ -185,9 +224,12 @@ export function AutomationsPage({ item, draft, edit, close, pick, store }: {
       <header className="library-heading"><h1>安排任务</h1>
         <button type="button" className="primary inline" onClick={() => edit(emptyAutomationDraft())}><Plus />新建任务</button>
       </header>
-      <div className="schedule-presets">{presets.map(([icon, title, prompt, expression]) => <button key={title} type="button" onClick={() => edit({ title, prompt, expression })}>
-        <span aria-hidden="true">{icon}</span><div><strong>{title}</strong><small>{prompt}</small></div><ArrowUpRight className="preset-arrow" aria-hidden="true" />
-      </button>)}</div>
+      <div className="schedule-presets">
+        {presets.map(preset => <button key={preset.title} type="button" onClick={() => edit(preset)}>
+          <div><strong>{preset.title}</strong><small>{preset.prompt}</small></div>
+          <ArrowUpRight className="preset-arrow" aria-hidden="true" />
+        </button>)}
+      </div>
     </div>}
     {draft && <AutomationEditor key={draft.id ?? 'new'} draft={draft} item={store.items.find(entry => entry.id === draft.id)}
       close={close} toggle={store.toggle} toggling={store.busy} save={async (automation, imapPassword) => {
@@ -201,8 +243,6 @@ export function AutomationsPage({ item, draft, edit, close, pick, store }: {
     {store.confirmation && <ConfirmAction action={store.confirmation} close={() => store.setConfirmation(undefined)} />}
   </section>
 }
-
-type AutomationInput = MessageInitShape<typeof AutomationSchema>
 
 function AutomationEditor({ draft, item, close, save, toggle, toggling }: {
   draft: AutomationDraft; item?: Automation; close: () => void; save: (automation: AutomationInput, imapPassword?: string) => Promise<void>;

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { mobileNavigation } from './sidebar-resize'
 
-export type NavigationArea = 'chat' | 'files' | 'schedule' | 'settings'
+export type NavigationArea = 'chat' | 'files' | 'schedule'
 
 const previewArea = '#workspace-sidebar, .rail'
 const previewPopups = '.sidebar-popup-panel, dialog[open]'

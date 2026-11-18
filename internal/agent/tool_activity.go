@@ -74,12 +74,7 @@ func recordToolResult(ctx context.Context, connection query.DBTX, j job, call in
 	switch value := result.Result.(type) {
 	case model.ToolResultOutputContentText:
 		output = value.Text
-		if result.ToolName == "exec_command" && strings.HasPrefix(output, "Exit ") {
-			line, _, _ := strings.Cut(output, "\n")
-			if code, err := strconv.Atoi(strings.TrimPrefix(line, "Exit ")); err == nil && code != 0 {
-				activity.Status = "failed"
-			}
-		}
+		activity.Status = toolTextStatus(result.ToolName, output)
 	case model.ToolResultOutputContentError:
 		activity.Status = "failed"
 		if value.Error != nil {
@@ -94,6 +89,16 @@ func recordToolResult(ctx context.Context, connection query.DBTX, j job, call in
 		return err
 	}
 	return insertEvent(ctx, connection, j.conversation, j.turn, "tool.result", string(body))
+}
+
+func toolTextStatus(name, text string) string {
+	if name == "exec_command" && strings.HasPrefix(text, "Exit ") {
+		line, _, _ := strings.Cut(text, "\n")
+		if code, err := strconv.Atoi(strings.TrimPrefix(line, "Exit ")); err == nil && code != 0 {
+			return "failed"
+		}
+	}
+	return "completed"
 }
 
 func (s *Service) ToolCallDetails(ctx context.Context, account, conversation string, sequence int64) (input, output ToolActivity, err error) {

@@ -17,18 +17,20 @@ import (
 	"unicode/utf8"
 
 	"clara-cloud/internal/blob"
+	"github.com/labstack/echo/v5"
 	_ "golang.org/x/image/webp"
 )
 
-func (s *Server) libraryRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("/library/instructions", s.libraryAuth(s.instructions))
-	mux.HandleFunc("/library/memory", s.libraryAuth(s.importantMemory))
-	mux.HandleFunc("/library/project-instructions", s.libraryAuth(s.projectInstructionsFile))
-	s.registerIndexRoutes(mux)
-	mux.HandleFunc("/library/skills", s.libraryAuth(s.manageSkills))
-	mux.HandleFunc("GET /library/skills/zip", s.libraryAuth(s.downloadSkills))
-	mux.HandleFunc("GET /library/stickers", s.libraryAuth(s.listStickers))
-	mux.HandleFunc("/library/stickers/file", s.libraryAuth(s.stickerFile))
+func (s *Server) libraryRoutes(app *echo.Echo) {
+	app.Any("/library/instructions", echo.WrapHandler(s.libraryAuth(s.instructions)))
+	app.Any("/library/memory", echo.WrapHandler(s.libraryAuth(s.importantMemory)))
+	app.Any("/library/project-instructions", echo.WrapHandler(s.libraryAuth(s.projectInstructionsFile)))
+	app.Any("/library/index", echo.WrapHandler(s.libraryAuth(s.manageIndex)))
+	app.Any("/library/index/file", echo.WrapHandler(s.libraryAuth(s.indexFile)))
+	app.Any("/library/skills", echo.WrapHandler(s.libraryAuth(s.manageSkills)))
+	registerGet(app, "/library/skills/zip", s.libraryAuth(s.downloadSkills))
+	registerGet(app, "/library/stickers", s.libraryAuth(s.listStickers))
+	app.Any("/library/stickers/file", echo.WrapHandler(s.libraryAuth(s.stickerFile)))
 }
 
 func (s *Server) libraryAuth(next func(http.ResponseWriter, *http.Request, string)) http.HandlerFunc {

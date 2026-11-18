@@ -386,3 +386,89 @@ enum ClaraAction {
 message ControlClaraRequest { string id = 1; ClaraAction action = 2; }
 
 message ControlClaraResponse { Conversation conversation = 1; }
+
+message GetConversationContextRequest {
+  string id = 1;
+  ModelSelection model_selection = 2;
+  optional int64 before = 3;
+  optional int64 version = 4;
+}
+
+message GetConversationContextResponse {
+  int64 captured_at = 1;
+  int64 version = 2;
+  int64 message_count = 3;
+  optional int64 next_before = 4;
+  ConversationContextRuntime runtime = 5;
+  ConversationContextUsage recent_usage = 6;
+  repeated ConversationContextPrompt prompts = 7;
+  repeated ConversationContextMessage messages = 8;
+  repeated ConversationContextTool tools = 9;
+  bool has_handoff = 10;
+  bool truncated = 11;
+}
+
+message ConversationContextRuntime {
+  string model = 1;
+  string reasoning_effort = 2;
+  string mode = 3;
+  optional int64 context_limit = 4;
+  optional int64 output_limit = 5;
+  optional int64 compaction_threshold_tokens = 6;
+  optional int64 compaction_threshold_bytes = 7;
+  optional int64 estimated_input_tokens = 8;
+  optional int64 estimated_prompt_tokens = 9;
+  optional int64 estimated_tool_tokens = 10;
+  optional int64 estimated_message_tokens = 11;
+  bool running = 12;
+  bool over_compaction_threshold = 13;
+}
+
+message ConversationContextUsage {
+  string run_id = 1;
+  string state = 2;
+  int64 finished_at = 3;
+  int64 calls = 4;
+  int64 reported_calls = 5;
+  int64 input_tokens = 6;
+  int64 output_tokens = 7;
+  int64 total_tokens = 8;
+  int64 cache_read_tokens = 9;
+  int64 cache_reported_calls = 10;
+}
+
+message ConversationContextPrompt {
+  string kind = 1;
+  string source = 2;
+  string scope = 3;
+  string role = 4;
+  string text = 5;
+  int64 characters = 6;
+  bool truncated = 7;
+}
+
+message ConversationContextMessage {
+  int64 index = 1;
+  string role = 2;
+  string kind = 3;
+  repeated ConversationContextPart parts = 4;
+  bool truncated = 5;
+}
+
+message ConversationContextPart {
+  string kind = 1;
+  string text = 2;
+  string tool_name = 3;
+  string call_id = 4;
+  string status = 5;
+  string media_type = 6;
+  string filename = 7;
+  bool truncated = 8;
+}
+
+message ConversationContextTool {
+  string name = 1;
+  string description = 2;
+  string input_schema = 3;
+  bool truncated = 4;
+}

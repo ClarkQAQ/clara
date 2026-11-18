@@ -13,6 +13,7 @@ import (
 
 	"clara-cloud/internal/agent/prompts"
 	"clara-cloud/internal/db/query"
+	"clara-cloud/internal/logging"
 	"clara-cloud/internal/relay"
 	"clara-code/pkg/model"
 )
@@ -100,7 +101,7 @@ func (s *Service) runConversationTitles(ctx context.Context) {
 			}
 		}
 		if !errors.Is(err, sql.ErrNoRows) && ctx.Err() == nil {
-			s.Log.Warn("conversation title worker", "error_type", fmt.Sprintf("%T", err))
+			s.Log.WarnContext(ctx, "conversation title worker", "error_type", fmt.Sprintf("%T", err))
 		}
 		select {
 		case <-ctx.Done():
@@ -111,7 +112,7 @@ func (s *Service) runConversationTitles(ctx context.Context) {
 }
 
 func (s *Service) processConversationTitle(ctx context.Context, item query.AgentConversationTitleJobRow, requestTimeout time.Duration) error {
-	work, cancel := context.WithCancel(ctx)
+	work, cancel := context.WithCancel(logging.WithRunID(ctx, item.TurnID))
 	s.mu.Lock()
 	s.titleConversation, s.titleCancel = item.ConversationID, cancel
 	s.mu.Unlock()
@@ -147,15 +148,16 @@ func (s *Service) processConversationTitle(ctx context.Context, item query.Agent
 		title, usage = s.requestConversationTitle(relay.WithConversationTitleRequest(request), item)
 		if errors.Is(request.Err(), context.DeadlineExceeded) && work.Err() == nil {
 			title = ""
-			s.Log.Warn("conversation title generation timed out", "conversation", item.ConversationID)
+			s.Log.WarnContext(work, "conversation title generation timed out", "conversation_id", item.ConversationID)
 		}
 		stopRequest()
 	}
 	for work.Err() == nil {
 		if err := s.finishConversationTitle(work, item, title, usage); err == nil {
+			s.Log.DebugContext(work, "conversation title job finished", "conversation_id", item.ConversationID, "generated", title != "")
 			return nil
 		} else if work.Err() == nil {
-			s.Log.Warn("saving conversation title", "conversation", item.ConversationID, "error_type", fmt.Sprintf("%T", err))
+			s.Log.WarnContext(work, "saving conversation title failed", "conversation_id", item.ConversationID, "error_type", fmt.Sprintf("%T", err))
 		}
 		select {
 		case <-work.Done():
@@ -188,7 +190,7 @@ func (s *Service) requestConversationTitle(ctx context.Context, item query.Agent
 	title, usage, err := generateConversationTitle(ctx, language, item.ReasoningEffort, user, item.AssistantReply)
 	if err != nil {
 		if ctx.Err() == nil {
-			s.Log.Debug("conversation title generation failed", "conversation", item.ConversationID, "error_type", fmt.Sprintf("%T", err))
+			s.Log.DebugContext(ctx, "conversation title generation failed", "conversation_id", item.ConversationID, "error_type", fmt.Sprintf("%T", err))
 		}
 		return "", usage
 	}

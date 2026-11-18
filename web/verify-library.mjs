@@ -54,7 +54,9 @@ export async function verifyLibrary(browser, {base, name, mobile, viewport, resu
       return readFile(await file.path())
     }
 
-    await navigate('设置')
+    await drawer()
+    await button('账号菜单').click()
+    await page.getByRole('group', {name:'账号菜单', exact:true}).getByRole('button', {name:'设置', exact:true}).click()
     await sidebar('设置', '个性化')
     const rules = page.getByRole('textbox', {name:'全局 AGENTS.md'})
     await rules.fill('请用清楚的中文回答。')

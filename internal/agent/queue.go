@@ -15,6 +15,7 @@ import (
 	"clara-cloud/internal/blob"
 	"clara-cloud/internal/db"
 	"clara-cloud/internal/db/query"
+	"clara-cloud/internal/logging"
 	"clara-cloud/internal/relay"
 	"clara-code/pkg/util/id"
 )
@@ -114,6 +115,7 @@ func (s *Service) Submit(ctx context.Context, account, conversation string, in S
 func (s *Service) submit(ctx context.Context, account, conversation string, in SubmitInput, source *dispatchSource) (SubmissionResult, error) {
 	result, err := s.enqueue(ctx, account, conversation, in, source, nil)
 	if err == nil {
+		s.Log.DebugContext(logging.WithRunID(ctx, result.TurnID), "agent submission accepted", "conversation_id", conversation, "status", result.Status)
 		s.signal()
 	}
 	return result, err

@@ -4,163 +4,201 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
+	"net/url"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
+	"time"
 
+	"clara-cloud/internal/config"
+	ggclient "gluglog/client"
+
+	"github.com/lmittmann/tint"
+	"github.com/mattn/go-colorable"
 	"github.com/mattn/go-isatty"
 )
 
-type record struct {
-	handler slog.Handler
-	entry   slog.Record
-}
-
-type output struct {
-	mu     sync.RWMutex
-	queue  chan record
-	done   chan struct{}
-	closed bool
-}
-
-type async struct {
-	slog.Handler
-	output *output
-}
-
-func (h async) Handle(ctx context.Context, r slog.Record) error {
-	h.output.mu.RLock()
-	defer h.output.mu.RUnlock()
-	if h.output.closed {
-		return nil
-	}
-	select {
-	case h.output.queue <- record{h.Handler, r.Clone()}:
-		return nil
-	case <-ctx.Done():
-		return ctx.Err()
-	}
-}
-
-func (h async) WithAttrs(attrs []slog.Attr) slog.Handler {
-	return async{h.Handler.WithAttrs(attrs), h.output}
-}
-
-func (h async) WithGroup(name string) slog.Handler {
-	return async{h.Handler.WithGroup(name), h.output}
-}
-
-type colorWriter struct {
-	writer io.Writer
-}
-
-func (c colorWriter) Write(p []byte) (int, error) {
-	color := "\x1b[38;5;218m"
-	switch line := string(p); {
-	case strings.Contains(line, " level=ERROR "):
-		color = "\x1b[1;38;5;204m"
-	case strings.Contains(line, " level=WARN "):
-		color = "\x1b[38;5;223m"
-	case strings.Contains(line, " level=DEBUG "):
-		color = "\x1b[38;5;183m"
-	}
-	_, err := fmt.Fprintf(c.writer, "%s%s\x1b[0m\n", color, strings.TrimSuffix(string(p), "\n"))
-	if err != nil {
-		return 0, err
-	}
-	return len(p), nil
-}
-
-func New(level, file string) (*slog.Logger, func(), error) {
-	var minimum slog.Level
-	if minimum.UnmarshalText([]byte(level)) != nil {
-		minimum = slog.LevelInfo
-	}
-	options := &slog.HandlerOptions{Level: minimum, ReplaceAttr: func(_ []string, attr slog.Attr) slog.Attr {
-		switch strings.ToLower(attr.Key) {
-		case "password", "token", "authorization", "api_key", "private_key", "body":
-			return slog.String(attr.Key, "[redacted]")
-		default:
-			return attr
+func New(cfg config.Env) (*slog.Logger, func(), error) {
+	var endpoint *url.URL
+	if address := strings.TrimSpace(cfg.GluglogEndpoint); address != "" {
+		parsed, err := url.Parse(address)
+		if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Hostname() == "" {
+			return nil, nil, errors.New("GLUGLOG_ENDPOINT must be an absolute HTTP or HTTPS URL")
 		}
-	}}
-	var handler slog.Handler = slog.NewJSONHandler(os.Stdout, options)
-	if isatty.IsTerminal(os.Stdout.Fd()) {
-		handler = slog.NewTextHandler(colorWriter{os.Stdout}, options)
+		endpoint = parsed
 	}
-	var collector *os.File
-	if file != "" {
-		if err := os.MkdirAll(filepath.Dir(file), 0700); err != nil {
+
+	level := cfg.ConsoleLogLevel()
+	console := tint.NewHandler(colorable.NewColorable(os.Stderr), &tint.Options{
+		AddSource:  true,
+		Level:      level,
+		TimeFormat: time.DateTime,
+		NoColor:    !isatty.IsTerminal(os.Stderr.Fd()),
+	})
+	consoleLogger := slog.New(console)
+	localHandlers := []slog.Handler{console}
+	var file *os.File
+	if cfg.LogFile != "" {
+		if err := os.MkdirAll(filepath.Dir(cfg.LogFile), 0700); err != nil {
 			return nil, nil, err
 		}
 		var err error
-		collector, err = os.OpenFile(file, os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0600)
+		file, err = os.OpenFile(cfg.LogFile, os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0600)
 		if err != nil {
 			return nil, nil, err
 		}
-		handler = fanout{handler, slog.NewJSONHandler(collector, options)}
+		writer := &fileWriter{file: file, console: consoleLogger}
+		localHandlers = append(localHandlers, slog.NewJSONHandler(writer, &slog.HandlerOptions{AddSource: true, Level: level}))
 	}
-	out := &output{queue: make(chan record, 256), done: make(chan struct{})}
-	go func() {
-		defer close(out.done)
-		for item := range out.queue {
-			if err := item.handler.Handle(context.Background(), item.entry); err != nil {
-				_, _ = fmt.Fprintf(os.Stderr, "Clara log sink failed (%T)\n", err)
+	local := slog.New(slog.NewMultiHandler(localHandlers...))
+	handlers := []slog.Handler{local.Handler()}
+	var closeRemote func()
+	if endpoint != nil {
+		var remote slog.Handler
+		remote, closeRemote = newRemoteSink(cfg, endpoint, local)
+		handlers = append(handlers, remote)
+	}
+
+	logger := slog.New(attributeHandler{Handler: slog.NewMultiHandler(handlers...)})
+	closeLogs := sync.OnceFunc(func() {
+		if closeRemote != nil {
+			closeRemote()
+		}
+		if file != nil {
+			if err := errors.Join(file.Sync(), file.Close()); err != nil {
+				consoleLogger.Error("closing log file failed", "error_type", fmt.Sprintf("%T", err))
 			}
 		}
-		if collector != nil {
-			_ = collector.Sync()
-			_ = collector.Close()
+	})
+	return logger, closeLogs, nil
+}
+
+type fileWriter struct {
+	file    *os.File
+	console *slog.Logger
+	report  sync.Once
+}
+
+func (w *fileWriter) Write(p []byte) (int, error) {
+	n, err := w.file.Write(p)
+	if err != nil {
+		w.report.Do(func() {
+			w.console.Error("writing log file failed", "error_type", fmt.Sprintf("%T", err))
+		})
+	}
+	return n, err
+}
+
+func newRemoteSink(cfg config.Env, endpoint *url.URL, local *slog.Logger) (slog.Handler, func()) {
+	tenant := cfg.GluglogTenantID
+	if tenant == "" {
+		tenant = "default"
+	}
+	host, err := os.Hostname()
+	if err != nil || host == "" {
+		host = "unknown"
+	}
+	environment := "production"
+	if cfg.Debug {
+		environment = "development"
+	}
+	collector := ggclient.New(
+		ggclient.WithEndpoint(endpoint),
+		ggclient.WithTenantID(tenant),
+		ggclient.WithStreamFields("_host", "_environment"),
+		ggclient.WithMsgField("_msg"),
+		ggclient.WithFlushInterval(500*time.Millisecond),
+		ggclient.WithMaxBatchSize(500),
+		ggclient.WithMaxPending(5000),
+		ggclient.WithTimeout(30*time.Second),
+		ggclient.WithRetryMax(3),
+		ggclient.WithGzip(),
+		ggclient.WithAddSource(),
+		ggclient.WithLevel(cfg.GluglogLevel),
+		ggclient.WithOnSendFailed(func(batchSize int, err error) {
+			local.Warn("Gluglog batch failed", "records", batchSize, "error_type", fmt.Sprintf("%T", err))
+		}),
+	)
+	handler := collector.WithAttrs([]slog.Attr{slog.String("_host", host), slog.String("_environment", environment)})
+	sink := &remoteOutput{queue: make(chan remoteRecord, 256), done: make(chan struct{})}
+	go func() {
+		defer close(sink.done)
+		ctx := context.Background()
+		ticker := time.NewTicker(time.Second)
+		defer ticker.Stop()
+		reportDropped := func() {
+			if count := sink.dropped.Swap(0); count > 0 {
+				local.Warn("Gluglog queue full", "dropped_records", count)
+			}
+		}
+		defer func() {
+			reportDropped()
+			if err := collector.Close(); err != nil {
+				local.Warn("closing Gluglog failed", "error_type", fmt.Sprintf("%T", err))
+			}
+		}()
+		for {
+			select {
+			case item, open := <-sink.queue:
+				if !open {
+					return
+				}
+				if err := item.handler.Handle(ctx, item.record); err != nil {
+					local.Warn("Gluglog record failed", "error_type", fmt.Sprintf("%T", err))
+				}
+			case <-ticker.C:
+				reportDropped()
+			}
 		}
 	}()
-	return slog.New(async{handler, out}), func() {
-		out.mu.Lock()
-		if !out.closed {
-			out.closed = true
-			close(out.queue)
-		}
-		out.mu.Unlock()
-		<-out.done
-	}, nil
+	return remoteHandler{Handler: handler, sink: sink}, func() {
+		sink.mu.Lock()
+		sink.closed = true
+		close(sink.queue)
+		sink.mu.Unlock()
+		<-sink.done
+	}
 }
 
-type fanout []slog.Handler
-
-func (handlers fanout) Enabled(ctx context.Context, level slog.Level) bool {
-	for _, handler := range handlers {
-		if handler.Enabled(ctx, level) {
-			return true
-		}
-	}
-	return false
+type remoteRecord struct {
+	handler slog.Handler
+	record  slog.Record
 }
 
-func (handlers fanout) Handle(ctx context.Context, r slog.Record) error {
-	var failure error
-	for _, handler := range handlers {
-		if handler.Enabled(ctx, r.Level) {
-			failure = errors.Join(failure, handler.Handle(ctx, r.Clone()))
-		}
-	}
-	return failure
+type remoteOutput struct {
+	mu      sync.RWMutex
+	queue   chan remoteRecord
+	done    chan struct{}
+	closed  bool
+	dropped atomic.Uint64
 }
 
-func (handlers fanout) WithAttrs(attrs []slog.Attr) slog.Handler {
-	values := make(fanout, 0, len(handlers))
-	for _, handler := range handlers {
-		values = append(values, handler.WithAttrs(slices.Clone(attrs)))
-	}
-	return values
+type remoteHandler struct {
+	slog.Handler
+	sink *remoteOutput
 }
 
-func (handlers fanout) WithGroup(name string) slog.Handler {
-	values := make(fanout, 0, len(handlers))
-	for _, handler := range handlers {
-		values = append(values, handler.WithGroup(name))
+func (h remoteHandler) Handle(_ context.Context, r slog.Record) error {
+	h.sink.mu.RLock()
+	defer h.sink.mu.RUnlock()
+	if h.sink.closed {
+		return nil
 	}
-	return values
+	select {
+	case h.sink.queue <- remoteRecord{h.Handler, r.Clone()}:
+	default:
+		h.sink.dropped.Add(1)
+	}
+	return nil
+}
+
+func (h remoteHandler) WithAttrs(attrs []slog.Attr) slog.Handler {
+	return remoteHandler{Handler: h.Handler.WithAttrs(attrs), sink: h.sink}
+}
+
+func (h remoteHandler) WithGroup(name string) slog.Handler {
+	return remoteHandler{Handler: h.Handler.WithGroup(name), sink: h.sink}
 }

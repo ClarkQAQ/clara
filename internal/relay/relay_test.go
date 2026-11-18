@@ -8,6 +8,8 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -19,6 +21,7 @@ import (
 	"clara-cloud/internal/auth"
 	"clara-cloud/internal/config"
 	"clara-cloud/internal/db"
+	"clara-cloud/internal/logging"
 	"clara-cloud/internal/requestlog"
 	"clara-code/pkg/model"
 	"github.com/coder/websocket"
@@ -156,7 +159,8 @@ func writeResponsesFixture(w http.ResponseWriter, text string) {
 func TestCoreRelayContinuationAndAgentTransport(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	cfg := config.Env{DataRoot: t.TempDir(), SecretsConfigKey: base64.StdEncoding.EncodeToString(make([]byte, 32))}
+	file := filepath.Join(t.TempDir(), "diagnostics.jsonl")
+	cfg := config.Env{DataRoot: t.TempDir(), SecretsConfigKey: base64.StdEncoding.EncodeToString(make([]byte, 32)), Debug: true, LogFile: file}
 	database, err := db.Open(ctx, cfg.DataRoot)
 	if err != nil {
 		t.Fatal(err)
@@ -174,7 +178,12 @@ func TestCoreRelayContinuationAndAgentTransport(t *testing.T) {
 		}
 		tokens[account] = token
 	}
-	service, err := New(database, authentication, cfg, slog.Default())
+	logger, closeLogs, err := logging.New(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer closeLogs()
+	service, err := New(database, authentication, cfg, logger)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -369,13 +378,15 @@ func TestCoreRelayContinuationAndAgentTransport(t *testing.T) {
 	socketEntry := waitRequestLog(t, ctx, service.logs, func(e requestlog.Entry) bool { return e.Protocol == "responses.websocket" })
 	assertRequestBody(t, service.logs, socketEntry.Sequence, "input", "saved", rawSocket)
 	assertRequestBody(t, service.logs, socketEntry.Sequence, "output", "saved", socketOutput.String())
+	const runID = "fixture-agent-run"
+	runCtx := logging.WithRunID(ctx, runID)
 	for _, alias := range []string{"named-responses", "named-completions"} {
 		agent, err := service.AgentModel(ctx, "one", alias, "")
 		if err != nil {
 			t.Fatal(err)
 		}
 		for _, level := range levels {
-			stream, err := agent.Stream(ctx, model.Call{Prompt: []model.Message{
+			stream, err := agent.Stream(runCtx, model.Call{Prompt: []model.Message{
 				model.NewSystemMessage(basePrompt), model.NewDeveloperMessage(policyPrompt),
 				model.NewUserMessage(contextText), model.NewUserMessage(userText),
 			},
@@ -396,6 +407,26 @@ func TestCoreRelayContinuationAndAgentTransport(t *testing.T) {
 	}
 	if got := checkedPrompts.Load(); got != int64(2*len(levels)) {
 		t.Fatalf("upstream received %d layered prompts, expected %d", got, 2*len(levels))
+	}
+	raw, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	logs := string(raw)
+	var correlated int
+	for line := range strings.SplitSeq(logs, "\n") {
+		if strings.Contains(line, `"msg":"model relay started"`) && strings.Contains(line, `"protocol":"agent"`) &&
+			strings.Contains(line, `"run_id":"`+runID+`"`) {
+			correlated++
+		}
+	}
+	if correlated != 2*len(levels) {
+		t.Errorf("matched %d internal requests by run id, expected %d", correlated, 2*len(levels))
+	}
+	for _, private := range []string{basePrompt, policyPrompt, contextText, userText} {
+		if strings.Contains(logs, private) {
+			t.Error("application logs exposed an internal model prompt")
+		}
 	}
 	route, err := service.model(ctx, "fixture", true)
 	if err != nil {
@@ -433,7 +464,8 @@ func TestCoreRelayContinuationAndAgentTransport(t *testing.T) {
 
 func TestStickyFailoverReplaysContinuationAndDoesNotReplayPartialStreams(t *testing.T) {
 	ctx := context.Background()
-	cfg := config.Env{DataRoot: t.TempDir()}
+	file := filepath.Join(t.TempDir(), "diagnostics.jsonl")
+	cfg := config.Env{DataRoot: t.TempDir(), Debug: true, LogFile: file}
 	root, err := db.Open(ctx, cfg.DataRoot)
 	if err != nil {
 		t.Fatal(err)
@@ -447,11 +479,17 @@ func TestStickyFailoverReplaysContinuationAndDoesNotReplayPartialStreams(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
-	service, err := New(root, authenticator, cfg, slog.Default())
+	logger, closeLogs, err := logging.New(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer closeLogs()
+	service, err := New(root, authenticator, cfg, logger)
 	if err != nil {
 		t.Fatal(err)
 	}
 	var firstHits, secondHits atomic.Int32
+	const privateError = "fixture private upstream failure detail"
 	first := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		firstHits.Add(1)
 		var body struct {
@@ -468,7 +506,9 @@ func TestStickyFailoverReplaysContinuationAndDoesNotReplayPartialStreams(t *test
 			if body.Previous != "first-id" {
 				t.Errorf("missing native continuation: %+v", body)
 			}
+			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(429)
+			_, _ = io.WriteString(w, `{"error":{"message":`+strconv.Quote(privateError)+`}}`)
 		case "invalid":
 			w.WriteHeader(400)
 		default:
@@ -499,8 +539,9 @@ func TestStickyFailoverReplaysContinuationAndDoesNotReplayPartialStreams(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
+	const requestID, privateQuery = "fixture-request-id", "fixture-private-query"
 	send := func(body string) *httptest.ResponseRecorder {
-		request := httptest.NewRequest(http.MethodPost, "/v1/responses", strings.NewReader(body))
+		request := httptest.NewRequestWithContext(logging.WithRequestID(ctx, requestID), http.MethodPost, "/v1/responses?secret="+privateQuery, strings.NewReader(body))
 		request.Header.Set("Authorization", "Bearer "+token)
 		out := httptest.NewRecorder()
 		service.ServeHTTP(out, request)
@@ -550,5 +591,24 @@ func TestStickyFailoverReplaysContinuationAndDoesNotReplayPartialStreams(t *test
 	}
 	if out := send(`{"model":"fixture","input":"replay","previous_response_id":"first-id"}`); out.Code != 429 || secondHits.Load() != 3 {
 		t.Fatalf("manual selection retried: %d %s", out.Code, out.Body)
+	}
+	closeLogs()
+	raw, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	logs := string(raw)
+	for _, diagnostic := range []string{
+		"model relay started", "model relay candidate finished", "model relay finished", `"fallback":true`, `"state":"succeeded"`,
+		`"state":"failed"`, `"request_log_id":`, `"request_id":"` + requestID + `"`,
+	} {
+		if !strings.Contains(logs, diagnostic) {
+			t.Errorf("missing diagnostic %q in %s", diagnostic, logs)
+		}
+	}
+	for _, private := range []string{privateError, privateQuery, "old answer", "backup answer", "first-id", token} {
+		if strings.Contains(logs, private) {
+			t.Error("application logs exposed request or upstream data")
+		}
 	}
 }

@@ -12,6 +12,7 @@ import (
 
 	"clara-cloud/internal/db"
 	"clara-cloud/internal/db/query"
+	"clara-cloud/internal/logging"
 	"clara-code/pkg/util/id"
 	"github.com/robfig/cron/v3"
 )
@@ -227,7 +228,7 @@ func (s *Service) RunAutomations(ctx context.Context) {
 	defer ticker.Stop()
 	for {
 		if err := errors.Join(s.tickAutomations(ctx), s.tickGoals(ctx)); err != nil && ctx.Err() == nil {
-			s.Log.Error("automation poll failed", "error_type", fmt.Sprintf("%T", err))
+			s.Log.ErrorContext(ctx, "automation poll failed", "error_type", fmt.Sprintf("%T", err))
 		}
 		select {
 		case <-ctx.Done():
@@ -242,7 +243,8 @@ func (s *Service) tickAutomations(ctx context.Context) error {
 }
 
 func (s *Service) scheduleCronAutomations(ctx context.Context) error {
-	return s.DB.Transaction(ctx, func(tx *sql.Tx) error {
+	var count int
+	err := s.DB.Transaction(ctx, func(tx *sql.Tx) error {
 		q := query.New(tx)
 		current := time.Now().UTC()
 		rows, err := q.DueAgentAutomations(ctx, current.UnixMilli())
@@ -263,8 +265,13 @@ func (s *Service) scheduleCronAutomations(ctx context.Context) error {
 				return err
 			}
 		}
+		count = len(rows)
 		return nil
 	})
+	if err == nil && count > 0 {
+		s.Log.DebugContext(ctx, "cron automation runs scheduled", "count", count)
+	}
+	return err
 }
 
 func (s *Service) deliverAutomationRuns(ctx context.Context) error {
@@ -300,6 +307,8 @@ func (s *Service) deliverAutomationRun(ctx context.Context, account, key string)
 	if err != nil {
 		return err
 	}
+	var runID string
+	var delivered bool
 	err = s.DB.Atomic(ctx, []db.Module{db.Accounts}, func(tx *sql.Tx) error {
 		q := query.New(tx)
 		item, err := q.UndeliveredAgentAutomationRun(ctx, key)
@@ -312,12 +321,20 @@ func (s *Service) deliverAutomationRun(ctx context.Context, account, key string)
 		if err := requireAutomationAccount(ctx, q, item.AccountID); err != nil {
 			return err
 		}
-		if _, err := s.Clara.enqueue(ctx, tx, item.AccountID, clara.ID, "automation", item.Prompt, key); err != nil {
+		runID, err = s.Clara.enqueue(ctx, tx, item.AccountID, clara.ID, "automation", item.Prompt, key)
+		if err != nil {
 			return err
 		}
-		return q.DeliverAgentAutomationRun(ctx, key)
+		if err := q.DeliverAgentAutomationRun(ctx, key); err != nil {
+			return err
+		}
+		delivered = true
+		return nil
 	})
 	if err == nil {
+		if delivered {
+			s.Log.DebugContext(logging.WithRunID(ctx, runID), "automation run delivered", "conversation_id", clara.ID)
+		}
 		s.signal()
 	}
 	return err

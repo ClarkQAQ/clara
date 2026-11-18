@@ -79,17 +79,17 @@ async function verifyAdmin(browser, viewport, mobile, name, gatewayToken) {
     const heading = label => page.getByRole('heading',{name:label,exact:true})
     const rail = page.getByRole('navigation',{name:'主导航'})
     const admin = page.getByRole('navigation',{name:'后台管理'})
+    const profileButton = rail.getByRole('button',{name:'账号菜单',exact:true})
+    const profile = page.getByRole('group',{name:'账号菜单',exact:true})
+    const settingsSidebar = page.getByRole('complementary',{name:'设置导航'})
+    const adminSidebar = page.getByRole('complementary',{name:'管理导航'})
     const openDrawer = async () => {
-      if (mobile) await button('展开导航').tap()
+      if (mobile && !(await rail.isVisible())) await button('展开导航').tap()
     }
     const clickSection = async label => {
       await openDrawer()
       await admin.getByRole('button',{name:label,exact:true}).click()
       await heading(label).waitFor()
-    }
-    const openSettings = async () => {
-      await openDrawer()
-      await rail.getByRole('button',{name:'设置',exact:true}).click()
     }
     const reads=[]
     page.on('request',request=>{
@@ -207,7 +207,7 @@ async function verifyAdmin(browser, viewport, mobile, name, gatewayToken) {
     assert.equal(await width(),300)
     assert.equal(await splitter.getAttribute('aria-valuenow'),'300')
 
-    for(const label of ['资料空间','自动化','设置','主页']){
+    for(const label of ['资料空间','自动化','主页']){
       await rail.getByRole('button',{name:label,exact:true}).click()
       await openDrawer()
       assert.equal(await width(),300)
@@ -241,7 +241,7 @@ async function verifyAdmin(browser, viewport, mobile, name, gatewayToken) {
         assert.equal(await sidebar.evaluate(node=>getComputedStyle(node).opacity),'1')
         assert.deepEqual(await main.boundingBox(),collapsedBounds)
       }
-      for(const label of ['资料空间','自动化','设置']) {
+      for(const label of ['资料空间','自动化']) {
         await hoverArea(label)
         assert.equal(await homeRail.getAttribute('aria-current'),'page')
         assert(await page.locator('.home-greeting h1').isVisible())
@@ -253,8 +253,7 @@ async function verifyAdmin(browser, viewport, mobile, name, gatewayToken) {
       for(const [label,title,headingLabel] of [
         ['资料空间','资料空间','文件'],
         ['自动化','自动化','安排任务'],
-        ['设置','设置','常规'],
-        ['主页','Clara Cloud'],
+        ['主页','Clara'],
       ]) {
         await hoverArea(label,title)
         const target=rail.getByRole('button',{name:label,exact:true})
@@ -287,7 +286,7 @@ async function verifyAdmin(browser, viewport, mobile, name, gatewayToken) {
       await homeRail.hover()
       await pinSidebar.waitFor()
       assert.equal(await sidebar.evaluate(node=>getComputedStyle(node).transitionDuration),'0s')
-      const composer=page.getByRole('textbox',{name:'交给 Clara Cloud',exact:true})
+      const composer=page.getByRole('textbox',{name:'交给 Clara',exact:true})
       await composer.click()
       await sidebar.waitFor({state:'hidden'})
       assert(await composer.evaluate(node=>document.activeElement===node))
@@ -327,16 +326,64 @@ async function verifyAdmin(browser, viewport, mobile, name, gatewayToken) {
     assert.equal(await width(),300)
     if(mobile) await button('关闭导航').click()
 
-    await page.getByRole('textbox',{name:'交给 Clara Cloud'}).fill('后台返回验证')
+    await page.getByRole('textbox',{name:'交给 Clara'}).fill('后台返回验证')
     await button('发送消息').click()
     await page.getByText('Clara 演示回复：后台返回验证',{exact:true}).waitFor()
     const chatURL=page.url()
     const draft=page.getByRole('textbox',{name:'发送消息'})
     await draft.fill('未发送的草稿')
 
-    await openSettings()
+    if (!mobile) {
+      await button('收起侧栏').click()
+      await sidebar.waitFor({state:'hidden'})
+    }
+    await openDrawer()
+    assert.equal(await rail.getByRole('button',{name:/^(设置|管理)$/}).count(),0)
+    if (!mobile) {
+      await profileButton.press('Enter')
+      await profile.waitFor()
+      await page.keyboard.press('Tab')
+      assert(await profile.getByRole('button',{name:'设置',exact:true}).evaluate(node=>node===document.activeElement))
+      await page.keyboard.press('Escape')
+      await profile.waitFor({state:'hidden'})
+      assert(await profileButton.evaluate(node=>node===document.activeElement))
+    }
+    await profileButton.click()
+    await profile.waitFor()
+    await page.screenshot({path:join(results,name+'-account-menu.png')})
+    await profile.getByRole('button',{name:'设置',exact:true}).click()
+    await profile.waitFor({state:'hidden'})
+    await heading('常规').waitFor()
+    assert.equal(page.url(),chatURL)
+    if (mobile) await rail.waitFor({state:'hidden'})
+    await openDrawer()
+    await settingsSidebar.getByRole('navigation',{name:'个人',exact:true}).waitFor()
+    await settingsSidebar.getByRole('navigation',{name:'集成',exact:true}).waitFor()
+    assert.equal(await admin.count(),0)
+    await settingsSidebar.getByRole('textbox',{name:'搜索设置'}).fill('外观')
+    await settingsSidebar.getByRole('button',{name:'外观',exact:true}).waitFor()
+    assert.equal(await settingsSidebar.getByRole('button',{name:'常规',exact:true}).count(),0)
+
+    if (!mobile) {
+      await button('收起侧栏').click()
+      await sidebar.waitFor({state:'hidden'})
+    }
+    await profileButton.click()
+    await profile.getByRole('button',{name:'管理',exact:true}).click()
+    await profile.waitFor({state:'hidden'})
+    await heading('审计记录').waitFor()
+    assert.equal(new URL(page.url()).pathname,'/admin/audit')
+    if (mobile) await rail.waitFor({state:'hidden'})
+    await openDrawer()
+    await adminSidebar.waitFor()
+    assert.equal(await settingsSidebar.count(),0)
+    const adminSearch = adminSidebar.getByRole('textbox',{name:'搜索管理'})
+    assert.equal(await adminSearch.inputValue(),'')
+    await adminSearch.fill('账号')
+    assert.equal(await admin.getByRole('button',{name:'模型',exact:true}).count(),0)
     await clickSection('账号管理')
     await openDrawer()
+    await adminSearch.clear()
     assert.equal(await width(),300)
     if(mobile) await button('关闭导航').click()
     await page.getByRole('row').filter({hasText:adminCredentials.email}).waitFor()
@@ -645,10 +692,12 @@ async function verifyAutomations(page, {mobile, shot}) {
     await page.getByRole('navigation',{name:'主导航'}).getByRole('button',{name:label,exact:true}).click()
   }
   const deletions=[]
+  let putRequests=0
   let viewerReadRequests=0
   const recordRequest=request=>{
     const method=new URL(request.url()).pathname.split('/').at(-1)
     if(method==='DeleteAutomation')deletions.push(request.postDataJSON())
+    if(method==='PutAutomation')putRequests++
     if(method==='MarkAutomationMessageRead')viewerReadRequests++
   }
   page.on('request',recordRequest)
@@ -660,6 +709,40 @@ async function verifyAutomations(page, {mobile, shot}) {
     const taskMain=page.getByRole('main')
     const mainButton=label=>taskMain.getByRole('button',{name:label,exact:true})
     const taskRow=title=>taskNav.getByRole('button',{name:title,exact:true})
+    const presets=taskMain.locator('.schedule-presets button')
+    const preset=title=>presets.filter({has:page.getByText(title,{exact:true})})
+    const newTask=confirmation('新建任务')
+    const draftField=label=>newTask.getByLabel(label,{exact:true})
+    const taskPrompt=newTask.getByRole('textbox',{name:'任务内容',exact:true})
+    const trigger=draftField('触发方式')
+    const cronExpression=draftField('Cron 表达式（默认 UTC）')
+    const inboxTitle='处理系统告警'
+    const imapPresetTitle='整理新邮件'
+    assert.deepEqual(await presets.locator('strong').allTextContents(),[
+      '每日简报','检查待办','整理文件','每周回顾','进度检查','准备下周',inboxTitle,imapPresetTitle,
+    ])
+    assert.equal(await presets.locator('.preset-arrow').count(),8)
+    for(const content of await presets.allTextContents()) {
+      assert.doesNotMatch(content,/\p{Extended_Pictographic}/u)
+    }
+
+    await preset(imapPresetTitle).click()
+    assert.equal(await draftField('名称').inputValue(),imapPresetTitle)
+    assert.equal(await taskPrompt.inputValue(),'收到新邮件后，概述邮件内容，列出需要回复或跟进的事项。')
+    assert.equal(await trigger.inputValue(),'imap')
+    assert.equal(await cronExpression.count(),0)
+    for(const label of ['IMAP 主机','账号','应用密码']) {
+      const field=draftField(label)
+      assert.equal(await field.inputValue(),'')
+      assert(await field.evaluate(input=>input.required))
+    }
+    await newTask.getByText('高级',{exact:true}).click()
+    assert.equal(await draftField('端口').inputValue(),'993')
+    assert.equal(await draftField('邮箱文件夹').inputValue(),'INBOX')
+    await newTask.getByRole('button',{name:'关闭',exact:true}).click()
+    await newTask.waitFor({state:'hidden'})
+    assert.equal(putRequests,0)
+
     const openTaskNav=async()=>{
       if(mobile && !await button('关闭导航').isVisible())await drawer()
     }
@@ -696,8 +779,12 @@ async function verifyAutomations(page, {mobile, shot}) {
       await page.getByRole('status').filter({hasText:'已加入 Clara 的执行队列'}).waitFor()
     }
     const cronTitle='浏览器测试任务'
-    await page.locator('.schedule-presets button').first().click()
-    await page.getByLabel('名称',{exact:true}).fill(cronTitle)
+    await preset('每日简报').click()
+    assert.equal(await draftField('名称').inputValue(),'每日简报')
+    assert.equal(await taskPrompt.inputValue(),'每天汇总我关注的事项和待跟进的工作。')
+    assert.equal(await trigger.inputValue(),'cron')
+    assert.equal(await cronExpression.inputValue(),'0 9 * * *')
+    await draftField('名称').fill(cronTitle)
     await button('保存任务').click()
     await heading(cronTitle).waitFor()
     await openTaskNav()
@@ -781,17 +868,15 @@ async function verifyAutomations(page, {mobile, shot}) {
     assert(deletions[0].id)
     assert.deepEqual(deletions[1],deletions[0])
 
-    await page.locator('.schedule-empty').getByRole('button',{name:'新建任务',exact:true}).click()
-    const trigger = page.getByLabel('触发方式',{exact:true})
-    await trigger.selectOption('imap')
-    await page.getByLabel('IMAP 主机',{exact:true}).waitFor()
-    await page.getByLabel('应用密码',{exact:true}).waitFor()
-    await page.getByText('高级',{exact:true}).click()
-    await page.getByLabel('邮箱文件夹',{exact:true}).waitFor()
-    await trigger.selectOption('inbox')
-    const inboxTitle='浏览器收件箱'
-    await page.getByLabel('名称',{exact:true}).fill(inboxTitle)
-    await page.getByLabel('任务内容',{exact:true}).fill('检查外部消息')
+    const putsBeforeInbox=putRequests
+    await preset(inboxTitle).click()
+    assert.equal(await draftField('名称').inputValue(),inboxTitle)
+    assert.equal(await taskPrompt.inputValue(),'收到系统告警后，汇总异常现象和已知影响，列出需要跟进的事项。')
+    assert.equal(await trigger.inputValue(),'inbox')
+    assert.equal(await cronExpression.count(),0)
+    assert.equal(await draftField('IMAP 主机').count(),0)
+    await newTask.getByText('保存后会生成收件地址和令牌，外部系统可通过 HTTP 发送消息。',{exact:true}).waitFor()
+    assert.equal(putRequests,putsBeforeInbox)
     await button('保存任务').click()
     await heading(inboxTitle).waitFor()
     await heading('收件箱').waitFor()
@@ -952,10 +1037,13 @@ async function verifyAutomations(page, {mobile, shot}) {
 
     await openTaskNav()
     await taskNav.getByRole('button',{name:'新建任务',exact:true}).click()
+    assert.equal(await draftField('名称').inputValue(),'')
+    assert.equal(await taskPrompt.inputValue(),'')
+    assert.equal(await trigger.inputValue(),'cron')
     await trigger.selectOption('imap')
     const imapTitle='浏览器邮件规则'
     await page.getByLabel('名称',{exact:true}).fill(imapTitle)
-    await page.getByLabel('任务内容',{exact:true}).fill('检查邮箱里的测试事件')
+    await taskPrompt.fill('检查邮箱里的测试事件')
     await page.getByLabel('IMAP 主机',{exact:true}).fill('imap.example.invalid')
     await page.getByLabel('账号',{exact:true}).fill('browser@example.invalid')
     await page.getByLabel('应用密码',{exact:true}).fill('fixture-mail-app-password')
@@ -1098,12 +1186,18 @@ try {
         const confirmation = label => page.getByRole('dialog',{name:label,exact:true})
         const shot = label => page.screenshot({path:join(results,name+'-'+label+'.png')})
         const nav = page.getByRole('navigation',{name:'主导航'})
+        const profile = page.getByRole('group',{name:'账号菜单',exact:true})
         const drawer = async () => {
           if (mobile) await button('展开导航').tap()
         }
         const navigate = async label => {
           await drawer()
           await nav.getByRole('button',{name:label,exact:true}).click()
+        }
+        const openSettings = async () => {
+          await drawer()
+          await nav.getByRole('button',{name:'账号菜单',exact:true}).click()
+          await profile.getByRole('button',{name:'设置',exact:true}).click()
         }
         const setting = async label => {
           await drawer()
@@ -1300,7 +1394,7 @@ try {
         const sourcePrompt = '首答 SLOW_TEST TITLE_SHIMMER_TEST'
         const sourceTitle = '演示 · ' + sourcePrompt
         const topbarTitle = page.locator('.topbar-title')
-        const composer = page.getByRole('textbox',{name:'交给 Clara Cloud'})
+        const composer = page.getByRole('textbox',{name:'交给 Clara'})
         await composer.fill(sourcePrompt)
         if (mobile) {
           await page.setViewportSize({...viewport,height:480})
@@ -1390,7 +1484,7 @@ try {
         await button('关闭').click()
         await button('聊天选项').click()
         await button('进入计划模式').click()
-        await page.getByText('计划模式',{exact:true}).waitFor()
+        await page.locator('.composer-plan-mode').waitFor()
         const chatInput = page.getByRole('textbox',{name:'发送消息'})
         await chatInput.fill('先讨论计划 PLAN_TEST ASK')
         await button('发送消息').click()
@@ -1438,7 +1532,7 @@ try {
         const implementation = page.locator('.ordinary-message.theirs').filter({hasText:'已实施演示计划。'})
         await implementation.waitFor()
         assert.equal(await page.locator('.proposal-card').count(),3)
-        assert.equal(await page.getByText('计划模式',{exact:true}).count(),0)
+        assert.equal(await page.locator('.composer-plan-mode').count(),0)
         await implementation.getByRole('button',{name:'复制消息',exact:true}).click()
         assert.equal(await page.evaluate(() => window.copiedMessage),'已实施演示计划。')
         const feedback = implementation.getByRole('button',{name:'评价回复',exact:true})
@@ -1793,7 +1887,7 @@ try {
         await verifyAutomations(page,{mobile,shot})
         console.log(name+': Clara automations passed')
 
-        await navigate('设置')
+        await openSettings()
         await heading('常规').waitFor()
         assert.equal(await page.getByLabel('普通 Agent 的过程详情').count(),0)
         assert.equal(await page.getByLabel('Clara 默认隐藏过程').count(),0)
@@ -1807,7 +1901,7 @@ try {
         await page.reload()
         await page.waitForFunction(()=>document.documentElement.dataset.theme==='light')
         assert.equal(await page.locator('html').getAttribute('data-theme'),'light')
-        await navigate('设置')
+        await openSettings()
         await setting('外观')
         await button('深色').click()
         await drawer()
@@ -1838,6 +1932,9 @@ try {
         assert.equal(requestsFor('RotateAPIKey').length,2)
         await drawer()
         await button('账号菜单').click()
+        await profile.getByRole('button',{name:'设置',exact:true}).waitFor()
+        assert.equal(await profile.getByRole('button',{name:'管理',exact:true}).count(),0)
+        assert.equal(await nav.getByRole('button',{name:/^(设置|管理)$/}).count(),0)
         assert.equal(await page.getByRole('navigation',{name:'后台管理'}).count(),0)
         const normalToken = await page.evaluate(() => localStorage.getItem('clara-session'))
         for (const method of adminReads.filter(method=>method!=='WatchRequestLogs')) {

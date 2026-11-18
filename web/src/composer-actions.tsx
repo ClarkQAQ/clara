@@ -1,14 +1,26 @@
 import { useDeferredValue, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type Ref } from 'react'
-import { BookOpen, Paperclip, Sparkles } from 'lucide-react'
+import { BookOpen, Paperclip, Sparkles, type LucideIcon } from 'lucide-react'
 import { api } from './api'
 import type { Skill } from './rpc/clara/v1/workspace_pb'
 
 export type ComposerActionsHandle = { keyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => boolean }
-type Action = { id: string; name: string; description: string; skill?: Skill; run: () => void }
+export type ComposerSearchPriority = 'default' | 'commands' | 'skills'
+export type ComposerCommand = {
+  id: string
+  name: string
+  description: string
+  icon: LucideIcon
+  aliases?: readonly string[]
+  disabled?: boolean
+  run: () => void
+}
+type Action = ComposerCommand & { kind: 'attachment' | 'command' | 'skill' }
 
-export function ComposerActions({ ref, query, upload, files, pick, close, input, uploadsDisabled, workspaceAccess = true }: {
+export function ComposerActions({ ref, query, priority, upload, files, pick, close, dismiss, input, uploadsDisabled, workspaceAccess = true, commands }: {
   ref: Ref<ComposerActionsHandle>; query: string; upload: () => void; files: () => void
-  pick: (skill: Skill) => void; close: () => void; input: HTMLTextAreaElement | null; uploadsDisabled: boolean; workspaceAccess?: boolean
+  pick: (skill: Skill) => void; close: () => void; dismiss: () => void; input: HTMLTextAreaElement | null; uploadsDisabled: boolean; workspaceAccess?: boolean
+  priority: ComposerSearchPriority
+  commands?: readonly ComposerCommand[]
 }) {
   const id = useId()
   const scroller = useRef<HTMLDivElement>(null)
@@ -16,7 +28,7 @@ export function ComposerActions({ ref, query, upload, files, pick, close, input,
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
   const [retry, setRetry] = useState(0)
-  const [active, setActive] = useState(0)
+  const [activeId, setActiveId] = useState<string>()
   const [scroll, setScroll] = useState(0)
   const [height, setHeight] = useState(360)
   const [rowHeight, setRowHeight] = useState(40)
@@ -60,16 +72,24 @@ export function ComposerActions({ ref, query, upload, files, pick, close, input,
   }, [retry, workspaceAccess])
 
   const items = useMemo(() => {
-    const fixed: Action[] = uploadsDisabled ? [] : [
-      {id: 'upload', name: '添加照片和文件', description: '从计算机上传', run: upload},
-    ]
-    if (workspaceAccess && !uploadsDisabled) fixed.push({id: 'files', name: '从资料空间添加', description: '浏览并搜索你的文件', run: files})
-    const all = workspaceAccess
-      ? [...fixed, ...skills.map(skill => ({id: skill.path, name: skill.name, description: skill.description, skill, run: () => pick(skill)}))]
-      : fixed
+    const attachments: Action[] = []
+    if (!uploadsDisabled) {
+      attachments.push({kind: 'attachment', id: 'upload', name: '添加照片和文件', description: '从计算机上传', icon: Paperclip, aliases: ['/attach'], run: upload})
+      if (workspaceAccess) attachments.push({kind: 'attachment', id: 'files', name: '从资料空间添加', description: '浏览并搜索你的文件', icon: BookOpen, run: files})
+    }
+    const commandActions: Action[] = (commands ?? []).map(command => ({...command, kind: 'command'}))
+    const skillActions: Action[] = workspaceAccess ? skills.map(skill => ({
+      kind: 'skill', id: skill.path, name: skill.name, description: skill.description, icon: Sparkles, aliases: ['/skills'], run: () => pick(skill),
+    })) : []
+    const groups = priority === 'commands' ? [commandActions, attachments, skillActions]
+      : priority === 'skills' ? [skillActions, attachments, commandActions] : [attachments, commandActions, skillActions]
+    const all = groups.flat()
     const term = search.trim().toLocaleLowerCase()
-    return term ? all.filter(item => (item.name + ' ' + item.description).toLocaleLowerCase().includes(term)) : all
-  }, [search, skills, uploadsDisabled, upload, files, pick, workspaceAccess])
+    return term ? all.filter(item => [item.name, item.description, ...(item.aliases ?? [])].join(' ').toLocaleLowerCase().includes(term)) : all
+  }, [commands, files, pick, priority, search, skills, upload, uploadsDisabled, workspaceAccess])
+  const waitingForSkills = priority === 'skills' && workspaceAccess && loading && !items.some(item => item.kind === 'skill')
+  const activeIndex = activeId === undefined ? -1 : items.findIndex(item => item.id === activeId && !item.disabled)
+  const active = activeIndex === -1 && !waitingForSkills ? items.findIndex(item => !item.disabled) : activeIndex
 
   useLayoutEffect(() => {
     const element = scroller.current
@@ -103,10 +123,18 @@ export function ComposerActions({ ref, query, upload, files, pick, close, input,
   }, [])
 
   useLayoutEffect(() => {
-    setActive(0)
+    setActiveId(undefined)
     setScroll(0)
     if (scroller.current) scroller.current.scrollTop = 0
-  }, [search])
+  }, [priority, search])
+
+  useLayoutEffect(() => {
+    if (activeId !== undefined && activeIndex === -1) {
+      setActiveId(undefined)
+      setScroll(0)
+      if (scroller.current) scroller.current.scrollTop = 0
+    }
+  }, [activeId, activeIndex])
 
   const first = Math.max(0, Math.floor(scroll / rowHeight) - 3)
   const last = Math.min(items.length, Math.ceil((scroll + height) / rowHeight) + 3)
@@ -123,23 +151,33 @@ export function ComposerActions({ ref, query, upload, files, pick, close, input,
     }
   }, [input, id, active, first, last])
 
+  function runAction(item?: Action) {
+    if (!item || item.disabled || search !== query) return
+    if (item.kind === 'command') close()
+    item.run()
+  }
+
   useImperativeHandle(ref, () => ({keyDown(event) {
     if (event.nativeEvent.isComposing) return false
     if (event.key === 'Escape') {
       event.preventDefault()
       event.stopPropagation()
-      close()
+      dismiss()
       return true
     }
     if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault()
-      if (search === query) items[active]?.run()
+      runAction(items[active])
       return true
     }
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return false
     event.preventDefault()
-    const next = Math.max(0, Math.min(items.length - 1, active + (event.key === 'ArrowDown' ? 1 : -1)))
-    setActive(next)
+    const direction = event.key === 'ArrowDown' ? 1 : -1
+    let next = active === -1 ? (direction === 1 ? 0 : items.length - 1) : active + direction
+    while (next >= 0 && next < items.length && items[next].disabled) next += direction
+    if (next < 0 || next >= items.length) next = active
+    if (next === -1) return true
+    setActiveId(items[next].id)
     const element = scroller.current
     if (element) {
       const top = next * rowHeight
@@ -155,10 +193,11 @@ export function ComposerActions({ ref, query, upload, files, pick, close, input,
       <div className="composer-action-list" style={{height: items.length * rowHeight}}>
         {items.slice(first, last).map((item, offset) => {
           const index = first + offset
+          const Icon = item.icon
           return <button type="button" key={item.id} id={id + '-' + index} className="composer-action" role="option" aria-selected={index === active}
-            aria-label={item.name} title={item.description} style={{top: index * rowHeight, height: rowHeight}}
-            onPointerMove={() => setActive(index)} onMouseDown={event => event.preventDefault()} onClick={item.run}>
-            {item.skill ? <Sparkles /> : item.id === 'upload' ? <Paperclip /> : <BookOpen />}
+            aria-label={item.name} aria-disabled={item.disabled} disabled={item.disabled} title={item.description} style={{top: index * rowHeight, height: rowHeight}}
+            onPointerMove={() => {if (!item.disabled && !waitingForSkills) setActiveId(item.id)}} onMouseDown={event => event.preventDefault()} onClick={() => runAction(item)}>
+            <Icon aria-hidden="true" />
             <span className="composer-action-name">{item.name}</span><span className="composer-action-description">{item.description}</span>
           </button>
         })}

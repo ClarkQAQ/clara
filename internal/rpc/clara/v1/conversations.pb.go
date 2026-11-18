@@ -5049,6 +5049,790 @@ func (x *ControlClaraResponse) GetConversation() *Conversation {
 	return nil
 }
 
+type GetConversationContextRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Id             string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	ModelSelection *ModelSelection        `protobuf:"bytes,2,opt,name=model_selection,json=modelSelection,proto3" json:"model_selection,omitempty"`
+	Before         *int64                 `protobuf:"varint,3,opt,name=before,proto3,oneof" json:"before,omitempty"`
+	Version        *int64                 `protobuf:"varint,4,opt,name=version,proto3,oneof" json:"version,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *GetConversationContextRequest) Reset() {
+	*x = GetConversationContextRequest{}
+	mi := &file_clara_v1_conversations_proto_msgTypes[78]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetConversationContextRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetConversationContextRequest) ProtoMessage() {}
+
+func (x *GetConversationContextRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_clara_v1_conversations_proto_msgTypes[78]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetConversationContextRequest.ProtoReflect.Descriptor instead.
+func (*GetConversationContextRequest) Descriptor() ([]byte, []int) {
+	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{78}
+}
+
+func (x *GetConversationContextRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *GetConversationContextRequest) GetModelSelection() *ModelSelection {
+	if x != nil {
+		return x.ModelSelection
+	}
+	return nil
+}
+
+func (x *GetConversationContextRequest) GetBefore() int64 {
+	if x != nil && x.Before != nil {
+		return *x.Before
+	}
+	return 0
+}
+
+func (x *GetConversationContextRequest) GetVersion() int64 {
+	if x != nil && x.Version != nil {
+		return *x.Version
+	}
+	return 0
+}
+
+type GetConversationContextResponse struct {
+	state         protoimpl.MessageState        `protogen:"open.v1"`
+	CapturedAt    int64                         `protobuf:"varint,1,opt,name=captured_at,json=capturedAt,proto3" json:"captured_at,omitempty"`
+	Version       int64                         `protobuf:"varint,2,opt,name=version,proto3" json:"version,omitempty"`
+	MessageCount  int64                         `protobuf:"varint,3,opt,name=message_count,json=messageCount,proto3" json:"message_count,omitempty"`
+	NextBefore    *int64                        `protobuf:"varint,4,opt,name=next_before,json=nextBefore,proto3,oneof" json:"next_before,omitempty"`
+	Runtime       *ConversationContextRuntime   `protobuf:"bytes,5,opt,name=runtime,proto3" json:"runtime,omitempty"`
+	RecentUsage   *ConversationContextUsage     `protobuf:"bytes,6,opt,name=recent_usage,json=recentUsage,proto3" json:"recent_usage,omitempty"`
+	Prompts       []*ConversationContextPrompt  `protobuf:"bytes,7,rep,name=prompts,proto3" json:"prompts,omitempty"`
+	Messages      []*ConversationContextMessage `protobuf:"bytes,8,rep,name=messages,proto3" json:"messages,omitempty"`
+	Tools         []*ConversationContextTool    `protobuf:"bytes,9,rep,name=tools,proto3" json:"tools,omitempty"`
+	HasHandoff    bool                          `protobuf:"varint,10,opt,name=has_handoff,json=hasHandoff,proto3" json:"has_handoff,omitempty"`
+	Truncated     bool                          `protobuf:"varint,11,opt,name=truncated,proto3" json:"truncated,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetConversationContextResponse) Reset() {
+	*x = GetConversationContextResponse{}
+	mi := &file_clara_v1_conversations_proto_msgTypes[79]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetConversationContextResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetConversationContextResponse) ProtoMessage() {}
+
+func (x *GetConversationContextResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_clara_v1_conversations_proto_msgTypes[79]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetConversationContextResponse.ProtoReflect.Descriptor instead.
+func (*GetConversationContextResponse) Descriptor() ([]byte, []int) {
+	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{79}
+}
+
+func (x *GetConversationContextResponse) GetCapturedAt() int64 {
+	if x != nil {
+		return x.CapturedAt
+	}
+	return 0
+}
+
+func (x *GetConversationContextResponse) GetVersion() int64 {
+	if x != nil {
+		return x.Version
+	}
+	return 0
+}
+
+func (x *GetConversationContextResponse) GetMessageCount() int64 {
+	if x != nil {
+		return x.MessageCount
+	}
+	return 0
+}
+
+func (x *GetConversationContextResponse) GetNextBefore() int64 {
+	if x != nil && x.NextBefore != nil {
+		return *x.NextBefore
+	}
+	return 0
+}
+
+func (x *GetConversationContextResponse) GetRuntime() *ConversationContextRuntime {
+	if x != nil {
+		return x.Runtime
+	}
+	return nil
+}
+
+func (x *GetConversationContextResponse) GetRecentUsage() *ConversationContextUsage {
+	if x != nil {
+		return x.RecentUsage
+	}
+	return nil
+}
+
+func (x *GetConversationContextResponse) GetPrompts() []*ConversationContextPrompt {
+	if x != nil {
+		return x.Prompts
+	}
+	return nil
+}
+
+func (x *GetConversationContextResponse) GetMessages() []*ConversationContextMessage {
+	if x != nil {
+		return x.Messages
+	}
+	return nil
+}
+
+func (x *GetConversationContextResponse) GetTools() []*ConversationContextTool {
+	if x != nil {
+		return x.Tools
+	}
+	return nil
+}
+
+func (x *GetConversationContextResponse) GetHasHandoff() bool {
+	if x != nil {
+		return x.HasHandoff
+	}
+	return false
+}
+
+func (x *GetConversationContextResponse) GetTruncated() bool {
+	if x != nil {
+		return x.Truncated
+	}
+	return false
+}
+
+type ConversationContextRuntime struct {
+	state                     protoimpl.MessageState `protogen:"open.v1"`
+	Model                     string                 `protobuf:"bytes,1,opt,name=model,proto3" json:"model,omitempty"`
+	ReasoningEffort           string                 `protobuf:"bytes,2,opt,name=reasoning_effort,json=reasoningEffort,proto3" json:"reasoning_effort,omitempty"`
+	Mode                      string                 `protobuf:"bytes,3,opt,name=mode,proto3" json:"mode,omitempty"`
+	ContextLimit              *int64                 `protobuf:"varint,4,opt,name=context_limit,json=contextLimit,proto3,oneof" json:"context_limit,omitempty"`
+	OutputLimit               *int64                 `protobuf:"varint,5,opt,name=output_limit,json=outputLimit,proto3,oneof" json:"output_limit,omitempty"`
+	CompactionThresholdTokens *int64                 `protobuf:"varint,6,opt,name=compaction_threshold_tokens,json=compactionThresholdTokens,proto3,oneof" json:"compaction_threshold_tokens,omitempty"`
+	CompactionThresholdBytes  *int64                 `protobuf:"varint,7,opt,name=compaction_threshold_bytes,json=compactionThresholdBytes,proto3,oneof" json:"compaction_threshold_bytes,omitempty"`
+	EstimatedInputTokens      *int64                 `protobuf:"varint,8,opt,name=estimated_input_tokens,json=estimatedInputTokens,proto3,oneof" json:"estimated_input_tokens,omitempty"`
+	EstimatedPromptTokens     *int64                 `protobuf:"varint,9,opt,name=estimated_prompt_tokens,json=estimatedPromptTokens,proto3,oneof" json:"estimated_prompt_tokens,omitempty"`
+	EstimatedToolTokens       *int64                 `protobuf:"varint,10,opt,name=estimated_tool_tokens,json=estimatedToolTokens,proto3,oneof" json:"estimated_tool_tokens,omitempty"`
+	EstimatedMessageTokens    *int64                 `protobuf:"varint,11,opt,name=estimated_message_tokens,json=estimatedMessageTokens,proto3,oneof" json:"estimated_message_tokens,omitempty"`
+	Running                   bool                   `protobuf:"varint,12,opt,name=running,proto3" json:"running,omitempty"`
+	OverCompactionThreshold   bool                   `protobuf:"varint,13,opt,name=over_compaction_threshold,json=overCompactionThreshold,proto3" json:"over_compaction_threshold,omitempty"`
+	unknownFields             protoimpl.UnknownFields
+	sizeCache                 protoimpl.SizeCache
+}
+
+func (x *ConversationContextRuntime) Reset() {
+	*x = ConversationContextRuntime{}
+	mi := &file_clara_v1_conversations_proto_msgTypes[80]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConversationContextRuntime) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConversationContextRuntime) ProtoMessage() {}
+
+func (x *ConversationContextRuntime) ProtoReflect() protoreflect.Message {
+	mi := &file_clara_v1_conversations_proto_msgTypes[80]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConversationContextRuntime.ProtoReflect.Descriptor instead.
+func (*ConversationContextRuntime) Descriptor() ([]byte, []int) {
+	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{80}
+}
+
+func (x *ConversationContextRuntime) GetModel() string {
+	if x != nil {
+		return x.Model
+	}
+	return ""
+}
+
+func (x *ConversationContextRuntime) GetReasoningEffort() string {
+	if x != nil {
+		return x.ReasoningEffort
+	}
+	return ""
+}
+
+func (x *ConversationContextRuntime) GetMode() string {
+	if x != nil {
+		return x.Mode
+	}
+	return ""
+}
+
+func (x *ConversationContextRuntime) GetContextLimit() int64 {
+	if x != nil && x.ContextLimit != nil {
+		return *x.ContextLimit
+	}
+	return 0
+}
+
+func (x *ConversationContextRuntime) GetOutputLimit() int64 {
+	if x != nil && x.OutputLimit != nil {
+		return *x.OutputLimit
+	}
+	return 0
+}
+
+func (x *ConversationContextRuntime) GetCompactionThresholdTokens() int64 {
+	if x != nil && x.CompactionThresholdTokens != nil {
+		return *x.CompactionThresholdTokens
+	}
+	return 0
+}
+
+func (x *ConversationContextRuntime) GetCompactionThresholdBytes() int64 {
+	if x != nil && x.CompactionThresholdBytes != nil {
+		return *x.CompactionThresholdBytes
+	}
+	return 0
+}
+
+func (x *ConversationContextRuntime) GetEstimatedInputTokens() int64 {
+	if x != nil && x.EstimatedInputTokens != nil {
+		return *x.EstimatedInputTokens
+	}
+	return 0
+}
+
+func (x *ConversationContextRuntime) GetEstimatedPromptTokens() int64 {
+	if x != nil && x.EstimatedPromptTokens != nil {
+		return *x.EstimatedPromptTokens
+	}
+	return 0
+}
+
+func (x *ConversationContextRuntime) GetEstimatedToolTokens() int64 {
+	if x != nil && x.EstimatedToolTokens != nil {
+		return *x.EstimatedToolTokens
+	}
+	return 0
+}
+
+func (x *ConversationContextRuntime) GetEstimatedMessageTokens() int64 {
+	if x != nil && x.EstimatedMessageTokens != nil {
+		return *x.EstimatedMessageTokens
+	}
+	return 0
+}
+
+func (x *ConversationContextRuntime) GetRunning() bool {
+	if x != nil {
+		return x.Running
+	}
+	return false
+}
+
+func (x *ConversationContextRuntime) GetOverCompactionThreshold() bool {
+	if x != nil {
+		return x.OverCompactionThreshold
+	}
+	return false
+}
+
+type ConversationContextUsage struct {
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	RunId              string                 `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	State              string                 `protobuf:"bytes,2,opt,name=state,proto3" json:"state,omitempty"`
+	FinishedAt         int64                  `protobuf:"varint,3,opt,name=finished_at,json=finishedAt,proto3" json:"finished_at,omitempty"`
+	Calls              int64                  `protobuf:"varint,4,opt,name=calls,proto3" json:"calls,omitempty"`
+	ReportedCalls      int64                  `protobuf:"varint,5,opt,name=reported_calls,json=reportedCalls,proto3" json:"reported_calls,omitempty"`
+	InputTokens        int64                  `protobuf:"varint,6,opt,name=input_tokens,json=inputTokens,proto3" json:"input_tokens,omitempty"`
+	OutputTokens       int64                  `protobuf:"varint,7,opt,name=output_tokens,json=outputTokens,proto3" json:"output_tokens,omitempty"`
+	TotalTokens        int64                  `protobuf:"varint,8,opt,name=total_tokens,json=totalTokens,proto3" json:"total_tokens,omitempty"`
+	CacheReadTokens    int64                  `protobuf:"varint,9,opt,name=cache_read_tokens,json=cacheReadTokens,proto3" json:"cache_read_tokens,omitempty"`
+	CacheReportedCalls int64                  `protobuf:"varint,10,opt,name=cache_reported_calls,json=cacheReportedCalls,proto3" json:"cache_reported_calls,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *ConversationContextUsage) Reset() {
+	*x = ConversationContextUsage{}
+	mi := &file_clara_v1_conversations_proto_msgTypes[81]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConversationContextUsage) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConversationContextUsage) ProtoMessage() {}
+
+func (x *ConversationContextUsage) ProtoReflect() protoreflect.Message {
+	mi := &file_clara_v1_conversations_proto_msgTypes[81]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConversationContextUsage.ProtoReflect.Descriptor instead.
+func (*ConversationContextUsage) Descriptor() ([]byte, []int) {
+	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{81}
+}
+
+func (x *ConversationContextUsage) GetRunId() string {
+	if x != nil {
+		return x.RunId
+	}
+	return ""
+}
+
+func (x *ConversationContextUsage) GetState() string {
+	if x != nil {
+		return x.State
+	}
+	return ""
+}
+
+func (x *ConversationContextUsage) GetFinishedAt() int64 {
+	if x != nil {
+		return x.FinishedAt
+	}
+	return 0
+}
+
+func (x *ConversationContextUsage) GetCalls() int64 {
+	if x != nil {
+		return x.Calls
+	}
+	return 0
+}
+
+func (x *ConversationContextUsage) GetReportedCalls() int64 {
+	if x != nil {
+		return x.ReportedCalls
+	}
+	return 0
+}
+
+func (x *ConversationContextUsage) GetInputTokens() int64 {
+	if x != nil {
+		return x.InputTokens
+	}
+	return 0
+}
+
+func (x *ConversationContextUsage) GetOutputTokens() int64 {
+	if x != nil {
+		return x.OutputTokens
+	}
+	return 0
+}
+
+func (x *ConversationContextUsage) GetTotalTokens() int64 {
+	if x != nil {
+		return x.TotalTokens
+	}
+	return 0
+}
+
+func (x *ConversationContextUsage) GetCacheReadTokens() int64 {
+	if x != nil {
+		return x.CacheReadTokens
+	}
+	return 0
+}
+
+func (x *ConversationContextUsage) GetCacheReportedCalls() int64 {
+	if x != nil {
+		return x.CacheReportedCalls
+	}
+	return 0
+}
+
+type ConversationContextPrompt struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Kind          string                 `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
+	Source        string                 `protobuf:"bytes,2,opt,name=source,proto3" json:"source,omitempty"`
+	Scope         string                 `protobuf:"bytes,3,opt,name=scope,proto3" json:"scope,omitempty"`
+	Role          string                 `protobuf:"bytes,4,opt,name=role,proto3" json:"role,omitempty"`
+	Text          string                 `protobuf:"bytes,5,opt,name=text,proto3" json:"text,omitempty"`
+	Characters    int64                  `protobuf:"varint,6,opt,name=characters,proto3" json:"characters,omitempty"`
+	Truncated     bool                   `protobuf:"varint,7,opt,name=truncated,proto3" json:"truncated,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ConversationContextPrompt) Reset() {
+	*x = ConversationContextPrompt{}
+	mi := &file_clara_v1_conversations_proto_msgTypes[82]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConversationContextPrompt) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConversationContextPrompt) ProtoMessage() {}
+
+func (x *ConversationContextPrompt) ProtoReflect() protoreflect.Message {
+	mi := &file_clara_v1_conversations_proto_msgTypes[82]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConversationContextPrompt.ProtoReflect.Descriptor instead.
+func (*ConversationContextPrompt) Descriptor() ([]byte, []int) {
+	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{82}
+}
+
+func (x *ConversationContextPrompt) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *ConversationContextPrompt) GetSource() string {
+	if x != nil {
+		return x.Source
+	}
+	return ""
+}
+
+func (x *ConversationContextPrompt) GetScope() string {
+	if x != nil {
+		return x.Scope
+	}
+	return ""
+}
+
+func (x *ConversationContextPrompt) GetRole() string {
+	if x != nil {
+		return x.Role
+	}
+	return ""
+}
+
+func (x *ConversationContextPrompt) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+func (x *ConversationContextPrompt) GetCharacters() int64 {
+	if x != nil {
+		return x.Characters
+	}
+	return 0
+}
+
+func (x *ConversationContextPrompt) GetTruncated() bool {
+	if x != nil {
+		return x.Truncated
+	}
+	return false
+}
+
+type ConversationContextMessage struct {
+	state         protoimpl.MessageState     `protogen:"open.v1"`
+	Index         int64                      `protobuf:"varint,1,opt,name=index,proto3" json:"index,omitempty"`
+	Role          string                     `protobuf:"bytes,2,opt,name=role,proto3" json:"role,omitempty"`
+	Kind          string                     `protobuf:"bytes,3,opt,name=kind,proto3" json:"kind,omitempty"`
+	Parts         []*ConversationContextPart `protobuf:"bytes,4,rep,name=parts,proto3" json:"parts,omitempty"`
+	Truncated     bool                       `protobuf:"varint,5,opt,name=truncated,proto3" json:"truncated,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ConversationContextMessage) Reset() {
+	*x = ConversationContextMessage{}
+	mi := &file_clara_v1_conversations_proto_msgTypes[83]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConversationContextMessage) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConversationContextMessage) ProtoMessage() {}
+
+func (x *ConversationContextMessage) ProtoReflect() protoreflect.Message {
+	mi := &file_clara_v1_conversations_proto_msgTypes[83]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConversationContextMessage.ProtoReflect.Descriptor instead.
+func (*ConversationContextMessage) Descriptor() ([]byte, []int) {
+	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{83}
+}
+
+func (x *ConversationContextMessage) GetIndex() int64 {
+	if x != nil {
+		return x.Index
+	}
+	return 0
+}
+
+func (x *ConversationContextMessage) GetRole() string {
+	if x != nil {
+		return x.Role
+	}
+	return ""
+}
+
+func (x *ConversationContextMessage) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *ConversationContextMessage) GetParts() []*ConversationContextPart {
+	if x != nil {
+		return x.Parts
+	}
+	return nil
+}
+
+func (x *ConversationContextMessage) GetTruncated() bool {
+	if x != nil {
+		return x.Truncated
+	}
+	return false
+}
+
+type ConversationContextPart struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Kind          string                 `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
+	Text          string                 `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
+	ToolName      string                 `protobuf:"bytes,3,opt,name=tool_name,json=toolName,proto3" json:"tool_name,omitempty"`
+	CallId        string                 `protobuf:"bytes,4,opt,name=call_id,json=callId,proto3" json:"call_id,omitempty"`
+	Status        string                 `protobuf:"bytes,5,opt,name=status,proto3" json:"status,omitempty"`
+	MediaType     string                 `protobuf:"bytes,6,opt,name=media_type,json=mediaType,proto3" json:"media_type,omitempty"`
+	Filename      string                 `protobuf:"bytes,7,opt,name=filename,proto3" json:"filename,omitempty"`
+	Truncated     bool                   `protobuf:"varint,8,opt,name=truncated,proto3" json:"truncated,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ConversationContextPart) Reset() {
+	*x = ConversationContextPart{}
+	mi := &file_clara_v1_conversations_proto_msgTypes[84]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConversationContextPart) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConversationContextPart) ProtoMessage() {}
+
+func (x *ConversationContextPart) ProtoReflect() protoreflect.Message {
+	mi := &file_clara_v1_conversations_proto_msgTypes[84]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConversationContextPart.ProtoReflect.Descriptor instead.
+func (*ConversationContextPart) Descriptor() ([]byte, []int) {
+	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{84}
+}
+
+func (x *ConversationContextPart) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *ConversationContextPart) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+func (x *ConversationContextPart) GetToolName() string {
+	if x != nil {
+		return x.ToolName
+	}
+	return ""
+}
+
+func (x *ConversationContextPart) GetCallId() string {
+	if x != nil {
+		return x.CallId
+	}
+	return ""
+}
+
+func (x *ConversationContextPart) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *ConversationContextPart) GetMediaType() string {
+	if x != nil {
+		return x.MediaType
+	}
+	return ""
+}
+
+func (x *ConversationContextPart) GetFilename() string {
+	if x != nil {
+		return x.Filename
+	}
+	return ""
+}
+
+func (x *ConversationContextPart) GetTruncated() bool {
+	if x != nil {
+		return x.Truncated
+	}
+	return false
+}
+
+type ConversationContextTool struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Description   string                 `protobuf:"bytes,2,opt,name=description,proto3" json:"description,omitempty"`
+	InputSchema   string                 `protobuf:"bytes,3,opt,name=input_schema,json=inputSchema,proto3" json:"input_schema,omitempty"`
+	Truncated     bool                   `protobuf:"varint,4,opt,name=truncated,proto3" json:"truncated,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ConversationContextTool) Reset() {
+	*x = ConversationContextTool{}
+	mi := &file_clara_v1_conversations_proto_msgTypes[85]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConversationContextTool) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConversationContextTool) ProtoMessage() {}
+
+func (x *ConversationContextTool) ProtoReflect() protoreflect.Message {
+	mi := &file_clara_v1_conversations_proto_msgTypes[85]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConversationContextTool.ProtoReflect.Descriptor instead.
+func (*ConversationContextTool) Descriptor() ([]byte, []int) {
+	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{85}
+}
+
+func (x *ConversationContextTool) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *ConversationContextTool) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
+func (x *ConversationContextTool) GetInputSchema() string {
+	if x != nil {
+		return x.InputSchema
+	}
+	return ""
+}
+
+func (x *ConversationContextTool) GetTruncated() bool {
+	if x != nil {
+		return x.Truncated
+	}
+	return false
+}
+
 var File_clara_v1_conversations_proto protoreflect.FileDescriptor
 
 const file_clara_v1_conversations_proto_rawDesc = "" +
@@ -5440,7 +6224,99 @@ const file_clara_v1_conversations_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12-\n" +
 	"\x06action\x18\x02 \x01(\x0e2\x15.clara.v1.ClaraActionR\x06action\"R\n" +
 	"\x14ControlClaraResponse\x12:\n" +
-	"\fconversation\x18\x01 \x01(\v2\x16.clara.v1.ConversationR\fconversation*q\n" +
+	"\fconversation\x18\x01 \x01(\v2\x16.clara.v1.ConversationR\fconversation\"\xc5\x01\n" +
+	"\x1dGetConversationContextRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12A\n" +
+	"\x0fmodel_selection\x18\x02 \x01(\v2\x18.clara.v1.ModelSelectionR\x0emodelSelection\x12\x1b\n" +
+	"\x06before\x18\x03 \x01(\x03H\x00R\x06before\x88\x01\x01\x12\x1d\n" +
+	"\aversion\x18\x04 \x01(\x03H\x01R\aversion\x88\x01\x01B\t\n" +
+	"\a_beforeB\n" +
+	"\n" +
+	"\b_version\"\xb6\x04\n" +
+	"\x1eGetConversationContextResponse\x12\x1f\n" +
+	"\vcaptured_at\x18\x01 \x01(\x03R\n" +
+	"capturedAt\x12\x18\n" +
+	"\aversion\x18\x02 \x01(\x03R\aversion\x12#\n" +
+	"\rmessage_count\x18\x03 \x01(\x03R\fmessageCount\x12$\n" +
+	"\vnext_before\x18\x04 \x01(\x03H\x00R\n" +
+	"nextBefore\x88\x01\x01\x12>\n" +
+	"\aruntime\x18\x05 \x01(\v2$.clara.v1.ConversationContextRuntimeR\aruntime\x12E\n" +
+	"\frecent_usage\x18\x06 \x01(\v2\".clara.v1.ConversationContextUsageR\vrecentUsage\x12=\n" +
+	"\aprompts\x18\a \x03(\v2#.clara.v1.ConversationContextPromptR\aprompts\x12@\n" +
+	"\bmessages\x18\b \x03(\v2$.clara.v1.ConversationContextMessageR\bmessages\x127\n" +
+	"\x05tools\x18\t \x03(\v2!.clara.v1.ConversationContextToolR\x05tools\x12\x1f\n" +
+	"\vhas_handoff\x18\n" +
+	" \x01(\bR\n" +
+	"hasHandoff\x12\x1c\n" +
+	"\ttruncated\x18\v \x01(\bR\ttruncatedB\x0e\n" +
+	"\f_next_before\"\xe1\x06\n" +
+	"\x1aConversationContextRuntime\x12\x14\n" +
+	"\x05model\x18\x01 \x01(\tR\x05model\x12)\n" +
+	"\x10reasoning_effort\x18\x02 \x01(\tR\x0freasoningEffort\x12\x12\n" +
+	"\x04mode\x18\x03 \x01(\tR\x04mode\x12(\n" +
+	"\rcontext_limit\x18\x04 \x01(\x03H\x00R\fcontextLimit\x88\x01\x01\x12&\n" +
+	"\foutput_limit\x18\x05 \x01(\x03H\x01R\voutputLimit\x88\x01\x01\x12C\n" +
+	"\x1bcompaction_threshold_tokens\x18\x06 \x01(\x03H\x02R\x19compactionThresholdTokens\x88\x01\x01\x12A\n" +
+	"\x1acompaction_threshold_bytes\x18\a \x01(\x03H\x03R\x18compactionThresholdBytes\x88\x01\x01\x129\n" +
+	"\x16estimated_input_tokens\x18\b \x01(\x03H\x04R\x14estimatedInputTokens\x88\x01\x01\x12;\n" +
+	"\x17estimated_prompt_tokens\x18\t \x01(\x03H\x05R\x15estimatedPromptTokens\x88\x01\x01\x127\n" +
+	"\x15estimated_tool_tokens\x18\n" +
+	" \x01(\x03H\x06R\x13estimatedToolTokens\x88\x01\x01\x12=\n" +
+	"\x18estimated_message_tokens\x18\v \x01(\x03H\aR\x16estimatedMessageTokens\x88\x01\x01\x12\x18\n" +
+	"\arunning\x18\f \x01(\bR\arunning\x12:\n" +
+	"\x19over_compaction_threshold\x18\r \x01(\bR\x17overCompactionThresholdB\x10\n" +
+	"\x0e_context_limitB\x0f\n" +
+	"\r_output_limitB\x1e\n" +
+	"\x1c_compaction_threshold_tokensB\x1d\n" +
+	"\x1b_compaction_threshold_bytesB\x19\n" +
+	"\x17_estimated_input_tokensB\x1a\n" +
+	"\x18_estimated_prompt_tokensB\x18\n" +
+	"\x16_estimated_tool_tokensB\x1b\n" +
+	"\x19_estimated_message_tokens\"\xee\x02\n" +
+	"\x18ConversationContextUsage\x12\x15\n" +
+	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x14\n" +
+	"\x05state\x18\x02 \x01(\tR\x05state\x12\x1f\n" +
+	"\vfinished_at\x18\x03 \x01(\x03R\n" +
+	"finishedAt\x12\x14\n" +
+	"\x05calls\x18\x04 \x01(\x03R\x05calls\x12%\n" +
+	"\x0ereported_calls\x18\x05 \x01(\x03R\rreportedCalls\x12!\n" +
+	"\finput_tokens\x18\x06 \x01(\x03R\vinputTokens\x12#\n" +
+	"\routput_tokens\x18\a \x01(\x03R\foutputTokens\x12!\n" +
+	"\ftotal_tokens\x18\b \x01(\x03R\vtotalTokens\x12*\n" +
+	"\x11cache_read_tokens\x18\t \x01(\x03R\x0fcacheReadTokens\x120\n" +
+	"\x14cache_reported_calls\x18\n" +
+	" \x01(\x03R\x12cacheReportedCalls\"\xc3\x01\n" +
+	"\x19ConversationContextPrompt\x12\x12\n" +
+	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x16\n" +
+	"\x06source\x18\x02 \x01(\tR\x06source\x12\x14\n" +
+	"\x05scope\x18\x03 \x01(\tR\x05scope\x12\x12\n" +
+	"\x04role\x18\x04 \x01(\tR\x04role\x12\x12\n" +
+	"\x04text\x18\x05 \x01(\tR\x04text\x12\x1e\n" +
+	"\n" +
+	"characters\x18\x06 \x01(\x03R\n" +
+	"characters\x12\x1c\n" +
+	"\ttruncated\x18\a \x01(\bR\ttruncated\"\xb1\x01\n" +
+	"\x1aConversationContextMessage\x12\x14\n" +
+	"\x05index\x18\x01 \x01(\x03R\x05index\x12\x12\n" +
+	"\x04role\x18\x02 \x01(\tR\x04role\x12\x12\n" +
+	"\x04kind\x18\x03 \x01(\tR\x04kind\x127\n" +
+	"\x05parts\x18\x04 \x03(\v2!.clara.v1.ConversationContextPartR\x05parts\x12\x1c\n" +
+	"\ttruncated\x18\x05 \x01(\bR\ttruncated\"\xe8\x01\n" +
+	"\x17ConversationContextPart\x12\x12\n" +
+	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x12\n" +
+	"\x04text\x18\x02 \x01(\tR\x04text\x12\x1b\n" +
+	"\ttool_name\x18\x03 \x01(\tR\btoolName\x12\x17\n" +
+	"\acall_id\x18\x04 \x01(\tR\x06callId\x12\x16\n" +
+	"\x06status\x18\x05 \x01(\tR\x06status\x12\x1d\n" +
+	"\n" +
+	"media_type\x18\x06 \x01(\tR\tmediaType\x12\x1a\n" +
+	"\bfilename\x18\a \x01(\tR\bfilename\x12\x1c\n" +
+	"\ttruncated\x18\b \x01(\bR\ttruncated\"\x90\x01\n" +
+	"\x17ConversationContextTool\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
+	"\vdescription\x18\x02 \x01(\tR\vdescription\x12!\n" +
+	"\finput_schema\x18\x03 \x01(\tR\vinputSchema\x12\x1c\n" +
+	"\ttruncated\x18\x04 \x01(\bR\ttruncated*q\n" +
 	"\x0fMessageFeedback\x12 \n" +
 	"\x1cMESSAGE_FEEDBACK_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19MESSAGE_FEEDBACK_POSITIVE\x10\x01\x12\x1d\n" +
@@ -5468,7 +6344,7 @@ func file_clara_v1_conversations_proto_rawDescGZIP() []byte {
 }
 
 var file_clara_v1_conversations_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_clara_v1_conversations_proto_msgTypes = make([]protoimpl.MessageInfo, 79)
+var file_clara_v1_conversations_proto_msgTypes = make([]protoimpl.MessageInfo, 87)
 var file_clara_v1_conversations_proto_goTypes = []any{
 	(MessageFeedback)(0),                         // 0: clara.v1.MessageFeedback
 	(TurnMode)(0),                                // 1: clara.v1.TurnMode
@@ -5551,7 +6427,15 @@ var file_clara_v1_conversations_proto_goTypes = []any{
 	(*SetConversationPresentationResponse)(nil),  // 78: clara.v1.SetConversationPresentationResponse
 	(*ControlClaraRequest)(nil),                  // 79: clara.v1.ControlClaraRequest
 	(*ControlClaraResponse)(nil),                 // 80: clara.v1.ControlClaraResponse
-	nil,                                          // 81: clara.v1.AnswerQuestionRequest.AnswersEntry
+	(*GetConversationContextRequest)(nil),        // 81: clara.v1.GetConversationContextRequest
+	(*GetConversationContextResponse)(nil),       // 82: clara.v1.GetConversationContextResponse
+	(*ConversationContextRuntime)(nil),           // 83: clara.v1.ConversationContextRuntime
+	(*ConversationContextUsage)(nil),             // 84: clara.v1.ConversationContextUsage
+	(*ConversationContextPrompt)(nil),            // 85: clara.v1.ConversationContextPrompt
+	(*ConversationContextMessage)(nil),           // 86: clara.v1.ConversationContextMessage
+	(*ConversationContextPart)(nil),              // 87: clara.v1.ConversationContextPart
+	(*ConversationContextTool)(nil),              // 88: clara.v1.ConversationContextTool
+	nil,                                          // 89: clara.v1.AnswerQuestionRequest.AnswersEntry
 }
 var file_clara_v1_conversations_proto_depIdxs = []int32{
 	4,  // 0: clara.v1.DelegationCallback.attachments:type_name -> clara.v1.FileAttachment
@@ -5589,7 +6473,7 @@ var file_clara_v1_conversations_proto_depIdxs = []int32{
 	42, // 32: clara.v1.UpdateMessageQueueResponse.withdrawn:type_name -> clara.v1.QueuedMessage
 	11, // 33: clara.v1.WatchConversationResponse.event:type_name -> clara.v1.Event
 	12, // 34: clara.v1.SearchMessagesResponse.hits:type_name -> clara.v1.SearchHit
-	81, // 35: clara.v1.AnswerQuestionRequest.answers:type_name -> clara.v1.AnswerQuestionRequest.AnswersEntry
+	89, // 35: clara.v1.AnswerQuestionRequest.answers:type_name -> clara.v1.AnswerQuestionRequest.AnswersEntry
 	3,  // 36: clara.v1.BranchConversationResponse.conversation:type_name -> clara.v1.Conversation
 	36, // 37: clara.v1.ApprovePlanRequest.model_selection:type_name -> clara.v1.ModelSelection
 	0,  // 38: clara.v1.SetMessageFeedbackRequest.feedback:type_name -> clara.v1.MessageFeedback
@@ -5599,11 +6483,18 @@ var file_clara_v1_conversations_proto_depIdxs = []int32{
 	3,  // 42: clara.v1.SetConversationPresentationResponse.conversation:type_name -> clara.v1.Conversation
 	2,  // 43: clara.v1.ControlClaraRequest.action:type_name -> clara.v1.ClaraAction
 	3,  // 44: clara.v1.ControlClaraResponse.conversation:type_name -> clara.v1.Conversation
-	45, // [45:45] is the sub-list for method output_type
-	45, // [45:45] is the sub-list for method input_type
-	45, // [45:45] is the sub-list for extension type_name
-	45, // [45:45] is the sub-list for extension extendee
-	0,  // [0:45] is the sub-list for field type_name
+	36, // 45: clara.v1.GetConversationContextRequest.model_selection:type_name -> clara.v1.ModelSelection
+	83, // 46: clara.v1.GetConversationContextResponse.runtime:type_name -> clara.v1.ConversationContextRuntime
+	84, // 47: clara.v1.GetConversationContextResponse.recent_usage:type_name -> clara.v1.ConversationContextUsage
+	85, // 48: clara.v1.GetConversationContextResponse.prompts:type_name -> clara.v1.ConversationContextPrompt
+	86, // 49: clara.v1.GetConversationContextResponse.messages:type_name -> clara.v1.ConversationContextMessage
+	88, // 50: clara.v1.GetConversationContextResponse.tools:type_name -> clara.v1.ConversationContextTool
+	87, // 51: clara.v1.ConversationContextMessage.parts:type_name -> clara.v1.ConversationContextPart
+	52, // [52:52] is the sub-list for method output_type
+	52, // [52:52] is the sub-list for method input_type
+	52, // [52:52] is the sub-list for extension type_name
+	52, // [52:52] is the sub-list for extension extendee
+	0,  // [0:52] is the sub-list for field type_name
 }
 
 func init() { file_clara_v1_conversations_proto_init() }
@@ -5619,13 +6510,16 @@ func file_clara_v1_conversations_proto_init() {
 	}
 	file_clara_v1_conversations_proto_msgTypes[61].OneofWrappers = []any{}
 	file_clara_v1_conversations_proto_msgTypes[74].OneofWrappers = []any{}
+	file_clara_v1_conversations_proto_msgTypes[78].OneofWrappers = []any{}
+	file_clara_v1_conversations_proto_msgTypes[79].OneofWrappers = []any{}
+	file_clara_v1_conversations_proto_msgTypes[80].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_clara_v1_conversations_proto_rawDesc), len(file_clara_v1_conversations_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   79,
+			NumMessages:   87,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
