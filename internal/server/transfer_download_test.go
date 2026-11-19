@@ -1,0 +1,251 @@
+package server
+
+import (
+	"archive/zip"
+	"bytes"
+	"encoding/base64"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"clara-cloud/ent/specialfile"
+	"clara-cloud/internal/blob"
+	"clara-cloud/internal/config"
+	"clara-cloud/internal/testutil"
+)
+
+func prepareTestDownload(t *testing.T, fixture libraryFixture, account string, request string) transferDownloadResponse {
+	t.Helper()
+	response := fixture.request(t, account, http.MethodPost, "/api/transfers/downloads", []byte(request), http.StatusOK)
+	var transfer transferDownloadResponse
+	if err := json.Unmarshal(response.Body.Bytes(), &transfer); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(transfer.URL, "/api/library/download/") || transfer.ExpiresAt <= time.Now().UnixMilli() || transfer.Revision == "" {
+		t.Fatalf("invalid download preparation: %+v", transfer)
+	}
+	return transfer
+}
+
+func TestTransferDownloadKeepsScopeAndReadMetadata(t *testing.T) {
+	fixture := testLibrary(t, 0)
+	fixture.app.Auth.Config.SecretsConfigKey = base64.StdEncoding.EncodeToString(make([]byte, 32))
+	app := fixture.app
+	if err := app.Blobs.Scope(blob.Stickers).Write(t.Context(), "one", "/private.png", []byte("0123456789"), 0600, false, false); err != nil {
+		t.Fatal(err)
+	}
+	const sticker = `{"target":{"kind":"sticker","path":"/private.png","name":"图片.png"},"purpose":"download"}`
+	fixture.request(t, "two", http.MethodPost, "/api/transfers/downloads", []byte(sticker), http.StatusNotFound)
+	fixture.request(t, "one", http.MethodPost, "/api/transfers/downloads", []byte(`{"target":{"kind":"file","path":"/private.png"},"purpose":"download"}`), http.StatusNotFound)
+	transfer := prepareTestDownload(t, fixture, "one", sticker)
+	if transfer.Size != 10 {
+		t.Fatalf("download size = %d", transfer.Size)
+	}
+	request := httptest.NewRequest(http.MethodGet, transfer.URL, nil).WithContext(t.Context())
+	request.Header.Set("Range", "bytes=2-4")
+	response := httptest.NewRecorder()
+	app.Handler(app.Auth.Config).ServeHTTP(response, request)
+	if response.Code != http.StatusPartialContent || response.Body.String() != "234" || !strings.Contains(response.Header().Get("Content-Disposition"), "filename*=") {
+		t.Fatalf("range download = %d %q %v", response.Code, response.Body, response.Header())
+	}
+	if err := app.Blobs.Scope(blob.Memory).Write(t.Context(), "one", blob.MemoryPath, []byte("private note"), 0600, false, true); err != nil {
+		t.Fatal(err)
+	}
+	memory := prepareTestDownload(t, fixture, "one", `{"target":{"kind":"memory"},"purpose":"read"}`)
+	text := fixture.request(t, "", http.MethodGet, memory.URL, nil, http.StatusOK)
+	if text.Body.String() != "private note" || text.Header().Get("ETag") != `"`+memory.Revision+`"` || text.Header().Get("Content-Type") != "text/plain; charset=utf-8" || text.Header().Get("Content-Disposition") != "" {
+		t.Fatalf("read ticket = %q %v", text.Body, text.Header())
+	}
+}
+
+func TestTransferDownloadInstructionsBackupAvailability(t *testing.T) {
+	fixture := testLibrary(t, 0)
+	fixture.app.Auth.Config.WebSessionKey = base64.StdEncoding.EncodeToString(make([]byte, 32))
+	const readInstructions = `{"target":{"kind":"instructions"},"purpose":"read"}`
+	const downloadBackup = `{"target":{"kind":"instructions_backup"},"purpose":"download"}`
+	const backupPath = "/api/library/instructions?backup=1"
+	const legacyText = "# Legacy instructions\n"
+	const activeText = "# Current instructions\n"
+
+	empty := prepareTestDownload(t, fixture, "one", readInstructions)
+	if empty.BackupAvailable || empty.Size != 0 {
+		t.Fatalf("fresh instructions read plan = %+v", empty)
+	}
+	for _, method := range []string{http.MethodGet, http.MethodHead} {
+		fixture.request(t, "one", method, backupPath, nil, http.StatusNotFound)
+	}
+	fixture.request(t, "one", http.MethodPost, "/api/transfers/downloads", []byte(downloadBackup), http.StatusNotFound)
+
+	store := fixture.app.Blobs.Scope(blob.Instructions)
+	ctx := t.Context()
+	if err := store.Write(ctx, "one", blob.InstructionsPath, []byte(legacyText), 0600, false, true); err != nil {
+		t.Fatal(err)
+	}
+	count, err := fixture.app.Auth.DB.Client.SpecialFile.Update().
+		Where(specialfile.AccountIDEQ("one"), specialfile.KindEQ(string(blob.Instructions))).
+		SetKind(string(blob.LegacyInstructions)).Save(ctx)
+	if err != nil || count != 1 {
+		t.Fatalf("seeding legacy backup changed %d rows: %v", count, err)
+	}
+	if err := store.Write(ctx, "one", blob.InstructionsPath, []byte(activeText), 0600, false, true); err != nil {
+		t.Fatal(err)
+	}
+
+	current := prepareTestDownload(t, fixture, "one", readInstructions)
+	if !current.BackupAvailable {
+		t.Fatal("owner's instructions read plan does not advertise the backup")
+	}
+	if body := fixture.request(t, "", http.MethodGet, current.URL, nil, http.StatusOK).Body.String(); body != activeText {
+		t.Fatalf("instructions read ticket returned %q", body)
+	}
+	other := prepareTestDownload(t, fixture, "two", readInstructions)
+	if other.BackupAvailable {
+		t.Fatal("other account's instructions read plan advertises the backup")
+	}
+	fixture.request(t, "two", http.MethodPost, "/api/transfers/downloads", []byte(downloadBackup), http.StatusNotFound)
+
+	fixture.request(t, "one", http.MethodHead, backupPath, nil, http.StatusOK)
+	backup := prepareTestDownload(t, fixture, "one", downloadBackup)
+	response := fixture.request(t, "", http.MethodGet, backup.URL, nil, http.StatusOK)
+	if response.Body.String() != legacyText || response.Header().Get("Content-Disposition") != "attachment; filename=AGENTS.legacy.md" {
+		t.Fatalf("backup download = %q %v", response.Body, response.Header())
+	}
+}
+
+func TestSkillExportTicketBindsTreeVersion(t *testing.T) {
+	fixture := testLibrary(t, 0)
+	fixture.app.Auth.Config.WebSessionKey = base64.StdEncoding.EncodeToString(make([]byte, 32))
+	store := fixture.app.Blobs.Scope(blob.Skills)
+	if err := store.Write(t.Context(), "one", "/folder/SKILL.md", []byte("first"), 0600, true, false); err != nil {
+		t.Fatal(err)
+	}
+	const request = `{"target":{"kind":"skills_zip","ids":["folder"]},"purpose":"download"}`
+	transfer := prepareTestDownload(t, fixture, "one", request)
+	if err := store.Write(t.Context(), "one", "/folder/SKILL.md", []byte("second"), 0600, false, true); err != nil {
+		t.Fatal(err)
+	}
+	fixture.request(t, "", http.MethodGet, transfer.URL, nil, http.StatusNotFound)
+	transfer = prepareTestDownload(t, fixture, "one", request)
+	response := fixture.request(t, "", http.MethodGet, transfer.URL, nil, http.StatusOK)
+	if response.Header().Get("Content-Type") != "application/zip" || !strings.Contains(response.Header().Get("Content-Disposition"), "folder.zip") {
+		t.Fatalf("archive headers = %v", response.Header())
+	}
+	archive, err := zip.NewReader(bytes.NewReader(response.Body.Bytes()), int64(response.Body.Len()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry, err := archive.Open("folder/SKILL.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer entry.Close()
+	body, err := io.ReadAll(entry)
+	if err != nil || string(body) != "second" {
+		t.Fatalf("archive entry = %q %v", body, err)
+	}
+}
+
+func TestTransferDownloadRedirectAndHead(t *testing.T) {
+	var mu sync.Mutex
+	objects := make(map[string][]byte)
+	var getCount int
+	storage := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		switch r.Method {
+		case http.MethodGet:
+			getCount++
+			body, exists := objects[r.URL.Path]
+			if !exists {
+				w.WriteHeader(http.StatusNotFound)
+				_, _ = io.WriteString(w, "<Error><Code>NoSuchKey</Code></Error>")
+				return
+			}
+			_, _ = w.Write(body)
+		case http.MethodPut:
+			body, err := io.ReadAll(r.Body)
+			if err != nil {
+				t.Error(err)
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			objects[r.URL.Path] = body
+		default:
+			w.WriteHeader(http.StatusMethodNotAllowed)
+		}
+	}))
+	t.Cleanup(storage.Close)
+	cfg := config.Env{
+		DataRoot: t.TempDir(), BlobBackend: "s3fs", MaxFileBytes: 1 << 20, SessionTTL: time.Hour,
+		WebSessionKey: base64.StdEncoding.EncodeToString(make([]byte, 32)),
+		S3Endpoint:    storage.URL, S3Bucket: "fixture", S3Region: "us-east-1", S3AccessKeyID: "test-key",
+		S3SecretAccessKey: "test-secret", S3DownloadMode: "redirect", S3Prefix: "private",
+		S3CDNURL: "https://cdn.example.invalid/files", S3CDNSigned: true,
+	}
+	database, err := testutil.Open(t.Context(), cfg.DataRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = database.Close() })
+	fixture := testLibraryWithStore(t, cfg, database)
+	if err := fixture.app.Blobs.Write(t.Context(), "one", "/report.txt", []byte("fixture"), 0600, false, false); err != nil {
+		t.Fatal(err)
+	}
+	mu.Lock()
+	before := getCount
+	mu.Unlock()
+	transfer := prepareTestDownload(t, fixture, "one", `{"target":{"kind":"file","path":"/report.txt"},"purpose":"download"}`)
+	head := fixture.request(t, "", http.MethodHead, transfer.URL, nil, http.StatusOK)
+	if head.Header().Get("Content-Length") != "7" || head.Body.Len() != 0 {
+		t.Fatalf("HEAD response = %v %q", head.Header(), head.Body)
+	}
+	redirect := fixture.request(t, "", http.MethodGet, transfer.URL, nil, http.StatusFound)
+	destination, err := url.Parse(redirect.Header().Get("Location"))
+	if err != nil || destination.Host != "cdn.example.invalid" || destination.Path != "/files/private/"+transfer.Revision {
+		t.Fatalf("unexpected CDN redirect %q: %v", destination, err)
+	}
+	query := destination.Query()
+	if query.Get("X-Amz-Signature") == "" || query.Get("response-content-disposition") != "attachment; filename=report.txt" || redirect.Header().Get("Cache-Control") != "private, no-store" {
+		t.Fatalf("unexpected signed redirect: query %v, headers %v", query, redirect.Header())
+	}
+	mu.Lock()
+	after := getCount
+	mu.Unlock()
+	if after != before {
+		t.Fatalf("prepare, HEAD and redirect issued %d S3 GET requests", after-before)
+	}
+	for _, test := range []struct {
+		header string
+		value  string
+		status int
+		body   string
+	}{
+		{header: "Range", value: "bytes=2-4", status: http.StatusPartialContent, body: "xtu"},
+		{header: "If-None-Match", value: `"` + transfer.Revision + `"`, status: http.StatusNotModified},
+		{header: "If-Match", value: `"another-revision"`, status: http.StatusPreconditionFailed},
+	} {
+		request := httptest.NewRequest(http.MethodGet, transfer.URL, nil).WithContext(t.Context())
+		request.Header.Set(test.header, test.value)
+		response := httptest.NewRecorder()
+		fixture.app.Handler(cfg).ServeHTTP(response, request)
+		if response.Code != test.status || response.Body.String() != test.body || response.Header().Get("Location") != "" {
+			t.Fatalf("%s response = %d %q %v", test.header, response.Code, response.Body, response.Header())
+		}
+	}
+	mu.Lock()
+	objects["/fixture/private/"+transfer.Revision] = []byte("corrupt")
+	mu.Unlock()
+	request := httptest.NewRequest(http.MethodGet, transfer.URL, nil).WithContext(t.Context())
+	request.Header.Set("Range", "bytes=0-2")
+	response := httptest.NewRecorder()
+	fixture.app.Handler(cfg).ServeHTTP(response, request)
+	if response.Code != http.StatusInternalServerError || strings.Contains(response.Body.String(), "corrupt") {
+		t.Fatalf("corrupted range response = %d %q", response.Code, response.Body)
+	}
+}

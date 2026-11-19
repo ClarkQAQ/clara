@@ -179,7 +179,7 @@ try {
           await liveSummary.locator('summary').click()
           await page.waitForFunction(async expected => {
             const id = new URLSearchParams(location.hash.slice(1)).get('chat')
-            const response = await fetch('/rpc/clara.v1.CloudService/GetTimeline', {
+            const response = await fetch('/api/rpc/clara.v1.CloudService/GetTimeline', {
               method: 'POST',
               headers: {'content-type': 'application/json', 'connect-protocol-version': '1',
                 authorization: 'Bearer ' + localStorage.getItem('clara-session')},

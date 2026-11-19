@@ -77,6 +77,12 @@ func (_c *MessageCreate) SetAttachments(v jsontext.Value) *MessageCreate {
 	return _c
 }
 
+// SetKnowledgeReferences sets the "knowledge_references" field.
+func (_c *MessageCreate) SetKnowledgeReferences(v jsontext.Value) *MessageCreate {
+	_c.mutation.SetKnowledgeReferences(v)
+	return _c
+}
+
 // SetCreatedAt sets the "created_at" field.
 func (_c *MessageCreate) SetCreatedAt(v int64) *MessageCreate {
 	_c.mutation.SetCreatedAt(v)
@@ -359,6 +365,10 @@ func (_c *MessageCreate) defaults() {
 		v := message.DefaultAttachments
 		_c.mutation.SetAttachments(v)
 	}
+	if _, ok := _c.mutation.KnowledgeReferences(); !ok {
+		v := message.DefaultKnowledgeReferences
+		_c.mutation.SetKnowledgeReferences(v)
+	}
 	if _, ok := _c.mutation.Disliked(); !ok {
 		v := message.DefaultDisliked
 		_c.mutation.SetDisliked(v)
@@ -523,6 +533,10 @@ func (_c *MessageCreate) createSpec() (*Message, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Attachments(); ok {
 		_spec.SetField(message.FieldAttachments, field.TypeJSON, value)
 		_node.Attachments = value
+	}
+	if value, ok := _c.mutation.KnowledgeReferences(); ok {
+		_spec.SetField(message.FieldKnowledgeReferences, field.TypeJSON, value)
+		_node.KnowledgeReferences = value
 	}
 	if value, ok := _c.mutation.CreatedAt(); ok {
 		_spec.SetField(message.FieldCreatedAt, field.TypeInt64, value)
@@ -786,6 +800,24 @@ func (u *MessageUpsert) SetAttachments(v jsontext.Value) *MessageUpsert {
 // UpdateAttachments sets the "attachments" field to the value that was provided on create.
 func (u *MessageUpsert) UpdateAttachments() *MessageUpsert {
 	u.SetExcluded(message.FieldAttachments)
+	return u
+}
+
+// SetKnowledgeReferences sets the "knowledge_references" field.
+func (u *MessageUpsert) SetKnowledgeReferences(v jsontext.Value) *MessageUpsert {
+	u.Set(message.FieldKnowledgeReferences, v)
+	return u
+}
+
+// UpdateKnowledgeReferences sets the "knowledge_references" field to the value that was provided on create.
+func (u *MessageUpsert) UpdateKnowledgeReferences() *MessageUpsert {
+	u.SetExcluded(message.FieldKnowledgeReferences)
+	return u
+}
+
+// ClearKnowledgeReferences clears the value of the "knowledge_references" field.
+func (u *MessageUpsert) ClearKnowledgeReferences() *MessageUpsert {
+	u.SetNull(message.FieldKnowledgeReferences)
 	return u
 }
 
@@ -1094,6 +1126,27 @@ func (u *MessageUpsertOne) SetAttachments(v jsontext.Value) *MessageUpsertOne {
 func (u *MessageUpsertOne) UpdateAttachments() *MessageUpsertOne {
 	return u.Update(func(s *MessageUpsert) {
 		s.UpdateAttachments()
+	})
+}
+
+// SetKnowledgeReferences sets the "knowledge_references" field.
+func (u *MessageUpsertOne) SetKnowledgeReferences(v jsontext.Value) *MessageUpsertOne {
+	return u.Update(func(s *MessageUpsert) {
+		s.SetKnowledgeReferences(v)
+	})
+}
+
+// UpdateKnowledgeReferences sets the "knowledge_references" field to the value that was provided on create.
+func (u *MessageUpsertOne) UpdateKnowledgeReferences() *MessageUpsertOne {
+	return u.Update(func(s *MessageUpsert) {
+		s.UpdateKnowledgeReferences()
+	})
+}
+
+// ClearKnowledgeReferences clears the value of the "knowledge_references" field.
+func (u *MessageUpsertOne) ClearKnowledgeReferences() *MessageUpsertOne {
+	return u.Update(func(s *MessageUpsert) {
+		s.ClearKnowledgeReferences()
 	})
 }
 
@@ -1595,6 +1648,27 @@ func (u *MessageUpsertBulk) SetAttachments(v jsontext.Value) *MessageUpsertBulk 
 func (u *MessageUpsertBulk) UpdateAttachments() *MessageUpsertBulk {
 	return u.Update(func(s *MessageUpsert) {
 		s.UpdateAttachments()
+	})
+}
+
+// SetKnowledgeReferences sets the "knowledge_references" field.
+func (u *MessageUpsertBulk) SetKnowledgeReferences(v jsontext.Value) *MessageUpsertBulk {
+	return u.Update(func(s *MessageUpsert) {
+		s.SetKnowledgeReferences(v)
+	})
+}
+
+// UpdateKnowledgeReferences sets the "knowledge_references" field to the value that was provided on create.
+func (u *MessageUpsertBulk) UpdateKnowledgeReferences() *MessageUpsertBulk {
+	return u.Update(func(s *MessageUpsert) {
+		s.UpdateKnowledgeReferences()
+	})
+}
+
+// ClearKnowledgeReferences clears the value of the "knowledge_references" field.
+func (u *MessageUpsertBulk) ClearKnowledgeReferences() *MessageUpsertBulk {
+	return u.Update(func(s *MessageUpsert) {
+		s.ClearKnowledgeReferences()
 	})
 }
 

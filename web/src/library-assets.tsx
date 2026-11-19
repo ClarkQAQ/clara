@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { ArrowLeft, Download, File, Folder, Image, Plus, Search, Sparkles, SquarePen, Trash2, RotateCcw } from 'lucide-react'
-import { api, downloadResponse, libraryRequest } from './api'
+import { api, downloadResource, libraryRequest, uploadResource } from './api'
 import { ConfirmAction, Dialog, type ConfirmActionOptions } from './dialog'
 import { useErrorReporter } from './error-provider'
 import { checkLibraryResponse, downloadSkills, listManagedSkills, listStickers, uploadSkillZip, type ManagedSkill, type SkillConflict, type StickerFile } from './library-api'
@@ -195,8 +195,7 @@ function StickerPreview({ file, close }: {file: StickerFile; close: () => void})
 }
 
 async function downloadSticker(path: string) {
-  const response = await checkLibraryResponse(await libraryRequest('stickers/file', {path}))
-  await downloadResponse(response, nameOf(path))
+  await downloadResource({kind:'sticker', path, name:nameOf(path)})
 }
 
 export function StickersPage() {
@@ -249,7 +248,7 @@ export function StickersPage() {
       if (signal.aborted) return
       const path = batch.directory.replace(/\/$/, '') + '/' + file.name.replaceAll('\\', '_')
       try {
-        const response = await libraryRequest('stickers/file', {path}, {method:'PUT', body:file, signal})
+        const response = await uploadResource({kind:'sticker', path}, file, {signal})
         if (signal.aborted) return
         if (response.status === 409) {
           if (batch.uploaded || batch.replaced) refresh()
@@ -288,7 +287,7 @@ export function StickersPage() {
     if (replace) {
       setBusy(true)
       try {
-        await checkLibraryResponse(await libraryRequest('stickers/file', {path, overwrite:'1'}, {method:'PUT', body:file, signal:batch.controller.signal}))
+        await checkLibraryResponse(await uploadResource({kind:'sticker', path}, file, {overwrite:true, signal:batch.controller.signal}))
         batch.replaced++
       } catch (reason) {
         if (!batch.controller.signal.aborted) report(reason)

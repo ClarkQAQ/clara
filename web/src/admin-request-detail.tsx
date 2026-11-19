@@ -18,15 +18,14 @@ const status=(item:RequestLog)=>(requestStates[item.state]??item.state)+(item.st
 export function RequestTable({entries,details,account,speeds,empty}: {
   entries:RequestLog[];details:(entry:RequestLog)=>void;account:(account:AccountReference)=>void;speeds:Map<bigint,number>;empty?:string
 }) {
-  return <DataTable empty={empty} columns={['开始时间','账号','请求模型','成功上游','输入 / 输出','缓存命中率','状态','耗时','速度','操作']} rows={entries.map(item=>{
+  return <DataTable nowrap empty={empty} columns={['开始时间','账号','请求模型','成功上游','输入 / 输出','缓存命中率','状态','耗时','速度','操作']} rows={entries.map(item=>{
     const value=item.finishedAt?item.tps:speeds.get(item.sequence)
     return {id:String(item.sequence),cells:[
       dateLabel(item.startedAt),<AccountLink account={item.accountReference} open={account} />,
       <span>{item.alias||'—'}<small>{protocol(item.inboundProtocol)}</small></span>,
       item.upstream?<span>{item.upstream.model}<small>{item.upstream.channelName||item.upstream.channelId||'环境配置'} · {protocol(item.upstream.protocol)}</small></span>:'—',
-      <span className="log-numbers">{tokens(item.inputTokens)} / {tokens(item.outputTokens)}</span>,hit(item.cacheHitRate),
-      <span className="log-numbers">{status(item)}</span>,<span className="log-numbers">{duration(item)}</span>,
-      <span className="log-numbers">{value===undefined?'—':rate.format(value)+(item.finishedAt?' TPS':' CPS')}</span>,
+      `${tokens(item.inputTokens)} / ${tokens(item.outputTokens)}`,hit(item.cacheHitRate),status(item),duration(item),
+      value===undefined?'—':rate.format(value)+(item.finishedAt?' TPS':' CPS'),
       <button className="chip" onClick={()=>details(item)}>详情</button>,
     ]}
   })} />

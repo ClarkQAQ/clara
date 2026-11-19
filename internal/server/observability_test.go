@@ -145,7 +145,7 @@ func TestRequestStreamReplaysAcrossConnections(t *testing.T) {
 	app := &Server{Auth: authenticator, Log: slog.Default()}
 	server := httptest.NewServer(app.Handler(cfg))
 	defer server.Close()
-	client := clarav1connect.NewCloudServiceClient(http.DefaultClient, server.URL+"/rpc")
+	client := clarav1connect.NewCloudServiceClient(http.DefaultClient, server.URL+"/api/rpc")
 	watch := func(ctx context.Context, account string, cursor int64) (*connect.ServerStreamForClient[v1.WatchRequestLogsResponse], error) {
 		token, err := authenticator.Issue(ctx, account)
 		if err != nil {
@@ -231,7 +231,7 @@ func TestLogBodyAuthorizationAndAccountSnapshots(t *testing.T) {
 	app := &Server{Auth: authn, Log: slog.Default()}
 	srv := httptest.NewServer(app.Handler(cfg))
 	defer srv.Close()
-	client := clarav1connect.NewCloudServiceClient(srv.Client(), srv.URL+"/rpc")
+	client := clarav1connect.NewCloudServiceClient(srv.Client(), srv.URL+"/api/rpc")
 	name := "First display name"
 	rename := func() {
 		t.Helper()

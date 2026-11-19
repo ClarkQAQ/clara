@@ -72,6 +72,20 @@ func (_u *TurnInputUpdate) SetNillableDelivered(v *bool) *TurnInputUpdate {
 	return _u
 }
 
+// SetKnowledgeEdit sets the "knowledge_edit" field.
+func (_u *TurnInputUpdate) SetKnowledgeEdit(v bool) *TurnInputUpdate {
+	_u.mutation.SetKnowledgeEdit(v)
+	return _u
+}
+
+// SetNillableKnowledgeEdit sets the "knowledge_edit" field if the given value is not nil.
+func (_u *TurnInputUpdate) SetNillableKnowledgeEdit(v *bool) *TurnInputUpdate {
+	if v != nil {
+		_u.SetKnowledgeEdit(*v)
+	}
+	return _u
+}
+
 // SetRunID sets the "run" edge to the Run entity by ID.
 func (_u *TurnInputUpdate) SetRunID(id string) *TurnInputUpdate {
 	_u.mutation.SetRunID(id)
@@ -163,6 +177,9 @@ func (_u *TurnInputUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.Delivered(); ok {
 		_spec.SetField(turninput.FieldDelivered, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.KnowledgeEdit(); ok {
+		_spec.SetField(turninput.FieldKnowledgeEdit, field.TypeBool, value)
 	}
 	if _u.mutation.RunCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -282,6 +299,20 @@ func (_u *TurnInputUpdateOne) SetDelivered(v bool) *TurnInputUpdateOne {
 func (_u *TurnInputUpdateOne) SetNillableDelivered(v *bool) *TurnInputUpdateOne {
 	if v != nil {
 		_u.SetDelivered(*v)
+	}
+	return _u
+}
+
+// SetKnowledgeEdit sets the "knowledge_edit" field.
+func (_u *TurnInputUpdateOne) SetKnowledgeEdit(v bool) *TurnInputUpdateOne {
+	_u.mutation.SetKnowledgeEdit(v)
+	return _u
+}
+
+// SetNillableKnowledgeEdit sets the "knowledge_edit" field if the given value is not nil.
+func (_u *TurnInputUpdateOne) SetNillableKnowledgeEdit(v *bool) *TurnInputUpdateOne {
+	if v != nil {
+		_u.SetKnowledgeEdit(*v)
 	}
 	return _u
 }
@@ -407,6 +438,9 @@ func (_u *TurnInputUpdateOne) sqlSave(ctx context.Context) (_node *TurnInput, er
 	}
 	if value, ok := _u.mutation.Delivered(); ok {
 		_spec.SetField(turninput.FieldDelivered, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.KnowledgeEdit(); ok {
+		_spec.SetField(turninput.FieldKnowledgeEdit, field.TypeBool, value)
 	}
 	if _u.mutation.RunCleared() {
 		edge := &sqlgraph.EdgeSpec{

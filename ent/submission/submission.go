@@ -33,6 +33,10 @@ const (
 	FieldDraft = "draft"
 	// FieldSkills holds the string denoting the skills field in the database.
 	FieldSkills = "skills"
+	// FieldKnowledgeReferences holds the string denoting the knowledge_references field in the database.
+	FieldKnowledgeReferences = "knowledge_references"
+	// FieldKnowledgeEdit holds the string denoting the knowledge_edit field in the database.
+	FieldKnowledgeEdit = "knowledge_edit"
 	// FieldMode holds the string denoting the mode field in the database.
 	FieldMode = "mode"
 	// FieldStatus holds the string denoting the status field in the database.
@@ -80,6 +84,8 @@ var Columns = []string{
 	FieldAttachments,
 	FieldDraft,
 	FieldSkills,
+	FieldKnowledgeReferences,
+	FieldKnowledgeEdit,
 	FieldMode,
 	FieldStatus,
 	FieldFingerprint,
@@ -115,6 +121,10 @@ var (
 	DefaultDraft string
 	// DefaultSkills holds the default value on creation for the "skills" field.
 	DefaultSkills jsontext.Value
+	// DefaultKnowledgeReferences holds the default value on creation for the "knowledge_references" field.
+	DefaultKnowledgeReferences jsontext.Value
+	// DefaultKnowledgeEdit holds the default value on creation for the "knowledge_edit" field.
+	DefaultKnowledgeEdit bool
 	// DefaultFingerprint holds the default value on creation for the "fingerprint" field.
 	DefaultFingerprint string
 	// DefaultModelAlias holds the default value on creation for the "model_alias" field.
@@ -220,6 +230,11 @@ func ByReplyTo(opts ...sql.OrderTermOption) OrderOption {
 // ByDraft orders the results by the draft field.
 func ByDraft(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldDraft, opts...).ToFunc()
+}
+
+// ByKnowledgeEdit orders the results by the knowledge_edit field.
+func ByKnowledgeEdit(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldKnowledgeEdit, opts...).ToFunc()
 }
 
 // ByMode orders the results by the mode field.

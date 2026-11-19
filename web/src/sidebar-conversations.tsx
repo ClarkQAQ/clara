@@ -191,8 +191,9 @@ export function SidebarConversations({
   }
 
   async function saveProject(value: ProjectSettings) {
+    const previous = editing?.project
     await mutate(version => api.putSidebarGroup({
-      version, group: { id: '', collapsed: false, pinned: false, ...editing?.project, ...value },
+      version, group: {id:previous?.id ?? '',collapsed:previous?.collapsed ?? false,pinned:previous?.pinned ?? false,...value},
     }))
     setEditing(undefined)
     setSections(previous => ({ ...previous, projects: true }))

@@ -1,7 +1,6 @@
 package agentfs
 
 import (
-	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -242,11 +241,14 @@ func TestLocalFileToolsWithAndWithoutRules(t *testing.T) {
 				t.Fatalf("edited read: %+v", read)
 			}
 			if withRules {
-				digest := fmt.Sprintf("%x", sha256.Sum256([]byte("Root rules")))
+				digest, err := store.Revision(ctx, "one", "/project/AGENTS.md")
+				if err != nil {
+					t.Fatal(err)
+				}
 				if err := os.Remove(filepath.Join(root, "blobs", digest[:2], digest[2:])); err != nil {
 					t.Fatal(err)
 				}
-				_, err := files.Read().Run(ctx, model.ToolCall{Input: `{"path":"notes/message.txt"}`})
+				_, err = files.Read().Run(ctx, model.ToolCall{Input: `{"path":"notes/message.txt"}`})
 				if err == nil || !strings.Contains(err.Error(), "stored content missing") {
 					t.Fatalf("lost rule content was treated as an absent rule: %v", err)
 				}

@@ -62,7 +62,7 @@ func (s *Service) manage(ctx context.Context, j job, call string, in manageInput
 	}
 	switch in.Action {
 	case "list":
-		query := s.DB.Conversation.Query().Where(conv.AccountIDEQ(j.account), conv.KindEQ(conv.KindOrdinary), conv.TemporaryEQ(false))
+		query := s.DB.Conversation.Query().Where(conv.AccountIDEQ(j.account), conv.KindEQ(conv.KindOrdinary), conv.TemporaryEQ(false), conv.KnowledgePageIDEQ(""))
 		if in.Archived != nil {
 			query.Where(conv.ArchivedEQ(*in.Archived))
 		}

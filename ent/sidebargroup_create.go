@@ -6,6 +6,7 @@ import (
 	"clara-cloud/ent/account"
 	"clara-cloud/ent/sidebargroup"
 	"context"
+	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 
@@ -111,6 +112,12 @@ func (_c *SidebarGroupCreate) SetNillableWorkspaceAccess(v *bool) *SidebarGroupC
 	return _c
 }
 
+// SetKnowledgeReferences sets the "knowledge_references" field.
+func (_c *SidebarGroupCreate) SetKnowledgeReferences(v jsontext.Value) *SidebarGroupCreate {
+	_c.mutation.SetKnowledgeReferences(v)
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *SidebarGroupCreate) SetID(v string) *SidebarGroupCreate {
 	_c.mutation.SetID(v)
@@ -176,6 +183,10 @@ func (_c *SidebarGroupCreate) defaults() {
 	if _, ok := _c.mutation.WorkspaceAccess(); !ok {
 		v := sidebargroup.DefaultWorkspaceAccess
 		_c.mutation.SetWorkspaceAccess(v)
+	}
+	if _, ok := _c.mutation.KnowledgeReferences(); !ok {
+		v := sidebargroup.DefaultKnowledgeReferences
+		_c.mutation.SetKnowledgeReferences(v)
 	}
 }
 
@@ -276,6 +287,10 @@ func (_c *SidebarGroupCreate) createSpec() (*SidebarGroup, *sqlgraph.CreateSpec)
 	if value, ok := _c.mutation.WorkspaceAccess(); ok {
 		_spec.SetField(sidebargroup.FieldWorkspaceAccess, field.TypeBool, value)
 		_node.WorkspaceAccess = value
+	}
+	if value, ok := _c.mutation.KnowledgeReferences(); ok {
+		_spec.SetField(sidebargroup.FieldKnowledgeReferences, field.TypeJSON, value)
+		_node.KnowledgeReferences = value
 	}
 	if nodes := _c.mutation.AccountIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
@@ -448,6 +463,24 @@ func (u *SidebarGroupUpsert) UpdateWorkspaceAccess() *SidebarGroupUpsert {
 	return u
 }
 
+// SetKnowledgeReferences sets the "knowledge_references" field.
+func (u *SidebarGroupUpsert) SetKnowledgeReferences(v jsontext.Value) *SidebarGroupUpsert {
+	u.Set(sidebargroup.FieldKnowledgeReferences, v)
+	return u
+}
+
+// UpdateKnowledgeReferences sets the "knowledge_references" field to the value that was provided on create.
+func (u *SidebarGroupUpsert) UpdateKnowledgeReferences() *SidebarGroupUpsert {
+	u.SetExcluded(sidebargroup.FieldKnowledgeReferences)
+	return u
+}
+
+// ClearKnowledgeReferences clears the value of the "knowledge_references" field.
+func (u *SidebarGroupUpsert) ClearKnowledgeReferences() *SidebarGroupUpsert {
+	u.SetNull(sidebargroup.FieldKnowledgeReferences)
+	return u
+}
+
 // UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
 // Using this option is equivalent to using:
 //
@@ -612,6 +645,27 @@ func (u *SidebarGroupUpsertOne) SetWorkspaceAccess(v bool) *SidebarGroupUpsertOn
 func (u *SidebarGroupUpsertOne) UpdateWorkspaceAccess() *SidebarGroupUpsertOne {
 	return u.Update(func(s *SidebarGroupUpsert) {
 		s.UpdateWorkspaceAccess()
+	})
+}
+
+// SetKnowledgeReferences sets the "knowledge_references" field.
+func (u *SidebarGroupUpsertOne) SetKnowledgeReferences(v jsontext.Value) *SidebarGroupUpsertOne {
+	return u.Update(func(s *SidebarGroupUpsert) {
+		s.SetKnowledgeReferences(v)
+	})
+}
+
+// UpdateKnowledgeReferences sets the "knowledge_references" field to the value that was provided on create.
+func (u *SidebarGroupUpsertOne) UpdateKnowledgeReferences() *SidebarGroupUpsertOne {
+	return u.Update(func(s *SidebarGroupUpsert) {
+		s.UpdateKnowledgeReferences()
+	})
+}
+
+// ClearKnowledgeReferences clears the value of the "knowledge_references" field.
+func (u *SidebarGroupUpsertOne) ClearKnowledgeReferences() *SidebarGroupUpsertOne {
+	return u.Update(func(s *SidebarGroupUpsert) {
+		s.ClearKnowledgeReferences()
 	})
 }
 
@@ -946,6 +1000,27 @@ func (u *SidebarGroupUpsertBulk) SetWorkspaceAccess(v bool) *SidebarGroupUpsertB
 func (u *SidebarGroupUpsertBulk) UpdateWorkspaceAccess() *SidebarGroupUpsertBulk {
 	return u.Update(func(s *SidebarGroupUpsert) {
 		s.UpdateWorkspaceAccess()
+	})
+}
+
+// SetKnowledgeReferences sets the "knowledge_references" field.
+func (u *SidebarGroupUpsertBulk) SetKnowledgeReferences(v jsontext.Value) *SidebarGroupUpsertBulk {
+	return u.Update(func(s *SidebarGroupUpsert) {
+		s.SetKnowledgeReferences(v)
+	})
+}
+
+// UpdateKnowledgeReferences sets the "knowledge_references" field to the value that was provided on create.
+func (u *SidebarGroupUpsertBulk) UpdateKnowledgeReferences() *SidebarGroupUpsertBulk {
+	return u.Update(func(s *SidebarGroupUpsert) {
+		s.UpdateKnowledgeReferences()
+	})
+}
+
+// ClearKnowledgeReferences clears the value of the "knowledge_references" field.
+func (u *SidebarGroupUpsertBulk) ClearKnowledgeReferences() *SidebarGroupUpsertBulk {
+	return u.Update(func(s *SidebarGroupUpsert) {
+		s.ClearKnowledgeReferences()
 	})
 }
 

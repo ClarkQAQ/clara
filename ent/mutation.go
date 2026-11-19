@@ -14,6 +14,7 @@ import (
 	"clara-cloud/ent/automationmessage"
 	"clara-cloud/ent/automationrun"
 	"clara-cloud/ent/blob"
+	"clara-cloud/ent/blobtransfer"
 	"clara-cloud/ent/channelbinding"
 	"clara-cloud/ent/channeldelivery"
 	"clara-cloud/ent/channelinput"
@@ -57,6 +58,14 @@ import (
 	"clara-cloud/ent/trashitem"
 	"clara-cloud/ent/turninput"
 	"clara-cloud/ent/usagemonth"
+	"clara-cloud/ent/wikiattachment"
+	"clara-cloud/ent/wikicomment"
+	"clara-cloud/ent/wikimember"
+	"clara-cloud/ent/wikipage"
+	"clara-cloud/ent/wikirevision"
+	"clara-cloud/ent/wikisearchdocument"
+	"clara-cloud/ent/wikisearchterm"
+	"clara-cloud/ent/wikispace"
 	"context"
 	"encoding/json/jsontext"
 	"errors"
@@ -87,6 +96,7 @@ const (
 	TypeAutomationMessage           = "AutomationMessage"
 	TypeAutomationRun               = "AutomationRun"
 	TypeBlob                        = "Blob"
+	TypeBlobTransfer                = "BlobTransfer"
 	TypeChannelBinding              = "ChannelBinding"
 	TypeChannelDelivery             = "ChannelDelivery"
 	TypeChannelInput                = "ChannelInput"
@@ -130,6 +140,14 @@ const (
 	TypeTrashItem                   = "TrashItem"
 	TypeTurnInput                   = "TurnInput"
 	TypeUsageMonth                  = "UsageMonth"
+	TypeWikiAttachment              = "WikiAttachment"
+	TypeWikiComment                 = "WikiComment"
+	TypeWikiMember                  = "WikiMember"
+	TypeWikiPage                    = "WikiPage"
+	TypeWikiRevision                = "WikiRevision"
+	TypeWikiSearchDocument          = "WikiSearchDocument"
+	TypeWikiSearchTerm              = "WikiSearchTerm"
+	TypeWikiSpace                   = "WikiSpace"
 )
 
 // APIKeyMutation represents an operation that mutates the APIKey nodes in the graph.
@@ -11512,6 +11530,926 @@ func (m *BlobMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown Blob edge %s", name)
 }
 
+// BlobTransferMutation represents an operation that mutates the BlobTransfer nodes in the graph.
+type BlobTransferMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *string
+	account_id    *string
+	kind          *string
+	bucket        *string
+	object_key    *string
+	target        *string
+	size          *int64
+	addsize       *int64
+	expires_at    *int64
+	addexpires_at *int64
+	cleanup_at    *int64
+	addcleanup_at *int64
+	completed     *bool
+	revision      *string
+	clearedFields map[string]struct{}
+	done          bool
+	oldValue      func(context.Context) (*BlobTransfer, error)
+	predicates    []predicate.BlobTransfer
+}
+
+var _ ent.Mutation = (*BlobTransferMutation)(nil)
+
+// blobtransferOption allows management of the mutation configuration using functional options.
+type blobtransferOption func(*BlobTransferMutation)
+
+// newBlobTransferMutation creates new mutation for the BlobTransfer entity.
+func newBlobTransferMutation(c config, op Op, opts ...blobtransferOption) *BlobTransferMutation {
+	m := &BlobTransferMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeBlobTransfer,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withBlobTransferID sets the ID field of the mutation.
+func withBlobTransferID(id string) blobtransferOption {
+	return func(m *BlobTransferMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *BlobTransfer
+		)
+		m.oldValue = func(ctx context.Context) (*BlobTransfer, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().BlobTransfer.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withBlobTransfer sets the old BlobTransfer of the mutation.
+func withBlobTransfer(node *BlobTransfer) blobtransferOption {
+	return func(m *BlobTransferMutation) {
+		m.oldValue = func(context.Context) (*BlobTransfer, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m BlobTransferMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m BlobTransferMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of BlobTransfer entities.
+func (m *BlobTransferMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *BlobTransferMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *BlobTransferMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().BlobTransfer.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetAccountID sets the "account_id" field.
+func (m *BlobTransferMutation) SetAccountID(s string) {
+	m.account_id = &s
+}
+
+// AccountID returns the value of the "account_id" field in the mutation.
+func (m *BlobTransferMutation) AccountID() (r string, exists bool) {
+	v := m.account_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAccountID returns the old "account_id" field's value of the BlobTransfer entity.
+// If the BlobTransfer object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BlobTransferMutation) OldAccountID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAccountID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAccountID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAccountID: %w", err)
+	}
+	return oldValue.AccountID, nil
+}
+
+// ResetAccountID resets all changes to the "account_id" field.
+func (m *BlobTransferMutation) ResetAccountID() {
+	m.account_id = nil
+}
+
+// SetKind sets the "kind" field.
+func (m *BlobTransferMutation) SetKind(s string) {
+	m.kind = &s
+}
+
+// Kind returns the value of the "kind" field in the mutation.
+func (m *BlobTransferMutation) Kind() (r string, exists bool) {
+	v := m.kind
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldKind returns the old "kind" field's value of the BlobTransfer entity.
+// If the BlobTransfer object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BlobTransferMutation) OldKind(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldKind is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldKind requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldKind: %w", err)
+	}
+	return oldValue.Kind, nil
+}
+
+// ResetKind resets all changes to the "kind" field.
+func (m *BlobTransferMutation) ResetKind() {
+	m.kind = nil
+}
+
+// SetBucket sets the "bucket" field.
+func (m *BlobTransferMutation) SetBucket(s string) {
+	m.bucket = &s
+}
+
+// Bucket returns the value of the "bucket" field in the mutation.
+func (m *BlobTransferMutation) Bucket() (r string, exists bool) {
+	v := m.bucket
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBucket returns the old "bucket" field's value of the BlobTransfer entity.
+// If the BlobTransfer object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BlobTransferMutation) OldBucket(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBucket is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBucket requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBucket: %w", err)
+	}
+	return oldValue.Bucket, nil
+}
+
+// ResetBucket resets all changes to the "bucket" field.
+func (m *BlobTransferMutation) ResetBucket() {
+	m.bucket = nil
+}
+
+// SetObjectKey sets the "object_key" field.
+func (m *BlobTransferMutation) SetObjectKey(s string) {
+	m.object_key = &s
+}
+
+// ObjectKey returns the value of the "object_key" field in the mutation.
+func (m *BlobTransferMutation) ObjectKey() (r string, exists bool) {
+	v := m.object_key
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldObjectKey returns the old "object_key" field's value of the BlobTransfer entity.
+// If the BlobTransfer object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BlobTransferMutation) OldObjectKey(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldObjectKey is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldObjectKey requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldObjectKey: %w", err)
+	}
+	return oldValue.ObjectKey, nil
+}
+
+// ResetObjectKey resets all changes to the "object_key" field.
+func (m *BlobTransferMutation) ResetObjectKey() {
+	m.object_key = nil
+}
+
+// SetTarget sets the "target" field.
+func (m *BlobTransferMutation) SetTarget(s string) {
+	m.target = &s
+}
+
+// Target returns the value of the "target" field in the mutation.
+func (m *BlobTransferMutation) Target() (r string, exists bool) {
+	v := m.target
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTarget returns the old "target" field's value of the BlobTransfer entity.
+// If the BlobTransfer object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BlobTransferMutation) OldTarget(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTarget is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTarget requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTarget: %w", err)
+	}
+	return oldValue.Target, nil
+}
+
+// ResetTarget resets all changes to the "target" field.
+func (m *BlobTransferMutation) ResetTarget() {
+	m.target = nil
+}
+
+// SetSize sets the "size" field.
+func (m *BlobTransferMutation) SetSize(i int64) {
+	m.size = &i
+	m.addsize = nil
+}
+
+// Size returns the value of the "size" field in the mutation.
+func (m *BlobTransferMutation) Size() (r int64, exists bool) {
+	v := m.size
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSize returns the old "size" field's value of the BlobTransfer entity.
+// If the BlobTransfer object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BlobTransferMutation) OldSize(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSize is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSize requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSize: %w", err)
+	}
+	return oldValue.Size, nil
+}
+
+// AddSize adds i to the "size" field.
+func (m *BlobTransferMutation) AddSize(i int64) {
+	if m.addsize != nil {
+		*m.addsize += i
+	} else {
+		m.addsize = &i
+	}
+}
+
+// AddedSize returns the value that was added to the "size" field in this mutation.
+func (m *BlobTransferMutation) AddedSize() (r int64, exists bool) {
+	v := m.addsize
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetSize resets all changes to the "size" field.
+func (m *BlobTransferMutation) ResetSize() {
+	m.size = nil
+	m.addsize = nil
+}
+
+// SetExpiresAt sets the "expires_at" field.
+func (m *BlobTransferMutation) SetExpiresAt(i int64) {
+	m.expires_at = &i
+	m.addexpires_at = nil
+}
+
+// ExpiresAt returns the value of the "expires_at" field in the mutation.
+func (m *BlobTransferMutation) ExpiresAt() (r int64, exists bool) {
+	v := m.expires_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldExpiresAt returns the old "expires_at" field's value of the BlobTransfer entity.
+// If the BlobTransfer object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BlobTransferMutation) OldExpiresAt(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldExpiresAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldExpiresAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldExpiresAt: %w", err)
+	}
+	return oldValue.ExpiresAt, nil
+}
+
+// AddExpiresAt adds i to the "expires_at" field.
+func (m *BlobTransferMutation) AddExpiresAt(i int64) {
+	if m.addexpires_at != nil {
+		*m.addexpires_at += i
+	} else {
+		m.addexpires_at = &i
+	}
+}
+
+// AddedExpiresAt returns the value that was added to the "expires_at" field in this mutation.
+func (m *BlobTransferMutation) AddedExpiresAt() (r int64, exists bool) {
+	v := m.addexpires_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetExpiresAt resets all changes to the "expires_at" field.
+func (m *BlobTransferMutation) ResetExpiresAt() {
+	m.expires_at = nil
+	m.addexpires_at = nil
+}
+
+// SetCleanupAt sets the "cleanup_at" field.
+func (m *BlobTransferMutation) SetCleanupAt(i int64) {
+	m.cleanup_at = &i
+	m.addcleanup_at = nil
+}
+
+// CleanupAt returns the value of the "cleanup_at" field in the mutation.
+func (m *BlobTransferMutation) CleanupAt() (r int64, exists bool) {
+	v := m.cleanup_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCleanupAt returns the old "cleanup_at" field's value of the BlobTransfer entity.
+// If the BlobTransfer object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BlobTransferMutation) OldCleanupAt(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCleanupAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCleanupAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCleanupAt: %w", err)
+	}
+	return oldValue.CleanupAt, nil
+}
+
+// AddCleanupAt adds i to the "cleanup_at" field.
+func (m *BlobTransferMutation) AddCleanupAt(i int64) {
+	if m.addcleanup_at != nil {
+		*m.addcleanup_at += i
+	} else {
+		m.addcleanup_at = &i
+	}
+}
+
+// AddedCleanupAt returns the value that was added to the "cleanup_at" field in this mutation.
+func (m *BlobTransferMutation) AddedCleanupAt() (r int64, exists bool) {
+	v := m.addcleanup_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetCleanupAt resets all changes to the "cleanup_at" field.
+func (m *BlobTransferMutation) ResetCleanupAt() {
+	m.cleanup_at = nil
+	m.addcleanup_at = nil
+}
+
+// SetCompleted sets the "completed" field.
+func (m *BlobTransferMutation) SetCompleted(b bool) {
+	m.completed = &b
+}
+
+// Completed returns the value of the "completed" field in the mutation.
+func (m *BlobTransferMutation) Completed() (r bool, exists bool) {
+	v := m.completed
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCompleted returns the old "completed" field's value of the BlobTransfer entity.
+// If the BlobTransfer object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BlobTransferMutation) OldCompleted(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCompleted is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCompleted requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCompleted: %w", err)
+	}
+	return oldValue.Completed, nil
+}
+
+// ResetCompleted resets all changes to the "completed" field.
+func (m *BlobTransferMutation) ResetCompleted() {
+	m.completed = nil
+}
+
+// SetRevision sets the "revision" field.
+func (m *BlobTransferMutation) SetRevision(s string) {
+	m.revision = &s
+}
+
+// Revision returns the value of the "revision" field in the mutation.
+func (m *BlobTransferMutation) Revision() (r string, exists bool) {
+	v := m.revision
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRevision returns the old "revision" field's value of the BlobTransfer entity.
+// If the BlobTransfer object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BlobTransferMutation) OldRevision(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRevision is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRevision requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRevision: %w", err)
+	}
+	return oldValue.Revision, nil
+}
+
+// ResetRevision resets all changes to the "revision" field.
+func (m *BlobTransferMutation) ResetRevision() {
+	m.revision = nil
+}
+
+// Where appends a list predicates to the BlobTransferMutation builder.
+func (m *BlobTransferMutation) Where(ps ...predicate.BlobTransfer) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the BlobTransferMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *BlobTransferMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.BlobTransfer, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *BlobTransferMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *BlobTransferMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (BlobTransfer).
+func (m *BlobTransferMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *BlobTransferMutation) Fields() []string {
+	fields := make([]string, 0, 10)
+	if m.account_id != nil {
+		fields = append(fields, blobtransfer.FieldAccountID)
+	}
+	if m.kind != nil {
+		fields = append(fields, blobtransfer.FieldKind)
+	}
+	if m.bucket != nil {
+		fields = append(fields, blobtransfer.FieldBucket)
+	}
+	if m.object_key != nil {
+		fields = append(fields, blobtransfer.FieldObjectKey)
+	}
+	if m.target != nil {
+		fields = append(fields, blobtransfer.FieldTarget)
+	}
+	if m.size != nil {
+		fields = append(fields, blobtransfer.FieldSize)
+	}
+	if m.expires_at != nil {
+		fields = append(fields, blobtransfer.FieldExpiresAt)
+	}
+	if m.cleanup_at != nil {
+		fields = append(fields, blobtransfer.FieldCleanupAt)
+	}
+	if m.completed != nil {
+		fields = append(fields, blobtransfer.FieldCompleted)
+	}
+	if m.revision != nil {
+		fields = append(fields, blobtransfer.FieldRevision)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *BlobTransferMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case blobtransfer.FieldAccountID:
+		return m.AccountID()
+	case blobtransfer.FieldKind:
+		return m.Kind()
+	case blobtransfer.FieldBucket:
+		return m.Bucket()
+	case blobtransfer.FieldObjectKey:
+		return m.ObjectKey()
+	case blobtransfer.FieldTarget:
+		return m.Target()
+	case blobtransfer.FieldSize:
+		return m.Size()
+	case blobtransfer.FieldExpiresAt:
+		return m.ExpiresAt()
+	case blobtransfer.FieldCleanupAt:
+		return m.CleanupAt()
+	case blobtransfer.FieldCompleted:
+		return m.Completed()
+	case blobtransfer.FieldRevision:
+		return m.Revision()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *BlobTransferMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case blobtransfer.FieldAccountID:
+		return m.OldAccountID(ctx)
+	case blobtransfer.FieldKind:
+		return m.OldKind(ctx)
+	case blobtransfer.FieldBucket:
+		return m.OldBucket(ctx)
+	case blobtransfer.FieldObjectKey:
+		return m.OldObjectKey(ctx)
+	case blobtransfer.FieldTarget:
+		return m.OldTarget(ctx)
+	case blobtransfer.FieldSize:
+		return m.OldSize(ctx)
+	case blobtransfer.FieldExpiresAt:
+		return m.OldExpiresAt(ctx)
+	case blobtransfer.FieldCleanupAt:
+		return m.OldCleanupAt(ctx)
+	case blobtransfer.FieldCompleted:
+		return m.OldCompleted(ctx)
+	case blobtransfer.FieldRevision:
+		return m.OldRevision(ctx)
+	}
+	return nil, fmt.Errorf("unknown BlobTransfer field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *BlobTransferMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case blobtransfer.FieldAccountID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAccountID(v)
+		return nil
+	case blobtransfer.FieldKind:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetKind(v)
+		return nil
+	case blobtransfer.FieldBucket:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBucket(v)
+		return nil
+	case blobtransfer.FieldObjectKey:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetObjectKey(v)
+		return nil
+	case blobtransfer.FieldTarget:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTarget(v)
+		return nil
+	case blobtransfer.FieldSize:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSize(v)
+		return nil
+	case blobtransfer.FieldExpiresAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetExpiresAt(v)
+		return nil
+	case blobtransfer.FieldCleanupAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCleanupAt(v)
+		return nil
+	case blobtransfer.FieldCompleted:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCompleted(v)
+		return nil
+	case blobtransfer.FieldRevision:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRevision(v)
+		return nil
+	}
+	return fmt.Errorf("unknown BlobTransfer field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *BlobTransferMutation) AddedFields() []string {
+	var fields []string
+	if m.addsize != nil {
+		fields = append(fields, blobtransfer.FieldSize)
+	}
+	if m.addexpires_at != nil {
+		fields = append(fields, blobtransfer.FieldExpiresAt)
+	}
+	if m.addcleanup_at != nil {
+		fields = append(fields, blobtransfer.FieldCleanupAt)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *BlobTransferMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case blobtransfer.FieldSize:
+		return m.AddedSize()
+	case blobtransfer.FieldExpiresAt:
+		return m.AddedExpiresAt()
+	case blobtransfer.FieldCleanupAt:
+		return m.AddedCleanupAt()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *BlobTransferMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case blobtransfer.FieldSize:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddSize(v)
+		return nil
+	case blobtransfer.FieldExpiresAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddExpiresAt(v)
+		return nil
+	case blobtransfer.FieldCleanupAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddCleanupAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown BlobTransfer numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *BlobTransferMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *BlobTransferMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *BlobTransferMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown BlobTransfer nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *BlobTransferMutation) ResetField(name string) error {
+	switch name {
+	case blobtransfer.FieldAccountID:
+		m.ResetAccountID()
+		return nil
+	case blobtransfer.FieldKind:
+		m.ResetKind()
+		return nil
+	case blobtransfer.FieldBucket:
+		m.ResetBucket()
+		return nil
+	case blobtransfer.FieldObjectKey:
+		m.ResetObjectKey()
+		return nil
+	case blobtransfer.FieldTarget:
+		m.ResetTarget()
+		return nil
+	case blobtransfer.FieldSize:
+		m.ResetSize()
+		return nil
+	case blobtransfer.FieldExpiresAt:
+		m.ResetExpiresAt()
+		return nil
+	case blobtransfer.FieldCleanupAt:
+		m.ResetCleanupAt()
+		return nil
+	case blobtransfer.FieldCompleted:
+		m.ResetCompleted()
+		return nil
+	case blobtransfer.FieldRevision:
+		m.ResetRevision()
+		return nil
+	}
+	return fmt.Errorf("unknown BlobTransfer field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *BlobTransferMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *BlobTransferMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *BlobTransferMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *BlobTransferMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *BlobTransferMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *BlobTransferMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *BlobTransferMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown BlobTransfer unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *BlobTransferMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown BlobTransfer edge %s", name)
+}
+
 // ChannelBindingMutation represents an operation that mutates the ChannelBinding nodes in the graph.
 type ChannelBindingMutation struct {
 	config
@@ -15790,6 +16728,8 @@ type ConversationMutation struct {
 	branch_source_title              *string
 	branch_after_message_sequence    *int64
 	addbranch_after_message_sequence *int64
+	knowledge_space_id               *string
+	knowledge_page_id                *string
 	clearedFields                    map[string]struct{}
 	account                          *string
 	clearedaccount                   bool
@@ -17062,6 +18002,78 @@ func (m *ConversationMutation) ResetBranchAfterMessageSequence() {
 	m.addbranch_after_message_sequence = nil
 }
 
+// SetKnowledgeSpaceID sets the "knowledge_space_id" field.
+func (m *ConversationMutation) SetKnowledgeSpaceID(s string) {
+	m.knowledge_space_id = &s
+}
+
+// KnowledgeSpaceID returns the value of the "knowledge_space_id" field in the mutation.
+func (m *ConversationMutation) KnowledgeSpaceID() (r string, exists bool) {
+	v := m.knowledge_space_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldKnowledgeSpaceID returns the old "knowledge_space_id" field's value of the Conversation entity.
+// If the Conversation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ConversationMutation) OldKnowledgeSpaceID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldKnowledgeSpaceID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldKnowledgeSpaceID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldKnowledgeSpaceID: %w", err)
+	}
+	return oldValue.KnowledgeSpaceID, nil
+}
+
+// ResetKnowledgeSpaceID resets all changes to the "knowledge_space_id" field.
+func (m *ConversationMutation) ResetKnowledgeSpaceID() {
+	m.knowledge_space_id = nil
+}
+
+// SetKnowledgePageID sets the "knowledge_page_id" field.
+func (m *ConversationMutation) SetKnowledgePageID(s string) {
+	m.knowledge_page_id = &s
+}
+
+// KnowledgePageID returns the value of the "knowledge_page_id" field in the mutation.
+func (m *ConversationMutation) KnowledgePageID() (r string, exists bool) {
+	v := m.knowledge_page_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldKnowledgePageID returns the old "knowledge_page_id" field's value of the Conversation entity.
+// If the Conversation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ConversationMutation) OldKnowledgePageID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldKnowledgePageID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldKnowledgePageID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldKnowledgePageID: %w", err)
+	}
+	return oldValue.KnowledgePageID, nil
+}
+
+// ResetKnowledgePageID resets all changes to the "knowledge_page_id" field.
+func (m *ConversationMutation) ResetKnowledgePageID() {
+	m.knowledge_page_id = nil
+}
+
 // ClearAccount clears the "account" edge to the Account entity.
 func (m *ConversationMutation) ClearAccount() {
 	m.clearedaccount = true
@@ -17765,7 +18777,7 @@ func (m *ConversationMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *ConversationMutation) Fields() []string {
-	fields := make([]string, 0, 27)
+	fields := make([]string, 0, 29)
 	if m.account != nil {
 		fields = append(fields, conversation.FieldAccountID)
 	}
@@ -17847,6 +18859,12 @@ func (m *ConversationMutation) Fields() []string {
 	if m.branch_after_message_sequence != nil {
 		fields = append(fields, conversation.FieldBranchAfterMessageSequence)
 	}
+	if m.knowledge_space_id != nil {
+		fields = append(fields, conversation.FieldKnowledgeSpaceID)
+	}
+	if m.knowledge_page_id != nil {
+		fields = append(fields, conversation.FieldKnowledgePageID)
+	}
 	return fields
 }
 
@@ -17909,6 +18927,10 @@ func (m *ConversationMutation) Field(name string) (ent.Value, bool) {
 		return m.BranchSourceTitle()
 	case conversation.FieldBranchAfterMessageSequence:
 		return m.BranchAfterMessageSequence()
+	case conversation.FieldKnowledgeSpaceID:
+		return m.KnowledgeSpaceID()
+	case conversation.FieldKnowledgePageID:
+		return m.KnowledgePageID()
 	}
 	return nil, false
 }
@@ -17972,6 +18994,10 @@ func (m *ConversationMutation) OldField(ctx context.Context, name string) (ent.V
 		return m.OldBranchSourceTitle(ctx)
 	case conversation.FieldBranchAfterMessageSequence:
 		return m.OldBranchAfterMessageSequence(ctx)
+	case conversation.FieldKnowledgeSpaceID:
+		return m.OldKnowledgeSpaceID(ctx)
+	case conversation.FieldKnowledgePageID:
+		return m.OldKnowledgePageID(ctx)
 	}
 	return nil, fmt.Errorf("unknown Conversation field %s", name)
 }
@@ -18169,6 +19195,20 @@ func (m *ConversationMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetBranchAfterMessageSequence(v)
+		return nil
+	case conversation.FieldKnowledgeSpaceID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetKnowledgeSpaceID(v)
+		return nil
+	case conversation.FieldKnowledgePageID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetKnowledgePageID(v)
 		return nil
 	}
 	return fmt.Errorf("unknown Conversation field %s", name)
@@ -18395,6 +19435,12 @@ func (m *ConversationMutation) ResetField(name string) error {
 		return nil
 	case conversation.FieldBranchAfterMessageSequence:
 		m.ResetBranchAfterMessageSequence()
+		return nil
+	case conversation.FieldKnowledgeSpaceID:
+		m.ResetKnowledgeSpaceID()
+		return nil
+	case conversation.FieldKnowledgePageID:
+		m.ResetKnowledgePageID()
 		return nil
 	}
 	return fmt.Errorf("unknown Conversation field %s", name)
@@ -26760,6 +27806,8 @@ type MessageMutation struct {
 	reply_to                       *string
 	attachments                    *jsontext.Value
 	appendattachments              jsontext.Value
+	knowledge_references           *jsontext.Value
+	appendknowledge_references     jsontext.Value
 	created_at                     *int64
 	addcreated_at                  *int64
 	disliked                       *bool
@@ -27162,6 +28210,71 @@ func (m *MessageMutation) AppendedAttachments() (jsontext.Value, bool) {
 func (m *MessageMutation) ResetAttachments() {
 	m.attachments = nil
 	m.appendattachments = nil
+}
+
+// SetKnowledgeReferences sets the "knowledge_references" field.
+func (m *MessageMutation) SetKnowledgeReferences(j jsontext.Value) {
+	m.knowledge_references = &j
+	m.appendknowledge_references = nil
+}
+
+// KnowledgeReferences returns the value of the "knowledge_references" field in the mutation.
+func (m *MessageMutation) KnowledgeReferences() (r jsontext.Value, exists bool) {
+	v := m.knowledge_references
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldKnowledgeReferences returns the old "knowledge_references" field's value of the Message entity.
+// If the Message object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MessageMutation) OldKnowledgeReferences(ctx context.Context) (v jsontext.Value, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldKnowledgeReferences is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldKnowledgeReferences requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldKnowledgeReferences: %w", err)
+	}
+	return oldValue.KnowledgeReferences, nil
+}
+
+// AppendKnowledgeReferences adds j to the "knowledge_references" field.
+func (m *MessageMutation) AppendKnowledgeReferences(j jsontext.Value) {
+	m.appendknowledge_references = append(m.appendknowledge_references, j...)
+}
+
+// AppendedKnowledgeReferences returns the list of values that were appended to the "knowledge_references" field in this mutation.
+func (m *MessageMutation) AppendedKnowledgeReferences() (jsontext.Value, bool) {
+	if len(m.appendknowledge_references) == 0 {
+		return nil, false
+	}
+	return m.appendknowledge_references, true
+}
+
+// ClearKnowledgeReferences clears the value of the "knowledge_references" field.
+func (m *MessageMutation) ClearKnowledgeReferences() {
+	m.knowledge_references = nil
+	m.appendknowledge_references = nil
+	m.clearedFields[message.FieldKnowledgeReferences] = struct{}{}
+}
+
+// KnowledgeReferencesCleared returns if the "knowledge_references" field was cleared in this mutation.
+func (m *MessageMutation) KnowledgeReferencesCleared() bool {
+	_, ok := m.clearedFields[message.FieldKnowledgeReferences]
+	return ok
+}
+
+// ResetKnowledgeReferences resets all changes to the "knowledge_references" field.
+func (m *MessageMutation) ResetKnowledgeReferences() {
+	m.knowledge_references = nil
+	m.appendknowledge_references = nil
+	delete(m.clearedFields, message.FieldKnowledgeReferences)
 }
 
 // SetCreatedAt sets the "created_at" field.
@@ -27903,7 +29016,7 @@ func (m *MessageMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *MessageMutation) Fields() []string {
-	fields := make([]string, 0, 19)
+	fields := make([]string, 0, 20)
 	if m.key != nil {
 		fields = append(fields, message.FieldKey)
 	}
@@ -27924,6 +29037,9 @@ func (m *MessageMutation) Fields() []string {
 	}
 	if m.attachments != nil {
 		fields = append(fields, message.FieldAttachments)
+	}
+	if m.knowledge_references != nil {
+		fields = append(fields, message.FieldKnowledgeReferences)
 	}
 	if m.created_at != nil {
 		fields = append(fields, message.FieldCreatedAt)
@@ -27983,6 +29099,8 @@ func (m *MessageMutation) Field(name string) (ent.Value, bool) {
 		return m.ReplyTo()
 	case message.FieldAttachments:
 		return m.Attachments()
+	case message.FieldKnowledgeReferences:
+		return m.KnowledgeReferences()
 	case message.FieldCreatedAt:
 		return m.CreatedAt()
 	case message.FieldDisliked:
@@ -28030,6 +29148,8 @@ func (m *MessageMutation) OldField(ctx context.Context, name string) (ent.Value,
 		return m.OldReplyTo(ctx)
 	case message.FieldAttachments:
 		return m.OldAttachments(ctx)
+	case message.FieldKnowledgeReferences:
+		return m.OldKnowledgeReferences(ctx)
 	case message.FieldCreatedAt:
 		return m.OldCreatedAt(ctx)
 	case message.FieldDisliked:
@@ -28111,6 +29231,13 @@ func (m *MessageMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetAttachments(v)
+		return nil
+	case message.FieldKnowledgeReferences:
+		v, ok := value.(jsontext.Value)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetKnowledgeReferences(v)
 		return nil
 	case message.FieldCreatedAt:
 		v, ok := value.(int64)
@@ -28264,7 +29391,11 @@ func (m *MessageMutation) AddField(name string, value ent.Value) error {
 // ClearedFields returns all nullable fields that were cleared during this
 // mutation.
 func (m *MessageMutation) ClearedFields() []string {
-	return nil
+	var fields []string
+	if m.FieldCleared(message.FieldKnowledgeReferences) {
+		fields = append(fields, message.FieldKnowledgeReferences)
+	}
+	return fields
 }
 
 // FieldCleared returns a boolean indicating if a field with the given name was
@@ -28277,6 +29408,11 @@ func (m *MessageMutation) FieldCleared(name string) bool {
 // ClearField clears the value of the field with the given name. It returns an
 // error if the field is not defined in the schema.
 func (m *MessageMutation) ClearField(name string) error {
+	switch name {
+	case message.FieldKnowledgeReferences:
+		m.ClearKnowledgeReferences()
+		return nil
+	}
 	return fmt.Errorf("unknown Message nullable field %s", name)
 }
 
@@ -28304,6 +29440,9 @@ func (m *MessageMutation) ResetField(name string) error {
 		return nil
 	case message.FieldAttachments:
 		m.ResetAttachments()
+		return nil
+	case message.FieldKnowledgeReferences:
+		m.ResetKnowledgeReferences()
 		return nil
 	case message.FieldCreatedAt:
 		m.ResetCreatedAt()
@@ -40114,23 +41253,25 @@ func (m *SessionMutation) ResetEdge(name string) error {
 // SidebarGroupMutation represents an operation that mutates the SidebarGroup nodes in the graph.
 type SidebarGroupMutation struct {
 	config
-	op               Op
-	typ              string
-	id               *string
-	title            *string
-	collapsed        *bool
-	position         *int64
-	addposition      *int64
-	icon             *string
-	color            *string
-	pinned           *bool
-	workspace_access *bool
-	clearedFields    map[string]struct{}
-	account          *string
-	clearedaccount   bool
-	done             bool
-	oldValue         func(context.Context) (*SidebarGroup, error)
-	predicates       []predicate.SidebarGroup
+	op                         Op
+	typ                        string
+	id                         *string
+	title                      *string
+	collapsed                  *bool
+	position                   *int64
+	addposition                *int64
+	icon                       *string
+	color                      *string
+	pinned                     *bool
+	workspace_access           *bool
+	knowledge_references       *jsontext.Value
+	appendknowledge_references jsontext.Value
+	clearedFields              map[string]struct{}
+	account                    *string
+	clearedaccount             bool
+	done                       bool
+	oldValue                   func(context.Context) (*SidebarGroup, error)
+	predicates                 []predicate.SidebarGroup
 }
 
 var _ ent.Mutation = (*SidebarGroupMutation)(nil)
@@ -40545,6 +41686,71 @@ func (m *SidebarGroupMutation) ResetWorkspaceAccess() {
 	m.workspace_access = nil
 }
 
+// SetKnowledgeReferences sets the "knowledge_references" field.
+func (m *SidebarGroupMutation) SetKnowledgeReferences(j jsontext.Value) {
+	m.knowledge_references = &j
+	m.appendknowledge_references = nil
+}
+
+// KnowledgeReferences returns the value of the "knowledge_references" field in the mutation.
+func (m *SidebarGroupMutation) KnowledgeReferences() (r jsontext.Value, exists bool) {
+	v := m.knowledge_references
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldKnowledgeReferences returns the old "knowledge_references" field's value of the SidebarGroup entity.
+// If the SidebarGroup object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SidebarGroupMutation) OldKnowledgeReferences(ctx context.Context) (v jsontext.Value, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldKnowledgeReferences is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldKnowledgeReferences requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldKnowledgeReferences: %w", err)
+	}
+	return oldValue.KnowledgeReferences, nil
+}
+
+// AppendKnowledgeReferences adds j to the "knowledge_references" field.
+func (m *SidebarGroupMutation) AppendKnowledgeReferences(j jsontext.Value) {
+	m.appendknowledge_references = append(m.appendknowledge_references, j...)
+}
+
+// AppendedKnowledgeReferences returns the list of values that were appended to the "knowledge_references" field in this mutation.
+func (m *SidebarGroupMutation) AppendedKnowledgeReferences() (jsontext.Value, bool) {
+	if len(m.appendknowledge_references) == 0 {
+		return nil, false
+	}
+	return m.appendknowledge_references, true
+}
+
+// ClearKnowledgeReferences clears the value of the "knowledge_references" field.
+func (m *SidebarGroupMutation) ClearKnowledgeReferences() {
+	m.knowledge_references = nil
+	m.appendknowledge_references = nil
+	m.clearedFields[sidebargroup.FieldKnowledgeReferences] = struct{}{}
+}
+
+// KnowledgeReferencesCleared returns if the "knowledge_references" field was cleared in this mutation.
+func (m *SidebarGroupMutation) KnowledgeReferencesCleared() bool {
+	_, ok := m.clearedFields[sidebargroup.FieldKnowledgeReferences]
+	return ok
+}
+
+// ResetKnowledgeReferences resets all changes to the "knowledge_references" field.
+func (m *SidebarGroupMutation) ResetKnowledgeReferences() {
+	m.knowledge_references = nil
+	m.appendknowledge_references = nil
+	delete(m.clearedFields, sidebargroup.FieldKnowledgeReferences)
+}
+
 // ClearAccount clears the "account" edge to the Account entity.
 func (m *SidebarGroupMutation) ClearAccount() {
 	m.clearedaccount = true
@@ -40606,7 +41812,7 @@ func (m *SidebarGroupMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *SidebarGroupMutation) Fields() []string {
-	fields := make([]string, 0, 8)
+	fields := make([]string, 0, 9)
 	if m.account != nil {
 		fields = append(fields, sidebargroup.FieldAccountID)
 	}
@@ -40630,6 +41836,9 @@ func (m *SidebarGroupMutation) Fields() []string {
 	}
 	if m.workspace_access != nil {
 		fields = append(fields, sidebargroup.FieldWorkspaceAccess)
+	}
+	if m.knowledge_references != nil {
+		fields = append(fields, sidebargroup.FieldKnowledgeReferences)
 	}
 	return fields
 }
@@ -40655,6 +41864,8 @@ func (m *SidebarGroupMutation) Field(name string) (ent.Value, bool) {
 		return m.Pinned()
 	case sidebargroup.FieldWorkspaceAccess:
 		return m.WorkspaceAccess()
+	case sidebargroup.FieldKnowledgeReferences:
+		return m.KnowledgeReferences()
 	}
 	return nil, false
 }
@@ -40680,6 +41891,8 @@ func (m *SidebarGroupMutation) OldField(ctx context.Context, name string) (ent.V
 		return m.OldPinned(ctx)
 	case sidebargroup.FieldWorkspaceAccess:
 		return m.OldWorkspaceAccess(ctx)
+	case sidebargroup.FieldKnowledgeReferences:
+		return m.OldKnowledgeReferences(ctx)
 	}
 	return nil, fmt.Errorf("unknown SidebarGroup field %s", name)
 }
@@ -40745,6 +41958,13 @@ func (m *SidebarGroupMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetWorkspaceAccess(v)
 		return nil
+	case sidebargroup.FieldKnowledgeReferences:
+		v, ok := value.(jsontext.Value)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetKnowledgeReferences(v)
+		return nil
 	}
 	return fmt.Errorf("unknown SidebarGroup field %s", name)
 }
@@ -40789,7 +42009,11 @@ func (m *SidebarGroupMutation) AddField(name string, value ent.Value) error {
 // ClearedFields returns all nullable fields that were cleared during this
 // mutation.
 func (m *SidebarGroupMutation) ClearedFields() []string {
-	return nil
+	var fields []string
+	if m.FieldCleared(sidebargroup.FieldKnowledgeReferences) {
+		fields = append(fields, sidebargroup.FieldKnowledgeReferences)
+	}
+	return fields
 }
 
 // FieldCleared returns a boolean indicating if a field with the given name was
@@ -40802,6 +42026,11 @@ func (m *SidebarGroupMutation) FieldCleared(name string) bool {
 // ClearField clears the value of the field with the given name. It returns an
 // error if the field is not defined in the schema.
 func (m *SidebarGroupMutation) ClearField(name string) error {
+	switch name {
+	case sidebargroup.FieldKnowledgeReferences:
+		m.ClearKnowledgeReferences()
+		return nil
+	}
 	return fmt.Errorf("unknown SidebarGroup nullable field %s", name)
 }
 
@@ -40832,6 +42061,9 @@ func (m *SidebarGroupMutation) ResetField(name string) error {
 		return nil
 	case sidebargroup.FieldWorkspaceAccess:
 		m.ResetWorkspaceAccess()
+		return nil
+	case sidebargroup.FieldKnowledgeReferences:
+		m.ResetKnowledgeReferences()
 		return nil
 	}
 	return fmt.Errorf("unknown SidebarGroup field %s", name)
@@ -42304,36 +43536,39 @@ func (m *SpecialFileMutation) ResetEdge(name string) error {
 // SubmissionMutation represents an operation that mutates the Submission nodes in the graph.
 type SubmissionMutation struct {
 	config
-	op                  Op
-	typ                 string
-	id                  *int64
-	key                 *string
-	turn_id             *string
-	role                *string
-	body                *string
-	reply_to            *string
-	attachments         *jsontext.Value
-	appendattachments   jsontext.Value
-	draft               *string
-	skills              *jsontext.Value
-	appendskills        jsontext.Value
-	mode                *submission.Mode
-	status              *submission.Status
-	fingerprint         *string
-	model_alias         *string
-	reasoning_effort    *string
-	plan_mode           *bool
-	created_at          *int64
-	addcreated_at       *int64
-	source_agent_id     *string
-	source_name         *string
-	question_quote      *string
-	clearedFields       map[string]struct{}
-	conversation        *string
-	clearedconversation bool
-	done                bool
-	oldValue            func(context.Context) (*Submission, error)
-	predicates          []predicate.Submission
+	op                         Op
+	typ                        string
+	id                         *int64
+	key                        *string
+	turn_id                    *string
+	role                       *string
+	body                       *string
+	reply_to                   *string
+	attachments                *jsontext.Value
+	appendattachments          jsontext.Value
+	draft                      *string
+	skills                     *jsontext.Value
+	appendskills               jsontext.Value
+	knowledge_references       *jsontext.Value
+	appendknowledge_references jsontext.Value
+	knowledge_edit             *bool
+	mode                       *submission.Mode
+	status                     *submission.Status
+	fingerprint                *string
+	model_alias                *string
+	reasoning_effort           *string
+	plan_mode                  *bool
+	created_at                 *int64
+	addcreated_at              *int64
+	source_agent_id            *string
+	source_name                *string
+	question_quote             *string
+	clearedFields              map[string]struct{}
+	conversation               *string
+	clearedconversation        bool
+	done                       bool
+	oldValue                   func(context.Context) (*Submission, error)
+	predicates                 []predicate.Submission
 }
 
 var _ ent.Mutation = (*SubmissionMutation)(nil)
@@ -42794,6 +44029,107 @@ func (m *SubmissionMutation) ResetSkills() {
 	m.appendskills = nil
 }
 
+// SetKnowledgeReferences sets the "knowledge_references" field.
+func (m *SubmissionMutation) SetKnowledgeReferences(j jsontext.Value) {
+	m.knowledge_references = &j
+	m.appendknowledge_references = nil
+}
+
+// KnowledgeReferences returns the value of the "knowledge_references" field in the mutation.
+func (m *SubmissionMutation) KnowledgeReferences() (r jsontext.Value, exists bool) {
+	v := m.knowledge_references
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldKnowledgeReferences returns the old "knowledge_references" field's value of the Submission entity.
+// If the Submission object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SubmissionMutation) OldKnowledgeReferences(ctx context.Context) (v jsontext.Value, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldKnowledgeReferences is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldKnowledgeReferences requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldKnowledgeReferences: %w", err)
+	}
+	return oldValue.KnowledgeReferences, nil
+}
+
+// AppendKnowledgeReferences adds j to the "knowledge_references" field.
+func (m *SubmissionMutation) AppendKnowledgeReferences(j jsontext.Value) {
+	m.appendknowledge_references = append(m.appendknowledge_references, j...)
+}
+
+// AppendedKnowledgeReferences returns the list of values that were appended to the "knowledge_references" field in this mutation.
+func (m *SubmissionMutation) AppendedKnowledgeReferences() (jsontext.Value, bool) {
+	if len(m.appendknowledge_references) == 0 {
+		return nil, false
+	}
+	return m.appendknowledge_references, true
+}
+
+// ClearKnowledgeReferences clears the value of the "knowledge_references" field.
+func (m *SubmissionMutation) ClearKnowledgeReferences() {
+	m.knowledge_references = nil
+	m.appendknowledge_references = nil
+	m.clearedFields[submission.FieldKnowledgeReferences] = struct{}{}
+}
+
+// KnowledgeReferencesCleared returns if the "knowledge_references" field was cleared in this mutation.
+func (m *SubmissionMutation) KnowledgeReferencesCleared() bool {
+	_, ok := m.clearedFields[submission.FieldKnowledgeReferences]
+	return ok
+}
+
+// ResetKnowledgeReferences resets all changes to the "knowledge_references" field.
+func (m *SubmissionMutation) ResetKnowledgeReferences() {
+	m.knowledge_references = nil
+	m.appendknowledge_references = nil
+	delete(m.clearedFields, submission.FieldKnowledgeReferences)
+}
+
+// SetKnowledgeEdit sets the "knowledge_edit" field.
+func (m *SubmissionMutation) SetKnowledgeEdit(b bool) {
+	m.knowledge_edit = &b
+}
+
+// KnowledgeEdit returns the value of the "knowledge_edit" field in the mutation.
+func (m *SubmissionMutation) KnowledgeEdit() (r bool, exists bool) {
+	v := m.knowledge_edit
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldKnowledgeEdit returns the old "knowledge_edit" field's value of the Submission entity.
+// If the Submission object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SubmissionMutation) OldKnowledgeEdit(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldKnowledgeEdit is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldKnowledgeEdit requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldKnowledgeEdit: %w", err)
+	}
+	return oldValue.KnowledgeEdit, nil
+}
+
+// ResetKnowledgeEdit resets all changes to the "knowledge_edit" field.
+func (m *SubmissionMutation) ResetKnowledgeEdit() {
+	m.knowledge_edit = nil
+}
+
 // SetMode sets the "mode" field.
 func (m *SubmissionMutation) SetMode(s submission.Mode) {
 	m.mode = &s
@@ -43235,7 +44571,7 @@ func (m *SubmissionMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *SubmissionMutation) Fields() []string {
-	fields := make([]string, 0, 19)
+	fields := make([]string, 0, 21)
 	if m.key != nil {
 		fields = append(fields, submission.FieldKey)
 	}
@@ -43262,6 +44598,12 @@ func (m *SubmissionMutation) Fields() []string {
 	}
 	if m.skills != nil {
 		fields = append(fields, submission.FieldSkills)
+	}
+	if m.knowledge_references != nil {
+		fields = append(fields, submission.FieldKnowledgeReferences)
+	}
+	if m.knowledge_edit != nil {
+		fields = append(fields, submission.FieldKnowledgeEdit)
 	}
 	if m.mode != nil {
 		fields = append(fields, submission.FieldMode)
@@ -43319,6 +44661,10 @@ func (m *SubmissionMutation) Field(name string) (ent.Value, bool) {
 		return m.Draft()
 	case submission.FieldSkills:
 		return m.Skills()
+	case submission.FieldKnowledgeReferences:
+		return m.KnowledgeReferences()
+	case submission.FieldKnowledgeEdit:
+		return m.KnowledgeEdit()
 	case submission.FieldMode:
 		return m.Mode()
 	case submission.FieldStatus:
@@ -43366,6 +44712,10 @@ func (m *SubmissionMutation) OldField(ctx context.Context, name string) (ent.Val
 		return m.OldDraft(ctx)
 	case submission.FieldSkills:
 		return m.OldSkills(ctx)
+	case submission.FieldKnowledgeReferences:
+		return m.OldKnowledgeReferences(ctx)
+	case submission.FieldKnowledgeEdit:
+		return m.OldKnowledgeEdit(ctx)
 	case submission.FieldMode:
 		return m.OldMode(ctx)
 	case submission.FieldStatus:
@@ -43457,6 +44807,20 @@ func (m *SubmissionMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetSkills(v)
+		return nil
+	case submission.FieldKnowledgeReferences:
+		v, ok := value.(jsontext.Value)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetKnowledgeReferences(v)
+		return nil
+	case submission.FieldKnowledgeEdit:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetKnowledgeEdit(v)
 		return nil
 	case submission.FieldMode:
 		v, ok := value.(submission.Mode)
@@ -43572,7 +44936,11 @@ func (m *SubmissionMutation) AddField(name string, value ent.Value) error {
 // ClearedFields returns all nullable fields that were cleared during this
 // mutation.
 func (m *SubmissionMutation) ClearedFields() []string {
-	return nil
+	var fields []string
+	if m.FieldCleared(submission.FieldKnowledgeReferences) {
+		fields = append(fields, submission.FieldKnowledgeReferences)
+	}
+	return fields
 }
 
 // FieldCleared returns a boolean indicating if a field with the given name was
@@ -43585,6 +44953,11 @@ func (m *SubmissionMutation) FieldCleared(name string) bool {
 // ClearField clears the value of the field with the given name. It returns an
 // error if the field is not defined in the schema.
 func (m *SubmissionMutation) ClearField(name string) error {
+	switch name {
+	case submission.FieldKnowledgeReferences:
+		m.ClearKnowledgeReferences()
+		return nil
+	}
 	return fmt.Errorf("unknown Submission nullable field %s", name)
 }
 
@@ -43618,6 +44991,12 @@ func (m *SubmissionMutation) ResetField(name string) error {
 		return nil
 	case submission.FieldSkills:
 		m.ResetSkills()
+		return nil
+	case submission.FieldKnowledgeReferences:
+		m.ResetKnowledgeReferences()
+		return nil
+	case submission.FieldKnowledgeEdit:
+		m.ResetKnowledgeEdit()
 		return nil
 	case submission.FieldMode:
 		m.ResetMode()
@@ -45437,6 +46816,7 @@ type TurnInputMutation struct {
 	typ            string
 	id             *int64
 	delivered      *bool
+	knowledge_edit *bool
 	clearedFields  map[string]struct{}
 	run            *string
 	clearedrun     bool
@@ -45659,6 +47039,42 @@ func (m *TurnInputMutation) ResetDelivered() {
 	m.delivered = nil
 }
 
+// SetKnowledgeEdit sets the "knowledge_edit" field.
+func (m *TurnInputMutation) SetKnowledgeEdit(b bool) {
+	m.knowledge_edit = &b
+}
+
+// KnowledgeEdit returns the value of the "knowledge_edit" field in the mutation.
+func (m *TurnInputMutation) KnowledgeEdit() (r bool, exists bool) {
+	v := m.knowledge_edit
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldKnowledgeEdit returns the old "knowledge_edit" field's value of the TurnInput entity.
+// If the TurnInput object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TurnInputMutation) OldKnowledgeEdit(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldKnowledgeEdit is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldKnowledgeEdit requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldKnowledgeEdit: %w", err)
+	}
+	return oldValue.KnowledgeEdit, nil
+}
+
+// ResetKnowledgeEdit resets all changes to the "knowledge_edit" field.
+func (m *TurnInputMutation) ResetKnowledgeEdit() {
+	m.knowledge_edit = nil
+}
+
 // SetRunID sets the "run" edge to the Run entity by id.
 func (m *TurnInputMutation) SetRunID(id string) {
 	m.run = &id
@@ -45760,7 +47176,7 @@ func (m *TurnInputMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *TurnInputMutation) Fields() []string {
-	fields := make([]string, 0, 3)
+	fields := make([]string, 0, 4)
 	if m.run != nil {
 		fields = append(fields, turninput.FieldTurnID)
 	}
@@ -45769,6 +47185,9 @@ func (m *TurnInputMutation) Fields() []string {
 	}
 	if m.delivered != nil {
 		fields = append(fields, turninput.FieldDelivered)
+	}
+	if m.knowledge_edit != nil {
+		fields = append(fields, turninput.FieldKnowledgeEdit)
 	}
 	return fields
 }
@@ -45784,6 +47203,8 @@ func (m *TurnInputMutation) Field(name string) (ent.Value, bool) {
 		return m.MessageID()
 	case turninput.FieldDelivered:
 		return m.Delivered()
+	case turninput.FieldKnowledgeEdit:
+		return m.KnowledgeEdit()
 	}
 	return nil, false
 }
@@ -45799,6 +47220,8 @@ func (m *TurnInputMutation) OldField(ctx context.Context, name string) (ent.Valu
 		return m.OldMessageID(ctx)
 	case turninput.FieldDelivered:
 		return m.OldDelivered(ctx)
+	case turninput.FieldKnowledgeEdit:
+		return m.OldKnowledgeEdit(ctx)
 	}
 	return nil, fmt.Errorf("unknown TurnInput field %s", name)
 }
@@ -45828,6 +47251,13 @@ func (m *TurnInputMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetDelivered(v)
+		return nil
+	case turninput.FieldKnowledgeEdit:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetKnowledgeEdit(v)
 		return nil
 	}
 	return fmt.Errorf("unknown TurnInput field %s", name)
@@ -45889,6 +47319,9 @@ func (m *TurnInputMutation) ResetField(name string) error {
 		return nil
 	case turninput.FieldDelivered:
 		m.ResetDelivered()
+		return nil
+	case turninput.FieldKnowledgeEdit:
+		m.ResetKnowledgeEdit()
 		return nil
 	}
 	return fmt.Errorf("unknown TurnInput field %s", name)
@@ -46514,4 +47947,6186 @@ func (m *UsageMonthMutation) ResetEdge(name string) error {
 		return nil
 	}
 	return fmt.Errorf("unknown UsageMonth edge %s", name)
+}
+
+// WikiAttachmentMutation represents an operation that mutates the WikiAttachment nodes in the graph.
+type WikiAttachmentMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *string
+	name          *string
+	media_type    *string
+	size          *int64
+	addsize       *int64
+	created_at    *int64
+	addcreated_at *int64
+	clearedFields map[string]struct{}
+	page          *string
+	clearedpage   bool
+	done          bool
+	oldValue      func(context.Context) (*WikiAttachment, error)
+	predicates    []predicate.WikiAttachment
+}
+
+var _ ent.Mutation = (*WikiAttachmentMutation)(nil)
+
+// wikiattachmentOption allows management of the mutation configuration using functional options.
+type wikiattachmentOption func(*WikiAttachmentMutation)
+
+// newWikiAttachmentMutation creates new mutation for the WikiAttachment entity.
+func newWikiAttachmentMutation(c config, op Op, opts ...wikiattachmentOption) *WikiAttachmentMutation {
+	m := &WikiAttachmentMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeWikiAttachment,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withWikiAttachmentID sets the ID field of the mutation.
+func withWikiAttachmentID(id string) wikiattachmentOption {
+	return func(m *WikiAttachmentMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *WikiAttachment
+		)
+		m.oldValue = func(ctx context.Context) (*WikiAttachment, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().WikiAttachment.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withWikiAttachment sets the old WikiAttachment of the mutation.
+func withWikiAttachment(node *WikiAttachment) wikiattachmentOption {
+	return func(m *WikiAttachmentMutation) {
+		m.oldValue = func(context.Context) (*WikiAttachment, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m WikiAttachmentMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m WikiAttachmentMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of WikiAttachment entities.
+func (m *WikiAttachmentMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *WikiAttachmentMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *WikiAttachmentMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().WikiAttachment.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetPageID sets the "page_id" field.
+func (m *WikiAttachmentMutation) SetPageID(s string) {
+	m.page = &s
+}
+
+// PageID returns the value of the "page_id" field in the mutation.
+func (m *WikiAttachmentMutation) PageID() (r string, exists bool) {
+	v := m.page
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPageID returns the old "page_id" field's value of the WikiAttachment entity.
+// If the WikiAttachment object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WikiAttachmentMutation) OldPageID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPageID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPageID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPageID: %w", err)
+	}
+	return oldValue.PageID, nil
+}
+
+// ResetPageID resets all changes to the "page_id" field.
+func (m *WikiAttachmentMutation) ResetPageID() {
+	m.page = nil
+}
+
+// SetName sets the "name" field.
+func (m *WikiAttachmentMutation) SetName(s string) {
+	m.name = &s
+}
+
+// Name returns the value of the "name" field in the mutation.
+func (m *WikiAttachmentMutation) Name() (r string, exists bool) {
+	v := m.name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldName returns the old "name" field's value of the WikiAttachment entity.
+// If the WikiAttachment object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WikiAttachmentMutation) OldName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldName: %w", err)
+	}
+	return oldValue.Name, nil
+}
+
+// ResetName resets all changes to the "name" field.
+func (m *WikiAttachmentMutation) ResetName() {
+	m.name = nil
+}
+
+// SetMediaType sets the "media_type" field.
+func (m *WikiAttachmentMutation) SetMediaType(s string) {
+	m.media_type = &s
+}
+
+// MediaType returns the value of the "media_type" field in the mutation.
+func (m *WikiAttachmentMutation) MediaType() (r string, exists bool) {
+	v := m.media_type
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMediaType returns the old "media_type" field's value of the WikiAttachment entity.
+// If the WikiAttachment object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WikiAttachmentMutation) OldMediaType(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMediaType is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMediaType requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMediaType: %w", err)
+	}
+	return oldValue.MediaType, nil
+}
+
+// ResetMediaType resets all changes to the "media_type" field.
+func (m *WikiAttachmentMutation) ResetMediaType() {
+	m.media_type = nil
+}
+
+// SetSize sets the "size" field.
+func (m *WikiAttachmentMutation) SetSize(i int64) {
+	m.size = &i
+	m.addsize = nil
+}
+
+// Size returns the value of the "size" field in the mutation.
+func (m *WikiAttachmentMutation) Size() (r int64, exists bool) {
+	v := m.size
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSize returns the old "size" field's value of the WikiAttachment entity.
+// If the WikiAttachment object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WikiAttachmentMutation) OldSize(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSize is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSize requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSize: %w", err)
+	}
+	return oldValue.Size, nil
+}
+
+// AddSize adds i to the "size" field.
+func (m *WikiAttachmentMutation) AddSize(i int64) {
+	if m.addsize != nil {
+		*m.addsize += i
+	} else {
+		m.addsize = &i
+	}
+}
+
+// AddedSize returns the value that was added to the "size" field in this mutation.
+func (m *WikiAttachmentMutation) AddedSize() (r int64, exists bool) {
+	v := m.addsize
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetSize resets all changes to the "size" field.
+func (m *WikiAttachmentMutation) ResetSize() {
+	m.size = nil
+	m.addsize = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *WikiAttachmentMutation) SetCreatedAt(i int64) {
+	m.created_at = &i
+	m.addcreated_at = nil
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *WikiAttachmentMutation) CreatedAt() (r int64, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the WikiAttachment entity.
+// If the WikiAttachment object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WikiAttachmentMutation) OldCreatedAt(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// AddCreatedAt adds i to the "created_at" field.
+func (m *WikiAttachmentMutation) AddCreatedAt(i int64) {
+	if m.addcreated_at != nil {
+		*m.addcreated_at += i
+	} else {
+		m.addcreated_at = &i
+	}
+}
+
+// AddedCreatedAt returns the value that was added to the "created_at" field in this mutation.
+func (m *WikiAttachmentMutation) AddedCreatedAt() (r int64, exists bool) {
+	v := m.addcreated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *WikiAttachmentMutation) ResetCreatedAt() {
+	m.created_at = nil
+	m.addcreated_at = nil
+}
+
+// ClearPage clears the "page" edge to the WikiPage entity.
+func (m *WikiAttachmentMutation) ClearPage() {
+	m.clearedpage = true
+	m.clearedFields[wikiattachment.FieldPageID] = struct{}{}
+}
+
+// PageCleared reports if the "page" edge to the WikiPage entity was cleared.
+func (m *WikiAttachmentMutation) PageCleared() bool {
+	return m.clearedpage
+}
+
+// PageIDs returns the "page" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// PageID instead. It exists only for internal usage by the builders.
+func (m *WikiAttachmentMutation) PageIDs() (ids []string) {
+	if id := m.page; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetPage resets all changes to the "page" edge.
+func (m *WikiAttachmentMutation) ResetPage() {
+	m.page = nil
+	m.clearedpage = false
+}
+
+// Where appends a list predicates to the WikiAttachmentMutation builder.
+func (m *WikiAttachmentMutation) Where(ps ...predicate.WikiAttachment) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the WikiAttachmentMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *WikiAttachmentMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.WikiAttachment, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *WikiAttachmentMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *WikiAttachmentMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (WikiAttachment).
+func (m *WikiAttachmentMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *WikiAttachmentMutation) Fields() []string {
+	fields := make([]string, 0, 5)
+	if m.page != nil {
+		fields = append(fields, wikiattachment.FieldPageID)
+	}
+	if m.name != nil {
+		fields = append(fields, wikiattachment.FieldName)
+	}
+	if m.media_type != nil {
+		fields = append(fields, wikiattachment.FieldMediaType)
+	}
+	if m.size != nil {
+		fields = append(fields, wikiattachment.FieldSize)
+	}
+	if m.created_at != nil {
+		fields = append(fields, wikiattachment.FieldCreatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *WikiAttachmentMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case wikiattachment.FieldPageID:
+		return m.PageID()
+	case wikiattachment.FieldName:
+		return m.Name()
+	case wikiattachment.FieldMediaType:
+		return m.MediaType()
+	case wikiattachment.FieldSize:
+		return m.Size()
+	case wikiattachment.FieldCreatedAt:
+		return m.CreatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *WikiAttachmentMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case wikiattachment.FieldPageID:
+		return m.OldPageID(ctx)
+	case wikiattachment.FieldName:
+		return m.OldName(ctx)
+	case wikiattachment.FieldMediaType:
+		return m.OldMediaType(ctx)
+	case wikiattachment.FieldSize:
+		return m.OldSize(ctx)
+	case wikiattachment.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown WikiAttachment field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *WikiAttachmentMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case wikiattachment.FieldPageID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPageID(v)
+		return nil
+	case wikiattachment.FieldName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetName(v)
+		return nil
+	case wikiattachment.FieldMediaType:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMediaType(v)
+		return nil
+	case wikiattachment.FieldSize:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSize(v)
+		return nil
+	case wikiattachment.FieldCreatedAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown WikiAttachment field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *WikiAttachmentMutation) AddedFields() []string {
+	var fields []string
+	if m.addsize != nil {
+		fields = append(fields, wikiattachment.FieldSize)
+	}
+	if m.addcreated_at != nil {
+		fields = append(fields, wikiattachment.FieldCreatedAt)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *WikiAttachmentMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case wikiattachment.FieldSize:
+		return m.AddedSize()
+	case wikiattachment.FieldCreatedAt:
+		return m.AddedCreatedAt()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *WikiAttachmentMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case wikiattachment.FieldSize:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddSize(v)
+		return nil
+	case wikiattachment.FieldCreatedAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddCreatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown WikiAttachment numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *WikiAttachmentMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *WikiAttachmentMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *WikiAttachmentMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown WikiAttachment nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *WikiAttachmentMutation) ResetField(name string) error {
+	switch name {
+	case wikiattachment.FieldPageID:
+		m.ResetPageID()
+		return nil
+	case wikiattachment.FieldName:
+		m.ResetName()
+		return nil
+	case wikiattachment.FieldMediaType:
+		m.ResetMediaType()
+		return nil
+	case wikiattachment.FieldSize:
+		m.ResetSize()
+		return nil
+	case wikiattachment.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown WikiAttachment field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *WikiAttachmentMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.page != nil {
+		edges = append(edges, wikiattachment.EdgePage)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *WikiAttachmentMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case wikiattachment.EdgePage:
+		if id := m.page; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *WikiAttachmentMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *WikiAttachmentMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *WikiAttachmentMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.clearedpage {
+		edges = append(edges, wikiattachment.EdgePage)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *WikiAttachmentMutation) EdgeCleared(name string) bool {
+	switch name {
+	case wikiattachment.EdgePage:
+		return m.clearedpage
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *WikiAttachmentMutation) ClearEdge(name string) error {
+	switch name {
+	case wikiattachment.EdgePage:
+		m.ClearPage()
+		return nil
+	}
+	return fmt.Errorf("unknown WikiAttachment unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *WikiAttachmentMutation) ResetEdge(name string) error {
+	switch name {
+	case wikiattachment.EdgePage:
+		m.ResetPage()
+		return nil
+	}
+	return fmt.Errorf("unknown WikiAttachment edge %s", name)
+}
+
+// WikiCommentMutation represents an operation that mutates the WikiComment nodes in the graph.
+type WikiCommentMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *string
+	parent_id     *string
+	author_id     *string
+	author_name   *string
+	body          *string
+	resolved      *bool
+	created_at    *int64
+	addcreated_at *int64
+	clearedFields map[string]struct{}
+	page          *string
+	clearedpage   bool
+	done          bool
+	oldValue      func(context.Context) (*WikiComment, error)
+	predicates    []predicate.WikiComment
+}
+
+var _ ent.Mutation = (*WikiCommentMutation)(nil)
+
+// wikicommentOption allows management of the mutation configuration using functional options.
+type wikicommentOption func(*WikiCommentMutation)
+
+// newWikiCommentMutation creates new mutation for the WikiComment entity.
+func newWikiCommentMutation(c config, op Op, opts ...wikicommentOption) *WikiCommentMutation {
+	m := &WikiCommentMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeWikiComment,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withWikiCommentID sets the ID field of the mutation.
+func withWikiCommentID(id string) wikicommentOption {
+	return func(m *WikiCommentMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *WikiComment
+		)
+		m.oldValue = func(ctx context.Context) (*WikiComment, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().WikiComment.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withWikiComment sets the old WikiComment of the mutation.
+func withWikiComment(node *WikiComment) wikicommentOption {
+	return func(m *WikiCommentMutation) {
+		m.oldValue = func(context.Context) (*WikiComment, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m WikiCommentMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m WikiCommentMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of WikiComment entities.
+func (m *WikiCommentMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *WikiCommentMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *WikiCommentMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().WikiComment.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetPageID sets the "page_id" field.
+func (m *WikiCommentMutation) SetPageID(s string) {
+	m.page = &s
+}
+
+// PageID returns the value of the "page_id" field in the mutation.
+func (m *WikiCommentMutation) PageID() (r string, exists bool) {
+	v := m.page
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPageID returns the old "page_id" field's value of the WikiComment entity.
+// If the WikiComment object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WikiCommentMutation) OldPageID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPageID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPageID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPageID: %w", err)
+	}
+	return oldValue.PageID, nil
+}
+
+// ResetPageID resets all changes to the "page_id" field.
+func (m *WikiCommentMutation) ResetPageID() {
+	m.page = nil
+}
+
+// SetParentID sets the "parent_id" field.
+func (m *WikiCommentMutation) SetParentID(s string) {
+	m.parent_id = &s
+}
+
+// ParentID returns the value of the "parent_id" field in the mutation.
+func (m *WikiCommentMutation) ParentID() (r string, exists bool) {
+	v := m.parent_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldParentID returns the old "parent_id" field's value of the WikiComment entity.
+// If the WikiComment object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WikiCommentMutation) OldParentID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldParentID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldParentID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldParentID: %w", err)
+	}
+	return oldValue.ParentID, nil
+}
+
+// ResetParentID resets all changes to the "parent_id" field.
+func (m *WikiCommentMutation) ResetParentID() {
+	m.parent_id = nil
+}
+
+// SetAuthorID sets the "author_id" field.
+func (m *WikiCommentMutation) SetAuthorID(s string) {
+	m.author_id = &s
+}
+
+// AuthorID returns the value of the "author_id" field in the mutation.
+func (m *WikiCommentMutation) AuthorID() (r string, exists bool) {
+	v := m.author_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAuthorID returns the old "author_id" field's value of the WikiComment entity.
+// If the WikiComment object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WikiCommentMutation) OldAuthorID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAuthorID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAuthorID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAuthorID: %w", err)
+	}
+	return oldValue.AuthorID, nil
+}
+
+// ResetAuthorID resets all changes to the "author_id" field.
+func (m *WikiCommentMutation) ResetAuthorID() {
+	m.author_id = nil
+}
+
+// SetAuthorName sets the "author_name" field.
+func (m *WikiCommentMutation) SetAuthorName(s string) {
+	m.author_name = &s
+}
+
+// AuthorName returns the value of the "author_name" field in the mutation.
+func (m *WikiCommentMutation) AuthorName() (r string, exists bool) {
+	v := m.author_name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAuthorName returns the old "author_name" field's value of the WikiComment entity.
+// If the WikiComment object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WikiCommentMutation) OldAuthorName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAuthorName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAuthorName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAuthorName: %w", err)
+	}
+	return oldValue.AuthorName, nil
+}
+
+// ResetAuthorName resets all changes to the "author_name" field.
+func (m *WikiCommentMutation) ResetAuthorName() {
+	m.author_name = nil
+}
+
+// SetBody sets the "body" field.
+func (m *WikiCommentMutation) SetBody(s string) {
+	m.body = &s
+}
+
+// Body returns the value of the "body" field in the mutation.
+func (m *WikiCommentMutation) Body() (r string, exists bool) {
+	v := m.body
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBody returns the old "body" field's value of the WikiComment entity.
+// If the WikiComment object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WikiCommentMutation) OldBody(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBody is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBody requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBody: %w", err)
+	}
+	return oldValue.Body, nil
+}
+
+// ResetBody resets all changes to the "body" field.
+func (m *WikiCommentMutation) ResetBody() {
+	m.body = nil
+}
+
+// SetResolved sets the "resolved" field.
+func (m *WikiCommentMutation) SetResolved(b bool) {
+	m.resolved = &b
+}
+
+// Resolved returns the value of the "resolved" field in the mutation.
+func (m *WikiCommentMutation) Resolved() (r bool, exists bool) {
+	v := m.resolved
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldResolved returns the old "resolved" field's value of the WikiComment entity.
+// If the WikiComment object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WikiCommentMutation) OldResolved(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldResolved is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldResolved requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldResolved: %w", err)
+	}
+	return oldValue.Resolved, nil
+}
+
+// ResetResolved resets all changes to the "resolved" field.
+func (m *WikiCommentMutation) ResetResolved() {
+	m.resolved = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *WikiCommentMutation) SetCreatedAt(i int64) {
+	m.created_at = &i
+	m.addcreated_at = nil
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *WikiCommentMutation) CreatedAt() (r int64, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the WikiComment entity.
+// If the WikiComment object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WikiCommentMutation) OldCreatedAt(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// AddCreatedAt adds i to the "created_at" field.
+func (m *WikiCommentMutation) AddCreatedAt(i int64) {
+	if m.addcreated_at != nil {
+		*m.addcreated_at += i
+	} else {
+		m.addcreated_at = &i
+	}
+}
+
+// AddedCreatedAt returns the value that was added to the "created_at" field in this mutation.
+func (m *WikiCommentMutation) AddedCreatedAt() (r int64, exists bool) {
+	v := m.addcreated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *WikiCommentMutation) ResetCreatedAt() {
+	m.created_at = nil
+	m.addcreated_at = nil
+}
+
+// ClearPage clears the "page" edge to the WikiPage entity.
+func (m *WikiCommentMutation) ClearPage() {
+	m.clearedpage = true
+	m.clearedFields[wikicomment.FieldPageID] = struct{}{}
+}
+
+// PageCleared reports if the "page" edge to the WikiPage entity was cleared.
+func (m *WikiCommentMutation) PageCleared() bool {
+	return m.clearedpage
+}
+
+// PageIDs returns the "page" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// PageID instead. It exists only for internal usage by the builders.
+func (m *WikiCommentMutation) PageIDs() (ids []string) {
+	if id := m.page; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetPage resets all changes to the "page" edge.
+func (m *WikiCommentMutation) ResetPage() {
+	m.page = nil
+	m.clearedpage = false
+}
+
+// Where appends a list predicates to the WikiCommentMutation builder.
+func (m *WikiCommentMutation) Where(ps ...predicate.WikiComment) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the WikiCommentMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *WikiCommentMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.WikiComment, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *WikiCommentMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *WikiCommentMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (WikiComment).
+func (m *WikiCommentMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *WikiCommentMutation) Fields() []string {
+	fields := make([]string, 0, 7)
+	if m.page != nil {
+		fields = append(fields, wikicomment.FieldPageID)
+	}
+	if m.parent_id != nil {
+		fields = append(fields, wikicomment.FieldParentID)
+	}
+	if m.author_id != nil {
+		fields = append(fields, wikicomment.FieldAuthorID)
+	}
+	if m.author_name != nil {
+		fields = append(fields, wikicomment.FieldAuthorName)
+	}
+	if m.body != nil {
+		fields = append(fields, wikicomment.FieldBody)
+	}
+	if m.resolved != nil {
+		fields = append(fields, wikicomment.FieldResolved)
+	}
+	if m.created_at != nil {
+		fields = append(fields, wikicomment.FieldCreatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *WikiCommentMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case wikicomment.FieldPageID:
+		return m.PageID()
+	case wikicomment.FieldParentID:
+		return m.ParentID()
+	case wikicomment.FieldAuthorID:
+		return m.AuthorID()
+	case wikicomment.FieldAuthorName:
+		return m.AuthorName()
+	case wikicomment.FieldBody:
+		return m.Body()
+	case wikicomment.FieldResolved:
+		return m.Resolved()
+	case wikicomment.FieldCreatedAt:
+		return m.CreatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *WikiCommentMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case wikicomment.FieldPageID:
+		return m.OldPageID(ctx)
+	case wikicomment.FieldParentID:
+		return m.OldParentID(ctx)
+	case wikicomment.FieldAuthorID:
+		return m.OldAuthorID(ctx)
+	case wikicomment.FieldAuthorName:
+		return m.OldAuthorName(ctx)
+	case wikicomment.FieldBody:
+		return m.OldBody(ctx)
+	case wikicomment.FieldResolved:
+		return m.OldResolved(ctx)
+	case wikicomment.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown WikiComment field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *WikiCommentMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case wikicomment.FieldPageID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPageID(v)
+		return nil
+	case wikicomment.FieldParentID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetParentID(v)
+		return nil
+	case wikicomment.FieldAuthorID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAuthorID(v)
+		return nil
+	case wikicomment.FieldAuthorName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAuthorName(v)
+		return nil
+	case wikicomment.FieldBody:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBody(v)
+		return nil
+	case wikicomment.FieldResolved:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetResolved(v)
+		return nil
+	case wikicomment.FieldCreatedAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown WikiComment field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *WikiCommentMutation) AddedFields() []string {
+	var fields []string
+	if m.addcreated_at != nil {
+		fields = append(fields, wikicomment.FieldCreatedAt)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *WikiCommentMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case wikicomment.FieldCreatedAt:
+		return m.AddedCreatedAt()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *WikiCommentMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case wikicomment.FieldCreatedAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddCreatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown WikiComment numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *WikiCommentMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *WikiCommentMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *WikiCommentMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown WikiComment nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *WikiCommentMutation) ResetField(name string) error {
+	switch name {
+	case wikicomment.FieldPageID:
+		m.ResetPageID()
+		return nil
+	case wikicomment.FieldParentID:
+		m.ResetParentID()
+		return nil
+	case wikicomment.FieldAuthorID:
+		m.ResetAuthorID()
+		return nil
+	case wikicomment.FieldAuthorName:
+		m.ResetAuthorName()
+		return nil
+	case wikicomment.FieldBody:
+		m.ResetBody()
+		return nil
+	case wikicomment.FieldResolved:
+		m.ResetResolved()
+		return nil
+	case wikicomment.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown WikiComment field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *WikiCommentMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.page != nil {
+		edges = append(edges, wikicomment.EdgePage)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *WikiCommentMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case wikicomment.EdgePage:
+		if id := m.page; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *WikiCommentMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *WikiCommentMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *WikiCommentMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.clearedpage {
+		edges = append(edges, wikicomment.EdgePage)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *WikiCommentMutation) EdgeCleared(name string) bool {
+	switch name {
+	case wikicomment.EdgePage:
+		return m.clearedpage
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *WikiCommentMutation) ClearEdge(name string) error {
+	switch name {
+	case wikicomment.EdgePage:
+		m.ClearPage()
+		return nil
+	}
+	return fmt.Errorf("unknown WikiComment unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *WikiCommentMutation) ResetEdge(name string) error {
+	switch name {
+	case wikicomment.EdgePage:
+		m.ResetPage()
+		return nil
+	}
+	return fmt.Errorf("unknown WikiComment edge %s", name)
+}
+
+// WikiMemberMutation represents an operation that mutates the WikiMember nodes in the graph.
+type WikiMemberMutation struct {
+	config
+	op             Op
+	typ            string
+	id             *string
+	role           *string
+	created_at     *int64
+	addcreated_at  *int64
+	joined_at      *int64
+	addjoined_at   *int64
+	clearedFields  map[string]struct{}
+	space          *string
+	clearedspace   bool
+	account        *string
+	clearedaccount bool
+	done           bool
+	oldValue       func(context.Context) (*WikiMember, error)
+	predicates     []predicate.WikiMember
+}
+
+var _ ent.Mutation = (*WikiMemberMutation)(nil)
+
+// wikimemberOption allows management of the mutation configuration using functional options.
+type wikimemberOption func(*WikiMemberMutation)
+
+// newWikiMemberMutation creates new mutation for the WikiMember entity.
+func newWikiMemberMutation(c config, op Op, opts ...wikimemberOption) *WikiMemberMutation {
+	m := &WikiMemberMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeWikiMember,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withWikiMemberID sets the ID field of the mutation.
+func withWikiMemberID(id string) wikimemberOption {
+	return func(m *WikiMemberMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *WikiMember
+		)
+		m.oldValue = func(ctx context.Context) (*WikiMember, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().WikiMember.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withWikiMember sets the old WikiMember of the mutation.
+func withWikiMember(node *WikiMember) wikimemberOption {
+	return func(m *WikiMemberMutation) {
+		m.oldValue = func(context.Context) (*WikiMember, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m WikiMemberMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m WikiMemberMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of WikiMember entities.
+func (m *WikiMemberMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *WikiMemberMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *WikiMemberMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().WikiMember.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetSpaceID sets the "space_id" field.
+func (m *WikiMemberMutation) SetSpaceID(s string) {
+	m.space = &s
+}
+
+// SpaceID returns the value of the "space_id" field in the mutation.
+func (m *WikiMemberMutation) SpaceID() (r string, exists bool) {
+	v := m.space
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSpaceID returns the old "space_id" field's value of the WikiMember entity.
+// If the WikiMember object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WikiMemberMutation) OldSpaceID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSpaceID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSpaceID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSpaceID: %w", err)
+	}
+	return oldValue.SpaceID, nil
+}
+
+// ResetSpaceID resets all changes to the "space_id" field.
+func (m *WikiMemberMutation) ResetSpaceID() {
+	m.space = nil
+}
+
+// SetAccountID sets the "account_id" field.
+func (m *WikiMemberMutation) SetAccountID(s string) {
+	m.account = &s
+}
+
+// AccountID returns the value of the "account_id" field in the mutation.
+func (m *WikiMemberMutation) AccountID() (r string, exists bool) {
+	v := m.account
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAccountID returns the old "account_id" field's value of the WikiMember entity.
+// If the WikiMember object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WikiMemberMutation) OldAccountID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAccountID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAccountID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAccountID: %w", err)
+	}
+	return oldValue.AccountID, nil
+}
+
+// ResetAccountID resets all changes to the "account_id" field.
+func (m *WikiMemberMutation) ResetAccountID() {
+	m.account = nil
+}
+
+// SetRole sets the "role" field.
+func (m *WikiMemberMutation) SetRole(s string) {
+	m.role = &s
+}
+
+// Role returns the value of the "role" field in the mutation.
+func (m *WikiMemberMutation) Role() (r string, exists bool) {
+	v := m.role
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRole returns the old "role" field's value of the WikiMember entity.
+// If the WikiMember object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WikiMemberMutation) OldRole(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRole is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRole requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRole: %w", err)
+	}
+	return oldValue.Role, nil
+}
+
+// ResetRole resets all changes to the "role" field.
+func (m *WikiMemberMutation) ResetRole() {
+	m.role = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *WikiMemberMutation) SetCreatedAt(i int64) {
+	m.created_at = &i
+	m.addcreated_at = nil
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *WikiMemberMutation) CreatedAt() (r int64, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the WikiMember entity.
+// If the WikiMember object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WikiMemberMutation) OldCreatedAt(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// AddCreatedAt adds i to the "created_at" field.
+func (m *WikiMemberMutation) AddCreatedAt(i int64) {
+	if m.addcreated_at != nil {
+		*m.addcreated_at += i
+	} else {
+		m.addcreated_at = &i
+	}
+}
+
+// AddedCreatedAt returns the value that was added to the "created_at" field in this mutation.
+func (m *WikiMemberMutation) AddedCreatedAt() (r int64, exists bool) {
+	v := m.addcreated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *WikiMemberMutation) ResetCreatedAt() {
+	m.created_at = nil
+	m.addcreated_at = nil
+}
+
+// SetJoinedAt sets the "joined_at" field.
+func (m *WikiMemberMutation) SetJoinedAt(i int64) {
+	m.joined_at = &i
+	m.addjoined_at = nil
+}
+
+// JoinedAt returns the value of the "joined_at" field in the mutation.
+func (m *WikiMemberMutation) JoinedAt() (r int64, exists bool) {
+	v := m.joined_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldJoinedAt returns the old "joined_at" field's value of the WikiMember entity.
+// If the WikiMember object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WikiMemberMutation) OldJoinedAt(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldJoinedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldJoinedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldJoinedAt: %w", err)
+	}
+	return oldValue.JoinedAt, nil
+}
+
+// AddJoinedAt adds i to the "joined_at" field.
+func (m *WikiMemberMutation) AddJoinedAt(i int64) {
+	if m.addjoined_at != nil {
+		*m.addjoined_at += i
+	} else {
+		m.addjoined_at = &i
+	}
+}
+
+// AddedJoinedAt returns the value that was added to the "joined_at" field in this mutation.
+func (m *WikiMemberMutation) AddedJoinedAt() (r int64, exists bool) {
+	v := m.addjoined_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetJoinedAt resets all changes to the "joined_at" field.
+func (m *WikiMemberMutation) ResetJoinedAt() {
+	m.joined_at = nil
+	m.addjoined_at = nil
+}
+
+// ClearSpace clears the "space" edge to the WikiSpace entity.
+func (m *WikiMemberMutation) ClearSpace() {
+	m.clearedspace = true
+	m.clearedFields[wikimember.FieldSpaceID] = struct{}{}
+}
+
+// SpaceCleared reports if the "space" edge to the WikiSpace entity was cleared.
+func (m *WikiMemberMutation) SpaceCleared() bool {
+	return m.clearedspace
+}
+
+// SpaceIDs returns the "space" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// SpaceID instead. It exists only for internal usage by the builders.
+func (m *WikiMemberMutation) SpaceIDs() (ids []string) {
+	if id := m.space; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetSpace resets all changes to the "space" edge.
+func (m *WikiMemberMutation) ResetSpace() {
+	m.space = nil
+	m.clearedspace = false
+}
+
+// ClearAccount clears the "account" edge to the Account entity.
+func (m *WikiMemberMutation) ClearAccount() {
+	m.clearedaccount = true
+	m.clearedFields[wikimember.FieldAccountID] = struct{}{}
+}
+
+// AccountCleared reports if the "account" edge to the Account entity was cleared.
+func (m *WikiMemberMutation) AccountCleared() bool {
+	return m.clearedaccount
+}
+
+// AccountIDs returns the "account" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// AccountID instead. It exists only for internal usage by the builders.
+func (m *WikiMemberMutation) AccountIDs() (ids []string) {
+	if id := m.account; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetAccount resets all changes to the "account" edge.
+func (m *WikiMemberMutation) ResetAccount() {
+	m.account = nil
+	m.clearedaccount = false
+}
+
+// Where appends a list predicates to the WikiMemberMutation builder.
+func (m *WikiMemberMutation) Where(ps ...predicate.WikiMember) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the WikiMemberMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *WikiMemberMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.WikiMember, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *WikiMemberMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *WikiMemberMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (WikiMember).
+func (m *WikiMemberMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *WikiMemberMutation) Fields() []string {
+	fields := make([]string, 0, 5)
+	if m.space != nil {
+		fields = append(fields, wikimember.FieldSpaceID)
+	}
+	if m.account != nil {
+		fields = append(fields, wikimember.FieldAccountID)
+	}
+	if m.role != nil {
+		fields = append(fields, wikimember.FieldRole)
+	}
+	if m.created_at != nil {
+		fields = append(fields, wikimember.FieldCreatedAt)
+	}
+	if m.joined_at != nil {
+		fields = append(fields, wikimember.FieldJoinedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *WikiMemberMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case wikimember.FieldSpaceID:
+		return m.SpaceID()
+	case wikimember.FieldAccountID:
+		return m.AccountID()
+	case wikimember.FieldRole:
+		return m.Role()
+	case wikimember.FieldCreatedAt:
+		return m.CreatedAt()
+	case wikimember.FieldJoinedAt:
+		return m.JoinedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *WikiMemberMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case wikimember.FieldSpaceID:
+		return m.OldSpaceID(ctx)
+	case wikimember.FieldAccountID:
+		return m.OldAccountID(ctx)
+	case wikimember.FieldRole:
+		return m.OldRole(ctx)
+	case wikimember.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case wikimember.FieldJoinedAt:
+		return m.OldJoinedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown WikiMember field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *WikiMemberMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case wikimember.FieldSpaceID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSpaceID(v)
+		return nil
+	case wikimember.FieldAccountID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAccountID(v)
+		return nil
+	case wikimember.FieldRole:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRole(v)
+		return nil
+	case wikimember.FieldCreatedAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case wikimember.FieldJoinedAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetJoinedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown WikiMember field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *WikiMemberMutation) AddedFields() []string {
+	var fields []string
+	if m.addcreated_at != nil {
+		fields = append(fields, wikimember.FieldCreatedAt)
+	}
+	if m.addjoined_at != nil {
+		fields = append(fields, wikimember.FieldJoinedAt)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *WikiMemberMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case wikimember.FieldCreatedAt:
+		return m.AddedCreatedAt()
+	case wikimember.FieldJoinedAt:
+		return m.AddedJoinedAt()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *WikiMemberMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case wikimember.FieldCreatedAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddCreatedAt(v)
+		return nil
+	case wikimember.FieldJoinedAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddJoinedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown WikiMember numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *WikiMemberMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *WikiMemberMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *WikiMemberMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown WikiMember nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *WikiMemberMutation) ResetField(name string) error {
+	switch name {
+	case wikimember.FieldSpaceID:
+		m.ResetSpaceID()
+		return nil
+	case wikimember.FieldAccountID:
+		m.ResetAccountID()
+		return nil
+	case wikimember.FieldRole:
+		m.ResetRole()
+		return nil
+	case wikimember.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case wikimember.FieldJoinedAt:
+		m.ResetJoinedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown WikiMember field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *WikiMemberMutation) AddedEdges() []string {
+	edges := make([]string, 0, 2)
+	if m.space != nil {
+		edges = append(edges, wikimember.EdgeSpace)
+	}
+	if m.account != nil {
+		edges = append(edges, wikimember.EdgeAccount)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *WikiMemberMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case wikimember.EdgeSpace:
+		if id := m.space; id != nil {
+			return []ent.Value{*id}
+		}
+	case wikimember.EdgeAccount:
+		if id := m.account; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *WikiMemberMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 2)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *WikiMemberMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *WikiMemberMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 2)
+	if m.clearedspace {
+		edges = append(edges, wikimember.EdgeSpace)
+	}
+	if m.clearedaccount {
+		edges = append(edges, wikimember.EdgeAccount)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *WikiMemberMutation) EdgeCleared(name string) bool {
+	switch name {
+	case wikimember.EdgeSpace:
+		return m.clearedspace
+	case wikimember.EdgeAccount:
+		return m.clearedaccount
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *WikiMemberMutation) ClearEdge(name string) error {
+	switch name {
+	case wikimember.EdgeSpace:
+		m.ClearSpace()
+		return nil
+	case wikimember.EdgeAccount:
+		m.ClearAccount()
+		return nil
+	}
+	return fmt.Errorf("unknown WikiMember unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *WikiMemberMutation) ResetEdge(name string) error {
+	switch name {
+	case wikimember.EdgeSpace:
+		m.ResetSpace()
+		return nil
+	case wikimember.EdgeAccount:
+		m.ResetAccount()
+		return nil
+	}
+	return fmt.Errorf("unknown WikiMember edge %s", name)
+}
+
+// WikiPageMutation represents an operation that mutates the WikiPage nodes in the graph.
+type WikiPageMutation struct {
+	config
+	op             Op
+	typ            string
+	id             *string
+	parent_id      *string
+	title          *string
+	description    *string
+	tags           *[]string
+	appendtags     []string
+	document       *jsontext.Value
+	appenddocument jsontext.Value
+	revision       *int64
+	addrevision    *int64
+	created_at     *int64
+	addcreated_at  *int64
+	updated_at     *int64
+	addupdated_at  *int64
+	deleted_at     *int64
+	adddeleted_at  *int64
+	clearedFields  map[string]struct{}
+	space          *string
+	clearedspace   bool
+	done           bool
+	oldValue       func(context.Context) (*WikiPage, error)
+	predicates     []predicate.WikiPage
+}
+
+var _ ent.Mutation = (*WikiPageMutation)(nil)
+
+// wikipageOption allows management of the mutation configuration using functional options.
+type wikipageOption func(*WikiPageMutation)
+
+// newWikiPageMutation creates new mutation for the WikiPage entity.
+func newWikiPageMutation(c config, op Op, opts ...wikipageOption) *WikiPageMutation {
+	m := &WikiPageMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeWikiPage,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withWikiPageID sets the ID field of the mutation.
+func withWikiPageID(id string) wikipageOption {
+	return func(m *WikiPageMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *WikiPage
+		)
+		m.oldValue = func(ctx context.Context) (*WikiPage, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().WikiPage.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withWikiPage sets the old WikiPage of the mutation.
+func withWikiPage(node *WikiPage) wikipageOption {
+	return func(m *WikiPageMutation) {
+		m.oldValue = func(context.Context) (*WikiPage, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m WikiPageMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m WikiPageMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of WikiPage entities.
+func (m *WikiPageMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *WikiPageMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *WikiPageMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().WikiPage.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetSpaceID sets the "space_id" field.
+func (m *WikiPageMutation) SetSpaceID(s string) {
+	m.space = &s
+}
+
+// SpaceID returns the value of the "space_id" field in the mutation.
+func (m *WikiPageMutation) SpaceID() (r string, exists bool) {
+	v := m.space
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSpaceID returns the old "space_id" field's value of the WikiPage entity.
+// If the WikiPage object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WikiPageMutation) OldSpaceID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSpaceID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSpaceID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSpaceID: %w", err)
+	}
+	return oldValue.SpaceID, nil
+}
+
+// ResetSpaceID resets all changes to the "space_id" field.
+func (m *WikiPageMutation) ResetSpaceID() {
+	m.space = nil
+}
+
+// SetParentID sets the "parent_id" field.
+func (m *WikiPageMutation) SetParentID(s string) {
+	m.parent_id = &s
+}
+
+// ParentID returns the value of the "parent_id" field in the mutation.
+func (m *WikiPageMutation) ParentID() (r string, exists bool) {
+	v := m.parent_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldParentID returns the old "parent_id" field's value of the WikiPage entity.
+// If the WikiPage object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WikiPageMutation) OldParentID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldParentID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldParentID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldParentID: %w", err)
+	}
+	return oldValue.ParentID, nil
+}
+
+// ResetParentID resets all changes to the "parent_id" field.
+func (m *WikiPageMutation) ResetParentID() {
+	m.parent_id = nil
+}
+
+// SetTitle sets the "title" field.
+func (m *WikiPageMutation) SetTitle(s string) {
+	m.title = &s
+}
+
+// Title returns the value of the "title" field in the mutation.
+func (m *WikiPageMutation) Title() (r string, exists bool) {
+	v := m.title
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTitle returns the old "title" field's value of the WikiPage entity.
+// If the WikiPage object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WikiPageMutation) OldTitle(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTitle is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTitle requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTitle: %w", err)
+	}
+	return oldValue.Title, nil
+}
+
+// ResetTitle resets all changes to the "title" field.
+func (m *WikiPageMutation) ResetTitle() {
+	m.title = nil
+}
+
+// SetDescription sets the "description" field.
+func (m *WikiPageMutation) SetDescription(s string) {
+	m.description = &s
+}
+
+// Description returns the value of the "description" field in the mutation.
+func (m *WikiPageMutation) Description() (r string, exists bool) {
+	v := m.description
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDescription returns the old "description" field's value of the WikiPage entity.
+// If the WikiPage object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WikiPageMutation) OldDescription(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDescription is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDescription requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDescription: %w", err)
+	}
+	return oldValue.Description, nil
+}
+
+// ResetDescription resets all changes to the "description" field.
+func (m *WikiPageMutation) ResetDescription() {
+	m.description = nil
+}
+
+// SetTags sets the "tags" field.
+func (m *WikiPageMutation) SetTags(s []string) {
+	m.tags = &s
+	m.appendtags = nil
+}
+
+// Tags returns the value of the "tags" field in the mutation.
+func (m *WikiPageMutation) Tags() (r []string, exists bool) {
+	v := m.tags
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTags returns the old "tags" field's value of the WikiPage entity.
+// If the WikiPage object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WikiPageMutation) OldTags(ctx context.Context) (v []string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTags is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTags requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTags: %w", err)
+	}
+	return oldValue.Tags, nil
+}
+
+// AppendTags adds s to the "tags" field.
+func (m *WikiPageMutation) AppendTags(s []string) {
+	m.appendtags = append(m.appendtags, s...)
+}
+
+// AppendedTags returns the list of values that were appended to the "tags" field in this mutation.
+func (m *WikiPageMutation) AppendedTags() ([]string, bool) {
+	if len(m.appendtags) == 0 {
+		return nil, false
+	}
+	return m.appendtags, true
+}
+
+// ResetTags resets all changes to the "tags" field.
+func (m *WikiPageMutation) ResetTags() {
+	m.tags = nil
+	m.appendtags = nil
+}
+
+// SetDocument sets the "document" field.
+func (m *WikiPageMutation) SetDocument(j jsontext.Value) {
+	m.document = &j
+	m.appenddocument = nil
+}
+
+// Document returns the value of the "document" field in the mutation.
+func (m *WikiPageMutation) Document() (r jsontext.Value, exists bool) {
+	v := m.document
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDocument returns the old "document" field's value of the WikiPage entity.
+// If the WikiPage object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WikiPageMutation) OldDocument(ctx context.Context) (v jsontext.Value, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDocument is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDocument requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDocument: %w", err)
+	}
+	return oldValue.Document, nil
+}
+
+// AppendDocument adds j to the "document" field.
+func (m *WikiPageMutation) AppendDocument(j jsontext.Value) {
+	m.appenddocument = append(m.appenddocument, j...)
+}
+
+// AppendedDocument returns the list of values that were appended to the "document" field in this mutation.
+func (m *WikiPageMutation) AppendedDocument() (jsontext.Value, bool) {
+	if len(m.appenddocument) == 0 {
+		return nil, false
+	}
+	return m.appenddocument, true
+}
+
+// ResetDocument resets all changes to the "document" field.
+func (m *WikiPageMutation) ResetDocument() {
+	m.document = nil
+	m.appenddocument = nil
+}
+
+// SetRevision sets the "revision" field.
+func (m *WikiPageMutation) SetRevision(i int64) {
+	m.revision = &i
+	m.addrevision = nil
+}
+
+// Revision returns the value of the "revision" field in the mutation.
+func (m *WikiPageMutation) Revision() (r int64, exists bool) {
+	v := m.revision
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRevision returns the old "revision" field's value of the WikiPage entity.
+// If the WikiPage object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WikiPageMutation) OldRevision(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRevision is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRevision requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRevision: %w", err)
+	}
+	return oldValue.Revision, nil
+}
+
+// AddRevision adds i to the "revision" field.
+func (m *WikiPageMutation) AddRevision(i int64) {
+	if m.addrevision != nil {
+		*m.addrevision += i
+	} else {
+		m.addrevision = &i
+	}
+}
+
+// AddedRevision returns the value that was added to the "revision" field in this mutation.
+func (m *WikiPageMutation) AddedRevision() (r int64, exists bool) {
+	v := m.addrevision
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetRevision resets all changes to the "revision" field.
+func (m *WikiPageMutation) ResetRevision() {
+	m.revision = nil
+	m.addrevision = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *WikiPageMutation) SetCreatedAt(i int64) {
+	m.created_at = &i
+	m.addcreated_at = nil
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *WikiPageMutation) CreatedAt() (r int64, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the WikiPage entity.
+// If the WikiPage object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WikiPageMutation) OldCreatedAt(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// AddCreatedAt adds i to the "created_at" field.
+func (m *WikiPageMutation) AddCreatedAt(i int64) {
+	if m.addcreated_at != nil {
+		*m.addcreated_at += i
+	} else {
+		m.addcreated_at = &i
+	}
+}
+
+// AddedCreatedAt returns the value that was added to the "created_at" field in this mutation.
+func (m *WikiPageMutation) AddedCreatedAt() (r int64, exists bool) {
+	v := m.addcreated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *WikiPageMutation) ResetCreatedAt() {
+	m.created_at = nil
+	m.addcreated_at = nil
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (m *WikiPageMutation) SetUpdatedAt(i int64) {
+	m.updated_at = &i
+	m.addupdated_at = nil
+}
+
+// UpdatedAt returns the value of the "updated_at" field in the mutation.
+func (m *WikiPageMutation) UpdatedAt() (r int64, exists bool) {
+	v := m.updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedAt returns the old "updated_at" field's value of the WikiPage entity.
+// If the WikiPage object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WikiPageMutation) OldUpdatedAt(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
+	}
+	return oldValue.UpdatedAt, nil
+}
+
+// AddUpdatedAt adds i to the "updated_at" field.
+func (m *WikiPageMutation) AddUpdatedAt(i int64) {
+	if m.addupdated_at != nil {
+		*m.addupdated_at += i
+	} else {
+		m.addupdated_at = &i
+	}
+}
+
+// AddedUpdatedAt returns the value that was added to the "updated_at" field in this mutation.
+func (m *WikiPageMutation) AddedUpdatedAt() (r int64, exists bool) {
+	v := m.addupdated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetUpdatedAt resets all changes to the "updated_at" field.
+func (m *WikiPageMutation) ResetUpdatedAt() {
+	m.updated_at = nil
+	m.addupdated_at = nil
+}
+
+// SetDeletedAt sets the "deleted_at" field.
+func (m *WikiPageMutation) SetDeletedAt(i int64) {
+	m.deleted_at = &i
+	m.adddeleted_at = nil
+}
+
+// DeletedAt returns the value of the "deleted_at" field in the mutation.
+func (m *WikiPageMutation) DeletedAt() (r int64, exists bool) {
+	v := m.deleted_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDeletedAt returns the old "deleted_at" field's value of the WikiPage entity.
+// If the WikiPage object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WikiPageMutation) OldDeletedAt(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDeletedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDeletedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDeletedAt: %w", err)
+	}
+	return oldValue.DeletedAt, nil
+}
+
+// AddDeletedAt adds i to the "deleted_at" field.
+func (m *WikiPageMutation) AddDeletedAt(i int64) {
+	if m.adddeleted_at != nil {
+		*m.adddeleted_at += i
+	} else {
+		m.adddeleted_at = &i
+	}
+}
+
+// AddedDeletedAt returns the value that was added to the "deleted_at" field in this mutation.
+func (m *WikiPageMutation) AddedDeletedAt() (r int64, exists bool) {
+	v := m.adddeleted_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetDeletedAt resets all changes to the "deleted_at" field.
+func (m *WikiPageMutation) ResetDeletedAt() {
+	m.deleted_at = nil
+	m.adddeleted_at = nil
+}
+
+// ClearSpace clears the "space" edge to the WikiSpace entity.
+func (m *WikiPageMutation) ClearSpace() {
+	m.clearedspace = true
+	m.clearedFields[wikipage.FieldSpaceID] = struct{}{}
+}
+
+// SpaceCleared reports if the "space" edge to the WikiSpace entity was cleared.
+func (m *WikiPageMutation) SpaceCleared() bool {
+	return m.clearedspace
+}
+
+// SpaceIDs returns the "space" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// SpaceID instead. It exists only for internal usage by the builders.
+func (m *WikiPageMutation) SpaceIDs() (ids []string) {
+	if id := m.space; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetSpace resets all changes to the "space" edge.
+func (m *WikiPageMutation) ResetSpace() {
+	m.space = nil
+	m.clearedspace = false
+}
+
+// Where appends a list predicates to the WikiPageMutation builder.
+func (m *WikiPageMutation) Where(ps ...predicate.WikiPage) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the WikiPageMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *WikiPageMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.WikiPage, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *WikiPageMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *WikiPageMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (WikiPage).
+func (m *WikiPageMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *WikiPageMutation) Fields() []string {
+	fields := make([]string, 0, 10)
+	if m.space != nil {
+		fields = append(fields, wikipage.FieldSpaceID)
+	}
+	if m.parent_id != nil {
+		fields = append(fields, wikipage.FieldParentID)
+	}
+	if m.title != nil {
+		fields = append(fields, wikipage.FieldTitle)
+	}
+	if m.description != nil {
+		fields = append(fields, wikipage.FieldDescription)
+	}
+	if m.tags != nil {
+		fields = append(fields, wikipage.FieldTags)
+	}
+	if m.document != nil {
+		fields = append(fields, wikipage.FieldDocument)
+	}
+	if m.revision != nil {
+		fields = append(fields, wikipage.FieldRevision)
+	}
+	if m.created_at != nil {
+		fields = append(fields, wikipage.FieldCreatedAt)
+	}
+	if m.updated_at != nil {
+		fields = append(fields, wikipage.FieldUpdatedAt)
+	}
+	if m.deleted_at != nil {
+		fields = append(fields, wikipage.FieldDeletedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *WikiPageMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case wikipage.FieldSpaceID:
+		return m.SpaceID()
+	case wikipage.FieldParentID:
+		return m.ParentID()
+	case wikipage.FieldTitle:
+		return m.Title()
+	case wikipage.FieldDescription:
+		return m.Description()
+	case wikipage.FieldTags:
+		return m.Tags()
+	case wikipage.FieldDocument:
+		return m.Document()
+	case wikipage.FieldRevision:
+		return m.Revision()
+	case wikipage.FieldCreatedAt:
+		return m.CreatedAt()
+	case wikipage.FieldUpdatedAt:
+		return m.UpdatedAt()
+	case wikipage.FieldDeletedAt:
+		return m.DeletedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *WikiPageMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case wikipage.FieldSpaceID:
+		return m.OldSpaceID(ctx)
+	case wikipage.FieldParentID:
+		return m.OldParentID(ctx)
+	case wikipage.FieldTitle:
+		return m.OldTitle(ctx)
+	case wikipage.FieldDescription:
+		return m.OldDescription(ctx)
+	case wikipage.FieldTags:
+		return m.OldTags(ctx)
+	case wikipage.FieldDocument:
+		return m.OldDocument(ctx)
+	case wikipage.FieldRevision:
+		return m.OldRevision(ctx)
+	case wikipage.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case wikipage.FieldUpdatedAt:
+		return m.OldUpdatedAt(ctx)
+	case wikipage.FieldDeletedAt:
+		return m.OldDeletedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown WikiPage field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *WikiPageMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case wikipage.FieldSpaceID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSpaceID(v)
+		return nil
+	case wikipage.FieldParentID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetParentID(v)
+		return nil
+	case wikipage.FieldTitle:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTitle(v)
+		return nil
+	case wikipage.FieldDescription:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDescription(v)
+		return nil
+	case wikipage.FieldTags:
+		v, ok := value.([]string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTags(v)
+		return nil
+	case wikipage.FieldDocument:
+		v, ok := value.(jsontext.Value)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDocument(v)
+		return nil
+	case wikipage.FieldRevision:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRevision(v)
+		return nil
+	case wikipage.FieldCreatedAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case wikipage.FieldUpdatedAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedAt(v)
+		return nil
+	case wikipage.FieldDeletedAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDeletedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown WikiPage field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *WikiPageMutation) AddedFields() []string {
+	var fields []string
+	if m.addrevision != nil {
+		fields = append(fields, wikipage.FieldRevision)
+	}
+	if m.addcreated_at != nil {
+		fields = append(fields, wikipage.FieldCreatedAt)
+	}
+	if m.addupdated_at != nil {
+		fields = append(fields, wikipage.FieldUpdatedAt)
+	}
+	if m.adddeleted_at != nil {
+		fields = append(fields, wikipage.FieldDeletedAt)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *WikiPageMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case wikipage.FieldRevision:
+		return m.AddedRevision()
+	case wikipage.FieldCreatedAt:
+		return m.AddedCreatedAt()
+	case wikipage.FieldUpdatedAt:
+		return m.AddedUpdatedAt()
+	case wikipage.FieldDeletedAt:
+		return m.AddedDeletedAt()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *WikiPageMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case wikipage.FieldRevision:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddRevision(v)
+		return nil
+	case wikipage.FieldCreatedAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddCreatedAt(v)
+		return nil
+	case wikipage.FieldUpdatedAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddUpdatedAt(v)
+		return nil
+	case wikipage.FieldDeletedAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddDeletedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown WikiPage numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *WikiPageMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *WikiPageMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *WikiPageMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown WikiPage nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *WikiPageMutation) ResetField(name string) error {
+	switch name {
+	case wikipage.FieldSpaceID:
+		m.ResetSpaceID()
+		return nil
+	case wikipage.FieldParentID:
+		m.ResetParentID()
+		return nil
+	case wikipage.FieldTitle:
+		m.ResetTitle()
+		return nil
+	case wikipage.FieldDescription:
+		m.ResetDescription()
+		return nil
+	case wikipage.FieldTags:
+		m.ResetTags()
+		return nil
+	case wikipage.FieldDocument:
+		m.ResetDocument()
+		return nil
+	case wikipage.FieldRevision:
+		m.ResetRevision()
+		return nil
+	case wikipage.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case wikipage.FieldUpdatedAt:
+		m.ResetUpdatedAt()
+		return nil
+	case wikipage.FieldDeletedAt:
+		m.ResetDeletedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown WikiPage field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *WikiPageMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.space != nil {
+		edges = append(edges, wikipage.EdgeSpace)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *WikiPageMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case wikipage.EdgeSpace:
+		if id := m.space; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *WikiPageMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *WikiPageMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *WikiPageMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.clearedspace {
+		edges = append(edges, wikipage.EdgeSpace)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *WikiPageMutation) EdgeCleared(name string) bool {
+	switch name {
+	case wikipage.EdgeSpace:
+		return m.clearedspace
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *WikiPageMutation) ClearEdge(name string) error {
+	switch name {
+	case wikipage.EdgeSpace:
+		m.ClearSpace()
+		return nil
+	}
+	return fmt.Errorf("unknown WikiPage unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *WikiPageMutation) ResetEdge(name string) error {
+	switch name {
+	case wikipage.EdgeSpace:
+		m.ResetSpace()
+		return nil
+	}
+	return fmt.Errorf("unknown WikiPage edge %s", name)
+}
+
+// WikiRevisionMutation represents an operation that mutates the WikiRevision nodes in the graph.
+type WikiRevisionMutation struct {
+	config
+	op               Op
+	typ              string
+	id               *string
+	author_id        *string
+	author_name      *string
+	operation_id     *string
+	request_hash     *string
+	client_id        *string
+	kind             *string
+	listed           *bool
+	grouped_at       *int64
+	addgrouped_at    *int64
+	base_revision    *int64
+	addbase_revision *int64
+	revision         *int64
+	addrevision      *int64
+	steps            *[]jsontext.Value
+	appendsteps      []jsontext.Value
+	created_at       *int64
+	addcreated_at    *int64
+	clearedFields    map[string]struct{}
+	page             *string
+	clearedpage      bool
+	done             bool
+	oldValue         func(context.Context) (*WikiRevision, error)
+	predicates       []predicate.WikiRevision
+}
+
+var _ ent.Mutation = (*WikiRevisionMutation)(nil)
+
+// wikirevisionOption allows management of the mutation configuration using functional options.
+type wikirevisionOption func(*WikiRevisionMutation)
+
+// newWikiRevisionMutation creates new mutation for the WikiRevision entity.
+func newWikiRevisionMutation(c config, op Op, opts ...wikirevisionOption) *WikiRevisionMutation {
+	m := &WikiRevisionMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeWikiRevision,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withWikiRevisionID sets the ID field of the mutation.
+func withWikiRevisionID(id string) wikirevisionOption {
+	return func(m *WikiRevisionMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *WikiRevision
+		)
+		m.oldValue = func(ctx context.Context) (*WikiRevision, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().WikiRevision.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withWikiRevision sets the old WikiRevision of the mutation.
+func withWikiRevision(node *WikiRevision) wikirevisionOption {
+	return func(m *WikiRevisionMutation) {
+		m.oldValue = func(context.Context) (*WikiRevision, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m WikiRevisionMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m WikiRevisionMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of WikiRevision entities.
+func (m *WikiRevisionMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *WikiRevisionMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *WikiRevisionMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().WikiRevision.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetPageID sets the "page_id" field.
+func (m *WikiRevisionMutation) SetPageID(s string) {
+	m.page = &s
+}
+
+// PageID returns the value of the "page_id" field in the mutation.
+func (m *WikiRevisionMutation) PageID() (r string, exists bool) {
+	v := m.page
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPageID returns the old "page_id" field's value of the WikiRevision entity.
+// If the WikiRevision object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WikiRevisionMutation) OldPageID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPageID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPageID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPageID: %w", err)
+	}
+	return oldValue.PageID, nil
+}
+
+// ResetPageID resets all changes to the "page_id" field.
+func (m *WikiRevisionMutation) ResetPageID() {
+	m.page = nil
+}
+
+// SetAuthorID sets the "author_id" field.
+func (m *WikiRevisionMutation) SetAuthorID(s string) {
+	m.author_id = &s
+}
+
+// AuthorID returns the value of the "author_id" field in the mutation.
+func (m *WikiRevisionMutation) AuthorID() (r string, exists bool) {
+	v := m.author_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAuthorID returns the old "author_id" field's value of the WikiRevision entity.
+// If the WikiRevision object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WikiRevisionMutation) OldAuthorID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAuthorID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAuthorID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAuthorID: %w", err)
+	}
+	return oldValue.AuthorID, nil
+}
+
+// ResetAuthorID resets all changes to the "author_id" field.
+func (m *WikiRevisionMutation) ResetAuthorID() {
+	m.author_id = nil
+}
+
+// SetAuthorName sets the "author_name" field.
+func (m *WikiRevisionMutation) SetAuthorName(s string) {
+	m.author_name = &s
+}
+
+// AuthorName returns the value of the "author_name" field in the mutation.
+func (m *WikiRevisionMutation) AuthorName() (r string, exists bool) {
+	v := m.author_name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAuthorName returns the old "author_name" field's value of the WikiRevision entity.
+// If the WikiRevision object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WikiRevisionMutation) OldAuthorName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAuthorName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAuthorName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAuthorName: %w", err)
+	}
+	return oldValue.AuthorName, nil
+}
+
+// ResetAuthorName resets all changes to the "author_name" field.
+func (m *WikiRevisionMutation) ResetAuthorName() {
+	m.author_name = nil
+}
+
+// SetOperationID sets the "operation_id" field.
+func (m *WikiRevisionMutation) SetOperationID(s string) {
+	m.operation_id = &s
+}
+
+// OperationID returns the value of the "operation_id" field in the mutation.
+func (m *WikiRevisionMutation) OperationID() (r string, exists bool) {
+	v := m.operation_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOperationID returns the old "operation_id" field's value of the WikiRevision entity.
+// If the WikiRevision object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WikiRevisionMutation) OldOperationID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOperationID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOperationID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOperationID: %w", err)
+	}
+	return oldValue.OperationID, nil
+}
+
+// ResetOperationID resets all changes to the "operation_id" field.
+func (m *WikiRevisionMutation) ResetOperationID() {
+	m.operation_id = nil
+}
+
+// SetRequestHash sets the "request_hash" field.
+func (m *WikiRevisionMutation) SetRequestHash(s string) {
+	m.request_hash = &s
+}
+
+// RequestHash returns the value of the "request_hash" field in the mutation.
+func (m *WikiRevisionMutation) RequestHash() (r string, exists bool) {
+	v := m.request_hash
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRequestHash returns the old "request_hash" field's value of the WikiRevision entity.
+// If the WikiRevision object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WikiRevisionMutation) OldRequestHash(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRequestHash is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRequestHash requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRequestHash: %w", err)
+	}
+	return oldValue.RequestHash, nil
+}
+
+// ResetRequestHash resets all changes to the "request_hash" field.
+func (m *WikiRevisionMutation) ResetRequestHash() {
+	m.request_hash = nil
+}
+
+// SetClientID sets the "client_id" field.
+func (m *WikiRevisionMutation) SetClientID(s string) {
+	m.client_id = &s
+}
+
+// ClientID returns the value of the "client_id" field in the mutation.
+func (m *WikiRevisionMutation) ClientID() (r string, exists bool) {
+	v := m.client_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldClientID returns the old "client_id" field's value of the WikiRevision entity.
+// If the WikiRevision object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WikiRevisionMutation) OldClientID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldClientID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldClientID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldClientID: %w", err)
+	}
+	return oldValue.ClientID, nil
+}
+
+// ResetClientID resets all changes to the "client_id" field.
+func (m *WikiRevisionMutation) ResetClientID() {
+	m.client_id = nil
+}
+
+// SetKind sets the "kind" field.
+func (m *WikiRevisionMutation) SetKind(s string) {
+	m.kind = &s
+}
+
+// Kind returns the value of the "kind" field in the mutation.
+func (m *WikiRevisionMutation) Kind() (r string, exists bool) {
+	v := m.kind
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldKind returns the old "kind" field's value of the WikiRevision entity.
+// If the WikiRevision object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WikiRevisionMutation) OldKind(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldKind is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldKind requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldKind: %w", err)
+	}
+	return oldValue.Kind, nil
+}
+
+// ResetKind resets all changes to the "kind" field.
+func (m *WikiRevisionMutation) ResetKind() {
+	m.kind = nil
+}
+
+// SetListed sets the "listed" field.
+func (m *WikiRevisionMutation) SetListed(b bool) {
+	m.listed = &b
+}
+
+// Listed returns the value of the "listed" field in the mutation.
+func (m *WikiRevisionMutation) Listed() (r bool, exists bool) {
+	v := m.listed
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldListed returns the old "listed" field's value of the WikiRevision entity.
+// If the WikiRevision object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WikiRevisionMutation) OldListed(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldListed is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldListed requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldListed: %w", err)
+	}
+	return oldValue.Listed, nil
+}
+
+// ResetListed resets all changes to the "listed" field.
+func (m *WikiRevisionMutation) ResetListed() {
+	m.listed = nil
+}
+
+// SetGroupedAt sets the "grouped_at" field.
+func (m *WikiRevisionMutation) SetGroupedAt(i int64) {
+	m.grouped_at = &i
+	m.addgrouped_at = nil
+}
+
+// GroupedAt returns the value of the "grouped_at" field in the mutation.
+func (m *WikiRevisionMutation) GroupedAt() (r int64, exists bool) {
+	v := m.grouped_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldGroupedAt returns the old "grouped_at" field's value of the WikiRevision entity.
+// If the WikiRevision object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WikiRevisionMutation) OldGroupedAt(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldGroupedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldGroupedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldGroupedAt: %w", err)
+	}
+	return oldValue.GroupedAt, nil
+}
+
+// AddGroupedAt adds i to the "grouped_at" field.
+func (m *WikiRevisionMutation) AddGroupedAt(i int64) {
+	if m.addgrouped_at != nil {
+		*m.addgrouped_at += i
+	} else {
+		m.addgrouped_at = &i
+	}
+}
+
+// AddedGroupedAt returns the value that was added to the "grouped_at" field in this mutation.
+func (m *WikiRevisionMutation) AddedGroupedAt() (r int64, exists bool) {
+	v := m.addgrouped_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetGroupedAt resets all changes to the "grouped_at" field.
+func (m *WikiRevisionMutation) ResetGroupedAt() {
+	m.grouped_at = nil
+	m.addgrouped_at = nil
+}
+
+// SetBaseRevision sets the "base_revision" field.
+func (m *WikiRevisionMutation) SetBaseRevision(i int64) {
+	m.base_revision = &i
+	m.addbase_revision = nil
+}
+
+// BaseRevision returns the value of the "base_revision" field in the mutation.
+func (m *WikiRevisionMutation) BaseRevision() (r int64, exists bool) {
+	v := m.base_revision
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBaseRevision returns the old "base_revision" field's value of the WikiRevision entity.
+// If the WikiRevision object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WikiRevisionMutation) OldBaseRevision(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBaseRevision is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBaseRevision requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBaseRevision: %w", err)
+	}
+	return oldValue.BaseRevision, nil
+}
+
+// AddBaseRevision adds i to the "base_revision" field.
+func (m *WikiRevisionMutation) AddBaseRevision(i int64) {
+	if m.addbase_revision != nil {
+		*m.addbase_revision += i
+	} else {
+		m.addbase_revision = &i
+	}
+}
+
+// AddedBaseRevision returns the value that was added to the "base_revision" field in this mutation.
+func (m *WikiRevisionMutation) AddedBaseRevision() (r int64, exists bool) {
+	v := m.addbase_revision
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetBaseRevision resets all changes to the "base_revision" field.
+func (m *WikiRevisionMutation) ResetBaseRevision() {
+	m.base_revision = nil
+	m.addbase_revision = nil
+}
+
+// SetRevision sets the "revision" field.
+func (m *WikiRevisionMutation) SetRevision(i int64) {
+	m.revision = &i
+	m.addrevision = nil
+}
+
+// Revision returns the value of the "revision" field in the mutation.
+func (m *WikiRevisionMutation) Revision() (r int64, exists bool) {
+	v := m.revision
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRevision returns the old "revision" field's value of the WikiRevision entity.
+// If the WikiRevision object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WikiRevisionMutation) OldRevision(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRevision is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRevision requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRevision: %w", err)
+	}
+	return oldValue.Revision, nil
+}
+
+// AddRevision adds i to the "revision" field.
+func (m *WikiRevisionMutation) AddRevision(i int64) {
+	if m.addrevision != nil {
+		*m.addrevision += i
+	} else {
+		m.addrevision = &i
+	}
+}
+
+// AddedRevision returns the value that was added to the "revision" field in this mutation.
+func (m *WikiRevisionMutation) AddedRevision() (r int64, exists bool) {
+	v := m.addrevision
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetRevision resets all changes to the "revision" field.
+func (m *WikiRevisionMutation) ResetRevision() {
+	m.revision = nil
+	m.addrevision = nil
+}
+
+// SetSteps sets the "steps" field.
+func (m *WikiRevisionMutation) SetSteps(j []jsontext.Value) {
+	m.steps = &j
+	m.appendsteps = nil
+}
+
+// Steps returns the value of the "steps" field in the mutation.
+func (m *WikiRevisionMutation) Steps() (r []jsontext.Value, exists bool) {
+	v := m.steps
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSteps returns the old "steps" field's value of the WikiRevision entity.
+// If the WikiRevision object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WikiRevisionMutation) OldSteps(ctx context.Context) (v []jsontext.Value, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSteps is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSteps requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSteps: %w", err)
+	}
+	return oldValue.Steps, nil
+}
+
+// AppendSteps adds j to the "steps" field.
+func (m *WikiRevisionMutation) AppendSteps(j []jsontext.Value) {
+	m.appendsteps = append(m.appendsteps, j...)
+}
+
+// AppendedSteps returns the list of values that were appended to the "steps" field in this mutation.
+func (m *WikiRevisionMutation) AppendedSteps() ([]jsontext.Value, bool) {
+	if len(m.appendsteps) == 0 {
+		return nil, false
+	}
+	return m.appendsteps, true
+}
+
+// ResetSteps resets all changes to the "steps" field.
+func (m *WikiRevisionMutation) ResetSteps() {
+	m.steps = nil
+	m.appendsteps = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *WikiRevisionMutation) SetCreatedAt(i int64) {
+	m.created_at = &i
+	m.addcreated_at = nil
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *WikiRevisionMutation) CreatedAt() (r int64, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the WikiRevision entity.
+// If the WikiRevision object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WikiRevisionMutation) OldCreatedAt(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// AddCreatedAt adds i to the "created_at" field.
+func (m *WikiRevisionMutation) AddCreatedAt(i int64) {
+	if m.addcreated_at != nil {
+		*m.addcreated_at += i
+	} else {
+		m.addcreated_at = &i
+	}
+}
+
+// AddedCreatedAt returns the value that was added to the "created_at" field in this mutation.
+func (m *WikiRevisionMutation) AddedCreatedAt() (r int64, exists bool) {
+	v := m.addcreated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *WikiRevisionMutation) ResetCreatedAt() {
+	m.created_at = nil
+	m.addcreated_at = nil
+}
+
+// ClearPage clears the "page" edge to the WikiPage entity.
+func (m *WikiRevisionMutation) ClearPage() {
+	m.clearedpage = true
+	m.clearedFields[wikirevision.FieldPageID] = struct{}{}
+}
+
+// PageCleared reports if the "page" edge to the WikiPage entity was cleared.
+func (m *WikiRevisionMutation) PageCleared() bool {
+	return m.clearedpage
+}
+
+// PageIDs returns the "page" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// PageID instead. It exists only for internal usage by the builders.
+func (m *WikiRevisionMutation) PageIDs() (ids []string) {
+	if id := m.page; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetPage resets all changes to the "page" edge.
+func (m *WikiRevisionMutation) ResetPage() {
+	m.page = nil
+	m.clearedpage = false
+}
+
+// Where appends a list predicates to the WikiRevisionMutation builder.
+func (m *WikiRevisionMutation) Where(ps ...predicate.WikiRevision) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the WikiRevisionMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *WikiRevisionMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.WikiRevision, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *WikiRevisionMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *WikiRevisionMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (WikiRevision).
+func (m *WikiRevisionMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *WikiRevisionMutation) Fields() []string {
+	fields := make([]string, 0, 13)
+	if m.page != nil {
+		fields = append(fields, wikirevision.FieldPageID)
+	}
+	if m.author_id != nil {
+		fields = append(fields, wikirevision.FieldAuthorID)
+	}
+	if m.author_name != nil {
+		fields = append(fields, wikirevision.FieldAuthorName)
+	}
+	if m.operation_id != nil {
+		fields = append(fields, wikirevision.FieldOperationID)
+	}
+	if m.request_hash != nil {
+		fields = append(fields, wikirevision.FieldRequestHash)
+	}
+	if m.client_id != nil {
+		fields = append(fields, wikirevision.FieldClientID)
+	}
+	if m.kind != nil {
+		fields = append(fields, wikirevision.FieldKind)
+	}
+	if m.listed != nil {
+		fields = append(fields, wikirevision.FieldListed)
+	}
+	if m.grouped_at != nil {
+		fields = append(fields, wikirevision.FieldGroupedAt)
+	}
+	if m.base_revision != nil {
+		fields = append(fields, wikirevision.FieldBaseRevision)
+	}
+	if m.revision != nil {
+		fields = append(fields, wikirevision.FieldRevision)
+	}
+	if m.steps != nil {
+		fields = append(fields, wikirevision.FieldSteps)
+	}
+	if m.created_at != nil {
+		fields = append(fields, wikirevision.FieldCreatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *WikiRevisionMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case wikirevision.FieldPageID:
+		return m.PageID()
+	case wikirevision.FieldAuthorID:
+		return m.AuthorID()
+	case wikirevision.FieldAuthorName:
+		return m.AuthorName()
+	case wikirevision.FieldOperationID:
+		return m.OperationID()
+	case wikirevision.FieldRequestHash:
+		return m.RequestHash()
+	case wikirevision.FieldClientID:
+		return m.ClientID()
+	case wikirevision.FieldKind:
+		return m.Kind()
+	case wikirevision.FieldListed:
+		return m.Listed()
+	case wikirevision.FieldGroupedAt:
+		return m.GroupedAt()
+	case wikirevision.FieldBaseRevision:
+		return m.BaseRevision()
+	case wikirevision.FieldRevision:
+		return m.Revision()
+	case wikirevision.FieldSteps:
+		return m.Steps()
+	case wikirevision.FieldCreatedAt:
+		return m.CreatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *WikiRevisionMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case wikirevision.FieldPageID:
+		return m.OldPageID(ctx)
+	case wikirevision.FieldAuthorID:
+		return m.OldAuthorID(ctx)
+	case wikirevision.FieldAuthorName:
+		return m.OldAuthorName(ctx)
+	case wikirevision.FieldOperationID:
+		return m.OldOperationID(ctx)
+	case wikirevision.FieldRequestHash:
+		return m.OldRequestHash(ctx)
+	case wikirevision.FieldClientID:
+		return m.OldClientID(ctx)
+	case wikirevision.FieldKind:
+		return m.OldKind(ctx)
+	case wikirevision.FieldListed:
+		return m.OldListed(ctx)
+	case wikirevision.FieldGroupedAt:
+		return m.OldGroupedAt(ctx)
+	case wikirevision.FieldBaseRevision:
+		return m.OldBaseRevision(ctx)
+	case wikirevision.FieldRevision:
+		return m.OldRevision(ctx)
+	case wikirevision.FieldSteps:
+		return m.OldSteps(ctx)
+	case wikirevision.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown WikiRevision field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *WikiRevisionMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case wikirevision.FieldPageID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPageID(v)
+		return nil
+	case wikirevision.FieldAuthorID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAuthorID(v)
+		return nil
+	case wikirevision.FieldAuthorName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAuthorName(v)
+		return nil
+	case wikirevision.FieldOperationID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOperationID(v)
+		return nil
+	case wikirevision.FieldRequestHash:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRequestHash(v)
+		return nil
+	case wikirevision.FieldClientID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetClientID(v)
+		return nil
+	case wikirevision.FieldKind:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetKind(v)
+		return nil
+	case wikirevision.FieldListed:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetListed(v)
+		return nil
+	case wikirevision.FieldGroupedAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetGroupedAt(v)
+		return nil
+	case wikirevision.FieldBaseRevision:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBaseRevision(v)
+		return nil
+	case wikirevision.FieldRevision:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRevision(v)
+		return nil
+	case wikirevision.FieldSteps:
+		v, ok := value.([]jsontext.Value)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSteps(v)
+		return nil
+	case wikirevision.FieldCreatedAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown WikiRevision field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *WikiRevisionMutation) AddedFields() []string {
+	var fields []string
+	if m.addgrouped_at != nil {
+		fields = append(fields, wikirevision.FieldGroupedAt)
+	}
+	if m.addbase_revision != nil {
+		fields = append(fields, wikirevision.FieldBaseRevision)
+	}
+	if m.addrevision != nil {
+		fields = append(fields, wikirevision.FieldRevision)
+	}
+	if m.addcreated_at != nil {
+		fields = append(fields, wikirevision.FieldCreatedAt)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *WikiRevisionMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case wikirevision.FieldGroupedAt:
+		return m.AddedGroupedAt()
+	case wikirevision.FieldBaseRevision:
+		return m.AddedBaseRevision()
+	case wikirevision.FieldRevision:
+		return m.AddedRevision()
+	case wikirevision.FieldCreatedAt:
+		return m.AddedCreatedAt()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *WikiRevisionMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case wikirevision.FieldGroupedAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddGroupedAt(v)
+		return nil
+	case wikirevision.FieldBaseRevision:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddBaseRevision(v)
+		return nil
+	case wikirevision.FieldRevision:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddRevision(v)
+		return nil
+	case wikirevision.FieldCreatedAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddCreatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown WikiRevision numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *WikiRevisionMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *WikiRevisionMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *WikiRevisionMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown WikiRevision nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *WikiRevisionMutation) ResetField(name string) error {
+	switch name {
+	case wikirevision.FieldPageID:
+		m.ResetPageID()
+		return nil
+	case wikirevision.FieldAuthorID:
+		m.ResetAuthorID()
+		return nil
+	case wikirevision.FieldAuthorName:
+		m.ResetAuthorName()
+		return nil
+	case wikirevision.FieldOperationID:
+		m.ResetOperationID()
+		return nil
+	case wikirevision.FieldRequestHash:
+		m.ResetRequestHash()
+		return nil
+	case wikirevision.FieldClientID:
+		m.ResetClientID()
+		return nil
+	case wikirevision.FieldKind:
+		m.ResetKind()
+		return nil
+	case wikirevision.FieldListed:
+		m.ResetListed()
+		return nil
+	case wikirevision.FieldGroupedAt:
+		m.ResetGroupedAt()
+		return nil
+	case wikirevision.FieldBaseRevision:
+		m.ResetBaseRevision()
+		return nil
+	case wikirevision.FieldRevision:
+		m.ResetRevision()
+		return nil
+	case wikirevision.FieldSteps:
+		m.ResetSteps()
+		return nil
+	case wikirevision.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown WikiRevision field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *WikiRevisionMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.page != nil {
+		edges = append(edges, wikirevision.EdgePage)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *WikiRevisionMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case wikirevision.EdgePage:
+		if id := m.page; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *WikiRevisionMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *WikiRevisionMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *WikiRevisionMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.clearedpage {
+		edges = append(edges, wikirevision.EdgePage)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *WikiRevisionMutation) EdgeCleared(name string) bool {
+	switch name {
+	case wikirevision.EdgePage:
+		return m.clearedpage
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *WikiRevisionMutation) ClearEdge(name string) error {
+	switch name {
+	case wikirevision.EdgePage:
+		m.ClearPage()
+		return nil
+	}
+	return fmt.Errorf("unknown WikiRevision unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *WikiRevisionMutation) ResetEdge(name string) error {
+	switch name {
+	case wikirevision.EdgePage:
+		m.ResetPage()
+		return nil
+	}
+	return fmt.Errorf("unknown WikiRevision edge %s", name)
+}
+
+// WikiSearchDocumentMutation represents an operation that mutates the WikiSearchDocument nodes in the graph.
+type WikiSearchDocumentMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *int
+	title_key     *string
+	body          *string
+	clearedFields map[string]struct{}
+	page          *string
+	clearedpage   bool
+	done          bool
+	oldValue      func(context.Context) (*WikiSearchDocument, error)
+	predicates    []predicate.WikiSearchDocument
+}
+
+var _ ent.Mutation = (*WikiSearchDocumentMutation)(nil)
+
+// wikisearchdocumentOption allows management of the mutation configuration using functional options.
+type wikisearchdocumentOption func(*WikiSearchDocumentMutation)
+
+// newWikiSearchDocumentMutation creates new mutation for the WikiSearchDocument entity.
+func newWikiSearchDocumentMutation(c config, op Op, opts ...wikisearchdocumentOption) *WikiSearchDocumentMutation {
+	m := &WikiSearchDocumentMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeWikiSearchDocument,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withWikiSearchDocumentID sets the ID field of the mutation.
+func withWikiSearchDocumentID(id int) wikisearchdocumentOption {
+	return func(m *WikiSearchDocumentMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *WikiSearchDocument
+		)
+		m.oldValue = func(ctx context.Context) (*WikiSearchDocument, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().WikiSearchDocument.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withWikiSearchDocument sets the old WikiSearchDocument of the mutation.
+func withWikiSearchDocument(node *WikiSearchDocument) wikisearchdocumentOption {
+	return func(m *WikiSearchDocumentMutation) {
+		m.oldValue = func(context.Context) (*WikiSearchDocument, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m WikiSearchDocumentMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m WikiSearchDocumentMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *WikiSearchDocumentMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *WikiSearchDocumentMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().WikiSearchDocument.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetPageID sets the "page_id" field.
+func (m *WikiSearchDocumentMutation) SetPageID(s string) {
+	m.page = &s
+}
+
+// PageID returns the value of the "page_id" field in the mutation.
+func (m *WikiSearchDocumentMutation) PageID() (r string, exists bool) {
+	v := m.page
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPageID returns the old "page_id" field's value of the WikiSearchDocument entity.
+// If the WikiSearchDocument object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WikiSearchDocumentMutation) OldPageID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPageID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPageID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPageID: %w", err)
+	}
+	return oldValue.PageID, nil
+}
+
+// ResetPageID resets all changes to the "page_id" field.
+func (m *WikiSearchDocumentMutation) ResetPageID() {
+	m.page = nil
+}
+
+// SetTitleKey sets the "title_key" field.
+func (m *WikiSearchDocumentMutation) SetTitleKey(s string) {
+	m.title_key = &s
+}
+
+// TitleKey returns the value of the "title_key" field in the mutation.
+func (m *WikiSearchDocumentMutation) TitleKey() (r string, exists bool) {
+	v := m.title_key
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTitleKey returns the old "title_key" field's value of the WikiSearchDocument entity.
+// If the WikiSearchDocument object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WikiSearchDocumentMutation) OldTitleKey(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTitleKey is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTitleKey requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTitleKey: %w", err)
+	}
+	return oldValue.TitleKey, nil
+}
+
+// ResetTitleKey resets all changes to the "title_key" field.
+func (m *WikiSearchDocumentMutation) ResetTitleKey() {
+	m.title_key = nil
+}
+
+// SetBody sets the "body" field.
+func (m *WikiSearchDocumentMutation) SetBody(s string) {
+	m.body = &s
+}
+
+// Body returns the value of the "body" field in the mutation.
+func (m *WikiSearchDocumentMutation) Body() (r string, exists bool) {
+	v := m.body
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBody returns the old "body" field's value of the WikiSearchDocument entity.
+// If the WikiSearchDocument object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WikiSearchDocumentMutation) OldBody(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBody is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBody requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBody: %w", err)
+	}
+	return oldValue.Body, nil
+}
+
+// ResetBody resets all changes to the "body" field.
+func (m *WikiSearchDocumentMutation) ResetBody() {
+	m.body = nil
+}
+
+// ClearPage clears the "page" edge to the WikiPage entity.
+func (m *WikiSearchDocumentMutation) ClearPage() {
+	m.clearedpage = true
+	m.clearedFields[wikisearchdocument.FieldPageID] = struct{}{}
+}
+
+// PageCleared reports if the "page" edge to the WikiPage entity was cleared.
+func (m *WikiSearchDocumentMutation) PageCleared() bool {
+	return m.clearedpage
+}
+
+// PageIDs returns the "page" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// PageID instead. It exists only for internal usage by the builders.
+func (m *WikiSearchDocumentMutation) PageIDs() (ids []string) {
+	if id := m.page; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetPage resets all changes to the "page" edge.
+func (m *WikiSearchDocumentMutation) ResetPage() {
+	m.page = nil
+	m.clearedpage = false
+}
+
+// Where appends a list predicates to the WikiSearchDocumentMutation builder.
+func (m *WikiSearchDocumentMutation) Where(ps ...predicate.WikiSearchDocument) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the WikiSearchDocumentMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *WikiSearchDocumentMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.WikiSearchDocument, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *WikiSearchDocumentMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *WikiSearchDocumentMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (WikiSearchDocument).
+func (m *WikiSearchDocumentMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *WikiSearchDocumentMutation) Fields() []string {
+	fields := make([]string, 0, 3)
+	if m.page != nil {
+		fields = append(fields, wikisearchdocument.FieldPageID)
+	}
+	if m.title_key != nil {
+		fields = append(fields, wikisearchdocument.FieldTitleKey)
+	}
+	if m.body != nil {
+		fields = append(fields, wikisearchdocument.FieldBody)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *WikiSearchDocumentMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case wikisearchdocument.FieldPageID:
+		return m.PageID()
+	case wikisearchdocument.FieldTitleKey:
+		return m.TitleKey()
+	case wikisearchdocument.FieldBody:
+		return m.Body()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *WikiSearchDocumentMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case wikisearchdocument.FieldPageID:
+		return m.OldPageID(ctx)
+	case wikisearchdocument.FieldTitleKey:
+		return m.OldTitleKey(ctx)
+	case wikisearchdocument.FieldBody:
+		return m.OldBody(ctx)
+	}
+	return nil, fmt.Errorf("unknown WikiSearchDocument field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *WikiSearchDocumentMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case wikisearchdocument.FieldPageID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPageID(v)
+		return nil
+	case wikisearchdocument.FieldTitleKey:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTitleKey(v)
+		return nil
+	case wikisearchdocument.FieldBody:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBody(v)
+		return nil
+	}
+	return fmt.Errorf("unknown WikiSearchDocument field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *WikiSearchDocumentMutation) AddedFields() []string {
+	return nil
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *WikiSearchDocumentMutation) AddedField(name string) (ent.Value, bool) {
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *WikiSearchDocumentMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown WikiSearchDocument numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *WikiSearchDocumentMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *WikiSearchDocumentMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *WikiSearchDocumentMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown WikiSearchDocument nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *WikiSearchDocumentMutation) ResetField(name string) error {
+	switch name {
+	case wikisearchdocument.FieldPageID:
+		m.ResetPageID()
+		return nil
+	case wikisearchdocument.FieldTitleKey:
+		m.ResetTitleKey()
+		return nil
+	case wikisearchdocument.FieldBody:
+		m.ResetBody()
+		return nil
+	}
+	return fmt.Errorf("unknown WikiSearchDocument field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *WikiSearchDocumentMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.page != nil {
+		edges = append(edges, wikisearchdocument.EdgePage)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *WikiSearchDocumentMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case wikisearchdocument.EdgePage:
+		if id := m.page; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *WikiSearchDocumentMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *WikiSearchDocumentMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *WikiSearchDocumentMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.clearedpage {
+		edges = append(edges, wikisearchdocument.EdgePage)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *WikiSearchDocumentMutation) EdgeCleared(name string) bool {
+	switch name {
+	case wikisearchdocument.EdgePage:
+		return m.clearedpage
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *WikiSearchDocumentMutation) ClearEdge(name string) error {
+	switch name {
+	case wikisearchdocument.EdgePage:
+		m.ClearPage()
+		return nil
+	}
+	return fmt.Errorf("unknown WikiSearchDocument unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *WikiSearchDocumentMutation) ResetEdge(name string) error {
+	switch name {
+	case wikisearchdocument.EdgePage:
+		m.ResetPage()
+		return nil
+	}
+	return fmt.Errorf("unknown WikiSearchDocument edge %s", name)
+}
+
+// WikiSearchTermMutation represents an operation that mutates the WikiSearchTerm nodes in the graph.
+type WikiSearchTermMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *int
+	space_id      *string
+	term          *string
+	weight        *int
+	addweight     *int
+	clearedFields map[string]struct{}
+	page          *string
+	clearedpage   bool
+	done          bool
+	oldValue      func(context.Context) (*WikiSearchTerm, error)
+	predicates    []predicate.WikiSearchTerm
+}
+
+var _ ent.Mutation = (*WikiSearchTermMutation)(nil)
+
+// wikisearchtermOption allows management of the mutation configuration using functional options.
+type wikisearchtermOption func(*WikiSearchTermMutation)
+
+// newWikiSearchTermMutation creates new mutation for the WikiSearchTerm entity.
+func newWikiSearchTermMutation(c config, op Op, opts ...wikisearchtermOption) *WikiSearchTermMutation {
+	m := &WikiSearchTermMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeWikiSearchTerm,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withWikiSearchTermID sets the ID field of the mutation.
+func withWikiSearchTermID(id int) wikisearchtermOption {
+	return func(m *WikiSearchTermMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *WikiSearchTerm
+		)
+		m.oldValue = func(ctx context.Context) (*WikiSearchTerm, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().WikiSearchTerm.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withWikiSearchTerm sets the old WikiSearchTerm of the mutation.
+func withWikiSearchTerm(node *WikiSearchTerm) wikisearchtermOption {
+	return func(m *WikiSearchTermMutation) {
+		m.oldValue = func(context.Context) (*WikiSearchTerm, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m WikiSearchTermMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m WikiSearchTermMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *WikiSearchTermMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *WikiSearchTermMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().WikiSearchTerm.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetPageID sets the "page_id" field.
+func (m *WikiSearchTermMutation) SetPageID(s string) {
+	m.page = &s
+}
+
+// PageID returns the value of the "page_id" field in the mutation.
+func (m *WikiSearchTermMutation) PageID() (r string, exists bool) {
+	v := m.page
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPageID returns the old "page_id" field's value of the WikiSearchTerm entity.
+// If the WikiSearchTerm object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WikiSearchTermMutation) OldPageID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPageID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPageID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPageID: %w", err)
+	}
+	return oldValue.PageID, nil
+}
+
+// ResetPageID resets all changes to the "page_id" field.
+func (m *WikiSearchTermMutation) ResetPageID() {
+	m.page = nil
+}
+
+// SetSpaceID sets the "space_id" field.
+func (m *WikiSearchTermMutation) SetSpaceID(s string) {
+	m.space_id = &s
+}
+
+// SpaceID returns the value of the "space_id" field in the mutation.
+func (m *WikiSearchTermMutation) SpaceID() (r string, exists bool) {
+	v := m.space_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSpaceID returns the old "space_id" field's value of the WikiSearchTerm entity.
+// If the WikiSearchTerm object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WikiSearchTermMutation) OldSpaceID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSpaceID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSpaceID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSpaceID: %w", err)
+	}
+	return oldValue.SpaceID, nil
+}
+
+// ResetSpaceID resets all changes to the "space_id" field.
+func (m *WikiSearchTermMutation) ResetSpaceID() {
+	m.space_id = nil
+}
+
+// SetTerm sets the "term" field.
+func (m *WikiSearchTermMutation) SetTerm(s string) {
+	m.term = &s
+}
+
+// Term returns the value of the "term" field in the mutation.
+func (m *WikiSearchTermMutation) Term() (r string, exists bool) {
+	v := m.term
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTerm returns the old "term" field's value of the WikiSearchTerm entity.
+// If the WikiSearchTerm object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WikiSearchTermMutation) OldTerm(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTerm is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTerm requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTerm: %w", err)
+	}
+	return oldValue.Term, nil
+}
+
+// ResetTerm resets all changes to the "term" field.
+func (m *WikiSearchTermMutation) ResetTerm() {
+	m.term = nil
+}
+
+// SetWeight sets the "weight" field.
+func (m *WikiSearchTermMutation) SetWeight(i int) {
+	m.weight = &i
+	m.addweight = nil
+}
+
+// Weight returns the value of the "weight" field in the mutation.
+func (m *WikiSearchTermMutation) Weight() (r int, exists bool) {
+	v := m.weight
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldWeight returns the old "weight" field's value of the WikiSearchTerm entity.
+// If the WikiSearchTerm object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WikiSearchTermMutation) OldWeight(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldWeight is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldWeight requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldWeight: %w", err)
+	}
+	return oldValue.Weight, nil
+}
+
+// AddWeight adds i to the "weight" field.
+func (m *WikiSearchTermMutation) AddWeight(i int) {
+	if m.addweight != nil {
+		*m.addweight += i
+	} else {
+		m.addweight = &i
+	}
+}
+
+// AddedWeight returns the value that was added to the "weight" field in this mutation.
+func (m *WikiSearchTermMutation) AddedWeight() (r int, exists bool) {
+	v := m.addweight
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetWeight resets all changes to the "weight" field.
+func (m *WikiSearchTermMutation) ResetWeight() {
+	m.weight = nil
+	m.addweight = nil
+}
+
+// ClearPage clears the "page" edge to the WikiPage entity.
+func (m *WikiSearchTermMutation) ClearPage() {
+	m.clearedpage = true
+	m.clearedFields[wikisearchterm.FieldPageID] = struct{}{}
+}
+
+// PageCleared reports if the "page" edge to the WikiPage entity was cleared.
+func (m *WikiSearchTermMutation) PageCleared() bool {
+	return m.clearedpage
+}
+
+// PageIDs returns the "page" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// PageID instead. It exists only for internal usage by the builders.
+func (m *WikiSearchTermMutation) PageIDs() (ids []string) {
+	if id := m.page; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetPage resets all changes to the "page" edge.
+func (m *WikiSearchTermMutation) ResetPage() {
+	m.page = nil
+	m.clearedpage = false
+}
+
+// Where appends a list predicates to the WikiSearchTermMutation builder.
+func (m *WikiSearchTermMutation) Where(ps ...predicate.WikiSearchTerm) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the WikiSearchTermMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *WikiSearchTermMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.WikiSearchTerm, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *WikiSearchTermMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *WikiSearchTermMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (WikiSearchTerm).
+func (m *WikiSearchTermMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *WikiSearchTermMutation) Fields() []string {
+	fields := make([]string, 0, 4)
+	if m.page != nil {
+		fields = append(fields, wikisearchterm.FieldPageID)
+	}
+	if m.space_id != nil {
+		fields = append(fields, wikisearchterm.FieldSpaceID)
+	}
+	if m.term != nil {
+		fields = append(fields, wikisearchterm.FieldTerm)
+	}
+	if m.weight != nil {
+		fields = append(fields, wikisearchterm.FieldWeight)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *WikiSearchTermMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case wikisearchterm.FieldPageID:
+		return m.PageID()
+	case wikisearchterm.FieldSpaceID:
+		return m.SpaceID()
+	case wikisearchterm.FieldTerm:
+		return m.Term()
+	case wikisearchterm.FieldWeight:
+		return m.Weight()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *WikiSearchTermMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case wikisearchterm.FieldPageID:
+		return m.OldPageID(ctx)
+	case wikisearchterm.FieldSpaceID:
+		return m.OldSpaceID(ctx)
+	case wikisearchterm.FieldTerm:
+		return m.OldTerm(ctx)
+	case wikisearchterm.FieldWeight:
+		return m.OldWeight(ctx)
+	}
+	return nil, fmt.Errorf("unknown WikiSearchTerm field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *WikiSearchTermMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case wikisearchterm.FieldPageID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPageID(v)
+		return nil
+	case wikisearchterm.FieldSpaceID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSpaceID(v)
+		return nil
+	case wikisearchterm.FieldTerm:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTerm(v)
+		return nil
+	case wikisearchterm.FieldWeight:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetWeight(v)
+		return nil
+	}
+	return fmt.Errorf("unknown WikiSearchTerm field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *WikiSearchTermMutation) AddedFields() []string {
+	var fields []string
+	if m.addweight != nil {
+		fields = append(fields, wikisearchterm.FieldWeight)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *WikiSearchTermMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case wikisearchterm.FieldWeight:
+		return m.AddedWeight()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *WikiSearchTermMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case wikisearchterm.FieldWeight:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddWeight(v)
+		return nil
+	}
+	return fmt.Errorf("unknown WikiSearchTerm numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *WikiSearchTermMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *WikiSearchTermMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *WikiSearchTermMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown WikiSearchTerm nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *WikiSearchTermMutation) ResetField(name string) error {
+	switch name {
+	case wikisearchterm.FieldPageID:
+		m.ResetPageID()
+		return nil
+	case wikisearchterm.FieldSpaceID:
+		m.ResetSpaceID()
+		return nil
+	case wikisearchterm.FieldTerm:
+		m.ResetTerm()
+		return nil
+	case wikisearchterm.FieldWeight:
+		m.ResetWeight()
+		return nil
+	}
+	return fmt.Errorf("unknown WikiSearchTerm field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *WikiSearchTermMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.page != nil {
+		edges = append(edges, wikisearchterm.EdgePage)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *WikiSearchTermMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case wikisearchterm.EdgePage:
+		if id := m.page; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *WikiSearchTermMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *WikiSearchTermMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *WikiSearchTermMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.clearedpage {
+		edges = append(edges, wikisearchterm.EdgePage)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *WikiSearchTermMutation) EdgeCleared(name string) bool {
+	switch name {
+	case wikisearchterm.EdgePage:
+		return m.clearedpage
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *WikiSearchTermMutation) ClearEdge(name string) error {
+	switch name {
+	case wikisearchterm.EdgePage:
+		m.ClearPage()
+		return nil
+	}
+	return fmt.Errorf("unknown WikiSearchTerm unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *WikiSearchTermMutation) ResetEdge(name string) error {
+	switch name {
+	case wikisearchterm.EdgePage:
+		m.ResetPage()
+		return nil
+	}
+	return fmt.Errorf("unknown WikiSearchTerm edge %s", name)
+}
+
+// WikiSpaceMutation represents an operation that mutates the WikiSpace nodes in the graph.
+type WikiSpaceMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *string
+	name          *string
+	description   *string
+	created_at    *int64
+	addcreated_at *int64
+	updated_at    *int64
+	addupdated_at *int64
+	deleted_at    *int64
+	adddeleted_at *int64
+	clearedFields map[string]struct{}
+	owner         *string
+	clearedowner  bool
+	done          bool
+	oldValue      func(context.Context) (*WikiSpace, error)
+	predicates    []predicate.WikiSpace
+}
+
+var _ ent.Mutation = (*WikiSpaceMutation)(nil)
+
+// wikispaceOption allows management of the mutation configuration using functional options.
+type wikispaceOption func(*WikiSpaceMutation)
+
+// newWikiSpaceMutation creates new mutation for the WikiSpace entity.
+func newWikiSpaceMutation(c config, op Op, opts ...wikispaceOption) *WikiSpaceMutation {
+	m := &WikiSpaceMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeWikiSpace,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withWikiSpaceID sets the ID field of the mutation.
+func withWikiSpaceID(id string) wikispaceOption {
+	return func(m *WikiSpaceMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *WikiSpace
+		)
+		m.oldValue = func(ctx context.Context) (*WikiSpace, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().WikiSpace.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withWikiSpace sets the old WikiSpace of the mutation.
+func withWikiSpace(node *WikiSpace) wikispaceOption {
+	return func(m *WikiSpaceMutation) {
+		m.oldValue = func(context.Context) (*WikiSpace, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m WikiSpaceMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m WikiSpaceMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of WikiSpace entities.
+func (m *WikiSpaceMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *WikiSpaceMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *WikiSpaceMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().WikiSpace.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetOwnerID sets the "owner_id" field.
+func (m *WikiSpaceMutation) SetOwnerID(s string) {
+	m.owner = &s
+}
+
+// OwnerID returns the value of the "owner_id" field in the mutation.
+func (m *WikiSpaceMutation) OwnerID() (r string, exists bool) {
+	v := m.owner
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOwnerID returns the old "owner_id" field's value of the WikiSpace entity.
+// If the WikiSpace object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WikiSpaceMutation) OldOwnerID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOwnerID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOwnerID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOwnerID: %w", err)
+	}
+	return oldValue.OwnerID, nil
+}
+
+// ResetOwnerID resets all changes to the "owner_id" field.
+func (m *WikiSpaceMutation) ResetOwnerID() {
+	m.owner = nil
+}
+
+// SetName sets the "name" field.
+func (m *WikiSpaceMutation) SetName(s string) {
+	m.name = &s
+}
+
+// Name returns the value of the "name" field in the mutation.
+func (m *WikiSpaceMutation) Name() (r string, exists bool) {
+	v := m.name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldName returns the old "name" field's value of the WikiSpace entity.
+// If the WikiSpace object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WikiSpaceMutation) OldName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldName: %w", err)
+	}
+	return oldValue.Name, nil
+}
+
+// ResetName resets all changes to the "name" field.
+func (m *WikiSpaceMutation) ResetName() {
+	m.name = nil
+}
+
+// SetDescription sets the "description" field.
+func (m *WikiSpaceMutation) SetDescription(s string) {
+	m.description = &s
+}
+
+// Description returns the value of the "description" field in the mutation.
+func (m *WikiSpaceMutation) Description() (r string, exists bool) {
+	v := m.description
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDescription returns the old "description" field's value of the WikiSpace entity.
+// If the WikiSpace object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WikiSpaceMutation) OldDescription(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDescription is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDescription requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDescription: %w", err)
+	}
+	return oldValue.Description, nil
+}
+
+// ResetDescription resets all changes to the "description" field.
+func (m *WikiSpaceMutation) ResetDescription() {
+	m.description = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *WikiSpaceMutation) SetCreatedAt(i int64) {
+	m.created_at = &i
+	m.addcreated_at = nil
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *WikiSpaceMutation) CreatedAt() (r int64, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the WikiSpace entity.
+// If the WikiSpace object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WikiSpaceMutation) OldCreatedAt(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// AddCreatedAt adds i to the "created_at" field.
+func (m *WikiSpaceMutation) AddCreatedAt(i int64) {
+	if m.addcreated_at != nil {
+		*m.addcreated_at += i
+	} else {
+		m.addcreated_at = &i
+	}
+}
+
+// AddedCreatedAt returns the value that was added to the "created_at" field in this mutation.
+func (m *WikiSpaceMutation) AddedCreatedAt() (r int64, exists bool) {
+	v := m.addcreated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *WikiSpaceMutation) ResetCreatedAt() {
+	m.created_at = nil
+	m.addcreated_at = nil
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (m *WikiSpaceMutation) SetUpdatedAt(i int64) {
+	m.updated_at = &i
+	m.addupdated_at = nil
+}
+
+// UpdatedAt returns the value of the "updated_at" field in the mutation.
+func (m *WikiSpaceMutation) UpdatedAt() (r int64, exists bool) {
+	v := m.updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedAt returns the old "updated_at" field's value of the WikiSpace entity.
+// If the WikiSpace object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WikiSpaceMutation) OldUpdatedAt(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
+	}
+	return oldValue.UpdatedAt, nil
+}
+
+// AddUpdatedAt adds i to the "updated_at" field.
+func (m *WikiSpaceMutation) AddUpdatedAt(i int64) {
+	if m.addupdated_at != nil {
+		*m.addupdated_at += i
+	} else {
+		m.addupdated_at = &i
+	}
+}
+
+// AddedUpdatedAt returns the value that was added to the "updated_at" field in this mutation.
+func (m *WikiSpaceMutation) AddedUpdatedAt() (r int64, exists bool) {
+	v := m.addupdated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetUpdatedAt resets all changes to the "updated_at" field.
+func (m *WikiSpaceMutation) ResetUpdatedAt() {
+	m.updated_at = nil
+	m.addupdated_at = nil
+}
+
+// SetDeletedAt sets the "deleted_at" field.
+func (m *WikiSpaceMutation) SetDeletedAt(i int64) {
+	m.deleted_at = &i
+	m.adddeleted_at = nil
+}
+
+// DeletedAt returns the value of the "deleted_at" field in the mutation.
+func (m *WikiSpaceMutation) DeletedAt() (r int64, exists bool) {
+	v := m.deleted_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDeletedAt returns the old "deleted_at" field's value of the WikiSpace entity.
+// If the WikiSpace object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WikiSpaceMutation) OldDeletedAt(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDeletedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDeletedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDeletedAt: %w", err)
+	}
+	return oldValue.DeletedAt, nil
+}
+
+// AddDeletedAt adds i to the "deleted_at" field.
+func (m *WikiSpaceMutation) AddDeletedAt(i int64) {
+	if m.adddeleted_at != nil {
+		*m.adddeleted_at += i
+	} else {
+		m.adddeleted_at = &i
+	}
+}
+
+// AddedDeletedAt returns the value that was added to the "deleted_at" field in this mutation.
+func (m *WikiSpaceMutation) AddedDeletedAt() (r int64, exists bool) {
+	v := m.adddeleted_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetDeletedAt resets all changes to the "deleted_at" field.
+func (m *WikiSpaceMutation) ResetDeletedAt() {
+	m.deleted_at = nil
+	m.adddeleted_at = nil
+}
+
+// ClearOwner clears the "owner" edge to the Account entity.
+func (m *WikiSpaceMutation) ClearOwner() {
+	m.clearedowner = true
+	m.clearedFields[wikispace.FieldOwnerID] = struct{}{}
+}
+
+// OwnerCleared reports if the "owner" edge to the Account entity was cleared.
+func (m *WikiSpaceMutation) OwnerCleared() bool {
+	return m.clearedowner
+}
+
+// OwnerIDs returns the "owner" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// OwnerID instead. It exists only for internal usage by the builders.
+func (m *WikiSpaceMutation) OwnerIDs() (ids []string) {
+	if id := m.owner; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetOwner resets all changes to the "owner" edge.
+func (m *WikiSpaceMutation) ResetOwner() {
+	m.owner = nil
+	m.clearedowner = false
+}
+
+// Where appends a list predicates to the WikiSpaceMutation builder.
+func (m *WikiSpaceMutation) Where(ps ...predicate.WikiSpace) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the WikiSpaceMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *WikiSpaceMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.WikiSpace, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *WikiSpaceMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *WikiSpaceMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (WikiSpace).
+func (m *WikiSpaceMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *WikiSpaceMutation) Fields() []string {
+	fields := make([]string, 0, 6)
+	if m.owner != nil {
+		fields = append(fields, wikispace.FieldOwnerID)
+	}
+	if m.name != nil {
+		fields = append(fields, wikispace.FieldName)
+	}
+	if m.description != nil {
+		fields = append(fields, wikispace.FieldDescription)
+	}
+	if m.created_at != nil {
+		fields = append(fields, wikispace.FieldCreatedAt)
+	}
+	if m.updated_at != nil {
+		fields = append(fields, wikispace.FieldUpdatedAt)
+	}
+	if m.deleted_at != nil {
+		fields = append(fields, wikispace.FieldDeletedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *WikiSpaceMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case wikispace.FieldOwnerID:
+		return m.OwnerID()
+	case wikispace.FieldName:
+		return m.Name()
+	case wikispace.FieldDescription:
+		return m.Description()
+	case wikispace.FieldCreatedAt:
+		return m.CreatedAt()
+	case wikispace.FieldUpdatedAt:
+		return m.UpdatedAt()
+	case wikispace.FieldDeletedAt:
+		return m.DeletedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *WikiSpaceMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case wikispace.FieldOwnerID:
+		return m.OldOwnerID(ctx)
+	case wikispace.FieldName:
+		return m.OldName(ctx)
+	case wikispace.FieldDescription:
+		return m.OldDescription(ctx)
+	case wikispace.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case wikispace.FieldUpdatedAt:
+		return m.OldUpdatedAt(ctx)
+	case wikispace.FieldDeletedAt:
+		return m.OldDeletedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown WikiSpace field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *WikiSpaceMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case wikispace.FieldOwnerID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOwnerID(v)
+		return nil
+	case wikispace.FieldName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetName(v)
+		return nil
+	case wikispace.FieldDescription:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDescription(v)
+		return nil
+	case wikispace.FieldCreatedAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case wikispace.FieldUpdatedAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedAt(v)
+		return nil
+	case wikispace.FieldDeletedAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDeletedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown WikiSpace field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *WikiSpaceMutation) AddedFields() []string {
+	var fields []string
+	if m.addcreated_at != nil {
+		fields = append(fields, wikispace.FieldCreatedAt)
+	}
+	if m.addupdated_at != nil {
+		fields = append(fields, wikispace.FieldUpdatedAt)
+	}
+	if m.adddeleted_at != nil {
+		fields = append(fields, wikispace.FieldDeletedAt)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *WikiSpaceMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case wikispace.FieldCreatedAt:
+		return m.AddedCreatedAt()
+	case wikispace.FieldUpdatedAt:
+		return m.AddedUpdatedAt()
+	case wikispace.FieldDeletedAt:
+		return m.AddedDeletedAt()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *WikiSpaceMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case wikispace.FieldCreatedAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddCreatedAt(v)
+		return nil
+	case wikispace.FieldUpdatedAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddUpdatedAt(v)
+		return nil
+	case wikispace.FieldDeletedAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddDeletedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown WikiSpace numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *WikiSpaceMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *WikiSpaceMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *WikiSpaceMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown WikiSpace nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *WikiSpaceMutation) ResetField(name string) error {
+	switch name {
+	case wikispace.FieldOwnerID:
+		m.ResetOwnerID()
+		return nil
+	case wikispace.FieldName:
+		m.ResetName()
+		return nil
+	case wikispace.FieldDescription:
+		m.ResetDescription()
+		return nil
+	case wikispace.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case wikispace.FieldUpdatedAt:
+		m.ResetUpdatedAt()
+		return nil
+	case wikispace.FieldDeletedAt:
+		m.ResetDeletedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown WikiSpace field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *WikiSpaceMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.owner != nil {
+		edges = append(edges, wikispace.EdgeOwner)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *WikiSpaceMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case wikispace.EdgeOwner:
+		if id := m.owner; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *WikiSpaceMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *WikiSpaceMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *WikiSpaceMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.clearedowner {
+		edges = append(edges, wikispace.EdgeOwner)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *WikiSpaceMutation) EdgeCleared(name string) bool {
+	switch name {
+	case wikispace.EdgeOwner:
+		return m.clearedowner
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *WikiSpaceMutation) ClearEdge(name string) error {
+	switch name {
+	case wikispace.EdgeOwner:
+		m.ClearOwner()
+		return nil
+	}
+	return fmt.Errorf("unknown WikiSpace unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *WikiSpaceMutation) ResetEdge(name string) error {
+	switch name {
+	case wikispace.EdgeOwner:
+		m.ResetOwner()
+		return nil
+	}
+	return fmt.Errorf("unknown WikiSpace edge %s", name)
 }

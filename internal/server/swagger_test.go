@@ -15,11 +15,11 @@ func TestSwaggerRoutes(t *testing.T) {
 		path, mediaType string
 		docsPage        bool
 	}{
-		{"/rpc/swagger/", "text/html", true},
-		{"/rpc/swagger/api.json", "application/json", false},
-		{"/rpc/swagger/docs.css", "text/css", false},
-		{"/rpc/swagger/docs.js", "text/javascript", false},
-		{"/rpc/swagger/rapidoc-min.js", "text/javascript", false},
+		{"/api/rpc/swagger/", "text/html", true},
+		{"/api/rpc/swagger/api.json", "application/json", false},
+		{"/api/rpc/swagger/docs.css", "text/css", false},
+		{"/api/rpc/swagger/docs.js", "text/javascript", false},
+		{"/api/rpc/swagger/rapidoc-min.js", "text/javascript", false},
 	}
 	for _, test := range tests {
 		for _, method := range []string{http.MethodGet, http.MethodHead} {
@@ -41,17 +41,17 @@ func TestSwaggerRoutes(t *testing.T) {
 	}
 
 	redirect := httptest.NewRecorder()
-	handler.ServeHTTP(redirect, httptest.NewRequest(http.MethodGet, "/rpc/swagger?view=compact", nil))
-	if redirect.Code != http.StatusTemporaryRedirect || redirect.Header().Get("Location") != "/rpc/swagger/?view=compact" {
+	handler.ServeHTTP(redirect, httptest.NewRequest(http.MethodGet, "/api/rpc/swagger?view=compact", nil))
+	if redirect.Code != http.StatusTemporaryRedirect || redirect.Header().Get("Location") != "/api/rpc/swagger/?view=compact" {
 		t.Fatalf("redirect status=%d, headers=%v", redirect.Code, redirect.Header())
 	}
 	unknown := httptest.NewRecorder()
-	handler.ServeHTTP(unknown, httptest.NewRequest(http.MethodGet, "/rpc/swagger/missing", nil))
+	handler.ServeHTTP(unknown, httptest.NewRequest(http.MethodGet, "/api/rpc/swagger/missing", nil))
 	if unknown.Code != http.StatusNotFound {
 		t.Fatalf("missing asset status=%d", unknown.Code)
 	}
 	post := httptest.NewRecorder()
-	handler.ServeHTTP(post, httptest.NewRequest(http.MethodPost, "/rpc/swagger/api.json", nil))
+	handler.ServeHTTP(post, httptest.NewRequest(http.MethodPost, "/api/rpc/swagger/api.json", nil))
 	if post.Code != http.StatusMethodNotAllowed || post.Header().Get("Allow") != "GET, HEAD" {
 		t.Fatalf("POST status=%d, headers=%v", post.Code, post.Header())
 	}

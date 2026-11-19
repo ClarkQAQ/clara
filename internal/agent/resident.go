@@ -321,8 +321,8 @@ func residentIdentity(ctx context.Context, client *ent.Client, conversation stri
 	return client.ResidentAgent.Query().Where(residentagent.ConversationIDEQ(conversation)).OnlyID(ctx)
 }
 
-func addRunInput(ctx context.Context, tx *ent.Tx, input *ent.Message, turn string) error {
-	if err := tx.TurnInput.Create().SetTurnID(turn).SetMessageID(input.ID).Exec(ctx); err != nil {
+func addRunInput(ctx context.Context, tx *ent.Tx, input *ent.Message, turn string, knowledgeEdit bool) error {
+	if err := tx.TurnInput.Create().SetTurnID(turn).SetMessageID(input.ID).SetKnowledgeEdit(knowledgeEdit).Exec(ctx); err != nil {
 		return err
 	}
 	current, err := tx.Run.Get(ctx, turn)
@@ -402,7 +402,7 @@ func (r *ResidentRuntime) promoteEvents(ctx context.Context) error {
 				if err := tx.Message.UpdateOneID(incoming.ID).SetTurnID(turn).Exec(ctx); err != nil {
 					return err
 				}
-				if err := addRunInput(ctx, tx, incoming, turn); err != nil {
+				if err := addRunInput(ctx, tx, incoming, turn, false); err != nil {
 					return err
 				}
 				channelInputs = true

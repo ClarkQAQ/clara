@@ -37,6 +37,10 @@ type Submission struct {
 	Draft string `json:"draft,omitempty"`
 	// Skills holds the value of the "skills" field.
 	Skills jsontext.Value `json:"skills,omitempty"`
+	// KnowledgeReferences holds the value of the "knowledge_references" field.
+	KnowledgeReferences jsontext.Value `json:"knowledge_references,omitempty"`
+	// KnowledgeEdit holds the value of the "knowledge_edit" field.
+	KnowledgeEdit bool `json:"knowledge_edit,omitempty"`
 	// Mode holds the value of the "mode" field.
 	Mode submission.Mode `json:"mode,omitempty"`
 	// Status holds the value of the "status" field.
@@ -88,9 +92,9 @@ func (*Submission) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case submission.FieldAttachments, submission.FieldSkills:
+		case submission.FieldAttachments, submission.FieldSkills, submission.FieldKnowledgeReferences:
 			values[i] = new([]byte)
-		case submission.FieldPlanMode:
+		case submission.FieldKnowledgeEdit, submission.FieldPlanMode:
 			values[i] = new(sql.NullBool)
 		case submission.FieldID, submission.FieldCreatedAt:
 			values[i] = new(sql.NullInt64)
@@ -174,6 +178,20 @@ func (_m *Submission) assignValues(columns []string, values []any) error {
 				if err := json.Unmarshal(*value, &_m.Skills); err != nil {
 					return fmt.Errorf("unmarshal field skills: %w", err)
 				}
+			}
+		case submission.FieldKnowledgeReferences:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field knowledge_references", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.KnowledgeReferences); err != nil {
+					return fmt.Errorf("unmarshal field knowledge_references: %w", err)
+				}
+			}
+		case submission.FieldKnowledgeEdit:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field knowledge_edit", values[i])
+			} else if value.Valid {
+				_m.KnowledgeEdit = value.Bool
 			}
 		case submission.FieldMode:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -302,6 +320,12 @@ func (_m *Submission) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("skills=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Skills))
+	builder.WriteString(", ")
+	builder.WriteString("knowledge_references=")
+	builder.WriteString(fmt.Sprintf("%v", _m.KnowledgeReferences))
+	builder.WriteString(", ")
+	builder.WriteString("knowledge_edit=")
+	builder.WriteString(fmt.Sprintf("%v", _m.KnowledgeEdit))
 	builder.WriteString(", ")
 	builder.WriteString("mode=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Mode))

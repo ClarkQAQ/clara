@@ -21,11 +21,11 @@ func TestMemoryAndProjectRulesEditors(t *testing.T) {
 		t.Fatal(err)
 	}
 	project := created.Msg.Sidebar.Groups[0].Id
-	projectRoute := "/library/project-instructions?project=" + project
+	projectRoute := "/api/library/project-instructions?project=" + project
 	fixture.request(t, "two", http.MethodGet, projectRoute, nil, http.StatusNotFound)
 	fixture.request(t, "two", http.MethodPut, projectRoute, []byte("foreign"), http.StatusNotFound)
 
-	for _, route := range []string{"/library/memory", projectRoute} {
+	for _, route := range []string{"/api/library/memory", projectRoute} {
 		fixture.request(t, "anonymous", http.MethodGet, route, nil, http.StatusUnauthorized)
 		initial := fixture.request(t, "one", http.MethodGet, route, nil, http.StatusOK)
 		revision := initial.Header().Get("ETag")
@@ -50,7 +50,7 @@ func TestMemoryAndProjectRulesEditors(t *testing.T) {
 		if read.Body.String() != "# 设置\n" || read.Header().Get("ETag") != saved.Header().Get("ETag") {
 			t.Fatalf("file or revision changed: %q %v", read.Body.String(), read.Header())
 		}
-		if route == "/library/memory" {
+		if route == "/api/library/memory" {
 			private := fixture.request(t, "two", http.MethodGet, route, nil, http.StatusOK)
 			if private.Body.Len() != 0 {
 				t.Fatal("memory crossed account boundary")

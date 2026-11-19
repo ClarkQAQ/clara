@@ -1,13 +1,11 @@
 package blob
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
-	"hash/crc32"
+	"io"
 	"io/fs"
 	"path"
 	"slices"
@@ -19,6 +17,7 @@ import (
 	"clara-cloud/ent"
 	storedblob "clara-cloud/ent/blob"
 	"clara-cloud/ent/file"
+	"clara-cloud/ent/sidebargroup"
 	"clara-cloud/internal/config"
 	"clara-cloud/internal/db/entstore"
 	"entgo.io/ent/dialect/sql"
@@ -33,6 +32,7 @@ const (
 	Skills              Scope = "skills"
 	Stickers            Scope = "stickers"
 	Index               Scope = "index"
+	Knowledge           Scope = "knowledge"
 	Memory              Scope = "memory"
 	ProjectInstructions Scope = "project_instructions"
 
@@ -59,6 +59,7 @@ type storage struct {
 	maxFile   int64
 	quota     int64
 	retention time.Duration
+	config    config.Env
 }
 
 type Entry struct {
@@ -77,7 +78,7 @@ func New(_ context.Context, database *entstore.Store, cfg config.Env) (*Store, e
 	if retention == 0 {
 		retention = defaultRetention
 	}
-	data := &storage{db: database, backend: backend, maxFile: cfg.MaxFileBytes, quota: cfg.QuotaStorageBytes, retention: retention}
+	data := &storage{db: database, backend: backend, maxFile: cfg.MaxFileBytes, quota: cfg.QuotaStorageBytes, retention: retention, config: cfg}
 	return &Store{ScopedStore: &ScopedStore{storage: data, kind: Space}}, nil
 }
 
@@ -116,7 +117,7 @@ func (s *ScopedStore) clean(name string) (string, error) {
 		return "", fs.ErrInvalid
 	}
 	switch s.kind {
-	case Space, Skills, Stickers:
+	case Space, Skills, Stickers, Knowledge:
 		return name, nil
 	case Index:
 		if !validIndexPath(name) {
@@ -295,44 +296,26 @@ func (s *storage) readFileBlob(ctx context.Context, name, key string, size int64
 }
 
 func (s *storage) readVerified(ctx context.Context, key string, size int64, checksum uint32) ([]byte, error) {
-	body, err := s.backend.read(ctx, key, size+1)
+	reader, err := s.openVerified(ctx, key, size, checksum)
 	if err != nil {
 		return nil, err
 	}
-	hash := sha256.Sum256(body)
-	if int64(len(body)) != size || crc32.ChecksumIEEE(body) != checksum || hex.EncodeToString(hash[:]) != key {
-		return nil, fmt.Errorf("blob integrity check failed")
-	}
-	return body, nil
+	defer reader.Close()
+	return io.ReadAll(reader)
 }
 
-// putBlob is called with the installation locked. The current transaction
-// publishes the metadata and its references only after verifying the object.
 func (s *storage) putBlob(ctx context.Context, tx *ent.Tx, body []byte, now int64, uploads *[]string) (string, error) {
-	hash := sha256.Sum256(body)
-	key := hex.EncodeToString(hash[:])
-	checksum, size := crc32.ChecksumIEEE(body), int64(len(body))
-	if _, err := s.readVerified(ctx, key, size, checksum); err != nil {
-		if !errors.Is(err, fs.ErrNotExist) {
-			return "", err
-		}
-		*uploads = append(*uploads, key)
-		if err := s.backend.put(ctx, key, body); err != nil {
-			return "", err
-		}
-		if _, err := s.readVerified(ctx, key, size, checksum); err != nil {
-			return "", err
-		}
+	source, err := sourceFromBytes(ctx, body)
+	if err != nil {
+		return "", err
 	}
-	err := tx.Blob.Create().SetID(key).SetChecksum(int64(checksum)).SetSize(size).SetTouchedAt(now).
-		OnConflictColumns(storedblob.FieldID).SetTouchedAt(now).Exec(ctx)
-	return key, err
+	return s.putBlobSource(ctx, tx, source, now, uploads)
 }
 
 func (s *storage) writeUploads(ctx context.Context, account string, run func(*ent.Tx, *[]string) error) error {
 	var uploads []string
 	err := s.writeAccount(ctx, account, true, func(tx *ent.Tx) error {
-		return run(tx, &uploads)
+		return s.publishUpload(ctx, tx, account, func() error { return run(tx, &uploads) })
 	})
 	if err == nil || len(uploads) == 0 {
 		return err
@@ -393,33 +376,94 @@ func (s *ScopedStore) WriteIfMatch(ctx context.Context, account, name string, bo
 }
 
 func (s *ScopedStore) write(ctx context.Context, account, name string, body []byte, mode fs.FileMode, parents, overwrite bool, revision string) error {
-	name, err := s.clean(name)
-	if err != nil {
-		return err
-	}
-	if name == "/" || s.kind == LegacyInstructions {
-		return fs.ErrPermission
-	}
 	if int64(len(body)) > s.maxFile {
 		return fs.ErrInvalid
 	}
+	source, err := sourceFromBytes(ctx, body)
+	if err != nil {
+		return err
+	}
+	_, err = s.writeSource(ctx, account, name, source, mode, parents, overwrite, revision)
+	return err
+}
+
+func (s *ScopedStore) WriteStream(ctx context.Context, account, name string, reader io.Reader, mode fs.FileMode, parents, overwrite bool, revision string) (string, error) {
+	if staged, ok := reader.(*uploadBody); ok && s.kind == Space {
+		meta, err := scanContent(ctx, staged, staged.size, io.Discard)
+		if err != nil {
+			return "", err
+		}
+		if meta.Size != staged.size {
+			return "", io.ErrUnexpectedEOF
+		}
+		return s.writeSource(ctx, account, name, contentSource{contentMeta: meta, stage: staged}, mode, parents, overwrite, revision)
+	}
+	limit := s.maxFile
+	if s.kind == Index {
+		limit = s.MaxIndexDocumentBytes()
+	}
+	staged, err := StageContent(ctx, reader, limit)
+	if err != nil {
+		return "", err
+	}
+	defer staged.Close()
+	return s.WriteStaged(ctx, account, name, staged, mode, parents, overwrite, revision)
+}
+
+func (s *ScopedStore) WriteStaged(ctx context.Context, account, name string, staged *StagedContent, mode fs.FileMode, parents, overwrite bool, revision string) (string, error) {
+	return s.writeSource(ctx, account, name, staged.source(), mode, parents, overwrite, revision)
+}
+
+func (s *ScopedStore) writeSource(ctx context.Context, account, name string, source contentSource, mode fs.FileMode, parents, overwrite bool, revision string) (string, error) {
+	name, err := s.clean(name)
+	if err != nil {
+		return "", err
+	}
+	if name == "/" || s.kind == LegacyInstructions {
+		return "", fs.ErrPermission
+	}
+	if source.Size > s.maxFile {
+		return "", fs.ErrInvalid
+	}
 	if s.kind.virtualTextFile() {
 		if !overwrite {
-			return fs.ErrExist
+			return "", fs.ErrExist
 		}
-		if !utf8.Valid(body) || bytes.IndexByte(body, 0) != -1 {
-			return fs.ErrInvalid
+		if err := validateText(ctx, source); err != nil {
+			return "", err
 		}
 		mode = 0600
 	}
+	var indexBody []byte
 	if s.kind == Index {
-		if err := s.validateIndexDocument(name, body); err != nil {
-			return err
+		reader, err := source.open()
+		if err != nil {
+			return "", err
+		}
+		indexBody, err = io.ReadAll(io.LimitReader(reader, s.MaxIndexDocumentBytes()+1))
+		err = errors.Join(err, reader.Close())
+		if err != nil {
+			return "", err
+		}
+		if err := s.validateIndexDocument(name, indexBody); err != nil {
+			return "", err
 		}
 	}
-	return s.writeUploads(ctx, account, func(tx *ent.Tx, uploads *[]string) error {
+	var written string
+	err = s.writeUploads(ctx, account, func(tx *ent.Tx, uploads *[]string) error {
 		client := tx.Client()
-		if s.kind != ProjectInstructions {
+		if s.kind == ProjectInstructions {
+			if ctx.Value(uploadCompletionKey{}) != nil {
+				project := strings.TrimSuffix(strings.TrimPrefix(name, "/"), InstructionsPath)
+				exists, err := client.SidebarGroup.Query().Where(sidebargroup.IDEQ(project), sidebargroup.AccountIDEQ(account)).Exist(ctx)
+				if err != nil {
+					return err
+				}
+				if !exists {
+					return fs.ErrNotExist
+				}
+			}
+		} else {
 			if parents {
 				if err := s.makeDirs(ctx, tx, account, path.Dir(name), 0755); err != nil {
 					return err
@@ -447,15 +491,17 @@ func (s *ScopedStore) write(ctx context.Context, account, name string, body []by
 			return fs.ErrExist
 		}
 		now := time.Now().UnixMilli()
-		if err := s.checkQuota(ctx, client, account, int64(len(body))-previous.Size, now); err != nil {
+		if err := s.checkQuota(ctx, client, account, source.Size-previous.Size, now); err != nil {
 			return err
 		}
-		key, err := s.putBlob(ctx, tx, body, now, uploads)
+		key, err := s.putBlobSource(ctx, tx, source, now, uploads)
 		if err != nil {
 			return err
 		}
+		written = key
+		setUploadRevision(ctx, key)
 		if s.kind == Index {
-			if err := putIndexDocument(ctx, tx, key, body); err != nil {
+			if err := putIndexDocument(ctx, tx, key, indexBody); err != nil {
 				return err
 			}
 		}
@@ -475,6 +521,7 @@ func (s *ScopedStore) write(ctx context.Context, account, name string, body []by
 		}
 		return nil
 	})
+	return written, err
 }
 
 func (s *ScopedStore) isDirectory(ctx context.Context, client *ent.Client, account, name string) error {

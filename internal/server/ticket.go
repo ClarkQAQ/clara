@@ -5,31 +5,47 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/base64"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"io/fs"
 	"net/http"
-	"net/url"
 	"strings"
 	"time"
 
 	"clara-cloud/internal/agent"
+	"clara-cloud/internal/apipath"
 	"clara-cloud/internal/blob"
 	v1 "clara-cloud/internal/rpc/clara/v1"
 	"connectrpc.com/connect"
 )
 
+const downloadLifetime = 10 * time.Minute
+
+var errDownloadKey = errors.New("WEB_SESSION_KEY is not configured")
+
 type downloadTicket struct {
 	Account string
-	Path    string
-	Hash    string
+	Path    string `json:",omitempty"`
+	Hash    string `json:",omitempty"`
 	Expiry  int64
+	Target  transferTarget `json:",omitzero"`
+	Purpose string         `json:",omitempty"`
 }
 
 func (s *Server) downloadKey() ([]byte, error) {
-	key, err := base64.StdEncoding.Strict().DecodeString(s.Auth.Config.WebSessionKey)
+	encoded := s.Auth.Config.WebSessionKey
+	fallback := encoded == ""
+	if fallback {
+		encoded = s.Auth.Config.SecretsConfigKey
+	}
+	key, err := base64.StdEncoding.Strict().DecodeString(encoded)
 	if err != nil || len(key) != 32 {
-		return nil, errors.New("WEB_SESSION_KEY is not configured")
+		return nil, errDownloadKey
+	}
+	if fallback {
+		mac := hmac.New(sha256.New, key)
+		_, _ = mac.Write([]byte("clara-file-transfer-ticket-key-v1"))
+		return mac.Sum(nil), nil
 	}
 	return key, nil
 }
@@ -49,45 +65,51 @@ func (s *Server) CreateDownload(ctx context.Context, req *connect.Request[v1.Cre
 	if err != nil || name == "/" {
 		return nil, s.rpcError(ctx, agent.ErrInvalid)
 	}
-	key, err := s.downloadKey()
-	if err != nil {
+	result, err := s.issueTransferDownload(ctx, account.ID, transferTarget{Kind: "file", Path: name}, "download")
+	if errors.Is(err, errDownloadKey) {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 	}
-	body, err := s.Blobs.Read(ctx, account.ID, name)
 	if err != nil {
 		return nil, s.rpcError(ctx, err)
 	}
-	sum := sha256.Sum256(body)
-	expires := time.Now().Add(10 * time.Minute).Unix()
-	raw, err := json.Marshal(downloadTicket{Account: account.ID, Path: name, Hash: hex.EncodeToString(sum[:]), Expiry: expires})
+	return connect.NewResponse(&v1.CreateDownloadResponse{Url: result.URL, ExpiresAt: result.ExpiresAt}), nil
+}
+
+func (s *Server) signDownloadTicket(ticket downloadTicket) (string, error) {
+	key, err := s.downloadKey()
 	if err != nil {
-		return nil, s.rpcError(ctx, err)
+		return "", err
+	}
+	raw, err := json.Marshal(ticket)
+	if err != nil {
+		return "", err
 	}
 	encoded := base64.RawURLEncoding.EncodeToString(raw)
 	signature := base64.RawURLEncoding.EncodeToString(signTicket(key, encoded))
-	path := "/library/download/" + url.PathEscape(encoded+"."+signature)
-	return connect.NewResponse(&v1.CreateDownloadResponse{Url: path, ExpiresAt: expires * 1000}), nil
+	token := encoded + "." + signature
+	if len(token) > maxDownloadTicket {
+		return "", fs.ErrInvalid
+	}
+	return apipath.Prefix + "/library/download/" + token, nil
 }
 
 func (s *Server) ticketDownload(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "private, no-store")
 	ticket, err := s.verifyTicket(r.PathValue("ticket"))
 	if err != nil {
 		http.NotFound(w, r)
 		return
 	}
-	body, err := s.Blobs.Read(r.Context(), ticket.Account, ticket.Path)
-	sum := sha256.Sum256(body)
-	if err != nil || hex.EncodeToString(sum[:]) != ticket.Hash {
-		http.NotFound(w, r)
-		return
+	if ticket.Target.Kind == "" {
+		ticket.Target = transferTarget{Kind: "file", Path: ticket.Path}
 	}
-	entry, err := s.Blobs.Stat(r.Context(), ticket.Account, ticket.Path)
-	if err != nil {
-		http.NotFound(w, r)
-		return
+	if ticket.Purpose == "" {
+		ticket.Purpose = "download"
 	}
-	serveDownload(w, r, ticket.Path, entry.Modified, body)
+	s.serveDownloadTicket(w, r, ticket)
 }
+
+const maxDownloadTicket = 8192
 
 func (s *Server) verifyTicket(raw string) (downloadTicket, error) {
 	var ticket downloadTicket
@@ -96,7 +118,7 @@ func (s *Server) verifyTicket(raw string) (downloadTicket, error) {
 		return ticket, err
 	}
 	value, signature, ok := strings.Cut(raw, ".")
-	if !ok || len(raw) > 8192 {
+	if !ok || len(raw) > maxDownloadTicket {
 		return ticket, agent.ErrInvalid
 	}
 	auth, err := base64.RawURLEncoding.DecodeString(signature)

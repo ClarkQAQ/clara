@@ -107,6 +107,7 @@ func (s *Service) Recall(ctx context.Context, account, current string, in Messag
 	err := s.DB.Read(ctx, func(tx *ent.Tx) error {
 		client := tx.Client()
 		scope := ""
+		var temporary bool
 		if current != "" {
 			chat, err := tx.Conversation.Query().Where(conversation.AccountIDEQ(account), conversation.IDEQ(current)).Only(ctx)
 			if ent.IsNotFound(err) {
@@ -120,12 +121,13 @@ func (s *Service) Recall(ctx context.Context, account, current string, in Messag
 				return err
 			}
 			root = workspaceRoot(project)
-			if chat.Temporary {
+			temporary = chat.Temporary
+			if temporary || chat.KnowledgePageID != "" {
 				scope = chat.ID
 			}
 		}
 		var err error
-		rows, err = recallRows(ctx, client, account, scope, in)
+		rows, err = recallRows(ctx, client, account, scope, temporary, in)
 		if err != nil {
 			return err
 		}
@@ -223,10 +225,12 @@ func recallMessageReactions(ctx context.Context, client *ent.Client, rows []*ent
 	return reactions, nil
 }
 
-func recallRows(ctx context.Context, client *ent.Client, account, scope string, in MessageSearch) ([]*ent.Message, error) {
-	chats := client.Conversation.Query().Where(conversation.AccountIDEQ(account), conversation.TemporaryEQ(scope != ""))
+func recallRows(ctx context.Context, client *ent.Client, account, scope string, temporary bool, in MessageSearch) ([]*ent.Message, error) {
+	chats := client.Conversation.Query().Where(conversation.AccountIDEQ(account), conversation.TemporaryEQ(temporary))
 	if scope != "" {
 		chats.Where(conversation.IDEQ(scope))
+	} else {
+		chats.Where(conversation.KnowledgePageIDEQ(""))
 	}
 	rows := chats.QueryMessages().Where(message.RoleIn("user", "assistant", "clara", "channel", "attachment"))
 	if in.Owner != "" {

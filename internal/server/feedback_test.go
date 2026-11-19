@@ -39,7 +39,7 @@ func TestMessageFeedbackRPC(t *testing.T) {
 	app := &Server{Auth: accounts, Agents: agents, Log: slog.Default()}
 	httpServer := httptest.NewServer(app.Handler(cfg))
 	defer httpServer.Close()
-	client := clarav1connect.NewCloudServiceClient(httpServer.Client(), httpServer.URL+"/rpc")
+	client := clarav1connect.NewCloudServiceClient(httpServer.Client(), httpServer.URL+"/api/rpc")
 	chat, err := agents.Create(ctx, owner.ID, "快照标题", false)
 	if err != nil {
 		t.Fatal(err)

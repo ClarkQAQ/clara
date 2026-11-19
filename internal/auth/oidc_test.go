@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strings"
 	"testing"
 	"time"
 
@@ -21,6 +22,7 @@ import (
 )
 
 func TestOIDCFirstAccountIsAdministrator(t *testing.T) {
+	const callbackURL = "http://localhost/api/oidc/fixture/callback"
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
 		t.Fatal(err)
@@ -43,6 +45,9 @@ func TestOIDCFirstAccountIsAdministrator(t *testing.T) {
 				"n": encode(key.N.Bytes()), "e": encode(big.NewInt(int64(key.E)).Bytes()),
 			}}}
 		case "/token":
+			if redirect := r.FormValue("redirect_uri"); redirect != callbackURL {
+				t.Errorf("token exchange redirect_uri = %q, want %q", redirect, callbackURL)
+			}
 			claims, err := json.Marshal(map[string]any{
 				"iss": provider.URL, "aud": "fixture", "sub": "new-user",
 				"nonce": r.FormValue("code"), "email": "oidc@example.test", "email_verified": true,
@@ -81,18 +86,33 @@ func TestOIDCFirstAccountIsAdministrator(t *testing.T) {
 		t.Fatal(err)
 	}
 	start := httptest.NewRecorder()
-	service.ServeHTTP(start, httptest.NewRequest(http.MethodGet, "/oidc/fixture/start", nil))
+	service.ServeHTTP(start, httptest.NewRequest(http.MethodGet, "/api/oidc/fixture/start", nil))
 	redirect, err := start.Result().Location()
 	if err != nil || start.Code != http.StatusFound {
 		t.Fatalf("start: %d, %v", start.Code, err)
 	}
+	if uri := redirect.Query().Get("redirect_uri"); uri != callbackURL {
+		t.Fatalf("authorization redirect_uri = %q, want %q", uri, callbackURL)
+	}
+	cookies := start.Result().Cookies()
+	if len(cookies) != 1 || cookies[0].Name != stateCookie || cookies[0].Path != "/api/oidc/" {
+		t.Fatalf("unexpected OIDC state cookies: %v", cookies)
+	}
 	params := url.Values{"state": {redirect.Query().Get("state")}, "code": {redirect.Query().Get("nonce")}}
-	callback := httptest.NewRequest(http.MethodGet, "/oidc/fixture/callback?"+params.Encode(), nil)
-	callback.AddCookie(start.Result().Cookies()[0])
+	callback := httptest.NewRequest(http.MethodGet, "/api/oidc/fixture/callback?"+params.Encode(), nil)
+	callback.AddCookie(cookies[0])
 	result := httptest.NewRecorder()
 	service.ServeHTTP(result, callback)
 	if result.Code != http.StatusFound {
 		t.Fatalf("callback: %d %s", result.Code, result.Body.String())
+	}
+	destination, err := result.Result().Location()
+	if err != nil || destination.Host != "localhost" || destination.Path != "" || !strings.HasPrefix(destination.Fragment, "auth=") {
+		t.Fatalf("callback should return to the SPA: %v (%v)", destination, err)
+	}
+	expired := result.Result().Cookies()
+	if len(expired) != 1 || expired[0].Name != stateCookie || expired[0].Path != cookies[0].Path || expired[0].MaxAge != -1 {
+		t.Fatalf("OIDC state cookie was not cleared at its original path: %v", expired)
 	}
 	account, err := store.Account.Query().Where(entaccount.EmailEQ("oidc@example.test")).Only(ctx)
 	if err != nil || !account.Admin || account.PasswordHash != "" {

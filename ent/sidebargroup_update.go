@@ -7,11 +7,13 @@ import (
 	"clara-cloud/ent/predicate"
 	"clara-cloud/ent/sidebargroup"
 	"context"
+	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
+	"entgo.io/ent/dialect/sql/sqljson"
 	"entgo.io/ent/schema/field"
 )
 
@@ -148,6 +150,24 @@ func (_u *SidebarGroupUpdate) SetNillableWorkspaceAccess(v *bool) *SidebarGroupU
 	return _u
 }
 
+// SetKnowledgeReferences sets the "knowledge_references" field.
+func (_u *SidebarGroupUpdate) SetKnowledgeReferences(v jsontext.Value) *SidebarGroupUpdate {
+	_u.mutation.SetKnowledgeReferences(v)
+	return _u
+}
+
+// AppendKnowledgeReferences appends value to the "knowledge_references" field.
+func (_u *SidebarGroupUpdate) AppendKnowledgeReferences(v jsontext.Value) *SidebarGroupUpdate {
+	_u.mutation.AppendKnowledgeReferences(v)
+	return _u
+}
+
+// ClearKnowledgeReferences clears the value of the "knowledge_references" field.
+func (_u *SidebarGroupUpdate) ClearKnowledgeReferences() *SidebarGroupUpdate {
+	_u.mutation.ClearKnowledgeReferences()
+	return _u
+}
+
 // SetAccount sets the "account" edge to the Account entity.
 func (_u *SidebarGroupUpdate) SetAccount(v *Account) *SidebarGroupUpdate {
 	return _u.SetAccountID(v.ID)
@@ -240,6 +260,17 @@ func (_u *SidebarGroupUpdate) sqlSave(ctx context.Context) (_node int, err error
 	}
 	if value, ok := _u.mutation.WorkspaceAccess(); ok {
 		_spec.SetField(sidebargroup.FieldWorkspaceAccess, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.KnowledgeReferences(); ok {
+		_spec.SetField(sidebargroup.FieldKnowledgeReferences, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedKnowledgeReferences(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, sidebargroup.FieldKnowledgeReferences, value)
+		})
+	}
+	if _u.mutation.KnowledgeReferencesCleared() {
+		_spec.ClearField(sidebargroup.FieldKnowledgeReferences, field.TypeJSON)
 	}
 	if _u.mutation.AccountCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -411,6 +442,24 @@ func (_u *SidebarGroupUpdateOne) SetNillableWorkspaceAccess(v *bool) *SidebarGro
 	return _u
 }
 
+// SetKnowledgeReferences sets the "knowledge_references" field.
+func (_u *SidebarGroupUpdateOne) SetKnowledgeReferences(v jsontext.Value) *SidebarGroupUpdateOne {
+	_u.mutation.SetKnowledgeReferences(v)
+	return _u
+}
+
+// AppendKnowledgeReferences appends value to the "knowledge_references" field.
+func (_u *SidebarGroupUpdateOne) AppendKnowledgeReferences(v jsontext.Value) *SidebarGroupUpdateOne {
+	_u.mutation.AppendKnowledgeReferences(v)
+	return _u
+}
+
+// ClearKnowledgeReferences clears the value of the "knowledge_references" field.
+func (_u *SidebarGroupUpdateOne) ClearKnowledgeReferences() *SidebarGroupUpdateOne {
+	_u.mutation.ClearKnowledgeReferences()
+	return _u
+}
+
 // SetAccount sets the "account" edge to the Account entity.
 func (_u *SidebarGroupUpdateOne) SetAccount(v *Account) *SidebarGroupUpdateOne {
 	return _u.SetAccountID(v.ID)
@@ -533,6 +582,17 @@ func (_u *SidebarGroupUpdateOne) sqlSave(ctx context.Context) (_node *SidebarGro
 	}
 	if value, ok := _u.mutation.WorkspaceAccess(); ok {
 		_spec.SetField(sidebargroup.FieldWorkspaceAccess, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.KnowledgeReferences(); ok {
+		_spec.SetField(sidebargroup.FieldKnowledgeReferences, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedKnowledgeReferences(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, sidebargroup.FieldKnowledgeReferences, value)
+		})
+	}
+	if _u.mutation.KnowledgeReferencesCleared() {
+		_spec.ClearField(sidebargroup.FieldKnowledgeReferences, field.TypeJSON)
 	}
 	if _u.mutation.AccountCleared() {
 		edge := &sqlgraph.EdgeSpec{

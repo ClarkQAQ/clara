@@ -434,6 +434,16 @@ func WorkspaceAccessNEQ(v bool) predicate.SidebarGroup {
 	return predicate.SidebarGroup(sql.FieldNEQ(FieldWorkspaceAccess, v))
 }
 
+// KnowledgeReferencesIsNil applies the IsNil predicate on the "knowledge_references" field.
+func KnowledgeReferencesIsNil() predicate.SidebarGroup {
+	return predicate.SidebarGroup(sql.FieldIsNull(FieldKnowledgeReferences))
+}
+
+// KnowledgeReferencesNotNil applies the NotNil predicate on the "knowledge_references" field.
+func KnowledgeReferencesNotNil() predicate.SidebarGroup {
+	return predicate.SidebarGroup(sql.FieldNotNull(FieldKnowledgeReferences))
+}
+
 // HasAccount applies the HasEdge predicate on the "account" edge.
 func HasAccount() predicate.SidebarGroup {
 	return predicate.SidebarGroup(func(s *sql.Selector) {

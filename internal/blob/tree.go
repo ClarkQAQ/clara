@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"path"
 	"slices"
 	"strings"
@@ -27,9 +28,10 @@ var (
 )
 
 type TreeFile struct {
-	Path string
-	Mode fs.FileMode
-	Body []byte
+	Path   string
+	Mode   fs.FileMode
+	Body   []byte
+	Source *StagedContent
 }
 
 type Tree struct {
@@ -141,28 +143,7 @@ func (s *ScopedStore) ReadTrees(ctx context.Context, account string, roots []str
 	}
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	snapshots := make(map[string][]treeEntry, len(roots))
-	err = s.db.Read(ctx, func(tx *ent.Tx) error {
-		remainingBytes, remainingEntries := int64(MaxTreeBytes), MaxTreeEntries
-		for _, root := range roots {
-			entries, err := s.readTreeEntries(ctx, tx.Client(), account, root, remainingEntries)
-			if err != nil {
-				return err
-			}
-			if len(entries) == 0 {
-				return fs.ErrNotExist
-			}
-			remainingEntries -= len(entries)
-			for _, entry := range entries {
-				if entry.size > remainingBytes {
-					return ErrTreeLimit
-				}
-				remainingBytes -= entry.size
-			}
-			snapshots[root] = entries
-		}
-		return nil
-	})
+	snapshots, err := s.treeSnapshot(ctx, account, roots)
 	if err != nil {
 		return nil, err
 	}
@@ -185,6 +166,47 @@ func (s *ScopedStore) ReadTrees(ctx context.Context, account string, roots []str
 	return trees, nil
 }
 
+func (s *ScopedStore) treeSnapshot(ctx context.Context, account string, roots []string) (map[string][]treeEntry, error) {
+	snapshots := make(map[string][]treeEntry, len(roots))
+	err := s.db.Read(ctx, func(tx *ent.Tx) error {
+		remainingBytes, remainingEntries := int64(MaxTreeBytes), MaxTreeEntries
+		for _, root := range roots {
+			entries, err := s.readTreeEntries(ctx, tx.Client(), account, root, remainingEntries)
+			if err != nil {
+				return err
+			}
+			if len(entries) == 0 {
+				return fs.ErrNotExist
+			}
+			remainingEntries -= len(entries)
+			for _, entry := range entries {
+				if entry.size > remainingBytes {
+					return ErrTreeLimit
+				}
+				remainingBytes -= entry.size
+			}
+			snapshots[root] = entries
+		}
+		return nil
+	})
+	return snapshots, err
+}
+
+func TreeContentRevision(versions map[string]string) string {
+	hash := sha256.New()
+	for _, root := range slices.Sorted(maps.Keys(versions)) {
+		_, _ = fmt.Fprintf(hash, "%q\x00%s\n", root, versions[root])
+	}
+	return hex.EncodeToString(hash.Sum(nil))
+}
+
+func treeFileSize(file TreeFile) int64 {
+	if file.Source != nil {
+		return file.Source.Size
+	}
+	return int64(len(file.Body))
+}
+
 func (s *ScopedStore) prepareTree(update TreeUpdate, remaining *int, remainingBytes *int64) ([]treeEntry, error) {
 	files := make(map[string]TreeFile, len(update.Files))
 	for _, file := range update.Files {
@@ -205,7 +227,7 @@ func (s *ScopedStore) prepareTree(update TreeUpdate, remaining *int, remainingBy
 		(*remaining)--
 		switch file.Mode.Type() {
 		case fs.ModeDir:
-			if len(file.Body) != 0 {
+			if len(file.Body) != 0 || file.Source != nil {
 				return nil, fs.ErrInvalid
 			}
 			file.Mode = fs.ModeDir | file.Mode.Perm()
@@ -213,7 +235,10 @@ func (s *ScopedStore) prepareTree(update TreeUpdate, remaining *int, remainingBy
 			if clean == "/" {
 				return nil, fs.ErrInvalid
 			}
-			size := int64(len(file.Body))
+			size := treeFileSize(file)
+			if file.Source != nil && (len(file.Body) != 0 || s.kind != Skills) {
+				return nil, fs.ErrInvalid
+			}
 			if size > s.maxFile || size > *remainingBytes {
 				return nil, ErrTreeLimit
 			}
@@ -258,7 +283,7 @@ func (s *ScopedStore) prepareTree(update TreeUpdate, remaining *int, remainingBy
 	}
 	entries := make([]treeEntry, 0, len(files))
 	for _, file := range files {
-		entries = append(entries, treeEntry{TreeFile: file, size: int64(len(file.Body))})
+		entries = append(entries, treeEntry{TreeFile: file, size: treeFileSize(file)})
 	}
 	slices.SortFunc(entries, func(a, b treeEntry) int { return strings.Compare(a.Path, b.Path) })
 	return entries, nil
@@ -325,7 +350,13 @@ func (s *ScopedStore) replaceTrees(ctx context.Context, account string, updates 
 				entry := &prepared[i][j]
 				entry.modified = now
 				if !entry.Mode.IsDir() {
-					key, err := s.putBlob(ctx, tx, entry.Body, now, uploads)
+					var key string
+					var err error
+					if entry.Source != nil {
+						key, err = s.putBlobSource(ctx, tx, entry.Source.source(), now, uploads)
+					} else {
+						key, err = s.putBlob(ctx, tx, entry.Body, now, uploads)
+					}
 					if err != nil {
 						return err
 					}

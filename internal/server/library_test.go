@@ -105,7 +105,7 @@ func (f libraryFixture) request(t *testing.T, account, method, route string, bod
 
 func TestLibrarySkillZipBatchAndStaleReplacement(t *testing.T) {
 	fixture := testLibrary(t, 192)
-	const route = "/library/skills?name=writing.zip"
+	const route = "/api/library/skills?name=writing.zip"
 	initial := fixtureZip(t, archiveFile{"SKILL.md", "initial rules", 0}, archiveFile{"obsolete.txt", "old", 0})
 	fixture.request(t, "one", http.MethodPost, route, initial, 204)
 	batch := fixtureZip(t, archiveFile{"writing/SKILL.md", "new rules", 0}, archiveFile{"layout/SKILL.md", "layout rules", 0}, archiveFile{"layout/assets/example.txt", "example", 0})
@@ -134,8 +134,8 @@ func TestLibrarySkillZipBatchAndStaleReplacement(t *testing.T) {
 	if _, err := store.Stat(t.Context(), "one", "/writing/obsolete.txt"); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("overwrite left a stale file: %v", err)
 	}
-	export := fixture.request(t, "one", http.MethodGet, "/library/skills/zip?id=writing&id=layout", nil, 200)
-	fixture.request(t, "two", http.MethodGet, "/library/skills/zip?id=writing", nil, 404)
+	export := fixture.request(t, "one", http.MethodGet, "/api/library/skills/zip?id=writing&id=layout", nil, 200)
+	fixture.request(t, "two", http.MethodGet, "/api/library/skills/zip?id=writing", nil, 404)
 	fixture.request(t, "two", http.MethodPost, route, export.Body.Bytes(), 204)
 	body, err := store.Read(t.Context(), "two", "/layout/assets/example.txt")
 	if err != nil || string(body) != "example" {
@@ -151,7 +151,7 @@ func TestLibrarySkillZipBatchAndStaleReplacement(t *testing.T) {
 	if _, err := store.Stat(t.Context(), "one", "/large"); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("failed import created another package: %v", err)
 	}
-	fixture.request(t, "one", http.MethodDelete, "/library/skills?id=writing", nil, 204)
+	fixture.request(t, "one", http.MethodDelete, "/api/library/skills?id=writing", nil, 204)
 	if trash, err := fixture.app.Blobs.ListTrash(t.Context(), "one", "", 10); err != nil || len(trash) != 0 {
 		t.Fatalf("special deletion was recycled: %+v %v", trash, err)
 	}
@@ -165,26 +165,26 @@ func TestLibraryRejectsUnsafeSkillArchives(t *testing.T) {
 		{"sample/link", "../../outside", fs.ModeSymlink}, manifest, {"unrelated.txt", "wrong layout", 0},
 	} {
 		t.Run(file.name, func(t *testing.T) {
-			fixture.request(t, "one", http.MethodPost, "/library/skills?name=sample.zip", fixtureZip(t, manifest, file), 400)
+			fixture.request(t, "one", http.MethodPost, "/api/library/skills?name=sample.zip", fixtureZip(t, manifest, file), 400)
 		})
 	}
-	fixture.request(t, "one", http.MethodPost, "/library/skills?name=sample.zip", fixtureZip(t, manifest, archiveFile{"sample/large", strings.Repeat("x", (1<<20)+1), 0}), 413)
+	fixture.request(t, "one", http.MethodPost, "/api/library/skills?name=sample.zip", fixtureZip(t, manifest, archiveFile{"sample/large", strings.Repeat("x", (1<<20)+1), 0}), 413)
 }
 
 func TestLibrarySpecialVisibilityAndStickerPreview(t *testing.T) {
 	fixture := testLibrary(t, 0)
-	fixture.request(t, "", http.MethodGet, "/library/instructions", nil, 401)
-	fixture.request(t, "one", http.MethodPut, "/library/instructions", []byte("private rule"), 204)
-	if got := fixture.request(t, "two", http.MethodGet, "/library/instructions", nil, 200).Body.String(); got != "" {
+	fixture.request(t, "", http.MethodGet, "/api/library/instructions", nil, 401)
+	fixture.request(t, "one", http.MethodPut, "/api/library/instructions", []byte("private rule"), 204)
+	if got := fixture.request(t, "two", http.MethodGet, "/api/library/instructions", nil, 200).Body.String(); got != "" {
 		t.Fatalf("account instructions leaked: %q", got)
 	}
-	fixture.request(t, "one", http.MethodGet, "/files?path=/AGENTS.md", nil, 404)
-	fixture.request(t, "one", http.MethodPut, "/files?path=/AGENTS.md", []byte("ordinary file"), 204)
-	if got := fixture.request(t, "one", http.MethodGet, "/library/instructions", nil, 200).Body.String(); got != "private rule" {
+	fixture.request(t, "one", http.MethodGet, "/api/files?path=/AGENTS.md", nil, 404)
+	fixture.request(t, "one", http.MethodPut, "/api/files?path=/AGENTS.md", []byte("ordinary file"), 204)
+	if got := fixture.request(t, "one", http.MethodGet, "/api/library/instructions", nil, 200).Body.String(); got != "private rule" {
 		t.Fatalf("ordinary file overwrote instructions: %q", got)
 	}
-	fixture.request(t, "one", http.MethodDelete, "/library/instructions", nil, 405)
-	const sticker = "/library/stickers/file?path=/fun.gif"
+	fixture.request(t, "one", http.MethodDelete, "/api/library/instructions", nil, 405)
+	const sticker = "/api/library/stickers/file?path=/fun.gif"
 	fixture.request(t, "one", http.MethodPut, sticker, []byte("<svg onload='alert(1)'/>"), 415)
 	image, err := base64.StdEncoding.DecodeString("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7")
 	if err != nil {
@@ -196,9 +196,9 @@ func TestLibrarySpecialVisibilityAndStickerPreview(t *testing.T) {
 		t.Fatalf("preview format: %q", got)
 	}
 	fixture.request(t, "two", http.MethodGet, sticker, nil, 404)
-	fixture.request(t, "one", http.MethodGet, "/files?path="+url.QueryEscape("/.agents/stickers/fun.gif"), nil, 404)
+	fixture.request(t, "one", http.MethodGet, "/api/files?path="+url.QueryEscape("/.agents/stickers/fun.gif"), nil, 404)
 	fixture.request(t, "one", http.MethodDelete, sticker, nil, 204)
-	fixture.request(t, "one", http.MethodDelete, "/files?path=/AGENTS.md", nil, 204)
+	fixture.request(t, "one", http.MethodDelete, "/api/files?path=/AGENTS.md", nil, 204)
 	trash, err := fixture.app.ListTrash(t.Context(), preferenceRequest(&v1.ListTrashRequest{}, fixture.token["one"]))
 	if err != nil || len(trash.Msg.Items) != 1 || trash.Msg.Items[0].Path != "/AGENTS.md" || trash.Msg.RetentionMillis != (168*time.Hour).Milliseconds() {
 		t.Fatalf("trash: %v %v", trash, err)
@@ -210,7 +210,7 @@ func TestLibrarySpecialVisibilityAndStickerPreview(t *testing.T) {
 	if _, err := fixture.app.RestoreTrash(t.Context(), preferenceRequest(&v1.RestoreTrashRequest{Id: id}, fixture.token["one"])); err != nil {
 		t.Fatal(err)
 	}
-	if got := fixture.request(t, "one", http.MethodGet, "/files?path=/AGENTS.md", nil, 200).Body.String(); got != "ordinary file" {
+	if got := fixture.request(t, "one", http.MethodGet, "/api/files?path=/AGENTS.md", nil, 200).Body.String(); got != "ordinary file" {
 		t.Fatalf("ordinary restore: %q", got)
 	}
 }

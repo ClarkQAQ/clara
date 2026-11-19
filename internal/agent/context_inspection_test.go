@@ -177,8 +177,8 @@ func TestContextInspectionRespectsIsolatedWorkspaces(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if inspectionHasPrompt(snapshot, memoryFragmentKind, "shared-memory") ||
-			slices.ContainsFunc(snapshot.Tools, func(tool ContextTool) bool { return tool.Name == "memory_search" }) {
+		if inspectionHasPrompt(snapshot, memoryFragmentKind, "shared-memory") || inspectionHasPrompt(snapshot, "account_memory", "") ||
+			slices.ContainsFunc(snapshot.Tools, func(tool ContextTool) bool { return tool.Name == "memory_search" || tool.Name == "memory_index" }) {
 			t.Fatalf("shared memory exposed in %s", conversation.Title)
 		}
 		projectPrompt := inspectionHasPrompt(snapshot, "workspace_instructions", "project-instruction-fixture")

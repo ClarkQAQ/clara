@@ -109,6 +109,26 @@ func (_c *SubmissionCreate) SetSkills(v jsontext.Value) *SubmissionCreate {
 	return _c
 }
 
+// SetKnowledgeReferences sets the "knowledge_references" field.
+func (_c *SubmissionCreate) SetKnowledgeReferences(v jsontext.Value) *SubmissionCreate {
+	_c.mutation.SetKnowledgeReferences(v)
+	return _c
+}
+
+// SetKnowledgeEdit sets the "knowledge_edit" field.
+func (_c *SubmissionCreate) SetKnowledgeEdit(v bool) *SubmissionCreate {
+	_c.mutation.SetKnowledgeEdit(v)
+	return _c
+}
+
+// SetNillableKnowledgeEdit sets the "knowledge_edit" field if the given value is not nil.
+func (_c *SubmissionCreate) SetNillableKnowledgeEdit(v *bool) *SubmissionCreate {
+	if v != nil {
+		_c.SetKnowledgeEdit(*v)
+	}
+	return _c
+}
+
 // SetMode sets the "mode" field.
 func (_c *SubmissionCreate) SetMode(v submission.Mode) *SubmissionCreate {
 	_c.mutation.SetMode(v)
@@ -295,6 +315,14 @@ func (_c *SubmissionCreate) defaults() {
 		v := submission.DefaultSkills
 		_c.mutation.SetSkills(v)
 	}
+	if _, ok := _c.mutation.KnowledgeReferences(); !ok {
+		v := submission.DefaultKnowledgeReferences
+		_c.mutation.SetKnowledgeReferences(v)
+	}
+	if _, ok := _c.mutation.KnowledgeEdit(); !ok {
+		v := submission.DefaultKnowledgeEdit
+		_c.mutation.SetKnowledgeEdit(v)
+	}
 	if _, ok := _c.mutation.Fingerprint(); !ok {
 		v := submission.DefaultFingerprint
 		_c.mutation.SetFingerprint(v)
@@ -353,6 +381,9 @@ func (_c *SubmissionCreate) check() error {
 	}
 	if _, ok := _c.mutation.Skills(); !ok {
 		return &ValidationError{Name: "skills", err: errors.New(`ent: missing required field "Submission.skills"`)}
+	}
+	if _, ok := _c.mutation.KnowledgeEdit(); !ok {
+		return &ValidationError{Name: "knowledge_edit", err: errors.New(`ent: missing required field "Submission.knowledge_edit"`)}
 	}
 	if _, ok := _c.mutation.Mode(); !ok {
 		return &ValidationError{Name: "mode", err: errors.New(`ent: missing required field "Submission.mode"`)}
@@ -461,6 +492,14 @@ func (_c *SubmissionCreate) createSpec() (*Submission, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Skills(); ok {
 		_spec.SetField(submission.FieldSkills, field.TypeJSON, value)
 		_node.Skills = value
+	}
+	if value, ok := _c.mutation.KnowledgeReferences(); ok {
+		_spec.SetField(submission.FieldKnowledgeReferences, field.TypeJSON, value)
+		_node.KnowledgeReferences = value
+	}
+	if value, ok := _c.mutation.KnowledgeEdit(); ok {
+		_spec.SetField(submission.FieldKnowledgeEdit, field.TypeBool, value)
+		_node.KnowledgeEdit = value
 	}
 	if value, ok := _c.mutation.Mode(); ok {
 		_spec.SetField(submission.FieldMode, field.TypeEnum, value)
@@ -676,6 +715,36 @@ func (u *SubmissionUpsert) SetSkills(v jsontext.Value) *SubmissionUpsert {
 // UpdateSkills sets the "skills" field to the value that was provided on create.
 func (u *SubmissionUpsert) UpdateSkills() *SubmissionUpsert {
 	u.SetExcluded(submission.FieldSkills)
+	return u
+}
+
+// SetKnowledgeReferences sets the "knowledge_references" field.
+func (u *SubmissionUpsert) SetKnowledgeReferences(v jsontext.Value) *SubmissionUpsert {
+	u.Set(submission.FieldKnowledgeReferences, v)
+	return u
+}
+
+// UpdateKnowledgeReferences sets the "knowledge_references" field to the value that was provided on create.
+func (u *SubmissionUpsert) UpdateKnowledgeReferences() *SubmissionUpsert {
+	u.SetExcluded(submission.FieldKnowledgeReferences)
+	return u
+}
+
+// ClearKnowledgeReferences clears the value of the "knowledge_references" field.
+func (u *SubmissionUpsert) ClearKnowledgeReferences() *SubmissionUpsert {
+	u.SetNull(submission.FieldKnowledgeReferences)
+	return u
+}
+
+// SetKnowledgeEdit sets the "knowledge_edit" field.
+func (u *SubmissionUpsert) SetKnowledgeEdit(v bool) *SubmissionUpsert {
+	u.Set(submission.FieldKnowledgeEdit, v)
+	return u
+}
+
+// UpdateKnowledgeEdit sets the "knowledge_edit" field to the value that was provided on create.
+func (u *SubmissionUpsert) UpdateKnowledgeEdit() *SubmissionUpsert {
+	u.SetExcluded(submission.FieldKnowledgeEdit)
 	return u
 }
 
@@ -976,6 +1045,41 @@ func (u *SubmissionUpsertOne) SetSkills(v jsontext.Value) *SubmissionUpsertOne {
 func (u *SubmissionUpsertOne) UpdateSkills() *SubmissionUpsertOne {
 	return u.Update(func(s *SubmissionUpsert) {
 		s.UpdateSkills()
+	})
+}
+
+// SetKnowledgeReferences sets the "knowledge_references" field.
+func (u *SubmissionUpsertOne) SetKnowledgeReferences(v jsontext.Value) *SubmissionUpsertOne {
+	return u.Update(func(s *SubmissionUpsert) {
+		s.SetKnowledgeReferences(v)
+	})
+}
+
+// UpdateKnowledgeReferences sets the "knowledge_references" field to the value that was provided on create.
+func (u *SubmissionUpsertOne) UpdateKnowledgeReferences() *SubmissionUpsertOne {
+	return u.Update(func(s *SubmissionUpsert) {
+		s.UpdateKnowledgeReferences()
+	})
+}
+
+// ClearKnowledgeReferences clears the value of the "knowledge_references" field.
+func (u *SubmissionUpsertOne) ClearKnowledgeReferences() *SubmissionUpsertOne {
+	return u.Update(func(s *SubmissionUpsert) {
+		s.ClearKnowledgeReferences()
+	})
+}
+
+// SetKnowledgeEdit sets the "knowledge_edit" field.
+func (u *SubmissionUpsertOne) SetKnowledgeEdit(v bool) *SubmissionUpsertOne {
+	return u.Update(func(s *SubmissionUpsert) {
+		s.SetKnowledgeEdit(v)
+	})
+}
+
+// UpdateKnowledgeEdit sets the "knowledge_edit" field to the value that was provided on create.
+func (u *SubmissionUpsertOne) UpdateKnowledgeEdit() *SubmissionUpsertOne {
+	return u.Update(func(s *SubmissionUpsert) {
+		s.UpdateKnowledgeEdit()
 	})
 }
 
@@ -1463,6 +1567,41 @@ func (u *SubmissionUpsertBulk) SetSkills(v jsontext.Value) *SubmissionUpsertBulk
 func (u *SubmissionUpsertBulk) UpdateSkills() *SubmissionUpsertBulk {
 	return u.Update(func(s *SubmissionUpsert) {
 		s.UpdateSkills()
+	})
+}
+
+// SetKnowledgeReferences sets the "knowledge_references" field.
+func (u *SubmissionUpsertBulk) SetKnowledgeReferences(v jsontext.Value) *SubmissionUpsertBulk {
+	return u.Update(func(s *SubmissionUpsert) {
+		s.SetKnowledgeReferences(v)
+	})
+}
+
+// UpdateKnowledgeReferences sets the "knowledge_references" field to the value that was provided on create.
+func (u *SubmissionUpsertBulk) UpdateKnowledgeReferences() *SubmissionUpsertBulk {
+	return u.Update(func(s *SubmissionUpsert) {
+		s.UpdateKnowledgeReferences()
+	})
+}
+
+// ClearKnowledgeReferences clears the value of the "knowledge_references" field.
+func (u *SubmissionUpsertBulk) ClearKnowledgeReferences() *SubmissionUpsertBulk {
+	return u.Update(func(s *SubmissionUpsert) {
+		s.ClearKnowledgeReferences()
+	})
+}
+
+// SetKnowledgeEdit sets the "knowledge_edit" field.
+func (u *SubmissionUpsertBulk) SetKnowledgeEdit(v bool) *SubmissionUpsertBulk {
+	return u.Update(func(s *SubmissionUpsert) {
+		s.SetKnowledgeEdit(v)
+	})
+}
+
+// UpdateKnowledgeEdit sets the "knowledge_edit" field to the value that was provided on create.
+func (u *SubmissionUpsertBulk) UpdateKnowledgeEdit() *SubmissionUpsertBulk {
+	return u.Update(func(s *SubmissionUpsert) {
+		s.UpdateKnowledgeEdit()
 	})
 }
 

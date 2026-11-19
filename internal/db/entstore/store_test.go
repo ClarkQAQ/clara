@@ -421,7 +421,7 @@ func exerciseIndexSearch(t *testing.T, store *Store) {
 	if err := store.Blob.Create().SetID("document").SetChecksum(1).SetSize(1).SetTouchedAt(1).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.IndexDocument.Create().SetDigest("document").SetName("CAFÉ").SetDescription("").SetTags("[]").SetBody("文件，含 100% 的标记").Exec(ctx); err != nil {
+	if err := store.IndexDocument.Create().SetDigest("document").SetName("CAFÉ").SetDescription("").SetTags("[]").SetBody("文件，含 100% 和 %_! 标记").Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	add := func(owner, path string, digest bool) {
@@ -441,14 +441,14 @@ func exerciseIndexSearch(t *testing.T, store *Store) {
 	add("other", "/目录/私有.md", true)
 	longPath := "/目录/" + strings.Repeat("a", 4096-len("/目录/"))
 	add("owner", longPath, true)
-	for _, term := range []string{"café", "文件", "100%", "_"} {
+	for term, want := range map[string]int{"café": 3, "文件": 3, "100%": 3, "!": 3, "%_!": 3, "%_!!": 0, "标记_": 1} {
 		page, err := store.SearchIndex(ctx, "owner", "/目录/", "", term)
-		want := 3
-		if term == "_" {
-			want = 1
-		}
 		if err != nil || len(page.Files) != want {
 			t.Fatalf("search for %q = %d results, want %d (%v)", term, len(page.Files), want, err)
+		}
+		page, err = store.SearchRankedIndex(ctx, "owner", "/目录/", "", term, 0)
+		if err != nil || len(page.Files) != want {
+			t.Fatalf("ranked search for %q = %d results, want %d (%v)", term, len(page.Files), want, err)
 		}
 	}
 	for item := range 51 {
@@ -461,6 +461,101 @@ func exerciseIndexSearch(t *testing.T, store *Store) {
 	page, err = store.SearchIndex(ctx, "owner", "/目录/分页/", page.NextPath, "")
 	if err != nil || len(page.Files) != 1 || string(page.Files[0].Path) != "/目录/分页/050" || page.NextPath != "" {
 		t.Fatalf("second index page = %d results with next path %q, %v", len(page.Files), page.NextPath, err)
+	}
+	exerciseRankedIndexSearch(t, store)
+}
+
+func exerciseRankedIndexSearch(t *testing.T, store *Store) {
+	t.Helper()
+	ctx := t.Context()
+	add := func(owner, path, title, description, tags, body string) {
+		t.Helper()
+		digest := owner + path
+		if err := store.Blob.Create().SetID(digest).SetChecksum(1).SetSize(1).SetTouchedAt(1).Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if title != "" || description != "" || tags != "" || body != "" {
+			if err := store.IndexDocument.Create().SetDigest(digest).SetName(title).SetDescription(description).
+				SetTags(tags).SetBody(body).Exec(ctx); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := store.SpecialFile.Create().SetAccountID(owner).SetKind("index").SetPath([]byte(path)).SetDigest(digest).
+			SetMode(0).SetModifiedAt(1).Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	const prefix = "/排序/"
+	const term = "  CAFÉ记忆  "
+	const match = "café记忆"
+	const exact = prefix + "z-完整标题.md"
+	const partial = prefix + "y-部分标题.md"
+	const pathMatch = prefix + "x-" + match + ".md"
+	const description = prefix + "w-描述.md"
+	const tags = prefix + "v-标签.md"
+	add("owner", exact, "CAFÉ记忆", match, `["`+match+`"]`, match)
+	add("owner", partial, "关于"+match, "", "[]", "")
+	add("owner", pathMatch, "", "", "", "")
+	add("owner", description, "", match, "[]", "")
+	add("owner", tags, "", "", `["`+match+`"]`, "")
+	add("other", prefix+"private.md", match, "", "[]", "")
+	add("owner", "/排序外/other.md", match, "", "[]", "")
+	add("owner", prefix+"absent.md", "与搜索无关", "", "[]", "")
+	if err := store.SpecialFile.Create().SetAccountID("owner").SetKind("index").SetPath([]byte(prefix + match)).
+		SetMode(0).SetModifiedAt(1).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	want := []string{exact, partial, pathMatch}
+	for i := range indexPageSize - 5 {
+		path := fmt.Sprintf("%su-描述-%02d.md", prefix, i)
+		add("owner", path, "", match, "[]", "")
+		want = append(want, path)
+	}
+	want = append(want, tags, description)
+	for i := range indexPageSize + 1 {
+		path := fmt.Sprintf("%sa-正文-%02d.md", prefix, i)
+		add("owner", path, "", "", "[]", match)
+		want = append(want, path)
+	}
+
+	var after string
+	var afterRank int
+	for i, nextRank := range []int{2, 1, 0} {
+		page, err := store.SearchRankedIndex(ctx, "owner", prefix, after, term, afterRank)
+		if err != nil {
+			t.Fatal(err)
+		}
+		end := min((i+1)*indexPageSize, len(want))
+		expected := want[i*indexPageSize : end]
+		if len(page.Files) != len(expected) || page.NextRank != nextRank {
+			t.Fatalf("ranked page %d has %d results and next rank %d, want %d and %d", i, len(page.Files), page.NextRank, len(expected), nextRank)
+		}
+		for j, file := range page.Files {
+			if string(file.Path) != expected[j] {
+				t.Fatalf("ranked page %d result %d = %q, want %q", i, j, file.Path, expected[j])
+			}
+			if file.Edges.Blob == nil || (expected[j] != pathMatch && file.Edges.Blob.Edges.IndexDocuments == nil) {
+				t.Fatalf("ranked result %q was not loaded with its document", file.Path)
+			}
+		}
+		var nextPath string
+		if nextRank != 0 {
+			nextPath = want[end-1]
+		}
+		if page.NextPath != nextPath {
+			t.Fatalf("ranked page %d next path = %q, want %q", i, page.NextPath, nextPath)
+		}
+		after, afterRank = page.NextPath, page.NextRank
+	}
+	for _, cursor := range []struct {
+		path string
+		rank int
+	}{{"", 1}, {exact, 0}, {exact, MaxIndexRank + 1}, {"/other/path.md", 1}, {prefix, 1}} {
+		if _, err := store.SearchRankedIndex(ctx, "owner", prefix, cursor.path, term, cursor.rank); err == nil {
+			t.Errorf("accepted invalid ranked cursor %+v", cursor)
+		}
 	}
 }
 

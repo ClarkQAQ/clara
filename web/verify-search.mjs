@@ -26,7 +26,7 @@ const server = spawn(binary || 'go', binary ? ['server'] : ['run', '.', 'server'
 })
 
 async function rpc(method, body, token) {
-  const response = await fetch(`${base}/rpc/clara.v1.CloudService/${method}`, {
+  const response = await fetch(`${base}/api/rpc/clara.v1.CloudService/${method}`, {
     method: 'POST', body: JSON.stringify(body),
     headers: { 'Content-Type': 'application/json', 'Connect-Protocol-Version': '1',
       ...(token ? { Authorization: 'Bearer ' + token } : {}) },
@@ -63,7 +63,7 @@ try {
     ['全局搜索图像.png', await readFile(join(root, 'web/public/assets/clara/happy.png'))],
     ['全局搜索文档.md', '# 文档内容'],
   ]) {
-    const url = new URL('/files', base)
+    const url = new URL('/api/files', base)
     url.searchParams.set('path', '/nested/' + name)
     const response = await fetch(url, { method: 'PUT', body, headers: { Authorization: 'Bearer ' + token } })
     assert(response.ok, await response.text())

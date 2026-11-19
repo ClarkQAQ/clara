@@ -1,6 +1,7 @@
 package blob
 
 import (
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -137,5 +138,70 @@ func TestIndexPaginationVersionsAndValidation(t *testing.T) {
 	}
 	if err := store.Write(ctx, "one", "/over.md", []byte(strings.Repeat("z", 1025)), 0600, false, false); !errors.Is(err, ErrQuota) {
 		t.Fatalf("account quota bypassed: %v", err)
+	}
+}
+
+func TestIndexSearchContinuesLegacyCursorInPathOrder(t *testing.T) {
+	files, _ := testLibrary(t, 0)
+	store := files.Scope(Index)
+	ctx := t.Context()
+	const term = "旅行清单"
+	for i := range 2 * indexPageSize {
+		if err := store.Write(ctx, "one", fmt.Sprintf("/low-%03d.md", i), []byte(term), 0600, false, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const firstRankedPath = "/z-first.md"
+	const secondRankedPath = "/z-second.md"
+	for _, name := range []string{firstRankedPath, secondRankedPath} {
+		if err := store.Write(ctx, "one", name, []byte("---\ntitle: "+term+"\n---\n相关内容"), 0600, false, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	search := func(cursor string) IndexPage {
+		t.Helper()
+		page, err := store.SearchIndex(ctx, "one", "/", term, cursor)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return page
+	}
+	first := search("")
+	if len(first.Files) != indexPageSize || first.Files[0].Path != firstRankedPath ||
+		first.Files[1].Path != secondRankedPath || first.NextCursor == "" {
+		t.Fatalf("first ranked page = %+v", first)
+	}
+	second := search(first.NextCursor)
+	if len(second.Files) != indexPageSize || second.Files[0].Path != "/low-048.md" || second.NextCursor == "" {
+		t.Fatalf("second ranked page = %+v", second)
+	}
+	last := search(second.NextCursor)
+	if len(last.Files) != 2 || last.Files[0].Path != "/low-098.md" ||
+		last.Files[1].Path != "/low-099.md" || last.NextCursor != "" {
+		t.Fatalf("last ranked page = %+v", last)
+	}
+
+	key := indexCursorKey("one", "/", term)
+	legacyCursor := base64.RawURLEncoding.EncodeToString([]byte(key + "/low-049.md"))
+	legacy := search(legacyCursor)
+	wantCursor := base64.RawURLEncoding.EncodeToString([]byte(key + "/low-099.md"))
+	if len(legacy.Files) != indexPageSize || legacy.Files[0].Path != "/low-050.md" || legacy.NextCursor != wantCursor {
+		t.Fatalf("legacy page = %+v", legacy)
+	}
+	last = search(legacy.NextCursor)
+	if len(last.Files) != 2 || last.Files[0].Path != firstRankedPath ||
+		last.Files[1].Path != secondRankedPath || last.NextCursor != "" {
+		t.Fatalf("last legacy page = %+v", last)
+	}
+
+	for _, invalid := range []string{"v2:0:/low-049.md", "v2:6:/low-049.md", "v2:5:/../low-049.md"} {
+		cursor := base64.RawURLEncoding.EncodeToString([]byte(key + invalid))
+		if _, err := store.SearchIndex(ctx, "one", "/", term, cursor); !errors.Is(err, fs.ErrInvalid) {
+			t.Fatalf("invalid cursor %q accepted: %v", invalid, err)
+		}
+	}
+	if _, err := store.SearchIndex(ctx, "one", "/", "旅行", first.NextCursor); !errors.Is(err, fs.ErrInvalid) {
+		t.Fatalf("cursor reused with a different query: %v", err)
 	}
 }

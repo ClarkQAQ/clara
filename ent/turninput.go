@@ -24,6 +24,8 @@ type TurnInput struct {
 	MessageID int64 `json:"message_id,omitempty"`
 	// Delivered holds the value of the "delivered" field.
 	Delivered bool `json:"delivered,omitempty"`
+	// KnowledgeEdit holds the value of the "knowledge_edit" field.
+	KnowledgeEdit bool `json:"knowledge_edit,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the TurnInputQuery when eager-loading is set.
 	Edges        TurnInputEdges `json:"edges"`
@@ -68,7 +70,7 @@ func (*TurnInput) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case turninput.FieldDelivered:
+		case turninput.FieldDelivered, turninput.FieldKnowledgeEdit:
 			values[i] = new(sql.NullBool)
 		case turninput.FieldID, turninput.FieldMessageID:
 			values[i] = new(sql.NullInt64)
@@ -112,6 +114,12 @@ func (_m *TurnInput) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field delivered", values[i])
 			} else if value.Valid {
 				_m.Delivered = value.Bool
+			}
+		case turninput.FieldKnowledgeEdit:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field knowledge_edit", values[i])
+			} else if value.Valid {
+				_m.KnowledgeEdit = value.Bool
 			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
@@ -167,6 +175,9 @@ func (_m *TurnInput) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("delivered=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Delivered))
+	builder.WriteString(", ")
+	builder.WriteString("knowledge_edit=")
+	builder.WriteString(fmt.Sprintf("%v", _m.KnowledgeEdit))
 	builder.WriteByte(')')
 	return builder.String()
 }

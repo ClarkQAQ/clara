@@ -131,6 +131,24 @@ func (_u *MessageUpdate) AppendAttachments(v jsontext.Value) *MessageUpdate {
 	return _u
 }
 
+// SetKnowledgeReferences sets the "knowledge_references" field.
+func (_u *MessageUpdate) SetKnowledgeReferences(v jsontext.Value) *MessageUpdate {
+	_u.mutation.SetKnowledgeReferences(v)
+	return _u
+}
+
+// AppendKnowledgeReferences appends value to the "knowledge_references" field.
+func (_u *MessageUpdate) AppendKnowledgeReferences(v jsontext.Value) *MessageUpdate {
+	_u.mutation.AppendKnowledgeReferences(v)
+	return _u
+}
+
+// ClearKnowledgeReferences clears the value of the "knowledge_references" field.
+func (_u *MessageUpdate) ClearKnowledgeReferences() *MessageUpdate {
+	_u.mutation.ClearKnowledgeReferences()
+	return _u
+}
+
 // SetCreatedAt sets the "created_at" field.
 func (_u *MessageUpdate) SetCreatedAt(v int64) *MessageUpdate {
 	_u.mutation.ResetCreatedAt()
@@ -534,6 +552,17 @@ func (_u *MessageUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			sqljson.Append(u, message.FieldAttachments, value)
 		})
 	}
+	if value, ok := _u.mutation.KnowledgeReferences(); ok {
+		_spec.SetField(message.FieldKnowledgeReferences, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedKnowledgeReferences(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, message.FieldKnowledgeReferences, value)
+		})
+	}
+	if _u.mutation.KnowledgeReferencesCleared() {
+		_spec.ClearField(message.FieldKnowledgeReferences, field.TypeJSON)
+	}
 	if value, ok := _u.mutation.CreatedAt(); ok {
 		_spec.SetField(message.FieldCreatedAt, field.TypeInt64, value)
 	}
@@ -871,6 +900,24 @@ func (_u *MessageUpdateOne) SetAttachments(v jsontext.Value) *MessageUpdateOne {
 // AppendAttachments appends value to the "attachments" field.
 func (_u *MessageUpdateOne) AppendAttachments(v jsontext.Value) *MessageUpdateOne {
 	_u.mutation.AppendAttachments(v)
+	return _u
+}
+
+// SetKnowledgeReferences sets the "knowledge_references" field.
+func (_u *MessageUpdateOne) SetKnowledgeReferences(v jsontext.Value) *MessageUpdateOne {
+	_u.mutation.SetKnowledgeReferences(v)
+	return _u
+}
+
+// AppendKnowledgeReferences appends value to the "knowledge_references" field.
+func (_u *MessageUpdateOne) AppendKnowledgeReferences(v jsontext.Value) *MessageUpdateOne {
+	_u.mutation.AppendKnowledgeReferences(v)
+	return _u
+}
+
+// ClearKnowledgeReferences clears the value of the "knowledge_references" field.
+func (_u *MessageUpdateOne) ClearKnowledgeReferences() *MessageUpdateOne {
+	_u.mutation.ClearKnowledgeReferences()
 	return _u
 }
 
@@ -1306,6 +1353,17 @@ func (_u *MessageUpdateOne) sqlSave(ctx context.Context) (_node *Message, err er
 		_spec.AddModifier(func(u *sql.UpdateBuilder) {
 			sqljson.Append(u, message.FieldAttachments, value)
 		})
+	}
+	if value, ok := _u.mutation.KnowledgeReferences(); ok {
+		_spec.SetField(message.FieldKnowledgeReferences, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedKnowledgeReferences(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, message.FieldKnowledgeReferences, value)
+		})
+	}
+	if _u.mutation.KnowledgeReferencesCleared() {
+		_spec.ClearField(message.FieldKnowledgeReferences, field.TypeJSON)
 	}
 	if value, ok := _u.mutation.CreatedAt(); ok {
 		_spec.SetField(message.FieldCreatedAt, field.TypeInt64, value)

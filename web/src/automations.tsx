@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNod
 import { ArrowUpRight, ChevronDown, ChevronRight, Eye, EyeOff, MoreHorizontal, Pause, Pencil, Play, Plus, RefreshCw, RotateCw, Trash2 } from 'lucide-react'
 import type { MessageInitShape } from '@bufbuild/protobuf'
 import { Code, ConnectError } from '@connectrpc/connect'
-import { api } from './api'
+import { api, apiURL } from './api'
 import { ConfirmAction, Dialog, type ConfirmActionOptions } from './dialog'
 import { useErrorReporter } from './error-provider'
 import { errorMessage, isFormError } from './errors'
@@ -367,7 +367,7 @@ function CopyField({ label, value, copyLabel }: { label: string; value: string; 
 
 function InboxEndpoint({ automationId, confirm }: { automationId: string; confirm: (action: ConfirmActionOptions) => void }) {
   const [open, setOpen] = useState(false)
-  const address = location.origin + '/automations/' + encodeURIComponent(automationId) + '/inbox'
+  const address = apiURL('/automations/' + encodeURIComponent(automationId) + '/inbox').href
   const example = [
     "curl '" + address + "' \\",
     "  -H 'Authorization: Bearer YOUR_INBOX_TOKEN' \\",

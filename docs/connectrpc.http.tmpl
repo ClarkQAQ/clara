@@ -76,7 +76,7 @@ false
 # 由 protoc-gen-doc 从 proto 生成，请修改模板或 proto 注释后重新生成。
 # 在本地测试账号上填写变量。Login 返回的 token 填入 @token，无需 Bearer 前缀。
 # 发送其他请求前，按字段说明替换占位符。
-@host = http://127.0.0.1:8080/rpc
+@host = http://127.0.0.1:8080/api/rpc
 @email = developer@example.test
 @password = replace-with-your-local-password
 @token = replace-with-session-token
@@ -87,7 +87,7 @@ false
 ### {{ .Name }}{{ if or .RequestStreaming .ResponseStreaming }}（流式）{{ end }}
 {{ template "comment" .Description -}}
 {{ if or .RequestStreaming .ResponseStreaming -}}
-# /rpc/{{ $service }}/{{ .Name }}
+# /api/rpc/{{ $service }}/{{ .Name }}
 # 请求 {{ .RequestFullType }}，响应 {{ .ResponseFullType }}。
 # 使用 Connect 客户端调用，协议见 https://connectrpc.com/docs/protocol/。
 {{ else -}}

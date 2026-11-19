@@ -8,13 +8,14 @@ import (
 	"strings"
 	"time"
 
+	"clara-cloud/internal/apipath"
 	"clara-cloud/internal/logging"
 	"connectrpc.com/connect"
 	"github.com/labstack/echo/v5"
 	"github.com/labstack/echo/v5/middleware"
 )
 
-func configureHTTPMiddleware(app *echo.Echo) {
+func configureHTTPMiddleware(app *echo.Echo, transferOrigins ...string) {
 	app.Use(func(next echo.HandlerFunc) echo.HandlerFunc {
 		return func(c *echo.Context) error {
 			c.Request().Header.Del(echo.HeaderXRequestID)
@@ -37,17 +38,21 @@ func configureHTTPMiddleware(app *echo.Echo) {
 		BeforeNextFunc: logWebSocketOpening,
 	}))
 	app.Use(middleware.RecoverWithConfig(middleware.RecoverConfig{DisableStackAll: true}))
+	policy := "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+	if len(transferOrigins) > 0 {
+		policy += "; connect-src 'self' " + strings.Join(transferOrigins, " ")
+	}
 	app.Use(middleware.SecureWithConfig(middleware.SecureConfig{
 		ContentTypeNosniff:    "nosniff",
 		ReferrerPolicy:        "no-referrer",
-		ContentSecurityPolicy: "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+		ContentSecurityPolicy: policy,
 	}))
 	app.Use(compatibleHTTPPath)
 }
 
 func logWebSocketOpening(c *echo.Context) {
 	r := c.Request()
-	if c.Path() == "/v1/*" && r.URL.Path == "/v1/responses" && r.Method == http.MethodGet && strings.EqualFold(r.Header.Get(echo.HeaderUpgrade), "websocket") {
+	if c.Path() == apipath.Prefix+"/v1/*" && r.URL.Path == apipath.Prefix+"/v1/responses" && r.Method == http.MethodGet && strings.EqualFold(r.Header.Get(echo.HeaderUpgrade), "websocket") {
 		c.Logger().DebugContext(r.Context(), "websocket request started", "route", c.Path(), "request_id", logging.RequestID(r.Context()))
 	}
 }

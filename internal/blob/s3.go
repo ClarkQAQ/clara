@@ -15,7 +15,9 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -23,11 +25,16 @@ import (
 )
 
 type objectStore struct {
-	client      *http.Client
-	endpoint    url.URL
-	prefix      string
-	region      string
-	credentials s3Credentials
+	client         *http.Client
+	address        string
+	bucket         string
+	endpoint       url.URL
+	publicEndpoint url.URL
+	cdnEndpoint    *url.URL
+	cdnSigningHost string
+	prefix         string
+	region         string
+	credentials    s3Credentials
 }
 
 func openS3Backend(cfg config.Env) (backend, error) {
@@ -48,6 +55,38 @@ func openS3Backend(cfg config.Env) (backend, error) {
 	if err != nil {
 		return nil, err
 	}
+	publicEndpoint := endpoint
+	if cfg.S3PublicEndpoint != "" {
+		publicEndpoint, err = s3BucketEndpoint("S3_PUBLIC_ENDPOINT", cfg.S3PublicEndpoint, region, cfg.S3Bucket)
+		if err != nil {
+			return nil, err
+		}
+	}
+	if cfg.S3PublicEndpoint != "" || cfg.S3UploadMode == "presigned" ||
+		(cfg.S3DownloadMode == "redirect" && (cfg.S3CDNURL == "" || !cfg.S3CDNSigned)) {
+		setting := "S3_PUBLIC_ENDPOINT"
+		if cfg.S3PublicEndpoint == "" {
+			setting = "S3_ENDPOINT"
+		}
+		if err := validateS3BrowserEndpoint(setting, publicEndpoint); err != nil {
+			return nil, err
+		}
+	}
+	var cdnEndpoint *url.URL
+	if cfg.S3CDNURL != "" {
+		cdn, err := parseS3BaseURL("S3_CDN_URL", cfg.S3CDNURL)
+		if err != nil {
+			return nil, err
+		}
+		cdn = s3BasePath(cdn)
+		if err := validateS3BrowserEndpoint("S3_CDN_URL", cdn); err != nil {
+			return nil, err
+		}
+		cdnEndpoint = &cdn
+	}
+	if err := validateS3Delivery(cfg); err != nil {
+		return nil, err
+	}
 	prefix := strings.Trim(cfg.S3Prefix, "/")
 	if prefix != "" {
 		prefix += "/"
@@ -56,9 +95,14 @@ func openS3Backend(cfg config.Env) (backend, error) {
 		client: &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error {
 			return http.ErrUseLastResponse
 		}},
-		endpoint: endpoint,
-		prefix:   prefix,
-		region:   region,
+		address:        cfg.S3Endpoint,
+		bucket:         cfg.S3Bucket,
+		endpoint:       endpoint,
+		publicEndpoint: publicEndpoint,
+		cdnEndpoint:    cdnEndpoint,
+		cdnSigningHost: cfg.S3CDNSigningHost,
+		prefix:         prefix,
+		region:         region,
 		credentials: s3Credentials{
 			accessKeyID:     cfg.S3AccessKeyID,
 			secretAccessKey: cfg.S3SecretAccessKey,
@@ -67,7 +111,65 @@ func openS3Backend(cfg config.Env) (backend, error) {
 	}, nil
 }
 
+func validateS3Delivery(cfg config.Env) error {
+	switch cfg.S3DownloadMode {
+	case "", "relay", "redirect":
+	default:
+		return errors.New("S3_DOWNLOAD_MODE must be relay or redirect")
+	}
+	switch cfg.S3UploadMode {
+	case "", "relay", "presigned":
+	default:
+		return errors.New("S3_UPLOAD_MODE must be relay or presigned")
+	}
+	if cfg.S3PresignTTL != 0 && (cfg.S3PresignTTL < time.Second || cfg.S3PresignTTL > 7*24*time.Hour) {
+		return errors.New("S3_PRESIGN_TTL must be between one second and seven days")
+	}
+	if cfg.S3CDNURL != "" && !cfg.S3CDNSigned {
+		if !isS3BucketName(cfg.S3CDNPublicBucket) || strings.EqualFold(cfg.S3CDNPublicBucket, cfg.S3Bucket) {
+			return errors.New("unsigned S3 CDN requires S3_CDN_PUBLIC_BUCKET to name a separate bucket")
+		}
+	}
+	if host := cfg.S3CDNSigningHost; host != "" {
+		parsed, err := url.Parse("https://" + host)
+		if err != nil || parsed.Host != host || !validS3BrowserHost(*parsed) {
+			return errors.New("S3_CDN_SIGNING_HOST must be a hostname with an optional port")
+		}
+	}
+	return nil
+}
+
+func validateS3BrowserEndpoint(setting string, endpoint url.URL) error {
+	if !validS3BrowserHost(endpoint) {
+		return fmt.Errorf("%s must have a browser-compatible hostname and port", setting)
+	}
+	if _, err := s3BrowserURL(endpoint, ""); err != nil {
+		return fmt.Errorf("%s: %w", setting, err)
+	}
+	return nil
+}
+
+func validS3BrowserHost(address url.URL) bool {
+	if port := address.Port(); port != "" {
+		if _, err := strconv.ParseUint(port, 10, 16); err != nil {
+			return false
+		}
+	}
+	host := address.Hostname()
+	if net.ParseIP(host) != nil {
+		return true
+	}
+	return host != "" && strings.IndexFunc(host, func(char rune) bool {
+		return !(char >= 'a' && char <= 'z' || char >= 'A' && char <= 'Z' || char >= '0' && char <= '9' ||
+			char == '.' || char == '-' || char == '_')
+	}) < 0
+}
+
 func s3Endpoint(address, region, bucket string) (url.URL, error) {
+	return s3BucketEndpoint("S3_ENDPOINT", address, region, bucket)
+}
+
+func s3BucketEndpoint(setting, address, region, bucket string) (url.URL, error) {
 	var endpoint url.URL
 	pathStyle := true
 	if address == "" {
@@ -81,29 +183,40 @@ func s3Endpoint(address, region, bucket string) (url.URL, error) {
 			pathStyle = false
 		}
 	} else {
-		parsed, err := url.Parse(address)
-		if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Hostname() == "" ||
-			parsed.User != nil || parsed.RawQuery != "" || parsed.ForceQuery || parsed.Fragment != "" {
-			return url.URL{}, errors.New("S3_ENDPOINT must be an HTTP or HTTPS base URL without credentials, query or fragment")
+		var err error
+		endpoint, err = parseS3BaseURL(setting, address)
+		if err != nil {
+			return url.URL{}, err
 		}
-		if strings.IndexFunc(parsed.Hostname(), func(char rune) bool { return char > 127 }) >= 0 {
-			return url.URL{}, errors.New("S3_ENDPOINT hostname must use ASCII or Punycode")
-		}
-		endpoint = *parsed
 	}
 
 	// Preserve the previous resolver's interpretation of the configured base path.
-	base := endpoint.Path
-	if !strings.HasSuffix(base, "/") {
-		base += "/"
-	}
-	endpoint.Path = base
-	endpoint.RawPath = escapeS3Path(base, true)
+	endpoint = s3BasePath(endpoint)
 	if pathStyle {
 		endpoint.Path += bucket + "/"
 		endpoint.RawPath += escapeS3Path(bucket, false) + "/"
 	}
 	return endpoint, nil
+}
+
+func parseS3BaseURL(setting, address string) (url.URL, error) {
+	parsed, err := url.Parse(address)
+	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Hostname() == "" ||
+		parsed.User != nil || parsed.RawQuery != "" || parsed.ForceQuery || parsed.Fragment != "" {
+		return url.URL{}, fmt.Errorf("%s must be an HTTP or HTTPS base URL without credentials, query or fragment", setting)
+	}
+	if strings.IndexFunc(parsed.Hostname(), func(char rune) bool { return char > 127 }) >= 0 {
+		return url.URL{}, fmt.Errorf("%s hostname must use ASCII or Punycode", setting)
+	}
+	return *parsed, nil
+}
+
+func s3BasePath(endpoint url.URL) url.URL {
+	if !strings.HasSuffix(endpoint.Path, "/") {
+		endpoint.Path += "/"
+	}
+	endpoint.RawPath = escapeS3Path(endpoint.Path, true)
+	return endpoint
 }
 
 func s3RequestHost(endpoint url.URL) string {
@@ -131,6 +244,18 @@ func isS3DNSLabel(value string) bool {
 	return true
 }
 
+func isS3BucketName(bucket string) bool {
+	if len(bucket) < 3 || len(bucket) > 63 || net.ParseIP(bucket) != nil {
+		return false
+	}
+	for label := range strings.SplitSeq(bucket, ".") {
+		if !isS3DNSLabel(label) {
+			return false
+		}
+	}
+	return true
+}
+
 func s3DNSSuffix(region string) string {
 	switch {
 	case strings.HasPrefix(region, "cn-"):
@@ -151,74 +276,184 @@ func s3DNSSuffix(region string) string {
 }
 
 func (s objectStore) put(ctx context.Context, key string, body []byte) error {
-	response, err := s.request(ctx, http.MethodPut, key, body)
-	if err != nil {
-		return err
+	payload := sha256.Sum256(body)
+	var md5Base64 string
+	checksum := md5.New()
+	if _, err := checksum.Write(body); err == nil {
+		md5Base64 = base64.StdEncoding.EncodeToString(checksum.Sum(nil))
 	}
-	return response.Close()
+	return s.putStream(ctx, key, bytes.NewReader(body), int64(len(body)), hex.EncodeToString(payload[:]), md5Base64)
 }
 
 func (s objectStore) read(ctx context.Context, key string, limit int64) ([]byte, error) {
-	response, err := s.request(ctx, http.MethodGet, key, nil)
+	body, err := s.open(ctx, key)
 	if err != nil {
-		var failure *s3ResponseError
-		if errors.As(err, &failure) && failure.status == http.StatusNotFound &&
-			(failure.code == "NoSuchKey" || failure.code == "NotFound") {
-			return nil, fs.ErrNotExist
-		}
 		return nil, err
 	}
-	defer response.Close()
-	return io.ReadAll(io.LimitReader(response, limit))
+	defer body.Close()
+	return io.ReadAll(io.LimitReader(body, limit))
 }
 
 func (s objectStore) remove(ctx context.Context, key string) error {
-	response, err := s.request(ctx, http.MethodDelete, key, nil)
+	return s.removeObject(ctx, s.objectKey(key))
+}
+
+func (s objectStore) objectKey(key string) string { return s.prefix + key }
+
+func (s objectStore) putStream(ctx context.Context, key string, body io.ReadSeeker, size int64, sha256Hex, md5Base64 string) error {
+	return s.putObjectStream(ctx, s.objectKey(key), body, size, sha256Hex, md5Base64)
+}
+
+func (s objectStore) putObjectStream(ctx context.Context, key string, body io.ReadSeeker, size int64, sha256Hex, md5Base64 string) error {
+	checksum, err := hex.DecodeString(sha256Hex)
+	if err != nil || len(checksum) != sha256.Size || size < 0 || (size > 0 && body == nil) {
+		return errors.New("invalid S3 upload metadata")
+	}
+	headers := make(http.Header)
+	headers.Set("Content-Type", "application/octet-stream")
+	if md5Base64 != "" {
+		headers.Set("Content-MD5", md5Base64)
+	} else {
+		// FIPS-only mode disables MD5. S3 also accepts a SHA-256 checksum for Object Lock uploads.
+		headers.Set("X-Amz-Sdk-Checksum-Algorithm", "SHA256")
+		headers.Set("X-Amz-Checksum-Sha256", base64.StdEncoding.EncodeToString(checksum))
+	}
+	payload := s3Payload{body: body, size: size, hash: strings.ToLower(sha256Hex)}
+	response, err := s.request(ctx, s.endpoint, http.MethodPut, key, headers, payload)
 	if err != nil {
 		return err
 	}
-	return response.Close()
+	return response.Body.Close()
 }
 
-func (s objectStore) request(ctx context.Context, method, key string, body []byte) (io.ReadCloser, error) {
+func (s objectStore) open(ctx context.Context, key string) (io.ReadCloser, error) {
+	response, err := s.getObject(ctx, s.objectKey(key))
+	if err != nil {
+		return nil, err
+	}
+	return response.Body, nil
+}
+
+func (s objectStore) getObject(ctx context.Context, key string) (*http.Response, error) {
+	response, err := s.request(ctx, s.endpoint, http.MethodGet, key, nil, s3Payload{})
+	return response, s3ObjectError(err)
+}
+
+func (s objectStore) headObject(ctx context.Context, key string) (http.Header, error) {
+	response, err := s.request(ctx, s.endpoint, http.MethodHead, key, nil, s3Payload{})
+	if err != nil {
+		return nil, s3ObjectError(err)
+	}
+	return response.Header, response.Body.Close()
+}
+
+func s3ObjectError(err error) error {
+	var failure *s3ResponseError
+	if errors.As(err, &failure) && failure.status == http.StatusNotFound &&
+		(failure.code == "NoSuchKey" || failure.code == "NotFound") {
+		return fs.ErrNotExist
+	}
+	return err
+}
+
+func (s objectStore) removeObject(ctx context.Context, key string) error {
+	return s.removeAtEndpoint(ctx, s.endpoint, key)
+}
+
+func (s objectStore) removeFromBucket(ctx context.Context, bucket, key string) error {
+	endpoint, err := s3Endpoint(s.address, s.region, bucket)
+	if err != nil {
+		return err
+	}
+	return s.removeAtEndpoint(ctx, endpoint, key)
+}
+
+func (s objectStore) removeAtEndpoint(ctx context.Context, endpoint url.URL, key string) error {
+	response, err := s.request(ctx, endpoint, http.MethodDelete, key, nil, s3Payload{})
+	if err != nil {
+		err = s3ObjectError(err)
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
+		return err
+	}
+	return response.Body.Close()
+}
+
+func s3ObjectURL(endpoint url.URL, key string) url.URL {
+	endpoint.Path += key
+	endpoint.RawPath += escapeS3Path(key, true)
+	return endpoint
+}
+
+type s3Payload struct {
+	body io.ReadSeeker
+	size int64
+	hash string
+}
+
+// The HTTP transport may close the body asynchronously. Closing this wrapper
+// before retrying keeps the next seek from racing the previous upload.
+type s3RequestBody struct {
+	mu     sync.Mutex
+	reader io.Reader
+}
+
+func (b *s3RequestBody) Read(data []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.reader == nil {
+		return 0, net.ErrClosed
+	}
+	return b.reader.Read(data)
+}
+
+func (b *s3RequestBody) Close() error {
+	b.mu.Lock()
+	b.reader = nil
+	b.mu.Unlock()
+	return nil
+}
+
+func (s objectStore) request(ctx context.Context, endpoint url.URL, method, key string, headers http.Header, payload s3Payload) (*http.Response, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	objectURL := s.endpoint
-	objectURL.Path += s.prefix + key
-	objectURL.RawPath += escapeS3Path(s.prefix+key, true)
+	objectURL := s3ObjectURL(endpoint, key)
 	address := objectURL.String()
 	host := s3RequestHost(objectURL)
-	payload := sha256.Sum256(body)
-	payloadHash := hex.EncodeToString(payload[:])
-	headers := make(http.Header)
-	if method == http.MethodPut {
-		headers.Set("Content-Type", "application/octet-stream")
-		checksum := md5.New()
-		if _, err := checksum.Write(body); err == nil {
-			headers.Set("Content-MD5", base64.StdEncoding.EncodeToString(checksum.Sum(nil)))
-		} else {
-			// FIPS-only mode disables MD5. S3 also accepts a SHA-256 checksum for Object Lock uploads.
-			headers.Set("X-Amz-Sdk-Checksum-Algorithm", "SHA256")
-			headers.Set("X-Amz-Checksum-Sha256", base64.StdEncoding.EncodeToString(payload[:]))
-		}
+	if payload.hash == "" {
+		payload.hash = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 	}
 
 	for attempt := 0; ; attempt++ {
-		req, err := http.NewRequestWithContext(ctx, method, address, bytes.NewReader(body))
+		var body io.Reader
+		if payload.size > 0 {
+			if _, err := payload.body.Seek(0, io.SeekStart); err != nil {
+				return nil, err
+			}
+			body = &s3RequestBody{reader: io.LimitReader(payload.body, payload.size)}
+		}
+		req, err := http.NewRequestWithContext(ctx, method, address, body)
 		if err != nil {
 			return nil, err
 		}
 		req.Host = host
-		req.Header = headers.Clone()
-		signS3Request(req, payloadHash, s.credentials, s.region, time.Now())
+		req.ContentLength = payload.size
+		if headers != nil {
+			req.Header = headers.Clone()
+		}
+		signS3Request(req, payload.hash, s.credentials, s.region, time.Now())
 		if method == http.MethodGet {
 			req.Header.Set("Accept-Encoding", "identity")
 		}
 		resp, err := s.client.Do(req)
+		if req.Body != nil {
+			_ = req.Body.Close()
+		}
 		if err == nil {
 			if resp.StatusCode >= 200 && resp.StatusCode < 300 {
-				return resp.Body, nil
+				return resp, nil
 			}
 			err = readS3Error(resp)
 		}

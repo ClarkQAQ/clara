@@ -32,7 +32,7 @@ func exerciseEntServerFlow(t *testing.T, dsn string) {
 	defer cancel()
 	address := startEntTestServer(t, ctx, dsn)
 	httpClient := &http.Client{}
-	client := clarav1connect.NewCloudServiceClient(httpClient, address+"/rpc")
+	client := clarav1connect.NewCloudServiceClient(httpClient, address+"/api/rpc")
 	register := func(email string) string {
 		t.Helper()
 		response, err := client.Register(ctx, connect.NewRequest(&v1.RegisterRequest{Email: email, Password: "test-flow-password"}))
@@ -45,7 +45,7 @@ func exerciseEntServerFlow(t *testing.T, dsn string) {
 	visitor := register("visitor@example.test")
 	proof := "native Ent 便携全文测试"
 	path := url.QueryEscape("/portable.md")
-	indexFile := address + "/library/index/file?path=" + path
+	indexFile := address + "/api/library/index/file?path=" + path
 	verifyEntIndex(t, ctx, httpClient, address, indexFile, proof, owner, visitor)
 
 	created, err := client.CreateConversation(ctx, testEntRequest(owner, &v1.CreateConversationRequest{Title: "Ent 巡检"}))
@@ -174,7 +174,7 @@ func verifyEntIndex(t *testing.T, ctx context.Context, client *http.Client, base
 		token string
 		want  int
 	}{{owner, 1}, {visitor, 0}} {
-		request, err = http.NewRequestWithContext(ctx, http.MethodGet, base+"/library/index?term="+url.QueryEscape(proof), nil)
+		request, err = http.NewRequestWithContext(ctx, http.MethodGet, base+"/api/library/index?term="+url.QueryEscape(proof), nil)
 		if err != nil {
 			t.Fatal(err)
 		}

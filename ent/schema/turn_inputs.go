@@ -23,6 +23,7 @@ func (TurnInput) Fields() []ent.Field {
 		field.String("turn_id"),
 		field.Int64("message_id"),
 		field.Bool("delivered").Default(false),
+		field.Bool("knowledge_edit").Default(false),
 	}
 }
 

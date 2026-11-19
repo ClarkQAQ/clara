@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"clara-cloud/internal/apipath"
 	"clara-cloud/internal/config"
 	"github.com/coreos/go-oidc/v3/oidc"
 	"golang.org/x/oauth2"
@@ -86,29 +87,33 @@ func (o *OIDC) discovery(ctx context.Context, item providerConfig) (*oidc.Provid
 		return nil, oauth2.Config{}, err
 	}
 	return provider, oauth2.Config{ClientID: item.client, ClientSecret: item.secret, Endpoint: provider.Endpoint(),
-		RedirectURL: o.base.JoinPath("oidc", item.name, "callback").String(), Scopes: []string{oidc.ScopeOpenID, "email"}}, nil
+		RedirectURL: o.base.JoinPath(oidcPath, item.name, "callback").String(), Scopes: []string{oidc.ScopeOpenID, "email"}}, nil
 }
 
-const stateCookie = "clara_oidc_state"
+const (
+	oidcPath    = apipath.Prefix + "/oidc/"
+	stateCookie = "clara_oidc_state"
+)
 
 func (o *OIDC) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		w.WriteHeader(http.StatusMethodNotAllowed)
 		return
 	}
-	route := strings.Split(strings.TrimPrefix(r.URL.Path, "/oidc/"), "/")
-	if len(route) != 2 {
+	suffix, matched := strings.CutPrefix(r.URL.Path, oidcPath)
+	name, action, separated := strings.Cut(suffix, "/")
+	if !matched || !separated {
 		http.NotFound(w, r)
 		return
 	}
-	item, ok := o.providers[route[0]]
+	item, ok := o.providers[name]
 	if !ok {
 		http.NotFound(w, r)
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	var err error
-	switch route[1] {
+	switch action {
 	case "start":
 		err = o.start(w, r, item)
 	case "callback":
@@ -150,7 +155,7 @@ func (o *OIDC) start(w http.ResponseWriter, r *http.Request, item providerConfig
 	}
 	o.attempts[state] = attempt{item.name, nonce, verifier, time.Now().Add(5 * time.Minute)}
 	o.mu.Unlock()
-	http.SetCookie(w, &http.Cookie{Name: stateCookie, Value: state, Path: "/oidc/", MaxAge: 300, HttpOnly: true, Secure: o.base.Scheme == "https", SameSite: http.SameSiteLaxMode})
+	http.SetCookie(w, &http.Cookie{Name: stateCookie, Value: state, Path: oidcPath, MaxAge: 300, HttpOnly: true, Secure: o.base.Scheme == "https", SameSite: http.SameSiteLaxMode})
 	http.Redirect(w, r, cfg.AuthCodeURL(state, oidc.Nonce(nonce), oauth2.S256ChallengeOption(verifier)), http.StatusFound)
 	return nil
 }
@@ -165,7 +170,7 @@ func (o *OIDC) callback(w http.ResponseWriter, r *http.Request, item providerCon
 	attempt, ok := o.attempts[state]
 	delete(o.attempts, state)
 	o.mu.Unlock()
-	http.SetCookie(w, &http.Cookie{Name: stateCookie, Path: "/oidc/", MaxAge: -1, HttpOnly: true, Secure: o.base.Scheme == "https", SameSite: http.SameSiteLaxMode})
+	http.SetCookie(w, &http.Cookie{Name: stateCookie, Path: oidcPath, MaxAge: -1, HttpOnly: true, Secure: o.base.Scheme == "https", SameSite: http.SameSiteLaxMode})
 	if !ok || attempt.name != item.name || time.Now().After(attempt.expires) {
 		return ErrCredentials
 	}

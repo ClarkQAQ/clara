@@ -18,8 +18,12 @@ import (
 	entsql "entgo.io/ent/dialect/sql"
 )
 
+func inConversationWorkspace(account string) predicate.Conversation {
+	return conversation.And(conversation.AccountIDEQ(account), conversation.Temporary(false), conversation.KnowledgePageIDEQ(""))
+}
+
 func listedConversations(ctx context.Context, client *ent.Client, account string) ([]*ent.Conversation, error) {
-	return client.Conversation.Query().Where(conversation.AccountIDEQ(account), conversation.Temporary(false)).
+	return client.Conversation.Query().Where(inConversationWorkspace(account)).
 		Order(ent.Desc(conversation.FieldPinned, conversation.FieldUpdatedAt), ent.Asc(conversation.FieldID)).All(ctx)
 }
 

@@ -5,6 +5,8 @@ package ent
 import (
 	"clara-cloud/ent/account"
 	"clara-cloud/ent/sidebargroup"
+	"encoding/json"
+	"encoding/json/jsontext"
 	"fmt"
 	"strings"
 
@@ -33,6 +35,8 @@ type SidebarGroup struct {
 	Pinned bool `json:"pinned,omitempty"`
 	// WorkspaceAccess holds the value of the "workspace_access" field.
 	WorkspaceAccess bool `json:"workspace_access,omitempty"`
+	// KnowledgeReferences holds the value of the "knowledge_references" field.
+	KnowledgeReferences jsontext.Value `json:"knowledge_references,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the SidebarGroupQuery when eager-loading is set.
 	Edges        SidebarGroupEdges `json:"edges"`
@@ -64,6 +68,8 @@ func (*SidebarGroup) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
+		case sidebargroup.FieldKnowledgeReferences:
+			values[i] = new([]byte)
 		case sidebargroup.FieldCollapsed, sidebargroup.FieldPinned, sidebargroup.FieldWorkspaceAccess:
 			values[i] = new(sql.NullBool)
 		case sidebargroup.FieldPosition:
@@ -139,6 +145,14 @@ func (_m *SidebarGroup) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.WorkspaceAccess = value.Bool
 			}
+		case sidebargroup.FieldKnowledgeReferences:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field knowledge_references", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.KnowledgeReferences); err != nil {
+					return fmt.Errorf("unmarshal field knowledge_references: %w", err)
+				}
+			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -203,6 +217,9 @@ func (_m *SidebarGroup) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("workspace_access=")
 	builder.WriteString(fmt.Sprintf("%v", _m.WorkspaceAccess))
+	builder.WriteString(", ")
+	builder.WriteString("knowledge_references=")
+	builder.WriteString(fmt.Sprintf("%v", _m.KnowledgeReferences))
 	builder.WriteByte(')')
 	return builder.String()
 }

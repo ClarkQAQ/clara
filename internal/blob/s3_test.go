@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/md5"
 	"crypto/sha256"
+	"crypto/sha512"
 	"errors"
 	"fmt"
 	"io"
@@ -100,7 +101,7 @@ func TestS3CompatibleRoundTrip(t *testing.T) {
 		t.Fatalf("failed upload published blob metadata: %d %v", count, err)
 	}
 	mu.Lock()
-	_, orphan := values[fmt.Sprintf("/fixture/prefix/%x", sha256.Sum256([]byte("uploaded before failure")))]
+	_, orphan := values[fmt.Sprintf("/fixture/prefix/%x", sha512.Sum512([]byte("uploaded before failure")))]
 	mu.Unlock()
 	if orphan {
 		t.Fatal("failed tree retained an unregistered object")
@@ -185,6 +186,156 @@ func TestS3SignatureV4(t *testing.T) {
 			}
 			if req.Header.Get("X-Amz-Date") != "20130524T000000Z" || req.Header.Get("X-Amz-Content-Sha256") != hash || req.Header.Get("X-Amz-Security-Token") != test.token {
 				t.Fatalf("unexpected signing headers: %v", req.Header)
+			}
+		})
+	}
+}
+
+func TestS3PresignV4(t *testing.T) {
+	const address = "https://examplebucket.s3.amazonaws.com/test.txt"
+	const signature = "aeeed9bbccd4d02ee5c0109b86d86835f995330da4c265957d157751f604d404"
+	now := time.Date(2013, time.May, 24, 0, 0, 0, 0, time.UTC)
+	credentials := s3Credentials{
+		accessKeyID:     "AKIAIOSFODNN7EXAMPLE",
+		secretAccessKey: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
+	}
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, address, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := presignS3Request(req, nil, 24*time.Hour, credentials, "us-east-1", now)
+	const want = address + "?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAIOSFODNN7EXAMPLE%2F20130524%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Date=20130524T000000Z&X-Amz-Expires=86400&X-Amz-SignedHeaders=host&X-Amz-Signature=" + signature
+	if err != nil || got != want {
+		t.Fatalf("presigned URL = %q, error %v, want %q", got, err, want)
+	}
+	if _, err := presignS3Request(req, nil, 7*24*time.Hour+time.Second, credentials, "us-east-1", now); err == nil {
+		t.Fatal("presigned a URL beyond the S3 maximum lifetime")
+	}
+	if got := canonicalS3Query(url.Values{"ab": {"1"}, "a": {"雪", "+", " "}, "z": {""}}); got != "a=%20&a=%2B&a=%E9%9B%AA&ab=1&z=" {
+		t.Fatalf("canonical query = %q", got)
+	}
+}
+
+func TestS3TransferEndpoints(t *testing.T) {
+	cfg := s3TestConfig("http://s3.internal:9000/backend")
+	cfg.S3PublicEndpoint = "https://s3.example.invalid/gateway"
+	cfg.S3CDNURL = "https://cdn.example.invalid:443/delivery"
+	cfg.S3CDNSigned = true
+	cfg.S3CDNSigningHost = "origin.example.invalid"
+	cfg.S3SessionToken = "session+token/="
+	cfg.S3UploadMode = "presigned"
+	cfg.S3DownloadMode = "redirect"
+	backend := openS3TestBackend(t, cfg).(objectStore)
+	now := time.Date(2026, time.November, 19, 3, 0, 0, 0, time.UTC)
+	key := backend.objectKey(".transfers/uploads/file %")
+	headers := http.Header{"Content-Length": {"0"}, "If-None-Match": {"*"}}
+	put, err := backend.presign(http.MethodPut, key, headers, nil, 5*time.Minute, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	putURL, err := url.Parse(put)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if putURL.Host != "s3.example.invalid" || putURL.EscapedPath() != "/gateway/fixture/prefix/.transfers/uploads/file%20%25" ||
+		putURL.Query().Get("X-Amz-Security-Token") != cfg.S3SessionToken ||
+		putURL.Query().Get("X-Amz-SignedHeaders") != "content-length;host;if-none-match" {
+		t.Fatalf("unexpected direct-upload URL %s", putURL)
+	}
+	query := url.Values{"response-content-disposition": {`attachment; filename="file.txt"`}}
+	get, err := backend.presignDownload("prefix/digest", query, 5*time.Minute, now, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	getURL, err := url.Parse(get)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if getURL.Host != "cdn.example.invalid:443" || getURL.Path != "/delivery/prefix/digest" ||
+		getURL.Query().Get("response-content-disposition") != query.Get("response-content-disposition") {
+		t.Fatalf("unexpected CDN URL %s", getURL)
+	}
+	backend.cdnSigningHost = ""
+	getWithoutOverride, err := backend.presignDownload("prefix/digest", query, 5*time.Minute, now, true)
+	if err != nil || getWithoutOverride == get {
+		t.Fatalf("override did not change the CDN signature: %q, %v", getWithoutOverride, err)
+	}
+	public, err := backend.cdnURL("public/file ?%")
+	if err != nil || public != "https://cdn.example.invalid:443/delivery/public/file%20%3F%25" {
+		t.Fatalf("public CDN URL = %q, error %v", public, err)
+	}
+	if _, err := backend.presignDownload("prefix/../digest", nil, 5*time.Minute, now, false); err == nil {
+		t.Fatal("presigned a path the browser would normalize")
+	}
+	store := &Store{ScopedStore: &ScopedStore{storage: &storage{backend: backend, config: cfg}}}
+	if got := strings.Join(store.TransferOrigins(), " "); got != "https://s3.example.invalid https://cdn.example.invalid" {
+		t.Fatalf("transfer origins = %q", got)
+	}
+	store.config.S3UploadMode = "relay"
+	if got := strings.Join(store.TransferOrigins(), " "); got != "https://cdn.example.invalid" {
+		t.Fatalf("CDN-only transfer origins = %q", got)
+	}
+}
+
+func TestS3BrowserEndpointRejectsUnsafeHostAndPath(t *testing.T) {
+	for _, address := range []string{
+		"https://cdn.example.invalid;script-src/", "https://cdn.example.invalid,other.example.invalid/",
+		"https://cdn.example.invalid:70000/", "https://[fe80::1%25en0]/", "https://cdn.example.invalid/unsafe/../base",
+	} {
+		t.Run(address, func(t *testing.T) {
+			cfg := s3TestConfig("")
+			cfg.S3CDNSigned = true
+			cfg.S3CDNURL = address
+			if _, err := openBackend(cfg); err == nil || !strings.Contains(err.Error(), "S3_CDN_URL") {
+				t.Fatalf("backend error = %v, want S3_CDN_URL configuration error", err)
+			}
+		})
+	}
+}
+
+func TestS3UnsignedCDNRejectsPrivateBucket(t *testing.T) {
+	for _, bucket := range []string{"", "fixture", "../fixture", "public/../fixture"} {
+		cfg := s3TestConfig("")
+		cfg.S3CDNURL = "https://cdn.example.invalid/public"
+		cfg.S3CDNPublicBucket = bucket
+		if _, err := openBackend(cfg); err == nil || !strings.Contains(err.Error(), "S3_CDN_PUBLIC_BUCKET") {
+			t.Errorf("backend error for public bucket %q = %v, want S3_CDN_PUBLIC_BUCKET configuration error", bucket, err)
+		}
+	}
+}
+
+func TestS3CopyAcrossBuckets(t *testing.T) {
+	for _, test := range []struct {
+		name   string
+		result string
+		code   string
+	}{
+		{name: "success", result: `<CopyObjectResult><ETag>"result"</ETag></CopyObjectResult>`},
+		{name: "embedded error", result: `<Error><Code>SlowDown</Code></Error>`, code: "SlowDown"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.Method != http.MethodPut || r.URL.Path != "/delivery/public/digest" ||
+					r.Header.Get("X-Amz-Copy-Source") != "/fixture/prefix/a%20%2B%25" ||
+					r.Header.Get("X-Amz-Copy-Source-If-Match") != `"source"` ||
+					r.Header.Get("X-Amz-Metadata-Directive") != "REPLACE" ||
+					r.Header.Get("Content-Type") != "application/octet-stream" {
+					t.Errorf("unexpected copy request: %s %s %v", r.Method, r.URL.Path, r.Header)
+				}
+				_, _ = io.WriteString(w, test.result)
+			}))
+			defer server.Close()
+			backend := openS3TestBackend(t, s3TestConfig(server.URL)).(objectStore)
+			err := backend.copyAcrossBuckets(t.Context(), "delivery", "public/digest", "prefix/a +%", `"source"`, nil)
+			if test.code == "" {
+				if err != nil {
+					t.Fatal(err)
+				}
+				return
+			}
+			var failure *s3ResponseError
+			if !errors.As(err, &failure) || failure.code != test.code {
+				t.Fatalf("copy error = %v, want S3 code %q", err, test.code)
 			}
 		})
 	}

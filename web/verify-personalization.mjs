@@ -36,7 +36,7 @@ const server = spawn(binary || 'go', binary ? ['server'] : ['run', '.', 'server'
   },
 })
 async function rpc(method, payload, token) {
-  const response = await fetch(base + '/rpc/clara.v1.CloudService/' + method, {
+  const response = await fetch(base + '/api/rpc/clara.v1.CloudService/' + method, {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
@@ -204,7 +204,7 @@ try {
         await projectRules.getByRole('textbox').fill('在项目内验证说明。')
         await projectRules.getByRole('button', { name: '保存项目规则', exact: true }).click()
         await projectRules.getByText('已保存', { exact: true }).waitFor()
-        await dialog.getByLabel('资料空间访问权限').selectOption('disabled')
+        await dialog.getByLabel('资料库访问权限').selectOption('disabled')
         await dialog.getByRole('button', { name: '保存设置', exact: true }).click()
         await dialog.waitFor({ state: 'hidden' })
         const getProject = async () => (await rpc('GetSidebar', {}, token)).groups.find(item => item.title === '工作')
@@ -212,7 +212,7 @@ try {
         assert.equal(saved.workspaceAccess, false)
         assert.equal(saved.icon, 'terminal')
         assert.equal(saved.color, '#4e99f6')
-        const savedRules = await fetch(base + '/library/project-instructions?' + new URLSearchParams({project:saved.id}), {
+        const savedRules = await fetch(base + '/api/library/project-instructions?' + new URLSearchParams({project:saved.id}), {
           headers:{authorization:'Bearer ' + token},
         })
         assert(savedRules.ok)
@@ -327,11 +327,11 @@ try {
         await activate(button('添加内容'))
         const addContent = page.getByRole('listbox', { name: '添加内容' })
         await addContent.waitFor()
-        assert.equal(await addContent.getByRole('option', { name: /从资料空间添加/ }).count(), 0)
+        assert.equal(await addContent.getByRole('option', { name: /从资料库添加/ }).count(), 0)
         const chooserPromise = page.waitForEvent('filechooser')
         await activate(addContent.getByRole('option', { name: /添加照片和文件/ }))
         const chooser = await chooserPromise
-        const upload = page.waitForRequest(request => request.method() === 'PUT' && new URL(request.url()).pathname === '/files')
+        const upload = page.waitForRequest(request => request.method() === 'PUT' && new URL(request.url()).pathname === '/api/files')
         await chooser.setFiles({ name: 'project-note.txt', mimeType: 'text/plain', buffer: Buffer.from('项目聊天附件') })
         const attachmentPath = new URL((await upload).url()).searchParams.get('path')
         assert(attachmentPath?.startsWith('/.agents/projects/' + saved.id + '/uploads/'))

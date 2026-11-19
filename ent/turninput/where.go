@@ -69,6 +69,11 @@ func Delivered(v bool) predicate.TurnInput {
 	return predicate.TurnInput(sql.FieldEQ(FieldDelivered, v))
 }
 
+// KnowledgeEdit applies equality check predicate on the "knowledge_edit" field. It's identical to KnowledgeEditEQ.
+func KnowledgeEdit(v bool) predicate.TurnInput {
+	return predicate.TurnInput(sql.FieldEQ(FieldKnowledgeEdit, v))
+}
+
 // TurnIDEQ applies the EQ predicate on the "turn_id" field.
 func TurnIDEQ(v string) predicate.TurnInput {
 	return predicate.TurnInput(sql.FieldEQ(FieldTurnID, v))
@@ -162,6 +167,16 @@ func DeliveredEQ(v bool) predicate.TurnInput {
 // DeliveredNEQ applies the NEQ predicate on the "delivered" field.
 func DeliveredNEQ(v bool) predicate.TurnInput {
 	return predicate.TurnInput(sql.FieldNEQ(FieldDelivered, v))
+}
+
+// KnowledgeEditEQ applies the EQ predicate on the "knowledge_edit" field.
+func KnowledgeEditEQ(v bool) predicate.TurnInput {
+	return predicate.TurnInput(sql.FieldEQ(FieldKnowledgeEdit, v))
+}
+
+// KnowledgeEditNEQ applies the NEQ predicate on the "knowledge_edit" field.
+func KnowledgeEditNEQ(v bool) predicate.TurnInput {
+	return predicate.TurnInput(sql.FieldNEQ(FieldKnowledgeEdit, v))
 }
 
 // HasRun applies the HasEdge predicate on the "run" edge.

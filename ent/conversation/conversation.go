@@ -68,6 +68,10 @@ const (
 	FieldBranchSourceTitle = "branch_source_title"
 	// FieldBranchAfterMessageSequence holds the string denoting the branch_after_message_sequence field in the database.
 	FieldBranchAfterMessageSequence = "branch_after_message_sequence"
+	// FieldKnowledgeSpaceID holds the string denoting the knowledge_space_id field in the database.
+	FieldKnowledgeSpaceID = "knowledge_space_id"
+	// FieldKnowledgePageID holds the string denoting the knowledge_page_id field in the database.
+	FieldKnowledgePageID = "knowledge_page_id"
 	// EdgeAccount holds the string denoting the account edge name in mutations.
 	EdgeAccount = "account"
 	// EdgeRunUsage holds the string denoting the run_usage edge name in mutations.
@@ -236,6 +240,8 @@ var Columns = []string{
 	FieldBranchSourceID,
 	FieldBranchSourceTitle,
 	FieldBranchAfterMessageSequence,
+	FieldKnowledgeSpaceID,
+	FieldKnowledgePageID,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -293,6 +299,10 @@ var (
 	DefaultBranchSourceTitle string
 	// DefaultBranchAfterMessageSequence holds the default value on creation for the "branch_after_message_sequence" field.
 	DefaultBranchAfterMessageSequence int64
+	// DefaultKnowledgeSpaceID holds the default value on creation for the "knowledge_space_id" field.
+	DefaultKnowledgeSpaceID string
+	// DefaultKnowledgePageID holds the default value on creation for the "knowledge_page_id" field.
+	DefaultKnowledgePageID string
 	// IDValidator is a validator for the "id" field. It is called by the builders before save.
 	IDValidator func(string) error
 )
@@ -456,6 +466,16 @@ func ByBranchSourceTitle(opts ...sql.OrderTermOption) OrderOption {
 // ByBranchAfterMessageSequence orders the results by the branch_after_message_sequence field.
 func ByBranchAfterMessageSequence(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldBranchAfterMessageSequence, opts...).ToFunc()
+}
+
+// ByKnowledgeSpaceID orders the results by the knowledge_space_id field.
+func ByKnowledgeSpaceID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldKnowledgeSpaceID, opts...).ToFunc()
+}
+
+// ByKnowledgePageID orders the results by the knowledge_page_id field.
+func ByKnowledgePageID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldKnowledgePageID, opts...).ToFunc()
 }
 
 // ByAccountField orders the results by account field.

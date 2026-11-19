@@ -229,7 +229,7 @@ func copyBranchMessages(ctx context.Context, tx *ent.Tx, branch, source string, 
 			}
 			batch = append(batch, tx.Message.Create().SetKey(branch+":"+row.Key).SetConversationID(branch).SetTurnID("").
 				SetRole(row.Role).SetBody(row.Body).SetReplyTo(reply).SetQuestionQuote(row.QuestionQuote).
-				SetAttachments(row.Attachments).SetCreatedAt(row.CreatedAt).SetPlanProposal(row.PlanProposal).
+				SetAttachments(row.Attachments).SetKnowledgeReferences(row.KnowledgeReferences).SetCreatedAt(row.CreatedAt).SetPlanProposal(row.PlanProposal).
 				SetSourceAgentID(row.SourceAgentID).SetSourceName(row.SourceName).
 				SetChannelID(row.ChannelID).SetChannelLabel(row.ChannelLabel))
 		}

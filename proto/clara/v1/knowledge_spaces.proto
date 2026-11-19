@@ -1,0 +1,375 @@
+syntax = "proto3";
+
+package clara.v1;
+
+option go_package = "clara-cloud/internal/rpc/clara/v1;clarav1";
+
+// 管理团队 Wiki 的页面、成员、协作编辑和站内邀请。
+service KnowledgeSpacesService {
+  // ListSpaces 列出账号拥有、加入或移入回收站的资料空间。
+  rpc ListSpaces(ListKnowledgeSpacesRequest) returns (ListKnowledgeSpacesResponse);
+  // CreateSpace 在当前账号名下创建资料空间。
+  rpc CreateSpace(CreateKnowledgeSpaceRequest) returns (KnowledgeSpace);
+  // GetSpace 读取可访问的资料空间和当前成员角色。
+  rpc GetSpace(KnowledgeSpaceKey) returns (KnowledgeSpace);
+  // UpdateSpace 修改资料空间的名称和描述。
+  rpc UpdateSpace(UpdateKnowledgeSpaceRequest) returns (KnowledgeSpace);
+  // DeleteSpace 将拥有的空间移入回收站。
+  rpc DeleteSpace(KnowledgeSpaceKey) returns (KnowledgeEmpty);
+  // RestoreSpace 从回收站恢复拥有的空间。
+  rpc RestoreSpace(KnowledgeSpaceKey) returns (KnowledgeEmpty);
+  // ListMembers 列出空间成员和待接受邀请。
+  rpc ListMembers(KnowledgeSpaceKey) returns (ListKnowledgeMembersResponse);
+  // ListInvitations 列出当前账号收到的站内邀请。
+  rpc ListInvitations(ListKnowledgeSpacesRequest) returns (ListKnowledgeInvitationsResponse);
+  // InviteMember 按邮箱邀请已注册的 Clara 账号。
+  rpc InviteMember(InviteKnowledgeMemberRequest) returns (KnowledgeMember);
+  // RespondToInvite 接受或拒绝一份站内邀请。
+  rpc RespondToInvite(RespondToKnowledgeInviteRequest) returns (KnowledgeEmpty);
+  // RemoveMember 移除成员并撤销空间访问权限。
+  rpc RemoveMember(KnowledgeMemberKey) returns (KnowledgeEmpty);
+  // UpdateMember 调整成员的编辑或阅读权限。
+  rpc UpdateMember(UpdateKnowledgeMemberRequest) returns (KnowledgeMember);
+  // ListPages 以游标分页列出某个父页面下的条目。
+  rpc ListPages(ListKnowledgePagesRequest) returns (ListKnowledgePagesResponse);
+  // SearchPages 检索账号有权限访问的页面。
+  rpc SearchPages(SearchKnowledgePagesRequest) returns (SearchKnowledgePagesResponse);
+  // CreatePage 创建支持协作的 Markdown 页面。
+  rpc CreatePage(CreateKnowledgePageRequest) returns (KnowledgePage);
+  // GetPage 读取有权限访问的 Markdown 页面和编辑状态。
+  rpc GetPage(KnowledgePageKey) returns (KnowledgePage);
+  // UpdatePage 修改页面标题、目录位置和检索元数据。
+  rpc UpdatePage(UpdateKnowledgePageRequest) returns (KnowledgePage);
+  // DeletePage 将叶子页面移入回收站。
+  rpc DeletePage(KnowledgePageKey) returns (KnowledgeEmpty);
+  // RestorePage 将已删除页面恢复到目录。
+  rpc RestorePage(KnowledgePageKey) returns (KnowledgeEmpty);
+  // ListPageVersions 分页读取页面的历史版本。
+  rpc ListPageVersions(ListKnowledgePageVersionsRequest) returns (ListKnowledgePageVersionsResponse);
+  // RestorePageVersion 将旧版本正文应用为新的协作变更。
+  rpc RestorePageVersion(RestoreKnowledgePageVersionRequest) returns (KnowledgePage);
+  // ListPageComments 分页读取页面评论和回复。
+  rpc ListPageComments(ListKnowledgePageCommentsRequest) returns (ListKnowledgePageCommentsResponse);
+  // AddPageComment 在页面上发起评论或回复。
+  rpc AddPageComment(AddKnowledgePageCommentRequest) returns (KnowledgeComment);
+  // ResolvePageComment 解决或重新打开页面讨论。
+  rpc ResolvePageComment(ResolveKnowledgePageCommentRequest) returns (KnowledgeEmpty);
+  // ListAttachments 读取页面的附件列表。
+  rpc ListAttachments(KnowledgePageKey) returns (ListKnowledgeAttachmentsResponse);
+  // CopyAttachment 将账号资料库中的文件加入共享页面。
+  rpc CopyAttachment(CopyKnowledgeAttachmentRequest) returns (KnowledgeAttachment);
+  // ApplyPageSteps 校验并提交基于指定版本的幂等编辑步骤。
+  rpc ApplyPageSteps(ApplyKnowledgePageStepsRequest) returns (ApplyKnowledgePageStepsResponse);
+  // WatchPage 订阅页面协作状态。
+  //
+  // 每个 WatchKnowledgePageResponse 帧包含编辑步骤、重置快照或在线光标。
+  rpc WatchPage(WatchKnowledgePageRequest) returns (stream WatchKnowledgePageResponse);
+  // UpdatePagePresence 更新在线标签页的协作光标。
+  rpc UpdatePagePresence(UpdateKnowledgePagePresenceRequest) returns (KnowledgeEmpty);
+  // OpenPageChat 打开当前账号与指定页面绑定的私有对话。
+  rpc OpenPageChat(KnowledgePageKey) returns (OpenKnowledgePageChatResponse);
+}
+
+message KnowledgeEmpty {}
+
+message KnowledgeSpaceKey {
+  string space_id = 1;
+}
+
+message KnowledgePageKey {
+  string space_id = 1;
+  string page_id = 2;
+}
+
+// 省略页面 ID 时引用整个空间。
+message KnowledgeReference {
+  string space_id = 1;
+  string page_id = 2;
+}
+
+message ProjectKnowledgeSources {
+  repeated string space_ids = 1;
+}
+
+message KnowledgeSpace {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+  // owner、editor 或 viewer。
+  string role = 4;
+  int64 created_at = 5;
+  int64 updated_at = 6;
+  bool invited = 7;
+  int64 deleted_at = 8;
+}
+
+message ListKnowledgeSpacesRequest {
+  string cursor = 1;
+  bool trash = 2;
+}
+
+message ListKnowledgeSpacesResponse {
+  repeated KnowledgeSpace spaces = 1;
+  string next_cursor = 2;
+}
+
+message CreateKnowledgeSpaceRequest {
+  string name = 1;
+  string description = 2;
+}
+
+message UpdateKnowledgeSpaceRequest {
+  string space_id = 1;
+  string name = 2;
+  string description = 3;
+}
+
+message KnowledgeMember {
+  string account_id = 1;
+  string name = 2;
+  string email = 3;
+  string role = 4;
+  bool invited = 5;
+}
+
+message KnowledgeMemberKey {
+  string space_id = 1;
+  string account_id = 2;
+}
+
+message ListKnowledgeMembersResponse {
+  repeated KnowledgeMember members = 1;
+}
+
+message KnowledgeInvitation {
+  KnowledgeSpace space = 1;
+  KnowledgeMember member = 2;
+}
+
+message ListKnowledgeInvitationsResponse {
+  repeated KnowledgeInvitation invitations = 1;
+  string next_cursor = 2;
+}
+
+message InviteKnowledgeMemberRequest {
+  string space_id = 1;
+  string email = 2;
+  string role = 3;
+}
+
+message RespondToKnowledgeInviteRequest {
+  string space_id = 1;
+  bool accept = 2;
+}
+
+message UpdateKnowledgeMemberRequest {
+  string space_id = 1;
+  string account_id = 2;
+  string role = 3;
+}
+
+message KnowledgePage {
+  string id = 1;
+  string space_id = 2;
+  string parent_id = 3;
+  string title = 4;
+  string description = 5;
+  repeated string tags = 6;
+  int64 revision = 7;
+  int64 created_at = 8;
+  int64 updated_at = 9;
+  int64 deleted_at = 10;
+  // 列表和搜索只返回摘要字段。
+  string markdown = 11;
+  string document_json = 12;
+}
+
+message ListKnowledgePagesRequest {
+  string space_id = 1;
+  string parent_id = 2;
+  string cursor = 3;
+  bool trash = 4;
+}
+
+message ListKnowledgePagesResponse {
+  repeated KnowledgePage pages = 1;
+  string next_cursor = 2;
+}
+
+message SearchKnowledgePagesRequest {
+  string query = 1;
+  repeated string space_ids = 2;
+  int32 limit = 3;
+  string cursor = 4;
+}
+
+message KnowledgeSearchHit {
+  KnowledgePage page = 1;
+  string snippet = 2;
+  string space_name = 3;
+}
+
+message SearchKnowledgePagesResponse {
+  repeated KnowledgeSearchHit hits = 1;
+  string next_cursor = 2;
+}
+
+message CreateKnowledgePageRequest {
+  string space_id = 1;
+  string parent_id = 2;
+  string title = 3;
+  string description = 4;
+  repeated string tags = 5;
+  string markdown = 6;
+}
+
+message UpdateKnowledgePageRequest {
+  string space_id = 1;
+  string page_id = 2;
+  string parent_id = 3;
+  string title = 4;
+  string description = 5;
+  repeated string tags = 6;
+  int64 base_revision = 7;
+}
+
+message KnowledgePageVersion {
+  int64 revision = 1;
+  int64 created_at = 2;
+  string kind = 3;
+  string author = 4;
+  string markdown = 5;
+}
+
+message ListKnowledgePageVersionsRequest {
+  string space_id = 1;
+  string page_id = 2;
+  string cursor = 3;
+}
+
+message ListKnowledgePageVersionsResponse {
+  repeated KnowledgePageVersion versions = 1;
+  string next_cursor = 2;
+}
+
+message RestoreKnowledgePageVersionRequest {
+  string space_id = 1;
+  string page_id = 2;
+  int64 revision = 3;
+  int64 base_revision = 4;
+  string operation_id = 5;
+}
+
+message KnowledgeComment {
+  string id = 1;
+  string parent_id = 2;
+  string author = 3;
+  string body = 4;
+  int64 created_at = 5;
+  bool resolved = 6;
+  string author_id = 7;
+}
+
+message ListKnowledgePageCommentsRequest {
+  string space_id = 1;
+  string page_id = 2;
+  string cursor = 3;
+}
+
+message ListKnowledgePageCommentsResponse {
+  repeated KnowledgeComment comments = 1;
+  string next_cursor = 2;
+}
+
+message AddKnowledgePageCommentRequest {
+  string space_id = 1;
+  string page_id = 2;
+  string parent_id = 3;
+  string body = 4;
+}
+
+message ResolveKnowledgePageCommentRequest {
+  string space_id = 1;
+  string page_id = 2;
+  string comment_id = 3;
+  bool resolved = 4;
+}
+
+message KnowledgeAttachment {
+  string id = 1;
+  string name = 2;
+  string content_type = 3;
+  int64 size = 4;
+  int64 created_at = 5;
+}
+
+message ListKnowledgeAttachmentsResponse {
+  repeated KnowledgeAttachment attachments = 1;
+}
+
+message CopyKnowledgeAttachmentRequest {
+  string space_id = 1;
+  string page_id = 2;
+  string source_path = 3;
+}
+
+message KnowledgeStepBatch {
+  int64 from_revision = 1;
+  int64 to_revision = 2;
+  string client_id = 3;
+  repeated string steps_json = 4;
+}
+
+message ApplyKnowledgePageStepsRequest {
+  string space_id = 1;
+  string page_id = 2;
+  int64 base_revision = 3;
+  string client_id = 4;
+  string operation_id = 5;
+  repeated string steps_json = 6;
+}
+
+message ApplyKnowledgePageStepsResponse {
+  KnowledgeStepBatch batch = 1;
+  KnowledgePage page = 2;
+}
+
+message WatchKnowledgePageRequest {
+  string space_id = 1;
+  string page_id = 2;
+  int64 after_revision = 3;
+  string client_id = 4;
+}
+
+message KnowledgePagePresence {
+  string client_id = 1;
+  string name = 2;
+  int64 revision = 3;
+  uint32 anchor = 4;
+  uint32 head = 5;
+}
+
+message KnowledgePagePresenceList {
+  repeated KnowledgePagePresence viewers = 1;
+}
+
+message WatchKnowledgePageResponse {
+  oneof update {
+    KnowledgeStepBatch batch = 1;
+    KnowledgePage page = 2;
+    KnowledgePagePresenceList presence = 3;
+  }
+}
+
+message UpdateKnowledgePagePresenceRequest {
+  string space_id = 1;
+  string page_id = 2;
+  string client_id = 3;
+  int64 revision = 4;
+  uint32 anchor = 5;
+  uint32 head = 6;
+}
+
+message OpenKnowledgePageChatResponse {
+  string conversation_id = 1;
+}

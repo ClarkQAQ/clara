@@ -14,6 +14,7 @@ import (
 	"clara-cloud/ent/automationmessage"
 	"clara-cloud/ent/automationrun"
 	"clara-cloud/ent/blob"
+	"clara-cloud/ent/blobtransfer"
 	"clara-cloud/ent/channelbinding"
 	"clara-cloud/ent/channeldelivery"
 	"clara-cloud/ent/channelinput"
@@ -57,6 +58,14 @@ import (
 	"clara-cloud/ent/trashitem"
 	"clara-cloud/ent/turninput"
 	"clara-cloud/ent/usagemonth"
+	"clara-cloud/ent/wikiattachment"
+	"clara-cloud/ent/wikicomment"
+	"clara-cloud/ent/wikimember"
+	"clara-cloud/ent/wikipage"
+	"clara-cloud/ent/wikirevision"
+	"clara-cloud/ent/wikisearchdocument"
+	"clara-cloud/ent/wikisearchterm"
+	"clara-cloud/ent/wikispace"
 	"context"
 	"errors"
 	"fmt"
@@ -137,6 +146,7 @@ func checkColumn(t, c string) error {
 			automationmessage.Table:           automationmessage.ValidColumn,
 			automationrun.Table:               automationrun.ValidColumn,
 			blob.Table:                        blob.ValidColumn,
+			blobtransfer.Table:                blobtransfer.ValidColumn,
 			channelbinding.Table:              channelbinding.ValidColumn,
 			channeldelivery.Table:             channeldelivery.ValidColumn,
 			channelinput.Table:                channelinput.ValidColumn,
@@ -180,6 +190,14 @@ func checkColumn(t, c string) error {
 			trashitem.Table:                   trashitem.ValidColumn,
 			turninput.Table:                   turninput.ValidColumn,
 			usagemonth.Table:                  usagemonth.ValidColumn,
+			wikiattachment.Table:              wikiattachment.ValidColumn,
+			wikicomment.Table:                 wikicomment.ValidColumn,
+			wikimember.Table:                  wikimember.ValidColumn,
+			wikipage.Table:                    wikipage.ValidColumn,
+			wikirevision.Table:                wikirevision.ValidColumn,
+			wikisearchdocument.Table:          wikisearchdocument.ValidColumn,
+			wikisearchterm.Table:              wikisearchterm.ValidColumn,
+			wikispace.Table:                   wikispace.ValidColumn,
 		})
 	})
 	return columnCheck(t, c)

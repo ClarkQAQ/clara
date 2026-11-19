@@ -28,7 +28,7 @@ func testConversationStreams(t *testing.T, store *entstore.Store) (libraryFixtur
 	app.Agents = agent.New(app.Auth.DB, app.Blobs, nil, agent.Demo{}, 1, slog.Default())
 	http := httptest.NewServer(app.Handler(config.Env{}))
 	t.Cleanup(http.Close)
-	return fixture, clarav1connect.NewCloudServiceClient(http.Client(), http.URL+"/rpc", connect.WithProtoJSON())
+	return fixture, clarav1connect.NewCloudServiceClient(http.Client(), http.URL+"/api/rpc", connect.WithProtoJSON())
 }
 
 func receiveStream[T any](t *testing.T, stream *connect.ServerStreamForClient[T]) *T {

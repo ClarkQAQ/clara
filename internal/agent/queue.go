@@ -38,17 +38,19 @@ type ComposerSkill struct {
 }
 
 type Submission struct {
-	ID            string              `json:"id"`
-	Role          string              `json:"role"`
-	SourceAgentID string              `json:"source_agent_id,omitempty"`
-	SourceName    string              `json:"source_name,omitempty"`
-	Text          string              `json:"text"`
-	ReplyTo       string              `json:"replyTo"`
-	QuestionQuote string              `json:"questionQuote,omitempty"`
-	Attachments   []MessageAttachment `json:"attachments"`
-	Draft         string              `json:"draft"`
-	Skills        []ComposerSkill     `json:"skills"`
-	CreatedAt     int64               `json:"createdAt"`
+	ID                  string               `json:"id"`
+	Role                string               `json:"role"`
+	SourceAgentID       string               `json:"source_agent_id,omitempty"`
+	SourceName          string               `json:"source_name,omitempty"`
+	Text                string               `json:"text"`
+	ReplyTo             string               `json:"replyTo"`
+	QuestionQuote       string               `json:"questionQuote,omitempty"`
+	Attachments         []MessageAttachment  `json:"attachments"`
+	Draft               string               `json:"draft"`
+	Skills              []ComposerSkill      `json:"skills"`
+	KnowledgeReferences []KnowledgeReference `json:"knowledgeReferences,omitempty"`
+	KnowledgeEdit       bool                 `json:"knowledgeEdit,omitempty"`
+	CreatedAt           int64                `json:"createdAt"`
 }
 
 type Queue struct {
@@ -63,6 +65,8 @@ type SubmitInput struct {
 	Paths                                       []string
 	Draft                                       *string
 	Skills                                      []ComposerSkill
+	KnowledgeReferences                         []KnowledgeReference `json:",omitempty"`
+	KnowledgeEdit                               bool                 `json:",omitempty"`
 	Selection                                   *ModelSelection
 	WithdrawnMessageID                          string `json:",omitempty"`
 	questionQuote                               string
@@ -96,6 +100,11 @@ func ReadQueue(ctx context.Context, tx *ent.Tx, conversation string) (Queue, err
 		if err := json.Unmarshal(row.Skills, &item.Skills); err != nil {
 			return result, err
 		}
+		item.KnowledgeReferences, err = DecodeKnowledgeReferences(row.KnowledgeReferences)
+		if err != nil {
+			return result, err
+		}
+		item.KnowledgeEdit = row.KnowledgeEdit
 		result.Messages = append(result.Messages, item)
 	}
 	return result, nil
@@ -159,6 +168,9 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 		return result, ErrInvalid
 	}
 	if in.WithdrawnMessageID != "" && in.ReplyTo != "" {
+		return result, ErrInvalid
+	}
+	if (len(in.KnowledgeReferences) > 0 || in.KnowledgeEdit) && source != nil {
 		return result, ErrInvalid
 	}
 	draft := in.Text
@@ -333,6 +345,9 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 		if root != "" && len(in.Skills) != 0 {
 			return ErrInvalid
 		}
+		if err := s.validateSubmissionKnowledge(ctx, tx.Client(), c, project, in); err != nil {
+			return err
+		}
 		for _, file := range files {
 			if _, allowed := agentfs.WorkspaceName(root, file.Path); !allowed {
 				return ErrInvalid
@@ -411,7 +426,8 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 		created := now()
 		item, err := tx.Submission.Create().SetKey(result.MessageID).SetConversationID(conversation).SetRole(role).
 			SetSourceAgentID(owner).SetSourceName(name).SetBody(in.Text).SetReplyTo(in.ReplyTo).SetQuestionQuote(quote).
-			SetAttachments(attachments).SetDraft(draft).SetSkills(skills).SetMode(sub.Mode(mode)).SetStatus(sub.StatusQueued).
+			SetAttachments(attachments).SetDraft(draft).SetSkills(skills).SetKnowledgeReferences(encodeKnowledgeReferences(in.KnowledgeReferences)).
+			SetKnowledgeEdit(in.KnowledgeEdit).SetMode(sub.Mode(mode)).SetStatus(sub.StatusQueued).
 			SetFingerprint(fingerprint).SetModelAlias(alias).SetReasoningEffort(effort).SetPlanMode(c.PlanMode).SetCreatedAt(created).Save(ctx)
 		if err != nil {
 			return err
@@ -479,7 +495,7 @@ func existingSubmission(ctx context.Context, tx *ent.Tx, message string, in Subm
 	if err := json.Unmarshal([]byte(raw), &attachments); err != nil {
 		return "", true, err
 	}
-	if body != in.Text || reply != in.ReplyTo || !slices.Equal(attachments, files) || in.Mode != "steer" || in.QueueAction != "" {
+	if body != in.Text || reply != in.ReplyTo || !slices.Equal(attachments, files) || in.Mode != "steer" || in.QueueAction != "" || len(in.KnowledgeReferences) != 0 || in.KnowledgeEdit {
 		return "", true, ErrInvalid
 	}
 	return turn, true, nil
@@ -544,14 +560,15 @@ func (s *Service) attachSubmission(ctx context.Context, tx *ent.Tx, chat *ent.Co
 	if ent.IsNotFound(err) {
 		incoming, err = tx.Message.Create().SetKey(message).SetConversationID(chat.ID).SetTurnID(turn).SetRole(item.Role).
 			SetSourceAgentID(item.SourceAgentID).SetSourceName(item.SourceName).SetBody(item.Body).SetReplyTo(item.ReplyTo).
-			SetQuestionQuote(item.QuestionQuote).SetAttachments(item.Attachments).SetCreatedAt(item.CreatedAt).Save(ctx)
+			SetQuestionQuote(item.QuestionQuote).SetAttachments(item.Attachments).SetKnowledgeReferences(item.KnowledgeReferences).
+			SetCreatedAt(item.CreatedAt).Save(ctx)
 	} else if err == nil {
 		err = tx.Message.UpdateOneID(incoming.ID).SetTurnID(turn).Exec(ctx)
 	}
 	if err != nil {
 		return err
 	}
-	if err := addRunInput(ctx, tx, incoming, turn); err != nil {
+	if err := addRunInput(ctx, tx, incoming, turn, item.KnowledgeEdit); err != nil {
 		return err
 	}
 	if err := tx.Submission.UpdateOneID(item.ID).SetTurnID(turn).SetStatus(sub.StatusSteering).Exec(ctx); err != nil {
@@ -602,6 +619,7 @@ func releaseInputs(ctx context.Context, store *entstore.Store, tx *ent.Tx, j job
 		message := input.Edges.Message
 		if err := tx.Submission.Create().SetKey(message.Key).SetConversationID(message.ConversationID).SetRole(message.Role).
 			SetBody(message.Body).SetReplyTo(message.ReplyTo).SetQuestionQuote(message.QuestionQuote).SetAttachments(message.Attachments).
+			SetKnowledgeReferences(message.KnowledgeReferences).SetKnowledgeEdit(input.KnowledgeEdit).
 			SetDraft(message.Body).SetMode(sub.ModeSteer).SetStatus(sub.StatusQueued).SetModelAlias(current.ModelAlias).
 			SetReasoningEffort(current.ReasoningEffort).SetPlanMode(current.PlanMode != nil && *current.PlanMode).SetCreatedAt(message.CreatedAt).
 			OnConflictColumns(sub.FieldKey).Update(func(update *ent.SubmissionUpsert) {

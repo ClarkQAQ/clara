@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"regexp"
 	"slices"
@@ -193,11 +194,20 @@ func readSidebar(ctx context.Context, client *ent.Client, account string) (*v1.S
 		result.Version = version.Version
 	}
 	for _, row := range rows {
-		result.Groups = append(result.Groups, &v1.SidebarGroup{
+		group := &v1.SidebarGroup{
 			Id: row.ID, Title: row.Title, Collapsed: row.Collapsed,
 			Icon: proto.String(row.Icon), Color: proto.String(row.Color), Pinned: proto.Bool(row.Pinned),
 			WorkspaceAccess: proto.Bool(row.WorkspaceAccess),
-		})
+		}
+		refs, err := agent.ProjectKnowledgeReferences(row)
+		if err != nil {
+			return nil, err
+		}
+		group.KnowledgeSources = &v1.ProjectKnowledgeSources{}
+		for _, ref := range refs {
+			group.KnowledgeSources.SpaceIds = append(group.KnowledgeSources.SpaceIds, ref.SpaceID)
+		}
+		result.Groups = append(result.Groups, group)
 	}
 	return result, nil
 }
@@ -263,6 +273,23 @@ func (s *Server) PutSidebarGroup(ctx context.Context, req *connect.Request[v1.Pu
 		if err != nil {
 			return err
 		}
+		if group.KnowledgeSources != nil {
+			ids := group.KnowledgeSources.SpaceIds
+			if len(ids) > 10 || (!project.WorkspaceAccess && len(ids) > 0) {
+				return errPreferencesInvalid
+			}
+			refs := make([]agent.KnowledgeReference, 0, len(ids))
+			for _, id := range ids {
+				refs = append(refs, agent.KnowledgeReference{SpaceID: id})
+			}
+			if err := s.Agents.ValidateKnowledgeReferences(ctx, tx.Client(), account.ID, refs); err != nil {
+				return err
+			}
+			project.KnowledgeReferences, err = json.Marshal(refs)
+			if err != nil {
+				return err
+			}
+		}
 		if group.Id == "" {
 			last, err := tx.SidebarGroup.Query().Where(sidebargroup.AccountIDEQ(account.ID)).
 				Order(ent.Desc(sidebargroup.FieldPosition)).Select(sidebargroup.FieldPosition).First(ctx)
@@ -275,7 +302,7 @@ func (s *Server) PutSidebarGroup(ctx context.Context, req *connect.Request[v1.Pu
 			}
 			return tx.SidebarGroup.Create().SetID(project.ID).SetAccountID(account.ID).SetTitle(project.Title).
 				SetCollapsed(project.Collapsed).SetIcon(project.Icon).SetColor(project.Color).SetPinned(project.Pinned).
-				SetWorkspaceAccess(project.WorkspaceAccess).SetPosition(position).Exec(ctx)
+				SetWorkspaceAccess(project.WorkspaceAccess).SetKnowledgeReferences(project.KnowledgeReferences).SetPosition(position).Exec(ctx)
 		}
 		if project.WorkspaceAccess != current.WorkspaceAccess {
 			if err := s.rebaseGroupContexts(ctx, tx, account.ID, project.ID, &project); err != nil {
@@ -283,7 +310,8 @@ func (s *Server) PutSidebarGroup(ctx context.Context, req *connect.Request[v1.Pu
 			}
 		}
 		return tx.SidebarGroup.UpdateOneID(project.ID).SetTitle(project.Title).SetCollapsed(project.Collapsed).
-			SetIcon(project.Icon).SetColor(project.Color).SetPinned(project.Pinned).SetWorkspaceAccess(project.WorkspaceAccess).Exec(ctx)
+			SetIcon(project.Icon).SetColor(project.Color).SetPinned(project.Pinned).SetWorkspaceAccess(project.WorkspaceAccess).
+			SetKnowledgeReferences(project.KnowledgeReferences).Exec(ctx)
 	})
 	return response(&v1.PutSidebarGroupResponse{Sidebar: result}, err)
 }

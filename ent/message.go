@@ -35,6 +35,8 @@ type Message struct {
 	ReplyTo string `json:"reply_to,omitempty"`
 	// Attachments holds the value of the "attachments" field.
 	Attachments jsontext.Value `json:"attachments,omitempty"`
+	// KnowledgeReferences holds the value of the "knowledge_references" field.
+	KnowledgeReferences jsontext.Value `json:"knowledge_references,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
 	CreatedAt int64 `json:"created_at,omitempty"`
 	// Disliked holds the value of the "disliked" field.
@@ -138,7 +140,7 @@ func (*Message) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case message.FieldAttachments:
+		case message.FieldAttachments, message.FieldKnowledgeReferences:
 			values[i] = new([]byte)
 		case message.FieldDisliked, message.FieldPlanProposal:
 			values[i] = new(sql.NullBool)
@@ -209,6 +211,14 @@ func (_m *Message) assignValues(columns []string, values []any) error {
 			} else if value != nil && len(*value) > 0 {
 				if err := json.Unmarshal(*value, &_m.Attachments); err != nil {
 					return fmt.Errorf("unmarshal field attachments: %w", err)
+				}
+			}
+		case message.FieldKnowledgeReferences:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field knowledge_references", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.KnowledgeReferences); err != nil {
+					return fmt.Errorf("unmarshal field knowledge_references: %w", err)
 				}
 			}
 		case message.FieldCreatedAt:
@@ -364,6 +374,9 @@ func (_m *Message) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("attachments=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Attachments))
+	builder.WriteString(", ")
+	builder.WriteString("knowledge_references=")
+	builder.WriteString(fmt.Sprintf("%v", _m.KnowledgeReferences))
 	builder.WriteString(", ")
 	builder.WriteString("created_at=")
 	builder.WriteString(fmt.Sprintf("%v", _m.CreatedAt))

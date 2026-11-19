@@ -4,7 +4,7 @@ Clara Cloud 在一个 Go 服务中运行普通 Agent 会话和账号唯一的常
 
 ## 本地启动
 
-需要 Go 1.27 和 Bun。`go.mod` 从 Forgejo 拉取固定版本的 Clara Code 和 Gluglog，go-bash 源码随本仓库维护在 `pkg/go-bash/`。
+需要 Go 1.27、Bun 和 PATH 中的 Protocol Buffers 编译器 `protoc`。`go.mod` 从 Forgejo 拉取固定版本的 Clara Code 和 Gluglog，go-bash 源码随本仓库维护在 `pkg/go-bash/`。
 
 ```sh
 sh scripts/verify-go-modules.sh
@@ -28,11 +28,23 @@ go run . server
 
 ## API 文档
 
-服务启动后访问 [RapiDoc](http://127.0.0.1:8080/rpc/swagger/)，可浏览 [Swagger JSON](http://127.0.0.1:8080/rpc/swagger/api.json) 并试调一元 Connect RPC。先调用 `Login` 获取会话令牌，在文档的鉴权框填入完整的 `Bearer <会话令牌>`。管理员接口需要管理员会话。模型中继 `/v1` 使用账号设置里生成的独立 API 密钥。
+服务启动后访问 [RapiDoc](http://127.0.0.1:8080/api/rpc/swagger/)，可浏览 [Swagger JSON](http://127.0.0.1:8080/api/rpc/swagger/api.json) 并试调一元 Connect RPC。先调用 `Login` 获取会话令牌，在文档的鉴权框填入完整的 `Bearer <会话令牌>`。管理员接口需要管理员会话。模型中继使用账号设置里生成的独立 API 密钥。
 
 在支持 HTTP 请求文件的编辑器中打开 [docs/api.http](docs/api.http)。填写本地测试账号的邮箱与密码，运行 `Login`，再把响应中的 `token` 填入 `@token`。可以用 `GetAuthMethods` 验证匿名访问，用 `GetAccount` 验证登录状态。调用流式方法时请使用 Connect 客户端，游标及响应事件见各接口的说明。
 
-接口说明维护在 `proto/clara/v1/`。修改后运行 `go generate .`，重新生成 Go、Connect 和 TypeScript 代码、Swagger JSON 以及 `docs/api.http`。
+RPC 契约和接口说明维护在 `proto/clara/v1/`。`go generate .` 使用 `go.mod` 锁定的插件生成 Go Protobuf、Connect、Swagger JSON 和 `docs/api.http`。`(cd web && bun run generate:rpc)` 使用前端锁定的插件生成 TypeScript，前端的 `dev` 和 `build` 也会先执行此步骤。`go generate ./...` 会调用前端构建，生成供 Go 二进制嵌入的 Web 资源。
+
+### 升级到统一 API 前缀
+
+后端接口统一使用 `/api` 前缀，旧接口地址返回 404。升级时将前端与 Go 服务一起更新，并同步修改外部调用方的配置。
+
+- Connect 客户端的 Base URL 使用 `https://clara.example.com/api/rpc`。
+- OpenAI 兼容客户端的 Base URL 使用 `https://clara.example.com/api/v1`，包括 WebSocket 客户端使用的 Responses 路径。
+- 在 OIDC 提供方登记 `https://clara.example.com/api/oidc/<名称>/callback`，并从 `/api/oidc/<名称>/start` 发起登录。
+- 更新自动化发送端的 Webhook 地址为 `/api/automations/<规则ID>/inbox`。可以在规则详情重新复制地址。
+- 升级前签发的上传中继地址、文件下载票据和日志导出票据可重新申请。
+
+开发时，Vite 将 `/api` 请求转发到 `CLARA_DEV_BACKEND`，默认目标为 `http://127.0.0.1:8080`。部署使用反向代理时，将 `/api` 路径原样交给 Go 服务，并为模型中继启用 WebSocket 升级。
 
 ## 执行与存储
 
@@ -62,17 +74,27 @@ Clara 的提示词提供 Web 发信示例，要求问题、进度和结果都通
 
 无法确认来源的旧消息显示“历史渠道未知”。Clara 专用 RPC 包括 `GetClara`、`SendClaraMessage`、`GetClaraTimeline`、`WatchClara`、`StopClaraRun`、`ControlClara` 与 `RewriteClaraContext`，原有 RPC 入口继续兼容。
 
-- Agent 默认在 `local:///mnt/space` 工作。文件工具和本地 go-bash 共享资料树。go-bash 无网络，可用 `which` 查询沙箱命令。项目设置中的规则保存在 `/mnt/project/AGENTS.md`。关闭资料空间访问时，项目仍可使用自己的文件和规则。
-- 账户全局规则在「设置 → 个性化」编辑，对应 `/mnt/AGENTS.md`；技能和贴纸在资料空间的独立页面管理，对应 `/mnt/skills` 和 `/mnt/stickers`。这些挂载点不可删除或改名，内容计入账户容量。技能支持一个 ZIP 导入多个技能和批量导出，上传同名包时先确认再整包替换。
-- 重要记忆在「设置 → 个性化」编辑，对应 `/mnt/MEMORY.md`，保存角色设定、稳定偏好和重要事实。Agent 在首轮载入，每批新输入到达时按内容摘要检测更新。长期记忆在「资料空间 → 记忆」管理，对应 `/mnt/index` 下的 Markdown 文档。Agent 可通过 `memory_index` 浏览目录、用 `memory_search` 搜索、再读取相关原文。临时聊天保存为普通聊天后，从下一轮开始使用账户记忆。
+- Agent 默认在 `local:///mnt/space` 工作。文件工具和本地 go-bash 共享资料树。go-bash 无网络，可用 `which` 查询沙箱命令。项目设置中的规则保存在 `/mnt/project/AGENTS.md`。关闭资料库和资料空间访问时，项目仍可使用自己的文件和规则。
+- 账户全局规则在「设置 → 个性化」编辑，对应 `/mnt/AGENTS.md`；技能和贴纸在资料库的独立页面管理，对应 `/mnt/skills` 和 `/mnt/stickers`。这些挂载点不可删除或改名，内容计入账户容量。技能支持一个 ZIP 导入多个技能和批量导出，上传同名包时先确认再整包替换。
+- 重要记忆在「设置 → 个性化」编辑，对应 `/mnt/MEMORY.md`，保存角色设定、稳定偏好和重要事实。Agent 在首轮载入，每批新输入到达时按内容摘要检测更新。长期记忆在「资料库 → 记忆」管理，对应 `/mnt/index` 下的 Markdown 文档。Agent 可通过 `memory_index` 浏览目录、用 `memory_search` 搜索、再读取相关原文。临时聊天保存为普通聊天后，从下一轮开始使用账户记忆。
 - 普通文件和文件夹删除后进入回收站，直到永久删除或到期才释放账户容量。默认保留 7 天，可用 `TRASH_RETENTION` 设置（如 `168h`）；技能和贴纸的删除及替换直接生效。
 - Clara 可使用已授权设备。将部署的 SSH 公钥安装到目标账号，并在设置中填写设备别名、主机端口和独立核对过的主机指纹。命令用 `ssh://<别名>/路径`，文件用 `sftp://<别名>/路径`。
 - `BLOB_BACKEND=localfs` 将对象存放在 `DATA_ROOT/blobs`。Blob 后端独立于数据库选择。切换 Blob 后端前需迁移已有对象。
 
   使用 `BLOB_BACKEND=s3fs` 时，设置 `S3_BUCKET`、`S3_ACCESS_KEY_ID` 和 `S3_SECRET_ACCESS_KEY`。每个部署使用独占的 `S3_PREFIX`。`S3_REGION` 默认是 `us-east-1`，可按提供商要求设置签名区域。`S3_ENDPOINT` 留空时使用 Amazon S3 区域端点，填写时使用自定义端点的路径式寻址。AWS S3 的凭据需要桶上的 `s3:ListBucket` 权限，以及对象前缀上的 `s3:GetObject`、`s3:PutObject` 和 `s3:DeleteObject` 权限。
 
+  `S3_UPLOAD_MODE` 和 `S3_DOWNLOAD_MODE` 默认均为 `relay`，由 Clara 中继文件。设置 `S3_UPLOAD_MODE=presigned` 后，浏览器可用预签名 PUT 将文件上传到私有桶的暂存前缀，Clara 校验后再发布。为 Clara 的 Web 来源在 S3 配置 CORS，允许 `PUT`、`Content-Type` 和 `If-None-Match`。浏览器会自动发送签名所需的 `Content-Length`。`S3_PUBLIC_ENDPOINT` 可指定浏览器可达的路径式 S3 API 端点，留空时沿用 `S3_ENDPOINT`。`S3_PRESIGN_TTL` 默认 `5m`。
+
+  设置 `S3_DOWNLOAD_MODE=redirect` 后，Clara 验证下载凭据再返回 302。省略 `S3_CDN_URL` 时使用浏览器 S3 API 端点。设置 CDN 地址时，它的基路径后会附加对象键。`S3_CDN_SIGNED=true` 使用 S3 预签名 GET，CDN 应原样转发路径和签名查询参数，并遵守私有响应的缓存规则。若回源时使用另一 Host，设置 `S3_CDN_SIGNING_HOST` 为实际回源 Host。为 Clara 的 Web 来源允许跨域 GET，以支持编辑器读取文本。使用 Cloudflare R2 时，普通自定义域名本身无法验证 R2 的 S3 预签名。
+
+  `S3_CDN_SIGNED=false` 时，需设置独立的 `S3_CDN_PUBLIC_BUCKET`，并让 CDN 的基地址映射到该桶。交付桶与私有桶使用同一 S3 API 和签名区域，Clara 凭据需要交付桶的写入和清理权限。公开下载使用交付桶中的副本，取得公开地址的人可以直接访问它，CDN 缓存期限由部署配置决定。
+
+  匿名交付适用于普通文件和贴纸。记忆、指令、索引和技能 ZIP 继续走私有地址。可为私有桶内 `S3_PREFIX` 下的 `.transfers/` 和交付桶内的 `downloads/` 配置生命周期规则，保留时间应长于签名有效期。
+
+  新对象以 SHA-512 内容摘要命名，并校验 CRC32 IEEE。旧 SHA-256 对象可以按原键读取和去重，升级时无需迁移对象。
+
   从旧版升级时，将 `AWS_ACCESS_KEY_ID`、`AWS_SECRET_ACCESS_KEY` 和临时凭据的 `AWS_SESSION_TOKEN` 分别迁到 `S3_ACCESS_KEY_ID`、`S3_SECRET_ACCESS_KEY` 和 `S3_SESSION_TOKEN`。原本依赖 AWS 配置文件、SSO 或 IAM 角色的部署，由部署系统获取凭据并提供同一组变量。轮换临时凭据后重启服务。沿用原桶、前缀和端点即可访问现有对象。
-- OIDC 配置 `WEB_PUBLIC_URL` 和 `OIDC_PROVIDERS`，回调地址为 `/oidc/<名称>/callback`。已存在的密码账号不会仅凭同名邮箱自动绑定第三方身份。
+- OIDC 配置 `WEB_PUBLIC_URL` 和 `OIDC_PROVIDERS`，回调地址为 `/api/oidc/<名称>/callback`。已存在的密码账号不会仅凭同名邮箱自动绑定第三方身份。
 - 渠道配置需要 `SECRETS_CONFIG_KEY`。微信使用 iLink 扫码，企微使用 AI Bot WebSocket，Telegram 使用 Bot API token 和 Chat ID。
 - 管理后台位于设置侧栏。先创建模型渠道，配置 Responses、Chat Completions 或两者，再创建对外模型并为它排序候选。每个候选可指定一个密钥或全部启用的密钥。自动模式在有序候选间切换，手动模式只在所选候选的密钥范围内尝试。相同协议直通，其他组合使用 `clara-code/pkg/model/relay` 转换。网关支持 Responses 压缩和 WebSocket。客户端使用在账号设置中生成的独立 API 密钥。上下文续接缓存按账号隔离，缓存丢失时客户端需重发上下文。
 - 渠道密钥、自定义 Header 和 JSON 参数使用 `SECRETS_CONFIG_KEY` 加密。自定义 Header 覆盖默认鉴权，也用于从上游 `/v1/models` 拉取模型。模型可选配固定推理档位和显示名称。Agent 使用固定档位请求上游，留空的显示名称使用默认名称。请求中提供的推理设置优先于渠道的自定义参数。模型价格随请求保留版本和用量。可通过 `BILLING_CURRENCY` 为全站单价指定统一币种，默认留空。修改该设置不会换算金额或改写历史日志。
@@ -84,6 +106,14 @@ Clara 的提示词提供 Web 发信示例，要求问题、进度和结果都通
 
 渠道支持文字收发。Telegram 与微信支持普通附件和图片，微信支持语音转写输入。企微出站将附件名称附在消息中。桌面设备接入预留在设备边界。
 
+### 团队资料空间
+
+在「资料空间」创建团队 Wiki，并按邮箱邀请已有 Clara 账号。编辑者可以实时协作修改页面，查看者可以阅读，空间成员可以评论。页面以 Markdown 保存，可添加子页面、上传附件或从个人资料库加入文件。正文、附件与历史快照占用创建账号的容量。文件加入后作为空间内的独立副本管理。
+
+普通聊天可用 `@` 选择资料空间或页面。项目设置中的资料空间作为默认来源。页面侧栏提供私有对话，编辑者可用「让 Clara 修改此页」授权当轮直接编辑。删除页面或空间后，可以在保留期内从回收站恢复。
+
+页面正文上限为 256 KiB，附件沿用 `MAX_FILE_BYTES`。协作编解码随 Web 构建嵌入 Go 二进制。修改编辑器后可在 `web` 中运行 `bun run generate:wiki`，再运行后端测试。用 `CLARA_WIKI_SCALE_TEST=1 go test ./internal/knowledge -run TestWikiCatalogScale -v` 运行万篇目录和检索验收，配置 `TEST_POSTGRES_DSN` 时一并验证 PostgreSQL。
+
 ### 自动化
 
 在侧栏创建规则，输入 Clara 收到事件后应执行的任务。Cron 使用五段表达式，默认 UTC，也支持表达式内指定时区。Cron 规则可「立即运行」一次，包括已暂停的规则。IMAP 通过 TLS 连接公网邮箱，使用账号和应用密码。首次连通后开始收取新邮件，恢复时从上次位置继续收取。
@@ -93,7 +123,7 @@ HTTP 和 IMAP 消息都显示在规则详情的收件箱。Clara 将消息读入
 从 HTTP 收件箱规则详情复制地址和令牌。令牌加密保存，可在详情中显示或复制。升级后，旧令牌继续接收消息。在详情点击「重置令牌」可生成可查看的新令牌，随后将发送端更新为新值。外部系统可发送任意 JSON（最多 64 KiB），并用可选字符串字段 `subject`、`topic` 和 `body` 提供标题、主题和正文。
 
 ```sh
-curl 'https://clara.example.com/automations/<规则ID>/inbox' \
+curl 'https://clara.example.com/api/automations/<规则ID>/inbox' \
   -H 'Authorization: Bearer <收件令牌>' \
   -H 'Content-Type: application/json' \
   -H 'Idempotency-Key: incident-123' \
@@ -110,11 +140,15 @@ go build ./...
 go test ./...
 go test -race ./...
 go vet ./...
-go tool buf lint
+protoc --proto_path=proto --fatal_warnings --descriptor_set_out=/dev/null proto/clara/v1/*.proto
 (cd web && bun run build && bunx playwright install chromium firefox && node verify.mjs)
 ```
 
 浏览器验收使用独立的临时数据库和确定性模型。Go 测试使用本地 SSH/SFTP、S3 兼容 HTTP、企微 WebSocket 和模型中继桩，无需使用生产凭据。
+
+安装 Chromium 和 Firefox 后，`(cd web && node verify-api-proxy.mjs)` 会启动真实 Vite 开发代理，验证个性化设置、资料空间上传下载和模型 WebSocket。
+
+构建前端后，可用 `(cd web && node verify-s3-transfers.mjs)` 验证浏览器的 S3 预签名上传和 302 下载。设置 `CLARA_TEST_DEV_PROXY=1` 可通过 Vite 重跑同一流程。验证使用本地 S3 桩。
 
 ### Ent 持久层验证
 

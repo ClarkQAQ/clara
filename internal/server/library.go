@@ -1,7 +1,6 @@
 package server
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"image"
@@ -14,23 +13,22 @@ import (
 	"net/http"
 	"path"
 	"strings"
-	"unicode/utf8"
 
 	"clara-cloud/internal/blob"
 	"github.com/labstack/echo/v5"
 	_ "golang.org/x/image/webp"
 )
 
-func (s *Server) libraryRoutes(app *echo.Echo) {
-	app.Any("/library/instructions", echo.WrapHandler(s.libraryAuth(s.instructions)))
-	app.Any("/library/memory", echo.WrapHandler(s.libraryAuth(s.importantMemory)))
-	app.Any("/library/project-instructions", echo.WrapHandler(s.libraryAuth(s.projectInstructionsFile)))
-	app.Any("/library/index", echo.WrapHandler(s.libraryAuth(s.manageIndex)))
-	app.Any("/library/index/file", echo.WrapHandler(s.libraryAuth(s.indexFile)))
-	app.Any("/library/skills", echo.WrapHandler(s.libraryAuth(s.manageSkills)))
-	registerGet(app, "/library/skills/zip", s.libraryAuth(s.downloadSkills))
-	registerGet(app, "/library/stickers", s.libraryAuth(s.listStickers))
-	app.Any("/library/stickers/file", echo.WrapHandler(s.libraryAuth(s.stickerFile)))
+func (s *Server) libraryRoutes(api *echo.Group) {
+	api.Any("/library/instructions", echo.WrapHandler(s.libraryAuth(s.instructions)))
+	api.Any("/library/memory", echo.WrapHandler(s.libraryAuth(s.importantMemory)))
+	api.Any("/library/project-instructions", echo.WrapHandler(s.libraryAuth(s.projectInstructionsFile)))
+	api.Any("/library/index", echo.WrapHandler(s.libraryAuth(s.manageIndex)))
+	api.Any("/library/index/file", echo.WrapHandler(s.libraryAuth(s.indexFile)))
+	api.Any("/library/skills", echo.WrapHandler(s.libraryAuth(s.manageSkills)))
+	registerGet(api, "/library/skills/zip", s.libraryAuth(s.downloadSkills))
+	registerGet(api, "/library/stickers", s.libraryAuth(s.listStickers))
+	api.Any("/library/stickers/file", echo.WrapHandler(s.libraryAuth(s.stickerFile)))
 }
 
 func (s *Server) libraryAuth(next func(http.ResponseWriter, *http.Request, string)) http.HandlerFunc {
@@ -80,14 +78,6 @@ func libraryMethod(w http.ResponseWriter, methods string) {
 	http.Error(w, "方法不受支持", http.StatusMethodNotAllowed)
 }
 
-func libraryBody(w http.ResponseWriter, r *http.Request, limit int64) ([]byte, error) {
-	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, limit))
-	if err != nil {
-		http.Error(w, "文件超过限制或未完整上传", http.StatusRequestEntityTooLarge)
-	}
-	return body, err
-}
-
 func (s *Server) instructions(w http.ResponseWriter, r *http.Request, account string) {
 	backup := r.URL.Query().Get("backup") == "1"
 	store := s.Blobs.Scope(blob.Instructions)
@@ -97,35 +87,27 @@ func (s *Server) instructions(w http.ResponseWriter, r *http.Request, account st
 	const name = "/AGENTS.md"
 	switch r.Method {
 	case http.MethodGet, http.MethodHead:
-		body, err := store.Read(r.Context(), account, name)
-		if err != nil && (backup || !errors.Is(err, fs.ErrNotExist)) {
+		content, err := store.DownloadMetadata(r.Context(), account, name)
+		if err != nil {
 			s.libraryError(w, r, err)
 			return
 		}
-		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		disposition := ""
 		if backup {
-			w.Header().Set("Content-Disposition", `attachment; filename="AGENTS.legacy.md"`)
+			disposition = `attachment; filename="AGENTS.legacy.md"`
 		}
-		if r.Method == http.MethodGet {
-			_, _ = w.Write(body)
-		}
+		s.serveTransferContent(w, r, content, "text/plain; charset=utf-8", disposition)
 	case http.MethodPut:
 		if backup {
 			libraryMethod(w, "GET, HEAD")
 			return
 		}
-		body, err := libraryBody(w, r, s.Blobs.MaxFileBytes())
+		revision, err := store.WriteStream(r.Context(), account, name, r.Body, 0600, false, true, "")
 		if err != nil {
-			return
-		}
-		if !utf8.Valid(body) || bytes.IndexByte(body, 0) != -1 {
-			http.Error(w, "规则须为 UTF-8 文本", http.StatusBadRequest)
-			return
-		}
-		if err := store.Write(r.Context(), account, name, body, 0600, false, true); err != nil {
 			s.libraryError(w, r, err)
 			return
 		}
+		w.Header().Set("ETag", `"`+revision+`"`)
 		w.WriteHeader(http.StatusNoContent)
 	default:
 		libraryMethod(w, "GET, HEAD, PUT")
@@ -161,8 +143,8 @@ func (s *Server) listStickers(w http.ResponseWriter, r *http.Request, account st
 	libraryJSON(w, http.StatusOK, map[string]any{"files": result})
 }
 
-func stickerType(body []byte) string {
-	cfg, format, err := image.DecodeConfig(bytes.NewReader(body))
+func stickerTypeReader(reader io.Reader) string {
+	cfg, format, err := image.DecodeConfig(reader)
 	if err != nil || cfg.Width < 1 || cfg.Height < 1 || cfg.Width > 8192 || cfg.Height > 8192 || int64(cfg.Width)*int64(cfg.Height) > 32<<20 {
 		return ""
 	}
@@ -185,37 +167,48 @@ func (s *Server) stickerFile(w http.ResponseWriter, r *http.Request, account str
 	store := s.Blobs.Scope(blob.Stickers)
 	switch r.Method {
 	case http.MethodGet, http.MethodHead:
-		entry, err := store.Stat(ctx, account, name)
-		if err != nil || entry.Mode.IsDir() {
-			http.NotFound(w, r)
-			return
-		}
-		body, err := store.Read(ctx, account, name)
+		content, err := store.DownloadMetadata(ctx, account, name)
 		if err != nil {
 			s.libraryError(w, r, err)
 			return
 		}
+		kind := "application/octet-stream"
+		disposition := mime.FormatMediaType("attachment", map[string]string{"filename": path.Base(name)})
 		if args.Get("preview") == "1" {
-			if kind := stickerType(body); kind != "" {
-				w.Header().Set("Content-Type", kind)
-				http.ServeContent(w, r, path.Base(name), entry.Modified, bytes.NewReader(body))
+			reader, err := s.Blobs.OpenDownload(ctx, content)
+			if err != nil {
+				s.libraryError(w, r, err)
 				return
 			}
-			http.Error(w, "此贴纸不支持预览", http.StatusUnsupportedMediaType)
-			return
+			kind = stickerTypeReader(reader)
+			reader.Close()
+			disposition = ""
+			if kind == "" {
+				http.Error(w, "此贴纸不支持预览", http.StatusUnsupportedMediaType)
+				return
+			}
 		}
-		serveDownload(w, r, name, entry.Modified, body)
+		s.serveTransferContent(w, r, content, kind, disposition)
 		return
 	case http.MethodPut:
-		body, err := libraryBody(w, r, s.Blobs.MaxFileBytes())
+		staged, err := blob.StageContent(ctx, r.Body, s.Blobs.MaxFileBytes())
 		if err != nil {
+			s.libraryError(w, r, err)
 			return
 		}
-		if stickerType(body) == "" {
+		defer staged.Close()
+		reader, err := staged.Open()
+		if err != nil {
+			s.libraryError(w, r, err)
+			return
+		}
+		kind := stickerTypeReader(reader)
+		reader.Close()
+		if kind == "" {
 			http.Error(w, "请上传有效的 PNG、JPEG、GIF 或 WebP 图像", http.StatusUnsupportedMediaType)
 			return
 		}
-		err = store.Write(ctx, account, name, body, 0600, false, args.Get("overwrite") == "1")
+		_, err = store.WriteStaged(ctx, account, name, staged, 0600, false, args.Get("overwrite") == "1", "")
 		if errors.Is(err, fs.ErrExist) {
 			if info, statErr := store.Stat(ctx, account, name); statErr == nil && info.Mode.IsDir() {
 				err = fs.ErrInvalid

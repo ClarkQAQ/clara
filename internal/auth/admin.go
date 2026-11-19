@@ -14,6 +14,7 @@ import (
 	"clara-cloud/ent/logingrant"
 	"clara-cloud/ent/run"
 	"clara-cloud/ent/session"
+	"clara-cloud/ent/wikispace"
 	"clara-cloud/internal/audit"
 	"clara-cloud/internal/db/entstore"
 )
@@ -110,6 +111,13 @@ func (s Service) Delete(ctx context.Context, actor audit.Actor, accountID string
 		}
 		if busy {
 			return ErrBusy
+		}
+		hasSpaces, err := tx.WikiSpace.Query().Where(wikispace.OwnerIDEQ(accountID), wikispace.DeletedAtEQ(0)).Exist(ctx)
+		if err != nil {
+			return err
+		}
+		if hasSpaces {
+			return ErrOwnsKnowledgeSpace
 		}
 		if err := audit.Record(ctx, tx, actor, "account.delete", accountID, entSnapshot(value), nil, nil); err != nil {
 			return err
@@ -227,6 +235,7 @@ func entAdminSession(ctx context.Context, tx *ent.Tx, tokenDigest string, now in
 }
 
 var ErrProtected = errors.New("无法更改当前账号或最后一个启用的管理员")
+var ErrOwnsKnowledgeSpace = errors.New("请先处理该账号名下的资料空间")
 var ErrInactive = errors.New("目标账号已停用")
 var ErrDisplayName = errors.New("显示名最多 80 个字符，且不能包含控制字符")
 var ErrBusy = errors.New("账号还有排队或进行中的会话")

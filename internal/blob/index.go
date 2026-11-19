@@ -9,12 +9,14 @@ import (
 	"hash/fnv"
 	"io/fs"
 	"path"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
 
 	"clara-cloud/ent"
 	"clara-cloud/ent/indexdocument"
+	"clara-cloud/internal/db/entstore"
 	"github.com/BurntSushi/toml"
 	"gopkg.in/yaml.v3"
 )
@@ -22,6 +24,7 @@ import (
 const (
 	indexMaxFileBytes = 1 << 20
 	indexPageSize     = 50
+	indexRankedCursor = "v2:"
 )
 
 type IndexDocument struct {
@@ -157,11 +160,19 @@ func (s *ScopedStore) SearchIndex(ctx context.Context, account, root, term, curs
 	}
 	prefix := strings.TrimSuffix(info.Path, "/") + "/"
 	key := indexCursorKey(account, prefix, term)
-	after, err := decodeIndexCursor(cursor, key, prefix)
+	after, rank, err := decodeIndexCursor(cursor, key, prefix)
 	if err != nil {
 		return page, err
 	}
-	results, err := s.db.SearchIndex(ctx, account, prefix, after, term)
+	if term == "" && rank != 0 {
+		return page, fs.ErrInvalid
+	}
+	var results entstore.IndexPage
+	if term != "" && (after == "" || rank != 0) {
+		results, err = s.db.SearchRankedIndex(ctx, account, prefix, after, term, rank)
+	} else {
+		results, err = s.db.SearchIndex(ctx, account, prefix, after, term)
+	}
 	if err != nil {
 		return page, err
 	}
@@ -191,7 +202,7 @@ func (s *ScopedStore) SearchIndex(ctx context.Context, account, root, term, curs
 		page.Files = append(page.Files, item)
 	}
 	if results.NextPath != "" {
-		page.NextCursor = base64.RawURLEncoding.EncodeToString([]byte(key + results.NextPath))
+		page.NextCursor = encodeIndexCursor(key, results.NextPath, results.NextRank)
 	}
 	return page, nil
 }
@@ -216,24 +227,44 @@ func indexCursorKey(account, prefix, term string) string {
 	return fmt.Sprintf("%016x:", hash.Sum64())
 }
 
-func decodeIndexCursor(cursor, key, prefix string) (string, error) {
-	if cursor == "" {
-		return prefix, nil
+func encodeIndexCursor(key, name string, rank int) string {
+	if rank != 0 {
+		name = indexRankedCursor + strconv.Itoa(rank) + ":" + name
 	}
-	if len(cursor) > base64.RawURLEncoding.EncodedLen(4096+len(key)) {
-		return "", fs.ErrInvalid
+	return base64.RawURLEncoding.EncodeToString([]byte(key + name))
+}
+
+func decodeIndexCursor(cursor, key, prefix string) (string, int, error) {
+	if cursor == "" {
+		return "", 0, nil
+	}
+	maxSize := 4096 + len(key) + len(indexRankedCursor) + len(strconv.Itoa(entstore.MaxIndexRank)) + 1
+	if len(cursor) > base64.RawURLEncoding.EncodedLen(maxSize) {
+		return "", 0, fs.ErrInvalid
 	}
 	details, err := base64.RawURLEncoding.DecodeString(cursor)
 	if err != nil {
-		return "", fs.ErrInvalid
+		return "", 0, fs.ErrInvalid
 	}
 	name, ok := strings.CutPrefix(string(details), key)
-	if !ok || !strings.HasPrefix(name, prefix) || name == prefix || !validIndexPath(name) {
-		return "", fs.ErrInvalid
+	if !ok {
+		return "", 0, fs.ErrInvalid
+	}
+	var rank int
+	if ranked, ok := strings.CutPrefix(name, indexRankedCursor); ok {
+		rankText, remainder, found := strings.Cut(ranked, ":")
+		rank, err = strconv.Atoi(rankText)
+		if !found || err != nil || rank < 1 || rank > entstore.MaxIndexRank || rankText != strconv.Itoa(rank) {
+			return "", 0, fs.ErrInvalid
+		}
+		name = remainder
+	}
+	if !strings.HasPrefix(name, prefix) || name == prefix || !validIndexPath(name) {
+		return "", 0, fs.ErrInvalid
 	}
 	clean, err := Clean(name)
 	if err != nil || clean != name {
-		return "", fs.ErrInvalid
+		return "", 0, fs.ErrInvalid
 	}
-	return name, nil
+	return name, rank, nil
 }

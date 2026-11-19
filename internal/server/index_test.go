@@ -13,7 +13,7 @@ import (
 
 func TestLibraryIndexManagement(t *testing.T) {
 	fixture := testLibrary(t, 0)
-	const root = "/library/index"
+	const root = "/api/library/index"
 	const folder = root + "?path=/topics"
 	const file = root + "/file?path=/topics/note.md"
 	fixture.request(t, "", http.MethodGet, root, nil, 401)
@@ -24,7 +24,7 @@ func TestLibraryIndexManagement(t *testing.T) {
 	fixture.request(t, "one", http.MethodPut, file+"&overwrite=1", []byte("unchecked"), 428)
 	fixture.request(t, "two", http.MethodGet, file, nil, 404)
 	fixture.request(t, "two", http.MethodDelete, file, nil, 404)
-	fixture.request(t, "one", http.MethodGet, "/files?path=/topics/note.md", nil, 404)
+	fixture.request(t, "one", http.MethodGet, "/api/files?path=/topics/note.md", nil, 404)
 	fixture.request(t, "one", http.MethodDelete, root+"/file?path=/", nil, 403)
 	loaded := fixture.request(t, "one", http.MethodGet, file, nil, 200)
 	revision := loaded.Header().Get("ETag")

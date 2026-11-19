@@ -404,3 +404,10 @@
     gap: 3px;
   }
 }
+.wiki-picker-list .nav-row { justify-content:flex-start; }
+.wiki-picker-list .nav-row small { margin-inline-start:auto; overflow:hidden; text-overflow:ellipsis; }
+.project-knowledge-sources { margin:0; padding:8px 12px 10px; min-width:0; border:1px solid var(--line); border-radius:10px; }
+.project-knowledge-sources p { margin:3px 0 8px; font-size:.88em; }
+.project-knowledge-options { display:grid; gap:6px; max-height:145px; overflow:auto; }
+.project-knowledge-options label { display:flex; gap:8px; align-items:center; }
+.project-knowledge-options input { accent-color:var(--accent); }

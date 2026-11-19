@@ -3,9 +3,11 @@ package entstore
 import (
 	"context"
 	"crypto/sha256"
+	"crypto/sha512"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"hash"
 	"hash/crc32"
 	"io"
 	"maps"
@@ -152,7 +154,7 @@ func verifySnapshotBlobs(ctx context.Context, root string, store *Store) error {
 		return err
 	}
 	for _, blob := range blobs {
-		if len(blob.ID) != 2*sha256.Size || strings.ToLower(blob.ID) != blob.ID {
+		if (len(blob.ID) != 2*sha256.Size && len(blob.ID) != 2*sha512.Size) || strings.ToLower(blob.ID) != blob.ID {
 			return errors.New("unexpected migrated blob ID")
 		}
 		if _, err := hex.DecodeString(blob.ID); err != nil {
@@ -163,7 +165,10 @@ func verifySnapshotBlobs(ctx context.Context, root string, store *Store) error {
 		if err != nil {
 			return err
 		}
-		hash := sha256.New()
+		var hash hash.Hash = sha256.New()
+		if len(blob.ID) == 2*sha512.Size {
+			hash = sha512.New()
+		}
 		crc := crc32.NewIEEE()
 		size, err := io.Copy(io.MultiWriter(hash, crc), file)
 		if err := errors.Join(err, file.Close()); err != nil {

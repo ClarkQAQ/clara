@@ -27,7 +27,7 @@ const server = spawn(binary || 'go', binary ? ['server'] : ['run', '.', 'server'
 async function rpc(method, body, token) {
   const headers = {'content-type': 'application/json', 'connect-protocol-version': '1'}
   if (token) headers.authorization = `Bearer ${token}`
-  const response = await fetch(`${base}/rpc/clara.v1.CloudService/${method}`, {method: 'POST', headers, body: JSON.stringify(body)})
+  const response = await fetch(`${base}/api/rpc/clara.v1.CloudService/${method}`, {method: 'POST', headers, body: JSON.stringify(body)})
   assert(response.ok, await response.clone().text())
   return response.json()
 }

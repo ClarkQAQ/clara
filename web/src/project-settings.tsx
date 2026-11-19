@@ -6,6 +6,7 @@ import {
 } from 'lucide-react'
 import { FloatingOptions } from './dropdown'
 import { MarkdownSettingsEditor } from './global-instructions'
+import { useKnowledgeSpaces } from './knowledge-data'
 import { Dialog } from './workspace'
 import type { SidebarGroup } from './rpc/clara/v1/preferences_pb'
 
@@ -55,7 +56,9 @@ export function ProjectIcon({ project, className }: {
   return <Icon className={className} style={project.color ? { color: project.color } : undefined} aria-hidden="true" />
 }
 
-export type ProjectSettings = Pick<SidebarGroup, 'title' | 'icon' | 'color' | 'workspaceAccess'>
+export type ProjectSettings = Pick<SidebarGroup, 'title' | 'icon' | 'color' | 'workspaceAccess'> & {
+  knowledgeSources: {spaceIds:string[]}
+}
 
 export function ProjectSettingsDialog({ project, close, save, remove, report, busy }: {
   project?: SidebarGroup
@@ -70,6 +73,7 @@ export function ProjectSettingsDialog({ project, close, save, remove, report, bu
     icon: project?.icon || 'folder',
     color: project?.color ?? '',
     workspaceAccess: project?.workspaceAccess ?? true,
+    knowledgeSources: {spaceIds:project?.knowledgeSources?.spaceIds ?? []},
   }))
   const [showIcons, setShowIcons] = useState(false)
   const [query, setQuery] = useState('')
@@ -131,7 +135,7 @@ export function ProjectSettingsDialog({ project, close, save, remove, report, bu
           </div>
         </FloatingOptions>}
       </div>
-      {project ? <label className="project-settings-field">资料空间访问权限
+      {project ? <label className="project-settings-field">资料库访问权限
         <select value={value.workspaceAccess ? 'enabled' : 'disabled'} disabled={busy}
           onChange={event => setValue({ ...value, workspaceAccess: event.target.value === 'enabled' })}>
           <option value="enabled">已启用</option>
@@ -140,6 +144,8 @@ export function ProjectSettingsDialog({ project, close, save, remove, report, bu
       </label> : <p className="project-settings-tip"><Lightbulb aria-hidden="true" />
         创建项目后，可以在项目设置中添加项目规则。
       </p>}
+      {project && value.workspaceAccess && <ProjectKnowledgeSources value={value.knowledgeSources.spaceIds} disabled={busy}
+        change={spaceIds => setValue({...value,knowledgeSources:{spaceIds}})} />}
       <div className="project-settings-actions">
         {project && <button type="button" className="chip danger" disabled={busy} onClick={event => {
           event.currentTarget.focus({preventScroll: true})
@@ -152,4 +158,28 @@ export function ProjectSettingsDialog({ project, close, save, remove, report, bu
       title="项目 AGENTS.md" hint="为项目中的对话设置专用规则。保存项目规则后，后续对话会读取此文件。"
       placeholder="写下 Agent 在此项目中应遵循的规则" saveLabel="保存项目规则" disabled={busy} />}
   </Dialog>
+}
+
+function ProjectKnowledgeSources({value,change,disabled}: {value:string[];change:(value:string[]) => void;disabled:boolean}) {
+  const spaces = useKnowledgeSpaces()
+  const visible = spaces.items.filter(space => !space.deletedAt && !space.invited)
+  function toggle(id: string) {
+    if (value.includes(id)) change(value.filter(item => item !== id))
+    else if (value.length < 10) change([...value,id])
+  }
+  return <fieldset className="project-knowledge-sources" disabled={disabled}>
+    <legend>项目知识库</legend>
+    <p className="subtle">此项目中的 Agent 可搜索并引用选中的资料空间。</p>
+    <div className="project-knowledge-options">
+      {visible.map(space => <label key={space.id}><input type="checkbox" checked={value.includes(space.id)}
+        disabled={value.length >= 10 && !value.includes(space.id)} onChange={() => toggle(space.id)} />{space.name}</label>)}
+      {value.filter(id => !visible.some(space => space.id === id)).map(id => <label key={id}>
+        <input type="checkbox" checked onChange={() => toggle(id)} />待加载或已无法访问的空间
+      </label>)}
+    </div>
+    {!spaces.busy && !spaces.error && !visible.length && <p className="subtle">暂无可选资料空间</p>}
+    {spaces.busy && <p role="status" className="subtle">正在读取资料空间…</p>}
+    {spaces.error && <button type="button" className="chip" onClick={() => void spaces.refresh()}>重试</button>}
+    {spaces.cursor && <button type="button" className="chip" disabled={spaces.busy} onClick={spaces.more}>加载更多</button>}
+  </fieldset>
 }

@@ -13,6 +13,7 @@ import (
 	"clara-cloud/ent/automationmessage"
 	"clara-cloud/ent/automationrun"
 	"clara-cloud/ent/blob"
+	"clara-cloud/ent/blobtransfer"
 	"clara-cloud/ent/channelbinding"
 	"clara-cloud/ent/channeldelivery"
 	"clara-cloud/ent/contextoperation"
@@ -46,6 +47,14 @@ import (
 	"clara-cloud/ent/trashitem"
 	"clara-cloud/ent/turninput"
 	"clara-cloud/ent/usagemonth"
+	"clara-cloud/ent/wikiattachment"
+	"clara-cloud/ent/wikicomment"
+	"clara-cloud/ent/wikimember"
+	"clara-cloud/ent/wikipage"
+	"clara-cloud/ent/wikirevision"
+	"clara-cloud/ent/wikisearchdocument"
+	"clara-cloud/ent/wikisearchterm"
+	"clara-cloud/ent/wikispace"
 	"encoding/json/jsontext"
 )
 
@@ -225,6 +234,44 @@ func init() {
 	blobDescID := blobFields[0].Descriptor()
 	// blob.IDValidator is a validator for the "id" field. It is called by the builders before save.
 	blob.IDValidator = blobDescID.Validators[0].(func(string) error)
+	blobtransferFields := schema.BlobTransfer{}.Fields()
+	_ = blobtransferFields
+	// blobtransferDescAccountID is the schema descriptor for account_id field.
+	blobtransferDescAccountID := blobtransferFields[1].Descriptor()
+	// blobtransfer.DefaultAccountID holds the default value on creation for the account_id field.
+	blobtransfer.DefaultAccountID = blobtransferDescAccountID.Default.(string)
+	// blobtransferDescKind is the schema descriptor for kind field.
+	blobtransferDescKind := blobtransferFields[2].Descriptor()
+	// blobtransfer.KindValidator is a validator for the "kind" field. It is called by the builders before save.
+	blobtransfer.KindValidator = blobtransferDescKind.Validators[0].(func(string) error)
+	// blobtransferDescBucket is the schema descriptor for bucket field.
+	blobtransferDescBucket := blobtransferFields[3].Descriptor()
+	// blobtransfer.BucketValidator is a validator for the "bucket" field. It is called by the builders before save.
+	blobtransfer.BucketValidator = blobtransferDescBucket.Validators[0].(func(string) error)
+	// blobtransferDescObjectKey is the schema descriptor for object_key field.
+	blobtransferDescObjectKey := blobtransferFields[4].Descriptor()
+	// blobtransfer.ObjectKeyValidator is a validator for the "object_key" field. It is called by the builders before save.
+	blobtransfer.ObjectKeyValidator = blobtransferDescObjectKey.Validators[0].(func(string) error)
+	// blobtransferDescTarget is the schema descriptor for target field.
+	blobtransferDescTarget := blobtransferFields[5].Descriptor()
+	// blobtransfer.DefaultTarget holds the default value on creation for the target field.
+	blobtransfer.DefaultTarget = blobtransferDescTarget.Default.(string)
+	// blobtransferDescSize is the schema descriptor for size field.
+	blobtransferDescSize := blobtransferFields[6].Descriptor()
+	// blobtransfer.DefaultSize holds the default value on creation for the size field.
+	blobtransfer.DefaultSize = blobtransferDescSize.Default.(int64)
+	// blobtransferDescCompleted is the schema descriptor for completed field.
+	blobtransferDescCompleted := blobtransferFields[9].Descriptor()
+	// blobtransfer.DefaultCompleted holds the default value on creation for the completed field.
+	blobtransfer.DefaultCompleted = blobtransferDescCompleted.Default.(bool)
+	// blobtransferDescRevision is the schema descriptor for revision field.
+	blobtransferDescRevision := blobtransferFields[10].Descriptor()
+	// blobtransfer.DefaultRevision holds the default value on creation for the revision field.
+	blobtransfer.DefaultRevision = blobtransferDescRevision.Default.(string)
+	// blobtransferDescID is the schema descriptor for id field.
+	blobtransferDescID := blobtransferFields[0].Descriptor()
+	// blobtransfer.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	blobtransfer.IDValidator = blobtransferDescID.Validators[0].(func(string) error)
 	channelbindingFields := schema.ChannelBinding{}.Fields()
 	_ = channelbindingFields
 	// channelbindingDescCursor is the schema descriptor for cursor field.
@@ -357,6 +404,14 @@ func init() {
 	conversationDescBranchAfterMessageSequence := conversationFields[27].Descriptor()
 	// conversation.DefaultBranchAfterMessageSequence holds the default value on creation for the branch_after_message_sequence field.
 	conversation.DefaultBranchAfterMessageSequence = conversationDescBranchAfterMessageSequence.Default.(int64)
+	// conversationDescKnowledgeSpaceID is the schema descriptor for knowledge_space_id field.
+	conversationDescKnowledgeSpaceID := conversationFields[28].Descriptor()
+	// conversation.DefaultKnowledgeSpaceID holds the default value on creation for the knowledge_space_id field.
+	conversation.DefaultKnowledgeSpaceID = conversationDescKnowledgeSpaceID.Default.(string)
+	// conversationDescKnowledgePageID is the schema descriptor for knowledge_page_id field.
+	conversationDescKnowledgePageID := conversationFields[29].Descriptor()
+	// conversation.DefaultKnowledgePageID holds the default value on creation for the knowledge_page_id field.
+	conversation.DefaultKnowledgePageID = conversationDescKnowledgePageID.Default.(string)
 	// conversationDescID is the schema descriptor for id field.
 	conversationDescID := conversationFields[0].Descriptor()
 	// conversation.IDValidator is a validator for the "id" field. It is called by the builders before save.
@@ -513,48 +568,52 @@ func init() {
 	messageDescAttachments := messageFields[7].Descriptor()
 	// message.DefaultAttachments holds the default value on creation for the attachments field.
 	message.DefaultAttachments = messageDescAttachments.Default.(jsontext.Value)
+	// messageDescKnowledgeReferences is the schema descriptor for knowledge_references field.
+	messageDescKnowledgeReferences := messageFields[8].Descriptor()
+	// message.DefaultKnowledgeReferences holds the default value on creation for the knowledge_references field.
+	message.DefaultKnowledgeReferences = messageDescKnowledgeReferences.Default.(jsontext.Value)
 	// messageDescDisliked is the schema descriptor for disliked field.
-	messageDescDisliked := messageFields[9].Descriptor()
+	messageDescDisliked := messageFields[10].Descriptor()
 	// message.DefaultDisliked holds the default value on creation for the disliked field.
 	message.DefaultDisliked = messageDescDisliked.Default.(bool)
 	// messageDescPlanProposal is the schema descriptor for plan_proposal field.
-	messageDescPlanProposal := messageFields[10].Descriptor()
+	messageDescPlanProposal := messageFields[11].Descriptor()
 	// message.DefaultPlanProposal holds the default value on creation for the plan_proposal field.
 	message.DefaultPlanProposal = messageDescPlanProposal.Default.(bool)
 	// messageDescChannelID is the schema descriptor for channel_id field.
-	messageDescChannelID := messageFields[11].Descriptor()
+	messageDescChannelID := messageFields[12].Descriptor()
 	// message.DefaultChannelID holds the default value on creation for the channel_id field.
 	message.DefaultChannelID = messageDescChannelID.Default.(string)
 	// messageDescChannelLabel is the schema descriptor for channel_label field.
-	messageDescChannelLabel := messageFields[12].Descriptor()
+	messageDescChannelLabel := messageFields[13].Descriptor()
 	// message.DefaultChannelLabel holds the default value on creation for the channel_label field.
 	message.DefaultChannelLabel = messageDescChannelLabel.Default.(string)
 	// messageDescDeliveryState is the schema descriptor for delivery_state field.
-	messageDescDeliveryState := messageFields[13].Descriptor()
+	messageDescDeliveryState := messageFields[14].Descriptor()
 	// message.DefaultDeliveryState holds the default value on creation for the delivery_state field.
 	message.DefaultDeliveryState = messageDescDeliveryState.Default.(string)
 	// messageDescSourceAgentID is the schema descriptor for source_agent_id field.
-	messageDescSourceAgentID := messageFields[14].Descriptor()
+	messageDescSourceAgentID := messageFields[15].Descriptor()
 	// message.DefaultSourceAgentID holds the default value on creation for the source_agent_id field.
 	message.DefaultSourceAgentID = messageDescSourceAgentID.Default.(string)
 	// messageDescSourceName is the schema descriptor for source_name field.
-	messageDescSourceName := messageFields[15].Descriptor()
+	messageDescSourceName := messageFields[16].Descriptor()
 	// message.DefaultSourceName holds the default value on creation for the source_name field.
 	message.DefaultSourceName = messageDescSourceName.Default.(string)
 	// messageDescCallback is the schema descriptor for callback field.
-	messageDescCallback := messageFields[16].Descriptor()
+	messageDescCallback := messageFields[17].Descriptor()
 	// message.DefaultCallback holds the default value on creation for the callback field.
 	message.DefaultCallback = messageDescCallback.Default.(string)
 	// messageDescQuestionQuote is the schema descriptor for question_quote field.
-	messageDescQuestionQuote := messageFields[17].Descriptor()
+	messageDescQuestionQuote := messageFields[18].Descriptor()
 	// message.DefaultQuestionQuote holds the default value on creation for the question_quote field.
 	message.DefaultQuestionQuote = messageDescQuestionQuote.Default.(string)
 	// messageDescFeedback is the schema descriptor for feedback field.
-	messageDescFeedback := messageFields[18].Descriptor()
+	messageDescFeedback := messageFields[19].Descriptor()
 	// message.DefaultFeedback holds the default value on creation for the feedback field.
 	message.DefaultFeedback = messageDescFeedback.Default.(int64)
 	// messageDescFeedbackRevision is the schema descriptor for feedback_revision field.
-	messageDescFeedbackRevision := messageFields[19].Descriptor()
+	messageDescFeedbackRevision := messageFields[20].Descriptor()
 	// message.DefaultFeedbackRevision holds the default value on creation for the feedback_revision field.
 	message.DefaultFeedbackRevision = messageDescFeedbackRevision.Default.(int64)
 	modelchannelFields := schema.ModelChannel{}.Fields()
@@ -713,6 +772,10 @@ func init() {
 	sidebargroupDescWorkspaceAccess := sidebargroupFields[8].Descriptor()
 	// sidebargroup.DefaultWorkspaceAccess holds the default value on creation for the workspace_access field.
 	sidebargroup.DefaultWorkspaceAccess = sidebargroupDescWorkspaceAccess.Default.(bool)
+	// sidebargroupDescKnowledgeReferences is the schema descriptor for knowledge_references field.
+	sidebargroupDescKnowledgeReferences := sidebargroupFields[9].Descriptor()
+	// sidebargroup.DefaultKnowledgeReferences holds the default value on creation for the knowledge_references field.
+	sidebargroup.DefaultKnowledgeReferences = sidebargroupDescKnowledgeReferences.Default.(jsontext.Value)
 	// sidebargroupDescID is the schema descriptor for id field.
 	sidebargroupDescID := sidebargroupFields[0].Descriptor()
 	// sidebargroup.IDValidator is a validator for the "id" field. It is called by the builders before save.
@@ -789,32 +852,40 @@ func init() {
 	submissionDescSkills := submissionFields[9].Descriptor()
 	// submission.DefaultSkills holds the default value on creation for the skills field.
 	submission.DefaultSkills = submissionDescSkills.Default.(jsontext.Value)
+	// submissionDescKnowledgeReferences is the schema descriptor for knowledge_references field.
+	submissionDescKnowledgeReferences := submissionFields[10].Descriptor()
+	// submission.DefaultKnowledgeReferences holds the default value on creation for the knowledge_references field.
+	submission.DefaultKnowledgeReferences = submissionDescKnowledgeReferences.Default.(jsontext.Value)
+	// submissionDescKnowledgeEdit is the schema descriptor for knowledge_edit field.
+	submissionDescKnowledgeEdit := submissionFields[11].Descriptor()
+	// submission.DefaultKnowledgeEdit holds the default value on creation for the knowledge_edit field.
+	submission.DefaultKnowledgeEdit = submissionDescKnowledgeEdit.Default.(bool)
 	// submissionDescFingerprint is the schema descriptor for fingerprint field.
-	submissionDescFingerprint := submissionFields[12].Descriptor()
+	submissionDescFingerprint := submissionFields[14].Descriptor()
 	// submission.DefaultFingerprint holds the default value on creation for the fingerprint field.
 	submission.DefaultFingerprint = submissionDescFingerprint.Default.(string)
 	// submissionDescModelAlias is the schema descriptor for model_alias field.
-	submissionDescModelAlias := submissionFields[13].Descriptor()
+	submissionDescModelAlias := submissionFields[15].Descriptor()
 	// submission.DefaultModelAlias holds the default value on creation for the model_alias field.
 	submission.DefaultModelAlias = submissionDescModelAlias.Default.(string)
 	// submissionDescReasoningEffort is the schema descriptor for reasoning_effort field.
-	submissionDescReasoningEffort := submissionFields[14].Descriptor()
+	submissionDescReasoningEffort := submissionFields[16].Descriptor()
 	// submission.DefaultReasoningEffort holds the default value on creation for the reasoning_effort field.
 	submission.DefaultReasoningEffort = submissionDescReasoningEffort.Default.(string)
 	// submissionDescPlanMode is the schema descriptor for plan_mode field.
-	submissionDescPlanMode := submissionFields[15].Descriptor()
+	submissionDescPlanMode := submissionFields[17].Descriptor()
 	// submission.DefaultPlanMode holds the default value on creation for the plan_mode field.
 	submission.DefaultPlanMode = submissionDescPlanMode.Default.(bool)
 	// submissionDescSourceAgentID is the schema descriptor for source_agent_id field.
-	submissionDescSourceAgentID := submissionFields[17].Descriptor()
+	submissionDescSourceAgentID := submissionFields[19].Descriptor()
 	// submission.DefaultSourceAgentID holds the default value on creation for the source_agent_id field.
 	submission.DefaultSourceAgentID = submissionDescSourceAgentID.Default.(string)
 	// submissionDescSourceName is the schema descriptor for source_name field.
-	submissionDescSourceName := submissionFields[18].Descriptor()
+	submissionDescSourceName := submissionFields[20].Descriptor()
 	// submission.DefaultSourceName holds the default value on creation for the source_name field.
 	submission.DefaultSourceName = submissionDescSourceName.Default.(string)
 	// submissionDescQuestionQuote is the schema descriptor for question_quote field.
-	submissionDescQuestionQuote := submissionFields[19].Descriptor()
+	submissionDescQuestionQuote := submissionFields[21].Descriptor()
 	// submission.DefaultQuestionQuote holds the default value on creation for the question_quote field.
 	submission.DefaultQuestionQuote = submissionDescQuestionQuote.Default.(string)
 	trashfileHooks := schema.TrashFile{}.Hooks()
@@ -869,12 +940,126 @@ func init() {
 	turninputDescDelivered := turninputFields[3].Descriptor()
 	// turninput.DefaultDelivered holds the default value on creation for the delivered field.
 	turninput.DefaultDelivered = turninputDescDelivered.Default.(bool)
+	// turninputDescKnowledgeEdit is the schema descriptor for knowledge_edit field.
+	turninputDescKnowledgeEdit := turninputFields[4].Descriptor()
+	// turninput.DefaultKnowledgeEdit holds the default value on creation for the knowledge_edit field.
+	turninput.DefaultKnowledgeEdit = turninputDescKnowledgeEdit.Default.(bool)
 	usagemonthFields := schema.UsageMonth{}.Fields()
 	_ = usagemonthFields
 	// usagemonthDescTokens is the schema descriptor for tokens field.
 	usagemonthDescTokens := usagemonthFields[3].Descriptor()
 	// usagemonth.DefaultTokens holds the default value on creation for the tokens field.
 	usagemonth.DefaultTokens = usagemonthDescTokens.Default.(int64)
+	wikiattachmentFields := schema.WikiAttachment{}.Fields()
+	_ = wikiattachmentFields
+	// wikiattachmentDescID is the schema descriptor for id field.
+	wikiattachmentDescID := wikiattachmentFields[0].Descriptor()
+	// wikiattachment.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	wikiattachment.IDValidator = wikiattachmentDescID.Validators[0].(func(string) error)
+	wikicommentFields := schema.WikiComment{}.Fields()
+	_ = wikicommentFields
+	// wikicommentDescParentID is the schema descriptor for parent_id field.
+	wikicommentDescParentID := wikicommentFields[2].Descriptor()
+	// wikicomment.DefaultParentID holds the default value on creation for the parent_id field.
+	wikicomment.DefaultParentID = wikicommentDescParentID.Default.(string)
+	// wikicommentDescResolved is the schema descriptor for resolved field.
+	wikicommentDescResolved := wikicommentFields[6].Descriptor()
+	// wikicomment.DefaultResolved holds the default value on creation for the resolved field.
+	wikicomment.DefaultResolved = wikicommentDescResolved.Default.(bool)
+	// wikicommentDescID is the schema descriptor for id field.
+	wikicommentDescID := wikicommentFields[0].Descriptor()
+	// wikicomment.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	wikicomment.IDValidator = wikicommentDescID.Validators[0].(func(string) error)
+	wikimemberFields := schema.WikiMember{}.Fields()
+	_ = wikimemberFields
+	// wikimemberDescJoinedAt is the schema descriptor for joined_at field.
+	wikimemberDescJoinedAt := wikimemberFields[5].Descriptor()
+	// wikimember.DefaultJoinedAt holds the default value on creation for the joined_at field.
+	wikimember.DefaultJoinedAt = wikimemberDescJoinedAt.Default.(int64)
+	// wikimemberDescID is the schema descriptor for id field.
+	wikimemberDescID := wikimemberFields[0].Descriptor()
+	// wikimember.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	wikimember.IDValidator = wikimemberDescID.Validators[0].(func(string) error)
+	wikipageFields := schema.WikiPage{}.Fields()
+	_ = wikipageFields
+	// wikipageDescParentID is the schema descriptor for parent_id field.
+	wikipageDescParentID := wikipageFields[2].Descriptor()
+	// wikipage.DefaultParentID holds the default value on creation for the parent_id field.
+	wikipage.DefaultParentID = wikipageDescParentID.Default.(string)
+	// wikipageDescRevision is the schema descriptor for revision field.
+	wikipageDescRevision := wikipageFields[7].Descriptor()
+	// wikipage.DefaultRevision holds the default value on creation for the revision field.
+	wikipage.DefaultRevision = wikipageDescRevision.Default.(int64)
+	// wikipageDescDeletedAt is the schema descriptor for deleted_at field.
+	wikipageDescDeletedAt := wikipageFields[10].Descriptor()
+	// wikipage.DefaultDeletedAt holds the default value on creation for the deleted_at field.
+	wikipage.DefaultDeletedAt = wikipageDescDeletedAt.Default.(int64)
+	// wikipageDescID is the schema descriptor for id field.
+	wikipageDescID := wikipageFields[0].Descriptor()
+	// wikipage.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	wikipage.IDValidator = wikipageDescID.Validators[0].(func(string) error)
+	wikirevisionFields := schema.WikiRevision{}.Fields()
+	_ = wikirevisionFields
+	// wikirevisionDescAuthorName is the schema descriptor for author_name field.
+	wikirevisionDescAuthorName := wikirevisionFields[3].Descriptor()
+	// wikirevision.DefaultAuthorName holds the default value on creation for the author_name field.
+	wikirevision.DefaultAuthorName = wikirevisionDescAuthorName.Default.(string)
+	// wikirevisionDescKind is the schema descriptor for kind field.
+	wikirevisionDescKind := wikirevisionFields[7].Descriptor()
+	// wikirevision.DefaultKind holds the default value on creation for the kind field.
+	wikirevision.DefaultKind = wikirevisionDescKind.Default.(string)
+	// wikirevisionDescListed is the schema descriptor for listed field.
+	wikirevisionDescListed := wikirevisionFields[8].Descriptor()
+	// wikirevision.DefaultListed holds the default value on creation for the listed field.
+	wikirevision.DefaultListed = wikirevisionDescListed.Default.(bool)
+	// wikirevisionDescGroupedAt is the schema descriptor for grouped_at field.
+	wikirevisionDescGroupedAt := wikirevisionFields[9].Descriptor()
+	// wikirevision.DefaultGroupedAt holds the default value on creation for the grouped_at field.
+	wikirevision.DefaultGroupedAt = wikirevisionDescGroupedAt.Default.(int64)
+	// wikirevisionDescID is the schema descriptor for id field.
+	wikirevisionDescID := wikirevisionFields[0].Descriptor()
+	// wikirevision.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	wikirevision.IDValidator = wikirevisionDescID.Validators[0].(func(string) error)
+	wikisearchdocumentFields := schema.WikiSearchDocument{}.Fields()
+	_ = wikisearchdocumentFields
+	// wikisearchdocumentDescPageID is the schema descriptor for page_id field.
+	wikisearchdocumentDescPageID := wikisearchdocumentFields[0].Descriptor()
+	// wikisearchdocument.PageIDValidator is a validator for the "page_id" field. It is called by the builders before save.
+	wikisearchdocument.PageIDValidator = wikisearchdocumentDescPageID.Validators[0].(func(string) error)
+	wikisearchtermFields := schema.WikiSearchTerm{}.Fields()
+	_ = wikisearchtermFields
+	// wikisearchtermDescTerm is the schema descriptor for term field.
+	wikisearchtermDescTerm := wikisearchtermFields[2].Descriptor()
+	// wikisearchterm.TermValidator is a validator for the "term" field. It is called by the builders before save.
+	wikisearchterm.TermValidator = func() func(string) error {
+		validators := wikisearchtermDescTerm.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(term string) error {
+			for _, fn := range fns {
+				if err := fn(term); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// wikisearchtermDescWeight is the schema descriptor for weight field.
+	wikisearchtermDescWeight := wikisearchtermFields[3].Descriptor()
+	// wikisearchterm.WeightValidator is a validator for the "weight" field. It is called by the builders before save.
+	wikisearchterm.WeightValidator = wikisearchtermDescWeight.Validators[0].(func(int) error)
+	wikispaceFields := schema.WikiSpace{}.Fields()
+	_ = wikispaceFields
+	// wikispaceDescDeletedAt is the schema descriptor for deleted_at field.
+	wikispaceDescDeletedAt := wikispaceFields[6].Descriptor()
+	// wikispace.DefaultDeletedAt holds the default value on creation for the deleted_at field.
+	wikispace.DefaultDeletedAt = wikispaceDescDeletedAt.Default.(int64)
+	// wikispaceDescID is the schema descriptor for id field.
+	wikispaceDescID := wikispaceFields[0].Descriptor()
+	// wikispace.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	wikispace.IDValidator = wikispaceDescID.Validators[0].(func(string) error)
 }
 
 const (

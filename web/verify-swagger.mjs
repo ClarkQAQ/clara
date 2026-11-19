@@ -13,9 +13,9 @@ export async function verifySwagger(browser, {base, account, token}) {
   })
 
   try {
-    const specResponse = page.waitForResponse(`${base}/rpc/swagger/api.json`)
-    await page.goto(`${base}/rpc/swagger`)
-    assert.equal(page.url(), `${base}/rpc/swagger/`)
+    const specResponse = page.waitForResponse(`${base}/api/rpc/swagger/api.json`)
+    await page.goto(`${base}/api/rpc/swagger`)
+    assert.equal(page.url(), `${base}/api/rpc/swagger/`)
     assert.equal(await page.title(), 'Clara Cloud API 文档')
     const spec = await (await specResponse).json()
     const operation = method => page.locator(`api-request[path$="/${method}"]`)
@@ -25,9 +25,9 @@ export async function verifySwagger(browser, {base, account, token}) {
     await auth.locator('input').fill(`Bearer ${token}`)
     await auth.getByRole('button', {name: 'SET', exact: true}).click()
 
-    const tryRPC = async (method, authorization) => {
+    const tryRPC = async (method, authorization, service = 'CloudService') => {
       await operation(method).locator('textarea.request-body-param-user-input').fill('{}')
-      const url = `${base}/rpc/clara.v1.CloudService/${method}`
+      const url = `${base}/api/rpc/clara.v1.${service}/${method}`
       const response = page.waitForResponse(url)
       await tryButton(method).click()
       const result = await response
@@ -40,6 +40,7 @@ export async function verifySwagger(browser, {base, account, token}) {
 
     assert.equal((await tryRPC('GetAuthMethods')).registration, true)
     assert.equal((await tryRPC('GetAccount', `Bearer ${token}`)).account.id, account.id)
+    assert.deepEqual((await tryRPC('ListSpaces', `Bearer ${token}`, 'KnowledgeSpacesService')).spaces ?? [], [])
 
     const timeline = operation('GetTimeline')
     const cursor = spec.definitions.v1GetTimelineRequest.properties.before
@@ -51,7 +52,10 @@ export async function verifySwagger(browser, {base, account, token}) {
     const streams = Object.entries(spec.paths).filter(([, {post}]) =>
       post.produces?.some(type => type.startsWith('application/connect+')),
     )
-    assert.equal(streams.length, 7)
+    assert.deepEqual(streams.map(([path]) => path.split('/').at(-1)).sort(), [
+      'ExportAudit', 'ExportRequestLogs', 'ListSkills', 'WatchClara',
+      'WatchConversation', 'WatchConversationWorkspace', 'WatchPage', 'WatchRequestLogs',
+    ])
     for (const [path] of streams) {
       const method = path.split('/').at(-1)
       await operation(method).waitFor({state: 'attached'})

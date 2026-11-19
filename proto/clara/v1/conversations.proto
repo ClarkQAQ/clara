@@ -5,6 +5,7 @@ package clara.v1;
 option go_package = "clara-cloud/internal/rpc/clara/v1;clarav1";
 
 import "clara/v1/preferences.proto";
+import "clara/v1/knowledge_spaces.proto";
 
 // 当前账号的一项会话及其展示和运行配置。
 message Conversation {
@@ -144,6 +145,7 @@ message ChatMessage {
   MessageFeedback feedback = 17;
   // 反馈版本，可用于识别较新的变更。
   int64 feedback_revision = 18;
+  repeated KnowledgeReference knowledge_references = 19;
 }
 
 // 从模型回复中提取的计划及其上下文。
@@ -551,6 +553,10 @@ message SendMessageRequest {
   repeated ComposerSkill skills = 11;
   // 重新发送撤回草稿时使用的原排队消息 ID。与 reply_to 互斥。
   string withdrawn_message_id = 12;
+  // 本轮显式选择的团队知识来源。
+  repeated KnowledgeReference knowledge_references = 13;
+  // 在绑定页面的私有会话中为本轮授予该页写权限。
+  bool knowledge_edit = 14;
 }
 
 // 提交的消息、已分配轮次及提交状态。
@@ -606,6 +612,8 @@ message QueuedMessage {
   MessageSource source = 9;
   // 关联的原问题文字。
   string question_quote = 10;
+  repeated KnowledgeReference knowledge_references = 11;
+  bool knowledge_edit = 12;
 }
 
 // 指定会话当前的等待队列。

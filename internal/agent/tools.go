@@ -51,7 +51,7 @@ func (s *Service) Search(ctx context.Context, account, term string) ([]SearchHit
 	err := s.DB.Read(ctx, func(tx *ent.Tx) error {
 		var err error
 		rows, err = tx.Message.Query().Where(message.RoleIn("user", "assistant", "clara", "channel", "attachment"),
-			message.BodyContainsFold(term), message.HasConversationWith(conv.AccountIDEQ(account), conv.TemporaryEQ(false))).
+			message.BodyContainsFold(term), message.HasConversationWith(conv.AccountIDEQ(account), conv.TemporaryEQ(false), conv.KnowledgePageIDEQ(""))).
 			WithConversation().Order(ent.Desc(message.FieldID)).Limit(50).All(ctx)
 		return err
 	})

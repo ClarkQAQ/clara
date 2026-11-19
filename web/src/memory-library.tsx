@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Brain, FileText, Folder, FolderPlus, Plus, Search, SquarePen, Trash2 } from 'lucide-react'
-import { libraryRequest } from './api'
+import { libraryRequest, readResource, uploadResource } from './api'
 import { ConfirmAction, Dialog, type ConfirmActionOptions } from './dialog'
 import { useErrorReporter } from './error-provider'
 import { RoundedTextarea } from './form-controls'
@@ -48,9 +48,7 @@ function MemoryEditor({ entry, directory, close, saved }: EditorProps) {
     if (!entry) return
     const controller = new AbortController()
     const {signal} = controller
-    void libraryRequest('index/file', {path:entry.path}, {signal})
-      .then(checkLibraryResponse)
-      .then(async response => ({text:await response.text(), revision:response.headers.get('ETag')}))
+    void readResource({kind:'index', path:entry.path}, signal)
       .then(({text, revision}) => {
         if (signal.aborted) return
         setDraft(text)
@@ -80,9 +78,7 @@ function MemoryEditor({ entry, directory, close, saved }: EditorProps) {
     const path = entry?.path ?? childPath(directory, documentName(name.trim()))
     setBusy(true)
     try {
-      const response = await libraryRequest('index/file', entry ? {path, overwrite:'1'} : {path}, {
-        method:'PUT', body:draft, headers:etag ? {'If-Match':etag} : undefined,
-      })
+      const response = await uploadResource({kind:'index', path}, draft, {overwrite:!!entry, revision:etag})
       if (response.status === 412) {
         setStale(true)
         return

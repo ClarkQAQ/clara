@@ -1,26 +1,25 @@
-import { useEffect, useId, useState, type ReactNode } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { Download } from 'lucide-react'
-import { downloadResponse, libraryRequest } from './api'
+import { downloadResource, readResource, uploadResource } from './api'
 import { checkLibraryResponse } from './library-api'
 import { useErrorReporter } from './error-provider'
 import { RoundedTextarea } from './form-controls'
 import './library-assets.css'
 
 type MarkdownSettingsEditorProps = {
-  resource: string
+  resource: 'instructions' | 'project-instructions' | 'memory'
   project?: string
   title: string
   hint: string
   placeholder: string
   saveLabel?: string
   disabled?: boolean
-  children?: ReactNode
 }
 
-export function MarkdownSettingsEditor({ resource, project, title, hint, placeholder, saveLabel = '保存', disabled, children }: MarkdownSettingsEditorProps) {
+export function MarkdownSettingsEditor({ resource, project, title, hint, placeholder, saveLabel = '保存', disabled }: MarkdownSettingsEditorProps) {
   const report = useErrorReporter()
   const id = useId()
-  const [saved, setSaved] = useState<{text: string; revision: string | null}>()
+  const [saved, setSaved] = useState<Awaited<ReturnType<typeof readResource>>>()
   const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState('')
@@ -28,11 +27,12 @@ export function MarkdownSettingsEditor({ resource, project, title, hint, placeho
   const [loadFailed, setLoadFailed] = useState(false)
   const [loadAttempt, setLoadAttempt] = useState(0)
 
+  const kind = resource === 'project-instructions' ? 'project_instructions' : resource
+
   useEffect(() => {
     const controller = new AbortController()
     const {signal} = controller
-    void libraryRequest(resource, project ? {project} : undefined, {signal})
-      .then(checkLibraryResponse).then(async response => ({text:await response.text(), revision:response.headers.get('ETag')})).then(value => {
+    void readResource({kind, project}, signal).then(value => {
         if (!signal.aborted) {
           setSaved(value)
           setDraft(value.text)
@@ -46,22 +46,20 @@ export function MarkdownSettingsEditor({ resource, project, title, hint, placeho
         }
       })
     return () => controller.abort()
-  }, [loadAttempt, project, report, resource])
+  }, [kind, loadAttempt, project, report])
 
   async function save() {
     if (busy || disabled || stale || !saved || draft === saved.text) return
     setBusy(true)
     setStatus('')
     try {
-      const response = await libraryRequest(resource, project ? {project} : undefined, {
-        method:'PUT', body:draft, headers:saved.revision ? {'If-Match':saved.revision} : undefined,
-      })
+      const response = await uploadResource({kind, project}, draft, {revision:saved.revision ?? undefined})
       if (response.status === 412) {
         setStale(true)
         return
       }
       await checkLibraryResponse(response)
-      setSaved({text:draft, revision:response.headers.get('ETag')})
+      setSaved({...saved, text:draft, revision:response.headers.get('ETag')})
       setStatus('已保存')
     } catch (reason) {
       report(reason)
@@ -91,33 +89,18 @@ export function MarkdownSettingsEditor({ resource, project, title, hint, placeho
             <button type="submit" className="primary" disabled={busy || disabled || draft === saved.text}>{busy ? '保存中…' : saveLabel}</button>}
         </div>
       </form>}
-    {children}
+    {resource === 'instructions' && saved?.backupAvailable &&
+      <button type="button" className="chip"
+        onClick={() => void downloadResource({kind:'instructions_backup', name:'AGENTS.legacy.md'}).catch(report)}>
+        <Download />下载迁移备份
+      </button>}
   </section>
 }
 
 export function GlobalInstructions() {
-  const report = useErrorReporter()
-  const [backup, setBackup] = useState(false)
-
-  useEffect(() => {
-    const controller = new AbortController()
-    const {signal} = controller
-    void libraryRequest('instructions', {backup:'1'}, {method:'HEAD', signal}).then(response => {
-      if (!signal.aborted) setBackup(response.ok)
-    }).catch(() => {})
-    return () => controller.abort()
-  }, [])
-
-  async function downloadBackup() {
-    const response = await checkLibraryResponse(await libraryRequest('instructions', {backup:'1'}))
-    await downloadResponse(response, 'AGENTS.legacy.md')
-  }
-
   return <MarkdownSettingsEditor resource="instructions" title="全局 AGENTS.md"
     hint="为 Clara 和普通 Agent 设置账户级指令。留空可停用全局指令。"
-    placeholder="写下你希望 Agent 在每次对话中遵循的指令">
-    {backup && <button type="button" className="chip" onClick={() => void downloadBackup().catch(report)}><Download />下载迁移备份</button>}
-  </MarkdownSettingsEditor>
+    placeholder="写下你希望 Agent 在每次对话中遵循的指令" />
 }
 
 export function ImportantMemory() {

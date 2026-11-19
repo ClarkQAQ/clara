@@ -31,6 +31,8 @@ func (Submission) Fields() []ent.Field {
 		field.JSON("attachments", json.RawMessage{}).Default(json.RawMessage("[]")),
 		field.String("draft").Default(""),
 		field.JSON("skills", json.RawMessage{}).Default(json.RawMessage("[]")),
+		field.JSON("knowledge_references", json.RawMessage{}).Optional().Default(json.RawMessage("[]")),
+		field.Bool("knowledge_edit").Default(false),
 		field.Enum("mode").Values("steer", "queue"),
 		field.Enum("status").Values("queued", "steering", "delivered", "removed"),
 		field.String("fingerprint").Default(""),

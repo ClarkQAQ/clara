@@ -1,10 +1,12 @@
 import { useDeferredValue, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type Ref } from 'react'
-import { BookOpen, Paperclip, Sparkles, type LucideIcon } from 'lucide-react'
+import { BookOpen, FileText, Layers, Paperclip, Sparkles, type LucideIcon } from 'lucide-react'
 import { api } from './api'
+import { type KnowledgeSelection } from './knowledge-api'
+import { useKnowledgeSearch, useKnowledgeSpaces } from './knowledge-data'
 import type { Skill } from './rpc/clara/v1/workspace_pb'
 
 export type ComposerActionsHandle = { keyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => boolean }
-export type ComposerSearchPriority = 'default' | 'commands' | 'skills'
+export type ComposerSearchPriority = 'default' | 'commands' | 'skills' | 'knowledge'
 export type ComposerCommand = {
   id: string
   name: string
@@ -14,13 +16,16 @@ export type ComposerCommand = {
   disabled?: boolean
   run: () => void
 }
-type Action = ComposerCommand & { kind: 'attachment' | 'command' | 'skill' }
+type Action = ComposerCommand & { kind: 'attachment' | 'command' | 'skill' | 'knowledge' }
 
-export function ComposerActions({ ref, query, priority, upload, files, pick, close, dismiss, input, uploadsDisabled, workspaceAccess = true, commands }: {
+export function ComposerActions({ ref, query, priority, upload, files, pick, close, dismiss, input, uploadsDisabled, workspaceAccess = true,
+  commands, pickKnowledge, showKnowledgePicker }: {
   ref: Ref<ComposerActionsHandle>; query: string; upload: () => void; files: () => void
   pick: (skill: Skill) => void; close: () => void; dismiss: () => void; input: HTMLTextAreaElement | null; uploadsDisabled: boolean; workspaceAccess?: boolean
   priority: ComposerSearchPriority
   commands?: readonly ComposerCommand[]
+  pickKnowledge?: (value: KnowledgeSelection) => void
+  showKnowledgePicker?: () => void
 }) {
   const id = useId()
   const scroller = useRef<HTMLDivElement>(null)
@@ -34,13 +39,17 @@ export function ComposerActions({ ref, query, priority, upload, files, pick, clo
   const [rowHeight, setRowHeight] = useState(40)
   const [placement, setPlacement] = useState({above: false, space: 360})
   const search = useDeferredValue(query)
+  const knowledge = priority === 'knowledge'
+  const directory = useKnowledgeSpaces(knowledge && !!pickKnowledge)
+  const pages = useKnowledgeSearch(knowledge && pickKnowledge ? search : '', [])
+  const skillsEnabled = workspaceAccess && !knowledge
 
   useEffect(() => {
     const controller = new AbortController()
     setSkills([])
-    setLoading(workspaceAccess)
+    setLoading(skillsEnabled)
     setError(false)
-    if (!workspaceAccess) return
+    if (!skillsEnabled) return
     let queued: Skill[] = []
     let timer: ReturnType<typeof setTimeout> | undefined
     const flush = () => {
@@ -69,14 +78,28 @@ export function ComposerActions({ ref, query, priority, upload, files, pick, clo
       controller.abort()
       clearTimeout(timer)
     }
-  }, [retry, workspaceAccess])
+  }, [retry, skillsEnabled])
 
   const items = useMemo(() => {
+    const term = search.trim().toLocaleLowerCase()
+    if (knowledge && pickKnowledge) {
+      const spaces: Action[] = directory.items.filter(item => !item.deletedAt && !item.invited && item.name.toLocaleLowerCase().includes(term))
+        .map(item => ({kind:'knowledge',id:'space:' + item.id,name:item.name,description:'资料空间',icon:Layers,
+          run:() => pickKnowledge({spaceId:item.id,pageId:'',title:item.name})}))
+      const results: Action[] = pages.items.flatMap(hit => {
+        const page = hit.page
+        return page ? [{kind:'knowledge',id:'page:' + page.id,name:page.title,description:hit.spaceName || 'Wiki 页面',icon:FileText,
+          run:() => pickKnowledge({spaceId:page.spaceId,pageId:page.id,title:page.title,spaceName:hit.spaceName})}] : []
+      })
+      return term ? [...results,...spaces] : [...spaces,...results]
+    }
     const attachments: Action[] = []
     if (!uploadsDisabled) {
       attachments.push({kind: 'attachment', id: 'upload', name: '添加照片和文件', description: '从计算机上传', icon: Paperclip, aliases: ['/attach'], run: upload})
-      if (workspaceAccess) attachments.push({kind: 'attachment', id: 'files', name: '从资料空间添加', description: '浏览并搜索你的文件', icon: BookOpen, run: files})
+      if (workspaceAccess) attachments.push({kind: 'attachment', id: 'files', name: '从资料库添加', description: '浏览并搜索你的文件', icon: BookOpen, run: files})
     }
+    if (showKnowledgePicker) attachments.push({kind:'attachment',id:'wiki-reference',name:'从资料空间引用',description:'选择 Wiki 空间或页面',
+      icon:Layers,run:showKnowledgePicker})
     const commandActions: Action[] = (commands ?? []).map(command => ({...command, kind: 'command'}))
     const skillActions: Action[] = workspaceAccess ? skills.map(skill => ({
       kind: 'skill', id: skill.path, name: skill.name, description: skill.description, icon: Sparkles, aliases: ['/skills'], run: () => pick(skill),
@@ -84,9 +107,8 @@ export function ComposerActions({ ref, query, priority, upload, files, pick, clo
     const groups = priority === 'commands' ? [commandActions, attachments, skillActions]
       : priority === 'skills' ? [skillActions, attachments, commandActions] : [attachments, commandActions, skillActions]
     const all = groups.flat()
-    const term = search.trim().toLocaleLowerCase()
     return term ? all.filter(item => [item.name, item.description, ...(item.aliases ?? [])].join(' ').toLocaleLowerCase().includes(term)) : all
-  }, [commands, files, pick, priority, search, skills, upload, uploadsDisabled, workspaceAccess])
+  }, [commands, directory.items, files, knowledge, pages.items, pick, pickKnowledge, priority, search, showKnowledgePicker, skills, upload, uploadsDisabled, workspaceAccess])
   const waitingForSkills = priority === 'skills' && workspaceAccess && loading && !items.some(item => item.kind === 'skill')
   const activeIndex = activeId === undefined ? -1 : items.findIndex(item => item.id === activeId && !item.disabled)
   const active = activeIndex === -1 && !waitingForSkills ? items.findIndex(item => !item.disabled) : activeIndex
@@ -187,7 +209,10 @@ export function ComposerActions({ ref, query, priority, upload, files, pick, clo
     return true
   }}))
 
-  return <div className="composer-actions" data-above={placement.above} id={id} role="listbox" aria-label="添加内容" aria-busy={loading || search !== query}
+  const knowledgeLoading = knowledge && (directory.busy || (!!search.trim() && pages.busy))
+  const knowledgeError = knowledge && (directory.error || pages.error)
+  return <div className="composer-actions" data-above={placement.above} id={id} role="listbox"
+    aria-label={knowledge ? '选择 Wiki 引用' : '添加内容'} aria-busy={loading || knowledgeLoading || search !== query}
     style={{maxHeight: placement.space}}>
     <div ref={scroller} className="composer-action-scroll" onScroll={event => setScroll(event.currentTarget.scrollTop)}>
       <div className="composer-action-list" style={{height: items.length * rowHeight}}>
@@ -204,7 +229,15 @@ export function ComposerActions({ ref, query, priority, upload, files, pick, clo
       </div>
       {loading && <p className="composer-action-status" role="status">正在加载技能…</p>}
       {error && <p className="composer-action-status" role="status">技能加载失败 <button type="button" onClick={() => setRetry(value => value + 1)}>重试</button></p>}
-      {!loading && !error && !items.length && <p className="composer-action-status" role="status">没有匹配的操作或技能</p>}
+      {knowledgeLoading && <p className="composer-action-status" role="status">正在查找资料…</p>}
+      {knowledgeError && <p className="composer-action-status" role="status">资料读取失败 <button type="button" onClick={() => {
+        if (directory.error) void directory.refresh()
+        if (pages.error) void pages.refresh()
+      }}>重试</button></p>}
+      {!loading && !knowledgeLoading && !error && !knowledgeError && !items.length &&
+        <p className="composer-action-status" role="status">{knowledge ? '没有匹配的页面或空间' : '没有匹配的操作或技能'}</p>}
+      {knowledge && (directory.cursor || pages.cursor) && <button type="button" className="chip composer-action-status" disabled={knowledgeLoading}
+        onClick={() => {directory.more();pages.more()}}>加载更多</button>}
     </div>
   </div>
 }

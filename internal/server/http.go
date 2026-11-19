@@ -1,10 +1,8 @@
 package server
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"log/slog"
 	"mime"
@@ -13,8 +11,9 @@ import (
 	"os"
 	"path"
 	"strings"
-	"time"
 
+	"clara-cloud/internal/apipath"
+	"clara-cloud/internal/blob"
 	"clara-cloud/internal/config"
 	v1 "clara-cloud/internal/rpc/clara/v1"
 	"clara-cloud/internal/rpc/clara/v1/clarav1connect"
@@ -22,6 +21,7 @@ import (
 	"clara-cloud/web"
 	"connectrpc.com/connect"
 	"github.com/labstack/echo/v5"
+	"google.golang.org/protobuf/reflect/protoreflect"
 )
 
 func errorType(err error) string { return fmt.Sprintf("%T", err) }
@@ -40,30 +40,36 @@ func (s *Server) Handler(cfg config.Env) http.Handler {
 			OptionsMethodHandler:    methodNotAllowed,
 		}),
 	})
-	configureHTTPMiddleware(app)
-
-	prefix, handler := clarav1connect.NewCloudServiceHandler(s, connect.WithReadMaxBytes(1<<20), connect.WithInterceptors(rpcLog{logger}))
-	rpc := echo.WrapHandler(http.StripPrefix("/rpc", handler))
-	methods := v1.File_clara_v1_cloud_proto.Services().ByName("CloudService").Methods()
-	for i := range methods.Len() {
-		app.Any("/rpc"+prefix+string(methods.Get(i).Name()), rpc)
+	var transferOrigins []string
+	if s.Blobs != nil {
+		transferOrigins = s.Blobs.TransferOrigins()
 	}
-	app.Any("/rpc"+prefix+"*", rpc)
-	app.Any("/rpc"+strings.TrimSuffix(prefix, "/"), appendTrailingSlash)
-	app.Match([]string{http.MethodGet, http.MethodHead}, "/rpc/swagger", appendTrailingSlash)
-	registerGet(app, "/rpc/swagger/*", http.StripPrefix("/rpc/swagger", swagger.Handler()))
-	app.Any("/files", echo.WrapHandler(http.HandlerFunc(s.files)))
-	app.POST("/automations/:id/inbox", echo.WrapHandler(http.HandlerFunc(s.automationInbox)))
-	s.libraryRoutes(app)
-	registerGet(app, "/library/download/:ticket", http.HandlerFunc(s.ticketDownload))
-	registerGet(app, "/admin/request-logs/export/:ticket", http.HandlerFunc(s.downloadRequestLogs))
+	configureHTTPMiddleware(app, transferOrigins...)
+
+	api := app.Group(apipath.Prefix)
+	options := []connect.HandlerOption{connect.WithReadMaxBytes(1 << 20), connect.WithInterceptors(rpcLog{logger})}
+	prefix, handler := clarav1connect.NewCloudServiceHandler(s, options...)
+	registerRPC(api, prefix, handler, v1.File_clara_v1_cloud_proto.Services().ByName("CloudService"))
+	prefix, handler = clarav1connect.NewKnowledgeSpacesServiceHandler(s, options...)
+	registerRPC(api, prefix, handler, v1.File_clara_v1_knowledge_spaces_proto.Services().ByName("KnowledgeSpacesService"))
+	api.Match([]string{http.MethodGet, http.MethodHead}, "/rpc/swagger", appendTrailingSlash)
+	registerGet(api, "/rpc/swagger/*", http.StripPrefix(apipath.Prefix+"/rpc/swagger", swagger.Handler()))
+	api.Any("/files", echo.WrapHandler(http.HandlerFunc(s.files)))
+	api.POST("/transfers/uploads", echo.WrapHandler(s.libraryAuth(s.prepareTransferUpload)))
+	api.POST("/transfers/uploads/:id/complete", echo.WrapHandler(s.libraryAuth(s.completeTransferUpload)))
+	api.POST("/transfers/downloads", echo.WrapHandler(s.libraryAuth(s.prepareTransferDownload)))
+	api.POST("/automations/:id/inbox", echo.WrapHandler(http.HandlerFunc(s.automationInbox)))
+	s.libraryRoutes(api)
+	s.knowledgeRoutes(api)
+	registerGet(api, "/library/download/:ticket", http.HandlerFunc(s.ticketDownload))
+	registerGet(api, "/admin/request-logs/export/:ticket", http.HandlerFunc(s.downloadRequestLogs))
 	if s.OIDC != nil {
-		app.Any("/oidc/*", echo.WrapHandler(s.OIDC))
-		app.Any("/oidc", appendTrailingSlash)
+		api.Any("/oidc/*", echo.WrapHandler(s.OIDC))
+		api.Any("/oidc", appendTrailingSlash)
 	}
 	if s.Relay != nil {
-		app.Any("/v1/*", echo.WrapHandler(s.Relay))
-		app.Any("/v1", appendTrailingSlash)
+		api.Any("/v1/*", echo.WrapHandler(http.StripPrefix(apipath.Prefix, s.Relay)))
+		api.Any("/v1", appendTrailingSlash)
 	}
 	var root fs.FS = web.Assets()
 	if cfg.WebRoot != "" {
@@ -79,14 +85,28 @@ func (s *Server) Handler(cfg config.Env) http.Handler {
 		}
 		http.ServeFileFS(w, r, root, "index.html")
 	}
-	for _, route := range []string{"/", "/admin", "/admin/accounts", "/admin/models", "/admin/channels", "/admin/requests", "/admin/feedback", "/admin/audit", "/admin/diagnostics"} {
+	for _, route := range []string{"/", "/spaces", "/spaces/:spaceId", "/spaces/:spaceId/pages/:pageId", "/admin", "/admin/accounts", "/admin/models", "/admin/channels", "/admin/requests", "/admin/feedback", "/admin/audit", "/admin/diagnostics"} {
 		registerGet(app, route, http.HandlerFunc(serveApp))
 	}
 	return app
 }
 
-func registerGet(app *echo.Echo, route string, handler http.Handler) {
-	app.Match([]string{http.MethodGet, http.MethodHead}, route, echo.WrapHandler(handler))
+func registerRPC(api *echo.Group, prefix string, handler http.Handler, service protoreflect.ServiceDescriptor) {
+	rpc := echo.WrapHandler(http.StripPrefix(apipath.Prefix+"/rpc", handler))
+	methods := service.Methods()
+	for i := range methods.Len() {
+		api.Any("/rpc"+prefix+string(methods.Get(i).Name()), rpc)
+	}
+	api.Any("/rpc"+prefix+"*", rpc)
+	api.Any("/rpc"+strings.TrimSuffix(prefix, "/"), appendTrailingSlash)
+}
+
+type routeMatcher interface {
+	Match([]string, string, echo.HandlerFunc, ...echo.MiddlewareFunc) echo.Routes
+}
+
+func registerGet(routes routeMatcher, route string, handler http.Handler) {
+	routes.Match([]string{http.MethodGet, http.MethodHead}, route, echo.WrapHandler(handler))
 }
 
 func methodNotAllowed(c *echo.Context) error {
@@ -155,12 +175,7 @@ func (s *Server) files(w http.ResponseWriter, r *http.Request) {
 	}
 	switch r.Method {
 	case http.MethodGet, http.MethodHead:
-		entry, err := s.Blobs.Stat(r.Context(), account.ID, name)
-		if err != nil || entry.Mode.IsDir() {
-			http.NotFound(w, r)
-			return
-		}
-		body, err := s.Blobs.Read(r.Context(), account.ID, name)
+		content, err := s.Blobs.DownloadMetadata(r.Context(), account.ID, name)
 		if errors.Is(err, fs.ErrNotExist) {
 			http.NotFound(w, r)
 			return
@@ -169,15 +184,14 @@ func (s *Server) files(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "无法读取文件", http.StatusInternalServerError)
 			return
 		}
-		serveDownload(w, r, name, entry.Modified, body)
+		disposition := mime.FormatMediaType("attachment", map[string]string{"filename": path.Base(name)})
+		s.serveTransferContent(w, r, content, "application/octet-stream", disposition)
 	case http.MethodPut:
-		reader := http.MaxBytesReader(w, r.Body, s.Blobs.MaxFileBytes())
-		body, err := io.ReadAll(reader)
-		if err != nil {
+		_, err := s.Blobs.WriteStream(r.Context(), account.ID, name, r.Body, 0600, true, r.URL.Query().Get("overwrite") == "1", "")
+		if errors.Is(err, blob.ErrTreeLimit) {
 			http.Error(w, "文件超过限制或未完整上传", http.StatusRequestEntityTooLarge)
 			return
 		}
-		err = s.Blobs.Write(r.Context(), account.ID, name, body, 0600, true, r.URL.Query().Get("overwrite") == "1")
 		if err != nil {
 			http.Error(w, "无法保存文件，请检查文件名、同名文件和账号配额", http.StatusConflict)
 			return
@@ -201,11 +215,4 @@ func blobPath(r *http.Request) (string, error) {
 		return "", fs.ErrInvalid
 	}
 	return name, nil
-}
-
-func serveDownload(w http.ResponseWriter, r *http.Request, name string, modified time.Time, body []byte) {
-	w.Header().Set("Content-Type", "application/octet-stream")
-	w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": path.Base(name)}))
-	w.Header().Set("Cache-Control", "private, no-store")
-	http.ServeContent(w, r, path.Base(name), modified, bytes.NewReader(body))
 }

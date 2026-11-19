@@ -551,6 +551,8 @@ input:not([type=checkbox]),select,.chip { background:var(--raised);border-color:
 .panel-table tr:last-child td { border-bottom:0; }
 .panel-table td small { display:block; margin-top:3px; }
 .panel-table td .panel-actions { min-width:max-content; }
+.panel-table-nowrap table { width:max-content; min-width:100%; }
+.panel-table-nowrap td { white-space:nowrap; }
 .panel-empty,.panel-error { border:1px solid var(--line); border-radius:12px; padding:14px; margin:12px 0; }
 .panel-error { display:flex; align-items:center; justify-content:space-between; gap:10px; }
 .panel-edit fieldset { display:grid; gap:12px; border:0; min-width:0; padding:0; margin:0; }
@@ -583,15 +585,15 @@ input:not([type=checkbox]),select,.chip { background:var(--raised);border-color:
 :is(.panel-table,.json-preview):has(> :focus-visible) { outline:2px solid #63c5ee; outline-offset:2px; }
 @media (max-width:700px) {
   .admin-content { padding-inline:14px; }
-  .panel-table thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
-  .panel-table tbody { display:grid; }
-  .panel-table tr { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px 12px; padding:12px; border-bottom:1px solid var(--line); }
-  .panel-table tr:last-child { border-bottom:0; }
-  .panel-table td { padding:0; border:0; min-width:0; }
-  .panel-table td:first-child,.panel-table td:last-child { grid-column:1/-1; }
-  .panel-table td::before { content:attr(data-column); display:block; margin-bottom:3px; font-size:11px; color:var(--muted); }
-  .panel-table td[data-column="操作"]::before { display:none; }
-  .panel-table td .panel-actions { min-width:0; }
+  .panel-table-cards thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+  .panel-table-cards tbody { display:grid; }
+  .panel-table-cards tr { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px 12px; padding:12px; border-bottom:1px solid var(--line); }
+  .panel-table-cards tr:last-child { border-bottom:0; }
+  .panel-table-cards td { padding:0; border:0; min-width:0; }
+  .panel-table-cards td:first-child,.panel-table-cards td:last-child { grid-column:1/-1; }
+  .panel-table-cards td::before { content:attr(data-column); display:block; margin-bottom:3px; font-size:11px; color:var(--muted); }
+  .panel-table-cards td[data-column="操作"]::before { display:none; }
+  .panel-table-cards td .panel-actions { min-width:0; }
 }
 
 .field-switch,.panel-edit .field-switch { position:relative; display:inline-flex; align-items:center; justify-content:space-between; gap:9px; min-height:28px; cursor:pointer; }
@@ -691,7 +693,6 @@ html:has(.login),.nav-shortcuts,.nav-content,.timeline,.page-content,.model-list
 .log-fields { display:grid; grid-template-columns:max-content minmax(0,1fr); gap:8px 12px; margin:0; font-size:13px; }
 .log-fields dt { color:var(--muted); }
 .log-fields dd { margin:0; overflow-wrap:anywhere; }
-.log-numbers { white-space:nowrap; }
 .work-dialog.request-detail { width:min(720px,calc(100% - 28px)); }
 .log-detail-section { display:grid; min-width:0; gap:8px; }
 .log-detail-section h3 { margin:0; font-size:14px; }

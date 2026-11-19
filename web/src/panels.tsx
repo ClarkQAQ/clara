@@ -63,9 +63,11 @@ export function PanelStatus({busy,error,refresh}: {busy:boolean;error:string;ref
   </>
 }
 
-export function DataTable({columns,rows,empty='没有符合条件的记录'}: {columns:string[];rows:{id:string;cells:ReactNode[]}[];empty?:string}) {
+export function DataTable({columns,rows,empty='没有符合条件的记录',nowrap=false}: {
+  columns:string[];rows:{id:string;cells:ReactNode[]}[];empty?:string;nowrap?:boolean
+}) {
   if (!rows.length) return <div className="panel-empty subtle">{empty}</div>
-  return <div className="panel-table">
+  return <div className={nowrap?'panel-table panel-table-nowrap':'panel-table panel-table-cards'}>
     <div className="panel-table-scroll" tabIndex={0} role="region" aria-label="数据列表">
       <table><thead><tr>{columns.map(column=><th key={column} scope="col">{column}</th>)}</tr></thead>
         <tbody>{rows.map(row=><tr key={row.id}>{row.cells.map((cell,index)=><td key={index} data-column={columns[index]}>{cell}</td>)}</tr>)}</tbody>

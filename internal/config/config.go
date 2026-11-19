@@ -69,6 +69,22 @@ type Env struct {
 	S3SecretAccessKey string `env:"S3_SECRET_ACCESS_KEY" envDefault:""`
 	// S3SessionToken is the optional session token for temporary S3 credentials.
 	S3SessionToken string `env:"S3_SESSION_TOKEN" envDefault:""`
+	// S3DownloadMode serves downloads through Clara (relay) or redirects the browser (redirect).
+	S3DownloadMode string `env:"S3_DOWNLOAD_MODE" envDefault:"relay"`
+	// S3UploadMode accepts uploads through Clara (relay) or authorizes direct S3 PUTs (presigned).
+	S3UploadMode string `env:"S3_UPLOAD_MODE" envDefault:"relay"`
+	// S3PublicEndpoint is the browser-reachable S3 API base URL. Empty uses the storage endpoint.
+	S3PublicEndpoint string `env:"S3_PUBLIC_ENDPOINT" envDefault:""`
+	// S3CDNURL is the browser-facing CDN base URL for redirected downloads.
+	S3CDNURL string `env:"S3_CDN_URL" envDefault:""`
+	// S3CDNSigned uses S3 query signatures for CDN downloads. False requires a separate public bucket.
+	S3CDNSigned bool `env:"S3_CDN_SIGNED" envDefault:"true"`
+	// S3CDNSigningHost overrides the host signed for a CDN that forwards a different upstream Host header.
+	S3CDNSigningHost string `env:"S3_CDN_SIGNING_HOST" envDefault:""`
+	// S3CDNPublicBucket is the separate delivery bucket for unsigned CDN downloads.
+	S3CDNPublicBucket string `env:"S3_CDN_PUBLIC_BUCKET" envDefault:""`
+	// S3PresignTTL is the lifetime of a presigned S3 request.
+	S3PresignTTL time.Duration `env:"S3_PRESIGN_TTL" envDefault:"5m"`
 	// BlobGrace is the minimum age of an unreferenced object before removal.
 	BlobGrace time.Duration `env:"BLOB_GRACE" envDefault:"24h"`
 	// TrashRetention is how long deleted files can be restored.

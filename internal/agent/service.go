@@ -30,6 +30,7 @@ import (
 	"clara-cloud/internal/blob"
 	"clara-cloud/internal/db/entstore"
 	"clara-cloud/internal/device"
+	"clara-cloud/internal/knowledge"
 	"clara-cloud/internal/logging"
 	"clara-cloud/internal/relay"
 	"clara-cloud/internal/secret"
@@ -62,6 +63,7 @@ type Service struct {
 	Speech               *speech.Client
 	DB                   *entstore.Store
 	Blobs                *blob.Store
+	Knowledge            *knowledge.Service
 	Devices              *device.Service
 	Model                model.LanguageModel
 	MaxTurns             int
@@ -588,7 +590,7 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 		if deferredChannel {
 			err = addResidentInput(ctx, tx, incoming, "")
 		} else {
-			err = addRunInput(ctx, tx, incoming, turn)
+			err = addRunInput(ctx, tx, incoming, turn, false)
 		}
 		if err != nil {
 			return err

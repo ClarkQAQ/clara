@@ -17,6 +17,9 @@ func TestAgentLongTermMemoryTools(t *testing.T) {
 	for i := range 51 {
 		name := fmt.Sprintf("/客户资料/note-%02d.md", i)
 		body := "---\nname: '[客户笔记]'\ndescription: '<entry>'\ntags: ['a*b']\n---\n关键词满堂彩"
+		if i == 50 {
+			body = "---\ntitle: 满堂彩\n---\n独立文档标题"
+		}
 		if err := index.Write(ctx, "one", name, []byte(body), 0600, true, false); err != nil {
 			t.Fatal(err)
 		}
@@ -59,11 +62,14 @@ func TestAgentLongTermMemoryTools(t *testing.T) {
 	if err := json.Unmarshal([]byte(search.Content), &matching); err != nil || len(matching.Files) != 50 || matching.NextCursor == "" {
 		t.Fatalf("first search page: %s, %v", search.Content, err)
 	}
+	if first, second := matching.Files[0], matching.Files[1]; first.Name != "满堂彩" || !strings.HasSuffix(first.Path, "note-50.md") || !strings.HasSuffix(second.Path, "note-00.md") {
+		t.Fatalf("expected the title match before body matches: %s then %s", first.Path, second.Path)
+	}
 	search, err = tools[1].Run(ctx, model.ToolCall{Input: fmt.Sprintf(`{"query":"满堂彩","directory":"local:///mnt/index/客户资料","cursor":%q}`, matching.NextCursor)})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := json.Unmarshal([]byte(search.Content), &matching); err != nil || len(matching.Files) != 1 || !strings.HasSuffix(matching.Files[0].Path, "note-50.md") {
+	if err := json.Unmarshal([]byte(search.Content), &matching); err != nil || len(matching.Files) != 1 || !strings.HasSuffix(matching.Files[0].Path, "note-49.md") {
 		t.Fatalf("second search page crossed the account boundary or missed rows: %s, %v", search.Content, err)
 	}
 }

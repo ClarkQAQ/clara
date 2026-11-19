@@ -534,6 +534,16 @@ func ReplyToContainsFold(v string) predicate.Message {
 	return predicate.Message(sql.FieldContainsFold(FieldReplyTo, v))
 }
 
+// KnowledgeReferencesIsNil applies the IsNil predicate on the "knowledge_references" field.
+func KnowledgeReferencesIsNil() predicate.Message {
+	return predicate.Message(sql.FieldIsNull(FieldKnowledgeReferences))
+}
+
+// KnowledgeReferencesNotNil applies the NotNil predicate on the "knowledge_references" field.
+func KnowledgeReferencesNotNil() predicate.Message {
+	return predicate.Message(sql.FieldNotNull(FieldKnowledgeReferences))
+}
+
 // CreatedAtEQ applies the EQ predicate on the "created_at" field.
 func CreatedAtEQ(v int64) predicate.Message {
 	return predicate.Message(sql.FieldEQ(FieldCreatedAt, v))

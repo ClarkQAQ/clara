@@ -39,6 +39,9 @@ type AutomationRun func(*sql.Selector)
 // Blob is the predicate function for blob builders.
 type Blob func(*sql.Selector)
 
+// BlobTransfer is the predicate function for blobtransfer builders.
+type BlobTransfer func(*sql.Selector)
+
 // ChannelBinding is the predicate function for channelbinding builders.
 type ChannelBinding func(*sql.Selector)
 
@@ -167,3 +170,27 @@ type TurnInput func(*sql.Selector)
 
 // UsageMonth is the predicate function for usagemonth builders.
 type UsageMonth func(*sql.Selector)
+
+// WikiAttachment is the predicate function for wikiattachment builders.
+type WikiAttachment func(*sql.Selector)
+
+// WikiComment is the predicate function for wikicomment builders.
+type WikiComment func(*sql.Selector)
+
+// WikiMember is the predicate function for wikimember builders.
+type WikiMember func(*sql.Selector)
+
+// WikiPage is the predicate function for wikipage builders.
+type WikiPage func(*sql.Selector)
+
+// WikiRevision is the predicate function for wikirevision builders.
+type WikiRevision func(*sql.Selector)
+
+// WikiSearchDocument is the predicate function for wikisearchdocument builders.
+type WikiSearchDocument func(*sql.Selector)
+
+// WikiSearchTerm is the predicate function for wikisearchterm builders.
+type WikiSearchTerm func(*sql.Selector)
+
+// WikiSpace is the predicate function for wikispace builders.
+type WikiSpace func(*sql.Selector)

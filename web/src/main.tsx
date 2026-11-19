@@ -8,7 +8,7 @@ import {
   Layers, ListTree, MessageSquarePlus, Minimize2, ShieldCheck, Target,
 } from 'lucide-react'
 import { Code, ConnectError } from '@connectrpc/connect'
-import { api, download, fileRequest, tokenKey } from './api'
+import { api, apiURL, download, fileRequest, tokenKey, uploadResource } from './api'
 import { ConfirmAction, type ConfirmActionOptions } from './dialog'
 import { ErrorProvider, useErrorReporter } from './error-provider'
 import { errorMessage, isCanceled, isFormError } from './errors'
@@ -35,6 +35,9 @@ import { AutomationSidebar, AutomationSidebarTools, useAutomationSidebar } from 
 import { GlobalInstructions, ImportantMemory } from './global-instructions'
 import { SkillsPage, StickersPage, TrashPage } from './library-assets'
 import { MemoryPage } from './memory-library'
+import { type KnowledgeSelection } from './knowledge-api'
+import { KnowledgePicker } from './knowledge-picker'
+import { confirmKnowledgeNavigation, knowledgePath, knowledgeRoute, type KnowledgeRoute } from './knowledge-route'
 import { defaultChoice, resolveModelChoice, type ModelChoice } from './reasoning'
 import { mobileNavigation, SidebarResize } from './sidebar-resize'
 import { useSidebarPreview, type NavigationArea } from './sidebar-preview'
@@ -84,9 +87,11 @@ if(viewport){
 
 const AdminPage=lazy(()=>import('./admin').then(module=>({default:module.AdminPage})))
 const ProposalCard = lazy(() => import('./proposal-card'))
+const KnowledgeSpaceView = lazy(() => import('./knowledge-spaces').then(module => ({default:module.KnowledgeSpaceView})))
+const KnowledgeSidebar = lazy(() => import('./knowledge-spaces').then(module => ({default:module.KnowledgeSidebar})))
 
-type WorkspacePage = NavigationArea | 'settings' | 'archive'
-type Page = WorkspacePage | 'admin'
+type WorkspacePage = Exclude<NavigationArea, 'spaces'> | 'settings' | 'archive'
+type Page = WorkspacePage | 'spaces' | 'admin'
 const personalSettingsSections=[
   ['general','常规',Settings],['personalization','个性化',SlidersHorizontal],['appearance','外观',Palette],['account','账号与安全',Shield],
   ['archive','已归档的聊天',Archive],['voice','语音',Volume2],['storage','存储',Database],
@@ -99,7 +104,7 @@ type Section = typeof settingsSections[number][0]
 const managedLibrarySections=[['skills','技能',Sparkles,SkillsPage],['stickers','贴纸',Sticker,StickersPage],['memory','记忆',Brain,MemoryPage]] as const
 const librarySections=[['files','文件',BookOpen],...managedLibrarySections] as const
 type LibrarySection = typeof librarySections[number][0] | 'trash'
-const pageNames:Record<Page,string>={chat:'Clara',settings:'设置',files:'资料空间',archive:'设置',schedule:'自动化',admin:'管理'}
+const pageNames:Record<Page,string>={chat:'Clara',settings:'设置',files:'资料库',spaces:'资料空间',archive:'设置',schedule:'自动化',admin:'管理'}
 type AgentKind='clara'|'chat'
 
 function modelChoiceKey(account:string,kind:AgentKind) {
@@ -174,7 +179,7 @@ function Login({ onLogin, notice }: {onLogin: (account: Account) => void; notice
       {(error||notice) && <div role="alert" className="error">{error||notice}</div>}
       <button className="primary" disabled={busy}>{register ? '注册' : '登录'}</button>
       {methods.registration && <button type="button" className="plain" onClick={() => {setRegister(!register); setError('')}}>{register ? '已有账号？登录' : '没有账号？注册'}</button>}
-      {!register && methods.oidc.map(name => <a className="chip" key={name} href={'/oidc/' + encodeURIComponent(name) + '/start'} onClick={() => {
+      {!register && methods.oidc.map(name => <a className="chip" key={name} href={apiURL('/oidc/' + encodeURIComponent(name) + '/start').href} onClick={() => {
         const path = location.pathname
         if (path === '/admin' || adminSection(path)) sessionStorage.setItem(pendingAdminLogin, path)
         else sessionStorage.removeItem(pendingAdminLogin)
@@ -187,7 +192,7 @@ function conversationHash(id: string) {
   return id ? '#chat=' + encodeURIComponent(id) : ''
 }
 
-function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, openAdmin, leaveAdmin }: {
+function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, openAdmin, leaveAdmin, spaceRoute, updateSpaceRoute }: {
   account: Account
   setAccount: (value: Account | undefined) => void
   workspaceHash: string
@@ -195,11 +200,13 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
   admin?:AdminSection
   openAdmin: (section:AdminSection) => void
   leaveAdmin: () => void
+  spaceRoute?: KnowledgeRoute
+  updateSpaceRoute: (route?: KnowledgeRoute) => void
 }) {
   const [active, setActive] = useState(() => new URLSearchParams(workspaceHash.slice(1)).get('chat') ?? '')
   const [draftProject, setDraftProject] = useState('')
   const [workspacePage, setPage] = useState<WorkspacePage>('chat')
-  const page=admin?'admin':workspacePage
+  const page=admin?'admin':spaceRoute?'spaces':workspacePage
   const currentChat = page === 'chat' ? active : ''
   const { conversations, activities, sidebar: projects, sidebarSettings, ready: workspaceReady,
     notices, foreground, markRead, dismiss, subscribeTimeline } = useConversationWorkspace(currentChat)
@@ -407,9 +414,22 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
     if (showingAdmin) prepareNavigation()
   }, [showingAdmin, prepareNavigation])
 
+  const showingSpaces = !!spaceRoute
+  useLayoutEffect(() => {
+    if (showingSpaces && temporary.current) prepareNavigation()
+  }, [showingSpaces, prepareNavigation])
+
+  function openSpace(route: KnowledgeRoute = {}) {
+    if (spaceRoute && knowledgePath(route) !== knowledgePath(spaceRoute) && !confirmKnowledgeNavigation()) return
+    prepareNavigation()
+    updateSpaceRoute(route)
+  }
+
   function choose(next: WorkspacePage, id = '', opening?: Conversation) {
+    if (spaceRoute && !confirmKnowledgeNavigation()) return
     prepareNavigation()
     if (admin) leaveAdmin()
+    if (spaceRoute) updateSpaceRoute()
     setPage(next)
     if (next==='chat') {
       if (id !== current?.id) setTimelineTitle(undefined)
@@ -546,6 +566,7 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
   }
 
   async function logout() {
+    if (spaceRoute && !confirmKnowledgeNavigation()) return
     navigationVersion.current++
     await endTemporary()
     try { await api.logout({}) } catch (reason) {
@@ -584,6 +605,7 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
   }
 
   function openManagement(value: AdminSection) {
+    if (spaceRoute && !confirmKnowledgeNavigation()) return
     prepareNavigation()
     openAdmin(value)
     if (admin === value) focusPageHeading()
@@ -596,7 +618,9 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
   }
 
   function chooseNavigationArea(area: NavigationArea, id = '') {
-    if (area === 'chat' && admin) {
+    if (area === 'spaces') {
+      openSpace(spaceRoute)
+    } else if (area === 'chat' && admin) {
       prepareNavigation()
       leaveAdmin()
       setPage('chat')
@@ -649,7 +673,8 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
     <div className="navigation">
       <nav ref={rail} className="rail" aria-label="主导航">
         {railButton('chat', '主页', <House />)}
-        {railButton('files', '资料空间', <BookOpen />)}
+        {railButton('spaces', '资料空间', <Layers />)}
+        {railButton('files', '资料库', <BookOpen />)}
         {railButton('schedule', pageNames.schedule, <Workflow />)}
         <div className="rail-spacer" />
         <TooltipButton ref={profileButton} className="avatar" label="账号菜单" side="right"
@@ -687,10 +712,12 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
         </div> : sidebarArea==='admin' ? <div className="nav-content">
           <NavSearch label="搜索管理" value={adminTerm} change={setAdminTerm} />
           <NavGroup title="后台管理" showCaption={false} items={adminNav} term={adminTerm} selected={admin} choose={openManagement} />
-        </div> : sidebarArea==='files' ? <>
+        </div> : sidebarArea==='spaces' ? <Suspense fallback={<p className="sidebar-empty" role="status">正在读取资料空间…</p>}>
+          <KnowledgeSidebar route={spaceRoute} navigate={openSpace} />
+        </Suspense> : sidebarArea==='files' ? <>
           <div className="nav-content library-sidebar-links">
             <button className="nav-row" onClick={()=>{openLibrary('files');setFileCreateOpen(true)}}><Plus />创建</button>
-            <div className="nav-caption">资料空间</div>
+            <div className="nav-caption">资料库</div>
             {librarySections.map(([key,label,Icon]) => <button type="button" key={key}
               className={'nav-row '+(librarySection===key?'selected':'')} aria-current={librarySection===key?'page':undefined}
               onClick={()=>openLibrary(key)}><Icon />{label}</button>)}
@@ -732,6 +759,9 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
       {page === 'settings' && <SettingsPage key={section} section={section} openFiles={()=>openLibrary('files')} report={report} />}
       {page === 'files' && (ManagedLibraryPage ? <ManagedLibraryPage /> :
         <FilesPage report={report} createOpen={fileCreateOpen} setCreateOpen={setFileCreateOpen} />)}
+      {page === 'spaces' && spaceRoute && <Suspense fallback={<section className="page-content" role="status">正在读取资料空间…</section>}>
+        <KnowledgeSpaceView route={spaceRoute} navigate={openSpace} accountId={account.id} />
+      </Suspense>}
       {page==='schedule' && <AutomationsPage item={schedule.items.find(item=>item.id===scheduleID)} draft={taskDraft}
         edit={setTaskDraft} close={()=>setTaskDraft(undefined)} pick={setScheduleID} store={schedule} />}
       {page === 'archive' && <section className="page-content"><h1 tabIndex={-1}>已归档的聊天</h1>
@@ -758,7 +788,7 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
             <div className="home-compose"><Composer key={homeDraft} compact={temporaryMode} focusRequest={homeDraft} onSend={start} catalog={catalog} choice={modelChoice} refreshCatalog={refreshCatalog} changeModel={changeModel}
               report={report} busy={sendingDraft === homeDraft || savingModel || !!draftProject && !project} placeholder={temporaryMode ? '发送消息' : project ? '在「' + project.title + '」中新建聊天' : '交给 Clara'}
               openChatSearch={openChatSearch} plan={{enabled: homePlanMode, toggle: () => setPlannedHomeDraft(homePlanMode ? undefined : homeDraft)}}
-              project={project} onInputActivity={setHomeInputActive} onActionsOpenChange={setHomeActionsOpen} pageActive={page === 'chat'} visible={foreground && !drawer && !search && page === 'chat'}
+              project={project} knowledgeEnabled={!temporaryMode} onInputActivity={setHomeInputActive} onActionsOpenChange={setHomeActionsOpen} pageActive={page === 'chat'} visible={foreground && !drawer && !search && page === 'chat'}
               onFile={file => uploadAttachment(file, draftProject).catch(reason => {report(reason);throw reason})} />
             </div>
           </section>}</div>
@@ -780,6 +810,7 @@ type ComposerSubmission = {
   queueVersion?: bigint
   draft: string
   skills: Pick<Skill, 'name' | 'path'>[]
+  knowledgeReferences?: {spaceId:string;pageId:string}[]
   replyTo?: string
   withdrawnMessageId?: string
 }
@@ -826,14 +857,15 @@ function editComposerSearch(search: ComposerSearch, text: string, caret: number,
   }
 }
 
-function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabel = '停止回复', forceQueue = false, onFile, catalog, choice, changeModel, refreshCatalog, report, plan, planPrompt, commands = [], openChatSearch, focusRequest, conversationId, queue, setQueue, queueReceipt, project, suspended = false, questionOpen = false, showAlongsidePlan = false, compact = false, onInputActivity, onActionsOpenChange, pageActive = true, visible = true, timelineRevision }: {
+function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabel = '停止回复', forceQueue = false, onFile, catalog, choice, changeModel, refreshCatalog, report, plan, planPrompt, commands = [], openChatSearch, focusRequest, conversationId, queue, setQueue, queueReceipt, project, knowledgeEnabled = true, suspended = false, questionOpen = false, showAlongsidePlan = false, compact = false, onInputActivity, onActionsOpenChange, pageActive = true, visible = true, timelineRevision }: {
   conversationId?: string; queue?: MessageQueue; setQueue?: (queue: MessageQueue) => void
   queueReceipt?: (id: string) => string | undefined
   onSend: (text: string, paths: string[], requestId: string, options: ComposerSubmission) => Promise<void>; busy?: boolean; placeholder: string; reply?: ChatMessage;
   clearReply?: () => void; stop?: () => Promise<unknown>; stopLabel?: string; forceQueue?: boolean; onFile?: (file: File) => Promise<string>
   catalog?:ListModelsResponse; choice:ModelChoice; changeModel:(choice:ModelChoice)=>Promise<void>; refreshCatalog:()=>void; report:ErrorHandler
   plan?: ComposerPlanMode; commands?: readonly ComposerCommand[]; openChatSearch: () => void
-  planPrompt?: React.ReactNode; focusRequest?: number; compact?: boolean; project?: SidebarGroup; suspended?: boolean; questionOpen?: boolean; showAlongsidePlan?: boolean
+  planPrompt?: React.ReactNode; focusRequest?: number; compact?: boolean; project?: SidebarGroup; knowledgeEnabled?: boolean
+  suspended?: boolean; questionOpen?: boolean; showAlongsidePlan?: boolean
   onInputActivity?: (active: boolean) => void; onActionsOpenChange?: (open: boolean) => void; pageActive?: boolean; visible?: boolean; timelineRevision?: bigint
 }) {
   const [value, setValue] = useState('')
@@ -842,6 +874,7 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
   const [sending, setSending] = useState(false)
   const [attachments, setAttachments] = useState<{path:string;name:string}[]>([])
   const workspaceAccess = project?.workspaceAccess !== false
+  const knowledgeAccess = workspaceAccess && knowledgeEnabled
   const requestId = useRef('')
   const submission = useRef<{draftKey: string; modeKey: string; contextQueue: boolean}>(undefined)
   const [acting, setActing] = useState(false)
@@ -862,11 +895,13 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
   const addMenu = actionSearch !== undefined
   const inputValue = actionSearch?.text ?? value
   const [skills,setSkills]=useState<Pick<Skill,'name'|'path'>[]>([])
+  const [knowledge,setKnowledge]=useState<KnowledgeSelection[]>([])
   const actions=useRef<ComposerActionsHandle>(null)
   const modelPicker = useRef<ModelPickerHandle>(null)
   const hideComposer = questionOpen || (!!planPrompt && !showAlongsidePlan)
   const inputActivity = useInputActivity(onInputActivity, visible && !suspended && !hideComposer && !addMenu && !sending && !acting)
   const [filePicker,setFilePicker]=useState(false)
+  const [knowledgePicker,setKnowledgePicker]=useState(false)
   const composer=useRef<HTMLFormElement>(null)
   const dismissFromEffect = useEffectEvent(() => dismissActions())
   useLayoutEffect(() => {
@@ -907,6 +942,9 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
     if (suspended || questionOpen) setConfirmation(undefined)
   }, [workspaceAccess, suspended, questionOpen])
   useEffect(() => {
+    if (!knowledgeAccess || suspended || questionOpen) setKnowledgePicker(false)
+  }, [knowledgeAccess, suspended, questionOpen])
+  useEffect(() => {
     if (reply) setRestoredQuestion(undefined)
   }, [reply])
   useLayoutEffect(() => {
@@ -932,19 +970,28 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
       setValue(text)
     }
   }
+  function pickKnowledge(reference: KnowledgeSelection) {
+    setKnowledge(previous => previous.length < 10 && !previous.some(item => item.spaceId === reference.spaceId && item.pageId === reference.pageId)
+      ? [...previous,reference] : previous)
+    requestId.current = ''
+    closeActions()
+  }
   const hasContent = !!value.trim() || attachments.length > 0 || skills.length > 0
+  const hasDraft = hasContent || knowledge.length > 0
   const blockedProjectInput = project?.workspaceAccess === false &&
     (skills.length > 0 || attachments.some(file => !file.path.startsWith('/.agents/projects/' + project.id + '/')))
   const queuePaused = !!queue?.paused && !!queue.messages.length
   const followup = !!stop || queuePaused
   const draft = useMemo(() => ({
     draft: value, skills, replyTo: restoredReply ?? reply?.id, withdrawnMessageId: reply ? undefined : restoredQuestion?.id,
-  }), [value, skills, restoredReply, reply, restoredQuestion])
+    ...(knowledge.length ? {knowledgeReferences:knowledge.map(({spaceId,pageId}) => ({spaceId,pageId}))} : {}),
+  }), [value, skills, restoredReply, reply, restoredQuestion, knowledge])
   const paths = useMemo(() => attachments.map(file => file.path), [attachments])
   const draftKey = useMemo(() => JSON.stringify({...draft, paths, modelSelection:choice}), [draft, paths, choice])
   const retryContextQueue = !!requestId.current && submission.current?.draftKey === draftKey && submission.current.contextQueue
   const queueOnly = forceQueue || retryContextQueue
-  const canSend = !suspended && !hideComposer && hasContent && !busy && !uploading && !blockedProjectInput && preferencesReady
+  const canSend = !suspended && !hideComposer && hasContent && !busy && !uploading && !blockedProjectInput &&
+    (knowledgeAccess || !knowledge.length) && preferencesReady
   function sendMode(invert: boolean) {
     if (queueOnly) return 'queue'
     if (!followup) return 'steer'
@@ -960,7 +1007,7 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
     return () => {window.removeEventListener('keydown',key);window.removeEventListener('keyup',key);window.removeEventListener('blur',reset)}
   }, [])
   function queueAction(action: QueueAction, item?: QueuedMessage) {
-    if (action === 'withdraw' && item && (hasContent || reply || restoredReply || restoredQuestion)) {
+    if (action === 'withdraw' && item && (hasDraft || reply || restoredReply || restoredQuestion)) {
       if (!actionLock.current && !sendLock.current) setPendingWithdrawal(item.id)
       return
     }
@@ -983,6 +1030,7 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
         setValue(item.draft)
         setAttachments(item.attachments.map(file => ({path:file.path,name:file.name})))
         setSkills(item.skills)
+        setKnowledge(item.knowledgeReferences.map(({spaceId,pageId}) => ({spaceId,pageId,title:pageId ? 'Wiki 页面' : 'Wiki 空间'})))
         clearReply?.()
         setRestoredReply(item.replyTo || undefined)
         setRestoredQuestion(item.questionQuote ? {id: item.id, quote: item.questionQuote} : undefined)
@@ -1023,7 +1071,7 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
     const text = [...skills.map(skill => `使用技能「${skill.name}」（${skill.path}）。`), value].filter(Boolean).join('\n\n')
     try {
       await onSend(text, paths, requestId.current, options)
-      setValue('');setAttachments([]);setSkills([]);setRestoredReply(undefined);setRestoredQuestion(undefined);requestId.current='';setConfirmation(undefined)
+      setValue('');setAttachments([]);setSkills([]);setKnowledge([]);setRestoredReply(undefined);setRestoredQuestion(undefined);requestId.current='';setConfirmation(undefined)
     } catch (reason) {
       if (ConnectError.from(reason).code === Code.Aborted || ConnectError.from(reason).code === Code.FailedPrecondition) {
         setConfirmation(undefined)
@@ -1054,14 +1102,19 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
   {queue && !hideComposer && <ComposerQueue queue={queue} busy={acting || sending} forceQueue={forceQueue} receipt={queueReceipt} action={queueAction} report={report} />}
   <form ref={composer} className="composer" data-compact={compact} data-actions-open={addMenu} hidden={hideComposer} onSubmit={event => {event.preventDefault(); void send()}}>
     {(reply || restoredReply || restoredQuestion) && <div className="quote-preview"><Reply /><span>{reply ? (reply.proposal?.markdown ?? reply.text).slice(0, 120) : restoredQuestion?.quote ?? '引用原消息'}</span><IconButton label="取消引用" disabled={sending || acting} onClick={() => {clearReply?.();setRestoredReply(undefined);setRestoredQuestion(undefined);requestId.current=''}}><X /></IconButton></div>}
-    {(attachments.length>0 || skills.length>0) && <div className="composer-attachments">{attachments.map(file => <div className="attachment-chip" key={file.path}><File /><span>{file.name}</span><IconButton label={'移除 ' + file.name} disabled={sending || acting} onClick={() => {
+    {(attachments.length>0 || skills.length>0 || knowledge.length>0) && <div className="composer-attachments">{attachments.map(file => <div className="attachment-chip" key={file.path}><File /><span>{file.name}</span><IconButton label={'移除 ' + file.name} disabled={sending || acting} onClick={() => {
       requestId.current=''
       setAttachments(items => items.filter(item => item.path !== file.path))
     }}><X /></IconButton></div>)}
     {skills.map(skill => <span className="attachment-chip" key={skill.path}>
       <span>{skill.name}</span><IconButton label={'移除技能 ' + skill.name} disabled={sending || acting} onClick={() => {setSkills(items => items.filter(item => item.path !== skill.path));requestId.current=''}}><X /></IconButton>
+    </span>)}
+    {knowledge.map(reference => <span className="attachment-chip" key={reference.spaceId + ':' + reference.pageId}>
+      <Layers aria-hidden="true" /><span>{reference.title}</span><IconButton label={'移除 Wiki 引用 ' + reference.title} disabled={sending || acting}
+        onClick={() => {setKnowledge(items => items.filter(item => item !== reference));requestId.current=''}}><X /></IconButton>
     </span>)}</div>}
-    {blockedProjectInput && <p className="subtle" role="status">项目已停用资料空间，请移除之前选取的资料和技能。</p>}
+    {blockedProjectInput && <p className="subtle" role="status">项目已停用资料库，请移除之前选取的文件和技能。</p>}
+    {!knowledgeAccess && !!knowledge.length && <p className="subtle" role="status">此聊天未启用资料空间访问，请移除 Wiki 引用。</p>}
     <textarea onInput={event => {
       if (addMenu) return
       punctuation.onInput(event)
@@ -1075,14 +1128,18 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
       punctuation.onCompositionEnd()
       if (!addMenu) inputActivity.pulse()
     }} onBlur={inputActivity.clear}
-      ref={input} readOnly={sending || acting} value={inputValue} rows={1} placeholder={addMenu ? '搜索操作和技能' : plan?.enabled ? '描述你的任务以生成计划…' : placeholder} aria-label={placeholder}
+      ref={input} readOnly={sending || acting} value={inputValue} rows={1}
+      placeholder={addMenu ? actionSearch?.priority === 'knowledge' ? '查找 Wiki 页面或空间' : '搜索操作和技能' : plan?.enabled ? '描述你的任务以生成计划…' : placeholder}
+      aria-label={placeholder}
       onChange={event => {
         const {value: text, selectionStart} = event.currentTarget
         const {data, inputType, isComposing} = event.nativeEvent as InputEvent
+        const wikiTrigger = data === '@' && knowledgeAccess && knowledge.length < 10 &&
+          (selectionStart === 1 || /\s/.test(text[selectionStart - 2]))
         if ((inputType === 'insertText' || inputType === 'insertCompositionText') && !isComposing && !composing.current &&
-          (data === '$' || (data === '/' && inputValue === '')) && text[selectionStart - 1] === data) {
+          (wikiTrigger || data === '$' || (data === '/' && inputValue === '')) && text[selectionStart - 1] === data) {
           modelPicker.current?.close()
-          setActionSearch(startComposerSearch(text, data === '$' ? 'skills' : 'commands', selectionStart - 1))
+          setActionSearch(startComposerSearch(text, wikiTrigger ? 'knowledge' : data === '$' ? 'skills' : 'commands', selectionStart - 1))
           return
         }
         if (actionSearch) {
@@ -1138,6 +1195,8 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
     </div>
     {actionSearch && !hideComposer && <ComposerActions ref={actions} priority={actionSearch.priority} commands={menuCommands} query={actionSearch.queryCharacters.join('')}
       input={input.current} close={closeActions} dismiss={() => dismissActions()} uploadsDisabled={!onFile || uploading || attachments.length >= 10} workspaceAccess={workspaceAccess}
+      pickKnowledge={knowledgeAccess && knowledge.length < 10 ? pickKnowledge : undefined}
+      showKnowledgePicker={knowledgeAccess && knowledge.length < 10 ? () => {closeActions();setKnowledgePicker(true)} : undefined}
       upload={()=>{closeActions();uploader.current?.click()}} files={()=>{closeActions();setFilePicker(true)}}
       pick={skill=>{setSkills(items=>items.some(item=>item.path===skill.path)?items:[...items,skill]);requestId.current='';closeActions()}} />}
   </form>
@@ -1155,7 +1214,9 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
   {filePicker && workspaceAccess && !questionOpen && <FilePicker close={()=>setFilePicker(false)} report={report} pick={file=>{
     requestId.current=''
     setAttachments(items=>items.some(item=>item.path===file.path)?items:[...items,{path:file.path,name:file.path.split('/').at(-1) || file.path}])
-  }} />}</>
+  }} />}
+  {knowledgePicker && knowledgeAccess && !questionOpen && <KnowledgePicker title="从资料空间引用" pick={pickKnowledge} close={() => setKnowledgePicker(false)} />}
+  </>
 }
 
 type FeedbackState = Pick<ChatMessage, 'feedback' | 'feedbackRevision'>
@@ -2156,7 +2217,7 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
             <button type="button" className="chip" aria-haspopup="dialog" onClick={openContext}>{inspectContext.name}</button>
           </div>}
         {!conversation.archived && <Composer suspended={conversation.locked} questionOpen={questionOpen} showAlongsidePlan={asynchronousQuestions.length > 0} compact={conversation.clara || conversation.temporary} onSend={send} conversationId={conversation.id} queue={queue} setQueue={setQueue} catalog={catalog} choice={choice} changeModel={changeModel} refreshCatalog={refreshCatalog} report={report} busy={savingModel || retrying || changingPlan} placeholder="发送消息" reply={reply} clearReply={() => setReply(undefined)} focusRequest={focusRequest} project={project} timelineRevision={timelineRevision}
-          plan={plan} commands={commands} openChatSearch={openChatSearch}
+          plan={plan} commands={commands} openChatSearch={openChatSearch} knowledgeEnabled={!conversation.temporary && !conversation.clara}
           onInputActivity={setInputActive} pageActive={pageActive} visible={visible}
           queueReceipt={id => {const receipt = receipts.get(id); return receipt?.queued ? receipt.text : undefined}}
           planPrompt={proposal && <PlanPrompt busy={approving||savingModel} approve={() => void approvePlan(proposal)} revise={() => dismissProposal(proposal, true)} dismiss={() => dismissProposal(proposal)} />}
@@ -2265,6 +2326,11 @@ function Message({ message, draft, reveals, live, quote, onReply, report, speech
     data-timeline-turn={timelineTurn} data-turn-target={turnTarget ? '' : undefined}
     data-streaming-reply={draft !== undefined ? '' : undefined} data-live-message={fading ? '' : undefined}>
     {userFiles && <div className="message-files">{message.attachments.map(file => <Attachment key={file.path} value={{...file, mime: imageMime(file.name)}} report={report} />)}</div>}
+    {!!message.knowledgeReferences.length && <div className="composer-attachments" aria-label="Wiki 引用">
+      {message.knowledgeReferences.map(({spaceId,pageId}) => <a className="attachment-chip" href={knowledgePath({spaceId,pageId})} key={spaceId + ':' + pageId}>
+        <Layers aria-hidden="true" />{pageId ? 'Wiki 页面' : 'Wiki 空间'}
+      </a>)}
+    </div>}
     <div className="message-content">
     {(!userFiles || quote || message.questionQuote || message.text) && <div className="bubble">
       {message.questionQuote ? <blockquote className="question-quote">{message.questionQuote}</blockquote> :
@@ -2313,7 +2379,7 @@ function imageMime(name: string) {
 async function uploadAttachment(file: File, projectId = '') {
   const root = projectId ? '/.agents/projects/' + projectId : ''
   const name = root + '/uploads/' + crypto.randomUUID() + '/' + file.name.replaceAll('\\', '_')
-  const result = await fileRequest(name, {method:'PUT',body:file})
+  const result = await uploadResource({kind:'file', path:name}, file)
   if (!result.ok) throw new Error(await result.text())
   return name
 }
@@ -2480,7 +2546,7 @@ function FilesPage({ report,createOpen,setCreateOpen }: {report:ErrorHandler;cre
     return()=>{clearTimeout(timer);controller.abort()}
   },[directory,term])
   async function upload(file:File){
-    const result=await fileRequest(directory.replace(/\/$/,'')+'/'+file.name.replaceAll('\\','_'),{method:'PUT',body:file})
+    const result=await uploadResource({kind:'file', path:directory.replace(/\/$/,'')+'/'+file.name.replaceAll('\\','_')}, file)
     if(!result.ok)throw new Error(await result.text())
     await refresh()
   }
@@ -2509,7 +2575,7 @@ function FilesPage({ report,createOpen,setCreateOpen }: {report:ErrorHandler;cre
     <header className="library-heading">
       <h1>文件</h1>
       <div className="library-actions">
-        <label className="library-search"><Search /><input aria-label="搜索资料空间" placeholder="搜索" value={term} onChange={event=>setTerm(event.target.value)} /></label>
+        <label className="library-search"><Search /><input aria-label="搜索资料库" placeholder="搜索" value={term} onChange={event=>setTerm(event.target.value)} /></label>
         <div className="menu-anchor"><button className="primary inline" aria-expanded={createOpen} onClick={()=>setCreateOpen(!createOpen)}>创建 <ChevronDown /></button>
           {createOpen && <div className="popup">
             <button className="nav-row" onClick={()=>{setCreateOpen(false);setFolder(true)}}><Folder />新建文件夹</button>
@@ -2525,7 +2591,7 @@ function FilesPage({ report,createOpen,setCreateOpen }: {report:ErrorHandler;cre
       <IconButton label="列表视图" aria-pressed={!grid} onClick={()=>setGrid(false)}><List /></IconButton>
     </div>
     <input hidden type="file" ref={uploader} onChange={event=>{const file=event.target.files?.[0];event.target.value='';if(file)void upload(file).catch(report)}} />
-    {!files.length && <div className="library-empty"><BookOpen /><h2>{term?'没有匹配的文件':'把文件放进资料空间'}</h2>
+    {!files.length && <div className="library-empty"><BookOpen /><h2>{term?'没有匹配的文件':'把文件放进资料库'}</h2>
       <p className="subtle">{term?'试试其他关键词。':'上传文档和图像，聊天时也可以直接添加。'}</p>
       {!term && <button className="chip" onClick={()=>uploader.current?.click()}>上传文件</button>}</div>}
     {!!files.length && <div className={'library-items '+(grid?'grid-view':'list-view')}>
@@ -2582,6 +2648,8 @@ function App() {
     return !!token || !!loginGrant
   })
   const [path, setPath] = useState(() => location.pathname)
+  const activePath = useRef(path)
+  activePath.current = path
   const report = useErrorReporter()
   const [attempt, setAttempt] = useState(0)
   const [restoreFailed, setRestoreFailed] = useState(false)
@@ -2590,6 +2658,7 @@ function App() {
   const savedHash = location.pathname === '/' ? location.hash : history.state?.workspaceHash
   const workspaceHash = useRef(typeof savedHash === 'string' && savedHash.startsWith('#chat=') ? savedHash : '')
   const section = adminSection(path)
+  const spaceRoute = knowledgeRoute(path)
   const adminRequested = path === '/admin' || section !== undefined
   const inAdmin = !!account?.admin && adminRequested
 
@@ -2610,6 +2679,15 @@ function App() {
     setPath('/')
   }
 
+  function updateSpaceRoute(route?: KnowledgeRoute) {
+    if (!route) returnToWorkspace()
+    else {
+      const destination = knowledgePath(route)
+      if (location.pathname !== destination) history.pushState({workspaceHash: workspaceHash.current}, '', destination)
+      setPath(destination)
+    }
+  }
+
   function updateWorkspace(id: string) {
     workspaceHash.current = conversationHash(id)
     if (location.pathname === '/') history.replaceState(null, '', '/' + workspaceHash.current)
@@ -2618,6 +2696,11 @@ function App() {
 
   useEffect(() => {
     function restoreLocation() {
+      const previous = activePath.current
+      if (previous !== location.pathname && knowledgeRoute(previous)?.pageId && !confirmKnowledgeNavigation()) {
+        history.pushState({workspaceHash:workspaceHash.current}, '', previous)
+        return
+      }
       if (location.pathname === '/' && location.hash !== workspaceHash.current) {
         history.replaceState(null, '', '/' + workspaceHash.current)
       }
@@ -2701,7 +2784,7 @@ function App() {
   if (!account) return <Login onLogin={value=>{setLinkError('');setAccount(value)}} notice={linkError} />
   return <Shell key={account.id} account={account} setAccount={setAccount} workspaceHash={workspaceHash.current}
       updateWorkspace={updateWorkspace} admin={inAdmin?section??rememberedAdminSection():undefined}
-      openAdmin={navigateAdmin} leaveAdmin={()=>returnToWorkspace()} />
+      openAdmin={navigateAdmin} leaveAdmin={()=>returnToWorkspace()} spaceRoute={spaceRoute} updateSpaceRoute={updateSpaceRoute} />
 }
 
 createRoot(document.getElementById('root')!).render(<ErrorProvider><App /></ErrorProvider>)

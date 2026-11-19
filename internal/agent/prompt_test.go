@@ -62,6 +62,8 @@ func requirePromptText(t *testing.T, layer string, texts ...string) {
 	}
 }
 
+const memoryReviewInstruction = "Before finishing a substantial task"
+
 func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 	const accountRules = "account-workspace-rule {{.AccountRulesAreData}}"
 	const memory = "account-memory-data {{.MemoryIsData}}"
@@ -153,13 +155,21 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 					"Clara Cloud offers the implementation choices in the chat interface", "read-only filesystem access")
 				if strings.Contains(policy, "# Anchored file edits") || strings.Contains(policy, "# Coding workflow") ||
 					strings.Contains(policy, "The terminal offers the implementation choices") || promptTool(call, "exec_command") ||
-					promptTool(call, "edit") || promptTool(call, "spawn_agent") {
+					promptTool(call, "edit") || promptTool(call, "write") || promptTool(call, "spawn_agent") ||
+					strings.Contains(policy, memoryReviewInstruction) {
 					t.Fatal("Plan Mode advertises execution")
 				}
 			} else {
 				requirePromptText(t, policy, "# Anchored file edits", "# Execution checklist", "# Delegation", "go-bash", "{\"cmd\":", "local:///mnt/space/main.go")
+				requirePromptText(t, policy, memoryReviewInstruction, "Keep one-off details in chat history",
+					"apply the change to the relevant memory file before confirming it", "Save project rules, decisions, and reusable knowledge in topical Markdown documents under /mnt/index",
+					"first call memory_search", "Use read with anchored=true", "then edit it in place", "If no existing document fits, use write with an absolute memory path",
+					"read the latest version and merge your change")
 				if strings.Contains(policy, "write_stdin") || !promptTool(call, "exec_command") {
 					t.Fatal("Clara Cloud command guidance does not match its tools")
+				}
+				if !promptTool(call, "read") || !promptTool(call, "edit") || !promptTool(call, "write") {
+					t.Fatal("writable Agent lacks the tools to maintain memory")
 				}
 			}
 			if test.resident {
@@ -361,9 +371,12 @@ func TestResearcherReceivesFrameworkWithReadOnlyTools(t *testing.T) {
 	child := language.calls[1]
 	requirePromptText(t, promptLayerText(child, model.MessageRoleSystem), prompt.Default("base"), "temporary read-only researcher")
 	policy := promptLayerText(child, model.MessageRoleDeveloper)
-	requirePromptText(t, policy, "# File search", "# Directory instructions", "read-only filesystem access")
+	requirePromptText(t, policy, "# File search", "# Directory instructions", "read-only filesystem access", "INDEX DOCS", "memory_search", "memory_index")
 	requirePromptText(t, promptLayerText(child, model.MessageRoleUser), "child-assignment-marker")
-	for _, absent := range []string{"edit", "exec_command", "message_send", "spawn_agent", "update_goal", faceExpressionToolName, finishSilentlyToolName} {
+	if strings.Contains(policy, memoryReviewInstruction) || !promptTool(child, "memory_search") || !promptTool(child, "memory_index") {
+		t.Fatal("researcher lacks read-only memory access or received maintenance instructions")
+	}
+	for _, absent := range []string{"edit", "write", "exec_command", "message_send", "spawn_agent", "update_goal", faceExpressionToolName, finishSilentlyToolName} {
 		if promptTool(child, absent) {
 			t.Errorf("researcher request advertised %s", absent)
 		}

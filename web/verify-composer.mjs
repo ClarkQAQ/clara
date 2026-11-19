@@ -40,7 +40,7 @@ const server = spawn(binary || 'go', binary ? ['server'] : ['run', '.', 'server'
   },
 })
 async function rpc(method, payload, token) {
-  const response = await fetch(base + '/rpc/clara.v1.CloudService/' + method, {
+  const response = await fetch(base + '/api/rpc/clara.v1.CloudService/' + method, {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
@@ -72,7 +72,7 @@ try {
         const viewport = mobile ? {width:390,height:844} : {width:1440,height:1000}
         const {token} = await rpc('Register', {email:name+'@composer.test',password:'composer-test-password'})
         const {conversation} = await rpc('CreateConversation', {clara:true,title:'Clara Bot'}, token)
-        const response=await fetch(base+'/library/skills?name=fixtures.zip', {
+        const response=await fetch(base+'/api/library/skills?name=fixtures.zip', {
           method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/zip'},body:skills,
         })
         assert.equal(response.status,204,await response.text())
@@ -233,7 +233,7 @@ try {
         await page.locator('.composer-actions[aria-busy="false"]').waitFor()
         assert.equal(await input.inputValue(),'保留我的草稿')
         assert.deepEqual((await list.getByRole('option').allTextContents()).slice(0,2),[
-          '添加照片和文件从计算机上传','从资料空间添加浏览并搜索你的文件',
+          '添加照片和文件从计算机上传','从资料库添加浏览并搜索你的文件',
         ])
         assert(await list.getByRole('option').count()<25)
         const panel=await list.boundingBox()

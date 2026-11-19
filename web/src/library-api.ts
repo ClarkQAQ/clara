@@ -1,4 +1,4 @@
-import { downloadResponse, libraryRequest } from './api'
+import { completeResourceUpload, downloadResource, libraryRequest, uploadResource } from './api'
 
 export type ManagedSkill = {
   id: string; name: string; description: string; path: string; size: number; modifiedAt: number; valid: boolean
@@ -21,22 +21,27 @@ export async function listManagedSkills(signal?: AbortSignal) {
   return data.skills ?? []
 }
 
+const pendingSkillUploads = new WeakMap<File, {id: string; expiresAt: number}>()
+
 export async function uploadSkillZip(file: File, revision?: string): Promise<SkillConflict | undefined> {
-  const query: Record<string, string> = {name:file.name}
-  if (revision) query.revision = revision
-  const response = await libraryRequest('skills', query, {method:'POST', body:file})
+  const pending = pendingSkillUploads.get(file)
+  const response = revision && pending && Date.now() < pending.expiresAt
+    ? await completeResourceUpload(pending.id, revision)
+    : await uploadResource({kind:'skills_zip', name:file.name}, file, {
+      revision,
+      onDirectUpload: (id, expiresAt) => pendingSkillUploads.set(file, {id, expiresAt}),
+    })
   if (response.status === 409) {
     const result: SkillConflict = await response.json()
     if (!result.revision) throw new Error('技能已发生变化，请重新上传')
     return {...result, conflicts:result.conflicts ?? []}
   }
   await checkLibraryResponse(response)
+  pendingSkillUploads.delete(file)
 }
 
 export async function downloadSkills(ids: string[]) {
-  const query = new URLSearchParams(ids.map(id => ['id', id]))
-  const response = await checkLibraryResponse(await libraryRequest('skills/zip', query))
-  await downloadResponse(response, (ids.length === 1 ? ids[0] : 'skills') + '.zip')
+  await downloadResource({kind:'skills_zip', ids, name:(ids.length === 1 ? ids[0] : 'skills') + '.zip'})
 }
 
 export async function listStickers(path: string, signal?: AbortSignal) {

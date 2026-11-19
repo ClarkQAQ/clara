@@ -238,10 +238,10 @@ func (s *Service) Regenerate(ctx context.Context, account, conversation, turnID,
 			if err := tx.Message.UpdateOneID(input.ID).SetTurnID(replacement).Exec(ctx); err != nil {
 				return err
 			}
-			if err := addRunInput(ctx, tx, input, replacement); err != nil {
+			if err := addRunInput(ctx, tx, input, replacement, false); err != nil {
 				return err
 			}
-			if err := tx.Submission.Update().Where(submission.KeyEQ(input.Key)).SetTurnID(replacement).
+			if err := tx.Submission.Update().Where(submission.KeyEQ(input.Key)).SetTurnID(replacement).SetKnowledgeEdit(false).
 				SetStatus(submission.StatusSteering).Exec(ctx); err != nil {
 				return err
 			}

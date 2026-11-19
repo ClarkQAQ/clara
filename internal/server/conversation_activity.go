@@ -24,7 +24,7 @@ func (s *Server) ListConversationActivity(ctx context.Context, req *connect.Requ
 	}
 	result := &v1.ListConversationActivityResponse{}
 	err = s.Auth.DB.Read(ctx, func(tx *ent.Tx) error {
-		rows, err := tx.Conversation.Query().Where(conversation.AccountIDEQ(account.ID), conversation.Temporary(false)).
+		rows, err := tx.Conversation.Query().Where(inConversationWorkspace(account.ID)).
 			Order(ent.Asc(conversation.FieldID)).Select(conversation.FieldID, conversation.FieldTitle,
 			conversation.FieldLocked, conversation.FieldReadSequence).All(ctx)
 		if err != nil {
@@ -40,7 +40,7 @@ func readConversationActivity(ctx context.Context, tx *ent.Tx, account string, c
 	if len(chats) == 0 {
 		return nil, nil
 	}
-	owned := conversation.And(conversation.AccountIDEQ(account), conversation.Temporary(false))
+	owned := inConversationWorkspace(account)
 	result := make([]*v1.ConversationActivity, 0, len(chats))
 	byID := make(map[string]*v1.ConversationActivity, len(chats))
 	for _, chat := range chats {

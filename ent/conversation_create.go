@@ -374,6 +374,34 @@ func (_c *ConversationCreate) SetNillableBranchAfterMessageSequence(v *int64) *C
 	return _c
 }
 
+// SetKnowledgeSpaceID sets the "knowledge_space_id" field.
+func (_c *ConversationCreate) SetKnowledgeSpaceID(v string) *ConversationCreate {
+	_c.mutation.SetKnowledgeSpaceID(v)
+	return _c
+}
+
+// SetNillableKnowledgeSpaceID sets the "knowledge_space_id" field if the given value is not nil.
+func (_c *ConversationCreate) SetNillableKnowledgeSpaceID(v *string) *ConversationCreate {
+	if v != nil {
+		_c.SetKnowledgeSpaceID(*v)
+	}
+	return _c
+}
+
+// SetKnowledgePageID sets the "knowledge_page_id" field.
+func (_c *ConversationCreate) SetKnowledgePageID(v string) *ConversationCreate {
+	_c.mutation.SetKnowledgePageID(v)
+	return _c
+}
+
+// SetNillableKnowledgePageID sets the "knowledge_page_id" field if the given value is not nil.
+func (_c *ConversationCreate) SetNillableKnowledgePageID(v *string) *ConversationCreate {
+	if v != nil {
+		_c.SetKnowledgePageID(*v)
+	}
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *ConversationCreate) SetID(v string) *ConversationCreate {
 	_c.mutation.SetID(v)
@@ -719,6 +747,14 @@ func (_c *ConversationCreate) defaults() {
 		v := conversation.DefaultBranchAfterMessageSequence
 		_c.mutation.SetBranchAfterMessageSequence(v)
 	}
+	if _, ok := _c.mutation.KnowledgeSpaceID(); !ok {
+		v := conversation.DefaultKnowledgeSpaceID
+		_c.mutation.SetKnowledgeSpaceID(v)
+	}
+	if _, ok := _c.mutation.KnowledgePageID(); !ok {
+		v := conversation.DefaultKnowledgePageID
+		_c.mutation.SetKnowledgePageID(v)
+	}
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -805,6 +841,12 @@ func (_c *ConversationCreate) check() error {
 	}
 	if _, ok := _c.mutation.BranchAfterMessageSequence(); !ok {
 		return &ValidationError{Name: "branch_after_message_sequence", err: errors.New(`ent: missing required field "Conversation.branch_after_message_sequence"`)}
+	}
+	if _, ok := _c.mutation.KnowledgeSpaceID(); !ok {
+		return &ValidationError{Name: "knowledge_space_id", err: errors.New(`ent: missing required field "Conversation.knowledge_space_id"`)}
+	}
+	if _, ok := _c.mutation.KnowledgePageID(); !ok {
+		return &ValidationError{Name: "knowledge_page_id", err: errors.New(`ent: missing required field "Conversation.knowledge_page_id"`)}
 	}
 	if v, ok := _c.mutation.ID(); ok {
 		if err := conversation.IDValidator(v); err != nil {
@@ -953,6 +995,14 @@ func (_c *ConversationCreate) createSpec() (*Conversation, *sqlgraph.CreateSpec)
 	if value, ok := _c.mutation.BranchAfterMessageSequence(); ok {
 		_spec.SetField(conversation.FieldBranchAfterMessageSequence, field.TypeInt64, value)
 		_node.BranchAfterMessageSequence = value
+	}
+	if value, ok := _c.mutation.KnowledgeSpaceID(); ok {
+		_spec.SetField(conversation.FieldKnowledgeSpaceID, field.TypeString, value)
+		_node.KnowledgeSpaceID = value
+	}
+	if value, ok := _c.mutation.KnowledgePageID(); ok {
+		_spec.SetField(conversation.FieldKnowledgePageID, field.TypeString, value)
+		_node.KnowledgePageID = value
 	}
 	if nodes := _c.mutation.AccountIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
@@ -1603,6 +1653,30 @@ func (u *ConversationUpsert) AddBranchAfterMessageSequence(v int64) *Conversatio
 	return u
 }
 
+// SetKnowledgeSpaceID sets the "knowledge_space_id" field.
+func (u *ConversationUpsert) SetKnowledgeSpaceID(v string) *ConversationUpsert {
+	u.Set(conversation.FieldKnowledgeSpaceID, v)
+	return u
+}
+
+// UpdateKnowledgeSpaceID sets the "knowledge_space_id" field to the value that was provided on create.
+func (u *ConversationUpsert) UpdateKnowledgeSpaceID() *ConversationUpsert {
+	u.SetExcluded(conversation.FieldKnowledgeSpaceID)
+	return u
+}
+
+// SetKnowledgePageID sets the "knowledge_page_id" field.
+func (u *ConversationUpsert) SetKnowledgePageID(v string) *ConversationUpsert {
+	u.Set(conversation.FieldKnowledgePageID, v)
+	return u
+}
+
+// UpdateKnowledgePageID sets the "knowledge_page_id" field to the value that was provided on create.
+func (u *ConversationUpsert) UpdateKnowledgePageID() *ConversationUpsert {
+	u.SetExcluded(conversation.FieldKnowledgePageID)
+	return u
+}
+
 // UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
 // Using this option is equivalent to using:
 //
@@ -2082,6 +2156,34 @@ func (u *ConversationUpsertOne) AddBranchAfterMessageSequence(v int64) *Conversa
 func (u *ConversationUpsertOne) UpdateBranchAfterMessageSequence() *ConversationUpsertOne {
 	return u.Update(func(s *ConversationUpsert) {
 		s.UpdateBranchAfterMessageSequence()
+	})
+}
+
+// SetKnowledgeSpaceID sets the "knowledge_space_id" field.
+func (u *ConversationUpsertOne) SetKnowledgeSpaceID(v string) *ConversationUpsertOne {
+	return u.Update(func(s *ConversationUpsert) {
+		s.SetKnowledgeSpaceID(v)
+	})
+}
+
+// UpdateKnowledgeSpaceID sets the "knowledge_space_id" field to the value that was provided on create.
+func (u *ConversationUpsertOne) UpdateKnowledgeSpaceID() *ConversationUpsertOne {
+	return u.Update(func(s *ConversationUpsert) {
+		s.UpdateKnowledgeSpaceID()
+	})
+}
+
+// SetKnowledgePageID sets the "knowledge_page_id" field.
+func (u *ConversationUpsertOne) SetKnowledgePageID(v string) *ConversationUpsertOne {
+	return u.Update(func(s *ConversationUpsert) {
+		s.SetKnowledgePageID(v)
+	})
+}
+
+// UpdateKnowledgePageID sets the "knowledge_page_id" field to the value that was provided on create.
+func (u *ConversationUpsertOne) UpdateKnowledgePageID() *ConversationUpsertOne {
+	return u.Update(func(s *ConversationUpsert) {
+		s.UpdateKnowledgePageID()
 	})
 }
 
@@ -2731,6 +2833,34 @@ func (u *ConversationUpsertBulk) AddBranchAfterMessageSequence(v int64) *Convers
 func (u *ConversationUpsertBulk) UpdateBranchAfterMessageSequence() *ConversationUpsertBulk {
 	return u.Update(func(s *ConversationUpsert) {
 		s.UpdateBranchAfterMessageSequence()
+	})
+}
+
+// SetKnowledgeSpaceID sets the "knowledge_space_id" field.
+func (u *ConversationUpsertBulk) SetKnowledgeSpaceID(v string) *ConversationUpsertBulk {
+	return u.Update(func(s *ConversationUpsert) {
+		s.SetKnowledgeSpaceID(v)
+	})
+}
+
+// UpdateKnowledgeSpaceID sets the "knowledge_space_id" field to the value that was provided on create.
+func (u *ConversationUpsertBulk) UpdateKnowledgeSpaceID() *ConversationUpsertBulk {
+	return u.Update(func(s *ConversationUpsert) {
+		s.UpdateKnowledgeSpaceID()
+	})
+}
+
+// SetKnowledgePageID sets the "knowledge_page_id" field.
+func (u *ConversationUpsertBulk) SetKnowledgePageID(v string) *ConversationUpsertBulk {
+	return u.Update(func(s *ConversationUpsert) {
+		s.SetKnowledgePageID(v)
+	})
+}
+
+// UpdateKnowledgePageID sets the "knowledge_page_id" field to the value that was provided on create.
+func (u *ConversationUpsertBulk) UpdateKnowledgePageID() *ConversationUpsertBulk {
+	return u.Update(func(s *ConversationUpsert) {
+		s.UpdateKnowledgePageID()
 	})
 }
 

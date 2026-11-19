@@ -55,6 +55,43 @@ func readHTTPLog(t *testing.T, output *bytes.Buffer) []httpLogRecord {
 	}
 }
 
+func TestEchoAPINamespace(t *testing.T) {
+	app := &Server{OIDC: &auth.OIDC{}, Relay: &relay.Service{}}
+	handler := app.Handler(config.Env{})
+	tests := []struct {
+		method, path string
+		status       int
+	}{
+		{http.MethodPost, "/rpc/clara.v1.CloudService/GetAuthMethods", http.StatusNotFound},
+		{http.MethodGet, "/rpc/swagger/", http.StatusNotFound},
+		{http.MethodGet, "/files?path=/file", http.StatusNotFound},
+		{http.MethodGet, "/library/memory", http.StatusNotFound},
+		{http.MethodPost, "/transfers/uploads", http.StatusNotFound},
+		{http.MethodPost, "/transfers/downloads", http.StatusNotFound},
+		{http.MethodPost, "/automations/fixture/inbox", http.StatusNotFound},
+		{http.MethodGet, "/admin/request-logs/export/fixture", http.StatusNotFound},
+		{http.MethodGet, "/oidc", http.StatusNotFound},
+		{http.MethodGet, "/v1/models", http.StatusNotFound},
+		{http.MethodPost, "/api/rpc/clara.v1.CloudService/GetAuthMethods", http.StatusOK},
+		{http.MethodPost, "/api/transfers/uploads", http.StatusUnauthorized},
+		{http.MethodPost, "/api/transfers/uploads/fixture/complete", http.StatusUnauthorized},
+		{http.MethodPost, "/api/transfers/downloads", http.StatusUnauthorized},
+		{http.MethodGet, "/api/v1/models", http.StatusUnauthorized},
+		{http.MethodGet, "/api/unknown", http.StatusNotFound},
+	}
+	for _, test := range tests {
+		t.Run(test.method+" "+test.path, func(t *testing.T) {
+			request := httptest.NewRequest(test.method, test.path, strings.NewReader("{}"))
+			request.Header.Set("Content-Type", "application/json")
+			response := httptest.NewRecorder()
+			handler.ServeHTTP(response, request)
+			if response.Code != test.status {
+				t.Fatalf("status = %d, want %d", response.Code, test.status)
+			}
+		})
+	}
+}
+
 func TestEchoRoutesAndAccessLogs(t *testing.T) {
 	var output bytes.Buffer
 	app := &Server{Log: slog.New(slog.NewJSONHandler(&output, &slog.HandlerOptions{Level: slog.LevelDebug}))}
@@ -80,15 +117,15 @@ func TestEchoRoutesAndAccessLogs(t *testing.T) {
 		{http.MethodHead, "/", http.StatusOK, "", "", "/", "INFO"},
 		{http.MethodGet, "/assets/script.js", http.StatusOK, "", "", "/assets/*", "DEBUG"},
 		{http.MethodGet, "/assets?code=private-query", http.StatusTemporaryRedirect, "", "/assets/?code=private-query", "/assets", "INFO"},
-		{http.MethodGet, "/rpc/clara.v1.CloudService", http.StatusTemporaryRedirect, "", "/rpc/clara.v1.CloudService/", "/rpc/clara.v1.CloudService", "INFO"},
-		{http.MethodGet, "/rpc/clara.v1.CloudService/private-method", http.StatusNotFound, "", "", "/rpc/clara.v1.CloudService/*", "INFO"},
+		{http.MethodGet, "/api/rpc/clara.v1.CloudService", http.StatusTemporaryRedirect, "", "/api/rpc/clara.v1.CloudService/", "/api/rpc/clara.v1.CloudService", "INFO"},
+		{http.MethodGet, "/api/rpc/clara.v1.CloudService/private-method", http.StatusNotFound, "", "", "/api/rpc/clara.v1.CloudService/*", "INFO"},
 		{http.MethodGet, "/admin/../admin/models", http.StatusTemporaryRedirect, "", "/admin/models", "", "INFO"},
 		{http.MethodOptions, "/admin", http.StatusMethodNotAllowed, "GET, HEAD", "", "/admin", "INFO"},
-		{http.MethodGet, "/automations/private-id/inbox", http.StatusMethodNotAllowed, "POST", "", "/automations/:id/inbox", "INFO"},
-		{http.MethodGet, "/library/download/private-ticket", http.StatusNotFound, "", "", "/library/download/:ticket", "INFO"},
-		{http.MethodGet, "/library/download/private-ticket/extra", http.StatusNotFound, "", "", "", "INFO"},
-		{http.MethodPost, "/admin/request-logs/export/private-ticket/extra", http.StatusNotFound, "", "", "", "INFO"},
-		{http.MethodPost, "/library/download/private-ticket%2Fextra", http.StatusMethodNotAllowed, "GET, HEAD", "", "/library/download/:ticket", "INFO"},
+		{http.MethodGet, "/api/automations/private-id/inbox", http.StatusMethodNotAllowed, "POST", "", "/api/automations/:id/inbox", "INFO"},
+		{http.MethodGet, "/api/library/download/private-ticket", http.StatusNotFound, "", "", "/api/library/download/:ticket", "INFO"},
+		{http.MethodGet, "/api/library/download/private-ticket/extra", http.StatusNotFound, "", "", "", "INFO"},
+		{http.MethodPost, "/api/admin/request-logs/export/private-ticket/extra", http.StatusNotFound, "", "", "", "INFO"},
+		{http.MethodPost, "/api/library/download/private-ticket%2Fextra", http.StatusMethodNotAllowed, "GET, HEAD", "", "/api/library/download/:ticket", "INFO"},
 		{http.MethodGet, "/missing-private-path", http.StatusNotFound, "", "", "", "INFO"},
 		{http.MethodGet, "/panic", http.StatusInternalServerError, "", "", "/panic", "ERROR"},
 	}
@@ -170,7 +207,7 @@ func TestEchoLogsConnectStreamFailureWithHTTPStatusOK(t *testing.T) {
 	app := &Server{Log: slog.New(slog.NewJSONHandler(&output, &slog.HandlerOptions{Level: slog.LevelDebug}))}
 	server := httptest.NewServer(app.Handler(config.Env{}))
 	defer server.Close()
-	client := clarav1connect.NewCloudServiceClient(server.Client(), server.URL+"/rpc")
+	client := clarav1connect.NewCloudServiceClient(server.Client(), server.URL+"/api/rpc")
 	request := connect.NewRequest(&v1.WatchConversationRequest{Id: "private-conversation"})
 	stream, err := client.WatchConversation(ctx, request)
 	if err == nil {
@@ -192,7 +229,7 @@ func TestEchoLogsConnectStreamFailureWithHTTPStatusOK(t *testing.T) {
 		t.Fatalf("stream logs=%+v", records)
 	}
 	opened, completed, access := records[0], records[1], records[2]
-	if opened.Message != "connect stream started" || completed.Message != "connect request completed" || completed.Procedure != clarav1connect.CloudServiceWatchConversationProcedure || completed.Code != "unauthenticated" || access.Status != http.StatusOK || access.Route != "/rpc"+completed.Procedure || opened.RequestID == "" || opened.RequestID != completed.RequestID || opened.RequestID != access.RequestID {
+	if opened.Message != "connect stream started" || completed.Message != "connect request completed" || completed.Procedure != clarav1connect.CloudServiceWatchConversationProcedure || completed.Code != "unauthenticated" || access.Status != http.StatusOK || access.Route != "/api/rpc"+completed.Procedure || opened.RequestID == "" || opened.RequestID != completed.RequestID || opened.RequestID != access.RequestID {
 		t.Fatalf("stream logs=%+v", records)
 	}
 }
@@ -227,7 +264,7 @@ func TestEchoRelayWebSocketUpgrade(t *testing.T) {
 		handler.ServeHTTP(w, r)
 	}))
 	defer server.Close()
-	socket, handshake, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(server.URL, "http")+"/v1/responses", &websocket.DialOptions{HTTPHeader: http.Header{"Authorization": {"Bearer " + token}}})
+	socket, handshake, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(server.URL, "http")+"/api/v1/responses", &websocket.DialOptions{HTTPHeader: http.Header{"Authorization": {"Bearer " + token}}})
 	if err != nil {
 		t.Fatal(err)
 	}

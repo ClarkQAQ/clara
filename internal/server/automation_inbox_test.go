@@ -28,7 +28,7 @@ func TestAutomationInboxHTTPAndRPC(t *testing.T) {
 	handler := app.Handler(app.Auth.Config)
 	server := httptest.NewServer(handler)
 	defer server.Close()
-	client := clarav1connect.NewCloudServiceClient(server.Client(), server.URL+"/rpc")
+	client := clarav1connect.NewCloudServiceClient(server.Client(), server.URL+"/api/rpc")
 	ctx := t.Context()
 	owner := fixture.token["one"]
 	other := fixture.token["two"]
@@ -93,7 +93,7 @@ func TestAutomationInboxHTTPAndRPC(t *testing.T) {
 
 	post := func(token, key, mediaType, body string, chunked bool, want int) map[string]string {
 		t.Helper()
-		request := httptest.NewRequest(http.MethodPost, "/automations/"+inbox.Automation.Id+"/inbox", strings.NewReader(body)).WithContext(ctx)
+		request := httptest.NewRequest(http.MethodPost, "/api/automations/"+inbox.Automation.Id+"/inbox", strings.NewReader(body)).WithContext(ctx)
 		request.Header.Set("Authorization", "Bearer "+token)
 		request.Header.Set("Content-Type", mediaType)
 		if key != "" {

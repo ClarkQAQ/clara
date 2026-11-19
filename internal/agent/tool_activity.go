@@ -62,7 +62,11 @@ func (s *Service) recordToolCall(ctx context.Context, j job, call model.ToolCall
 		}
 	}
 	activity.Label, _ = clipActivity(strings.Join(strings.Fields(label), " "), 240)
-	activity.Detail, activity.Clipped = clipActivity(call.Input, 16<<10)
+	if isKnowledgeTool(call.ToolName) {
+		activity.Category = "knowledge"
+	} else {
+		activity.Detail, activity.Clipped = clipActivity(call.Input, 16<<10)
+	}
 	if call.ProviderExecuted {
 		activity.Status = "completed"
 	}

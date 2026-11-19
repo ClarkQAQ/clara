@@ -1,6 +1,7 @@
 package blob
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -15,6 +16,8 @@ import (
 type backend interface {
 	put(context.Context, string, []byte) error
 	read(context.Context, string, int64) ([]byte, error)
+	open(context.Context, string) (io.ReadCloser, error)
+	putStream(context.Context, string, io.ReadSeeker, int64, string, string) error
 	remove(context.Context, string) error
 }
 
@@ -23,6 +26,10 @@ type local struct{ root string }
 func (l local) name(key string) string { return filepath.Join(l.root, key[:2], key[2:]) }
 
 func (l local) put(ctx context.Context, key string, body []byte) error {
+	return l.putStream(ctx, key, bytes.NewReader(body), int64(len(body)), "", "")
+}
+
+func (l local) putStream(ctx context.Context, key string, body io.ReadSeeker, size int64, _, _ string) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -35,7 +42,10 @@ func (l local) put(ctx context.Context, key string, body []byte) error {
 		return err
 	}
 	defer os.Remove(file.Name())
-	_, writeErr := file.Write(body)
+	n, writeErr := io.Copy(file, contextReader{ctx, body})
+	if writeErr == nil && n != size {
+		writeErr = io.ErrUnexpectedEOF
+	}
 	syncErr := file.Sync()
 	if err := errors.Join(writeErr, syncErr, file.Close()); err != nil {
 		return err
@@ -51,15 +61,19 @@ func (l local) put(ctx context.Context, key string, body []byte) error {
 }
 
 func (l local) read(ctx context.Context, key string, limit int64) ([]byte, error) {
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	file, err := os.Open(l.name(key))
+	file, err := l.open(ctx, key)
 	if err != nil {
 		return nil, err
 	}
 	defer file.Close()
 	return io.ReadAll(io.LimitReader(file, limit))
+}
+
+func (l local) open(ctx context.Context, key string) (io.ReadCloser, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	return os.Open(l.name(key))
 }
 
 func (l local) remove(ctx context.Context, key string) error {

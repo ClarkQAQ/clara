@@ -16,6 +16,7 @@ import (
 	"clara-cloud/ent/account"
 	"clara-cloud/ent/session"
 	"clara-cloud/internal/agent"
+	"clara-cloud/internal/apipath"
 	"clara-cloud/internal/requestlog"
 	v1 "clara-cloud/internal/rpc/clara/v1"
 	"connectrpc.com/connect"
@@ -63,7 +64,7 @@ func (s *Server) CreateRequestLogExport(ctx context.Context, req *connect.Reques
 		return nil, connect.NewError(connect.CodeResourceExhausted, agent.ErrBusy)
 	}
 	tickets.items[token] = ticket
-	result := connect.NewResponse(&v1.CreateRequestLogExportResponse{Url: "/admin/request-logs/export/" + token})
+	result := connect.NewResponse(&v1.CreateRequestLogExportResponse{Url: apipath.Prefix + "/admin/request-logs/export/" + token})
 	result.Header().Set("Cache-Control", "private, no-store")
 	return result, nil
 }

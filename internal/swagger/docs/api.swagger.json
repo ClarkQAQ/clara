@@ -2,16 +2,20 @@
   "swagger": "2.0",
   "info": {
     "title": "Clara Cloud Connect API",
-    "description": "Clara Cloud 的账号、会话、工作区、集成与管理接口。\n\n一元调用使用 ProtoJSON，字段名为 lowerCamelCase，64 位整数应写成十进制字符串。发送 `Connect-Protocol-Version: 1`。一元调用失败时，Connect 返回 HTTP 错误状态码和包含 `code`、`message` 及可选 `details` 的 JSON。\n\n在鉴权框输入完整的 `Bearer \u003c会话令牌\u003e`，会话令牌可从 `Login` 的响应取得。模型中继 API 密钥用于 `/v1`。标有管理员权限的接口需要管理员账号的会话令牌。\n\n流式接口使用 Connect 客户端。每帧包含 1 字节标志、4 字节大端长度和消息，最后一帧表示流结束并可携带错误信息。详见 [Connect 协议](https://connectrpc.com/docs/protocol/)。\n",
+    "description": "Clara Cloud 的账号、会话、工作区、集成与管理接口。\n\n一元调用使用 ProtoJSON，字段名为 lowerCamelCase，64 位整数应写成十进制字符串。发送 `Connect-Protocol-Version: 1`。一元调用失败时，Connect 返回 HTTP 错误状态码和包含 `code`、`message` 及可选 `details` 的 JSON。\n\n在鉴权框输入完整的 `Bearer \u003c会话令牌\u003e`，会话令牌可从 `Login` 的响应取得。模型中继 API 密钥用于 `/api/v1`。标有管理员权限的接口需要管理员账号的会话令牌。\n\n流式接口使用 Connect 客户端。每帧包含 1 字节标志、4 字节大端长度和消息，最后一帧表示流结束并可携带错误信息。详见 [Connect 协议](https://connectrpc.com/docs/protocol/)。\n",
     "version": "v1"
   },
   "tags": [
     {
       "name": "CloudService",
       "description": "CloudService 提供账号、会话、工作空间、集成和运维接口。"
+    },
+    {
+      "name": "KnowledgeSpacesService",
+      "description": "管理团队 Wiki 的页面、成员、协作编辑和站内邀请。"
     }
   ],
-  "basePath": "/rpc",
+  "basePath": "/api/rpc",
   "consumes": [
     "application/json"
   ],
@@ -3472,6 +3476,826 @@
           "application/connect+proto"
         ]
       }
+    },
+    "/clara.v1.KnowledgeSpacesService/AddPageComment": {
+      "post": {
+        "summary": "AddPageComment 在页面上发起评论或回复。",
+        "operationId": "KnowledgeSpacesService_AddPageComment",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1KnowledgeComment"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1AddKnowledgePageCommentRequest"
+            }
+          }
+        ],
+        "tags": [
+          "KnowledgeSpacesService"
+        ]
+      }
+    },
+    "/clara.v1.KnowledgeSpacesService/ApplyPageSteps": {
+      "post": {
+        "summary": "ApplyPageSteps 校验并提交基于指定版本的幂等编辑步骤。",
+        "operationId": "KnowledgeSpacesService_ApplyPageSteps",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ApplyKnowledgePageStepsResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1ApplyKnowledgePageStepsRequest"
+            }
+          }
+        ],
+        "tags": [
+          "KnowledgeSpacesService"
+        ]
+      }
+    },
+    "/clara.v1.KnowledgeSpacesService/CopyAttachment": {
+      "post": {
+        "summary": "CopyAttachment 将账号资料库中的文件加入共享页面。",
+        "operationId": "KnowledgeSpacesService_CopyAttachment",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1KnowledgeAttachment"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1CopyKnowledgeAttachmentRequest"
+            }
+          }
+        ],
+        "tags": [
+          "KnowledgeSpacesService"
+        ]
+      }
+    },
+    "/clara.v1.KnowledgeSpacesService/CreatePage": {
+      "post": {
+        "summary": "CreatePage 创建支持协作的 Markdown 页面。",
+        "operationId": "KnowledgeSpacesService_CreatePage",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1KnowledgePage"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1CreateKnowledgePageRequest"
+            }
+          }
+        ],
+        "tags": [
+          "KnowledgeSpacesService"
+        ]
+      }
+    },
+    "/clara.v1.KnowledgeSpacesService/CreateSpace": {
+      "post": {
+        "summary": "CreateSpace 在当前账号名下创建资料空间。",
+        "operationId": "KnowledgeSpacesService_CreateSpace",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1KnowledgeSpace"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1CreateKnowledgeSpaceRequest"
+            }
+          }
+        ],
+        "tags": [
+          "KnowledgeSpacesService"
+        ]
+      }
+    },
+    "/clara.v1.KnowledgeSpacesService/DeletePage": {
+      "post": {
+        "summary": "DeletePage 将叶子页面移入回收站。",
+        "operationId": "KnowledgeSpacesService_DeletePage",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1KnowledgeEmpty"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1KnowledgePageKey"
+            }
+          }
+        ],
+        "tags": [
+          "KnowledgeSpacesService"
+        ]
+      }
+    },
+    "/clara.v1.KnowledgeSpacesService/DeleteSpace": {
+      "post": {
+        "summary": "DeleteSpace 将拥有的空间移入回收站。",
+        "operationId": "KnowledgeSpacesService_DeleteSpace",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1KnowledgeEmpty"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1KnowledgeSpaceKey"
+            }
+          }
+        ],
+        "tags": [
+          "KnowledgeSpacesService"
+        ]
+      }
+    },
+    "/clara.v1.KnowledgeSpacesService/GetPage": {
+      "post": {
+        "summary": "GetPage 读取有权限访问的 Markdown 页面和编辑状态。",
+        "operationId": "KnowledgeSpacesService_GetPage",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1KnowledgePage"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1KnowledgePageKey"
+            }
+          }
+        ],
+        "tags": [
+          "KnowledgeSpacesService"
+        ]
+      }
+    },
+    "/clara.v1.KnowledgeSpacesService/GetSpace": {
+      "post": {
+        "summary": "GetSpace 读取可访问的资料空间和当前成员角色。",
+        "operationId": "KnowledgeSpacesService_GetSpace",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1KnowledgeSpace"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1KnowledgeSpaceKey"
+            }
+          }
+        ],
+        "tags": [
+          "KnowledgeSpacesService"
+        ]
+      }
+    },
+    "/clara.v1.KnowledgeSpacesService/InviteMember": {
+      "post": {
+        "summary": "InviteMember 按邮箱邀请已注册的 Clara 账号。",
+        "operationId": "KnowledgeSpacesService_InviteMember",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1KnowledgeMember"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1InviteKnowledgeMemberRequest"
+            }
+          }
+        ],
+        "tags": [
+          "KnowledgeSpacesService"
+        ]
+      }
+    },
+    "/clara.v1.KnowledgeSpacesService/ListAttachments": {
+      "post": {
+        "summary": "ListAttachments 读取页面的附件列表。",
+        "operationId": "KnowledgeSpacesService_ListAttachments",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListKnowledgeAttachmentsResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1KnowledgePageKey"
+            }
+          }
+        ],
+        "tags": [
+          "KnowledgeSpacesService"
+        ]
+      }
+    },
+    "/clara.v1.KnowledgeSpacesService/ListInvitations": {
+      "post": {
+        "summary": "ListInvitations 列出当前账号收到的站内邀请。",
+        "operationId": "KnowledgeSpacesService_ListInvitations",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListKnowledgeInvitationsResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1ListKnowledgeSpacesRequest"
+            }
+          }
+        ],
+        "tags": [
+          "KnowledgeSpacesService"
+        ]
+      }
+    },
+    "/clara.v1.KnowledgeSpacesService/ListMembers": {
+      "post": {
+        "summary": "ListMembers 列出空间成员和待接受邀请。",
+        "operationId": "KnowledgeSpacesService_ListMembers",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListKnowledgeMembersResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1KnowledgeSpaceKey"
+            }
+          }
+        ],
+        "tags": [
+          "KnowledgeSpacesService"
+        ]
+      }
+    },
+    "/clara.v1.KnowledgeSpacesService/ListPageComments": {
+      "post": {
+        "summary": "ListPageComments 分页读取页面评论和回复。",
+        "operationId": "KnowledgeSpacesService_ListPageComments",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListKnowledgePageCommentsResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1ListKnowledgePageCommentsRequest"
+            }
+          }
+        ],
+        "tags": [
+          "KnowledgeSpacesService"
+        ]
+      }
+    },
+    "/clara.v1.KnowledgeSpacesService/ListPageVersions": {
+      "post": {
+        "summary": "ListPageVersions 分页读取页面的历史版本。",
+        "operationId": "KnowledgeSpacesService_ListPageVersions",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListKnowledgePageVersionsResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1ListKnowledgePageVersionsRequest"
+            }
+          }
+        ],
+        "tags": [
+          "KnowledgeSpacesService"
+        ]
+      }
+    },
+    "/clara.v1.KnowledgeSpacesService/ListPages": {
+      "post": {
+        "summary": "ListPages 以游标分页列出某个父页面下的条目。",
+        "operationId": "KnowledgeSpacesService_ListPages",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListKnowledgePagesResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1ListKnowledgePagesRequest"
+            }
+          }
+        ],
+        "tags": [
+          "KnowledgeSpacesService"
+        ]
+      }
+    },
+    "/clara.v1.KnowledgeSpacesService/ListSpaces": {
+      "post": {
+        "summary": "ListSpaces 列出账号拥有、加入或移入回收站的资料空间。",
+        "operationId": "KnowledgeSpacesService_ListSpaces",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListKnowledgeSpacesResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1ListKnowledgeSpacesRequest"
+            }
+          }
+        ],
+        "tags": [
+          "KnowledgeSpacesService"
+        ]
+      }
+    },
+    "/clara.v1.KnowledgeSpacesService/OpenPageChat": {
+      "post": {
+        "summary": "OpenPageChat 打开当前账号与指定页面绑定的私有对话。",
+        "operationId": "KnowledgeSpacesService_OpenPageChat",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1OpenKnowledgePageChatResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1KnowledgePageKey"
+            }
+          }
+        ],
+        "tags": [
+          "KnowledgeSpacesService"
+        ]
+      }
+    },
+    "/clara.v1.KnowledgeSpacesService/RemoveMember": {
+      "post": {
+        "summary": "RemoveMember 移除成员并撤销空间访问权限。",
+        "operationId": "KnowledgeSpacesService_RemoveMember",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1KnowledgeEmpty"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1KnowledgeMemberKey"
+            }
+          }
+        ],
+        "tags": [
+          "KnowledgeSpacesService"
+        ]
+      }
+    },
+    "/clara.v1.KnowledgeSpacesService/ResolvePageComment": {
+      "post": {
+        "summary": "ResolvePageComment 解决或重新打开页面讨论。",
+        "operationId": "KnowledgeSpacesService_ResolvePageComment",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1KnowledgeEmpty"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1ResolveKnowledgePageCommentRequest"
+            }
+          }
+        ],
+        "tags": [
+          "KnowledgeSpacesService"
+        ]
+      }
+    },
+    "/clara.v1.KnowledgeSpacesService/RespondToInvite": {
+      "post": {
+        "summary": "RespondToInvite 接受或拒绝一份站内邀请。",
+        "operationId": "KnowledgeSpacesService_RespondToInvite",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1KnowledgeEmpty"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1RespondToKnowledgeInviteRequest"
+            }
+          }
+        ],
+        "tags": [
+          "KnowledgeSpacesService"
+        ]
+      }
+    },
+    "/clara.v1.KnowledgeSpacesService/RestorePage": {
+      "post": {
+        "summary": "RestorePage 将已删除页面恢复到目录。",
+        "operationId": "KnowledgeSpacesService_RestorePage",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1KnowledgeEmpty"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1KnowledgePageKey"
+            }
+          }
+        ],
+        "tags": [
+          "KnowledgeSpacesService"
+        ]
+      }
+    },
+    "/clara.v1.KnowledgeSpacesService/RestorePageVersion": {
+      "post": {
+        "summary": "RestorePageVersion 将旧版本正文应用为新的协作变更。",
+        "operationId": "KnowledgeSpacesService_RestorePageVersion",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1KnowledgePage"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1RestoreKnowledgePageVersionRequest"
+            }
+          }
+        ],
+        "tags": [
+          "KnowledgeSpacesService"
+        ]
+      }
+    },
+    "/clara.v1.KnowledgeSpacesService/RestoreSpace": {
+      "post": {
+        "summary": "RestoreSpace 从回收站恢复拥有的空间。",
+        "operationId": "KnowledgeSpacesService_RestoreSpace",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1KnowledgeEmpty"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1KnowledgeSpaceKey"
+            }
+          }
+        ],
+        "tags": [
+          "KnowledgeSpacesService"
+        ]
+      }
+    },
+    "/clara.v1.KnowledgeSpacesService/SearchPages": {
+      "post": {
+        "summary": "SearchPages 检索账号有权限访问的页面。",
+        "operationId": "KnowledgeSpacesService_SearchPages",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1SearchKnowledgePagesResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1SearchKnowledgePagesRequest"
+            }
+          }
+        ],
+        "tags": [
+          "KnowledgeSpacesService"
+        ]
+      }
+    },
+    "/clara.v1.KnowledgeSpacesService/UpdateMember": {
+      "post": {
+        "summary": "UpdateMember 调整成员的编辑或阅读权限。",
+        "operationId": "KnowledgeSpacesService_UpdateMember",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1KnowledgeMember"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1UpdateKnowledgeMemberRequest"
+            }
+          }
+        ],
+        "tags": [
+          "KnowledgeSpacesService"
+        ]
+      }
+    },
+    "/clara.v1.KnowledgeSpacesService/UpdatePage": {
+      "post": {
+        "summary": "UpdatePage 修改页面标题、目录位置和检索元数据。",
+        "operationId": "KnowledgeSpacesService_UpdatePage",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1KnowledgePage"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1UpdateKnowledgePageRequest"
+            }
+          }
+        ],
+        "tags": [
+          "KnowledgeSpacesService"
+        ]
+      }
+    },
+    "/clara.v1.KnowledgeSpacesService/UpdatePagePresence": {
+      "post": {
+        "summary": "UpdatePagePresence 更新在线标签页的协作光标。",
+        "operationId": "KnowledgeSpacesService_UpdatePagePresence",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1KnowledgeEmpty"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1UpdateKnowledgePagePresenceRequest"
+            }
+          }
+        ],
+        "tags": [
+          "KnowledgeSpacesService"
+        ]
+      }
+    },
+    "/clara.v1.KnowledgeSpacesService/UpdateSpace": {
+      "post": {
+        "summary": "UpdateSpace 修改资料空间的名称和描述。",
+        "operationId": "KnowledgeSpacesService_UpdateSpace",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1KnowledgeSpace"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1UpdateKnowledgeSpaceRequest"
+            }
+          }
+        ],
+        "tags": [
+          "KnowledgeSpacesService"
+        ]
+      }
+    },
+    "/clara.v1.KnowledgeSpacesService/WatchPage": {
+      "post": {
+        "summary": "WatchPage 订阅页面协作状态。",
+        "description": "每个 WatchKnowledgePageResponse 帧包含编辑步骤、重置快照或在线光标。",
+        "operationId": "KnowledgeSpacesService_WatchPage",
+        "responses": {
+          "200": {
+            "description": "Connect 流式信封。文档中的请求与响应消息类型对应信封内的载荷。",
+            "schema": {
+              "type": "string",
+              "format": "binary"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1WatchKnowledgePageRequest"
+            }
+          }
+        ],
+        "tags": [
+          "KnowledgeSpacesService"
+        ],
+        "consumes": [
+          "application/connect+json",
+          "application/connect+proto"
+        ],
+        "produces": [
+          "application/connect+json",
+          "application/connect+proto"
+        ]
+      }
     }
   },
   "definitions": {
@@ -3563,6 +4387,23 @@
         }
       },
       "title": "AddAutomationMessageResponse 返回接收回执。"
+    },
+    "v1AddKnowledgePageCommentRequest": {
+      "type": "object",
+      "properties": {
+        "spaceId": {
+          "type": "string"
+        },
+        "pageId": {
+          "type": "string"
+        },
+        "parentId": {
+          "type": "string"
+        },
+        "body": {
+          "type": "string"
+        }
+      }
     },
     "v1AdminMessageFeedbackEntry": {
       "type": "object",
@@ -3761,6 +4602,44 @@
         }
       },
       "title": "当前账号的主题和消息显示偏好。"
+    },
+    "v1ApplyKnowledgePageStepsRequest": {
+      "type": "object",
+      "properties": {
+        "spaceId": {
+          "type": "string"
+        },
+        "pageId": {
+          "type": "string"
+        },
+        "baseRevision": {
+          "type": "string",
+          "format": "int64"
+        },
+        "clientId": {
+          "type": "string"
+        },
+        "operationId": {
+          "type": "string"
+        },
+        "stepsJson": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "v1ApplyKnowledgePageStepsResponse": {
+      "type": "object",
+      "properties": {
+        "batch": {
+          "$ref": "#/definitions/v1KnowledgeStepBatch"
+        },
+        "page": {
+          "$ref": "#/definitions/v1KnowledgePage"
+        }
+      }
     },
     "v1ApprovePlanRequest": {
       "type": "object",
@@ -4192,6 +5071,13 @@
           "type": "string",
           "format": "int64",
           "title": "反馈版本，可用于识别较新的变更。"
+        },
+        "knowledgeReferences": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1KnowledgeReference"
+          }
         }
       },
       "title": "会话时间线中的一条可见消息及其关联信息。"
@@ -4921,6 +5807,20 @@
       "type": "object",
       "title": "CopyFileResponse 确认复制成功。"
     },
+    "v1CopyKnowledgeAttachmentRequest": {
+      "type": "object",
+      "properties": {
+        "spaceId": {
+          "type": "string"
+        },
+        "pageId": {
+          "type": "string"
+        },
+        "sourcePath": {
+          "type": "string"
+        }
+      }
+    },
     "v1CreateAccountRequest": {
       "type": "object",
       "properties": {
@@ -5013,6 +5913,43 @@
         }
       },
       "title": "CreateDownloadResponse 返回绑定到文件当前内容的签名链接。"
+    },
+    "v1CreateKnowledgePageRequest": {
+      "type": "object",
+      "properties": {
+        "spaceId": {
+          "type": "string"
+        },
+        "parentId": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "markdown": {
+          "type": "string"
+        }
+      }
+    },
+    "v1CreateKnowledgeSpaceRequest": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        }
+      }
     },
     "v1CreateRequestLogExportRequest": {
       "type": "object",
@@ -6442,6 +7379,20 @@
       },
       "title": "普通会话的持续目标及其执行预算。"
     },
+    "v1InviteKnowledgeMemberRequest": {
+      "type": "object",
+      "properties": {
+        "spaceId": {
+          "type": "string"
+        },
+        "email": {
+          "type": "string"
+        },
+        "role": {
+          "type": "string"
+        }
+      }
+    },
     "v1IssueLoginLinkRequest": {
       "type": "object",
       "properties": {
@@ -6466,6 +7417,306 @@
         }
       },
       "title": "一次性登录授权及到期时间。"
+    },
+    "v1KnowledgeAttachment": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "contentType": {
+          "type": "string"
+        },
+        "size": {
+          "type": "string",
+          "format": "int64"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "int64"
+        }
+      }
+    },
+    "v1KnowledgeComment": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "parentId": {
+          "type": "string"
+        },
+        "author": {
+          "type": "string"
+        },
+        "body": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "int64"
+        },
+        "resolved": {
+          "type": "boolean"
+        },
+        "authorId": {
+          "type": "string"
+        }
+      }
+    },
+    "v1KnowledgeEmpty": {
+      "type": "object"
+    },
+    "v1KnowledgeInvitation": {
+      "type": "object",
+      "properties": {
+        "space": {
+          "$ref": "#/definitions/v1KnowledgeSpace"
+        },
+        "member": {
+          "$ref": "#/definitions/v1KnowledgeMember"
+        }
+      }
+    },
+    "v1KnowledgeMember": {
+      "type": "object",
+      "properties": {
+        "accountId": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "email": {
+          "type": "string"
+        },
+        "role": {
+          "type": "string"
+        },
+        "invited": {
+          "type": "boolean"
+        }
+      }
+    },
+    "v1KnowledgeMemberKey": {
+      "type": "object",
+      "properties": {
+        "spaceId": {
+          "type": "string"
+        },
+        "accountId": {
+          "type": "string"
+        }
+      }
+    },
+    "v1KnowledgePage": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "spaceId": {
+          "type": "string"
+        },
+        "parentId": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "revision": {
+          "type": "string",
+          "format": "int64"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "int64"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "int64"
+        },
+        "deletedAt": {
+          "type": "string",
+          "format": "int64"
+        },
+        "markdown": {
+          "type": "string",
+          "title": "列表和搜索只返回摘要字段。"
+        },
+        "documentJson": {
+          "type": "string"
+        }
+      }
+    },
+    "v1KnowledgePageKey": {
+      "type": "object",
+      "properties": {
+        "spaceId": {
+          "type": "string"
+        },
+        "pageId": {
+          "type": "string"
+        }
+      }
+    },
+    "v1KnowledgePagePresence": {
+      "type": "object",
+      "properties": {
+        "clientId": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "string",
+          "format": "int64"
+        },
+        "anchor": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "head": {
+          "type": "integer",
+          "format": "int64"
+        }
+      }
+    },
+    "v1KnowledgePagePresenceList": {
+      "type": "object",
+      "properties": {
+        "viewers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1KnowledgePagePresence"
+          }
+        }
+      }
+    },
+    "v1KnowledgePageVersion": {
+      "type": "object",
+      "properties": {
+        "revision": {
+          "type": "string",
+          "format": "int64"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "int64"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "author": {
+          "type": "string"
+        },
+        "markdown": {
+          "type": "string"
+        }
+      }
+    },
+    "v1KnowledgeReference": {
+      "type": "object",
+      "properties": {
+        "spaceId": {
+          "type": "string"
+        },
+        "pageId": {
+          "type": "string"
+        }
+      },
+      "title": "省略页面 ID 时引用整个空间。"
+    },
+    "v1KnowledgeSearchHit": {
+      "type": "object",
+      "properties": {
+        "page": {
+          "$ref": "#/definitions/v1KnowledgePage"
+        },
+        "snippet": {
+          "type": "string"
+        },
+        "spaceName": {
+          "type": "string"
+        }
+      }
+    },
+    "v1KnowledgeSpace": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "role": {
+          "type": "string",
+          "title": "owner、editor 或 viewer。"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "int64"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "int64"
+        },
+        "invited": {
+          "type": "boolean"
+        },
+        "deletedAt": {
+          "type": "string",
+          "format": "int64"
+        }
+      }
+    },
+    "v1KnowledgeSpaceKey": {
+      "type": "object",
+      "properties": {
+        "spaceId": {
+          "type": "string"
+        }
+      }
+    },
+    "v1KnowledgeStepBatch": {
+      "type": "object",
+      "properties": {
+        "fromRevision": {
+          "type": "string",
+          "format": "int64"
+        },
+        "toRevision": {
+          "type": "string",
+          "format": "int64"
+        },
+        "clientId": {
+          "type": "string"
+        },
+        "stepsJson": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
     },
     "v1ListAccountsRequest": {
       "type": "object",
@@ -6769,6 +8020,161 @@
         }
       },
       "title": "ListFilesResponse 返回匹配的工作空间条目。"
+    },
+    "v1ListKnowledgeAttachmentsResponse": {
+      "type": "object",
+      "properties": {
+        "attachments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1KnowledgeAttachment"
+          }
+        }
+      }
+    },
+    "v1ListKnowledgeInvitationsResponse": {
+      "type": "object",
+      "properties": {
+        "invitations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1KnowledgeInvitation"
+          }
+        },
+        "nextCursor": {
+          "type": "string"
+        }
+      }
+    },
+    "v1ListKnowledgeMembersResponse": {
+      "type": "object",
+      "properties": {
+        "members": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1KnowledgeMember"
+          }
+        }
+      }
+    },
+    "v1ListKnowledgePageCommentsRequest": {
+      "type": "object",
+      "properties": {
+        "spaceId": {
+          "type": "string"
+        },
+        "pageId": {
+          "type": "string"
+        },
+        "cursor": {
+          "type": "string"
+        }
+      }
+    },
+    "v1ListKnowledgePageCommentsResponse": {
+      "type": "object",
+      "properties": {
+        "comments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1KnowledgeComment"
+          }
+        },
+        "nextCursor": {
+          "type": "string"
+        }
+      }
+    },
+    "v1ListKnowledgePageVersionsRequest": {
+      "type": "object",
+      "properties": {
+        "spaceId": {
+          "type": "string"
+        },
+        "pageId": {
+          "type": "string"
+        },
+        "cursor": {
+          "type": "string"
+        }
+      }
+    },
+    "v1ListKnowledgePageVersionsResponse": {
+      "type": "object",
+      "properties": {
+        "versions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1KnowledgePageVersion"
+          }
+        },
+        "nextCursor": {
+          "type": "string"
+        }
+      }
+    },
+    "v1ListKnowledgePagesRequest": {
+      "type": "object",
+      "properties": {
+        "spaceId": {
+          "type": "string"
+        },
+        "parentId": {
+          "type": "string"
+        },
+        "cursor": {
+          "type": "string"
+        },
+        "trash": {
+          "type": "boolean"
+        }
+      }
+    },
+    "v1ListKnowledgePagesResponse": {
+      "type": "object",
+      "properties": {
+        "pages": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1KnowledgePage"
+          }
+        },
+        "nextCursor": {
+          "type": "string"
+        }
+      }
+    },
+    "v1ListKnowledgeSpacesRequest": {
+      "type": "object",
+      "properties": {
+        "cursor": {
+          "type": "string"
+        },
+        "trash": {
+          "type": "boolean"
+        }
+      }
+    },
+    "v1ListKnowledgeSpacesResponse": {
+      "type": "object",
+      "properties": {
+        "spaces": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1KnowledgeSpace"
+          }
+        },
+        "nextCursor": {
+          "type": "string"
+        }
+      }
     },
     "v1ListManagedModelsRequest": {
       "type": "object",
@@ -7571,6 +8977,14 @@
       },
       "title": "移动会话后的分组状态。"
     },
+    "v1OpenKnowledgePageChatResponse": {
+      "type": "object",
+      "properties": {
+        "conversationId": {
+          "type": "string"
+        }
+      }
+    },
     "v1Preferences": {
       "type": "object",
       "properties": {
@@ -7635,6 +9049,17 @@
         }
       },
       "title": "ProbeDeviceResponse 返回本次 SFTP 探测结果。"
+    },
+    "v1ProjectKnowledgeSources": {
+      "type": "object",
+      "properties": {
+        "spaceIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
     },
     "v1ProposedPlan": {
       "type": "object",
@@ -7898,6 +9323,16 @@
         "questionQuote": {
           "type": "string",
           "title": "关联的原问题文字。"
+        },
+        "knowledgeReferences": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1KnowledgeReference"
+          }
+        },
+        "knowledgeEdit": {
+          "type": "boolean"
         }
       },
       "title": "等待执行的消息及其编辑数据。"
@@ -8234,6 +9669,56 @@
       },
       "title": "RequestUpstream 描述日志记录的上游模型目标。"
     },
+    "v1ResolveKnowledgePageCommentRequest": {
+      "type": "object",
+      "properties": {
+        "spaceId": {
+          "type": "string"
+        },
+        "pageId": {
+          "type": "string"
+        },
+        "commentId": {
+          "type": "string"
+        },
+        "resolved": {
+          "type": "boolean"
+        }
+      }
+    },
+    "v1RespondToKnowledgeInviteRequest": {
+      "type": "object",
+      "properties": {
+        "spaceId": {
+          "type": "string"
+        },
+        "accept": {
+          "type": "boolean"
+        }
+      }
+    },
+    "v1RestoreKnowledgePageVersionRequest": {
+      "type": "object",
+      "properties": {
+        "spaceId": {
+          "type": "string"
+        },
+        "pageId": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "string",
+          "format": "int64"
+        },
+        "baseRevision": {
+          "type": "string",
+          "format": "int64"
+        },
+        "operationId": {
+          "type": "string"
+        }
+      }
+    },
     "v1RestoreTrashRequest": {
       "type": "object",
       "properties": {
@@ -8469,6 +9954,42 @@
       },
       "title": "一条消息搜索结果。"
     },
+    "v1SearchKnowledgePagesRequest": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string"
+        },
+        "spaceIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "limit": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "cursor": {
+          "type": "string"
+        }
+      }
+    },
+    "v1SearchKnowledgePagesResponse": {
+      "type": "object",
+      "properties": {
+        "hits": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1KnowledgeSearchHit"
+          }
+        },
+        "nextCursor": {
+          "type": "string"
+        }
+      }
+    },
     "v1SearchMessagesRequest": {
       "type": "object",
       "properties": {
@@ -8635,6 +10156,18 @@
         "withdrawnMessageId": {
           "type": "string",
           "title": "重新发送撤回草稿时使用的原排队消息 ID。与 reply_to 互斥。"
+        },
+        "knowledgeReferences": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1KnowledgeReference"
+          },
+          "title": "本轮显式选择的团队知识来源。"
+        },
+        "knowledgeEdit": {
+          "type": "boolean",
+          "title": "在绑定页面的私有会话中为本轮授予该页写权限。"
         }
       },
       "title": "提交消息，可为当前轮次补充内容或加入等待队列。"
@@ -8966,6 +10499,14 @@
         "workspaceAccess": {
           "type": "boolean",
           "title": "分组会话是否可访问账号工作空间。更新时省略则保留原值。"
+        },
+        "knowledgeSources": {
+          "title": "更新时省略则保留项目关联的空间。传空列表则清除。",
+          "allOf": [
+            {
+              "$ref": "#/definitions/v1ProjectKnowledgeSources"
+            }
+          ]
         }
       },
       "title": "用于组织会话和配置项目工作空间的侧栏分组。"
@@ -9448,6 +10989,90 @@
       },
       "title": "更新指定字段后的会话。"
     },
+    "v1UpdateKnowledgeMemberRequest": {
+      "type": "object",
+      "properties": {
+        "spaceId": {
+          "type": "string"
+        },
+        "accountId": {
+          "type": "string"
+        },
+        "role": {
+          "type": "string"
+        }
+      }
+    },
+    "v1UpdateKnowledgePagePresenceRequest": {
+      "type": "object",
+      "properties": {
+        "spaceId": {
+          "type": "string"
+        },
+        "pageId": {
+          "type": "string"
+        },
+        "clientId": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "string",
+          "format": "int64"
+        },
+        "anchor": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "head": {
+          "type": "integer",
+          "format": "int64"
+        }
+      }
+    },
+    "v1UpdateKnowledgePageRequest": {
+      "type": "object",
+      "properties": {
+        "spaceId": {
+          "type": "string"
+        },
+        "pageId": {
+          "type": "string"
+        },
+        "parentId": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "baseRevision": {
+          "type": "string",
+          "format": "int64"
+        }
+      }
+    },
+    "v1UpdateKnowledgeSpaceRequest": {
+      "type": "object",
+      "properties": {
+        "spaceId": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        }
+      }
+    },
     "v1UpdateMessageQueueRequest": {
       "type": "object",
       "properties": {
@@ -9681,6 +11306,38 @@
         }
       },
       "title": "工作区订阅中的快照、增量、时间线数据或心跳。"
+    },
+    "v1WatchKnowledgePageRequest": {
+      "type": "object",
+      "properties": {
+        "spaceId": {
+          "type": "string"
+        },
+        "pageId": {
+          "type": "string"
+        },
+        "afterRevision": {
+          "type": "string",
+          "format": "int64"
+        },
+        "clientId": {
+          "type": "string"
+        }
+      }
+    },
+    "v1WatchKnowledgePageResponse": {
+      "type": "object",
+      "properties": {
+        "batch": {
+          "$ref": "#/definitions/v1KnowledgeStepBatch"
+        },
+        "page": {
+          "$ref": "#/definitions/v1KnowledgePage"
+        },
+        "presence": {
+          "$ref": "#/definitions/v1KnowledgePagePresenceList"
+        }
+      }
     },
     "v1WatchRequestLogsRequest": {
       "type": "object",

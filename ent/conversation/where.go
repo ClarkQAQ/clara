@@ -194,6 +194,16 @@ func BranchAfterMessageSequence(v int64) predicate.Conversation {
 	return predicate.Conversation(sql.FieldEQ(FieldBranchAfterMessageSequence, v))
 }
 
+// KnowledgeSpaceID applies equality check predicate on the "knowledge_space_id" field. It's identical to KnowledgeSpaceIDEQ.
+func KnowledgeSpaceID(v string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldEQ(FieldKnowledgeSpaceID, v))
+}
+
+// KnowledgePageID applies equality check predicate on the "knowledge_page_id" field. It's identical to KnowledgePageIDEQ.
+func KnowledgePageID(v string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldEQ(FieldKnowledgePageID, v))
+}
+
 // AccountIDEQ applies the EQ predicate on the "account_id" field.
 func AccountIDEQ(v string) predicate.Conversation {
 	return predicate.Conversation(sql.FieldEQ(FieldAccountID, v))
@@ -1272,6 +1282,136 @@ func BranchAfterMessageSequenceLT(v int64) predicate.Conversation {
 // BranchAfterMessageSequenceLTE applies the LTE predicate on the "branch_after_message_sequence" field.
 func BranchAfterMessageSequenceLTE(v int64) predicate.Conversation {
 	return predicate.Conversation(sql.FieldLTE(FieldBranchAfterMessageSequence, v))
+}
+
+// KnowledgeSpaceIDEQ applies the EQ predicate on the "knowledge_space_id" field.
+func KnowledgeSpaceIDEQ(v string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldEQ(FieldKnowledgeSpaceID, v))
+}
+
+// KnowledgeSpaceIDNEQ applies the NEQ predicate on the "knowledge_space_id" field.
+func KnowledgeSpaceIDNEQ(v string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldNEQ(FieldKnowledgeSpaceID, v))
+}
+
+// KnowledgeSpaceIDIn applies the In predicate on the "knowledge_space_id" field.
+func KnowledgeSpaceIDIn(vs ...string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldIn(FieldKnowledgeSpaceID, vs...))
+}
+
+// KnowledgeSpaceIDNotIn applies the NotIn predicate on the "knowledge_space_id" field.
+func KnowledgeSpaceIDNotIn(vs ...string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldNotIn(FieldKnowledgeSpaceID, vs...))
+}
+
+// KnowledgeSpaceIDGT applies the GT predicate on the "knowledge_space_id" field.
+func KnowledgeSpaceIDGT(v string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldGT(FieldKnowledgeSpaceID, v))
+}
+
+// KnowledgeSpaceIDGTE applies the GTE predicate on the "knowledge_space_id" field.
+func KnowledgeSpaceIDGTE(v string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldGTE(FieldKnowledgeSpaceID, v))
+}
+
+// KnowledgeSpaceIDLT applies the LT predicate on the "knowledge_space_id" field.
+func KnowledgeSpaceIDLT(v string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldLT(FieldKnowledgeSpaceID, v))
+}
+
+// KnowledgeSpaceIDLTE applies the LTE predicate on the "knowledge_space_id" field.
+func KnowledgeSpaceIDLTE(v string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldLTE(FieldKnowledgeSpaceID, v))
+}
+
+// KnowledgeSpaceIDContains applies the Contains predicate on the "knowledge_space_id" field.
+func KnowledgeSpaceIDContains(v string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldContains(FieldKnowledgeSpaceID, v))
+}
+
+// KnowledgeSpaceIDHasPrefix applies the HasPrefix predicate on the "knowledge_space_id" field.
+func KnowledgeSpaceIDHasPrefix(v string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldHasPrefix(FieldKnowledgeSpaceID, v))
+}
+
+// KnowledgeSpaceIDHasSuffix applies the HasSuffix predicate on the "knowledge_space_id" field.
+func KnowledgeSpaceIDHasSuffix(v string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldHasSuffix(FieldKnowledgeSpaceID, v))
+}
+
+// KnowledgeSpaceIDEqualFold applies the EqualFold predicate on the "knowledge_space_id" field.
+func KnowledgeSpaceIDEqualFold(v string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldEqualFold(FieldKnowledgeSpaceID, v))
+}
+
+// KnowledgeSpaceIDContainsFold applies the ContainsFold predicate on the "knowledge_space_id" field.
+func KnowledgeSpaceIDContainsFold(v string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldContainsFold(FieldKnowledgeSpaceID, v))
+}
+
+// KnowledgePageIDEQ applies the EQ predicate on the "knowledge_page_id" field.
+func KnowledgePageIDEQ(v string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldEQ(FieldKnowledgePageID, v))
+}
+
+// KnowledgePageIDNEQ applies the NEQ predicate on the "knowledge_page_id" field.
+func KnowledgePageIDNEQ(v string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldNEQ(FieldKnowledgePageID, v))
+}
+
+// KnowledgePageIDIn applies the In predicate on the "knowledge_page_id" field.
+func KnowledgePageIDIn(vs ...string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldIn(FieldKnowledgePageID, vs...))
+}
+
+// KnowledgePageIDNotIn applies the NotIn predicate on the "knowledge_page_id" field.
+func KnowledgePageIDNotIn(vs ...string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldNotIn(FieldKnowledgePageID, vs...))
+}
+
+// KnowledgePageIDGT applies the GT predicate on the "knowledge_page_id" field.
+func KnowledgePageIDGT(v string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldGT(FieldKnowledgePageID, v))
+}
+
+// KnowledgePageIDGTE applies the GTE predicate on the "knowledge_page_id" field.
+func KnowledgePageIDGTE(v string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldGTE(FieldKnowledgePageID, v))
+}
+
+// KnowledgePageIDLT applies the LT predicate on the "knowledge_page_id" field.
+func KnowledgePageIDLT(v string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldLT(FieldKnowledgePageID, v))
+}
+
+// KnowledgePageIDLTE applies the LTE predicate on the "knowledge_page_id" field.
+func KnowledgePageIDLTE(v string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldLTE(FieldKnowledgePageID, v))
+}
+
+// KnowledgePageIDContains applies the Contains predicate on the "knowledge_page_id" field.
+func KnowledgePageIDContains(v string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldContains(FieldKnowledgePageID, v))
+}
+
+// KnowledgePageIDHasPrefix applies the HasPrefix predicate on the "knowledge_page_id" field.
+func KnowledgePageIDHasPrefix(v string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldHasPrefix(FieldKnowledgePageID, v))
+}
+
+// KnowledgePageIDHasSuffix applies the HasSuffix predicate on the "knowledge_page_id" field.
+func KnowledgePageIDHasSuffix(v string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldHasSuffix(FieldKnowledgePageID, v))
+}
+
+// KnowledgePageIDEqualFold applies the EqualFold predicate on the "knowledge_page_id" field.
+func KnowledgePageIDEqualFold(v string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldEqualFold(FieldKnowledgePageID, v))
+}
+
+// KnowledgePageIDContainsFold applies the ContainsFold predicate on the "knowledge_page_id" field.
+func KnowledgePageIDContainsFold(v string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldContainsFold(FieldKnowledgePageID, v))
 }
 
 // HasAccount applies the HasEdge predicate on the "account" edge.

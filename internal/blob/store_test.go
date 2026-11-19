@@ -2,6 +2,10 @@ package blob
 
 import (
 	"context"
+	"crypto/sha256"
+	"crypto/sha512"
+	"fmt"
+	"hash/crc32"
 	"io/fs"
 	"sync"
 	"testing"
@@ -11,6 +15,36 @@ import (
 	"clara-cloud/internal/config"
 	"clara-cloud/internal/testutil"
 )
+
+func TestLegacyBlobReusedBySHA512Writer(t *testing.T) {
+	store, database := testLibrary(t, 0)
+	ctx := t.Context()
+	legacyBody := []byte("legacy content")
+	legacy := fmt.Sprintf("%x", sha256.Sum256(legacyBody))
+	if err := store.backend.put(ctx, legacy, legacyBody); err != nil {
+		t.Fatal(err)
+	}
+	if err := database.Blob.Create().SetID(legacy).SetChecksum(int64(crc32.ChecksumIEEE(legacyBody))).
+		SetSize(int64(len(legacyBody))).SetTouchedAt(time.Now().UnixMilli()).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Write(ctx, "one", "/legacy.txt", legacyBody, 0600, false, false); err != nil {
+		t.Fatal(err)
+	}
+	if revision, err := store.Revision(ctx, "one", "/legacy.txt"); err != nil || revision != legacy {
+		t.Fatalf("legacy revision = %q, error = %v", revision, err)
+	}
+	if body, err := store.Read(ctx, "one", "/legacy.txt"); err != nil || string(body) != string(legacyBody) {
+		t.Fatalf("legacy content = %q, error = %v", body, err)
+	}
+	newBody := []byte("new content")
+	if err := store.WriteIfMatch(ctx, "one", "/legacy.txt", newBody, 0600, false, legacy); err != nil {
+		t.Fatal(err)
+	}
+	if revision, err := store.Revision(ctx, "one", "/legacy.txt"); err != nil || revision != fmt.Sprintf("%x", sha512.Sum512(newBody)) {
+		t.Fatalf("new revision = %q, error = %v", revision, err)
+	}
+}
 
 func TestDedupAndCleanup(t *testing.T) {
 	ctx := context.Background()

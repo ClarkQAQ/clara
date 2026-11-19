@@ -20,6 +20,7 @@ import (
 	"clara-cloud/internal/blob"
 	"clara-cloud/internal/channel"
 	"clara-cloud/internal/device"
+	"clara-cloud/internal/knowledge"
 	"clara-cloud/internal/relay"
 	v1 "clara-cloud/internal/rpc/clara/v1"
 	"clara-cloud/internal/rpc/clara/v1/clarav1connect"
@@ -30,6 +31,7 @@ import (
 type Server struct {
 	requestExports      exportTickets
 	projectInstructions sync.Mutex
+	wikiPresence        wikiPresenceHub
 	Relay               *relay.Service
 	OIDC                *auth.OIDC
 	Channels            *channel.Service
@@ -37,6 +39,7 @@ type Server struct {
 	Auth                auth.Service
 	Blobs               *blob.Store
 	Devices             *device.Service
+	Knowledge           *knowledge.Service
 	Log                 *slog.Logger
 }
 
@@ -64,11 +67,12 @@ func (s *Server) rpcError(ctx context.Context, err error) error {
 		err = errors.New("未找到资源")
 	case errors.Is(err, agent.ErrInvalid), errors.Is(err, auth.ErrDisplayName), errors.Is(err, relay.ErrRoute), errors.Is(err, relay.ErrModel), errors.Is(err, device.ErrInvalid), errors.Is(err, agent.ErrNotOrdinary), errors.Is(err, fs.ErrInvalid):
 		code = connect.CodeInvalidArgument
-	case errors.Is(err, agent.ErrQueueChanged):
+	case errors.Is(err, agent.ErrQueueChanged), errors.Is(err, knowledge.ErrConflict):
 		code = connect.CodeAborted
 	case errors.Is(err, blob.ErrDirectoryNotEmpty), errors.Is(err, agent.ErrQueuePaused), errors.Is(err, agent.ErrLocked), errors.Is(err, agent.ErrContextChanged),
 		errors.Is(err, agent.ErrTemporaryConversation), errors.Is(err, agent.ErrAutomationPaused),
-		errors.Is(err, agent.ErrAutomationRunRequiresCron), errors.Is(err, agent.ErrAutomationInboxTokenUnreadable):
+		errors.Is(err, agent.ErrAutomationRunRequiresCron), errors.Is(err, agent.ErrAutomationInboxTokenUnreadable),
+		errors.Is(err, knowledge.ErrNotEmpty), errors.Is(err, auth.ErrOwnsKnowledgeSpace):
 		code = connect.CodeFailedPrecondition
 	case errors.Is(err, agent.ErrTokenQuota), errors.Is(err, blob.ErrQuota):
 		code = connect.CodeResourceExhausted
@@ -79,7 +83,9 @@ func (s *Server) rpcError(ctx context.Context, err error) error {
 	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
 		return err
 	default:
-		s.Log.ErrorContext(ctx, "request failed", "error_type", errorType(err))
+		if s.Log != nil {
+			s.Log.ErrorContext(ctx, "request failed", "error_type", errorType(err))
+		}
 		code = connect.CodeInternal
 		err = errors.New("服务内部错误")
 	}
@@ -112,6 +118,8 @@ func asMessage(value *ent.Message) *v1.ChatMessage {
 	message := &v1.ChatMessage{Id: value.Key, TurnId: value.TurnID, Role: value.Role, Text: value.Body, ReplyTo: value.ReplyTo, CreatedAt: value.CreatedAt, Sequence: value.ID, Disliked: value.Disliked, ChannelId: value.ChannelID, ChannelLabel: value.ChannelLabel, DeliveryState: value.DeliveryState, QuestionQuote: value.QuestionQuote}
 	message.Feedback = v1.MessageFeedback(value.Feedback)
 	message.FeedbackRevision = value.FeedbackRevision
+	references, _ := agent.DecodeKnowledgeReferences(value.KnowledgeReferences)
+	message.KnowledgeReferences = asKnowledgeReferences(references)
 	if value.SourceAgentID != "" {
 		message.Source = &v1.MessageSource{AgentId: value.SourceAgentID, Name: value.SourceName}
 	}
@@ -133,6 +141,14 @@ func asMessage(value *ent.Message) *v1.ChatMessage {
 		message.Attachments = append(message.Attachments, &v1.FileAttachment{Path: file.Path, Name: file.Name})
 	}
 	return message
+}
+
+func asKnowledgeReferences(references []agent.KnowledgeReference) []*v1.KnowledgeReference {
+	var result []*v1.KnowledgeReference
+	for _, ref := range references {
+		result = append(result, &v1.KnowledgeReference{SpaceId: ref.SpaceID, PageId: ref.PageID})
+	}
+	return result
 }
 
 func asEvent(value *ent.Event) *v1.Event {
@@ -258,7 +274,16 @@ func (s *Server) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 	for _, skill := range msg.Skills {
 		skills = append(skills, agent.ComposerSkill{Name: skill.Name, Path: skill.Path})
 	}
-	result, err := s.Agents.Submit(ctx, account.ID, msg.Id, agent.SubmitInput{Text: msg.Text, ReplyTo: msg.ReplyTo, RequestID: msg.RequestId, Paths: msg.AttachmentPaths, Selection: asModelSelection(msg.ModelSelection), Mode: msg.Mode, QueueAction: msg.QueueAction, QueueVersion: msg.QueueVersion, Draft: msg.Draft, Skills: skills, WithdrawnMessageID: msg.WithdrawnMessageId})
+	refs := make([]agent.KnowledgeReference, 0, len(msg.KnowledgeReferences))
+	for _, ref := range msg.KnowledgeReferences {
+		refs = append(refs, agent.KnowledgeReference{SpaceID: ref.GetSpaceId(), PageID: ref.GetPageId()})
+	}
+	result, err := s.Agents.Submit(ctx, account.ID, msg.Id, agent.SubmitInput{
+		Text: msg.Text, ReplyTo: msg.ReplyTo, RequestID: msg.RequestId, Paths: msg.AttachmentPaths,
+		Selection: asModelSelection(msg.ModelSelection), Mode: msg.Mode, QueueAction: msg.QueueAction, QueueVersion: msg.QueueVersion,
+		Draft: msg.Draft, Skills: skills, WithdrawnMessageID: msg.WithdrawnMessageId,
+		KnowledgeReferences: refs, KnowledgeEdit: msg.KnowledgeEdit,
+	})
 	return response(&v1.SendMessageResponse{TurnId: result.TurnID, MessageId: result.MessageID, Status: result.Status}, s.rpcError(ctx, err))
 }
 

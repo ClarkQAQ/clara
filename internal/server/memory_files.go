@@ -1,9 +1,7 @@
 package server
 
 import (
-	"crypto/sha256"
 	"errors"
-	"fmt"
 	"net/http"
 
 	"clara-cloud/ent"
@@ -36,28 +34,23 @@ func (s *Server) editLibraryText(w http.ResponseWriter, r *http.Request, account
 	ctx := r.Context()
 	switch r.Method {
 	case http.MethodGet, http.MethodHead:
-		body, revision, err := store.ReadVersion(ctx, account, name)
+		content, err := store.DownloadMetadata(ctx, account, name)
 		if err != nil {
 			s.libraryError(w, r, err)
 			return
 		}
-		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-		w.Header().Set("ETag", fmt.Sprintf(`"%s"`, revision))
-		if r.Method == http.MethodGet {
-			_, _ = w.Write(body)
-		}
+		s.serveTransferContent(w, r, content, "text/plain; charset=utf-8", "")
 	case http.MethodPut:
-		body, err := libraryBody(w, r, s.Blobs.MaxFileBytes())
-		if err != nil {
-			return
-		}
-		if revision := r.Header.Get("If-Match"); revision != "" {
-			if revision, err = parseLibraryRevision(revision); err == nil {
-				err = store.WriteIfMatch(ctx, account, name, body, 0600, false, revision)
+		var revision string
+		var err error
+		if supplied := r.Header.Get("If-Match"); supplied != "" {
+			revision, err = parseLibraryRevision(supplied)
+			if err != nil {
+				s.libraryError(w, r, err)
+				return
 			}
-		} else {
-			err = store.Write(ctx, account, name, body, 0600, false, true)
 		}
+		revision, err = store.WriteStream(ctx, account, name, r.Body, 0600, false, true, revision)
 		if errors.Is(err, blob.ErrVersionConflict) {
 			http.Error(w, "文档已更新，请重新加载后再保存", http.StatusPreconditionFailed)
 			return
@@ -66,7 +59,7 @@ func (s *Server) editLibraryText(w http.ResponseWriter, r *http.Request, account
 			s.libraryError(w, r, err)
 			return
 		}
-		w.Header().Set("ETag", fmt.Sprintf(`"%x"`, sha256.Sum256(body)))
+		w.Header().Set("ETag", `"`+revision+`"`)
 		w.WriteHeader(http.StatusNoContent)
 	default:
 		libraryMethod(w, "GET, HEAD, PUT")

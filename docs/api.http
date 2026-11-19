@@ -1,7 +1,7 @@
 # 由 protoc-gen-doc 从 proto 生成，请修改模板或 proto 注释后重新生成。
 # 在本地测试账号上填写变量。Login 返回的 token 填入 @token，无需 Bearer 前缀。
 # 发送其他请求前，按字段说明替换占位符。
-@host = http://127.0.0.1:8080/rpc
+@host = http://127.0.0.1:8080/api/rpc
 @email = developer@example.test
 @password = replace-with-your-local-password
 @token = replace-with-session-token
@@ -96,7 +96,7 @@ Authorization: Bearer {{token}}
 # WatchClara 从指定事件游标继续接收常驻 Clara 的时间线事件。
 # 每个数据帧承载 WatchClaraResponse，空消息为心跳。游标过期时重新读取时间线。
 # 订阅持续至客户端取消或服务端结束。
-# /rpc/clara.v1.CloudService/WatchClara
+# /api/rpc/clara.v1.CloudService/WatchClara
 # 请求 clara.v1.WatchClaraRequest，响应 clara.v1.WatchClaraResponse。
 # 使用 Connect 客户端调用，协议见 https://connectrpc.com/docs/protocol/。
 
@@ -323,7 +323,10 @@ Authorization: Bearer {{token}}
   "group": {
     "id": "<id>",
     "title": "<title>",
-    "collapsed": false
+    "collapsed": false,
+    "knowledgeSources": {
+      "spaceIds": []
+    }
   },
   "version": "0"
 }
@@ -692,7 +695,7 @@ Authorization: Bearer {{token}}
 # WatchConversationWorkspace 订阅会话工作区快照、后续变更和可选的时间线事件。
 # 每个数据帧承载 WatchConversationWorkspaceResponse，首帧是工作区快照，空消息为心跳。
 # 时间线订阅错误在流内报告，工作区订阅可继续。
-# /rpc/clara.v1.CloudService/WatchConversationWorkspace
+# /api/rpc/clara.v1.CloudService/WatchConversationWorkspace
 # 请求 clara.v1.WatchConversationWorkspaceRequest，响应 clara.v1.WatchConversationWorkspaceResponse。
 # 使用 Connect 客户端调用，协议见 https://connectrpc.com/docs/protocol/。
 
@@ -1020,6 +1023,8 @@ Authorization: Bearer {{token}}
 # draft (optional string) — 用于撤回后继续编辑的草稿。省略时使用正文。
 # skills (repeated clara.v1.ComposerSkill) — 随消息选择加载的技能，最多 100 项。
 # withdrawnMessageId (string) — 重新发送撤回草稿时使用的原排队消息 ID。与 reply_to 互斥。
+# knowledgeReferences (repeated clara.v1.KnowledgeReference) — 本轮显式选择的团队知识来源。
+# knowledgeEdit (bool) — 在绑定页面的私有会话中为本轮授予该页写权限。
 # @name SendMessage
 POST {{host}}/clara.v1.CloudService/SendMessage
 Content-Type: application/json
@@ -1041,7 +1046,9 @@ Authorization: Bearer {{token}}
   "queueAction": "<queueAction>",
   "queueVersion": "0",
   "skills": [],
-  "withdrawnMessageId": "<withdrawnMessageId>"
+  "withdrawnMessageId": "<withdrawnMessageId>",
+  "knowledgeReferences": [],
+  "knowledgeEdit": false
 }
 
 ### RegenerateReply
@@ -1146,7 +1153,7 @@ Authorization: Bearer {{token}}
 # WatchConversation 从指定事件游标继续接收会话时间线事件。
 # 每个数据帧承载 WatchConversationResponse，空消息为心跳。游标过期时重新读取时间线。
 # 订阅持续至客户端取消或服务端结束。
-# /rpc/clara.v1.CloudService/WatchConversation
+# /api/rpc/clara.v1.CloudService/WatchConversation
 # 请求 clara.v1.WatchConversationRequest，响应 clara.v1.WatchConversationResponse。
 # 使用 Connect 客户端调用，协议见 https://connectrpc.com/docs/protocol/。
 
@@ -1326,7 +1333,7 @@ Authorization: Bearer {{token}}
 ### ListSkills（流式）
 # ListSkills 按批次流式列出当前账号可用的技能。
 # 每个数据帧承载一批技能 ListSkillsResponse。接收完所有批次后流正常结束。
-# /rpc/clara.v1.CloudService/ListSkills
+# /api/rpc/clara.v1.CloudService/ListSkills
 # 请求 clara.v1.ListSkillsRequest，响应 clara.v1.ListSkillsResponse。
 # 使用 Connect 客户端调用，协议见 https://connectrpc.com/docs/protocol/。
 
@@ -2010,7 +2017,7 @@ Authorization: Bearer {{token}}
 # WatchRequestLogs 订阅模型请求日志的实时变更。
 # 需要管理员权限。每个数据帧承载 WatchRequestLogsResponse，可表示日志变更、速度采样或心跳。
 # 收到重置标记后流结束，客户端应重新分页读取。
-# /rpc/clara.v1.CloudService/WatchRequestLogs
+# /api/rpc/clara.v1.CloudService/WatchRequestLogs
 # 请求 clara.v1.WatchRequestLogsRequest，响应 clara.v1.WatchRequestLogsResponse。
 # 使用 Connect 客户端调用，协议见 https://connectrpc.com/docs/protocol/。
 
@@ -2063,7 +2070,7 @@ Authorization: Bearer {{token}}
 # ExportRequestLogs 流式导出符合筛选条件的请求日志 JSONL。
 # 需要管理员权限。每个数据帧承载 ExportRequestLogsResponse，按顺序拼接其中的 JSONL 数据块。
 # 全部记录发送后流结束。
-# /rpc/clara.v1.CloudService/ExportRequestLogs
+# /api/rpc/clara.v1.CloudService/ExportRequestLogs
 # 请求 clara.v1.ExportRequestLogsRequest，响应 clara.v1.ExportRequestLogsResponse。
 # 使用 Connect 客户端调用，协议见 https://connectrpc.com/docs/protocol/。
 
@@ -2071,7 +2078,7 @@ Authorization: Bearer {{token}}
 # ExportAudit 流式导出符合筛选条件的审计日志 JSONL。
 # 需要管理员权限。每个数据帧承载 ExportAuditResponse，按顺序拼接其中的 JSONL 数据块。
 # 全部记录发送后流结束。
-# /rpc/clara.v1.CloudService/ExportAudit
+# /api/rpc/clara.v1.CloudService/ExportAudit
 # 请求 clara.v1.ExportAuditRequest，响应 clara.v1.ExportAuditResponse。
 # 使用 Connect 客户端调用，协议见 https://connectrpc.com/docs/protocol/。
 
@@ -2094,4 +2101,537 @@ Authorization: Bearer {{token}}
     "alias": "<alias>",
     "effort": "<effort>"
   }
+}
+
+# 管理团队 Wiki 的页面、成员、协作编辑和站内邀请。
+
+### ListSpaces
+# ListSpaces 列出账号拥有、加入或移入回收站的资料空间。
+# cursor (string)
+# trash (bool)
+# @name ListSpaces
+POST {{host}}/clara.v1.KnowledgeSpacesService/ListSpaces
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "cursor": "<cursor>",
+  "trash": false
+}
+
+### CreateSpace
+# CreateSpace 在当前账号名下创建资料空间。
+# name (string)
+# description (string)
+# @name CreateSpace
+POST {{host}}/clara.v1.KnowledgeSpacesService/CreateSpace
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "name": "<name>",
+  "description": "<description>"
+}
+
+### GetSpace
+# GetSpace 读取可访问的资料空间和当前成员角色。
+# spaceId (string)
+# @name GetSpace
+POST {{host}}/clara.v1.KnowledgeSpacesService/GetSpace
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "spaceId": "<spaceId>"
+}
+
+### UpdateSpace
+# UpdateSpace 修改资料空间的名称和描述。
+# spaceId (string)
+# name (string)
+# description (string)
+# @name UpdateSpace
+POST {{host}}/clara.v1.KnowledgeSpacesService/UpdateSpace
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "spaceId": "<spaceId>",
+  "name": "<name>",
+  "description": "<description>"
+}
+
+### DeleteSpace
+# DeleteSpace 将拥有的空间移入回收站。
+# spaceId (string)
+# @name DeleteSpace
+POST {{host}}/clara.v1.KnowledgeSpacesService/DeleteSpace
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "spaceId": "<spaceId>"
+}
+
+### RestoreSpace
+# RestoreSpace 从回收站恢复拥有的空间。
+# spaceId (string)
+# @name RestoreSpace
+POST {{host}}/clara.v1.KnowledgeSpacesService/RestoreSpace
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "spaceId": "<spaceId>"
+}
+
+### ListMembers
+# ListMembers 列出空间成员和待接受邀请。
+# spaceId (string)
+# @name ListMembers
+POST {{host}}/clara.v1.KnowledgeSpacesService/ListMembers
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "spaceId": "<spaceId>"
+}
+
+### ListInvitations
+# ListInvitations 列出当前账号收到的站内邀请。
+# cursor (string)
+# trash (bool)
+# @name ListInvitations
+POST {{host}}/clara.v1.KnowledgeSpacesService/ListInvitations
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "cursor": "<cursor>",
+  "trash": false
+}
+
+### InviteMember
+# InviteMember 按邮箱邀请已注册的 Clara 账号。
+# spaceId (string)
+# email (string)
+# role (string)
+# @name InviteMember
+POST {{host}}/clara.v1.KnowledgeSpacesService/InviteMember
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "spaceId": "<spaceId>",
+  "email": "{{email}}",
+  "role": "<role>"
+}
+
+### RespondToInvite
+# RespondToInvite 接受或拒绝一份站内邀请。
+# spaceId (string)
+# accept (bool)
+# @name RespondToInvite
+POST {{host}}/clara.v1.KnowledgeSpacesService/RespondToInvite
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "spaceId": "<spaceId>",
+  "accept": false
+}
+
+### RemoveMember
+# RemoveMember 移除成员并撤销空间访问权限。
+# spaceId (string)
+# accountId (string)
+# @name RemoveMember
+POST {{host}}/clara.v1.KnowledgeSpacesService/RemoveMember
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "spaceId": "<spaceId>",
+  "accountId": "<accountId>"
+}
+
+### UpdateMember
+# UpdateMember 调整成员的编辑或阅读权限。
+# spaceId (string)
+# accountId (string)
+# role (string)
+# @name UpdateMember
+POST {{host}}/clara.v1.KnowledgeSpacesService/UpdateMember
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "spaceId": "<spaceId>",
+  "accountId": "<accountId>",
+  "role": "<role>"
+}
+
+### ListPages
+# ListPages 以游标分页列出某个父页面下的条目。
+# spaceId (string)
+# parentId (string)
+# cursor (string)
+# trash (bool)
+# @name ListPages
+POST {{host}}/clara.v1.KnowledgeSpacesService/ListPages
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "spaceId": "<spaceId>",
+  "parentId": "<parentId>",
+  "cursor": "<cursor>",
+  "trash": false
+}
+
+### SearchPages
+# SearchPages 检索账号有权限访问的页面。
+# query (string)
+# spaceIds (repeated string)
+# limit (int32)
+# cursor (string)
+# @name SearchPages
+POST {{host}}/clara.v1.KnowledgeSpacesService/SearchPages
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "query": "<query>",
+  "spaceIds": [],
+  "limit": 0,
+  "cursor": "<cursor>"
+}
+
+### CreatePage
+# CreatePage 创建支持协作的 Markdown 页面。
+# spaceId (string)
+# parentId (string)
+# title (string)
+# description (string)
+# tags (repeated string)
+# markdown (string)
+# @name CreatePage
+POST {{host}}/clara.v1.KnowledgeSpacesService/CreatePage
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "spaceId": "<spaceId>",
+  "parentId": "<parentId>",
+  "title": "<title>",
+  "description": "<description>",
+  "tags": [],
+  "markdown": "<markdown>"
+}
+
+### GetPage
+# GetPage 读取有权限访问的 Markdown 页面和编辑状态。
+# spaceId (string)
+# pageId (string)
+# @name GetPage
+POST {{host}}/clara.v1.KnowledgeSpacesService/GetPage
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "spaceId": "<spaceId>",
+  "pageId": "<pageId>"
+}
+
+### UpdatePage
+# UpdatePage 修改页面标题、目录位置和检索元数据。
+# spaceId (string)
+# pageId (string)
+# parentId (string)
+# title (string)
+# description (string)
+# tags (repeated string)
+# baseRevision (int64)
+# @name UpdatePage
+POST {{host}}/clara.v1.KnowledgeSpacesService/UpdatePage
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "spaceId": "<spaceId>",
+  "pageId": "<pageId>",
+  "parentId": "<parentId>",
+  "title": "<title>",
+  "description": "<description>",
+  "tags": [],
+  "baseRevision": "0"
+}
+
+### DeletePage
+# DeletePage 将叶子页面移入回收站。
+# spaceId (string)
+# pageId (string)
+# @name DeletePage
+POST {{host}}/clara.v1.KnowledgeSpacesService/DeletePage
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "spaceId": "<spaceId>",
+  "pageId": "<pageId>"
+}
+
+### RestorePage
+# RestorePage 将已删除页面恢复到目录。
+# spaceId (string)
+# pageId (string)
+# @name RestorePage
+POST {{host}}/clara.v1.KnowledgeSpacesService/RestorePage
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "spaceId": "<spaceId>",
+  "pageId": "<pageId>"
+}
+
+### ListPageVersions
+# ListPageVersions 分页读取页面的历史版本。
+# spaceId (string)
+# pageId (string)
+# cursor (string)
+# @name ListPageVersions
+POST {{host}}/clara.v1.KnowledgeSpacesService/ListPageVersions
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "spaceId": "<spaceId>",
+  "pageId": "<pageId>",
+  "cursor": "<cursor>"
+}
+
+### RestorePageVersion
+# RestorePageVersion 将旧版本正文应用为新的协作变更。
+# spaceId (string)
+# pageId (string)
+# revision (int64)
+# baseRevision (int64)
+# operationId (string)
+# @name RestorePageVersion
+POST {{host}}/clara.v1.KnowledgeSpacesService/RestorePageVersion
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "spaceId": "<spaceId>",
+  "pageId": "<pageId>",
+  "revision": "0",
+  "baseRevision": "0",
+  "operationId": "<operationId>"
+}
+
+### ListPageComments
+# ListPageComments 分页读取页面评论和回复。
+# spaceId (string)
+# pageId (string)
+# cursor (string)
+# @name ListPageComments
+POST {{host}}/clara.v1.KnowledgeSpacesService/ListPageComments
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "spaceId": "<spaceId>",
+  "pageId": "<pageId>",
+  "cursor": "<cursor>"
+}
+
+### AddPageComment
+# AddPageComment 在页面上发起评论或回复。
+# spaceId (string)
+# pageId (string)
+# parentId (string)
+# body (string)
+# @name AddPageComment
+POST {{host}}/clara.v1.KnowledgeSpacesService/AddPageComment
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "spaceId": "<spaceId>",
+  "pageId": "<pageId>",
+  "parentId": "<parentId>",
+  "body": "<body>"
+}
+
+### ResolvePageComment
+# ResolvePageComment 解决或重新打开页面讨论。
+# spaceId (string)
+# pageId (string)
+# commentId (string)
+# resolved (bool)
+# @name ResolvePageComment
+POST {{host}}/clara.v1.KnowledgeSpacesService/ResolvePageComment
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "spaceId": "<spaceId>",
+  "pageId": "<pageId>",
+  "commentId": "<commentId>",
+  "resolved": false
+}
+
+### ListAttachments
+# ListAttachments 读取页面的附件列表。
+# spaceId (string)
+# pageId (string)
+# @name ListAttachments
+POST {{host}}/clara.v1.KnowledgeSpacesService/ListAttachments
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "spaceId": "<spaceId>",
+  "pageId": "<pageId>"
+}
+
+### CopyAttachment
+# CopyAttachment 将账号资料库中的文件加入共享页面。
+# spaceId (string)
+# pageId (string)
+# sourcePath (string)
+# @name CopyAttachment
+POST {{host}}/clara.v1.KnowledgeSpacesService/CopyAttachment
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "spaceId": "<spaceId>",
+  "pageId": "<pageId>",
+  "sourcePath": "<sourcePath>"
+}
+
+### ApplyPageSteps
+# ApplyPageSteps 校验并提交基于指定版本的幂等编辑步骤。
+# spaceId (string)
+# pageId (string)
+# baseRevision (int64)
+# clientId (string)
+# operationId (string)
+# stepsJson (repeated string)
+# @name ApplyPageSteps
+POST {{host}}/clara.v1.KnowledgeSpacesService/ApplyPageSteps
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "spaceId": "<spaceId>",
+  "pageId": "<pageId>",
+  "baseRevision": "0",
+  "clientId": "<clientId>",
+  "operationId": "<operationId>",
+  "stepsJson": []
+}
+
+### WatchPage（流式）
+# WatchPage 订阅页面协作状态。
+# 每个 WatchKnowledgePageResponse 帧包含编辑步骤、重置快照或在线光标。
+# /api/rpc/clara.v1.KnowledgeSpacesService/WatchPage
+# 请求 clara.v1.WatchKnowledgePageRequest，响应 clara.v1.WatchKnowledgePageResponse。
+# 使用 Connect 客户端调用，协议见 https://connectrpc.com/docs/protocol/。
+
+### UpdatePagePresence
+# UpdatePagePresence 更新在线标签页的协作光标。
+# spaceId (string)
+# pageId (string)
+# clientId (string)
+# revision (int64)
+# anchor (uint32)
+# head (uint32)
+# @name UpdatePagePresence
+POST {{host}}/clara.v1.KnowledgeSpacesService/UpdatePagePresence
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "spaceId": "<spaceId>",
+  "pageId": "<pageId>",
+  "clientId": "<clientId>",
+  "revision": "0",
+  "anchor": 0,
+  "head": 0
+}
+
+### OpenPageChat
+# OpenPageChat 打开当前账号与指定页面绑定的私有对话。
+# spaceId (string)
+# pageId (string)
+# @name OpenPageChat
+POST {{host}}/clara.v1.KnowledgeSpacesService/OpenPageChat
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "spaceId": "<spaceId>",
+  "pageId": "<pageId>"
 }

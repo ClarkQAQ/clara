@@ -18,6 +18,8 @@ const (
 	FieldMessageID = "message_id"
 	// FieldDelivered holds the string denoting the delivered field in the database.
 	FieldDelivered = "delivered"
+	// FieldKnowledgeEdit holds the string denoting the knowledge_edit field in the database.
+	FieldKnowledgeEdit = "knowledge_edit"
 	// EdgeRun holds the string denoting the run edge name in mutations.
 	EdgeRun = "run"
 	// EdgeMessage holds the string denoting the message edge name in mutations.
@@ -48,6 +50,7 @@ var Columns = []string{
 	FieldTurnID,
 	FieldMessageID,
 	FieldDelivered,
+	FieldKnowledgeEdit,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -63,6 +66,8 @@ func ValidColumn(column string) bool {
 var (
 	// DefaultDelivered holds the default value on creation for the "delivered" field.
 	DefaultDelivered bool
+	// DefaultKnowledgeEdit holds the default value on creation for the "knowledge_edit" field.
+	DefaultKnowledgeEdit bool
 )
 
 // OrderOption defines the ordering options for the TurnInput queries.
@@ -86,6 +91,11 @@ func ByMessageID(opts ...sql.OrderTermOption) OrderOption {
 // ByDelivered orders the results by the delivered field.
 func ByDelivered(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldDelivered, opts...).ToFunc()
+}
+
+// ByKnowledgeEdit orders the results by the knowledge_edit field.
+func ByKnowledgeEdit(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldKnowledgeEdit, opts...).ToFunc()
 }
 
 // ByRunField orders the results by run field.

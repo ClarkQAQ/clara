@@ -3,6 +3,7 @@ package config
 import (
 	"log/slog"
 	"testing"
+	"time"
 
 	"github.com/caarlos0/env/v11"
 )
@@ -51,7 +52,8 @@ func TestS3Environment(t *testing.T) {
 		t.Fatal(err)
 	}
 	if defaults.BlobBackend != "localfs" || defaults.S3Region != "us-east-1" || defaults.S3Endpoint != "" ||
-		defaults.S3AccessKeyID != "" || defaults.S3SecretAccessKey != "" || defaults.S3SessionToken != "" {
+		defaults.S3AccessKeyID != "" || defaults.S3SecretAccessKey != "" || defaults.S3SessionToken != "" ||
+		defaults.S3UploadMode != "relay" || defaults.S3DownloadMode != "relay" || !defaults.S3CDNSigned || defaults.S3PresignTTL != 5*time.Minute {
 		t.Fatal("unexpected S3 defaults")
 	}
 
@@ -61,13 +63,22 @@ func TestS3Environment(t *testing.T) {
 	settings["S3_SESSION_TOKEN"] = "fixture-token"
 	settings["S3_REGION"] = "auto"
 	settings["S3_ENDPOINT"] = "https://s3.example.invalid"
+	settings["S3_PUBLIC_ENDPOINT"] = "https://public-s3.example.invalid"
+	settings["S3_CDN_URL"] = "https://cdn.example.invalid"
+	settings["S3_CDN_SIGNED"] = "false"
+	settings["S3_CDN_PUBLIC_BUCKET"] = "public-files"
+	settings["S3_UPLOAD_MODE"] = "presigned"
+	settings["S3_DOWNLOAD_MODE"] = "redirect"
+	settings["S3_PRESIGN_TTL"] = "90s"
 	var cfg Env
 	if err := env.ParseWithOptions(&cfg, options); err != nil {
 		t.Fatal(err)
 	}
 	if cfg.BlobBackend != "s3fs" || cfg.S3Region != "auto" || cfg.S3Endpoint != settings["S3_ENDPOINT"] ||
 		cfg.S3AccessKeyID != settings["S3_ACCESS_KEY_ID"] || cfg.S3SecretAccessKey != settings["S3_SECRET_ACCESS_KEY"] ||
-		cfg.S3SessionToken != settings["S3_SESSION_TOKEN"] {
+		cfg.S3SessionToken != settings["S3_SESSION_TOKEN"] || cfg.S3PublicEndpoint != settings["S3_PUBLIC_ENDPOINT"] ||
+		cfg.S3CDNURL != settings["S3_CDN_URL"] || cfg.S3CDNSigned || cfg.S3CDNPublicBucket != settings["S3_CDN_PUBLIC_BUCKET"] ||
+		cfg.S3UploadMode != "presigned" || cfg.S3DownloadMode != "redirect" || cfg.S3PresignTTL != 90*time.Second {
 		t.Fatal("S3 settings were not applied")
 	}
 }

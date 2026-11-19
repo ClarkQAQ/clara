@@ -140,6 +140,18 @@ func (f BlobFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error)
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.BlobMutation", m)
 }
 
+// The BlobTransferFunc type is an adapter to allow the use of ordinary
+// function as BlobTransfer mutator.
+type BlobTransferFunc func(context.Context, *ent.BlobTransferMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f BlobTransferFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.BlobTransferMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.BlobTransferMutation", m)
+}
+
 // The ChannelBindingFunc type is an adapter to allow the use of ordinary
 // function as ChannelBinding mutator.
 type ChannelBindingFunc func(context.Context, *ent.ChannelBindingMutation) (ent.Value, error)
@@ -654,6 +666,102 @@ func (f UsageMonthFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, 
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.UsageMonthMutation", m)
+}
+
+// The WikiAttachmentFunc type is an adapter to allow the use of ordinary
+// function as WikiAttachment mutator.
+type WikiAttachmentFunc func(context.Context, *ent.WikiAttachmentMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f WikiAttachmentFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.WikiAttachmentMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.WikiAttachmentMutation", m)
+}
+
+// The WikiCommentFunc type is an adapter to allow the use of ordinary
+// function as WikiComment mutator.
+type WikiCommentFunc func(context.Context, *ent.WikiCommentMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f WikiCommentFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.WikiCommentMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.WikiCommentMutation", m)
+}
+
+// The WikiMemberFunc type is an adapter to allow the use of ordinary
+// function as WikiMember mutator.
+type WikiMemberFunc func(context.Context, *ent.WikiMemberMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f WikiMemberFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.WikiMemberMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.WikiMemberMutation", m)
+}
+
+// The WikiPageFunc type is an adapter to allow the use of ordinary
+// function as WikiPage mutator.
+type WikiPageFunc func(context.Context, *ent.WikiPageMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f WikiPageFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.WikiPageMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.WikiPageMutation", m)
+}
+
+// The WikiRevisionFunc type is an adapter to allow the use of ordinary
+// function as WikiRevision mutator.
+type WikiRevisionFunc func(context.Context, *ent.WikiRevisionMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f WikiRevisionFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.WikiRevisionMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.WikiRevisionMutation", m)
+}
+
+// The WikiSearchDocumentFunc type is an adapter to allow the use of ordinary
+// function as WikiSearchDocument mutator.
+type WikiSearchDocumentFunc func(context.Context, *ent.WikiSearchDocumentMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f WikiSearchDocumentFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.WikiSearchDocumentMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.WikiSearchDocumentMutation", m)
+}
+
+// The WikiSearchTermFunc type is an adapter to allow the use of ordinary
+// function as WikiSearchTerm mutator.
+type WikiSearchTermFunc func(context.Context, *ent.WikiSearchTermMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f WikiSearchTermFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.WikiSearchTermMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.WikiSearchTermMutation", m)
+}
+
+// The WikiSpaceFunc type is an adapter to allow the use of ordinary
+// function as WikiSpace mutator.
+type WikiSpaceFunc func(context.Context, *ent.WikiSpaceMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f WikiSpaceFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.WikiSpaceMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.WikiSpaceMutation", m)
 }
 
 // Condition is a hook condition function.

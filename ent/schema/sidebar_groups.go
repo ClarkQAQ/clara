@@ -1,6 +1,8 @@
 package schema
 
 import (
+	"encoding/json"
+
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema"
@@ -28,6 +30,7 @@ func (SidebarGroup) Fields() []ent.Field {
 		field.String("color").Default(""),
 		field.Bool("pinned").Default(false),
 		field.Bool("workspace_access").Default(true),
+		field.JSON("knowledge_references", json.RawMessage{}).Optional().Default(json.RawMessage("[]")),
 	}
 }
 

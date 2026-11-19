@@ -49,6 +49,20 @@ func (_c *TurnInputCreate) SetNillableDelivered(v *bool) *TurnInputCreate {
 	return _c
 }
 
+// SetKnowledgeEdit sets the "knowledge_edit" field.
+func (_c *TurnInputCreate) SetKnowledgeEdit(v bool) *TurnInputCreate {
+	_c.mutation.SetKnowledgeEdit(v)
+	return _c
+}
+
+// SetNillableKnowledgeEdit sets the "knowledge_edit" field if the given value is not nil.
+func (_c *TurnInputCreate) SetNillableKnowledgeEdit(v *bool) *TurnInputCreate {
+	if v != nil {
+		_c.SetKnowledgeEdit(*v)
+	}
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *TurnInputCreate) SetID(v int64) *TurnInputCreate {
 	_c.mutation.SetID(v)
@@ -110,6 +124,10 @@ func (_c *TurnInputCreate) defaults() {
 		v := turninput.DefaultDelivered
 		_c.mutation.SetDelivered(v)
 	}
+	if _, ok := _c.mutation.KnowledgeEdit(); !ok {
+		v := turninput.DefaultKnowledgeEdit
+		_c.mutation.SetKnowledgeEdit(v)
+	}
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -122,6 +140,9 @@ func (_c *TurnInputCreate) check() error {
 	}
 	if _, ok := _c.mutation.Delivered(); !ok {
 		return &ValidationError{Name: "delivered", err: errors.New(`ent: missing required field "TurnInput.delivered"`)}
+	}
+	if _, ok := _c.mutation.KnowledgeEdit(); !ok {
+		return &ValidationError{Name: "knowledge_edit", err: errors.New(`ent: missing required field "TurnInput.knowledge_edit"`)}
 	}
 	if len(_c.mutation.RunIDs()) == 0 {
 		return &ValidationError{Name: "run", err: errors.New(`ent: missing required edge "TurnInput.run"`)}
@@ -165,6 +186,10 @@ func (_c *TurnInputCreate) createSpec() (*TurnInput, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Delivered(); ok {
 		_spec.SetField(turninput.FieldDelivered, field.TypeBool, value)
 		_node.Delivered = value
+	}
+	if value, ok := _c.mutation.KnowledgeEdit(); ok {
+		_spec.SetField(turninput.FieldKnowledgeEdit, field.TypeBool, value)
+		_node.KnowledgeEdit = value
 	}
 	if nodes := _c.mutation.RunIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
@@ -288,6 +313,18 @@ func (u *TurnInputUpsert) UpdateDelivered() *TurnInputUpsert {
 	return u
 }
 
+// SetKnowledgeEdit sets the "knowledge_edit" field.
+func (u *TurnInputUpsert) SetKnowledgeEdit(v bool) *TurnInputUpsert {
+	u.Set(turninput.FieldKnowledgeEdit, v)
+	return u
+}
+
+// UpdateKnowledgeEdit sets the "knowledge_edit" field to the value that was provided on create.
+func (u *TurnInputUpsert) UpdateKnowledgeEdit() *TurnInputUpsert {
+	u.SetExcluded(turninput.FieldKnowledgeEdit)
+	return u
+}
+
 // UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
 // Using this option is equivalent to using:
 //
@@ -375,6 +412,20 @@ func (u *TurnInputUpsertOne) SetDelivered(v bool) *TurnInputUpsertOne {
 func (u *TurnInputUpsertOne) UpdateDelivered() *TurnInputUpsertOne {
 	return u.Update(func(s *TurnInputUpsert) {
 		s.UpdateDelivered()
+	})
+}
+
+// SetKnowledgeEdit sets the "knowledge_edit" field.
+func (u *TurnInputUpsertOne) SetKnowledgeEdit(v bool) *TurnInputUpsertOne {
+	return u.Update(func(s *TurnInputUpsert) {
+		s.SetKnowledgeEdit(v)
+	})
+}
+
+// UpdateKnowledgeEdit sets the "knowledge_edit" field to the value that was provided on create.
+func (u *TurnInputUpsertOne) UpdateKnowledgeEdit() *TurnInputUpsertOne {
+	return u.Update(func(s *TurnInputUpsert) {
+		s.UpdateKnowledgeEdit()
 	})
 }
 
@@ -631,6 +682,20 @@ func (u *TurnInputUpsertBulk) SetDelivered(v bool) *TurnInputUpsertBulk {
 func (u *TurnInputUpsertBulk) UpdateDelivered() *TurnInputUpsertBulk {
 	return u.Update(func(s *TurnInputUpsert) {
 		s.UpdateDelivered()
+	})
+}
+
+// SetKnowledgeEdit sets the "knowledge_edit" field.
+func (u *TurnInputUpsertBulk) SetKnowledgeEdit(v bool) *TurnInputUpsertBulk {
+	return u.Update(func(s *TurnInputUpsert) {
+		s.SetKnowledgeEdit(v)
+	})
+}
+
+// UpdateKnowledgeEdit sets the "knowledge_edit" field to the value that was provided on create.
+func (u *TurnInputUpsertBulk) UpdateKnowledgeEdit() *TurnInputUpsertBulk {
+	return u.Update(func(s *TurnInputUpsert) {
+		s.UpdateKnowledgeEdit()
 	})
 }
 

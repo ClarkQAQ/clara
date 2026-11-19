@@ -14,6 +14,7 @@ import { verifyAgentTurnNavigation } from './verify-agent-turn-navigation.mjs'
 import { verifyTurnReplies } from './verify-turn-replies.mjs'
 import { verifyFace } from './verify-face.mjs'
 import { verifyLibrary } from './verify-library.mjs'
+import { verifyKnowledgeSpaces } from './verify-knowledge-spaces.mjs'
 import { verifyClaraReactions } from './verify-clara-reactions.mjs'
 import { verifyConversationSync } from './verify-conversation-activity.mjs'
 import { verifySwagger } from './verify-swagger.mjs'
@@ -59,7 +60,7 @@ const upstreamURL = `http://127.0.0.1:${upstream.address().port}`
 const adminCredentials = {email:'admin@example.test',password:'browser-admin-password'}
 const adminReads = ['ListAccounts','RevealModelChannelValue','ListRoutingOptions','ListModelChannels','ListManagedModels','ListRequestLogs','WatchRequestLogs','ListAudit','GetDiagnostics','ListAdminMessageFeedback','GetAdminMessageFeedback']
 function rpc(method, payload, token) {
-  return fetch(`${base}/rpc/clara.v1.CloudService/${method}`,{
+  return fetch(`${base}/api/rpc/clara.v1.CloudService/${method}`,{
     method:'POST',
     headers:{'content-type':'application/json','connect-protocol-version':'1',...(token ? {authorization:'Bearer '+token} : {})},
     body:JSON.stringify(payload),
@@ -209,7 +210,7 @@ async function verifyAdmin(browser, viewport, mobile, name, gatewayToken) {
     assert.equal(await width(),300)
     assert.equal(await splitter.getAttribute('aria-valuenow'),'300')
 
-    for(const label of ['资料空间','自动化','主页']){
+    for(const label of ['资料空间','资料库','自动化','主页']){
       await rail.getByRole('button',{name:label,exact:true}).click()
       await openDrawer()
       assert.equal(await width(),300)
@@ -243,7 +244,7 @@ async function verifyAdmin(browser, viewport, mobile, name, gatewayToken) {
         assert.equal(await sidebar.evaluate(node=>getComputedStyle(node).opacity),'1')
         assert.deepEqual(await main.boundingBox(),collapsedBounds)
       }
-      for(const label of ['资料空间','自动化']) {
+      for(const label of ['资料空间','资料库','自动化']) {
         await hoverArea(label)
         assert.equal(await homeRail.getAttribute('aria-current'),'page')
         assert(await page.locator('.home-greeting h1').isVisible())
@@ -253,7 +254,8 @@ async function verifyAdmin(browser, viewport, mobile, name, gatewayToken) {
       await page.waitForTimeout(220)
       assert(await pinSidebar.isVisible())
       for(const [label,title,headingLabel] of [
-        ['资料空间','资料空间','文件'],
+        ['资料空间','资料空间','资料空间'],
+        ['资料库','资料库','文件'],
         ['自动化','自动化','安排任务'],
         ['主页','Clara'],
       ]) {
@@ -297,11 +299,11 @@ async function verifyAdmin(browser, viewport, mobile, name, gatewayToken) {
       await homeRail.hover()
       await pinSidebar.waitFor()
       await page.waitForFunction(()=>getComputedStyle(document.getElementById('workspace-sidebar')).opacity==='1')
-      await hoverArea('资料空间')
+      await hoverArea('资料库')
       await sidebar.getByRole('button',{name:'创建',exact:true}).click()
       await main.getByRole('button',{name:'新建文件夹',exact:true}).waitFor()
       assert.equal(await main.locator('.topbar').evaluate(node=>node.getBoundingClientRect().height),0)
-      assert.equal(await rail.getByRole('button',{name:'资料空间',exact:true}).getAttribute('aria-current'),'page')
+      assert.equal(await rail.getByRole('button',{name:'资料库',exact:true}).getAttribute('aria-current'),'page')
       await sidebar.waitFor({state:'hidden'})
 
       await homeRail.hover()
@@ -580,7 +582,7 @@ async function verifyAdmin(browser, viewport, mobile, name, gatewayToken) {
 
     await clickSection('请求日志')
     await page.getByRole('heading',{name:'用量热力图',exact:false}).waitFor()
-    const relay=await fetch(base+'/v1/responses',{
+    const relay=await fetch(base+'/api/v1/responses',{
       method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+gatewayToken},
       body:JSON.stringify({model:alias,input:'browser test',reasoning:{effort:'high'}}),
     })
@@ -592,6 +594,22 @@ async function verifyAdmin(browser, viewport, mobile, name, gatewayToken) {
     const logRow=page.getByRole('row').filter({hasText:alias})
     await logRow.waitFor()
     await logRow.getByText(/ TPS$/).waitFor()
+    if (!mobile) await page.setViewportSize({...viewport,width:820})
+    const logLayout=await logRow.evaluate(row=>{
+      const scroll=row.closest('.panel-table-scroll')
+      const lastCell=row.lastElementChild
+      scroll.scrollLeft=scroll.scrollWidth
+      const layout={
+        horizontalScroll:getComputedStyle(scroll).overflowX==='auto' && scroll.scrollLeft>0,
+        unwrapped:[...row.cells].every(cell=>getComputedStyle(cell).whiteSpace==='nowrap'),
+        lastColumnVisible:lastCell.getBoundingClientRect().right<=scroll.getBoundingClientRect().right+1,
+        pageFits:document.documentElement.scrollWidth===window.innerWidth,
+      }
+      scroll.scrollLeft=0
+      return layout
+    })
+    assert.deepEqual(logLayout,{horizontalScroll:true,unwrapped:true,lastColumnVisible:true,pageFits:true})
+    if (!mobile) await page.setViewportSize(viewport)
     await logRow.getByRole('button',{name:adminCredentials.email}).click()
     await page.getByRole('dialog',{name:'账号信息'}).getByText(adminCredentials.email).first().waitFor()
     await button('关闭').click()
@@ -1125,6 +1143,12 @@ try {
       ]) {
         const name = engine + '-' + size
         const mobile = size === 'mobile'
+        const knowledgeSpacesOnly = process.env.CLARA_TEST_KNOWLEDGE_SPACES_ONLY
+        if (knowledgeSpacesOnly || !focusedRun) {
+          await verifyKnowledgeSpaces(browser,{base,name,mobile,viewport,results,rpc})
+          console.log(name + ': knowledge spaces passed')
+        }
+        if (knowledgeSpacesOnly) continue
         if(process.env.CLARA_TEST_AUTOMATIONS_ONLY) {
           const context=await browser.newContext({viewport,hasTouch:mobile,colorScheme:'dark',timezoneId:'Asia/Shanghai'})
           try {
@@ -1380,7 +1404,7 @@ try {
         await slider.press('ArrowRight')
         await page.keyboard.press('Escape')
 
-        await navigate('资料空间')
+        await navigate('资料库')
         await heading('文件').waitFor()
         await button('创建').last().click()
         await button('新建文件夹').click()
@@ -1395,14 +1419,14 @@ try {
         await button('网格视图').click()
         assert.equal(await button('网格视图').getAttribute('aria-pressed'),'true')
         await button('上一级').click()
-        await page.getByRole('textbox',{name:'搜索资料空间'}).fill('reference')
+        await page.getByRole('textbox',{name:'搜索资料库'}).fill('reference')
         await page.locator('.library-open').getByText('reference.txt').waitFor()
 
         await navigate('主页')
         await button('添加内容').click()
         await shot('add')
-        await page.getByRole('option',{name:'从资料空间添加',exact:true}).click()
-        await page.getByRole('dialog').getByRole('textbox',{name:'搜索资料空间'}).fill('reference')
+        await page.getByRole('option',{name:'从资料库添加',exact:true}).click()
+        await page.getByRole('dialog').getByRole('textbox',{name:'搜索资料库'}).fill('reference')
         await page.getByRole('dialog').getByRole('button',{name:'reference.txt'}).click()
         await button('移除 reference.txt').waitFor()
 

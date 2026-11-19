@@ -29,6 +29,7 @@ import (
 	"clara-cloud/internal/config"
 	"clara-cloud/internal/db/entstore"
 	"clara-cloud/internal/device"
+	"clara-cloud/internal/knowledge"
 	"clara-cloud/internal/logging"
 	"clara-cloud/internal/relay"
 	"clara-cloud/internal/requestlog"
@@ -154,6 +155,8 @@ func serve(ctx context.Context, cfg config.Env) error {
 		return err
 	}
 	agents := agent.New(database, objects, devices, language, cfg.MaxConcurrentTurns, logger)
+	spaces := knowledge.New(database, objects)
+	agents.Knowledge = spaces
 	agents.AutomationSecrets = credentials
 	agents.QuotaTokensPerMonth = cfg.QuotaTokensPerMonth
 	agents.QuotaConcurrentTurns = cfg.QuotaConcurrentTurns
@@ -188,7 +191,7 @@ func serve(ctx context.Context, cfg config.Env) error {
 	}
 	logger.Debug("services initialized", "model_demo", cfg.ModelDemo, "environment_model", cfg.Model != "",
 		"oidc_enabled", cfg.OIDCProviders != "", "speech_enabled", agents.Speech.Enabled(), "max_concurrent_turns", cfg.MaxConcurrentTurns)
-	app := &server.Server{Relay: relays, OIDC: oidc, Channels: channels, Agents: agents, Auth: authentication, Blobs: objects, Devices: devices, Log: logger}
+	app := &server.Server{Relay: relays, OIDC: oidc, Channels: channels, Agents: agents, Auth: authentication, Blobs: objects, Devices: devices, Knowledge: spaces, Log: logger}
 	handler := app.Handler(cfg)
 	listener, err := net.Listen("tcp", cfg.Listen)
 	if err != nil {
@@ -209,6 +212,39 @@ func serve(ctx context.Context, cfg config.Env) error {
 	startWorker("automation", agents.RunAutomations)
 	startWorker("automation_imap", agents.RunAutomationIMAP)
 	startWorker("channel", channels.Run)
+	startWorker("knowledge_search", func(runCtx context.Context) {
+		const batchSize = 50
+		ticker := time.NewTicker(time.Minute)
+		defer ticker.Stop()
+		for runCtx.Err() == nil {
+			repaired, err := spaces.RepairSearchIndex(runCtx, batchSize)
+			if err != nil && runCtx.Err() == nil {
+				logger.Warn("knowledge search repair failed", "error_type", fmt.Sprintf("%T", err))
+			}
+			if err == nil && repaired == batchSize {
+				continue
+			}
+			select {
+			case <-ticker.C:
+			case <-runCtx.Done():
+				return
+			}
+		}
+	})
+	startWorker("transfers", func(runCtx context.Context) {
+		ticker := time.NewTicker(time.Minute)
+		defer ticker.Stop()
+		for runCtx.Err() == nil {
+			if err := objects.CleanTransfers(runCtx, time.Now()); err != nil && runCtx.Err() == nil {
+				logger.Warn("transfer cleanup failed", "error_type", fmt.Sprintf("%T", err))
+			}
+			select {
+			case <-ticker.C:
+			case <-runCtx.Done():
+				return
+			}
+		}
+	})
 	startWorker("maintenance", func(runCtx context.Context) {
 		ticker := time.NewTicker(time.Hour)
 		defer ticker.Stop()
@@ -216,6 +252,9 @@ func serve(ctx context.Context, cfg config.Env) error {
 			started := time.Now()
 			if err := objects.PurgeExpiredTrash(runCtx, started); err != nil && runCtx.Err() == nil {
 				logger.Warn("trash cleanup failed", "error_type", fmt.Sprintf("%T", err))
+			}
+			if err := spaces.PurgeExpired(runCtx, started); err != nil && runCtx.Err() == nil {
+				logger.Warn("knowledge trash cleanup failed", "error_type", fmt.Sprintf("%T", err))
 			}
 			if err := objects.CleanUnreferenced(runCtx, started.Add(-cfg.BlobGrace)); err != nil && runCtx.Err() == nil {
 				logger.Warn("blob cleanup failed", "error_type", fmt.Sprintf("%T", err))

@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -214,4 +215,121 @@ func TestSavingTemporaryChatKeepsActiveRunIsolatedOnRecovery(t *testing.T) {
 		t.Fatalf("expected a new model call after saving, got %d", len(language.calls))
 	}
 	requireMemoryImmediatelyBefore(t, language.calls[1], "active-persona", "saved next input")
+}
+
+func TestMemoryMaintenanceThroughFileTools(t *testing.T) {
+	s := testService(t)
+	ctx := t.Context()
+	index := s.Blobs.Scope(blob.Index)
+	if err := index.Write(ctx, "one", "/orion.md", []byte("Orion 每周一备份\n"), 0600, false, false); err != nil {
+		t.Fatal(err)
+	}
+	writeTestMemory(t, s, "偏好简短回答")
+
+	toolCall := func(name string, args map[string]any) model.StreamResponse {
+		t.Helper()
+		input, err := json.Marshal(args)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return residentPartsStream(
+			model.StreamPart{Type: model.StreamPartTypeToolCall, ID: name + "-fixture", ToolCallName: name, ToolCallInput: string(input)},
+			model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls},
+		)
+	}
+	run := func(input string, tools func(model.Call, int) model.StreamResponse) {
+		t.Helper()
+		chat := ordinaryTest(t, s)
+		s.Model = &capturedPromptModel{reply: func(_ context.Context, call model.Call, step int) (model.StreamResponse, error) {
+			return tools(call, step), nil
+		}}
+		submitTest(t, s, chat.ID, input, "steer")
+		if err := s.run(ctx, nextJob(t, s, chat.ID)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	assertSearch := func(query, path, snippet string) {
+		t.Helper()
+		page, err := index.SearchIndex(ctx, "one", "/", query, "")
+		if err != nil || len(page.Files) != 1 || page.Files[0].Path != path || !strings.Contains(page.Files[0].Snippet, snippet) {
+			t.Fatalf("search for %q: %+v, %v", query, page, err)
+		}
+	}
+
+	run("更正 Orion 备份日为周四，并记在原主题下", func(call model.Call, step int) model.StreamResponse {
+		switch step {
+		case 1:
+			return toolCall("memory_search", map[string]any{"query": "Orion"})
+		case 2:
+			requirePromptText(t, memoryToolResult(t, call, "memory_search"), "local:///mnt/index/orion.md")
+			return toolCall("read", map[string]any{"path": "local:///mnt/index/orion.md", "anchored": true})
+		case 3:
+			result := memoryToolResult(t, call, "read")
+			requirePromptText(t, result, "1:Orion 每周一备份")
+			header, _, _ := strings.Cut(result, "\n")
+			return toolCall("edit", map[string]any{"input": header + "\nPUT 1.=1:\n+Orion 每周四备份"})
+		default:
+			return residentTextStream("已更正备份日。")
+		}
+	})
+	assertSearch("Orion", "/orion.md", "每周四备份")
+	page, err := index.SearchIndex(ctx, "one", "/", "每周一备份", "")
+	if err != nil || len(page.Files) != 0 {
+		t.Fatalf("obsolete backup schedule remains indexed: %+v, %v", page, err)
+	}
+
+	run("请记住 Atlas 归档保留 14 天", func(call model.Call, step int) model.StreamResponse {
+		switch step {
+		case 1:
+			return toolCall("memory_search", map[string]any{"query": "Atlas"})
+		case 2:
+			var result blob.IndexPage
+			if err := json.Unmarshal([]byte(memoryToolResult(t, call, "memory_search")), &result); err != nil || len(result.Files) != 0 {
+				t.Fatalf("new topic search: %+v, %v", result, err)
+			}
+			return toolCall("write", map[string]any{"path": "/mnt/index/atlas.md", "content": "Atlas 归档保留 14 天\n"})
+		default:
+			return residentTextStream("已保存归档保留时间。")
+		}
+	})
+	assertSearch("Atlas", "/atlas.md", "保留 14 天")
+
+	before, err := index.ListIndex(ctx, "one", "/", "")
+	if err != nil || len(before.Files) != 2 {
+		t.Fatalf("expected two topic documents: %+v, %v", before, err)
+	}
+	run("只回答这一次，2 加 3 等于多少？", func(_ model.Call, _ int) model.StreamResponse {
+		return residentTextStream("5")
+	})
+	after, err := index.ListIndex(ctx, "one", "/", "")
+	if err != nil || len(after.Files) != len(before.Files) {
+		t.Fatalf("one-off reply changed the topic listing: %+v, %v", after, err)
+	}
+	for i, file := range before.Files {
+		if after.Files[i].Path != file.Path || after.Files[i].Revision != file.Revision {
+			t.Fatalf("one-off reply changed %s", file.Path)
+		}
+	}
+	body, err := s.Blobs.Scope(blob.Memory).Read(ctx, "one", blob.MemoryPath)
+	if err != nil || string(body) != "偏好简短回答" {
+		t.Fatalf("one-off reply changed important memory: %q, %v", body, err)
+	}
+}
+
+func memoryToolResult(t *testing.T, call model.Call, name string) string {
+	t.Helper()
+	for _, message := range call.Prompt {
+		for _, part := range message.Content {
+			result, ok := model.AsMessagePart[model.ToolResultPart](part)
+			if !ok || result.ToolCallID != name+"-fixture" {
+				continue
+			}
+			if text, ok := model.AsToolResultOutputType[model.ToolResultOutputContentText](result.Output); ok {
+				return text.Text
+			}
+			t.Fatalf("unexpected %s result: %+v", name, result.Output)
+		}
+	}
+	t.Fatalf("missing %s result", name)
+	return ""
 }

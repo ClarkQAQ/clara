@@ -3,6 +3,8 @@
 package sidebargroup
 
 import (
+	"encoding/json/jsontext"
+
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 )
@@ -28,6 +30,8 @@ const (
 	FieldPinned = "pinned"
 	// FieldWorkspaceAccess holds the string denoting the workspace_access field in the database.
 	FieldWorkspaceAccess = "workspace_access"
+	// FieldKnowledgeReferences holds the string denoting the knowledge_references field in the database.
+	FieldKnowledgeReferences = "knowledge_references"
 	// EdgeAccount holds the string denoting the account edge name in mutations.
 	EdgeAccount = "account"
 	// Table holds the table name of the sidebargroup in the database.
@@ -52,6 +56,7 @@ var Columns = []string{
 	FieldColor,
 	FieldPinned,
 	FieldWorkspaceAccess,
+	FieldKnowledgeReferences,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -75,6 +80,8 @@ var (
 	DefaultPinned bool
 	// DefaultWorkspaceAccess holds the default value on creation for the "workspace_access" field.
 	DefaultWorkspaceAccess bool
+	// DefaultKnowledgeReferences holds the default value on creation for the "knowledge_references" field.
+	DefaultKnowledgeReferences jsontext.Value
 	// IDValidator is a validator for the "id" field. It is called by the builders before save.
 	IDValidator func(string) error
 )

@@ -154,8 +154,8 @@ export function FilePicker({ close, pick, report }: {close:()=>void;pick:(file:C
     void api.listFiles({path,term},{signal:controller.signal}).then(value=>setFiles(value.files)).catch(reason=>{if(!controller.signal.aborted)report(reason)})
     return ()=>controller.abort()
   },[path,term])
-  return <Dialog title="从资料空间添加" close={close}>
-    <div className="picker-search"><Search /><input aria-label="搜索资料空间" value={term} onChange={event=>setTerm(event.target.value)} /></div>
+  return <Dialog title="从资料库添加" close={close}>
+    <div className="picker-search"><Search /><input aria-label="搜索资料库" value={term} onChange={event=>setTerm(event.target.value)} /></div>
     <div className="file-picker-path"><button type="button" className="icon" aria-label="上一级" disabled={path==='/'} onClick={()=>setPath(path.slice(0,path.lastIndexOf('/')) || '/')}><ChevronLeft /></button>{path}</div>
     <div className="file-picker-list">
       {!files.length && <p className="subtle">没有匹配的文件</p>}

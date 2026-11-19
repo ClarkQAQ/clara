@@ -467,6 +467,34 @@ func (_u *ConversationUpdate) AddBranchAfterMessageSequence(v int64) *Conversati
 	return _u
 }
 
+// SetKnowledgeSpaceID sets the "knowledge_space_id" field.
+func (_u *ConversationUpdate) SetKnowledgeSpaceID(v string) *ConversationUpdate {
+	_u.mutation.SetKnowledgeSpaceID(v)
+	return _u
+}
+
+// SetNillableKnowledgeSpaceID sets the "knowledge_space_id" field if the given value is not nil.
+func (_u *ConversationUpdate) SetNillableKnowledgeSpaceID(v *string) *ConversationUpdate {
+	if v != nil {
+		_u.SetKnowledgeSpaceID(*v)
+	}
+	return _u
+}
+
+// SetKnowledgePageID sets the "knowledge_page_id" field.
+func (_u *ConversationUpdate) SetKnowledgePageID(v string) *ConversationUpdate {
+	_u.mutation.SetKnowledgePageID(v)
+	return _u
+}
+
+// SetNillableKnowledgePageID sets the "knowledge_page_id" field if the given value is not nil.
+func (_u *ConversationUpdate) SetNillableKnowledgePageID(v *string) *ConversationUpdate {
+	if v != nil {
+		_u.SetKnowledgePageID(*v)
+	}
+	return _u
+}
+
 // SetAccount sets the "account" edge to the Account entity.
 func (_u *ConversationUpdate) SetAccount(v *Account) *ConversationUpdate {
 	return _u.SetAccountID(v.ID)
@@ -1066,6 +1094,12 @@ func (_u *ConversationUpdate) sqlSave(ctx context.Context) (_node int, err error
 	}
 	if value, ok := _u.mutation.AddedBranchAfterMessageSequence(); ok {
 		_spec.AddField(conversation.FieldBranchAfterMessageSequence, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.KnowledgeSpaceID(); ok {
+		_spec.SetField(conversation.FieldKnowledgeSpaceID, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.KnowledgePageID(); ok {
+		_spec.SetField(conversation.FieldKnowledgePageID, field.TypeString, value)
 	}
 	if _u.mutation.AccountCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -2064,6 +2098,34 @@ func (_u *ConversationUpdateOne) AddBranchAfterMessageSequence(v int64) *Convers
 	return _u
 }
 
+// SetKnowledgeSpaceID sets the "knowledge_space_id" field.
+func (_u *ConversationUpdateOne) SetKnowledgeSpaceID(v string) *ConversationUpdateOne {
+	_u.mutation.SetKnowledgeSpaceID(v)
+	return _u
+}
+
+// SetNillableKnowledgeSpaceID sets the "knowledge_space_id" field if the given value is not nil.
+func (_u *ConversationUpdateOne) SetNillableKnowledgeSpaceID(v *string) *ConversationUpdateOne {
+	if v != nil {
+		_u.SetKnowledgeSpaceID(*v)
+	}
+	return _u
+}
+
+// SetKnowledgePageID sets the "knowledge_page_id" field.
+func (_u *ConversationUpdateOne) SetKnowledgePageID(v string) *ConversationUpdateOne {
+	_u.mutation.SetKnowledgePageID(v)
+	return _u
+}
+
+// SetNillableKnowledgePageID sets the "knowledge_page_id" field if the given value is not nil.
+func (_u *ConversationUpdateOne) SetNillableKnowledgePageID(v *string) *ConversationUpdateOne {
+	if v != nil {
+		_u.SetKnowledgePageID(*v)
+	}
+	return _u
+}
+
 // SetAccount sets the "account" edge to the Account entity.
 func (_u *ConversationUpdateOne) SetAccount(v *Account) *ConversationUpdateOne {
 	return _u.SetAccountID(v.ID)
@@ -2693,6 +2755,12 @@ func (_u *ConversationUpdateOne) sqlSave(ctx context.Context) (_node *Conversati
 	}
 	if value, ok := _u.mutation.AddedBranchAfterMessageSequence(); ok {
 		_spec.AddField(conversation.FieldBranchAfterMessageSequence, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.KnowledgeSpaceID(); ok {
+		_spec.SetField(conversation.FieldKnowledgeSpaceID, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.KnowledgePageID(); ok {
+		_spec.SetField(conversation.FieldKnowledgePageID, field.TypeString, value)
 	}
 	if _u.mutation.AccountCleared() {
 		edge := &sqlgraph.EdgeSpec{

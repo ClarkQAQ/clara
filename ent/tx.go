@@ -34,6 +34,8 @@ type Tx struct {
 	AutomationRun *AutomationRunClient
 	// Blob is the client for interacting with the Blob builders.
 	Blob *BlobClient
+	// BlobTransfer is the client for interacting with the BlobTransfer builders.
+	BlobTransfer *BlobTransferClient
 	// ChannelBinding is the client for interacting with the ChannelBinding builders.
 	ChannelBinding *ChannelBindingClient
 	// ChannelDelivery is the client for interacting with the ChannelDelivery builders.
@@ -120,6 +122,22 @@ type Tx struct {
 	TurnInput *TurnInputClient
 	// UsageMonth is the client for interacting with the UsageMonth builders.
 	UsageMonth *UsageMonthClient
+	// WikiAttachment is the client for interacting with the WikiAttachment builders.
+	WikiAttachment *WikiAttachmentClient
+	// WikiComment is the client for interacting with the WikiComment builders.
+	WikiComment *WikiCommentClient
+	// WikiMember is the client for interacting with the WikiMember builders.
+	WikiMember *WikiMemberClient
+	// WikiPage is the client for interacting with the WikiPage builders.
+	WikiPage *WikiPageClient
+	// WikiRevision is the client for interacting with the WikiRevision builders.
+	WikiRevision *WikiRevisionClient
+	// WikiSearchDocument is the client for interacting with the WikiSearchDocument builders.
+	WikiSearchDocument *WikiSearchDocumentClient
+	// WikiSearchTerm is the client for interacting with the WikiSearchTerm builders.
+	WikiSearchTerm *WikiSearchTermClient
+	// WikiSpace is the client for interacting with the WikiSpace builders.
+	WikiSpace *WikiSpaceClient
 
 	// lazily loaded.
 	client     *Client
@@ -262,6 +280,7 @@ func (tx *Tx) init() {
 	tx.AutomationMessage = NewAutomationMessageClient(tx.config)
 	tx.AutomationRun = NewAutomationRunClient(tx.config)
 	tx.Blob = NewBlobClient(tx.config)
+	tx.BlobTransfer = NewBlobTransferClient(tx.config)
 	tx.ChannelBinding = NewChannelBindingClient(tx.config)
 	tx.ChannelDelivery = NewChannelDeliveryClient(tx.config)
 	tx.ChannelInput = NewChannelInputClient(tx.config)
@@ -305,6 +324,14 @@ func (tx *Tx) init() {
 	tx.TrashItem = NewTrashItemClient(tx.config)
 	tx.TurnInput = NewTurnInputClient(tx.config)
 	tx.UsageMonth = NewUsageMonthClient(tx.config)
+	tx.WikiAttachment = NewWikiAttachmentClient(tx.config)
+	tx.WikiComment = NewWikiCommentClient(tx.config)
+	tx.WikiMember = NewWikiMemberClient(tx.config)
+	tx.WikiPage = NewWikiPageClient(tx.config)
+	tx.WikiRevision = NewWikiRevisionClient(tx.config)
+	tx.WikiSearchDocument = NewWikiSearchDocumentClient(tx.config)
+	tx.WikiSearchTerm = NewWikiSearchTermClient(tx.config)
+	tx.WikiSpace = NewWikiSpaceClient(tx.config)
 }
 
 // txDriver wraps the given dialect.Tx with a nop dialect.Driver implementation.
