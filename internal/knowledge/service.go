@@ -44,6 +44,7 @@ func New(db *entstore.Store, blobs *blob.Store) *Service {
 type Space struct {
 	ID, OwnerID, Name, Description, Role string
 	CreatedAt, UpdatedAt, DeletedAt      int64
+	Shared                               bool
 }
 
 type SpaceList struct {
@@ -188,9 +189,9 @@ func (s *Service) pageWrite(ctx context.Context, spaceID string, write func(*ent
 	return normalizeError(s.Blobs.WriteKnowledge(ctx, owner, write))
 }
 
-func toSpace(space *ent.WikiSpace, role string) Space {
+func toSpace(space *ent.WikiSpace, role string, shared bool) Space {
 	return Space{ID: space.ID, OwnerID: space.OwnerID, Name: space.Name, Description: space.Description, Role: role,
-		CreatedAt: space.CreatedAt, UpdatedAt: space.UpdatedAt, DeletedAt: space.DeletedAt}
+		CreatedAt: space.CreatedAt, UpdatedAt: space.UpdatedAt, DeletedAt: space.DeletedAt, Shared: shared}
 }
 
 func toPage(page *ent.WikiPage) Page {

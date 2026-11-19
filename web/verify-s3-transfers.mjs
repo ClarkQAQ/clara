@@ -111,8 +111,8 @@ try {
       page.setDefaultTimeout(8000)
       await page.addInitScript(value => localStorage.setItem('clara-session', value), token)
       await page.goto(appOrigin)
-      await page.getByRole('navigation', {name: '主导航'}).getByRole('button', {name: '资料库', exact: true}).click()
-      await page.getByRole('complementary', {name: '资料库导航'}).getByRole('button', {name: '贴纸', exact: true}).click()
+      await page.getByRole('navigation', {name: '主导航'}).getByRole('button', {name: '资料空间', exact: true}).click()
+      await page.getByRole('complementary', {name: '资料空间导航', exact: true}).getByRole('button', {name: '贴纸', exact: true}).click()
       const name = engine + '.png'
       const startCount = s3.uploads.length
       const preflightCount = s3.preflights.length

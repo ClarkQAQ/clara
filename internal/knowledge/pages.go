@@ -47,7 +47,7 @@ func (s *Service) ListPages(ctx context.Context, actor, spaceID string, input Li
 		}
 		query := tx.WikiPage.Query().Where(wikipage.SpaceIDEQ(spaceID), wikipage.IDGT(after))
 		if input.Trash {
-			query.Where(wikipage.DeletedAtGT(0))
+			query.Where(wikipage.DeletedAtGT(s.trashCutoff(time.Now())))
 		} else {
 			if input.ParentID != "" {
 				if _, err := loadPage(ctx, tx.Client(), spaceID, input.ParentID, false); err != nil {
@@ -237,7 +237,7 @@ func (s *Service) setDeletedPage(ctx context.Context, actor, spaceID, pageID str
 		if err != nil {
 			return err
 		}
-		now := time.Now().UnixMilli()
+		now := time.Now()
 		var deletedAt int64
 		if deleting {
 			hasChildren, err := tx.WikiPage.Query().Where(wikipage.SpaceIDEQ(spaceID), wikipage.ParentIDEQ(pageID),
@@ -248,18 +248,23 @@ func (s *Service) setDeletedPage(ctx context.Context, actor, spaceID, pageID str
 			if hasChildren {
 				return ErrNotEmpty
 			}
-			deletedAt = now
-		} else if err := validateParent(ctx, tx.Client(), spaceID, pageID, page.ParentID); err != nil {
-			return err
+			deletedAt = now.UnixMilli()
+		} else {
+			if page.DeletedAt <= s.trashCutoff(now) {
+				return fs.ErrNotExist
+			}
+			if err := validateParent(ctx, tx.Client(), spaceID, pageID, page.ParentID); err != nil {
+				return err
+			}
 		}
-		return tx.WikiPage.UpdateOneID(pageID).SetDeletedAt(deletedAt).SetUpdatedAt(now).Exec(ctx)
+		return tx.WikiPage.UpdateOneID(pageID).SetDeletedAt(deletedAt).SetUpdatedAt(now.UnixMilli()).Exec(ctx)
 	})
 }
 
 // PurgeExpired removes a bounded batch of trashed metadata and owner Blob
 // references after the configured library retention.
 func (s *Service) PurgeExpired(ctx context.Context, now time.Time) error {
-	expired := now.Add(-s.Blobs.TrashRetention()).UnixMilli()
+	expired := s.trashCutoff(now)
 	spaces, err := s.DB.WikiSpace.Query().Where(wikispace.DeletedAtGT(0), wikispace.DeletedAtLTE(expired)).
 		Limit(pageSize).IDs(ctx)
 	if err != nil {
@@ -292,10 +297,7 @@ func (s *Service) purgeSpace(ctx context.Context, spaceID string, expired int64)
 		if row.DeletedAt == 0 || row.DeletedAt > expired {
 			return nil
 		}
-		if err := writer.Remove(path.Join("/", spaceID)); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return err
-		}
-		return tx.WikiSpace.DeleteOneID(spaceID).Exec(ctx)
+		return removeTrashedSpace(ctx, tx, writer, spaceID)
 	})
 }
 
@@ -308,9 +310,6 @@ func (s *Service) purgePage(ctx context.Context, spaceID, pageID string, expired
 		if page.DeletedAt > expired {
 			return nil
 		}
-		if err := writer.Remove(path.Join("/", spaceID, pageID)); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return err
-		}
-		return tx.WikiPage.DeleteOneID(pageID).Exec(ctx)
+		return removeTrashedPage(ctx, tx, writer, page)
 	})
 }

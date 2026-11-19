@@ -1,10 +1,10 @@
-import React, { lazy, Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import React, { lazy, Suspense, useCallback, useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { createPortal } from 'react-dom'
+import { createPortal, flushSync } from 'react-dom'
 import {
   Archive, ArrowDown, ArrowLeft, ArrowUp, Bookmark, File, Folder, History, House, MessageCircleDashed,
   List, LogOut, Monitor, MoreHorizontal, LayoutGrid, Palette, Database, Link2, Shield, Image, BookOpen, Brain, RotateCcw, Pause, SlidersHorizontal, PanelLeft, Plus, Search,
-  Settings, Sparkles, Sticker, Volume2, Play, Square, SquarePen, Trash2, X, Reply, Workflow, ChevronDown, ChevronRight, Lock, LockOpen, GitBranch, Lightbulb,
+  Settings, Volume2, Play, Square, SquarePen, Trash2, X, Reply, Workflow, ChevronDown, ChevronRight, Lock, LockOpen, GitBranch, Lightbulb,
   Layers, ListTree, MessageSquarePlus, Minimize2, ShieldCheck, Target,
 } from 'lucide-react'
 import { Code, ConnectError } from '@connectrpc/connect'
@@ -37,7 +37,8 @@ import { SkillsPage, StickersPage, TrashPage } from './library-assets'
 import { MemoryPage } from './memory-library'
 import { type KnowledgeSelection } from './knowledge-api'
 import { KnowledgePicker } from './knowledge-picker'
-import { confirmKnowledgeNavigation, knowledgePath, knowledgeRoute, type KnowledgeRoute } from './knowledge-route'
+import { KnowledgeCreateMenu, type KnowledgeCreateAction } from './knowledge-create-menu'
+import { confirmKnowledgeNavigation, knowledgePath, knowledgeRoute, type KnowledgeRoute, type LibrarySection } from './knowledge-route'
 import { defaultChoice, resolveModelChoice, type ModelChoice } from './reasoning'
 import { mobileNavigation, SidebarResize } from './sidebar-resize'
 import { useSidebarPreview, type NavigationArea } from './sidebar-preview'
@@ -59,6 +60,7 @@ import { ChatSearch } from './chat-search'
 import { ConversationContext } from './conversation-context'
 import { TooltipButton } from './tooltip'
 import './style.css'
+import './knowledge-spaces.css'
 import './agent-timeline.css'
 import './appearance.css'
 import { ComposerQueue, ComposerSettings } from './composer-queue'
@@ -89,6 +91,7 @@ const AdminPage=lazy(()=>import('./admin').then(module=>({default:module.AdminPa
 const ProposalCard = lazy(() => import('./proposal-card'))
 const KnowledgeSpaceView = lazy(() => import('./knowledge-spaces').then(module => ({default:module.KnowledgeSpaceView})))
 const KnowledgeSidebar = lazy(() => import('./knowledge-spaces').then(module => ({default:module.KnowledgeSidebar})))
+const KnowledgeCreateDialog = lazy(() => import('./knowledge-spaces').then(module => ({default:module.KnowledgeCreateDialog})))
 
 type WorkspacePage = Exclude<NavigationArea, 'spaces'> | 'settings' | 'archive'
 type Page = WorkspacePage | 'spaces' | 'admin'
@@ -101,10 +104,9 @@ const integrationSettingsSections=[
 ] as const
 const settingsSections=[...personalSettingsSections,...integrationSettingsSections] as const
 type Section = typeof settingsSections[number][0]
-const managedLibrarySections=[['skills','技能',Sparkles,SkillsPage],['stickers','贴纸',Sticker,StickersPage],['memory','记忆',Brain,MemoryPage]] as const
-const librarySections=[['files','文件',BookOpen],...managedLibrarySections] as const
-type LibrarySection = typeof librarySections[number][0] | 'trash'
-const pageNames:Record<Page,string>={chat:'Clara',settings:'设置',files:'资料库',spaces:'资料空间',archive:'设置',schedule:'自动化',admin:'管理'}
+const managedLibraryPages = {skills:SkillsPage, stickers:StickersPage, memory:MemoryPage}
+type FileCreateActions = {folder: () => void; upload: () => void}
+const pageNames:Record<Page,string>={chat:'Clara',settings:'设置',spaces:'资料空间',archive:'设置',schedule:'自动化',admin:'管理'}
 type AgentKind='clara'|'chat'
 
 function modelChoiceKey(account:string,kind:AgentKind) {
@@ -214,8 +216,9 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
   const [settingsTerm,setSettingsTerm]=useState('')
   const [adminTerm,setAdminTerm]=useState('')
   const [librarySection,setLibrarySection]=useState<LibrarySection>('files')
-  const ManagedLibraryPage = librarySection==='trash' ? TrashPage : managedLibrarySections.find(([key]) => key===librarySection)?.[3]
-  const [fileCreateOpen,setFileCreateOpen]=useState(false)
+  const ManagedLibraryPage = librarySection === 'files' ? undefined : managedLibraryPages[librarySection]
+  const [knowledgeCreate,setKnowledgeCreate]=useState<'page' | 'space'>()
+  const fileCreate = useRef<FileCreateActions>(null)
   const [scheduleID,setScheduleID]=useState('')
   const [taskDraft,setTaskDraft]=useState<AutomationDraft>()
   const [catalog,setCatalog]=useState<ListModelsResponse>()
@@ -407,7 +410,7 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
     setDrawer(false)
     setProfile(false)
     setSearch(false)
-    setFileCreateOpen(false)
+    setKnowledgeCreate(undefined)
   }, [closeSidebarPreview, endTemporary])
 
   useLayoutEffect(() => {
@@ -420,9 +423,10 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
   }, [showingSpaces, prepareNavigation])
 
   function openSpace(route: KnowledgeRoute = {}) {
-    if (spaceRoute && knowledgePath(route) !== knowledgePath(spaceRoute) && !confirmKnowledgeNavigation()) return
+    if (spaceRoute && knowledgePath(route) !== knowledgePath(spaceRoute) && !confirmKnowledgeNavigation()) return false
     prepareNavigation()
     updateSpaceRoute(route)
+    return true
   }
 
   function choose(next: WorkspacePage, id = '', opening?: Conversation) {
@@ -639,18 +643,31 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
     }
   }
 
-  function activateSidebarPage(target: 'files' | 'schedule') {
-    if (page !== target) choose(target)
+  function openSchedule() {
+    if (page !== 'schedule') choose('schedule')
     else {
       closeSidebarPreview()
       setDrawer(false)
     }
   }
 
-  function openLibrary(value: LibrarySection) {
-    activateSidebarPage('files')
-    setFileCreateOpen(false)
-    setLibrarySection(value)
+  function openLibrary(section: LibrarySection) {
+    if (!openSpace()) return false
+    setLibrarySection(section)
+    return true
+  }
+
+  function createKnowledge(action: KnowledgeCreateAction) {
+    if (action === 'page' || action === 'space') {
+      closeSidebarPreview()
+      setDrawer(false)
+      setKnowledgeCreate(action)
+    } else {
+      let opened = false
+      // Mount the file input in the same click so the browser retains user activation.
+      flushSync(() => { opened = openLibrary('files') })
+      if (opened) fileCreate.current?.[action]()
+    }
   }
 
   function railButton(area: NavigationArea, label: string, icon: React.ReactNode) {
@@ -661,7 +678,7 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
     </IconButton>
   }
 
-  const newTask=()=>{activateSidebarPage('schedule');setTaskDraft(emptyAutomationDraft())}
+  const newTask=()=>{openSchedule();setTaskDraft(emptyAutomationDraft())}
 
   return <PreferencesProvider key={account.id} account={account.id} workspaceSidebar={sidebarSettings}><div className={'shell ' + (!sidebar ? 'collapsed ' : '') + (drawer ? 'drawer-open' : '')}
     data-page={page} data-sidebar-preview={previewArea}>
@@ -674,7 +691,6 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
       <nav ref={rail} className="rail" aria-label="主导航">
         {railButton('chat', '主页', <House />)}
         {railButton('spaces', '资料空间', <Layers />)}
-        {railButton('files', '资料库', <BookOpen />)}
         {railButton('schedule', pageNames.schedule, <Workflow />)}
         <div className="rail-spacer" />
         <TooltipButton ref={profileButton} className="avatar" label="账号菜单" side="right"
@@ -702,6 +718,7 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
             openChatSearch()
           }}><Search /></IconButton>}
           {sidebarArea==='schedule' && <AutomationSidebarTools sidebar={automationSidebar} />}
+          {sidebarArea==='spaces' && <IconButton label="搜索空间页面" onClick={() => openSpace({view:'search'})}><Search /></IconButton>}
           <IconButton ref={sidebarButton} label={previewArea ? '固定侧栏' : '收起侧栏'} aria-controls="workspace-sidebar"
             onClick={toggleSidebar}><PanelLeft /></IconButton>
         </div>
@@ -713,19 +730,10 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
           <NavSearch label="搜索管理" value={adminTerm} change={setAdminTerm} />
           <NavGroup title="后台管理" showCaption={false} items={adminNav} term={adminTerm} selected={admin} choose={openManagement} />
         </div> : sidebarArea==='spaces' ? <Suspense fallback={<p className="sidebar-empty" role="status">正在读取资料空间…</p>}>
-          <KnowledgeSidebar route={spaceRoute} navigate={openSpace} />
-        </Suspense> : sidebarArea==='files' ? <>
-          <div className="nav-content library-sidebar-links">
-            <button className="nav-row" onClick={()=>{openLibrary('files');setFileCreateOpen(true)}}><Plus />创建</button>
-            <div className="nav-caption">资料库</div>
-            {librarySections.map(([key,label,Icon]) => <button type="button" key={key}
-              className={'nav-row '+(librarySection===key?'selected':'')} aria-current={librarySection===key?'page':undefined}
-              onClick={()=>openLibrary(key)}><Icon />{label}</button>)}
-          </div>
-          <div className="library-sidebar-footer"><button type="button" className={'nav-row '+(librarySection==='trash'?'selected':'')}
-            aria-current={librarySection==='trash'?'page':undefined} onClick={()=>openLibrary('trash')}><Trash2 />回收站</button></div>
-        </> : sidebarArea==='schedule' ? <AutomationSidebar sidebar={automationSidebar} store={schedule} selected={scheduleID} create={newTask}
-          open={id=>{activateSidebarPage('schedule');setScheduleID(id)}} edit={setTaskDraft} /> : null}
+          <KnowledgeSidebar route={spaceRoute} navigate={openSpace} create={createKnowledge}
+            librarySection={librarySection} openLibrary={openLibrary} />
+        </Suspense> : sidebarArea==='schedule' ? <AutomationSidebar sidebar={automationSidebar} store={schedule} selected={scheduleID} create={newTask}
+          open={id=>{openSchedule();setScheduleID(id)}} edit={setTaskDraft} /> : null}
         <div className="sidebar-chat-content" hidden={sidebarArea!=='chat'}>
           <div className="nav-shortcuts">
             <button className="nav-row" onClick={() => choose('chat')}><SquarePen />新聊天</button>
@@ -745,23 +753,30 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
           aria-expanded={drawer} onClick={toggleSidebar}><PanelLeft /></IconButton>
         {page==='chat' && project && <ProjectIcon project={project} className="topbar-project-icon" />}
         {page==='chat' && current && !current.clara && <span className="topbar-face-slot" ref={setFaceSlot} />}
-        <span className="topbar-title" data-title-pending={page === 'chat' && current && titlePending(current.id) || undefined}>
+        {page === 'spaces' ? <div id="knowledge-topbar" className="knowledge-topbar-slot">
+          <span className="wiki-topbar-fallback">资料空间</span>
+        </div> : <span className="topbar-title" data-title-pending={page === 'chat' && current && titlePending(current.id) || undefined}>
           {page==='chat' ? (current?.clara ? '' : current?.title ?? project?.title) : pageNames[page]}
-        </span>
+        </span>}
         {page==='chat' && temporaryChat && <span className="temporary-label"><MessageCircleDashed />临时聊天</span>}
-        <div className="topbar-spacer" />
+        {page !== 'spaces' && <div className="topbar-spacer" />}
         {page==='chat' && !active && !project && !current && <IconButton className="icon temporary-toggle" label="临时聊天"
           tooltip={temporaryMode ? '退出临时聊天' : '临时聊天'} aria-pressed={temporaryMode} onClick={toggleTemporary}><MessageCircleDashed /></IconButton>}
         {page==='chat' && temporaryChat && <IconButton label="保存聊天" disabled={savingTemporary} onClick={() => void saveTemporary()}><Bookmark /></IconButton>}
         <div id="chat-actions" hidden={page!=='chat'} />
       </header>
       {admin && <Suspense fallback={<section className="page-content settings-content" role="status">正在读取后台…</section>}><AdminPage section={admin} currentAccount={account.id} onAccount={setAccount} /></Suspense>}
-      {page === 'settings' && <SettingsPage key={section} section={section} openFiles={()=>openLibrary('files')} report={report} />}
-      {page === 'files' && (ManagedLibraryPage ? <ManagedLibraryPage /> :
-        <FilesPage report={report} createOpen={fileCreateOpen} setCreateOpen={setFileCreateOpen} />)}
-      {page === 'spaces' && spaceRoute && <Suspense fallback={<section className="page-content" role="status">正在读取资料空间…</section>}>
+      {page === 'settings' && <SettingsPage key={section} section={section} openFiles={() => openLibrary('files')} report={report} />}
+      {page === 'spaces' && spaceRoute && !spaceRoute.spaceId && !spaceRoute.view && <section className="library-workspace" aria-label="全部">
+        <header className="library-heading library-workspace-header"><h1>全部</h1><KnowledgeCreateMenu create={createKnowledge} primary /></header>
+        {ManagedLibraryPage ? <ManagedLibraryPage /> : <FilesPage report={report} ref={fileCreate} />}
+      </section>}
+      {page === 'spaces' && spaceRoute?.view === 'trash' && <TrashPage />}
+      {page === 'spaces' && spaceRoute && (spaceRoute.spaceId || spaceRoute.view === 'search') && <Suspense fallback={<section className="page-content" role="status">正在读取资料空间…</section>}>
         <KnowledgeSpaceView route={spaceRoute} navigate={openSpace} accountId={account.id} />
       </Suspense>}
+      {knowledgeCreate && <Suspense fallback={null}><KnowledgeCreateDialog action={knowledgeCreate} spaceId={spaceRoute?.spaceId}
+        navigate={openSpace} close={() => setKnowledgeCreate(undefined)} /></Suspense>}
       {page==='schedule' && <AutomationsPage item={schedule.items.find(item=>item.id===scheduleID)} draft={taskDraft}
         edit={setTaskDraft} close={()=>setTaskDraft(undefined)} pick={setScheduleID} store={schedule} />}
       {page === 'archive' && <section className="page-content"><h1 tabIndex={-1}>已归档的聊天</h1>
@@ -2524,7 +2539,7 @@ function SettingsPage({ report, section, openFiles }: {
   </section>
 }
 
-function FilesPage({ report,createOpen,setCreateOpen }: {report:ErrorHandler;createOpen:boolean;setCreateOpen:(open:boolean)=>void}) {
+function FilesPage({report, ref}: {report: ErrorHandler; ref: React.Ref<FileCreateActions>}) {
   const [directory,setDirectory]=useState('/')
   const [files,setFiles]=useState<ClaraFile[]>([])
   const [fileMenu,setFileMenu]=useState('')
@@ -2536,6 +2551,7 @@ function FilesPage({ report,createOpen,setCreateOpen }: {report:ErrorHandler;cre
   const [relocate,setRelocate]=useState<{file:ClaraFile;copy:boolean}>()
   const [saving,setSaving]=useState(false)
   const uploader=useRef<HTMLInputElement>(null)
+  useImperativeHandle(ref, () => ({folder: () => setFolder(true), upload: () => uploader.current?.click()}), [])
   const refresh=async()=>setFiles((await api.listFiles({path:directory,term})).files)
   useEffect(()=>{
     const controller=new AbortController()
@@ -2572,21 +2588,10 @@ function FilesPage({ report,createOpen,setCreateOpen }: {report:ErrorHandler;cre
   }
 
   return <section className="library-page">
-    <header className="library-heading">
-      <h1>文件</h1>
-      <div className="library-actions">
-        <label className="library-search"><Search /><input aria-label="搜索资料库" placeholder="搜索" value={term} onChange={event=>setTerm(event.target.value)} /></label>
-        <div className="menu-anchor"><button className="primary inline" aria-expanded={createOpen} onClick={()=>setCreateOpen(!createOpen)}>创建 <ChevronDown /></button>
-          {createOpen && <div className="popup">
-            <button className="nav-row" onClick={()=>{setCreateOpen(false);setFolder(true)}}><Folder />新建文件夹</button>
-            <button className="nav-row" onClick={()=>{setCreateOpen(false);uploader.current?.click()}}><Plus />上传文件</button>
-          </div>}
-        </div>
-      </div>
-    </header>
     <div className="library-toolbar">
       {directory!=='/' && <><IconButton label="上一级" onClick={()=>{setDirectory(directory.slice(0,directory.lastIndexOf('/'))||'/');setTerm('')}}><ArrowLeft /></IconButton><code>{directory}</code></>}
       <div className="toolbar-spacer" />
+      <label className="library-search"><Search /><input aria-label="搜索资料库" placeholder="搜索" value={term} onChange={event=>setTerm(event.target.value)} /></label>
       <IconButton label="网格视图" aria-pressed={grid} onClick={()=>setGrid(true)}><LayoutGrid /></IconButton>
       <IconButton label="列表视图" aria-pressed={!grid} onClick={()=>setGrid(false)}><List /></IconButton>
     </div>
@@ -2613,13 +2618,19 @@ function FilesPage({ report,createOpen,setCreateOpen }: {report:ErrorHandler;cre
         </div>
       </div>)}
     </div>}
-    {folder && <Dialog title="新建文件夹" close={()=>setFolder(false)}><form className="work-form" onSubmit={event=>{
+    {folder && <Dialog title="新建文件夹" close={()=>setFolder(false)} closeDisabled={saving}><form className="work-form" onSubmit={event=>{
       event.preventDefault()
       const name=String(new FormData(event.currentTarget).get('name')).trim()
       if(!name || name.includes('/') || name.includes('\\') || name==='.' || name==='..'){report(new Error('请输入有效的文件夹名称'));return}
       setSaving(true)
       void api.makeDirectory({path:directory.replace(/\/$/,'')+'/'+name}).then(refresh).then(()=>setFolder(false)).catch(report).finally(()=>setSaving(false))
-    }}><input aria-label="文件夹名称" name="name" required /><button className="primary" disabled={saving}>创建</button></form></Dialog>}
+    }}>
+      <input aria-label="文件夹名称" name="name" required autoFocus disabled={saving} />
+      <div className="dialog-actions">
+        <button type="button" className="chip" disabled={saving} onClick={() => setFolder(false)}>取消</button>
+        <button className="primary" disabled={saving}>创建</button>
+      </div>
+    </form></Dialog>}
     {relocate && <Dialog title={relocate.copy?'复制文件':'移动或重命名'} close={()=>setRelocate(undefined)}><form className="work-form" onSubmit={event=>{
       event.preventDefault()
       const to=String(new FormData(event.currentTarget).get('to')).trim()

@@ -18,6 +18,12 @@ service KnowledgeSpacesService {
   rpc DeleteSpace(KnowledgeSpaceKey) returns (KnowledgeEmpty);
   // RestoreSpace 从回收站恢复拥有的空间。
   rpc RestoreSpace(KnowledgeSpaceKey) returns (KnowledgeEmpty);
+  // ListKnowledgeTrash 按删除时间分页列出有权限恢复的空间和页面。
+  rpc ListKnowledgeTrash(ListKnowledgeTrashRequest) returns (ListKnowledgeTrashResponse);
+  // PurgeKnowledgeTrash 永久删除拥有的回收站条目。省略页面 ID 时删除整个空间。
+  rpc PurgeKnowledgeTrash(KnowledgePageKey) returns (KnowledgeEmpty);
+  // ClearKnowledgeTrash 永久清除当前账号拥有的可永久删除的空间和页面回收站条目。
+  rpc ClearKnowledgeTrash(KnowledgeEmpty) returns (KnowledgeEmpty);
   // ListMembers 列出空间成员和待接受邀请。
   rpc ListMembers(KnowledgeSpaceKey) returns (ListKnowledgeMembersResponse);
   // ListInvitations 列出当前账号收到的站内邀请。
@@ -101,6 +107,27 @@ message KnowledgeSpace {
   int64 updated_at = 6;
   bool invited = 7;
   int64 deleted_at = 8;
+  // 至少一名已加入且处于启用状态的协作者可访问此空间。
+  bool shared = 9;
+}
+
+message ListKnowledgeTrashRequest {
+  string cursor = 1;
+}
+
+message ListKnowledgeTrashResponse {
+  repeated KnowledgeTrashItem items = 1;
+  string next_cursor = 2;
+}
+
+message KnowledgeTrashItem {
+  string space_id = 1;
+  // 空字符串表示该条目为整个资料空间。
+  string page_id = 2;
+  string name = 3;
+  string space_name = 4;
+  int64 deleted_at = 5;
+  bool can_purge = 6;
 }
 
 message ListKnowledgeSpacesRequest {

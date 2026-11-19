@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import { Code, ConnectError } from '@connectrpc/connect'
-import { ArrowLeft, Download, File, Folder, Image, Plus, Search, Sparkles, SquarePen, Trash2, RotateCcw } from 'lucide-react'
+import { ArrowLeft, Download, File, FileText, Folder, Image, Layers, Plus, Search, Sparkles, SquarePen, Trash2, RotateCcw } from 'lucide-react'
 import { api, downloadResource, libraryRequest, uploadResource } from './api'
 import { ConfirmAction, Dialog, type ConfirmActionOptions } from './dialog'
 import { useErrorReporter } from './error-provider'
+import { knowledgeApi } from './knowledge-api'
+import { refreshKnowledgeDirectory, useKnowledgeCursor } from './knowledge-data'
 import { checkLibraryResponse, downloadSkills, listManagedSkills, listStickers, uploadSkillZip, type ManagedSkill, type SkillConflict, type StickerFile } from './library-api'
 import { TooltipButton } from './tooltip'
 import { formatBytes } from './workspace'
@@ -393,9 +395,6 @@ export function StickersPage() {
   </section>
 }
 
-type TrashList = Awaited<ReturnType<typeof api.listTrash>>
-type TrashItem = TrashList['items'][number]
-
 function retentionText(ms: bigint) {
   const day = 86_400_000n
   const hour = 3_600_000n
@@ -406,55 +405,65 @@ function retentionText(ms: bigint) {
   return `${Number(ms) / 1000} 秒`
 }
 
+type RecycledEntry = {
+  key: string
+  name: string
+  detail: string
+  deletedAt: bigint
+  expiresAt?: bigint
+  icon: ComponentType
+  restore: () => Promise<unknown>
+  purge?: () => Promise<unknown>
+}
+
 export function TrashPage() {
   const report = useErrorReporter()
-  const [list, setList] = useState<TrashList>()
-  const [loadFailed, setLoadFailed] = useState(false)
-  const [attempt, setAttempt] = useState(0)
-  const [paging, setPaging] = useState(false)
+  const [retention, setRetention] = useState<bigint>()
   const [action, setAction] = useState<ConfirmActionOptions>()
   const [restoring, setRestoring] = useState('')
   const [status, setStatus] = useState('')
-
-  function refresh() {
-    setLoadFailed(false)
-    setAttempt(value => value + 1)
-  }
-
-  useEffect(() => {
-    const controller = new AbortController()
-    const {signal} = controller
-    void api.listTrash({}, {signal}).then(value => {
-      if (!signal.aborted) setList(value)
-    }).catch(reason => {
-      if (!signal.aborted) {
-        setLoadFailed(true)
-        report(reason)
-      }
+  const files = useKnowledgeCursor('recycled-files', async (pageToken, signal) => {
+    const result = await api.listTrash({pageToken}, {signal})
+    if (!signal.aborted) setRetention(result.retentionMillis)
+    return {items:result.items, cursor:result.nextPageToken}
+  })
+  const knowledge = useKnowledgeCursor('recycled-knowledge', async (cursor, signal) => {
+    const result = await knowledgeApi.listKnowledgeTrash({cursor}, {signal})
+    return {items:result.items, cursor:result.nextCursor}
+  })
+  const entries: RecycledEntry[] = files.items.map(item => ({
+    key:'file:' + item.id, name:nameOf(item.path), detail:item.path + ' · ' + formatBytes(item.size),
+    deletedAt:item.deletedAt, expiresAt:item.expiresAt, icon:item.directory ? Folder : File,
+    restore:() => api.restoreTrash({id:item.id}), purge:() => api.purgeTrash({id:item.id}),
+  }))
+  for (const item of knowledge.items) {
+    const key = {spaceId:item.spaceId, pageId:item.pageId}
+    entries.push({
+      key:'wiki:' + item.spaceId + '/' + item.pageId, name:item.name,
+      detail:item.pageId ? ['页面', item.spaceName].filter(Boolean).join(' · ') : '资料空间',
+      deletedAt:item.deletedAt, expiresAt:retention === undefined ? undefined : item.deletedAt + retention,
+      icon:item.pageId ? FileText : Layers,
+      restore:() => item.pageId ? knowledgeApi.restorePage(key) : knowledgeApi.restoreSpace(key),
+      purge:item.canPurge ? () => knowledgeApi.purgeKnowledgeTrash(key) : undefined,
     })
-    return () => controller.abort()
-  }, [attempt, report])
+  }
+  entries.sort((a, b) => a.deletedAt === b.deletedAt ? a.key.localeCompare(b.key) : a.deletedAt > b.deletedAt ? -1 : 1)
+  const busy = files.busy || knowledge.busy || !!restoring
+  const hasMore = !!files.cursor || !!knowledge.cursor
+  const canClear = entries.some(item => item.purge) || hasMore
 
-  async function more(pageToken: string) {
-    setPaging(true)
-    try {
-      const next = await api.listTrash({pageToken})
-      setList(previous => previous?.nextPageToken === pageToken ? {...next, items:[...previous.items, ...next.items]} : previous)
-    } catch (reason) {
-      report(reason)
-    } finally {
-      setPaging(false)
-    }
+  async function refresh() {
+    await Promise.all([files.refresh(), knowledge.refresh()])
+    refreshKnowledgeDirectory()
   }
 
-  async function restore(item: TrashItem) {
-    setRestoring(item.id)
+  async function restore(item: RecycledEntry) {
+    setRestoring(item.key)
     setStatus('')
     try {
-      await api.restoreTrash({id:item.id})
-      setList(current => current && {...current, items:current.items.filter(entry => entry.id !== item.id)})
-      setStatus('已恢复 ' + nameOf(item.path))
-      refresh()
+      await item.restore()
+      await refresh()
+      setStatus('已恢复 ' + item.name)
     } catch (reason) {
       if (ConnectError.from(reason).code === Code.AlreadyExists) report(new Error('原位置已有同名项目。请先移动或重命名现有项目。'))
       else report(reason)
@@ -463,49 +472,56 @@ export function TrashPage() {
     }
   }
 
-  function purge(item: TrashItem) {
-    setAction({title:'永久删除', description:`永久删除「${nameOf(item.path)}」？此操作无法撤销。`, label:'永久删除', danger:true, run:async () => {
-      await api.purgeTrash({id:item.id})
-      setList(current => current && {...current, items:current.items.filter(entry => entry.id !== item.id)})
-      setStatus('已永久删除 ' + nameOf(item.path))
-      refresh()
+  function purge(item: RecycledEntry) {
+    if (!item.purge) return
+    const remove = item.purge
+    setAction({title:'永久删除', description:`永久删除「${item.name}」？此操作无法撤销。`, label:'永久删除', danger:true, run:async () => {
+      await remove()
+      await refresh()
+      setStatus('已永久删除 ' + item.name)
     }})
   }
 
   function clear() {
-    setAction({title:'清空回收站', description:'永久删除回收站中的所有项目并释放存储空间？此操作无法撤销。', label:'清空回收站', danger:true, run:async () => {
-      await api.clearTrash({})
-      setList(current => current && {...current, items:[], nextPageToken:''})
-      setStatus('回收站已清空')
-      refresh()
-    }})
+    setAction({title:'清空回收站', description:'永久删除个人回收站中的文件，以及你有权永久删除的页面和资料空间？此操作无法撤销。',
+      label:'清空回收站', danger:true, run:async () => {
+        const results = await Promise.allSettled([api.clearTrash({}), knowledgeApi.clearKnowledgeTrash({})])
+        await refresh()
+        const failed = results.find(result => result.status === 'rejected')
+        if (failed?.status === 'rejected') throw failed.reason
+        setStatus('已清空可永久删除的项目')
+      }})
   }
 
-  return <section className="library-page library-managed">
-    <header className="library-heading"><h1>回收站</h1>
-      <button type="button" className="chip danger" disabled={!list?.items.length || !!restoring || paging} onClick={clear}><Trash2 />清空回收站</button>
-    </header>
-    {list && <p className="subtle library-summary">项目在移入回收站后保留 {retentionText(list.retentionMillis)}，到期后自动永久删除。在此之前仍占用账户容量。</p>}
-    <p className="subtle library-managed-toolbar" role="status">{status}</p>
-    {!list ? <Loading failed={loadFailed} retry={refresh} /> : !list.items.length ?
-      <Empty icon={Trash2} title="回收站为空">移到回收站的项目会显示在这里。</Empty> :
-      <ul className="library-managed-list" aria-label="回收站项目">
-        {list.items.map(item => {
-          const name = nameOf(item.path)
-          return <li key={item.id} className="library-managed-row">
-            <span className="library-file-icon">{item.directory ? <Folder /> : <File />}</span>
-            <div className="library-managed-name">
-              <strong>{name}</strong><small>{item.path} · {formatBytes(item.size)}</small>
-              <small>删除于 <time dateTime={dateTime(item.deletedAt)}>{displayDate(item.deletedAt)}</time> · 到期于 <time dateTime={dateTime(item.expiresAt)}>{displayDate(item.expiresAt)}</time></small>
-            </div>
-            <div className="library-row-actions">
-              <TooltipButton type="button" className="icon" label={'恢复 ' + name} disabled={!!restoring || paging} onClick={() => void restore(item)}><RotateCcw /></TooltipButton>
-              <TooltipButton type="button" className="icon" label={'永久删除 ' + name} disabled={!!restoring || paging} onClick={() => purge(item)}><Trash2 /></TooltipButton>
-            </div>
-          </li>
-        })}
-      </ul>}
-    {!!list?.nextPageToken && <button type="button" className="chip library-load" disabled={paging || !!restoring} onClick={() => void more(list.nextPageToken)}>{paging ? '正在加载…' : '加载更多'}</button>}
+  return <section className="library-page library-managed" aria-label="回收站">
+    <header className="library-heading"><h1>回收站</h1></header>
+    <div className="library-trash-banner">
+      {retention !== undefined && <p className="subtle">已删除项目保留 {retentionText(retention)}，到期后自动永久删除。</p>}
+      <button type="button" className="chip danger" disabled={!canClear || busy} onClick={clear}><Trash2 />清空回收站</button>
+    </div>
+    {status && <p className="subtle library-managed-toolbar" role="status">{status}</p>}
+    {files.error && <div className="library-trash-error" role="status">个人文件读取失败<button type="button" className="chip" onClick={() => void files.refresh()}>重试</button></div>}
+    {knowledge.error && <div className="library-trash-error" role="status">空间和页面读取失败<button type="button" className="chip" onClick={() => void knowledge.refresh()}>重试</button></div>}
+    {entries.length ? <ul className="library-managed-list" aria-label="回收站项目">
+      {entries.map(item => <li key={item.key} className="library-managed-row">
+        <span className="library-file-icon"><item.icon /></span>
+        <div className="library-managed-name">
+          <strong>{item.name}</strong><small>{item.detail}</small>
+          <small>删除于 <time dateTime={dateTime(item.deletedAt)}>{displayDate(item.deletedAt)}</time>
+            {item.expiresAt !== undefined && <> · 到期于 <time dateTime={dateTime(item.expiresAt)}>{displayDate(item.expiresAt)}</time></>}
+          </small>
+        </div>
+        <div className="library-row-actions">
+          <TooltipButton type="button" className="icon" label={'恢复 ' + item.name} disabled={busy} onClick={() => void restore(item)}><RotateCcw /></TooltipButton>
+          {item.purge && <TooltipButton type="button" className="icon" label={'永久删除 ' + item.name} disabled={busy} onClick={() => purge(item)}><Trash2 /></TooltipButton>}
+        </div>
+      </li>)}
+    </ul> : files.busy || knowledge.busy ? <Loading failed={false} retry={refresh} /> :
+      !files.error && !knowledge.error && <Empty icon={Trash2} title="回收站为空">移到回收站的项目会显示在这里。</Empty>}
+    {hasMore && <button type="button" className="chip library-load" disabled={busy} onClick={() => {
+      if (files.cursor) files.more()
+      if (knowledge.cursor) knowledge.more()
+    }}>{files.busy || knowledge.busy ? '正在加载…' : '加载更多'}</button>}
     {action && <ConfirmAction action={action} close={() => setAction(undefined)} />}
   </section>
 }

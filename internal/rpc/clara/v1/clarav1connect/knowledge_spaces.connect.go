@@ -51,6 +51,15 @@ const (
 	// KnowledgeSpacesServiceRestoreSpaceProcedure is the fully-qualified name of the
 	// KnowledgeSpacesService's RestoreSpace RPC.
 	KnowledgeSpacesServiceRestoreSpaceProcedure = "/clara.v1.KnowledgeSpacesService/RestoreSpace"
+	// KnowledgeSpacesServiceListKnowledgeTrashProcedure is the fully-qualified name of the
+	// KnowledgeSpacesService's ListKnowledgeTrash RPC.
+	KnowledgeSpacesServiceListKnowledgeTrashProcedure = "/clara.v1.KnowledgeSpacesService/ListKnowledgeTrash"
+	// KnowledgeSpacesServicePurgeKnowledgeTrashProcedure is the fully-qualified name of the
+	// KnowledgeSpacesService's PurgeKnowledgeTrash RPC.
+	KnowledgeSpacesServicePurgeKnowledgeTrashProcedure = "/clara.v1.KnowledgeSpacesService/PurgeKnowledgeTrash"
+	// KnowledgeSpacesServiceClearKnowledgeTrashProcedure is the fully-qualified name of the
+	// KnowledgeSpacesService's ClearKnowledgeTrash RPC.
+	KnowledgeSpacesServiceClearKnowledgeTrashProcedure = "/clara.v1.KnowledgeSpacesService/ClearKnowledgeTrash"
 	// KnowledgeSpacesServiceListMembersProcedure is the fully-qualified name of the
 	// KnowledgeSpacesService's ListMembers RPC.
 	KnowledgeSpacesServiceListMembersProcedure = "/clara.v1.KnowledgeSpacesService/ListMembers"
@@ -139,6 +148,12 @@ type KnowledgeSpacesServiceClient interface {
 	DeleteSpace(context.Context, *connect.Request[v1.KnowledgeSpaceKey]) (*connect.Response[v1.KnowledgeEmpty], error)
 	// RestoreSpace 从回收站恢复拥有的空间。
 	RestoreSpace(context.Context, *connect.Request[v1.KnowledgeSpaceKey]) (*connect.Response[v1.KnowledgeEmpty], error)
+	// ListKnowledgeTrash 按删除时间分页列出有权限恢复的空间和页面。
+	ListKnowledgeTrash(context.Context, *connect.Request[v1.ListKnowledgeTrashRequest]) (*connect.Response[v1.ListKnowledgeTrashResponse], error)
+	// PurgeKnowledgeTrash 永久删除拥有的回收站条目。省略页面 ID 时删除整个空间。
+	PurgeKnowledgeTrash(context.Context, *connect.Request[v1.KnowledgePageKey]) (*connect.Response[v1.KnowledgeEmpty], error)
+	// ClearKnowledgeTrash 永久清除当前账号拥有的可永久删除的空间和页面回收站条目。
+	ClearKnowledgeTrash(context.Context, *connect.Request[v1.KnowledgeEmpty]) (*connect.Response[v1.KnowledgeEmpty], error)
 	// ListMembers 列出空间成员和待接受邀请。
 	ListMembers(context.Context, *connect.Request[v1.KnowledgeSpaceKey]) (*connect.Response[v1.ListKnowledgeMembersResponse], error)
 	// ListInvitations 列出当前账号收到的站内邀请。
@@ -236,6 +251,24 @@ func NewKnowledgeSpacesServiceClient(httpClient connect.HTTPClient, baseURL stri
 			httpClient,
 			baseURL+KnowledgeSpacesServiceRestoreSpaceProcedure,
 			connect.WithSchema(knowledgeSpacesServiceMethods.ByName("RestoreSpace")),
+			connect.WithClientOptions(opts...),
+		),
+		listKnowledgeTrash: connect.NewClient[v1.ListKnowledgeTrashRequest, v1.ListKnowledgeTrashResponse](
+			httpClient,
+			baseURL+KnowledgeSpacesServiceListKnowledgeTrashProcedure,
+			connect.WithSchema(knowledgeSpacesServiceMethods.ByName("ListKnowledgeTrash")),
+			connect.WithClientOptions(opts...),
+		),
+		purgeKnowledgeTrash: connect.NewClient[v1.KnowledgePageKey, v1.KnowledgeEmpty](
+			httpClient,
+			baseURL+KnowledgeSpacesServicePurgeKnowledgeTrashProcedure,
+			connect.WithSchema(knowledgeSpacesServiceMethods.ByName("PurgeKnowledgeTrash")),
+			connect.WithClientOptions(opts...),
+		),
+		clearKnowledgeTrash: connect.NewClient[v1.KnowledgeEmpty, v1.KnowledgeEmpty](
+			httpClient,
+			baseURL+KnowledgeSpacesServiceClearKnowledgeTrashProcedure,
+			connect.WithSchema(knowledgeSpacesServiceMethods.ByName("ClearKnowledgeTrash")),
 			connect.WithClientOptions(opts...),
 		),
 		listMembers: connect.NewClient[v1.KnowledgeSpaceKey, v1.ListKnowledgeMembersResponse](
@@ -387,36 +420,39 @@ func NewKnowledgeSpacesServiceClient(httpClient connect.HTTPClient, baseURL stri
 
 // knowledgeSpacesServiceClient implements KnowledgeSpacesServiceClient.
 type knowledgeSpacesServiceClient struct {
-	listSpaces         *connect.Client[v1.ListKnowledgeSpacesRequest, v1.ListKnowledgeSpacesResponse]
-	createSpace        *connect.Client[v1.CreateKnowledgeSpaceRequest, v1.KnowledgeSpace]
-	getSpace           *connect.Client[v1.KnowledgeSpaceKey, v1.KnowledgeSpace]
-	updateSpace        *connect.Client[v1.UpdateKnowledgeSpaceRequest, v1.KnowledgeSpace]
-	deleteSpace        *connect.Client[v1.KnowledgeSpaceKey, v1.KnowledgeEmpty]
-	restoreSpace       *connect.Client[v1.KnowledgeSpaceKey, v1.KnowledgeEmpty]
-	listMembers        *connect.Client[v1.KnowledgeSpaceKey, v1.ListKnowledgeMembersResponse]
-	listInvitations    *connect.Client[v1.ListKnowledgeSpacesRequest, v1.ListKnowledgeInvitationsResponse]
-	inviteMember       *connect.Client[v1.InviteKnowledgeMemberRequest, v1.KnowledgeMember]
-	respondToInvite    *connect.Client[v1.RespondToKnowledgeInviteRequest, v1.KnowledgeEmpty]
-	removeMember       *connect.Client[v1.KnowledgeMemberKey, v1.KnowledgeEmpty]
-	updateMember       *connect.Client[v1.UpdateKnowledgeMemberRequest, v1.KnowledgeMember]
-	listPages          *connect.Client[v1.ListKnowledgePagesRequest, v1.ListKnowledgePagesResponse]
-	searchPages        *connect.Client[v1.SearchKnowledgePagesRequest, v1.SearchKnowledgePagesResponse]
-	createPage         *connect.Client[v1.CreateKnowledgePageRequest, v1.KnowledgePage]
-	getPage            *connect.Client[v1.KnowledgePageKey, v1.KnowledgePage]
-	updatePage         *connect.Client[v1.UpdateKnowledgePageRequest, v1.KnowledgePage]
-	deletePage         *connect.Client[v1.KnowledgePageKey, v1.KnowledgeEmpty]
-	restorePage        *connect.Client[v1.KnowledgePageKey, v1.KnowledgeEmpty]
-	listPageVersions   *connect.Client[v1.ListKnowledgePageVersionsRequest, v1.ListKnowledgePageVersionsResponse]
-	restorePageVersion *connect.Client[v1.RestoreKnowledgePageVersionRequest, v1.KnowledgePage]
-	listPageComments   *connect.Client[v1.ListKnowledgePageCommentsRequest, v1.ListKnowledgePageCommentsResponse]
-	addPageComment     *connect.Client[v1.AddKnowledgePageCommentRequest, v1.KnowledgeComment]
-	resolvePageComment *connect.Client[v1.ResolveKnowledgePageCommentRequest, v1.KnowledgeEmpty]
-	listAttachments    *connect.Client[v1.KnowledgePageKey, v1.ListKnowledgeAttachmentsResponse]
-	copyAttachment     *connect.Client[v1.CopyKnowledgeAttachmentRequest, v1.KnowledgeAttachment]
-	applyPageSteps     *connect.Client[v1.ApplyKnowledgePageStepsRequest, v1.ApplyKnowledgePageStepsResponse]
-	watchPage          *connect.Client[v1.WatchKnowledgePageRequest, v1.WatchKnowledgePageResponse]
-	updatePagePresence *connect.Client[v1.UpdateKnowledgePagePresenceRequest, v1.KnowledgeEmpty]
-	openPageChat       *connect.Client[v1.KnowledgePageKey, v1.OpenKnowledgePageChatResponse]
+	listSpaces          *connect.Client[v1.ListKnowledgeSpacesRequest, v1.ListKnowledgeSpacesResponse]
+	createSpace         *connect.Client[v1.CreateKnowledgeSpaceRequest, v1.KnowledgeSpace]
+	getSpace            *connect.Client[v1.KnowledgeSpaceKey, v1.KnowledgeSpace]
+	updateSpace         *connect.Client[v1.UpdateKnowledgeSpaceRequest, v1.KnowledgeSpace]
+	deleteSpace         *connect.Client[v1.KnowledgeSpaceKey, v1.KnowledgeEmpty]
+	restoreSpace        *connect.Client[v1.KnowledgeSpaceKey, v1.KnowledgeEmpty]
+	listKnowledgeTrash  *connect.Client[v1.ListKnowledgeTrashRequest, v1.ListKnowledgeTrashResponse]
+	purgeKnowledgeTrash *connect.Client[v1.KnowledgePageKey, v1.KnowledgeEmpty]
+	clearKnowledgeTrash *connect.Client[v1.KnowledgeEmpty, v1.KnowledgeEmpty]
+	listMembers         *connect.Client[v1.KnowledgeSpaceKey, v1.ListKnowledgeMembersResponse]
+	listInvitations     *connect.Client[v1.ListKnowledgeSpacesRequest, v1.ListKnowledgeInvitationsResponse]
+	inviteMember        *connect.Client[v1.InviteKnowledgeMemberRequest, v1.KnowledgeMember]
+	respondToInvite     *connect.Client[v1.RespondToKnowledgeInviteRequest, v1.KnowledgeEmpty]
+	removeMember        *connect.Client[v1.KnowledgeMemberKey, v1.KnowledgeEmpty]
+	updateMember        *connect.Client[v1.UpdateKnowledgeMemberRequest, v1.KnowledgeMember]
+	listPages           *connect.Client[v1.ListKnowledgePagesRequest, v1.ListKnowledgePagesResponse]
+	searchPages         *connect.Client[v1.SearchKnowledgePagesRequest, v1.SearchKnowledgePagesResponse]
+	createPage          *connect.Client[v1.CreateKnowledgePageRequest, v1.KnowledgePage]
+	getPage             *connect.Client[v1.KnowledgePageKey, v1.KnowledgePage]
+	updatePage          *connect.Client[v1.UpdateKnowledgePageRequest, v1.KnowledgePage]
+	deletePage          *connect.Client[v1.KnowledgePageKey, v1.KnowledgeEmpty]
+	restorePage         *connect.Client[v1.KnowledgePageKey, v1.KnowledgeEmpty]
+	listPageVersions    *connect.Client[v1.ListKnowledgePageVersionsRequest, v1.ListKnowledgePageVersionsResponse]
+	restorePageVersion  *connect.Client[v1.RestoreKnowledgePageVersionRequest, v1.KnowledgePage]
+	listPageComments    *connect.Client[v1.ListKnowledgePageCommentsRequest, v1.ListKnowledgePageCommentsResponse]
+	addPageComment      *connect.Client[v1.AddKnowledgePageCommentRequest, v1.KnowledgeComment]
+	resolvePageComment  *connect.Client[v1.ResolveKnowledgePageCommentRequest, v1.KnowledgeEmpty]
+	listAttachments     *connect.Client[v1.KnowledgePageKey, v1.ListKnowledgeAttachmentsResponse]
+	copyAttachment      *connect.Client[v1.CopyKnowledgeAttachmentRequest, v1.KnowledgeAttachment]
+	applyPageSteps      *connect.Client[v1.ApplyKnowledgePageStepsRequest, v1.ApplyKnowledgePageStepsResponse]
+	watchPage           *connect.Client[v1.WatchKnowledgePageRequest, v1.WatchKnowledgePageResponse]
+	updatePagePresence  *connect.Client[v1.UpdateKnowledgePagePresenceRequest, v1.KnowledgeEmpty]
+	openPageChat        *connect.Client[v1.KnowledgePageKey, v1.OpenKnowledgePageChatResponse]
 }
 
 // ListSpaces calls clara.v1.KnowledgeSpacesService.ListSpaces.
@@ -447,6 +483,21 @@ func (c *knowledgeSpacesServiceClient) DeleteSpace(ctx context.Context, req *con
 // RestoreSpace calls clara.v1.KnowledgeSpacesService.RestoreSpace.
 func (c *knowledgeSpacesServiceClient) RestoreSpace(ctx context.Context, req *connect.Request[v1.KnowledgeSpaceKey]) (*connect.Response[v1.KnowledgeEmpty], error) {
 	return c.restoreSpace.CallUnary(ctx, req)
+}
+
+// ListKnowledgeTrash calls clara.v1.KnowledgeSpacesService.ListKnowledgeTrash.
+func (c *knowledgeSpacesServiceClient) ListKnowledgeTrash(ctx context.Context, req *connect.Request[v1.ListKnowledgeTrashRequest]) (*connect.Response[v1.ListKnowledgeTrashResponse], error) {
+	return c.listKnowledgeTrash.CallUnary(ctx, req)
+}
+
+// PurgeKnowledgeTrash calls clara.v1.KnowledgeSpacesService.PurgeKnowledgeTrash.
+func (c *knowledgeSpacesServiceClient) PurgeKnowledgeTrash(ctx context.Context, req *connect.Request[v1.KnowledgePageKey]) (*connect.Response[v1.KnowledgeEmpty], error) {
+	return c.purgeKnowledgeTrash.CallUnary(ctx, req)
+}
+
+// ClearKnowledgeTrash calls clara.v1.KnowledgeSpacesService.ClearKnowledgeTrash.
+func (c *knowledgeSpacesServiceClient) ClearKnowledgeTrash(ctx context.Context, req *connect.Request[v1.KnowledgeEmpty]) (*connect.Response[v1.KnowledgeEmpty], error) {
+	return c.clearKnowledgeTrash.CallUnary(ctx, req)
 }
 
 // ListMembers calls clara.v1.KnowledgeSpacesService.ListMembers.
@@ -584,6 +635,12 @@ type KnowledgeSpacesServiceHandler interface {
 	DeleteSpace(context.Context, *connect.Request[v1.KnowledgeSpaceKey]) (*connect.Response[v1.KnowledgeEmpty], error)
 	// RestoreSpace 从回收站恢复拥有的空间。
 	RestoreSpace(context.Context, *connect.Request[v1.KnowledgeSpaceKey]) (*connect.Response[v1.KnowledgeEmpty], error)
+	// ListKnowledgeTrash 按删除时间分页列出有权限恢复的空间和页面。
+	ListKnowledgeTrash(context.Context, *connect.Request[v1.ListKnowledgeTrashRequest]) (*connect.Response[v1.ListKnowledgeTrashResponse], error)
+	// PurgeKnowledgeTrash 永久删除拥有的回收站条目。省略页面 ID 时删除整个空间。
+	PurgeKnowledgeTrash(context.Context, *connect.Request[v1.KnowledgePageKey]) (*connect.Response[v1.KnowledgeEmpty], error)
+	// ClearKnowledgeTrash 永久清除当前账号拥有的可永久删除的空间和页面回收站条目。
+	ClearKnowledgeTrash(context.Context, *connect.Request[v1.KnowledgeEmpty]) (*connect.Response[v1.KnowledgeEmpty], error)
 	// ListMembers 列出空间成员和待接受邀请。
 	ListMembers(context.Context, *connect.Request[v1.KnowledgeSpaceKey]) (*connect.Response[v1.ListKnowledgeMembersResponse], error)
 	// ListInvitations 列出当前账号收到的站内邀请。
@@ -677,6 +734,24 @@ func NewKnowledgeSpacesServiceHandler(svc KnowledgeSpacesServiceHandler, opts ..
 		KnowledgeSpacesServiceRestoreSpaceProcedure,
 		svc.RestoreSpace,
 		connect.WithSchema(knowledgeSpacesServiceMethods.ByName("RestoreSpace")),
+		connect.WithHandlerOptions(opts...),
+	)
+	knowledgeSpacesServiceListKnowledgeTrashHandler := connect.NewUnaryHandler(
+		KnowledgeSpacesServiceListKnowledgeTrashProcedure,
+		svc.ListKnowledgeTrash,
+		connect.WithSchema(knowledgeSpacesServiceMethods.ByName("ListKnowledgeTrash")),
+		connect.WithHandlerOptions(opts...),
+	)
+	knowledgeSpacesServicePurgeKnowledgeTrashHandler := connect.NewUnaryHandler(
+		KnowledgeSpacesServicePurgeKnowledgeTrashProcedure,
+		svc.PurgeKnowledgeTrash,
+		connect.WithSchema(knowledgeSpacesServiceMethods.ByName("PurgeKnowledgeTrash")),
+		connect.WithHandlerOptions(opts...),
+	)
+	knowledgeSpacesServiceClearKnowledgeTrashHandler := connect.NewUnaryHandler(
+		KnowledgeSpacesServiceClearKnowledgeTrashProcedure,
+		svc.ClearKnowledgeTrash,
+		connect.WithSchema(knowledgeSpacesServiceMethods.ByName("ClearKnowledgeTrash")),
 		connect.WithHandlerOptions(opts...),
 	)
 	knowledgeSpacesServiceListMembersHandler := connect.NewUnaryHandler(
@@ -837,6 +912,12 @@ func NewKnowledgeSpacesServiceHandler(svc KnowledgeSpacesServiceHandler, opts ..
 			knowledgeSpacesServiceDeleteSpaceHandler.ServeHTTP(w, r)
 		case KnowledgeSpacesServiceRestoreSpaceProcedure:
 			knowledgeSpacesServiceRestoreSpaceHandler.ServeHTTP(w, r)
+		case KnowledgeSpacesServiceListKnowledgeTrashProcedure:
+			knowledgeSpacesServiceListKnowledgeTrashHandler.ServeHTTP(w, r)
+		case KnowledgeSpacesServicePurgeKnowledgeTrashProcedure:
+			knowledgeSpacesServicePurgeKnowledgeTrashHandler.ServeHTTP(w, r)
+		case KnowledgeSpacesServiceClearKnowledgeTrashProcedure:
+			knowledgeSpacesServiceClearKnowledgeTrashHandler.ServeHTTP(w, r)
 		case KnowledgeSpacesServiceListMembersProcedure:
 			knowledgeSpacesServiceListMembersHandler.ServeHTTP(w, r)
 		case KnowledgeSpacesServiceListInvitationsProcedure:
@@ -916,6 +997,18 @@ func (UnimplementedKnowledgeSpacesServiceHandler) DeleteSpace(context.Context, *
 
 func (UnimplementedKnowledgeSpacesServiceHandler) RestoreSpace(context.Context, *connect.Request[v1.KnowledgeSpaceKey]) (*connect.Response[v1.KnowledgeEmpty], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.KnowledgeSpacesService.RestoreSpace is not implemented"))
+}
+
+func (UnimplementedKnowledgeSpacesServiceHandler) ListKnowledgeTrash(context.Context, *connect.Request[v1.ListKnowledgeTrashRequest]) (*connect.Response[v1.ListKnowledgeTrashResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.KnowledgeSpacesService.ListKnowledgeTrash is not implemented"))
+}
+
+func (UnimplementedKnowledgeSpacesServiceHandler) PurgeKnowledgeTrash(context.Context, *connect.Request[v1.KnowledgePageKey]) (*connect.Response[v1.KnowledgeEmpty], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.KnowledgeSpacesService.PurgeKnowledgeTrash is not implemented"))
+}
+
+func (UnimplementedKnowledgeSpacesServiceHandler) ClearKnowledgeTrash(context.Context, *connect.Request[v1.KnowledgeEmpty]) (*connect.Response[v1.KnowledgeEmpty], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.KnowledgeSpacesService.ClearKnowledgeTrash is not implemented"))
 }
 
 func (UnimplementedKnowledgeSpacesServiceHandler) ListMembers(context.Context, *connect.Request[v1.KnowledgeSpaceKey]) (*connect.Response[v1.ListKnowledgeMembersResponse], error) {

@@ -1,0 +1,238 @@
+package knowledge
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
+	"path"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"clara-cloud/ent"
+	"clara-cloud/ent/predicate"
+	"clara-cloud/ent/wikimember"
+	"clara-cloud/ent/wikipage"
+	"clara-cloud/ent/wikispace"
+	"clara-cloud/internal/blob"
+
+	"entgo.io/ent/dialect/sql"
+)
+
+type TrashItem struct {
+	SpaceID, PageID, Name, SpaceName string
+	DeletedAt                        int64
+	CanPurge                         bool
+}
+
+type TrashList struct {
+	Items      []TrashItem
+	NextCursor string
+}
+
+type trashPosition struct {
+	deletedAt int64
+	kind      string
+	id        string
+}
+
+func (item TrashItem) position() trashPosition {
+	if item.PageID != "" {
+		return trashPosition{item.DeletedAt, "page", item.PageID}
+	}
+	return trashPosition{item.DeletedAt, "space", item.SpaceID}
+}
+
+func decodeTrashPosition(key, cursor string) (trashPosition, error) {
+	raw, err := decodeCursor(key, cursor)
+	if err != nil || raw == "" {
+		return trashPosition{}, err
+	}
+	timestamp, suffix, found := strings.Cut(raw, ":")
+	if !found {
+		return trashPosition{}, fs.ErrInvalid
+	}
+	kind, id, found := strings.Cut(suffix, ":")
+	deletedAt, err := strconv.ParseInt(timestamp, 10, 64)
+	if !found || id == "" || deletedAt <= 0 || err != nil || (kind != "page" && kind != "space") {
+		return trashPosition{}, fs.ErrInvalid
+	}
+	return trashPosition{deletedAt, kind, id}, nil
+}
+
+func (p trashPosition) encode(key string) string {
+	return encodeCursor(key, strconv.FormatInt(p.deletedAt, 10)+":"+p.kind+":"+p.id)
+}
+
+func compareTrashItems(a, b TrashItem) int {
+	pa, pb := a.position(), b.position()
+	return cmp.Or(cmp.Compare(pb.deletedAt, pa.deletedAt), cmp.Compare(pa.kind, pb.kind), cmp.Compare(pa.id, pb.id))
+}
+
+func wikiSpaceWritableBy(actor string) predicate.WikiSpace {
+	return wikispace.Or(wikispace.OwnerIDEQ(actor), func(selector *sql.Selector) {
+		members := sql.Table(wikimember.Table)
+		shared := sql.Select(members.C(wikimember.FieldSpaceID)).From(members).Where(sql.And(
+			sql.EQ(members.C(wikimember.FieldAccountID), actor),
+			sql.EQ(members.C(wikimember.FieldRole), RoleEditor),
+			sql.GT(members.C(wikimember.FieldJoinedAt), 0),
+		))
+		selector.Where(sql.In(selector.C(wikispace.FieldID), shared))
+	})
+}
+
+func (s *Service) ListTrash(ctx context.Context, actor, cursor string) (TrashList, error) {
+	key := cursorKey("wiki_trash", actor)
+	after, err := decodeTrashPosition(key, cursor)
+	if err != nil {
+		return TrashList{}, err
+	}
+	var result TrashList
+	err = s.DB.Read(ctx, func(tx *ent.Tx) error {
+		if err := AuthorizeAccount(ctx, tx.Client(), actor); err != nil {
+			return err
+		}
+		cutoff := s.trashCutoff(time.Now())
+		spaces := tx.WikiSpace.Query().Where(wikispace.OwnerIDEQ(actor), wikispace.DeletedAtGT(cutoff))
+		pages := tx.WikiPage.Query().Where(wikipage.DeletedAtGT(cutoff),
+			wikipage.HasSpaceWith(wikispace.DeletedAtEQ(0), wikiSpaceWritableBy(actor)))
+		if after.deletedAt != 0 {
+			if after.kind == "space" {
+				spaces.Where(wikispace.Or(wikispace.DeletedAtLT(after.deletedAt),
+					wikispace.And(wikispace.DeletedAtEQ(after.deletedAt), wikispace.IDGT(after.id))))
+				pages.Where(wikipage.DeletedAtLT(after.deletedAt))
+			} else {
+				spaces.Where(wikispace.DeletedAtLTE(after.deletedAt))
+				pages.Where(wikipage.Or(wikipage.DeletedAtLT(after.deletedAt),
+					wikipage.And(wikipage.DeletedAtEQ(after.deletedAt), wikipage.IDGT(after.id))))
+			}
+		}
+		spaceRows, err := spaces.Select(wikispace.FieldID, wikispace.FieldName, wikispace.FieldDeletedAt).
+			Order(ent.Desc(wikispace.FieldDeletedAt), ent.Asc(wikispace.FieldID)).Limit(pageSize + 1).All(ctx)
+		if err != nil {
+			return err
+		}
+		pageRows, err := pages.Select(wikipage.FieldID, wikipage.FieldSpaceID, wikipage.FieldTitle, wikipage.FieldDeletedAt).
+			WithSpace(func(query *ent.WikiSpaceQuery) {
+				query.Select(wikispace.FieldID, wikispace.FieldOwnerID, wikispace.FieldName)
+			}).Order(ent.Desc(wikipage.FieldDeletedAt), ent.Asc(wikipage.FieldID)).Limit(pageSize + 1).All(ctx)
+		if err != nil {
+			return err
+		}
+		result.Items = make([]TrashItem, 0, len(spaceRows)+len(pageRows))
+		for _, row := range spaceRows {
+			result.Items = append(result.Items, TrashItem{SpaceID: row.ID, Name: row.Name, DeletedAt: row.DeletedAt, CanPurge: true})
+		}
+		for _, row := range pageRows {
+			space, err := row.Edges.SpaceOrErr()
+			if err != nil {
+				return err
+			}
+			result.Items = append(result.Items, TrashItem{SpaceID: row.SpaceID, PageID: row.ID, Name: row.Title,
+				SpaceName: space.Name, DeletedAt: row.DeletedAt, CanPurge: space.OwnerID == actor})
+		}
+		slices.SortFunc(result.Items, compareTrashItems)
+		if len(result.Items) > pageSize {
+			result.Items = result.Items[:pageSize]
+			result.NextCursor = result.Items[pageSize-1].position().encode(key)
+		}
+		return nil
+	})
+	return result, err
+}
+
+func (s *Service) trashCutoff(now time.Time) int64 {
+	return max(0, now.Add(-s.Blobs.TrashRetention()).UnixMilli())
+}
+
+func (s *Service) PurgeTrash(ctx context.Context, actor, spaceID, pageID string) error {
+	if spaceID == "" {
+		return fs.ErrInvalid
+	}
+	return s.pageWrite(ctx, spaceID, func(tx *ent.Tx, writer *blob.KnowledgeWriter) error {
+		if err := requireOwner(ctx, tx.Client(), actor, spaceID, pageID == ""); err != nil {
+			if errors.Is(err, fs.ErrPermission) {
+				return fmt.Errorf("%w，只有空间所有者可以永久删除回收站条目", err)
+			}
+			return err
+		}
+		if pageID == "" {
+			return removeTrashedSpace(ctx, tx, writer, spaceID)
+		}
+		page, err := loadPage(ctx, tx.Client(), spaceID, pageID, true)
+		if err != nil {
+			return err
+		}
+		return removeTrashedPage(ctx, tx, writer, page)
+	})
+}
+
+func (s *Service) ClearTrash(ctx context.Context, actor string) error {
+	cutoff := time.Now().UnixMilli()
+	for {
+		var removed int
+		err := s.Blobs.WriteKnowledge(ctx, actor, func(tx *ent.Tx, writer *blob.KnowledgeWriter) error {
+			if err := AuthorizeAccount(ctx, tx.Client(), actor); err != nil {
+				return err
+			}
+			spaces, err := tx.WikiSpace.Query().Where(wikispace.OwnerIDEQ(actor), wikispace.DeletedAtGT(0),
+				wikispace.DeletedAtLTE(cutoff)).Limit(pageSize).IDs(ctx)
+			if err != nil {
+				return err
+			}
+			for _, spaceID := range spaces {
+				if err := removeTrashedSpace(ctx, tx, writer, spaceID); err != nil {
+					return err
+				}
+			}
+			removed = len(spaces)
+			if removed == pageSize {
+				return nil
+			}
+			pages, err := tx.WikiPage.Query().Where(wikipage.DeletedAtGT(0), wikipage.DeletedAtLTE(cutoff),
+				wikipage.HasSpaceWith(wikispace.OwnerIDEQ(actor), wikispace.DeletedAtEQ(0))).
+				Limit(pageSize - removed).IDs(ctx)
+			if err != nil {
+				return err
+			}
+			for _, pageID := range pages {
+				// A parent purged earlier in this batch can change this page's parent.
+				current, err := tx.WikiPage.Query().Where(wikipage.IDEQ(pageID)).
+					Select(wikipage.FieldID, wikipage.FieldSpaceID, wikipage.FieldParentID).Only(ctx)
+				if err != nil {
+					return err
+				}
+				if err := removeTrashedPage(ctx, tx, writer, current); err != nil {
+					return err
+				}
+			}
+			removed += len(pages)
+			return nil
+		})
+		if err != nil || removed < pageSize {
+			return normalizeError(err)
+		}
+	}
+}
+
+func removeTrashedSpace(ctx context.Context, tx *ent.Tx, writer *blob.KnowledgeWriter, spaceID string) error {
+	if err := writer.Remove(path.Join("/", spaceID)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	return tx.WikiSpace.DeleteOneID(spaceID).Exec(ctx)
+}
+
+func removeTrashedPage(ctx context.Context, tx *ent.Tx, writer *blob.KnowledgeWriter, page *ent.WikiPage) error {
+	// Deleted children remain in the recycle bin and can still be restored.
+	if _, err := tx.WikiPage.Update().Where(wikipage.SpaceIDEQ(page.SpaceID), wikipage.ParentIDEQ(page.ID),
+		wikipage.DeletedAtGT(0)).SetParentID(page.ParentID).Save(ctx); err != nil {
+		return err
+	}
+	if err := writer.Remove(path.Join("/", page.SpaceID, page.ID)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	return tx.WikiPage.DeleteOneID(page.ID).Exec(ctx)
+}

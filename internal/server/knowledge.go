@@ -32,7 +32,7 @@ func knowledgeCall[Req, Res any](s *Server, ctx context.Context, req *connect.Re
 func asKnowledgeSpace(space knowledge.Space) *v1.KnowledgeSpace {
 	return &v1.KnowledgeSpace{
 		Id: space.ID, Name: space.Name, Description: space.Description, Role: space.Role,
-		CreatedAt: space.CreatedAt, UpdatedAt: space.UpdatedAt, DeletedAt: space.DeletedAt,
+		CreatedAt: space.CreatedAt, UpdatedAt: space.UpdatedAt, DeletedAt: space.DeletedAt, Shared: space.Shared,
 	}
 }
 

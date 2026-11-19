@@ -19,6 +19,8 @@
 
 ## 代码风格
 
+Before adding or changing the web UI, read [DESIGN.md](DESIGN.md) and follow its layout, component, motion, and interaction testing guidance.
+
 Go 使用 `gofmt` 和制表符缩进。前端使用两个空格缩进，组件名用 `PascalCase`，文件名沿用 `form-controls.tsx` 一类的小写连字符格式。修改 RPC 或 Ent 实体时，编辑对应的 `.proto` 或 Ent Schema，再重新生成。业务查询需同时兼容 SQLite 和 PostgreSQL。用 `go vet ./...` 检查 Go，RPC 生成会用 `protoc --fatal_warnings` 检查 Protobuf。
 
 ## 测试

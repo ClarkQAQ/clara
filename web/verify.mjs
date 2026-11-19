@@ -210,7 +210,8 @@ async function verifyAdmin(browser, viewport, mobile, name, gatewayToken) {
     assert.equal(await width(),300)
     assert.equal(await splitter.getAttribute('aria-valuenow'),'300')
 
-    for(const label of ['资料空间','资料库','自动化','主页']){
+    assert.equal(await rail.getByRole('button',{name:'资料库',exact:true}).count(),0)
+    for(const label of ['资料空间','自动化','主页']){
       await rail.getByRole('button',{name:label,exact:true}).click()
       await openDrawer()
       assert.equal(await width(),300)
@@ -244,7 +245,7 @@ async function verifyAdmin(browser, viewport, mobile, name, gatewayToken) {
         assert.equal(await sidebar.evaluate(node=>getComputedStyle(node).opacity),'1')
         assert.deepEqual(await main.boundingBox(),collapsedBounds)
       }
-      for(const label of ['资料空间','资料库','自动化']) {
+      for(const label of ['资料空间','自动化']) {
         await hoverArea(label)
         assert.equal(await homeRail.getAttribute('aria-current'),'page')
         assert(await page.locator('.home-greeting h1').isVisible())
@@ -254,8 +255,7 @@ async function verifyAdmin(browser, viewport, mobile, name, gatewayToken) {
       await page.waitForTimeout(220)
       assert(await pinSidebar.isVisible())
       for(const [label,title,headingLabel] of [
-        ['资料空间','资料空间','资料空间'],
-        ['资料库','资料库','文件'],
+        ['资料空间','资料空间','全部'],
         ['自动化','自动化','安排任务'],
         ['主页','Clara'],
       ]) {
@@ -299,11 +299,14 @@ async function verifyAdmin(browser, viewport, mobile, name, gatewayToken) {
       await homeRail.hover()
       await pinSidebar.waitFor()
       await page.waitForFunction(()=>getComputedStyle(document.getElementById('workspace-sidebar')).opacity==='1')
-      await hoverArea('资料库')
+      await hoverArea('资料空间')
       await sidebar.getByRole('button',{name:'创建',exact:true}).click()
-      await main.getByRole('button',{name:'新建文件夹',exact:true}).waitFor()
-      assert.equal(await main.locator('.topbar').evaluate(node=>node.getBoundingClientRect().height),0)
-      assert.equal(await rail.getByRole('button',{name:'资料库',exact:true}).getAttribute('aria-current'),'page')
+      await page.getByRole('menuitem',{name:'文件夹',exact:true}).click()
+      const createFolder=page.getByRole('dialog',{name:'新建文件夹',exact:true})
+      await createFolder.waitFor()
+      await createFolder.getByRole('button',{name:'取消',exact:true}).click()
+      assert.equal(await main.locator('.topbar').evaluate(node=>node.getBoundingClientRect().height),52)
+      assert.equal(await rail.getByRole('button',{name:'资料空间',exact:true}).getAttribute('aria-current'),'page')
       await sidebar.waitFor({state:'hidden'})
 
       await homeRail.hover()
@@ -1227,7 +1230,7 @@ try {
         const nav = page.getByRole('navigation',{name:'主导航'})
         const profile = page.getByRole('group',{name:'账号菜单',exact:true})
         const drawer = async () => {
-          if (mobile) await button('展开导航').tap()
+          if (mobile && !await button('关闭导航').isVisible()) await button('展开导航').tap()
         }
         const navigate = async label => {
           await drawer()
@@ -1404,10 +1407,11 @@ try {
         await slider.press('ArrowRight')
         await page.keyboard.press('Escape')
 
-        await navigate('资料库')
-        await heading('文件').waitFor()
-        await button('创建').last().click()
-        await button('新建文件夹').click()
+        await navigate('资料空间')
+        await heading('全部').waitFor()
+        await drawer()
+        await page.getByRole('complementary',{name:'资料空间导航'}).getByRole('button',{name:'创建',exact:true}).click()
+        await page.getByRole('menuitem',{name:'文件夹',exact:true}).click()
         await page.getByLabel('文件夹名称').fill('工作文件')
         await page.getByRole('dialog').getByRole('button',{name:'创建'}).click()
         await button('工作文件').click()
@@ -1694,6 +1698,7 @@ try {
         await page.locator('.recent-row').filter({has:page.getByRole('button',{name:'会话选项 已验证的聊天',exact:true})}).hover()
         await button('会话选项 已验证的聊天').click()
         await button('归档').click()
+        await page.locator('.home-greeting h1').waitFor()
         const residentGoalReads=[]
         const recordGoalRead=request=>{
           if(new URL(request.url()).pathname.endsWith('/GetGoal')) residentGoalReads.push(request.postDataJSON()?.id)

@@ -50,11 +50,17 @@ func TestKnowledgeRPCSharingAndLiveRevocation(t *testing.T) {
 		t.Fatalf("invitation: %+v, %v", invite, err)
 	}
 	pending, err := client.ListInvitations(ctx, wikiRequest(fixture, "two", &v1.ListKnowledgeSpacesRequest{}))
-	if err != nil || len(pending.Msg.Invitations) != 1 {
+	if err != nil || len(pending.Msg.Invitations) != 1 || pending.Msg.Invitations[0].GetSpace().GetShared() {
 		t.Fatalf("pending invitations: %+v, %v", pending, err)
 	}
 	if _, err := client.RespondToInvite(ctx, wikiRequest(fixture, "two", &v1.RespondToKnowledgeInviteRequest{SpaceId: spaceID, Accept: true})); err != nil {
 		t.Fatal(err)
+	}
+	for _, actor := range []string{"one", "two"} {
+		list, err := client.ListSpaces(ctx, wikiRequest(fixture, actor, &v1.ListKnowledgeSpacesRequest{}))
+		if err != nil || len(list.Msg.Spaces) != 1 || !list.Msg.Spaces[0].Shared {
+			t.Fatalf("%s shared space: %+v, %v", actor, list, err)
+		}
 	}
 	const tabTwo = "two:session-tab-two"
 	stream, err := client.WatchPage(ctx, wikiRequest(fixture, "two", &v1.WatchKnowledgePageRequest{
@@ -100,6 +106,10 @@ func TestKnowledgeRPCSharingAndLiveRevocation(t *testing.T) {
 	}
 	if _, err := client.RemoveMember(ctx, wikiRequest(fixture, "one", &v1.KnowledgeMemberKey{SpaceId: spaceID, AccountId: "two"})); err != nil {
 		t.Fatal(err)
+	}
+	list, err := client.ListSpaces(ctx, wikiRequest(fixture, "one", &v1.ListKnowledgeSpacesRequest{}))
+	if err != nil || len(list.Msg.Spaces) != 1 || list.Msg.Spaces[0].Shared {
+		t.Fatalf("sharing after removal: %+v, %v", list, err)
 	}
 	for stream.Receive() {
 		if stream.Msg().GetBatch() != nil {

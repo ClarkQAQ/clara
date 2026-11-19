@@ -1,15 +1,18 @@
 import { lazy, Suspense, useEffect, useEffectEvent, useRef, useState, type FormEvent } from 'react'
-import { ArrowLeft, ChevronRight, FileDown, FileText, History, Link2, MessageSquare, Paperclip, Plus, Settings, Sparkles, Trash2, X } from 'lucide-react'
+import { ArrowLeft, ChevronDown, ChevronRight, FileDown, FileText, History, Layers, Link2, MessageSquare, Paperclip, Plus, Settings, Trash2, X } from 'lucide-react'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { ConfirmAction, Dialog, type ConfirmActionOptions } from './dialog'
 import { useErrorReporter } from './error-provider'
 import { knowledgeApi, uploadKnowledgeAttachment, type KnowledgeSelection } from './knowledge-api'
-import { PageAgent } from './knowledge-agent'
+import { KnowledgeAgentDock } from './knowledge-agent-dock'
 import type { KnowledgeEditorHandle, WikiSyncStatus } from './knowledge-editor'
 import { ChildPages, PageAttachments, PageComments, PageVersions } from './knowledge-page-panels'
 import { KnowledgePicker } from './knowledge-picker'
 import { knowledgePath, knowledgeRoute, setPendingKnowledgeEdits, type KnowledgeRoute } from './knowledge-route'
-import { KnowledgeLink } from './knowledge-spaces'
+import { KnowledgeLink, MembersDialog } from './knowledge-spaces'
+import { KnowledgeTopbar } from './knowledge-topbar'
+import { SidebarMenu, type SidebarMenuItem } from './sidebar-menu'
+import { TooltipButton } from './tooltip'
 import { usePanel } from './panels'
 import type { KnowledgeAttachment, KnowledgePage, KnowledgeSpace } from './rpc/clara/v1/knowledge_spaces_pb'
 import { FilePicker } from './workspace'
@@ -65,9 +68,9 @@ export function PageForm({spaceId,parent,existing,revision,close,saved}: {
   </Dialog>
 }
 
-type Pane = 'children' | 'discussion' | 'history' | 'attachments' | 'agent'
+type Pane = 'children' | 'discussion' | 'history' | 'attachments'
 const panels = [
-  ['agent','页面 Agent',Sparkles],['discussion','讨论',MessageSquare],['history','历史版本',History],['attachments','附件',Paperclip],['children','子页面',FileText],
+  ['discussion','讨论',MessageSquare],['history','历史版本',History],['attachments','附件',Paperclip],['children','子页面',FileText],
 ] as const
 
 export function KnowledgePageView({space,pageId,navigate,accountId}: {
@@ -86,11 +89,14 @@ export function KnowledgePageView({space,pageId,navigate,accountId}: {
   const [pane,setPane] = useState<Pane>()
   const [files,setFiles] = useState<KnowledgeAttachment[]>([])
   const [filePicker,setFilePicker] = useState(false)
-  const [references,setReferences] = useState(false)
   const [imagesOnly,setImagesOnly] = useState(false)
   const [uploadBusy,setUploadBusy] = useState(false)
   const [copied,setCopied] = useState(false)
+  const [members,setMembers] = useState(false)
+  const [menu,setMenu] = useState<HTMLButtonElement>()
+  const [toolbar,setToolbar] = useState<HTMLDivElement | null>(null)
   const uploader = useRef<HTMLInputElement>(null)
+  const canvas = useRef<HTMLDivElement>(null)
   const editor = useRef<KnowledgeEditorHandle>(null)
   const accessRequest = useRef<AbortController>(null)
   const addInline = useRef(false)
@@ -215,40 +221,67 @@ export function KnowledgePageView({space,pageId,navigate,accountId}: {
   const activePanel = panels.find(([id]) => id === pane)
   const revision = sync?.revision ?? page.revision
   const dirty = !!sync?.dirty
-  return <section className="knowledge-screen wiki-page-screen" aria-label={page.title}>
-    {crumbs}
-    <div className="wiki-page-header">
-      <div><h1>{page.title}</h1>{page.description && <p>{page.description}</p>}
-        {!!page.tags.length && <ul className="wiki-tags" aria-label="页面标签">{page.tags.map(tag => <li key={tag}>{tag}</li>)}</ul>}
-      </div>
-      <div className="wiki-entry-actions">
-        <button className="chip wiki-icon-button" onClick={() => {
-          void navigator.clipboard.writeText(new URL(knowledgePath({spaceId:space.id,pageId}),location.origin).href).then(() => setCopied(true),report)
-        }}><Link2 />{copied ? '链接已复制' : '复制链接'}</button>
-        <button className="icon" aria-label="下载 Markdown" title="下载 Markdown" onClick={downloadMarkdown}><FileDown /></button>
-        {writable && <>
-          <button className="icon" aria-label="页面设置" title="页面设置" disabled={dirty} onClick={() => setSettings(true)}><Settings /></button>
-          <button className="icon" aria-label="新建子页面" title="新建子页面" onClick={() => setChild(true)}><Plus /></button>
-          <button className="icon" aria-label="将页面移到回收站" title="将页面移到回收站" disabled={dirty} onClick={remove}><Trash2 /></button>
-        </>}
-      </div>
+  function openPanel(next: Pane) {
+    setMenu(undefined)
+    setPane(pane === next ? undefined : next)
+  }
+  const menuItems: SidebarMenuItem[] = [
+    {id:'share',label:'共享所属空间',icon:<Layers />,action:() => {setMenu(undefined);setMembers(true)}},
+    {id:'link',label:copied ? '链接已复制' : '复制页面链接',icon:<Link2 />,action:() => {
+      void navigator.clipboard.writeText(new URL(knowledgePath({spaceId:space.id,pageId}),location.origin).href).then(() => setCopied(true),report)
+      setMenu(undefined)
+    }},
+    {id:'download',label:'下载 Markdown',icon:<FileDown />,action:() => {setMenu(undefined);downloadMarkdown()}},
+    {id:'source',label:'Markdown',separated:true,action:() => {setMenu(undefined);editor.current?.openSource()}},
+    {id:'attachments',label:'附件',icon:<Paperclip />,action:() => openPanel('attachments')},
+    {id:'children',label:'子页面',icon:<FileText />,action:() => openPanel('children')},
+  ]
+  if (writable) menuItems.push(
+    {id:'settings',label:'页面设置',icon:<Settings />,separated:true,disabled:dirty,action:() => {setMenu(undefined);setSettings(true)}},
+    {id:'child',label:'新建子页面',icon:<Plus />,action:() => {setMenu(undefined);setChild(true)}},
+    {id:'delete',label:'将页面移到回收站',icon:<Trash2 />,separated:true,danger:true,disabled:dirty,action:() => {setMenu(undefined);remove()}},
+  )
+  const syncMessage = sync?.error || (sync?.connection === 'offline' ? '协作连接已断开，正在重连' :
+    dirty ? '正在同步…' : sync?.connection === 'live' ? writable ? '已同步' : '只读' : '正在连接…')
+  const topbar = <KnowledgeTopbar>
+    <div className="wiki-topbar-leading">
+      <button type="button" className="wiki-title-menu" aria-label="页面菜单" aria-haspopup="menu" aria-expanded={!!menu}
+        onClick={event => setMenu(menu ? undefined : event.currentTarget)}>
+        <FileText /><span>{page.title}</span><ChevronDown />
+      </button>
+      <div className="wiki-topbar-editor" ref={setToolbar} />
     </div>
-    <div className="wiki-page-control">
-      <div className="wiki-sync-state" data-status={sync?.error || sync?.connection === 'offline' ? 'error' : dirty ? 'pending' : 'ready'} role="status">
-        <span className="wiki-sync-dot" /><span>{sync?.error || (sync?.connection === 'offline' ? '协作连接已断开，正在重连' :
-          dirty ? '正在同步…' : sync?.connection === 'live' ? writable ? '已同步' : '只读' : '正在连接…')}</span>
-        {!!sync?.viewers.length && <span className="wiki-online" title={sync.viewers.map(item => item.name).join('、')}>{sync.viewers.length} 位成员在线</span>}
+    <div className="wiki-topbar-actions">
+      <span className="wiki-sync-state" data-status={sync?.error || sync?.connection === 'offline' ? 'error' : dirty ? 'pending' : 'ready'}
+        role="status" title={syncMessage}>
+        <span className="wiki-sync-dot" /><span className="wiki-sync-copy">{syncMessage}</span>
+      </span>
+      <div className="wiki-topbar-tool-group">
+        <TooltipButton type="button" className="icon" label="讨论" aria-pressed={pane === 'discussion'} onClick={() => openPanel('discussion')}><MessageSquare /></TooltipButton>
+        <TooltipButton type="button" className="icon" label="历史版本" aria-pressed={pane === 'history'} onClick={() => openPanel('history')}><History /></TooltipButton>
       </div>
-      <div className="wiki-tabs wiki-panel-tabs" role="group" aria-label="页面工具">
-        {panels.map(([id,label,Icon]) => <button type="button" key={id} aria-pressed={pane === id} onClick={() => setPane(pane === id ? undefined : id)}>
-          <Icon />{label}</button>)}
+      <button type="button" className="wiki-share-button" onClick={() => setMembers(true)} aria-label="共享所属空间">
+        <span className="wiki-member-avatar" aria-hidden="true">{space.name.slice(0,1)}</span><span>共享</span>
+      </button>
+      <TooltipButton type="button" className="icon wiki-close-page" label="关闭页面" onClick={() => navigate({spaceId:space.id})}><X /></TooltipButton>
+    </div>
+  </KnowledgeTopbar>
+  const pageContent = <section className="knowledge-screen wiki-page-screen" aria-label={page.title}>
+    <div className="wiki-page-header">
+      <div><h1>{page.title}</h1>
+        <div className="wiki-page-location"><span>位于</span><KnowledgeLink route={{spaceId:space.id}} navigate={navigate}><Layers />{space.name}</KnowledgeLink>
+          {page.parentId && <KnowledgeLink route={{spaceId:space.id,pageId:page.parentId}} navigate={navigate}><ChevronRight />上级页面</KnowledgeLink>}
+        </div>
+        {page.description && <p>{page.description}</p>}
+        {(sync?.error || sync?.connection === 'offline') && <p className="wiki-sync-alert" role="status">{syncMessage}</p>}
+        {!!page.tags.length && <ul className="wiki-tags" aria-label="页面标签">{page.tags.map(tag => <li key={tag}>{tag}</li>)}</ul>}
       </div>
     </div>
     <div className="wiki-page-layout" data-pane={!!pane}>
-      <div className="wiki-canvas">
+      <div ref={canvas} className="wiki-canvas">
         <Suspense fallback={<p role="status" className="wiki-state">正在加载编辑器…</p>}>
-          <KnowledgeEditor key={editorGeneration} ref={editor} page={page} editable={writable} accountId={accountId} onStatus={setSync}
-            onRevoked={() => void reloadAccess(true)} onAttachment={image => chooseFile(true,image)} onReference={() => setReferences(true)}
+          <KnowledgeEditor key={editorGeneration} ref={editor} toolbar={toolbar} page={page} editable={writable} accountId={accountId} onStatus={setSync}
+            onRevoked={() => void reloadAccess(true)} onAttachment={image => chooseFile(true,image)}
             onLink={href => {
               const route = knowledgeRoute(href)
               if (!route) return false
@@ -259,7 +292,6 @@ export function KnowledgePageView({space,pageId,navigate,accountId}: {
       </div>
       {pane && activePanel && <aside className="wiki-page-pane" aria-label={activePanel[1]}>
         <header><h2>{activePanel[1]}</h2><button className="icon" aria-label={'关闭' + activePanel[1]} onClick={() => setPane(undefined)}><X /></button></header>
-        {pane === 'agent' && <PageAgent page={key} writable={writable} dirty={dirty} onRevoked={() => void reloadAccess(true)} />}
         {pane === 'discussion' && <PageComments page={key} writable={writable} accountId={accountId} />}
         {pane === 'history' && <PageVersions page={key} writable={writable} revision={revision} dirty={dirty} updated={result => {
           editor.current?.reset(result);setUpdated(result)
@@ -281,11 +313,18 @@ export function KnowledgePageView({space,pageId,navigate,accountId}: {
     }} />
     {filePicker && <FilePicker close={() => setFilePicker(false)} report={report}
       pick={file => void attach(() => knowledgeApi.copyAttachment({...key,sourcePath:file.path}))} />}
-    {references && <KnowledgePicker title="引用 Wiki 页面或空间" close={() => setReferences(false)} pick={selected => editor.current?.insertLink(selected,selected.title)} />}
     {settings && <PageForm spaceId={space.id} existing={page} revision={revision} close={() => setSettings(false)} saved={result => {
       setUpdated(result);setSettings(false)
     }} />}
     {child && <PageForm spaceId={space.id} parent={{id:page.id,title:page.title}} close={() => setChild(false)} saved={child => navigate({spaceId:space.id,pageId:child.id})} />}
     {confirm && <ConfirmAction action={confirm} close={() => setConfirm(undefined)} />}
+    {members && <MembersDialog space={{...space,role}} close={() => setMembers(false)} />}
+    {menu && <SidebarMenu anchor={menu} close={() => setMenu(undefined)} label="页面菜单" items={menuItems} />}
   </section>
+  return <div className="wiki-page-workspace">
+    {topbar}
+    {pageContent}
+    <KnowledgeAgentDock page={key} accountId={accountId} editorRoot={canvas} writable={writable}
+      dirty={dirty} onRevoked={() => void reloadAccess(true)} />
+  </div>
 }

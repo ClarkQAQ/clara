@@ -47,6 +47,75 @@ func TestWikiStorageAndMembership(t *testing.T) {
 	t.Run("PostgreSQL", func(t *testing.T) { exerciseWiki(t, postgresfixture.DSN(t)) })
 }
 
+func TestSpaceSharingStatus(t *testing.T) {
+	t.Run("SQLite", func(t *testing.T) { verifySpaceSharingStatus(t, "") })
+	t.Run("PostgreSQL", func(t *testing.T) { verifySpaceSharingStatus(t, postgresfixture.DSN(t)) })
+}
+
+func verifySpaceSharingStatus(t *testing.T, databaseURL string) {
+	t.Helper()
+	ctx := t.Context()
+	s := wikiFixture(t, databaseURL, 4096)
+	space, err := s.CreateSpace(ctx, "owner", "团队空间", "")
+	if err != nil || space.Shared {
+		t.Fatalf("new space = %+v, %v", space, err)
+	}
+	other, err := s.CreateSpace(ctx, "owner", "个人空间", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertSharing := func(actor, wantRole string, wantShared bool) {
+		t.Helper()
+		list, err := s.ListSpaces(ctx, actor, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		found := false
+		for _, item := range list.Spaces {
+			if item.ID == space.ID {
+				found = true
+				if item.Role != wantRole || item.Shared != wantShared {
+					t.Fatalf("%s list sharing = %+v", actor, item)
+				}
+			} else if item.ID != other.ID || item.Shared || actor != "owner" {
+				t.Fatalf("%s unexpected space = %+v", actor, item)
+			}
+		}
+		item, err := s.GetSpace(ctx, actor, space.ID)
+		if wantRole == "" {
+			if found || !errors.Is(err, fs.ErrNotExist) {
+				t.Fatalf("%s unauthorized sharing = %+v, %v", actor, item, err)
+			}
+		} else if !found || err != nil || item.Role != wantRole || item.Shared != wantShared {
+			t.Fatalf("%s sharing = %+v, %v", actor, item, err)
+		}
+	}
+	assertSharing("owner", RoleOwner, false)
+	assertSharing("editor", "", false)
+	if _, err := s.InviteMember(ctx, "owner", space.ID, "editor@example.test", RoleEditor); err != nil {
+		t.Fatal(err)
+	}
+	assertSharing("owner", RoleOwner, false)
+	assertSharing("editor", "", false)
+	if err := s.RespondInvitation(ctx, "editor", space.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	assertSharing("owner", RoleOwner, true)
+	assertSharing("editor", RoleEditor, true)
+	if err := s.DB.Account.UpdateOneID("editor").SetDisabled(true).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	assertSharing("owner", RoleOwner, false)
+	if err := s.DB.Account.UpdateOneID("editor").SetDisabled(false).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.RemoveMember(ctx, "owner", space.ID, "editor"); err != nil {
+		t.Fatal(err)
+	}
+	assertSharing("owner", RoleOwner, false)
+	assertSharing("editor", "", false)
+}
+
 func exerciseWiki(t *testing.T, databaseURL string) {
 	ctx := t.Context()
 	service := wikiFixture(t, databaseURL, 4096)

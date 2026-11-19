@@ -3531,6 +3531,33 @@
         ]
       }
     },
+    "/clara.v1.KnowledgeSpacesService/ClearKnowledgeTrash": {
+      "post": {
+        "summary": "ClearKnowledgeTrash 永久清除当前账号拥有的可永久删除的空间和页面回收站条目。",
+        "operationId": "KnowledgeSpacesService_ClearKnowledgeTrash",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1KnowledgeEmpty"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1KnowledgeEmpty"
+            }
+          }
+        ],
+        "tags": [
+          "KnowledgeSpacesService"
+        ]
+      }
+    },
     "/clara.v1.KnowledgeSpacesService/CopyAttachment": {
       "post": {
         "summary": "CopyAttachment 将账号资料库中的文件加入共享页面。",
@@ -3801,6 +3828,33 @@
         ]
       }
     },
+    "/clara.v1.KnowledgeSpacesService/ListKnowledgeTrash": {
+      "post": {
+        "summary": "ListKnowledgeTrash 按删除时间分页列出有权限恢复的空间和页面。",
+        "operationId": "KnowledgeSpacesService_ListKnowledgeTrash",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListKnowledgeTrashResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1ListKnowledgeTrashRequest"
+            }
+          }
+        ],
+        "tags": [
+          "KnowledgeSpacesService"
+        ]
+      }
+    },
     "/clara.v1.KnowledgeSpacesService/ListMembers": {
       "post": {
         "summary": "ListMembers 列出空间成员和待接受邀请。",
@@ -3945,6 +3999,33 @@
             "description": "A successful response.",
             "schema": {
               "$ref": "#/definitions/v1OpenKnowledgePageChatResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1KnowledgePageKey"
+            }
+          }
+        ],
+        "tags": [
+          "KnowledgeSpacesService"
+        ]
+      }
+    },
+    "/clara.v1.KnowledgeSpacesService/PurgeKnowledgeTrash": {
+      "post": {
+        "summary": "PurgeKnowledgeTrash 永久删除拥有的回收站条目。省略页面 ID 时删除整个空间。",
+        "operationId": "KnowledgeSpacesService_PurgeKnowledgeTrash",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1KnowledgeEmpty"
             }
           }
         },
@@ -7685,6 +7766,10 @@
         "deletedAt": {
           "type": "string",
           "format": "int64"
+        },
+        "shared": {
+          "type": "boolean",
+          "title": "至少一名已加入且处于启用状态的协作者可访问此空间。"
         }
       }
     },
@@ -7715,6 +7800,31 @@
           "items": {
             "type": "string"
           }
+        }
+      }
+    },
+    "v1KnowledgeTrashItem": {
+      "type": "object",
+      "properties": {
+        "spaceId": {
+          "type": "string"
+        },
+        "pageId": {
+          "type": "string",
+          "title": "空字符串表示该条目为整个资料空间。"
+        },
+        "name": {
+          "type": "string"
+        },
+        "spaceName": {
+          "type": "string"
+        },
+        "deletedAt": {
+          "type": "string",
+          "format": "int64"
+        },
+        "canPurge": {
+          "type": "boolean"
         }
       }
     },
@@ -8169,6 +8279,29 @@
           "items": {
             "type": "object",
             "$ref": "#/definitions/v1KnowledgeSpace"
+          }
+        },
+        "nextCursor": {
+          "type": "string"
+        }
+      }
+    },
+    "v1ListKnowledgeTrashRequest": {
+      "type": "object",
+      "properties": {
+        "cursor": {
+          "type": "string"
+        }
+      }
+    },
+    "v1ListKnowledgeTrashResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1KnowledgeTrashItem"
           }
         },
         "nextCursor": {

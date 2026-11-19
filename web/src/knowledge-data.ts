@@ -2,6 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { errorMessage } from './errors'
 import { knowledgeApi } from './knowledge-api'
 
+export const knowledgeDirectoryChanged = 'clara:knowledge-directory'
+
+export function refreshKnowledgeDirectory() {
+  window.dispatchEvent(new Event(knowledgeDirectoryChanged))
+}
+
 type Batch<T> = {items: T[]; cursor: string}
 type PageState<T> = Batch<T> & {key: string; error: string; busy: boolean}
 

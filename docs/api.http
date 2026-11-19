@@ -2197,6 +2197,47 @@ Authorization: Bearer {{token}}
   "spaceId": "<spaceId>"
 }
 
+### ListKnowledgeTrash
+# ListKnowledgeTrash 按删除时间分页列出有权限恢复的空间和页面。
+# cursor (string)
+# @name ListKnowledgeTrash
+POST {{host}}/clara.v1.KnowledgeSpacesService/ListKnowledgeTrash
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "cursor": "<cursor>"
+}
+
+### PurgeKnowledgeTrash
+# PurgeKnowledgeTrash 永久删除拥有的回收站条目。省略页面 ID 时删除整个空间。
+# spaceId (string)
+# pageId (string)
+# @name PurgeKnowledgeTrash
+POST {{host}}/clara.v1.KnowledgeSpacesService/PurgeKnowledgeTrash
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "spaceId": "<spaceId>",
+  "pageId": "<pageId>"
+}
+
+### ClearKnowledgeTrash
+# ClearKnowledgeTrash 永久清除当前账号拥有的可永久删除的空间和页面回收站条目。
+# @name ClearKnowledgeTrash
+POST {{host}}/clara.v1.KnowledgeSpacesService/ClearKnowledgeTrash
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{}
+
 ### ListMembers
 # ListMembers 列出空间成员和待接受邀请。
 # spaceId (string)

@@ -1,0 +1,93 @@
+.wiki-editor-tools,.wiki-editor-selection-tools {
+  display:inline-flex;
+  align-items:center;
+  flex:none;
+  gap:1px;
+  padding:2px;
+  border:1px solid var(--line);
+  border-radius:8px;
+  background:var(--panel);
+  color:var(--foreground);
+}
+.wiki-editor-selection-actions { display:flex; gap:1px; }
+.wiki-editor-tools > button,.wiki-editor-selection-actions > button {
+  display:grid;
+  place-items:center;
+  width:30px;
+  height:28px;
+  border-radius:5px;
+}
+.wiki-editor-tools > button:is(:hover,[aria-expanded="true"]),.wiki-editor-selection-actions > button:hover {
+  background:var(--hover);
+}
+.wiki-editor-tools > button > svg,.wiki-editor-selection-actions > button > svg {
+  width:16px;
+  height:16px;
+}
+.wiki-editor-selection-tools,.wiki-editor-suggestions {
+  position:fixed;
+  z-index:35;
+  visibility:hidden;
+  box-shadow:0 8px 28px #0005;
+}
+.wiki-editor-suggestions {
+  width:19rem;
+  display:flex;
+  flex-direction:column;
+  padding:5px;
+  overflow:hidden;
+  color:var(--foreground);
+  border:1px solid var(--edge);
+  border-radius:10px;
+  background:var(--panel);
+}
+.wiki-editor-suggestion-search {
+  display:flex;
+  align-items:center;
+  flex:none;
+  gap:7px;
+  min-width:0;
+  margin:1px 1px 4px;
+  padding:0 7px;
+  border:1px solid var(--line);
+  border-radius:5px;
+  color:var(--muted);
+}
+.wiki-editor-suggestion-search:focus-within { border-color:var(--accent); }
+.wiki-editor-suggestion-search input {
+  flex:1;
+  min-width:0;
+  min-height:33px;
+  padding:0;
+  border:0;
+  outline:none;
+  background:transparent;
+  color:var(--foreground);
+}
+.wiki-editor-suggestion-scroll {
+  min-height:0;
+  overflow:auto;
+  overscroll-behavior:contain;
+}
+.wiki-editor-suggestion-scroll button {
+  display:flex;
+  align-items:center;
+  gap:9px;
+  min-height:33px;
+  width:100%;
+  padding:4px 8px;
+  text-align:start;
+  border-radius:5px;
+}
+.wiki-editor-suggestion-scroll button:is(:hover,[aria-selected="true"]) { background:var(--hover); }
+.wiki-editor-suggestion-scroll button > :is(span,small) { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.wiki-editor-suggestion-scroll button > small { margin-inline-start:auto; color:var(--muted); }
+.wiki-editor-suggestion-scroll button svg,.wiki-editor-suggestion-search svg { flex:none; width:15px; height:15px; }
+.wiki-editor-suggestion-scroll > p { margin:0; padding:7px 8px; color:var(--muted); font-size:.88em; }
+@media (max-width:500px) {
+  .wiki-editor-tools > button { width:27px; height:29px; }
+  .wiki-editor-suggestion-search input { font-size:16px; }
+}
+@media (max-width:360px) {
+  .wiki-editor-tools > button { width:24px; }
+}

@@ -42,7 +42,7 @@ func (s *Service) listSpaces(ctx context.Context, actor, cursor string, trash bo
 		}
 		query := tx.WikiSpace.Query().Where(wikispace.IDGT(after))
 		if trash {
-			query.Where(wikispace.OwnerIDEQ(actor), wikispace.DeletedAtGT(0))
+			query.Where(wikispace.OwnerIDEQ(actor), wikispace.DeletedAtGT(s.trashCutoff(time.Now())))
 		} else {
 			query.Where(wikispace.DeletedAtEQ(0), wikispace.Or(wikispace.OwnerIDEQ(actor), func(selector *sql.Selector) {
 				members := sql.Table(wikimember.Table)
@@ -59,15 +59,18 @@ func (s *Service) listSpaces(ctx context.Context, actor, cursor string, trash bo
 			spaces = spaces[:pageSize]
 			result.NextCursor = encodeCursor(key, spaces[pageSize-1].ID)
 		}
-		shared := []string{}
+		var owned, joined []string
 		for _, space := range spaces {
-			if space.OwnerID != actor {
-				shared = append(shared, space.ID)
+			if space.OwnerID == actor {
+				owned = append(owned, space.ID)
+			} else {
+				joined = append(joined, space.ID)
 			}
 		}
 		roles := map[string]string{}
-		if len(shared) > 0 {
-			members, err := tx.WikiMember.Query().Where(wikimember.SpaceIDIn(shared...), wikimember.AccountIDEQ(actor), wikimember.JoinedAtGT(0)).All(ctx)
+		if len(joined) > 0 {
+			members, err := tx.WikiMember.Query().Where(wikimember.SpaceIDIn(joined...), wikimember.AccountIDEQ(actor), wikimember.JoinedAtGT(0)).
+				Select(wikimember.FieldSpaceID, wikimember.FieldRole).All(ctx)
 			if err != nil {
 				return err
 			}
@@ -75,17 +78,43 @@ func (s *Service) listSpaces(ctx context.Context, actor, cursor string, trash bo
 				roles[member.SpaceID] = member.Role
 			}
 		}
+		sharedOwned := map[string]bool{}
+		if len(owned) > 0 {
+			ids, err := joinedSpaceMembers(client).Where(wikimember.SpaceIDIn(owned...)).
+				Unique(true).Select(wikimember.FieldSpaceID).Strings(ctx)
+			if err != nil {
+				return err
+			}
+			for _, id := range ids {
+				sharedOwned[id] = true
+			}
+		}
 		result.Spaces = make([]Space, 0, len(spaces))
 		for _, space := range spaces {
-			role := roles[space.ID]
 			if space.OwnerID == actor {
-				role = RoleOwner
+				result.Spaces = append(result.Spaces, toSpace(space, RoleOwner, sharedOwned[space.ID]))
+			} else if role := roles[space.ID]; role != "" {
+				result.Spaces = append(result.Spaces, toSpace(space, role, true))
 			}
-			result.Spaces = append(result.Spaces, toSpace(space, role))
 		}
 		return nil
 	})
 	return result, err
+}
+
+func joinedSpaceMembers(client *ent.Client) *ent.WikiMemberQuery {
+	return client.WikiMember.Query().Where(wikimember.JoinedAtGT(0), wikimember.HasAccountWith(account.DisabledEQ(false)))
+}
+
+func spaceWithSharing(ctx context.Context, client *ent.Client, space *ent.WikiSpace, role string) (Space, error) {
+	if role != RoleOwner {
+		return toSpace(space, role, true), nil
+	}
+	shared, err := joinedSpaceMembers(client).Where(wikimember.SpaceIDEQ(space.ID)).Exist(ctx)
+	if err != nil {
+		return Space{}, err
+	}
+	return toSpace(space, role, shared), nil
 }
 
 func (s *Service) CreateSpace(ctx context.Context, actor, name, description string) (Space, error) {
@@ -102,7 +131,7 @@ func (s *Service) CreateSpace(ctx context.Context, actor, name, description stri
 		space, err := tx.WikiSpace.Create().SetID(id.New("space")).SetOwnerID(actor).SetName(name).
 			SetDescription(description).SetCreatedAt(now).SetUpdatedAt(now).Save(ctx)
 		if err == nil {
-			result = toSpace(space, RoleOwner)
+			result = toSpace(space, RoleOwner, false)
 		}
 		return normalizeError(err)
 	})
@@ -113,9 +142,10 @@ func (s *Service) GetSpace(ctx context.Context, actor, spaceID string) (Space, e
 	var result Space
 	err := s.DB.Read(ctx, func(tx *ent.Tx) error {
 		space, role, err := authorizedSpace(ctx, tx.Client(), actor, spaceID, false, false)
-		if err == nil {
-			result = toSpace(space, role)
+		if err != nil {
+			return err
 		}
+		result, err = spaceWithSharing(ctx, tx.Client(), space, role)
 		return err
 	})
 	return result, err
@@ -133,9 +163,10 @@ func (s *Service) UpdateSpace(ctx context.Context, actor, spaceID, name, descrip
 		}
 		space, err := tx.WikiSpace.UpdateOneID(spaceID).SetName(name).SetDescription(description).
 			SetUpdatedAt(time.Now().UnixMilli()).Save(ctx)
-		if err == nil {
-			result = toSpace(space, RoleOwner)
+		if err != nil {
+			return err
 		}
+		result, err = spaceWithSharing(ctx, tx.Client(), space, RoleOwner)
 		return err
 	})
 	return result, err
@@ -154,12 +185,14 @@ func (s *Service) setDeletedSpace(ctx context.Context, actor, spaceID string, de
 		if err := requireOwner(ctx, tx.Client(), actor, spaceID, !deleting); err != nil {
 			return err
 		}
-		now := time.Now().UnixMilli()
-		var deletedAt int64
+		now := time.Now()
+		update := tx.WikiSpace.UpdateOneID(spaceID).SetUpdatedAt(now.UnixMilli())
 		if deleting {
-			deletedAt = now
+			update.SetDeletedAt(now.UnixMilli())
+		} else {
+			update.Where(wikispace.DeletedAtGT(s.trashCutoff(now))).SetDeletedAt(0)
 		}
-		return tx.WikiSpace.UpdateOneID(spaceID).SetDeletedAt(deletedAt).SetUpdatedAt(now).Exec(ctx)
+		return update.Exec(ctx)
 	})
 }
 
@@ -314,7 +347,7 @@ func (s *Service) ListInvitations(ctx context.Context, actor, cursor string) (In
 		}
 		result.Invitations = make([]Invitation, 0, len(rows))
 		for _, row := range rows {
-			result.Invitations = append(result.Invitations, Invitation{Space: toSpace(row.Edges.Space, row.Role), Member: toMember(row, row.Edges.Account)})
+			result.Invitations = append(result.Invitations, Invitation{Space: toSpace(row.Edges.Space, row.Role, false), Member: toMember(row, row.Edges.Account)})
 		}
 		return nil
 	})
