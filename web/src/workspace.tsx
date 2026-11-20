@@ -1,8 +1,9 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react'
-import { Check, ChevronDown, ChevronLeft, ChevronRight, File, Folder, RotateCcw, Search, Zap } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, File, Folder, RotateCcw, Search, Zap } from 'lucide-react'
 import { api } from './api'
 import { Dialog } from './dialog'
 import { TooltipButton } from './tooltip'
+import { ChevronDownIcon, SettingsSliderIcon } from './openai-icons'
 import { modelReasoningLevels, type ModelChoice } from './reasoning'
 import type { File as CloudFile } from './rpc/clara/v1/workspace_pb'
 import type { ListModelsResponse } from './rpc/clara/v1/models_pb'
@@ -18,8 +19,8 @@ const maxEffortParticles=[
 
 export type ModelPickerHandle = { open: () => void; close: () => void }
 
-export function ModelPicker({ ref, catalog, choice, change, refresh, onTriggerOpen }: {
-  ref?: Ref<ModelPickerHandle>;catalog?:ListModelsResponse;choice:ModelChoice;change:(choice:ModelChoice)=>Promise<void>;refresh:()=>void;onTriggerOpen?:()=>void
+export function ModelPicker({ ref, catalog, choice, change, refresh, onTriggerOpen, iconOnly = false }: {
+  ref?: Ref<ModelPickerHandle>;catalog?:ListModelsResponse;choice:ModelChoice;change:(choice:ModelChoice)=>Promise<void>;refresh:()=>void;onTriggerOpen?:()=>void;iconOnly?:boolean
 }) {
   const [open,setOpen]=useState<'current'|'models'>()
   const [saving,setSaving]=useState(false)
@@ -86,7 +87,8 @@ export function ModelPicker({ ref, catalog, choice, change, refresh, onTriggerOp
     void select({...choice,effort},true)
   }
   return <div className="model-anchor" ref={anchor}>
-    <TooltipButton ref={trigger} className="model-trigger" label="选择模型" tooltip="选择模型和推理强度" aria-expanded={!!open}
+    <TooltipButton ref={trigger} className="model-trigger" data-icon-only={iconOnly || undefined} label="选择模型"
+      tooltip={iconOnly ? title : '选择模型和推理强度'} tooltipDetail={iconOnly && selected ? selected.label : undefined} aria-expanded={!!open}
       onFocus={event => {if (open) event.preventDefault()}} onPointerEnter={event => {if (open) event.preventDefault()}}
       onClick={()=>{
         if (open) setOpen(undefined)
@@ -95,9 +97,11 @@ export function ModelPicker({ ref, catalog, choice, change, refresh, onTriggerOp
           openPicker()
         }
       }}>
-      <b>{title}</b>
-      {selected && <span data-highest={selected.level===highestLevel}>{selected.label}</span>}
-      <ChevronDown />
+      {iconOnly ? <SettingsSliderIcon /> : <>
+        <b>{title}</b>
+        {selected && <span data-highest={selected.level===highestLevel}>{selected.label}</span>}
+        <ChevronDownIcon />
+      </>}
     </TooltipButton>
     {open==='current' && levels.length>0 && <div ref={panel} tabIndex={-1} className="model-popover effort-popover" role="group" aria-label="推理强度"
       data-level={level} data-highest={level===highestLevel}>

@@ -6,19 +6,18 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"unicode"
 	"unicode/utf8"
 
 	"clara-cloud/ent"
 	"clara-cloud/ent/account"
-	"clara-cloud/ent/wikimember"
+	"clara-cloud/ent/storagegrant"
 	"clara-cloud/ent/wikipage"
 	"clara-cloud/ent/wikisearchdocument"
 	"clara-cloud/ent/wikisearchterm"
 	"clara-cloud/ent/wikispace"
 	"clara-cloud/internal/db/entstore"
+	"clara-cloud/internal/searchtext"
 	entsql "entgo.io/ent/dialect/sql"
-	"golang.org/x/text/unicode/norm"
 )
 
 type Reference struct {
@@ -37,61 +36,19 @@ type SearchResult struct {
 	NextCursor string
 }
 
-func normalizeSearchText(value string) string {
-	return strings.Join(strings.Fields(strings.ToLower(norm.NFKC.String(value))), " ")
-}
-
-func isHanCharacter(value rune) bool {
-	return unicode.In(value, unicode.Han, unicode.Hiragana, unicode.Katakana)
-}
-
-func visitSearchTerms(value string, singleHan bool, emit func(string)) {
-	word := make([]rune, 0, 32)
-	var last rune
-	flush := func() {
-		if len(word) > 0 {
-			emit(string(word))
-			word = word[:0]
-		}
-	}
-	for _, value := range normalizeSearchText(value) {
-		switch {
-		case isHanCharacter(value):
-			flush()
-			if last != 0 {
-				emit(string([]rune{last, value}))
-			}
-			if singleHan {
-				emit(string(value))
-			}
-			last = value
-		case unicode.IsLetter(value) || unicode.IsDigit(value) || unicode.IsMark(value):
-			last = 0
-			if len(word) == 29 {
-				flush()
-			}
-			word = append(word, value)
-		default:
-			flush()
-			last = 0
-		}
-	}
-	flush()
-}
-
 func wikiPageTerms(page *Page) map[string]int {
 	terms := make(map[string]int)
-	add := func(text string, singleHan bool, weight int) {
-		visitSearchTerms(text, singleHan, func(term string) {
+	add := func(text string, mode searchtext.CJKMode, weight int) {
+		searchtext.Visit(searchtext.Normalize(text), mode, func(term string) {
 			terms[term] = max(terms[term], weight)
 		})
 	}
-	add(page.Markdown, false, 1)
-	add(page.Description, true, 4)
+	add(page.Markdown, searchtext.CJKPairs, 1)
+	add(page.Description, searchtext.CJKAll, 4)
 	for _, tag := range page.Tags {
-		add(tag, true, 4)
+		add(tag, searchtext.CJKAll, 4)
 	}
-	add(page.Title, true, 16)
+	add(page.Title, searchtext.CJKAll, 16)
 	return terms
 }
 
@@ -127,20 +84,20 @@ func (s *Service) indexPage(ctx context.Context, tx *ent.Tx, page *Page) error {
 			return err
 		}
 	}
-	return tx.WikiSearchDocument.Create().SetPageID(page.ID).SetTitleKey(normalizeSearchText(page.Title)).SetBody(page.Markdown).
+	return tx.WikiSearchDocument.Create().SetPageID(page.ID).SetTitleKey(searchtext.Normalize(page.Title)).SetBody(page.Markdown).
 		OnConflictColumns(wikisearchdocument.FieldPageID).UpdateNewValues().Exec(ctx)
 }
 
 func searchWords(query string) []string {
 	var result []string
-	visitSearchTerms(query, false, func(term string) {
+	searchtext.Visit(query, searchtext.CJKPairs, func(term string) {
 		if !slices.Contains(result, term) {
 			result = append(result, term)
 		}
 	})
 	if len(result) == 0 && utf8.RuneCountInString(query) == 1 {
 		value, _ := utf8.DecodeRuneInString(query)
-		if isHanCharacter(value) {
+		if searchtext.IsCJK(value) {
 			result = append(result, query)
 		}
 	}
@@ -164,7 +121,7 @@ func (s *Service) Search(ctx context.Context, actor string, scope []Reference, q
 	if actor == "" || len(query) > 512 || !utf8.ValidString(query) || len(scope) > 50 || limit < 0 || limit > 50 {
 		return result, fs.ErrInvalid
 	}
-	query = normalizeSearchText(query)
+	query = searchtext.Normalize(query)
 	words := searchWords(query)
 	if len(words) > 16 {
 		return result, fs.ErrInvalid
@@ -221,7 +178,7 @@ func (s *Service) Search(ctx context.Context, actor string, scope []Reference, q
 			postings := dialect.Table(wikisearchterm.Table)
 			pages := dialect.Table(wikipage.Table)
 			spaces := dialect.Table(wikispace.Table)
-			access := dialect.Table(wikimember.Table)
+			access := dialect.Table(storagegrant.Table)
 			documents := dialect.Table(wikisearchdocument.Table)
 			pageID := postings.C(wikisearchterm.FieldPageID)
 			spaceID := postings.C(wikisearchterm.FieldSpaceID)
@@ -230,10 +187,11 @@ func (s *Service) Search(ctx context.Context, actor string, scope []Reference, q
 				Join(spaces).On(spaceID, spaces.C(wikispace.FieldID)).
 				Join(documents).On(pageID, documents.C(wikisearchdocument.FieldPageID)).
 				LeftJoin(access).OnP(entsql.And(
-					entsql.ColumnsEQ(spaceID, access.C(wikimember.FieldSpaceID)),
-					entsql.EQ(access.C(wikimember.FieldAccountID), actor),
-					entsql.GT(access.C(wikimember.FieldJoinedAt), 0),
-				))
+				entsql.ColumnsEQ(spaces.C(wikispace.FieldStorageNodeID), access.C(storagegrant.FieldNodeID)),
+				entsql.ColumnsEQ(spaces.C(wikispace.FieldOwnerID), access.C(storagegrant.FieldOwnerID)),
+				entsql.EQ(access.C(storagegrant.FieldAccountID), actor),
+				entsql.GT(access.C(storagegrant.FieldJoinedAt), 0),
+			))
 			spaceName := spaces.C(wikispace.FieldName)
 			title := documents.C(wikisearchdocument.FieldTitleKey)
 			rank := entsql.ExprFunc(func(b *entsql.Builder) {
@@ -247,7 +205,7 @@ func (s *Service) Search(ctx context.Context, actor string, scope []Reference, q
 					entsql.In(postings.C(wikisearchterm.FieldTerm), stringsToAny(words)...),
 					entsql.EQ(pages.C(wikipage.FieldDeletedAt), 0),
 					entsql.EQ(spaces.C(wikispace.FieldDeletedAt), 0),
-					entsql.Or(entsql.EQ(spaces.C(wikispace.FieldOwnerID), actor), entsql.NotNull(access.C(wikimember.FieldID))),
+					entsql.Or(entsql.EQ(spaces.C(wikispace.FieldOwnerID), actor), entsql.NotNull(access.C(storagegrant.FieldID))),
 				)).
 				GroupBy(pageID, spaceName, title).
 				Having(entsql.P(func(b *entsql.Builder) { b.WriteString("COUNT(*) = ").Arg(len(words)) })).
@@ -278,7 +236,7 @@ func (s *Service) Search(ctx context.Context, actor string, scope []Reference, q
 		}
 		pages, err := tx.WikiPage.Query().Where(wikipage.IDIn(ids...)).
 			Select(wikipage.FieldID, wikipage.FieldSpaceID, wikipage.FieldParentID, wikipage.FieldTitle, wikipage.FieldDescription,
-				wikipage.FieldTags, wikipage.FieldRevision, wikipage.FieldCreatedAt, wikipage.FieldUpdatedAt).All(ctx)
+				wikipage.FieldTags, wikipage.FieldRevision, wikipage.FieldCreatedAt, wikipage.FieldUpdatedAt, wikipage.FieldMetadataRevision).All(ctx)
 		if err != nil {
 			return err
 		}

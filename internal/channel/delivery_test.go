@@ -67,7 +67,7 @@ func testMessageDelivery(t *testing.T, dsn string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	binding, err := service.Put(ctx, "one", "", "telegram", "123", "123:"+strings.Repeat("a", 25), true)
+	binding, err := service.Put(ctx, "one", "", "wechat", "123", "old-credential", true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -210,7 +210,7 @@ func testMessageDelivery(t *testing.T, dsn string) {
 		t.Error("outbox claim did not log its state update")
 	}
 	fourth := queue(binding, 40, "fourth", "queued on old route")
-	if _, err := service.Put(ctx, "one", binding.ID, "telegram", "456", "456:"+strings.Repeat("b", 25), true); err != nil {
+	if _, err := service.Put(ctx, "one", binding.ID, "wechat", "456", "new-credential", true); err != nil {
 		t.Fatal(err)
 	}
 	if state, err := service.saveDelivery(ctx, claimed, owner, "pending"); err != nil || state != "canceled" {

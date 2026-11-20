@@ -188,6 +188,9 @@ func (s *Server) ListChannels(ctx context.Context, req *connect.Request[v1.ListC
 	for _, value := range values {
 		msg.Channels = append(msg.Channels, asChannel(value))
 	}
+	for _, bot := range s.Channels.BotPlatforms() {
+		msg.Bots = append(msg.Bots, &v1.ChannelBot{Platform: bot.Platform, Username: bot.Username})
+	}
 	return response(msg, s.rpcError(ctx, err))
 }
 
@@ -211,6 +214,29 @@ func (s *Server) DeleteChannel(ctx context.Context, req *connect.Request[v1.Dele
 	}
 	err = s.Channels.Delete(ctx, account.ID, req.Msg.Id)
 	return response(&v1.DeleteChannelResponse{}, s.rpcError(ctx, err))
+}
+
+func (s *Server) CreateChannelPairing(ctx context.Context, req *connect.Request[v1.CreateChannelPairingRequest]) (*connect.Response[v1.CreateChannelPairingResponse], error) {
+	account, err := s.account(ctx, req.Header())
+	if err != nil {
+		return nil, err
+	}
+	pairing, err := s.Channels.CreatePairing(ctx, account.ID, req.Msg.Platform)
+	if err != nil {
+		return nil, s.rpcError(ctx, err)
+	}
+	result := connect.NewResponse(&v1.CreateChannelPairingResponse{Id: pairing.ID, Code: pairing.Code, ExpiresAt: pairing.ExpiresAt})
+	result.Header().Set("Cache-Control", "no-store")
+	return result, nil
+}
+
+func (s *Server) CheckChannelPairing(ctx context.Context, req *connect.Request[v1.CheckChannelPairingRequest]) (*connect.Response[v1.CheckChannelPairingResponse], error) {
+	account, err := s.account(ctx, req.Header())
+	if err != nil {
+		return nil, err
+	}
+	status, err := s.Channels.CheckPairing(ctx, account.ID, req.Msg.Id)
+	return response(&v1.CheckChannelPairingResponse{Status: status}, s.rpcError(ctx, err))
 }
 
 func (s *Server) StartWeChat(ctx context.Context, req *connect.Request[v1.StartWeChatRequest]) (*connect.Response[v1.StartWeChatResponse], error) {

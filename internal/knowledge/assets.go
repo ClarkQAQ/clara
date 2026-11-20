@@ -13,105 +13,11 @@ import (
 
 	"clara-cloud/ent"
 	"clara-cloud/ent/wikiattachment"
-	"clara-cloud/ent/wikicomment"
 	"clara-cloud/internal/blob"
 	"clara-cloud/internal/db/entstore"
 
 	"clara-code/pkg/util/id"
 )
-
-type Comment struct {
-	ID, ParentID, Author, AuthorID, Body string
-	CreatedAt                            int64
-	Resolved                             bool
-}
-
-type CommentList struct {
-	Comments   []Comment
-	NextCursor string
-}
-
-func (s *Service) ListComments(ctx context.Context, actor, spaceID, pageID, cursor string) (CommentList, error) {
-	key := cursorKey("comments", actor, spaceID, pageID)
-	after, err := decodeCursor(key, cursor)
-	if err != nil {
-		return CommentList{}, err
-	}
-	var result CommentList
-	err = s.DB.Read(ctx, func(tx *ent.Tx) error {
-		if _, err := authorizedPage(ctx, tx.Client(), actor, spaceID, pageID, false); err != nil {
-			return err
-		}
-		rows, err := tx.WikiComment.Query().Where(wikicomment.PageIDEQ(pageID), wikicomment.IDGT(after)).
-			Order(ent.Asc(wikicomment.FieldID)).Limit(pageSize + 1).All(ctx)
-		if err != nil {
-			return err
-		}
-		if len(rows) > pageSize {
-			rows = rows[:pageSize]
-			result.NextCursor = encodeCursor(key, rows[pageSize-1].ID)
-		}
-		result.Comments = make([]Comment, 0, len(rows))
-		for _, row := range rows {
-			result.Comments = append(result.Comments, toComment(row))
-		}
-		return nil
-	})
-	return result, err
-}
-
-func (s *Service) AddComment(ctx context.Context, actor, spaceID, pageID, parentID, body string) (Comment, error) {
-	ctx = entstore.WithoutDebugLogging(ctx)
-	body = strings.TrimSpace(body)
-	if err := cleanBody(body, 16000); err != nil || body == "" {
-		return Comment{}, fs.ErrInvalid
-	}
-	var result Comment
-	err := s.ownerWrite(ctx, spaceID, func(tx *ent.Tx) error {
-		if _, err := authorizedPage(ctx, tx.Client(), actor, spaceID, pageID, true); err != nil {
-			return err
-		}
-		if parentID != "" {
-			exists, err := tx.WikiComment.Query().Where(wikicomment.IDEQ(parentID), wikicomment.PageIDEQ(pageID)).Exist(ctx)
-			if err != nil {
-				return err
-			}
-			if !exists {
-				return fs.ErrNotExist
-			}
-		}
-		person, err := tx.Account.Get(ctx, actor)
-		if err != nil {
-			return err
-		}
-		row, err := tx.WikiComment.Create().SetID(id.New("wiki_comment")).SetPageID(pageID).SetParentID(parentID).
-			SetAuthorID(actor).SetAuthorName(person.DisplayName).SetBody(body).SetCreatedAt(time.Now().UnixMilli()).Save(ctx)
-		if err == nil {
-			result = toComment(row)
-		}
-		return err
-	})
-	return result, err
-}
-
-func (s *Service) ResolveComment(ctx context.Context, actor, spaceID, pageID, commentID string, resolved bool) error {
-	return s.ownerWrite(ctx, spaceID, func(tx *ent.Tx) error {
-		if _, err := authorizedPage(ctx, tx.Client(), actor, spaceID, pageID, true); err != nil {
-			return err
-		}
-		count, err := tx.WikiComment.Update().Where(wikicomment.IDEQ(commentID), wikicomment.PageIDEQ(pageID)).
-			SetResolved(resolved).Save(ctx)
-		if err == nil && count == 0 {
-			return fs.ErrNotExist
-		}
-		return err
-	})
-}
-
-func toComment(row *ent.WikiComment) Comment {
-	return Comment{ID: row.ID, ParentID: row.ParentID, AuthorID: row.AuthorID, Author: row.AuthorName, Body: row.Body,
-		CreatedAt: row.CreatedAt, Resolved: row.Resolved}
-}
 
 type Attachment struct {
 	ID, Name, ContentType string
@@ -233,7 +139,7 @@ func toAttachment(row *ent.WikiAttachment) Attachment {
 }
 
 func attachmentPath(spaceID, pageID, attachmentID string) string {
-	return path.Join("/", spaceID, pageID, "attachments", attachmentID)
+	return path.Join(pageRootPath(spaceID, pageID), attachmentDirectory, attachmentID)
 }
 
 func mediaType(raw string) string {

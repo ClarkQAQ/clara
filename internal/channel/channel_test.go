@@ -30,6 +30,7 @@ func testWeComRoundTrip(t *testing.T, dsn string) {
 	ctx, cancel := context.WithTimeout(t.Context(), 12*time.Second)
 	defer cancel()
 	output := make(chan string, 1)
+	var code string
 	upgrader := websocket.Upgrader{}
 	fixture := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		socket, err := upgrader.Upgrade(w, r, nil)
@@ -52,6 +53,11 @@ func testWeComRoundTrip(t *testing.T, dsn string) {
 			return
 		}
 		if err := socket.WriteJSON(map[string]any{"headers": sub.Headers, "errcode": 0}); err != nil {
+			t.Error(err)
+			return
+		}
+		if err := socket.WriteJSON(map[string]any{"cmd": "aibot_msg_callback", "headers": map[string]string{"req_id": "fixture-pairing"},
+			"body": map[string]any{"msgid": "pairing", "chatid": "test-peer", "chattype": "single", "text": map[string]string{"content": code}}}); err != nil {
 			t.Error(err)
 			return
 		}
@@ -85,7 +91,7 @@ func testWeComRoundTrip(t *testing.T, dsn string) {
 	}))
 	defer fixture.Close()
 	cfg := config.Env{DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20, SecretsConfigKey: base64.StdEncoding.EncodeToString(make([]byte, 32)),
-		WeComSocketURL: "ws" + strings.TrimPrefix(fixture.URL, "http")}
+		WeComSocketURL: "ws" + strings.TrimPrefix(fixture.URL, "http"), WeComBotID: "bot", WeComSecret: "secret"}
 	database, err := entstore.Initialize(ctx, entstore.Config{DataRoot: cfg.DataRoot, DatabaseURL: dsn})
 	if err != nil {
 		t.Fatal(err)
@@ -103,9 +109,11 @@ func testWeComRoundTrip(t *testing.T, dsn string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := channels.Put(ctx, "test", "", "wecom", "test-peer", "bot:secret", true); err != nil {
+	pairing, err := channels.CreatePairing(ctx, "test", "wecom")
+	if err != nil {
 		t.Fatal(err)
 	}
+	code = pairing.Code
 	workers, stop := context.WithCancel(ctx)
 	agentDone, channelDone := make(chan struct{}), make(chan struct{})
 	go func() { defer close(agentDone); agents.Run(workers) }()
@@ -153,11 +161,7 @@ func testWeComRoundTrip(t *testing.T, dsn string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(string(stored.Credential), "bot:secret") || len(stored.Credential) == 0 {
-		t.Fatal("unencrypted channel credentials")
-	}
-	credential, err := channels.open(stored.ID, stored.Credential)
-	if err != nil || credential != "bot:secret" {
-		t.Fatalf("stored channel credential did not decrypt: %v", err)
+	if stored.BotID != "bot" || stored.Peer != "test-peer" || !strings.HasPrefix(string(stored.Credential), "route") {
+		t.Fatalf("unexpected shared Bot route: %v", stored)
 	}
 }

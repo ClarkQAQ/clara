@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/ent/specialfile"
+	"clara-cloud/ent/file"
 	"clara-cloud/internal/blob"
 	"clara-cloud/internal/config"
 	"clara-cloud/internal/testutil"
@@ -87,8 +87,8 @@ func TestTransferDownloadInstructionsBackupAvailability(t *testing.T) {
 	if err := store.Write(ctx, "one", blob.InstructionsPath, []byte(legacyText), 0600, false, true); err != nil {
 		t.Fatal(err)
 	}
-	count, err := fixture.app.Auth.DB.Client.SpecialFile.Update().
-		Where(specialfile.AccountIDEQ("one"), specialfile.KindEQ(string(blob.Instructions))).
+	count, err := fixture.app.Auth.DB.Client.File.Update().
+		Where(file.AccountIDEQ("one"), file.KindEQ(string(blob.Instructions))).
 		SetKind(string(blob.LegacyInstructions)).Save(ctx)
 	if err != nil || count != 1 {
 		t.Fatalf("seeding legacy backup changed %d rows: %v", count, err)

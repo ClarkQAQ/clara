@@ -59,9 +59,19 @@ func AccountID(v string) predicate.File {
 	return predicate.File(sql.FieldEQ(FieldAccountID, v))
 }
 
+// Kind applies equality check predicate on the "kind" field. It's identical to KindEQ.
+func Kind(v string) predicate.File {
+	return predicate.File(sql.FieldEQ(FieldKind, v))
+}
+
 // Path applies equality check predicate on the "path" field. It's identical to PathEQ.
 func Path(v []byte) predicate.File {
 	return predicate.File(sql.FieldEQ(FieldPath, v))
+}
+
+// SearchPath applies equality check predicate on the "search_path" field. It's identical to SearchPathEQ.
+func SearchPath(v string) predicate.File {
+	return predicate.File(sql.FieldEQ(FieldSearchPath, v))
 }
 
 // Digest applies equality check predicate on the "digest" field. It's identical to DigestEQ.
@@ -77,6 +87,21 @@ func Mode(v int64) predicate.File {
 // ModifiedAt applies equality check predicate on the "modified_at" field. It's identical to ModifiedAtEQ.
 func ModifiedAt(v int64) predicate.File {
 	return predicate.File(sql.FieldEQ(FieldModifiedAt, v))
+}
+
+// MetaRevision applies equality check predicate on the "meta_revision" field. It's identical to MetaRevisionEQ.
+func MetaRevision(v int64) predicate.File {
+	return predicate.File(sql.FieldEQ(FieldMetaRevision, v))
+}
+
+// SearchText applies equality check predicate on the "search_text" field. It's identical to SearchTextEQ.
+func SearchText(v string) predicate.File {
+	return predicate.File(sql.FieldEQ(FieldSearchText, v))
+}
+
+// SearchIndexed applies equality check predicate on the "search_indexed" field. It's identical to SearchIndexedEQ.
+func SearchIndexed(v bool) predicate.File {
+	return predicate.File(sql.FieldEQ(FieldSearchIndexed, v))
 }
 
 // PathHash applies equality check predicate on the "path_hash" field. It's identical to PathHashEQ.
@@ -149,6 +174,71 @@ func AccountIDContainsFold(v string) predicate.File {
 	return predicate.File(sql.FieldContainsFold(FieldAccountID, v))
 }
 
+// KindEQ applies the EQ predicate on the "kind" field.
+func KindEQ(v string) predicate.File {
+	return predicate.File(sql.FieldEQ(FieldKind, v))
+}
+
+// KindNEQ applies the NEQ predicate on the "kind" field.
+func KindNEQ(v string) predicate.File {
+	return predicate.File(sql.FieldNEQ(FieldKind, v))
+}
+
+// KindIn applies the In predicate on the "kind" field.
+func KindIn(vs ...string) predicate.File {
+	return predicate.File(sql.FieldIn(FieldKind, vs...))
+}
+
+// KindNotIn applies the NotIn predicate on the "kind" field.
+func KindNotIn(vs ...string) predicate.File {
+	return predicate.File(sql.FieldNotIn(FieldKind, vs...))
+}
+
+// KindGT applies the GT predicate on the "kind" field.
+func KindGT(v string) predicate.File {
+	return predicate.File(sql.FieldGT(FieldKind, v))
+}
+
+// KindGTE applies the GTE predicate on the "kind" field.
+func KindGTE(v string) predicate.File {
+	return predicate.File(sql.FieldGTE(FieldKind, v))
+}
+
+// KindLT applies the LT predicate on the "kind" field.
+func KindLT(v string) predicate.File {
+	return predicate.File(sql.FieldLT(FieldKind, v))
+}
+
+// KindLTE applies the LTE predicate on the "kind" field.
+func KindLTE(v string) predicate.File {
+	return predicate.File(sql.FieldLTE(FieldKind, v))
+}
+
+// KindContains applies the Contains predicate on the "kind" field.
+func KindContains(v string) predicate.File {
+	return predicate.File(sql.FieldContains(FieldKind, v))
+}
+
+// KindHasPrefix applies the HasPrefix predicate on the "kind" field.
+func KindHasPrefix(v string) predicate.File {
+	return predicate.File(sql.FieldHasPrefix(FieldKind, v))
+}
+
+// KindHasSuffix applies the HasSuffix predicate on the "kind" field.
+func KindHasSuffix(v string) predicate.File {
+	return predicate.File(sql.FieldHasSuffix(FieldKind, v))
+}
+
+// KindEqualFold applies the EqualFold predicate on the "kind" field.
+func KindEqualFold(v string) predicate.File {
+	return predicate.File(sql.FieldEqualFold(FieldKind, v))
+}
+
+// KindContainsFold applies the ContainsFold predicate on the "kind" field.
+func KindContainsFold(v string) predicate.File {
+	return predicate.File(sql.FieldContainsFold(FieldKind, v))
+}
+
 // PathEQ applies the EQ predicate on the "path" field.
 func PathEQ(v []byte) predicate.File {
 	return predicate.File(sql.FieldEQ(FieldPath, v))
@@ -187,6 +277,71 @@ func PathLT(v []byte) predicate.File {
 // PathLTE applies the LTE predicate on the "path" field.
 func PathLTE(v []byte) predicate.File {
 	return predicate.File(sql.FieldLTE(FieldPath, v))
+}
+
+// SearchPathEQ applies the EQ predicate on the "search_path" field.
+func SearchPathEQ(v string) predicate.File {
+	return predicate.File(sql.FieldEQ(FieldSearchPath, v))
+}
+
+// SearchPathNEQ applies the NEQ predicate on the "search_path" field.
+func SearchPathNEQ(v string) predicate.File {
+	return predicate.File(sql.FieldNEQ(FieldSearchPath, v))
+}
+
+// SearchPathIn applies the In predicate on the "search_path" field.
+func SearchPathIn(vs ...string) predicate.File {
+	return predicate.File(sql.FieldIn(FieldSearchPath, vs...))
+}
+
+// SearchPathNotIn applies the NotIn predicate on the "search_path" field.
+func SearchPathNotIn(vs ...string) predicate.File {
+	return predicate.File(sql.FieldNotIn(FieldSearchPath, vs...))
+}
+
+// SearchPathGT applies the GT predicate on the "search_path" field.
+func SearchPathGT(v string) predicate.File {
+	return predicate.File(sql.FieldGT(FieldSearchPath, v))
+}
+
+// SearchPathGTE applies the GTE predicate on the "search_path" field.
+func SearchPathGTE(v string) predicate.File {
+	return predicate.File(sql.FieldGTE(FieldSearchPath, v))
+}
+
+// SearchPathLT applies the LT predicate on the "search_path" field.
+func SearchPathLT(v string) predicate.File {
+	return predicate.File(sql.FieldLT(FieldSearchPath, v))
+}
+
+// SearchPathLTE applies the LTE predicate on the "search_path" field.
+func SearchPathLTE(v string) predicate.File {
+	return predicate.File(sql.FieldLTE(FieldSearchPath, v))
+}
+
+// SearchPathContains applies the Contains predicate on the "search_path" field.
+func SearchPathContains(v string) predicate.File {
+	return predicate.File(sql.FieldContains(FieldSearchPath, v))
+}
+
+// SearchPathHasPrefix applies the HasPrefix predicate on the "search_path" field.
+func SearchPathHasPrefix(v string) predicate.File {
+	return predicate.File(sql.FieldHasPrefix(FieldSearchPath, v))
+}
+
+// SearchPathHasSuffix applies the HasSuffix predicate on the "search_path" field.
+func SearchPathHasSuffix(v string) predicate.File {
+	return predicate.File(sql.FieldHasSuffix(FieldSearchPath, v))
+}
+
+// SearchPathEqualFold applies the EqualFold predicate on the "search_path" field.
+func SearchPathEqualFold(v string) predicate.File {
+	return predicate.File(sql.FieldEqualFold(FieldSearchPath, v))
+}
+
+// SearchPathContainsFold applies the ContainsFold predicate on the "search_path" field.
+func SearchPathContainsFold(v string) predicate.File {
+	return predicate.File(sql.FieldContainsFold(FieldSearchPath, v))
 }
 
 // DigestEQ applies the EQ predicate on the "digest" field.
@@ -342,6 +497,131 @@ func ModifiedAtLT(v int64) predicate.File {
 // ModifiedAtLTE applies the LTE predicate on the "modified_at" field.
 func ModifiedAtLTE(v int64) predicate.File {
 	return predicate.File(sql.FieldLTE(FieldModifiedAt, v))
+}
+
+// MetaIsNil applies the IsNil predicate on the "meta" field.
+func MetaIsNil() predicate.File {
+	return predicate.File(sql.FieldIsNull(FieldMeta))
+}
+
+// MetaNotNil applies the NotNil predicate on the "meta" field.
+func MetaNotNil() predicate.File {
+	return predicate.File(sql.FieldNotNull(FieldMeta))
+}
+
+// MetaRevisionEQ applies the EQ predicate on the "meta_revision" field.
+func MetaRevisionEQ(v int64) predicate.File {
+	return predicate.File(sql.FieldEQ(FieldMetaRevision, v))
+}
+
+// MetaRevisionNEQ applies the NEQ predicate on the "meta_revision" field.
+func MetaRevisionNEQ(v int64) predicate.File {
+	return predicate.File(sql.FieldNEQ(FieldMetaRevision, v))
+}
+
+// MetaRevisionIn applies the In predicate on the "meta_revision" field.
+func MetaRevisionIn(vs ...int64) predicate.File {
+	return predicate.File(sql.FieldIn(FieldMetaRevision, vs...))
+}
+
+// MetaRevisionNotIn applies the NotIn predicate on the "meta_revision" field.
+func MetaRevisionNotIn(vs ...int64) predicate.File {
+	return predicate.File(sql.FieldNotIn(FieldMetaRevision, vs...))
+}
+
+// MetaRevisionGT applies the GT predicate on the "meta_revision" field.
+func MetaRevisionGT(v int64) predicate.File {
+	return predicate.File(sql.FieldGT(FieldMetaRevision, v))
+}
+
+// MetaRevisionGTE applies the GTE predicate on the "meta_revision" field.
+func MetaRevisionGTE(v int64) predicate.File {
+	return predicate.File(sql.FieldGTE(FieldMetaRevision, v))
+}
+
+// MetaRevisionLT applies the LT predicate on the "meta_revision" field.
+func MetaRevisionLT(v int64) predicate.File {
+	return predicate.File(sql.FieldLT(FieldMetaRevision, v))
+}
+
+// MetaRevisionLTE applies the LTE predicate on the "meta_revision" field.
+func MetaRevisionLTE(v int64) predicate.File {
+	return predicate.File(sql.FieldLTE(FieldMetaRevision, v))
+}
+
+// SearchTextEQ applies the EQ predicate on the "search_text" field.
+func SearchTextEQ(v string) predicate.File {
+	return predicate.File(sql.FieldEQ(FieldSearchText, v))
+}
+
+// SearchTextNEQ applies the NEQ predicate on the "search_text" field.
+func SearchTextNEQ(v string) predicate.File {
+	return predicate.File(sql.FieldNEQ(FieldSearchText, v))
+}
+
+// SearchTextIn applies the In predicate on the "search_text" field.
+func SearchTextIn(vs ...string) predicate.File {
+	return predicate.File(sql.FieldIn(FieldSearchText, vs...))
+}
+
+// SearchTextNotIn applies the NotIn predicate on the "search_text" field.
+func SearchTextNotIn(vs ...string) predicate.File {
+	return predicate.File(sql.FieldNotIn(FieldSearchText, vs...))
+}
+
+// SearchTextGT applies the GT predicate on the "search_text" field.
+func SearchTextGT(v string) predicate.File {
+	return predicate.File(sql.FieldGT(FieldSearchText, v))
+}
+
+// SearchTextGTE applies the GTE predicate on the "search_text" field.
+func SearchTextGTE(v string) predicate.File {
+	return predicate.File(sql.FieldGTE(FieldSearchText, v))
+}
+
+// SearchTextLT applies the LT predicate on the "search_text" field.
+func SearchTextLT(v string) predicate.File {
+	return predicate.File(sql.FieldLT(FieldSearchText, v))
+}
+
+// SearchTextLTE applies the LTE predicate on the "search_text" field.
+func SearchTextLTE(v string) predicate.File {
+	return predicate.File(sql.FieldLTE(FieldSearchText, v))
+}
+
+// SearchTextContains applies the Contains predicate on the "search_text" field.
+func SearchTextContains(v string) predicate.File {
+	return predicate.File(sql.FieldContains(FieldSearchText, v))
+}
+
+// SearchTextHasPrefix applies the HasPrefix predicate on the "search_text" field.
+func SearchTextHasPrefix(v string) predicate.File {
+	return predicate.File(sql.FieldHasPrefix(FieldSearchText, v))
+}
+
+// SearchTextHasSuffix applies the HasSuffix predicate on the "search_text" field.
+func SearchTextHasSuffix(v string) predicate.File {
+	return predicate.File(sql.FieldHasSuffix(FieldSearchText, v))
+}
+
+// SearchTextEqualFold applies the EqualFold predicate on the "search_text" field.
+func SearchTextEqualFold(v string) predicate.File {
+	return predicate.File(sql.FieldEqualFold(FieldSearchText, v))
+}
+
+// SearchTextContainsFold applies the ContainsFold predicate on the "search_text" field.
+func SearchTextContainsFold(v string) predicate.File {
+	return predicate.File(sql.FieldContainsFold(FieldSearchText, v))
+}
+
+// SearchIndexedEQ applies the EQ predicate on the "search_indexed" field.
+func SearchIndexedEQ(v bool) predicate.File {
+	return predicate.File(sql.FieldEQ(FieldSearchIndexed, v))
+}
+
+// SearchIndexedNEQ applies the NEQ predicate on the "search_indexed" field.
+func SearchIndexedNEQ(v bool) predicate.File {
+	return predicate.File(sql.FieldNEQ(FieldSearchIndexed, v))
 }
 
 // PathHashEQ applies the EQ predicate on the "path_hash" field.

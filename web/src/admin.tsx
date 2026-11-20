@@ -6,6 +6,7 @@ import { adminNav, type AdminSection } from './admin-route'
 import { AdminFeedback } from './admin-feedback'
 import { Channels, Models } from './admin-models'
 import { Audit, Requests } from './admin-logs'
+import { CopyIcon, PlusIcon } from './openai-icons'
 import type { Account } from './rpc/clara/v1/accounts_pb'
 import { DataTable, dateLabel, EditDialog, field, Filters, Pager, PanelStatus, TimeRange, timeValue, usePagination, usePanel } from './panels'
 import { Dialog, formatBytes } from './workspace'
@@ -55,7 +56,7 @@ function Accounts({currentAccount,onAccount}: {currentAccount:string;onAccount:(
     finally {setCopying(false)}
   }
   return <>
-    <div className="panel-actions"><button className="primary" onClick={()=>setEdit('new')}>新建账号</button>
+    <div className="panel-actions"><button className="primary" onClick={()=>setEdit('new')}><PlusIcon />新建账号</button>
       <button className="chip" onClick={()=>void panel.refresh()}>刷新</button></div>
     <Filters apply={data=>{
       setFilter({search:field(data,'search'),role:field(data,'role'),status:field(data,'status'),
@@ -103,7 +104,7 @@ function Accounts({currentAccount,onAccount}: {currentAccount:string;onAccount:(
     {link && <Dialog title="一次性登录链接" close={()=>setLink(undefined)}>
       <div className="work-form"><p>有效至 {dateLabel(link.expires)}。打开后将以目标账号身份登录。</p>
         <input aria-label="登录链接" value={link.url} readOnly onFocus={event=>event.currentTarget.select()} />
-        <div className="panel-actions"><button className="primary" disabled={copying} onClick={()=>void copy()}>{copied?'已复制':'复制链接'}</button>
+        <div className="panel-actions"><button className="primary" disabled={copying} onClick={()=>void copy()}><CopyIcon />{copied?'已复制':'复制链接'}</button>
           <a className="chip" href={link.url} target="_blank" rel="noopener noreferrer">在新标签页打开</a></div>
       </div>
     </Dialog>}

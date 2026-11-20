@@ -1,15 +1,17 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { Search, type LucideIcon } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState, type AriaAttributes, type ComponentType, type FormEvent, type ReactNode } from 'react'
 import { Dialog } from './workspace'
 import { useErrorReporter } from './error-provider'
 import { errorMessage, isFormError } from './errors'
+import { SearchIcon, SettingsSliderIcon } from './openai-icons'
+
+type NavigationIcon = ComponentType<Pick<AriaAttributes, 'aria-hidden'>>
 
 export function NavSearch({value, change, label}: {value:string;change:(value:string)=>void;label:string}) {
-  return <label className="sidebar-search"><Search /><input aria-label={label} placeholder="搜索" value={value} onChange={event=>change(event.target.value)} /></label>
+  return <label className="sidebar-search"><SearchIcon /><input aria-label={label} placeholder="搜索" value={value} onChange={event=>change(event.target.value)} /></label>
 }
 
 export function NavGroup<Key extends string>({title, items, term, selected, choose, showCaption = true}: {
-  title:string;items:readonly (readonly [Key,string,LucideIcon])[];term:string;selected?:string;choose:(key:Key)=>void;showCaption?:boolean
+  title:string;items:readonly (readonly [Key,string,NavigationIcon])[];term:string;selected?:string;choose:(key:Key)=>void;showCaption?:boolean
 }) {
   const visible=items.filter(([,label])=>label.toLowerCase().includes(term.trim().toLowerCase()))
   if (!visible.length) return null
@@ -17,7 +19,7 @@ export function NavGroup<Key extends string>({title, items, term, selected, choo
     {showCaption && <div className="nav-caption">{title}</div>}
     {visible.map(([key,label,Icon])=>
       <button type="button" key={key} className={'nav-row '+(selected===key?'selected':'')}
-        aria-current={selected===key?'page':undefined} onClick={()=>choose(key)}><Icon />{label}</button>)}
+        aria-current={selected===key?'page':undefined} onClick={()=>choose(key)}><Icon aria-hidden="true" /><span className="nav-row-label">{label}</span></button>)}
   </nav>
 }
 
@@ -102,7 +104,7 @@ export function usePagination<T>(first:T) {
 
 export function Filters({children, apply}: {children:ReactNode;apply:(data:FormData)=>void}) {
   return <form className="panel-filters" onSubmit={event=>{event.preventDefault();apply(new FormData(event.currentTarget))}}>
-    {children}<button className="chip">筛选</button>
+    {children}<button type="submit" className="chip"><SettingsSliderIcon />筛选</button>
   </form>
 }
 

@@ -90,6 +90,51 @@ const (
 	// CloudServiceGetAuthMethodsProcedure is the fully-qualified name of the CloudService's
 	// GetAuthMethods RPC.
 	CloudServiceGetAuthMethodsProcedure = "/clara.v1.CloudService/GetAuthMethods"
+	// CloudServiceGetAccountSecurityProcedure is the fully-qualified name of the CloudService's
+	// GetAccountSecurity RPC.
+	CloudServiceGetAccountSecurityProcedure = "/clara.v1.CloudService/GetAccountSecurity"
+	// CloudServiceVerifySecurityPasswordProcedure is the fully-qualified name of the CloudService's
+	// VerifySecurityPassword RPC.
+	CloudServiceVerifySecurityPasswordProcedure = "/clara.v1.CloudService/VerifySecurityPassword"
+	// CloudServiceBeginPasskeyRegistrationProcedure is the fully-qualified name of the CloudService's
+	// BeginPasskeyRegistration RPC.
+	CloudServiceBeginPasskeyRegistrationProcedure = "/clara.v1.CloudService/BeginPasskeyRegistration"
+	// CloudServiceFinishPasskeyRegistrationProcedure is the fully-qualified name of the CloudService's
+	// FinishPasskeyRegistration RPC.
+	CloudServiceFinishPasskeyRegistrationProcedure = "/clara.v1.CloudService/FinishPasskeyRegistration"
+	// CloudServiceBeginPasskeyLoginProcedure is the fully-qualified name of the CloudService's
+	// BeginPasskeyLogin RPC.
+	CloudServiceBeginPasskeyLoginProcedure = "/clara.v1.CloudService/BeginPasskeyLogin"
+	// CloudServiceFinishPasskeyLoginProcedure is the fully-qualified name of the CloudService's
+	// FinishPasskeyLogin RPC.
+	CloudServiceFinishPasskeyLoginProcedure = "/clara.v1.CloudService/FinishPasskeyLogin"
+	// CloudServiceBeginPasskeyReauthProcedure is the fully-qualified name of the CloudService's
+	// BeginPasskeyReauth RPC.
+	CloudServiceBeginPasskeyReauthProcedure = "/clara.v1.CloudService/BeginPasskeyReauth"
+	// CloudServiceFinishPasskeyReauthProcedure is the fully-qualified name of the CloudService's
+	// FinishPasskeyReauth RPC.
+	CloudServiceFinishPasskeyReauthProcedure = "/clara.v1.CloudService/FinishPasskeyReauth"
+	// CloudServiceRenamePasskeyProcedure is the fully-qualified name of the CloudService's
+	// RenamePasskey RPC.
+	CloudServiceRenamePasskeyProcedure = "/clara.v1.CloudService/RenamePasskey"
+	// CloudServiceRemovePasskeyProcedure is the fully-qualified name of the CloudService's
+	// RemovePasskey RPC.
+	CloudServiceRemovePasskeyProcedure = "/clara.v1.CloudService/RemovePasskey"
+	// CloudServiceBeginEmailChangeProcedure is the fully-qualified name of the CloudService's
+	// BeginEmailChange RPC.
+	CloudServiceBeginEmailChangeProcedure = "/clara.v1.CloudService/BeginEmailChange"
+	// CloudServiceConfirmEmailChangeProcedure is the fully-qualified name of the CloudService's
+	// ConfirmEmailChange RPC.
+	CloudServiceConfirmEmailChangeProcedure = "/clara.v1.CloudService/ConfirmEmailChange"
+	// CloudServiceBeginOIDCLinkProcedure is the fully-qualified name of the CloudService's
+	// BeginOIDCLink RPC.
+	CloudServiceBeginOIDCLinkProcedure = "/clara.v1.CloudService/BeginOIDCLink"
+	// CloudServiceBeginOIDCReauthProcedure is the fully-qualified name of the CloudService's
+	// BeginOIDCReauth RPC.
+	CloudServiceBeginOIDCReauthProcedure = "/clara.v1.CloudService/BeginOIDCReauth"
+	// CloudServiceRemoveOIDCIdentityProcedure is the fully-qualified name of the CloudService's
+	// RemoveOIDCIdentity RPC.
+	CloudServiceRemoveOIDCIdentityProcedure = "/clara.v1.CloudService/RemoveOIDCIdentity"
 	// CloudServiceChangePasswordProcedure is the fully-qualified name of the CloudService's
 	// ChangePassword RPC.
 	CloudServiceChangePasswordProcedure = "/clara.v1.CloudService/ChangePassword"
@@ -298,6 +343,12 @@ const (
 	// CloudServiceDeleteChannelProcedure is the fully-qualified name of the CloudService's
 	// DeleteChannel RPC.
 	CloudServiceDeleteChannelProcedure = "/clara.v1.CloudService/DeleteChannel"
+	// CloudServiceCreateChannelPairingProcedure is the fully-qualified name of the CloudService's
+	// CreateChannelPairing RPC.
+	CloudServiceCreateChannelPairingProcedure = "/clara.v1.CloudService/CreateChannelPairing"
+	// CloudServiceCheckChannelPairingProcedure is the fully-qualified name of the CloudService's
+	// CheckChannelPairing RPC.
+	CloudServiceCheckChannelPairingProcedure = "/clara.v1.CloudService/CheckChannelPairing"
 	// CloudServiceStartWeChatProcedure is the fully-qualified name of the CloudService's StartWeChat
 	// RPC.
 	CloudServiceStartWeChatProcedure = "/clara.v1.CloudService/StartWeChat"
@@ -424,10 +475,40 @@ type CloudServiceClient interface {
 	ReorderSidebar(context.Context, *connect.Request[v1.ReorderSidebarRequest]) (*connect.Response[v1.ReorderSidebarResponse], error)
 	// MoveSidebarConversation 按版本将指定会话移到目标分组，并可同时设置目标列表的顺序。
 	MoveSidebarConversation(context.Context, *connect.Request[v1.MoveSidebarConversationRequest]) (*connect.Response[v1.MoveSidebarConversationResponse], error)
-	// GetAuthMethods 查询站点是否开放密码注册及已启用的 OpenID Connect 登录方式。
+	// GetAuthMethods 查询站点提供的注册和登录方式。
 	//
 	// 此接口无需会话令牌。
 	GetAuthMethods(context.Context, *connect.Request[v1.GetAuthMethodsRequest]) (*connect.Response[v1.GetAuthMethodsResponse], error)
+	// GetAccountSecurity 读取当前账号的登录方式及敏感操作状态。
+	GetAccountSecurity(context.Context, *connect.Request[v1.GetAccountSecurityRequest]) (*connect.Response[v1.GetAccountSecurityResponse], error)
+	// VerifySecurityPassword 用当前密码复核本次会话的身份。
+	VerifySecurityPassword(context.Context, *connect.Request[v1.VerifySecurityPasswordRequest]) (*connect.Response[v1.VerifySecurityPasswordResponse], error)
+	// BeginPasskeyRegistration 为当前账号开始通行密钥注册。
+	BeginPasskeyRegistration(context.Context, *connect.Request[v1.BeginPasskeyRegistrationRequest]) (*connect.Response[v1.PasskeyOptions], error)
+	// FinishPasskeyRegistration 验证并保存当前账号的新通行密钥。
+	FinishPasskeyRegistration(context.Context, *connect.Request[v1.FinishPasskeyRegistrationRequest]) (*connect.Response[v1.FinishPasskeyRegistrationResponse], error)
+	// BeginPasskeyLogin 开始一次无邮箱的通行密钥登录。此接口无需登录。
+	BeginPasskeyLogin(context.Context, *connect.Request[v1.BeginPasskeyLoginRequest]) (*connect.Response[v1.PasskeyOptions], error)
+	// FinishPasskeyLogin 验证通行密钥并建立会话。此接口无需登录。
+	FinishPasskeyLogin(context.Context, *connect.Request[v1.FinishPasskeyLoginRequest]) (*connect.Response[v1.LoginResponse], error)
+	// BeginPasskeyReauth 开始通行密钥身份复核。
+	BeginPasskeyReauth(context.Context, *connect.Request[v1.BeginPasskeyReauthRequest]) (*connect.Response[v1.PasskeyOptions], error)
+	// FinishPasskeyReauth 用已绑定的通行密钥复核当前会话。
+	FinishPasskeyReauth(context.Context, *connect.Request[v1.FinishPasskeyReauthRequest]) (*connect.Response[v1.FinishPasskeyReauthResponse], error)
+	// RenamePasskey 修改当前账号所属通行密钥的名称。
+	RenamePasskey(context.Context, *connect.Request[v1.RenamePasskeyRequest]) (*connect.Response[v1.RenamePasskeyResponse], error)
+	// RemovePasskey 移除当前账号的通行密钥。
+	RemovePasskey(context.Context, *connect.Request[v1.RemovePasskeyRequest]) (*connect.Response[v1.RemovePasskeyResponse], error)
+	// BeginEmailChange 向新邮箱发送换绑验证码。
+	BeginEmailChange(context.Context, *connect.Request[v1.BeginEmailChangeRequest]) (*connect.Response[v1.BeginEmailChangeResponse], error)
+	// ConfirmEmailChange 验证新邮箱并保存，保留当前会话。
+	ConfirmEmailChange(context.Context, *connect.Request[v1.ConfirmEmailChangeRequest]) (*connect.Response[v1.ConfirmEmailChangeResponse], error)
+	// BeginOIDCLink 开始将指定提供方的身份关联到当前账号。
+	BeginOIDCLink(context.Context, *connect.Request[v1.BeginOIDCLinkRequest]) (*connect.Response[v1.OIDCAuthorization], error)
+	// BeginOIDCReauth 用已关联的提供方开始身份复核。
+	BeginOIDCReauth(context.Context, *connect.Request[v1.BeginOIDCReauthRequest]) (*connect.Response[v1.OIDCAuthorization], error)
+	// RemoveOIDCIdentity 移除当前账号的第三方登录关联。
+	RemoveOIDCIdentity(context.Context, *connect.Request[v1.RemoveOIDCIdentityRequest]) (*connect.Response[v1.RemoveOIDCIdentityResponse], error)
 	// ChangePassword 校验旧密码并设置新密码。
 	ChangePassword(context.Context, *connect.Request[v1.ChangePasswordRequest]) (*connect.Response[v1.ChangePasswordResponse], error)
 	// ListSessions 列出当前账号尚未过期的登录会话。
@@ -604,12 +685,16 @@ type CloudServiceClient interface {
 	GetAutomationInboxToken(context.Context, *connect.Request[v1.GetAutomationInboxTokenRequest]) (*connect.Response[v1.GetAutomationInboxTokenResponse], error)
 	// RotateAutomationInboxToken 为 HTTP 自动化收件箱轮换令牌。
 	RotateAutomationInboxToken(context.Context, *connect.Request[v1.RotateAutomationInboxTokenRequest]) (*connect.Response[v1.RotateAutomationInboxTokenResponse], error)
-	// ListChannels 列出当前账号配置的外部消息渠道。
+	// ListChannels 列出当前账号的外部消息渠道和部署已配置的共享聊天机器人。
 	ListChannels(context.Context, *connect.Request[v1.ListChannelsRequest]) (*connect.Response[v1.ListChannelsResponse], error)
-	// PutChannel 创建或更新当前账号的一项外部消息渠道。
+	// PutChannel 保存微信渠道，或暂停、启用当前账号的已有绑定。
 	PutChannel(context.Context, *connect.Request[v1.PutChannelRequest]) (*connect.Response[v1.PutChannelResponse], error)
 	// DeleteChannel 删除指定外部消息渠道。
 	DeleteChannel(context.Context, *connect.Request[v1.DeleteChannelRequest]) (*connect.Response[v1.DeleteChannelResponse], error)
+	// CreateChannelPairing 为当前账号签发 Telegram 或企业微信配对码。
+	CreateChannelPairing(context.Context, *connect.Request[v1.CreateChannelPairingRequest]) (*connect.Response[v1.CreateChannelPairingResponse], error)
+	// CheckChannelPairing 查询当前账号所签发的配对码状态。
+	CheckChannelPairing(context.Context, *connect.Request[v1.CheckChannelPairingRequest]) (*connect.Response[v1.CheckChannelPairingResponse], error)
 	// StartWeChat 发起微信渠道的二维码登录。
 	StartWeChat(context.Context, *connect.Request[v1.StartWeChatRequest]) (*connect.Response[v1.StartWeChatResponse], error)
 	// CheckWeChat 查询微信扫码登录进度，确认后保存渠道。
@@ -846,6 +931,96 @@ func NewCloudServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			httpClient,
 			baseURL+CloudServiceGetAuthMethodsProcedure,
 			connect.WithSchema(cloudServiceMethods.ByName("GetAuthMethods")),
+			connect.WithClientOptions(opts...),
+		),
+		getAccountSecurity: connect.NewClient[v1.GetAccountSecurityRequest, v1.GetAccountSecurityResponse](
+			httpClient,
+			baseURL+CloudServiceGetAccountSecurityProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("GetAccountSecurity")),
+			connect.WithClientOptions(opts...),
+		),
+		verifySecurityPassword: connect.NewClient[v1.VerifySecurityPasswordRequest, v1.VerifySecurityPasswordResponse](
+			httpClient,
+			baseURL+CloudServiceVerifySecurityPasswordProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("VerifySecurityPassword")),
+			connect.WithClientOptions(opts...),
+		),
+		beginPasskeyRegistration: connect.NewClient[v1.BeginPasskeyRegistrationRequest, v1.PasskeyOptions](
+			httpClient,
+			baseURL+CloudServiceBeginPasskeyRegistrationProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("BeginPasskeyRegistration")),
+			connect.WithClientOptions(opts...),
+		),
+		finishPasskeyRegistration: connect.NewClient[v1.FinishPasskeyRegistrationRequest, v1.FinishPasskeyRegistrationResponse](
+			httpClient,
+			baseURL+CloudServiceFinishPasskeyRegistrationProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("FinishPasskeyRegistration")),
+			connect.WithClientOptions(opts...),
+		),
+		beginPasskeyLogin: connect.NewClient[v1.BeginPasskeyLoginRequest, v1.PasskeyOptions](
+			httpClient,
+			baseURL+CloudServiceBeginPasskeyLoginProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("BeginPasskeyLogin")),
+			connect.WithClientOptions(opts...),
+		),
+		finishPasskeyLogin: connect.NewClient[v1.FinishPasskeyLoginRequest, v1.LoginResponse](
+			httpClient,
+			baseURL+CloudServiceFinishPasskeyLoginProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("FinishPasskeyLogin")),
+			connect.WithClientOptions(opts...),
+		),
+		beginPasskeyReauth: connect.NewClient[v1.BeginPasskeyReauthRequest, v1.PasskeyOptions](
+			httpClient,
+			baseURL+CloudServiceBeginPasskeyReauthProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("BeginPasskeyReauth")),
+			connect.WithClientOptions(opts...),
+		),
+		finishPasskeyReauth: connect.NewClient[v1.FinishPasskeyReauthRequest, v1.FinishPasskeyReauthResponse](
+			httpClient,
+			baseURL+CloudServiceFinishPasskeyReauthProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("FinishPasskeyReauth")),
+			connect.WithClientOptions(opts...),
+		),
+		renamePasskey: connect.NewClient[v1.RenamePasskeyRequest, v1.RenamePasskeyResponse](
+			httpClient,
+			baseURL+CloudServiceRenamePasskeyProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("RenamePasskey")),
+			connect.WithClientOptions(opts...),
+		),
+		removePasskey: connect.NewClient[v1.RemovePasskeyRequest, v1.RemovePasskeyResponse](
+			httpClient,
+			baseURL+CloudServiceRemovePasskeyProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("RemovePasskey")),
+			connect.WithClientOptions(opts...),
+		),
+		beginEmailChange: connect.NewClient[v1.BeginEmailChangeRequest, v1.BeginEmailChangeResponse](
+			httpClient,
+			baseURL+CloudServiceBeginEmailChangeProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("BeginEmailChange")),
+			connect.WithClientOptions(opts...),
+		),
+		confirmEmailChange: connect.NewClient[v1.ConfirmEmailChangeRequest, v1.ConfirmEmailChangeResponse](
+			httpClient,
+			baseURL+CloudServiceConfirmEmailChangeProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("ConfirmEmailChange")),
+			connect.WithClientOptions(opts...),
+		),
+		beginOIDCLink: connect.NewClient[v1.BeginOIDCLinkRequest, v1.OIDCAuthorization](
+			httpClient,
+			baseURL+CloudServiceBeginOIDCLinkProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("BeginOIDCLink")),
+			connect.WithClientOptions(opts...),
+		),
+		beginOIDCReauth: connect.NewClient[v1.BeginOIDCReauthRequest, v1.OIDCAuthorization](
+			httpClient,
+			baseURL+CloudServiceBeginOIDCReauthProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("BeginOIDCReauth")),
+			connect.WithClientOptions(opts...),
+		),
+		removeOIDCIdentity: connect.NewClient[v1.RemoveOIDCIdentityRequest, v1.RemoveOIDCIdentityResponse](
+			httpClient,
+			baseURL+CloudServiceRemoveOIDCIdentityProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("RemoveOIDCIdentity")),
 			connect.WithClientOptions(opts...),
 		),
 		changePassword: connect.NewClient[v1.ChangePasswordRequest, v1.ChangePasswordResponse](
@@ -1310,6 +1485,18 @@ func NewCloudServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(cloudServiceMethods.ByName("DeleteChannel")),
 			connect.WithClientOptions(opts...),
 		),
+		createChannelPairing: connect.NewClient[v1.CreateChannelPairingRequest, v1.CreateChannelPairingResponse](
+			httpClient,
+			baseURL+CloudServiceCreateChannelPairingProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("CreateChannelPairing")),
+			connect.WithClientOptions(opts...),
+		),
+		checkChannelPairing: connect.NewClient[v1.CheckChannelPairingRequest, v1.CheckChannelPairingResponse](
+			httpClient,
+			baseURL+CloudServiceCheckChannelPairingProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("CheckChannelPairing")),
+			connect.WithClientOptions(opts...),
+		),
 		startWeChat: connect.NewClient[v1.StartWeChatRequest, v1.StartWeChatResponse](
 			httpClient,
 			baseURL+CloudServiceStartWeChatProcedure,
@@ -1497,6 +1684,21 @@ type cloudServiceClient struct {
 	reorderSidebar               *connect.Client[v1.ReorderSidebarRequest, v1.ReorderSidebarResponse]
 	moveSidebarConversation      *connect.Client[v1.MoveSidebarConversationRequest, v1.MoveSidebarConversationResponse]
 	getAuthMethods               *connect.Client[v1.GetAuthMethodsRequest, v1.GetAuthMethodsResponse]
+	getAccountSecurity           *connect.Client[v1.GetAccountSecurityRequest, v1.GetAccountSecurityResponse]
+	verifySecurityPassword       *connect.Client[v1.VerifySecurityPasswordRequest, v1.VerifySecurityPasswordResponse]
+	beginPasskeyRegistration     *connect.Client[v1.BeginPasskeyRegistrationRequest, v1.PasskeyOptions]
+	finishPasskeyRegistration    *connect.Client[v1.FinishPasskeyRegistrationRequest, v1.FinishPasskeyRegistrationResponse]
+	beginPasskeyLogin            *connect.Client[v1.BeginPasskeyLoginRequest, v1.PasskeyOptions]
+	finishPasskeyLogin           *connect.Client[v1.FinishPasskeyLoginRequest, v1.LoginResponse]
+	beginPasskeyReauth           *connect.Client[v1.BeginPasskeyReauthRequest, v1.PasskeyOptions]
+	finishPasskeyReauth          *connect.Client[v1.FinishPasskeyReauthRequest, v1.FinishPasskeyReauthResponse]
+	renamePasskey                *connect.Client[v1.RenamePasskeyRequest, v1.RenamePasskeyResponse]
+	removePasskey                *connect.Client[v1.RemovePasskeyRequest, v1.RemovePasskeyResponse]
+	beginEmailChange             *connect.Client[v1.BeginEmailChangeRequest, v1.BeginEmailChangeResponse]
+	confirmEmailChange           *connect.Client[v1.ConfirmEmailChangeRequest, v1.ConfirmEmailChangeResponse]
+	beginOIDCLink                *connect.Client[v1.BeginOIDCLinkRequest, v1.OIDCAuthorization]
+	beginOIDCReauth              *connect.Client[v1.BeginOIDCReauthRequest, v1.OIDCAuthorization]
+	removeOIDCIdentity           *connect.Client[v1.RemoveOIDCIdentityRequest, v1.RemoveOIDCIdentityResponse]
 	changePassword               *connect.Client[v1.ChangePasswordRequest, v1.ChangePasswordResponse]
 	listSessions                 *connect.Client[v1.ListSessionsRequest, v1.ListSessionsResponse]
 	revokeSession                *connect.Client[v1.RevokeSessionRequest, v1.RevokeSessionResponse]
@@ -1574,6 +1776,8 @@ type cloudServiceClient struct {
 	listChannels                 *connect.Client[v1.ListChannelsRequest, v1.ListChannelsResponse]
 	putChannel                   *connect.Client[v1.PutChannelRequest, v1.PutChannelResponse]
 	deleteChannel                *connect.Client[v1.DeleteChannelRequest, v1.DeleteChannelResponse]
+	createChannelPairing         *connect.Client[v1.CreateChannelPairingRequest, v1.CreateChannelPairingResponse]
+	checkChannelPairing          *connect.Client[v1.CheckChannelPairingRequest, v1.CheckChannelPairingResponse]
 	startWeChat                  *connect.Client[v1.StartWeChatRequest, v1.StartWeChatResponse]
 	checkWeChat                  *connect.Client[v1.CheckWeChatRequest, v1.CheckWeChatResponse]
 	getDiagnostics               *connect.Client[v1.GetDiagnosticsRequest, v1.GetDiagnosticsResponse]
@@ -1701,6 +1905,81 @@ func (c *cloudServiceClient) MoveSidebarConversation(ctx context.Context, req *c
 // GetAuthMethods calls clara.v1.CloudService.GetAuthMethods.
 func (c *cloudServiceClient) GetAuthMethods(ctx context.Context, req *connect.Request[v1.GetAuthMethodsRequest]) (*connect.Response[v1.GetAuthMethodsResponse], error) {
 	return c.getAuthMethods.CallUnary(ctx, req)
+}
+
+// GetAccountSecurity calls clara.v1.CloudService.GetAccountSecurity.
+func (c *cloudServiceClient) GetAccountSecurity(ctx context.Context, req *connect.Request[v1.GetAccountSecurityRequest]) (*connect.Response[v1.GetAccountSecurityResponse], error) {
+	return c.getAccountSecurity.CallUnary(ctx, req)
+}
+
+// VerifySecurityPassword calls clara.v1.CloudService.VerifySecurityPassword.
+func (c *cloudServiceClient) VerifySecurityPassword(ctx context.Context, req *connect.Request[v1.VerifySecurityPasswordRequest]) (*connect.Response[v1.VerifySecurityPasswordResponse], error) {
+	return c.verifySecurityPassword.CallUnary(ctx, req)
+}
+
+// BeginPasskeyRegistration calls clara.v1.CloudService.BeginPasskeyRegistration.
+func (c *cloudServiceClient) BeginPasskeyRegistration(ctx context.Context, req *connect.Request[v1.BeginPasskeyRegistrationRequest]) (*connect.Response[v1.PasskeyOptions], error) {
+	return c.beginPasskeyRegistration.CallUnary(ctx, req)
+}
+
+// FinishPasskeyRegistration calls clara.v1.CloudService.FinishPasskeyRegistration.
+func (c *cloudServiceClient) FinishPasskeyRegistration(ctx context.Context, req *connect.Request[v1.FinishPasskeyRegistrationRequest]) (*connect.Response[v1.FinishPasskeyRegistrationResponse], error) {
+	return c.finishPasskeyRegistration.CallUnary(ctx, req)
+}
+
+// BeginPasskeyLogin calls clara.v1.CloudService.BeginPasskeyLogin.
+func (c *cloudServiceClient) BeginPasskeyLogin(ctx context.Context, req *connect.Request[v1.BeginPasskeyLoginRequest]) (*connect.Response[v1.PasskeyOptions], error) {
+	return c.beginPasskeyLogin.CallUnary(ctx, req)
+}
+
+// FinishPasskeyLogin calls clara.v1.CloudService.FinishPasskeyLogin.
+func (c *cloudServiceClient) FinishPasskeyLogin(ctx context.Context, req *connect.Request[v1.FinishPasskeyLoginRequest]) (*connect.Response[v1.LoginResponse], error) {
+	return c.finishPasskeyLogin.CallUnary(ctx, req)
+}
+
+// BeginPasskeyReauth calls clara.v1.CloudService.BeginPasskeyReauth.
+func (c *cloudServiceClient) BeginPasskeyReauth(ctx context.Context, req *connect.Request[v1.BeginPasskeyReauthRequest]) (*connect.Response[v1.PasskeyOptions], error) {
+	return c.beginPasskeyReauth.CallUnary(ctx, req)
+}
+
+// FinishPasskeyReauth calls clara.v1.CloudService.FinishPasskeyReauth.
+func (c *cloudServiceClient) FinishPasskeyReauth(ctx context.Context, req *connect.Request[v1.FinishPasskeyReauthRequest]) (*connect.Response[v1.FinishPasskeyReauthResponse], error) {
+	return c.finishPasskeyReauth.CallUnary(ctx, req)
+}
+
+// RenamePasskey calls clara.v1.CloudService.RenamePasskey.
+func (c *cloudServiceClient) RenamePasskey(ctx context.Context, req *connect.Request[v1.RenamePasskeyRequest]) (*connect.Response[v1.RenamePasskeyResponse], error) {
+	return c.renamePasskey.CallUnary(ctx, req)
+}
+
+// RemovePasskey calls clara.v1.CloudService.RemovePasskey.
+func (c *cloudServiceClient) RemovePasskey(ctx context.Context, req *connect.Request[v1.RemovePasskeyRequest]) (*connect.Response[v1.RemovePasskeyResponse], error) {
+	return c.removePasskey.CallUnary(ctx, req)
+}
+
+// BeginEmailChange calls clara.v1.CloudService.BeginEmailChange.
+func (c *cloudServiceClient) BeginEmailChange(ctx context.Context, req *connect.Request[v1.BeginEmailChangeRequest]) (*connect.Response[v1.BeginEmailChangeResponse], error) {
+	return c.beginEmailChange.CallUnary(ctx, req)
+}
+
+// ConfirmEmailChange calls clara.v1.CloudService.ConfirmEmailChange.
+func (c *cloudServiceClient) ConfirmEmailChange(ctx context.Context, req *connect.Request[v1.ConfirmEmailChangeRequest]) (*connect.Response[v1.ConfirmEmailChangeResponse], error) {
+	return c.confirmEmailChange.CallUnary(ctx, req)
+}
+
+// BeginOIDCLink calls clara.v1.CloudService.BeginOIDCLink.
+func (c *cloudServiceClient) BeginOIDCLink(ctx context.Context, req *connect.Request[v1.BeginOIDCLinkRequest]) (*connect.Response[v1.OIDCAuthorization], error) {
+	return c.beginOIDCLink.CallUnary(ctx, req)
+}
+
+// BeginOIDCReauth calls clara.v1.CloudService.BeginOIDCReauth.
+func (c *cloudServiceClient) BeginOIDCReauth(ctx context.Context, req *connect.Request[v1.BeginOIDCReauthRequest]) (*connect.Response[v1.OIDCAuthorization], error) {
+	return c.beginOIDCReauth.CallUnary(ctx, req)
+}
+
+// RemoveOIDCIdentity calls clara.v1.CloudService.RemoveOIDCIdentity.
+func (c *cloudServiceClient) RemoveOIDCIdentity(ctx context.Context, req *connect.Request[v1.RemoveOIDCIdentityRequest]) (*connect.Response[v1.RemoveOIDCIdentityResponse], error) {
+	return c.removeOIDCIdentity.CallUnary(ctx, req)
 }
 
 // ChangePassword calls clara.v1.CloudService.ChangePassword.
@@ -2090,6 +2369,16 @@ func (c *cloudServiceClient) DeleteChannel(ctx context.Context, req *connect.Req
 	return c.deleteChannel.CallUnary(ctx, req)
 }
 
+// CreateChannelPairing calls clara.v1.CloudService.CreateChannelPairing.
+func (c *cloudServiceClient) CreateChannelPairing(ctx context.Context, req *connect.Request[v1.CreateChannelPairingRequest]) (*connect.Response[v1.CreateChannelPairingResponse], error) {
+	return c.createChannelPairing.CallUnary(ctx, req)
+}
+
+// CheckChannelPairing calls clara.v1.CloudService.CheckChannelPairing.
+func (c *cloudServiceClient) CheckChannelPairing(ctx context.Context, req *connect.Request[v1.CheckChannelPairingRequest]) (*connect.Response[v1.CheckChannelPairingResponse], error) {
+	return c.checkChannelPairing.CallUnary(ctx, req)
+}
+
 // StartWeChat calls clara.v1.CloudService.StartWeChat.
 func (c *cloudServiceClient) StartWeChat(ctx context.Context, req *connect.Request[v1.StartWeChatRequest]) (*connect.Response[v1.StartWeChatResponse], error) {
 	return c.startWeChat.CallUnary(ctx, req)
@@ -2268,10 +2557,40 @@ type CloudServiceHandler interface {
 	ReorderSidebar(context.Context, *connect.Request[v1.ReorderSidebarRequest]) (*connect.Response[v1.ReorderSidebarResponse], error)
 	// MoveSidebarConversation 按版本将指定会话移到目标分组，并可同时设置目标列表的顺序。
 	MoveSidebarConversation(context.Context, *connect.Request[v1.MoveSidebarConversationRequest]) (*connect.Response[v1.MoveSidebarConversationResponse], error)
-	// GetAuthMethods 查询站点是否开放密码注册及已启用的 OpenID Connect 登录方式。
+	// GetAuthMethods 查询站点提供的注册和登录方式。
 	//
 	// 此接口无需会话令牌。
 	GetAuthMethods(context.Context, *connect.Request[v1.GetAuthMethodsRequest]) (*connect.Response[v1.GetAuthMethodsResponse], error)
+	// GetAccountSecurity 读取当前账号的登录方式及敏感操作状态。
+	GetAccountSecurity(context.Context, *connect.Request[v1.GetAccountSecurityRequest]) (*connect.Response[v1.GetAccountSecurityResponse], error)
+	// VerifySecurityPassword 用当前密码复核本次会话的身份。
+	VerifySecurityPassword(context.Context, *connect.Request[v1.VerifySecurityPasswordRequest]) (*connect.Response[v1.VerifySecurityPasswordResponse], error)
+	// BeginPasskeyRegistration 为当前账号开始通行密钥注册。
+	BeginPasskeyRegistration(context.Context, *connect.Request[v1.BeginPasskeyRegistrationRequest]) (*connect.Response[v1.PasskeyOptions], error)
+	// FinishPasskeyRegistration 验证并保存当前账号的新通行密钥。
+	FinishPasskeyRegistration(context.Context, *connect.Request[v1.FinishPasskeyRegistrationRequest]) (*connect.Response[v1.FinishPasskeyRegistrationResponse], error)
+	// BeginPasskeyLogin 开始一次无邮箱的通行密钥登录。此接口无需登录。
+	BeginPasskeyLogin(context.Context, *connect.Request[v1.BeginPasskeyLoginRequest]) (*connect.Response[v1.PasskeyOptions], error)
+	// FinishPasskeyLogin 验证通行密钥并建立会话。此接口无需登录。
+	FinishPasskeyLogin(context.Context, *connect.Request[v1.FinishPasskeyLoginRequest]) (*connect.Response[v1.LoginResponse], error)
+	// BeginPasskeyReauth 开始通行密钥身份复核。
+	BeginPasskeyReauth(context.Context, *connect.Request[v1.BeginPasskeyReauthRequest]) (*connect.Response[v1.PasskeyOptions], error)
+	// FinishPasskeyReauth 用已绑定的通行密钥复核当前会话。
+	FinishPasskeyReauth(context.Context, *connect.Request[v1.FinishPasskeyReauthRequest]) (*connect.Response[v1.FinishPasskeyReauthResponse], error)
+	// RenamePasskey 修改当前账号所属通行密钥的名称。
+	RenamePasskey(context.Context, *connect.Request[v1.RenamePasskeyRequest]) (*connect.Response[v1.RenamePasskeyResponse], error)
+	// RemovePasskey 移除当前账号的通行密钥。
+	RemovePasskey(context.Context, *connect.Request[v1.RemovePasskeyRequest]) (*connect.Response[v1.RemovePasskeyResponse], error)
+	// BeginEmailChange 向新邮箱发送换绑验证码。
+	BeginEmailChange(context.Context, *connect.Request[v1.BeginEmailChangeRequest]) (*connect.Response[v1.BeginEmailChangeResponse], error)
+	// ConfirmEmailChange 验证新邮箱并保存，保留当前会话。
+	ConfirmEmailChange(context.Context, *connect.Request[v1.ConfirmEmailChangeRequest]) (*connect.Response[v1.ConfirmEmailChangeResponse], error)
+	// BeginOIDCLink 开始将指定提供方的身份关联到当前账号。
+	BeginOIDCLink(context.Context, *connect.Request[v1.BeginOIDCLinkRequest]) (*connect.Response[v1.OIDCAuthorization], error)
+	// BeginOIDCReauth 用已关联的提供方开始身份复核。
+	BeginOIDCReauth(context.Context, *connect.Request[v1.BeginOIDCReauthRequest]) (*connect.Response[v1.OIDCAuthorization], error)
+	// RemoveOIDCIdentity 移除当前账号的第三方登录关联。
+	RemoveOIDCIdentity(context.Context, *connect.Request[v1.RemoveOIDCIdentityRequest]) (*connect.Response[v1.RemoveOIDCIdentityResponse], error)
 	// ChangePassword 校验旧密码并设置新密码。
 	ChangePassword(context.Context, *connect.Request[v1.ChangePasswordRequest]) (*connect.Response[v1.ChangePasswordResponse], error)
 	// ListSessions 列出当前账号尚未过期的登录会话。
@@ -2448,12 +2767,16 @@ type CloudServiceHandler interface {
 	GetAutomationInboxToken(context.Context, *connect.Request[v1.GetAutomationInboxTokenRequest]) (*connect.Response[v1.GetAutomationInboxTokenResponse], error)
 	// RotateAutomationInboxToken 为 HTTP 自动化收件箱轮换令牌。
 	RotateAutomationInboxToken(context.Context, *connect.Request[v1.RotateAutomationInboxTokenRequest]) (*connect.Response[v1.RotateAutomationInboxTokenResponse], error)
-	// ListChannels 列出当前账号配置的外部消息渠道。
+	// ListChannels 列出当前账号的外部消息渠道和部署已配置的共享聊天机器人。
 	ListChannels(context.Context, *connect.Request[v1.ListChannelsRequest]) (*connect.Response[v1.ListChannelsResponse], error)
-	// PutChannel 创建或更新当前账号的一项外部消息渠道。
+	// PutChannel 保存微信渠道，或暂停、启用当前账号的已有绑定。
 	PutChannel(context.Context, *connect.Request[v1.PutChannelRequest]) (*connect.Response[v1.PutChannelResponse], error)
 	// DeleteChannel 删除指定外部消息渠道。
 	DeleteChannel(context.Context, *connect.Request[v1.DeleteChannelRequest]) (*connect.Response[v1.DeleteChannelResponse], error)
+	// CreateChannelPairing 为当前账号签发 Telegram 或企业微信配对码。
+	CreateChannelPairing(context.Context, *connect.Request[v1.CreateChannelPairingRequest]) (*connect.Response[v1.CreateChannelPairingResponse], error)
+	// CheckChannelPairing 查询当前账号所签发的配对码状态。
+	CheckChannelPairing(context.Context, *connect.Request[v1.CheckChannelPairingRequest]) (*connect.Response[v1.CheckChannelPairingResponse], error)
 	// StartWeChat 发起微信渠道的二维码登录。
 	StartWeChat(context.Context, *connect.Request[v1.StartWeChatRequest]) (*connect.Response[v1.StartWeChatResponse], error)
 	// CheckWeChat 查询微信扫码登录进度，确认后保存渠道。
@@ -2686,6 +3009,96 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 		CloudServiceGetAuthMethodsProcedure,
 		svc.GetAuthMethods,
 		connect.WithSchema(cloudServiceMethods.ByName("GetAuthMethods")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceGetAccountSecurityHandler := connect.NewUnaryHandler(
+		CloudServiceGetAccountSecurityProcedure,
+		svc.GetAccountSecurity,
+		connect.WithSchema(cloudServiceMethods.ByName("GetAccountSecurity")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceVerifySecurityPasswordHandler := connect.NewUnaryHandler(
+		CloudServiceVerifySecurityPasswordProcedure,
+		svc.VerifySecurityPassword,
+		connect.WithSchema(cloudServiceMethods.ByName("VerifySecurityPassword")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceBeginPasskeyRegistrationHandler := connect.NewUnaryHandler(
+		CloudServiceBeginPasskeyRegistrationProcedure,
+		svc.BeginPasskeyRegistration,
+		connect.WithSchema(cloudServiceMethods.ByName("BeginPasskeyRegistration")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceFinishPasskeyRegistrationHandler := connect.NewUnaryHandler(
+		CloudServiceFinishPasskeyRegistrationProcedure,
+		svc.FinishPasskeyRegistration,
+		connect.WithSchema(cloudServiceMethods.ByName("FinishPasskeyRegistration")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceBeginPasskeyLoginHandler := connect.NewUnaryHandler(
+		CloudServiceBeginPasskeyLoginProcedure,
+		svc.BeginPasskeyLogin,
+		connect.WithSchema(cloudServiceMethods.ByName("BeginPasskeyLogin")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceFinishPasskeyLoginHandler := connect.NewUnaryHandler(
+		CloudServiceFinishPasskeyLoginProcedure,
+		svc.FinishPasskeyLogin,
+		connect.WithSchema(cloudServiceMethods.ByName("FinishPasskeyLogin")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceBeginPasskeyReauthHandler := connect.NewUnaryHandler(
+		CloudServiceBeginPasskeyReauthProcedure,
+		svc.BeginPasskeyReauth,
+		connect.WithSchema(cloudServiceMethods.ByName("BeginPasskeyReauth")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceFinishPasskeyReauthHandler := connect.NewUnaryHandler(
+		CloudServiceFinishPasskeyReauthProcedure,
+		svc.FinishPasskeyReauth,
+		connect.WithSchema(cloudServiceMethods.ByName("FinishPasskeyReauth")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceRenamePasskeyHandler := connect.NewUnaryHandler(
+		CloudServiceRenamePasskeyProcedure,
+		svc.RenamePasskey,
+		connect.WithSchema(cloudServiceMethods.ByName("RenamePasskey")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceRemovePasskeyHandler := connect.NewUnaryHandler(
+		CloudServiceRemovePasskeyProcedure,
+		svc.RemovePasskey,
+		connect.WithSchema(cloudServiceMethods.ByName("RemovePasskey")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceBeginEmailChangeHandler := connect.NewUnaryHandler(
+		CloudServiceBeginEmailChangeProcedure,
+		svc.BeginEmailChange,
+		connect.WithSchema(cloudServiceMethods.ByName("BeginEmailChange")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceConfirmEmailChangeHandler := connect.NewUnaryHandler(
+		CloudServiceConfirmEmailChangeProcedure,
+		svc.ConfirmEmailChange,
+		connect.WithSchema(cloudServiceMethods.ByName("ConfirmEmailChange")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceBeginOIDCLinkHandler := connect.NewUnaryHandler(
+		CloudServiceBeginOIDCLinkProcedure,
+		svc.BeginOIDCLink,
+		connect.WithSchema(cloudServiceMethods.ByName("BeginOIDCLink")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceBeginOIDCReauthHandler := connect.NewUnaryHandler(
+		CloudServiceBeginOIDCReauthProcedure,
+		svc.BeginOIDCReauth,
+		connect.WithSchema(cloudServiceMethods.ByName("BeginOIDCReauth")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceRemoveOIDCIdentityHandler := connect.NewUnaryHandler(
+		CloudServiceRemoveOIDCIdentityProcedure,
+		svc.RemoveOIDCIdentity,
+		connect.WithSchema(cloudServiceMethods.ByName("RemoveOIDCIdentity")),
 		connect.WithHandlerOptions(opts...),
 	)
 	cloudServiceChangePasswordHandler := connect.NewUnaryHandler(
@@ -3150,6 +3563,18 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(cloudServiceMethods.ByName("DeleteChannel")),
 		connect.WithHandlerOptions(opts...),
 	)
+	cloudServiceCreateChannelPairingHandler := connect.NewUnaryHandler(
+		CloudServiceCreateChannelPairingProcedure,
+		svc.CreateChannelPairing,
+		connect.WithSchema(cloudServiceMethods.ByName("CreateChannelPairing")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceCheckChannelPairingHandler := connect.NewUnaryHandler(
+		CloudServiceCheckChannelPairingProcedure,
+		svc.CheckChannelPairing,
+		connect.WithSchema(cloudServiceMethods.ByName("CheckChannelPairing")),
+		connect.WithHandlerOptions(opts...),
+	)
 	cloudServiceStartWeChatHandler := connect.NewUnaryHandler(
 		CloudServiceStartWeChatProcedure,
 		svc.StartWeChat,
@@ -3354,6 +3779,36 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 			cloudServiceMoveSidebarConversationHandler.ServeHTTP(w, r)
 		case CloudServiceGetAuthMethodsProcedure:
 			cloudServiceGetAuthMethodsHandler.ServeHTTP(w, r)
+		case CloudServiceGetAccountSecurityProcedure:
+			cloudServiceGetAccountSecurityHandler.ServeHTTP(w, r)
+		case CloudServiceVerifySecurityPasswordProcedure:
+			cloudServiceVerifySecurityPasswordHandler.ServeHTTP(w, r)
+		case CloudServiceBeginPasskeyRegistrationProcedure:
+			cloudServiceBeginPasskeyRegistrationHandler.ServeHTTP(w, r)
+		case CloudServiceFinishPasskeyRegistrationProcedure:
+			cloudServiceFinishPasskeyRegistrationHandler.ServeHTTP(w, r)
+		case CloudServiceBeginPasskeyLoginProcedure:
+			cloudServiceBeginPasskeyLoginHandler.ServeHTTP(w, r)
+		case CloudServiceFinishPasskeyLoginProcedure:
+			cloudServiceFinishPasskeyLoginHandler.ServeHTTP(w, r)
+		case CloudServiceBeginPasskeyReauthProcedure:
+			cloudServiceBeginPasskeyReauthHandler.ServeHTTP(w, r)
+		case CloudServiceFinishPasskeyReauthProcedure:
+			cloudServiceFinishPasskeyReauthHandler.ServeHTTP(w, r)
+		case CloudServiceRenamePasskeyProcedure:
+			cloudServiceRenamePasskeyHandler.ServeHTTP(w, r)
+		case CloudServiceRemovePasskeyProcedure:
+			cloudServiceRemovePasskeyHandler.ServeHTTP(w, r)
+		case CloudServiceBeginEmailChangeProcedure:
+			cloudServiceBeginEmailChangeHandler.ServeHTTP(w, r)
+		case CloudServiceConfirmEmailChangeProcedure:
+			cloudServiceConfirmEmailChangeHandler.ServeHTTP(w, r)
+		case CloudServiceBeginOIDCLinkProcedure:
+			cloudServiceBeginOIDCLinkHandler.ServeHTTP(w, r)
+		case CloudServiceBeginOIDCReauthProcedure:
+			cloudServiceBeginOIDCReauthHandler.ServeHTTP(w, r)
+		case CloudServiceRemoveOIDCIdentityProcedure:
+			cloudServiceRemoveOIDCIdentityHandler.ServeHTTP(w, r)
 		case CloudServiceChangePasswordProcedure:
 			cloudServiceChangePasswordHandler.ServeHTTP(w, r)
 		case CloudServiceListSessionsProcedure:
@@ -3508,6 +3963,10 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 			cloudServicePutChannelHandler.ServeHTTP(w, r)
 		case CloudServiceDeleteChannelProcedure:
 			cloudServiceDeleteChannelHandler.ServeHTTP(w, r)
+		case CloudServiceCreateChannelPairingProcedure:
+			cloudServiceCreateChannelPairingHandler.ServeHTTP(w, r)
+		case CloudServiceCheckChannelPairingProcedure:
+			cloudServiceCheckChannelPairingHandler.ServeHTTP(w, r)
 		case CloudServiceStartWeChatProcedure:
 			cloudServiceStartWeChatHandler.ServeHTTP(w, r)
 		case CloudServiceCheckWeChatProcedure:
@@ -3649,6 +4108,66 @@ func (UnimplementedCloudServiceHandler) MoveSidebarConversation(context.Context,
 
 func (UnimplementedCloudServiceHandler) GetAuthMethods(context.Context, *connect.Request[v1.GetAuthMethodsRequest]) (*connect.Response[v1.GetAuthMethodsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.GetAuthMethods is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) GetAccountSecurity(context.Context, *connect.Request[v1.GetAccountSecurityRequest]) (*connect.Response[v1.GetAccountSecurityResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.GetAccountSecurity is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) VerifySecurityPassword(context.Context, *connect.Request[v1.VerifySecurityPasswordRequest]) (*connect.Response[v1.VerifySecurityPasswordResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.VerifySecurityPassword is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) BeginPasskeyRegistration(context.Context, *connect.Request[v1.BeginPasskeyRegistrationRequest]) (*connect.Response[v1.PasskeyOptions], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.BeginPasskeyRegistration is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) FinishPasskeyRegistration(context.Context, *connect.Request[v1.FinishPasskeyRegistrationRequest]) (*connect.Response[v1.FinishPasskeyRegistrationResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.FinishPasskeyRegistration is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) BeginPasskeyLogin(context.Context, *connect.Request[v1.BeginPasskeyLoginRequest]) (*connect.Response[v1.PasskeyOptions], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.BeginPasskeyLogin is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) FinishPasskeyLogin(context.Context, *connect.Request[v1.FinishPasskeyLoginRequest]) (*connect.Response[v1.LoginResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.FinishPasskeyLogin is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) BeginPasskeyReauth(context.Context, *connect.Request[v1.BeginPasskeyReauthRequest]) (*connect.Response[v1.PasskeyOptions], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.BeginPasskeyReauth is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) FinishPasskeyReauth(context.Context, *connect.Request[v1.FinishPasskeyReauthRequest]) (*connect.Response[v1.FinishPasskeyReauthResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.FinishPasskeyReauth is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) RenamePasskey(context.Context, *connect.Request[v1.RenamePasskeyRequest]) (*connect.Response[v1.RenamePasskeyResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.RenamePasskey is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) RemovePasskey(context.Context, *connect.Request[v1.RemovePasskeyRequest]) (*connect.Response[v1.RemovePasskeyResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.RemovePasskey is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) BeginEmailChange(context.Context, *connect.Request[v1.BeginEmailChangeRequest]) (*connect.Response[v1.BeginEmailChangeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.BeginEmailChange is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) ConfirmEmailChange(context.Context, *connect.Request[v1.ConfirmEmailChangeRequest]) (*connect.Response[v1.ConfirmEmailChangeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.ConfirmEmailChange is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) BeginOIDCLink(context.Context, *connect.Request[v1.BeginOIDCLinkRequest]) (*connect.Response[v1.OIDCAuthorization], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.BeginOIDCLink is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) BeginOIDCReauth(context.Context, *connect.Request[v1.BeginOIDCReauthRequest]) (*connect.Response[v1.OIDCAuthorization], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.BeginOIDCReauth is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) RemoveOIDCIdentity(context.Context, *connect.Request[v1.RemoveOIDCIdentityRequest]) (*connect.Response[v1.RemoveOIDCIdentityResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.RemoveOIDCIdentity is not implemented"))
 }
 
 func (UnimplementedCloudServiceHandler) ChangePassword(context.Context, *connect.Request[v1.ChangePasswordRequest]) (*connect.Response[v1.ChangePasswordResponse], error) {
@@ -3957,6 +4476,14 @@ func (UnimplementedCloudServiceHandler) PutChannel(context.Context, *connect.Req
 
 func (UnimplementedCloudServiceHandler) DeleteChannel(context.Context, *connect.Request[v1.DeleteChannelRequest]) (*connect.Response[v1.DeleteChannelResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.DeleteChannel is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) CreateChannelPairing(context.Context, *connect.Request[v1.CreateChannelPairingRequest]) (*connect.Response[v1.CreateChannelPairingResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.CreateChannelPairing is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) CheckChannelPairing(context.Context, *connect.Request[v1.CheckChannelPairingRequest]) (*connect.Response[v1.CheckChannelPairingResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.CheckChannelPairing is not implemented"))
 }
 
 func (UnimplementedCloudServiceHandler) StartWeChat(context.Context, *connect.Request[v1.StartWeChatRequest]) (*connect.Response[v1.StartWeChatResponse], error) {

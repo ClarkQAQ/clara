@@ -82,6 +82,20 @@ func (_c *WikiPageCreate) SetNillableRevision(v *int64) *WikiPageCreate {
 	return _c
 }
 
+// SetMetadataRevision sets the "metadata_revision" field.
+func (_c *WikiPageCreate) SetMetadataRevision(v int64) *WikiPageCreate {
+	_c.mutation.SetMetadataRevision(v)
+	return _c
+}
+
+// SetNillableMetadataRevision sets the "metadata_revision" field if the given value is not nil.
+func (_c *WikiPageCreate) SetNillableMetadataRevision(v *int64) *WikiPageCreate {
+	if v != nil {
+		_c.SetMetadataRevision(*v)
+	}
+	return _c
+}
+
 // SetCreatedAt sets the "created_at" field.
 func (_c *WikiPageCreate) SetCreatedAt(v int64) *WikiPageCreate {
 	_c.mutation.SetCreatedAt(v)
@@ -162,6 +176,10 @@ func (_c *WikiPageCreate) defaults() {
 		v := wikipage.DefaultRevision
 		_c.mutation.SetRevision(v)
 	}
+	if _, ok := _c.mutation.MetadataRevision(); !ok {
+		v := wikipage.DefaultMetadataRevision
+		_c.mutation.SetMetadataRevision(v)
+	}
 	if _, ok := _c.mutation.DeletedAt(); !ok {
 		v := wikipage.DefaultDeletedAt
 		_c.mutation.SetDeletedAt(v)
@@ -190,6 +208,9 @@ func (_c *WikiPageCreate) check() error {
 	}
 	if _, ok := _c.mutation.Revision(); !ok {
 		return &ValidationError{Name: "revision", err: errors.New(`ent: missing required field "WikiPage.revision"`)}
+	}
+	if _, ok := _c.mutation.MetadataRevision(); !ok {
+		return &ValidationError{Name: "metadata_revision", err: errors.New(`ent: missing required field "WikiPage.metadata_revision"`)}
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "WikiPage.created_at"`)}
@@ -267,6 +288,10 @@ func (_c *WikiPageCreate) createSpec() (*WikiPage, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Revision(); ok {
 		_spec.SetField(wikipage.FieldRevision, field.TypeInt64, value)
 		_node.Revision = value
+	}
+	if value, ok := _c.mutation.MetadataRevision(); ok {
+		_spec.SetField(wikipage.FieldMetadataRevision, field.TypeInt64, value)
+		_node.MetadataRevision = value
 	}
 	if value, ok := _c.mutation.CreatedAt(); ok {
 		_spec.SetField(wikipage.FieldCreatedAt, field.TypeInt64, value)
@@ -424,6 +449,24 @@ func (u *WikiPageUpsert) UpdateRevision() *WikiPageUpsert {
 // AddRevision adds v to the "revision" field.
 func (u *WikiPageUpsert) AddRevision(v int64) *WikiPageUpsert {
 	u.Add(wikipage.FieldRevision, v)
+	return u
+}
+
+// SetMetadataRevision sets the "metadata_revision" field.
+func (u *WikiPageUpsert) SetMetadataRevision(v int64) *WikiPageUpsert {
+	u.Set(wikipage.FieldMetadataRevision, v)
+	return u
+}
+
+// UpdateMetadataRevision sets the "metadata_revision" field to the value that was provided on create.
+func (u *WikiPageUpsert) UpdateMetadataRevision() *WikiPageUpsert {
+	u.SetExcluded(wikipage.FieldMetadataRevision)
+	return u
+}
+
+// AddMetadataRevision adds v to the "metadata_revision" field.
+func (u *WikiPageUpsert) AddMetadataRevision(v int64) *WikiPageUpsert {
+	u.Add(wikipage.FieldMetadataRevision, v)
 	return u
 }
 
@@ -605,6 +648,27 @@ func (u *WikiPageUpsertOne) AddRevision(v int64) *WikiPageUpsertOne {
 func (u *WikiPageUpsertOne) UpdateRevision() *WikiPageUpsertOne {
 	return u.Update(func(s *WikiPageUpsert) {
 		s.UpdateRevision()
+	})
+}
+
+// SetMetadataRevision sets the "metadata_revision" field.
+func (u *WikiPageUpsertOne) SetMetadataRevision(v int64) *WikiPageUpsertOne {
+	return u.Update(func(s *WikiPageUpsert) {
+		s.SetMetadataRevision(v)
+	})
+}
+
+// AddMetadataRevision adds v to the "metadata_revision" field.
+func (u *WikiPageUpsertOne) AddMetadataRevision(v int64) *WikiPageUpsertOne {
+	return u.Update(func(s *WikiPageUpsert) {
+		s.AddMetadataRevision(v)
+	})
+}
+
+// UpdateMetadataRevision sets the "metadata_revision" field to the value that was provided on create.
+func (u *WikiPageUpsertOne) UpdateMetadataRevision() *WikiPageUpsertOne {
+	return u.Update(func(s *WikiPageUpsert) {
+		s.UpdateMetadataRevision()
 	})
 }
 
@@ -959,6 +1023,27 @@ func (u *WikiPageUpsertBulk) AddRevision(v int64) *WikiPageUpsertBulk {
 func (u *WikiPageUpsertBulk) UpdateRevision() *WikiPageUpsertBulk {
 	return u.Update(func(s *WikiPageUpsert) {
 		s.UpdateRevision()
+	})
+}
+
+// SetMetadataRevision sets the "metadata_revision" field.
+func (u *WikiPageUpsertBulk) SetMetadataRevision(v int64) *WikiPageUpsertBulk {
+	return u.Update(func(s *WikiPageUpsert) {
+		s.SetMetadataRevision(v)
+	})
+}
+
+// AddMetadataRevision adds v to the "metadata_revision" field.
+func (u *WikiPageUpsertBulk) AddMetadataRevision(v int64) *WikiPageUpsertBulk {
+	return u.Update(func(s *WikiPageUpsert) {
+		s.AddMetadataRevision(v)
+	})
+}
+
+// UpdateMetadataRevision sets the "metadata_revision" field to the value that was provided on create.
+func (u *WikiPageUpsertBulk) UpdateMetadataRevision() *WikiPageUpsertBulk {
+	return u.Update(func(s *WikiPageUpsert) {
+		s.UpdateMetadataRevision()
 	})
 }
 

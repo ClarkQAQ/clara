@@ -124,6 +124,9 @@ func (f Files) instructionRules(ctx context.Context, name corefs.Path) (string, 
 	if target.Scheme == "sftp" {
 		return corefs.InstructionsFrom(ctx, f, remotePath(target.Alias, "/"), name)
 	}
+	if pathIn(target.Path, WikiRoot) || pathIn(target.Path, SharedRoot) || pathIn(target.Path, SharedSkillsRoot) {
+		return "", nil
+	}
 	if target.Path == "/" || target.Path == InstructionsPath || target.Path == MemoryPath || target.Path == ProjectInstructionsPath || pathIn(target.Path, IndexRoot) {
 		return "", nil
 	}

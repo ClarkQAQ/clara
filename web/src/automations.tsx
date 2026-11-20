@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { ArrowUpRight, ChevronDown, ChevronRight, Eye, EyeOff, MoreHorizontal, Pause, Pencil, Play, Plus, RefreshCw, RotateCw, Trash2 } from 'lucide-react'
 import type { MessageInitShape } from '@bufbuild/protobuf'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { api, apiURL } from './api'
@@ -7,6 +6,10 @@ import { ConfirmAction, Dialog, type ConfirmActionOptions } from './dialog'
 import { useErrorReporter } from './error-provider'
 import { errorMessage, isFormError } from './errors'
 import { RoundedTextarea } from './form-controls'
+import {
+  ArrowUpRightIcon, CheckIcon, ChevronDownIcon, ChevronRightIcon, ClockIcon, CopyIcon, DotsIcon,
+  EditIcon, EyeIcon, EyeOffIcon, PauseIcon, PlayIcon, PlusIcon, RefreshIcon, TrashIcon,
+} from './openai-icons'
 import { dateLabel, EditDialog, field, Pager, PanelStatus, usePagination } from './panels'
 import { SidebarMenu, type SidebarMenuItem } from './sidebar-menu'
 import { TooltipButton } from './tooltip'
@@ -164,18 +167,18 @@ export function AutomationMenu({ item, label, store, edit, open }: {
   }
 
   const items: SidebarMenuItem[] = [
-    { id: 'toggle', label: item.enabled ? '暂停' : '继续', icon: item.enabled ? <Pause /> : <Play />, action: action(() => void store.toggle(item)) },
+    { id: 'toggle', label: item.enabled ? '暂停' : '继续', icon: item.enabled ? <PauseIcon /> : <PlayIcon />, action: action(() => void store.toggle(item)) },
   ]
   if ((item.trigger.case ?? 'cron') === 'cron') {
-    items.push({ id: 'run', label: '立即运行', icon: <RotateCw />, action: action(() => void store.run(item)) })
+    items.push({ id: 'run', label: '立即运行', icon: <PlayIcon />, action: action(() => void store.run(item)) })
   }
-  items.push({ id: 'edit', label: '编辑', icon: <Pencil />, action: action(edit) })
-  items.push({ id: 'delete', label: '删除', icon: <Trash2 />, danger: true, separated: true, action: action(() => store.remove(item)) })
+  items.push({ id: 'edit', label: '编辑', icon: <EditIcon />, action: action(edit) })
+  items.push({ id: 'delete', label: '删除', icon: <TrashIcon />, danger: true, separated: true, action: action(() => store.remove(item)) })
 
   return <>
     <TooltipButton className="icon automation-rule-menu" label={label} tooltip="任务选项" aria-haspopup="menu"
       aria-expanded={!!anchor} disabled={store.busy} onClick={event => setAnchor(anchor ? undefined : event.currentTarget)}>
-      <MoreHorizontal aria-hidden="true" />
+      <DotsIcon />
     </TooltipButton>
     {anchor && <SidebarMenu anchor={anchor} close={() => setAnchor(undefined)} label={label} items={items} />}
   </>
@@ -192,7 +195,10 @@ export function AutomationsPage({ item, draft, edit, close, pick, store }: {
   return <section className="library-page automation-page">
     {item ? <div className="automation-detail">
       <header className="library-heading automation-detail-heading">
-        <div><h1>{item.title}</h1><p className="subtle">{triggerLabels[trigger]} · {item.enabled ? '已启用' : '已暂停'}</p></div>
+        <div className="automation-detail-title">
+          <h1>{item.title}</h1>
+          <p>{triggerLabels[trigger]} · {item.enabled ? '已启用' : '已暂停'}</p>
+        </div>
         <div className="library-actions automation-detail-actions">
           <button type="button" className="primary" disabled={store.busy} onClick={() => edit(item)}>编辑任务</button>
           <button type="button" className="chip" disabled={store.busy} onClick={() => void store.toggle(item)}>{item.enabled ? '暂停' : '启用'}</button>
@@ -201,7 +207,7 @@ export function AutomationsPage({ item, draft, edit, close, pick, store }: {
             onClick={event => {
               event.currentTarget.focus({ preventScroll: true })
               store.remove(item)
-            }}><Trash2 aria-hidden="true" /></TooltipButton>
+            }}><TrashIcon /></TooltipButton>
         </div>
       </header>
       {store.notice?.automationId === item.id && <div role="status" className="automation-notice">{store.notice.text}</div>}
@@ -221,13 +227,15 @@ export function AutomationsPage({ item, draft, edit, close, pick, store }: {
       </div>
       {trigger !== 'cron' && <AutomationMessages key={item.id} item={item} refreshAutomation={imap ? store.refresh : undefined} />}
     </div> : <div className="schedule-empty">
-      <header className="library-heading"><h1>安排任务</h1>
-        <button type="button" className="primary inline" onClick={() => edit(emptyAutomationDraft())}><Plus />新建任务</button>
+      <header className="automation-empty-heading">
+        <span className="automation-empty-icon" aria-hidden="true"><ClockIcon /></span>
+        <h1>安排任务</h1>
+        <button type="button" className="primary inline" onClick={() => edit(emptyAutomationDraft())}><PlusIcon />新建任务</button>
       </header>
       <div className="schedule-presets">
         {presets.map(preset => <button key={preset.title} type="button" onClick={() => edit(preset)}>
           <div><strong>{preset.title}</strong><small>{preset.prompt}</small></div>
-          <ArrowUpRight className="preset-arrow" aria-hidden="true" />
+          <ArrowUpRightIcon className="preset-arrow" />
         </button>)}
       </div>
     </div>}
@@ -340,7 +348,7 @@ function AutomationEditor({ draft, item, close, save, toggle, toggling }: {
 
 function Disclosure({ title, children, className }: { title: string; children: ReactNode; className?: string }) {
   return <details className={'automation-disclosure ' + (className ?? '')}>
-    <summary><ChevronRight aria-hidden="true" />{title}</summary>
+    <summary><ChevronRightIcon />{title}</summary>
     {children}
   </details>
 }
@@ -359,9 +367,12 @@ function CopyField({ label, value, copyLabel }: { label: string; value: string; 
     }
   }
 
+  const copied = copiedValue === value
   return <div className="automation-copy-field">
     <input aria-label={label} ref={input} readOnly value={value} onFocus={event => event.currentTarget.select()} />
-    <button type="button" className="chip" onClick={() => void copy()}>{copiedValue === value ? '已复制' : copyLabel}</button>
+    <button type="button" className="chip" onClick={() => void copy()}>
+      {copied ? <CheckIcon /> : <CopyIcon />}{copied ? '已复制' : copyLabel}
+    </button>
   </div>
 }
 
@@ -380,7 +391,7 @@ function InboxEndpoint({ automationId, confirm }: { automationId: string; confir
     <div className="automation-address-actions">
       <CopyField label="收件地址" value={address} copyLabel="复制地址" />
       <button type="button" className="automation-disclosure-button" aria-expanded={open} aria-controls="automation-api-help" onClick={() => setOpen(!open)}>
-        {open ? <ChevronDown aria-hidden="true" /> : <ChevronRight aria-hidden="true" />}API 用法
+        {open ? <ChevronDownIcon /> : <ChevronRightIcon />}API 用法
       </button>
     </div>
     <div id="automation-api-help" className="automation-api" hidden={!open}>
@@ -450,11 +461,11 @@ function InboxCredential({ automationId, confirm }: { automationId: string; conf
           value={token ?? ''} placeholder={token ? undefined : placeholder} />
         <TooltipButton className="icon" label={visible ? '隐藏令牌' : '显示令牌'} disabled={!token}
           onClick={() => setVisible(!visible)}>
-          {visible ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+          {visible ? <EyeOffIcon /> : <EyeIcon />}
         </TooltipButton>
       </div>
       <button type="button" className="chip" aria-label="复制令牌" disabled={!token} onClick={() => { if (token) void copy(token) }}>
-        {copied ? '已复制' : '复制令牌'}
+        {copied ? <CheckIcon /> : <CopyIcon />}{copied ? '已复制' : '复制令牌'}
       </button>
       <button type="button" className="chip" onClick={event => {
         event.currentTarget.focus({ preventScroll: true })
@@ -577,10 +588,10 @@ function AutomationMessages({ item, refreshAutomation }: {
     <header className="automation-message-heading">
       <h2>收件箱</h2>
       <div className="automation-inbox-actions">
-        <button type="button" className="plain inline" aria-label="刷新收件箱" disabled={panel.busy}
-          onClick={() => refresh(true)}><RefreshCw aria-hidden="true" />刷新</button>
+        <button type="button" className="chip" aria-label="刷新收件箱" disabled={panel.busy}
+          onClick={() => refresh(true)}><RefreshIcon />刷新</button>
         <button type="button" className="primary inline" disabled={!item.enabled}
-          onClick={() => setAdd(true)}><Plus aria-hidden="true" />添加消息</button>
+          onClick={() => setAdd(true)}><PlusIcon />添加消息</button>
       </div>
     </header>
     {notice && <p role="status" className="automation-notice">{notice}</p>}
@@ -651,10 +662,10 @@ function AutomationMessageRow({ message, open, toggle, remove }: {
       <time dateTime={received.toISOString()}>{messageDateFormat.format(received)}</time>
       <span className="automation-message-status">{message.readByClara ? '已读' : '未读'}</span>
       <div className="automation-message-actions">
-        <TooltipButton className="icon" label={'删除消息 ' + subject} tooltip="删除消息" onClick={remove}><Trash2 aria-hidden="true" /></TooltipButton>
+        <TooltipButton className="icon" label={'删除消息 ' + subject} tooltip="删除消息" onClick={remove}><TrashIcon /></TooltipButton>
         <TooltipButton className="icon" label={(open ? '收起消息 ' : '展开消息 ') + subject} tooltip={open ? '收起' : '展开'}
           aria-expanded={open} aria-controls={detailsId} onClick={toggle}>
-          {open ? <ChevronDown className="automation-chevron-up" aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}
+          <ChevronDownIcon className={open ? 'automation-chevron-up' : undefined} />
         </TooltipButton>
       </div>
     </div>

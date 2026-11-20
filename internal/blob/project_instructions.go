@@ -8,7 +8,7 @@ import (
 
 	"clara-cloud/ent"
 	storedblob "clara-cloud/ent/blob"
-	"clara-cloud/ent/specialfile"
+	"clara-cloud/ent/file"
 )
 
 func (kind Scope) virtualTextFile() bool {
@@ -30,11 +30,11 @@ func DeleteProjectInstructions(ctx context.Context, tx *ent.Tx, account, project
 	if !validProjectInstructionsFile(name) {
 		return fs.ErrInvalid
 	}
-	filters := specialfile.And(specialfile.AccountIDEQ(account), specialfile.KindEQ(string(ProjectInstructions)), filePath(name))
-	if _, err := tx.Blob.Update().Where(storedblob.HasSpecialFilesWith(filters)).
+	filters := file.And(file.AccountIDEQ(account), file.KindEQ(string(ProjectInstructions)), filePath(name))
+	if _, err := tx.Blob.Update().Where(storedblob.HasFilesWith(filters)).
 		SetTouchedAt(time.Now().UnixMilli()).Save(ctx); err != nil {
 		return err
 	}
-	_, err := tx.SpecialFile.Delete().Where(filters).Exec(ctx)
+	_, err := tx.File.Delete().Where(filters).Exec(ctx)
 	return err
 }

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"hash/fnv"
 	"io/fs"
+	"maps"
 	"path"
 	"strconv"
 	"strings"
@@ -83,36 +84,47 @@ func putIndexDocument(ctx context.Context, tx *ent.Tx, digest string, body []byt
 		OnConflictColumns(indexdocument.FieldDigest).Ignore().Exec(ctx)
 }
 
+func ReadFrontmatter(body string, limit int, target any) bool {
+	header := strings.TrimPrefix(body[:min(len(body), limit)], "\uFEFF")
+	first, rest, hasLines := strings.Cut(header, "\n")
+	delimiter := strings.TrimSpace(first)
+	if !hasLines || delimiter != "---" && delimiter != "+++" {
+		return false
+	}
+	offset := 0
+	for line := range strings.SplitSeq(rest, "\n") {
+		closing := strings.TrimSpace(line)
+		if closing == delimiter || delimiter == "---" && closing == "..." {
+			decode := yaml.Unmarshal
+			if delimiter == "+++" {
+				decode = toml.Unmarshal
+			}
+			return decode([]byte(rest[:offset]), target) == nil
+		}
+		offset += len(line) + 1
+	}
+	return false
+}
+
 func indexMetadata(body string) (string, string, []string) {
+	_, title, description, tags := documentMetadata(body)
+	return title, description, tags
+}
+
+func documentMetadata(body string) (string, string, string, []string) {
 	var meta struct {
+		Type        string   `yaml:"type" toml:"type"`
 		Name        string   `yaml:"name" toml:"name"`
 		Title       string   `yaml:"title" toml:"title"`
 		Description string   `yaml:"description" toml:"description"`
 		Tags        []string `yaml:"tags" toml:"tags"`
 	}
-	const headerLimit = 32 << 10
-	header := strings.TrimPrefix(body[:min(len(body), headerLimit)], "\uFEFF")
-	first, rest, hasLines := strings.Cut(header, "\n")
-	delimiter := strings.TrimSuffix(first, "\r")
-	if hasLines && (delimiter == "---" || delimiter == "+++") {
-		offset := 0
-		for line := range strings.SplitSeq(rest, "\n") {
-			if closing := strings.TrimSuffix(line, "\r"); closing == delimiter || delimiter == "---" && closing == "..." {
-				decode := yaml.Unmarshal
-				if delimiter == "+++" {
-					decode = toml.Unmarshal
-				}
-				if err := decode([]byte(rest[:offset]), &meta); err != nil {
-					return "", "", []string{}
-				}
-				break
-			}
-			offset += len(line) + 1
-		}
+	if !ReadFrontmatter(body, 32<<10, &meta) {
+		return "", "", "", []string{}
 	}
-	name := strings.TrimSpace(meta.Name)
+	name := strings.TrimSpace(meta.Title)
 	if name == "" {
-		name = strings.TrimSpace(meta.Title)
+		name = strings.TrimSpace(meta.Name)
 	}
 	tags := make([]string, 0, min(len(meta.Tags), 20))
 	for _, raw := range meta.Tags {
@@ -123,7 +135,41 @@ func indexMetadata(body string) (string, string, []string) {
 			tags = append(tags, tag)
 		}
 	}
-	return indexLabel(name, 200), indexLabel(meta.Description, 600), tags
+	return indexLabel(meta.Type, 120), indexLabel(name, 200), indexLabel(meta.Description, 600), tags
+}
+
+func searchHeader(scope Scope, name, body string) string {
+	if scope != Index && !(scope == Skills && path.Base(name) == "skill.md") && !strings.HasSuffix(name, ".md") {
+		return ""
+	}
+	concept, title, description, tags := documentMetadata(body)
+	return strings.Join(append([]string{concept, title, description}, tags...), " ")
+}
+
+func (s *ScopedStore) entryView(entry fileEntry) Entry {
+	result := entry.Entry
+	if !strings.EqualFold(path.Ext(entry.Path), ".md") || entry.Mode.IsDir() {
+		return result
+	}
+	concept, name, description, tags := documentMetadata(entry.text)
+	if concept == "" && name == "" && description == "" && len(tags) == 0 {
+		return result
+	}
+	result.Meta = make(map[string]any, len(entry.Meta)+4)
+	maps.Copy(result.Meta, entry.Meta)
+	if concept != "" {
+		result.Meta["type"] = concept
+	}
+	if name != "" {
+		result.Meta["title"] = name
+	}
+	if description != "" {
+		result.Meta["description"] = description
+	}
+	if len(tags) != 0 {
+		result.Meta["tags"] = tags
+	}
+	return result
 }
 
 func indexLabel(text string, limit int) string {

@@ -89,6 +89,11 @@ func Revision(v int64) predicate.WikiPage {
 	return predicate.WikiPage(sql.FieldEQ(FieldRevision, v))
 }
 
+// MetadataRevision applies equality check predicate on the "metadata_revision" field. It's identical to MetadataRevisionEQ.
+func MetadataRevision(v int64) predicate.WikiPage {
+	return predicate.WikiPage(sql.FieldEQ(FieldMetadataRevision, v))
+}
+
 // CreatedAt applies equality check predicate on the "created_at" field. It's identical to CreatedAtEQ.
 func CreatedAt(v int64) predicate.WikiPage {
 	return predicate.WikiPage(sql.FieldEQ(FieldCreatedAt, v))
@@ -402,6 +407,46 @@ func RevisionLT(v int64) predicate.WikiPage {
 // RevisionLTE applies the LTE predicate on the "revision" field.
 func RevisionLTE(v int64) predicate.WikiPage {
 	return predicate.WikiPage(sql.FieldLTE(FieldRevision, v))
+}
+
+// MetadataRevisionEQ applies the EQ predicate on the "metadata_revision" field.
+func MetadataRevisionEQ(v int64) predicate.WikiPage {
+	return predicate.WikiPage(sql.FieldEQ(FieldMetadataRevision, v))
+}
+
+// MetadataRevisionNEQ applies the NEQ predicate on the "metadata_revision" field.
+func MetadataRevisionNEQ(v int64) predicate.WikiPage {
+	return predicate.WikiPage(sql.FieldNEQ(FieldMetadataRevision, v))
+}
+
+// MetadataRevisionIn applies the In predicate on the "metadata_revision" field.
+func MetadataRevisionIn(vs ...int64) predicate.WikiPage {
+	return predicate.WikiPage(sql.FieldIn(FieldMetadataRevision, vs...))
+}
+
+// MetadataRevisionNotIn applies the NotIn predicate on the "metadata_revision" field.
+func MetadataRevisionNotIn(vs ...int64) predicate.WikiPage {
+	return predicate.WikiPage(sql.FieldNotIn(FieldMetadataRevision, vs...))
+}
+
+// MetadataRevisionGT applies the GT predicate on the "metadata_revision" field.
+func MetadataRevisionGT(v int64) predicate.WikiPage {
+	return predicate.WikiPage(sql.FieldGT(FieldMetadataRevision, v))
+}
+
+// MetadataRevisionGTE applies the GTE predicate on the "metadata_revision" field.
+func MetadataRevisionGTE(v int64) predicate.WikiPage {
+	return predicate.WikiPage(sql.FieldGTE(FieldMetadataRevision, v))
+}
+
+// MetadataRevisionLT applies the LT predicate on the "metadata_revision" field.
+func MetadataRevisionLT(v int64) predicate.WikiPage {
+	return predicate.WikiPage(sql.FieldLT(FieldMetadataRevision, v))
+}
+
+// MetadataRevisionLTE applies the LTE predicate on the "metadata_revision" field.
+func MetadataRevisionLTE(v int64) predicate.WikiPage {
+	return predicate.WikiPage(sql.FieldLTE(FieldMetadataRevision, v))
 }
 
 // CreatedAtEQ applies the EQ predicate on the "created_at" field.

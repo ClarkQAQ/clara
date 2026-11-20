@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ChevronDown, FileText, Folder, Layers, Plus, Upload } from 'lucide-react'
+import { ChevronDownIcon, FileIcon, FolderIcon, PlusIcon, StackIcon, UploadIcon } from './openai-icons'
 import { SidebarMenu } from './sidebar-menu'
 
 export type KnowledgeCreateAction = 'page' | 'folder' | 'space' | 'upload'
@@ -17,13 +17,13 @@ export function KnowledgeCreateMenu({create, primary = false}: {
   return <>
     <button type="button" className={primary ? 'primary inline' : 'nav-row wiki-sidebar-create'} aria-haspopup="menu"
       aria-expanded={!!anchor} onClick={event => setAnchor(anchor ? undefined : event.currentTarget)}>
-      {primary ? <>创建 <ChevronDown /></> : <><Plus />创建</>}
+      {primary ? <>创建 <ChevronDownIcon /></> : <><PlusIcon />创建</>}
     </button>
     {anchor && <SidebarMenu anchor={anchor} close={() => setAnchor(undefined)} label="创建内容" items={[
-      {id:'page', label:'页面', icon:<FileText />, action:() => pick('page')},
-      {id:'folder', label:'文件夹', icon:<Folder />, separated:true, action:() => pick('folder')},
-      {id:'space', label:'资料空间', icon:<Layers />, action:() => pick('space')},
-      {id:'upload', label:'上传文件', icon:<Upload />, separated:true, action:() => pick('upload')},
+      {id:'page', label:'页面', icon:<FileIcon />, action:() => pick('page')},
+      {id:'folder', label:'文件夹', icon:<FolderIcon />, separated:true, action:() => pick('folder')},
+      {id:'space', label:'资料空间', icon:<StackIcon />, action:() => pick('space')},
+      {id:'upload', label:'上传文件', icon:<UploadIcon />, separated:true, action:() => pick('upload')},
     ]} />}
   </>
 }

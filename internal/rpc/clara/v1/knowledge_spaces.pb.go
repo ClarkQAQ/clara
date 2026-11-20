@@ -262,9 +262,10 @@ type KnowledgeSpace struct {
 	Invited   bool   `protobuf:"varint,7,opt,name=invited,proto3" json:"invited,omitempty"`
 	DeletedAt int64  `protobuf:"varint,8,opt,name=deleted_at,json=deletedAt,proto3" json:"deleted_at,omitempty"`
 	// 至少一名已加入且处于启用状态的协作者可访问此空间。
-	Shared        bool `protobuf:"varint,9,opt,name=shared,proto3" json:"shared,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Shared           bool  `protobuf:"varint,9,opt,name=shared,proto3" json:"shared,omitempty"`
+	MetadataRevision int64 `protobuf:"varint,10,opt,name=metadata_revision,json=metadataRevision,proto3" json:"metadata_revision,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *KnowledgeSpace) Reset() {
@@ -358,6 +359,13 @@ func (x *KnowledgeSpace) GetShared() bool {
 		return x.Shared
 	}
 	return false
+}
+
+func (x *KnowledgeSpace) GetMetadataRevision() int64 {
+	if x != nil {
+		return x.MetadataRevision
+	}
+	return 0
 }
 
 type ListKnowledgeTrashRequest struct {
@@ -698,12 +706,13 @@ func (x *CreateKnowledgeSpaceRequest) GetDescription() string {
 }
 
 type UpdateKnowledgeSpaceRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	SpaceId       string                 `protobuf:"bytes,1,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
-	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	Description   string                 `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state                protoimpl.MessageState `protogen:"open.v1"`
+	SpaceId              string                 `protobuf:"bytes,1,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
+	Name                 string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Description          string                 `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
+	BaseMetadataRevision *int64                 `protobuf:"varint,4,opt,name=base_metadata_revision,json=baseMetadataRevision,proto3,oneof" json:"base_metadata_revision,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *UpdateKnowledgeSpaceRequest) Reset() {
@@ -755,6 +764,13 @@ func (x *UpdateKnowledgeSpaceRequest) GetDescription() string {
 		return x.Description
 	}
 	return ""
+}
+
+func (x *UpdateKnowledgeSpaceRequest) GetBaseMetadataRevision() int64 {
+	if x != nil && x.BaseMetadataRevision != nil {
+		return *x.BaseMetadataRevision
+	}
+	return 0
 }
 
 type KnowledgeMember struct {
@@ -1218,10 +1234,11 @@ type KnowledgePage struct {
 	UpdatedAt   int64                  `protobuf:"varint,9,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
 	DeletedAt   int64                  `protobuf:"varint,10,opt,name=deleted_at,json=deletedAt,proto3" json:"deleted_at,omitempty"`
 	// 列表和搜索只返回摘要字段。
-	Markdown      string `protobuf:"bytes,11,opt,name=markdown,proto3" json:"markdown,omitempty"`
-	DocumentJson  string `protobuf:"bytes,12,opt,name=document_json,json=documentJson,proto3" json:"document_json,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Markdown         string `protobuf:"bytes,11,opt,name=markdown,proto3" json:"markdown,omitempty"`
+	DocumentJson     string `protobuf:"bytes,12,opt,name=document_json,json=documentJson,proto3" json:"document_json,omitempty"`
+	MetadataRevision int64  `protobuf:"varint,13,opt,name=metadata_revision,json=metadataRevision,proto3" json:"metadata_revision,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *KnowledgePage) Reset() {
@@ -1336,6 +1353,13 @@ func (x *KnowledgePage) GetDocumentJson() string {
 		return x.DocumentJson
 	}
 	return ""
+}
+
+func (x *KnowledgePage) GetMetadataRevision() int64 {
+	if x != nil {
+		return x.MetadataRevision
+	}
+	return 0
 }
 
 type ListKnowledgePagesRequest struct {
@@ -1723,16 +1747,17 @@ func (x *CreateKnowledgePageRequest) GetMarkdown() string {
 }
 
 type UpdateKnowledgePageRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	SpaceId       string                 `protobuf:"bytes,1,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
-	PageId        string                 `protobuf:"bytes,2,opt,name=page_id,json=pageId,proto3" json:"page_id,omitempty"`
-	ParentId      string                 `protobuf:"bytes,3,opt,name=parent_id,json=parentId,proto3" json:"parent_id,omitempty"`
-	Title         string                 `protobuf:"bytes,4,opt,name=title,proto3" json:"title,omitempty"`
-	Description   string                 `protobuf:"bytes,5,opt,name=description,proto3" json:"description,omitempty"`
-	Tags          []string               `protobuf:"bytes,6,rep,name=tags,proto3" json:"tags,omitempty"`
-	BaseRevision  int64                  `protobuf:"varint,7,opt,name=base_revision,json=baseRevision,proto3" json:"base_revision,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state                protoimpl.MessageState `protogen:"open.v1"`
+	SpaceId              string                 `protobuf:"bytes,1,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
+	PageId               string                 `protobuf:"bytes,2,opt,name=page_id,json=pageId,proto3" json:"page_id,omitempty"`
+	ParentId             string                 `protobuf:"bytes,3,opt,name=parent_id,json=parentId,proto3" json:"parent_id,omitempty"`
+	Title                string                 `protobuf:"bytes,4,opt,name=title,proto3" json:"title,omitempty"`
+	Description          string                 `protobuf:"bytes,5,opt,name=description,proto3" json:"description,omitempty"`
+	Tags                 []string               `protobuf:"bytes,6,rep,name=tags,proto3" json:"tags,omitempty"`
+	BaseRevision         int64                  `protobuf:"varint,7,opt,name=base_revision,json=baseRevision,proto3" json:"base_revision,omitempty"`
+	BaseMetadataRevision *int64                 `protobuf:"varint,8,opt,name=base_metadata_revision,json=baseMetadataRevision,proto3,oneof" json:"base_metadata_revision,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *UpdateKnowledgePageRequest) Reset() {
@@ -1814,608 +1839,11 @@ func (x *UpdateKnowledgePageRequest) GetBaseRevision() int64 {
 	return 0
 }
 
-type KnowledgePageVersion struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Revision      int64                  `protobuf:"varint,1,opt,name=revision,proto3" json:"revision,omitempty"`
-	CreatedAt     int64                  `protobuf:"varint,2,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	Kind          string                 `protobuf:"bytes,3,opt,name=kind,proto3" json:"kind,omitempty"`
-	Author        string                 `protobuf:"bytes,4,opt,name=author,proto3" json:"author,omitempty"`
-	Markdown      string                 `protobuf:"bytes,5,opt,name=markdown,proto3" json:"markdown,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *KnowledgePageVersion) Reset() {
-	*x = KnowledgePageVersion{}
-	mi := &file_clara_v1_knowledge_spaces_proto_msgTypes[29]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *KnowledgePageVersion) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*KnowledgePageVersion) ProtoMessage() {}
-
-func (x *KnowledgePageVersion) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_knowledge_spaces_proto_msgTypes[29]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use KnowledgePageVersion.ProtoReflect.Descriptor instead.
-func (*KnowledgePageVersion) Descriptor() ([]byte, []int) {
-	return file_clara_v1_knowledge_spaces_proto_rawDescGZIP(), []int{29}
-}
-
-func (x *KnowledgePageVersion) GetRevision() int64 {
-	if x != nil {
-		return x.Revision
+func (x *UpdateKnowledgePageRequest) GetBaseMetadataRevision() int64 {
+	if x != nil && x.BaseMetadataRevision != nil {
+		return *x.BaseMetadataRevision
 	}
 	return 0
-}
-
-func (x *KnowledgePageVersion) GetCreatedAt() int64 {
-	if x != nil {
-		return x.CreatedAt
-	}
-	return 0
-}
-
-func (x *KnowledgePageVersion) GetKind() string {
-	if x != nil {
-		return x.Kind
-	}
-	return ""
-}
-
-func (x *KnowledgePageVersion) GetAuthor() string {
-	if x != nil {
-		return x.Author
-	}
-	return ""
-}
-
-func (x *KnowledgePageVersion) GetMarkdown() string {
-	if x != nil {
-		return x.Markdown
-	}
-	return ""
-}
-
-type ListKnowledgePageVersionsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	SpaceId       string                 `protobuf:"bytes,1,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
-	PageId        string                 `protobuf:"bytes,2,opt,name=page_id,json=pageId,proto3" json:"page_id,omitempty"`
-	Cursor        string                 `protobuf:"bytes,3,opt,name=cursor,proto3" json:"cursor,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListKnowledgePageVersionsRequest) Reset() {
-	*x = ListKnowledgePageVersionsRequest{}
-	mi := &file_clara_v1_knowledge_spaces_proto_msgTypes[30]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListKnowledgePageVersionsRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListKnowledgePageVersionsRequest) ProtoMessage() {}
-
-func (x *ListKnowledgePageVersionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_knowledge_spaces_proto_msgTypes[30]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListKnowledgePageVersionsRequest.ProtoReflect.Descriptor instead.
-func (*ListKnowledgePageVersionsRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_knowledge_spaces_proto_rawDescGZIP(), []int{30}
-}
-
-func (x *ListKnowledgePageVersionsRequest) GetSpaceId() string {
-	if x != nil {
-		return x.SpaceId
-	}
-	return ""
-}
-
-func (x *ListKnowledgePageVersionsRequest) GetPageId() string {
-	if x != nil {
-		return x.PageId
-	}
-	return ""
-}
-
-func (x *ListKnowledgePageVersionsRequest) GetCursor() string {
-	if x != nil {
-		return x.Cursor
-	}
-	return ""
-}
-
-type ListKnowledgePageVersionsResponse struct {
-	state         protoimpl.MessageState  `protogen:"open.v1"`
-	Versions      []*KnowledgePageVersion `protobuf:"bytes,1,rep,name=versions,proto3" json:"versions,omitempty"`
-	NextCursor    string                  `protobuf:"bytes,2,opt,name=next_cursor,json=nextCursor,proto3" json:"next_cursor,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListKnowledgePageVersionsResponse) Reset() {
-	*x = ListKnowledgePageVersionsResponse{}
-	mi := &file_clara_v1_knowledge_spaces_proto_msgTypes[31]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListKnowledgePageVersionsResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListKnowledgePageVersionsResponse) ProtoMessage() {}
-
-func (x *ListKnowledgePageVersionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_knowledge_spaces_proto_msgTypes[31]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListKnowledgePageVersionsResponse.ProtoReflect.Descriptor instead.
-func (*ListKnowledgePageVersionsResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_knowledge_spaces_proto_rawDescGZIP(), []int{31}
-}
-
-func (x *ListKnowledgePageVersionsResponse) GetVersions() []*KnowledgePageVersion {
-	if x != nil {
-		return x.Versions
-	}
-	return nil
-}
-
-func (x *ListKnowledgePageVersionsResponse) GetNextCursor() string {
-	if x != nil {
-		return x.NextCursor
-	}
-	return ""
-}
-
-type RestoreKnowledgePageVersionRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	SpaceId       string                 `protobuf:"bytes,1,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
-	PageId        string                 `protobuf:"bytes,2,opt,name=page_id,json=pageId,proto3" json:"page_id,omitempty"`
-	Revision      int64                  `protobuf:"varint,3,opt,name=revision,proto3" json:"revision,omitempty"`
-	BaseRevision  int64                  `protobuf:"varint,4,opt,name=base_revision,json=baseRevision,proto3" json:"base_revision,omitempty"`
-	OperationId   string                 `protobuf:"bytes,5,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *RestoreKnowledgePageVersionRequest) Reset() {
-	*x = RestoreKnowledgePageVersionRequest{}
-	mi := &file_clara_v1_knowledge_spaces_proto_msgTypes[32]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *RestoreKnowledgePageVersionRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*RestoreKnowledgePageVersionRequest) ProtoMessage() {}
-
-func (x *RestoreKnowledgePageVersionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_knowledge_spaces_proto_msgTypes[32]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use RestoreKnowledgePageVersionRequest.ProtoReflect.Descriptor instead.
-func (*RestoreKnowledgePageVersionRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_knowledge_spaces_proto_rawDescGZIP(), []int{32}
-}
-
-func (x *RestoreKnowledgePageVersionRequest) GetSpaceId() string {
-	if x != nil {
-		return x.SpaceId
-	}
-	return ""
-}
-
-func (x *RestoreKnowledgePageVersionRequest) GetPageId() string {
-	if x != nil {
-		return x.PageId
-	}
-	return ""
-}
-
-func (x *RestoreKnowledgePageVersionRequest) GetRevision() int64 {
-	if x != nil {
-		return x.Revision
-	}
-	return 0
-}
-
-func (x *RestoreKnowledgePageVersionRequest) GetBaseRevision() int64 {
-	if x != nil {
-		return x.BaseRevision
-	}
-	return 0
-}
-
-func (x *RestoreKnowledgePageVersionRequest) GetOperationId() string {
-	if x != nil {
-		return x.OperationId
-	}
-	return ""
-}
-
-type KnowledgeComment struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	ParentId      string                 `protobuf:"bytes,2,opt,name=parent_id,json=parentId,proto3" json:"parent_id,omitempty"`
-	Author        string                 `protobuf:"bytes,3,opt,name=author,proto3" json:"author,omitempty"`
-	Body          string                 `protobuf:"bytes,4,opt,name=body,proto3" json:"body,omitempty"`
-	CreatedAt     int64                  `protobuf:"varint,5,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	Resolved      bool                   `protobuf:"varint,6,opt,name=resolved,proto3" json:"resolved,omitempty"`
-	AuthorId      string                 `protobuf:"bytes,7,opt,name=author_id,json=authorId,proto3" json:"author_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *KnowledgeComment) Reset() {
-	*x = KnowledgeComment{}
-	mi := &file_clara_v1_knowledge_spaces_proto_msgTypes[33]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *KnowledgeComment) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*KnowledgeComment) ProtoMessage() {}
-
-func (x *KnowledgeComment) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_knowledge_spaces_proto_msgTypes[33]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use KnowledgeComment.ProtoReflect.Descriptor instead.
-func (*KnowledgeComment) Descriptor() ([]byte, []int) {
-	return file_clara_v1_knowledge_spaces_proto_rawDescGZIP(), []int{33}
-}
-
-func (x *KnowledgeComment) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-func (x *KnowledgeComment) GetParentId() string {
-	if x != nil {
-		return x.ParentId
-	}
-	return ""
-}
-
-func (x *KnowledgeComment) GetAuthor() string {
-	if x != nil {
-		return x.Author
-	}
-	return ""
-}
-
-func (x *KnowledgeComment) GetBody() string {
-	if x != nil {
-		return x.Body
-	}
-	return ""
-}
-
-func (x *KnowledgeComment) GetCreatedAt() int64 {
-	if x != nil {
-		return x.CreatedAt
-	}
-	return 0
-}
-
-func (x *KnowledgeComment) GetResolved() bool {
-	if x != nil {
-		return x.Resolved
-	}
-	return false
-}
-
-func (x *KnowledgeComment) GetAuthorId() string {
-	if x != nil {
-		return x.AuthorId
-	}
-	return ""
-}
-
-type ListKnowledgePageCommentsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	SpaceId       string                 `protobuf:"bytes,1,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
-	PageId        string                 `protobuf:"bytes,2,opt,name=page_id,json=pageId,proto3" json:"page_id,omitempty"`
-	Cursor        string                 `protobuf:"bytes,3,opt,name=cursor,proto3" json:"cursor,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListKnowledgePageCommentsRequest) Reset() {
-	*x = ListKnowledgePageCommentsRequest{}
-	mi := &file_clara_v1_knowledge_spaces_proto_msgTypes[34]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListKnowledgePageCommentsRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListKnowledgePageCommentsRequest) ProtoMessage() {}
-
-func (x *ListKnowledgePageCommentsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_knowledge_spaces_proto_msgTypes[34]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListKnowledgePageCommentsRequest.ProtoReflect.Descriptor instead.
-func (*ListKnowledgePageCommentsRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_knowledge_spaces_proto_rawDescGZIP(), []int{34}
-}
-
-func (x *ListKnowledgePageCommentsRequest) GetSpaceId() string {
-	if x != nil {
-		return x.SpaceId
-	}
-	return ""
-}
-
-func (x *ListKnowledgePageCommentsRequest) GetPageId() string {
-	if x != nil {
-		return x.PageId
-	}
-	return ""
-}
-
-func (x *ListKnowledgePageCommentsRequest) GetCursor() string {
-	if x != nil {
-		return x.Cursor
-	}
-	return ""
-}
-
-type ListKnowledgePageCommentsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Comments      []*KnowledgeComment    `protobuf:"bytes,1,rep,name=comments,proto3" json:"comments,omitempty"`
-	NextCursor    string                 `protobuf:"bytes,2,opt,name=next_cursor,json=nextCursor,proto3" json:"next_cursor,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListKnowledgePageCommentsResponse) Reset() {
-	*x = ListKnowledgePageCommentsResponse{}
-	mi := &file_clara_v1_knowledge_spaces_proto_msgTypes[35]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListKnowledgePageCommentsResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListKnowledgePageCommentsResponse) ProtoMessage() {}
-
-func (x *ListKnowledgePageCommentsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_knowledge_spaces_proto_msgTypes[35]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListKnowledgePageCommentsResponse.ProtoReflect.Descriptor instead.
-func (*ListKnowledgePageCommentsResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_knowledge_spaces_proto_rawDescGZIP(), []int{35}
-}
-
-func (x *ListKnowledgePageCommentsResponse) GetComments() []*KnowledgeComment {
-	if x != nil {
-		return x.Comments
-	}
-	return nil
-}
-
-func (x *ListKnowledgePageCommentsResponse) GetNextCursor() string {
-	if x != nil {
-		return x.NextCursor
-	}
-	return ""
-}
-
-type AddKnowledgePageCommentRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	SpaceId       string                 `protobuf:"bytes,1,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
-	PageId        string                 `protobuf:"bytes,2,opt,name=page_id,json=pageId,proto3" json:"page_id,omitempty"`
-	ParentId      string                 `protobuf:"bytes,3,opt,name=parent_id,json=parentId,proto3" json:"parent_id,omitempty"`
-	Body          string                 `protobuf:"bytes,4,opt,name=body,proto3" json:"body,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *AddKnowledgePageCommentRequest) Reset() {
-	*x = AddKnowledgePageCommentRequest{}
-	mi := &file_clara_v1_knowledge_spaces_proto_msgTypes[36]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *AddKnowledgePageCommentRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*AddKnowledgePageCommentRequest) ProtoMessage() {}
-
-func (x *AddKnowledgePageCommentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_knowledge_spaces_proto_msgTypes[36]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use AddKnowledgePageCommentRequest.ProtoReflect.Descriptor instead.
-func (*AddKnowledgePageCommentRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_knowledge_spaces_proto_rawDescGZIP(), []int{36}
-}
-
-func (x *AddKnowledgePageCommentRequest) GetSpaceId() string {
-	if x != nil {
-		return x.SpaceId
-	}
-	return ""
-}
-
-func (x *AddKnowledgePageCommentRequest) GetPageId() string {
-	if x != nil {
-		return x.PageId
-	}
-	return ""
-}
-
-func (x *AddKnowledgePageCommentRequest) GetParentId() string {
-	if x != nil {
-		return x.ParentId
-	}
-	return ""
-}
-
-func (x *AddKnowledgePageCommentRequest) GetBody() string {
-	if x != nil {
-		return x.Body
-	}
-	return ""
-}
-
-type ResolveKnowledgePageCommentRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	SpaceId       string                 `protobuf:"bytes,1,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
-	PageId        string                 `protobuf:"bytes,2,opt,name=page_id,json=pageId,proto3" json:"page_id,omitempty"`
-	CommentId     string                 `protobuf:"bytes,3,opt,name=comment_id,json=commentId,proto3" json:"comment_id,omitempty"`
-	Resolved      bool                   `protobuf:"varint,4,opt,name=resolved,proto3" json:"resolved,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ResolveKnowledgePageCommentRequest) Reset() {
-	*x = ResolveKnowledgePageCommentRequest{}
-	mi := &file_clara_v1_knowledge_spaces_proto_msgTypes[37]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ResolveKnowledgePageCommentRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ResolveKnowledgePageCommentRequest) ProtoMessage() {}
-
-func (x *ResolveKnowledgePageCommentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_knowledge_spaces_proto_msgTypes[37]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ResolveKnowledgePageCommentRequest.ProtoReflect.Descriptor instead.
-func (*ResolveKnowledgePageCommentRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_knowledge_spaces_proto_rawDescGZIP(), []int{37}
-}
-
-func (x *ResolveKnowledgePageCommentRequest) GetSpaceId() string {
-	if x != nil {
-		return x.SpaceId
-	}
-	return ""
-}
-
-func (x *ResolveKnowledgePageCommentRequest) GetPageId() string {
-	if x != nil {
-		return x.PageId
-	}
-	return ""
-}
-
-func (x *ResolveKnowledgePageCommentRequest) GetCommentId() string {
-	if x != nil {
-		return x.CommentId
-	}
-	return ""
-}
-
-func (x *ResolveKnowledgePageCommentRequest) GetResolved() bool {
-	if x != nil {
-		return x.Resolved
-	}
-	return false
 }
 
 type KnowledgeAttachment struct {
@@ -2431,7 +1859,7 @@ type KnowledgeAttachment struct {
 
 func (x *KnowledgeAttachment) Reset() {
 	*x = KnowledgeAttachment{}
-	mi := &file_clara_v1_knowledge_spaces_proto_msgTypes[38]
+	mi := &file_clara_v1_knowledge_spaces_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2443,7 +1871,7 @@ func (x *KnowledgeAttachment) String() string {
 func (*KnowledgeAttachment) ProtoMessage() {}
 
 func (x *KnowledgeAttachment) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_knowledge_spaces_proto_msgTypes[38]
+	mi := &file_clara_v1_knowledge_spaces_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2456,7 +1884,7 @@ func (x *KnowledgeAttachment) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KnowledgeAttachment.ProtoReflect.Descriptor instead.
 func (*KnowledgeAttachment) Descriptor() ([]byte, []int) {
-	return file_clara_v1_knowledge_spaces_proto_rawDescGZIP(), []int{38}
+	return file_clara_v1_knowledge_spaces_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *KnowledgeAttachment) GetId() string {
@@ -2503,7 +1931,7 @@ type ListKnowledgeAttachmentsResponse struct {
 
 func (x *ListKnowledgeAttachmentsResponse) Reset() {
 	*x = ListKnowledgeAttachmentsResponse{}
-	mi := &file_clara_v1_knowledge_spaces_proto_msgTypes[39]
+	mi := &file_clara_v1_knowledge_spaces_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2515,7 +1943,7 @@ func (x *ListKnowledgeAttachmentsResponse) String() string {
 func (*ListKnowledgeAttachmentsResponse) ProtoMessage() {}
 
 func (x *ListKnowledgeAttachmentsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_knowledge_spaces_proto_msgTypes[39]
+	mi := &file_clara_v1_knowledge_spaces_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2528,7 +1956,7 @@ func (x *ListKnowledgeAttachmentsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListKnowledgeAttachmentsResponse.ProtoReflect.Descriptor instead.
 func (*ListKnowledgeAttachmentsResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_knowledge_spaces_proto_rawDescGZIP(), []int{39}
+	return file_clara_v1_knowledge_spaces_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *ListKnowledgeAttachmentsResponse) GetAttachments() []*KnowledgeAttachment {
@@ -2549,7 +1977,7 @@ type CopyKnowledgeAttachmentRequest struct {
 
 func (x *CopyKnowledgeAttachmentRequest) Reset() {
 	*x = CopyKnowledgeAttachmentRequest{}
-	mi := &file_clara_v1_knowledge_spaces_proto_msgTypes[40]
+	mi := &file_clara_v1_knowledge_spaces_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2561,7 +1989,7 @@ func (x *CopyKnowledgeAttachmentRequest) String() string {
 func (*CopyKnowledgeAttachmentRequest) ProtoMessage() {}
 
 func (x *CopyKnowledgeAttachmentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_knowledge_spaces_proto_msgTypes[40]
+	mi := &file_clara_v1_knowledge_spaces_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2574,7 +2002,7 @@ func (x *CopyKnowledgeAttachmentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CopyKnowledgeAttachmentRequest.ProtoReflect.Descriptor instead.
 func (*CopyKnowledgeAttachmentRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_knowledge_spaces_proto_rawDescGZIP(), []int{40}
+	return file_clara_v1_knowledge_spaces_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *CopyKnowledgeAttachmentRequest) GetSpaceId() string {
@@ -2610,7 +2038,7 @@ type KnowledgeStepBatch struct {
 
 func (x *KnowledgeStepBatch) Reset() {
 	*x = KnowledgeStepBatch{}
-	mi := &file_clara_v1_knowledge_spaces_proto_msgTypes[41]
+	mi := &file_clara_v1_knowledge_spaces_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2622,7 +2050,7 @@ func (x *KnowledgeStepBatch) String() string {
 func (*KnowledgeStepBatch) ProtoMessage() {}
 
 func (x *KnowledgeStepBatch) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_knowledge_spaces_proto_msgTypes[41]
+	mi := &file_clara_v1_knowledge_spaces_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2635,7 +2063,7 @@ func (x *KnowledgeStepBatch) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KnowledgeStepBatch.ProtoReflect.Descriptor instead.
 func (*KnowledgeStepBatch) Descriptor() ([]byte, []int) {
-	return file_clara_v1_knowledge_spaces_proto_rawDescGZIP(), []int{41}
+	return file_clara_v1_knowledge_spaces_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *KnowledgeStepBatch) GetFromRevision() int64 {
@@ -2680,7 +2108,7 @@ type ApplyKnowledgePageStepsRequest struct {
 
 func (x *ApplyKnowledgePageStepsRequest) Reset() {
 	*x = ApplyKnowledgePageStepsRequest{}
-	mi := &file_clara_v1_knowledge_spaces_proto_msgTypes[42]
+	mi := &file_clara_v1_knowledge_spaces_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2692,7 +2120,7 @@ func (x *ApplyKnowledgePageStepsRequest) String() string {
 func (*ApplyKnowledgePageStepsRequest) ProtoMessage() {}
 
 func (x *ApplyKnowledgePageStepsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_knowledge_spaces_proto_msgTypes[42]
+	mi := &file_clara_v1_knowledge_spaces_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2705,7 +2133,7 @@ func (x *ApplyKnowledgePageStepsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApplyKnowledgePageStepsRequest.ProtoReflect.Descriptor instead.
 func (*ApplyKnowledgePageStepsRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_knowledge_spaces_proto_rawDescGZIP(), []int{42}
+	return file_clara_v1_knowledge_spaces_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *ApplyKnowledgePageStepsRequest) GetSpaceId() string {
@@ -2760,7 +2188,7 @@ type ApplyKnowledgePageStepsResponse struct {
 
 func (x *ApplyKnowledgePageStepsResponse) Reset() {
 	*x = ApplyKnowledgePageStepsResponse{}
-	mi := &file_clara_v1_knowledge_spaces_proto_msgTypes[43]
+	mi := &file_clara_v1_knowledge_spaces_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2772,7 +2200,7 @@ func (x *ApplyKnowledgePageStepsResponse) String() string {
 func (*ApplyKnowledgePageStepsResponse) ProtoMessage() {}
 
 func (x *ApplyKnowledgePageStepsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_knowledge_spaces_proto_msgTypes[43]
+	mi := &file_clara_v1_knowledge_spaces_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2785,7 +2213,7 @@ func (x *ApplyKnowledgePageStepsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApplyKnowledgePageStepsResponse.ProtoReflect.Descriptor instead.
 func (*ApplyKnowledgePageStepsResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_knowledge_spaces_proto_rawDescGZIP(), []int{43}
+	return file_clara_v1_knowledge_spaces_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *ApplyKnowledgePageStepsResponse) GetBatch() *KnowledgeStepBatch {
@@ -2814,7 +2242,7 @@ type WatchKnowledgePageRequest struct {
 
 func (x *WatchKnowledgePageRequest) Reset() {
 	*x = WatchKnowledgePageRequest{}
-	mi := &file_clara_v1_knowledge_spaces_proto_msgTypes[44]
+	mi := &file_clara_v1_knowledge_spaces_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2826,7 +2254,7 @@ func (x *WatchKnowledgePageRequest) String() string {
 func (*WatchKnowledgePageRequest) ProtoMessage() {}
 
 func (x *WatchKnowledgePageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_knowledge_spaces_proto_msgTypes[44]
+	mi := &file_clara_v1_knowledge_spaces_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2839,7 +2267,7 @@ func (x *WatchKnowledgePageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchKnowledgePageRequest.ProtoReflect.Descriptor instead.
 func (*WatchKnowledgePageRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_knowledge_spaces_proto_rawDescGZIP(), []int{44}
+	return file_clara_v1_knowledge_spaces_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *WatchKnowledgePageRequest) GetSpaceId() string {
@@ -2883,7 +2311,7 @@ type KnowledgePagePresence struct {
 
 func (x *KnowledgePagePresence) Reset() {
 	*x = KnowledgePagePresence{}
-	mi := &file_clara_v1_knowledge_spaces_proto_msgTypes[45]
+	mi := &file_clara_v1_knowledge_spaces_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2895,7 +2323,7 @@ func (x *KnowledgePagePresence) String() string {
 func (*KnowledgePagePresence) ProtoMessage() {}
 
 func (x *KnowledgePagePresence) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_knowledge_spaces_proto_msgTypes[45]
+	mi := &file_clara_v1_knowledge_spaces_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2908,7 +2336,7 @@ func (x *KnowledgePagePresence) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KnowledgePagePresence.ProtoReflect.Descriptor instead.
 func (*KnowledgePagePresence) Descriptor() ([]byte, []int) {
-	return file_clara_v1_knowledge_spaces_proto_rawDescGZIP(), []int{45}
+	return file_clara_v1_knowledge_spaces_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *KnowledgePagePresence) GetClientId() string {
@@ -2955,7 +2383,7 @@ type KnowledgePagePresenceList struct {
 
 func (x *KnowledgePagePresenceList) Reset() {
 	*x = KnowledgePagePresenceList{}
-	mi := &file_clara_v1_knowledge_spaces_proto_msgTypes[46]
+	mi := &file_clara_v1_knowledge_spaces_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2967,7 +2395,7 @@ func (x *KnowledgePagePresenceList) String() string {
 func (*KnowledgePagePresenceList) ProtoMessage() {}
 
 func (x *KnowledgePagePresenceList) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_knowledge_spaces_proto_msgTypes[46]
+	mi := &file_clara_v1_knowledge_spaces_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2980,7 +2408,7 @@ func (x *KnowledgePagePresenceList) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KnowledgePagePresenceList.ProtoReflect.Descriptor instead.
 func (*KnowledgePagePresenceList) Descriptor() ([]byte, []int) {
-	return file_clara_v1_knowledge_spaces_proto_rawDescGZIP(), []int{46}
+	return file_clara_v1_knowledge_spaces_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *KnowledgePagePresenceList) GetViewers() []*KnowledgePagePresence {
@@ -3004,7 +2432,7 @@ type WatchKnowledgePageResponse struct {
 
 func (x *WatchKnowledgePageResponse) Reset() {
 	*x = WatchKnowledgePageResponse{}
-	mi := &file_clara_v1_knowledge_spaces_proto_msgTypes[47]
+	mi := &file_clara_v1_knowledge_spaces_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3016,7 +2444,7 @@ func (x *WatchKnowledgePageResponse) String() string {
 func (*WatchKnowledgePageResponse) ProtoMessage() {}
 
 func (x *WatchKnowledgePageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_knowledge_spaces_proto_msgTypes[47]
+	mi := &file_clara_v1_knowledge_spaces_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3029,7 +2457,7 @@ func (x *WatchKnowledgePageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchKnowledgePageResponse.ProtoReflect.Descriptor instead.
 func (*WatchKnowledgePageResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_knowledge_spaces_proto_rawDescGZIP(), []int{47}
+	return file_clara_v1_knowledge_spaces_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *WatchKnowledgePageResponse) GetUpdate() isWatchKnowledgePageResponse_Update {
@@ -3102,7 +2530,7 @@ type UpdateKnowledgePagePresenceRequest struct {
 
 func (x *UpdateKnowledgePagePresenceRequest) Reset() {
 	*x = UpdateKnowledgePagePresenceRequest{}
-	mi := &file_clara_v1_knowledge_spaces_proto_msgTypes[48]
+	mi := &file_clara_v1_knowledge_spaces_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3114,7 +2542,7 @@ func (x *UpdateKnowledgePagePresenceRequest) String() string {
 func (*UpdateKnowledgePagePresenceRequest) ProtoMessage() {}
 
 func (x *UpdateKnowledgePagePresenceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_knowledge_spaces_proto_msgTypes[48]
+	mi := &file_clara_v1_knowledge_spaces_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3127,7 +2555,7 @@ func (x *UpdateKnowledgePagePresenceRequest) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use UpdateKnowledgePagePresenceRequest.ProtoReflect.Descriptor instead.
 func (*UpdateKnowledgePagePresenceRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_knowledge_spaces_proto_rawDescGZIP(), []int{48}
+	return file_clara_v1_knowledge_spaces_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *UpdateKnowledgePagePresenceRequest) GetSpaceId() string {
@@ -3181,7 +2609,7 @@ type OpenKnowledgePageChatResponse struct {
 
 func (x *OpenKnowledgePageChatResponse) Reset() {
 	*x = OpenKnowledgePageChatResponse{}
-	mi := &file_clara_v1_knowledge_spaces_proto_msgTypes[49]
+	mi := &file_clara_v1_knowledge_spaces_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3193,7 +2621,7 @@ func (x *OpenKnowledgePageChatResponse) String() string {
 func (*OpenKnowledgePageChatResponse) ProtoMessage() {}
 
 func (x *OpenKnowledgePageChatResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_knowledge_spaces_proto_msgTypes[49]
+	mi := &file_clara_v1_knowledge_spaces_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3206,7 +2634,7 @@ func (x *OpenKnowledgePageChatResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OpenKnowledgePageChatResponse.ProtoReflect.Descriptor instead.
 func (*OpenKnowledgePageChatResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_knowledge_spaces_proto_rawDescGZIP(), []int{49}
+	return file_clara_v1_knowledge_spaces_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *OpenKnowledgePageChatResponse) GetConversationId() string {
@@ -3231,7 +2659,7 @@ const file_clara_v1_knowledge_spaces_proto_rawDesc = "" +
 	"\bspace_id\x18\x01 \x01(\tR\aspaceId\x12\x17\n" +
 	"\apage_id\x18\x02 \x01(\tR\x06pageId\"6\n" +
 	"\x17ProjectKnowledgeSources\x12\x1b\n" +
-	"\tspace_ids\x18\x01 \x03(\tR\bspaceIds\"\xf9\x01\n" +
+	"\tspace_ids\x18\x01 \x03(\tR\bspaceIds\"\xa6\x02\n" +
 	"\x0eKnowledgeSpace\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
@@ -3244,7 +2672,9 @@ const file_clara_v1_knowledge_spaces_proto_rawDesc = "" +
 	"\ainvited\x18\a \x01(\bR\ainvited\x12\x1d\n" +
 	"\n" +
 	"deleted_at\x18\b \x01(\x03R\tdeletedAt\x12\x16\n" +
-	"\x06shared\x18\t \x01(\bR\x06shared\"3\n" +
+	"\x06shared\x18\t \x01(\bR\x06shared\x12+\n" +
+	"\x11metadata_revision\x18\n" +
+	" \x01(\x03R\x10metadataRevision\"3\n" +
 	"\x19ListKnowledgeTrashRequest\x12\x16\n" +
 	"\x06cursor\x18\x01 \x01(\tR\x06cursor\"q\n" +
 	"\x1aListKnowledgeTrashResponse\x122\n" +
@@ -3269,11 +2699,13 @@ const file_clara_v1_knowledge_spaces_proto_rawDesc = "" +
 	"nextCursor\"S\n" +
 	"\x1bCreateKnowledgeSpaceRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
-	"\vdescription\x18\x02 \x01(\tR\vdescription\"n\n" +
+	"\vdescription\x18\x02 \x01(\tR\vdescription\"\xc4\x01\n" +
 	"\x1bUpdateKnowledgeSpaceRequest\x12\x19\n" +
 	"\bspace_id\x18\x01 \x01(\tR\aspaceId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
-	"\vdescription\x18\x03 \x01(\tR\vdescription\"\x88\x01\n" +
+	"\vdescription\x18\x03 \x01(\tR\vdescription\x129\n" +
+	"\x16base_metadata_revision\x18\x04 \x01(\x03H\x00R\x14baseMetadataRevision\x88\x01\x01B\x19\n" +
+	"\x17_base_metadata_revision\"\x88\x01\n" +
 	"\x0fKnowledgeMember\x12\x1d\n" +
 	"\n" +
 	"account_id\x18\x01 \x01(\tR\taccountId\x12\x12\n" +
@@ -3305,7 +2737,7 @@ const file_clara_v1_knowledge_spaces_proto_rawDesc = "" +
 	"\bspace_id\x18\x01 \x01(\tR\aspaceId\x12\x1d\n" +
 	"\n" +
 	"account_id\x18\x02 \x01(\tR\taccountId\x12\x12\n" +
-	"\x04role\x18\x03 \x01(\tR\x04role\"\xdd\x02\n" +
+	"\x04role\x18\x03 \x01(\tR\x04role\"\x8a\x03\n" +
 	"\rKnowledgePage\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n" +
 	"\bspace_id\x18\x02 \x01(\tR\aspaceId\x12\x1b\n" +
@@ -3322,7 +2754,8 @@ const file_clara_v1_knowledge_spaces_proto_rawDesc = "" +
 	"deleted_at\x18\n" +
 	" \x01(\x03R\tdeletedAt\x12\x1a\n" +
 	"\bmarkdown\x18\v \x01(\tR\bmarkdown\x12#\n" +
-	"\rdocument_json\x18\f \x01(\tR\fdocumentJson\"\x81\x01\n" +
+	"\rdocument_json\x18\f \x01(\tR\fdocumentJson\x12+\n" +
+	"\x11metadata_revision\x18\r \x01(\x03R\x10metadataRevision\"\x81\x01\n" +
 	"\x19ListKnowledgePagesRequest\x12\x19\n" +
 	"\bspace_id\x18\x01 \x01(\tR\aspaceId\x12\x1b\n" +
 	"\tparent_id\x18\x02 \x01(\tR\bparentId\x12\x16\n" +
@@ -3352,7 +2785,7 @@ const file_clara_v1_knowledge_spaces_proto_rawDesc = "" +
 	"\x05title\x18\x03 \x01(\tR\x05title\x12 \n" +
 	"\vdescription\x18\x04 \x01(\tR\vdescription\x12\x12\n" +
 	"\x04tags\x18\x05 \x03(\tR\x04tags\x12\x1a\n" +
-	"\bmarkdown\x18\x06 \x01(\tR\bmarkdown\"\xde\x01\n" +
+	"\bmarkdown\x18\x06 \x01(\tR\bmarkdown\"\xb4\x02\n" +
 	"\x1aUpdateKnowledgePageRequest\x12\x19\n" +
 	"\bspace_id\x18\x01 \x01(\tR\aspaceId\x12\x17\n" +
 	"\apage_id\x18\x02 \x01(\tR\x06pageId\x12\x1b\n" +
@@ -3360,56 +2793,9 @@ const file_clara_v1_knowledge_spaces_proto_rawDesc = "" +
 	"\x05title\x18\x04 \x01(\tR\x05title\x12 \n" +
 	"\vdescription\x18\x05 \x01(\tR\vdescription\x12\x12\n" +
 	"\x04tags\x18\x06 \x03(\tR\x04tags\x12#\n" +
-	"\rbase_revision\x18\a \x01(\x03R\fbaseRevision\"\x99\x01\n" +
-	"\x14KnowledgePageVersion\x12\x1a\n" +
-	"\brevision\x18\x01 \x01(\x03R\brevision\x12\x1d\n" +
-	"\n" +
-	"created_at\x18\x02 \x01(\x03R\tcreatedAt\x12\x12\n" +
-	"\x04kind\x18\x03 \x01(\tR\x04kind\x12\x16\n" +
-	"\x06author\x18\x04 \x01(\tR\x06author\x12\x1a\n" +
-	"\bmarkdown\x18\x05 \x01(\tR\bmarkdown\"n\n" +
-	" ListKnowledgePageVersionsRequest\x12\x19\n" +
-	"\bspace_id\x18\x01 \x01(\tR\aspaceId\x12\x17\n" +
-	"\apage_id\x18\x02 \x01(\tR\x06pageId\x12\x16\n" +
-	"\x06cursor\x18\x03 \x01(\tR\x06cursor\"\x80\x01\n" +
-	"!ListKnowledgePageVersionsResponse\x12:\n" +
-	"\bversions\x18\x01 \x03(\v2\x1e.clara.v1.KnowledgePageVersionR\bversions\x12\x1f\n" +
-	"\vnext_cursor\x18\x02 \x01(\tR\n" +
-	"nextCursor\"\xbc\x01\n" +
-	"\"RestoreKnowledgePageVersionRequest\x12\x19\n" +
-	"\bspace_id\x18\x01 \x01(\tR\aspaceId\x12\x17\n" +
-	"\apage_id\x18\x02 \x01(\tR\x06pageId\x12\x1a\n" +
-	"\brevision\x18\x03 \x01(\x03R\brevision\x12#\n" +
-	"\rbase_revision\x18\x04 \x01(\x03R\fbaseRevision\x12!\n" +
-	"\foperation_id\x18\x05 \x01(\tR\voperationId\"\xc3\x01\n" +
-	"\x10KnowledgeComment\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
-	"\tparent_id\x18\x02 \x01(\tR\bparentId\x12\x16\n" +
-	"\x06author\x18\x03 \x01(\tR\x06author\x12\x12\n" +
-	"\x04body\x18\x04 \x01(\tR\x04body\x12\x1d\n" +
-	"\n" +
-	"created_at\x18\x05 \x01(\x03R\tcreatedAt\x12\x1a\n" +
-	"\bresolved\x18\x06 \x01(\bR\bresolved\x12\x1b\n" +
-	"\tauthor_id\x18\a \x01(\tR\bauthorId\"n\n" +
-	" ListKnowledgePageCommentsRequest\x12\x19\n" +
-	"\bspace_id\x18\x01 \x01(\tR\aspaceId\x12\x17\n" +
-	"\apage_id\x18\x02 \x01(\tR\x06pageId\x12\x16\n" +
-	"\x06cursor\x18\x03 \x01(\tR\x06cursor\"|\n" +
-	"!ListKnowledgePageCommentsResponse\x126\n" +
-	"\bcomments\x18\x01 \x03(\v2\x1a.clara.v1.KnowledgeCommentR\bcomments\x12\x1f\n" +
-	"\vnext_cursor\x18\x02 \x01(\tR\n" +
-	"nextCursor\"\x85\x01\n" +
-	"\x1eAddKnowledgePageCommentRequest\x12\x19\n" +
-	"\bspace_id\x18\x01 \x01(\tR\aspaceId\x12\x17\n" +
-	"\apage_id\x18\x02 \x01(\tR\x06pageId\x12\x1b\n" +
-	"\tparent_id\x18\x03 \x01(\tR\bparentId\x12\x12\n" +
-	"\x04body\x18\x04 \x01(\tR\x04body\"\x93\x01\n" +
-	"\"ResolveKnowledgePageCommentRequest\x12\x19\n" +
-	"\bspace_id\x18\x01 \x01(\tR\aspaceId\x12\x17\n" +
-	"\apage_id\x18\x02 \x01(\tR\x06pageId\x12\x1d\n" +
-	"\n" +
-	"comment_id\x18\x03 \x01(\tR\tcommentId\x12\x1a\n" +
-	"\bresolved\x18\x04 \x01(\bR\bresolved\"\x8f\x01\n" +
+	"\rbase_revision\x18\a \x01(\x03R\fbaseRevision\x129\n" +
+	"\x16base_metadata_revision\x18\b \x01(\x03H\x00R\x14baseMetadataRevision\x88\x01\x01B\x19\n" +
+	"\x17_base_metadata_revision\"\x8f\x01\n" +
 	"\x13KnowledgeAttachment\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12!\n" +
@@ -3468,7 +2854,7 @@ const file_clara_v1_knowledge_spaces_proto_rawDesc = "" +
 	"\x06anchor\x18\x05 \x01(\rR\x06anchor\x12\x12\n" +
 	"\x04head\x18\x06 \x01(\rR\x04head\"H\n" +
 	"\x1dOpenKnowledgePageChatResponse\x12'\n" +
-	"\x0fconversation_id\x18\x01 \x01(\tR\x0econversationId2\x8b\x16\n" +
+	"\x0fconversation_id\x18\x01 \x01(\tR\x0econversationId2\xa3\x12\n" +
 	"\x16KnowledgeSpacesService\x12Y\n" +
 	"\n" +
 	"ListSpaces\x12$.clara.v1.ListKnowledgeSpacesRequest\x1a%.clara.v1.ListKnowledgeSpacesResponse\x12N\n" +
@@ -3495,18 +2881,13 @@ const file_clara_v1_knowledge_spaces_proto_rawDesc = "" +
 	"UpdatePage\x12$.clara.v1.UpdateKnowledgePageRequest\x1a\x17.clara.v1.KnowledgePage\x12B\n" +
 	"\n" +
 	"DeletePage\x12\x1a.clara.v1.KnowledgePageKey\x1a\x18.clara.v1.KnowledgeEmpty\x12C\n" +
-	"\vRestorePage\x12\x1a.clara.v1.KnowledgePageKey\x1a\x18.clara.v1.KnowledgeEmpty\x12k\n" +
-	"\x10ListPageVersions\x12*.clara.v1.ListKnowledgePageVersionsRequest\x1a+.clara.v1.ListKnowledgePageVersionsResponse\x12[\n" +
-	"\x12RestorePageVersion\x12,.clara.v1.RestoreKnowledgePageVersionRequest\x1a\x17.clara.v1.KnowledgePage\x12k\n" +
-	"\x10ListPageComments\x12*.clara.v1.ListKnowledgePageCommentsRequest\x1a+.clara.v1.ListKnowledgePageCommentsResponse\x12V\n" +
-	"\x0eAddPageComment\x12(.clara.v1.AddKnowledgePageCommentRequest\x1a\x1a.clara.v1.KnowledgeComment\x12\\\n" +
-	"\x12ResolvePageComment\x12,.clara.v1.ResolveKnowledgePageCommentRequest\x1a\x18.clara.v1.KnowledgeEmpty\x12Y\n" +
+	"\vRestorePage\x12\x1a.clara.v1.KnowledgePageKey\x1a\x18.clara.v1.KnowledgeEmpty\x12Y\n" +
 	"\x0fListAttachments\x12\x1a.clara.v1.KnowledgePageKey\x1a*.clara.v1.ListKnowledgeAttachmentsResponse\x12Y\n" +
 	"\x0eCopyAttachment\x12(.clara.v1.CopyKnowledgeAttachmentRequest\x1a\x1d.clara.v1.KnowledgeAttachment\x12e\n" +
 	"\x0eApplyPageSteps\x12(.clara.v1.ApplyKnowledgePageStepsRequest\x1a).clara.v1.ApplyKnowledgePageStepsResponse\x12X\n" +
 	"\tWatchPage\x12#.clara.v1.WatchKnowledgePageRequest\x1a$.clara.v1.WatchKnowledgePageResponse0\x01\x12\\\n" +
-	"\x12UpdatePagePresence\x12,.clara.v1.UpdateKnowledgePagePresenceRequest\x1a\x18.clara.v1.KnowledgeEmpty\x12S\n" +
-	"\fOpenPageChat\x12\x1a.clara.v1.KnowledgePageKey\x1a'.clara.v1.OpenKnowledgePageChatResponseB+Z)clara-cloud/internal/rpc/clara/v1;clarav1b\x06proto3"
+	"\x12UpdatePagePresence\x12,.clara.v1.UpdateKnowledgePagePresenceRequest\x1a\x18.clara.v1.KnowledgeEmpty\x12X\n" +
+	"\fOpenPageChat\x12\x1a.clara.v1.KnowledgePageKey\x1a'.clara.v1.OpenKnowledgePageChatResponse\"\x03\x88\x02\x01B+Z)clara-cloud/internal/rpc/clara/v1;clarav1b\x06proto3"
 
 var (
 	file_clara_v1_knowledge_spaces_proto_rawDescOnce sync.Once
@@ -3520,7 +2901,7 @@ func file_clara_v1_knowledge_spaces_proto_rawDescGZIP() []byte {
 	return file_clara_v1_knowledge_spaces_proto_rawDescData
 }
 
-var file_clara_v1_knowledge_spaces_proto_msgTypes = make([]protoimpl.MessageInfo, 50)
+var file_clara_v1_knowledge_spaces_proto_msgTypes = make([]protoimpl.MessageInfo, 41)
 var file_clara_v1_knowledge_spaces_proto_goTypes = []any{
 	(*KnowledgeEmpty)(nil),                     // 0: clara.v1.KnowledgeEmpty
 	(*KnowledgeSpaceKey)(nil),                  // 1: clara.v1.KnowledgeSpaceKey
@@ -3551,27 +2932,18 @@ var file_clara_v1_knowledge_spaces_proto_goTypes = []any{
 	(*SearchKnowledgePagesResponse)(nil),       // 26: clara.v1.SearchKnowledgePagesResponse
 	(*CreateKnowledgePageRequest)(nil),         // 27: clara.v1.CreateKnowledgePageRequest
 	(*UpdateKnowledgePageRequest)(nil),         // 28: clara.v1.UpdateKnowledgePageRequest
-	(*KnowledgePageVersion)(nil),               // 29: clara.v1.KnowledgePageVersion
-	(*ListKnowledgePageVersionsRequest)(nil),   // 30: clara.v1.ListKnowledgePageVersionsRequest
-	(*ListKnowledgePageVersionsResponse)(nil),  // 31: clara.v1.ListKnowledgePageVersionsResponse
-	(*RestoreKnowledgePageVersionRequest)(nil), // 32: clara.v1.RestoreKnowledgePageVersionRequest
-	(*KnowledgeComment)(nil),                   // 33: clara.v1.KnowledgeComment
-	(*ListKnowledgePageCommentsRequest)(nil),   // 34: clara.v1.ListKnowledgePageCommentsRequest
-	(*ListKnowledgePageCommentsResponse)(nil),  // 35: clara.v1.ListKnowledgePageCommentsResponse
-	(*AddKnowledgePageCommentRequest)(nil),     // 36: clara.v1.AddKnowledgePageCommentRequest
-	(*ResolveKnowledgePageCommentRequest)(nil), // 37: clara.v1.ResolveKnowledgePageCommentRequest
-	(*KnowledgeAttachment)(nil),                // 38: clara.v1.KnowledgeAttachment
-	(*ListKnowledgeAttachmentsResponse)(nil),   // 39: clara.v1.ListKnowledgeAttachmentsResponse
-	(*CopyKnowledgeAttachmentRequest)(nil),     // 40: clara.v1.CopyKnowledgeAttachmentRequest
-	(*KnowledgeStepBatch)(nil),                 // 41: clara.v1.KnowledgeStepBatch
-	(*ApplyKnowledgePageStepsRequest)(nil),     // 42: clara.v1.ApplyKnowledgePageStepsRequest
-	(*ApplyKnowledgePageStepsResponse)(nil),    // 43: clara.v1.ApplyKnowledgePageStepsResponse
-	(*WatchKnowledgePageRequest)(nil),          // 44: clara.v1.WatchKnowledgePageRequest
-	(*KnowledgePagePresence)(nil),              // 45: clara.v1.KnowledgePagePresence
-	(*KnowledgePagePresenceList)(nil),          // 46: clara.v1.KnowledgePagePresenceList
-	(*WatchKnowledgePageResponse)(nil),         // 47: clara.v1.WatchKnowledgePageResponse
-	(*UpdateKnowledgePagePresenceRequest)(nil), // 48: clara.v1.UpdateKnowledgePagePresenceRequest
-	(*OpenKnowledgePageChatResponse)(nil),      // 49: clara.v1.OpenKnowledgePageChatResponse
+	(*KnowledgeAttachment)(nil),                // 29: clara.v1.KnowledgeAttachment
+	(*ListKnowledgeAttachmentsResponse)(nil),   // 30: clara.v1.ListKnowledgeAttachmentsResponse
+	(*CopyKnowledgeAttachmentRequest)(nil),     // 31: clara.v1.CopyKnowledgeAttachmentRequest
+	(*KnowledgeStepBatch)(nil),                 // 32: clara.v1.KnowledgeStepBatch
+	(*ApplyKnowledgePageStepsRequest)(nil),     // 33: clara.v1.ApplyKnowledgePageStepsRequest
+	(*ApplyKnowledgePageStepsResponse)(nil),    // 34: clara.v1.ApplyKnowledgePageStepsResponse
+	(*WatchKnowledgePageRequest)(nil),          // 35: clara.v1.WatchKnowledgePageRequest
+	(*KnowledgePagePresence)(nil),              // 36: clara.v1.KnowledgePagePresence
+	(*KnowledgePagePresenceList)(nil),          // 37: clara.v1.KnowledgePagePresenceList
+	(*WatchKnowledgePageResponse)(nil),         // 38: clara.v1.WatchKnowledgePageResponse
+	(*UpdateKnowledgePagePresenceRequest)(nil), // 39: clara.v1.UpdateKnowledgePagePresenceRequest
+	(*OpenKnowledgePageChatResponse)(nil),      // 40: clara.v1.OpenKnowledgePageChatResponse
 }
 var file_clara_v1_knowledge_spaces_proto_depIdxs = []int32{
 	8,  // 0: clara.v1.ListKnowledgeTrashResponse.items:type_name -> clara.v1.KnowledgeTrashItem
@@ -3583,86 +2955,74 @@ var file_clara_v1_knowledge_spaces_proto_depIdxs = []int32{
 	21, // 6: clara.v1.ListKnowledgePagesResponse.pages:type_name -> clara.v1.KnowledgePage
 	21, // 7: clara.v1.KnowledgeSearchHit.page:type_name -> clara.v1.KnowledgePage
 	25, // 8: clara.v1.SearchKnowledgePagesResponse.hits:type_name -> clara.v1.KnowledgeSearchHit
-	29, // 9: clara.v1.ListKnowledgePageVersionsResponse.versions:type_name -> clara.v1.KnowledgePageVersion
-	33, // 10: clara.v1.ListKnowledgePageCommentsResponse.comments:type_name -> clara.v1.KnowledgeComment
-	38, // 11: clara.v1.ListKnowledgeAttachmentsResponse.attachments:type_name -> clara.v1.KnowledgeAttachment
-	41, // 12: clara.v1.ApplyKnowledgePageStepsResponse.batch:type_name -> clara.v1.KnowledgeStepBatch
-	21, // 13: clara.v1.ApplyKnowledgePageStepsResponse.page:type_name -> clara.v1.KnowledgePage
-	45, // 14: clara.v1.KnowledgePagePresenceList.viewers:type_name -> clara.v1.KnowledgePagePresence
-	41, // 15: clara.v1.WatchKnowledgePageResponse.batch:type_name -> clara.v1.KnowledgeStepBatch
-	21, // 16: clara.v1.WatchKnowledgePageResponse.page:type_name -> clara.v1.KnowledgePage
-	46, // 17: clara.v1.WatchKnowledgePageResponse.presence:type_name -> clara.v1.KnowledgePagePresenceList
-	9,  // 18: clara.v1.KnowledgeSpacesService.ListSpaces:input_type -> clara.v1.ListKnowledgeSpacesRequest
-	11, // 19: clara.v1.KnowledgeSpacesService.CreateSpace:input_type -> clara.v1.CreateKnowledgeSpaceRequest
-	1,  // 20: clara.v1.KnowledgeSpacesService.GetSpace:input_type -> clara.v1.KnowledgeSpaceKey
-	12, // 21: clara.v1.KnowledgeSpacesService.UpdateSpace:input_type -> clara.v1.UpdateKnowledgeSpaceRequest
-	1,  // 22: clara.v1.KnowledgeSpacesService.DeleteSpace:input_type -> clara.v1.KnowledgeSpaceKey
-	1,  // 23: clara.v1.KnowledgeSpacesService.RestoreSpace:input_type -> clara.v1.KnowledgeSpaceKey
-	6,  // 24: clara.v1.KnowledgeSpacesService.ListKnowledgeTrash:input_type -> clara.v1.ListKnowledgeTrashRequest
-	2,  // 25: clara.v1.KnowledgeSpacesService.PurgeKnowledgeTrash:input_type -> clara.v1.KnowledgePageKey
-	0,  // 26: clara.v1.KnowledgeSpacesService.ClearKnowledgeTrash:input_type -> clara.v1.KnowledgeEmpty
-	1,  // 27: clara.v1.KnowledgeSpacesService.ListMembers:input_type -> clara.v1.KnowledgeSpaceKey
-	9,  // 28: clara.v1.KnowledgeSpacesService.ListInvitations:input_type -> clara.v1.ListKnowledgeSpacesRequest
-	18, // 29: clara.v1.KnowledgeSpacesService.InviteMember:input_type -> clara.v1.InviteKnowledgeMemberRequest
-	19, // 30: clara.v1.KnowledgeSpacesService.RespondToInvite:input_type -> clara.v1.RespondToKnowledgeInviteRequest
-	14, // 31: clara.v1.KnowledgeSpacesService.RemoveMember:input_type -> clara.v1.KnowledgeMemberKey
-	20, // 32: clara.v1.KnowledgeSpacesService.UpdateMember:input_type -> clara.v1.UpdateKnowledgeMemberRequest
-	22, // 33: clara.v1.KnowledgeSpacesService.ListPages:input_type -> clara.v1.ListKnowledgePagesRequest
-	24, // 34: clara.v1.KnowledgeSpacesService.SearchPages:input_type -> clara.v1.SearchKnowledgePagesRequest
-	27, // 35: clara.v1.KnowledgeSpacesService.CreatePage:input_type -> clara.v1.CreateKnowledgePageRequest
-	2,  // 36: clara.v1.KnowledgeSpacesService.GetPage:input_type -> clara.v1.KnowledgePageKey
-	28, // 37: clara.v1.KnowledgeSpacesService.UpdatePage:input_type -> clara.v1.UpdateKnowledgePageRequest
-	2,  // 38: clara.v1.KnowledgeSpacesService.DeletePage:input_type -> clara.v1.KnowledgePageKey
-	2,  // 39: clara.v1.KnowledgeSpacesService.RestorePage:input_type -> clara.v1.KnowledgePageKey
-	30, // 40: clara.v1.KnowledgeSpacesService.ListPageVersions:input_type -> clara.v1.ListKnowledgePageVersionsRequest
-	32, // 41: clara.v1.KnowledgeSpacesService.RestorePageVersion:input_type -> clara.v1.RestoreKnowledgePageVersionRequest
-	34, // 42: clara.v1.KnowledgeSpacesService.ListPageComments:input_type -> clara.v1.ListKnowledgePageCommentsRequest
-	36, // 43: clara.v1.KnowledgeSpacesService.AddPageComment:input_type -> clara.v1.AddKnowledgePageCommentRequest
-	37, // 44: clara.v1.KnowledgeSpacesService.ResolvePageComment:input_type -> clara.v1.ResolveKnowledgePageCommentRequest
-	2,  // 45: clara.v1.KnowledgeSpacesService.ListAttachments:input_type -> clara.v1.KnowledgePageKey
-	40, // 46: clara.v1.KnowledgeSpacesService.CopyAttachment:input_type -> clara.v1.CopyKnowledgeAttachmentRequest
-	42, // 47: clara.v1.KnowledgeSpacesService.ApplyPageSteps:input_type -> clara.v1.ApplyKnowledgePageStepsRequest
-	44, // 48: clara.v1.KnowledgeSpacesService.WatchPage:input_type -> clara.v1.WatchKnowledgePageRequest
-	48, // 49: clara.v1.KnowledgeSpacesService.UpdatePagePresence:input_type -> clara.v1.UpdateKnowledgePagePresenceRequest
-	2,  // 50: clara.v1.KnowledgeSpacesService.OpenPageChat:input_type -> clara.v1.KnowledgePageKey
-	10, // 51: clara.v1.KnowledgeSpacesService.ListSpaces:output_type -> clara.v1.ListKnowledgeSpacesResponse
-	5,  // 52: clara.v1.KnowledgeSpacesService.CreateSpace:output_type -> clara.v1.KnowledgeSpace
-	5,  // 53: clara.v1.KnowledgeSpacesService.GetSpace:output_type -> clara.v1.KnowledgeSpace
-	5,  // 54: clara.v1.KnowledgeSpacesService.UpdateSpace:output_type -> clara.v1.KnowledgeSpace
-	0,  // 55: clara.v1.KnowledgeSpacesService.DeleteSpace:output_type -> clara.v1.KnowledgeEmpty
-	0,  // 56: clara.v1.KnowledgeSpacesService.RestoreSpace:output_type -> clara.v1.KnowledgeEmpty
-	7,  // 57: clara.v1.KnowledgeSpacesService.ListKnowledgeTrash:output_type -> clara.v1.ListKnowledgeTrashResponse
-	0,  // 58: clara.v1.KnowledgeSpacesService.PurgeKnowledgeTrash:output_type -> clara.v1.KnowledgeEmpty
-	0,  // 59: clara.v1.KnowledgeSpacesService.ClearKnowledgeTrash:output_type -> clara.v1.KnowledgeEmpty
-	15, // 60: clara.v1.KnowledgeSpacesService.ListMembers:output_type -> clara.v1.ListKnowledgeMembersResponse
-	17, // 61: clara.v1.KnowledgeSpacesService.ListInvitations:output_type -> clara.v1.ListKnowledgeInvitationsResponse
-	13, // 62: clara.v1.KnowledgeSpacesService.InviteMember:output_type -> clara.v1.KnowledgeMember
-	0,  // 63: clara.v1.KnowledgeSpacesService.RespondToInvite:output_type -> clara.v1.KnowledgeEmpty
-	0,  // 64: clara.v1.KnowledgeSpacesService.RemoveMember:output_type -> clara.v1.KnowledgeEmpty
-	13, // 65: clara.v1.KnowledgeSpacesService.UpdateMember:output_type -> clara.v1.KnowledgeMember
-	23, // 66: clara.v1.KnowledgeSpacesService.ListPages:output_type -> clara.v1.ListKnowledgePagesResponse
-	26, // 67: clara.v1.KnowledgeSpacesService.SearchPages:output_type -> clara.v1.SearchKnowledgePagesResponse
-	21, // 68: clara.v1.KnowledgeSpacesService.CreatePage:output_type -> clara.v1.KnowledgePage
-	21, // 69: clara.v1.KnowledgeSpacesService.GetPage:output_type -> clara.v1.KnowledgePage
-	21, // 70: clara.v1.KnowledgeSpacesService.UpdatePage:output_type -> clara.v1.KnowledgePage
-	0,  // 71: clara.v1.KnowledgeSpacesService.DeletePage:output_type -> clara.v1.KnowledgeEmpty
-	0,  // 72: clara.v1.KnowledgeSpacesService.RestorePage:output_type -> clara.v1.KnowledgeEmpty
-	31, // 73: clara.v1.KnowledgeSpacesService.ListPageVersions:output_type -> clara.v1.ListKnowledgePageVersionsResponse
-	21, // 74: clara.v1.KnowledgeSpacesService.RestorePageVersion:output_type -> clara.v1.KnowledgePage
-	35, // 75: clara.v1.KnowledgeSpacesService.ListPageComments:output_type -> clara.v1.ListKnowledgePageCommentsResponse
-	33, // 76: clara.v1.KnowledgeSpacesService.AddPageComment:output_type -> clara.v1.KnowledgeComment
-	0,  // 77: clara.v1.KnowledgeSpacesService.ResolvePageComment:output_type -> clara.v1.KnowledgeEmpty
-	39, // 78: clara.v1.KnowledgeSpacesService.ListAttachments:output_type -> clara.v1.ListKnowledgeAttachmentsResponse
-	38, // 79: clara.v1.KnowledgeSpacesService.CopyAttachment:output_type -> clara.v1.KnowledgeAttachment
-	43, // 80: clara.v1.KnowledgeSpacesService.ApplyPageSteps:output_type -> clara.v1.ApplyKnowledgePageStepsResponse
-	47, // 81: clara.v1.KnowledgeSpacesService.WatchPage:output_type -> clara.v1.WatchKnowledgePageResponse
-	0,  // 82: clara.v1.KnowledgeSpacesService.UpdatePagePresence:output_type -> clara.v1.KnowledgeEmpty
-	49, // 83: clara.v1.KnowledgeSpacesService.OpenPageChat:output_type -> clara.v1.OpenKnowledgePageChatResponse
-	51, // [51:84] is the sub-list for method output_type
-	18, // [18:51] is the sub-list for method input_type
-	18, // [18:18] is the sub-list for extension type_name
-	18, // [18:18] is the sub-list for extension extendee
-	0,  // [0:18] is the sub-list for field type_name
+	29, // 9: clara.v1.ListKnowledgeAttachmentsResponse.attachments:type_name -> clara.v1.KnowledgeAttachment
+	32, // 10: clara.v1.ApplyKnowledgePageStepsResponse.batch:type_name -> clara.v1.KnowledgeStepBatch
+	21, // 11: clara.v1.ApplyKnowledgePageStepsResponse.page:type_name -> clara.v1.KnowledgePage
+	36, // 12: clara.v1.KnowledgePagePresenceList.viewers:type_name -> clara.v1.KnowledgePagePresence
+	32, // 13: clara.v1.WatchKnowledgePageResponse.batch:type_name -> clara.v1.KnowledgeStepBatch
+	21, // 14: clara.v1.WatchKnowledgePageResponse.page:type_name -> clara.v1.KnowledgePage
+	37, // 15: clara.v1.WatchKnowledgePageResponse.presence:type_name -> clara.v1.KnowledgePagePresenceList
+	9,  // 16: clara.v1.KnowledgeSpacesService.ListSpaces:input_type -> clara.v1.ListKnowledgeSpacesRequest
+	11, // 17: clara.v1.KnowledgeSpacesService.CreateSpace:input_type -> clara.v1.CreateKnowledgeSpaceRequest
+	1,  // 18: clara.v1.KnowledgeSpacesService.GetSpace:input_type -> clara.v1.KnowledgeSpaceKey
+	12, // 19: clara.v1.KnowledgeSpacesService.UpdateSpace:input_type -> clara.v1.UpdateKnowledgeSpaceRequest
+	1,  // 20: clara.v1.KnowledgeSpacesService.DeleteSpace:input_type -> clara.v1.KnowledgeSpaceKey
+	1,  // 21: clara.v1.KnowledgeSpacesService.RestoreSpace:input_type -> clara.v1.KnowledgeSpaceKey
+	6,  // 22: clara.v1.KnowledgeSpacesService.ListKnowledgeTrash:input_type -> clara.v1.ListKnowledgeTrashRequest
+	2,  // 23: clara.v1.KnowledgeSpacesService.PurgeKnowledgeTrash:input_type -> clara.v1.KnowledgePageKey
+	0,  // 24: clara.v1.KnowledgeSpacesService.ClearKnowledgeTrash:input_type -> clara.v1.KnowledgeEmpty
+	1,  // 25: clara.v1.KnowledgeSpacesService.ListMembers:input_type -> clara.v1.KnowledgeSpaceKey
+	9,  // 26: clara.v1.KnowledgeSpacesService.ListInvitations:input_type -> clara.v1.ListKnowledgeSpacesRequest
+	18, // 27: clara.v1.KnowledgeSpacesService.InviteMember:input_type -> clara.v1.InviteKnowledgeMemberRequest
+	19, // 28: clara.v1.KnowledgeSpacesService.RespondToInvite:input_type -> clara.v1.RespondToKnowledgeInviteRequest
+	14, // 29: clara.v1.KnowledgeSpacesService.RemoveMember:input_type -> clara.v1.KnowledgeMemberKey
+	20, // 30: clara.v1.KnowledgeSpacesService.UpdateMember:input_type -> clara.v1.UpdateKnowledgeMemberRequest
+	22, // 31: clara.v1.KnowledgeSpacesService.ListPages:input_type -> clara.v1.ListKnowledgePagesRequest
+	24, // 32: clara.v1.KnowledgeSpacesService.SearchPages:input_type -> clara.v1.SearchKnowledgePagesRequest
+	27, // 33: clara.v1.KnowledgeSpacesService.CreatePage:input_type -> clara.v1.CreateKnowledgePageRequest
+	2,  // 34: clara.v1.KnowledgeSpacesService.GetPage:input_type -> clara.v1.KnowledgePageKey
+	28, // 35: clara.v1.KnowledgeSpacesService.UpdatePage:input_type -> clara.v1.UpdateKnowledgePageRequest
+	2,  // 36: clara.v1.KnowledgeSpacesService.DeletePage:input_type -> clara.v1.KnowledgePageKey
+	2,  // 37: clara.v1.KnowledgeSpacesService.RestorePage:input_type -> clara.v1.KnowledgePageKey
+	2,  // 38: clara.v1.KnowledgeSpacesService.ListAttachments:input_type -> clara.v1.KnowledgePageKey
+	31, // 39: clara.v1.KnowledgeSpacesService.CopyAttachment:input_type -> clara.v1.CopyKnowledgeAttachmentRequest
+	33, // 40: clara.v1.KnowledgeSpacesService.ApplyPageSteps:input_type -> clara.v1.ApplyKnowledgePageStepsRequest
+	35, // 41: clara.v1.KnowledgeSpacesService.WatchPage:input_type -> clara.v1.WatchKnowledgePageRequest
+	39, // 42: clara.v1.KnowledgeSpacesService.UpdatePagePresence:input_type -> clara.v1.UpdateKnowledgePagePresenceRequest
+	2,  // 43: clara.v1.KnowledgeSpacesService.OpenPageChat:input_type -> clara.v1.KnowledgePageKey
+	10, // 44: clara.v1.KnowledgeSpacesService.ListSpaces:output_type -> clara.v1.ListKnowledgeSpacesResponse
+	5,  // 45: clara.v1.KnowledgeSpacesService.CreateSpace:output_type -> clara.v1.KnowledgeSpace
+	5,  // 46: clara.v1.KnowledgeSpacesService.GetSpace:output_type -> clara.v1.KnowledgeSpace
+	5,  // 47: clara.v1.KnowledgeSpacesService.UpdateSpace:output_type -> clara.v1.KnowledgeSpace
+	0,  // 48: clara.v1.KnowledgeSpacesService.DeleteSpace:output_type -> clara.v1.KnowledgeEmpty
+	0,  // 49: clara.v1.KnowledgeSpacesService.RestoreSpace:output_type -> clara.v1.KnowledgeEmpty
+	7,  // 50: clara.v1.KnowledgeSpacesService.ListKnowledgeTrash:output_type -> clara.v1.ListKnowledgeTrashResponse
+	0,  // 51: clara.v1.KnowledgeSpacesService.PurgeKnowledgeTrash:output_type -> clara.v1.KnowledgeEmpty
+	0,  // 52: clara.v1.KnowledgeSpacesService.ClearKnowledgeTrash:output_type -> clara.v1.KnowledgeEmpty
+	15, // 53: clara.v1.KnowledgeSpacesService.ListMembers:output_type -> clara.v1.ListKnowledgeMembersResponse
+	17, // 54: clara.v1.KnowledgeSpacesService.ListInvitations:output_type -> clara.v1.ListKnowledgeInvitationsResponse
+	13, // 55: clara.v1.KnowledgeSpacesService.InviteMember:output_type -> clara.v1.KnowledgeMember
+	0,  // 56: clara.v1.KnowledgeSpacesService.RespondToInvite:output_type -> clara.v1.KnowledgeEmpty
+	0,  // 57: clara.v1.KnowledgeSpacesService.RemoveMember:output_type -> clara.v1.KnowledgeEmpty
+	13, // 58: clara.v1.KnowledgeSpacesService.UpdateMember:output_type -> clara.v1.KnowledgeMember
+	23, // 59: clara.v1.KnowledgeSpacesService.ListPages:output_type -> clara.v1.ListKnowledgePagesResponse
+	26, // 60: clara.v1.KnowledgeSpacesService.SearchPages:output_type -> clara.v1.SearchKnowledgePagesResponse
+	21, // 61: clara.v1.KnowledgeSpacesService.CreatePage:output_type -> clara.v1.KnowledgePage
+	21, // 62: clara.v1.KnowledgeSpacesService.GetPage:output_type -> clara.v1.KnowledgePage
+	21, // 63: clara.v1.KnowledgeSpacesService.UpdatePage:output_type -> clara.v1.KnowledgePage
+	0,  // 64: clara.v1.KnowledgeSpacesService.DeletePage:output_type -> clara.v1.KnowledgeEmpty
+	0,  // 65: clara.v1.KnowledgeSpacesService.RestorePage:output_type -> clara.v1.KnowledgeEmpty
+	30, // 66: clara.v1.KnowledgeSpacesService.ListAttachments:output_type -> clara.v1.ListKnowledgeAttachmentsResponse
+	29, // 67: clara.v1.KnowledgeSpacesService.CopyAttachment:output_type -> clara.v1.KnowledgeAttachment
+	34, // 68: clara.v1.KnowledgeSpacesService.ApplyPageSteps:output_type -> clara.v1.ApplyKnowledgePageStepsResponse
+	38, // 69: clara.v1.KnowledgeSpacesService.WatchPage:output_type -> clara.v1.WatchKnowledgePageResponse
+	0,  // 70: clara.v1.KnowledgeSpacesService.UpdatePagePresence:output_type -> clara.v1.KnowledgeEmpty
+	40, // 71: clara.v1.KnowledgeSpacesService.OpenPageChat:output_type -> clara.v1.OpenKnowledgePageChatResponse
+	44, // [44:72] is the sub-list for method output_type
+	16, // [16:44] is the sub-list for method input_type
+	16, // [16:16] is the sub-list for extension type_name
+	16, // [16:16] is the sub-list for extension extendee
+	0,  // [0:16] is the sub-list for field type_name
 }
 
 func init() { file_clara_v1_knowledge_spaces_proto_init() }
@@ -3670,7 +3030,9 @@ func file_clara_v1_knowledge_spaces_proto_init() {
 	if File_clara_v1_knowledge_spaces_proto != nil {
 		return
 	}
-	file_clara_v1_knowledge_spaces_proto_msgTypes[47].OneofWrappers = []any{
+	file_clara_v1_knowledge_spaces_proto_msgTypes[12].OneofWrappers = []any{}
+	file_clara_v1_knowledge_spaces_proto_msgTypes[28].OneofWrappers = []any{}
+	file_clara_v1_knowledge_spaces_proto_msgTypes[38].OneofWrappers = []any{
 		(*WatchKnowledgePageResponse_Batch)(nil),
 		(*WatchKnowledgePageResponse_Page)(nil),
 		(*WatchKnowledgePageResponse_Presence)(nil),
@@ -3681,7 +3043,7 @@ func file_clara_v1_knowledge_spaces_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_clara_v1_knowledge_spaces_proto_rawDesc), len(file_clara_v1_knowledge_spaces_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   50,
+			NumMessages:   41,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

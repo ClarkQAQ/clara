@@ -370,6 +370,7 @@ var (
 		{Name: "id", Type: field.TypeString},
 		{Name: "platform", Type: field.TypeEnum, Enums: []string{"telegram", "wecom", "wechat"}},
 		{Name: "peer", Type: field.TypeString},
+		{Name: "bot_id", Type: field.TypeString, Default: ""},
 		{Name: "credential", Type: field.TypeBytes},
 		{Name: "credential_hash", Type: field.TypeString},
 		{Name: "enabled", Type: field.TypeBool},
@@ -384,7 +385,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "channel_bindings_accounts_channel_bindings",
-				Columns:    []*schema.Column{ChannelBindingsColumns[7]},
+				Columns:    []*schema.Column{ChannelBindingsColumns[8]},
 				RefColumns: []*schema.Column{AccountsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -393,9 +394,28 @@ var (
 			{
 				Name:    "channelbinding_platform_credential_hash",
 				Unique:  true,
-				Columns: []*schema.Column{ChannelBindingsColumns[1], ChannelBindingsColumns[4]},
+				Columns: []*schema.Column{ChannelBindingsColumns[1], ChannelBindingsColumns[5]},
+			},
+			{
+				Name:    "channelbinding_platform_bot_id_peer",
+				Unique:  true,
+				Columns: []*schema.Column{ChannelBindingsColumns[1], ChannelBindingsColumns[3], ChannelBindingsColumns[2]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "bot_id <> ''",
+				},
 			},
 		},
+	}
+	// ChannelBotStatesColumns holds the columns for the "channel_bot_states" table.
+	ChannelBotStatesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "cursor", Type: field.TypeString},
+	}
+	// ChannelBotStatesTable holds the schema information for the "channel_bot_states" table.
+	ChannelBotStatesTable = &schema.Table{
+		Name:       "channel_bot_states",
+		Columns:    ChannelBotStatesColumns,
+		PrimaryKey: []*schema.Column{ChannelBotStatesColumns[0]},
 	}
 	// ChannelDeliveriesColumns holds the columns for the "channel_deliveries" table.
 	ChannelDeliveriesColumns = []*schema.Column{
@@ -453,6 +473,45 @@ var (
 				Columns:    []*schema.Column{ChannelInputsColumns[3]},
 				RefColumns: []*schema.Column{MessagesColumns[0]},
 				OnDelete:   schema.Cascade,
+			},
+		},
+	}
+	// ChannelPairingsColumns holds the columns for the "channel_pairings" table.
+	ChannelPairingsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "platform", Type: field.TypeString},
+		{Name: "bot_id", Type: field.TypeString},
+		{Name: "code_hash", Type: field.TypeString, Unique: true},
+		{Name: "expires_at", Type: field.TypeInt64},
+		{Name: "used_at", Type: field.TypeInt64, Default: 0},
+		{Name: "account_id", Type: field.TypeString},
+	}
+	// ChannelPairingsTable holds the schema information for the "channel_pairings" table.
+	ChannelPairingsTable = &schema.Table{
+		Name:       "channel_pairings",
+		Columns:    ChannelPairingsColumns,
+		PrimaryKey: []*schema.Column{ChannelPairingsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "channel_pairings_accounts_channel_pairings",
+				Columns:    []*schema.Column{ChannelPairingsColumns[6]},
+				RefColumns: []*schema.Column{AccountsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "channelpairing_account_id_platform",
+				Unique:  false,
+				Columns: []*schema.Column{ChannelPairingsColumns[6], ChannelPairingsColumns[1]},
+			},
+			{
+				Name:    "channelpairing_expires_at",
+				Unique:  false,
+				Columns: []*schema.Column{ChannelPairingsColumns[4]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "used_at = 0",
+				},
 			},
 		},
 	}
@@ -599,6 +658,7 @@ var (
 		{Name: "branch_after_message_sequence", Type: field.TypeInt64, Default: 0},
 		{Name: "knowledge_space_id", Type: field.TypeString, Default: ""},
 		{Name: "knowledge_page_id", Type: field.TypeString, Default: ""},
+		{Name: "meta", Type: field.TypeJSON, Nullable: true},
 		{Name: "account_id", Type: field.TypeString},
 	}
 	// ConversationsTable holds the schema information for the "conversations" table.
@@ -609,7 +669,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "conversations_accounts_conversations",
-				Columns:    []*schema.Column{ConversationsColumns[29]},
+				Columns:    []*schema.Column{ConversationsColumns[30]},
 				RefColumns: []*schema.Column{AccountsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -618,7 +678,7 @@ var (
 			{
 				Name:    "account_clara",
 				Unique:  true,
-				Columns: []*schema.Column{ConversationsColumns[29]},
+				Columns: []*schema.Column{ConversationsColumns[30]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "kind = 'clara'",
 				},
@@ -634,12 +694,12 @@ var (
 			{
 				Name:    "conversations_account_group",
 				Unique:  false,
-				Columns: []*schema.Column{ConversationsColumns[29], ConversationsColumns[16]},
+				Columns: []*schema.Column{ConversationsColumns[30], ConversationsColumns[16]},
 			},
 			{
 				Name:    "conversations_account",
 				Unique:  false,
-				Columns: []*schema.Column{ConversationsColumns[29], ConversationsColumns[9]},
+				Columns: []*schema.Column{ConversationsColumns[30], ConversationsColumns[9]},
 				Annotation: &entsql.IndexAnnotation{
 					DescColumns: map[string]bool{
 						ConversationsColumns[9].Name: true,
@@ -649,7 +709,7 @@ var (
 			{
 				Name:    "account_knowledge_conversation",
 				Unique:  true,
-				Columns: []*schema.Column{ConversationsColumns[29], ConversationsColumns[27], ConversationsColumns[28]},
+				Columns: []*schema.Column{ConversationsColumns[30], ConversationsColumns[27], ConversationsColumns[28]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "knowledge_page_id <> ''",
 				},
@@ -664,6 +724,7 @@ var (
 		{Name: "project_id", Type: field.TypeString},
 		{Name: "title", Type: field.TypeString},
 		{Name: "temporary", Type: field.TypeBool, Default: false},
+		{Name: "meta", Type: field.TypeJSON, Nullable: true},
 		{Name: "account_id", Type: field.TypeString},
 	}
 	// ConversationCreateRequestsTable holds the schema information for the "conversation_create_requests" table.
@@ -674,7 +735,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "conversation_create_requests_accounts_conversation_create_requests",
-				Columns:    []*schema.Column{ConversationCreateRequestsColumns[6]},
+				Columns:    []*schema.Column{ConversationCreateRequestsColumns[7]},
 				RefColumns: []*schema.Column{AccountsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -683,7 +744,7 @@ var (
 			{
 				Name:    "conversationcreaterequest_account_id_request_id",
 				Unique:  true,
-				Columns: []*schema.Column{ConversationCreateRequestsColumns[6], ConversationCreateRequestsColumns[1]},
+				Columns: []*schema.Column{ConversationCreateRequestsColumns[7], ConversationCreateRequestsColumns[1]},
 			},
 			{
 				Name:    "temporary_create_requests_by_conversation",
@@ -825,6 +886,73 @@ var (
 			},
 		},
 	}
+	// EmailChangesColumns holds the columns for the "email_changes" table.
+	EmailChangesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "session_id", Type: field.TypeString},
+		{Name: "old_email", Type: field.TypeString},
+		{Name: "new_email", Type: field.TypeString},
+		{Name: "code_digest", Type: field.TypeBytes},
+		{Name: "expires_at", Type: field.TypeInt64},
+		{Name: "retry_at", Type: field.TypeInt64},
+		{Name: "attempts", Type: field.TypeInt, Default: 0},
+		{Name: "account_id", Type: field.TypeString},
+	}
+	// EmailChangesTable holds the schema information for the "email_changes" table.
+	EmailChangesTable = &schema.Table{
+		Name:       "email_changes",
+		Columns:    EmailChangesColumns,
+		PrimaryKey: []*schema.Column{EmailChangesColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "email_changes_accounts_email_changes",
+				Columns:    []*schema.Column{EmailChangesColumns[8]},
+				RefColumns: []*schema.Column{AccountsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "emailchange_account_id",
+				Unique:  true,
+				Columns: []*schema.Column{EmailChangesColumns[8]},
+			},
+			{
+				Name:    "emailchange_expires_at",
+				Unique:  false,
+				Columns: []*schema.Column{EmailChangesColumns[5]},
+			},
+		},
+	}
+	// EmailChangeNoticesColumns holds the columns for the "email_change_notices" table.
+	EmailChangeNoticesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "old_email", Type: field.TypeString},
+		{Name: "expires_at", Type: field.TypeInt64},
+		{Name: "next_attempt_at", Type: field.TypeInt64},
+		{Name: "account_id", Type: field.TypeString},
+	}
+	// EmailChangeNoticesTable holds the schema information for the "email_change_notices" table.
+	EmailChangeNoticesTable = &schema.Table{
+		Name:       "email_change_notices",
+		Columns:    EmailChangeNoticesColumns,
+		PrimaryKey: []*schema.Column{EmailChangeNoticesColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "email_change_notices_accounts_email_change_notices",
+				Columns:    []*schema.Column{EmailChangeNoticesColumns[4]},
+				RefColumns: []*schema.Column{AccountsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "emailchangenotice_next_attempt_at",
+				Unique:  false,
+				Columns: []*schema.Column{EmailChangeNoticesColumns[3]},
+			},
+		},
+	}
 	// EventsColumns holds the columns for the "events" table.
 	EventsColumns = []*schema.Column{
 		{Name: "sequence", Type: field.TypeInt64, Increment: true},
@@ -871,9 +999,15 @@ var (
 	// FilesColumns holds the columns for the "files" table.
 	FilesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "kind", Type: field.TypeString, Default: ""},
 		{Name: "path", Type: field.TypeBytes, Size: 4096},
+		{Name: "search_path", Type: field.TypeString, Default: ""},
 		{Name: "mode", Type: field.TypeInt64},
 		{Name: "modified_at", Type: field.TypeInt64},
+		{Name: "meta", Type: field.TypeJSON, Nullable: true},
+		{Name: "meta_revision", Type: field.TypeInt64, Default: 0},
+		{Name: "search_text", Type: field.TypeString, Size: 2147483647, Default: ""},
+		{Name: "search_indexed", Type: field.TypeBool, Default: false},
 		{Name: "path_hash", Type: field.TypeBytes, Size: 32},
 		{Name: "account_id", Type: field.TypeString},
 		{Name: "digest", Type: field.TypeString, Nullable: true},
@@ -886,27 +1020,32 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "files_accounts_files",
-				Columns:    []*schema.Column{FilesColumns[5]},
+				Columns:    []*schema.Column{FilesColumns[11]},
 				RefColumns: []*schema.Column{AccountsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
 			{
 				Symbol:     "files_blobs_files",
-				Columns:    []*schema.Column{FilesColumns[6]},
+				Columns:    []*schema.Column{FilesColumns[12]},
 				RefColumns: []*schema.Column{BlobsColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
 		},
 		Indexes: []*schema.Index{
 			{
-				Name:    "file_account_id_path_hash",
+				Name:    "file_account_id_kind_path_hash",
 				Unique:  true,
-				Columns: []*schema.Column{FilesColumns[5], FilesColumns[4]},
+				Columns: []*schema.Column{FilesColumns[11], FilesColumns[1], FilesColumns[10]},
 			},
 			{
 				Name:    "files_digest",
 				Unique:  false,
-				Columns: []*schema.Column{FilesColumns[6]},
+				Columns: []*schema.Column{FilesColumns[12]},
+			},
+			{
+				Name:    "file_search_indexed_id",
+				Unique:  false,
+				Columns: []*schema.Column{FilesColumns[9], FilesColumns[0]},
 			},
 		},
 	}
@@ -1032,6 +1171,7 @@ var (
 		{Name: "reply_to", Type: field.TypeString, Default: ""},
 		{Name: "attachments", Type: field.TypeJSON},
 		{Name: "knowledge_references", Type: field.TypeJSON, Nullable: true},
+		{Name: "knowledge_context", Type: field.TypeJSON, Nullable: true},
 		{Name: "created_at", Type: field.TypeInt64},
 		{Name: "disliked", Type: field.TypeBool, Default: false},
 		{Name: "plan_proposal", Type: field.TypeBool, Default: false},
@@ -1054,7 +1194,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "messages_conversations_messages",
-				Columns:    []*schema.Column{MessagesColumns[20]},
+				Columns:    []*schema.Column{MessagesColumns[21]},
 				RefColumns: []*schema.Column{ConversationsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -1063,7 +1203,7 @@ var (
 			{
 				Name:    "messages_conversation_turn_files",
 				Unique:  false,
-				Columns: []*schema.Column{MessagesColumns[20], MessagesColumns[2], MessagesColumns[0]},
+				Columns: []*schema.Column{MessagesColumns[21], MessagesColumns[2], MessagesColumns[0]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "role IN ('attachment', 'assistant')",
 				},
@@ -1071,7 +1211,7 @@ var (
 			{
 				Name:    "sidebar_assistant_replies",
 				Unique:  false,
-				Columns: []*schema.Column{MessagesColumns[20], MessagesColumns[0]},
+				Columns: []*schema.Column{MessagesColumns[21], MessagesColumns[0]},
 				Annotation: &entsql.IndexAnnotation{
 					DescColumns: map[string]bool{
 						MessagesColumns[0].Name: true,
@@ -1082,12 +1222,12 @@ var (
 			{
 				Name:    "message_channel",
 				Unique:  false,
-				Columns: []*schema.Column{MessagesColumns[20], MessagesColumns[11], MessagesColumns[0]},
+				Columns: []*schema.Column{MessagesColumns[21], MessagesColumns[12], MessagesColumns[0]},
 			},
 			{
 				Name:    "messages_conversation",
 				Unique:  false,
-				Columns: []*schema.Column{MessagesColumns[20], MessagesColumns[0]},
+				Columns: []*schema.Column{MessagesColumns[21], MessagesColumns[0]},
 			},
 			{
 				Name:    "message_key",
@@ -1232,6 +1372,37 @@ var (
 				Name:    "oidcidentity_issuer_subject",
 				Unique:  true,
 				Columns: []*schema.Column{OidcIdentitiesColumns[1], OidcIdentitiesColumns[2]},
+			},
+		},
+	}
+	// PasskeysColumns holds the columns for the "passkeys" table.
+	PasskeysColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "rp_id", Type: field.TypeString},
+		{Name: "name", Type: field.TypeString},
+		{Name: "credential", Type: field.TypeBytes},
+		{Name: "created_at", Type: field.TypeInt64},
+		{Name: "last_used_at", Type: field.TypeInt64, Default: 0},
+		{Name: "account_id", Type: field.TypeString},
+	}
+	// PasskeysTable holds the schema information for the "passkeys" table.
+	PasskeysTable = &schema.Table{
+		Name:       "passkeys",
+		Columns:    PasskeysColumns,
+		PrimaryKey: []*schema.Column{PasskeysColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "passkeys_accounts_passkeys",
+				Columns:    []*schema.Column{PasskeysColumns[6]},
+				RefColumns: []*schema.Column{AccountsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "passkey_account_id_rp_id",
+				Unique:  false,
+				Columns: []*schema.Column{PasskeysColumns[6], PasskeysColumns[1]},
 			},
 		},
 	}
@@ -1561,6 +1732,7 @@ var (
 		{Name: "digest", Type: field.TypeString},
 		{Name: "expires_at", Type: field.TypeInt64},
 		{Name: "origin_id", Type: field.TypeString, Default: ""},
+		{Name: "security_verified_at", Type: field.TypeInt64, Default: 0},
 		{Name: "account_id", Type: field.TypeString},
 	}
 	// SessionsTable holds the schema information for the "sessions" table.
@@ -1571,7 +1743,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "sessions_accounts_sessions",
-				Columns:    []*schema.Column{SessionsColumns[3]},
+				Columns:    []*schema.Column{SessionsColumns[4]},
 				RefColumns: []*schema.Column{AccountsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -1585,7 +1757,7 @@ var (
 			{
 				Name:    "sessions_account",
 				Unique:  false,
-				Columns: []*schema.Column{SessionsColumns[3]},
+				Columns: []*schema.Column{SessionsColumns[4]},
 			},
 		},
 	}
@@ -1687,6 +1859,122 @@ var (
 			},
 		},
 	}
+	// StorageChangesColumns holds the columns for the "storage_changes" table.
+	StorageChangesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "scope", Type: field.TypeString},
+		{Name: "operation", Type: field.TypeString},
+		{Name: "node_id", Type: field.TypeInt64},
+		{Name: "path", Type: field.TypeBytes},
+		{Name: "previous_path", Type: field.TypeBytes, Nullable: true},
+		{Name: "revision", Type: field.TypeString, Default: ""},
+		{Name: "meta_revision", Type: field.TypeInt64, Default: 0},
+		{Name: "created_at", Type: field.TypeInt64},
+		{Name: "account_id", Type: field.TypeString},
+	}
+	// StorageChangesTable holds the schema information for the "storage_changes" table.
+	StorageChangesTable = &schema.Table{
+		Name:       "storage_changes",
+		Columns:    StorageChangesColumns,
+		PrimaryKey: []*schema.Column{StorageChangesColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "storage_changes_accounts_account",
+				Columns:    []*schema.Column{StorageChangesColumns[9]},
+				RefColumns: []*schema.Column{AccountsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "storagechange_account_id_scope_id",
+				Unique:  false,
+				Columns: []*schema.Column{StorageChangesColumns[9], StorageChangesColumns[1], StorageChangesColumns[0]},
+			},
+			{
+				Name:    "storagechange_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{StorageChangesColumns[8]},
+			},
+		},
+	}
+	// StorageGrantsColumns holds the columns for the "storage_grants" table.
+	StorageGrantsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "node_id", Type: field.TypeInt64},
+		{Name: "role", Type: field.TypeString},
+		{Name: "created_at", Type: field.TypeInt64},
+		{Name: "joined_at", Type: field.TypeInt64, Default: 0},
+		{Name: "joined_sequence", Type: field.TypeInt64, Default: 0},
+		{Name: "skill_version", Type: field.TypeString, Default: ""},
+		{Name: "owner_id", Type: field.TypeString},
+		{Name: "account_id", Type: field.TypeString},
+	}
+	// StorageGrantsTable holds the schema information for the "storage_grants" table.
+	StorageGrantsTable = &schema.Table{
+		Name:       "storage_grants",
+		Columns:    StorageGrantsColumns,
+		PrimaryKey: []*schema.Column{StorageGrantsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "storage_grants_accounts_owner",
+				Columns:    []*schema.Column{StorageGrantsColumns[7]},
+				RefColumns: []*schema.Column{AccountsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+			{
+				Symbol:     "storage_grants_accounts_recipient",
+				Columns:    []*schema.Column{StorageGrantsColumns[8]},
+				RefColumns: []*schema.Column{AccountsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "storagegrant_node_id_account_id",
+				Unique:  true,
+				Columns: []*schema.Column{StorageGrantsColumns[1], StorageGrantsColumns[8]},
+			},
+			{
+				Name:    "storagegrant_account_id_joined_at_node_id",
+				Unique:  false,
+				Columns: []*schema.Column{StorageGrantsColumns[8], StorageGrantsColumns[4], StorageGrantsColumns[1]},
+			},
+		},
+	}
+	// StorageTermsColumns holds the columns for the "storage_terms" table.
+	StorageTermsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "term", Type: field.TypeString, Size: 128},
+		{Name: "weight", Type: field.TypeInt},
+		{Name: "node_id", Type: field.TypeInt64},
+	}
+	// StorageTermsTable holds the schema information for the "storage_terms" table.
+	StorageTermsTable = &schema.Table{
+		Name:       "storage_terms",
+		Columns:    StorageTermsColumns,
+		PrimaryKey: []*schema.Column{StorageTermsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "storage_terms_files_node",
+				Columns:    []*schema.Column{StorageTermsColumns[3]},
+				RefColumns: []*schema.Column{FilesColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "storageterm_node_id_term",
+				Unique:  true,
+				Columns: []*schema.Column{StorageTermsColumns[3], StorageTermsColumns[1]},
+			},
+			{
+				Name:    "storageterm_term_node_id",
+				Unique:  false,
+				Columns: []*schema.Column{StorageTermsColumns[1], StorageTermsColumns[3]},
+			},
+		},
+	}
 	// SubmissionsColumns holds the columns for the "submissions" table.
 	SubmissionsColumns = []*schema.Column{
 		{Name: "sequence", Type: field.TypeInt64, Increment: true},
@@ -1699,6 +1987,7 @@ var (
 		{Name: "draft", Type: field.TypeString, Default: ""},
 		{Name: "skills", Type: field.TypeJSON},
 		{Name: "knowledge_references", Type: field.TypeJSON, Nullable: true},
+		{Name: "knowledge_context", Type: field.TypeJSON, Nullable: true},
 		{Name: "knowledge_edit", Type: field.TypeBool, Default: false},
 		{Name: "mode", Type: field.TypeEnum, Enums: []string{"steer", "queue"}},
 		{Name: "status", Type: field.TypeEnum, Enums: []string{"queued", "steering", "delivered", "removed"}},
@@ -1720,7 +2009,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "submissions_conversations_submissions",
-				Columns:    []*schema.Column{SubmissionsColumns[21]},
+				Columns:    []*schema.Column{SubmissionsColumns[22]},
 				RefColumns: []*schema.Column{ConversationsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -1729,7 +2018,7 @@ var (
 			{
 				Name:    "submissions_pending",
 				Unique:  false,
-				Columns: []*schema.Column{SubmissionsColumns[21], SubmissionsColumns[12], SubmissionsColumns[0]},
+				Columns: []*schema.Column{SubmissionsColumns[22], SubmissionsColumns[13], SubmissionsColumns[0]},
 			},
 			{
 				Name:    "submission_key",
@@ -1744,6 +2033,10 @@ var (
 		{Name: "path", Type: field.TypeBytes, Size: 4096},
 		{Name: "mode", Type: field.TypeInt64},
 		{Name: "modified_at", Type: field.TypeInt64},
+		{Name: "node_id", Type: field.TypeInt64, Default: 0},
+		{Name: "meta", Type: field.TypeJSON, Nullable: true},
+		{Name: "meta_revision", Type: field.TypeInt64, Default: 0},
+		{Name: "search_text", Type: field.TypeString, Size: 2147483647, Default: ""},
 		{Name: "path_hash", Type: field.TypeBytes, Size: 32},
 		{Name: "digest", Type: field.TypeString, Nullable: true},
 		{Name: "item_id", Type: field.TypeString},
@@ -1756,13 +2049,13 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "trash_files_blobs_trash_files",
-				Columns:    []*schema.Column{TrashFilesColumns[5]},
+				Columns:    []*schema.Column{TrashFilesColumns[9]},
 				RefColumns: []*schema.Column{BlobsColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
 			{
 				Symbol:     "trash_files_trash_items_trash_files",
-				Columns:    []*schema.Column{TrashFilesColumns[6]},
+				Columns:    []*schema.Column{TrashFilesColumns[10]},
 				RefColumns: []*schema.Column{TrashItemsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -1771,12 +2064,12 @@ var (
 			{
 				Name:    "trashfile_item_id_path_hash",
 				Unique:  true,
-				Columns: []*schema.Column{TrashFilesColumns[6], TrashFilesColumns[4]},
+				Columns: []*schema.Column{TrashFilesColumns[10], TrashFilesColumns[8]},
 			},
 			{
 				Name:    "trash_files_digest",
 				Unique:  false,
-				Columns: []*schema.Column{TrashFilesColumns[5]},
+				Columns: []*schema.Column{TrashFilesColumns[9]},
 			},
 		},
 	}
@@ -1978,6 +2271,36 @@ var (
 			},
 		},
 	}
+	// WikiOperationsColumns holds the columns for the "wiki_operations" table.
+	WikiOperationsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "action", Type: field.TypeString},
+		{Name: "request_hash", Type: field.TypeString},
+		{Name: "result", Type: field.TypeJSON},
+		{Name: "created_at", Type: field.TypeInt64},
+		{Name: "account_id", Type: field.TypeString},
+	}
+	// WikiOperationsTable holds the schema information for the "wiki_operations" table.
+	WikiOperationsTable = &schema.Table{
+		Name:       "wiki_operations",
+		Columns:    WikiOperationsColumns,
+		PrimaryKey: []*schema.Column{WikiOperationsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "wiki_operations_accounts_account",
+				Columns:    []*schema.Column{WikiOperationsColumns[5]},
+				RefColumns: []*schema.Column{AccountsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "wikioperation_account_id_id",
+				Unique:  false,
+				Columns: []*schema.Column{WikiOperationsColumns[5], WikiOperationsColumns[0]},
+			},
+		},
+	}
 	// WikiPagesColumns holds the columns for the "wiki_pages" table.
 	WikiPagesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
@@ -1987,6 +2310,7 @@ var (
 		{Name: "tags", Type: field.TypeJSON},
 		{Name: "document", Type: field.TypeJSON},
 		{Name: "revision", Type: field.TypeInt64, Default: 0},
+		{Name: "metadata_revision", Type: field.TypeInt64, Default: 0},
 		{Name: "created_at", Type: field.TypeInt64},
 		{Name: "updated_at", Type: field.TypeInt64},
 		{Name: "deleted_at", Type: field.TypeInt64, Default: 0},
@@ -2000,7 +2324,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "wiki_pages_wiki_spaces_space",
-				Columns:    []*schema.Column{WikiPagesColumns[10]},
+				Columns:    []*schema.Column{WikiPagesColumns[11]},
 				RefColumns: []*schema.Column{WikiSpacesColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -2009,17 +2333,17 @@ var (
 			{
 				Name:    "wikipage_space_id_deleted_at_parent_id_id",
 				Unique:  false,
-				Columns: []*schema.Column{WikiPagesColumns[10], WikiPagesColumns[9], WikiPagesColumns[1], WikiPagesColumns[0]},
+				Columns: []*schema.Column{WikiPagesColumns[11], WikiPagesColumns[10], WikiPagesColumns[1], WikiPagesColumns[0]},
 			},
 			{
 				Name:    "wikipage_space_id_deleted_at_id",
 				Unique:  false,
-				Columns: []*schema.Column{WikiPagesColumns[10], WikiPagesColumns[9], WikiPagesColumns[0]},
+				Columns: []*schema.Column{WikiPagesColumns[11], WikiPagesColumns[10], WikiPagesColumns[0]},
 			},
 			{
 				Name:    "wikipage_deleted_at",
 				Unique:  false,
-				Columns: []*schema.Column{WikiPagesColumns[9]},
+				Columns: []*schema.Column{WikiPagesColumns[10]},
 			},
 		},
 	}
@@ -2136,8 +2460,10 @@ var (
 	// WikiSpacesColumns holds the columns for the "wiki_spaces" table.
 	WikiSpacesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
+		{Name: "storage_node_id", Type: field.TypeInt64, Default: 0},
 		{Name: "name", Type: field.TypeString},
 		{Name: "description", Type: field.TypeString},
+		{Name: "metadata_revision", Type: field.TypeInt64, Default: 0},
 		{Name: "created_at", Type: field.TypeInt64},
 		{Name: "updated_at", Type: field.TypeInt64},
 		{Name: "deleted_at", Type: field.TypeInt64, Default: 0},
@@ -2151,7 +2477,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "wiki_spaces_accounts_owner",
-				Columns:    []*schema.Column{WikiSpacesColumns[6]},
+				Columns:    []*schema.Column{WikiSpacesColumns[8]},
 				RefColumns: []*schema.Column{AccountsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -2160,12 +2486,17 @@ var (
 			{
 				Name:    "wikispace_owner_id_deleted_at_id",
 				Unique:  false,
-				Columns: []*schema.Column{WikiSpacesColumns[6], WikiSpacesColumns[5], WikiSpacesColumns[0]},
+				Columns: []*schema.Column{WikiSpacesColumns[8], WikiSpacesColumns[7], WikiSpacesColumns[0]},
+			},
+			{
+				Name:    "wikispace_storage_node_id",
+				Unique:  false,
+				Columns: []*schema.Column{WikiSpacesColumns[1]},
 			},
 			{
 				Name:    "wikispace_deleted_at",
 				Unique:  false,
-				Columns: []*schema.Column{WikiSpacesColumns[5]},
+				Columns: []*schema.Column{WikiSpacesColumns[7]},
 			},
 		},
 	}
@@ -2184,8 +2515,10 @@ var (
 		BlobsTable,
 		BlobTransfersTable,
 		ChannelBindingsTable,
+		ChannelBotStatesTable,
 		ChannelDeliveriesTable,
 		ChannelInputsTable,
+		ChannelPairingsTable,
 		ClaraMessageReactionsTable,
 		ClaraMessageReactionCallsTable,
 		ContextOperationsTable,
@@ -2194,6 +2527,8 @@ var (
 		ConversationTitleJobsTable,
 		DelegationsTable,
 		DevicesTable,
+		EmailChangesTable,
+		EmailChangeNoticesTable,
 		EventsTable,
 		FilesTable,
 		GoalsTable,
@@ -2207,6 +2542,7 @@ var (
 		ModelChannelsTable,
 		ModelPricesTable,
 		OidcIdentitiesTable,
+		PasskeysTable,
 		QuestionWaitsTable,
 		QueueOperationsTable,
 		RequestBodiesTable,
@@ -2221,6 +2557,9 @@ var (
 		SidebarGroupsTable,
 		SidebarVersionsTable,
 		SpecialFilesTable,
+		StorageChangesTable,
+		StorageGrantsTable,
+		StorageTermsTable,
 		SubmissionsTable,
 		TrashFilesTable,
 		TrashItemsTable,
@@ -2229,6 +2568,7 @@ var (
 		WikiAttachmentsTable,
 		WikiCommentsTable,
 		WikiMembersTable,
+		WikiOperationsTable,
 		WikiPagesTable,
 		WikiRevisionsTable,
 		WikiSearchDocumentsTable,
@@ -2288,6 +2628,9 @@ func init() {
 	ChannelBindingsTable.Annotation = &entsql.Annotation{
 		Table: "channel_bindings",
 	}
+	ChannelBotStatesTable.Annotation = &entsql.Annotation{
+		Table: "channel_bot_states",
+	}
 	ChannelDeliveriesTable.Annotation = &entsql.Annotation{
 		Table: "channel_deliveries",
 	}
@@ -2295,6 +2638,10 @@ func init() {
 	ChannelInputsTable.ForeignKeys[1].RefTable = MessagesTable
 	ChannelInputsTable.Annotation = &entsql.Annotation{
 		Table: "channel_inputs",
+	}
+	ChannelPairingsTable.ForeignKeys[0].RefTable = AccountsTable
+	ChannelPairingsTable.Annotation = &entsql.Annotation{
+		Table: "channel_pairings",
 	}
 	ClaraMessageReactionsTable.ForeignKeys[0].RefTable = MessagesTable
 	ClaraMessageReactionsTable.Annotation = &entsql.Annotation{
@@ -2332,6 +2679,14 @@ func init() {
 	DevicesTable.ForeignKeys[0].RefTable = AccountsTable
 	DevicesTable.Annotation = &entsql.Annotation{
 		Table: "devices",
+	}
+	EmailChangesTable.ForeignKeys[0].RefTable = AccountsTable
+	EmailChangesTable.Annotation = &entsql.Annotation{
+		Table: "email_changes",
+	}
+	EmailChangeNoticesTable.ForeignKeys[0].RefTable = AccountsTable
+	EmailChangeNoticesTable.Annotation = &entsql.Annotation{
+		Table: "email_change_notices",
 	}
 	EventsTable.ForeignKeys[0].RefTable = ConversationsTable
 	EventsTable.Annotation = &entsql.Annotation{
@@ -2385,6 +2740,10 @@ func init() {
 	OidcIdentitiesTable.ForeignKeys[0].RefTable = AccountsTable
 	OidcIdentitiesTable.Annotation = &entsql.Annotation{
 		Table: "oidc_identities",
+	}
+	PasskeysTable.ForeignKeys[0].RefTable = AccountsTable
+	PasskeysTable.Annotation = &entsql.Annotation{
+		Table: "passkeys",
 	}
 	QuestionWaitsTable.ForeignKeys[0].RefTable = ConversationsTable
 	QuestionWaitsTable.ForeignKeys[1].RefTable = EventsTable
@@ -2445,6 +2804,10 @@ func init() {
 	SpecialFilesTable.Annotation = &entsql.Annotation{
 		Table: "special_files",
 	}
+	StorageChangesTable.ForeignKeys[0].RefTable = AccountsTable
+	StorageGrantsTable.ForeignKeys[0].RefTable = AccountsTable
+	StorageGrantsTable.ForeignKeys[1].RefTable = AccountsTable
+	StorageTermsTable.ForeignKeys[0].RefTable = FilesTable
 	SubmissionsTable.ForeignKeys[0].RefTable = ConversationsTable
 	SubmissionsTable.Annotation = &entsql.Annotation{
 		Table: "submissions",
@@ -2471,6 +2834,7 @@ func init() {
 	WikiCommentsTable.ForeignKeys[0].RefTable = WikiPagesTable
 	WikiMembersTable.ForeignKeys[0].RefTable = WikiSpacesTable
 	WikiMembersTable.ForeignKeys[1].RefTable = AccountsTable
+	WikiOperationsTable.ForeignKeys[0].RefTable = AccountsTable
 	WikiPagesTable.ForeignKeys[0].RefTable = WikiSpacesTable
 	WikiRevisionsTable.ForeignKeys[0].RefTable = WikiPagesTable
 	WikiSearchDocumentsTable.ForeignKeys[0].RefTable = WikiPagesTable

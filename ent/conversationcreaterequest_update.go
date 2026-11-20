@@ -7,11 +7,13 @@ import (
 	"clara-cloud/ent/conversationcreaterequest"
 	"clara-cloud/ent/predicate"
 	"context"
+	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
+	"entgo.io/ent/dialect/sql/sqljson"
 	"entgo.io/ent/schema/field"
 )
 
@@ -113,6 +115,24 @@ func (_u *ConversationCreateRequestUpdate) SetNillableTemporary(v *bool) *Conver
 	return _u
 }
 
+// SetMeta sets the "meta" field.
+func (_u *ConversationCreateRequestUpdate) SetMeta(v jsontext.Value) *ConversationCreateRequestUpdate {
+	_u.mutation.SetMeta(v)
+	return _u
+}
+
+// AppendMeta appends value to the "meta" field.
+func (_u *ConversationCreateRequestUpdate) AppendMeta(v jsontext.Value) *ConversationCreateRequestUpdate {
+	_u.mutation.AppendMeta(v)
+	return _u
+}
+
+// ClearMeta clears the value of the "meta" field.
+func (_u *ConversationCreateRequestUpdate) ClearMeta() *ConversationCreateRequestUpdate {
+	_u.mutation.ClearMeta()
+	return _u
+}
+
 // SetAccount sets the "account" edge to the Account entity.
 func (_u *ConversationCreateRequestUpdate) SetAccount(v *Account) *ConversationCreateRequestUpdate {
 	return _u.SetAccountID(v.ID)
@@ -196,6 +216,17 @@ func (_u *ConversationCreateRequestUpdate) sqlSave(ctx context.Context) (_node i
 	}
 	if value, ok := _u.mutation.Temporary(); ok {
 		_spec.SetField(conversationcreaterequest.FieldTemporary, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.Meta(); ok {
+		_spec.SetField(conversationcreaterequest.FieldMeta, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedMeta(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, conversationcreaterequest.FieldMeta, value)
+		})
+	}
+	if _u.mutation.MetaCleared() {
+		_spec.ClearField(conversationcreaterequest.FieldMeta, field.TypeJSON)
 	}
 	if _u.mutation.AccountCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -332,6 +363,24 @@ func (_u *ConversationCreateRequestUpdateOne) SetNillableTemporary(v *bool) *Con
 	return _u
 }
 
+// SetMeta sets the "meta" field.
+func (_u *ConversationCreateRequestUpdateOne) SetMeta(v jsontext.Value) *ConversationCreateRequestUpdateOne {
+	_u.mutation.SetMeta(v)
+	return _u
+}
+
+// AppendMeta appends value to the "meta" field.
+func (_u *ConversationCreateRequestUpdateOne) AppendMeta(v jsontext.Value) *ConversationCreateRequestUpdateOne {
+	_u.mutation.AppendMeta(v)
+	return _u
+}
+
+// ClearMeta clears the value of the "meta" field.
+func (_u *ConversationCreateRequestUpdateOne) ClearMeta() *ConversationCreateRequestUpdateOne {
+	_u.mutation.ClearMeta()
+	return _u
+}
+
 // SetAccount sets the "account" edge to the Account entity.
 func (_u *ConversationCreateRequestUpdateOne) SetAccount(v *Account) *ConversationCreateRequestUpdateOne {
 	return _u.SetAccountID(v.ID)
@@ -445,6 +494,17 @@ func (_u *ConversationCreateRequestUpdateOne) sqlSave(ctx context.Context) (_nod
 	}
 	if value, ok := _u.mutation.Temporary(); ok {
 		_spec.SetField(conversationcreaterequest.FieldTemporary, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.Meta(); ok {
+		_spec.SetField(conversationcreaterequest.FieldMeta, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedMeta(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, conversationcreaterequest.FieldMeta, value)
+		})
+	}
+	if _u.mutation.MetaCleared() {
+		_spec.ClearField(conversationcreaterequest.FieldMeta, field.TypeJSON)
 	}
 	if _u.mutation.AccountCleared() {
 		edge := &sqlgraph.EdgeSpec{

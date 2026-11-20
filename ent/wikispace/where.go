@@ -69,6 +69,11 @@ func OwnerID(v string) predicate.WikiSpace {
 	return predicate.WikiSpace(sql.FieldEQ(FieldOwnerID, v))
 }
 
+// StorageNodeID applies equality check predicate on the "storage_node_id" field. It's identical to StorageNodeIDEQ.
+func StorageNodeID(v int64) predicate.WikiSpace {
+	return predicate.WikiSpace(sql.FieldEQ(FieldStorageNodeID, v))
+}
+
 // Name applies equality check predicate on the "name" field. It's identical to NameEQ.
 func Name(v string) predicate.WikiSpace {
 	return predicate.WikiSpace(sql.FieldEQ(FieldName, v))
@@ -77,6 +82,11 @@ func Name(v string) predicate.WikiSpace {
 // Description applies equality check predicate on the "description" field. It's identical to DescriptionEQ.
 func Description(v string) predicate.WikiSpace {
 	return predicate.WikiSpace(sql.FieldEQ(FieldDescription, v))
+}
+
+// MetadataRevision applies equality check predicate on the "metadata_revision" field. It's identical to MetadataRevisionEQ.
+func MetadataRevision(v int64) predicate.WikiSpace {
+	return predicate.WikiSpace(sql.FieldEQ(FieldMetadataRevision, v))
 }
 
 // CreatedAt applies equality check predicate on the "created_at" field. It's identical to CreatedAtEQ.
@@ -157,6 +167,46 @@ func OwnerIDEqualFold(v string) predicate.WikiSpace {
 // OwnerIDContainsFold applies the ContainsFold predicate on the "owner_id" field.
 func OwnerIDContainsFold(v string) predicate.WikiSpace {
 	return predicate.WikiSpace(sql.FieldContainsFold(FieldOwnerID, v))
+}
+
+// StorageNodeIDEQ applies the EQ predicate on the "storage_node_id" field.
+func StorageNodeIDEQ(v int64) predicate.WikiSpace {
+	return predicate.WikiSpace(sql.FieldEQ(FieldStorageNodeID, v))
+}
+
+// StorageNodeIDNEQ applies the NEQ predicate on the "storage_node_id" field.
+func StorageNodeIDNEQ(v int64) predicate.WikiSpace {
+	return predicate.WikiSpace(sql.FieldNEQ(FieldStorageNodeID, v))
+}
+
+// StorageNodeIDIn applies the In predicate on the "storage_node_id" field.
+func StorageNodeIDIn(vs ...int64) predicate.WikiSpace {
+	return predicate.WikiSpace(sql.FieldIn(FieldStorageNodeID, vs...))
+}
+
+// StorageNodeIDNotIn applies the NotIn predicate on the "storage_node_id" field.
+func StorageNodeIDNotIn(vs ...int64) predicate.WikiSpace {
+	return predicate.WikiSpace(sql.FieldNotIn(FieldStorageNodeID, vs...))
+}
+
+// StorageNodeIDGT applies the GT predicate on the "storage_node_id" field.
+func StorageNodeIDGT(v int64) predicate.WikiSpace {
+	return predicate.WikiSpace(sql.FieldGT(FieldStorageNodeID, v))
+}
+
+// StorageNodeIDGTE applies the GTE predicate on the "storage_node_id" field.
+func StorageNodeIDGTE(v int64) predicate.WikiSpace {
+	return predicate.WikiSpace(sql.FieldGTE(FieldStorageNodeID, v))
+}
+
+// StorageNodeIDLT applies the LT predicate on the "storage_node_id" field.
+func StorageNodeIDLT(v int64) predicate.WikiSpace {
+	return predicate.WikiSpace(sql.FieldLT(FieldStorageNodeID, v))
+}
+
+// StorageNodeIDLTE applies the LTE predicate on the "storage_node_id" field.
+func StorageNodeIDLTE(v int64) predicate.WikiSpace {
+	return predicate.WikiSpace(sql.FieldLTE(FieldStorageNodeID, v))
 }
 
 // NameEQ applies the EQ predicate on the "name" field.
@@ -287,6 +337,46 @@ func DescriptionEqualFold(v string) predicate.WikiSpace {
 // DescriptionContainsFold applies the ContainsFold predicate on the "description" field.
 func DescriptionContainsFold(v string) predicate.WikiSpace {
 	return predicate.WikiSpace(sql.FieldContainsFold(FieldDescription, v))
+}
+
+// MetadataRevisionEQ applies the EQ predicate on the "metadata_revision" field.
+func MetadataRevisionEQ(v int64) predicate.WikiSpace {
+	return predicate.WikiSpace(sql.FieldEQ(FieldMetadataRevision, v))
+}
+
+// MetadataRevisionNEQ applies the NEQ predicate on the "metadata_revision" field.
+func MetadataRevisionNEQ(v int64) predicate.WikiSpace {
+	return predicate.WikiSpace(sql.FieldNEQ(FieldMetadataRevision, v))
+}
+
+// MetadataRevisionIn applies the In predicate on the "metadata_revision" field.
+func MetadataRevisionIn(vs ...int64) predicate.WikiSpace {
+	return predicate.WikiSpace(sql.FieldIn(FieldMetadataRevision, vs...))
+}
+
+// MetadataRevisionNotIn applies the NotIn predicate on the "metadata_revision" field.
+func MetadataRevisionNotIn(vs ...int64) predicate.WikiSpace {
+	return predicate.WikiSpace(sql.FieldNotIn(FieldMetadataRevision, vs...))
+}
+
+// MetadataRevisionGT applies the GT predicate on the "metadata_revision" field.
+func MetadataRevisionGT(v int64) predicate.WikiSpace {
+	return predicate.WikiSpace(sql.FieldGT(FieldMetadataRevision, v))
+}
+
+// MetadataRevisionGTE applies the GTE predicate on the "metadata_revision" field.
+func MetadataRevisionGTE(v int64) predicate.WikiSpace {
+	return predicate.WikiSpace(sql.FieldGTE(FieldMetadataRevision, v))
+}
+
+// MetadataRevisionLT applies the LT predicate on the "metadata_revision" field.
+func MetadataRevisionLT(v int64) predicate.WikiSpace {
+	return predicate.WikiSpace(sql.FieldLT(FieldMetadataRevision, v))
+}
+
+// MetadataRevisionLTE applies the LTE predicate on the "metadata_revision" field.
+func MetadataRevisionLTE(v int64) predicate.WikiSpace {
+	return predicate.WikiSpace(sql.FieldLTE(FieldMetadataRevision, v))
 }
 
 // CreatedAtEQ applies the EQ predicate on the "created_at" field.

@@ -36,6 +36,7 @@ var truncatedSourceNotice = prompts.MustRender("truncated-source", nil)
 type requestPrompt struct {
 	system          string
 	fragments       []prompt.Fragment
+	live            []prompt.Fragment
 	tools           []tool.Tool
 	compactionModel model.LanguageModel
 	memory          []memoryChange
@@ -70,15 +71,18 @@ func (s *Service) modelPrompt(ctx context.Context, j job, role agentRole, cwd st
 	if err != nil {
 		return requestPrompt{}, err
 	}
+	var live []prompt.Fragment
 	if role != researcherRole {
 		if !restricted {
-			skill, catalog, err := s.promptSkills(ctx, j.account)
+			catalog, shared, err := s.promptSkills(ctx, j.account)
 			if err != nil {
 				return requestPrompt{}, err
 			}
-			if skill != nil {
-				tools = append(slices.Clone(tools), skill)
+			if catalog.Text != "" {
 				fragments = append(fragments, catalog)
+			}
+			if shared.Text != "" {
+				live = append(live, shared)
 			}
 		}
 		fragments, err = s.appendRunContext(ctx, j, role, tasks, fragments)
@@ -98,7 +102,10 @@ func (s *Service) modelPrompt(ctx context.Context, j job, role agentRole, cwd st
 	}
 	roots := []string{"local:///mnt/space"}
 	if !restricted {
-		roots = append(roots, "local:///mnt/AGENTS.md", "local:///mnt/skills", "local:///mnt/stickers")
+		roots = append(roots, "local:///mnt/AGENTS.md", "local:///mnt/skills", "local:///mnt/stickers", "local://"+agentfs.SharedRoot, "local://"+agentfs.SharedSkillsRoot)
+	}
+	if s.Knowledge != nil {
+		roots = append(roots, "local://"+agentfs.WikiRoot)
 	}
 	if j.project != nil && j.project.ID != "" {
 		roots = append(roots, "local://"+agentfs.ProjectInstructionsRoot)
@@ -134,7 +141,9 @@ func (s *Service) modelPrompt(ctx context.Context, j job, role agentRole, cwd st
 	at := time.Now()
 	fragments = append(fragments, (prompt.Environment{Cwd: cwd, Shell: shell, CurrentDate: at.Format(time.DateOnly),
 		Timezone: localtime.Zone(at), WorkspaceRoots: roots, FileSystemAccess: access}).Fragments()...)
-	return assemblePrompt(role, mode, command, tools, fragments, restricted, j.project != nil && j.project.ID != "")
+	result, err := assemblePrompt(role, mode, command, tools, fragments, restricted, j.project != nil && j.project.ID != "", j.memoryAllowed())
+	result.live = live
+	return result, err
 }
 
 func promptToolDescription(tools []tool.Tool, name string) string {
@@ -146,7 +155,7 @@ func promptToolDescription(tools []tool.Tool, name string) string {
 	return ""
 }
 
-func assemblePrompt(role agentRole, mode prompt.Mode, command string, tools []tool.Tool, fragments []prompt.Fragment, restricted, project bool) (requestPrompt, error) {
+func assemblePrompt(role agentRole, mode prompt.Mode, command string, tools []tool.Tool, fragments []prompt.Fragment, restricted, project, memory bool) (requestPrompt, error) {
 	data := struct {
 		Mode              prompt.Mode
 		Resident, Plan    bool
@@ -157,7 +166,7 @@ func assemblePrompt(role agentRole, mode prompt.Mode, command string, tools []to
 	}{
 		Mode: mode, Resident: role == residentRole, Plan: mode == prompt.Plan,
 		ReadOnly: mode == prompt.Plan || role == researcherRole, CanCopy: promptToolDescription(tools, "copy") != "",
-		ProjectWorkspace: restricted, Project: project, Memory: promptToolDescription(tools, "memory_search") != "",
+		ProjectWorkspace: restricted, Project: project, Memory: memory,
 		Command: command, Pwd: promptToolDescription(tools, "pwd"),
 	}
 	paths, err := prompts.Render("workspace-paths", data)
@@ -297,19 +306,16 @@ func promptFile(body []byte) string {
 	return string(body[:end]) + "\n" + truncatedSourceNotice
 }
 
-func (s *Service) promptSkills(ctx context.Context, account string) (tool.Tool, prompt.Fragment, error) {
+type skillCatalogItem struct{ Name, Path string }
+
+func (s *Service) promptSkills(ctx context.Context, account string) (prompt.Fragment, prompt.Fragment, error) {
 	root := agentfs.SkillsRoot
 	store := s.Blobs.Scope(blob.Skills)
 	entries, err := store.List(ctx, account, "/")
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil, prompt.Fragment{}, nil
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return prompt.Fragment{}, prompt.Fragment{}, err
 	}
-	if err != nil {
-		return nil, prompt.Fragment{}, err
-	}
-	paths := make(map[string]corefs.Path)
-	type catalogItem struct{ Name, Path string }
-	var catalog []catalogItem
+	var catalog []skillCatalogItem
 	for _, item := range entries {
 		if !item.Mode.IsDir() {
 			continue
@@ -321,20 +327,49 @@ func (s *Service) promptSkills(ctx context.Context, account string) (tool.Tool, 
 			continue
 		}
 		if err != nil {
-			return nil, prompt.Fragment{}, err
+			return prompt.Fragment{}, prompt.Fragment{}, err
 		}
-		paths[name] = corefs.Path(root + source)
-		catalog = append(catalog, catalogItem{Name: name, Path: root + source})
+		catalog = append(catalog, skillCatalogItem{Name: name, Path: root + source})
 	}
-	if len(catalog) == 0 {
-		return nil, prompt.Fragment{}, nil
-	}
-	catalogText, err := prompts.Render("skill-catalog", catalog)
+	private, err := skillCatalogFragment("skills", root, catalog)
 	if err != nil {
-		return nil, prompt.Fragment{}, err
+		return prompt.Fragment{}, prompt.Fragment{}, err
 	}
-	files := agentfs.Files{Store: s.Blobs, Account: account, Cwd: "local:///mnt/space"}
-	return tool.ReadSkill(files, paths), requestContext("skills", "local://"+root, "local:///mnt", catalogText+"\n"), nil
+	roots, err := s.Blobs.SharedSkillRoots(ctx, account)
+	if err != nil {
+		return prompt.Fragment{}, prompt.Fragment{}, err
+	}
+	var catalogShared []skillCatalogItem
+	for _, shared := range roots {
+		info, err := s.Blobs.SharedSkillStat(ctx, account, path.Base(shared.Virtual), "/SKILL.md")
+		if errors.Is(err, fs.ErrNotExist) || err == nil && info.Mode.IsDir() {
+			continue
+		}
+		if err != nil {
+			return prompt.Fragment{}, prompt.Fragment{}, err
+		}
+		name, _ := info.Meta["title"].(string)
+		if name == "" {
+			name = shared.Name
+			if name == "" {
+				name = path.Base(shared.Virtual)
+			}
+		}
+		catalogShared = append(catalogShared, skillCatalogItem{Name: name, Path: path.Join(shared.Virtual, "SKILL.md")})
+	}
+	shared, err := skillCatalogFragment("shared_skills", agentfs.SharedSkillsRoot, catalogShared)
+	return private, shared, err
+}
+
+func skillCatalogFragment(kind, root string, catalog []skillCatalogItem) (prompt.Fragment, error) {
+	if len(catalog) == 0 {
+		return prompt.Fragment{}, nil
+	}
+	text, err := prompts.Render("skill-catalog", catalog)
+	if err != nil {
+		return prompt.Fragment{}, err
+	}
+	return requestContext(kind, "local://"+root, "local:///mnt", text+"\n"), nil
 }
 
 func (s *Service) appendRunContext(ctx context.Context, j job, role agentRole, tasks *tool.TaskScope, fragments []prompt.Fragment) ([]prompt.Fragment, error) {
@@ -387,10 +422,10 @@ func (p requestPrompt) prepare(ctx context.Context, language model.LanguageModel
 	cut := prompt.ActiveTurn(history)
 	compact.Assemble = func(candidate []model.Message) ([]model.Message, error) {
 		if len(candidate) == len(history) && (len(candidate) == 0 || &candidate[0] == &history[0]) {
-			return request, nil
+			return p.withLive(request), nil
 		}
 		messages, _, err := p.prepareCompactedWindow(candidate, cut, next)
-		return messages, err
+		return p.withLive(messages), err
 	}
 	compacted, err := compact.Fit(ctx, language, p.system, history, p.tools)
 	if err != nil {
@@ -403,7 +438,16 @@ func (p requestPrompt) prepare(ctx context.Context, language model.LanguageModel
 		}
 	}
 	state, err := next.Marshal()
-	return core.PrepareStepResult{System: &p.system, Messages: request, Tools: p.tools, History: compacted, ContextState: state}, err
+	return core.PrepareStepResult{System: &p.system, Messages: p.withLive(request), Tools: p.tools, History: compacted, ContextState: state}, err
+}
+
+func (p requestPrompt) withLive(request []model.Message) []model.Message {
+	for _, fragment := range p.live {
+		message := model.NewUserMessage(fragment.Text)
+		message.Metadata = &model.MessageMetadata{Kind: "context"}
+		request = append(request, message)
+	}
+	return request
 }
 
 func samePromptCapabilities(previous, current []prompt.Fragment) bool {

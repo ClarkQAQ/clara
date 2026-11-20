@@ -1,8 +1,9 @@
-import { useDeferredValue, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type Ref } from 'react'
-import { BookOpen, FileText, Layers, Paperclip, Sparkles, type LucideIcon } from 'lucide-react'
+import { useDeferredValue, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type AriaAttributes, type ComponentType, type KeyboardEvent, type Ref } from 'react'
+import { Sparkles } from 'lucide-react'
 import { api } from './api'
 import { type KnowledgeSelection } from './knowledge-api'
 import { useKnowledgeSearch, useKnowledgeSpaces } from './knowledge-data'
+import { BookOpenIcon, FileIcon, PaperclipIcon, StackIcon } from './openai-icons'
 import type { Skill } from './rpc/clara/v1/workspace_pb'
 
 export type ComposerActionsHandle = { keyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => boolean }
@@ -11,23 +12,25 @@ export type ComposerCommand = {
   id: string
   name: string
   description: string
-  icon: LucideIcon
+  icon: ComponentType<Pick<AriaAttributes, 'aria-hidden'>>
   aliases?: readonly string[]
   disabled?: boolean
   run: () => void
 }
 type Action = ComposerCommand & { kind: 'attachment' | 'command' | 'skill' | 'knowledge' }
+type ActionPlacement = { above: boolean; maxHeight: number; width?: number; left?: number; top?: number }
 
-export function ComposerActions({ ref, query, priority, upload, files, pick, close, dismiss, input, uploadsDisabled, workspaceAccess = true,
+export function ComposerActions({ ref, query, priority, upload, files, pick, close, dismiss, input, uploadsDisabled, workspaceAccess = true, docked = false,
   commands, pickKnowledge, showKnowledgePicker }: {
   ref: Ref<ComposerActionsHandle>; query: string; upload: () => void; files: () => void
   pick: (skill: Skill) => void; close: () => void; dismiss: () => void; input: HTMLTextAreaElement | null; uploadsDisabled: boolean; workspaceAccess?: boolean
-  priority: ComposerSearchPriority
+  priority: ComposerSearchPriority; docked?: boolean
   commands?: readonly ComposerCommand[]
   pickKnowledge?: (value: KnowledgeSelection) => void
   showKnowledgePicker?: () => void
 }) {
   const id = useId()
+  const popup = useRef<HTMLDivElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const [skills, setSkills] = useState<Skill[]>([])
   const [loading, setLoading] = useState(true)
@@ -37,7 +40,7 @@ export function ComposerActions({ ref, query, priority, upload, files, pick, clo
   const [scroll, setScroll] = useState(0)
   const [height, setHeight] = useState(360)
   const [rowHeight, setRowHeight] = useState(40)
-  const [placement, setPlacement] = useState({above: false, space: 360})
+  const [{above: placedAbove, ...placement}, setPlacement] = useState<ActionPlacement>({above: false, maxHeight: 360})
   const search = useDeferredValue(query)
   const knowledge = priority === 'knowledge'
   const directory = useKnowledgeSpaces(knowledge && !!pickKnowledge)
@@ -84,22 +87,22 @@ export function ComposerActions({ ref, query, priority, upload, files, pick, clo
     const term = search.trim().toLocaleLowerCase()
     if (knowledge && pickKnowledge) {
       const spaces: Action[] = directory.items.filter(item => !item.deletedAt && !item.invited && item.name.toLocaleLowerCase().includes(term))
-        .map(item => ({kind:'knowledge',id:'space:' + item.id,name:item.name,description:'资料空间',icon:Layers,
+        .map(item => ({kind:'knowledge',id:'space:' + item.id,name:item.name,description:'资料空间',icon:StackIcon,
           run:() => pickKnowledge({spaceId:item.id,pageId:'',title:item.name})}))
       const results: Action[] = pages.items.flatMap(hit => {
         const page = hit.page
-        return page ? [{kind:'knowledge',id:'page:' + page.id,name:page.title,description:hit.spaceName || 'Wiki 页面',icon:FileText,
+        return page ? [{kind:'knowledge',id:'page:' + page.id,name:page.title,description:hit.spaceName || 'Wiki 页面',icon:FileIcon,
           run:() => pickKnowledge({spaceId:page.spaceId,pageId:page.id,title:page.title,spaceName:hit.spaceName})}] : []
       })
       return term ? [...results,...spaces] : [...spaces,...results]
     }
     const attachments: Action[] = []
     if (!uploadsDisabled) {
-      attachments.push({kind: 'attachment', id: 'upload', name: '添加照片和文件', description: '从计算机上传', icon: Paperclip, aliases: ['/attach'], run: upload})
-      if (workspaceAccess) attachments.push({kind: 'attachment', id: 'files', name: '从资料库添加', description: '浏览并搜索你的文件', icon: BookOpen, run: files})
+      attachments.push({kind: 'attachment', id: 'upload', name: '添加照片和文件', description: '从计算机上传', icon: PaperclipIcon, aliases: ['/attach'], run: upload})
+      if (workspaceAccess) attachments.push({kind: 'attachment', id: 'files', name: '从资料库添加', description: '浏览并搜索你的文件', icon: BookOpenIcon, run: files})
     }
     if (showKnowledgePicker) attachments.push({kind:'attachment',id:'wiki-reference',name:'从资料空间引用',description:'选择 Wiki 空间或页面',
-      icon:Layers,run:showKnowledgePicker})
+      icon:StackIcon,run:showKnowledgePicker})
     const commandActions: Action[] = (commands ?? []).map(command => ({...command, kind: 'command'}))
     const skillActions: Action[] = workspaceAccess ? skills.map(skill => ({
       kind: 'skill', id: skill.path, name: skill.name, description: skill.description, icon: Sparkles, aliases: ['/skills'], run: () => pick(skill),
@@ -114,35 +117,58 @@ export function ComposerActions({ ref, query, priority, upload, files, pick, clo
   const active = activeIndex === -1 && !waitingForSkills ? items.findIndex(item => !item.disabled) : activeIndex
 
   useLayoutEffect(() => {
+    const panel = popup.current
     const element = scroller.current
     const composer = element?.closest('form')
-    if (!element || !composer) return
+    if (!panel || !element || !composer) return
+    const dock = docked ? composer.closest('.knowledge-chat-window') : null
+    const viewport = window.visualViewport
+    let frame = 0
+    if (dock) panel.showPopover()
     const measure = () => {
       const bounds = composer.getBoundingClientRect()
-      const viewport = window.visualViewport
       const top = viewport?.offsetTop ?? 0
       const bottom = top + (viewport?.height ?? window.innerHeight)
-      const above = Math.max(0, bounds.top - top - 12)
-      const below = Math.max(0, bottom - bounds.bottom - 12)
-      const showAbove = below < 240 && above > below
-      setPlacement({above: showAbove, space: Math.min(380, showAbove ? above : below)})
+      const above = Math.max(0, Math.min(bounds.top, bottom) - top - 12)
+      const below = Math.max(0, bottom - Math.max(bounds.bottom, top) - 12)
+      const showAbove = above > below && (docked || below < 240)
+      const maxHeight = Math.min(380, showAbove ? above : below)
+      if (dock) {
+        const rect = dock.getBoundingClientRect()
+        const left = viewport?.offsetLeft ?? 0
+        const right = left + (viewport?.width ?? window.innerWidth)
+        const width = Math.max(0, Math.min(rect.width, right - left - 16))
+        setPlacement({above: showAbove, maxHeight, width,
+          left: Math.min(Math.max(left + 8, rect.left), right - width - 8),
+          top: showAbove ? Math.min(bounds.top, bottom) - 5 : Math.max(bounds.bottom, top) + 5})
+      } else setPlacement({above: showAbove, maxHeight})
       setRowHeight(Math.max(40, parseFloat(getComputedStyle(element).fontSize) * 2.8))
       setHeight(element.clientHeight)
     }
-    const observer = new ResizeObserver(measure)
+    const update = dock ? () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(measure)
+    } : measure
+    const observer = new ResizeObserver(update)
     observer.observe(composer)
     observer.observe(element)
-    window.addEventListener('resize', measure)
-    window.visualViewport?.addEventListener('resize', measure)
-    window.visualViewport?.addEventListener('scroll', measure)
+    if (dock) {
+      observer.observe(dock)
+      if (dock.parentElement) observer.observe(dock.parentElement)
+    }
+    window.addEventListener('resize', update)
+    viewport?.addEventListener('resize', update)
+    viewport?.addEventListener('scroll', update)
     measure()
     return () => {
       observer.disconnect()
-      window.removeEventListener('resize', measure)
-      window.visualViewport?.removeEventListener('resize', measure)
-      window.visualViewport?.removeEventListener('scroll', measure)
+      cancelAnimationFrame(frame)
+      if (dock && panel.matches(':popover-open')) panel.hidePopover()
+      window.removeEventListener('resize', update)
+      viewport?.removeEventListener('resize', update)
+      viewport?.removeEventListener('scroll', update)
     }
-  }, [])
+  }, [docked])
 
   useLayoutEffect(() => {
     setActiveId(undefined)
@@ -211,9 +237,9 @@ export function ComposerActions({ ref, query, priority, upload, files, pick, clo
 
   const knowledgeLoading = knowledge && (directory.busy || (!!search.trim() && pages.busy))
   const knowledgeError = knowledge && (directory.error || pages.error)
-  return <div className="composer-actions" data-above={placement.above} id={id} role="listbox"
+  return <div ref={popup} className="composer-actions" popover={docked ? 'manual' : undefined} data-above={placedAbove} id={id} role="listbox"
     aria-label={knowledge ? '选择 Wiki 引用' : '添加内容'} aria-busy={loading || knowledgeLoading || search !== query}
-    style={{maxHeight: placement.space}}>
+    style={placement}>
     <div ref={scroller} className="composer-action-scroll" onScroll={event => setScroll(event.currentTarget.scrollTop)}>
       <div className="composer-action-list" style={{height: items.length * rowHeight}}>
         {items.slice(first, last).map((item, offset) => {

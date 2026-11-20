@@ -83,6 +83,12 @@ func (_c *MessageCreate) SetKnowledgeReferences(v jsontext.Value) *MessageCreate
 	return _c
 }
 
+// SetKnowledgeContext sets the "knowledge_context" field.
+func (_c *MessageCreate) SetKnowledgeContext(v jsontext.Value) *MessageCreate {
+	_c.mutation.SetKnowledgeContext(v)
+	return _c
+}
+
 // SetCreatedAt sets the "created_at" field.
 func (_c *MessageCreate) SetCreatedAt(v int64) *MessageCreate {
 	_c.mutation.SetCreatedAt(v)
@@ -369,6 +375,10 @@ func (_c *MessageCreate) defaults() {
 		v := message.DefaultKnowledgeReferences
 		_c.mutation.SetKnowledgeReferences(v)
 	}
+	if _, ok := _c.mutation.KnowledgeContext(); !ok {
+		v := message.DefaultKnowledgeContext
+		_c.mutation.SetKnowledgeContext(v)
+	}
 	if _, ok := _c.mutation.Disliked(); !ok {
 		v := message.DefaultDisliked
 		_c.mutation.SetDisliked(v)
@@ -537,6 +547,10 @@ func (_c *MessageCreate) createSpec() (*Message, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.KnowledgeReferences(); ok {
 		_spec.SetField(message.FieldKnowledgeReferences, field.TypeJSON, value)
 		_node.KnowledgeReferences = value
+	}
+	if value, ok := _c.mutation.KnowledgeContext(); ok {
+		_spec.SetField(message.FieldKnowledgeContext, field.TypeJSON, value)
+		_node.KnowledgeContext = value
 	}
 	if value, ok := _c.mutation.CreatedAt(); ok {
 		_spec.SetField(message.FieldCreatedAt, field.TypeInt64, value)
@@ -818,6 +832,24 @@ func (u *MessageUpsert) UpdateKnowledgeReferences() *MessageUpsert {
 // ClearKnowledgeReferences clears the value of the "knowledge_references" field.
 func (u *MessageUpsert) ClearKnowledgeReferences() *MessageUpsert {
 	u.SetNull(message.FieldKnowledgeReferences)
+	return u
+}
+
+// SetKnowledgeContext sets the "knowledge_context" field.
+func (u *MessageUpsert) SetKnowledgeContext(v jsontext.Value) *MessageUpsert {
+	u.Set(message.FieldKnowledgeContext, v)
+	return u
+}
+
+// UpdateKnowledgeContext sets the "knowledge_context" field to the value that was provided on create.
+func (u *MessageUpsert) UpdateKnowledgeContext() *MessageUpsert {
+	u.SetExcluded(message.FieldKnowledgeContext)
+	return u
+}
+
+// ClearKnowledgeContext clears the value of the "knowledge_context" field.
+func (u *MessageUpsert) ClearKnowledgeContext() *MessageUpsert {
+	u.SetNull(message.FieldKnowledgeContext)
 	return u
 }
 
@@ -1147,6 +1179,27 @@ func (u *MessageUpsertOne) UpdateKnowledgeReferences() *MessageUpsertOne {
 func (u *MessageUpsertOne) ClearKnowledgeReferences() *MessageUpsertOne {
 	return u.Update(func(s *MessageUpsert) {
 		s.ClearKnowledgeReferences()
+	})
+}
+
+// SetKnowledgeContext sets the "knowledge_context" field.
+func (u *MessageUpsertOne) SetKnowledgeContext(v jsontext.Value) *MessageUpsertOne {
+	return u.Update(func(s *MessageUpsert) {
+		s.SetKnowledgeContext(v)
+	})
+}
+
+// UpdateKnowledgeContext sets the "knowledge_context" field to the value that was provided on create.
+func (u *MessageUpsertOne) UpdateKnowledgeContext() *MessageUpsertOne {
+	return u.Update(func(s *MessageUpsert) {
+		s.UpdateKnowledgeContext()
+	})
+}
+
+// ClearKnowledgeContext clears the value of the "knowledge_context" field.
+func (u *MessageUpsertOne) ClearKnowledgeContext() *MessageUpsertOne {
+	return u.Update(func(s *MessageUpsert) {
+		s.ClearKnowledgeContext()
 	})
 }
 
@@ -1669,6 +1722,27 @@ func (u *MessageUpsertBulk) UpdateKnowledgeReferences() *MessageUpsertBulk {
 func (u *MessageUpsertBulk) ClearKnowledgeReferences() *MessageUpsertBulk {
 	return u.Update(func(s *MessageUpsert) {
 		s.ClearKnowledgeReferences()
+	})
+}
+
+// SetKnowledgeContext sets the "knowledge_context" field.
+func (u *MessageUpsertBulk) SetKnowledgeContext(v jsontext.Value) *MessageUpsertBulk {
+	return u.Update(func(s *MessageUpsert) {
+		s.SetKnowledgeContext(v)
+	})
+}
+
+// UpdateKnowledgeContext sets the "knowledge_context" field to the value that was provided on create.
+func (u *MessageUpsertBulk) UpdateKnowledgeContext() *MessageUpsertBulk {
+	return u.Update(func(s *MessageUpsert) {
+		s.UpdateKnowledgeContext()
+	})
+}
+
+// ClearKnowledgeContext clears the value of the "knowledge_context" field.
+func (u *MessageUpsertBulk) ClearKnowledgeContext() *MessageUpsertBulk {
+	return u.Update(func(s *MessageUpsert) {
+		s.ClearKnowledgeContext()
 	})
 }
 

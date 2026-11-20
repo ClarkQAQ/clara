@@ -15,14 +15,26 @@ const (
 	FieldID = "id"
 	// FieldAccountID holds the string denoting the account_id field in the database.
 	FieldAccountID = "account_id"
+	// FieldKind holds the string denoting the kind field in the database.
+	FieldKind = "kind"
 	// FieldPath holds the string denoting the path field in the database.
 	FieldPath = "path"
+	// FieldSearchPath holds the string denoting the search_path field in the database.
+	FieldSearchPath = "search_path"
 	// FieldDigest holds the string denoting the digest field in the database.
 	FieldDigest = "digest"
 	// FieldMode holds the string denoting the mode field in the database.
 	FieldMode = "mode"
 	// FieldModifiedAt holds the string denoting the modified_at field in the database.
 	FieldModifiedAt = "modified_at"
+	// FieldMeta holds the string denoting the meta field in the database.
+	FieldMeta = "meta"
+	// FieldMetaRevision holds the string denoting the meta_revision field in the database.
+	FieldMetaRevision = "meta_revision"
+	// FieldSearchText holds the string denoting the search_text field in the database.
+	FieldSearchText = "search_text"
+	// FieldSearchIndexed holds the string denoting the search_indexed field in the database.
+	FieldSearchIndexed = "search_indexed"
 	// FieldPathHash holds the string denoting the path_hash field in the database.
 	FieldPathHash = "path_hash"
 	// EdgeBlob holds the string denoting the blob edge name in mutations.
@@ -53,10 +65,16 @@ const (
 var Columns = []string{
 	FieldID,
 	FieldAccountID,
+	FieldKind,
 	FieldPath,
+	FieldSearchPath,
 	FieldDigest,
 	FieldMode,
 	FieldModifiedAt,
+	FieldMeta,
+	FieldMetaRevision,
+	FieldSearchText,
+	FieldSearchIndexed,
 	FieldPathHash,
 }
 
@@ -77,8 +95,18 @@ func ValidColumn(column string) bool {
 //	import _ "clara-cloud/ent/runtime"
 var (
 	Hooks [1]ent.Hook
+	// DefaultKind holds the default value on creation for the "kind" field.
+	DefaultKind string
 	// PathValidator is a validator for the "path" field. It is called by the builders before save.
 	PathValidator func([]byte) error
+	// DefaultSearchPath holds the default value on creation for the "search_path" field.
+	DefaultSearchPath string
+	// DefaultMetaRevision holds the default value on creation for the "meta_revision" field.
+	DefaultMetaRevision int64
+	// DefaultSearchText holds the default value on creation for the "search_text" field.
+	DefaultSearchText string
+	// DefaultSearchIndexed holds the default value on creation for the "search_indexed" field.
+	DefaultSearchIndexed bool
 	// PathHashValidator is a validator for the "path_hash" field. It is called by the builders before save.
 	PathHashValidator func([]byte) error
 )
@@ -96,6 +124,16 @@ func ByAccountID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldAccountID, opts...).ToFunc()
 }
 
+// ByKind orders the results by the kind field.
+func ByKind(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldKind, opts...).ToFunc()
+}
+
+// BySearchPath orders the results by the search_path field.
+func BySearchPath(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldSearchPath, opts...).ToFunc()
+}
+
 // ByDigest orders the results by the digest field.
 func ByDigest(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldDigest, opts...).ToFunc()
@@ -109,6 +147,21 @@ func ByMode(opts ...sql.OrderTermOption) OrderOption {
 // ByModifiedAt orders the results by the modified_at field.
 func ByModifiedAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldModifiedAt, opts...).ToFunc()
+}
+
+// ByMetaRevision orders the results by the meta_revision field.
+func ByMetaRevision(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldMetaRevision, opts...).ToFunc()
+}
+
+// BySearchText orders the results by the search_text field.
+func BySearchText(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldSearchText, opts...).ToFunc()
+}
+
+// BySearchIndexed orders the results by the search_indexed field.
+func BySearchIndexed(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldSearchIndexed, opts...).ToFunc()
 }
 
 // ByBlobField orders the results by blob field.

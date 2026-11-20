@@ -5,7 +5,6 @@ import (
 	"crypto/sha256"
 	"errors"
 	"strings"
-	"unicode/utf8"
 
 	"entgo.io/ent"
 )
@@ -29,10 +28,7 @@ func filePathHook(searchable bool) ent.Hook {
 				return nil, err
 			}
 			if searchable {
-				if !utf8.Valid(path) {
-					return nil, errors.New("special file path must be valid UTF-8")
-				}
-				if err := mutation.SetField("search_path", strings.ToLower(string(path))); err != nil {
+				if err := mutation.SetField("search_path", strings.ToLower(strings.ToValidUTF8(string(path), "�"))); err != nil {
 					return nil, err
 				}
 			}

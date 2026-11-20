@@ -31,7 +31,9 @@ type File struct {
 	// 文件大小，单位为字节。
 	Size int64 `protobuf:"varint,3,opt,name=size,proto3" json:"size,omitempty"`
 	// 最后修改时间，Unix 毫秒时间戳。
-	ModifiedAt    int64 `protobuf:"varint,4,opt,name=modified_at,json=modifiedAt,proto3" json:"modified_at,omitempty"`
+	ModifiedAt int64 `protobuf:"varint,4,opt,name=modified_at,json=modifiedAt,proto3" json:"modified_at,omitempty"`
+	// 共享管理使用的稳定条目 ID。
+	EntryId       string `protobuf:"bytes,5,opt,name=entry_id,json=entryId,proto3" json:"entry_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -92,6 +94,13 @@ func (x *File) GetModifiedAt() int64 {
 		return x.ModifiedAt
 	}
 	return 0
+}
+
+func (x *File) GetEntryId() string {
+	if x != nil {
+		return x.EntryId
+	}
+	return ""
 }
 
 // Device 描述账号的 SSH 设备配置及最近一次探测结果。
@@ -1881,13 +1890,14 @@ var File_clara_v1_workspace_proto protoreflect.FileDescriptor
 
 const file_clara_v1_workspace_proto_rawDesc = "" +
 	"\n" +
-	"\x18clara/v1/workspace.proto\x12\bclara.v1\"m\n" +
+	"\x18clara/v1/workspace.proto\x12\bclara.v1\"\x88\x01\n" +
 	"\x04File\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x1c\n" +
 	"\tdirectory\x18\x02 \x01(\bR\tdirectory\x12\x12\n" +
 	"\x04size\x18\x03 \x01(\x03R\x04size\x12\x1f\n" +
 	"\vmodified_at\x18\x04 \x01(\x03R\n" +
-	"modifiedAt\"\xcd\x01\n" +
+	"modifiedAt\x12\x19\n" +
+	"\bentry_id\x18\x05 \x01(\tR\aentryId\"\xcd\x01\n" +
 	"\x06Device\x12\x14\n" +
 	"\x05alias\x18\x01 \x01(\tR\x05alias\x12\x18\n" +
 	"\aaddress\x18\x02 \x01(\tR\aaddress\x12\x1a\n" +

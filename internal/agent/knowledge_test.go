@@ -5,12 +5,14 @@ import (
 	"encoding/json"
 	"errors"
 	"io/fs"
+	"path"
 	"slices"
 	"strings"
 	"testing"
 
 	"clara-cloud/ent/event"
 	"clara-cloud/ent/messagefeedbacksnapshotitem"
+	"clara-cloud/internal/agentfs"
 	"clara-cloud/internal/config"
 	"clara-cloud/internal/db/entstore"
 	"clara-cloud/internal/knowledge"
@@ -51,6 +53,18 @@ func knowledgeFixtureCall(t *testing.T, name string, input map[string]any, prefi
 	)...)
 }
 
+func wikiPageFixturePath(t *testing.T, s *Service, actor, space, pageID string) string {
+	t.Helper()
+	location, err := s.Knowledge.StoragePath(t.Context(), actor, space, pageID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if path.Base(location) != "page.md" {
+		location = path.Join(location, "page.md")
+	}
+	return (agentfs.Target{Scheme: "local", Path: path.Join(agentfs.WikiRoot, location)}).String()
+}
+
 func TestKnowledgePageChatEditAndSourceIsolation(t *testing.T) {
 	t.Run("SQLite", func(t *testing.T) { exerciseKnowledgePageChatEdit(t, testService(t)) })
 	t.Run("PostgreSQL", func(t *testing.T) {
@@ -70,6 +84,7 @@ func exerciseKnowledgePageChatEdit(t *testing.T, s *Service) {
 	const newText = "Atlas-revised-annotation-76"
 	const rawReasoning = "private-reasoning-copy-of-wiki-annotation"
 	space, page := createTestKnowledge(t, s, "此页含有 "+rawSource+"。\n")
+	file := wikiPageFixturePath(t, s, "one", space.ID, page.ID)
 	ctx := t.Context()
 	chat, err := s.GetOrCreatePageConversation(ctx, "one", space.ID, page.ID)
 	if err != nil {
@@ -83,24 +98,39 @@ func exerciseKnowledgePageChatEdit(t *testing.T, s *Service) {
 		t.Fatalf("foreign account opened a page chat: %v", err)
 	}
 	ordinary := ordinaryTest(t, s)
-	if _, err := s.Submit(ctx, "one", ordinary.ID, SubmitInput{Text: "改一改", KnowledgeEdit: true}); !errors.Is(err, ErrInvalid) {
-		t.Fatalf("ordinary chat acquired an edit grant: %v", err)
+	if _, err := s.Submit(ctx, "one", ordinary.ID, SubmitInput{Text: "改一改", KnowledgeEdit: true}); err != nil {
+		t.Fatalf("ordinary chat rejected account-level knowledge access: %v", err)
 	}
 	s.Model = &capturedPromptModel{reply: func(_ context.Context, call model.Call, step int) (model.StreamResponse, error) {
-		if !promptTool(call, knowledgeReadPageTool) || !promptTool(call, knowledgeEditPageTool) {
+		if !promptTool(call, "read") || !promptTool(call, "edit") || promptTool(call, knowledgeReadPageTool) || promptTool(call, knowledgeEditPageTool) {
 			t.Fatalf("missing tools on authorized edit step %d: %+v", step, call.Tools)
 		}
 		switch step {
 		case 1:
-			return knowledgeFixtureCall(t, knowledgeReadPageTool, map[string]any{"space_id": space.ID, "page_id": page.ID}), nil
+			return knowledgeFixtureCall(t, "read", map[string]any{"path": file, "anchored": true}), nil
 		case 2:
-			requirePromptText(t, memoryToolResult(t, call, knowledgeReadPageTool), rawSource, knowledgePageURL(space.ID, page.ID))
-			return knowledgeFixtureCall(t, knowledgeEditPageTool, map[string]any{"base_revision": page.Revision, "old_text": rawSource, "markdown": newText},
+			read := memoryToolResult(t, call, "read")
+			requirePromptText(t, read, rawSource)
+			requirePromptText(t, promptLayerText(call, model.MessageRoleUser), knowledgePageURL(space.ID, page.ID))
+			header, rest, _ := strings.Cut(read, "\n")
+			var line string
+			for row := range strings.SplitSeq(rest, "\n") {
+				if strings.Contains(row, rawSource) {
+					line, _, _ = strings.Cut(row, ":")
+					break
+				}
+			}
+			if line == "" {
+				t.Fatalf("no anchor in %q", read)
+			}
+			return knowledgeFixtureCall(t, "edit", map[string]any{"input": header + "\nPUT " + line + ".=" + line + ":\n+此页含有 " + newText + "。"},
 				model.StreamPart{Type: model.StreamPartTypeReasoningStart, ID: "thought"},
 				model.StreamPart{Type: model.StreamPartTypeReasoningDelta, ID: "thought", Delta: rawReasoning},
 				model.StreamPart{Type: model.StreamPartTypeReasoningEnd, ID: "thought"}), nil
 		default:
-			requirePromptText(t, memoryToolResult(t, call, knowledgeEditPageTool), `"revision":1`)
+			if result := memoryToolResult(t, call, "edit"); strings.Contains(result, "资料片段不可用") {
+				t.Fatal(result)
+			}
 			for _, message := range call.Prompt {
 				for _, part := range message.Content {
 					if _, ok := model.AsMessagePart[model.ReasoningPart](part); ok {
@@ -159,8 +189,8 @@ func exerciseKnowledgePageChatEdit(t *testing.T, s *Service) {
 		t.Fatal(err)
 	}
 	s.Model = &capturedPromptModel{reply: func(_ context.Context, call model.Call, _ int) (model.StreamResponse, error) {
-		if promptTool(call, knowledgeEditPageTool) || !promptTool(call, knowledgeReadPageTool) {
-			t.Fatal("reply regeneration changed page read rights or replayed the write grant")
+		if !promptTool(call, "edit") || !promptTool(call, "read") {
+			t.Fatal("reply regeneration lost account-level knowledge tools")
 		}
 		return residentTextStream("已查看页面。"), nil
 	}}
@@ -169,7 +199,7 @@ func exerciseKnowledgePageChatEdit(t *testing.T, s *Service) {
 	}
 }
 
-func TestKnowledgeReferencesEnforcePageScopeAndRevocation(t *testing.T) {
+func TestKnowledgeReferencesPreferSourcesAndRespectRevocation(t *testing.T) {
 	s, space, page := testKnowledge(t, "Atlas 独有投产时间 21:00\n")
 	ctx := t.Context()
 	other, err := s.Knowledge.CreatePage(ctx, "one", space.ID, knowledge.CreatePageInput{Title: "Atlas 财务", Markdown: "另一个页面"})
@@ -182,6 +212,7 @@ func TestKnowledgeReferencesEnforcePageScopeAndRevocation(t *testing.T) {
 	if err := s.Knowledge.RespondInvitation(ctx, "two", space.ID, true); err != nil {
 		t.Fatal(err)
 	}
+	file := wikiPageFixturePath(t, s, "two", space.ID, page.ID)
 	chat, err := s.Create(ctx, "two", "", false)
 	if err != nil {
 		t.Fatal(err)
@@ -193,27 +224,27 @@ func TestKnowledgeReferencesEnforcePageScopeAndRevocation(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.Model = &capturedPromptModel{reply: func(_ context.Context, call model.Call, step int) (model.StreamResponse, error) {
-		if promptTool(call, knowledgeEditPageTool) {
-			t.Fatal("viewer received write access")
+		if !promptTool(call, "edit") {
+			t.Fatal("viewer cannot manage its own spaces")
 		}
 		switch step {
 		case 1:
-			return knowledgeFixtureCall(t, knowledgeSearchTool, map[string]any{"query": "Atlas"}), nil
+			return knowledgeFixtureCall(t, "search", map[string]any{"query": "Atlas", "path": "local:///mnt/wiki"}), nil
 		case 2:
-			result := memoryToolResult(t, call, knowledgeSearchTool)
+			result := memoryToolResult(t, call, "search")
 			requirePromptText(t, result, page.ID)
-			if strings.Contains(result, other.ID) {
-				t.Fatal("search exposed a sibling outside this turn's page scope")
+			if !strings.Contains(result, other.ID) {
+				t.Fatal("selected references incorrectly restricted account-wide search")
 			}
 			if err := s.Knowledge.RemoveMember(ctx, "one", space.ID, "two"); err != nil {
 				t.Fatal(err)
 			}
-			return knowledgeFixtureCall(t, knowledgeReadPageTool, map[string]any{"space_id": space.ID, "page_id": page.ID}), nil
+			return knowledgeFixtureCall(t, "read", map[string]any{"path": file}), nil
 		default:
-			if promptTool(call, knowledgeReadPageTool) || promptTool(call, knowledgeSearchTool) {
-				t.Fatal("knowledge tools remained available after membership was revoked")
+			if !promptTool(call, "read") || !promptTool(call, "search") {
+				t.Fatal("membership revocation removed account-level capabilities")
 			}
-			requirePromptText(t, memoryToolResult(t, call, knowledgeSearchTool), "资料片段不可用")
+			requirePromptText(t, memoryToolResult(t, call, "search"), "资料片段不可用")
 			return residentTextStream("此资料目前不可用。"), nil
 		}
 	}}
@@ -270,7 +301,7 @@ func TestKnowledgeEditReceiptRecoversWithoutToolArguments(t *testing.T) {
 	}
 	result, _ := model.AsMessagePart[model.ToolResultPart](recovered.Results[callID].Content[0])
 	text, ok := model.AsToolResultOutputType[model.ToolResultOutputContentText](result.Output)
-	if !ok || text.Text != `{"revision":1}` || recovered.recoverPending() {
+	if !ok || !strings.Contains(text.Text, `"revision":1`) || recovered.recoverPending() {
 		t.Fatalf("edit receipt was not recognized: %+v", result)
 	}
 }
@@ -312,27 +343,27 @@ func TestKnowledgeProjectDefaultsAndQueuedReferences(t *testing.T) {
 		t.Fatal(err)
 	}
 	access, err := s.activeKnowledgeAccess(ctx, j)
-	if err != nil || !slices.Equal(access.read, []knowledge.Reference{{SpaceID: space.ID}}) || access.edit.PageID != "" {
+	if err != nil || !slices.Equal(access.sources, []knowledge.Reference{{SpaceID: space.ID}}) || !access.writable {
 		t.Fatalf("project defaults not applied as read-only: %+v, %v", access, err)
 	}
 	if _, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Text: "本轮仅用这一页", KnowledgeReferences: refs, WithdrawnMessageID: item.MessageID}); err != nil {
 		t.Fatal(err)
 	}
-	if before, err := s.activeKnowledgeAccess(ctx, j); err != nil || !slices.Equal(before.read, access.read) {
+	if before, err := s.activeKnowledgeAccess(ctx, j); err != nil || !slices.Equal(before.sources, access.sources) {
 		t.Fatalf("undelivered steering changed the active scopes: %+v, %v", before, err)
 	}
 	if _, err := s.receive(ctx, j, state); err != nil {
 		t.Fatal(err)
 	}
 	access, err = s.activeKnowledgeAccess(ctx, j)
-	if err != nil || !slices.Equal(access.read, []knowledge.Reference{{SpaceID: space.ID, PageID: page.ID}}) {
+	if err != nil || !slices.Equal(access.sources, []knowledge.Reference{{SpaceID: space.ID, PageID: page.ID}}) {
 		t.Fatalf("explicit page reference did not override project defaults: %+v, %v", access, err)
 	}
 	if err := s.DB.SidebarGroup.UpdateOneID(project.ID).SetWorkspaceAccess(false).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	access, err = s.activeKnowledgeAccess(ctx, j)
-	if err != nil || len(access.read) != 0 {
-		t.Fatalf("shared knowledge leaked to an isolated project: %+v, %v", access, err)
+	if err != nil || !access.enabled || !access.writable || len(access.sources) == 0 {
+		t.Fatalf("isolated project lost account-level knowledge access: %+v, %v", access, err)
 	}
 }

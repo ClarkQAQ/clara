@@ -23,6 +23,7 @@ func (ChannelBinding) Fields() []ent.Field {
 		field.String("account_id"),
 		field.Enum("platform").Values("telegram", "wecom", "wechat"),
 		field.String("peer"),
+		field.String("bot_id").Default(""),
 		field.Bytes("credential").Sensitive(),
 		field.String("credential_hash"),
 		field.Bool("enabled"),
@@ -40,5 +41,6 @@ func (ChannelBinding) Edges() []ent.Edge {
 func (ChannelBinding) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("platform", "credential_hash").Unique(),
+		index.Fields("platform", "bot_id", "peer").Unique().Annotations(entsql.IndexWhere("bot_id <> ''")),
 	}
 }

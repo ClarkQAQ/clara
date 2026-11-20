@@ -6,6 +6,8 @@ import (
 	"clara-cloud/ent/blob"
 	"clara-cloud/ent/trashfile"
 	"clara-cloud/ent/trashitem"
+	"encoding/json"
+	"encoding/json/jsontext"
 	"fmt"
 	"strings"
 
@@ -28,6 +30,14 @@ type TrashFile struct {
 	Mode int64 `json:"mode,omitempty"`
 	// ModifiedAt holds the value of the "modified_at" field.
 	ModifiedAt int64 `json:"modified_at,omitempty"`
+	// NodeID holds the value of the "node_id" field.
+	NodeID int64 `json:"node_id,omitempty"`
+	// Meta holds the value of the "meta" field.
+	Meta jsontext.Value `json:"meta,omitempty"`
+	// MetaRevision holds the value of the "meta_revision" field.
+	MetaRevision int64 `json:"meta_revision,omitempty"`
+	// SearchText holds the value of the "search_text" field.
+	SearchText string `json:"search_text,omitempty"`
 	// PathHash holds the value of the "path_hash" field.
 	PathHash []byte `json:"path_hash,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
@@ -74,11 +84,11 @@ func (*TrashFile) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case trashfile.FieldPath, trashfile.FieldPathHash:
+		case trashfile.FieldPath, trashfile.FieldMeta, trashfile.FieldPathHash:
 			values[i] = new([]byte)
-		case trashfile.FieldID, trashfile.FieldMode, trashfile.FieldModifiedAt:
+		case trashfile.FieldID, trashfile.FieldMode, trashfile.FieldModifiedAt, trashfile.FieldNodeID, trashfile.FieldMetaRevision:
 			values[i] = new(sql.NullInt64)
-		case trashfile.FieldItemID, trashfile.FieldDigest:
+		case trashfile.FieldItemID, trashfile.FieldDigest, trashfile.FieldSearchText:
 			values[i] = new(sql.NullString)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -131,6 +141,32 @@ func (_m *TrashFile) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field modified_at", values[i])
 			} else if value.Valid {
 				_m.ModifiedAt = value.Int64
+			}
+		case trashfile.FieldNodeID:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field node_id", values[i])
+			} else if value.Valid {
+				_m.NodeID = value.Int64
+			}
+		case trashfile.FieldMeta:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field meta", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.Meta); err != nil {
+					return fmt.Errorf("unmarshal field meta: %w", err)
+				}
+			}
+		case trashfile.FieldMetaRevision:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field meta_revision", values[i])
+			} else if value.Valid {
+				_m.MetaRevision = value.Int64
+			}
+		case trashfile.FieldSearchText:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field search_text", values[i])
+			} else if value.Valid {
+				_m.SearchText = value.String
 			}
 		case trashfile.FieldPathHash:
 			if value, ok := values[i].(*[]byte); !ok {
@@ -200,6 +236,18 @@ func (_m *TrashFile) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("modified_at=")
 	builder.WriteString(fmt.Sprintf("%v", _m.ModifiedAt))
+	builder.WriteString(", ")
+	builder.WriteString("node_id=")
+	builder.WriteString(fmt.Sprintf("%v", _m.NodeID))
+	builder.WriteString(", ")
+	builder.WriteString("meta=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Meta))
+	builder.WriteString(", ")
+	builder.WriteString("meta_revision=")
+	builder.WriteString(fmt.Sprintf("%v", _m.MetaRevision))
+	builder.WriteString(", ")
+	builder.WriteString("search_text=")
+	builder.WriteString(_m.SearchText)
 	builder.WriteString(", ")
 	builder.WriteString("path_hash=")
 	builder.WriteString(fmt.Sprintf("%v", _m.PathHash))

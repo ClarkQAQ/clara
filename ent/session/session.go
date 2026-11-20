@@ -18,6 +18,8 @@ const (
 	FieldExpiresAt = "expires_at"
 	// FieldOriginID holds the string denoting the origin_id field in the database.
 	FieldOriginID = "origin_id"
+	// FieldSecurityVerifiedAt holds the string denoting the security_verified_at field in the database.
+	FieldSecurityVerifiedAt = "security_verified_at"
 	// EdgeAccount holds the string denoting the account edge name in mutations.
 	EdgeAccount = "account"
 	// EdgeLoginGrants holds the string denoting the login_grants edge name in mutations.
@@ -48,6 +50,7 @@ var Columns = []string{
 	FieldAccountID,
 	FieldExpiresAt,
 	FieldOriginID,
+	FieldSecurityVerifiedAt,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -63,6 +66,8 @@ func ValidColumn(column string) bool {
 var (
 	// DefaultOriginID holds the default value on creation for the "origin_id" field.
 	DefaultOriginID string
+	// DefaultSecurityVerifiedAt holds the default value on creation for the "security_verified_at" field.
+	DefaultSecurityVerifiedAt int64
 	// IDValidator is a validator for the "id" field. It is called by the builders before save.
 	IDValidator func(string) error
 )
@@ -88,6 +93,11 @@ func ByExpiresAt(opts ...sql.OrderTermOption) OrderOption {
 // ByOriginID orders the results by the origin_id field.
 func ByOriginID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldOriginID, opts...).ToFunc()
+}
+
+// BySecurityVerifiedAt orders the results by the security_verified_at field.
+func BySecurityVerifiedAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldSecurityVerifiedAt, opts...).ToFunc()
 }
 
 // ByAccountField orders the results by account field.

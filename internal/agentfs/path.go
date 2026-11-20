@@ -25,6 +25,9 @@ const (
 	StickersRoot            = MountRoot + "/stickers"
 	ProjectInstructionsRoot = MountRoot + "/project"
 	ProjectInstructionsPath = ProjectInstructionsRoot + "/AGENTS.md"
+	WikiRoot                = MountRoot + "/wiki"
+	SharedRoot              = MountRoot + "/shared"
+	SharedSkillsRoot        = MountRoot + "/shared-skills"
 	DefaultCwd              = "local://" + SpaceRoot
 	legacyMemoryPath        = "/.agents/MEMORY.md"
 )

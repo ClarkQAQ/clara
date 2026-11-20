@@ -3,6 +3,7 @@
 package conversation
 
 import (
+	"encoding/json/jsontext"
 	"fmt"
 
 	"entgo.io/ent/dialect/sql"
@@ -72,6 +73,8 @@ const (
 	FieldKnowledgeSpaceID = "knowledge_space_id"
 	// FieldKnowledgePageID holds the string denoting the knowledge_page_id field in the database.
 	FieldKnowledgePageID = "knowledge_page_id"
+	// FieldMeta holds the string denoting the meta field in the database.
+	FieldMeta = "meta"
 	// EdgeAccount holds the string denoting the account edge name in mutations.
 	EdgeAccount = "account"
 	// EdgeRunUsage holds the string denoting the run_usage edge name in mutations.
@@ -242,6 +245,7 @@ var Columns = []string{
 	FieldBranchAfterMessageSequence,
 	FieldKnowledgeSpaceID,
 	FieldKnowledgePageID,
+	FieldMeta,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -303,6 +307,8 @@ var (
 	DefaultKnowledgeSpaceID string
 	// DefaultKnowledgePageID holds the default value on creation for the "knowledge_page_id" field.
 	DefaultKnowledgePageID string
+	// DefaultMeta holds the default value on creation for the "meta" field.
+	DefaultMeta jsontext.Value
 	// IDValidator is a validator for the "id" field. It is called by the builders before save.
 	IDValidator func(string) error
 )

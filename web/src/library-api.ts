@@ -1,7 +1,7 @@
 import { completeResourceUpload, downloadResource, libraryRequest, uploadResource } from './api'
 
 export type ManagedSkill = {
-  id: string; name: string; description: string; path: string; size: number; modifiedAt: number; valid: boolean
+  id: string; entryId: string; name: string; description: string; path: string; size: number; modifiedAt: number; valid: boolean
 }
 export type StickerFile = {
   path: string; directory: boolean; size: number; modifiedAt: number; mime: string

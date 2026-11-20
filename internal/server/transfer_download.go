@@ -99,6 +99,9 @@ func (s *Server) issueTransferDownload(ctx context.Context, account string, targ
 }
 
 func (s *Server) resolveDownloadContent(ctx context.Context, account string, target transferTarget) (blob.DownloadContent, error) {
+	if target.Kind == "shared" {
+		return s.Blobs.SharedDownloadMetadata(ctx, account, target.EntryID, target.Path)
+	}
 	resolved, err := s.resolveTransferTarget(ctx, account, target)
 	if err != nil {
 		return blob.DownloadContent{}, err
@@ -126,7 +129,7 @@ func (s *Server) serveDownloadTicket(w http.ResponseWriter, r *http.Request, tic
 		}
 		disposition = attachmentDisposition(ticket.Target.Name, name)
 	}
-	if canRedirectDownload(r) {
+	if ticket.Target.Kind != "shared" && canRedirectDownload(r) {
 		public := ticket.Purpose == "download" && (ticket.Target.Kind == "file" || ticket.Target.Kind == "sticker")
 		location, err := s.Blobs.DownloadRedirect(r.Context(), content, contentType, disposition, expiresAt, public)
 		if err != nil {

@@ -14,7 +14,7 @@ import (
 
 	"clara-cloud/ent"
 	"clara-cloud/ent/account"
-	"clara-cloud/ent/wikimember"
+	"clara-cloud/ent/storagegrant"
 	"clara-cloud/ent/wikipage"
 	"clara-cloud/ent/wikispace"
 	"clara-cloud/internal/blob"
@@ -42,9 +42,10 @@ func New(db *entstore.Store, blobs *blob.Store) *Service {
 }
 
 type Space struct {
-	ID, OwnerID, Name, Description, Role string
-	CreatedAt, UpdatedAt, DeletedAt      int64
-	Shared                               bool
+	ID, OwnerID, Name, Description, Role              string
+	CreatedAt, UpdatedAt, DeletedAt, MetadataRevision int64
+	Shared                                            bool
+	storageNodeID                                     int64
 }
 
 type SpaceList struct {
@@ -68,10 +69,10 @@ type InvitationList struct {
 }
 
 type Page struct {
-	ID, SpaceID, ParentID, Title, Description, Markdown string
-	Document                                            json.RawMessage
-	Tags                                                []string
-	Revision, CreatedAt, UpdatedAt, DeletedAt           int64
+	ID, SpaceID, ParentID, Title, Description, Markdown         string
+	Document                                                    json.RawMessage
+	Tags                                                        []string
+	Revision, CreatedAt, UpdatedAt, DeletedAt, MetadataRevision int64
 }
 
 type PageList struct {
@@ -129,7 +130,8 @@ func authorizedSpace(ctx context.Context, client *ent.Client, actor, spaceID str
 	if deleted {
 		return nil, "", fs.ErrNotExist
 	}
-	member, err := client.WikiMember.Query().Where(wikimember.SpaceIDEQ(spaceID), wikimember.AccountIDEQ(actor), wikimember.JoinedAtGT(0)).Only(ctx)
+	member, err := client.StorageGrant.Query().Where(storagegrant.NodeIDEQ(space.StorageNodeID), storagegrant.OwnerIDEQ(space.OwnerID),
+		storagegrant.AccountIDEQ(actor), storagegrant.JoinedAtGT(0)).Only(ctx)
 	if err != nil {
 		return nil, "", normalizeError(err)
 	}
@@ -191,13 +193,14 @@ func (s *Service) pageWrite(ctx context.Context, spaceID string, write func(*ent
 
 func toSpace(space *ent.WikiSpace, role string, shared bool) Space {
 	return Space{ID: space.ID, OwnerID: space.OwnerID, Name: space.Name, Description: space.Description, Role: role,
-		CreatedAt: space.CreatedAt, UpdatedAt: space.UpdatedAt, DeletedAt: space.DeletedAt, Shared: shared}
+		CreatedAt: space.CreatedAt, UpdatedAt: space.UpdatedAt, DeletedAt: space.DeletedAt, Shared: shared,
+		MetadataRevision: space.MetadataRevision, storageNodeID: space.StorageNodeID}
 }
 
 func toPage(page *ent.WikiPage) Page {
 	return Page{ID: page.ID, SpaceID: page.SpaceID, ParentID: page.ParentID, Title: page.Title,
 		Description: page.Description, Tags: page.Tags, Document: page.Document, Revision: page.Revision,
-		CreatedAt: page.CreatedAt, UpdatedAt: page.UpdatedAt, DeletedAt: page.DeletedAt}
+		CreatedAt: page.CreatedAt, UpdatedAt: page.UpdatedAt, DeletedAt: page.DeletedAt, MetadataRevision: page.MetadataRevision}
 }
 
 func toPageSummary(page *ent.WikiPage) Page {

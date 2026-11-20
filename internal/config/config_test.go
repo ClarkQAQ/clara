@@ -2,11 +2,58 @@ package config
 
 import (
 	"log/slog"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/caarlos0/env/v11"
 )
+
+func TestChannelBotEnvironment(t *testing.T) {
+	const telegramToken = "123456:abc_def-GHIJKLMNOPQRSTuvwxyz"
+	const wecomBotID = "bot-for-test"
+	const wecomSecret = "fixture-wecom-secret"
+	settings := map[string]string{"TELEGRAM_BOT_TOKEN": telegramToken, "WECOM_BOT_ID": wecomBotID, "WECOM_SECRET": wecomSecret}
+	var cfg Env
+	if err := env.ParseWithOptions(&cfg, env.Options{Environment: settings}); err != nil {
+		t.Fatal(err)
+	}
+	if err := cfg.validateChannelBots(); err != nil {
+		t.Fatal(err)
+	}
+	if cfg.TelegramBotToken != telegramToken || cfg.WeComBotID != wecomBotID || cfg.WeComSecret != wecomSecret {
+		t.Fatal("bot credentials were not loaded")
+	}
+	for _, test := range []struct {
+		name  string
+		cfg   Env
+		field string
+	}{
+		{name: "disabled"},
+		{name: "missing enterprise WeChat secret", cfg: Env{WeComBotID: wecomBotID}, field: "WECOM_SECRET"},
+		{name: "missing enterprise WeChat bot ID", cfg: Env{WeComSecret: wecomSecret}, field: "WECOM_BOT_ID"},
+		{name: "invalid Telegram token", cfg: Env{TelegramBotToken: "fixture-invalid-token"}, field: "TELEGRAM_BOT_TOKEN"},
+		{name: "invalid Telegram ID", cfg: Env{TelegramBotToken: "0:ABCDEFGHIJKLMNOPQRST"}, field: "TELEGRAM_BOT_TOKEN"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			err := test.cfg.validateChannelBots()
+			if test.field == "" {
+				if err != nil {
+					t.Fatal(err)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), test.field) {
+				t.Fatalf("expected a validation error for %s, got %v", test.field, err)
+			}
+			for _, value := range []string{test.cfg.TelegramBotToken, test.cfg.WeComBotID, test.cfg.WeComSecret} {
+				if value != "" && strings.Contains(err.Error(), value) {
+					t.Fatal("validation error includes a bot credential")
+				}
+			}
+		})
+	}
+}
 
 func TestLoggingEnvironment(t *testing.T) {
 	var defaults Env

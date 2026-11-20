@@ -321,9 +321,13 @@ type SendClaraMessageRequest struct {
 	// 消息撤回到编辑器时使用的草稿。省略时使用正文。
 	Draft *string `protobuf:"bytes,10,opt,name=draft,proto3,oneof" json:"draft,omitempty"`
 	// 随消息选择的技能。
-	Skills        []*ComposerSkill `protobuf:"bytes,11,rep,name=skills,proto3" json:"skills,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Skills []*ComposerSkill `protobuf:"bytes,11,rep,name=skills,proto3" json:"skills,omitempty"`
+	// 本条消息显式选择的知识来源。
+	KnowledgeReferences []*KnowledgeReference `protobuf:"bytes,12,rep,name=knowledge_references,json=knowledgeReferences,proto3" json:"knowledge_references,omitempty"`
+	// 提交时冻结的知识空间和页面上下文，空消息清除默认上下文。
+	KnowledgeContext *KnowledgeReference `protobuf:"bytes,13,opt,name=knowledge_context,json=knowledgeContext,proto3" json:"knowledge_context,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *SendClaraMessageRequest) Reset() {
@@ -429,6 +433,20 @@ func (x *SendClaraMessageRequest) GetDraft() string {
 func (x *SendClaraMessageRequest) GetSkills() []*ComposerSkill {
 	if x != nil {
 		return x.Skills
+	}
+	return nil
+}
+
+func (x *SendClaraMessageRequest) GetKnowledgeReferences() []*KnowledgeReference {
+	if x != nil {
+		return x.KnowledgeReferences
+	}
+	return nil
+}
+
+func (x *SendClaraMessageRequest) GetKnowledgeContext() *KnowledgeReference {
+	if x != nil {
+		return x.KnowledgeContext
 	}
 	return nil
 }
@@ -1077,7 +1095,7 @@ var File_clara_v1_resident_proto protoreflect.FileDescriptor
 
 const file_clara_v1_resident_proto_rawDesc = "" +
 	"\n" +
-	"\x17clara/v1/resident.proto\x12\bclara.v1\x1a\x1cclara/v1/conversations.proto\"\x11\n" +
+	"\x17clara/v1/resident.proto\x12\bclara.v1\x1a\x1cclara/v1/conversations.proto\x1a\x1fclara/v1/knowledge_spaces.proto\"\x11\n" +
 	"\x0fGetClaraRequest\"\x8d\x01\n" +
 	"\x10GetClaraResponse\x12:\n" +
 	"\fpresentation\x18\x01 \x01(\v2\x16.clara.v1.ConversationR\fpresentation\x12\x14\n" +
@@ -1089,7 +1107,7 @@ const file_clara_v1_resident_proto_rawDesc = "" +
 	"\x1aRewriteClaraContextRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
 	"\x06action\x18\x02 \x01(\tR\x06action\"\x1d\n" +
-	"\x1bRewriteClaraContextResponse\"\x97\x03\n" +
+	"\x1bRewriteClaraContextResponse\"\xb3\x04\n" +
 	"\x17SendClaraMessageRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04text\x18\x02 \x01(\tR\x04text\x12\x19\n" +
@@ -1103,7 +1121,9 @@ const file_clara_v1_resident_proto_rawDesc = "" +
 	"\rqueue_version\x18\t \x01(\x03R\fqueueVersion\x12\x19\n" +
 	"\x05draft\x18\n" +
 	" \x01(\tH\x00R\x05draft\x88\x01\x01\x12/\n" +
-	"\x06skills\x18\v \x03(\v2\x17.clara.v1.ComposerSkillR\x06skillsB\b\n" +
+	"\x06skills\x18\v \x03(\v2\x17.clara.v1.ComposerSkillR\x06skills\x12O\n" +
+	"\x14knowledge_references\x18\f \x03(\v2\x1c.clara.v1.KnowledgeReferenceR\x13knowledgeReferences\x12I\n" +
+	"\x11knowledge_context\x18\r \x01(\v2\x1c.clara.v1.KnowledgeReferenceR\x10knowledgeContextB\b\n" +
 	"\x06_draft\"j\n" +
 	"\x18SendClaraMessageResponse\x12\x17\n" +
 	"\aturn_id\x18\x01 \x01(\tR\x06turnId\x12\x1d\n" +
@@ -1186,29 +1206,32 @@ var file_clara_v1_resident_proto_goTypes = []any{
 	(*Conversation)(nil),                    // 17: clara.v1.Conversation
 	(*ModelSelection)(nil),                  // 18: clara.v1.ModelSelection
 	(*ComposerSkill)(nil),                   // 19: clara.v1.ComposerSkill
-	(*ChatMessage)(nil),                     // 20: clara.v1.ChatMessage
-	(*Turn)(nil),                            // 21: clara.v1.Turn
-	(*Event)(nil),                           // 22: clara.v1.Event
-	(*MessageQueue)(nil),                    // 23: clara.v1.MessageQueue
-	(*ContextOperation)(nil),                // 24: clara.v1.ContextOperation
+	(*KnowledgeReference)(nil),              // 20: clara.v1.KnowledgeReference
+	(*ChatMessage)(nil),                     // 21: clara.v1.ChatMessage
+	(*Turn)(nil),                            // 22: clara.v1.Turn
+	(*Event)(nil),                           // 23: clara.v1.Event
+	(*MessageQueue)(nil),                    // 24: clara.v1.MessageQueue
+	(*ContextOperation)(nil),                // 25: clara.v1.ContextOperation
 }
 var file_clara_v1_resident_proto_depIdxs = []int32{
 	17, // 0: clara.v1.GetClaraResponse.presentation:type_name -> clara.v1.Conversation
 	18, // 1: clara.v1.SendClaraMessageRequest.model_selection:type_name -> clara.v1.ModelSelection
 	19, // 2: clara.v1.SendClaraMessageRequest.skills:type_name -> clara.v1.ComposerSkill
-	20, // 3: clara.v1.GetClaraTimelineResponse.messages:type_name -> clara.v1.ChatMessage
-	21, // 4: clara.v1.GetClaraTimelineResponse.turns:type_name -> clara.v1.Turn
-	22, // 5: clara.v1.GetClaraTimelineResponse.process:type_name -> clara.v1.Event
-	23, // 6: clara.v1.GetClaraTimelineResponse.queue:type_name -> clara.v1.MessageQueue
-	24, // 7: clara.v1.GetClaraTimelineResponse.context_operations:type_name -> clara.v1.ContextOperation
-	10, // 8: clara.v1.GetClaraTimelineResponse.reactions:type_name -> clara.v1.ClaraMessageReactionState
-	10, // 9: clara.v1.SetClaraMessageReactionResponse.state:type_name -> clara.v1.ClaraMessageReactionState
-	22, // 10: clara.v1.WatchClaraResponse.event:type_name -> clara.v1.Event
-	11, // [11:11] is the sub-list for method output_type
-	11, // [11:11] is the sub-list for method input_type
-	11, // [11:11] is the sub-list for extension type_name
-	11, // [11:11] is the sub-list for extension extendee
-	0,  // [0:11] is the sub-list for field type_name
+	20, // 3: clara.v1.SendClaraMessageRequest.knowledge_references:type_name -> clara.v1.KnowledgeReference
+	20, // 4: clara.v1.SendClaraMessageRequest.knowledge_context:type_name -> clara.v1.KnowledgeReference
+	21, // 5: clara.v1.GetClaraTimelineResponse.messages:type_name -> clara.v1.ChatMessage
+	22, // 6: clara.v1.GetClaraTimelineResponse.turns:type_name -> clara.v1.Turn
+	23, // 7: clara.v1.GetClaraTimelineResponse.process:type_name -> clara.v1.Event
+	24, // 8: clara.v1.GetClaraTimelineResponse.queue:type_name -> clara.v1.MessageQueue
+	25, // 9: clara.v1.GetClaraTimelineResponse.context_operations:type_name -> clara.v1.ContextOperation
+	10, // 10: clara.v1.GetClaraTimelineResponse.reactions:type_name -> clara.v1.ClaraMessageReactionState
+	10, // 11: clara.v1.SetClaraMessageReactionResponse.state:type_name -> clara.v1.ClaraMessageReactionState
+	23, // 12: clara.v1.WatchClaraResponse.event:type_name -> clara.v1.Event
+	13, // [13:13] is the sub-list for method output_type
+	13, // [13:13] is the sub-list for method input_type
+	13, // [13:13] is the sub-list for extension type_name
+	13, // [13:13] is the sub-list for extension extendee
+	0,  // [0:13] is the sub-list for field type_name
 }
 
 func init() { file_clara_v1_resident_proto_init() }
@@ -1217,6 +1240,7 @@ func file_clara_v1_resident_proto_init() {
 		return
 	}
 	file_clara_v1_conversations_proto_init()
+	file_clara_v1_knowledge_spaces_proto_init()
 	file_clara_v1_resident_proto_msgTypes[6].OneofWrappers = []any{}
 	file_clara_v1_resident_proto_msgTypes[8].OneofWrappers = []any{}
 	type x struct{}

@@ -20,11 +20,13 @@ import (
 	"clara-cloud/ent/run"
 	"clara-cloud/ent/submission"
 	"context"
+	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
+	"entgo.io/ent/dialect/sql/sqljson"
 	"entgo.io/ent/schema/field"
 )
 
@@ -492,6 +494,24 @@ func (_u *ConversationUpdate) SetNillableKnowledgePageID(v *string) *Conversatio
 	if v != nil {
 		_u.SetKnowledgePageID(*v)
 	}
+	return _u
+}
+
+// SetMeta sets the "meta" field.
+func (_u *ConversationUpdate) SetMeta(v jsontext.Value) *ConversationUpdate {
+	_u.mutation.SetMeta(v)
+	return _u
+}
+
+// AppendMeta appends value to the "meta" field.
+func (_u *ConversationUpdate) AppendMeta(v jsontext.Value) *ConversationUpdate {
+	_u.mutation.AppendMeta(v)
+	return _u
+}
+
+// ClearMeta clears the value of the "meta" field.
+func (_u *ConversationUpdate) ClearMeta() *ConversationUpdate {
+	_u.mutation.ClearMeta()
 	return _u
 }
 
@@ -1100,6 +1120,17 @@ func (_u *ConversationUpdate) sqlSave(ctx context.Context) (_node int, err error
 	}
 	if value, ok := _u.mutation.KnowledgePageID(); ok {
 		_spec.SetField(conversation.FieldKnowledgePageID, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Meta(); ok {
+		_spec.SetField(conversation.FieldMeta, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedMeta(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, conversation.FieldMeta, value)
+		})
+	}
+	if _u.mutation.MetaCleared() {
+		_spec.ClearField(conversation.FieldMeta, field.TypeJSON)
 	}
 	if _u.mutation.AccountCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -2126,6 +2157,24 @@ func (_u *ConversationUpdateOne) SetNillableKnowledgePageID(v *string) *Conversa
 	return _u
 }
 
+// SetMeta sets the "meta" field.
+func (_u *ConversationUpdateOne) SetMeta(v jsontext.Value) *ConversationUpdateOne {
+	_u.mutation.SetMeta(v)
+	return _u
+}
+
+// AppendMeta appends value to the "meta" field.
+func (_u *ConversationUpdateOne) AppendMeta(v jsontext.Value) *ConversationUpdateOne {
+	_u.mutation.AppendMeta(v)
+	return _u
+}
+
+// ClearMeta clears the value of the "meta" field.
+func (_u *ConversationUpdateOne) ClearMeta() *ConversationUpdateOne {
+	_u.mutation.ClearMeta()
+	return _u
+}
+
 // SetAccount sets the "account" edge to the Account entity.
 func (_u *ConversationUpdateOne) SetAccount(v *Account) *ConversationUpdateOne {
 	return _u.SetAccountID(v.ID)
@@ -2761,6 +2810,17 @@ func (_u *ConversationUpdateOne) sqlSave(ctx context.Context) (_node *Conversati
 	}
 	if value, ok := _u.mutation.KnowledgePageID(); ok {
 		_spec.SetField(conversation.FieldKnowledgePageID, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Meta(); ok {
+		_spec.SetField(conversation.FieldMeta, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedMeta(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, conversation.FieldMeta, value)
+		})
+	}
+	if _u.mutation.MetaCleared() {
+		_spec.ClearField(conversation.FieldMeta, field.TypeJSON)
 	}
 	if _u.mutation.AccountCleared() {
 		edge := &sqlgraph.EdgeSpec{

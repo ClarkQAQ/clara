@@ -20,6 +20,8 @@ func (f *fileTools) All() []tool.Tool {
 	items := f.Files.All()
 	for i, item := range items {
 		switch item.Info().Name {
+		case "stat":
+			items[i] = f.stat()
 		case "edit":
 			items[i] = f.scopeEdit(item)
 		case "glob", "grep":
@@ -27,12 +29,12 @@ func (f *fileTools) All() []tool.Tool {
 		}
 		items[i] = f.describePaths(items[i])
 	}
-	return items
+	return append(items, f.Mkdir(), f.SetMeta(), f.Search())
 }
 
 func (f *fileTools) Read() tool.Tool         { return f.describePaths(f.Files.Read()) }
 func (f *fileTools) List() tool.Tool         { return f.describePaths(f.Files.List()) }
-func (f *fileTools) Stat() tool.Tool         { return f.describePaths(f.Files.Stat()) }
+func (f *fileTools) Stat() tool.Tool         { return f.describePaths(f.stat()) }
 func (f *fileTools) Instructions() tool.Tool { return f.describePaths(f.Files.Instructions()) }
 func (f *fileTools) Glob() tool.Tool         { return f.describePaths(f.scopeSearch(f.Files.Glob())) }
 func (f *fileTools) Grep() tool.Tool         { return f.describePaths(f.scopeSearch(f.Files.Grep())) }
@@ -53,7 +55,7 @@ func (f *fileTools) describePaths(item tool.Tool) tool.Tool {
 	if len(paths) == 0 {
 		return item
 	}
-	return workspacePaths{Tool: item, description: "Available memory and project mounts: " + strings.Join(paths, ", ") + "."}
+	return workspacePaths{Tool: item, description: "Additional account paths: " + strings.Join(paths, ", ") + "."}
 }
 
 func (p workspacePaths) Info() model.ToolInfo {

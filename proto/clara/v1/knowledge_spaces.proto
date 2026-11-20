@@ -50,16 +50,6 @@ service KnowledgeSpacesService {
   rpc DeletePage(KnowledgePageKey) returns (KnowledgeEmpty);
   // RestorePage 将已删除页面恢复到目录。
   rpc RestorePage(KnowledgePageKey) returns (KnowledgeEmpty);
-  // ListPageVersions 分页读取页面的历史版本。
-  rpc ListPageVersions(ListKnowledgePageVersionsRequest) returns (ListKnowledgePageVersionsResponse);
-  // RestorePageVersion 将旧版本正文应用为新的协作变更。
-  rpc RestorePageVersion(RestoreKnowledgePageVersionRequest) returns (KnowledgePage);
-  // ListPageComments 分页读取页面评论和回复。
-  rpc ListPageComments(ListKnowledgePageCommentsRequest) returns (ListKnowledgePageCommentsResponse);
-  // AddPageComment 在页面上发起评论或回复。
-  rpc AddPageComment(AddKnowledgePageCommentRequest) returns (KnowledgeComment);
-  // ResolvePageComment 解决或重新打开页面讨论。
-  rpc ResolvePageComment(ResolveKnowledgePageCommentRequest) returns (KnowledgeEmpty);
   // ListAttachments 读取页面的附件列表。
   rpc ListAttachments(KnowledgePageKey) returns (ListKnowledgeAttachmentsResponse);
   // CopyAttachment 将账号资料库中的文件加入共享页面。
@@ -72,8 +62,10 @@ service KnowledgeSpacesService {
   rpc WatchPage(WatchKnowledgePageRequest) returns (stream WatchKnowledgePageResponse);
   // UpdatePagePresence 更新在线标签页的协作光标。
   rpc UpdatePagePresence(UpdateKnowledgePagePresenceRequest) returns (KnowledgeEmpty);
-  // OpenPageChat 打开当前账号与指定页面绑定的私有对话。
-  rpc OpenPageChat(KnowledgePageKey) returns (OpenKnowledgePageChatResponse);
+  // OpenPageChat 是旧客户端兼容入口，按页面上下文元信息恢复或创建普通可见会话。
+  rpc OpenPageChat(KnowledgePageKey) returns (OpenKnowledgePageChatResponse) {
+    option deprecated = true;
+  }
 }
 
 message KnowledgeEmpty {}
@@ -109,6 +101,7 @@ message KnowledgeSpace {
   int64 deleted_at = 8;
   // 至少一名已加入且处于启用状态的协作者可访问此空间。
   bool shared = 9;
+  int64 metadata_revision = 10;
 }
 
 message ListKnowledgeTrashRequest {
@@ -149,6 +142,7 @@ message UpdateKnowledgeSpaceRequest {
   string space_id = 1;
   string name = 2;
   string description = 3;
+  optional int64 base_metadata_revision = 4;
 }
 
 message KnowledgeMember {
@@ -209,6 +203,7 @@ message KnowledgePage {
   // 列表和搜索只返回摘要字段。
   string markdown = 11;
   string document_json = 12;
+  int64 metadata_revision = 13;
 }
 
 message ListKnowledgePagesRequest {
@@ -258,68 +253,7 @@ message UpdateKnowledgePageRequest {
   string description = 5;
   repeated string tags = 6;
   int64 base_revision = 7;
-}
-
-message KnowledgePageVersion {
-  int64 revision = 1;
-  int64 created_at = 2;
-  string kind = 3;
-  string author = 4;
-  string markdown = 5;
-}
-
-message ListKnowledgePageVersionsRequest {
-  string space_id = 1;
-  string page_id = 2;
-  string cursor = 3;
-}
-
-message ListKnowledgePageVersionsResponse {
-  repeated KnowledgePageVersion versions = 1;
-  string next_cursor = 2;
-}
-
-message RestoreKnowledgePageVersionRequest {
-  string space_id = 1;
-  string page_id = 2;
-  int64 revision = 3;
-  int64 base_revision = 4;
-  string operation_id = 5;
-}
-
-message KnowledgeComment {
-  string id = 1;
-  string parent_id = 2;
-  string author = 3;
-  string body = 4;
-  int64 created_at = 5;
-  bool resolved = 6;
-  string author_id = 7;
-}
-
-message ListKnowledgePageCommentsRequest {
-  string space_id = 1;
-  string page_id = 2;
-  string cursor = 3;
-}
-
-message ListKnowledgePageCommentsResponse {
-  repeated KnowledgeComment comments = 1;
-  string next_cursor = 2;
-}
-
-message AddKnowledgePageCommentRequest {
-  string space_id = 1;
-  string page_id = 2;
-  string parent_id = 3;
-  string body = 4;
-}
-
-message ResolveKnowledgePageCommentRequest {
-  string space_id = 1;
-  string page_id = 2;
-  string comment_id = 3;
-  bool resolved = 4;
+  optional int64 base_metadata_revision = 8;
 }
 
 message KnowledgeAttachment {

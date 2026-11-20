@@ -54,6 +54,8 @@ type AccountEdges struct {
 	Automations []*Automation `json:"automations,omitempty"`
 	// ChannelBindings holds the value of the channel_bindings edge.
 	ChannelBindings []*ChannelBinding `json:"channel_bindings,omitempty"`
+	// ChannelPairings holds the value of the channel_pairings edge.
+	ChannelPairings []*ChannelPairing `json:"channel_pairings,omitempty"`
 	// ConversationCreateRequests holds the value of the conversation_create_requests edge.
 	ConversationCreateRequests []*ConversationCreateRequest `json:"conversation_create_requests,omitempty"`
 	// Conversations holds the value of the conversations edge.
@@ -68,6 +70,12 @@ type AccountEdges struct {
 	FeedbackEntries []*MessageFeedback `json:"feedback_entries,omitempty"`
 	// OidcIdentities holds the value of the oidc_identities edge.
 	OidcIdentities []*OIDCIdentity `json:"oidc_identities,omitempty"`
+	// Passkeys holds the value of the passkeys edge.
+	Passkeys []*Passkey `json:"passkeys,omitempty"`
+	// EmailChanges holds the value of the email_changes edge.
+	EmailChanges []*EmailChange `json:"email_changes,omitempty"`
+	// EmailChangeNotices holds the value of the email_change_notices edge.
+	EmailChangeNotices []*EmailChangeNotice `json:"email_change_notices,omitempty"`
 	// ResidentAgents holds the value of the resident_agents edge.
 	ResidentAgents *ResidentAgent `json:"resident_agents,omitempty"`
 	// Sessions holds the value of the sessions edge.
@@ -84,7 +92,7 @@ type AccountEdges struct {
 	UsageMonths []*UsageMonth `json:"usage_months,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [19]bool
+	loadedTypes [23]bool
 }
 
 // AccountPreferencesOrErr returns the AccountPreferences value or an error if the edge
@@ -136,10 +144,19 @@ func (e AccountEdges) ChannelBindingsOrErr() ([]*ChannelBinding, error) {
 	return nil, &NotLoadedError{edge: "channel_bindings"}
 }
 
+// ChannelPairingsOrErr returns the ChannelPairings value or an error if the edge
+// was not loaded in eager-loading.
+func (e AccountEdges) ChannelPairingsOrErr() ([]*ChannelPairing, error) {
+	if e.loadedTypes[5] {
+		return e.ChannelPairings, nil
+	}
+	return nil, &NotLoadedError{edge: "channel_pairings"}
+}
+
 // ConversationCreateRequestsOrErr returns the ConversationCreateRequests value or an error if the edge
 // was not loaded in eager-loading.
 func (e AccountEdges) ConversationCreateRequestsOrErr() ([]*ConversationCreateRequest, error) {
-	if e.loadedTypes[5] {
+	if e.loadedTypes[6] {
 		return e.ConversationCreateRequests, nil
 	}
 	return nil, &NotLoadedError{edge: "conversation_create_requests"}
@@ -148,7 +165,7 @@ func (e AccountEdges) ConversationCreateRequestsOrErr() ([]*ConversationCreateRe
 // ConversationsOrErr returns the Conversations value or an error if the edge
 // was not loaded in eager-loading.
 func (e AccountEdges) ConversationsOrErr() ([]*Conversation, error) {
-	if e.loadedTypes[6] {
+	if e.loadedTypes[7] {
 		return e.Conversations, nil
 	}
 	return nil, &NotLoadedError{edge: "conversations"}
@@ -157,7 +174,7 @@ func (e AccountEdges) ConversationsOrErr() ([]*Conversation, error) {
 // DevicesOrErr returns the Devices value or an error if the edge
 // was not loaded in eager-loading.
 func (e AccountEdges) DevicesOrErr() ([]*Device, error) {
-	if e.loadedTypes[7] {
+	if e.loadedTypes[8] {
 		return e.Devices, nil
 	}
 	return nil, &NotLoadedError{edge: "devices"}
@@ -166,7 +183,7 @@ func (e AccountEdges) DevicesOrErr() ([]*Device, error) {
 // FilesOrErr returns the Files value or an error if the edge
 // was not loaded in eager-loading.
 func (e AccountEdges) FilesOrErr() ([]*File, error) {
-	if e.loadedTypes[8] {
+	if e.loadedTypes[9] {
 		return e.Files, nil
 	}
 	return nil, &NotLoadedError{edge: "files"}
@@ -175,7 +192,7 @@ func (e AccountEdges) FilesOrErr() ([]*File, error) {
 // LoginGrantsOrErr returns the LoginGrants value or an error if the edge
 // was not loaded in eager-loading.
 func (e AccountEdges) LoginGrantsOrErr() ([]*LoginGrant, error) {
-	if e.loadedTypes[9] {
+	if e.loadedTypes[10] {
 		return e.LoginGrants, nil
 	}
 	return nil, &NotLoadedError{edge: "login_grants"}
@@ -184,7 +201,7 @@ func (e AccountEdges) LoginGrantsOrErr() ([]*LoginGrant, error) {
 // FeedbackEntriesOrErr returns the FeedbackEntries value or an error if the edge
 // was not loaded in eager-loading.
 func (e AccountEdges) FeedbackEntriesOrErr() ([]*MessageFeedback, error) {
-	if e.loadedTypes[10] {
+	if e.loadedTypes[11] {
 		return e.FeedbackEntries, nil
 	}
 	return nil, &NotLoadedError{edge: "feedback_entries"}
@@ -193,10 +210,37 @@ func (e AccountEdges) FeedbackEntriesOrErr() ([]*MessageFeedback, error) {
 // OidcIdentitiesOrErr returns the OidcIdentities value or an error if the edge
 // was not loaded in eager-loading.
 func (e AccountEdges) OidcIdentitiesOrErr() ([]*OIDCIdentity, error) {
-	if e.loadedTypes[11] {
+	if e.loadedTypes[12] {
 		return e.OidcIdentities, nil
 	}
 	return nil, &NotLoadedError{edge: "oidc_identities"}
+}
+
+// PasskeysOrErr returns the Passkeys value or an error if the edge
+// was not loaded in eager-loading.
+func (e AccountEdges) PasskeysOrErr() ([]*Passkey, error) {
+	if e.loadedTypes[13] {
+		return e.Passkeys, nil
+	}
+	return nil, &NotLoadedError{edge: "passkeys"}
+}
+
+// EmailChangesOrErr returns the EmailChanges value or an error if the edge
+// was not loaded in eager-loading.
+func (e AccountEdges) EmailChangesOrErr() ([]*EmailChange, error) {
+	if e.loadedTypes[14] {
+		return e.EmailChanges, nil
+	}
+	return nil, &NotLoadedError{edge: "email_changes"}
+}
+
+// EmailChangeNoticesOrErr returns the EmailChangeNotices value or an error if the edge
+// was not loaded in eager-loading.
+func (e AccountEdges) EmailChangeNoticesOrErr() ([]*EmailChangeNotice, error) {
+	if e.loadedTypes[15] {
+		return e.EmailChangeNotices, nil
+	}
+	return nil, &NotLoadedError{edge: "email_change_notices"}
 }
 
 // ResidentAgentsOrErr returns the ResidentAgents value or an error if the edge
@@ -204,7 +248,7 @@ func (e AccountEdges) OidcIdentitiesOrErr() ([]*OIDCIdentity, error) {
 func (e AccountEdges) ResidentAgentsOrErr() (*ResidentAgent, error) {
 	if e.ResidentAgents != nil {
 		return e.ResidentAgents, nil
-	} else if e.loadedTypes[12] {
+	} else if e.loadedTypes[16] {
 		return nil, &NotFoundError{label: residentagent.Label}
 	}
 	return nil, &NotLoadedError{edge: "resident_agents"}
@@ -213,7 +257,7 @@ func (e AccountEdges) ResidentAgentsOrErr() (*ResidentAgent, error) {
 // SessionsOrErr returns the Sessions value or an error if the edge
 // was not loaded in eager-loading.
 func (e AccountEdges) SessionsOrErr() ([]*Session, error) {
-	if e.loadedTypes[13] {
+	if e.loadedTypes[17] {
 		return e.Sessions, nil
 	}
 	return nil, &NotLoadedError{edge: "sessions"}
@@ -222,7 +266,7 @@ func (e AccountEdges) SessionsOrErr() ([]*Session, error) {
 // SidebarGroupsOrErr returns the SidebarGroups value or an error if the edge
 // was not loaded in eager-loading.
 func (e AccountEdges) SidebarGroupsOrErr() ([]*SidebarGroup, error) {
-	if e.loadedTypes[14] {
+	if e.loadedTypes[18] {
 		return e.SidebarGroups, nil
 	}
 	return nil, &NotLoadedError{edge: "sidebar_groups"}
@@ -233,7 +277,7 @@ func (e AccountEdges) SidebarGroupsOrErr() ([]*SidebarGroup, error) {
 func (e AccountEdges) SidebarVersionsOrErr() (*SidebarVersion, error) {
 	if e.SidebarVersions != nil {
 		return e.SidebarVersions, nil
-	} else if e.loadedTypes[15] {
+	} else if e.loadedTypes[19] {
 		return nil, &NotFoundError{label: sidebarversion.Label}
 	}
 	return nil, &NotLoadedError{edge: "sidebar_versions"}
@@ -242,7 +286,7 @@ func (e AccountEdges) SidebarVersionsOrErr() (*SidebarVersion, error) {
 // SpecialFilesOrErr returns the SpecialFiles value or an error if the edge
 // was not loaded in eager-loading.
 func (e AccountEdges) SpecialFilesOrErr() ([]*SpecialFile, error) {
-	if e.loadedTypes[16] {
+	if e.loadedTypes[20] {
 		return e.SpecialFiles, nil
 	}
 	return nil, &NotLoadedError{edge: "special_files"}
@@ -251,7 +295,7 @@ func (e AccountEdges) SpecialFilesOrErr() ([]*SpecialFile, error) {
 // TrashItemsOrErr returns the TrashItems value or an error if the edge
 // was not loaded in eager-loading.
 func (e AccountEdges) TrashItemsOrErr() ([]*TrashItem, error) {
-	if e.loadedTypes[17] {
+	if e.loadedTypes[21] {
 		return e.TrashItems, nil
 	}
 	return nil, &NotLoadedError{edge: "trash_items"}
@@ -260,7 +304,7 @@ func (e AccountEdges) TrashItemsOrErr() ([]*TrashItem, error) {
 // UsageMonthsOrErr returns the UsageMonths value or an error if the edge
 // was not loaded in eager-loading.
 func (e AccountEdges) UsageMonthsOrErr() ([]*UsageMonth, error) {
-	if e.loadedTypes[18] {
+	if e.loadedTypes[22] {
 		return e.UsageMonths, nil
 	}
 	return nil, &NotLoadedError{edge: "usage_months"}
@@ -384,6 +428,11 @@ func (_m *Account) QueryChannelBindings() *ChannelBindingQuery {
 	return NewAccountClient(_m.config).QueryChannelBindings(_m)
 }
 
+// QueryChannelPairings queries the "channel_pairings" edge of the Account entity.
+func (_m *Account) QueryChannelPairings() *ChannelPairingQuery {
+	return NewAccountClient(_m.config).QueryChannelPairings(_m)
+}
+
 // QueryConversationCreateRequests queries the "conversation_create_requests" edge of the Account entity.
 func (_m *Account) QueryConversationCreateRequests() *ConversationCreateRequestQuery {
 	return NewAccountClient(_m.config).QueryConversationCreateRequests(_m)
@@ -417,6 +466,21 @@ func (_m *Account) QueryFeedbackEntries() *MessageFeedbackQuery {
 // QueryOidcIdentities queries the "oidc_identities" edge of the Account entity.
 func (_m *Account) QueryOidcIdentities() *OIDCIdentityQuery {
 	return NewAccountClient(_m.config).QueryOidcIdentities(_m)
+}
+
+// QueryPasskeys queries the "passkeys" edge of the Account entity.
+func (_m *Account) QueryPasskeys() *PasskeyQuery {
+	return NewAccountClient(_m.config).QueryPasskeys(_m)
+}
+
+// QueryEmailChanges queries the "email_changes" edge of the Account entity.
+func (_m *Account) QueryEmailChanges() *EmailChangeQuery {
+	return NewAccountClient(_m.config).QueryEmailChanges(_m)
+}
+
+// QueryEmailChangeNotices queries the "email_change_notices" edge of the Account entity.
+func (_m *Account) QueryEmailChangeNotices() *EmailChangeNoticeQuery {
+	return NewAccountClient(_m.config).QueryEmailChangeNotices(_m)
 }
 
 // QueryResidentAgents queries the "resident_agents" edge of the Account entity.

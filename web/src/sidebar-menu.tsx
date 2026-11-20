@@ -24,12 +24,15 @@ function fit(position: number, lower: number, upper: number) {
   return Math.max(lower, Math.min(position, upper))
 }
 
-export function SidebarMenu({ anchor, close, label, items, compact }: {
+export function SidebarMenu({ anchor, close, label, items, groups, compact, preferAbove, className }: {
   anchor: HTMLButtonElement
   close: () => void
   label: string
   items: SidebarMenuItem[]
+  groups?: {label: string; items: SidebarMenuItem[]}[]
   compact?: boolean
+  preferAbove?: boolean
+  className?: string
 }) {
   const popup = useRef<HTMLDivElement>(null)
   const main = useRef<HTMLDivElement>(null)
@@ -41,7 +44,8 @@ export function SidebarMenu({ anchor, close, label, items, compact }: {
   const [branch, setBranch] = useState('')
   const [stacked, setStacked] = useState(() => window.innerWidth < 640)
   const leave = useRef<number | undefined>(undefined)
-  const current = items.find(item => item.id === branch && item.items)
+  const branchItem = (item: SidebarMenuItem) => item.id === branch && item.items
+  const current = branch ? items.find(branchItem) ?? groups?.flatMap(group => group.items).find(branchItem) : undefined
   const stackOpen = stacked && !!current
 
   function closeBranch() {
@@ -90,10 +94,16 @@ export function SidebarMenu({ anchor, close, label, items, compact }: {
         return
       }
       setStacked(width < 640)
-      panel.style.maxHeight = Math.max(0, height - margin * 2) + 'px'
+      const above = Math.max(0, box.top - gap - (y + margin))
+      const below = Math.max(0, bottom - (box.bottom + gap))
+      const showAbove = preferAbove && (above >= 240 || above >= below)
+      const available = preferAbove ? (showAbove ? above : below) : Math.max(0, height - margin * 2)
+      panel.style.setProperty('--sidebar-popup-available-height', available + 'px')
+      if (preferAbove) panel.style.maxWidth = Math.max(0, width - margin * 2) + 'px'
       const left = fit(box.left, x + margin, right - panel.offsetWidth)
       panel.style.left = left + 'px'
-      panel.style.top = fit(box.bottom + gap, y + margin, bottom - panel.offsetHeight) + 'px'
+      const menuTop = showAbove ? box.top - gap - panel.offsetHeight : box.bottom + gap
+      panel.style.top = fit(menuTop, y + margin, bottom - panel.offsetHeight) + 'px'
       const child = submenu.current
       const trigger = parent.current
       if (!child || !trigger) return
@@ -120,7 +130,7 @@ export function SidebarMenu({ anchor, close, label, items, compact }: {
       viewport?.removeEventListener('resize', place)
       viewport?.removeEventListener('scroll', place)
     }
-  }, [anchor, branch, stacked])
+  }, [anchor, branch, stacked, preferAbove])
 
   useLayoutEffect(() => {
     const outside = (event: PointerEvent) => {
@@ -225,7 +235,7 @@ export function SidebarMenu({ anchor, close, label, items, compact }: {
     >
       <div
         ref={main}
-        className="sidebar-popup-panel"
+        className={className ? 'sidebar-popup-panel ' + className : 'sidebar-popup-panel'}
         data-compact={compact}
         role="menu"
         aria-label={stackOpen ? current.label : label}
@@ -237,7 +247,15 @@ export function SidebarMenu({ anchor, close, label, items, compact }: {
               <ChevronLeft aria-hidden="true" /><span>返回</span>
             </button>
             {actions(current.items!, true)}
-          </> : actions(items, false)}
+          </> : <>
+            {actions(items, false)}
+            {groups?.filter(group => group.items.length > 0).map(group => (
+              <div key={group.label} className="sidebar-popup-group" role="group" aria-label={group.label}>
+                <div className="sidebar-popup-group-label" aria-hidden="true">{group.label}</div>
+                {actions(group.items, false)}
+              </div>
+            ))}
+          </>}
         </div>
       </div>
       {!stacked && current && <div

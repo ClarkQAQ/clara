@@ -171,6 +171,24 @@ func (_u *SubmissionUpdate) ClearKnowledgeReferences() *SubmissionUpdate {
 	return _u
 }
 
+// SetKnowledgeContext sets the "knowledge_context" field.
+func (_u *SubmissionUpdate) SetKnowledgeContext(v jsontext.Value) *SubmissionUpdate {
+	_u.mutation.SetKnowledgeContext(v)
+	return _u
+}
+
+// AppendKnowledgeContext appends value to the "knowledge_context" field.
+func (_u *SubmissionUpdate) AppendKnowledgeContext(v jsontext.Value) *SubmissionUpdate {
+	_u.mutation.AppendKnowledgeContext(v)
+	return _u
+}
+
+// ClearKnowledgeContext clears the value of the "knowledge_context" field.
+func (_u *SubmissionUpdate) ClearKnowledgeContext() *SubmissionUpdate {
+	_u.mutation.ClearKnowledgeContext()
+	return _u
+}
+
 // SetKnowledgeEdit sets the "knowledge_edit" field.
 func (_u *SubmissionUpdate) SetKnowledgeEdit(v bool) *SubmissionUpdate {
 	_u.mutation.SetKnowledgeEdit(v)
@@ -456,6 +474,17 @@ func (_u *SubmissionUpdate) sqlSave(ctx context.Context) (_node int, err error) 
 	if _u.mutation.KnowledgeReferencesCleared() {
 		_spec.ClearField(submission.FieldKnowledgeReferences, field.TypeJSON)
 	}
+	if value, ok := _u.mutation.KnowledgeContext(); ok {
+		_spec.SetField(submission.FieldKnowledgeContext, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedKnowledgeContext(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, submission.FieldKnowledgeContext, value)
+		})
+	}
+	if _u.mutation.KnowledgeContextCleared() {
+		_spec.ClearField(submission.FieldKnowledgeContext, field.TypeJSON)
+	}
 	if value, ok := _u.mutation.KnowledgeEdit(); ok {
 		_spec.SetField(submission.FieldKnowledgeEdit, field.TypeBool, value)
 	}
@@ -680,6 +709,24 @@ func (_u *SubmissionUpdateOne) AppendKnowledgeReferences(v jsontext.Value) *Subm
 // ClearKnowledgeReferences clears the value of the "knowledge_references" field.
 func (_u *SubmissionUpdateOne) ClearKnowledgeReferences() *SubmissionUpdateOne {
 	_u.mutation.ClearKnowledgeReferences()
+	return _u
+}
+
+// SetKnowledgeContext sets the "knowledge_context" field.
+func (_u *SubmissionUpdateOne) SetKnowledgeContext(v jsontext.Value) *SubmissionUpdateOne {
+	_u.mutation.SetKnowledgeContext(v)
+	return _u
+}
+
+// AppendKnowledgeContext appends value to the "knowledge_context" field.
+func (_u *SubmissionUpdateOne) AppendKnowledgeContext(v jsontext.Value) *SubmissionUpdateOne {
+	_u.mutation.AppendKnowledgeContext(v)
+	return _u
+}
+
+// ClearKnowledgeContext clears the value of the "knowledge_context" field.
+func (_u *SubmissionUpdateOne) ClearKnowledgeContext() *SubmissionUpdateOne {
+	_u.mutation.ClearKnowledgeContext()
 	return _u
 }
 
@@ -997,6 +1044,17 @@ func (_u *SubmissionUpdateOne) sqlSave(ctx context.Context) (_node *Submission, 
 	}
 	if _u.mutation.KnowledgeReferencesCleared() {
 		_spec.ClearField(submission.FieldKnowledgeReferences, field.TypeJSON)
+	}
+	if value, ok := _u.mutation.KnowledgeContext(); ok {
+		_spec.SetField(submission.FieldKnowledgeContext, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedKnowledgeContext(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, submission.FieldKnowledgeContext, value)
+		})
+	}
+	if _u.mutation.KnowledgeContextCleared() {
+		_spec.ClearField(submission.FieldKnowledgeContext, field.TypeJSON)
 	}
 	if value, ok := _u.mutation.KnowledgeEdit(); ok {
 		_spec.SetField(submission.FieldKnowledgeEdit, field.TypeBool, value)

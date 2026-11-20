@@ -120,7 +120,7 @@ export function profileColors(p: AppearanceProfile, mode: 'light' | 'dark') {
             : '#171717'
           : light
             ? '#ffffff'
-            : '#101010'),
+            : '#0e0e0e'),
     foreground:
       foreground || (p.preset === 'paper' ? (light ? '#302d26' : '#e7e0d1') : light ? '#202020' : '#ededed'),
   }
@@ -140,18 +140,23 @@ export function applyAppearance(a: AppearanceSettings) {
     (a.reducedMotion === 'system' && matchMedia('(prefers-reduced-motion: reduce)').matches)
   root.dataset.reducedMotion = String(reduced)
   const mix = (amount: number) => `color-mix(in srgb, ${colors.foreground} ${amount}%, ${colors.background})`
+  const chrome = mode === 'light'
+    ? mix(4)
+    : p.preset === 'clara' && !p.darkBackground
+      ? '#000'
+      : `color-mix(in srgb, #000 65%, ${colors.background})`
   const variables: Record<string, string> = {
     '--foreground': colors.foreground,
     '--base': colors.background,
     '--accent': accents[p.accent] ?? p.accent,
-    '--chrome': mode === 'dark' ? `color-mix(in srgb, #000 65%, ${colors.background})` : mix(4),
-    '--panel': mix(3 + p.contrast * 0.05),
-    '--raised': mix(3 + p.contrast * 0.1),
+    '--chrome': chrome,
+    '--panel': mix(4.7 + p.contrast * 0.05),
+    '--raised': mix(4.4 + p.contrast * 0.1),
     '--control': mix(8 + p.contrast * 0.1),
     '--hover': mix(6 + p.contrast * 0.1),
     '--text-secondary': mix(76 + p.contrast * 0.15),
     '--muted': mix(57 + p.contrast * 0.25),
-    '--line': mix(8 + p.contrast * 0.12),
+    '--line': mix(7.8 + p.contrast * 0.12),
     '--edge': mix(12 + p.contrast * 0.15),
     '--interface-size': p.interfaceSize + 'px',
     '--content-size': p.contentSize + 'px',

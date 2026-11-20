@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, Download, Plus, Trash2 } from 'lucide-react'
+import { ArrowDown } from 'lucide-react'
 import { api } from './api'
 import { useErrorReporter } from './error-provider'
 import { isFormError } from './errors'
 import { ChipSelect, RoundedTextarea, Switch } from './form-controls'
 import { AsyncSelect, type LoadOptions } from './dropdown'
 import { CredentialLine, type CredentialDraft } from './credential-line'
+import { ArrowUpIcon, DownloadIcon, PlusIcon, TrashIcon } from './openai-icons'
 import { defaultEffortLabel, effortOrder } from './reasoning'
 import { DataTable, EditDialog, field, message, PanelStatus, usePanel } from './panels'
 import type { ManagedModel, ModelCandidate, ModelChannel } from './rpc/clara/v1/models_pb'
@@ -26,7 +27,7 @@ export function Channels() {
   const [edit,setEdit]=useState<ModelChannel|'new'>()
   const [remove,setRemove]=useState<ModelChannel>()
   return <>
-    <div className="panel-actions"><button className="primary" onClick={()=>setEdit('new')}>新建模型渠道</button>
+    <div className="panel-actions"><button className="primary" onClick={()=>setEdit('new')}><PlusIcon />新建模型渠道</button>
       <button className="chip" onClick={()=>void panel.refresh()}>刷新</button></div>
     <PanelStatus {...panel} />
     {panel.data && <DataTable columns={['渠道','上游协议','可用模型','密钥','操作']} rows={panel.data.channels.map(channel=>({id:channel.id,cells:[
@@ -106,7 +107,7 @@ function ChannelEditor({value,close,refresh}: {value?:ModelChannel;close:()=>voi
     <section className="config-section">
       <div className="config-heading"><h3>密钥（{keys.length}）</h3>
         <button type="button" className="icon" title="添加密钥" aria-label="添加密钥"
-          onClick={()=>setKeys(items=>[...items,{id:'',name:'',stored:false,hasSecret:false,enabled:true,row:rowID()}])}><Plus /></button></div>
+          onClick={()=>setKeys(items=>[...items,{id:'',name:'',stored:false,hasSecret:false,enabled:true,row:rowID()}])}><PlusIcon /></button></div>
       {keys.map(key=><CredentialLine key={key.row} kind="密钥" draft={key}
         reveal={value && key.hasSecret?async signal=>(await api.revealModelChannelValue({
           channelId:value.id,field:{case:'keyId',value:key.id},
@@ -118,7 +119,7 @@ function ChannelEditor({value,close,refresh}: {value?:ModelChannel;close:()=>voi
       <summary>自定义 Header 与参数</summary>
       <div className="config-heading"><small>自定义 Header 最后应用，可覆盖默认鉴权。</small>
         <button type="button" className="icon" title="添加 Header" aria-label="添加 Header"
-          onClick={()=>setHeaders(items=>[...items,{original:'',name:'',stored:false,row:rowID()}])}><Plus /></button></div>
+          onClick={()=>setHeaders(items=>[...items,{original:'',name:'',stored:false,row:rowID()}])}><PlusIcon /></button></div>
       {headers.map(header=><CredentialLine key={header.row} kind="Header" draft={header} lockedName={header.stored}
         reveal={value && header.stored?async signal=>(await api.revealModelChannelValue({
           channelId:value.id,field:{case:'headerName',value:header.original},
@@ -130,7 +131,7 @@ function ChannelEditor({value,close,refresh}: {value?:ModelChannel;close:()=>voi
     </details>
     <section className="config-section">
       <div className="config-heading"><div><h3>可用模型</h3><small>拉取后选择要启用的模型，也可手动输入 ID。</small></div>
-        <button type="button" className="chip" disabled={loading} onClick={event=>void discover(event.currentTarget.form)}><Download />{loading?'正在拉取…':'拉取模型'}</button></div>
+        <button type="button" className="chip" disabled={loading} onClick={event=>void discover(event.currentTarget.form)}><DownloadIcon />{loading?'正在拉取…':'拉取模型'}</button></div>
       {catalogError && <p className="error" role="alert">{catalogError}</p>}
       <ChipSelect label="可用上游模型" value={models} change={setModels} placeholder="搜索模型或输入模型 ID" allowCustom
         total={catalog?.total} sourceKey={JSON.stringify([catalog?.id,models])}
@@ -165,7 +166,7 @@ export function Models() {
   const [edit,setEdit]=useState<ManagedModel|'new'>()
   const [remove,setRemove]=useState<ManagedModel>()
   return <>
-    <div className="panel-actions"><button className="primary" onClick={()=>setEdit('new')}>新建模型</button>
+    <div className="panel-actions"><button className="primary" onClick={()=>setEdit('new')}><PlusIcon />新建模型</button>
       <button className="chip" onClick={()=>void panel.refresh()}>刷新</button></div>
     <PanelStatus {...panel} />
     {panel.data && <DataTable columns={['模型','可见性','当前上游','切换方式','价格','操作']} rows={panel.data.models.map(model=>({
@@ -255,9 +256,9 @@ function ModelEditor({value,currency,close,refresh}: {value?:ManagedModel;curren
           <input aria-label={item.level+' 档位显示名称'} value={item.displayName} maxLength={128} placeholder={defaultEffortLabel(item.level)}
             onChange={event=>setLevels(items=>items.map(row=>row.row===item.row?{...row,displayName:event.target.value}:row))} />
           <button type="button" className="icon danger" aria-label={'移除 '+item.level+' 档位'}
-            onClick={()=>setLevels(items=>items.filter(row=>row.row!==item.row))}><Trash2 /></button>
+            onClick={()=>setLevels(items=>items.filter(row=>row.row!==item.row))}><TrashIcon /></button>
         </div>)}
-        <button type="button" className="chip" disabled={!available.length} onClick={addLevel}><Plus />添加档位</button>
+        <button type="button" className="chip" disabled={!available.length} onClick={addLevel}><PlusIcon />添加档位</button>
       </>}
     </section>
     <section className="config-section">
@@ -277,12 +278,12 @@ function ModelEditor({value,currency,close,refresh}: {value?:ManagedModel;curren
               disabled={!item.channelId} selected={{value:item.keyId,label:item.keyName||item.keyId||'全部启用密钥'}}
               change={option=>update(item.row,{keyId:option.value,keyName:option.label})} />
             <div className="credential-actions">
-              <button type="button" className="icon" title="上移" aria-label="上移候选" disabled={index===0} onClick={()=>move(index,-1)}><ArrowUp /></button>
+              <button type="button" className="icon" title="上移" aria-label="上移候选" disabled={index===0} onClick={()=>move(index,-1)}><ArrowUpIcon /></button>
               <button type="button" className="icon" title="下移" aria-label="下移候选" disabled={index===candidates.length-1} onClick={()=>move(index,1)}><ArrowDown /></button>
-              <button type="button" className="icon danger" title="移除" aria-label="移除候选" onClick={()=>setCandidates(list=>list.filter(value=>value.row!==item.row))}><Trash2 /></button>
+              <button type="button" className="icon danger" title="移除" aria-label="移除候选" onClick={()=>setCandidates(list=>list.filter(value=>value.row!==item.row))}><TrashIcon /></button>
             </div>
           </div>)}
-        <button type="button" className="chip" onClick={()=>setCandidates(items=>[...items,{row:rowID(),channelId:'',channelName:'',upstreamModel:'',keyId:'',keyName:''}])}><Plus />添加候选</button>
+        <button type="button" className="chip" onClick={()=>setCandidates(items=>[...items,{row:rowID(),channelId:'',channelName:'',upstreamModel:'',keyId:'',keyName:''}])}><PlusIcon />添加候选</button>
       </div>
     </section>
     <section className="config-section">

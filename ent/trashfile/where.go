@@ -79,6 +79,21 @@ func ModifiedAt(v int64) predicate.TrashFile {
 	return predicate.TrashFile(sql.FieldEQ(FieldModifiedAt, v))
 }
 
+// NodeID applies equality check predicate on the "node_id" field. It's identical to NodeIDEQ.
+func NodeID(v int64) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldEQ(FieldNodeID, v))
+}
+
+// MetaRevision applies equality check predicate on the "meta_revision" field. It's identical to MetaRevisionEQ.
+func MetaRevision(v int64) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldEQ(FieldMetaRevision, v))
+}
+
+// SearchText applies equality check predicate on the "search_text" field. It's identical to SearchTextEQ.
+func SearchText(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldEQ(FieldSearchText, v))
+}
+
 // PathHash applies equality check predicate on the "path_hash" field. It's identical to PathHashEQ.
 func PathHash(v []byte) predicate.TrashFile {
 	return predicate.TrashFile(sql.FieldEQ(FieldPathHash, v))
@@ -342,6 +357,161 @@ func ModifiedAtLT(v int64) predicate.TrashFile {
 // ModifiedAtLTE applies the LTE predicate on the "modified_at" field.
 func ModifiedAtLTE(v int64) predicate.TrashFile {
 	return predicate.TrashFile(sql.FieldLTE(FieldModifiedAt, v))
+}
+
+// NodeIDEQ applies the EQ predicate on the "node_id" field.
+func NodeIDEQ(v int64) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldEQ(FieldNodeID, v))
+}
+
+// NodeIDNEQ applies the NEQ predicate on the "node_id" field.
+func NodeIDNEQ(v int64) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldNEQ(FieldNodeID, v))
+}
+
+// NodeIDIn applies the In predicate on the "node_id" field.
+func NodeIDIn(vs ...int64) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldIn(FieldNodeID, vs...))
+}
+
+// NodeIDNotIn applies the NotIn predicate on the "node_id" field.
+func NodeIDNotIn(vs ...int64) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldNotIn(FieldNodeID, vs...))
+}
+
+// NodeIDGT applies the GT predicate on the "node_id" field.
+func NodeIDGT(v int64) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldGT(FieldNodeID, v))
+}
+
+// NodeIDGTE applies the GTE predicate on the "node_id" field.
+func NodeIDGTE(v int64) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldGTE(FieldNodeID, v))
+}
+
+// NodeIDLT applies the LT predicate on the "node_id" field.
+func NodeIDLT(v int64) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldLT(FieldNodeID, v))
+}
+
+// NodeIDLTE applies the LTE predicate on the "node_id" field.
+func NodeIDLTE(v int64) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldLTE(FieldNodeID, v))
+}
+
+// MetaIsNil applies the IsNil predicate on the "meta" field.
+func MetaIsNil() predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldIsNull(FieldMeta))
+}
+
+// MetaNotNil applies the NotNil predicate on the "meta" field.
+func MetaNotNil() predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldNotNull(FieldMeta))
+}
+
+// MetaRevisionEQ applies the EQ predicate on the "meta_revision" field.
+func MetaRevisionEQ(v int64) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldEQ(FieldMetaRevision, v))
+}
+
+// MetaRevisionNEQ applies the NEQ predicate on the "meta_revision" field.
+func MetaRevisionNEQ(v int64) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldNEQ(FieldMetaRevision, v))
+}
+
+// MetaRevisionIn applies the In predicate on the "meta_revision" field.
+func MetaRevisionIn(vs ...int64) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldIn(FieldMetaRevision, vs...))
+}
+
+// MetaRevisionNotIn applies the NotIn predicate on the "meta_revision" field.
+func MetaRevisionNotIn(vs ...int64) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldNotIn(FieldMetaRevision, vs...))
+}
+
+// MetaRevisionGT applies the GT predicate on the "meta_revision" field.
+func MetaRevisionGT(v int64) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldGT(FieldMetaRevision, v))
+}
+
+// MetaRevisionGTE applies the GTE predicate on the "meta_revision" field.
+func MetaRevisionGTE(v int64) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldGTE(FieldMetaRevision, v))
+}
+
+// MetaRevisionLT applies the LT predicate on the "meta_revision" field.
+func MetaRevisionLT(v int64) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldLT(FieldMetaRevision, v))
+}
+
+// MetaRevisionLTE applies the LTE predicate on the "meta_revision" field.
+func MetaRevisionLTE(v int64) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldLTE(FieldMetaRevision, v))
+}
+
+// SearchTextEQ applies the EQ predicate on the "search_text" field.
+func SearchTextEQ(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldEQ(FieldSearchText, v))
+}
+
+// SearchTextNEQ applies the NEQ predicate on the "search_text" field.
+func SearchTextNEQ(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldNEQ(FieldSearchText, v))
+}
+
+// SearchTextIn applies the In predicate on the "search_text" field.
+func SearchTextIn(vs ...string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldIn(FieldSearchText, vs...))
+}
+
+// SearchTextNotIn applies the NotIn predicate on the "search_text" field.
+func SearchTextNotIn(vs ...string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldNotIn(FieldSearchText, vs...))
+}
+
+// SearchTextGT applies the GT predicate on the "search_text" field.
+func SearchTextGT(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldGT(FieldSearchText, v))
+}
+
+// SearchTextGTE applies the GTE predicate on the "search_text" field.
+func SearchTextGTE(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldGTE(FieldSearchText, v))
+}
+
+// SearchTextLT applies the LT predicate on the "search_text" field.
+func SearchTextLT(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldLT(FieldSearchText, v))
+}
+
+// SearchTextLTE applies the LTE predicate on the "search_text" field.
+func SearchTextLTE(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldLTE(FieldSearchText, v))
+}
+
+// SearchTextContains applies the Contains predicate on the "search_text" field.
+func SearchTextContains(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldContains(FieldSearchText, v))
+}
+
+// SearchTextHasPrefix applies the HasPrefix predicate on the "search_text" field.
+func SearchTextHasPrefix(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldHasPrefix(FieldSearchText, v))
+}
+
+// SearchTextHasSuffix applies the HasSuffix predicate on the "search_text" field.
+func SearchTextHasSuffix(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldHasSuffix(FieldSearchText, v))
+}
+
+// SearchTextEqualFold applies the EqualFold predicate on the "search_text" field.
+func SearchTextEqualFold(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldEqualFold(FieldSearchText, v))
+}
+
+// SearchTextContainsFold applies the ContainsFold predicate on the "search_text" field.
+func SearchTextContainsFold(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldContainsFold(FieldSearchText, v))
 }
 
 // PathHashEQ applies the EQ predicate on the "path_hash" field.

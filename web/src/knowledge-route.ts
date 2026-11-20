@@ -1,6 +1,6 @@
 type KnowledgeDirectory = 'search' | 'trash'
 export type KnowledgeRoute = {spaceId?: string; pageId?: string; view?: KnowledgeDirectory}
-export type LibrarySection = 'files' | 'skills' | 'stickers' | 'memory'
+export type LibrarySection = 'files' | 'skills' | 'stickers' | 'memory' | 'shared'
 
 const directoryPaths = {search:'search', trash:'trash'} as const
 

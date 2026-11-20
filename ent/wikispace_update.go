@@ -28,6 +28,27 @@ func (_u *WikiSpaceUpdate) Where(ps ...predicate.WikiSpace) *WikiSpaceUpdate {
 	return _u
 }
 
+// SetStorageNodeID sets the "storage_node_id" field.
+func (_u *WikiSpaceUpdate) SetStorageNodeID(v int64) *WikiSpaceUpdate {
+	_u.mutation.ResetStorageNodeID()
+	_u.mutation.SetStorageNodeID(v)
+	return _u
+}
+
+// SetNillableStorageNodeID sets the "storage_node_id" field if the given value is not nil.
+func (_u *WikiSpaceUpdate) SetNillableStorageNodeID(v *int64) *WikiSpaceUpdate {
+	if v != nil {
+		_u.SetStorageNodeID(*v)
+	}
+	return _u
+}
+
+// AddStorageNodeID adds value to the "storage_node_id" field.
+func (_u *WikiSpaceUpdate) AddStorageNodeID(v int64) *WikiSpaceUpdate {
+	_u.mutation.AddStorageNodeID(v)
+	return _u
+}
+
 // SetName sets the "name" field.
 func (_u *WikiSpaceUpdate) SetName(v string) *WikiSpaceUpdate {
 	_u.mutation.SetName(v)
@@ -53,6 +74,27 @@ func (_u *WikiSpaceUpdate) SetNillableDescription(v *string) *WikiSpaceUpdate {
 	if v != nil {
 		_u.SetDescription(*v)
 	}
+	return _u
+}
+
+// SetMetadataRevision sets the "metadata_revision" field.
+func (_u *WikiSpaceUpdate) SetMetadataRevision(v int64) *WikiSpaceUpdate {
+	_u.mutation.ResetMetadataRevision()
+	_u.mutation.SetMetadataRevision(v)
+	return _u
+}
+
+// SetNillableMetadataRevision sets the "metadata_revision" field if the given value is not nil.
+func (_u *WikiSpaceUpdate) SetNillableMetadataRevision(v *int64) *WikiSpaceUpdate {
+	if v != nil {
+		_u.SetMetadataRevision(*v)
+	}
+	return _u
+}
+
+// AddMetadataRevision adds value to the "metadata_revision" field.
+func (_u *WikiSpaceUpdate) AddMetadataRevision(v int64) *WikiSpaceUpdate {
+	_u.mutation.AddMetadataRevision(v)
 	return _u
 }
 
@@ -156,11 +198,23 @@ func (_u *WikiSpaceUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			}
 		}
 	}
+	if value, ok := _u.mutation.StorageNodeID(); ok {
+		_spec.SetField(wikispace.FieldStorageNodeID, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedStorageNodeID(); ok {
+		_spec.AddField(wikispace.FieldStorageNodeID, field.TypeInt64, value)
+	}
 	if value, ok := _u.mutation.Name(); ok {
 		_spec.SetField(wikispace.FieldName, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.Description(); ok {
 		_spec.SetField(wikispace.FieldDescription, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.MetadataRevision(); ok {
+		_spec.SetField(wikispace.FieldMetadataRevision, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedMetadataRevision(); ok {
+		_spec.AddField(wikispace.FieldMetadataRevision, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(wikispace.FieldUpdatedAt, field.TypeInt64, value)
@@ -196,6 +250,27 @@ type WikiSpaceUpdateOne struct {
 	modifiers []func(*sql.UpdateBuilder)
 }
 
+// SetStorageNodeID sets the "storage_node_id" field.
+func (_u *WikiSpaceUpdateOne) SetStorageNodeID(v int64) *WikiSpaceUpdateOne {
+	_u.mutation.ResetStorageNodeID()
+	_u.mutation.SetStorageNodeID(v)
+	return _u
+}
+
+// SetNillableStorageNodeID sets the "storage_node_id" field if the given value is not nil.
+func (_u *WikiSpaceUpdateOne) SetNillableStorageNodeID(v *int64) *WikiSpaceUpdateOne {
+	if v != nil {
+		_u.SetStorageNodeID(*v)
+	}
+	return _u
+}
+
+// AddStorageNodeID adds value to the "storage_node_id" field.
+func (_u *WikiSpaceUpdateOne) AddStorageNodeID(v int64) *WikiSpaceUpdateOne {
+	_u.mutation.AddStorageNodeID(v)
+	return _u
+}
+
 // SetName sets the "name" field.
 func (_u *WikiSpaceUpdateOne) SetName(v string) *WikiSpaceUpdateOne {
 	_u.mutation.SetName(v)
@@ -221,6 +296,27 @@ func (_u *WikiSpaceUpdateOne) SetNillableDescription(v *string) *WikiSpaceUpdate
 	if v != nil {
 		_u.SetDescription(*v)
 	}
+	return _u
+}
+
+// SetMetadataRevision sets the "metadata_revision" field.
+func (_u *WikiSpaceUpdateOne) SetMetadataRevision(v int64) *WikiSpaceUpdateOne {
+	_u.mutation.ResetMetadataRevision()
+	_u.mutation.SetMetadataRevision(v)
+	return _u
+}
+
+// SetNillableMetadataRevision sets the "metadata_revision" field if the given value is not nil.
+func (_u *WikiSpaceUpdateOne) SetNillableMetadataRevision(v *int64) *WikiSpaceUpdateOne {
+	if v != nil {
+		_u.SetMetadataRevision(*v)
+	}
+	return _u
+}
+
+// AddMetadataRevision adds value to the "metadata_revision" field.
+func (_u *WikiSpaceUpdateOne) AddMetadataRevision(v int64) *WikiSpaceUpdateOne {
+	_u.mutation.AddMetadataRevision(v)
 	return _u
 }
 
@@ -354,11 +450,23 @@ func (_u *WikiSpaceUpdateOne) sqlSave(ctx context.Context) (_node *WikiSpace, er
 			}
 		}
 	}
+	if value, ok := _u.mutation.StorageNodeID(); ok {
+		_spec.SetField(wikispace.FieldStorageNodeID, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedStorageNodeID(); ok {
+		_spec.AddField(wikispace.FieldStorageNodeID, field.TypeInt64, value)
+	}
 	if value, ok := _u.mutation.Name(); ok {
 		_spec.SetField(wikispace.FieldName, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.Description(); ok {
 		_spec.SetField(wikispace.FieldDescription, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.MetadataRevision(); ok {
+		_spec.SetField(wikispace.FieldMetadataRevision, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedMetadataRevision(); ok {
+		_spec.AddField(wikispace.FieldMetadataRevision, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(wikispace.FieldUpdatedAt, field.TypeInt64, value)

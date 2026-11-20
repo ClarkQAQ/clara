@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"clara-cloud/ent"
-	"clara-cloud/ent/specialfile"
+	"clara-cloud/ent/file"
 )
 
 func TestProjectInstructionsDeletionSharesTheOuterTransaction(t *testing.T) {
@@ -43,7 +43,7 @@ func TestProjectInstructionsDeletionSharesTheOuterTransaction(t *testing.T) {
 	if body, err := scope.Read(ctx, "two", name); err != nil || string(body) != "two" {
 		t.Fatalf("another account's rules changed: %q %v", body, err)
 	}
-	if count, err := database.SpecialFile.Query().Where(specialfile.KindEQ(string(ProjectInstructions))).Count(ctx); err != nil || count != 1 {
+	if count, err := database.File.Query().Where(file.KindEQ(string(ProjectInstructions))).Count(ctx); err != nil || count != 1 {
 		t.Fatalf("unexpected project instructions: %d %v", count, err)
 	}
 	if err := database.Write(ctx, func(tx *ent.Tx) error {

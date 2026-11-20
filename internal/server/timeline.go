@@ -19,7 +19,7 @@ import (
 )
 
 func inConversationWorkspace(account string) predicate.Conversation {
-	return conversation.And(conversation.AccountIDEQ(account), conversation.Temporary(false), conversation.KnowledgePageIDEQ(""))
+	return conversation.And(conversation.AccountIDEQ(account), conversation.Temporary(false))
 }
 
 func listedConversations(ctx context.Context, client *ent.Client, account string) ([]*ent.Conversation, error) {

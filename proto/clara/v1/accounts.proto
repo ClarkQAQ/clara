@@ -90,6 +90,10 @@ message GetAuthMethodsResponse {
   bool registration = 1;
   // 已启用的 OpenID Connect 提供商名称。
   repeated string oidc = 2;
+  // 是否启用通行密钥登录。
+  bool passkeys_enabled = 3;
+  // 通行密钥可用的浏览器来源。
+  string passkey_origin = 4;
 }
 
 // 用当前密码确认身份并更新密码。
@@ -109,6 +113,8 @@ message Session {
   string id = 1;
   // 会话到期时间，Unix 毫秒。
   int64 expires_at = 2;
+  // 是否为发起此请求的会话。
+  bool current = 3;
 }
 
 // 查询当前账号的有效登录会话。

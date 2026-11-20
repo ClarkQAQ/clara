@@ -45,11 +45,17 @@ type BlobTransfer func(*sql.Selector)
 // ChannelBinding is the predicate function for channelbinding builders.
 type ChannelBinding func(*sql.Selector)
 
+// ChannelBotState is the predicate function for channelbotstate builders.
+type ChannelBotState func(*sql.Selector)
+
 // ChannelDelivery is the predicate function for channeldelivery builders.
 type ChannelDelivery func(*sql.Selector)
 
 // ChannelInput is the predicate function for channelinput builders.
 type ChannelInput func(*sql.Selector)
+
+// ChannelPairing is the predicate function for channelpairing builders.
+type ChannelPairing func(*sql.Selector)
 
 // ClaraMessageReaction is the predicate function for claramessagereaction builders.
 type ClaraMessageReaction func(*sql.Selector)
@@ -74,6 +80,12 @@ type Delegation func(*sql.Selector)
 
 // Device is the predicate function for device builders.
 type Device func(*sql.Selector)
+
+// EmailChange is the predicate function for emailchange builders.
+type EmailChange func(*sql.Selector)
+
+// EmailChangeNotice is the predicate function for emailchangenotice builders.
+type EmailChangeNotice func(*sql.Selector)
 
 // Event is the predicate function for event builders.
 type Event func(*sql.Selector)
@@ -113,6 +125,9 @@ type ModelPrice func(*sql.Selector)
 
 // OIDCIdentity is the predicate function for oidcidentity builders.
 type OIDCIdentity func(*sql.Selector)
+
+// Passkey is the predicate function for passkey builders.
+type Passkey func(*sql.Selector)
 
 // QuestionWait is the predicate function for questionwait builders.
 type QuestionWait func(*sql.Selector)
@@ -156,6 +171,15 @@ type SidebarVersion func(*sql.Selector)
 // SpecialFile is the predicate function for specialfile builders.
 type SpecialFile func(*sql.Selector)
 
+// StorageChange is the predicate function for storagechange builders.
+type StorageChange func(*sql.Selector)
+
+// StorageGrant is the predicate function for storagegrant builders.
+type StorageGrant func(*sql.Selector)
+
+// StorageTerm is the predicate function for storageterm builders.
+type StorageTerm func(*sql.Selector)
+
 // Submission is the predicate function for submission builders.
 type Submission func(*sql.Selector)
 
@@ -179,6 +203,9 @@ type WikiComment func(*sql.Selector)
 
 // WikiMember is the predicate function for wikimember builders.
 type WikiMember func(*sql.Selector)
+
+// WikiOperation is the predicate function for wikioperation builders.
+type WikiOperation func(*sql.Selector)
 
 // WikiPage is the predicate function for wikipage builders.
 type WikiPage func(*sql.Selector)

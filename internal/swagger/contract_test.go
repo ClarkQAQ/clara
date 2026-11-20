@@ -65,6 +65,7 @@ func TestSwaggerMatchesConnectServices(t *testing.T) {
 	services := []protoreflect.ServiceDescriptor{
 		v1.File_clara_v1_cloud_proto.Services().ByName("CloudService"),
 		v1.File_clara_v1_knowledge_spaces_proto.Services().ByName("KnowledgeSpacesService"),
+		v1.File_clara_v1_account_storage_proto.Services().ByName("AccountStorageService"),
 	}
 	expected := 0
 	for _, service := range services {
@@ -73,7 +74,7 @@ func TestSwaggerMatchesConnectServices(t *testing.T) {
 	if len(spec.Paths) != expected {
 		t.Errorf("Swagger describes %d paths for %d RPCs", len(spec.Paths), expected)
 	}
-	anonymous := []string{"GetAuthMethods", "Register", "Login", "RedeemLoginLink"}
+	anonymous := []string{"GetAuthMethods", "Register", "Login", "RedeemLoginLink", "BeginPasskeyLogin", "FinishPasskeyLogin"}
 	streamTypes := []string{"application/connect+json", "application/connect+proto"}
 	for _, service := range services {
 		methods := service.Methods()

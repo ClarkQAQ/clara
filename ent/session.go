@@ -23,6 +23,8 @@ type Session struct {
 	ExpiresAt int64 `json:"expires_at,omitempty"`
 	// OriginID holds the value of the "origin_id" field.
 	OriginID string `json:"origin_id,omitempty"`
+	// SecurityVerifiedAt holds the value of the "security_verified_at" field.
+	SecurityVerifiedAt int64 `json:"security_verified_at,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the SessionQuery when eager-loading is set.
 	Edges        SessionEdges `json:"edges"`
@@ -65,7 +67,7 @@ func (*Session) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case session.FieldExpiresAt:
+		case session.FieldExpiresAt, session.FieldSecurityVerifiedAt:
 			values[i] = new(sql.NullInt64)
 		case session.FieldID, session.FieldAccountID, session.FieldOriginID:
 			values[i] = new(sql.NullString)
@@ -107,6 +109,12 @@ func (_m *Session) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field origin_id", values[i])
 			} else if value.Valid {
 				_m.OriginID = value.String
+			}
+		case session.FieldSecurityVerifiedAt:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field security_verified_at", values[i])
+			} else if value.Valid {
+				_m.SecurityVerifiedAt = value.Int64
 			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
@@ -162,6 +170,9 @@ func (_m *Session) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("origin_id=")
 	builder.WriteString(_m.OriginID)
+	builder.WriteString(", ")
+	builder.WriteString("security_verified_at=")
+	builder.WriteString(fmt.Sprintf("%v", _m.SecurityVerifiedAt))
 	builder.WriteByte(')')
 	return builder.String()
 }

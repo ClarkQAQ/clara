@@ -50,6 +50,20 @@ func (_c *SessionCreate) SetNillableOriginID(v *string) *SessionCreate {
 	return _c
 }
 
+// SetSecurityVerifiedAt sets the "security_verified_at" field.
+func (_c *SessionCreate) SetSecurityVerifiedAt(v int64) *SessionCreate {
+	_c.mutation.SetSecurityVerifiedAt(v)
+	return _c
+}
+
+// SetNillableSecurityVerifiedAt sets the "security_verified_at" field if the given value is not nil.
+func (_c *SessionCreate) SetNillableSecurityVerifiedAt(v *int64) *SessionCreate {
+	if v != nil {
+		_c.SetSecurityVerifiedAt(*v)
+	}
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *SessionCreate) SetID(v string) *SessionCreate {
 	_c.mutation.SetID(v)
@@ -115,6 +129,10 @@ func (_c *SessionCreate) defaults() {
 		v := session.DefaultOriginID
 		_c.mutation.SetOriginID(v)
 	}
+	if _, ok := _c.mutation.SecurityVerifiedAt(); !ok {
+		v := session.DefaultSecurityVerifiedAt
+		_c.mutation.SetSecurityVerifiedAt(v)
+	}
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -127,6 +145,9 @@ func (_c *SessionCreate) check() error {
 	}
 	if _, ok := _c.mutation.OriginID(); !ok {
 		return &ValidationError{Name: "origin_id", err: errors.New(`ent: missing required field "Session.origin_id"`)}
+	}
+	if _, ok := _c.mutation.SecurityVerifiedAt(); !ok {
+		return &ValidationError{Name: "security_verified_at", err: errors.New(`ent: missing required field "Session.security_verified_at"`)}
 	}
 	if v, ok := _c.mutation.ID(); ok {
 		if err := session.IDValidator(v); err != nil {
@@ -179,6 +200,10 @@ func (_c *SessionCreate) createSpec() (*Session, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.OriginID(); ok {
 		_spec.SetField(session.FieldOriginID, field.TypeString, value)
 		_node.OriginID = value
+	}
+	if value, ok := _c.mutation.SecurityVerifiedAt(); ok {
+		_spec.SetField(session.FieldSecurityVerifiedAt, field.TypeInt64, value)
+		_node.SecurityVerifiedAt = value
 	}
 	if nodes := _c.mutation.AccountIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
@@ -307,6 +332,24 @@ func (u *SessionUpsert) UpdateOriginID() *SessionUpsert {
 	return u
 }
 
+// SetSecurityVerifiedAt sets the "security_verified_at" field.
+func (u *SessionUpsert) SetSecurityVerifiedAt(v int64) *SessionUpsert {
+	u.Set(session.FieldSecurityVerifiedAt, v)
+	return u
+}
+
+// UpdateSecurityVerifiedAt sets the "security_verified_at" field to the value that was provided on create.
+func (u *SessionUpsert) UpdateSecurityVerifiedAt() *SessionUpsert {
+	u.SetExcluded(session.FieldSecurityVerifiedAt)
+	return u
+}
+
+// AddSecurityVerifiedAt adds v to the "security_verified_at" field.
+func (u *SessionUpsert) AddSecurityVerifiedAt(v int64) *SessionUpsert {
+	u.Add(session.FieldSecurityVerifiedAt, v)
+	return u
+}
+
 // UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
 // Using this option is equivalent to using:
 //
@@ -401,6 +444,27 @@ func (u *SessionUpsertOne) SetOriginID(v string) *SessionUpsertOne {
 func (u *SessionUpsertOne) UpdateOriginID() *SessionUpsertOne {
 	return u.Update(func(s *SessionUpsert) {
 		s.UpdateOriginID()
+	})
+}
+
+// SetSecurityVerifiedAt sets the "security_verified_at" field.
+func (u *SessionUpsertOne) SetSecurityVerifiedAt(v int64) *SessionUpsertOne {
+	return u.Update(func(s *SessionUpsert) {
+		s.SetSecurityVerifiedAt(v)
+	})
+}
+
+// AddSecurityVerifiedAt adds v to the "security_verified_at" field.
+func (u *SessionUpsertOne) AddSecurityVerifiedAt(v int64) *SessionUpsertOne {
+	return u.Update(func(s *SessionUpsert) {
+		s.AddSecurityVerifiedAt(v)
+	})
+}
+
+// UpdateSecurityVerifiedAt sets the "security_verified_at" field to the value that was provided on create.
+func (u *SessionUpsertOne) UpdateSecurityVerifiedAt() *SessionUpsertOne {
+	return u.Update(func(s *SessionUpsert) {
+		s.UpdateSecurityVerifiedAt()
 	})
 }
 
@@ -665,6 +729,27 @@ func (u *SessionUpsertBulk) SetOriginID(v string) *SessionUpsertBulk {
 func (u *SessionUpsertBulk) UpdateOriginID() *SessionUpsertBulk {
 	return u.Update(func(s *SessionUpsert) {
 		s.UpdateOriginID()
+	})
+}
+
+// SetSecurityVerifiedAt sets the "security_verified_at" field.
+func (u *SessionUpsertBulk) SetSecurityVerifiedAt(v int64) *SessionUpsertBulk {
+	return u.Update(func(s *SessionUpsert) {
+		s.SetSecurityVerifiedAt(v)
+	})
+}
+
+// AddSecurityVerifiedAt adds v to the "security_verified_at" field.
+func (u *SessionUpsertBulk) AddSecurityVerifiedAt(v int64) *SessionUpsertBulk {
+	return u.Update(func(s *SessionUpsert) {
+		s.AddSecurityVerifiedAt(v)
+	})
+}
+
+// UpdateSecurityVerifiedAt sets the "security_verified_at" field to the value that was provided on create.
+func (u *SessionUpsertBulk) UpdateSecurityVerifiedAt() *SessionUpsertBulk {
+	return u.Update(func(s *SessionUpsert) {
+		s.UpdateSecurityVerifiedAt()
 	})
 }
 

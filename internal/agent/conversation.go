@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"strings"
 
 	"clara-cloud/ent"
@@ -143,7 +144,7 @@ func (s *Service) Branch(ctx context.Context, account, conversation, title, mess
 		}
 		out, err = createConversationRecord(ctx, tx, key, account, title, conv.KindOrdinary, source.GroupID,
 			func(create *ent.ConversationCreate) {
-				create.SetSeed(raw).SetBranchSourceID(source.ID).SetBranchSourceTitle(source.Title)
+				create.SetSeed(raw).SetBranchSourceID(source.ID).SetBranchSourceTitle(source.Title).SetMeta(slices.Clone(source.Meta))
 			})
 		if err != nil {
 			return err
@@ -229,7 +230,7 @@ func copyBranchMessages(ctx context.Context, tx *ent.Tx, branch, source string, 
 			}
 			batch = append(batch, tx.Message.Create().SetKey(branch+":"+row.Key).SetConversationID(branch).SetTurnID("").
 				SetRole(row.Role).SetBody(row.Body).SetReplyTo(reply).SetQuestionQuote(row.QuestionQuote).
-				SetAttachments(row.Attachments).SetKnowledgeReferences(row.KnowledgeReferences).SetCreatedAt(row.CreatedAt).SetPlanProposal(row.PlanProposal).
+				SetAttachments(row.Attachments).SetKnowledgeReferences(row.KnowledgeReferences).SetKnowledgeContext(row.KnowledgeContext).SetCreatedAt(row.CreatedAt).SetPlanProposal(row.PlanProposal).
 				SetSourceAgentID(row.SourceAgentID).SetSourceName(row.SourceName).
 				SetChannelID(row.ChannelID).SetChannelLabel(row.ChannelLabel))
 		}

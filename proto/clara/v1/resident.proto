@@ -5,6 +5,7 @@ package clara.v1;
 option go_package = "clara-cloud/internal/rpc/clara/v1;clarav1";
 
 import "clara/v1/conversations.proto";
+import "clara/v1/knowledge_spaces.proto";
 
 // 读取当前账号的常驻 Clara。首次调用会初始化常驻会话。
 message GetClaraRequest {}
@@ -63,6 +64,10 @@ message SendClaraMessageRequest {
   optional string draft = 10;
   // 随消息选择的技能。
   repeated ComposerSkill skills = 11;
+  // 本条消息显式选择的知识来源。
+  repeated KnowledgeReference knowledge_references = 12;
+  // 提交时冻结的知识空间和页面上下文，空消息清除默认上下文。
+  KnowledgeReference knowledge_context = 13;
 }
 
 // 一条常驻 Clara 消息的提交结果。

@@ -9,6 +9,7 @@ import { AccountInfo, AccountLink } from './admin-account-ref'
 import { Heatmap } from './admin-log-calendar'
 import { JsonPreview, RequestDetail, RequestTable, requestStates } from './admin-request-detail'
 import { Switch } from './form-controls'
+import { DownloadIcon, SettingsIcon, TrashIcon } from './openai-icons'
 
 type Filter = Omit<LogFilter,'$typeName'>
 const initialFilter:Filter={from:0n,until:0n,account:'',model:'',state:'',actor:'',action:''}
@@ -134,9 +135,9 @@ export function Requests() {
     ?? data?.entries.find(item=>item.sequence===selection.sequence) ?? selection)
   return <>
     <div className="panel-actions">
-      <button className="chip" onClick={()=>setRetention(true)}>保留策略</button>
-      <button className="chip" disabled={!rangeValid} onClick={()=>setExporting(true)}>导出 JSONL</button>
-      <button className="chip danger" disabled={!rangeValid} onClick={()=>setClear(true)}>清除时间段</button>
+      <button className="chip" onClick={()=>setRetention(true)}><SettingsIcon />保留策略</button>
+      <button className="chip" disabled={!rangeValid} onClick={()=>setExporting(true)}><DownloadIcon />导出 JSONL</button>
+      <button className="chip danger" disabled={!rangeValid} onClick={()=>setClear(true)}><TrashIcon />清除时间段</button>
       <span role="status" className="subtle">{streamState}</span>
     </div>
     <Filters apply={form=>{setCalendarEnd('');apply(form)}}><TimeRange />
@@ -189,11 +190,11 @@ export function Audit() {
   const [exporting,setExporting]=useState(false)
   const report = useErrorReporter()
   return <>
-    <div className="panel-actions"><button className="chip" onClick={()=>setRetention(true)}>保留策略</button>
+    <div className="panel-actions"><button className="chip" onClick={()=>setRetention(true)}><SettingsIcon />保留策略</button>
       <button className="chip" disabled={filter.until<=filter.from||exporting} onClick={()=>{
         setExporting(true)
         void exportLog('audit',api.exportAudit({filter})).catch(report).finally(()=>setExporting(false))
-      }}>{exporting?'正在导出…':'导出 JSONL'}</button><button className="chip" onClick={()=>void panel.refresh()}>刷新</button></div>
+      }}><DownloadIcon />{exporting?'正在导出…':'导出 JSONL'}</button><button className="chip" onClick={()=>void panel.refresh()}>刷新</button></div>
     <Filters apply={apply}><TimeRange /><label>操作人 ID<input name="actor" /></label>
       <label>动作<input name="action" placeholder="例如 account.update" /></label></Filters>
     <small className="subtle">设置结束时间后可导出该时间范围内的记录。</small>

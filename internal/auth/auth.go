@@ -12,7 +12,6 @@ import (
 
 	"clara-cloud/ent"
 	entaccount "clara-cloud/ent/account"
-	"clara-cloud/ent/oidcidentity"
 	"clara-cloud/ent/session"
 	"clara-cloud/internal/audit"
 	"clara-cloud/internal/config"
@@ -127,8 +126,36 @@ func (s Service) Issue(ctx context.Context, accountID string) (string, error) {
 		if value.Disabled {
 			return ErrCredentials
 		}
-		return tx.Session.Create().SetID(digest(token)).SetAccountID(accountID).
-			SetExpiresAt(time.Now().Add(s.Config.SessionTTL).UnixMilli()).Exec(ctx)
+		return s.issueSession(ctx, tx, accountID, token)
+	})
+	if err != nil {
+		return "", err
+	}
+	return token, nil
+}
+
+func (s Service) issueSession(ctx context.Context, tx *ent.Tx, accountID, token string) error {
+	return tx.Session.Create().SetID(digest(token)).SetAccountID(accountID).
+		SetExpiresAt(time.Now().Add(s.Config.SessionTTL).UnixMilli()).Exec(ctx)
+}
+
+func (s Service) IssuePasswordSession(ctx context.Context, verified *ent.Account) (string, error) {
+	token, err := randomToken()
+	if err != nil {
+		return "", err
+	}
+	err = s.write(ctx, func(tx *ent.Tx) error {
+		current, err := s.DB.LockAccount(ctx, tx, verified.ID)
+		if ent.IsNotFound(err) {
+			return ErrCredentials
+		}
+		if err != nil {
+			return err
+		}
+		if current.Disabled || current.PasswordHash != verified.PasswordHash || current.Email != verified.Email {
+			return ErrCredentials
+		}
+		return s.issueSession(ctx, tx, current.ID, token)
 	})
 	if err != nil {
 		return "", err
@@ -180,33 +207,6 @@ func (s Service) Promote(ctx context.Context, email string) error {
 		}
 		return audit.Record(ctx, tx, audit.Actor{Identity: "cli"}, "account.promote", value.ID, before, entSnapshot(value), nil)
 	})
-}
-
-func (s Service) oidcIdentity(ctx context.Context, issuer, subject, email string, verified bool) (string, error) {
-	var accountID string
-	err := s.write(ctx, func(tx *ent.Tx) error {
-		identity, err := tx.OIDCIdentity.Query().Where(oidcidentity.IssuerEQ(issuer), oidcidentity.SubjectEQ(subject)).Only(ctx)
-		if err == nil {
-			accountID = identity.AccountID
-			return nil
-		}
-		if !ent.IsNotFound(err) || !verified || len(email) > 254 || !strings.Contains(email, "@") {
-			return ErrCredentials
-		}
-		value, err := insertEntAccount(ctx, tx, strings.ToLower(email), "")
-		if err == ErrEmailInUse {
-			return ErrCredentials
-		}
-		if err != nil {
-			return err
-		}
-		accountID = value.ID
-		return tx.OIDCIdentity.Create().SetIssuer(issuer).SetSubject(subject).SetAccountID(accountID).Exec(ctx)
-	})
-	if err != nil {
-		return "", err
-	}
-	return accountID, nil
 }
 
 func entSnapshot(value *ent.Account) map[string]any {

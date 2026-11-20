@@ -129,7 +129,7 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 			system := promptLayerText(call, model.MessageRoleSystem)
 			policy := promptLayerText(call, model.MessageRoleDeveloper)
 			context := promptLayerText(call, model.MessageRoleUser)
-			requirePromptText(t, policy, "# File search", "# Directory instructions", "# Skills", emojiPolicy)
+			requirePromptText(t, policy, "# File search", "# Directory instructions", emojiPolicy)
 			requirePromptText(t, policy, prompts.MustRender("face-expression-policy", nil))
 			if !promptTool(call, faceExpressionToolName) {
 				t.Fatal("top-level Agent lacks Face tool")
@@ -146,9 +146,9 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 				t.Fatal("account-controlled content was promoted to developer policy")
 			}
 			requirePromptText(t, context, "# MEMORY.md", memory)
-			requirePromptText(t, policy, "INDEX DOCS", "memory_search", "memory_index")
-			if !promptTool(call, "memory_index") || !promptTool(call, "memory_search") {
-				t.Fatal("agent lacks long-term memory tools")
+			requirePromptText(t, policy, "long-term memory", "local:///mnt/index", "Use search", "Use list")
+			if !promptTool(call, "search") || !promptTool(call, "stat") || promptTool(call, "memory_index") || promptTool(call, "memory_search") || promptTool(call, "read_skill") {
+				t.Fatal("agent did not switch to common file tools")
 			}
 			if test.plan {
 				requirePromptText(t, policy, "# Plan Mode", "# Structured questions", "Clara Cloud displays approval controls",
@@ -162,8 +162,8 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 			} else {
 				requirePromptText(t, policy, "# Anchored file edits", "# Execution checklist", "# Delegation", "go-bash", "{\"cmd\":", "local:///mnt/space/main.go")
 				requirePromptText(t, policy, memoryReviewInstruction, "Keep one-off details in chat history",
-					"apply the change to the relevant memory file before confirming it", "Save project rules, decisions, and reusable knowledge in topical Markdown documents under /mnt/index",
-					"first call memory_search", "Use read with anchored=true", "then edit it in place", "If no existing document fits, use write with an absolute memory path",
+					"apply the change to the relevant memory file before confirming it", "Save project rules, decisions, and reusable knowledge in topical Markdown under /mnt/index",
+					"first call search with path local:///mnt/index", "Use read with anchored=true", "then edit it in place", "If no existing document fits, use write with an absolute memory path",
 					"read the latest version and merge your change")
 				if strings.Contains(policy, "write_stdin") || !promptTool(call, "exec_command") {
 					t.Fatal("Clara Cloud command guidance does not match its tools")
@@ -371,9 +371,9 @@ func TestResearcherReceivesFrameworkWithReadOnlyTools(t *testing.T) {
 	child := language.calls[1]
 	requirePromptText(t, promptLayerText(child, model.MessageRoleSystem), prompt.Default("base"), "temporary read-only researcher")
 	policy := promptLayerText(child, model.MessageRoleDeveloper)
-	requirePromptText(t, policy, "# File search", "# Directory instructions", "read-only filesystem access", "INDEX DOCS", "memory_search", "memory_index")
+	requirePromptText(t, policy, "# File search", "# Directory instructions", "read-only filesystem access", "long-term memory", "Use search", "local:///mnt/index")
 	requirePromptText(t, promptLayerText(child, model.MessageRoleUser), "child-assignment-marker")
-	if strings.Contains(policy, memoryReviewInstruction) || !promptTool(child, "memory_search") || !promptTool(child, "memory_index") {
+	if strings.Contains(policy, memoryReviewInstruction) || !promptTool(child, "search") || !promptTool(child, "list") {
 		t.Fatal("researcher lacks read-only memory access or received maintenance instructions")
 	}
 	for _, absent := range []string{"edit", "write", "exec_command", "message_send", "spawn_agent", "update_goal", faceExpressionToolName, finishSilentlyToolName} {
@@ -411,7 +411,7 @@ func TestAgentPromptBudgetIncludesFrameworkAndHostContext(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rules := "account-instruction-marker\n" + strings.Repeat("account instruction ", 3000)
+	rules := "account-instruction-marker\n" + strings.Repeat("account instruction ", 2700)
 	if err := service.Blobs.Scope(blob.Instructions).Write(ctx, "one", "/AGENTS.md", []byte(rules), 0600, true, true); err != nil {
 		t.Fatal(err)
 	}
@@ -425,7 +425,9 @@ func TestAgentPromptBudgetIncludesFrameworkAndHostContext(t *testing.T) {
 	if err != nil || oldMemory == nil {
 		t.Fatalf("old memory: %+v, %v", oldMemory, err)
 	}
-	assembled, err := service.modelPrompt(ctx, job{account: "one", conversation: c.ID}, codingRole, "", service.memoryTools("one"), nil)
+	j := job{account: "one", conversation: c.ID}
+	tools, _ := service.assembleTools(j)
+	assembled, err := service.modelPrompt(ctx, j, codingRole, "", tools, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

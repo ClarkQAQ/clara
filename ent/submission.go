@@ -39,6 +39,8 @@ type Submission struct {
 	Skills jsontext.Value `json:"skills,omitempty"`
 	// KnowledgeReferences holds the value of the "knowledge_references" field.
 	KnowledgeReferences jsontext.Value `json:"knowledge_references,omitempty"`
+	// KnowledgeContext holds the value of the "knowledge_context" field.
+	KnowledgeContext jsontext.Value `json:"knowledge_context,omitempty"`
 	// KnowledgeEdit holds the value of the "knowledge_edit" field.
 	KnowledgeEdit bool `json:"knowledge_edit,omitempty"`
 	// Mode holds the value of the "mode" field.
@@ -92,7 +94,7 @@ func (*Submission) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case submission.FieldAttachments, submission.FieldSkills, submission.FieldKnowledgeReferences:
+		case submission.FieldAttachments, submission.FieldSkills, submission.FieldKnowledgeReferences, submission.FieldKnowledgeContext:
 			values[i] = new([]byte)
 		case submission.FieldKnowledgeEdit, submission.FieldPlanMode:
 			values[i] = new(sql.NullBool)
@@ -185,6 +187,14 @@ func (_m *Submission) assignValues(columns []string, values []any) error {
 			} else if value != nil && len(*value) > 0 {
 				if err := json.Unmarshal(*value, &_m.KnowledgeReferences); err != nil {
 					return fmt.Errorf("unmarshal field knowledge_references: %w", err)
+				}
+			}
+		case submission.FieldKnowledgeContext:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field knowledge_context", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.KnowledgeContext); err != nil {
+					return fmt.Errorf("unmarshal field knowledge_context: %w", err)
 				}
 			}
 		case submission.FieldKnowledgeEdit:
@@ -323,6 +333,9 @@ func (_m *Submission) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("knowledge_references=")
 	builder.WriteString(fmt.Sprintf("%v", _m.KnowledgeReferences))
+	builder.WriteString(", ")
+	builder.WriteString("knowledge_context=")
+	builder.WriteString(fmt.Sprintf("%v", _m.KnowledgeContext))
 	builder.WriteString(", ")
 	builder.WriteString("knowledge_edit=")
 	builder.WriteString(fmt.Sprintf("%v", _m.KnowledgeEdit))

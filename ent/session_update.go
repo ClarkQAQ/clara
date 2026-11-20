@@ -79,6 +79,27 @@ func (_u *SessionUpdate) SetNillableOriginID(v *string) *SessionUpdate {
 	return _u
 }
 
+// SetSecurityVerifiedAt sets the "security_verified_at" field.
+func (_u *SessionUpdate) SetSecurityVerifiedAt(v int64) *SessionUpdate {
+	_u.mutation.ResetSecurityVerifiedAt()
+	_u.mutation.SetSecurityVerifiedAt(v)
+	return _u
+}
+
+// SetNillableSecurityVerifiedAt sets the "security_verified_at" field if the given value is not nil.
+func (_u *SessionUpdate) SetNillableSecurityVerifiedAt(v *int64) *SessionUpdate {
+	if v != nil {
+		_u.SetSecurityVerifiedAt(*v)
+	}
+	return _u
+}
+
+// AddSecurityVerifiedAt adds value to the "security_verified_at" field.
+func (_u *SessionUpdate) AddSecurityVerifiedAt(v int64) *SessionUpdate {
+	_u.mutation.AddSecurityVerifiedAt(v)
+	return _u
+}
+
 // SetAccount sets the "account" edge to the Account entity.
 func (_u *SessionUpdate) SetAccount(v *Account) *SessionUpdate {
 	return _u.SetAccountID(v.ID)
@@ -192,6 +213,12 @@ func (_u *SessionUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.OriginID(); ok {
 		_spec.SetField(session.FieldOriginID, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.SecurityVerifiedAt(); ok {
+		_spec.SetField(session.FieldSecurityVerifiedAt, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedSecurityVerifiedAt(); ok {
+		_spec.AddField(session.FieldSecurityVerifiedAt, field.TypeInt64, value)
 	}
 	if _u.mutation.AccountCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -338,6 +365,27 @@ func (_u *SessionUpdateOne) SetNillableOriginID(v *string) *SessionUpdateOne {
 	return _u
 }
 
+// SetSecurityVerifiedAt sets the "security_verified_at" field.
+func (_u *SessionUpdateOne) SetSecurityVerifiedAt(v int64) *SessionUpdateOne {
+	_u.mutation.ResetSecurityVerifiedAt()
+	_u.mutation.SetSecurityVerifiedAt(v)
+	return _u
+}
+
+// SetNillableSecurityVerifiedAt sets the "security_verified_at" field if the given value is not nil.
+func (_u *SessionUpdateOne) SetNillableSecurityVerifiedAt(v *int64) *SessionUpdateOne {
+	if v != nil {
+		_u.SetSecurityVerifiedAt(*v)
+	}
+	return _u
+}
+
+// AddSecurityVerifiedAt adds value to the "security_verified_at" field.
+func (_u *SessionUpdateOne) AddSecurityVerifiedAt(v int64) *SessionUpdateOne {
+	_u.mutation.AddSecurityVerifiedAt(v)
+	return _u
+}
+
 // SetAccount sets the "account" edge to the Account entity.
 func (_u *SessionUpdateOne) SetAccount(v *Account) *SessionUpdateOne {
 	return _u.SetAccountID(v.ID)
@@ -481,6 +529,12 @@ func (_u *SessionUpdateOne) sqlSave(ctx context.Context) (_node *Session, err er
 	}
 	if value, ok := _u.mutation.OriginID(); ok {
 		_spec.SetField(session.FieldOriginID, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.SecurityVerifiedAt(); ok {
+		_spec.SetField(session.FieldSecurityVerifiedAt, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedSecurityVerifiedAt(); ok {
+		_spec.AddField(session.FieldSecurityVerifiedAt, field.TypeInt64, value)
 	}
 	if _u.mutation.AccountCleared() {
 		edge := &sqlgraph.EdgeSpec{

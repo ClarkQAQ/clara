@@ -7,6 +7,7 @@ import (
 	"clara-cloud/ent/trashfile"
 	"clara-cloud/ent/trashitem"
 	"context"
+	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 
@@ -61,6 +62,54 @@ func (_c *TrashFileCreate) SetModifiedAt(v int64) *TrashFileCreate {
 	return _c
 }
 
+// SetNodeID sets the "node_id" field.
+func (_c *TrashFileCreate) SetNodeID(v int64) *TrashFileCreate {
+	_c.mutation.SetNodeID(v)
+	return _c
+}
+
+// SetNillableNodeID sets the "node_id" field if the given value is not nil.
+func (_c *TrashFileCreate) SetNillableNodeID(v *int64) *TrashFileCreate {
+	if v != nil {
+		_c.SetNodeID(*v)
+	}
+	return _c
+}
+
+// SetMeta sets the "meta" field.
+func (_c *TrashFileCreate) SetMeta(v jsontext.Value) *TrashFileCreate {
+	_c.mutation.SetMeta(v)
+	return _c
+}
+
+// SetMetaRevision sets the "meta_revision" field.
+func (_c *TrashFileCreate) SetMetaRevision(v int64) *TrashFileCreate {
+	_c.mutation.SetMetaRevision(v)
+	return _c
+}
+
+// SetNillableMetaRevision sets the "meta_revision" field if the given value is not nil.
+func (_c *TrashFileCreate) SetNillableMetaRevision(v *int64) *TrashFileCreate {
+	if v != nil {
+		_c.SetMetaRevision(*v)
+	}
+	return _c
+}
+
+// SetSearchText sets the "search_text" field.
+func (_c *TrashFileCreate) SetSearchText(v string) *TrashFileCreate {
+	_c.mutation.SetSearchText(v)
+	return _c
+}
+
+// SetNillableSearchText sets the "search_text" field if the given value is not nil.
+func (_c *TrashFileCreate) SetNillableSearchText(v *string) *TrashFileCreate {
+	if v != nil {
+		_c.SetSearchText(*v)
+	}
+	return _c
+}
+
 // SetPathHash sets the "path_hash" field.
 func (_c *TrashFileCreate) SetPathHash(v []byte) *TrashFileCreate {
 	_c.mutation.SetPathHash(v)
@@ -104,6 +153,9 @@ func (_c *TrashFileCreate) Mutation() *TrashFileMutation {
 
 // Save creates the TrashFile in the database.
 func (_c *TrashFileCreate) Save(ctx context.Context) (*TrashFile, error) {
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -129,6 +181,23 @@ func (_c *TrashFileCreate) ExecX(ctx context.Context) {
 	}
 }
 
+// defaults sets the default values of the builder before save.
+func (_c *TrashFileCreate) defaults() error {
+	if _, ok := _c.mutation.NodeID(); !ok {
+		v := trashfile.DefaultNodeID
+		_c.mutation.SetNodeID(v)
+	}
+	if _, ok := _c.mutation.MetaRevision(); !ok {
+		v := trashfile.DefaultMetaRevision
+		_c.mutation.SetMetaRevision(v)
+	}
+	if _, ok := _c.mutation.SearchText(); !ok {
+		v := trashfile.DefaultSearchText
+		_c.mutation.SetSearchText(v)
+	}
+	return nil
+}
+
 // check runs all checks and user-defined validators on the builder.
 func (_c *TrashFileCreate) check() error {
 	if _, ok := _c.mutation.ItemID(); !ok {
@@ -147,6 +216,15 @@ func (_c *TrashFileCreate) check() error {
 	}
 	if _, ok := _c.mutation.ModifiedAt(); !ok {
 		return &ValidationError{Name: "modified_at", err: errors.New(`ent: missing required field "TrashFile.modified_at"`)}
+	}
+	if _, ok := _c.mutation.NodeID(); !ok {
+		return &ValidationError{Name: "node_id", err: errors.New(`ent: missing required field "TrashFile.node_id"`)}
+	}
+	if _, ok := _c.mutation.MetaRevision(); !ok {
+		return &ValidationError{Name: "meta_revision", err: errors.New(`ent: missing required field "TrashFile.meta_revision"`)}
+	}
+	if _, ok := _c.mutation.SearchText(); !ok {
+		return &ValidationError{Name: "search_text", err: errors.New(`ent: missing required field "TrashFile.search_text"`)}
 	}
 	if _, ok := _c.mutation.PathHash(); !ok {
 		return &ValidationError{Name: "path_hash", err: errors.New(`ent: missing required field "TrashFile.path_hash"`)}
@@ -203,6 +281,22 @@ func (_c *TrashFileCreate) createSpec() (*TrashFile, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.ModifiedAt(); ok {
 		_spec.SetField(trashfile.FieldModifiedAt, field.TypeInt64, value)
 		_node.ModifiedAt = value
+	}
+	if value, ok := _c.mutation.NodeID(); ok {
+		_spec.SetField(trashfile.FieldNodeID, field.TypeInt64, value)
+		_node.NodeID = value
+	}
+	if value, ok := _c.mutation.Meta(); ok {
+		_spec.SetField(trashfile.FieldMeta, field.TypeJSON, value)
+		_node.Meta = value
+	}
+	if value, ok := _c.mutation.MetaRevision(); ok {
+		_spec.SetField(trashfile.FieldMetaRevision, field.TypeInt64, value)
+		_node.MetaRevision = value
+	}
+	if value, ok := _c.mutation.SearchText(); ok {
+		_spec.SetField(trashfile.FieldSearchText, field.TypeString, value)
+		_node.SearchText = value
 	}
 	if value, ok := _c.mutation.PathHash(); ok {
 		_spec.SetField(trashfile.FieldPathHash, field.TypeBytes, value)
@@ -372,6 +466,72 @@ func (u *TrashFileUpsert) AddModifiedAt(v int64) *TrashFileUpsert {
 	return u
 }
 
+// SetNodeID sets the "node_id" field.
+func (u *TrashFileUpsert) SetNodeID(v int64) *TrashFileUpsert {
+	u.Set(trashfile.FieldNodeID, v)
+	return u
+}
+
+// UpdateNodeID sets the "node_id" field to the value that was provided on create.
+func (u *TrashFileUpsert) UpdateNodeID() *TrashFileUpsert {
+	u.SetExcluded(trashfile.FieldNodeID)
+	return u
+}
+
+// AddNodeID adds v to the "node_id" field.
+func (u *TrashFileUpsert) AddNodeID(v int64) *TrashFileUpsert {
+	u.Add(trashfile.FieldNodeID, v)
+	return u
+}
+
+// SetMeta sets the "meta" field.
+func (u *TrashFileUpsert) SetMeta(v jsontext.Value) *TrashFileUpsert {
+	u.Set(trashfile.FieldMeta, v)
+	return u
+}
+
+// UpdateMeta sets the "meta" field to the value that was provided on create.
+func (u *TrashFileUpsert) UpdateMeta() *TrashFileUpsert {
+	u.SetExcluded(trashfile.FieldMeta)
+	return u
+}
+
+// ClearMeta clears the value of the "meta" field.
+func (u *TrashFileUpsert) ClearMeta() *TrashFileUpsert {
+	u.SetNull(trashfile.FieldMeta)
+	return u
+}
+
+// SetMetaRevision sets the "meta_revision" field.
+func (u *TrashFileUpsert) SetMetaRevision(v int64) *TrashFileUpsert {
+	u.Set(trashfile.FieldMetaRevision, v)
+	return u
+}
+
+// UpdateMetaRevision sets the "meta_revision" field to the value that was provided on create.
+func (u *TrashFileUpsert) UpdateMetaRevision() *TrashFileUpsert {
+	u.SetExcluded(trashfile.FieldMetaRevision)
+	return u
+}
+
+// AddMetaRevision adds v to the "meta_revision" field.
+func (u *TrashFileUpsert) AddMetaRevision(v int64) *TrashFileUpsert {
+	u.Add(trashfile.FieldMetaRevision, v)
+	return u
+}
+
+// SetSearchText sets the "search_text" field.
+func (u *TrashFileUpsert) SetSearchText(v string) *TrashFileUpsert {
+	u.Set(trashfile.FieldSearchText, v)
+	return u
+}
+
+// UpdateSearchText sets the "search_text" field to the value that was provided on create.
+func (u *TrashFileUpsert) UpdateSearchText() *TrashFileUpsert {
+	u.SetExcluded(trashfile.FieldSearchText)
+	return u
+}
+
 // SetPathHash sets the "path_hash" field.
 func (u *TrashFileUpsert) SetPathHash(v []byte) *TrashFileUpsert {
 	u.Set(trashfile.FieldPathHash, v)
@@ -523,6 +683,83 @@ func (u *TrashFileUpsertOne) UpdateModifiedAt() *TrashFileUpsertOne {
 	})
 }
 
+// SetNodeID sets the "node_id" field.
+func (u *TrashFileUpsertOne) SetNodeID(v int64) *TrashFileUpsertOne {
+	return u.Update(func(s *TrashFileUpsert) {
+		s.SetNodeID(v)
+	})
+}
+
+// AddNodeID adds v to the "node_id" field.
+func (u *TrashFileUpsertOne) AddNodeID(v int64) *TrashFileUpsertOne {
+	return u.Update(func(s *TrashFileUpsert) {
+		s.AddNodeID(v)
+	})
+}
+
+// UpdateNodeID sets the "node_id" field to the value that was provided on create.
+func (u *TrashFileUpsertOne) UpdateNodeID() *TrashFileUpsertOne {
+	return u.Update(func(s *TrashFileUpsert) {
+		s.UpdateNodeID()
+	})
+}
+
+// SetMeta sets the "meta" field.
+func (u *TrashFileUpsertOne) SetMeta(v jsontext.Value) *TrashFileUpsertOne {
+	return u.Update(func(s *TrashFileUpsert) {
+		s.SetMeta(v)
+	})
+}
+
+// UpdateMeta sets the "meta" field to the value that was provided on create.
+func (u *TrashFileUpsertOne) UpdateMeta() *TrashFileUpsertOne {
+	return u.Update(func(s *TrashFileUpsert) {
+		s.UpdateMeta()
+	})
+}
+
+// ClearMeta clears the value of the "meta" field.
+func (u *TrashFileUpsertOne) ClearMeta() *TrashFileUpsertOne {
+	return u.Update(func(s *TrashFileUpsert) {
+		s.ClearMeta()
+	})
+}
+
+// SetMetaRevision sets the "meta_revision" field.
+func (u *TrashFileUpsertOne) SetMetaRevision(v int64) *TrashFileUpsertOne {
+	return u.Update(func(s *TrashFileUpsert) {
+		s.SetMetaRevision(v)
+	})
+}
+
+// AddMetaRevision adds v to the "meta_revision" field.
+func (u *TrashFileUpsertOne) AddMetaRevision(v int64) *TrashFileUpsertOne {
+	return u.Update(func(s *TrashFileUpsert) {
+		s.AddMetaRevision(v)
+	})
+}
+
+// UpdateMetaRevision sets the "meta_revision" field to the value that was provided on create.
+func (u *TrashFileUpsertOne) UpdateMetaRevision() *TrashFileUpsertOne {
+	return u.Update(func(s *TrashFileUpsert) {
+		s.UpdateMetaRevision()
+	})
+}
+
+// SetSearchText sets the "search_text" field.
+func (u *TrashFileUpsertOne) SetSearchText(v string) *TrashFileUpsertOne {
+	return u.Update(func(s *TrashFileUpsert) {
+		s.SetSearchText(v)
+	})
+}
+
+// UpdateSearchText sets the "search_text" field to the value that was provided on create.
+func (u *TrashFileUpsertOne) UpdateSearchText() *TrashFileUpsertOne {
+	return u.Update(func(s *TrashFileUpsert) {
+		s.UpdateSearchText()
+	})
+}
+
 // SetPathHash sets the "path_hash" field.
 func (u *TrashFileUpsertOne) SetPathHash(v []byte) *TrashFileUpsertOne {
 	return u.Update(func(s *TrashFileUpsert) {
@@ -589,6 +826,7 @@ func (_c *TrashFileCreateBulk) Save(ctx context.Context) ([]*TrashFile, error) {
 	for i := range _c.builders {
 		func(i int, root context.Context) {
 			builder := _c.builders[i]
+			builder.defaults()
 			var mut Mutator = MutateFunc(func(ctx context.Context, m Mutation) (Value, error) {
 				mutation, ok := m.(*TrashFileMutation)
 				if !ok {
@@ -838,6 +1076,83 @@ func (u *TrashFileUpsertBulk) AddModifiedAt(v int64) *TrashFileUpsertBulk {
 func (u *TrashFileUpsertBulk) UpdateModifiedAt() *TrashFileUpsertBulk {
 	return u.Update(func(s *TrashFileUpsert) {
 		s.UpdateModifiedAt()
+	})
+}
+
+// SetNodeID sets the "node_id" field.
+func (u *TrashFileUpsertBulk) SetNodeID(v int64) *TrashFileUpsertBulk {
+	return u.Update(func(s *TrashFileUpsert) {
+		s.SetNodeID(v)
+	})
+}
+
+// AddNodeID adds v to the "node_id" field.
+func (u *TrashFileUpsertBulk) AddNodeID(v int64) *TrashFileUpsertBulk {
+	return u.Update(func(s *TrashFileUpsert) {
+		s.AddNodeID(v)
+	})
+}
+
+// UpdateNodeID sets the "node_id" field to the value that was provided on create.
+func (u *TrashFileUpsertBulk) UpdateNodeID() *TrashFileUpsertBulk {
+	return u.Update(func(s *TrashFileUpsert) {
+		s.UpdateNodeID()
+	})
+}
+
+// SetMeta sets the "meta" field.
+func (u *TrashFileUpsertBulk) SetMeta(v jsontext.Value) *TrashFileUpsertBulk {
+	return u.Update(func(s *TrashFileUpsert) {
+		s.SetMeta(v)
+	})
+}
+
+// UpdateMeta sets the "meta" field to the value that was provided on create.
+func (u *TrashFileUpsertBulk) UpdateMeta() *TrashFileUpsertBulk {
+	return u.Update(func(s *TrashFileUpsert) {
+		s.UpdateMeta()
+	})
+}
+
+// ClearMeta clears the value of the "meta" field.
+func (u *TrashFileUpsertBulk) ClearMeta() *TrashFileUpsertBulk {
+	return u.Update(func(s *TrashFileUpsert) {
+		s.ClearMeta()
+	})
+}
+
+// SetMetaRevision sets the "meta_revision" field.
+func (u *TrashFileUpsertBulk) SetMetaRevision(v int64) *TrashFileUpsertBulk {
+	return u.Update(func(s *TrashFileUpsert) {
+		s.SetMetaRevision(v)
+	})
+}
+
+// AddMetaRevision adds v to the "meta_revision" field.
+func (u *TrashFileUpsertBulk) AddMetaRevision(v int64) *TrashFileUpsertBulk {
+	return u.Update(func(s *TrashFileUpsert) {
+		s.AddMetaRevision(v)
+	})
+}
+
+// UpdateMetaRevision sets the "meta_revision" field to the value that was provided on create.
+func (u *TrashFileUpsertBulk) UpdateMetaRevision() *TrashFileUpsertBulk {
+	return u.Update(func(s *TrashFileUpsert) {
+		s.UpdateMetaRevision()
+	})
+}
+
+// SetSearchText sets the "search_text" field.
+func (u *TrashFileUpsertBulk) SetSearchText(v string) *TrashFileUpsertBulk {
+	return u.Update(func(s *TrashFileUpsert) {
+		s.SetSearchText(v)
+	})
+}
+
+// UpdateSearchText sets the "search_text" field to the value that was provided on create.
+func (u *TrashFileUpsertBulk) UpdateSearchText() *TrashFileUpsertBulk {
+	return u.Update(func(s *TrashFileUpsert) {
+		s.UpdateSearchText()
 	})
 }
 

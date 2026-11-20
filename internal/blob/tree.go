@@ -342,6 +342,14 @@ func (s *ScopedStore) replaceTrees(ctx context.Context, account string, updates 
 			if err := s.makeDirs(ctx, tx, account, path.Dir(update.Root), 0755); err != nil {
 				return err
 			}
+			prior, err := s.subtreeFiles(ctx, tx.Client(), account, update.Root)
+			if err != nil {
+				return err
+			}
+			previousByPath := make(map[string]fileEntry, len(prior))
+			for _, entry := range prior {
+				previousByPath[entry.Path] = entry
+			}
 			if err := s.deleteTree(ctx, tx, account, update.Root); err != nil {
 				return err
 			}
@@ -349,12 +357,18 @@ func (s *ScopedStore) replaceTrees(ctx context.Context, account string, updates 
 			for j := range prepared[i] {
 				entry := &prepared[i][j]
 				entry.modified = now
+				var searchable string
 				if !entry.Mode.IsDir() {
 					var key string
 					var err error
 					if entry.Source != nil {
-						key, err = s.putBlobSource(ctx, tx, entry.Source.source(), now, uploads)
+						source := entry.Source.source()
+						searchable, err = contentSearchText(source, nil)
+						if err == nil {
+							key, err = s.putBlobSource(ctx, tx, source, now, uploads)
+						}
 					} else {
+						searchable = searchableBytes(entry.Body)
 						key, err = s.putBlob(ctx, tx, entry.Body, now, uploads)
 					}
 					if err != nil {
@@ -367,10 +381,11 @@ func (s *ScopedStore) replaceTrees(ctx context.Context, account string, updates 
 						}
 					}
 				}
-				entries = append(entries, fileEntry{
-					Entry:  Entry{Path: path.Join(update.Root, entry.Path), Mode: entry.Mode, Modified: time.UnixMilli(now)},
-					digest: entry.digest,
-				})
+				name := path.Join(update.Root, entry.Path)
+				previous := previousByPath[name]
+				entries = append(entries, fileEntry{Entry: Entry{Path: name, Mode: entry.Mode, Modified: time.UnixMilli(now),
+					Meta: previous.Meta, MetaRevision: previous.MetaRevision}, digest: entry.digest, text: searchable,
+					id: previous.id, restore: previous.Mode.IsDir() == entry.Mode.IsDir()})
 			}
 			if err := s.createFiles(ctx, tx, account, entries); err != nil {
 				return err

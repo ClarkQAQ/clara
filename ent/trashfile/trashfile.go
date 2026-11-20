@@ -23,6 +23,14 @@ const (
 	FieldMode = "mode"
 	// FieldModifiedAt holds the string denoting the modified_at field in the database.
 	FieldModifiedAt = "modified_at"
+	// FieldNodeID holds the string denoting the node_id field in the database.
+	FieldNodeID = "node_id"
+	// FieldMeta holds the string denoting the meta field in the database.
+	FieldMeta = "meta"
+	// FieldMetaRevision holds the string denoting the meta_revision field in the database.
+	FieldMetaRevision = "meta_revision"
+	// FieldSearchText holds the string denoting the search_text field in the database.
+	FieldSearchText = "search_text"
 	// FieldPathHash holds the string denoting the path_hash field in the database.
 	FieldPathHash = "path_hash"
 	// EdgeItem holds the string denoting the item edge name in mutations.
@@ -57,6 +65,10 @@ var Columns = []string{
 	FieldDigest,
 	FieldMode,
 	FieldModifiedAt,
+	FieldNodeID,
+	FieldMeta,
+	FieldMetaRevision,
+	FieldSearchText,
 	FieldPathHash,
 }
 
@@ -79,6 +91,12 @@ var (
 	Hooks [1]ent.Hook
 	// PathValidator is a validator for the "path" field. It is called by the builders before save.
 	PathValidator func([]byte) error
+	// DefaultNodeID holds the default value on creation for the "node_id" field.
+	DefaultNodeID int64
+	// DefaultMetaRevision holds the default value on creation for the "meta_revision" field.
+	DefaultMetaRevision int64
+	// DefaultSearchText holds the default value on creation for the "search_text" field.
+	DefaultSearchText string
 	// PathHashValidator is a validator for the "path_hash" field. It is called by the builders before save.
 	PathHashValidator func([]byte) error
 )
@@ -109,6 +127,21 @@ func ByMode(opts ...sql.OrderTermOption) OrderOption {
 // ByModifiedAt orders the results by the modified_at field.
 func ByModifiedAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldModifiedAt, opts...).ToFunc()
+}
+
+// ByNodeID orders the results by the node_id field.
+func ByNodeID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldNodeID, opts...).ToFunc()
+}
+
+// ByMetaRevision orders the results by the meta_revision field.
+func ByMetaRevision(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldMetaRevision, opts...).ToFunc()
+}
+
+// BySearchText orders the results by the search_text field.
+func BySearchText(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldSearchText, opts...).ToFunc()
 }
 
 // ByItemField orders the results by item field.

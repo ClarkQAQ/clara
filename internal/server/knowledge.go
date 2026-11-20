@@ -32,7 +32,7 @@ func knowledgeCall[Req, Res any](s *Server, ctx context.Context, req *connect.Re
 func asKnowledgeSpace(space knowledge.Space) *v1.KnowledgeSpace {
 	return &v1.KnowledgeSpace{
 		Id: space.ID, Name: space.Name, Description: space.Description, Role: space.Role,
-		CreatedAt: space.CreatedAt, UpdatedAt: space.UpdatedAt, DeletedAt: space.DeletedAt, Shared: space.Shared,
+		CreatedAt: space.CreatedAt, UpdatedAt: space.UpdatedAt, DeletedAt: space.DeletedAt, Shared: space.Shared, MetadataRevision: space.MetadataRevision,
 	}
 }
 
@@ -47,14 +47,7 @@ func asKnowledgePage(page knowledge.Page) *v1.KnowledgePage {
 	return &v1.KnowledgePage{
 		Id: page.ID, SpaceId: page.SpaceID, ParentId: page.ParentID, Title: page.Title, Description: page.Description,
 		Tags: page.Tags, Revision: page.Revision, CreatedAt: page.CreatedAt, UpdatedAt: page.UpdatedAt,
-		DeletedAt: page.DeletedAt, Markdown: page.Markdown, DocumentJson: string(page.Document),
-	}
-}
-
-func asKnowledgeComment(comment knowledge.Comment) *v1.KnowledgeComment {
-	return &v1.KnowledgeComment{
-		Id: comment.ID, ParentId: comment.ParentID, Author: comment.Author, AuthorId: comment.AuthorID,
-		Body: comment.Body, CreatedAt: comment.CreatedAt, Resolved: comment.Resolved,
+		DeletedAt: page.DeletedAt, MetadataRevision: page.MetadataRevision, Markdown: page.Markdown, DocumentJson: string(page.Document),
 	}
 }
 
@@ -103,7 +96,7 @@ func (s *Server) GetSpace(ctx context.Context, req *connect.Request[v1.Knowledge
 
 func (s *Server) UpdateSpace(ctx context.Context, req *connect.Request[v1.UpdateKnowledgeSpaceRequest]) (*connect.Response[v1.KnowledgeSpace], error) {
 	return knowledgeCall(s, ctx, req, func(actor string, msg *v1.UpdateKnowledgeSpaceRequest) (*v1.KnowledgeSpace, error) {
-		space, err := s.Knowledge.UpdateSpace(ctx, actor, msg.SpaceId, msg.Name, msg.Description)
+		space, err := s.Knowledge.UpdateSpaceVersion(ctx, actor, msg.SpaceId, msg.Name, msg.Description, msg.BaseMetadataRevision)
 		return asKnowledgeSpace(space), err
 	})
 }
@@ -230,7 +223,7 @@ func (s *Server) GetPage(ctx context.Context, req *connect.Request[v1.KnowledgeP
 func (s *Server) UpdatePage(ctx context.Context, req *connect.Request[v1.UpdateKnowledgePageRequest]) (*connect.Response[v1.KnowledgePage], error) {
 	return knowledgeCall(s, ctx, req, func(actor string, msg *v1.UpdateKnowledgePageRequest) (*v1.KnowledgePage, error) {
 		page, err := s.Knowledge.UpdatePage(ctx, actor, msg.SpaceId, msg.PageId, knowledge.UpdatePageInput{
-			ParentID: msg.ParentId, Title: msg.Title, Description: msg.Description, Tags: msg.Tags, BaseRevision: msg.BaseRevision,
+			ParentID: msg.ParentId, Title: msg.Title, Description: msg.Description, Tags: msg.Tags, BaseRevision: msg.BaseRevision, BaseMetadataRevision: msg.BaseMetadataRevision,
 		})
 		if err == nil {
 			s.wikiPresence.wake(wikiPageKey{msg.SpaceId, msg.PageId})
@@ -252,53 +245,6 @@ func (s *Server) DeletePage(ctx context.Context, req *connect.Request[v1.Knowled
 func (s *Server) RestorePage(ctx context.Context, req *connect.Request[v1.KnowledgePageKey]) (*connect.Response[v1.KnowledgeEmpty], error) {
 	return knowledgeCall(s, ctx, req, func(actor string, msg *v1.KnowledgePageKey) (*v1.KnowledgeEmpty, error) {
 		return &v1.KnowledgeEmpty{}, s.Knowledge.RestorePage(ctx, actor, msg.SpaceId, msg.PageId)
-	})
-}
-
-func (s *Server) ListPageVersions(ctx context.Context, req *connect.Request[v1.ListKnowledgePageVersionsRequest]) (*connect.Response[v1.ListKnowledgePageVersionsResponse], error) {
-	return knowledgeCall(s, ctx, req, func(actor string, msg *v1.ListKnowledgePageVersionsRequest) (*v1.ListKnowledgePageVersionsResponse, error) {
-		page, err := s.Knowledge.ListRevisions(ctx, actor, msg.SpaceId, msg.PageId, msg.Cursor)
-		result := &v1.ListKnowledgePageVersionsResponse{NextCursor: page.NextCursor}
-		for _, version := range page.Revisions {
-			result.Versions = append(result.Versions, &v1.KnowledgePageVersion{
-				Revision: version.Revision, CreatedAt: version.CreatedAt, Kind: version.Kind, Author: version.Author, Markdown: version.Markdown,
-			})
-		}
-		return result, err
-	})
-}
-
-func (s *Server) RestorePageVersion(ctx context.Context, req *connect.Request[v1.RestoreKnowledgePageVersionRequest]) (*connect.Response[v1.KnowledgePage], error) {
-	return knowledgeCall(s, ctx, req, func(actor string, msg *v1.RestoreKnowledgePageVersionRequest) (*v1.KnowledgePage, error) {
-		page, err := s.Knowledge.RestoreRevision(ctx, actor, msg.SpaceId, msg.PageId, msg.Revision, msg.BaseRevision, msg.OperationId)
-		if err == nil {
-			s.wikiPresence.wake(wikiPageKey{msg.SpaceId, msg.PageId})
-		}
-		return asKnowledgePage(page), err
-	})
-}
-
-func (s *Server) ListPageComments(ctx context.Context, req *connect.Request[v1.ListKnowledgePageCommentsRequest]) (*connect.Response[v1.ListKnowledgePageCommentsResponse], error) {
-	return knowledgeCall(s, ctx, req, func(actor string, msg *v1.ListKnowledgePageCommentsRequest) (*v1.ListKnowledgePageCommentsResponse, error) {
-		list, err := s.Knowledge.ListComments(ctx, actor, msg.SpaceId, msg.PageId, msg.Cursor)
-		result := &v1.ListKnowledgePageCommentsResponse{NextCursor: list.NextCursor}
-		for _, comment := range list.Comments {
-			result.Comments = append(result.Comments, asKnowledgeComment(comment))
-		}
-		return result, err
-	})
-}
-
-func (s *Server) AddPageComment(ctx context.Context, req *connect.Request[v1.AddKnowledgePageCommentRequest]) (*connect.Response[v1.KnowledgeComment], error) {
-	return knowledgeCall(s, ctx, req, func(actor string, msg *v1.AddKnowledgePageCommentRequest) (*v1.KnowledgeComment, error) {
-		comment, err := s.Knowledge.AddComment(ctx, actor, msg.SpaceId, msg.PageId, msg.ParentId, msg.Body)
-		return asKnowledgeComment(comment), err
-	})
-}
-
-func (s *Server) ResolvePageComment(ctx context.Context, req *connect.Request[v1.ResolveKnowledgePageCommentRequest]) (*connect.Response[v1.KnowledgeEmpty], error) {
-	return knowledgeCall(s, ctx, req, func(actor string, msg *v1.ResolveKnowledgePageCommentRequest) (*v1.KnowledgeEmpty, error) {
-		return &v1.KnowledgeEmpty{}, s.Knowledge.ResolveComment(ctx, actor, msg.SpaceId, msg.PageId, msg.CommentId, msg.Resolved)
 	})
 }
 

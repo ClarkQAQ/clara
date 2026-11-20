@@ -28,6 +28,41 @@ func (_u *WikiAttachmentUpdate) Where(ps ...predicate.WikiAttachment) *WikiAttac
 	return _u
 }
 
+// SetMediaType sets the "media_type" field.
+func (_u *WikiAttachmentUpdate) SetMediaType(v string) *WikiAttachmentUpdate {
+	_u.mutation.SetMediaType(v)
+	return _u
+}
+
+// SetNillableMediaType sets the "media_type" field if the given value is not nil.
+func (_u *WikiAttachmentUpdate) SetNillableMediaType(v *string) *WikiAttachmentUpdate {
+	if v != nil {
+		_u.SetMediaType(*v)
+	}
+	return _u
+}
+
+// SetSize sets the "size" field.
+func (_u *WikiAttachmentUpdate) SetSize(v int64) *WikiAttachmentUpdate {
+	_u.mutation.ResetSize()
+	_u.mutation.SetSize(v)
+	return _u
+}
+
+// SetNillableSize sets the "size" field if the given value is not nil.
+func (_u *WikiAttachmentUpdate) SetNillableSize(v *int64) *WikiAttachmentUpdate {
+	if v != nil {
+		_u.SetSize(*v)
+	}
+	return _u
+}
+
+// AddSize adds value to the "size" field.
+func (_u *WikiAttachmentUpdate) AddSize(v int64) *WikiAttachmentUpdate {
+	_u.mutation.AddSize(v)
+	return _u
+}
+
 // Mutation returns the WikiAttachmentMutation object of the builder.
 func (_u *WikiAttachmentUpdate) Mutation() *WikiAttachmentMutation {
 	return _u.mutation
@@ -86,6 +121,15 @@ func (_u *WikiAttachmentUpdate) sqlSave(ctx context.Context) (_node int, err err
 			}
 		}
 	}
+	if value, ok := _u.mutation.MediaType(); ok {
+		_spec.SetField(wikiattachment.FieldMediaType, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Size(); ok {
+		_spec.SetField(wikiattachment.FieldSize, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedSize(); ok {
+		_spec.AddField(wikiattachment.FieldSize, field.TypeInt64, value)
+	}
 	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
@@ -106,6 +150,41 @@ type WikiAttachmentUpdateOne struct {
 	hooks     []Hook
 	mutation  *WikiAttachmentMutation
 	modifiers []func(*sql.UpdateBuilder)
+}
+
+// SetMediaType sets the "media_type" field.
+func (_u *WikiAttachmentUpdateOne) SetMediaType(v string) *WikiAttachmentUpdateOne {
+	_u.mutation.SetMediaType(v)
+	return _u
+}
+
+// SetNillableMediaType sets the "media_type" field if the given value is not nil.
+func (_u *WikiAttachmentUpdateOne) SetNillableMediaType(v *string) *WikiAttachmentUpdateOne {
+	if v != nil {
+		_u.SetMediaType(*v)
+	}
+	return _u
+}
+
+// SetSize sets the "size" field.
+func (_u *WikiAttachmentUpdateOne) SetSize(v int64) *WikiAttachmentUpdateOne {
+	_u.mutation.ResetSize()
+	_u.mutation.SetSize(v)
+	return _u
+}
+
+// SetNillableSize sets the "size" field if the given value is not nil.
+func (_u *WikiAttachmentUpdateOne) SetNillableSize(v *int64) *WikiAttachmentUpdateOne {
+	if v != nil {
+		_u.SetSize(*v)
+	}
+	return _u
+}
+
+// AddSize adds value to the "size" field.
+func (_u *WikiAttachmentUpdateOne) AddSize(v int64) *WikiAttachmentUpdateOne {
+	_u.mutation.AddSize(v)
+	return _u
 }
 
 // Mutation returns the WikiAttachmentMutation object of the builder.
@@ -195,6 +274,15 @@ func (_u *WikiAttachmentUpdateOne) sqlSave(ctx context.Context) (_node *WikiAtta
 				ps[i](selector)
 			}
 		}
+	}
+	if value, ok := _u.mutation.MediaType(); ok {
+		_spec.SetField(wikiattachment.FieldMediaType, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Size(); ok {
+		_spec.SetField(wikiattachment.FieldSize, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedSize(); ok {
+		_spec.AddField(wikiattachment.FieldSize, field.TypeInt64, value)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	_node = &WikiAttachment{config: _u.config}

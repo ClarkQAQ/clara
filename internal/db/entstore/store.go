@@ -39,11 +39,12 @@ type Config struct {
 
 type Store struct {
 	*ent.Client
-	dialect    string
-	watches    eventWatches
-	serverLock *sql.Conn
-	closeOnce  sync.Once
-	closeErr   error
+	dialect      string
+	watches      eventWatches
+	serverLock   *sql.Conn
+	sqliteWrites chan struct{}
+	closeOnce    sync.Once
+	closeErr     error
 }
 
 func Open(ctx context.Context, cfg Config) (*Store, error) {
@@ -83,6 +84,9 @@ func open(ctx context.Context, cfg Config, initialize, server bool) (*Store, err
 		}
 	}
 	store := &Store{Client: ent.NewClient(ent.Driver(driver)), dialect: backend}
+	if backend == dialect.SQLite {
+		store.sqliteWrites = make(chan struct{}, 1)
+	}
 	ready := false
 	defer func() {
 		if !ready {
@@ -117,8 +121,17 @@ func open(ctx context.Context, cfg Config, initialize, server bool) (*Store, err
 		if err := store.Client.Schema.Create(ctx); err != nil {
 			return nil, fmt.Errorf("initialize Ent schema: %w", err)
 		}
+		if _, err := pool.ExecContext(ctx, "DROP INDEX IF EXISTS file_account_id_path_hash"); err != nil {
+			return nil, fmt.Errorf("remove legacy file path index: %w", err)
+		}
 		if err := store.seed(ctx); err != nil {
 			return nil, fmt.Errorf("initialize database defaults: %w", err)
+		}
+		if err := store.migrateConversationMetadata(ctx); err != nil {
+			return nil, fmt.Errorf("migrate conversation metadata: %w", err)
+		}
+		if err := store.migrateStorageNodes(ctx); err != nil {
+			return nil, fmt.Errorf("migrate storage nodes: %w", err)
 		}
 	} else if initialized, err := store.Installation.Query().Where(installation.IDEQ(installationID)).Exist(ctx); err != nil || !initialized {
 		return nil, errors.New("database not initialized; start Clara Cloud with this database configuration first")
@@ -237,6 +250,15 @@ func (s *Store) Read(ctx context.Context, run func(*ent.Tx) error) error {
 }
 
 func (s *Store) transact(ctx context.Context, opts *sql.TxOptions, run func(*ent.Tx) error) (err error) {
+	// Queue SQLite's IMMEDIATE writers before they can exhaust busy_timeout.
+	if s.sqliteWrites != nil && (opts == nil || !opts.ReadOnly) {
+		select {
+		case s.sqliteWrites <- struct{}{}:
+			defer func() { <-s.sqliteWrites }()
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
 	tx, err := s.Client.BeginTx(ctx, opts)
 	if err != nil {
 		return err

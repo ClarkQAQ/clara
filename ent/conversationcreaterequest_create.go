@@ -6,6 +6,7 @@ import (
 	"clara-cloud/ent/account"
 	"clara-cloud/ent/conversationcreaterequest"
 	"context"
+	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 
@@ -66,6 +67,12 @@ func (_c *ConversationCreateRequestCreate) SetNillableTemporary(v *bool) *Conver
 	return _c
 }
 
+// SetMeta sets the "meta" field.
+func (_c *ConversationCreateRequestCreate) SetMeta(v jsontext.Value) *ConversationCreateRequestCreate {
+	_c.mutation.SetMeta(v)
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *ConversationCreateRequestCreate) SetID(v int64) *ConversationCreateRequestCreate {
 	_c.mutation.SetID(v)
@@ -115,6 +122,10 @@ func (_c *ConversationCreateRequestCreate) defaults() {
 	if _, ok := _c.mutation.Temporary(); !ok {
 		v := conversationcreaterequest.DefaultTemporary
 		_c.mutation.SetTemporary(v)
+	}
+	if _, ok := _c.mutation.Meta(); !ok {
+		v := conversationcreaterequest.DefaultMeta
+		_c.mutation.SetMeta(v)
 	}
 }
 
@@ -193,6 +204,10 @@ func (_c *ConversationCreateRequestCreate) createSpec() (*ConversationCreateRequ
 	if value, ok := _c.mutation.Temporary(); ok {
 		_spec.SetField(conversationcreaterequest.FieldTemporary, field.TypeBool, value)
 		_node.Temporary = value
+	}
+	if value, ok := _c.mutation.Meta(); ok {
+		_spec.SetField(conversationcreaterequest.FieldMeta, field.TypeJSON, value)
+		_node.Meta = value
 	}
 	if nodes := _c.mutation.AccountIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
@@ -335,6 +350,24 @@ func (u *ConversationCreateRequestUpsert) UpdateTemporary() *ConversationCreateR
 	return u
 }
 
+// SetMeta sets the "meta" field.
+func (u *ConversationCreateRequestUpsert) SetMeta(v jsontext.Value) *ConversationCreateRequestUpsert {
+	u.Set(conversationcreaterequest.FieldMeta, v)
+	return u
+}
+
+// UpdateMeta sets the "meta" field to the value that was provided on create.
+func (u *ConversationCreateRequestUpsert) UpdateMeta() *ConversationCreateRequestUpsert {
+	u.SetExcluded(conversationcreaterequest.FieldMeta)
+	return u
+}
+
+// ClearMeta clears the value of the "meta" field.
+func (u *ConversationCreateRequestUpsert) ClearMeta() *ConversationCreateRequestUpsert {
+	u.SetNull(conversationcreaterequest.FieldMeta)
+	return u
+}
+
 // UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
 // Using this option is equivalent to using:
 //
@@ -464,6 +497,27 @@ func (u *ConversationCreateRequestUpsertOne) SetTemporary(v bool) *ConversationC
 func (u *ConversationCreateRequestUpsertOne) UpdateTemporary() *ConversationCreateRequestUpsertOne {
 	return u.Update(func(s *ConversationCreateRequestUpsert) {
 		s.UpdateTemporary()
+	})
+}
+
+// SetMeta sets the "meta" field.
+func (u *ConversationCreateRequestUpsertOne) SetMeta(v jsontext.Value) *ConversationCreateRequestUpsertOne {
+	return u.Update(func(s *ConversationCreateRequestUpsert) {
+		s.SetMeta(v)
+	})
+}
+
+// UpdateMeta sets the "meta" field to the value that was provided on create.
+func (u *ConversationCreateRequestUpsertOne) UpdateMeta() *ConversationCreateRequestUpsertOne {
+	return u.Update(func(s *ConversationCreateRequestUpsert) {
+		s.UpdateMeta()
+	})
+}
+
+// ClearMeta clears the value of the "meta" field.
+func (u *ConversationCreateRequestUpsertOne) ClearMeta() *ConversationCreateRequestUpsertOne {
+	return u.Update(func(s *ConversationCreateRequestUpsert) {
+		s.ClearMeta()
 	})
 }
 
@@ -762,6 +816,27 @@ func (u *ConversationCreateRequestUpsertBulk) SetTemporary(v bool) *Conversation
 func (u *ConversationCreateRequestUpsertBulk) UpdateTemporary() *ConversationCreateRequestUpsertBulk {
 	return u.Update(func(s *ConversationCreateRequestUpsert) {
 		s.UpdateTemporary()
+	})
+}
+
+// SetMeta sets the "meta" field.
+func (u *ConversationCreateRequestUpsertBulk) SetMeta(v jsontext.Value) *ConversationCreateRequestUpsertBulk {
+	return u.Update(func(s *ConversationCreateRequestUpsert) {
+		s.SetMeta(v)
+	})
+}
+
+// UpdateMeta sets the "meta" field to the value that was provided on create.
+func (u *ConversationCreateRequestUpsertBulk) UpdateMeta() *ConversationCreateRequestUpsertBulk {
+	return u.Update(func(s *ConversationCreateRequestUpsert) {
+		s.UpdateMeta()
+	})
+}
+
+// ClearMeta clears the value of the "meta" field.
+func (u *ConversationCreateRequestUpsertBulk) ClearMeta() *ConversationCreateRequestUpsertBulk {
+	return u.Update(func(s *ConversationCreateRequestUpsert) {
+		s.ClearMeta()
 	})
 }
 

@@ -6,6 +6,8 @@ import (
 	"clara-cloud/ent/account"
 	"clara-cloud/ent/blob"
 	"clara-cloud/ent/file"
+	"encoding/json"
+	"encoding/json/jsontext"
 	"fmt"
 	"strings"
 
@@ -20,14 +22,26 @@ type File struct {
 	ID int64 `json:"id,omitempty"`
 	// AccountID holds the value of the "account_id" field.
 	AccountID string `json:"account_id,omitempty"`
+	// Kind holds the value of the "kind" field.
+	Kind string `json:"kind,omitempty"`
 	// Path holds the value of the "path" field.
 	Path []byte `json:"path,omitempty"`
+	// SearchPath holds the value of the "search_path" field.
+	SearchPath string `json:"search_path,omitempty"`
 	// Digest holds the value of the "digest" field.
 	Digest *string `json:"digest,omitempty"`
 	// Mode holds the value of the "mode" field.
 	Mode int64 `json:"mode,omitempty"`
 	// ModifiedAt holds the value of the "modified_at" field.
 	ModifiedAt int64 `json:"modified_at,omitempty"`
+	// Meta holds the value of the "meta" field.
+	Meta jsontext.Value `json:"meta,omitempty"`
+	// MetaRevision holds the value of the "meta_revision" field.
+	MetaRevision int64 `json:"meta_revision,omitempty"`
+	// SearchText holds the value of the "search_text" field.
+	SearchText string `json:"search_text,omitempty"`
+	// SearchIndexed holds the value of the "search_indexed" field.
+	SearchIndexed bool `json:"search_indexed,omitempty"`
 	// PathHash holds the value of the "path_hash" field.
 	PathHash []byte `json:"path_hash,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
@@ -74,11 +88,13 @@ func (*File) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case file.FieldPath, file.FieldPathHash:
+		case file.FieldPath, file.FieldMeta, file.FieldPathHash:
 			values[i] = new([]byte)
-		case file.FieldID, file.FieldMode, file.FieldModifiedAt:
+		case file.FieldSearchIndexed:
+			values[i] = new(sql.NullBool)
+		case file.FieldID, file.FieldMode, file.FieldModifiedAt, file.FieldMetaRevision:
 			values[i] = new(sql.NullInt64)
-		case file.FieldAccountID, file.FieldDigest:
+		case file.FieldAccountID, file.FieldKind, file.FieldSearchPath, file.FieldDigest, file.FieldSearchText:
 			values[i] = new(sql.NullString)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -107,11 +123,23 @@ func (_m *File) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.AccountID = value.String
 			}
+		case file.FieldKind:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field kind", values[i])
+			} else if value.Valid {
+				_m.Kind = value.String
+			}
 		case file.FieldPath:
 			if value, ok := values[i].(*[]byte); !ok {
 				return fmt.Errorf("unexpected type %T for field path", values[i])
 			} else if value != nil {
 				_m.Path = *value
+			}
+		case file.FieldSearchPath:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field search_path", values[i])
+			} else if value.Valid {
+				_m.SearchPath = value.String
 			}
 		case file.FieldDigest:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -131,6 +159,32 @@ func (_m *File) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field modified_at", values[i])
 			} else if value.Valid {
 				_m.ModifiedAt = value.Int64
+			}
+		case file.FieldMeta:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field meta", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.Meta); err != nil {
+					return fmt.Errorf("unmarshal field meta: %w", err)
+				}
+			}
+		case file.FieldMetaRevision:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field meta_revision", values[i])
+			} else if value.Valid {
+				_m.MetaRevision = value.Int64
+			}
+		case file.FieldSearchText:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field search_text", values[i])
+			} else if value.Valid {
+				_m.SearchText = value.String
+			}
+		case file.FieldSearchIndexed:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field search_indexed", values[i])
+			} else if value.Valid {
+				_m.SearchIndexed = value.Bool
 			}
 		case file.FieldPathHash:
 			if value, ok := values[i].(*[]byte); !ok {
@@ -187,8 +241,14 @@ func (_m *File) String() string {
 	builder.WriteString("account_id=")
 	builder.WriteString(_m.AccountID)
 	builder.WriteString(", ")
+	builder.WriteString("kind=")
+	builder.WriteString(_m.Kind)
+	builder.WriteString(", ")
 	builder.WriteString("path=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Path))
+	builder.WriteString(", ")
+	builder.WriteString("search_path=")
+	builder.WriteString(_m.SearchPath)
 	builder.WriteString(", ")
 	if v := _m.Digest; v != nil {
 		builder.WriteString("digest=")
@@ -200,6 +260,18 @@ func (_m *File) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("modified_at=")
 	builder.WriteString(fmt.Sprintf("%v", _m.ModifiedAt))
+	builder.WriteString(", ")
+	builder.WriteString("meta=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Meta))
+	builder.WriteString(", ")
+	builder.WriteString("meta_revision=")
+	builder.WriteString(fmt.Sprintf("%v", _m.MetaRevision))
+	builder.WriteString(", ")
+	builder.WriteString("search_text=")
+	builder.WriteString(_m.SearchText)
+	builder.WriteString(", ")
+	builder.WriteString("search_indexed=")
+	builder.WriteString(fmt.Sprintf("%v", _m.SearchIndexed))
 	builder.WriteString(", ")
 	builder.WriteString("path_hash=")
 	builder.WriteString(fmt.Sprintf("%v", _m.PathHash))

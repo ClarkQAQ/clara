@@ -19,6 +19,7 @@ import (
 	"clara-cloud/ent/run"
 	"clara-cloud/ent/submission"
 	"context"
+	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 
@@ -402,6 +403,12 @@ func (_c *ConversationCreate) SetNillableKnowledgePageID(v *string) *Conversatio
 	return _c
 }
 
+// SetMeta sets the "meta" field.
+func (_c *ConversationCreate) SetMeta(v jsontext.Value) *ConversationCreate {
+	_c.mutation.SetMeta(v)
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *ConversationCreate) SetID(v string) *ConversationCreate {
 	_c.mutation.SetID(v)
@@ -755,6 +762,10 @@ func (_c *ConversationCreate) defaults() {
 		v := conversation.DefaultKnowledgePageID
 		_c.mutation.SetKnowledgePageID(v)
 	}
+	if _, ok := _c.mutation.Meta(); !ok {
+		v := conversation.DefaultMeta
+		_c.mutation.SetMeta(v)
+	}
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -1003,6 +1014,10 @@ func (_c *ConversationCreate) createSpec() (*Conversation, *sqlgraph.CreateSpec)
 	if value, ok := _c.mutation.KnowledgePageID(); ok {
 		_spec.SetField(conversation.FieldKnowledgePageID, field.TypeString, value)
 		_node.KnowledgePageID = value
+	}
+	if value, ok := _c.mutation.Meta(); ok {
+		_spec.SetField(conversation.FieldMeta, field.TypeJSON, value)
+		_node.Meta = value
 	}
 	if nodes := _c.mutation.AccountIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
@@ -1677,6 +1692,24 @@ func (u *ConversationUpsert) UpdateKnowledgePageID() *ConversationUpsert {
 	return u
 }
 
+// SetMeta sets the "meta" field.
+func (u *ConversationUpsert) SetMeta(v jsontext.Value) *ConversationUpsert {
+	u.Set(conversation.FieldMeta, v)
+	return u
+}
+
+// UpdateMeta sets the "meta" field to the value that was provided on create.
+func (u *ConversationUpsert) UpdateMeta() *ConversationUpsert {
+	u.SetExcluded(conversation.FieldMeta)
+	return u
+}
+
+// ClearMeta clears the value of the "meta" field.
+func (u *ConversationUpsert) ClearMeta() *ConversationUpsert {
+	u.SetNull(conversation.FieldMeta)
+	return u
+}
+
 // UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
 // Using this option is equivalent to using:
 //
@@ -2184,6 +2217,27 @@ func (u *ConversationUpsertOne) SetKnowledgePageID(v string) *ConversationUpsert
 func (u *ConversationUpsertOne) UpdateKnowledgePageID() *ConversationUpsertOne {
 	return u.Update(func(s *ConversationUpsert) {
 		s.UpdateKnowledgePageID()
+	})
+}
+
+// SetMeta sets the "meta" field.
+func (u *ConversationUpsertOne) SetMeta(v jsontext.Value) *ConversationUpsertOne {
+	return u.Update(func(s *ConversationUpsert) {
+		s.SetMeta(v)
+	})
+}
+
+// UpdateMeta sets the "meta" field to the value that was provided on create.
+func (u *ConversationUpsertOne) UpdateMeta() *ConversationUpsertOne {
+	return u.Update(func(s *ConversationUpsert) {
+		s.UpdateMeta()
+	})
+}
+
+// ClearMeta clears the value of the "meta" field.
+func (u *ConversationUpsertOne) ClearMeta() *ConversationUpsertOne {
+	return u.Update(func(s *ConversationUpsert) {
+		s.ClearMeta()
 	})
 }
 
@@ -2861,6 +2915,27 @@ func (u *ConversationUpsertBulk) SetKnowledgePageID(v string) *ConversationUpser
 func (u *ConversationUpsertBulk) UpdateKnowledgePageID() *ConversationUpsertBulk {
 	return u.Update(func(s *ConversationUpsert) {
 		s.UpdateKnowledgePageID()
+	})
+}
+
+// SetMeta sets the "meta" field.
+func (u *ConversationUpsertBulk) SetMeta(v jsontext.Value) *ConversationUpsertBulk {
+	return u.Update(func(s *ConversationUpsert) {
+		s.SetMeta(v)
+	})
+}
+
+// UpdateMeta sets the "meta" field to the value that was provided on create.
+func (u *ConversationUpsertBulk) UpdateMeta() *ConversationUpsertBulk {
+	return u.Update(func(s *ConversationUpsert) {
+		s.UpdateMeta()
+	})
+}
+
+// ClearMeta clears the value of the "meta" field.
+func (u *ConversationUpsertBulk) ClearMeta() *ConversationUpsertBulk {
+	return u.Update(func(s *ConversationUpsert) {
+		s.ClearMeta()
 	})
 }
 

@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react'
 import { create, toJson } from '@bufbuild/protobuf'
-import { Download, Upload, RotateCcw, Check } from 'lucide-react'
+import { RotateCcw } from 'lucide-react'
 import { Switch } from './form-controls'
+import { CheckIcon, DownloadIcon, UploadIcon } from './openai-icons'
 import {
   AppearanceSettingsSchema,
   type AppearanceProfile,
@@ -194,7 +195,7 @@ export function Appearance() {
               title="导出外观"
               onClick={exportTheme}
             >
-              <Download />
+              <DownloadIcon />
             </button>
             <button
               type="button"
@@ -203,7 +204,7 @@ export function Appearance() {
               title="导入外观"
               onClick={() => upload.current?.click()}
             >
-              <Upload />
+              <UploadIcon />
             </button>
             <select
               id="appearance-preset"
@@ -394,7 +395,7 @@ export function Appearance() {
         style={{ background: colors.background, color: colors.foreground, fontSize: profile.interfaceSize }}
       >
         <div>
-          Clara <Check />
+          Clara <CheckIcon />
         </div>
         <p style={{ fontSize: profile.contentSize }}>留一点空间，让每一段文字更容易阅读。</p>
         <code style={{ fontSize: profile.codeSize }}>const hello = '你好，Clara'</code>

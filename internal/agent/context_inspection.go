@@ -97,8 +97,15 @@ func (s *Service) InspectContext(ctx context.Context, account, conversation stri
 	}
 	tools, cwd := s.assembleTools(j)
 	tools = s.appendRunTools(ctx, j, tools, language, &contextEditor{}, nil, new(model.Usage))
+	access, err := s.activeKnowledgeAccess(ctx, j)
+	if err != nil {
+		return ContextInspection{}, err
+	}
 	p, err := s.modelPrompt(ctx, j, role, cwd(), tools, nil)
 	if err != nil {
+		return ContextInspection{}, err
+	}
+	if err := s.appendKnowledgePrompt(ctx, j, &p, access); err != nil {
 		return ContextInspection{}, err
 	}
 	p.memory = state.PendingMemory
@@ -116,7 +123,7 @@ func (s *Service) InspectContext(ctx context.Context, account, conversation stri
 	if err != nil {
 		return ContextInspection{}, err
 	}
-	if err := inspection.setPrompt(p, request, next, language); err != nil {
+	if err := inspection.setPrompt(p, p.withLive(request), next, language); err != nil {
 		return ContextInspection{}, err
 	}
 	return inspection, nil

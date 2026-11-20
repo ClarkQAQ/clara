@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { ChevronRight, ListFilter, Plus, Search } from 'lucide-react'
 import { AutomationMenu, triggerLabels, type AutomationStore } from './automations'
+import { ChevronRightIcon, PlusIcon, SearchIcon, SettingsSliderIcon } from './openai-icons'
 import { dateLabel } from './panels'
 import type { Automation } from './rpc/clara/v1/integrations_pb'
 import { SidebarMenu } from './sidebar-menu'
@@ -35,9 +35,9 @@ export function AutomationSidebarTools({ sidebar }: { sidebar: SidebarState }) {
   const [anchor, setAnchor] = useState<HTMLButtonElement>()
   return <>
     <TooltipButton className="icon" label="筛选任务" aria-haspopup="menu" aria-expanded={!!anchor}
-      onClick={event => setAnchor(anchor ? undefined : event.currentTarget)}><ListFilter aria-hidden="true" /></TooltipButton>
-    <TooltipButton className="icon" label="搜索任务" aria-controls="automation-task-search"
-      aria-pressed={sidebar.searchOpen} onClick={sidebar.toggleSearch}><Search aria-hidden="true" /></TooltipButton>
+      onClick={event => setAnchor(anchor ? undefined : event.currentTarget)}><SettingsSliderIcon aria-hidden="true" /></TooltipButton>
+    <TooltipButton className="icon" label="搜索任务" aria-controls={sidebar.searchOpen ? 'automation-task-search' : undefined}
+      aria-pressed={sidebar.searchOpen} onClick={sidebar.toggleSearch}><SearchIcon aria-hidden="true" /></TooltipButton>
     {anchor && <SidebarMenu anchor={anchor} close={() => setAnchor(undefined)} label="筛选任务" items={groups.map(({ key, label }) => ({
       id: key, label, checked: sidebar.filter[key], checkbox: true,
       action: () => sidebar.setFilter(previous => ({ ...previous, [key]: !previous[key] })),
@@ -55,18 +55,18 @@ export function AutomationSidebar({ sidebar, store, selected, create, open, edit
     ...group, rules: store.items.filter(item => item.enabled === group.enabled && item.title.toLocaleLowerCase().includes(term)),
   })).filter(group => group.rules.length > 0)
 
-  return <div className="nav-content automation-sidebar">
+  return <nav className="nav-content automation-sidebar" aria-label="自动化任务">
     {sidebar.searchOpen && <label className="sidebar-search" id="automation-task-search">
-      <Search aria-hidden="true" />
+      <SearchIcon aria-hidden="true" />
       <input aria-label="搜索任务" placeholder="搜索任务" ref={sidebar.searchInput}
         value={sidebar.term} onChange={event => sidebar.setTerm(event.target.value)} />
     </label>}
-    <button className="nav-row" type="button" onClick={create}><Plus aria-hidden="true" />新建任务</button>
+    <button className="nav-row" type="button" onClick={create}><PlusIcon aria-hidden="true" />新建任务</button>
     {categories.map(({ key, label, rules }) => <section key={key} aria-label={label} className="automation-sidebar-group">
       <div className="nav-caption recent-heading sidebar-section-heading">
         <button className="sidebar-section-toggle" type="button" aria-expanded={expanded[key]} aria-controls={'automation-sidebar-' + key}
           onClick={() => setExpanded(previous => ({ ...previous, [key]: !previous[key] }))}>
-          {label}<ChevronRight aria-hidden="true" />
+          {label}<ChevronRightIcon aria-hidden="true" />
         </button>
       </div>
       <div id={'automation-sidebar-' + key} hidden={!expanded[key]}>
@@ -75,10 +75,11 @@ export function AutomationSidebar({ sidebar, store, selected, create, open, edit
           const summary = item.enabled && kind === 'cron' && item.nextAt
             ? dateLabel(item.nextAt) + ' · ' + triggerLabels[kind]
             : triggerLabels[kind]
+          const summaryId = 'automation-task-summary-' + item.id
           return <div key={item.id} className={'recent-row automation-sidebar-row ' + (selected === item.id ? 'selected' : '')}>
             <button className="conversation-link" type="button" aria-label={item.title}
-              aria-current={selected === item.id ? 'page' : undefined} onClick={() => open(item.id)}>
-              <span>{item.title}</span><small className="subtle">{summary}</small>
+              aria-current={selected === item.id ? 'page' : undefined} aria-describedby={summaryId} onClick={() => open(item.id)}>
+              <span>{item.title}</span><small id={summaryId}>{summary}</small>
             </button>
             <AutomationMenu item={item} label={'任务选项 ' + item.title} store={store} open={() => open(item.id)} edit={() => edit(item)} />
           </div>
@@ -86,5 +87,5 @@ export function AutomationSidebar({ sidebar, store, selected, create, open, edit
       </div>
     </section>)}
     {!categories.length && <p className="nav-caption">{store.items.length ? '没有匹配的任务' : '暂无自动化任务'}</p>}
-  </div>
+  </nav>
 }

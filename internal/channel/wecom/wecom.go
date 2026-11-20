@@ -43,6 +43,25 @@ func New(endpoint, bot, secret, peer string) *Adapter {
 	return &Adapter{endpoint: endpoint, bot: bot, secret: secret, peer: peer, acks: map[string]chan int{}}
 }
 
+type peerAdapter struct {
+	bot  *Adapter
+	peer string
+}
+
+func (a *Adapter) ForPeer(peer string) wire.Adapter {
+	return &peerAdapter{bot: a, peer: peer}
+}
+
+func (*peerAdapter) Receive(_ context.Context, cursor string, _ wire.Receiver) (string, error) {
+	return cursor, wire.ErrUnavailable
+}
+
+func (a *peerAdapter) Send(ctx context.Context, kind, text string) error {
+	return a.bot.sendTo(ctx, a.peer, kind, text)
+}
+
+func (*peerAdapter) Close() error { return nil }
+
 func (a *Adapter) Receive(ctx context.Context, cursor string, emit wire.Receiver) (string, error) {
 	socket, _, err := websocket.DefaultDialer.DialContext(ctx, a.endpoint, nil)
 	if err != nil {
@@ -67,7 +86,9 @@ func (a *Adapter) Receive(ctx context.Context, cursor string, emit wire.Receiver
 	a.mu.Unlock()
 	defer func() {
 		a.mu.Lock()
-		a.socket = nil
+		if a.socket == socket {
+			a.socket = nil
+		}
 		a.mu.Unlock()
 	}()
 	done := make(chan struct{})
@@ -83,31 +104,48 @@ func (a *Adapter) Receive(ctx context.Context, cursor string, emit wire.Receiver
 		case "aibot_msg_callback":
 			var message struct {
 				ID       string `json:"msgid"`
+				Bot      string `json:"aibotid"`
 				Chat     string `json:"chatid"`
 				ChatType string `json:"chattype"`
+				MsgType  string `json:"msgtype"`
 				From     struct {
 					User string `json:"userid"`
 				}
 				Text struct{ Content string }
 			}
-			if json.Unmarshal(value.Body, &message) != nil {
+			if json.Unmarshal(value.Body, &message) != nil || message.Bot != "" && message.Bot != a.bot {
 				continue
 			}
+			group := message.ChatType == "group"
 			peer := message.Chat
-			if peer == "" {
+			if peer == "" && !group {
 				peer = message.From.User
 			}
-			if peer != a.peer || strings.TrimSpace(message.Text.Content) == "" {
+			text := strings.TrimSpace(message.Text.Content)
+			if peer == "" || a.peer != "" && peer != a.peer || text == "" || message.MsgType != "" && message.MsgType != "text" {
 				continue
+			}
+			kind := "single"
+			if group {
+				kind = "group"
 			}
 			key := message.ID
+			requestID := value.Headers.ReqID
 			if key == "" {
-				key = value.Headers.ReqID
+				key = requestID
 			}
 			if key == "" {
 				continue
 			}
-			if err := emit(wire.Inbound{ID: key, Peer: peer, Text: message.Text.Content, ReplyKey: message.ChatType}); err != nil {
+			// Group callbacks already target this bot. WeCom may omit the @ mention from the text.
+			inbound := wire.Inbound{
+				ID: key, Peer: peer, Text: message.Text.Content, ReplyKey: kind,
+				Group: group, Directed: true, PairingText: text,
+				Respond: func(ctx context.Context, text string) error {
+					return a.respond(ctx, socket, requestID, text)
+				},
+			}
+			if err := emit(inbound); err != nil {
 				return cursor, err
 			}
 		case "aibot_event_callback":
@@ -125,6 +163,27 @@ func (a *Adapter) Receive(ctx context.Context, cursor string, emit wire.Receiver
 			a.mu.Unlock()
 		}
 	}
+}
+
+func (a *Adapter) respond(ctx context.Context, socket *websocket.Conn, requestID, text string) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if a.socket != socket || requestID == "" {
+		return wire.ErrUnavailable
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	if earlier, ok := ctx.Deadline(); ok && earlier.Before(deadline) {
+		deadline = earlier
+	}
+	_ = socket.SetWriteDeadline(deadline)
+	// The receiver runs on this socket's reader. It must return before the reply ACK can be read.
+	return socket.WriteJSON(command("aibot_respond_msg", requestID, map[string]any{
+		"msgtype": "stream",
+		"stream":  map[string]any{"id": id.New("response"), "finish": true, "content": text},
+	}))
 }
 
 func (a *Adapter) heartbeat(socket *websocket.Conn, done <-chan struct{}) {
@@ -146,13 +205,17 @@ func (a *Adapter) heartbeat(socket *websocket.Conn, done <-chan struct{}) {
 }
 
 func (a *Adapter) Send(ctx context.Context, kind, text string) error {
+	return a.sendTo(ctx, a.peer, kind, text)
+}
+
+func (a *Adapter) sendTo(ctx context.Context, peer, kind, text string) error {
 	if kind != "group" {
 		kind = "single"
 	}
 	runes := []rune(text)
 	for len(runes) > 0 {
 		n := min(1300, len(runes))
-		if err := a.send(ctx, kind, string(runes[:n])); err != nil {
+		if err := a.send(ctx, peer, kind, string(runes[:n])); err != nil {
 			return err
 		}
 		runes = runes[n:]
@@ -160,7 +223,7 @@ func (a *Adapter) Send(ctx context.Context, kind, text string) error {
 	return nil
 }
 
-func (a *Adapter) send(ctx context.Context, kind, text string) error {
+func (a *Adapter) send(ctx context.Context, peer, kind, text string) error {
 	key := id.New("send")
 	ack := make(chan int, 1)
 	a.mu.Lock()
@@ -171,7 +234,7 @@ func (a *Adapter) send(ctx context.Context, kind, text string) error {
 	a.acks[key] = ack
 	defer func() { a.mu.Lock(); delete(a.acks, key); a.mu.Unlock() }()
 	_ = a.socket.SetWriteDeadline(time.Now().Add(10 * time.Second))
-	err := a.socket.WriteJSON(command("aibot_send_msg", key, map[string]any{"chatid": a.peer, "chattype": kind, "msgtype": "markdown", "markdown": map[string]string{"content": text}}))
+	err := a.socket.WriteJSON(command("aibot_send_msg", key, map[string]any{"chatid": peer, "chattype": kind, "msgtype": "markdown", "markdown": map[string]string{"content": text}}))
 	a.mu.Unlock()
 	if err != nil {
 		return err

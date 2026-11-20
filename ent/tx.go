@@ -38,10 +38,14 @@ type Tx struct {
 	BlobTransfer *BlobTransferClient
 	// ChannelBinding is the client for interacting with the ChannelBinding builders.
 	ChannelBinding *ChannelBindingClient
+	// ChannelBotState is the client for interacting with the ChannelBotState builders.
+	ChannelBotState *ChannelBotStateClient
 	// ChannelDelivery is the client for interacting with the ChannelDelivery builders.
 	ChannelDelivery *ChannelDeliveryClient
 	// ChannelInput is the client for interacting with the ChannelInput builders.
 	ChannelInput *ChannelInputClient
+	// ChannelPairing is the client for interacting with the ChannelPairing builders.
+	ChannelPairing *ChannelPairingClient
 	// ClaraMessageReaction is the client for interacting with the ClaraMessageReaction builders.
 	ClaraMessageReaction *ClaraMessageReactionClient
 	// ClaraMessageReactionCall is the client for interacting with the ClaraMessageReactionCall builders.
@@ -58,6 +62,10 @@ type Tx struct {
 	Delegation *DelegationClient
 	// Device is the client for interacting with the Device builders.
 	Device *DeviceClient
+	// EmailChange is the client for interacting with the EmailChange builders.
+	EmailChange *EmailChangeClient
+	// EmailChangeNotice is the client for interacting with the EmailChangeNotice builders.
+	EmailChangeNotice *EmailChangeNoticeClient
 	// Event is the client for interacting with the Event builders.
 	Event *EventClient
 	// File is the client for interacting with the File builders.
@@ -84,6 +92,8 @@ type Tx struct {
 	ModelPrice *ModelPriceClient
 	// OIDCIdentity is the client for interacting with the OIDCIdentity builders.
 	OIDCIdentity *OIDCIdentityClient
+	// Passkey is the client for interacting with the Passkey builders.
+	Passkey *PasskeyClient
 	// QuestionWait is the client for interacting with the QuestionWait builders.
 	QuestionWait *QuestionWaitClient
 	// QueueOperation is the client for interacting with the QueueOperation builders.
@@ -112,6 +122,12 @@ type Tx struct {
 	SidebarVersion *SidebarVersionClient
 	// SpecialFile is the client for interacting with the SpecialFile builders.
 	SpecialFile *SpecialFileClient
+	// StorageChange is the client for interacting with the StorageChange builders.
+	StorageChange *StorageChangeClient
+	// StorageGrant is the client for interacting with the StorageGrant builders.
+	StorageGrant *StorageGrantClient
+	// StorageTerm is the client for interacting with the StorageTerm builders.
+	StorageTerm *StorageTermClient
 	// Submission is the client for interacting with the Submission builders.
 	Submission *SubmissionClient
 	// TrashFile is the client for interacting with the TrashFile builders.
@@ -128,6 +144,8 @@ type Tx struct {
 	WikiComment *WikiCommentClient
 	// WikiMember is the client for interacting with the WikiMember builders.
 	WikiMember *WikiMemberClient
+	// WikiOperation is the client for interacting with the WikiOperation builders.
+	WikiOperation *WikiOperationClient
 	// WikiPage is the client for interacting with the WikiPage builders.
 	WikiPage *WikiPageClient
 	// WikiRevision is the client for interacting with the WikiRevision builders.
@@ -282,8 +300,10 @@ func (tx *Tx) init() {
 	tx.Blob = NewBlobClient(tx.config)
 	tx.BlobTransfer = NewBlobTransferClient(tx.config)
 	tx.ChannelBinding = NewChannelBindingClient(tx.config)
+	tx.ChannelBotState = NewChannelBotStateClient(tx.config)
 	tx.ChannelDelivery = NewChannelDeliveryClient(tx.config)
 	tx.ChannelInput = NewChannelInputClient(tx.config)
+	tx.ChannelPairing = NewChannelPairingClient(tx.config)
 	tx.ClaraMessageReaction = NewClaraMessageReactionClient(tx.config)
 	tx.ClaraMessageReactionCall = NewClaraMessageReactionCallClient(tx.config)
 	tx.ContextOperation = NewContextOperationClient(tx.config)
@@ -292,6 +312,8 @@ func (tx *Tx) init() {
 	tx.ConversationTitleJob = NewConversationTitleJobClient(tx.config)
 	tx.Delegation = NewDelegationClient(tx.config)
 	tx.Device = NewDeviceClient(tx.config)
+	tx.EmailChange = NewEmailChangeClient(tx.config)
+	tx.EmailChangeNotice = NewEmailChangeNoticeClient(tx.config)
 	tx.Event = NewEventClient(tx.config)
 	tx.File = NewFileClient(tx.config)
 	tx.Goal = NewGoalClient(tx.config)
@@ -305,6 +327,7 @@ func (tx *Tx) init() {
 	tx.ModelChannel = NewModelChannelClient(tx.config)
 	tx.ModelPrice = NewModelPriceClient(tx.config)
 	tx.OIDCIdentity = NewOIDCIdentityClient(tx.config)
+	tx.Passkey = NewPasskeyClient(tx.config)
 	tx.QuestionWait = NewQuestionWaitClient(tx.config)
 	tx.QueueOperation = NewQueueOperationClient(tx.config)
 	tx.RequestBody = NewRequestBodyClient(tx.config)
@@ -319,6 +342,9 @@ func (tx *Tx) init() {
 	tx.SidebarGroup = NewSidebarGroupClient(tx.config)
 	tx.SidebarVersion = NewSidebarVersionClient(tx.config)
 	tx.SpecialFile = NewSpecialFileClient(tx.config)
+	tx.StorageChange = NewStorageChangeClient(tx.config)
+	tx.StorageGrant = NewStorageGrantClient(tx.config)
+	tx.StorageTerm = NewStorageTermClient(tx.config)
 	tx.Submission = NewSubmissionClient(tx.config)
 	tx.TrashFile = NewTrashFileClient(tx.config)
 	tx.TrashItem = NewTrashItemClient(tx.config)
@@ -327,6 +353,7 @@ func (tx *Tx) init() {
 	tx.WikiAttachment = NewWikiAttachmentClient(tx.config)
 	tx.WikiComment = NewWikiCommentClient(tx.config)
 	tx.WikiMember = NewWikiMemberClient(tx.config)
+	tx.WikiOperation = NewWikiOperationClient(tx.config)
 	tx.WikiPage = NewWikiPageClient(tx.config)
 	tx.WikiRevision = NewWikiRevisionClient(tx.config)
 	tx.WikiSearchDocument = NewWikiSearchDocumentClient(tx.config)

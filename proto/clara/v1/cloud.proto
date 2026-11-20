@@ -4,6 +4,7 @@ package clara.v1;
 
 option go_package = "clara-cloud/internal/rpc/clara/v1;clarav1";
 
+import "clara/v1/account_security.proto";
 import "clara/v1/accounts.proto";
 import "clara/v1/resident.proto";
 import "clara/v1/preferences.proto";
@@ -57,10 +58,40 @@ service CloudService {
   rpc ReorderSidebar(ReorderSidebarRequest) returns (ReorderSidebarResponse);
   // MoveSidebarConversation 按版本将指定会话移到目标分组，并可同时设置目标列表的顺序。
   rpc MoveSidebarConversation(MoveSidebarConversationRequest) returns (MoveSidebarConversationResponse);
-  // GetAuthMethods 查询站点是否开放密码注册及已启用的 OpenID Connect 登录方式。
+  // GetAuthMethods 查询站点提供的注册和登录方式。
   //
   // 此接口无需会话令牌。
   rpc GetAuthMethods(GetAuthMethodsRequest) returns (GetAuthMethodsResponse);
+  // GetAccountSecurity 读取当前账号的登录方式及敏感操作状态。
+  rpc GetAccountSecurity(GetAccountSecurityRequest) returns (GetAccountSecurityResponse);
+  // VerifySecurityPassword 用当前密码复核本次会话的身份。
+  rpc VerifySecurityPassword(VerifySecurityPasswordRequest) returns (VerifySecurityPasswordResponse);
+  // BeginPasskeyRegistration 为当前账号开始通行密钥注册。
+  rpc BeginPasskeyRegistration(BeginPasskeyRegistrationRequest) returns (PasskeyOptions);
+  // FinishPasskeyRegistration 验证并保存当前账号的新通行密钥。
+  rpc FinishPasskeyRegistration(FinishPasskeyRegistrationRequest) returns (FinishPasskeyRegistrationResponse);
+  // BeginPasskeyLogin 开始一次无邮箱的通行密钥登录。此接口无需登录。
+  rpc BeginPasskeyLogin(BeginPasskeyLoginRequest) returns (PasskeyOptions);
+  // FinishPasskeyLogin 验证通行密钥并建立会话。此接口无需登录。
+  rpc FinishPasskeyLogin(FinishPasskeyLoginRequest) returns (LoginResponse);
+  // BeginPasskeyReauth 开始通行密钥身份复核。
+  rpc BeginPasskeyReauth(BeginPasskeyReauthRequest) returns (PasskeyOptions);
+  // FinishPasskeyReauth 用已绑定的通行密钥复核当前会话。
+  rpc FinishPasskeyReauth(FinishPasskeyReauthRequest) returns (FinishPasskeyReauthResponse);
+  // RenamePasskey 修改当前账号所属通行密钥的名称。
+  rpc RenamePasskey(RenamePasskeyRequest) returns (RenamePasskeyResponse);
+  // RemovePasskey 移除当前账号的通行密钥。
+  rpc RemovePasskey(RemovePasskeyRequest) returns (RemovePasskeyResponse);
+  // BeginEmailChange 向新邮箱发送换绑验证码。
+  rpc BeginEmailChange(BeginEmailChangeRequest) returns (BeginEmailChangeResponse);
+  // ConfirmEmailChange 验证新邮箱并保存，保留当前会话。
+  rpc ConfirmEmailChange(ConfirmEmailChangeRequest) returns (ConfirmEmailChangeResponse);
+  // BeginOIDCLink 开始将指定提供方的身份关联到当前账号。
+  rpc BeginOIDCLink(BeginOIDCLinkRequest) returns (OIDCAuthorization);
+  // BeginOIDCReauth 用已关联的提供方开始身份复核。
+  rpc BeginOIDCReauth(BeginOIDCReauthRequest) returns (OIDCAuthorization);
+  // RemoveOIDCIdentity 移除当前账号的第三方登录关联。
+  rpc RemoveOIDCIdentity(RemoveOIDCIdentityRequest) returns (RemoveOIDCIdentityResponse);
   // ChangePassword 校验旧密码并设置新密码。
   rpc ChangePassword(ChangePasswordRequest) returns (ChangePasswordResponse);
   // ListSessions 列出当前账号尚未过期的登录会话。
@@ -237,12 +268,16 @@ service CloudService {
   rpc GetAutomationInboxToken(GetAutomationInboxTokenRequest) returns (GetAutomationInboxTokenResponse);
   // RotateAutomationInboxToken 为 HTTP 自动化收件箱轮换令牌。
   rpc RotateAutomationInboxToken(RotateAutomationInboxTokenRequest) returns (RotateAutomationInboxTokenResponse);
-  // ListChannels 列出当前账号配置的外部消息渠道。
+  // ListChannels 列出当前账号的外部消息渠道和部署已配置的共享聊天机器人。
   rpc ListChannels(ListChannelsRequest) returns (ListChannelsResponse);
-  // PutChannel 创建或更新当前账号的一项外部消息渠道。
+  // PutChannel 保存微信渠道，或暂停、启用当前账号的已有绑定。
   rpc PutChannel(PutChannelRequest) returns (PutChannelResponse);
   // DeleteChannel 删除指定外部消息渠道。
   rpc DeleteChannel(DeleteChannelRequest) returns (DeleteChannelResponse);
+  // CreateChannelPairing 为当前账号签发 Telegram 或企业微信配对码。
+  rpc CreateChannelPairing(CreateChannelPairingRequest) returns (CreateChannelPairingResponse);
+  // CheckChannelPairing 查询当前账号所签发的配对码状态。
+  rpc CheckChannelPairing(CheckChannelPairingRequest) returns (CheckChannelPairingResponse);
   // StartWeChat 发起微信渠道的二维码登录。
   rpc StartWeChat(StartWeChatRequest) returns (StartWeChatResponse);
   // CheckWeChat 查询微信扫码登录进度，确认后保存渠道。

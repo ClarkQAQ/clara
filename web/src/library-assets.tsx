@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import { Code, ConnectError } from '@connectrpc/connect'
-import { ArrowLeft, Download, File, FileText, Folder, Image, Layers, Plus, Search, Sparkles, SquarePen, Trash2, RotateCcw } from 'lucide-react'
+import { Image, RotateCcw, Sparkles } from 'lucide-react'
 import { api, downloadResource, libraryRequest, uploadResource } from './api'
 import { ConfirmAction, Dialog, type ConfirmActionOptions } from './dialog'
 import { useErrorReporter } from './error-provider'
 import { knowledgeApi } from './knowledge-api'
 import { refreshKnowledgeDirectory, useKnowledgeCursor } from './knowledge-data'
 import { checkLibraryResponse, downloadSkills, listManagedSkills, listStickers, uploadSkillZip, type ManagedSkill, type SkillConflict, type StickerFile } from './library-api'
+import { ArrowLeftIcon, DownloadIcon, EditIcon, FileIcon, FolderIcon, SearchIcon, StackIcon, TrashIcon, UploadIcon, UsersIcon } from './openai-icons'
+import { StorageShareDialog } from './storage-sharing'
 import { TooltipButton } from './tooltip'
 import { formatBytes } from './workspace'
 import './library-assets.css'
@@ -38,6 +40,7 @@ export function SkillsPage() {
   const [busy, setBusy] = useState(false)
   const [exporting, setExporting] = useState(false)
   const [action, setAction] = useState<ConfirmActionOptions>()
+  const [sharing, setSharing] = useState<ManagedSkill>()
   const [conflict, setConflict] = useState<{file: File; value: SkillConflict}>()
   const [status, setStatus] = useState('')
   const uploadInput = useRef<HTMLInputElement>(null)
@@ -105,8 +108,8 @@ export function SkillsPage() {
     <header className="library-heading">
       <h1>技能</h1>
       <div className="library-actions library-managed-actions">
-        <label className="library-search"><Search /><input aria-label="搜索技能" placeholder="搜索" value={term} onChange={event => setTerm(event.target.value)} /></label>
-        <button type="button" className="primary inline" disabled={busy} onClick={() => uploadInput.current?.click()}><Plus />上传 ZIP</button>
+        <label className="library-search"><SearchIcon /><input aria-label="搜索技能" placeholder="搜索" value={term} onChange={event => setTerm(event.target.value)} /></label>
+        <button type="button" className="primary inline" disabled={busy} onClick={() => uploadInput.current?.click()}><UploadIcon />上传 ZIP</button>
       </div>
     </header>
     <p className="subtle library-summary">上传包含 <code>SKILL.md</code> 的技能 ZIP，聊天时可直接选用。</p>
@@ -117,7 +120,7 @@ export function SkillsPage() {
     }} />
     <div className="library-managed-toolbar">
       <span className="subtle" role="status">{status || (selected.length ? `已选择 ${selected.length} 项` : '')}</span>
-      <button type="button" className="chip" disabled={!selected.length || exporting} onClick={() => void exportSkills(selected)}><Download />下载所选 ZIP</button>
+      <button type="button" className="chip" disabled={!selected.length || exporting} onClick={() => void exportSkills(selected)}><DownloadIcon />下载所选 ZIP</button>
     </div>
     {!skills ? <Loading failed={loadFailed} retry={refresh} /> : !shown?.length ?
       <Empty icon={Sparkles} title={query ? '没有匹配的技能' : '暂无技能'}>{query ? '试试其他关键词。' : '上传技能 ZIP 后，技能会显示在这里。'}</Empty> :
@@ -137,8 +140,10 @@ export function SkillsPage() {
             <small><time dateTime={dateTime(skill.modifiedAt)}>{displayDate(skill.modifiedAt)}</time></small>
           </div>
           <div className="library-row-actions">
-            <TooltipButton type="button" className="icon" label={'下载技能 ' + skill.id} disabled={exporting} onClick={() => void exportSkills([skill.id])}><Download /></TooltipButton>
-            <TooltipButton type="button" className="icon" label={'删除技能 ' + skill.id} onClick={() => remove(skill)}><Trash2 /></TooltipButton>
+            {skill.valid && skill.entryId && <TooltipButton type="button" className="icon" label={'共享技能 ' + skill.id}
+              onClick={() => setSharing(skill)}><UsersIcon /></TooltipButton>}
+            <TooltipButton type="button" className="icon" label={'下载技能 ' + skill.id} disabled={exporting} onClick={() => void exportSkills([skill.id])}><DownloadIcon /></TooltipButton>
+            <TooltipButton type="button" className="icon" label={'删除技能 ' + skill.id} onClick={() => remove(skill)}><TrashIcon /></TooltipButton>
           </div>
         </li>)}
       </ul>}
@@ -155,6 +160,7 @@ export function SkillsPage() {
       </div>
     </Dialog>}
     {action && <ConfirmAction action={action} close={() => setAction(undefined)} />}
+    {sharing && <StorageShareDialog target={{entryId:sharing.entryId,name:sharing.name || sharing.id,kind:'skill'}} close={() => setSharing(undefined)} />}
   </section>
 }
 
@@ -192,7 +198,7 @@ function StickerPreview({ file, close }: {file: StickerFile; close: () => void})
       {failed ? <p className="subtle">无法预览此文件。你仍可以下载。</p> : preview ?
         <img src={preview} alt={nameOf(file.path)} onError={() => setFailed(true)} /> : <p className="subtle" role="status">正在读取贴纸…</p>}
     </div>
-    <div className="dialog-actions"><button type="button" className="chip" onClick={() => void downloadSticker(file.path).catch(report)}><Download />下载贴纸</button></div>
+    <div className="dialog-actions"><button type="button" className="chip inline" onClick={() => void downloadSticker(file.path).catch(report)}><DownloadIcon />下载贴纸</button></div>
   </Dialog>
 }
 
@@ -335,7 +341,7 @@ export function StickersPage() {
 
   return <section className="library-page library-managed">
     <header className="library-heading"><h1>贴纸</h1>
-      <button type="button" className="primary inline" disabled={busy || uploading} onClick={() => uploadInput.current?.click()}><Plus />上传贴纸</button>
+      <button type="button" className="primary inline" disabled={busy || uploading} onClick={() => uploadInput.current?.click()}><UploadIcon />上传贴纸</button>
     </header>
     <p className="subtle library-summary">管理 Agent 在聊天中可以发送的贴纸，支持 PNG、JPEG、GIF 和 WebP。</p>
     <input type="file" hidden multiple ref={uploadInput} aria-label="贴纸文件" accept={supportedStickerTypes.join(',')} onChange={event => {
@@ -345,7 +351,7 @@ export function StickersPage() {
     }} />
     <div className="library-managed-toolbar">
       {directory !== '/' && <div className="inline">
-        <TooltipButton className="icon" label="上一级" disabled={uploading} onClick={() => navigate(directory.slice(0, directory.lastIndexOf('/')) || '/')}><ArrowLeft /></TooltipButton>
+        <TooltipButton className="icon" label="上一级" disabled={uploading} onClick={() => navigate(directory.slice(0, directory.lastIndexOf('/')) || '/')}><ArrowLeftIcon /></TooltipButton>
         <code>{directory}</code>
       </div>}
       <span className="subtle" role="status">{status}</span>
@@ -361,13 +367,13 @@ export function StickersPage() {
               if (file.directory) navigate(file.path)
               else setPreview(file)
             }}>
-              <span className="library-file-icon">{file.directory ? <Folder /> : canPreview ? <Image /> : <File />}</span>
+              <span className="library-file-icon">{file.directory ? <FolderIcon /> : canPreview ? <Image /> : <FileIcon />}</span>
               <span><strong>{name}</strong>{!file.directory && <small>{formatBytes(BigInt(file.size || 0))}</small>}</span>
             </button>
             <div className="library-row-actions">
-              {!file.directory && <TooltipButton type="button" className="icon" label={'下载贴纸 ' + name} onClick={() => void downloadSticker(file.path).catch(report)}><Download /></TooltipButton>}
-              <TooltipButton type="button" className="icon" label={'重命名 ' + name} disabled={uploading} onClick={() => setRename(file)}><SquarePen /></TooltipButton>
-              <TooltipButton type="button" className="icon" label={'删除贴纸 ' + name} disabled={uploading} onClick={() => remove(file)}><Trash2 /></TooltipButton>
+              {!file.directory && <TooltipButton type="button" className="icon" label={'下载贴纸 ' + name} onClick={() => void downloadSticker(file.path).catch(report)}><DownloadIcon /></TooltipButton>}
+              <TooltipButton type="button" className="icon" label={'重命名 ' + name} disabled={uploading} onClick={() => setRename(file)}><EditIcon /></TooltipButton>
+              <TooltipButton type="button" className="icon" label={'删除贴纸 ' + name} disabled={uploading} onClick={() => remove(file)}><TrashIcon /></TooltipButton>
             </div>
           </li>
         })}
@@ -433,7 +439,7 @@ export function TrashPage() {
   })
   const entries: RecycledEntry[] = files.items.map(item => ({
     key:'file:' + item.id, name:nameOf(item.path), detail:item.path + ' · ' + formatBytes(item.size),
-    deletedAt:item.deletedAt, expiresAt:item.expiresAt, icon:item.directory ? Folder : File,
+    deletedAt:item.deletedAt, expiresAt:item.expiresAt, icon:item.directory ? FolderIcon : FileIcon,
     restore:() => api.restoreTrash({id:item.id}), purge:() => api.purgeTrash({id:item.id}),
   }))
   for (const item of knowledge.items) {
@@ -442,7 +448,7 @@ export function TrashPage() {
       key:'wiki:' + item.spaceId + '/' + item.pageId, name:item.name,
       detail:item.pageId ? ['页面', item.spaceName].filter(Boolean).join(' · ') : '资料空间',
       deletedAt:item.deletedAt, expiresAt:retention === undefined ? undefined : item.deletedAt + retention,
-      icon:item.pageId ? FileText : Layers,
+      icon:item.pageId ? FileIcon : StackIcon,
       restore:() => item.pageId ? knowledgeApi.restorePage(key) : knowledgeApi.restoreSpace(key),
       purge:item.canPurge ? () => knowledgeApi.purgeKnowledgeTrash(key) : undefined,
     })
@@ -497,7 +503,7 @@ export function TrashPage() {
     <header className="library-heading"><h1>回收站</h1></header>
     <div className="library-trash-banner">
       {retention !== undefined && <p className="subtle">已删除项目保留 {retentionText(retention)}，到期后自动永久删除。</p>}
-      <button type="button" className="chip danger" disabled={!canClear || busy} onClick={clear}><Trash2 />清空回收站</button>
+      <button type="button" className="chip danger inline" disabled={!canClear || busy} onClick={clear}><TrashIcon />清空回收站</button>
     </div>
     {status && <p className="subtle library-managed-toolbar" role="status">{status}</p>}
     {files.error && <div className="library-trash-error" role="status">个人文件读取失败<button type="button" className="chip" onClick={() => void files.refresh()}>重试</button></div>}
@@ -513,11 +519,11 @@ export function TrashPage() {
         </div>
         <div className="library-row-actions">
           <TooltipButton type="button" className="icon" label={'恢复 ' + item.name} disabled={busy} onClick={() => void restore(item)}><RotateCcw /></TooltipButton>
-          {item.purge && <TooltipButton type="button" className="icon" label={'永久删除 ' + item.name} disabled={busy} onClick={() => purge(item)}><Trash2 /></TooltipButton>}
+          {item.purge && <TooltipButton type="button" className="icon" label={'永久删除 ' + item.name} disabled={busy} onClick={() => purge(item)}><TrashIcon /></TooltipButton>}
         </div>
       </li>)}
     </ul> : files.busy || knowledge.busy ? <Loading failed={false} retry={refresh} /> :
-      !files.error && !knowledge.error && <Empty icon={Trash2} title="回收站为空">移到回收站的项目会显示在这里。</Empty>}
+      !files.error && !knowledge.error && <Empty icon={TrashIcon} title="回收站为空">移到回收站的项目会显示在这里。</Empty>}
     {hasMore && <button type="button" className="chip library-load" disabled={busy} onClick={() => {
       if (files.cursor) files.more()
       if (knowledge.cursor) knowledge.more()

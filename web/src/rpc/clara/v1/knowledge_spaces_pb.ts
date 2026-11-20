@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file clara/v1/knowledge_spaces.proto.
  */
 export const file_clara_v1_knowledge_spaces: GenFile = /*@__PURE__*/
-  fileDesc("Ch9jbGFyYS92MS9rbm93bGVkZ2Vfc3BhY2VzLnByb3RvEghjbGFyYS52MSIQCg5Lbm93bGVkZ2VFbXB0eSIlChFLbm93bGVkZ2VTcGFjZUtleRIQCghzcGFjZV9pZBgBIAEoCSI1ChBLbm93bGVkZ2VQYWdlS2V5EhAKCHNwYWNlX2lkGAEgASgJEg8KB3BhZ2VfaWQYAiABKAkiNwoSS25vd2xlZGdlUmVmZXJlbmNlEhAKCHNwYWNlX2lkGAEgASgJEg8KB3BhZ2VfaWQYAiABKAkiLAoXUHJvamVjdEtub3dsZWRnZVNvdXJjZXMSEQoJc3BhY2VfaWRzGAEgAygJIqoBCg5Lbm93bGVkZ2VTcGFjZRIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEhMKC2Rlc2NyaXB0aW9uGAMgASgJEgwKBHJvbGUYBCABKAkSEgoKY3JlYXRlZF9hdBgFIAEoAxISCgp1cGRhdGVkX2F0GAYgASgDEg8KB2ludml0ZWQYByABKAgSEgoKZGVsZXRlZF9hdBgIIAEoAxIOCgZzaGFyZWQYCSABKAgiKwoZTGlzdEtub3dsZWRnZVRyYXNoUmVxdWVzdBIOCgZjdXJzb3IYASABKAkiXgoaTGlzdEtub3dsZWRnZVRyYXNoUmVzcG9uc2USKwoFaXRlbXMYASADKAsyHC5jbGFyYS52MS5Lbm93bGVkZ2VUcmFzaEl0ZW0SEwoLbmV4dF9jdXJzb3IYAiABKAkigAEKEktub3dsZWRnZVRyYXNoSXRlbRIQCghzcGFjZV9pZBgBIAEoCRIPCgdwYWdlX2lkGAIgASgJEgwKBG5hbWUYAyABKAkSEgoKc3BhY2VfbmFtZRgEIAEoCRISCgpkZWxldGVkX2F0GAUgASgDEhEKCWNhbl9wdXJnZRgGIAEoCCI7ChpMaXN0S25vd2xlZGdlU3BhY2VzUmVxdWVzdBIOCgZjdXJzb3IYASABKAkSDQoFdHJhc2gYAiABKAgiXAobTGlzdEtub3dsZWRnZVNwYWNlc1Jlc3BvbnNlEigKBnNwYWNlcxgBIAMoCzIYLmNsYXJhLnYxLktub3dsZWRnZVNwYWNlEhMKC25leHRfY3Vyc29yGAIgASgJIkAKG0NyZWF0ZUtub3dsZWRnZVNwYWNlUmVxdWVzdBIMCgRuYW1lGAEgASgJEhMKC2Rlc2NyaXB0aW9uGAIgASgJIlIKG1VwZGF0ZUtub3dsZWRnZVNwYWNlUmVxdWVzdBIQCghzcGFjZV9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEhMKC2Rlc2NyaXB0aW9uGAMgASgJImEKD0tub3dsZWRnZU1lbWJlchISCgphY2NvdW50X2lkGAEgASgJEgwKBG5hbWUYAiABKAkSDQoFZW1haWwYAyABKAkSDAoEcm9sZRgEIAEoCRIPCgdpbnZpdGVkGAUgASgIIjoKEktub3dsZWRnZU1lbWJlcktleRIQCghzcGFjZV9pZBgBIAEoCRISCgphY2NvdW50X2lkGAIgASgJIkoKHExpc3RLbm93bGVkZ2VNZW1iZXJzUmVzcG9uc2USKgoHbWVtYmVycxgBIAMoCzIZLmNsYXJhLnYxLktub3dsZWRnZU1lbWJlciJpChNLbm93bGVkZ2VJbnZpdGF0aW9uEicKBXNwYWNlGAEgASgLMhguY2xhcmEudjEuS25vd2xlZGdlU3BhY2USKQoGbWVtYmVyGAIgASgLMhkuY2xhcmEudjEuS25vd2xlZGdlTWVtYmVyImsKIExpc3RLbm93bGVkZ2VJbnZpdGF0aW9uc1Jlc3BvbnNlEjIKC2ludml0YXRpb25zGAEgAygLMh0uY2xhcmEudjEuS25vd2xlZGdlSW52aXRhdGlvbhITCgtuZXh0X2N1cnNvchgCIAEoCSJNChxJbnZpdGVLbm93bGVkZ2VNZW1iZXJSZXF1ZXN0EhAKCHNwYWNlX2lkGAEgASgJEg0KBWVtYWlsGAIgASgJEgwKBHJvbGUYAyABKAkiQwofUmVzcG9uZFRvS25vd2xlZGdlSW52aXRlUmVxdWVzdBIQCghzcGFjZV9pZBgBIAEoCRIOCgZhY2NlcHQYAiABKAgiUgocVXBkYXRlS25vd2xlZGdlTWVtYmVyUmVxdWVzdBIQCghzcGFjZV9pZBgBIAEoCRISCgphY2NvdW50X2lkGAIgASgJEgwKBHJvbGUYAyABKAki6QEKDUtub3dsZWRnZVBhZ2USCgoCaWQYASABKAkSEAoIc3BhY2VfaWQYAiABKAkSEQoJcGFyZW50X2lkGAMgASgJEg0KBXRpdGxlGAQgASgJEhMKC2Rlc2NyaXB0aW9uGAUgASgJEgwKBHRhZ3MYBiADKAkSEAoIcmV2aXNpb24YByABKAMSEgoKY3JlYXRlZF9hdBgIIAEoAxISCgp1cGRhdGVkX2F0GAkgASgDEhIKCmRlbGV0ZWRfYXQYCiABKAMSEAoIbWFya2Rvd24YCyABKAkSFQoNZG9jdW1lbnRfanNvbhgMIAEoCSJfChlMaXN0S25vd2xlZGdlUGFnZXNSZXF1ZXN0EhAKCHNwYWNlX2lkGAEgASgJEhEKCXBhcmVudF9pZBgCIAEoCRIOCgZjdXJzb3IYAyABKAkSDQoFdHJhc2gYBCABKAgiWQoaTGlzdEtub3dsZWRnZVBhZ2VzUmVzcG9uc2USJgoFcGFnZXMYASADKAsyFy5jbGFyYS52MS5Lbm93bGVkZ2VQYWdlEhMKC25leHRfY3Vyc29yGAIgASgJIl4KG1NlYXJjaEtub3dsZWRnZVBhZ2VzUmVxdWVzdBINCgVxdWVyeRgBIAEoCRIRCglzcGFjZV9pZHMYAiADKAkSDQoFbGltaXQYAyABKAUSDgoGY3Vyc29yGAQgASgJImAKEktub3dsZWRnZVNlYXJjaEhpdBIlCgRwYWdlGAEgASgLMhcuY2xhcmEudjEuS25vd2xlZGdlUGFnZRIPCgdzbmlwcGV0GAIgASgJEhIKCnNwYWNlX25hbWUYAyABKAkiXwocU2VhcmNoS25vd2xlZGdlUGFnZXNSZXNwb25zZRIqCgRoaXRzGAEgAygLMhwuY2xhcmEudjEuS25vd2xlZGdlU2VhcmNoSGl0EhMKC25leHRfY3Vyc29yGAIgASgJIoUBChpDcmVhdGVLbm93bGVkZ2VQYWdlUmVxdWVzdBIQCghzcGFjZV9pZBgBIAEoCRIRCglwYXJlbnRfaWQYAiABKAkSDQoFdGl0bGUYAyABKAkSEwoLZGVzY3JpcHRpb24YBCABKAkSDAoEdGFncxgFIAMoCRIQCghtYXJrZG93bhgGIAEoCSKbAQoaVXBkYXRlS25vd2xlZGdlUGFnZVJlcXVlc3QSEAoIc3BhY2VfaWQYASABKAkSDwoHcGFnZV9pZBgCIAEoCRIRCglwYXJlbnRfaWQYAyABKAkSDQoFdGl0bGUYBCABKAkSEwoLZGVzY3JpcHRpb24YBSABKAkSDAoEdGFncxgGIAMoCRIVCg1iYXNlX3JldmlzaW9uGAcgASgDImwKFEtub3dsZWRnZVBhZ2VWZXJzaW9uEhAKCHJldmlzaW9uGAEgASgDEhIKCmNyZWF0ZWRfYXQYAiABKAMSDAoEa2luZBgDIAEoCRIOCgZhdXRob3IYBCABKAkSEAoIbWFya2Rvd24YBSABKAkiVQogTGlzdEtub3dsZWRnZVBhZ2VWZXJzaW9uc1JlcXVlc3QSEAoIc3BhY2VfaWQYASABKAkSDwoHcGFnZV9pZBgCIAEoCRIOCgZjdXJzb3IYAyABKAkiagohTGlzdEtub3dsZWRnZVBhZ2VWZXJzaW9uc1Jlc3BvbnNlEjAKCHZlcnNpb25zGAEgAygLMh4uY2xhcmEudjEuS25vd2xlZGdlUGFnZVZlcnNpb24SEwoLbmV4dF9jdXJzb3IYAiABKAkihgEKIlJlc3RvcmVLbm93bGVkZ2VQYWdlVmVyc2lvblJlcXVlc3QSEAoIc3BhY2VfaWQYASABKAkSDwoHcGFnZV9pZBgCIAEoCRIQCghyZXZpc2lvbhgDIAEoAxIVCg1iYXNlX3JldmlzaW9uGAQgASgDEhQKDG9wZXJhdGlvbl9pZBgFIAEoCSKIAQoQS25vd2xlZGdlQ29tbWVudBIKCgJpZBgBIAEoCRIRCglwYXJlbnRfaWQYAiABKAkSDgoGYXV0aG9yGAMgASgJEgwKBGJvZHkYBCABKAkSEgoKY3JlYXRlZF9hdBgFIAEoAxIQCghyZXNvbHZlZBgGIAEoCBIRCglhdXRob3JfaWQYByABKAkiVQogTGlzdEtub3dsZWRnZVBhZ2VDb21tZW50c1JlcXVlc3QSEAoIc3BhY2VfaWQYASABKAkSDwoHcGFnZV9pZBgCIAEoCRIOCgZjdXJzb3IYAyABKAkiZgohTGlzdEtub3dsZWRnZVBhZ2VDb21tZW50c1Jlc3BvbnNlEiwKCGNvbW1lbnRzGAEgAygLMhouY2xhcmEudjEuS25vd2xlZGdlQ29tbWVudBITCgtuZXh0X2N1cnNvchgCIAEoCSJkCh5BZGRLbm93bGVkZ2VQYWdlQ29tbWVudFJlcXVlc3QSEAoIc3BhY2VfaWQYASABKAkSDwoHcGFnZV9pZBgCIAEoCRIRCglwYXJlbnRfaWQYAyABKAkSDAoEYm9keRgEIAEoCSJtCiJSZXNvbHZlS25vd2xlZGdlUGFnZUNvbW1lbnRSZXF1ZXN0EhAKCHNwYWNlX2lkGAEgASgJEg8KB3BhZ2VfaWQYAiABKAkSEgoKY29tbWVudF9pZBgDIAEoCRIQCghyZXNvbHZlZBgEIAEoCCJnChNLbm93bGVkZ2VBdHRhY2htZW50EgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSFAoMY29udGVudF90eXBlGAMgASgJEgwKBHNpemUYBCABKAMSEgoKY3JlYXRlZF9hdBgFIAEoAyJWCiBMaXN0S25vd2xlZGdlQXR0YWNobWVudHNSZXNwb25zZRIyCgthdHRhY2htZW50cxgBIAMoCzIdLmNsYXJhLnYxLktub3dsZWRnZUF0dGFjaG1lbnQiWAoeQ29weUtub3dsZWRnZUF0dGFjaG1lbnRSZXF1ZXN0EhAKCHNwYWNlX2lkGAEgASgJEg8KB3BhZ2VfaWQYAiABKAkSEwoLc291cmNlX3BhdGgYAyABKAkiZwoSS25vd2xlZGdlU3RlcEJhdGNoEhUKDWZyb21fcmV2aXNpb24YASABKAMSEwoLdG9fcmV2aXNpb24YAiABKAMSEQoJY2xpZW50X2lkGAMgASgJEhIKCnN0ZXBzX2pzb24YBCADKAkilwEKHkFwcGx5S25vd2xlZGdlUGFnZVN0ZXBzUmVxdWVzdBIQCghzcGFjZV9pZBgBIAEoCRIPCgdwYWdlX2lkGAIgASgJEhUKDWJhc2VfcmV2aXNpb24YAyABKAMSEQoJY2xpZW50X2lkGAQgASgJEhQKDG9wZXJhdGlvbl9pZBgFIAEoCRISCgpzdGVwc19qc29uGAYgAygJInUKH0FwcGx5S25vd2xlZGdlUGFnZVN0ZXBzUmVzcG9uc2USKwoFYmF0Y2gYASABKAsyHC5jbGFyYS52MS5Lbm93bGVkZ2VTdGVwQmF0Y2gSJQoEcGFnZRgCIAEoCzIXLmNsYXJhLnYxLktub3dsZWRnZVBhZ2UiaQoZV2F0Y2hLbm93bGVkZ2VQYWdlUmVxdWVzdBIQCghzcGFjZV9pZBgBIAEoCRIPCgdwYWdlX2lkGAIgASgJEhYKDmFmdGVyX3JldmlzaW9uGAMgASgDEhEKCWNsaWVudF9pZBgEIAEoCSJoChVLbm93bGVkZ2VQYWdlUHJlc2VuY2USEQoJY2xpZW50X2lkGAEgASgJEgwKBG5hbWUYAiABKAkSEAoIcmV2aXNpb24YAyABKAMSDgoGYW5jaG9yGAQgASgNEgwKBGhlYWQYBSABKA0iTQoZS25vd2xlZGdlUGFnZVByZXNlbmNlTGlzdBIwCgd2aWV3ZXJzGAEgAygLMh8uY2xhcmEudjEuS25vd2xlZGdlUGFnZVByZXNlbmNlIrcBChpXYXRjaEtub3dsZWRnZVBhZ2VSZXNwb25zZRItCgViYXRjaBgBIAEoCzIcLmNsYXJhLnYxLktub3dsZWRnZVN0ZXBCYXRjaEgAEicKBHBhZ2UYAiABKAsyFy5jbGFyYS52MS5Lbm93bGVkZ2VQYWdlSAASNwoIcHJlc2VuY2UYAyABKAsyIy5jbGFyYS52MS5Lbm93bGVkZ2VQYWdlUHJlc2VuY2VMaXN0SABCCAoGdXBkYXRlIooBCiJVcGRhdGVLbm93bGVkZ2VQYWdlUHJlc2VuY2VSZXF1ZXN0EhAKCHNwYWNlX2lkGAEgASgJEg8KB3BhZ2VfaWQYAiABKAkSEQoJY2xpZW50X2lkGAMgASgJEhAKCHJldmlzaW9uGAQgASgDEg4KBmFuY2hvchgFIAEoDRIMCgRoZWFkGAYgASgNIjgKHU9wZW5Lbm93bGVkZ2VQYWdlQ2hhdFJlc3BvbnNlEhcKD2NvbnZlcnNhdGlvbl9pZBgBIAEoCTKLFgoWS25vd2xlZGdlU3BhY2VzU2VydmljZRJZCgpMaXN0U3BhY2VzEiQuY2xhcmEudjEuTGlzdEtub3dsZWRnZVNwYWNlc1JlcXVlc3QaJS5jbGFyYS52MS5MaXN0S25vd2xlZGdlU3BhY2VzUmVzcG9uc2USTgoLQ3JlYXRlU3BhY2USJS5jbGFyYS52MS5DcmVhdGVLbm93bGVkZ2VTcGFjZVJlcXVlc3QaGC5jbGFyYS52MS5Lbm93bGVkZ2VTcGFjZRJBCghHZXRTcGFjZRIbLmNsYXJhLnYxLktub3dsZWRnZVNwYWNlS2V5GhguY2xhcmEudjEuS25vd2xlZGdlU3BhY2USTgoLVXBkYXRlU3BhY2USJS5jbGFyYS52MS5VcGRhdGVLbm93bGVkZ2VTcGFjZVJlcXVlc3QaGC5jbGFyYS52MS5Lbm93bGVkZ2VTcGFjZRJECgtEZWxldGVTcGFjZRIbLmNsYXJhLnYxLktub3dsZWRnZVNwYWNlS2V5GhguY2xhcmEudjEuS25vd2xlZGdlRW1wdHkSRQoMUmVzdG9yZVNwYWNlEhsuY2xhcmEudjEuS25vd2xlZGdlU3BhY2VLZXkaGC5jbGFyYS52MS5Lbm93bGVkZ2VFbXB0eRJfChJMaXN0S25vd2xlZGdlVHJhc2gSIy5jbGFyYS52MS5MaXN0S25vd2xlZGdlVHJhc2hSZXF1ZXN0GiQuY2xhcmEudjEuTGlzdEtub3dsZWRnZVRyYXNoUmVzcG9uc2USSwoTUHVyZ2VLbm93bGVkZ2VUcmFzaBIaLmNsYXJhLnYxLktub3dsZWRnZVBhZ2VLZXkaGC5jbGFyYS52MS5Lbm93bGVkZ2VFbXB0eRJJChNDbGVhcktub3dsZWRnZVRyYXNoEhguY2xhcmEudjEuS25vd2xlZGdlRW1wdHkaGC5jbGFyYS52MS5Lbm93bGVkZ2VFbXB0eRJSCgtMaXN0TWVtYmVycxIbLmNsYXJhLnYxLktub3dsZWRnZVNwYWNlS2V5GiYuY2xhcmEudjEuTGlzdEtub3dsZWRnZU1lbWJlcnNSZXNwb25zZRJjCg9MaXN0SW52aXRhdGlvbnMSJC5jbGFyYS52MS5MaXN0S25vd2xlZGdlU3BhY2VzUmVxdWVzdBoqLmNsYXJhLnYxLkxpc3RLbm93bGVkZ2VJbnZpdGF0aW9uc1Jlc3BvbnNlElEKDEludml0ZU1lbWJlchImLmNsYXJhLnYxLkludml0ZUtub3dsZWRnZU1lbWJlclJlcXVlc3QaGS5jbGFyYS52MS5Lbm93bGVkZ2VNZW1iZXISVgoPUmVzcG9uZFRvSW52aXRlEikuY2xhcmEudjEuUmVzcG9uZFRvS25vd2xlZGdlSW52aXRlUmVxdWVzdBoYLmNsYXJhLnYxLktub3dsZWRnZUVtcHR5EkYKDFJlbW92ZU1lbWJlchIcLmNsYXJhLnYxLktub3dsZWRnZU1lbWJlcktleRoYLmNsYXJhLnYxLktub3dsZWRnZUVtcHR5ElEKDFVwZGF0ZU1lbWJlchImLmNsYXJhLnYxLlVwZGF0ZUtub3dsZWRnZU1lbWJlclJlcXVlc3QaGS5jbGFyYS52MS5Lbm93bGVkZ2VNZW1iZXISVgoJTGlzdFBhZ2VzEiMuY2xhcmEudjEuTGlzdEtub3dsZWRnZVBhZ2VzUmVxdWVzdBokLmNsYXJhLnYxLkxpc3RLbm93bGVkZ2VQYWdlc1Jlc3BvbnNlElwKC1NlYXJjaFBhZ2VzEiUuY2xhcmEudjEuU2VhcmNoS25vd2xlZGdlUGFnZXNSZXF1ZXN0GiYuY2xhcmEudjEuU2VhcmNoS25vd2xlZGdlUGFnZXNSZXNwb25zZRJLCgpDcmVhdGVQYWdlEiQuY2xhcmEudjEuQ3JlYXRlS25vd2xlZGdlUGFnZVJlcXVlc3QaFy5jbGFyYS52MS5Lbm93bGVkZ2VQYWdlEj4KB0dldFBhZ2USGi5jbGFyYS52MS5Lbm93bGVkZ2VQYWdlS2V5GhcuY2xhcmEudjEuS25vd2xlZGdlUGFnZRJLCgpVcGRhdGVQYWdlEiQuY2xhcmEudjEuVXBkYXRlS25vd2xlZGdlUGFnZVJlcXVlc3QaFy5jbGFyYS52MS5Lbm93bGVkZ2VQYWdlEkIKCkRlbGV0ZVBhZ2USGi5jbGFyYS52MS5Lbm93bGVkZ2VQYWdlS2V5GhguY2xhcmEudjEuS25vd2xlZGdlRW1wdHkSQwoLUmVzdG9yZVBhZ2USGi5jbGFyYS52MS5Lbm93bGVkZ2VQYWdlS2V5GhguY2xhcmEudjEuS25vd2xlZGdlRW1wdHkSawoQTGlzdFBhZ2VWZXJzaW9ucxIqLmNsYXJhLnYxLkxpc3RLbm93bGVkZ2VQYWdlVmVyc2lvbnNSZXF1ZXN0GisuY2xhcmEudjEuTGlzdEtub3dsZWRnZVBhZ2VWZXJzaW9uc1Jlc3BvbnNlElsKElJlc3RvcmVQYWdlVmVyc2lvbhIsLmNsYXJhLnYxLlJlc3RvcmVLbm93bGVkZ2VQYWdlVmVyc2lvblJlcXVlc3QaFy5jbGFyYS52MS5Lbm93bGVkZ2VQYWdlEmsKEExpc3RQYWdlQ29tbWVudHMSKi5jbGFyYS52MS5MaXN0S25vd2xlZGdlUGFnZUNvbW1lbnRzUmVxdWVzdBorLmNsYXJhLnYxLkxpc3RLbm93bGVkZ2VQYWdlQ29tbWVudHNSZXNwb25zZRJWCg5BZGRQYWdlQ29tbWVudBIoLmNsYXJhLnYxLkFkZEtub3dsZWRnZVBhZ2VDb21tZW50UmVxdWVzdBoaLmNsYXJhLnYxLktub3dsZWRnZUNvbW1lbnQSXAoSUmVzb2x2ZVBhZ2VDb21tZW50EiwuY2xhcmEudjEuUmVzb2x2ZUtub3dsZWRnZVBhZ2VDb21tZW50UmVxdWVzdBoYLmNsYXJhLnYxLktub3dsZWRnZUVtcHR5ElkKD0xpc3RBdHRhY2htZW50cxIaLmNsYXJhLnYxLktub3dsZWRnZVBhZ2VLZXkaKi5jbGFyYS52MS5MaXN0S25vd2xlZGdlQXR0YWNobWVudHNSZXNwb25zZRJZCg5Db3B5QXR0YWNobWVudBIoLmNsYXJhLnYxLkNvcHlLbm93bGVkZ2VBdHRhY2htZW50UmVxdWVzdBodLmNsYXJhLnYxLktub3dsZWRnZUF0dGFjaG1lbnQSZQoOQXBwbHlQYWdlU3RlcHMSKC5jbGFyYS52MS5BcHBseUtub3dsZWRnZVBhZ2VTdGVwc1JlcXVlc3QaKS5jbGFyYS52MS5BcHBseUtub3dsZWRnZVBhZ2VTdGVwc1Jlc3BvbnNlElgKCVdhdGNoUGFnZRIjLmNsYXJhLnYxLldhdGNoS25vd2xlZGdlUGFnZVJlcXVlc3QaJC5jbGFyYS52MS5XYXRjaEtub3dsZWRnZVBhZ2VSZXNwb25zZTABElwKElVwZGF0ZVBhZ2VQcmVzZW5jZRIsLmNsYXJhLnYxLlVwZGF0ZUtub3dsZWRnZVBhZ2VQcmVzZW5jZVJlcXVlc3QaGC5jbGFyYS52MS5Lbm93bGVkZ2VFbXB0eRJTCgxPcGVuUGFnZUNoYXQSGi5jbGFyYS52MS5Lbm93bGVkZ2VQYWdlS2V5GicuY2xhcmEudjEuT3Blbktub3dsZWRnZVBhZ2VDaGF0UmVzcG9uc2VCK1opY2xhcmEtY2xvdWQvaW50ZXJuYWwvcnBjL2NsYXJhL3YxO2NsYXJhdjFiBnByb3RvMw");
+  fileDesc("Ch9jbGFyYS92MS9rbm93bGVkZ2Vfc3BhY2VzLnByb3RvEghjbGFyYS52MSIQCg5Lbm93bGVkZ2VFbXB0eSIlChFLbm93bGVkZ2VTcGFjZUtleRIQCghzcGFjZV9pZBgBIAEoCSI1ChBLbm93bGVkZ2VQYWdlS2V5EhAKCHNwYWNlX2lkGAEgASgJEg8KB3BhZ2VfaWQYAiABKAkiNwoSS25vd2xlZGdlUmVmZXJlbmNlEhAKCHNwYWNlX2lkGAEgASgJEg8KB3BhZ2VfaWQYAiABKAkiLAoXUHJvamVjdEtub3dsZWRnZVNvdXJjZXMSEQoJc3BhY2VfaWRzGAEgAygJIsUBCg5Lbm93bGVkZ2VTcGFjZRIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEhMKC2Rlc2NyaXB0aW9uGAMgASgJEgwKBHJvbGUYBCABKAkSEgoKY3JlYXRlZF9hdBgFIAEoAxISCgp1cGRhdGVkX2F0GAYgASgDEg8KB2ludml0ZWQYByABKAgSEgoKZGVsZXRlZF9hdBgIIAEoAxIOCgZzaGFyZWQYCSABKAgSGQoRbWV0YWRhdGFfcmV2aXNpb24YCiABKAMiKwoZTGlzdEtub3dsZWRnZVRyYXNoUmVxdWVzdBIOCgZjdXJzb3IYASABKAkiXgoaTGlzdEtub3dsZWRnZVRyYXNoUmVzcG9uc2USKwoFaXRlbXMYASADKAsyHC5jbGFyYS52MS5Lbm93bGVkZ2VUcmFzaEl0ZW0SEwoLbmV4dF9jdXJzb3IYAiABKAkigAEKEktub3dsZWRnZVRyYXNoSXRlbRIQCghzcGFjZV9pZBgBIAEoCRIPCgdwYWdlX2lkGAIgASgJEgwKBG5hbWUYAyABKAkSEgoKc3BhY2VfbmFtZRgEIAEoCRISCgpkZWxldGVkX2F0GAUgASgDEhEKCWNhbl9wdXJnZRgGIAEoCCI7ChpMaXN0S25vd2xlZGdlU3BhY2VzUmVxdWVzdBIOCgZjdXJzb3IYASABKAkSDQoFdHJhc2gYAiABKAgiXAobTGlzdEtub3dsZWRnZVNwYWNlc1Jlc3BvbnNlEigKBnNwYWNlcxgBIAMoCzIYLmNsYXJhLnYxLktub3dsZWRnZVNwYWNlEhMKC25leHRfY3Vyc29yGAIgASgJIkAKG0NyZWF0ZUtub3dsZWRnZVNwYWNlUmVxdWVzdBIMCgRuYW1lGAEgASgJEhMKC2Rlc2NyaXB0aW9uGAIgASgJIpIBChtVcGRhdGVLbm93bGVkZ2VTcGFjZVJlcXVlc3QSEAoIc3BhY2VfaWQYASABKAkSDAoEbmFtZRgCIAEoCRITCgtkZXNjcmlwdGlvbhgDIAEoCRIjChZiYXNlX21ldGFkYXRhX3JldmlzaW9uGAQgASgDSACIAQFCGQoXX2Jhc2VfbWV0YWRhdGFfcmV2aXNpb24iYQoPS25vd2xlZGdlTWVtYmVyEhIKCmFjY291bnRfaWQYASABKAkSDAoEbmFtZRgCIAEoCRINCgVlbWFpbBgDIAEoCRIMCgRyb2xlGAQgASgJEg8KB2ludml0ZWQYBSABKAgiOgoSS25vd2xlZGdlTWVtYmVyS2V5EhAKCHNwYWNlX2lkGAEgASgJEhIKCmFjY291bnRfaWQYAiABKAkiSgocTGlzdEtub3dsZWRnZU1lbWJlcnNSZXNwb25zZRIqCgdtZW1iZXJzGAEgAygLMhkuY2xhcmEudjEuS25vd2xlZGdlTWVtYmVyImkKE0tub3dsZWRnZUludml0YXRpb24SJwoFc3BhY2UYASABKAsyGC5jbGFyYS52MS5Lbm93bGVkZ2VTcGFjZRIpCgZtZW1iZXIYAiABKAsyGS5jbGFyYS52MS5Lbm93bGVkZ2VNZW1iZXIiawogTGlzdEtub3dsZWRnZUludml0YXRpb25zUmVzcG9uc2USMgoLaW52aXRhdGlvbnMYASADKAsyHS5jbGFyYS52MS5Lbm93bGVkZ2VJbnZpdGF0aW9uEhMKC25leHRfY3Vyc29yGAIgASgJIk0KHEludml0ZUtub3dsZWRnZU1lbWJlclJlcXVlc3QSEAoIc3BhY2VfaWQYASABKAkSDQoFZW1haWwYAiABKAkSDAoEcm9sZRgDIAEoCSJDCh9SZXNwb25kVG9Lbm93bGVkZ2VJbnZpdGVSZXF1ZXN0EhAKCHNwYWNlX2lkGAEgASgJEg4KBmFjY2VwdBgCIAEoCCJSChxVcGRhdGVLbm93bGVkZ2VNZW1iZXJSZXF1ZXN0EhAKCHNwYWNlX2lkGAEgASgJEhIKCmFjY291bnRfaWQYAiABKAkSDAoEcm9sZRgDIAEoCSKEAgoNS25vd2xlZGdlUGFnZRIKCgJpZBgBIAEoCRIQCghzcGFjZV9pZBgCIAEoCRIRCglwYXJlbnRfaWQYAyABKAkSDQoFdGl0bGUYBCABKAkSEwoLZGVzY3JpcHRpb24YBSABKAkSDAoEdGFncxgGIAMoCRIQCghyZXZpc2lvbhgHIAEoAxISCgpjcmVhdGVkX2F0GAggASgDEhIKCnVwZGF0ZWRfYXQYCSABKAMSEgoKZGVsZXRlZF9hdBgKIAEoAxIQCghtYXJrZG93bhgLIAEoCRIVCg1kb2N1bWVudF9qc29uGAwgASgJEhkKEW1ldGFkYXRhX3JldmlzaW9uGA0gASgDIl8KGUxpc3RLbm93bGVkZ2VQYWdlc1JlcXVlc3QSEAoIc3BhY2VfaWQYASABKAkSEQoJcGFyZW50X2lkGAIgASgJEg4KBmN1cnNvchgDIAEoCRINCgV0cmFzaBgEIAEoCCJZChpMaXN0S25vd2xlZGdlUGFnZXNSZXNwb25zZRImCgVwYWdlcxgBIAMoCzIXLmNsYXJhLnYxLktub3dsZWRnZVBhZ2USEwoLbmV4dF9jdXJzb3IYAiABKAkiXgobU2VhcmNoS25vd2xlZGdlUGFnZXNSZXF1ZXN0Eg0KBXF1ZXJ5GAEgASgJEhEKCXNwYWNlX2lkcxgCIAMoCRINCgVsaW1pdBgDIAEoBRIOCgZjdXJzb3IYBCABKAkiYAoSS25vd2xlZGdlU2VhcmNoSGl0EiUKBHBhZ2UYASABKAsyFy5jbGFyYS52MS5Lbm93bGVkZ2VQYWdlEg8KB3NuaXBwZXQYAiABKAkSEgoKc3BhY2VfbmFtZRgDIAEoCSJfChxTZWFyY2hLbm93bGVkZ2VQYWdlc1Jlc3BvbnNlEioKBGhpdHMYASADKAsyHC5jbGFyYS52MS5Lbm93bGVkZ2VTZWFyY2hIaXQSEwoLbmV4dF9jdXJzb3IYAiABKAkihQEKGkNyZWF0ZUtub3dsZWRnZVBhZ2VSZXF1ZXN0EhAKCHNwYWNlX2lkGAEgASgJEhEKCXBhcmVudF9pZBgCIAEoCRINCgV0aXRsZRgDIAEoCRITCgtkZXNjcmlwdGlvbhgEIAEoCRIMCgR0YWdzGAUgAygJEhAKCG1hcmtkb3duGAYgASgJItsBChpVcGRhdGVLbm93bGVkZ2VQYWdlUmVxdWVzdBIQCghzcGFjZV9pZBgBIAEoCRIPCgdwYWdlX2lkGAIgASgJEhEKCXBhcmVudF9pZBgDIAEoCRINCgV0aXRsZRgEIAEoCRITCgtkZXNjcmlwdGlvbhgFIAEoCRIMCgR0YWdzGAYgAygJEhUKDWJhc2VfcmV2aXNpb24YByABKAMSIwoWYmFzZV9tZXRhZGF0YV9yZXZpc2lvbhgIIAEoA0gAiAEBQhkKF19iYXNlX21ldGFkYXRhX3JldmlzaW9uImcKE0tub3dsZWRnZUF0dGFjaG1lbnQSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIUCgxjb250ZW50X3R5cGUYAyABKAkSDAoEc2l6ZRgEIAEoAxISCgpjcmVhdGVkX2F0GAUgASgDIlYKIExpc3RLbm93bGVkZ2VBdHRhY2htZW50c1Jlc3BvbnNlEjIKC2F0dGFjaG1lbnRzGAEgAygLMh0uY2xhcmEudjEuS25vd2xlZGdlQXR0YWNobWVudCJYCh5Db3B5S25vd2xlZGdlQXR0YWNobWVudFJlcXVlc3QSEAoIc3BhY2VfaWQYASABKAkSDwoHcGFnZV9pZBgCIAEoCRITCgtzb3VyY2VfcGF0aBgDIAEoCSJnChJLbm93bGVkZ2VTdGVwQmF0Y2gSFQoNZnJvbV9yZXZpc2lvbhgBIAEoAxITCgt0b19yZXZpc2lvbhgCIAEoAxIRCgljbGllbnRfaWQYAyABKAkSEgoKc3RlcHNfanNvbhgEIAMoCSKXAQoeQXBwbHlLbm93bGVkZ2VQYWdlU3RlcHNSZXF1ZXN0EhAKCHNwYWNlX2lkGAEgASgJEg8KB3BhZ2VfaWQYAiABKAkSFQoNYmFzZV9yZXZpc2lvbhgDIAEoAxIRCgljbGllbnRfaWQYBCABKAkSFAoMb3BlcmF0aW9uX2lkGAUgASgJEhIKCnN0ZXBzX2pzb24YBiADKAkidQofQXBwbHlLbm93bGVkZ2VQYWdlU3RlcHNSZXNwb25zZRIrCgViYXRjaBgBIAEoCzIcLmNsYXJhLnYxLktub3dsZWRnZVN0ZXBCYXRjaBIlCgRwYWdlGAIgASgLMhcuY2xhcmEudjEuS25vd2xlZGdlUGFnZSJpChlXYXRjaEtub3dsZWRnZVBhZ2VSZXF1ZXN0EhAKCHNwYWNlX2lkGAEgASgJEg8KB3BhZ2VfaWQYAiABKAkSFgoOYWZ0ZXJfcmV2aXNpb24YAyABKAMSEQoJY2xpZW50X2lkGAQgASgJImgKFUtub3dsZWRnZVBhZ2VQcmVzZW5jZRIRCgljbGllbnRfaWQYASABKAkSDAoEbmFtZRgCIAEoCRIQCghyZXZpc2lvbhgDIAEoAxIOCgZhbmNob3IYBCABKA0SDAoEaGVhZBgFIAEoDSJNChlLbm93bGVkZ2VQYWdlUHJlc2VuY2VMaXN0EjAKB3ZpZXdlcnMYASADKAsyHy5jbGFyYS52MS5Lbm93bGVkZ2VQYWdlUHJlc2VuY2UitwEKGldhdGNoS25vd2xlZGdlUGFnZVJlc3BvbnNlEi0KBWJhdGNoGAEgASgLMhwuY2xhcmEudjEuS25vd2xlZGdlU3RlcEJhdGNoSAASJwoEcGFnZRgCIAEoCzIXLmNsYXJhLnYxLktub3dsZWRnZVBhZ2VIABI3CghwcmVzZW5jZRgDIAEoCzIjLmNsYXJhLnYxLktub3dsZWRnZVBhZ2VQcmVzZW5jZUxpc3RIAEIICgZ1cGRhdGUiigEKIlVwZGF0ZUtub3dsZWRnZVBhZ2VQcmVzZW5jZVJlcXVlc3QSEAoIc3BhY2VfaWQYASABKAkSDwoHcGFnZV9pZBgCIAEoCRIRCgljbGllbnRfaWQYAyABKAkSEAoIcmV2aXNpb24YBCABKAMSDgoGYW5jaG9yGAUgASgNEgwKBGhlYWQYBiABKA0iOAodT3Blbktub3dsZWRnZVBhZ2VDaGF0UmVzcG9uc2USFwoPY29udmVyc2F0aW9uX2lkGAEgASgJMqMSChZLbm93bGVkZ2VTcGFjZXNTZXJ2aWNlElkKCkxpc3RTcGFjZXMSJC5jbGFyYS52MS5MaXN0S25vd2xlZGdlU3BhY2VzUmVxdWVzdBolLmNsYXJhLnYxLkxpc3RLbm93bGVkZ2VTcGFjZXNSZXNwb25zZRJOCgtDcmVhdGVTcGFjZRIlLmNsYXJhLnYxLkNyZWF0ZUtub3dsZWRnZVNwYWNlUmVxdWVzdBoYLmNsYXJhLnYxLktub3dsZWRnZVNwYWNlEkEKCEdldFNwYWNlEhsuY2xhcmEudjEuS25vd2xlZGdlU3BhY2VLZXkaGC5jbGFyYS52MS5Lbm93bGVkZ2VTcGFjZRJOCgtVcGRhdGVTcGFjZRIlLmNsYXJhLnYxLlVwZGF0ZUtub3dsZWRnZVNwYWNlUmVxdWVzdBoYLmNsYXJhLnYxLktub3dsZWRnZVNwYWNlEkQKC0RlbGV0ZVNwYWNlEhsuY2xhcmEudjEuS25vd2xlZGdlU3BhY2VLZXkaGC5jbGFyYS52MS5Lbm93bGVkZ2VFbXB0eRJFCgxSZXN0b3JlU3BhY2USGy5jbGFyYS52MS5Lbm93bGVkZ2VTcGFjZUtleRoYLmNsYXJhLnYxLktub3dsZWRnZUVtcHR5El8KEkxpc3RLbm93bGVkZ2VUcmFzaBIjLmNsYXJhLnYxLkxpc3RLbm93bGVkZ2VUcmFzaFJlcXVlc3QaJC5jbGFyYS52MS5MaXN0S25vd2xlZGdlVHJhc2hSZXNwb25zZRJLChNQdXJnZUtub3dsZWRnZVRyYXNoEhouY2xhcmEudjEuS25vd2xlZGdlUGFnZUtleRoYLmNsYXJhLnYxLktub3dsZWRnZUVtcHR5EkkKE0NsZWFyS25vd2xlZGdlVHJhc2gSGC5jbGFyYS52MS5Lbm93bGVkZ2VFbXB0eRoYLmNsYXJhLnYxLktub3dsZWRnZUVtcHR5ElIKC0xpc3RNZW1iZXJzEhsuY2xhcmEudjEuS25vd2xlZGdlU3BhY2VLZXkaJi5jbGFyYS52MS5MaXN0S25vd2xlZGdlTWVtYmVyc1Jlc3BvbnNlEmMKD0xpc3RJbnZpdGF0aW9ucxIkLmNsYXJhLnYxLkxpc3RLbm93bGVkZ2VTcGFjZXNSZXF1ZXN0GiouY2xhcmEudjEuTGlzdEtub3dsZWRnZUludml0YXRpb25zUmVzcG9uc2USUQoMSW52aXRlTWVtYmVyEiYuY2xhcmEudjEuSW52aXRlS25vd2xlZGdlTWVtYmVyUmVxdWVzdBoZLmNsYXJhLnYxLktub3dsZWRnZU1lbWJlchJWCg9SZXNwb25kVG9JbnZpdGUSKS5jbGFyYS52MS5SZXNwb25kVG9Lbm93bGVkZ2VJbnZpdGVSZXF1ZXN0GhguY2xhcmEudjEuS25vd2xlZGdlRW1wdHkSRgoMUmVtb3ZlTWVtYmVyEhwuY2xhcmEudjEuS25vd2xlZGdlTWVtYmVyS2V5GhguY2xhcmEudjEuS25vd2xlZGdlRW1wdHkSUQoMVXBkYXRlTWVtYmVyEiYuY2xhcmEudjEuVXBkYXRlS25vd2xlZGdlTWVtYmVyUmVxdWVzdBoZLmNsYXJhLnYxLktub3dsZWRnZU1lbWJlchJWCglMaXN0UGFnZXMSIy5jbGFyYS52MS5MaXN0S25vd2xlZGdlUGFnZXNSZXF1ZXN0GiQuY2xhcmEudjEuTGlzdEtub3dsZWRnZVBhZ2VzUmVzcG9uc2USXAoLU2VhcmNoUGFnZXMSJS5jbGFyYS52MS5TZWFyY2hLbm93bGVkZ2VQYWdlc1JlcXVlc3QaJi5jbGFyYS52MS5TZWFyY2hLbm93bGVkZ2VQYWdlc1Jlc3BvbnNlEksKCkNyZWF0ZVBhZ2USJC5jbGFyYS52MS5DcmVhdGVLbm93bGVkZ2VQYWdlUmVxdWVzdBoXLmNsYXJhLnYxLktub3dsZWRnZVBhZ2USPgoHR2V0UGFnZRIaLmNsYXJhLnYxLktub3dsZWRnZVBhZ2VLZXkaFy5jbGFyYS52MS5Lbm93bGVkZ2VQYWdlEksKClVwZGF0ZVBhZ2USJC5jbGFyYS52MS5VcGRhdGVLbm93bGVkZ2VQYWdlUmVxdWVzdBoXLmNsYXJhLnYxLktub3dsZWRnZVBhZ2USQgoKRGVsZXRlUGFnZRIaLmNsYXJhLnYxLktub3dsZWRnZVBhZ2VLZXkaGC5jbGFyYS52MS5Lbm93bGVkZ2VFbXB0eRJDCgtSZXN0b3JlUGFnZRIaLmNsYXJhLnYxLktub3dsZWRnZVBhZ2VLZXkaGC5jbGFyYS52MS5Lbm93bGVkZ2VFbXB0eRJZCg9MaXN0QXR0YWNobWVudHMSGi5jbGFyYS52MS5Lbm93bGVkZ2VQYWdlS2V5GiouY2xhcmEudjEuTGlzdEtub3dsZWRnZUF0dGFjaG1lbnRzUmVzcG9uc2USWQoOQ29weUF0dGFjaG1lbnQSKC5jbGFyYS52MS5Db3B5S25vd2xlZGdlQXR0YWNobWVudFJlcXVlc3QaHS5jbGFyYS52MS5Lbm93bGVkZ2VBdHRhY2htZW50EmUKDkFwcGx5UGFnZVN0ZXBzEiguY2xhcmEudjEuQXBwbHlLbm93bGVkZ2VQYWdlU3RlcHNSZXF1ZXN0GikuY2xhcmEudjEuQXBwbHlLbm93bGVkZ2VQYWdlU3RlcHNSZXNwb25zZRJYCglXYXRjaFBhZ2USIy5jbGFyYS52MS5XYXRjaEtub3dsZWRnZVBhZ2VSZXF1ZXN0GiQuY2xhcmEudjEuV2F0Y2hLbm93bGVkZ2VQYWdlUmVzcG9uc2UwARJcChJVcGRhdGVQYWdlUHJlc2VuY2USLC5jbGFyYS52MS5VcGRhdGVLbm93bGVkZ2VQYWdlUHJlc2VuY2VSZXF1ZXN0GhguY2xhcmEudjEuS25vd2xlZGdlRW1wdHkSWAoMT3BlblBhZ2VDaGF0EhouY2xhcmEudjEuS25vd2xlZGdlUGFnZUtleRonLmNsYXJhLnYxLk9wZW5Lbm93bGVkZ2VQYWdlQ2hhdFJlc3BvbnNlIgOIAgFCK1opY2xhcmEtY2xvdWQvaW50ZXJuYWwvcnBjL2NsYXJhL3YxO2NsYXJhdjFiBnByb3RvMw");
 
 /**
  * @generated from message clara.v1.KnowledgeEmpty
@@ -157,6 +157,11 @@ export type KnowledgeSpace = Message<"clara.v1.KnowledgeSpace"> & {
    * @generated from field: bool shared = 9;
    */
   shared: boolean;
+
+  /**
+   * @generated from field: int64 metadata_revision = 10;
+   */
+  metadataRevision: bigint;
 };
 
 /**
@@ -333,6 +338,11 @@ export type UpdateKnowledgeSpaceRequest = Message<"clara.v1.UpdateKnowledgeSpace
    * @generated from field: string description = 3;
    */
   description: string;
+
+  /**
+   * @generated from field: optional int64 base_metadata_revision = 4;
+   */
+  baseMetadataRevision?: bigint | undefined;
 };
 
 /**
@@ -603,6 +613,11 @@ export type KnowledgePage = Message<"clara.v1.KnowledgePage"> & {
    * @generated from field: string document_json = 12;
    */
   documentJson: string;
+
+  /**
+   * @generated from field: int64 metadata_revision = 13;
+   */
+  metadataRevision: bigint;
 };
 
 /**
@@ -827,6 +842,11 @@ export type UpdateKnowledgePageRequest = Message<"clara.v1.UpdateKnowledgePageRe
    * @generated from field: int64 base_revision = 7;
    */
   baseRevision: bigint;
+
+  /**
+   * @generated from field: optional int64 base_metadata_revision = 8;
+   */
+  baseMetadataRevision?: bigint | undefined;
 };
 
 /**
@@ -835,289 +855,6 @@ export type UpdateKnowledgePageRequest = Message<"clara.v1.UpdateKnowledgePageRe
  */
 export const UpdateKnowledgePageRequestSchema: GenMessage<UpdateKnowledgePageRequest> = /*@__PURE__*/
   messageDesc(file_clara_v1_knowledge_spaces, 28);
-
-/**
- * @generated from message clara.v1.KnowledgePageVersion
- */
-export type KnowledgePageVersion = Message<"clara.v1.KnowledgePageVersion"> & {
-  /**
-   * @generated from field: int64 revision = 1;
-   */
-  revision: bigint;
-
-  /**
-   * @generated from field: int64 created_at = 2;
-   */
-  createdAt: bigint;
-
-  /**
-   * @generated from field: string kind = 3;
-   */
-  kind: string;
-
-  /**
-   * @generated from field: string author = 4;
-   */
-  author: string;
-
-  /**
-   * @generated from field: string markdown = 5;
-   */
-  markdown: string;
-};
-
-/**
- * Describes the message clara.v1.KnowledgePageVersion.
- * Use `create(KnowledgePageVersionSchema)` to create a new message.
- */
-export const KnowledgePageVersionSchema: GenMessage<KnowledgePageVersion> = /*@__PURE__*/
-  messageDesc(file_clara_v1_knowledge_spaces, 29);
-
-/**
- * @generated from message clara.v1.ListKnowledgePageVersionsRequest
- */
-export type ListKnowledgePageVersionsRequest = Message<"clara.v1.ListKnowledgePageVersionsRequest"> & {
-  /**
-   * @generated from field: string space_id = 1;
-   */
-  spaceId: string;
-
-  /**
-   * @generated from field: string page_id = 2;
-   */
-  pageId: string;
-
-  /**
-   * @generated from field: string cursor = 3;
-   */
-  cursor: string;
-};
-
-/**
- * Describes the message clara.v1.ListKnowledgePageVersionsRequest.
- * Use `create(ListKnowledgePageVersionsRequestSchema)` to create a new message.
- */
-export const ListKnowledgePageVersionsRequestSchema: GenMessage<ListKnowledgePageVersionsRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_knowledge_spaces, 30);
-
-/**
- * @generated from message clara.v1.ListKnowledgePageVersionsResponse
- */
-export type ListKnowledgePageVersionsResponse = Message<"clara.v1.ListKnowledgePageVersionsResponse"> & {
-  /**
-   * @generated from field: repeated clara.v1.KnowledgePageVersion versions = 1;
-   */
-  versions: KnowledgePageVersion[];
-
-  /**
-   * @generated from field: string next_cursor = 2;
-   */
-  nextCursor: string;
-};
-
-/**
- * Describes the message clara.v1.ListKnowledgePageVersionsResponse.
- * Use `create(ListKnowledgePageVersionsResponseSchema)` to create a new message.
- */
-export const ListKnowledgePageVersionsResponseSchema: GenMessage<ListKnowledgePageVersionsResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_knowledge_spaces, 31);
-
-/**
- * @generated from message clara.v1.RestoreKnowledgePageVersionRequest
- */
-export type RestoreKnowledgePageVersionRequest = Message<"clara.v1.RestoreKnowledgePageVersionRequest"> & {
-  /**
-   * @generated from field: string space_id = 1;
-   */
-  spaceId: string;
-
-  /**
-   * @generated from field: string page_id = 2;
-   */
-  pageId: string;
-
-  /**
-   * @generated from field: int64 revision = 3;
-   */
-  revision: bigint;
-
-  /**
-   * @generated from field: int64 base_revision = 4;
-   */
-  baseRevision: bigint;
-
-  /**
-   * @generated from field: string operation_id = 5;
-   */
-  operationId: string;
-};
-
-/**
- * Describes the message clara.v1.RestoreKnowledgePageVersionRequest.
- * Use `create(RestoreKnowledgePageVersionRequestSchema)` to create a new message.
- */
-export const RestoreKnowledgePageVersionRequestSchema: GenMessage<RestoreKnowledgePageVersionRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_knowledge_spaces, 32);
-
-/**
- * @generated from message clara.v1.KnowledgeComment
- */
-export type KnowledgeComment = Message<"clara.v1.KnowledgeComment"> & {
-  /**
-   * @generated from field: string id = 1;
-   */
-  id: string;
-
-  /**
-   * @generated from field: string parent_id = 2;
-   */
-  parentId: string;
-
-  /**
-   * @generated from field: string author = 3;
-   */
-  author: string;
-
-  /**
-   * @generated from field: string body = 4;
-   */
-  body: string;
-
-  /**
-   * @generated from field: int64 created_at = 5;
-   */
-  createdAt: bigint;
-
-  /**
-   * @generated from field: bool resolved = 6;
-   */
-  resolved: boolean;
-
-  /**
-   * @generated from field: string author_id = 7;
-   */
-  authorId: string;
-};
-
-/**
- * Describes the message clara.v1.KnowledgeComment.
- * Use `create(KnowledgeCommentSchema)` to create a new message.
- */
-export const KnowledgeCommentSchema: GenMessage<KnowledgeComment> = /*@__PURE__*/
-  messageDesc(file_clara_v1_knowledge_spaces, 33);
-
-/**
- * @generated from message clara.v1.ListKnowledgePageCommentsRequest
- */
-export type ListKnowledgePageCommentsRequest = Message<"clara.v1.ListKnowledgePageCommentsRequest"> & {
-  /**
-   * @generated from field: string space_id = 1;
-   */
-  spaceId: string;
-
-  /**
-   * @generated from field: string page_id = 2;
-   */
-  pageId: string;
-
-  /**
-   * @generated from field: string cursor = 3;
-   */
-  cursor: string;
-};
-
-/**
- * Describes the message clara.v1.ListKnowledgePageCommentsRequest.
- * Use `create(ListKnowledgePageCommentsRequestSchema)` to create a new message.
- */
-export const ListKnowledgePageCommentsRequestSchema: GenMessage<ListKnowledgePageCommentsRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_knowledge_spaces, 34);
-
-/**
- * @generated from message clara.v1.ListKnowledgePageCommentsResponse
- */
-export type ListKnowledgePageCommentsResponse = Message<"clara.v1.ListKnowledgePageCommentsResponse"> & {
-  /**
-   * @generated from field: repeated clara.v1.KnowledgeComment comments = 1;
-   */
-  comments: KnowledgeComment[];
-
-  /**
-   * @generated from field: string next_cursor = 2;
-   */
-  nextCursor: string;
-};
-
-/**
- * Describes the message clara.v1.ListKnowledgePageCommentsResponse.
- * Use `create(ListKnowledgePageCommentsResponseSchema)` to create a new message.
- */
-export const ListKnowledgePageCommentsResponseSchema: GenMessage<ListKnowledgePageCommentsResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_knowledge_spaces, 35);
-
-/**
- * @generated from message clara.v1.AddKnowledgePageCommentRequest
- */
-export type AddKnowledgePageCommentRequest = Message<"clara.v1.AddKnowledgePageCommentRequest"> & {
-  /**
-   * @generated from field: string space_id = 1;
-   */
-  spaceId: string;
-
-  /**
-   * @generated from field: string page_id = 2;
-   */
-  pageId: string;
-
-  /**
-   * @generated from field: string parent_id = 3;
-   */
-  parentId: string;
-
-  /**
-   * @generated from field: string body = 4;
-   */
-  body: string;
-};
-
-/**
- * Describes the message clara.v1.AddKnowledgePageCommentRequest.
- * Use `create(AddKnowledgePageCommentRequestSchema)` to create a new message.
- */
-export const AddKnowledgePageCommentRequestSchema: GenMessage<AddKnowledgePageCommentRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_knowledge_spaces, 36);
-
-/**
- * @generated from message clara.v1.ResolveKnowledgePageCommentRequest
- */
-export type ResolveKnowledgePageCommentRequest = Message<"clara.v1.ResolveKnowledgePageCommentRequest"> & {
-  /**
-   * @generated from field: string space_id = 1;
-   */
-  spaceId: string;
-
-  /**
-   * @generated from field: string page_id = 2;
-   */
-  pageId: string;
-
-  /**
-   * @generated from field: string comment_id = 3;
-   */
-  commentId: string;
-
-  /**
-   * @generated from field: bool resolved = 4;
-   */
-  resolved: boolean;
-};
-
-/**
- * Describes the message clara.v1.ResolveKnowledgePageCommentRequest.
- * Use `create(ResolveKnowledgePageCommentRequestSchema)` to create a new message.
- */
-export const ResolveKnowledgePageCommentRequestSchema: GenMessage<ResolveKnowledgePageCommentRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_knowledge_spaces, 37);
 
 /**
  * @generated from message clara.v1.KnowledgeAttachment
@@ -1154,7 +891,7 @@ export type KnowledgeAttachment = Message<"clara.v1.KnowledgeAttachment"> & {
  * Use `create(KnowledgeAttachmentSchema)` to create a new message.
  */
 export const KnowledgeAttachmentSchema: GenMessage<KnowledgeAttachment> = /*@__PURE__*/
-  messageDesc(file_clara_v1_knowledge_spaces, 38);
+  messageDesc(file_clara_v1_knowledge_spaces, 29);
 
 /**
  * @generated from message clara.v1.ListKnowledgeAttachmentsResponse
@@ -1171,7 +908,7 @@ export type ListKnowledgeAttachmentsResponse = Message<"clara.v1.ListKnowledgeAt
  * Use `create(ListKnowledgeAttachmentsResponseSchema)` to create a new message.
  */
 export const ListKnowledgeAttachmentsResponseSchema: GenMessage<ListKnowledgeAttachmentsResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_knowledge_spaces, 39);
+  messageDesc(file_clara_v1_knowledge_spaces, 30);
 
 /**
  * @generated from message clara.v1.CopyKnowledgeAttachmentRequest
@@ -1198,7 +935,7 @@ export type CopyKnowledgeAttachmentRequest = Message<"clara.v1.CopyKnowledgeAtta
  * Use `create(CopyKnowledgeAttachmentRequestSchema)` to create a new message.
  */
 export const CopyKnowledgeAttachmentRequestSchema: GenMessage<CopyKnowledgeAttachmentRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_knowledge_spaces, 40);
+  messageDesc(file_clara_v1_knowledge_spaces, 31);
 
 /**
  * @generated from message clara.v1.KnowledgeStepBatch
@@ -1230,7 +967,7 @@ export type KnowledgeStepBatch = Message<"clara.v1.KnowledgeStepBatch"> & {
  * Use `create(KnowledgeStepBatchSchema)` to create a new message.
  */
 export const KnowledgeStepBatchSchema: GenMessage<KnowledgeStepBatch> = /*@__PURE__*/
-  messageDesc(file_clara_v1_knowledge_spaces, 41);
+  messageDesc(file_clara_v1_knowledge_spaces, 32);
 
 /**
  * @generated from message clara.v1.ApplyKnowledgePageStepsRequest
@@ -1272,7 +1009,7 @@ export type ApplyKnowledgePageStepsRequest = Message<"clara.v1.ApplyKnowledgePag
  * Use `create(ApplyKnowledgePageStepsRequestSchema)` to create a new message.
  */
 export const ApplyKnowledgePageStepsRequestSchema: GenMessage<ApplyKnowledgePageStepsRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_knowledge_spaces, 42);
+  messageDesc(file_clara_v1_knowledge_spaces, 33);
 
 /**
  * @generated from message clara.v1.ApplyKnowledgePageStepsResponse
@@ -1294,7 +1031,7 @@ export type ApplyKnowledgePageStepsResponse = Message<"clara.v1.ApplyKnowledgePa
  * Use `create(ApplyKnowledgePageStepsResponseSchema)` to create a new message.
  */
 export const ApplyKnowledgePageStepsResponseSchema: GenMessage<ApplyKnowledgePageStepsResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_knowledge_spaces, 43);
+  messageDesc(file_clara_v1_knowledge_spaces, 34);
 
 /**
  * @generated from message clara.v1.WatchKnowledgePageRequest
@@ -1326,7 +1063,7 @@ export type WatchKnowledgePageRequest = Message<"clara.v1.WatchKnowledgePageRequ
  * Use `create(WatchKnowledgePageRequestSchema)` to create a new message.
  */
 export const WatchKnowledgePageRequestSchema: GenMessage<WatchKnowledgePageRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_knowledge_spaces, 44);
+  messageDesc(file_clara_v1_knowledge_spaces, 35);
 
 /**
  * @generated from message clara.v1.KnowledgePagePresence
@@ -1363,7 +1100,7 @@ export type KnowledgePagePresence = Message<"clara.v1.KnowledgePagePresence"> & 
  * Use `create(KnowledgePagePresenceSchema)` to create a new message.
  */
 export const KnowledgePagePresenceSchema: GenMessage<KnowledgePagePresence> = /*@__PURE__*/
-  messageDesc(file_clara_v1_knowledge_spaces, 45);
+  messageDesc(file_clara_v1_knowledge_spaces, 36);
 
 /**
  * @generated from message clara.v1.KnowledgePagePresenceList
@@ -1380,7 +1117,7 @@ export type KnowledgePagePresenceList = Message<"clara.v1.KnowledgePagePresenceL
  * Use `create(KnowledgePagePresenceListSchema)` to create a new message.
  */
 export const KnowledgePagePresenceListSchema: GenMessage<KnowledgePagePresenceList> = /*@__PURE__*/
-  messageDesc(file_clara_v1_knowledge_spaces, 46);
+  messageDesc(file_clara_v1_knowledge_spaces, 37);
 
 /**
  * @generated from message clara.v1.WatchKnowledgePageResponse
@@ -1415,7 +1152,7 @@ export type WatchKnowledgePageResponse = Message<"clara.v1.WatchKnowledgePageRes
  * Use `create(WatchKnowledgePageResponseSchema)` to create a new message.
  */
 export const WatchKnowledgePageResponseSchema: GenMessage<WatchKnowledgePageResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_knowledge_spaces, 47);
+  messageDesc(file_clara_v1_knowledge_spaces, 38);
 
 /**
  * @generated from message clara.v1.UpdateKnowledgePagePresenceRequest
@@ -1457,7 +1194,7 @@ export type UpdateKnowledgePagePresenceRequest = Message<"clara.v1.UpdateKnowled
  * Use `create(UpdateKnowledgePagePresenceRequestSchema)` to create a new message.
  */
 export const UpdateKnowledgePagePresenceRequestSchema: GenMessage<UpdateKnowledgePagePresenceRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_knowledge_spaces, 48);
+  messageDesc(file_clara_v1_knowledge_spaces, 39);
 
 /**
  * @generated from message clara.v1.OpenKnowledgePageChatResponse
@@ -1474,7 +1211,7 @@ export type OpenKnowledgePageChatResponse = Message<"clara.v1.OpenKnowledgePageC
  * Use `create(OpenKnowledgePageChatResponseSchema)` to create a new message.
  */
 export const OpenKnowledgePageChatResponseSchema: GenMessage<OpenKnowledgePageChatResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_knowledge_spaces, 49);
+  messageDesc(file_clara_v1_knowledge_spaces, 40);
 
 /**
  * 管理团队 Wiki 的页面、成员、协作编辑和站内邀请。
@@ -1703,56 +1440,6 @@ export const KnowledgeSpacesService: GenService<{
     output: typeof KnowledgeEmptySchema;
   },
   /**
-   * ListPageVersions 分页读取页面的历史版本。
-   *
-   * @generated from rpc clara.v1.KnowledgeSpacesService.ListPageVersions
-   */
-  listPageVersions: {
-    methodKind: "unary";
-    input: typeof ListKnowledgePageVersionsRequestSchema;
-    output: typeof ListKnowledgePageVersionsResponseSchema;
-  },
-  /**
-   * RestorePageVersion 将旧版本正文应用为新的协作变更。
-   *
-   * @generated from rpc clara.v1.KnowledgeSpacesService.RestorePageVersion
-   */
-  restorePageVersion: {
-    methodKind: "unary";
-    input: typeof RestoreKnowledgePageVersionRequestSchema;
-    output: typeof KnowledgePageSchema;
-  },
-  /**
-   * ListPageComments 分页读取页面评论和回复。
-   *
-   * @generated from rpc clara.v1.KnowledgeSpacesService.ListPageComments
-   */
-  listPageComments: {
-    methodKind: "unary";
-    input: typeof ListKnowledgePageCommentsRequestSchema;
-    output: typeof ListKnowledgePageCommentsResponseSchema;
-  },
-  /**
-   * AddPageComment 在页面上发起评论或回复。
-   *
-   * @generated from rpc clara.v1.KnowledgeSpacesService.AddPageComment
-   */
-  addPageComment: {
-    methodKind: "unary";
-    input: typeof AddKnowledgePageCommentRequestSchema;
-    output: typeof KnowledgeCommentSchema;
-  },
-  /**
-   * ResolvePageComment 解决或重新打开页面讨论。
-   *
-   * @generated from rpc clara.v1.KnowledgeSpacesService.ResolvePageComment
-   */
-  resolvePageComment: {
-    methodKind: "unary";
-    input: typeof ResolveKnowledgePageCommentRequestSchema;
-    output: typeof KnowledgeEmptySchema;
-  },
-  /**
    * ListAttachments 读取页面的附件列表。
    *
    * @generated from rpc clara.v1.KnowledgeSpacesService.ListAttachments
@@ -1805,9 +1492,10 @@ export const KnowledgeSpacesService: GenService<{
     output: typeof KnowledgeEmptySchema;
   },
   /**
-   * OpenPageChat 打开当前账号与指定页面绑定的私有对话。
+   * OpenPageChat 是旧客户端兼容入口，按页面上下文元信息恢复或创建普通可见会话。
    *
    * @generated from rpc clara.v1.KnowledgeSpacesService.OpenPageChat
+   * @deprecated
    */
   openPageChat: {
     methodKind: "unary";

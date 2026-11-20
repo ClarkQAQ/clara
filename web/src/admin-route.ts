@@ -1,9 +1,9 @@
-import { ClipboardList, Database, List, MessageCircleHeart, Network, Server, ShieldCheck } from 'lucide-react'
+import { ApiKeysIcon, FeedbackIcon, HistoryIcon, NotebookCheckIcon, RobotIcon, TerminalIcon, UsersIcon } from './openai-icons'
 
 export const adminNav=[
-  ['accounts','账号管理',ShieldCheck],['channels','模型渠道',Server],['models','模型',Network],
-  ['requests','请求日志',List],['feedback','回复评价',MessageCircleHeart],
-  ['audit','审计记录',ClipboardList],['diagnostics','部署诊断',Database],
+  ['accounts','账号管理',UsersIcon],['channels','模型渠道',ApiKeysIcon],['models','模型',RobotIcon],
+  ['requests','请求日志',HistoryIcon],['feedback','回复评价',FeedbackIcon],
+  ['audit','审计记录',NotebookCheckIcon],['diagnostics','部署诊断',TerminalIcon],
 ] as const
 
 export const adminSections = adminNav.map(([section]) => section)

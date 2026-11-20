@@ -12,7 +12,9 @@ import (
 	"path"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
+	"unicode/utf16"
 
 	"clara-cloud/internal/channel/wire"
 )
@@ -20,10 +22,27 @@ import (
 type Adapter struct {
 	base, token, peer string
 	client            *http.Client
+	identity          atomic.Pointer[botIdentity]
 }
 
 func New(base, token, peer string) *Adapter {
 	return &Adapter{base: strings.TrimRight(base, "/"), token: token, peer: peer, client: &http.Client{Timeout: 35 * time.Second}}
+}
+
+type botIdentity struct {
+	ID       int64
+	Username string
+}
+
+func (a *Adapter) Username() string {
+	if bot := a.identity.Load(); bot != nil {
+		return bot.Username
+	}
+	return ""
+}
+
+func (a *Adapter) ForPeer(peer string) wire.Adapter {
+	return &Adapter{base: a.base, token: a.token, peer: peer, client: a.client}
 }
 
 func (a *Adapter) request(ctx context.Context, method string, request any, response any) error {
@@ -57,24 +76,57 @@ func (a *Adapter) request(ctx context.Context, method string, request any, respo
 	return nil
 }
 
+type messageEntity struct {
+	Type           string
+	Offset, Length int
+	User           struct{ ID int64 }
+}
+
+type updateMessage struct {
+	ID   int64 `json:"message_id"`
+	Chat struct {
+		ID   int64
+		Type string
+	}
+	From struct {
+		IsBot bool `json:"is_bot"`
+	}
+	ReplyTo struct {
+		From struct{ ID int64 }
+	} `json:"reply_to_message"`
+	Text            string
+	Caption         string
+	Entities        []messageEntity
+	CaptionEntities []messageEntity `json:"caption_entities"`
+	Document        *struct {
+		ID   string `json:"file_id"`
+		Name string `json:"file_name"`
+		Mime string `json:"mime_type"`
+	}
+	Photo []struct {
+		ID string `json:"file_id"`
+	}
+}
+
 func (a *Adapter) Receive(ctx context.Context, cursor string, emit wire.Receiver) (string, error) {
+	bot := a.identity.Load()
+	shared := a.peer == ""
+	if shared && bot == nil {
+		bot = &botIdentity{}
+		if err := a.request(ctx, "getMe", struct{}{}, bot); err != nil {
+			return cursor, err
+		}
+		tokenID, _, _ := strings.Cut(a.token, ":")
+		configuredID, _ := strconv.ParseInt(tokenID, 10, 64)
+		if bot.ID <= 0 || bot.ID != configuredID || bot.Username == "" {
+			return cursor, fmt.Errorf("Telegram returned an invalid bot identity")
+		}
+		a.identity.Store(bot)
+	}
 	offset, _ := strconv.ParseInt(cursor, 10, 64)
 	var updates []struct {
 		ID      int64 `json:"update_id"`
-		Message *struct {
-			ID       int64 `json:"message_id"`
-			Chat     struct{ ID int64 }
-			Text     string
-			Caption  string
-			Document *struct {
-				ID   string `json:"file_id"`
-				Name string `json:"file_name"`
-				Mime string `json:"mime_type"`
-			}
-			Photo []struct {
-				ID string `json:"file_id"`
-			}
-		}
+		Message *updateMessage
 	}
 	if err := a.request(ctx, "getUpdates", map[string]any{"offset": offset, "timeout": 25, "allowed_updates": []string{"message"}}, &updates); err != nil {
 		return cursor, err
@@ -82,42 +134,133 @@ func (a *Adapter) Receive(ctx context.Context, cursor string, emit wire.Receiver
 	for _, update := range updates {
 		offset = max(offset, update.ID+1)
 		message := update.Message
-		if message == nil || strconv.FormatInt(message.Chat.ID, 10) != a.peer {
+		if message == nil || message.From.IsBot || message.Chat.ID == 0 {
 			continue
 		}
-		text := strings.TrimSpace(message.Text)
+		peer := strconv.FormatInt(message.Chat.ID, 10)
+		group := message.Chat.Type == "group" || message.Chat.Type == "supergroup"
+		if (shared && !group && message.Chat.Type != "private") || (!shared && peer != a.peer) {
+			continue
+		}
+		plain := strings.TrimSpace(message.Text)
+		text := plain
 		if text == "" {
 			text = strings.TrimSpace(message.Caption)
 		}
-		var files []wire.File
-		if message.Document != nil {
-			data, err := a.download(ctx, message.Document.ID)
-			if err != nil {
-				return cursor, err
-			}
-			files = append(files, wire.File{Name: message.Document.Name, Mime: message.Document.Mime, Body: data})
-		} else if count := len(message.Photo); count > 0 {
-			data, err := a.download(ctx, message.Photo[count-1].ID)
-			if err != nil {
-				return cursor, err
-			}
-			files = append(files, wire.File{Name: "photo.jpg", Mime: "image/jpeg", Body: data})
-		}
-		if text == "" && len(files) == 0 {
+		collect := a.mediaCollector(message)
+		if text == "" && collect == nil {
 			continue
 		}
-		if err := emit(wire.Inbound{ID: strconv.FormatInt(update.ID, 10), Peer: a.peer, Text: text, ReplyKey: strconv.FormatInt(message.ID, 10), Files: files}); err != nil {
+		reply := strconv.FormatInt(message.ID, 10)
+		inbound := wire.Inbound{
+			ID: strconv.FormatInt(update.ID, 10), Peer: peer, Text: text, ReplyKey: reply,
+			Group: group, Directed: !group, PairingText: plain, Collect: collect,
+		}
+		if shared {
+			if !message.setAddressing(bot, &inbound) {
+				continue
+			}
+			inbound.Respond = func(ctx context.Context, text string) error {
+				return a.sendTo(ctx, peer, reply, text)
+			}
+		} else if collect != nil {
+			files, err := collect(ctx)
+			if err != nil {
+				return cursor, err
+			}
+			inbound.Files, inbound.Collect = files, nil
+		}
+		if err := emit(inbound); err != nil {
 			return cursor, err
 		}
 	}
 	return strconv.FormatInt(offset, 10), nil
 }
 
+func (m *updateMessage) setAddressing(bot *botIdentity, inbound *wire.Inbound) bool {
+	for command := range strings.FieldsSeq(inbound.PairingText) {
+		name, target, hasTarget := strings.Cut(command, "@")
+		if !strings.EqualFold(name, "/pair") {
+			break
+		}
+		if (hasTarget && !strings.EqualFold(target, bot.Username)) || (!hasTarget && inbound.Group) {
+			return false
+		}
+		inbound.Directed = true
+		inbound.PairingCommand = true
+		inbound.PairingText = strings.TrimSpace(inbound.PairingText[len(command):])
+		return true
+	}
+	inbound.Directed = !inbound.Group || m.directedAt(bot)
+	return true
+}
+
+func (m *updateMessage) directedAt(bot *botIdentity) bool {
+	if m.ReplyTo.From.ID == bot.ID {
+		return true
+	}
+	text, entities := m.Text, m.Entities
+	if text == "" {
+		text, entities = m.Caption, m.CaptionEntities
+	}
+	units := utf16.Encode([]rune(text))
+	for _, entity := range entities {
+		if entity.Type == "text_mention" && entity.User.ID == bot.ID {
+			return true
+		}
+		if entity.Offset < 0 || entity.Offset >= len(units) || entity.Length <= 0 || entity.Length > len(units)-entity.Offset {
+			continue
+		}
+		if entity.Type != "mention" && entity.Type != "bot_command" {
+			continue
+		}
+		value := string(utf16.Decode(units[entity.Offset : entity.Offset+entity.Length]))
+		if entity.Type == "bot_command" && entity.Offset == 0 {
+			_, target, found := strings.Cut(value, "@")
+			if found && strings.EqualFold(target, bot.Username) {
+				return true
+			}
+		}
+		if entity.Type == "mention" && strings.EqualFold(value, "@"+bot.Username) {
+			return true
+		}
+	}
+	return false
+}
+
+func (a *Adapter) mediaCollector(message *updateMessage) func(context.Context) ([]wire.File, error) {
+	var key string
+	var file wire.File
+	if message.Document != nil {
+		key = message.Document.ID
+		file.Name, file.Mime = message.Document.Name, message.Document.Mime
+	} else if count := len(message.Photo); count > 0 {
+		key = message.Photo[count-1].ID
+		file.Name, file.Mime = "photo.jpg", "image/jpeg"
+	}
+	if key == "" {
+		return nil
+	}
+	return func(ctx context.Context) ([]wire.File, error) {
+		data, err := a.download(ctx, key)
+		if err != nil {
+			return nil, err
+		}
+		result := file
+		result.Body = data
+		return []wire.File{result}, nil
+	}
+}
+
 func (a *Adapter) Send(ctx context.Context, reply, text string) error {
+	return a.sendTo(ctx, a.peer, reply, text)
+}
+
+func (a *Adapter) sendTo(ctx context.Context, peer, reply, text string) error {
 	content := []rune(text)
 	for len(content) > 0 {
 		n := min(2000, len(content))
-		params := map[string]any{"chat_id": a.peer, "text": string(content[:n])}
+		params := map[string]any{"chat_id": peer, "text": string(content[:n])}
 		if replyID, err := strconv.ParseInt(reply, 10, 64); err == nil {
 			params["reply_parameters"] = map[string]any{"message_id": replyID, "allow_sending_without_reply": true}
 		}

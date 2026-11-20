@@ -1,13 +1,13 @@
-import { useDeferredValue, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useDeferredValue, useEffect, useId, useLayoutEffect, useRef, useState, type ComponentType, type ReactNode, type SVGProps } from 'react'
 import { createPortal } from 'react-dom'
-import { FileText, Layers, Search, type LucideIcon } from 'lucide-react'
 import { dropdownKey } from './dropdown'
 import type { KnowledgeSelection } from './knowledge-api'
 import { useKnowledgeSearch, useKnowledgeSpaces } from './knowledge-data'
+import { FileIcon, SearchIcon, StackIcon } from './openai-icons'
 
 type Anchor = Pick<DOMRect, 'left' | 'right' | 'top' | 'bottom'>
 export type EditorAnchor = () => Anchor | undefined
-export type EditorPopupItem = {id: string; label: string; icon: LucideIcon; detail?: string; action: () => void}
+export type EditorPopupItem = {id: string; label: string; icon: ComponentType<SVGProps<SVGSVGElement>>; detail?: string; action: () => void}
 export type EditorPopupKind = 'blocks' | 'reference'
 
 export function EditorPopover({anchor, above = false, close, className, children}: {
@@ -87,7 +87,7 @@ export function EditorSuggestions({kind, anchor, commands, pick, dismiss}: {
   const loading = reference && (term !== deferred || directory.busy)
   const items: EditorPopupItem[] = reference ? [] : commands.filter(item => item.label.toLocaleLowerCase().includes(term))
   function add(item: KnowledgeSelection) {
-    items.push({id: item.pageId || item.spaceId, label: item.title, icon: item.pageId ? FileText : Layers,
+    items.push({id: item.pageId || item.spaceId, label: item.title, icon: item.pageId ? FileIcon : StackIcon,
       detail:item.spaceName, action:() => pick(item)})
   }
   if (reference && term === deferred) {
@@ -121,7 +121,7 @@ export function EditorSuggestions({kind, anchor, commands, pick, dismiss}: {
 
   const label = reference ? '引用 Wiki 页面或空间' : '插入内容块'
   return <EditorPopover anchor={anchor} close={() => dismiss(false)} className="wiki-editor-suggestions">
-    <label className="wiki-editor-suggestion-search"><Search aria-hidden="true" />
+    <label className="wiki-editor-suggestion-search"><SearchIcon />
       <input ref={input} role="combobox" aria-label={label} aria-expanded="true" aria-autocomplete="list" aria-controls={id}
         aria-activedescendant={items.length ? id + '-' + current : undefined} value={query}
         placeholder={reference ? '搜索 Wiki 页面或空间' : '查找内容块'}

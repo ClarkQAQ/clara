@@ -43,4 +43,4 @@ protoc --proto_path=proto --fatal_warnings \
     --openapi_opt=enable_rpc_deprecation=true \
     --openapi_opt=enable_field_deprecation=true \
     --openapi_opt=use_allof_for_refs=true \
-    proto/clara/v1/cloud.proto proto/clara/v1/knowledge_spaces.proto
+    proto/clara/v1/cloud.proto proto/clara/v1/knowledge_spaces.proto proto/clara/v1/account_storage.proto

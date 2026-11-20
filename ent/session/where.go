@@ -79,6 +79,11 @@ func OriginID(v string) predicate.Session {
 	return predicate.Session(sql.FieldEQ(FieldOriginID, v))
 }
 
+// SecurityVerifiedAt applies equality check predicate on the "security_verified_at" field. It's identical to SecurityVerifiedAtEQ.
+func SecurityVerifiedAt(v int64) predicate.Session {
+	return predicate.Session(sql.FieldEQ(FieldSecurityVerifiedAt, v))
+}
+
 // AccountIDEQ applies the EQ predicate on the "account_id" field.
 func AccountIDEQ(v string) predicate.Session {
 	return predicate.Session(sql.FieldEQ(FieldAccountID, v))
@@ -247,6 +252,46 @@ func OriginIDEqualFold(v string) predicate.Session {
 // OriginIDContainsFold applies the ContainsFold predicate on the "origin_id" field.
 func OriginIDContainsFold(v string) predicate.Session {
 	return predicate.Session(sql.FieldContainsFold(FieldOriginID, v))
+}
+
+// SecurityVerifiedAtEQ applies the EQ predicate on the "security_verified_at" field.
+func SecurityVerifiedAtEQ(v int64) predicate.Session {
+	return predicate.Session(sql.FieldEQ(FieldSecurityVerifiedAt, v))
+}
+
+// SecurityVerifiedAtNEQ applies the NEQ predicate on the "security_verified_at" field.
+func SecurityVerifiedAtNEQ(v int64) predicate.Session {
+	return predicate.Session(sql.FieldNEQ(FieldSecurityVerifiedAt, v))
+}
+
+// SecurityVerifiedAtIn applies the In predicate on the "security_verified_at" field.
+func SecurityVerifiedAtIn(vs ...int64) predicate.Session {
+	return predicate.Session(sql.FieldIn(FieldSecurityVerifiedAt, vs...))
+}
+
+// SecurityVerifiedAtNotIn applies the NotIn predicate on the "security_verified_at" field.
+func SecurityVerifiedAtNotIn(vs ...int64) predicate.Session {
+	return predicate.Session(sql.FieldNotIn(FieldSecurityVerifiedAt, vs...))
+}
+
+// SecurityVerifiedAtGT applies the GT predicate on the "security_verified_at" field.
+func SecurityVerifiedAtGT(v int64) predicate.Session {
+	return predicate.Session(sql.FieldGT(FieldSecurityVerifiedAt, v))
+}
+
+// SecurityVerifiedAtGTE applies the GTE predicate on the "security_verified_at" field.
+func SecurityVerifiedAtGTE(v int64) predicate.Session {
+	return predicate.Session(sql.FieldGTE(FieldSecurityVerifiedAt, v))
+}
+
+// SecurityVerifiedAtLT applies the LT predicate on the "security_verified_at" field.
+func SecurityVerifiedAtLT(v int64) predicate.Session {
+	return predicate.Session(sql.FieldLT(FieldSecurityVerifiedAt, v))
+}
+
+// SecurityVerifiedAtLTE applies the LTE predicate on the "security_verified_at" field.
+func SecurityVerifiedAtLTE(v int64) predicate.Session {
+	return predicate.Session(sql.FieldLTE(FieldSecurityVerifiedAt, v))
 }
 
 // HasAccount applies the HasEdge predicate on the "account" edge.

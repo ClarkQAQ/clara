@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"time"
 
@@ -20,8 +21,8 @@ var ErrTemporaryConversation = errors.New("请先将临时聊天保存到历史�
 
 const temporaryConversationIdleLimit = 24 * time.Hour
 
-func (s *Service) CreateTemporaryConversation(ctx context.Context, account, title, request string) (*ent.Conversation, error) {
-	return s.createConversation(ctx, account, title, false, "", request, true, ModelSelection{})
+func (s *Service) CreateTemporaryConversation(ctx context.Context, account, title, request string, meta ...json.RawMessage) (*ent.Conversation, error) {
+	return s.createConversation(ctx, account, title, false, "", request, true, ModelSelection{}, meta...)
 }
 
 func (s *Service) SaveTemporaryConversation(ctx context.Context, account, id string) (*ent.Conversation, error) {

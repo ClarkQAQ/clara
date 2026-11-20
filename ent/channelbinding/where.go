@@ -74,6 +74,11 @@ func Peer(v string) predicate.ChannelBinding {
 	return predicate.ChannelBinding(sql.FieldEQ(FieldPeer, v))
 }
 
+// BotID applies equality check predicate on the "bot_id" field. It's identical to BotIDEQ.
+func BotID(v string) predicate.ChannelBinding {
+	return predicate.ChannelBinding(sql.FieldEQ(FieldBotID, v))
+}
+
 // Credential applies equality check predicate on the "credential" field. It's identical to CredentialEQ.
 func Credential(v []byte) predicate.ChannelBinding {
 	return predicate.ChannelBinding(sql.FieldEQ(FieldCredential, v))
@@ -242,6 +247,71 @@ func PeerEqualFold(v string) predicate.ChannelBinding {
 // PeerContainsFold applies the ContainsFold predicate on the "peer" field.
 func PeerContainsFold(v string) predicate.ChannelBinding {
 	return predicate.ChannelBinding(sql.FieldContainsFold(FieldPeer, v))
+}
+
+// BotIDEQ applies the EQ predicate on the "bot_id" field.
+func BotIDEQ(v string) predicate.ChannelBinding {
+	return predicate.ChannelBinding(sql.FieldEQ(FieldBotID, v))
+}
+
+// BotIDNEQ applies the NEQ predicate on the "bot_id" field.
+func BotIDNEQ(v string) predicate.ChannelBinding {
+	return predicate.ChannelBinding(sql.FieldNEQ(FieldBotID, v))
+}
+
+// BotIDIn applies the In predicate on the "bot_id" field.
+func BotIDIn(vs ...string) predicate.ChannelBinding {
+	return predicate.ChannelBinding(sql.FieldIn(FieldBotID, vs...))
+}
+
+// BotIDNotIn applies the NotIn predicate on the "bot_id" field.
+func BotIDNotIn(vs ...string) predicate.ChannelBinding {
+	return predicate.ChannelBinding(sql.FieldNotIn(FieldBotID, vs...))
+}
+
+// BotIDGT applies the GT predicate on the "bot_id" field.
+func BotIDGT(v string) predicate.ChannelBinding {
+	return predicate.ChannelBinding(sql.FieldGT(FieldBotID, v))
+}
+
+// BotIDGTE applies the GTE predicate on the "bot_id" field.
+func BotIDGTE(v string) predicate.ChannelBinding {
+	return predicate.ChannelBinding(sql.FieldGTE(FieldBotID, v))
+}
+
+// BotIDLT applies the LT predicate on the "bot_id" field.
+func BotIDLT(v string) predicate.ChannelBinding {
+	return predicate.ChannelBinding(sql.FieldLT(FieldBotID, v))
+}
+
+// BotIDLTE applies the LTE predicate on the "bot_id" field.
+func BotIDLTE(v string) predicate.ChannelBinding {
+	return predicate.ChannelBinding(sql.FieldLTE(FieldBotID, v))
+}
+
+// BotIDContains applies the Contains predicate on the "bot_id" field.
+func BotIDContains(v string) predicate.ChannelBinding {
+	return predicate.ChannelBinding(sql.FieldContains(FieldBotID, v))
+}
+
+// BotIDHasPrefix applies the HasPrefix predicate on the "bot_id" field.
+func BotIDHasPrefix(v string) predicate.ChannelBinding {
+	return predicate.ChannelBinding(sql.FieldHasPrefix(FieldBotID, v))
+}
+
+// BotIDHasSuffix applies the HasSuffix predicate on the "bot_id" field.
+func BotIDHasSuffix(v string) predicate.ChannelBinding {
+	return predicate.ChannelBinding(sql.FieldHasSuffix(FieldBotID, v))
+}
+
+// BotIDEqualFold applies the EqualFold predicate on the "bot_id" field.
+func BotIDEqualFold(v string) predicate.ChannelBinding {
+	return predicate.ChannelBinding(sql.FieldEqualFold(FieldBotID, v))
+}
+
+// BotIDContainsFold applies the ContainsFold predicate on the "bot_id" field.
+func BotIDContainsFold(v string) predicate.ChannelBinding {
+	return predicate.ChannelBinding(sql.FieldContainsFold(FieldBotID, v))
 }
 
 // CredentialEQ applies the EQ predicate on the "credential" field.

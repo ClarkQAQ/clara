@@ -2,10 +2,9 @@ import React, { lazy, Suspense, useCallback, useEffect, useEffectEvent, useImper
 import { createRoot } from 'react-dom/client'
 import { createPortal, flushSync } from 'react-dom'
 import {
-  Archive, ArrowDown, ArrowLeft, ArrowUp, Bookmark, File, Folder, History, House, MessageCircleDashed,
-  List, LogOut, Monitor, MoreHorizontal, LayoutGrid, Palette, Database, Link2, Shield, Image, BookOpen, Brain, RotateCcw, Pause, SlidersHorizontal, PanelLeft, Plus, Search,
-  Settings, Volume2, Play, Square, SquarePen, Trash2, X, Reply, Workflow, ChevronDown, ChevronRight, Lock, LockOpen, GitBranch, Lightbulb,
-  Layers, ListTree, MessageSquarePlus, Minimize2, ShieldCheck, Target,
+  Bookmark, List, LogOut, Image, Brain, RotateCcw,
+  Play, SquarePen, X, Reply, ChevronDown, ChevronRight, Lock, LockOpen, GitBranch, Lightbulb,
+  KeyRound, ListTree, MessageSquarePlus, Minimize2, ShieldCheck, Target,
 } from 'lucide-react'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { api, apiURL, download, fileRequest, tokenKey, uploadResource } from './api'
@@ -19,6 +18,7 @@ import type { SidebarGroup } from './rpc/clara/v1/preferences_pb'
 import type { Device, File as ClaraFile, Skill } from './rpc/clara/v1/workspace_pb'
 import type { ListModelsResponse } from './rpc/clara/v1/models_pb'
 import { AccountSettings, browserToken } from './account'
+import { assertPasskey, passkeyError, readSecurityReturn, supportsPasskeys, type SecurityReturn } from './account-security-auth'
 import { NavGroup, NavSearch } from './panels'
 import { adminNav, adminPath, adminSection, pendingAdminLogin, rememberedAdminSection, type AdminSection } from './admin-route'
 import { Integrations, channelPlatforms } from './integrations'
@@ -35,8 +35,12 @@ import { AutomationSidebar, AutomationSidebarTools, useAutomationSidebar } from 
 import { GlobalInstructions, ImportantMemory } from './global-instructions'
 import { SkillsPage, StickersPage, TrashPage } from './library-assets'
 import { MemoryPage } from './memory-library'
+import { SharedStoragePage, StorageShareDialog } from './storage-sharing'
 import { type KnowledgeSelection } from './knowledge-api'
 import { KnowledgePicker } from './knowledge-picker'
+import { KnowledgeChatTargetContext, conversationKnowledgeContext, isKnowledgeChatCandidate, knowledgeChatChoices, knowledgeChatMeta, type KnowledgeChatReference, type KnowledgeChatTarget } from './knowledge-chat-context'
+import { KnowledgeChatWindow } from './knowledge-chat-window'
+import { refreshKnowledgeDirectory } from './knowledge-data'
 import { KnowledgeCreateMenu, type KnowledgeCreateAction } from './knowledge-create-menu'
 import { confirmKnowledgeNavigation, knowledgePath, knowledgeRoute, type KnowledgeRoute, type LibrarySection } from './knowledge-route'
 import { defaultChoice, resolveModelChoice, type ModelChoice } from './reasoning'
@@ -59,6 +63,13 @@ import { useComposerLayout } from './composer-layout'
 import { ChatSearch } from './chat-search'
 import { ConversationContext } from './conversation-context'
 import { TooltipButton } from './tooltip'
+import {
+  ArchiveIcon, ArrowDownIcon, ArrowLeftIcon, ArrowUpIcon, BookOpenIcon, ClockIcon, ComposeIcon, ComposerPlusIcon,
+  CopyIcon, DesktopIcon, DotsIcon, EditIcon, FileIcon, FolderIcon, FoldersIcon, HomeFilledIcon,
+  HomeIcon, LinkIcon, PaletteIcon, PaperclipIcon, PauseIcon, SearchIcon, SettingsIcon, SettingsSliderIcon,
+  ShieldLockIcon, SidebarIcon, SpeakerIcon, StackIcon, StopIcon, StorageIcon, TemporaryChatIcon, TrashIcon,
+  UsersIcon, VoiceIcon,
+} from './openai-icons'
 import './style.css'
 import './knowledge-spaces.css'
 import './agent-timeline.css'
@@ -96,15 +107,15 @@ const KnowledgeCreateDialog = lazy(() => import('./knowledge-spaces').then(modul
 type WorkspacePage = Exclude<NavigationArea, 'spaces'> | 'settings' | 'archive'
 type Page = WorkspacePage | 'spaces' | 'admin'
 const personalSettingsSections=[
-  ['general','常规',Settings],['personalization','个性化',SlidersHorizontal],['appearance','外观',Palette],['account','账号与安全',Shield],
-  ['archive','已归档的聊天',Archive],['voice','语音',Volume2],['storage','存储',Database],
+  ['general','常规',SettingsIcon],['personalization','个性化',SettingsSliderIcon],['appearance','外观',PaletteIcon],['account','账号与安全',ShieldLockIcon],
+  ['archive','已归档的聊天',ArchiveIcon],['voice','语音',VoiceIcon],['storage','存储',StorageIcon],
 ] as const
 const integrationSettingsSections=[
-  ['channels','渠道',Link2],['devices','设备',Monitor],
+  ['channels','渠道',LinkIcon],['devices','设备',DesktopIcon],
 ] as const
 const settingsSections=[...personalSettingsSections,...integrationSettingsSections] as const
 type Section = typeof settingsSections[number][0]
-const managedLibraryPages = {skills:SkillsPage, stickers:StickersPage, memory:MemoryPage}
+const managedLibraryPages = {skills:SkillsPage, stickers:StickersPage, memory:MemoryPage, shared:SharedStoragePage}
 type FileCreateActions = {folder: () => void; upload: () => void}
 const pageNames:Record<Page,string>={chat:'Clara',settings:'设置',spaces:'资料空间',archive:'设置',schedule:'自动化',admin:'管理'}
 type AgentKind='clara'|'chat'
@@ -143,8 +154,8 @@ function ClaraMark({ size = '', color = 'blue' }: {size?: string;color?:string})
 
 function Login({ onLogin, notice }: {onLogin: (account: Account) => void; notice?:string}) {
   const [register, setRegister] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [methods, setMethods] = useState({registration:false, oidc:[] as string[]})
+  const [busy, setBusy] = useState<'password' | 'passkey'>()
+  const [methods, setMethods] = useState({registration:false, oidc:[] as string[], passkeysEnabled:false, passkeyOrigin:''})
   const report = useErrorReporter()
   useEffect(() => {
     const controller = new AbortController()
@@ -154,22 +165,28 @@ function Login({ onLogin, notice }: {onLogin: (account: Account) => void; notice
     return () => controller.abort()
   }, [report])
   const [error, setError] = useState('')
-  async function submit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const form = new FormData(event.currentTarget)
-    const payload = {email: String(form.get('email')), password: String(form.get('password'))}
-    setBusy(true)
+  async function signIn(method: 'password' | 'passkey', action: () => Promise<{account?: Account; token: string}>) {
+    if (busy) return
+    setBusy(method)
     setError('')
     try {
-      const result = register ? await api.register(payload) : await api.login(payload)
+      const result = await action()
       if (!result.account) throw new Error('无法读取账号')
       sessionStorage.removeItem(tokenKey)
       localStorage.setItem(tokenKey, result.token)
       onLogin(result.account)
     } catch (reason) {
-      if (isFormError(reason) || ConnectError.from(reason).code === Code.Unauthenticated) setError(errorMessage(reason))
+      const browserError = method === 'passkey' ? passkeyError(reason) : undefined
+      if (browserError) setError(browserError)
+      else if (isFormError(reason) || ConnectError.from(reason).code === Code.Unauthenticated) setError(errorMessage(reason))
       else report(reason)
-    } finally { setBusy(false) }
+    } finally { setBusy(undefined) }
+  }
+  function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const form = new FormData(event.currentTarget)
+    const payload = {email: String(form.get('email')), password: String(form.get('password'))}
+    void signIn('password', () => register ? api.register(payload) : api.login(payload))
   }
   return <main className="login">
     <form onSubmit={submit} className="login-card">
@@ -179,8 +196,12 @@ function Login({ onLogin, notice }: {onLogin: (account: Account) => void; notice
       <label>邮箱<input type="email" name="email" required autoComplete="username" /></label>
       <label>密码<input type="password" name="password" required autoComplete={register ? 'new-password' : 'current-password'} /></label>
       {(error||notice) && <div role="alert" className="error">{error||notice}</div>}
-      <button className="primary" disabled={busy}>{register ? '注册' : '登录'}</button>
-      {methods.registration && <button type="button" className="plain" onClick={() => {setRegister(!register); setError('')}}>{register ? '已有账号？登录' : '没有账号？注册'}</button>}
+      <button className="primary" disabled={!!busy}>{register ? '注册' : '登录'}</button>
+      {!register && methods.passkeysEnabled && supportsPasskeys(methods.passkeyOrigin) && <button type="button" className="chip login-passkey" disabled={!!busy}
+        onClick={() => void signIn('passkey', async () => api.finishPasskeyLogin(await assertPasskey('login')))}>
+        <KeyRound aria-hidden="true" />{busy === 'passkey' ? '正在验证通行密钥…' : '使用通行密钥登录'}
+      </button>}
+      {methods.registration && <button type="button" className="plain" disabled={!!busy} onClick={() => {setRegister(!register); setError('')}}>{register ? '已有账号？登录' : '没有账号？注册'}</button>}
       {!register && methods.oidc.map(name => <a className="chip" key={name} href={apiURL('/oidc/' + encodeURIComponent(name) + '/start').href} onClick={() => {
         const path = location.pathname
         if (path === '/admin' || adminSection(path)) sessionStorage.setItem(pendingAdminLogin, path)
@@ -194,7 +215,7 @@ function conversationHash(id: string) {
   return id ? '#chat=' + encodeURIComponent(id) : ''
 }
 
-function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, openAdmin, leaveAdmin, spaceRoute, updateSpaceRoute }: {
+function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, openAdmin, leaveAdmin, spaceRoute, updateSpaceRoute, securityReturn, consumeSecurityReturn }: {
   account: Account
   setAccount: (value: Account | undefined) => void
   workspaceHash: string
@@ -204,15 +225,23 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
   leaveAdmin: () => void
   spaceRoute?: KnowledgeRoute
   updateSpaceRoute: (route?: KnowledgeRoute) => void
+  securityReturn?: SecurityReturn
+  consumeSecurityReturn: () => void
 }) {
   const [active, setActive] = useState(() => new URLSearchParams(workspaceHash.slice(1)).get('chat') ?? '')
   const [draftProject, setDraftProject] = useState('')
-  const [workspacePage, setPage] = useState<WorkspacePage>('chat')
+  const [workspacePage, setPage] = useState<WorkspacePage>(() => securityReturn ? 'settings' : 'chat')
   const page=admin?'admin':spaceRoute?'spaces':workspacePage
-  const currentChat = page === 'chat' ? active : ''
+  const [knowledgeTarget, setKnowledgeTarget] = useState<KnowledgeChatTarget>()
+  const [homeKnowledgeContext, setHomeKnowledgeContext] = useState<KnowledgeChatReference>()
+  const [chatKnowledgeContext, setChatKnowledgeContext] = useState<{id: string; context: KnowledgeChatReference}>()
+  const [dockSpace, setDockSpace] = useState('')
+  const [dockExpanded, setDockExpanded] = useState(false)
+  const dock = page === 'spaces' && !!knowledgeTarget && knowledgeTarget.spaceId === spaceRoute?.spaceId
+  const currentChat = page === 'chat' || dock && dockExpanded ? active : ''
   const { conversations, activities, sidebar: projects, sidebarSettings, ready: workspaceReady,
     notices, foreground, markRead, dismiss, subscribeTimeline } = useConversationWorkspace(currentChat)
-  const [section,setSection]=useState<Section>('general')
+  const [section,setSection]=useState<Section>(() => securityReturn ? 'account' : 'general')
   const [settingsTerm,setSettingsTerm]=useState('')
   const [adminTerm,setAdminTerm]=useState('')
   const [librarySection,setLibrarySection]=useState<LibrarySection>('files')
@@ -263,6 +292,46 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
   const clara = conversations.find(item => item.clara)
   const listedActive = conversations.find(item => item.id === active)
   const current = temporaryChat ?? listedActive ?? (openingChat?.id === active ? openingChat : undefined)
+  const dockChats = useMemo(() => knowledgeChatChoices(conversations, knowledgeTarget?.spaceId ?? ''), [conversations, knowledgeTarget?.spaceId])
+  useEffect(() => {
+    if (page !== 'spaces' || !spaceRoute?.spaceId) setDockSpace('')
+  }, [page, spaceRoute?.spaceId])
+  useLayoutEffect(() => {
+    if (!dock || !workspaceReady || !knowledgeTarget || dockSpace === knowledgeTarget.spaceId) return
+    const sameConversation = current && isKnowledgeChatCandidate(current) && (
+      conversationKnowledgeContext(current)?.spaceId === knowledgeTarget.spaceId ||
+      (chatKnowledgeContext?.id === current.id && chatKnowledgeContext.context.spaceId === knowledgeTarget.spaceId)
+    )
+    const sameDraft = !active && homeKnowledgeContext?.spaceId === knowledgeTarget.spaceId
+    if (sameConversation || sameDraft) {
+      setDockSpace(knowledgeTarget.spaceId)
+      return
+    }
+    const recent = dockChats.related[0]
+    setDockSpace(knowledgeTarget.spaceId)
+    setActive(recent?.id ?? '')
+    setOpeningChat(undefined)
+    setDraftProject('')
+    setTimelineTitle(undefined)
+    setHomeKnowledgeContext({spaceId: knowledgeTarget.spaceId, pageId: knowledgeTarget.pageId ?? ''})
+    setHomeDraft(value => value + 1)
+    draft.current = undefined
+    updateWorkspace(recent?.id ?? '')
+  }, [dock, workspaceReady, knowledgeTarget?.spaceId, dockSpace, dockChats.related, updateWorkspace, current, active, chatKnowledgeContext, homeKnowledgeContext?.spaceId])
+  useLayoutEffect(() => {
+    if (!dock || !current || !knowledgeTarget || dockSpace !== knowledgeTarget.spaceId) return
+    setChatKnowledgeContext({id: current.id, context: {spaceId: knowledgeTarget.spaceId, pageId: knowledgeTarget.pageId ?? ''}})
+  }, [dock, current?.id, knowledgeTarget?.spaceId, knowledgeTarget?.pageId, dockSpace])
+  const lastDockReply = useRef<{id: string; sequence: bigint; state?: string} | undefined>(undefined)
+  const dockReply = activities.get(active)?.latestReplySequence ?? 0n
+  const dockActivity = activities.get(active)?.state
+  useEffect(() => {
+    const previous = lastDockReply.current
+    lastDockReply.current = {id: active, sequence: dockReply, state: dockActivity}
+    const started = (dockActivity === 'running' || dockActivity === 'queued') && dockActivity !== previous?.state
+    if (dock && previous?.id === active && (dockReply > previous.sequence || started) &&
+      !knowledgeTarget?.editorRoot?.current?.contains(document.activeElement)) setDockExpanded(true)
+  }, [dock, active, dockReply, dockActivity, knowledgeTarget?.editorRoot])
   const clearActive = useCallback(() => {
     setActive('')
     setOpeningChat(undefined)
@@ -436,6 +505,7 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
     if (spaceRoute) updateSpaceRoute()
     setPage(next)
     if (next==='chat') {
+      setChatKnowledgeContext(undefined)
       if (id !== current?.id) setTimelineTitle(undefined)
       setActive(id)
       setOpeningChat(opening)
@@ -443,9 +513,43 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
       updateWorkspace(id)
       if(!id) {
         setHomeDraft(value=>value+1)
+        setHomeKnowledgeContext(undefined)
         draft.current = undefined
       }
     }
+  }
+
+  function newDockChat() {
+    navigationVersion.current++
+    setActive('')
+    setOpeningChat(undefined)
+    setDraftProject('')
+    setTimelineTitle(undefined)
+    setHomeDraft(value => value + 1)
+    setHomeKnowledgeContext(knowledgeTarget ? {spaceId: knowledgeTarget.spaceId, pageId: knowledgeTarget.pageId ?? ''} : undefined)
+    draft.current = undefined
+    updateWorkspace('')
+    setDockExpanded(false)
+  }
+
+  function selectDockChat(id: string) {
+    setDockExpanded(true)
+    if (id === active) return
+    navigationVersion.current++
+    setActive(id)
+    setOpeningChat(undefined)
+    setDraftProject('')
+    setTimelineTitle(undefined)
+    draft.current = undefined
+    updateWorkspace(id)
+  }
+
+  function openDockFull() {
+    if (!confirmKnowledgeNavigation()) return
+    prepareNavigation()
+    updateSpaceRoute()
+    setPage('chat')
+    if (!active && knowledgeTarget) setHomeKnowledgeContext({spaceId: knowledgeTarget.spaceId, pageId: knowledgeTarget.pageId ?? ''})
   }
 
   function toggleTemporary() {
@@ -532,7 +636,8 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
     setSendingDraft(homeDraft)
     try {
       if (!submission.conversation) {
-        const result = await api.createConversation({ projectId: draftProject, requestId: submission.requestId, temporary: !!session })
+        const result = await api.createConversation({ projectId: draftProject, requestId: submission.requestId, temporary: !!session,
+          meta: options.knowledgeContext ? knowledgeChatMeta(options.knowledgeContext) : undefined })
         if (!result.conversation) throw new Error('无法创建聊天')
         submission.conversation = result.conversation
         if (session) {
@@ -562,7 +667,14 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
         return
       }
       if (draft.current === submission) draft.current = undefined
-      if (origin === navigationVersion.current) choose('chat', id, opened)
+      if (origin === navigationVersion.current) {
+        if (dock) {
+          setActive(id)
+          setOpeningChat(opened)
+          updateWorkspace(id)
+          setDockExpanded(true)
+        } else choose('chat', id, opened)
+      }
     } catch (reason) {
       if (!session || temporary.current === session) { report(reason); throw reason }
     }
@@ -624,6 +736,8 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
   function chooseNavigationArea(area: NavigationArea, id = '') {
     if (area === 'spaces') {
       openSpace(spaceRoute)
+    } else if (area === 'chat' && dock) {
+      openDockFull()
     } else if (area === 'chat' && admin) {
       prepareNavigation()
       leaveAdmin()
@@ -679,6 +793,7 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
   }
 
   const newTask=()=>{openSchedule();setTaskDraft(emptyAutomationDraft())}
+  const homeSelected = activeArea === 'chat'
 
   return <PreferencesProvider key={account.id} account={account.id} workspaceSidebar={sidebarSettings}><div className={'shell ' + (!sidebar ? 'collapsed ' : '') + (drawer ? 'drawer-open' : '')}
     data-page={page} data-sidebar-preview={previewArea}>
@@ -689,21 +804,21 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
     }} />}
     <div className="navigation">
       <nav ref={rail} className="rail" aria-label="主导航">
-        {railButton('chat', '主页', <House />)}
-        {railButton('spaces', '资料空间', <Layers />)}
-        {railButton('schedule', pageNames.schedule, <Workflow />)}
+        {railButton('chat', '主页', homeSelected ? <HomeFilledIcon /> : <HomeIcon />)}
+        {railButton('spaces', '资料空间', <FoldersIcon />)}
+        {railButton('schedule', pageNames.schedule, <ClockIcon />)}
         <div className="rail-spacer" />
-        <TooltipButton ref={profileButton} className="avatar" label="账号菜单" side="right"
+        <TooltipButton ref={profileButton} className="icon" label="账号菜单" side="right"
           aria-expanded={profile} aria-controls={profile ? 'account-menu' : undefined} onClick={() => {
             closeSidebarPreview()
             setProfile(value => !value)
-          }}>{account.email.slice(0,2).toUpperCase()}</TooltipButton>
+          }}><span className="avatar" aria-hidden="true">{account.email.slice(0,2).toUpperCase()}</span></TooltipButton>
       </nav>
       {profile && <div ref={profileMenu} id="account-menu" className="profile-menu" role="group" aria-label="账号菜单">
         <strong>{account.email}</strong>
         {sessionStorage.getItem(tokenKey) && <small className="subtle">代登录会话</small>}
         <button type="button" className="nav-row" aria-current={activeArea === 'settings' ? 'page' : undefined}
-          onClick={() => openAccountPage('settings')}><Settings />设置</button>
+          onClick={() => openAccountPage('settings')}><SettingsIcon />设置</button>
         {account.admin && <button type="button" className="nav-row" aria-current={activeArea === 'admin' ? 'page' : undefined}
           onClick={() => openAccountPage('admin')}><ShieldCheck />管理</button>}
         <hr />
@@ -716,11 +831,11 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
           {sidebarArea==='chat' && <IconButton label="搜索聊天" shortcut={searchShortcut} aria-keyshortcuts={searchShortcut==='⌘K' ? 'Meta+K' : 'Control+K'} onClick={event => {
             event.currentTarget.focus({preventScroll:true})
             openChatSearch()
-          }}><Search /></IconButton>}
+          }}><SearchIcon /></IconButton>}
           {sidebarArea==='schedule' && <AutomationSidebarTools sidebar={automationSidebar} />}
-          {sidebarArea==='spaces' && <IconButton label="搜索空间页面" onClick={() => openSpace({view:'search'})}><Search /></IconButton>}
+          {sidebarArea==='spaces' && <IconButton label="搜索空间页面" onClick={() => openSpace({view:'search'})}><SearchIcon /></IconButton>}
           <IconButton ref={sidebarButton} label={previewArea ? '固定侧栏' : '收起侧栏'} aria-controls="workspace-sidebar"
-            onClick={toggleSidebar}><PanelLeft /></IconButton>
+            onClick={toggleSidebar}><SidebarIcon /></IconButton>
         </div>
         {sidebarArea==='settings' ? <div className="nav-content">
           <NavSearch label="搜索设置" value={settingsTerm} change={setSettingsTerm} />
@@ -736,8 +851,12 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
           open={id=>{openSchedule();setScheduleID(id)}} edit={setTaskDraft} /> : null}
         <div className="sidebar-chat-content" hidden={sidebarArea!=='chat'}>
           <div className="nav-shortcuts">
-            <button className="nav-row" onClick={() => choose('chat')}><SquarePen />新聊天</button>
-            <button className={'nav-row ' + (current?.clara ? 'selected' : '')} aria-label={clara?.title ?? 'Clara'} onClick={() => void openClara()}><ClaraAvatar path={clara?.avatarPath ?? 'preset:clara/face'} color={clara?.color} name={clara?.title} />{clara?.title ?? 'Clara'}{claraUnread && <span className="clara-shortcut-unread" aria-label="有未读回复" />}</button>
+            <button className="nav-row" onClick={() => choose('chat')}><ComposeIcon />新聊天</button>
+            <button className={'nav-row ' + (current?.clara ? 'selected' : '')} aria-label={clara?.title ?? 'Clara'} onClick={() => void openClara()}>
+              <ClaraAvatar path={clara?.avatarPath ?? 'preset:clara/face'} color={clara?.color} name={clara?.title} />
+              <span className="sidebar-clara-label">{clara?.title ?? 'Clara'}</span>
+              {claraUnread && <span className="clara-shortcut-unread" aria-label="有未读回复" />}
+            </button>
           </div>
           <SidebarConversations conversations={conversations} active={active} choose={id=>choose('chat',id)} newChat={()=>choose('chat')}
             rename={setRenameItem} report={report} projects={projects}
@@ -750,7 +869,7 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
     <main ref={main} className="main" inert={drawer}>
       <header className="topbar">
         <IconButton className="icon nav-open" ref={navButton} label="展开导航" aria-controls="workspace-sidebar"
-          aria-expanded={drawer} onClick={toggleSidebar}><PanelLeft /></IconButton>
+          aria-expanded={drawer} onClick={toggleSidebar}><SidebarIcon /></IconButton>
         {page==='chat' && project && <ProjectIcon project={project} className="topbar-project-icon" />}
         {page==='chat' && current && !current.clara && <span className="topbar-face-slot" ref={setFaceSlot} />}
         {page === 'spaces' ? <div id="knowledge-topbar" className="knowledge-topbar-slot">
@@ -758,55 +877,62 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
         </div> : <span className="topbar-title" data-title-pending={page === 'chat' && current && titlePending(current.id) || undefined}>
           {page==='chat' ? (current?.clara ? '' : current?.title ?? project?.title) : pageNames[page]}
         </span>}
-        {page==='chat' && temporaryChat && <span className="temporary-label"><MessageCircleDashed />临时聊天</span>}
+        {page==='chat' && temporaryChat && <span className="temporary-label"><TemporaryChatIcon />临时聊天</span>}
         {page !== 'spaces' && <div className="topbar-spacer" />}
         {page==='chat' && !active && !project && !current && <IconButton className="icon temporary-toggle" label="临时聊天"
-          tooltip={temporaryMode ? '退出临时聊天' : '临时聊天'} aria-pressed={temporaryMode} onClick={toggleTemporary}><MessageCircleDashed /></IconButton>}
+          tooltip={temporaryMode ? '退出临时聊天' : '临时聊天'} aria-pressed={temporaryMode} onClick={toggleTemporary}><TemporaryChatIcon /></IconButton>}
         {page==='chat' && temporaryChat && <IconButton label="保存聊天" disabled={savingTemporary} onClick={() => void saveTemporary()}><Bookmark /></IconButton>}
         <div id="chat-actions" hidden={page!=='chat'} />
       </header>
-      {admin && <Suspense fallback={<section className="page-content settings-content" role="status">正在读取后台…</section>}><AdminPage section={admin} currentAccount={account.id} onAccount={setAccount} /></Suspense>}
-      {page === 'settings' && <SettingsPage key={section} section={section} openFiles={() => openLibrary('files')} report={report} />}
-      {page === 'spaces' && spaceRoute && !spaceRoute.spaceId && !spaceRoute.view && <section className="library-workspace" aria-label="全部">
-        <header className="library-heading library-workspace-header"><h1>全部</h1><KnowledgeCreateMenu create={createKnowledge} primary /></header>
-        {ManagedLibraryPage ? <ManagedLibraryPage /> : <FilesPage report={report} ref={fileCreate} />}
+      {admin && <Suspense fallback={<section className="page-content settings-content admin-content" role="status">正在读取后台…</section>}><AdminPage section={admin} currentAccount={account.id} onAccount={setAccount} /></Suspense>}
+      {page === 'settings' && <SettingsPage key={section} section={section} openFiles={() => openLibrary('files')} report={report}
+        account={account} updateAccount={setAccount} revokeCurrent={logout} securityReturn={securityReturn} consumeSecurityReturn={consumeSecurityReturn} />}
+      {page === 'spaces' && spaceRoute && !spaceRoute.spaceId && !spaceRoute.view && <section className="library-workspace" aria-label={ManagedLibraryPage ? undefined : '全部'}>
+        {ManagedLibraryPage ? <ManagedLibraryPage /> : <FilesPage report={report} ref={fileCreate} create={createKnowledge} />}
       </section>}
       {page === 'spaces' && spaceRoute?.view === 'trash' && <TrashPage />}
       {page === 'spaces' && spaceRoute && (spaceRoute.spaceId || spaceRoute.view === 'search') && <Suspense fallback={<section className="page-content" role="status">正在读取资料空间…</section>}>
-        <KnowledgeSpaceView route={spaceRoute} navigate={openSpace} accountId={account.id} />
+        <KnowledgeChatTargetContext value={setKnowledgeTarget}><KnowledgeSpaceView route={spaceRoute} navigate={openSpace} accountId={account.id} /></KnowledgeChatTargetContext>
       </Suspense>}
       {knowledgeCreate && <Suspense fallback={null}><KnowledgeCreateDialog action={knowledgeCreate} spaceId={spaceRoute?.spaceId}
         navigate={openSpace} close={() => setKnowledgeCreate(undefined)} /></Suspense>}
       {page==='schedule' && <AutomationsPage item={schedule.items.find(item=>item.id===scheduleID)} draft={taskDraft}
         edit={setTaskDraft} close={()=>setTaskDraft(undefined)} pick={setScheduleID} store={schedule} />}
-      {page === 'archive' && <section className="page-content"><h1 tabIndex={-1}>已归档的聊天</h1>
+      {page === 'archive' && <section className="page-content settings-content"><h1 tabIndex={-1}>已归档的聊天</h1>
         {conversations.filter(item => item.archived).map(item => <div className="setting-row" key={item.id}>
           <button className="plain" onClick={() => choose('chat', item.id)}>{item.title}</button>
           <button className="chip" disabled={item.locked} onClick={() => void api.updateConversation({id:item.id,archived:false}).catch(report)}>恢复</button>
         </div>)}
       </section>}
-      <div className="chat-workspace" hidden={page!=='chat'}>{current ?
+      <KnowledgeChatWindow accountId={account.id} dock={dock} visible={page === 'chat' || dock} target={knowledgeTarget}
+        conversation={current} chats={dockChats} expanded={dockExpanded} expand={setDockExpanded}
+        create={newDockChat} select={selectDockChat} openFull={openDockFull}>{current ?
         <Chat key={current.id} conversation={current} branchSource={branchSource} onTitle={updateTimelineTitle} subscribeTimeline={subscribeTimeline}
           onMissing={current.temporary ? () => choose('chat') : clearActive}
           goHome={() => choose('chat')} openConversation={(id, opening) => choose('chat', id, opening)} openChatSearch={openChatSearch}
           catalog={catalog} choice={modelChoice} changeModel={changeModel} savingModel={savingModel} refreshCatalog={refreshCatalog} report={report}
-          project={project} faceSlot={faceSlot} activity={activities.get(current.id)} pageActive={page === 'chat'}
-          visible={foreground && !drawer && !search && page === 'chat' && (current.temporary || currentChat === current.id)} markRead={markRead} /> :
+          project={project} faceSlot={dock ? null : faceSlot} activity={activities.get(current.id)} pageActive={page === 'chat' || dock}
+          dock={dock} knowledgeContext={dock && knowledgeTarget ? {spaceId: knowledgeTarget.spaceId, pageId: knowledgeTarget.pageId ?? ''} : chatKnowledgeContext?.id === current.id ? chatKnowledgeContext.context : undefined}
+          knowledgePending={dock && !!knowledgeTarget?.dirty}
+          onActivity={() => {if (dock) setDockExpanded(true)}} onKnowledgeChange={() => refreshKnowledgeDirectory()}
+          visible={foreground && !drawer && !search && (page === 'chat' || dock && dockExpanded) && (current.temporary || currentChat === current.id)} markRead={markRead} /> :
         active ? <div className="empty-main"><p>{workspaceReady ? '会话已不存在' : '正在读取会话'}</p>
           <button className="chip" onClick={() => choose('chat')}>返回主页</button></div> :
           <section className={temporaryMode ? 'home temporary-home' : 'home'}>
             {temporaryMode ? <div className="temporary-intro">
               <h1>临时聊天</h1>
               <p>离开或刷新时结束聊天。点「保存聊天」可将对话加入历史记录。</p>
-            </div> : !project && <HomeGreeting key={homeDraft} avatar={clara?.avatarPath} color={clara?.color} name={clara?.title}
+            </div> : !project && !dock && <HomeGreeting key={homeDraft} avatar={clara?.avatarPath} color={clara?.color} name={clara?.title}
               inputActive={homeInputActive} visible={foreground && !drawer && !search && !homeActionsOpen && page === 'chat'} />}
-            <div className="home-compose"><Composer key={homeDraft} compact={temporaryMode} focusRequest={homeDraft} onSend={start} catalog={catalog} choice={modelChoice} refreshCatalog={refreshCatalog} changeModel={changeModel}
-              report={report} busy={sendingDraft === homeDraft || savingModel || !!draftProject && !project} placeholder={temporaryMode ? '发送消息' : project ? '在「' + project.title + '」中新建聊天' : '交给 Clara'}
+            <div className="home-compose" key="home-compose"><Composer key={homeDraft} compact={temporaryMode || dock} docked={dock} quickActions={!temporaryMode && !dock} focusRequest={homeDraft} onSend={start} catalog={catalog} choice={modelChoice} refreshCatalog={refreshCatalog} changeModel={changeModel}
+              report={report} busy={sendingDraft === homeDraft || savingModel || !!draftProject && !project || dock && (!workspaceReady || !!knowledgeTarget?.dirty)} placeholder={temporaryMode ? '发送消息' : dock ? knowledgeTarget?.pageId ? '处理此页面…' : '询问此空间…' : project ? '在「' + project.title + '」中新建聊天' : '交给 Clara'}
               openChatSearch={openChatSearch} plan={{enabled: homePlanMode, toggle: () => setPlannedHomeDraft(homePlanMode ? undefined : homeDraft)}}
-              project={project} knowledgeEnabled={!temporaryMode} onInputActivity={setHomeInputActive} onActionsOpenChange={setHomeActionsOpen} pageActive={page === 'chat'} visible={foreground && !drawer && !search && page === 'chat'}
+              knowledgeContext={dock && knowledgeTarget ? {spaceId: knowledgeTarget.spaceId, pageId: knowledgeTarget.pageId ?? ''} : homeKnowledgeContext}
+              knowledgePending={dock && !!knowledgeTarget?.dirty}
+              project={project} onInputActivity={setHomeInputActive} onActionsOpenChange={setHomeActionsOpen} pageActive={page === 'chat' || dock} visible={foreground && !drawer && !search && (page === 'chat' || dock)}
               onFile={file => uploadAttachment(file, draftProject).catch(reason => {report(reason);throw reason})} />
             </div>
-          </section>}</div>
+          </section>}</KnowledgeChatWindow>
     </main>
     <ReplyNotices notices={notices} conversations={conversations} open={id => choose('chat', id)} dismiss={dismiss} />
     {renameItem && <Dialog title="重命名会话" close={()=>setRenameItem(undefined)}><form className="work-form" onSubmit={event=>{
@@ -826,6 +952,7 @@ type ComposerSubmission = {
   draft: string
   skills: Pick<Skill, 'name' | 'path'>[]
   knowledgeReferences?: {spaceId:string;pageId:string}[]
+  knowledgeContext?: KnowledgeChatReference
   replyTo?: string
   withdrawnMessageId?: string
 }
@@ -872,7 +999,7 @@ function editComposerSearch(search: ComposerSearch, text: string, caret: number,
   }
 }
 
-function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabel = '停止回复', forceQueue = false, onFile, catalog, choice, changeModel, refreshCatalog, report, plan, planPrompt, commands = [], openChatSearch, focusRequest, conversationId, queue, setQueue, queueReceipt, project, knowledgeEnabled = true, suspended = false, questionOpen = false, showAlongsidePlan = false, compact = false, onInputActivity, onActionsOpenChange, pageActive = true, visible = true, timelineRevision }: {
+function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabel = '停止回复', forceQueue = false, onFile, catalog, choice, changeModel, refreshCatalog, report, plan, planPrompt, commands = [], openChatSearch, focusRequest, conversationId, queue, setQueue, queueReceipt, project, knowledgeEnabled = true, knowledgeContext, knowledgePending = false, quickActions = false, suspended = false, questionOpen = false, showAlongsidePlan = false, compact = false, docked = false, onInputActivity, onActionsOpenChange, pageActive = true, visible = true, timelineRevision }: {
   conversationId?: string; queue?: MessageQueue; setQueue?: (queue: MessageQueue) => void
   queueReceipt?: (id: string) => string | undefined
   onSend: (text: string, paths: string[], requestId: string, options: ComposerSubmission) => Promise<void>; busy?: boolean; placeholder: string; reply?: ChatMessage;
@@ -880,7 +1007,8 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
   catalog?:ListModelsResponse; choice:ModelChoice; changeModel:(choice:ModelChoice)=>Promise<void>; refreshCatalog:()=>void; report:ErrorHandler
   plan?: ComposerPlanMode; commands?: readonly ComposerCommand[]; openChatSearch: () => void
   planPrompt?: React.ReactNode; focusRequest?: number; compact?: boolean; project?: SidebarGroup; knowledgeEnabled?: boolean
-  suspended?: boolean; questionOpen?: boolean; showAlongsidePlan?: boolean
+  knowledgeContext?: KnowledgeChatReference; knowledgePending?: boolean; quickActions?: boolean
+  suspended?: boolean; questionOpen?: boolean; showAlongsidePlan?: boolean; docked?: boolean
   onInputActivity?: (active: boolean) => void; onActionsOpenChange?: (open: boolean) => void; pageActive?: boolean; visible?: boolean; timelineRevision?: bigint
 }) {
   const [value, setValue] = useState('')
@@ -889,9 +1017,9 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
   const [sending, setSending] = useState(false)
   const [attachments, setAttachments] = useState<{path:string;name:string}[]>([])
   const workspaceAccess = project?.workspaceAccess !== false
-  const knowledgeAccess = workspaceAccess && knowledgeEnabled
+  const knowledgeAccess = knowledgeEnabled
   const requestId = useRef('')
-  const submission = useRef<{draftKey: string; modeKey: string; contextQueue: boolean}>(undefined)
+  const submission = useRef<{draftKey: string; modeKey: string; contextQueue: boolean; knowledgeContext?: KnowledgeChatReference}>(undefined)
   const [acting, setActing] = useState(false)
   const actionLock = useRef(false)
   const queueRequest = useRef<{key:string;id:string;version:bigint} | undefined>(undefined)
@@ -899,6 +1027,7 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
   const [altHeld, setAltHeld] = useState(false)
   const [restoredReply, setRestoredReply] = useState<string>()
   const [restoredQuestion, setRestoredQuestion] = useState<{id: string; quote: string}>()
+  const [restoredKnowledgeContext, setRestoredKnowledgeContext] = useState<KnowledgeChatReference>()
   const [confirmation, setConfirmation] = useState<{version: bigint; count: number}>()
   const [pendingWithdrawal, setPendingWithdrawal] = useState<string>()
   const focusAfterWithdrawal = useRef(false)
@@ -909,6 +1038,9 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
   const [actionSearch, setActionSearch] = useState<ComposerSearch>()
   const addMenu = actionSearch !== undefined
   const inputValue = actionSearch?.text ?? value
+  const inputPlaceholder = actionSearch
+    ? actionSearch.priority === 'knowledge' ? '查找 Wiki 页面或空间' : docked && actionSearch.priority === 'default' ? placeholder : '搜索操作和技能'
+    : plan?.enabled ? '描述你的任务以生成计划…' : placeholder
   const [skills,setSkills]=useState<Pick<Skill,'name'|'path'>[]>([])
   const [knowledge,setKnowledge]=useState<KnowledgeSelection[]>([])
   const actions=useRef<ComposerActionsHandle>(null)
@@ -1000,12 +1132,13 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
   const draft = useMemo(() => ({
     draft: value, skills, replyTo: restoredReply ?? reply?.id, withdrawnMessageId: reply ? undefined : restoredQuestion?.id,
     ...(knowledge.length ? {knowledgeReferences:knowledge.map(({spaceId,pageId}) => ({spaceId,pageId}))} : {}),
-  }), [value, skills, restoredReply, reply, restoredQuestion, knowledge])
+    knowledgeContext: restoredKnowledgeContext ?? knowledgeContext,
+  }), [value, skills, restoredReply, reply, restoredQuestion, knowledge, restoredKnowledgeContext, knowledgeContext?.spaceId, knowledgeContext?.pageId])
   const paths = useMemo(() => attachments.map(file => file.path), [attachments])
-  const draftKey = useMemo(() => JSON.stringify({...draft, paths, modelSelection:choice}), [draft, paths, choice])
+  const draftKey = useMemo(() => JSON.stringify({...draft, knowledgeContext:restoredKnowledgeContext, paths, modelSelection:choice}), [draft, restoredKnowledgeContext, paths, choice])
   const retryContextQueue = !!requestId.current && submission.current?.draftKey === draftKey && submission.current.contextQueue
   const queueOnly = forceQueue || retryContextQueue
-  const canSend = !suspended && !hideComposer && hasContent && !busy && !uploading && !blockedProjectInput &&
+  const canSend = !suspended && !hideComposer && hasContent && !busy && !knowledgePending && !uploading && !blockedProjectInput &&
     (knowledgeAccess || !knowledge.length) && preferencesReady
   function sendMode(invert: boolean) {
     if (queueOnly) return 'queue'
@@ -1046,6 +1179,7 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
         setAttachments(item.attachments.map(file => ({path:file.path,name:file.name})))
         setSkills(item.skills)
         setKnowledge(item.knowledgeReferences.map(({spaceId,pageId}) => ({spaceId,pageId,title:pageId ? 'Wiki 页面' : 'Wiki 空间'})))
+        setRestoredKnowledgeContext(item.knowledgeContext)
         clearReply?.()
         setRestoredReply(item.replyTo || undefined)
         setRestoredQuestion(item.questionQuote ? {id: item.id, quote: item.questionQuote} : undefined)
@@ -1075,10 +1209,12 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
       return
     }
     const queueVersion = queueAction ? confirmation?.version : undefined
-    const options: ComposerSubmission = {...draft, mode, queueAction, queueVersion}
     const modeKey = JSON.stringify([mode, queueAction, String(queueVersion ?? '')])
-    if (submission.current?.draftKey !== draftKey || submission.current.modeKey !== modeKey) requestId.current=''
-    submission.current = {draftKey, modeKey, contextQueue:queueOnly}
+    if (!requestId.current || submission.current?.draftKey !== draftKey || submission.current.modeKey !== modeKey) {
+      requestId.current = ''
+      submission.current = {draftKey, modeKey, contextQueue:queueOnly, knowledgeContext:draft.knowledgeContext}
+    }
+    const options: ComposerSubmission = {...draft, knowledgeContext:submission.current?.knowledgeContext, mode, queueAction, queueVersion}
     requestId.current ||= crypto.randomUUID()
     sendLock.current=true
     inputActivity.clear()
@@ -1086,7 +1222,7 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
     const text = [...skills.map(skill => `使用技能「${skill.name}」（${skill.path}）。`), value].filter(Boolean).join('\n\n')
     try {
       await onSend(text, paths, requestId.current, options)
-      setValue('');setAttachments([]);setSkills([]);setKnowledge([]);setRestoredReply(undefined);setRestoredQuestion(undefined);requestId.current='';setConfirmation(undefined)
+      setValue('');setAttachments([]);setSkills([]);setKnowledge([]);setRestoredReply(undefined);setRestoredQuestion(undefined);setRestoredKnowledgeContext(undefined);requestId.current='';setConfirmation(undefined)
     } catch (reason) {
       if (ConnectError.from(reason).code === Code.Aborted || ConnectError.from(reason).code === Code.FailedPrecondition) {
         setConfirmation(undefined)
@@ -1099,9 +1235,9 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
   if (planCommand) menuCommands.push(planCommand)
   menuCommands.push(...commands,
     {id: 'model', name: '选择模型', description: '设置模型和推理强度', icon: Brain, aliases: ['/model'], run: () => modelPicker.current?.open()},
-    {id: 'search-chat', name: '搜索聊天', description: '查找并继续已有聊天', icon: Search, aliases: ['/resume'], run: openChatSearch},
+    {id: 'search-chat', name: '搜索聊天', description: '查找并继续已有聊天', icon: SearchIcon, aliases: ['/resume'], run: openChatSearch},
   )
-  if (stop) menuCommands.push({id: 'stop', name: '停止当前操作', description: stopLabel, icon: Square, aliases: ['/cancel'], run: () => void stopReply()})
+  if (stop) menuCommands.push({id: 'stop', name: '停止当前操作', description: stopLabel, icon: StopIcon, aliases: ['/cancel'], run: () => void stopReply()})
   if ((followup || queueOnly) && hasContent) menuCommands.push({
     id: 'queue-draft', name: '排队发送草稿', description: '把当前草稿加入消息队列', icon: List, aliases: ['/follow'],
     disabled: !canSend || sending || acting, run: () => void send(false, undefined, 'queue'),
@@ -1117,7 +1253,7 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
   {queue && !hideComposer && <ComposerQueue queue={queue} busy={acting || sending} forceQueue={forceQueue} receipt={queueReceipt} action={queueAction} report={report} />}
   <form ref={composer} className="composer" data-compact={compact} data-actions-open={addMenu} hidden={hideComposer} onSubmit={event => {event.preventDefault(); void send()}}>
     {(reply || restoredReply || restoredQuestion) && <div className="quote-preview"><Reply /><span>{reply ? (reply.proposal?.markdown ?? reply.text).slice(0, 120) : restoredQuestion?.quote ?? '引用原消息'}</span><IconButton label="取消引用" disabled={sending || acting} onClick={() => {clearReply?.();setRestoredReply(undefined);setRestoredQuestion(undefined);requestId.current=''}}><X /></IconButton></div>}
-    {(attachments.length>0 || skills.length>0 || knowledge.length>0) && <div className="composer-attachments">{attachments.map(file => <div className="attachment-chip" key={file.path}><File /><span>{file.name}</span><IconButton label={'移除 ' + file.name} disabled={sending || acting} onClick={() => {
+    {(attachments.length>0 || skills.length>0 || knowledge.length>0) && <div className="composer-attachments">{attachments.map(file => <div className="attachment-chip" key={file.path}><FileIcon /><span>{file.name}</span><IconButton label={'移除 ' + file.name} disabled={sending || acting} onClick={() => {
       requestId.current=''
       setAttachments(items => items.filter(item => item.path !== file.path))
     }}><X /></IconButton></div>)}
@@ -1125,10 +1261,11 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
       <span>{skill.name}</span><IconButton label={'移除技能 ' + skill.name} disabled={sending || acting} onClick={() => {setSkills(items => items.filter(item => item.path !== skill.path));requestId.current=''}}><X /></IconButton>
     </span>)}
     {knowledge.map(reference => <span className="attachment-chip" key={reference.spaceId + ':' + reference.pageId}>
-      <Layers aria-hidden="true" /><span>{reference.title}</span><IconButton label={'移除 Wiki 引用 ' + reference.title} disabled={sending || acting}
+      <StackIcon /><span>{reference.title}</span><IconButton label={'移除 Wiki 引用 ' + reference.title} disabled={sending || acting}
         onClick={() => {setKnowledge(items => items.filter(item => item !== reference));requestId.current=''}}><X /></IconButton>
     </span>)}</div>}
     {blockedProjectInput && <p className="subtle" role="status">项目已停用资料库，请移除之前选取的文件和技能。</p>}
+    {knowledgePending && <p className="subtle" role="status">正在同步页面，完成后即可发送。</p>}
     {!knowledgeAccess && !!knowledge.length && <p className="subtle" role="status">此聊天未启用资料空间访问，请移除 Wiki 引用。</p>}
     <textarea onInput={event => {
       if (addMenu) return
@@ -1144,7 +1281,7 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
       if (!addMenu) inputActivity.pulse()
     }} onBlur={inputActivity.clear}
       ref={input} readOnly={sending || acting} value={inputValue} rows={1}
-      placeholder={addMenu ? actionSearch?.priority === 'knowledge' ? '查找 Wiki 页面或空间' : '搜索操作和技能' : plan?.enabled ? '描述你的任务以生成计划…' : placeholder}
+      placeholder={inputPlaceholder}
       aria-label={placeholder}
       onChange={event => {
         const {value: text, selectionStart} = event.currentTarget
@@ -1186,7 +1323,7 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
             setActionSearch(startComposerSearch(value))
           }
           input.current?.focus()
-        }}><Plus /></IconButton></div>
+        }}><ComposerPlusIcon /></IconButton></div>
         {plan?.enabled && planCommand && <TooltipButton className="composer-plan-mode" label={planCommand.name} disabled={planCommand.disabled}
           onClick={() => {dismissActions();input.current?.focus();planCommand.run()}}><Lightbulb aria-hidden="true" />计划</TooltipButton>}
       </div>
@@ -1198,23 +1335,34 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
           void onFile(file).then(path => {requestId.current='';setAttachments(items => [...items,{path,name:file.name}])}).catch(() => {}).finally(() => setUploading(false))
         }} />}
       <span className="composer-spacer" />
-      <ModelPicker ref={modelPicker} catalog={catalog} choice={choice} change={changeModel} refresh={refreshCatalog}
+      <ModelPicker ref={modelPicker} catalog={catalog} choice={choice} change={changeModel} refresh={refreshCatalog} iconOnly={docked}
         onTriggerOpen={() => dismissActions()} />
       <TooltipButton className="send" label={buttonLabel} side="above"
         tooltip={hasContent && followup && !queueOnly ? `${buttonLabel} · 切换${sendMode(altHeld) === 'queue' ? '引导' : '排队'}` : buttonLabel}
         shortcut={hasContent && followup && !queueOnly ? 'Alt' : undefined}
         disabled={addMenu || sending || acting || (hasContent ? !canSend : !stop && (!queuePaused || forceQueue))}
         onClick={event => {if(hasContent)void send(event.altKey);else if(stop)void stopReply();else if(queuePaused)queueAction('resume')}}>
-        {hasContent ? <ArrowUp /> : stop ? <Square className="stop-symbol" size={14} fill="currentColor" /> : queuePaused ? <Play size={20} fill="currentColor" /> : <ArrowUp />}
+        {!hasContent && stop ? <StopIcon /> : !hasContent && queuePaused ? <Play size={20} fill="currentColor" /> : <ArrowUpIcon />}
       </TooltipButton>
     </div>
-    {actionSearch && !hideComposer && <ComposerActions ref={actions} priority={actionSearch.priority} commands={menuCommands} query={actionSearch.queryCharacters.join('')}
+    {actionSearch && !hideComposer && pageActive && <ComposerActions ref={actions} docked={docked} priority={actionSearch.priority} commands={menuCommands} query={actionSearch.queryCharacters.join('')}
       input={input.current} close={closeActions} dismiss={() => dismissActions()} uploadsDisabled={!onFile || uploading || attachments.length >= 10} workspaceAccess={workspaceAccess}
       pickKnowledge={knowledgeAccess && knowledge.length < 10 ? pickKnowledge : undefined}
       showKnowledgePicker={knowledgeAccess && knowledge.length < 10 ? () => {closeActions();setKnowledgePicker(true)} : undefined}
       upload={()=>{closeActions();uploader.current?.click()}} files={()=>{closeActions();setFilePicker(true)}}
       pick={skill=>{setSkills(items=>items.some(item=>item.path===skill.path)?items:[...items,skill]);requestId.current='';closeActions()}} />}
   </form>
+  {quickActions && !hideComposer && <div className="composer-quick-actions" aria-label="快捷操作">
+    {onFile && <button type="button" disabled={sending || acting || uploading || attachments.length >= 10}
+      onClick={() => uploader.current?.click()}><PaperclipIcon />添加文件</button>}
+    {knowledgeAccess && <button type="button" disabled={sending || acting || knowledge.length >= 10}
+      onClick={() => {dismissActions();setKnowledgePicker(true)}}><StackIcon />引用资料</button>}
+    {workspaceAccess && <button type="button" disabled={sending || acting} onClick={() => {
+      modelPicker.current?.close()
+      setActionSearch(startComposerSearch(value, 'skills'))
+      input.current?.focus()
+    }}><BookOpenIcon />选择技能</button>}
+  </div>}
   {confirmation && !forceQueue && !questionOpen && <Dialog title="发送消息？" close={() => {if(!sending)setConfirmation(undefined)}} className="send-confirmation">
     <p>你即将发送一条消息。要清除之前已排队的 {confirmation.count} 条消息吗？</p>
     <footer><button type="button" className="chip danger" disabled={sending} onClick={() => void send(false,'clear')}>清空队列</button><button type="button" className="primary" disabled={sending} onClick={() => void send(false,'keep')}>发送消息</button></footer>
@@ -1551,7 +1699,7 @@ type ContextRequest = {
   resolve: (operation?: ContextOperation) => void
 }
 
-function Chat({ conversation, branchSource, onTitle, goHome, openConversation, openChatSearch, catalog, choice, changeModel, savingModel, refreshCatalog, report, project, activity, pageActive, visible, markRead, faceSlot, subscribeTimeline, onMissing }: {
+function Chat({ conversation, branchSource, onTitle, goHome, openConversation, openChatSearch, catalog, choice, changeModel, savingModel, refreshCatalog, report, project, activity, pageActive, visible, markRead, faceSlot, subscribeTimeline, onMissing, dock = false, knowledgeContext, knowledgePending, onActivity, onKnowledgeChange }: {
   conversation: Conversation; goHome: () => void; openConversation: (id:string, opening?: Conversation) => void; catalog?:ListModelsResponse; refreshCatalog:()=>void; report: ErrorHandler
   openChatSearch: () => void
   choice:ModelChoice; changeModel:(choice:ModelChoice)=>Promise<void>; savingModel:boolean; project?:SidebarGroup; branchSource?:Conversation
@@ -1560,6 +1708,7 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
   onMissing: () => void
   subscribeTimeline: TimelineSubscriber
   faceSlot: HTMLSpanElement | null
+  dock?: boolean; knowledgeContext?: KnowledgeChatReference; knowledgePending?: boolean; onActivity?: () => void; onKnowledgeChange?: () => void
 }) {
   const {reducedMotion} = usePreferences()
   const [inputActive, setInputActive] = useState(false)
@@ -1572,6 +1721,13 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
   const messages = useMemo(() => conversation.clara
     ? timelineMessages.filter(message => message.role !== 'callback' && !message.callback)
     : timelineMessages, [conversation.clara, timelineMessages])
+  const completedTurns = useRef<Set<string> | undefined>(undefined)
+  useEffect(() => {
+    const completed = turns.filter(turn => !isActiveTurn(turn))
+    if (completedTurns.current && completed.some(turn => !completedTurns.current!.has(turn.id))) onKnowledgeChange?.()
+    completedTurns.current ??= new Set()
+    for (const turn of completed) completedTurns.current.add(turn.id)
+  }, [turns, onKnowledgeChange])
   const { receipts, startSend } = useClaraReceipts(conversation.clara && visible && online, connectionEpoch, messages, turns, queue)
   const turnGroups = useMemo(() => {
     if (conversation.clara) return undefined
@@ -1741,6 +1897,7 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
       if (contextRequestRef.current) await contextRequestRef.current.started
       const result = await (conversation.clara ? api.sendClaraMessage : api.sendMessage)({id:conversation.id, text, replyTo:reply?.id ?? '', requestId, attachmentPaths:paths, ...options, modelSelection:choice})
       if (result.status !== 'removed') acknowledge?.(result.messageId)
+      onActivity?.()
       setReply(undefined)
       jumpToLatest()
     } catch (reason) {report(reason); throw reason}
@@ -2133,7 +2290,7 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
   const contextCommands: ComposerCommand[] = [
     {id: 'compact', name: '压缩上下文', description: '生成摘要以腾出上下文空间', icon: Minimize2, aliases: ['/compact'],
       disabled: rewriteDisabled, run: () => void rewriteContext('compress')},
-    {id: 'fold', name: '折叠上下文', description: '折叠较早的内容以腾出上下文空间', icon: Layers, aliases: ['/fold'],
+    {id: 'fold', name: '折叠上下文', description: '折叠较早的内容以腾出上下文空间', icon: StackIcon, aliases: ['/fold'],
       disabled: rewriteDisabled, run: () => void rewriteContext('fold')},
   ]
   const branchCommand: ComposerCommand[] = supportsBranchAndGoal ? [
@@ -2148,7 +2305,7 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
     {id: 'new-chat', name: '新建聊天', description: '打开新聊天的输入框', icon: MessageSquarePlus, aliases: ['/new'], run: goHome},
   ]
   if (supportsBranchAndGoal && goal?.state === 'active') commands.push({
-    id: 'pause-goal', name: '暂停目标', description: '暂停当前持续目标', icon: Pause, aliases: ['/pause'],
+    id: 'pause-goal', name: '暂停目标', description: '暂停当前持续目标', icon: PauseIcon, aliases: ['/pause'],
     disabled: !canEditChat || changingGoal, run: () => void changeGoal('pause'),
   })
   if (supportsBranchAndGoal && (goal?.state === 'paused' || goal?.state === 'blocked')) commands.push({
@@ -2161,17 +2318,17 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
     {!conversation.clara && faceSlot && createPortal(<ClaraFace state={faceState} expression={face.reaction}
       interactive visible={visible} reducedMotion={reducedMotion} inputActive={inputActive} label={conversation.title + ' 的头像'} statusLabel={faceStatus} />, faceSlot)}
     {!conversation.temporary && <div className="floating-actions">
-      {conversation.clara && <IconButton label="Clara 详情" aria-expanded={panel} aria-controls="clara-details" onClick={() => {setPanel(!panel);setMenu(false)}}><SlidersHorizontal /></IconButton>}
+      {conversation.clara && <IconButton label="Clara 详情" aria-expanded={panel} aria-controls="clara-details" onClick={() => {setPanel(!panel);setMenu(false)}}><SettingsSliderIcon /></IconButton>}
       <div className="menu-anchor chat-options">
-        <IconButton ref={chatOptions} label="聊天选项" onClick={() => setMenu(!menu)}><MoreHorizontal /></IconButton>
+        <IconButton ref={chatOptions} label="聊天选项" onClick={() => setMenu(!menu)}><DotsIcon /></IconButton>
         {menu && <div className="popup">
-          <button className="nav-row" disabled={conversation.locked} onClick={() => {setMenu(false);if(conversation.clara)setCustomize(true);else setRename(true)}}><SquarePen />重命名</button>
+          <button className="nav-row" disabled={conversation.locked} onClick={() => {setMenu(false);if(conversation.clara)setCustomize(true);else setRename(true)}}><ComposeIcon />重命名</button>
           {!conversation.clara && <button className="nav-row" disabled={locking || !!running || forceQueue} onClick={() => void toggleLock()}>
             {conversation.locked ? <LockOpen /> : <Lock />}{conversation.locked ? '解锁聊天' : '锁定聊天'}
           </button>}
           {conversation.clara && <>
             {conversation.paused ? <button className="nav-row" onClick={() => void control(ClaraAction.RESTART).catch(report)}><RotateCcw />重启</button> :
-              <button className="nav-row" onClick={() => void control(ClaraAction.PAUSE).catch(report)}><Pause />暂停</button>}
+              <button className="nav-row" onClick={() => void control(ClaraAction.PAUSE).catch(report)}><PauseIcon />暂停</button>}
             <button className="nav-row" disabled={!!running || forceQueue || !!queue?.messages.length} onClick={() => confirmFromMenu({
               title: '重置上下文',
               description: '这会重置 Clara 的模型上下文。聊天记录仍可查看。',
@@ -2180,8 +2337,8 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
               run: () => control(ClaraAction.RESET),
             })}><RotateCcw />重置上下文</button>
           </>}
-          {!conversation.clara && <><button className="nav-row" disabled={conversation.locked} onClick={() => void archive()}><Archive />{conversation.archived ? '恢复' : '归档'}</button>
-            <button className="nav-row danger" disabled={conversation.locked} onClick={() => confirmFromMenu({...deleteConversationConfirmation, run: remove})}><Trash2 />永久删除</button></>}
+          {!conversation.clara && <><button className="nav-row" disabled={conversation.locked} onClick={() => void archive()}><ArchiveIcon />{conversation.archived ? '恢复' : '归档'}</button>
+            <button className="nav-row danger" disabled={conversation.locked} onClick={() => confirmFromMenu({...deleteConversationConfirmation, run: remove})}><TrashIcon />永久删除</button></>}
           <button type="button" className="nav-row" aria-haspopup="dialog" onClick={() => {
             chatOptions.current?.focus()
             openContext()
@@ -2211,7 +2368,7 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
           </div></div>
         </div>
         {turnNavigation && <AgentTurnNavigation entries={turnNavigation} scroll={scroll} onJump={jumpToTurn} />}
-        {!conversation.clara && awayFromLatest && <IconButton className="icon jump-latest" label="返回最新消息" onClick={jumpToLatest}><ArrowDown /></IconButton>}
+        {!conversation.clara && awayFromLatest && <IconButton className="icon jump-latest" label="返回最新消息" onClick={jumpToLatest}><ArrowDownIcon /></IconButton>}
       </div>
       <div className="chat-input">
         {conversation.paused && <span className="chat-badge">Clara 已暂停 · 新消息将排队</span>}
@@ -2231,8 +2388,8 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
           <div className="context-fallback">
             <button type="button" className="chip" aria-haspopup="dialog" onClick={openContext}>{inspectContext.name}</button>
           </div>}
-        {!conversation.archived && <Composer suspended={conversation.locked} questionOpen={questionOpen} showAlongsidePlan={asynchronousQuestions.length > 0} compact={conversation.clara || conversation.temporary} onSend={send} conversationId={conversation.id} queue={queue} setQueue={setQueue} catalog={catalog} choice={choice} changeModel={changeModel} refreshCatalog={refreshCatalog} report={report} busy={savingModel || retrying || changingPlan} placeholder="发送消息" reply={reply} clearReply={() => setReply(undefined)} focusRequest={focusRequest} project={project} timelineRevision={timelineRevision}
-          plan={plan} commands={commands} openChatSearch={openChatSearch} knowledgeEnabled={!conversation.temporary && !conversation.clara}
+        {!conversation.archived && <Composer suspended={conversation.locked} questionOpen={questionOpen} showAlongsidePlan={asynchronousQuestions.length > 0} compact={dock || conversation.clara || conversation.temporary} onSend={send} conversationId={conversation.id} queue={queue} setQueue={setQueue} catalog={catalog} choice={choice} changeModel={changeModel} refreshCatalog={refreshCatalog} report={report} busy={savingModel || retrying || changingPlan} placeholder={dock ? knowledgeContext?.pageId ? '处理此页面…' : '询问此空间…' : '发送消息'} reply={reply} clearReply={() => setReply(undefined)} focusRequest={focusRequest} project={project} timelineRevision={timelineRevision}
+          plan={plan} commands={commands} openChatSearch={openChatSearch} knowledgeContext={knowledgeContext} knowledgePending={knowledgePending} docked={dock}
           onInputActivity={setInputActive} pageActive={pageActive} visible={visible}
           queueReceipt={id => {const receipt = receipts.get(id); return receipt?.queued ? receipt.text : undefined}}
           planPrompt={proposal && <PlanPrompt busy={approving||savingModel} approve={() => void approvePlan(proposal)} revise={() => dismissProposal(proposal, true)} dismiss={() => dismissProposal(proposal)} />}
@@ -2254,10 +2411,10 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
             <Icon /><span>{label}</span>{channels.some(channel=>channel.platform===id && channel.enabled) && <i aria-label="已连接" />}
           </button>)}
         </div>
-        <div className="device-local"><span className="workspace-symbol"><Folder /></span><div>{conversation.title} 的工作空间<div className="subtle">账号沙盒 · 已就绪</div></div></div>
+        <div className="device-local"><span className="workspace-symbol"><FolderIcon /></span><div>{conversation.title} 的工作空间<div className="subtle">账号沙盒 · 已就绪</div></div></div>
         <section><h3>设备</h3>
           {devices.length === 0 && <p className="subtle">暂无已连接的设备</p>}
-          {devices.map(device => <div key={device.alias} className="profile-device"><span data-connected={device.connected && device.enabled}><Monitor /></span><div>{device.alias}<small>{deviceStatus(device)}</small></div></div>)}
+          {devices.map(device => <div key={device.alias} className="profile-device"><span data-connected={device.connected && device.enabled}><DesktopIcon /></span><div>{device.alias}<small>{deviceStatus(device)}</small></div></div>)}
         </section>
         <section><h3>近期活动</h3><p className="subtle">{running?.state==='queued'?'任务已排队':running?'任务执行中':turns.length?'最近任务已结束':'最近无活动'}</p></section>
         <section><h3>输出内容</h3>
@@ -2343,7 +2500,7 @@ function Message({ message, draft, reveals, live, quote, onReply, report, speech
     {userFiles && <div className="message-files">{message.attachments.map(file => <Attachment key={file.path} value={{...file, mime: imageMime(file.name)}} report={report} />)}</div>}
     {!!message.knowledgeReferences.length && <div className="composer-attachments" aria-label="Wiki 引用">
       {message.knowledgeReferences.map(({spaceId,pageId}) => <a className="attachment-chip" href={knowledgePath({spaceId,pageId})} key={spaceId + ':' + pageId}>
-        <Layers aria-hidden="true" />{pageId ? 'Wiki 页面' : 'Wiki 空间'}
+        <StackIcon />{pageId ? 'Wiki 页面' : 'Wiki 空间'}
       </a>)}
     </div>}
     <div className="message-content">
@@ -2379,7 +2536,7 @@ function Message({ message, draft, reveals, live, quote, onReply, report, speech
     <div className="bubble-actions">
       <IconButton label="引用回复" onClick={onReply}><Reply /></IconButton>
       {reaction && <ClaraReactionButton messageId={message.id} {...reaction} />}
-      {speechEnabled && message.role === 'assistant' && <IconButton label="朗读" onClick={() => void speak()} disabled={speaking}><Volume2 /></IconButton>}
+      {speechEnabled && message.role === 'assistant' && <IconButton label="朗读" onClick={() => void speak()} disabled={speaking}><SpeakerIcon /></IconButton>}
     </div>}
     {audio && <audio className="speech-player" autoPlay controls src={audio} />}
   </article>
@@ -2418,7 +2575,7 @@ function Attachment({value, report}: {value:{path:string;name:string;mime?:strin
   }, [value.path, value.mime])
   return <div className="file-attachment">
     {preview && (image ? <img src={preview} alt={value.name} /> : <audio controls src={preview} />)}
-    <button className="plain" onClick={() => void download(value.path,value.name).catch(report)}><File />{value.name}</button>
+    <button className="plain" onClick={() => void download(value.path,value.name).catch(report)}><FileIcon />{value.name}</button>
   </div>
 }
 
@@ -2486,9 +2643,12 @@ function ClaraCustomize({conversation,close,report}:{conversation:Conversation;c
   </Dialog>
 }
 
-function SettingsPage({ report, section, openFiles }: {
-  section:Section;openFiles:()=>void;report:ErrorHandler
+function SettingsPage({ report, section, openFiles, account, updateAccount, revokeCurrent, securityReturn, consumeSecurityReturn }: {
+  section: Section; openFiles: () => void; report: ErrorHandler
+  account: Account; updateAccount: (account: Account) => void; revokeCurrent: () => Promise<void>
+  securityReturn?: SecurityReturn; consumeSecurityReturn: () => void
 }) {
+  const heading = useRef<HTMLHeadingElement>(null)
   const [devices, setDevices] = useState<Device[]>([])
   const [publicKey, setPublicKey] = useState('')
   async function refreshDevices() {
@@ -2497,8 +2657,11 @@ function SettingsPage({ report, section, openFiles }: {
     setPublicKey(value.publicKey)
   }
   useEffect(() => {if(section==='devices')void refreshDevices().catch(report)}, [section])
-  return <section className="page-content settings-content">
-    <h1 tabIndex={-1}>{settingsSections.find(item=>item[0]===section)?.[1]}</h1>
+  useLayoutEffect(() => {
+    if (section === 'account' && securityReturn) heading.current?.focus({preventScroll: true})
+  }, [section, securityReturn])
+  return <section className={'page-content settings-content' + (section === 'account' ? ' account-settings-content' : '')}>
+    <h1 ref={heading} tabIndex={-1}>{settingsSections.find(item=>item[0]===section)?.[1]}</h1>
     {section==='personalization' && <><GlobalInstructions /><ImportantMemory /></>}
     {section==='appearance' && <Appearance />}
     {section==='storage' && <Storage openFiles={openFiles} report={report} />}
@@ -2535,20 +2698,21 @@ function SettingsPage({ report, section, openFiles }: {
     </div>
     </>}
     {(section==='channels'||section==='voice') && <Integrations section={section} report={report} />}
-    {section==='account' && <AccountSettings report={report} />}
+    {section==='account' && <AccountSettings account={account} updateAccount={updateAccount} revokeCurrent={revokeCurrent}
+      securityReturn={securityReturn} consumeSecurityReturn={consumeSecurityReturn} report={report} />}
   </section>
 }
 
-function FilesPage({report, ref}: {report: ErrorHandler; ref: React.Ref<FileCreateActions>}) {
+function FilesPage({report, ref, create}: {report: ErrorHandler; ref: React.Ref<FileCreateActions>; create: (action: KnowledgeCreateAction) => void}) {
   const [directory,setDirectory]=useState('/')
   const [files,setFiles]=useState<ClaraFile[]>([])
   const [fileMenu,setFileMenu]=useState('')
   const fileOptions = useRef<HTMLButtonElement>(null)
   const [confirmation, setConfirmation] = useState<ConfirmActionOptions>()
   const [term,setTerm]=useState('')
-  const [grid,setGrid]=useState(false)
   const [folder,setFolder]=useState(false)
   const [relocate,setRelocate]=useState<{file:ClaraFile;copy:boolean}>()
+  const [sharing,setSharing]=useState<ClaraFile>()
   const [saving,setSaving]=useState(false)
   const uploader=useRef<HTMLInputElement>(null)
   useImperativeHandle(ref, () => ({folder: () => setFolder(true), upload: () => uploader.current?.click()}), [])
@@ -2588,32 +2752,40 @@ function FilesPage({report, ref}: {report: ErrorHandler; ref: React.Ref<FileCrea
   }
 
   return <section className="library-page">
-    <div className="library-toolbar">
-      {directory!=='/' && <><IconButton label="上一级" onClick={()=>{setDirectory(directory.slice(0,directory.lastIndexOf('/'))||'/');setTerm('')}}><ArrowLeft /></IconButton><code>{directory}</code></>}
-      <div className="toolbar-spacer" />
-      <label className="library-search"><Search /><input aria-label="搜索资料库" placeholder="搜索" value={term} onChange={event=>setTerm(event.target.value)} /></label>
-      <IconButton label="网格视图" aria-pressed={grid} onClick={()=>setGrid(true)}><LayoutGrid /></IconButton>
-      <IconButton label="列表视图" aria-pressed={!grid} onClick={()=>setGrid(false)}><List /></IconButton>
-    </div>
+    <header className="library-heading">
+      <h1>文件</h1>
+      <div className="library-actions">
+        <label className="library-search"><SearchIcon /><input aria-label="搜索资料库" placeholder="搜索" value={term} onChange={event=>setTerm(event.target.value)} /></label>
+        <KnowledgeCreateMenu create={create} primary />
+      </div>
+    </header>
+    {directory!=='/' && <div className="library-toolbar">
+      <IconButton label="上一级" onClick={()=>{setDirectory(directory.slice(0,directory.lastIndexOf('/'))||'/');setTerm('')}}><ArrowLeftIcon /></IconButton>
+      <code>{directory}</code>
+    </div>}
     <input hidden type="file" ref={uploader} onChange={event=>{const file=event.target.files?.[0];event.target.value='';if(file)void upload(file).catch(report)}} />
-    {!files.length && <div className="library-empty"><BookOpen /><h2>{term?'没有匹配的文件':'把文件放进资料库'}</h2>
+    {!files.length && <div className="library-empty"><BookOpenIcon /><h2>{term?'没有匹配的文件':'把文件放进资料库'}</h2>
       <p className="subtle">{term?'试试其他关键词。':'上传文档和图像，聊天时也可以直接添加。'}</p>
       {!term && <button className="chip" onClick={()=>uploader.current?.click()}>上传文件</button>}</div>}
-    {!!files.length && <div className={'library-items '+(grid?'grid-view':'list-view')}>
-      {!grid && <div className="library-columns"><span>名称</span><span>大小</span><span>上次活动时间</span><span /></div>}
+    {!!files.length && <div className="library-items">
+      <div className="library-columns"><span>名称</span><span>大小</span><span>上次活动时间</span><span /></div>
       {files.map(file=><div className="library-entry" key={file.path}>
         <button className="library-open" onClick={()=>{if(file.directory){setDirectory(file.path);setTerm('')}else void download(file.path).catch(report)}}>
-          <span className="library-file-icon">{file.directory?<Folder />:<File />}</span><span>{file.path.split('/').at(-1)}{term&&<small>{file.path}</small>}</span>
+          <span className="library-file-icon">{file.directory?<FolderIcon />:<FileIcon />}</span><span>{file.path.split('/').at(-1)}{term&&<small>{file.path}</small>}</span>
         </button>
         <small>{file.directory?'—':formatBytes(file.size)}</small><small>{file.modifiedAt?new Date(Number(file.modifiedAt)).toLocaleDateString():'—'}</small>
         <div className="menu-anchor"><IconButton label={'文件选项 '+file.path.split('/').at(-1)} aria-expanded={fileMenu===file.path} onClick={event => {
           fileOptions.current = event.currentTarget
           setFileMenu(fileMenu === file.path ? '' : file.path)
-        }}><MoreHorizontal /></IconButton>
+        }}><DotsIcon /></IconButton>
           {fileMenu===file.path && <div className="popup">
-            <button className="nav-row" onClick={()=>{setFileMenu('');setRelocate({file,copy:false})}}>移动或重命名</button>
-            <button className="nav-row" onClick={()=>{setFileMenu('');setRelocate({file,copy:true})}}>复制</button>
-            <button className="nav-row danger" onClick={() => moveToTrash(file)}>移到回收站</button>
+            {file.entryId && <button className="nav-row" onClick={()=>{
+              fileOptions.current?.focus({preventScroll:true})
+              setFileMenu('');setSharing(file)
+            }}><UsersIcon />共享</button>}
+            <button className="nav-row" onClick={()=>{setFileMenu('');setRelocate({file,copy:false})}}><EditIcon />移动或重命名</button>
+            <button className="nav-row" onClick={()=>{setFileMenu('');setRelocate({file,copy:true})}}><CopyIcon />复制</button>
+            <button className="nav-row danger" onClick={() => moveToTrash(file)}><TrashIcon />移到回收站</button>
           </div>}
         </div>
       </div>)}
@@ -2640,14 +2812,19 @@ function FilesPage({report, ref}: {report: ErrorHandler; ref: React.Ref<FileCrea
       void request.then(refresh).then(()=>setRelocate(undefined)).catch(report).finally(()=>setSaving(false))
     }}><label>目标路径<input name="to" defaultValue={relocate.file.path} required /></label><button className="primary" disabled={saving}>保存</button></form></Dialog>}
     {confirmation && <ConfirmAction action={confirmation} close={() => setConfirmation(undefined)} />}
+    {sharing && <StorageShareDialog target={{entryId:sharing.entryId,name:sharing.path.split('/').at(-1) || sharing.path,
+      kind:sharing.directory ? 'folder' : 'file'}} close={() => setSharing(undefined)} />}
   </section>
 }
 
 const loginGrant=new URLSearchParams(location.hash.slice(1)).get('login-link')
 if(loginGrant) history.replaceState(null,'',location.pathname)
+const initialSecurityReturn = readSecurityReturn()
 
 function App() {
   const [account, setAccount] = useState<Account>()
+  const [securityReturn, setSecurityReturn] = useState(initialSecurityReturn)
+  const consumeSecurityReturn = useCallback(() => setSecurityReturn(undefined), [])
   const [loading, setLoading] = useState(() => {
     const auth = new URLSearchParams(location.hash.slice(1)).get('auth')
     const token = browserToken()
@@ -2792,10 +2969,11 @@ function App() {
     </section>
   </main>
   if (loading) return <main className="login"><ClaraMark size="large" /></main>
-  if (!account) return <Login onLogin={value=>{setLinkError('');setAccount(value)}} notice={linkError} />
+  if (!account) return <Login onLogin={value=>{setLinkError('');setAccount(value);consumeSecurityReturn()}} notice={linkError} />
   return <Shell key={account.id} account={account} setAccount={setAccount} workspaceHash={workspaceHash.current}
       updateWorkspace={updateWorkspace} admin={inAdmin?section??rememberedAdminSection():undefined}
-      openAdmin={navigateAdmin} leaveAdmin={()=>returnToWorkspace()} spaceRoute={spaceRoute} updateSpaceRoute={updateSpaceRoute} />
+      openAdmin={navigateAdmin} leaveAdmin={()=>returnToWorkspace()} spaceRoute={spaceRoute} updateSpaceRoute={updateSpaceRoute}
+      securityReturn={securityReturn} consumeSecurityReturn={consumeSecurityReturn} />
 }
 
 createRoot(document.getElementById('root')!).render(<ErrorProvider><App /></ErrorProvider>)

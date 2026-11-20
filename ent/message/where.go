@@ -544,6 +544,16 @@ func KnowledgeReferencesNotNil() predicate.Message {
 	return predicate.Message(sql.FieldNotNull(FieldKnowledgeReferences))
 }
 
+// KnowledgeContextIsNil applies the IsNil predicate on the "knowledge_context" field.
+func KnowledgeContextIsNil() predicate.Message {
+	return predicate.Message(sql.FieldIsNull(FieldKnowledgeContext))
+}
+
+// KnowledgeContextNotNil applies the NotNil predicate on the "knowledge_context" field.
+func KnowledgeContextNotNil() predicate.Message {
+	return predicate.Message(sql.FieldNotNull(FieldKnowledgeContext))
+}
+
 // CreatedAtEQ applies the EQ predicate on the "created_at" field.
 func CreatedAtEQ(v int64) predicate.Message {
 	return predicate.Message(sql.FieldEQ(FieldCreatedAt, v))

@@ -599,6 +599,16 @@ func KnowledgeReferencesNotNil() predicate.Submission {
 	return predicate.Submission(sql.FieldNotNull(FieldKnowledgeReferences))
 }
 
+// KnowledgeContextIsNil applies the IsNil predicate on the "knowledge_context" field.
+func KnowledgeContextIsNil() predicate.Submission {
+	return predicate.Submission(sql.FieldIsNull(FieldKnowledgeContext))
+}
+
+// KnowledgeContextNotNil applies the NotNil predicate on the "knowledge_context" field.
+func KnowledgeContextNotNil() predicate.Submission {
+	return predicate.Submission(sql.FieldNotNull(FieldKnowledgeContext))
+}
+
 // KnowledgeEditEQ applies the EQ predicate on the "knowledge_edit" field.
 func KnowledgeEditEQ(v bool) predicate.Submission {
 	return predicate.Submission(sql.FieldEQ(FieldKnowledgeEdit, v))

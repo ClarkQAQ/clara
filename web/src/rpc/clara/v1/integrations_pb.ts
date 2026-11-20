@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file clara/v1/integrations.proto.
  */
 export const file_clara_v1_integrations: GenFile = /*@__PURE__*/
-  fileDesc("ChtjbGFyYS92MS9pbnRlZ3JhdGlvbnMucHJvdG8SCGNsYXJhLnYxIo0CCgpBdXRvbWF0aW9uEgoKAmlkGAEgASgJEg0KBXRpdGxlGAIgASgJEhIKCmV4cHJlc3Npb24YAyABKAkSDgoGcHJvbXB0GAQgASgJEg8KB25leHRfYXQYBSABKAMSDwoHZW5hYmxlZBgGIAEoCBIvCgRjcm9uGAcgASgLMh8uY2xhcmEudjEuQXV0b21hdGlvbkNyb25UcmlnZ2VySAASMQoFaW5ib3gYCCABKAsyIC5jbGFyYS52MS5BdXRvbWF0aW9uSW5ib3hUcmlnZ2VySAASLwoEaW1hcBgJIAEoCzIfLmNsYXJhLnYxLkF1dG9tYXRpb25JbWFwVHJpZ2dlckgAQgkKB3RyaWdnZXIiKwoVQXV0b21hdGlvbkNyb25UcmlnZ2VyEhIKCmV4cHJlc3Npb24YASABKAkiGAoWQXV0b21hdGlvbkluYm94VHJpZ2dlciKUAQoVQXV0b21hdGlvbkltYXBUcmlnZ2VyEgwKBGhvc3QYASABKAkSDAoEcG9ydBgCIAEoDRIQCgh1c2VybmFtZRgDIAEoCRIPCgdtYWlsYm94GAQgASgJEhQKDGhhc19wYXNzd29yZBgFIAEoCBIXCg9sYXN0X2NoZWNrZWRfYXQYBiABKAMSDQoFZXJyb3IYByABKAki1gEKEUF1dG9tYXRpb25NZXNzYWdlEgoKAmlkGAEgASgJEgwKBGZyb20YAiABKAkSDwoHc3ViamVjdBgDIAEoCRIMCgRib2R5GAQgASgJEhAKCHJhd19qc29uGAUgASgJEhMKC3JlY2VpdmVkX2F0GAYgASgDEhEKCWRlbGl2ZXJlZBgHIAEoCBITCgtib2R5X3N0YXR1cxgIIAEoCRINCgV0b3BpYxgJIAEoCRITCgdyZWFkX2F0GAogASgDQgIYARIVCg1yZWFkX2J5X2NsYXJhGAsgASgIIkYKB0NoYW5uZWwSCgoCaWQYASABKAkSEAoIcGxhdGZvcm0YAiABKAkSDAoEcGVlchgDIAEoCRIPCgdlbmFibGVkGAQgASgIIhgKFkxpc3RBdXRvbWF0aW9uc1JlcXVlc3QiRAoXTGlzdEF1dG9tYXRpb25zUmVzcG9uc2USKQoLYXV0b21hdGlvbnMYASADKAsyFC5jbGFyYS52MS5BdXRvbWF0aW9uIlcKFFB1dEF1dG9tYXRpb25SZXF1ZXN0EigKCmF1dG9tYXRpb24YASABKAsyFC5jbGFyYS52MS5BdXRvbWF0aW9uEhUKDWltYXBfcGFzc3dvcmQYAiABKAkiVgoVUHV0QXV0b21hdGlvblJlc3BvbnNlEigKCmF1dG9tYXRpb24YASABKAsyFC5jbGFyYS52MS5BdXRvbWF0aW9uEhMKC2luYm94X3Rva2VuGAIgASgJIiUKF0RlbGV0ZUF1dG9tYXRpb25SZXF1ZXN0EgoKAmlkGAEgASgJIhoKGERlbGV0ZUF1dG9tYXRpb25SZXNwb25zZSJGCh1MaXN0QXV0b21hdGlvbk1lc3NhZ2VzUmVxdWVzdBIVCg1hdXRvbWF0aW9uX2lkGAEgASgJEg4KBmJlZm9yZRgCIAEoAyJkCh5MaXN0QXV0b21hdGlvbk1lc3NhZ2VzUmVzcG9uc2USLQoIbWVzc2FnZXMYASADKAsyGy5jbGFyYS52MS5BdXRvbWF0aW9uTWVzc2FnZRITCgtuZXh0X2JlZm9yZRgCIAEoAyJ2ChtBZGRBdXRvbWF0aW9uTWVzc2FnZVJlcXVlc3QSFQoNYXV0b21hdGlvbl9pZBgBIAEoCRISCgpyZXF1ZXN0X2lkGAIgASgJEg8KB3N1YmplY3QYAyABKAkSDQoFdG9waWMYBCABKAkSDAoEYm9keRgFIAEoCSIyChxBZGRBdXRvbWF0aW9uTWVzc2FnZVJlc3BvbnNlEhIKCm1lc3NhZ2VfaWQYASABKAkiTQogTWFya0F1dG9tYXRpb25NZXNzYWdlUmVhZFJlcXVlc3QSFQoNYXV0b21hdGlvbl9pZBgBIAEoCRISCgptZXNzYWdlX2lkGAIgASgJIiMKIU1hcmtBdXRvbWF0aW9uTWVzc2FnZVJlYWRSZXNwb25zZSJLCh5EZWxldGVBdXRvbWF0aW9uTWVzc2FnZVJlcXVlc3QSFQoNYXV0b21hdGlvbl9pZBgBIAEoCRISCgptZXNzYWdlX2lkGAIgASgJIj0KH0RlbGV0ZUF1dG9tYXRpb25NZXNzYWdlUmVzcG9uc2USGgoSZGVsaXZlcnlfY2FuY2VsbGVkGAEgASgIIkQKF1J1bkF1dG9tYXRpb25Ob3dSZXF1ZXN0EhUKDWF1dG9tYXRpb25faWQYASABKAkSEgoKcmVxdWVzdF9pZBgCIAEoCSImChhSdW5BdXRvbWF0aW9uTm93UmVzcG9uc2USCgoCaWQYASABKAkiNwoeR2V0QXV0b21hdGlvbkluYm94VG9rZW5SZXF1ZXN0EhUKDWF1dG9tYXRpb25faWQYASABKAkiMAofR2V0QXV0b21hdGlvbkluYm94VG9rZW5SZXNwb25zZRINCgV0b2tlbhgBIAEoCSI6CiFSb3RhdGVBdXRvbWF0aW9uSW5ib3hUb2tlblJlcXVlc3QSFQoNYXV0b21hdGlvbl9pZBgBIAEoCSIzCiJSb3RhdGVBdXRvbWF0aW9uSW5ib3hUb2tlblJlc3BvbnNlEg0KBXRva2VuGAEgASgJIhUKE0xpc3RDaGFubmVsc1JlcXVlc3QiOwoUTGlzdENoYW5uZWxzUmVzcG9uc2USIwoIY2hhbm5lbHMYASADKAsyES5jbGFyYS52MS5DaGFubmVsIksKEVB1dENoYW5uZWxSZXF1ZXN0EiIKB2NoYW5uZWwYASABKAsyES5jbGFyYS52MS5DaGFubmVsEhIKCmNyZWRlbnRpYWwYAiABKAkiOAoSUHV0Q2hhbm5lbFJlc3BvbnNlEiIKB2NoYW5uZWwYASABKAsyES5jbGFyYS52MS5DaGFubmVsIiIKFERlbGV0ZUNoYW5uZWxSZXF1ZXN0EgoKAmlkGAEgASgJIhcKFURlbGV0ZUNoYW5uZWxSZXNwb25zZSIUChJTdGFydFdlQ2hhdFJlcXVlc3QiLgoTU3RhcnRXZUNoYXRSZXNwb25zZRIKCgJpZBgBIAEoCRILCgN1cmwYAiABKAkiNgoSQ2hlY2tXZUNoYXRSZXF1ZXN0EgoKAmlkGAEgASgJEhQKDHZlcmlmaWNhdGlvbhgCIAEoCSIlChNDaGVja1dlQ2hhdFJlc3BvbnNlEg4KBnN0YXR1cxgBIAEoCUIrWiljbGFyYS1jbG91ZC9pbnRlcm5hbC9ycGMvY2xhcmEvdjE7Y2xhcmF2MWIGcHJvdG8z");
+  fileDesc("ChtjbGFyYS92MS9pbnRlZ3JhdGlvbnMucHJvdG8SCGNsYXJhLnYxIo0CCgpBdXRvbWF0aW9uEgoKAmlkGAEgASgJEg0KBXRpdGxlGAIgASgJEhIKCmV4cHJlc3Npb24YAyABKAkSDgoGcHJvbXB0GAQgASgJEg8KB25leHRfYXQYBSABKAMSDwoHZW5hYmxlZBgGIAEoCBIvCgRjcm9uGAcgASgLMh8uY2xhcmEudjEuQXV0b21hdGlvbkNyb25UcmlnZ2VySAASMQoFaW5ib3gYCCABKAsyIC5jbGFyYS52MS5BdXRvbWF0aW9uSW5ib3hUcmlnZ2VySAASLwoEaW1hcBgJIAEoCzIfLmNsYXJhLnYxLkF1dG9tYXRpb25JbWFwVHJpZ2dlckgAQgkKB3RyaWdnZXIiKwoVQXV0b21hdGlvbkNyb25UcmlnZ2VyEhIKCmV4cHJlc3Npb24YASABKAkiGAoWQXV0b21hdGlvbkluYm94VHJpZ2dlciKUAQoVQXV0b21hdGlvbkltYXBUcmlnZ2VyEgwKBGhvc3QYASABKAkSDAoEcG9ydBgCIAEoDRIQCgh1c2VybmFtZRgDIAEoCRIPCgdtYWlsYm94GAQgASgJEhQKDGhhc19wYXNzd29yZBgFIAEoCBIXCg9sYXN0X2NoZWNrZWRfYXQYBiABKAMSDQoFZXJyb3IYByABKAki1gEKEUF1dG9tYXRpb25NZXNzYWdlEgoKAmlkGAEgASgJEgwKBGZyb20YAiABKAkSDwoHc3ViamVjdBgDIAEoCRIMCgRib2R5GAQgASgJEhAKCHJhd19qc29uGAUgASgJEhMKC3JlY2VpdmVkX2F0GAYgASgDEhEKCWRlbGl2ZXJlZBgHIAEoCBITCgtib2R5X3N0YXR1cxgIIAEoCRINCgV0b3BpYxgJIAEoCRITCgdyZWFkX2F0GAogASgDQgIYARIVCg1yZWFkX2J5X2NsYXJhGAsgASgIIkYKB0NoYW5uZWwSCgoCaWQYASABKAkSEAoIcGxhdGZvcm0YAiABKAkSDAoEcGVlchgDIAEoCRIPCgdlbmFibGVkGAQgASgIIjAKCkNoYW5uZWxCb3QSEAoIcGxhdGZvcm0YASABKAkSEAoIdXNlcm5hbWUYAiABKAkiGAoWTGlzdEF1dG9tYXRpb25zUmVxdWVzdCJEChdMaXN0QXV0b21hdGlvbnNSZXNwb25zZRIpCgthdXRvbWF0aW9ucxgBIAMoCzIULmNsYXJhLnYxLkF1dG9tYXRpb24iVwoUUHV0QXV0b21hdGlvblJlcXVlc3QSKAoKYXV0b21hdGlvbhgBIAEoCzIULmNsYXJhLnYxLkF1dG9tYXRpb24SFQoNaW1hcF9wYXNzd29yZBgCIAEoCSJWChVQdXRBdXRvbWF0aW9uUmVzcG9uc2USKAoKYXV0b21hdGlvbhgBIAEoCzIULmNsYXJhLnYxLkF1dG9tYXRpb24SEwoLaW5ib3hfdG9rZW4YAiABKAkiJQoXRGVsZXRlQXV0b21hdGlvblJlcXVlc3QSCgoCaWQYASABKAkiGgoYRGVsZXRlQXV0b21hdGlvblJlc3BvbnNlIkYKHUxpc3RBdXRvbWF0aW9uTWVzc2FnZXNSZXF1ZXN0EhUKDWF1dG9tYXRpb25faWQYASABKAkSDgoGYmVmb3JlGAIgASgDImQKHkxpc3RBdXRvbWF0aW9uTWVzc2FnZXNSZXNwb25zZRItCghtZXNzYWdlcxgBIAMoCzIbLmNsYXJhLnYxLkF1dG9tYXRpb25NZXNzYWdlEhMKC25leHRfYmVmb3JlGAIgASgDInYKG0FkZEF1dG9tYXRpb25NZXNzYWdlUmVxdWVzdBIVCg1hdXRvbWF0aW9uX2lkGAEgASgJEhIKCnJlcXVlc3RfaWQYAiABKAkSDwoHc3ViamVjdBgDIAEoCRINCgV0b3BpYxgEIAEoCRIMCgRib2R5GAUgASgJIjIKHEFkZEF1dG9tYXRpb25NZXNzYWdlUmVzcG9uc2USEgoKbWVzc2FnZV9pZBgBIAEoCSJNCiBNYXJrQXV0b21hdGlvbk1lc3NhZ2VSZWFkUmVxdWVzdBIVCg1hdXRvbWF0aW9uX2lkGAEgASgJEhIKCm1lc3NhZ2VfaWQYAiABKAkiIwohTWFya0F1dG9tYXRpb25NZXNzYWdlUmVhZFJlc3BvbnNlIksKHkRlbGV0ZUF1dG9tYXRpb25NZXNzYWdlUmVxdWVzdBIVCg1hdXRvbWF0aW9uX2lkGAEgASgJEhIKCm1lc3NhZ2VfaWQYAiABKAkiPQofRGVsZXRlQXV0b21hdGlvbk1lc3NhZ2VSZXNwb25zZRIaChJkZWxpdmVyeV9jYW5jZWxsZWQYASABKAgiRAoXUnVuQXV0b21hdGlvbk5vd1JlcXVlc3QSFQoNYXV0b21hdGlvbl9pZBgBIAEoCRISCgpyZXF1ZXN0X2lkGAIgASgJIiYKGFJ1bkF1dG9tYXRpb25Ob3dSZXNwb25zZRIKCgJpZBgBIAEoCSI3Ch5HZXRBdXRvbWF0aW9uSW5ib3hUb2tlblJlcXVlc3QSFQoNYXV0b21hdGlvbl9pZBgBIAEoCSIwCh9HZXRBdXRvbWF0aW9uSW5ib3hUb2tlblJlc3BvbnNlEg0KBXRva2VuGAEgASgJIjoKIVJvdGF0ZUF1dG9tYXRpb25JbmJveFRva2VuUmVxdWVzdBIVCg1hdXRvbWF0aW9uX2lkGAEgASgJIjMKIlJvdGF0ZUF1dG9tYXRpb25JbmJveFRva2VuUmVzcG9uc2USDQoFdG9rZW4YASABKAkiFQoTTGlzdENoYW5uZWxzUmVxdWVzdCJfChRMaXN0Q2hhbm5lbHNSZXNwb25zZRIjCghjaGFubmVscxgBIAMoCzIRLmNsYXJhLnYxLkNoYW5uZWwSIgoEYm90cxgCIAMoCzIULmNsYXJhLnYxLkNoYW5uZWxCb3QiSwoRUHV0Q2hhbm5lbFJlcXVlc3QSIgoHY2hhbm5lbBgBIAEoCzIRLmNsYXJhLnYxLkNoYW5uZWwSEgoKY3JlZGVudGlhbBgCIAEoCSI4ChJQdXRDaGFubmVsUmVzcG9uc2USIgoHY2hhbm5lbBgBIAEoCzIRLmNsYXJhLnYxLkNoYW5uZWwiIgoURGVsZXRlQ2hhbm5lbFJlcXVlc3QSCgoCaWQYASABKAkiFwoVRGVsZXRlQ2hhbm5lbFJlc3BvbnNlIi8KG0NyZWF0ZUNoYW5uZWxQYWlyaW5nUmVxdWVzdBIQCghwbGF0Zm9ybRgBIAEoCSJMChxDcmVhdGVDaGFubmVsUGFpcmluZ1Jlc3BvbnNlEgoKAmlkGAEgASgJEgwKBGNvZGUYAiABKAkSEgoKZXhwaXJlc19hdBgDIAEoAyIoChpDaGVja0NoYW5uZWxQYWlyaW5nUmVxdWVzdBIKCgJpZBgBIAEoCSItChtDaGVja0NoYW5uZWxQYWlyaW5nUmVzcG9uc2USDgoGc3RhdHVzGAEgASgJIhQKElN0YXJ0V2VDaGF0UmVxdWVzdCIuChNTdGFydFdlQ2hhdFJlc3BvbnNlEgoKAmlkGAEgASgJEgsKA3VybBgCIAEoCSI2ChJDaGVja1dlQ2hhdFJlcXVlc3QSCgoCaWQYASABKAkSFAoMdmVyaWZpY2F0aW9uGAIgASgJIiUKE0NoZWNrV2VDaGF0UmVzcG9uc2USDgoGc3RhdHVzGAEgASgJQitaKWNsYXJhLWNsb3VkL2ludGVybmFsL3JwYy9jbGFyYS92MTtjbGFyYXYxYgZwcm90bzM");
 
 /**
  * Automation 是向常驻 Clara 投递任务或消息的自动化规则。
@@ -297,7 +297,7 @@ export const AutomationMessageSchema: GenMessage<AutomationMessage> = /*@__PURE_
  */
 export type Channel = Message<"clara.v1.Channel"> & {
   /**
-   * 绑定标识。新建时可留空，由服务生成。
+   * 绑定标识，由服务生成。
    *
    * @generated from field: string id = 1;
    */
@@ -333,6 +333,34 @@ export const ChannelSchema: GenMessage<Channel> = /*@__PURE__*/
   messageDesc(file_clara_v1_integrations, 5);
 
 /**
+ * ChannelBot 描述部署提供的共享聊天机器人。
+ *
+ * @generated from message clara.v1.ChannelBot
+ */
+export type ChannelBot = Message<"clara.v1.ChannelBot"> & {
+  /**
+   * 平台标识，取值为 telegram 或 wecom。
+   *
+   * @generated from field: string platform = 1;
+   */
+  platform: string;
+
+  /**
+   * Telegram 机器人用户名，不含 @。尚未取得时和企业微信均为空。
+   *
+   * @generated from field: string username = 2;
+   */
+  username: string;
+};
+
+/**
+ * Describes the message clara.v1.ChannelBot.
+ * Use `create(ChannelBotSchema)` to create a new message.
+ */
+export const ChannelBotSchema: GenMessage<ChannelBot> = /*@__PURE__*/
+  messageDesc(file_clara_v1_integrations, 6);
+
+/**
  * ListAutomationsRequest 请求列出当前账号的自动化规则。
  *
  * @generated from message clara.v1.ListAutomationsRequest
@@ -345,7 +373,7 @@ export type ListAutomationsRequest = Message<"clara.v1.ListAutomationsRequest"> 
  * Use `create(ListAutomationsRequestSchema)` to create a new message.
  */
 export const ListAutomationsRequestSchema: GenMessage<ListAutomationsRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_integrations, 6);
+  messageDesc(file_clara_v1_integrations, 7);
 
 /**
  * ListAutomationsResponse 返回当前账号的自动化规则。
@@ -366,7 +394,7 @@ export type ListAutomationsResponse = Message<"clara.v1.ListAutomationsResponse"
  * Use `create(ListAutomationsResponseSchema)` to create a new message.
  */
 export const ListAutomationsResponseSchema: GenMessage<ListAutomationsResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_integrations, 7);
+  messageDesc(file_clara_v1_integrations, 8);
 
 /**
  * PutAutomationRequest 创建或更新一条自动化规则。
@@ -394,7 +422,7 @@ export type PutAutomationRequest = Message<"clara.v1.PutAutomationRequest"> & {
  * Use `create(PutAutomationRequestSchema)` to create a new message.
  */
 export const PutAutomationRequestSchema: GenMessage<PutAutomationRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_integrations, 8);
+  messageDesc(file_clara_v1_integrations, 9);
 
 /**
  * PutAutomationResponse 返回保存后的规则及可能新签发的令牌。
@@ -422,7 +450,7 @@ export type PutAutomationResponse = Message<"clara.v1.PutAutomationResponse"> & 
  * Use `create(PutAutomationResponseSchema)` to create a new message.
  */
 export const PutAutomationResponseSchema: GenMessage<PutAutomationResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_integrations, 9);
+  messageDesc(file_clara_v1_integrations, 10);
 
 /**
  * DeleteAutomationRequest 指定要删除的自动化规则。
@@ -443,7 +471,7 @@ export type DeleteAutomationRequest = Message<"clara.v1.DeleteAutomationRequest"
  * Use `create(DeleteAutomationRequestSchema)` to create a new message.
  */
 export const DeleteAutomationRequestSchema: GenMessage<DeleteAutomationRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_integrations, 10);
+  messageDesc(file_clara_v1_integrations, 11);
 
 /**
  * DeleteAutomationResponse 确认删除规则的请求成功完成。
@@ -458,7 +486,7 @@ export type DeleteAutomationResponse = Message<"clara.v1.DeleteAutomationRespons
  * Use `create(DeleteAutomationResponseSchema)` to create a new message.
  */
 export const DeleteAutomationResponseSchema: GenMessage<DeleteAutomationResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_integrations, 11);
+  messageDesc(file_clara_v1_integrations, 12);
 
 /**
  * ListAutomationMessagesRequest 分页读取指定规则的收件箱。
@@ -486,7 +514,7 @@ export type ListAutomationMessagesRequest = Message<"clara.v1.ListAutomationMess
  * Use `create(ListAutomationMessagesRequestSchema)` to create a new message.
  */
 export const ListAutomationMessagesRequestSchema: GenMessage<ListAutomationMessagesRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_integrations, 12);
+  messageDesc(file_clara_v1_integrations, 13);
 
 /**
  * ListAutomationMessagesResponse 返回按收件顺序从新到旧排列的消息。
@@ -514,7 +542,7 @@ export type ListAutomationMessagesResponse = Message<"clara.v1.ListAutomationMes
  * Use `create(ListAutomationMessagesResponseSchema)` to create a new message.
  */
 export const ListAutomationMessagesResponseSchema: GenMessage<ListAutomationMessagesResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_integrations, 13);
+  messageDesc(file_clara_v1_integrations, 14);
 
 /**
  * AddAutomationMessageRequest 为 HTTP 或 IMAP 收件箱手动添加一条待投递消息。
@@ -563,7 +591,7 @@ export type AddAutomationMessageRequest = Message<"clara.v1.AddAutomationMessage
  * Use `create(AddAutomationMessageRequestSchema)` to create a new message.
  */
 export const AddAutomationMessageRequestSchema: GenMessage<AddAutomationMessageRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_integrations, 14);
+  messageDesc(file_clara_v1_integrations, 15);
 
 /**
  * AddAutomationMessageResponse 返回接收回执。
@@ -584,7 +612,7 @@ export type AddAutomationMessageResponse = Message<"clara.v1.AddAutomationMessag
  * Use `create(AddAutomationMessageResponseSchema)` to create a new message.
  */
 export const AddAutomationMessageResponseSchema: GenMessage<AddAutomationMessageResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_integrations, 15);
+  messageDesc(file_clara_v1_integrations, 16);
 
 /**
  * MarkAutomationMessageReadRequest 是已弃用的兼容请求，只校验消息访问权限。
@@ -612,7 +640,7 @@ export type MarkAutomationMessageReadRequest = Message<"clara.v1.MarkAutomationM
  * Use `create(MarkAutomationMessageReadRequestSchema)` to create a new message.
  */
 export const MarkAutomationMessageReadRequestSchema: GenMessage<MarkAutomationMessageReadRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_integrations, 16);
+  messageDesc(file_clara_v1_integrations, 17);
 
 /**
  * MarkAutomationMessageReadResponse 确认调用者可以访问消息。
@@ -627,7 +655,7 @@ export type MarkAutomationMessageReadResponse = Message<"clara.v1.MarkAutomation
  * Use `create(MarkAutomationMessageReadResponseSchema)` to create a new message.
  */
 export const MarkAutomationMessageReadResponseSchema: GenMessage<MarkAutomationMessageReadResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_integrations, 17);
+  messageDesc(file_clara_v1_integrations, 18);
 
 /**
  * DeleteAutomationMessageRequest 从指定规则的收件箱删除消息。
@@ -655,7 +683,7 @@ export type DeleteAutomationMessageRequest = Message<"clara.v1.DeleteAutomationM
  * Use `create(DeleteAutomationMessageRequestSchema)` to create a new message.
  */
 export const DeleteAutomationMessageRequestSchema: GenMessage<DeleteAutomationMessageRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_integrations, 18);
+  messageDesc(file_clara_v1_integrations, 19);
 
 /**
  * DeleteAutomationMessageResponse 返回删除时的投递取消结果。
@@ -676,7 +704,7 @@ export type DeleteAutomationMessageResponse = Message<"clara.v1.DeleteAutomation
  * Use `create(DeleteAutomationMessageResponseSchema)` to create a new message.
  */
 export const DeleteAutomationMessageResponseSchema: GenMessage<DeleteAutomationMessageResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_integrations, 19);
+  messageDesc(file_clara_v1_integrations, 20);
 
 /**
  * RunAutomationNowRequest 为 Cron 规则安排一次立即执行，也适用于已暂停的规则。
@@ -704,7 +732,7 @@ export type RunAutomationNowRequest = Message<"clara.v1.RunAutomationNowRequest"
  * Use `create(RunAutomationNowRequestSchema)` to create a new message.
  */
 export const RunAutomationNowRequestSchema: GenMessage<RunAutomationNowRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_integrations, 20);
+  messageDesc(file_clara_v1_integrations, 21);
 
 /**
  * RunAutomationNowResponse 返回本次安排的自动化执行标识。
@@ -725,7 +753,7 @@ export type RunAutomationNowResponse = Message<"clara.v1.RunAutomationNowRespons
  * Use `create(RunAutomationNowResponseSchema)` to create a new message.
  */
 export const RunAutomationNowResponseSchema: GenMessage<RunAutomationNowResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_integrations, 21);
+  messageDesc(file_clara_v1_integrations, 22);
 
 /**
  * GetAutomationInboxTokenRequest 读取当前账号指定 HTTP 收件箱的投递令牌。
@@ -746,7 +774,7 @@ export type GetAutomationInboxTokenRequest = Message<"clara.v1.GetAutomationInbo
  * Use `create(GetAutomationInboxTokenRequestSchema)` to create a new message.
  */
 export const GetAutomationInboxTokenRequestSchema: GenMessage<GetAutomationInboxTokenRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_integrations, 22);
+  messageDesc(file_clara_v1_integrations, 23);
 
 /**
  * GetAutomationInboxTokenResponse 返回用于 HTTP 投递的令牌。
@@ -767,7 +795,7 @@ export type GetAutomationInboxTokenResponse = Message<"clara.v1.GetAutomationInb
  * Use `create(GetAutomationInboxTokenResponseSchema)` to create a new message.
  */
 export const GetAutomationInboxTokenResponseSchema: GenMessage<GetAutomationInboxTokenResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_integrations, 23);
+  messageDesc(file_clara_v1_integrations, 24);
 
 /**
  * RotateAutomationInboxTokenRequest 为指定 HTTP 收件箱重置投递令牌。
@@ -788,7 +816,7 @@ export type RotateAutomationInboxTokenRequest = Message<"clara.v1.RotateAutomati
  * Use `create(RotateAutomationInboxTokenRequestSchema)` to create a new message.
  */
 export const RotateAutomationInboxTokenRequestSchema: GenMessage<RotateAutomationInboxTokenRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_integrations, 24);
+  messageDesc(file_clara_v1_integrations, 25);
 
 /**
  * RotateAutomationInboxTokenResponse 返回新的投递令牌。
@@ -809,7 +837,7 @@ export type RotateAutomationInboxTokenResponse = Message<"clara.v1.RotateAutomat
  * Use `create(RotateAutomationInboxTokenResponseSchema)` to create a new message.
  */
 export const RotateAutomationInboxTokenResponseSchema: GenMessage<RotateAutomationInboxTokenResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_integrations, 25);
+  messageDesc(file_clara_v1_integrations, 26);
 
 /**
  * ListChannelsRequest 请求列出当前账号的消息渠道绑定。
@@ -824,7 +852,7 @@ export type ListChannelsRequest = Message<"clara.v1.ListChannelsRequest"> & {
  * Use `create(ListChannelsRequestSchema)` to create a new message.
  */
 export const ListChannelsRequestSchema: GenMessage<ListChannelsRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_integrations, 26);
+  messageDesc(file_clara_v1_integrations, 27);
 
 /**
  * ListChannelsResponse 返回当前账号的渠道绑定。
@@ -838,6 +866,13 @@ export type ListChannelsResponse = Message<"clara.v1.ListChannelsResponse"> & {
    * @generated from field: repeated clara.v1.Channel channels = 1;
    */
   channels: Channel[];
+
+  /**
+   * 当前部署已配置的共享聊天机器人。
+   *
+   * @generated from field: repeated clara.v1.ChannelBot bots = 2;
+   */
+  bots: ChannelBot[];
 };
 
 /**
@@ -845,23 +880,23 @@ export type ListChannelsResponse = Message<"clara.v1.ListChannelsResponse"> & {
  * Use `create(ListChannelsResponseSchema)` to create a new message.
  */
 export const ListChannelsResponseSchema: GenMessage<ListChannelsResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_integrations, 27);
+  messageDesc(file_clara_v1_integrations, 28);
 
 /**
- * PutChannelRequest 保存外部消息渠道或更新现有绑定的启用状态。
+ * PutChannelRequest 保存微信渠道或更新现有绑定的启用状态。
  *
  * @generated from message clara.v1.PutChannelRequest
  */
 export type PutChannelRequest = Message<"clara.v1.PutChannelRequest"> & {
   /**
-   * 要保存的渠道配置。
+   * 要保存的微信渠道配置，或要更新的绑定标识与启用状态。
    *
    * @generated from field: clara.v1.Channel channel = 1;
    */
   channel?: Channel | undefined;
 
   /**
-   * 平台凭据。编辑现有绑定时留空只更新启用状态。
+   * 微信渠道凭据。仅更新启用状态时留空。
    *
    * @generated from field: string credential = 2;
    */
@@ -873,7 +908,7 @@ export type PutChannelRequest = Message<"clara.v1.PutChannelRequest"> & {
  * Use `create(PutChannelRequestSchema)` to create a new message.
  */
 export const PutChannelRequestSchema: GenMessage<PutChannelRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_integrations, 28);
+  messageDesc(file_clara_v1_integrations, 29);
 
 /**
  * PutChannelResponse 返回本次保存操作的结果。
@@ -894,7 +929,7 @@ export type PutChannelResponse = Message<"clara.v1.PutChannelResponse"> & {
  * Use `create(PutChannelResponseSchema)` to create a new message.
  */
 export const PutChannelResponseSchema: GenMessage<PutChannelResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_integrations, 29);
+  messageDesc(file_clara_v1_integrations, 30);
 
 /**
  * DeleteChannelRequest 指定要移除的消息渠道绑定。
@@ -915,7 +950,7 @@ export type DeleteChannelRequest = Message<"clara.v1.DeleteChannelRequest"> & {
  * Use `create(DeleteChannelRequestSchema)` to create a new message.
  */
 export const DeleteChannelRequestSchema: GenMessage<DeleteChannelRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_integrations, 30);
+  messageDesc(file_clara_v1_integrations, 31);
 
 /**
  * DeleteChannelResponse 确认删除绑定的请求成功完成。
@@ -930,7 +965,105 @@ export type DeleteChannelResponse = Message<"clara.v1.DeleteChannelResponse"> & 
  * Use `create(DeleteChannelResponseSchema)` to create a new message.
  */
 export const DeleteChannelResponseSchema: GenMessage<DeleteChannelResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_integrations, 31);
+  messageDesc(file_clara_v1_integrations, 32);
+
+/**
+ * CreateChannelPairingRequest 为当前账号签发一枚新的共享聊天机器人配对码。
+ *
+ * @generated from message clara.v1.CreateChannelPairingRequest
+ */
+export type CreateChannelPairingRequest = Message<"clara.v1.CreateChannelPairingRequest"> & {
+  /**
+   * 配对目标平台，取值为 telegram 或 wecom。
+   *
+   * @generated from field: string platform = 1;
+   */
+  platform: string;
+};
+
+/**
+ * Describes the message clara.v1.CreateChannelPairingRequest.
+ * Use `create(CreateChannelPairingRequestSchema)` to create a new message.
+ */
+export const CreateChannelPairingRequestSchema: GenMessage<CreateChannelPairingRequest> = /*@__PURE__*/
+  messageDesc(file_clara_v1_integrations, 33);
+
+/**
+ * CreateChannelPairingResponse 返回需要发给机器人的码和查询配对状态的标识。
+ *
+ * @generated from message clara.v1.CreateChannelPairingResponse
+ */
+export type CreateChannelPairingResponse = Message<"clara.v1.CreateChannelPairingResponse"> & {
+  /**
+   * 配对尝试标识，传给 CheckChannelPairing。
+   *
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * 一次性配对码。发送至要绑定的机器人私聊或群聊。
+   *
+   * @generated from field: string code = 2;
+   */
+  code: string;
+
+  /**
+   * 码失效的时间，Unix 毫秒时间戳。
+   *
+   * @generated from field: int64 expires_at = 3;
+   */
+  expiresAt: bigint;
+};
+
+/**
+ * Describes the message clara.v1.CreateChannelPairingResponse.
+ * Use `create(CreateChannelPairingResponseSchema)` to create a new message.
+ */
+export const CreateChannelPairingResponseSchema: GenMessage<CreateChannelPairingResponse> = /*@__PURE__*/
+  messageDesc(file_clara_v1_integrations, 34);
+
+/**
+ * CheckChannelPairingRequest 查询当前账号签发的配对码状态。
+ *
+ * @generated from message clara.v1.CheckChannelPairingRequest
+ */
+export type CheckChannelPairingRequest = Message<"clara.v1.CheckChannelPairingRequest"> & {
+  /**
+   * CreateChannelPairing 返回的配对尝试标识。
+   *
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message clara.v1.CheckChannelPairingRequest.
+ * Use `create(CheckChannelPairingRequestSchema)` to create a new message.
+ */
+export const CheckChannelPairingRequestSchema: GenMessage<CheckChannelPairingRequest> = /*@__PURE__*/
+  messageDesc(file_clara_v1_integrations, 35);
+
+/**
+ * CheckChannelPairingResponse 返回配对状态。
+ *
+ * @generated from message clara.v1.CheckChannelPairingResponse
+ */
+export type CheckChannelPairingResponse = Message<"clara.v1.CheckChannelPairingResponse"> & {
+  /**
+   * 状态取值为 pending、confirmed 或 expired。
+   *
+   * @generated from field: string status = 1;
+   */
+  status: string;
+};
+
+/**
+ * Describes the message clara.v1.CheckChannelPairingResponse.
+ * Use `create(CheckChannelPairingResponseSchema)` to create a new message.
+ */
+export const CheckChannelPairingResponseSchema: GenMessage<CheckChannelPairingResponse> = /*@__PURE__*/
+  messageDesc(file_clara_v1_integrations, 36);
 
 /**
  * StartWeChatRequest 为当前账号发起一次微信扫码绑定。
@@ -945,7 +1078,7 @@ export type StartWeChatRequest = Message<"clara.v1.StartWeChatRequest"> & {
  * Use `create(StartWeChatRequestSchema)` to create a new message.
  */
 export const StartWeChatRequestSchema: GenMessage<StartWeChatRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_integrations, 32);
+  messageDesc(file_clara_v1_integrations, 37);
 
 /**
  * StartWeChatResponse 返回需要扫码的内容和查询进度的标识。
@@ -973,7 +1106,7 @@ export type StartWeChatResponse = Message<"clara.v1.StartWeChatResponse"> & {
  * Use `create(StartWeChatResponseSchema)` to create a new message.
  */
 export const StartWeChatResponseSchema: GenMessage<StartWeChatResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_integrations, 33);
+  messageDesc(file_clara_v1_integrations, 38);
 
 /**
  * CheckWeChatRequest 查询扫码绑定进度并在需要时提交验证码。
@@ -1001,7 +1134,7 @@ export type CheckWeChatRequest = Message<"clara.v1.CheckWeChatRequest"> & {
  * Use `create(CheckWeChatRequestSchema)` to create a new message.
  */
 export const CheckWeChatRequestSchema: GenMessage<CheckWeChatRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_integrations, 34);
+  messageDesc(file_clara_v1_integrations, 39);
 
 /**
  * CheckWeChatResponse 返回微信扫码绑定进度。
@@ -1022,5 +1155,5 @@ export type CheckWeChatResponse = Message<"clara.v1.CheckWeChatResponse"> & {
  * Use `create(CheckWeChatResponseSchema)` to create a new message.
  */
 export const CheckWeChatResponseSchema: GenMessage<CheckWeChatResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_integrations, 35);
+  messageDesc(file_clara_v1_integrations, 40);
 

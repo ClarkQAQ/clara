@@ -242,6 +242,36 @@ type (
 	}
 )
 
+// SetMediaType sets the "media_type" field.
+func (u *WikiAttachmentUpsert) SetMediaType(v string) *WikiAttachmentUpsert {
+	u.Set(wikiattachment.FieldMediaType, v)
+	return u
+}
+
+// UpdateMediaType sets the "media_type" field to the value that was provided on create.
+func (u *WikiAttachmentUpsert) UpdateMediaType() *WikiAttachmentUpsert {
+	u.SetExcluded(wikiattachment.FieldMediaType)
+	return u
+}
+
+// SetSize sets the "size" field.
+func (u *WikiAttachmentUpsert) SetSize(v int64) *WikiAttachmentUpsert {
+	u.Set(wikiattachment.FieldSize, v)
+	return u
+}
+
+// UpdateSize sets the "size" field to the value that was provided on create.
+func (u *WikiAttachmentUpsert) UpdateSize() *WikiAttachmentUpsert {
+	u.SetExcluded(wikiattachment.FieldSize)
+	return u
+}
+
+// AddSize adds v to the "size" field.
+func (u *WikiAttachmentUpsert) AddSize(v int64) *WikiAttachmentUpsert {
+	u.Add(wikiattachment.FieldSize, v)
+	return u
+}
+
 // UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
 // Using this option is equivalent to using:
 //
@@ -264,12 +294,6 @@ func (u *WikiAttachmentUpsertOne) UpdateNewValues() *WikiAttachmentUpsertOne {
 		}
 		if _, exists := u.create.mutation.Name(); exists {
 			s.SetIgnore(wikiattachment.FieldName)
-		}
-		if _, exists := u.create.mutation.MediaType(); exists {
-			s.SetIgnore(wikiattachment.FieldMediaType)
-		}
-		if _, exists := u.create.mutation.Size(); exists {
-			s.SetIgnore(wikiattachment.FieldSize)
 		}
 		if _, exists := u.create.mutation.CreatedAt(); exists {
 			s.SetIgnore(wikiattachment.FieldCreatedAt)
@@ -303,6 +327,41 @@ func (u *WikiAttachmentUpsertOne) Update(set func(*WikiAttachmentUpsert)) *WikiA
 		set(&WikiAttachmentUpsert{UpdateSet: update})
 	}))
 	return u
+}
+
+// SetMediaType sets the "media_type" field.
+func (u *WikiAttachmentUpsertOne) SetMediaType(v string) *WikiAttachmentUpsertOne {
+	return u.Update(func(s *WikiAttachmentUpsert) {
+		s.SetMediaType(v)
+	})
+}
+
+// UpdateMediaType sets the "media_type" field to the value that was provided on create.
+func (u *WikiAttachmentUpsertOne) UpdateMediaType() *WikiAttachmentUpsertOne {
+	return u.Update(func(s *WikiAttachmentUpsert) {
+		s.UpdateMediaType()
+	})
+}
+
+// SetSize sets the "size" field.
+func (u *WikiAttachmentUpsertOne) SetSize(v int64) *WikiAttachmentUpsertOne {
+	return u.Update(func(s *WikiAttachmentUpsert) {
+		s.SetSize(v)
+	})
+}
+
+// AddSize adds v to the "size" field.
+func (u *WikiAttachmentUpsertOne) AddSize(v int64) *WikiAttachmentUpsertOne {
+	return u.Update(func(s *WikiAttachmentUpsert) {
+		s.AddSize(v)
+	})
+}
+
+// UpdateSize sets the "size" field to the value that was provided on create.
+func (u *WikiAttachmentUpsertOne) UpdateSize() *WikiAttachmentUpsertOne {
+	return u.Update(func(s *WikiAttachmentUpsert) {
+		s.UpdateSize()
+	})
 }
 
 // Exec executes the query.
@@ -493,12 +552,6 @@ func (u *WikiAttachmentUpsertBulk) UpdateNewValues() *WikiAttachmentUpsertBulk {
 			if _, exists := b.mutation.Name(); exists {
 				s.SetIgnore(wikiattachment.FieldName)
 			}
-			if _, exists := b.mutation.MediaType(); exists {
-				s.SetIgnore(wikiattachment.FieldMediaType)
-			}
-			if _, exists := b.mutation.Size(); exists {
-				s.SetIgnore(wikiattachment.FieldSize)
-			}
 			if _, exists := b.mutation.CreatedAt(); exists {
 				s.SetIgnore(wikiattachment.FieldCreatedAt)
 			}
@@ -532,6 +585,41 @@ func (u *WikiAttachmentUpsertBulk) Update(set func(*WikiAttachmentUpsert)) *Wiki
 		set(&WikiAttachmentUpsert{UpdateSet: update})
 	}))
 	return u
+}
+
+// SetMediaType sets the "media_type" field.
+func (u *WikiAttachmentUpsertBulk) SetMediaType(v string) *WikiAttachmentUpsertBulk {
+	return u.Update(func(s *WikiAttachmentUpsert) {
+		s.SetMediaType(v)
+	})
+}
+
+// UpdateMediaType sets the "media_type" field to the value that was provided on create.
+func (u *WikiAttachmentUpsertBulk) UpdateMediaType() *WikiAttachmentUpsertBulk {
+	return u.Update(func(s *WikiAttachmentUpsert) {
+		s.UpdateMediaType()
+	})
+}
+
+// SetSize sets the "size" field.
+func (u *WikiAttachmentUpsertBulk) SetSize(v int64) *WikiAttachmentUpsertBulk {
+	return u.Update(func(s *WikiAttachmentUpsert) {
+		s.SetSize(v)
+	})
+}
+
+// AddSize adds v to the "size" field.
+func (u *WikiAttachmentUpsertBulk) AddSize(v int64) *WikiAttachmentUpsertBulk {
+	return u.Update(func(s *WikiAttachmentUpsert) {
+		s.AddSize(v)
+	})
+}
+
+// UpdateSize sets the "size" field to the value that was provided on create.
+func (u *WikiAttachmentUpsertBulk) UpdateSize() *WikiAttachmentUpsertBulk {
+	return u.Update(func(s *WikiAttachmentUpsert) {
+		s.UpdateSize()
+	})
 }
 
 // Exec executes the query.

@@ -9,6 +9,8 @@ import (
 	"clara-cloud/ent/conversationtitlejob"
 	"clara-cloud/ent/goal"
 	"clara-cloud/ent/residentagent"
+	"encoding/json"
+	"encoding/json/jsontext"
 	"fmt"
 	"strings"
 
@@ -79,6 +81,8 @@ type Conversation struct {
 	KnowledgeSpaceID string `json:"knowledge_space_id,omitempty"`
 	// KnowledgePageID holds the value of the "knowledge_page_id" field.
 	KnowledgePageID string `json:"knowledge_page_id,omitempty"`
+	// Meta holds the value of the "meta" field.
+	Meta jsontext.Value `json:"meta,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the ConversationQuery when eager-loading is set.
 	Edges        ConversationEdges `json:"edges"`
@@ -261,7 +265,7 @@ func (*Conversation) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case conversation.FieldSeed:
+		case conversation.FieldSeed, conversation.FieldMeta:
 			values[i] = new([]byte)
 		case conversation.FieldArchived, conversation.FieldHideDetails, conversation.FieldPlanMode, conversation.FieldPinned, conversation.FieldPaused, conversation.FieldQueuePaused, conversation.FieldLocked, conversation.FieldTemporary:
 			values[i] = new(sql.NullBool)
@@ -464,6 +468,14 @@ func (_m *Conversation) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.KnowledgePageID = value.String
 			}
+		case conversation.FieldMeta:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field meta", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.Meta); err != nil {
+					return fmt.Errorf("unmarshal field meta: %w", err)
+				}
+			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -656,6 +668,9 @@ func (_m *Conversation) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("knowledge_page_id=")
 	builder.WriteString(_m.KnowledgePageID)
+	builder.WriteString(", ")
+	builder.WriteString("meta=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Meta))
 	builder.WriteByte(')')
 	return builder.String()
 }

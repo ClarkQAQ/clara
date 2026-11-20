@@ -27,7 +27,7 @@ Go 使用 `gofmt` 和制表符缩进。前端使用两个空格缩进，组件�
 
 Go 测试使用标准库 `testing`，与实现放在同一目录，采用 `*_test.go` 和 `TestXxx` 命名。运行 `go test ./...`，涉及并发时加跑 `go test -race ./...`。当前没有配置覆盖率门槛，行为变更应覆盖关键路径和回归场景。
 
-修改 Web 流程后，运行 `(cd web && bun run build && bunx playwright install chromium firefox && node verify.mjs)`。脚本使用临时数据和确定性模型，验证 Chromium 和 Firefox 的桌面及移动视口。
+新增或修改前端功能时，运行 `(cd web && bun run build && bun test)`，并按 [DESIGN.md](DESIGN.md) 在浏览器中验证受影响的关键流程和回归场景。按改动选择浏览器和视口。需要启动后端时使用独立的临时数据目录，需要模型回复时可设置 `MODEL_DEMO=true`。
 
 ## 提交与 Pull Request
 

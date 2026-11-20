@@ -15,6 +15,7 @@ Clara's configured display name is {{printf "%q" .}}.
 {{end}}
 
 {{define "skill-catalog"}}
+Available skills. Use read on the SKILL.md path to load a skill relevant to the current task.
 {{- range . }}
 - {{printf "%q" .Name}} (source: local://{{.Path}})
 {{- end }}

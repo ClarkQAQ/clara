@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -122,7 +123,7 @@ func TestKnowledgeRPCSharingAndLiveRevocation(t *testing.T) {
 	fixture.request(t, "two", http.MethodGet, attachmentPath, nil, http.StatusNotFound)
 }
 
-func TestKnowledgePageChatDoesNotEnterConversationWorkspace(t *testing.T) {
+func TestKnowledgePageChatEntersConversationWorkspace(t *testing.T) {
 	fixture := testLibrary(t, 0)
 	app := fixture.app
 	app.Knowledge = knowledge.New(app.Auth.DB, app.Blobs)
@@ -150,7 +151,11 @@ func TestKnowledgePageChatDoesNotEnterConversationWorkspace(t *testing.T) {
 		t.Fatal(err)
 	}
 	list, err := app.ListConversationActivity(ctx, wikiRequest(fixture, "one", &v1.ListConversationActivityRequest{}))
-	if err != nil || len(list.Msg.Activities) != 1 || list.Msg.Activities[0].Id != normal.Msg.Conversation.Id {
+	if err != nil || len(list.Msg.Activities) != 2 || !slices.ContainsFunc(list.Msg.Activities, func(item *v1.ConversationActivity) bool {
+		return item.Id == normal.Msg.Conversation.Id
+	}) || !slices.ContainsFunc(list.Msg.Activities, func(item *v1.ConversationActivity) bool {
+		return item.Id == chat.Msg.ConversationId
+	}) {
 		t.Fatalf("public activity: %v, %v", list, err)
 	}
 	host := httptest.NewServer(app.Handler(app.Auth.Config))
@@ -164,8 +169,10 @@ func TestKnowledgePageChatDoesNotEnterConversationWorkspace(t *testing.T) {
 	}
 	defer stream.Close()
 	snapshot := receiveStream(t, stream).GetSnapshot()
-	if len(snapshot.GetEntries()) != 1 || snapshot.Entries[0].GetConversation().GetId() != normal.Msg.Conversation.Id {
-		t.Fatalf("conversation workspace contained a page chat: %v", snapshot)
+	if len(snapshot.GetEntries()) != 2 || !slices.ContainsFunc(snapshot.Entries, func(item *v1.ConversationWorkspaceEntry) bool {
+		return item.GetConversation().GetId() == chat.Msg.ConversationId
+	}) {
+		t.Fatalf("conversation workspace omitted a knowledge chat: %v", snapshot)
 	}
 }
 

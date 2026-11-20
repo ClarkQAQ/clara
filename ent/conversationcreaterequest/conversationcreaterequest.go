@@ -3,6 +3,8 @@
 package conversationcreaterequest
 
 import (
+	"encoding/json/jsontext"
+
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 )
@@ -24,6 +26,8 @@ const (
 	FieldTitle = "title"
 	// FieldTemporary holds the string denoting the temporary field in the database.
 	FieldTemporary = "temporary"
+	// FieldMeta holds the string denoting the meta field in the database.
+	FieldMeta = "meta"
 	// EdgeAccount holds the string denoting the account edge name in mutations.
 	EdgeAccount = "account"
 	// Table holds the table name of the conversationcreaterequest in the database.
@@ -46,6 +50,7 @@ var Columns = []string{
 	FieldProjectID,
 	FieldTitle,
 	FieldTemporary,
+	FieldMeta,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -61,6 +66,8 @@ func ValidColumn(column string) bool {
 var (
 	// DefaultTemporary holds the default value on creation for the "temporary" field.
 	DefaultTemporary bool
+	// DefaultMeta holds the default value on creation for the "meta" field.
+	DefaultMeta jsontext.Value
 )
 
 // OrderOption defines the ordering options for the ConversationCreateRequest queries.

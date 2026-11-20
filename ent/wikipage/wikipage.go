@@ -26,6 +26,8 @@ const (
 	FieldDocument = "document"
 	// FieldRevision holds the string denoting the revision field in the database.
 	FieldRevision = "revision"
+	// FieldMetadataRevision holds the string denoting the metadata_revision field in the database.
+	FieldMetadataRevision = "metadata_revision"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
 	FieldCreatedAt = "created_at"
 	// FieldUpdatedAt holds the string denoting the updated_at field in the database.
@@ -55,6 +57,7 @@ var Columns = []string{
 	FieldTags,
 	FieldDocument,
 	FieldRevision,
+	FieldMetadataRevision,
 	FieldCreatedAt,
 	FieldUpdatedAt,
 	FieldDeletedAt,
@@ -75,6 +78,8 @@ var (
 	DefaultParentID string
 	// DefaultRevision holds the default value on creation for the "revision" field.
 	DefaultRevision int64
+	// DefaultMetadataRevision holds the default value on creation for the "metadata_revision" field.
+	DefaultMetadataRevision int64
 	// DefaultDeletedAt holds the default value on creation for the "deleted_at" field.
 	DefaultDeletedAt int64
 	// IDValidator is a validator for the "id" field. It is called by the builders before save.
@@ -112,6 +117,11 @@ func ByDescription(opts ...sql.OrderTermOption) OrderOption {
 // ByRevision orders the results by the revision field.
 func ByRevision(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldRevision, opts...).ToFunc()
+}
+
+// ByMetadataRevision orders the results by the metadata_revision field.
+func ByMetadataRevision(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldMetadataRevision, opts...).ToFunc()
 }
 
 // ByCreatedAt orders the results by the created_at field.

@@ -9,9 +9,9 @@ import (
 
 	"clara-cloud/ent"
 	"clara-cloud/ent/blob"
+	"clara-cloud/ent/file"
 	"clara-cloud/ent/indexdocument"
 	"clara-cloud/ent/predicate"
-	"clara-cloud/ent/specialfile"
 	entsql "entgo.io/ent/dialect/sql"
 )
 
@@ -21,7 +21,7 @@ const indexPageSize = 50
 const MaxIndexRank = 5
 
 type IndexPage struct {
-	Files    []*ent.SpecialFile
+	Files    []*ent.File
 	NextPath string
 	NextRank int
 }
@@ -37,18 +37,18 @@ func (s *Store) SearchIndex(ctx context.Context, accountID, prefix, after, term 
 	}
 	offset := utf8.RuneCountInString(prefix) + 1
 	err = s.Read(ctx, func(tx *ent.Tx) error {
-		query := tx.SpecialFile.Query().Where(indexPathRange(accountID, prefix, after))
+		query := tx.File.Query().Where(indexPathRange(accountID, prefix, after))
 		if term == "" {
 			query.Where(func(selector *entsql.Selector) {
-				selector.Where(indexPathMatches(selector.C(specialfile.FieldSearchPath), offset, "%/%", true))
+				selector.Where(indexPathMatches(selector.C(file.FieldSearchPath), offset, "%/%", true))
 			})
 		} else {
-			query.Where(specialfile.DigestNotNil(), specialfile.Or(
+			query.Where(file.DigestNotNil(), file.Or(
 				func(selector *entsql.Selector) {
 					pattern := "%" + escapeSearchPattern.Replace(term) + "%"
-					selector.Where(indexPathMatches(selector.C(specialfile.FieldSearchPath), offset, pattern, false))
+					selector.Where(indexPathMatches(selector.C(file.FieldSearchPath), offset, pattern, false))
 				},
-				specialfile.HasBlobWith(blob.HasIndexDocumentsWith(indexdocument.Or(
+				file.HasBlobWith(blob.HasIndexDocumentsWith(indexdocument.Or(
 					indexdocument.SearchNameContains(term),
 					indexdocument.SearchDescriptionContains(term),
 					indexdocument.SearchTagsContains(term),
@@ -56,7 +56,7 @@ func (s *Store) SearchIndex(ctx context.Context, accountID, prefix, after, term 
 				))),
 			))
 		}
-		files, err := query.Order(ent.Asc(specialfile.FieldPath)).Limit(indexPageSize + 1).
+		files, err := query.Order(ent.Asc(file.FieldPath)).Limit(indexPageSize + 1).
 			WithBlob(func(query *ent.BlobQuery) { query.WithIndexDocuments() }).All(ctx)
 		if err != nil {
 			return err
@@ -92,25 +92,25 @@ func (s *Store) SearchRankedIndex(ctx context.Context, accountID, prefix, after,
 			Path      []byte
 			MatchRank int `sql:"match_rank"`
 		}
-		query := tx.SpecialFile.Query().Select(specialfile.FieldID).Modify(func(selector *entsql.Selector) {
+		query := tx.File.Query().Select(file.FieldID).Modify(func(selector *entsql.Selector) {
 			dialect := entsql.Dialect(selector.Dialect())
-			file := dialect.Table(specialfile.Table)
+			node := dialect.Table(file.Table)
 			document := dialect.Table(indexdocument.Table)
-			scored := dialect.Select(file.C(specialfile.FieldID), file.C(specialfile.FieldPath)).From(file).
-				LeftJoin(document).On(file.C(specialfile.FieldDigest), document.C(indexdocument.FieldDigest)).
-				AppendSelectExprAs(indexMatchRank(file, document, offset, term), rank)
+			scored := dialect.Select(node.C(file.FieldID), node.C(file.FieldPath)).From(node).
+				LeftJoin(document).On(node.C(file.FieldDigest), document.C(indexdocument.FieldDigest)).
+				AppendSelectExprAs(indexMatchRank(node, document, offset, term), rank)
 			indexPathRange(accountID, prefix, prefix)(scored)
-			specialfile.DigestNotNil()(scored)
+			file.DigestNotNil()(scored)
 			scored.As("ranked")
 
 			selector.From(scored).
-				Select(scored.C(specialfile.FieldID), scored.C(specialfile.FieldPath), scored.C(rank)).
+				Select(scored.C(file.FieldID), scored.C(file.FieldPath), scored.C(rank)).
 				Where(entsql.GT(scored.C(rank), 0)).
-				OrderBy(entsql.Desc(scored.C(rank)), scored.C(specialfile.FieldPath)).Limit(indexPageSize + 1)
+				OrderBy(entsql.Desc(scored.C(rank)), scored.C(file.FieldPath)).Limit(indexPageSize + 1)
 			if after != "" {
 				selector.Where(entsql.Or(
 					entsql.LT(scored.C(rank), afterRank),
-					entsql.And(entsql.EQ(scored.C(rank), afterRank), entsql.GT(scored.C(specialfile.FieldPath), []byte(after))),
+					entsql.And(entsql.EQ(scored.C(rank), afterRank), entsql.GT(scored.C(file.FieldPath), []byte(after))),
 				))
 			}
 		})
@@ -132,12 +132,12 @@ func (s *Store) SearchRankedIndex(ctx context.Context, accountID, prefix, after,
 			ids[position] = hit.ID
 			positions[hit.ID] = position
 		}
-		files, err := tx.SpecialFile.Query().Where(specialfile.IDIn(ids...)).
+		files, err := tx.File.Query().Where(file.IDIn(ids...)).
 			WithBlob(func(query *ent.BlobQuery) { query.WithIndexDocuments() }).All(ctx)
 		if err != nil {
 			return err
 		}
-		page.Files = make([]*ent.SpecialFile, len(hits))
+		page.Files = make([]*ent.File, len(hits))
 		for _, file := range files {
 			page.Files[positions[file.ID]] = file
 		}
@@ -158,23 +158,23 @@ func normalizeIndexSearch(accountID, prefix, after, term string) (string, error)
 	return strings.ToLower(term), nil
 }
 
-func indexPathRange(accountID, prefix, after string) predicate.SpecialFile {
+func indexPathRange(accountID, prefix, after string) predicate.File {
 	upper := strings.TrimSuffix(prefix, "/") + "0"
-	return specialfile.And(
-		specialfile.AccountIDEQ(accountID),
-		specialfile.KindEQ("index"),
-		specialfile.PathGT([]byte(after)),
-		specialfile.PathLT([]byte(upper)),
+	return file.And(
+		file.AccountIDEQ(accountID),
+		file.KindEQ("index"),
+		file.PathGT([]byte(after)),
+		file.PathLT([]byte(upper)),
 	)
 }
 
-func indexMatchRank(file, document *entsql.SelectTable, offset int, term string) entsql.Querier {
+func indexMatchRank(node, document *entsql.SelectTable, offset int, term string) entsql.Querier {
 	pattern := "%" + escapeSearchPattern.Replace(term) + "%"
 	name := document.C(indexdocument.FieldSearchName)
 	return entsql.ExprFunc(func(builder *entsql.Builder) {
 		builder.WriteString("CASE WHEN ").Join(entsql.EQ(name, term)).WriteString(" THEN ").Arg(MaxIndexRank).
 			WriteString(" WHEN ").Join(indexTextMatches(name, pattern)).WriteString(" THEN 4").
-			WriteString(" WHEN ").Join(indexPathMatches(file.C(specialfile.FieldSearchPath), offset, pattern, false)).WriteString(" THEN 3").
+			WriteString(" WHEN ").Join(indexPathMatches(node.C(file.FieldSearchPath), offset, pattern, false)).WriteString(" THEN 3").
 			WriteString(" WHEN ").Join(entsql.Or(
 			indexTextMatches(document.C(indexdocument.FieldSearchTags), pattern),
 			indexTextMatches(document.C(indexdocument.FieldSearchDescription), pattern),

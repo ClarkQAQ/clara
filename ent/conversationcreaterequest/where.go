@@ -419,6 +419,16 @@ func TemporaryNEQ(v bool) predicate.ConversationCreateRequest {
 	return predicate.ConversationCreateRequest(sql.FieldNEQ(FieldTemporary, v))
 }
 
+// MetaIsNil applies the IsNil predicate on the "meta" field.
+func MetaIsNil() predicate.ConversationCreateRequest {
+	return predicate.ConversationCreateRequest(sql.FieldIsNull(FieldMeta))
+}
+
+// MetaNotNil applies the NotNil predicate on the "meta" field.
+func MetaNotNil() predicate.ConversationCreateRequest {
+	return predicate.ConversationCreateRequest(sql.FieldNotNull(FieldMeta))
+}
+
 // HasAccount applies the HasEdge predicate on the "account" edge.
 func HasAccount() predicate.ConversationCreateRequest {
 	return predicate.ConversationCreateRequest(func(s *sql.Selector) {

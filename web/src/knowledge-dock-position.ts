@@ -1,7 +1,6 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 
-export type KnowledgeDockAnchor =
-  'top-left' | 'top-right' | 'bottom-left' | 'bottom-center' | 'bottom-right' | 'top-center'
+type KnowledgeDockAnchor = 'bottom-left' | 'bottom-center' | 'bottom-right'
 
 type DockPosition = {id: KnowledgeDockAnchor; label: string}
 type Point = {x: number; y: number}
@@ -20,19 +19,13 @@ type Drag = {pointerId: number; handle: HTMLButtonElement; start: Point; offset:
 
 const compactWidth = 640
 const dragThreshold = 6
-const defaultAnchor = 'bottom-right'
+const centerPosition = {id:'bottom-center', label:'底部居中'} as const
 const widePositions: DockPosition[] = [
-  {id:'top-left', label:'左上角'},
-  {id:'top-right', label:'右上角'},
   {id:'bottom-left', label:'左下角'},
-  {id:'bottom-center', label:'底部居中'},
+  centerPosition,
   {id:'bottom-right', label:'右下角'},
 ]
-const compactPositions: DockPosition[] = [
-  {id:'top-center', label:'顶部居中'},
-  {id:'bottom-center', label:'底部居中'},
-]
-const anchors = new Set<string>([...widePositions, ...compactPositions].map(position => position.id))
+const compactPositions = [centerPosition]
 
 function storageKey(accountId: string) {
   return 'clara.knowledge-dock.anchor.' + accountId
@@ -41,16 +34,10 @@ function storageKey(accountId: string) {
 function readAnchor(accountId: string): KnowledgeDockAnchor {
   try {
     const stored = localStorage.getItem(storageKey(accountId))
-    if (stored && anchors.has(stored)) return stored as KnowledgeDockAnchor
+    return widePositions.find(position => position.id === stored)?.id ?? centerPosition.id
   } catch {
-    return defaultAnchor
+    return centerPosition.id
   }
-  return defaultAnchor
-}
-
-function visibleAnchor(preferred: KnowledgeDockAnchor, compact: boolean): KnowledgeDockAnchor {
-  if (compact) return preferred.startsWith('top-') ? 'top-center' : 'bottom-center'
-  return preferred === 'top-center' ? 'top-right' : preferred
 }
 
 function clamp(value: number, min: number, max: number) {
@@ -88,34 +75,20 @@ function draggedPosition(geometry: Geometry, offset: Point, pointer: Point): Poi
   }
 }
 
-function nearestAnchor(geometry: Geometry, position: Point, positions: DockPosition[]): KnowledgeDockAnchor {
-  const {left, top, width, height, dockWidth, dockHeight} = geometry
-  const spareX = Math.max(0, width - dockWidth)
-  const spareY = Math.max(0, height - dockHeight)
-  let nearest = positions[0].id
-  let shortest = Infinity
-  for (const {id} of positions) {
-    const x = left + spareX * (id.endsWith('center') ? 0.5 : id.endsWith('right') ? 1 : 0)
-    const y = top + (id.startsWith('bottom-') ? spareY : 0)
-    const distance = Math.hypot(position.x - x, position.y - y)
-    if (distance < shortest) {
-      nearest = id
-      shortest = distance
-    }
-  }
-  return nearest
+function nearestAnchor({left, width, dockWidth}: Geometry, x: number): KnowledgeDockAnchor {
+  const travel = width - dockWidth
+  if (travel <= 0) return centerPosition.id
+  const nearestIndex = Math.round(((x - left) / travel) * (widePositions.length - 1))
+  return widePositions[nearestIndex].id
 }
 
 function positionAtAnchor(geometry: Geometry | undefined, anchor: KnowledgeDockAnchor): CSSProperties {
   const left = geometry?.left ?? 0
   const right = geometry?.right ?? 0
-  const top = geometry?.top ?? 0
   const bottom = geometry?.bottom ?? 0
-  const horizontal = anchor.endsWith('center') ? {
-    left:geometry ? left + geometry.width / 2 : '50%',
-    transform:'translateX(-50%)',
-  } : anchor.endsWith('right') ? {right} : {left}
-  return {...horizontal, ...(anchor.startsWith('top-') ? {top} : {bottom})}
+  if (anchor === 'bottom-left') return {left,bottom}
+  if (anchor === 'bottom-right') return {right,bottom}
+  return {left:geometry ? left + geometry.width / 2 : '50%', bottom, transform:'translateX(-50%)'}
 }
 
 export function useKnowledgeDockPosition(accountId: string) {
@@ -128,9 +101,9 @@ export function useKnowledgeDockPosition(accountId: string) {
   const [preference,setPreference] = useState(() => ({accountId, anchor:readAnchor(accountId)}))
   const preferred = preference.accountId === accountId ? preference.anchor : readAnchor(accountId)
   const compact = (geometry?.width ?? window.innerWidth) < compactWidth
-  const anchor = visibleAnchor(preferred, compact)
+  const anchor = compact ? centerPosition.id : preferred
   const positions = compact ? compactPositions : widePositions
-  const position = pointer && geometry && drag.current ? draggedPosition(geometry, drag.current.offset, pointer) : undefined
+  const position = !compact && pointer && geometry && drag.current ? draggedPosition(geometry, drag.current.offset, pointer) : undefined
   const positionStyle: CSSProperties = {
     maxWidth:geometry?.width ?? '100%',
     maxHeight:geometry?.height ?? '100%',
@@ -162,6 +135,7 @@ export function useKnowledgeDockPosition(accountId: string) {
     function update() {
       if (!workspace || !dock) return
       const next = measure(workspace, dock)
+      if (next.width < compactWidth) stopDrag()
       setGeometry(previous => sameGeometry(previous, next) ? previous : next)
     }
     function cancel(event: KeyboardEvent) {
@@ -191,7 +165,7 @@ export function useKnowledgeDockPosition(accountId: string) {
   }, [])
 
   function onPointerDown(event: PointerEvent<HTMLButtonElement>) {
-    if (!event.isPrimary || event.button !== 0 || drag.current || !dockRef.current) return
+    if (compact || !event.isPrimary || event.button !== 0 || drag.current || !dockRef.current) return
     const panel = dockRef.current.getBoundingClientRect()
     const handle = event.currentTarget
     draggedClick.current = false
@@ -219,8 +193,10 @@ export function useKnowledgeDockPosition(accountId: string) {
     const dock = dockRef.current
     if (current.moved && workspace && dock) {
       const latest = measure(workspace, dock)
-      const finalPosition = draggedPosition(latest, current.offset, {x:event.clientX, y:event.clientY})
-      selectPosition(nearestAnchor(latest, finalPosition, latest.width < compactWidth ? compactPositions : widePositions))
+      if (latest.width >= compactWidth) {
+        const finalPosition = draggedPosition(latest, current.offset, {x:event.clientX, y:event.clientY})
+        selectPosition(nearestAnchor(latest, finalPosition.x))
+      }
     }
     stopDrag()
   }
@@ -236,7 +212,7 @@ export function useKnowledgeDockPosition(accountId: string) {
   }
 
   return {
-    workspaceRef, dockRef, anchor, positions, selectPosition, dragging:!!pointer, positionStyle, consumeDragClick,
+    workspaceRef, dockRef, anchor, positions, selectPosition, dragging:!!position, positionStyle, consumeDragClick,
     handleProps:{onPointerDown, onPointerMove, onPointerUp, onPointerCancel:cancelPointer, onLostPointerCapture:cancelPointer},
   }
 }

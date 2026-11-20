@@ -16,8 +16,10 @@ import (
 	"clara-cloud/ent/blob"
 	"clara-cloud/ent/blobtransfer"
 	"clara-cloud/ent/channelbinding"
+	"clara-cloud/ent/channelbotstate"
 	"clara-cloud/ent/channeldelivery"
 	"clara-cloud/ent/channelinput"
+	"clara-cloud/ent/channelpairing"
 	"clara-cloud/ent/claramessagereaction"
 	"clara-cloud/ent/claramessagereactioncall"
 	"clara-cloud/ent/contextoperation"
@@ -26,6 +28,8 @@ import (
 	"clara-cloud/ent/conversationtitlejob"
 	"clara-cloud/ent/delegation"
 	"clara-cloud/ent/device"
+	"clara-cloud/ent/emailchange"
+	"clara-cloud/ent/emailchangenotice"
 	"clara-cloud/ent/event"
 	"clara-cloud/ent/file"
 	"clara-cloud/ent/goal"
@@ -39,6 +43,7 @@ import (
 	"clara-cloud/ent/modelchannel"
 	"clara-cloud/ent/modelprice"
 	"clara-cloud/ent/oidcidentity"
+	"clara-cloud/ent/passkey"
 	"clara-cloud/ent/questionwait"
 	"clara-cloud/ent/queueoperation"
 	"clara-cloud/ent/requestbody"
@@ -53,6 +58,9 @@ import (
 	"clara-cloud/ent/sidebargroup"
 	"clara-cloud/ent/sidebarversion"
 	"clara-cloud/ent/specialfile"
+	"clara-cloud/ent/storagechange"
+	"clara-cloud/ent/storagegrant"
+	"clara-cloud/ent/storageterm"
 	"clara-cloud/ent/submission"
 	"clara-cloud/ent/trashfile"
 	"clara-cloud/ent/trashitem"
@@ -61,6 +69,7 @@ import (
 	"clara-cloud/ent/wikiattachment"
 	"clara-cloud/ent/wikicomment"
 	"clara-cloud/ent/wikimember"
+	"clara-cloud/ent/wikioperation"
 	"clara-cloud/ent/wikipage"
 	"clara-cloud/ent/wikirevision"
 	"clara-cloud/ent/wikisearchdocument"
@@ -148,8 +157,10 @@ func checkColumn(t, c string) error {
 			blob.Table:                        blob.ValidColumn,
 			blobtransfer.Table:                blobtransfer.ValidColumn,
 			channelbinding.Table:              channelbinding.ValidColumn,
+			channelbotstate.Table:             channelbotstate.ValidColumn,
 			channeldelivery.Table:             channeldelivery.ValidColumn,
 			channelinput.Table:                channelinput.ValidColumn,
+			channelpairing.Table:              channelpairing.ValidColumn,
 			claramessagereaction.Table:        claramessagereaction.ValidColumn,
 			claramessagereactioncall.Table:    claramessagereactioncall.ValidColumn,
 			contextoperation.Table:            contextoperation.ValidColumn,
@@ -158,6 +169,8 @@ func checkColumn(t, c string) error {
 			conversationtitlejob.Table:        conversationtitlejob.ValidColumn,
 			delegation.Table:                  delegation.ValidColumn,
 			device.Table:                      device.ValidColumn,
+			emailchange.Table:                 emailchange.ValidColumn,
+			emailchangenotice.Table:           emailchangenotice.ValidColumn,
 			event.Table:                       event.ValidColumn,
 			file.Table:                        file.ValidColumn,
 			goal.Table:                        goal.ValidColumn,
@@ -171,6 +184,7 @@ func checkColumn(t, c string) error {
 			modelchannel.Table:                modelchannel.ValidColumn,
 			modelprice.Table:                  modelprice.ValidColumn,
 			oidcidentity.Table:                oidcidentity.ValidColumn,
+			passkey.Table:                     passkey.ValidColumn,
 			questionwait.Table:                questionwait.ValidColumn,
 			queueoperation.Table:              queueoperation.ValidColumn,
 			requestbody.Table:                 requestbody.ValidColumn,
@@ -185,6 +199,9 @@ func checkColumn(t, c string) error {
 			sidebargroup.Table:                sidebargroup.ValidColumn,
 			sidebarversion.Table:              sidebarversion.ValidColumn,
 			specialfile.Table:                 specialfile.ValidColumn,
+			storagechange.Table:               storagechange.ValidColumn,
+			storagegrant.Table:                storagegrant.ValidColumn,
+			storageterm.Table:                 storageterm.ValidColumn,
 			submission.Table:                  submission.ValidColumn,
 			trashfile.Table:                   trashfile.ValidColumn,
 			trashitem.Table:                   trashitem.ValidColumn,
@@ -193,6 +210,7 @@ func checkColumn(t, c string) error {
 			wikiattachment.Table:              wikiattachment.ValidColumn,
 			wikicomment.Table:                 wikicomment.ValidColumn,
 			wikimember.Table:                  wikimember.ValidColumn,
+			wikioperation.Table:               wikioperation.ValidColumn,
 			wikipage.Table:                    wikipage.ValidColumn,
 			wikirevision.Table:                wikirevision.ValidColumn,
 			wikisearchdocument.Table:          wikisearchdocument.ValidColumn,

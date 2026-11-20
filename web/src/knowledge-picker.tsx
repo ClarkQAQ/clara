@@ -1,8 +1,8 @@
 import { useDeferredValue, useState } from 'react'
-import { BookOpen, FileText, Search } from 'lucide-react'
 import { Dialog } from './dialog'
 import { type KnowledgeSelection } from './knowledge-api'
 import { useKnowledgeSearch, useKnowledgeSpaces } from './knowledge-data'
+import { FileIcon, SearchIcon, StackIcon } from './openai-icons'
 
 export function KnowledgePicker({title, spaceId, spacesOnly = false, exclude, pick, close}: {
   title: string; spaceId?: string; spacesOnly?: boolean; exclude?: string;
@@ -20,12 +20,12 @@ export function KnowledgePicker({title, spaceId, spacesOnly = false, exclude, pi
     pages.items.flatMap(hit => hit.page?.id && hit.page.id !== exclude ?
       [{spaceId:hit.page.spaceId,pageId:hit.page.id,title:hit.page.title,spaceName:hit.spaceName}] : [])
   return <Dialog title={title} close={close}>
-    <label className="picker-search"><Search aria-hidden="true" /><input autoFocus aria-label={spacesOnly ? '查找空间' : '查找 Wiki 页面'}
+    <label className="picker-search"><SearchIcon /><input autoFocus aria-label={spacesOnly ? '查找空间' : '查找 Wiki 页面'}
       value={query} onChange={event => setQuery(event.target.value)} /></label>
     <div className="file-picker-list wiki-picker-list">
       {!spacesOnly && !term && <p className="subtle">{spaceId ? '输入名称查找此空间中的页面。' : '输入名称查找页面，或选取下方的整个空间。'}</p>}
       {items.map(item => <button key={item.pageId || item.spaceId} className="nav-row" type="button"
-        onClick={() => {pick(item);close()}}>{item.pageId ? <FileText /> : <BookOpen />}
+        onClick={() => {pick(item);close()}}>{item.pageId ? <FileIcon /> : <StackIcon />}
         <span>{item.title}</span>{'spaceName' in item && <small className="subtle">{String(item.spaceName || '')}</small>}
       </button>)}
       {displayed.busy && <p className="subtle" role="status">正在读取…</p>}

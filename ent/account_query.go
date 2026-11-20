@@ -9,13 +9,17 @@ import (
 	"clara-cloud/ent/automation"
 	"clara-cloud/ent/automationrun"
 	"clara-cloud/ent/channelbinding"
+	"clara-cloud/ent/channelpairing"
 	"clara-cloud/ent/conversation"
 	"clara-cloud/ent/conversationcreaterequest"
 	"clara-cloud/ent/device"
+	"clara-cloud/ent/emailchange"
+	"clara-cloud/ent/emailchangenotice"
 	"clara-cloud/ent/file"
 	"clara-cloud/ent/logingrant"
 	"clara-cloud/ent/messagefeedback"
 	"clara-cloud/ent/oidcidentity"
+	"clara-cloud/ent/passkey"
 	"clara-cloud/ent/predicate"
 	"clara-cloud/ent/residentagent"
 	"clara-cloud/ent/session"
@@ -48,6 +52,7 @@ type AccountQuery struct {
 	withAutomationRuns             *AutomationRunQuery
 	withAutomations                *AutomationQuery
 	withChannelBindings            *ChannelBindingQuery
+	withChannelPairings            *ChannelPairingQuery
 	withConversationCreateRequests *ConversationCreateRequestQuery
 	withConversations              *ConversationQuery
 	withDevices                    *DeviceQuery
@@ -55,6 +60,9 @@ type AccountQuery struct {
 	withLoginGrants                *LoginGrantQuery
 	withFeedbackEntries            *MessageFeedbackQuery
 	withOidcIdentities             *OIDCIdentityQuery
+	withPasskeys                   *PasskeyQuery
+	withEmailChanges               *EmailChangeQuery
+	withEmailChangeNotices         *EmailChangeNoticeQuery
 	withResidentAgents             *ResidentAgentQuery
 	withSessions                   *SessionQuery
 	withSidebarGroups              *SidebarGroupQuery
@@ -209,6 +217,28 @@ func (_q *AccountQuery) QueryChannelBindings() *ChannelBindingQuery {
 	return query
 }
 
+// QueryChannelPairings chains the current query on the "channel_pairings" edge.
+func (_q *AccountQuery) QueryChannelPairings() *ChannelPairingQuery {
+	query := (&ChannelPairingClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(account.Table, account.FieldID, selector),
+			sqlgraph.To(channelpairing.Table, channelpairing.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, account.ChannelPairingsTable, account.ChannelPairingsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
 // QueryConversationCreateRequests chains the current query on the "conversation_create_requests" edge.
 func (_q *AccountQuery) QueryConversationCreateRequests() *ConversationCreateRequestQuery {
 	query := (&ConversationCreateRequestClient{config: _q.config}).Query()
@@ -356,6 +386,72 @@ func (_q *AccountQuery) QueryOidcIdentities() *OIDCIdentityQuery {
 			sqlgraph.From(account.Table, account.FieldID, selector),
 			sqlgraph.To(oidcidentity.Table, oidcidentity.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, account.OidcIdentitiesTable, account.OidcIdentitiesColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryPasskeys chains the current query on the "passkeys" edge.
+func (_q *AccountQuery) QueryPasskeys() *PasskeyQuery {
+	query := (&PasskeyClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(account.Table, account.FieldID, selector),
+			sqlgraph.To(passkey.Table, passkey.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, account.PasskeysTable, account.PasskeysColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryEmailChanges chains the current query on the "email_changes" edge.
+func (_q *AccountQuery) QueryEmailChanges() *EmailChangeQuery {
+	query := (&EmailChangeClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(account.Table, account.FieldID, selector),
+			sqlgraph.To(emailchange.Table, emailchange.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, account.EmailChangesTable, account.EmailChangesColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryEmailChangeNotices chains the current query on the "email_change_notices" edge.
+func (_q *AccountQuery) QueryEmailChangeNotices() *EmailChangeNoticeQuery {
+	query := (&EmailChangeNoticeClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(account.Table, account.FieldID, selector),
+			sqlgraph.To(emailchangenotice.Table, emailchangenotice.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, account.EmailChangeNoticesTable, account.EmailChangeNoticesColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -714,6 +810,7 @@ func (_q *AccountQuery) Clone() *AccountQuery {
 		withAutomationRuns:             _q.withAutomationRuns.Clone(),
 		withAutomations:                _q.withAutomations.Clone(),
 		withChannelBindings:            _q.withChannelBindings.Clone(),
+		withChannelPairings:            _q.withChannelPairings.Clone(),
 		withConversationCreateRequests: _q.withConversationCreateRequests.Clone(),
 		withConversations:              _q.withConversations.Clone(),
 		withDevices:                    _q.withDevices.Clone(),
@@ -721,6 +818,9 @@ func (_q *AccountQuery) Clone() *AccountQuery {
 		withLoginGrants:                _q.withLoginGrants.Clone(),
 		withFeedbackEntries:            _q.withFeedbackEntries.Clone(),
 		withOidcIdentities:             _q.withOidcIdentities.Clone(),
+		withPasskeys:                   _q.withPasskeys.Clone(),
+		withEmailChanges:               _q.withEmailChanges.Clone(),
+		withEmailChangeNotices:         _q.withEmailChangeNotices.Clone(),
 		withResidentAgents:             _q.withResidentAgents.Clone(),
 		withSessions:                   _q.withSessions.Clone(),
 		withSidebarGroups:              _q.withSidebarGroups.Clone(),
@@ -787,6 +887,17 @@ func (_q *AccountQuery) WithChannelBindings(opts ...func(*ChannelBindingQuery)) 
 		opt(query)
 	}
 	_q.withChannelBindings = query
+	return _q
+}
+
+// WithChannelPairings tells the query-builder to eager-load the nodes that are connected to
+// the "channel_pairings" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *AccountQuery) WithChannelPairings(opts ...func(*ChannelPairingQuery)) *AccountQuery {
+	query := (&ChannelPairingClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withChannelPairings = query
 	return _q
 }
 
@@ -864,6 +975,39 @@ func (_q *AccountQuery) WithOidcIdentities(opts ...func(*OIDCIdentityQuery)) *Ac
 		opt(query)
 	}
 	_q.withOidcIdentities = query
+	return _q
+}
+
+// WithPasskeys tells the query-builder to eager-load the nodes that are connected to
+// the "passkeys" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *AccountQuery) WithPasskeys(opts ...func(*PasskeyQuery)) *AccountQuery {
+	query := (&PasskeyClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withPasskeys = query
+	return _q
+}
+
+// WithEmailChanges tells the query-builder to eager-load the nodes that are connected to
+// the "email_changes" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *AccountQuery) WithEmailChanges(opts ...func(*EmailChangeQuery)) *AccountQuery {
+	query := (&EmailChangeClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withEmailChanges = query
+	return _q
+}
+
+// WithEmailChangeNotices tells the query-builder to eager-load the nodes that are connected to
+// the "email_change_notices" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *AccountQuery) WithEmailChangeNotices(opts ...func(*EmailChangeNoticeQuery)) *AccountQuery {
+	query := (&EmailChangeNoticeClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withEmailChangeNotices = query
 	return _q
 }
 
@@ -1022,12 +1166,13 @@ func (_q *AccountQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Acco
 	var (
 		nodes       = []*Account{}
 		_spec       = _q.querySpec()
-		loadedTypes = [19]bool{
+		loadedTypes = [23]bool{
 			_q.withAccountPreferences != nil,
 			_q.withAPIKeys != nil,
 			_q.withAutomationRuns != nil,
 			_q.withAutomations != nil,
 			_q.withChannelBindings != nil,
+			_q.withChannelPairings != nil,
 			_q.withConversationCreateRequests != nil,
 			_q.withConversations != nil,
 			_q.withDevices != nil,
@@ -1035,6 +1180,9 @@ func (_q *AccountQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Acco
 			_q.withLoginGrants != nil,
 			_q.withFeedbackEntries != nil,
 			_q.withOidcIdentities != nil,
+			_q.withPasskeys != nil,
+			_q.withEmailChanges != nil,
+			_q.withEmailChangeNotices != nil,
 			_q.withResidentAgents != nil,
 			_q.withSessions != nil,
 			_q.withSidebarGroups != nil,
@@ -1098,6 +1246,13 @@ func (_q *AccountQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Acco
 			return nil, err
 		}
 	}
+	if query := _q.withChannelPairings; query != nil {
+		if err := _q.loadChannelPairings(ctx, query, nodes,
+			func(n *Account) { n.Edges.ChannelPairings = []*ChannelPairing{} },
+			func(n *Account, e *ChannelPairing) { n.Edges.ChannelPairings = append(n.Edges.ChannelPairings, e) }); err != nil {
+			return nil, err
+		}
+	}
 	if query := _q.withConversationCreateRequests; query != nil {
 		if err := _q.loadConversationCreateRequests(ctx, query, nodes,
 			func(n *Account) { n.Edges.ConversationCreateRequests = []*ConversationCreateRequest{} },
@@ -1146,6 +1301,29 @@ func (_q *AccountQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Acco
 		if err := _q.loadOidcIdentities(ctx, query, nodes,
 			func(n *Account) { n.Edges.OidcIdentities = []*OIDCIdentity{} },
 			func(n *Account, e *OIDCIdentity) { n.Edges.OidcIdentities = append(n.Edges.OidcIdentities, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withPasskeys; query != nil {
+		if err := _q.loadPasskeys(ctx, query, nodes,
+			func(n *Account) { n.Edges.Passkeys = []*Passkey{} },
+			func(n *Account, e *Passkey) { n.Edges.Passkeys = append(n.Edges.Passkeys, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withEmailChanges; query != nil {
+		if err := _q.loadEmailChanges(ctx, query, nodes,
+			func(n *Account) { n.Edges.EmailChanges = []*EmailChange{} },
+			func(n *Account, e *EmailChange) { n.Edges.EmailChanges = append(n.Edges.EmailChanges, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withEmailChangeNotices; query != nil {
+		if err := _q.loadEmailChangeNotices(ctx, query, nodes,
+			func(n *Account) { n.Edges.EmailChangeNotices = []*EmailChangeNotice{} },
+			func(n *Account, e *EmailChangeNotice) {
+				n.Edges.EmailChangeNotices = append(n.Edges.EmailChangeNotices, e)
+			}); err != nil {
 			return nil, err
 		}
 	}
@@ -1328,6 +1506,36 @@ func (_q *AccountQuery) loadChannelBindings(ctx context.Context, query *ChannelB
 	}
 	query.Where(predicate.ChannelBinding(func(s *sql.Selector) {
 		s.Where(sql.InValues(s.C(account.ChannelBindingsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.AccountID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "account_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *AccountQuery) loadChannelPairings(ctx context.Context, query *ChannelPairingQuery, nodes []*Account, init func(*Account), assign func(*Account, *ChannelPairing)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*Account)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(channelpairing.FieldAccountID)
+	}
+	query.Where(predicate.ChannelPairing(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(account.ChannelPairingsColumn), fks...))
 	}))
 	neighbors, err := query.All(ctx)
 	if err != nil {
@@ -1538,6 +1746,96 @@ func (_q *AccountQuery) loadOidcIdentities(ctx context.Context, query *OIDCIdent
 	}
 	query.Where(predicate.OIDCIdentity(func(s *sql.Selector) {
 		s.Where(sql.InValues(s.C(account.OidcIdentitiesColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.AccountID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "account_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *AccountQuery) loadPasskeys(ctx context.Context, query *PasskeyQuery, nodes []*Account, init func(*Account), assign func(*Account, *Passkey)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*Account)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(passkey.FieldAccountID)
+	}
+	query.Where(predicate.Passkey(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(account.PasskeysColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.AccountID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "account_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *AccountQuery) loadEmailChanges(ctx context.Context, query *EmailChangeQuery, nodes []*Account, init func(*Account), assign func(*Account, *EmailChange)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*Account)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(emailchange.FieldAccountID)
+	}
+	query.Where(predicate.EmailChange(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(account.EmailChangesColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.AccountID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "account_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *AccountQuery) loadEmailChangeNotices(ctx context.Context, query *EmailChangeNoticeQuery, nodes []*Account, init func(*Account), assign func(*Account, *EmailChangeNotice)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*Account)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(emailchangenotice.FieldAccountID)
+	}
+	query.Where(predicate.EmailChangeNotice(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(account.EmailChangeNoticesColumn), fks...))
 	}))
 	neighbors, err := query.All(ctx)
 	if err != nil {

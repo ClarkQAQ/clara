@@ -23,6 +23,8 @@ type ChannelBinding struct {
 	Platform channelbinding.Platform `json:"platform,omitempty"`
 	// Peer holds the value of the "peer" field.
 	Peer string `json:"peer,omitempty"`
+	// BotID holds the value of the "bot_id" field.
+	BotID string `json:"bot_id,omitempty"`
 	// Credential holds the value of the "credential" field.
 	Credential []byte `json:"-"`
 	// CredentialHash holds the value of the "credential_hash" field.
@@ -77,7 +79,7 @@ func (*ChannelBinding) scanValues(columns []string) ([]any, error) {
 			values[i] = new([]byte)
 		case channelbinding.FieldEnabled:
 			values[i] = new(sql.NullBool)
-		case channelbinding.FieldID, channelbinding.FieldAccountID, channelbinding.FieldPlatform, channelbinding.FieldPeer, channelbinding.FieldCredentialHash, channelbinding.FieldCursor:
+		case channelbinding.FieldID, channelbinding.FieldAccountID, channelbinding.FieldPlatform, channelbinding.FieldPeer, channelbinding.FieldBotID, channelbinding.FieldCredentialHash, channelbinding.FieldCursor:
 			values[i] = new(sql.NullString)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -117,6 +119,12 @@ func (_m *ChannelBinding) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field peer", values[i])
 			} else if value.Valid {
 				_m.Peer = value.String
+			}
+		case channelbinding.FieldBotID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field bot_id", values[i])
+			} else if value.Valid {
+				_m.BotID = value.String
 			}
 		case channelbinding.FieldCredential:
 			if value, ok := values[i].(*[]byte); !ok {
@@ -196,6 +204,9 @@ func (_m *ChannelBinding) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("peer=")
 	builder.WriteString(_m.Peer)
+	builder.WriteString(", ")
+	builder.WriteString("bot_id=")
+	builder.WriteString(_m.BotID)
 	builder.WriteString(", ")
 	builder.WriteString("credential=<sensitive>")
 	builder.WriteString(", ")

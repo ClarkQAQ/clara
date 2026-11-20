@@ -33,6 +33,8 @@ type WikiPage struct {
 	Document jsontext.Value `json:"document,omitempty"`
 	// Revision holds the value of the "revision" field.
 	Revision int64 `json:"revision,omitempty"`
+	// MetadataRevision holds the value of the "metadata_revision" field.
+	MetadataRevision int64 `json:"metadata_revision,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
 	CreatedAt int64 `json:"created_at,omitempty"`
 	// UpdatedAt holds the value of the "updated_at" field.
@@ -72,7 +74,7 @@ func (*WikiPage) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case wikipage.FieldTags, wikipage.FieldDocument:
 			values[i] = new([]byte)
-		case wikipage.FieldRevision, wikipage.FieldCreatedAt, wikipage.FieldUpdatedAt, wikipage.FieldDeletedAt:
+		case wikipage.FieldRevision, wikipage.FieldMetadataRevision, wikipage.FieldCreatedAt, wikipage.FieldUpdatedAt, wikipage.FieldDeletedAt:
 			values[i] = new(sql.NullInt64)
 		case wikipage.FieldID, wikipage.FieldSpaceID, wikipage.FieldParentID, wikipage.FieldTitle, wikipage.FieldDescription:
 			values[i] = new(sql.NullString)
@@ -142,6 +144,12 @@ func (_m *WikiPage) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field revision", values[i])
 			} else if value.Valid {
 				_m.Revision = value.Int64
+			}
+		case wikipage.FieldMetadataRevision:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field metadata_revision", values[i])
+			} else if value.Valid {
+				_m.MetadataRevision = value.Int64
 			}
 		case wikipage.FieldCreatedAt:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -222,6 +230,9 @@ func (_m *WikiPage) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("revision=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Revision))
+	builder.WriteString(", ")
+	builder.WriteString("metadata_revision=")
+	builder.WriteString(fmt.Sprintf("%v", _m.MetadataRevision))
 	builder.WriteString(", ")
 	builder.WriteString("created_at=")
 	builder.WriteString(fmt.Sprintf("%v", _m.CreatedAt))

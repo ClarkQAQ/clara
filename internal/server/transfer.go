@@ -14,6 +14,7 @@ type transferTarget struct {
 	Project string   `json:"project,omitempty"`
 	Name    string   `json:"name,omitempty"`
 	IDs     []string `json:"ids,omitempty"`
+	EntryID string   `json:"entryId,omitempty"`
 }
 
 type resolvedTransfer struct {

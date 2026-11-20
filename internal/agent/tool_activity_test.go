@@ -29,7 +29,7 @@ func TestStoppedAndFailedTurnsKeepToolDetails(t *testing.T) {
 				t.Fatal(err)
 			}
 			const input = `{"cmd":"exit 1"}`
-			call, err := s.recordToolCall(ctx, j, model.ToolCallContent{ToolName: "exec_command", Input: input})
+			call, err := s.recordToolCall(ctx, j, model.ToolCallContent{ToolName: "exec_command", Input: input}, false)
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -3,17 +3,19 @@ package blob
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/json"
 	"io/fs"
 	"slices"
+	"strconv"
 	"time"
 
 	"clara-cloud/ent"
 	storedblob "clara-cloud/ent/blob"
 	"clara-cloud/ent/file"
 	"clara-cloud/ent/indexdocument"
-	"clara-cloud/ent/specialfile"
 	"clara-cloud/ent/trashfile"
 	"clara-cloud/ent/trashitem"
+	"clara-cloud/internal/db/entstore"
 	"entgo.io/ent/dialect"
 	"entgo.io/ent/dialect/sql"
 )
@@ -23,6 +25,9 @@ type fileEntry struct {
 	id       int64
 	digest   *string
 	checksum uint32
+	text     string
+	restore  bool
+	oldPath  string
 }
 
 func activeEntry(id int64, path []byte, mode, modified int64, digest *string, object *ent.Blob) fileEntry {
@@ -35,6 +40,15 @@ func activeEntry(id int64, path []byte, mode, modified int64, digest *string, ob
 		entry.Size = object.Size
 		entry.checksum = uint32(object.Checksum)
 	}
+	return entry
+}
+
+func nodeEntry(item *ent.File) fileEntry {
+	entry := activeEntry(item.ID, item.Path, item.Mode, item.ModifiedAt, item.Digest, item.Edges.Blob)
+	entry.ID = strconv.FormatInt(item.ID, 10)
+	entry.MetaRevision = item.MetaRevision
+	entry.text = item.SearchText
+	_ = json.Unmarshal(item.Meta, &entry.Meta)
 	return entry
 }
 
@@ -94,8 +108,8 @@ func filePath(name string) func(*sql.Selector) {
 	}
 }
 
-func (s *ScopedStore) specialFiles(client *ent.Client, account string) *ent.SpecialFileQuery {
-	return client.SpecialFile.Query().Where(specialfile.AccountIDEQ(account), specialfile.KindEQ(string(s.kind)))
+func (s *ScopedStore) nodes(client *ent.Client, account string) *ent.FileQuery {
+	return client.File.Query().Where(file.AccountIDEQ(account), file.KindEQ(string(s.kind)))
 }
 
 func (s *ScopedStore) findFile(ctx context.Context, client *ent.Client, account, name string) (fileEntry, error) {
@@ -110,39 +124,20 @@ func (s *ScopedStore) findFile(ctx context.Context, client *ent.Client, account,
 }
 
 func (s *ScopedStore) listFiles(ctx context.Context, client *ent.Client, account string, filter func(*sql.Selector), limit int, order ...func(*sql.Selector)) ([]fileEntry, error) {
-	var entries []fileEntry
-	if s.kind == Space {
-		query := client.File.Query().Where(file.AccountIDEQ(account), filter).WithBlob()
-		for _, option := range order {
-			query.Order(option)
-		}
-		if limit > 0 {
-			query.Limit(limit)
-		}
-		files, err := query.All(ctx)
-		if err != nil {
-			return nil, err
-		}
-		entries = make([]fileEntry, 0, len(files))
-		for _, item := range files {
-			entries = append(entries, activeEntry(item.ID, item.Path, item.Mode, item.ModifiedAt, item.Digest, item.Edges.Blob))
-		}
-	} else {
-		query := s.specialFiles(client, account).Where(filter).WithBlob()
-		for _, option := range order {
-			query.Order(option)
-		}
-		if limit > 0 {
-			query.Limit(limit)
-		}
-		files, err := query.All(ctx)
-		if err != nil {
-			return nil, err
-		}
-		entries = make([]fileEntry, 0, len(files))
-		for _, item := range files {
-			entries = append(entries, activeEntry(item.ID, item.Path, item.Mode, item.ModifiedAt, item.Digest, item.Edges.Blob))
-		}
+	query := s.nodes(client, account).Where(filter).WithBlob()
+	for _, option := range order {
+		query.Order(option)
+	}
+	if limit > 0 {
+		query.Limit(limit)
+	}
+	files, err := query.All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	entries := make([]fileEntry, 0, len(files))
+	for _, item := range files {
+		entries = append(entries, nodeEntry(item))
 	}
 	return entries, nil
 }
@@ -175,25 +170,39 @@ func (s *ScopedStore) subtreeFiles(ctx context.Context, client *ent.Client, acco
 const fileBatchSize = 100
 
 func (s *ScopedStore) createFiles(ctx context.Context, tx *ent.Tx, account string, entries []fileEntry) error {
+	ctx = entstore.WithoutDebugLogging(ctx)
 	for batch := range slices.Chunk(entries, fileBatchSize) {
-		if s.kind == Space {
-			builders := make([]*ent.FileCreate, 0, len(batch))
-			for _, entry := range batch {
-				builders = append(builders, tx.File.Create().SetAccountID(account).SetPath([]byte(entry.Path)).
-					SetMode(int64(entry.Mode)).SetModifiedAt(entry.Modified.UnixMilli()).SetNillableDigest(entry.digest))
+		var newNodes, restoredNodes []*ent.FileCreate
+		for _, entry := range batch {
+			meta, err := encodeMeta(entry.Meta)
+			if err != nil {
+				return err
 			}
-			if err := tx.File.CreateBulk(builders...).Exec(ctx); err != nil {
+			builder := tx.File.Create().SetAccountID(account).SetKind(string(s.kind)).SetPath([]byte(entry.Path)).
+				SetMode(int64(entry.Mode)).SetModifiedAt(entry.Modified.UnixMilli()).SetNillableDigest(entry.digest).
+				SetMeta(meta).SetMetaRevision(entry.MetaRevision).SetSearchText(entry.text).SetSearchIndexed(true)
+			if entry.restore && entry.id > 0 {
+				builder.SetID(entry.id)
+				restoredNodes = append(restoredNodes, builder)
+			} else {
+				newNodes = append(newNodes, builder)
+			}
+		}
+		for _, builders := range [][]*ent.FileCreate{restoredNodes, newNodes} {
+			if len(builders) == 0 {
+				continue
+			}
+			items, err := tx.File.CreateBulk(builders...).Save(ctx)
+			if err != nil {
 				return fileError(err)
 			}
-		} else {
-			builders := make([]*ent.SpecialFileCreate, 0, len(batch))
-			for _, entry := range batch {
-				builders = append(builders, tx.SpecialFile.Create().SetAccountID(account).SetKind(string(s.kind)).
-					SetPath([]byte(entry.Path)).SetMode(int64(entry.Mode)).SetModifiedAt(entry.Modified.UnixMilli()).
-					SetNillableDigest(entry.digest))
-			}
-			if err := tx.SpecialFile.CreateBulk(builders...).Exec(ctx); err != nil {
-				return fileError(err)
+			for _, item := range items {
+				if err := s.updateNodeIndex(ctx, tx, item); err != nil {
+					return err
+				}
+				if err := s.recordChange(ctx, tx, account, "create", item, ""); err != nil {
+					return err
+				}
 			}
 		}
 	}
@@ -201,27 +210,40 @@ func (s *ScopedStore) createFiles(ctx context.Context, tx *ent.Tx, account strin
 }
 
 func (s *ScopedStore) overwriteFile(ctx context.Context, tx *ent.Tx, entry fileEntry) error {
-	if s.kind == Space {
-		return fileError(tx.File.UpdateOneID(entry.id).SetNillableDigest(entry.digest).
-			SetMode(int64(entry.Mode)).SetModifiedAt(entry.Modified.UnixMilli()).Exec(ctx))
+	ctx = entstore.WithoutDebugLogging(ctx)
+	item, err := tx.File.UpdateOneID(entry.id).SetNillableDigest(entry.digest).SetSearchText(entry.text).
+		SetMode(int64(entry.Mode)).SetModifiedAt(entry.Modified.UnixMilli()).Save(ctx)
+	if err != nil {
+		return fileError(err)
 	}
-	return fileError(tx.SpecialFile.UpdateOneID(entry.id).SetNillableDigest(entry.digest).
-		SetMode(int64(entry.Mode)).SetModifiedAt(entry.Modified.UnixMilli()).Exec(ctx))
+	if err := s.updateNodeIndex(ctx, tx, item); err != nil {
+		return err
+	}
+	return s.recordChange(ctx, tx, item.AccountID, "write", item, "")
 }
 
 func (s *ScopedStore) renameFile(ctx context.Context, tx *ent.Tx, entry fileEntry) error {
-	if s.kind == Space {
-		return fileError(tx.File.UpdateOneID(entry.id).SetPath([]byte(entry.Path)).Exec(ctx))
+	item, err := tx.File.UpdateOneID(entry.id).SetPath([]byte(entry.Path)).Save(ctx)
+	if err != nil {
+		return fileError(err)
 	}
-	return fileError(tx.SpecialFile.UpdateOneID(entry.id).SetPath([]byte(entry.Path)).Exec(ctx))
+	if err := s.updateNodeIndex(ctx, tx, item); err != nil {
+		return err
+	}
+	return s.recordChange(ctx, tx, item.AccountID, "move", item, entry.oldPath)
 }
 
 func (s *ScopedStore) deleteTree(ctx context.Context, tx *ent.Tx, account, name string) error {
-	if s.kind == Space {
-		_, err := tx.File.Delete().Where(file.AccountIDEQ(account), pathTree(name)).Exec(ctx)
+	root, err := s.nodes(tx.Client(), account).Where(filePath(name)).Only(ctx)
+	if err != nil && !ent.IsNotFound(err) {
 		return err
 	}
-	_, err := tx.SpecialFile.Delete().Where(specialfile.AccountIDEQ(account), specialfile.KindEQ(string(s.kind)), pathTree(name)).Exec(ctx)
+	if root != nil {
+		if err := s.recordChange(ctx, tx, account, "remove", root, ""); err != nil {
+			return err
+		}
+	}
+	_, err = tx.File.Delete().Where(file.AccountIDEQ(account), file.KindEQ(string(s.kind)), pathTree(name)).Exec(ctx)
 	return err
 }
 
@@ -243,7 +265,7 @@ func (s *ScopedStore) releaseBlobs(ctx context.Context, tx *ent.Tx, keys []strin
 		}
 		if s.kind == Index {
 			if _, err := tx.IndexDocument.Delete().Where(indexdocument.DigestIn(batch...),
-				indexdocument.HasBlobWith(storedblob.Not(storedblob.HasSpecialFilesWith(specialfile.KindEQ(string(Index)))))).
+				indexdocument.HasBlobWith(storedblob.Not(storedblob.HasFilesWith(file.KindEQ(string(Index)))))).
 				Exec(ctx); err != nil {
 				return err
 			}
@@ -258,7 +280,6 @@ func storageUsage(ctx context.Context, client *ent.Client, account string, now i
 		Scan(context.Context, any) error
 	}{
 		client.File.Query().Where(file.AccountIDEQ(account)).Modify(sumBlobSizes),
-		client.SpecialFile.Query().Where(specialfile.AccountIDEQ(account)).Modify(sumBlobSizes),
 		client.TrashFile.Query().Where(trashfile.HasItemWith(
 			trashitem.AccountIDEQ(account), trashitem.ExpiresAtGT(now))).Modify(sumBlobSizes),
 	}

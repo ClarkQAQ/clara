@@ -5,6 +5,8 @@ package ent
 import (
 	"clara-cloud/ent/account"
 	"clara-cloud/ent/conversationcreaterequest"
+	"encoding/json"
+	"encoding/json/jsontext"
 	"fmt"
 	"strings"
 
@@ -29,6 +31,8 @@ type ConversationCreateRequest struct {
 	Title string `json:"title,omitempty"`
 	// Temporary holds the value of the "temporary" field.
 	Temporary bool `json:"temporary,omitempty"`
+	// Meta holds the value of the "meta" field.
+	Meta jsontext.Value `json:"meta,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the ConversationCreateRequestQuery when eager-loading is set.
 	Edges        ConversationCreateRequestEdges `json:"edges"`
@@ -60,6 +64,8 @@ func (*ConversationCreateRequest) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
+		case conversationcreaterequest.FieldMeta:
+			values[i] = new([]byte)
 		case conversationcreaterequest.FieldTemporary:
 			values[i] = new(sql.NullBool)
 		case conversationcreaterequest.FieldID:
@@ -123,6 +129,14 @@ func (_m *ConversationCreateRequest) assignValues(columns []string, values []any
 			} else if value.Valid {
 				_m.Temporary = value.Bool
 			}
+		case conversationcreaterequest.FieldMeta:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field meta", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.Meta); err != nil {
+					return fmt.Errorf("unmarshal field meta: %w", err)
+				}
+			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -181,6 +195,9 @@ func (_m *ConversationCreateRequest) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("temporary=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Temporary))
+	builder.WriteString(", ")
+	builder.WriteString("meta=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Meta))
 	builder.WriteByte(')')
 	return builder.String()
 }

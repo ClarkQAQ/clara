@@ -8,11 +8,13 @@ import (
 	"clara-cloud/ent/file"
 	"clara-cloud/ent/predicate"
 	"context"
+	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
+	"entgo.io/ent/dialect/sql/sqljson"
 	"entgo.io/ent/schema/field"
 )
 
@@ -44,9 +46,37 @@ func (_u *FileUpdate) SetNillableAccountID(v *string) *FileUpdate {
 	return _u
 }
 
+// SetKind sets the "kind" field.
+func (_u *FileUpdate) SetKind(v string) *FileUpdate {
+	_u.mutation.SetKind(v)
+	return _u
+}
+
+// SetNillableKind sets the "kind" field if the given value is not nil.
+func (_u *FileUpdate) SetNillableKind(v *string) *FileUpdate {
+	if v != nil {
+		_u.SetKind(*v)
+	}
+	return _u
+}
+
 // SetPath sets the "path" field.
 func (_u *FileUpdate) SetPath(v []byte) *FileUpdate {
 	_u.mutation.SetPath(v)
+	return _u
+}
+
+// SetSearchPath sets the "search_path" field.
+func (_u *FileUpdate) SetSearchPath(v string) *FileUpdate {
+	_u.mutation.SetSearchPath(v)
+	return _u
+}
+
+// SetNillableSearchPath sets the "search_path" field if the given value is not nil.
+func (_u *FileUpdate) SetNillableSearchPath(v *string) *FileUpdate {
+	if v != nil {
+		_u.SetSearchPath(*v)
+	}
 	return _u
 }
 
@@ -109,6 +139,73 @@ func (_u *FileUpdate) SetNillableModifiedAt(v *int64) *FileUpdate {
 // AddModifiedAt adds value to the "modified_at" field.
 func (_u *FileUpdate) AddModifiedAt(v int64) *FileUpdate {
 	_u.mutation.AddModifiedAt(v)
+	return _u
+}
+
+// SetMeta sets the "meta" field.
+func (_u *FileUpdate) SetMeta(v jsontext.Value) *FileUpdate {
+	_u.mutation.SetMeta(v)
+	return _u
+}
+
+// AppendMeta appends value to the "meta" field.
+func (_u *FileUpdate) AppendMeta(v jsontext.Value) *FileUpdate {
+	_u.mutation.AppendMeta(v)
+	return _u
+}
+
+// ClearMeta clears the value of the "meta" field.
+func (_u *FileUpdate) ClearMeta() *FileUpdate {
+	_u.mutation.ClearMeta()
+	return _u
+}
+
+// SetMetaRevision sets the "meta_revision" field.
+func (_u *FileUpdate) SetMetaRevision(v int64) *FileUpdate {
+	_u.mutation.ResetMetaRevision()
+	_u.mutation.SetMetaRevision(v)
+	return _u
+}
+
+// SetNillableMetaRevision sets the "meta_revision" field if the given value is not nil.
+func (_u *FileUpdate) SetNillableMetaRevision(v *int64) *FileUpdate {
+	if v != nil {
+		_u.SetMetaRevision(*v)
+	}
+	return _u
+}
+
+// AddMetaRevision adds value to the "meta_revision" field.
+func (_u *FileUpdate) AddMetaRevision(v int64) *FileUpdate {
+	_u.mutation.AddMetaRevision(v)
+	return _u
+}
+
+// SetSearchText sets the "search_text" field.
+func (_u *FileUpdate) SetSearchText(v string) *FileUpdate {
+	_u.mutation.SetSearchText(v)
+	return _u
+}
+
+// SetNillableSearchText sets the "search_text" field if the given value is not nil.
+func (_u *FileUpdate) SetNillableSearchText(v *string) *FileUpdate {
+	if v != nil {
+		_u.SetSearchText(*v)
+	}
+	return _u
+}
+
+// SetSearchIndexed sets the "search_indexed" field.
+func (_u *FileUpdate) SetSearchIndexed(v bool) *FileUpdate {
+	_u.mutation.SetSearchIndexed(v)
+	return _u
+}
+
+// SetNillableSearchIndexed sets the "search_indexed" field if the given value is not nil.
+func (_u *FileUpdate) SetNillableSearchIndexed(v *bool) *FileUpdate {
+	if v != nil {
+		_u.SetSearchIndexed(*v)
+	}
 	return _u
 }
 
@@ -222,8 +319,14 @@ func (_u *FileUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			}
 		}
 	}
+	if value, ok := _u.mutation.Kind(); ok {
+		_spec.SetField(file.FieldKind, field.TypeString, value)
+	}
 	if value, ok := _u.mutation.Path(); ok {
 		_spec.SetField(file.FieldPath, field.TypeBytes, value)
+	}
+	if value, ok := _u.mutation.SearchPath(); ok {
+		_spec.SetField(file.FieldSearchPath, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.Mode(); ok {
 		_spec.SetField(file.FieldMode, field.TypeInt64, value)
@@ -236,6 +339,29 @@ func (_u *FileUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.AddedModifiedAt(); ok {
 		_spec.AddField(file.FieldModifiedAt, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.Meta(); ok {
+		_spec.SetField(file.FieldMeta, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedMeta(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, file.FieldMeta, value)
+		})
+	}
+	if _u.mutation.MetaCleared() {
+		_spec.ClearField(file.FieldMeta, field.TypeJSON)
+	}
+	if value, ok := _u.mutation.MetaRevision(); ok {
+		_spec.SetField(file.FieldMetaRevision, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedMetaRevision(); ok {
+		_spec.AddField(file.FieldMetaRevision, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.SearchText(); ok {
+		_spec.SetField(file.FieldSearchText, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.SearchIndexed(); ok {
+		_spec.SetField(file.FieldSearchIndexed, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.PathHash(); ok {
 		_spec.SetField(file.FieldPathHash, field.TypeBytes, value)
@@ -334,9 +460,37 @@ func (_u *FileUpdateOne) SetNillableAccountID(v *string) *FileUpdateOne {
 	return _u
 }
 
+// SetKind sets the "kind" field.
+func (_u *FileUpdateOne) SetKind(v string) *FileUpdateOne {
+	_u.mutation.SetKind(v)
+	return _u
+}
+
+// SetNillableKind sets the "kind" field if the given value is not nil.
+func (_u *FileUpdateOne) SetNillableKind(v *string) *FileUpdateOne {
+	if v != nil {
+		_u.SetKind(*v)
+	}
+	return _u
+}
+
 // SetPath sets the "path" field.
 func (_u *FileUpdateOne) SetPath(v []byte) *FileUpdateOne {
 	_u.mutation.SetPath(v)
+	return _u
+}
+
+// SetSearchPath sets the "search_path" field.
+func (_u *FileUpdateOne) SetSearchPath(v string) *FileUpdateOne {
+	_u.mutation.SetSearchPath(v)
+	return _u
+}
+
+// SetNillableSearchPath sets the "search_path" field if the given value is not nil.
+func (_u *FileUpdateOne) SetNillableSearchPath(v *string) *FileUpdateOne {
+	if v != nil {
+		_u.SetSearchPath(*v)
+	}
 	return _u
 }
 
@@ -399,6 +553,73 @@ func (_u *FileUpdateOne) SetNillableModifiedAt(v *int64) *FileUpdateOne {
 // AddModifiedAt adds value to the "modified_at" field.
 func (_u *FileUpdateOne) AddModifiedAt(v int64) *FileUpdateOne {
 	_u.mutation.AddModifiedAt(v)
+	return _u
+}
+
+// SetMeta sets the "meta" field.
+func (_u *FileUpdateOne) SetMeta(v jsontext.Value) *FileUpdateOne {
+	_u.mutation.SetMeta(v)
+	return _u
+}
+
+// AppendMeta appends value to the "meta" field.
+func (_u *FileUpdateOne) AppendMeta(v jsontext.Value) *FileUpdateOne {
+	_u.mutation.AppendMeta(v)
+	return _u
+}
+
+// ClearMeta clears the value of the "meta" field.
+func (_u *FileUpdateOne) ClearMeta() *FileUpdateOne {
+	_u.mutation.ClearMeta()
+	return _u
+}
+
+// SetMetaRevision sets the "meta_revision" field.
+func (_u *FileUpdateOne) SetMetaRevision(v int64) *FileUpdateOne {
+	_u.mutation.ResetMetaRevision()
+	_u.mutation.SetMetaRevision(v)
+	return _u
+}
+
+// SetNillableMetaRevision sets the "meta_revision" field if the given value is not nil.
+func (_u *FileUpdateOne) SetNillableMetaRevision(v *int64) *FileUpdateOne {
+	if v != nil {
+		_u.SetMetaRevision(*v)
+	}
+	return _u
+}
+
+// AddMetaRevision adds value to the "meta_revision" field.
+func (_u *FileUpdateOne) AddMetaRevision(v int64) *FileUpdateOne {
+	_u.mutation.AddMetaRevision(v)
+	return _u
+}
+
+// SetSearchText sets the "search_text" field.
+func (_u *FileUpdateOne) SetSearchText(v string) *FileUpdateOne {
+	_u.mutation.SetSearchText(v)
+	return _u
+}
+
+// SetNillableSearchText sets the "search_text" field if the given value is not nil.
+func (_u *FileUpdateOne) SetNillableSearchText(v *string) *FileUpdateOne {
+	if v != nil {
+		_u.SetSearchText(*v)
+	}
+	return _u
+}
+
+// SetSearchIndexed sets the "search_indexed" field.
+func (_u *FileUpdateOne) SetSearchIndexed(v bool) *FileUpdateOne {
+	_u.mutation.SetSearchIndexed(v)
+	return _u
+}
+
+// SetNillableSearchIndexed sets the "search_indexed" field if the given value is not nil.
+func (_u *FileUpdateOne) SetNillableSearchIndexed(v *bool) *FileUpdateOne {
+	if v != nil {
+		_u.SetSearchIndexed(*v)
+	}
 	return _u
 }
 
@@ -542,8 +763,14 @@ func (_u *FileUpdateOne) sqlSave(ctx context.Context) (_node *File, err error) {
 			}
 		}
 	}
+	if value, ok := _u.mutation.Kind(); ok {
+		_spec.SetField(file.FieldKind, field.TypeString, value)
+	}
 	if value, ok := _u.mutation.Path(); ok {
 		_spec.SetField(file.FieldPath, field.TypeBytes, value)
+	}
+	if value, ok := _u.mutation.SearchPath(); ok {
+		_spec.SetField(file.FieldSearchPath, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.Mode(); ok {
 		_spec.SetField(file.FieldMode, field.TypeInt64, value)
@@ -556,6 +783,29 @@ func (_u *FileUpdateOne) sqlSave(ctx context.Context) (_node *File, err error) {
 	}
 	if value, ok := _u.mutation.AddedModifiedAt(); ok {
 		_spec.AddField(file.FieldModifiedAt, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.Meta(); ok {
+		_spec.SetField(file.FieldMeta, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedMeta(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, file.FieldMeta, value)
+		})
+	}
+	if _u.mutation.MetaCleared() {
+		_spec.ClearField(file.FieldMeta, field.TypeJSON)
+	}
+	if value, ok := _u.mutation.MetaRevision(); ok {
+		_spec.SetField(file.FieldMetaRevision, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedMetaRevision(); ok {
+		_spec.AddField(file.FieldMetaRevision, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.SearchText(); ok {
+		_spec.SetField(file.FieldSearchText, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.SearchIndexed(); ok {
+		_spec.SetField(file.FieldSearchIndexed, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.PathHash(); ok {
 		_spec.SetField(file.FieldPathHash, field.TypeBytes, value)

@@ -10,6 +10,8 @@ import (
 	"sync"
 	"time"
 
+	"google.golang.org/protobuf/types/known/structpb"
+
 	"clara-cloud/ent"
 	blobentity "clara-cloud/ent/blob"
 	"clara-cloud/ent/conversation"
@@ -34,6 +36,8 @@ type Server struct {
 	wikiPresence        wikiPresenceHub
 	Relay               *relay.Service
 	OIDC                *auth.OIDC
+	Passkeys            *auth.Passkeys
+	EmailChanges        *auth.EmailChanges
 	Channels            *channel.Service
 	Agents              *agent.Service
 	Auth                auth.Service
@@ -58,24 +62,31 @@ func (s *Server) rpcError(ctx context.Context, err error) error {
 	switch {
 	case errors.Is(err, auth.ErrCredentials):
 		code = connect.CodeUnauthenticated
-	case errors.Is(err, auth.ErrRegistration), errors.Is(err, secret.ErrUnavailable):
+	case errors.Is(err, auth.ErrRegistration), errors.Is(err, auth.ErrDelegatedSession), errors.Is(err, secret.ErrUnavailable):
 		code = connect.CodePermissionDenied
-	case errors.Is(err, auth.ErrEmailInUse), errors.Is(err, fs.ErrExist), errors.Is(err, agent.ErrAutomationInboxConflict):
+	case errors.Is(err, auth.ErrEmailInUse), errors.Is(err, auth.ErrPasskeyExists), errors.Is(err, fs.ErrExist), errors.Is(err, agent.ErrAutomationInboxConflict):
 		code = connect.CodeAlreadyExists
 	case ent.IsNotFound(err), errors.Is(err, fs.ErrNotExist):
 		code = connect.CodeNotFound
 		err = errors.New("未找到资源")
-	case errors.Is(err, agent.ErrInvalid), errors.Is(err, auth.ErrDisplayName), errors.Is(err, relay.ErrRoute), errors.Is(err, relay.ErrModel), errors.Is(err, device.ErrInvalid), errors.Is(err, agent.ErrNotOrdinary), errors.Is(err, fs.ErrInvalid):
+	case errors.Is(err, agent.ErrInvalid), errors.Is(err, auth.ErrDisplayName), errors.Is(err, relay.ErrRoute), errors.Is(err, relay.ErrModel), errors.Is(err, device.ErrInvalid), errors.Is(err, agent.ErrNotOrdinary), errors.Is(err, fs.ErrInvalid),
+		errors.Is(err, auth.ErrSecurityPassword), errors.Is(err, auth.ErrPasskeyName), errors.Is(err, auth.ErrPasskeyResponse),
+		errors.Is(err, auth.ErrEmailChangeCode), errors.Is(err, auth.ErrEmailChangeAddress), errors.Is(err, auth.ErrOIDCOrigin):
 		code = connect.CodeInvalidArgument
 	case errors.Is(err, agent.ErrQueueChanged), errors.Is(err, knowledge.ErrConflict):
 		code = connect.CodeAborted
 	case errors.Is(err, blob.ErrDirectoryNotEmpty), errors.Is(err, agent.ErrQueuePaused), errors.Is(err, agent.ErrLocked), errors.Is(err, agent.ErrContextChanged),
 		errors.Is(err, agent.ErrTemporaryConversation), errors.Is(err, agent.ErrAutomationPaused),
 		errors.Is(err, agent.ErrAutomationRunRequiresCron), errors.Is(err, agent.ErrAutomationInboxTokenUnreadable),
-		errors.Is(err, knowledge.ErrNotEmpty), errors.Is(err, auth.ErrOwnsKnowledgeSpace):
+		errors.Is(err, knowledge.ErrNotEmpty), errors.Is(err, auth.ErrOwnsKnowledgeSpace), errors.Is(err, channel.ErrBotNotConfigured),
+		errors.Is(err, auth.ErrSecurityVerification), errors.Is(err, auth.ErrLastLoginMethod), errors.Is(err, auth.ErrPasskeysUnavailable),
+		errors.Is(err, auth.ErrPasskeyChallenge), errors.Is(err, auth.ErrEmailChangeUnavailable), errors.Is(err, auth.ErrOIDCProvider):
 		code = connect.CodeFailedPrecondition
-	case errors.Is(err, agent.ErrTokenQuota), errors.Is(err, blob.ErrQuota):
+	case errors.Is(err, agent.ErrTokenQuota), errors.Is(err, blob.ErrQuota), errors.Is(err, auth.ErrEmailChangeCooldown),
+		errors.Is(err, auth.ErrPasskeyLimit), errors.Is(err, auth.ErrPasskeyBusy), errors.Is(err, auth.ErrOIDCLimit):
 		code = connect.CodeResourceExhausted
+	case errors.Is(err, auth.ErrEmailChangeDelivery), errors.Is(err, auth.ErrOIDCUnavailable):
+		code = connect.CodeUnavailable
 	case errors.Is(err, relay.ErrReferenced), errors.Is(err, relay.ErrUpstreamUnavailable), errors.Is(err, relay.ErrRevision), errors.Is(err, auth.ErrBusy), errors.Is(err, auth.ErrProtected), errors.Is(err, auth.ErrInactive), errors.Is(err, agent.ErrArchived), errors.Is(err, agent.ErrBusy), errors.Is(err, agent.ErrConfirmation), errors.Is(err, agent.ErrStalePlan), errors.Is(err, agent.ErrStaleRetry):
 		code = connect.CodeFailedPrecondition
 	case errors.Is(err, fs.ErrPermission):
@@ -109,7 +120,34 @@ func asConversation(value *ent.Conversation) *v1.Conversation {
 		Paused: value.Paused, ModelAlias: value.ModelAlias, ReasoningEffort: value.ReasoningEffort, GroupId: value.GroupID,
 		ManualOrder: value.ManualOrder, AvatarPath: value.AvatarPath, Locked: value.Locked, Temporary: value.Temporary,
 		BranchSourceId: value.BranchSourceID, BranchSourceTitle: value.BranchSourceTitle, BranchAfterMessageSequence: value.BranchAfterMessageSequence,
+		Meta: asConversationMeta(value.Meta),
 	}
+}
+
+func asConversationMeta(raw json.RawMessage) *structpb.Struct {
+	value := &structpb.Struct{}
+	if len(raw) > 0 {
+		_ = json.Unmarshal(raw, value)
+	}
+	return value
+}
+
+func rawConversationMeta(value *structpb.Struct) (json.RawMessage, error) {
+	if value == nil {
+		return nil, nil
+	}
+	raw, err := json.Marshal(value)
+	if err != nil {
+		return nil, agent.ErrInvalid
+	}
+	return raw, nil
+}
+
+func asKnowledgeContext(ref *agent.KnowledgeReference) *v1.KnowledgeReference {
+	if ref == nil {
+		return nil
+	}
+	return &v1.KnowledgeReference{SpaceId: ref.SpaceID, PageId: ref.PageID}
 }
 
 func asMessage(value *ent.Message) *v1.ChatMessage {
@@ -120,6 +158,11 @@ func asMessage(value *ent.Message) *v1.ChatMessage {
 	message.FeedbackRevision = value.FeedbackRevision
 	references, _ := agent.DecodeKnowledgeReferences(value.KnowledgeReferences)
 	message.KnowledgeReferences = asKnowledgeReferences(references)
+	knowledgeContext, _ := agent.DecodeKnowledgeContext(value.KnowledgeContext)
+	message.KnowledgeContext = asKnowledgeContext(knowledgeContext)
+	if value.Role == "user" && message.KnowledgeContext == nil {
+		message.KnowledgeContext = &v1.KnowledgeReference{}
+	}
 	if value.SourceAgentID != "" {
 		message.Source = &v1.MessageSource{AgentId: value.SourceAgentID, Name: value.SourceName}
 	}
@@ -188,7 +231,7 @@ func (s *Server) Login(ctx context.Context, req *connect.Request[v1.LoginRequest
 	if err != nil {
 		return nil, s.rpcError(ctx, err)
 	}
-	token, err := s.Auth.Issue(ctx, account.ID)
+	token, err := s.Auth.IssuePasswordSession(ctx, account)
 	return response(&v1.LoginResponse{Token: token, Account: asAccount(account)}, s.rpcError(ctx, err))
 }
 
@@ -228,14 +271,18 @@ func (s *Server) CreateConversation(ctx context.Context, req *connect.Request[v1
 	if err != nil {
 		return nil, err
 	}
+	meta, err := rawConversationMeta(req.Msg.Meta)
+	if err != nil {
+		return nil, s.rpcError(ctx, err)
+	}
 	if req.Msg.Temporary {
 		if req.Msg.Clara || req.Msg.ProjectId != "" {
 			return nil, s.rpcError(ctx, agent.ErrInvalid)
 		}
-		value, err := s.Agents.CreateTemporaryConversation(ctx, account.ID, req.Msg.Title, req.Msg.RequestId)
+		value, err := s.Agents.CreateTemporaryConversation(ctx, account.ID, req.Msg.Title, req.Msg.RequestId, meta)
 		return response(&v1.CreateConversationResponse{Conversation: asConversation(value)}, s.rpcError(ctx, err))
 	}
-	value, err := s.Agents.CreateInProject(ctx, account.ID, req.Msg.Title, req.Msg.Clara, req.Msg.ProjectId, req.Msg.RequestId)
+	value, err := s.Agents.CreateInProject(ctx, account.ID, req.Msg.Title, req.Msg.Clara, req.Msg.ProjectId, req.Msg.RequestId, meta)
 	return response(&v1.CreateConversationResponse{Conversation: asConversation(value)}, s.rpcError(ctx, err))
 }
 
@@ -245,7 +292,11 @@ func (s *Server) UpdateConversation(ctx context.Context, req *connect.Request[v1
 		return nil, err
 	}
 	msg := req.Msg
-	value, err := s.Agents.Update(ctx, account.ID, msg.Id, msg.Title, msg.Archived, msg.HideDetails, false)
+	patch, err := rawConversationMeta(msg.MetaPatch)
+	if err != nil {
+		return nil, s.rpcError(ctx, err)
+	}
+	value, err := s.Agents.Update(ctx, account.ID, msg.Id, msg.Title, msg.Archived, msg.HideDetails, false, patch)
 	return response(&v1.UpdateConversationResponse{Conversation: asConversation(value)}, s.rpcError(ctx, err))
 }
 
@@ -278,11 +329,15 @@ func (s *Server) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 	for _, ref := range msg.KnowledgeReferences {
 		refs = append(refs, agent.KnowledgeReference{SpaceID: ref.GetSpaceId(), PageID: ref.GetPageId()})
 	}
+	var knowledgeContext *agent.KnowledgeReference
+	if msg.KnowledgeContext != nil {
+		knowledgeContext = &agent.KnowledgeReference{SpaceID: msg.KnowledgeContext.SpaceId, PageID: msg.KnowledgeContext.PageId}
+	}
 	result, err := s.Agents.Submit(ctx, account.ID, msg.Id, agent.SubmitInput{
 		Text: msg.Text, ReplyTo: msg.ReplyTo, RequestID: msg.RequestId, Paths: msg.AttachmentPaths,
 		Selection: asModelSelection(msg.ModelSelection), Mode: msg.Mode, QueueAction: msg.QueueAction, QueueVersion: msg.QueueVersion,
 		Draft: msg.Draft, Skills: skills, WithdrawnMessageID: msg.WithdrawnMessageId,
-		KnowledgeReferences: refs, KnowledgeEdit: msg.KnowledgeEdit,
+		KnowledgeReferences: refs, KnowledgeEdit: msg.KnowledgeEdit, KnowledgeContext: knowledgeContext,
 	})
 	return response(&v1.SendMessageResponse{TurnId: result.TurnID, MessageId: result.MessageID, Status: result.Status}, s.rpcError(ctx, err))
 }
@@ -418,7 +473,11 @@ func (s *Server) ListFiles(ctx context.Context, req *connect.Request[v1.ListFile
 	list, err := s.Blobs.Search(ctx, account.ID, path, req.Msg.Term)
 	msg := &v1.ListFilesResponse{}
 	for _, value := range list {
-		msg.Files = append(msg.Files, &v1.File{Path: value.Path, Directory: value.Mode.IsDir(), Size: value.Size, ModifiedAt: value.Modified.UnixMilli()})
+		item := &v1.File{Path: value.Path, Directory: value.Mode.IsDir(), Size: value.Size, ModifiedAt: value.Modified.UnixMilli()}
+		if blob.FilePathShareable(value.Path) {
+			item.EntryId = value.ID
+		}
+		msg.Files = append(msg.Files, item)
 	}
 	return response(msg, s.rpcError(ctx, err))
 }

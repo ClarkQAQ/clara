@@ -84,7 +84,7 @@ message AutomationMessage {
 
 // Channel 描述当前账号与外部消息平台的绑定。
 message Channel {
-  // 绑定标识。新建时可留空，由服务生成。
+  // 绑定标识，由服务生成。
   string id = 1;
   // 平台标识，取值为 telegram、wecom 或 wechat。
   string platform = 2;
@@ -92,6 +92,14 @@ message Channel {
   string peer = 3;
   // 是否启用此绑定的消息收发。
   bool enabled = 4;
+}
+
+// ChannelBot 描述部署提供的共享聊天机器人。
+message ChannelBot {
+  // 平台标识，取值为 telegram 或 wecom。
+  string platform = 1;
+  // Telegram 机器人用户名，不含 @。尚未取得时和企业微信均为空。
+  string username = 2;
 }
 
 // ListAutomationsRequest 请求列出当前账号的自动化规则。
@@ -234,13 +242,15 @@ message ListChannelsRequest {}
 message ListChannelsResponse {
   // 已保存的渠道和启用状态。
   repeated Channel channels = 1;
+  // 当前部署已配置的共享聊天机器人。
+  repeated ChannelBot bots = 2;
 }
 
-// PutChannelRequest 保存外部消息渠道或更新现有绑定的启用状态。
+// PutChannelRequest 保存微信渠道或更新现有绑定的启用状态。
 message PutChannelRequest {
-  // 要保存的渠道配置。
+  // 要保存的微信渠道配置，或要更新的绑定标识与启用状态。
   Channel channel = 1;
-  // 平台凭据。编辑现有绑定时留空只更新启用状态。
+  // 微信渠道凭据。仅更新启用状态时留空。
   string credential = 2;
 }
 
@@ -258,6 +268,34 @@ message DeleteChannelRequest {
 
 // DeleteChannelResponse 确认删除绑定的请求成功完成。
 message DeleteChannelResponse {}
+
+// CreateChannelPairingRequest 为当前账号签发一枚新的共享聊天机器人配对码。
+message CreateChannelPairingRequest {
+  // 配对目标平台，取值为 telegram 或 wecom。
+  string platform = 1;
+}
+
+// CreateChannelPairingResponse 返回需要发给机器人的码和查询配对状态的标识。
+message CreateChannelPairingResponse {
+  // 配对尝试标识，传给 CheckChannelPairing。
+  string id = 1;
+  // 一次性配对码。发送至要绑定的机器人私聊或群聊。
+  string code = 2;
+  // 码失效的时间，Unix 毫秒时间戳。
+  int64 expires_at = 3;
+}
+
+// CheckChannelPairingRequest 查询当前账号签发的配对码状态。
+message CheckChannelPairingRequest {
+  // CreateChannelPairing 返回的配对尝试标识。
+  string id = 1;
+}
+
+// CheckChannelPairingResponse 返回配对状态。
+message CheckChannelPairingResponse {
+  // 状态取值为 pending、confirmed 或 expired。
+  string status = 1;
+}
 
 // StartWeChatRequest 为当前账号发起一次微信扫码绑定。
 message StartWeChatRequest {}

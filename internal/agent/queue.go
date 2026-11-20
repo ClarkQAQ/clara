@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/json"
@@ -49,6 +50,7 @@ type Submission struct {
 	Draft               string               `json:"draft"`
 	Skills              []ComposerSkill      `json:"skills"`
 	KnowledgeReferences []KnowledgeReference `json:"knowledgeReferences,omitempty"`
+	KnowledgeContext    *KnowledgeReference  `json:"knowledgeContext,omitempty"`
 	KnowledgeEdit       bool                 `json:"knowledgeEdit,omitempty"`
 	CreatedAt           int64                `json:"createdAt"`
 }
@@ -66,6 +68,7 @@ type SubmitInput struct {
 	Draft                                       *string
 	Skills                                      []ComposerSkill
 	KnowledgeReferences                         []KnowledgeReference `json:",omitempty"`
+	KnowledgeContext                            *KnowledgeReference  `json:",omitempty"`
 	KnowledgeEdit                               bool                 `json:",omitempty"`
 	Selection                                   *ModelSelection
 	WithdrawnMessageID                          string `json:",omitempty"`
@@ -105,6 +108,13 @@ func ReadQueue(ctx context.Context, tx *ent.Tx, conversation string) (Queue, err
 			return result, err
 		}
 		item.KnowledgeEdit = row.KnowledgeEdit
+		item.KnowledgeContext, err = DecodeKnowledgeContext(row.KnowledgeContext)
+		if err != nil {
+			return result, err
+		}
+		if item.KnowledgeContext == nil {
+			item.KnowledgeContext = &KnowledgeReference{}
+		}
 		result.Messages = append(result.Messages, item)
 	}
 	return result, nil
@@ -170,7 +180,11 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 	if in.WithdrawnMessageID != "" && in.ReplyTo != "" {
 		return result, ErrInvalid
 	}
-	if (len(in.KnowledgeReferences) > 0 || in.KnowledgeEdit) && source != nil {
+	if (len(in.KnowledgeReferences) > 0 || in.KnowledgeEdit || in.KnowledgeContext != nil) && source != nil {
+		return result, ErrInvalid
+	}
+	if in.KnowledgeContext != nil && (in.KnowledgeContext.SpaceID != "" || in.KnowledgeContext.PageID != "") &&
+		!knowledgeReferenceWellFormed(*in.KnowledgeContext) {
 		return result, ErrInvalid
 	}
 	draft := in.Text
@@ -201,6 +215,7 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 		return result, err
 	}
 	fingerprint := fmt.Sprintf("%x", sha256.Sum256(raw))
+	originalFingerprint := fingerprint
 	files := make([]MessageAttachment, 0, len(in.Paths))
 	for _, name := range in.Paths {
 		clean, err := blob.Clean(name)
@@ -279,21 +294,52 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 		var previous string
 		existing, queryErr := tx.Submission.Query().Where(sub.KeyEQ(result.MessageID)).Only(ctx)
 		err = queryErr
-		if err == nil {
-			previous, result.TurnID, result.Status = existing.Fingerprint, existing.TurnID, string(existing.Status)
+		if err != nil && !ent.IsNotFound(err) {
+			return err
 		}
-		if err == nil {
+		if in.KnowledgeContext == nil {
+			if existing != nil {
+				in.KnowledgeContext, err = DecodeKnowledgeContext(existing.KnowledgeContext)
+			} else if in.WithdrawnMessageID != "" {
+				withdrawn, readErr := tx.Submission.Query().Where(sub.ConversationIDEQ(conversation), sub.KeyEQ(in.WithdrawnMessageID),
+					sub.StatusEQ(sub.StatusRemoved)).Only(ctx)
+				if readErr != nil {
+					return readErr
+				}
+				in.KnowledgeContext, err = DecodeKnowledgeContext(withdrawn.KnowledgeContext)
+			} else {
+				prior, readErr := tx.Message.Query().Where(msg.ConversationIDEQ(conversation), msg.KeyEQ(result.MessageID)).Only(ctx)
+				switch {
+				case readErr == nil:
+					in.KnowledgeContext, err = DecodeKnowledgeContext(prior.KnowledgeContext)
+				case ent.IsNotFound(readErr):
+					in.KnowledgeContext, err = ConversationKnowledgeContext(c)
+				default:
+					return readErr
+				}
+			}
+			if err != nil {
+				return err
+			}
+			if in.KnowledgeContext == nil {
+				in.KnowledgeContext = &KnowledgeReference{}
+			}
+		}
+		resolved, err := json.Marshal(in)
+		if err != nil {
+			return err
+		}
+		fingerprint = fmt.Sprintf("%x", sha256.Sum256(resolved))
+		if existing != nil {
+			previous, result.TurnID, result.Status = existing.Fingerprint, existing.TurnID, string(existing.Status)
 			if previous == "" {
 				_, _, err := existingSubmission(ctx, tx, result.MessageID, in, files)
 				return err
 			}
-			if previous != fingerprint {
+			if previous != fingerprint && previous != originalFingerprint {
 				return ErrInvalid
 			}
 			return nil
-		}
-		if !ent.IsNotFound(err) {
-			return err
 		}
 		oldTurn, found, err := existingSubmission(ctx, tx, result.MessageID, in, files)
 		if err != nil {
@@ -427,6 +473,7 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 		item, err := tx.Submission.Create().SetKey(result.MessageID).SetConversationID(conversation).SetRole(role).
 			SetSourceAgentID(owner).SetSourceName(name).SetBody(in.Text).SetReplyTo(in.ReplyTo).SetQuestionQuote(quote).
 			SetAttachments(attachments).SetDraft(draft).SetSkills(skills).SetKnowledgeReferences(encodeKnowledgeReferences(in.KnowledgeReferences)).
+			SetKnowledgeContext(encodeKnowledgeContext(in.KnowledgeContext)).
 			SetKnowledgeEdit(in.KnowledgeEdit).SetMode(sub.Mode(mode)).SetStatus(sub.StatusQueued).
 			SetFingerprint(fingerprint).SetModelAlias(alias).SetReasoningEffort(effort).SetPlanMode(c.PlanMode).SetCreatedAt(created).Save(ctx)
 		if err != nil {
@@ -495,7 +542,12 @@ func existingSubmission(ctx context.Context, tx *ent.Tx, message string, in Subm
 	if err := json.Unmarshal([]byte(raw), &attachments); err != nil {
 		return "", true, err
 	}
-	if body != in.Text || reply != in.ReplyTo || !slices.Equal(attachments, files) || in.Mode != "steer" || in.QueueAction != "" || len(in.KnowledgeReferences) != 0 || in.KnowledgeEdit {
+	knowledgeContext, err := DecodeKnowledgeContext(existing.KnowledgeContext)
+	if err != nil {
+		return "", true, err
+	}
+	if body != in.Text || reply != in.ReplyTo || !slices.Equal(attachments, files) || in.Mode != "steer" || in.QueueAction != "" || len(in.KnowledgeReferences) != 0 || in.KnowledgeEdit ||
+		!bytes.Equal(encodeKnowledgeContext(knowledgeContext), encodeKnowledgeContext(in.KnowledgeContext)) {
 		return "", true, ErrInvalid
 	}
 	return turn, true, nil
@@ -561,6 +613,7 @@ func (s *Service) attachSubmission(ctx context.Context, tx *ent.Tx, chat *ent.Co
 		incoming, err = tx.Message.Create().SetKey(message).SetConversationID(chat.ID).SetTurnID(turn).SetRole(item.Role).
 			SetSourceAgentID(item.SourceAgentID).SetSourceName(item.SourceName).SetBody(item.Body).SetReplyTo(item.ReplyTo).
 			SetQuestionQuote(item.QuestionQuote).SetAttachments(item.Attachments).SetKnowledgeReferences(item.KnowledgeReferences).
+			SetKnowledgeContext(item.KnowledgeContext).
 			SetCreatedAt(item.CreatedAt).Save(ctx)
 	} else if err == nil {
 		err = tx.Message.UpdateOneID(incoming.ID).SetTurnID(turn).Exec(ctx)
@@ -620,6 +673,7 @@ func releaseInputs(ctx context.Context, store *entstore.Store, tx *ent.Tx, j job
 		if err := tx.Submission.Create().SetKey(message.Key).SetConversationID(message.ConversationID).SetRole(message.Role).
 			SetBody(message.Body).SetReplyTo(message.ReplyTo).SetQuestionQuote(message.QuestionQuote).SetAttachments(message.Attachments).
 			SetKnowledgeReferences(message.KnowledgeReferences).SetKnowledgeEdit(input.KnowledgeEdit).
+			SetKnowledgeContext(message.KnowledgeContext).
 			SetDraft(message.Body).SetMode(sub.ModeSteer).SetStatus(sub.StatusQueued).SetModelAlias(current.ModelAlias).
 			SetReasoningEffort(current.ReasoningEffort).SetPlanMode(current.PlanMode != nil && *current.PlanMode).SetCreatedAt(message.CreatedAt).
 			OnConflictColumns(sub.FieldKey).Update(func(update *ent.SubmissionUpsert) {

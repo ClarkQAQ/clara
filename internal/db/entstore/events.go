@@ -10,6 +10,7 @@ import (
 type eventTopic struct {
 	accountID      string
 	conversationID string
+	storageOwnerID string
 }
 
 type eventWatches struct {
@@ -57,6 +58,14 @@ func (s *Store) WatchAccountActivity(accountID string) (<-chan struct{}, func())
 
 func (s *Store) WatchTimeline(conversationID string) (<-chan struct{}, func()) {
 	return s.watches.subscribe(eventTopic{conversationID: conversationID})
+}
+
+func (s *Store) WatchStorage(owner string) (<-chan struct{}, func()) {
+	return s.watches.subscribe(eventTopic{storageOwnerID: owner})
+}
+
+func (s *Store) NotifyStorageAfterCommit(tx *ent.Tx, owner string) {
+	s.notifyAfterCommit(tx, eventTopic{storageOwnerID: owner})
 }
 
 func (s *Store) NotifyAccountActivityAfterCommit(tx *ent.Tx, accountID string) {

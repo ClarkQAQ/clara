@@ -1,6 +1,8 @@
 package schema
 
 import (
+	"encoding/json"
+
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema"
@@ -26,6 +28,7 @@ func (ConversationCreateRequest) Fields() []ent.Field {
 		field.String("project_id"),
 		field.String("title"),
 		field.Bool("temporary").Default(false),
+		field.JSON("meta", json.RawMessage{}).Optional().Default(json.RawMessage("{}")),
 	}
 }
 

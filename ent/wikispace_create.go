@@ -29,6 +29,20 @@ func (_c *WikiSpaceCreate) SetOwnerID(v string) *WikiSpaceCreate {
 	return _c
 }
 
+// SetStorageNodeID sets the "storage_node_id" field.
+func (_c *WikiSpaceCreate) SetStorageNodeID(v int64) *WikiSpaceCreate {
+	_c.mutation.SetStorageNodeID(v)
+	return _c
+}
+
+// SetNillableStorageNodeID sets the "storage_node_id" field if the given value is not nil.
+func (_c *WikiSpaceCreate) SetNillableStorageNodeID(v *int64) *WikiSpaceCreate {
+	if v != nil {
+		_c.SetStorageNodeID(*v)
+	}
+	return _c
+}
+
 // SetName sets the "name" field.
 func (_c *WikiSpaceCreate) SetName(v string) *WikiSpaceCreate {
 	_c.mutation.SetName(v)
@@ -38,6 +52,20 @@ func (_c *WikiSpaceCreate) SetName(v string) *WikiSpaceCreate {
 // SetDescription sets the "description" field.
 func (_c *WikiSpaceCreate) SetDescription(v string) *WikiSpaceCreate {
 	_c.mutation.SetDescription(v)
+	return _c
+}
+
+// SetMetadataRevision sets the "metadata_revision" field.
+func (_c *WikiSpaceCreate) SetMetadataRevision(v int64) *WikiSpaceCreate {
+	_c.mutation.SetMetadataRevision(v)
+	return _c
+}
+
+// SetNillableMetadataRevision sets the "metadata_revision" field if the given value is not nil.
+func (_c *WikiSpaceCreate) SetNillableMetadataRevision(v *int64) *WikiSpaceCreate {
+	if v != nil {
+		_c.SetMetadataRevision(*v)
+	}
 	return _c
 }
 
@@ -113,6 +141,14 @@ func (_c *WikiSpaceCreate) ExecX(ctx context.Context) {
 
 // defaults sets the default values of the builder before save.
 func (_c *WikiSpaceCreate) defaults() {
+	if _, ok := _c.mutation.StorageNodeID(); !ok {
+		v := wikispace.DefaultStorageNodeID
+		_c.mutation.SetStorageNodeID(v)
+	}
+	if _, ok := _c.mutation.MetadataRevision(); !ok {
+		v := wikispace.DefaultMetadataRevision
+		_c.mutation.SetMetadataRevision(v)
+	}
 	if _, ok := _c.mutation.DeletedAt(); !ok {
 		v := wikispace.DefaultDeletedAt
 		_c.mutation.SetDeletedAt(v)
@@ -124,11 +160,17 @@ func (_c *WikiSpaceCreate) check() error {
 	if _, ok := _c.mutation.OwnerID(); !ok {
 		return &ValidationError{Name: "owner_id", err: errors.New(`ent: missing required field "WikiSpace.owner_id"`)}
 	}
+	if _, ok := _c.mutation.StorageNodeID(); !ok {
+		return &ValidationError{Name: "storage_node_id", err: errors.New(`ent: missing required field "WikiSpace.storage_node_id"`)}
+	}
 	if _, ok := _c.mutation.Name(); !ok {
 		return &ValidationError{Name: "name", err: errors.New(`ent: missing required field "WikiSpace.name"`)}
 	}
 	if _, ok := _c.mutation.Description(); !ok {
 		return &ValidationError{Name: "description", err: errors.New(`ent: missing required field "WikiSpace.description"`)}
+	}
+	if _, ok := _c.mutation.MetadataRevision(); !ok {
+		return &ValidationError{Name: "metadata_revision", err: errors.New(`ent: missing required field "WikiSpace.metadata_revision"`)}
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "WikiSpace.created_at"`)}
@@ -183,6 +225,10 @@ func (_c *WikiSpaceCreate) createSpec() (*WikiSpace, *sqlgraph.CreateSpec) {
 		_node.ID = id
 		_spec.ID.Value = id
 	}
+	if value, ok := _c.mutation.StorageNodeID(); ok {
+		_spec.SetField(wikispace.FieldStorageNodeID, field.TypeInt64, value)
+		_node.StorageNodeID = value
+	}
 	if value, ok := _c.mutation.Name(); ok {
 		_spec.SetField(wikispace.FieldName, field.TypeString, value)
 		_node.Name = value
@@ -190,6 +236,10 @@ func (_c *WikiSpaceCreate) createSpec() (*WikiSpace, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Description(); ok {
 		_spec.SetField(wikispace.FieldDescription, field.TypeString, value)
 		_node.Description = value
+	}
+	if value, ok := _c.mutation.MetadataRevision(); ok {
+		_spec.SetField(wikispace.FieldMetadataRevision, field.TypeInt64, value)
+		_node.MetadataRevision = value
 	}
 	if value, ok := _c.mutation.CreatedAt(); ok {
 		_spec.SetField(wikispace.FieldCreatedAt, field.TypeInt64, value)
@@ -272,6 +322,24 @@ type (
 	}
 )
 
+// SetStorageNodeID sets the "storage_node_id" field.
+func (u *WikiSpaceUpsert) SetStorageNodeID(v int64) *WikiSpaceUpsert {
+	u.Set(wikispace.FieldStorageNodeID, v)
+	return u
+}
+
+// UpdateStorageNodeID sets the "storage_node_id" field to the value that was provided on create.
+func (u *WikiSpaceUpsert) UpdateStorageNodeID() *WikiSpaceUpsert {
+	u.SetExcluded(wikispace.FieldStorageNodeID)
+	return u
+}
+
+// AddStorageNodeID adds v to the "storage_node_id" field.
+func (u *WikiSpaceUpsert) AddStorageNodeID(v int64) *WikiSpaceUpsert {
+	u.Add(wikispace.FieldStorageNodeID, v)
+	return u
+}
+
 // SetName sets the "name" field.
 func (u *WikiSpaceUpsert) SetName(v string) *WikiSpaceUpsert {
 	u.Set(wikispace.FieldName, v)
@@ -293,6 +361,24 @@ func (u *WikiSpaceUpsert) SetDescription(v string) *WikiSpaceUpsert {
 // UpdateDescription sets the "description" field to the value that was provided on create.
 func (u *WikiSpaceUpsert) UpdateDescription() *WikiSpaceUpsert {
 	u.SetExcluded(wikispace.FieldDescription)
+	return u
+}
+
+// SetMetadataRevision sets the "metadata_revision" field.
+func (u *WikiSpaceUpsert) SetMetadataRevision(v int64) *WikiSpaceUpsert {
+	u.Set(wikispace.FieldMetadataRevision, v)
+	return u
+}
+
+// UpdateMetadataRevision sets the "metadata_revision" field to the value that was provided on create.
+func (u *WikiSpaceUpsert) UpdateMetadataRevision() *WikiSpaceUpsert {
+	u.SetExcluded(wikispace.FieldMetadataRevision)
+	return u
+}
+
+// AddMetadataRevision adds v to the "metadata_revision" field.
+func (u *WikiSpaceUpsert) AddMetadataRevision(v int64) *WikiSpaceUpsert {
+	u.Add(wikispace.FieldMetadataRevision, v)
 	return u
 }
 
@@ -386,6 +472,27 @@ func (u *WikiSpaceUpsertOne) Update(set func(*WikiSpaceUpsert)) *WikiSpaceUpsert
 	return u
 }
 
+// SetStorageNodeID sets the "storage_node_id" field.
+func (u *WikiSpaceUpsertOne) SetStorageNodeID(v int64) *WikiSpaceUpsertOne {
+	return u.Update(func(s *WikiSpaceUpsert) {
+		s.SetStorageNodeID(v)
+	})
+}
+
+// AddStorageNodeID adds v to the "storage_node_id" field.
+func (u *WikiSpaceUpsertOne) AddStorageNodeID(v int64) *WikiSpaceUpsertOne {
+	return u.Update(func(s *WikiSpaceUpsert) {
+		s.AddStorageNodeID(v)
+	})
+}
+
+// UpdateStorageNodeID sets the "storage_node_id" field to the value that was provided on create.
+func (u *WikiSpaceUpsertOne) UpdateStorageNodeID() *WikiSpaceUpsertOne {
+	return u.Update(func(s *WikiSpaceUpsert) {
+		s.UpdateStorageNodeID()
+	})
+}
+
 // SetName sets the "name" field.
 func (u *WikiSpaceUpsertOne) SetName(v string) *WikiSpaceUpsertOne {
 	return u.Update(func(s *WikiSpaceUpsert) {
@@ -411,6 +518,27 @@ func (u *WikiSpaceUpsertOne) SetDescription(v string) *WikiSpaceUpsertOne {
 func (u *WikiSpaceUpsertOne) UpdateDescription() *WikiSpaceUpsertOne {
 	return u.Update(func(s *WikiSpaceUpsert) {
 		s.UpdateDescription()
+	})
+}
+
+// SetMetadataRevision sets the "metadata_revision" field.
+func (u *WikiSpaceUpsertOne) SetMetadataRevision(v int64) *WikiSpaceUpsertOne {
+	return u.Update(func(s *WikiSpaceUpsert) {
+		s.SetMetadataRevision(v)
+	})
+}
+
+// AddMetadataRevision adds v to the "metadata_revision" field.
+func (u *WikiSpaceUpsertOne) AddMetadataRevision(v int64) *WikiSpaceUpsertOne {
+	return u.Update(func(s *WikiSpaceUpsert) {
+		s.AddMetadataRevision(v)
+	})
+}
+
+// UpdateMetadataRevision sets the "metadata_revision" field to the value that was provided on create.
+func (u *WikiSpaceUpsertOne) UpdateMetadataRevision() *WikiSpaceUpsertOne {
+	return u.Update(func(s *WikiSpaceUpsert) {
+		s.UpdateMetadataRevision()
 	})
 }
 
@@ -677,6 +805,27 @@ func (u *WikiSpaceUpsertBulk) Update(set func(*WikiSpaceUpsert)) *WikiSpaceUpser
 	return u
 }
 
+// SetStorageNodeID sets the "storage_node_id" field.
+func (u *WikiSpaceUpsertBulk) SetStorageNodeID(v int64) *WikiSpaceUpsertBulk {
+	return u.Update(func(s *WikiSpaceUpsert) {
+		s.SetStorageNodeID(v)
+	})
+}
+
+// AddStorageNodeID adds v to the "storage_node_id" field.
+func (u *WikiSpaceUpsertBulk) AddStorageNodeID(v int64) *WikiSpaceUpsertBulk {
+	return u.Update(func(s *WikiSpaceUpsert) {
+		s.AddStorageNodeID(v)
+	})
+}
+
+// UpdateStorageNodeID sets the "storage_node_id" field to the value that was provided on create.
+func (u *WikiSpaceUpsertBulk) UpdateStorageNodeID() *WikiSpaceUpsertBulk {
+	return u.Update(func(s *WikiSpaceUpsert) {
+		s.UpdateStorageNodeID()
+	})
+}
+
 // SetName sets the "name" field.
 func (u *WikiSpaceUpsertBulk) SetName(v string) *WikiSpaceUpsertBulk {
 	return u.Update(func(s *WikiSpaceUpsert) {
@@ -702,6 +851,27 @@ func (u *WikiSpaceUpsertBulk) SetDescription(v string) *WikiSpaceUpsertBulk {
 func (u *WikiSpaceUpsertBulk) UpdateDescription() *WikiSpaceUpsertBulk {
 	return u.Update(func(s *WikiSpaceUpsert) {
 		s.UpdateDescription()
+	})
+}
+
+// SetMetadataRevision sets the "metadata_revision" field.
+func (u *WikiSpaceUpsertBulk) SetMetadataRevision(v int64) *WikiSpaceUpsertBulk {
+	return u.Update(func(s *WikiSpaceUpsert) {
+		s.SetMetadataRevision(v)
+	})
+}
+
+// AddMetadataRevision adds v to the "metadata_revision" field.
+func (u *WikiSpaceUpsertBulk) AddMetadataRevision(v int64) *WikiSpaceUpsertBulk {
+	return u.Update(func(s *WikiSpaceUpsert) {
+		s.AddMetadataRevision(v)
+	})
+}
+
+// UpdateMetadataRevision sets the "metadata_revision" field to the value that was provided on create.
+func (u *WikiSpaceUpsertBulk) UpdateMetadataRevision() *WikiSpaceUpsertBulk {
+	return u.Update(func(s *WikiSpaceUpsert) {
+		s.UpdateMetadataRevision()
 	})
 }
 

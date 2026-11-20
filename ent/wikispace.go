@@ -19,10 +19,14 @@ type WikiSpace struct {
 	ID string `json:"id,omitempty"`
 	// OwnerID holds the value of the "owner_id" field.
 	OwnerID string `json:"owner_id,omitempty"`
+	// StorageNodeID holds the value of the "storage_node_id" field.
+	StorageNodeID int64 `json:"storage_node_id,omitempty"`
 	// Name holds the value of the "name" field.
 	Name string `json:"name,omitempty"`
 	// Description holds the value of the "description" field.
 	Description string `json:"description,omitempty"`
+	// MetadataRevision holds the value of the "metadata_revision" field.
+	MetadataRevision int64 `json:"metadata_revision,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
 	CreatedAt int64 `json:"created_at,omitempty"`
 	// UpdatedAt holds the value of the "updated_at" field.
@@ -60,7 +64,7 @@ func (*WikiSpace) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case wikispace.FieldCreatedAt, wikispace.FieldUpdatedAt, wikispace.FieldDeletedAt:
+		case wikispace.FieldStorageNodeID, wikispace.FieldMetadataRevision, wikispace.FieldCreatedAt, wikispace.FieldUpdatedAt, wikispace.FieldDeletedAt:
 			values[i] = new(sql.NullInt64)
 		case wikispace.FieldID, wikispace.FieldOwnerID, wikispace.FieldName, wikispace.FieldDescription:
 			values[i] = new(sql.NullString)
@@ -91,6 +95,12 @@ func (_m *WikiSpace) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.OwnerID = value.String
 			}
+		case wikispace.FieldStorageNodeID:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field storage_node_id", values[i])
+			} else if value.Valid {
+				_m.StorageNodeID = value.Int64
+			}
 		case wikispace.FieldName:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field name", values[i])
@@ -102,6 +112,12 @@ func (_m *WikiSpace) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field description", values[i])
 			} else if value.Valid {
 				_m.Description = value.String
+			}
+		case wikispace.FieldMetadataRevision:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field metadata_revision", values[i])
+			} else if value.Valid {
+				_m.MetadataRevision = value.Int64
 			}
 		case wikispace.FieldCreatedAt:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -165,11 +181,17 @@ func (_m *WikiSpace) String() string {
 	builder.WriteString("owner_id=")
 	builder.WriteString(_m.OwnerID)
 	builder.WriteString(", ")
+	builder.WriteString("storage_node_id=")
+	builder.WriteString(fmt.Sprintf("%v", _m.StorageNodeID))
+	builder.WriteString(", ")
 	builder.WriteString("name=")
 	builder.WriteString(_m.Name)
 	builder.WriteString(", ")
 	builder.WriteString("description=")
 	builder.WriteString(_m.Description)
+	builder.WriteString(", ")
+	builder.WriteString("metadata_revision=")
+	builder.WriteString(fmt.Sprintf("%v", _m.MetadataRevision))
 	builder.WriteString(", ")
 	builder.WriteString("created_at=")
 	builder.WriteString(fmt.Sprintf("%v", _m.CreatedAt))

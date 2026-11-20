@@ -42,6 +42,20 @@ func (_c *ChannelBindingCreate) SetPeer(v string) *ChannelBindingCreate {
 	return _c
 }
 
+// SetBotID sets the "bot_id" field.
+func (_c *ChannelBindingCreate) SetBotID(v string) *ChannelBindingCreate {
+	_c.mutation.SetBotID(v)
+	return _c
+}
+
+// SetNillableBotID sets the "bot_id" field if the given value is not nil.
+func (_c *ChannelBindingCreate) SetNillableBotID(v *string) *ChannelBindingCreate {
+	if v != nil {
+		_c.SetBotID(*v)
+	}
+	return _c
+}
+
 // SetCredential sets the "credential" field.
 func (_c *ChannelBindingCreate) SetCredential(v []byte) *ChannelBindingCreate {
 	_c.mutation.SetCredential(v)
@@ -135,6 +149,10 @@ func (_c *ChannelBindingCreate) ExecX(ctx context.Context) {
 
 // defaults sets the default values of the builder before save.
 func (_c *ChannelBindingCreate) defaults() {
+	if _, ok := _c.mutation.BotID(); !ok {
+		v := channelbinding.DefaultBotID
+		_c.mutation.SetBotID(v)
+	}
 	if _, ok := _c.mutation.Cursor(); !ok {
 		v := channelbinding.DefaultCursor
 		_c.mutation.SetCursor(v)
@@ -156,6 +174,9 @@ func (_c *ChannelBindingCreate) check() error {
 	}
 	if _, ok := _c.mutation.Peer(); !ok {
 		return &ValidationError{Name: "peer", err: errors.New(`ent: missing required field "ChannelBinding.peer"`)}
+	}
+	if _, ok := _c.mutation.BotID(); !ok {
+		return &ValidationError{Name: "bot_id", err: errors.New(`ent: missing required field "ChannelBinding.bot_id"`)}
 	}
 	if _, ok := _c.mutation.Credential(); !ok {
 		return &ValidationError{Name: "credential", err: errors.New(`ent: missing required field "ChannelBinding.credential"`)}
@@ -220,6 +241,10 @@ func (_c *ChannelBindingCreate) createSpec() (*ChannelBinding, *sqlgraph.CreateS
 	if value, ok := _c.mutation.Peer(); ok {
 		_spec.SetField(channelbinding.FieldPeer, field.TypeString, value)
 		_node.Peer = value
+	}
+	if value, ok := _c.mutation.BotID(); ok {
+		_spec.SetField(channelbinding.FieldBotID, field.TypeString, value)
+		_node.BotID = value
 	}
 	if value, ok := _c.mutation.Credential(); ok {
 		_spec.SetField(channelbinding.FieldCredential, field.TypeBytes, value)
@@ -358,6 +383,18 @@ func (u *ChannelBindingUpsert) UpdatePeer() *ChannelBindingUpsert {
 	return u
 }
 
+// SetBotID sets the "bot_id" field.
+func (u *ChannelBindingUpsert) SetBotID(v string) *ChannelBindingUpsert {
+	u.Set(channelbinding.FieldBotID, v)
+	return u
+}
+
+// UpdateBotID sets the "bot_id" field to the value that was provided on create.
+func (u *ChannelBindingUpsert) UpdateBotID() *ChannelBindingUpsert {
+	u.SetExcluded(channelbinding.FieldBotID)
+	return u
+}
+
 // SetCredential sets the "credential" field.
 func (u *ChannelBindingUpsert) SetCredential(v []byte) *ChannelBindingUpsert {
 	u.Set(channelbinding.FieldCredential, v)
@@ -493,6 +530,20 @@ func (u *ChannelBindingUpsertOne) SetPeer(v string) *ChannelBindingUpsertOne {
 func (u *ChannelBindingUpsertOne) UpdatePeer() *ChannelBindingUpsertOne {
 	return u.Update(func(s *ChannelBindingUpsert) {
 		s.UpdatePeer()
+	})
+}
+
+// SetBotID sets the "bot_id" field.
+func (u *ChannelBindingUpsertOne) SetBotID(v string) *ChannelBindingUpsertOne {
+	return u.Update(func(s *ChannelBindingUpsert) {
+		s.SetBotID(v)
+	})
+}
+
+// UpdateBotID sets the "bot_id" field to the value that was provided on create.
+func (u *ChannelBindingUpsertOne) UpdateBotID() *ChannelBindingUpsertOne {
+	return u.Update(func(s *ChannelBindingUpsert) {
+		s.UpdateBotID()
 	})
 }
 
@@ -806,6 +857,20 @@ func (u *ChannelBindingUpsertBulk) SetPeer(v string) *ChannelBindingUpsertBulk {
 func (u *ChannelBindingUpsertBulk) UpdatePeer() *ChannelBindingUpsertBulk {
 	return u.Update(func(s *ChannelBindingUpsert) {
 		s.UpdatePeer()
+	})
+}
+
+// SetBotID sets the "bot_id" field.
+func (u *ChannelBindingUpsertBulk) SetBotID(v string) *ChannelBindingUpsertBulk {
+	return u.Update(func(s *ChannelBindingUpsert) {
+		s.SetBotID(v)
+	})
+}
+
+// UpdateBotID sets the "bot_id" field to the value that was provided on create.
+func (u *ChannelBindingUpsertBulk) UpdateBotID() *ChannelBindingUpsertBulk {
+	return u.Update(func(s *ChannelBindingUpsert) {
+		s.UpdateBotID()
 	})
 }
 

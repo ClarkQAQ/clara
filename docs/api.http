@@ -6,6 +6,158 @@
 @password = replace-with-your-local-password
 @token = replace-with-session-token
 
+# AccountStorageService 管理账号存储条目的共享权限和邀请。
+
+### ListStorageMembers
+# ListStorageMembers 列出条目的成员和待接受邀请。
+# entryId (string)
+# @name ListStorageMembers
+POST {{host}}/clara.v1.AccountStorageService/ListStorageMembers
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "entryId": "<entryId>"
+}
+
+### InviteStorageMember
+# InviteStorageMember 按邮箱邀请已有账号访问条目。
+# entryId (string)
+# email (string)
+# role (string) — editor 或 viewer。
+# @name InviteStorageMember
+POST {{host}}/clara.v1.AccountStorageService/InviteStorageMember
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "entryId": "<entryId>",
+  "email": "{{email}}",
+  "role": "<role>"
+}
+
+### UpdateStorageMember
+# UpdateStorageMember 调整已有成员的访问权限。
+# entryId (string)
+# accountId (string)
+# role (string) — editor 或 viewer。
+# @name UpdateStorageMember
+POST {{host}}/clara.v1.AccountStorageService/UpdateStorageMember
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "entryId": "<entryId>",
+  "accountId": "<accountId>",
+  "role": "<role>"
+}
+
+### RemoveStorageMember
+# RemoveStorageMember 撤销成员的访问权限或移除待接受邀请。
+# entryId (string)
+# accountId (string)
+# @name RemoveStorageMember
+POST {{host}}/clara.v1.AccountStorageService/RemoveStorageMember
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "entryId": "<entryId>",
+  "accountId": "<accountId>"
+}
+
+### ListStorageInvitations
+# ListStorageInvitations 列出登录账号尚未处理的存储条目邀请。
+# @name ListStorageInvitations
+POST {{host}}/clara.v1.AccountStorageService/ListStorageInvitations
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{}
+
+### RespondToStorageInvite
+# RespondToStorageInvite 接受或拒绝存储条目邀请。
+# entryId (string)
+# accept (bool)
+# @name RespondToStorageInvite
+POST {{host}}/clara.v1.AccountStorageService/RespondToStorageInvite
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "entryId": "<entryId>",
+  "accept": false
+}
+
+### ListSharedStorage
+# ListSharedStorage 列出登录账号已接受的共享条目。
+# @name ListSharedStorage
+POST {{host}}/clara.v1.AccountStorageService/ListSharedStorage
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{}
+
+### ListSharedStorageChildren
+# ListSharedStorageChildren 列出共享文件夹的直接子项。
+# entryId (string)
+# path (string) — 共享条目内的绝对形式路径。根路径为 /。
+# @name ListSharedStorageChildren
+POST {{host}}/clara.v1.AccountStorageService/ListSharedStorageChildren
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "entryId": "<entryId>",
+  "path": "<path>"
+}
+
+### WatchStorageShares（流式）
+# WatchStorageShares 订阅登录账号收到的共享和邀请变动。
+# 每帧 StorageShareActivity 给出当前共享游标。收到新游标后重新读取邀请和共享列表。
+# /api/rpc/clara.v1.AccountStorageService/WatchStorageShares
+# 请求 clara.v1.WatchStorageSharesRequest，响应 clara.v1.StorageShareActivity。
+# 使用 Connect 客户端调用，协议见 https://connectrpc.com/docs/protocol/。
+
+### WatchStorageEntry（流式）
+# WatchStorageEntry 订阅有权访问的文件或文件夹的变更。
+# 每帧 StorageEntryChanges 包含有序变更，或要求客户端重新读取当前条目的重置信号。
+# /api/rpc/clara.v1.AccountStorageService/WatchStorageEntry
+# 请求 clara.v1.WatchStorageEntryRequest，响应 clara.v1.StorageEntryChanges。
+# 使用 Connect 客户端调用，协议见 https://connectrpc.com/docs/protocol/。
+
+### EnableSharedSkill
+# EnableSharedSkill 授权使用指定版本的共享技能。
+# entryId (string)
+# version (string)
+# @name EnableSharedSkill
+POST {{host}}/clara.v1.AccountStorageService/EnableSharedSkill
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "entryId": "<entryId>",
+  "version": "<version>"
+}
+
 # CloudService 提供账号、会话、工作空间、集成和运维接口。
 
 ### GetClara
@@ -32,6 +184,8 @@ Authorization: Bearer {{token}}
 # queueVersion (int64) — 执行队列处理前要求的当前队列版本。
 # draft (optional string) — 消息撤回到编辑器时使用的草稿。省略时使用正文。
 # skills (repeated clara.v1.ComposerSkill) — 随消息选择的技能。
+# knowledgeReferences (repeated clara.v1.KnowledgeReference) — 本条消息显式选择的知识来源。
+# knowledgeContext (clara.v1.KnowledgeReference) — 提交时冻结的知识空间和页面上下文，空消息清除默认上下文。
 # @name SendClaraMessage
 POST {{host}}/clara.v1.CloudService/SendClaraMessage
 Content-Type: application/json
@@ -52,7 +206,12 @@ Authorization: Bearer {{token}}
   "mode": "<mode>",
   "queueAction": "<queueAction>",
   "queueVersion": "0",
-  "skills": []
+  "skills": [],
+  "knowledgeReferences": [],
+  "knowledgeContext": {
+    "spaceId": "<spaceId>",
+    "pageId": "<pageId>"
+  }
 }
 
 ### GetClaraTimeline
@@ -386,7 +545,7 @@ Authorization: Bearer {{token}}
 }
 
 ### GetAuthMethods
-# GetAuthMethods 查询站点是否开放密码注册及已启用的 OpenID Connect 登录方式。
+# GetAuthMethods 查询站点提供的注册和登录方式。
 # 此接口无需会话令牌。
 # @name GetAuthMethods
 POST {{host}}/clara.v1.CloudService/GetAuthMethods
@@ -395,6 +554,216 @@ Accept: application/json
 Connect-Protocol-Version: 1
 
 {}
+
+### GetAccountSecurity
+# GetAccountSecurity 读取当前账号的登录方式及敏感操作状态。
+# @name GetAccountSecurity
+POST {{host}}/clara.v1.CloudService/GetAccountSecurity
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{}
+
+### VerifySecurityPassword
+# VerifySecurityPassword 用当前密码复核本次会话的身份。
+# password (string)
+# @name VerifySecurityPassword
+POST {{host}}/clara.v1.CloudService/VerifySecurityPassword
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "password": "{{password}}"
+}
+
+### BeginPasskeyRegistration
+# BeginPasskeyRegistration 为当前账号开始通行密钥注册。
+# @name BeginPasskeyRegistration
+POST {{host}}/clara.v1.CloudService/BeginPasskeyRegistration
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{}
+
+### FinishPasskeyRegistration
+# FinishPasskeyRegistration 验证并保存当前账号的新通行密钥。
+# id (string)
+# name (string)
+# credentialJson (string) — 浏览器返回的 WebAuthn 凭据 JSON。
+# @name FinishPasskeyRegistration
+POST {{host}}/clara.v1.CloudService/FinishPasskeyRegistration
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>",
+  "name": "<name>",
+  "credentialJson": "<credentialJson>"
+}
+
+### BeginPasskeyLogin
+# BeginPasskeyLogin 开始一次无邮箱的通行密钥登录。此接口无需登录。
+# @name BeginPasskeyLogin
+POST {{host}}/clara.v1.CloudService/BeginPasskeyLogin
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{}
+
+### FinishPasskeyLogin
+# FinishPasskeyLogin 验证通行密钥并建立会话。此接口无需登录。
+# id (string)
+# credentialJson (string)
+# @name FinishPasskeyLogin
+POST {{host}}/clara.v1.CloudService/FinishPasskeyLogin
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>",
+  "credentialJson": "<credentialJson>"
+}
+
+### BeginPasskeyReauth
+# BeginPasskeyReauth 开始通行密钥身份复核。
+# @name BeginPasskeyReauth
+POST {{host}}/clara.v1.CloudService/BeginPasskeyReauth
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{}
+
+### FinishPasskeyReauth
+# FinishPasskeyReauth 用已绑定的通行密钥复核当前会话。
+# id (string)
+# credentialJson (string)
+# @name FinishPasskeyReauth
+POST {{host}}/clara.v1.CloudService/FinishPasskeyReauth
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>",
+  "credentialJson": "<credentialJson>"
+}
+
+### RenamePasskey
+# RenamePasskey 修改当前账号所属通行密钥的名称。
+# id (string)
+# name (string)
+# @name RenamePasskey
+POST {{host}}/clara.v1.CloudService/RenamePasskey
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>",
+  "name": "<name>"
+}
+
+### RemovePasskey
+# RemovePasskey 移除当前账号的通行密钥。
+# id (string)
+# @name RemovePasskey
+POST {{host}}/clara.v1.CloudService/RemovePasskey
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>"
+}
+
+### BeginEmailChange
+# BeginEmailChange 向新邮箱发送换绑验证码。
+# email (string)
+# @name BeginEmailChange
+POST {{host}}/clara.v1.CloudService/BeginEmailChange
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "email": "{{email}}"
+}
+
+### ConfirmEmailChange
+# ConfirmEmailChange 验证新邮箱并保存，保留当前会话。
+# id (string)
+# code (string)
+# @name ConfirmEmailChange
+POST {{host}}/clara.v1.CloudService/ConfirmEmailChange
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>",
+  "code": "<code>"
+}
+
+### BeginOIDCLink
+# BeginOIDCLink 开始将指定提供方的身份关联到当前账号。
+# provider (string)
+# @name BeginOIDCLink
+POST {{host}}/clara.v1.CloudService/BeginOIDCLink
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "provider": "<provider>"
+}
+
+### BeginOIDCReauth
+# BeginOIDCReauth 用已关联的提供方开始身份复核。
+# provider (string)
+# @name BeginOIDCReauth
+POST {{host}}/clara.v1.CloudService/BeginOIDCReauth
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "provider": "<provider>"
+}
+
+### RemoveOIDCIdentity
+# RemoveOIDCIdentity 移除当前账号的第三方登录关联。
+# id (string)
+# @name RemoveOIDCIdentity
+POST {{host}}/clara.v1.CloudService/RemoveOIDCIdentity
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>"
+}
 
 ### ChangePassword
 # ChangePassword 校验旧密码并设置新密码。
@@ -722,6 +1091,7 @@ Authorization: Bearer {{token}}
 # projectId (string) — 普通会话的项目分组 ID。留空时不分组。
 # requestId (string) — 普通会话创建的幂等键。重试同一次创建时复用。
 # temporary (bool) — 是否创建临时普通会话。临时会话不能放入项目分组。
+# meta (google.protobuf.Struct) — 初始元信息，参与创建幂等比较。
 # @name CreateConversation
 POST {{host}}/clara.v1.CloudService/CreateConversation
 Content-Type: application/json
@@ -734,7 +1104,8 @@ Authorization: Bearer {{token}}
   "clara": false,
   "projectId": "<projectId>",
   "requestId": "<requestId>",
-  "temporary": false
+  "temporary": false,
+  "meta": 0
 }
 
 ### SaveTemporaryConversation
@@ -771,6 +1142,7 @@ Authorization: Bearer {{token}}
 # title (optional string) — 新标题。省略时保留原值，显式提供时不得为空。
 # archived (optional bool) — 是否归档普通会话。省略时保留原值。
 # hideDetails (optional bool) — 是否隐藏常驻 Clara 的执行详情。省略时保留原值。
+# metaPatch (google.protobuf.Struct) — JSON Merge Patch：对象递归合并，null 删除字段，数组整体替换。
 # @name UpdateConversation
 POST {{host}}/clara.v1.CloudService/UpdateConversation
 Content-Type: application/json
@@ -779,7 +1151,8 @@ Connect-Protocol-Version: 1
 Authorization: Bearer {{token}}
 
 {
-  "id": "<id>"
+  "id": "<id>",
+  "metaPatch": 0
 }
 
 ### SetConversationLocked
@@ -1024,7 +1397,8 @@ Authorization: Bearer {{token}}
 # skills (repeated clara.v1.ComposerSkill) — 随消息选择加载的技能，最多 100 项。
 # withdrawnMessageId (string) — 重新发送撤回草稿时使用的原排队消息 ID。与 reply_to 互斥。
 # knowledgeReferences (repeated clara.v1.KnowledgeReference) — 本轮显式选择的团队知识来源。
-# knowledgeEdit (bool) — 在绑定页面的私有会话中为本轮授予该页写权限。
+# knowledgeEdit (bool) — 旧客户端兼容字段；资料写权限由账户角色和运行模式决定，不再授予每轮权限。
+# knowledgeContext (clara.v1.KnowledgeReference) — 显式知识上下文。省略时冻结会话默认值，空消息表示本条不使用默认上下文。
 # @name SendMessage
 POST {{host}}/clara.v1.CloudService/SendMessage
 Content-Type: application/json
@@ -1048,7 +1422,11 @@ Authorization: Bearer {{token}}
   "skills": [],
   "withdrawnMessageId": "<withdrawnMessageId>",
   "knowledgeReferences": [],
-  "knowledgeEdit": false
+  "knowledgeEdit": false,
+  "knowledgeContext": {
+    "spaceId": "<spaceId>",
+    "pageId": "<pageId>"
+  }
 }
 
 ### RegenerateReply
@@ -1576,7 +1954,7 @@ Authorization: Bearer {{token}}
 }
 
 ### ListChannels
-# ListChannels 列出当前账号配置的外部消息渠道。
+# ListChannels 列出当前账号的外部消息渠道和部署已配置的共享聊天机器人。
 # @name ListChannels
 POST {{host}}/clara.v1.CloudService/ListChannels
 Content-Type: application/json
@@ -1587,9 +1965,9 @@ Authorization: Bearer {{token}}
 {}
 
 ### PutChannel
-# PutChannel 创建或更新当前账号的一项外部消息渠道。
-# channel (clara.v1.Channel) — 要保存的渠道配置。
-# credential (string) — 平台凭据。编辑现有绑定时留空只更新启用状态。
+# PutChannel 保存微信渠道，或暂停、启用当前账号的已有绑定。
+# channel (clara.v1.Channel) — 要保存的微信渠道配置，或要更新的绑定标识与启用状态。
+# credential (string) — 微信渠道凭据。仅更新启用状态时留空。
 # @name PutChannel
 POST {{host}}/clara.v1.CloudService/PutChannel
 Content-Type: application/json
@@ -1612,6 +1990,34 @@ Authorization: Bearer {{token}}
 # id (string) — 当前账号的渠道绑定标识。
 # @name DeleteChannel
 POST {{host}}/clara.v1.CloudService/DeleteChannel
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>"
+}
+
+### CreateChannelPairing
+# CreateChannelPairing 为当前账号签发 Telegram 或企业微信配对码。
+# platform (string) — 配对目标平台，取值为 telegram 或 wecom。
+# @name CreateChannelPairing
+POST {{host}}/clara.v1.CloudService/CreateChannelPairing
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "platform": "<platform>"
+}
+
+### CheckChannelPairing
+# CheckChannelPairing 查询当前账号所签发的配对码状态。
+# id (string) — CreateChannelPairing 返回的配对尝试标识。
+# @name CheckChannelPairing
+POST {{host}}/clara.v1.CloudService/CheckChannelPairing
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -2156,6 +2562,7 @@ Authorization: Bearer {{token}}
 # spaceId (string)
 # name (string)
 # description (string)
+# baseMetadataRevision (optional int64)
 # @name UpdateSpace
 POST {{host}}/clara.v1.KnowledgeSpacesService/UpdateSpace
 Content-Type: application/json
@@ -2425,6 +2832,7 @@ Authorization: Bearer {{token}}
 # description (string)
 # tags (repeated string)
 # baseRevision (int64)
+# baseMetadataRevision (optional int64)
 # @name UpdatePage
 POST {{host}}/clara.v1.KnowledgeSpacesService/UpdatePage
 Content-Type: application/json
@@ -2472,104 +2880,6 @@ Authorization: Bearer {{token}}
 {
   "spaceId": "<spaceId>",
   "pageId": "<pageId>"
-}
-
-### ListPageVersions
-# ListPageVersions 分页读取页面的历史版本。
-# spaceId (string)
-# pageId (string)
-# cursor (string)
-# @name ListPageVersions
-POST {{host}}/clara.v1.KnowledgeSpacesService/ListPageVersions
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "spaceId": "<spaceId>",
-  "pageId": "<pageId>",
-  "cursor": "<cursor>"
-}
-
-### RestorePageVersion
-# RestorePageVersion 将旧版本正文应用为新的协作变更。
-# spaceId (string)
-# pageId (string)
-# revision (int64)
-# baseRevision (int64)
-# operationId (string)
-# @name RestorePageVersion
-POST {{host}}/clara.v1.KnowledgeSpacesService/RestorePageVersion
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "spaceId": "<spaceId>",
-  "pageId": "<pageId>",
-  "revision": "0",
-  "baseRevision": "0",
-  "operationId": "<operationId>"
-}
-
-### ListPageComments
-# ListPageComments 分页读取页面评论和回复。
-# spaceId (string)
-# pageId (string)
-# cursor (string)
-# @name ListPageComments
-POST {{host}}/clara.v1.KnowledgeSpacesService/ListPageComments
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "spaceId": "<spaceId>",
-  "pageId": "<pageId>",
-  "cursor": "<cursor>"
-}
-
-### AddPageComment
-# AddPageComment 在页面上发起评论或回复。
-# spaceId (string)
-# pageId (string)
-# parentId (string)
-# body (string)
-# @name AddPageComment
-POST {{host}}/clara.v1.KnowledgeSpacesService/AddPageComment
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "spaceId": "<spaceId>",
-  "pageId": "<pageId>",
-  "parentId": "<parentId>",
-  "body": "<body>"
-}
-
-### ResolvePageComment
-# ResolvePageComment 解决或重新打开页面讨论。
-# spaceId (string)
-# pageId (string)
-# commentId (string)
-# resolved (bool)
-# @name ResolvePageComment
-POST {{host}}/clara.v1.KnowledgeSpacesService/ResolvePageComment
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "spaceId": "<spaceId>",
-  "pageId": "<pageId>",
-  "commentId": "<commentId>",
-  "resolved": false
 }
 
 ### ListAttachments
@@ -2662,7 +2972,7 @@ Authorization: Bearer {{token}}
 }
 
 ### OpenPageChat
-# OpenPageChat 打开当前账号与指定页面绑定的私有对话。
+# OpenPageChat 是旧客户端兼容入口，按页面上下文元信息恢复或创建普通可见会话。
 # spaceId (string)
 # pageId (string)
 # @name OpenPageChat

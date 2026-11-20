@@ -8,6 +8,8 @@ import (
 	"clara-cloud/ent"
 	entaccount "clara-cloud/ent/account"
 	"clara-cloud/ent/apikey"
+	"clara-cloud/ent/emailchange"
+	"clara-cloud/ent/emailchangenotice"
 	"clara-cloud/ent/logingrant"
 	"clara-cloud/ent/session"
 	"clara-cloud/internal/audit"
@@ -66,15 +68,16 @@ func (s Service) AuthenticateKey(ctx context.Context, header string) (string, er
 	return value.AccountID, nil
 }
 
-func (s Service) Sessions(ctx context.Context, accountID string) ([]SessionInfo, error) {
+func (s Service) Sessions(ctx context.Context, accountID, authorization string) ([]SessionInfo, error) {
 	rows, err := s.DB.Session.Query().Where(session.AccountIDEQ(accountID), session.ExpiresAtGT(time.Now().UnixMilli())).
-		Order(session.ByExpiresAt(entsql.OrderDesc())).All(ctx)
+		Order(session.ByExpiresAt(entsql.OrderDesc()), session.ByID()).All(ctx)
 	if err != nil {
 		return nil, err
 	}
 	var result []SessionInfo
+	current := sessionDigest(authorization)
 	for _, row := range rows {
-		result = append(result, SessionInfo{ID: row.ID, Expires: row.ExpiresAt})
+		result = append(result, SessionInfo{ID: row.ID, Expires: row.ExpiresAt, Current: row.ID == current})
 	}
 	return result, nil
 }
@@ -91,6 +94,9 @@ func (s Service) RevokeSession(ctx context.Context, actor audit.Actor, key strin
 }
 
 func (s Service) ChangePassword(ctx context.Context, value *ent.Account, actor audit.Actor, old, password, authorization string) error {
+	if actor.Origin != "" {
+		return ErrDelegatedSession
+	}
 	release, err := passwordWork(ctx)
 	if err != nil {
 		return err
@@ -103,8 +109,11 @@ func (s Service) ChangePassword(ctx context.Context, value *ent.Account, actor a
 	if err != nil {
 		return err
 	}
-	token, _ := strings.CutPrefix(authorization, "Bearer ")
 	return s.write(ctx, func(tx *ent.Tx) error {
+		_, login, err := s.securitySession(ctx, tx, authorization, false)
+		if err != nil {
+			return err
+		}
 		changed, err := tx.Account.Update().Where(entaccount.IDEQ(value.ID), entaccount.PasswordHashEQ(value.PasswordHash)).
 			SetPasswordHash(hash).Save(ctx)
 		if err != nil {
@@ -113,7 +122,7 @@ func (s Service) ChangePassword(ctx context.Context, value *ent.Account, actor a
 		if changed == 0 {
 			return ErrCredentials
 		}
-		removed, err := tx.Session.Delete().Where(session.AccountIDEQ(value.ID), session.IDNEQ(digest(token))).Exec(ctx)
+		removed, err := tx.Session.Delete().Where(session.AccountIDEQ(value.ID), session.IDNEQ(login.ID)).Exec(ctx)
 		if err != nil {
 			return err
 		}
@@ -140,7 +149,13 @@ func (s Service) PruneCredentials(ctx context.Context, cutoff time.Time) error {
 		if _, err := tx.Session.Delete().Where(session.ExpiresAtLTE(expired)).Exec(ctx); err != nil {
 			return err
 		}
-		_, err := tx.LoginGrant.Delete().Where(logingrant.ExpiresAtLTE(expired)).Exec(ctx)
+		if _, err := tx.LoginGrant.Delete().Where(logingrant.ExpiresAtLTE(expired)).Exec(ctx); err != nil {
+			return err
+		}
+		if _, err := tx.EmailChange.Delete().Where(emailchange.ExpiresAtLTE(expired), emailchange.RetryAtLTE(expired)).Exec(ctx); err != nil {
+			return err
+		}
+		_, err := tx.EmailChangeNotice.Delete().Where(emailchangenotice.ExpiresAtLTE(expired)).Exec(ctx)
 		return err
 	})
 }
@@ -153,4 +168,5 @@ type KeyInfo struct {
 type SessionInfo struct {
 	ID      string
 	Expires int64
+	Current bool
 }

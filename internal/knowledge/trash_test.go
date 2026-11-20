@@ -111,7 +111,7 @@ func verifyKnowledgeTrashPermissions(t *testing.T, databaseURL string) {
 	must(service.RestorePage(ctx, "editor", space.ID, child.ID))
 	must(service.ClearTrash(ctx, "owner"))
 	assertTrash("owner")
-	if usage, err := service.Blobs.Usage(ctx, "owner"); err != nil || usage != int64(len(child.Markdown)) {
+	if usage, err := service.Blobs.Usage(ctx, "owner"); err != nil || usage != storageSize(t, service, spaceDocumentPath(space.ID))+storageSize(t, service, pageDocumentPath(space.ID, child.ID)) {
 		t.Fatalf("owner usage after purge and clear = %d, %v", usage, err)
 	}
 }

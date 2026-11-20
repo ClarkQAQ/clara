@@ -24,8 +24,10 @@ import (
 	"clara-cloud/ent/blob"
 	"clara-cloud/ent/blobtransfer"
 	"clara-cloud/ent/channelbinding"
+	"clara-cloud/ent/channelbotstate"
 	"clara-cloud/ent/channeldelivery"
 	"clara-cloud/ent/channelinput"
+	"clara-cloud/ent/channelpairing"
 	"clara-cloud/ent/claramessagereaction"
 	"clara-cloud/ent/claramessagereactioncall"
 	"clara-cloud/ent/contextoperation"
@@ -34,6 +36,8 @@ import (
 	"clara-cloud/ent/conversationtitlejob"
 	"clara-cloud/ent/delegation"
 	"clara-cloud/ent/device"
+	"clara-cloud/ent/emailchange"
+	"clara-cloud/ent/emailchangenotice"
 	"clara-cloud/ent/event"
 	"clara-cloud/ent/file"
 	"clara-cloud/ent/goal"
@@ -47,6 +51,7 @@ import (
 	"clara-cloud/ent/modelchannel"
 	"clara-cloud/ent/modelprice"
 	"clara-cloud/ent/oidcidentity"
+	"clara-cloud/ent/passkey"
 	"clara-cloud/ent/questionwait"
 	"clara-cloud/ent/queueoperation"
 	"clara-cloud/ent/requestbody"
@@ -61,6 +66,9 @@ import (
 	"clara-cloud/ent/sidebargroup"
 	"clara-cloud/ent/sidebarversion"
 	"clara-cloud/ent/specialfile"
+	"clara-cloud/ent/storagechange"
+	"clara-cloud/ent/storagegrant"
+	"clara-cloud/ent/storageterm"
 	"clara-cloud/ent/submission"
 	"clara-cloud/ent/trashfile"
 	"clara-cloud/ent/trashitem"
@@ -69,6 +77,7 @@ import (
 	"clara-cloud/ent/wikiattachment"
 	"clara-cloud/ent/wikicomment"
 	"clara-cloud/ent/wikimember"
+	"clara-cloud/ent/wikioperation"
 	"clara-cloud/ent/wikipage"
 	"clara-cloud/ent/wikirevision"
 	"clara-cloud/ent/wikisearchdocument"
@@ -112,10 +121,14 @@ type Client struct {
 	BlobTransfer *BlobTransferClient
 	// ChannelBinding is the client for interacting with the ChannelBinding builders.
 	ChannelBinding *ChannelBindingClient
+	// ChannelBotState is the client for interacting with the ChannelBotState builders.
+	ChannelBotState *ChannelBotStateClient
 	// ChannelDelivery is the client for interacting with the ChannelDelivery builders.
 	ChannelDelivery *ChannelDeliveryClient
 	// ChannelInput is the client for interacting with the ChannelInput builders.
 	ChannelInput *ChannelInputClient
+	// ChannelPairing is the client for interacting with the ChannelPairing builders.
+	ChannelPairing *ChannelPairingClient
 	// ClaraMessageReaction is the client for interacting with the ClaraMessageReaction builders.
 	ClaraMessageReaction *ClaraMessageReactionClient
 	// ClaraMessageReactionCall is the client for interacting with the ClaraMessageReactionCall builders.
@@ -132,6 +145,10 @@ type Client struct {
 	Delegation *DelegationClient
 	// Device is the client for interacting with the Device builders.
 	Device *DeviceClient
+	// EmailChange is the client for interacting with the EmailChange builders.
+	EmailChange *EmailChangeClient
+	// EmailChangeNotice is the client for interacting with the EmailChangeNotice builders.
+	EmailChangeNotice *EmailChangeNoticeClient
 	// Event is the client for interacting with the Event builders.
 	Event *EventClient
 	// File is the client for interacting with the File builders.
@@ -158,6 +175,8 @@ type Client struct {
 	ModelPrice *ModelPriceClient
 	// OIDCIdentity is the client for interacting with the OIDCIdentity builders.
 	OIDCIdentity *OIDCIdentityClient
+	// Passkey is the client for interacting with the Passkey builders.
+	Passkey *PasskeyClient
 	// QuestionWait is the client for interacting with the QuestionWait builders.
 	QuestionWait *QuestionWaitClient
 	// QueueOperation is the client for interacting with the QueueOperation builders.
@@ -186,6 +205,12 @@ type Client struct {
 	SidebarVersion *SidebarVersionClient
 	// SpecialFile is the client for interacting with the SpecialFile builders.
 	SpecialFile *SpecialFileClient
+	// StorageChange is the client for interacting with the StorageChange builders.
+	StorageChange *StorageChangeClient
+	// StorageGrant is the client for interacting with the StorageGrant builders.
+	StorageGrant *StorageGrantClient
+	// StorageTerm is the client for interacting with the StorageTerm builders.
+	StorageTerm *StorageTermClient
 	// Submission is the client for interacting with the Submission builders.
 	Submission *SubmissionClient
 	// TrashFile is the client for interacting with the TrashFile builders.
@@ -202,6 +227,8 @@ type Client struct {
 	WikiComment *WikiCommentClient
 	// WikiMember is the client for interacting with the WikiMember builders.
 	WikiMember *WikiMemberClient
+	// WikiOperation is the client for interacting with the WikiOperation builders.
+	WikiOperation *WikiOperationClient
 	// WikiPage is the client for interacting with the WikiPage builders.
 	WikiPage *WikiPageClient
 	// WikiRevision is the client for interacting with the WikiRevision builders.
@@ -236,8 +263,10 @@ func (c *Client) init() {
 	c.Blob = NewBlobClient(c.config)
 	c.BlobTransfer = NewBlobTransferClient(c.config)
 	c.ChannelBinding = NewChannelBindingClient(c.config)
+	c.ChannelBotState = NewChannelBotStateClient(c.config)
 	c.ChannelDelivery = NewChannelDeliveryClient(c.config)
 	c.ChannelInput = NewChannelInputClient(c.config)
+	c.ChannelPairing = NewChannelPairingClient(c.config)
 	c.ClaraMessageReaction = NewClaraMessageReactionClient(c.config)
 	c.ClaraMessageReactionCall = NewClaraMessageReactionCallClient(c.config)
 	c.ContextOperation = NewContextOperationClient(c.config)
@@ -246,6 +275,8 @@ func (c *Client) init() {
 	c.ConversationTitleJob = NewConversationTitleJobClient(c.config)
 	c.Delegation = NewDelegationClient(c.config)
 	c.Device = NewDeviceClient(c.config)
+	c.EmailChange = NewEmailChangeClient(c.config)
+	c.EmailChangeNotice = NewEmailChangeNoticeClient(c.config)
 	c.Event = NewEventClient(c.config)
 	c.File = NewFileClient(c.config)
 	c.Goal = NewGoalClient(c.config)
@@ -259,6 +290,7 @@ func (c *Client) init() {
 	c.ModelChannel = NewModelChannelClient(c.config)
 	c.ModelPrice = NewModelPriceClient(c.config)
 	c.OIDCIdentity = NewOIDCIdentityClient(c.config)
+	c.Passkey = NewPasskeyClient(c.config)
 	c.QuestionWait = NewQuestionWaitClient(c.config)
 	c.QueueOperation = NewQueueOperationClient(c.config)
 	c.RequestBody = NewRequestBodyClient(c.config)
@@ -273,6 +305,9 @@ func (c *Client) init() {
 	c.SidebarGroup = NewSidebarGroupClient(c.config)
 	c.SidebarVersion = NewSidebarVersionClient(c.config)
 	c.SpecialFile = NewSpecialFileClient(c.config)
+	c.StorageChange = NewStorageChangeClient(c.config)
+	c.StorageGrant = NewStorageGrantClient(c.config)
+	c.StorageTerm = NewStorageTermClient(c.config)
 	c.Submission = NewSubmissionClient(c.config)
 	c.TrashFile = NewTrashFileClient(c.config)
 	c.TrashItem = NewTrashItemClient(c.config)
@@ -281,6 +316,7 @@ func (c *Client) init() {
 	c.WikiAttachment = NewWikiAttachmentClient(c.config)
 	c.WikiComment = NewWikiCommentClient(c.config)
 	c.WikiMember = NewWikiMemberClient(c.config)
+	c.WikiOperation = NewWikiOperationClient(c.config)
 	c.WikiPage = NewWikiPageClient(c.config)
 	c.WikiRevision = NewWikiRevisionClient(c.config)
 	c.WikiSearchDocument = NewWikiSearchDocumentClient(c.config)
@@ -391,8 +427,10 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		Blob:                        NewBlobClient(cfg),
 		BlobTransfer:                NewBlobTransferClient(cfg),
 		ChannelBinding:              NewChannelBindingClient(cfg),
+		ChannelBotState:             NewChannelBotStateClient(cfg),
 		ChannelDelivery:             NewChannelDeliveryClient(cfg),
 		ChannelInput:                NewChannelInputClient(cfg),
+		ChannelPairing:              NewChannelPairingClient(cfg),
 		ClaraMessageReaction:        NewClaraMessageReactionClient(cfg),
 		ClaraMessageReactionCall:    NewClaraMessageReactionCallClient(cfg),
 		ContextOperation:            NewContextOperationClient(cfg),
@@ -401,6 +439,8 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		ConversationTitleJob:        NewConversationTitleJobClient(cfg),
 		Delegation:                  NewDelegationClient(cfg),
 		Device:                      NewDeviceClient(cfg),
+		EmailChange:                 NewEmailChangeClient(cfg),
+		EmailChangeNotice:           NewEmailChangeNoticeClient(cfg),
 		Event:                       NewEventClient(cfg),
 		File:                        NewFileClient(cfg),
 		Goal:                        NewGoalClient(cfg),
@@ -414,6 +454,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		ModelChannel:                NewModelChannelClient(cfg),
 		ModelPrice:                  NewModelPriceClient(cfg),
 		OIDCIdentity:                NewOIDCIdentityClient(cfg),
+		Passkey:                     NewPasskeyClient(cfg),
 		QuestionWait:                NewQuestionWaitClient(cfg),
 		QueueOperation:              NewQueueOperationClient(cfg),
 		RequestBody:                 NewRequestBodyClient(cfg),
@@ -428,6 +469,9 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		SidebarGroup:                NewSidebarGroupClient(cfg),
 		SidebarVersion:              NewSidebarVersionClient(cfg),
 		SpecialFile:                 NewSpecialFileClient(cfg),
+		StorageChange:               NewStorageChangeClient(cfg),
+		StorageGrant:                NewStorageGrantClient(cfg),
+		StorageTerm:                 NewStorageTermClient(cfg),
 		Submission:                  NewSubmissionClient(cfg),
 		TrashFile:                   NewTrashFileClient(cfg),
 		TrashItem:                   NewTrashItemClient(cfg),
@@ -436,6 +480,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		WikiAttachment:              NewWikiAttachmentClient(cfg),
 		WikiComment:                 NewWikiCommentClient(cfg),
 		WikiMember:                  NewWikiMemberClient(cfg),
+		WikiOperation:               NewWikiOperationClient(cfg),
 		WikiPage:                    NewWikiPageClient(cfg),
 		WikiRevision:                NewWikiRevisionClient(cfg),
 		WikiSearchDocument:          NewWikiSearchDocumentClient(cfg),
@@ -473,8 +518,10 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		Blob:                        NewBlobClient(cfg),
 		BlobTransfer:                NewBlobTransferClient(cfg),
 		ChannelBinding:              NewChannelBindingClient(cfg),
+		ChannelBotState:             NewChannelBotStateClient(cfg),
 		ChannelDelivery:             NewChannelDeliveryClient(cfg),
 		ChannelInput:                NewChannelInputClient(cfg),
+		ChannelPairing:              NewChannelPairingClient(cfg),
 		ClaraMessageReaction:        NewClaraMessageReactionClient(cfg),
 		ClaraMessageReactionCall:    NewClaraMessageReactionCallClient(cfg),
 		ContextOperation:            NewContextOperationClient(cfg),
@@ -483,6 +530,8 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		ConversationTitleJob:        NewConversationTitleJobClient(cfg),
 		Delegation:                  NewDelegationClient(cfg),
 		Device:                      NewDeviceClient(cfg),
+		EmailChange:                 NewEmailChangeClient(cfg),
+		EmailChangeNotice:           NewEmailChangeNoticeClient(cfg),
 		Event:                       NewEventClient(cfg),
 		File:                        NewFileClient(cfg),
 		Goal:                        NewGoalClient(cfg),
@@ -496,6 +545,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		ModelChannel:                NewModelChannelClient(cfg),
 		ModelPrice:                  NewModelPriceClient(cfg),
 		OIDCIdentity:                NewOIDCIdentityClient(cfg),
+		Passkey:                     NewPasskeyClient(cfg),
 		QuestionWait:                NewQuestionWaitClient(cfg),
 		QueueOperation:              NewQueueOperationClient(cfg),
 		RequestBody:                 NewRequestBodyClient(cfg),
@@ -510,6 +560,9 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		SidebarGroup:                NewSidebarGroupClient(cfg),
 		SidebarVersion:              NewSidebarVersionClient(cfg),
 		SpecialFile:                 NewSpecialFileClient(cfg),
+		StorageChange:               NewStorageChangeClient(cfg),
+		StorageGrant:                NewStorageGrantClient(cfg),
+		StorageTerm:                 NewStorageTermClient(cfg),
 		Submission:                  NewSubmissionClient(cfg),
 		TrashFile:                   NewTrashFileClient(cfg),
 		TrashItem:                   NewTrashItemClient(cfg),
@@ -518,6 +571,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		WikiAttachment:              NewWikiAttachmentClient(cfg),
 		WikiComment:                 NewWikiCommentClient(cfg),
 		WikiMember:                  NewWikiMemberClient(cfg),
+		WikiOperation:               NewWikiOperationClient(cfg),
 		WikiPage:                    NewWikiPageClient(cfg),
 		WikiRevision:                NewWikiRevisionClient(cfg),
 		WikiSearchDocument:          NewWikiSearchDocumentClient(cfg),
@@ -555,17 +609,19 @@ func (c *Client) Use(hooks ...Hook) {
 		c.APIKey, c.Account, c.AccountPreference, c.AgentContext,
 		c.AgentContextRunUsage, c.AuditEntry, c.AuditSetting, c.Automation,
 		c.AutomationMessage, c.AutomationRun, c.Blob, c.BlobTransfer, c.ChannelBinding,
-		c.ChannelDelivery, c.ChannelInput, c.ClaraMessageReaction,
-		c.ClaraMessageReactionCall, c.ContextOperation, c.Conversation,
-		c.ConversationCreateRequest, c.ConversationTitleJob, c.Delegation, c.Device,
-		c.Event, c.File, c.Goal, c.IndexDocument, c.Installation, c.LoginGrant,
-		c.ManagedModel, c.Message, c.MessageFeedback, c.MessageFeedbackSnapshotItem,
-		c.ModelChannel, c.ModelPrice, c.OIDCIdentity, c.QuestionWait, c.QueueOperation,
+		c.ChannelBotState, c.ChannelDelivery, c.ChannelInput, c.ChannelPairing,
+		c.ClaraMessageReaction, c.ClaraMessageReactionCall, c.ContextOperation,
+		c.Conversation, c.ConversationCreateRequest, c.ConversationTitleJob,
+		c.Delegation, c.Device, c.EmailChange, c.EmailChangeNotice, c.Event, c.File,
+		c.Goal, c.IndexDocument, c.Installation, c.LoginGrant, c.ManagedModel,
+		c.Message, c.MessageFeedback, c.MessageFeedbackSnapshotItem, c.ModelChannel,
+		c.ModelPrice, c.OIDCIdentity, c.Passkey, c.QuestionWait, c.QueueOperation,
 		c.RequestBody, c.RequestChange, c.RequestLog, c.RequestSetting,
 		c.ResidentAgent, c.ResidentEvent, c.ResidentRetiredRun, c.Run, c.Session,
-		c.SidebarGroup, c.SidebarVersion, c.SpecialFile, c.Submission, c.TrashFile,
-		c.TrashItem, c.TurnInput, c.UsageMonth, c.WikiAttachment, c.WikiComment,
-		c.WikiMember, c.WikiPage, c.WikiRevision, c.WikiSearchDocument,
+		c.SidebarGroup, c.SidebarVersion, c.SpecialFile, c.StorageChange,
+		c.StorageGrant, c.StorageTerm, c.Submission, c.TrashFile, c.TrashItem,
+		c.TurnInput, c.UsageMonth, c.WikiAttachment, c.WikiComment, c.WikiMember,
+		c.WikiOperation, c.WikiPage, c.WikiRevision, c.WikiSearchDocument,
 		c.WikiSearchTerm, c.WikiSpace,
 	} {
 		n.Use(hooks...)
@@ -579,17 +635,19 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.APIKey, c.Account, c.AccountPreference, c.AgentContext,
 		c.AgentContextRunUsage, c.AuditEntry, c.AuditSetting, c.Automation,
 		c.AutomationMessage, c.AutomationRun, c.Blob, c.BlobTransfer, c.ChannelBinding,
-		c.ChannelDelivery, c.ChannelInput, c.ClaraMessageReaction,
-		c.ClaraMessageReactionCall, c.ContextOperation, c.Conversation,
-		c.ConversationCreateRequest, c.ConversationTitleJob, c.Delegation, c.Device,
-		c.Event, c.File, c.Goal, c.IndexDocument, c.Installation, c.LoginGrant,
-		c.ManagedModel, c.Message, c.MessageFeedback, c.MessageFeedbackSnapshotItem,
-		c.ModelChannel, c.ModelPrice, c.OIDCIdentity, c.QuestionWait, c.QueueOperation,
+		c.ChannelBotState, c.ChannelDelivery, c.ChannelInput, c.ChannelPairing,
+		c.ClaraMessageReaction, c.ClaraMessageReactionCall, c.ContextOperation,
+		c.Conversation, c.ConversationCreateRequest, c.ConversationTitleJob,
+		c.Delegation, c.Device, c.EmailChange, c.EmailChangeNotice, c.Event, c.File,
+		c.Goal, c.IndexDocument, c.Installation, c.LoginGrant, c.ManagedModel,
+		c.Message, c.MessageFeedback, c.MessageFeedbackSnapshotItem, c.ModelChannel,
+		c.ModelPrice, c.OIDCIdentity, c.Passkey, c.QuestionWait, c.QueueOperation,
 		c.RequestBody, c.RequestChange, c.RequestLog, c.RequestSetting,
 		c.ResidentAgent, c.ResidentEvent, c.ResidentRetiredRun, c.Run, c.Session,
-		c.SidebarGroup, c.SidebarVersion, c.SpecialFile, c.Submission, c.TrashFile,
-		c.TrashItem, c.TurnInput, c.UsageMonth, c.WikiAttachment, c.WikiComment,
-		c.WikiMember, c.WikiPage, c.WikiRevision, c.WikiSearchDocument,
+		c.SidebarGroup, c.SidebarVersion, c.SpecialFile, c.StorageChange,
+		c.StorageGrant, c.StorageTerm, c.Submission, c.TrashFile, c.TrashItem,
+		c.TurnInput, c.UsageMonth, c.WikiAttachment, c.WikiComment, c.WikiMember,
+		c.WikiOperation, c.WikiPage, c.WikiRevision, c.WikiSearchDocument,
 		c.WikiSearchTerm, c.WikiSpace,
 	} {
 		n.Intercept(interceptors...)
@@ -625,10 +683,14 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.BlobTransfer.mutate(ctx, m)
 	case *ChannelBindingMutation:
 		return c.ChannelBinding.mutate(ctx, m)
+	case *ChannelBotStateMutation:
+		return c.ChannelBotState.mutate(ctx, m)
 	case *ChannelDeliveryMutation:
 		return c.ChannelDelivery.mutate(ctx, m)
 	case *ChannelInputMutation:
 		return c.ChannelInput.mutate(ctx, m)
+	case *ChannelPairingMutation:
+		return c.ChannelPairing.mutate(ctx, m)
 	case *ClaraMessageReactionMutation:
 		return c.ClaraMessageReaction.mutate(ctx, m)
 	case *ClaraMessageReactionCallMutation:
@@ -645,6 +707,10 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.Delegation.mutate(ctx, m)
 	case *DeviceMutation:
 		return c.Device.mutate(ctx, m)
+	case *EmailChangeMutation:
+		return c.EmailChange.mutate(ctx, m)
+	case *EmailChangeNoticeMutation:
+		return c.EmailChangeNotice.mutate(ctx, m)
 	case *EventMutation:
 		return c.Event.mutate(ctx, m)
 	case *FileMutation:
@@ -671,6 +737,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.ModelPrice.mutate(ctx, m)
 	case *OIDCIdentityMutation:
 		return c.OIDCIdentity.mutate(ctx, m)
+	case *PasskeyMutation:
+		return c.Passkey.mutate(ctx, m)
 	case *QuestionWaitMutation:
 		return c.QuestionWait.mutate(ctx, m)
 	case *QueueOperationMutation:
@@ -699,6 +767,12 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.SidebarVersion.mutate(ctx, m)
 	case *SpecialFileMutation:
 		return c.SpecialFile.mutate(ctx, m)
+	case *StorageChangeMutation:
+		return c.StorageChange.mutate(ctx, m)
+	case *StorageGrantMutation:
+		return c.StorageGrant.mutate(ctx, m)
+	case *StorageTermMutation:
+		return c.StorageTerm.mutate(ctx, m)
 	case *SubmissionMutation:
 		return c.Submission.mutate(ctx, m)
 	case *TrashFileMutation:
@@ -715,6 +789,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.WikiComment.mutate(ctx, m)
 	case *WikiMemberMutation:
 		return c.WikiMember.mutate(ctx, m)
+	case *WikiOperationMutation:
+		return c.WikiOperation.mutate(ctx, m)
 	case *WikiPageMutation:
 		return c.WikiPage.mutate(ctx, m)
 	case *WikiRevisionMutation:
@@ -1067,6 +1143,22 @@ func (c *AccountClient) QueryChannelBindings(_m *Account) *ChannelBindingQuery {
 	return query
 }
 
+// QueryChannelPairings queries the channel_pairings edge of a Account.
+func (c *AccountClient) QueryChannelPairings(_m *Account) *ChannelPairingQuery {
+	query := (&ChannelPairingClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(account.Table, account.FieldID, id),
+			sqlgraph.To(channelpairing.Table, channelpairing.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, account.ChannelPairingsTable, account.ChannelPairingsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // QueryConversationCreateRequests queries the conversation_create_requests edge of a Account.
 func (c *AccountClient) QueryConversationCreateRequests(_m *Account) *ConversationCreateRequestQuery {
 	query := (&ConversationCreateRequestClient{config: c.config}).Query()
@@ -1172,6 +1264,54 @@ func (c *AccountClient) QueryOidcIdentities(_m *Account) *OIDCIdentityQuery {
 			sqlgraph.From(account.Table, account.FieldID, id),
 			sqlgraph.To(oidcidentity.Table, oidcidentity.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, account.OidcIdentitiesTable, account.OidcIdentitiesColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryPasskeys queries the passkeys edge of a Account.
+func (c *AccountClient) QueryPasskeys(_m *Account) *PasskeyQuery {
+	query := (&PasskeyClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(account.Table, account.FieldID, id),
+			sqlgraph.To(passkey.Table, passkey.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, account.PasskeysTable, account.PasskeysColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryEmailChanges queries the email_changes edge of a Account.
+func (c *AccountClient) QueryEmailChanges(_m *Account) *EmailChangeQuery {
+	query := (&EmailChangeClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(account.Table, account.FieldID, id),
+			sqlgraph.To(emailchange.Table, emailchange.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, account.EmailChangesTable, account.EmailChangesColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryEmailChangeNotices queries the email_change_notices edge of a Account.
+func (c *AccountClient) QueryEmailChangeNotices(_m *Account) *EmailChangeNoticeQuery {
+	query := (&EmailChangeNoticeClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(account.Table, account.FieldID, id),
+			sqlgraph.To(emailchangenotice.Table, emailchangenotice.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, account.EmailChangeNoticesTable, account.EmailChangeNoticesColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -3067,6 +3207,139 @@ func (c *ChannelBindingClient) mutate(ctx context.Context, m *ChannelBindingMuta
 	}
 }
 
+// ChannelBotStateClient is a client for the ChannelBotState schema.
+type ChannelBotStateClient struct {
+	config
+}
+
+// NewChannelBotStateClient returns a client for the ChannelBotState from the given config.
+func NewChannelBotStateClient(c config) *ChannelBotStateClient {
+	return &ChannelBotStateClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `channelbotstate.Hooks(f(g(h())))`.
+func (c *ChannelBotStateClient) Use(hooks ...Hook) {
+	c.hooks.ChannelBotState = append(c.hooks.ChannelBotState, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `channelbotstate.Intercept(f(g(h())))`.
+func (c *ChannelBotStateClient) Intercept(interceptors ...Interceptor) {
+	c.inters.ChannelBotState = append(c.inters.ChannelBotState, interceptors...)
+}
+
+// Create returns a builder for creating a ChannelBotState entity.
+func (c *ChannelBotStateClient) Create() *ChannelBotStateCreate {
+	mutation := newChannelBotStateMutation(c.config, OpCreate)
+	return &ChannelBotStateCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of ChannelBotState entities.
+func (c *ChannelBotStateClient) CreateBulk(builders ...*ChannelBotStateCreate) *ChannelBotStateCreateBulk {
+	return &ChannelBotStateCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *ChannelBotStateClient) MapCreateBulk(slice any, setFunc func(*ChannelBotStateCreate, int)) *ChannelBotStateCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &ChannelBotStateCreateBulk{err: fmt.Errorf("calling to ChannelBotStateClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*ChannelBotStateCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &ChannelBotStateCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for ChannelBotState.
+func (c *ChannelBotStateClient) Update() *ChannelBotStateUpdate {
+	mutation := newChannelBotStateMutation(c.config, OpUpdate)
+	return &ChannelBotStateUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *ChannelBotStateClient) UpdateOne(_m *ChannelBotState) *ChannelBotStateUpdateOne {
+	mutation := newChannelBotStateMutation(c.config, OpUpdateOne, withChannelBotState(_m))
+	return &ChannelBotStateUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *ChannelBotStateClient) UpdateOneID(id string) *ChannelBotStateUpdateOne {
+	mutation := newChannelBotStateMutation(c.config, OpUpdateOne, withChannelBotStateID(id))
+	return &ChannelBotStateUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for ChannelBotState.
+func (c *ChannelBotStateClient) Delete() *ChannelBotStateDelete {
+	mutation := newChannelBotStateMutation(c.config, OpDelete)
+	return &ChannelBotStateDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *ChannelBotStateClient) DeleteOne(_m *ChannelBotState) *ChannelBotStateDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *ChannelBotStateClient) DeleteOneID(id string) *ChannelBotStateDeleteOne {
+	builder := c.Delete().Where(channelbotstate.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &ChannelBotStateDeleteOne{builder}
+}
+
+// Query returns a query builder for ChannelBotState.
+func (c *ChannelBotStateClient) Query() *ChannelBotStateQuery {
+	return &ChannelBotStateQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeChannelBotState},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a ChannelBotState entity by its id.
+func (c *ChannelBotStateClient) Get(ctx context.Context, id string) (*ChannelBotState, error) {
+	return c.Query().Where(channelbotstate.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *ChannelBotStateClient) GetX(ctx context.Context, id string) *ChannelBotState {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *ChannelBotStateClient) Hooks() []Hook {
+	return c.hooks.ChannelBotState
+}
+
+// Interceptors returns the client interceptors.
+func (c *ChannelBotStateClient) Interceptors() []Interceptor {
+	return c.inters.ChannelBotState
+}
+
+func (c *ChannelBotStateClient) mutate(ctx context.Context, m *ChannelBotStateMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&ChannelBotStateCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&ChannelBotStateUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&ChannelBotStateUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&ChannelBotStateDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown ChannelBotState mutation op: %q", m.Op())
+	}
+}
+
 // ChannelDeliveryClient is a client for the ChannelDelivery schema.
 type ChannelDeliveryClient struct {
 	config
@@ -3362,6 +3635,155 @@ func (c *ChannelInputClient) mutate(ctx context.Context, m *ChannelInputMutation
 		return (&ChannelInputDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown ChannelInput mutation op: %q", m.Op())
+	}
+}
+
+// ChannelPairingClient is a client for the ChannelPairing schema.
+type ChannelPairingClient struct {
+	config
+}
+
+// NewChannelPairingClient returns a client for the ChannelPairing from the given config.
+func NewChannelPairingClient(c config) *ChannelPairingClient {
+	return &ChannelPairingClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `channelpairing.Hooks(f(g(h())))`.
+func (c *ChannelPairingClient) Use(hooks ...Hook) {
+	c.hooks.ChannelPairing = append(c.hooks.ChannelPairing, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `channelpairing.Intercept(f(g(h())))`.
+func (c *ChannelPairingClient) Intercept(interceptors ...Interceptor) {
+	c.inters.ChannelPairing = append(c.inters.ChannelPairing, interceptors...)
+}
+
+// Create returns a builder for creating a ChannelPairing entity.
+func (c *ChannelPairingClient) Create() *ChannelPairingCreate {
+	mutation := newChannelPairingMutation(c.config, OpCreate)
+	return &ChannelPairingCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of ChannelPairing entities.
+func (c *ChannelPairingClient) CreateBulk(builders ...*ChannelPairingCreate) *ChannelPairingCreateBulk {
+	return &ChannelPairingCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *ChannelPairingClient) MapCreateBulk(slice any, setFunc func(*ChannelPairingCreate, int)) *ChannelPairingCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &ChannelPairingCreateBulk{err: fmt.Errorf("calling to ChannelPairingClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*ChannelPairingCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &ChannelPairingCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for ChannelPairing.
+func (c *ChannelPairingClient) Update() *ChannelPairingUpdate {
+	mutation := newChannelPairingMutation(c.config, OpUpdate)
+	return &ChannelPairingUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *ChannelPairingClient) UpdateOne(_m *ChannelPairing) *ChannelPairingUpdateOne {
+	mutation := newChannelPairingMutation(c.config, OpUpdateOne, withChannelPairing(_m))
+	return &ChannelPairingUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *ChannelPairingClient) UpdateOneID(id string) *ChannelPairingUpdateOne {
+	mutation := newChannelPairingMutation(c.config, OpUpdateOne, withChannelPairingID(id))
+	return &ChannelPairingUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for ChannelPairing.
+func (c *ChannelPairingClient) Delete() *ChannelPairingDelete {
+	mutation := newChannelPairingMutation(c.config, OpDelete)
+	return &ChannelPairingDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *ChannelPairingClient) DeleteOne(_m *ChannelPairing) *ChannelPairingDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *ChannelPairingClient) DeleteOneID(id string) *ChannelPairingDeleteOne {
+	builder := c.Delete().Where(channelpairing.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &ChannelPairingDeleteOne{builder}
+}
+
+// Query returns a query builder for ChannelPairing.
+func (c *ChannelPairingClient) Query() *ChannelPairingQuery {
+	return &ChannelPairingQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeChannelPairing},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a ChannelPairing entity by its id.
+func (c *ChannelPairingClient) Get(ctx context.Context, id string) (*ChannelPairing, error) {
+	return c.Query().Where(channelpairing.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *ChannelPairingClient) GetX(ctx context.Context, id string) *ChannelPairing {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryAccount queries the account edge of a ChannelPairing.
+func (c *ChannelPairingClient) QueryAccount(_m *ChannelPairing) *AccountQuery {
+	query := (&AccountClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(channelpairing.Table, channelpairing.FieldID, id),
+			sqlgraph.To(account.Table, account.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, channelpairing.AccountTable, channelpairing.AccountColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *ChannelPairingClient) Hooks() []Hook {
+	return c.hooks.ChannelPairing
+}
+
+// Interceptors returns the client interceptors.
+func (c *ChannelPairingClient) Interceptors() []Interceptor {
+	return c.inters.ChannelPairing
+}
+
+func (c *ChannelPairingClient) mutate(ctx context.Context, m *ChannelPairingMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&ChannelPairingCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&ChannelPairingUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&ChannelPairingUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&ChannelPairingDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown ChannelPairing mutation op: %q", m.Op())
 	}
 }
 
@@ -4794,6 +5216,304 @@ func (c *DeviceClient) mutate(ctx context.Context, m *DeviceMutation) (Value, er
 		return (&DeviceDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown Device mutation op: %q", m.Op())
+	}
+}
+
+// EmailChangeClient is a client for the EmailChange schema.
+type EmailChangeClient struct {
+	config
+}
+
+// NewEmailChangeClient returns a client for the EmailChange from the given config.
+func NewEmailChangeClient(c config) *EmailChangeClient {
+	return &EmailChangeClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `emailchange.Hooks(f(g(h())))`.
+func (c *EmailChangeClient) Use(hooks ...Hook) {
+	c.hooks.EmailChange = append(c.hooks.EmailChange, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `emailchange.Intercept(f(g(h())))`.
+func (c *EmailChangeClient) Intercept(interceptors ...Interceptor) {
+	c.inters.EmailChange = append(c.inters.EmailChange, interceptors...)
+}
+
+// Create returns a builder for creating a EmailChange entity.
+func (c *EmailChangeClient) Create() *EmailChangeCreate {
+	mutation := newEmailChangeMutation(c.config, OpCreate)
+	return &EmailChangeCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of EmailChange entities.
+func (c *EmailChangeClient) CreateBulk(builders ...*EmailChangeCreate) *EmailChangeCreateBulk {
+	return &EmailChangeCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *EmailChangeClient) MapCreateBulk(slice any, setFunc func(*EmailChangeCreate, int)) *EmailChangeCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &EmailChangeCreateBulk{err: fmt.Errorf("calling to EmailChangeClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*EmailChangeCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &EmailChangeCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for EmailChange.
+func (c *EmailChangeClient) Update() *EmailChangeUpdate {
+	mutation := newEmailChangeMutation(c.config, OpUpdate)
+	return &EmailChangeUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *EmailChangeClient) UpdateOne(_m *EmailChange) *EmailChangeUpdateOne {
+	mutation := newEmailChangeMutation(c.config, OpUpdateOne, withEmailChange(_m))
+	return &EmailChangeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *EmailChangeClient) UpdateOneID(id string) *EmailChangeUpdateOne {
+	mutation := newEmailChangeMutation(c.config, OpUpdateOne, withEmailChangeID(id))
+	return &EmailChangeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for EmailChange.
+func (c *EmailChangeClient) Delete() *EmailChangeDelete {
+	mutation := newEmailChangeMutation(c.config, OpDelete)
+	return &EmailChangeDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *EmailChangeClient) DeleteOne(_m *EmailChange) *EmailChangeDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *EmailChangeClient) DeleteOneID(id string) *EmailChangeDeleteOne {
+	builder := c.Delete().Where(emailchange.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &EmailChangeDeleteOne{builder}
+}
+
+// Query returns a query builder for EmailChange.
+func (c *EmailChangeClient) Query() *EmailChangeQuery {
+	return &EmailChangeQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeEmailChange},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a EmailChange entity by its id.
+func (c *EmailChangeClient) Get(ctx context.Context, id string) (*EmailChange, error) {
+	return c.Query().Where(emailchange.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *EmailChangeClient) GetX(ctx context.Context, id string) *EmailChange {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryAccount queries the account edge of a EmailChange.
+func (c *EmailChangeClient) QueryAccount(_m *EmailChange) *AccountQuery {
+	query := (&AccountClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(emailchange.Table, emailchange.FieldID, id),
+			sqlgraph.To(account.Table, account.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, emailchange.AccountTable, emailchange.AccountColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *EmailChangeClient) Hooks() []Hook {
+	return c.hooks.EmailChange
+}
+
+// Interceptors returns the client interceptors.
+func (c *EmailChangeClient) Interceptors() []Interceptor {
+	return c.inters.EmailChange
+}
+
+func (c *EmailChangeClient) mutate(ctx context.Context, m *EmailChangeMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&EmailChangeCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&EmailChangeUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&EmailChangeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&EmailChangeDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown EmailChange mutation op: %q", m.Op())
+	}
+}
+
+// EmailChangeNoticeClient is a client for the EmailChangeNotice schema.
+type EmailChangeNoticeClient struct {
+	config
+}
+
+// NewEmailChangeNoticeClient returns a client for the EmailChangeNotice from the given config.
+func NewEmailChangeNoticeClient(c config) *EmailChangeNoticeClient {
+	return &EmailChangeNoticeClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `emailchangenotice.Hooks(f(g(h())))`.
+func (c *EmailChangeNoticeClient) Use(hooks ...Hook) {
+	c.hooks.EmailChangeNotice = append(c.hooks.EmailChangeNotice, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `emailchangenotice.Intercept(f(g(h())))`.
+func (c *EmailChangeNoticeClient) Intercept(interceptors ...Interceptor) {
+	c.inters.EmailChangeNotice = append(c.inters.EmailChangeNotice, interceptors...)
+}
+
+// Create returns a builder for creating a EmailChangeNotice entity.
+func (c *EmailChangeNoticeClient) Create() *EmailChangeNoticeCreate {
+	mutation := newEmailChangeNoticeMutation(c.config, OpCreate)
+	return &EmailChangeNoticeCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of EmailChangeNotice entities.
+func (c *EmailChangeNoticeClient) CreateBulk(builders ...*EmailChangeNoticeCreate) *EmailChangeNoticeCreateBulk {
+	return &EmailChangeNoticeCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *EmailChangeNoticeClient) MapCreateBulk(slice any, setFunc func(*EmailChangeNoticeCreate, int)) *EmailChangeNoticeCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &EmailChangeNoticeCreateBulk{err: fmt.Errorf("calling to EmailChangeNoticeClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*EmailChangeNoticeCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &EmailChangeNoticeCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for EmailChangeNotice.
+func (c *EmailChangeNoticeClient) Update() *EmailChangeNoticeUpdate {
+	mutation := newEmailChangeNoticeMutation(c.config, OpUpdate)
+	return &EmailChangeNoticeUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *EmailChangeNoticeClient) UpdateOne(_m *EmailChangeNotice) *EmailChangeNoticeUpdateOne {
+	mutation := newEmailChangeNoticeMutation(c.config, OpUpdateOne, withEmailChangeNotice(_m))
+	return &EmailChangeNoticeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *EmailChangeNoticeClient) UpdateOneID(id string) *EmailChangeNoticeUpdateOne {
+	mutation := newEmailChangeNoticeMutation(c.config, OpUpdateOne, withEmailChangeNoticeID(id))
+	return &EmailChangeNoticeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for EmailChangeNotice.
+func (c *EmailChangeNoticeClient) Delete() *EmailChangeNoticeDelete {
+	mutation := newEmailChangeNoticeMutation(c.config, OpDelete)
+	return &EmailChangeNoticeDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *EmailChangeNoticeClient) DeleteOne(_m *EmailChangeNotice) *EmailChangeNoticeDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *EmailChangeNoticeClient) DeleteOneID(id string) *EmailChangeNoticeDeleteOne {
+	builder := c.Delete().Where(emailchangenotice.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &EmailChangeNoticeDeleteOne{builder}
+}
+
+// Query returns a query builder for EmailChangeNotice.
+func (c *EmailChangeNoticeClient) Query() *EmailChangeNoticeQuery {
+	return &EmailChangeNoticeQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeEmailChangeNotice},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a EmailChangeNotice entity by its id.
+func (c *EmailChangeNoticeClient) Get(ctx context.Context, id string) (*EmailChangeNotice, error) {
+	return c.Query().Where(emailchangenotice.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *EmailChangeNoticeClient) GetX(ctx context.Context, id string) *EmailChangeNotice {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryAccount queries the account edge of a EmailChangeNotice.
+func (c *EmailChangeNoticeClient) QueryAccount(_m *EmailChangeNotice) *AccountQuery {
+	query := (&AccountClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(emailchangenotice.Table, emailchangenotice.FieldID, id),
+			sqlgraph.To(account.Table, account.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, emailchangenotice.AccountTable, emailchangenotice.AccountColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *EmailChangeNoticeClient) Hooks() []Hook {
+	return c.hooks.EmailChangeNotice
+}
+
+// Interceptors returns the client interceptors.
+func (c *EmailChangeNoticeClient) Interceptors() []Interceptor {
+	return c.inters.EmailChangeNotice
+}
+
+func (c *EmailChangeNoticeClient) mutate(ctx context.Context, m *EmailChangeNoticeMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&EmailChangeNoticeCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&EmailChangeNoticeUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&EmailChangeNoticeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&EmailChangeNoticeDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown EmailChangeNotice mutation op: %q", m.Op())
 	}
 }
 
@@ -6797,6 +7517,155 @@ func (c *OIDCIdentityClient) mutate(ctx context.Context, m *OIDCIdentityMutation
 		return (&OIDCIdentityDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown OIDCIdentity mutation op: %q", m.Op())
+	}
+}
+
+// PasskeyClient is a client for the Passkey schema.
+type PasskeyClient struct {
+	config
+}
+
+// NewPasskeyClient returns a client for the Passkey from the given config.
+func NewPasskeyClient(c config) *PasskeyClient {
+	return &PasskeyClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `passkey.Hooks(f(g(h())))`.
+func (c *PasskeyClient) Use(hooks ...Hook) {
+	c.hooks.Passkey = append(c.hooks.Passkey, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `passkey.Intercept(f(g(h())))`.
+func (c *PasskeyClient) Intercept(interceptors ...Interceptor) {
+	c.inters.Passkey = append(c.inters.Passkey, interceptors...)
+}
+
+// Create returns a builder for creating a Passkey entity.
+func (c *PasskeyClient) Create() *PasskeyCreate {
+	mutation := newPasskeyMutation(c.config, OpCreate)
+	return &PasskeyCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of Passkey entities.
+func (c *PasskeyClient) CreateBulk(builders ...*PasskeyCreate) *PasskeyCreateBulk {
+	return &PasskeyCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *PasskeyClient) MapCreateBulk(slice any, setFunc func(*PasskeyCreate, int)) *PasskeyCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &PasskeyCreateBulk{err: fmt.Errorf("calling to PasskeyClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*PasskeyCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &PasskeyCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for Passkey.
+func (c *PasskeyClient) Update() *PasskeyUpdate {
+	mutation := newPasskeyMutation(c.config, OpUpdate)
+	return &PasskeyUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *PasskeyClient) UpdateOne(_m *Passkey) *PasskeyUpdateOne {
+	mutation := newPasskeyMutation(c.config, OpUpdateOne, withPasskey(_m))
+	return &PasskeyUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *PasskeyClient) UpdateOneID(id string) *PasskeyUpdateOne {
+	mutation := newPasskeyMutation(c.config, OpUpdateOne, withPasskeyID(id))
+	return &PasskeyUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for Passkey.
+func (c *PasskeyClient) Delete() *PasskeyDelete {
+	mutation := newPasskeyMutation(c.config, OpDelete)
+	return &PasskeyDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *PasskeyClient) DeleteOne(_m *Passkey) *PasskeyDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *PasskeyClient) DeleteOneID(id string) *PasskeyDeleteOne {
+	builder := c.Delete().Where(passkey.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &PasskeyDeleteOne{builder}
+}
+
+// Query returns a query builder for Passkey.
+func (c *PasskeyClient) Query() *PasskeyQuery {
+	return &PasskeyQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypePasskey},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a Passkey entity by its id.
+func (c *PasskeyClient) Get(ctx context.Context, id string) (*Passkey, error) {
+	return c.Query().Where(passkey.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *PasskeyClient) GetX(ctx context.Context, id string) *Passkey {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryAccount queries the account edge of a Passkey.
+func (c *PasskeyClient) QueryAccount(_m *Passkey) *AccountQuery {
+	query := (&AccountClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(passkey.Table, passkey.FieldID, id),
+			sqlgraph.To(account.Table, account.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, passkey.AccountTable, passkey.AccountColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *PasskeyClient) Hooks() []Hook {
+	return c.hooks.Passkey
+}
+
+// Interceptors returns the client interceptors.
+func (c *PasskeyClient) Interceptors() []Interceptor {
+	return c.inters.Passkey
+}
+
+func (c *PasskeyClient) mutate(ctx context.Context, m *PasskeyMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&PasskeyCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&PasskeyUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&PasskeyUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&PasskeyDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown Passkey mutation op: %q", m.Op())
 	}
 }
 
@@ -9015,6 +9884,469 @@ func (c *SpecialFileClient) mutate(ctx context.Context, m *SpecialFileMutation) 
 	}
 }
 
+// StorageChangeClient is a client for the StorageChange schema.
+type StorageChangeClient struct {
+	config
+}
+
+// NewStorageChangeClient returns a client for the StorageChange from the given config.
+func NewStorageChangeClient(c config) *StorageChangeClient {
+	return &StorageChangeClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `storagechange.Hooks(f(g(h())))`.
+func (c *StorageChangeClient) Use(hooks ...Hook) {
+	c.hooks.StorageChange = append(c.hooks.StorageChange, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `storagechange.Intercept(f(g(h())))`.
+func (c *StorageChangeClient) Intercept(interceptors ...Interceptor) {
+	c.inters.StorageChange = append(c.inters.StorageChange, interceptors...)
+}
+
+// Create returns a builder for creating a StorageChange entity.
+func (c *StorageChangeClient) Create() *StorageChangeCreate {
+	mutation := newStorageChangeMutation(c.config, OpCreate)
+	return &StorageChangeCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of StorageChange entities.
+func (c *StorageChangeClient) CreateBulk(builders ...*StorageChangeCreate) *StorageChangeCreateBulk {
+	return &StorageChangeCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *StorageChangeClient) MapCreateBulk(slice any, setFunc func(*StorageChangeCreate, int)) *StorageChangeCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &StorageChangeCreateBulk{err: fmt.Errorf("calling to StorageChangeClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*StorageChangeCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &StorageChangeCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for StorageChange.
+func (c *StorageChangeClient) Update() *StorageChangeUpdate {
+	mutation := newStorageChangeMutation(c.config, OpUpdate)
+	return &StorageChangeUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *StorageChangeClient) UpdateOne(_m *StorageChange) *StorageChangeUpdateOne {
+	mutation := newStorageChangeMutation(c.config, OpUpdateOne, withStorageChange(_m))
+	return &StorageChangeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *StorageChangeClient) UpdateOneID(id int64) *StorageChangeUpdateOne {
+	mutation := newStorageChangeMutation(c.config, OpUpdateOne, withStorageChangeID(id))
+	return &StorageChangeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for StorageChange.
+func (c *StorageChangeClient) Delete() *StorageChangeDelete {
+	mutation := newStorageChangeMutation(c.config, OpDelete)
+	return &StorageChangeDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *StorageChangeClient) DeleteOne(_m *StorageChange) *StorageChangeDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *StorageChangeClient) DeleteOneID(id int64) *StorageChangeDeleteOne {
+	builder := c.Delete().Where(storagechange.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &StorageChangeDeleteOne{builder}
+}
+
+// Query returns a query builder for StorageChange.
+func (c *StorageChangeClient) Query() *StorageChangeQuery {
+	return &StorageChangeQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeStorageChange},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a StorageChange entity by its id.
+func (c *StorageChangeClient) Get(ctx context.Context, id int64) (*StorageChange, error) {
+	return c.Query().Where(storagechange.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *StorageChangeClient) GetX(ctx context.Context, id int64) *StorageChange {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryAccount queries the account edge of a StorageChange.
+func (c *StorageChangeClient) QueryAccount(_m *StorageChange) *AccountQuery {
+	query := (&AccountClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(storagechange.Table, storagechange.FieldID, id),
+			sqlgraph.To(account.Table, account.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, storagechange.AccountTable, storagechange.AccountColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *StorageChangeClient) Hooks() []Hook {
+	return c.hooks.StorageChange
+}
+
+// Interceptors returns the client interceptors.
+func (c *StorageChangeClient) Interceptors() []Interceptor {
+	return c.inters.StorageChange
+}
+
+func (c *StorageChangeClient) mutate(ctx context.Context, m *StorageChangeMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&StorageChangeCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&StorageChangeUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&StorageChangeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&StorageChangeDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown StorageChange mutation op: %q", m.Op())
+	}
+}
+
+// StorageGrantClient is a client for the StorageGrant schema.
+type StorageGrantClient struct {
+	config
+}
+
+// NewStorageGrantClient returns a client for the StorageGrant from the given config.
+func NewStorageGrantClient(c config) *StorageGrantClient {
+	return &StorageGrantClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `storagegrant.Hooks(f(g(h())))`.
+func (c *StorageGrantClient) Use(hooks ...Hook) {
+	c.hooks.StorageGrant = append(c.hooks.StorageGrant, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `storagegrant.Intercept(f(g(h())))`.
+func (c *StorageGrantClient) Intercept(interceptors ...Interceptor) {
+	c.inters.StorageGrant = append(c.inters.StorageGrant, interceptors...)
+}
+
+// Create returns a builder for creating a StorageGrant entity.
+func (c *StorageGrantClient) Create() *StorageGrantCreate {
+	mutation := newStorageGrantMutation(c.config, OpCreate)
+	return &StorageGrantCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of StorageGrant entities.
+func (c *StorageGrantClient) CreateBulk(builders ...*StorageGrantCreate) *StorageGrantCreateBulk {
+	return &StorageGrantCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *StorageGrantClient) MapCreateBulk(slice any, setFunc func(*StorageGrantCreate, int)) *StorageGrantCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &StorageGrantCreateBulk{err: fmt.Errorf("calling to StorageGrantClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*StorageGrantCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &StorageGrantCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for StorageGrant.
+func (c *StorageGrantClient) Update() *StorageGrantUpdate {
+	mutation := newStorageGrantMutation(c.config, OpUpdate)
+	return &StorageGrantUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *StorageGrantClient) UpdateOne(_m *StorageGrant) *StorageGrantUpdateOne {
+	mutation := newStorageGrantMutation(c.config, OpUpdateOne, withStorageGrant(_m))
+	return &StorageGrantUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *StorageGrantClient) UpdateOneID(id int) *StorageGrantUpdateOne {
+	mutation := newStorageGrantMutation(c.config, OpUpdateOne, withStorageGrantID(id))
+	return &StorageGrantUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for StorageGrant.
+func (c *StorageGrantClient) Delete() *StorageGrantDelete {
+	mutation := newStorageGrantMutation(c.config, OpDelete)
+	return &StorageGrantDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *StorageGrantClient) DeleteOne(_m *StorageGrant) *StorageGrantDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *StorageGrantClient) DeleteOneID(id int) *StorageGrantDeleteOne {
+	builder := c.Delete().Where(storagegrant.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &StorageGrantDeleteOne{builder}
+}
+
+// Query returns a query builder for StorageGrant.
+func (c *StorageGrantClient) Query() *StorageGrantQuery {
+	return &StorageGrantQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeStorageGrant},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a StorageGrant entity by its id.
+func (c *StorageGrantClient) Get(ctx context.Context, id int) (*StorageGrant, error) {
+	return c.Query().Where(storagegrant.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *StorageGrantClient) GetX(ctx context.Context, id int) *StorageGrant {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryOwner queries the owner edge of a StorageGrant.
+func (c *StorageGrantClient) QueryOwner(_m *StorageGrant) *AccountQuery {
+	query := (&AccountClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(storagegrant.Table, storagegrant.FieldID, id),
+			sqlgraph.To(account.Table, account.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, storagegrant.OwnerTable, storagegrant.OwnerColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryRecipient queries the recipient edge of a StorageGrant.
+func (c *StorageGrantClient) QueryRecipient(_m *StorageGrant) *AccountQuery {
+	query := (&AccountClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(storagegrant.Table, storagegrant.FieldID, id),
+			sqlgraph.To(account.Table, account.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, storagegrant.RecipientTable, storagegrant.RecipientColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *StorageGrantClient) Hooks() []Hook {
+	return c.hooks.StorageGrant
+}
+
+// Interceptors returns the client interceptors.
+func (c *StorageGrantClient) Interceptors() []Interceptor {
+	return c.inters.StorageGrant
+}
+
+func (c *StorageGrantClient) mutate(ctx context.Context, m *StorageGrantMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&StorageGrantCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&StorageGrantUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&StorageGrantUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&StorageGrantDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown StorageGrant mutation op: %q", m.Op())
+	}
+}
+
+// StorageTermClient is a client for the StorageTerm schema.
+type StorageTermClient struct {
+	config
+}
+
+// NewStorageTermClient returns a client for the StorageTerm from the given config.
+func NewStorageTermClient(c config) *StorageTermClient {
+	return &StorageTermClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `storageterm.Hooks(f(g(h())))`.
+func (c *StorageTermClient) Use(hooks ...Hook) {
+	c.hooks.StorageTerm = append(c.hooks.StorageTerm, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `storageterm.Intercept(f(g(h())))`.
+func (c *StorageTermClient) Intercept(interceptors ...Interceptor) {
+	c.inters.StorageTerm = append(c.inters.StorageTerm, interceptors...)
+}
+
+// Create returns a builder for creating a StorageTerm entity.
+func (c *StorageTermClient) Create() *StorageTermCreate {
+	mutation := newStorageTermMutation(c.config, OpCreate)
+	return &StorageTermCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of StorageTerm entities.
+func (c *StorageTermClient) CreateBulk(builders ...*StorageTermCreate) *StorageTermCreateBulk {
+	return &StorageTermCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *StorageTermClient) MapCreateBulk(slice any, setFunc func(*StorageTermCreate, int)) *StorageTermCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &StorageTermCreateBulk{err: fmt.Errorf("calling to StorageTermClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*StorageTermCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &StorageTermCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for StorageTerm.
+func (c *StorageTermClient) Update() *StorageTermUpdate {
+	mutation := newStorageTermMutation(c.config, OpUpdate)
+	return &StorageTermUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *StorageTermClient) UpdateOne(_m *StorageTerm) *StorageTermUpdateOne {
+	mutation := newStorageTermMutation(c.config, OpUpdateOne, withStorageTerm(_m))
+	return &StorageTermUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *StorageTermClient) UpdateOneID(id int) *StorageTermUpdateOne {
+	mutation := newStorageTermMutation(c.config, OpUpdateOne, withStorageTermID(id))
+	return &StorageTermUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for StorageTerm.
+func (c *StorageTermClient) Delete() *StorageTermDelete {
+	mutation := newStorageTermMutation(c.config, OpDelete)
+	return &StorageTermDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *StorageTermClient) DeleteOne(_m *StorageTerm) *StorageTermDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *StorageTermClient) DeleteOneID(id int) *StorageTermDeleteOne {
+	builder := c.Delete().Where(storageterm.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &StorageTermDeleteOne{builder}
+}
+
+// Query returns a query builder for StorageTerm.
+func (c *StorageTermClient) Query() *StorageTermQuery {
+	return &StorageTermQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeStorageTerm},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a StorageTerm entity by its id.
+func (c *StorageTermClient) Get(ctx context.Context, id int) (*StorageTerm, error) {
+	return c.Query().Where(storageterm.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *StorageTermClient) GetX(ctx context.Context, id int) *StorageTerm {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryNode queries the node edge of a StorageTerm.
+func (c *StorageTermClient) QueryNode(_m *StorageTerm) *FileQuery {
+	query := (&FileClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(storageterm.Table, storageterm.FieldID, id),
+			sqlgraph.To(file.Table, file.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, storageterm.NodeTable, storageterm.NodeColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *StorageTermClient) Hooks() []Hook {
+	return c.hooks.StorageTerm
+}
+
+// Interceptors returns the client interceptors.
+func (c *StorageTermClient) Interceptors() []Interceptor {
+	return c.inters.StorageTerm
+}
+
+func (c *StorageTermClient) mutate(ctx context.Context, m *StorageTermMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&StorageTermCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&StorageTermUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&StorageTermUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&StorageTermDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown StorageTerm mutation op: %q", m.Op())
+	}
+}
+
 // SubmissionClient is a client for the Submission schema.
 type SubmissionClient struct {
 	config
@@ -10272,6 +11604,155 @@ func (c *WikiMemberClient) mutate(ctx context.Context, m *WikiMemberMutation) (V
 	}
 }
 
+// WikiOperationClient is a client for the WikiOperation schema.
+type WikiOperationClient struct {
+	config
+}
+
+// NewWikiOperationClient returns a client for the WikiOperation from the given config.
+func NewWikiOperationClient(c config) *WikiOperationClient {
+	return &WikiOperationClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `wikioperation.Hooks(f(g(h())))`.
+func (c *WikiOperationClient) Use(hooks ...Hook) {
+	c.hooks.WikiOperation = append(c.hooks.WikiOperation, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `wikioperation.Intercept(f(g(h())))`.
+func (c *WikiOperationClient) Intercept(interceptors ...Interceptor) {
+	c.inters.WikiOperation = append(c.inters.WikiOperation, interceptors...)
+}
+
+// Create returns a builder for creating a WikiOperation entity.
+func (c *WikiOperationClient) Create() *WikiOperationCreate {
+	mutation := newWikiOperationMutation(c.config, OpCreate)
+	return &WikiOperationCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of WikiOperation entities.
+func (c *WikiOperationClient) CreateBulk(builders ...*WikiOperationCreate) *WikiOperationCreateBulk {
+	return &WikiOperationCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *WikiOperationClient) MapCreateBulk(slice any, setFunc func(*WikiOperationCreate, int)) *WikiOperationCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &WikiOperationCreateBulk{err: fmt.Errorf("calling to WikiOperationClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*WikiOperationCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &WikiOperationCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for WikiOperation.
+func (c *WikiOperationClient) Update() *WikiOperationUpdate {
+	mutation := newWikiOperationMutation(c.config, OpUpdate)
+	return &WikiOperationUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *WikiOperationClient) UpdateOne(_m *WikiOperation) *WikiOperationUpdateOne {
+	mutation := newWikiOperationMutation(c.config, OpUpdateOne, withWikiOperation(_m))
+	return &WikiOperationUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *WikiOperationClient) UpdateOneID(id string) *WikiOperationUpdateOne {
+	mutation := newWikiOperationMutation(c.config, OpUpdateOne, withWikiOperationID(id))
+	return &WikiOperationUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for WikiOperation.
+func (c *WikiOperationClient) Delete() *WikiOperationDelete {
+	mutation := newWikiOperationMutation(c.config, OpDelete)
+	return &WikiOperationDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *WikiOperationClient) DeleteOne(_m *WikiOperation) *WikiOperationDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *WikiOperationClient) DeleteOneID(id string) *WikiOperationDeleteOne {
+	builder := c.Delete().Where(wikioperation.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &WikiOperationDeleteOne{builder}
+}
+
+// Query returns a query builder for WikiOperation.
+func (c *WikiOperationClient) Query() *WikiOperationQuery {
+	return &WikiOperationQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeWikiOperation},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a WikiOperation entity by its id.
+func (c *WikiOperationClient) Get(ctx context.Context, id string) (*WikiOperation, error) {
+	return c.Query().Where(wikioperation.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *WikiOperationClient) GetX(ctx context.Context, id string) *WikiOperation {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryAccount queries the account edge of a WikiOperation.
+func (c *WikiOperationClient) QueryAccount(_m *WikiOperation) *AccountQuery {
+	query := (&AccountClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(wikioperation.Table, wikioperation.FieldID, id),
+			sqlgraph.To(account.Table, account.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, wikioperation.AccountTable, wikioperation.AccountColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *WikiOperationClient) Hooks() []Hook {
+	return c.hooks.WikiOperation
+}
+
+// Interceptors returns the client interceptors.
+func (c *WikiOperationClient) Interceptors() []Interceptor {
+	return c.inters.WikiOperation
+}
+
+func (c *WikiOperationClient) mutate(ctx context.Context, m *WikiOperationMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&WikiOperationCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&WikiOperationUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&WikiOperationUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&WikiOperationDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown WikiOperation mutation op: %q", m.Op())
+	}
+}
+
 // WikiPageClient is a client for the WikiPage schema.
 type WikiPageClient struct {
 	config
@@ -11022,30 +12503,34 @@ type (
 	hooks struct {
 		APIKey, Account, AccountPreference, AgentContext, AgentContextRunUsage,
 		AuditEntry, AuditSetting, Automation, AutomationMessage, AutomationRun, Blob,
-		BlobTransfer, ChannelBinding, ChannelDelivery, ChannelInput,
-		ClaraMessageReaction, ClaraMessageReactionCall, ContextOperation, Conversation,
-		ConversationCreateRequest, ConversationTitleJob, Delegation, Device, Event,
-		File, Goal, IndexDocument, Installation, LoginGrant, ManagedModel, Message,
-		MessageFeedback, MessageFeedbackSnapshotItem, ModelChannel, ModelPrice,
-		OIDCIdentity, QuestionWait, QueueOperation, RequestBody, RequestChange,
-		RequestLog, RequestSetting, ResidentAgent, ResidentEvent, ResidentRetiredRun,
-		Run, Session, SidebarGroup, SidebarVersion, SpecialFile, Submission, TrashFile,
-		TrashItem, TurnInput, UsageMonth, WikiAttachment, WikiComment, WikiMember,
+		BlobTransfer, ChannelBinding, ChannelBotState, ChannelDelivery, ChannelInput,
+		ChannelPairing, ClaraMessageReaction, ClaraMessageReactionCall,
+		ContextOperation, Conversation, ConversationCreateRequest,
+		ConversationTitleJob, Delegation, Device, EmailChange, EmailChangeNotice,
+		Event, File, Goal, IndexDocument, Installation, LoginGrant, ManagedModel,
+		Message, MessageFeedback, MessageFeedbackSnapshotItem, ModelChannel,
+		ModelPrice, OIDCIdentity, Passkey, QuestionWait, QueueOperation, RequestBody,
+		RequestChange, RequestLog, RequestSetting, ResidentAgent, ResidentEvent,
+		ResidentRetiredRun, Run, Session, SidebarGroup, SidebarVersion, SpecialFile,
+		StorageChange, StorageGrant, StorageTerm, Submission, TrashFile, TrashItem,
+		TurnInput, UsageMonth, WikiAttachment, WikiComment, WikiMember, WikiOperation,
 		WikiPage, WikiRevision, WikiSearchDocument, WikiSearchTerm,
 		WikiSpace []ent.Hook
 	}
 	inters struct {
 		APIKey, Account, AccountPreference, AgentContext, AgentContextRunUsage,
 		AuditEntry, AuditSetting, Automation, AutomationMessage, AutomationRun, Blob,
-		BlobTransfer, ChannelBinding, ChannelDelivery, ChannelInput,
-		ClaraMessageReaction, ClaraMessageReactionCall, ContextOperation, Conversation,
-		ConversationCreateRequest, ConversationTitleJob, Delegation, Device, Event,
-		File, Goal, IndexDocument, Installation, LoginGrant, ManagedModel, Message,
-		MessageFeedback, MessageFeedbackSnapshotItem, ModelChannel, ModelPrice,
-		OIDCIdentity, QuestionWait, QueueOperation, RequestBody, RequestChange,
-		RequestLog, RequestSetting, ResidentAgent, ResidentEvent, ResidentRetiredRun,
-		Run, Session, SidebarGroup, SidebarVersion, SpecialFile, Submission, TrashFile,
-		TrashItem, TurnInput, UsageMonth, WikiAttachment, WikiComment, WikiMember,
+		BlobTransfer, ChannelBinding, ChannelBotState, ChannelDelivery, ChannelInput,
+		ChannelPairing, ClaraMessageReaction, ClaraMessageReactionCall,
+		ContextOperation, Conversation, ConversationCreateRequest,
+		ConversationTitleJob, Delegation, Device, EmailChange, EmailChangeNotice,
+		Event, File, Goal, IndexDocument, Installation, LoginGrant, ManagedModel,
+		Message, MessageFeedback, MessageFeedbackSnapshotItem, ModelChannel,
+		ModelPrice, OIDCIdentity, Passkey, QuestionWait, QueueOperation, RequestBody,
+		RequestChange, RequestLog, RequestSetting, ResidentAgent, ResidentEvent,
+		ResidentRetiredRun, Run, Session, SidebarGroup, SidebarVersion, SpecialFile,
+		StorageChange, StorageGrant, StorageTerm, Submission, TrashFile, TrashItem,
+		TurnInput, UsageMonth, WikiAttachment, WikiComment, WikiMember, WikiOperation,
 		WikiPage, WikiRevision, WikiSearchDocument, WikiSearchTerm,
 		WikiSpace []ent.Interceptor
 	}

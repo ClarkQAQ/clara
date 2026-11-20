@@ -63,10 +63,13 @@ type storage struct {
 }
 
 type Entry struct {
-	Path     string
-	Mode     fs.FileMode
-	Size     int64
-	Modified time.Time
+	ID           string
+	Path         string
+	Mode         fs.FileMode
+	Size         int64
+	Modified     time.Time
+	Meta         map[string]any
+	MetaRevision int64
 }
 
 func New(_ context.Context, database *entstore.Store, cfg config.Env) (*Store, error) {
@@ -117,7 +120,7 @@ func (s *ScopedStore) clean(name string) (string, error) {
 		return "", fs.ErrInvalid
 	}
 	switch s.kind {
-	case Space, Skills, Stickers, Knowledge:
+	case Space, Skills, Stickers, Knowledge, sharedSkillSnapshot:
 		return name, nil
 	case Index:
 		if !validIndexPath(name) {
@@ -172,7 +175,7 @@ func (s *ScopedStore) stat(ctx context.Context, client *ent.Client, account, nam
 	if errors.Is(err, fs.ErrNotExist) && s.kind.virtualTextFile() {
 		return Entry{Path: name, Mode: 0600, Modified: time.UnixMilli(0)}, nil
 	}
-	return entry.Entry, err
+	return s.entryView(entry), err
 }
 
 func (s *ScopedStore) List(ctx context.Context, account, name string) ([]Entry, error) {
@@ -212,7 +215,7 @@ func (s *ScopedStore) List(ctx context.Context, account, name string) ([]Entry, 
 			return fmt.Errorf("directory entry limit exceeded")
 		}
 		for _, entry := range files {
-			entries = append(entries, entry.Entry)
+			entries = append(entries, s.entryView(entry))
 		}
 		return nil
 	})
@@ -360,6 +363,11 @@ func (s *storage) writeAccount(ctx context.Context, account string, objects bool
 		if _, err := s.db.LockAccount(ctx, tx, account); err != nil {
 			return fileError(err)
 		}
+		if check, ok := ctx.Value(shareWriteKey{}).(shareWriteCheck); ok {
+			if err := check.verify(ctx, tx.Client(), account); err != nil {
+				return err
+			}
+		}
 		return run(tx)
 	})
 }
@@ -389,14 +397,15 @@ func (s *ScopedStore) write(ctx context.Context, account, name string, body []by
 
 func (s *ScopedStore) WriteStream(ctx context.Context, account, name string, reader io.Reader, mode fs.FileMode, parents, overwrite bool, revision string) (string, error) {
 	if staged, ok := reader.(*uploadBody); ok && s.kind == Space {
-		meta, err := scanContent(ctx, staged, staged.size, io.Discard)
+		var prefix searchPrefix
+		meta, err := scanContent(ctx, staged, staged.size, &prefix)
 		if err != nil {
 			return "", err
 		}
 		if meta.Size != staged.size {
 			return "", io.ErrUnexpectedEOF
 		}
-		return s.writeSource(ctx, account, name, contentSource{contentMeta: meta, stage: staged}, mode, parents, overwrite, revision)
+		return s.writeSource(ctx, account, name, contentSource{contentMeta: meta, stage: staged, searchText: searchableBytes(prefix.Bytes())}, mode, parents, overwrite, revision)
 	}
 	limit := s.maxFile
 	if s.kind == Index {
@@ -448,6 +457,10 @@ func (s *ScopedStore) writeSource(ctx context.Context, account, name string, sou
 		if err := s.validateIndexDocument(name, indexBody); err != nil {
 			return "", err
 		}
+	}
+	searchText, err := contentSearchText(source, indexBody)
+	if err != nil {
+		return "", err
 	}
 	var written string
 	err = s.writeUploads(ctx, account, func(tx *ent.Tx, uploads *[]string) error {
@@ -509,7 +522,7 @@ func (s *ScopedStore) writeSource(ctx context.Context, account, name string, sou
 		if existing && s.kind.virtualTextFile() {
 			mode = previous.Mode
 		}
-		entry := fileEntry{Entry: Entry{Path: name, Mode: mode, Modified: time.UnixMilli(now)}, digest: &key, id: previous.id}
+		entry := fileEntry{Entry: Entry{Path: name, Mode: mode, Modified: time.UnixMilli(now)}, digest: &key, id: previous.id, text: searchText}
 		if !existing {
 			return s.createFiles(ctx, tx, account, []fileEntry{entry})
 		}
@@ -741,6 +754,7 @@ func (s *ScopedStore) moveEntries(ctx context.Context, client *ent.Client, accou
 	}
 	for i := range entries {
 		entry := &entries[i]
+		entry.oldPath = entry.Path
 		entry.Path = to + strings.TrimPrefix(entry.Path, from)
 		if len(entry.Path) > 4096 {
 			return nil, fs.ErrInvalid

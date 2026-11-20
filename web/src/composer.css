@@ -21,7 +21,7 @@
   margin-inline-end: 3px;
   pointer-events: auto;
 }
-.main:has(.ordinary-chat .floating-actions) .topbar {
+.main:has(.chat-workspace:not([data-docked="true"]) .ordinary-chat .floating-actions) .topbar {
   padding-inline-end: 56px;
 }
 .clara-avatar img {
@@ -77,6 +77,19 @@
 .composer-actions[data-above='true'] {
   top: auto;
   bottom: calc(100% + 5px);
+}
+.composer-actions[popover] {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  display: none;
+  color: var(--foreground);
+}
+.composer-actions[popover]:popover-open {
+  display: grid;
+}
+.composer-actions[popover][data-above='true'] {
+  transform: translateY(-100%);
 }
 .composer-action-scroll {
   overflow-y: auto;
@@ -152,12 +165,58 @@
   }
 }
 
+.composer-quick-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: -8px 12px 0;
+  padding: 16px 8px 8px;
+  border-radius: 0 0 16px 16px;
+  background: color-mix(in srgb, var(--panel) 70%, var(--base));
+  color: var(--text-secondary);
+}
+.composer-quick-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  font-size: .93rem;
+  white-space: nowrap;
+}
+.composer-quick-actions button:is(:hover, :focus-visible):enabled {
+  background: var(--hover);
+  color: var(--foreground);
+}
+.composer-quick-actions svg {
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+}
+@media (max-width: 760px) {
+  .composer-quick-actions {
+    margin-inline: 8px;
+    padding-inline: 4px;
+    gap: 0;
+  }
+  .composer-quick-actions button {
+    gap: 6px;
+    padding-inline: 6px;
+  }
+}
+
 /* Home and ordinary chats use a two-row composer. */
 .composer,
 .home .composer {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  width: 100%;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  gap: 16px;
   min-height: 112px;
   padding: 16px 10px 9px;
   border-radius: 28px;
@@ -165,16 +224,28 @@
 }
 .composer textarea,
 .home .composer textarea {
+  width: 100%;
   padding: 0 7px;
   min-height: 30px;
+  max-height: 144px;
+  border: 0;
+  background: transparent;
+  outline: none;
+  resize: none;
   line-height: 1.5;
 }
+.composer:focus-within { border-color: var(--edge); }
+.composer textarea::placeholder { color: var(--muted); }
+
 .composer-tools {
   display: flex;
   align-items: center;
   gap: 6px;
   width: 100%;
   margin-top: auto;
+}
+.composer-spacer {
+  flex: 1;
 }
 .composer-start-tools {
   display: flex;
@@ -205,9 +276,6 @@
   width: 36px;
   height: 36px;
   background: var(--accent);
-}
-.composer .stop-symbol {
-  border-radius: 2px;
 }
 .composer-queue {
   position: relative;

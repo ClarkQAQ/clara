@@ -122,11 +122,22 @@ func (s *Service) Create(ctx context.Context, account, title string, clara bool)
 	return s.CreateInProject(ctx, account, title, clara, "", "")
 }
 
-func (s *Service) CreateInProject(ctx context.Context, account, title string, clara bool, project, request string) (*ent.Conversation, error) {
-	return s.createConversation(ctx, account, title, clara, project, request, false, ModelSelection{})
+func (s *Service) CreateInProject(ctx context.Context, account, title string, clara bool, project, request string, meta ...json.RawMessage) (*ent.Conversation, error) {
+	return s.createConversation(ctx, account, title, clara, project, request, false, ModelSelection{}, meta...)
 }
 
-func (s *Service) createConversation(ctx context.Context, account, title string, clara bool, project, request string, temporary bool, selection ModelSelection) (*ent.Conversation, error) {
+func (s *Service) createConversation(ctx context.Context, account, title string, clara bool, project, request string, temporary bool, selection ModelSelection, metadata ...json.RawMessage) (*ent.Conversation, error) {
+	var rawMeta json.RawMessage
+	if len(metadata) > 0 {
+		rawMeta = metadata[0]
+	}
+	meta, err := normalizeConversationMeta(rawMeta)
+	if err != nil {
+		return nil, err
+	}
+	if clara && !equalConversationMeta(meta, nil) {
+		return nil, ErrInvalid
+	}
 	if (clara && (project != "" || request != "")) || len(request) > 128 {
 		return nil, ErrInvalid
 	}
@@ -147,7 +158,7 @@ func (s *Service) createConversation(ctx context.Context, account, title string,
 		return nil, ErrInvalid
 	}
 	var value *ent.Conversation
-	err := s.DB.Write(ctx, func(tx *ent.Tx) error {
+	err = s.DB.Write(ctx, func(tx *ent.Tx) error {
 		if _, err := s.DB.LockAccount(ctx, tx, account); err != nil {
 			return err
 		}
@@ -155,7 +166,7 @@ func (s *Service) createConversation(ctx context.Context, account, title string,
 			record, err := tx.ConversationCreateRequest.Query().Where(conversationcreaterequest.AccountIDEQ(account),
 				conversationcreaterequest.RequestIDEQ(request)).Only(ctx)
 			if err == nil {
-				if record.Temporary != temporary || record.ProjectID != project || (record.Title != "" && record.Title != title) {
+				if record.Temporary != temporary || record.ProjectID != project || (record.Title != "" && record.Title != title) || !equalConversationMeta(record.Meta, meta) {
 					return ErrInvalid
 				}
 				value, err = ownedConversation(ctx, tx.Client(), account, record.ConversationID)
@@ -185,9 +196,14 @@ func (s *Service) createConversation(ctx context.Context, account, title string,
 				return err
 			}
 		}
+		if err := s.validateConversationMeta(ctx, tx.Client(), &ent.Conversation{
+			AccountID: account, Kind: kind, Temporary: temporary, GroupID: project, Meta: meta,
+		}); err != nil {
+			return err
+		}
 		var err error
 		value, err = createConversationRecord(ctx, tx, id.New("chat"), account, title, kind, project, func(create *ent.ConversationCreate) {
-			create.SetTemporary(temporary).SetAvatarPath(avatar).SetModelAlias(selection.Alias).SetReasoningEffort(selection.Effort)
+			create.SetTemporary(temporary).SetAvatarPath(avatar).SetModelAlias(selection.Alias).SetReasoningEffort(selection.Effort).SetMeta(meta)
 		})
 		if err != nil {
 			return err
@@ -199,7 +215,7 @@ func (s *Service) createConversation(ctx context.Context, account, title string,
 		}
 		if request != "" {
 			if err := tx.ConversationCreateRequest.Create().SetAccountID(account).SetRequestID(request).SetConversationID(value.ID).
-				SetProjectID(project).SetTitle(title).SetTemporary(temporary).Exec(ctx); err != nil {
+				SetProjectID(project).SetTitle(title).SetTemporary(temporary).SetMeta(meta).Exec(ctx); err != nil {
 				return err
 			}
 		}
@@ -243,7 +259,7 @@ func createConversationRecord(ctx context.Context, tx *ent.Tx, key, account, tit
 	return value, nil
 }
 
-func (s *Service) Update(ctx context.Context, account, conversation string, title *string, archived, hide *bool, manager bool) (*ent.Conversation, error) {
+func (s *Service) Update(ctx context.Context, account, conversation string, title *string, archived, hide *bool, manager bool, metaPatch ...json.RawMessage) (*ent.Conversation, error) {
 	var value *ent.Conversation
 	err := s.DB.Write(ctx, func(tx *ent.Tx) error {
 		if archived != nil && *archived {
@@ -294,9 +310,21 @@ func (s *Service) Update(ctx context.Context, account, conversation string, titl
 			}
 			value.HideDetails = *hide
 		}
+		if len(metaPatch) > 0 && len(metaPatch[0]) > 0 {
+			value.Meta, err = mergeConversationMeta(value.Meta, metaPatch[0])
+			if err != nil {
+				return err
+			}
+			if err := s.validateConversationMeta(ctx, tx.Client(), value); err != nil {
+				return err
+			}
+		}
+		if len(value.Meta) == 0 {
+			value.Meta = json.RawMessage("{}")
+		}
 		value.UpdatedAt = now()
 		if err := tx.Conversation.UpdateOneID(conversation).SetTitle(value.Title).SetArchived(value.Archived).
-			SetHideDetails(value.HideDetails).SetUpdatedAt(value.UpdatedAt).Exec(ctx); err != nil {
+			SetHideDetails(value.HideDetails).SetUpdatedAt(value.UpdatedAt).SetMeta(value.Meta).Exec(ctx); err != nil {
 			return err
 		}
 		if !value.Temporary {
@@ -581,9 +609,13 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 		if err := validateAttachmentFiles(ctx, tx, account, files); err != nil {
 			return err
 		}
+		knowledgeContext, err := ConversationKnowledgeContext(value)
+		if err != nil {
+			return err
+		}
 		createdAt := now()
 		incoming, err := tx.Message.Create().SetKey(messageID).SetConversationID(conversation).SetTurnID(turn).
-			SetRole(role).SetBody(text).SetReplyTo(reply).SetAttachments(attachments).SetCreatedAt(createdAt).Save(ctx)
+			SetRole(role).SetBody(text).SetReplyTo(reply).SetAttachments(attachments).SetKnowledgeContext(encodeKnowledgeContext(knowledgeContext)).SetCreatedAt(createdAt).Save(ctx)
 		if err != nil {
 			return err
 		}

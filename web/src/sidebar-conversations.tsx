@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState, type DragEvent, type MouseEvent } from 'react'
 import {
-  Archive, ArrowDown, ArrowDownUp, ArrowUp, ChevronRight, Eye, Folder, GripVertical, HelpCircle, List,
-  LoaderCircle, Lock, MessageCircle, MoreHorizontal, PanelLeft, Pin, PinOff, Plus,
-  Settings, SlidersHorizontal, SquarePen, Trash2, Unlock,
+  Archive, ArrowDown, ArrowDownUp, ArrowUp, Eye, GripVertical, HelpCircle, List,
+  LoaderCircle, Lock, MessageCircle, PinOff, Settings, Trash2, Unlock,
 } from 'lucide-react'
 import { api } from './api'
 import type { ConversationIndicator } from './conversation-activity'
 import { ConfirmAction, type ConfirmActionOptions } from './dialog'
+import {
+  ChevronRightIcon, ComposeIcon, DotsIcon, FolderIcon, PinFilledIcon, PinIcon, PlusIcon,
+  SettingsSliderIcon, SidebarIcon,
+} from './openai-icons'
 import { usePreferences } from './preferences'
 import { ProjectIcon, ProjectSettingsDialog, type ProjectSettings } from './project-settings'
 import { SidebarMenu, type SidebarMenuItem } from './sidebar-menu'
@@ -255,8 +258,8 @@ export function SidebarConversations({
 
   function settingsMenu(section: 'projects' | 'recent'): SidebarMenuItem[] {
     const root: SidebarMenuItem[] = [{
-      id: 'arrange', label: '整理侧边栏', icon: <PanelLeft />, items: [
-        { id: 'split', label: '分项目显示', icon: <Folder />, checked: settings.showGroups,
+      id: 'arrange', label: '整理侧边栏', icon: <SidebarIcon />, items: [
+        { id: 'split', label: '分项目显示', icon: <FolderIcon />, checked: settings.showGroups,
           action: () => run(() => setSidebar({ ...settings, showGroups: true })) },
         { id: 'combined', label: '合并显示', icon: <List />, checked: !settings.showGroups,
           action: () => run(() => setSidebar({ ...settings, showGroups: false })) },
@@ -280,7 +283,7 @@ export function SidebarConversations({
           action: () => run(() => setSidebar({ ...settings, showPinned: !settings.showPinned })) },
       ]
       if (settings.showGroups) display.unshift(
-        { id: 'project-chats', label: '项目中的聊天', icon: <Folder />, checked: !settings.hideProjectChats, checkbox: true,
+        { id: 'project-chats', label: '项目中的聊天', icon: <FolderIcon />, checked: !settings.hideProjectChats, checkbox: true,
           action: () => run(() => setSidebar({ ...settings, hideProjectChats: !settings.hideProjectChats })) },
         { id: 'empty-projects', label: '空项目', checked: settings.showEmptyGroups, checkbox: true,
           action: () => run(() => setSidebar({ ...settings, showEmptyGroups: !settings.showEmptyGroups })) },
@@ -300,7 +303,7 @@ export function SidebarConversations({
       run(() => mutate(version => api.reorderSidebar({ version, groupIds })))
     }
     return [
-      { id: 'pin-project', label: project.pinned ? '取消置顶项目' : '置顶项目', icon: project.pinned ? <PinOff /> : <Pin />,
+      { id: 'pin-project', label: project.pinned ? '取消置顶项目' : '置顶项目', icon: project.pinned ? <PinOff /> : <PinIcon />,
         action: () => run(async () => {
           await putProject({ ...project, pinned: !project.pinned })
           if (!project.pinned) setSections(previous => ({ ...previous, pinned: true }))
@@ -333,8 +336,8 @@ export function SidebarConversations({
       run(() => mutate(version => api.reorderSidebar({ version, conversationIds })))
     }
     const root: SidebarMenuItem[] = [
-      { id: 'rename', label: '重命名', icon: <SquarePen />, disabled: item.locked, action: () => { closeMenu(true); rename(item) } },
-      { id: 'pin', label: item.pinned ? '取消置顶' : '置顶', icon: item.pinned ? <PinOff /> : <Pin />,
+      { id: 'rename', label: '重命名', icon: <ComposeIcon />, disabled: item.locked, action: () => { closeMenu(true); rename(item) } },
+      { id: 'pin', label: item.pinned ? '取消置顶' : '置顶', icon: item.pinned ? <PinOff /> : <PinIcon />,
         action: () => run(() => togglePin(item)) },
       { id: 'lock', label: item.locked ? '解锁聊天' : '锁定聊天', icon: item.locked ? <Unlock /> : <Lock />,
         action: () => run(() => api.setConversationLocked({ id: item.id, locked: !item.locked })) },
@@ -360,7 +363,7 @@ export function SidebarConversations({
       } },
     )
     if (groups.length) root.push({
-      id: 'move', label: '移至项目', icon: <Folder />, separated: true, disabled: item.locked, items: [
+      id: 'move', label: '移至项目', icon: <FolderIcon />, separated: true, disabled: item.locked, items: [
         { id: 'unassigned', label: '无项目', checked: !assigned(item), action: () => run(() => move(item.id, '')) },
         ...groups.map(project => ({
           id: project.id, label: project.title, icon: <ProjectIcon project={project} />, checked: item.groupId === project.id,
@@ -377,7 +380,7 @@ export function SidebarConversations({
     return <div className="nav-caption recent-heading sidebar-section-heading" data-open={menuOpen}>
       <button className="sidebar-section-toggle" type="button" aria-expanded={open} aria-controls={'sidebar-section-' + section}
         onClick={() => setSections(previous => ({ ...previous, [section]: !previous[section] }))}>
-        {title}<ChevronRight aria-hidden="true" />
+        {title}<ChevronRightIcon />
       </button>
       {children && <div className="heading-actions">{children}</div>}
     </div>
@@ -387,7 +390,7 @@ export function SidebarConversations({
     const open = menu?.kind === 'settings' && menu.section === section
     return <TooltipButton className="icon" label={section === 'projects' ? '项目显示设置' : '整理侧边栏'}
       aria-haspopup="menu" aria-expanded={open} disabled={!projects || !ready || busy}
-      onClick={event => toggleMenu({ anchor: event.currentTarget, kind: 'settings', section })}><SlidersHorizontal /></TooltipButton>
+      onClick={event => toggleMenu({ anchor: event.currentTarget, kind: 'settings', section })}><SettingsSliderIcon /></TooltipButton>
   }
 
   function conversationRows(items: Conversation[], section: RowSection) {
@@ -412,11 +415,11 @@ export function SidebarConversations({
           {!status && item.locked && <Lock className="sidebar-row-status" role="img" aria-label="聊天已锁定" />}
           <TooltipButton className="icon sidebar-pin-button" label={(item.pinned ? '取消置顶 ' : '置顶 ') + item.title}
             tooltip={item.pinned ? '取消置顶' : '置顶'} aria-pressed={item.pinned} disabled={busy}
-            onClick={() => run(() => togglePin(item))}><Pin /></TooltipButton>
+            onClick={() => run(() => togglePin(item))}>{item.pinned ? <PinFilledIcon /> : <PinIcon />}</TooltipButton>
           <TooltipButton className="icon" label={'会话选项 ' + item.title} tooltip="会话选项"
             aria-haspopup="menu" aria-expanded={open} disabled={busy}
             onClick={event => toggleMenu({ anchor: event.currentTarget, kind: 'conversation', item: item.id, section })}>
-            <MoreHorizontal />
+            <DotsIcon />
           </TooltipButton>
         </div>
       </div>
@@ -438,15 +441,15 @@ export function SidebarConversations({
         <TooltipButton className="sidebar-project-toggle" aria-expanded={!project.collapsed}
           aria-controls={'sidebar-project-' + project.id} label={project.title} disabled={busy}
           onClick={() => run(() => putProject({ ...project, collapsed: !project.collapsed }))}>
-          <span className="sidebar-project-symbol"><ProjectIcon project={project} /><ChevronRight aria-hidden="true" /></span>
+          <span className="sidebar-project-symbol"><ProjectIcon project={project} expanded={!project.collapsed} /><ChevronRightIcon /></span>
           <span>{project.title}</span>
         </TooltipButton>
         <div className="sidebar-row-trailing">
           <TooltipButton className="icon" label={'项目选项 ' + project.title} tooltip="项目选项"
             aria-haspopup="menu" aria-expanded={open} disabled={busy}
-            onClick={event => toggleMenu({ anchor: event.currentTarget, kind: 'project', item: project.id })}><MoreHorizontal /></TooltipButton>
+            onClick={event => toggleMenu({ anchor: event.currentTarget, kind: 'project', item: project.id })}><DotsIcon /></TooltipButton>
           <TooltipButton className="icon" label={'在项目中开始聊天 ' + project.title} tooltip="在项目中开始聊天"
-            disabled={busy} onClick={() => run(() => beginProjectChat(project))}><SquarePen /></TooltipButton>
+            disabled={busy} onClick={() => run(() => beginProjectChat(project))}><ComposeIcon /></TooltipButton>
         </div>
       </div>
       <div id={'sidebar-project-' + project.id} className="sidebar-project-chats" hidden={project.collapsed}>
@@ -475,7 +478,7 @@ export function SidebarConversations({
       {heading('projects', '项目', <>
         {settingsButton('projects')}
         <TooltipButton className="icon" label="创建项目" disabled={!projects || busy}
-          onClick={() => { closeMenu(); setEditing({}) }}><Plus /></TooltipButton>
+          onClick={() => { closeMenu(); setEditing({}) }}><PlusIcon /></TooltipButton>
       </>)}
       <div id="sidebar-section-projects" hidden={!sections.projects}>
         {shownProjects.map(projectRow)}
@@ -488,7 +491,7 @@ export function SidebarConversations({
       onDrop={event => void dropOn(event, { kind: 'recent' })}>
       {heading('recent', '最近', <>
         {settingsButton('recent')}
-        <TooltipButton className="icon new-conversation" label="新聊天" onClick={newChat}><SquarePen /></TooltipButton>
+        <TooltipButton className="icon new-conversation" label="新聊天" onClick={newChat}><ComposeIcon /></TooltipButton>
       </>)}
       <div id="sidebar-section-recent" hidden={!sections.recent}>
         {conversationRows(recent, { kind: 'recent' })}

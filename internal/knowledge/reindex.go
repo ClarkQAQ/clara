@@ -65,13 +65,13 @@ func (s *Service) repairSearchPage(ctx context.Context, spaceID, pageID string) 
 		if err != nil || indexed {
 			return err
 		}
-		body, err := writer.Read(pageVersionPath(spaceID, pageID, page.Revision))
+		doc, err := readPageDocument(writer, spaceID, pageID)
 		if err != nil {
 			contentError = fmt.Errorf("repair wiki search projection for %q: %w", pageID, err)
 			return contentError
 		}
 		current := toPage(page)
-		current.Markdown = string(body)
+		current.Markdown = doc.body
 		if err := s.indexPage(ctx, tx, &current); err != nil {
 			return err
 		}

@@ -122,7 +122,7 @@ func (s *Service) Recall(ctx context.Context, account, current string, in Messag
 			}
 			root = workspaceRoot(project)
 			temporary = chat.Temporary
-			if temporary || chat.KnowledgePageID != "" {
+			if temporary {
 				scope = chat.ID
 			}
 		}
@@ -229,8 +229,6 @@ func recallRows(ctx context.Context, client *ent.Client, account, scope string, 
 	chats := client.Conversation.Query().Where(conversation.AccountIDEQ(account), conversation.TemporaryEQ(temporary))
 	if scope != "" {
 		chats.Where(conversation.IDEQ(scope))
-	} else {
-		chats.Where(conversation.KnowledgePageIDEQ(""))
 	}
 	rows := chats.QueryMessages().Where(message.RoleIn("user", "assistant", "clara", "channel", "attachment"))
 	if in.Owner != "" {

@@ -1,6 +1,8 @@
 package schema
 
 import (
+	"encoding/json"
+
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema"
@@ -49,6 +51,7 @@ func (Conversation) Fields() []ent.Field {
 		field.Int64("branch_after_message_sequence").Default(0),
 		field.String("knowledge_space_id").Default(""),
 		field.String("knowledge_page_id").Default(""),
+		field.JSON("meta", json.RawMessage{}).Optional().Default(json.RawMessage("{}")),
 	}
 }
 

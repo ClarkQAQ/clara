@@ -12,8 +12,6 @@ import (
 	"clara-cloud/internal/blob"
 	v1 "clara-cloud/internal/rpc/clara/v1"
 	"connectrpc.com/connect"
-	"github.com/BurntSushi/toml"
-	"gopkg.in/yaml.v3"
 )
 
 func (s *Server) ListSkills(ctx context.Context, req *connect.Request[v1.ListSkillsRequest], stream *connect.ServerStream[v1.ListSkillsResponse]) error {
@@ -29,6 +27,7 @@ func (s *Server) ListSkills(ctx context.Context, req *connect.Request[v1.ListSki
 
 type managedSkill struct {
 	ID          string `json:"id"`
+	EntryID     string `json:"entryId"`
 	Name        string `json:"name"`
 	Description string `json:"description"`
 	Path        string `json:"path"`
@@ -39,7 +38,7 @@ type managedSkill struct {
 
 func skillSummary(ctx context.Context, store *blob.ScopedStore, account string, item blob.Entry) (managedSkill, error) {
 	id := path.Base(item.Path)
-	result := managedSkill{ID: id, Name: id, Path: agentfs.SkillsRoot + item.Path,
+	result := managedSkill{ID: id, EntryID: item.ID, Name: id, Path: agentfs.SkillsRoot + item.Path,
 		Size: item.Size, ModifiedAt: item.Modified.UnixMilli()}
 	if !item.Mode.IsDir() {
 		return result, nil
@@ -79,6 +78,15 @@ func (s *Server) streamSkills(ctx context.Context, account string, emit func([]*
 		return err
 	}
 	batch := make([]*v1.Skill, 0, 32)
+	add := func(skill *v1.Skill) error {
+		batch = append(batch, skill)
+		if len(batch) < cap(batch) {
+			return nil
+		}
+		err := emit(batch)
+		batch = make([]*v1.Skill, 0, 32)
+		return err
+	}
 	for _, entry := range entries {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -90,12 +98,34 @@ func (s *Server) streamSkills(ctx context.Context, account string, emit func([]*
 		if !skill.Valid {
 			continue
 		}
-		batch = append(batch, &v1.Skill{Name: skill.Name, Description: skill.Description, Path: skill.Path})
-		if len(batch) == 32 {
-			if err := emit(batch); err != nil {
-				return err
-			}
-			batch = make([]*v1.Skill, 0, 32)
+		if err := add(&v1.Skill{Name: skill.Name, Description: skill.Description, Path: skill.Path}); err != nil {
+			return err
+		}
+	}
+	shared, err := s.Blobs.SharedSkillRoots(ctx, account)
+	if err != nil {
+		return err
+	}
+	for _, skill := range shared {
+		body, _, err := s.Blobs.SharedSkillReadVersion(ctx, account, path.Base(skill.Virtual), "/SKILL.md")
+		if errors.Is(err, fs.ErrNotExist) || errors.Is(err, blob.ErrVersionConflict) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		definition := &v1.Skill{Name: skill.Name, Path: path.Join(skill.Virtual, "SKILL.md")}
+		if definition.Name == "" {
+			definition.Name = path.Base(skill.Virtual)
+		}
+		readSkillHeader(body, definition)
+		if definition.Description == "" {
+			definition.Description = "共享技能"
+		} else {
+			definition.Description += " · 共享技能"
+		}
+		if err := add(definition); err != nil {
+			return err
 		}
 	}
 	if err := ctx.Err(); err != nil {
@@ -146,29 +176,13 @@ func (s *Server) manageSkills(w http.ResponseWriter, r *http.Request, account st
 }
 
 func readSkillHeader(body []byte, skill *v1.Skill) {
-	text := strings.TrimPrefix(string(body[:min(len(body), 8192)]), "\ufeff")
-	lines := strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n")
-	delimiter := strings.TrimSpace(lines[0])
-	if delimiter != "---" && delimiter != "+++" {
+	var header struct{ Name, Description string }
+	if !blob.ReadFrontmatter(string(body), 8192, &header) {
 		return
 	}
-	for i := 1; i < len(lines); i++ {
-		if strings.TrimSpace(lines[i]) != delimiter {
-			continue
-		}
-		var header struct{ Name, Description string }
-		decode := yaml.Unmarshal
-		if delimiter == "+++" {
-			decode = toml.Unmarshal
-		}
-		if decode([]byte(strings.Join(lines[1:i], "\n")), &header) != nil {
-			return
-		}
-		if name := strings.TrimSpace(header.Name); name != "" && len([]rune(name)) <= 120 {
-			skill.Name = name
-		}
-		description := []rune(strings.Join(strings.Fields(header.Description), " "))
-		skill.Description = string(description[:min(len(description), 1024)])
-		return
+	if name := strings.TrimSpace(header.Name); name != "" && len([]rune(name)) <= 120 {
+		skill.Name = name
 	}
+	description := []rune(strings.Join(strings.Fields(header.Description), " "))
+	skill.Description = string(description[:min(len(description), 1024)])
 }

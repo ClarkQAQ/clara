@@ -20,6 +20,8 @@ const (
 	FieldPlatform = "platform"
 	// FieldPeer holds the string denoting the peer field in the database.
 	FieldPeer = "peer"
+	// FieldBotID holds the string denoting the bot_id field in the database.
+	FieldBotID = "bot_id"
 	// FieldCredential holds the string denoting the credential field in the database.
 	FieldCredential = "credential"
 	// FieldCredentialHash holds the string denoting the credential_hash field in the database.
@@ -56,6 +58,7 @@ var Columns = []string{
 	FieldAccountID,
 	FieldPlatform,
 	FieldPeer,
+	FieldBotID,
 	FieldCredential,
 	FieldCredentialHash,
 	FieldEnabled,
@@ -73,6 +76,8 @@ func ValidColumn(column string) bool {
 }
 
 var (
+	// DefaultBotID holds the default value on creation for the "bot_id" field.
+	DefaultBotID string
 	// DefaultCursor holds the default value on creation for the "cursor" field.
 	DefaultCursor string
 	// IDValidator is a validator for the "id" field. It is called by the builders before save.
@@ -124,6 +129,11 @@ func ByPlatform(opts ...sql.OrderTermOption) OrderOption {
 // ByPeer orders the results by the peer field.
 func ByPeer(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldPeer, opts...).ToFunc()
+}
+
+// ByBotID orders the results by the bot_id field.
+func ByBotID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldBotID, opts...).ToFunc()
 }
 
 // ByCredentialHash orders the results by the credential_hash field.

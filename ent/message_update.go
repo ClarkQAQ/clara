@@ -149,6 +149,24 @@ func (_u *MessageUpdate) ClearKnowledgeReferences() *MessageUpdate {
 	return _u
 }
 
+// SetKnowledgeContext sets the "knowledge_context" field.
+func (_u *MessageUpdate) SetKnowledgeContext(v jsontext.Value) *MessageUpdate {
+	_u.mutation.SetKnowledgeContext(v)
+	return _u
+}
+
+// AppendKnowledgeContext appends value to the "knowledge_context" field.
+func (_u *MessageUpdate) AppendKnowledgeContext(v jsontext.Value) *MessageUpdate {
+	_u.mutation.AppendKnowledgeContext(v)
+	return _u
+}
+
+// ClearKnowledgeContext clears the value of the "knowledge_context" field.
+func (_u *MessageUpdate) ClearKnowledgeContext() *MessageUpdate {
+	_u.mutation.ClearKnowledgeContext()
+	return _u
+}
+
 // SetCreatedAt sets the "created_at" field.
 func (_u *MessageUpdate) SetCreatedAt(v int64) *MessageUpdate {
 	_u.mutation.ResetCreatedAt()
@@ -563,6 +581,17 @@ func (_u *MessageUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if _u.mutation.KnowledgeReferencesCleared() {
 		_spec.ClearField(message.FieldKnowledgeReferences, field.TypeJSON)
 	}
+	if value, ok := _u.mutation.KnowledgeContext(); ok {
+		_spec.SetField(message.FieldKnowledgeContext, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedKnowledgeContext(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, message.FieldKnowledgeContext, value)
+		})
+	}
+	if _u.mutation.KnowledgeContextCleared() {
+		_spec.ClearField(message.FieldKnowledgeContext, field.TypeJSON)
+	}
 	if value, ok := _u.mutation.CreatedAt(); ok {
 		_spec.SetField(message.FieldCreatedAt, field.TypeInt64, value)
 	}
@@ -918,6 +947,24 @@ func (_u *MessageUpdateOne) AppendKnowledgeReferences(v jsontext.Value) *Message
 // ClearKnowledgeReferences clears the value of the "knowledge_references" field.
 func (_u *MessageUpdateOne) ClearKnowledgeReferences() *MessageUpdateOne {
 	_u.mutation.ClearKnowledgeReferences()
+	return _u
+}
+
+// SetKnowledgeContext sets the "knowledge_context" field.
+func (_u *MessageUpdateOne) SetKnowledgeContext(v jsontext.Value) *MessageUpdateOne {
+	_u.mutation.SetKnowledgeContext(v)
+	return _u
+}
+
+// AppendKnowledgeContext appends value to the "knowledge_context" field.
+func (_u *MessageUpdateOne) AppendKnowledgeContext(v jsontext.Value) *MessageUpdateOne {
+	_u.mutation.AppendKnowledgeContext(v)
+	return _u
+}
+
+// ClearKnowledgeContext clears the value of the "knowledge_context" field.
+func (_u *MessageUpdateOne) ClearKnowledgeContext() *MessageUpdateOne {
+	_u.mutation.ClearKnowledgeContext()
 	return _u
 }
 
@@ -1364,6 +1411,17 @@ func (_u *MessageUpdateOne) sqlSave(ctx context.Context) (_node *Message, err er
 	}
 	if _u.mutation.KnowledgeReferencesCleared() {
 		_spec.ClearField(message.FieldKnowledgeReferences, field.TypeJSON)
+	}
+	if value, ok := _u.mutation.KnowledgeContext(); ok {
+		_spec.SetField(message.FieldKnowledgeContext, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedKnowledgeContext(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, message.FieldKnowledgeContext, value)
+		})
+	}
+	if _u.mutation.KnowledgeContextCleared() {
+		_spec.ClearField(message.FieldKnowledgeContext, field.TypeJSON)
 	}
 	if value, ok := _u.mutation.CreatedAt(); ok {
 		_spec.SetField(message.FieldCreatedAt, field.TypeInt64, value)

@@ -164,6 +164,18 @@ func (f ChannelBindingFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Val
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ChannelBindingMutation", m)
 }
 
+// The ChannelBotStateFunc type is an adapter to allow the use of ordinary
+// function as ChannelBotState mutator.
+type ChannelBotStateFunc func(context.Context, *ent.ChannelBotStateMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f ChannelBotStateFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.ChannelBotStateMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ChannelBotStateMutation", m)
+}
+
 // The ChannelDeliveryFunc type is an adapter to allow the use of ordinary
 // function as ChannelDelivery mutator.
 type ChannelDeliveryFunc func(context.Context, *ent.ChannelDeliveryMutation) (ent.Value, error)
@@ -186,6 +198,18 @@ func (f ChannelInputFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ChannelInputMutation", m)
+}
+
+// The ChannelPairingFunc type is an adapter to allow the use of ordinary
+// function as ChannelPairing mutator.
+type ChannelPairingFunc func(context.Context, *ent.ChannelPairingMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f ChannelPairingFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.ChannelPairingMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ChannelPairingMutation", m)
 }
 
 // The ClaraMessageReactionFunc type is an adapter to allow the use of ordinary
@@ -282,6 +306,30 @@ func (f DeviceFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, erro
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.DeviceMutation", m)
+}
+
+// The EmailChangeFunc type is an adapter to allow the use of ordinary
+// function as EmailChange mutator.
+type EmailChangeFunc func(context.Context, *ent.EmailChangeMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f EmailChangeFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.EmailChangeMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.EmailChangeMutation", m)
+}
+
+// The EmailChangeNoticeFunc type is an adapter to allow the use of ordinary
+// function as EmailChangeNotice mutator.
+type EmailChangeNoticeFunc func(context.Context, *ent.EmailChangeNoticeMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f EmailChangeNoticeFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.EmailChangeNoticeMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.EmailChangeNoticeMutation", m)
 }
 
 // The EventFunc type is an adapter to allow the use of ordinary
@@ -438,6 +486,18 @@ func (f OIDCIdentityFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.OIDCIdentityMutation", m)
+}
+
+// The PasskeyFunc type is an adapter to allow the use of ordinary
+// function as Passkey mutator.
+type PasskeyFunc func(context.Context, *ent.PasskeyMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f PasskeyFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.PasskeyMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.PasskeyMutation", m)
 }
 
 // The QuestionWaitFunc type is an adapter to allow the use of ordinary
@@ -608,6 +668,42 @@ func (f SpecialFileFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value,
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.SpecialFileMutation", m)
 }
 
+// The StorageChangeFunc type is an adapter to allow the use of ordinary
+// function as StorageChange mutator.
+type StorageChangeFunc func(context.Context, *ent.StorageChangeMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f StorageChangeFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.StorageChangeMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.StorageChangeMutation", m)
+}
+
+// The StorageGrantFunc type is an adapter to allow the use of ordinary
+// function as StorageGrant mutator.
+type StorageGrantFunc func(context.Context, *ent.StorageGrantMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f StorageGrantFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.StorageGrantMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.StorageGrantMutation", m)
+}
+
+// The StorageTermFunc type is an adapter to allow the use of ordinary
+// function as StorageTerm mutator.
+type StorageTermFunc func(context.Context, *ent.StorageTermMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f StorageTermFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.StorageTermMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.StorageTermMutation", m)
+}
+
 // The SubmissionFunc type is an adapter to allow the use of ordinary
 // function as Submission mutator.
 type SubmissionFunc func(context.Context, *ent.SubmissionMutation) (ent.Value, error)
@@ -702,6 +798,18 @@ func (f WikiMemberFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, 
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.WikiMemberMutation", m)
+}
+
+// The WikiOperationFunc type is an adapter to allow the use of ordinary
+// function as WikiOperation mutator.
+type WikiOperationFunc func(context.Context, *ent.WikiOperationMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f WikiOperationFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.WikiOperationMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.WikiOperationMutation", m)
 }
 
 // The WikiPageFunc type is an adapter to allow the use of ordinary

@@ -37,6 +37,8 @@ type Message struct {
 	Attachments jsontext.Value `json:"attachments,omitempty"`
 	// KnowledgeReferences holds the value of the "knowledge_references" field.
 	KnowledgeReferences jsontext.Value `json:"knowledge_references,omitempty"`
+	// KnowledgeContext holds the value of the "knowledge_context" field.
+	KnowledgeContext jsontext.Value `json:"knowledge_context,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
 	CreatedAt int64 `json:"created_at,omitempty"`
 	// Disliked holds the value of the "disliked" field.
@@ -140,7 +142,7 @@ func (*Message) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case message.FieldAttachments, message.FieldKnowledgeReferences:
+		case message.FieldAttachments, message.FieldKnowledgeReferences, message.FieldKnowledgeContext:
 			values[i] = new([]byte)
 		case message.FieldDisliked, message.FieldPlanProposal:
 			values[i] = new(sql.NullBool)
@@ -219,6 +221,14 @@ func (_m *Message) assignValues(columns []string, values []any) error {
 			} else if value != nil && len(*value) > 0 {
 				if err := json.Unmarshal(*value, &_m.KnowledgeReferences); err != nil {
 					return fmt.Errorf("unmarshal field knowledge_references: %w", err)
+				}
+			}
+		case message.FieldKnowledgeContext:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field knowledge_context", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.KnowledgeContext); err != nil {
+					return fmt.Errorf("unmarshal field knowledge_context: %w", err)
 				}
 			}
 		case message.FieldCreatedAt:
@@ -377,6 +387,9 @@ func (_m *Message) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("knowledge_references=")
 	builder.WriteString(fmt.Sprintf("%v", _m.KnowledgeReferences))
+	builder.WriteString(", ")
+	builder.WriteString("knowledge_context=")
+	builder.WriteString(fmt.Sprintf("%v", _m.KnowledgeContext))
 	builder.WriteString(", ")
 	builder.WriteString("created_at=")
 	builder.WriteString(fmt.Sprintf("%v", _m.CreatedAt))

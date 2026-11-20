@@ -9,6 +9,7 @@ package clarav1
 import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	structpb "google.golang.org/protobuf/types/known/structpb"
 	reflect "reflect"
 	sync "sync"
 	unsafe "unsafe"
@@ -280,8 +281,10 @@ type Conversation struct {
 	BranchSourceTitle string `protobuf:"bytes,20,opt,name=branch_source_title,json=branchSourceTitle,proto3" json:"branch_source_title,omitempty"`
 	// 分支中最后一条继承消息的序号。
 	BranchAfterMessageSequence int64 `protobuf:"varint,21,opt,name=branch_after_message_sequence,json=branchAfterMessageSequence,proto3" json:"branch_after_message_sequence,omitempty"`
-	unknownFields              protoimpl.UnknownFields
-	sizeCache                  protoimpl.SizeCache
+	// 会话的可扩展元信息。未知字段保留，已知 context 描述默认知识空间。
+	Meta          *structpb.Struct `protobuf:"bytes,22,opt,name=meta,proto3" json:"meta,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Conversation) Reset() {
@@ -452,6 +455,13 @@ func (x *Conversation) GetBranchAfterMessageSequence() int64 {
 		return x.BranchAfterMessageSequence
 	}
 	return 0
+}
+
+func (x *Conversation) GetMeta() *structpb.Struct {
+	if x != nil {
+		return x.Meta
+	}
+	return nil
 }
 
 // 消息关联的工作空间文件。
@@ -758,8 +768,10 @@ type ChatMessage struct {
 	// 反馈版本，可用于识别较新的变更。
 	FeedbackRevision    int64                 `protobuf:"varint,18,opt,name=feedback_revision,json=feedbackRevision,proto3" json:"feedback_revision,omitempty"`
 	KnowledgeReferences []*KnowledgeReference `protobuf:"bytes,19,rep,name=knowledge_references,json=knowledgeReferences,proto3" json:"knowledge_references,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	// 提交时冻结的知识空间和页面上下文。
+	KnowledgeContext *KnowledgeReference `protobuf:"bytes,20,opt,name=knowledge_context,json=knowledgeContext,proto3" json:"knowledge_context,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *ChatMessage) Reset() {
@@ -921,6 +933,13 @@ func (x *ChatMessage) GetFeedbackRevision() int64 {
 func (x *ChatMessage) GetKnowledgeReferences() []*KnowledgeReference {
 	if x != nil {
 		return x.KnowledgeReferences
+	}
+	return nil
+}
+
+func (x *ChatMessage) GetKnowledgeContext() *KnowledgeReference {
+	if x != nil {
+		return x.KnowledgeContext
 	}
 	return nil
 }
@@ -2277,7 +2296,9 @@ type CreateConversationRequest struct {
 	// 普通会话创建的幂等键。重试同一次创建时复用。
 	RequestId string `protobuf:"bytes,4,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
 	// 是否创建临时普通会话。临时会话不能放入项目分组。
-	Temporary     bool `protobuf:"varint,5,opt,name=temporary,proto3" json:"temporary,omitempty"`
+	Temporary bool `protobuf:"varint,5,opt,name=temporary,proto3" json:"temporary,omitempty"`
+	// 初始元信息，参与创建幂等比较。
+	Meta          *structpb.Struct `protobuf:"bytes,6,opt,name=meta,proto3" json:"meta,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2345,6 +2366,13 @@ func (x *CreateConversationRequest) GetTemporary() bool {
 		return x.Temporary
 	}
 	return false
+}
+
+func (x *CreateConversationRequest) GetMeta() *structpb.Struct {
+	if x != nil {
+		return x.Meta
+	}
+	return nil
 }
 
 // 会话创建或常驻会话获取结果。
@@ -2578,7 +2606,9 @@ type UpdateConversationRequest struct {
 	// 是否归档普通会话。省略时保留原值。
 	Archived *bool `protobuf:"varint,3,opt,name=archived,proto3,oneof" json:"archived,omitempty"`
 	// 是否隐藏常驻 Clara 的执行详情。省略时保留原值。
-	HideDetails   *bool `protobuf:"varint,4,opt,name=hide_details,json=hideDetails,proto3,oneof" json:"hide_details,omitempty"`
+	HideDetails *bool `protobuf:"varint,4,opt,name=hide_details,json=hideDetails,proto3,oneof" json:"hide_details,omitempty"`
+	// JSON Merge Patch：对象递归合并，null 删除字段，数组整体替换。
+	MetaPatch     *structpb.Struct `protobuf:"bytes,5,opt,name=meta_patch,json=metaPatch,proto3" json:"meta_patch,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2639,6 +2669,13 @@ func (x *UpdateConversationRequest) GetHideDetails() bool {
 		return *x.HideDetails
 	}
 	return false
+}
+
+func (x *UpdateConversationRequest) GetMetaPatch() *structpb.Struct {
+	if x != nil {
+		return x.MetaPatch
+	}
+	return nil
 }
 
 // 更新指定字段后的会话。
@@ -3327,10 +3364,14 @@ type SendMessageRequest struct {
 	WithdrawnMessageId string `protobuf:"bytes,12,opt,name=withdrawn_message_id,json=withdrawnMessageId,proto3" json:"withdrawn_message_id,omitempty"`
 	// 本轮显式选择的团队知识来源。
 	KnowledgeReferences []*KnowledgeReference `protobuf:"bytes,13,rep,name=knowledge_references,json=knowledgeReferences,proto3" json:"knowledge_references,omitempty"`
-	// 在绑定页面的私有会话中为本轮授予该页写权限。
+	// 旧客户端兼容字段；资料写权限由账户角色和运行模式决定，不再授予每轮权限。
+	//
+	// Deprecated: Marked as deprecated in clara/v1/conversations.proto.
 	KnowledgeEdit bool `protobuf:"varint,14,opt,name=knowledge_edit,json=knowledgeEdit,proto3" json:"knowledge_edit,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// 显式知识上下文。省略时冻结会话默认值，空消息表示本条不使用默认上下文。
+	KnowledgeContext *KnowledgeReference `protobuf:"bytes,15,opt,name=knowledge_context,json=knowledgeContext,proto3" json:"knowledge_context,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *SendMessageRequest) Reset() {
@@ -3454,11 +3495,19 @@ func (x *SendMessageRequest) GetKnowledgeReferences() []*KnowledgeReference {
 	return nil
 }
 
+// Deprecated: Marked as deprecated in clara/v1/conversations.proto.
 func (x *SendMessageRequest) GetKnowledgeEdit() bool {
 	if x != nil {
 		return x.KnowledgeEdit
 	}
 	return false
+}
+
+func (x *SendMessageRequest) GetKnowledgeContext() *KnowledgeReference {
+	if x != nil {
+		return x.KnowledgeContext
+	}
+	return nil
 }
 
 // 提交的消息、已分配轮次及提交状态。
@@ -3700,9 +3749,14 @@ type QueuedMessage struct {
 	// 关联的原问题文字。
 	QuestionQuote       string                `protobuf:"bytes,10,opt,name=question_quote,json=questionQuote,proto3" json:"question_quote,omitempty"`
 	KnowledgeReferences []*KnowledgeReference `protobuf:"bytes,11,rep,name=knowledge_references,json=knowledgeReferences,proto3" json:"knowledge_references,omitempty"`
-	KnowledgeEdit       bool                  `protobuf:"varint,12,opt,name=knowledge_edit,json=knowledgeEdit,proto3" json:"knowledge_edit,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	// 旧客户端兼容字段；资料写权限由账户角色和运行模式决定，不再授予每轮权限。
+	//
+	// Deprecated: Marked as deprecated in clara/v1/conversations.proto.
+	KnowledgeEdit bool `protobuf:"varint,12,opt,name=knowledge_edit,json=knowledgeEdit,proto3" json:"knowledge_edit,omitempty"`
+	// 提交时冻结的知识空间和页面上下文。
+	KnowledgeContext *KnowledgeReference `protobuf:"bytes,13,opt,name=knowledge_context,json=knowledgeContext,proto3" json:"knowledge_context,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *QueuedMessage) Reset() {
@@ -3812,11 +3866,19 @@ func (x *QueuedMessage) GetKnowledgeReferences() []*KnowledgeReference {
 	return nil
 }
 
+// Deprecated: Marked as deprecated in clara/v1/conversations.proto.
 func (x *QueuedMessage) GetKnowledgeEdit() bool {
 	if x != nil {
 		return x.KnowledgeEdit
 	}
 	return false
+}
+
+func (x *QueuedMessage) GetKnowledgeContext() *KnowledgeReference {
+	if x != nil {
+		return x.KnowledgeContext
+	}
+	return nil
 }
 
 // 指定会话当前的等待队列。
@@ -6821,7 +6883,7 @@ var File_clara_v1_conversations_proto protoreflect.FileDescriptor
 
 const file_clara_v1_conversations_proto_rawDesc = "" +
 	"\n" +
-	"\x1cclara/v1/conversations.proto\x12\bclara.v1\x1a\x1aclara/v1/preferences.proto\x1a\x1fclara/v1/knowledge_spaces.proto\"\x89\x05\n" +
+	"\x1cclara/v1/conversations.proto\x12\bclara.v1\x1a\x1aclara/v1/preferences.proto\x1a\x1fclara/v1/knowledge_spaces.proto\x1a\x1cgoogle/protobuf/struct.proto\"\xb6\x05\n" +
 	"\fConversation\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x14\n" +
@@ -6846,7 +6908,8 @@ const file_clara_v1_conversations_proto_rawDesc = "" +
 	"\ttemporary\x18\x12 \x01(\bR\ttemporary\x12(\n" +
 	"\x10branch_source_id\x18\x13 \x01(\tR\x0ebranchSourceId\x12.\n" +
 	"\x13branch_source_title\x18\x14 \x01(\tR\x11branchSourceTitle\x12A\n" +
-	"\x1dbranch_after_message_sequence\x18\x15 \x01(\x03R\x1abranchAfterMessageSequence\"8\n" +
+	"\x1dbranch_after_message_sequence\x18\x15 \x01(\x03R\x1abranchAfterMessageSequence\x12+\n" +
+	"\x04meta\x18\x16 \x01(\v2\x17.google.protobuf.StructR\x04meta\"8\n" +
 	"\x0eFileAttachment\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\">\n" +
@@ -6869,7 +6932,7 @@ const file_clara_v1_conversations_proto_rawDesc = "" +
 	" \x03(\v2\x18.clara.v1.FileAttachmentR\vattachments\x12+\n" +
 	"\x11question_sequence\x18\v \x01(\x03R\x10questionSequence\x12%\n" +
 	"\x0equestions_json\x18\f \x01(\tR\rquestionsJson\x12%\n" +
-	"\x0etarget_deleted\x18\r \x01(\bR\rtargetDeleted\"\xf2\x05\n" +
+	"\x0etarget_deleted\x18\r \x01(\bR\rtargetDeleted\"\xbd\x06\n" +
 	"\vChatMessage\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\aturn_id\x18\x02 \x01(\tR\x06turnId\x12\x12\n" +
@@ -6892,7 +6955,8 @@ const file_clara_v1_conversations_proto_rawDesc = "" +
 	"\x0equestion_quote\x18\x10 \x01(\tR\rquestionQuote\x125\n" +
 	"\bfeedback\x18\x11 \x01(\x0e2\x19.clara.v1.MessageFeedbackR\bfeedback\x12+\n" +
 	"\x11feedback_revision\x18\x12 \x01(\x03R\x10feedbackRevision\x12O\n" +
-	"\x14knowledge_references\x18\x13 \x03(\v2\x1c.clara.v1.KnowledgeReferenceR\x13knowledgeReferences\"X\n" +
+	"\x14knowledge_references\x18\x13 \x03(\v2\x1c.clara.v1.KnowledgeReferenceR\x13knowledgeReferences\x12I\n" +
+	"\x11knowledge_context\x18\x14 \x01(\v2\x1c.clara.v1.KnowledgeReferenceR\x10knowledgeContext\"X\n" +
 	"\fProposedPlan\x12\x1a\n" +
 	"\bmarkdown\x18\x01 \x01(\tR\bmarkdown\x12\x16\n" +
 	"\x06before\x18\x02 \x01(\tR\x06before\x12\x14\n" +
@@ -6976,7 +7040,7 @@ const file_clara_v1_conversations_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
 	"\x06locked\x18\x02 \x01(\bR\x06locked\"[\n" +
 	"\x1dSetConversationLockedResponse\x12:\n" +
-	"\fconversation\x18\x01 \x01(\v2\x16.clara.v1.ConversationR\fconversation\"\xa3\x01\n" +
+	"\fconversation\x18\x01 \x01(\v2\x16.clara.v1.ConversationR\fconversation\"\xd0\x01\n" +
 	"\x19CreateConversationRequest\x12\x14\n" +
 	"\x05title\x18\x01 \x01(\tR\x05title\x12\x14\n" +
 	"\x05clara\x18\x02 \x01(\bR\x05clara\x12\x1d\n" +
@@ -6984,7 +7048,8 @@ const file_clara_v1_conversations_proto_rawDesc = "" +
 	"project_id\x18\x03 \x01(\tR\tprojectId\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x04 \x01(\tR\trequestId\x12\x1c\n" +
-	"\ttemporary\x18\x05 \x01(\bR\ttemporary\"X\n" +
+	"\ttemporary\x18\x05 \x01(\bR\ttemporary\x12+\n" +
+	"\x04meta\x18\x06 \x01(\v2\x17.google.protobuf.StructR\x04meta\"X\n" +
 	"\x1aCreateConversationResponse\x12:\n" +
 	"\fconversation\x18\x01 \x01(\v2\x16.clara.v1.ConversationR\fconversation\"2\n" +
 	" SaveTemporaryConversationRequest\x12\x0e\n" +
@@ -6993,12 +7058,14 @@ const file_clara_v1_conversations_proto_rawDesc = "" +
 	"\fconversation\x18\x01 \x01(\v2\x16.clara.v1.ConversationR\fconversation\"5\n" +
 	"#DiscardTemporaryConversationRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"&\n" +
-	"$DiscardTemporaryConversationResponse\"\xb7\x01\n" +
+	"$DiscardTemporaryConversationResponse\"\xef\x01\n" +
 	"\x19UpdateConversationRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n" +
 	"\x05title\x18\x02 \x01(\tH\x00R\x05title\x88\x01\x01\x12\x1f\n" +
 	"\barchived\x18\x03 \x01(\bH\x01R\barchived\x88\x01\x01\x12&\n" +
-	"\fhide_details\x18\x04 \x01(\bH\x02R\vhideDetails\x88\x01\x01B\b\n" +
+	"\fhide_details\x18\x04 \x01(\bH\x02R\vhideDetails\x88\x01\x01\x126\n" +
+	"\n" +
+	"meta_patch\x18\x05 \x01(\v2\x17.google.protobuf.StructR\tmetaPatchB\b\n" +
 	"\x06_titleB\v\n" +
 	"\t_archivedB\x0f\n" +
 	"\r_hide_details\"X\n" +
@@ -7051,7 +7118,7 @@ const file_clara_v1_conversations_proto_rawDesc = "" +
 	"\x06effort\x18\x02 \x01(\tR\x06effort\"7\n" +
 	"\rComposerSkill\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
-	"\x04path\x18\x02 \x01(\tR\x04path\"\xbc\x04\n" +
+	"\x04path\x18\x02 \x01(\tR\x04path\"\x8b\x05\n" +
 	"\x12SendMessageRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04text\x18\x02 \x01(\tR\x04text\x12\x19\n" +
@@ -7067,8 +7134,9 @@ const file_clara_v1_conversations_proto_rawDesc = "" +
 	" \x01(\tH\x00R\x05draft\x88\x01\x01\x12/\n" +
 	"\x06skills\x18\v \x03(\v2\x17.clara.v1.ComposerSkillR\x06skills\x120\n" +
 	"\x14withdrawn_message_id\x18\f \x01(\tR\x12withdrawnMessageId\x12O\n" +
-	"\x14knowledge_references\x18\r \x03(\v2\x1c.clara.v1.KnowledgeReferenceR\x13knowledgeReferences\x12%\n" +
-	"\x0eknowledge_edit\x18\x0e \x01(\bR\rknowledgeEditB\b\n" +
+	"\x14knowledge_references\x18\r \x03(\v2\x1c.clara.v1.KnowledgeReferenceR\x13knowledgeReferences\x12)\n" +
+	"\x0eknowledge_edit\x18\x0e \x01(\bB\x02\x18\x01R\rknowledgeEdit\x12I\n" +
+	"\x11knowledge_context\x18\x0f \x01(\v2\x1c.clara.v1.KnowledgeReferenceR\x10knowledgeContextB\b\n" +
 	"\x06_draft\"e\n" +
 	"\x13SendMessageResponse\x12\x17\n" +
 	"\aturn_id\x18\x01 \x01(\tR\x06turnId\x12\x1d\n" +
@@ -7083,7 +7151,7 @@ const file_clara_v1_conversations_proto_rawDesc = "" +
 	"\x0fmodel_selection\x18\x04 \x01(\v2\x18.clara.v1.ModelSelectionR\x0emodelSelectionB\b\n" +
 	"\x06target\"2\n" +
 	"\x17RegenerateReplyResponse\x12\x17\n" +
-	"\aturn_id\x18\x01 \x01(\tR\x06turnId\"\xd4\x03\n" +
+	"\aturn_id\x18\x01 \x01(\tR\x06turnId\"\xa3\x04\n" +
 	"\rQueuedMessage\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04text\x18\x02 \x01(\tR\x04text\x12\x19\n" +
@@ -7097,8 +7165,9 @@ const file_clara_v1_conversations_proto_rawDesc = "" +
 	"\x06source\x18\t \x01(\v2\x17.clara.v1.MessageSourceR\x06source\x12%\n" +
 	"\x0equestion_quote\x18\n" +
 	" \x01(\tR\rquestionQuote\x12O\n" +
-	"\x14knowledge_references\x18\v \x03(\v2\x1c.clara.v1.KnowledgeReferenceR\x13knowledgeReferences\x12%\n" +
-	"\x0eknowledge_edit\x18\f \x01(\bR\rknowledgeEdit\"u\n" +
+	"\x14knowledge_references\x18\v \x03(\v2\x1c.clara.v1.KnowledgeReferenceR\x13knowledgeReferences\x12)\n" +
+	"\x0eknowledge_edit\x18\f \x01(\bB\x02\x18\x01R\rknowledgeEdit\x12I\n" +
+	"\x11knowledge_context\x18\r \x01(\v2\x1c.clara.v1.KnowledgeReferenceR\x10knowledgeContext\"u\n" +
 	"\fMessageQueue\x123\n" +
 	"\bmessages\x18\x01 \x03(\v2\x17.clara.v1.QueuedMessageR\bmessages\x12\x16\n" +
 	"\x06paused\x18\x02 \x01(\bR\x06paused\x12\x18\n" +
@@ -7464,85 +7533,92 @@ var file_clara_v1_conversations_proto_goTypes = []any{
 	(*ConversationContextPart)(nil),              // 95: clara.v1.ConversationContextPart
 	(*ConversationContextTool)(nil),              // 96: clara.v1.ConversationContextTool
 	nil,                                          // 97: clara.v1.AnswerQuestionRequest.AnswersEntry
-	(*KnowledgeReference)(nil),                   // 98: clara.v1.KnowledgeReference
-	(*SidebarSettings)(nil),                      // 99: clara.v1.SidebarSettings
-	(*SidebarState)(nil),                         // 100: clara.v1.SidebarState
+	(*structpb.Struct)(nil),                      // 98: google.protobuf.Struct
+	(*KnowledgeReference)(nil),                   // 99: clara.v1.KnowledgeReference
+	(*SidebarSettings)(nil),                      // 100: clara.v1.SidebarSettings
+	(*SidebarState)(nil),                         // 101: clara.v1.SidebarState
 }
 var file_clara_v1_conversations_proto_depIdxs = []int32{
-	5,   // 0: clara.v1.DelegationCallback.attachments:type_name -> clara.v1.FileAttachment
-	5,   // 1: clara.v1.ChatMessage.attachments:type_name -> clara.v1.FileAttachment
-	9,   // 2: clara.v1.ChatMessage.proposal:type_name -> clara.v1.ProposedPlan
-	6,   // 3: clara.v1.ChatMessage.source:type_name -> clara.v1.MessageSource
-	7,   // 4: clara.v1.ChatMessage.callback:type_name -> clara.v1.DelegationCallback
-	0,   // 5: clara.v1.ChatMessage.feedback:type_name -> clara.v1.MessageFeedback
-	98,  // 6: clara.v1.ChatMessage.knowledge_references:type_name -> clara.v1.KnowledgeReference
-	1,   // 7: clara.v1.Turn.mode:type_name -> clara.v1.TurnMode
-	11,  // 8: clara.v1.Event.tool:type_name -> clara.v1.ToolActivity
-	8,   // 9: clara.v1.SearchHit.message:type_name -> clara.v1.ChatMessage
-	4,   // 10: clara.v1.ListConversationsResponse.conversations:type_name -> clara.v1.Conversation
-	16,  // 11: clara.v1.ListConversationActivityResponse.activities:type_name -> clara.v1.ConversationActivity
-	4,   // 12: clara.v1.ConversationWorkspaceEntry.conversation:type_name -> clara.v1.Conversation
-	16,  // 13: clara.v1.ConversationWorkspaceEntry.activity:type_name -> clara.v1.ConversationActivity
-	99,  // 14: clara.v1.ConversationWorkspaceSidebarSettings.settings:type_name -> clara.v1.SidebarSettings
-	20,  // 15: clara.v1.ConversationWorkspaceSnapshot.entries:type_name -> clara.v1.ConversationWorkspaceEntry
-	100, // 16: clara.v1.ConversationWorkspaceSnapshot.sidebar:type_name -> clara.v1.SidebarState
-	21,  // 17: clara.v1.ConversationWorkspaceSnapshot.sidebar_settings:type_name -> clara.v1.ConversationWorkspaceSidebarSettings
-	20,  // 18: clara.v1.ConversationWorkspaceChanges.upserts:type_name -> clara.v1.ConversationWorkspaceEntry
-	100, // 19: clara.v1.ConversationWorkspaceChanges.sidebar:type_name -> clara.v1.SidebarState
-	21,  // 20: clara.v1.ConversationWorkspaceChanges.sidebar_settings:type_name -> clara.v1.ConversationWorkspaceSidebarSettings
-	2,   // 21: clara.v1.TimelineSubscriptionError.code:type_name -> clara.v1.TimelineSubscriptionCode
-	22,  // 22: clara.v1.WatchConversationWorkspaceResponse.snapshot:type_name -> clara.v1.ConversationWorkspaceSnapshot
-	23,  // 23: clara.v1.WatchConversationWorkspaceResponse.changes:type_name -> clara.v1.ConversationWorkspaceChanges
-	12,  // 24: clara.v1.WatchConversationWorkspaceResponse.timeline_event:type_name -> clara.v1.Event
-	24,  // 25: clara.v1.WatchConversationWorkspaceResponse.timeline_error:type_name -> clara.v1.TimelineSubscriptionError
-	4,   // 26: clara.v1.SetConversationLockedResponse.conversation:type_name -> clara.v1.Conversation
-	4,   // 27: clara.v1.CreateConversationResponse.conversation:type_name -> clara.v1.Conversation
-	4,   // 28: clara.v1.SaveTemporaryConversationResponse.conversation:type_name -> clara.v1.Conversation
-	4,   // 29: clara.v1.UpdateConversationResponse.conversation:type_name -> clara.v1.Conversation
-	8,   // 30: clara.v1.GetTimelineResponse.messages:type_name -> clara.v1.ChatMessage
-	10,  // 31: clara.v1.GetTimelineResponse.turns:type_name -> clara.v1.Turn
-	12,  // 32: clara.v1.GetTimelineResponse.process:type_name -> clara.v1.Event
-	51,  // 33: clara.v1.GetTimelineResponse.queue:type_name -> clara.v1.MessageQueue
-	43,  // 34: clara.v1.GetTimelineResponse.context_operations:type_name -> clara.v1.ContextOperation
-	12,  // 35: clara.v1.GetTimelineResponse.pending_questions:type_name -> clara.v1.Event
-	42,  // 36: clara.v1.GetTimelineResponse.turn_files:type_name -> clara.v1.TurnFiles
-	8,   // 37: clara.v1.TurnFiles.messages:type_name -> clara.v1.ChatMessage
-	44,  // 38: clara.v1.SendMessageRequest.model_selection:type_name -> clara.v1.ModelSelection
-	45,  // 39: clara.v1.SendMessageRequest.skills:type_name -> clara.v1.ComposerSkill
-	98,  // 40: clara.v1.SendMessageRequest.knowledge_references:type_name -> clara.v1.KnowledgeReference
-	44,  // 41: clara.v1.RegenerateReplyRequest.model_selection:type_name -> clara.v1.ModelSelection
-	5,   // 42: clara.v1.QueuedMessage.attachments:type_name -> clara.v1.FileAttachment
-	45,  // 43: clara.v1.QueuedMessage.skills:type_name -> clara.v1.ComposerSkill
-	6,   // 44: clara.v1.QueuedMessage.source:type_name -> clara.v1.MessageSource
-	98,  // 45: clara.v1.QueuedMessage.knowledge_references:type_name -> clara.v1.KnowledgeReference
-	50,  // 46: clara.v1.MessageQueue.messages:type_name -> clara.v1.QueuedMessage
-	51,  // 47: clara.v1.GetMessageQueueResponse.queue:type_name -> clara.v1.MessageQueue
-	51,  // 48: clara.v1.UpdateMessageQueueResponse.queue:type_name -> clara.v1.MessageQueue
-	50,  // 49: clara.v1.UpdateMessageQueueResponse.withdrawn:type_name -> clara.v1.QueuedMessage
-	12,  // 50: clara.v1.WatchConversationResponse.event:type_name -> clara.v1.Event
-	13,  // 51: clara.v1.SearchMessagesResponse.hits:type_name -> clara.v1.SearchHit
-	97,  // 52: clara.v1.AnswerQuestionRequest.answers:type_name -> clara.v1.AnswerQuestionRequest.AnswersEntry
-	4,   // 53: clara.v1.BranchConversationResponse.conversation:type_name -> clara.v1.Conversation
-	44,  // 54: clara.v1.ApprovePlanRequest.model_selection:type_name -> clara.v1.ModelSelection
-	0,   // 55: clara.v1.SetMessageFeedbackRequest.feedback:type_name -> clara.v1.MessageFeedback
-	0,   // 56: clara.v1.SetMessageFeedbackResponse.feedback:type_name -> clara.v1.MessageFeedback
-	76,  // 57: clara.v1.GetGoalResponse.goal:type_name -> clara.v1.Goal
-	76,  // 58: clara.v1.SetGoalResponse.goal:type_name -> clara.v1.Goal
-	4,   // 59: clara.v1.SetConversationPresentationResponse.conversation:type_name -> clara.v1.Conversation
-	3,   // 60: clara.v1.ControlClaraRequest.action:type_name -> clara.v1.ClaraAction
-	4,   // 61: clara.v1.ControlClaraResponse.conversation:type_name -> clara.v1.Conversation
-	44,  // 62: clara.v1.GetConversationContextRequest.model_selection:type_name -> clara.v1.ModelSelection
-	91,  // 63: clara.v1.GetConversationContextResponse.runtime:type_name -> clara.v1.ConversationContextRuntime
-	92,  // 64: clara.v1.GetConversationContextResponse.recent_usage:type_name -> clara.v1.ConversationContextUsage
-	93,  // 65: clara.v1.GetConversationContextResponse.prompts:type_name -> clara.v1.ConversationContextPrompt
-	94,  // 66: clara.v1.GetConversationContextResponse.messages:type_name -> clara.v1.ConversationContextMessage
-	96,  // 67: clara.v1.GetConversationContextResponse.tools:type_name -> clara.v1.ConversationContextTool
-	95,  // 68: clara.v1.ConversationContextMessage.parts:type_name -> clara.v1.ConversationContextPart
-	69,  // [69:69] is the sub-list for method output_type
-	69,  // [69:69] is the sub-list for method input_type
-	69,  // [69:69] is the sub-list for extension type_name
-	69,  // [69:69] is the sub-list for extension extendee
-	0,   // [0:69] is the sub-list for field type_name
+	98,  // 0: clara.v1.Conversation.meta:type_name -> google.protobuf.Struct
+	5,   // 1: clara.v1.DelegationCallback.attachments:type_name -> clara.v1.FileAttachment
+	5,   // 2: clara.v1.ChatMessage.attachments:type_name -> clara.v1.FileAttachment
+	9,   // 3: clara.v1.ChatMessage.proposal:type_name -> clara.v1.ProposedPlan
+	6,   // 4: clara.v1.ChatMessage.source:type_name -> clara.v1.MessageSource
+	7,   // 5: clara.v1.ChatMessage.callback:type_name -> clara.v1.DelegationCallback
+	0,   // 6: clara.v1.ChatMessage.feedback:type_name -> clara.v1.MessageFeedback
+	99,  // 7: clara.v1.ChatMessage.knowledge_references:type_name -> clara.v1.KnowledgeReference
+	99,  // 8: clara.v1.ChatMessage.knowledge_context:type_name -> clara.v1.KnowledgeReference
+	1,   // 9: clara.v1.Turn.mode:type_name -> clara.v1.TurnMode
+	11,  // 10: clara.v1.Event.tool:type_name -> clara.v1.ToolActivity
+	8,   // 11: clara.v1.SearchHit.message:type_name -> clara.v1.ChatMessage
+	4,   // 12: clara.v1.ListConversationsResponse.conversations:type_name -> clara.v1.Conversation
+	16,  // 13: clara.v1.ListConversationActivityResponse.activities:type_name -> clara.v1.ConversationActivity
+	4,   // 14: clara.v1.ConversationWorkspaceEntry.conversation:type_name -> clara.v1.Conversation
+	16,  // 15: clara.v1.ConversationWorkspaceEntry.activity:type_name -> clara.v1.ConversationActivity
+	100, // 16: clara.v1.ConversationWorkspaceSidebarSettings.settings:type_name -> clara.v1.SidebarSettings
+	20,  // 17: clara.v1.ConversationWorkspaceSnapshot.entries:type_name -> clara.v1.ConversationWorkspaceEntry
+	101, // 18: clara.v1.ConversationWorkspaceSnapshot.sidebar:type_name -> clara.v1.SidebarState
+	21,  // 19: clara.v1.ConversationWorkspaceSnapshot.sidebar_settings:type_name -> clara.v1.ConversationWorkspaceSidebarSettings
+	20,  // 20: clara.v1.ConversationWorkspaceChanges.upserts:type_name -> clara.v1.ConversationWorkspaceEntry
+	101, // 21: clara.v1.ConversationWorkspaceChanges.sidebar:type_name -> clara.v1.SidebarState
+	21,  // 22: clara.v1.ConversationWorkspaceChanges.sidebar_settings:type_name -> clara.v1.ConversationWorkspaceSidebarSettings
+	2,   // 23: clara.v1.TimelineSubscriptionError.code:type_name -> clara.v1.TimelineSubscriptionCode
+	22,  // 24: clara.v1.WatchConversationWorkspaceResponse.snapshot:type_name -> clara.v1.ConversationWorkspaceSnapshot
+	23,  // 25: clara.v1.WatchConversationWorkspaceResponse.changes:type_name -> clara.v1.ConversationWorkspaceChanges
+	12,  // 26: clara.v1.WatchConversationWorkspaceResponse.timeline_event:type_name -> clara.v1.Event
+	24,  // 27: clara.v1.WatchConversationWorkspaceResponse.timeline_error:type_name -> clara.v1.TimelineSubscriptionError
+	4,   // 28: clara.v1.SetConversationLockedResponse.conversation:type_name -> clara.v1.Conversation
+	98,  // 29: clara.v1.CreateConversationRequest.meta:type_name -> google.protobuf.Struct
+	4,   // 30: clara.v1.CreateConversationResponse.conversation:type_name -> clara.v1.Conversation
+	4,   // 31: clara.v1.SaveTemporaryConversationResponse.conversation:type_name -> clara.v1.Conversation
+	98,  // 32: clara.v1.UpdateConversationRequest.meta_patch:type_name -> google.protobuf.Struct
+	4,   // 33: clara.v1.UpdateConversationResponse.conversation:type_name -> clara.v1.Conversation
+	8,   // 34: clara.v1.GetTimelineResponse.messages:type_name -> clara.v1.ChatMessage
+	10,  // 35: clara.v1.GetTimelineResponse.turns:type_name -> clara.v1.Turn
+	12,  // 36: clara.v1.GetTimelineResponse.process:type_name -> clara.v1.Event
+	51,  // 37: clara.v1.GetTimelineResponse.queue:type_name -> clara.v1.MessageQueue
+	43,  // 38: clara.v1.GetTimelineResponse.context_operations:type_name -> clara.v1.ContextOperation
+	12,  // 39: clara.v1.GetTimelineResponse.pending_questions:type_name -> clara.v1.Event
+	42,  // 40: clara.v1.GetTimelineResponse.turn_files:type_name -> clara.v1.TurnFiles
+	8,   // 41: clara.v1.TurnFiles.messages:type_name -> clara.v1.ChatMessage
+	44,  // 42: clara.v1.SendMessageRequest.model_selection:type_name -> clara.v1.ModelSelection
+	45,  // 43: clara.v1.SendMessageRequest.skills:type_name -> clara.v1.ComposerSkill
+	99,  // 44: clara.v1.SendMessageRequest.knowledge_references:type_name -> clara.v1.KnowledgeReference
+	99,  // 45: clara.v1.SendMessageRequest.knowledge_context:type_name -> clara.v1.KnowledgeReference
+	44,  // 46: clara.v1.RegenerateReplyRequest.model_selection:type_name -> clara.v1.ModelSelection
+	5,   // 47: clara.v1.QueuedMessage.attachments:type_name -> clara.v1.FileAttachment
+	45,  // 48: clara.v1.QueuedMessage.skills:type_name -> clara.v1.ComposerSkill
+	6,   // 49: clara.v1.QueuedMessage.source:type_name -> clara.v1.MessageSource
+	99,  // 50: clara.v1.QueuedMessage.knowledge_references:type_name -> clara.v1.KnowledgeReference
+	99,  // 51: clara.v1.QueuedMessage.knowledge_context:type_name -> clara.v1.KnowledgeReference
+	50,  // 52: clara.v1.MessageQueue.messages:type_name -> clara.v1.QueuedMessage
+	51,  // 53: clara.v1.GetMessageQueueResponse.queue:type_name -> clara.v1.MessageQueue
+	51,  // 54: clara.v1.UpdateMessageQueueResponse.queue:type_name -> clara.v1.MessageQueue
+	50,  // 55: clara.v1.UpdateMessageQueueResponse.withdrawn:type_name -> clara.v1.QueuedMessage
+	12,  // 56: clara.v1.WatchConversationResponse.event:type_name -> clara.v1.Event
+	13,  // 57: clara.v1.SearchMessagesResponse.hits:type_name -> clara.v1.SearchHit
+	97,  // 58: clara.v1.AnswerQuestionRequest.answers:type_name -> clara.v1.AnswerQuestionRequest.AnswersEntry
+	4,   // 59: clara.v1.BranchConversationResponse.conversation:type_name -> clara.v1.Conversation
+	44,  // 60: clara.v1.ApprovePlanRequest.model_selection:type_name -> clara.v1.ModelSelection
+	0,   // 61: clara.v1.SetMessageFeedbackRequest.feedback:type_name -> clara.v1.MessageFeedback
+	0,   // 62: clara.v1.SetMessageFeedbackResponse.feedback:type_name -> clara.v1.MessageFeedback
+	76,  // 63: clara.v1.GetGoalResponse.goal:type_name -> clara.v1.Goal
+	76,  // 64: clara.v1.SetGoalResponse.goal:type_name -> clara.v1.Goal
+	4,   // 65: clara.v1.SetConversationPresentationResponse.conversation:type_name -> clara.v1.Conversation
+	3,   // 66: clara.v1.ControlClaraRequest.action:type_name -> clara.v1.ClaraAction
+	4,   // 67: clara.v1.ControlClaraResponse.conversation:type_name -> clara.v1.Conversation
+	44,  // 68: clara.v1.GetConversationContextRequest.model_selection:type_name -> clara.v1.ModelSelection
+	91,  // 69: clara.v1.GetConversationContextResponse.runtime:type_name -> clara.v1.ConversationContextRuntime
+	92,  // 70: clara.v1.GetConversationContextResponse.recent_usage:type_name -> clara.v1.ConversationContextUsage
+	93,  // 71: clara.v1.GetConversationContextResponse.prompts:type_name -> clara.v1.ConversationContextPrompt
+	94,  // 72: clara.v1.GetConversationContextResponse.messages:type_name -> clara.v1.ConversationContextMessage
+	96,  // 73: clara.v1.GetConversationContextResponse.tools:type_name -> clara.v1.ConversationContextTool
+	95,  // 74: clara.v1.ConversationContextMessage.parts:type_name -> clara.v1.ConversationContextPart
+	75,  // [75:75] is the sub-list for method output_type
+	75,  // [75:75] is the sub-list for method input_type
+	75,  // [75:75] is the sub-list for extension type_name
+	75,  // [75:75] is the sub-list for extension extendee
+	0,   // [0:75] is the sub-list for field type_name
 }
 
 func init() { file_clara_v1_conversations_proto_init() }

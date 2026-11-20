@@ -23,21 +23,36 @@ type Namespace struct {
 type WorkspaceOptions struct {
 	ProjectID  string
 	HideMemory bool
+	Wiki       WikiStorage
 }
 
 type mountEntry struct {
 	virtual, physical string
 	scope             blob.Scope
+	share             string
+	wiki, skill       bool
 	synthetic         bool
 	protected         bool
 	editable          bool
+}
+
+type WikiStorage interface {
+	StorageStat(context.Context, string, string) (blob.Entry, error)
+	StorageList(context.Context, string, string) ([]blob.Entry, error)
+	StorageRead(context.Context, string, string) ([]byte, string, error)
+	StorageWrite(context.Context, string, string, []byte, bool, bool, string, string) error
+	StorageMkdir(context.Context, string, string, bool) error
+	StorageRemove(context.Context, string, string, bool) error
+	StorageRename(context.Context, string, string, string) error
+	StoragePatchMeta(context.Context, string, string, map[string]any, int64) (blob.Entry, error)
+	StorageSearch(context.Context, string, string, string, string, int) (blob.SearchPage, error)
 }
 
 // AccountPath resolves an Agent path to its backing account scope and path.
 // Synthetic ancestors have no backing entry.
 func AccountPath(root, virtual string) (blob.Scope, string, bool) {
 	entry, err := (Namespace{Root: root}).lookup(virtual)
-	return entry.scope, entry.physical, err == nil && !entry.synthetic
+	return entry.scope, entry.physical, err == nil && !entry.synthetic && !entry.wiki && entry.share == ""
 }
 
 func (n Namespace) lookup(name string) (mountEntry, error) {
@@ -55,6 +70,11 @@ func (n Namespace) lookup(name string) (mountEntry, error) {
 		entry.synthetic, entry.protected = true, true
 		return entry, nil
 	}
+	if n.Wiki != nil && pathIn(name, WikiRoot) {
+		entry.wiki, entry.protected = true, name == WikiRoot
+		entry.physical = path.Join("/", strings.TrimPrefix(name, WikiRoot))
+		return entry, nil
+	}
 	if n.ProjectID != "" {
 		switch name {
 		case ProjectInstructionsRoot:
@@ -67,6 +87,19 @@ func (n Namespace) lookup(name string) (mountEntry, error) {
 		}
 	}
 	if n.Root == "" {
+		for _, root := range []string{SharedRoot, SharedSkillsRoot} {
+			if name == root {
+				entry.synthetic, entry.protected = true, true
+				return entry, nil
+			}
+			if tail, ok := strings.CutPrefix(name, root+"/"); ok {
+				share, physical, nested := strings.Cut(tail, "/")
+				entry.share, entry.physical, entry.protected = share, "/"+physical, !nested
+				entry.skill = root == SharedSkillsRoot
+				entry.editable = !entry.skill
+				return entry, nil
+			}
+		}
 		for _, mount := range accountMounts {
 			if !n.allows(mount) || name != mount.path && (mount.file != "" || !pathIn(name, mount.path)) {
 				continue
@@ -110,8 +143,21 @@ func (n Namespace) Stat(ctx context.Context, name string) (blob.Entry, error) {
 	if entry.synthetic || entry.virtual == SpaceRoot {
 		return blob.Entry{Path: entry.virtual, Mode: fs.ModeDir | 0755}, nil
 	}
-	item, err := n.storage(entry).Stat(ctx, n.Account, entry.physical)
+	var item blob.Entry
+	switch {
+	case entry.wiki:
+		item, err = n.Wiki.StorageStat(ctx, n.Account, entry.physical)
+	case entry.skill:
+		item, err = n.Store.SharedSkillStat(ctx, n.Account, entry.share, entry.physical)
+	case entry.share != "":
+		item, err = n.Store.SharedStat(ctx, n.Account, entry.share, entry.physical)
+	default:
+		item, err = n.storage(entry).Stat(ctx, n.Account, entry.physical)
+	}
 	item.Path = entry.virtual
+	if err == nil && entry.sensitive() {
+		observeAccess(ctx, item.Path, item.ID)
+	}
 	return item, err
 }
 
@@ -125,10 +171,14 @@ func (n Namespace) List(ctx context.Context, name string) ([]blob.Entry, error) 
 		switch entry.virtual {
 		case MountRoot:
 			children = []string{SpaceRoot}
+			if n.Wiki != nil {
+				children = append(children, WikiRoot)
+			}
 			if n.ProjectID != "" {
 				children = append(children, ProjectInstructionsRoot)
 			}
 			if n.Root == "" {
+				children = append(children, SharedRoot, SharedSkillsRoot)
 				for _, mount := range accountMounts {
 					if n.allows(mount) {
 						children = append(children, mount.path)
@@ -138,6 +188,15 @@ func (n Namespace) List(ctx context.Context, name string) ([]blob.Entry, error) 
 			slices.Sort(children)
 		case ProjectInstructionsRoot:
 			children = []string{ProjectInstructionsPath}
+		case SharedRoot, SharedSkillsRoot:
+			roots, err := n.sharedRoots(ctx, entry.virtual)
+			if err != nil {
+				return nil, err
+			}
+			children = children[:0]
+			for _, root := range roots {
+				children = append(children, root.Virtual)
+			}
 		}
 		items := make([]blob.Entry, 0, len(children))
 		for _, child := range children {
@@ -149,12 +208,25 @@ func (n Namespace) List(ctx context.Context, name string) ([]blob.Entry, error) 
 		}
 		return items, nil
 	}
-	items, err := n.storage(entry).List(ctx, n.Account, entry.physical)
+	var items []blob.Entry
+	switch {
+	case entry.wiki:
+		items, err = n.Wiki.StorageList(ctx, n.Account, entry.physical)
+	case entry.skill:
+		items, err = n.Store.SharedSkillList(ctx, n.Account, entry.share, entry.physical)
+	case entry.share != "":
+		items, err = n.Store.SharedList(ctx, n.Account, entry.share, entry.physical)
+	default:
+		items, err = n.storage(entry).List(ctx, n.Account, entry.physical)
+	}
 	if entry.virtual == SpaceRoot && errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}
 	for i := range items {
 		items[i].Path = path.Join(entry.virtual, path.Base(items[i].Path))
+		if entry.sensitive() {
+			observeAccess(ctx, items[i].Path, items[i].ID)
+		}
 	}
 	return items, err
 }
@@ -172,6 +244,19 @@ func (n Namespace) readVersion(ctx context.Context, name string) ([]byte, string
 	if entry.synthetic {
 		return nil, "", fs.ErrInvalid
 	}
+	if entry.sensitive() && hasAccessObserver(ctx) {
+		if _, err := n.Stat(ctx, entry.virtual); err != nil {
+			return nil, "", err
+		}
+	}
+	switch {
+	case entry.wiki:
+		return n.Wiki.StorageRead(ctx, n.Account, entry.physical)
+	case entry.skill:
+		return n.Store.SharedSkillReadVersion(ctx, n.Account, entry.share, entry.physical)
+	case entry.share != "":
+		return n.Store.SharedReadVersion(ctx, n.Account, entry.share, entry.physical)
+	}
 	body, revision, err := n.storage(entry).ReadVersion(ctx, n.Account, entry.physical)
 	if !entry.tracksRevision() {
 		revision = ""
@@ -183,10 +268,24 @@ func (m mountEntry) tracksRevision() bool {
 	return m.scope == blob.Memory || m.scope == blob.Index || m.scope == blob.ProjectInstructions
 }
 
+func (m mountEntry) sensitive() bool {
+	return m.wiki || m.share != ""
+}
+
 func (n Namespace) revision(ctx context.Context, name string) (string, error) {
 	entry, err := n.lookup(name)
-	if err != nil || !entry.tracksRevision() {
+	if err != nil {
 		return "", err
+	}
+	if entry.share != "" && !entry.skill {
+		return n.Store.SharedRevision(ctx, n.Account, entry.share, entry.physical)
+	}
+	if entry.sensitive() {
+		_, revision, err := n.readVersion(ctx, name)
+		return revision, err
+	}
+	if !entry.tracksRevision() {
+		return "", nil
 	}
 	return n.storage(entry).Revision(ctx, n.Account, entry.physical)
 }
@@ -202,6 +301,14 @@ func (n Namespace) write(ctx context.Context, name string, body []byte, mode fs.
 	}
 	if entry.protected && !entry.editable {
 		return fs.ErrPermission
+	}
+	switch {
+	case entry.wiki:
+		return n.Wiki.StorageWrite(ctx, n.Account, entry.physical, body, parents, overwrite, revision, OperationID(ctx))
+	case entry.skill:
+		return fs.ErrPermission
+	case entry.share != "":
+		return n.Store.SharedWrite(ctx, n.Account, entry.share, entry.physical, body, mode, parents, overwrite, revision)
 	}
 	if !parents {
 		if err := n.ensureProjectParent(ctx, entry); err != nil {
@@ -225,6 +332,14 @@ func (n Namespace) Mkdir(ctx context.Context, name string, mode fs.FileMode, par
 		}
 		return fs.ErrPermission
 	}
+	switch {
+	case entry.wiki:
+		return n.Wiki.StorageMkdir(ctx, n.Account, entry.physical, parents)
+	case entry.skill:
+		return fs.ErrPermission
+	case entry.share != "":
+		return n.Store.SharedMkdir(ctx, n.Account, entry.share, entry.physical, mode, parents)
+	}
 	if !parents {
 		if err := n.ensureProjectParent(ctx, entry); err != nil {
 			return err
@@ -240,6 +355,14 @@ func (n Namespace) Remove(ctx context.Context, name string, recursive bool) erro
 	}
 	if entry.protected {
 		return fs.ErrPermission
+	}
+	switch {
+	case entry.wiki:
+		return n.Wiki.StorageRemove(ctx, n.Account, entry.physical, recursive)
+	case entry.skill:
+		return fs.ErrPermission
+	case entry.share != "":
+		return n.Store.SharedRemove(ctx, n.Account, entry.share, entry.physical, recursive)
 	}
 	return n.storage(entry).Remove(ctx, n.Account, entry.physical, recursive)
 }
@@ -260,6 +383,12 @@ func (n Namespace) rename(ctx context.Context, from, to string, overwrite bool) 
 	if err := allowMove(source, destination); err != nil {
 		return err
 	}
+	if source.wiki {
+		return n.Wiki.StorageRename(ctx, n.Account, source.physical, destination.physical)
+	}
+	if source.share != "" {
+		return n.Store.SharedRename(ctx, n.Account, source.share, source.physical, destination.physical, overwrite)
+	}
 	store := n.storage(source)
 	if overwrite {
 		return store.RenameReplacing(ctx, n.Account, source.physical, destination.physical)
@@ -268,7 +397,8 @@ func (n Namespace) rename(ctx context.Context, from, to string, overwrite bool) 
 }
 
 func allowMove(source, destination mountEntry) error {
-	if source.protected || destination.protected || source.scope != destination.scope {
+	if source.protected || destination.protected || source.scope != destination.scope || source.wiki != destination.wiki ||
+		source.skill || destination.skill || source.share != destination.share {
 		return fs.ErrPermission
 	}
 	return nil
@@ -279,8 +409,41 @@ func (n Namespace) SetMetadata(ctx context.Context, name string, mode *fs.FileMo
 	if err != nil {
 		return err
 	}
-	if entry.protected {
+	if entry.protected || entry.sensitive() {
 		return fs.ErrPermission
 	}
 	return n.storage(entry).SetMetadata(ctx, n.Account, entry.physical, mode, modified)
+}
+
+func (n Namespace) PatchMeta(ctx context.Context, name string, patch map[string]any, expected int64) (blob.Entry, error) {
+	entry, err := n.lookup(name)
+	if err != nil {
+		return blob.Entry{}, err
+	}
+	if entry.synthetic || entry.protected && !entry.editable {
+		return blob.Entry{}, fs.ErrPermission
+	}
+	var result blob.Entry
+	switch {
+	case entry.wiki:
+		result, err = n.Wiki.StoragePatchMeta(ctx, n.Account, entry.physical, patch, expected)
+	case entry.skill:
+		return blob.Entry{}, fs.ErrPermission
+	case entry.share != "":
+		result, err = n.Store.SharedPatchMeta(ctx, n.Account, entry.share, entry.physical, patch, expected)
+	default:
+		result, err = n.storage(entry).PatchMeta(ctx, n.Account, entry.physical, patch, expected)
+	}
+	result.Path = entry.virtual
+	if err == nil && entry.sensitive() {
+		observeAccess(ctx, result.Path, result.ID)
+	}
+	return result, err
+}
+
+func (n Namespace) sharedRoots(ctx context.Context, root string) ([]blob.SearchRoot, error) {
+	if root == SharedSkillsRoot {
+		return n.Store.SharedSkillRoots(ctx, n.Account)
+	}
+	return n.Store.SharedRoots(ctx, n.Account)
 }

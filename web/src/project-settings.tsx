@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import {
-  Book, Brain, Briefcase, ChartNoAxesColumn, Code, Coins, Dumbbell, FlaskConical, Flower2, Folder,
+  Book, Brain, Briefcase, ChartNoAxesColumn, Code, Coins, Dumbbell, FlaskConical, Flower2,
   Gift, Globe, GraduationCap, Heart, Languages, Lightbulb, Medal, Music, Notebook, Palette, PawPrint,
   Pencil, PenTool, Plane, Popcorn, Puzzle, Scale, Scissors, Search, Stethoscope, Terminal, Wrench,
 } from 'lucide-react'
@@ -8,10 +8,11 @@ import { FloatingOptions } from './dropdown'
 import { MarkdownSettingsEditor } from './global-instructions'
 import { useKnowledgeSpaces } from './knowledge-data'
 import { Dialog } from './workspace'
+import { FolderIcon, FolderOpenIcon } from './openai-icons'
 import type { SidebarGroup } from './rpc/clara/v1/preferences_pb'
 
 const icons = {
-  folder: ['文件夹', Folder],
+  folder: ['文件夹', FolderIcon],
   coins: ['金钱', Coins],
   book: ['图书', Book],
   graduation: ['学习', GraduationCap],
@@ -48,11 +49,13 @@ const colors = [
   ['#62c67b', '绿色'], ['#4e99f6', '蓝色'], ['#a47cf1', '紫色'], ['#eb93bd', '粉色'],
 ] as const
 
-export function ProjectIcon({ project, className }: {
+export function ProjectIcon({ project, className, expanded = false }: {
   project: Pick<SidebarGroup, 'icon' | 'color'>
   className?: string
+  expanded?: boolean
 }) {
-  const Icon = icons[project.icon as keyof typeof icons]?.[1] ?? Folder
+  const icon = icons[project.icon as keyof typeof icons]?.[1] ?? FolderIcon
+  const Icon = expanded && icon === FolderIcon ? FolderOpenIcon : icon
   return <Icon className={className} style={project.color ? { color: project.color } : undefined} aria-hidden="true" />
 }
 
@@ -144,7 +147,7 @@ export function ProjectSettingsDialog({ project, close, save, remove, report, bu
       </label> : <p className="project-settings-tip"><Lightbulb aria-hidden="true" />
         创建项目后，可以在项目设置中添加项目规则。
       </p>}
-      {project && value.workspaceAccess && <ProjectKnowledgeSources value={value.knowledgeSources.spaceIds} disabled={busy}
+      {project && <ProjectKnowledgeSources value={value.knowledgeSources.spaceIds} disabled={busy}
         change={spaceIds => setValue({...value,knowledgeSources:{spaceIds}})} />}
       <div className="project-settings-actions">
         {project && <button type="button" className="chip danger" disabled={busy} onClick={event => {
@@ -169,7 +172,7 @@ function ProjectKnowledgeSources({value,change,disabled}: {value:string[];change
   }
   return <fieldset className="project-knowledge-sources" disabled={disabled}>
     <legend>项目知识库</legend>
-    <p className="subtle">此项目中的 Agent 可搜索并引用选中的资料空间。</p>
+    <p className="subtle">优先参考选中的资料空间。Agent 仍可使用账号有权限的其他空间。</p>
     <div className="project-knowledge-options">
       {visible.map(space => <label key={space.id}><input type="checkbox" checked={value.includes(space.id)}
         disabled={value.length >= 10 && !value.includes(space.id)} onChange={() => toggle(space.id)} />{space.name}</label>)}

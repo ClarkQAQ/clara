@@ -31,6 +31,12 @@ func (e workspaceEdit) Run(ctx context.Context, call model.ToolCall) (tool.Resul
 	if json.Unmarshal([]byte(call.Input), &input) == nil {
 		if patch, err := hashline.Parse(input.Input); err == nil {
 			for _, section := range patch.Sections {
+				if len(patch.Sections) > 1 && OperationID(ctx) != "" {
+					target, err := e.storage.target(corefs.Path(section.Path))
+					if err == nil && target.Scheme == "local" && pathIn(target.Path, WikiRoot) {
+						return tool.ErrorResult("Edit one knowledge page at a time."), nil
+					}
+				}
 				if err := e.validate(section); err != nil {
 					return tool.ErrorResult(err.Error()), nil
 				}

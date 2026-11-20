@@ -633,7 +633,11 @@ type GetAuthMethodsResponse struct {
 	// 是否开放密码自助注册。
 	Registration bool `protobuf:"varint,1,opt,name=registration,proto3" json:"registration,omitempty"`
 	// 已启用的 OpenID Connect 提供商名称。
-	Oidc          []string `protobuf:"bytes,2,rep,name=oidc,proto3" json:"oidc,omitempty"`
+	Oidc []string `protobuf:"bytes,2,rep,name=oidc,proto3" json:"oidc,omitempty"`
+	// 是否启用通行密钥登录。
+	PasskeysEnabled bool `protobuf:"varint,3,opt,name=passkeys_enabled,json=passkeysEnabled,proto3" json:"passkeys_enabled,omitempty"`
+	// 通行密钥可用的浏览器来源。
+	PasskeyOrigin string `protobuf:"bytes,4,opt,name=passkey_origin,json=passkeyOrigin,proto3" json:"passkey_origin,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -680,6 +684,20 @@ func (x *GetAuthMethodsResponse) GetOidc() []string {
 		return x.Oidc
 	}
 	return nil
+}
+
+func (x *GetAuthMethodsResponse) GetPasskeysEnabled() bool {
+	if x != nil {
+		return x.PasskeysEnabled
+	}
+	return false
+}
+
+func (x *GetAuthMethodsResponse) GetPasskeyOrigin() string {
+	if x != nil {
+		return x.PasskeyOrigin
+	}
+	return ""
 }
 
 // 用当前密码确认身份并更新密码。
@@ -780,7 +798,9 @@ type Session struct {
 	// 用于撤销会话的标识。
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	// 会话到期时间，Unix 毫秒。
-	ExpiresAt     int64 `protobuf:"varint,2,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	ExpiresAt int64 `protobuf:"varint,2,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	// 是否为发起此请求的会话。
+	Current       bool `protobuf:"varint,3,opt,name=current,proto3" json:"current,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -827,6 +847,13 @@ func (x *Session) GetExpiresAt() int64 {
 		return x.ExpiresAt
 	}
 	return 0
+}
+
+func (x *Session) GetCurrent() bool {
+	if x != nil {
+		return x.Current
+	}
+	return false
 }
 
 // 查询当前账号的有效登录会话。
@@ -2103,18 +2130,21 @@ const file_clara_v1_accounts_proto_rawDesc = "" +
 	"\fdetails_live\x18\x01 \x01(\bR\vdetailsLive\"D\n" +
 	"\x15UpdateAccountResponse\x12+\n" +
 	"\aaccount\x18\x01 \x01(\v2\x11.clara.v1.AccountR\aaccount\"\x17\n" +
-	"\x15GetAuthMethodsRequest\"P\n" +
+	"\x15GetAuthMethodsRequest\"\xa2\x01\n" +
 	"\x16GetAuthMethodsResponse\x12\"\n" +
 	"\fregistration\x18\x01 \x01(\bR\fregistration\x12\x12\n" +
-	"\x04oidc\x18\x02 \x03(\tR\x04oidc\"]\n" +
+	"\x04oidc\x18\x02 \x03(\tR\x04oidc\x12)\n" +
+	"\x10passkeys_enabled\x18\x03 \x01(\bR\x0fpasskeysEnabled\x12%\n" +
+	"\x0epasskey_origin\x18\x04 \x01(\tR\rpasskeyOrigin\"]\n" +
 	"\x15ChangePasswordRequest\x12!\n" +
 	"\fold_password\x18\x01 \x01(\tR\voldPassword\x12!\n" +
 	"\fnew_password\x18\x02 \x01(\tR\vnewPassword\"\x18\n" +
-	"\x16ChangePasswordResponse\"8\n" +
+	"\x16ChangePasswordResponse\"R\n" +
 	"\aSession\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
-	"expires_at\x18\x02 \x01(\x03R\texpiresAt\"\x15\n" +
+	"expires_at\x18\x02 \x01(\x03R\texpiresAt\x12\x18\n" +
+	"\acurrent\x18\x03 \x01(\bR\acurrent\"\x15\n" +
 	"\x13ListSessionsRequest\"E\n" +
 	"\x14ListSessionsResponse\x12-\n" +
 	"\bsessions\x18\x01 \x03(\v2\x11.clara.v1.SessionR\bsessions\"&\n" +

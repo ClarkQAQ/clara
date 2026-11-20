@@ -72,6 +72,20 @@ func (_u *ChannelBindingUpdate) SetNillablePeer(v *string) *ChannelBindingUpdate
 	return _u
 }
 
+// SetBotID sets the "bot_id" field.
+func (_u *ChannelBindingUpdate) SetBotID(v string) *ChannelBindingUpdate {
+	_u.mutation.SetBotID(v)
+	return _u
+}
+
+// SetNillableBotID sets the "bot_id" field if the given value is not nil.
+func (_u *ChannelBindingUpdate) SetNillableBotID(v *string) *ChannelBindingUpdate {
+	if v != nil {
+		_u.SetBotID(*v)
+	}
+	return _u
+}
+
 // SetCredential sets the "credential" field.
 func (_u *ChannelBindingUpdate) SetCredential(v []byte) *ChannelBindingUpdate {
 	_u.mutation.SetCredential(v)
@@ -236,6 +250,9 @@ func (_u *ChannelBindingUpdate) sqlSave(ctx context.Context) (_node int, err err
 	if value, ok := _u.mutation.Peer(); ok {
 		_spec.SetField(channelbinding.FieldPeer, field.TypeString, value)
 	}
+	if value, ok := _u.mutation.BotID(); ok {
+		_spec.SetField(channelbinding.FieldBotID, field.TypeString, value)
+	}
 	if value, ok := _u.mutation.Credential(); ok {
 		_spec.SetField(channelbinding.FieldCredential, field.TypeBytes, value)
 	}
@@ -382,6 +399,20 @@ func (_u *ChannelBindingUpdateOne) SetPeer(v string) *ChannelBindingUpdateOne {
 func (_u *ChannelBindingUpdateOne) SetNillablePeer(v *string) *ChannelBindingUpdateOne {
 	if v != nil {
 		_u.SetPeer(*v)
+	}
+	return _u
+}
+
+// SetBotID sets the "bot_id" field.
+func (_u *ChannelBindingUpdateOne) SetBotID(v string) *ChannelBindingUpdateOne {
+	_u.mutation.SetBotID(v)
+	return _u
+}
+
+// SetNillableBotID sets the "bot_id" field if the given value is not nil.
+func (_u *ChannelBindingUpdateOne) SetNillableBotID(v *string) *ChannelBindingUpdateOne {
+	if v != nil {
+		_u.SetBotID(*v)
 	}
 	return _u
 }
@@ -579,6 +610,9 @@ func (_u *ChannelBindingUpdateOne) sqlSave(ctx context.Context) (_node *ChannelB
 	}
 	if value, ok := _u.mutation.Peer(); ok {
 		_spec.SetField(channelbinding.FieldPeer, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.BotID(); ok {
+		_spec.SetField(channelbinding.FieldBotID, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.Credential(); ok {
 		_spec.SetField(channelbinding.FieldCredential, field.TypeBytes, value)

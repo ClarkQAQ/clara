@@ -23,6 +23,7 @@ func (Session) Fields() []ent.Field {
 		field.String("account_id"),
 		field.Int64("expires_at"),
 		field.String("origin_id").Default(""),
+		field.Int64("security_verified_at").Default(0),
 	}
 }
 

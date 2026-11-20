@@ -37,8 +37,7 @@ export type KnowledgeEditorHandle = {
   markdown: () => string;
   openSource: () => void;
   insertAttachment: (file: KnowledgeAttachment) => void;
-  insertLink: (route: KnowledgeRoute, title: string) => void;
-  reset: (page: KnowledgePage) => void
+  insertLink: (route: KnowledgeRoute, title: string) => void
 }
 
 type EditorProps = {
@@ -346,7 +345,6 @@ export default function KnowledgeEditor({ref, page, accountId, editable, onStatu
       } else insertLink(view.current,href,file.name)
     },
     insertLink(route,title) {if (view.current && editable) insertLink(view.current,knowledgePath(route),title)},
-    reset(updated) {session.current?.reset(updated)},
   }), [editable, page])
 
   function updateTextRange(current: EditorView) {

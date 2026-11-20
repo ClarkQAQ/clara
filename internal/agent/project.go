@@ -22,7 +22,7 @@ import (
 
 func requireSharedMemory(ctx context.Context, client *ent.Client, account, id string) error {
 	_, err := client.Conversation.Query().Where(
-		conversation.AccountIDEQ(account), conversation.IDEQ(id), conversation.TemporaryEQ(false), conversation.KnowledgePageIDEQ(""),
+		conversation.AccountIDEQ(account), conversation.IDEQ(id), conversation.TemporaryEQ(false),
 	).OnlyID(ctx)
 	return err
 }

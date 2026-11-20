@@ -38,6 +38,8 @@ const (
 	EdgeAutomations = "automations"
 	// EdgeChannelBindings holds the string denoting the channel_bindings edge name in mutations.
 	EdgeChannelBindings = "channel_bindings"
+	// EdgeChannelPairings holds the string denoting the channel_pairings edge name in mutations.
+	EdgeChannelPairings = "channel_pairings"
 	// EdgeConversationCreateRequests holds the string denoting the conversation_create_requests edge name in mutations.
 	EdgeConversationCreateRequests = "conversation_create_requests"
 	// EdgeConversations holds the string denoting the conversations edge name in mutations.
@@ -52,6 +54,12 @@ const (
 	EdgeFeedbackEntries = "feedback_entries"
 	// EdgeOidcIdentities holds the string denoting the oidc_identities edge name in mutations.
 	EdgeOidcIdentities = "oidc_identities"
+	// EdgePasskeys holds the string denoting the passkeys edge name in mutations.
+	EdgePasskeys = "passkeys"
+	// EdgeEmailChanges holds the string denoting the email_changes edge name in mutations.
+	EdgeEmailChanges = "email_changes"
+	// EdgeEmailChangeNotices holds the string denoting the email_change_notices edge name in mutations.
+	EdgeEmailChangeNotices = "email_change_notices"
 	// EdgeResidentAgents holds the string denoting the resident_agents edge name in mutations.
 	EdgeResidentAgents = "resident_agents"
 	// EdgeSessions holds the string denoting the sessions edge name in mutations.
@@ -109,6 +117,13 @@ const (
 	ChannelBindingsInverseTable = "channel_bindings"
 	// ChannelBindingsColumn is the table column denoting the channel_bindings relation/edge.
 	ChannelBindingsColumn = "account_id"
+	// ChannelPairingsTable is the table that holds the channel_pairings relation/edge.
+	ChannelPairingsTable = "channel_pairings"
+	// ChannelPairingsInverseTable is the table name for the ChannelPairing entity.
+	// It exists in this package in order to avoid circular dependency with the "channelpairing" package.
+	ChannelPairingsInverseTable = "channel_pairings"
+	// ChannelPairingsColumn is the table column denoting the channel_pairings relation/edge.
+	ChannelPairingsColumn = "account_id"
 	// ConversationCreateRequestsTable is the table that holds the conversation_create_requests relation/edge.
 	ConversationCreateRequestsTable = "conversation_create_requests"
 	// ConversationCreateRequestsInverseTable is the table name for the ConversationCreateRequest entity.
@@ -158,6 +173,27 @@ const (
 	OidcIdentitiesInverseTable = "oidc_identities"
 	// OidcIdentitiesColumn is the table column denoting the oidc_identities relation/edge.
 	OidcIdentitiesColumn = "account_id"
+	// PasskeysTable is the table that holds the passkeys relation/edge.
+	PasskeysTable = "passkeys"
+	// PasskeysInverseTable is the table name for the Passkey entity.
+	// It exists in this package in order to avoid circular dependency with the "passkey" package.
+	PasskeysInverseTable = "passkeys"
+	// PasskeysColumn is the table column denoting the passkeys relation/edge.
+	PasskeysColumn = "account_id"
+	// EmailChangesTable is the table that holds the email_changes relation/edge.
+	EmailChangesTable = "email_changes"
+	// EmailChangesInverseTable is the table name for the EmailChange entity.
+	// It exists in this package in order to avoid circular dependency with the "emailchange" package.
+	EmailChangesInverseTable = "email_changes"
+	// EmailChangesColumn is the table column denoting the email_changes relation/edge.
+	EmailChangesColumn = "account_id"
+	// EmailChangeNoticesTable is the table that holds the email_change_notices relation/edge.
+	EmailChangeNoticesTable = "email_change_notices"
+	// EmailChangeNoticesInverseTable is the table name for the EmailChangeNotice entity.
+	// It exists in this package in order to avoid circular dependency with the "emailchangenotice" package.
+	EmailChangeNoticesInverseTable = "email_change_notices"
+	// EmailChangeNoticesColumn is the table column denoting the email_change_notices relation/edge.
+	EmailChangeNoticesColumn = "account_id"
 	// ResidentAgentsTable is the table that holds the resident_agents relation/edge.
 	ResidentAgentsTable = "resident_agents"
 	// ResidentAgentsInverseTable is the table name for the ResidentAgent entity.
@@ -351,6 +387,20 @@ func ByChannelBindings(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 	}
 }
 
+// ByChannelPairingsCount orders the results by channel_pairings count.
+func ByChannelPairingsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newChannelPairingsStep(), opts...)
+	}
+}
+
+// ByChannelPairings orders the results by channel_pairings terms.
+func ByChannelPairings(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newChannelPairingsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
 // ByConversationCreateRequestsCount orders the results by conversation_create_requests count.
 func ByConversationCreateRequestsCount(opts ...sql.OrderTermOption) OrderOption {
 	return func(s *sql.Selector) {
@@ -446,6 +496,48 @@ func ByOidcIdentitiesCount(opts ...sql.OrderTermOption) OrderOption {
 func ByOidcIdentities(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 	return func(s *sql.Selector) {
 		sqlgraph.OrderByNeighborTerms(s, newOidcIdentitiesStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByPasskeysCount orders the results by passkeys count.
+func ByPasskeysCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newPasskeysStep(), opts...)
+	}
+}
+
+// ByPasskeys orders the results by passkeys terms.
+func ByPasskeys(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newPasskeysStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByEmailChangesCount orders the results by email_changes count.
+func ByEmailChangesCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newEmailChangesStep(), opts...)
+	}
+}
+
+// ByEmailChanges orders the results by email_changes terms.
+func ByEmailChanges(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newEmailChangesStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByEmailChangeNoticesCount orders the results by email_change_notices count.
+func ByEmailChangeNoticesCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newEmailChangeNoticesStep(), opts...)
+	}
+}
+
+// ByEmailChangeNotices orders the results by email_change_notices terms.
+func ByEmailChangeNotices(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newEmailChangeNoticesStep(), append([]sql.OrderTerm{term}, terms...)...)
 	}
 }
 
@@ -567,6 +659,13 @@ func newChannelBindingsStep() *sqlgraph.Step {
 		sqlgraph.Edge(sqlgraph.O2M, false, ChannelBindingsTable, ChannelBindingsColumn),
 	)
 }
+func newChannelPairingsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(ChannelPairingsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, ChannelPairingsTable, ChannelPairingsColumn),
+	)
+}
 func newConversationCreateRequestsStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
@@ -614,6 +713,27 @@ func newOidcIdentitiesStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(OidcIdentitiesInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, OidcIdentitiesTable, OidcIdentitiesColumn),
+	)
+}
+func newPasskeysStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(PasskeysInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, PasskeysTable, PasskeysColumn),
+	)
+}
+func newEmailChangesStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(EmailChangesInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, EmailChangesTable, EmailChangesColumn),
+	)
+}
+func newEmailChangeNoticesStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(EmailChangeNoticesInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, EmailChangeNoticesTable, EmailChangeNoticesColumn),
 	)
 }
 func newResidentAgentsStep() *sqlgraph.Step {

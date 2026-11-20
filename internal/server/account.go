@@ -5,7 +5,6 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"sort"
 	"strings"
 
 	"clara-cloud/ent"
@@ -17,13 +16,13 @@ import (
 	"connectrpc.com/connect"
 )
 
-func (s *Server) GetAuthMethods(_ context.Context, _ *connect.Request[v1.GetAuthMethodsRequest]) (*connect.Response[v1.GetAuthMethodsResponse], error) {
-	msg := &v1.GetAuthMethodsResponse{Registration: s.Auth.Config.Registration}
-	if s.OIDC != nil {
-		msg.Oidc = s.OIDC.Names()
-		sort.Strings(msg.Oidc)
+func (s *Server) GetAuthMethods(ctx context.Context, _ *connect.Request[v1.GetAuthMethodsRequest]) (*connect.Response[v1.GetAuthMethodsResponse], error) {
+	rp := s.requestPasskeys(ctx)
+	msg := &v1.GetAuthMethodsResponse{
+		Registration: s.Auth.Config.Registration, Oidc: s.OIDC.Names(),
+		PasskeysEnabled: rp != nil, PasskeyOrigin: rp.Origin(),
 	}
-	return connect.NewResponse(msg), nil
+	return securityResponse(msg, nil)
 }
 
 func (s *Server) ChangePassword(ctx context.Context, req *connect.Request[v1.ChangePasswordRequest]) (*connect.Response[v1.ChangePasswordResponse], error) {
@@ -44,10 +43,10 @@ func (s *Server) ListSessions(ctx context.Context, req *connect.Request[v1.ListS
 	if err != nil {
 		return nil, err
 	}
-	items, err := s.Auth.Sessions(ctx, account.ID)
+	items, err := s.Auth.Sessions(ctx, account.ID, req.Header().Get("Authorization"))
 	msg := &v1.ListSessionsResponse{}
 	for _, item := range items {
-		msg.Sessions = append(msg.Sessions, &v1.Session{Id: item.ID, ExpiresAt: item.Expires})
+		msg.Sessions = append(msg.Sessions, &v1.Session{Id: item.ID, ExpiresAt: item.Expires, Current: item.Current})
 	}
 	return response(msg, s.rpcError(ctx, err))
 }

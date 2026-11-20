@@ -44,7 +44,7 @@ RPC 契约和接口说明维护在 `proto/clara/v1/`。`go generate .` 使用 `g
 - 更新自动化发送端的 Webhook 地址为 `/api/automations/<规则ID>/inbox`。可以在规则详情重新复制地址。
 - 升级前签发的上传中继地址、文件下载票据和日志导出票据可重新申请。
 
-开发时，Vite 将 `/api` 请求转发到 `CLARA_DEV_BACKEND`，默认目标为 `http://127.0.0.1:8080`。部署使用反向代理时，将 `/api` 路径原样交给 Go 服务，并为模型中继启用 WebSocket 升级。
+开发时，Vite 将 `/api` 请求转发到 `CLARA_DEV_BACKEND`，默认目标为 `http://127.0.0.1:8080`。部署使用反向代理时，将 `/api` 路径和浏览器发送的 `Host`（含端口）原样交给 Go 服务，并为模型中继启用 WebSocket 升级。若代理负责终止 HTTPS，由代理将 `X-Forwarded-Proto` 覆写为外部请求的协议，并让 Go 服务只接受代理的转发流量。
 
 ## 执行与存储
 
@@ -53,8 +53,6 @@ RPC 契约和接口说明维护在 `proto/clara/v1/`。`go generate .` 使用 `g
 Clara 通过 `manage_conversations` 管理当前账号的普通对话，包括查看归档记录、创建、代发、停止、改名、置顶、归档/恢复、删除、配置模型、计划模式、答疑、批准计划及队列操作。`send` 默认 `mode=queue`，显式 `mode=steer` 可补充当前执行；返回 `dispatch_id`、`message_id`、状态和已分配的 `turn_id`。代发气泡及队列显示独立的主 Agent 身份，用户发送接口不能指定该身份。
 
 `delegations` 持久化委派与执行关联。成功、失败、停止、未知中断和取消都会生成去重的内部回调，目标对话删除后仍保留结果快照。主 Agent 自动读取回调并决定下一步，暂停、额度不足或等待确认时延后处理。目标 Agent 提问会通知主 Agent，等待答复期间释放计算槽位。主 Agent 可回答问题和批准计划，未知操作结果仍须用户核对确认。用户需要了解结果或进展时，主 Agent 通过 `message_send` 发送普通消息。停止会取消绑定该执行但尚未读取的委派，其他排队消息保留暂停状态。撤销、清空、归档或删除会取消对应的排队委派并回调。
-
-运行 `(cd web && node verify-delegation.mjs)` 可验证确定性模型的创建、委派、自动答疑、内部回调和桌面及移动端的普通消息展示，测试使用临时账号和数据。
 
 `messages` 是永久收发记录，`agent_contexts` 是独立的工作上下文。压缩、折叠、重启和重置只影响上下文；明确删除对话或账号仍删除相应数据。`compress_context` 保存摘要，`fold_context` 保留检索提示和当前交流，`message_search` 支持正文检索、原文分段续读和邻近消息分页，不返回思考或工具调用。普通对话保留分支检查点；Clara 完成运行后释放恢复检查点，下一次运行直接读取持久上下文。
 
@@ -76,7 +74,7 @@ Clara 的提示词提供 Web 发信示例，要求问题、进度和结果都通
 
 - Agent 默认在 `local:///mnt/space` 工作。文件工具和本地 go-bash 共享资料树。go-bash 无网络，可用 `which` 查询沙箱命令。项目设置中的规则保存在 `/mnt/project/AGENTS.md`。关闭资料库和资料空间访问时，项目仍可使用自己的文件和规则。
 - 账户全局规则在「设置 → 个性化」编辑，对应 `/mnt/AGENTS.md`；技能和贴纸在资料库的独立页面管理，对应 `/mnt/skills` 和 `/mnt/stickers`。这些挂载点不可删除或改名，内容计入账户容量。技能支持一个 ZIP 导入多个技能和批量导出，上传同名包时先确认再整包替换。
-- 重要记忆在「设置 → 个性化」编辑，对应 `/mnt/MEMORY.md`，保存角色设定、稳定偏好和重要事实。Agent 在首轮载入，每批新输入到达时按内容摘要检测更新。长期记忆在「资料库 → 记忆」管理，对应 `/mnt/index` 下的 Markdown 文档。Agent 可通过 `memory_index` 浏览目录、用 `memory_search` 搜索、再读取相关原文。临时聊天保存为普通聊天后，从下一轮开始使用账户记忆。
+- 重要记忆在「设置 → 个性化」编辑，对应 `/mnt/MEMORY.md`，保存角色设定、稳定偏好和重要事实。Agent 在首轮载入，每批新输入到达时按内容摘要检测更新。长期记忆在「资料库 → 记忆」管理，对应 `/mnt/index` 下的 Markdown 文档。新记忆可使用 OKF frontmatter。Agent 使用 `list`、`search`、`stat` 和 `read` 浏览、搜索和阅读记忆。临时聊天保存为普通聊天后，从下一轮开始使用账户记忆。
 - 普通文件和文件夹删除后进入回收站，直到永久删除或到期才释放账户容量。默认保留 7 天，可用 `TRASH_RETENTION` 设置（如 `168h`）；技能和贴纸的删除及替换直接生效。
 - Clara 可使用已授权设备。将部署的 SSH 公钥安装到目标账号，并在设置中填写设备别名、主机端口和独立核对过的主机指纹。命令用 `ssh://<别名>/路径`，文件用 `sftp://<别名>/路径`。
 - `BLOB_BACKEND=localfs` 将对象存放在 `DATA_ROOT/blobs`。Blob 后端独立于数据库选择。切换 Blob 后端前需迁移已有对象。
@@ -94,8 +92,9 @@ Clara 的提示词提供 Web 发信示例，要求问题、进度和结果都通
   新对象以 SHA-512 内容摘要命名，并校验 CRC32 IEEE。旧 SHA-256 对象可以按原键读取和去重，升级时无需迁移对象。
 
   从旧版升级时，将 `AWS_ACCESS_KEY_ID`、`AWS_SECRET_ACCESS_KEY` 和临时凭据的 `AWS_SESSION_TOKEN` 分别迁到 `S3_ACCESS_KEY_ID`、`S3_SECRET_ACCESS_KEY` 和 `S3_SESSION_TOKEN`。原本依赖 AWS 配置文件、SSO 或 IAM 角色的部署，由部署系统获取凭据并提供同一组变量。轮换临时凭据后重启服务。沿用原桶、前缀和端点即可访问现有对象。
-- OIDC 配置 `WEB_PUBLIC_URL` 和 `OIDC_PROVIDERS`，回调地址为 `/api/oidc/<名称>/callback`。已存在的密码账号不会仅凭同名邮箱自动绑定第三方身份。
-- 渠道配置需要 `SECRETS_CONFIG_KEY`。微信使用 iLink 扫码，企微使用 AI Bot WebSocket，Telegram 使用 Bot API token 和 Chat ID。
+- 设置 `OIDC_PROVIDERS` 启用 OIDC，在提供方登记每个 Web 访问地址对应的完整回调 URL，例如 `https://clara.example.com/api/oidc/<名称>/callback`。本地开发可使用 `localhost` 或 `127.0.0.1` 的 HTTP 地址。用户在「账号与安全」显式关联第三方身份。用 OIDC 复核敏感操作时，提供方须支持 `max_age=0` 并返回 `auth_time`。
+- 设置 `ACCOUNT_PASSKEYS=true` 启用通行密钥，密钥绑定到当前 Web 域名。生产环境使用稳定的 HTTPS 域名，本地可用 `http://localhost:8080`。更换域名前，先确认用户还可通过密码或已关联的 OIDC 身份登录，以便在新域名添加通行密钥。
+- 邮箱换绑使用 SMTP。设置 `SMTP_ADDR` 和 `SMTP_FROM`，需要认证时同时设置 `SMTP_USERNAME` 和 `SMTP_PASSWORD`。默认使用 `SMTP_TLS_MODE=starttls`，直连 TLS 时使用 `tls`。用户复核身份后验证新邮箱，换绑成功后旧邮箱会收到通知，其他登录会话将被撤销。
 - 管理后台位于设置侧栏。先创建模型渠道，配置 Responses、Chat Completions 或两者，再创建对外模型并为它排序候选。每个候选可指定一个密钥或全部启用的密钥。自动模式在有序候选间切换，手动模式只在所选候选的密钥范围内尝试。相同协议直通，其他组合使用 `clara-code/pkg/model/relay` 转换。网关支持 Responses 压缩和 WebSocket。客户端使用在账号设置中生成的独立 API 密钥。上下文续接缓存按账号隔离，缓存丢失时客户端需重发上下文。
 - 渠道密钥、自定义 Header 和 JSON 参数使用 `SECRETS_CONFIG_KEY` 加密。自定义 Header 覆盖默认鉴权，也用于从上游 `/v1/models` 拉取模型。模型可选配固定推理档位和显示名称。Agent 使用固定档位请求上游，留空的显示名称使用默认名称。请求中提供的推理设置优先于渠道的自定义参数。模型价格随请求保留版本和用量。可通过 `BILLING_CURRENCY` 为全站单价指定统一币种，默认留空。修改该设置不会换算金额或改写历史日志。
 - 请求日志默认保留 30 天和 10 万条已结束记录，审计默认保留 90 天。保留策略、按时间段查看及 JSONL 导出都在管理后台。管理员可手动清除指定时间段的已结束请求。
@@ -104,15 +103,25 @@ Clara 的提示词提供 Web 发信示例，要求问题、进度和结果都通
 - 运行日志输出到 stderr，交互终端按级别着色。`STD_LOG_LEVEL` 默认是 `info`，`DEBUG=true` 开启本地 Debug 日志。可通过 `LOG_FILE` 额外写入 JSON 日志，文件轮转由部署系统负责。
 - 设置 `GLUGLOG_ENDPOINT` 可将运行日志批量上传到 Gluglog。`GLUGLOG_TENANT_ID` 默认是 `default`，`GLUGLOG_LEVEL` 独立控制上传级别，默认是 `info`。
 
-渠道支持文字收发。Telegram 与微信支持普通附件和图片，微信支持语音转写输入。企微出站将附件名称附在消息中。桌面设备接入预留在设备边界。
+### 聊天渠道
+
+在服务端 `.env` 中配置 `TELEGRAM_BOT_TOKEN` 启用 Telegram。配置 `WECOM_BOT_ID` 和 `WECOM_SECRET` 启用企业微信 AI 机器人长连接。每个平台在同一个部署中使用一个共享机器人，修改配置后重启服务。Telegram 使用 `getUpdates` 长轮询，Bot 的 Webhook 需要关闭。
+
+登录 Clara，在「设置 → 聊天渠道」或 Clara 的「随时联系」选择平台并生成配对码。配对码 30 分钟内有效且只能使用一次。向目标私聊直接发送配对码。Telegram 群聊请发送 `/pair@机器人用户名 配对码`，企业微信群聊请 `@机器人` 后发送配对码。Bot 确认后网页会刷新绑定。群成员可以在群内触发 Clara，回复也在群内可见。微信使用 iLink 扫码。升级后，旧的手工绑定需要重新配对，已有聊天记录仍可读。
+
+渠道支持文字收发。Telegram 与微信支持普通附件和图片，微信支持语音转写输入。企业微信出站将附件名称附在消息中。桌面设备接入预留在设备边界。
 
 ### 团队资料空间
 
-个人文件、技能、贴纸和长期记忆列在「资料空间」侧栏上方。你创建的和别人共享给你的空间一起列在下方，共享空间带有标记。统一的「创建」菜单可新建页面、文件夹和资料空间，也可上传文件。底部的回收站集中管理已删除的个人文件、Wiki 页面和资料空间。
+个人文件、技能、贴纸和长期记忆列在「资料空间」侧栏上方。你可以从文件、文件夹和技能的操作菜单邀请已有 Clara 账号。文件和文件夹支持查看或编辑，技能共享为只读。接收者在「与我共享」接受邀请，并确认允许 Clara 使用哪个版本的共享技能。你创建的和别人共享给你的资料空间列在侧栏下方。统一的「创建」菜单可新建页面、文件夹和资料空间，也可上传文件。底部的回收站集中管理已删除的个人文件、Wiki 页面和资料空间。
 
-在「资料空间」创建团队 Wiki，并按邮箱邀请已有 Clara 账号。编辑者可以实时协作修改页面，查看者可以阅读，空间成员可以评论。页面以 Markdown 保存，可添加子页面、上传附件或从个人资料库加入文件。正文、附件与历史快照占用创建账号的容量。文件加入后作为空间内的独立副本管理。
+在「资料空间」创建团队 Wiki，并按邮箱邀请已有 Clara 账号。编辑者可以实时协作修改页面，查看者可以阅读。页面目录中的 `page.md` 使用 OKF 格式保存 YAML 元信息和 Markdown 正文。页面可添加子页和附件，正文与附件占用创建账号的容量。从个人资料库加入页面的文件作为空间内的独立副本管理。
 
-普通聊天可用 `@` 选择资料空间或页面。项目设置中的资料空间作为默认来源。页面侧栏提供私有对话，编辑者可用「让 Clara 修改此页」授权当轮直接编辑。删除页面或空间后，可以在保留期内从回收站恢复。
+所有执行 Agent 默认可以查阅和管理账号有权限的资料空间，包括 Clara、普通聊天、自动化、临时聊天和隔离项目。空间角色仍决定可执行的操作：查看者只读，编辑者可维护页面，所有者可管理空间。计划模式和研究子 Agent 只使用读取工具。`@` 引用和项目知识库用于指定优先来源；资料空间权限与项目的文件沙箱、资料库和记忆隔离分别管理。临时聊天中提交的资料修改同样会持久保存。
+
+空间和页面底部的聊天窗口是普通聊天的快捷视图，与完整聊天共用会话、历史和消息队列。窗口默认恢复该空间最近的聊天，也可以新建或切换聊天。会话的通用 `meta.context` 记录关联空间，页面发送的消息额外记录当时的页面上下文；切换视图或修改默认上下文不会改变已经提交的消息目标。
+
+Agent 在 `/mnt/wiki` 使用通用文件工具创建、修改和移动空间内的页面，并管理回收站。正文编辑和元信息修改分别检查版本，工具写入与幂等回执在同一事务提交。升级时迁移每页当前正文和共享关系，清理旧评论与历史正文快照。实时协作保留近期同步步骤，较旧的连接重新读取当前正文。
 
 页面正文上限为 256 KiB，附件沿用 `MAX_FILE_BYTES`。协作编解码随 Web 构建嵌入 Go 二进制。修改编辑器后可在 `web` 中运行 `bun run generate:wiki`，再运行后端测试。用 `CLARA_WIKI_SCALE_TEST=1 go test ./internal/knowledge -run TestWikiCatalogScale -v` 运行万篇目录和检索验收，配置 `TEST_POSTGRES_DSN` 时一并验证 PostgreSQL。
 
@@ -143,21 +152,17 @@ go test ./...
 go test -race ./...
 go vet ./...
 protoc --proto_path=proto --fatal_warnings --descriptor_set_out=/dev/null proto/clara/v1/*.proto
-(cd web && bun run build && bunx playwright install chromium firefox && node verify.mjs)
+(cd web && bun run build && bun test)
 ```
 
-浏览器验收使用独立的临时数据库和确定性模型。Go 测试使用本地 SSH/SFTP、S3 兼容 HTTP、企微 WebSocket 和模型中继桩，无需使用生产凭据。
+Go 测试使用本地 SSH/SFTP、S3 兼容 HTTP、企微 WebSocket 和模型中继桩，无需使用生产凭据。
 
-安装 Chromium 和 Firefox 后，`(cd web && node verify-api-proxy.mjs)` 会启动真实 Vite 开发代理，验证个性化设置、资料空间上传下载和模型 WebSocket。
+新增或修改前端功能时，在浏览器中验证受影响的流程，按改动选择浏览器和视口。可使用临时数据目录启动本地服务，并设置 `MODEL_DEMO=true` 验证模型交互。交互检查见 [DESIGN.md](DESIGN.md#narrow-screens-and-interaction-checks)。
 
-构建前端后，可用 `(cd web && node verify-s3-transfers.mjs)` 验证浏览器的 S3 预签名上传和 302 下载。设置 `CLARA_TEST_DEV_PROXY=1` 可通过 Vite 重跑同一流程。验证使用本地 S3 桩。
+Face 状态单测可用 `(cd web && bun test ./face-state.test.ts)` 单独运行。运行 `(cd web && bun run dev)` 后打开 `/face-preview.html`，可交互检查十种情绪、运行状态、输入回应、实际尺寸和减少动态。该预览仅用于开发。
 
 ### Ent 持久层验证
 
 Ent Schema 位于 `ent/schema/`。通过 `go generate ./ent` 调用固定版本的 `go tool ent` 生成，不需要脚本、Atlas CLI 或托管服务。Go 依赖缓存就绪后可离线生成。
 
 `go test -v ./internal/db/entstore` 默认使用临时 SQLite。要运行 PostgreSQL 用例，将 `TEST_POSTGRES_DSN` 设为本机专用测试库的连接 URL；测试会创建并删除独立的临时 schema，连接用户需有建 schema 权限。不配置时会明确跳过 PostgreSQL 用例。可通过 `CLARA_MIGRATED_SNAPSHOT` 指定已停机并完成检查点的 Ent 数据目录，再运行 `go test ./internal/db/entstore -run TestMigratedSnapshot`；测试只改副本，不启动后台任务。
-
-Face 状态测试使用 `(cd web && bun test ./face-state.test.ts)`；构建前端后可用 `(cd web && CLARA_TEST_FACE_ONLY=1 node verify.mjs)` 单独验证 Face 的 Chromium/Firefox 桌面与移动流程。
-
-运行 `(cd web && bun run dev)` 后打开 `/face-preview.html` 可交互检查十种情绪、运行状态、输入回应、实际尺寸和减少动态；此入口不加入生产构建。`(cd web && node verify-face-motion.mjs)` 验证动作生命周期并生成 `test-results/clara-face-preview.png` 与 `test-results/clara-face-motion.webm`，用于检查静态眼形和动态节奏。

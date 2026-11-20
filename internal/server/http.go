@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -18,6 +19,7 @@ import (
 	v1 "clara-cloud/internal/rpc/clara/v1"
 	"clara-cloud/internal/rpc/clara/v1/clarav1connect"
 	"clara-cloud/internal/swagger"
+	"clara-cloud/internal/weborigin"
 	"clara-cloud/web"
 	"connectrpc.com/connect"
 	"github.com/labstack/echo/v5"
@@ -49,9 +51,11 @@ func (s *Server) Handler(cfg config.Env) http.Handler {
 	api := app.Group(apipath.Prefix)
 	options := []connect.HandlerOption{connect.WithReadMaxBytes(1 << 20), connect.WithInterceptors(rpcLog{logger})}
 	prefix, handler := clarav1connect.NewCloudServiceHandler(s, options...)
-	registerRPC(api, prefix, handler, v1.File_clara_v1_cloud_proto.Services().ByName("CloudService"))
+	registerRPC(api, prefix, withWebOrigin(handler), v1.File_clara_v1_cloud_proto.Services().ByName("CloudService"))
 	prefix, handler = clarav1connect.NewKnowledgeSpacesServiceHandler(s, options...)
 	registerRPC(api, prefix, handler, v1.File_clara_v1_knowledge_spaces_proto.Services().ByName("KnowledgeSpacesService"))
+	prefix, handler = clarav1connect.NewAccountStorageServiceHandler(s, options...)
+	registerRPC(api, prefix, handler, v1.File_clara_v1_account_storage_proto.Services().ByName("AccountStorageService"))
 	api.Match([]string{http.MethodGet, http.MethodHead}, "/rpc/swagger", appendTrailingSlash)
 	registerGet(api, "/rpc/swagger/*", http.StripPrefix(apipath.Prefix+"/rpc/swagger", swagger.Handler()))
 	api.Any("/files", echo.WrapHandler(http.HandlerFunc(s.files)))
@@ -61,6 +65,7 @@ func (s *Server) Handler(cfg config.Env) http.Handler {
 	api.POST("/automations/:id/inbox", echo.WrapHandler(http.HandlerFunc(s.automationInbox)))
 	s.libraryRoutes(api)
 	s.knowledgeRoutes(api)
+	api.Match([]string{http.MethodGet, http.MethodHead, http.MethodPut, http.MethodPost, http.MethodDelete}, "/storage/shared/:id", s.sharedStorageFile)
 	registerGet(api, "/library/download/:ticket", http.HandlerFunc(s.ticketDownload))
 	registerGet(api, "/admin/request-logs/export/:ticket", http.HandlerFunc(s.downloadRequestLogs))
 	if s.OIDC != nil {
@@ -89,6 +94,20 @@ func (s *Server) Handler(cfg config.Env) http.Handler {
 		registerGet(app, route, http.HandlerFunc(serveApp))
 	}
 	return app
+}
+
+type webOriginKey struct{}
+
+func withWebOrigin(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), webOriginKey{}, weborigin.FromRequest(r))
+		next.ServeHTTP(w, r.WithContext(ctx))
+	})
+}
+
+func requestWebOrigin(ctx context.Context) string {
+	origin, _ := ctx.Value(webOriginKey{}).(string)
+	return origin
 }
 
 func registerRPC(api *echo.Group, prefix string, handler http.Handler, service protoreflect.ServiceDescriptor) {

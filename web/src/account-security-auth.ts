@@ -1,0 +1,91 @@
+import { api } from './api'
+
+export function supportsPasskeys(origin: string) {
+  return window.isSecureContext && origin === window.location.origin && !!navigator.credentials &&
+    typeof window.PublicKeyCredential?.parseCreationOptionsFromJSON === 'function' &&
+    typeof window.PublicKeyCredential?.parseRequestOptionsFromJSON === 'function' &&
+    typeof window.PublicKeyCredential?.prototype.toJSON === 'function'
+}
+
+function credentialJSON(value: Credential | null) {
+  if (!(value instanceof PublicKeyCredential)) throw new Error('未获取到通行密钥，请重试')
+  return JSON.stringify(value.toJSON())
+}
+
+export async function registerPasskey(name: string) {
+  const {id, optionsJson} = await api.beginPasskeyRegistration({})
+  const publicKey = PublicKeyCredential.parseCreationOptionsFromJSON(JSON.parse(optionsJson))
+  const credentialJson = credentialJSON(await navigator.credentials.create({publicKey}))
+  return api.finishPasskeyRegistration({id, name, credentialJson})
+}
+
+export async function assertPasskey(purpose: 'login' | 'reauth') {
+  const {id, optionsJson} = await (purpose === 'login' ? api.beginPasskeyLogin({}) : api.beginPasskeyReauth({}))
+  const publicKey = PublicKeyCredential.parseRequestOptionsFromJSON(JSON.parse(optionsJson))
+  const credentialJson = credentialJSON(await navigator.credentials.get({publicKey}))
+  return {id, credentialJson}
+}
+
+export function passkeyError(reason: unknown) {
+  if (!(reason instanceof DOMException)) return undefined
+  if (reason.name === 'NotAllowedError' || reason.name === 'AbortError') return '通行密钥操作已取消或超时，请重试'
+  if (reason.name === 'InvalidStateError') return '此通行密钥已添加，请选择另一项'
+  if (reason.name === 'SecurityError' || reason.name === 'NotSupportedError') return '此浏览器或站点地址无法使用通行密钥'
+}
+
+export type SecurityTask =
+  | { kind: 'email' }
+  | { kind: 'passkey-add' }
+  | { kind: 'passkey-rename'; id: string }
+  | { kind: 'passkey-remove'; id: string }
+  | { kind: 'oidc-remove'; id: string }
+  | { kind: 'oidc-link'; provider: string }
+
+const pendingVerificationKey = 'clara.account-security.verify'
+
+function isSecurityTask(value: unknown): value is SecurityTask {
+  if (!value || typeof value !== 'object' || !('kind' in value)) return false
+  switch (value.kind) {
+    case 'email':
+    case 'passkey-add':
+      return true
+    case 'passkey-rename':
+    case 'passkey-remove':
+    case 'oidc-remove':
+      return 'id' in value && typeof value.id === 'string'
+    case 'oidc-link':
+      return 'provider' in value && typeof value.provider === 'string'
+    default:
+      return false
+  }
+}
+
+export type SecurityReturn = {
+  status: 'linked' | 'link-error' | 'link-conflict' | 'verified' | 'verify-error'
+  pending?: { accountID: string; task: SecurityTask }
+}
+
+export function readSecurityReturn(): SecurityReturn | undefined {
+  const status = new URLSearchParams(location.hash.slice(1)).get('account-security')
+  if (status !== 'linked' && status !== 'link-error' && status !== 'link-conflict' && status !== 'verified' && status !== 'verify-error') return
+  history.replaceState(history.state, '', location.pathname + location.search)
+  const saved = sessionStorage.getItem(pendingVerificationKey)
+  sessionStorage.removeItem(pendingVerificationKey)
+  if (status === 'verified' && saved) {
+    try {
+      const {accountID, task} = JSON.parse(saved)
+      if (typeof accountID === 'string' && isSecurityTask(task)) return {status, pending: {accountID, task}}
+    } catch {
+      // A stale tab can contain an intent from an earlier version.
+    }
+  }
+  return {status}
+}
+
+export function openOIDC(authorizationURL: string, pending?: SecurityReturn['pending']) {
+  const url = new URL(authorizationURL)
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') throw new Error('第三方登录地址无效')
+  if (pending) sessionStorage.setItem(pendingVerificationKey, JSON.stringify(pending))
+  else sessionStorage.removeItem(pendingVerificationKey)
+  location.assign(url)
+}

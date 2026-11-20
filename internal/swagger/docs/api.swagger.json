@@ -13,6 +13,10 @@
     {
       "name": "KnowledgeSpacesService",
       "description": "管理团队 Wiki 的页面、成员、协作编辑和站内邀请。"
+    },
+    {
+      "name": "AccountStorageService",
+      "description": "AccountStorageService 管理账号存储条目的共享权限和邀请。"
     }
   ],
   "basePath": "/api/rpc",
@@ -23,6 +27,323 @@
     "application/json"
   ],
   "paths": {
+    "/clara.v1.AccountStorageService/EnableSharedSkill": {
+      "post": {
+        "summary": "EnableSharedSkill 授权使用指定版本的共享技能。",
+        "operationId": "AccountStorageService_EnableSharedSkill",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1StorageEmpty"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1EnableSharedSkillRequest"
+            }
+          }
+        ],
+        "tags": [
+          "AccountStorageService"
+        ]
+      }
+    },
+    "/clara.v1.AccountStorageService/InviteStorageMember": {
+      "post": {
+        "summary": "InviteStorageMember 按邮箱邀请已有账号访问条目。",
+        "operationId": "AccountStorageService_InviteStorageMember",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1StorageMember"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1InviteStorageMemberRequest"
+            }
+          }
+        ],
+        "tags": [
+          "AccountStorageService"
+        ]
+      }
+    },
+    "/clara.v1.AccountStorageService/ListSharedStorage": {
+      "post": {
+        "summary": "ListSharedStorage 列出登录账号已接受的共享条目。",
+        "operationId": "AccountStorageService_ListSharedStorage",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListSharedStorageResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1StorageEmpty"
+            }
+          }
+        ],
+        "tags": [
+          "AccountStorageService"
+        ]
+      }
+    },
+    "/clara.v1.AccountStorageService/ListSharedStorageChildren": {
+      "post": {
+        "summary": "ListSharedStorageChildren 列出共享文件夹的直接子项。",
+        "operationId": "AccountStorageService_ListSharedStorageChildren",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListSharedStorageChildrenResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1SharedStoragePath"
+            }
+          }
+        ],
+        "tags": [
+          "AccountStorageService"
+        ]
+      }
+    },
+    "/clara.v1.AccountStorageService/ListStorageInvitations": {
+      "post": {
+        "summary": "ListStorageInvitations 列出登录账号尚未处理的存储条目邀请。",
+        "operationId": "AccountStorageService_ListStorageInvitations",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListStorageInvitationsResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1StorageEmpty"
+            }
+          }
+        ],
+        "tags": [
+          "AccountStorageService"
+        ]
+      }
+    },
+    "/clara.v1.AccountStorageService/ListStorageMembers": {
+      "post": {
+        "summary": "ListStorageMembers 列出条目的成员和待接受邀请。",
+        "operationId": "AccountStorageService_ListStorageMembers",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListStorageMembersResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1StorageEntryKey"
+            }
+          }
+        ],
+        "tags": [
+          "AccountStorageService"
+        ]
+      }
+    },
+    "/clara.v1.AccountStorageService/RemoveStorageMember": {
+      "post": {
+        "summary": "RemoveStorageMember 撤销成员的访问权限或移除待接受邀请。",
+        "operationId": "AccountStorageService_RemoveStorageMember",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1StorageEmpty"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1StorageMemberKey"
+            }
+          }
+        ],
+        "tags": [
+          "AccountStorageService"
+        ]
+      }
+    },
+    "/clara.v1.AccountStorageService/RespondToStorageInvite": {
+      "post": {
+        "summary": "RespondToStorageInvite 接受或拒绝存储条目邀请。",
+        "operationId": "AccountStorageService_RespondToStorageInvite",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1StorageEmpty"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1RespondToStorageInviteRequest"
+            }
+          }
+        ],
+        "tags": [
+          "AccountStorageService"
+        ]
+      }
+    },
+    "/clara.v1.AccountStorageService/UpdateStorageMember": {
+      "post": {
+        "summary": "UpdateStorageMember 调整已有成员的访问权限。",
+        "operationId": "AccountStorageService_UpdateStorageMember",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1StorageMember"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1UpdateStorageMemberRequest"
+            }
+          }
+        ],
+        "tags": [
+          "AccountStorageService"
+        ]
+      }
+    },
+    "/clara.v1.AccountStorageService/WatchStorageEntry": {
+      "post": {
+        "summary": "WatchStorageEntry 订阅有权访问的文件或文件夹的变更。",
+        "description": "每帧 StorageEntryChanges 包含有序变更，或要求客户端重新读取当前条目的重置信号。",
+        "operationId": "AccountStorageService_WatchStorageEntry",
+        "responses": {
+          "200": {
+            "description": "Connect 流式信封。文档中的请求与响应消息类型对应信封内的载荷。",
+            "schema": {
+              "type": "string",
+              "format": "binary"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1WatchStorageEntryRequest"
+            }
+          }
+        ],
+        "tags": [
+          "AccountStorageService"
+        ],
+        "consumes": [
+          "application/connect+json",
+          "application/connect+proto"
+        ],
+        "produces": [
+          "application/connect+json",
+          "application/connect+proto"
+        ]
+      }
+    },
+    "/clara.v1.AccountStorageService/WatchStorageShares": {
+      "post": {
+        "summary": "WatchStorageShares 订阅登录账号收到的共享和邀请变动。",
+        "description": "每帧 StorageShareActivity 给出当前共享游标。收到新游标后重新读取邀请和共享列表。",
+        "operationId": "AccountStorageService_WatchStorageShares",
+        "responses": {
+          "200": {
+            "description": "Connect 流式信封。文档中的请求与响应消息类型对应信封内的载荷。",
+            "schema": {
+              "type": "string",
+              "format": "binary"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1WatchStorageSharesRequest"
+            }
+          }
+        ],
+        "tags": [
+          "AccountStorageService"
+        ],
+        "consumes": [
+          "application/connect+json",
+          "application/connect+proto"
+        ],
+        "produces": [
+          "application/connect+json",
+          "application/connect+proto"
+        ]
+      }
+    },
     "/clara.v1.CloudService/AddAutomationMessage": {
       "post": {
         "summary": "AddAutomationMessage 向自动化收件箱添加消息并触发 Clara 处理。",
@@ -104,6 +425,169 @@
         ]
       }
     },
+    "/clara.v1.CloudService/BeginEmailChange": {
+      "post": {
+        "summary": "BeginEmailChange 向新邮箱发送换绑验证码。",
+        "operationId": "CloudService_BeginEmailChange",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1BeginEmailChangeResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1BeginEmailChangeRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
+    "/clara.v1.CloudService/BeginOIDCLink": {
+      "post": {
+        "summary": "BeginOIDCLink 开始将指定提供方的身份关联到当前账号。",
+        "operationId": "CloudService_BeginOIDCLink",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1OIDCAuthorization"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1BeginOIDCLinkRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
+    "/clara.v1.CloudService/BeginOIDCReauth": {
+      "post": {
+        "summary": "BeginOIDCReauth 用已关联的提供方开始身份复核。",
+        "operationId": "CloudService_BeginOIDCReauth",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1OIDCAuthorization"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1BeginOIDCReauthRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
+    "/clara.v1.CloudService/BeginPasskeyLogin": {
+      "post": {
+        "summary": "BeginPasskeyLogin 开始一次无邮箱的通行密钥登录。此接口无需登录。",
+        "operationId": "CloudService_BeginPasskeyLogin",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PasskeyOptions"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1BeginPasskeyLoginRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ],
+        "security": []
+      }
+    },
+    "/clara.v1.CloudService/BeginPasskeyReauth": {
+      "post": {
+        "summary": "BeginPasskeyReauth 开始通行密钥身份复核。",
+        "operationId": "CloudService_BeginPasskeyReauth",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PasskeyOptions"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1BeginPasskeyReauthRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
+    "/clara.v1.CloudService/BeginPasskeyRegistration": {
+      "post": {
+        "summary": "BeginPasskeyRegistration 为当前账号开始通行密钥注册。",
+        "operationId": "CloudService_BeginPasskeyRegistration",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PasskeyOptions"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1BeginPasskeyRegistrationRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
     "/clara.v1.CloudService/BranchConversation": {
       "post": {
         "summary": "BranchConversation 从指定普通会话分支，可复制到指定消息处的历史。",
@@ -150,6 +634,33 @@
             "required": true,
             "schema": {
               "$ref": "#/definitions/v1ChangePasswordRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
+    "/clara.v1.CloudService/CheckChannelPairing": {
+      "post": {
+        "summary": "CheckChannelPairing 查询当前账号所签发的配对码状态。",
+        "operationId": "CloudService_CheckChannelPairing",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CheckChannelPairingResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1CheckChannelPairingRequest"
             }
           }
         ],
@@ -267,6 +778,33 @@
         ]
       }
     },
+    "/clara.v1.CloudService/ConfirmEmailChange": {
+      "post": {
+        "summary": "ConfirmEmailChange 验证新邮箱并保存，保留当前会话。",
+        "operationId": "CloudService_ConfirmEmailChange",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ConfirmEmailChangeResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1ConfirmEmailChangeRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
     "/clara.v1.CloudService/ConfirmInterruptedTurn": {
       "post": {
         "summary": "ConfirmInterruptedTurn 确认已核对中断时不确定的外部操作，解除该轮次的确认等待。",
@@ -368,6 +906,33 @@
             "required": true,
             "schema": {
               "$ref": "#/definitions/v1CreateAccountRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
+    "/clara.v1.CloudService/CreateChannelPairing": {
+      "post": {
+        "summary": "CreateChannelPairing 为当前账号签发 Telegram 或企业微信配对码。",
+        "operationId": "CloudService_CreateChannelPairing",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CreateChannelPairingResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1CreateChannelPairingRequest"
             }
           }
         ],
@@ -861,6 +1426,88 @@
         ]
       }
     },
+    "/clara.v1.CloudService/FinishPasskeyLogin": {
+      "post": {
+        "summary": "FinishPasskeyLogin 验证通行密钥并建立会话。此接口无需登录。",
+        "operationId": "CloudService_FinishPasskeyLogin",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1LoginResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1FinishPasskeyLoginRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ],
+        "security": []
+      }
+    },
+    "/clara.v1.CloudService/FinishPasskeyReauth": {
+      "post": {
+        "summary": "FinishPasskeyReauth 用已绑定的通行密钥复核当前会话。",
+        "operationId": "CloudService_FinishPasskeyReauth",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1FinishPasskeyReauthResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1FinishPasskeyReauthRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
+    "/clara.v1.CloudService/FinishPasskeyRegistration": {
+      "post": {
+        "summary": "FinishPasskeyRegistration 验证并保存当前账号的新通行密钥。",
+        "operationId": "CloudService_FinishPasskeyRegistration",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1FinishPasskeyRegistrationResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1FinishPasskeyRegistrationRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
     "/clara.v1.CloudService/FoldConversation": {
       "post": {
         "summary": "FoldConversation 折叠普通会话工作上下文中的较早交流，保留最近交流。",
@@ -942,6 +1589,33 @@
         ]
       }
     },
+    "/clara.v1.CloudService/GetAccountSecurity": {
+      "post": {
+        "summary": "GetAccountSecurity 读取当前账号的登录方式及敏感操作状态。",
+        "operationId": "CloudService_GetAccountSecurity",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1GetAccountSecurityResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1GetAccountSecurityRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
     "/clara.v1.CloudService/GetAdminAccount": {
       "post": {
         "summary": "GetAdminAccount 读取指定账号的资料。",
@@ -1000,7 +1674,7 @@
     },
     "/clara.v1.CloudService/GetAuthMethods": {
       "post": {
-        "summary": "GetAuthMethods 查询站点是否开放密码注册及已启用的 OpenID Connect 登录方式。",
+        "summary": "GetAuthMethods 查询站点提供的注册和登录方式。",
         "description": "此接口无需会话令牌。",
         "operationId": "CloudService_GetAuthMethods",
         "responses": {
@@ -1603,7 +2277,7 @@
     },
     "/clara.v1.CloudService/ListChannels": {
       "post": {
-        "summary": "ListChannels 列出当前账号配置的外部消息渠道。",
+        "summary": "ListChannels 列出当前账号的外部消息渠道和部署已配置的共享聊天机器人。",
         "operationId": "CloudService_ListChannels",
         "responses": {
           "200": {
@@ -2242,7 +2916,7 @@
     },
     "/clara.v1.CloudService/PutChannel": {
       "post": {
-        "summary": "PutChannel 创建或更新当前账号的一项外部消息渠道。",
+        "summary": "PutChannel 保存微信渠道，或暂停、启用当前账号的已有绑定。",
         "operationId": "CloudService_PutChannel",
         "responses": {
           "200": {
@@ -2460,6 +3134,87 @@
           "CloudService"
         ],
         "security": []
+      }
+    },
+    "/clara.v1.CloudService/RemoveOIDCIdentity": {
+      "post": {
+        "summary": "RemoveOIDCIdentity 移除当前账号的第三方登录关联。",
+        "operationId": "CloudService_RemoveOIDCIdentity",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1RemoveOIDCIdentityResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1RemoveOIDCIdentityRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
+    "/clara.v1.CloudService/RemovePasskey": {
+      "post": {
+        "summary": "RemovePasskey 移除当前账号的通行密钥。",
+        "operationId": "CloudService_RemovePasskey",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1RemovePasskeyResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1RemovePasskeyRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
+    "/clara.v1.CloudService/RenamePasskey": {
+      "post": {
+        "summary": "RenamePasskey 修改当前账号所属通行密钥的名称。",
+        "operationId": "CloudService_RenamePasskey",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1RenamePasskeyResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1RenamePasskeyRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
       }
     },
     "/clara.v1.CloudService/ReorderSidebar": {
@@ -3329,6 +4084,33 @@
         ]
       }
     },
+    "/clara.v1.CloudService/VerifySecurityPassword": {
+      "post": {
+        "summary": "VerifySecurityPassword 用当前密码复核本次会话的身份。",
+        "operationId": "CloudService_VerifySecurityPassword",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1VerifySecurityPasswordResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1VerifySecurityPasswordRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
     "/clara.v1.CloudService/WatchClara": {
       "post": {
         "summary": "WatchClara 从指定事件游标继续接收常驻 Clara 的时间线事件。",
@@ -3474,33 +4256,6 @@
         "produces": [
           "application/connect+json",
           "application/connect+proto"
-        ]
-      }
-    },
-    "/clara.v1.KnowledgeSpacesService/AddPageComment": {
-      "post": {
-        "summary": "AddPageComment 在页面上发起评论或回复。",
-        "operationId": "KnowledgeSpacesService_AddPageComment",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/v1KnowledgeComment"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "body",
-            "in": "body",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/v1AddKnowledgePageCommentRequest"
-            }
-          }
-        ],
-        "tags": [
-          "KnowledgeSpacesService"
         ]
       }
     },
@@ -3882,60 +4637,6 @@
         ]
       }
     },
-    "/clara.v1.KnowledgeSpacesService/ListPageComments": {
-      "post": {
-        "summary": "ListPageComments 分页读取页面评论和回复。",
-        "operationId": "KnowledgeSpacesService_ListPageComments",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/v1ListKnowledgePageCommentsResponse"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "body",
-            "in": "body",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/v1ListKnowledgePageCommentsRequest"
-            }
-          }
-        ],
-        "tags": [
-          "KnowledgeSpacesService"
-        ]
-      }
-    },
-    "/clara.v1.KnowledgeSpacesService/ListPageVersions": {
-      "post": {
-        "summary": "ListPageVersions 分页读取页面的历史版本。",
-        "operationId": "KnowledgeSpacesService_ListPageVersions",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/v1ListKnowledgePageVersionsResponse"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "body",
-            "in": "body",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/v1ListKnowledgePageVersionsRequest"
-            }
-          }
-        ],
-        "tags": [
-          "KnowledgeSpacesService"
-        ]
-      }
-    },
     "/clara.v1.KnowledgeSpacesService/ListPages": {
       "post": {
         "summary": "ListPages 以游标分页列出某个父页面下的条目。",
@@ -3992,7 +4693,7 @@
     },
     "/clara.v1.KnowledgeSpacesService/OpenPageChat": {
       "post": {
-        "summary": "OpenPageChat 打开当前账号与指定页面绑定的私有对话。",
+        "summary": "OpenPageChat 是旧客户端兼容入口，按页面上下文元信息恢复或创建普通可见会话。",
         "operationId": "KnowledgeSpacesService_OpenPageChat",
         "responses": {
           "200": {
@@ -4014,7 +4715,8 @@
         ],
         "tags": [
           "KnowledgeSpacesService"
-        ]
+        ],
+        "deprecated": true
       }
     },
     "/clara.v1.KnowledgeSpacesService/PurgeKnowledgeTrash": {
@@ -4071,33 +4773,6 @@
         ]
       }
     },
-    "/clara.v1.KnowledgeSpacesService/ResolvePageComment": {
-      "post": {
-        "summary": "ResolvePageComment 解决或重新打开页面讨论。",
-        "operationId": "KnowledgeSpacesService_ResolvePageComment",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/v1KnowledgeEmpty"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "body",
-            "in": "body",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/v1ResolveKnowledgePageCommentRequest"
-            }
-          }
-        ],
-        "tags": [
-          "KnowledgeSpacesService"
-        ]
-      }
-    },
     "/clara.v1.KnowledgeSpacesService/RespondToInvite": {
       "post": {
         "summary": "RespondToInvite 接受或拒绝一份站内邀请。",
@@ -4144,33 +4819,6 @@
             "required": true,
             "schema": {
               "$ref": "#/definitions/v1KnowledgePageKey"
-            }
-          }
-        ],
-        "tags": [
-          "KnowledgeSpacesService"
-        ]
-      }
-    },
-    "/clara.v1.KnowledgeSpacesService/RestorePageVersion": {
-      "post": {
-        "summary": "RestorePageVersion 将旧版本正文应用为新的协作变更。",
-        "operationId": "KnowledgeSpacesService_RestorePageVersion",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/v1KnowledgePage"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "body",
-            "in": "body",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/v1RestoreKnowledgePageVersionRequest"
             }
           }
         ],
@@ -4380,6 +5028,14 @@
     }
   },
   "definitions": {
+    "protobufNullValue": {
+      "type": "string",
+      "enum": [
+        "NULL_VALUE"
+      ],
+      "default": "NULL_VALUE",
+      "description": "Represents a JSON `null`.\n\n`NullValue` is a sentinel, using an enum with only one value to represent\nthe null value for the `Value` type union.\n\nA field of type `NullValue` with any value other than `0` is considered\ninvalid. Most ProtoJSON serializers will emit a `Value` with a `null_value`\nset as a JSON `null` regardless of the integer value, and so will round trip\nto a `0` value.\n\n - NULL_VALUE: Null value."
+    },
     "v1Account": {
       "type": "object",
       "properties": {
@@ -4468,23 +5124,6 @@
         }
       },
       "title": "AddAutomationMessageResponse 返回接收回执。"
-    },
-    "v1AddKnowledgePageCommentRequest": {
-      "type": "object",
-      "properties": {
-        "spaceId": {
-          "type": "string"
-        },
-        "pageId": {
-          "type": "string"
-        },
-        "parentId": {
-          "type": "string"
-        },
-        "body": {
-          "type": "string"
-        }
-      }
     },
     "v1AdminMessageFeedbackEntry": {
       "type": "object",
@@ -4983,6 +5622,57 @@
       },
       "title": "AutomationMessage 是自动化收件箱中的一条消息及其投递状态。"
     },
+    "v1BeginEmailChangeRequest": {
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string"
+        }
+      }
+    },
+    "v1BeginEmailChangeResponse": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "int64",
+          "title": "验证码到期时间，Unix 毫秒。"
+        },
+        "retryAt": {
+          "type": "string",
+          "format": "int64",
+          "title": "最早可重发的时间，Unix 毫秒。"
+        }
+      }
+    },
+    "v1BeginOIDCLinkRequest": {
+      "type": "object",
+      "properties": {
+        "provider": {
+          "type": "string"
+        }
+      }
+    },
+    "v1BeginOIDCReauthRequest": {
+      "type": "object",
+      "properties": {
+        "provider": {
+          "type": "string"
+        }
+      }
+    },
+    "v1BeginPasskeyLoginRequest": {
+      "type": "object"
+    },
+    "v1BeginPasskeyReauthRequest": {
+      "type": "object"
+    },
+    "v1BeginPasskeyRegistrationRequest": {
+      "type": "object"
+    },
     "v1BranchConversationRequest": {
       "type": "object",
       "properties": {
@@ -5038,7 +5728,7 @@
       "properties": {
         "id": {
           "type": "string",
-          "title": "绑定标识。新建时可留空，由服务生成。"
+          "title": "绑定标识，由服务生成。"
         },
         "platform": {
           "type": "string",
@@ -5054,6 +5744,20 @@
         }
       },
       "title": "Channel 描述当前账号与外部消息平台的绑定。"
+    },
+    "v1ChannelBot": {
+      "type": "object",
+      "properties": {
+        "platform": {
+          "type": "string",
+          "title": "平台标识，取值为 telegram 或 wecom。"
+        },
+        "username": {
+          "type": "string",
+          "title": "Telegram 机器人用户名，不含 @。尚未取得时和企业微信均为空。"
+        }
+      },
+      "title": "ChannelBot 描述部署提供的共享聊天机器人。"
     },
     "v1ChatMessage": {
       "type": "object",
@@ -5159,9 +5863,37 @@
             "type": "object",
             "$ref": "#/definitions/v1KnowledgeReference"
           }
+        },
+        "knowledgeContext": {
+          "title": "提交时冻结的知识空间和页面上下文。",
+          "allOf": [
+            {
+              "$ref": "#/definitions/v1KnowledgeReference"
+            }
+          ]
         }
       },
       "title": "会话时间线中的一条可见消息及其关联信息。"
+    },
+    "v1CheckChannelPairingRequest": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "title": "CreateChannelPairing 返回的配对尝试标识。"
+        }
+      },
+      "title": "CheckChannelPairingRequest 查询当前账号签发的配对码状态。"
+    },
+    "v1CheckChannelPairingResponse": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "title": "状态取值为 pending、confirmed 或 expired。"
+        }
+      },
+      "title": "CheckChannelPairingResponse 返回配对状态。"
     },
     "v1CheckWeChatRequest": {
       "type": "object",
@@ -5294,6 +6026,25 @@
     "v1CompressConversationResponse": {
       "type": "object",
       "title": "手动压缩已完成。可见聊天历史仍可读取。"
+    },
+    "v1ConfirmEmailChangeRequest": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "code": {
+          "type": "string"
+        }
+      }
+    },
+    "v1ConfirmEmailChangeResponse": {
+      "type": "object",
+      "properties": {
+        "account": {
+          "$ref": "#/definitions/v1Account"
+        }
+      }
     },
     "v1ConfirmInterruptedTurnRequest": {
       "type": "object",
@@ -5472,6 +6223,10 @@
           "type": "string",
           "format": "int64",
           "title": "分支中最后一条继承消息的序号。"
+        },
+        "meta": {
+          "type": "object",
+          "title": "会话的可扩展元信息。未知字段保留，已知 context 描述默认知识空间。"
         }
       },
       "title": "当前账号的一项会话及其展示和运行配置。"
@@ -5930,6 +6685,35 @@
       },
       "title": "管理员创建账号后的结果。"
     },
+    "v1CreateChannelPairingRequest": {
+      "type": "object",
+      "properties": {
+        "platform": {
+          "type": "string",
+          "title": "配对目标平台，取值为 telegram 或 wecom。"
+        }
+      },
+      "title": "CreateChannelPairingRequest 为当前账号签发一枚新的共享聊天机器人配对码。"
+    },
+    "v1CreateChannelPairingResponse": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "title": "配对尝试标识，传给 CheckChannelPairing。"
+        },
+        "code": {
+          "type": "string",
+          "title": "一次性配对码。发送至要绑定的机器人私聊或群聊。"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "int64",
+          "title": "码失效的时间，Unix 毫秒时间戳。"
+        }
+      },
+      "title": "CreateChannelPairingResponse 返回需要发给机器人的码和查询配对状态的标识。"
+    },
     "v1CreateConversationRequest": {
       "type": "object",
       "properties": {
@@ -5952,6 +6736,10 @@
         "temporary": {
           "type": "boolean",
           "title": "是否创建临时普通会话。临时会话不能放入项目分组。"
+        },
+        "meta": {
+          "type": "object",
+          "title": "初始元信息，参与创建幂等比较。"
         }
       },
       "title": "创建普通会话，或取得当前账号唯一的常驻 Clara 会话。"
@@ -6412,6 +7200,17 @@
       },
       "title": "管理员编辑账号后的结果。"
     },
+    "v1EnableSharedSkillRequest": {
+      "type": "object",
+      "properties": {
+        "entryId": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      }
+    },
     "v1Event": {
       "type": "object",
       "properties": {
@@ -6620,6 +7419,10 @@
           "type": "string",
           "format": "int64",
           "title": "最后修改时间，Unix 毫秒时间戳。"
+        },
+        "entryId": {
+          "type": "string",
+          "title": "共享管理使用的稳定条目 ID。"
         }
       },
       "title": "File 描述账号工作空间中的文件或目录。"
@@ -6637,6 +7440,54 @@
         }
       },
       "title": "消息关联的工作空间文件。"
+    },
+    "v1FinishPasskeyLoginRequest": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "credentialJson": {
+          "type": "string"
+        }
+      }
+    },
+    "v1FinishPasskeyReauthRequest": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "credentialJson": {
+          "type": "string"
+        }
+      }
+    },
+    "v1FinishPasskeyReauthResponse": {
+      "type": "object"
+    },
+    "v1FinishPasskeyRegistrationRequest": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "credentialJson": {
+          "type": "string",
+          "title": "浏览器返回的 WebAuthn 凭据 JSON。"
+        }
+      }
+    },
+    "v1FinishPasskeyRegistrationResponse": {
+      "type": "object",
+      "properties": {
+        "passkey": {
+          "$ref": "#/definitions/v1Passkey"
+        }
+      }
     },
     "v1FoldConversationRequest": {
       "type": "object",
@@ -6688,6 +7539,54 @@
         }
       },
       "title": "当前登录账号的资料。"
+    },
+    "v1GetAccountSecurityRequest": {
+      "type": "object"
+    },
+    "v1GetAccountSecurityResponse": {
+      "type": "object",
+      "properties": {
+        "hasPassword": {
+          "type": "boolean"
+        },
+        "passkeysEnabled": {
+          "type": "boolean"
+        },
+        "passkeyOrigin": {
+          "type": "string"
+        },
+        "emailChangeEnabled": {
+          "type": "boolean"
+        },
+        "allowChanges": {
+          "type": "boolean"
+        },
+        "recentlyVerified": {
+          "type": "boolean",
+          "title": "当前会话是否已通过短期身份复核。"
+        },
+        "passkeys": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1Passkey"
+          }
+        },
+        "oidcProviders": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1OIDCProvider"
+          }
+        },
+        "oidcIdentities": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1OIDCIdentity"
+          }
+        }
+      }
     },
     "v1GetAdminAccountRequest": {
       "type": "object",
@@ -6773,6 +7672,14 @@
             "type": "string"
           },
           "title": "已启用的 OpenID Connect 提供商名称。"
+        },
+        "passkeysEnabled": {
+          "type": "boolean",
+          "title": "是否启用通行密钥登录。"
+        },
+        "passkeyOrigin": {
+          "type": "string",
+          "title": "通行密钥可用的浏览器来源。"
         }
       },
       "title": "站点注册和第三方登录配置。"
@@ -7474,6 +8381,21 @@
         }
       }
     },
+    "v1InviteStorageMemberRequest": {
+      "type": "object",
+      "properties": {
+        "entryId": {
+          "type": "string"
+        },
+        "email": {
+          "type": "string"
+        },
+        "role": {
+          "type": "string",
+          "title": "editor 或 viewer。"
+        }
+      }
+    },
     "v1IssueLoginLinkRequest": {
       "type": "object",
       "properties": {
@@ -7518,33 +8440,6 @@
         "createdAt": {
           "type": "string",
           "format": "int64"
-        }
-      }
-    },
-    "v1KnowledgeComment": {
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string"
-        },
-        "parentId": {
-          "type": "string"
-        },
-        "author": {
-          "type": "string"
-        },
-        "body": {
-          "type": "string"
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "int64"
-        },
-        "resolved": {
-          "type": "boolean"
-        },
-        "authorId": {
-          "type": "string"
         }
       }
     },
@@ -7639,6 +8534,10 @@
         },
         "documentJson": {
           "type": "string"
+        },
+        "metadataRevision": {
+          "type": "string",
+          "format": "int64"
         }
       }
     },
@@ -7685,28 +8584,6 @@
             "type": "object",
             "$ref": "#/definitions/v1KnowledgePagePresence"
           }
-        }
-      }
-    },
-    "v1KnowledgePageVersion": {
-      "type": "object",
-      "properties": {
-        "revision": {
-          "type": "string",
-          "format": "int64"
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "int64"
-        },
-        "kind": {
-          "type": "string"
-        },
-        "author": {
-          "type": "string"
-        },
-        "markdown": {
-          "type": "string"
         }
       }
     },
@@ -7770,6 +8647,10 @@
         "shared": {
           "type": "boolean",
           "title": "至少一名已加入且处于启用状态的协作者可访问此空间。"
+        },
+        "metadataRevision": {
+          "type": "string",
+          "format": "int64"
         }
       }
     },
@@ -8041,6 +8922,14 @@
             "$ref": "#/definitions/v1Channel"
           },
           "title": "已保存的渠道和启用状态。"
+        },
+        "bots": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ChannelBot"
+          },
+          "title": "当前部署已配置的共享聊天机器人。"
         }
       },
       "title": "ListChannelsResponse 返回当前账号的渠道绑定。"
@@ -8167,64 +9056,6 @@
             "type": "object",
             "$ref": "#/definitions/v1KnowledgeMember"
           }
-        }
-      }
-    },
-    "v1ListKnowledgePageCommentsRequest": {
-      "type": "object",
-      "properties": {
-        "spaceId": {
-          "type": "string"
-        },
-        "pageId": {
-          "type": "string"
-        },
-        "cursor": {
-          "type": "string"
-        }
-      }
-    },
-    "v1ListKnowledgePageCommentsResponse": {
-      "type": "object",
-      "properties": {
-        "comments": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "$ref": "#/definitions/v1KnowledgeComment"
-          }
-        },
-        "nextCursor": {
-          "type": "string"
-        }
-      }
-    },
-    "v1ListKnowledgePageVersionsRequest": {
-      "type": "object",
-      "properties": {
-        "spaceId": {
-          "type": "string"
-        },
-        "pageId": {
-          "type": "string"
-        },
-        "cursor": {
-          "type": "string"
-        }
-      }
-    },
-    "v1ListKnowledgePageVersionsResponse": {
-      "type": "object",
-      "properties": {
-        "versions": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "$ref": "#/definitions/v1KnowledgePageVersion"
-          }
-        },
-        "nextCursor": {
-          "type": "string"
         }
       }
     },
@@ -8515,6 +9346,30 @@
       },
       "title": "当前账号的会话列表。"
     },
+    "v1ListSharedStorageChildrenResponse": {
+      "type": "object",
+      "properties": {
+        "entries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1SharedStorageFile"
+          }
+        }
+      }
+    },
+    "v1ListSharedStorageResponse": {
+      "type": "object",
+      "properties": {
+        "entries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1StorageShare"
+          }
+        }
+      }
+    },
     "v1ListSkillsRequest": {
       "type": "object",
       "title": "ListSkillsRequest 请求枚举当前账号的技能。"
@@ -8532,6 +9387,30 @@
         }
       },
       "title": "ListSkillsResponse 是技能清单流中的一批结果。"
+    },
+    "v1ListStorageInvitationsResponse": {
+      "type": "object",
+      "properties": {
+        "invitations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1StorageShare"
+          }
+        }
+      }
+    },
+    "v1ListStorageMembersResponse": {
+      "type": "object",
+      "properties": {
+        "members": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1StorageMember"
+          }
+        }
+      }
     },
     "v1ListTrashRequest": {
       "type": "object",
@@ -9110,11 +9989,83 @@
       },
       "title": "移动会话后的分组状态。"
     },
+    "v1OIDCAuthorization": {
+      "type": "object",
+      "properties": {
+        "authorizationUrl": {
+          "type": "string",
+          "title": "由浏览器访问的提供方授权地址。"
+        }
+      }
+    },
+    "v1OIDCIdentity": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "issuer": {
+          "type": "string"
+        },
+        "provider": {
+          "type": "string",
+          "title": "当前配置的提供方名称。提供方下线时为空。"
+        },
+        "available": {
+          "type": "boolean"
+        }
+      }
+    },
+    "v1OIDCProvider": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "issuer": {
+          "type": "string"
+        }
+      }
+    },
     "v1OpenKnowledgePageChatResponse": {
       "type": "object",
       "properties": {
         "conversationId": {
           "type": "string"
+        }
+      }
+    },
+    "v1Passkey": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "int64",
+          "title": "创建时间，Unix 毫秒。"
+        },
+        "lastUsedAt": {
+          "type": "string",
+          "format": "int64",
+          "title": "最近使用时间，Unix 毫秒。尚未使用时为 0。"
+        }
+      }
+    },
+    "v1PasskeyOptions": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "title": "服务端的一次性验证标识。"
+        },
+        "optionsJson": {
+          "type": "string",
+          "title": "WebAuthn PublicKeyCredentialCreationOptionsJSON 或 PublicKeyCredentialRequestOptionsJSON。"
         }
       }
     },
@@ -9266,7 +10217,7 @@
       "type": "object",
       "properties": {
         "channel": {
-          "title": "要保存的渠道配置。",
+          "title": "要保存的微信渠道配置，或要更新的绑定标识与启用状态。",
           "allOf": [
             {
               "$ref": "#/definitions/v1Channel"
@@ -9275,10 +10226,10 @@
         },
         "credential": {
           "type": "string",
-          "title": "平台凭据。编辑现有绑定时留空只更新启用状态。"
+          "title": "微信渠道凭据。仅更新启用状态时留空。"
         }
       },
-      "title": "PutChannelRequest 保存外部消息渠道或更新现有绑定的启用状态。"
+      "title": "PutChannelRequest 保存微信渠道或更新现有绑定的启用状态。"
     },
     "v1PutChannelResponse": {
       "type": "object",
@@ -9465,7 +10416,16 @@
           }
         },
         "knowledgeEdit": {
-          "type": "boolean"
+          "type": "boolean",
+          "title": "旧客户端兼容字段；资料写权限由账户角色和运行模式决定，不再授予每轮权限。"
+        },
+        "knowledgeContext": {
+          "title": "提交时冻结的知识空间和页面上下文。",
+          "allOf": [
+            {
+              "$ref": "#/definitions/v1KnowledgeReference"
+            }
+          ]
         }
       },
       "title": "等待执行的消息及其编辑数据。"
@@ -9579,6 +10539,42 @@
         }
       },
       "title": "注册结果及新建的登录会话。"
+    },
+    "v1RemoveOIDCIdentityRequest": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        }
+      }
+    },
+    "v1RemoveOIDCIdentityResponse": {
+      "type": "object"
+    },
+    "v1RemovePasskeyRequest": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        }
+      }
+    },
+    "v1RemovePasskeyResponse": {
+      "type": "object"
+    },
+    "v1RenamePasskeyRequest": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      }
+    },
+    "v1RenamePasskeyResponse": {
+      "type": "object"
     },
     "v1ReorderSidebarRequest": {
       "type": "object",
@@ -9802,23 +10798,6 @@
       },
       "title": "RequestUpstream 描述日志记录的上游模型目标。"
     },
-    "v1ResolveKnowledgePageCommentRequest": {
-      "type": "object",
-      "properties": {
-        "spaceId": {
-          "type": "string"
-        },
-        "pageId": {
-          "type": "string"
-        },
-        "commentId": {
-          "type": "string"
-        },
-        "resolved": {
-          "type": "boolean"
-        }
-      }
-    },
     "v1RespondToKnowledgeInviteRequest": {
       "type": "object",
       "properties": {
@@ -9830,25 +10809,14 @@
         }
       }
     },
-    "v1RestoreKnowledgePageVersionRequest": {
+    "v1RespondToStorageInviteRequest": {
       "type": "object",
       "properties": {
-        "spaceId": {
+        "entryId": {
           "type": "string"
         },
-        "pageId": {
-          "type": "string"
-        },
-        "revision": {
-          "type": "string",
-          "format": "int64"
-        },
-        "baseRevision": {
-          "type": "string",
-          "format": "int64"
-        },
-        "operationId": {
-          "type": "string"
+        "accept": {
+          "type": "boolean"
         }
       }
     },
@@ -10205,6 +11173,22 @@
             "$ref": "#/definitions/v1ComposerSkill"
           },
           "title": "随消息选择的技能。"
+        },
+        "knowledgeReferences": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1KnowledgeReference"
+          },
+          "title": "本条消息显式选择的知识来源。"
+        },
+        "knowledgeContext": {
+          "title": "提交时冻结的知识空间和页面上下文，空消息清除默认上下文。",
+          "allOf": [
+            {
+              "$ref": "#/definitions/v1KnowledgeReference"
+            }
+          ]
         }
       },
       "title": "将消息直接发给常驻 Clara 或加入等待队列。"
@@ -10300,7 +11284,15 @@
         },
         "knowledgeEdit": {
           "type": "boolean",
-          "title": "在绑定页面的私有会话中为本轮授予该页写权限。"
+          "title": "旧客户端兼容字段；资料写权限由账户角色和运行模式决定，不再授予每轮权限。"
+        },
+        "knowledgeContext": {
+          "title": "显式知识上下文。省略时冻结会话默认值，空消息表示本条不使用默认上下文。",
+          "allOf": [
+            {
+              "$ref": "#/definitions/v1KnowledgeReference"
+            }
+          ]
         }
       },
       "title": "提交消息，可为当前轮次补充内容或加入等待队列。"
@@ -10334,6 +11326,10 @@
           "type": "string",
           "format": "int64",
           "title": "会话到期时间，Unix 毫秒。"
+        },
+        "current": {
+          "type": "boolean",
+          "title": "是否为发起此请求的会话。"
         }
       },
       "title": "当前账号的一个有效登录会话。"
@@ -10594,6 +11590,40 @@
       "type": "object",
       "title": "SetSpeechResponse 确认语音选择保存成功。"
     },
+    "v1SharedStorageFile": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "directory": {
+          "type": "boolean"
+        },
+        "size": {
+          "type": "string",
+          "format": "int64"
+        },
+        "modifiedAt": {
+          "type": "string",
+          "format": "int64"
+        }
+      }
+    },
+    "v1SharedStoragePath": {
+      "type": "object",
+      "properties": {
+        "entryId": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string",
+          "title": "共享条目内的绝对形式路径。根路径为 /。"
+        }
+      }
+    },
     "v1SidebarGroup": {
       "type": "object",
       "properties": {
@@ -10776,6 +11806,138 @@
     "v1StopTurnResponse": {
       "type": "object",
       "title": "停止请求已处理。"
+    },
+    "v1StorageEmpty": {
+      "type": "object"
+    },
+    "v1StorageEntryChange": {
+      "type": "object",
+      "properties": {
+        "sequence": {
+          "type": "string",
+          "format": "int64"
+        },
+        "entryId": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "previousPath": {
+          "type": "string"
+        },
+        "operation": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "string"
+        },
+        "metaRevision": {
+          "type": "string",
+          "format": "int64"
+        }
+      }
+    },
+    "v1StorageEntryChanges": {
+      "type": "object",
+      "properties": {
+        "sequence": {
+          "type": "string",
+          "format": "int64"
+        },
+        "reset": {
+          "type": "boolean"
+        },
+        "changes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1StorageEntryChange"
+          }
+        }
+      }
+    },
+    "v1StorageEntryKey": {
+      "type": "object",
+      "properties": {
+        "entryId": {
+          "type": "string"
+        }
+      }
+    },
+    "v1StorageMember": {
+      "type": "object",
+      "properties": {
+        "accountId": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "email": {
+          "type": "string"
+        },
+        "role": {
+          "type": "string",
+          "title": "owner、editor 或 viewer。"
+        },
+        "invited": {
+          "type": "boolean"
+        }
+      }
+    },
+    "v1StorageMemberKey": {
+      "type": "object",
+      "properties": {
+        "entryId": {
+          "type": "string"
+        },
+        "accountId": {
+          "type": "string"
+        }
+      }
+    },
+    "v1StorageShare": {
+      "type": "object",
+      "properties": {
+        "entryId": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "ownerName": {
+          "type": "string"
+        },
+        "role": {
+          "type": "string",
+          "title": "editor 或 viewer。"
+        },
+        "directory": {
+          "type": "boolean"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "skillVersion": {
+          "type": "string"
+        },
+        "skillEnabled": {
+          "type": "boolean"
+        },
+        "skillUpdateAvailable": {
+          "type": "boolean"
+        }
+      }
+    },
+    "v1StorageShareActivity": {
+      "type": "object",
+      "properties": {
+        "sequence": {
+          "type": "string",
+          "format": "int64"
+        }
+      }
     },
     "v1SwitchManagedModelUpstreamRequest": {
       "type": "object",
@@ -11104,6 +12266,10 @@
         "hideDetails": {
           "type": "boolean",
           "title": "是否隐藏常驻 Clara 的执行详情。省略时保留原值。"
+        },
+        "metaPatch": {
+          "type": "object",
+          "title": "JSON Merge Patch：对象递归合并，null 删除字段，数组整体替换。"
         }
       },
       "title": "更新会话名、普通会话归档状态或常驻 Clara 详情显示设置。"
@@ -11189,6 +12355,10 @@
         "baseRevision": {
           "type": "string",
           "format": "int64"
+        },
+        "baseMetadataRevision": {
+          "type": "string",
+          "format": "int64"
         }
       }
     },
@@ -11203,6 +12373,10 @@
         },
         "description": {
           "type": "string"
+        },
+        "baseMetadataRevision": {
+          "type": "string",
+          "format": "int64"
         }
       }
     },
@@ -11288,6 +12462,21 @@
       },
       "title": "保存侧栏设置后的状态。"
     },
+    "v1UpdateStorageMemberRequest": {
+      "type": "object",
+      "properties": {
+        "entryId": {
+          "type": "string"
+        },
+        "accountId": {
+          "type": "string"
+        },
+        "role": {
+          "type": "string",
+          "title": "editor 或 viewer。"
+        }
+      }
+    },
     "v1UsageDay": {
       "type": "object",
       "properties": {
@@ -11328,6 +12517,17 @@
         }
       },
       "title": "UsageHour 是一个 UTC 整点区间内的请求用量。"
+    },
+    "v1VerifySecurityPasswordRequest": {
+      "type": "object",
+      "properties": {
+        "password": {
+          "type": "string"
+        }
+      }
+    },
+    "v1VerifySecurityPasswordResponse": {
+      "type": "object"
     },
     "v1WatchClaraRequest": {
       "type": "object",
@@ -11517,6 +12717,29 @@
         }
       },
       "title": "WatchRequestLogsResponse 是日志订阅中的变化、速度采样、心跳或重置通知。"
+    },
+    "v1WatchStorageEntryRequest": {
+      "type": "object",
+      "properties": {
+        "entryId": {
+          "type": "string"
+        },
+        "after": {
+          "type": "string",
+          "format": "int64",
+          "title": "留空时先返回重置信号。重连时传上次收到的游标。"
+        }
+      }
+    },
+    "v1WatchStorageSharesRequest": {
+      "type": "object",
+      "properties": {
+        "after": {
+          "type": "string",
+          "format": "int64",
+          "title": "留空时先返回当前游标。重连时传上次收到的游标。"
+        }
+      }
     }
   },
   "securityDefinitions": {

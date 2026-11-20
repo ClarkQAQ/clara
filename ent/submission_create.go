@@ -115,6 +115,12 @@ func (_c *SubmissionCreate) SetKnowledgeReferences(v jsontext.Value) *Submission
 	return _c
 }
 
+// SetKnowledgeContext sets the "knowledge_context" field.
+func (_c *SubmissionCreate) SetKnowledgeContext(v jsontext.Value) *SubmissionCreate {
+	_c.mutation.SetKnowledgeContext(v)
+	return _c
+}
+
 // SetKnowledgeEdit sets the "knowledge_edit" field.
 func (_c *SubmissionCreate) SetKnowledgeEdit(v bool) *SubmissionCreate {
 	_c.mutation.SetKnowledgeEdit(v)
@@ -319,6 +325,10 @@ func (_c *SubmissionCreate) defaults() {
 		v := submission.DefaultKnowledgeReferences
 		_c.mutation.SetKnowledgeReferences(v)
 	}
+	if _, ok := _c.mutation.KnowledgeContext(); !ok {
+		v := submission.DefaultKnowledgeContext
+		_c.mutation.SetKnowledgeContext(v)
+	}
 	if _, ok := _c.mutation.KnowledgeEdit(); !ok {
 		v := submission.DefaultKnowledgeEdit
 		_c.mutation.SetKnowledgeEdit(v)
@@ -496,6 +506,10 @@ func (_c *SubmissionCreate) createSpec() (*Submission, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.KnowledgeReferences(); ok {
 		_spec.SetField(submission.FieldKnowledgeReferences, field.TypeJSON, value)
 		_node.KnowledgeReferences = value
+	}
+	if value, ok := _c.mutation.KnowledgeContext(); ok {
+		_spec.SetField(submission.FieldKnowledgeContext, field.TypeJSON, value)
+		_node.KnowledgeContext = value
 	}
 	if value, ok := _c.mutation.KnowledgeEdit(); ok {
 		_spec.SetField(submission.FieldKnowledgeEdit, field.TypeBool, value)
@@ -733,6 +747,24 @@ func (u *SubmissionUpsert) UpdateKnowledgeReferences() *SubmissionUpsert {
 // ClearKnowledgeReferences clears the value of the "knowledge_references" field.
 func (u *SubmissionUpsert) ClearKnowledgeReferences() *SubmissionUpsert {
 	u.SetNull(submission.FieldKnowledgeReferences)
+	return u
+}
+
+// SetKnowledgeContext sets the "knowledge_context" field.
+func (u *SubmissionUpsert) SetKnowledgeContext(v jsontext.Value) *SubmissionUpsert {
+	u.Set(submission.FieldKnowledgeContext, v)
+	return u
+}
+
+// UpdateKnowledgeContext sets the "knowledge_context" field to the value that was provided on create.
+func (u *SubmissionUpsert) UpdateKnowledgeContext() *SubmissionUpsert {
+	u.SetExcluded(submission.FieldKnowledgeContext)
+	return u
+}
+
+// ClearKnowledgeContext clears the value of the "knowledge_context" field.
+func (u *SubmissionUpsert) ClearKnowledgeContext() *SubmissionUpsert {
+	u.SetNull(submission.FieldKnowledgeContext)
 	return u
 }
 
@@ -1066,6 +1098,27 @@ func (u *SubmissionUpsertOne) UpdateKnowledgeReferences() *SubmissionUpsertOne {
 func (u *SubmissionUpsertOne) ClearKnowledgeReferences() *SubmissionUpsertOne {
 	return u.Update(func(s *SubmissionUpsert) {
 		s.ClearKnowledgeReferences()
+	})
+}
+
+// SetKnowledgeContext sets the "knowledge_context" field.
+func (u *SubmissionUpsertOne) SetKnowledgeContext(v jsontext.Value) *SubmissionUpsertOne {
+	return u.Update(func(s *SubmissionUpsert) {
+		s.SetKnowledgeContext(v)
+	})
+}
+
+// UpdateKnowledgeContext sets the "knowledge_context" field to the value that was provided on create.
+func (u *SubmissionUpsertOne) UpdateKnowledgeContext() *SubmissionUpsertOne {
+	return u.Update(func(s *SubmissionUpsert) {
+		s.UpdateKnowledgeContext()
+	})
+}
+
+// ClearKnowledgeContext clears the value of the "knowledge_context" field.
+func (u *SubmissionUpsertOne) ClearKnowledgeContext() *SubmissionUpsertOne {
+	return u.Update(func(s *SubmissionUpsert) {
+		s.ClearKnowledgeContext()
 	})
 }
 
@@ -1588,6 +1641,27 @@ func (u *SubmissionUpsertBulk) UpdateKnowledgeReferences() *SubmissionUpsertBulk
 func (u *SubmissionUpsertBulk) ClearKnowledgeReferences() *SubmissionUpsertBulk {
 	return u.Update(func(s *SubmissionUpsert) {
 		s.ClearKnowledgeReferences()
+	})
+}
+
+// SetKnowledgeContext sets the "knowledge_context" field.
+func (u *SubmissionUpsertBulk) SetKnowledgeContext(v jsontext.Value) *SubmissionUpsertBulk {
+	return u.Update(func(s *SubmissionUpsert) {
+		s.SetKnowledgeContext(v)
+	})
+}
+
+// UpdateKnowledgeContext sets the "knowledge_context" field to the value that was provided on create.
+func (u *SubmissionUpsertBulk) UpdateKnowledgeContext() *SubmissionUpsertBulk {
+	return u.Update(func(s *SubmissionUpsert) {
+		s.UpdateKnowledgeContext()
+	})
+}
+
+// ClearKnowledgeContext clears the value of the "knowledge_context" field.
+func (u *SubmissionUpsertBulk) ClearKnowledgeContext() *SubmissionUpsertBulk {
+	return u.Update(func(s *SubmissionUpsert) {
+		s.ClearKnowledgeContext()
 	})
 }
 

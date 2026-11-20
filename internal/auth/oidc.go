@@ -6,16 +6,18 @@ import (
 	"crypto/subtle"
 	"encoding/base64"
 	"errors"
-	"fmt"
 	"net/http"
 	"net/url"
-	"regexp"
+	"sort"
 	"strings"
 	"sync"
 	"time"
 
 	"clara-cloud/internal/apipath"
 	"clara-cloud/internal/config"
+	"clara-cloud/internal/db/entstore"
+	"clara-cloud/internal/weborigin"
+
 	"github.com/coreos/go-oidc/v3/oidc"
 	"golang.org/x/oauth2"
 )
@@ -26,32 +28,36 @@ type providerConfig struct {
 
 type attempt struct {
 	name, nonce, verifier string
+	origin, redirectURI   string
+	purpose               oidcPurpose
+	accountID, sessionID  string
+	started               time.Time
 	expires               time.Time
 }
 
+type oidcPurpose int
+
+const (
+	oidcSignIn oidcPurpose = iota
+	oidcLink
+	oidcReauth
+)
+
 type OIDC struct {
 	auth      Service
-	base      *url.URL
 	providers map[string]providerConfig
 	mu        sync.Mutex
 	attempts  map[string]attempt
 }
-
-var providerName = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,40}$`)
 
 func NewOIDC(auth Service, cfg config.Env) (*OIDC, error) {
 	result := &OIDC{auth: auth, providers: map[string]providerConfig{}, attempts: map[string]attempt{}}
 	if cfg.OIDCProviders == "" {
 		return result, nil
 	}
-	base, err := url.Parse(cfg.PublicURL)
-	if err != nil || base.Host == "" || (base.Path != "" && base.Path != "/") || base.User != nil || base.RawQuery != "" || base.Fragment != "" || (base.Scheme != "https" && !(base.Scheme == "http" && (base.Hostname() == "127.0.0.1" || base.Hostname() == "localhost"))) {
-		return nil, errors.New("OIDC requires a valid WEB_PUBLIC_URL")
-	}
-	result.base = base
 	for item := range strings.SplitSeq(cfg.OIDCProviders, ";") {
 		parts := strings.Split(item, "|")
-		if len(parts) != 4 || !providerName.MatchString(parts[0]) || parts[2] == "" || parts[3] == "" {
+		if len(parts) != 4 || parts[0] == "" || parts[2] == "" || parts[3] == "" {
 			return nil, errors.New("invalid OIDC_PROVIDERS entry")
 		}
 		issuer, err := url.Parse(parts[1])
@@ -68,11 +74,36 @@ func NewOIDC(auth Service, cfg config.Env) (*OIDC, error) {
 }
 
 func (o *OIDC) Names() []string {
+	if o == nil {
+		return nil
+	}
 	names := make([]string, 0, len(o.providers))
 	for name := range o.providers {
 		names = append(names, name)
 	}
+	sort.Strings(names)
 	return names
+}
+
+type OIDCProvider struct {
+	Name   string
+	Issuer string
+}
+
+func (o *OIDC) Providers() []OIDCProvider {
+	var providers []OIDCProvider
+	for _, name := range o.Names() {
+		providers = append(providers, OIDCProvider{Name: name, Issuer: o.providers[name].issuer})
+	}
+	return providers
+}
+
+func (o *OIDC) Issuers() []string {
+	var issuers []string
+	for _, item := range o.Providers() {
+		issuers = append(issuers, item.Issuer)
+	}
+	return issuers
 }
 
 func randomValue() (string, error) {
@@ -81,18 +112,28 @@ func randomValue() (string, error) {
 	return base64.RawURLEncoding.EncodeToString(value[:]), err
 }
 
-func (o *OIDC) discovery(ctx context.Context, item providerConfig) (*oidc.Provider, oauth2.Config, error) {
+func discoverOIDC(ctx context.Context, item providerConfig, redirectURI string) (*oidc.Provider, oauth2.Config, error) {
 	provider, err := oidc.NewProvider(ctx, item.issuer)
 	if err != nil {
 		return nil, oauth2.Config{}, err
 	}
-	return provider, oauth2.Config{ClientID: item.client, ClientSecret: item.secret, Endpoint: provider.Endpoint(),
-		RedirectURL: o.base.JoinPath(oidcPath, item.name, "callback").String(), Scopes: []string{oidc.ScopeOpenID, "email"}}, nil
+	return provider, oauth2.Config{
+		ClientID: item.client, ClientSecret: item.secret, Endpoint: provider.Endpoint(),
+		RedirectURL: redirectURI, Scopes: []string{oidc.ScopeOpenID, "email"},
+	}, nil
 }
 
 const (
 	oidcPath    = apipath.Prefix + "/oidc/"
 	stateCookie = "clara_oidc_state"
+	oidcTTL     = 5 * time.Minute
+)
+
+var (
+	ErrOIDCProvider    = errors.New("该第三方登录方式不可用")
+	ErrOIDCUnavailable = errors.New("暂时无法连接第三方登录服务")
+	ErrOIDCLimit       = errors.New("第三方登录请求过多，请稍后重试")
+	ErrOIDCOrigin      = errors.New("第三方登录需要有效的 Web 来源")
 )
 
 func (o *OIDC) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -128,87 +169,139 @@ func (o *OIDC) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func (o *OIDC) start(w http.ResponseWriter, r *http.Request, item providerConfig) error {
-	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
-	defer cancel()
-	_, cfg, err := o.discovery(ctx, item)
+	origin := weborigin.FromRequest(r)
+	destination, cookie, err := o.begin(r.Context(), item, attempt{origin: origin, purpose: oidcSignIn})
 	if err != nil {
 		return err
+	}
+	http.SetCookie(w, cookie)
+	http.Redirect(w, r, destination, http.StatusFound)
+	return nil
+}
+
+func (o *OIDC) begin(ctx context.Context, item providerConfig, flow attempt) (string, *http.Cookie, error) {
+	if weborigin.Parse(flow.origin) == nil {
+		return "", nil, ErrOIDCOrigin
+	}
+	flow.redirectURI = flow.origin + oidcPath + item.name + "/callback"
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	_, cfg, err := discoverOIDC(ctx, item, flow.redirectURI)
+	if err != nil {
+		return "", nil, ErrOIDCUnavailable
 	}
 	state, err := randomValue()
 	if err != nil {
-		return err
+		return "", nil, err
 	}
 	nonce, err := randomValue()
 	if err != nil {
-		return err
+		return "", nil, err
 	}
-	verifier := oauth2.GenerateVerifier()
+	now := time.Now()
+	flow.name, flow.nonce, flow.verifier = item.name, nonce, oauth2.GenerateVerifier()
+	flow.started, flow.expires = now, now.Add(oidcTTL)
 	o.mu.Lock()
 	for key, attempt := range o.attempts {
-		if time.Now().After(attempt.expires) {
+		if !attempt.expires.After(now) {
 			delete(o.attempts, key)
 		}
 	}
 	if len(o.attempts) >= 2048 {
 		o.mu.Unlock()
-		return errors.New("too many login attempts")
+		return "", nil, ErrOIDCLimit
 	}
-	o.attempts[state] = attempt{item.name, nonce, verifier, time.Now().Add(5 * time.Minute)}
+	o.attempts[state] = flow
 	o.mu.Unlock()
-	http.SetCookie(w, &http.Cookie{Name: stateCookie, Value: state, Path: oidcPath, MaxAge: 300, HttpOnly: true, Secure: o.base.Scheme == "https", SameSite: http.SameSiteLaxMode})
-	http.Redirect(w, r, cfg.AuthCodeURL(state, oidc.Nonce(nonce), oauth2.S256ChallengeOption(verifier)), http.StatusFound)
-	return nil
+	options := []oauth2.AuthCodeOption{oidc.Nonce(nonce), oauth2.S256ChallengeOption(flow.verifier)}
+	switch flow.purpose {
+	case oidcLink:
+		options = append(options, oauth2.SetAuthURLParam("prompt", "select_account"))
+	case oidcReauth:
+		options = append(options, oauth2.SetAuthURLParam("max_age", "0"), oauth2.SetAuthURLParam("prompt", "login"))
+	}
+	return cfg.AuthCodeURL(state, options...), oidcStateCookie(state, int(oidcTTL/time.Second), flow.origin), nil
+}
+
+func oidcStateCookie(value string, maxAge int, origin string) *http.Cookie {
+	return &http.Cookie{
+		Name: stateCookie, Value: value, Path: oidcPath, MaxAge: maxAge,
+		HttpOnly: true, Secure: strings.HasPrefix(origin, "https://"), SameSite: http.SameSiteLaxMode,
+	}
 }
 
 func (o *OIDC) callback(w http.ResponseWriter, r *http.Request, item providerConfig) error {
 	cookie, err := r.Cookie(stateCookie)
 	state := r.URL.Query().Get("state")
-	if err != nil || state == "" || subtle.ConstantTimeCompare([]byte(state), []byte(cookie.Value)) != 1 {
+	if err != nil || len(state) != 43 || subtle.ConstantTimeCompare([]byte(state), []byte(cookie.Value)) != 1 {
 		return ErrCredentials
 	}
+	origin := weborigin.FromRequest(r)
 	o.mu.Lock()
-	attempt, ok := o.attempts[state]
+	flow, ok := o.attempts[state]
+	if !ok || flow.origin != origin {
+		o.mu.Unlock()
+		return ErrCredentials
+	}
 	delete(o.attempts, state)
 	o.mu.Unlock()
-	http.SetCookie(w, &http.Cookie{Name: stateCookie, Path: oidcPath, MaxAge: -1, HttpOnly: true, Secure: o.base.Scheme == "https", SameSite: http.SameSiteLaxMode})
-	if !ok || attempt.name != item.name || time.Now().After(attempt.expires) {
+	http.SetCookie(w, oidcStateCookie("", -1, flow.origin))
+	if flow.name != item.name || !flow.expires.After(time.Now()) {
 		return ErrCredentials
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
 	defer cancel()
-	provider, cfg, err := o.discovery(ctx, item)
+	ctx = entstore.WithoutDebugLogging(ctx)
+	claims, err := o.verifyCallback(ctx, item, flow, r.URL.Query().Get("code"))
+	if flow.purpose != oidcSignIn {
+		if err == nil {
+			err = o.finishAccountFlow(ctx, item, flow, claims)
+		}
+		http.Redirect(w, r, "/#account-security="+accountFlowStatus(flow.purpose, err), http.StatusFound)
+		return nil
+	}
 	if err != nil {
 		return err
 	}
-	token, err := cfg.Exchange(ctx, r.URL.Query().Get("code"), oauth2.VerifierOption(attempt.verifier))
+	_, session, err := o.auth.oidcLogin(ctx, item.issuer, claims)
 	if err != nil {
 		return err
+	}
+	http.Redirect(w, r, "/#auth="+session, http.StatusFound)
+	return nil
+}
+
+type oidcClaims struct {
+	Subject  string `json:"-"`
+	Email    string
+	Verified bool  `json:"email_verified"`
+	AuthTime int64 `json:"auth_time"`
+}
+
+func (o *OIDC) verifyCallback(ctx context.Context, item providerConfig, attempt attempt, code string) (oidcClaims, error) {
+	var claims oidcClaims
+	if code == "" {
+		return claims, ErrCredentials
+	}
+	provider, cfg, err := discoverOIDC(ctx, item, attempt.redirectURI)
+	if err != nil {
+		return claims, err
+	}
+	token, err := cfg.Exchange(ctx, code, oauth2.VerifierOption(attempt.verifier))
+	if err != nil {
+		return claims, err
 	}
 	raw, ok := token.Extra("id_token").(string)
 	if !ok {
-		return ErrCredentials
+		return claims, ErrCredentials
 	}
 	identity, err := provider.Verifier(&oidc.Config{ClientID: item.client}).Verify(ctx, raw)
 	if err != nil || subtle.ConstantTimeCompare([]byte(identity.Nonce), []byte(attempt.nonce)) != 1 || identity.Subject == "" {
-		return ErrCredentials
-	}
-	var claims struct {
-		Email    string
-		Verified bool `json:"email_verified"`
+		return claims, ErrCredentials
 	}
 	if err := identity.Claims(&claims); err != nil {
-		return err
+		return claims, err
 	}
-	account, err := o.auth.oidcIdentity(ctx, item.issuer, identity.Subject, claims.Email, claims.Verified)
-	if err != nil {
-		return err
-	}
-	session, err := o.auth.Issue(ctx, account)
-	if err != nil {
-		return err
-	}
-	destination := *o.base
-	destination.Fragment = fmt.Sprintf("auth=%s", session)
-	http.Redirect(w, r, destination.String(), http.StatusFound)
-	return nil
+	claims.Subject = identity.Subject
+	return claims, nil
 }

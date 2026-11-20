@@ -37,7 +37,7 @@ func clipActivity(value string, limit int) (string, bool) {
 	return value[:limit], true
 }
 
-func (s *Service) recordToolCall(ctx context.Context, j job, call model.ToolCallContent) (int64, error) {
+func (s *Service) recordToolCall(ctx context.Context, j job, call model.ToolCallContent, private bool) (int64, error) {
 	var args struct {
 		Cmd, Path, Query, Pattern, URL, Term, Name string
 	}
@@ -52,7 +52,7 @@ func (s *Service) recordToolCall(ctx context.Context, j job, call model.ToolCall
 		if label == "" {
 			label = args.Name
 		}
-	case "grep", "glob", "message_search":
+	case "grep", "glob", "search", "message_search":
 		activity.Category = "search"
 		label = strings.TrimSpace(strings.Join([]string{args.Path, args.Query, args.Pattern, args.Term}, " "))
 	case "web_search", "web_fetch", "web_search_preview":
@@ -62,8 +62,9 @@ func (s *Service) recordToolCall(ctx context.Context, j job, call model.ToolCall
 		}
 	}
 	activity.Label, _ = clipActivity(strings.Join(strings.Fields(label), " "), 240)
-	if isKnowledgeTool(call.ToolName) {
+	if isKnowledgeTool(call.ToolName) || private {
 		activity.Category = "knowledge"
+		activity.Label = ""
 	} else {
 		activity.Detail, activity.Clipped = clipActivity(call.Input, 16<<10)
 	}

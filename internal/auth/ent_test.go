@@ -165,14 +165,14 @@ func exerciseEntAuthentication(t *testing.T, databaseConfig entstore.Config) {
 		t.Fatalf("account audit disappeared with its owner: %v, %v", deletion, err)
 	}
 
-	if _, err := service.oidcIdentity(ctx, "issuer", "collision", owner.Email, true); !errors.Is(err, ErrCredentials) {
+	if _, _, err := service.oidcLogin(ctx, "issuer", oidcClaims{Subject: "collision", Email: owner.Email, Verified: true}); !errors.Is(err, ErrCredentials) {
 		t.Fatalf("OIDC linked an existing email: %v", err)
 	}
-	oidcID, err := service.oidcIdentity(ctx, "issuer", "subject", "oidc@example.test", true)
+	oidcID, _, err := service.oidcLogin(ctx, "issuer", oidcClaims{Subject: "subject", Email: "oidc@example.test", Verified: true})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if actual, err := service.oidcIdentity(ctx, "issuer", "subject", "", false); err != nil || actual != oidcID {
+	if actual, _, err := service.oidcLogin(ctx, "issuer", oidcClaims{Subject: "subject"}); err != nil || actual != oidcID {
 		t.Fatalf("existing OIDC subject lost identity: %q, %v", actual, err)
 	}
 }

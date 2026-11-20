@@ -30,6 +30,7 @@ func (Message) Fields() []ent.Field {
 		field.String("reply_to").Default(""),
 		field.JSON("attachments", json.RawMessage{}).Default(json.RawMessage("[]")),
 		field.JSON("knowledge_references", json.RawMessage{}).Optional().Default(json.RawMessage("[]")),
+		field.JSON("knowledge_context", json.RawMessage{}).Optional().Default(json.RawMessage("{}")),
 		field.Int64("created_at"),
 		field.Bool("disliked").Default(false),
 		field.Bool("plan_proposal").Default(false),

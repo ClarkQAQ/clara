@@ -14,7 +14,7 @@ import (
 
 	"clara-cloud/ent"
 	"clara-cloud/ent/predicate"
-	"clara-cloud/ent/wikimember"
+	"clara-cloud/ent/storagegrant"
 	"clara-cloud/ent/wikipage"
 	"clara-cloud/ent/wikispace"
 	"clara-cloud/internal/blob"
@@ -24,7 +24,7 @@ import (
 
 type TrashItem struct {
 	SpaceID, PageID, Name, SpaceName string
-	DeletedAt                        int64
+	DeletedAt, MetadataRevision      int64
 	CanPurge                         bool
 }
 
@@ -74,17 +74,24 @@ func compareTrashItems(a, b TrashItem) int {
 
 func wikiSpaceWritableBy(actor string) predicate.WikiSpace {
 	return wikispace.Or(wikispace.OwnerIDEQ(actor), func(selector *sql.Selector) {
-		members := sql.Table(wikimember.Table)
-		shared := sql.Select(members.C(wikimember.FieldSpaceID)).From(members).Where(sql.And(
-			sql.EQ(members.C(wikimember.FieldAccountID), actor),
-			sql.EQ(members.C(wikimember.FieldRole), RoleEditor),
-			sql.GT(members.C(wikimember.FieldJoinedAt), 0),
+		members := sql.Table(storagegrant.Table)
+		shared := sql.Select(members.C(storagegrant.FieldNodeID)).From(members).Where(sql.And(
+			sql.EQ(members.C(storagegrant.FieldAccountID), actor),
+			sql.EQ(members.C(storagegrant.FieldRole), RoleEditor),
+			sql.GT(members.C(storagegrant.FieldJoinedAt), 0),
 		))
-		selector.Where(sql.In(selector.C(wikispace.FieldID), shared))
+		selector.Where(sql.In(selector.C(wikispace.FieldStorageNodeID), shared))
 	})
 }
 
 func (s *Service) ListTrash(ctx context.Context, actor, cursor string) (TrashList, error) {
+	return s.BrowseTrash(ctx, actor, cursor, pageSize)
+}
+
+func (s *Service) BrowseTrash(ctx context.Context, actor, cursor string, limit int) (TrashList, error) {
+	if limit < 1 || limit > pageSize {
+		return TrashList{}, fs.ErrInvalid
+	}
 	key := cursorKey("wiki_trash", actor)
 	after, err := decodeTrashPosition(key, cursor)
 	if err != nil {
@@ -110,21 +117,21 @@ func (s *Service) ListTrash(ctx context.Context, actor, cursor string) (TrashLis
 					wikipage.And(wikipage.DeletedAtEQ(after.deletedAt), wikipage.IDGT(after.id))))
 			}
 		}
-		spaceRows, err := spaces.Select(wikispace.FieldID, wikispace.FieldName, wikispace.FieldDeletedAt).
-			Order(ent.Desc(wikispace.FieldDeletedAt), ent.Asc(wikispace.FieldID)).Limit(pageSize + 1).All(ctx)
+		spaceRows, err := spaces.Select(wikispace.FieldID, wikispace.FieldName, wikispace.FieldDeletedAt, wikispace.FieldMetadataRevision).
+			Order(ent.Desc(wikispace.FieldDeletedAt), ent.Asc(wikispace.FieldID)).Limit(limit + 1).All(ctx)
 		if err != nil {
 			return err
 		}
-		pageRows, err := pages.Select(wikipage.FieldID, wikipage.FieldSpaceID, wikipage.FieldTitle, wikipage.FieldDeletedAt).
+		pageRows, err := pages.Select(wikipage.FieldID, wikipage.FieldSpaceID, wikipage.FieldTitle, wikipage.FieldDeletedAt, wikipage.FieldMetadataRevision).
 			WithSpace(func(query *ent.WikiSpaceQuery) {
 				query.Select(wikispace.FieldID, wikispace.FieldOwnerID, wikispace.FieldName)
-			}).Order(ent.Desc(wikipage.FieldDeletedAt), ent.Asc(wikipage.FieldID)).Limit(pageSize + 1).All(ctx)
+			}).Order(ent.Desc(wikipage.FieldDeletedAt), ent.Asc(wikipage.FieldID)).Limit(limit + 1).All(ctx)
 		if err != nil {
 			return err
 		}
 		result.Items = make([]TrashItem, 0, len(spaceRows)+len(pageRows))
 		for _, row := range spaceRows {
-			result.Items = append(result.Items, TrashItem{SpaceID: row.ID, Name: row.Name, DeletedAt: row.DeletedAt, CanPurge: true})
+			result.Items = append(result.Items, TrashItem{SpaceID: row.ID, Name: row.Name, DeletedAt: row.DeletedAt, MetadataRevision: row.MetadataRevision, CanPurge: true})
 		}
 		for _, row := range pageRows {
 			space, err := row.Edges.SpaceOrErr()
@@ -132,12 +139,12 @@ func (s *Service) ListTrash(ctx context.Context, actor, cursor string) (TrashLis
 				return err
 			}
 			result.Items = append(result.Items, TrashItem{SpaceID: row.SpaceID, PageID: row.ID, Name: row.Title,
-				SpaceName: space.Name, DeletedAt: row.DeletedAt, CanPurge: space.OwnerID == actor})
+				SpaceName: space.Name, DeletedAt: row.DeletedAt, MetadataRevision: row.MetadataRevision, CanPurge: space.OwnerID == actor})
 		}
 		slices.SortFunc(result.Items, compareTrashItems)
-		if len(result.Items) > pageSize {
-			result.Items = result.Items[:pageSize]
-			result.NextCursor = result.Items[pageSize-1].position().encode(key)
+		if len(result.Items) > limit {
+			result.Items = result.Items[:limit]
+			result.NextCursor = result.Items[limit-1].position().encode(key)
 		}
 		return nil
 	})
@@ -219,6 +226,13 @@ func (s *Service) ClearTrash(ctx context.Context, actor string) error {
 }
 
 func removeTrashedSpace(ctx context.Context, tx *ent.Tx, writer *blob.KnowledgeWriter, spaceID string) error {
+	space, err := tx.WikiSpace.Get(ctx, spaceID)
+	if err != nil {
+		return err
+	}
+	if _, err := tx.StorageGrant.Delete().Where(storagegrant.NodeIDEQ(space.StorageNodeID), storagegrant.OwnerIDEQ(space.OwnerID)).Exec(ctx); err != nil {
+		return err
+	}
 	if err := writer.Remove(path.Join("/", spaceID)); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
@@ -231,8 +245,34 @@ func removeTrashedPage(ctx context.Context, tx *ent.Tx, writer *blob.KnowledgeWr
 		wikipage.DeletedAtGT(0)).SetParentID(page.ParentID).Save(ctx); err != nil {
 		return err
 	}
-	if err := writer.Remove(path.Join("/", page.SpaceID, page.ID)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+	if err := writer.Remove(pageRootPath(page.SpaceID, page.ID)); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
 	return tx.WikiPage.DeleteOneID(page.ID).Exec(ctx)
+}
+
+func (s *Service) AuthorizeTrashReference(ctx context.Context, actor, spaceID, pageID string) error {
+	return s.DB.Read(ctx, func(tx *ent.Tx) error {
+		if pageID == "" {
+			space, _, err := authorizedSpace(ctx, tx.Client(), actor, spaceID, false, true)
+			if err != nil {
+				return err
+			}
+			if space.DeletedAt <= s.trashCutoff(time.Now()) {
+				return fs.ErrNotExist
+			}
+			return nil
+		}
+		if _, _, err := authorizedSpace(ctx, tx.Client(), actor, spaceID, true, false); err != nil {
+			return err
+		}
+		page, err := loadPage(ctx, tx.Client(), spaceID, pageID, true)
+		if err != nil {
+			return err
+		}
+		if page.DeletedAt <= s.trashCutoff(time.Now()) {
+			return fs.ErrNotExist
+		}
+		return nil
+	})
 }

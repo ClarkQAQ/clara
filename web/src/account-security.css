@@ -1,0 +1,125 @@
+.settings-content.account-settings-content > h1 {
+  margin-bottom: 8px;
+}
+
+.account-security-intro,
+.account-security-description {
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.account-security-description strong {
+  color: var(--foreground);
+  font-weight: 500;
+}
+
+.account-security-notice {
+  margin-block: 12px;
+}
+
+.account-row-action {
+  display: inline-flex;
+  min-height: var(--action-height);
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-inline: 8px 4px;
+  border-radius: 8px;
+}
+
+.account-row-action > svg {
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+}
+
+.account-row-action:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.work-dialog.account-security-dialog {
+  max-height: calc(var(--visible-height, 100dvh) - 28px);
+}
+
+.account-security-dialog .dialog-heading p {
+  margin-top: 6px;
+  color: var(--text-secondary);
+}
+
+.account-security-dialog .primary {
+  background: var(--accent);
+  color: #fff;
+}
+
+.account-security-dialog :is(.danger, .error),
+.account-settings-content .error {
+  color: light-dark(#a1282f, #ff9b9c);
+}
+
+.account-security-dialog .setting-row {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.account-security-dialog .setting-row > span {
+  flex: 1 1 180px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.account-security-dialog .setting-row > span small {
+  margin-top: 4px;
+  color: var(--text-secondary);
+}
+
+.account-manager-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: end;
+  gap: 8px;
+}
+
+.account-manager-footer {
+  margin-top: 16px;
+}
+
+.account-verification-methods {
+  display: grid;
+  gap: 12px;
+}
+
+.account-verification-methods > .chip {
+  justify-content: center;
+}
+
+.account-resend {
+  justify-self: start;
+}
+
+.account-security-dialog .work-form input,
+.account-security-dialog .account-verification-methods > button {
+  min-height: var(--action-height);
+}
+
+.account-security-dialog .work-form input {
+  min-width: 0;
+}
+
+.login-passkey {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.login-passkey > svg {
+  width: 16px;
+  height: 16px;
+}
+
+@media (max-width: 760px) {
+  .account-security-dialog .dialog-content {
+    padding: 16px;
+  }
+}

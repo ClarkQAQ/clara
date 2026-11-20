@@ -30,6 +30,8 @@ const (
 	FieldAttachments = "attachments"
 	// FieldKnowledgeReferences holds the string denoting the knowledge_references field in the database.
 	FieldKnowledgeReferences = "knowledge_references"
+	// FieldKnowledgeContext holds the string denoting the knowledge_context field in the database.
+	FieldKnowledgeContext = "knowledge_context"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
 	FieldCreatedAt = "created_at"
 	// FieldDisliked holds the string denoting the disliked field in the database.
@@ -124,6 +126,7 @@ var Columns = []string{
 	FieldReplyTo,
 	FieldAttachments,
 	FieldKnowledgeReferences,
+	FieldKnowledgeContext,
 	FieldCreatedAt,
 	FieldDisliked,
 	FieldPlanProposal,
@@ -155,6 +158,8 @@ var (
 	DefaultAttachments jsontext.Value
 	// DefaultKnowledgeReferences holds the default value on creation for the "knowledge_references" field.
 	DefaultKnowledgeReferences jsontext.Value
+	// DefaultKnowledgeContext holds the default value on creation for the "knowledge_context" field.
+	DefaultKnowledgeContext jsontext.Value
 	// DefaultDisliked holds the default value on creation for the "disliked" field.
 	DefaultDisliked bool
 	// DefaultPlanProposal holds the default value on creation for the "plan_proposal" field.

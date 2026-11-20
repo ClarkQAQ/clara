@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { ArrowRight, BookOpen, Brain, Check, ChevronRight, Clock, Copy, GitBranch, Globe, ListEnd, MoreHorizontal, Pencil, Reply, RotateCcw, Search, Terminal, ThumbsDown, ThumbsUp, Volume2, Wrench, X } from 'lucide-react'
+import { ArrowRight, Brain, ListEnd, Wrench } from 'lucide-react'
 import { api } from './api'
 import type { TurnFile } from './agent-turn-files'
 import { TooltipButton } from './tooltip'
@@ -8,6 +8,11 @@ import { usePreferences } from './preferences'
 import { ToolOutput } from './diff-code'
 import { QuestionHistory } from './agent-questions'
 import { isQuestionEvent, readQuestionResolution } from './question-events'
+import {
+  BookOpenIcon, BranchIcon, CheckIcon, ChevronRightIcon, ClockIcon, CloseIcon, CopyIcon, DotsIcon, EditIcon,
+  GlobeIcon, RefreshIcon, RegenerateIcon, ReplyIcon, SearchIcon, SpeakerIcon, TerminalIcon, ThumbDownFilledIcon,
+  ThumbDownIcon, ThumbUpFilledIcon, ThumbUpIcon,
+} from './openai-icons'
 import { MessageFeedback, TurnMode, type ChatMessage, type ContextOperation, type Event, type GetToolCallDetailsResponse, type Turn } from './rpc/clara/v1/conversations_pb'
 
 type Report = (error: unknown) => void
@@ -22,10 +27,10 @@ export function isActiveTurn(turn: Turn) {
 }
 
 const toolCategories = {
-  read: {icon: BookOpen, label: '读取了文件', item: '已读取'},
-  search: {icon: Search, label: '搜索了内容', item: '已搜索'},
-  web: {icon: Globe, label: '搜索了网页', item: '已访问网页'},
-  shell: {icon: Terminal, label: '运行了命令', item: '已运行'},
+  read: {icon: BookOpenIcon, label: '读取了文件', item: '已读取'},
+  search: {icon: SearchIcon, label: '搜索了内容', item: '已搜索'},
+  web: {icon: GlobeIcon, label: '搜索了网页', item: '已访问网页'},
+  shell: {icon: TerminalIcon, label: '运行了命令', item: '已运行'},
   tool: {icon: Wrench, label: '调用了工具', item: '已调用'},
 } as const
 type Category = keyof typeof toolCategories
@@ -185,7 +190,7 @@ function TurnTime({ turn, expanded, toggle, waitingForQuestion }: {turn: Turn; e
   if (!label && !toggle) return null
   return <div className="turn-time">
     {toggle ? <button type="button" onClick={toggle} aria-expanded={expanded}>
-      {label || '执行详情'}<ChevronRight className="disclosure-chevron" />
+      {label || '执行详情'}<ChevronRightIcon className="disclosure-chevron" />
     </button> : <span>{label}</span>}
   </div>
 }
@@ -267,14 +272,14 @@ export function TurnProcess({ turn, events, finalText, renderFinal, structured, 
         if (item.event.kind === 'progress' || item.event.kind === 'step.text') {
           return <div className="turn-progress" key={key}><Markdown text={item.event.text} files={files} report={report} /></div>
         }
-        return <div className="turn-activity" key={key}><Clock />{item.event.kind === 'plan' ? '更新执行清单' : item.event.text}</div>
+        return <div className="turn-activity" key={key}><ClockIcon />{item.event.kind === 'plan' ? '更新执行清单' : item.event.text}</div>
       })}
       {active && liveText && shown && <div className="turn-progress" data-streaming-reply data-timeline-turn={turn.id}><Markdown text={shown} reveals={reveals} files={files} report={report} /></div>}
     </div></FoldContent>
     {thinking && <p className="thinking-status" role="status">正在思考</p>}
     {notices}
     {planning && !active && <TurnTime turn={turn} />}
-    {retry && <button type="button" className="chip turn-retry" disabled={retrying} onClick={retry}><RotateCcw aria-hidden="true" />{retrying ? '正在重试…' : '重试'}</button>}
+    {retry && <button type="button" className="chip turn-retry" disabled={retrying} onClick={retry}><RefreshIcon />{retrying ? '正在重试…' : '重试'}</button>}
   </section>{renderFinal?.(showingFinalDraft ? shown : undefined, reveals)}</>
 }
 
@@ -295,7 +300,7 @@ function Reasoning({ item, epoch, animateInitial, onReveal }: {
     }}>
       <Brain />
       {item.streaming ? <span className="thinking-status" role="status">正在思考</span> : <span>思考</span>}
-      <ChevronRight className="disclosure-chevron" />
+      <ChevronRightIcon className="disclosure-chevron" />
     </summary>
     <div className="timeline-fold-clip" inert={!open}>
       {show && <div className="tool-rows turn-progress" tabIndex={0} aria-label="思考内容"><Markdown text={shown} reveals={reveals} /></div>}
@@ -309,7 +314,7 @@ function ToolGroup({ events, results, conversation, active, report }: {
   const categories = [...new Set(events.map(toolCategory))]
   const Icon = toolCategories[categories[0]].icon
   return <details className="tool-group">
-    <summary><Icon /><span>{categories.map(category => toolCategories[category].label).join('、')}</span><ChevronRight className="disclosure-chevron" /></summary>
+    <summary><Icon /><span>{categories.map(category => toolCategories[category].label).join('、')}</span><ChevronRightIcon className="disclosure-chevron" /></summary>
     <div className="timeline-fold-clip"><div className="tool-rows" tabIndex={0} aria-label="工具调用列表">
       {events.map(event => <ToolRow key={String(event.sequence)} event={event} result={results.get(event.sequence)} conversation={conversation} active={active} report={report} />)}
     </div></div>
@@ -347,7 +352,7 @@ function ToolRow({ event, result, conversation, active, report }: {
       <Icon /><span title={label}>{item} {label}</span>
       {status === 'failed' && <small>失败</small>}
       {status === 'running' && <small>{active ? '进行中' : '结果未记录'}</small>}
-      <ChevronRight className="disclosure-chevron" />
+      <ChevronRightIcon className="disclosure-chevron" />
     </button>
     <FoldContent open={open}><div className="tool-detail">
       <strong>{event.tool?.category === 'shell' ? 'Shell' : event.tool?.name}</strong>
@@ -391,7 +396,7 @@ export function CopyAction({ text, label, tooltip, report }: {text: string; labe
       return
     }
     void navigator.clipboard.writeText(text).then(() => setCopied(true)).catch(report)
-  }}><Copy /></TooltipButton>
+  }}><CopyIcon /></TooltipButton>
 }
 
 function MessageActionMenu({ label, tooltip, menuLabel, icon, alignEnd, pressed, busy, focusFirst, className, children }: {
@@ -471,20 +476,20 @@ function MessageActionMenu({ label, tooltip, menuLabel, icon, alignEnd, pressed,
 export type FeedbackActionProps = {value: MessageFeedback; busy: boolean; select: (value: MessageFeedback) => void}
 
 const feedbackOptions = [
-  {value: MessageFeedback.POSITIVE, label: '回复优秀', icon: ThumbsUp},
-  {value: MessageFeedback.NEGATIVE, label: '回复不佳', icon: ThumbsDown},
+  {value: MessageFeedback.POSITIVE, label: '回复优秀', icon: ThumbUpIcon, selectedIcon: ThumbUpFilledIcon},
+  {value: MessageFeedback.NEGATIVE, label: '回复不佳', icon: ThumbDownIcon, selectedIcon: ThumbDownFilledIcon},
 ]
 
 export function FeedbackAction({ value, busy, select }: FeedbackActionProps) {
-  const current = feedbackOptions.find(option => option.value === value)
-  const icon = current ? <current.icon /> : <span className="feedback-action-icons" aria-hidden="true"><ThumbsUp /><ThumbsDown /></span>
-  return <MessageActionMenu label="评价回复" menuLabel="回复评价" className="feedback-menu" icon={icon} pressed={!!current} busy={busy} focusFirst>
+  const SelectedIcon = feedbackOptions.find(option => option.value === value)?.selectedIcon
+  const icon = SelectedIcon ? <SelectedIcon /> : <span className="feedback-action-icons" aria-hidden="true"><ThumbUpIcon /><ThumbDownIcon /></span>
+  return <MessageActionMenu label="评价回复" menuLabel="回复评价" className="feedback-menu" icon={icon} pressed={!!SelectedIcon} busy={busy} focusFirst>
     {close => feedbackOptions.map(({value: option, label, icon: Icon}) => {
       const selected = value === option
       return <button key={option} type="button" className="nav-row" aria-pressed={selected} onClick={() => {
         close(true)
         select(selected ? MessageFeedback.UNSPECIFIED : option)
-      }}><Icon />{label}{selected && <Check className="feedback-menu-check" />}</button>
+      }}><Icon />{label}{selected && <CheckIcon className="feedback-menu-check" />}</button>
     })}
   </MessageActionMenu>
 }
@@ -503,13 +508,13 @@ export function MessageActions({ message, report, reply, branch, speak, speaking
   return <div className="message-footer">
     {text && message.role !== 'attachment' && <CopyAction text={text} label="复制消息" tooltip={assistant ? '复制回复' : undefined} report={report} />}
     {assistant && !message.proposal && feedback && <FeedbackAction {...feedback} />}
-    {assistant && speak && <Action label="朗读" disabled={speaking} onClick={speak}><Volume2 /></Action>}
-    <MessageActionMenu label="消息更多操作" tooltip="更多" menuLabel="消息操作" icon={<MoreHorizontal />} alignEnd={mine}>
+    {assistant && speak && <Action label="朗读" disabled={speaking} onClick={speak}><SpeakerIcon /></Action>}
+    <MessageActionMenu label="消息更多操作" tooltip="更多" menuLabel="消息操作" icon={<DotsIcon />} alignEnd={mine}>
       {close => <>
         <time dateTime={sent.toISOString()}>{date} {time}</time>
-        {regenerate && <button type="button" className="nav-row" disabled={retrying} onClick={() => {close(); regenerate()}}><RotateCcw />重新生成回复</button>}
-        {reply && <button type="button" className="nav-row" onClick={() => {close(); reply()}}><Reply />引用回复</button>}
-        {branch && <button type="button" className="nav-row" onClick={() => {close(); branch()}}><GitBranch />分支到新聊天</button>}
+        {regenerate && <button type="button" className="nav-row" disabled={retrying} onClick={() => {close(); regenerate()}}><RegenerateIcon />重新生成回复</button>}
+        {reply && <button type="button" className="nav-row" onClick={() => {close(); reply()}}><ReplyIcon />引用回复</button>}
+        {branch && <button type="button" className="nav-row" onClick={() => {close(); branch()}}><BranchIcon />分支到新聊天</button>}
       </>}
     </MessageActionMenu>
   </div>
@@ -517,10 +522,10 @@ export function MessageActions({ message, report, reply, branch, speak, speaking
 
 export function PlanPrompt({ busy, approve, revise, dismiss }: {busy: boolean; approve: () => void; revise: () => void; dismiss: () => void}) {
   return <section className="plan-prompt" aria-label="实施此计划？">
-    <header><strong>实施此计划？</strong><Action label="关闭计划提示" disabled={busy} onClick={dismiss}><X /></Action></header>
+    <header><strong>实施此计划？</strong><Action label="关闭计划提示" disabled={busy} onClick={dismiss}><CloseIcon /></Action></header>
     <button type="button" className="plan-approve" onClick={approve} disabled={busy}><span aria-hidden="true">●</span>{busy ? '正在确认…' : '是，实施此计划'}<ArrowRight /></button>
     <div className="plan-prompt-actions">
-      <button type="button" onClick={revise} disabled={busy}><Pencil />告诉我怎么改</button>
+      <button type="button" onClick={revise} disabled={busy}><EditIcon />告诉我怎么改</button>
       <button type="button" className="chip" onClick={dismiss} disabled={busy}>跳过</button>
     </div>
   </section>

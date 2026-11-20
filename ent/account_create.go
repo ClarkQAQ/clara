@@ -9,13 +9,17 @@ import (
 	"clara-cloud/ent/automation"
 	"clara-cloud/ent/automationrun"
 	"clara-cloud/ent/channelbinding"
+	"clara-cloud/ent/channelpairing"
 	"clara-cloud/ent/conversation"
 	"clara-cloud/ent/conversationcreaterequest"
 	"clara-cloud/ent/device"
+	"clara-cloud/ent/emailchange"
+	"clara-cloud/ent/emailchangenotice"
 	"clara-cloud/ent/file"
 	"clara-cloud/ent/logingrant"
 	"clara-cloud/ent/messagefeedback"
 	"clara-cloud/ent/oidcidentity"
+	"clara-cloud/ent/passkey"
 	"clara-cloud/ent/residentagent"
 	"clara-cloud/ent/session"
 	"clara-cloud/ent/sidebargroup"
@@ -218,6 +222,21 @@ func (_c *AccountCreate) AddChannelBindings(v ...*ChannelBinding) *AccountCreate
 	return _c.AddChannelBindingIDs(ids...)
 }
 
+// AddChannelPairingIDs adds the "channel_pairings" edge to the ChannelPairing entity by IDs.
+func (_c *AccountCreate) AddChannelPairingIDs(ids ...string) *AccountCreate {
+	_c.mutation.AddChannelPairingIDs(ids...)
+	return _c
+}
+
+// AddChannelPairings adds the "channel_pairings" edges to the ChannelPairing entity.
+func (_c *AccountCreate) AddChannelPairings(v ...*ChannelPairing) *AccountCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddChannelPairingIDs(ids...)
+}
+
 // AddConversationCreateRequestIDs adds the "conversation_create_requests" edge to the ConversationCreateRequest entity by IDs.
 func (_c *AccountCreate) AddConversationCreateRequestIDs(ids ...int64) *AccountCreate {
 	_c.mutation.AddConversationCreateRequestIDs(ids...)
@@ -321,6 +340,51 @@ func (_c *AccountCreate) AddOidcIdentities(v ...*OIDCIdentity) *AccountCreate {
 		ids[i] = v[i].ID
 	}
 	return _c.AddOidcIdentityIDs(ids...)
+}
+
+// AddPasskeyIDs adds the "passkeys" edge to the Passkey entity by IDs.
+func (_c *AccountCreate) AddPasskeyIDs(ids ...string) *AccountCreate {
+	_c.mutation.AddPasskeyIDs(ids...)
+	return _c
+}
+
+// AddPasskeys adds the "passkeys" edges to the Passkey entity.
+func (_c *AccountCreate) AddPasskeys(v ...*Passkey) *AccountCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddPasskeyIDs(ids...)
+}
+
+// AddEmailChangeIDs adds the "email_changes" edge to the EmailChange entity by IDs.
+func (_c *AccountCreate) AddEmailChangeIDs(ids ...string) *AccountCreate {
+	_c.mutation.AddEmailChangeIDs(ids...)
+	return _c
+}
+
+// AddEmailChanges adds the "email_changes" edges to the EmailChange entity.
+func (_c *AccountCreate) AddEmailChanges(v ...*EmailChange) *AccountCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddEmailChangeIDs(ids...)
+}
+
+// AddEmailChangeNoticeIDs adds the "email_change_notices" edge to the EmailChangeNotice entity by IDs.
+func (_c *AccountCreate) AddEmailChangeNoticeIDs(ids ...string) *AccountCreate {
+	_c.mutation.AddEmailChangeNoticeIDs(ids...)
+	return _c
+}
+
+// AddEmailChangeNotices adds the "email_change_notices" edges to the EmailChangeNotice entity.
+func (_c *AccountCreate) AddEmailChangeNotices(v ...*EmailChangeNotice) *AccountCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddEmailChangeNoticeIDs(ids...)
 }
 
 // SetResidentAgentsID sets the "resident_agents" edge to the ResidentAgent entity by ID.
@@ -672,6 +736,22 @@ func (_c *AccountCreate) createSpec() (*Account, *sqlgraph.CreateSpec) {
 		}
 		_spec.Edges = append(_spec.Edges, edge)
 	}
+	if nodes := _c.mutation.ChannelPairingsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.ChannelPairingsTable,
+			Columns: []string{account.ChannelPairingsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(channelpairing.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
 	if nodes := _c.mutation.ConversationCreateRequestsIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
@@ -777,6 +857,54 @@ func (_c *AccountCreate) createSpec() (*Account, *sqlgraph.CreateSpec) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(oidcidentity.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.PasskeysIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.PasskeysTable,
+			Columns: []string{account.PasskeysColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(passkey.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.EmailChangesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.EmailChangesTable,
+			Columns: []string{account.EmailChangesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(emailchange.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.EmailChangeNoticesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.EmailChangeNoticesTable,
+			Columns: []string{account.EmailChangeNoticesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(emailchangenotice.FieldID, field.TypeString),
 			},
 		}
 		for _, k := range nodes {

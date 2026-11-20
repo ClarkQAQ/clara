@@ -1414,6 +1414,16 @@ func KnowledgePageIDContainsFold(v string) predicate.Conversation {
 	return predicate.Conversation(sql.FieldContainsFold(FieldKnowledgePageID, v))
 }
 
+// MetaIsNil applies the IsNil predicate on the "meta" field.
+func MetaIsNil() predicate.Conversation {
+	return predicate.Conversation(sql.FieldIsNull(FieldMeta))
+}
+
+// MetaNotNil applies the NotNil predicate on the "meta" field.
+func MetaNotNil() predicate.Conversation {
+	return predicate.Conversation(sql.FieldNotNull(FieldMeta))
+}
+
 // HasAccount applies the HasEdge predicate on the "account" edge.
 func HasAccount() predicate.Conversation {
 	return predicate.Conversation(func(s *sql.Selector) {

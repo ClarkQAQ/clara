@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, Brain, FileText, Folder, FolderPlus, Plus, Search, SquarePen, Trash2 } from 'lucide-react'
+import { Brain, FolderPlus } from 'lucide-react'
 import { libraryRequest, readResource, uploadResource } from './api'
 import { ConfirmAction, Dialog, type ConfirmActionOptions } from './dialog'
 import { useErrorReporter } from './error-provider'
 import { RoundedTextarea } from './form-controls'
 import { checkLibraryResponse } from './library-api'
 import { Empty, Loading } from './library-assets'
+import { ArrowLeftIcon, EditIcon, FileIcon, FolderIcon, PlusIcon, SearchIcon, TrashIcon } from './openai-icons'
 import { TooltipButton } from './tooltip'
 
 type MemoryEntry = {
@@ -36,7 +37,7 @@ type EditorProps = {entry?: MemoryEntry; directory: string; close: () => void; s
 function MemoryEditor({ entry, directory, close, saved }: EditorProps) {
   const report = useErrorReporter()
   const [name, setName] = useState('')
-  const [draft, setDraft] = useState('')
+  const [draft, setDraft] = useState(entry ? '' : '---\ntype: Memory\n---\n\n')
   const [original, setOriginal] = useState(entry ? undefined : '')
   const [etag, setETag] = useState<string>()
   const [attempt, setAttempt] = useState(0)
@@ -231,16 +232,16 @@ export function MemoryPage() {
   return <section className="library-page library-managed memory-library">
     <header className="library-heading"><h1>记忆</h1>
       <div className="library-actions library-managed-actions">
-        <label className="library-search"><Search aria-hidden="true" /><input aria-label="搜索记忆" placeholder="搜索记忆"
+        <label className="library-search"><SearchIcon /><input aria-label="搜索记忆" placeholder="搜索记忆"
           value={input} onChange={event => setInput(event.target.value)} /></label>
         <button type="button" className="chip inline" onClick={() => setPathDialog({})}><FolderPlus />新建文件夹</button>
-        <button type="button" className="primary inline" onClick={() => setEditor({})}><Plus />新建文档</button>
+        <button type="button" className="primary inline" onClick={() => setEditor({})}><PlusIcon />新建文档</button>
       </div>
     </header>
     <p className="subtle library-summary">用 Markdown 保存长期资料。Agent 可按需要搜索并读取相关文档。</p>
     <div className="library-managed-toolbar">
       <div className="inline">
-        {directory !== '/' && !term && <TooltipButton className="icon" label="上一级" onClick={() => navigate(parentPath(directory))}><ArrowLeft /></TooltipButton>}
+        {directory !== '/' && !term && <TooltipButton className="icon" label="上一级" onClick={() => navigate(parentPath(directory))}><ArrowLeftIcon /></TooltipButton>}
         <code>{term ? '/index' : '/index' + (directory === '/' ? '' : directory)}</code>
       </div>
     </div>
@@ -253,7 +254,7 @@ export function MemoryPage() {
           return <li className="library-managed-row" key={entry.path}>
             <button type="button" className="library-open" aria-label={entry.directory ? '打开文件夹 ' + name : '编辑记忆 ' + name}
               onClick={() => {if (entry.directory) navigate(entry.path); else setEditor({entry})}}>
-              <span className="library-file-icon">{entry.directory ? <Folder /> : <FileText />}</span>
+              <span className="library-file-icon">{entry.directory ? <FolderIcon /> : <FileIcon />}</span>
               <span className="library-managed-name">
                 <strong>{title}</strong>
                 {(term || title !== name) && <small>{term ? entry.path : name}</small>}
@@ -262,8 +263,8 @@ export function MemoryPage() {
               </span>
             </button>
             <div className="library-row-actions">
-              <TooltipButton className="icon" label={'移动或重命名 ' + name} onClick={() => setPathDialog({entry})}><SquarePen /></TooltipButton>
-              <TooltipButton className="icon" label={'删除记忆 ' + name} onClick={() => remove(entry)}><Trash2 /></TooltipButton>
+              <TooltipButton className="icon" label={'移动或重命名 ' + name} onClick={() => setPathDialog({entry})}><EditIcon /></TooltipButton>
+              <TooltipButton className="icon" label={'删除记忆 ' + name} onClick={() => remove(entry)}><TrashIcon /></TooltipButton>
             </div>
           </li>
         })}

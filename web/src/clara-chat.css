@@ -140,12 +140,7 @@
 .contact-platforms button[aria-selected="true"] { color: var(--foreground); }
 .contact-binding { order: 3; border-radius: 20px; background: var(--hover); padding: 20px; }
 .contact-binding .setting-row { flex-wrap: wrap; gap: 10px; padding: 12px 0; }
-.contact-binding .device-form { padding: 12px 0 0; margin: 0; border: 0; }
-.contact-binding .field-grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
-.contact-binding .field-grid label { display: flex; flex-direction: column; gap: 7px; color: var(--muted); }
 .contact-binding input { width: 100%; background: var(--base); padding: 12px; border-radius: 12px; color: var(--foreground); }
-.contact-binding .device-form > .inline { display: flex; width: 100%; margin-top: 22px; }
-.contact-binding .device-form > .inline button { justify-content: center; width: 100%; padding: 11px; border-radius: 24px; background: var(--accent); color: #fff; }
 .contact-dialog :focus-visible, .clara-panel :focus-visible { outline-color: var(--accent); }
 .contact-wechat { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 14px; padding: 16px 0; }
 .contact-wechat > svg { width: 36px; height: 36px; color: var(--accent); }

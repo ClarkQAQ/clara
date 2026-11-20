@@ -504,7 +504,7 @@ func (x *AutomationMessage) GetReadByClara() bool {
 // Channel 描述当前账号与外部消息平台的绑定。
 type Channel struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 绑定标识。新建时可留空，由服务生成。
+	// 绑定标识，由服务生成。
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	// 平台标识，取值为 telegram、wecom 或 wechat。
 	Platform string `protobuf:"bytes,2,opt,name=platform,proto3" json:"platform,omitempty"`
@@ -574,6 +574,61 @@ func (x *Channel) GetEnabled() bool {
 	return false
 }
 
+// ChannelBot 描述部署提供的共享聊天机器人。
+type ChannelBot struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 平台标识，取值为 telegram 或 wecom。
+	Platform string `protobuf:"bytes,1,opt,name=platform,proto3" json:"platform,omitempty"`
+	// Telegram 机器人用户名，不含 @。尚未取得时和企业微信均为空。
+	Username      string `protobuf:"bytes,2,opt,name=username,proto3" json:"username,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChannelBot) Reset() {
+	*x = ChannelBot{}
+	mi := &file_clara_v1_integrations_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChannelBot) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChannelBot) ProtoMessage() {}
+
+func (x *ChannelBot) ProtoReflect() protoreflect.Message {
+	mi := &file_clara_v1_integrations_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChannelBot.ProtoReflect.Descriptor instead.
+func (*ChannelBot) Descriptor() ([]byte, []int) {
+	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *ChannelBot) GetPlatform() string {
+	if x != nil {
+		return x.Platform
+	}
+	return ""
+}
+
+func (x *ChannelBot) GetUsername() string {
+	if x != nil {
+		return x.Username
+	}
+	return ""
+}
+
 // ListAutomationsRequest 请求列出当前账号的自动化规则。
 type ListAutomationsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -583,7 +638,7 @@ type ListAutomationsRequest struct {
 
 func (x *ListAutomationsRequest) Reset() {
 	*x = ListAutomationsRequest{}
-	mi := &file_clara_v1_integrations_proto_msgTypes[6]
+	mi := &file_clara_v1_integrations_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -595,7 +650,7 @@ func (x *ListAutomationsRequest) String() string {
 func (*ListAutomationsRequest) ProtoMessage() {}
 
 func (x *ListAutomationsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_integrations_proto_msgTypes[6]
+	mi := &file_clara_v1_integrations_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -608,7 +663,7 @@ func (x *ListAutomationsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAutomationsRequest.ProtoReflect.Descriptor instead.
 func (*ListAutomationsRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{6}
+	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{7}
 }
 
 // ListAutomationsResponse 返回当前账号的自动化规则。
@@ -622,7 +677,7 @@ type ListAutomationsResponse struct {
 
 func (x *ListAutomationsResponse) Reset() {
 	*x = ListAutomationsResponse{}
-	mi := &file_clara_v1_integrations_proto_msgTypes[7]
+	mi := &file_clara_v1_integrations_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -634,7 +689,7 @@ func (x *ListAutomationsResponse) String() string {
 func (*ListAutomationsResponse) ProtoMessage() {}
 
 func (x *ListAutomationsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_integrations_proto_msgTypes[7]
+	mi := &file_clara_v1_integrations_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -647,7 +702,7 @@ func (x *ListAutomationsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAutomationsResponse.ProtoReflect.Descriptor instead.
 func (*ListAutomationsResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{7}
+	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ListAutomationsResponse) GetAutomations() []*Automation {
@@ -670,7 +725,7 @@ type PutAutomationRequest struct {
 
 func (x *PutAutomationRequest) Reset() {
 	*x = PutAutomationRequest{}
-	mi := &file_clara_v1_integrations_proto_msgTypes[8]
+	mi := &file_clara_v1_integrations_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -682,7 +737,7 @@ func (x *PutAutomationRequest) String() string {
 func (*PutAutomationRequest) ProtoMessage() {}
 
 func (x *PutAutomationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_integrations_proto_msgTypes[8]
+	mi := &file_clara_v1_integrations_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -695,7 +750,7 @@ func (x *PutAutomationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PutAutomationRequest.ProtoReflect.Descriptor instead.
 func (*PutAutomationRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{8}
+	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *PutAutomationRequest) GetAutomation() *Automation {
@@ -725,7 +780,7 @@ type PutAutomationResponse struct {
 
 func (x *PutAutomationResponse) Reset() {
 	*x = PutAutomationResponse{}
-	mi := &file_clara_v1_integrations_proto_msgTypes[9]
+	mi := &file_clara_v1_integrations_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -737,7 +792,7 @@ func (x *PutAutomationResponse) String() string {
 func (*PutAutomationResponse) ProtoMessage() {}
 
 func (x *PutAutomationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_integrations_proto_msgTypes[9]
+	mi := &file_clara_v1_integrations_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -750,7 +805,7 @@ func (x *PutAutomationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PutAutomationResponse.ProtoReflect.Descriptor instead.
 func (*PutAutomationResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{9}
+	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *PutAutomationResponse) GetAutomation() *Automation {
@@ -778,7 +833,7 @@ type DeleteAutomationRequest struct {
 
 func (x *DeleteAutomationRequest) Reset() {
 	*x = DeleteAutomationRequest{}
-	mi := &file_clara_v1_integrations_proto_msgTypes[10]
+	mi := &file_clara_v1_integrations_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -790,7 +845,7 @@ func (x *DeleteAutomationRequest) String() string {
 func (*DeleteAutomationRequest) ProtoMessage() {}
 
 func (x *DeleteAutomationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_integrations_proto_msgTypes[10]
+	mi := &file_clara_v1_integrations_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -803,7 +858,7 @@ func (x *DeleteAutomationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteAutomationRequest.ProtoReflect.Descriptor instead.
 func (*DeleteAutomationRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{10}
+	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *DeleteAutomationRequest) GetId() string {
@@ -822,7 +877,7 @@ type DeleteAutomationResponse struct {
 
 func (x *DeleteAutomationResponse) Reset() {
 	*x = DeleteAutomationResponse{}
-	mi := &file_clara_v1_integrations_proto_msgTypes[11]
+	mi := &file_clara_v1_integrations_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -834,7 +889,7 @@ func (x *DeleteAutomationResponse) String() string {
 func (*DeleteAutomationResponse) ProtoMessage() {}
 
 func (x *DeleteAutomationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_integrations_proto_msgTypes[11]
+	mi := &file_clara_v1_integrations_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -847,7 +902,7 @@ func (x *DeleteAutomationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteAutomationResponse.ProtoReflect.Descriptor instead.
 func (*DeleteAutomationResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{11}
+	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{12}
 }
 
 // ListAutomationMessagesRequest 分页读取指定规则的收件箱。
@@ -863,7 +918,7 @@ type ListAutomationMessagesRequest struct {
 
 func (x *ListAutomationMessagesRequest) Reset() {
 	*x = ListAutomationMessagesRequest{}
-	mi := &file_clara_v1_integrations_proto_msgTypes[12]
+	mi := &file_clara_v1_integrations_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -875,7 +930,7 @@ func (x *ListAutomationMessagesRequest) String() string {
 func (*ListAutomationMessagesRequest) ProtoMessage() {}
 
 func (x *ListAutomationMessagesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_integrations_proto_msgTypes[12]
+	mi := &file_clara_v1_integrations_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -888,7 +943,7 @@ func (x *ListAutomationMessagesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAutomationMessagesRequest.ProtoReflect.Descriptor instead.
 func (*ListAutomationMessagesRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{12}
+	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *ListAutomationMessagesRequest) GetAutomationId() string {
@@ -918,7 +973,7 @@ type ListAutomationMessagesResponse struct {
 
 func (x *ListAutomationMessagesResponse) Reset() {
 	*x = ListAutomationMessagesResponse{}
-	mi := &file_clara_v1_integrations_proto_msgTypes[13]
+	mi := &file_clara_v1_integrations_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -930,7 +985,7 @@ func (x *ListAutomationMessagesResponse) String() string {
 func (*ListAutomationMessagesResponse) ProtoMessage() {}
 
 func (x *ListAutomationMessagesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_integrations_proto_msgTypes[13]
+	mi := &file_clara_v1_integrations_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -943,7 +998,7 @@ func (x *ListAutomationMessagesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAutomationMessagesResponse.ProtoReflect.Descriptor instead.
 func (*ListAutomationMessagesResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{13}
+	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *ListAutomationMessagesResponse) GetMessages() []*AutomationMessage {
@@ -979,7 +1034,7 @@ type AddAutomationMessageRequest struct {
 
 func (x *AddAutomationMessageRequest) Reset() {
 	*x = AddAutomationMessageRequest{}
-	mi := &file_clara_v1_integrations_proto_msgTypes[14]
+	mi := &file_clara_v1_integrations_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -991,7 +1046,7 @@ func (x *AddAutomationMessageRequest) String() string {
 func (*AddAutomationMessageRequest) ProtoMessage() {}
 
 func (x *AddAutomationMessageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_integrations_proto_msgTypes[14]
+	mi := &file_clara_v1_integrations_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1004,7 +1059,7 @@ func (x *AddAutomationMessageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddAutomationMessageRequest.ProtoReflect.Descriptor instead.
 func (*AddAutomationMessageRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{14}
+	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *AddAutomationMessageRequest) GetAutomationId() string {
@@ -1053,7 +1108,7 @@ type AddAutomationMessageResponse struct {
 
 func (x *AddAutomationMessageResponse) Reset() {
 	*x = AddAutomationMessageResponse{}
-	mi := &file_clara_v1_integrations_proto_msgTypes[15]
+	mi := &file_clara_v1_integrations_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1065,7 +1120,7 @@ func (x *AddAutomationMessageResponse) String() string {
 func (*AddAutomationMessageResponse) ProtoMessage() {}
 
 func (x *AddAutomationMessageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_integrations_proto_msgTypes[15]
+	mi := &file_clara_v1_integrations_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1078,7 +1133,7 @@ func (x *AddAutomationMessageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddAutomationMessageResponse.ProtoReflect.Descriptor instead.
 func (*AddAutomationMessageResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{15}
+	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *AddAutomationMessageResponse) GetMessageId() string {
@@ -1101,7 +1156,7 @@ type MarkAutomationMessageReadRequest struct {
 
 func (x *MarkAutomationMessageReadRequest) Reset() {
 	*x = MarkAutomationMessageReadRequest{}
-	mi := &file_clara_v1_integrations_proto_msgTypes[16]
+	mi := &file_clara_v1_integrations_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1113,7 +1168,7 @@ func (x *MarkAutomationMessageReadRequest) String() string {
 func (*MarkAutomationMessageReadRequest) ProtoMessage() {}
 
 func (x *MarkAutomationMessageReadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_integrations_proto_msgTypes[16]
+	mi := &file_clara_v1_integrations_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1126,7 +1181,7 @@ func (x *MarkAutomationMessageReadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MarkAutomationMessageReadRequest.ProtoReflect.Descriptor instead.
 func (*MarkAutomationMessageReadRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{16}
+	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *MarkAutomationMessageReadRequest) GetAutomationId() string {
@@ -1152,7 +1207,7 @@ type MarkAutomationMessageReadResponse struct {
 
 func (x *MarkAutomationMessageReadResponse) Reset() {
 	*x = MarkAutomationMessageReadResponse{}
-	mi := &file_clara_v1_integrations_proto_msgTypes[17]
+	mi := &file_clara_v1_integrations_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1164,7 +1219,7 @@ func (x *MarkAutomationMessageReadResponse) String() string {
 func (*MarkAutomationMessageReadResponse) ProtoMessage() {}
 
 func (x *MarkAutomationMessageReadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_integrations_proto_msgTypes[17]
+	mi := &file_clara_v1_integrations_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1177,7 +1232,7 @@ func (x *MarkAutomationMessageReadResponse) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use MarkAutomationMessageReadResponse.ProtoReflect.Descriptor instead.
 func (*MarkAutomationMessageReadResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{17}
+	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{18}
 }
 
 // DeleteAutomationMessageRequest 从指定规则的收件箱删除消息。
@@ -1193,7 +1248,7 @@ type DeleteAutomationMessageRequest struct {
 
 func (x *DeleteAutomationMessageRequest) Reset() {
 	*x = DeleteAutomationMessageRequest{}
-	mi := &file_clara_v1_integrations_proto_msgTypes[18]
+	mi := &file_clara_v1_integrations_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1205,7 +1260,7 @@ func (x *DeleteAutomationMessageRequest) String() string {
 func (*DeleteAutomationMessageRequest) ProtoMessage() {}
 
 func (x *DeleteAutomationMessageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_integrations_proto_msgTypes[18]
+	mi := &file_clara_v1_integrations_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1218,7 +1273,7 @@ func (x *DeleteAutomationMessageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteAutomationMessageRequest.ProtoReflect.Descriptor instead.
 func (*DeleteAutomationMessageRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{18}
+	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *DeleteAutomationMessageRequest) GetAutomationId() string {
@@ -1246,7 +1301,7 @@ type DeleteAutomationMessageResponse struct {
 
 func (x *DeleteAutomationMessageResponse) Reset() {
 	*x = DeleteAutomationMessageResponse{}
-	mi := &file_clara_v1_integrations_proto_msgTypes[19]
+	mi := &file_clara_v1_integrations_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1258,7 +1313,7 @@ func (x *DeleteAutomationMessageResponse) String() string {
 func (*DeleteAutomationMessageResponse) ProtoMessage() {}
 
 func (x *DeleteAutomationMessageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_integrations_proto_msgTypes[19]
+	mi := &file_clara_v1_integrations_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1271,7 +1326,7 @@ func (x *DeleteAutomationMessageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteAutomationMessageResponse.ProtoReflect.Descriptor instead.
 func (*DeleteAutomationMessageResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{19}
+	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *DeleteAutomationMessageResponse) GetDeliveryCancelled() bool {
@@ -1294,7 +1349,7 @@ type RunAutomationNowRequest struct {
 
 func (x *RunAutomationNowRequest) Reset() {
 	*x = RunAutomationNowRequest{}
-	mi := &file_clara_v1_integrations_proto_msgTypes[20]
+	mi := &file_clara_v1_integrations_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1306,7 +1361,7 @@ func (x *RunAutomationNowRequest) String() string {
 func (*RunAutomationNowRequest) ProtoMessage() {}
 
 func (x *RunAutomationNowRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_integrations_proto_msgTypes[20]
+	mi := &file_clara_v1_integrations_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1319,7 +1374,7 @@ func (x *RunAutomationNowRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunAutomationNowRequest.ProtoReflect.Descriptor instead.
 func (*RunAutomationNowRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{20}
+	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *RunAutomationNowRequest) GetAutomationId() string {
@@ -1347,7 +1402,7 @@ type RunAutomationNowResponse struct {
 
 func (x *RunAutomationNowResponse) Reset() {
 	*x = RunAutomationNowResponse{}
-	mi := &file_clara_v1_integrations_proto_msgTypes[21]
+	mi := &file_clara_v1_integrations_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1359,7 +1414,7 @@ func (x *RunAutomationNowResponse) String() string {
 func (*RunAutomationNowResponse) ProtoMessage() {}
 
 func (x *RunAutomationNowResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_integrations_proto_msgTypes[21]
+	mi := &file_clara_v1_integrations_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1372,7 +1427,7 @@ func (x *RunAutomationNowResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunAutomationNowResponse.ProtoReflect.Descriptor instead.
 func (*RunAutomationNowResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{21}
+	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *RunAutomationNowResponse) GetId() string {
@@ -1393,7 +1448,7 @@ type GetAutomationInboxTokenRequest struct {
 
 func (x *GetAutomationInboxTokenRequest) Reset() {
 	*x = GetAutomationInboxTokenRequest{}
-	mi := &file_clara_v1_integrations_proto_msgTypes[22]
+	mi := &file_clara_v1_integrations_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1405,7 +1460,7 @@ func (x *GetAutomationInboxTokenRequest) String() string {
 func (*GetAutomationInboxTokenRequest) ProtoMessage() {}
 
 func (x *GetAutomationInboxTokenRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_integrations_proto_msgTypes[22]
+	mi := &file_clara_v1_integrations_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1418,7 +1473,7 @@ func (x *GetAutomationInboxTokenRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAutomationInboxTokenRequest.ProtoReflect.Descriptor instead.
 func (*GetAutomationInboxTokenRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{22}
+	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *GetAutomationInboxTokenRequest) GetAutomationId() string {
@@ -1439,7 +1494,7 @@ type GetAutomationInboxTokenResponse struct {
 
 func (x *GetAutomationInboxTokenResponse) Reset() {
 	*x = GetAutomationInboxTokenResponse{}
-	mi := &file_clara_v1_integrations_proto_msgTypes[23]
+	mi := &file_clara_v1_integrations_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1451,7 +1506,7 @@ func (x *GetAutomationInboxTokenResponse) String() string {
 func (*GetAutomationInboxTokenResponse) ProtoMessage() {}
 
 func (x *GetAutomationInboxTokenResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_integrations_proto_msgTypes[23]
+	mi := &file_clara_v1_integrations_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1464,7 +1519,7 @@ func (x *GetAutomationInboxTokenResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAutomationInboxTokenResponse.ProtoReflect.Descriptor instead.
 func (*GetAutomationInboxTokenResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{23}
+	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *GetAutomationInboxTokenResponse) GetToken() string {
@@ -1485,7 +1540,7 @@ type RotateAutomationInboxTokenRequest struct {
 
 func (x *RotateAutomationInboxTokenRequest) Reset() {
 	*x = RotateAutomationInboxTokenRequest{}
-	mi := &file_clara_v1_integrations_proto_msgTypes[24]
+	mi := &file_clara_v1_integrations_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1497,7 +1552,7 @@ func (x *RotateAutomationInboxTokenRequest) String() string {
 func (*RotateAutomationInboxTokenRequest) ProtoMessage() {}
 
 func (x *RotateAutomationInboxTokenRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_integrations_proto_msgTypes[24]
+	mi := &file_clara_v1_integrations_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1510,7 +1565,7 @@ func (x *RotateAutomationInboxTokenRequest) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use RotateAutomationInboxTokenRequest.ProtoReflect.Descriptor instead.
 func (*RotateAutomationInboxTokenRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{24}
+	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *RotateAutomationInboxTokenRequest) GetAutomationId() string {
@@ -1531,7 +1586,7 @@ type RotateAutomationInboxTokenResponse struct {
 
 func (x *RotateAutomationInboxTokenResponse) Reset() {
 	*x = RotateAutomationInboxTokenResponse{}
-	mi := &file_clara_v1_integrations_proto_msgTypes[25]
+	mi := &file_clara_v1_integrations_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1543,7 +1598,7 @@ func (x *RotateAutomationInboxTokenResponse) String() string {
 func (*RotateAutomationInboxTokenResponse) ProtoMessage() {}
 
 func (x *RotateAutomationInboxTokenResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_integrations_proto_msgTypes[25]
+	mi := &file_clara_v1_integrations_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1556,7 +1611,7 @@ func (x *RotateAutomationInboxTokenResponse) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use RotateAutomationInboxTokenResponse.ProtoReflect.Descriptor instead.
 func (*RotateAutomationInboxTokenResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{25}
+	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *RotateAutomationInboxTokenResponse) GetToken() string {
@@ -1575,7 +1630,7 @@ type ListChannelsRequest struct {
 
 func (x *ListChannelsRequest) Reset() {
 	*x = ListChannelsRequest{}
-	mi := &file_clara_v1_integrations_proto_msgTypes[26]
+	mi := &file_clara_v1_integrations_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1587,7 +1642,7 @@ func (x *ListChannelsRequest) String() string {
 func (*ListChannelsRequest) ProtoMessage() {}
 
 func (x *ListChannelsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_integrations_proto_msgTypes[26]
+	mi := &file_clara_v1_integrations_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1600,21 +1655,23 @@ func (x *ListChannelsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListChannelsRequest.ProtoReflect.Descriptor instead.
 func (*ListChannelsRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{26}
+	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{27}
 }
 
 // ListChannelsResponse 返回当前账号的渠道绑定。
 type ListChannelsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 已保存的渠道和启用状态。
-	Channels      []*Channel `protobuf:"bytes,1,rep,name=channels,proto3" json:"channels,omitempty"`
+	Channels []*Channel `protobuf:"bytes,1,rep,name=channels,proto3" json:"channels,omitempty"`
+	// 当前部署已配置的共享聊天机器人。
+	Bots          []*ChannelBot `protobuf:"bytes,2,rep,name=bots,proto3" json:"bots,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ListChannelsResponse) Reset() {
 	*x = ListChannelsResponse{}
-	mi := &file_clara_v1_integrations_proto_msgTypes[27]
+	mi := &file_clara_v1_integrations_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1626,7 +1683,7 @@ func (x *ListChannelsResponse) String() string {
 func (*ListChannelsResponse) ProtoMessage() {}
 
 func (x *ListChannelsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_integrations_proto_msgTypes[27]
+	mi := &file_clara_v1_integrations_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1639,7 +1696,7 @@ func (x *ListChannelsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListChannelsResponse.ProtoReflect.Descriptor instead.
 func (*ListChannelsResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{27}
+	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ListChannelsResponse) GetChannels() []*Channel {
@@ -1649,12 +1706,19 @@ func (x *ListChannelsResponse) GetChannels() []*Channel {
 	return nil
 }
 
-// PutChannelRequest 保存外部消息渠道或更新现有绑定的启用状态。
+func (x *ListChannelsResponse) GetBots() []*ChannelBot {
+	if x != nil {
+		return x.Bots
+	}
+	return nil
+}
+
+// PutChannelRequest 保存微信渠道或更新现有绑定的启用状态。
 type PutChannelRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 要保存的渠道配置。
+	// 要保存的微信渠道配置，或要更新的绑定标识与启用状态。
 	Channel *Channel `protobuf:"bytes,1,opt,name=channel,proto3" json:"channel,omitempty"`
-	// 平台凭据。编辑现有绑定时留空只更新启用状态。
+	// 微信渠道凭据。仅更新启用状态时留空。
 	Credential    string `protobuf:"bytes,2,opt,name=credential,proto3" json:"credential,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1662,7 +1726,7 @@ type PutChannelRequest struct {
 
 func (x *PutChannelRequest) Reset() {
 	*x = PutChannelRequest{}
-	mi := &file_clara_v1_integrations_proto_msgTypes[28]
+	mi := &file_clara_v1_integrations_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1674,7 +1738,7 @@ func (x *PutChannelRequest) String() string {
 func (*PutChannelRequest) ProtoMessage() {}
 
 func (x *PutChannelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_integrations_proto_msgTypes[28]
+	mi := &file_clara_v1_integrations_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1687,7 +1751,7 @@ func (x *PutChannelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PutChannelRequest.ProtoReflect.Descriptor instead.
 func (*PutChannelRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{28}
+	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *PutChannelRequest) GetChannel() *Channel {
@@ -1715,7 +1779,7 @@ type PutChannelResponse struct {
 
 func (x *PutChannelResponse) Reset() {
 	*x = PutChannelResponse{}
-	mi := &file_clara_v1_integrations_proto_msgTypes[29]
+	mi := &file_clara_v1_integrations_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1727,7 +1791,7 @@ func (x *PutChannelResponse) String() string {
 func (*PutChannelResponse) ProtoMessage() {}
 
 func (x *PutChannelResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_integrations_proto_msgTypes[29]
+	mi := &file_clara_v1_integrations_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1740,7 +1804,7 @@ func (x *PutChannelResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PutChannelResponse.ProtoReflect.Descriptor instead.
 func (*PutChannelResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{29}
+	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *PutChannelResponse) GetChannel() *Channel {
@@ -1761,7 +1825,7 @@ type DeleteChannelRequest struct {
 
 func (x *DeleteChannelRequest) Reset() {
 	*x = DeleteChannelRequest{}
-	mi := &file_clara_v1_integrations_proto_msgTypes[30]
+	mi := &file_clara_v1_integrations_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1773,7 +1837,7 @@ func (x *DeleteChannelRequest) String() string {
 func (*DeleteChannelRequest) ProtoMessage() {}
 
 func (x *DeleteChannelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_integrations_proto_msgTypes[30]
+	mi := &file_clara_v1_integrations_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1786,7 +1850,7 @@ func (x *DeleteChannelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteChannelRequest.ProtoReflect.Descriptor instead.
 func (*DeleteChannelRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{30}
+	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *DeleteChannelRequest) GetId() string {
@@ -1805,7 +1869,7 @@ type DeleteChannelResponse struct {
 
 func (x *DeleteChannelResponse) Reset() {
 	*x = DeleteChannelResponse{}
-	mi := &file_clara_v1_integrations_proto_msgTypes[31]
+	mi := &file_clara_v1_integrations_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1817,7 +1881,7 @@ func (x *DeleteChannelResponse) String() string {
 func (*DeleteChannelResponse) ProtoMessage() {}
 
 func (x *DeleteChannelResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_integrations_proto_msgTypes[31]
+	mi := &file_clara_v1_integrations_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1830,7 +1894,209 @@ func (x *DeleteChannelResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteChannelResponse.ProtoReflect.Descriptor instead.
 func (*DeleteChannelResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{31}
+	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{32}
+}
+
+// CreateChannelPairingRequest 为当前账号签发一枚新的共享聊天机器人配对码。
+type CreateChannelPairingRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 配对目标平台，取值为 telegram 或 wecom。
+	Platform      string `protobuf:"bytes,1,opt,name=platform,proto3" json:"platform,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateChannelPairingRequest) Reset() {
+	*x = CreateChannelPairingRequest{}
+	mi := &file_clara_v1_integrations_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateChannelPairingRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateChannelPairingRequest) ProtoMessage() {}
+
+func (x *CreateChannelPairingRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_clara_v1_integrations_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateChannelPairingRequest.ProtoReflect.Descriptor instead.
+func (*CreateChannelPairingRequest) Descriptor() ([]byte, []int) {
+	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *CreateChannelPairingRequest) GetPlatform() string {
+	if x != nil {
+		return x.Platform
+	}
+	return ""
+}
+
+// CreateChannelPairingResponse 返回需要发给机器人的码和查询配对状态的标识。
+type CreateChannelPairingResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 配对尝试标识，传给 CheckChannelPairing。
+	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// 一次性配对码。发送至要绑定的机器人私聊或群聊。
+	Code string `protobuf:"bytes,2,opt,name=code,proto3" json:"code,omitempty"`
+	// 码失效的时间，Unix 毫秒时间戳。
+	ExpiresAt     int64 `protobuf:"varint,3,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateChannelPairingResponse) Reset() {
+	*x = CreateChannelPairingResponse{}
+	mi := &file_clara_v1_integrations_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateChannelPairingResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateChannelPairingResponse) ProtoMessage() {}
+
+func (x *CreateChannelPairingResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_clara_v1_integrations_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateChannelPairingResponse.ProtoReflect.Descriptor instead.
+func (*CreateChannelPairingResponse) Descriptor() ([]byte, []int) {
+	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *CreateChannelPairingResponse) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *CreateChannelPairingResponse) GetCode() string {
+	if x != nil {
+		return x.Code
+	}
+	return ""
+}
+
+func (x *CreateChannelPairingResponse) GetExpiresAt() int64 {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return 0
+}
+
+// CheckChannelPairingRequest 查询当前账号签发的配对码状态。
+type CheckChannelPairingRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// CreateChannelPairing 返回的配对尝试标识。
+	Id            string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CheckChannelPairingRequest) Reset() {
+	*x = CheckChannelPairingRequest{}
+	mi := &file_clara_v1_integrations_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CheckChannelPairingRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CheckChannelPairingRequest) ProtoMessage() {}
+
+func (x *CheckChannelPairingRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_clara_v1_integrations_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CheckChannelPairingRequest.ProtoReflect.Descriptor instead.
+func (*CheckChannelPairingRequest) Descriptor() ([]byte, []int) {
+	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{35}
+}
+
+func (x *CheckChannelPairingRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+// CheckChannelPairingResponse 返回配对状态。
+type CheckChannelPairingResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 状态取值为 pending、confirmed 或 expired。
+	Status        string `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CheckChannelPairingResponse) Reset() {
+	*x = CheckChannelPairingResponse{}
+	mi := &file_clara_v1_integrations_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CheckChannelPairingResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CheckChannelPairingResponse) ProtoMessage() {}
+
+func (x *CheckChannelPairingResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_clara_v1_integrations_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CheckChannelPairingResponse.ProtoReflect.Descriptor instead.
+func (*CheckChannelPairingResponse) Descriptor() ([]byte, []int) {
+	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{36}
+}
+
+func (x *CheckChannelPairingResponse) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
 }
 
 // StartWeChatRequest 为当前账号发起一次微信扫码绑定。
@@ -1842,7 +2108,7 @@ type StartWeChatRequest struct {
 
 func (x *StartWeChatRequest) Reset() {
 	*x = StartWeChatRequest{}
-	mi := &file_clara_v1_integrations_proto_msgTypes[32]
+	mi := &file_clara_v1_integrations_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1854,7 +2120,7 @@ func (x *StartWeChatRequest) String() string {
 func (*StartWeChatRequest) ProtoMessage() {}
 
 func (x *StartWeChatRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_integrations_proto_msgTypes[32]
+	mi := &file_clara_v1_integrations_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1867,7 +2133,7 @@ func (x *StartWeChatRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartWeChatRequest.ProtoReflect.Descriptor instead.
 func (*StartWeChatRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{32}
+	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{37}
 }
 
 // StartWeChatResponse 返回需要扫码的内容和查询进度的标识。
@@ -1883,7 +2149,7 @@ type StartWeChatResponse struct {
 
 func (x *StartWeChatResponse) Reset() {
 	*x = StartWeChatResponse{}
-	mi := &file_clara_v1_integrations_proto_msgTypes[33]
+	mi := &file_clara_v1_integrations_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1895,7 +2161,7 @@ func (x *StartWeChatResponse) String() string {
 func (*StartWeChatResponse) ProtoMessage() {}
 
 func (x *StartWeChatResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_integrations_proto_msgTypes[33]
+	mi := &file_clara_v1_integrations_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1908,7 +2174,7 @@ func (x *StartWeChatResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartWeChatResponse.ProtoReflect.Descriptor instead.
 func (*StartWeChatResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{33}
+	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *StartWeChatResponse) GetId() string {
@@ -1938,7 +2204,7 @@ type CheckWeChatRequest struct {
 
 func (x *CheckWeChatRequest) Reset() {
 	*x = CheckWeChatRequest{}
-	mi := &file_clara_v1_integrations_proto_msgTypes[34]
+	mi := &file_clara_v1_integrations_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1950,7 +2216,7 @@ func (x *CheckWeChatRequest) String() string {
 func (*CheckWeChatRequest) ProtoMessage() {}
 
 func (x *CheckWeChatRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_integrations_proto_msgTypes[34]
+	mi := &file_clara_v1_integrations_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1963,7 +2229,7 @@ func (x *CheckWeChatRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckWeChatRequest.ProtoReflect.Descriptor instead.
 func (*CheckWeChatRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{34}
+	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *CheckWeChatRequest) GetId() string {
@@ -1991,7 +2257,7 @@ type CheckWeChatResponse struct {
 
 func (x *CheckWeChatResponse) Reset() {
 	*x = CheckWeChatResponse{}
-	mi := &file_clara_v1_integrations_proto_msgTypes[35]
+	mi := &file_clara_v1_integrations_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2003,7 +2269,7 @@ func (x *CheckWeChatResponse) String() string {
 func (*CheckWeChatResponse) ProtoMessage() {}
 
 func (x *CheckWeChatResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_integrations_proto_msgTypes[35]
+	mi := &file_clara_v1_integrations_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2016,7 +2282,7 @@ func (x *CheckWeChatResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckWeChatResponse.ProtoReflect.Descriptor instead.
 func (*CheckWeChatResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{35}
+	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *CheckWeChatResponse) GetStatus() string {
@@ -2077,7 +2343,11 @@ const file_clara_v1_integrations_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
 	"\bplatform\x18\x02 \x01(\tR\bplatform\x12\x12\n" +
 	"\x04peer\x18\x03 \x01(\tR\x04peer\x12\x18\n" +
-	"\aenabled\x18\x04 \x01(\bR\aenabled\"\x18\n" +
+	"\aenabled\x18\x04 \x01(\bR\aenabled\"D\n" +
+	"\n" +
+	"ChannelBot\x12\x1a\n" +
+	"\bplatform\x18\x01 \x01(\tR\bplatform\x12\x1a\n" +
+	"\busername\x18\x02 \x01(\tR\busername\"\x18\n" +
 	"\x16ListAutomationsRequest\"Q\n" +
 	"\x17ListAutomationsResponse\x126\n" +
 	"\vautomations\x18\x01 \x03(\v2\x14.clara.v1.AutomationR\vautomations\"q\n" +
@@ -2137,9 +2407,10 @@ const file_clara_v1_integrations_proto_rawDesc = "" +
 	"\rautomation_id\x18\x01 \x01(\tR\fautomationId\":\n" +
 	"\"RotateAutomationInboxTokenResponse\x12\x14\n" +
 	"\x05token\x18\x01 \x01(\tR\x05token\"\x15\n" +
-	"\x13ListChannelsRequest\"E\n" +
+	"\x13ListChannelsRequest\"o\n" +
 	"\x14ListChannelsResponse\x12-\n" +
-	"\bchannels\x18\x01 \x03(\v2\x11.clara.v1.ChannelR\bchannels\"`\n" +
+	"\bchannels\x18\x01 \x03(\v2\x11.clara.v1.ChannelR\bchannels\x12(\n" +
+	"\x04bots\x18\x02 \x03(\v2\x14.clara.v1.ChannelBotR\x04bots\"`\n" +
 	"\x11PutChannelRequest\x12+\n" +
 	"\achannel\x18\x01 \x01(\v2\x11.clara.v1.ChannelR\achannel\x12\x1e\n" +
 	"\n" +
@@ -2149,7 +2420,18 @@ const file_clara_v1_integrations_proto_rawDesc = "" +
 	"\achannel\x18\x01 \x01(\v2\x11.clara.v1.ChannelR\achannel\"&\n" +
 	"\x14DeleteChannelRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\x17\n" +
-	"\x15DeleteChannelResponse\"\x14\n" +
+	"\x15DeleteChannelResponse\"9\n" +
+	"\x1bCreateChannelPairingRequest\x12\x1a\n" +
+	"\bplatform\x18\x01 \x01(\tR\bplatform\"a\n" +
+	"\x1cCreateChannelPairingResponse\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04code\x18\x02 \x01(\tR\x04code\x12\x1d\n" +
+	"\n" +
+	"expires_at\x18\x03 \x01(\x03R\texpiresAt\",\n" +
+	"\x1aCheckChannelPairingRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"5\n" +
+	"\x1bCheckChannelPairingResponse\x12\x16\n" +
+	"\x06status\x18\x01 \x01(\tR\x06status\"\x14\n" +
 	"\x12StartWeChatRequest\"7\n" +
 	"\x13StartWeChatResponse\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x10\n" +
@@ -2172,7 +2454,7 @@ func file_clara_v1_integrations_proto_rawDescGZIP() []byte {
 	return file_clara_v1_integrations_proto_rawDescData
 }
 
-var file_clara_v1_integrations_proto_msgTypes = make([]protoimpl.MessageInfo, 36)
+var file_clara_v1_integrations_proto_msgTypes = make([]protoimpl.MessageInfo, 41)
 var file_clara_v1_integrations_proto_goTypes = []any{
 	(*Automation)(nil),                         // 0: clara.v1.Automation
 	(*AutomationCronTrigger)(nil),              // 1: clara.v1.AutomationCronTrigger
@@ -2180,36 +2462,41 @@ var file_clara_v1_integrations_proto_goTypes = []any{
 	(*AutomationImapTrigger)(nil),              // 3: clara.v1.AutomationImapTrigger
 	(*AutomationMessage)(nil),                  // 4: clara.v1.AutomationMessage
 	(*Channel)(nil),                            // 5: clara.v1.Channel
-	(*ListAutomationsRequest)(nil),             // 6: clara.v1.ListAutomationsRequest
-	(*ListAutomationsResponse)(nil),            // 7: clara.v1.ListAutomationsResponse
-	(*PutAutomationRequest)(nil),               // 8: clara.v1.PutAutomationRequest
-	(*PutAutomationResponse)(nil),              // 9: clara.v1.PutAutomationResponse
-	(*DeleteAutomationRequest)(nil),            // 10: clara.v1.DeleteAutomationRequest
-	(*DeleteAutomationResponse)(nil),           // 11: clara.v1.DeleteAutomationResponse
-	(*ListAutomationMessagesRequest)(nil),      // 12: clara.v1.ListAutomationMessagesRequest
-	(*ListAutomationMessagesResponse)(nil),     // 13: clara.v1.ListAutomationMessagesResponse
-	(*AddAutomationMessageRequest)(nil),        // 14: clara.v1.AddAutomationMessageRequest
-	(*AddAutomationMessageResponse)(nil),       // 15: clara.v1.AddAutomationMessageResponse
-	(*MarkAutomationMessageReadRequest)(nil),   // 16: clara.v1.MarkAutomationMessageReadRequest
-	(*MarkAutomationMessageReadResponse)(nil),  // 17: clara.v1.MarkAutomationMessageReadResponse
-	(*DeleteAutomationMessageRequest)(nil),     // 18: clara.v1.DeleteAutomationMessageRequest
-	(*DeleteAutomationMessageResponse)(nil),    // 19: clara.v1.DeleteAutomationMessageResponse
-	(*RunAutomationNowRequest)(nil),            // 20: clara.v1.RunAutomationNowRequest
-	(*RunAutomationNowResponse)(nil),           // 21: clara.v1.RunAutomationNowResponse
-	(*GetAutomationInboxTokenRequest)(nil),     // 22: clara.v1.GetAutomationInboxTokenRequest
-	(*GetAutomationInboxTokenResponse)(nil),    // 23: clara.v1.GetAutomationInboxTokenResponse
-	(*RotateAutomationInboxTokenRequest)(nil),  // 24: clara.v1.RotateAutomationInboxTokenRequest
-	(*RotateAutomationInboxTokenResponse)(nil), // 25: clara.v1.RotateAutomationInboxTokenResponse
-	(*ListChannelsRequest)(nil),                // 26: clara.v1.ListChannelsRequest
-	(*ListChannelsResponse)(nil),               // 27: clara.v1.ListChannelsResponse
-	(*PutChannelRequest)(nil),                  // 28: clara.v1.PutChannelRequest
-	(*PutChannelResponse)(nil),                 // 29: clara.v1.PutChannelResponse
-	(*DeleteChannelRequest)(nil),               // 30: clara.v1.DeleteChannelRequest
-	(*DeleteChannelResponse)(nil),              // 31: clara.v1.DeleteChannelResponse
-	(*StartWeChatRequest)(nil),                 // 32: clara.v1.StartWeChatRequest
-	(*StartWeChatResponse)(nil),                // 33: clara.v1.StartWeChatResponse
-	(*CheckWeChatRequest)(nil),                 // 34: clara.v1.CheckWeChatRequest
-	(*CheckWeChatResponse)(nil),                // 35: clara.v1.CheckWeChatResponse
+	(*ChannelBot)(nil),                         // 6: clara.v1.ChannelBot
+	(*ListAutomationsRequest)(nil),             // 7: clara.v1.ListAutomationsRequest
+	(*ListAutomationsResponse)(nil),            // 8: clara.v1.ListAutomationsResponse
+	(*PutAutomationRequest)(nil),               // 9: clara.v1.PutAutomationRequest
+	(*PutAutomationResponse)(nil),              // 10: clara.v1.PutAutomationResponse
+	(*DeleteAutomationRequest)(nil),            // 11: clara.v1.DeleteAutomationRequest
+	(*DeleteAutomationResponse)(nil),           // 12: clara.v1.DeleteAutomationResponse
+	(*ListAutomationMessagesRequest)(nil),      // 13: clara.v1.ListAutomationMessagesRequest
+	(*ListAutomationMessagesResponse)(nil),     // 14: clara.v1.ListAutomationMessagesResponse
+	(*AddAutomationMessageRequest)(nil),        // 15: clara.v1.AddAutomationMessageRequest
+	(*AddAutomationMessageResponse)(nil),       // 16: clara.v1.AddAutomationMessageResponse
+	(*MarkAutomationMessageReadRequest)(nil),   // 17: clara.v1.MarkAutomationMessageReadRequest
+	(*MarkAutomationMessageReadResponse)(nil),  // 18: clara.v1.MarkAutomationMessageReadResponse
+	(*DeleteAutomationMessageRequest)(nil),     // 19: clara.v1.DeleteAutomationMessageRequest
+	(*DeleteAutomationMessageResponse)(nil),    // 20: clara.v1.DeleteAutomationMessageResponse
+	(*RunAutomationNowRequest)(nil),            // 21: clara.v1.RunAutomationNowRequest
+	(*RunAutomationNowResponse)(nil),           // 22: clara.v1.RunAutomationNowResponse
+	(*GetAutomationInboxTokenRequest)(nil),     // 23: clara.v1.GetAutomationInboxTokenRequest
+	(*GetAutomationInboxTokenResponse)(nil),    // 24: clara.v1.GetAutomationInboxTokenResponse
+	(*RotateAutomationInboxTokenRequest)(nil),  // 25: clara.v1.RotateAutomationInboxTokenRequest
+	(*RotateAutomationInboxTokenResponse)(nil), // 26: clara.v1.RotateAutomationInboxTokenResponse
+	(*ListChannelsRequest)(nil),                // 27: clara.v1.ListChannelsRequest
+	(*ListChannelsResponse)(nil),               // 28: clara.v1.ListChannelsResponse
+	(*PutChannelRequest)(nil),                  // 29: clara.v1.PutChannelRequest
+	(*PutChannelResponse)(nil),                 // 30: clara.v1.PutChannelResponse
+	(*DeleteChannelRequest)(nil),               // 31: clara.v1.DeleteChannelRequest
+	(*DeleteChannelResponse)(nil),              // 32: clara.v1.DeleteChannelResponse
+	(*CreateChannelPairingRequest)(nil),        // 33: clara.v1.CreateChannelPairingRequest
+	(*CreateChannelPairingResponse)(nil),       // 34: clara.v1.CreateChannelPairingResponse
+	(*CheckChannelPairingRequest)(nil),         // 35: clara.v1.CheckChannelPairingRequest
+	(*CheckChannelPairingResponse)(nil),        // 36: clara.v1.CheckChannelPairingResponse
+	(*StartWeChatRequest)(nil),                 // 37: clara.v1.StartWeChatRequest
+	(*StartWeChatResponse)(nil),                // 38: clara.v1.StartWeChatResponse
+	(*CheckWeChatRequest)(nil),                 // 39: clara.v1.CheckWeChatRequest
+	(*CheckWeChatResponse)(nil),                // 40: clara.v1.CheckWeChatResponse
 }
 var file_clara_v1_integrations_proto_depIdxs = []int32{
 	1,  // 0: clara.v1.Automation.cron:type_name -> clara.v1.AutomationCronTrigger
@@ -2220,13 +2507,14 @@ var file_clara_v1_integrations_proto_depIdxs = []int32{
 	0,  // 5: clara.v1.PutAutomationResponse.automation:type_name -> clara.v1.Automation
 	4,  // 6: clara.v1.ListAutomationMessagesResponse.messages:type_name -> clara.v1.AutomationMessage
 	5,  // 7: clara.v1.ListChannelsResponse.channels:type_name -> clara.v1.Channel
-	5,  // 8: clara.v1.PutChannelRequest.channel:type_name -> clara.v1.Channel
-	5,  // 9: clara.v1.PutChannelResponse.channel:type_name -> clara.v1.Channel
-	10, // [10:10] is the sub-list for method output_type
-	10, // [10:10] is the sub-list for method input_type
-	10, // [10:10] is the sub-list for extension type_name
-	10, // [10:10] is the sub-list for extension extendee
-	0,  // [0:10] is the sub-list for field type_name
+	6,  // 8: clara.v1.ListChannelsResponse.bots:type_name -> clara.v1.ChannelBot
+	5,  // 9: clara.v1.PutChannelRequest.channel:type_name -> clara.v1.Channel
+	5,  // 10: clara.v1.PutChannelResponse.channel:type_name -> clara.v1.Channel
+	11, // [11:11] is the sub-list for method output_type
+	11, // [11:11] is the sub-list for method input_type
+	11, // [11:11] is the sub-list for extension type_name
+	11, // [11:11] is the sub-list for extension extendee
+	0,  // [0:11] is the sub-list for field type_name
 }
 
 func init() { file_clara_v1_integrations_proto_init() }
@@ -2245,7 +2533,7 @@ func file_clara_v1_integrations_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_clara_v1_integrations_proto_rawDesc), len(file_clara_v1_integrations_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   36,
+			NumMessages:   41,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

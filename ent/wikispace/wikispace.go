@@ -14,10 +14,14 @@ const (
 	FieldID = "id"
 	// FieldOwnerID holds the string denoting the owner_id field in the database.
 	FieldOwnerID = "owner_id"
+	// FieldStorageNodeID holds the string denoting the storage_node_id field in the database.
+	FieldStorageNodeID = "storage_node_id"
 	// FieldName holds the string denoting the name field in the database.
 	FieldName = "name"
 	// FieldDescription holds the string denoting the description field in the database.
 	FieldDescription = "description"
+	// FieldMetadataRevision holds the string denoting the metadata_revision field in the database.
+	FieldMetadataRevision = "metadata_revision"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
 	FieldCreatedAt = "created_at"
 	// FieldUpdatedAt holds the string denoting the updated_at field in the database.
@@ -41,8 +45,10 @@ const (
 var Columns = []string{
 	FieldID,
 	FieldOwnerID,
+	FieldStorageNodeID,
 	FieldName,
 	FieldDescription,
+	FieldMetadataRevision,
 	FieldCreatedAt,
 	FieldUpdatedAt,
 	FieldDeletedAt,
@@ -59,6 +65,10 @@ func ValidColumn(column string) bool {
 }
 
 var (
+	// DefaultStorageNodeID holds the default value on creation for the "storage_node_id" field.
+	DefaultStorageNodeID int64
+	// DefaultMetadataRevision holds the default value on creation for the "metadata_revision" field.
+	DefaultMetadataRevision int64
 	// DefaultDeletedAt holds the default value on creation for the "deleted_at" field.
 	DefaultDeletedAt int64
 	// IDValidator is a validator for the "id" field. It is called by the builders before save.
@@ -78,6 +88,11 @@ func ByOwnerID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldOwnerID, opts...).ToFunc()
 }
 
+// ByStorageNodeID orders the results by the storage_node_id field.
+func ByStorageNodeID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldStorageNodeID, opts...).ToFunc()
+}
+
 // ByName orders the results by the name field.
 func ByName(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldName, opts...).ToFunc()
@@ -86,6 +101,11 @@ func ByName(opts ...sql.OrderTermOption) OrderOption {
 // ByDescription orders the results by the description field.
 func ByDescription(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldDescription, opts...).ToFunc()
+}
+
+// ByMetadataRevision orders the results by the metadata_revision field.
+func ByMetadataRevision(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldMetadataRevision, opts...).ToFunc()
 }
 
 // ByCreatedAt orders the results by the created_at field.

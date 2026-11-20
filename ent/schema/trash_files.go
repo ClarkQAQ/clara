@@ -1,6 +1,7 @@
 package schema
 
 import (
+	"encoding/json"
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema"
@@ -25,6 +26,10 @@ func (TrashFile) Fields() []ent.Field {
 		field.String("digest").Optional().Nillable(),
 		field.Int64("mode"),
 		field.Int64("modified_at"),
+		field.Int64("node_id").Default(0),
+		field.JSON("meta", json.RawMessage{}).Optional(),
+		field.Int64("meta_revision").Default(0),
+		field.Text("search_text").Default(""),
 		field.Bytes("path_hash").MinLen(32).MaxLen(32),
 	}
 }

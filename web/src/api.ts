@@ -43,11 +43,12 @@ export function libraryRequest(resource: string, query?: URLSearchParams | Recor
 }
 
 export type TransferTarget = {
-  kind: 'file' | 'sticker' | 'instructions' | 'instructions_backup' | 'memory' | 'project_instructions' | 'index' | 'skills_zip'
+  kind: 'file' | 'sticker' | 'instructions' | 'instructions_backup' | 'memory' | 'project_instructions' | 'index' | 'skills_zip' | 'shared'
   path?: string
   project?: string
   name?: string
   ids?: string[]
+  entryId?: string
 }
 
 type UploadPlan = {

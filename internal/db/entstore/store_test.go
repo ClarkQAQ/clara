@@ -426,7 +426,7 @@ func exerciseIndexSearch(t *testing.T, store *Store) {
 	}
 	add := func(owner, path string, digest bool) {
 		t.Helper()
-		builder := store.SpecialFile.Create().SetAccountID(owner).SetKind("index").SetPath([]byte(path)).SetMode(0).SetModifiedAt(1)
+		builder := store.File.Create().SetAccountID(owner).SetKind("index").SetPath([]byte(path)).SetMode(0).SetModifiedAt(1)
 		if digest {
 			builder.SetDigest("document")
 		}
@@ -480,7 +480,7 @@ func exerciseRankedIndexSearch(t *testing.T, store *Store) {
 				t.Fatal(err)
 			}
 		}
-		if err := store.SpecialFile.Create().SetAccountID(owner).SetKind("index").SetPath([]byte(path)).SetDigest(digest).
+		if err := store.File.Create().SetAccountID(owner).SetKind("index").SetPath([]byte(path)).SetDigest(digest).
 			SetMode(0).SetModifiedAt(1).Exec(ctx); err != nil {
 			t.Fatal(err)
 		}
@@ -502,7 +502,7 @@ func exerciseRankedIndexSearch(t *testing.T, store *Store) {
 	add("other", prefix+"private.md", match, "", "[]", "")
 	add("owner", "/排序外/other.md", match, "", "[]", "")
 	add("owner", prefix+"absent.md", "与搜索无关", "", "[]", "")
-	if err := store.SpecialFile.Create().SetAccountID("owner").SetKind("index").SetPath([]byte(prefix + match)).
+	if err := store.File.Create().SetAccountID("owner").SetKind("index").SetPath([]byte(prefix + match)).
 		SetMode(0).SetModifiedAt(1).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}

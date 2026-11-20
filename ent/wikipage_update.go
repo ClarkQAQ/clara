@@ -117,6 +117,27 @@ func (_u *WikiPageUpdate) AddRevision(v int64) *WikiPageUpdate {
 	return _u
 }
 
+// SetMetadataRevision sets the "metadata_revision" field.
+func (_u *WikiPageUpdate) SetMetadataRevision(v int64) *WikiPageUpdate {
+	_u.mutation.ResetMetadataRevision()
+	_u.mutation.SetMetadataRevision(v)
+	return _u
+}
+
+// SetNillableMetadataRevision sets the "metadata_revision" field if the given value is not nil.
+func (_u *WikiPageUpdate) SetNillableMetadataRevision(v *int64) *WikiPageUpdate {
+	if v != nil {
+		_u.SetMetadataRevision(*v)
+	}
+	return _u
+}
+
+// AddMetadataRevision adds value to the "metadata_revision" field.
+func (_u *WikiPageUpdate) AddMetadataRevision(v int64) *WikiPageUpdate {
+	_u.mutation.AddMetadataRevision(v)
+	return _u
+}
+
 // SetUpdatedAt sets the "updated_at" field.
 func (_u *WikiPageUpdate) SetUpdatedAt(v int64) *WikiPageUpdate {
 	_u.mutation.ResetUpdatedAt()
@@ -248,6 +269,12 @@ func (_u *WikiPageUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if value, ok := _u.mutation.AddedRevision(); ok {
 		_spec.AddField(wikipage.FieldRevision, field.TypeInt64, value)
 	}
+	if value, ok := _u.mutation.MetadataRevision(); ok {
+		_spec.SetField(wikipage.FieldMetadataRevision, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedMetadataRevision(); ok {
+		_spec.AddField(wikipage.FieldMetadataRevision, field.TypeInt64, value)
+	}
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(wikipage.FieldUpdatedAt, field.TypeInt64, value)
 	}
@@ -366,6 +393,27 @@ func (_u *WikiPageUpdateOne) SetNillableRevision(v *int64) *WikiPageUpdateOne {
 // AddRevision adds value to the "revision" field.
 func (_u *WikiPageUpdateOne) AddRevision(v int64) *WikiPageUpdateOne {
 	_u.mutation.AddRevision(v)
+	return _u
+}
+
+// SetMetadataRevision sets the "metadata_revision" field.
+func (_u *WikiPageUpdateOne) SetMetadataRevision(v int64) *WikiPageUpdateOne {
+	_u.mutation.ResetMetadataRevision()
+	_u.mutation.SetMetadataRevision(v)
+	return _u
+}
+
+// SetNillableMetadataRevision sets the "metadata_revision" field if the given value is not nil.
+func (_u *WikiPageUpdateOne) SetNillableMetadataRevision(v *int64) *WikiPageUpdateOne {
+	if v != nil {
+		_u.SetMetadataRevision(*v)
+	}
+	return _u
+}
+
+// AddMetadataRevision adds value to the "metadata_revision" field.
+func (_u *WikiPageUpdateOne) AddMetadataRevision(v int64) *WikiPageUpdateOne {
+	_u.mutation.AddMetadataRevision(v)
 	return _u
 }
 
@@ -529,6 +577,12 @@ func (_u *WikiPageUpdateOne) sqlSave(ctx context.Context) (_node *WikiPage, err 
 	}
 	if value, ok := _u.mutation.AddedRevision(); ok {
 		_spec.AddField(wikipage.FieldRevision, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.MetadataRevision(); ok {
+		_spec.SetField(wikipage.FieldMetadataRevision, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedMetadataRevision(); ok {
+		_spec.AddField(wikipage.FieldMetadataRevision, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(wikipage.FieldUpdatedAt, field.TypeInt64, value)

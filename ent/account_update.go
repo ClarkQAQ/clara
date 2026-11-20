@@ -9,13 +9,17 @@ import (
 	"clara-cloud/ent/automation"
 	"clara-cloud/ent/automationrun"
 	"clara-cloud/ent/channelbinding"
+	"clara-cloud/ent/channelpairing"
 	"clara-cloud/ent/conversation"
 	"clara-cloud/ent/conversationcreaterequest"
 	"clara-cloud/ent/device"
+	"clara-cloud/ent/emailchange"
+	"clara-cloud/ent/emailchangenotice"
 	"clara-cloud/ent/file"
 	"clara-cloud/ent/logingrant"
 	"clara-cloud/ent/messagefeedback"
 	"clara-cloud/ent/oidcidentity"
+	"clara-cloud/ent/passkey"
 	"clara-cloud/ent/predicate"
 	"clara-cloud/ent/residentagent"
 	"clara-cloud/ent/session"
@@ -249,6 +253,21 @@ func (_u *AccountUpdate) AddChannelBindings(v ...*ChannelBinding) *AccountUpdate
 	return _u.AddChannelBindingIDs(ids...)
 }
 
+// AddChannelPairingIDs adds the "channel_pairings" edge to the ChannelPairing entity by IDs.
+func (_u *AccountUpdate) AddChannelPairingIDs(ids ...string) *AccountUpdate {
+	_u.mutation.AddChannelPairingIDs(ids...)
+	return _u
+}
+
+// AddChannelPairings adds the "channel_pairings" edges to the ChannelPairing entity.
+func (_u *AccountUpdate) AddChannelPairings(v ...*ChannelPairing) *AccountUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddChannelPairingIDs(ids...)
+}
+
 // AddConversationCreateRequestIDs adds the "conversation_create_requests" edge to the ConversationCreateRequest entity by IDs.
 func (_u *AccountUpdate) AddConversationCreateRequestIDs(ids ...int64) *AccountUpdate {
 	_u.mutation.AddConversationCreateRequestIDs(ids...)
@@ -352,6 +371,51 @@ func (_u *AccountUpdate) AddOidcIdentities(v ...*OIDCIdentity) *AccountUpdate {
 		ids[i] = v[i].ID
 	}
 	return _u.AddOidcIdentityIDs(ids...)
+}
+
+// AddPasskeyIDs adds the "passkeys" edge to the Passkey entity by IDs.
+func (_u *AccountUpdate) AddPasskeyIDs(ids ...string) *AccountUpdate {
+	_u.mutation.AddPasskeyIDs(ids...)
+	return _u
+}
+
+// AddPasskeys adds the "passkeys" edges to the Passkey entity.
+func (_u *AccountUpdate) AddPasskeys(v ...*Passkey) *AccountUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddPasskeyIDs(ids...)
+}
+
+// AddEmailChangeIDs adds the "email_changes" edge to the EmailChange entity by IDs.
+func (_u *AccountUpdate) AddEmailChangeIDs(ids ...string) *AccountUpdate {
+	_u.mutation.AddEmailChangeIDs(ids...)
+	return _u
+}
+
+// AddEmailChanges adds the "email_changes" edges to the EmailChange entity.
+func (_u *AccountUpdate) AddEmailChanges(v ...*EmailChange) *AccountUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddEmailChangeIDs(ids...)
+}
+
+// AddEmailChangeNoticeIDs adds the "email_change_notices" edge to the EmailChangeNotice entity by IDs.
+func (_u *AccountUpdate) AddEmailChangeNoticeIDs(ids ...string) *AccountUpdate {
+	_u.mutation.AddEmailChangeNoticeIDs(ids...)
+	return _u
+}
+
+// AddEmailChangeNotices adds the "email_change_notices" edges to the EmailChangeNotice entity.
+func (_u *AccountUpdate) AddEmailChangeNotices(v ...*EmailChangeNotice) *AccountUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddEmailChangeNoticeIDs(ids...)
 }
 
 // SetResidentAgentsID sets the "resident_agents" edge to the ResidentAgent entity by ID.
@@ -547,6 +611,27 @@ func (_u *AccountUpdate) RemoveChannelBindings(v ...*ChannelBinding) *AccountUpd
 	return _u.RemoveChannelBindingIDs(ids...)
 }
 
+// ClearChannelPairings clears all "channel_pairings" edges to the ChannelPairing entity.
+func (_u *AccountUpdate) ClearChannelPairings() *AccountUpdate {
+	_u.mutation.ClearChannelPairings()
+	return _u
+}
+
+// RemoveChannelPairingIDs removes the "channel_pairings" edge to ChannelPairing entities by IDs.
+func (_u *AccountUpdate) RemoveChannelPairingIDs(ids ...string) *AccountUpdate {
+	_u.mutation.RemoveChannelPairingIDs(ids...)
+	return _u
+}
+
+// RemoveChannelPairings removes "channel_pairings" edges to ChannelPairing entities.
+func (_u *AccountUpdate) RemoveChannelPairings(v ...*ChannelPairing) *AccountUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveChannelPairingIDs(ids...)
+}
+
 // ClearConversationCreateRequests clears all "conversation_create_requests" edges to the ConversationCreateRequest entity.
 func (_u *AccountUpdate) ClearConversationCreateRequests() *AccountUpdate {
 	_u.mutation.ClearConversationCreateRequests()
@@ -692,6 +777,69 @@ func (_u *AccountUpdate) RemoveOidcIdentities(v ...*OIDCIdentity) *AccountUpdate
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveOidcIdentityIDs(ids...)
+}
+
+// ClearPasskeys clears all "passkeys" edges to the Passkey entity.
+func (_u *AccountUpdate) ClearPasskeys() *AccountUpdate {
+	_u.mutation.ClearPasskeys()
+	return _u
+}
+
+// RemovePasskeyIDs removes the "passkeys" edge to Passkey entities by IDs.
+func (_u *AccountUpdate) RemovePasskeyIDs(ids ...string) *AccountUpdate {
+	_u.mutation.RemovePasskeyIDs(ids...)
+	return _u
+}
+
+// RemovePasskeys removes "passkeys" edges to Passkey entities.
+func (_u *AccountUpdate) RemovePasskeys(v ...*Passkey) *AccountUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemovePasskeyIDs(ids...)
+}
+
+// ClearEmailChanges clears all "email_changes" edges to the EmailChange entity.
+func (_u *AccountUpdate) ClearEmailChanges() *AccountUpdate {
+	_u.mutation.ClearEmailChanges()
+	return _u
+}
+
+// RemoveEmailChangeIDs removes the "email_changes" edge to EmailChange entities by IDs.
+func (_u *AccountUpdate) RemoveEmailChangeIDs(ids ...string) *AccountUpdate {
+	_u.mutation.RemoveEmailChangeIDs(ids...)
+	return _u
+}
+
+// RemoveEmailChanges removes "email_changes" edges to EmailChange entities.
+func (_u *AccountUpdate) RemoveEmailChanges(v ...*EmailChange) *AccountUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveEmailChangeIDs(ids...)
+}
+
+// ClearEmailChangeNotices clears all "email_change_notices" edges to the EmailChangeNotice entity.
+func (_u *AccountUpdate) ClearEmailChangeNotices() *AccountUpdate {
+	_u.mutation.ClearEmailChangeNotices()
+	return _u
+}
+
+// RemoveEmailChangeNoticeIDs removes the "email_change_notices" edge to EmailChangeNotice entities by IDs.
+func (_u *AccountUpdate) RemoveEmailChangeNoticeIDs(ids ...string) *AccountUpdate {
+	_u.mutation.RemoveEmailChangeNoticeIDs(ids...)
+	return _u
+}
+
+// RemoveEmailChangeNotices removes "email_change_notices" edges to EmailChangeNotice entities.
+func (_u *AccountUpdate) RemoveEmailChangeNotices(v ...*EmailChangeNotice) *AccountUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveEmailChangeNoticeIDs(ids...)
 }
 
 // ClearResidentAgents clears the "resident_agents" edge to the ResidentAgent entity.
@@ -1073,6 +1221,51 @@ func (_u *AccountUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 		}
 		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
+	if _u.mutation.ChannelPairingsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.ChannelPairingsTable,
+			Columns: []string{account.ChannelPairingsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(channelpairing.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedChannelPairingsIDs(); len(nodes) > 0 && !_u.mutation.ChannelPairingsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.ChannelPairingsTable,
+			Columns: []string{account.ChannelPairingsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(channelpairing.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ChannelPairingsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.ChannelPairingsTable,
+			Columns: []string{account.ChannelPairingsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(channelpairing.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
 	if _u.mutation.ConversationCreateRequestsCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
@@ -1381,6 +1574,141 @@ func (_u *AccountUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(oidcidentity.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.PasskeysCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.PasskeysTable,
+			Columns: []string{account.PasskeysColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(passkey.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedPasskeysIDs(); len(nodes) > 0 && !_u.mutation.PasskeysCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.PasskeysTable,
+			Columns: []string{account.PasskeysColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(passkey.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.PasskeysIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.PasskeysTable,
+			Columns: []string{account.PasskeysColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(passkey.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.EmailChangesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.EmailChangesTable,
+			Columns: []string{account.EmailChangesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(emailchange.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedEmailChangesIDs(); len(nodes) > 0 && !_u.mutation.EmailChangesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.EmailChangesTable,
+			Columns: []string{account.EmailChangesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(emailchange.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.EmailChangesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.EmailChangesTable,
+			Columns: []string{account.EmailChangesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(emailchange.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.EmailChangeNoticesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.EmailChangeNoticesTable,
+			Columns: []string{account.EmailChangeNoticesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(emailchangenotice.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedEmailChangeNoticesIDs(); len(nodes) > 0 && !_u.mutation.EmailChangeNoticesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.EmailChangeNoticesTable,
+			Columns: []string{account.EmailChangeNoticesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(emailchangenotice.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.EmailChangeNoticesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.EmailChangeNoticesTable,
+			Columns: []string{account.EmailChangeNoticesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(emailchangenotice.FieldID, field.TypeString),
 			},
 		}
 		for _, k := range nodes {
@@ -1895,6 +2223,21 @@ func (_u *AccountUpdateOne) AddChannelBindings(v ...*ChannelBinding) *AccountUpd
 	return _u.AddChannelBindingIDs(ids...)
 }
 
+// AddChannelPairingIDs adds the "channel_pairings" edge to the ChannelPairing entity by IDs.
+func (_u *AccountUpdateOne) AddChannelPairingIDs(ids ...string) *AccountUpdateOne {
+	_u.mutation.AddChannelPairingIDs(ids...)
+	return _u
+}
+
+// AddChannelPairings adds the "channel_pairings" edges to the ChannelPairing entity.
+func (_u *AccountUpdateOne) AddChannelPairings(v ...*ChannelPairing) *AccountUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddChannelPairingIDs(ids...)
+}
+
 // AddConversationCreateRequestIDs adds the "conversation_create_requests" edge to the ConversationCreateRequest entity by IDs.
 func (_u *AccountUpdateOne) AddConversationCreateRequestIDs(ids ...int64) *AccountUpdateOne {
 	_u.mutation.AddConversationCreateRequestIDs(ids...)
@@ -1998,6 +2341,51 @@ func (_u *AccountUpdateOne) AddOidcIdentities(v ...*OIDCIdentity) *AccountUpdate
 		ids[i] = v[i].ID
 	}
 	return _u.AddOidcIdentityIDs(ids...)
+}
+
+// AddPasskeyIDs adds the "passkeys" edge to the Passkey entity by IDs.
+func (_u *AccountUpdateOne) AddPasskeyIDs(ids ...string) *AccountUpdateOne {
+	_u.mutation.AddPasskeyIDs(ids...)
+	return _u
+}
+
+// AddPasskeys adds the "passkeys" edges to the Passkey entity.
+func (_u *AccountUpdateOne) AddPasskeys(v ...*Passkey) *AccountUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddPasskeyIDs(ids...)
+}
+
+// AddEmailChangeIDs adds the "email_changes" edge to the EmailChange entity by IDs.
+func (_u *AccountUpdateOne) AddEmailChangeIDs(ids ...string) *AccountUpdateOne {
+	_u.mutation.AddEmailChangeIDs(ids...)
+	return _u
+}
+
+// AddEmailChanges adds the "email_changes" edges to the EmailChange entity.
+func (_u *AccountUpdateOne) AddEmailChanges(v ...*EmailChange) *AccountUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddEmailChangeIDs(ids...)
+}
+
+// AddEmailChangeNoticeIDs adds the "email_change_notices" edge to the EmailChangeNotice entity by IDs.
+func (_u *AccountUpdateOne) AddEmailChangeNoticeIDs(ids ...string) *AccountUpdateOne {
+	_u.mutation.AddEmailChangeNoticeIDs(ids...)
+	return _u
+}
+
+// AddEmailChangeNotices adds the "email_change_notices" edges to the EmailChangeNotice entity.
+func (_u *AccountUpdateOne) AddEmailChangeNotices(v ...*EmailChangeNotice) *AccountUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddEmailChangeNoticeIDs(ids...)
 }
 
 // SetResidentAgentsID sets the "resident_agents" edge to the ResidentAgent entity by ID.
@@ -2193,6 +2581,27 @@ func (_u *AccountUpdateOne) RemoveChannelBindings(v ...*ChannelBinding) *Account
 	return _u.RemoveChannelBindingIDs(ids...)
 }
 
+// ClearChannelPairings clears all "channel_pairings" edges to the ChannelPairing entity.
+func (_u *AccountUpdateOne) ClearChannelPairings() *AccountUpdateOne {
+	_u.mutation.ClearChannelPairings()
+	return _u
+}
+
+// RemoveChannelPairingIDs removes the "channel_pairings" edge to ChannelPairing entities by IDs.
+func (_u *AccountUpdateOne) RemoveChannelPairingIDs(ids ...string) *AccountUpdateOne {
+	_u.mutation.RemoveChannelPairingIDs(ids...)
+	return _u
+}
+
+// RemoveChannelPairings removes "channel_pairings" edges to ChannelPairing entities.
+func (_u *AccountUpdateOne) RemoveChannelPairings(v ...*ChannelPairing) *AccountUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveChannelPairingIDs(ids...)
+}
+
 // ClearConversationCreateRequests clears all "conversation_create_requests" edges to the ConversationCreateRequest entity.
 func (_u *AccountUpdateOne) ClearConversationCreateRequests() *AccountUpdateOne {
 	_u.mutation.ClearConversationCreateRequests()
@@ -2338,6 +2747,69 @@ func (_u *AccountUpdateOne) RemoveOidcIdentities(v ...*OIDCIdentity) *AccountUpd
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveOidcIdentityIDs(ids...)
+}
+
+// ClearPasskeys clears all "passkeys" edges to the Passkey entity.
+func (_u *AccountUpdateOne) ClearPasskeys() *AccountUpdateOne {
+	_u.mutation.ClearPasskeys()
+	return _u
+}
+
+// RemovePasskeyIDs removes the "passkeys" edge to Passkey entities by IDs.
+func (_u *AccountUpdateOne) RemovePasskeyIDs(ids ...string) *AccountUpdateOne {
+	_u.mutation.RemovePasskeyIDs(ids...)
+	return _u
+}
+
+// RemovePasskeys removes "passkeys" edges to Passkey entities.
+func (_u *AccountUpdateOne) RemovePasskeys(v ...*Passkey) *AccountUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemovePasskeyIDs(ids...)
+}
+
+// ClearEmailChanges clears all "email_changes" edges to the EmailChange entity.
+func (_u *AccountUpdateOne) ClearEmailChanges() *AccountUpdateOne {
+	_u.mutation.ClearEmailChanges()
+	return _u
+}
+
+// RemoveEmailChangeIDs removes the "email_changes" edge to EmailChange entities by IDs.
+func (_u *AccountUpdateOne) RemoveEmailChangeIDs(ids ...string) *AccountUpdateOne {
+	_u.mutation.RemoveEmailChangeIDs(ids...)
+	return _u
+}
+
+// RemoveEmailChanges removes "email_changes" edges to EmailChange entities.
+func (_u *AccountUpdateOne) RemoveEmailChanges(v ...*EmailChange) *AccountUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveEmailChangeIDs(ids...)
+}
+
+// ClearEmailChangeNotices clears all "email_change_notices" edges to the EmailChangeNotice entity.
+func (_u *AccountUpdateOne) ClearEmailChangeNotices() *AccountUpdateOne {
+	_u.mutation.ClearEmailChangeNotices()
+	return _u
+}
+
+// RemoveEmailChangeNoticeIDs removes the "email_change_notices" edge to EmailChangeNotice entities by IDs.
+func (_u *AccountUpdateOne) RemoveEmailChangeNoticeIDs(ids ...string) *AccountUpdateOne {
+	_u.mutation.RemoveEmailChangeNoticeIDs(ids...)
+	return _u
+}
+
+// RemoveEmailChangeNotices removes "email_change_notices" edges to EmailChangeNotice entities.
+func (_u *AccountUpdateOne) RemoveEmailChangeNotices(v ...*EmailChangeNotice) *AccountUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveEmailChangeNoticeIDs(ids...)
 }
 
 // ClearResidentAgents clears the "resident_agents" edge to the ResidentAgent entity.
@@ -2749,6 +3221,51 @@ func (_u *AccountUpdateOne) sqlSave(ctx context.Context) (_node *Account, err er
 		}
 		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
+	if _u.mutation.ChannelPairingsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.ChannelPairingsTable,
+			Columns: []string{account.ChannelPairingsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(channelpairing.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedChannelPairingsIDs(); len(nodes) > 0 && !_u.mutation.ChannelPairingsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.ChannelPairingsTable,
+			Columns: []string{account.ChannelPairingsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(channelpairing.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ChannelPairingsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.ChannelPairingsTable,
+			Columns: []string{account.ChannelPairingsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(channelpairing.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
 	if _u.mutation.ConversationCreateRequestsCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
@@ -3057,6 +3574,141 @@ func (_u *AccountUpdateOne) sqlSave(ctx context.Context) (_node *Account, err er
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(oidcidentity.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.PasskeysCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.PasskeysTable,
+			Columns: []string{account.PasskeysColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(passkey.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedPasskeysIDs(); len(nodes) > 0 && !_u.mutation.PasskeysCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.PasskeysTable,
+			Columns: []string{account.PasskeysColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(passkey.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.PasskeysIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.PasskeysTable,
+			Columns: []string{account.PasskeysColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(passkey.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.EmailChangesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.EmailChangesTable,
+			Columns: []string{account.EmailChangesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(emailchange.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedEmailChangesIDs(); len(nodes) > 0 && !_u.mutation.EmailChangesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.EmailChangesTable,
+			Columns: []string{account.EmailChangesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(emailchange.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.EmailChangesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.EmailChangesTable,
+			Columns: []string{account.EmailChangesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(emailchange.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.EmailChangeNoticesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.EmailChangeNoticesTable,
+			Columns: []string{account.EmailChangeNoticesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(emailchangenotice.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedEmailChangeNoticesIDs(); len(nodes) > 0 && !_u.mutation.EmailChangeNoticesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.EmailChangeNoticesTable,
+			Columns: []string{account.EmailChangeNoticesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(emailchangenotice.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.EmailChangeNoticesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.EmailChangeNoticesTable,
+			Columns: []string{account.EmailChangeNoticesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(emailchangenotice.FieldID, field.TypeString),
 			},
 		}
 		for _, k := range nodes {

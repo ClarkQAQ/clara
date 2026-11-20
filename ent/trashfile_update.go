@@ -8,11 +8,13 @@ import (
 	"clara-cloud/ent/trashfile"
 	"clara-cloud/ent/trashitem"
 	"context"
+	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
+	"entgo.io/ent/dialect/sql/sqljson"
 	"entgo.io/ent/schema/field"
 )
 
@@ -109,6 +111,80 @@ func (_u *TrashFileUpdate) SetNillableModifiedAt(v *int64) *TrashFileUpdate {
 // AddModifiedAt adds value to the "modified_at" field.
 func (_u *TrashFileUpdate) AddModifiedAt(v int64) *TrashFileUpdate {
 	_u.mutation.AddModifiedAt(v)
+	return _u
+}
+
+// SetNodeID sets the "node_id" field.
+func (_u *TrashFileUpdate) SetNodeID(v int64) *TrashFileUpdate {
+	_u.mutation.ResetNodeID()
+	_u.mutation.SetNodeID(v)
+	return _u
+}
+
+// SetNillableNodeID sets the "node_id" field if the given value is not nil.
+func (_u *TrashFileUpdate) SetNillableNodeID(v *int64) *TrashFileUpdate {
+	if v != nil {
+		_u.SetNodeID(*v)
+	}
+	return _u
+}
+
+// AddNodeID adds value to the "node_id" field.
+func (_u *TrashFileUpdate) AddNodeID(v int64) *TrashFileUpdate {
+	_u.mutation.AddNodeID(v)
+	return _u
+}
+
+// SetMeta sets the "meta" field.
+func (_u *TrashFileUpdate) SetMeta(v jsontext.Value) *TrashFileUpdate {
+	_u.mutation.SetMeta(v)
+	return _u
+}
+
+// AppendMeta appends value to the "meta" field.
+func (_u *TrashFileUpdate) AppendMeta(v jsontext.Value) *TrashFileUpdate {
+	_u.mutation.AppendMeta(v)
+	return _u
+}
+
+// ClearMeta clears the value of the "meta" field.
+func (_u *TrashFileUpdate) ClearMeta() *TrashFileUpdate {
+	_u.mutation.ClearMeta()
+	return _u
+}
+
+// SetMetaRevision sets the "meta_revision" field.
+func (_u *TrashFileUpdate) SetMetaRevision(v int64) *TrashFileUpdate {
+	_u.mutation.ResetMetaRevision()
+	_u.mutation.SetMetaRevision(v)
+	return _u
+}
+
+// SetNillableMetaRevision sets the "meta_revision" field if the given value is not nil.
+func (_u *TrashFileUpdate) SetNillableMetaRevision(v *int64) *TrashFileUpdate {
+	if v != nil {
+		_u.SetMetaRevision(*v)
+	}
+	return _u
+}
+
+// AddMetaRevision adds value to the "meta_revision" field.
+func (_u *TrashFileUpdate) AddMetaRevision(v int64) *TrashFileUpdate {
+	_u.mutation.AddMetaRevision(v)
+	return _u
+}
+
+// SetSearchText sets the "search_text" field.
+func (_u *TrashFileUpdate) SetSearchText(v string) *TrashFileUpdate {
+	_u.mutation.SetSearchText(v)
+	return _u
+}
+
+// SetNillableSearchText sets the "search_text" field if the given value is not nil.
+func (_u *TrashFileUpdate) SetNillableSearchText(v *string) *TrashFileUpdate {
+	if v != nil {
+		_u.SetSearchText(*v)
+	}
 	return _u
 }
 
@@ -236,6 +312,32 @@ func (_u *TrashFileUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.AddedModifiedAt(); ok {
 		_spec.AddField(trashfile.FieldModifiedAt, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.NodeID(); ok {
+		_spec.SetField(trashfile.FieldNodeID, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedNodeID(); ok {
+		_spec.AddField(trashfile.FieldNodeID, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.Meta(); ok {
+		_spec.SetField(trashfile.FieldMeta, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedMeta(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, trashfile.FieldMeta, value)
+		})
+	}
+	if _u.mutation.MetaCleared() {
+		_spec.ClearField(trashfile.FieldMeta, field.TypeJSON)
+	}
+	if value, ok := _u.mutation.MetaRevision(); ok {
+		_spec.SetField(trashfile.FieldMetaRevision, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedMetaRevision(); ok {
+		_spec.AddField(trashfile.FieldMetaRevision, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.SearchText(); ok {
+		_spec.SetField(trashfile.FieldSearchText, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.PathHash(); ok {
 		_spec.SetField(trashfile.FieldPathHash, field.TypeBytes, value)
@@ -402,6 +504,80 @@ func (_u *TrashFileUpdateOne) AddModifiedAt(v int64) *TrashFileUpdateOne {
 	return _u
 }
 
+// SetNodeID sets the "node_id" field.
+func (_u *TrashFileUpdateOne) SetNodeID(v int64) *TrashFileUpdateOne {
+	_u.mutation.ResetNodeID()
+	_u.mutation.SetNodeID(v)
+	return _u
+}
+
+// SetNillableNodeID sets the "node_id" field if the given value is not nil.
+func (_u *TrashFileUpdateOne) SetNillableNodeID(v *int64) *TrashFileUpdateOne {
+	if v != nil {
+		_u.SetNodeID(*v)
+	}
+	return _u
+}
+
+// AddNodeID adds value to the "node_id" field.
+func (_u *TrashFileUpdateOne) AddNodeID(v int64) *TrashFileUpdateOne {
+	_u.mutation.AddNodeID(v)
+	return _u
+}
+
+// SetMeta sets the "meta" field.
+func (_u *TrashFileUpdateOne) SetMeta(v jsontext.Value) *TrashFileUpdateOne {
+	_u.mutation.SetMeta(v)
+	return _u
+}
+
+// AppendMeta appends value to the "meta" field.
+func (_u *TrashFileUpdateOne) AppendMeta(v jsontext.Value) *TrashFileUpdateOne {
+	_u.mutation.AppendMeta(v)
+	return _u
+}
+
+// ClearMeta clears the value of the "meta" field.
+func (_u *TrashFileUpdateOne) ClearMeta() *TrashFileUpdateOne {
+	_u.mutation.ClearMeta()
+	return _u
+}
+
+// SetMetaRevision sets the "meta_revision" field.
+func (_u *TrashFileUpdateOne) SetMetaRevision(v int64) *TrashFileUpdateOne {
+	_u.mutation.ResetMetaRevision()
+	_u.mutation.SetMetaRevision(v)
+	return _u
+}
+
+// SetNillableMetaRevision sets the "meta_revision" field if the given value is not nil.
+func (_u *TrashFileUpdateOne) SetNillableMetaRevision(v *int64) *TrashFileUpdateOne {
+	if v != nil {
+		_u.SetMetaRevision(*v)
+	}
+	return _u
+}
+
+// AddMetaRevision adds value to the "meta_revision" field.
+func (_u *TrashFileUpdateOne) AddMetaRevision(v int64) *TrashFileUpdateOne {
+	_u.mutation.AddMetaRevision(v)
+	return _u
+}
+
+// SetSearchText sets the "search_text" field.
+func (_u *TrashFileUpdateOne) SetSearchText(v string) *TrashFileUpdateOne {
+	_u.mutation.SetSearchText(v)
+	return _u
+}
+
+// SetNillableSearchText sets the "search_text" field if the given value is not nil.
+func (_u *TrashFileUpdateOne) SetNillableSearchText(v *string) *TrashFileUpdateOne {
+	if v != nil {
+		_u.SetSearchText(*v)
+	}
+	return _u
+}
+
 // SetPathHash sets the "path_hash" field.
 func (_u *TrashFileUpdateOne) SetPathHash(v []byte) *TrashFileUpdateOne {
 	_u.mutation.SetPathHash(v)
@@ -556,6 +732,32 @@ func (_u *TrashFileUpdateOne) sqlSave(ctx context.Context) (_node *TrashFile, er
 	}
 	if value, ok := _u.mutation.AddedModifiedAt(); ok {
 		_spec.AddField(trashfile.FieldModifiedAt, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.NodeID(); ok {
+		_spec.SetField(trashfile.FieldNodeID, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedNodeID(); ok {
+		_spec.AddField(trashfile.FieldNodeID, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.Meta(); ok {
+		_spec.SetField(trashfile.FieldMeta, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedMeta(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, trashfile.FieldMeta, value)
+		})
+	}
+	if _u.mutation.MetaCleared() {
+		_spec.ClearField(trashfile.FieldMeta, field.TypeJSON)
+	}
+	if value, ok := _u.mutation.MetaRevision(); ok {
+		_spec.SetField(trashfile.FieldMetaRevision, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedMetaRevision(); ok {
+		_spec.AddField(trashfile.FieldMetaRevision, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.SearchText(); ok {
+		_spec.SetField(trashfile.FieldSearchText, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.PathHash(); ok {
 		_spec.SetField(trashfile.FieldPathHash, field.TypeBytes, value)

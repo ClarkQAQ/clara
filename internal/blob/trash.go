@@ -2,6 +2,7 @@ package blob
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io/fs"
 	"path"
@@ -13,8 +14,9 @@ import (
 
 	"clara-cloud/ent"
 	storedblob "clara-cloud/ent/blob"
-	"clara-cloud/ent/file"
 	"clara-cloud/ent/predicate"
+	"clara-cloud/ent/storagechange"
+	"clara-cloud/ent/storagegrant"
 	"clara-cloud/ent/trashfile"
 	"clara-cloud/ent/trashitem"
 	"clara-code/pkg/util/id"
@@ -48,12 +50,7 @@ func (s *ScopedStore) Remove(ctx context.Context, account, name string, recursiv
 		}
 		if entry.Mode.IsDir() && !recursive {
 			filter := descendantPaths(name + "/")
-			var hasChildren bool
-			if s.kind == Space {
-				hasChildren, err = client.File.Query().Where(file.AccountIDEQ(account), filter).Exist(ctx)
-			} else {
-				hasChildren, err = s.specialFiles(client, account).Where(filter).Exist(ctx)
-			}
+			hasChildren, err := s.nodes(client, account).Where(filter).Exist(ctx)
 			if err != nil {
 				return err
 			}
@@ -79,6 +76,11 @@ func (s *ScopedStore) removeTree(ctx context.Context, tx *ent.Tx, account string
 	if err := s.deleteTree(ctx, tx, account, entry.Path); err != nil {
 		return err
 	}
+	if (s.kind == Skills || s.kind == Knowledge) && path.Dir(entry.Path) == "/" {
+		if err := s.removeRootGrants(ctx, tx, account, entries); err != nil {
+			return err
+		}
+	}
 	if s.kind != Space {
 		return s.releaseBlobs(ctx, tx, fileDigests(entries), now.UnixMilli())
 	}
@@ -100,8 +102,13 @@ func (s *ScopedStore) trashTree(ctx context.Context, tx *ent.Tx, account string,
 	for batch := range slices.Chunk(entries, fileBatchSize) {
 		builders := make([]*ent.TrashFileCreate, 0, len(batch))
 		for _, item := range batch {
+			meta, err := encodeMeta(item.Meta)
+			if err != nil {
+				return err
+			}
 			builders = append(builders, tx.TrashFile.Create().SetItemID(key).SetPath([]byte(item.Path)).
-				SetMode(int64(item.Mode)).SetModifiedAt(item.Modified.UnixMilli()).SetNillableDigest(item.digest))
+				SetMode(int64(item.Mode)).SetModifiedAt(item.Modified.UnixMilli()).SetNillableDigest(item.digest).
+				SetNodeID(item.id).SetMeta(meta).SetMetaRevision(item.MetaRevision).SetSearchText(item.text))
 		}
 		if err := tx.TrashFile.CreateBulk(builders...).Exec(ctx); err != nil {
 			return err
@@ -178,7 +185,12 @@ func (s *Store) RestoreTrash(ctx context.Context, account, key string) error {
 		}
 		entries := make([]fileEntry, 0, len(files))
 		for _, item := range files {
-			entries = append(entries, activeEntry(item.ID, item.Path, item.Mode, item.ModifiedAt, item.Digest, nil))
+			entry := activeEntry(item.NodeID, item.Path, item.Mode, item.ModifiedAt, item.Digest, nil)
+			entry.restore = true
+			entry.MetaRevision = item.MetaRevision
+			entry.text = item.SearchText
+			_ = json.Unmarshal(item.Meta, &entry.Meta)
+			entries = append(entries, entry)
 		}
 		if err := s.createFiles(ctx, tx, account, entries); err != nil {
 			return err
@@ -208,7 +220,11 @@ func (s *Store) PurgeExpiredTrash(ctx context.Context, now time.Time) error {
 		if err := s.db.LockInstallation(ctx, tx); err != nil {
 			return err
 		}
-		return purgeTrash(ctx, tx, now, false, trashitem.ExpiresAtLTE(now.UnixMilli()))
+		if err := purgeTrash(ctx, tx, now, false, trashitem.ExpiresAtLTE(now.UnixMilli())); err != nil {
+			return err
+		}
+		_, err := tx.StorageChange.Delete().Where(storagechange.CreatedAtLT(now.Add(-s.retention).UnixMilli())).Exec(ctx)
+		return err
 	})
 }
 
@@ -217,11 +233,45 @@ func purgeTrash(ctx context.Context, tx *ent.Tx, now time.Time, required bool, f
 		SetTouchedAt(now.UnixMilli()).Save(ctx); err != nil {
 		return err
 	}
+	var nodeIDs []int64
+	if err := tx.TrashFile.Query().Where(trashfile.NodeIDGT(0), trashfile.HasItemWith(filters...)).Select(trashfile.FieldNodeID).
+		Scan(ctx, &nodeIDs); err != nil {
+		return err
+	}
+	for batch := range slices.Chunk(nodeIDs, fileBatchSize) {
+		if _, err := tx.StorageGrant.Delete().Where(storagegrant.NodeIDIn(batch...)).Exec(ctx); err != nil {
+			return err
+		}
+	}
 	count, err := tx.TrashItem.Delete().Where(filters...).Exec(ctx)
 	if err == nil && required && count == 0 {
 		return fs.ErrNotExist
 	}
 	return err
+}
+
+func (s *ScopedStore) removeRootGrants(ctx context.Context, tx *ent.Tx, account string, entries []fileEntry) error {
+	if len(entries) == 0 {
+		return nil
+	}
+	nodeID := entries[0].id
+	rows, err := tx.StorageGrant.Query().Where(storagegrant.NodeIDEQ(nodeID), storagegrant.OwnerIDEQ(account)).All(ctx)
+	if err != nil || len(rows) == 0 {
+		return err
+	}
+	if _, err := tx.StorageGrant.Delete().Where(storagegrant.NodeIDEQ(nodeID), storagegrant.OwnerIDEQ(account)).Exec(ctx); err != nil {
+		return err
+	}
+	store := &Store{ScopedStore: s}
+	for _, row := range rows {
+		if err := store.releaseSkillVersion(ctx, tx, row, row.SkillVersion); err != nil {
+			return err
+		}
+		if err := store.recordShareActivity(ctx, tx, nodeID, row.AccountID); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (s *Store) CleanUnreferenced(ctx context.Context, before time.Time) error {

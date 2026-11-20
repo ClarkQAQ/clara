@@ -156,6 +156,12 @@ func serve(ctx context.Context, cfg config.Env) error {
 	}
 	agents := agent.New(database, objects, devices, language, cfg.MaxConcurrentTurns, logger)
 	spaces := knowledge.New(database, objects)
+	if err := spaces.MigrateStorage(ctx); err != nil {
+		return err
+	}
+	if err := objects.BackfillSearch(ctx); err != nil {
+		return err
+	}
 	agents.Knowledge = spaces
 	agents.AutomationSecrets = credentials
 	agents.QuotaTokensPerMonth = cfg.QuotaTokensPerMonth
@@ -165,8 +171,19 @@ func serve(ctx context.Context, cfg config.Env) error {
 	if err != nil {
 		return err
 	}
+	if err := channels.Prepare(ctx); err != nil {
+		return fmt.Errorf("prepare chat channels: %w", err)
+	}
 	authentication := auth.Service{DB: database, Config: cfg}
 	oidc, err := auth.NewOIDC(authentication, cfg)
+	if err != nil {
+		return err
+	}
+	passkeys, err := auth.NewPasskeys(authentication, cfg, credentials)
+	if err != nil {
+		return err
+	}
+	emailChanges, err := auth.NewEmailChanges(authentication, cfg)
 	if err != nil {
 		return err
 	}
@@ -191,7 +208,10 @@ func serve(ctx context.Context, cfg config.Env) error {
 	}
 	logger.Debug("services initialized", "model_demo", cfg.ModelDemo, "environment_model", cfg.Model != "",
 		"oidc_enabled", cfg.OIDCProviders != "", "speech_enabled", agents.Speech.Enabled(), "max_concurrent_turns", cfg.MaxConcurrentTurns)
-	app := &server.Server{Relay: relays, OIDC: oidc, Channels: channels, Agents: agents, Auth: authentication, Blobs: objects, Devices: devices, Knowledge: spaces, Log: logger}
+	app := &server.Server{
+		Relay: relays, OIDC: oidc, Passkeys: passkeys, EmailChanges: emailChanges,
+		Channels: channels, Agents: agents, Auth: authentication, Blobs: objects, Devices: devices, Knowledge: spaces, Log: logger,
+	}
 	handler := app.Handler(cfg)
 	listener, err := net.Listen("tcp", cfg.Listen)
 	if err != nil {
@@ -245,6 +265,22 @@ func serve(ctx context.Context, cfg config.Env) error {
 			}
 		}
 	})
+	if emailChanges != nil {
+		startWorker("account security mail", func(runCtx context.Context) {
+			ticker := time.NewTicker(time.Minute)
+			defer ticker.Stop()
+			for runCtx.Err() == nil {
+				if err := emailChanges.DeliverNotifications(entstore.WithoutDebugLogging(runCtx)); err != nil && runCtx.Err() == nil {
+					logger.Warn("account security notification delivery failed", "error_type", fmt.Sprintf("%T", err))
+				}
+				select {
+				case <-ticker.C:
+				case <-runCtx.Done():
+					return
+				}
+			}
+		})
+	}
 	startWorker("maintenance", func(runCtx context.Context) {
 		ticker := time.NewTicker(time.Hour)
 		defer ticker.Stop()

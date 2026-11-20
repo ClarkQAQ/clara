@@ -1,6 +1,7 @@
 package schema
 
 import (
+	"encoding/json"
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema"
@@ -21,16 +22,22 @@ func (File) Fields() []ent.Field {
 	return []ent.Field{
 		field.Int64("id"),
 		field.String("account_id"),
+		field.String("kind").Default(""),
 		field.Bytes("path").NotEmpty().MaxLen(4096),
+		field.String("search_path").Default(""),
 		field.String("digest").Optional().Nillable(),
 		field.Int64("mode"),
 		field.Int64("modified_at"),
+		field.JSON("meta", json.RawMessage{}).Optional(),
+		field.Int64("meta_revision").Default(0),
+		field.Text("search_text").Default(""),
+		field.Bool("search_indexed").Default(false),
 		field.Bytes("path_hash").MinLen(32).MaxLen(32),
 	}
 }
 
 func (File) Hooks() []ent.Hook {
-	return []ent.Hook{filePathHook(false)}
+	return []ent.Hook{filePathHook(true)}
 }
 
 func (File) Edges() []ent.Edge {
@@ -42,7 +49,8 @@ func (File) Edges() []ent.Edge {
 
 func (File) Indexes() []ent.Index {
 	return []ent.Index{
-		index.Fields("account_id", "path_hash").Unique(),
+		index.Fields("account_id", "kind", "path_hash").Unique(),
 		index.Fields("digest").StorageKey("files_digest"),
+		index.Fields("search_indexed", "id"),
 	}
 }

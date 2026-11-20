@@ -259,9 +259,9 @@ func TestMemoryMaintenanceThroughFileTools(t *testing.T) {
 	run("更正 Orion 备份日为周四，并记在原主题下", func(call model.Call, step int) model.StreamResponse {
 		switch step {
 		case 1:
-			return toolCall("memory_search", map[string]any{"query": "Orion"})
+			return toolCall("search", map[string]any{"query": "Orion", "path": "local:///mnt/index"})
 		case 2:
-			requirePromptText(t, memoryToolResult(t, call, "memory_search"), "local:///mnt/index/orion.md")
+			requirePromptText(t, memoryToolResult(t, call, "search"), "local:///mnt/index/orion.md")
 			return toolCall("read", map[string]any{"path": "local:///mnt/index/orion.md", "anchored": true})
 		case 3:
 			result := memoryToolResult(t, call, "read")
@@ -281,10 +281,10 @@ func TestMemoryMaintenanceThroughFileTools(t *testing.T) {
 	run("请记住 Atlas 归档保留 14 天", func(call model.Call, step int) model.StreamResponse {
 		switch step {
 		case 1:
-			return toolCall("memory_search", map[string]any{"query": "Atlas"})
+			return toolCall("search", map[string]any{"query": "Atlas", "path": "local:///mnt/index"})
 		case 2:
-			var result blob.IndexPage
-			if err := json.Unmarshal([]byte(memoryToolResult(t, call, "memory_search")), &result); err != nil || len(result.Files) != 0 {
+			var result struct{ Hits []any }
+			if err := json.Unmarshal([]byte(memoryToolResult(t, call, "search")), &result); err != nil || len(result.Hits) != 0 {
 				t.Fatalf("new topic search: %+v, %v", result, err)
 			}
 			return toolCall("write", map[string]any{"path": "/mnt/index/atlas.md", "content": "Atlas 归档保留 14 天\n"})

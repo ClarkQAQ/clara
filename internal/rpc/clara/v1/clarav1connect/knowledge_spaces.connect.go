@@ -99,21 +99,6 @@ const (
 	// KnowledgeSpacesServiceRestorePageProcedure is the fully-qualified name of the
 	// KnowledgeSpacesService's RestorePage RPC.
 	KnowledgeSpacesServiceRestorePageProcedure = "/clara.v1.KnowledgeSpacesService/RestorePage"
-	// KnowledgeSpacesServiceListPageVersionsProcedure is the fully-qualified name of the
-	// KnowledgeSpacesService's ListPageVersions RPC.
-	KnowledgeSpacesServiceListPageVersionsProcedure = "/clara.v1.KnowledgeSpacesService/ListPageVersions"
-	// KnowledgeSpacesServiceRestorePageVersionProcedure is the fully-qualified name of the
-	// KnowledgeSpacesService's RestorePageVersion RPC.
-	KnowledgeSpacesServiceRestorePageVersionProcedure = "/clara.v1.KnowledgeSpacesService/RestorePageVersion"
-	// KnowledgeSpacesServiceListPageCommentsProcedure is the fully-qualified name of the
-	// KnowledgeSpacesService's ListPageComments RPC.
-	KnowledgeSpacesServiceListPageCommentsProcedure = "/clara.v1.KnowledgeSpacesService/ListPageComments"
-	// KnowledgeSpacesServiceAddPageCommentProcedure is the fully-qualified name of the
-	// KnowledgeSpacesService's AddPageComment RPC.
-	KnowledgeSpacesServiceAddPageCommentProcedure = "/clara.v1.KnowledgeSpacesService/AddPageComment"
-	// KnowledgeSpacesServiceResolvePageCommentProcedure is the fully-qualified name of the
-	// KnowledgeSpacesService's ResolvePageComment RPC.
-	KnowledgeSpacesServiceResolvePageCommentProcedure = "/clara.v1.KnowledgeSpacesService/ResolvePageComment"
 	// KnowledgeSpacesServiceListAttachmentsProcedure is the fully-qualified name of the
 	// KnowledgeSpacesService's ListAttachments RPC.
 	KnowledgeSpacesServiceListAttachmentsProcedure = "/clara.v1.KnowledgeSpacesService/ListAttachments"
@@ -180,16 +165,6 @@ type KnowledgeSpacesServiceClient interface {
 	DeletePage(context.Context, *connect.Request[v1.KnowledgePageKey]) (*connect.Response[v1.KnowledgeEmpty], error)
 	// RestorePage 将已删除页面恢复到目录。
 	RestorePage(context.Context, *connect.Request[v1.KnowledgePageKey]) (*connect.Response[v1.KnowledgeEmpty], error)
-	// ListPageVersions 分页读取页面的历史版本。
-	ListPageVersions(context.Context, *connect.Request[v1.ListKnowledgePageVersionsRequest]) (*connect.Response[v1.ListKnowledgePageVersionsResponse], error)
-	// RestorePageVersion 将旧版本正文应用为新的协作变更。
-	RestorePageVersion(context.Context, *connect.Request[v1.RestoreKnowledgePageVersionRequest]) (*connect.Response[v1.KnowledgePage], error)
-	// ListPageComments 分页读取页面评论和回复。
-	ListPageComments(context.Context, *connect.Request[v1.ListKnowledgePageCommentsRequest]) (*connect.Response[v1.ListKnowledgePageCommentsResponse], error)
-	// AddPageComment 在页面上发起评论或回复。
-	AddPageComment(context.Context, *connect.Request[v1.AddKnowledgePageCommentRequest]) (*connect.Response[v1.KnowledgeComment], error)
-	// ResolvePageComment 解决或重新打开页面讨论。
-	ResolvePageComment(context.Context, *connect.Request[v1.ResolveKnowledgePageCommentRequest]) (*connect.Response[v1.KnowledgeEmpty], error)
 	// ListAttachments 读取页面的附件列表。
 	ListAttachments(context.Context, *connect.Request[v1.KnowledgePageKey]) (*connect.Response[v1.ListKnowledgeAttachmentsResponse], error)
 	// CopyAttachment 将账号资料库中的文件加入共享页面。
@@ -202,7 +177,9 @@ type KnowledgeSpacesServiceClient interface {
 	WatchPage(context.Context, *connect.Request[v1.WatchKnowledgePageRequest]) (*connect.ServerStreamForClient[v1.WatchKnowledgePageResponse], error)
 	// UpdatePagePresence 更新在线标签页的协作光标。
 	UpdatePagePresence(context.Context, *connect.Request[v1.UpdateKnowledgePagePresenceRequest]) (*connect.Response[v1.KnowledgeEmpty], error)
-	// OpenPageChat 打开当前账号与指定页面绑定的私有对话。
+	// OpenPageChat 是旧客户端兼容入口，按页面上下文元信息恢复或创建普通可见会话。
+	//
+	// Deprecated: do not use.
 	OpenPageChat(context.Context, *connect.Request[v1.KnowledgePageKey]) (*connect.Response[v1.OpenKnowledgePageChatResponse], error)
 }
 
@@ -349,36 +326,6 @@ func NewKnowledgeSpacesServiceClient(httpClient connect.HTTPClient, baseURL stri
 			connect.WithSchema(knowledgeSpacesServiceMethods.ByName("RestorePage")),
 			connect.WithClientOptions(opts...),
 		),
-		listPageVersions: connect.NewClient[v1.ListKnowledgePageVersionsRequest, v1.ListKnowledgePageVersionsResponse](
-			httpClient,
-			baseURL+KnowledgeSpacesServiceListPageVersionsProcedure,
-			connect.WithSchema(knowledgeSpacesServiceMethods.ByName("ListPageVersions")),
-			connect.WithClientOptions(opts...),
-		),
-		restorePageVersion: connect.NewClient[v1.RestoreKnowledgePageVersionRequest, v1.KnowledgePage](
-			httpClient,
-			baseURL+KnowledgeSpacesServiceRestorePageVersionProcedure,
-			connect.WithSchema(knowledgeSpacesServiceMethods.ByName("RestorePageVersion")),
-			connect.WithClientOptions(opts...),
-		),
-		listPageComments: connect.NewClient[v1.ListKnowledgePageCommentsRequest, v1.ListKnowledgePageCommentsResponse](
-			httpClient,
-			baseURL+KnowledgeSpacesServiceListPageCommentsProcedure,
-			connect.WithSchema(knowledgeSpacesServiceMethods.ByName("ListPageComments")),
-			connect.WithClientOptions(opts...),
-		),
-		addPageComment: connect.NewClient[v1.AddKnowledgePageCommentRequest, v1.KnowledgeComment](
-			httpClient,
-			baseURL+KnowledgeSpacesServiceAddPageCommentProcedure,
-			connect.WithSchema(knowledgeSpacesServiceMethods.ByName("AddPageComment")),
-			connect.WithClientOptions(opts...),
-		),
-		resolvePageComment: connect.NewClient[v1.ResolveKnowledgePageCommentRequest, v1.KnowledgeEmpty](
-			httpClient,
-			baseURL+KnowledgeSpacesServiceResolvePageCommentProcedure,
-			connect.WithSchema(knowledgeSpacesServiceMethods.ByName("ResolvePageComment")),
-			connect.WithClientOptions(opts...),
-		),
 		listAttachments: connect.NewClient[v1.KnowledgePageKey, v1.ListKnowledgeAttachmentsResponse](
 			httpClient,
 			baseURL+KnowledgeSpacesServiceListAttachmentsProcedure,
@@ -442,11 +389,6 @@ type knowledgeSpacesServiceClient struct {
 	updatePage          *connect.Client[v1.UpdateKnowledgePageRequest, v1.KnowledgePage]
 	deletePage          *connect.Client[v1.KnowledgePageKey, v1.KnowledgeEmpty]
 	restorePage         *connect.Client[v1.KnowledgePageKey, v1.KnowledgeEmpty]
-	listPageVersions    *connect.Client[v1.ListKnowledgePageVersionsRequest, v1.ListKnowledgePageVersionsResponse]
-	restorePageVersion  *connect.Client[v1.RestoreKnowledgePageVersionRequest, v1.KnowledgePage]
-	listPageComments    *connect.Client[v1.ListKnowledgePageCommentsRequest, v1.ListKnowledgePageCommentsResponse]
-	addPageComment      *connect.Client[v1.AddKnowledgePageCommentRequest, v1.KnowledgeComment]
-	resolvePageComment  *connect.Client[v1.ResolveKnowledgePageCommentRequest, v1.KnowledgeEmpty]
 	listAttachments     *connect.Client[v1.KnowledgePageKey, v1.ListKnowledgeAttachmentsResponse]
 	copyAttachment      *connect.Client[v1.CopyKnowledgeAttachmentRequest, v1.KnowledgeAttachment]
 	applyPageSteps      *connect.Client[v1.ApplyKnowledgePageStepsRequest, v1.ApplyKnowledgePageStepsResponse]
@@ -565,31 +507,6 @@ func (c *knowledgeSpacesServiceClient) RestorePage(ctx context.Context, req *con
 	return c.restorePage.CallUnary(ctx, req)
 }
 
-// ListPageVersions calls clara.v1.KnowledgeSpacesService.ListPageVersions.
-func (c *knowledgeSpacesServiceClient) ListPageVersions(ctx context.Context, req *connect.Request[v1.ListKnowledgePageVersionsRequest]) (*connect.Response[v1.ListKnowledgePageVersionsResponse], error) {
-	return c.listPageVersions.CallUnary(ctx, req)
-}
-
-// RestorePageVersion calls clara.v1.KnowledgeSpacesService.RestorePageVersion.
-func (c *knowledgeSpacesServiceClient) RestorePageVersion(ctx context.Context, req *connect.Request[v1.RestoreKnowledgePageVersionRequest]) (*connect.Response[v1.KnowledgePage], error) {
-	return c.restorePageVersion.CallUnary(ctx, req)
-}
-
-// ListPageComments calls clara.v1.KnowledgeSpacesService.ListPageComments.
-func (c *knowledgeSpacesServiceClient) ListPageComments(ctx context.Context, req *connect.Request[v1.ListKnowledgePageCommentsRequest]) (*connect.Response[v1.ListKnowledgePageCommentsResponse], error) {
-	return c.listPageComments.CallUnary(ctx, req)
-}
-
-// AddPageComment calls clara.v1.KnowledgeSpacesService.AddPageComment.
-func (c *knowledgeSpacesServiceClient) AddPageComment(ctx context.Context, req *connect.Request[v1.AddKnowledgePageCommentRequest]) (*connect.Response[v1.KnowledgeComment], error) {
-	return c.addPageComment.CallUnary(ctx, req)
-}
-
-// ResolvePageComment calls clara.v1.KnowledgeSpacesService.ResolvePageComment.
-func (c *knowledgeSpacesServiceClient) ResolvePageComment(ctx context.Context, req *connect.Request[v1.ResolveKnowledgePageCommentRequest]) (*connect.Response[v1.KnowledgeEmpty], error) {
-	return c.resolvePageComment.CallUnary(ctx, req)
-}
-
 // ListAttachments calls clara.v1.KnowledgeSpacesService.ListAttachments.
 func (c *knowledgeSpacesServiceClient) ListAttachments(ctx context.Context, req *connect.Request[v1.KnowledgePageKey]) (*connect.Response[v1.ListKnowledgeAttachmentsResponse], error) {
 	return c.listAttachments.CallUnary(ctx, req)
@@ -616,6 +533,8 @@ func (c *knowledgeSpacesServiceClient) UpdatePagePresence(ctx context.Context, r
 }
 
 // OpenPageChat calls clara.v1.KnowledgeSpacesService.OpenPageChat.
+//
+// Deprecated: do not use.
 func (c *knowledgeSpacesServiceClient) OpenPageChat(ctx context.Context, req *connect.Request[v1.KnowledgePageKey]) (*connect.Response[v1.OpenKnowledgePageChatResponse], error) {
 	return c.openPageChat.CallUnary(ctx, req)
 }
@@ -667,16 +586,6 @@ type KnowledgeSpacesServiceHandler interface {
 	DeletePage(context.Context, *connect.Request[v1.KnowledgePageKey]) (*connect.Response[v1.KnowledgeEmpty], error)
 	// RestorePage 将已删除页面恢复到目录。
 	RestorePage(context.Context, *connect.Request[v1.KnowledgePageKey]) (*connect.Response[v1.KnowledgeEmpty], error)
-	// ListPageVersions 分页读取页面的历史版本。
-	ListPageVersions(context.Context, *connect.Request[v1.ListKnowledgePageVersionsRequest]) (*connect.Response[v1.ListKnowledgePageVersionsResponse], error)
-	// RestorePageVersion 将旧版本正文应用为新的协作变更。
-	RestorePageVersion(context.Context, *connect.Request[v1.RestoreKnowledgePageVersionRequest]) (*connect.Response[v1.KnowledgePage], error)
-	// ListPageComments 分页读取页面评论和回复。
-	ListPageComments(context.Context, *connect.Request[v1.ListKnowledgePageCommentsRequest]) (*connect.Response[v1.ListKnowledgePageCommentsResponse], error)
-	// AddPageComment 在页面上发起评论或回复。
-	AddPageComment(context.Context, *connect.Request[v1.AddKnowledgePageCommentRequest]) (*connect.Response[v1.KnowledgeComment], error)
-	// ResolvePageComment 解决或重新打开页面讨论。
-	ResolvePageComment(context.Context, *connect.Request[v1.ResolveKnowledgePageCommentRequest]) (*connect.Response[v1.KnowledgeEmpty], error)
 	// ListAttachments 读取页面的附件列表。
 	ListAttachments(context.Context, *connect.Request[v1.KnowledgePageKey]) (*connect.Response[v1.ListKnowledgeAttachmentsResponse], error)
 	// CopyAttachment 将账号资料库中的文件加入共享页面。
@@ -689,7 +598,9 @@ type KnowledgeSpacesServiceHandler interface {
 	WatchPage(context.Context, *connect.Request[v1.WatchKnowledgePageRequest], *connect.ServerStream[v1.WatchKnowledgePageResponse]) error
 	// UpdatePagePresence 更新在线标签页的协作光标。
 	UpdatePagePresence(context.Context, *connect.Request[v1.UpdateKnowledgePagePresenceRequest]) (*connect.Response[v1.KnowledgeEmpty], error)
-	// OpenPageChat 打开当前账号与指定页面绑定的私有对话。
+	// OpenPageChat 是旧客户端兼容入口，按页面上下文元信息恢复或创建普通可见会话。
+	//
+	// Deprecated: do not use.
 	OpenPageChat(context.Context, *connect.Request[v1.KnowledgePageKey]) (*connect.Response[v1.OpenKnowledgePageChatResponse], error)
 }
 
@@ -832,36 +743,6 @@ func NewKnowledgeSpacesServiceHandler(svc KnowledgeSpacesServiceHandler, opts ..
 		connect.WithSchema(knowledgeSpacesServiceMethods.ByName("RestorePage")),
 		connect.WithHandlerOptions(opts...),
 	)
-	knowledgeSpacesServiceListPageVersionsHandler := connect.NewUnaryHandler(
-		KnowledgeSpacesServiceListPageVersionsProcedure,
-		svc.ListPageVersions,
-		connect.WithSchema(knowledgeSpacesServiceMethods.ByName("ListPageVersions")),
-		connect.WithHandlerOptions(opts...),
-	)
-	knowledgeSpacesServiceRestorePageVersionHandler := connect.NewUnaryHandler(
-		KnowledgeSpacesServiceRestorePageVersionProcedure,
-		svc.RestorePageVersion,
-		connect.WithSchema(knowledgeSpacesServiceMethods.ByName("RestorePageVersion")),
-		connect.WithHandlerOptions(opts...),
-	)
-	knowledgeSpacesServiceListPageCommentsHandler := connect.NewUnaryHandler(
-		KnowledgeSpacesServiceListPageCommentsProcedure,
-		svc.ListPageComments,
-		connect.WithSchema(knowledgeSpacesServiceMethods.ByName("ListPageComments")),
-		connect.WithHandlerOptions(opts...),
-	)
-	knowledgeSpacesServiceAddPageCommentHandler := connect.NewUnaryHandler(
-		KnowledgeSpacesServiceAddPageCommentProcedure,
-		svc.AddPageComment,
-		connect.WithSchema(knowledgeSpacesServiceMethods.ByName("AddPageComment")),
-		connect.WithHandlerOptions(opts...),
-	)
-	knowledgeSpacesServiceResolvePageCommentHandler := connect.NewUnaryHandler(
-		KnowledgeSpacesServiceResolvePageCommentProcedure,
-		svc.ResolvePageComment,
-		connect.WithSchema(knowledgeSpacesServiceMethods.ByName("ResolvePageComment")),
-		connect.WithHandlerOptions(opts...),
-	)
 	knowledgeSpacesServiceListAttachmentsHandler := connect.NewUnaryHandler(
 		KnowledgeSpacesServiceListAttachmentsProcedure,
 		svc.ListAttachments,
@@ -944,16 +825,6 @@ func NewKnowledgeSpacesServiceHandler(svc KnowledgeSpacesServiceHandler, opts ..
 			knowledgeSpacesServiceDeletePageHandler.ServeHTTP(w, r)
 		case KnowledgeSpacesServiceRestorePageProcedure:
 			knowledgeSpacesServiceRestorePageHandler.ServeHTTP(w, r)
-		case KnowledgeSpacesServiceListPageVersionsProcedure:
-			knowledgeSpacesServiceListPageVersionsHandler.ServeHTTP(w, r)
-		case KnowledgeSpacesServiceRestorePageVersionProcedure:
-			knowledgeSpacesServiceRestorePageVersionHandler.ServeHTTP(w, r)
-		case KnowledgeSpacesServiceListPageCommentsProcedure:
-			knowledgeSpacesServiceListPageCommentsHandler.ServeHTTP(w, r)
-		case KnowledgeSpacesServiceAddPageCommentProcedure:
-			knowledgeSpacesServiceAddPageCommentHandler.ServeHTTP(w, r)
-		case KnowledgeSpacesServiceResolvePageCommentProcedure:
-			knowledgeSpacesServiceResolvePageCommentHandler.ServeHTTP(w, r)
 		case KnowledgeSpacesServiceListAttachmentsProcedure:
 			knowledgeSpacesServiceListAttachmentsHandler.ServeHTTP(w, r)
 		case KnowledgeSpacesServiceCopyAttachmentProcedure:
@@ -1061,26 +932,6 @@ func (UnimplementedKnowledgeSpacesServiceHandler) DeletePage(context.Context, *c
 
 func (UnimplementedKnowledgeSpacesServiceHandler) RestorePage(context.Context, *connect.Request[v1.KnowledgePageKey]) (*connect.Response[v1.KnowledgeEmpty], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.KnowledgeSpacesService.RestorePage is not implemented"))
-}
-
-func (UnimplementedKnowledgeSpacesServiceHandler) ListPageVersions(context.Context, *connect.Request[v1.ListKnowledgePageVersionsRequest]) (*connect.Response[v1.ListKnowledgePageVersionsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.KnowledgeSpacesService.ListPageVersions is not implemented"))
-}
-
-func (UnimplementedKnowledgeSpacesServiceHandler) RestorePageVersion(context.Context, *connect.Request[v1.RestoreKnowledgePageVersionRequest]) (*connect.Response[v1.KnowledgePage], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.KnowledgeSpacesService.RestorePageVersion is not implemented"))
-}
-
-func (UnimplementedKnowledgeSpacesServiceHandler) ListPageComments(context.Context, *connect.Request[v1.ListKnowledgePageCommentsRequest]) (*connect.Response[v1.ListKnowledgePageCommentsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.KnowledgeSpacesService.ListPageComments is not implemented"))
-}
-
-func (UnimplementedKnowledgeSpacesServiceHandler) AddPageComment(context.Context, *connect.Request[v1.AddKnowledgePageCommentRequest]) (*connect.Response[v1.KnowledgeComment], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.KnowledgeSpacesService.AddPageComment is not implemented"))
-}
-
-func (UnimplementedKnowledgeSpacesServiceHandler) ResolvePageComment(context.Context, *connect.Request[v1.ResolveKnowledgePageCommentRequest]) (*connect.Response[v1.KnowledgeEmpty], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.KnowledgeSpacesService.ResolvePageComment is not implemented"))
 }
 
 func (UnimplementedKnowledgeSpacesServiceHandler) ListAttachments(context.Context, *connect.Request[v1.KnowledgePageKey]) (*connect.Response[v1.ListKnowledgeAttachmentsResponse], error) {

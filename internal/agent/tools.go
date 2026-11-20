@@ -51,7 +51,7 @@ func (s *Service) Search(ctx context.Context, account, term string) ([]SearchHit
 	err := s.DB.Read(ctx, func(tx *ent.Tx) error {
 		var err error
 		rows, err = tx.Message.Query().Where(message.RoleIn("user", "assistant", "clara", "channel", "attachment"),
-			message.BodyContainsFold(term), message.HasConversationWith(conv.AccountIDEQ(account), conv.TemporaryEQ(false), conv.KnowledgePageIDEQ(""))).
+			message.BodyContainsFold(term), message.HasConversationWith(conv.AccountIDEQ(account), conv.TemporaryEQ(false))).
 			WithConversation().Order(ent.Desc(message.FieldID)).Limit(50).All(ctx)
 		return err
 	})
@@ -84,7 +84,7 @@ func (s *Service) sendFileTool(j job, cwd func() string) tool.Tool {
 		}) (tool.Result, error) {
 			root := workspaceRoot(j.project)
 			target, err := agentfs.ResolveWorkspace(in.Path, cwd(), root)
-			if err != nil || target.Scheme != "local" || target.Path == "/" {
+			if err != nil || target.Scheme != "local" || target.Path == "/" || sensitiveWorkspacePath(target.Path) {
 				return tool.Result{}, ErrInvalid
 			}
 			body, err := (agentfs.Namespace{Store: s.Blobs, Account: j.account, Root: root, WorkspaceOptions: j.workspaceOptions()}).Read(ctx, target.Path)
@@ -160,7 +160,7 @@ func (s *Service) workspaceTool(j job, cwd func() string, set func(string)) tool
 					return tool.Result{}, ErrInvalid
 				}
 			case "local":
-				entry, err := (agentfs.Namespace{Store: s.Blobs, Account: j.account, Root: root, WorkspaceOptions: j.workspaceOptions()}).Stat(ctx, target.Path)
+				entry, err := s.workspaceNamespace(j).Stat(ctx, target.Path)
 				if err != nil {
 					return tool.Result{}, err
 				}

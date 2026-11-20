@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { api } from './api'
 import { AccountLink } from './admin-account-ref'
+import { DownloadIcon } from './openai-icons'
 import { DataTable, dateLabel, PanelStatus, TextPreview, usePanel } from './panels'
 import type { AccountReference, RequestLog } from './rpc/clara/v1/observability_pb'
 import { Dialog, formatBytes } from './workspace'
@@ -83,7 +84,7 @@ function LogBody({entry,direction}: {entry:RequestLog;direction:'input'|'output'
           anchor.download=direction+'-'+entry.sequence+'.txt'
           anchor.click()
           window.setTimeout(()=>URL.revokeObjectURL(url),1000)
-        }}>下载原文</button>
+        }}><DownloadIcon />下载原文</button>
       </div>
       {content?<TextPreview value={content} bounded />:
         <small className="subtle">{content===''?'正文为空':'二进制正文可下载查看'}</small>}

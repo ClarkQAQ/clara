@@ -191,7 +191,9 @@ func exerciseWiki(t *testing.T, databaseURL string) {
 	if closeErr := reader.Close(); err != nil || closeErr != nil || string(body) != sourceBody {
 		t.Fatalf("download = %q, %v, close %v", body, err, closeErr)
 	}
-	if usage, err := service.Blobs.Usage(ctx, "owner"); err != nil || usage != int64(len(created.Markdown)+len(sourceBody)) {
+	spaceBytes := storageSize(t, service, spaceDocumentPath(space.ID))
+	pageBytes := storageSize(t, service, pageDocumentPath(space.ID, created.ID))
+	if usage, err := service.Blobs.Usage(ctx, "owner"); err != nil || usage != spaceBytes+pageBytes+int64(len(sourceBody)) {
 		t.Fatalf("owner logical usage = %d, %v", usage, err)
 	}
 	if _, err := service.UploadAttachment(ctx, "editor", space.ID, created.ID, "quota.bin", strings.NewReader(strings.Repeat("x", 4500))); !errors.Is(err, blob.ErrQuota) {
@@ -201,18 +203,6 @@ func exerciseWiki(t *testing.T, databaseURL string) {
 	if err != nil || len(assets) != 1 {
 		t.Fatalf("attachments after failed transaction = %+v, %v", assets, err)
 	}
-	comment, err := service.AddComment(ctx, "editor", space.ID, created.ID, "", "校对")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := service.ResolveComment(ctx, "editor", space.ID, created.ID, comment.ID, true); err != nil {
-		t.Fatal(err)
-	}
-	comments, err := service.ListComments(ctx, "viewer", space.ID, created.ID, "")
-	if err != nil || len(comments.Comments) != 1 || !comments.Comments[0].Resolved {
-		t.Fatalf("comments = %+v, %v", comments, err)
-	}
-
 	if err := service.RemoveMember(ctx, "owner", space.ID, "viewer"); err != nil {
 		t.Fatal(err)
 	}
@@ -238,7 +228,7 @@ func exerciseWiki(t *testing.T, databaseURL string) {
 	if err := service.PurgeExpired(ctx, time.Now().Add(2*time.Hour)); err != nil {
 		t.Fatal(err)
 	}
-	if usage, err := service.Blobs.Usage(ctx, "owner"); err != nil || usage != 0 {
+	if usage, err := service.Blobs.Usage(ctx, "owner"); err != nil || usage != spaceBytes {
 		t.Fatalf("purged owner usage = %d, %v", usage, err)
 	}
 	if _, err := service.GetPage(ctx, "owner", space.ID, created.ID); !errors.Is(err, fs.ErrNotExist) {
@@ -246,7 +236,16 @@ func exerciseWiki(t *testing.T, databaseURL string) {
 	}
 }
 
-func TestWikiCollaborativeRevisionsAndRestore(t *testing.T) {
+func storageSize(t *testing.T, service *Service, name string) int64 {
+	t.Helper()
+	entry, err := service.Blobs.Scope(blob.Knowledge).Stat(t.Context(), "owner", name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return entry.Size
+}
+
+func TestWikiCollaborativeRevisions(t *testing.T) {
 	t.Run("SQLite", func(t *testing.T) { exerciseWikiRevisions(t, "") })
 	t.Run("PostgreSQL", func(t *testing.T) { exerciseWikiRevisions(t, postgresfixture.DSN(t)) })
 }
@@ -290,11 +289,11 @@ func exerciseWikiRevisions(t *testing.T, databaseURL string) {
 		t.Fatal(err)
 	}
 	usage, err := service.Blobs.Usage(ctx, "owner")
-	if err != nil || usage != int64(len(page.Markdown)+len(rolledUp.Page.Markdown)) {
-		t.Fatalf("grouped editor snapshots use %d bytes, %v", usage, err)
+	if err != nil || usage != storageSize(t, service, spaceDocumentPath(space.ID))+storageSize(t, service, pageDocumentPath(space.ID, page.ID)) {
+		t.Fatalf("current wiki files use %d bytes, %v", usage, err)
 	}
-	if _, err := service.RestoreRevision(ctx, "owner", space.ID, page.ID, result.Page.Revision, rolledUp.Page.Revision, "hidden"); !errors.Is(err, fs.ErrNotExist) {
-		t.Fatalf("rolled-up snapshot still available: %v", err)
+	if _, err := service.Blobs.Scope(blob.Knowledge).Stat(ctx, "owner", pageVersionPath(space.ID, page.ID, result.Page.Revision)); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("historical snapshot still available: %v", err)
 	}
 	if batches, err := service.Changes(ctx, "owner", space.ID, page.ID, 0); err != nil || len(batches) != 2 {
 		t.Fatalf("grouped snapshot lost collaboration batches: %+v, %v", batches, err)
@@ -329,14 +328,6 @@ func exerciseWikiRevisions(t *testing.T, databaseURL string) {
 	revision, found, err := service.PageSaveReceipt(ctx, "owner", space.ID, page.ID, "step1")
 	if err != nil || !found || revision != result.Page.Revision {
 		t.Fatalf("receipt = %d, %v, %v", revision, found, err)
-	}
-	all, err := service.ListRevisions(ctx, "owner", space.ID, page.ID, "")
-	if err != nil || len(all.Revisions) != 3 || all.Revisions[2].Markdown != "Original\n" {
-		t.Fatalf("revision history = %+v, %v", all, err)
-	}
-	restored, err := service.RestoreRevision(ctx, "owner", space.ID, page.ID, 0, all.Revisions[0].Revision, "restore1")
-	if err != nil || restored.Revision <= all.Revisions[0].Revision || strings.TrimSpace(restored.Markdown) != "Original" {
-		t.Fatalf("restore = %+v, %v", restored, err)
 	}
 }
 

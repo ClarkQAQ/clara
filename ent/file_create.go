@@ -7,6 +7,7 @@ import (
 	"clara-cloud/ent/blob"
 	"clara-cloud/ent/file"
 	"context"
+	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 
@@ -29,9 +30,37 @@ func (_c *FileCreate) SetAccountID(v string) *FileCreate {
 	return _c
 }
 
+// SetKind sets the "kind" field.
+func (_c *FileCreate) SetKind(v string) *FileCreate {
+	_c.mutation.SetKind(v)
+	return _c
+}
+
+// SetNillableKind sets the "kind" field if the given value is not nil.
+func (_c *FileCreate) SetNillableKind(v *string) *FileCreate {
+	if v != nil {
+		_c.SetKind(*v)
+	}
+	return _c
+}
+
 // SetPath sets the "path" field.
 func (_c *FileCreate) SetPath(v []byte) *FileCreate {
 	_c.mutation.SetPath(v)
+	return _c
+}
+
+// SetSearchPath sets the "search_path" field.
+func (_c *FileCreate) SetSearchPath(v string) *FileCreate {
+	_c.mutation.SetSearchPath(v)
+	return _c
+}
+
+// SetNillableSearchPath sets the "search_path" field if the given value is not nil.
+func (_c *FileCreate) SetNillableSearchPath(v *string) *FileCreate {
+	if v != nil {
+		_c.SetSearchPath(*v)
+	}
 	return _c
 }
 
@@ -58,6 +87,54 @@ func (_c *FileCreate) SetMode(v int64) *FileCreate {
 // SetModifiedAt sets the "modified_at" field.
 func (_c *FileCreate) SetModifiedAt(v int64) *FileCreate {
 	_c.mutation.SetModifiedAt(v)
+	return _c
+}
+
+// SetMeta sets the "meta" field.
+func (_c *FileCreate) SetMeta(v jsontext.Value) *FileCreate {
+	_c.mutation.SetMeta(v)
+	return _c
+}
+
+// SetMetaRevision sets the "meta_revision" field.
+func (_c *FileCreate) SetMetaRevision(v int64) *FileCreate {
+	_c.mutation.SetMetaRevision(v)
+	return _c
+}
+
+// SetNillableMetaRevision sets the "meta_revision" field if the given value is not nil.
+func (_c *FileCreate) SetNillableMetaRevision(v *int64) *FileCreate {
+	if v != nil {
+		_c.SetMetaRevision(*v)
+	}
+	return _c
+}
+
+// SetSearchText sets the "search_text" field.
+func (_c *FileCreate) SetSearchText(v string) *FileCreate {
+	_c.mutation.SetSearchText(v)
+	return _c
+}
+
+// SetNillableSearchText sets the "search_text" field if the given value is not nil.
+func (_c *FileCreate) SetNillableSearchText(v *string) *FileCreate {
+	if v != nil {
+		_c.SetSearchText(*v)
+	}
+	return _c
+}
+
+// SetSearchIndexed sets the "search_indexed" field.
+func (_c *FileCreate) SetSearchIndexed(v bool) *FileCreate {
+	_c.mutation.SetSearchIndexed(v)
+	return _c
+}
+
+// SetNillableSearchIndexed sets the "search_indexed" field if the given value is not nil.
+func (_c *FileCreate) SetNillableSearchIndexed(v *bool) *FileCreate {
+	if v != nil {
+		_c.SetSearchIndexed(*v)
+	}
 	return _c
 }
 
@@ -104,6 +181,9 @@ func (_c *FileCreate) Mutation() *FileMutation {
 
 // Save creates the File in the database.
 func (_c *FileCreate) Save(ctx context.Context) (*File, error) {
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -129,10 +209,38 @@ func (_c *FileCreate) ExecX(ctx context.Context) {
 	}
 }
 
+// defaults sets the default values of the builder before save.
+func (_c *FileCreate) defaults() error {
+	if _, ok := _c.mutation.Kind(); !ok {
+		v := file.DefaultKind
+		_c.mutation.SetKind(v)
+	}
+	if _, ok := _c.mutation.SearchPath(); !ok {
+		v := file.DefaultSearchPath
+		_c.mutation.SetSearchPath(v)
+	}
+	if _, ok := _c.mutation.MetaRevision(); !ok {
+		v := file.DefaultMetaRevision
+		_c.mutation.SetMetaRevision(v)
+	}
+	if _, ok := _c.mutation.SearchText(); !ok {
+		v := file.DefaultSearchText
+		_c.mutation.SetSearchText(v)
+	}
+	if _, ok := _c.mutation.SearchIndexed(); !ok {
+		v := file.DefaultSearchIndexed
+		_c.mutation.SetSearchIndexed(v)
+	}
+	return nil
+}
+
 // check runs all checks and user-defined validators on the builder.
 func (_c *FileCreate) check() error {
 	if _, ok := _c.mutation.AccountID(); !ok {
 		return &ValidationError{Name: "account_id", err: errors.New(`ent: missing required field "File.account_id"`)}
+	}
+	if _, ok := _c.mutation.Kind(); !ok {
+		return &ValidationError{Name: "kind", err: errors.New(`ent: missing required field "File.kind"`)}
 	}
 	if _, ok := _c.mutation.Path(); !ok {
 		return &ValidationError{Name: "path", err: errors.New(`ent: missing required field "File.path"`)}
@@ -142,11 +250,23 @@ func (_c *FileCreate) check() error {
 			return &ValidationError{Name: "path", err: fmt.Errorf(`ent: validator failed for field "File.path": %w`, err)}
 		}
 	}
+	if _, ok := _c.mutation.SearchPath(); !ok {
+		return &ValidationError{Name: "search_path", err: errors.New(`ent: missing required field "File.search_path"`)}
+	}
 	if _, ok := _c.mutation.Mode(); !ok {
 		return &ValidationError{Name: "mode", err: errors.New(`ent: missing required field "File.mode"`)}
 	}
 	if _, ok := _c.mutation.ModifiedAt(); !ok {
 		return &ValidationError{Name: "modified_at", err: errors.New(`ent: missing required field "File.modified_at"`)}
+	}
+	if _, ok := _c.mutation.MetaRevision(); !ok {
+		return &ValidationError{Name: "meta_revision", err: errors.New(`ent: missing required field "File.meta_revision"`)}
+	}
+	if _, ok := _c.mutation.SearchText(); !ok {
+		return &ValidationError{Name: "search_text", err: errors.New(`ent: missing required field "File.search_text"`)}
+	}
+	if _, ok := _c.mutation.SearchIndexed(); !ok {
+		return &ValidationError{Name: "search_indexed", err: errors.New(`ent: missing required field "File.search_indexed"`)}
 	}
 	if _, ok := _c.mutation.PathHash(); !ok {
 		return &ValidationError{Name: "path_hash", err: errors.New(`ent: missing required field "File.path_hash"`)}
@@ -192,9 +312,17 @@ func (_c *FileCreate) createSpec() (*File, *sqlgraph.CreateSpec) {
 		_node.ID = id
 		_spec.ID.Value = id
 	}
+	if value, ok := _c.mutation.Kind(); ok {
+		_spec.SetField(file.FieldKind, field.TypeString, value)
+		_node.Kind = value
+	}
 	if value, ok := _c.mutation.Path(); ok {
 		_spec.SetField(file.FieldPath, field.TypeBytes, value)
 		_node.Path = value
+	}
+	if value, ok := _c.mutation.SearchPath(); ok {
+		_spec.SetField(file.FieldSearchPath, field.TypeString, value)
+		_node.SearchPath = value
 	}
 	if value, ok := _c.mutation.Mode(); ok {
 		_spec.SetField(file.FieldMode, field.TypeInt64, value)
@@ -203,6 +331,22 @@ func (_c *FileCreate) createSpec() (*File, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.ModifiedAt(); ok {
 		_spec.SetField(file.FieldModifiedAt, field.TypeInt64, value)
 		_node.ModifiedAt = value
+	}
+	if value, ok := _c.mutation.Meta(); ok {
+		_spec.SetField(file.FieldMeta, field.TypeJSON, value)
+		_node.Meta = value
+	}
+	if value, ok := _c.mutation.MetaRevision(); ok {
+		_spec.SetField(file.FieldMetaRevision, field.TypeInt64, value)
+		_node.MetaRevision = value
+	}
+	if value, ok := _c.mutation.SearchText(); ok {
+		_spec.SetField(file.FieldSearchText, field.TypeString, value)
+		_node.SearchText = value
+	}
+	if value, ok := _c.mutation.SearchIndexed(); ok {
+		_spec.SetField(file.FieldSearchIndexed, field.TypeBool, value)
+		_node.SearchIndexed = value
 	}
 	if value, ok := _c.mutation.PathHash(); ok {
 		_spec.SetField(file.FieldPathHash, field.TypeBytes, value)
@@ -306,6 +450,18 @@ func (u *FileUpsert) UpdateAccountID() *FileUpsert {
 	return u
 }
 
+// SetKind sets the "kind" field.
+func (u *FileUpsert) SetKind(v string) *FileUpsert {
+	u.Set(file.FieldKind, v)
+	return u
+}
+
+// UpdateKind sets the "kind" field to the value that was provided on create.
+func (u *FileUpsert) UpdateKind() *FileUpsert {
+	u.SetExcluded(file.FieldKind)
+	return u
+}
+
 // SetPath sets the "path" field.
 func (u *FileUpsert) SetPath(v []byte) *FileUpsert {
 	u.Set(file.FieldPath, v)
@@ -315,6 +471,18 @@ func (u *FileUpsert) SetPath(v []byte) *FileUpsert {
 // UpdatePath sets the "path" field to the value that was provided on create.
 func (u *FileUpsert) UpdatePath() *FileUpsert {
 	u.SetExcluded(file.FieldPath)
+	return u
+}
+
+// SetSearchPath sets the "search_path" field.
+func (u *FileUpsert) SetSearchPath(v string) *FileUpsert {
+	u.Set(file.FieldSearchPath, v)
+	return u
+}
+
+// UpdateSearchPath sets the "search_path" field to the value that was provided on create.
+func (u *FileUpsert) UpdateSearchPath() *FileUpsert {
+	u.SetExcluded(file.FieldSearchPath)
 	return u
 }
 
@@ -369,6 +537,66 @@ func (u *FileUpsert) UpdateModifiedAt() *FileUpsert {
 // AddModifiedAt adds v to the "modified_at" field.
 func (u *FileUpsert) AddModifiedAt(v int64) *FileUpsert {
 	u.Add(file.FieldModifiedAt, v)
+	return u
+}
+
+// SetMeta sets the "meta" field.
+func (u *FileUpsert) SetMeta(v jsontext.Value) *FileUpsert {
+	u.Set(file.FieldMeta, v)
+	return u
+}
+
+// UpdateMeta sets the "meta" field to the value that was provided on create.
+func (u *FileUpsert) UpdateMeta() *FileUpsert {
+	u.SetExcluded(file.FieldMeta)
+	return u
+}
+
+// ClearMeta clears the value of the "meta" field.
+func (u *FileUpsert) ClearMeta() *FileUpsert {
+	u.SetNull(file.FieldMeta)
+	return u
+}
+
+// SetMetaRevision sets the "meta_revision" field.
+func (u *FileUpsert) SetMetaRevision(v int64) *FileUpsert {
+	u.Set(file.FieldMetaRevision, v)
+	return u
+}
+
+// UpdateMetaRevision sets the "meta_revision" field to the value that was provided on create.
+func (u *FileUpsert) UpdateMetaRevision() *FileUpsert {
+	u.SetExcluded(file.FieldMetaRevision)
+	return u
+}
+
+// AddMetaRevision adds v to the "meta_revision" field.
+func (u *FileUpsert) AddMetaRevision(v int64) *FileUpsert {
+	u.Add(file.FieldMetaRevision, v)
+	return u
+}
+
+// SetSearchText sets the "search_text" field.
+func (u *FileUpsert) SetSearchText(v string) *FileUpsert {
+	u.Set(file.FieldSearchText, v)
+	return u
+}
+
+// UpdateSearchText sets the "search_text" field to the value that was provided on create.
+func (u *FileUpsert) UpdateSearchText() *FileUpsert {
+	u.SetExcluded(file.FieldSearchText)
+	return u
+}
+
+// SetSearchIndexed sets the "search_indexed" field.
+func (u *FileUpsert) SetSearchIndexed(v bool) *FileUpsert {
+	u.Set(file.FieldSearchIndexed, v)
+	return u
+}
+
+// UpdateSearchIndexed sets the "search_indexed" field to the value that was provided on create.
+func (u *FileUpsert) UpdateSearchIndexed() *FileUpsert {
+	u.SetExcluded(file.FieldSearchIndexed)
 	return u
 }
 
@@ -446,6 +674,20 @@ func (u *FileUpsertOne) UpdateAccountID() *FileUpsertOne {
 	})
 }
 
+// SetKind sets the "kind" field.
+func (u *FileUpsertOne) SetKind(v string) *FileUpsertOne {
+	return u.Update(func(s *FileUpsert) {
+		s.SetKind(v)
+	})
+}
+
+// UpdateKind sets the "kind" field to the value that was provided on create.
+func (u *FileUpsertOne) UpdateKind() *FileUpsertOne {
+	return u.Update(func(s *FileUpsert) {
+		s.UpdateKind()
+	})
+}
+
 // SetPath sets the "path" field.
 func (u *FileUpsertOne) SetPath(v []byte) *FileUpsertOne {
 	return u.Update(func(s *FileUpsert) {
@@ -457,6 +699,20 @@ func (u *FileUpsertOne) SetPath(v []byte) *FileUpsertOne {
 func (u *FileUpsertOne) UpdatePath() *FileUpsertOne {
 	return u.Update(func(s *FileUpsert) {
 		s.UpdatePath()
+	})
+}
+
+// SetSearchPath sets the "search_path" field.
+func (u *FileUpsertOne) SetSearchPath(v string) *FileUpsertOne {
+	return u.Update(func(s *FileUpsert) {
+		s.SetSearchPath(v)
+	})
+}
+
+// UpdateSearchPath sets the "search_path" field to the value that was provided on create.
+func (u *FileUpsertOne) UpdateSearchPath() *FileUpsertOne {
+	return u.Update(func(s *FileUpsert) {
+		s.UpdateSearchPath()
 	})
 }
 
@@ -520,6 +776,76 @@ func (u *FileUpsertOne) AddModifiedAt(v int64) *FileUpsertOne {
 func (u *FileUpsertOne) UpdateModifiedAt() *FileUpsertOne {
 	return u.Update(func(s *FileUpsert) {
 		s.UpdateModifiedAt()
+	})
+}
+
+// SetMeta sets the "meta" field.
+func (u *FileUpsertOne) SetMeta(v jsontext.Value) *FileUpsertOne {
+	return u.Update(func(s *FileUpsert) {
+		s.SetMeta(v)
+	})
+}
+
+// UpdateMeta sets the "meta" field to the value that was provided on create.
+func (u *FileUpsertOne) UpdateMeta() *FileUpsertOne {
+	return u.Update(func(s *FileUpsert) {
+		s.UpdateMeta()
+	})
+}
+
+// ClearMeta clears the value of the "meta" field.
+func (u *FileUpsertOne) ClearMeta() *FileUpsertOne {
+	return u.Update(func(s *FileUpsert) {
+		s.ClearMeta()
+	})
+}
+
+// SetMetaRevision sets the "meta_revision" field.
+func (u *FileUpsertOne) SetMetaRevision(v int64) *FileUpsertOne {
+	return u.Update(func(s *FileUpsert) {
+		s.SetMetaRevision(v)
+	})
+}
+
+// AddMetaRevision adds v to the "meta_revision" field.
+func (u *FileUpsertOne) AddMetaRevision(v int64) *FileUpsertOne {
+	return u.Update(func(s *FileUpsert) {
+		s.AddMetaRevision(v)
+	})
+}
+
+// UpdateMetaRevision sets the "meta_revision" field to the value that was provided on create.
+func (u *FileUpsertOne) UpdateMetaRevision() *FileUpsertOne {
+	return u.Update(func(s *FileUpsert) {
+		s.UpdateMetaRevision()
+	})
+}
+
+// SetSearchText sets the "search_text" field.
+func (u *FileUpsertOne) SetSearchText(v string) *FileUpsertOne {
+	return u.Update(func(s *FileUpsert) {
+		s.SetSearchText(v)
+	})
+}
+
+// UpdateSearchText sets the "search_text" field to the value that was provided on create.
+func (u *FileUpsertOne) UpdateSearchText() *FileUpsertOne {
+	return u.Update(func(s *FileUpsert) {
+		s.UpdateSearchText()
+	})
+}
+
+// SetSearchIndexed sets the "search_indexed" field.
+func (u *FileUpsertOne) SetSearchIndexed(v bool) *FileUpsertOne {
+	return u.Update(func(s *FileUpsert) {
+		s.SetSearchIndexed(v)
+	})
+}
+
+// UpdateSearchIndexed sets the "search_indexed" field to the value that was provided on create.
+func (u *FileUpsertOne) UpdateSearchIndexed() *FileUpsertOne {
+	return u.Update(func(s *FileUpsert) {
+		s.UpdateSearchIndexed()
 	})
 }
 
@@ -589,6 +915,7 @@ func (_c *FileCreateBulk) Save(ctx context.Context) ([]*File, error) {
 	for i := range _c.builders {
 		func(i int, root context.Context) {
 			builder := _c.builders[i]
+			builder.defaults()
 			var mut Mutator = MutateFunc(func(ctx context.Context, m Mutation) (Value, error) {
 				mutation, ok := m.(*FileMutation)
 				if !ok {
@@ -764,6 +1091,20 @@ func (u *FileUpsertBulk) UpdateAccountID() *FileUpsertBulk {
 	})
 }
 
+// SetKind sets the "kind" field.
+func (u *FileUpsertBulk) SetKind(v string) *FileUpsertBulk {
+	return u.Update(func(s *FileUpsert) {
+		s.SetKind(v)
+	})
+}
+
+// UpdateKind sets the "kind" field to the value that was provided on create.
+func (u *FileUpsertBulk) UpdateKind() *FileUpsertBulk {
+	return u.Update(func(s *FileUpsert) {
+		s.UpdateKind()
+	})
+}
+
 // SetPath sets the "path" field.
 func (u *FileUpsertBulk) SetPath(v []byte) *FileUpsertBulk {
 	return u.Update(func(s *FileUpsert) {
@@ -775,6 +1116,20 @@ func (u *FileUpsertBulk) SetPath(v []byte) *FileUpsertBulk {
 func (u *FileUpsertBulk) UpdatePath() *FileUpsertBulk {
 	return u.Update(func(s *FileUpsert) {
 		s.UpdatePath()
+	})
+}
+
+// SetSearchPath sets the "search_path" field.
+func (u *FileUpsertBulk) SetSearchPath(v string) *FileUpsertBulk {
+	return u.Update(func(s *FileUpsert) {
+		s.SetSearchPath(v)
+	})
+}
+
+// UpdateSearchPath sets the "search_path" field to the value that was provided on create.
+func (u *FileUpsertBulk) UpdateSearchPath() *FileUpsertBulk {
+	return u.Update(func(s *FileUpsert) {
+		s.UpdateSearchPath()
 	})
 }
 
@@ -838,6 +1193,76 @@ func (u *FileUpsertBulk) AddModifiedAt(v int64) *FileUpsertBulk {
 func (u *FileUpsertBulk) UpdateModifiedAt() *FileUpsertBulk {
 	return u.Update(func(s *FileUpsert) {
 		s.UpdateModifiedAt()
+	})
+}
+
+// SetMeta sets the "meta" field.
+func (u *FileUpsertBulk) SetMeta(v jsontext.Value) *FileUpsertBulk {
+	return u.Update(func(s *FileUpsert) {
+		s.SetMeta(v)
+	})
+}
+
+// UpdateMeta sets the "meta" field to the value that was provided on create.
+func (u *FileUpsertBulk) UpdateMeta() *FileUpsertBulk {
+	return u.Update(func(s *FileUpsert) {
+		s.UpdateMeta()
+	})
+}
+
+// ClearMeta clears the value of the "meta" field.
+func (u *FileUpsertBulk) ClearMeta() *FileUpsertBulk {
+	return u.Update(func(s *FileUpsert) {
+		s.ClearMeta()
+	})
+}
+
+// SetMetaRevision sets the "meta_revision" field.
+func (u *FileUpsertBulk) SetMetaRevision(v int64) *FileUpsertBulk {
+	return u.Update(func(s *FileUpsert) {
+		s.SetMetaRevision(v)
+	})
+}
+
+// AddMetaRevision adds v to the "meta_revision" field.
+func (u *FileUpsertBulk) AddMetaRevision(v int64) *FileUpsertBulk {
+	return u.Update(func(s *FileUpsert) {
+		s.AddMetaRevision(v)
+	})
+}
+
+// UpdateMetaRevision sets the "meta_revision" field to the value that was provided on create.
+func (u *FileUpsertBulk) UpdateMetaRevision() *FileUpsertBulk {
+	return u.Update(func(s *FileUpsert) {
+		s.UpdateMetaRevision()
+	})
+}
+
+// SetSearchText sets the "search_text" field.
+func (u *FileUpsertBulk) SetSearchText(v string) *FileUpsertBulk {
+	return u.Update(func(s *FileUpsert) {
+		s.SetSearchText(v)
+	})
+}
+
+// UpdateSearchText sets the "search_text" field to the value that was provided on create.
+func (u *FileUpsertBulk) UpdateSearchText() *FileUpsertBulk {
+	return u.Update(func(s *FileUpsert) {
+		s.UpdateSearchText()
+	})
+}
+
+// SetSearchIndexed sets the "search_indexed" field.
+func (u *FileUpsertBulk) SetSearchIndexed(v bool) *FileUpsertBulk {
+	return u.Update(func(s *FileUpsert) {
+		s.SetSearchIndexed(v)
+	})
+}
+
+// UpdateSearchIndexed sets the "search_indexed" field to the value that was provided on create.
+func (u *FileUpsertBulk) UpdateSearchIndexed() *FileUpsertBulk {
+	return u.Update(func(s *FileUpsert) {
+		s.UpdateSearchIndexed()
 	})
 }
 

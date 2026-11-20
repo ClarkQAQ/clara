@@ -16,8 +16,10 @@ func (WikiSpace) Fields() []ent.Field {
 	return []ent.Field{
 		field.String("id").NotEmpty(),
 		field.String("owner_id").Immutable(),
+		field.Int64("storage_node_id").Default(0),
 		field.String("name"),
 		field.String("description"),
+		field.Int64("metadata_revision").Default(0),
 		field.Int64("created_at").Immutable(),
 		field.Int64("updated_at"),
 		field.Int64("deleted_at").Default(0),
@@ -33,6 +35,7 @@ func (WikiSpace) Edges() []ent.Edge {
 func (WikiSpace) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("owner_id", "deleted_at", "id"),
+		index.Fields("storage_node_id"),
 		index.Fields("deleted_at"),
 	}
 }
@@ -76,6 +79,7 @@ func (WikiPage) Fields() []ent.Field {
 		field.JSON("tags", []string{}),
 		field.JSON("document", json.RawMessage{}),
 		field.Int64("revision").Default(0),
+		field.Int64("metadata_revision").Default(0),
 		field.Int64("created_at").Immutable(),
 		field.Int64("updated_at"),
 		field.Int64("deleted_at").Default(0),
@@ -163,8 +167,8 @@ func (WikiAttachment) Fields() []ent.Field {
 		field.String("id").NotEmpty(),
 		field.String("page_id").Immutable(),
 		field.String("name").Immutable(),
-		field.String("media_type").Immutable(),
-		field.Int64("size").Immutable(),
+		field.String("media_type"),
+		field.Int64("size"),
 		field.Int64("created_at").Immutable(),
 	}
 }

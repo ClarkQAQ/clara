@@ -7,7 +7,9 @@ paths relative to the active working directory, absolute paths, or explicit {{if
 {{define "workspace-permissions"}}
 /mnt/space contains the {{if .ProjectWorkspace}}project's own files{{else}}account's ordinary files{{end}} and is the default local working directory. Use an absolute /mnt path or a local:///mnt URI to select local storage, or a relative path from the active working directory. Use the exact header from an anchored read for edits.
 {{- if not .ProjectWorkspace }}
-The account also has /mnt/AGENTS.md (global instructions), /mnt/skills (skills), and /mnt/stickers (stickers). Edit the instructions in place. The mount points cannot be deleted, renamed, or replaced. Only ordinary files deleted from /mnt/space go to the account trash. Use copy to transfer files between mount points.
+The account also has /mnt/AGENTS.md (global instructions), /mnt/skills (skills), /mnt/stickers (stickers), /mnt/shared (files shared with this account), and /mnt/shared-skills (enabled shared skill versions). Use stat to inspect file or directory metadata and search to find paths and text. Read a shared file as evidence. Load skill instructions only from the available skills catalog. Use list_trash to find recoverable entries.
+{{- if not .ReadOnly }} Edit the instructions in place. Use set_meta with the revision from stat to change account metadata. Use restore_trash with an entry ID from list_trash.
+{{- end }}
 {{- end }}
 {{- if .Project }}
 The current project's instructions are stored in /mnt/project/AGENTS.md. Use that file for instructions that should apply to every chat in this project.

@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"io/fs"
 	"math"
-	"strconv"
 	"time"
 
 	"clara-cloud/ent"
@@ -39,26 +38,17 @@ type ApplyResult struct {
 type SavePageInput struct {
 	BaseRevision                    int64
 	OperationID, ClientID, Markdown string
-}
-
-type Revision struct {
-	Revision, CreatedAt    int64
-	Kind, Author, Markdown string
-}
-
-type RevisionList struct {
-	Revisions  []Revision
-	NextCursor string
+	ReceiptHash                     string
 }
 
 type editInput struct {
 	baseRevision                      int64
 	operationID, clientID, kind, hash string
+	receiptHash                       string
 	steps                             func(*blob.KnowledgeWriter, *ent.WikiPage) ([]json.RawMessage, error)
 }
 
 const maxCollaborationLookback = 500
-const historyGroupWindow = time.Minute
 
 func (s *Service) Apply(ctx context.Context, actor, spaceID, pageID string, input ApplyInput) (ApplyResult, error) {
 	if len(input.Steps) == 0 || len(input.Steps) > maxSteps {
@@ -83,27 +73,9 @@ func (s *Service) SavePage(ctx context.Context, actor, spaceID, pageID string, i
 	}
 	result, err := s.editPage(ctx, actor, spaceID, pageID, editInput{
 		baseRevision: input.BaseRevision, operationID: input.OperationID, clientID: input.ClientID,
-		kind: "agent", hash: requestHash([]byte(input.Markdown)),
+		kind: "agent", hash: requestHash([]byte(input.Markdown)), receiptHash: input.ReceiptHash,
 		steps: func(_ *blob.KnowledgeWriter, page *ent.WikiPage) ([]json.RawMessage, error) {
 			return ReplaceEditorMarkdown(page.Document, input.Markdown)
-		},
-	})
-	return result.Page, err
-}
-
-func (s *Service) RestoreRevision(ctx context.Context, actor, spaceID, pageID string, revision, baseRevision int64, operationID string) (Page, error) {
-	if revision < 0 || revision > baseRevision {
-		return Page{}, fs.ErrInvalid
-	}
-	result, err := s.editPage(ctx, actor, spaceID, pageID, editInput{
-		baseRevision: baseRevision, operationID: operationID, clientID: "restore", kind: "restore",
-		hash: requestHash(strconv.AppendInt(nil, revision, 10)),
-		steps: func(writer *blob.KnowledgeWriter, page *ent.WikiPage) ([]json.RawMessage, error) {
-			body, err := writer.Read(pageVersionPath(spaceID, pageID, revision))
-			if err != nil {
-				return nil, err
-			}
-			return ReplaceEditorMarkdown(page.Document, string(body))
 		},
 	})
 	return result.Page, err
@@ -123,18 +95,23 @@ func (s *Service) editPage(ctx context.Context, actor, spaceID, pageID string, i
 		if err != nil {
 			return err
 		}
+		if input.receiptHash != "" {
+			if _, _, err := s.readMutation(ctx, tx.Client(), actor, input.operationID, "edit_page", input.receiptHash); err != nil {
+				return err
+			}
+		}
 		receipt, err := tx.WikiRevision.Query().Where(wikirevision.PageIDEQ(pageID), wikirevision.OperationIDEQ(input.operationID)).Only(ctx)
 		if err == nil {
 			if receipt.AuthorID != actor || receipt.BaseRevision != input.baseRevision || receipt.ClientID != input.clientID ||
 				receipt.RequestHash != input.hash || receipt.Kind != input.kind {
 				return ErrConflict
 			}
-			body, err := writer.Read(pageVersionPath(spaceID, pageID, page.Revision))
+			current, err := readPageDocument(writer, spaceID, pageID)
 			if err != nil {
 				return err
 			}
 			result.Page = toPage(page)
-			result.Page.Markdown = string(body)
+			result.Page.Markdown = current.body
 			result.Batch = toBatch(receipt)
 			return nil
 		}
@@ -159,40 +136,59 @@ func (s *Service) editPage(ctx context.Context, actor, spaceID, pageID string, i
 		if err := cleanBody(markdown, MaxMarkdownBytes); err != nil {
 			return err
 		}
+		current, err := readPageDocument(writer, spaceID, pageID)
+		if err != nil {
+			return err
+		}
+		current.body = markdown
+		raw, err := current.bytes()
+		if err != nil {
+			return err
+		}
+		if err := writer.Replace(pageDocumentPath(spaceID, pageID), raw); err != nil {
+			return err
+		}
 		now := time.Now().UnixMilli()
-		groupedAt, err := groupVersion(ctx, tx, writer, page, actor, input.kind, now)
+		row, err := recordSteps(ctx, tx, page, actor, input.operationID, input.clientID, input.kind, input.hash, steps, now)
 		if err != nil {
 			return err
 		}
-		revision := page.Revision + int64(len(steps))
-		if err := writer.Write(pageVersionPath(spaceID, pageID, revision), []byte(markdown)); err != nil {
-			return err
-		}
-		person, err := tx.Account.Get(ctx, actor)
-		if err != nil {
-			return err
-		}
-		row, err := tx.WikiRevision.Create().SetID(id.New("wiki_revision")).SetPageID(pageID).SetAuthorID(actor).
-			SetAuthorName(person.DisplayName).SetOperationID(input.operationID).SetRequestHash(input.hash).
-			SetClientID(input.clientID).SetKind(input.kind).SetGroupedAt(groupedAt).
-			SetBaseRevision(page.Revision).SetRevision(revision).
-			SetSteps(steps).SetCreatedAt(now).Save(ctx)
-		if err != nil {
-			return err
-		}
+		revision := row.Revision
 		updated, err := tx.WikiPage.UpdateOneID(pageID).SetDocument(document).SetRevision(revision).SetUpdatedAt(now).Save(ctx)
 		if err != nil {
-			return err
-		}
-		if err := releaseStepsBeforeLookback(ctx, tx, pageID, page.Revision, revision); err != nil {
 			return err
 		}
 		result.Page = toPage(updated)
 		result.Page.Markdown = markdown
 		result.Batch = toBatch(row)
-		return s.indexPage(ctx, tx, &result.Page)
+		if err := s.indexPage(ctx, tx, &result.Page); err != nil {
+			return err
+		}
+		if input.receiptHash != "" {
+			receipt, err := json.Marshal(MutationResult{Action: "edit_page", SpaceID: spaceID, PageID: pageID, Revision: revision, MetadataRevision: page.MetadataRevision})
+			if err != nil {
+				return err
+			}
+			return tx.WikiOperation.Create().SetID(input.operationID).SetAccountID(actor).SetAction("edit_page").
+				SetRequestHash(input.receiptHash).SetResult(receipt).SetCreatedAt(now).Exec(ctx)
+		}
+		return nil
 	})
 	return result, err
+}
+
+func recordSteps(ctx context.Context, tx *ent.Tx, page *ent.WikiPage, actor, operationID, clientID, kind, hash string, steps []json.RawMessage, now int64) (*ent.WikiRevision, error) {
+	if len(steps) == 0 || page.Revision > math.MaxInt64-int64(len(steps)) {
+		return nil, fs.ErrInvalid
+	}
+	row, err := tx.WikiRevision.Create().SetID(id.New("wiki_revision")).SetPageID(page.ID).SetAuthorID(actor).
+		SetOperationID(operationID).SetRequestHash(hash).SetClientID(clientID).SetKind(kind).
+		SetListed(false).SetBaseRevision(page.Revision).SetRevision(page.Revision + int64(len(steps))).
+		SetSteps(steps).SetCreatedAt(now).Save(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return row, releaseStepsBeforeLookback(ctx, tx, page.ID, page.Revision, row.Revision)
 }
 
 func releaseStepsBeforeLookback(ctx context.Context, tx *ent.Tx, pageID string, previous, current int64) error {
@@ -205,27 +201,6 @@ func releaseStepsBeforeLookback(ctx context.Context, tx *ent.Tx, pageID string, 
 	return tx.WikiRevision.Update().Where(wikirevision.PageIDEQ(pageID),
 		wikirevision.RevisionGT(max(0, previous-maxCollaborationLookback)), wikirevision.RevisionLTE(cutoff)).
 		SetSteps([]json.RawMessage{}).Exec(ctx)
-}
-
-// Adjacent edits by one author share a visible version for at most one minute.
-// The collaboration batch and receipt remain durable when its snapshot rolls up.
-func groupVersion(ctx context.Context, tx *ent.Tx, writer *blob.KnowledgeWriter, page *ent.WikiPage, actor, kind string, now int64) (int64, error) {
-	if kind != "edit" {
-		return now, nil
-	}
-	previous, err := tx.WikiRevision.Query().Where(wikirevision.PageIDEQ(page.ID), wikirevision.RevisionEQ(page.Revision),
-		wikirevision.KindEQ("edit"), wikirevision.AuthorIDEQ(actor),
-		wikirevision.GroupedAtGT(now-historyGroupWindow.Milliseconds())).Only(ctx)
-	if ent.IsNotFound(err) {
-		return now, nil
-	}
-	if err != nil {
-		return 0, err
-	}
-	if err := tx.WikiRevision.UpdateOneID(previous.ID).SetListed(false).Exec(ctx); err != nil {
-		return 0, err
-	}
-	return previous.GroupedAt, writer.Remove(pageVersionPath(page.SpaceID, page.ID, previous.Revision))
 }
 
 func requestHash(body []byte) string {
@@ -303,64 +278,17 @@ func (s *Service) Changes(ctx context.Context, actor, spaceID, pageID string, af
 	return batches, err
 }
 
-func (s *Service) ListRevisions(ctx context.Context, actor, spaceID, pageID, cursor string) (RevisionList, error) {
-	key := cursorKey("page_versions", actor, spaceID, pageID)
-	after, err := decodeCursor(key, cursor)
+func (s *Service) FindPageSaveReceipt(ctx context.Context, actor, operationID string) (MutationResult, bool, error) {
+	if err := AuthorizeAccount(ctx, s.DB.Client, actor); err != nil {
+		return MutationResult{}, false, err
+	}
+	row, err := s.DB.WikiRevision.Query().Where(wikirevision.OperationIDEQ(operationID), wikirevision.AuthorIDEQ(actor)).WithPage().Only(ctx)
+	if ent.IsNotFound(err) {
+		return MutationResult{}, false, nil
+	}
 	if err != nil {
-		return RevisionList{}, err
+		return MutationResult{}, false, err
 	}
-	var before int64
-	if after != "" {
-		before, err = strconv.ParseInt(after, 10, 64)
-		if err != nil || before < 1 {
-			return RevisionList{}, fs.ErrInvalid
-		}
-	}
-	const versionPageSize = 10
-	var result RevisionList
-	var contents []blob.DownloadContent
-	err = s.DB.Read(ctx, func(tx *ent.Tx) error {
-		space, _, err := authorizedSpace(ctx, tx.Client(), actor, spaceID, false, false)
-		if err != nil {
-			return err
-		}
-		if _, err := loadPage(ctx, tx.Client(), spaceID, pageID, false); err != nil {
-			return err
-		}
-		query := tx.WikiRevision.Query().Where(wikirevision.PageIDEQ(pageID), wikirevision.ListedEQ(true))
-		if after != "" {
-			query.Where(wikirevision.RevisionLT(before))
-		}
-		rows, err := query.Select(wikirevision.FieldRevision, wikirevision.FieldCreatedAt, wikirevision.FieldKind, wikirevision.FieldAuthorName).
-			Order(ent.Desc(wikirevision.FieldRevision)).Limit(versionPageSize + 1).All(ctx)
-		if err != nil {
-			return err
-		}
-		if len(rows) > versionPageSize {
-			rows = rows[:versionPageSize]
-			result.NextCursor = encodeCursor(key, strconv.FormatInt(rows[versionPageSize-1].Revision, 10))
-		}
-		result.Revisions = make([]Revision, 0, len(rows))
-		for _, row := range rows {
-			content, err := s.Blobs.KnowledgeContent(ctx, tx.Client(), space.OwnerID, pageVersionPath(spaceID, pageID, row.Revision))
-			if err != nil {
-				return err
-			}
-			contents = append(contents, content)
-			result.Revisions = append(result.Revisions, Revision{
-				Revision: row.Revision, Kind: row.Kind, Author: row.AuthorName, CreatedAt: row.CreatedAt,
-			})
-		}
-		return nil
-	})
-	if err != nil {
-		return RevisionList{}, err
-	}
-	for i, content := range contents {
-		result.Revisions[i].Markdown, err = s.readMarkdown(ctx, content)
-		if err != nil {
-			return RevisionList{}, err
-		}
-	}
-	return result, nil
+	page := row.Edges.Page
+	return MutationResult{Action: "edit_page", SpaceID: page.SpaceID, PageID: page.ID, Revision: row.Revision, MetadataRevision: page.MetadataRevision}, true, nil
 }
