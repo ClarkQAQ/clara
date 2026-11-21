@@ -26,6 +26,7 @@ import (
 	"clara-cloud/ent/sidebargroup"
 	"clara-cloud/ent/sidebarversion"
 	"clara-cloud/ent/specialfile"
+	"clara-cloud/ent/sshkey"
 	"clara-cloud/ent/trashitem"
 	"clara-cloud/ent/usagemonth"
 	"context"
@@ -501,6 +502,21 @@ func (_u *AccountUpdate) AddSpecialFiles(v ...*SpecialFile) *AccountUpdate {
 	return _u.AddSpecialFileIDs(ids...)
 }
 
+// AddSSHKeyIDs adds the "ssh_keys" edge to the SSHKey entity by IDs.
+func (_u *AccountUpdate) AddSSHKeyIDs(ids ...string) *AccountUpdate {
+	_u.mutation.AddSSHKeyIDs(ids...)
+	return _u
+}
+
+// AddSSHKeys adds the "ssh_keys" edges to the SSHKey entity.
+func (_u *AccountUpdate) AddSSHKeys(v ...*SSHKey) *AccountUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddSSHKeyIDs(ids...)
+}
+
 // AddTrashItemIDs adds the "trash_items" edge to the TrashItem entity by IDs.
 func (_u *AccountUpdate) AddTrashItemIDs(ids ...string) *AccountUpdate {
 	_u.mutation.AddTrashItemIDs(ids...)
@@ -915,6 +931,27 @@ func (_u *AccountUpdate) RemoveSpecialFiles(v ...*SpecialFile) *AccountUpdate {
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveSpecialFileIDs(ids...)
+}
+
+// ClearSSHKeys clears all "ssh_keys" edges to the SSHKey entity.
+func (_u *AccountUpdate) ClearSSHKeys() *AccountUpdate {
+	_u.mutation.ClearSSHKeys()
+	return _u
+}
+
+// RemoveSSHKeyIDs removes the "ssh_keys" edge to SSHKey entities by IDs.
+func (_u *AccountUpdate) RemoveSSHKeyIDs(ids ...string) *AccountUpdate {
+	_u.mutation.RemoveSSHKeyIDs(ids...)
+	return _u
+}
+
+// RemoveSSHKeys removes "ssh_keys" edges to SSHKey entities.
+func (_u *AccountUpdate) RemoveSSHKeys(v ...*SSHKey) *AccountUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveSSHKeyIDs(ids...)
 }
 
 // ClearTrashItems clears all "trash_items" edges to the TrashItem entity.
@@ -1909,6 +1946,51 @@ func (_u *AccountUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 		}
 		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
+	if _u.mutation.SSHKeysCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.SSHKeysTable,
+			Columns: []string{account.SSHKeysColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(sshkey.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedSSHKeysIDs(); len(nodes) > 0 && !_u.mutation.SSHKeysCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.SSHKeysTable,
+			Columns: []string{account.SSHKeysColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(sshkey.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.SSHKeysIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.SSHKeysTable,
+			Columns: []string{account.SSHKeysColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(sshkey.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
 	if _u.mutation.TrashItemsCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
@@ -2471,6 +2553,21 @@ func (_u *AccountUpdateOne) AddSpecialFiles(v ...*SpecialFile) *AccountUpdateOne
 	return _u.AddSpecialFileIDs(ids...)
 }
 
+// AddSSHKeyIDs adds the "ssh_keys" edge to the SSHKey entity by IDs.
+func (_u *AccountUpdateOne) AddSSHKeyIDs(ids ...string) *AccountUpdateOne {
+	_u.mutation.AddSSHKeyIDs(ids...)
+	return _u
+}
+
+// AddSSHKeys adds the "ssh_keys" edges to the SSHKey entity.
+func (_u *AccountUpdateOne) AddSSHKeys(v ...*SSHKey) *AccountUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddSSHKeyIDs(ids...)
+}
+
 // AddTrashItemIDs adds the "trash_items" edge to the TrashItem entity by IDs.
 func (_u *AccountUpdateOne) AddTrashItemIDs(ids ...string) *AccountUpdateOne {
 	_u.mutation.AddTrashItemIDs(ids...)
@@ -2885,6 +2982,27 @@ func (_u *AccountUpdateOne) RemoveSpecialFiles(v ...*SpecialFile) *AccountUpdate
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveSpecialFileIDs(ids...)
+}
+
+// ClearSSHKeys clears all "ssh_keys" edges to the SSHKey entity.
+func (_u *AccountUpdateOne) ClearSSHKeys() *AccountUpdateOne {
+	_u.mutation.ClearSSHKeys()
+	return _u
+}
+
+// RemoveSSHKeyIDs removes the "ssh_keys" edge to SSHKey entities by IDs.
+func (_u *AccountUpdateOne) RemoveSSHKeyIDs(ids ...string) *AccountUpdateOne {
+	_u.mutation.RemoveSSHKeyIDs(ids...)
+	return _u
+}
+
+// RemoveSSHKeys removes "ssh_keys" edges to SSHKey entities.
+func (_u *AccountUpdateOne) RemoveSSHKeys(v ...*SSHKey) *AccountUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveSSHKeyIDs(ids...)
 }
 
 // ClearTrashItems clears all "trash_items" edges to the TrashItem entity.
@@ -3902,6 +4020,51 @@ func (_u *AccountUpdateOne) sqlSave(ctx context.Context) (_node *Account, err er
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(specialfile.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.SSHKeysCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.SSHKeysTable,
+			Columns: []string{account.SSHKeysColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(sshkey.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedSSHKeysIDs(); len(nodes) > 0 && !_u.mutation.SSHKeysCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.SSHKeysTable,
+			Columns: []string{account.SSHKeysColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(sshkey.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.SSHKeysIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.SSHKeysTable,
+			Columns: []string{account.SSHKeysColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(sshkey.FieldID, field.TypeString),
 			},
 		}
 		for _, k := range nodes {

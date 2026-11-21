@@ -1,25 +1,27 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
 import { createPortal } from 'react-dom'
-import { Bold, Code as CodeIcon, Heading2, Image, Italic, Link2, List, ListChecks, ListOrdered, Minus, Paperclip, Plus, Quote, Redo2, Table2, Type, Undo2, type LucideIcon } from 'lucide-react'
+import { Bold, Code as CodeIcon, Copy, Heading2, Image, Italic, Link2, List, ListChecks, ListOrdered, Minus, Paperclip, Plus, Quote, Redo2, Table2, Type, Undo2, type LucideIcon } from 'lucide-react'
 import { baseKeymap, setBlockType, toggleMark, wrapIn } from 'prosemirror-commands'
-import { getVersion, sendableSteps } from 'prosemirror-collab'
 import { history, redo, undo } from 'prosemirror-history'
 import { inputRules, textblockTypeInputRule, wrappingInputRule } from 'prosemirror-inputrules'
 import { keymap } from 'prosemirror-keymap'
 import type { Node } from 'prosemirror-model'
 import { liftListItem, sinkListItem, splitListItem, wrapInList } from 'prosemirror-schema-list'
-import { Plugin, PluginKey, TextSelection, type Command } from 'prosemirror-state'
+import { Plugin, PluginKey, type Command } from 'prosemirror-state'
 import { addColumnAfter, addRowAfter, deleteColumn, deleteRow, deleteTable, tableEditing } from 'prosemirror-tables'
 import { Decoration, DecorationSet, EditorView, type NodeView } from 'prosemirror-view'
 import { Dialog } from './dialog'
 import { useErrorReporter } from './error-provider'
 import { downloadKnowledgeAttachment, isKnowledgeAttachmentHref, knowledgeAttachmentHref, readKnowledgeAttachment } from './knowledge-api'
-import { EditorPopover, EditorSuggestions, type EditorPopupItem, type EditorPopupKind } from './knowledge-editor-popover'
+import { KnowledgePicker } from './knowledge-picker'
 import { knowledgePath, type KnowledgeRoute } from './knowledge-route'
-import type { KnowledgeAttachment, KnowledgePage, KnowledgePagePresence } from './rpc/clara/v1/knowledge_spaces_pb'
+import type { KnowledgeAttachment, KnowledgePage, KnowledgePagePresence, KnowledgeSpace } from './rpc/clara/v1/knowledge_spaces_pb'
 import { SidebarMenu } from './sidebar-menu'
-import { WikiCollaboration } from './wiki-collaboration'
-import { checkWikiDocument, maxWikiMarkdownBytes, parseWikiMarkdown, safeWikiURL, serializeWikiMarkdown, wikiSchema } from './wiki-document'
+import { SpaceWikiSession } from './space-wiki-session'
+import { WikiCollaboration, type WikiEditorMode, type WikiEditorSession, type WikiSyncStatus } from './wiki-collaboration'
+import { checkWikiDocument, maxWikiMarkdownBytes, safeWikiURL, serializeWikiMarkdown, wikiSchema } from './wiki-document'
+import { formatWikiSource, insertWikiSourceBlock, type SourceEdit, type SourceFormatCommand, type SourceRange } from './wiki-source-format'
+import { findWikiSourceTable, type SourceTableCommand } from './wiki-source-table'
 import 'prosemirror-view/style/prosemirror.css'
 import 'prosemirror-tables/style/tables.css'
 import './knowledge-editor-controls.css'
@@ -28,29 +30,49 @@ const {nodes, marks} = wikiSchema
 const colors = ['#e05b9a', '#6a75d8', '#378a74', '#c77b35', '#657bcb']
 const presence = new PluginKey<DecorationSet>('wiki-presence')
 
-export type WikiSyncStatus = {
-  revision: bigint; dirty: boolean; connection: 'connecting' | 'live' | 'offline';
-  viewers: KnowledgePagePresence[]; draft?: string; error?: string
-}
+export type { WikiSyncStatus } from './wiki-collaboration'
 
 export type KnowledgeEditorHandle = {
-  markdown: () => string;
-  openSource: () => void;
+  markdown: () => Promise<string>;
   insertAttachment: (file: KnowledgeAttachment) => void;
   insertLink: (route: KnowledgeRoute, title: string) => void
 }
 
 type EditorProps = {
-  page: KnowledgePage; accountId: string; editable: boolean; onStatus: (status: WikiSyncStatus) => void;
-  onRevoked: () => void; onAttachment: (imagesOnly: boolean) => void;
+  editable: boolean; onStatus: (status: WikiSyncStatus) => void; onRevoked: () => void;
   onLink: (href: string) => boolean; toolbar?: HTMLElement | null
-}
+} & (
+  {page: KnowledgePage; accountId: string; onAttachment: (imagesOnly: boolean) => void; space?: never; onSpaceChanged?: never} |
+  {space: KnowledgeSpace; onSpaceChanged: (space: KnowledgeSpace) => void; page?: never; accountId?: never; onAttachment?: never}
+)
 
-type EditorCommand = {label: string; icon: LucideIcon; command: Command}
+type SourceTable = ReturnType<typeof findWikiSourceTable>
+type SourceEditCommand = (range: SourceRange, table: SourceTable) => SourceEdit | undefined
+type EditorCommand = {label: string; icon: LucideIcon; command: Command; source: SourceEditCommand | 'undo' | 'redo'}
 type ToolGroup = 'text' | 'table' | 'insert'
 type ToolMenu = {group: ToolGroup; anchor: HTMLButtonElement}
-type EditorRange = {from: number; to: number}
 const menuLabels: Record<ToolGroup,string> = {text:'文字样式',table:'表格',insert:'插入'}
+const modeStorageKey = 'clara:wiki-editor-mode'
+const editorModes = [['render','渲染'],['source','原文']] as const
+
+function preferredMode(): WikiEditorMode {
+  try {
+    if (localStorage.getItem(modeStorageKey) === 'source') return 'source'
+  } catch {
+    // The editor also works when browser storage is disabled.
+  }
+  return 'render'
+}
+
+function markdownLink(href: string, title: string, image: boolean) {
+  const label = title.replace(/[-\\[\]*_~<>`]/g, '\\$&').replace(/[\r\n]+/g, ' ')
+  const destination = href.replaceAll('<','%3C').replaceAll('>','%3E')
+  return (image ? '!' : '') + '[' + label + '](<' + destination + '>)'
+}
+
+function readSourceRange(field: HTMLTextAreaElement): SourceRange {
+  return {value:field.value, from:field.selectionStart, to:field.selectionEnd}
+}
 
 function presencePlugin() {
   return new Plugin({
@@ -121,26 +143,38 @@ const task: Command = (state, dispatch) => {
   }))
 }
 
+function sourceFormat(command: SourceFormatCommand): SourceEditCommand {
+  return range => formatWikiSource(range,command)
+}
+
+function sourceTableEdit(command: SourceTableCommand): SourceEditCommand {
+  return (_range, current) => current?.edit(command)
+}
+
 const textCommands: EditorCommand[] = [
-  {label:'粗体',icon:Bold,command:toggleMark(marks.strong)},
-  {label:'斜体',icon:Italic,command:toggleMark(marks.em)},
-  {label:'小标题',icon:Heading2,command:setBlockType(nodes.heading,{level:2})},
-  {label:'普通段落',icon:Type,command:setBlockType(nodes.paragraph)},
-  {label:'无序列表',icon:List,command:wrapInList(nodes.bullet_list)},
-  {label:'有序列表',icon:ListOrdered,command:wrapInList(nodes.ordered_list)},
-  {label:'任务清单',icon:ListChecks,command:task},
-  {label:'引用',icon:Quote,command:wrapIn(nodes.blockquote)},
-  {label:'代码块',icon:CodeIcon,command:setBlockType(nodes.code_block)},
+  {label:'粗体',icon:Bold,command:toggleMark(marks.strong),source:sourceFormat('bold')},
+  {label:'斜体',icon:Italic,command:toggleMark(marks.em),source:sourceFormat('italic')},
+  {label:'小标题',icon:Heading2,command:setBlockType(nodes.heading,{level:2}),source:sourceFormat('heading')},
+  {label:'普通段落',icon:Type,command:setBlockType(nodes.paragraph),source:sourceFormat('paragraph')},
+  {label:'无序列表',icon:List,command:wrapInList(nodes.bullet_list),source:sourceFormat('bullet')},
+  {label:'有序列表',icon:ListOrdered,command:wrapInList(nodes.ordered_list),source:sourceFormat('ordered')},
+  {label:'任务清单',icon:ListChecks,command:task,source:sourceFormat('task')},
+  {label:'引用',icon:Quote,command:wrapIn(nodes.blockquote),source:sourceFormat('quote')},
+  {label:'代码块',icon:CodeIcon,command:setBlockType(nodes.code_block),source:sourceFormat('code')},
 ]
-const divider: EditorCommand = {label:'分隔线',icon:Minus,command:insertBlock(() => nodes.horizontal_rule.create())}
-const insertTable: EditorCommand = {label:'插入表格',icon:Table2,command:insertBlock(table)}
 const tableCommands: EditorCommand[] = [
-  insertTable,
-  {label:'添加表格行',icon:Plus,command:addRowAfter},
-  {label:'添加表格列',icon:Plus,command:addColumnAfter},
-  {label:'删除表格行',icon:Minus,command:deleteRow},
-  {label:'删除表格列',icon:Minus,command:deleteColumn},
-  {label:'删除表格',icon:Minus,command:deleteTable},
+  {label:'插入表格',icon:Table2,command:insertBlock(table),
+    source:range => insertWikiSourceBlock(range,serializeWikiMarkdown(wikiSchema.node('doc',null,table())))},
+  {label:'添加表格行',icon:Plus,command:addRowAfter,source:sourceTableEdit('add-row')},
+  {label:'添加表格列',icon:Plus,command:addColumnAfter,source:sourceTableEdit('add-column')},
+  {label:'删除表格行',icon:Minus,command:deleteRow,source:sourceTableEdit('delete-row')},
+  {label:'删除表格列',icon:Minus,command:deleteColumn,source:sourceTableEdit('delete-column')},
+  {label:'删除表格',icon:Minus,command:deleteTable,source:sourceTableEdit('delete-table')},
+]
+const blockCommands: EditorCommand[] = [
+  {label:'分隔线',icon:Minus,command:insertBlock(() => nodes.horizontal_rule.create()),source:sourceFormat('divider')},
+  {label:'撤销',icon:Undo2,command:undo,source:'undo'},
+  {label:'重做',icon:Redo2,command:redo,source:'redo'},
 ]
 
 function taskNodeView(initial: Node, view: EditorView, getPos: () => number | undefined): NodeView {
@@ -218,26 +252,34 @@ function insertLink(view: EditorView, href: string, title: string) {
   view.focus()
 }
 
-export default function KnowledgeEditor({ref, page, accountId, editable, onStatus, onRevoked, onAttachment, onLink, toolbar}: EditorProps & {
+export default function KnowledgeEditor(props: EditorProps & {
   ref?: Ref<KnowledgeEditorHandle>
 }) {
+  const {ref,page,space,accountId,editable,onStatus,onRevoked,onAttachment,onLink,onSpaceChanged,toolbar} = props
+  const spaceId = page?.spaceId ?? space!.id
+  const pageId = page?.id
+  const markdown = page?.markdown ?? space?.markdown ?? ''
   const editor = useRef<HTMLDivElement>(null)
+  const sourceInput = useRef<HTMLTextAreaElement>(null)
   const view = useRef<EditorView>(null)
-  const session = useRef<WikiCollaboration>(null)
-  const options = useRef({editable,onStatus,onRevoked,onLink})
-  options.current = {editable,onStatus,onRevoked,onLink}
+  const session = useRef<WikiEditorSession>(null)
   const report = useErrorReporter()
-  const [inline, setInline] = useState<EditorPopupKind>()
   const [tools, setTools] = useState<ToolMenu>()
-  const [range, setRange] = useState<EditorRange>()
   const [link, setLink] = useState(false)
-  const [markdown, setMarkdown] = useState<{source: string; revision: number}>()
-  const [draft, setDraft] = useState('')
-  const [sourceError, setSourceError] = useState('')
+  const [reference, setReference] = useState<HTMLButtonElement>()
+  const referencePicked = useRef(false)
+  const [recovery, setRecovery] = useState(false)
+  const [mode, setMode] = useState(preferredMode)
+  const [switching, setSwitching] = useState(false)
+  const [status, setStatus] = useState<WikiSyncStatus>()
+  const rendered = mode === 'render'
+  const renderEditable = editable && rendered && !switching
+  const options = useRef({editable:renderEditable,onStatus,onRevoked,onLink,onSpaceChanged,mode})
+  options.current = {editable:renderEditable,onStatus,onRevoked,onLink,onSpaceChanged,mode}
 
   useEffect(() => {
     if (!editor.current) return
-    const synchronizer = new WikiCollaboration(accountId,{spaceId:page.spaceId,pageId:page.id}, [
+    const plugins = [
       presencePlugin(), history(),
       inputRules({rules:[
         textblockTypeInputRule(/^(#{1,6})\s$/,nodes.heading,match => ({level:match[1].length})),
@@ -250,20 +292,27 @@ export default function KnowledgeEditor({ref, page, accountId, editable, onStatu
         'Enter':splitListItem(nodes.list_item), 'Tab':sinkListItem(nodes.list_item), 'Shift-Tab':liftListItem(nodes.list_item),
       }),
       keymap(baseKeymap), tableEditing(),
-    ], status => {
+    ]
+    function publish(status: WikiSyncStatus) {
       const current = view.current
       if (current) {
         current.updateState(current.state.apply(current.state.tr
           .setMeta('wiki-presence-revision', Number(status.revision)).setMeta(presence,status.viewers)))
-        updateTextRange(current)
       }
-      if (status.draft) setDraft(status.draft)
+      setStatus(status)
+      if (status.mode) setMode(status.mode)
       options.current.onStatus(status)
-    }, () => options.current.onRevoked())
+    }
+    const revoked = () => options.current.onRevoked()
+    const synchronizer = page
+      ? new WikiCollaboration(accountId,{spaceId,pageId:page.id},plugins,publish,revoked)
+      : new SpaceWikiSession(space,plugins,publish,updated => options.current.onSpaceChanged?.(updated),revoked)
+    const snapshot = page ?? {revision:space.metadataRevision,markdown}
     session.current = synchronizer
     const current = new EditorView(editor.current, {
-      state:synchronizer.state(page), editable:() => options.current.editable,
-      attributes:{class:'wiki-prose',role:'textbox','aria-label':'页面正文','aria-multiline':'true',tabindex:'0'},
+      state:synchronizer.state(snapshot), editable:() => options.current.editable,
+      attributes:() => ({class:'wiki-prose',role:'textbox','aria-label':page ? '页面正文' : '空间正文','aria-multiline':'true',
+        'aria-readonly':String(!options.current.editable),tabindex:'0'}),
       nodeViews:{list_item:taskNodeView,image:imageNodeView},
       dispatchTransaction(transaction) {
         const previous = current.state
@@ -278,7 +327,6 @@ export default function KnowledgeEditor({ref, page, accountId, editable, onStatu
           }
         }
         current.updateState(next)
-        updateTextRange(current)
         synchronizer.changed()
       },
       handleKeyDown(view, event) {
@@ -288,27 +336,7 @@ export default function KnowledgeEditor({ref, page, accountId, editable, onStatu
           setLink(true)
           return true
         }
-        if (event.metaKey || event.ctrlKey || event.altKey) return false
-        const {empty,$from} = view.state.selection
-        if (event.key === '/' && empty && $from.parent.type === nodes.paragraph && !$from.parent.textContent) {
-          setInline('blocks')
-          return true
-        }
-        if (event.key === '@' && empty && $from.parent.isTextblock && $from.parent.type !== nodes.code_block) {
-          const offset = $from.parentOffset
-          if (offset === 0 || /\s/u.test($from.parent.textBetween(offset - 1,offset,undefined,' '))) {
-            setInline('reference')
-            return true
-          }
-        }
         return false
-      },
-      handleDOMEvents: {
-        focus(view) {updateTextRange(view);return false},
-        blur(_view,event) {
-          if (!(event.relatedTarget instanceof Element && event.relatedTarget.closest('.wiki-editor-selection-tools'))) setRange(undefined)
-          return false
-        },
       },
       handleClick(view, _pos, event) {
         const target = event.target instanceof Element ? event.target.closest('a') : null
@@ -322,36 +350,65 @@ export default function KnowledgeEditor({ref, page, accountId, editable, onStatu
       },
     })
     view.current = current
-    synchronizer.connect(current)
+    synchronizer.connect(current,snapshot,options.current.mode)
     return () => {
       synchronizer.close()
       current.destroy()
       view.current = null
       session.current = null
     }
-  }, [accountId,page.id, page.spaceId, report])
+  }, [accountId,pageId,spaceId,report])
 
-  useEffect(() => {view.current?.setProps({editable:() => editable})}, [editable])
+  useEffect(() => {view.current?.setProps({editable:() => renderEditable})}, [renderEditable])
+  useEffect(() => {
+    if (space && session.current instanceof SpaceWikiSession) session.current.observeSpace(space)
+  }, [space])
 
   useImperativeHandle(ref, () => ({
-    markdown: () => view.current ? serializeWikiMarkdown(view.current.state.doc) : page.markdown,
-    openSource,
+    markdown: () => session.current?.markdown() ?? Promise.resolve(markdown),
     insertAttachment(file) {
-      if (!view.current || !editable) return
-      const href = knowledgeAttachmentHref({spaceId:page.spaceId,pageId:page.id},file.id)
-      if (/^image\/(png|jpeg|webp|gif|avif)$/.test(file.contentType)) {
-        view.current.dispatch(view.current.state.tr.replaceSelectionWith(nodes.image.create({src:href,alt:file.name})).scrollIntoView())
-        view.current.focus()
-      } else insertLink(view.current,href,file.name)
+      if (!editable || !pageId) return
+      const href = knowledgeAttachmentHref({spaceId,pageId},file.id)
+      const image = /^image\/(png|jpeg|webp|gif|avif)$/.test(file.contentType)
+      const current = view.current
+      if (!rendered) insertSourceLink(href,file.name,image)
+      else if (current && image) {
+        current.dispatch(current.state.tr.replaceSelectionWith(nodes.image.create({src:href,alt:file.name})).scrollIntoView())
+        current.focus()
+      } else if (current) insertLink(current,href,file.name)
     },
-    insertLink(route,title) {if (view.current && editable) insertLink(view.current,knowledgePath(route),title)},
-  }), [editable, page])
+    insertLink(route,title) {
+      if (editable) addLink(knowledgePath(route),title)
+    },
+  }))
 
-  function updateTextRange(current: EditorView) {
-    const selection = current.state.selection
-    const next = current.editable && current.hasFocus() && !current.composing && selection instanceof TextSelection && !selection.empty
-      ? {from:selection.from,to:selection.to} : undefined
-    setRange(previous => previous?.from === next?.from && previous?.to === next?.to ? previous : next)
+  function insertSourceLink(href: string, title: string, image = false) {
+    const field = sourceInput.current
+    if (!field) return
+    const {value,from,to} = readSourceRange(field)
+    applySourceEdit(field,{from,to,text:markdownLink(href,title || value.slice(from,to) || href,image)})
+  }
+
+  function addLink(href: string, title: string) {
+    if (!rendered) insertSourceLink(href,title)
+    else if (view.current) insertLink(view.current,href,title)
+  }
+
+  function editSource(value: string) {
+    session.current?.editSource(value)
+  }
+
+  function applySourceEdit(field: HTMLTextAreaElement, {from,to,text,selectFrom = from + text.length,selectTo = selectFrom}: SourceEdit) {
+    field.focus({preventScroll:true})
+    if (field.value.slice(from,to) !== text) {
+      field.setSelectionRange(from,to)
+      // Use the browser's edit command so toolbar edits enter the same undo history as typing.
+      if (document.activeElement !== field || !document.execCommand(text ? 'insertText' : 'delete',false,text)) {
+        field.setRangeText(text,from,to)
+        editSource(field.value)
+      }
+    }
+    field.setSelectionRange(selectFrom,selectTo)
   }
 
   function apply(command: Command) {
@@ -361,124 +418,175 @@ export default function KnowledgeEditor({ref, page, accountId, editable, onStatu
     current.focus()
   }
 
-  function position(from: number, to = from) {
-    const current = view.current
-    if (!current || to > current.state.doc.content.size) return
-    try {
-      const head = current.coordsAtPos(from)
-      const end = from === to ? head : current.coordsAtPos(to)
-      return {top:Math.min(head.top,end.top),bottom:Math.max(head.bottom,end.bottom),
-        left:Math.min(head.left,end.left),right:Math.max(head.right,end.right)}
-    } catch {return undefined}
+  function openReference() {
+    if (!tools || switching) return
+    referencePicked.current = false
+    setReference(tools.anchor)
   }
 
-  function startInline(kind: EditorPopupKind) {
-    setTools(undefined)
-    setInline(kind)
+  function closeReference() {
+    const picked = referencePicked.current
+    setReference(undefined)
+    window.requestAnimationFrame(() => {
+      if (!picked && reference?.isConnected) reference.focus({preventScroll:true})
+      else if (rendered) view.current?.focus()
+      else sourceInput.current?.focus({preventScroll:true})
+    })
   }
 
-  function itemsFor(commands: EditorCommand[]): EditorPopupItem[] {
-    return commands.map(({label,icon,command}) => ({id:label,label,icon,action:() => apply(command)}))
+  function itemsFor(commands: EditorCommand[], inTableMenu = false) {
+    const field = sourceInput.current
+    const range = !rendered && field ? readSourceRange(field) : undefined
+    const table = inTableMenu && range ? findWikiSourceTable(range) : undefined
+    return commands.map(({label,icon:Icon,command,source}) => ({
+      id:label, label, icon:<Icon aria-hidden="true" />,
+      disabled:!rendered && (!range || (typeof source === 'function' && !source(range,table))),
+      action:() => {
+        if (rendered) {
+          apply(command)
+          return
+        }
+        const current = sourceInput.current
+        if (!editable || switching || !current) return
+        if (typeof source === 'string') {
+          current.focus({preventScroll:true})
+          document.execCommand(source)
+          return
+        }
+        const selection = readSourceRange(current)
+        const edit = source(selection,inTableMenu ? findWikiSourceTable(selection) : undefined)
+        if (edit) applySourceEdit(current,edit)
+      },
+    }))
   }
 
-  const insertionItems: EditorPopupItem[] = [
-    {id:'reference',label:'引用页面或空间',icon:Link2,action:() => startInline('reference')},
-    {id:'link',label:'插入链接',icon:Link2,action:() => setLink(true)},
-    {id:'upload',label:'上传附件',icon:Paperclip,action:() => onAttachment(false)},
-    ...itemsFor([divider]),
+  function copyMarkdown() {
+    void (session.current?.markdown() ?? Promise.resolve(markdown))
+      .then(text => navigator.clipboard.writeText(text)).catch(report)
+  }
+
+  const insertionItems = [
+    {id:'reference',label:'引用页面或空间',icon:<Link2 aria-hidden="true" />,action:openReference},
+    {id:'link',label:'插入链接',icon:<Link2 aria-hidden="true" />,action:() => setLink(true)},
+    ...(onAttachment ? [{id:'upload',label:'上传附件',icon:<Paperclip aria-hidden="true" />,action:() => onAttachment(false)}] : []),
   ]
-  const menuItems = {
-    text:itemsFor(textCommands),
-    table:itemsFor(tableCommands),
-    insert:[{id:'blocks',label:'插入内容块',icon:Plus,action:() => startInline('blocks')},...insertionItems,
-      ...itemsFor([{label:'撤销',icon:Undo2,command:undo},{label:'重做',icon:Redo2,command:redo}])],
+  function menuItems(group: ToolGroup) {
+    if (group === 'text') return itemsFor(textCommands)
+    if (group === 'table') return itemsFor(tableCommands,true)
+    return [...insertionItems,...itemsFor(blockCommands),
+      {id:'copy',label:'复制 Markdown',icon:<Copy aria-hidden="true" />,action:copyMarkdown}]
   }
 
-  function openSource() {
-    const current = view.current
-    if (!current) return
+  async function chooseMode(next: WikiEditorMode) {
+    const current = session.current
+    if (!current || switching) return false
+    if (next === mode) return true
     setTools(undefined)
-    setInline(undefined)
-    setSourceError('')
-    setMarkdown({source:serializeWikiMarkdown(current.state.doc),revision:getVersion(current.state)})
-  }
-  function saveSource() {
-    const current = view.current
-    if (!markdown || !current) return
-    if (getVersion(current.state) !== markdown.revision || sendableSteps(current.state)) {
-      setSourceError('页面已更新，请复制草稿后重新打开 Markdown。')
-      return
-    }
+    setSwitching(true)
     try {
-      const document = parseWikiMarkdown(markdown.source)
-      if (new TextEncoder().encode(markdown.source).length > maxWikiMarkdownBytes) throw new Error('too long')
-      current.dispatch(current.state.tr.replaceWith(0,current.state.doc.content.size,document.content))
-      setMarkdown(undefined)
-    } catch {
-      setSourceError('无法处理这段 Markdown。请检查内容和页面大小。')
+      if (!(await current.switchMode(next)) || session.current !== current) return false
+      setMode(next)
+      try {localStorage.setItem(modeStorageKey,next)} catch {}
+      return true
+    } catch (reason) {
+      if (session.current === current) report(reason)
+      return false
+    } finally {
+      if (session.current === current) setSwitching(false)
     }
   }
   function menuButton(group: ToolGroup, Icon: LucideIcon) {
     return <button type="button" aria-label={menuLabels[group]} title={menuLabels[group]} aria-haspopup="menu"
-      aria-expanded={tools?.group === group} onMouseDown={event => event.preventDefault()} onClick={event => {
-        setInline(undefined)
+      aria-expanded={tools?.group === group} disabled={switching} onMouseDown={event => event.preventDefault()} onClick={event => {
         setTools(tools?.group === group ? undefined : {group,anchor:event.currentTarget})
       }}><Icon aria-hidden="true" /></button>
   }
 
+  const draft = status?.draft
+  const source = status?.source
+  const conflict = status?.conflict ?? source?.conflict
   return <>
-    {editable && toolbar && createPortal(<div className="wiki-editor-tools" role="toolbar" aria-label="页面排版">
-      {menuButton('text',Type)}
-      <button type="button" aria-label="插入图片" title="插入图片" onMouseDown={event => event.preventDefault()} onClick={() => onAttachment(true)}>
-        <Image aria-hidden="true" />
-      </button>
-      {menuButton('table',Table2)}
-      {menuButton('insert',Plus)}
+    {toolbar && createPortal(<div className="wiki-editor-toolbar">
+      <div className="wiki-editor-modes" role="group" aria-label="正文模式" aria-busy={switching}>
+        {editorModes.map(([value,label]) => <button key={value} type="button" aria-pressed={mode === value}
+          aria-disabled={switching} onClick={() => void chooseMode(value)}>{label}</button>)}
+      </div>
+      <div className="wiki-editor-tools" role="group" aria-label={editable ? '页面排版' : '正文工具'}>
+        {editable && menuButton('text',Type)}
+        {editable && onAttachment && <button type="button" aria-label="插入图片" title="插入图片" disabled={switching}
+          onMouseDown={event => event.preventDefault()} onClick={() => onAttachment(true)}>
+          <Image aria-hidden="true" />
+        </button>}
+        {editable && menuButton('table',Table2)}
+        {editable && menuButton('insert',Plus)}
+        {!editable && <button type="button" aria-label="复制 Markdown" title="复制 Markdown" onClick={copyMarkdown}><Copy aria-hidden="true" /></button>}
+      </div>
     </div>,toolbar)}
     {editable && tools && <SidebarMenu anchor={tools.anchor} label={menuLabels[tools.group]} close={() => setTools(undefined)} compact
-      items={menuItems[tools.group].map(({id,label,icon:Icon,action}) => ({id,label,icon:<Icon aria-hidden="true" />,
-        action:() => {setTools(undefined);action()}}))} />}
-    {draft && <div className="wiki-state" role="status">服务器恢复了页面版本，先前的本地编辑已保留。
-      <button type="button" className="chip" onClick={() => {
-        setMarkdown({source:draft,revision:getVersion(view.current!.state)})
-        session.current?.clearDraft()
-        setDraft('')
-      }}>查看本地草稿</button></div>}
-    <div className="wiki-editor-mount" ref={editor} />
-    {editable && range && !inline && !tools && !link && !markdown && <EditorPopover className="wiki-editor-selection-tools"
-      anchor={() => position(range.from,range.to)} above close={() => setRange(undefined)}>
-      <div className="wiki-editor-selection-actions" role="toolbar" aria-label="所选文字工具">
-        {textCommands.slice(0,2).map(({label,icon:Icon,command}) => <button type="button" key={label} aria-label={label} title={label}
-          onMouseDown={event => event.preventDefault()} onClick={() => apply(command)}><Icon aria-hidden="true" /></button>)}
-        <button type="button" aria-label="插入链接" title="插入链接" onMouseDown={event => event.preventDefault()} onClick={() => setLink(true)}>
-          <Link2 aria-hidden="true" />
-        </button>
+      items={menuItems(tools.group).map(item => ({...item,
+        action:() => {setTools(undefined);item.action()}}))} />}
+    {draft !== undefined && <div className="wiki-state wiki-editor-notice">
+      <p role="status">服务器恢复了页面版本，先前的本地编辑已保留。</p>
+      <button type="button" className="chip" onClick={() => setRecovery(true)}>查看本地草稿</button>
+    </div>}
+    {status?.error && status.dirty && editable && !conflict && <div className="wiki-editor-notice">
+      <button type="button" className="chip" onClick={() => session.current?.retry()}>重试保存</button>
+    </div>}
+    {conflict && <div className="wiki-editor-notice">
+      <p role="alert">服务器上有更新。你可以采用最新原文，或核对后保存下方的草稿。</p>
+      <details><summary>查看服务器原文</summary><pre>{conflict.markdown}</pre></details>
+      <div className="wiki-editor-notice-actions">
+        <button type="button" className="chip" disabled={!editable} onClick={() => session.current?.resolveConflict(true)}>采用服务器原文</button>
+        <button type="button" className="chip" disabled={!editable} onClick={() => session.current?.resolveConflict(false)}>保存当前草稿</button>
       </div>
-    </EditorPopover>}
-    {editable && inline && <EditorSuggestions key={inline} kind={inline} anchor={() => position(view.current?.state.selection.head ?? 0)}
-      commands={[...itemsFor([...textCommands,insertTable]),...insertionItems,
-        {id:'image',label:'插入图片',icon:Image,action:() => onAttachment(true)}]}
-      pick={item => {if (view.current) insertLink(view.current,knowledgePath(item),item.title)}}
-      dismiss={focus => {setInline(undefined);if (focus) view.current?.focus()}} />}
+    </div>}
+    <div className="wiki-editor-mount" ref={editor} hidden={!rendered} />
+    {!rendered && <div className="wiki-editor-mount wiki-source-editor">
+      <textarea ref={sourceInput} className="wiki-prose wiki-source-input" aria-label="Markdown 正文"
+        value={source?.markdown ?? markdown} readOnly={!editable || switching} spellCheck={false} autoCapitalize="off"
+        placeholder={editable ? '输入 Markdown…' : undefined}
+        onChange={event => editSource(event.target.value)}
+        onCompositionStart={() => session.current?.composeSource(true)}
+        onCompositionEnd={() => session.current?.composeSource(false)}
+        onKeyDown={event => {
+          if (event.nativeEvent.isComposing || event.key === 'Process' || !editable || switching) return
+          if (event.key === 'k' && (event.metaKey || event.ctrlKey)) {
+            event.preventDefault()
+            event.stopPropagation()
+            setLink(true)
+          }
+        }} />
+    </div>}
+    {editable && reference && <KnowledgePicker title="引用页面或空间" pick={item => {
+      referencePicked.current = true
+      addLink(knowledgePath(item),item.title)
+    }} close={closeReference} />}
     {link && <Dialog title="插入链接" close={() => setLink(false)}>
       <form className="work-form" onSubmit={event => {
         event.preventDefault()
         const values = new FormData(event.currentTarget)
         const href = String(values.get('href')).trim()
         if (!safeWikiURL(href)) return report(new Error('链接地址无效'))
-        if (view.current) insertLink(view.current,href,String(values.get('title') || ''))
+        addLink(href,String(values.get('title') || ''))
         setLink(false)
       }}><label>链接地址<input name="href" autoFocus required /></label><label>显示文字<input name="title" /></label>
         <div className="dialog-actions"><button className="primary">插入链接</button></div>
       </form>
     </Dialog>}
-    {markdown && <Dialog title="页面 Markdown" close={() => setMarkdown(undefined)} className="wiki-source-dialog">
-      <label className="work-form">Markdown 正文<textarea rows={16} value={markdown.source} readOnly={!editable}
-        onChange={event => setMarkdown({...markdown,source:event.target.value})} /></label>
-      {sourceError && <p role="alert">{sourceError}</p>}
+    {recovery && draft !== undefined && <Dialog title="本地正文草稿" close={() => setRecovery(false)} className="wiki-source-dialog">
+      <label className="work-form">Markdown 草稿<textarea rows={12} value={draft} readOnly /></label>
       <div className="dialog-actions">
-        <button type="button" className="chip" onClick={() => void navigator.clipboard.writeText(markdown.source).catch(report)}>复制 Markdown</button>
-        {editable && <button type="button" className="primary" onClick={saveSource}>应用 Markdown</button>}
+        <button type="button" className="chip" onClick={() => {
+          session.current?.clearDraft?.()
+          setRecovery(false)
+        }}>舍弃草稿</button>
+        <button type="button" className="chip" onClick={() => void navigator.clipboard.writeText(draft).catch(report)}>复制 Markdown</button>
+        {editable && <button type="button" className="primary" disabled={switching} onClick={() => void chooseMode('source').then(changed => {
+          if (!changed) return
+          session.current?.changeSource(draft)
+          session.current?.clearDraft?.()
+          setRecovery(false)
+        })}>应用草稿</button>}
       </div>
     </Dialog>}
   </>

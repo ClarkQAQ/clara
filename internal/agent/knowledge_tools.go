@@ -86,7 +86,7 @@ func knowledgeExpansionBudget(language model.LanguageModel, request requestPromp
 	for _, item := range request.tools {
 		tools = append(tools, item.Info())
 	}
-	estimate, err := prompt.Measure(request.system, messages, tools)
+	estimate, err := prompt.Measure("", messages, tools)
 	if err != nil {
 		return 0
 	}

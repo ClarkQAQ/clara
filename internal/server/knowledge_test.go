@@ -19,6 +19,186 @@ import (
 	"connectrpc.com/connect"
 )
 
+func TestKnowledgeRPCSpaceMarkdown(t *testing.T) {
+	fixture := testLibrary(t, 0)
+	service := knowledge.New(fixture.app.Auth.DB, fixture.app.Blobs)
+	fixture.app.Knowledge = service
+	host := httptest.NewServer(fixture.app.Handler(fixture.app.Auth.Config))
+	defer host.Close()
+	client := clarav1connect.NewKnowledgeSpacesServiceClient(host.Client(), host.URL+"/api/rpc", connect.WithProtoJSON())
+	ctx := t.Context()
+	const description = "目录摘要"
+	created, err := client.CreateSpace(ctx, wikiRequest(fixture, "one", &v1.CreateKnowledgeSpaceRequest{Name: "团队手册", Description: description}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	key := &v1.KnowledgeSpaceKey{SpaceId: created.Msg.Id}
+	initial, err := client.GetSpace(ctx, wikiRequest(fixture, "one", key))
+	if err != nil || initial.Msg.Markdown == nil || initial.Msg.GetMarkdown() != "" {
+		t.Fatalf("initial space detail: %+v, %v", initial, err)
+	}
+
+	const agentSource = "~~~sh`legacy\nprintf hi\n~~~\n"
+	name := "/" + key.SpaceId + "/space.md"
+	_, digest, err := service.StorageRead(ctx, "one", name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw := []byte("---\ntype: Knowledge Space\ntitle: 团队手册\ndescription: " + description + "\ncustom: agent-metadata\n---\n" + agentSource)
+	if err := service.StorageWrite(ctx, "one", name, raw, false, true, digest, "agent-space-edit"); err != nil {
+		t.Fatal(err)
+	}
+	afterAgent, err := client.GetSpace(ctx, wikiRequest(fixture, "one", key))
+	if err != nil || afterAgent.Msg.GetMarkdown() != agentSource || afterAgent.Msg.MetadataRevision <= initial.Msg.MetadataRevision {
+		t.Fatalf("agent source and version: %+v, %v", afterAgent, err)
+	}
+	list, err := client.ListSpaces(ctx, wikiRequest(fixture, "one", &v1.ListKnowledgeSpacesRequest{}))
+	if err != nil || len(list.Msg.Spaces) != 1 || list.Msg.Spaces[0].Markdown != nil || list.Msg.Spaces[0].Description != description {
+		t.Fatalf("summary should return only space metadata: %+v, %v", list, err)
+	}
+
+	const newName = "发布手册"
+	update := func(actor string, base *int64, markdown *string) (*connect.Response[v1.KnowledgeSpace], error) {
+		return client.UpdateSpace(ctx, wikiRequest(fixture, actor, &v1.UpdateKnowledgeSpaceRequest{
+			SpaceId: key.SpaceId, Name: newName, Description: description, BaseMetadataRevision: base, Markdown: markdown,
+		}))
+	}
+	source := "发布流程\r\n========\r\n\r\n* 验证\r\n\r\n"
+	if _, err := update("one", nil, &source); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("source with missing base returned %v", err)
+	}
+	if _, err := update("one", &initial.Msg.MetadataRevision, &source); connect.CodeOf(err) != connect.CodeAborted {
+		t.Fatalf("source with stale base returned %v", err)
+	}
+	if _, err := client.InviteMember(ctx, wikiRequest(fixture, "one", &v1.InviteKnowledgeMemberRequest{
+		SpaceId: key.SpaceId, Email: "two@library.test", Role: "editor",
+	})); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := client.RespondToInvite(ctx, wikiRequest(fixture, "two", &v1.RespondToKnowledgeInviteRequest{SpaceId: key.SpaceId, Accept: true})); err != nil {
+		t.Fatal(err)
+	}
+	sharedSpace, err := client.GetSpace(ctx, wikiRequest(fixture, "two", key))
+	if err != nil || sharedSpace.Msg.GetMarkdown() != agentSource {
+		t.Fatalf("member should see source: %+v, %v", sharedSpace, err)
+	}
+	if _, err := update("two", &afterAgent.Msg.MetadataRevision, &source); connect.CodeOf(err) != connect.CodePermissionDenied {
+		t.Fatalf("editor source update returned %v", err)
+	}
+
+	renamed, err := update("one", &afterAgent.Msg.MetadataRevision, nil)
+	if err != nil || renamed.Msg.Name != newName || renamed.Msg.GetMarkdown() != agentSource {
+		t.Fatalf("metadata-only update should preserve legacy source: %+v, %v", renamed, err)
+	}
+	for _, invalid := range []string{"\x00", strings.Repeat("a", knowledge.MaxMarkdownBytes+1), agentSource + "changed"} {
+		if _, err := update("one", &renamed.Msg.MetadataRevision, &invalid); connect.CodeOf(err) != connect.CodeInvalidArgument {
+			t.Fatalf("invalid Markdown was not rejected: %v", err)
+		}
+	}
+	saved, err := update("one", &renamed.Msg.MetadataRevision, &source)
+	if err != nil || saved.Msg.GetMarkdown() != source || saved.Msg.Description != description {
+		t.Fatalf("saved Markdown: %+v, %v", saved, err)
+	}
+	stored, _, err := service.StorageRead(ctx, "one", name)
+	if err != nil || !strings.HasSuffix(string(stored), "---\n"+source) || !strings.Contains(string(stored), "custom: agent-metadata\n") {
+		t.Fatalf("space.md lost content or metadata: %q, %v", stored, err)
+	}
+	empty := ""
+	cleared, err := update("one", &saved.Msg.MetadataRevision, &empty)
+	if err != nil || cleared.Msg.Markdown == nil || cleared.Msg.GetMarkdown() != "" || cleared.Msg.Description != description {
+		t.Fatalf("clear should keep only the metadata: %+v, %v", cleared, err)
+	}
+}
+
+func TestKnowledgeRPCMarkdownSource(t *testing.T) {
+	fixture := testLibrary(t, 0)
+	fixture.app.Knowledge = knowledge.New(fixture.app.Auth.DB, fixture.app.Blobs)
+	host := httptest.NewServer(fixture.app.Handler(fixture.app.Auth.Config))
+	defer host.Close()
+	client := clarav1connect.NewKnowledgeSpacesServiceClient(host.Client(), host.URL+"/api/rpc")
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+
+	space, err := client.CreateSpace(ctx, wikiRequest(fixture, "one", &v1.CreateKnowledgeSpaceRequest{Name: "团队手册"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	created, err := client.CreatePage(ctx, wikiRequest(fixture, "one", &v1.CreateKnowledgePageRequest{
+		SpaceId: space.Msg.Id, Title: "部署手册", Description: "发布说明", Tags: []string{"流程"},
+		Markdown: "# 发布说明\n\n- 回滚\n\n[入口](https://example.com)",
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	page := created.Msg
+	stream, err := client.WatchPage(ctx, wikiRequest(fixture, "one", &v1.WatchKnowledgePageRequest{
+		SpaceId: page.SpaceId, PageId: page.Id, ClientId: "one:legacy-tab", AfterRevision: page.Revision,
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stream.Close()
+	if !stream.Receive() || stream.Msg().GetPresence() == nil {
+		t.Fatalf("initial stream presence: %v", stream.Err())
+	}
+
+	source := "发布说明\n========\n\n* 回滚\n\n[入口][release]\n\n[release]: https://example.com\n\n"
+	apply := func(operation string, base int64, markdown *string, steps []string) (*connect.Response[v1.ApplyKnowledgePageStepsResponse], error) {
+		return client.ApplyPageSteps(ctx, wikiRequest(fixture, "one", &v1.ApplyKnowledgePageStepsRequest{
+			SpaceId: page.SpaceId, PageId: page.Id, BaseRevision: base, ClientId: "one:source-tab",
+			OperationId: operation, Markdown: markdown, StepsJson: steps,
+		}))
+	}
+	if _, err := apply("mixed-edit", page.Revision, &source, []string{`{"stepType":"replace","from":0,"to":0}`}); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("mixed editing modes returned %v", err)
+	}
+	if _, err := apply("missing-edit", page.Revision, nil, nil); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("missing editing mode returned %v", err)
+	}
+	applied, err := apply("save-source", page.Revision, &source, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved := applied.Msg.GetPage()
+	if saved.GetMarkdown() != source || saved.GetDocumentJson() != page.DocumentJson || saved.GetRevision() != page.Revision+1 {
+		t.Fatalf("source-only formatting should advance the revision of an equivalent document: %+v", saved)
+	}
+	if !stream.Receive() || stream.Msg().GetBatch().GetToRevision() != saved.Revision {
+		t.Fatalf("legacy stream did not receive the source edit: %+v, %v", stream.Msg(), stream.Err())
+	}
+	key := &v1.KnowledgePageKey{SpaceId: page.SpaceId, PageId: page.Id}
+	reloaded, err := client.GetPage(ctx, wikiRequest(fixture, "one", key))
+	if err != nil || reloaded.Msg.Markdown != source || reloaded.Msg.Description != page.Description || !slices.Equal(reloaded.Msg.Tags, page.Tags) {
+		t.Fatalf("stored source or metadata changed: %+v, %v", reloaded, err)
+	}
+	replayed, err := apply("save-source", page.Revision, &source, nil)
+	if err != nil || replayed.Msg.Page.Revision != saved.Revision {
+		t.Fatalf("idempotent source retry: %+v, %v", replayed, err)
+	}
+	empty := ""
+	if _, err := apply("save-source", page.Revision, &empty, nil); connect.CodeOf(err) != connect.CodeAborted {
+		t.Fatalf("reused operation with different source returned %v", err)
+	}
+	if _, err := apply("stale-edit", page.Revision, &empty, nil); connect.CodeOf(err) != connect.CodeAborted {
+		t.Fatalf("stale source edit returned %v", err)
+	}
+	cleared, err := apply("clear-source", saved.Revision, &empty, nil)
+	if err != nil || cleared.Msg.Page.Markdown != "" || cleared.Msg.Page.Revision != saved.Revision+1 {
+		t.Fatalf("explicit empty source did not clear the page: %+v, %v", cleared, err)
+	}
+	oversize := strings.Repeat("a", knowledge.MaxMarkdownBytes+1)
+	if _, err := apply("large-edit", cleared.Msg.Page.Revision, &oversize, nil); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("oversize source returned %v", err)
+	}
+	const prefix = "a***\n\n```text\n"
+	const suffix = "\n```"
+	withinLimit := prefix + strings.Repeat("a", knowledge.MaxMarkdownBytes-len(prefix)-len(suffix)) + suffix
+	updated, err := apply("escaped-source", cleared.Msg.Page.Revision, &withinLimit, nil)
+	if err != nil || updated.Msg.Page.Markdown != withinLimit {
+		t.Fatalf("source is within the limit before serialization: %v", err)
+	}
+}
+
 func TestKnowledgeRPCSharingAndLiveRevocation(t *testing.T) {
 	fixture := testLibrary(t, 0)
 	fixture.app.Knowledge = knowledge.New(fixture.app.Auth.DB, fixture.app.Blobs)

@@ -135,7 +135,6 @@ func (s *Service) AgentModel(ctx context.Context, account, alias, _ string) (mod
 	options := []provider.Option{
 		provider.WithBaseURL("http://clara-gateway.internal/v1"),
 		provider.WithAPI(provider.APIResponses),
-		provider.WithSystemInstructions(true),
 		provider.WithHTTPClient(&http.Client{Transport: handlerTransport{http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			s.execute(w, r, account, true, nil)
 		})}}),
@@ -198,11 +197,27 @@ func (m *agentModel) prepare(call model.Call) model.Call {
 }
 
 func (m *agentModel) Generate(ctx context.Context, call model.Call) (*model.Response, error) {
-	return m.LanguageModel.Generate(ctx, m.prepare(call))
+	ctx, capture := captureFailure(ctx)
+	response, err := m.LanguageModel.Generate(ctx, m.prepare(call))
+	return response, capture.wrap(err)
 }
 
 func (m *agentModel) Stream(ctx context.Context, call model.Call) (model.StreamResponse, error) {
-	return m.LanguageModel.Stream(ctx, m.prepare(call))
+	ctx, capture := captureFailure(ctx)
+	stream, err := m.LanguageModel.Stream(ctx, m.prepare(call))
+	if err != nil || stream == nil {
+		return stream, capture.wrap(err)
+	}
+	return func(yield func(model.StreamPart) bool) {
+		for part := range stream {
+			if part.Type == model.StreamPartTypeError {
+				part.Error = capture.wrap(part.Error)
+			}
+			if !yield(part) {
+				return
+			}
+		}
+	}, nil
 }
 
 func (s *Service) model(ctx context.Context, id string, internal bool) (Model, error) {

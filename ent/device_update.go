@@ -99,6 +99,34 @@ func (_u *DeviceUpdate) SetNillableFingerprint(v *string) *DeviceUpdate {
 	return _u
 }
 
+// SetKeyID sets the "key_id" field.
+func (_u *DeviceUpdate) SetKeyID(v string) *DeviceUpdate {
+	_u.mutation.SetKeyID(v)
+	return _u
+}
+
+// SetNillableKeyID sets the "key_id" field if the given value is not nil.
+func (_u *DeviceUpdate) SetNillableKeyID(v *string) *DeviceUpdate {
+	if v != nil {
+		_u.SetKeyID(*v)
+	}
+	return _u
+}
+
+// SetJumpAlias sets the "jump_alias" field.
+func (_u *DeviceUpdate) SetJumpAlias(v string) *DeviceUpdate {
+	_u.mutation.SetJumpAlias(v)
+	return _u
+}
+
+// SetNillableJumpAlias sets the "jump_alias" field if the given value is not nil.
+func (_u *DeviceUpdate) SetNillableJumpAlias(v *string) *DeviceUpdate {
+	if v != nil {
+		_u.SetJumpAlias(*v)
+	}
+	return _u
+}
+
 // SetEnabled sets the "enabled" field.
 func (_u *DeviceUpdate) SetEnabled(v bool) *DeviceUpdate {
 	_u.mutation.SetEnabled(v)
@@ -145,6 +173,55 @@ func (_u *DeviceUpdate) SetNillableConnected(v *bool) *DeviceUpdate {
 	if v != nil {
 		_u.SetConnected(*v)
 	}
+	return _u
+}
+
+// SetProbeFailure sets the "probe_failure" field.
+func (_u *DeviceUpdate) SetProbeFailure(v string) *DeviceUpdate {
+	_u.mutation.SetProbeFailure(v)
+	return _u
+}
+
+// SetNillableProbeFailure sets the "probe_failure" field if the given value is not nil.
+func (_u *DeviceUpdate) SetNillableProbeFailure(v *string) *DeviceUpdate {
+	if v != nil {
+		_u.SetProbeFailure(*v)
+	}
+	return _u
+}
+
+// SetProbeFailureAlias sets the "probe_failure_alias" field.
+func (_u *DeviceUpdate) SetProbeFailureAlias(v string) *DeviceUpdate {
+	_u.mutation.SetProbeFailureAlias(v)
+	return _u
+}
+
+// SetNillableProbeFailureAlias sets the "probe_failure_alias" field if the given value is not nil.
+func (_u *DeviceUpdate) SetNillableProbeFailureAlias(v *string) *DeviceUpdate {
+	if v != nil {
+		_u.SetProbeFailureAlias(*v)
+	}
+	return _u
+}
+
+// SetRevision sets the "revision" field.
+func (_u *DeviceUpdate) SetRevision(v int64) *DeviceUpdate {
+	_u.mutation.ResetRevision()
+	_u.mutation.SetRevision(v)
+	return _u
+}
+
+// SetNillableRevision sets the "revision" field if the given value is not nil.
+func (_u *DeviceUpdate) SetNillableRevision(v *int64) *DeviceUpdate {
+	if v != nil {
+		_u.SetRevision(*v)
+	}
+	return _u
+}
+
+// AddRevision adds value to the "revision" field.
+func (_u *DeviceUpdate) AddRevision(v int64) *DeviceUpdate {
+	_u.mutation.AddRevision(v)
 	return _u
 }
 
@@ -229,6 +306,12 @@ func (_u *DeviceUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if value, ok := _u.mutation.Fingerprint(); ok {
 		_spec.SetField(device.FieldFingerprint, field.TypeString, value)
 	}
+	if value, ok := _u.mutation.KeyID(); ok {
+		_spec.SetField(device.FieldKeyID, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.JumpAlias(); ok {
+		_spec.SetField(device.FieldJumpAlias, field.TypeString, value)
+	}
 	if value, ok := _u.mutation.Enabled(); ok {
 		_spec.SetField(device.FieldEnabled, field.TypeBool, value)
 	}
@@ -240,6 +323,18 @@ func (_u *DeviceUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.Connected(); ok {
 		_spec.SetField(device.FieldConnected, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.ProbeFailure(); ok {
+		_spec.SetField(device.FieldProbeFailure, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.ProbeFailureAlias(); ok {
+		_spec.SetField(device.FieldProbeFailureAlias, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Revision(); ok {
+		_spec.SetField(device.FieldRevision, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedRevision(); ok {
+		_spec.AddField(device.FieldRevision, field.TypeInt64, value)
 	}
 	if _u.mutation.AccountCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -362,6 +457,34 @@ func (_u *DeviceUpdateOne) SetNillableFingerprint(v *string) *DeviceUpdateOne {
 	return _u
 }
 
+// SetKeyID sets the "key_id" field.
+func (_u *DeviceUpdateOne) SetKeyID(v string) *DeviceUpdateOne {
+	_u.mutation.SetKeyID(v)
+	return _u
+}
+
+// SetNillableKeyID sets the "key_id" field if the given value is not nil.
+func (_u *DeviceUpdateOne) SetNillableKeyID(v *string) *DeviceUpdateOne {
+	if v != nil {
+		_u.SetKeyID(*v)
+	}
+	return _u
+}
+
+// SetJumpAlias sets the "jump_alias" field.
+func (_u *DeviceUpdateOne) SetJumpAlias(v string) *DeviceUpdateOne {
+	_u.mutation.SetJumpAlias(v)
+	return _u
+}
+
+// SetNillableJumpAlias sets the "jump_alias" field if the given value is not nil.
+func (_u *DeviceUpdateOne) SetNillableJumpAlias(v *string) *DeviceUpdateOne {
+	if v != nil {
+		_u.SetJumpAlias(*v)
+	}
+	return _u
+}
+
 // SetEnabled sets the "enabled" field.
 func (_u *DeviceUpdateOne) SetEnabled(v bool) *DeviceUpdateOne {
 	_u.mutation.SetEnabled(v)
@@ -408,6 +531,55 @@ func (_u *DeviceUpdateOne) SetNillableConnected(v *bool) *DeviceUpdateOne {
 	if v != nil {
 		_u.SetConnected(*v)
 	}
+	return _u
+}
+
+// SetProbeFailure sets the "probe_failure" field.
+func (_u *DeviceUpdateOne) SetProbeFailure(v string) *DeviceUpdateOne {
+	_u.mutation.SetProbeFailure(v)
+	return _u
+}
+
+// SetNillableProbeFailure sets the "probe_failure" field if the given value is not nil.
+func (_u *DeviceUpdateOne) SetNillableProbeFailure(v *string) *DeviceUpdateOne {
+	if v != nil {
+		_u.SetProbeFailure(*v)
+	}
+	return _u
+}
+
+// SetProbeFailureAlias sets the "probe_failure_alias" field.
+func (_u *DeviceUpdateOne) SetProbeFailureAlias(v string) *DeviceUpdateOne {
+	_u.mutation.SetProbeFailureAlias(v)
+	return _u
+}
+
+// SetNillableProbeFailureAlias sets the "probe_failure_alias" field if the given value is not nil.
+func (_u *DeviceUpdateOne) SetNillableProbeFailureAlias(v *string) *DeviceUpdateOne {
+	if v != nil {
+		_u.SetProbeFailureAlias(*v)
+	}
+	return _u
+}
+
+// SetRevision sets the "revision" field.
+func (_u *DeviceUpdateOne) SetRevision(v int64) *DeviceUpdateOne {
+	_u.mutation.ResetRevision()
+	_u.mutation.SetRevision(v)
+	return _u
+}
+
+// SetNillableRevision sets the "revision" field if the given value is not nil.
+func (_u *DeviceUpdateOne) SetNillableRevision(v *int64) *DeviceUpdateOne {
+	if v != nil {
+		_u.SetRevision(*v)
+	}
+	return _u
+}
+
+// AddRevision adds value to the "revision" field.
+func (_u *DeviceUpdateOne) AddRevision(v int64) *DeviceUpdateOne {
+	_u.mutation.AddRevision(v)
 	return _u
 }
 
@@ -522,6 +694,12 @@ func (_u *DeviceUpdateOne) sqlSave(ctx context.Context) (_node *Device, err erro
 	if value, ok := _u.mutation.Fingerprint(); ok {
 		_spec.SetField(device.FieldFingerprint, field.TypeString, value)
 	}
+	if value, ok := _u.mutation.KeyID(); ok {
+		_spec.SetField(device.FieldKeyID, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.JumpAlias(); ok {
+		_spec.SetField(device.FieldJumpAlias, field.TypeString, value)
+	}
 	if value, ok := _u.mutation.Enabled(); ok {
 		_spec.SetField(device.FieldEnabled, field.TypeBool, value)
 	}
@@ -533,6 +711,18 @@ func (_u *DeviceUpdateOne) sqlSave(ctx context.Context) (_node *Device, err erro
 	}
 	if value, ok := _u.mutation.Connected(); ok {
 		_spec.SetField(device.FieldConnected, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.ProbeFailure(); ok {
+		_spec.SetField(device.FieldProbeFailure, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.ProbeFailureAlias(); ok {
+		_spec.SetField(device.FieldProbeFailureAlias, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Revision(); ok {
+		_spec.SetField(device.FieldRevision, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedRevision(); ok {
+		_spec.AddField(device.FieldRevision, field.TypeInt64, value)
 	}
 	if _u.mutation.AccountCleared() {
 		edge := &sqlgraph.EdgeSpec{

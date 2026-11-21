@@ -14,6 +14,7 @@ import (
 
 	"clara-cloud/ent"
 	storedblob "clara-cloud/ent/blob"
+	"clara-cloud/ent/file"
 	"clara-cloud/ent/predicate"
 	"clara-cloud/ent/storagechange"
 	"clara-cloud/ent/storagegrant"
@@ -43,23 +44,26 @@ func (s *ScopedStore) Remove(ctx context.Context, account, name string, recursiv
 		return err
 	}
 	return s.writeAccount(ctx, account, s.kind != Space, func(tx *ent.Tx) error {
-		client := tx.Client()
-		entry, err := s.stat(ctx, client, account, name)
+		entry, err := s.stat(ctx, tx.Client(), account, name)
 		if err != nil {
 			return err
 		}
-		if entry.Mode.IsDir() && !recursive {
-			filter := descendantPaths(name + "/")
-			hasChildren, err := s.nodes(client, account).Where(filter).Exist(ctx)
-			if err != nil {
-				return err
-			}
-			if hasChildren {
-				return ErrDirectoryNotEmpty
-			}
+		if err := s.checkRecursiveRemove(ctx, tx.Client(), account, entry, recursive); err != nil {
+			return err
 		}
 		return s.removeTree(ctx, tx, account, entry)
 	})
+}
+
+func (s *ScopedStore) checkRecursiveRemove(ctx context.Context, client *ent.Client, account string, entry Entry, recursive bool) error {
+	if !entry.Mode.IsDir() || recursive {
+		return nil
+	}
+	hasChildren, err := s.nodes(client, account).Where(descendantPaths(entry.Path + "/")).Exist(ctx)
+	if err == nil && hasChildren {
+		return ErrDirectoryNotEmpty
+	}
+	return err
 }
 
 func (s *ScopedStore) removeTree(ctx context.Context, tx *ent.Tx, account string, entry Entry) error {
@@ -68,7 +72,8 @@ func (s *ScopedStore) removeTree(ctx context.Context, tx *ent.Tx, account string
 		return err
 	}
 	now := time.Now()
-	if s.kind == Space {
+	useTrash := s.kind == Space || s.kind == ConversationFiles
+	if useTrash {
 		if err := s.trashTree(ctx, tx, account, entry, entries, now); err != nil {
 			return err
 		}
@@ -81,7 +86,7 @@ func (s *ScopedStore) removeTree(ctx context.Context, tx *ent.Tx, account string
 			return err
 		}
 	}
-	if s.kind != Space {
+	if !useTrash {
 		return s.releaseBlobs(ctx, tx, fileDigests(entries), now.UnixMilli())
 	}
 	return nil
@@ -94,6 +99,9 @@ func (s *ScopedStore) trashTree(ctx context.Context, tx *ent.Tx, account string,
 	}
 	key := id.New("trash")
 	display := strings.ToValidUTF8(entry.Path, string(unicode.ReplacementChar))
+	if s.kind == ConversationFiles {
+		display = "/对话/" + path.Base(display)
+	}
 	if err := tx.TrashItem.Create().SetID(key).SetAccountID(account).SetKind(string(s.kind)).
 		SetPath(display).SetDirectory(entry.Mode.IsDir()).SetSize(size).
 		SetDeletedAt(now.UnixMilli()).SetExpiresAt(now.Add(s.retention).UnixMilli()).Exec(ctx); err != nil {
@@ -108,7 +116,8 @@ func (s *ScopedStore) trashTree(ctx context.Context, tx *ent.Tx, account string,
 			}
 			builders = append(builders, tx.TrashFile.Create().SetItemID(key).SetPath([]byte(item.Path)).
 				SetMode(int64(item.Mode)).SetModifiedAt(item.Modified.UnixMilli()).SetNillableDigest(item.digest).
-				SetNodeID(item.id).SetMeta(meta).SetMetaRevision(item.MetaRevision).SetSearchText(item.text))
+				SetNodeID(item.id).SetMeta(meta).SetMetaRevision(item.MetaRevision).SetSearchText(item.text).
+				SetOriginConversationID(item.originConversationID).SetOriginConversationTitle(item.originConversationTitle))
 		}
 		if err := tx.TrashFile.CreateBulk(builders...).Exec(ctx); err != nil {
 			return err
@@ -123,7 +132,7 @@ func (s *Store) ListTrash(ctx context.Context, account, cursor string, limit int
 	}
 	var items []TrashItem
 	err := s.db.Read(ctx, func(tx *ent.Tx) error {
-		query := tx.TrashItem.Query().Where(trashitem.AccountIDEQ(account), trashitem.KindEQ(string(Space)),
+		query := tx.TrashItem.Query().Where(trashitem.AccountIDEQ(account), recoverableTrashKind(),
 			trashitem.ExpiresAtGT(time.Now().UnixMilli()))
 		if cursor != "" {
 			query.Where(trashitem.IDLT(cursor))
@@ -134,7 +143,7 @@ func (s *Store) ListTrash(ctx context.Context, account, cursor string, limit int
 		}
 		for _, row := range rows {
 			name := row.Path
-			if !utf8.ValidString(name) || strings.ContainsRune(name, unicode.ReplacementChar) {
+			if row.Kind == string(Space) && (!utf8.ValidString(name) || strings.ContainsRune(name, unicode.ReplacementChar)) {
 				root, err := row.QueryTrashFiles().Order(ent.Asc(trashfile.FieldPath)).First(ctx)
 				if err == nil {
 					name = string(root.Path)
@@ -154,7 +163,7 @@ func (s *Store) ListTrash(ctx context.Context, account, cursor string, limit int
 
 func (s *Store) RestoreTrash(ctx context.Context, account, key string) error {
 	return s.writeAccount(ctx, account, false, func(tx *ent.Tx) error {
-		query := tx.TrashItem.Query().Where(trashitem.AccountIDEQ(account), trashitem.IDEQ(key), trashitem.KindEQ(string(Space)),
+		query := tx.TrashItem.Query().Where(trashitem.AccountIDEQ(account), trashitem.IDEQ(key), recoverableTrashKind(),
 			trashitem.ExpiresAtGT(time.Now().UnixMilli()))
 		if s.db.Dialect() == dialect.Postgres {
 			query.ForUpdate()
@@ -163,6 +172,7 @@ func (s *Store) RestoreTrash(ctx context.Context, account, key string) error {
 		if err != nil {
 			return fileError(err)
 		}
+		scope := s.Scope(Scope(item.Kind))
 		files, err := item.QueryTrashFiles().Order(ent.Asc(trashfile.FieldPath)).All(ctx)
 		if err != nil {
 			return err
@@ -171,17 +181,19 @@ func (s *Store) RestoreTrash(ctx context.Context, account, key string) error {
 		if len(files) > 0 {
 			name = string(files[0].Path)
 		}
-		if _, err := s.mutableTree(name); err != nil {
+		if _, err := scope.mutableTree(name); err != nil {
 			return err
 		}
-		if err := s.checkMissing(ctx, tx.Client(), account, name); err != nil {
+		if err := scope.checkMissing(ctx, tx.Client(), account, name); err != nil {
 			return err
 		}
-		if err := s.makeDirs(ctx, tx, account, path.Dir(name), 0755); err != nil {
-			if errors.Is(err, fs.ErrInvalid) {
-				return fs.ErrExist
+		if scope.kind == Space {
+			if err := scope.makeDirs(ctx, tx, account, path.Dir(name), 0755); err != nil {
+				if errors.Is(err, fs.ErrInvalid) {
+					return fs.ErrExist
+				}
+				return err
 			}
-			return err
 		}
 		entries := make([]fileEntry, 0, len(files))
 		for _, item := range files {
@@ -189,11 +201,16 @@ func (s *Store) RestoreTrash(ctx context.Context, account, key string) error {
 			entry.restore = true
 			entry.MetaRevision = item.MetaRevision
 			entry.text = item.SearchText
+			entry.originConversationID = item.OriginConversationID
+			entry.originConversationTitle = item.OriginConversationTitle
 			_ = json.Unmarshal(item.Meta, &entry.Meta)
 			entries = append(entries, entry)
 		}
-		if err := s.createFiles(ctx, tx, account, entries); err != nil {
+		if err := scope.createFiles(ctx, tx, account, entries); err != nil {
 			return err
+		}
+		if scope.kind == Space && item.Directory {
+			s.db.NotifyAccountActivityAfterCommit(tx, account)
 		}
 		return fileError(tx.TrashItem.DeleteOneID(key).Exec(ctx))
 	})
@@ -201,18 +218,22 @@ func (s *Store) RestoreTrash(ctx context.Context, account, key string) error {
 
 func (s *Store) PurgeTrash(ctx context.Context, account, key string) error {
 	return s.writeAccount(ctx, account, true, func(tx *ent.Tx) error {
-		return purgeTrash(ctx, tx, time.Now(), true, trashitem.AccountIDEQ(account), trashitem.IDEQ(key), trashitem.KindEQ(string(Space)))
+		return purgeTrash(ctx, tx, time.Now(), true, trashitem.AccountIDEQ(account), trashitem.IDEQ(key), recoverableTrashKind())
 	})
 }
 
 func (s *Store) ClearTrash(ctx context.Context, account string) error {
 	err := s.writeAccount(ctx, account, true, func(tx *ent.Tx) error {
-		return purgeTrash(ctx, tx, time.Now(), false, trashitem.AccountIDEQ(account), trashitem.KindEQ(string(Space)))
+		return purgeTrash(ctx, tx, time.Now(), false, trashitem.AccountIDEQ(account), recoverableTrashKind())
 	})
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
 	return err
+}
+
+func recoverableTrashKind() predicate.TrashItem {
+	return trashitem.KindIn(string(Space), string(ConversationFiles))
 }
 
 func (s *Store) PurgeExpiredTrash(ctx context.Context, now time.Time) error {
@@ -221,6 +242,14 @@ func (s *Store) PurgeExpiredTrash(ctx context.Context, now time.Time) error {
 			return err
 		}
 		if err := purgeTrash(ctx, tx, now, false, trashitem.ExpiresAtLTE(now.UnixMilli())); err != nil {
+			return err
+		}
+		staleUploads := file.And(file.KindEQ(string(ConversationFiles)), file.OriginConversationIDEQ(""),
+			file.ModifiedAtLTE(now.Add(-s.retention).UnixMilli()))
+		if _, err := tx.Blob.Update().Where(storedblob.HasFilesWith(staleUploads)).SetTouchedAt(now.UnixMilli()).Save(ctx); err != nil {
+			return err
+		}
+		if _, err := tx.File.Delete().Where(staleUploads).Exec(ctx); err != nil {
 			return err
 		}
 		_, err := tx.StorageChange.Delete().Where(storagechange.CreatedAtLT(now.Add(-s.retention).UnixMilli())).Exec(ctx)

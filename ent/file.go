@@ -44,6 +44,12 @@ type File struct {
 	SearchIndexed bool `json:"search_indexed,omitempty"`
 	// PathHash holds the value of the "path_hash" field.
 	PathHash []byte `json:"path_hash,omitempty"`
+	// OriginConversationID holds the value of the "origin_conversation_id" field.
+	OriginConversationID string `json:"origin_conversation_id,omitempty"`
+	// OriginConversationTitle holds the value of the "origin_conversation_title" field.
+	OriginConversationTitle string `json:"origin_conversation_title,omitempty"`
+	// AttachmentSubmissionKey holds the value of the "attachment_submission_key" field.
+	AttachmentSubmissionKey string `json:"attachment_submission_key,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the FileQuery when eager-loading is set.
 	Edges        FileEdges `json:"edges"`
@@ -94,7 +100,7 @@ func (*File) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullBool)
 		case file.FieldID, file.FieldMode, file.FieldModifiedAt, file.FieldMetaRevision:
 			values[i] = new(sql.NullInt64)
-		case file.FieldAccountID, file.FieldKind, file.FieldSearchPath, file.FieldDigest, file.FieldSearchText:
+		case file.FieldAccountID, file.FieldKind, file.FieldSearchPath, file.FieldDigest, file.FieldSearchText, file.FieldOriginConversationID, file.FieldOriginConversationTitle, file.FieldAttachmentSubmissionKey:
 			values[i] = new(sql.NullString)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -192,6 +198,24 @@ func (_m *File) assignValues(columns []string, values []any) error {
 			} else if value != nil {
 				_m.PathHash = *value
 			}
+		case file.FieldOriginConversationID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field origin_conversation_id", values[i])
+			} else if value.Valid {
+				_m.OriginConversationID = value.String
+			}
+		case file.FieldOriginConversationTitle:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field origin_conversation_title", values[i])
+			} else if value.Valid {
+				_m.OriginConversationTitle = value.String
+			}
+		case file.FieldAttachmentSubmissionKey:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field attachment_submission_key", values[i])
+			} else if value.Valid {
+				_m.AttachmentSubmissionKey = value.String
+			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -275,6 +299,15 @@ func (_m *File) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("path_hash=")
 	builder.WriteString(fmt.Sprintf("%v", _m.PathHash))
+	builder.WriteString(", ")
+	builder.WriteString("origin_conversation_id=")
+	builder.WriteString(_m.OriginConversationID)
+	builder.WriteString(", ")
+	builder.WriteString("origin_conversation_title=")
+	builder.WriteString(_m.OriginConversationTitle)
+	builder.WriteString(", ")
+	builder.WriteString("attachment_submission_key=")
+	builder.WriteString(_m.AttachmentSubmissionKey)
 	builder.WriteByte(')')
 	return builder.String()
 }

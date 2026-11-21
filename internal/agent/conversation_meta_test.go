@@ -132,7 +132,7 @@ func TestKnowledgeDefaultsAreIndependentOfFileWorkspace(t *testing.T) {
 	if _, err := s.CreateTemporaryConversation(ctx, "one", "", "temporary-knowledge-default", meta); err != nil {
 		t.Fatalf("temporary chat rejected a knowledge default: %v", err)
 	}
-	project := testProject(t, s, "isolated-knowledge-default", 0)
+	project := testProject(t, s, "isolated-knowledge-default")
 	if _, err := s.CreateInProject(ctx, "one", "", false, project.ID, "isolated-knowledge-default", meta); err != nil {
 		t.Fatalf("file workspace isolation restricted knowledge defaults: %v", err)
 	}

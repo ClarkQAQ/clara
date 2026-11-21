@@ -15,6 +15,7 @@ import (
 	"clara-cloud/ent/sidebargroup"
 	"clara-cloud/ent/submission"
 	"clara-cloud/internal/agentfs"
+	"clara-cloud/internal/blob"
 	"clara-cloud/internal/db/entstore"
 	"clara-code/pkg/model"
 	entsql "entgo.io/ent/dialect/sql"
@@ -27,26 +28,39 @@ func requireSharedMemory(ctx context.Context, client *ent.Client, account, id st
 	return err
 }
 
-func readProject(ctx context.Context, client *ent.Client, account, project string) (*ent.SidebarGroup, error) {
-	if project == "" {
-		return &ent.SidebarGroup{}, nil
-	}
-	return client.SidebarGroup.Query().Where(sidebargroup.AccountIDEQ(account), sidebargroup.IDEQ(project)).Only(ctx)
+type projectWorkspace struct {
+	*ent.SidebarGroup
+	root string
 }
 
-func workspaceRoot(project *ent.SidebarGroup) string {
-	if project != nil && project.ID != "" && !project.WorkspaceAccess {
-		return agentfs.ProjectRoot(project.ID)
+func readProject(ctx context.Context, client *ent.Client, account, project string) (*projectWorkspace, error) {
+	if project == "" {
+		return &projectWorkspace{SidebarGroup: &ent.SidebarGroup{}}, nil
+	}
+	group, err := client.SidebarGroup.Query().Where(sidebargroup.AccountIDEQ(account), sidebargroup.IDEQ(project)).Only(ctx)
+	if err != nil {
+		return nil, err
+	}
+	root, err := blob.ProjectFolder(ctx, client, account, group.WorkspaceFolderID)
+	if err != nil {
+		return nil, err
+	}
+	return &projectWorkspace{SidebarGroup: group, root: root}, nil
+}
+
+func workspaceRoot(project *projectWorkspace) string {
+	if project != nil {
+		return project.root
 	}
 	return ""
 }
 
 func (j job) memoryAllowed() bool {
-	return !j.temporary && workspaceRoot(j.project) == ""
+	return !j.temporary
 }
 
 func (j job) workspaceOptions() agentfs.WorkspaceOptions {
-	options := agentfs.WorkspaceOptions{HideMemory: !j.memoryAllowed()}
+	options := agentfs.WorkspaceOptions{HideMemory: !j.memoryAllowed(), ResidentInstructions: j.kind == "clara"}
 	if j.project != nil {
 		options.ProjectID = j.project.ID
 	}
@@ -62,7 +76,13 @@ func (s *Service) RebaseProjectContext(ctx context.Context, tx *ent.Tx, id strin
 	if err != nil {
 		return err
 	}
-	root := workspaceRoot(project)
+	var root string
+	if project.ID != "" {
+		root, err = blob.ProjectFolder(ctx, tx.Client(), project.AccountID, project.WorkspaceFolderID)
+		if err != nil {
+			return err
+		}
+	}
 	rows, err := tx.Message.Query().Where(message.ConversationIDEQ(id), message.RoleIn("user", "assistant", "clara", "channel"),
 		visiblePersistedMessage).Order(message.ByID(entsql.OrderDesc())).Limit(200).All(ctx)
 	if err != nil {
@@ -181,6 +201,10 @@ func visibleAttachments(files []MessageAttachment, root string) []MessageAttachm
 	}
 	visible := make([]MessageAttachment, 0, len(files))
 	for _, file := range files {
+		if blob.IsConversationFilePath(file.Path) {
+			visible = append(visible, file)
+			continue
+		}
 		if name, allowed := agentfs.WorkspaceName(root, file.Path); allowed {
 			file.Path = name
 			visible = append(visible, file)

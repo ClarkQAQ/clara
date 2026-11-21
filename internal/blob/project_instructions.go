@@ -12,7 +12,12 @@ import (
 )
 
 func (kind Scope) virtualTextFile() bool {
-	return kind == Instructions || kind == Memory || kind == ProjectInstructions
+	switch kind {
+	case Instructions, ResidentInstructions, Memory, ProjectInstructions:
+		return true
+	default:
+		return false
+	}
 }
 
 func ProjectInstructionsFile(project string) string {

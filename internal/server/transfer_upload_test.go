@@ -2,6 +2,7 @@ package server
 
 import (
 	"crypto/sha512"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -45,6 +46,60 @@ func TestTransferUploadRelayPlan(t *testing.T) {
 	fixture.request(t, "one", http.MethodPost, route, []byte(`{"target":{"kind":"file","path":"/missing-size"}}`), http.StatusBadRequest)
 	fixture.request(t, "one", http.MethodPost, route, []byte(`{"target":{"kind":"file","path":"/oversize"},"size":1048577}`), http.StatusRequestEntityTooLarge)
 	fixture.request(t, "one", http.MethodPost, route, []byte(`{"target":{"kind":"index","path":"/file.md"},"size":1,"overwrite":true}`), http.StatusPreconditionRequired)
+}
+
+func TestTransferUploadRelayInstructions(t *testing.T) {
+	fixture := testLibrary(t, 0)
+	fixture.app.Auth.Config.WebSessionKey = base64.StdEncoding.EncodeToString(make([]byte, 32))
+	read := func(account, kind, want string) string {
+		t.Helper()
+		intent := fmt.Sprintf(`{"target":{"kind":%q},"purpose":"read"}`, kind)
+		download := prepareTestDownload(t, fixture, account, intent)
+		response := fixture.request(t, "", http.MethodGet, download.URL, nil, http.StatusOK)
+		if response.Body.String() != want || response.Header().Get("Content-Type") != "text/plain; charset=utf-8" {
+			t.Fatalf("%s returned %q (%v), want %q", kind, response.Body, response.Header(), want)
+		}
+		return fmt.Sprintf(`"%s"`, download.Revision)
+	}
+	save := func(kind, route, revision, body string, want int) string {
+		t.Helper()
+		intent := fmt.Sprintf(`{"target":{"kind":%q},"size":%d,"revision":%q}`, kind, len(body), revision)
+		prepared := fixture.request(t, "one", http.MethodPost, "/api/transfers/uploads", []byte(intent), http.StatusOK)
+		var plan transferUploadPlan
+		if err := json.Unmarshal(prepared.Body.Bytes(), &plan); err != nil {
+			t.Fatal(err)
+		}
+		if plan.Mode != "relay" || plan.Method != http.MethodPut || plan.URL != route || plan.Headers["If-Match"] != revision {
+			t.Fatalf("unexpected instructions upload plan: %+v", plan)
+		}
+		request := httptest.NewRequest(plan.Method, plan.URL, strings.NewReader(body)).WithContext(t.Context())
+		request.Header.Set("Authorization", "Bearer "+fixture.token["one"])
+		request.Header.Set("If-Match", plan.Headers["If-Match"])
+		response := httptest.NewRecorder()
+		fixture.app.Handler(fixture.app.Auth.Config).ServeHTTP(response, request)
+		if response.Code != want {
+			t.Fatalf("saving %s returned %d (%q), want %d", kind, response.Code, response.Body, want)
+		}
+		return response.Header().Get("ETag")
+	}
+
+	const conversationRoute = "/api/library/instructions"
+	const residentRoute = "/api/library/resident-instructions"
+	fixture.request(t, "", http.MethodGet, residentRoute, nil, http.StatusUnauthorized)
+	conversationEmpty := read("one", "instructions", "")
+	residentEmpty := read("one", "resident_instructions", "")
+	save("instructions", conversationRoute, conversationEmpty, "对话规则", http.StatusNoContent)
+	residentRevision := save("resident_instructions", residentRoute, residentEmpty, "Clara 规则", http.StatusNoContent)
+	save("instructions", conversationRoute, conversationEmpty, "过期草稿", http.StatusPreconditionFailed)
+	save("resident_instructions", residentRoute, residentEmpty, "过期草稿", http.StatusPreconditionFailed)
+	if current := read("one", "resident_instructions", "Clara 规则"); current != residentRevision {
+		t.Fatalf("resident read revision = %s, want %s", current, residentRevision)
+	}
+	read("two", "resident_instructions", "")
+	read("two", "instructions", "")
+	save("resident_instructions", residentRoute, residentRevision, "", http.StatusNoContent)
+	read("one", "resident_instructions", "")
+	read("one", "instructions", "对话规则")
 }
 
 func TestTransferUploadRelaySkillArchive(t *testing.T) {
@@ -155,9 +210,9 @@ func TestTransferUploadPresignedCompletion(t *testing.T) {
 	t.Cleanup(func() { database.Close() })
 	fixture := testLibraryWithStore(t, cfg, database)
 	const route = "/api/transfers/uploads"
-	prepare := func(target string, size int) transferUploadPlan {
+	prepare := func(t *testing.T, target string, size int, revision string) transferUploadPlan {
 		t.Helper()
-		request := []byte(fmt.Sprintf(`{"target":%s,"size":%d}`, target, size))
+		request := []byte(fmt.Sprintf(`{"target":%s,"size":%d,"revision":%q}`, target, size, revision))
 		response := fixture.request(t, "one", http.MethodPost, route, request, http.StatusOK)
 		var plan transferUploadPlan
 		if err := json.Unmarshal(response.Body.Bytes(), &plan); err != nil {
@@ -178,7 +233,7 @@ func TestTransferUploadPresignedCompletion(t *testing.T) {
 		mu.Unlock()
 		return plan
 	}
-	stage := func(plan transferUploadPlan, body string, want int) {
+	stage := func(t *testing.T, plan transferUploadPlan, body string, want int) {
 		t.Helper()
 		request, err := http.NewRequestWithContext(ctx, plan.Method, plan.URL, strings.NewReader(body))
 		if err != nil {
@@ -196,16 +251,16 @@ func TestTransferUploadPresignedCompletion(t *testing.T) {
 			t.Fatalf("stage upload status = %d, want %d", response.StatusCode, want)
 		}
 	}
-	plan := prepare(`{"kind":"file","path":"/report.txt"}`, len("fixture"))
-	stage(plan, "short", http.StatusForbidden)
-	stage(plan, "fixture", http.StatusOK)
+	plan := prepare(t, `{"kind":"file","path":"/report.txt"}`, len("fixture"), "")
+	stage(t, plan, "short", http.StatusForbidden)
+	stage(t, plan, "fixture", http.StatusOK)
 	if _, err := fixture.app.Blobs.Stat(ctx, "one", "/report.txt"); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("staged upload was visible before completion: %v", err)
 	}
 	complete := route + "/" + plan.UploadID + "/complete"
 	fixture.request(t, "two", http.MethodPost, complete, nil, http.StatusNotFound)
 	first := fixture.request(t, "one", http.MethodPost, complete, nil, http.StatusNoContent)
-	stage(plan, "changed", http.StatusPreconditionFailed)
+	stage(t, plan, "changed", http.StatusPreconditionFailed)
 	retry := fixture.request(t, "one", http.MethodPost, complete, []byte(`{}`), http.StatusNoContent)
 	wantETag := fmt.Sprintf(`"%x"`, sha512.Sum512([]byte("fixture")))
 	if first.Header().Get("ETag") != wantETag || retry.Header().Get("ETag") != wantETag {
@@ -227,13 +282,33 @@ func TestTransferUploadPresignedCompletion(t *testing.T) {
 		t.Fatalf("staging promoted %d times, %d objects after cleanup", copyCount, objectCount)
 	}
 
+	t.Run("conversation upload", func(t *testing.T) {
+		const name = "/mnt/conversation/4115adc6-4d3f-489a-a3fd-38de653774a0/report.txt"
+		const body = "report attachment"
+		plan := prepare(t, `{"kind":"conversation_upload","path":"`+name+`"}`, len(body), "")
+		stage(t, plan, body, http.StatusOK)
+		complete := route + "/" + plan.UploadID + "/complete"
+		first := fixture.request(t, "one", http.MethodPost, complete, nil, http.StatusNoContent)
+		retry := fixture.request(t, "one", http.MethodPost, complete, nil, http.StatusNoContent)
+		if first.Header().Get("ETag") != retry.Header().Get("ETag") || first.Header().Get("ETag") == "" {
+			t.Fatalf("conversation upload revision changed: %v, %v", first.Header(), retry.Header())
+		}
+		content, err := fixture.app.Blobs.Scope(blob.ConversationFiles).Read(ctx, "one", name)
+		if err != nil || string(content) != body {
+			t.Fatalf("conversation upload content = %q, %v", content, err)
+		}
+		if files, _, err := fixture.app.Blobs.ListConversationFiles(ctx, "one", "", "", 10); err != nil || len(files) != 0 {
+			t.Fatalf("staged upload appeared in conversation files: %+v, %v", files, err)
+		}
+	})
+
 	skills := fixture.app.Blobs.Scope(blob.Skills)
 	if err := skills.Write(ctx, "one", "/writing/SKILL.md", []byte("old rules"), 0600, true, false); err != nil {
 		t.Fatal(err)
 	}
 	archive := fixtureZip(t, archiveFile{"SKILL.md", "new rules", 0})
-	plan = prepare(`{"kind":"skills_zip","name":"writing.zip"}`, len(archive))
-	stage(plan, string(archive), http.StatusOK)
+	plan = prepare(t, `{"kind":"skills_zip","name":"writing.zip"}`, len(archive), "")
+	stage(t, plan, string(archive), http.StatusOK)
 	complete = route + "/" + plan.UploadID + "/complete"
 	conflict := fixture.request(t, "one", http.MethodPost, complete, nil, http.StatusConflict)
 	var confirmation skillConflicts
@@ -247,4 +322,26 @@ func TestTransferUploadPresignedCompletion(t *testing.T) {
 	if err != nil || string(content) != "new rules" {
 		t.Fatalf("published skill = %q, %v", content, err)
 	}
+
+	t.Run("resident instructions", func(t *testing.T) {
+		const endpoint = "/api/library/resident-instructions"
+		const target = `{"kind":"resident_instructions"}`
+		initial := fixture.request(t, "one", http.MethodHead, endpoint, nil, http.StatusOK).Header().Get("ETag")
+		save := func(body, revision string, want int) string {
+			t.Helper()
+			plan := prepare(t, target, len(body), revision)
+			stage(t, plan, body, http.StatusOK)
+			response := fixture.request(t, "one", http.MethodPost, route+"/"+plan.UploadID+"/complete", nil, want)
+			return response.Header().Get("ETag")
+		}
+		current := save("Clara rules", initial, http.StatusNoContent)
+		save("stale instructions", initial, http.StatusPreconditionFailed)
+		if read := fixture.request(t, "one", http.MethodGet, endpoint, nil, http.StatusOK); read.Body.String() != "Clara rules" || read.Header().Get("ETag") != current {
+			t.Fatalf("presigned upload readback = %q (%v)", read.Body, read.Header())
+		}
+		save("", current, http.StatusNoContent)
+		if got := fixture.request(t, "one", http.MethodGet, endpoint, nil, http.StatusOK).Body.String(); got != "" {
+			t.Fatalf("cleared instructions returned %q", got)
+		}
+	})
 }

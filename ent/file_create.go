@@ -144,6 +144,48 @@ func (_c *FileCreate) SetPathHash(v []byte) *FileCreate {
 	return _c
 }
 
+// SetOriginConversationID sets the "origin_conversation_id" field.
+func (_c *FileCreate) SetOriginConversationID(v string) *FileCreate {
+	_c.mutation.SetOriginConversationID(v)
+	return _c
+}
+
+// SetNillableOriginConversationID sets the "origin_conversation_id" field if the given value is not nil.
+func (_c *FileCreate) SetNillableOriginConversationID(v *string) *FileCreate {
+	if v != nil {
+		_c.SetOriginConversationID(*v)
+	}
+	return _c
+}
+
+// SetOriginConversationTitle sets the "origin_conversation_title" field.
+func (_c *FileCreate) SetOriginConversationTitle(v string) *FileCreate {
+	_c.mutation.SetOriginConversationTitle(v)
+	return _c
+}
+
+// SetNillableOriginConversationTitle sets the "origin_conversation_title" field if the given value is not nil.
+func (_c *FileCreate) SetNillableOriginConversationTitle(v *string) *FileCreate {
+	if v != nil {
+		_c.SetOriginConversationTitle(*v)
+	}
+	return _c
+}
+
+// SetAttachmentSubmissionKey sets the "attachment_submission_key" field.
+func (_c *FileCreate) SetAttachmentSubmissionKey(v string) *FileCreate {
+	_c.mutation.SetAttachmentSubmissionKey(v)
+	return _c
+}
+
+// SetNillableAttachmentSubmissionKey sets the "attachment_submission_key" field if the given value is not nil.
+func (_c *FileCreate) SetNillableAttachmentSubmissionKey(v *string) *FileCreate {
+	if v != nil {
+		_c.SetAttachmentSubmissionKey(*v)
+	}
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *FileCreate) SetID(v int64) *FileCreate {
 	_c.mutation.SetID(v)
@@ -231,6 +273,18 @@ func (_c *FileCreate) defaults() error {
 		v := file.DefaultSearchIndexed
 		_c.mutation.SetSearchIndexed(v)
 	}
+	if _, ok := _c.mutation.OriginConversationID(); !ok {
+		v := file.DefaultOriginConversationID
+		_c.mutation.SetOriginConversationID(v)
+	}
+	if _, ok := _c.mutation.OriginConversationTitle(); !ok {
+		v := file.DefaultOriginConversationTitle
+		_c.mutation.SetOriginConversationTitle(v)
+	}
+	if _, ok := _c.mutation.AttachmentSubmissionKey(); !ok {
+		v := file.DefaultAttachmentSubmissionKey
+		_c.mutation.SetAttachmentSubmissionKey(v)
+	}
 	return nil
 }
 
@@ -275,6 +329,15 @@ func (_c *FileCreate) check() error {
 		if err := file.PathHashValidator(v); err != nil {
 			return &ValidationError{Name: "path_hash", err: fmt.Errorf(`ent: validator failed for field "File.path_hash": %w`, err)}
 		}
+	}
+	if _, ok := _c.mutation.OriginConversationID(); !ok {
+		return &ValidationError{Name: "origin_conversation_id", err: errors.New(`ent: missing required field "File.origin_conversation_id"`)}
+	}
+	if _, ok := _c.mutation.OriginConversationTitle(); !ok {
+		return &ValidationError{Name: "origin_conversation_title", err: errors.New(`ent: missing required field "File.origin_conversation_title"`)}
+	}
+	if _, ok := _c.mutation.AttachmentSubmissionKey(); !ok {
+		return &ValidationError{Name: "attachment_submission_key", err: errors.New(`ent: missing required field "File.attachment_submission_key"`)}
 	}
 	if len(_c.mutation.AccountIDs()) == 0 {
 		return &ValidationError{Name: "account", err: errors.New(`ent: missing required edge "File.account"`)}
@@ -351,6 +414,18 @@ func (_c *FileCreate) createSpec() (*File, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.PathHash(); ok {
 		_spec.SetField(file.FieldPathHash, field.TypeBytes, value)
 		_node.PathHash = value
+	}
+	if value, ok := _c.mutation.OriginConversationID(); ok {
+		_spec.SetField(file.FieldOriginConversationID, field.TypeString, value)
+		_node.OriginConversationID = value
+	}
+	if value, ok := _c.mutation.OriginConversationTitle(); ok {
+		_spec.SetField(file.FieldOriginConversationTitle, field.TypeString, value)
+		_node.OriginConversationTitle = value
+	}
+	if value, ok := _c.mutation.AttachmentSubmissionKey(); ok {
+		_spec.SetField(file.FieldAttachmentSubmissionKey, field.TypeString, value)
+		_node.AttachmentSubmissionKey = value
 	}
 	if nodes := _c.mutation.BlobIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
@@ -612,6 +687,42 @@ func (u *FileUpsert) UpdatePathHash() *FileUpsert {
 	return u
 }
 
+// SetOriginConversationID sets the "origin_conversation_id" field.
+func (u *FileUpsert) SetOriginConversationID(v string) *FileUpsert {
+	u.Set(file.FieldOriginConversationID, v)
+	return u
+}
+
+// UpdateOriginConversationID sets the "origin_conversation_id" field to the value that was provided on create.
+func (u *FileUpsert) UpdateOriginConversationID() *FileUpsert {
+	u.SetExcluded(file.FieldOriginConversationID)
+	return u
+}
+
+// SetOriginConversationTitle sets the "origin_conversation_title" field.
+func (u *FileUpsert) SetOriginConversationTitle(v string) *FileUpsert {
+	u.Set(file.FieldOriginConversationTitle, v)
+	return u
+}
+
+// UpdateOriginConversationTitle sets the "origin_conversation_title" field to the value that was provided on create.
+func (u *FileUpsert) UpdateOriginConversationTitle() *FileUpsert {
+	u.SetExcluded(file.FieldOriginConversationTitle)
+	return u
+}
+
+// SetAttachmentSubmissionKey sets the "attachment_submission_key" field.
+func (u *FileUpsert) SetAttachmentSubmissionKey(v string) *FileUpsert {
+	u.Set(file.FieldAttachmentSubmissionKey, v)
+	return u
+}
+
+// UpdateAttachmentSubmissionKey sets the "attachment_submission_key" field to the value that was provided on create.
+func (u *FileUpsert) UpdateAttachmentSubmissionKey() *FileUpsert {
+	u.SetExcluded(file.FieldAttachmentSubmissionKey)
+	return u
+}
+
 // UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
 // Using this option is equivalent to using:
 //
@@ -860,6 +971,48 @@ func (u *FileUpsertOne) SetPathHash(v []byte) *FileUpsertOne {
 func (u *FileUpsertOne) UpdatePathHash() *FileUpsertOne {
 	return u.Update(func(s *FileUpsert) {
 		s.UpdatePathHash()
+	})
+}
+
+// SetOriginConversationID sets the "origin_conversation_id" field.
+func (u *FileUpsertOne) SetOriginConversationID(v string) *FileUpsertOne {
+	return u.Update(func(s *FileUpsert) {
+		s.SetOriginConversationID(v)
+	})
+}
+
+// UpdateOriginConversationID sets the "origin_conversation_id" field to the value that was provided on create.
+func (u *FileUpsertOne) UpdateOriginConversationID() *FileUpsertOne {
+	return u.Update(func(s *FileUpsert) {
+		s.UpdateOriginConversationID()
+	})
+}
+
+// SetOriginConversationTitle sets the "origin_conversation_title" field.
+func (u *FileUpsertOne) SetOriginConversationTitle(v string) *FileUpsertOne {
+	return u.Update(func(s *FileUpsert) {
+		s.SetOriginConversationTitle(v)
+	})
+}
+
+// UpdateOriginConversationTitle sets the "origin_conversation_title" field to the value that was provided on create.
+func (u *FileUpsertOne) UpdateOriginConversationTitle() *FileUpsertOne {
+	return u.Update(func(s *FileUpsert) {
+		s.UpdateOriginConversationTitle()
+	})
+}
+
+// SetAttachmentSubmissionKey sets the "attachment_submission_key" field.
+func (u *FileUpsertOne) SetAttachmentSubmissionKey(v string) *FileUpsertOne {
+	return u.Update(func(s *FileUpsert) {
+		s.SetAttachmentSubmissionKey(v)
+	})
+}
+
+// UpdateAttachmentSubmissionKey sets the "attachment_submission_key" field to the value that was provided on create.
+func (u *FileUpsertOne) UpdateAttachmentSubmissionKey() *FileUpsertOne {
+	return u.Update(func(s *FileUpsert) {
+		s.UpdateAttachmentSubmissionKey()
 	})
 }
 
@@ -1277,6 +1430,48 @@ func (u *FileUpsertBulk) SetPathHash(v []byte) *FileUpsertBulk {
 func (u *FileUpsertBulk) UpdatePathHash() *FileUpsertBulk {
 	return u.Update(func(s *FileUpsert) {
 		s.UpdatePathHash()
+	})
+}
+
+// SetOriginConversationID sets the "origin_conversation_id" field.
+func (u *FileUpsertBulk) SetOriginConversationID(v string) *FileUpsertBulk {
+	return u.Update(func(s *FileUpsert) {
+		s.SetOriginConversationID(v)
+	})
+}
+
+// UpdateOriginConversationID sets the "origin_conversation_id" field to the value that was provided on create.
+func (u *FileUpsertBulk) UpdateOriginConversationID() *FileUpsertBulk {
+	return u.Update(func(s *FileUpsert) {
+		s.UpdateOriginConversationID()
+	})
+}
+
+// SetOriginConversationTitle sets the "origin_conversation_title" field.
+func (u *FileUpsertBulk) SetOriginConversationTitle(v string) *FileUpsertBulk {
+	return u.Update(func(s *FileUpsert) {
+		s.SetOriginConversationTitle(v)
+	})
+}
+
+// UpdateOriginConversationTitle sets the "origin_conversation_title" field to the value that was provided on create.
+func (u *FileUpsertBulk) UpdateOriginConversationTitle() *FileUpsertBulk {
+	return u.Update(func(s *FileUpsert) {
+		s.UpdateOriginConversationTitle()
+	})
+}
+
+// SetAttachmentSubmissionKey sets the "attachment_submission_key" field.
+func (u *FileUpsertBulk) SetAttachmentSubmissionKey(v string) *FileUpsertBulk {
+	return u.Update(func(s *FileUpsert) {
+		s.SetAttachmentSubmissionKey(v)
+	})
+}
+
+// UpdateAttachmentSubmissionKey sets the "attachment_submission_key" field to the value that was provided on create.
+func (u *FileUpsertBulk) UpdateAttachmentSubmissionKey() *FileUpsertBulk {
+	return u.Update(func(s *FileUpsert) {
+		s.UpdateAttachmentSubmissionKey()
 	})
 }
 

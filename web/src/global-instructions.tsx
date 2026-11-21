@@ -8,7 +8,7 @@ import { DownloadIcon } from './openai-icons'
 import './library-assets.css'
 
 type MarkdownSettingsEditorProps = {
-  resource: 'instructions' | 'project-instructions' | 'memory'
+  resource: 'instructions' | 'resident_instructions' | 'project-instructions' | 'memory'
   project?: string
   title: string
   hint: string
@@ -17,9 +17,10 @@ type MarkdownSettingsEditorProps = {
   disabled?: boolean
   dialog?: boolean
   label?: string
+  actionLabel?: string
 }
 
-export function MarkdownSettingsEditor({ resource, project, title, hint, placeholder, saveLabel = '保存', disabled, dialog = false, label = title }: MarkdownSettingsEditorProps) {
+export function MarkdownSettingsEditor({ resource, project, title, hint, placeholder, saveLabel = '保存', disabled, dialog = false, label = title, actionLabel = '管理' }: MarkdownSettingsEditorProps) {
   const report = useErrorReporter()
   const id = useId()
   const [saved, setSaved] = useState<Awaited<ReturnType<typeof readResource>>>()
@@ -101,7 +102,7 @@ export function MarkdownSettingsEditor({ resource, project, title, hint, placeho
 
   if (dialog) return <section className="setting-row personalization-row" aria-labelledby={id + '-title'}>
     <span><strong id={id + '-title'}>{label}</strong><small>{hint}</small></span>
-    <button type="button" className="chip" aria-label={'管理' + label} aria-haspopup="dialog" onClick={() => setOpen(true)}>管理</button>
+    <button type="button" className="chip" aria-label={`${actionLabel} ${label}`} aria-haspopup="dialog" onClick={() => setOpen(true)}>{actionLabel}</button>
     {open && <Dialog title={title} className="personalization-editor library-markdown-settings"
       close={() => {if (!busy) setOpen(false)}} closeDisabled={busy}>
       {editor}
@@ -115,9 +116,18 @@ export function MarkdownSettingsEditor({ resource, project, title, hint, placeho
 }
 
 export function GlobalInstructions() {
-  return <MarkdownSettingsEditor resource="instructions" title="全局 AGENTS.md" label="自定义指令" dialog
-    hint="为 Clara 和普通 Agent 设置账户级指令。留空可停用全局指令。"
-    placeholder="写下你希望 Agent 在每次对话中遵循的指令" />
+  const id = useId()
+  return <section className="custom-instructions" aria-labelledby={id}>
+    <h2 id={id}>自定义指令</h2>
+    <div className="setting-group">
+      <MarkdownSettingsEditor resource="resident_instructions" title="Clara 的 AGENTS.md" label="Clara" actionLabel="编辑" dialog
+        hint="应用于常驻 Clara 后续的回复和任务。留空可停用。"
+        placeholder="写下你希望 Clara 遵循的指令" />
+      <MarkdownSettingsEditor resource="instructions" title="对话 Agent 的 AGENTS.md" label="对话 Agent" actionLabel="编辑" dialog
+        hint="应用于账号下普通对话中的 Agent。留空可停用。"
+        placeholder="写下你希望对话 Agent 遵循的指令" />
+    </div>
+  </section>
 }
 
 export function ImportantMemory() {

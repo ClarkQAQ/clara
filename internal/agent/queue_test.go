@@ -296,7 +296,7 @@ func TestQueueWithdrawPayloadAndMutationRace(t *testing.T) {
 	if err := s.Blobs.Write(ctx, "one", "/queued.txt", []byte("attachment"), 0600, true, false); err != nil {
 		t.Fatal(err)
 	}
-	in := SubmitInput{Text: "skill instruction\n\nedit me", Draft: &draft, Skills: []ComposerSkill{{Name: "Testing", Path: "/.agents/skills/testing/SKILL.md"}}, Mode: "queue", RequestID: "edit", ReplyTo: first.MessageID, Paths: []string{"/queued.txt"}}
+	in := SubmitInput{Text: "skill instruction\n\nedit me", Draft: &draft, Skills: []ComposerSkill{{Name: "Testing", Path: "/mnt/skills/testing/SKILL.md"}}, Mode: "queue", RequestID: "edit", ReplyTo: first.MessageID, Paths: []string{"/queued.txt"}}
 	queued, err := s.Submit(ctx, "one", c.ID, in)
 	if err != nil {
 		t.Fatal(err)
@@ -309,7 +309,7 @@ func TestQueueWithdrawPayloadAndMutationRace(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result.Withdrawn == nil || result.Withdrawn.Draft != draft || !reflect.DeepEqual(result.Withdrawn.Skills, in.Skills) || result.Withdrawn.ReplyTo != first.MessageID || len(result.Withdrawn.Attachments) != 1 || result.Withdrawn.Attachments[0].Path != "/queued.txt" {
+	if result.Withdrawn == nil || result.Withdrawn.Draft != draft || !reflect.DeepEqual(result.Withdrawn.Skills, in.Skills) || result.Withdrawn.ReplyTo != first.MessageID || len(result.Withdrawn.Attachments) != 1 || !blob.IsConversationFilePath(result.Withdrawn.Attachments[0].Path) || result.Withdrawn.Attachments[0].SourcePath != "/queued.txt" {
 		t.Fatalf("payload not restored: %+v", result.Withdrawn)
 	}
 	retried, err := s.ChangeQueue(ctx, "one", c.ID, queued.MessageID, "withdraw", q.Version, "withdraw-once")

@@ -30,6 +30,8 @@ const (
 	FieldPinned = "pinned"
 	// FieldWorkspaceAccess holds the string denoting the workspace_access field in the database.
 	FieldWorkspaceAccess = "workspace_access"
+	// FieldWorkspaceFolderID holds the string denoting the workspace_folder_id field in the database.
+	FieldWorkspaceFolderID = "workspace_folder_id"
 	// FieldKnowledgeReferences holds the string denoting the knowledge_references field in the database.
 	FieldKnowledgeReferences = "knowledge_references"
 	// EdgeAccount holds the string denoting the account edge name in mutations.
@@ -56,6 +58,7 @@ var Columns = []string{
 	FieldColor,
 	FieldPinned,
 	FieldWorkspaceAccess,
+	FieldWorkspaceFolderID,
 	FieldKnowledgeReferences,
 }
 
@@ -80,6 +83,8 @@ var (
 	DefaultPinned bool
 	// DefaultWorkspaceAccess holds the default value on creation for the "workspace_access" field.
 	DefaultWorkspaceAccess bool
+	// DefaultWorkspaceFolderID holds the default value on creation for the "workspace_folder_id" field.
+	DefaultWorkspaceFolderID int64
 	// DefaultKnowledgeReferences holds the default value on creation for the "knowledge_references" field.
 	DefaultKnowledgeReferences jsontext.Value
 	// IDValidator is a validator for the "id" field. It is called by the builders before save.
@@ -132,6 +137,11 @@ func ByPinned(opts ...sql.OrderTermOption) OrderOption {
 // ByWorkspaceAccess orders the results by the workspace_access field.
 func ByWorkspaceAccess(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldWorkspaceAccess, opts...).ToFunc()
+}
+
+// ByWorkspaceFolderID orders the results by the workspace_folder_id field.
+func ByWorkspaceFolderID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldWorkspaceFolderID, opts...).ToFunc()
 }
 
 // ByAccountField orders the results by account field.

@@ -473,8 +473,9 @@ func (s *Service) inbound(ctx context.Context, binding Binding, message wire.Inb
 		if int64(len(file.Body)) > s.blobs.MaxFileBytes() {
 			continue
 		}
-		location := fmt.Sprintf("/uploads/channels/%s/%d/%s", hex.EncodeToString(key[:]), index, name)
-		err := s.blobs.Write(ctx, binding.Account, location, file.Body, 0600, true, false)
+		attachmentKey := sha256.Sum256(fmt.Appendf(nil, "%x/%d", key, index))
+		location := fmt.Sprintf("%s/%x/%s", blob.ConversationFileRoot, attachmentKey, name)
+		err := s.blobs.Scope(blob.ConversationFiles).Write(ctx, binding.Account, location, file.Body, 0600, true, false)
 		if err != nil && !errors.Is(err, fs.ErrExist) {
 			return err
 		}
@@ -537,7 +538,11 @@ func (s *Service) sendOutput(ctx context.Context, binding Binding, adapter wire.
 	}
 	for index := progress - 1; index < len(files); index++ {
 		item := files[index]
-		bytes, err := s.blobs.Read(ctx, binding.Account, item.Path)
+		store := s.blobs.ScopedStore
+		if blob.IsConversationFilePath(item.Path) {
+			store = s.blobs.Scope(blob.ConversationFiles)
+		}
+		bytes, err := store.Read(ctx, binding.Account, item.Path)
 		if err != nil {
 			return err
 		}

@@ -10,13 +10,17 @@ export function NavSearch({value, change, label}: {value:string;change:(value:st
   return <label className="sidebar-search"><SearchIcon /><input aria-label={label} placeholder="搜索" value={value} onChange={event=>change(event.target.value)} /></label>
 }
 
-export function NavGroup<Key extends string>({title, items, term, selected, choose, showCaption = true}: {
-  title:string;items:readonly (readonly [Key,string,NavigationIcon])[];term:string;selected?:string;choose:(key:Key)=>void;showCaption?:boolean
+export function NavList<Key extends string>({label, items, term, selected, choose}: {
+  label: string
+  items: readonly (readonly [Key, string, NavigationIcon])[]
+  term: string
+  selected?: Key
+  choose: (key: Key) => void
 }) {
-  const visible=items.filter(([,label])=>label.toLowerCase().includes(term.trim().toLowerCase()))
+  const query = term.trim().toLowerCase()
+  const visible = items.filter(([,name]) => name.toLowerCase().includes(query))
   if (!visible.length) return null
-  return <nav aria-label={title}>
-    {showCaption && <div className="nav-caption">{title}</div>}
+  return <nav aria-label={label}>
     {visible.map(([key,label,Icon])=>
       <button type="button" key={key} className={'nav-row '+(selected===key?'selected':'')}
         aria-current={selected===key?'page':undefined} onClick={()=>choose(key)}><Icon aria-hidden="true" /><span className="nav-row-label">{label}</span></button>)}

@@ -1,17 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
-import { Brain, FolderPlus } from 'lucide-react'
+import { Brain } from 'lucide-react'
 import { libraryRequest, readResource, uploadResource } from './api'
 import { ConfirmAction, Dialog, type ConfirmActionOptions } from './dialog'
 import { useErrorReporter } from './error-provider'
 import { RoundedTextarea } from './form-controls'
 import { checkLibraryResponse } from './library-api'
 import { Empty, Loading } from './library-assets'
-import { ArrowLeftIcon, EditIcon, FileIcon, FolderIcon, PlusIcon, SearchIcon, TrashIcon } from './openai-icons'
+import { EditIcon, FileIcon, PlusIcon, SearchIcon, TrashIcon } from './openai-icons'
 import { TooltipButton } from './tooltip'
 
 type MemoryEntry = {
   path: string
-  directory: boolean
   name?: string
   description?: string
   tags?: string[]
@@ -20,22 +19,25 @@ type MemoryEntry = {
 }
 type MemoryPageResult = {files: MemoryEntry[]; nextCursor?: string}
 
-const fileName = (path: string) => path.slice(path.lastIndexOf('/') + 1)
-const parentPath = (path: string) => path.slice(0, path.lastIndexOf('/')) || '/'
-const childPath = (directory: string, name: string) => directory === '/' ? '/' + name : directory + '/' + name
-const documentName = (name: string) => /\.md$/i.test(name) ? name : name + '.md'
-const validName = (name: string) => !!name && name !== '.' && name !== '..' && !/[\\/]/.test(name)
+const fileName = (path: string) => path.slice(1)
 
-async function listMemory(path: string, term: string, signal: AbortSignal, cursor?: string): Promise<MemoryPageResult> {
-  const query = {path, ...(term && {term}), ...(cursor && {cursor})}
+function documentPath(value: string) {
+  const name = value.trim()
+  if (!name || name === '.' || name === '..' || /^\.md$/i.test(name) || /[\\/\p{Cc}]/u.test(name)) return
+  return '/' + (/\.md$/i.test(name) ? name : name + '.md')
+}
+
+async function listMemory(term: string, signal: AbortSignal, cursor?: string): Promise<MemoryPageResult> {
+  const query = {...(term && {term}), ...(cursor && {cursor})}
   const response = await checkLibraryResponse(await libraryRequest('index', query, {signal}))
   return response.json()
 }
 
-type EditorProps = {entry?: MemoryEntry; directory: string; close: () => void; saved: () => void}
+type EditorProps = {entry?: MemoryEntry; close: () => void; saved: () => void}
 
-function MemoryEditor({ entry, directory, close, saved }: EditorProps) {
+function MemoryEditor({ entry, close, saved }: EditorProps) {
   const report = useErrorReporter()
+  const nameField = useRef<HTMLInputElement>(null)
   const [name, setName] = useState('')
   const [draft, setDraft] = useState(entry ? '' : '---\ntype: Memory\n---\n\n')
   const [original, setOriginal] = useState(entry ? undefined : '')
@@ -72,11 +74,11 @@ function MemoryEditor({ entry, directory, close, saved }: EditorProps) {
 
   async function save() {
     if (busy || stale || original === undefined || (entry && draft === original)) return
-    if (!entry && !validName(name.trim())) {
+    const path = entry?.path ?? documentPath(name)
+    if (!path) {
       report(new Error('请输入有效的文件名'))
       return
     }
-    const path = entry?.path ?? childPath(directory, documentName(name.trim()))
     setBusy(true)
     try {
       const response = await uploadResource({kind:'index', path}, draft, {overwrite:!!entry, revision:etag})
@@ -94,12 +96,12 @@ function MemoryEditor({ entry, directory, close, saved }: EditorProps) {
   }
 
   return <Dialog title={entry ? '编辑记忆文档' : '新建记忆文档'} className="memory-editor-dialog"
-    close={() => {if (!busy) close()}}>
-    {entry && <code className="memory-editor-path">{entry.path}</code>}
+    initialFocus={entry ? undefined : nameField} close={close} closeDisabled={busy}>
+    {entry && <code className="memory-editor-path">{fileName(entry.path)}</code>}
     {original === undefined ? <Loading failed={failed} retry={reload} /> :
       <form className="work-form library-markdown-form" onSubmit={event => {event.preventDefault(); void save()}}>
-        {!entry && <label>文件名<input value={name} onChange={event => setName(event.target.value)} readOnly={busy}
-          placeholder="偏好.md" required autoFocus /></label>}
+        {!entry && <label>文件名<input ref={nameField} value={name} onChange={event => setName(event.target.value)} readOnly={busy}
+          placeholder="偏好.md" required /></label>}
         <label>Markdown 正文<RoundedTextarea spellCheck={false} value={draft} readOnly={busy}
           onChange={event => setDraft(event.target.value)} /></label>
         <div className="library-editor-actions">
@@ -113,32 +115,24 @@ function MemoryEditor({ entry, directory, close, saved }: EditorProps) {
   </Dialog>
 }
 
-type PathDialogProps = {entry?: MemoryEntry; directory: string; close: () => void; saved: () => void}
+type RenameProps = {entry: MemoryEntry; close: () => void; saved: () => void}
 
-function MemoryPathDialog({ entry, directory, close, saved }: PathDialogProps) {
+function MemoryRenameDialog({ entry, close, saved }: RenameProps) {
   const report = useErrorReporter()
+  const nameField = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
-  const [value, setValue] = useState(entry?.path ?? '')
+  const [name, setName] = useState(fileName(entry.path))
+  const to = documentPath(name)
 
   async function submit() {
-    if (busy) return
-    const name = value.trim()
-    const relative = name.startsWith('/') ? name.slice(1) : name
-    if (entry ? !relative.split('/').every(validName) : !validName(name)) {
-      report(new Error(entry ? '请输入有效的目标路径' : '请输入有效的文件夹名称'))
+    if (busy || to === entry.path) return
+    if (!to) {
+      report(new Error('请输入有效的文件名'))
       return
     }
     setBusy(true)
     try {
-      if (entry) {
-        const target = name.startsWith('/') ? name : childPath(parentPath(entry.path), name)
-        const to = entry.directory ? target : documentName(target)
-        if (to !== entry.path) {
-          await checkLibraryResponse(await libraryRequest('index/file', {path:entry.path, to}, {method:'POST'}))
-        }
-      } else {
-        await checkLibraryResponse(await libraryRequest('index', {path:childPath(directory, name)}, {method:'POST'}))
-      }
+      await checkLibraryResponse(await libraryRequest('index/file', {path:entry.path, to}, {method:'POST'}))
       saved()
     } catch (reason) {
       report(reason)
@@ -147,18 +141,18 @@ function MemoryPathDialog({ entry, directory, close, saved }: PathDialogProps) {
     }
   }
 
-  return <Dialog title={entry ? '移动或重命名记忆' : '新建记忆文件夹'} close={() => {if (!busy) close()}}>
+  return <Dialog title="重命名记忆文档" initialFocus={nameField} close={close} closeDisabled={busy}>
     <form className="work-form" onSubmit={event => {event.preventDefault(); void submit()}}>
-      <label>{entry ? '目标路径' : '文件夹名称'}<input value={value} onChange={event => setValue(event.target.value)}
-        placeholder={entry ? '/项目/会议纪要.md' : undefined} readOnly={busy} required autoFocus /></label>
-      <button type="submit" className="primary" disabled={busy || !value.trim()}>{busy ? '保存中…' : '保存'}</button>
+      <label>文件名<input ref={nameField} value={name} onChange={event => setName(event.target.value)} readOnly={busy} required /></label>
+      <button type="submit" className="primary" disabled={busy || !name.trim() || to === entry.path}>
+        {busy ? '保存中…' : '保存'}
+      </button>
     </form>
   </Dialog>
 }
 
 export function MemoryPage() {
   const report = useErrorReporter()
-  const [directory, setDirectory] = useState('/')
   const [input, setInput] = useState('')
   const term = input.trim()
   const [result, setResult] = useState<MemoryPageResult>()
@@ -166,11 +160,10 @@ export function MemoryPage() {
   const [failed, setFailed] = useState(false)
   const [loadingMore, setLoadingMore] = useState(false)
   const [editor, setEditor] = useState<{entry?: MemoryEntry}>()
-  const [pathDialog, setPathDialog] = useState<{entry?: MemoryEntry}>()
+  const [renameEntry, setRenameEntry] = useState<MemoryEntry>()
   const [action, setAction] = useState<ConfirmActionOptions>()
   const listAbort = useRef<AbortController>(null)
 
-  const scope = term ? '/' : directory
   useEffect(() => {
     const controller = new AbortController()
     listAbort.current = controller
@@ -179,7 +172,7 @@ export function MemoryPage() {
     setFailed(false)
     setLoadingMore(false)
     const timeout = window.setTimeout(() => {
-      void listMemory(scope, term, signal).then(value => {
+      void listMemory(term, signal).then(value => {
         if (!signal.aborted) setResult(value)
       }).catch(reason => {
         if (signal.aborted) return
@@ -191,25 +184,20 @@ export function MemoryPage() {
       window.clearTimeout(timeout)
       controller.abort()
     }
-  }, [scope, term, attempt, report])
+  }, [term, attempt, report])
 
   async function nextPage() {
     const signal = listAbort.current?.signal
     if (!result?.nextCursor || !signal || loadingMore) return
     setLoadingMore(true)
     try {
-      const next = await listMemory(scope, term, signal, result.nextCursor)
+      const next = await listMemory(term, signal, result.nextCursor)
       if (!signal.aborted) setResult({files:[...result.files, ...next.files], nextCursor:next.nextCursor})
     } catch (reason) {
       if (!signal.aborted) report(reason)
     } finally {
       if (!signal.aborted) setLoadingMore(false)
     }
-  }
-
-  function navigate(path: string) {
-    setInput('')
-    setDirectory(path)
   }
 
   function refresh() {
@@ -220,10 +208,9 @@ export function MemoryPage() {
     const name = fileName(entry.path)
     setAction({
       title:'永久删除记忆', label:'永久删除', danger:true,
-      description:entry.directory ? '永久删除文件夹「' + name + '」及其中的全部记忆？' : '永久删除记忆「' + name + '」？',
+      description:'永久删除记忆「' + name + '」？',
       run:async () => {
-        await checkLibraryResponse(await libraryRequest('index/file',
-          entry.directory ? {path:entry.path, recursive:'1'} : {path:entry.path}, {method:'DELETE'}))
+        await checkLibraryResponse(await libraryRequest('index/file', {path:entry.path}, {method:'DELETE'}))
         refresh()
       },
     })
@@ -234,17 +221,10 @@ export function MemoryPage() {
       <div className="library-actions library-managed-actions">
         <label className="library-search"><SearchIcon /><input aria-label="搜索记忆" placeholder="搜索记忆"
           value={input} onChange={event => setInput(event.target.value)} /></label>
-        <button type="button" className="chip inline" onClick={() => setPathDialog({})}><FolderPlus />新建文件夹</button>
         <button type="button" className="primary inline" onClick={() => setEditor({})}><PlusIcon />新建文档</button>
       </div>
     </header>
     <p className="subtle library-summary">用 Markdown 保存长期资料。Agent 可按需要搜索并读取相关文档。</p>
-    <div className="library-managed-toolbar">
-      <div className="inline">
-        {directory !== '/' && !term && <TooltipButton className="icon" label="上一级" onClick={() => navigate(parentPath(directory))}><ArrowLeftIcon /></TooltipButton>}
-        <code>{term ? '/index' : '/index' + (directory === '/' ? '' : directory)}</code>
-      </div>
-    </div>
     {!result ? <Loading failed={failed} retry={refresh} /> : !result.files.length ?
       <Empty icon={Brain} title={term ? '没有匹配的记忆' : '暂无记忆文档'} /> :
       <ul className="library-managed-list" aria-label={term ? '记忆搜索结果' : '记忆列表'}>
@@ -252,18 +232,17 @@ export function MemoryPage() {
           const name = fileName(entry.path)
           const title = entry.name || name
           return <li className="library-managed-row" key={entry.path}>
-            <button type="button" className="library-open" aria-label={entry.directory ? '打开文件夹 ' + name : '编辑记忆 ' + name}
-              onClick={() => {if (entry.directory) navigate(entry.path); else setEditor({entry})}}>
-              <span className="library-file-icon">{entry.directory ? <FolderIcon /> : <FileIcon />}</span>
+            <button type="button" className="library-open" aria-label={'编辑记忆 ' + name} onClick={() => setEditor({entry})}>
+              <span className="library-file-icon"><FileIcon /></span>
               <span className="library-managed-name">
                 <strong>{title}</strong>
-                {(term || title !== name) && <small>{term ? entry.path : name}</small>}
+                {title !== name && <small>{name}</small>}
                 {(entry.snippet || entry.description) && <small>{entry.snippet || entry.description}</small>}
                 {!!entry.tags?.length && <small>{entry.tags.join(' · ')}</small>}
               </span>
             </button>
             <div className="library-row-actions">
-              <TooltipButton className="icon" label={'移动或重命名 ' + name} onClick={() => setPathDialog({entry})}><EditIcon /></TooltipButton>
+              <TooltipButton className="icon" label={'重命名 ' + name} onClick={() => setRenameEntry(entry)}><EditIcon /></TooltipButton>
               <TooltipButton className="icon" label={'删除记忆 ' + name} onClick={() => remove(entry)}><TrashIcon /></TooltipButton>
             </div>
           </li>
@@ -271,10 +250,10 @@ export function MemoryPage() {
       </ul>}
     {result?.nextCursor && <button type="button" className="chip library-load" disabled={loadingMore}
       onClick={() => void nextPage()}>{loadingMore ? '正在加载…' : '加载更多'}</button>}
-    {editor && <MemoryEditor entry={editor.entry} directory={directory} close={() => setEditor(undefined)}
+    {editor && <MemoryEditor entry={editor.entry} close={() => setEditor(undefined)}
       saved={() => {setEditor(undefined); refresh()}} />}
-    {pathDialog && <MemoryPathDialog entry={pathDialog.entry} directory={directory} close={() => setPathDialog(undefined)}
-      saved={() => {setPathDialog(undefined); refresh()}} />}
+    {renameEntry && <MemoryRenameDialog entry={renameEntry} close={() => setRenameEntry(undefined)}
+      saved={() => {setRenameEntry(undefined); refresh()}} />}
     {action && <ConfirmAction action={action} close={() => setAction(undefined)} />}
   </section>
 }

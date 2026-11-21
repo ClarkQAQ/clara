@@ -574,8 +574,10 @@ type Preferences struct {
 	Composer *ComposerSettings `protobuf:"bytes,5,opt,name=composer,proto3" json:"composer,omitempty"`
 	// 消息编辑器设置当前版本。
 	ComposerVersion int64 `protobuf:"varint,6,opt,name=composer_version,json=composerVersion,proto3" json:"composer_version,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// 上次确认删除对话时是否选择同时删除文件。
+	DeleteConversationFiles bool `protobuf:"varint,7,opt,name=delete_conversation_files,json=deleteConversationFiles,proto3" json:"delete_conversation_files,omitempty"`
+	unknownFields           protoimpl.UnknownFields
+	sizeCache               protoimpl.SizeCache
 }
 
 func (x *Preferences) Reset() {
@@ -648,6 +650,13 @@ func (x *Preferences) GetComposerVersion() int64 {
 		return x.ComposerVersion
 	}
 	return 0
+}
+
+func (x *Preferences) GetDeleteConversationFiles() bool {
+	if x != nil {
+		return x.DeleteConversationFiles
+	}
+	return false
 }
 
 // 按版本替换外观设置。
@@ -783,12 +792,14 @@ type SidebarGroup struct {
 	Instructions *string `protobuf:"bytes,7,opt,name=instructions,proto3,oneof" json:"instructions,omitempty"`
 	// 分组是否置顶。更新时省略则保留原值。
 	Pinned *bool `protobuf:"varint,8,opt,name=pinned,proto3,oneof" json:"pinned,omitempty"`
-	// 分组会话是否可访问账号工作空间。更新时省略则保留原值。
-	WorkspaceAccess *bool `protobuf:"varint,9,opt,name=workspace_access,json=workspaceAccess,proto3,oneof" json:"workspace_access,omitempty"`
 	// 更新时省略则保留项目关联的空间。传空列表则清除。
 	KnowledgeSources *ProjectKnowledgeSources `protobuf:"bytes,10,opt,name=knowledge_sources,json=knowledgeSources,proto3" json:"knowledge_sources,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// 项目工作目录的文件条目 ID。更新时省略则保留原值。
+	FolderEntryId *string `protobuf:"bytes,11,opt,name=folder_entry_id,json=folderEntryId,proto3,oneof" json:"folder_entry_id,omitempty"`
+	// 项目工作目录在「文件」中的路径。由服务端填写。
+	FolderPath    string `protobuf:"bytes,12,opt,name=folder_path,json=folderPath,proto3" json:"folder_path,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SidebarGroup) Reset() {
@@ -879,18 +890,25 @@ func (x *SidebarGroup) GetPinned() bool {
 	return false
 }
 
-func (x *SidebarGroup) GetWorkspaceAccess() bool {
-	if x != nil && x.WorkspaceAccess != nil {
-		return *x.WorkspaceAccess
-	}
-	return false
-}
-
 func (x *SidebarGroup) GetKnowledgeSources() *ProjectKnowledgeSources {
 	if x != nil {
 		return x.KnowledgeSources
 	}
 	return nil
+}
+
+func (x *SidebarGroup) GetFolderEntryId() string {
+	if x != nil && x.FolderEntryId != nil {
+		return *x.FolderEntryId
+	}
+	return ""
+}
+
+func (x *SidebarGroup) GetFolderPath() string {
+	if x != nil {
+		return x.FolderPath
+	}
+	return ""
 }
 
 // 读取当前账号的分组状态。
@@ -1648,7 +1666,7 @@ const file_clara_v1_preferences_proto_rawDesc = "" +
 	"\aversion\x18\x02 \x01(\x03R\aversion\"Y\n" +
 	"\x1eUpdateComposerSettingsResponse\x127\n" +
 	"\vpreferences\x18\x01 \x01(\v2\x15.clara.v1.PreferencesR\vpreferences\"\x17\n" +
-	"\x15GetPreferencesRequest\"\xbb\x02\n" +
+	"\x15GetPreferencesRequest\"\xf7\x02\n" +
 	"\vPreferences\x12<\n" +
 	"\n" +
 	"appearance\x18\x01 \x01(\v2\x1c.clara.v1.AppearanceSettingsR\n" +
@@ -1657,7 +1675,8 @@ const file_clara_v1_preferences_proto_rawDesc = "" +
 	"\x12appearance_version\x18\x03 \x01(\x03R\x11appearanceVersion\x12'\n" +
 	"\x0fsidebar_version\x18\x04 \x01(\x03R\x0esidebarVersion\x126\n" +
 	"\bcomposer\x18\x05 \x01(\v2\x1a.clara.v1.ComposerSettingsR\bcomposer\x12)\n" +
-	"\x10composer_version\x18\x06 \x01(\x03R\x0fcomposerVersion\"q\n" +
+	"\x10composer_version\x18\x06 \x01(\x03R\x0fcomposerVersion\x12:\n" +
+	"\x19delete_conversation_files\x18\a \x01(\bR\x17deleteConversationFiles\"q\n" +
 	"\x17UpdateAppearanceRequest\x12<\n" +
 	"\n" +
 	"appearance\x18\x01 \x01(\v2\x1c.clara.v1.AppearanceSettingsR\n" +
@@ -1665,7 +1684,7 @@ const file_clara_v1_preferences_proto_rawDesc = "" +
 	"\aversion\x18\x02 \x01(\x03R\aversion\"m\n" +
 	"\x1cUpdateSidebarSettingsRequest\x123\n" +
 	"\asidebar\x18\x01 \x01(\v2\x19.clara.v1.SidebarSettingsR\asidebar\x12\x18\n" +
-	"\aversion\x18\x02 \x01(\x03R\aversion\"\xce\x03\n" +
+	"\aversion\x18\x02 \x01(\x03R\aversion\"\x83\x04\n" +
 	"\fSidebarGroup\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x1c\n" +
@@ -1675,16 +1694,19 @@ const file_clara_v1_preferences_proto_rawDesc = "" +
 	"\vmemory_mode\x18\x06 \x01(\tB\x02\x18\x01H\x02R\n" +
 	"memoryMode\x88\x01\x01\x12+\n" +
 	"\finstructions\x18\a \x01(\tB\x02\x18\x01H\x03R\finstructions\x88\x01\x01\x12\x1b\n" +
-	"\x06pinned\x18\b \x01(\bH\x04R\x06pinned\x88\x01\x01\x12.\n" +
-	"\x10workspace_access\x18\t \x01(\bH\x05R\x0fworkspaceAccess\x88\x01\x01\x12N\n" +
+	"\x06pinned\x18\b \x01(\bH\x04R\x06pinned\x88\x01\x01\x12N\n" +
 	"\x11knowledge_sources\x18\n" +
-	" \x01(\v2!.clara.v1.ProjectKnowledgeSourcesR\x10knowledgeSourcesB\a\n" +
+	" \x01(\v2!.clara.v1.ProjectKnowledgeSourcesR\x10knowledgeSources\x12+\n" +
+	"\x0ffolder_entry_id\x18\v \x01(\tH\x05R\rfolderEntryId\x88\x01\x01\x12\x1f\n" +
+	"\vfolder_path\x18\f \x01(\tR\n" +
+	"folderPathB\a\n" +
 	"\x05_iconB\b\n" +
 	"\x06_colorB\x0e\n" +
 	"\f_memory_modeB\x0f\n" +
 	"\r_instructionsB\t\n" +
-	"\a_pinnedB\x13\n" +
-	"\x11_workspace_access\"\x13\n" +
+	"\a_pinnedB\x12\n" +
+	"\x10_folder_entry_idJ\x04\b\t\x10\n" +
+	"R\x10workspace_access\"\x13\n" +
 	"\x11GetSidebarRequest\"X\n" +
 	"\fSidebarState\x12.\n" +
 	"\x06groups\x18\x01 \x03(\v2\x16.clara.v1.SidebarGroupR\x06groups\x12\x18\n" +

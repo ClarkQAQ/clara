@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useCallback, useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import React, { lazy, Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { createPortal, flushSync } from 'react-dom'
 import {
@@ -7,7 +7,7 @@ import {
   KeyRound, ListTree, MessageSquarePlus, Minimize2, ShieldCheck, Target,
 } from 'lucide-react'
 import { Code, ConnectError } from '@connectrpc/connect'
-import { api, apiURL, download, fileRequest, tokenKey, uploadResource } from './api'
+import { api, apiURL, discardConversationUpload, download, fileRequest, tokenKey, uploadResource } from './api'
 import { ConfirmAction, type ConfirmActionOptions } from './dialog'
 import { ErrorProvider, useErrorReporter } from './error-provider'
 import { errorMessage, isCanceled, isFormError } from './errors'
@@ -15,13 +15,13 @@ import type { Account } from './rpc/clara/v1/accounts_pb'
 import type { Channel } from './rpc/clara/v1/integrations_pb'
 import type { ChatMessage, ContextOperation, Conversation, ConversationActivity, Event, GetTimelineResponse, Goal, Turn, MessageQueue, QueuedMessage, RegenerateReplyRequest } from './rpc/clara/v1/conversations_pb'
 import type { SidebarGroup } from './rpc/clara/v1/preferences_pb'
-import type { Device, File as ClaraFile, Skill } from './rpc/clara/v1/workspace_pb'
+import type { Device, Skill } from './rpc/clara/v1/workspace_pb'
 import type { ListModelsResponse } from './rpc/clara/v1/models_pb'
 import { AccountSettings, browserToken } from './account'
 import { assertPasskey, passkeyError, readSecurityReturn, supportsPasskeys, type SecurityReturn } from './account-security-auth'
-import { NavGroup, NavSearch } from './panels'
+import { NavList, NavSearch } from './panels'
 import { adminNav, adminPath, adminSection, pendingAdminLogin, rememberedAdminSection, type AdminSection } from './admin-route'
-import { Integrations, channelPlatforms } from './integrations'
+import { ChannelBindings, VoiceSettings, channelPlatforms } from './integrations'
 import { ClaraAction, MessageFeedback, TurnMode } from './rpc/clara/v1/conversations_pb'
 import { ContextOperationStatus, isActiveTurn, Markdown, MessageActions, PlanPrompt, TurnProcess, type FeedbackActionProps } from './agent-timeline'
 import { QuestionCard } from './agent-questions'
@@ -29,19 +29,20 @@ import { updatePendingQuestions } from './question-events'
 import { buildAgentTurnGroups, type AgentTurnGroup } from './agent-turn-groups'
 import { collectTurnFiles, isTurnFileMessage, TurnFiles, type TurnFile } from './agent-turn-files'
 import { AgentTurnNavigation } from './agent-turn-navigation'
-import { Appearance, Dialog, FilePicker, ModelPicker, Storage, formatBytes, palette, type ModelPickerHandle } from './workspace'
+import { Appearance, Dialog, FilePicker, ModelPicker, Storage, palette, type ModelPickerHandle } from './workspace'
 import { AutomationsPage, emptyAutomationDraft, useAutomations, type AutomationDraft } from './automations'
 import { AutomationSidebar, AutomationSidebarTools, useAutomationSidebar } from './automation-sidebar'
 import { GlobalInstructions, ImportantMemory } from './global-instructions'
 import { SkillsPage, StickersPage, TrashPage } from './library-assets'
+import { ConversationFilesPage, FilesPage, type FileCreateActions } from './library-files'
 import { MemoryPage } from './memory-library'
-import { SharedStoragePage, StorageShareDialog } from './storage-sharing'
+import { SharedStoragePage } from './storage-sharing'
 import { type KnowledgeSelection } from './knowledge-api'
 import { KnowledgePicker } from './knowledge-picker'
 import { KnowledgeChatTargetContext, conversationKnowledgeContext, isKnowledgeChatCandidate, knowledgeChatChoices, knowledgeChatMeta, type KnowledgeChatReference, type KnowledgeChatTarget } from './knowledge-chat-context'
 import { KnowledgeChatWindow } from './knowledge-chat-window'
 import { refreshKnowledgeDirectory } from './knowledge-data'
-import { KnowledgeCreateMenu, type KnowledgeCreateAction } from './knowledge-create-menu'
+import type { KnowledgeCreateAction } from './knowledge-create-menu'
 import { confirmKnowledgeNavigation, knowledgePath, knowledgeRoute, type KnowledgeRoute, type LibrarySection } from './knowledge-route'
 import { defaultChoice, resolveModelChoice, type ModelChoice } from './reasoning'
 import { mobileNavigation, SidebarResize } from './sidebar-resize'
@@ -50,7 +51,8 @@ import { PreferencesProvider, usePreferences } from './preferences'
 import { getTimelineViewport, useChatScroll } from './chat-scroll'
 import { useSmartPunctuation } from './smart-punctuation'
 import { useInputActivity } from './use-input-activity'
-import { deleteConversationConfirmation, ProjectIcon, SidebarConversations } from './sidebar-conversations'
+import { useDeleteConversationConfirmation } from './conversation-delete'
+import { ProjectIcon, SidebarConversations } from './sidebar-conversations'
 import { conversationIndicator, ReplyNotices, retryAfter, useConversationWorkspace, type ConversationIndicator, type TimelineSubscriber } from './conversation-activity'
 import { ClaraAvatar, HomeGreeting, claraAvatarPresets } from './clara-avatar'
 import { ClaraFace } from './clara-face'
@@ -64,17 +66,18 @@ import { ChatSearch } from './chat-search'
 import { ConversationContext } from './conversation-context'
 import { TooltipButton } from './tooltip'
 import {
-  ArchiveIcon, ArrowDownIcon, ArrowLeftIcon, ArrowUpIcon, BookOpenIcon, ClockIcon, ComposeIcon, ComposerPlusIcon,
-  CopyIcon, DesktopIcon, DotsIcon, EditIcon, FileIcon, FolderIcon, FoldersIcon, HomeFilledIcon,
-  HomeIcon, LinkIcon, PaletteIcon, PaperclipIcon, PauseIcon, SearchIcon, SettingsIcon, SettingsSliderIcon,
+  ArchiveIcon, ArrowDownIcon, ArrowUpIcon, BookOpenIcon, ClockIcon, ComposeIcon, ComposerPlusIcon,
+  DesktopIcon, DotsIcon, FileIcon, FolderIcon, FoldersIcon, HomeFilledIcon,
+  HomeIcon, PaletteIcon, PaperclipIcon, PauseIcon, SearchIcon, SettingsIcon, SettingsSliderIcon,
   ShieldLockIcon, SidebarIcon, SpeakerIcon, StackIcon, StopIcon, StorageIcon, TemporaryChatIcon, TrashIcon,
-  UsersIcon, VoiceIcon,
+  VoiceIcon,
 } from './openai-icons'
 import './style.css'
 import './knowledge-spaces.css'
 import './agent-timeline.css'
 import './appearance.css'
 import { ComposerQueue, ComposerSettings } from './composer-queue'
+import { Connections, deviceTestLabel } from './connections'
 import './composer.css'
 import './clara-customize.css'
 import './clara-chat.css'
@@ -106,17 +109,12 @@ const KnowledgeCreateDialog = lazy(() => import('./knowledge-spaces').then(modul
 
 type WorkspacePage = Exclude<NavigationArea, 'spaces'> | 'settings' | 'archive'
 type Page = WorkspacePage | 'spaces' | 'admin'
-const personalSettingsSections=[
+const settingsSections=[
   ['general','常规',SettingsIcon],['personalization','个性化',SettingsSliderIcon],['appearance','外观',PaletteIcon],['account','账号与安全',ShieldLockIcon],
-  ['archive','已归档的聊天',ArchiveIcon],['voice','语音',VoiceIcon],['storage','存储',StorageIcon],
+  ['archive','已归档的聊天',ArchiveIcon],['voice','语音',VoiceIcon],['storage','存储',StorageIcon],['devices','连接',DesktopIcon],
 ] as const
-const integrationSettingsSections=[
-  ['channels','渠道',LinkIcon],['devices','设备',DesktopIcon],
-] as const
-const settingsSections=[...personalSettingsSections,...integrationSettingsSections] as const
 type Section = typeof settingsSections[number][0]
 const managedLibraryPages = {skills:SkillsPage, stickers:StickersPage, memory:MemoryPage, shared:SharedStoragePage}
-type FileCreateActions = {folder: () => void; upload: () => void}
 const pageNames:Record<Page,string>={chat:'Clara',settings:'设置',spaces:'资料空间',archive:'设置',schedule:'自动化',admin:'管理'}
 type AgentKind='clara'|'chat'
 
@@ -245,7 +243,7 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
   const [settingsTerm,setSettingsTerm]=useState('')
   const [adminTerm,setAdminTerm]=useState('')
   const [librarySection,setLibrarySection]=useState<LibrarySection>('files')
-  const ManagedLibraryPage = librarySection === 'files' ? undefined : managedLibraryPages[librarySection]
+  const ManagedLibraryPage = librarySection === 'files' || librarySection === 'conversations' ? undefined : managedLibraryPages[librarySection]
   const [knowledgeCreate,setKnowledgeCreate]=useState<'page' | 'space'>()
   const fileCreate = useRef<FileCreateActions>(null)
   const [scheduleID,setScheduleID]=useState('')
@@ -839,11 +837,10 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
         </div>
         {sidebarArea==='settings' ? <div className="nav-content">
           <NavSearch label="搜索设置" value={settingsTerm} change={setSettingsTerm} />
-          <NavGroup title="个人" items={personalSettingsSections} term={settingsTerm} selected={section} choose={openSetting} />
-          <NavGroup title="集成" items={integrationSettingsSections} term={settingsTerm} selected={section} choose={openSetting} />
+          <NavList label="设置页面" items={settingsSections} term={settingsTerm} selected={section} choose={openSetting} />
         </div> : sidebarArea==='admin' ? <div className="nav-content">
           <NavSearch label="搜索管理" value={adminTerm} change={setAdminTerm} />
-          <NavGroup title="后台管理" showCaption={false} items={adminNav} term={adminTerm} selected={admin} choose={openManagement} />
+          <NavList label="后台管理" items={adminNav} term={adminTerm} selected={admin} choose={openManagement} />
         </div> : sidebarArea==='spaces' ? <Suspense fallback={<p className="sidebar-empty" role="status">正在读取资料空间…</p>}>
           <KnowledgeSidebar route={spaceRoute} navigate={openSpace} create={createKnowledge}
             librarySection={librarySection} openLibrary={openLibrary} />
@@ -887,8 +884,9 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
       {admin && <Suspense fallback={<section className="page-content settings-content admin-content" role="status">正在读取后台…</section>}><AdminPage section={admin} currentAccount={account.id} onAccount={setAccount} /></Suspense>}
       {page === 'settings' && <SettingsPage key={section} section={section} openFiles={() => openLibrary('files')} report={report}
         account={account} updateAccount={setAccount} revokeCurrent={logout} securityReturn={securityReturn} consumeSecurityReturn={consumeSecurityReturn} />}
-      {page === 'spaces' && spaceRoute && !spaceRoute.spaceId && !spaceRoute.view && <section className="library-workspace" aria-label={ManagedLibraryPage ? undefined : '全部'}>
-        {ManagedLibraryPage ? <ManagedLibraryPage /> : <FilesPage report={report} ref={fileCreate} create={createKnowledge} />}
+      {page === 'spaces' && spaceRoute && !spaceRoute.spaceId && !spaceRoute.view && <section className="library-workspace">
+        {librarySection === 'conversations' ? <ConversationFilesPage openConversation={id => choose('chat', id)} /> :
+          ManagedLibraryPage ? <ManagedLibraryPage /> : <FilesPage ref={fileCreate} create={createKnowledge} />}
       </section>}
       {page === 'spaces' && spaceRoute?.view === 'trash' && <TrashPage />}
       {page === 'spaces' && spaceRoute && (spaceRoute.spaceId || spaceRoute.view === 'search') && <Suspense fallback={<section className="page-content" role="status">正在读取资料空间…</section>}>
@@ -925,12 +923,12 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
             </div> : !project && !dock && <HomeGreeting key={homeDraft} avatar={clara?.avatarPath} color={clara?.color} name={clara?.title}
               inputActive={homeInputActive} visible={foreground && !drawer && !search && !homeActionsOpen && page === 'chat'} />}
             <div className="home-compose" key="home-compose"><Composer key={homeDraft} compact={temporaryMode || dock} docked={dock} quickActions={!temporaryMode && !dock} focusRequest={homeDraft} onSend={start} catalog={catalog} choice={modelChoice} refreshCatalog={refreshCatalog} changeModel={changeModel}
-              report={report} busy={sendingDraft === homeDraft || savingModel || !!draftProject && !project || dock && (!workspaceReady || !!knowledgeTarget?.dirty)} placeholder={temporaryMode ? '发送消息' : dock ? knowledgeTarget?.pageId ? '处理此页面…' : '询问此空间…' : project ? '在「' + project.title + '」中新建聊天' : '交给 Clara'}
+              report={report} busy={sendingDraft === homeDraft || savingModel || !!draftProject && !project || dock && !workspaceReady} placeholder={temporaryMode ? '发送消息' : dock ? knowledgeTarget?.pageId ? '处理此页面…' : '询问此空间…' : project ? '在「' + project.title + '」中新建聊天' : '交给 Clara'}
               openChatSearch={openChatSearch} plan={{enabled: homePlanMode, toggle: () => setPlannedHomeDraft(homePlanMode ? undefined : homeDraft)}}
               knowledgeContext={dock && knowledgeTarget ? {spaceId: knowledgeTarget.spaceId, pageId: knowledgeTarget.pageId ?? ''} : homeKnowledgeContext}
               knowledgePending={dock && !!knowledgeTarget?.dirty}
               project={project} onInputActivity={setHomeInputActive} onActionsOpenChange={setHomeActionsOpen} pageActive={page === 'chat' || dock} visible={foreground && !drawer && !search && (page === 'chat' || dock)}
-              onFile={file => uploadAttachment(file, draftProject).catch(reason => {report(reason);throw reason})} />
+              onFile={file => uploadAttachment(file).catch(reason => {report(reason);throw reason})} />
             </div>
           </section>}</KnowledgeChatWindow>
     </main>
@@ -1015,8 +1013,9 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
   const {appearance, composer: composerPreference, ready: preferencesReady}=usePreferences()
   const punctuation=useSmartPunctuation(appearance.smartPunctuation,value=>{requestId.current='';setValue(value)})
   const [sending, setSending] = useState(false)
-  const [attachments, setAttachments] = useState<{path:string;name:string}[]>([])
-  const workspaceAccess = project?.workspaceAccess !== false
+  const [attachments, setAttachments] = useState<{path:string;name:string;staged?:boolean}[]>([])
+  const projectFolder = project?.folderPath ?? ''
+  const projectReady = !project || !!projectFolder
   const knowledgeAccess = knowledgeEnabled
   const requestId = useRef('')
   const submission = useRef<{draftKey: string; modeKey: string; contextQueue: boolean; knowledgeContext?: KnowledgeChatReference}>(undefined)
@@ -1085,9 +1084,9 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
     if (suspended || hideComposer || !pageActive) dismissFromEffect()
   }, [suspended, hideComposer, pageActive])
   useEffect(() => {
-    if (!workspaceAccess || suspended || questionOpen) setFilePicker(false)
+    if (!projectReady || suspended || questionOpen) setFilePicker(false)
     if (suspended || questionOpen) setConfirmation(undefined)
-  }, [workspaceAccess, suspended, questionOpen])
+  }, [projectReady, suspended, questionOpen])
   useEffect(() => {
     if (!knowledgeAccess || suspended || questionOpen) setKnowledgePicker(false)
   }, [knowledgeAccess, suspended, questionOpen])
@@ -1125,8 +1124,8 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
   }
   const hasContent = !!value.trim() || attachments.length > 0 || skills.length > 0
   const hasDraft = hasContent || knowledge.length > 0
-  const blockedProjectInput = project?.workspaceAccess === false &&
-    (skills.length > 0 || attachments.some(file => !file.path.startsWith('/.agents/projects/' + project.id + '/')))
+  const blockedProjectInput = !!projectFolder && attachments.some(file =>
+    !file.path.startsWith(projectFolder + '/') && !file.path.startsWith('/mnt/conversation/'))
   const queuePaused = !!queue?.paused && !!queue.messages.length
   const followup = !!stop || queuePaused
   const draft = useMemo(() => ({
@@ -1138,7 +1137,7 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
   const draftKey = useMemo(() => JSON.stringify({...draft, knowledgeContext:restoredKnowledgeContext, paths, modelSelection:choice}), [draft, restoredKnowledgeContext, paths, choice])
   const retryContextQueue = !!requestId.current && submission.current?.draftKey === draftKey && submission.current.contextQueue
   const queueOnly = forceQueue || retryContextQueue
-  const canSend = !suspended && !hideComposer && hasContent && !busy && !knowledgePending && !uploading && !blockedProjectInput &&
+  const canSend = !suspended && !hideComposer && hasContent && !busy && !knowledgePending && !uploading && projectReady && !blockedProjectInput &&
     (knowledgeAccess || !knowledge.length) && preferencesReady
   function sendMode(invert: boolean) {
     if (queueOnly) return 'queue'
@@ -1256,6 +1255,7 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
     {(attachments.length>0 || skills.length>0 || knowledge.length>0) && <div className="composer-attachments">{attachments.map(file => <div className="attachment-chip" key={file.path}><FileIcon /><span>{file.name}</span><IconButton label={'移除 ' + file.name} disabled={sending || acting} onClick={() => {
       requestId.current=''
       setAttachments(items => items.filter(item => item.path !== file.path))
+      if (file.staged) void discardConversationUpload(file.path).catch(report)
     }}><X /></IconButton></div>)}
     {skills.map(skill => <span className="attachment-chip" key={skill.path}>
       <span>{skill.name}</span><IconButton label={'移除技能 ' + skill.name} disabled={sending || acting} onClick={() => {setSkills(items => items.filter(item => item.path !== skill.path));requestId.current=''}}><X /></IconButton>
@@ -1264,8 +1264,8 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
       <StackIcon /><span>{reference.title}</span><IconButton label={'移除 Wiki 引用 ' + reference.title} disabled={sending || acting}
         onClick={() => {setKnowledge(items => items.filter(item => item !== reference));requestId.current=''}}><X /></IconButton>
     </span>)}</div>}
-    {blockedProjectInput && <p className="subtle" role="status">项目已停用资料库，请移除之前选取的文件和技能。</p>}
-    {knowledgePending && <p className="subtle" role="status">正在同步页面，完成后即可发送。</p>}
+    {!projectReady && <p className="subtle" role="status">请在项目设置中选择工作文件夹。</p>}
+    {blockedProjectInput && <p className="subtle" role="status">请移除工作文件夹以外的资料库文件。</p>}
     {!knowledgeAccess && !!knowledge.length && <p className="subtle" role="status">此聊天未启用资料空间访问，请移除 Wiki 引用。</p>}
     <textarea onInput={event => {
       if (addMenu) return
@@ -1332,12 +1332,13 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
           event.target.value = ''
           if (!file) return
           setUploading(true)
-          void onFile(file).then(path => {requestId.current='';setAttachments(items => [...items,{path,name:file.name}])}).catch(() => {}).finally(() => setUploading(false))
+          void onFile(file).then(path => {requestId.current='';setAttachments(items => [...items,{path,name:file.name,staged:true}])}).catch(() => {}).finally(() => setUploading(false))
         }} />}
       <span className="composer-spacer" />
       <ModelPicker ref={modelPicker} catalog={catalog} choice={choice} change={changeModel} refresh={refreshCatalog} iconOnly={docked}
         onTriggerOpen={() => dismissActions()} />
       <TooltipButton className="send" label={buttonLabel} side="above"
+        data-sync-pending={hasContent && knowledgePending ? true : undefined}
         tooltip={hasContent && followup && !queueOnly ? `${buttonLabel} · 切换${sendMode(altHeld) === 'queue' ? '引导' : '排队'}` : buttonLabel}
         shortcut={hasContent && followup && !queueOnly ? 'Alt' : undefined}
         disabled={addMenu || sending || acting || (hasContent ? !canSend : !stop && (!queuePaused || forceQueue))}
@@ -1346,22 +1347,22 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
       </TooltipButton>
     </div>
     {actionSearch && !hideComposer && pageActive && <ComposerActions ref={actions} docked={docked} priority={actionSearch.priority} commands={menuCommands} query={actionSearch.queryCharacters.join('')}
-      input={input.current} close={closeActions} dismiss={() => dismissActions()} uploadsDisabled={!onFile || uploading || attachments.length >= 10} workspaceAccess={workspaceAccess}
+      input={input.current} close={closeActions} dismiss={() => dismissActions()} uploadsDisabled={!projectReady || !onFile || uploading || attachments.length >= 10} filesEnabled={projectReady}
       pickKnowledge={knowledgeAccess && knowledge.length < 10 ? pickKnowledge : undefined}
       showKnowledgePicker={knowledgeAccess && knowledge.length < 10 ? () => {closeActions();setKnowledgePicker(true)} : undefined}
       upload={()=>{closeActions();uploader.current?.click()}} files={()=>{closeActions();setFilePicker(true)}}
       pick={skill=>{setSkills(items=>items.some(item=>item.path===skill.path)?items:[...items,skill]);requestId.current='';closeActions()}} />}
   </form>
   {quickActions && !hideComposer && <div className="composer-quick-actions" aria-label="快捷操作">
-    {onFile && <button type="button" disabled={sending || acting || uploading || attachments.length >= 10}
+    {onFile && <button type="button" disabled={!projectReady || sending || acting || uploading || attachments.length >= 10}
       onClick={() => uploader.current?.click()}><PaperclipIcon />添加文件</button>}
     {knowledgeAccess && <button type="button" disabled={sending || acting || knowledge.length >= 10}
       onClick={() => {dismissActions();setKnowledgePicker(true)}}><StackIcon />引用资料</button>}
-    {workspaceAccess && <button type="button" disabled={sending || acting} onClick={() => {
+    <button type="button" disabled={sending || acting} onClick={() => {
       modelPicker.current?.close()
       setActionSearch(startComposerSearch(value, 'skills'))
       input.current?.focus()
-    }}><BookOpenIcon />选择技能</button>}
+    }}><BookOpenIcon />选择技能</button>
   </div>}
   {confirmation && !forceQueue && !questionOpen && <Dialog title="发送消息？" close={() => {if(!sending)setConfirmation(undefined)}} className="send-confirmation">
     <p>你即将发送一条消息。要清除之前已排队的 {confirmation.count} 条消息吗？</p>
@@ -1374,7 +1375,7 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
     danger: true,
     run: () => updateQueue('withdraw', pendingWithdrawal),
   }} close={() => setPendingWithdrawal(undefined)} />}
-  {filePicker && workspaceAccess && !questionOpen && <FilePicker close={()=>setFilePicker(false)} report={report} pick={file=>{
+  {filePicker && projectReady && !questionOpen && <FilePicker key={projectFolder} root={projectFolder || '/'} close={()=>setFilePicker(false)} report={report} pick={file=>{
     requestId.current=''
     setAttachments(items=>items.some(item=>item.path===file.path)?items:[...items,{path:file.path,name:file.path.split('/').at(-1) || file.path}])
   }} />}
@@ -1754,6 +1755,7 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
   const [menu, setMenu] = useState(false)
   const chatOptions = useRef<HTMLButtonElement>(null)
   const [confirmation, setConfirmation] = useState<ConfirmActionOptions>()
+  const deleteConversation = useDeleteConversationConfirmation()
   const [contextOpen, setContextOpen] = useState(false)
   useEffect(() => {
     if (!pageActive) {
@@ -2047,11 +2049,6 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
     }, trigger)
   }
 
-  async function remove() {
-    await api.deleteConversation({id: conversation.id})
-    goHome()
-  }
-
   async function toggleLock() {
     if (locking) return
     setLocking(true)
@@ -2066,7 +2063,7 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
   }
 
   async function attach(file: File) {
-    return uploadAttachment(file, conversation.groupId).catch(reason => {report(reason);throw reason})
+    return uploadAttachment(file).catch(reason => {report(reason);throw reason})
   }
 
   async function selectReaction(messageId: string, emoji: string) {
@@ -2115,7 +2112,7 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
     const delivery = !conversation.clara && latestDelivery?.kind === 'channel.interrupted' ? latestDelivery : undefined
     const error = !conversation.clara || turn.id === latestResidentResult?.id || turn.requiresConfirmation ? turn.error : ''
     const notices = <>
-      {error && <p className="error">{error}</p>}
+      {error && <p className="error turn-error">{error}</p>}
       {turn.requiresConfirmation && <button className="chip" disabled={conversation.locked} onClick={event => requestConfirmation({
         title: '核对上一次操作',
         description: '请确认已核对上一次操作的结果。确认后可以发送新消息继续。',
@@ -2254,7 +2251,7 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
       onOpenChange: (open: boolean) => setReactionMenu(current => open ? message.id : current === message.id ? undefined : current),
     } : undefined
     const receipt = receipts.get(message.id)
-    const renderMessage = (draft?: string, reveals?: ReplyReveal[]) => <Message key={message.id} message={message} draft={draft} retryDelivery={retryDelivery}
+    const renderMessage = (draft?: string, reveals?: ReplyReveal[]) => <Message key={message.id} message={message} conversationId={conversation.id} draft={draft} retryDelivery={retryDelivery} clara={conversation.clara}
       receipt={receipt?.queued ? undefined : receipt?.text}
       reaction={reaction}
       timelineTurn={groupId} turnTarget={turnTarget === message.id} turnFiles={files} showFiles={hostsFiles && message.role === 'assistant'}
@@ -2338,7 +2335,7 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
             })}><RotateCcw />重置上下文</button>
           </>}
           {!conversation.clara && <><button className="nav-row" disabled={conversation.locked} onClick={() => void archive()}><ArchiveIcon />{conversation.archived ? '恢复' : '归档'}</button>
-            <button className="nav-row danger" disabled={conversation.locked} onClick={() => confirmFromMenu({...deleteConversationConfirmation, run: remove})}><TrashIcon />永久删除</button></>}
+            <button className="nav-row danger" disabled={conversation.locked} onClick={() => confirmFromMenu(deleteConversation(conversation, goHome))}><TrashIcon />永久删除</button></>}
           <button type="button" className="nav-row" aria-haspopup="dialog" onClick={() => {
             chatOptions.current?.focus()
             openContext()
@@ -2412,20 +2409,23 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
           </button>)}
         </div>
         <div className="device-local"><span className="workspace-symbol"><FolderIcon /></span><div>{conversation.title} 的工作空间<div className="subtle">账号沙盒 · 已就绪</div></div></div>
-        <section><h3>设备</h3>
-          {devices.length === 0 && <p className="subtle">暂无已连接的设备</p>}
-          {devices.map(device => <div key={device.alias} className="profile-device"><span data-connected={device.connected && device.enabled}><DesktopIcon /></span><div>{device.alias}<small>{deviceStatus(device)}</small></div></div>)}
+        <section><h3>SSH 连接</h3>
+          {devices.length === 0 && <p className="subtle">暂无 SSH 连接</p>}
+          {devices.map(device => <div key={device.alias} className="profile-device">
+            <span data-connected={!!device.keyId && device.connected && device.enabled}><DesktopIcon /></span>
+            <div>{device.alias}<small>{!device.enabled && '未启用 · '}{deviceTestLabel(device)}</small></div>
+          </div>)}
         </section>
         <section><h3>近期活动</h3><p className="subtle">{running?.state==='queued'?'任务已排队':running?'任务执行中':turns.length?'最近任务已结束':'最近无活动'}</p></section>
         <section><h3>输出内容</h3>
           {!outputs.length && <p className="subtle">暂无输出文件</p>}
-          {outputs.map(message => message.attachments.length ? message.attachments.map(file=><Attachment key={message.id+file.path} value={file} report={report} />) : <Message key={message.id} message={message} retryDelivery={retryDelivery} onReply={() => setReply(message)} report={report} />)}
+          {outputs.map(message => message.attachments.length ? message.attachments.map(file=><Attachment key={message.id+file.path} value={file} report={report} />) : <Message key={message.id} message={message} conversationId={conversation.id} retryDelivery={retryDelivery} onReply={() => setReply(message)} report={report} />)}
         </section>
       </div>
     </aside>}
     {contactPlatform && <Dialog title={'随时联系 '+conversation.title} className="contact-dialog" close={()=>{setContactPlatform(undefined);setPanel(true)}}>
       <ClaraAvatar size="large" path={conversation.avatarPath} color={conversation.color} name={conversation.title} />
-      <Integrations section="channels" initialPlatform={contactPlatform} onChannelsChange={setChannels} report={report} />
+      <ChannelBindings initialPlatform={contactPlatform} onChannelsChange={setChannels} report={report} />
     </Dialog>}
     {customize && <ClaraCustomize conversation={conversation} close={()=>setCustomize(false)} report={report} />}
     {pageActive && contextOpen && <ConversationContext id={conversation.id} choice={choice} close={() => setContextOpen(false)} />}
@@ -2451,8 +2451,8 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
   </div>
 }
 
-function Message({ message, draft, reveals, live, quote, onReply, report, speechEnabled, ordinary, timelineTurn, turnTarget, turnFiles, showFiles, reaction, receipt, retryDelivery }: {
-  message: ChatMessage; draft?: string; reveals?: ReplyReveal[]; live?: boolean; quote?: ChatMessage; onReply?: () => void; report: ErrorHandler; speechEnabled?: boolean
+function Message({ message, conversationId, draft, reveals, live, quote, onReply, report, speechEnabled, clara, ordinary, timelineTurn, turnTarget, turnFiles, showFiles, reaction, receipt, retryDelivery }: {
+  message: ChatMessage; conversationId: string; draft?: string; reveals?: ReplyReveal[]; live?: boolean; quote?: ChatMessage; onReply?: () => void; report: ErrorHandler; speechEnabled?: boolean; clara?: boolean
   ordinary?: {branch?: () => void; feedback?: (value: MessageFeedback) => Promise<void>; regenerate?: () => void; retrying?: boolean}
   timelineTurn?: string; turnTarget?: boolean; turnFiles?: TurnFile[]; showFiles?: boolean; receipt?: string
   reaction?: Omit<React.ComponentProps<typeof ClaraReactionButton>, 'messageId'>
@@ -2471,7 +2471,7 @@ function Message({ message, draft, reveals, live, quote, onReply, report, speech
   async function speak() {
     setSpeaking(true)
     try {
-      const result = await api.synthesizeSpeech({text:message.proposal?.markdown ?? message.text})
+      const result = await api.synthesizeSpeech({conversationId, text:message.proposal?.markdown ?? message.text})
       const file = await fileRequest(result.path)
       if (!file.ok) throw new Error('无法读取合成音频')
       setAudio(URL.createObjectURL(new Blob([await file.arrayBuffer()], {type:'audio/wav'})))
@@ -2489,11 +2489,17 @@ function Message({ message, draft, reveals, live, quote, onReply, report, speech
   }
   const manager = message.role === 'clara'
   const mine = message.role === 'user' || message.role === 'channel' || manager
+  const sentFiles = clara ? collectTurnFiles([message]) : undefined
+  const hasSentFiles = !!sentFiles?.length
+  const text = hasSentFiles && message.role === 'attachment' ? '' : draft ?? message.text
   let attachment: {path:string;name:string;mime?:string} | undefined
-  if (message.role === 'attachment') {
+  if (message.role === 'attachment' && !hasSentFiles) {
     try { attachment = JSON.parse(message.text) } catch { /* Fall back to text for incomplete data. */ }
   }
   const userFiles = ordinary && mine && message.attachments.length > 0
+  const showBubble = !!(message.questionQuote || quote || (hasSentFiles ? text.trim() : !userFiles || message.text))
+  const reactionBadges = reaction && <ClaraReactionBadges userEmoji={reaction.userEmoji} claraEmoji={reaction.claraEmoji}
+    onRemove={() => reaction.onSelect('')} disabled={reaction.disabled} />
   return <article className={'message ' + (mine ? 'mine' : 'theirs') + (ordinary ? ' ordinary-message' : '') + (manager ? ' manager-message' : '')} data-timeline-message={message.id}
     data-timeline-turn={timelineTurn} data-turn-target={turnTarget ? '' : undefined}
     data-streaming-reply={draft !== undefined ? '' : undefined} data-live-message={fading ? '' : undefined}>
@@ -2504,20 +2510,21 @@ function Message({ message, draft, reveals, live, quote, onReply, report, speech
       </a>)}
     </div>}
     <div className="message-content">
-    {(!userFiles || quote || message.questionQuote || message.text) && <div className="bubble">
-      {message.questionQuote ? <blockquote className="question-quote">{message.questionQuote}</blockquote> :
-        quote && <blockquote>{(quote.proposal?.markdown ?? quote.text).slice(0,140)}</blockquote>}
-      {manager && <div className="message-label">来自 {message.source?.name || 'Clara'}</div>}
-      {attachment ? <Attachment value={attachment} report={report} /> :
-        mine ? <span>{message.text}</span> :
-        ordinary && message.proposal ? <Suspense fallback={<div className="proposal-card"><div className="proposal-preview" /></div>}>
-          <ProposalCard proposal={message.proposal} report={report} files={turnFiles} feedback={feedback} />
-        </Suspense> :
-        <Markdown text={draft ?? message.text} reveals={reveals} files={turnFiles} report={report} />}
-      {!userFiles && !(ordinary && message.role === 'assistant') && message.attachments.map(file => <Attachment key={file.path} value={file} report={report} />)}
-      {reaction && <ClaraReactionBadges userEmoji={reaction.userEmoji} claraEmoji={reaction.claraEmoji}
-        onRemove={() => reaction.onSelect('')} disabled={reaction.disabled} />}
-    </div>}
+      {showBubble && <div className="bubble">
+        {message.questionQuote ? <blockquote className="question-quote">{message.questionQuote}</blockquote> :
+          quote && <blockquote>{(quote.proposal?.markdown ?? quote.text).slice(0,140)}</blockquote>}
+        {manager && <div className="message-label">来自 {message.source?.name || 'Clara'}</div>}
+        {attachment ? <Attachment value={attachment} report={report} /> :
+          mine ? <span>{message.text}</span> :
+          ordinary && message.proposal ? <Suspense fallback={<div className="proposal-card"><div className="proposal-preview" /></div>}>
+            <ProposalCard proposal={message.proposal} report={report} files={turnFiles} feedback={feedback} />
+          </Suspense> :
+          <Markdown text={text} reveals={reveals} files={turnFiles} report={report} />}
+        {!hasSentFiles && !userFiles && !(ordinary && message.role === 'assistant') && message.attachments.map(file => <Attachment key={file.path} value={file} report={report} />)}
+        {reactionBadges}
+      </div>}
+      {!!sentFiles?.length && <TurnFiles files={sentFiles} report={report} />}
+      {!showBubble && reactionBadges}
       {!ordinary && message.channelId === 'web' && receipt && <div className="message-channel" data-channel="web">
         <span className="message-receipt" role="status">{receipt}</span>
       </div>}
@@ -2548,9 +2555,15 @@ function imageMime(name: string) {
   if (extension === 'png' || extension === 'gif' || extension === 'webp') return 'image/' + extension
 }
 
-async function uploadAttachment(file: File, projectId = '') {
-  const root = projectId ? '/.agents/projects/' + projectId : ''
-  const name = root + '/uploads/' + crypto.randomUUID() + '/' + file.name.replaceAll('\\', '_')
+async function uploadAttachment(file: File) {
+  const path = '/mnt/conversation/' + crypto.randomUUID() + '/' + file.name.replaceAll('\\', '_')
+  const result = await uploadResource({kind:'conversation_upload', path}, file)
+  if (!result.ok) throw new Error(await result.text())
+  return path
+}
+
+async function uploadAvatar(file: File) {
+  const name = '/uploads/' + crypto.randomUUID() + '/' + file.name.replaceAll('\\', '_')
   const result = await uploadResource({kind:'file', path:name}, file)
   if (!result.ok) throw new Error(await result.text())
   return name
@@ -2577,12 +2590,6 @@ function Attachment({value, report}: {value:{path:string;name:string;mime?:strin
     {preview && (image ? <img src={preview} alt={value.name} /> : <audio controls src={preview} />)}
     <button className="plain" onClick={() => void download(value.path,value.name).catch(report)}><FileIcon />{value.name}</button>
   </div>
-}
-
-function deviceStatus(device:Device) {
-  if (!device.enabled) return '已撤销'
-  if (!device.checkedAt) return '未检查'
-  return device.connected ? 'SSH/SFTP 已连接' : '连接失败'
 }
 
 function ClaraCustomize({conversation,close,report}:{conversation:Conversation;close:()=>void;report:ErrorHandler}) {
@@ -2617,7 +2624,7 @@ function ClaraCustomize({conversation,close,report}:{conversation:Conversation;c
             if (!file) return
             if (file.size > 5 * 1024 * 1024) {report(new Error('头像不能超过 5 MB'));return}
             setUploading(true)
-            void uploadAttachment(file).then(setAvatarPath).catch(report).finally(() => setUploading(false))
+            void uploadAvatar(file).then(setAvatarPath).catch(report).finally(() => setUploading(false))
           }} />
         </div>
         <fieldset className="custom-options" disabled={busy}>
@@ -2649,14 +2656,6 @@ function SettingsPage({ report, section, openFiles, account, updateAccount, revo
   securityReturn?: SecurityReturn; consumeSecurityReturn: () => void
 }) {
   const heading = useRef<HTMLHeadingElement>(null)
-  const [devices, setDevices] = useState<Device[]>([])
-  const [publicKey, setPublicKey] = useState('')
-  async function refreshDevices() {
-    const value = await api.listDevices({})
-    setDevices(value.devices)
-    setPublicKey(value.publicKey)
-  }
-  useEffect(() => {if(section==='devices')void refreshDevices().catch(report)}, [section])
   useLayoutEffect(() => {
     if (section === 'account' && securityReturn) heading.current?.focus({preventScroll: true})
   }, [section, securityReturn])
@@ -2666,154 +2665,10 @@ function SettingsPage({ report, section, openFiles, account, updateAccount, revo
     {section==='appearance' && <Appearance />}
     {section==='storage' && <Storage openFiles={openFiles} report={report} />}
     {section==='general' && <ComposerSettings report={report} />}
-    {section==='devices' && <><h2>SSH 设备</h2>
-    <div className="setting-group">
-      {devices.map(device => <div className="setting-row" key={device.alias}><span>{device.alias}<small>{device.username}@{device.address}</small></span>
-        <div className="inline">
-          <small>{deviceStatus(device)}</small>
-          {device.enabled && <button className="chip" onClick={() => void api.probeDevice({alias:device.alias}).then(refreshDevices).catch(report)}>测试连接</button>}
-          <button className="chip" onClick={() => void api.putDevice({device:{...device,enabled:!device.enabled}}).then(refreshDevices).catch(report)}>{device.enabled ? '撤销授权' : '启用'}</button>
-        </div>
-      </div>)}
-      <form className="device-form" onSubmit={event => {
-        event.preventDefault()
-        const form = event.currentTarget
-        const values = new FormData(form)
-        const get = (key:string) => String(values.get(key) ?? '').trim()
-        void api.putDevice({device:{alias:get('alias'),address:get('address'),username:get('username'),fingerprint:get('fingerprint'),enabled:true}}).then(() => {
-          form.reset()
-          return refreshDevices()
-        }).catch(report)
-      }}>
-        {publicKey && <details><summary>服务器公钥</summary><pre>{publicKey}</pre></details>}
-        {!publicKey && <small>部署尚未配置 SSH 公钥。</small>}
-        <div className="field-grid">
-          <label>设备别名<input name="alias" pattern="[a-z0-9][a-z0-9\-]{0,62}" placeholder="dev" required /></label>
-          <label>主机和端口<input name="address" placeholder="dev.example:22" required /></label>
-          <label>SSH 用户<input name="username" required /></label>
-          <label>信任的主机指纹<input name="fingerprint" placeholder="SHA256:…" required /></label>
-        </div>
-        <button className="chip">添加设备</button>
-      </form>
-    </div>
-    </>}
-    {(section==='channels'||section==='voice') && <Integrations section={section} report={report} />}
+    {section==='devices' && <Connections report={report} />}
+    {section==='voice' && <VoiceSettings report={report} />}
     {section==='account' && <AccountSettings account={account} updateAccount={updateAccount} revokeCurrent={revokeCurrent}
       securityReturn={securityReturn} consumeSecurityReturn={consumeSecurityReturn} report={report} />}
-  </section>
-}
-
-function FilesPage({report, ref, create}: {report: ErrorHandler; ref: React.Ref<FileCreateActions>; create: (action: KnowledgeCreateAction) => void}) {
-  const [directory,setDirectory]=useState('/')
-  const [files,setFiles]=useState<ClaraFile[]>([])
-  const [fileMenu,setFileMenu]=useState('')
-  const fileOptions = useRef<HTMLButtonElement>(null)
-  const [confirmation, setConfirmation] = useState<ConfirmActionOptions>()
-  const [term,setTerm]=useState('')
-  const [folder,setFolder]=useState(false)
-  const [relocate,setRelocate]=useState<{file:ClaraFile;copy:boolean}>()
-  const [sharing,setSharing]=useState<ClaraFile>()
-  const [saving,setSaving]=useState(false)
-  const uploader=useRef<HTMLInputElement>(null)
-  useImperativeHandle(ref, () => ({folder: () => setFolder(true), upload: () => uploader.current?.click()}), [])
-  const refresh=async()=>setFiles((await api.listFiles({path:directory,term})).files)
-  useEffect(()=>{
-    const controller=new AbortController()
-    const timer=setTimeout(()=>{
-      void api.listFiles({path:directory,term},{signal:controller.signal}).then(value=>setFiles(value.files))
-        .catch(reason=>{if(!controller.signal.aborted)report(reason)})
-    },term?180:0)
-    return()=>{clearTimeout(timer);controller.abort()}
-  },[directory,term])
-  async function upload(file:File){
-    const result=await uploadResource({kind:'file', path:directory.replace(/\/$/,'')+'/'+file.name.replaceAll('\\','_')}, file)
-    if(!result.ok)throw new Error(await result.text())
-    await refresh()
-  }
-
-  function moveToTrash(file: ClaraFile) {
-    setFileMenu('')
-    async function remove() {
-      await api.deleteFile({path: file.path, recursive: file.directory})
-      await refresh().catch(report)
-    }
-    if (!file.directory) {
-      void remove().catch(report)
-      return
-    }
-    fileOptions.current?.focus({preventScroll: true})
-    setConfirmation({
-      title: '将文件夹移到回收站',
-      description: '将此文件夹及其中的文件移到回收站？',
-      label: '移到回收站',
-      danger: true,
-      run: remove,
-    })
-  }
-
-  return <section className="library-page">
-    <header className="library-heading">
-      <h1>文件</h1>
-      <div className="library-actions">
-        <label className="library-search"><SearchIcon /><input aria-label="搜索资料库" placeholder="搜索" value={term} onChange={event=>setTerm(event.target.value)} /></label>
-        <KnowledgeCreateMenu create={create} primary />
-      </div>
-    </header>
-    {directory!=='/' && <div className="library-toolbar">
-      <IconButton label="上一级" onClick={()=>{setDirectory(directory.slice(0,directory.lastIndexOf('/'))||'/');setTerm('')}}><ArrowLeftIcon /></IconButton>
-      <code>{directory}</code>
-    </div>}
-    <input hidden type="file" ref={uploader} onChange={event=>{const file=event.target.files?.[0];event.target.value='';if(file)void upload(file).catch(report)}} />
-    {!files.length && <div className="library-empty"><BookOpenIcon /><h2>{term?'没有匹配的文件':'把文件放进资料库'}</h2>
-      <p className="subtle">{term?'试试其他关键词。':'上传文档和图像，聊天时也可以直接添加。'}</p>
-      {!term && <button className="chip" onClick={()=>uploader.current?.click()}>上传文件</button>}</div>}
-    {!!files.length && <div className="library-items">
-      <div className="library-columns"><span>名称</span><span>大小</span><span>上次活动时间</span><span /></div>
-      {files.map(file=><div className="library-entry" key={file.path}>
-        <button className="library-open" onClick={()=>{if(file.directory){setDirectory(file.path);setTerm('')}else void download(file.path).catch(report)}}>
-          <span className="library-file-icon">{file.directory?<FolderIcon />:<FileIcon />}</span><span>{file.path.split('/').at(-1)}{term&&<small>{file.path}</small>}</span>
-        </button>
-        <small>{file.directory?'—':formatBytes(file.size)}</small><small>{file.modifiedAt?new Date(Number(file.modifiedAt)).toLocaleDateString():'—'}</small>
-        <div className="menu-anchor"><IconButton label={'文件选项 '+file.path.split('/').at(-1)} aria-expanded={fileMenu===file.path} onClick={event => {
-          fileOptions.current = event.currentTarget
-          setFileMenu(fileMenu === file.path ? '' : file.path)
-        }}><DotsIcon /></IconButton>
-          {fileMenu===file.path && <div className="popup">
-            {file.entryId && <button className="nav-row" onClick={()=>{
-              fileOptions.current?.focus({preventScroll:true})
-              setFileMenu('');setSharing(file)
-            }}><UsersIcon />共享</button>}
-            <button className="nav-row" onClick={()=>{setFileMenu('');setRelocate({file,copy:false})}}><EditIcon />移动或重命名</button>
-            <button className="nav-row" onClick={()=>{setFileMenu('');setRelocate({file,copy:true})}}><CopyIcon />复制</button>
-            <button className="nav-row danger" onClick={() => moveToTrash(file)}><TrashIcon />移到回收站</button>
-          </div>}
-        </div>
-      </div>)}
-    </div>}
-    {folder && <Dialog title="新建文件夹" close={()=>setFolder(false)} closeDisabled={saving}><form className="work-form" onSubmit={event=>{
-      event.preventDefault()
-      const name=String(new FormData(event.currentTarget).get('name')).trim()
-      if(!name || name.includes('/') || name.includes('\\') || name==='.' || name==='..'){report(new Error('请输入有效的文件夹名称'));return}
-      setSaving(true)
-      void api.makeDirectory({path:directory.replace(/\/$/,'')+'/'+name}).then(refresh).then(()=>setFolder(false)).catch(report).finally(()=>setSaving(false))
-    }}>
-      <input aria-label="文件夹名称" name="name" required autoFocus disabled={saving} />
-      <div className="dialog-actions">
-        <button type="button" className="chip" disabled={saving} onClick={() => setFolder(false)}>取消</button>
-        <button className="primary" disabled={saving}>创建</button>
-      </div>
-    </form></Dialog>}
-    {relocate && <Dialog title={relocate.copy?'复制文件':'移动或重命名'} close={()=>setRelocate(undefined)}><form className="work-form" onSubmit={event=>{
-      event.preventDefault()
-      const to=String(new FormData(event.currentTarget).get('to')).trim()
-      const from=relocate.file.path
-      setSaving(true)
-      const request=relocate.copy?api.copyFile({from,to}):api.moveFile({from,to})
-      void request.then(refresh).then(()=>setRelocate(undefined)).catch(report).finally(()=>setSaving(false))
-    }}><label>目标路径<input name="to" defaultValue={relocate.file.path} required /></label><button className="primary" disabled={saving}>保存</button></form></Dialog>}
-    {confirmation && <ConfirmAction action={confirmation} close={() => setConfirmation(undefined)} />}
-    {sharing && <StorageShareDialog target={{entryId:sharing.entryId,name:sharing.path.split('/').at(-1) || sharing.path,
-      kind:sharing.directory ? 'folder' : 'file'}} close={() => setSharing(undefined)} />}
   </section>
 }
 

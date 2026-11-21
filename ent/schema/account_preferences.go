@@ -28,6 +28,7 @@ func (AccountPreference) Fields() []ent.Field {
 		field.Int64("sidebar_version").Default(0),
 		field.JSON("composer", json.RawMessage{}).Optional(),
 		field.Int64("composer_version").Default(0),
+		field.Bool("delete_conversation_files").Default(false),
 	}
 }
 

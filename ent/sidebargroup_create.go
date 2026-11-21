@@ -112,6 +112,20 @@ func (_c *SidebarGroupCreate) SetNillableWorkspaceAccess(v *bool) *SidebarGroupC
 	return _c
 }
 
+// SetWorkspaceFolderID sets the "workspace_folder_id" field.
+func (_c *SidebarGroupCreate) SetWorkspaceFolderID(v int64) *SidebarGroupCreate {
+	_c.mutation.SetWorkspaceFolderID(v)
+	return _c
+}
+
+// SetNillableWorkspaceFolderID sets the "workspace_folder_id" field if the given value is not nil.
+func (_c *SidebarGroupCreate) SetNillableWorkspaceFolderID(v *int64) *SidebarGroupCreate {
+	if v != nil {
+		_c.SetWorkspaceFolderID(*v)
+	}
+	return _c
+}
+
 // SetKnowledgeReferences sets the "knowledge_references" field.
 func (_c *SidebarGroupCreate) SetKnowledgeReferences(v jsontext.Value) *SidebarGroupCreate {
 	_c.mutation.SetKnowledgeReferences(v)
@@ -184,6 +198,10 @@ func (_c *SidebarGroupCreate) defaults() {
 		v := sidebargroup.DefaultWorkspaceAccess
 		_c.mutation.SetWorkspaceAccess(v)
 	}
+	if _, ok := _c.mutation.WorkspaceFolderID(); !ok {
+		v := sidebargroup.DefaultWorkspaceFolderID
+		_c.mutation.SetWorkspaceFolderID(v)
+	}
 	if _, ok := _c.mutation.KnowledgeReferences(); !ok {
 		v := sidebargroup.DefaultKnowledgeReferences
 		_c.mutation.SetKnowledgeReferences(v)
@@ -215,6 +233,9 @@ func (_c *SidebarGroupCreate) check() error {
 	}
 	if _, ok := _c.mutation.WorkspaceAccess(); !ok {
 		return &ValidationError{Name: "workspace_access", err: errors.New(`ent: missing required field "SidebarGroup.workspace_access"`)}
+	}
+	if _, ok := _c.mutation.WorkspaceFolderID(); !ok {
+		return &ValidationError{Name: "workspace_folder_id", err: errors.New(`ent: missing required field "SidebarGroup.workspace_folder_id"`)}
 	}
 	if v, ok := _c.mutation.ID(); ok {
 		if err := sidebargroup.IDValidator(v); err != nil {
@@ -287,6 +308,10 @@ func (_c *SidebarGroupCreate) createSpec() (*SidebarGroup, *sqlgraph.CreateSpec)
 	if value, ok := _c.mutation.WorkspaceAccess(); ok {
 		_spec.SetField(sidebargroup.FieldWorkspaceAccess, field.TypeBool, value)
 		_node.WorkspaceAccess = value
+	}
+	if value, ok := _c.mutation.WorkspaceFolderID(); ok {
+		_spec.SetField(sidebargroup.FieldWorkspaceFolderID, field.TypeInt64, value)
+		_node.WorkspaceFolderID = value
 	}
 	if value, ok := _c.mutation.KnowledgeReferences(); ok {
 		_spec.SetField(sidebargroup.FieldKnowledgeReferences, field.TypeJSON, value)
@@ -460,6 +485,24 @@ func (u *SidebarGroupUpsert) SetWorkspaceAccess(v bool) *SidebarGroupUpsert {
 // UpdateWorkspaceAccess sets the "workspace_access" field to the value that was provided on create.
 func (u *SidebarGroupUpsert) UpdateWorkspaceAccess() *SidebarGroupUpsert {
 	u.SetExcluded(sidebargroup.FieldWorkspaceAccess)
+	return u
+}
+
+// SetWorkspaceFolderID sets the "workspace_folder_id" field.
+func (u *SidebarGroupUpsert) SetWorkspaceFolderID(v int64) *SidebarGroupUpsert {
+	u.Set(sidebargroup.FieldWorkspaceFolderID, v)
+	return u
+}
+
+// UpdateWorkspaceFolderID sets the "workspace_folder_id" field to the value that was provided on create.
+func (u *SidebarGroupUpsert) UpdateWorkspaceFolderID() *SidebarGroupUpsert {
+	u.SetExcluded(sidebargroup.FieldWorkspaceFolderID)
+	return u
+}
+
+// AddWorkspaceFolderID adds v to the "workspace_folder_id" field.
+func (u *SidebarGroupUpsert) AddWorkspaceFolderID(v int64) *SidebarGroupUpsert {
+	u.Add(sidebargroup.FieldWorkspaceFolderID, v)
 	return u
 }
 
@@ -645,6 +688,27 @@ func (u *SidebarGroupUpsertOne) SetWorkspaceAccess(v bool) *SidebarGroupUpsertOn
 func (u *SidebarGroupUpsertOne) UpdateWorkspaceAccess() *SidebarGroupUpsertOne {
 	return u.Update(func(s *SidebarGroupUpsert) {
 		s.UpdateWorkspaceAccess()
+	})
+}
+
+// SetWorkspaceFolderID sets the "workspace_folder_id" field.
+func (u *SidebarGroupUpsertOne) SetWorkspaceFolderID(v int64) *SidebarGroupUpsertOne {
+	return u.Update(func(s *SidebarGroupUpsert) {
+		s.SetWorkspaceFolderID(v)
+	})
+}
+
+// AddWorkspaceFolderID adds v to the "workspace_folder_id" field.
+func (u *SidebarGroupUpsertOne) AddWorkspaceFolderID(v int64) *SidebarGroupUpsertOne {
+	return u.Update(func(s *SidebarGroupUpsert) {
+		s.AddWorkspaceFolderID(v)
+	})
+}
+
+// UpdateWorkspaceFolderID sets the "workspace_folder_id" field to the value that was provided on create.
+func (u *SidebarGroupUpsertOne) UpdateWorkspaceFolderID() *SidebarGroupUpsertOne {
+	return u.Update(func(s *SidebarGroupUpsert) {
+		s.UpdateWorkspaceFolderID()
 	})
 }
 
@@ -1000,6 +1064,27 @@ func (u *SidebarGroupUpsertBulk) SetWorkspaceAccess(v bool) *SidebarGroupUpsertB
 func (u *SidebarGroupUpsertBulk) UpdateWorkspaceAccess() *SidebarGroupUpsertBulk {
 	return u.Update(func(s *SidebarGroupUpsert) {
 		s.UpdateWorkspaceAccess()
+	})
+}
+
+// SetWorkspaceFolderID sets the "workspace_folder_id" field.
+func (u *SidebarGroupUpsertBulk) SetWorkspaceFolderID(v int64) *SidebarGroupUpsertBulk {
+	return u.Update(func(s *SidebarGroupUpsert) {
+		s.SetWorkspaceFolderID(v)
+	})
+}
+
+// AddWorkspaceFolderID adds v to the "workspace_folder_id" field.
+func (u *SidebarGroupUpsertBulk) AddWorkspaceFolderID(v int64) *SidebarGroupUpsertBulk {
+	return u.Update(func(s *SidebarGroupUpsert) {
+		s.AddWorkspaceFolderID(v)
+	})
+}
+
+// UpdateWorkspaceFolderID sets the "workspace_folder_id" field to the value that was provided on create.
+func (u *SidebarGroupUpsertBulk) UpdateWorkspaceFolderID() *SidebarGroupUpsertBulk {
+	return u.Update(func(s *SidebarGroupUpsert) {
+		s.UpdateWorkspaceFolderID()
 	})
 }
 

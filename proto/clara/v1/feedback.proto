@@ -7,17 +7,17 @@ import "clara/v1/observability.proto";
 
 option go_package = "clara-cloud/internal/rpc/clara/v1;clarav1";
 
-// AdminMessageFeedbackEntry 是管理员可查看的消息反馈记录。
+// AdminMessageFeedbackEntry 是管理员可查看的消息或执行反馈记录。
 message AdminMessageFeedbackEntry {
-  // 反馈记录标识，用于读取快照详情。
+  // 反馈记录标识，用于读取详情。
   int64 id = 1;
-  // 提交反馈的账号引用。
+  // 提交评价或执行发生时对应的账号。
   AccountReference account = 2;
-  // 被反馈消息所属的会话标识。
+  // 消息或执行轮次所属的会话标识。
   string conversation_id = 3;
-  // 记录中保存的会话标题。
+  // 手动评价时保存的会话标题。自动记录执行错误时为空。
   string conversation_title = 4;
-  // 被反馈的消息标识。
+  // 手动反馈对应的消息标识。自动记录执行错误时为空。
   string message_id = 5;
   // 当前记录的反馈状态。
   MessageFeedback feedback = 6;
@@ -25,6 +25,8 @@ message AdminMessageFeedbackEntry {
   int64 created_at = 7;
   // 最近更新时间，Unix 毫秒时间戳。
   int64 updated_at = 8;
+  // 自动记录的执行错误所属轮次标识。手动反馈时为空。
+  string turn_id = 9;
 }
 
 // FeedbackSnapshotMessage 保存提交反馈时的消息内容。
@@ -110,12 +112,14 @@ message GetAdminMessageFeedbackRequest {
   int64 before = 2;
 }
 
-// GetAdminMessageFeedbackResponse 返回反馈记录及按顺序排列的一页快照。
+// GetAdminMessageFeedbackResponse 返回反馈记录及一页手动评价快照或执行错误详情。
 message GetAdminMessageFeedbackResponse {
   // 请求的反馈记录。
   AdminMessageFeedbackEntry entry = 1;
-  // 当前页快照条目，按位置升序排列，最多 25 条。
+  // 当前页快照条目，按位置升序排列，最多 25 条。执行错误记录无快照。
   repeated FeedbackSnapshotItem items = 2;
   // 读取较早一页时传给 before。为 0 时无更早条目。
   int64 next_before = 3;
+  // 自动记录的执行错误详情。手动反馈时为空。
+  string execution_error = 4;
 }

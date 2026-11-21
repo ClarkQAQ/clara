@@ -200,17 +200,21 @@ func TestCoreRelayContinuationAndAgentTransport(t *testing.T) {
 		t.Fatal(err)
 	}
 	const (
-		basePrompt   = "fixture framework base"
-		policyPrompt = "fixture tool policy"
-		contextText  = "fixture workspace rules"
-		userText     = "fixture layered agent request"
+		basePrompt           = "fixture framework base"
+		policyPrompt         = "fixture tool policy"
+		developerPrompt      = basePrompt + "\n\n" + policyPrompt
+		contextText          = "fixture workspace rules"
+		userText             = "fixture layered agent request"
+		fallbackInstructions = "channel fallback instructions"
+		explicitInstructions = "request explicit instructions"
+		agentExplicitInput   = "agent explicit input"
 	)
 	var checkedPrompts atomic.Int64
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var input struct {
 			Stream          bool
 			Model           string
-			Instructions    string
+			Instructions    json.RawMessage
 			Input           json.RawMessage
 			Messages        json.RawMessage
 			Reasoning       struct{ Effort string }
@@ -224,13 +228,13 @@ func TestCoreRelayContinuationAndAgentTransport(t *testing.T) {
 			checkedPrompts.Add(1)
 			body := input.Input
 			roles := []string{"developer", "user", "user"}
-			texts := []string{policyPrompt, contextText, userText}
+			texts := []string{developerPrompt, contextText, userText}
 			if r.URL.Path == "/v1/chat/completions" {
 				body = input.Messages
-				roles = []string{"system", "system", "user", "user"}
-				texts = []string{basePrompt, policyPrompt, contextText, userText}
-			} else if input.Instructions != basePrompt {
-				t.Errorf("Responses instructions = %q", input.Instructions)
+				roles[0] = "system"
+			}
+			if input.Instructions != nil {
+				t.Errorf("%s unexpectedly sent top-level instructions %s", r.URL.Path, input.Instructions)
 			}
 			var messages []struct {
 				Role    string
@@ -240,11 +244,21 @@ func TestCoreRelayContinuationAndAgentTransport(t *testing.T) {
 				t.Errorf("%s prompt layers: %s (%v)", r.URL.Path, body, err)
 			} else {
 				for index, message := range messages {
-					if message.Role != roles[index] || !strings.Contains(string(message.Content), texts[index]) {
+					if message.Role != roles[index] || !strings.Contains(string(message.Content), strconv.Quote(texts[index])) {
 						t.Errorf("%s prompt layer %d: %+v", r.URL.Path, index, message)
 					}
 				}
 			}
+		}
+		var expectedInstructions string
+		switch {
+		case string(input.Input) == `"socket"`, strings.Contains(string(input.Input), "public fallback input"):
+			expectedInstructions = fallbackInstructions
+		case string(input.Input) == `"existing stream"`, strings.Contains(string(input.Input), "public explicit input"), strings.Contains(string(input.Input), agentExplicitInput):
+			expectedInstructions = explicitInstructions
+		}
+		if expectedInstructions != "" && string(input.Instructions) != strconv.Quote(expectedInstructions) {
+			t.Errorf("%s input %s sent instructions %s, want %q", r.URL.Path, input.Input, input.Instructions, expectedInstructions)
 		}
 		if r.URL.Path == "/v1/chat/completions" {
 			if input.Model != "chat-target" {
@@ -287,7 +301,7 @@ func TestCoreRelayContinuationAndAgentTransport(t *testing.T) {
 		writeResponsesFixture(w, text)
 	}))
 	defer upstream.Close()
-	defaults := `{"instructions":"channel fallback instructions"}`
+	defaults := `{"instructions":` + strconv.Quote(fallbackInstructions) + `}`
 	responses, err := service.PutChannel(ctx, audit.Actor{}, Channel{Name: "responses", Endpoint: upstream.URL, Enabled: true,
 		Protocols: []string{"responses"}, Models: []string{"target", "replacement"}, Parameters: &defaults})
 	if err != nil {
@@ -297,7 +311,8 @@ func TestCoreRelayContinuationAndAgentTransport(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	chat, err := service.PutChannel(ctx, audit.Actor{}, Channel{Name: "chat", Endpoint: upstream.URL, Enabled: true, Protocols: []string{"completions"}, Models: []string{"chat-target"}})
+	chat, err := service.PutChannel(ctx, audit.Actor{}, Channel{Name: "chat", Endpoint: upstream.URL, Enabled: true,
+		Protocols: []string{"completions"}, Models: []string{"chat-target"}, Parameters: &defaults})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -321,7 +336,7 @@ func TestCoreRelayContinuationAndAgentTransport(t *testing.T) {
 		service.ServeHTTP(out, req)
 		return out
 	}
-	first := send("one", "/v1/responses", `{"model":"fixture","input":"first"}`)
+	first := send("one", "/v1/responses", `{"model":"fixture","input":[{"role":"developer","content":"public host policy"},{"role":"user","content":"public fallback input"}]}`)
 	var result struct{ ID string }
 	if err := json.Unmarshal(first.Body.Bytes(), &result); err != nil || result.ID == "" || first.Code != 200 {
 		t.Fatalf("initial response %d %s", first.Code, first.Body)
@@ -341,6 +356,9 @@ func TestCoreRelayContinuationAndAgentTransport(t *testing.T) {
 	if err := json.Unmarshal(compact.Attempts, &compactAttempts); err != nil || len(compactAttempts) != 1 ||
 		len(compactAttempts[0].Errors) != 1 || compactAttempts[0].Errors[0].Status != 404 || compact.State != "succeeded" {
 		t.Fatalf("compact fallback: %s %v", compact.Attempts, err)
+	}
+	if out := send("one", "/v1/responses", `{"model":"fixture","input":"public explicit input","instructions":`+strconv.Quote(explicitInstructions)+`}`); out.Code != 200 {
+		t.Fatalf("explicit public instructions: %d %s", out.Code, out.Body)
 	}
 	if out := send("one", "/v1/chat/completions", `{"model":"dual","messages":[{"role":"user","content":"test"}]}`); out.Code != 200 || !strings.Contains(out.Body.String(), "chat route") {
 		t.Fatalf("matching chat route: %d %s", out.Code, out.Body)
@@ -399,7 +417,7 @@ func TestCoreRelayContinuationAndAgentTransport(t *testing.T) {
 		}
 		for _, level := range levels {
 			stream, err := agent.Stream(runCtx, model.Call{Prompt: []model.Message{
-				model.NewSystemMessage(basePrompt), model.NewDeveloperMessage(policyPrompt),
+				model.NewDeveloperMessage(developerPrompt),
 				model.NewUserMessage(contextText), model.NewUserMessage(userText),
 			},
 				ProviderOptions: model.ProviderOptions{ReasoningEffort: model.ReasoningEffortOption(model.ReasoningEffort(level.Level))}})
@@ -419,6 +437,16 @@ func TestCoreRelayContinuationAndAgentTransport(t *testing.T) {
 	}
 	if got := checkedPrompts.Load(); got != int64(2*len(levels)) {
 		t.Fatalf("upstream received %d layered prompts, expected %d", got, 2*len(levels))
+	}
+	agent, err := service.AgentModel(ctx, "one", "named-responses", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := agent.Generate(ctx, model.Call{
+		Prompt:          []model.Message{model.NewDeveloperMessage(developerPrompt), model.NewUserMessage(agentExplicitInput)},
+		ProviderOptions: model.ProviderOptions{Instructions: new(explicitInstructions)},
+	}); err != nil {
+		t.Fatalf("explicit agent instructions: %v", err)
 	}
 	raw, err := os.ReadFile(file)
 	if err != nil {
@@ -451,7 +479,7 @@ func TestCoreRelayContinuationAndAgentTransport(t *testing.T) {
 	if out := send("one", "/v1/responses", `{"model":"fixture","input":"updated"}`); out.Code != 200 || !strings.Contains(out.Body.String(), "new route") {
 		t.Fatalf("updated route: %d %s", out.Code, out.Body)
 	}
-	if err := wsjson.Write(ctx, ws, map[string]any{"type": "response.create", "model": "fixture", "input": "existing stream"}); err != nil {
+	if err := wsjson.Write(ctx, ws, map[string]any{"type": "response.create", "model": "fixture", "input": "existing stream", "instructions": explicitInstructions}); err != nil {
 		t.Fatal(err)
 	}
 	for {

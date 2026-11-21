@@ -21,9 +21,15 @@ type Namespace struct {
 }
 
 type WorkspaceOptions struct {
-	ProjectID  string
-	HideMemory bool
-	Wiki       WikiStorage
+	ProjectID            string
+	HideMemory           bool
+	ResidentInstructions bool
+	Wiki                 WikiStorage
+	ConversationFiles    *ConversationFileAccess
+}
+
+type ConversationFileAccess struct {
+	Authorize func(context.Context, string) error
 }
 
 type mountEntry struct {
@@ -50,8 +56,8 @@ type WikiStorage interface {
 
 // AccountPath resolves an Agent path to its backing account scope and path.
 // Synthetic ancestors have no backing entry.
-func AccountPath(root, virtual string) (blob.Scope, string, bool) {
-	entry, err := (Namespace{Root: root}).lookup(virtual)
+func (n Namespace) AccountPath(virtual string) (blob.Scope, string, bool) {
+	entry, err := n.lookup(virtual)
 	return entry.scope, entry.physical, err == nil && !entry.synthetic && !entry.wiki && entry.share == ""
 }
 
@@ -62,6 +68,10 @@ func (n Namespace) lookup(name string) (mountEntry, error) {
 	}
 	name = virtualPath(n.Root, clean)
 	entry := mountEntry{virtual: name}
+	if n.ConversationFiles != nil && blob.IsConversationFilePath(name) {
+		entry.scope, entry.physical, entry.protected = blob.ConversationFiles, name, true
+		return entry, nil
+	}
 	if physical, ok := StoragePath(n.Root, name); ok {
 		entry.physical, entry.protected = physical, name == SpaceRoot
 		return entry, nil
@@ -86,7 +96,7 @@ func (n Namespace) lookup(name string) (mountEntry, error) {
 			return entry, nil
 		}
 	}
-	if n.Root == "" {
+	if n.hasAccountMounts() {
 		for _, root := range []string{SharedRoot, SharedSkillsRoot} {
 			if name == root {
 				entry.synthetic, entry.protected = true, true
@@ -104,11 +114,16 @@ func (n Namespace) lookup(name string) (mountEntry, error) {
 			if !n.allows(mount) || name != mount.path && (mount.file != "" || !pathIn(name, mount.path)) {
 				continue
 			}
-			entry.scope, entry.protected = mount.scope, name == mount.path
+			entry.scope, entry.protected = n.accountMountScope(mount), name == mount.path
 			entry.physical = path.Join("/", strings.TrimPrefix(name, mount.path))
 			if mount.file != "" {
 				entry.physical = mount.file
 				entry.editable = true
+			}
+			if entry.scope == blob.Index && entry.physical != "/" {
+				if _, err := blob.CleanIndexDocumentPath(entry.physical); err != nil {
+					return mountEntry{}, err
+				}
 			}
 			return entry, nil
 		}
@@ -120,12 +135,23 @@ func (n Namespace) allows(mount accountMount) bool {
 	return !n.HideMemory || (mount.scope != blob.Memory && mount.scope != blob.Index)
 }
 
+func (n Namespace) hasAccountMounts() bool {
+	return n.Root == "" || n.ProjectID != ""
+}
+
+func (n Namespace) accountMountScope(mount accountMount) blob.Scope {
+	if n.ResidentInstructions && mount.scope == blob.Instructions {
+		return blob.ResidentInstructions
+	}
+	return mount.scope
+}
+
 func (n Namespace) storage(entry mountEntry) *blob.ScopedStore {
 	return n.Store.Scope(entry.scope)
 }
 
 func (n Namespace) ensureProjectParent(ctx context.Context, entry mountEntry) error {
-	if n.Root == "" || path.Dir(entry.virtual) != SpaceRoot {
+	if n.Root == "" || n.ProjectID != "" || path.Dir(entry.virtual) != SpaceRoot {
 		return nil
 	}
 	_, err := n.Store.Stat(ctx, n.Account, n.Root)
@@ -138,6 +164,9 @@ func (n Namespace) ensureProjectParent(ctx context.Context, entry mountEntry) er
 func (n Namespace) Stat(ctx context.Context, name string) (blob.Entry, error) {
 	entry, err := n.lookup(name)
 	if err != nil {
+		return blob.Entry{}, err
+	}
+	if err := n.checkConversationFile(ctx, entry); err != nil {
 		return blob.Entry{}, err
 	}
 	if entry.synthetic || entry.virtual == SpaceRoot {
@@ -166,6 +195,9 @@ func (n Namespace) List(ctx context.Context, name string) ([]blob.Entry, error) 
 	if err != nil {
 		return nil, err
 	}
+	if err := n.checkConversationFile(ctx, entry); err != nil {
+		return nil, err
+	}
 	if entry.synthetic {
 		children := []string{MountRoot}
 		switch entry.virtual {
@@ -177,7 +209,7 @@ func (n Namespace) List(ctx context.Context, name string) ([]blob.Entry, error) 
 			if n.ProjectID != "" {
 				children = append(children, ProjectInstructionsRoot)
 			}
-			if n.Root == "" {
+			if n.hasAccountMounts() {
 				children = append(children, SharedRoot, SharedSkillsRoot)
 				for _, mount := range accountMounts {
 					if n.allows(mount) {
@@ -241,6 +273,9 @@ func (n Namespace) readVersion(ctx context.Context, name string) ([]byte, string
 	if err != nil {
 		return nil, "", err
 	}
+	if err := n.checkConversationFile(ctx, entry); err != nil {
+		return nil, "", err
+	}
 	if entry.synthetic {
 		return nil, "", fs.ErrInvalid
 	}
@@ -262,6 +297,13 @@ func (n Namespace) readVersion(ctx context.Context, name string) ([]byte, string
 		revision = ""
 	}
 	return body, revision, err
+}
+
+func (n Namespace) checkConversationFile(ctx context.Context, entry mountEntry) error {
+	if entry.scope == blob.ConversationFiles {
+		return n.ConversationFiles.Authorize(ctx, entry.physical)
+	}
+	return nil
 }
 
 func (m mountEntry) tracksRevision() bool {

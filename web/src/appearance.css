@@ -85,20 +85,17 @@
   flex-wrap: wrap;
   justify-content: flex-end;
 }
-.settings-content :is(.setting-row, .device-form) :is(input, select, button:not(.primary)) {
+.settings-content .setting-row :is(input, select, button:not(.primary)) {
   font-weight: 400;
 }
-.settings-content :is(.setting-row, .device-form) :is(select, .chip, .primary),
+.settings-content .setting-row :is(select, .chip, .primary),
 .admin-content :is(.panel-actions, .panel-filters) > :is(.chip, .primary, button),
 .admin-content .panel-filters :is(input, select),
 .panel-edit .panel-actions > :is(.primary, .chip),
 .panel-edit :is(select, input:not([type='checkbox'], [type='radio'], [role='combobox'])) {
   min-height: var(--action-height);
 }
-.settings-content :is(.setting-row, .device-form) > input {
-  max-width: 100%;
-}
-.channel-platform-controls select {
+.settings-content .setting-row > input {
   max-width: 100%;
 }
 .channel-pairing .setting-row {
@@ -135,23 +132,6 @@
 .channel-qr > svg {
   width: 125px;
   height: 125px;
-}
-.settings-content .channel-qr,
-.settings-content .channel-qr > form {
-  flex-wrap: wrap;
-}
-.settings-content .channel-qr > form {
-  display: flex;
-  flex: 1 1 200px;
-  min-width: 0;
-  align-items: center;
-  gap: 8px;
-}
-.settings-content .channel-qr > form > input {
-  flex: 1 1 116px;
-}
-.settings-content .channel-qr > .plain {
-  margin-inline-start: auto;
 }
 .admin-content .panel-table-scroll {
   max-width: 100%;

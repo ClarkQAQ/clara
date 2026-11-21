@@ -485,7 +485,8 @@ Authorization: Bearer {{token}}
     "collapsed": false,
     "knowledgeSources": {
       "spaceIds": []
-    }
+    },
+    "folderPath": "<folderPath>"
   },
   "version": "0"
 }
@@ -1260,7 +1261,7 @@ Authorization: Bearer {{token}}
 }
 
 ### ListAdminMessageFeedback
-# ListAdminMessageFeedback 分页查询账号提交的消息反馈。
+# ListAdminMessageFeedback 分页查询手动评价和系统记录的执行错误。
 # 需要管理员权限。
 # accountId (string) — 只查询此账号的反馈。留空时查询所有账号。
 # status (optional clara.v1.MessageFeedback) — 只查询指定反馈状态。省略时不按状态筛选。
@@ -1282,7 +1283,7 @@ Authorization: Bearer {{token}}
 }
 
 ### GetAdminMessageFeedback
-# GetAdminMessageFeedback 读取指定消息反馈的快照和相关详情。
+# GetAdminMessageFeedback 读取手动评价的快照或执行错误的详情。
 # 需要管理员权限。
 # id (int64) — 反馈记录标识，必须大于 0。
 # before (int64) — 只读取位置严格早于该值的快照条目。为 0 时读取最后一页。
@@ -1353,6 +1354,7 @@ Authorization: Bearer {{token}}
 ### DeleteConversation
 # DeleteConversation 删除指定普通会话。
 # id (string) — 要删除的普通会话 ID。
+# deleteFiles (optional bool) — 同时将此会话的文件移入回收站。显式提供时记住选项。
 # @name DeleteConversation
 POST {{host}}/clara.v1.CloudService/DeleteConversation
 Content-Type: application/json
@@ -1625,6 +1627,20 @@ Authorization: Bearer {{token}}
   "recursive": false
 }
 
+### DeleteFiles
+# DeleteFiles 将选中的工作空间或对话条目移入回收站。
+# files (repeated clara.v1.DeleteFileTarget)
+# @name DeleteFiles
+POST {{host}}/clara.v1.CloudService/DeleteFiles
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "files": []
+}
+
 ### ListTrash
 # ListTrash 列出回收站中可恢复的文件和目录。
 # pageToken (string) — 上一页返回的 nextPageToken。留空时读取第一页。
@@ -1679,7 +1695,7 @@ Authorization: Bearer {{token}}
 {}
 
 ### ProbeDevice
-# ProbeDevice 探测指定设备的连接状态及主机指纹。
+# ProbeDevice 测试当前账号的 SSH 连接及其完整链路。
 # alias (string) — 设备别名。
 # @name ProbeDevice
 POST {{host}}/clara.v1.CloudService/ProbeDevice
@@ -1708,6 +1724,22 @@ Authorization: Bearer {{token}}
   "term": "<term>"
 }
 
+### ListConversationFiles
+# ListConversationFiles 列出对话中发送或收到的文件。
+# term (string) — 按名称或来源对话标题搜索。
+# pageToken (string) — 留空时读取第一页。
+# @name ListConversationFiles
+POST {{host}}/clara.v1.CloudService/ListConversationFiles
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "term": "<term>",
+  "pageToken": "<pageToken>"
+}
+
 ### ListSkills（流式）
 # ListSkills 按批次流式列出当前账号可用的技能。
 # 每个数据帧承载一批技能 ListSkillsResponse。接收完所有批次后流正常结束。
@@ -1716,7 +1748,7 @@ Authorization: Bearer {{token}}
 # 使用 Connect 客户端调用，协议见 https://connectrpc.com/docs/protocol/。
 
 ### ListDevices
-# ListDevices 列出当前账号配置的 SSH 设备。
+# ListDevices 列出当前账号的 SSH 连接及公钥。
 # @name ListDevices
 POST {{host}}/clara.v1.CloudService/ListDevices
 Content-Type: application/json
@@ -1729,6 +1761,7 @@ Authorization: Bearer {{token}}
 ### PutDevice
 # PutDevice 保存当前账号的一项 SSH 设备配置。
 # device (clara.v1.Device) — 要保存的配置。探测时间和连接结果由服务端维护。
+# createOnly (bool) — 为 true 时仅创建新连接，别名已存在时返回 AlreadyExists。
 # @name PutDevice
 POST {{host}}/clara.v1.CloudService/PutDevice
 Content-Type: application/json
@@ -1744,8 +1777,70 @@ Authorization: Bearer {{token}}
     "fingerprint": "<fingerprint>",
     "enabled": false,
     "checkedAt": "0",
-    "connected": false
-  }
+    "connected": false,
+    "keyId": "<keyId>",
+    "probeFailure": "<probeFailure>",
+    "probeFailureAlias": "<probeFailureAlias>"
+  },
+  "createOnly": false
+}
+
+### SetDeviceEnabled
+# SetDeviceEnabled 启用或停用当前账号的 SSH 连接。
+# alias (string)
+# enabled (bool)
+# @name SetDeviceEnabled
+POST {{host}}/clara.v1.CloudService/SetDeviceEnabled
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "alias": "<alias>",
+  "enabled": false
+}
+
+### DeleteDevice
+# DeleteDevice 删除当前账号未被引用的 SSH 连接。
+# alias (string)
+# @name DeleteDevice
+POST {{host}}/clara.v1.CloudService/DeleteDevice
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "alias": "<alias>"
+}
+
+### CreateSSHKey
+# CreateSSHKey 生成一把当前账号专属的 SSH 密钥，返回公钥。
+# name (string)
+# @name CreateSSHKey
+POST {{host}}/clara.v1.CloudService/CreateSSHKey
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "name": "<name>"
+}
+
+### DeleteSSHKey
+# DeleteSSHKey 删除当前账号一把未被 SSH 连接引用的密钥。
+# id (string)
+# @name DeleteSSHKey
+POST {{host}}/clara.v1.CloudService/DeleteSSHKey
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>"
 }
 
 ### GetSpeech
@@ -1776,6 +1871,7 @@ Authorization: Bearer {{token}}
 ### SynthesizeSpeech
 # SynthesizeSpeech 按当前或指定的音色合成文本语音。
 # text (string) — 使用账号当前语音朗读的文本。
+# conversationId (string) — 语音所属的对话 ID。
 # @name SynthesizeSpeech
 POST {{host}}/clara.v1.CloudService/SynthesizeSpeech
 Content-Type: application/json
@@ -1784,7 +1880,8 @@ Connect-Protocol-Version: 1
 Authorization: Bearer {{token}}
 
 {
-  "text": "<text>"
+  "text": "<text>",
+  "conversationId": "<conversationId>"
 }
 
 ### ListAutomations
@@ -2544,7 +2641,7 @@ Authorization: Bearer {{token}}
 }
 
 ### GetSpace
-# GetSpace 读取可访问的资料空间和当前成员角色。
+# GetSpace 读取可访问的资料空间、正文和当前成员角色。
 # spaceId (string)
 # @name GetSpace
 POST {{host}}/clara.v1.KnowledgeSpacesService/GetSpace
@@ -2558,11 +2655,12 @@ Authorization: Bearer {{token}}
 }
 
 ### UpdateSpace
-# UpdateSpace 修改资料空间的名称和描述。
+# UpdateSpace 修改资料空间的名称、描述和 Markdown 正文。
 # spaceId (string)
 # name (string)
 # description (string)
 # baseMetadataRevision (optional int64)
+# markdown (optional string) — 提供正文时须传入基准版本。省略保留原文，显式空字符串清空正文。
 # @name UpdateSpace
 POST {{host}}/clara.v1.KnowledgeSpacesService/UpdateSpace
 Content-Type: application/json
@@ -2917,13 +3015,14 @@ Authorization: Bearer {{token}}
 }
 
 ### ApplyPageSteps
-# ApplyPageSteps 校验并提交基于指定版本的幂等编辑步骤。
+# ApplyPageSteps 校验并提交基于指定版本的幂等编辑步骤或 Markdown 原文。
 # spaceId (string)
 # pageId (string)
 # baseRevision (int64)
 # clientId (string)
 # operationId (string)
 # stepsJson (repeated string)
+# markdown (optional string) — Markdown 原文，与 steps_json 互斥。显式传入空字符串会清空正文。
 # @name ApplyPageSteps
 POST {{host}}/clara.v1.KnowledgeSpacesService/ApplyPageSteps
 Content-Type: application/json

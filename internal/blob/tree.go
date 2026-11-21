@@ -91,6 +91,9 @@ func versionFor(entries []treeEntry) string {
 }
 
 func (s *ScopedStore) treeRoots(roots []string) ([]string, error) {
+	if s.kind == Index {
+		return nil, fs.ErrPermission
+	}
 	if len(roots) > MaxTreeEntries {
 		return nil, ErrTreeLimit
 	}
@@ -217,10 +220,6 @@ func (s *ScopedStore) prepareTree(update TreeUpdate, remaining *int, remainingBy
 		if _, exists := files[clean]; exists {
 			return nil, fs.ErrInvalid
 		}
-		name := path.Join(update.Root, file.Path)
-		if s.kind == Index && !validIndexPath(name) {
-			return nil, fs.ErrInvalid
-		}
 		if *remaining == 0 {
 			return nil, ErrTreeLimit
 		}
@@ -241,11 +240,6 @@ func (s *ScopedStore) prepareTree(update TreeUpdate, remaining *int, remainingBy
 			}
 			if size > s.maxFile || size > *remainingBytes {
 				return nil, ErrTreeLimit
-			}
-			if s.kind == Index {
-				if err := s.validateIndexDocument(name, file.Body); err != nil {
-					return nil, err
-				}
 			}
 			*remainingBytes -= size
 			file.Mode = file.Mode.Perm()
@@ -375,11 +369,6 @@ func (s *ScopedStore) replaceTrees(ctx context.Context, account string, updates 
 						return err
 					}
 					entry.digest = &key
-					if s.kind == Index {
-						if err := putIndexDocument(ctx, tx, key, entry.Body); err != nil {
-							return err
-						}
-					}
 				}
 				name := path.Join(update.Root, entry.Path)
 				previous := previousByPath[name]

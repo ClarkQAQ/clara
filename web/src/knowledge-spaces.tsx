@@ -1,13 +1,15 @@
-import { useDeferredValue, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
-import { Brain, Mail, Sparkles, Sticker } from 'lucide-react'
+import { lazy, Suspense, useDeferredValue, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
+import { Brain, Mail, MessageCircle, Sparkles, Sticker } from 'lucide-react'
 import { ConfirmAction, Dialog, type ConfirmActionOptions } from './dialog'
 import { useErrorReporter } from './error-provider'
 import { knowledgeApi } from './knowledge-api'
 import { useKnowledgeChatTarget } from './knowledge-chat-context'
 import { KnowledgeCreateMenu, type KnowledgeCreateAction } from './knowledge-create-menu'
 import { knowledgeDirectoryChanged, refreshKnowledgeDirectory, useKnowledgeCursor, useKnowledgeSearch, useKnowledgeSpaces } from './knowledge-data'
+import type { WikiSyncStatus } from './knowledge-editor'
 import { KnowledgePageView, PageForm } from './knowledge-page'
-import { knowledgePath, type KnowledgeRoute, type LibrarySection } from './knowledge-route'
+import { knowledgePath, knowledgeRoute, setPendingKnowledgeEdits, type KnowledgeRoute, type LibrarySection } from './knowledge-route'
+import KnowledgeSpaceTitle, { type KnowledgeSpaceTitleStatus } from './knowledge-space-title'
 import { KnowledgeTopbar } from './knowledge-topbar'
 import {
   ArrowLeftIcon, ChevronDownIcon, ChevronRightIcon, DotsIcon, EditIcon,
@@ -19,10 +21,11 @@ import { ResourceMembersDialog, roleLabel } from './storage-sharing'
 import { SidebarMenu, type SidebarMenuItem } from './sidebar-menu'
 import './knowledge-spaces.css'
 
+const KnowledgeEditor = lazy(() => import('./knowledge-editor'))
 type Navigate = (route: KnowledgeRoute) => void
 const dateFormat = new Intl.DateTimeFormat('zh-CN', {dateStyle:'medium'})
 const librarySections = [
-  ['files','文件',FileIcon], ['skills','技能',Sparkles], ['stickers','贴纸',Sticker], ['memory','记忆',Brain],
+  ['files','文件',FileIcon], ['conversations','对话',MessageCircle], ['skills','技能',Sparkles], ['stickers','贴纸',Sticker], ['memory','记忆',Brain],
   ['shared','与我共享',UsersIcon],
 ] as const
 
@@ -65,8 +68,8 @@ function useSpaceDirectory() {
   return result
 }
 
-export function SpaceForm({space, close, saved, focus = 'name'}: {
-  space?: KnowledgeSpace; close: () => void; saved: (space: KnowledgeSpace) => void; focus?: 'name' | 'description'
+export function SpaceForm({space, close, saved}: {
+  space?: KnowledgeSpace; close: () => void; saved: (space: KnowledgeSpace) => void
 }) {
   const report = useErrorReporter()
   const [name, setName] = useState(space?.name ?? '')
@@ -89,9 +92,9 @@ export function SpaceForm({space, close, saved, focus = 'name'}: {
       }
     }}>
       <label>空间名称<input required maxLength={100} value={name} onChange={event => setName(event.target.value)}
-        autoFocus={focus === 'name'} disabled={busy} /></label>
+        autoFocus disabled={busy} /></label>
       <label>空间说明<textarea rows={3} maxLength={1000} value={description} onChange={event => setDescription(event.target.value)}
-        autoFocus={focus === 'description'} disabled={busy} /></label>
+        disabled={busy} /></label>
       <div className="dialog-actions">
         <button className="chip" type="button" onClick={close} disabled={busy}>取消</button>
         <button className="primary" disabled={busy || !name.trim()}>{busy ? '正在保存…' : space ? '保存设置' : '创建空间'}</button>
@@ -100,7 +103,7 @@ export function SpaceForm({space, close, saved, focus = 'name'}: {
   </Dialog>
 }
 
-type SpaceAction = 'share' | 'settings' | 'description' | 'remove'
+type SpaceAction = 'share' | 'settings' | 'remove'
 type SpaceDialog = {space: KnowledgeSpace; action: SpaceAction}
 
 function copySpaceLink(spaceId: string) {
@@ -163,7 +166,7 @@ function SpaceActionDialog({dialog, close, onRemove}: {
       onRemove(space.id)
     },
   }} />
-  return <SpaceForm space={space} close={close} saved={close} focus={action === 'description' ? 'description' : 'name'} />
+  return <SpaceForm space={space} close={close} saved={close} />
 }
 
 export function KnowledgeSidebar({route, navigate, create, librarySection, openLibrary}: {
@@ -376,18 +379,42 @@ type SpaceView = 'overview' | 'contents' | 'trash'
 type SpaceMenu = {kind: 'navigation' | 'actions' | 'create'; anchor: HTMLButtonElement}
 const directoryViews = [{id:'overview',label:'概览'},{id:'contents',label:'内容'}] as const
 
-function SpaceHome({space, navigate}: {space: KnowledgeSpace; navigate: Navigate}) {
+function SpaceHome({space: loaded, navigate, refresh}: {space: KnowledgeSpace; navigate: Navigate; refresh: () => void}) {
   const [view, setView] = useState<SpaceView>('overview')
+  const [updated, setUpdated] = useState<KnowledgeSpace>()
   const [query, setQuery] = useState('')
   const [create, setCreate] = useState(false)
   const [dialog, setDialog] = useState<SpaceDialog>()
   const [menu, setMenu] = useState<SpaceMenu>()
+  const [toolbar, setToolbar] = useState<HTMLDivElement | null>(null)
+  const [sync, setSync] = useState<WikiSyncStatus>()
+  const [titleStatus, setTitleStatus] = useState<KnowledgeSpaceTitleStatus>()
+  const [writeRevoked, setWriteRevoked] = useState(false)
+  const editorRoot = useRef<HTMLDivElement>(null)
   const {copy,copied} = useSpaceLinkCopy()
-  const owner = space.role === 'owner'
-  const writable = owner || space.role === 'editor'
+  const latest = updated && updated.metadataRevision > loaded.metadataRevision ? updated : loaded
+  const owner = loaded.role === 'owner' && !writeRevoked
+  const space = latest.role === loaded.role && !writeRevoked ? latest : {...latest, role:writeRevoked ? 'viewer' : loaded.role}
+  const canCreatePage = owner || loaded.role === 'editor'
   const shareLabel = owner ? '共享空间' : '空间成员'
-  const selectedView = view === 'trash' && !writable ? 'overview' : view
-  useKnowledgeChatTarget(selectedView === 'trash' ? undefined : {spaceId: space.id})
+  const selectedView = view === 'trash' && !canCreatePage ? 'overview' : view
+  const dirty = !!(sync?.dirty || titleStatus?.dirty || titleStatus?.busy)
+  useKnowledgeChatTarget(selectedView === 'trash' ? undefined : {spaceId:space.id, dirty, editorRoot})
+
+  useEffect(() => {
+    setPendingKnowledgeEdits(dirty)
+    if (!dirty) return
+    const beforeUnload = (event: BeforeUnloadEvent) => {event.preventDefault();event.returnValue=''}
+    window.addEventListener('beforeunload',beforeUnload)
+    return () => {
+      setPendingKnowledgeEdits(false)
+      window.removeEventListener('beforeunload',beforeUnload)
+    }
+  }, [dirty])
+
+  function updateSpace(next: KnowledgeSpace) {
+    setUpdated(previous => !previous || next.metadataRevision >= previous.metadataRevision ? next : previous)
+  }
 
   function switchView(next: SpaceView) {
     if (next !== 'contents') setQuery('')
@@ -404,6 +431,10 @@ function SpaceHome({space, navigate}: {space: KnowledgeSpace; navigate: Navigate
     run()
   }
 
+  const overviewVisible = selectedView === 'overview'
+  const syncMessage = sync?.error || (sync?.conflict ? '空间正文有同步冲突' :
+    sync?.connection === 'offline' ? '等待网络连接…' :
+    titleStatus?.busy || sync?.dirty ? '正在保存…' : owner ? '已保存' : '只读')
   return <section className="knowledge-screen wiki-space-screen" aria-label={space.name}>
     <KnowledgeTopbar>
       <div className="wiki-topbar-leading">
@@ -413,6 +444,10 @@ function SpaceHome({space, navigate}: {space: KnowledgeSpace; navigate: Navigate
         </button>
       </div>
       <div className="wiki-topbar-actions">
+        {(overviewVisible && sync || titleStatus?.busy) && <span className="wiki-sync-state" role="status" title={syncMessage}
+          data-status={sync?.error || sync?.conflict || sync?.connection === 'offline' ? 'error' : dirty ? 'pending' : 'ready'}>
+          <span className="wiki-sync-dot" /><span className="wiki-sync-copy">{syncMessage}</span>
+        </span>}
         <button type="button" className="icon wiki-topbar-menu" aria-label="空间操作" aria-haspopup="menu"
           aria-expanded={menu?.kind === 'actions'} onClick={event => toggleMenu('actions',event.currentTarget)}><DotsIcon /></button>
         <button type="button" className="chip wiki-share-button" aria-label={shareLabel} onClick={() => setDialog({space,action:'share'})}>
@@ -421,29 +456,42 @@ function SpaceHome({space, navigate}: {space: KnowledgeSpace; navigate: Navigate
       </div>
     </KnowledgeTopbar>
     <header className="wiki-space-heading">
-      <h1>{space.name}</h1>
+      <KnowledgeSpaceTitle space={space} onStatus={setTitleStatus} onChange={updateSpace} />
       {selectedView !== 'trash' && <div className="wiki-space-heading-actions">
         <SearchField value={query} change={value => {
           setQuery(value)
           if (value.trim()) setView('contents')
         }} label="搜索此空间" placeholder="搜索" />
-        {writable && <button type="button" className="primary wiki-space-create-button" aria-haspopup="menu"
+        {canCreatePage && <button type="button" className="primary wiki-space-create-button" aria-haspopup="menu"
           aria-expanded={menu?.kind === 'create'} onClick={event => toggleMenu('create',event.currentTarget)}>
           新建 <ChevronDownIcon />
         </button>}
       </div>}
     </header>
     {copied && <p className="wiki-space-copy-feedback" role="status">链接已复制</p>}
-    <div className="wiki-tabs wiki-space-tabs" role="group" aria-label="空间内容">
-      {directoryViews.map(({id,label}) => <button type="button" key={id} aria-pressed={selectedView === id}
-        onClick={() => switchView(id)}>{label}</button>)}
+    <div className="wiki-content-toolbar wiki-space-view-bar">
+      <div className="wiki-tabs" role="group" aria-label="空间内容">
+        {directoryViews.map(({id,label}) => <button type="button" key={id} aria-pressed={selectedView === id}
+          onClick={() => switchView(id)}>{label}</button>)}
+      </div>
+      {overviewVisible && <div className="wiki-editor-toolbar-slot" ref={setToolbar} />}
     </div>
-    {selectedView === 'overview' && <section className="wiki-space-overview" aria-label="空间概览">
+    <section className="wiki-space-overview" aria-label="空间概览" hidden={!overviewVisible}>
       <h2>关于 {space.name}</h2>
-      <p className={space.description ? undefined : 'subtle'}>{space.description || '暂无空间介绍'}</p>
-      {owner && <button className="chip wiki-icon-button wiki-space-overview-edit" type="button"
-        onClick={() => setDialog({space,action:'description'})}><EditIcon />编辑空间说明</button>}
-    </section>}
+      <div ref={editorRoot} className="wiki-space-editor">
+        {space.description && <p className="wiki-space-description">{space.description}</p>}
+        {(sync?.error || sync?.connection === 'offline') && <p className="wiki-sync-alert" role="status">{syncMessage}</p>}
+        <Suspense fallback={<p role="status" className="wiki-state">正在加载编辑器…</p>}>
+          <KnowledgeEditor space={space} editable={owner} toolbar={toolbar} onStatus={setSync} onSpaceChanged={updateSpace}
+            onRevoked={() => {setWriteRevoked(true);refresh()}} onLink={href => {
+              const route = knowledgeRoute(href)
+              if (!route) return false
+              navigate(route)
+              return true
+            }} />
+        </Suspense>
+      </div>
+    </section>
     {selectedView === 'contents' && (query.trim() ?
       <SearchResults query={query} spaceIds={[space.id]} navigate={navigate} /> :
       <SpacePageList spaceId={space.id} trash={false} navigate={navigate} />)}
@@ -476,15 +524,19 @@ function SpaceContents({spaceId, pageId, navigate, accountId}: {
   useEffect(() => {
     const update = () => void refresh(true)
     window.addEventListener(knowledgeDirectoryChanged, update)
-    return () => window.removeEventListener(knowledgeDirectoryChanged, update)
-  }, [refresh])
+    if (!pageId) window.addEventListener('focus', update)
+    return () => {
+      window.removeEventListener(knowledgeDirectoryChanged, update)
+      window.removeEventListener('focus', update)
+    }
+  }, [pageId,refresh])
   if (!space) return <section className="knowledge-screen">
     <div className="wiki-crumb"><KnowledgeLink route={{}} navigate={navigate}><ArrowLeftIcon />资料空间</KnowledgeLink></div>
     {error && <h1>无法打开资料空间</h1>}
     <DirectoryState state={{busy,error,refresh}} />
   </section>
   return pageId ? <KnowledgePageView key={pageId} space={space} pageId={pageId} navigate={navigate} accountId={accountId} />
-    : <SpaceHome space={space} navigate={navigate} />
+    : <SpaceHome space={space} navigate={navigate} refresh={() => void refresh(true)} />
 }
 
 export function KnowledgeSpaceView({route, navigate, accountId}: {

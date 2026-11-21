@@ -12,40 +12,28 @@ import (
 )
 
 func (s *Server) manageIndex(w http.ResponseWriter, r *http.Request, account string) {
+	if r.Method != http.MethodGet {
+		libraryMethod(w, "GET")
+		return
+	}
 	args := r.URL.Query()
 	name := args.Get("path")
-	store := s.Blobs.Scope(blob.Index)
-	switch r.Method {
-	case http.MethodGet:
-		if name == "" {
-			name = "/"
-		}
-		page, err := store.SearchIndex(r.Context(), account, name, args.Get("term"), args.Get("cursor"))
-		if err != nil {
-			s.libraryError(w, r, err)
-			return
-		}
-		libraryJSON(w, http.StatusOK, page)
-	case http.MethodPost:
-		if err := store.Mkdir(r.Context(), account, name, 0755, false); err != nil {
-			s.libraryError(w, r, err)
-			return
-		}
-		w.WriteHeader(http.StatusNoContent)
-	default:
-		libraryMethod(w, "GET, POST")
+	if name == "" {
+		name = "/"
 	}
-}
-
-func (s *Server) indexFile(w http.ResponseWriter, r *http.Request, account string) {
-	args := r.URL.Query()
-	name, err := blob.Clean(args.Get("path"))
+	page, err := s.Blobs.Scope(blob.Index).SearchIndex(r.Context(), account, name, args.Get("term"), args.Get("cursor"))
 	if err != nil {
 		s.libraryError(w, r, err)
 		return
 	}
-	if name == "/" {
-		s.libraryError(w, r, fs.ErrPermission)
+	libraryJSON(w, http.StatusOK, page)
+}
+
+func (s *Server) indexFile(w http.ResponseWriter, r *http.Request, account string) {
+	args := r.URL.Query()
+	name, err := blob.CleanIndexDocumentPath(args.Get("path"))
+	if err != nil {
+		s.libraryError(w, r, err)
 		return
 	}
 	ctx := r.Context()
@@ -90,7 +78,7 @@ func (s *Server) indexFile(w http.ResponseWriter, r *http.Request, account strin
 			return
 		}
 	case http.MethodDelete:
-		if err := store.Remove(ctx, account, name, args.Get("recursive") == "1"); err != nil {
+		if err := store.Remove(ctx, account, name, false); err != nil {
 			s.libraryError(w, r, err)
 			return
 		}

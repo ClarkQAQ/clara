@@ -162,6 +162,20 @@ func (_u *AccountPreferenceUpdate) AddComposerVersion(v int64) *AccountPreferenc
 	return _u
 }
 
+// SetDeleteConversationFiles sets the "delete_conversation_files" field.
+func (_u *AccountPreferenceUpdate) SetDeleteConversationFiles(v bool) *AccountPreferenceUpdate {
+	_u.mutation.SetDeleteConversationFiles(v)
+	return _u
+}
+
+// SetNillableDeleteConversationFiles sets the "delete_conversation_files" field if the given value is not nil.
+func (_u *AccountPreferenceUpdate) SetNillableDeleteConversationFiles(v *bool) *AccountPreferenceUpdate {
+	if v != nil {
+		_u.SetDeleteConversationFiles(*v)
+	}
+	return _u
+}
+
 // SetAccount sets the "account" edge to the Account entity.
 func (_u *AccountPreferenceUpdate) SetAccount(v *Account) *AccountPreferenceUpdate {
 	return _u.SetAccountID(v.ID)
@@ -281,6 +295,9 @@ func (_u *AccountPreferenceUpdate) sqlSave(ctx context.Context) (_node int, err 
 	}
 	if value, ok := _u.mutation.AddedComposerVersion(); ok {
 		_spec.AddField(accountpreference.FieldComposerVersion, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.DeleteConversationFiles(); ok {
+		_spec.SetField(accountpreference.FieldDeleteConversationFiles, field.TypeBool, value)
 	}
 	if _u.mutation.AccountCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -464,6 +481,20 @@ func (_u *AccountPreferenceUpdateOne) AddComposerVersion(v int64) *AccountPrefer
 	return _u
 }
 
+// SetDeleteConversationFiles sets the "delete_conversation_files" field.
+func (_u *AccountPreferenceUpdateOne) SetDeleteConversationFiles(v bool) *AccountPreferenceUpdateOne {
+	_u.mutation.SetDeleteConversationFiles(v)
+	return _u
+}
+
+// SetNillableDeleteConversationFiles sets the "delete_conversation_files" field if the given value is not nil.
+func (_u *AccountPreferenceUpdateOne) SetNillableDeleteConversationFiles(v *bool) *AccountPreferenceUpdateOne {
+	if v != nil {
+		_u.SetDeleteConversationFiles(*v)
+	}
+	return _u
+}
+
 // SetAccount sets the "account" edge to the Account entity.
 func (_u *AccountPreferenceUpdateOne) SetAccount(v *Account) *AccountPreferenceUpdateOne {
 	return _u.SetAccountID(v.ID)
@@ -613,6 +644,9 @@ func (_u *AccountPreferenceUpdateOne) sqlSave(ctx context.Context) (_node *Accou
 	}
 	if value, ok := _u.mutation.AddedComposerVersion(); ok {
 		_spec.AddField(accountpreference.FieldComposerVersion, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.DeleteConversationFiles(); ok {
+		_spec.SetField(accountpreference.FieldDeleteConversationFiles, field.TypeBool, value)
 	}
 	if _u.mutation.AccountCleared() {
 		edge := &sqlgraph.EdgeSpec{

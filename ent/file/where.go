@@ -109,6 +109,21 @@ func PathHash(v []byte) predicate.File {
 	return predicate.File(sql.FieldEQ(FieldPathHash, v))
 }
 
+// OriginConversationID applies equality check predicate on the "origin_conversation_id" field. It's identical to OriginConversationIDEQ.
+func OriginConversationID(v string) predicate.File {
+	return predicate.File(sql.FieldEQ(FieldOriginConversationID, v))
+}
+
+// OriginConversationTitle applies equality check predicate on the "origin_conversation_title" field. It's identical to OriginConversationTitleEQ.
+func OriginConversationTitle(v string) predicate.File {
+	return predicate.File(sql.FieldEQ(FieldOriginConversationTitle, v))
+}
+
+// AttachmentSubmissionKey applies equality check predicate on the "attachment_submission_key" field. It's identical to AttachmentSubmissionKeyEQ.
+func AttachmentSubmissionKey(v string) predicate.File {
+	return predicate.File(sql.FieldEQ(FieldAttachmentSubmissionKey, v))
+}
+
 // AccountIDEQ applies the EQ predicate on the "account_id" field.
 func AccountIDEQ(v string) predicate.File {
 	return predicate.File(sql.FieldEQ(FieldAccountID, v))
@@ -662,6 +677,201 @@ func PathHashLT(v []byte) predicate.File {
 // PathHashLTE applies the LTE predicate on the "path_hash" field.
 func PathHashLTE(v []byte) predicate.File {
 	return predicate.File(sql.FieldLTE(FieldPathHash, v))
+}
+
+// OriginConversationIDEQ applies the EQ predicate on the "origin_conversation_id" field.
+func OriginConversationIDEQ(v string) predicate.File {
+	return predicate.File(sql.FieldEQ(FieldOriginConversationID, v))
+}
+
+// OriginConversationIDNEQ applies the NEQ predicate on the "origin_conversation_id" field.
+func OriginConversationIDNEQ(v string) predicate.File {
+	return predicate.File(sql.FieldNEQ(FieldOriginConversationID, v))
+}
+
+// OriginConversationIDIn applies the In predicate on the "origin_conversation_id" field.
+func OriginConversationIDIn(vs ...string) predicate.File {
+	return predicate.File(sql.FieldIn(FieldOriginConversationID, vs...))
+}
+
+// OriginConversationIDNotIn applies the NotIn predicate on the "origin_conversation_id" field.
+func OriginConversationIDNotIn(vs ...string) predicate.File {
+	return predicate.File(sql.FieldNotIn(FieldOriginConversationID, vs...))
+}
+
+// OriginConversationIDGT applies the GT predicate on the "origin_conversation_id" field.
+func OriginConversationIDGT(v string) predicate.File {
+	return predicate.File(sql.FieldGT(FieldOriginConversationID, v))
+}
+
+// OriginConversationIDGTE applies the GTE predicate on the "origin_conversation_id" field.
+func OriginConversationIDGTE(v string) predicate.File {
+	return predicate.File(sql.FieldGTE(FieldOriginConversationID, v))
+}
+
+// OriginConversationIDLT applies the LT predicate on the "origin_conversation_id" field.
+func OriginConversationIDLT(v string) predicate.File {
+	return predicate.File(sql.FieldLT(FieldOriginConversationID, v))
+}
+
+// OriginConversationIDLTE applies the LTE predicate on the "origin_conversation_id" field.
+func OriginConversationIDLTE(v string) predicate.File {
+	return predicate.File(sql.FieldLTE(FieldOriginConversationID, v))
+}
+
+// OriginConversationIDContains applies the Contains predicate on the "origin_conversation_id" field.
+func OriginConversationIDContains(v string) predicate.File {
+	return predicate.File(sql.FieldContains(FieldOriginConversationID, v))
+}
+
+// OriginConversationIDHasPrefix applies the HasPrefix predicate on the "origin_conversation_id" field.
+func OriginConversationIDHasPrefix(v string) predicate.File {
+	return predicate.File(sql.FieldHasPrefix(FieldOriginConversationID, v))
+}
+
+// OriginConversationIDHasSuffix applies the HasSuffix predicate on the "origin_conversation_id" field.
+func OriginConversationIDHasSuffix(v string) predicate.File {
+	return predicate.File(sql.FieldHasSuffix(FieldOriginConversationID, v))
+}
+
+// OriginConversationIDEqualFold applies the EqualFold predicate on the "origin_conversation_id" field.
+func OriginConversationIDEqualFold(v string) predicate.File {
+	return predicate.File(sql.FieldEqualFold(FieldOriginConversationID, v))
+}
+
+// OriginConversationIDContainsFold applies the ContainsFold predicate on the "origin_conversation_id" field.
+func OriginConversationIDContainsFold(v string) predicate.File {
+	return predicate.File(sql.FieldContainsFold(FieldOriginConversationID, v))
+}
+
+// OriginConversationTitleEQ applies the EQ predicate on the "origin_conversation_title" field.
+func OriginConversationTitleEQ(v string) predicate.File {
+	return predicate.File(sql.FieldEQ(FieldOriginConversationTitle, v))
+}
+
+// OriginConversationTitleNEQ applies the NEQ predicate on the "origin_conversation_title" field.
+func OriginConversationTitleNEQ(v string) predicate.File {
+	return predicate.File(sql.FieldNEQ(FieldOriginConversationTitle, v))
+}
+
+// OriginConversationTitleIn applies the In predicate on the "origin_conversation_title" field.
+func OriginConversationTitleIn(vs ...string) predicate.File {
+	return predicate.File(sql.FieldIn(FieldOriginConversationTitle, vs...))
+}
+
+// OriginConversationTitleNotIn applies the NotIn predicate on the "origin_conversation_title" field.
+func OriginConversationTitleNotIn(vs ...string) predicate.File {
+	return predicate.File(sql.FieldNotIn(FieldOriginConversationTitle, vs...))
+}
+
+// OriginConversationTitleGT applies the GT predicate on the "origin_conversation_title" field.
+func OriginConversationTitleGT(v string) predicate.File {
+	return predicate.File(sql.FieldGT(FieldOriginConversationTitle, v))
+}
+
+// OriginConversationTitleGTE applies the GTE predicate on the "origin_conversation_title" field.
+func OriginConversationTitleGTE(v string) predicate.File {
+	return predicate.File(sql.FieldGTE(FieldOriginConversationTitle, v))
+}
+
+// OriginConversationTitleLT applies the LT predicate on the "origin_conversation_title" field.
+func OriginConversationTitleLT(v string) predicate.File {
+	return predicate.File(sql.FieldLT(FieldOriginConversationTitle, v))
+}
+
+// OriginConversationTitleLTE applies the LTE predicate on the "origin_conversation_title" field.
+func OriginConversationTitleLTE(v string) predicate.File {
+	return predicate.File(sql.FieldLTE(FieldOriginConversationTitle, v))
+}
+
+// OriginConversationTitleContains applies the Contains predicate on the "origin_conversation_title" field.
+func OriginConversationTitleContains(v string) predicate.File {
+	return predicate.File(sql.FieldContains(FieldOriginConversationTitle, v))
+}
+
+// OriginConversationTitleHasPrefix applies the HasPrefix predicate on the "origin_conversation_title" field.
+func OriginConversationTitleHasPrefix(v string) predicate.File {
+	return predicate.File(sql.FieldHasPrefix(FieldOriginConversationTitle, v))
+}
+
+// OriginConversationTitleHasSuffix applies the HasSuffix predicate on the "origin_conversation_title" field.
+func OriginConversationTitleHasSuffix(v string) predicate.File {
+	return predicate.File(sql.FieldHasSuffix(FieldOriginConversationTitle, v))
+}
+
+// OriginConversationTitleEqualFold applies the EqualFold predicate on the "origin_conversation_title" field.
+func OriginConversationTitleEqualFold(v string) predicate.File {
+	return predicate.File(sql.FieldEqualFold(FieldOriginConversationTitle, v))
+}
+
+// OriginConversationTitleContainsFold applies the ContainsFold predicate on the "origin_conversation_title" field.
+func OriginConversationTitleContainsFold(v string) predicate.File {
+	return predicate.File(sql.FieldContainsFold(FieldOriginConversationTitle, v))
+}
+
+// AttachmentSubmissionKeyEQ applies the EQ predicate on the "attachment_submission_key" field.
+func AttachmentSubmissionKeyEQ(v string) predicate.File {
+	return predicate.File(sql.FieldEQ(FieldAttachmentSubmissionKey, v))
+}
+
+// AttachmentSubmissionKeyNEQ applies the NEQ predicate on the "attachment_submission_key" field.
+func AttachmentSubmissionKeyNEQ(v string) predicate.File {
+	return predicate.File(sql.FieldNEQ(FieldAttachmentSubmissionKey, v))
+}
+
+// AttachmentSubmissionKeyIn applies the In predicate on the "attachment_submission_key" field.
+func AttachmentSubmissionKeyIn(vs ...string) predicate.File {
+	return predicate.File(sql.FieldIn(FieldAttachmentSubmissionKey, vs...))
+}
+
+// AttachmentSubmissionKeyNotIn applies the NotIn predicate on the "attachment_submission_key" field.
+func AttachmentSubmissionKeyNotIn(vs ...string) predicate.File {
+	return predicate.File(sql.FieldNotIn(FieldAttachmentSubmissionKey, vs...))
+}
+
+// AttachmentSubmissionKeyGT applies the GT predicate on the "attachment_submission_key" field.
+func AttachmentSubmissionKeyGT(v string) predicate.File {
+	return predicate.File(sql.FieldGT(FieldAttachmentSubmissionKey, v))
+}
+
+// AttachmentSubmissionKeyGTE applies the GTE predicate on the "attachment_submission_key" field.
+func AttachmentSubmissionKeyGTE(v string) predicate.File {
+	return predicate.File(sql.FieldGTE(FieldAttachmentSubmissionKey, v))
+}
+
+// AttachmentSubmissionKeyLT applies the LT predicate on the "attachment_submission_key" field.
+func AttachmentSubmissionKeyLT(v string) predicate.File {
+	return predicate.File(sql.FieldLT(FieldAttachmentSubmissionKey, v))
+}
+
+// AttachmentSubmissionKeyLTE applies the LTE predicate on the "attachment_submission_key" field.
+func AttachmentSubmissionKeyLTE(v string) predicate.File {
+	return predicate.File(sql.FieldLTE(FieldAttachmentSubmissionKey, v))
+}
+
+// AttachmentSubmissionKeyContains applies the Contains predicate on the "attachment_submission_key" field.
+func AttachmentSubmissionKeyContains(v string) predicate.File {
+	return predicate.File(sql.FieldContains(FieldAttachmentSubmissionKey, v))
+}
+
+// AttachmentSubmissionKeyHasPrefix applies the HasPrefix predicate on the "attachment_submission_key" field.
+func AttachmentSubmissionKeyHasPrefix(v string) predicate.File {
+	return predicate.File(sql.FieldHasPrefix(FieldAttachmentSubmissionKey, v))
+}
+
+// AttachmentSubmissionKeyHasSuffix applies the HasSuffix predicate on the "attachment_submission_key" field.
+func AttachmentSubmissionKeyHasSuffix(v string) predicate.File {
+	return predicate.File(sql.FieldHasSuffix(FieldAttachmentSubmissionKey, v))
+}
+
+// AttachmentSubmissionKeyEqualFold applies the EqualFold predicate on the "attachment_submission_key" field.
+func AttachmentSubmissionKeyEqualFold(v string) predicate.File {
+	return predicate.File(sql.FieldEqualFold(FieldAttachmentSubmissionKey, v))
+}
+
+// AttachmentSubmissionKeyContainsFold applies the ContainsFold predicate on the "attachment_submission_key" field.
+func AttachmentSubmissionKeyContainsFold(v string) predicate.File {
+	return predicate.File(sql.FieldContainsFold(FieldAttachmentSubmissionKey, v))
 }
 
 // HasBlob applies the HasEdge predicate on the "blob" edge.

@@ -246,7 +246,7 @@ func demoConversationTitle(ctx context.Context, call model.Call) (*model.Respons
 }
 
 func demoSummaryRequest(call model.Call) bool {
-	if len(call.Prompt) != 2 || call.Prompt[0].Role != model.MessageRoleSystem || len(call.Prompt[0].Content) != 1 {
+	if len(call.Prompt) != 2 || call.Prompt[0].Role != model.MessageRoleDeveloper || len(call.Prompt[0].Content) != 1 {
 		return false
 	}
 	instructions, ok := model.AsMessagePart[model.TextPart](call.Prompt[0].Content[0])

@@ -72,6 +72,9 @@ func (s *Service) DiscardTemporaryConversation(ctx context.Context, account, id 
 	var turn, operation string
 	var deleted bool
 	err := s.DB.Write(ctx, func(tx *ent.Tx) error {
+		if _, err := s.DB.LockAccount(ctx, tx, account); err != nil {
+			return ent.MaskNotFound(err)
+		}
 		value, err := lockOwnedConversation(ctx, s.DB, tx, account, id)
 		if ent.IsNotFound(err) {
 			return nil
@@ -90,7 +93,7 @@ func (s *Service) DiscardTemporaryConversation(ctx context.Context, account, id 
 			return err
 		}
 		deleted = true
-		return deleteTemporaryConversation(ctx, tx, value)
+		return s.deleteTemporaryConversation(ctx, tx, value)
 	})
 	if err == nil && deleted {
 		s.cancelConversationTitle(id)
@@ -110,7 +113,7 @@ func temporaryActiveTurn(ctx context.Context, tx *ent.Tx, id string) (string, er
 	return turn, ent.MaskNotFound(err)
 }
 
-func deleteTemporaryConversation(ctx context.Context, tx *ent.Tx, value *ent.Conversation) error {
+func (s *Service) deleteTemporaryConversation(ctx context.Context, tx *ent.Tx, value *ent.Conversation) error {
 	if err := tx.ConversationCreateRequest.Update().Where(
 		conversationcreaterequest.AccountIDEQ(value.AccountID),
 		conversationcreaterequest.ConversationIDEQ(value.ID),
@@ -121,67 +124,65 @@ func deleteTemporaryConversation(ctx context.Context, tx *ent.Tx, value *ent.Con
 	if err := entstore.DeleteConversationDeliveries(ctx, tx, value.ID); err != nil {
 		return err
 	}
+	if err := s.Blobs.DiscardTemporaryConversationFiles(ctx, tx, value.AccountID, value.ID); err != nil {
+		return err
+	}
 	return tx.Conversation.DeleteOneID(value.ID).Exec(ctx)
 }
 
 func (s *Service) PruneTemporaryConversations(ctx context.Context) error {
-	var turns, deleted []string
 	cutoff := now() - temporaryConversationIdleLimit.Milliseconds()
-	err := s.DB.Write(ctx, func(tx *ent.Tx) error {
-		ids, err := tx.Conversation.Query().Where(conversation.TemporaryEQ(true), conversation.UpdatedAtLTE(cutoff)).
-			Order(conversation.ByID()).IDs(ctx)
-		if err != nil {
-			return err
-		}
-		for _, id := range ids {
-			row, err := s.DB.LockConversation(ctx, tx, id)
-			if ent.IsNotFound(err) {
-				continue
+	pending, err := s.DB.Conversation.Query().Where(conversation.TemporaryEQ(true), conversation.UpdatedAtLTE(cutoff)).
+		Select(conversation.FieldID, conversation.FieldAccountID).Order(conversation.ByID()).All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, item := range pending {
+		var deleted bool
+		var turn string
+		err := s.DB.Write(ctx, func(tx *ent.Tx) error {
+			if _, err := s.DB.LockAccount(ctx, tx, item.AccountID); err != nil {
+				return ent.MaskNotFound(err)
 			}
+			row, err := s.DB.LockConversation(ctx, tx, item.ID)
 			if err != nil {
-				return err
+				return ent.MaskNotFound(err)
 			}
 			if !row.Temporary || row.UpdatedAt > cutoff {
-				continue
+				return nil
 			}
-			busy, err := tx.ContextOperation.Query().Where(contextoperation.ConversationIDEQ(id),
+			busy, err := tx.ContextOperation.Query().Where(contextoperation.ConversationIDEQ(row.ID),
 				contextoperation.TurnIDEQ(""), contextoperation.StateEQ(contextoperation.StateRunning)).Exist(ctx)
-			if err != nil {
+			if err != nil || busy {
 				return err
 			}
-			if busy {
-				continue
-			}
-			latest, err := tx.Event.Query().Where(event.ConversationIDEQ(id)).
+			latest, err := tx.Event.Query().Where(event.ConversationIDEQ(row.ID)).
 				Order(event.ByID(entsql.OrderDesc())).First(ctx)
 			if err != nil && !ent.IsNotFound(err) {
 				return err
 			}
 			if latest != nil && latest.CreatedAt > cutoff {
-				continue
+				return nil
 			}
-			turn, err := temporaryActiveTurn(ctx, tx, id)
+			turn, err = temporaryActiveTurn(ctx, tx, row.ID)
 			if err != nil {
 				return err
 			}
-			if err := deleteTemporaryConversation(ctx, tx, row); err != nil {
+			if err := s.deleteTemporaryConversation(ctx, tx, row); err != nil {
 				return err
 			}
-			deleted = append(deleted, id)
-			if turn != "" {
-				turns = append(turns, turn)
-			}
+			deleted = true
+			return nil
+		})
+		if err != nil {
+			return err
 		}
-		return nil
-	})
-	if err != nil {
-		return err
-	}
-	for _, id := range deleted {
-		s.cancelConversationTitle(id)
-	}
-	if len(turns) != 0 {
-		s.cancelTemporaryTurns(turns)
+		if deleted {
+			s.cancelConversationTitle(item.ID)
+		}
+		if turn != "" {
+			s.cancelTemporaryTurns([]string{turn})
+		}
 	}
 	return nil
 }

@@ -24,9 +24,13 @@ type MessageFeedback struct {
 	// ConversationTitle holds the value of the "conversation_title" field.
 	ConversationTitle string `json:"conversation_title,omitempty"`
 	// MessageID holds the value of the "message_id" field.
-	MessageID string `json:"message_id,omitempty"`
+	MessageID *string `json:"message_id,omitempty"`
+	// TurnID holds the value of the "turn_id" field.
+	TurnID *string `json:"turn_id,omitempty"`
 	// Feedback holds the value of the "feedback" field.
 	Feedback int64 `json:"feedback,omitempty"`
+	// ExecutionError holds the value of the "execution_error" field.
+	ExecutionError string `json:"execution_error,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
 	CreatedAt int64 `json:"created_at,omitempty"`
 	// UpdatedAt holds the value of the "updated_at" field.
@@ -75,7 +79,7 @@ func (*MessageFeedback) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case messagefeedback.FieldID, messagefeedback.FieldFeedback, messagefeedback.FieldCreatedAt, messagefeedback.FieldUpdatedAt:
 			values[i] = new(sql.NullInt64)
-		case messagefeedback.FieldAccountID, messagefeedback.FieldConversationID, messagefeedback.FieldConversationTitle, messagefeedback.FieldMessageID:
+		case messagefeedback.FieldAccountID, messagefeedback.FieldConversationID, messagefeedback.FieldConversationTitle, messagefeedback.FieldMessageID, messagefeedback.FieldTurnID, messagefeedback.FieldExecutionError:
 			values[i] = new(sql.NullString)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -120,13 +124,27 @@ func (_m *MessageFeedback) assignValues(columns []string, values []any) error {
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field message_id", values[i])
 			} else if value.Valid {
-				_m.MessageID = value.String
+				_m.MessageID = new(string)
+				*_m.MessageID = value.String
+			}
+		case messagefeedback.FieldTurnID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field turn_id", values[i])
+			} else if value.Valid {
+				_m.TurnID = new(string)
+				*_m.TurnID = value.String
 			}
 		case messagefeedback.FieldFeedback:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
 				return fmt.Errorf("unexpected type %T for field feedback", values[i])
 			} else if value.Valid {
 				_m.Feedback = value.Int64
+			}
+		case messagefeedback.FieldExecutionError:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field execution_error", values[i])
+			} else if value.Valid {
+				_m.ExecutionError = value.String
 			}
 		case messagefeedback.FieldCreatedAt:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -195,11 +213,21 @@ func (_m *MessageFeedback) String() string {
 	builder.WriteString("conversation_title=")
 	builder.WriteString(_m.ConversationTitle)
 	builder.WriteString(", ")
-	builder.WriteString("message_id=")
-	builder.WriteString(_m.MessageID)
+	if v := _m.MessageID; v != nil {
+		builder.WriteString("message_id=")
+		builder.WriteString(*v)
+	}
+	builder.WriteString(", ")
+	if v := _m.TurnID; v != nil {
+		builder.WriteString("turn_id=")
+		builder.WriteString(*v)
+	}
 	builder.WriteString(", ")
 	builder.WriteString("feedback=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Feedback))
+	builder.WriteString(", ")
+	builder.WriteString("execution_error=")
+	builder.WriteString(_m.ExecutionError)
 	builder.WriteString(", ")
 	builder.WriteString("created_at=")
 	builder.WriteString(fmt.Sprintf("%v", _m.CreatedAt))

@@ -14,7 +14,6 @@ import (
 	"clara-cloud/ent/channeldelivery"
 	"clara-cloud/ent/channelinput"
 	"clara-cloud/ent/claramessagereactioncall"
-	"clara-cloud/ent/file"
 	"clara-cloud/ent/message"
 	"clara-cloud/ent/predicate"
 	"clara-cloud/ent/residentagent"
@@ -89,14 +88,22 @@ func outputSource(name string) (outputAttachment, error) {
 	if err != nil || target.Scheme != "local" || name == "" {
 		return outputAttachment{}, ErrInvalid
 	}
-	scope, location, ok := agentfs.AccountPath("", target.Path)
+	if blob.IsConversationFilePath(target.Path) {
+		return outputAttachment{blob.ConversationFiles, target.Path}, nil
+	}
+	workspace := agentfs.Namespace{WorkspaceOptions: agentfs.WorkspaceOptions{ResidentInstructions: true}}
+	scope, location, ok := workspace.AccountPath(target.Path)
 	if !ok || location == "/" {
 		return outputAttachment{}, ErrInvalid
 	}
 	return outputAttachment{scope, location}, nil
 }
 
-func matchingOutputAttachments(raw []byte, files []MessageAttachment, sources []outputAttachment) bool {
+func (source outputAttachment) key() string {
+	return string(source.scope) + ":" + source.path
+}
+
+func matchingOutputAttachments(key string, raw []byte, files []MessageAttachment, sources []outputAttachment) bool {
 	var saved []struct {
 		MessageAttachment
 		LegacyPath string `json:"legacy_path"`
@@ -105,7 +112,9 @@ func matchingOutputAttachments(raw []byte, files []MessageAttachment, sources []
 		return false
 	}
 	for i, previous := range saved {
-		if previous.MessageAttachment == files[i] {
+		if previous.MessageAttachment == files[i] || previous.Path == files[i].Path && previous.SourcePath == "" ||
+			sources[i].scope == blob.Space && previous.SourcePath == sources[i].path ||
+			previous.Path == files[i].Path && matchesFormerSnapshot(key, i, sources[i], previous.SourcePath) {
 			continue
 		}
 		legacy, err := outputSource(previous.LegacyPath)
@@ -114,6 +123,18 @@ func matchingOutputAttachments(raw []byte, files []MessageAttachment, sources []
 		}
 	}
 	return true
+}
+
+func matchesFormerSnapshot(key string, index int, source outputAttachment, oldPath string) bool {
+	if source.scope == blob.Space || source.scope == blob.ConversationFiles || oldPath == "" {
+		return false
+	}
+	scope := source.scope
+	if scope == blob.ResidentInstructions {
+		scope = blob.Instructions
+	}
+	digest := sha256.Sum256(fmt.Appendf(nil, "%s\x00%d\x00%s\x00%s", key, index, scope, source.path))
+	return path.Base(path.Dir(oldPath)) == fmt.Sprintf("%x", digest)
 }
 
 func (r *ResidentRuntime) SendOutput(ctx context.Context, account, owner, run, call string, in SendOutput) (SentMessage, error) {
@@ -129,12 +150,12 @@ func (r *ResidentRuntime) SendOutput(ctx context.Context, account, owner, run, c
 		if err != nil {
 			return result, err
 		}
-		location := source.path
-		if source.scope != blob.Space {
-			key := sha256.Sum256(fmt.Appendf(nil, "%s\x00%d\x00%s\x00%s", result.ID, i, source.scope, source.path))
-			location = fmt.Sprintf("/.agents/outputs/%x/%s", key, path.Base(source.path))
+		filename := path.Base(source.path)
+		location := conversationAttachmentPath(result.ID, i, filename)
+		if source.scope == blob.ConversationFiles {
+			location = source.path
 		}
-		files = append(files, MessageAttachment{Path: location, Name: path.Base(source.path)})
+		files = append(files, MessageAttachment{Path: location, Name: filename, SourcePath: source.key()})
 		sources = append(sources, source)
 	}
 	raw, err := json.Marshal(files)
@@ -151,7 +172,7 @@ func (r *ResidentRuntime) SendOutput(ctx context.Context, account, owner, run, c
 		saved, err := tx.Message.Query().Where(message.KeyEQ(result.ID)).Only(ctx)
 		if err == nil {
 			if saved.Body != in.Text || saved.ChannelID != in.Channel || saved.ReplyTo != in.ReplyTo ||
-				!matchingOutputAttachments(saved.Attachments, files, sources) {
+				!matchingOutputAttachments(result.ID, saved.Attachments, files, sources) {
 				return ErrInvalid
 			}
 			result.Status = saved.DeliveryState
@@ -160,21 +181,14 @@ func (r *ResidentRuntime) SendOutput(ctx context.Context, account, owner, run, c
 		if !ent.IsNotFound(err) {
 			return err
 		}
+		chat, err := tx.Conversation.Get(ctx, owner)
+		if err != nil {
+			return err
+		}
 		for i, attachment := range files {
 			source := sources[i]
-			if source.scope != blob.Space {
-				if err := s.Blobs.SnapshotSpecial(ctx, tx, account, source.scope, source.path, attachment.Path); err != nil {
-					return err
-				}
-				continue
-			}
-			hash := sha256.Sum256([]byte(attachment.Path))
-			entry, err := tx.File.Query().Where(file.AccountIDEQ(account), file.PathHashEQ(hash[:]), file.PathEQ([]byte(attachment.Path))).Only(ctx)
-			if err != nil {
+			if err := s.Blobs.AttachConversationFile(ctx, tx, account, owner, chat.Title, source.path, attachment.Path, source.scope); err != nil {
 				return err
-			}
-			if entry.Digest == nil {
-				return ErrInvalid
 			}
 		}
 		label, replyKey := "Web", ""

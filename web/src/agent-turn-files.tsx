@@ -8,7 +8,7 @@ import './agent-turn-files.css'
 
 type Report = (error: unknown) => void
 
-export type TurnFile = { path: string; name: string; mime?: string }
+export type TurnFile = { path: string; name: string; mime?: string; attachmentId?: string }
 
 function readFile(value: unknown): TurnFile | undefined {
   if (!value || typeof value !== 'object' || !('path' in value) || !('name' in value)) return
@@ -20,7 +20,8 @@ function readFile(value: unknown): TurnFile | undefined {
 function readFileMessage(message: ChatMessage) {
   if (message.role !== 'attachment') return
   try {
-    return readFile(JSON.parse(message.text))
+    const file = readFile(JSON.parse(message.text))
+    return file && {...file, attachmentId: message.id.split(':').at(-1)}
   } catch {
     return undefined
   }
@@ -35,15 +36,16 @@ export function collectTurnFiles(messages: readonly ChatMessage[]) {
   for (const message of messages) {
     const candidates = message.role === 'assistant' ? message.attachments.map(readFile) : [readFileMessage(message)]
     for (const file of candidates) {
-      if (file && (!files.has(file.path) || file.mime && !files.get(file.path)?.mime)) files.set(file.path, file)
+      if (!file) continue
+      const previous = files.get(file.path)
+      files.set(file.path, {...file, mime: file.mime ?? previous?.mime, attachmentId: file.attachmentId ?? previous?.attachmentId})
     }
   }
   return [...files.values()]
 }
 
 export function turnFileHref(file: TurnFile) {
-  const id = /\/\.agents\/outputs\/(file_[a-zA-Z0-9_.-]+)\/[^/]+$/.exec(file.path)?.[1]
-  return id ? 'attachment:' + id : undefined
+  return file.attachmentId ? 'attachment:' + file.attachmentId : undefined
 }
 
 const previewTypes = new Map([

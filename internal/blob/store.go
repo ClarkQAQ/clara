@@ -26,15 +26,17 @@ import (
 type Scope string
 
 const (
-	Space               Scope = ""
-	Instructions        Scope = "instructions"
-	LegacyInstructions  Scope = "legacy_instructions"
-	Skills              Scope = "skills"
-	Stickers            Scope = "stickers"
-	Index               Scope = "index"
-	Knowledge           Scope = "knowledge"
-	Memory              Scope = "memory"
-	ProjectInstructions Scope = "project_instructions"
+	Space                Scope = ""
+	Instructions         Scope = "instructions"
+	ResidentInstructions Scope = "resident_instructions"
+	LegacyInstructions   Scope = "legacy_instructions"
+	Skills               Scope = "skills"
+	Stickers             Scope = "stickers"
+	Index                Scope = "index"
+	Knowledge            Scope = "knowledge"
+	Memory               Scope = "memory"
+	ProjectInstructions  Scope = "project_instructions"
+	ConversationFiles    Scope = "conversation_files"
 
 	InstructionsPath = "/AGENTS.md"
 	MemoryPath       = "/MEMORY.md"
@@ -122,12 +124,16 @@ func (s *ScopedStore) clean(name string) (string, error) {
 	switch s.kind {
 	case Space, Skills, Stickers, Knowledge, sharedSkillSnapshot:
 		return name, nil
+	case ConversationFiles:
+		if IsConversationFilePath(name) {
+			return name, nil
+		}
 	case Index:
-		if !validIndexPath(name) {
+		if name != "/" && !entstore.IsIndexDocumentPath(name) {
 			return "", fs.ErrInvalid
 		}
 		return name, nil
-	case Instructions, LegacyInstructions:
+	case Instructions, ResidentInstructions, LegacyInstructions:
 		if name == "/" || name == InstructionsPath {
 			return name, nil
 		}
@@ -190,7 +196,7 @@ func (s *ScopedStore) List(ctx context.Context, account, name string) ([]Entry, 
 			return err
 		}
 		switch s.kind {
-		case Instructions, LegacyInstructions, Memory:
+		case Instructions, ResidentInstructions, LegacyInstructions, Memory:
 			single := InstructionsPath
 			if s.kind == Memory {
 				single = MemoryPath
@@ -396,7 +402,7 @@ func (s *ScopedStore) write(ctx context.Context, account, name string, body []by
 }
 
 func (s *ScopedStore) WriteStream(ctx context.Context, account, name string, reader io.Reader, mode fs.FileMode, parents, overwrite bool, revision string) (string, error) {
-	if staged, ok := reader.(*uploadBody); ok && s.kind == Space {
+	if staged, ok := reader.(*uploadBody); ok && (s.kind == Space || s.kind == ConversationFiles) {
 		var prefix searchPrefix
 		meta, err := scanContent(ctx, staged, staged.size, &prefix)
 		if err != nil {
@@ -454,13 +460,16 @@ func (s *ScopedStore) writeSource(ctx context.Context, account, name string, sou
 		if err != nil {
 			return "", err
 		}
-		if err := s.validateIndexDocument(name, indexBody); err != nil {
+		if err := s.validateIndexDocument(indexBody); err != nil {
 			return "", err
 		}
 	}
-	searchText, err := contentSearchText(source, indexBody)
-	if err != nil {
-		return "", err
+	var searchText string
+	if s.kind != ConversationFiles {
+		searchText, err = contentSearchText(source, indexBody)
+		if err != nil {
+			return "", err
+		}
 	}
 	var written string
 	err = s.writeUploads(ctx, account, func(tx *ent.Tx, uploads *[]string) error {
@@ -476,7 +485,7 @@ func (s *ScopedStore) writeSource(ctx context.Context, account, name string, sou
 					return fs.ErrNotExist
 				}
 			}
-		} else {
+		} else if s.kind != ConversationFiles {
 			if parents {
 				if err := s.makeDirs(ctx, tx, account, path.Dir(name), 0755); err != nil {
 					return err
@@ -569,6 +578,9 @@ func (s *ScopedStore) createDirectory(ctx context.Context, tx *ent.Tx, account, 
 }
 
 func (s *ScopedStore) Mkdir(ctx context.Context, account, name string, mode fs.FileMode, parents bool) error {
+	if s.kind == Index {
+		return fs.ErrPermission
+	}
 	name, err := s.clean(name)
 	if err != nil {
 		return err
@@ -658,6 +670,9 @@ func (s *ScopedStore) RenameReplacing(ctx context.Context, account, from, to str
 }
 
 func (s *ScopedStore) renameTree(ctx context.Context, tx *ent.Tx, account, from, to string) error {
+	if err := s.checkProjectFolders(ctx, tx, account, from); err != nil {
+		return err
+	}
 	entries, err := s.moveEntries(ctx, tx.Client(), account, from, to)
 	if err != nil {
 		return err
@@ -746,11 +761,6 @@ func (s *ScopedStore) moveEntries(ctx context.Context, client *ent.Client, accou
 	}
 	if len(entries) == 0 || entries[0].Path != from {
 		return nil, fs.ErrNotExist
-	}
-	if s.kind == Index && !entries[0].Mode.IsDir() {
-		if err := validateIndexFilename(to); err != nil {
-			return nil, err
-		}
 	}
 	for i := range entries {
 		entry := &entries[i]

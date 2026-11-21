@@ -64,7 +64,8 @@ func (s *Server) rpcError(ctx context.Context, err error) error {
 		code = connect.CodeUnauthenticated
 	case errors.Is(err, auth.ErrRegistration), errors.Is(err, auth.ErrDelegatedSession), errors.Is(err, secret.ErrUnavailable):
 		code = connect.CodePermissionDenied
-	case errors.Is(err, auth.ErrEmailInUse), errors.Is(err, auth.ErrPasskeyExists), errors.Is(err, fs.ErrExist), errors.Is(err, agent.ErrAutomationInboxConflict):
+	case errors.Is(err, auth.ErrEmailInUse), errors.Is(err, auth.ErrPasskeyExists), errors.Is(err, fs.ErrExist), errors.Is(err, agent.ErrAutomationInboxConflict),
+		errors.Is(err, device.ErrAliasExists):
 		code = connect.CodeAlreadyExists
 	case ent.IsNotFound(err), errors.Is(err, fs.ErrNotExist):
 		code = connect.CodeNotFound
@@ -73,10 +74,13 @@ func (s *Server) rpcError(ctx context.Context, err error) error {
 		errors.Is(err, auth.ErrSecurityPassword), errors.Is(err, auth.ErrPasskeyName), errors.Is(err, auth.ErrPasskeyResponse),
 		errors.Is(err, auth.ErrEmailChangeCode), errors.Is(err, auth.ErrEmailChangeAddress), errors.Is(err, auth.ErrOIDCOrigin):
 		code = connect.CodeInvalidArgument
-	case errors.Is(err, agent.ErrQueueChanged), errors.Is(err, knowledge.ErrConflict):
+	case errors.Is(err, agent.ErrQueueChanged), errors.Is(err, knowledge.ErrConflict), errors.Is(err, device.ErrDeviceChanged):
 		code = connect.CodeAborted
-	case errors.Is(err, blob.ErrDirectoryNotEmpty), errors.Is(err, agent.ErrQueuePaused), errors.Is(err, agent.ErrLocked), errors.Is(err, agent.ErrContextChanged),
+	case errors.Is(err, blob.ErrDirectoryNotEmpty), errors.Is(err, blob.ErrProjectFolderRequired), errors.Is(err, blob.ErrProjectFolderInUse),
+		errors.Is(err, agent.ErrQueuePaused), errors.Is(err, agent.ErrLocked), errors.Is(err, agent.ErrContextChanged),
 		errors.Is(err, agent.ErrTemporaryConversation), errors.Is(err, agent.ErrAutomationPaused),
+		errors.Is(err, device.ErrKeyInUse), errors.Is(err, device.ErrDeviceInUse),
+		errors.Is(err, device.ErrKeyRequired), errors.Is(err, device.ErrJumpUnavailable),
 		errors.Is(err, agent.ErrAutomationRunRequiresCron), errors.Is(err, agent.ErrAutomationInboxTokenUnreadable),
 		errors.Is(err, knowledge.ErrNotEmpty), errors.Is(err, auth.ErrOwnsKnowledgeSpace), errors.Is(err, channel.ErrBotNotConfigured),
 		errors.Is(err, auth.ErrSecurityVerification), errors.Is(err, auth.ErrLastLoginMethod), errors.Is(err, auth.ErrPasskeysUnavailable),
@@ -305,7 +309,7 @@ func (s *Server) DeleteConversation(ctx context.Context, req *connect.Request[v1
 	if err != nil {
 		return nil, err
 	}
-	return response(&v1.DeleteConversationResponse{}, s.rpcError(ctx, s.Agents.Delete(ctx, account.ID, req.Msg.Id, false)))
+	return response(&v1.DeleteConversationResponse{}, s.rpcError(ctx, s.Agents.DeleteConversation(ctx, account.ID, req.Msg.Id, req.Msg.DeleteFiles)))
 }
 
 func asModelSelection(selection *v1.ModelSelection) *agent.ModelSelection {
@@ -473,39 +477,13 @@ func (s *Server) ListFiles(ctx context.Context, req *connect.Request[v1.ListFile
 	list, err := s.Blobs.Search(ctx, account.ID, path, req.Msg.Term)
 	msg := &v1.ListFilesResponse{}
 	for _, value := range list {
-		item := &v1.File{Path: value.Path, Directory: value.Mode.IsDir(), Size: value.Size, ModifiedAt: value.Modified.UnixMilli()}
+		item := &v1.File{Id: value.ID, Path: value.Path, Directory: value.Mode.IsDir(), Size: value.Size, ModifiedAt: value.Modified.UnixMilli()}
 		if blob.FilePathShareable(value.Path) {
 			item.EntryId = value.ID
 		}
 		msg.Files = append(msg.Files, item)
 	}
 	return response(msg, s.rpcError(ctx, err))
-}
-
-func (s *Server) ListDevices(ctx context.Context, req *connect.Request[v1.ListDevicesRequest]) (*connect.Response[v1.ListDevicesResponse], error) {
-	account, err := s.account(ctx, req.Header())
-	if err != nil {
-		return nil, err
-	}
-	list, err := s.Devices.List(ctx, account.ID)
-	msg := &v1.ListDevicesResponse{PublicKey: s.Devices.PublicKey()}
-	for _, value := range list {
-		msg.Devices = append(msg.Devices, &v1.Device{Alias: value.Alias, Address: value.Address, Username: value.Username, Fingerprint: value.Fingerprint, Enabled: value.Enabled, CheckedAt: value.CheckedAt, Connected: value.Connected})
-	}
-	return response(msg, s.rpcError(ctx, err))
-}
-
-func (s *Server) PutDevice(ctx context.Context, req *connect.Request[v1.PutDeviceRequest]) (*connect.Response[v1.PutDeviceResponse], error) {
-	account, err := s.account(ctx, req.Header())
-	if err != nil {
-		return nil, err
-	}
-	value := req.Msg.Device
-	if value == nil {
-		return nil, s.rpcError(ctx, agent.ErrInvalid)
-	}
-	err = s.Devices.Put(ctx, device.Config{AccountID: account.ID, Alias: value.Alias, Address: value.Address, Username: value.Username, Fingerprint: value.Fingerprint, Enabled: value.Enabled})
-	return response(&v1.PutDeviceResponse{}, s.rpcError(ctx, err))
 }
 
 func (s *Server) GetDiagnostics(ctx context.Context, req *connect.Request[v1.GetDiagnosticsRequest]) (*connect.Response[v1.GetDiagnosticsResponse], error) {
@@ -604,15 +582,6 @@ func (s *Server) SynthesizeSpeech(ctx context.Context, req *connect.Request[v1.S
 	if err != nil {
 		return nil, err
 	}
-	path, err := s.Agents.Synthesize(ctx, account.ID, "", req.Msg.Text)
+	path, err := s.Agents.Synthesize(ctx, account.ID, req.Msg.ConversationId, "", req.Msg.Text)
 	return response(&v1.SynthesizeSpeechResponse{Path: path}, s.rpcError(ctx, err))
-}
-
-func (s *Server) ProbeDevice(ctx context.Context, req *connect.Request[v1.ProbeDeviceRequest]) (*connect.Response[v1.ProbeDeviceResponse], error) {
-	account, err := s.account(ctx, req.Header())
-	if err != nil {
-		return nil, err
-	}
-	connected, err := s.Devices.Probe(ctx, account.ID, req.Msg.Alias)
-	return response(&v1.ProbeDeviceResponse{Connected: connected}, s.rpcError(ctx, err))
 }

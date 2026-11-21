@@ -149,8 +149,8 @@ export function ModelPicker({ ref, catalog, choice, change, refresh, onTriggerOp
   </div>
 }
 
-export function FilePicker({ close, pick, report }: {close:()=>void;pick:(file:CloudFile)=>void;report:Report}) {
-  const [path,setPath]=useState('/')
+export function FilePicker({ close, pick, report, root = '/' }: {close:()=>void;pick:(file:CloudFile)=>void;report:Report;root?:string}) {
+  const [path,setPath]=useState(root)
   const [term,setTerm]=useState('')
   const [files,setFiles]=useState<CloudFile[]>([])
   useEffect(()=>{
@@ -160,7 +160,7 @@ export function FilePicker({ close, pick, report }: {close:()=>void;pick:(file:C
   },[path,term])
   return <Dialog title="从资料库添加" close={close}>
     <div className="picker-search"><Search /><input aria-label="搜索资料库" value={term} onChange={event=>setTerm(event.target.value)} /></div>
-    <div className="file-picker-path"><button type="button" className="icon" aria-label="上一级" disabled={path==='/'} onClick={()=>setPath(path.slice(0,path.lastIndexOf('/')) || '/')}><ChevronLeft /></button>{path}</div>
+    <div className="file-picker-path"><button type="button" className="icon" aria-label="上一级" disabled={path===root} onClick={()=>setPath(path.slice(0,path.lastIndexOf('/')) || '/')}><ChevronLeft /></button>{path}</div>
     <div className="file-picker-list">
       {!files.length && <p className="subtle">没有匹配的文件</p>}
       {files.map(file=><button type="button" className="nav-row" key={file.path} onClick={()=>{
@@ -188,7 +188,7 @@ export function Storage({ openFiles,report }: {openFiles:()=>void;report:Report}
   return <div className="storage-content">
     {usage && <><strong>已使用 {formatBytes(usage.storageBytes)}{usage.storageQuota ? '，共 '+formatBytes(usage.storageQuota) : ' · 无配额限制'}</strong>
       {!!usage.storageQuota && <progress aria-label="存储使用率" value={Math.min(Number(usage.storageBytes),Number(usage.storageQuota))} max={Number(usage.storageQuota)} />}</>}
-    <h2>管理存储空间</h2><p className="subtle">普通文件、全局指令、技能、贴纸和回收站共用账户容量。</p>
+    <h2>管理存储空间</h2><p className="subtle">普通文件、对话文件、全局指令、技能、贴纸和回收站共用账户容量。</p>
     <div className="setting-group"><button type="button" className="setting-row storage-link" onClick={openFiles}>文件<ChevronRight /></button></div>
   </div>
 }

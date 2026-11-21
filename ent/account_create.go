@@ -25,6 +25,7 @@ import (
 	"clara-cloud/ent/sidebargroup"
 	"clara-cloud/ent/sidebarversion"
 	"clara-cloud/ent/specialfile"
+	"clara-cloud/ent/sshkey"
 	"clara-cloud/ent/trashitem"
 	"clara-cloud/ent/usagemonth"
 	"context"
@@ -468,6 +469,21 @@ func (_c *AccountCreate) AddSpecialFiles(v ...*SpecialFile) *AccountCreate {
 		ids[i] = v[i].ID
 	}
 	return _c.AddSpecialFileIDs(ids...)
+}
+
+// AddSSHKeyIDs adds the "ssh_keys" edge to the SSHKey entity by IDs.
+func (_c *AccountCreate) AddSSHKeyIDs(ids ...string) *AccountCreate {
+	_c.mutation.AddSSHKeyIDs(ids...)
+	return _c
+}
+
+// AddSSHKeys adds the "ssh_keys" edges to the SSHKey entity.
+func (_c *AccountCreate) AddSSHKeys(v ...*SSHKey) *AccountCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddSSHKeyIDs(ids...)
 }
 
 // AddTrashItemIDs adds the "trash_items" edge to the TrashItem entity by IDs.
@@ -985,6 +1001,22 @@ func (_c *AccountCreate) createSpec() (*Account, *sqlgraph.CreateSpec) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(specialfile.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.SSHKeysIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.SSHKeysTable,
+			Columns: []string{account.SSHKeysColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(sshkey.FieldID, field.TypeString),
 			},
 		}
 		for _, k := range nodes {

@@ -116,6 +116,34 @@ func (_c *TrashFileCreate) SetPathHash(v []byte) *TrashFileCreate {
 	return _c
 }
 
+// SetOriginConversationID sets the "origin_conversation_id" field.
+func (_c *TrashFileCreate) SetOriginConversationID(v string) *TrashFileCreate {
+	_c.mutation.SetOriginConversationID(v)
+	return _c
+}
+
+// SetNillableOriginConversationID sets the "origin_conversation_id" field if the given value is not nil.
+func (_c *TrashFileCreate) SetNillableOriginConversationID(v *string) *TrashFileCreate {
+	if v != nil {
+		_c.SetOriginConversationID(*v)
+	}
+	return _c
+}
+
+// SetOriginConversationTitle sets the "origin_conversation_title" field.
+func (_c *TrashFileCreate) SetOriginConversationTitle(v string) *TrashFileCreate {
+	_c.mutation.SetOriginConversationTitle(v)
+	return _c
+}
+
+// SetNillableOriginConversationTitle sets the "origin_conversation_title" field if the given value is not nil.
+func (_c *TrashFileCreate) SetNillableOriginConversationTitle(v *string) *TrashFileCreate {
+	if v != nil {
+		_c.SetOriginConversationTitle(*v)
+	}
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *TrashFileCreate) SetID(v int64) *TrashFileCreate {
 	_c.mutation.SetID(v)
@@ -195,6 +223,14 @@ func (_c *TrashFileCreate) defaults() error {
 		v := trashfile.DefaultSearchText
 		_c.mutation.SetSearchText(v)
 	}
+	if _, ok := _c.mutation.OriginConversationID(); !ok {
+		v := trashfile.DefaultOriginConversationID
+		_c.mutation.SetOriginConversationID(v)
+	}
+	if _, ok := _c.mutation.OriginConversationTitle(); !ok {
+		v := trashfile.DefaultOriginConversationTitle
+		_c.mutation.SetOriginConversationTitle(v)
+	}
 	return nil
 }
 
@@ -233,6 +269,12 @@ func (_c *TrashFileCreate) check() error {
 		if err := trashfile.PathHashValidator(v); err != nil {
 			return &ValidationError{Name: "path_hash", err: fmt.Errorf(`ent: validator failed for field "TrashFile.path_hash": %w`, err)}
 		}
+	}
+	if _, ok := _c.mutation.OriginConversationID(); !ok {
+		return &ValidationError{Name: "origin_conversation_id", err: errors.New(`ent: missing required field "TrashFile.origin_conversation_id"`)}
+	}
+	if _, ok := _c.mutation.OriginConversationTitle(); !ok {
+		return &ValidationError{Name: "origin_conversation_title", err: errors.New(`ent: missing required field "TrashFile.origin_conversation_title"`)}
 	}
 	if len(_c.mutation.ItemIDs()) == 0 {
 		return &ValidationError{Name: "item", err: errors.New(`ent: missing required edge "TrashFile.item"`)}
@@ -301,6 +343,14 @@ func (_c *TrashFileCreate) createSpec() (*TrashFile, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.PathHash(); ok {
 		_spec.SetField(trashfile.FieldPathHash, field.TypeBytes, value)
 		_node.PathHash = value
+	}
+	if value, ok := _c.mutation.OriginConversationID(); ok {
+		_spec.SetField(trashfile.FieldOriginConversationID, field.TypeString, value)
+		_node.OriginConversationID = value
+	}
+	if value, ok := _c.mutation.OriginConversationTitle(); ok {
+		_spec.SetField(trashfile.FieldOriginConversationTitle, field.TypeString, value)
+		_node.OriginConversationTitle = value
 	}
 	if nodes := _c.mutation.ItemIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
@@ -544,6 +594,30 @@ func (u *TrashFileUpsert) UpdatePathHash() *TrashFileUpsert {
 	return u
 }
 
+// SetOriginConversationID sets the "origin_conversation_id" field.
+func (u *TrashFileUpsert) SetOriginConversationID(v string) *TrashFileUpsert {
+	u.Set(trashfile.FieldOriginConversationID, v)
+	return u
+}
+
+// UpdateOriginConversationID sets the "origin_conversation_id" field to the value that was provided on create.
+func (u *TrashFileUpsert) UpdateOriginConversationID() *TrashFileUpsert {
+	u.SetExcluded(trashfile.FieldOriginConversationID)
+	return u
+}
+
+// SetOriginConversationTitle sets the "origin_conversation_title" field.
+func (u *TrashFileUpsert) SetOriginConversationTitle(v string) *TrashFileUpsert {
+	u.Set(trashfile.FieldOriginConversationTitle, v)
+	return u
+}
+
+// UpdateOriginConversationTitle sets the "origin_conversation_title" field to the value that was provided on create.
+func (u *TrashFileUpsert) UpdateOriginConversationTitle() *TrashFileUpsert {
+	u.SetExcluded(trashfile.FieldOriginConversationTitle)
+	return u
+}
+
 // UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
 // Using this option is equivalent to using:
 //
@@ -771,6 +845,34 @@ func (u *TrashFileUpsertOne) SetPathHash(v []byte) *TrashFileUpsertOne {
 func (u *TrashFileUpsertOne) UpdatePathHash() *TrashFileUpsertOne {
 	return u.Update(func(s *TrashFileUpsert) {
 		s.UpdatePathHash()
+	})
+}
+
+// SetOriginConversationID sets the "origin_conversation_id" field.
+func (u *TrashFileUpsertOne) SetOriginConversationID(v string) *TrashFileUpsertOne {
+	return u.Update(func(s *TrashFileUpsert) {
+		s.SetOriginConversationID(v)
+	})
+}
+
+// UpdateOriginConversationID sets the "origin_conversation_id" field to the value that was provided on create.
+func (u *TrashFileUpsertOne) UpdateOriginConversationID() *TrashFileUpsertOne {
+	return u.Update(func(s *TrashFileUpsert) {
+		s.UpdateOriginConversationID()
+	})
+}
+
+// SetOriginConversationTitle sets the "origin_conversation_title" field.
+func (u *TrashFileUpsertOne) SetOriginConversationTitle(v string) *TrashFileUpsertOne {
+	return u.Update(func(s *TrashFileUpsert) {
+		s.SetOriginConversationTitle(v)
+	})
+}
+
+// UpdateOriginConversationTitle sets the "origin_conversation_title" field to the value that was provided on create.
+func (u *TrashFileUpsertOne) UpdateOriginConversationTitle() *TrashFileUpsertOne {
+	return u.Update(func(s *TrashFileUpsert) {
+		s.UpdateOriginConversationTitle()
 	})
 }
 
@@ -1167,6 +1269,34 @@ func (u *TrashFileUpsertBulk) SetPathHash(v []byte) *TrashFileUpsertBulk {
 func (u *TrashFileUpsertBulk) UpdatePathHash() *TrashFileUpsertBulk {
 	return u.Update(func(s *TrashFileUpsert) {
 		s.UpdatePathHash()
+	})
+}
+
+// SetOriginConversationID sets the "origin_conversation_id" field.
+func (u *TrashFileUpsertBulk) SetOriginConversationID(v string) *TrashFileUpsertBulk {
+	return u.Update(func(s *TrashFileUpsert) {
+		s.SetOriginConversationID(v)
+	})
+}
+
+// UpdateOriginConversationID sets the "origin_conversation_id" field to the value that was provided on create.
+func (u *TrashFileUpsertBulk) UpdateOriginConversationID() *TrashFileUpsertBulk {
+	return u.Update(func(s *TrashFileUpsert) {
+		s.UpdateOriginConversationID()
+	})
+}
+
+// SetOriginConversationTitle sets the "origin_conversation_title" field.
+func (u *TrashFileUpsertBulk) SetOriginConversationTitle(v string) *TrashFileUpsertBulk {
+	return u.Update(func(s *TrashFileUpsert) {
+		s.SetOriginConversationTitle(v)
+	})
+}
+
+// UpdateOriginConversationTitle sets the "origin_conversation_title" field to the value that was provided on create.
+func (u *TrashFileUpsertBulk) UpdateOriginConversationTitle() *TrashFileUpsertBulk {
+	return u.Update(func(s *TrashFileUpsert) {
+		s.UpdateOriginConversationTitle()
 	})
 }
 

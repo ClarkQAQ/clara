@@ -52,6 +52,34 @@ func (_c *DeviceCreate) SetFingerprint(v string) *DeviceCreate {
 	return _c
 }
 
+// SetKeyID sets the "key_id" field.
+func (_c *DeviceCreate) SetKeyID(v string) *DeviceCreate {
+	_c.mutation.SetKeyID(v)
+	return _c
+}
+
+// SetNillableKeyID sets the "key_id" field if the given value is not nil.
+func (_c *DeviceCreate) SetNillableKeyID(v *string) *DeviceCreate {
+	if v != nil {
+		_c.SetKeyID(*v)
+	}
+	return _c
+}
+
+// SetJumpAlias sets the "jump_alias" field.
+func (_c *DeviceCreate) SetJumpAlias(v string) *DeviceCreate {
+	_c.mutation.SetJumpAlias(v)
+	return _c
+}
+
+// SetNillableJumpAlias sets the "jump_alias" field if the given value is not nil.
+func (_c *DeviceCreate) SetNillableJumpAlias(v *string) *DeviceCreate {
+	if v != nil {
+		_c.SetJumpAlias(*v)
+	}
+	return _c
+}
+
 // SetEnabled sets the "enabled" field.
 func (_c *DeviceCreate) SetEnabled(v bool) *DeviceCreate {
 	_c.mutation.SetEnabled(v)
@@ -90,6 +118,48 @@ func (_c *DeviceCreate) SetConnected(v bool) *DeviceCreate {
 func (_c *DeviceCreate) SetNillableConnected(v *bool) *DeviceCreate {
 	if v != nil {
 		_c.SetConnected(*v)
+	}
+	return _c
+}
+
+// SetProbeFailure sets the "probe_failure" field.
+func (_c *DeviceCreate) SetProbeFailure(v string) *DeviceCreate {
+	_c.mutation.SetProbeFailure(v)
+	return _c
+}
+
+// SetNillableProbeFailure sets the "probe_failure" field if the given value is not nil.
+func (_c *DeviceCreate) SetNillableProbeFailure(v *string) *DeviceCreate {
+	if v != nil {
+		_c.SetProbeFailure(*v)
+	}
+	return _c
+}
+
+// SetProbeFailureAlias sets the "probe_failure_alias" field.
+func (_c *DeviceCreate) SetProbeFailureAlias(v string) *DeviceCreate {
+	_c.mutation.SetProbeFailureAlias(v)
+	return _c
+}
+
+// SetNillableProbeFailureAlias sets the "probe_failure_alias" field if the given value is not nil.
+func (_c *DeviceCreate) SetNillableProbeFailureAlias(v *string) *DeviceCreate {
+	if v != nil {
+		_c.SetProbeFailureAlias(*v)
+	}
+	return _c
+}
+
+// SetRevision sets the "revision" field.
+func (_c *DeviceCreate) SetRevision(v int64) *DeviceCreate {
+	_c.mutation.SetRevision(v)
+	return _c
+}
+
+// SetNillableRevision sets the "revision" field if the given value is not nil.
+func (_c *DeviceCreate) SetNillableRevision(v *int64) *DeviceCreate {
+	if v != nil {
+		_c.SetRevision(*v)
 	}
 	return _c
 }
@@ -140,6 +210,14 @@ func (_c *DeviceCreate) ExecX(ctx context.Context) {
 
 // defaults sets the default values of the builder before save.
 func (_c *DeviceCreate) defaults() {
+	if _, ok := _c.mutation.KeyID(); !ok {
+		v := device.DefaultKeyID
+		_c.mutation.SetKeyID(v)
+	}
+	if _, ok := _c.mutation.JumpAlias(); !ok {
+		v := device.DefaultJumpAlias
+		_c.mutation.SetJumpAlias(v)
+	}
 	if _, ok := _c.mutation.Enabled(); !ok {
 		v := device.DefaultEnabled
 		_c.mutation.SetEnabled(v)
@@ -151,6 +229,18 @@ func (_c *DeviceCreate) defaults() {
 	if _, ok := _c.mutation.Connected(); !ok {
 		v := device.DefaultConnected
 		_c.mutation.SetConnected(v)
+	}
+	if _, ok := _c.mutation.ProbeFailure(); !ok {
+		v := device.DefaultProbeFailure
+		_c.mutation.SetProbeFailure(v)
+	}
+	if _, ok := _c.mutation.ProbeFailureAlias(); !ok {
+		v := device.DefaultProbeFailureAlias
+		_c.mutation.SetProbeFailureAlias(v)
+	}
+	if _, ok := _c.mutation.Revision(); !ok {
+		v := device.DefaultRevision
+		_c.mutation.SetRevision(v)
 	}
 }
 
@@ -171,6 +261,12 @@ func (_c *DeviceCreate) check() error {
 	if _, ok := _c.mutation.Fingerprint(); !ok {
 		return &ValidationError{Name: "fingerprint", err: errors.New(`ent: missing required field "Device.fingerprint"`)}
 	}
+	if _, ok := _c.mutation.KeyID(); !ok {
+		return &ValidationError{Name: "key_id", err: errors.New(`ent: missing required field "Device.key_id"`)}
+	}
+	if _, ok := _c.mutation.JumpAlias(); !ok {
+		return &ValidationError{Name: "jump_alias", err: errors.New(`ent: missing required field "Device.jump_alias"`)}
+	}
 	if _, ok := _c.mutation.Enabled(); !ok {
 		return &ValidationError{Name: "enabled", err: errors.New(`ent: missing required field "Device.enabled"`)}
 	}
@@ -179,6 +275,15 @@ func (_c *DeviceCreate) check() error {
 	}
 	if _, ok := _c.mutation.Connected(); !ok {
 		return &ValidationError{Name: "connected", err: errors.New(`ent: missing required field "Device.connected"`)}
+	}
+	if _, ok := _c.mutation.ProbeFailure(); !ok {
+		return &ValidationError{Name: "probe_failure", err: errors.New(`ent: missing required field "Device.probe_failure"`)}
+	}
+	if _, ok := _c.mutation.ProbeFailureAlias(); !ok {
+		return &ValidationError{Name: "probe_failure_alias", err: errors.New(`ent: missing required field "Device.probe_failure_alias"`)}
+	}
+	if _, ok := _c.mutation.Revision(); !ok {
+		return &ValidationError{Name: "revision", err: errors.New(`ent: missing required field "Device.revision"`)}
 	}
 	if len(_c.mutation.AccountIDs()) == 0 {
 		return &ValidationError{Name: "account", err: errors.New(`ent: missing required edge "Device.account"`)}
@@ -232,6 +337,14 @@ func (_c *DeviceCreate) createSpec() (*Device, *sqlgraph.CreateSpec) {
 		_spec.SetField(device.FieldFingerprint, field.TypeString, value)
 		_node.Fingerprint = value
 	}
+	if value, ok := _c.mutation.KeyID(); ok {
+		_spec.SetField(device.FieldKeyID, field.TypeString, value)
+		_node.KeyID = value
+	}
+	if value, ok := _c.mutation.JumpAlias(); ok {
+		_spec.SetField(device.FieldJumpAlias, field.TypeString, value)
+		_node.JumpAlias = value
+	}
 	if value, ok := _c.mutation.Enabled(); ok {
 		_spec.SetField(device.FieldEnabled, field.TypeBool, value)
 		_node.Enabled = value
@@ -243,6 +356,18 @@ func (_c *DeviceCreate) createSpec() (*Device, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Connected(); ok {
 		_spec.SetField(device.FieldConnected, field.TypeBool, value)
 		_node.Connected = value
+	}
+	if value, ok := _c.mutation.ProbeFailure(); ok {
+		_spec.SetField(device.FieldProbeFailure, field.TypeString, value)
+		_node.ProbeFailure = value
+	}
+	if value, ok := _c.mutation.ProbeFailureAlias(); ok {
+		_spec.SetField(device.FieldProbeFailureAlias, field.TypeString, value)
+		_node.ProbeFailureAlias = value
+	}
+	if value, ok := _c.mutation.Revision(); ok {
+		_spec.SetField(device.FieldRevision, field.TypeInt64, value)
+		_node.Revision = value
 	}
 	if nodes := _c.mutation.AccountIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
@@ -373,6 +498,30 @@ func (u *DeviceUpsert) UpdateFingerprint() *DeviceUpsert {
 	return u
 }
 
+// SetKeyID sets the "key_id" field.
+func (u *DeviceUpsert) SetKeyID(v string) *DeviceUpsert {
+	u.Set(device.FieldKeyID, v)
+	return u
+}
+
+// UpdateKeyID sets the "key_id" field to the value that was provided on create.
+func (u *DeviceUpsert) UpdateKeyID() *DeviceUpsert {
+	u.SetExcluded(device.FieldKeyID)
+	return u
+}
+
+// SetJumpAlias sets the "jump_alias" field.
+func (u *DeviceUpsert) SetJumpAlias(v string) *DeviceUpsert {
+	u.Set(device.FieldJumpAlias, v)
+	return u
+}
+
+// UpdateJumpAlias sets the "jump_alias" field to the value that was provided on create.
+func (u *DeviceUpsert) UpdateJumpAlias() *DeviceUpsert {
+	u.SetExcluded(device.FieldJumpAlias)
+	return u
+}
+
 // SetEnabled sets the "enabled" field.
 func (u *DeviceUpsert) SetEnabled(v bool) *DeviceUpsert {
 	u.Set(device.FieldEnabled, v)
@@ -412,6 +561,48 @@ func (u *DeviceUpsert) SetConnected(v bool) *DeviceUpsert {
 // UpdateConnected sets the "connected" field to the value that was provided on create.
 func (u *DeviceUpsert) UpdateConnected() *DeviceUpsert {
 	u.SetExcluded(device.FieldConnected)
+	return u
+}
+
+// SetProbeFailure sets the "probe_failure" field.
+func (u *DeviceUpsert) SetProbeFailure(v string) *DeviceUpsert {
+	u.Set(device.FieldProbeFailure, v)
+	return u
+}
+
+// UpdateProbeFailure sets the "probe_failure" field to the value that was provided on create.
+func (u *DeviceUpsert) UpdateProbeFailure() *DeviceUpsert {
+	u.SetExcluded(device.FieldProbeFailure)
+	return u
+}
+
+// SetProbeFailureAlias sets the "probe_failure_alias" field.
+func (u *DeviceUpsert) SetProbeFailureAlias(v string) *DeviceUpsert {
+	u.Set(device.FieldProbeFailureAlias, v)
+	return u
+}
+
+// UpdateProbeFailureAlias sets the "probe_failure_alias" field to the value that was provided on create.
+func (u *DeviceUpsert) UpdateProbeFailureAlias() *DeviceUpsert {
+	u.SetExcluded(device.FieldProbeFailureAlias)
+	return u
+}
+
+// SetRevision sets the "revision" field.
+func (u *DeviceUpsert) SetRevision(v int64) *DeviceUpsert {
+	u.Set(device.FieldRevision, v)
+	return u
+}
+
+// UpdateRevision sets the "revision" field to the value that was provided on create.
+func (u *DeviceUpsert) UpdateRevision() *DeviceUpsert {
+	u.SetExcluded(device.FieldRevision)
+	return u
+}
+
+// AddRevision adds v to the "revision" field.
+func (u *DeviceUpsert) AddRevision(v int64) *DeviceUpsert {
+	u.Add(device.FieldRevision, v)
 	return u
 }
 
@@ -533,6 +724,34 @@ func (u *DeviceUpsertOne) UpdateFingerprint() *DeviceUpsertOne {
 	})
 }
 
+// SetKeyID sets the "key_id" field.
+func (u *DeviceUpsertOne) SetKeyID(v string) *DeviceUpsertOne {
+	return u.Update(func(s *DeviceUpsert) {
+		s.SetKeyID(v)
+	})
+}
+
+// UpdateKeyID sets the "key_id" field to the value that was provided on create.
+func (u *DeviceUpsertOne) UpdateKeyID() *DeviceUpsertOne {
+	return u.Update(func(s *DeviceUpsert) {
+		s.UpdateKeyID()
+	})
+}
+
+// SetJumpAlias sets the "jump_alias" field.
+func (u *DeviceUpsertOne) SetJumpAlias(v string) *DeviceUpsertOne {
+	return u.Update(func(s *DeviceUpsert) {
+		s.SetJumpAlias(v)
+	})
+}
+
+// UpdateJumpAlias sets the "jump_alias" field to the value that was provided on create.
+func (u *DeviceUpsertOne) UpdateJumpAlias() *DeviceUpsertOne {
+	return u.Update(func(s *DeviceUpsert) {
+		s.UpdateJumpAlias()
+	})
+}
+
 // SetEnabled sets the "enabled" field.
 func (u *DeviceUpsertOne) SetEnabled(v bool) *DeviceUpsertOne {
 	return u.Update(func(s *DeviceUpsert) {
@@ -579,6 +798,55 @@ func (u *DeviceUpsertOne) SetConnected(v bool) *DeviceUpsertOne {
 func (u *DeviceUpsertOne) UpdateConnected() *DeviceUpsertOne {
 	return u.Update(func(s *DeviceUpsert) {
 		s.UpdateConnected()
+	})
+}
+
+// SetProbeFailure sets the "probe_failure" field.
+func (u *DeviceUpsertOne) SetProbeFailure(v string) *DeviceUpsertOne {
+	return u.Update(func(s *DeviceUpsert) {
+		s.SetProbeFailure(v)
+	})
+}
+
+// UpdateProbeFailure sets the "probe_failure" field to the value that was provided on create.
+func (u *DeviceUpsertOne) UpdateProbeFailure() *DeviceUpsertOne {
+	return u.Update(func(s *DeviceUpsert) {
+		s.UpdateProbeFailure()
+	})
+}
+
+// SetProbeFailureAlias sets the "probe_failure_alias" field.
+func (u *DeviceUpsertOne) SetProbeFailureAlias(v string) *DeviceUpsertOne {
+	return u.Update(func(s *DeviceUpsert) {
+		s.SetProbeFailureAlias(v)
+	})
+}
+
+// UpdateProbeFailureAlias sets the "probe_failure_alias" field to the value that was provided on create.
+func (u *DeviceUpsertOne) UpdateProbeFailureAlias() *DeviceUpsertOne {
+	return u.Update(func(s *DeviceUpsert) {
+		s.UpdateProbeFailureAlias()
+	})
+}
+
+// SetRevision sets the "revision" field.
+func (u *DeviceUpsertOne) SetRevision(v int64) *DeviceUpsertOne {
+	return u.Update(func(s *DeviceUpsert) {
+		s.SetRevision(v)
+	})
+}
+
+// AddRevision adds v to the "revision" field.
+func (u *DeviceUpsertOne) AddRevision(v int64) *DeviceUpsertOne {
+	return u.Update(func(s *DeviceUpsert) {
+		s.AddRevision(v)
+	})
+}
+
+// UpdateRevision sets the "revision" field to the value that was provided on create.
+func (u *DeviceUpsertOne) UpdateRevision() *DeviceUpsertOne {
+	return u.Update(func(s *DeviceUpsert) {
+		s.UpdateRevision()
 	})
 }
 
@@ -866,6 +1134,34 @@ func (u *DeviceUpsertBulk) UpdateFingerprint() *DeviceUpsertBulk {
 	})
 }
 
+// SetKeyID sets the "key_id" field.
+func (u *DeviceUpsertBulk) SetKeyID(v string) *DeviceUpsertBulk {
+	return u.Update(func(s *DeviceUpsert) {
+		s.SetKeyID(v)
+	})
+}
+
+// UpdateKeyID sets the "key_id" field to the value that was provided on create.
+func (u *DeviceUpsertBulk) UpdateKeyID() *DeviceUpsertBulk {
+	return u.Update(func(s *DeviceUpsert) {
+		s.UpdateKeyID()
+	})
+}
+
+// SetJumpAlias sets the "jump_alias" field.
+func (u *DeviceUpsertBulk) SetJumpAlias(v string) *DeviceUpsertBulk {
+	return u.Update(func(s *DeviceUpsert) {
+		s.SetJumpAlias(v)
+	})
+}
+
+// UpdateJumpAlias sets the "jump_alias" field to the value that was provided on create.
+func (u *DeviceUpsertBulk) UpdateJumpAlias() *DeviceUpsertBulk {
+	return u.Update(func(s *DeviceUpsert) {
+		s.UpdateJumpAlias()
+	})
+}
+
 // SetEnabled sets the "enabled" field.
 func (u *DeviceUpsertBulk) SetEnabled(v bool) *DeviceUpsertBulk {
 	return u.Update(func(s *DeviceUpsert) {
@@ -912,6 +1208,55 @@ func (u *DeviceUpsertBulk) SetConnected(v bool) *DeviceUpsertBulk {
 func (u *DeviceUpsertBulk) UpdateConnected() *DeviceUpsertBulk {
 	return u.Update(func(s *DeviceUpsert) {
 		s.UpdateConnected()
+	})
+}
+
+// SetProbeFailure sets the "probe_failure" field.
+func (u *DeviceUpsertBulk) SetProbeFailure(v string) *DeviceUpsertBulk {
+	return u.Update(func(s *DeviceUpsert) {
+		s.SetProbeFailure(v)
+	})
+}
+
+// UpdateProbeFailure sets the "probe_failure" field to the value that was provided on create.
+func (u *DeviceUpsertBulk) UpdateProbeFailure() *DeviceUpsertBulk {
+	return u.Update(func(s *DeviceUpsert) {
+		s.UpdateProbeFailure()
+	})
+}
+
+// SetProbeFailureAlias sets the "probe_failure_alias" field.
+func (u *DeviceUpsertBulk) SetProbeFailureAlias(v string) *DeviceUpsertBulk {
+	return u.Update(func(s *DeviceUpsert) {
+		s.SetProbeFailureAlias(v)
+	})
+}
+
+// UpdateProbeFailureAlias sets the "probe_failure_alias" field to the value that was provided on create.
+func (u *DeviceUpsertBulk) UpdateProbeFailureAlias() *DeviceUpsertBulk {
+	return u.Update(func(s *DeviceUpsert) {
+		s.UpdateProbeFailureAlias()
+	})
+}
+
+// SetRevision sets the "revision" field.
+func (u *DeviceUpsertBulk) SetRevision(v int64) *DeviceUpsertBulk {
+	return u.Update(func(s *DeviceUpsert) {
+		s.SetRevision(v)
+	})
+}
+
+// AddRevision adds v to the "revision" field.
+func (u *DeviceUpsertBulk) AddRevision(v int64) *DeviceUpsertBulk {
+	return u.Update(func(s *DeviceUpsert) {
+		s.AddRevision(v)
+	})
+}
+
+// UpdateRevision sets the "revision" field to the value that was provided on create.
+func (u *DeviceUpsertBulk) UpdateRevision() *DeviceUpsertBulk {
+	return u.Update(func(s *DeviceUpsert) {
+		s.UpdateRevision()
 	})
 }
 

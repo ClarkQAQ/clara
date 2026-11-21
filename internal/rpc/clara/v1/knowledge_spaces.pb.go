@@ -264,8 +264,10 @@ type KnowledgeSpace struct {
 	// 至少一名已加入且处于启用状态的协作者可访问此空间。
 	Shared           bool  `protobuf:"varint,9,opt,name=shared,proto3" json:"shared,omitempty"`
 	MetadataRevision int64 `protobuf:"varint,10,opt,name=metadata_revision,json=metadataRevision,proto3" json:"metadata_revision,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// 详情和更新响应包含 space.md 的正文。
+	Markdown      *string `protobuf:"bytes,11,opt,name=markdown,proto3,oneof" json:"markdown,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *KnowledgeSpace) Reset() {
@@ -366,6 +368,13 @@ func (x *KnowledgeSpace) GetMetadataRevision() int64 {
 		return x.MetadataRevision
 	}
 	return 0
+}
+
+func (x *KnowledgeSpace) GetMarkdown() string {
+	if x != nil && x.Markdown != nil {
+		return *x.Markdown
+	}
+	return ""
 }
 
 type ListKnowledgeTrashRequest struct {
@@ -711,8 +720,10 @@ type UpdateKnowledgeSpaceRequest struct {
 	Name                 string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	Description          string                 `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
 	BaseMetadataRevision *int64                 `protobuf:"varint,4,opt,name=base_metadata_revision,json=baseMetadataRevision,proto3,oneof" json:"base_metadata_revision,omitempty"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
+	// 提供正文时须传入基准版本。省略保留原文，显式空字符串清空正文。
+	Markdown      *string `protobuf:"bytes,5,opt,name=markdown,proto3,oneof" json:"markdown,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *UpdateKnowledgeSpaceRequest) Reset() {
@@ -771,6 +782,13 @@ func (x *UpdateKnowledgeSpaceRequest) GetBaseMetadataRevision() int64 {
 		return *x.BaseMetadataRevision
 	}
 	return 0
+}
+
+func (x *UpdateKnowledgeSpaceRequest) GetMarkdown() string {
+	if x != nil && x.Markdown != nil {
+		return *x.Markdown
+	}
+	return ""
 }
 
 type KnowledgeMember struct {
@@ -2095,13 +2113,15 @@ func (x *KnowledgeStepBatch) GetStepsJson() []string {
 }
 
 type ApplyKnowledgePageStepsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	SpaceId       string                 `protobuf:"bytes,1,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
-	PageId        string                 `protobuf:"bytes,2,opt,name=page_id,json=pageId,proto3" json:"page_id,omitempty"`
-	BaseRevision  int64                  `protobuf:"varint,3,opt,name=base_revision,json=baseRevision,proto3" json:"base_revision,omitempty"`
-	ClientId      string                 `protobuf:"bytes,4,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
-	OperationId   string                 `protobuf:"bytes,5,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
-	StepsJson     []string               `protobuf:"bytes,6,rep,name=steps_json,json=stepsJson,proto3" json:"steps_json,omitempty"`
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	SpaceId      string                 `protobuf:"bytes,1,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
+	PageId       string                 `protobuf:"bytes,2,opt,name=page_id,json=pageId,proto3" json:"page_id,omitempty"`
+	BaseRevision int64                  `protobuf:"varint,3,opt,name=base_revision,json=baseRevision,proto3" json:"base_revision,omitempty"`
+	ClientId     string                 `protobuf:"bytes,4,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
+	OperationId  string                 `protobuf:"bytes,5,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
+	StepsJson    []string               `protobuf:"bytes,6,rep,name=steps_json,json=stepsJson,proto3" json:"steps_json,omitempty"`
+	// Markdown 原文，与 steps_json 互斥。显式传入空字符串会清空正文。
+	Markdown      *string `protobuf:"bytes,7,opt,name=markdown,proto3,oneof" json:"markdown,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2176,6 +2196,13 @@ func (x *ApplyKnowledgePageStepsRequest) GetStepsJson() []string {
 		return x.StepsJson
 	}
 	return nil
+}
+
+func (x *ApplyKnowledgePageStepsRequest) GetMarkdown() string {
+	if x != nil && x.Markdown != nil {
+		return *x.Markdown
+	}
+	return ""
 }
 
 type ApplyKnowledgePageStepsResponse struct {
@@ -2659,7 +2686,7 @@ const file_clara_v1_knowledge_spaces_proto_rawDesc = "" +
 	"\bspace_id\x18\x01 \x01(\tR\aspaceId\x12\x17\n" +
 	"\apage_id\x18\x02 \x01(\tR\x06pageId\"6\n" +
 	"\x17ProjectKnowledgeSources\x12\x1b\n" +
-	"\tspace_ids\x18\x01 \x03(\tR\bspaceIds\"\xa6\x02\n" +
+	"\tspace_ids\x18\x01 \x03(\tR\bspaceIds\"\xd4\x02\n" +
 	"\x0eKnowledgeSpace\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
@@ -2674,7 +2701,9 @@ const file_clara_v1_knowledge_spaces_proto_rawDesc = "" +
 	"deleted_at\x18\b \x01(\x03R\tdeletedAt\x12\x16\n" +
 	"\x06shared\x18\t \x01(\bR\x06shared\x12+\n" +
 	"\x11metadata_revision\x18\n" +
-	" \x01(\x03R\x10metadataRevision\"3\n" +
+	" \x01(\x03R\x10metadataRevision\x12\x1f\n" +
+	"\bmarkdown\x18\v \x01(\tH\x00R\bmarkdown\x88\x01\x01B\v\n" +
+	"\t_markdown\"3\n" +
 	"\x19ListKnowledgeTrashRequest\x12\x16\n" +
 	"\x06cursor\x18\x01 \x01(\tR\x06cursor\"q\n" +
 	"\x1aListKnowledgeTrashResponse\x122\n" +
@@ -2699,13 +2728,15 @@ const file_clara_v1_knowledge_spaces_proto_rawDesc = "" +
 	"nextCursor\"S\n" +
 	"\x1bCreateKnowledgeSpaceRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
-	"\vdescription\x18\x02 \x01(\tR\vdescription\"\xc4\x01\n" +
+	"\vdescription\x18\x02 \x01(\tR\vdescription\"\xf2\x01\n" +
 	"\x1bUpdateKnowledgeSpaceRequest\x12\x19\n" +
 	"\bspace_id\x18\x01 \x01(\tR\aspaceId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x03 \x01(\tR\vdescription\x129\n" +
-	"\x16base_metadata_revision\x18\x04 \x01(\x03H\x00R\x14baseMetadataRevision\x88\x01\x01B\x19\n" +
-	"\x17_base_metadata_revision\"\x88\x01\n" +
+	"\x16base_metadata_revision\x18\x04 \x01(\x03H\x00R\x14baseMetadataRevision\x88\x01\x01\x12\x1f\n" +
+	"\bmarkdown\x18\x05 \x01(\tH\x01R\bmarkdown\x88\x01\x01B\x19\n" +
+	"\x17_base_metadata_revisionB\v\n" +
+	"\t_markdown\"\x88\x01\n" +
 	"\x0fKnowledgeMember\x12\x1d\n" +
 	"\n" +
 	"account_id\x18\x01 \x01(\tR\taccountId\x12\x12\n" +
@@ -2816,7 +2847,7 @@ const file_clara_v1_knowledge_spaces_proto_rawDesc = "" +
 	"toRevision\x12\x1b\n" +
 	"\tclient_id\x18\x03 \x01(\tR\bclientId\x12\x1d\n" +
 	"\n" +
-	"steps_json\x18\x04 \x03(\tR\tstepsJson\"\xd8\x01\n" +
+	"steps_json\x18\x04 \x03(\tR\tstepsJson\"\x86\x02\n" +
 	"\x1eApplyKnowledgePageStepsRequest\x12\x19\n" +
 	"\bspace_id\x18\x01 \x01(\tR\aspaceId\x12\x17\n" +
 	"\apage_id\x18\x02 \x01(\tR\x06pageId\x12#\n" +
@@ -2824,7 +2855,9 @@ const file_clara_v1_knowledge_spaces_proto_rawDesc = "" +
 	"\tclient_id\x18\x04 \x01(\tR\bclientId\x12!\n" +
 	"\foperation_id\x18\x05 \x01(\tR\voperationId\x12\x1d\n" +
 	"\n" +
-	"steps_json\x18\x06 \x03(\tR\tstepsJson\"\x82\x01\n" +
+	"steps_json\x18\x06 \x03(\tR\tstepsJson\x12\x1f\n" +
+	"\bmarkdown\x18\a \x01(\tH\x00R\bmarkdown\x88\x01\x01B\v\n" +
+	"\t_markdown\"\x82\x01\n" +
 	"\x1fApplyKnowledgePageStepsResponse\x122\n" +
 	"\x05batch\x18\x01 \x01(\v2\x1c.clara.v1.KnowledgeStepBatchR\x05batch\x12+\n" +
 	"\x04page\x18\x02 \x01(\v2\x17.clara.v1.KnowledgePageR\x04page\"\x93\x01\n" +
@@ -3030,8 +3063,10 @@ func file_clara_v1_knowledge_spaces_proto_init() {
 	if File_clara_v1_knowledge_spaces_proto != nil {
 		return
 	}
+	file_clara_v1_knowledge_spaces_proto_msgTypes[5].OneofWrappers = []any{}
 	file_clara_v1_knowledge_spaces_proto_msgTypes[12].OneofWrappers = []any{}
 	file_clara_v1_knowledge_spaces_proto_msgTypes[28].OneofWrappers = []any{}
+	file_clara_v1_knowledge_spaces_proto_msgTypes[33].OneofWrappers = []any{}
 	file_clara_v1_knowledge_spaces_proto_msgTypes[38].OneofWrappers = []any{
 		(*WatchKnowledgePageResponse_Batch)(nil),
 		(*WatchKnowledgePageResponse_Page)(nil),

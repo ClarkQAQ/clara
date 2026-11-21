@@ -58,7 +58,8 @@ export type ConfirmActionOptions = {
   description: ReactNode
   label: string
   danger?: boolean
-  run: () => Promise<void>
+  checkbox?: { label: string; checked: boolean }
+  run: (checked: boolean) => Promise<void>
 }
 
 export function ConfirmAction({ action, close }: {action: ConfirmActionOptions; close: () => void}) {
@@ -67,6 +68,7 @@ export function ConfirmAction({ action, close }: {action: ConfirmActionOptions; 
   const cancel = useRef<HTMLButtonElement>(null)
   const pending = useRef(false)
   const [busy, setBusy] = useState(false)
+  const [checked, setChecked] = useState(action.checkbox?.checked ?? false)
 
   function dismiss() {
     if (!pending.current) close()
@@ -77,7 +79,7 @@ export function ConfirmAction({ action, close }: {action: ConfirmActionOptions; 
     pending.current = true
     setBusy(true)
     try {
-      await action.run()
+      await action.run(checked)
       close()
     } catch (reason) {
       report(reason)
@@ -91,6 +93,10 @@ export function ConfirmAction({ action, close }: {action: ConfirmActionOptions; 
     close={dismiss} closeDisabled={busy}>
     <div className="dialog-confirmation-content">
       <div id={descriptionId}>{action.description}</div>
+      {action.checkbox && <label className="dialog-confirmation-checkbox">
+        <input type="checkbox" checked={checked} disabled={busy} onChange={event => setChecked(event.target.checked)} />
+        {action.checkbox.label}
+      </label>}
       <div className="dialog-actions">
         <button ref={cancel} type="button" className="chip" disabled={busy} onClick={dismiss}>取消</button>
         <button type="button" className={action.danger ? 'chip danger' : 'primary'} disabled={busy}

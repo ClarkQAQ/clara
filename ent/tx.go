@@ -114,6 +114,8 @@ type Tx struct {
 	ResidentRetiredRun *ResidentRetiredRunClient
 	// Run is the client for interacting with the Run builders.
 	Run *RunClient
+	// SSHKey is the client for interacting with the SSHKey builders.
+	SSHKey *SSHKeyClient
 	// Session is the client for interacting with the Session builders.
 	Session *SessionClient
 	// SidebarGroup is the client for interacting with the SidebarGroup builders.
@@ -338,6 +340,7 @@ func (tx *Tx) init() {
 	tx.ResidentEvent = NewResidentEventClient(tx.config)
 	tx.ResidentRetiredRun = NewResidentRetiredRunClient(tx.config)
 	tx.Run = NewRunClient(tx.config)
+	tx.SSHKey = NewSSHKeyClient(tx.config)
 	tx.Session = NewSessionClient(tx.config)
 	tx.SidebarGroup = NewSidebarGroupClient(tx.config)
 	tx.SidebarVersion = NewSidebarVersionClient(tx.config)

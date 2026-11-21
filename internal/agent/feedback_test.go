@@ -14,6 +14,7 @@ import (
 	"clara-cloud/ent/message"
 	"clara-cloud/ent/messagefeedback"
 	snapshot "clara-cloud/ent/messagefeedbacksnapshotitem"
+	"clara-cloud/ent/run"
 	"clara-cloud/ent/submission"
 	"clara-cloud/internal/config"
 	entsql "entgo.io/ent/dialect/sql"
@@ -88,7 +89,8 @@ func checkMessageFeedbackKeepsFirstSnapshot(t *testing.T, s *Service) {
 	}
 	first, err := s.DB.MessageFeedback.Get(ctx, id)
 	if err != nil || first.AccountID != "one" || first.ConversationID != chat.ID || first.ConversationTitle != chat.Title ||
-		first.MessageID != "reply" || first.Feedback != feedbackPositive || first.CreatedAt <= 0 || first.CreatedAt != first.UpdatedAt {
+		first.MessageID == nil || *first.MessageID != "reply" || first.TurnID != nil ||
+		first.Feedback != feedbackPositive || first.CreatedAt <= 0 || first.CreatedAt != first.UpdatedAt {
 		t.Fatalf("first record = %+v, %v", first, err)
 	}
 	itemsByPosition := s.DB.MessageFeedbackSnapshotItem.Query().Where(snapshot.FeedbackIDEQ(id)).Order(snapshot.ByPosition(entsql.OrderDesc()))
@@ -168,6 +170,93 @@ func checkMessageFeedbackKeepsFirstSnapshot(t *testing.T, s *Service) {
 
 func TestMessageFeedbackSurvivesRegenerationAndChatDeletion(t *testing.T) {
 	forEachFeedbackService(t, checkMessageFeedbackSurvivesRegenerationAndChatDeletion)
+}
+
+func TestAutomaticExecutionFeedback(t *testing.T) {
+	forEachFeedbackService(t, checkAutomaticExecutionFeedback)
+}
+
+func checkAutomaticExecutionFeedback(t *testing.T, s *Service) {
+	ctx := t.Context()
+	chat := ordinaryTest(t, s)
+	first := submitTest(t, s, chat.ID, "生成回复", "steer")
+	firstJob := nextJob(t, s, chat.ID)
+	s.Model = nil
+	for range 2 {
+		if err := s.run(ctx, firstJob); err != nil {
+			t.Fatal(err)
+		}
+	}
+	firstRun, err := s.DB.Run.Get(ctx, first.TurnID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if firstRun.State != run.StateFailed || !strings.Contains(firstRun.Error, "model_not_configured") ||
+		!strings.Contains(firstRun.Error, first.TurnID) {
+		t.Fatalf("failed run: state=%s, error=%q", firstRun.State, firstRun.Error)
+	}
+	entry, err := s.DB.MessageFeedback.Query().Only(ctx)
+	if err != nil || entry.TurnID == nil || *entry.TurnID != first.TurnID || entry.MessageID != nil ||
+		entry.Feedback != feedbackExecutionError || entry.ExecutionError != firstRun.Error ||
+		entry.AccountID != chat.AccountID || entry.ConversationID != chat.ID || entry.ConversationTitle != "" {
+		t.Fatalf("execution feedback = %+v, %v", entry, err)
+	}
+	countTest(t, 1, s.DB.Event.Query().Where(event.IDEQ(entry.ID), event.TurnIDEQ(first.TurnID), event.KindEQ("state"), event.BodyEQ("failed")))
+	countTest(t, 0, s.DB.Message.Query().Where(message.TurnIDEQ(first.TurnID), message.RoleEQ("assistant")))
+	countTest(t, 0, s.DB.MessageFeedbackSnapshotItem.Query())
+
+	second, err := s.Regenerate(ctx, "one", chat.ID, first.TurnID, "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.run(ctx, nextJob(t, s, chat.ID)); err != nil {
+		t.Fatal(err)
+	}
+	countTest(t, 1, s.DB.MessageFeedback.Query().Where(messagefeedback.TurnIDEQ(second)))
+	countTest(t, 2, s.DB.MessageFeedback.Query())
+	third, err := s.Regenerate(ctx, "one", chat.ID, second, "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Model = Demo{}
+	if err := s.run(ctx, nextJob(t, s, chat.ID)); err != nil {
+		t.Fatal(err)
+	}
+	countTest(t, 1, s.DB.Run.Query().Where(run.IDEQ(third), run.StateEQ(run.StateCompleted)))
+	countTest(t, 2, s.DB.MessageFeedback.Query())
+
+	if err := s.Delete(ctx, "one", chat.ID, false); err != nil {
+		t.Fatal(err)
+	}
+	countTest(t, 1, s.DB.MessageFeedback.Query().Where(messagefeedback.IDEQ(entry.ID), messagefeedback.TurnIDEQ(first.TurnID)))
+	if err := s.DB.Account.DeleteOneID("one").Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	countTest(t, 0, s.DB.MessageFeedback.Query())
+}
+
+func TestAutomaticExecutionFeedbackSkipsTemporaryAndStoppedRuns(t *testing.T) {
+	forEachFeedbackService(t, func(t *testing.T, s *Service) {
+		ctx := t.Context()
+		temporary, err := s.CreateTemporaryConversation(ctx, "one", "临时对话", "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		failed := submitTest(t, s, temporary.ID, "临时提问", "steer")
+		s.Model = nil
+		if err := s.run(ctx, nextJob(t, s, temporary.ID)); err != nil {
+			t.Fatal(err)
+		}
+		countTest(t, 1, s.DB.Run.Query().Where(run.IDEQ(failed.TurnID), run.StateEQ(run.StateFailed)))
+
+		chat := ordinaryTest(t, s)
+		stopped := submitTest(t, s, chat.ID, "待取消提问", "steer")
+		if err := s.Stop(ctx, "one", chat.ID, false, stopped.TurnID); err != nil {
+			t.Fatal(err)
+		}
+		countTest(t, 1, s.DB.Run.Query().Where(run.IDEQ(stopped.TurnID), run.StateEQ(run.StateStopped)))
+		countTest(t, 0, s.DB.MessageFeedback.Query())
+	})
 }
 
 func checkMessageFeedbackSurvivesRegenerationAndChatDeletion(t *testing.T, s *Service) {
@@ -284,6 +373,7 @@ func checkMessageFeedbackAuthorizationAndRollback(t *testing.T, s *Service) {
 		{"one", chat.ID, "user", feedbackPositive, &ent.NotFoundError{}},
 		{"one", resident.ID, "resident", feedbackPositive, &ent.NotFoundError{}},
 		{"one", temporary.ID, "temporary", feedbackPositive, ErrTemporaryConversation},
+		{"one", chat.ID, "reply", feedbackExecutionError, ErrInvalid},
 		{"one", chat.ID, "reply", 99, ErrInvalid},
 	} {
 		if revision, err := s.SetMessageFeedback(ctx, test.account, test.conversation, test.message, test.feedback); revision != 0 || !(errors.Is(err, test.want) || (ent.IsNotFound(test.want) && ent.IsNotFound(err))) {

@@ -34,11 +34,11 @@ const (
 var truncatedSourceNotice = prompts.MustRender("truncated-source", nil)
 
 type requestPrompt struct {
-	system          string
+	base            string
 	fragments       []prompt.Fragment
 	live            []prompt.Fragment
 	tools           []tool.Tool
-	compactionModel model.LanguageModel
+	startCompaction func(context.Context) error
 	memory          []memoryChange
 }
 
@@ -48,8 +48,15 @@ type contextCompactionModel struct {
 }
 
 func (m contextCompactionModel) Generate(ctx context.Context, call model.Call) (*model.Response, error) {
-	if err := m.start(ctx); err != nil {
-		return nil, err
+	if m.start != nil {
+		if err := m.start(ctx); err != nil {
+			return nil, err
+		}
+	}
+	// Older Clara Code versions supply the summary instructions as a system message.
+	if len(call.Prompt) > 0 && call.Prompt[0].Role == model.MessageRoleSystem {
+		call.Prompt = slices.Clone(call.Prompt)
+		call.Prompt[0].Role = model.MessageRoleDeveloper
 	}
 	return m.LanguageModel.Generate(ctx, call)
 }
@@ -73,17 +80,15 @@ func (s *Service) modelPrompt(ctx context.Context, j job, role agentRole, cwd st
 	}
 	var live []prompt.Fragment
 	if role != researcherRole {
-		if !restricted {
-			catalog, shared, err := s.promptSkills(ctx, j.account)
-			if err != nil {
-				return requestPrompt{}, err
-			}
-			if catalog.Text != "" {
-				fragments = append(fragments, catalog)
-			}
-			if shared.Text != "" {
-				live = append(live, shared)
-			}
+		catalog, shared, err := s.promptSkills(ctx, j.account)
+		if err != nil {
+			return requestPrompt{}, err
+		}
+		if catalog.Text != "" {
+			fragments = append(fragments, catalog)
+		}
+		if shared.Text != "" {
+			live = append(live, shared)
 		}
 		fragments, err = s.appendRunContext(ctx, j, role, tasks, fragments)
 		if err != nil {
@@ -94,16 +99,13 @@ func (s *Service) modelPrompt(ctx context.Context, j job, role agentRole, cwd st
 	if restricted {
 		access = "project_workspace"
 	}
-	if role == codingRole && j.plan {
+	if role == codingRole && j.inPlanMode() {
 		mode = prompt.Plan
 	}
 	if mode == prompt.Plan || role == researcherRole {
 		access = "read_only"
 	}
-	roots := []string{"local:///mnt/space"}
-	if !restricted {
-		roots = append(roots, "local:///mnt/AGENTS.md", "local:///mnt/skills", "local:///mnt/stickers", "local://"+agentfs.SharedRoot, "local://"+agentfs.SharedSkillsRoot)
-	}
+	roots := []string{"local:///mnt/space", "local:///mnt/AGENTS.md", "local:///mnt/skills", "local:///mnt/stickers", "local://" + agentfs.SharedRoot, "local://" + agentfs.SharedSkillsRoot}
 	if s.Knowledge != nil {
 		roots = append(roots, "local://"+agentfs.WikiRoot)
 	}
@@ -113,9 +115,14 @@ func (s *Service) modelPrompt(ctx context.Context, j job, role agentRole, cwd st
 	if j.memoryAllowed() {
 		roots = append(roots, "local://"+agentfs.MemoryPath, "local://"+agentfs.IndexRoot)
 	}
+	remote := role != researcherRole && j.remoteWorkspaceAllowed()
 	hasDevices := false
-	if role == residentRole {
-		aliases, err := s.Devices.EnabledAliases(ctx, j.account)
+	if remote {
+		listAliases := s.Devices.EnabledAliases
+		if mode == prompt.Plan {
+			listAliases = s.Devices.EnabledPinnedAliases
+		}
+		aliases, err := listAliases(ctx, j.account)
 		if err != nil {
 			return requestPrompt{}, err
 		}
@@ -124,24 +131,24 @@ func (s *Service) modelPrompt(ctx context.Context, j job, role agentRole, cwd st
 		}
 		hasDevices = len(aliases) > 0
 		if hasDevices && mode == prompt.Execute {
-			access = "account_workspace_and_authorized_devices"
+			access += "_and_authorized_devices"
 		}
 	}
 	command := promptToolDescription(tools, "exec_command")
 	var shell string
 	if command != "" {
-		shell, err = prompts.Render("workspace-shell", hasDevices)
+		shell, err = prompts.Render("workspace-shell", struct {
+			ProjectWorkspace bool
+			HasDevices       bool
+		}{ProjectWorkspace: restricted, HasDevices: hasDevices})
 		if err != nil {
 			return requestPrompt{}, err
-		}
-		if restricted {
-			shell = "go-bash in the project workspace"
 		}
 	}
 	at := time.Now()
 	fragments = append(fragments, (prompt.Environment{Cwd: cwd, Shell: shell, CurrentDate: at.Format(time.DateOnly),
 		Timezone: localtime.Zone(at), WorkspaceRoots: roots, FileSystemAccess: access}).Fragments()...)
-	result, err := assemblePrompt(role, mode, command, tools, fragments, restricted, j.project != nil && j.project.ID != "", j.memoryAllowed())
+	result, err := assemblePrompt(role, mode, command, tools, fragments, restricted, j.project != nil && j.project.ID != "", j.memoryAllowed(), remote)
 	result.live = live
 	return result, err
 }
@@ -155,16 +162,17 @@ func promptToolDescription(tools []tool.Tool, name string) string {
 	return ""
 }
 
-func assemblePrompt(role agentRole, mode prompt.Mode, command string, tools []tool.Tool, fragments []prompt.Fragment, restricted, project, memory bool) (requestPrompt, error) {
+func assemblePrompt(role agentRole, mode prompt.Mode, command string, tools []tool.Tool, fragments []prompt.Fragment, restricted, project, memory, remote bool) (requestPrompt, error) {
 	data := struct {
 		Mode              prompt.Mode
 		Resident, Plan    bool
+		Remote            bool
 		ReadOnly, CanCopy bool
 		ProjectWorkspace  bool
 		Project, Memory   bool
 		Command, Pwd      string
 	}{
-		Mode: mode, Resident: role == residentRole, Plan: mode == prompt.Plan,
+		Mode: mode, Resident: role == residentRole, Plan: mode == prompt.Plan, Remote: remote,
 		ReadOnly: mode == prompt.Plan || role == researcherRole, CanCopy: promptToolDescription(tools, "copy") != "",
 		ProjectWorkspace: restricted, Project: project, Memory: memory,
 		Command: command, Pwd: promptToolDescription(tools, "pwd"),
@@ -201,7 +209,7 @@ func assemblePrompt(role agentRole, mode prompt.Mode, command string, tools []to
 		}
 	}
 	config := prompt.Config{Mode: mode, Role: string(role), Tools: tools, Overrides: overrides, Parameters: params}
-	system, _ := prompt.Instructions(config)
+	base, _ := prompt.Instructions(config)
 	roleTemplate := "coding-agent-role"
 	switch role {
 	case residentRole:
@@ -211,7 +219,7 @@ func assemblePrompt(role agentRole, mode prompt.Mode, command string, tools []to
 		if err != nil {
 			return requestPrompt{}, err
 		}
-		system += "\n\n" + researcher
+		base += "\n\n" + researcher
 		roleTemplate = "researcher-agent-role"
 	}
 	type policyTemplate struct {
@@ -245,20 +253,18 @@ func assemblePrompt(role agentRole, mode prompt.Mode, command string, tools []to
 		}
 		policies = append(policies, developerPolicy(selection.kind, text))
 	}
-	return requestPrompt{system: system, fragments: append(append(policies, prompt.Policy(config)...), fragments...), tools: tools}, nil
+	return requestPrompt{base: base, fragments: append(append(policies, prompt.Policy(config)...), fragments...), tools: tools}, nil
 }
 
 func (s *Service) accountPromptContext(ctx context.Context, j job, role agentRole, cwd string) ([]prompt.Fragment, error) {
 	var fragments []prompt.Fragment
 	root := workspaceRoot(j.project)
-	if root == "" {
-		body, err := s.Blobs.Scope(blob.Instructions).Read(ctx, j.account, "/AGENTS.md")
-		if err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return nil, err
-		}
-		if text := promptFile(body); text != "" {
-			fragments = append(fragments, requestContext("workspace_instructions", "local://"+agentfs.InstructionsPath, "local:///mnt", text))
-		}
+	body, err := s.workspaceNamespace(j).Read(ctx, agentfs.InstructionsPath)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, err
+	}
+	if text := promptFile(body); text != "" {
+		fragments = append(fragments, requestContext("workspace_instructions", "local://"+agentfs.InstructionsPath, "local:///mnt", text))
 	}
 	if j.project != nil && j.project.ID != "" {
 		body, err := s.Blobs.Scope(blob.ProjectInstructions).Read(ctx, j.account, blob.ProjectInstructionsFile(j.project.ID))
@@ -417,7 +423,9 @@ func (p requestPrompt) prepare(ctx context.Context, language model.LanguageModel
 	}
 	compact := modelCompactor(language)
 	compact.Force = forceCompact
-	compact.Model = p.compactionModel
+	if p.startCompaction != nil && language != nil {
+		compact.Model = contextCompactionModel{LanguageModel: language, start: p.startCompaction}
+	}
 	compact.Transcript = withoutWindowMemory(next).Prefix
 	cut := prompt.ActiveTurn(history)
 	compact.Assemble = func(candidate []model.Message) ([]model.Message, error) {
@@ -427,7 +435,7 @@ func (p requestPrompt) prepare(ctx context.Context, language model.LanguageModel
 		messages, _, err := p.prepareCompactedWindow(candidate, cut, next)
 		return p.withLive(messages), err
 	}
-	compacted, err := compact.Fit(ctx, language, p.system, history, p.tools)
+	compacted, err := compact.Fit(ctx, language, "", history, p.tools)
 	if err != nil {
 		return core.PrepareStepResult{}, err
 	}
@@ -438,7 +446,28 @@ func (p requestPrompt) prepare(ctx context.Context, language model.LanguageModel
 		}
 	}
 	state, err := next.Marshal()
-	return core.PrepareStepResult{System: &p.system, Messages: p.withLive(request), Tools: p.tools, History: compacted, ContextState: state}, err
+	return core.PrepareStepResult{Messages: p.withLive(request), Tools: p.tools, History: compacted, ContextState: state}, err
+}
+
+func (p requestPrompt) withBase(request []model.Message) []model.Message {
+	if p.base == "" {
+		return request
+	}
+	if len(request) > 0 && request[0].Role == model.MessageRoleDeveloper &&
+		request[0].Metadata != nil && request[0].Metadata.Kind == "context" {
+		var text strings.Builder
+		text.WriteString(p.base)
+		for _, part := range request[0].Content {
+			policy, _ := model.AsMessagePart[model.TextPart](part)
+			text.WriteString("\n\n")
+			text.WriteString(policy.Text)
+		}
+		request[0].Content = []model.MessagePart{model.TextPart{Text: text.String()}}
+		return request
+	}
+	message := model.NewDeveloperMessage(p.base)
+	message.Metadata = &model.MessageMetadata{Kind: "context"}
+	return append([]model.Message{message}, request...)
 }
 
 func (p requestPrompt) withLive(request []model.Message) []model.Message {

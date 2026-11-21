@@ -182,15 +182,32 @@ func (s *Service) createSpace(ctx context.Context, tx *ent.Tx, writer *blob.Know
 
 func (s *Service) GetSpace(ctx context.Context, actor, spaceID string) (Space, error) {
 	var result Space
+	var content blob.DownloadContent
 	err := s.DB.Read(ctx, func(tx *ent.Tx) error {
 		space, role, err := authorizedSpace(ctx, tx.Client(), actor, spaceID, false, false)
 		if err != nil {
 			return err
 		}
 		result, err = spaceWithSharing(ctx, tx.Client(), space, role)
+		if err != nil {
+			return err
+		}
+		content, err = s.Blobs.KnowledgeContent(ctx, tx.Client(), space.OwnerID, spaceDocumentPath(spaceID))
 		return err
 	})
-	return result, err
+	if err != nil {
+		return Space{}, err
+	}
+	raw, err := s.readContent(ctx, content)
+	if err != nil {
+		return Space{}, err
+	}
+	doc, err := parseOKF(raw, spaceDocumentType)
+	if err != nil {
+		return Space{}, err
+	}
+	result.Markdown = &doc.body
+	return result, nil
 }
 
 func (s *Service) UpdateSpace(ctx context.Context, actor, spaceID, name, description string) (Space, error) {
@@ -198,19 +215,26 @@ func (s *Service) UpdateSpace(ctx context.Context, actor, spaceID, name, descrip
 }
 
 func (s *Service) UpdateSpaceVersion(ctx context.Context, actor, spaceID, name, description string, base *int64) (Space, error) {
+	return s.UpdateSpaceDocument(ctx, actor, spaceID, name, description, base, nil)
+}
+
+func (s *Service) UpdateSpaceDocument(ctx context.Context, actor, spaceID, name, description string, base *int64, markdown *string) (Space, error) {
 	var result Space
 	err := s.pageWrite(ctx, spaceID, func(tx *ent.Tx, writer *blob.KnowledgeWriter) error {
 		var err error
-		result, err = s.updateSpace(ctx, tx, writer, actor, spaceID, name, description, base)
+		result, err = s.updateSpace(ctx, tx, writer, actor, spaceID, name, description, base, markdown)
 		return err
 	})
 	return result, err
 }
 
-func (s *Service) updateSpace(ctx context.Context, tx *ent.Tx, writer *blob.KnowledgeWriter, actor, spaceID, name, description string, base *int64) (Space, error) {
+func (s *Service) updateSpace(ctx context.Context, tx *ent.Tx, writer *blob.KnowledgeWriter, actor, spaceID, name, description string, base *int64, markdown *string) (Space, error) {
 	name, description, err := cleanLabels(name, description)
 	if err != nil {
 		return Space{}, err
+	}
+	if markdown != nil && base == nil {
+		return Space{}, fs.ErrInvalid
 	}
 	if err := requireOwner(ctx, tx.Client(), actor, spaceID, false); err != nil {
 		return Space{}, err
@@ -230,6 +254,15 @@ func (s *Service) updateSpace(ctx context.Context, tx *ent.Tx, writer *blob.Know
 	if err != nil {
 		return Space{}, err
 	}
+	if markdown != nil && doc.body != *markdown {
+		if err := cleanBody(*markdown, MaxMarkdownBytes); err != nil {
+			return Space{}, err
+		}
+		if _, err := ParseEditorMarkdown(*markdown); err != nil {
+			return Space{}, err
+		}
+		doc.body = *markdown
+	}
 	doc.setLabels(name, description, nil)
 	raw, err = doc.bytes()
 	if err != nil {
@@ -246,7 +279,9 @@ func (s *Service) updateSpace(ctx context.Context, tx *ent.Tx, writer *blob.Know
 	if err != nil {
 		return Space{}, err
 	}
-	return spaceWithSharing(ctx, tx.Client(), space, RoleOwner)
+	result, err := spaceWithSharing(ctx, tx.Client(), space, RoleOwner)
+	result.Markdown = &doc.body
+	return result, err
 }
 
 func spaceDocumentPath(spaceID string) string {

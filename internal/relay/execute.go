@@ -111,6 +111,7 @@ func newRequest(r *http.Request, raw []byte) *http.Request {
 
 func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string, internal bool, socket *continuationStore) {
 	ctx := r.Context()
+	requestFailure, _ := ctx.Value(failureRequestKey{}).(*failureRequest)
 	_, hasDeadline := ctx.Deadline()
 	titleRequest := internal && hasDeadline && ctx.Value(conversationTitleRequest{}) != nil
 	started := time.Now()
@@ -125,6 +126,7 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 	if r.URL.Path == "/v1/chat/completions" {
 		family = "completions"
 	}
+	skipDefaultInstructions := internal && family == "responses" && hasDeveloperPrefix(payload["input"])
 	protocol := family
 	if internal {
 		protocol = "agent"
@@ -279,6 +281,10 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 		}
 		status = code
 		failureCode = key
+		if requestFailure != nil && requestFailure.Load() == nil {
+			failure := describeFailure(code, key)
+			requestFailure.Store(&failure)
+		}
 		if len(attempts) == 0 || attempts[len(attempts)-1].Status != code {
 			attempts = append(attempts, requestlog.Attempt{Status: code, Result: "failed", Errors: []requestlog.AttemptError{{At: time.Now().UnixMilli(), Status: code, Code: key, Message: message}}})
 		}
@@ -348,6 +354,9 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 			"duration_ms", attempt.DurationMs, "fallback", fallback)
 	}
 	for position, target := range order {
+		if requestFailure != nil {
+			requestFailure.Store(nil)
+		}
 		candidateAttempts++
 		candidate := target.Candidate
 		started := time.Now()
@@ -355,6 +364,10 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 		last := position == len(order)-1
 		attempt := requestlog.Attempt{Channel: candidate.ChannelID, ChannelName: dest.channelName, Model: candidate.Model, KeyID: candidate.KeyID, KeyName: dest.keyName, Protocol: string(dest.upstream.Protocol)}
 		recordError := func(code int, kind, message string) {
+			if requestFailure != nil {
+				failure := describeFailure(code, kind)
+				requestFailure.Store(&failure)
+			}
 			if omitBodies {
 				kind, message = "upstream_error", "模型请求失败"
 			}
@@ -406,7 +419,7 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 			markChunk(now)
 		}
 		tap.reportError = recordError
-		result := s.try(r, body, previous, value, dest, native, titleRequest, tap)
+		result := s.try(r, body, previous, value, dest, native, titleRequest, skipDefaultInstructions, tap)
 		if titleRequest && ctx.Err() != nil {
 			result.state, result.retry = "canceled", false
 		}
@@ -424,6 +437,9 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 		}
 		attempts = append(attempts, attempt)
 		if result.state == "succeeded" {
+			if requestFailure != nil {
+				requestFailure.Store(nil)
+			}
 			successful = &requestlog.Upstream{Channel: candidate.ChannelID, ChannelName: dest.channelName, KeyID: candidate.KeyID, KeyName: dest.keyName, Model: candidate.Model, Protocol: attempt.Protocol}
 			if tap.stream() {
 				tps = outputRate(usage, firstChunk, finished)
@@ -473,6 +489,16 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 	}
 }
 
+func hasDeveloperPrefix(input json.RawMessage) bool {
+	decoder := json.NewDecoder(bytes.NewReader(input))
+	first, err := decoder.Token()
+	if err != nil || first != json.Delim('[') {
+		return false
+	}
+	var message struct{ Role string }
+	return decoder.Decode(&message) == nil && message.Role == "developer"
+}
+
 func clonePayload(input map[string]json.RawMessage) map[string]json.RawMessage {
 	out := make(map[string]json.RawMessage, len(input))
 	for key, value := range input {
@@ -491,9 +517,10 @@ func retryable(status int) bool {
 	return status == 401 || status == 403 || status == 429 || status >= 500
 }
 
-func (s *Service) try(r *http.Request, body map[string]json.RawMessage, previous continuation, value Model, dest destination, native, titleRequest bool, out *attemptWriter) attemptResult {
+func (s *Service) try(r *http.Request, body map[string]json.RawMessage, previous continuation, value Model, dest destination, native, titleRequest, skipDefaultInstructions bool, out *attemptWriter) attemptResult {
 	upstream := dest.upstream
-	doer := &attemptClient{client: s.client, upstreamIdle: s.upstreamIdle, dest: dest, cap: value.MaxOutput, reportError: out.reportError}
+	doer := &attemptClient{client: s.client, upstreamIdle: s.upstreamIdle, dest: dest, cap: value.MaxOutput,
+		skipDefaultInstructions: skipDefaultInstructions, reportError: out.reportError}
 	if titleRequest {
 		doer.client, doer.upstreamIdle = s.titleClient, 0
 	}
@@ -596,14 +623,15 @@ func (s *Service) try(r *http.Request, body map[string]json.RawMessage, previous
 }
 
 type attemptClient struct {
-	client       *http.Client
-	upstreamIdle time.Duration
-	dest         destination
-	cap          int64
-	status       int
-	failed       bool
-	usage        *requestlog.Usage
-	reportError  func(int, string, string)
+	client                  *http.Client
+	upstreamIdle            time.Duration
+	dest                    destination
+	cap                     int64
+	skipDefaultInstructions bool
+	status                  int
+	failed                  bool
+	usage                   *requestlog.Usage
+	reportError             func(int, string, string)
 }
 
 func (c *attemptClient) Do(r *http.Request) (*http.Response, error) {
@@ -618,6 +646,9 @@ func (c *attemptClient) Do(r *http.Request) (*http.Response, error) {
 	}
 	input["model"], _ = json.Marshal(c.dest.candidate.Model)
 	for key, value := range c.dest.params {
+		if key == "instructions" && c.skipDefaultInstructions {
+			continue
+		}
 		if _, exists := input[key]; exists && (key == "reasoning" || key == "reasoning_effort" || key == "instructions") {
 			continue
 		}

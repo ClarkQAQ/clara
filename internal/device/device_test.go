@@ -7,7 +7,6 @@ import (
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/json"
-	"encoding/pem"
 	"net"
 	"net/url"
 	"os"
@@ -21,6 +20,7 @@ import (
 	"clara-cloud/internal/blob"
 	"clara-cloud/internal/config"
 	"clara-cloud/internal/device"
+	"clara-cloud/internal/secret"
 	"clara-cloud/internal/testutil"
 	"clara-code/pkg/model"
 	"clara-code/pkg/tool"
@@ -32,18 +32,6 @@ import (
 func TestPinnedDeviceAndSFTP(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	_, key, err := ed25519.GenerateKey(rand.Reader)
-	if err != nil {
-		t.Fatal(err)
-	}
-	signer, err := ssh.NewSignerFromKey(key)
-	if err != nil {
-		t.Fatal(err)
-	}
-	block, err := ssh.MarshalPrivateKey(key, "fixture")
-	if err != nil {
-		t.Fatal(err)
-	}
 	_, host, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
 		t.Fatal(err)
@@ -52,27 +40,6 @@ func TestPinnedDeviceAndSFTP(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer listener.Close()
-	sshConfig := &ssh.ServerConfig{PublicKeyCallback: func(_ ssh.ConnMetadata, public ssh.PublicKey) (*ssh.Permissions, error) {
-		if ssh.FingerprintSHA256(public) != ssh.FingerprintSHA256(signer.PublicKey()) {
-			t.Error("unexpected SSH identity")
-		}
-		return nil, nil
-	}}
-	sshConfig.AddHostKey(hostSigner)
-	go func() {
-		for {
-			connection, err := listener.Accept()
-			if err != nil {
-				return
-			}
-			go serveSSH(connection, sshConfig)
-		}
-	}()
 	root, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -87,11 +54,27 @@ func TestPinnedDeviceAndSFTP(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	devices, err := device.New(database, base64.StdEncoding.EncodeToString(pem.EncodeToMemory(block)))
+	box, err := secret.New(base64.StdEncoding.EncodeToString(make([]byte, 32)))
 	if err != nil {
 		t.Fatal(err)
 	}
-	value := device.Config{AccountID: "one", Alias: "fixture", Address: listener.Addr().String(), Username: "clara", Fingerprint: ssh.FingerprintSHA256(hostSigner.PublicKey()), Enabled: true}
+	devices, err := device.New(database, box)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keys, err := devices.Keys(ctx, "one")
+	if err != nil || len(keys) != 1 {
+		t.Fatalf("default SSH key: %v (%d keys)", err, len(keys))
+	}
+	sshConfig := &ssh.ServerConfig{PublicKeyCallback: func(_ ssh.ConnMetadata, public ssh.PublicKey) (*ssh.Permissions, error) {
+		if ssh.FingerprintSHA256(public) != keys[0].Fingerprint {
+			t.Error("unexpected SSH identity")
+		}
+		return nil, nil
+	}}
+	sshConfig.AddHostKey(hostSigner)
+	address := sshListener(t, func(conn net.Conn) { serveSSH(conn, sshConfig) })
+	value := device.Config{AccountID: "one", Alias: "fixture", Address: address, Username: "clara", Fingerprint: ssh.FingerprintSHA256(hostSigner.PublicKey()), Enabled: true}
 	if err := devices.Put(ctx, value); err != nil {
 		t.Fatal(err)
 	}
@@ -275,36 +258,59 @@ func serveSSH(connection net.Conn, config *ssh.ServerConfig) {
 			_ = incoming.Reject(ssh.UnknownChannelType, "session required")
 			continue
 		}
-		channel, requests, err := incoming.Accept()
-		if err != nil {
-			return
-		}
-		go func() {
-			defer channel.Close()
-			for req := range requests {
-				switch req.Type {
-				case "subsystem":
-					_ = req.Reply(true, nil)
-					server, err := sftp.NewServer(channel)
-					if err == nil {
-						defer server.Close()
-						_ = server.Serve()
-					}
-					return
-				case "exec":
-					var payload struct{ Command string }
-					if err := ssh.Unmarshal(req.Payload, &payload); err != nil {
-						_ = req.Reply(false, nil)
-						return
-					}
-					_ = req.Reply(true, nil)
-					_, _ = channel.Write([]byte(payload.Command + "\n"))
-					_, _ = channel.SendRequest("exit-status", false, binary.BigEndian.AppendUint32(nil, 0))
-					return
-				default:
-					_ = req.Reply(false, nil)
-				}
-			}
-		}()
+		serveSSHSession(incoming)
 	}
+}
+
+func serveSSHSession(incoming ssh.NewChannel) {
+	channel, requests, err := incoming.Accept()
+	if err != nil {
+		return
+	}
+	go func() {
+		defer channel.Close()
+		for req := range requests {
+			switch req.Type {
+			case "subsystem":
+				_ = req.Reply(true, nil)
+				server, err := sftp.NewServer(channel)
+				if err == nil {
+					defer server.Close()
+					_ = server.Serve()
+				}
+				return
+			case "exec":
+				var payload struct{ Command string }
+				if err := ssh.Unmarshal(req.Payload, &payload); err != nil {
+					_ = req.Reply(false, nil)
+					return
+				}
+				_ = req.Reply(true, nil)
+				_, _ = channel.Write([]byte(payload.Command + "\n"))
+				_, _ = channel.SendRequest("exit-status", false, binary.BigEndian.AppendUint32(nil, 0))
+				return
+			default:
+				_ = req.Reply(false, nil)
+			}
+		}
+	}()
+}
+
+func sshListener(t *testing.T, serve func(net.Conn)) string {
+	t.Helper()
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = listener.Close() })
+	go func() {
+		for {
+			connection, err := listener.Accept()
+			if err != nil {
+				return
+			}
+			go serve(connection)
+		}
+	}()
+	return listener.Addr().String()
 }

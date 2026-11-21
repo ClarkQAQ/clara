@@ -215,6 +215,48 @@ func (_u *FileUpdate) SetPathHash(v []byte) *FileUpdate {
 	return _u
 }
 
+// SetOriginConversationID sets the "origin_conversation_id" field.
+func (_u *FileUpdate) SetOriginConversationID(v string) *FileUpdate {
+	_u.mutation.SetOriginConversationID(v)
+	return _u
+}
+
+// SetNillableOriginConversationID sets the "origin_conversation_id" field if the given value is not nil.
+func (_u *FileUpdate) SetNillableOriginConversationID(v *string) *FileUpdate {
+	if v != nil {
+		_u.SetOriginConversationID(*v)
+	}
+	return _u
+}
+
+// SetOriginConversationTitle sets the "origin_conversation_title" field.
+func (_u *FileUpdate) SetOriginConversationTitle(v string) *FileUpdate {
+	_u.mutation.SetOriginConversationTitle(v)
+	return _u
+}
+
+// SetNillableOriginConversationTitle sets the "origin_conversation_title" field if the given value is not nil.
+func (_u *FileUpdate) SetNillableOriginConversationTitle(v *string) *FileUpdate {
+	if v != nil {
+		_u.SetOriginConversationTitle(*v)
+	}
+	return _u
+}
+
+// SetAttachmentSubmissionKey sets the "attachment_submission_key" field.
+func (_u *FileUpdate) SetAttachmentSubmissionKey(v string) *FileUpdate {
+	_u.mutation.SetAttachmentSubmissionKey(v)
+	return _u
+}
+
+// SetNillableAttachmentSubmissionKey sets the "attachment_submission_key" field if the given value is not nil.
+func (_u *FileUpdate) SetNillableAttachmentSubmissionKey(v *string) *FileUpdate {
+	if v != nil {
+		_u.SetAttachmentSubmissionKey(*v)
+	}
+	return _u
+}
+
 // SetBlobID sets the "blob" edge to the Blob entity by ID.
 func (_u *FileUpdate) SetBlobID(id string) *FileUpdate {
 	_u.mutation.SetBlobID(id)
@@ -365,6 +407,15 @@ func (_u *FileUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.PathHash(); ok {
 		_spec.SetField(file.FieldPathHash, field.TypeBytes, value)
+	}
+	if value, ok := _u.mutation.OriginConversationID(); ok {
+		_spec.SetField(file.FieldOriginConversationID, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.OriginConversationTitle(); ok {
+		_spec.SetField(file.FieldOriginConversationTitle, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.AttachmentSubmissionKey(); ok {
+		_spec.SetField(file.FieldAttachmentSubmissionKey, field.TypeString, value)
 	}
 	if _u.mutation.BlobCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -629,6 +680,48 @@ func (_u *FileUpdateOne) SetPathHash(v []byte) *FileUpdateOne {
 	return _u
 }
 
+// SetOriginConversationID sets the "origin_conversation_id" field.
+func (_u *FileUpdateOne) SetOriginConversationID(v string) *FileUpdateOne {
+	_u.mutation.SetOriginConversationID(v)
+	return _u
+}
+
+// SetNillableOriginConversationID sets the "origin_conversation_id" field if the given value is not nil.
+func (_u *FileUpdateOne) SetNillableOriginConversationID(v *string) *FileUpdateOne {
+	if v != nil {
+		_u.SetOriginConversationID(*v)
+	}
+	return _u
+}
+
+// SetOriginConversationTitle sets the "origin_conversation_title" field.
+func (_u *FileUpdateOne) SetOriginConversationTitle(v string) *FileUpdateOne {
+	_u.mutation.SetOriginConversationTitle(v)
+	return _u
+}
+
+// SetNillableOriginConversationTitle sets the "origin_conversation_title" field if the given value is not nil.
+func (_u *FileUpdateOne) SetNillableOriginConversationTitle(v *string) *FileUpdateOne {
+	if v != nil {
+		_u.SetOriginConversationTitle(*v)
+	}
+	return _u
+}
+
+// SetAttachmentSubmissionKey sets the "attachment_submission_key" field.
+func (_u *FileUpdateOne) SetAttachmentSubmissionKey(v string) *FileUpdateOne {
+	_u.mutation.SetAttachmentSubmissionKey(v)
+	return _u
+}
+
+// SetNillableAttachmentSubmissionKey sets the "attachment_submission_key" field if the given value is not nil.
+func (_u *FileUpdateOne) SetNillableAttachmentSubmissionKey(v *string) *FileUpdateOne {
+	if v != nil {
+		_u.SetAttachmentSubmissionKey(*v)
+	}
+	return _u
+}
+
 // SetBlobID sets the "blob" edge to the Blob entity by ID.
 func (_u *FileUpdateOne) SetBlobID(id string) *FileUpdateOne {
 	_u.mutation.SetBlobID(id)
@@ -809,6 +902,15 @@ func (_u *FileUpdateOne) sqlSave(ctx context.Context) (_node *File, err error) {
 	}
 	if value, ok := _u.mutation.PathHash(); ok {
 		_spec.SetField(file.FieldPathHash, field.TypeBytes, value)
+	}
+	if value, ok := _u.mutation.OriginConversationID(); ok {
+		_spec.SetField(file.FieldOriginConversationID, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.OriginConversationTitle(); ok {
+		_spec.SetField(file.FieldOriginConversationTitle, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.AttachmentSubmissionKey(); ok {
+		_spec.SetField(file.FieldAttachmentSubmissionKey, field.TypeString, value)
 	}
 	if _u.mutation.BlobCleared() {
 		edge := &sqlgraph.EdgeSpec{

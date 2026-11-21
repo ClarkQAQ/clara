@@ -87,6 +87,10 @@ func ParseEditorMarkdown(markdown string) (json.RawMessage, error) {
 }
 
 func ApplyEditorSteps(document json.RawMessage, steps []json.RawMessage) (json.RawMessage, string, error) {
+	return applyEditorSteps(document, steps, nil)
+}
+
+func applyEditorSteps(document json.RawMessage, steps []json.RawMessage, source *string) (json.RawMessage, string, error) {
 	if !validWikiJSON(document, maxDocumentBytes) || len(steps) == 0 || len(steps) > maxSteps {
 		return nil, "", fs.ErrInvalid
 	}
@@ -94,7 +98,11 @@ func ApplyEditorSteps(document json.RawMessage, steps []json.RawMessage) (json.R
 	if err != nil || len(changes) > maxDocumentBytes {
 		return nil, "", fs.ErrInvalid
 	}
-	data, err := editorCall("applyWiki", string(document), string(changes))
+	output := "markdown"
+	if source != nil {
+		output = "document"
+	}
+	data, err := editorCall("applyWiki", string(document), string(changes), output)
 	if err != nil {
 		return nil, "", err
 	}
@@ -104,6 +112,9 @@ func ApplyEditorSteps(document json.RawMessage, steps []json.RawMessage) (json.R
 	}
 	if err := json.Unmarshal(data, &result); err != nil {
 		return nil, "", errors.New("invalid wiki editor result")
+	}
+	if source != nil {
+		result.Markdown = *source
 	}
 	if !validWikiJSON(result.Document, maxDocumentBytes) || !validWikiMarkdown(result.Markdown) {
 		return nil, "", fs.ErrInvalid

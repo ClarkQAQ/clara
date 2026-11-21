@@ -2,31 +2,28 @@ package agent
 
 import (
 	"context"
-	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
-	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"clara-cloud/ent"
+	"clara-cloud/ent/accountpreference"
 	"clara-cloud/ent/channelbinding"
 	"clara-cloud/ent/contextoperation"
 	conv "clara-cloud/ent/conversation"
 	"clara-cloud/ent/conversationcreaterequest"
 	"clara-cloud/ent/conversationtitlejob"
 	"clara-cloud/ent/delegation"
-	"clara-cloud/ent/file"
 	"clara-cloud/ent/goal"
 	"clara-cloud/ent/message"
 	"clara-cloud/ent/predicate"
 	"clara-cloud/ent/questionwait"
 	"clara-cloud/ent/run"
-	"clara-cloud/ent/sidebargroup"
 	"clara-cloud/internal/blob"
 	"clara-cloud/internal/db/entstore"
 	"clara-cloud/internal/device"
@@ -184,7 +181,7 @@ func (s *Service) createConversation(ctx context.Context, account, title string,
 			}
 		}
 		if project != "" {
-			if _, err := tx.SidebarGroup.Query().Where(sidebargroup.IDEQ(project), sidebargroup.AccountIDEQ(account)).OnlyID(ctx); err != nil {
+			if _, err := readProject(ctx, tx.Client(), account, project); err != nil {
 				return err
 			}
 		}
@@ -371,6 +368,14 @@ func ensureIdle(ctx context.Context, tx *ent.Tx, conversation string) error {
 }
 
 func (s *Service) Delete(ctx context.Context, account, conversation string, manager bool) error {
+	return s.deleteConversation(ctx, account, conversation, manager, nil)
+}
+
+func (s *Service) DeleteConversation(ctx context.Context, account, conversation string, deleteFiles *bool) error {
+	return s.deleteConversation(ctx, account, conversation, false, deleteFiles)
+}
+
+func (s *Service) deleteConversation(ctx context.Context, account, conversation string, manager bool, deleteFiles *bool) error {
 	err := s.DB.Write(ctx, func(tx *ent.Tx) error {
 		if _, err := s.DB.LockAccount(ctx, tx, account); err != nil {
 			return err
@@ -387,6 +392,22 @@ func (s *Service) Delete(ctx context.Context, account, conversation string, mana
 		}
 		if err := ensureIdle(ctx, tx, conversation); err != nil {
 			return err
+		}
+		if s.Blobs != nil {
+			if value.Temporary {
+				err = s.Blobs.DiscardTemporaryConversationFiles(ctx, tx, account, conversation)
+			} else {
+				err = s.Blobs.DeleteConversationFiles(ctx, tx, account, conversation, value.Title, deleteFiles != nil && *deleteFiles)
+			}
+			if err != nil {
+				return err
+			}
+		}
+		if deleteFiles != nil && !value.Temporary {
+			if err := tx.AccountPreference.Create().SetAccountID(account).SetDeleteConversationFiles(*deleteFiles).
+				OnConflictColumns(accountpreference.FieldAccountID).SetDeleteConversationFiles(*deleteFiles).Exec(ctx); err != nil {
+				return err
+			}
 		}
 		if err := cancelDelegations(ctx, s.DB, tx, conversation, "", "目标对话已删除"); err != nil {
 			return err
@@ -452,8 +473,9 @@ type ModelSelection struct {
 }
 
 type MessageAttachment struct {
-	Path string `json:"path"`
-	Name string `json:"name"`
+	Path       string `json:"path"`
+	Name       string `json:"name"`
+	SourcePath string `json:"source_path,omitempty"`
 }
 
 func (s *Service) SendChannel(ctx context.Context, account, conversation, text, request, binding, replyKey string, version []byte, files []MessageAttachment) (string, error) {
@@ -468,17 +490,13 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 	if request == "" {
 		request = id.New("msg")
 	}
-	attachments, err := json.Marshal(files)
-	if err != nil {
-		return "", err
-	}
 	// A client idempotency key is scoped to this conversation and sender.
 	messageID := conversation + ":" + role + ":" + request
 	if approve {
 		messageID = approvalMessageID(conversation, reply)
 	}
 	var turn string
-	err = s.DB.Write(ctx, func(tx *ent.Tx) error {
+	err := s.DB.Write(ctx, func(tx *ent.Tx) error {
 		if _, err := s.DB.LockAccount(ctx, tx, account); err != nil {
 			return err
 		}
@@ -507,7 +525,7 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 			if err := json.Unmarshal(existing.Attachments, &previous); err != nil {
 				return err
 			}
-			if existing.Body != text || existing.ReplyTo != reply || (previous == nil) != (files == nil) || !slices.Equal(previous, files) {
+			if existing.Body != text || existing.ReplyTo != reply || (previous == nil) != (files == nil) || !sameInputFiles(previous, files) {
 				return ErrInvalid
 			}
 			turn = existing.TurnID
@@ -518,6 +536,11 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 		}
 		if value.Locked {
 			return ErrLocked
+		}
+		if value.GroupID != "" {
+			if _, err := readProject(ctx, tx.Client(), account, value.GroupID); err != nil {
+				return err
+			}
 		}
 		rewriting, err := tx.ContextOperation.Query().Where(manualContextOperation(conversation)...).Exist(ctx)
 		if err != nil {
@@ -606,7 +629,12 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 		} else if err != nil {
 			return err
 		}
-		if err := validateAttachmentFiles(ctx, tx, account, files); err != nil {
+		captured, err := s.captureInputFiles(ctx, tx, value, "", messageID, "", files)
+		if err != nil {
+			return err
+		}
+		attachments, err := json.Marshal(captured)
+		if err != nil {
 			return err
 		}
 		knowledgeContext, err := ConversationKnowledgeContext(value)
@@ -828,21 +856,6 @@ func createQueuedRun(ctx context.Context, tx *ent.Tx, chat *ent.Conversation, ke
 
 func replyMessage(ctx context.Context, client *ent.Client, conversation, key string) (*ent.Message, error) {
 	return client.Message.Query().Where(message.ConversationIDEQ(conversation), message.KeyEQ(key)).Only(ctx)
-}
-
-func validateAttachmentFiles(ctx context.Context, tx *ent.Tx, account string, files []MessageAttachment) error {
-	for _, attachment := range files {
-		path := []byte(attachment.Path)
-		hash := sha256.Sum256(path)
-		entry, err := tx.File.Query().Where(file.AccountIDEQ(account), file.PathHashEQ(hash[:]), file.PathEQ(path)).Only(ctx)
-		if err != nil {
-			return err
-		}
-		if entry.Digest == nil {
-			return ErrInvalid
-		}
-	}
-	return nil
 }
 
 func (s *Service) Run(ctx context.Context) {

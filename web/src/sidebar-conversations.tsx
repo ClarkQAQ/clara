@@ -5,6 +5,7 @@ import {
 } from 'lucide-react'
 import { api } from './api'
 import type { ConversationIndicator } from './conversation-activity'
+import { useDeleteConversationConfirmation } from './conversation-delete'
 import { ConfirmAction, type ConfirmActionOptions } from './dialog'
 import {
   ChevronRightIcon, ComposeIcon, DotsIcon, FolderIcon, PinFilledIcon, PinIcon, PlusIcon,
@@ -20,13 +21,6 @@ import type { SidebarGroup, SidebarState } from './rpc/clara/v1/preferences_pb'
 import './sidebar-conversations.css'
 
 export { ProjectIcon } from './project-settings'
-
-export const deleteConversationConfirmation = {
-  title: '永久删除聊天',
-  description: '这段聊天及其记录将被永久删除。',
-  label: '永久删除',
-  danger: true,
-} satisfies Omit<ConfirmActionOptions, 'run'>
 
 type Section = 'pinned' | 'projects' | 'recent'
 const conversationStatusLabels = {unread: '有未读回复', queued: '已排队', running: '正在生成', waiting_for_input: '等待回答'}
@@ -80,6 +74,7 @@ export function SidebarConversations({
   visible: boolean
 }) {
   const { sidebar: settings, setSidebar, ready } = usePreferences()
+  const deleteConversation = useDeleteConversationConfirmation()
   const [menu, setMenu] = useState<Menu>()
   const [editing, setEditing] = useState<{ project?: SidebarGroup }>()
   const [confirmation, setConfirmation] = useState<ConfirmActionOptions>()
@@ -353,13 +348,7 @@ export function SidebarConversations({
       }) },
       { id: 'delete', label: '删除', icon: <Trash2 />, danger: true, disabled: item.locked, action: () => {
         closeMenu(true)
-        setConfirmation({
-          ...deleteConversationConfirmation,
-          run: async () => {
-            await api.deleteConversation({ id: item.id })
-            if (item.id === active) newChat()
-          },
-        })
+        setConfirmation(deleteConversation(item, () => { if (item.id === active) newChat() }))
       } },
     )
     if (groups.length) root.push({

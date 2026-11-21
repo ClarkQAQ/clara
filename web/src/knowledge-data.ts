@@ -15,19 +15,20 @@ function pending<T>(key: string): PageState<T> {
   return {key, items: [], cursor: '', error: '', busy: true}
 }
 
-export function useKnowledgeCursor<T>(key: string, load: (cursor: string, signal: AbortSignal) => Promise<Batch<T>>) {
-  const latest = useRef(load)
-  latest.current = load
+export function useKnowledgeCursor<T>(key: string, load: (cursor: string, signal: AbortSignal) => Promise<Batch<T>>, delay = 0) {
+  const latest = useRef({key, load})
+  latest.current = {key, load}
   const active = useRef<AbortController>(null)
   const [state, setState] = useState(() => pending<T>(key))
 
   const request = useCallback(async (cursor = '') => {
+    if (latest.current.key !== key) return
     active.current?.abort()
     const controller = new AbortController()
     active.current = controller
     setState(current => cursor && current.key === key ? {...current, error: '', busy: true} : pending<T>(key))
     try {
-      const result = await latest.current(cursor, controller.signal)
+      const result = await latest.current.load(cursor, controller.signal)
       if (controller.signal.aborted) return
       setState(current => ({key, items: cursor ? [...current.items, ...result.items] : result.items,
         cursor: result.cursor, error: '', busy: false}))
@@ -37,9 +38,16 @@ export function useKnowledgeCursor<T>(key: string, load: (cursor: string, signal
   }, [key])
 
   useEffect(() => {
-    void request()
-    return () => active.current?.abort()
-  }, [request])
+    if (!delay) {
+      void request()
+      return () => active.current?.abort()
+    }
+    const timer = window.setTimeout(request, delay)
+    return () => {
+      window.clearTimeout(timer)
+      active.current?.abort()
+    }
+  }, [request, delay])
 
   return {...(state.key === key ? state : pending<T>(key)), refresh: request,
     more: () => { if (state.key === key && state.cursor && !state.busy) void request(state.cursor) }}

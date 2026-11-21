@@ -3,10 +3,12 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"io/fs"
 	"slices"
 	"strings"
 	"sync"
 
+	"clara-cloud/ent"
 	"clara-cloud/internal/agentfs"
 	"clara-cloud/internal/db/entstore"
 	"clara-code/pkg/model"
@@ -14,8 +16,32 @@ import (
 	"clara-code/pkg/tool/fs/hashline"
 )
 
+func (j job) remoteWorkspaceAllowed() bool {
+	return j.kind == "clara" || j.kind == "ordinary"
+}
+
 func (s *Service) workspaceOptions(j job) agentfs.WorkspaceOptions {
 	options := j.workspaceOptions()
+	if j.conversation != "" {
+		options.ConversationFiles = &agentfs.ConversationFileAccess{Authorize: func(ctx context.Context, name string) error {
+			var origin string
+			err := s.DB.Read(ctx, func(tx *ent.Tx) error {
+				var err error
+				origin, err = s.Blobs.ConversationFileOrigin(ctx, tx, j.account, name)
+				return err
+			})
+			if err != nil || origin == j.conversation {
+				return err
+			}
+			if origin == "" {
+				return fs.ErrNotExist
+			}
+			if inherited, err := s.inheritedAttachment(ctx, j, name); err != nil || inherited {
+				return err
+			}
+			return fs.ErrNotExist
+		}}
+	}
 	if s.Knowledge != nil {
 		options.Wiki = s.Knowledge
 	}

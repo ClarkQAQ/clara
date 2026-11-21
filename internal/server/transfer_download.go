@@ -99,6 +99,9 @@ func (s *Server) issueTransferDownload(ctx context.Context, account string, targ
 }
 
 func (s *Server) resolveDownloadContent(ctx context.Context, account string, target transferTarget) (blob.DownloadContent, error) {
+	if target.Kind == "conversation_upload" {
+		return blob.DownloadContent{}, fs.ErrInvalid
+	}
 	if target.Kind == "shared" {
 		return s.Blobs.SharedDownloadMetadata(ctx, account, target.EntryID, target.Path)
 	}
@@ -158,7 +161,7 @@ func canRedirectDownload(r *http.Request) bool {
 
 func transferContentType(target transferTarget) string {
 	switch target.Kind {
-	case "instructions", "instructions_backup", "project_instructions", "memory", "index":
+	case "instructions", "resident_instructions", "instructions_backup", "project_instructions", "memory", "index":
 		return "text/plain; charset=utf-8"
 	case "skills_zip":
 		return "application/zip"

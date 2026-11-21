@@ -182,7 +182,7 @@ func assertTitleTestPrompt(t *testing.T, got titleTestCall, alias, effort, input
 		t.Fatalf("title tools=%+v", got.call.Tools)
 	}
 	prompt := got.call.Prompt
-	if len(prompt) != 2 || prompt[0].Role != model.MessageRoleSystem || prompt[1].Role != model.MessageRoleUser ||
+	if len(prompt) != 2 || prompt[0].Role != model.MessageRoleDeveloper || prompt[1].Role != model.MessageRoleUser ||
 		len(prompt[0].Content) != 1 || len(prompt[1].Content) != 1 {
 		t.Fatalf("unexpected title prompt: %+v", prompt)
 	}

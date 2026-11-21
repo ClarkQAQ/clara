@@ -171,11 +171,11 @@ service CloudService {
   rpc ApprovePlan(ApprovePlanRequest) returns (ApprovePlanResponse);
   // SetMessageFeedback 设置或清除当前账号对一条普通会话消息的反馈。
   rpc SetMessageFeedback(SetMessageFeedbackRequest) returns (SetMessageFeedbackResponse);
-  // ListAdminMessageFeedback 分页查询账号提交的消息反馈。
+  // ListAdminMessageFeedback 分页查询手动评价和系统记录的执行错误。
   //
   // 需要管理员权限。
   rpc ListAdminMessageFeedback(ListAdminMessageFeedbackRequest) returns (ListAdminMessageFeedbackResponse);
-  // GetAdminMessageFeedback 读取指定消息反馈的快照和相关详情。
+  // GetAdminMessageFeedback 读取手动评价的快照或执行错误的详情。
   //
   // 需要管理员权限。
   rpc GetAdminMessageFeedback(GetAdminMessageFeedbackRequest) returns (GetAdminMessageFeedbackResponse);
@@ -218,6 +218,8 @@ service CloudService {
   rpc CopyFile(CopyFileRequest) returns (CopyFileResponse);
   // DeleteFile 删除工作空间文件或目录。
   rpc DeleteFile(DeleteFileRequest) returns (DeleteFileResponse);
+  // DeleteFiles 将选中的工作空间或对话条目移入回收站。
+  rpc DeleteFiles(DeleteFilesRequest) returns (DeleteFilesResponse);
   // ListTrash 列出回收站中可恢复的文件和目录。
   rpc ListTrash(ListTrashRequest) returns (ListTrashResponse);
   // RestoreTrash 恢复指定回收站条目。
@@ -226,18 +228,28 @@ service CloudService {
   rpc PurgeTrash(PurgeTrashRequest) returns (PurgeTrashResponse);
   // ClearTrash 永久删除回收站中的全部条目。
   rpc ClearTrash(ClearTrashRequest) returns (ClearTrashResponse);
-  // ProbeDevice 探测指定设备的连接状态及主机指纹。
+  // ProbeDevice 测试当前账号的 SSH 连接及其完整链路。
   rpc ProbeDevice(ProbeDeviceRequest) returns (ProbeDeviceResponse);
   // ListFiles 列出工作空间指定目录中的条目。
   rpc ListFiles(ListFilesRequest) returns (ListFilesResponse);
+  // ListConversationFiles 列出对话中发送或收到的文件。
+  rpc ListConversationFiles(ListConversationFilesRequest) returns (ListConversationFilesResponse);
   // ListSkills 按批次流式列出当前账号可用的技能。
   //
   // 每个数据帧承载一批技能 ListSkillsResponse。接收完所有批次后流正常结束。
   rpc ListSkills(ListSkillsRequest) returns (stream ListSkillsResponse);
-  // ListDevices 列出当前账号配置的 SSH 设备。
+  // ListDevices 列出当前账号的 SSH 连接及公钥。
   rpc ListDevices(ListDevicesRequest) returns (ListDevicesResponse);
   // PutDevice 保存当前账号的一项 SSH 设备配置。
   rpc PutDevice(PutDeviceRequest) returns (PutDeviceResponse);
+  // SetDeviceEnabled 启用或停用当前账号的 SSH 连接。
+  rpc SetDeviceEnabled(SetDeviceEnabledRequest) returns (SetDeviceEnabledResponse);
+  // DeleteDevice 删除当前账号未被引用的 SSH 连接。
+  rpc DeleteDevice(DeleteDeviceRequest) returns (DeleteDeviceResponse);
+  // CreateSSHKey 生成一把当前账号专属的 SSH 密钥，返回公钥。
+  rpc CreateSSHKey(CreateSSHKeyRequest) returns (CreateSSHKeyResponse);
+  // DeleteSSHKey 删除当前账号一把未被 SSH 连接引用的密钥。
+  rpc DeleteSSHKey(DeleteSSHKeyRequest) returns (DeleteSSHKeyResponse);
   // GetSpeech 读取语音合成可用性、音色和当前账号偏好。
   rpc GetSpeech(GetSpeechRequest) returns (GetSpeechResponse);
   // SetSpeech 更新当前账号的语音合成偏好。

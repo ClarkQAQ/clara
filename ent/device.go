@@ -27,12 +27,22 @@ type Device struct {
 	Username string `json:"username,omitempty"`
 	// Fingerprint holds the value of the "fingerprint" field.
 	Fingerprint string `json:"fingerprint,omitempty"`
+	// KeyID holds the value of the "key_id" field.
+	KeyID string `json:"key_id,omitempty"`
+	// JumpAlias holds the value of the "jump_alias" field.
+	JumpAlias string `json:"jump_alias,omitempty"`
 	// Enabled holds the value of the "enabled" field.
 	Enabled bool `json:"enabled,omitempty"`
 	// CheckedAt holds the value of the "checked_at" field.
 	CheckedAt int64 `json:"checked_at,omitempty"`
 	// Connected holds the value of the "connected" field.
 	Connected bool `json:"connected,omitempty"`
+	// ProbeFailure holds the value of the "probe_failure" field.
+	ProbeFailure string `json:"probe_failure,omitempty"`
+	// ProbeFailureAlias holds the value of the "probe_failure_alias" field.
+	ProbeFailureAlias string `json:"probe_failure_alias,omitempty"`
+	// Revision holds the value of the "revision" field.
+	Revision int64 `json:"revision,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the DeviceQuery when eager-loading is set.
 	Edges        DeviceEdges `json:"edges"`
@@ -66,9 +76,9 @@ func (*Device) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case device.FieldEnabled, device.FieldConnected:
 			values[i] = new(sql.NullBool)
-		case device.FieldID, device.FieldCheckedAt:
+		case device.FieldID, device.FieldCheckedAt, device.FieldRevision:
 			values[i] = new(sql.NullInt64)
-		case device.FieldAccountID, device.FieldAlias, device.FieldAddress, device.FieldUsername, device.FieldFingerprint:
+		case device.FieldAccountID, device.FieldAlias, device.FieldAddress, device.FieldUsername, device.FieldFingerprint, device.FieldKeyID, device.FieldJumpAlias, device.FieldProbeFailure, device.FieldProbeFailureAlias:
 			values[i] = new(sql.NullString)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -121,6 +131,18 @@ func (_m *Device) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.Fingerprint = value.String
 			}
+		case device.FieldKeyID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field key_id", values[i])
+			} else if value.Valid {
+				_m.KeyID = value.String
+			}
+		case device.FieldJumpAlias:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field jump_alias", values[i])
+			} else if value.Valid {
+				_m.JumpAlias = value.String
+			}
 		case device.FieldEnabled:
 			if value, ok := values[i].(*sql.NullBool); !ok {
 				return fmt.Errorf("unexpected type %T for field enabled", values[i])
@@ -138,6 +160,24 @@ func (_m *Device) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field connected", values[i])
 			} else if value.Valid {
 				_m.Connected = value.Bool
+			}
+		case device.FieldProbeFailure:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field probe_failure", values[i])
+			} else if value.Valid {
+				_m.ProbeFailure = value.String
+			}
+		case device.FieldProbeFailureAlias:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field probe_failure_alias", values[i])
+			} else if value.Valid {
+				_m.ProbeFailureAlias = value.String
+			}
+		case device.FieldRevision:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field revision", values[i])
+			} else if value.Valid {
+				_m.Revision = value.Int64
 			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
@@ -195,6 +235,12 @@ func (_m *Device) String() string {
 	builder.WriteString("fingerprint=")
 	builder.WriteString(_m.Fingerprint)
 	builder.WriteString(", ")
+	builder.WriteString("key_id=")
+	builder.WriteString(_m.KeyID)
+	builder.WriteString(", ")
+	builder.WriteString("jump_alias=")
+	builder.WriteString(_m.JumpAlias)
+	builder.WriteString(", ")
 	builder.WriteString("enabled=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Enabled))
 	builder.WriteString(", ")
@@ -203,6 +249,15 @@ func (_m *Device) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("connected=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Connected))
+	builder.WriteString(", ")
+	builder.WriteString("probe_failure=")
+	builder.WriteString(_m.ProbeFailure)
+	builder.WriteString(", ")
+	builder.WriteString("probe_failure_alias=")
+	builder.WriteString(_m.ProbeFailureAlias)
+	builder.WriteString(", ")
+	builder.WriteString("revision=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Revision))
 	builder.WriteByte(')')
 	return builder.String()
 }

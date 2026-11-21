@@ -33,6 +33,7 @@ func asKnowledgeSpace(space knowledge.Space) *v1.KnowledgeSpace {
 	return &v1.KnowledgeSpace{
 		Id: space.ID, Name: space.Name, Description: space.Description, Role: space.Role,
 		CreatedAt: space.CreatedAt, UpdatedAt: space.UpdatedAt, DeletedAt: space.DeletedAt, Shared: space.Shared, MetadataRevision: space.MetadataRevision,
+		Markdown: space.Markdown,
 	}
 }
 
@@ -96,7 +97,7 @@ func (s *Server) GetSpace(ctx context.Context, req *connect.Request[v1.Knowledge
 
 func (s *Server) UpdateSpace(ctx context.Context, req *connect.Request[v1.UpdateKnowledgeSpaceRequest]) (*connect.Response[v1.KnowledgeSpace], error) {
 	return knowledgeCall(s, ctx, req, func(actor string, msg *v1.UpdateKnowledgeSpaceRequest) (*v1.KnowledgeSpace, error) {
-		space, err := s.Knowledge.UpdateSpaceVersion(ctx, actor, msg.SpaceId, msg.Name, msg.Description, msg.BaseMetadataRevision)
+		space, err := s.Knowledge.UpdateSpaceDocument(ctx, actor, msg.SpaceId, msg.Name, msg.Description, msg.BaseMetadataRevision, msg.Markdown)
 		return asKnowledgeSpace(space), err
 	})
 }
@@ -276,7 +277,7 @@ func (s *Server) ApplyPageSteps(ctx context.Context, req *connect.Request[v1.App
 			steps = append(steps, json.RawMessage(step))
 		}
 		result, err := s.Knowledge.Apply(ctx, actor, msg.SpaceId, msg.PageId, knowledge.ApplyInput{
-			BaseRevision: msg.BaseRevision, ClientID: msg.ClientId, OperationID: msg.OperationId, Steps: steps,
+			BaseRevision: msg.BaseRevision, ClientID: msg.ClientId, OperationID: msg.OperationId, Steps: steps, Markdown: msg.Markdown,
 		})
 		if err == nil {
 			s.wikiPresence.wake(wikiPageKey{msg.SpaceId, msg.PageId})

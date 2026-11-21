@@ -11,6 +11,8 @@ const (
 	Label = "installation"
 	// FieldID holds the string denoting the id field in the database.
 	FieldID = "id"
+	// FieldConversationFilesMigrated holds the string denoting the conversation_files_migrated field in the database.
+	FieldConversationFilesMigrated = "conversation_files_migrated"
 	// Table holds the table name of the installation in the database.
 	Table = "installations"
 )
@@ -18,6 +20,7 @@ const (
 // Columns holds all SQL columns for installation fields.
 var Columns = []string{
 	FieldID,
+	FieldConversationFilesMigrated,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -31,6 +34,8 @@ func ValidColumn(column string) bool {
 }
 
 var (
+	// DefaultConversationFilesMigrated holds the default value on creation for the "conversation_files_migrated" field.
+	DefaultConversationFilesMigrated bool
 	// IDValidator is a validator for the "id" field. It is called by the builders before save.
 	IDValidator func(string) error
 )
@@ -41,4 +46,9 @@ type OrderOption func(*sql.Selector)
 // ByID orders the results by the id field.
 func ByID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldID, opts...).ToFunc()
+}
+
+// ByConversationFilesMigrated orders the results by the conversation_files_migrated field.
+func ByConversationFilesMigrated(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldConversationFilesMigrated, opts...).ToFunc()
 }

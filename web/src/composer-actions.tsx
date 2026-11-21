@@ -20,10 +20,10 @@ export type ComposerCommand = {
 type Action = ComposerCommand & { kind: 'attachment' | 'command' | 'skill' | 'knowledge' }
 type ActionPlacement = { above: boolean; maxHeight: number; width?: number; left?: number; top?: number }
 
-export function ComposerActions({ ref, query, priority, upload, files, pick, close, dismiss, input, uploadsDisabled, workspaceAccess = true, docked = false,
+export function ComposerActions({ ref, query, priority, upload, files, pick, close, dismiss, input, uploadsDisabled, filesEnabled = true, docked = false,
   commands, pickKnowledge, showKnowledgePicker }: {
   ref: Ref<ComposerActionsHandle>; query: string; upload: () => void; files: () => void
-  pick: (skill: Skill) => void; close: () => void; dismiss: () => void; input: HTMLTextAreaElement | null; uploadsDisabled: boolean; workspaceAccess?: boolean
+  pick: (skill: Skill) => void; close: () => void; dismiss: () => void; input: HTMLTextAreaElement | null; uploadsDisabled: boolean; filesEnabled?: boolean
   priority: ComposerSearchPriority; docked?: boolean
   commands?: readonly ComposerCommand[]
   pickKnowledge?: (value: KnowledgeSelection) => void
@@ -45,7 +45,7 @@ export function ComposerActions({ ref, query, priority, upload, files, pick, clo
   const knowledge = priority === 'knowledge'
   const directory = useKnowledgeSpaces(knowledge && !!pickKnowledge)
   const pages = useKnowledgeSearch(knowledge && pickKnowledge ? search : '', [])
-  const skillsEnabled = workspaceAccess && !knowledge
+  const skillsEnabled = !knowledge
 
   useEffect(() => {
     const controller = new AbortController()
@@ -99,20 +99,20 @@ export function ComposerActions({ ref, query, priority, upload, files, pick, clo
     const attachments: Action[] = []
     if (!uploadsDisabled) {
       attachments.push({kind: 'attachment', id: 'upload', name: '添加照片和文件', description: '从计算机上传', icon: PaperclipIcon, aliases: ['/attach'], run: upload})
-      if (workspaceAccess) attachments.push({kind: 'attachment', id: 'files', name: '从资料库添加', description: '浏览并搜索你的文件', icon: BookOpenIcon, run: files})
+      if (filesEnabled) attachments.push({kind: 'attachment', id: 'files', name: '从资料库添加', description: '浏览并搜索你的文件', icon: BookOpenIcon, run: files})
     }
     if (showKnowledgePicker) attachments.push({kind:'attachment',id:'wiki-reference',name:'从资料空间引用',description:'选择 Wiki 空间或页面',
       icon:StackIcon,run:showKnowledgePicker})
     const commandActions: Action[] = (commands ?? []).map(command => ({...command, kind: 'command'}))
-    const skillActions: Action[] = workspaceAccess ? skills.map(skill => ({
+    const skillActions: Action[] = skills.map(skill => ({
       kind: 'skill', id: skill.path, name: skill.name, description: skill.description, icon: Sparkles, aliases: ['/skills'], run: () => pick(skill),
-    })) : []
+    }))
     const groups = priority === 'commands' ? [commandActions, attachments, skillActions]
       : priority === 'skills' ? [skillActions, attachments, commandActions] : [attachments, commandActions, skillActions]
     const all = groups.flat()
     return term ? all.filter(item => [item.name, item.description, ...(item.aliases ?? [])].join(' ').toLocaleLowerCase().includes(term)) : all
-  }, [commands, directory.items, files, knowledge, pages.items, pick, pickKnowledge, priority, search, showKnowledgePicker, skills, upload, uploadsDisabled, workspaceAccess])
-  const waitingForSkills = priority === 'skills' && workspaceAccess && loading && !items.some(item => item.kind === 'skill')
+  }, [commands, directory.items, files, filesEnabled, knowledge, pages.items, pick, pickKnowledge, priority, search, showKnowledgePicker, skills, upload, uploadsDisabled])
+  const waitingForSkills = priority === 'skills' && loading && !items.some(item => item.kind === 'skill')
   const activeIndex = activeId === undefined ? -1 : items.findIndex(item => item.id === activeId && !item.disabled)
   const active = activeIndex === -1 && !waitingForSkills ? items.findIndex(item => !item.disabled) : activeIndex
 

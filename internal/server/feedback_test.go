@@ -54,6 +54,7 @@ func TestMessageFeedbackRPC(t *testing.T) {
 	negative := v1.MessageFeedback_MESSAGE_FEEDBACK_NEGATIVE
 	positive := v1.MessageFeedback_MESSAGE_FEEDBACK_POSITIVE
 	unset := v1.MessageFeedback_MESSAGE_FEEDBACK_UNSPECIFIED
+	executionError := v1.MessageFeedback_MESSAGE_FEEDBACK_EXECUTION_ERROR
 	set := func(token string, disliked bool, feedback *v1.MessageFeedback) (*connect.Response[v1.SetMessageFeedbackResponse], error) {
 		t.Helper()
 		return client.SetMessageFeedback(ctx, preferenceRequest(&v1.SetMessageFeedbackRequest{
@@ -66,6 +67,9 @@ func TestMessageFeedbackRPC(t *testing.T) {
 	unknown := v1.MessageFeedback(11)
 	if _, err := set(ownerToken, false, &unknown); connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("accepted unknown feedback: %v", err)
+	}
+	if _, err := set(ownerToken, false, &executionError); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("accepted system-only feedback: %v", err)
 	}
 	legacy, err := set(ownerToken, true, nil)
 	if err != nil || legacy.Msg.Feedback != negative || legacy.Msg.FeedbackRevision == 0 {
@@ -105,6 +109,30 @@ func TestMessageFeedbackRPC(t *testing.T) {
 	entry := result.Msg.Entries[0]
 	if entry.GetAccount().GetId() != owner.ID || entry.GetAccount().GetLabel() != owner.Email || entry.ConversationTitle != chat.Title || entry.MessageId != "target" {
 		t.Fatalf("feedback entry: %v", entry)
+	}
+
+	const failureDetail = "模型请求失败\n上游暂不可用"
+	if err := database.MessageFeedback.Create().SetID(entry.Id + 100).SetAccountID(owner.ID).SetConversationID(chat.ID).
+		SetConversationTitle("").SetTurnID("failed-turn").SetFeedback(int64(executionError)).SetExecutionError(failureDetail).
+		SetCreatedAt(40).SetUpdatedAt(40).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	failures, err := list(adminToken, &executionError)
+	if err != nil || len(failures.Msg.Entries) != 1 {
+		t.Fatalf("execution error filter: %v %v", failures, err)
+	}
+	failure := failures.Msg.Entries[0]
+	if failure.Feedback != executionError || failure.TurnId != "failed-turn" || failure.MessageId != "" || failure.ConversationTitle != "" {
+		t.Fatalf("execution error entry: %v", failure)
+	}
+	failureRequest := &v1.GetAdminMessageFeedbackRequest{Id: failure.Id}
+	if _, err := client.GetAdminMessageFeedback(ctx, preferenceRequest(failureRequest, ownerToken)); connect.CodeOf(err) != connect.CodePermissionDenied {
+		t.Fatalf("member read execution error: %v", err)
+	}
+	failureDetailResponse, err := client.GetAdminMessageFeedback(ctx, preferenceRequest(failureRequest, adminToken))
+	if err != nil || failureDetailResponse.Msg.ExecutionError != failureDetail || len(failureDetailResponse.Msg.Items) != 0 ||
+		failureDetailResponse.Msg.NextBefore != 0 || failureDetailResponse.Header().Get("Cache-Control") != "private, no-store" {
+		t.Fatalf("execution error detail: %v %v", failureDetailResponse, err)
 	}
 
 	detail := func(token string, before int64) (*connect.Response[v1.GetAdminMessageFeedbackResponse], error) {

@@ -23,6 +23,7 @@ import (
 	"clara-cloud/ent/turninput"
 	"clara-cloud/internal/agent/prompts"
 	"clara-cloud/internal/agentfs"
+	"clara-cloud/internal/blob"
 	"clara-cloud/internal/db/entstore"
 	"clara-cloud/internal/logging"
 	"clara-cloud/internal/relay"
@@ -36,7 +37,7 @@ type job struct {
 	turn, conversation, account, title, kind, cwd string
 	modelAlias, effort, retiredMode               string
 	plan, temporary                               bool
-	project                                       *ent.SidebarGroup
+	project                                       *projectWorkspace
 }
 
 func (j job) inPlanMode() bool { return j.kind == "ordinary" && j.plan }
@@ -66,6 +67,13 @@ func (s *Service) run(ctx context.Context, j job) error {
 	}
 	j.temporary = conversation.Temporary
 	j.project, err = readProject(ctx, s.DB.Client, j.account, conversation.GroupID)
+	if errors.Is(err, blob.ErrProjectFolderRequired) {
+		state, beginErr := s.begin(ctx, j)
+		if beginErr != nil || state == nil {
+			return beginErr
+		}
+		return s.finish(ctx, j, state, "stopped", err.Error())
+	}
 	if err != nil {
 		return err
 	}
@@ -145,11 +153,17 @@ func (s *Service) execute(ctx context.Context, j job, stream func(context.Contex
 		language, modelErr := s.languageModel(ctx, j.account, j.modelAlias, j.effort)
 		if language == nil || modelErr != nil {
 			s.Log.WarnContext(ctx, "agent model unavailable", "error_type", fmt.Sprintf("%T", modelErr))
-			detail := "尚未配置模型。"
-			if errors.Is(modelErr, relay.ErrModel) {
-				detail = modelErr.Error()
+			failure := relay.Failure{Code: "model_not_configured", Message: "尚未配置模型。"}
+			switch {
+			case errors.Is(modelErr, relay.ErrModel):
+				failure = relay.Failure{Code: "model_unavailable", Message: relay.ErrModel.Error()}
+			case modelErr != nil:
+				failure = relay.DiagnoseFailure(modelErr)
+				if failure.Code == "" {
+					failure = relay.Failure{Code: "model_setup_failed", Message: "服务无法初始化当前模型。"}
+				}
 			}
-			return s.finish(ctx, j, state, "failed", detail)
+			return s.finish(ctx, j, state, "failed", formatRunFailure(j.turn, failure))
 		}
 		if err := stream(ctx, j, state, language); err != nil {
 			if ctx.Err() != nil {
@@ -166,10 +180,11 @@ func (s *Service) execute(ctx context.Context, j job, stream func(context.Contex
 				return s.finish(ctx, j, state, "interrupted", "有操作结果未知。请核对状态，再发送新消息继续。")
 			}
 			if errors.Is(err, ErrTokenQuota) {
-				return s.finish(ctx, j, state, "failed", ErrTokenQuota.Error())
+				failure := relay.Failure{Code: "token_quota_exceeded", Message: ErrTokenQuota.Error()}
+				return s.finish(ctx, j, state, "failed", formatRunFailure(j.turn, failure))
 			}
 			s.Log.WarnContext(ctx, "agent model or checkpoint failed", "error_type", fmt.Sprintf("%T", err))
-			return s.finish(ctx, j, state, "failed", "运行未完成。请检查模型或服务状态后重试。")
+			return s.finish(ctx, j, state, "failed", runFailureDetail(j.turn, err))
 		}
 		state.Complete = true
 		if err := s.save(ctx, j, state); err != nil {
@@ -323,7 +338,12 @@ func (state *checkpoint) recoverPending() bool {
 	return unknown
 }
 
-func writeCheckpoint(ctx context.Context, store *entstore.Store, tx *ent.Tx, j job, state *checkpoint) error {
+func writeCheckpoint(ctx context.Context, store *entstore.Store, tx *ent.Tx, j job, state *checkpoint) (err error) {
+	defer func() {
+		if err != nil && !errors.Is(err, context.Canceled) {
+			err = &checkpointError{cause: err}
+		}
+	}()
 	persisted := *state
 	persisted.ContextVersion++
 	persisted.History = redactKnowledgeCalls(state.History, state.PrivateToolCalls)
@@ -338,7 +358,7 @@ func writeCheckpoint(ctx context.Context, store *entstore.Store, tx *ent.Tx, j j
 		return err
 	}
 	if len(raw) > core.MaxStateBytes || len(state.PromptWindow) > core.MaxContextStateBytes {
-		return fmt.Errorf("agent context limit exceeded")
+		return errAgentContextLimit
 	}
 	if _, err := store.LockConversation(ctx, tx, j.conversation); err != nil {
 		return err
@@ -391,7 +411,11 @@ func withAttachments(body, raw, root string) (string, error) {
 		return "", err
 	}
 	for _, file := range files {
-		body += "\nAttachment: " + (agentfs.Target{Scheme: "local", Path: agentfs.SpaceRoot + file.Path}).String()
+		name := file.Path
+		if !blob.IsConversationFilePath(name) {
+			name = agentfs.SpaceRoot + name
+		}
+		body += "\nAttachment: " + (agentfs.Target{Scheme: "local", Path: name}).String()
 	}
 	return body, nil
 }
@@ -622,14 +646,15 @@ func (s *Service) assembleTools(j job) ([]tool.Tool, func() string) {
 	root := workspaceRoot(j.project)
 	workspace.Store(agentfs.WorkspaceCwd(j.cwd, root))
 	cwd := func() string { return workspace.Load().(string) }
-	remote := j.kind == "clara" && root == ""
+	remote := j.remoteWorkspaceAllowed()
+	planMode := j.inPlanMode()
 	workspaceOptions := s.workspaceOptions(j)
 	files := agentfs.Files{Store: s.Blobs, Devices: s.Devices, Account: j.account, LocalRoot: root, CwdSource: cwd,
-		RemoteAllowed: remote, WorkspaceOptions: workspaceOptions}
+		RemoteAllowed: remote, PinnedRemoteOnly: planMode, PlainMountPaths: j.kind == "ordinary", WorkspaceOptions: workspaceOptions}
 	tools := files.Tools().All()
 	tools = append(tools, s.listStorageTrashTool(j), s.restoreStorageTrashTool(j))
 	namespace := agentfs.Namespace{Store: s.Blobs, Account: j.account, Root: root, WorkspaceOptions: workspaceOptions}
-	tools = append(tools, agentfs.CommandToolWithNamespace(namespace, s.Devices, cwd, remote), s.searchTool(j.account, j.conversation),
+	tools = append(tools, agentfs.CommandToolWithNamespace(namespace, s.Devices, cwd, remote && !planMode), s.searchTool(j.account, j.conversation),
 		s.workspaceTool(j, cwd, func(value string) { workspace.Store(value) }))
 	if j.kind == "clara" {
 		tools = append(tools, s.Clara.messagingTools(j, cwd)...)
@@ -645,7 +670,7 @@ func (s *Service) assembleTools(j job) ([]tool.Tool, func() string) {
 	if j.kind == "ordinary" && !j.temporary {
 		tools = append(tools, s.goalTools(j)...)
 	}
-	if j.inPlanMode() {
+	if planMode {
 		tools = tool.PlanTools(tools)
 	}
 	return tools, cwd
@@ -656,11 +681,6 @@ func (s *Service) stream(ctx context.Context, j job, state *checkpoint, language
 }
 
 func (s *Service) streamConversation(ctx context.Context, j job, state *checkpoint, language model.LanguageModel, role agentRole) error {
-	if root := workspaceRoot(j.project); root != "" {
-		if err := s.Blobs.Mkdir(ctx, j.account, root, 0755, true); err != nil {
-			return err
-		}
-	}
 	tools, cwd := s.assembleTools(j)
 	return s.streamModel(ctx, j, state, language, tools, cwd, role)
 }
@@ -687,11 +707,11 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 	var nextWindow json.RawMessage
 	var childMemory atomic.Pointer[memoryChange]
 	var automaticOperation string
-	compactionModel := contextCompactionModel{LanguageModel: language, start: func(ctx context.Context) error {
+	startCompaction := func(ctx context.Context) error {
 		var err error
 		automaticOperation, err = s.startRunContextOperation(ctx, j, "compress")
 		return err
-	}}
+	}
 	editor := &contextEditor{
 		persist: func(rewrite *contextRewrite) error {
 			next := *state
@@ -871,7 +891,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			// Tools run after the assembled window is saved. Their context rewrites
 			// must use the saved anchors rather than replaying pending changes.
 			currentPrompt.memory = nil
-			p.compactionModel = compactionModel
+			p.startCompaction = startCompaction
 			if rewritten {
 				window = nil
 			}
@@ -1253,11 +1273,23 @@ func finishTurn(ctx context.Context, store *entstore.Store, tx *ent.Tx, j job, s
 	if err := releaseInputs(ctx, store, tx, j); err != nil {
 		return err
 	}
-	return insertEvent(ctx, store, tx, j.conversation, j.turn, "state", status)
+	change, err := store.AppendTimeline(ctx, tx, entstore.TimelineEvent{
+		ConversationID: j.conversation, TurnID: j.turn, Kind: "state", Body: status, CreatedAt: now(),
+	})
+	if err != nil {
+		return err
+	}
+	if status == "failed" && current.Kind == run.KindOrdinary && !chat.Temporary {
+		return recordExecutionFeedback(ctx, tx, chat, change, detail)
+	}
+	return nil
 }
 
 func modelCompactor(language model.LanguageModel) prompt.Compactor {
 	compact := prompt.Compactor{BudgetBytes: 1 << 20}
+	if language != nil {
+		compact.Model = contextCompactionModel{LanguageModel: language}
+	}
 	if limits, ok := language.(interface {
 		ModelLimits() (int64, int64, []string)
 	}); ok {

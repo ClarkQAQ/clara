@@ -14,44 +14,44 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file clara/v1/feedback.proto.
  */
 export const file_clara_v1_feedback: GenFile = /*@__PURE__*/
-  fileDesc("ChdjbGFyYS92MS9mZWVkYmFjay5wcm90bxIIY2xhcmEudjEi8gEKGUFkbWluTWVzc2FnZUZlZWRiYWNrRW50cnkSCgoCaWQYASABKAMSKwoHYWNjb3VudBgCIAEoCzIaLmNsYXJhLnYxLkFjY291bnRSZWZlcmVuY2USFwoPY29udmVyc2F0aW9uX2lkGAMgASgJEhoKEmNvbnZlcnNhdGlvbl90aXRsZRgEIAEoCRISCgptZXNzYWdlX2lkGAUgASgJEisKCGZlZWRiYWNrGAYgASgOMhkuY2xhcmEudjEuTWVzc2FnZUZlZWRiYWNrEhIKCmNyZWF0ZWRfYXQYByABKAMSEgoKdXBkYXRlZF9hdBgIIAEoAyKFAQoXRmVlZGJhY2tTbmFwc2hvdE1lc3NhZ2USCgoCaWQYASABKAkSDAoEcm9sZRgCIAEoCRIMCgR0ZXh0GAMgASgJEhAKCHJlcGx5X3RvGAQgASgJEhYKDnF1ZXN0aW9uX3F1b3RlGAUgASgJEhgKEGF0dGFjaG1lbnRfbmFtZXMYBiADKAkipwEKFEZlZWRiYWNrU25hcHNob3RUb29sEgwKBG5hbWUYASABKAkSEAoIY2F0ZWdvcnkYAiABKAkSDQoFbGFiZWwYAyABKAkSDgoGc3RhdHVzGAQgASgJEg0KBWlucHV0GAUgASgJEg4KBm91dHB1dBgGIAEoCRIXCg9pbnB1dF90cnVuY2F0ZWQYByABKAgSGAoQb3V0cHV0X3RydW5jYXRlZBgIIAEoCCK+AQoURmVlZGJhY2tTbmFwc2hvdEl0ZW0SEAoIcG9zaXRpb24YASABKAMSDwoHdHVybl9pZBgCIAEoCRISCgpjcmVhdGVkX2F0GAMgASgDEjQKB21lc3NhZ2UYBCABKAsyIS5jbGFyYS52MS5GZWVkYmFja1NuYXBzaG90TWVzc2FnZUgAEi4KBHRvb2wYBSABKAsyHi5jbGFyYS52MS5GZWVkYmFja1NuYXBzaG90VG9vbEgAQgkKB2NvbnRlbnQinQEKH0xpc3RBZG1pbk1lc3NhZ2VGZWVkYmFja1JlcXVlc3QSEgoKYWNjb3VudF9pZBgBIAEoCRIuCgZzdGF0dXMYAiABKA4yGS5jbGFyYS52MS5NZXNzYWdlRmVlZGJhY2tIAIgBARIMCgRmcm9tGAMgASgDEg0KBXVudGlsGAQgASgDEg4KBmN1cnNvchgFIAEoCUIJCgdfc3RhdHVzIm0KIExpc3RBZG1pbk1lc3NhZ2VGZWVkYmFja1Jlc3BvbnNlEjQKB2VudHJpZXMYASADKAsyIy5jbGFyYS52MS5BZG1pbk1lc3NhZ2VGZWVkYmFja0VudHJ5EhMKC25leHRfY3Vyc29yGAIgASgJIjwKHkdldEFkbWluTWVzc2FnZUZlZWRiYWNrUmVxdWVzdBIKCgJpZBgBIAEoAxIOCgZiZWZvcmUYAiABKAMimQEKH0dldEFkbWluTWVzc2FnZUZlZWRiYWNrUmVzcG9uc2USMgoFZW50cnkYASABKAsyIy5jbGFyYS52MS5BZG1pbk1lc3NhZ2VGZWVkYmFja0VudHJ5Ei0KBWl0ZW1zGAIgAygLMh4uY2xhcmEudjEuRmVlZGJhY2tTbmFwc2hvdEl0ZW0SEwoLbmV4dF9iZWZvcmUYAyABKANCK1opY2xhcmEtY2xvdWQvaW50ZXJuYWwvcnBjL2NsYXJhL3YxO2NsYXJhdjFiBnByb3RvMw", [file_clara_v1_conversations, file_clara_v1_observability]);
+  fileDesc("ChdjbGFyYS92MS9mZWVkYmFjay5wcm90bxIIY2xhcmEudjEigwIKGUFkbWluTWVzc2FnZUZlZWRiYWNrRW50cnkSCgoCaWQYASABKAMSKwoHYWNjb3VudBgCIAEoCzIaLmNsYXJhLnYxLkFjY291bnRSZWZlcmVuY2USFwoPY29udmVyc2F0aW9uX2lkGAMgASgJEhoKEmNvbnZlcnNhdGlvbl90aXRsZRgEIAEoCRISCgptZXNzYWdlX2lkGAUgASgJEisKCGZlZWRiYWNrGAYgASgOMhkuY2xhcmEudjEuTWVzc2FnZUZlZWRiYWNrEhIKCmNyZWF0ZWRfYXQYByABKAMSEgoKdXBkYXRlZF9hdBgIIAEoAxIPCgd0dXJuX2lkGAkgASgJIoUBChdGZWVkYmFja1NuYXBzaG90TWVzc2FnZRIKCgJpZBgBIAEoCRIMCgRyb2xlGAIgASgJEgwKBHRleHQYAyABKAkSEAoIcmVwbHlfdG8YBCABKAkSFgoOcXVlc3Rpb25fcXVvdGUYBSABKAkSGAoQYXR0YWNobWVudF9uYW1lcxgGIAMoCSKnAQoURmVlZGJhY2tTbmFwc2hvdFRvb2wSDAoEbmFtZRgBIAEoCRIQCghjYXRlZ29yeRgCIAEoCRINCgVsYWJlbBgDIAEoCRIOCgZzdGF0dXMYBCABKAkSDQoFaW5wdXQYBSABKAkSDgoGb3V0cHV0GAYgASgJEhcKD2lucHV0X3RydW5jYXRlZBgHIAEoCBIYChBvdXRwdXRfdHJ1bmNhdGVkGAggASgIIr4BChRGZWVkYmFja1NuYXBzaG90SXRlbRIQCghwb3NpdGlvbhgBIAEoAxIPCgd0dXJuX2lkGAIgASgJEhIKCmNyZWF0ZWRfYXQYAyABKAMSNAoHbWVzc2FnZRgEIAEoCzIhLmNsYXJhLnYxLkZlZWRiYWNrU25hcHNob3RNZXNzYWdlSAASLgoEdG9vbBgFIAEoCzIeLmNsYXJhLnYxLkZlZWRiYWNrU25hcHNob3RUb29sSABCCQoHY29udGVudCKdAQofTGlzdEFkbWluTWVzc2FnZUZlZWRiYWNrUmVxdWVzdBISCgphY2NvdW50X2lkGAEgASgJEi4KBnN0YXR1cxgCIAEoDjIZLmNsYXJhLnYxLk1lc3NhZ2VGZWVkYmFja0gAiAEBEgwKBGZyb20YAyABKAMSDQoFdW50aWwYBCABKAMSDgoGY3Vyc29yGAUgASgJQgkKB19zdGF0dXMibQogTGlzdEFkbWluTWVzc2FnZUZlZWRiYWNrUmVzcG9uc2USNAoHZW50cmllcxgBIAMoCzIjLmNsYXJhLnYxLkFkbWluTWVzc2FnZUZlZWRiYWNrRW50cnkSEwoLbmV4dF9jdXJzb3IYAiABKAkiPAoeR2V0QWRtaW5NZXNzYWdlRmVlZGJhY2tSZXF1ZXN0EgoKAmlkGAEgASgDEg4KBmJlZm9yZRgCIAEoAyKyAQofR2V0QWRtaW5NZXNzYWdlRmVlZGJhY2tSZXNwb25zZRIyCgVlbnRyeRgBIAEoCzIjLmNsYXJhLnYxLkFkbWluTWVzc2FnZUZlZWRiYWNrRW50cnkSLQoFaXRlbXMYAiADKAsyHi5jbGFyYS52MS5GZWVkYmFja1NuYXBzaG90SXRlbRITCgtuZXh0X2JlZm9yZRgDIAEoAxIXCg9leGVjdXRpb25fZXJyb3IYBCABKAlCK1opY2xhcmEtY2xvdWQvaW50ZXJuYWwvcnBjL2NsYXJhL3YxO2NsYXJhdjFiBnByb3RvMw", [file_clara_v1_conversations, file_clara_v1_observability]);
 
 /**
- * AdminMessageFeedbackEntry 是管理员可查看的消息反馈记录。
+ * AdminMessageFeedbackEntry 是管理员可查看的消息或执行反馈记录。
  *
  * @generated from message clara.v1.AdminMessageFeedbackEntry
  */
 export type AdminMessageFeedbackEntry = Message<"clara.v1.AdminMessageFeedbackEntry"> & {
   /**
-   * 反馈记录标识，用于读取快照详情。
+   * 反馈记录标识，用于读取详情。
    *
    * @generated from field: int64 id = 1;
    */
   id: bigint;
 
   /**
-   * 提交反馈的账号引用。
+   * 提交评价或执行发生时对应的账号。
    *
    * @generated from field: clara.v1.AccountReference account = 2;
    */
   account?: AccountReference | undefined;
 
   /**
-   * 被反馈消息所属的会话标识。
+   * 消息或执行轮次所属的会话标识。
    *
    * @generated from field: string conversation_id = 3;
    */
   conversationId: string;
 
   /**
-   * 记录中保存的会话标题。
+   * 手动评价时保存的会话标题。自动记录执行错误时为空。
    *
    * @generated from field: string conversation_title = 4;
    */
   conversationTitle: string;
 
   /**
-   * 被反馈的消息标识。
+   * 手动反馈对应的消息标识。自动记录执行错误时为空。
    *
    * @generated from field: string message_id = 5;
    */
@@ -77,6 +77,13 @@ export type AdminMessageFeedbackEntry = Message<"clara.v1.AdminMessageFeedbackEn
    * @generated from field: int64 updated_at = 8;
    */
   updatedAt: bigint;
+
+  /**
+   * 自动记录的执行错误所属轮次标识。手动反馈时为空。
+   *
+   * @generated from field: string turn_id = 9;
+   */
+  turnId: string;
 };
 
 /**
@@ -376,7 +383,7 @@ export const GetAdminMessageFeedbackRequestSchema: GenMessage<GetAdminMessageFee
   messageDesc(file_clara_v1_feedback, 6);
 
 /**
- * GetAdminMessageFeedbackResponse 返回反馈记录及按顺序排列的一页快照。
+ * GetAdminMessageFeedbackResponse 返回反馈记录及一页手动评价快照或执行错误详情。
  *
  * @generated from message clara.v1.GetAdminMessageFeedbackResponse
  */
@@ -389,7 +396,7 @@ export type GetAdminMessageFeedbackResponse = Message<"clara.v1.GetAdminMessageF
   entry?: AdminMessageFeedbackEntry | undefined;
 
   /**
-   * 当前页快照条目，按位置升序排列，最多 25 条。
+   * 当前页快照条目，按位置升序排列，最多 25 条。执行错误记录无快照。
    *
    * @generated from field: repeated clara.v1.FeedbackSnapshotItem items = 2;
    */
@@ -401,6 +408,13 @@ export type GetAdminMessageFeedbackResponse = Message<"clara.v1.GetAdminMessageF
    * @generated from field: int64 next_before = 3;
    */
   nextBefore: bigint;
+
+  /**
+   * 自动记录的执行错误详情。手动反馈时为空。
+   *
+   * @generated from field: string execution_error = 4;
+   */
+  executionError: string;
 };
 
 /**

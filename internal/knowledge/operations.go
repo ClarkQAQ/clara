@@ -154,7 +154,7 @@ func (s *Service) mutate(ctx context.Context, tx *ent.Tx, writer *blob.Knowledge
 		if in.Description != nil {
 			description = *in.Description
 		}
-		space, err := s.updateSpace(ctx, tx, writer, actor, in.SpaceID, name, description, in.BaseMetadataRevision)
+		space, err := s.updateSpace(ctx, tx, writer, actor, in.SpaceID, name, description, in.BaseMetadataRevision, nil)
 		if err != nil {
 			return result, err
 		}

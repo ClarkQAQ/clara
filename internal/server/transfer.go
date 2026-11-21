@@ -28,6 +28,16 @@ func (s *Server) resolveTransferTarget(ctx context.Context, account string, targ
 	limit := s.Blobs.MaxFileBytes()
 	switch target.Kind {
 	case "file":
+	case "conversation_upload":
+		if !blob.IsConversationUploadPath(name) {
+			return resolvedTransfer{}, fs.ErrInvalid
+		}
+		scope = blob.ConversationFiles
+	case "conversation_file":
+		if !blob.IsConversationFilePath(name) {
+			return resolvedTransfer{}, fs.ErrInvalid
+		}
+		scope = blob.ConversationFiles
 	case "sticker":
 		scope = blob.Stickers
 	case "index":
@@ -35,6 +45,8 @@ func (s *Server) resolveTransferTarget(ctx context.Context, account string, targ
 		limit = s.Blobs.Scope(scope).MaxIndexDocumentBytes()
 	case "instructions":
 		scope, name = blob.Instructions, blob.InstructionsPath
+	case "resident_instructions":
+		scope, name = blob.ResidentInstructions, blob.InstructionsPath
 	case "instructions_backup":
 		scope, name = blob.LegacyInstructions, blob.InstructionsPath
 	case "memory":
@@ -52,7 +64,11 @@ func (s *Server) resolveTransferTarget(ctx context.Context, account string, targ
 	default:
 		return resolvedTransfer{}, fs.ErrInvalid
 	}
-	name, err := blob.Clean(name)
+	clean := blob.Clean
+	if scope == blob.Index {
+		clean = blob.CleanIndexDocumentPath
+	}
+	name, err := clean(name)
 	if err != nil {
 		return resolvedTransfer{}, err
 	}

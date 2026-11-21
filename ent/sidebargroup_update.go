@@ -150,6 +150,27 @@ func (_u *SidebarGroupUpdate) SetNillableWorkspaceAccess(v *bool) *SidebarGroupU
 	return _u
 }
 
+// SetWorkspaceFolderID sets the "workspace_folder_id" field.
+func (_u *SidebarGroupUpdate) SetWorkspaceFolderID(v int64) *SidebarGroupUpdate {
+	_u.mutation.ResetWorkspaceFolderID()
+	_u.mutation.SetWorkspaceFolderID(v)
+	return _u
+}
+
+// SetNillableWorkspaceFolderID sets the "workspace_folder_id" field if the given value is not nil.
+func (_u *SidebarGroupUpdate) SetNillableWorkspaceFolderID(v *int64) *SidebarGroupUpdate {
+	if v != nil {
+		_u.SetWorkspaceFolderID(*v)
+	}
+	return _u
+}
+
+// AddWorkspaceFolderID adds value to the "workspace_folder_id" field.
+func (_u *SidebarGroupUpdate) AddWorkspaceFolderID(v int64) *SidebarGroupUpdate {
+	_u.mutation.AddWorkspaceFolderID(v)
+	return _u
+}
+
 // SetKnowledgeReferences sets the "knowledge_references" field.
 func (_u *SidebarGroupUpdate) SetKnowledgeReferences(v jsontext.Value) *SidebarGroupUpdate {
 	_u.mutation.SetKnowledgeReferences(v)
@@ -260,6 +281,12 @@ func (_u *SidebarGroupUpdate) sqlSave(ctx context.Context) (_node int, err error
 	}
 	if value, ok := _u.mutation.WorkspaceAccess(); ok {
 		_spec.SetField(sidebargroup.FieldWorkspaceAccess, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.WorkspaceFolderID(); ok {
+		_spec.SetField(sidebargroup.FieldWorkspaceFolderID, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedWorkspaceFolderID(); ok {
+		_spec.AddField(sidebargroup.FieldWorkspaceFolderID, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.KnowledgeReferences(); ok {
 		_spec.SetField(sidebargroup.FieldKnowledgeReferences, field.TypeJSON, value)
@@ -442,6 +469,27 @@ func (_u *SidebarGroupUpdateOne) SetNillableWorkspaceAccess(v *bool) *SidebarGro
 	return _u
 }
 
+// SetWorkspaceFolderID sets the "workspace_folder_id" field.
+func (_u *SidebarGroupUpdateOne) SetWorkspaceFolderID(v int64) *SidebarGroupUpdateOne {
+	_u.mutation.ResetWorkspaceFolderID()
+	_u.mutation.SetWorkspaceFolderID(v)
+	return _u
+}
+
+// SetNillableWorkspaceFolderID sets the "workspace_folder_id" field if the given value is not nil.
+func (_u *SidebarGroupUpdateOne) SetNillableWorkspaceFolderID(v *int64) *SidebarGroupUpdateOne {
+	if v != nil {
+		_u.SetWorkspaceFolderID(*v)
+	}
+	return _u
+}
+
+// AddWorkspaceFolderID adds value to the "workspace_folder_id" field.
+func (_u *SidebarGroupUpdateOne) AddWorkspaceFolderID(v int64) *SidebarGroupUpdateOne {
+	_u.mutation.AddWorkspaceFolderID(v)
+	return _u
+}
+
 // SetKnowledgeReferences sets the "knowledge_references" field.
 func (_u *SidebarGroupUpdateOne) SetKnowledgeReferences(v jsontext.Value) *SidebarGroupUpdateOne {
 	_u.mutation.SetKnowledgeReferences(v)
@@ -582,6 +630,12 @@ func (_u *SidebarGroupUpdateOne) sqlSave(ctx context.Context) (_node *SidebarGro
 	}
 	if value, ok := _u.mutation.WorkspaceAccess(); ok {
 		_spec.SetField(sidebargroup.FieldWorkspaceAccess, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.WorkspaceFolderID(); ok {
+		_spec.SetField(sidebargroup.FieldWorkspaceFolderID, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedWorkspaceFolderID(); ok {
+		_spec.AddField(sidebargroup.FieldWorkspaceFolderID, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.KnowledgeReferences(); ok {
 		_spec.SetField(sidebargroup.FieldKnowledgeReferences, field.TypeJSON, value)

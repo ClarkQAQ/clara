@@ -1023,6 +1023,33 @@
         ]
       }
     },
+    "/clara.v1.CloudService/CreateSSHKey": {
+      "post": {
+        "summary": "CreateSSHKey 生成一把当前账号专属的 SSH 密钥，返回公钥。",
+        "operationId": "CloudService_CreateSSHKey",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CreateSSHKeyResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1CreateSSHKeyRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
     "/clara.v1.CloudService/DeleteAccount": {
       "post": {
         "summary": "DeleteAccount 删除指定账号。",
@@ -1159,6 +1186,33 @@
         ]
       }
     },
+    "/clara.v1.CloudService/DeleteDevice": {
+      "post": {
+        "summary": "DeleteDevice 删除当前账号未被引用的 SSH 连接。",
+        "operationId": "CloudService_DeleteDevice",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DeleteDeviceResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1DeleteDeviceRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
     "/clara.v1.CloudService/DeleteFile": {
       "post": {
         "summary": "DeleteFile 删除工作空间文件或目录。",
@@ -1178,6 +1232,33 @@
             "required": true,
             "schema": {
               "$ref": "#/definitions/v1DeleteFileRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
+    "/clara.v1.CloudService/DeleteFiles": {
+      "post": {
+        "summary": "DeleteFiles 将选中的工作空间或对话条目移入回收站。",
+        "operationId": "CloudService_DeleteFiles",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DeleteFilesResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1DeleteFilesRequest"
             }
           }
         ],
@@ -1234,6 +1315,33 @@
             "required": true,
             "schema": {
               "$ref": "#/definitions/v1DeleteModelChannelRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
+    "/clara.v1.CloudService/DeleteSSHKey": {
+      "post": {
+        "summary": "DeleteSSHKey 删除当前账号一把未被 SSH 连接引用的密钥。",
+        "operationId": "CloudService_DeleteSSHKey",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DeleteSSHKeyResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1DeleteSSHKeyRequest"
             }
           }
         ],
@@ -1646,7 +1754,7 @@
     },
     "/clara.v1.CloudService/GetAdminMessageFeedback": {
       "post": {
-        "summary": "GetAdminMessageFeedback 读取指定消息反馈的快照和相关详情。",
+        "summary": "GetAdminMessageFeedback 读取手动评价的快照或执行错误的详情。",
         "description": "需要管理员权限。",
         "operationId": "CloudService_GetAdminMessageFeedback",
         "responses": {
@@ -2167,7 +2275,7 @@
     },
     "/clara.v1.CloudService/ListAdminMessageFeedback": {
       "post": {
-        "summary": "ListAdminMessageFeedback 分页查询账号提交的消息反馈。",
+        "summary": "ListAdminMessageFeedback 分页查询手动评价和系统记录的执行错误。",
         "description": "需要管理员权限。",
         "operationId": "CloudService_ListAdminMessageFeedback",
         "responses": {
@@ -2329,6 +2437,33 @@
         ]
       }
     },
+    "/clara.v1.CloudService/ListConversationFiles": {
+      "post": {
+        "summary": "ListConversationFiles 列出对话中发送或收到的文件。",
+        "operationId": "CloudService_ListConversationFiles",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListConversationFilesResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1ListConversationFilesRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
     "/clara.v1.CloudService/ListConversations": {
       "post": {
         "summary": "ListConversations 列出当前账号可见的会话。",
@@ -2358,7 +2493,7 @@
     },
     "/clara.v1.CloudService/ListDevices": {
       "post": {
-        "summary": "ListDevices 列出当前账号配置的 SSH 设备。",
+        "summary": "ListDevices 列出当前账号的 SSH 连接及公钥。",
         "operationId": "CloudService_ListDevices",
         "responses": {
           "200": {
@@ -2835,7 +2970,7 @@
     },
     "/clara.v1.CloudService/ProbeDevice": {
       "post": {
-        "summary": "ProbeDevice 探测指定设备的连接状态及主机指纹。",
+        "summary": "ProbeDevice 测试当前账号的 SSH 连接及其完整链路。",
         "operationId": "CloudService_ProbeDevice",
         "responses": {
           "200": {
@@ -3650,6 +3785,33 @@
         ]
       }
     },
+    "/clara.v1.CloudService/SetDeviceEnabled": {
+      "post": {
+        "summary": "SetDeviceEnabled 启用或停用当前账号的 SSH 连接。",
+        "operationId": "CloudService_SetDeviceEnabled",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1SetDeviceEnabledResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1SetDeviceEnabledRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
     "/clara.v1.CloudService/SetGoal": {
       "post": {
         "summary": "SetGoal 为普通会话创建、暂停、恢复或停止目标。",
@@ -4261,7 +4423,7 @@
     },
     "/clara.v1.KnowledgeSpacesService/ApplyPageSteps": {
       "post": {
-        "summary": "ApplyPageSteps 校验并提交基于指定版本的幂等编辑步骤。",
+        "summary": "ApplyPageSteps 校验并提交基于指定版本的幂等编辑步骤或 Markdown 原文。",
         "operationId": "KnowledgeSpacesService_ApplyPageSteps",
         "responses": {
           "200": {
@@ -4477,7 +4639,7 @@
     },
     "/clara.v1.KnowledgeSpacesService/GetSpace": {
       "post": {
-        "summary": "GetSpace 读取可访问的资料空间和当前成员角色。",
+        "summary": "GetSpace 读取可访问的资料空间、正文和当前成员角色。",
         "operationId": "KnowledgeSpacesService_GetSpace",
         "responses": {
           "200": {
@@ -4964,7 +5126,7 @@
     },
     "/clara.v1.KnowledgeSpacesService/UpdateSpace": {
       "post": {
-        "summary": "UpdateSpace 修改资料空间的名称和描述。",
+        "summary": "UpdateSpace 修改资料空间的名称、描述和 Markdown 正文。",
         "operationId": "KnowledgeSpacesService_UpdateSpace",
         "responses": {
           "200": {
@@ -5131,10 +5293,10 @@
         "id": {
           "type": "string",
           "format": "int64",
-          "title": "反馈记录标识，用于读取快照详情。"
+          "title": "反馈记录标识，用于读取详情。"
         },
         "account": {
-          "title": "提交反馈的账号引用。",
+          "title": "提交评价或执行发生时对应的账号。",
           "allOf": [
             {
               "$ref": "#/definitions/v1AccountReference"
@@ -5143,15 +5305,15 @@
         },
         "conversationId": {
           "type": "string",
-          "title": "被反馈消息所属的会话标识。"
+          "title": "消息或执行轮次所属的会话标识。"
         },
         "conversationTitle": {
           "type": "string",
-          "title": "记录中保存的会话标题。"
+          "title": "手动评价时保存的会话标题。自动记录执行错误时为空。"
         },
         "messageId": {
           "type": "string",
-          "title": "被反馈的消息标识。"
+          "title": "手动反馈对应的消息标识。自动记录执行错误时为空。"
         },
         "feedback": {
           "title": "当前记录的反馈状态。",
@@ -5170,9 +5332,13 @@
           "type": "string",
           "format": "int64",
           "title": "最近更新时间，Unix 毫秒时间戳。"
+        },
+        "turnId": {
+          "type": "string",
+          "title": "自动记录的执行错误所属轮次标识。手动反馈时为空。"
         }
       },
-      "title": "AdminMessageFeedbackEntry 是管理员可查看的消息反馈记录。"
+      "title": "AdminMessageFeedbackEntry 是管理员可查看的消息或执行反馈记录。"
     },
     "v1AnswerQuestionRequest": {
       "type": "object",
@@ -5347,6 +5513,10 @@
           "items": {
             "type": "string"
           }
+        },
+        "markdown": {
+          "type": "string",
+          "title": "Markdown 原文，与 steps_json 互斥。显式传入空字符串会清空正文。"
         }
       }
     },
@@ -6517,6 +6687,38 @@
       },
       "title": "最近一次记录的轮次模型用量。"
     },
+    "v1ConversationFile": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "size": {
+          "type": "string",
+          "format": "int64"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "int64"
+        },
+        "conversationId": {
+          "type": "string"
+        },
+        "conversationTitle": {
+          "type": "string"
+        },
+        "conversationDeleted": {
+          "type": "boolean"
+        }
+      },
+      "title": "ConversationFile 描述账号在对话中发送或收到的文件。"
+    },
     "v1ConversationWorkspaceChanges": {
       "type": "object",
       "properties": {
@@ -6848,6 +7050,22 @@
       },
       "title": "CreateRequestLogExportResponse 返回一次性 JSONL 下载链接。"
     },
+    "v1CreateSSHKeyRequest": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        }
+      }
+    },
+    "v1CreateSSHKeyResponse": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "$ref": "#/definitions/v1SSHKey"
+        }
+      }
+    },
     "v1DelegationCallback": {
       "type": "object",
       "properties": {
@@ -6983,6 +7201,10 @@
         "id": {
           "type": "string",
           "title": "要删除的普通会话 ID。"
+        },
+        "deleteFiles": {
+          "type": "boolean",
+          "title": "同时将此会话的文件移入回收站。显式提供时记住选项。"
         }
       },
       "title": "删除普通会话。"
@@ -6990,6 +7212,17 @@
     "v1DeleteConversationResponse": {
       "type": "object",
       "title": "会话已删除。"
+    },
+    "v1DeleteDeviceRequest": {
+      "type": "object",
+      "properties": {
+        "alias": {
+          "type": "string"
+        }
+      }
+    },
+    "v1DeleteDeviceResponse": {
+      "type": "object"
     },
     "v1DeleteFileRequest": {
       "type": "object",
@@ -7008,6 +7241,40 @@
     "v1DeleteFileResponse": {
       "type": "object",
       "title": "DeleteFileResponse 确认删除成功。"
+    },
+    "v1DeleteFileTarget": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "recursive": {
+          "type": "boolean"
+        },
+        "conversationFile": {
+          "type": "boolean"
+        }
+      },
+      "title": "DeleteFileTarget 按 ID 和路径指定删除的文件或目录。"
+    },
+    "v1DeleteFilesRequest": {
+      "type": "object",
+      "properties": {
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1DeleteFileTarget"
+          }
+        }
+      },
+      "title": "DeleteFilesRequest 将选中的条目同时移入回收站。"
+    },
+    "v1DeleteFilesResponse": {
+      "type": "object"
     },
     "v1DeleteManagedModelRequest": {
       "type": "object",
@@ -7036,6 +7303,17 @@
     "v1DeleteModelChannelResponse": {
       "type": "object",
       "title": "DeleteModelChannelResponse 确认渠道删除成功。"
+    },
+    "v1DeleteSSHKeyRequest": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        }
+      }
+    },
+    "v1DeleteSSHKeyResponse": {
+      "type": "object"
     },
     "v1DeleteSidebarGroupRequest": {
       "type": "object",
@@ -7083,11 +7361,11 @@
         },
         "fingerprint": {
           "type": "string",
-          "title": "可信主机公钥指纹，格式为 SHA256:\u003c指纹\u003e。"
+          "title": "主机公钥指纹，格式为 SHA256:\u003c指纹\u003e。首次 SSH 握手可自动记录。"
         },
         "enabled": {
           "type": "boolean",
-          "title": "是否允许 Clara 访问设备。保存时可传 false 和空地址，仅停用现有设备。"
+          "title": "启用后，账号下的 Clara 和对话 Agent 可以使用。保存时可传 false 和空地址，仅停用现有连接。"
         },
         "checkedAt": {
           "type": "string",
@@ -7096,10 +7374,26 @@
         },
         "connected": {
           "type": "boolean",
-          "title": "最近一次 SFTP 探测是否成功。"
+          "title": "最近一次到目标的 SFTP 探测是否成功。"
+        },
+        "keyId": {
+          "type": "string",
+          "title": "登录使用的账户 SSH 密钥 ID。创建时留空会选用账户默认密钥。"
+        },
+        "jumpAlias": {
+          "type": "string",
+          "title": "同一账户的上游 SSH 连接别名。留空时直连。"
+        },
+        "probeFailure": {
+          "type": "string",
+          "title": "最近一次探测失败的阶段，与 ProbeDeviceResponse.failure 一致。"
+        },
+        "probeFailureAlias": {
+          "type": "string",
+          "title": "最近一次探测失败所在的连接别名。"
         }
       },
-      "title": "Device 描述账号的 SSH 设备配置及最近一次探测结果。"
+      "title": "Device 描述账号的 SSH 连接及最近一次探测结果。"
     },
     "v1DiscardTemporaryConversationRequest": {
       "type": "object",
@@ -7423,6 +7717,10 @@
         "entryId": {
           "type": "string",
           "title": "共享管理使用的稳定条目 ID。"
+        },
+        "id": {
+          "type": "string",
+          "title": "删除操作使用的稳定条目 ID。"
         }
       },
       "title": "File 描述账号工作空间中的文件或目录。"
@@ -7645,15 +7943,19 @@
             "type": "object",
             "$ref": "#/definitions/v1FeedbackSnapshotItem"
           },
-          "title": "当前页快照条目，按位置升序排列，最多 25 条。"
+          "title": "当前页快照条目，按位置升序排列，最多 25 条。执行错误记录无快照。"
         },
         "nextBefore": {
           "type": "string",
           "format": "int64",
           "title": "读取较早一页时传给 before。为 0 时无更早条目。"
+        },
+        "executionError": {
+          "type": "string",
+          "title": "自动记录的执行错误详情。手动反馈时为空。"
         }
       },
-      "title": "GetAdminMessageFeedbackResponse 返回反馈记录及按顺序排列的一页快照。"
+      "title": "GetAdminMessageFeedbackResponse 返回反馈记录及一页手动评价快照或执行错误详情。"
     },
     "v1GetAuthMethodsRequest": {
       "type": "object",
@@ -8651,6 +8953,10 @@
         "metadataRevision": {
           "type": "string",
           "format": "int64"
+        },
+        "markdown": {
+          "type": "string",
+          "title": "详情和更新响应包含 space.md 的正文。"
         }
       }
     },
@@ -8952,6 +9258,34 @@
       },
       "title": "执行状态、未读进度和预览摘要列表。"
     },
+    "v1ListConversationFilesRequest": {
+      "type": "object",
+      "properties": {
+        "term": {
+          "type": "string",
+          "title": "按名称或来源对话标题搜索。"
+        },
+        "pageToken": {
+          "type": "string",
+          "title": "留空时读取第一页。"
+        }
+      }
+    },
+    "v1ListConversationFilesResponse": {
+      "type": "object",
+      "properties": {
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ConversationFile"
+          }
+        },
+        "nextPageToken": {
+          "type": "string"
+        }
+      }
+    },
     "v1ListConversationsRequest": {
       "type": "object",
       "title": "列出当前账号的持久会话。"
@@ -8972,7 +9306,7 @@
     },
     "v1ListDevicesRequest": {
       "type": "object",
-      "title": "ListDevicesRequest 请求列出当前账号的设备和服务的 SSH 公钥。"
+      "title": "ListDevicesRequest 请求列出当前账号的 SSH 连接和密钥。"
     },
     "v1ListDevicesResponse": {
       "type": "object",
@@ -8987,10 +9321,18 @@
         },
         "publicKey": {
           "type": "string",
-          "title": "authorized_keys 格式的服务 SSH 公钥。服务未配置 SSH 密钥时为空。"
+          "title": "authorized_keys 格式的账户默认公钥。"
+        },
+        "sshKeys": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1SSHKey"
+          },
+          "title": "按创建时间排序的账户 SSH 密钥，第一项为默认密钥。"
         }
       },
-      "title": "ListDevicesResponse 返回设备列表和安装在远程主机上的公钥。"
+      "title": "ListDevicesResponse 返回 SSH 连接和可安装到远程主机的公钥。"
     },
     "v1ListFilesRequest": {
       "type": "object",
@@ -9680,11 +10022,12 @@
       "enum": [
         "MESSAGE_FEEDBACK_UNSPECIFIED",
         "MESSAGE_FEEDBACK_POSITIVE",
-        "MESSAGE_FEEDBACK_NEGATIVE"
+        "MESSAGE_FEEDBACK_NEGATIVE",
+        "MESSAGE_FEEDBACK_EXECUTION_ERROR"
       ],
       "default": "MESSAGE_FEEDBACK_UNSPECIFIED",
-      "description": "- MESSAGE_FEEDBACK_UNSPECIFIED: 未评价。更新时使用此值可清除评价。\n - MESSAGE_FEEDBACK_POSITIVE: 正面评价。\n - MESSAGE_FEEDBACK_NEGATIVE: 负面评价。",
-      "title": "当前账号对一条普通会话消息的评价。"
+      "description": "- MESSAGE_FEEDBACK_UNSPECIFIED: 未评价。更新时使用此值可清除评价。\n - MESSAGE_FEEDBACK_POSITIVE: 正面评价。\n - MESSAGE_FEEDBACK_NEGATIVE: 负面评价。\n - MESSAGE_FEEDBACK_EXECUTION_ERROR: 系统自动记录的执行错误。",
+      "title": "普通会话消息或执行轮次的评价。"
     },
     "v1MessageQueue": {
       "type": "object",
@@ -10110,6 +10453,10 @@
           "type": "string",
           "format": "int64",
           "title": "消息编辑器设置当前版本。"
+        },
+        "deleteConversationFiles": {
+          "type": "boolean",
+          "title": "上次确认删除对话时是否选择同时删除文件。"
         }
       },
       "title": "当前账号各类偏好及其独立的变更版本。"
@@ -10122,17 +10469,25 @@
           "title": "设备别名。"
         }
       },
-      "title": "ProbeDeviceRequest 指定要尝试连接的已启用设备。"
+      "title": "ProbeDeviceRequest 指定要测试的 SSH 连接。"
     },
     "v1ProbeDeviceResponse": {
       "type": "object",
       "properties": {
         "connected": {
           "type": "boolean",
-          "title": "为 true 时表示设备通过主机指纹校验且 SFTP 连接成功。"
+          "title": "为 true 时表示主机指纹校验以及 SSH 认证成功，并且目标支持 SFTP。"
+        },
+        "failure": {
+          "type": "string",
+          "title": "失败阶段。可能为 configuration、jump-auth、forward、target-auth 或 sftp。"
+        },
+        "failureAlias": {
+          "type": "string",
+          "title": "失败所在的连接别名。转发失败时是发起转发的上游连接。"
         }
       },
-      "title": "ProbeDeviceResponse 返回本次 SFTP 探测结果。"
+      "title": "ProbeDeviceResponse 返回到目标的 SFTP 探测结果。"
     },
     "v1ProjectKnowledgeSources": {
       "type": "object",
@@ -10255,6 +10610,10 @@
               "$ref": "#/definitions/v1Device"
             }
           ]
+        },
+        "createOnly": {
+          "type": "boolean",
+          "title": "为 true 时仅创建新连接，别名已存在时返回 AlreadyExists。"
         }
       },
       "title": "PutDeviceRequest 按设备别名创建、更新或停用设备。"
@@ -11009,6 +11368,30 @@
       },
       "title": "RunAutomationNowResponse 返回本次安排的自动化执行标识。"
     },
+    "v1SSHKey": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "publicKey": {
+          "type": "string",
+          "title": "authorized_keys 格式的公钥。"
+        },
+        "fingerprint": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "int64",
+          "title": "创建时间，Unix 毫秒时间戳。"
+        }
+      },
+      "title": "SSHKey 描述公钥认证使用的账户密钥。"
+    },
     "v1SaveTemporaryConversationRequest": {
       "type": "object",
       "properties": {
@@ -11442,6 +11825,20 @@
       },
       "title": "更新外观或模型偏好后的会话。"
     },
+    "v1SetDeviceEnabledRequest": {
+      "type": "object",
+      "properties": {
+        "alias": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean"
+        }
+      }
+    },
+    "v1SetDeviceEnabledResponse": {
+      "type": "object"
+    },
     "v1SetGoalRequest": {
       "type": "object",
       "properties": {
@@ -11659,10 +12056,6 @@
           "type": "boolean",
           "title": "分组是否置顶。更新时省略则保留原值。"
         },
-        "workspaceAccess": {
-          "type": "boolean",
-          "title": "分组会话是否可访问账号工作空间。更新时省略则保留原值。"
-        },
         "knowledgeSources": {
           "title": "更新时省略则保留项目关联的空间。传空列表则清除。",
           "allOf": [
@@ -11670,6 +12063,14 @@
               "$ref": "#/definitions/v1ProjectKnowledgeSources"
             }
           ]
+        },
+        "folderEntryId": {
+          "type": "string",
+          "title": "项目工作目录的文件条目 ID。更新时省略则保留原值。"
+        },
+        "folderPath": {
+          "type": "string",
+          "title": "项目工作目录在「文件」中的路径。由服务端填写。"
         }
       },
       "title": "用于组织会话和配置项目工作空间的侧栏分组。"
@@ -11983,6 +12384,10 @@
         "text": {
           "type": "string",
           "title": "使用账号当前语音朗读的文本。"
+        },
+        "conversationId": {
+          "type": "string",
+          "title": "语音所属的对话 ID。"
         }
       },
       "title": "SynthesizeSpeechRequest 指定要合成语音的文本。"
@@ -11992,7 +12397,7 @@
       "properties": {
         "path": {
           "type": "string",
-          "title": "生成的 WAV 文件路径。"
+          "title": "生成的对话文件路径，包含稳定的文件 ID。"
         }
       },
       "title": "SynthesizeSpeechResponse 返回合成音频的工作空间位置。"
@@ -12377,6 +12782,10 @@
         "baseMetadataRevision": {
           "type": "string",
           "format": "int64"
+        },
+        "markdown": {
+          "type": "string",
+          "title": "提供正文时须传入基准版本。省略保留原文，显式空字符串清空正文。"
         }
       }
     },

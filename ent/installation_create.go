@@ -22,6 +22,20 @@ type InstallationCreate struct {
 	conflict []sql.ConflictOption
 }
 
+// SetConversationFilesMigrated sets the "conversation_files_migrated" field.
+func (_c *InstallationCreate) SetConversationFilesMigrated(v bool) *InstallationCreate {
+	_c.mutation.SetConversationFilesMigrated(v)
+	return _c
+}
+
+// SetNillableConversationFilesMigrated sets the "conversation_files_migrated" field if the given value is not nil.
+func (_c *InstallationCreate) SetNillableConversationFilesMigrated(v *bool) *InstallationCreate {
+	if v != nil {
+		_c.SetConversationFilesMigrated(*v)
+	}
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *InstallationCreate) SetID(v string) *InstallationCreate {
 	_c.mutation.SetID(v)
@@ -35,6 +49,7 @@ func (_c *InstallationCreate) Mutation() *InstallationMutation {
 
 // Save creates the Installation in the database.
 func (_c *InstallationCreate) Save(ctx context.Context) (*Installation, error) {
+	_c.defaults()
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -60,8 +75,19 @@ func (_c *InstallationCreate) ExecX(ctx context.Context) {
 	}
 }
 
+// defaults sets the default values of the builder before save.
+func (_c *InstallationCreate) defaults() {
+	if _, ok := _c.mutation.ConversationFilesMigrated(); !ok {
+		v := installation.DefaultConversationFilesMigrated
+		_c.mutation.SetConversationFilesMigrated(v)
+	}
+}
+
 // check runs all checks and user-defined validators on the builder.
 func (_c *InstallationCreate) check() error {
+	if _, ok := _c.mutation.ConversationFilesMigrated(); !ok {
+		return &ValidationError{Name: "conversation_files_migrated", err: errors.New(`ent: missing required field "Installation.conversation_files_migrated"`)}
+	}
 	if v, ok := _c.mutation.ID(); ok {
 		if err := installation.IDValidator(v); err != nil {
 			return &ValidationError{Name: "id", err: fmt.Errorf(`ent: validator failed for field "Installation.id": %w`, err)}
@@ -103,6 +129,10 @@ func (_c *InstallationCreate) createSpec() (*Installation, *sqlgraph.CreateSpec)
 		_node.ID = id
 		_spec.ID.Value = id
 	}
+	if value, ok := _c.mutation.ConversationFilesMigrated(); ok {
+		_spec.SetField(installation.FieldConversationFilesMigrated, field.TypeBool, value)
+		_node.ConversationFilesMigrated = value
+	}
 	return _node, _spec
 }
 
@@ -110,11 +140,17 @@ func (_c *InstallationCreate) createSpec() (*Installation, *sqlgraph.CreateSpec)
 // of the `INSERT` statement. For example:
 //
 //	client.Installation.Create().
+//		SetConversationFilesMigrated(v).
 //		OnConflict(
 //			// Update the row with the new values
 //			// the was proposed for insertion.
 //			sql.ResolveWithNewValues(),
 //		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.InstallationUpsert) {
+//			SetConversationFilesMigrated(v+v).
+//		}).
 //		Exec(ctx)
 func (_c *InstallationCreate) OnConflict(opts ...sql.ConflictOption) *InstallationUpsertOne {
 	_c.conflict = opts
@@ -148,6 +184,18 @@ type (
 		*sql.UpdateSet
 	}
 )
+
+// SetConversationFilesMigrated sets the "conversation_files_migrated" field.
+func (u *InstallationUpsert) SetConversationFilesMigrated(v bool) *InstallationUpsert {
+	u.Set(installation.FieldConversationFilesMigrated, v)
+	return u
+}
+
+// UpdateConversationFilesMigrated sets the "conversation_files_migrated" field to the value that was provided on create.
+func (u *InstallationUpsert) UpdateConversationFilesMigrated() *InstallationUpsert {
+	u.SetExcluded(installation.FieldConversationFilesMigrated)
+	return u
+}
 
 // UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
 // Using this option is equivalent to using:
@@ -195,6 +243,20 @@ func (u *InstallationUpsertOne) Update(set func(*InstallationUpsert)) *Installat
 		set(&InstallationUpsert{UpdateSet: update})
 	}))
 	return u
+}
+
+// SetConversationFilesMigrated sets the "conversation_files_migrated" field.
+func (u *InstallationUpsertOne) SetConversationFilesMigrated(v bool) *InstallationUpsertOne {
+	return u.Update(func(s *InstallationUpsert) {
+		s.SetConversationFilesMigrated(v)
+	})
+}
+
+// UpdateConversationFilesMigrated sets the "conversation_files_migrated" field to the value that was provided on create.
+func (u *InstallationUpsertOne) UpdateConversationFilesMigrated() *InstallationUpsertOne {
+	return u.Update(func(s *InstallationUpsert) {
+		s.UpdateConversationFilesMigrated()
+	})
 }
 
 // Exec executes the query.
@@ -254,6 +316,7 @@ func (_c *InstallationCreateBulk) Save(ctx context.Context) ([]*Installation, er
 	for i := range _c.builders {
 		func(i int, root context.Context) {
 			builder := _c.builders[i]
+			builder.defaults()
 			var mut Mutator = MutateFunc(func(ctx context.Context, m Mutation) (Value, error) {
 				mutation, ok := m.(*InstallationMutation)
 				if !ok {
@@ -329,6 +392,11 @@ func (_c *InstallationCreateBulk) ExecX(ctx context.Context) {
 //			// the was proposed for insertion.
 //			sql.ResolveWithNewValues(),
 //		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.InstallationUpsert) {
+//			SetConversationFilesMigrated(v+v).
+//		}).
 //		Exec(ctx)
 func (_c *InstallationCreateBulk) OnConflict(opts ...sql.ConflictOption) *InstallationUpsertBulk {
 	_c.conflict = opts
@@ -404,6 +472,20 @@ func (u *InstallationUpsertBulk) Update(set func(*InstallationUpsert)) *Installa
 		set(&InstallationUpsert{UpdateSet: update})
 	}))
 	return u
+}
+
+// SetConversationFilesMigrated sets the "conversation_files_migrated" field.
+func (u *InstallationUpsertBulk) SetConversationFilesMigrated(v bool) *InstallationUpsertBulk {
+	return u.Update(func(s *InstallationUpsert) {
+		s.SetConversationFilesMigrated(v)
+	})
+}
+
+// UpdateConversationFilesMigrated sets the "conversation_files_migrated" field to the value that was provided on create.
+func (u *InstallationUpsertBulk) UpdateConversationFilesMigrated() *InstallationUpsertBulk {
+	return u.Update(func(s *InstallationUpsert) {
+		s.UpdateConversationFilesMigrated()
+	})
 }
 
 // Exec executes the query.

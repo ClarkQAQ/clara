@@ -16,24 +16,48 @@ message File {
   int64 modified_at = 4;
   // 共享管理使用的稳定条目 ID。
   string entry_id = 5;
+  // 删除操作使用的稳定条目 ID。
+  string id = 6;
 }
 
-// Device 描述账号的 SSH 设备配置及最近一次探测结果。
+// Device 描述账号的 SSH 连接及最近一次探测结果。
 message Device {
+  reserved 10;
+  reserved "jump_only";
+
   // 账号内唯一的设备别名，用于 SSH 和 SFTP 路径。
   string alias = 1;
   // SSH 主机和端口，格式为 host:port。
   string address = 2;
   // SSH 登录用户名。
   string username = 3;
-  // 可信主机公钥指纹，格式为 SHA256:<指纹>。
+  // 主机公钥指纹，格式为 SHA256:<指纹>。首次 SSH 握手可自动记录。
   string fingerprint = 4;
-  // 是否允许 Clara 访问设备。保存时可传 false 和空地址，仅停用现有设备。
+  // 启用后，账号下的 Clara 和对话 Agent 可以使用。保存时可传 false 和空地址，仅停用现有连接。
   bool enabled = 5;
   // 最近一次探测时间，Unix 毫秒时间戳。为 0 时表示尚未探测。
   int64 checked_at = 6;
-  // 最近一次 SFTP 探测是否成功。
+  // 最近一次到目标的 SFTP 探测是否成功。
   bool connected = 7;
+  // 登录使用的账户 SSH 密钥 ID。创建时留空会选用账户默认密钥。
+  string key_id = 8;
+  // 同一账户的上游 SSH 连接别名。留空时直连。
+  optional string jump_alias = 9;
+  // 最近一次探测失败的阶段，与 ProbeDeviceResponse.failure 一致。
+  string probe_failure = 11;
+  // 最近一次探测失败所在的连接别名。
+  string probe_failure_alias = 12;
+}
+
+// SSHKey 描述公钥认证使用的账户密钥。
+message SSHKey {
+  string id = 1;
+  string name = 2;
+  // authorized_keys 格式的公钥。
+  string public_key = 3;
+  string fingerprint = 4;
+  // 创建时间，Unix 毫秒时间戳。
+  int64 created_at = 5;
 }
 
 // ListFilesRequest 指定要列出或搜索的工作空间目录。
@@ -48,6 +72,30 @@ message ListFilesRequest {
 message ListFilesResponse {
   // 匹配的文件和目录。
   repeated File files = 1;
+}
+
+// ConversationFile 描述账号在对话中发送或收到的文件。
+message ConversationFile {
+  string id = 1;
+  string path = 2;
+  string name = 3;
+  int64 size = 4;
+  int64 created_at = 5;
+  string conversation_id = 6;
+  string conversation_title = 7;
+  bool conversation_deleted = 8;
+}
+
+message ListConversationFilesRequest {
+  // 按名称或来源对话标题搜索。
+  string term = 1;
+  // 留空时读取第一页。
+  string page_token = 2;
+}
+
+message ListConversationFilesResponse {
+  repeated ConversationFile files = 1;
+  string next_page_token = 2;
 }
 
 // Skill 描述账号已安装的技能。
@@ -69,25 +117,56 @@ message ListSkillsResponse {
   repeated Skill skills = 1;
 }
 
-// ListDevicesRequest 请求列出当前账号的设备和服务的 SSH 公钥。
+// ListDevicesRequest 请求列出当前账号的 SSH 连接和密钥。
 message ListDevicesRequest {}
 
-// ListDevicesResponse 返回设备列表和安装在远程主机上的公钥。
+// ListDevicesResponse 返回 SSH 连接和可安装到远程主机的公钥。
 message ListDevicesResponse {
   // 按别名排序的设备配置和最近探测状态。
   repeated Device devices = 1;
-  // authorized_keys 格式的服务 SSH 公钥。服务未配置 SSH 密钥时为空。
+  // authorized_keys 格式的账户默认公钥。
   string public_key = 2;
+  // 按创建时间排序的账户 SSH 密钥，第一项为默认密钥。
+  repeated SSHKey ssh_keys = 3;
 }
 
 // PutDeviceRequest 按设备别名创建、更新或停用设备。
 message PutDeviceRequest {
   // 要保存的配置。探测时间和连接结果由服务端维护。
   Device device = 1;
+  // 为 true 时仅创建新连接，别名已存在时返回 AlreadyExists。
+  bool create_only = 2;
 }
 
 // PutDeviceResponse 确认设备操作成功。
 message PutDeviceResponse {}
+
+message SetDeviceEnabledRequest {
+  string alias = 1;
+  bool enabled = 2;
+}
+
+message SetDeviceEnabledResponse {}
+
+message DeleteDeviceRequest {
+  string alias = 1;
+}
+
+message DeleteDeviceResponse {}
+
+message CreateSSHKeyRequest {
+  string name = 1;
+}
+
+message CreateSSHKeyResponse {
+  SSHKey key = 1;
+}
+
+message DeleteSSHKeyRequest {
+  string id = 1;
+}
+
+message DeleteSSHKeyResponse {}
 
 // GetSpeechRequest 请求读取当前账号的语音配置。
 message GetSpeechRequest {}
@@ -113,11 +192,13 @@ message SetSpeechResponse {}
 message SynthesizeSpeechRequest {
   // 使用账号当前语音朗读的文本。
   string text = 1;
+  // 语音所属的对话 ID。
+  string conversation_id = 2;
 }
 
 // SynthesizeSpeechResponse 返回合成音频的工作空间位置。
 message SynthesizeSpeechResponse {
-  // 生成的 WAV 文件路径。
+  // 生成的对话文件路径，包含稳定的文件 ID。
   string path = 1;
 }
 
@@ -177,6 +258,21 @@ message DeleteFileRequest {
 // DeleteFileResponse 确认删除成功。
 message DeleteFileResponse {}
 
+// DeleteFileTarget 按 ID 和路径指定删除的文件或目录。
+message DeleteFileTarget {
+  string id = 1;
+  string path = 2;
+  bool recursive = 3;
+  bool conversation_file = 4;
+}
+
+// DeleteFilesRequest 将选中的条目同时移入回收站。
+message DeleteFilesRequest {
+  repeated DeleteFileTarget files = 1;
+}
+
+message DeleteFilesResponse {}
+
 // TrashItem 描述当前账号回收站中仍可恢复的条目。
 message TrashItem {
   // 回收站条目标识，用于恢复或永久删除。
@@ -233,14 +329,18 @@ message ClearTrashRequest {}
 // ClearTrashResponse 确认回收站已清空。
 message ClearTrashResponse {}
 
-// ProbeDeviceRequest 指定要尝试连接的已启用设备。
+// ProbeDeviceRequest 指定要测试的 SSH 连接。
 message ProbeDeviceRequest {
   // 设备别名。
   string alias = 1;
 }
 
-// ProbeDeviceResponse 返回本次 SFTP 探测结果。
+// ProbeDeviceResponse 返回到目标的 SFTP 探测结果。
 message ProbeDeviceResponse {
-  // 为 true 时表示设备通过主机指纹校验且 SFTP 连接成功。
+  // 为 true 时表示主机指纹校验以及 SSH 认证成功，并且目标支持 SFTP。
   bool connected = 1;
+  // 失败阶段。可能为 configuration、jump-auth、forward、target-auth 或 sftp。
+  string failure = 2;
+  // 失败所在的连接别名。转发失败时是发起转发的上游连接。
+  string failure_alias = 3;
 }

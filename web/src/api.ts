@@ -31,6 +31,14 @@ export function authorizedRequest(url: URL, options: RequestInit) {
 }
 
 export function fileRequest(path: string, options: RequestInit = {}) {
+  if (isConversationFile(path)) {
+    return prepareDownload({kind: 'conversation_file', path}, 'read', options.signal ?? undefined)
+      .then(grant => fetch(sameOriginURL(grant.url), {...options, credentials: 'omit'}))
+  }
+  return workspaceFileRequest(path, options)
+}
+
+export function workspaceFileRequest(path: string, options: RequestInit = {}) {
   const url = apiURL('/files')
   url.searchParams.set('path', path)
   return authorizedRequest(url, options)
@@ -43,7 +51,7 @@ export function libraryRequest(resource: string, query?: URLSearchParams | Recor
 }
 
 export type TransferTarget = {
-  kind: 'file' | 'sticker' | 'instructions' | 'instructions_backup' | 'memory' | 'project_instructions' | 'index' | 'skills_zip' | 'shared'
+  kind: 'file' | 'conversation_upload' | 'conversation_file' | 'sticker' | 'instructions' | 'resident_instructions' | 'instructions_backup' | 'memory' | 'project_instructions' | 'index' | 'skills_zip' | 'shared'
   path?: string
   project?: string
   name?: string
@@ -101,6 +109,13 @@ export async function uploadResource(target: TransferTarget, body: Blob | string
   return completeResourceUpload(plan.uploadId, undefined, signal)
 }
 
+export async function discardConversationUpload(path: string) {
+  const url = apiURL('/transfers/conversation-upload')
+  url.searchParams.set('path', path)
+  const response = await authorizedRequest(url, {method: 'DELETE', keepalive: true})
+  if (!response.ok && response.status !== 403) throw new Error((await response.text()).trim() || '无法清除暂存文件')
+}
+
 async function prepareDownload(target: TransferTarget, purpose: 'download' | 'read', signal?: AbortSignal) {
   const response = await transferRequest('downloads', {target, purpose}, signal)
   if (!response.ok) throw new Error((await response.text()).trim() || '无法下载文件')
@@ -127,5 +142,9 @@ export async function downloadResource(target: TransferTarget) {
 }
 
 export async function download(path: string, name?: string) {
-  await downloadResource({kind: 'file', path, name})
+  await downloadResource({kind: isConversationFile(path) ? 'conversation_file' : 'file', path, name})
+}
+
+function isConversationFile(path: string) {
+  return path.startsWith('/mnt/conversation/')
 }

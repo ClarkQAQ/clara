@@ -2,10 +2,8 @@ package main
 
 import (
 	"context"
-	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/base64"
-	"encoding/pem"
 	"errors"
 	"fmt"
 	"log"
@@ -39,7 +37,6 @@ import (
 	"clara-code/pkg/model"
 	"github.com/gofrs/flock"
 	"github.com/samber/do/v2"
-	"golang.org/x/crypto/ssh"
 )
 
 func main() {
@@ -134,7 +131,7 @@ func serve(ctx context.Context, cfg config.Env) error {
 		if err != nil {
 			return nil, err
 		}
-		return device.New(database, do.MustInvoke[config.Env](i).SSHPrivateKey)
+		return device.New(database, credentials)
 	})
 	database, err := do.Invoke[*entstore.Store](injector)
 	if err != nil {
@@ -157,6 +154,9 @@ func serve(ctx context.Context, cfg config.Env) error {
 	agents := agent.New(database, objects, devices, language, cfg.MaxConcurrentTurns, logger)
 	spaces := knowledge.New(database, objects)
 	if err := spaces.MigrateStorage(ctx); err != nil {
+		return err
+	}
+	if err := agents.MigrateLegacyAgentFiles(ctx); err != nil {
 		return err
 	}
 	if err := objects.BackfillSearch(ctx); err != nil {
@@ -374,16 +374,7 @@ func keygen() error {
 	if _, err := rand.Read(web[:]); err != nil {
 		return err
 	}
-	_, key, err := ed25519.GenerateKey(rand.Reader)
-	if err != nil {
-		return err
-	}
-	block, err := ssh.MarshalPrivateKey(key, "clara-cloud")
-	if err != nil {
-		return err
-	}
 	fmt.Printf("WEB_SESSION_KEY=%s\n", base64.StdEncoding.EncodeToString(web[:]))
 	fmt.Printf("SECRETS_CONFIG_KEY=%s\n", base64.StdEncoding.EncodeToString(secret[:]))
-	fmt.Printf("SECRETS_SSH_PRIVATE_KEY=%s\n", base64.StdEncoding.EncodeToString(pem.EncodeToMemory(block)))
 	return nil
 }

@@ -40,6 +40,10 @@ type TrashFile struct {
 	SearchText string `json:"search_text,omitempty"`
 	// PathHash holds the value of the "path_hash" field.
 	PathHash []byte `json:"path_hash,omitempty"`
+	// OriginConversationID holds the value of the "origin_conversation_id" field.
+	OriginConversationID string `json:"origin_conversation_id,omitempty"`
+	// OriginConversationTitle holds the value of the "origin_conversation_title" field.
+	OriginConversationTitle string `json:"origin_conversation_title,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the TrashFileQuery when eager-loading is set.
 	Edges        TrashFileEdges `json:"edges"`
@@ -88,7 +92,7 @@ func (*TrashFile) scanValues(columns []string) ([]any, error) {
 			values[i] = new([]byte)
 		case trashfile.FieldID, trashfile.FieldMode, trashfile.FieldModifiedAt, trashfile.FieldNodeID, trashfile.FieldMetaRevision:
 			values[i] = new(sql.NullInt64)
-		case trashfile.FieldItemID, trashfile.FieldDigest, trashfile.FieldSearchText:
+		case trashfile.FieldItemID, trashfile.FieldDigest, trashfile.FieldSearchText, trashfile.FieldOriginConversationID, trashfile.FieldOriginConversationTitle:
 			values[i] = new(sql.NullString)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -174,6 +178,18 @@ func (_m *TrashFile) assignValues(columns []string, values []any) error {
 			} else if value != nil {
 				_m.PathHash = *value
 			}
+		case trashfile.FieldOriginConversationID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field origin_conversation_id", values[i])
+			} else if value.Valid {
+				_m.OriginConversationID = value.String
+			}
+		case trashfile.FieldOriginConversationTitle:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field origin_conversation_title", values[i])
+			} else if value.Valid {
+				_m.OriginConversationTitle = value.String
+			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -251,6 +267,12 @@ func (_m *TrashFile) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("path_hash=")
 	builder.WriteString(fmt.Sprintf("%v", _m.PathHash))
+	builder.WriteString(", ")
+	builder.WriteString("origin_conversation_id=")
+	builder.WriteString(_m.OriginConversationID)
+	builder.WriteString(", ")
+	builder.WriteString("origin_conversation_title=")
+	builder.WriteString(_m.OriginConversationTitle)
 	builder.WriteByte(')')
 	return builder.String()
 }

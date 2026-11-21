@@ -31,9 +31,9 @@ time and at most {{.OutputKiB}} KiB of captured output.
 Call pwd with {} to inspect the active workspace and working directory. Set it
 for later tool calls with {"path":"local:///mnt/space/directory"}. The path must be an
 existing directory. A cd inside exec_command affects only that script.
-{{if .Resident}}
+{{if .Remote}}
 Use {"path":"sftp://DEVICE/path"} to switch to an enabled device directory and
-{"path":"local:///mnt/space"} to switch back to the account workspace.
+{"path":"local:///mnt/space"} to switch back to the local workspace.
 {{end}}
 {{end}}
 
@@ -77,7 +77,7 @@ Send a file to this conversation. Sent files appear below the turn. Use the Mark
 {{end}}
 
 {{define "tool-speech_generate"}}
-Synthesize a voice clip and return its local path.
+Save a voice clip to this conversation and return its read-only local path.
 {{if .Resident -}}
 Pass the local path in message_send attachments and select the destination channel.
 {{else -}}

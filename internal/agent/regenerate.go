@@ -176,6 +176,11 @@ func (s *Service) Regenerate(ctx context.Context, account, conversation, turnID,
 		if c.Paused {
 			return ErrBusy
 		}
+		if c.GroupID != "" {
+			if _, err := readProject(ctx, tx.Client(), account, c.GroupID); err != nil {
+				return err
+			}
+		}
 		if err := ensureIdle(ctx, tx, conversation); err != nil {
 			return err
 		}

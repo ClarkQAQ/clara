@@ -3,6 +3,7 @@ package agent
 import (
 	"encoding/json"
 	"errors"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -13,17 +14,28 @@ import (
 	"clara-cloud/ent/message"
 	"clara-cloud/ent/run"
 	"clara-cloud/ent/submission"
-	"clara-cloud/internal/agentfs"
 	"clara-cloud/internal/blob"
 	"clara-code/pkg/model"
 	entsql "entgo.io/ent/dialect/sql"
 )
 
-func testProject(t *testing.T, s *Service, project string, workspace int64) *ent.SidebarGroup {
+func testProject(t *testing.T, s *Service, project string) *ent.SidebarGroup {
 	t.Helper()
 	ctx := t.Context()
+	root := "/project-" + project
+	if err := s.Blobs.Mkdir(ctx, "one", root, 0755, false); err != nil {
+		t.Fatal(err)
+	}
+	folder, err := s.Blobs.Stat(ctx, "one", root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	folderID, err := strconv.ParseInt(folder.ID, 10, 64)
+	if err != nil {
+		t.Fatal(err)
+	}
 	result, err := s.DB.SidebarGroup.Create().SetID(project).SetAccountID("one").
-		SetTitle(project).SetPosition(0).SetWorkspaceAccess(workspace != 0).Save(ctx)
+		SetTitle(project).SetPosition(0).SetWorkspaceFolderID(folderID).Save(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,8 +48,8 @@ func testProject(t *testing.T, s *Service, project string, workspace int64) *ent
 func TestProjectConversationCreationAndMemory(t *testing.T) {
 	s := testService(t)
 	ctx := t.Context()
-	private := testProject(t, s, "private", 1)
-	second := testProject(t, s, "another", 1)
+	private := testProject(t, s, "private")
+	second := testProject(t, s, "another")
 	create := func(project, request string) *ent.Conversation {
 		t.Helper()
 		chat, err := s.CreateInProject(ctx, "one", "", false, project, request)
@@ -100,12 +112,12 @@ func TestProjectConversationCreationAndMemory(t *testing.T) {
 func TestProjectWorkspaceInModelRequest(t *testing.T) {
 	s := testService(t)
 	ctx := t.Context()
-	project := testProject(t, s, "isolated", 0)
+	project := testProject(t, s, "isolated")
 	chat, err := s.CreateInProject(ctx, "one", "", false, project.ID, "fixture")
 	if err != nil {
 		t.Fatal(err)
 	}
-	root := agentfs.ProjectRoot(project.ID)
+	root := "/project-" + project.ID
 	if err := s.Blobs.Scope(blob.Instructions).Write(ctx, "one", "/AGENTS.md", []byte("account-rule-marker"), 0600, false, true); err != nil {
 		t.Fatal(err)
 	}
@@ -138,9 +150,9 @@ func TestProjectWorkspaceInModelRequest(t *testing.T) {
 	}
 	request := capture.calls[0]
 	user := promptLayerText(request, model.MessageRoleUser)
-	requirePromptText(t, user, "project-rule-marker", "project-instruction-fixture", "local:///mnt/space/uploads/public.txt")
-	if strings.Contains(user, "account-rule-marker") || strings.Contains(user, "account-skill-marker") || promptTool(request, "skill") {
-		t.Fatalf("private account context entered restricted project: %s", user)
+	requirePromptText(t, user, "project-rule-marker", "project-instruction-fixture", "account-rule-marker", "local:///mnt/conversation/", "public.txt")
+	if strings.Contains(user, "account-file-marker") {
+		t.Fatalf("a file outside the selected folder entered the project: %s", user)
 	}
 }
 
@@ -149,7 +161,7 @@ func TestProjectBoundaryRebuildsWorkingContext(t *testing.T) {
 	ctx := t.Context()
 	supervisor, _ := supervisorTest(t, s)
 	chat := ordinaryTest(t, s)
-	project := testProject(t, s, "private-boundary", 0)
+	project := testProject(t, s, "private-boundary")
 	oldContext := `[{"role":"user","content":[{"type":"text","text":"old-tool-result"}]}]`
 	if err := s.DB.Write(ctx, func(tx *ent.Tx) error {
 		if err := tx.Conversation.UpdateOneID(chat.ID).SetQueuePaused(true).SetSeed([]byte(oldContext)).Exec(ctx); err != nil {

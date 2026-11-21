@@ -141,6 +141,7 @@
 .icon.jump-latest { position: absolute; z-index: 2; left: 50%; bottom: calc(var(--timeline-bottom-overlap) + 8px); transform: translateX(-50%); width: 34px; height: 34px; border: 1px solid var(--edge); border-radius: 50%; color: var(--foreground); background: var(--panel); box-shadow: 0 2px 12px #0004; }
 
 .agent-turn { min-width: 0; margin-bottom: 12px; overflow-wrap: anywhere; }
+.turn-error { white-space: pre-wrap; }
 .turn-time { display: flex; align-items: center; min-height: 28px; padding: 0 0 4px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 .turn-time button, .tool-group summary, .tool-row, .turn-activity { display: flex; align-items: center; gap: 8px; min-height: 28px; padding: 0; text-align: start; }
 .turn-time button:hover, .tool-group summary:hover, button.tool-row:hover { color: var(--foreground); }

@@ -149,7 +149,11 @@ func (p requestPrompt) prepareWindow(history []model.Message, window prompt.Wind
 	if current != nil {
 		fragments = append(slices.Clone(fragments), *current)
 	}
-	return window.Prepare(history, fragments)
+	request, next, err := window.Prepare(history, fragments)
+	if err != nil {
+		return nil, next, err
+	}
+	return p.withBase(request), next, nil
 }
 
 // Rebuild memory anchors after old turns have been replaced by the handoff.

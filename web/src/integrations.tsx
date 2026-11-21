@@ -128,20 +128,38 @@ function ChannelPairing({platform, bot, loading, onPaired}: {
   </div>
 }
 
-export function Integrations({report,section,initialPlatform,onChannelsChange}: {report:Report;section:"voice"|"channels";initialPlatform?:string;onChannelsChange?:(channels:Channel[])=>void}) {
-  const [channels, setChannels] = useState<Channel[]>([])
-  const [bots, setBots] = useState<ChannelBot[] | null>()
-  const [platform, setPlatform] = useState(initialPlatform ?? 'telegram')
+export function VoiceSettings({report}: {report:Report}) {
   const [voices, setVoices] = useState<string[]>([])
   const [voice, setVoice] = useState('')
+
+  useEffect(() => {
+    void api.getSpeech({}).then(value => {setVoices(value.voices);setVoice(value.selected)}).catch(report)
+  }, [report])
+
+  return voices.length ? <div className="setting-group">
+    <label className="setting-row">默认语音<select value={voice} onChange={event => {
+      const selected = event.target.value
+      void api.setSpeech({voice:selected}).then(() => setVoice(selected)).catch(report)
+    }}>{voices.map(item => <option key={item}>{item}</option>)}</select></label>
+  </div> : <p className="subtle">部署尚未配置语音服务。</p>
+}
+
+export function ChannelBindings({report,initialPlatform,onChannelsChange}: {
+  report:Report
+  initialPlatform:string
+  onChannelsChange:(channels:Channel[])=>void
+}) {
+  const [channels, setChannels] = useState<Channel[]>([])
+  const [bots, setBots] = useState<ChannelBot[] | null>()
+  const [platform, setPlatform] = useState(initialPlatform)
   const [qr, setQR] = useState<{id:string;url:string}>()
   const [qrState, setQRState] = useState('')
   const [verification, setVerification] = useState('')
   const [error, setError] = useState('')
   const reportError = useCallback((reason:unknown) => {
-    if (initialPlatform && isFormError(reason)) setError(errorMessage(reason))
+    if (isFormError(reason)) setError(errorMessage(reason))
     else report(reason)
-  }, [initialPlatform, report])
+  }, [report])
   const tabsID = useId()
   function selectPlatform(id:string) {
     setError('')
@@ -154,16 +172,15 @@ export function Integrations({report,section,initialPlatform,onChannelsChange}: 
     const {channels:items,bots} = await api.listChannels({})
     setChannels(items)
     setBots(bots)
-    onChannelsChange?.(items)
+    onChannelsChange(items)
   }, [onChannelsChange])
   const loadChannels = useCallback(() => {
     setBots(undefined)
     void refreshChannels().catch(reason => {setBots(null);reportError(reason)})
   }, [refreshChannels, reportError])
   useEffect(() => {
-    if(section==="channels"){loadChannels();return}
-    void api.getSpeech({}).then(value => {setVoices(value.voices);setVoice(value.selected)}).catch(reportError)
-  }, [section, loadChannels, reportError])
+    loadChannels()
+  }, [loadChannels])
   useEffect(() => {
     if (!qr || qrState === 'need_verifycode') return
     const controller = new AbortController()
@@ -186,14 +203,8 @@ export function Integrations({report,section,initialPlatform,onChannelsChange}: 
     void poll()
     return () => controller.abort()
   }, [qr, qrState === 'need_verifycode'])
-  if(section==="voice") return voices.length ? <div className="setting-group">
-      <label className="setting-row">默认语音<select value={voice} onChange={event => {
-        const selected = event.target.value
-        void api.setSpeech({voice:selected}).then(() => setVoice(selected)).catch(reportError)
-      }}>{voices.map(item => <option key={item}>{item}</option>)}</select></label>
-    </div> : <p className="subtle">部署尚未配置语音服务。</p>
   return <>
-    {initialPlatform && <div className="contact-platforms" role="tablist" aria-label="聊天渠道">
+    <div className="contact-platforms" role="tablist" aria-label="聊天渠道">
       {channelPlatforms.map(({id,label,icon:Icon}, index) => <button key={id} id={tabsID+id} type="button" role="tab" aria-selected={platform===id} aria-controls={tabsID+'panel'} tabIndex={platform===id?0:-1} onClick={()=>selectPlatform(id)} onKeyDown={event=>{
         const next = event.key==='ArrowRight' ? (index+1)%channelPlatforms.length : event.key==='ArrowLeft' ? (index+channelPlatforms.length-1)%channelPlatforms.length : event.key==='Home' ? 0 : event.key==='End' ? channelPlatforms.length-1 : -1
         if (next<0) return
@@ -203,31 +214,21 @@ export function Integrations({report,section,initialPlatform,onChannelsChange}: 
       }}>
         <span><Icon /></span>{label}
       </button>)}
-    </div>}
-    <div className={initialPlatform ? 'contact-binding' : 'setting-group'} id={initialPlatform?tabsID+'panel':undefined} role={initialPlatform?'tabpanel':undefined} aria-labelledby={initialPlatform?tabsID+platform:undefined}>
-      {channels.filter(channel => !initialPlatform || channel.platform===platform).map(channel => <div key={channel.id} className="setting-row">
+    </div>
+    <div className="contact-binding" id={tabsID+'panel'} role="tabpanel" aria-labelledby={tabsID+platform}>
+      {channels.filter(channel => channel.platform===platform).map(channel => <div key={channel.id} className="setting-row">
         <span>{channelLabel(channel.platform)}<small>{channel.peer}</small></span>
         <div className="inline">
           <button className="chip" onClick={() => void api.putChannel({channel:{id:channel.id,enabled:!channel.enabled}}).then(refreshChannels).catch(reportError)}>{channel.enabled ? '暂停' : '启用'}</button>
           <button className="plain danger" onClick={() => void api.deleteChannel({id:channel.id}).then(refreshChannels).catch(reportError)}>解除</button>
         </div>
       </div>)}
-      {!initialPlatform && <div className="setting-row">
-        <label htmlFor={tabsID+'select'}>平台</label>
-        <div className="inline channel-platform-controls">
-          <select id={tabsID+'select'} value={platform} onChange={event => setPlatform(event.target.value)}>
-            <option value="telegram">Telegram</option>
-            <option value="wecom">企业微信</option>
-          </select>
-          <button className="chip" type="button" onClick={() => void api.startWeChat({}).then(value => {setQRState('');setQR(value)}).catch(reportError)}>连接微信</button>
-        </div>
-      </div>}
       {platform !== 'wechat' && (bots === null ? <div className="setting-row">
         <span>暂时无法读取渠道配置。</span>
         <button type="button" className="chip" onClick={loadChannels}>重试</button>
       </div> : <ChannelPairing key={platform} platform={platform} bot={bots?.find(bot => bot.platform === platform)}
         loading={bots === undefined} onPaired={refreshChannels} />)}
-      {initialPlatform && platform==='wechat' && !qr && <div className="contact-wechat">
+      {platform==='wechat' && !qr && <div className="contact-wechat">
         <MessageCircle /><p>连接微信，随时开始聊天</p><span className="subtle">扫描二维码后在微信中确认绑定。</span>
         <button className="primary" onClick={() => void api.startWeChat({}).then(value => {setQRState('');setQR(value)}).catch(reportError)}>连接微信</button>
       </div>}

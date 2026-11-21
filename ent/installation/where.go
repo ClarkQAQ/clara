@@ -63,6 +63,21 @@ func IDContainsFold(id string) predicate.Installation {
 	return predicate.Installation(sql.FieldContainsFold(FieldID, id))
 }
 
+// ConversationFilesMigrated applies equality check predicate on the "conversation_files_migrated" field. It's identical to ConversationFilesMigratedEQ.
+func ConversationFilesMigrated(v bool) predicate.Installation {
+	return predicate.Installation(sql.FieldEQ(FieldConversationFilesMigrated, v))
+}
+
+// ConversationFilesMigratedEQ applies the EQ predicate on the "conversation_files_migrated" field.
+func ConversationFilesMigratedEQ(v bool) predicate.Installation {
+	return predicate.Installation(sql.FieldEQ(FieldConversationFilesMigrated, v))
+}
+
+// ConversationFilesMigratedNEQ applies the NEQ predicate on the "conversation_files_migrated" field.
+func ConversationFilesMigratedNEQ(v bool) predicate.Installation {
+	return predicate.Installation(sql.FieldNEQ(FieldConversationFilesMigrated, v))
+}
+
 // And groups predicates with the AND operator between them.
 func And(predicates ...predicate.Installation) predicate.Installation {
 	return predicate.Installation(sql.AndPredicates(predicates...))

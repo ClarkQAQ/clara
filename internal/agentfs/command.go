@@ -83,7 +83,7 @@ func CommandToolWithNamespace(namespace Namespace, devices *device.Service, cwd 
 				return runBash(ctx, namespace, target.Path, in.Script)
 			case "ssh":
 				if !remote {
-					return tool.Result{}, fmt.Errorf("remote commands require the account's Clara")
+					return tool.Result{}, fmt.Errorf("SSH commands are unavailable in this workspace")
 				}
 				runner, err := devices.Runner(ctx, namespace.Account, target.Alias)
 				if err != nil {

@@ -50,14 +50,56 @@ func TestResidentSpecialAttachmentIsSnapshottedAndIdempotent(t *testing.T) {
 	if err := stickers.Remove(ctx, "one", "/fun.png", false); err != nil {
 		t.Fatal(err)
 	}
-	in.Attachments[0] = "local:///.agents/stickers/fun.png"
+	in.Attachments[0] = "/mnt/stickers/fun.png"
 	retry, err := s.Clara.SendOutput(ctx, "one", resident.ID, j.turn, "sticker-call", in)
 	if err != nil || retry != result {
 		t.Fatalf("retry after deletion: %+v %v", retry, err)
 	}
-	body, err := s.Blobs.Read(ctx, "one", files[0].Path)
+	body, err := s.Blobs.Scope(blob.ConversationFiles).Read(ctx, "one", files[0].Path)
 	if err != nil || string(body) != "original" {
 		t.Fatalf("snapshot after source deletion: %q %v", body, err)
 	}
 	countTest(t, 1, s.DB.ChannelDelivery.Query().Where(channeldelivery.MessageIDEQ(result.ID)))
+}
+
+func TestClaraInstructionAttachmentUsesResidentFile(t *testing.T) {
+	s := testService(t)
+	ctx := t.Context()
+	resident, err := s.Clara.Ensure(ctx, "one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for scope, rules := range map[blob.Scope]string{
+		blob.Instructions: "conversation rules", blob.ResidentInstructions: "Clara rules",
+	} {
+		if err := s.Blobs.Scope(scope).Write(ctx, "one", blob.InstructionsPath, []byte(rules), 0600, false, true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	submitTest(t, s, resident.ID, "send instructions", "steer")
+	j := nextJob(t, s, resident.ID)
+	if _, err := s.begin(ctx, j); err != nil {
+		t.Fatal(err)
+	}
+	in := SendOutput{Channel: "web", Attachments: []string{"local:///mnt/AGENTS.md"}}
+	result, err := s.Clara.SendOutput(ctx, "one", resident.ID, j.turn, "rules-call", in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	row, err := replyMessage(ctx, s.DB.Client, resident.ID, result.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var files []MessageAttachment
+	if err := json.Unmarshal(row.Attachments, &files); err != nil || len(files) != 1 || !blob.IsConversationFilePath(files[0].Path) {
+		t.Fatalf("instruction attachment lost its retry identity: %s, %v", row.Attachments, err)
+	}
+	body, err := s.Blobs.Scope(blob.ConversationFiles).Read(ctx, "one", files[0].Path)
+	if err != nil || string(body) != "Clara rules" {
+		t.Fatalf("instruction attachment body: %q, %v", body, err)
+	}
+	in.Attachments[0] = "local:///AGENTS.md"
+	if retry, err := s.Clara.SendOutput(ctx, "one", resident.ID, j.turn, "rules-call", in); err != nil || retry != result {
+		t.Fatalf("retry through legacy path: %+v, %v", retry, err)
+	}
 }

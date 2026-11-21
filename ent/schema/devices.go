@@ -25,9 +25,14 @@ func (Device) Fields() []ent.Field {
 		field.String("address"),
 		field.String("username"),
 		field.String("fingerprint"),
+		field.String("key_id").Default(""),
+		field.String("jump_alias").Default(""),
 		field.Bool("enabled").Default(true),
 		field.Int64("checked_at").Default(0),
 		field.Bool("connected").Default(false),
+		field.String("probe_failure").Default(""),
+		field.String("probe_failure_alias").Default(""),
+		field.Int64("revision").Default(0),
 	}
 }
 

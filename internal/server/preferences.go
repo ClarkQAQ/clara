@@ -6,6 +6,7 @@ import (
 	"errors"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -67,6 +68,7 @@ func readPreferences(ctx context.Context, client *ent.Client, account string) (*
 		return nil, err
 	}
 	result.AppearanceVersion, result.SidebarVersion, result.ComposerVersion = row.AppearanceVersion, row.SidebarVersion, row.ComposerVersion
+	result.DeleteConversationFiles = row.DeleteConversationFiles
 	if len(row.Appearance) > 0 && string(row.Appearance) != "null" {
 		result.Appearance = &v1.AppearanceSettings{}
 		if err = protojson.Unmarshal(row.Appearance, result.Appearance); err != nil {
@@ -197,7 +199,16 @@ func readSidebar(ctx context.Context, client *ent.Client, account string) (*v1.S
 		group := &v1.SidebarGroup{
 			Id: row.ID, Title: row.Title, Collapsed: row.Collapsed,
 			Icon: proto.String(row.Icon), Color: proto.String(row.Color), Pinned: proto.Bool(row.Pinned),
-			WorkspaceAccess: proto.Bool(row.WorkspaceAccess),
+		}
+		if row.WorkspaceFolderID != 0 {
+			folder, err := blob.ProjectFolder(ctx, client, account, row.WorkspaceFolderID)
+			if err != nil && !errors.Is(err, blob.ErrProjectFolderRequired) {
+				return nil, err
+			}
+			if folder != "" {
+				group.FolderEntryId = proto.String(strconv.FormatInt(row.WorkspaceFolderID, 10))
+				group.FolderPath = folder
+			}
 		}
 		refs, err := agent.ProjectKnowledgeReferences(row)
 		if err != nil {
@@ -261,7 +272,7 @@ func (s *Server) PutSidebarGroup(ctx context.Context, req *connect.Request[v1.Pu
 		return nil, s.preferenceError(ctx, errPreferencesInvalid)
 	}
 	result, err := s.changeSidebar(ctx, account.ID, req.Msg.Version, func(tx *ent.Tx) error {
-		current := &ent.SidebarGroup{ID: id.New("group"), AccountID: account.ID, Icon: "folder", WorkspaceAccess: true}
+		current := &ent.SidebarGroup{ID: id.New("group"), AccountID: account.ID, Icon: "folder"}
 		if group.Id != "" {
 			var err error
 			current, err = ownedSidebarGroup(ctx, tx.Client(), account.ID, group.Id)
@@ -273,9 +284,14 @@ func (s *Server) PutSidebarGroup(ctx context.Context, req *connect.Request[v1.Pu
 		if err != nil {
 			return err
 		}
+		if group.Id == "" || group.FolderEntryId != nil {
+			if _, err := blob.ProjectFolder(ctx, tx.Client(), account.ID, project.WorkspaceFolderID); err != nil {
+				return err
+			}
+		}
 		if group.KnowledgeSources != nil {
 			ids := group.KnowledgeSources.SpaceIds
-			if len(ids) > 10 || (!project.WorkspaceAccess && len(ids) > 0) {
+			if len(ids) > 10 {
 				return errPreferencesInvalid
 			}
 			refs := make([]agent.KnowledgeReference, 0, len(ids))
@@ -302,15 +318,15 @@ func (s *Server) PutSidebarGroup(ctx context.Context, req *connect.Request[v1.Pu
 			}
 			return tx.SidebarGroup.Create().SetID(project.ID).SetAccountID(account.ID).SetTitle(project.Title).
 				SetCollapsed(project.Collapsed).SetIcon(project.Icon).SetColor(project.Color).SetPinned(project.Pinned).
-				SetWorkspaceAccess(project.WorkspaceAccess).SetKnowledgeReferences(project.KnowledgeReferences).SetPosition(position).Exec(ctx)
+				SetWorkspaceFolderID(project.WorkspaceFolderID).SetKnowledgeReferences(project.KnowledgeReferences).SetPosition(position).Exec(ctx)
 		}
-		if project.WorkspaceAccess != current.WorkspaceAccess {
+		if project.WorkspaceFolderID != current.WorkspaceFolderID {
 			if err := s.rebaseGroupContexts(ctx, tx, account.ID, project.ID, &project); err != nil {
 				return err
 			}
 		}
 		return tx.SidebarGroup.UpdateOneID(project.ID).SetTitle(project.Title).SetCollapsed(project.Collapsed).
-			SetIcon(project.Icon).SetColor(project.Color).SetPinned(project.Pinned).SetWorkspaceAccess(project.WorkspaceAccess).
+			SetIcon(project.Icon).SetColor(project.Color).SetPinned(project.Pinned).SetWorkspaceFolderID(project.WorkspaceFolderID).
 			SetKnowledgeReferences(project.KnowledgeReferences).Exec(ctx)
 	})
 	return response(&v1.PutSidebarGroupResponse{Sidebar: result}, err)

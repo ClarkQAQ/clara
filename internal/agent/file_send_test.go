@@ -10,6 +10,7 @@ import (
 	"clara-cloud/ent/event"
 	"clara-cloud/ent/message"
 	"clara-cloud/internal/agentfs"
+	"clara-cloud/internal/blob"
 	"clara-code/pkg/model"
 )
 
@@ -44,7 +45,7 @@ func TestOrdinaryTurnSendsFilesAcrossToolCalls(t *testing.T) {
 		if err := json.Unmarshal([]byte(row.Body), &file); err != nil {
 			t.Fatal(err)
 		}
-		body, err := s.Blobs.Read(ctx, "one", file.Path)
+		body, err := s.Blobs.Scope(blob.ConversationFiles).Read(ctx, "one", file.Path)
 		expected := wanted[len(links)]
 		if err != nil || file.Name != expected.name || string(body) != expected.text {
 			t.Fatalf("unexpected attachment %q: %q (%v)", file.Name, body, err)

@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"io/fs"
 	"net/http"
 	"path"
 	"strings"
@@ -10,21 +11,22 @@ import (
 	"clara-cloud/ent"
 	conv "clara-cloud/ent/conversation"
 	"clara-cloud/ent/message"
-	"clara-cloud/ent/run"
 	"clara-cloud/internal/agent/prompts"
 	"clara-cloud/internal/agentfs"
+	"clara-cloud/internal/blob"
 	"clara-code/pkg/tool"
 	corefs "clara-code/pkg/tool/fs"
 	"clara-code/pkg/util/id"
 )
 
+type workspaceToolPromptData struct{ Remote bool }
 type toolRolePromptData struct{ Resident bool }
 
 var (
-	ordinaryWorkspaceDescription = prompts.MustRender("tool-pwd", toolRolePromptData{})
-	residentWorkspaceDescription = prompts.MustRender("tool-pwd", toolRolePromptData{Resident: true})
-	fileSendDescription          = prompts.MustRender("tool-file_send", nil)
-	fileLinkLabel                = strings.NewReplacer(
+	localWorkspaceDescription  = prompts.MustRender("tool-pwd", workspaceToolPromptData{})
+	remoteWorkspaceDescription = prompts.MustRender("tool-pwd", workspaceToolPromptData{Remote: true})
+	fileSendDescription        = prompts.MustRender("tool-file_send", nil)
+	fileLinkLabel              = strings.NewReplacer(
 		`\`, `\\`, `[`, `\[`, `]`, `\]`, `*`, `\*`, `_`, `\_`, "`", "\\`", `~`, `\~`,
 		`<`, `\<`, `>`, `\>`, `&`, `\&`, "\r", " ", "\n", " ",
 	)
@@ -87,34 +89,58 @@ func (s *Service) sendFileTool(j job, cwd func() string) tool.Tool {
 			if err != nil || target.Scheme != "local" || target.Path == "/" || sensitiveWorkspacePath(target.Path) {
 				return tool.Result{}, ErrInvalid
 			}
-			body, err := (agentfs.Namespace{Store: s.Blobs, Account: j.account, Root: root, WorkspaceOptions: j.workspaceOptions()}).Read(ctx, target.Path)
+			body, err := s.workspaceNamespace(j).Read(ctx, target.Path)
 			if err != nil {
 				return tool.Result{}, err
 			}
 			key := id.New("file")
 			name := path.Base(target.Path)
-			destination := agentfs.WorkspacePath(root, "/.agents/outputs/"+key+"/"+name)
-			if err := s.Blobs.Write(ctx, j.account, destination, body, 0600, true, false); err != nil {
-				return tool.Result{}, err
+			destination := blob.ConversationFileRoot + "/" + key + "/" + name
+			reuse := false
+			if blob.IsConversationFilePath(target.Path) {
+				err = s.DB.Read(ctx, func(tx *ent.Tx) error {
+					var err error
+					reuse, err = s.Blobs.PublishedConversationFile(ctx, tx, j.account, j.conversation, target.Path)
+					return err
+				})
+				if err != nil {
+					return tool.Result{}, err
+				}
+				if reuse {
+					destination = target.Path
+				}
 			}
 			data, _ := json.Marshal(attachment{Path: destination, Name: name, Mime: http.DetectContentType(body)})
-			err = s.DB.Write(ctx, func(tx *ent.Tx) error {
-				if _, err := s.DB.LockConversation(ctx, tx, j.conversation); err != nil {
+			publish := func(tx *ent.Tx) error {
+				if _, err := lockOwnedConversation(ctx, s.DB, tx, j.account, j.conversation); err != nil {
 					return err
 				}
-				running, err := tx.Run.Query().Where(run.IDEQ(j.turn), run.ConversationIDEQ(j.conversation), run.StateEQ(run.StateRunning)).Exist(ctx)
-				if err != nil {
+				if err := ensureFileSendRunning(ctx, tx, j.conversation, j.turn); err != nil {
 					return err
-				}
-				if !running {
-					return context.Canceled
 				}
 				if err := tx.Message.Create().SetKey(key).SetConversationID(j.conversation).SetTurnID(j.turn).
 					SetRole("attachment").SetBody(string(data)).SetCreatedAt(now()).Exec(ctx); err != nil {
 					return err
 				}
 				return insertEvent(ctx, s.DB, tx, j.conversation, j.turn, "message", "")
-			})
+			}
+			if reuse {
+				err = s.DB.Write(ctx, func(tx *ent.Tx) error {
+					if _, err := s.DB.LockAccount(ctx, tx, j.account); err != nil {
+						return err
+					}
+					present, err := s.Blobs.PublishedConversationFile(ctx, tx, j.account, j.conversation, destination)
+					if err != nil {
+						return err
+					}
+					if !present {
+						return fs.ErrNotExist
+					}
+					return publish(tx)
+				})
+			} else {
+				err = s.Blobs.WriteConversationFile(ctx, j.account, j.conversation, j.title, destination, body, publish)
+			}
 			if err != nil {
 				return tool.Result{}, err
 			}
@@ -123,9 +149,10 @@ func (s *Service) sendFileTool(j job, cwd func() string) tool.Tool {
 }
 
 func (s *Service) workspaceTool(j job, cwd func() string, set func(string)) tool.Tool {
-	description := ordinaryWorkspaceDescription
-	if j.kind == "clara" {
-		description = residentWorkspaceDescription
+	remote := j.remoteWorkspaceAllowed() && !j.inPlanMode()
+	description := localWorkspaceDescription
+	if remote {
+		description = remoteWorkspaceDescription
 	}
 	return tool.Func(tool.Definition{Name: "pwd", Description: description, Effects: []tool.Effect{tool.EffectState}},
 		func(ctx context.Context, in struct {
@@ -144,7 +171,7 @@ func (s *Service) workspaceTool(j job, cwd func() string, set func(string)) tool
 				target.Scheme = "sftp"
 				fallthrough
 			case "sftp":
-				if j.kind != "clara" {
+				if !remote {
 					return tool.Result{}, ErrInvalid
 				}
 				files, close, err := s.Devices.Files(ctx, j.account, target.Alias)

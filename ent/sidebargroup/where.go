@@ -104,6 +104,11 @@ func WorkspaceAccess(v bool) predicate.SidebarGroup {
 	return predicate.SidebarGroup(sql.FieldEQ(FieldWorkspaceAccess, v))
 }
 
+// WorkspaceFolderID applies equality check predicate on the "workspace_folder_id" field. It's identical to WorkspaceFolderIDEQ.
+func WorkspaceFolderID(v int64) predicate.SidebarGroup {
+	return predicate.SidebarGroup(sql.FieldEQ(FieldWorkspaceFolderID, v))
+}
+
 // AccountIDEQ applies the EQ predicate on the "account_id" field.
 func AccountIDEQ(v string) predicate.SidebarGroup {
 	return predicate.SidebarGroup(sql.FieldEQ(FieldAccountID, v))
@@ -432,6 +437,46 @@ func WorkspaceAccessEQ(v bool) predicate.SidebarGroup {
 // WorkspaceAccessNEQ applies the NEQ predicate on the "workspace_access" field.
 func WorkspaceAccessNEQ(v bool) predicate.SidebarGroup {
 	return predicate.SidebarGroup(sql.FieldNEQ(FieldWorkspaceAccess, v))
+}
+
+// WorkspaceFolderIDEQ applies the EQ predicate on the "workspace_folder_id" field.
+func WorkspaceFolderIDEQ(v int64) predicate.SidebarGroup {
+	return predicate.SidebarGroup(sql.FieldEQ(FieldWorkspaceFolderID, v))
+}
+
+// WorkspaceFolderIDNEQ applies the NEQ predicate on the "workspace_folder_id" field.
+func WorkspaceFolderIDNEQ(v int64) predicate.SidebarGroup {
+	return predicate.SidebarGroup(sql.FieldNEQ(FieldWorkspaceFolderID, v))
+}
+
+// WorkspaceFolderIDIn applies the In predicate on the "workspace_folder_id" field.
+func WorkspaceFolderIDIn(vs ...int64) predicate.SidebarGroup {
+	return predicate.SidebarGroup(sql.FieldIn(FieldWorkspaceFolderID, vs...))
+}
+
+// WorkspaceFolderIDNotIn applies the NotIn predicate on the "workspace_folder_id" field.
+func WorkspaceFolderIDNotIn(vs ...int64) predicate.SidebarGroup {
+	return predicate.SidebarGroup(sql.FieldNotIn(FieldWorkspaceFolderID, vs...))
+}
+
+// WorkspaceFolderIDGT applies the GT predicate on the "workspace_folder_id" field.
+func WorkspaceFolderIDGT(v int64) predicate.SidebarGroup {
+	return predicate.SidebarGroup(sql.FieldGT(FieldWorkspaceFolderID, v))
+}
+
+// WorkspaceFolderIDGTE applies the GTE predicate on the "workspace_folder_id" field.
+func WorkspaceFolderIDGTE(v int64) predicate.SidebarGroup {
+	return predicate.SidebarGroup(sql.FieldGTE(FieldWorkspaceFolderID, v))
+}
+
+// WorkspaceFolderIDLT applies the LT predicate on the "workspace_folder_id" field.
+func WorkspaceFolderIDLT(v int64) predicate.SidebarGroup {
+	return predicate.SidebarGroup(sql.FieldLT(FieldWorkspaceFolderID, v))
+}
+
+// WorkspaceFolderIDLTE applies the LTE predicate on the "workspace_folder_id" field.
+func WorkspaceFolderIDLTE(v int64) predicate.SidebarGroup {
+	return predicate.SidebarGroup(sql.FieldLTE(FieldWorkspaceFolderID, v))
 }
 
 // KnowledgeReferencesIsNil applies the IsNil predicate on the "knowledge_references" field.

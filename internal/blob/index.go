@@ -12,7 +12,6 @@ import (
 	"path"
 	"strconv"
 	"strings"
-	"unicode"
 	"unicode/utf8"
 
 	"clara-cloud/ent"
@@ -24,13 +23,12 @@ import (
 
 const (
 	indexMaxFileBytes = 1 << 20
-	indexPageSize     = 50
+	indexPageSize     = entstore.MaxIndexPageSize
 	indexRankedCursor = "v2:"
 )
 
 type IndexDocument struct {
 	Path        string   `json:"path"`
-	Directory   bool     `json:"directory"`
 	Size        int64    `json:"size"`
 	ModifiedAt  int64    `json:"modifiedAt"`
 	Name        string   `json:"name"`
@@ -49,21 +47,18 @@ func (s *ScopedStore) MaxIndexDocumentBytes() int64 {
 	return min(s.maxFile, indexMaxFileBytes)
 }
 
-func validIndexPath(name string) bool {
-	return utf8.ValidString(name) && strings.IndexFunc(name, unicode.IsControl) < 0
+func CleanIndexDocumentPath(name string) (string, error) {
+	name, err := Clean(name)
+	if err != nil {
+		return "", err
+	}
+	if !entstore.IsIndexDocumentPath(name) {
+		return "", fs.ErrInvalid
+	}
+	return name, nil
 }
 
-func validateIndexFilename(name string) error {
-	if !validIndexPath(name) || !strings.EqualFold(path.Ext(name), ".md") || len(path.Base(name)) == len(".md") {
-		return fs.ErrInvalid
-	}
-	return nil
-}
-
-func (s *ScopedStore) validateIndexDocument(name string, body []byte) error {
-	if err := validateIndexFilename(name); err != nil {
-		return err
-	}
+func (s *ScopedStore) validateIndexDocument(body []byte) error {
 	if !utf8.Valid(body) || bytes.IndexByte(body, 0) >= 0 {
 		return fs.ErrInvalid
 	}
@@ -190,23 +185,33 @@ func (s *ScopedStore) ListIndex(ctx context.Context, account, root, cursor strin
 	return s.SearchIndex(ctx, account, root, "", cursor)
 }
 
-// SearchIndex searches titles, metadata, paths and Markdown within a directory tree.
+func (s *ScopedStore) ListIndexPage(ctx context.Context, account, cursor string, limit int) (IndexPage, error) {
+	if limit == 0 {
+		limit = indexPageSize
+	}
+	return s.searchIndex(ctx, account, "", cursor, limit)
+}
+
+// SearchIndex searches titles, metadata, filenames, and Markdown at the index root.
 func (s *ScopedStore) SearchIndex(ctx context.Context, account, root, term, cursor string) (IndexPage, error) {
-	page := IndexPage{Files: []IndexDocument{}}
-	term = strings.TrimSpace(term)
-	if s.kind != Index || len(term) > 512 || !validIndexPath(term) {
-		return page, fs.ErrInvalid
-	}
-	info, err := s.Stat(ctx, account, root)
+	root, err := Clean(root)
 	if err != nil {
-		return page, err
+		return IndexPage{}, err
 	}
-	if !info.Mode.IsDir() {
+	if root != "/" {
+		return IndexPage{}, fs.ErrInvalid
+	}
+	return s.searchIndex(ctx, account, strings.TrimSpace(term), cursor, indexPageSize)
+}
+
+func (s *ScopedStore) searchIndex(ctx context.Context, account, term, cursor string, limit int) (IndexPage, error) {
+	page := IndexPage{Files: []IndexDocument{}}
+	if s.kind != Index {
 		return page, fs.ErrInvalid
 	}
-	prefix := strings.TrimSuffix(info.Path, "/") + "/"
-	key := indexCursorKey(account, prefix, term)
-	after, rank, err := decodeIndexCursor(cursor, key, prefix)
+	const root = "/"
+	key := indexCursorKey(account, root, term)
+	after, rank, err := decodeIndexCursor(cursor, key)
 	if err != nil {
 		return page, err
 	}
@@ -214,17 +219,20 @@ func (s *ScopedStore) SearchIndex(ctx context.Context, account, root, term, curs
 		return page, fs.ErrInvalid
 	}
 	var results entstore.IndexPage
-	if term != "" && (after == "" || rank != 0) {
-		results, err = s.db.SearchRankedIndex(ctx, account, prefix, after, term, rank)
-	} else {
-		results, err = s.db.SearchIndex(ctx, account, prefix, after, term)
+	switch {
+	case term == "":
+		results, err = s.db.ListIndexPage(ctx, account, after, limit)
+	case after == "" || rank != 0:
+		results, err = s.db.SearchRankedIndex(ctx, account, root, after, term, rank)
+	default:
+		results, err = s.db.SearchIndex(ctx, account, root, after, term)
 	}
 	if err != nil {
 		return page, err
 	}
 	for _, file := range results.Files {
 		item := IndexDocument{
-			Path: string(file.Path), Directory: fs.FileMode(file.Mode).IsDir(),
+			Path:       string(file.Path),
 			ModifiedAt: file.ModifiedAt, Tags: []string{},
 		}
 		if object := file.Edges.Blob; object != nil {
@@ -240,10 +248,7 @@ func (s *ScopedStore) SearchIndex(ctx context.Context, account, root, term, curs
 			}
 		}
 		if item.Name == "" {
-			item.Name = path.Base(item.Path)
-			if !item.Directory {
-				item.Name = strings.TrimSuffix(item.Name, path.Ext(item.Name))
-			}
+			item.Name = strings.TrimSuffix(path.Base(item.Path), path.Ext(item.Path))
 		}
 		page.Files = append(page.Files, item)
 	}
@@ -280,7 +285,7 @@ func encodeIndexCursor(key, name string, rank int) string {
 	return base64.RawURLEncoding.EncodeToString([]byte(key + name))
 }
 
-func decodeIndexCursor(cursor, key, prefix string) (string, int, error) {
+func decodeIndexCursor(cursor, key string) (string, int, error) {
 	if cursor == "" {
 		return "", 0, nil
 	}
@@ -305,11 +310,7 @@ func decodeIndexCursor(cursor, key, prefix string) (string, int, error) {
 		}
 		name = remainder
 	}
-	if !strings.HasPrefix(name, prefix) || name == prefix || !validIndexPath(name) {
-		return "", 0, fs.ErrInvalid
-	}
-	clean, err := Clean(name)
-	if err != nil || clean != name {
+	if !entstore.IsIndexDocumentPath(name) {
 		return "", 0, fs.ErrInvalid
 	}
 	return name, rank, nil

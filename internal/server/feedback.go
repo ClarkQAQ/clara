@@ -24,11 +24,18 @@ func validMessageFeedback(value v1.MessageFeedback) bool {
 }
 
 func asAdminFeedback(value *ent.MessageFeedback, labels map[string]string) *v1.AdminMessageFeedbackEntry {
-	return &v1.AdminMessageFeedbackEntry{
+	entry := &v1.AdminMessageFeedbackEntry{
 		Id: value.ID, Account: accountReference(labels, value.AccountID, ""), ConversationId: value.ConversationID,
-		ConversationTitle: value.ConversationTitle, MessageId: value.MessageID, Feedback: v1.MessageFeedback(value.Feedback),
+		ConversationTitle: value.ConversationTitle, Feedback: v1.MessageFeedback(value.Feedback),
 		CreatedAt: value.CreatedAt, UpdatedAt: value.UpdatedAt,
 	}
+	if value.MessageID != nil {
+		entry.MessageId = *value.MessageID
+	}
+	if value.TurnID != nil {
+		entry.TurnId = *value.TurnID
+	}
+	return entry
 }
 
 type feedbackCursor struct {
@@ -54,7 +61,7 @@ func (s *Server) ListAdminMessageFeedback(ctx context.Context, req *connect.Requ
 		entries.Where(messagefeedback.UpdatedAtLT(input.Until))
 	}
 	if input.Status != nil {
-		if !validMessageFeedback(*input.Status) {
+		if !validMessageFeedback(*input.Status) && *input.Status != v1.MessageFeedback_MESSAGE_FEEDBACK_EXECUTION_ERROR {
 			return nil, s.rpcError(ctx, agent.ErrInvalid)
 		}
 		entries.Where(messagefeedback.FeedbackEQ(int64(*input.Status)))
@@ -133,7 +140,7 @@ func (s *Server) GetAdminMessageFeedback(ctx context.Context, req *connect.Reque
 	err := s.Auth.DB.Read(ctx, func(tx *ent.Tx) error {
 		var err error
 		entry, err = tx.MessageFeedback.Get(ctx, input.Id)
-		if err != nil {
+		if err != nil || entry.TurnID != nil {
 			return err
 		}
 		items := tx.MessageFeedbackSnapshotItem.Query().Where(messagefeedbacksnapshotitem.FeedbackIDEQ(entry.ID)).
@@ -151,7 +158,7 @@ func (s *Server) GetAdminMessageFeedback(ctx context.Context, req *connect.Reque
 	if err != nil {
 		return nil, s.rpcError(ctx, err)
 	}
-	msg := &v1.GetAdminMessageFeedbackResponse{Entry: asAdminFeedback(entry, labels)}
+	msg := &v1.GetAdminMessageFeedbackResponse{Entry: asAdminFeedback(entry, labels), ExecutionError: entry.ExecutionError}
 	if len(rows) > pageSize {
 		rows = rows[:pageSize]
 		msg.NextBefore = rows[len(rows)-1].Position

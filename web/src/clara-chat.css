@@ -17,6 +17,21 @@
   line-height: 1.55;
 }
 .clara-chat .theirs .bubble { padding: 10px 17px; background: var(--panel); }
+.clara-chat .message-content > .turn-files { margin-block: 0; }
+.clara-chat .bubble + .turn-files { margin-block-start: 8px; }
+.clara-chat .message-content .turn-file {
+  max-width: 100%;
+  border-radius: 12px;
+  background: transparent;
+}
+.clara-chat .message-content .turn-file-download {
+  min-height: 38px;
+  gap: 8px;
+  padding-inline: 12px;
+  border-radius: 11px;
+  font-size: var(--content-size);
+}
+.clara-chat .message-content .turn-file-download svg { color: currentColor; }
 .clara-chat .mine .bubble, .clara-chat .send { background: var(--accent); color: #fff; }
 .clara-chat .mine .bubble blockquote { color: inherit; opacity: .8; border-color: currentColor; }
 .clara-chat .bubble-actions { align-self: center; align-items: center; }

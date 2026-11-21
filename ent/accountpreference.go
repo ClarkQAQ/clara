@@ -33,6 +33,8 @@ type AccountPreference struct {
 	Composer jsontext.Value `json:"composer,omitempty"`
 	// ComposerVersion holds the value of the "composer_version" field.
 	ComposerVersion int64 `json:"composer_version,omitempty"`
+	// DeleteConversationFiles holds the value of the "delete_conversation_files" field.
+	DeleteConversationFiles bool `json:"delete_conversation_files,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the AccountPreferenceQuery when eager-loading is set.
 	Edges        AccountPreferenceEdges `json:"edges"`
@@ -66,6 +68,8 @@ func (*AccountPreference) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case accountpreference.FieldAppearance, accountpreference.FieldSidebar, accountpreference.FieldComposer:
 			values[i] = new([]byte)
+		case accountpreference.FieldDeleteConversationFiles:
+			values[i] = new(sql.NullBool)
 		case accountpreference.FieldID, accountpreference.FieldAppearanceVersion, accountpreference.FieldSidebarVersion, accountpreference.FieldComposerVersion:
 			values[i] = new(sql.NullInt64)
 		case accountpreference.FieldAccountID:
@@ -139,6 +143,12 @@ func (_m *AccountPreference) assignValues(columns []string, values []any) error 
 			} else if value.Valid {
 				_m.ComposerVersion = value.Int64
 			}
+		case accountpreference.FieldDeleteConversationFiles:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field delete_conversation_files", values[i])
+			} else if value.Valid {
+				_m.DeleteConversationFiles = value.Bool
+			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -200,6 +210,9 @@ func (_m *AccountPreference) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("composer_version=")
 	builder.WriteString(fmt.Sprintf("%v", _m.ComposerVersion))
+	builder.WriteString(", ")
+	builder.WriteString("delete_conversation_files=")
+	builder.WriteString(fmt.Sprintf("%v", _m.DeleteConversationFiles))
 	builder.WriteByte(')')
 	return builder.String()
 }

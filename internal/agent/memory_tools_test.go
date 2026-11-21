@@ -15,13 +15,13 @@ func TestAgentLongTermMemoryUsesAccountFileTools(t *testing.T) {
 	ctx := t.Context()
 	index := s.Blobs.Scope(blob.Index)
 	for i := range 25 {
-		name := fmt.Sprintf("/客户资料/note-%02d.md", i)
+		name := fmt.Sprintf("/note-%02d.md", i)
 		body := "---\ntype: Memory\ntitle: 客户笔记\n---\n关键词满堂彩"
-		if err := index.Write(ctx, "one", name, []byte(body), 0600, true, false); err != nil {
+		if err := index.Write(ctx, "one", name, []byte(body), 0600, false, false); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := index.Write(ctx, "two", "/客户资料/foreign.md", []byte("关键词满堂彩"), 0600, true, false); err != nil {
+	if err := index.Write(ctx, "two", "/foreign.md", []byte("关键词满堂彩"), 0600, false, false); err != nil {
 		t.Fatal(err)
 	}
 	tools, _ := s.assembleTools(job{account: "one", kind: "ordinary"})
@@ -37,49 +37,55 @@ func TestAgentLongTermMemoryUsesAccountFileTools(t *testing.T) {
 		}
 		return result.Content, result.IsError
 	}
-	const directory = "/mnt/index/客户资料"
+	const directory = "local:///mnt/index"
+	const document = directory + "/note-00.md"
 	body, failed := call("list", map[string]any{"path": directory})
-	if failed || !strings.Contains(body, "note-00.md") {
+	if failed || !strings.Contains(body, document+"\tfile\t") {
 		t.Fatalf("memory directory listing: %s", body)
 	}
-	stat, failed := call("stat", map[string]any{"path": directory})
+	stat, failed := call("stat", map[string]any{"path": document})
 	var info struct {
 		Kind         string
 		MetaRevision int64 `json:"meta_revision"`
 	}
-	if err := json.Unmarshal([]byte(stat), &info); err != nil || failed || info.Kind != "directory" {
-		t.Fatalf("memory directory stat: %s, %v", stat, err)
+	if err := json.Unmarshal([]byte(stat), &info); err != nil || failed || info.Kind != "file" {
+		t.Fatalf("memory document stat: %s, %v", stat, err)
 	}
-	meta := map[string]any{"path": directory, "meta": map[string]any{"title": "团队资料"}, "base_revision": info.MetaRevision}
+	meta := map[string]any{"path": document, "meta": map[string]any{"description": "团队资料"}, "base_revision": info.MetaRevision}
 	changed, failed := call("set_meta", meta)
 	if failed || !strings.Contains(changed, "团队资料") {
-		t.Fatalf("update directory metadata: %s", changed)
+		t.Fatalf("update document metadata: %s", changed)
 	}
 	if _, failed := call("set_meta", meta); !failed {
 		t.Fatal("stale metadata revision was accepted")
 	}
 	search := map[string]any{"query": "满堂彩", "path": directory}
 	seen := make(map[string]bool)
-	for pageNumber := 0; ; pageNumber++ {
-		if pageNumber > 3 {
-			t.Fatal("search cursor did not advance")
-		}
+	pageSizes := []int{12, 12, 1}
+	for pageNumber, size := range pageSizes {
 		body, failed := call("search", search)
 		var page struct {
 			Hits       []struct{ Path string }
 			NextCursor string `json:"next_cursor"`
 		}
-		if err := json.Unmarshal([]byte(body), &page); err != nil || failed || len(page.Hits) == 0 {
-			t.Fatalf("search page: %s, %v", body, err)
+		if err := json.Unmarshal([]byte(body), &page); err != nil || failed || len(page.Hits) != size {
+			t.Fatalf("search page %d: %s, %v", pageNumber+1, body, err)
 		}
 		for _, hit := range page.Hits {
-			if seen[hit.Path] || !strings.HasPrefix(hit.Path, "local:///mnt/index/") || strings.Contains(hit.Path, "foreign.md") {
+			name, rooted := strings.CutPrefix(hit.Path, directory+"/")
+			if seen[hit.Path] || !rooted || strings.Contains(name, "/") || name == "foreign.md" {
 				t.Fatalf("unexpected search hit %q", hit.Path)
 			}
 			seen[hit.Path] = true
 		}
-		if page.NextCursor == "" {
-			break
+		if hasMore := pageNumber < len(pageSizes)-1; (page.NextCursor != "") != hasMore {
+			t.Fatalf("unexpected cursor after search page %d: %q", pageNumber+1, page.NextCursor)
+		}
+		if pageNumber == 0 {
+			_, rejected := call("search", map[string]any{"query": "关键词", "path": directory, "cursor": page.NextCursor})
+			if !rejected {
+				t.Fatal("search accepted a cursor for a different query")
+			}
 		}
 		search["cursor"] = page.NextCursor
 	}

@@ -47,9 +47,45 @@ func (_c *MessageFeedbackCreate) SetMessageID(v string) *MessageFeedbackCreate {
 	return _c
 }
 
+// SetNillableMessageID sets the "message_id" field if the given value is not nil.
+func (_c *MessageFeedbackCreate) SetNillableMessageID(v *string) *MessageFeedbackCreate {
+	if v != nil {
+		_c.SetMessageID(*v)
+	}
+	return _c
+}
+
+// SetTurnID sets the "turn_id" field.
+func (_c *MessageFeedbackCreate) SetTurnID(v string) *MessageFeedbackCreate {
+	_c.mutation.SetTurnID(v)
+	return _c
+}
+
+// SetNillableTurnID sets the "turn_id" field if the given value is not nil.
+func (_c *MessageFeedbackCreate) SetNillableTurnID(v *string) *MessageFeedbackCreate {
+	if v != nil {
+		_c.SetTurnID(*v)
+	}
+	return _c
+}
+
 // SetFeedback sets the "feedback" field.
 func (_c *MessageFeedbackCreate) SetFeedback(v int64) *MessageFeedbackCreate {
 	_c.mutation.SetFeedback(v)
+	return _c
+}
+
+// SetExecutionError sets the "execution_error" field.
+func (_c *MessageFeedbackCreate) SetExecutionError(v string) *MessageFeedbackCreate {
+	_c.mutation.SetExecutionError(v)
+	return _c
+}
+
+// SetNillableExecutionError sets the "execution_error" field if the given value is not nil.
+func (_c *MessageFeedbackCreate) SetNillableExecutionError(v *string) *MessageFeedbackCreate {
+	if v != nil {
+		_c.SetExecutionError(*v)
+	}
 	return _c
 }
 
@@ -98,6 +134,7 @@ func (_c *MessageFeedbackCreate) Mutation() *MessageFeedbackMutation {
 
 // Save creates the MessageFeedback in the database.
 func (_c *MessageFeedbackCreate) Save(ctx context.Context) (*MessageFeedback, error) {
+	_c.defaults()
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -123,6 +160,14 @@ func (_c *MessageFeedbackCreate) ExecX(ctx context.Context) {
 	}
 }
 
+// defaults sets the default values of the builder before save.
+func (_c *MessageFeedbackCreate) defaults() {
+	if _, ok := _c.mutation.ExecutionError(); !ok {
+		v := messagefeedback.DefaultExecutionError
+		_c.mutation.SetExecutionError(v)
+	}
+}
+
 // check runs all checks and user-defined validators on the builder.
 func (_c *MessageFeedbackCreate) check() error {
 	if _, ok := _c.mutation.AccountID(); !ok {
@@ -134,11 +179,11 @@ func (_c *MessageFeedbackCreate) check() error {
 	if _, ok := _c.mutation.ConversationTitle(); !ok {
 		return &ValidationError{Name: "conversation_title", err: errors.New(`ent: missing required field "MessageFeedback.conversation_title"`)}
 	}
-	if _, ok := _c.mutation.MessageID(); !ok {
-		return &ValidationError{Name: "message_id", err: errors.New(`ent: missing required field "MessageFeedback.message_id"`)}
-	}
 	if _, ok := _c.mutation.Feedback(); !ok {
 		return &ValidationError{Name: "feedback", err: errors.New(`ent: missing required field "MessageFeedback.feedback"`)}
+	}
+	if _, ok := _c.mutation.ExecutionError(); !ok {
+		return &ValidationError{Name: "execution_error", err: errors.New(`ent: missing required field "MessageFeedback.execution_error"`)}
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "MessageFeedback.created_at"`)}
@@ -192,11 +237,19 @@ func (_c *MessageFeedbackCreate) createSpec() (*MessageFeedback, *sqlgraph.Creat
 	}
 	if value, ok := _c.mutation.MessageID(); ok {
 		_spec.SetField(messagefeedback.FieldMessageID, field.TypeString, value)
-		_node.MessageID = value
+		_node.MessageID = &value
+	}
+	if value, ok := _c.mutation.TurnID(); ok {
+		_spec.SetField(messagefeedback.FieldTurnID, field.TypeString, value)
+		_node.TurnID = &value
 	}
 	if value, ok := _c.mutation.Feedback(); ok {
 		_spec.SetField(messagefeedback.FieldFeedback, field.TypeInt64, value)
 		_node.Feedback = value
+	}
+	if value, ok := _c.mutation.ExecutionError(); ok {
+		_spec.SetField(messagefeedback.FieldExecutionError, field.TypeString, value)
+		_node.ExecutionError = value
 	}
 	if value, ok := _c.mutation.CreatedAt(); ok {
 		_spec.SetField(messagefeedback.FieldCreatedAt, field.TypeInt64, value)
@@ -339,6 +392,30 @@ func (u *MessageFeedbackUpsert) UpdateMessageID() *MessageFeedbackUpsert {
 	return u
 }
 
+// ClearMessageID clears the value of the "message_id" field.
+func (u *MessageFeedbackUpsert) ClearMessageID() *MessageFeedbackUpsert {
+	u.SetNull(messagefeedback.FieldMessageID)
+	return u
+}
+
+// SetTurnID sets the "turn_id" field.
+func (u *MessageFeedbackUpsert) SetTurnID(v string) *MessageFeedbackUpsert {
+	u.Set(messagefeedback.FieldTurnID, v)
+	return u
+}
+
+// UpdateTurnID sets the "turn_id" field to the value that was provided on create.
+func (u *MessageFeedbackUpsert) UpdateTurnID() *MessageFeedbackUpsert {
+	u.SetExcluded(messagefeedback.FieldTurnID)
+	return u
+}
+
+// ClearTurnID clears the value of the "turn_id" field.
+func (u *MessageFeedbackUpsert) ClearTurnID() *MessageFeedbackUpsert {
+	u.SetNull(messagefeedback.FieldTurnID)
+	return u
+}
+
 // SetFeedback sets the "feedback" field.
 func (u *MessageFeedbackUpsert) SetFeedback(v int64) *MessageFeedbackUpsert {
 	u.Set(messagefeedback.FieldFeedback, v)
@@ -354,6 +431,18 @@ func (u *MessageFeedbackUpsert) UpdateFeedback() *MessageFeedbackUpsert {
 // AddFeedback adds v to the "feedback" field.
 func (u *MessageFeedbackUpsert) AddFeedback(v int64) *MessageFeedbackUpsert {
 	u.Add(messagefeedback.FieldFeedback, v)
+	return u
+}
+
+// SetExecutionError sets the "execution_error" field.
+func (u *MessageFeedbackUpsert) SetExecutionError(v string) *MessageFeedbackUpsert {
+	u.Set(messagefeedback.FieldExecutionError, v)
+	return u
+}
+
+// UpdateExecutionError sets the "execution_error" field to the value that was provided on create.
+func (u *MessageFeedbackUpsert) UpdateExecutionError() *MessageFeedbackUpsert {
+	u.SetExcluded(messagefeedback.FieldExecutionError)
 	return u
 }
 
@@ -497,6 +586,34 @@ func (u *MessageFeedbackUpsertOne) UpdateMessageID() *MessageFeedbackUpsertOne {
 	})
 }
 
+// ClearMessageID clears the value of the "message_id" field.
+func (u *MessageFeedbackUpsertOne) ClearMessageID() *MessageFeedbackUpsertOne {
+	return u.Update(func(s *MessageFeedbackUpsert) {
+		s.ClearMessageID()
+	})
+}
+
+// SetTurnID sets the "turn_id" field.
+func (u *MessageFeedbackUpsertOne) SetTurnID(v string) *MessageFeedbackUpsertOne {
+	return u.Update(func(s *MessageFeedbackUpsert) {
+		s.SetTurnID(v)
+	})
+}
+
+// UpdateTurnID sets the "turn_id" field to the value that was provided on create.
+func (u *MessageFeedbackUpsertOne) UpdateTurnID() *MessageFeedbackUpsertOne {
+	return u.Update(func(s *MessageFeedbackUpsert) {
+		s.UpdateTurnID()
+	})
+}
+
+// ClearTurnID clears the value of the "turn_id" field.
+func (u *MessageFeedbackUpsertOne) ClearTurnID() *MessageFeedbackUpsertOne {
+	return u.Update(func(s *MessageFeedbackUpsert) {
+		s.ClearTurnID()
+	})
+}
+
 // SetFeedback sets the "feedback" field.
 func (u *MessageFeedbackUpsertOne) SetFeedback(v int64) *MessageFeedbackUpsertOne {
 	return u.Update(func(s *MessageFeedbackUpsert) {
@@ -515,6 +632,20 @@ func (u *MessageFeedbackUpsertOne) AddFeedback(v int64) *MessageFeedbackUpsertOn
 func (u *MessageFeedbackUpsertOne) UpdateFeedback() *MessageFeedbackUpsertOne {
 	return u.Update(func(s *MessageFeedbackUpsert) {
 		s.UpdateFeedback()
+	})
+}
+
+// SetExecutionError sets the "execution_error" field.
+func (u *MessageFeedbackUpsertOne) SetExecutionError(v string) *MessageFeedbackUpsertOne {
+	return u.Update(func(s *MessageFeedbackUpsert) {
+		s.SetExecutionError(v)
+	})
+}
+
+// UpdateExecutionError sets the "execution_error" field to the value that was provided on create.
+func (u *MessageFeedbackUpsertOne) UpdateExecutionError() *MessageFeedbackUpsertOne {
+	return u.Update(func(s *MessageFeedbackUpsert) {
+		s.UpdateExecutionError()
 	})
 }
 
@@ -612,6 +743,7 @@ func (_c *MessageFeedbackCreateBulk) Save(ctx context.Context) ([]*MessageFeedba
 	for i := range _c.builders {
 		func(i int, root context.Context) {
 			builder := _c.builders[i]
+			builder.defaults()
 			var mut Mutator = MutateFunc(func(ctx context.Context, m Mutation) (Value, error) {
 				mutation, ok := m.(*MessageFeedbackMutation)
 				if !ok {
@@ -829,6 +961,34 @@ func (u *MessageFeedbackUpsertBulk) UpdateMessageID() *MessageFeedbackUpsertBulk
 	})
 }
 
+// ClearMessageID clears the value of the "message_id" field.
+func (u *MessageFeedbackUpsertBulk) ClearMessageID() *MessageFeedbackUpsertBulk {
+	return u.Update(func(s *MessageFeedbackUpsert) {
+		s.ClearMessageID()
+	})
+}
+
+// SetTurnID sets the "turn_id" field.
+func (u *MessageFeedbackUpsertBulk) SetTurnID(v string) *MessageFeedbackUpsertBulk {
+	return u.Update(func(s *MessageFeedbackUpsert) {
+		s.SetTurnID(v)
+	})
+}
+
+// UpdateTurnID sets the "turn_id" field to the value that was provided on create.
+func (u *MessageFeedbackUpsertBulk) UpdateTurnID() *MessageFeedbackUpsertBulk {
+	return u.Update(func(s *MessageFeedbackUpsert) {
+		s.UpdateTurnID()
+	})
+}
+
+// ClearTurnID clears the value of the "turn_id" field.
+func (u *MessageFeedbackUpsertBulk) ClearTurnID() *MessageFeedbackUpsertBulk {
+	return u.Update(func(s *MessageFeedbackUpsert) {
+		s.ClearTurnID()
+	})
+}
+
 // SetFeedback sets the "feedback" field.
 func (u *MessageFeedbackUpsertBulk) SetFeedback(v int64) *MessageFeedbackUpsertBulk {
 	return u.Update(func(s *MessageFeedbackUpsert) {
@@ -847,6 +1007,20 @@ func (u *MessageFeedbackUpsertBulk) AddFeedback(v int64) *MessageFeedbackUpsertB
 func (u *MessageFeedbackUpsertBulk) UpdateFeedback() *MessageFeedbackUpsertBulk {
 	return u.Update(func(s *MessageFeedbackUpsert) {
 		s.UpdateFeedback()
+	})
+}
+
+// SetExecutionError sets the "execution_error" field.
+func (u *MessageFeedbackUpsertBulk) SetExecutionError(v string) *MessageFeedbackUpsertBulk {
+	return u.Update(func(s *MessageFeedbackUpsert) {
+		s.SetExecutionError(v)
+	})
+}
+
+// UpdateExecutionError sets the "execution_error" field to the value that was provided on create.
+func (u *MessageFeedbackUpsertBulk) UpdateExecutionError() *MessageFeedbackUpsertBulk {
+	return u.Update(func(s *MessageFeedbackUpsert) {
+		s.UpdateExecutionError()
 	})
 }
 

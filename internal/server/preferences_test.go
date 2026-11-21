@@ -2,7 +2,9 @@ package server
 
 import (
 	"context"
+	"io/fs"
 	"log/slog"
+	"strconv"
 	"sync"
 	"testing"
 	"time"
@@ -21,6 +23,17 @@ func preferenceRequest[T any](value *T, token string) *connect.Request[T] {
 	req.Header().Set("Authorization", "Bearer "+token)
 	return req
 }
+
+func projectFolderFixture(t *testing.T, db *entstore.Store, account, path string) *string {
+	t.Helper()
+	folder, err := db.File.Create().SetAccountID(account).SetPath([]byte(path)).
+		SetMode(int64(fs.ModeDir | 0755)).SetModifiedAt(0).Save(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return proto.String(strconv.FormatInt(folder.ID, 10))
+}
+
 func appearanceFixture() *v1.AppearanceSettings {
 	profile := &v1.AppearanceProfile{Preset: "clara", Accent: "pink", InterfaceSize: 14, ContentSize: 15, CodeSize: 12, Contrast: 60}
 	return &v1.AppearanceSettings{Mode: "dark", Shared: profile, Light: proto.Clone(profile).(*v1.AppearanceProfile), Dark: proto.Clone(profile).(*v1.AppearanceProfile), ReducedMotion: "system", DiffStyle: "color"}
@@ -91,13 +104,26 @@ func checkPreferencesIsolationVersionsAndSidebar(t *testing.T, database *entstor
 	if err != nil {
 		t.Fatal(err)
 	}
-	created, err := app.PutSidebarGroup(ctx, preferenceRequest(&v1.PutSidebarGroupRequest{Group: &v1.SidebarGroup{Title: " 工作 "}}, token))
+	request := func(folder *string) (*connect.Response[v1.PutSidebarGroupResponse], error) {
+		return app.PutSidebarGroup(ctx, preferenceRequest(&v1.PutSidebarGroupRequest{
+			Group: &v1.SidebarGroup{Title: " 工作 ", FolderEntryId: folder},
+		}, token))
+	}
+	if _, err := request(nil); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("missing project folder accepted: %v", err)
+	}
+	foreignFolder := projectFolderFixture(t, database, other.ID, "/foreign-project")
+	if _, err := request(foreignFolder); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("foreign project folder accepted: %v", err)
+	}
+	folder := projectFolderFixture(t, database, owner.ID, "/project")
+	created, err := request(folder)
 	if err != nil {
 		t.Fatal(err)
 	}
 	group := created.Msg.Sidebar.Groups[0]
 	if group.Title != "工作" || created.Msg.Sidebar.Version != 1 || group.GetIcon() != "folder" ||
-		group.MemoryMode != nil || group.Instructions != nil || !group.GetWorkspaceAccess() {
+		group.MemoryMode != nil || group.Instructions != nil || group.GetFolderEntryId() != *folder || group.GetFolderPath() != "/project" {
 		t.Fatal("invalid group")
 	}
 	_, err = app.MoveSidebarConversation(ctx, preferenceRequest(&v1.MoveSidebarConversationRequest{Id: foreign.ID, GroupId: group.Id, Version: 1}, token))
@@ -138,7 +164,7 @@ func checkPreferencesIsolationVersionsAndSidebar(t *testing.T, database *entstor
 	edited, err := app.PutSidebarGroup(ctx, preferenceRequest(&v1.PutSidebarGroupRequest{
 		Version: state.Msg.Sidebar.Version, Group: &v1.SidebarGroup{
 			Id: group.Id, Title: group.Title, Icon: proto.String("code"), Color: proto.String("#a47cf1"),
-			Instructions: proto.String("旧客户端的项目说明"), MemoryMode: proto.String("project"), Pinned: proto.Bool(true), WorkspaceAccess: proto.Bool(false),
+			Instructions: proto.String("旧客户端的项目说明"), MemoryMode: proto.String("project"), Pinned: proto.Bool(true),
 		},
 	}, token))
 	if err != nil {
@@ -146,7 +172,7 @@ func checkPreferencesIsolationVersionsAndSidebar(t *testing.T, database *entstor
 	}
 	group = edited.Msg.Sidebar.Groups[0]
 	if group.GetIcon() != "code" || group.GetColor() != "#a47cf1" ||
-		group.Instructions != nil || group.MemoryMode != nil || !group.GetPinned() || group.GetWorkspaceAccess() {
+		group.Instructions != nil || group.MemoryMode != nil || !group.GetPinned() || group.GetFolderEntryId() != *folder {
 		t.Fatalf("project metadata did not persist: %v", group)
 	}
 	list, err := app.ListConversations(ctx, preferenceRequest(&v1.ListConversationsRequest{}, token))

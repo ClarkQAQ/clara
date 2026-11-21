@@ -22,12 +22,22 @@ const (
 	FieldUsername = "username"
 	// FieldFingerprint holds the string denoting the fingerprint field in the database.
 	FieldFingerprint = "fingerprint"
+	// FieldKeyID holds the string denoting the key_id field in the database.
+	FieldKeyID = "key_id"
+	// FieldJumpAlias holds the string denoting the jump_alias field in the database.
+	FieldJumpAlias = "jump_alias"
 	// FieldEnabled holds the string denoting the enabled field in the database.
 	FieldEnabled = "enabled"
 	// FieldCheckedAt holds the string denoting the checked_at field in the database.
 	FieldCheckedAt = "checked_at"
 	// FieldConnected holds the string denoting the connected field in the database.
 	FieldConnected = "connected"
+	// FieldProbeFailure holds the string denoting the probe_failure field in the database.
+	FieldProbeFailure = "probe_failure"
+	// FieldProbeFailureAlias holds the string denoting the probe_failure_alias field in the database.
+	FieldProbeFailureAlias = "probe_failure_alias"
+	// FieldRevision holds the string denoting the revision field in the database.
+	FieldRevision = "revision"
 	// EdgeAccount holds the string denoting the account edge name in mutations.
 	EdgeAccount = "account"
 	// Table holds the table name of the device in the database.
@@ -49,9 +59,14 @@ var Columns = []string{
 	FieldAddress,
 	FieldUsername,
 	FieldFingerprint,
+	FieldKeyID,
+	FieldJumpAlias,
 	FieldEnabled,
 	FieldCheckedAt,
 	FieldConnected,
+	FieldProbeFailure,
+	FieldProbeFailureAlias,
+	FieldRevision,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -65,12 +80,22 @@ func ValidColumn(column string) bool {
 }
 
 var (
+	// DefaultKeyID holds the default value on creation for the "key_id" field.
+	DefaultKeyID string
+	// DefaultJumpAlias holds the default value on creation for the "jump_alias" field.
+	DefaultJumpAlias string
 	// DefaultEnabled holds the default value on creation for the "enabled" field.
 	DefaultEnabled bool
 	// DefaultCheckedAt holds the default value on creation for the "checked_at" field.
 	DefaultCheckedAt int64
 	// DefaultConnected holds the default value on creation for the "connected" field.
 	DefaultConnected bool
+	// DefaultProbeFailure holds the default value on creation for the "probe_failure" field.
+	DefaultProbeFailure string
+	// DefaultProbeFailureAlias holds the default value on creation for the "probe_failure_alias" field.
+	DefaultProbeFailureAlias string
+	// DefaultRevision holds the default value on creation for the "revision" field.
+	DefaultRevision int64
 )
 
 // OrderOption defines the ordering options for the Device queries.
@@ -106,6 +131,16 @@ func ByFingerprint(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldFingerprint, opts...).ToFunc()
 }
 
+// ByKeyID orders the results by the key_id field.
+func ByKeyID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldKeyID, opts...).ToFunc()
+}
+
+// ByJumpAlias orders the results by the jump_alias field.
+func ByJumpAlias(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldJumpAlias, opts...).ToFunc()
+}
+
 // ByEnabled orders the results by the enabled field.
 func ByEnabled(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldEnabled, opts...).ToFunc()
@@ -119,6 +154,21 @@ func ByCheckedAt(opts ...sql.OrderTermOption) OrderOption {
 // ByConnected orders the results by the connected field.
 func ByConnected(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldConnected, opts...).ToFunc()
+}
+
+// ByProbeFailure orders the results by the probe_failure field.
+func ByProbeFailure(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldProbeFailure, opts...).ToFunc()
+}
+
+// ByProbeFailureAlias orders the results by the probe_failure_alias field.
+func ByProbeFailureAlias(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldProbeFailureAlias, opts...).ToFunc()
+}
+
+// ByRevision orders the results by the revision field.
+func ByRevision(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldRevision, opts...).ToFunc()
 }
 
 // ByAccountField orders the results by account field.

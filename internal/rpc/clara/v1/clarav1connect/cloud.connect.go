@@ -277,6 +277,9 @@ const (
 	CloudServiceCopyFileProcedure = "/clara.v1.CloudService/CopyFile"
 	// CloudServiceDeleteFileProcedure is the fully-qualified name of the CloudService's DeleteFile RPC.
 	CloudServiceDeleteFileProcedure = "/clara.v1.CloudService/DeleteFile"
+	// CloudServiceDeleteFilesProcedure is the fully-qualified name of the CloudService's DeleteFiles
+	// RPC.
+	CloudServiceDeleteFilesProcedure = "/clara.v1.CloudService/DeleteFiles"
 	// CloudServiceListTrashProcedure is the fully-qualified name of the CloudService's ListTrash RPC.
 	CloudServiceListTrashProcedure = "/clara.v1.CloudService/ListTrash"
 	// CloudServiceRestoreTrashProcedure is the fully-qualified name of the CloudService's RestoreTrash
@@ -291,6 +294,9 @@ const (
 	CloudServiceProbeDeviceProcedure = "/clara.v1.CloudService/ProbeDevice"
 	// CloudServiceListFilesProcedure is the fully-qualified name of the CloudService's ListFiles RPC.
 	CloudServiceListFilesProcedure = "/clara.v1.CloudService/ListFiles"
+	// CloudServiceListConversationFilesProcedure is the fully-qualified name of the CloudService's
+	// ListConversationFiles RPC.
+	CloudServiceListConversationFilesProcedure = "/clara.v1.CloudService/ListConversationFiles"
 	// CloudServiceListSkillsProcedure is the fully-qualified name of the CloudService's ListSkills RPC.
 	CloudServiceListSkillsProcedure = "/clara.v1.CloudService/ListSkills"
 	// CloudServiceListDevicesProcedure is the fully-qualified name of the CloudService's ListDevices
@@ -298,6 +304,18 @@ const (
 	CloudServiceListDevicesProcedure = "/clara.v1.CloudService/ListDevices"
 	// CloudServicePutDeviceProcedure is the fully-qualified name of the CloudService's PutDevice RPC.
 	CloudServicePutDeviceProcedure = "/clara.v1.CloudService/PutDevice"
+	// CloudServiceSetDeviceEnabledProcedure is the fully-qualified name of the CloudService's
+	// SetDeviceEnabled RPC.
+	CloudServiceSetDeviceEnabledProcedure = "/clara.v1.CloudService/SetDeviceEnabled"
+	// CloudServiceDeleteDeviceProcedure is the fully-qualified name of the CloudService's DeleteDevice
+	// RPC.
+	CloudServiceDeleteDeviceProcedure = "/clara.v1.CloudService/DeleteDevice"
+	// CloudServiceCreateSSHKeyProcedure is the fully-qualified name of the CloudService's CreateSSHKey
+	// RPC.
+	CloudServiceCreateSSHKeyProcedure = "/clara.v1.CloudService/CreateSSHKey"
+	// CloudServiceDeleteSSHKeyProcedure is the fully-qualified name of the CloudService's DeleteSSHKey
+	// RPC.
+	CloudServiceDeleteSSHKeyProcedure = "/clara.v1.CloudService/DeleteSSHKey"
 	// CloudServiceGetSpeechProcedure is the fully-qualified name of the CloudService's GetSpeech RPC.
 	CloudServiceGetSpeechProcedure = "/clara.v1.CloudService/GetSpeech"
 	// CloudServiceSetSpeechProcedure is the fully-qualified name of the CloudService's SetSpeech RPC.
@@ -588,11 +606,11 @@ type CloudServiceClient interface {
 	ApprovePlan(context.Context, *connect.Request[v1.ApprovePlanRequest]) (*connect.Response[v1.ApprovePlanResponse], error)
 	// SetMessageFeedback 设置或清除当前账号对一条普通会话消息的反馈。
 	SetMessageFeedback(context.Context, *connect.Request[v1.SetMessageFeedbackRequest]) (*connect.Response[v1.SetMessageFeedbackResponse], error)
-	// ListAdminMessageFeedback 分页查询账号提交的消息反馈。
+	// ListAdminMessageFeedback 分页查询手动评价和系统记录的执行错误。
 	//
 	// 需要管理员权限。
 	ListAdminMessageFeedback(context.Context, *connect.Request[v1.ListAdminMessageFeedbackRequest]) (*connect.Response[v1.ListAdminMessageFeedbackResponse], error)
-	// GetAdminMessageFeedback 读取指定消息反馈的快照和相关详情。
+	// GetAdminMessageFeedback 读取手动评价的快照或执行错误的详情。
 	//
 	// 需要管理员权限。
 	GetAdminMessageFeedback(context.Context, *connect.Request[v1.GetAdminMessageFeedbackRequest]) (*connect.Response[v1.GetAdminMessageFeedbackResponse], error)
@@ -635,6 +653,8 @@ type CloudServiceClient interface {
 	CopyFile(context.Context, *connect.Request[v1.CopyFileRequest]) (*connect.Response[v1.CopyFileResponse], error)
 	// DeleteFile 删除工作空间文件或目录。
 	DeleteFile(context.Context, *connect.Request[v1.DeleteFileRequest]) (*connect.Response[v1.DeleteFileResponse], error)
+	// DeleteFiles 将选中的工作空间或对话条目移入回收站。
+	DeleteFiles(context.Context, *connect.Request[v1.DeleteFilesRequest]) (*connect.Response[v1.DeleteFilesResponse], error)
 	// ListTrash 列出回收站中可恢复的文件和目录。
 	ListTrash(context.Context, *connect.Request[v1.ListTrashRequest]) (*connect.Response[v1.ListTrashResponse], error)
 	// RestoreTrash 恢复指定回收站条目。
@@ -643,18 +663,28 @@ type CloudServiceClient interface {
 	PurgeTrash(context.Context, *connect.Request[v1.PurgeTrashRequest]) (*connect.Response[v1.PurgeTrashResponse], error)
 	// ClearTrash 永久删除回收站中的全部条目。
 	ClearTrash(context.Context, *connect.Request[v1.ClearTrashRequest]) (*connect.Response[v1.ClearTrashResponse], error)
-	// ProbeDevice 探测指定设备的连接状态及主机指纹。
+	// ProbeDevice 测试当前账号的 SSH 连接及其完整链路。
 	ProbeDevice(context.Context, *connect.Request[v1.ProbeDeviceRequest]) (*connect.Response[v1.ProbeDeviceResponse], error)
 	// ListFiles 列出工作空间指定目录中的条目。
 	ListFiles(context.Context, *connect.Request[v1.ListFilesRequest]) (*connect.Response[v1.ListFilesResponse], error)
+	// ListConversationFiles 列出对话中发送或收到的文件。
+	ListConversationFiles(context.Context, *connect.Request[v1.ListConversationFilesRequest]) (*connect.Response[v1.ListConversationFilesResponse], error)
 	// ListSkills 按批次流式列出当前账号可用的技能。
 	//
 	// 每个数据帧承载一批技能 ListSkillsResponse。接收完所有批次后流正常结束。
 	ListSkills(context.Context, *connect.Request[v1.ListSkillsRequest]) (*connect.ServerStreamForClient[v1.ListSkillsResponse], error)
-	// ListDevices 列出当前账号配置的 SSH 设备。
+	// ListDevices 列出当前账号的 SSH 连接及公钥。
 	ListDevices(context.Context, *connect.Request[v1.ListDevicesRequest]) (*connect.Response[v1.ListDevicesResponse], error)
 	// PutDevice 保存当前账号的一项 SSH 设备配置。
 	PutDevice(context.Context, *connect.Request[v1.PutDeviceRequest]) (*connect.Response[v1.PutDeviceResponse], error)
+	// SetDeviceEnabled 启用或停用当前账号的 SSH 连接。
+	SetDeviceEnabled(context.Context, *connect.Request[v1.SetDeviceEnabledRequest]) (*connect.Response[v1.SetDeviceEnabledResponse], error)
+	// DeleteDevice 删除当前账号未被引用的 SSH 连接。
+	DeleteDevice(context.Context, *connect.Request[v1.DeleteDeviceRequest]) (*connect.Response[v1.DeleteDeviceResponse], error)
+	// CreateSSHKey 生成一把当前账号专属的 SSH 密钥，返回公钥。
+	CreateSSHKey(context.Context, *connect.Request[v1.CreateSSHKeyRequest]) (*connect.Response[v1.CreateSSHKeyResponse], error)
+	// DeleteSSHKey 删除当前账号一把未被 SSH 连接引用的密钥。
+	DeleteSSHKey(context.Context, *connect.Request[v1.DeleteSSHKeyRequest]) (*connect.Response[v1.DeleteSSHKeyResponse], error)
 	// GetSpeech 读取语音合成可用性、音色和当前账号偏好。
 	GetSpeech(context.Context, *connect.Request[v1.GetSpeechRequest]) (*connect.Response[v1.GetSpeechResponse], error)
 	// SetSpeech 更新当前账号的语音合成偏好。
@@ -1335,6 +1365,12 @@ func NewCloudServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(cloudServiceMethods.ByName("DeleteFile")),
 			connect.WithClientOptions(opts...),
 		),
+		deleteFiles: connect.NewClient[v1.DeleteFilesRequest, v1.DeleteFilesResponse](
+			httpClient,
+			baseURL+CloudServiceDeleteFilesProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("DeleteFiles")),
+			connect.WithClientOptions(opts...),
+		),
 		listTrash: connect.NewClient[v1.ListTrashRequest, v1.ListTrashResponse](
 			httpClient,
 			baseURL+CloudServiceListTrashProcedure,
@@ -1371,6 +1407,12 @@ func NewCloudServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(cloudServiceMethods.ByName("ListFiles")),
 			connect.WithClientOptions(opts...),
 		),
+		listConversationFiles: connect.NewClient[v1.ListConversationFilesRequest, v1.ListConversationFilesResponse](
+			httpClient,
+			baseURL+CloudServiceListConversationFilesProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("ListConversationFiles")),
+			connect.WithClientOptions(opts...),
+		),
 		listSkills: connect.NewClient[v1.ListSkillsRequest, v1.ListSkillsResponse](
 			httpClient,
 			baseURL+CloudServiceListSkillsProcedure,
@@ -1387,6 +1429,30 @@ func NewCloudServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			httpClient,
 			baseURL+CloudServicePutDeviceProcedure,
 			connect.WithSchema(cloudServiceMethods.ByName("PutDevice")),
+			connect.WithClientOptions(opts...),
+		),
+		setDeviceEnabled: connect.NewClient[v1.SetDeviceEnabledRequest, v1.SetDeviceEnabledResponse](
+			httpClient,
+			baseURL+CloudServiceSetDeviceEnabledProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("SetDeviceEnabled")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteDevice: connect.NewClient[v1.DeleteDeviceRequest, v1.DeleteDeviceResponse](
+			httpClient,
+			baseURL+CloudServiceDeleteDeviceProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("DeleteDevice")),
+			connect.WithClientOptions(opts...),
+		),
+		createSSHKey: connect.NewClient[v1.CreateSSHKeyRequest, v1.CreateSSHKeyResponse](
+			httpClient,
+			baseURL+CloudServiceCreateSSHKeyProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("CreateSSHKey")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteSSHKey: connect.NewClient[v1.DeleteSSHKeyRequest, v1.DeleteSSHKeyResponse](
+			httpClient,
+			baseURL+CloudServiceDeleteSSHKeyProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("DeleteSSHKey")),
 			connect.WithClientOptions(opts...),
 		),
 		getSpeech: connect.NewClient[v1.GetSpeechRequest, v1.GetSpeechResponse](
@@ -1751,15 +1817,21 @@ type cloudServiceClient struct {
 	moveFile                     *connect.Client[v1.MoveFileRequest, v1.MoveFileResponse]
 	copyFile                     *connect.Client[v1.CopyFileRequest, v1.CopyFileResponse]
 	deleteFile                   *connect.Client[v1.DeleteFileRequest, v1.DeleteFileResponse]
+	deleteFiles                  *connect.Client[v1.DeleteFilesRequest, v1.DeleteFilesResponse]
 	listTrash                    *connect.Client[v1.ListTrashRequest, v1.ListTrashResponse]
 	restoreTrash                 *connect.Client[v1.RestoreTrashRequest, v1.RestoreTrashResponse]
 	purgeTrash                   *connect.Client[v1.PurgeTrashRequest, v1.PurgeTrashResponse]
 	clearTrash                   *connect.Client[v1.ClearTrashRequest, v1.ClearTrashResponse]
 	probeDevice                  *connect.Client[v1.ProbeDeviceRequest, v1.ProbeDeviceResponse]
 	listFiles                    *connect.Client[v1.ListFilesRequest, v1.ListFilesResponse]
+	listConversationFiles        *connect.Client[v1.ListConversationFilesRequest, v1.ListConversationFilesResponse]
 	listSkills                   *connect.Client[v1.ListSkillsRequest, v1.ListSkillsResponse]
 	listDevices                  *connect.Client[v1.ListDevicesRequest, v1.ListDevicesResponse]
 	putDevice                    *connect.Client[v1.PutDeviceRequest, v1.PutDeviceResponse]
+	setDeviceEnabled             *connect.Client[v1.SetDeviceEnabledRequest, v1.SetDeviceEnabledResponse]
+	deleteDevice                 *connect.Client[v1.DeleteDeviceRequest, v1.DeleteDeviceResponse]
+	createSSHKey                 *connect.Client[v1.CreateSSHKeyRequest, v1.CreateSSHKeyResponse]
+	deleteSSHKey                 *connect.Client[v1.DeleteSSHKeyRequest, v1.DeleteSSHKeyResponse]
 	getSpeech                    *connect.Client[v1.GetSpeechRequest, v1.GetSpeechResponse]
 	setSpeech                    *connect.Client[v1.SetSpeechRequest, v1.SetSpeechResponse]
 	synthesizeSpeech             *connect.Client[v1.SynthesizeSpeechRequest, v1.SynthesizeSpeechResponse]
@@ -2242,6 +2314,11 @@ func (c *cloudServiceClient) DeleteFile(ctx context.Context, req *connect.Reques
 	return c.deleteFile.CallUnary(ctx, req)
 }
 
+// DeleteFiles calls clara.v1.CloudService.DeleteFiles.
+func (c *cloudServiceClient) DeleteFiles(ctx context.Context, req *connect.Request[v1.DeleteFilesRequest]) (*connect.Response[v1.DeleteFilesResponse], error) {
+	return c.deleteFiles.CallUnary(ctx, req)
+}
+
 // ListTrash calls clara.v1.CloudService.ListTrash.
 func (c *cloudServiceClient) ListTrash(ctx context.Context, req *connect.Request[v1.ListTrashRequest]) (*connect.Response[v1.ListTrashResponse], error) {
 	return c.listTrash.CallUnary(ctx, req)
@@ -2272,6 +2349,11 @@ func (c *cloudServiceClient) ListFiles(ctx context.Context, req *connect.Request
 	return c.listFiles.CallUnary(ctx, req)
 }
 
+// ListConversationFiles calls clara.v1.CloudService.ListConversationFiles.
+func (c *cloudServiceClient) ListConversationFiles(ctx context.Context, req *connect.Request[v1.ListConversationFilesRequest]) (*connect.Response[v1.ListConversationFilesResponse], error) {
+	return c.listConversationFiles.CallUnary(ctx, req)
+}
+
 // ListSkills calls clara.v1.CloudService.ListSkills.
 func (c *cloudServiceClient) ListSkills(ctx context.Context, req *connect.Request[v1.ListSkillsRequest]) (*connect.ServerStreamForClient[v1.ListSkillsResponse], error) {
 	return c.listSkills.CallServerStream(ctx, req)
@@ -2285,6 +2367,26 @@ func (c *cloudServiceClient) ListDevices(ctx context.Context, req *connect.Reque
 // PutDevice calls clara.v1.CloudService.PutDevice.
 func (c *cloudServiceClient) PutDevice(ctx context.Context, req *connect.Request[v1.PutDeviceRequest]) (*connect.Response[v1.PutDeviceResponse], error) {
 	return c.putDevice.CallUnary(ctx, req)
+}
+
+// SetDeviceEnabled calls clara.v1.CloudService.SetDeviceEnabled.
+func (c *cloudServiceClient) SetDeviceEnabled(ctx context.Context, req *connect.Request[v1.SetDeviceEnabledRequest]) (*connect.Response[v1.SetDeviceEnabledResponse], error) {
+	return c.setDeviceEnabled.CallUnary(ctx, req)
+}
+
+// DeleteDevice calls clara.v1.CloudService.DeleteDevice.
+func (c *cloudServiceClient) DeleteDevice(ctx context.Context, req *connect.Request[v1.DeleteDeviceRequest]) (*connect.Response[v1.DeleteDeviceResponse], error) {
+	return c.deleteDevice.CallUnary(ctx, req)
+}
+
+// CreateSSHKey calls clara.v1.CloudService.CreateSSHKey.
+func (c *cloudServiceClient) CreateSSHKey(ctx context.Context, req *connect.Request[v1.CreateSSHKeyRequest]) (*connect.Response[v1.CreateSSHKeyResponse], error) {
+	return c.createSSHKey.CallUnary(ctx, req)
+}
+
+// DeleteSSHKey calls clara.v1.CloudService.DeleteSSHKey.
+func (c *cloudServiceClient) DeleteSSHKey(ctx context.Context, req *connect.Request[v1.DeleteSSHKeyRequest]) (*connect.Response[v1.DeleteSSHKeyResponse], error) {
+	return c.deleteSSHKey.CallUnary(ctx, req)
 }
 
 // GetSpeech calls clara.v1.CloudService.GetSpeech.
@@ -2670,11 +2772,11 @@ type CloudServiceHandler interface {
 	ApprovePlan(context.Context, *connect.Request[v1.ApprovePlanRequest]) (*connect.Response[v1.ApprovePlanResponse], error)
 	// SetMessageFeedback 设置或清除当前账号对一条普通会话消息的反馈。
 	SetMessageFeedback(context.Context, *connect.Request[v1.SetMessageFeedbackRequest]) (*connect.Response[v1.SetMessageFeedbackResponse], error)
-	// ListAdminMessageFeedback 分页查询账号提交的消息反馈。
+	// ListAdminMessageFeedback 分页查询手动评价和系统记录的执行错误。
 	//
 	// 需要管理员权限。
 	ListAdminMessageFeedback(context.Context, *connect.Request[v1.ListAdminMessageFeedbackRequest]) (*connect.Response[v1.ListAdminMessageFeedbackResponse], error)
-	// GetAdminMessageFeedback 读取指定消息反馈的快照和相关详情。
+	// GetAdminMessageFeedback 读取手动评价的快照或执行错误的详情。
 	//
 	// 需要管理员权限。
 	GetAdminMessageFeedback(context.Context, *connect.Request[v1.GetAdminMessageFeedbackRequest]) (*connect.Response[v1.GetAdminMessageFeedbackResponse], error)
@@ -2717,6 +2819,8 @@ type CloudServiceHandler interface {
 	CopyFile(context.Context, *connect.Request[v1.CopyFileRequest]) (*connect.Response[v1.CopyFileResponse], error)
 	// DeleteFile 删除工作空间文件或目录。
 	DeleteFile(context.Context, *connect.Request[v1.DeleteFileRequest]) (*connect.Response[v1.DeleteFileResponse], error)
+	// DeleteFiles 将选中的工作空间或对话条目移入回收站。
+	DeleteFiles(context.Context, *connect.Request[v1.DeleteFilesRequest]) (*connect.Response[v1.DeleteFilesResponse], error)
 	// ListTrash 列出回收站中可恢复的文件和目录。
 	ListTrash(context.Context, *connect.Request[v1.ListTrashRequest]) (*connect.Response[v1.ListTrashResponse], error)
 	// RestoreTrash 恢复指定回收站条目。
@@ -2725,18 +2829,28 @@ type CloudServiceHandler interface {
 	PurgeTrash(context.Context, *connect.Request[v1.PurgeTrashRequest]) (*connect.Response[v1.PurgeTrashResponse], error)
 	// ClearTrash 永久删除回收站中的全部条目。
 	ClearTrash(context.Context, *connect.Request[v1.ClearTrashRequest]) (*connect.Response[v1.ClearTrashResponse], error)
-	// ProbeDevice 探测指定设备的连接状态及主机指纹。
+	// ProbeDevice 测试当前账号的 SSH 连接及其完整链路。
 	ProbeDevice(context.Context, *connect.Request[v1.ProbeDeviceRequest]) (*connect.Response[v1.ProbeDeviceResponse], error)
 	// ListFiles 列出工作空间指定目录中的条目。
 	ListFiles(context.Context, *connect.Request[v1.ListFilesRequest]) (*connect.Response[v1.ListFilesResponse], error)
+	// ListConversationFiles 列出对话中发送或收到的文件。
+	ListConversationFiles(context.Context, *connect.Request[v1.ListConversationFilesRequest]) (*connect.Response[v1.ListConversationFilesResponse], error)
 	// ListSkills 按批次流式列出当前账号可用的技能。
 	//
 	// 每个数据帧承载一批技能 ListSkillsResponse。接收完所有批次后流正常结束。
 	ListSkills(context.Context, *connect.Request[v1.ListSkillsRequest], *connect.ServerStream[v1.ListSkillsResponse]) error
-	// ListDevices 列出当前账号配置的 SSH 设备。
+	// ListDevices 列出当前账号的 SSH 连接及公钥。
 	ListDevices(context.Context, *connect.Request[v1.ListDevicesRequest]) (*connect.Response[v1.ListDevicesResponse], error)
 	// PutDevice 保存当前账号的一项 SSH 设备配置。
 	PutDevice(context.Context, *connect.Request[v1.PutDeviceRequest]) (*connect.Response[v1.PutDeviceResponse], error)
+	// SetDeviceEnabled 启用或停用当前账号的 SSH 连接。
+	SetDeviceEnabled(context.Context, *connect.Request[v1.SetDeviceEnabledRequest]) (*connect.Response[v1.SetDeviceEnabledResponse], error)
+	// DeleteDevice 删除当前账号未被引用的 SSH 连接。
+	DeleteDevice(context.Context, *connect.Request[v1.DeleteDeviceRequest]) (*connect.Response[v1.DeleteDeviceResponse], error)
+	// CreateSSHKey 生成一把当前账号专属的 SSH 密钥，返回公钥。
+	CreateSSHKey(context.Context, *connect.Request[v1.CreateSSHKeyRequest]) (*connect.Response[v1.CreateSSHKeyResponse], error)
+	// DeleteSSHKey 删除当前账号一把未被 SSH 连接引用的密钥。
+	DeleteSSHKey(context.Context, *connect.Request[v1.DeleteSSHKeyRequest]) (*connect.Response[v1.DeleteSSHKeyResponse], error)
 	// GetSpeech 读取语音合成可用性、音色和当前账号偏好。
 	GetSpeech(context.Context, *connect.Request[v1.GetSpeechRequest]) (*connect.Response[v1.GetSpeechResponse], error)
 	// SetSpeech 更新当前账号的语音合成偏好。
@@ -3413,6 +3527,12 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(cloudServiceMethods.ByName("DeleteFile")),
 		connect.WithHandlerOptions(opts...),
 	)
+	cloudServiceDeleteFilesHandler := connect.NewUnaryHandler(
+		CloudServiceDeleteFilesProcedure,
+		svc.DeleteFiles,
+		connect.WithSchema(cloudServiceMethods.ByName("DeleteFiles")),
+		connect.WithHandlerOptions(opts...),
+	)
 	cloudServiceListTrashHandler := connect.NewUnaryHandler(
 		CloudServiceListTrashProcedure,
 		svc.ListTrash,
@@ -3449,6 +3569,12 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(cloudServiceMethods.ByName("ListFiles")),
 		connect.WithHandlerOptions(opts...),
 	)
+	cloudServiceListConversationFilesHandler := connect.NewUnaryHandler(
+		CloudServiceListConversationFilesProcedure,
+		svc.ListConversationFiles,
+		connect.WithSchema(cloudServiceMethods.ByName("ListConversationFiles")),
+		connect.WithHandlerOptions(opts...),
+	)
 	cloudServiceListSkillsHandler := connect.NewServerStreamHandler(
 		CloudServiceListSkillsProcedure,
 		svc.ListSkills,
@@ -3465,6 +3591,30 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 		CloudServicePutDeviceProcedure,
 		svc.PutDevice,
 		connect.WithSchema(cloudServiceMethods.ByName("PutDevice")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceSetDeviceEnabledHandler := connect.NewUnaryHandler(
+		CloudServiceSetDeviceEnabledProcedure,
+		svc.SetDeviceEnabled,
+		connect.WithSchema(cloudServiceMethods.ByName("SetDeviceEnabled")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceDeleteDeviceHandler := connect.NewUnaryHandler(
+		CloudServiceDeleteDeviceProcedure,
+		svc.DeleteDevice,
+		connect.WithSchema(cloudServiceMethods.ByName("DeleteDevice")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceCreateSSHKeyHandler := connect.NewUnaryHandler(
+		CloudServiceCreateSSHKeyProcedure,
+		svc.CreateSSHKey,
+		connect.WithSchema(cloudServiceMethods.ByName("CreateSSHKey")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceDeleteSSHKeyHandler := connect.NewUnaryHandler(
+		CloudServiceDeleteSSHKeyProcedure,
+		svc.DeleteSSHKey,
+		connect.WithSchema(cloudServiceMethods.ByName("DeleteSSHKey")),
 		connect.WithHandlerOptions(opts...),
 	)
 	cloudServiceGetSpeechHandler := connect.NewUnaryHandler(
@@ -3913,6 +4063,8 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 			cloudServiceCopyFileHandler.ServeHTTP(w, r)
 		case CloudServiceDeleteFileProcedure:
 			cloudServiceDeleteFileHandler.ServeHTTP(w, r)
+		case CloudServiceDeleteFilesProcedure:
+			cloudServiceDeleteFilesHandler.ServeHTTP(w, r)
 		case CloudServiceListTrashProcedure:
 			cloudServiceListTrashHandler.ServeHTTP(w, r)
 		case CloudServiceRestoreTrashProcedure:
@@ -3925,12 +4077,22 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 			cloudServiceProbeDeviceHandler.ServeHTTP(w, r)
 		case CloudServiceListFilesProcedure:
 			cloudServiceListFilesHandler.ServeHTTP(w, r)
+		case CloudServiceListConversationFilesProcedure:
+			cloudServiceListConversationFilesHandler.ServeHTTP(w, r)
 		case CloudServiceListSkillsProcedure:
 			cloudServiceListSkillsHandler.ServeHTTP(w, r)
 		case CloudServiceListDevicesProcedure:
 			cloudServiceListDevicesHandler.ServeHTTP(w, r)
 		case CloudServicePutDeviceProcedure:
 			cloudServicePutDeviceHandler.ServeHTTP(w, r)
+		case CloudServiceSetDeviceEnabledProcedure:
+			cloudServiceSetDeviceEnabledHandler.ServeHTTP(w, r)
+		case CloudServiceDeleteDeviceProcedure:
+			cloudServiceDeleteDeviceHandler.ServeHTTP(w, r)
+		case CloudServiceCreateSSHKeyProcedure:
+			cloudServiceCreateSSHKeyHandler.ServeHTTP(w, r)
+		case CloudServiceDeleteSSHKeyProcedure:
+			cloudServiceDeleteSSHKeyHandler.ServeHTTP(w, r)
 		case CloudServiceGetSpeechProcedure:
 			cloudServiceGetSpeechHandler.ServeHTTP(w, r)
 		case CloudServiceSetSpeechProcedure:
@@ -4378,6 +4540,10 @@ func (UnimplementedCloudServiceHandler) DeleteFile(context.Context, *connect.Req
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.DeleteFile is not implemented"))
 }
 
+func (UnimplementedCloudServiceHandler) DeleteFiles(context.Context, *connect.Request[v1.DeleteFilesRequest]) (*connect.Response[v1.DeleteFilesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.DeleteFiles is not implemented"))
+}
+
 func (UnimplementedCloudServiceHandler) ListTrash(context.Context, *connect.Request[v1.ListTrashRequest]) (*connect.Response[v1.ListTrashResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.ListTrash is not implemented"))
 }
@@ -4402,6 +4568,10 @@ func (UnimplementedCloudServiceHandler) ListFiles(context.Context, *connect.Requ
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.ListFiles is not implemented"))
 }
 
+func (UnimplementedCloudServiceHandler) ListConversationFiles(context.Context, *connect.Request[v1.ListConversationFilesRequest]) (*connect.Response[v1.ListConversationFilesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.ListConversationFiles is not implemented"))
+}
+
 func (UnimplementedCloudServiceHandler) ListSkills(context.Context, *connect.Request[v1.ListSkillsRequest], *connect.ServerStream[v1.ListSkillsResponse]) error {
 	return connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.ListSkills is not implemented"))
 }
@@ -4412,6 +4582,22 @@ func (UnimplementedCloudServiceHandler) ListDevices(context.Context, *connect.Re
 
 func (UnimplementedCloudServiceHandler) PutDevice(context.Context, *connect.Request[v1.PutDeviceRequest]) (*connect.Response[v1.PutDeviceResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.PutDevice is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) SetDeviceEnabled(context.Context, *connect.Request[v1.SetDeviceEnabledRequest]) (*connect.Response[v1.SetDeviceEnabledResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.SetDeviceEnabled is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) DeleteDevice(context.Context, *connect.Request[v1.DeleteDeviceRequest]) (*connect.Response[v1.DeleteDeviceResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.DeleteDevice is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) CreateSSHKey(context.Context, *connect.Request[v1.CreateSSHKeyRequest]) (*connect.Response[v1.CreateSSHKeyResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.CreateSSHKey is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) DeleteSSHKey(context.Context, *connect.Request[v1.DeleteSSHKeyRequest]) (*connect.Response[v1.DeleteSSHKeyResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.DeleteSSHKey is not implemented"))
 }
 
 func (UnimplementedCloudServiceHandler) GetSpeech(context.Context, *connect.Request[v1.GetSpeechRequest]) (*connect.Response[v1.GetSpeechResponse], error) {

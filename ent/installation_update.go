@@ -28,6 +28,20 @@ func (_u *InstallationUpdate) Where(ps ...predicate.Installation) *InstallationU
 	return _u
 }
 
+// SetConversationFilesMigrated sets the "conversation_files_migrated" field.
+func (_u *InstallationUpdate) SetConversationFilesMigrated(v bool) *InstallationUpdate {
+	_u.mutation.SetConversationFilesMigrated(v)
+	return _u
+}
+
+// SetNillableConversationFilesMigrated sets the "conversation_files_migrated" field if the given value is not nil.
+func (_u *InstallationUpdate) SetNillableConversationFilesMigrated(v *bool) *InstallationUpdate {
+	if v != nil {
+		_u.SetConversationFilesMigrated(*v)
+	}
+	return _u
+}
+
 // Mutation returns the InstallationMutation object of the builder.
 func (_u *InstallationUpdate) Mutation() *InstallationMutation {
 	return _u.mutation
@@ -75,6 +89,9 @@ func (_u *InstallationUpdate) sqlSave(ctx context.Context) (_node int, err error
 			}
 		}
 	}
+	if value, ok := _u.mutation.ConversationFilesMigrated(); ok {
+		_spec.SetField(installation.FieldConversationFilesMigrated, field.TypeBool, value)
+	}
 	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
@@ -95,6 +112,20 @@ type InstallationUpdateOne struct {
 	hooks     []Hook
 	mutation  *InstallationMutation
 	modifiers []func(*sql.UpdateBuilder)
+}
+
+// SetConversationFilesMigrated sets the "conversation_files_migrated" field.
+func (_u *InstallationUpdateOne) SetConversationFilesMigrated(v bool) *InstallationUpdateOne {
+	_u.mutation.SetConversationFilesMigrated(v)
+	return _u
+}
+
+// SetNillableConversationFilesMigrated sets the "conversation_files_migrated" field if the given value is not nil.
+func (_u *InstallationUpdateOne) SetNillableConversationFilesMigrated(v *bool) *InstallationUpdateOne {
+	if v != nil {
+		_u.SetConversationFilesMigrated(*v)
+	}
+	return _u
 }
 
 // Mutation returns the InstallationMutation object of the builder.
@@ -173,6 +204,9 @@ func (_u *InstallationUpdateOne) sqlSave(ctx context.Context) (_node *Installati
 				ps[i](selector)
 			}
 		}
+	}
+	if value, ok := _u.mutation.ConversationFilesMigrated(); ok {
+		_spec.SetField(installation.FieldConversationFilesMigrated, field.TypeBool, value)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	_node = &Installation{config: _u.config}

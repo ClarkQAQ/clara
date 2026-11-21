@@ -21,6 +21,7 @@ import (
 
 func (s *Server) libraryRoutes(api *echo.Group) {
 	api.Any("/library/instructions", echo.WrapHandler(s.libraryAuth(s.instructions)))
+	api.Any("/library/resident-instructions", echo.WrapHandler(s.libraryAuth(s.residentInstructions)))
 	api.Any("/library/memory", echo.WrapHandler(s.libraryAuth(s.importantMemory)))
 	api.Any("/library/project-instructions", echo.WrapHandler(s.libraryAuth(s.projectInstructionsFile)))
 	api.Any("/library/index", echo.WrapHandler(s.libraryAuth(s.manageIndex)))
@@ -79,39 +80,25 @@ func libraryMethod(w http.ResponseWriter, methods string) {
 }
 
 func (s *Server) instructions(w http.ResponseWriter, r *http.Request, account string) {
-	backup := r.URL.Query().Get("backup") == "1"
-	store := s.Blobs.Scope(blob.Instructions)
-	if backup {
-		store = s.Blobs.Scope(blob.LegacyInstructions)
+	if r.URL.Query().Get("backup") != "1" {
+		s.editLibraryText(w, r, account, s.Blobs.Scope(blob.Instructions), blob.InstructionsPath)
+		return
 	}
-	const name = "/AGENTS.md"
 	switch r.Method {
 	case http.MethodGet, http.MethodHead:
-		content, err := store.DownloadMetadata(r.Context(), account, name)
+		content, err := s.Blobs.Scope(blob.LegacyInstructions).DownloadMetadata(r.Context(), account, blob.InstructionsPath)
 		if err != nil {
 			s.libraryError(w, r, err)
 			return
 		}
-		disposition := ""
-		if backup {
-			disposition = `attachment; filename="AGENTS.legacy.md"`
-		}
-		s.serveTransferContent(w, r, content, "text/plain; charset=utf-8", disposition)
-	case http.MethodPut:
-		if backup {
-			libraryMethod(w, "GET, HEAD")
-			return
-		}
-		revision, err := store.WriteStream(r.Context(), account, name, r.Body, 0600, false, true, "")
-		if err != nil {
-			s.libraryError(w, r, err)
-			return
-		}
-		w.Header().Set("ETag", `"`+revision+`"`)
-		w.WriteHeader(http.StatusNoContent)
+		s.serveTransferContent(w, r, content, "text/plain; charset=utf-8", `attachment; filename="AGENTS.legacy.md"`)
 	default:
-		libraryMethod(w, "GET, HEAD, PUT")
+		libraryMethod(w, "GET, HEAD")
 	}
+}
+
+func (s *Server) residentInstructions(w http.ResponseWriter, r *http.Request, account string) {
+	s.editLibraryText(w, r, account, s.Blobs.Scope(blob.ResidentInstructions), blob.InstructionsPath)
 }
 
 type stickerEntry struct {

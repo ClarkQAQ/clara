@@ -33,6 +33,9 @@ func (File) Fields() []ent.Field {
 		field.Text("search_text").Default(""),
 		field.Bool("search_indexed").Default(false),
 		field.Bytes("path_hash").MinLen(32).MaxLen(32),
+		field.String("origin_conversation_id").Default(""),
+		field.String("origin_conversation_title").Default(""),
+		field.String("attachment_submission_key").Default(""),
 	}
 }
 
@@ -52,5 +55,7 @@ func (File) Indexes() []ent.Index {
 		index.Fields("account_id", "kind", "path_hash").Unique(),
 		index.Fields("digest").StorageKey("files_digest"),
 		index.Fields("search_indexed", "id"),
+		index.Fields("account_id", "kind", "modified_at", "id"),
+		index.Fields("account_id", "kind", "origin_conversation_id"),
 	}
 }

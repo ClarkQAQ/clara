@@ -22,7 +22,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// 当前账号对一条普通会话消息的评价。
+// 普通会话消息或执行轮次的评价。
 type MessageFeedback int32
 
 const (
@@ -32,6 +32,8 @@ const (
 	MessageFeedback_MESSAGE_FEEDBACK_POSITIVE MessageFeedback = 1
 	// 负面评价。
 	MessageFeedback_MESSAGE_FEEDBACK_NEGATIVE MessageFeedback = 2
+	// 系统自动记录的执行错误。
+	MessageFeedback_MESSAGE_FEEDBACK_EXECUTION_ERROR MessageFeedback = 3
 )
 
 // Enum value maps for MessageFeedback.
@@ -40,11 +42,13 @@ var (
 		0: "MESSAGE_FEEDBACK_UNSPECIFIED",
 		1: "MESSAGE_FEEDBACK_POSITIVE",
 		2: "MESSAGE_FEEDBACK_NEGATIVE",
+		3: "MESSAGE_FEEDBACK_EXECUTION_ERROR",
 	}
 	MessageFeedback_value = map[string]int32{
-		"MESSAGE_FEEDBACK_UNSPECIFIED": 0,
-		"MESSAGE_FEEDBACK_POSITIVE":    1,
-		"MESSAGE_FEEDBACK_NEGATIVE":    2,
+		"MESSAGE_FEEDBACK_UNSPECIFIED":     0,
+		"MESSAGE_FEEDBACK_POSITIVE":        1,
+		"MESSAGE_FEEDBACK_NEGATIVE":        2,
+		"MESSAGE_FEEDBACK_EXECUTION_ERROR": 3,
 	}
 )
 
@@ -2728,7 +2732,9 @@ func (x *UpdateConversationResponse) GetConversation() *Conversation {
 type DeleteConversationRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 要删除的普通会话 ID。
-	Id            string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// 同时将此会话的文件移入回收站。显式提供时记住选项。
+	DeleteFiles   *bool `protobuf:"varint,2,opt,name=delete_files,json=deleteFiles,proto3,oneof" json:"delete_files,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2768,6 +2774,13 @@ func (x *DeleteConversationRequest) GetId() string {
 		return x.Id
 	}
 	return ""
+}
+
+func (x *DeleteConversationRequest) GetDeleteFiles() bool {
+	if x != nil && x.DeleteFiles != nil {
+		return *x.DeleteFiles
+	}
+	return false
 }
 
 // 会话已删除。
@@ -7070,9 +7083,11 @@ const file_clara_v1_conversations_proto_rawDesc = "" +
 	"\t_archivedB\x0f\n" +
 	"\r_hide_details\"X\n" +
 	"\x1aUpdateConversationResponse\x12:\n" +
-	"\fconversation\x18\x01 \x01(\v2\x16.clara.v1.ConversationR\fconversation\"+\n" +
+	"\fconversation\x18\x01 \x01(\v2\x16.clara.v1.ConversationR\fconversation\"d\n" +
 	"\x19DeleteConversationRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"\x1c\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12&\n" +
+	"\fdelete_files\x18\x02 \x01(\bH\x00R\vdeleteFiles\x88\x01\x01B\x0f\n" +
+	"\r_delete_files\"\x1c\n" +
 	"\x1aDeleteConversationResponse\"R\n" +
 	"\x12GetTimelineRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
@@ -7401,11 +7416,12 @@ const file_clara_v1_conversations_proto_rawDesc = "" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12!\n" +
 	"\finput_schema\x18\x03 \x01(\tR\vinputSchema\x12\x1c\n" +
-	"\ttruncated\x18\x04 \x01(\bR\ttruncated*q\n" +
+	"\ttruncated\x18\x04 \x01(\bR\ttruncated*\x97\x01\n" +
 	"\x0fMessageFeedback\x12 \n" +
 	"\x1cMESSAGE_FEEDBACK_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19MESSAGE_FEEDBACK_POSITIVE\x10\x01\x12\x1d\n" +
-	"\x19MESSAGE_FEEDBACK_NEGATIVE\x10\x02*R\n" +
+	"\x19MESSAGE_FEEDBACK_NEGATIVE\x10\x02\x12$\n" +
+	" MESSAGE_FEEDBACK_EXECUTION_ERROR\x10\x03*R\n" +
 	"\bTurnMode\x12\x19\n" +
 	"\x15TURN_MODE_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13TURN_MODE_EXECUTION\x10\x01\x12\x12\n" +
@@ -7635,6 +7651,7 @@ func file_clara_v1_conversations_proto_init() {
 		(*WatchConversationWorkspaceResponse_TimelineError)(nil),
 	}
 	file_clara_v1_conversations_proto_msgTypes[32].OneofWrappers = []any{}
+	file_clara_v1_conversations_proto_msgTypes[34].OneofWrappers = []any{}
 	file_clara_v1_conversations_proto_msgTypes[42].OneofWrappers = []any{}
 	file_clara_v1_conversations_proto_msgTypes[44].OneofWrappers = []any{
 		(*RegenerateReplyRequest_TurnId)(nil),

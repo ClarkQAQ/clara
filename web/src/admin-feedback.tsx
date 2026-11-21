@@ -12,6 +12,7 @@ import './admin-feedback.css'
 const feedbackStates = [
   [MessageFeedback.POSITIVE, '回复优秀'],
   [MessageFeedback.NEGATIVE, '回复不佳'],
+  [MessageFeedback.EXECUTION_ERROR, '执行错误'],
   [MessageFeedback.UNSPECIFIED, '已撤回'],
 ] as const
 
@@ -25,7 +26,7 @@ type FeedbackFilter = Pick<ListAdminMessageFeedbackRequest, 'accountId' | 'statu
 export function AdminFeedback() {
   const [filter, setFilter] = useState<FeedbackFilter>({accountId: '', from: 0n, until: 0n})
   const [version, setVersion] = useState(0)
-  const [selection, setSelection] = useState<bigint>()
+  const [selection, setSelection] = useState<{id: bigint; executionError: boolean}>()
   const [account, setAccount] = useState<AccountReference>()
   const page = usePagination('')
   const panel = usePanel(signal => api.listAdminMessageFeedback({...filter, cursor: page.cursor}, {signal}), version + ':' + page.cursor)
@@ -63,21 +64,25 @@ export function AdminFeedback() {
         feedbackLabels.get(entry.feedback),
         entry.conversationTitle || entry.conversationId,
         dateLabel(entry.updatedAt),
-        <button className="chip" onClick={() => setSelection(entry.id)}>查看快照</button>,
+        <button className="chip" onClick={() => setSelection({id: entry.id, executionError: entry.feedback === MessageFeedback.EXECUTION_ERROR})}>
+          {entry.feedback === MessageFeedback.EXECUTION_ERROR ? '查看详情' : '查看快照'}
+        </button>,
       ],
     }))} />}
     <Pager previous={page.previous} next={data?.nextCursor ? () => page.next(data.nextCursor) : undefined} />
-    {selection !== undefined && <FeedbackDetail key={selection.toString()} id={selection} account={setAccount} close={() => setSelection(undefined)} />}
+    {selection && <FeedbackDetail key={selection.id.toString()} {...selection} account={setAccount} close={() => setSelection(undefined)} />}
     {account && <AccountInfo account={account} close={() => setAccount(undefined)} />}
   </>
 }
 
-function FeedbackDetail({id, account, close}: {id: bigint; account: (value: AccountReference) => void; close: () => void}) {
+function FeedbackDetail({id, executionError, account, close}: {
+  id: bigint; executionError: boolean; account: (value: AccountReference) => void; close: () => void
+}) {
   const panel = usePanel(signal => api.getAdminMessageFeedback({id}, {signal}))
   const data = panel.data
   const entry = data?.entry
 
-  return <Dialog title="对话快照" className="feedback-detail" close={close}>
+  return <Dialog title={executionError ? '执行错误详情' : '对话快照'} className="feedback-detail" close={close}>
     <PanelStatus {...panel} />
     {entry && data && <div className="work-form">
       <dl className="log-fields">
@@ -85,11 +90,14 @@ function FeedbackDetail({id, account, close}: {id: bigint; account: (value: Acco
         <dt>评价</dt><dd>{feedbackLabels.get(entry.feedback)}</dd>
         <dt>反馈时间</dt><dd>{dateLabel(entry.createdAt)}</dd>
         <dt>最近变更</dt><dd>{dateLabel(entry.updatedAt)}</dd>
-        <dt>对话</dt><dd>{entry.conversationTitle || '未命名对话'}</dd>
+        {!executionError && <><dt>对话</dt><dd>{entry.conversationTitle || '未命名对话'}</dd></>}
         <dt>对话 ID</dt><dd>{entry.conversationId}</dd>
-        <dt>消息 ID</dt><dd>{entry.messageId}</dd>
+        {executionError ? <><dt>执行轮次 ID</dt><dd>{entry.turnId}</dd></> : <><dt>消息 ID</dt><dd>{entry.messageId}</dd></>}
       </dl>
-      <SnapshotItems id={id} target={entry.messageId} items={data.items} nextBefore={data.nextBefore} />
+      {executionError ? <section className="log-detail-section" aria-label="错误详情">
+        <h3>错误详情</h3>
+        {data.executionError ? <TextPreview value={data.executionError} /> : <p className="subtle">未记录错误详情</p>}
+      </section> : <SnapshotItems id={id} target={entry.messageId} items={data.items} nextBefore={data.nextBefore} />}
     </div>}
   </Dialog>
 }

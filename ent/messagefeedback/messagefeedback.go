@@ -20,8 +20,12 @@ const (
 	FieldConversationTitle = "conversation_title"
 	// FieldMessageID holds the string denoting the message_id field in the database.
 	FieldMessageID = "message_id"
+	// FieldTurnID holds the string denoting the turn_id field in the database.
+	FieldTurnID = "turn_id"
 	// FieldFeedback holds the string denoting the feedback field in the database.
 	FieldFeedback = "feedback"
+	// FieldExecutionError holds the string denoting the execution_error field in the database.
+	FieldExecutionError = "execution_error"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
 	FieldCreatedAt = "created_at"
 	// FieldUpdatedAt holds the string denoting the updated_at field in the database.
@@ -55,7 +59,9 @@ var Columns = []string{
 	FieldConversationID,
 	FieldConversationTitle,
 	FieldMessageID,
+	FieldTurnID,
 	FieldFeedback,
+	FieldExecutionError,
 	FieldCreatedAt,
 	FieldUpdatedAt,
 }
@@ -69,6 +75,11 @@ func ValidColumn(column string) bool {
 	}
 	return false
 }
+
+var (
+	// DefaultExecutionError holds the default value on creation for the "execution_error" field.
+	DefaultExecutionError string
+)
 
 // OrderOption defines the ordering options for the MessageFeedback queries.
 type OrderOption func(*sql.Selector)
@@ -98,9 +109,19 @@ func ByMessageID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldMessageID, opts...).ToFunc()
 }
 
+// ByTurnID orders the results by the turn_id field.
+func ByTurnID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldTurnID, opts...).ToFunc()
+}
+
 // ByFeedback orders the results by the feedback field.
 func ByFeedback(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldFeedback, opts...).ToFunc()
+}
+
+// ByExecutionError orders the results by the execution_error field.
+func ByExecutionError(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldExecutionError, opts...).ToFunc()
 }
 
 // ByCreatedAt orders the results by the created_at field.

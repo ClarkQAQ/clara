@@ -101,10 +101,18 @@ func (s *Service) rewriteContext(ctx context.Context, account, conversation, act
 	var selected *ent.Conversation
 	var source historySource
 	err = s.DB.Write(ctx, func(tx *ent.Tx) error {
+		if _, err := s.DB.LockAccount(ctx, tx, account); err != nil {
+			return err
+		}
 		var err error
 		selected, err = mutableConversation(ctx, s.DB, tx, account, conversation)
 		if err != nil {
 			return err
+		}
+		if selected.GroupID != "" {
+			if _, err := readProject(ctx, tx.Client(), account, selected.GroupID); err != nil {
+				return err
+			}
 		}
 		if err := ensureIdle(ctx, tx, conversation); err != nil {
 			return err

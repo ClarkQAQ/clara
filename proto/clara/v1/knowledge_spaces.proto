@@ -10,9 +10,9 @@ service KnowledgeSpacesService {
   rpc ListSpaces(ListKnowledgeSpacesRequest) returns (ListKnowledgeSpacesResponse);
   // CreateSpace 在当前账号名下创建资料空间。
   rpc CreateSpace(CreateKnowledgeSpaceRequest) returns (KnowledgeSpace);
-  // GetSpace 读取可访问的资料空间和当前成员角色。
+  // GetSpace 读取可访问的资料空间、正文和当前成员角色。
   rpc GetSpace(KnowledgeSpaceKey) returns (KnowledgeSpace);
-  // UpdateSpace 修改资料空间的名称和描述。
+  // UpdateSpace 修改资料空间的名称、描述和 Markdown 正文。
   rpc UpdateSpace(UpdateKnowledgeSpaceRequest) returns (KnowledgeSpace);
   // DeleteSpace 将拥有的空间移入回收站。
   rpc DeleteSpace(KnowledgeSpaceKey) returns (KnowledgeEmpty);
@@ -54,7 +54,7 @@ service KnowledgeSpacesService {
   rpc ListAttachments(KnowledgePageKey) returns (ListKnowledgeAttachmentsResponse);
   // CopyAttachment 将账号资料库中的文件加入共享页面。
   rpc CopyAttachment(CopyKnowledgeAttachmentRequest) returns (KnowledgeAttachment);
-  // ApplyPageSteps 校验并提交基于指定版本的幂等编辑步骤。
+  // ApplyPageSteps 校验并提交基于指定版本的幂等编辑步骤或 Markdown 原文。
   rpc ApplyPageSteps(ApplyKnowledgePageStepsRequest) returns (ApplyKnowledgePageStepsResponse);
   // WatchPage 订阅页面协作状态。
   //
@@ -102,6 +102,8 @@ message KnowledgeSpace {
   // 至少一名已加入且处于启用状态的协作者可访问此空间。
   bool shared = 9;
   int64 metadata_revision = 10;
+  // 详情和更新响应包含 space.md 的正文。
+  optional string markdown = 11;
 }
 
 message ListKnowledgeTrashRequest {
@@ -143,6 +145,8 @@ message UpdateKnowledgeSpaceRequest {
   string name = 2;
   string description = 3;
   optional int64 base_metadata_revision = 4;
+  // 提供正文时须传入基准版本。省略保留原文，显式空字符串清空正文。
+  optional string markdown = 5;
 }
 
 message KnowledgeMember {
@@ -288,6 +292,8 @@ message ApplyKnowledgePageStepsRequest {
   string client_id = 4;
   string operation_id = 5;
   repeated string steps_json = 6;
+  // Markdown 原文，与 steps_json 互斥。显式传入空字符串会清空正文。
+  optional string markdown = 7;
 }
 
 message ApplyKnowledgePageStepsResponse {

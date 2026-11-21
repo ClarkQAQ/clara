@@ -26,6 +26,8 @@ const (
 	FieldComposer = "composer"
 	// FieldComposerVersion holds the string denoting the composer_version field in the database.
 	FieldComposerVersion = "composer_version"
+	// FieldDeleteConversationFiles holds the string denoting the delete_conversation_files field in the database.
+	FieldDeleteConversationFiles = "delete_conversation_files"
 	// EdgeAccount holds the string denoting the account edge name in mutations.
 	EdgeAccount = "account"
 	// Table holds the table name of the accountpreference in the database.
@@ -49,6 +51,7 @@ var Columns = []string{
 	FieldSidebarVersion,
 	FieldComposer,
 	FieldComposerVersion,
+	FieldDeleteConversationFiles,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -68,6 +71,8 @@ var (
 	DefaultSidebarVersion int64
 	// DefaultComposerVersion holds the default value on creation for the "composer_version" field.
 	DefaultComposerVersion int64
+	// DefaultDeleteConversationFiles holds the default value on creation for the "delete_conversation_files" field.
+	DefaultDeleteConversationFiles bool
 )
 
 // OrderOption defines the ordering options for the AccountPreference queries.
@@ -96,6 +101,11 @@ func BySidebarVersion(opts ...sql.OrderTermOption) OrderOption {
 // ByComposerVersion orders the results by the composer_version field.
 func ByComposerVersion(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldComposerVersion, opts...).ToFunc()
+}
+
+// ByDeleteConversationFiles orders the results by the delete_conversation_files field.
+func ByDeleteConversationFiles(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldDeleteConversationFiles, opts...).ToFunc()
 }
 
 // ByAccountField orders the results by account field.

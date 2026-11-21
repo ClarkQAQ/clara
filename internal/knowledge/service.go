@@ -45,6 +45,7 @@ type Space struct {
 	ID, OwnerID, Name, Description, Role              string
 	CreatedAt, UpdatedAt, DeletedAt, MetadataRevision int64
 	Shared                                            bool
+	Markdown                                          *string
 	storageNodeID                                     int64
 }
 

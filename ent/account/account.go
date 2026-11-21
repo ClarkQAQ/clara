@@ -70,6 +70,8 @@ const (
 	EdgeSidebarVersions = "sidebar_versions"
 	// EdgeSpecialFiles holds the string denoting the special_files edge name in mutations.
 	EdgeSpecialFiles = "special_files"
+	// EdgeSSHKeys holds the string denoting the ssh_keys edge name in mutations.
+	EdgeSSHKeys = "ssh_keys"
 	// EdgeTrashItems holds the string denoting the trash_items edge name in mutations.
 	EdgeTrashItems = "trash_items"
 	// EdgeUsageMonths holds the string denoting the usage_months edge name in mutations.
@@ -229,6 +231,13 @@ const (
 	SpecialFilesInverseTable = "special_files"
 	// SpecialFilesColumn is the table column denoting the special_files relation/edge.
 	SpecialFilesColumn = "account_id"
+	// SSHKeysTable is the table that holds the ssh_keys relation/edge.
+	SSHKeysTable = "ssh_keys"
+	// SSHKeysInverseTable is the table name for the SSHKey entity.
+	// It exists in this package in order to avoid circular dependency with the "sshkey" package.
+	SSHKeysInverseTable = "ssh_keys"
+	// SSHKeysColumn is the table column denoting the ssh_keys relation/edge.
+	SSHKeysColumn = "account_id"
 	// TrashItemsTable is the table that holds the trash_items relation/edge.
 	TrashItemsTable = "trash_items"
 	// TrashItemsInverseTable is the table name for the TrashItem entity.
@@ -597,6 +606,20 @@ func BySpecialFiles(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 	}
 }
 
+// BySSHKeysCount orders the results by ssh_keys count.
+func BySSHKeysCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newSSHKeysStep(), opts...)
+	}
+}
+
+// BySSHKeys orders the results by ssh_keys terms.
+func BySSHKeys(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newSSHKeysStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
 // ByTrashItemsCount orders the results by trash_items count.
 func ByTrashItemsCount(opts ...sql.OrderTermOption) OrderOption {
 	return func(s *sql.Selector) {
@@ -769,6 +792,13 @@ func newSpecialFilesStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(SpecialFilesInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, SpecialFilesTable, SpecialFilesColumn),
+	)
+}
+func newSSHKeysStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(SSHKeysInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, SSHKeysTable, SSHKeysColumn),
 	)
 }
 func newTrashItemsStep() *sqlgraph.Step {

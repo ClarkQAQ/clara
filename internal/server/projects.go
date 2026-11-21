@@ -11,6 +11,7 @@ import (
 	"clara-cloud/ent/run"
 	"clara-cloud/ent/sidebargroup"
 	"clara-cloud/internal/agent"
+	"clara-cloud/internal/blob"
 	v1 "clara-cloud/internal/rpc/clara/v1"
 	"entgo.io/ent/dialect"
 )
@@ -34,8 +35,12 @@ func applyProjectSettings(project ent.SidebarGroup, edit *v1.SidebarGroup) (ent.
 	if edit.Pinned != nil {
 		project.Pinned = edit.GetPinned()
 	}
-	if edit.WorkspaceAccess != nil {
-		project.WorkspaceAccess = edit.GetWorkspaceAccess()
+	if edit.FolderEntryId != nil {
+		id, err := blob.ParseProjectFolderID(edit.GetFolderEntryId())
+		if err != nil {
+			return project, err
+		}
+		project.WorkspaceFolderID = id
 	}
 	if !slices.Contains(projectIcons, project.Icon) ||
 		(project.Color != "" && !colorPattern.MatchString(project.Color)) {

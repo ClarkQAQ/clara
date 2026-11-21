@@ -434,32 +434,36 @@ func exerciseIndexSearch(t *testing.T, store *Store) {
 			t.Fatal(err)
 		}
 	}
-	add("owner", "/目录/子目录", false)
+	add("owner", "/目录.md", false)
 	add("owner", "/目录/子目录/草稿.md", true)
-	add("owner", "/目录/标记_说明.md", true)
-	add("owner", "/目录外/文件.md", true)
-	add("other", "/目录/私有.md", true)
-	longPath := "/目录/" + strings.Repeat("a", 4096-len("/目录/"))
+	add("owner", "/标记_说明.MD", true)
+	add("owner", "/文件.md", true)
+	add("owner", "/错误.txt", true)
+	add("other", "/私有.md", true)
+	longPath := "/" + strings.Repeat("a", 4096-len("/.md")) + ".md"
 	add("owner", longPath, true)
 	for term, want := range map[string]int{"café": 3, "文件": 3, "100%": 3, "!": 3, "%_!": 3, "%_!!": 0, "标记_": 1} {
-		page, err := store.SearchIndex(ctx, "owner", "/目录/", "", term)
+		page, err := store.SearchIndex(ctx, "owner", "/", "", term)
 		if err != nil || len(page.Files) != want {
 			t.Fatalf("search for %q = %d results, want %d (%v)", term, len(page.Files), want, err)
 		}
-		page, err = store.SearchRankedIndex(ctx, "owner", "/目录/", "", term, 0)
+		page, err = store.SearchRankedIndex(ctx, "owner", "/", "", term, 0)
 		if err != nil || len(page.Files) != want {
 			t.Fatalf("ranked search for %q = %d results, want %d (%v)", term, len(page.Files), want, err)
 		}
 	}
-	for item := range 51 {
-		add("owner", fmt.Sprintf("/目录/分页/%03d", item), false)
-	}
-	page, err := store.SearchIndex(ctx, "owner", "/目录/分页/", "", "")
-	if err != nil || len(page.Files) != 50 || page.NextPath != "/目录/分页/049" {
+	page, err := store.ListIndexPage(ctx, "owner", "", 2)
+	if err != nil || len(page.Files) != 2 || page.NextPath != "/文件.md" {
 		t.Fatalf("first index page = %d results with next path %q, %v", len(page.Files), page.NextPath, err)
 	}
-	page, err = store.SearchIndex(ctx, "owner", "/目录/分页/", page.NextPath, "")
-	if err != nil || len(page.Files) != 1 || string(page.Files[0].Path) != "/目录/分页/050" || page.NextPath != "" {
+	for _, node := range page.Files {
+		document := node.Edges.Blob.Edges.IndexDocuments
+		if document == nil || document.Name != "CAFÉ" || document.Body != "" || document.SearchBody != "" {
+			t.Fatalf("metadata-only listing returned %+v", document)
+		}
+	}
+	page, err = store.ListIndexPage(ctx, "owner", page.NextPath, 2)
+	if err != nil || len(page.Files) != 1 || string(page.Files[0].Path) != "/标记_说明.MD" || page.NextPath != "" {
 		t.Fatalf("second index page = %d results with next path %q, %v", len(page.Files), page.NextPath, err)
 	}
 	exerciseRankedIndexSearch(t, store)
@@ -486,7 +490,7 @@ func exerciseRankedIndexSearch(t *testing.T, store *Store) {
 		}
 	}
 
-	const prefix = "/排序/"
+	const prefix = "/"
 	const term = "  CAFÉ记忆  "
 	const match = "café记忆"
 	const exact = prefix + "z-完整标题.md"
@@ -508,13 +512,13 @@ func exerciseRankedIndexSearch(t *testing.T, store *Store) {
 	}
 
 	want := []string{exact, partial, pathMatch}
-	for i := range indexPageSize - 5 {
+	for i := range MaxIndexPageSize - 5 {
 		path := fmt.Sprintf("%su-描述-%02d.md", prefix, i)
 		add("owner", path, "", match, "[]", "")
 		want = append(want, path)
 	}
 	want = append(want, tags, description)
-	for i := range indexPageSize + 1 {
+	for i := range MaxIndexPageSize + 1 {
 		path := fmt.Sprintf("%sa-正文-%02d.md", prefix, i)
 		add("owner", path, "", "", "[]", match)
 		want = append(want, path)
@@ -527,8 +531,8 @@ func exerciseRankedIndexSearch(t *testing.T, store *Store) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		end := min((i+1)*indexPageSize, len(want))
-		expected := want[i*indexPageSize : end]
+		end := min((i+1)*MaxIndexPageSize, len(want))
+		expected := want[i*MaxIndexPageSize : end]
 		if len(page.Files) != len(expected) || page.NextRank != nextRank {
 			t.Fatalf("ranked page %d has %d results and next rank %d, want %d and %d", i, len(page.Files), page.NextRank, len(expected), nextRank)
 		}

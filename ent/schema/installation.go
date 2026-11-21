@@ -12,5 +12,6 @@ type Installation struct {
 func (Installation) Fields() []ent.Field {
 	return []ent.Field{
 		field.String("id").NotEmpty(),
+		field.Bool("conversation_files_migrated").Default(false),
 	}
 }

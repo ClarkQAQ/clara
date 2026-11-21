@@ -66,6 +66,7 @@ import (
 	"clara-cloud/ent/sidebargroup"
 	"clara-cloud/ent/sidebarversion"
 	"clara-cloud/ent/specialfile"
+	"clara-cloud/ent/sshkey"
 	"clara-cloud/ent/storagechange"
 	"clara-cloud/ent/storagegrant"
 	"clara-cloud/ent/storageterm"
@@ -197,6 +198,8 @@ type Client struct {
 	ResidentRetiredRun *ResidentRetiredRunClient
 	// Run is the client for interacting with the Run builders.
 	Run *RunClient
+	// SSHKey is the client for interacting with the SSHKey builders.
+	SSHKey *SSHKeyClient
 	// Session is the client for interacting with the Session builders.
 	Session *SessionClient
 	// SidebarGroup is the client for interacting with the SidebarGroup builders.
@@ -301,6 +304,7 @@ func (c *Client) init() {
 	c.ResidentEvent = NewResidentEventClient(c.config)
 	c.ResidentRetiredRun = NewResidentRetiredRunClient(c.config)
 	c.Run = NewRunClient(c.config)
+	c.SSHKey = NewSSHKeyClient(c.config)
 	c.Session = NewSessionClient(c.config)
 	c.SidebarGroup = NewSidebarGroupClient(c.config)
 	c.SidebarVersion = NewSidebarVersionClient(c.config)
@@ -465,6 +469,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		ResidentEvent:               NewResidentEventClient(cfg),
 		ResidentRetiredRun:          NewResidentRetiredRunClient(cfg),
 		Run:                         NewRunClient(cfg),
+		SSHKey:                      NewSSHKeyClient(cfg),
 		Session:                     NewSessionClient(cfg),
 		SidebarGroup:                NewSidebarGroupClient(cfg),
 		SidebarVersion:              NewSidebarVersionClient(cfg),
@@ -556,6 +561,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		ResidentEvent:               NewResidentEventClient(cfg),
 		ResidentRetiredRun:          NewResidentRetiredRunClient(cfg),
 		Run:                         NewRunClient(cfg),
+		SSHKey:                      NewSSHKeyClient(cfg),
 		Session:                     NewSessionClient(cfg),
 		SidebarGroup:                NewSidebarGroupClient(cfg),
 		SidebarVersion:              NewSidebarVersionClient(cfg),
@@ -617,8 +623,8 @@ func (c *Client) Use(hooks ...Hook) {
 		c.Message, c.MessageFeedback, c.MessageFeedbackSnapshotItem, c.ModelChannel,
 		c.ModelPrice, c.OIDCIdentity, c.Passkey, c.QuestionWait, c.QueueOperation,
 		c.RequestBody, c.RequestChange, c.RequestLog, c.RequestSetting,
-		c.ResidentAgent, c.ResidentEvent, c.ResidentRetiredRun, c.Run, c.Session,
-		c.SidebarGroup, c.SidebarVersion, c.SpecialFile, c.StorageChange,
+		c.ResidentAgent, c.ResidentEvent, c.ResidentRetiredRun, c.Run, c.SSHKey,
+		c.Session, c.SidebarGroup, c.SidebarVersion, c.SpecialFile, c.StorageChange,
 		c.StorageGrant, c.StorageTerm, c.Submission, c.TrashFile, c.TrashItem,
 		c.TurnInput, c.UsageMonth, c.WikiAttachment, c.WikiComment, c.WikiMember,
 		c.WikiOperation, c.WikiPage, c.WikiRevision, c.WikiSearchDocument,
@@ -643,8 +649,8 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.Message, c.MessageFeedback, c.MessageFeedbackSnapshotItem, c.ModelChannel,
 		c.ModelPrice, c.OIDCIdentity, c.Passkey, c.QuestionWait, c.QueueOperation,
 		c.RequestBody, c.RequestChange, c.RequestLog, c.RequestSetting,
-		c.ResidentAgent, c.ResidentEvent, c.ResidentRetiredRun, c.Run, c.Session,
-		c.SidebarGroup, c.SidebarVersion, c.SpecialFile, c.StorageChange,
+		c.ResidentAgent, c.ResidentEvent, c.ResidentRetiredRun, c.Run, c.SSHKey,
+		c.Session, c.SidebarGroup, c.SidebarVersion, c.SpecialFile, c.StorageChange,
 		c.StorageGrant, c.StorageTerm, c.Submission, c.TrashFile, c.TrashItem,
 		c.TurnInput, c.UsageMonth, c.WikiAttachment, c.WikiComment, c.WikiMember,
 		c.WikiOperation, c.WikiPage, c.WikiRevision, c.WikiSearchDocument,
@@ -759,6 +765,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.ResidentRetiredRun.mutate(ctx, m)
 	case *RunMutation:
 		return c.Run.mutate(ctx, m)
+	case *SSHKeyMutation:
+		return c.SSHKey.mutate(ctx, m)
 	case *SessionMutation:
 		return c.Session.mutate(ctx, m)
 	case *SidebarGroupMutation:
@@ -1392,6 +1400,22 @@ func (c *AccountClient) QuerySpecialFiles(_m *Account) *SpecialFileQuery {
 			sqlgraph.From(account.Table, account.FieldID, id),
 			sqlgraph.To(specialfile.Table, specialfile.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, account.SpecialFilesTable, account.SpecialFilesColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QuerySSHKeys queries the ssh_keys edge of a Account.
+func (c *AccountClient) QuerySSHKeys(_m *Account) *SSHKeyQuery {
+	query := (&SSHKeyClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(account.Table, account.FieldID, id),
+			sqlgraph.To(sshkey.Table, sshkey.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, account.SSHKeysTable, account.SSHKeysColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -9255,6 +9279,155 @@ func (c *RunClient) mutate(ctx context.Context, m *RunMutation) (Value, error) {
 	}
 }
 
+// SSHKeyClient is a client for the SSHKey schema.
+type SSHKeyClient struct {
+	config
+}
+
+// NewSSHKeyClient returns a client for the SSHKey from the given config.
+func NewSSHKeyClient(c config) *SSHKeyClient {
+	return &SSHKeyClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `sshkey.Hooks(f(g(h())))`.
+func (c *SSHKeyClient) Use(hooks ...Hook) {
+	c.hooks.SSHKey = append(c.hooks.SSHKey, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `sshkey.Intercept(f(g(h())))`.
+func (c *SSHKeyClient) Intercept(interceptors ...Interceptor) {
+	c.inters.SSHKey = append(c.inters.SSHKey, interceptors...)
+}
+
+// Create returns a builder for creating a SSHKey entity.
+func (c *SSHKeyClient) Create() *SSHKeyCreate {
+	mutation := newSSHKeyMutation(c.config, OpCreate)
+	return &SSHKeyCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of SSHKey entities.
+func (c *SSHKeyClient) CreateBulk(builders ...*SSHKeyCreate) *SSHKeyCreateBulk {
+	return &SSHKeyCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *SSHKeyClient) MapCreateBulk(slice any, setFunc func(*SSHKeyCreate, int)) *SSHKeyCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &SSHKeyCreateBulk{err: fmt.Errorf("calling to SSHKeyClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*SSHKeyCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &SSHKeyCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for SSHKey.
+func (c *SSHKeyClient) Update() *SSHKeyUpdate {
+	mutation := newSSHKeyMutation(c.config, OpUpdate)
+	return &SSHKeyUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *SSHKeyClient) UpdateOne(_m *SSHKey) *SSHKeyUpdateOne {
+	mutation := newSSHKeyMutation(c.config, OpUpdateOne, withSSHKey(_m))
+	return &SSHKeyUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *SSHKeyClient) UpdateOneID(id string) *SSHKeyUpdateOne {
+	mutation := newSSHKeyMutation(c.config, OpUpdateOne, withSSHKeyID(id))
+	return &SSHKeyUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for SSHKey.
+func (c *SSHKeyClient) Delete() *SSHKeyDelete {
+	mutation := newSSHKeyMutation(c.config, OpDelete)
+	return &SSHKeyDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *SSHKeyClient) DeleteOne(_m *SSHKey) *SSHKeyDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *SSHKeyClient) DeleteOneID(id string) *SSHKeyDeleteOne {
+	builder := c.Delete().Where(sshkey.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &SSHKeyDeleteOne{builder}
+}
+
+// Query returns a query builder for SSHKey.
+func (c *SSHKeyClient) Query() *SSHKeyQuery {
+	return &SSHKeyQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeSSHKey},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a SSHKey entity by its id.
+func (c *SSHKeyClient) Get(ctx context.Context, id string) (*SSHKey, error) {
+	return c.Query().Where(sshkey.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *SSHKeyClient) GetX(ctx context.Context, id string) *SSHKey {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryAccount queries the account edge of a SSHKey.
+func (c *SSHKeyClient) QueryAccount(_m *SSHKey) *AccountQuery {
+	query := (&AccountClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(sshkey.Table, sshkey.FieldID, id),
+			sqlgraph.To(account.Table, account.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, sshkey.AccountTable, sshkey.AccountColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *SSHKeyClient) Hooks() []Hook {
+	return c.hooks.SSHKey
+}
+
+// Interceptors returns the client interceptors.
+func (c *SSHKeyClient) Interceptors() []Interceptor {
+	return c.inters.SSHKey
+}
+
+func (c *SSHKeyClient) mutate(ctx context.Context, m *SSHKeyMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&SSHKeyCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&SSHKeyUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&SSHKeyUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&SSHKeyDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown SSHKey mutation op: %q", m.Op())
+	}
+}
+
 // SessionClient is a client for the Session schema.
 type SessionClient struct {
 	config
@@ -12511,10 +12684,10 @@ type (
 		Message, MessageFeedback, MessageFeedbackSnapshotItem, ModelChannel,
 		ModelPrice, OIDCIdentity, Passkey, QuestionWait, QueueOperation, RequestBody,
 		RequestChange, RequestLog, RequestSetting, ResidentAgent, ResidentEvent,
-		ResidentRetiredRun, Run, Session, SidebarGroup, SidebarVersion, SpecialFile,
-		StorageChange, StorageGrant, StorageTerm, Submission, TrashFile, TrashItem,
-		TurnInput, UsageMonth, WikiAttachment, WikiComment, WikiMember, WikiOperation,
-		WikiPage, WikiRevision, WikiSearchDocument, WikiSearchTerm,
+		ResidentRetiredRun, Run, SSHKey, Session, SidebarGroup, SidebarVersion,
+		SpecialFile, StorageChange, StorageGrant, StorageTerm, Submission, TrashFile,
+		TrashItem, TurnInput, UsageMonth, WikiAttachment, WikiComment, WikiMember,
+		WikiOperation, WikiPage, WikiRevision, WikiSearchDocument, WikiSearchTerm,
 		WikiSpace []ent.Hook
 	}
 	inters struct {
@@ -12528,10 +12701,10 @@ type (
 		Message, MessageFeedback, MessageFeedbackSnapshotItem, ModelChannel,
 		ModelPrice, OIDCIdentity, Passkey, QuestionWait, QueueOperation, RequestBody,
 		RequestChange, RequestLog, RequestSetting, ResidentAgent, ResidentEvent,
-		ResidentRetiredRun, Run, Session, SidebarGroup, SidebarVersion, SpecialFile,
-		StorageChange, StorageGrant, StorageTerm, Submission, TrashFile, TrashItem,
-		TurnInput, UsageMonth, WikiAttachment, WikiComment, WikiMember, WikiOperation,
-		WikiPage, WikiRevision, WikiSearchDocument, WikiSearchTerm,
+		ResidentRetiredRun, Run, SSHKey, Session, SidebarGroup, SidebarVersion,
+		SpecialFile, StorageChange, StorageGrant, StorageTerm, Submission, TrashFile,
+		TrashItem, TurnInput, UsageMonth, WikiAttachment, WikiComment, WikiMember,
+		WikiOperation, WikiPage, WikiRevision, WikiSearchDocument, WikiSearchTerm,
 		WikiSpace []ent.Interceptor
 	}
 )

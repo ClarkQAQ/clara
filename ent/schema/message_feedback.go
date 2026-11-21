@@ -14,7 +14,7 @@ type MessageFeedback struct {
 }
 
 func (MessageFeedback) Annotations() []schema.Annotation {
-	return []schema.Annotation{entsql.Table("message_feedback"), entsql.Checks(map[string]string{"feedback_range": "feedback IN (0, 1, 2)"})}
+	return []schema.Annotation{entsql.Table("message_feedback"), entsql.Checks(map[string]string{"message_feedback_state_range": "feedback IN (0, 1, 2, 3)"})}
 }
 
 func (MessageFeedback) Fields() []ent.Field {
@@ -23,8 +23,10 @@ func (MessageFeedback) Fields() []ent.Field {
 		field.String("account_id"),
 		field.String("conversation_id"),
 		field.String("conversation_title"),
-		field.String("message_id"),
+		field.String("message_id").Optional().Nillable(),
+		field.String("turn_id").Optional().Nillable(),
 		field.Int64("feedback"),
+		field.Text("execution_error").Default(""),
 		field.Int64("created_at"),
 		field.Int64("updated_at"),
 	}
@@ -42,5 +44,6 @@ func (MessageFeedback) Indexes() []ent.Index {
 		index.Fields("account_id", "updated_at", "id").StorageKey("message_feedback_account").Annotations(entsql.DescColumns("updated_at", "id")),
 		index.Fields("updated_at", "id").StorageKey("message_feedback_updated").Annotations(entsql.DescColumns("updated_at", "id")),
 		index.Fields("message_id").Unique(),
+		index.Fields("turn_id").Unique(),
 	}
 }

@@ -29,7 +29,6 @@ const (
 	SharedRoot              = MountRoot + "/shared"
 	SharedSkillsRoot        = MountRoot + "/shared-skills"
 	DefaultCwd              = "local://" + SpaceRoot
-	legacyMemoryPath        = "/.agents/MEMORY.md"
 )
 
 type accountMount struct {
@@ -39,14 +38,10 @@ type accountMount struct {
 
 var accountMounts = [...]accountMount{
 	{path: InstructionsPath, legacy: "/AGENTS.md", file: blob.InstructionsPath, scope: blob.Instructions},
-	{path: MemoryPath, legacy: legacyMemoryPath, file: blob.MemoryPath, scope: blob.Memory},
+	{path: MemoryPath, file: blob.MemoryPath, scope: blob.Memory},
 	{path: IndexRoot, scope: blob.Index},
-	{path: SkillsRoot, legacy: "/.agents/skills", scope: blob.Skills},
-	{path: StickersRoot, legacy: "/.agents/stickers", scope: blob.Stickers},
-}
-
-func ProjectRoot(project string) string {
-	return path.Join("/.agents/projects", project)
+	{path: SkillsRoot, scope: blob.Skills},
+	{path: StickersRoot, scope: blob.Stickers},
 }
 
 func WorkspacePath(root, name string) string {
@@ -106,9 +101,6 @@ func pathIn(name, root string) bool {
 
 // Legacy paths resolve to the same entries without adding a second directory tree.
 func virtualPath(root, name string) string {
-	if root == "" && name == SpaceRoot+legacyMemoryPath {
-		return MemoryPath
-	}
 	if name == "/" || pathIn(name, MountRoot) {
 		return name
 	}

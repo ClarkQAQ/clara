@@ -191,7 +191,7 @@ func (s *Service) activeKnowledgeAccess(ctx context.Context, j job) (access know
 			}
 		}
 		if len(references) == 0 {
-			references, err = ProjectKnowledgeReferences(project)
+			references, err = ProjectKnowledgeReferences(project.SidebarGroup)
 			if err != nil {
 				return err
 			}

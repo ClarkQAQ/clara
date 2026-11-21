@@ -15,7 +15,7 @@ func TestMemoryAndProjectRulesEditors(t *testing.T) {
 	fixture := testLibrary(t, 1<<20)
 	ctx := t.Context()
 	created, err := fixture.app.PutSidebarGroup(ctx, preferenceRequest(&v1.PutSidebarGroupRequest{
-		Group: &v1.SidebarGroup{Title: "项目"},
+		Group: &v1.SidebarGroup{Title: "项目", FolderEntryId: projectFolderFixture(t, fixture.app.Auth.DB, "one", "/项目")},
 	}, fixture.token["one"]))
 	if err != nil {
 		t.Fatal(err)

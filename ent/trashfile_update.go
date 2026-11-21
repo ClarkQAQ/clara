@@ -194,6 +194,34 @@ func (_u *TrashFileUpdate) SetPathHash(v []byte) *TrashFileUpdate {
 	return _u
 }
 
+// SetOriginConversationID sets the "origin_conversation_id" field.
+func (_u *TrashFileUpdate) SetOriginConversationID(v string) *TrashFileUpdate {
+	_u.mutation.SetOriginConversationID(v)
+	return _u
+}
+
+// SetNillableOriginConversationID sets the "origin_conversation_id" field if the given value is not nil.
+func (_u *TrashFileUpdate) SetNillableOriginConversationID(v *string) *TrashFileUpdate {
+	if v != nil {
+		_u.SetOriginConversationID(*v)
+	}
+	return _u
+}
+
+// SetOriginConversationTitle sets the "origin_conversation_title" field.
+func (_u *TrashFileUpdate) SetOriginConversationTitle(v string) *TrashFileUpdate {
+	_u.mutation.SetOriginConversationTitle(v)
+	return _u
+}
+
+// SetNillableOriginConversationTitle sets the "origin_conversation_title" field if the given value is not nil.
+func (_u *TrashFileUpdate) SetNillableOriginConversationTitle(v *string) *TrashFileUpdate {
+	if v != nil {
+		_u.SetOriginConversationTitle(*v)
+	}
+	return _u
+}
+
 // SetItem sets the "item" edge to the TrashItem entity.
 func (_u *TrashFileUpdate) SetItem(v *TrashItem) *TrashFileUpdate {
 	return _u.SetItemID(v.ID)
@@ -341,6 +369,12 @@ func (_u *TrashFileUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.PathHash(); ok {
 		_spec.SetField(trashfile.FieldPathHash, field.TypeBytes, value)
+	}
+	if value, ok := _u.mutation.OriginConversationID(); ok {
+		_spec.SetField(trashfile.FieldOriginConversationID, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.OriginConversationTitle(); ok {
+		_spec.SetField(trashfile.FieldOriginConversationTitle, field.TypeString, value)
 	}
 	if _u.mutation.ItemCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -584,6 +618,34 @@ func (_u *TrashFileUpdateOne) SetPathHash(v []byte) *TrashFileUpdateOne {
 	return _u
 }
 
+// SetOriginConversationID sets the "origin_conversation_id" field.
+func (_u *TrashFileUpdateOne) SetOriginConversationID(v string) *TrashFileUpdateOne {
+	_u.mutation.SetOriginConversationID(v)
+	return _u
+}
+
+// SetNillableOriginConversationID sets the "origin_conversation_id" field if the given value is not nil.
+func (_u *TrashFileUpdateOne) SetNillableOriginConversationID(v *string) *TrashFileUpdateOne {
+	if v != nil {
+		_u.SetOriginConversationID(*v)
+	}
+	return _u
+}
+
+// SetOriginConversationTitle sets the "origin_conversation_title" field.
+func (_u *TrashFileUpdateOne) SetOriginConversationTitle(v string) *TrashFileUpdateOne {
+	_u.mutation.SetOriginConversationTitle(v)
+	return _u
+}
+
+// SetNillableOriginConversationTitle sets the "origin_conversation_title" field if the given value is not nil.
+func (_u *TrashFileUpdateOne) SetNillableOriginConversationTitle(v *string) *TrashFileUpdateOne {
+	if v != nil {
+		_u.SetOriginConversationTitle(*v)
+	}
+	return _u
+}
+
 // SetItem sets the "item" edge to the TrashItem entity.
 func (_u *TrashFileUpdateOne) SetItem(v *TrashItem) *TrashFileUpdateOne {
 	return _u.SetItemID(v.ID)
@@ -761,6 +823,12 @@ func (_u *TrashFileUpdateOne) sqlSave(ctx context.Context) (_node *TrashFile, er
 	}
 	if value, ok := _u.mutation.PathHash(); ok {
 		_spec.SetField(trashfile.FieldPathHash, field.TypeBytes, value)
+	}
+	if value, ok := _u.mutation.OriginConversationID(); ok {
+		_spec.SetField(trashfile.FieldOriginConversationID, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.OriginConversationTitle(); ok {
+		_spec.SetField(trashfile.FieldOriginConversationTitle, field.TypeString, value)
 	}
 	if _u.mutation.ItemCleared() {
 		edge := &sqlgraph.EdgeSpec{

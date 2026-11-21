@@ -41,10 +41,7 @@ func TestKnowledgeDefaultCapabilitiesEveryAgentMode(t *testing.T) {
 			case "temporary":
 				chat, err = s.CreateTemporaryConversation(ctx, "one", "", "temporary-fixture")
 			case "isolated":
-				project, e := s.DB.SidebarGroup.Create().SetID("isolated-knowledge").SetAccountID("one").SetTitle("隔离文件").SetPosition(1).SetWorkspaceAccess(false).Save(ctx)
-				if e != nil {
-					t.Fatal(e)
-				}
+				project := testProject(t, s, "isolated-knowledge")
 				chat, err = s.CreateInProject(ctx, "one", "", false, project.ID, "")
 			default:
 				chat, err = s.Create(ctx, "one", "", false)

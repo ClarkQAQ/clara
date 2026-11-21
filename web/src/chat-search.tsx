@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { ArrowLeft, Download, File, Image, MessageCircle, X } from 'lucide-react'
-import { api, download, fileRequest } from './api'
+import { api, downloadResource, workspaceFileRequest } from './api'
 import { useErrorDialogTarget, useErrorReporter } from './error-provider'
 import { ProjectIcon } from './project-settings'
 import type { Conversation, SearchHit } from './rpc/clara/v1/conversations_pb'
@@ -79,7 +79,7 @@ function SearchImage({ path, mime, title = '' }: { path: string; mime: string; t
     let preview = ''
     const load = async () => {
       try {
-        const response = await fileRequest(path, { signal: request.signal })
+        const response = await workspaceFileRequest(path, { signal: request.signal })
         if (!response.ok) throw new Error('无法读取图像')
         const body = await response.blob()
         if (request.signal.aborted) return
@@ -252,7 +252,7 @@ export function ChatSearch({ conversations, projects, close, openConversation, o
       scroll.current = pane.current?.scrollTop ?? 0
       setSelected(item.id)
       setPreview(item)
-    } else void download(item.path, item.title).catch(report)
+    } else void downloadResource({kind: 'file', path: item.path, name: item.title}).catch(report)
   }
 
   function updateQuery(value: string) {
@@ -288,7 +288,8 @@ export function ChatSearch({ conversations, projects, close, openConversation, o
       <header className="chat-search-toolbar">
         <button type="button" className="icon" aria-label="返回搜索" ref={back} onClick={() => setPreview(undefined)}><ArrowLeft /></button>
         <strong>{preview.title}</strong>
-        <button type="button" className="icon" aria-label="下载图像" onClick={() => void download(preview.path, preview.title).catch(report)}><Download /></button>
+        <button type="button" className="icon" aria-label="下载图像"
+          onClick={() => void downloadResource({kind: 'file', path: preview.path, name: preview.title}).catch(report)}><Download /></button>
         <button type="button" className="icon" aria-label="关闭搜索" onClick={close}><X /></button>
       </header>
       <SearchImage key={preview.path} path={preview.path} mime={preview.mime} title={preview.title} />

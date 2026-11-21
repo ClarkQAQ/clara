@@ -52,7 +52,7 @@ func generateConversationTitle(ctx context.Context, language model.LanguageModel
 		options.ReasoningEffort = model.ReasoningEffortOption(model.ReasoningEffort(effort))
 	}
 	response, err := language.Generate(ctx, model.Call{
-		Prompt: []model.Message{model.NewSystemMessage(conversationTitlePrompt), model.NewUserMessage(string(input))},
+		Prompt: []model.Message{model.NewDeveloperMessage(conversationTitlePrompt), model.NewUserMessage(string(input))},
 		Tools: []model.Tool{model.FunctionTool{
 			Name:        conversationTitleTool,
 			Description: "Return the short conversation title.",

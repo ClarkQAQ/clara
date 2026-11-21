@@ -100,7 +100,7 @@ message DelegationCallback {
   bool target_deleted = 13;
 }
 
-// 当前账号对一条普通会话消息的评价。
+// 普通会话消息或执行轮次的评价。
 enum MessageFeedback {
   // 未评价。更新时使用此值可清除评价。
   MESSAGE_FEEDBACK_UNSPECIFIED = 0;
@@ -108,6 +108,8 @@ enum MessageFeedback {
   MESSAGE_FEEDBACK_POSITIVE = 1;
   // 负面评价。
   MESSAGE_FEEDBACK_NEGATIVE = 2;
+  // 系统自动记录的执行错误。
+  MESSAGE_FEEDBACK_EXECUTION_ERROR = 3;
 }
 
 // 会话时间线中的一条可见消息及其关联信息。
@@ -439,6 +441,8 @@ message UpdateConversationResponse {
 message DeleteConversationRequest {
   // 要删除的普通会话 ID。
   string id = 1;
+  // 同时将此会话的文件移入回收站。显式提供时记住选项。
+  optional bool delete_files = 2;
 }
 
 // 会话已删除。

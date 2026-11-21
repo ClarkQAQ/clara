@@ -22,6 +22,7 @@ type ApplyInput struct {
 	BaseRevision          int64
 	OperationID, ClientID string
 	Steps                 []json.RawMessage
+	Markdown              *string
 }
 
 type StepBatch struct {
@@ -45,12 +46,22 @@ type editInput struct {
 	baseRevision                      int64
 	operationID, clientID, kind, hash string
 	receiptHash                       string
-	steps                             func(*blob.KnowledgeWriter, *ent.WikiPage) ([]json.RawMessage, error)
+	steps                             []json.RawMessage
+	markdown                          *string
 }
 
 const maxCollaborationLookback = 500
 
 func (s *Service) Apply(ctx context.Context, actor, spaceID, pageID string, input ApplyInput) (ApplyResult, error) {
+	if input.Markdown != nil {
+		if len(input.Steps) != 0 {
+			return ApplyResult{}, fs.ErrInvalid
+		}
+		return s.editPage(ctx, actor, spaceID, pageID, editInput{
+			baseRevision: input.BaseRevision, operationID: input.OperationID, clientID: input.ClientID,
+			kind: "markdown", hash: requestHash([]byte(*input.Markdown)), markdown: input.Markdown,
+		})
+	}
 	if len(input.Steps) == 0 || len(input.Steps) > maxSteps {
 		return ApplyResult{}, fs.ErrInvalid
 	}
@@ -60,23 +71,15 @@ func (s *Service) Apply(ctx context.Context, actor, spaceID, pageID string, inpu
 	}
 	return s.editPage(ctx, actor, spaceID, pageID, editInput{
 		baseRevision: input.BaseRevision, operationID: input.OperationID, clientID: input.ClientID,
-		kind: "edit", hash: requestHash(encoded),
-		steps: func(*blob.KnowledgeWriter, *ent.WikiPage) ([]json.RawMessage, error) {
-			return input.Steps, nil
-		},
+		kind: "edit", hash: requestHash(encoded), steps: input.Steps,
 	})
 }
 
 func (s *Service) SavePage(ctx context.Context, actor, spaceID, pageID string, input SavePageInput) (Page, error) {
-	if err := cleanBody(input.Markdown, MaxMarkdownBytes); err != nil {
-		return Page{}, err
-	}
 	result, err := s.editPage(ctx, actor, spaceID, pageID, editInput{
 		baseRevision: input.BaseRevision, operationID: input.OperationID, clientID: input.ClientID,
 		kind: "agent", hash: requestHash([]byte(input.Markdown)), receiptHash: input.ReceiptHash,
-		steps: func(_ *blob.KnowledgeWriter, page *ent.WikiPage) ([]json.RawMessage, error) {
-			return ReplaceEditorMarkdown(page.Document, input.Markdown)
-		},
+		markdown: &input.Markdown,
 	})
 	return result.Page, err
 }
@@ -85,6 +88,11 @@ func (s *Service) editPage(ctx context.Context, actor, spaceID, pageID string, i
 	ctx = entstore.WithoutDebugLogging(ctx)
 	if input.baseRevision < 0 || !validOperation(input.operationID) || !validOperation(input.clientID) {
 		return ApplyResult{}, fs.ErrInvalid
+	}
+	if input.markdown != nil {
+		if err := cleanBody(*input.markdown, MaxMarkdownBytes); err != nil {
+			return ApplyResult{}, err
+		}
 	}
 	var result ApplyResult
 	err := s.pageWrite(ctx, spaceID, func(tx *ent.Tx, writer *blob.KnowledgeWriter) error {
@@ -122,14 +130,17 @@ func (s *Service) editPage(ctx context.Context, actor, spaceID, pageID string, i
 			return ErrConflict
 		}
 
-		steps, err := input.steps(writer, page)
-		if err != nil {
-			return err
+		steps := input.steps
+		if input.markdown != nil {
+			steps, err = ReplaceEditorMarkdown(page.Document, *input.markdown)
+			if err != nil {
+				return err
+			}
 		}
 		if len(steps) == 0 || page.Revision > math.MaxInt64-int64(len(steps)) {
 			return fs.ErrInvalid
 		}
-		document, markdown, err := ApplyEditorSteps(page.Document, steps)
+		document, markdown, err := applyEditorSteps(page.Document, steps, input.markdown)
 		if err != nil {
 			return err
 		}

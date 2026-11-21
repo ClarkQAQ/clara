@@ -89,6 +89,20 @@ func (_c *AccountPreferenceCreate) SetNillableComposerVersion(v *int64) *Account
 	return _c
 }
 
+// SetDeleteConversationFiles sets the "delete_conversation_files" field.
+func (_c *AccountPreferenceCreate) SetDeleteConversationFiles(v bool) *AccountPreferenceCreate {
+	_c.mutation.SetDeleteConversationFiles(v)
+	return _c
+}
+
+// SetNillableDeleteConversationFiles sets the "delete_conversation_files" field if the given value is not nil.
+func (_c *AccountPreferenceCreate) SetNillableDeleteConversationFiles(v *bool) *AccountPreferenceCreate {
+	if v != nil {
+		_c.SetDeleteConversationFiles(*v)
+	}
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *AccountPreferenceCreate) SetID(v int64) *AccountPreferenceCreate {
 	_c.mutation.SetID(v)
@@ -147,6 +161,10 @@ func (_c *AccountPreferenceCreate) defaults() {
 		v := accountpreference.DefaultComposerVersion
 		_c.mutation.SetComposerVersion(v)
 	}
+	if _, ok := _c.mutation.DeleteConversationFiles(); !ok {
+		v := accountpreference.DefaultDeleteConversationFiles
+		_c.mutation.SetDeleteConversationFiles(v)
+	}
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -162,6 +180,9 @@ func (_c *AccountPreferenceCreate) check() error {
 	}
 	if _, ok := _c.mutation.ComposerVersion(); !ok {
 		return &ValidationError{Name: "composer_version", err: errors.New(`ent: missing required field "AccountPreference.composer_version"`)}
+	}
+	if _, ok := _c.mutation.DeleteConversationFiles(); !ok {
+		return &ValidationError{Name: "delete_conversation_files", err: errors.New(`ent: missing required field "AccountPreference.delete_conversation_files"`)}
 	}
 	if len(_c.mutation.AccountIDs()) == 0 {
 		return &ValidationError{Name: "account", err: errors.New(`ent: missing required edge "AccountPreference.account"`)}
@@ -222,6 +243,10 @@ func (_c *AccountPreferenceCreate) createSpec() (*AccountPreference, *sqlgraph.C
 	if value, ok := _c.mutation.ComposerVersion(); ok {
 		_spec.SetField(accountpreference.FieldComposerVersion, field.TypeInt64, value)
 		_node.ComposerVersion = value
+	}
+	if value, ok := _c.mutation.DeleteConversationFiles(); ok {
+		_spec.SetField(accountpreference.FieldDeleteConversationFiles, field.TypeBool, value)
+		_node.DeleteConversationFiles = value
 	}
 	if nodes := _c.mutation.AccountIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
@@ -412,6 +437,18 @@ func (u *AccountPreferenceUpsert) AddComposerVersion(v int64) *AccountPreference
 	return u
 }
 
+// SetDeleteConversationFiles sets the "delete_conversation_files" field.
+func (u *AccountPreferenceUpsert) SetDeleteConversationFiles(v bool) *AccountPreferenceUpsert {
+	u.Set(accountpreference.FieldDeleteConversationFiles, v)
+	return u
+}
+
+// UpdateDeleteConversationFiles sets the "delete_conversation_files" field to the value that was provided on create.
+func (u *AccountPreferenceUpsert) UpdateDeleteConversationFiles() *AccountPreferenceUpsert {
+	u.SetExcluded(accountpreference.FieldDeleteConversationFiles)
+	return u
+}
+
 // UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
 // Using this option is equivalent to using:
 //
@@ -597,6 +634,20 @@ func (u *AccountPreferenceUpsertOne) AddComposerVersion(v int64) *AccountPrefere
 func (u *AccountPreferenceUpsertOne) UpdateComposerVersion() *AccountPreferenceUpsertOne {
 	return u.Update(func(s *AccountPreferenceUpsert) {
 		s.UpdateComposerVersion()
+	})
+}
+
+// SetDeleteConversationFiles sets the "delete_conversation_files" field.
+func (u *AccountPreferenceUpsertOne) SetDeleteConversationFiles(v bool) *AccountPreferenceUpsertOne {
+	return u.Update(func(s *AccountPreferenceUpsert) {
+		s.SetDeleteConversationFiles(v)
+	})
+}
+
+// UpdateDeleteConversationFiles sets the "delete_conversation_files" field to the value that was provided on create.
+func (u *AccountPreferenceUpsertOne) UpdateDeleteConversationFiles() *AccountPreferenceUpsertOne {
+	return u.Update(func(s *AccountPreferenceUpsert) {
+		s.UpdateDeleteConversationFiles()
 	})
 }
 
@@ -951,6 +1002,20 @@ func (u *AccountPreferenceUpsertBulk) AddComposerVersion(v int64) *AccountPrefer
 func (u *AccountPreferenceUpsertBulk) UpdateComposerVersion() *AccountPreferenceUpsertBulk {
 	return u.Update(func(s *AccountPreferenceUpsert) {
 		s.UpdateComposerVersion()
+	})
+}
+
+// SetDeleteConversationFiles sets the "delete_conversation_files" field.
+func (u *AccountPreferenceUpsertBulk) SetDeleteConversationFiles(v bool) *AccountPreferenceUpsertBulk {
+	return u.Update(func(s *AccountPreferenceUpsert) {
+		s.SetDeleteConversationFiles(v)
+	})
+}
+
+// UpdateDeleteConversationFiles sets the "delete_conversation_files" field to the value that was provided on create.
+func (u *AccountPreferenceUpsertBulk) UpdateDeleteConversationFiles() *AccountPreferenceUpsertBulk {
+	return u.Update(func(s *AccountPreferenceUpsert) {
+		s.UpdateDeleteConversationFiles()
 	})
 }
 

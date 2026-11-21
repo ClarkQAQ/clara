@@ -210,6 +210,12 @@ func (w *attemptWriter) observe(frame map[string]json.RawMessage) (bool, map[str
 					code = 502
 				}
 			}
+			if kind == "error" && e.Code == "upstream_stream_error" {
+				var declaredCode string
+				if json.Unmarshal(frame["code"], &declaredCode) == nil && declaredCode != "" {
+					e.Code = boundedError(declaredCode)
+				}
+			}
 			w.reportError(code, e.Code, e.Message)
 		}
 	}

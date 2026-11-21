@@ -86,6 +86,32 @@ func (_u *MessageFeedbackUpdate) SetNillableMessageID(v *string) *MessageFeedbac
 	return _u
 }
 
+// ClearMessageID clears the value of the "message_id" field.
+func (_u *MessageFeedbackUpdate) ClearMessageID() *MessageFeedbackUpdate {
+	_u.mutation.ClearMessageID()
+	return _u
+}
+
+// SetTurnID sets the "turn_id" field.
+func (_u *MessageFeedbackUpdate) SetTurnID(v string) *MessageFeedbackUpdate {
+	_u.mutation.SetTurnID(v)
+	return _u
+}
+
+// SetNillableTurnID sets the "turn_id" field if the given value is not nil.
+func (_u *MessageFeedbackUpdate) SetNillableTurnID(v *string) *MessageFeedbackUpdate {
+	if v != nil {
+		_u.SetTurnID(*v)
+	}
+	return _u
+}
+
+// ClearTurnID clears the value of the "turn_id" field.
+func (_u *MessageFeedbackUpdate) ClearTurnID() *MessageFeedbackUpdate {
+	_u.mutation.ClearTurnID()
+	return _u
+}
+
 // SetFeedback sets the "feedback" field.
 func (_u *MessageFeedbackUpdate) SetFeedback(v int64) *MessageFeedbackUpdate {
 	_u.mutation.ResetFeedback()
@@ -104,6 +130,20 @@ func (_u *MessageFeedbackUpdate) SetNillableFeedback(v *int64) *MessageFeedbackU
 // AddFeedback adds value to the "feedback" field.
 func (_u *MessageFeedbackUpdate) AddFeedback(v int64) *MessageFeedbackUpdate {
 	_u.mutation.AddFeedback(v)
+	return _u
+}
+
+// SetExecutionError sets the "execution_error" field.
+func (_u *MessageFeedbackUpdate) SetExecutionError(v string) *MessageFeedbackUpdate {
+	_u.mutation.SetExecutionError(v)
+	return _u
+}
+
+// SetNillableExecutionError sets the "execution_error" field if the given value is not nil.
+func (_u *MessageFeedbackUpdate) SetNillableExecutionError(v *string) *MessageFeedbackUpdate {
+	if v != nil {
+		_u.SetExecutionError(*v)
+	}
 	return _u
 }
 
@@ -263,11 +303,23 @@ func (_u *MessageFeedbackUpdate) sqlSave(ctx context.Context) (_node int, err er
 	if value, ok := _u.mutation.MessageID(); ok {
 		_spec.SetField(messagefeedback.FieldMessageID, field.TypeString, value)
 	}
+	if _u.mutation.MessageIDCleared() {
+		_spec.ClearField(messagefeedback.FieldMessageID, field.TypeString)
+	}
+	if value, ok := _u.mutation.TurnID(); ok {
+		_spec.SetField(messagefeedback.FieldTurnID, field.TypeString, value)
+	}
+	if _u.mutation.TurnIDCleared() {
+		_spec.ClearField(messagefeedback.FieldTurnID, field.TypeString)
+	}
 	if value, ok := _u.mutation.Feedback(); ok {
 		_spec.SetField(messagefeedback.FieldFeedback, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.AddedFeedback(); ok {
 		_spec.AddField(messagefeedback.FieldFeedback, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.ExecutionError(); ok {
+		_spec.SetField(messagefeedback.FieldExecutionError, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.CreatedAt(); ok {
 		_spec.SetField(messagefeedback.FieldCreatedAt, field.TypeInt64, value)
@@ -433,6 +485,32 @@ func (_u *MessageFeedbackUpdateOne) SetNillableMessageID(v *string) *MessageFeed
 	return _u
 }
 
+// ClearMessageID clears the value of the "message_id" field.
+func (_u *MessageFeedbackUpdateOne) ClearMessageID() *MessageFeedbackUpdateOne {
+	_u.mutation.ClearMessageID()
+	return _u
+}
+
+// SetTurnID sets the "turn_id" field.
+func (_u *MessageFeedbackUpdateOne) SetTurnID(v string) *MessageFeedbackUpdateOne {
+	_u.mutation.SetTurnID(v)
+	return _u
+}
+
+// SetNillableTurnID sets the "turn_id" field if the given value is not nil.
+func (_u *MessageFeedbackUpdateOne) SetNillableTurnID(v *string) *MessageFeedbackUpdateOne {
+	if v != nil {
+		_u.SetTurnID(*v)
+	}
+	return _u
+}
+
+// ClearTurnID clears the value of the "turn_id" field.
+func (_u *MessageFeedbackUpdateOne) ClearTurnID() *MessageFeedbackUpdateOne {
+	_u.mutation.ClearTurnID()
+	return _u
+}
+
 // SetFeedback sets the "feedback" field.
 func (_u *MessageFeedbackUpdateOne) SetFeedback(v int64) *MessageFeedbackUpdateOne {
 	_u.mutation.ResetFeedback()
@@ -451,6 +529,20 @@ func (_u *MessageFeedbackUpdateOne) SetNillableFeedback(v *int64) *MessageFeedba
 // AddFeedback adds value to the "feedback" field.
 func (_u *MessageFeedbackUpdateOne) AddFeedback(v int64) *MessageFeedbackUpdateOne {
 	_u.mutation.AddFeedback(v)
+	return _u
+}
+
+// SetExecutionError sets the "execution_error" field.
+func (_u *MessageFeedbackUpdateOne) SetExecutionError(v string) *MessageFeedbackUpdateOne {
+	_u.mutation.SetExecutionError(v)
+	return _u
+}
+
+// SetNillableExecutionError sets the "execution_error" field if the given value is not nil.
+func (_u *MessageFeedbackUpdateOne) SetNillableExecutionError(v *string) *MessageFeedbackUpdateOne {
+	if v != nil {
+		_u.SetExecutionError(*v)
+	}
 	return _u
 }
 
@@ -640,11 +732,23 @@ func (_u *MessageFeedbackUpdateOne) sqlSave(ctx context.Context) (_node *Message
 	if value, ok := _u.mutation.MessageID(); ok {
 		_spec.SetField(messagefeedback.FieldMessageID, field.TypeString, value)
 	}
+	if _u.mutation.MessageIDCleared() {
+		_spec.ClearField(messagefeedback.FieldMessageID, field.TypeString)
+	}
+	if value, ok := _u.mutation.TurnID(); ok {
+		_spec.SetField(messagefeedback.FieldTurnID, field.TypeString, value)
+	}
+	if _u.mutation.TurnIDCleared() {
+		_spec.ClearField(messagefeedback.FieldTurnID, field.TypeString)
+	}
 	if value, ok := _u.mutation.Feedback(); ok {
 		_spec.SetField(messagefeedback.FieldFeedback, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.AddedFeedback(); ok {
 		_spec.AddField(messagefeedback.FieldFeedback, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.ExecutionError(); ok {
+		_spec.SetField(messagefeedback.FieldExecutionError, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.CreatedAt(); ok {
 		_spec.SetField(messagefeedback.FieldCreatedAt, field.TypeInt64, value)

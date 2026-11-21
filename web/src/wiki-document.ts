@@ -5,6 +5,30 @@ import {tableNodes} from 'prosemirror-tables'
 
 export const maxWikiMarkdownBytes = 256 * 1024
 
+export function updateWikiSource(markdown: string, input: string) {
+  if (!markdown.includes('\r')) return input
+  // Textareas expose every line break as LF. Map the edit back to the stored source.
+  const normalized = markdown.replace(/\r\n?/g, '\n')
+  if (normalized === input) return markdown
+  let start = 0
+  while (start < Math.min(normalized.length, input.length) && normalized[start] === input[start]) start++
+  let oldEnd = normalized.length
+  let newEnd = input.length
+  while (oldEnd > start && newEnd > start && normalized[oldEnd - 1] === input[newEnd - 1]) {
+    oldEnd--
+    newEnd--
+  }
+  function sourceOffset(offset: number) {
+    for (const match of markdown.matchAll(/\r\n/g)) {
+      if (match.index >= offset) break
+      offset++
+    }
+    return offset
+  }
+  const lineBreak = /\r\n|\r|\n/.exec(markdown)?.[0] ?? '\n'
+  return markdown.slice(0, sourceOffset(start)) + input.slice(start,newEnd).replaceAll('\n',lineBreak) + markdown.slice(sourceOffset(oldEnd))
+}
+
 export function safeWikiURL(value: string) {
   if (!value || /[\u0000-\u0020\u007F\\]/.test(value) || value.startsWith('//')) return false
   const scheme = /^[a-z][a-z0-9+.-]*:/i.exec(value)?.[0]
@@ -124,7 +148,10 @@ const parser = new MarkdownParser(wikiSchema, tokenizer, {
   code_block: {block: 'code_block', noCloseToken: true},
   fence: {block: 'code_block', getAttrs: token => ({params: token.info.trim()}), noCloseToken: true},
   hr: {node: 'horizontal_rule'},
-  image: {node: 'image', getAttrs: token => ({src: token.attrGet('src'), title: token.attrGet('title'), alt: token.content})},
+  image: {node: 'image', getAttrs: token => ({
+    src: token.attrGet('src'), title: token.attrGet('title'),
+    alt: tokenizer.renderer.renderInlineAsText(token.children ?? [], tokenizer.options, undefined),
+  })},
   hardbreak: {node: 'hard_break'},
   em: {mark: 'em'}, strong: {mark: 'strong'}, s: {mark: 'strike'},
   link: {mark: 'link', getAttrs: token => ({href: token.attrGet('href'), title: token.attrGet('title')})},

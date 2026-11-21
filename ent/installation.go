@@ -13,10 +13,12 @@ import (
 
 // Installation is the model entity for the Installation schema.
 type Installation struct {
-	config
+	config `json:"-"`
 	// ID of the ent.
-	ID           string `json:"id,omitempty"`
-	selectValues sql.SelectValues
+	ID string `json:"id,omitempty"`
+	// ConversationFilesMigrated holds the value of the "conversation_files_migrated" field.
+	ConversationFilesMigrated bool `json:"conversation_files_migrated,omitempty"`
+	selectValues              sql.SelectValues
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -24,6 +26,8 @@ func (*Installation) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
+		case installation.FieldConversationFilesMigrated:
+			values[i] = new(sql.NullBool)
 		case installation.FieldID:
 			values[i] = new(sql.NullString)
 		default:
@@ -46,6 +50,12 @@ func (_m *Installation) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field id", values[i])
 			} else if value.Valid {
 				_m.ID = value.String
+			}
+		case installation.FieldConversationFilesMigrated:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field conversation_files_migrated", values[i])
+			} else if value.Valid {
+				_m.ConversationFilesMigrated = value.Bool
 			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
@@ -82,7 +92,9 @@ func (_m *Installation) Unwrap() *Installation {
 func (_m *Installation) String() string {
 	var builder strings.Builder
 	builder.WriteString("Installation(")
-	builder.WriteString(fmt.Sprintf("id=%v", _m.ID))
+	builder.WriteString(fmt.Sprintf("id=%v, ", _m.ID))
+	builder.WriteString("conversation_files_migrated=")
+	builder.WriteString(fmt.Sprintf("%v", _m.ConversationFilesMigrated))
 	builder.WriteByte(')')
 	return builder.String()
 }

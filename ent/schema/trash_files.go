@@ -31,6 +31,8 @@ func (TrashFile) Fields() []ent.Field {
 		field.Int64("meta_revision").Default(0),
 		field.Text("search_text").Default(""),
 		field.Bytes("path_hash").MinLen(32).MaxLen(32),
+		field.String("origin_conversation_id").Default(""),
+		field.String("origin_conversation_title").Default(""),
 	}
 }
 

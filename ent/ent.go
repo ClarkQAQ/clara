@@ -58,6 +58,7 @@ import (
 	"clara-cloud/ent/sidebargroup"
 	"clara-cloud/ent/sidebarversion"
 	"clara-cloud/ent/specialfile"
+	"clara-cloud/ent/sshkey"
 	"clara-cloud/ent/storagechange"
 	"clara-cloud/ent/storagegrant"
 	"clara-cloud/ent/storageterm"
@@ -195,6 +196,7 @@ func checkColumn(t, c string) error {
 			residentevent.Table:               residentevent.ValidColumn,
 			residentretiredrun.Table:          residentretiredrun.ValidColumn,
 			run.Table:                         run.ValidColumn,
+			sshkey.Table:                      sshkey.ValidColumn,
 			session.Table:                     session.ValidColumn,
 			sidebargroup.Table:                sidebargroup.ValidColumn,
 			sidebarversion.Table:              sidebarversion.ValidColumn,

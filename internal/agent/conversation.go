@@ -3,8 +3,11 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"io/fs"
 	"slices"
 	"strings"
+	"time"
 
 	"clara-cloud/ent"
 	"clara-cloud/ent/agentcontext"
@@ -14,6 +17,7 @@ import (
 	"clara-cloud/ent/predicate"
 	"clara-cloud/ent/run"
 	"clara-cloud/ent/submission"
+	"clara-cloud/internal/blob"
 	"clara-code/pkg/model"
 	"clara-code/pkg/tool"
 	"clara-code/pkg/util/id"
@@ -123,13 +127,13 @@ func (s *Service) Branch(ctx context.Context, account, conversation, title, mess
 		key := id.New("chat")
 		var through int64
 		var history historySource
+		project, err := readProject(ctx, tx.Client(), account, source.GroupID)
+		if err != nil {
+			return err
+		}
 		if messageID == "" {
 			history, err = readHistory(ctx, tx, conversation)
 		} else {
-			project, err := readProject(ctx, tx.Client(), account, source.GroupID)
-			if err != nil {
-				return err
-			}
 			history.history, through, err = branchHistory(ctx, tx, conversation, messageID, key, workspaceRoot(project))
 			if err != nil {
 				return err
@@ -149,8 +153,17 @@ func (s *Service) Branch(ctx context.Context, account, conversation, title, mess
 		if err != nil {
 			return err
 		}
-		if err := copyBranchMessages(ctx, tx, key, conversation, through); err != nil {
+		refs, err := s.copyBranchMessages(ctx, tx, out, conversation, through)
+		if err != nil {
 			return err
+		}
+		if rewritten := rewriteAttachmentJSON(raw, refs); rewritten != nil {
+			if err := tx.Conversation.UpdateOneID(key).SetSeed(rewritten).Exec(ctx); err != nil {
+				return err
+			}
+			if err := tx.AgentContext.Update().Where(agentcontext.ConversationIDEQ(key)).SetHistory(rewritten).Exec(ctx); err != nil {
+				return err
+			}
 		}
 		out, err = updateBranchBoundary(ctx, tx, key)
 		if err == nil {
@@ -213,32 +226,80 @@ func branchMessages(client *ent.Client, conversation string, through int64) *ent
 	return query.Order(ent.Asc(message.FieldID))
 }
 
-func copyBranchMessages(ctx context.Context, tx *ent.Tx, branch, source string, through int64) error {
+func (s *Service) copyBranchMessages(ctx context.Context, tx *ent.Tx, branch *ent.Conversation, source string, through int64) (map[string]string, error) {
 	const pageSize = 100
 	query := branchMessages(tx.Client(), source, through).Limit(pageSize)
 	page := query.Clone()
+	refs := make(map[string]string)
 	for {
 		rows, err := page.All(ctx)
 		if err != nil || len(rows) == 0 {
-			return err
+			return refs, err
 		}
 		batch := make([]*ent.MessageCreate, 0, len(rows))
 		for _, row := range rows {
 			reply := row.ReplyTo
 			if reply != "" {
-				reply = branch + ":" + reply
+				reply = branch.ID + ":" + reply
 			}
-			batch = append(batch, tx.Message.Create().SetKey(branch+":"+row.Key).SetConversationID(branch).SetTurnID("").
-				SetRole(row.Role).SetBody(row.Body).SetReplyTo(reply).SetQuestionQuote(row.QuestionQuote).
-				SetAttachments(row.Attachments).SetKnowledgeReferences(row.KnowledgeReferences).SetKnowledgeContext(row.KnowledgeContext).SetCreatedAt(row.CreatedAt).SetPlanProposal(row.PlanProposal).
+			body, files, err := s.copyBranchFiles(ctx, tx, branch, row, refs)
+			if err != nil {
+				return nil, err
+			}
+			batch = append(batch, tx.Message.Create().SetKey(branch.ID+":"+row.Key).SetConversationID(branch.ID).SetTurnID("").
+				SetRole(row.Role).SetBody(body).SetReplyTo(reply).SetQuestionQuote(row.QuestionQuote).
+				SetAttachments(files).SetKnowledgeReferences(row.KnowledgeReferences).SetKnowledgeContext(row.KnowledgeContext).SetCreatedAt(row.CreatedAt).SetPlanProposal(row.PlanProposal).
 				SetSourceAgentID(row.SourceAgentID).SetSourceName(row.SourceName).
 				SetChannelID(row.ChannelID).SetChannelLabel(row.ChannelLabel))
 		}
 		if err := tx.Message.CreateBulk(batch...).Exec(ctx); err != nil || len(rows) < pageSize {
-			return err
+			return refs, err
 		}
 		page = query.Clone().Where(message.IDGT(rows[len(rows)-1].ID))
 	}
+}
+
+func (s *Service) copyBranchFiles(ctx context.Context, tx *ent.Tx, branch *ent.Conversation, row *ent.Message, refs map[string]string) (string, []byte, error) {
+	copyFile := func(name, label string) error {
+		if !blob.IsConversationFilePath(name) || refs[name] != "" {
+			return nil
+		}
+		target := conversationAttachmentPath(branch.ID+":"+name, 0, label)
+		err := s.Blobs.BackfillConversationFile(ctx, tx, branch.AccountID, branch.ID, branch.Title, name, target,
+			blob.ConversationFiles, time.UnixMilli(row.CreatedAt), inheritedAttachmentKey)
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
+		if err == nil {
+			refs[name] = target
+			refs[localURI(name)] = localURI(target)
+		}
+		return err
+	}
+	body, attachments := row.Body, row.Attachments
+	if row.Role == "attachment" {
+		var item attachment
+		if json.Unmarshal([]byte(body), &item) == nil && item.Name != "" {
+			if err := copyFile(item.Path, item.Name); err != nil {
+				return "", nil, err
+			}
+			if raw := rewriteAttachmentJSON([]byte(body), refs); raw != nil {
+				body = string(raw)
+			}
+		}
+	}
+	var files []MessageAttachment
+	if json.Unmarshal(attachments, &files) == nil {
+		for _, file := range files {
+			if err := copyFile(file.Path, file.Name); err != nil {
+				return "", nil, err
+			}
+		}
+		if raw := rewriteAttachmentJSON(attachments, refs); raw != nil {
+			attachments = raw
+		}
+	}
+	return body, attachments, nil
 }
 
 func withoutUndeliveredSubmission() predicate.Message {

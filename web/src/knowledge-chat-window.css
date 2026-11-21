@@ -145,6 +145,11 @@
   width: var(--action-height);
   height: var(--action-height);
 }
+.knowledge-chat-workspace[data-docked='true'] .composer .send[data-sync-pending='true']:disabled {
+  background: var(--raised);
+  color: var(--muted);
+  opacity: 1;
+}
 .knowledge-chat-workspace[data-docked='true'] .model-trigger[data-icon-only='true'] {
   justify-content: center;
   width: var(--action-height);

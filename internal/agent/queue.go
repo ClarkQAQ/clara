@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"path"
-	"slices"
 	"strings"
 
 	"clara-cloud/ent"
@@ -22,7 +21,6 @@ import (
 	"clara-cloud/ent/run"
 	sub "clara-cloud/ent/submission"
 	"clara-cloud/ent/turninput"
-	"clara-cloud/internal/agentfs"
 	"clara-cloud/internal/blob"
 	"clara-cloud/internal/db/entstore"
 	"clara-cloud/internal/logging"
@@ -224,7 +222,6 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 		}
 		files = append(files, MessageAttachment{Path: clean, Name: path.Base(clean)})
 	}
-	attachments, _ := json.Marshal(files)
 	skills, _ := json.Marshal(in.Skills)
 	write := s.DB.Write
 	if answerTx != nil {
@@ -388,18 +385,7 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 			return err
 		}
 		root := workspaceRoot(project)
-		if root != "" && len(in.Skills) != 0 {
-			return ErrInvalid
-		}
-		if err := s.validateSubmissionKnowledge(ctx, tx.Client(), c, project, in); err != nil {
-			return err
-		}
-		for _, file := range files {
-			if _, allowed := agentfs.WorkspaceName(root, file.Path); !allowed {
-				return ErrInvalid
-			}
-		}
-		if err := validateAttachmentFiles(ctx, tx, account, files); err != nil {
+		if err := s.validateSubmissionKnowledge(ctx, tx.Client(), c, project.SidebarGroup, in); err != nil {
 			return err
 		}
 		if in.ReplyTo != "" {
@@ -470,6 +456,14 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 			}
 		}
 		created := now()
+		captured, err := s.captureInputFiles(ctx, tx, c, root, result.MessageID, result.MessageID, files)
+		if err != nil {
+			return err
+		}
+		attachments, err := json.Marshal(captured)
+		if err != nil {
+			return err
+		}
 		item, err := tx.Submission.Create().SetKey(result.MessageID).SetConversationID(conversation).SetRole(role).
 			SetSourceAgentID(owner).SetSourceName(name).SetBody(in.Text).SetReplyTo(in.ReplyTo).SetQuestionQuote(quote).
 			SetAttachments(attachments).SetDraft(draft).SetSkills(skills).SetKnowledgeReferences(encodeKnowledgeReferences(in.KnowledgeReferences)).
@@ -546,7 +540,7 @@ func existingSubmission(ctx context.Context, tx *ent.Tx, message string, in Subm
 	if err != nil {
 		return "", true, err
 	}
-	if body != in.Text || reply != in.ReplyTo || !slices.Equal(attachments, files) || in.Mode != "steer" || in.QueueAction != "" || len(in.KnowledgeReferences) != 0 || in.KnowledgeEdit ||
+	if body != in.Text || reply != in.ReplyTo || !sameInputFiles(attachments, files) || in.Mode != "steer" || in.QueueAction != "" || len(in.KnowledgeReferences) != 0 || in.KnowledgeEdit ||
 		!bytes.Equal(encodeKnowledgeContext(knowledgeContext), encodeKnowledgeContext(in.KnowledgeContext)) {
 		return "", true, ErrInvalid
 	}
@@ -709,6 +703,14 @@ func (s *Service) promoteQueues(ctx context.Context) error {
 			if err != nil {
 				return ent.MaskNotFound(err)
 			}
+			if chat.GroupID != "" {
+				if _, err := readProject(ctx, tx.Client(), chat.AccountID, chat.GroupID); err != nil {
+					if errors.Is(err, blob.ErrProjectFolderRequired) {
+						return nil
+					}
+					return err
+				}
+			}
 			next, err := nextQueuedSubmission(ctx, tx, chat.ID)
 			if err != nil {
 				return ent.MaskNotFound(err)
@@ -781,6 +783,11 @@ func (s *Service) ChangeQueue(ctx context.Context, account, conversation, messag
 			return ErrQueueChanged
 		}
 		if action == "steer" || action == "resume" {
+			if c.GroupID != "" {
+				if _, err := readProject(ctx, tx.Client(), account, c.GroupID); err != nil {
+					return err
+				}
+			}
 			rewriting, err := contextOperationRunning(ctx, tx.Client(), conversation)
 			if err != nil {
 				return err

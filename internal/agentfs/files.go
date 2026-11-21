@@ -23,13 +23,15 @@ const (
 )
 
 type Files struct {
-	CwdSource     func() string
-	Store         *blob.Store
-	Devices       *device.Service
-	Account       string
-	LocalRoot     string
-	Cwd           string
-	RemoteAllowed bool
+	CwdSource        func() string
+	Store            *blob.Store
+	Devices          *device.Service
+	Account          string
+	LocalRoot        string
+	Cwd              string
+	RemoteAllowed    bool
+	PinnedRemoteOnly bool
+	PlainMountPaths  bool
 	WorkspaceOptions
 }
 
@@ -81,10 +83,10 @@ func (f Files) ResolvePath(value string) (corefs.Path, error) {
 
 // Keep an account path explicit when Core resolves it again, even after cwd changes.
 func (f Files) accountPath(name string) corefs.Path {
-	if f.RemoteAllowed {
-		return corefs.Path(strings.TrimSuffix(localNamespace+name, "/"))
+	if !f.RemoteAllowed || f.PlainMountPaths && pathIn(name, MountRoot) {
+		return corefs.Path(name)
 	}
-	return corefs.Path(name)
+	return corefs.Path(strings.TrimSuffix(localNamespace+name, "/"))
 }
 
 func localWorkspaceName(value string) (string, bool) {
@@ -190,7 +192,11 @@ func access[T any](ctx context.Context, f Files, value corefs.Path,
 		}
 		return value, err
 	}
-	files, close, err := f.Devices.Files(ctx, f.Account, target.Alias)
+	connect := f.Devices.Files
+	if f.PinnedRemoteOnly {
+		connect = f.Devices.PinnedFiles
+	}
+	files, close, err := connect(ctx, f.Account, target.Alias)
 	if err != nil {
 		return zero, err
 	}

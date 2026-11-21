@@ -309,8 +309,9 @@ func TestKnowledgeEditReceiptRecoversWithoutToolArguments(t *testing.T) {
 func TestKnowledgeProjectDefaultsAndQueuedReferences(t *testing.T) {
 	s, space, page := testKnowledge(t, "项目的发布历史\n")
 	ctx := t.Context()
-	project, err := s.DB.SidebarGroup.Create().SetID("wiki-project").SetAccountID("one").SetTitle("Atlas 项目").SetPosition(1).
-		SetKnowledgeReferences(encodeKnowledgeReferences([]KnowledgeReference{{SpaceID: space.ID}})).Save(ctx)
+	project := testProject(t, s, "wiki-project")
+	err := s.DB.SidebarGroup.UpdateOneID(project.ID).
+		SetKnowledgeReferences(encodeKnowledgeReferences([]KnowledgeReference{{SpaceID: space.ID}})).Exec(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -358,9 +359,6 @@ func TestKnowledgeProjectDefaultsAndQueuedReferences(t *testing.T) {
 	access, err = s.activeKnowledgeAccess(ctx, j)
 	if err != nil || !slices.Equal(access.sources, []knowledge.Reference{{SpaceID: space.ID, PageID: page.ID}}) {
 		t.Fatalf("explicit page reference did not override project defaults: %+v, %v", access, err)
-	}
-	if err := s.DB.SidebarGroup.UpdateOneID(project.ID).SetWorkspaceAccess(false).Exec(ctx); err != nil {
-		t.Fatal(err)
 	}
 	access, err = s.activeKnowledgeAccess(ctx, j)
 	if err != nil || !access.enabled || !access.writable || len(access.sources) == 0 {

@@ -1,6 +1,6 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import {
-  Book, Brain, Briefcase, ChartNoAxesColumn, Code, Coins, Dumbbell, FlaskConical, Flower2,
+  Book, Brain, Briefcase, ChartNoAxesColumn, ChevronLeft, Code, Coins, Dumbbell, FlaskConical, Flower2,
   Gift, Globe, GraduationCap, Heart, Languages, Lightbulb, Medal, Music, Notebook, Palette, PawPrint,
   Pencil, PenTool, Plane, Popcorn, Puzzle, Scale, Scissors, Search, Stethoscope, Terminal, Wrench,
 } from 'lucide-react'
@@ -9,7 +9,9 @@ import { MarkdownSettingsEditor } from './global-instructions'
 import { useKnowledgeSpaces } from './knowledge-data'
 import { Dialog } from './workspace'
 import { FolderIcon, FolderOpenIcon } from './openai-icons'
+import { api } from './api'
 import type { SidebarGroup } from './rpc/clara/v1/preferences_pb'
+import type { File as WorkspaceFile } from './rpc/clara/v1/workspace_pb'
 
 const icons = {
   folder: ['文件夹', FolderIcon],
@@ -59,7 +61,7 @@ export function ProjectIcon({ project, className, expanded = false }: {
   return <Icon className={className} style={project.color ? { color: project.color } : undefined} aria-hidden="true" />
 }
 
-export type ProjectSettings = Pick<SidebarGroup, 'title' | 'icon' | 'color' | 'workspaceAccess'> & {
+export type ProjectSettings = Pick<SidebarGroup, 'title' | 'icon' | 'color' | 'folderEntryId'> & {
   knowledgeSources: {spaceIds:string[]}
 }
 
@@ -75,10 +77,12 @@ export function ProjectSettingsDialog({ project, close, save, remove, report, bu
     title: project?.title ?? '',
     icon: project?.icon || 'folder',
     color: project?.color ?? '',
-    workspaceAccess: project?.workspaceAccess ?? true,
+    folderEntryId: project?.folderEntryId,
     knowledgeSources: {spaceIds:project?.knowledgeSources?.spaceIds ?? []},
   }))
   const [showIcons, setShowIcons] = useState(false)
+  const [folderPath, setFolderPath] = useState(project?.folderPath ?? '')
+  const [showFolders, setShowFolders] = useState(false)
   const [query, setQuery] = useState('')
   const group = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
@@ -97,7 +101,7 @@ export function ProjectSettingsDialog({ project, close, save, remove, report, bu
     <form className="project-settings-form" onSubmit={event => {
       event.preventDefault()
       const title = value.title.trim()
-      if (title && !busy) void save({ ...value, title }).catch(report)
+      if (title && value.folderEntryId && !busy) void save({ ...value, title }).catch(report)
     }}>
       <div className="project-settings-field">
         <label htmlFor={pickerId + '-title'}>项目名称</label>
@@ -138,13 +142,12 @@ export function ProjectSettingsDialog({ project, close, save, remove, report, bu
           </div>
         </FloatingOptions>}
       </div>
-      {project ? <label className="project-settings-field">资料库访问权限
-        <select value={value.workspaceAccess ? 'enabled' : 'disabled'} disabled={busy}
-          onChange={event => setValue({ ...value, workspaceAccess: event.target.value === 'enabled' })}>
-          <option value="enabled">已启用</option>
-          <option value="disabled">已停用</option>
-        </select>
-      </label> : <p className="project-settings-tip"><Lightbulb aria-hidden="true" />
+      <div className="project-settings-field">
+        <span id={pickerId + '-folder'}>工作文件夹</span>
+        <button type="button" className="chip" aria-describedby={pickerId + '-folder'} disabled={busy}
+          onClick={() => setShowFolders(true)}><FolderIcon aria-hidden="true" />{folderPath || '选择文件夹'}</button>
+      </div>
+      {!project && <p className="project-settings-tip"><Lightbulb aria-hidden="true" />
         创建项目后，可以在项目设置中添加项目规则。
       </p>}
       {project && <ProjectKnowledgeSources value={value.knowledgeSources.spaceIds} disabled={busy}
@@ -154,12 +157,84 @@ export function ProjectSettingsDialog({ project, close, save, remove, report, bu
           event.currentTarget.focus({preventScroll: true})
           remove()
         }}>删除项目</button>}
-        <button className="primary" disabled={busy || !value.title.trim()}>{project ? '保存设置' : '创建项目'}</button>
+        <button className="primary" disabled={busy || !value.title.trim() || !value.folderEntryId}>{project ? '保存设置' : '创建项目'}</button>
       </div>
     </form>
     {project && <MarkdownSettingsEditor key={project.id} resource="project-instructions" project={project.id}
       title="项目 AGENTS.md" hint="为项目中的对话设置专用规则。保存项目规则后，后续对话会读取此文件。"
       placeholder="写下 Agent 在此项目中应遵循的规则" saveLabel="保存项目规则" disabled={busy} />}
+    {showFolders && <ProjectFolderPicker close={() => setShowFolders(false)} report={report} pick={folder => {
+      setFolderPath(folder.path)
+      setValue({ ...value, folderEntryId: folder.entryId })
+      setShowFolders(false)
+    }} />}
+  </Dialog>
+}
+
+function ProjectFolderPicker({close, pick, report}: {
+  close: () => void; pick: (folder: WorkspaceFile) => void; report: (error: unknown) => void
+}) {
+  const [trail, setTrail] = useState<WorkspaceFile[]>([])
+  const [folders, setFolders] = useState<WorkspaceFile[]>()
+  const [revision, setRevision] = useState(0)
+  const [loadFailed, setLoadFailed] = useState(false)
+  const [name, setName] = useState<string>()
+  const [saving, setSaving] = useState(false)
+  const current = trail.at(-1)
+  const directory = current?.path ?? '/'
+  useEffect(() => {
+    const request = new AbortController()
+    setFolders(undefined)
+    setLoadFailed(false)
+    void api.listFiles({path: directory}, {signal: request.signal}).then(({files}) => {
+      if (!request.signal.aborted) setFolders(files.filter(file => file.directory && file.entryId && file.path !== '/.agents'))
+    }).catch(reason => {
+      if (!request.signal.aborted) {
+        setLoadFailed(true)
+        report(reason)
+      }
+    })
+    return () => request.abort()
+  }, [directory, revision, report])
+
+  async function createFolder() {
+    const folder = name?.trim()
+    if (!folder || folder === '.' || folder === '..' || /[/\\]/.test(folder) || directory === '/' && folder === '.agents') {
+      report(new Error('请输入有效的文件夹名称'))
+      return
+    }
+    setSaving(true)
+    try {
+      await api.makeDirectory({path: directory.replace(/\/$/, '') + '/' + folder})
+      setName(undefined)
+      setRevision(value => value + 1)
+    } catch (error) {
+      report(error)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return <Dialog title="选择工作文件夹" close={close} closeDisabled={saving}>
+    <div className="file-picker-path"><button type="button" className="icon" aria-label="上一级" disabled={!current || saving}
+      onClick={() => { setTrail(value => value.slice(0, -1)); setName(undefined) }}><ChevronLeft /></button>{directory}</div>
+    <div className="file-picker-list">
+      {loadFailed && <button type="button" className="chip" onClick={() => setRevision(value => value + 1)}>重新读取文件夹</button>}
+      {!folders && !loadFailed && <p role="status" className="subtle">正在读取文件夹…</p>}
+      {folders?.length === 0 && <p className="subtle">暂无子文件夹</p>}
+      {folders?.map(folder => <button type="button" className="nav-row" key={folder.entryId} disabled={saving}
+        onClick={() => {setTrail(value => [...value, folder]); setName(undefined)}}><FolderIcon aria-hidden="true" />{folder.path.split('/').at(-1)}</button>)}
+    </div>
+    {name !== undefined && <form className="work-form" onSubmit={event => {event.preventDefault(); void createFolder()}}>
+      <input aria-label="文件夹名称" value={name} autoFocus required disabled={saving} onChange={event => setName(event.target.value)} />
+      <div className="dialog-actions"><button type="button" className="chip" disabled={saving}
+        onClick={() => setName(undefined)}>取消</button><button className="primary" disabled={saving || !name.trim()}>创建</button></div>
+    </form>}
+    {name === undefined && <div className="dialog-actions">
+      <button type="button" className="chip" onClick={() => setName('')}>新建文件夹</button>
+      <button type="button" className="primary" disabled={!current || !folders}
+        onClick={() => { if (current) pick(current) }}>选择此文件夹</button>
+    </div>}
   </Dialog>
 }
 

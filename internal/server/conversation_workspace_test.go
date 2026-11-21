@@ -156,7 +156,9 @@ func checkConversationWorkspaceStreamsChangesAndRecovers(t *testing.T, store *en
 	if _, err := app.SaveTemporaryConversation(ctx, preferenceRequest(&v1.SaveTemporaryConversationRequest{Id: temporary}, owner)); err != nil {
 		t.Fatal(err)
 	}
-	group, err := app.PutSidebarGroup(ctx, preferenceRequest(&v1.PutSidebarGroupRequest{Group: &v1.SidebarGroup{Title: "项目"}}, owner))
+	group, err := app.PutSidebarGroup(ctx, preferenceRequest(&v1.PutSidebarGroupRequest{
+		Group: &v1.SidebarGroup{Title: "项目", FolderEntryId: projectFolderFixture(t, store, "one", "/项目")},
+	}, owner))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -20,6 +20,8 @@ func (f *fileTools) All() []tool.Tool {
 	items := f.Files.All()
 	for i, item := range items {
 		switch item.Info().Name {
+		case "list":
+			items[i] = f.list(item)
 		case "stat":
 			items[i] = f.stat()
 		case "edit":
@@ -33,7 +35,7 @@ func (f *fileTools) All() []tool.Tool {
 }
 
 func (f *fileTools) Read() tool.Tool         { return f.describePaths(f.Files.Read()) }
-func (f *fileTools) List() tool.Tool         { return f.describePaths(f.Files.List()) }
+func (f *fileTools) List() tool.Tool         { return f.describePaths(f.list(f.Files.List())) }
 func (f *fileTools) Stat() tool.Tool         { return f.describePaths(f.stat()) }
 func (f *fileTools) Instructions() tool.Tool { return f.describePaths(f.Files.Instructions()) }
 func (f *fileTools) Glob() tool.Tool         { return f.describePaths(f.scopeSearch(f.Files.Glob())) }

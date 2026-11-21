@@ -3,15 +3,12 @@ package agent
 import (
 	"context"
 	"encoding/json"
-	"errors"
-	"io/fs"
 	"slices"
 	"strings"
 	"testing"
 	"unicode/utf8"
 
 	"clara-cloud/ent"
-	"clara-cloud/internal/agentfs"
 	"clara-cloud/internal/blob"
 	"clara-cloud/internal/relay"
 	"clara-code/pkg/model"
@@ -42,7 +39,11 @@ func TestContextInspectionMatchesConversationTools(t *testing.T) {
 				}
 			}
 			writeTestMemory(t, s, "account-memory-marker")
-			if err := s.Blobs.Scope(blob.Instructions).Write(ctx, "one", "/AGENTS.md", []byte("workspace-rule-marker"), 0600, true, true); err != nil {
+			instructionScope := blob.Instructions
+			if scenario.clara {
+				instructionScope = blob.ResidentInstructions
+			}
+			if err := s.Blobs.Scope(instructionScope).Write(ctx, "one", "/AGENTS.md", []byte("workspace-rule-marker"), 0600, true, true); err != nil {
 				t.Fatal(err)
 			}
 			initial, err := workingContext(ctx, s.DB.Client, c.ID)
@@ -62,6 +63,10 @@ func TestContextInspectionMatchesConversationTools(t *testing.T) {
 			}
 			if preview.InputTokens != preview.PromptTokens+preview.HistoryTokens+preview.ToolTokens {
 				t.Fatalf("input estimate does not match its split: total=%d prompt=%d history=%d tools=%d", preview.InputTokens, preview.PromptTokens, preview.HistoryTokens, preview.ToolTokens)
+			}
+			if len(preview.PromptSections) == 0 || preview.PromptSections[0].Kind != "base" ||
+				preview.PromptSections[0].Role != string(model.MessageRoleDeveloper) {
+				t.Fatal("inspection lost the leading developer base")
 			}
 			if !inspectionHasPrompt(preview, memoryFragmentKind, "account-memory-marker") ||
 				!inspectionHasPrompt(preview, "workspace_instructions", "workspace-rule-marker") {
@@ -163,7 +168,7 @@ func TestContextInspectionRespectsIsolatedWorkspaces(t *testing.T) {
 	if err := s.Blobs.Scope(blob.Instructions).Write(ctx, "one", "/AGENTS.md", []byte("shared-instructions"), 0600, false, true); err != nil {
 		t.Fatal(err)
 	}
-	project := testProject(t, s, "isolated-preview", 0)
+	project := testProject(t, s, "isolated-preview")
 	inside, err := s.CreateInProject(ctx, "one", "隔离项目", false, project.ID, "")
 	if err != nil {
 		t.Fatal(err)
@@ -177,18 +182,20 @@ func TestContextInspectionRespectsIsolatedWorkspaces(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if inspectionHasPrompt(snapshot, memoryFragmentKind, "shared-memory") || inspectionHasPrompt(snapshot, "account_memory", "") ||
-			slices.ContainsFunc(snapshot.Tools, func(tool ContextTool) bool { return tool.Name == "memory_search" || tool.Name == "memory_index" }) {
+		hasMemory := inspectionHasPrompt(snapshot, memoryFragmentKind, "shared-memory") || inspectionHasPrompt(snapshot, "account_memory", "")
+		if conversation.ID == temporary.ID && (hasMemory || slices.ContainsFunc(snapshot.Tools, func(tool ContextTool) bool {
+			return tool.Name == "memory_search" || tool.Name == "memory_index"
+		})) {
 			t.Fatalf("shared memory exposed in %s", conversation.Title)
 		}
 		projectPrompt := inspectionHasPrompt(snapshot, "workspace_instructions", "project-instruction-fixture")
 		sharedPrompt := inspectionHasPrompt(snapshot, "workspace_instructions", "shared-instructions")
-		if projectPrompt != (conversation.ID == inside.ID) || sharedPrompt != (conversation.ID == temporary.ID) {
+		if projectPrompt != (conversation.ID == inside.ID) || !sharedPrompt {
 			t.Fatalf("wrong workspace instructions in %s: project=%t shared=%t", conversation.Title, projectPrompt, sharedPrompt)
 		}
 	}
-	if _, err := s.Blobs.Stat(ctx, "one", agentfs.ProjectRoot(project.ID)); !errors.Is(err, fs.ErrNotExist) {
-		t.Fatalf("preview changed project workspace: %v", err)
+	if files, err := s.Blobs.List(ctx, "one", "/project-"+project.ID); err != nil || len(files) != 0 {
+		t.Fatalf("preview changed project workspace: %+v, %v", files, err)
 	}
 }
 

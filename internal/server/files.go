@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"io/fs"
 
+	"clara-cloud/internal/blob"
 	v1 "clara-cloud/internal/rpc/clara/v1"
 	"connectrpc.com/connect"
 )
@@ -43,6 +44,47 @@ func (s *Server) DeleteFile(ctx context.Context, req *connect.Request[v1.DeleteF
 	}
 	err = s.Blobs.Remove(ctx, account.ID, req.Msg.Path, req.Msg.Recursive)
 	return response(&v1.DeleteFileResponse{}, s.rpcError(ctx, err))
+}
+
+func (s *Server) DeleteFiles(ctx context.Context, req *connect.Request[v1.DeleteFilesRequest]) (*connect.Response[v1.DeleteFilesResponse], error) {
+	account, err := s.account(ctx, req.Header())
+	if err != nil {
+		return nil, err
+	}
+	files := make([]blob.DeleteFileTarget, 0, len(req.Msg.Files))
+	for _, file := range req.Msg.Files {
+		files = append(files, blob.DeleteFileTarget{
+			ID: file.GetId(), Path: file.GetPath(), Recursive: file.GetRecursive(), ConversationFile: file.GetConversationFile(),
+		})
+	}
+	err = s.Blobs.DeleteFiles(ctx, account.ID, files)
+	return response(&v1.DeleteFilesResponse{}, s.rpcError(ctx, err))
+}
+
+func (s *Server) ListConversationFiles(ctx context.Context, req *connect.Request[v1.ListConversationFilesRequest]) (*connect.Response[v1.ListConversationFilesResponse], error) {
+	account, err := s.account(ctx, req.Header())
+	if err != nil {
+		return nil, err
+	}
+	if len(req.Msg.PageToken) > 128 {
+		return nil, s.rpcError(ctx, fs.ErrInvalid)
+	}
+	cursor, err := base64.RawURLEncoding.DecodeString(req.Msg.PageToken)
+	if err != nil {
+		return nil, s.rpcError(ctx, fs.ErrInvalid)
+	}
+	files, next, err := s.Blobs.ListConversationFiles(ctx, account.ID, req.Msg.Term, string(cursor), 50)
+	if err != nil {
+		return nil, s.rpcError(ctx, err)
+	}
+	msg := &v1.ListConversationFilesResponse{NextPageToken: base64.RawURLEncoding.EncodeToString([]byte(next))}
+	for _, file := range files {
+		msg.Files = append(msg.Files, &v1.ConversationFile{
+			Id: file.ID, Path: file.Path, Name: file.Name, Size: file.Size, CreatedAt: file.Modified.UnixMilli(),
+			ConversationId: file.ConversationID, ConversationTitle: file.ConversationTitle, ConversationDeleted: file.ConversationDeleted,
+		})
+	}
+	return connect.NewResponse(msg), nil
 }
 
 func (s *Server) ListTrash(ctx context.Context, req *connect.Request[v1.ListTrashRequest]) (*connect.Response[v1.ListTrashResponse], error) {

@@ -104,6 +104,10 @@ func TestTransferDownloadInstructionsBackupAvailability(t *testing.T) {
 	if body := fixture.request(t, "", http.MethodGet, current.URL, nil, http.StatusOK).Body.String(); body != activeText {
 		t.Fatalf("instructions read ticket returned %q", body)
 	}
+	resident := prepareTestDownload(t, fixture, "one", `{"target":{"kind":"resident_instructions"},"purpose":"read"}`)
+	if resident.BackupAvailable || resident.Size != 0 {
+		t.Fatalf("fresh resident instructions read plan = %+v", resident)
+	}
 	other := prepareTestDownload(t, fixture, "two", readInstructions)
 	if other.BackupAvailable {
 		t.Fatal("other account's instructions read plan advertises the backup")
@@ -111,6 +115,7 @@ func TestTransferDownloadInstructionsBackupAvailability(t *testing.T) {
 	fixture.request(t, "two", http.MethodPost, "/api/transfers/downloads", []byte(downloadBackup), http.StatusNotFound)
 
 	fixture.request(t, "one", http.MethodHead, backupPath, nil, http.StatusOK)
+	fixture.request(t, "one", http.MethodPut, backupPath, []byte("replacement"), http.StatusMethodNotAllowed)
 	backup := prepareTestDownload(t, fixture, "one", downloadBackup)
 	response := fixture.request(t, "", http.MethodGet, backup.URL, nil, http.StatusOK)
 	if response.Body.String() != legacyText || response.Header().Get("Content-Disposition") != "attachment; filename=AGENTS.legacy.md" {

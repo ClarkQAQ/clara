@@ -6,6 +6,7 @@ import { knowledgeApi, uploadKnowledgeAttachment, type KnowledgeSelection } from
 import { useKnowledgeChatTarget } from './knowledge-chat-context'
 import { knowledgeDirectoryChanged } from './knowledge-data'
 import type { KnowledgeEditorHandle, WikiSyncStatus } from './knowledge-editor'
+import { usePageMetadata, WikiPageMetadata } from './knowledge-page-metadata'
 import { ChildPages, PageAttachments } from './knowledge-page-panels'
 import { KnowledgePicker } from './knowledge-picker'
 import { knowledgePath, knowledgeRoute, setPendingKnowledgeEdits, type KnowledgeRoute } from './knowledge-route'
@@ -31,7 +32,10 @@ export function PageForm({spaceId,parent,existing,revision,close,saved}: {
   const report = useErrorReporter()
   const [title,setTitle] = useState(existing?.title ?? '')
   const [description,setDescription] = useState(existing?.description ?? '')
-  const [tags,setTags] = useState(existing?.tags.join(', ') ?? '')
+  const [originalTags] = useState(existing?.tags ?? [])
+  const [metadataRevision] = useState(existing?.metadataRevision)
+  const initialTags = originalTags.join(', ')
+  const [tags,setTags] = useState(initialTags)
   const [parentId,setParentId] = useState(existing?.parentId ?? parent?.id ?? '')
   const [parentTitle,setParentTitle] = useState(parent?.title ?? '')
   const [picker,setPicker] = useState(false)
@@ -42,8 +46,9 @@ export function PageForm({spaceId,parent,existing,revision,close,saved}: {
     if (!title.trim() || busy) return
     setBusy(true)
     try {
-      const meta = {spaceId,parentId,title:title.trim(),description:description.trim(),tags:tags.split(/[,，]/).map(tag => tag.trim()).filter(Boolean)}
-      const page = existing ? await knowledgeApi.updatePage({...meta,pageId:existing.id,baseRevision:revision,baseMetadataRevision:existing.metadataRevision}) : await knowledgeApi.createPage(meta)
+      const pageTags = tags === initialTags ? originalTags : tags.split(/[,，]/).map(tag => tag.trim()).filter(Boolean)
+      const meta = {spaceId,parentId,title:title.trim(),description:description.trim(),tags:pageTags}
+      const page = existing ? await knowledgeApi.updatePage({...meta,pageId:existing.id,baseRevision:revision,baseMetadataRevision:metadataRevision}) : await knowledgeApi.createPage(meta)
       saved(page)
     } catch (reason) {report(reason)} finally {setBusy(false)}
   }
@@ -107,16 +112,18 @@ export function KnowledgePageView({space,pageId,navigate,accountId}: {
   const report = useErrorReporter()
   const [sync,setSync] = useState<WikiSyncStatus>()
   const page = updated ?? data
-  useKnowledgeChatTarget(page && !revoked ? {spaceId: space.id, pageId, dirty: !!sync?.dirty, editorRoot: canvas} : undefined)
   const writable = role === 'owner' || role === 'editor'
+  const revision = sync?.revision ?? page?.revision
+  const metadata = usePageMetadata({page, writable:writable && !revoked, revision, update:applyMetadata, accessError:handleError})
+  const dirty = !!sync?.dirty || (writable && (metadata.dirty || metadata.busy))
+  useKnowledgeChatTarget(page && !revoked ? {spaceId: space.id, pageId, dirty, editorRoot: canvas} : undefined)
   const connected = sync?.connection === 'live'
   const checkRole = useEffectEvent(() => { if (role !== 'owner') void reloadAccess(false) })
   const refreshMetadata = useEffectEvent(async (signal: AbortSignal) => {
     try {
       const latest = await knowledgeApi.getPage(key, {signal})
       if (signal.aborted) return
-      setUpdated(previous => ({...(previous ?? latest), title: latest.title, description: latest.description,
-        tags: latest.tags, parentId: latest.parentId, updatedAt: latest.updatedAt, metadataRevision: latest.metadataRevision}))
+      applyMetadata(latest)
     } catch (reason) {
       if (!signal.aborted) handleError(reason)
     }
@@ -142,9 +149,9 @@ export function KnowledgePageView({space,pageId,navigate,accountId}: {
   }, [connected,revoked])
 
   useEffect(() => {
-    setPendingKnowledgeEdits(!!sync?.dirty && !revoked)
+    setPendingKnowledgeEdits(dirty && !revoked)
     return () => setPendingKnowledgeEdits(false)
-  }, [sync?.dirty,revoked])
+  }, [dirty,revoked])
 
   useEffect(() => {
     if (pane !== 'attachments' || revoked) return
@@ -156,11 +163,21 @@ export function KnowledgePageView({space,pageId,navigate,accountId}: {
   }, [pane, revoked, space.id, pageId])
 
   useEffect(() => {
-    if (!sync?.dirty || revoked) return
+    if (!dirty || revoked) return
     const beforeUnload = (event: BeforeUnloadEvent) => {event.preventDefault();event.returnValue=''}
     window.addEventListener('beforeunload',beforeUnload)
     return () => window.removeEventListener('beforeunload',beforeUnload)
-  }, [sync?.dirty,revoked])
+  }, [dirty,revoked])
+
+  function applyMetadata(latest: KnowledgePage) {
+    setUpdated(previous => {
+      const snapshot = previous ?? data
+      if (!snapshot) return latest
+      if (latest.metadataRevision <= snapshot.metadataRevision) return snapshot
+      const {title, description, tags, parentId, updatedAt, metadataRevision} = latest
+      return {...snapshot, title, description, tags, parentId, updatedAt, metadataRevision}
+    })
+  }
 
   function handleError(reason: unknown) {
     if ([Code.NotFound,Code.PermissionDenied,Code.Unauthenticated].includes(ConnectError.from(reason).code)) void reloadAccess(true)
@@ -213,9 +230,10 @@ export function KnowledgePageView({space,pageId,navigate,accountId}: {
     } catch(reason) {handleError(reason)} finally {setUploadBusy(false)}
   }
 
-  function downloadMarkdown() {
+  async function downloadMarkdown() {
     if (!page) return
-    const blob = new Blob([editor.current?.markdown() ?? page.markdown],{type:'text/markdown;charset=utf-8'})
+    const markdown = await (editor.current?.markdown() ?? page.markdown)
+    const blob = new Blob([markdown],{type:'text/markdown;charset=utf-8'})
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
@@ -248,8 +266,6 @@ export function KnowledgePageView({space,pageId,navigate,accountId}: {
   </section>
 
   const activePanel = panels.find(([id]) => id === pane)
-  const revision = sync?.revision ?? page.revision
-  const dirty = !!sync?.dirty
   function openPanel(next: Pane) {
     setMenu(undefined)
     setPane(pane === next ? undefined : next)
@@ -260,28 +276,28 @@ export function KnowledgePageView({space,pageId,navigate,accountId}: {
       void navigator.clipboard.writeText(new URL(knowledgePath({spaceId:space.id,pageId}),location.origin).href).then(() => setCopied(true),report)
       setMenu(undefined)
     }},
-    {id:'download',label:'下载 Markdown',icon:<DownloadIcon />,action:() => {setMenu(undefined);downloadMarkdown()}},
-    {id:'source',label:'Markdown',separated:true,action:() => {setMenu(undefined);editor.current?.openSource()}},
+    {id:'download',label:'下载 Markdown',icon:<DownloadIcon />,action:() => {setMenu(undefined);void downloadMarkdown().catch(report)}},
     {id:'attachments',label:'附件',icon:<PaperclipIcon />,action:() => openPanel('attachments')},
     {id:'children',label:'子页面',icon:<FileIcon />,action:() => openPanel('children')},
   ]
   if (writable) menuItems.push(
-    {id:'settings',label:'页面设置',icon:<SettingsSliderIcon />,separated:true,disabled:dirty,action:() => {setMenu(undefined);setSettings(true)}},
+    {id:'settings',label:'页面设置',icon:<SettingsSliderIcon />,separated:true,disabled:dirty || !!metadata.draft,action:() => {setMenu(undefined);setSettings(true)}},
     {id:'child',label:'新建子页面',icon:<PlusIcon />,action:() => {setMenu(undefined);setChild(true)}},
     {id:'delete',label:'将页面移到回收站',icon:<TrashIcon />,separated:true,danger:true,disabled:dirty,action:() => {setMenu(undefined);remove()}},
   )
   const syncMessage = sync?.error || (sync?.connection === 'offline' ? '协作连接已断开，正在重连' :
-    dirty ? '正在同步…' : sync?.connection === 'live' ? writable ? '已同步' : '只读' : '正在连接…')
+    sync?.source?.conflict ? '原文有同步冲突' : sync?.draft !== undefined ? '有待处理的本地草稿' :
+    metadata.busy ? '正在保存页面属性…' : sync?.dirty ? '正在同步…' :
+    sync?.connection === 'live' ? writable ? '已同步' : '只读' : '正在连接…')
   const topbar = <KnowledgeTopbar>
     <div className="wiki-topbar-leading">
       <button type="button" className="wiki-title-menu" aria-label="页面菜单" aria-haspopup="menu" aria-expanded={!!menu}
         onClick={event => setMenu(menu ? undefined : event.currentTarget)}>
         <FileIcon /><span>{page.title}</span><ChevronDownIcon />
       </button>
-      <div className="wiki-topbar-editor" ref={setToolbar} />
     </div>
     <div className="wiki-topbar-actions">
-      <span className="wiki-sync-state" data-status={sync?.error || sync?.connection === 'offline' ? 'error' : dirty ? 'pending' : 'ready'}
+      <span className="wiki-sync-state" data-status={sync?.error || sync?.source?.conflict || sync?.connection === 'offline' ? 'error' : sync?.dirty || metadata.busy ? 'pending' : 'ready'}
         role="status" title={syncMessage}>
         <span className="wiki-sync-dot" /><span className="wiki-sync-copy">{syncMessage}</span>
       </span>
@@ -293,14 +309,16 @@ export function KnowledgePageView({space,pageId,navigate,accountId}: {
   </KnowledgeTopbar>
   const pageContent = <section className="knowledge-screen wiki-page-screen" aria-label={page.title}>
     <div className="wiki-page-header">
-      <div><h1>{page.title}</h1>
-        <div className="wiki-page-location"><span>位于</span><KnowledgeLink route={{spaceId:space.id}} navigate={navigate}><StackIcon />{space.name}</KnowledgeLink>
-          {page.parentId && <KnowledgeLink route={{spaceId:space.id,pageId:page.parentId}} navigate={navigate}><ChevronRightIcon />上级页面</KnowledgeLink>}
+      <WikiPageMetadata page={page} writable={writable} editor={metadata}>
+        <div className="wiki-content-toolbar">
+          <div className="wiki-page-location">
+            <span>位于</span><KnowledgeLink route={{spaceId:space.id}} navigate={navigate}><StackIcon />{space.name}</KnowledgeLink>
+            {page.parentId && <KnowledgeLink route={{spaceId:space.id,pageId:page.parentId}} navigate={navigate}><ChevronRightIcon />上级页面</KnowledgeLink>}
+          </div>
+          <div className="wiki-editor-toolbar-slot" ref={setToolbar} />
         </div>
-        {page.description && <p>{page.description}</p>}
-        {(sync?.error || sync?.connection === 'offline') && <p className="wiki-sync-alert" role="status">{syncMessage}</p>}
-        {!!page.tags.length && <ul className="wiki-tags" aria-label="页面标签">{page.tags.map(tag => <li key={tag}>{tag}</li>)}</ul>}
-      </div>
+      </WikiPageMetadata>
+      {(sync?.error || sync?.connection === 'offline') && <p className="wiki-sync-alert" role="status">{syncMessage}</p>}
     </div>
     <div className="wiki-page-layout" data-pane={!!pane}>
       <div ref={canvas} className="wiki-canvas">
@@ -335,7 +353,7 @@ export function KnowledgePageView({space,pageId,navigate,accountId}: {
     {filePicker && <FilePicker close={() => setFilePicker(false)} report={report}
       pick={file => void attach(() => knowledgeApi.copyAttachment({...key,sourcePath:file.path}))} />}
     {settings && <PageForm spaceId={space.id} existing={page} revision={revision} close={() => setSettings(false)} saved={result => {
-      setUpdated(result);setSettings(false)
+      applyMetadata(result);setSettings(false)
     }} />}
     {child && <PageForm spaceId={space.id} parent={{id:page.id,title:page.title}} close={() => setChild(false)} saved={child => navigate({spaceId:space.id,pageId:child.id})} />}
     {confirm && <ConfirmAction action={confirm} close={() => setConfirm(undefined)} />}

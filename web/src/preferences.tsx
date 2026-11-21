@@ -193,6 +193,8 @@ type Preferences = {
   composer: ComposerSettings
   setComposer: (mode: string) => Promise<void>
   composerSaving: boolean
+  deleteConversationFiles: boolean
+  setDeleteConversationFiles: (checked: boolean) => void
   appearance: AppearanceSettings
   sidebar: SidebarSettings
   reducedMotion: boolean
@@ -205,6 +207,8 @@ const PreferencesContext = createContext<Preferences>({
   composer: defaultComposer(),
   setComposer: async () => {},
   composerSaving: false,
+  deleteConversationFiles: false,
+  setDeleteConversationFiles: () => {},
   appearance: defaultAppearance(),
   sidebar: defaultSidebar(),
   reducedMotion: false,
@@ -221,6 +225,8 @@ export function PreferencesProvider({ account, workspaceSidebar, children }: {
   const [appearance, setAppearanceState] = useState(() => cachedAppearance(account))
   const [composer, setComposerState] = useState(defaultComposer)
   const [composerSaving, setComposerSaving] = useState(false)
+  const [deleteConversationFiles, setDeleteConversationFilesState] = useState(false)
+  const deletionPreferenceRevision = useRef(0)
   const composerVersion = useRef(0n)
   const composerWriting = useRef(false)
   const [sidebar, setSidebarState] = useState(defaultSidebar)
@@ -275,6 +281,11 @@ export function PreferencesProvider({ account, workspaceSidebar, children }: {
     setSidebarState(value ?? defaultSidebar())
   }
 
+  function setDeleteConversationFiles(checked: boolean) {
+    deletionPreferenceRevision.current++
+    setDeleteConversationFilesState(checked)
+  }
+
   useLayoutEffect(() => {
     if (workspaceSidebar) applySidebar(workspaceSidebar.settings, workspaceSidebar.version)
   }, [workspaceSidebar])
@@ -282,6 +293,7 @@ export function PreferencesProvider({ account, workspaceSidebar, children }: {
   async function refresh() {
     if (composerWriting.current || writing.current || dirty.current || sidebarWriting.current || pendingSidebar.current) return
     const generation = ++request.current
+    const deletionRevision = deletionPreferenceRevision.current
     try {
       const value = await api.getPreferences({}).then((result) => result.preferences!)
       if (
@@ -316,6 +328,9 @@ export function PreferencesProvider({ account, workspaceSidebar, children }: {
         cache(value.appearance)
       } else dirty.current = true
       setComposerState(value.composer ?? defaultComposer())
+      if (deletionRevision === deletionPreferenceRevision.current) {
+        setDeleteConversationFilesState(value.deleteConversationFiles)
+      }
       composerVersion.current = value.composerVersion
       applySidebar(value.sidebar, value.sidebarVersion)
       setReady(true)
@@ -462,7 +477,8 @@ export function PreferencesProvider({ account, workspaceSidebar, children }: {
   }, [account])
   return (
     <PreferencesContext.Provider
-      value={{ appearance, sidebar, composer, composerSaving, reducedMotion, mode, ready, setAppearance, setSidebar, setComposer }}
+      value={{ appearance, sidebar, composer, composerSaving, deleteConversationFiles, setDeleteConversationFiles,
+        reducedMotion, mode, ready, setAppearance, setSidebar, setComposer }}
     >
       {children}
       {(issue || saving) && (

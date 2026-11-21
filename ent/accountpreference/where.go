@@ -74,6 +74,11 @@ func ComposerVersion(v int64) predicate.AccountPreference {
 	return predicate.AccountPreference(sql.FieldEQ(FieldComposerVersion, v))
 }
 
+// DeleteConversationFiles applies equality check predicate on the "delete_conversation_files" field. It's identical to DeleteConversationFilesEQ.
+func DeleteConversationFiles(v bool) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldEQ(FieldDeleteConversationFiles, v))
+}
+
 // AccountIDEQ applies the EQ predicate on the "account_id" field.
 func AccountIDEQ(v string) predicate.AccountPreference {
 	return predicate.AccountPreference(sql.FieldEQ(FieldAccountID, v))
@@ -287,6 +292,16 @@ func ComposerVersionLT(v int64) predicate.AccountPreference {
 // ComposerVersionLTE applies the LTE predicate on the "composer_version" field.
 func ComposerVersionLTE(v int64) predicate.AccountPreference {
 	return predicate.AccountPreference(sql.FieldLTE(FieldComposerVersion, v))
+}
+
+// DeleteConversationFilesEQ applies the EQ predicate on the "delete_conversation_files" field.
+func DeleteConversationFilesEQ(v bool) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldEQ(FieldDeleteConversationFiles, v))
+}
+
+// DeleteConversationFilesNEQ applies the NEQ predicate on the "delete_conversation_files" field.
+func DeleteConversationFilesNEQ(v bool) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldNEQ(FieldDeleteConversationFiles, v))
 }
 
 // HasAccount applies the HasEdge predicate on the "account" edge.

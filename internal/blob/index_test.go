@@ -8,14 +8,15 @@ import (
 	"strings"
 	"testing"
 
+	"clara-cloud/ent/file"
 	"clara-cloud/ent/indexdocument"
 )
 
-func TestIndexSearchSharesTheDocumentTree(t *testing.T) {
+func TestIndexSearchSharesRootDocuments(t *testing.T) {
 	files, database := testLibrary(t, 0)
 	store := files.Scope(Index)
 	ctx := t.Context()
-	const filename = "/项目/日程.md"
+	const filename = "/项目日程.md"
 	const duplicate = "/日程副本.MD"
 	const doc = "---\nname: 项目计划\ndescription: Design review\ntags: [偏好, planning]\n---\n# Ignored title\n包含长期记忆，以及 alpha beta 与 \"gamma\"。"
 	write := func(owner, name, body string) {
@@ -38,8 +39,8 @@ func TestIndexSearchSharesTheDocumentTree(t *testing.T) {
 		}
 		return page.Files
 	}
-	for _, term := range []string{"长期记忆", "记忆", "忆", "alpha beta", "\"gamma\"", "design review", "planning", "日程"} {
-		hits := search("one", "/项目", term, 1)
+	for _, term := range []string{"长期记忆", "alpha beta", "\"gamma\"", "design review", "planning", "日程"} {
+		hits := search("one", "/", term, 1)
 		item := hits[0]
 		if item.Path != filename || item.Name != "项目计划" || item.Description != "Design review" || len(item.Tags) != 2 || item.Revision == "" {
 			t.Fatalf("metadata for %q: %+v", term, item)
@@ -52,22 +53,24 @@ func TestIndexSearchSharesTheDocumentTree(t *testing.T) {
 	}
 	for _, move := range []func() error{
 		func() error { return store.Rename(ctx, "one", filename, "/invalid.txt") },
-		func() error { return store.RenameReplacing(ctx, "one", filename, "/invalid.txt") },
-		func() error { return store.Copy(ctx, "one", filename, "/invalid.txt") },
+		func() error { return store.RenameReplacing(ctx, "one", filename, "/folder/invalid.md") },
+		func() error { return store.Copy(ctx, "one", filename, "/folder/invalid.md") },
 	} {
 		if err := move(); !errors.Is(err, fs.ErrInvalid) {
-			t.Fatalf("invalid extension accepted: %v", err)
+			t.Fatalf("invalid destination accepted: %v", err)
 		}
 	}
 	if err := store.Copy(ctx, "one", filename, duplicate); err != nil {
 		t.Fatal(err)
 	}
 	search("one", "/", "alpha beta", 2)
-	if err := store.Rename(ctx, "one", "/项目", "/renamed"); err != nil {
+	if err := store.Rename(ctx, "one", filename, "/renamed.md"); err != nil {
 		t.Fatal(err)
 	}
-	search("one", "/renamed", "alpha beta", 1)
-	if err := store.Remove(ctx, "one", "/renamed", true); err != nil {
+	if hits := search("one", "/", "renamed", 1); hits[0].Path != "/renamed.md" {
+		t.Fatalf("unexpected renamed document: %+v", hits[0])
+	}
+	if err := store.Remove(ctx, "one", "/renamed.md", false); err != nil {
 		t.Fatal(err)
 	}
 	search("one", "/", "alpha beta", 1)
@@ -111,6 +114,20 @@ func TestIndexPaginationVersionsAndValidation(t *testing.T) {
 			t.Fatalf("foreign cursor accepted: %v", err)
 		}
 	}
+	first, err := store.ListIndexPage(ctx, "one", "", 1)
+	if err != nil || len(first.Files) != 1 || first.Files[0].Path != "/doc-000.md" || first.NextCursor == "" {
+		t.Fatalf("small first page = %+v, %v", first, err)
+	}
+	second, err := store.ListIndexPage(ctx, "one", first.NextCursor, 2)
+	if err != nil || len(second.Files) != 2 || second.Files[0].Path != "/doc-001.md" ||
+		second.Files[1].Path != "/doc-002.md" || second.NextCursor == "" {
+		t.Fatalf("small second page = %+v, %v", second, err)
+	}
+	for _, limit := range []int{-1, indexPageSize + 1} {
+		if _, err := store.ListIndexPage(ctx, "one", "", limit); !errors.Is(err, fs.ErrInvalid) {
+			t.Fatalf("invalid limit %d accepted: %v", limit, err)
+		}
+	}
 	const name = "/doc-000.md"
 	old, revision, err := store.ReadVersion(ctx, "one", name)
 	if err != nil || string(old) != "记忆" || revision == "" {
@@ -130,14 +147,91 @@ func TestIndexPaginationVersionsAndValidation(t *testing.T) {
 		name string
 		body []byte
 	}{
-		{"/bad.txt", nil}, {"/bad.md", []byte{0}}, {"/bad.md", []byte{255}}, {"/bad\nname.md", nil},
+		{"/bad.txt", nil}, {"/folder/nested.md", nil}, {"/.md", nil},
+		{"/bad.md", []byte{0}}, {"/bad.md", []byte{255}}, {"/bad\nname.md", nil},
 	} {
-		if err := store.Write(ctx, "one", input.name, input.body, 0600, false, false); !errors.Is(err, fs.ErrInvalid) {
+		if err := store.Write(ctx, "one", input.name, input.body, 0600, true, false); !errors.Is(err, fs.ErrInvalid) {
 			t.Fatalf("invalid document %q accepted: %v", input.name, err)
 		}
 	}
 	if err := store.Write(ctx, "one", "/over.md", []byte(strings.Repeat("z", 1025)), 0600, false, false); !errors.Is(err, ErrQuota) {
 		t.Fatalf("account quota bypassed: %v", err)
+	}
+}
+
+func TestIndexHidesLegacyEntriesAndRejectsDirectoryOperations(t *testing.T) {
+	files, database := testLibrary(t, 0)
+	store := files.Scope(Index)
+	ctx := t.Context()
+	const visible = "/root.MD"
+	const term = "archiveword"
+	if err := store.Write(ctx, "one", visible, []byte(term), 0600, true, false); err != nil {
+		t.Fatal(err)
+	}
+	root, err := database.File.Query().Where(file.KindEQ(string(Index)), file.PathEQ([]byte(visible))).Only(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	legacy := []struct {
+		path string
+		mode fs.FileMode
+	}{
+		{"/old.md", fs.ModeDir},
+		{"/root.MD/nested.md", 0600},
+		{"/.md", 0600},
+		{"/legacy.txt", 0600},
+	}
+	var legacyIDs []int64
+	for _, item := range legacy {
+		node, err := database.File.Create().SetAccountID("one").SetKind(string(Index)).SetPath([]byte(item.path)).
+			SetMode(int64(item.mode)).SetNillableDigest(root.Digest).SetModifiedAt(1).Save(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		legacyIDs = append(legacyIDs, node.ID)
+		if err := database.StorageTerm.Create().SetNodeID(node.ID).SetTerm(term).SetWeight(8).Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := files.BackfillSearch(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if indexed, err := database.File.Query().Where(file.IDIn(legacyIDs...), file.SearchIndexedEQ(true)).Exist(ctx); err != nil || indexed {
+		t.Fatalf("legacy entries indexed = %t, %v", indexed, err)
+	}
+	entries, err := store.List(ctx, "one", "/")
+	if err != nil || len(entries) != 1 || entries[0].Path != visible {
+		t.Fatalf("root entries = %+v, %v", entries, err)
+	}
+	for _, query := range []string{"", term} {
+		page, err := store.SearchIndex(ctx, "one", "/", query, "")
+		if err != nil || len(page.Files) != 1 || page.Files[0].Path != visible || page.NextCursor != "" {
+			t.Fatalf("index query %q = %+v, %v", query, page, err)
+		}
+	}
+	page, err := files.SearchNodes(ctx, "one", []SearchRoot{{Account: "one", Scope: Index, Path: "/", Virtual: "/mnt/index"}}, term, "", 1)
+	if err != nil || len(page.Hits) != 1 || page.Hits[0].Path != "/mnt/index"+visible || page.NextCursor != "" {
+		t.Fatalf("indexed nodes = %+v, %v", page, err)
+	}
+	if _, err := store.Stat(ctx, "one", "/old.md"); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("legacy folder stat: %v", err)
+	}
+	if _, err := store.SearchIndex(ctx, "one", "/old.md", term, ""); !errors.Is(err, fs.ErrInvalid) {
+		t.Fatalf("legacy folder search: %v", err)
+	}
+	for _, parents := range []bool{false, true} {
+		if err := store.Mkdir(ctx, "one", "/folder", 0755, parents); !errors.Is(err, fs.ErrPermission) {
+			t.Fatalf("created memory directory: %v", err)
+		}
+	}
+	if _, err := store.ReplaceTree(ctx, "one", "/new.md", []TreeFile{{Path: "/", Mode: fs.ModeDir}}, ""); !errors.Is(err, fs.ErrPermission) {
+		t.Fatalf("created memory tree: %v", err)
+	}
+	if err := store.Remove(ctx, "one", visible, true); err != nil {
+		t.Fatal(err)
+	}
+	if count, err := database.File.Query().Where(file.IDIn(legacyIDs...)).Count(ctx); err != nil || count != len(legacy) {
+		t.Fatalf("legacy entries changed on root removal: %d, %v", count, err)
 	}
 }
 
@@ -195,7 +289,7 @@ func TestIndexSearchContinuesLegacyCursorInPathOrder(t *testing.T) {
 		t.Fatalf("last legacy page = %+v", last)
 	}
 
-	for _, invalid := range []string{"v2:0:/low-049.md", "v2:6:/low-049.md", "v2:5:/../low-049.md"} {
+	for _, invalid := range []string{"v2:0:/low-049.md", "v2:6:/low-049.md", "v2:5:/../low-049.md", "/dir/low-049.md"} {
 		cursor := base64.RawURLEncoding.EncodeToString([]byte(key + invalid))
 		if _, err := store.SearchIndex(ctx, "one", "/", term, cursor); !errors.Is(err, fs.ErrInvalid) {
 			t.Fatalf("invalid cursor %q accepted: %v", invalid, err)

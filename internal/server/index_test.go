@@ -15,17 +15,23 @@ func TestLibraryIndexManagement(t *testing.T) {
 	fixture := testLibrary(t, 0)
 	const root = "/api/library/index"
 	const folder = root + "?path=/topics"
-	const file = root + "/file?path=/topics/note.md"
+	const file = root + "/file?path=/note.md"
+	const nested = root + "/file?path=/topics/note.md"
 	fixture.request(t, "", http.MethodGet, root, nil, 401)
-	fixture.request(t, "one", http.MethodPost, folder, nil, 204)
+	if response := fixture.request(t, "one", http.MethodPost, folder, nil, 405); response.Header().Get("Allow") != "GET" {
+		t.Fatalf("unexpected allowed methods: %s", response.Header().Get("Allow"))
+	}
+	fixture.request(t, "one", http.MethodGet, folder, nil, 400)
+	fixture.request(t, "one", http.MethodGet, nested, nil, 400)
+	fixture.request(t, "one", http.MethodPut, nested, []byte("nested memory"), 400)
 	fixture.request(t, "one", http.MethodPut, root+"/file?path=/binary.txt", []byte("plain text"), 400)
 	fixture.request(t, "one", http.MethodPut, file, []byte("---\nname: 使用偏好\n---\n平时偏好中文回复"), 204)
 	fixture.request(t, "one", http.MethodPut, file, []byte("clobbered"), 409)
 	fixture.request(t, "one", http.MethodPut, file+"&overwrite=1", []byte("unchecked"), 428)
 	fixture.request(t, "two", http.MethodGet, file, nil, 404)
 	fixture.request(t, "two", http.MethodDelete, file, nil, 404)
-	fixture.request(t, "one", http.MethodGet, "/api/files?path=/topics/note.md", nil, 404)
-	fixture.request(t, "one", http.MethodDelete, root+"/file?path=/", nil, 403)
+	fixture.request(t, "one", http.MethodGet, "/api/files?path=/note.md", nil, 404)
+	fixture.request(t, "one", http.MethodDelete, root+"/file?path=/", nil, 400)
 	loaded := fixture.request(t, "one", http.MethodGet, file, nil, 200)
 	revision := loaded.Header().Get("ETag")
 	if revision == "" || loaded.Header().Get("Content-Type") != "text/plain; charset=utf-8" {
@@ -60,12 +66,20 @@ func TestLibraryIndexManagement(t *testing.T) {
 			t.Fatalf("update got %d, want %d: %s", response.Code, update.want, response.Body)
 		}
 	}
+	fixture.request(t, "one", http.MethodPost, file+"&to=/topics/renamed.md", nil, 400)
 	fixture.request(t, "one", http.MethodPost, file+"&to=/renamed.md", nil, 204)
 	if hits := search("one", "unique replacement"); len(hits) != 1 || hits[0].Path != "/renamed.md" || hits[0].Name != "renamed" {
-		t.Fatalf("search after edit and move: %+v", hits)
+		t.Fatalf("search after edit and rename: %+v", hits)
 	}
 	fixture.request(t, "one", http.MethodDelete, root+"/file?path=/renamed.md", nil, 204)
 	if hits := search("one", "replacement"); len(hits) != 0 {
 		t.Fatalf("search returned removed memory: %+v", hits)
 	}
+}
+
+func TestIndexTransferRejectsNestedPaths(t *testing.T) {
+	fixture := testLibrary(t, 0)
+	const target = `"target":{"kind":"index","path":"/topics/note.md"}`
+	fixture.request(t, "one", http.MethodPost, "/api/transfers/uploads", []byte(`{`+target+`,"size":1}`), http.StatusBadRequest)
+	fixture.request(t, "one", http.MethodPost, "/api/transfers/downloads", []byte(`{`+target+`,"purpose":"read"}`), http.StatusBadRequest)
 }

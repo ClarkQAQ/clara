@@ -74,9 +74,19 @@ func MessageID(v string) predicate.MessageFeedback {
 	return predicate.MessageFeedback(sql.FieldEQ(FieldMessageID, v))
 }
 
+// TurnID applies equality check predicate on the "turn_id" field. It's identical to TurnIDEQ.
+func TurnID(v string) predicate.MessageFeedback {
+	return predicate.MessageFeedback(sql.FieldEQ(FieldTurnID, v))
+}
+
 // Feedback applies equality check predicate on the "feedback" field. It's identical to FeedbackEQ.
 func Feedback(v int64) predicate.MessageFeedback {
 	return predicate.MessageFeedback(sql.FieldEQ(FieldFeedback, v))
+}
+
+// ExecutionError applies equality check predicate on the "execution_error" field. It's identical to ExecutionErrorEQ.
+func ExecutionError(v string) predicate.MessageFeedback {
+	return predicate.MessageFeedback(sql.FieldEQ(FieldExecutionError, v))
 }
 
 // CreatedAt applies equality check predicate on the "created_at" field. It's identical to CreatedAtEQ.
@@ -339,6 +349,16 @@ func MessageIDHasSuffix(v string) predicate.MessageFeedback {
 	return predicate.MessageFeedback(sql.FieldHasSuffix(FieldMessageID, v))
 }
 
+// MessageIDIsNil applies the IsNil predicate on the "message_id" field.
+func MessageIDIsNil() predicate.MessageFeedback {
+	return predicate.MessageFeedback(sql.FieldIsNull(FieldMessageID))
+}
+
+// MessageIDNotNil applies the NotNil predicate on the "message_id" field.
+func MessageIDNotNil() predicate.MessageFeedback {
+	return predicate.MessageFeedback(sql.FieldNotNull(FieldMessageID))
+}
+
 // MessageIDEqualFold applies the EqualFold predicate on the "message_id" field.
 func MessageIDEqualFold(v string) predicate.MessageFeedback {
 	return predicate.MessageFeedback(sql.FieldEqualFold(FieldMessageID, v))
@@ -347,6 +367,81 @@ func MessageIDEqualFold(v string) predicate.MessageFeedback {
 // MessageIDContainsFold applies the ContainsFold predicate on the "message_id" field.
 func MessageIDContainsFold(v string) predicate.MessageFeedback {
 	return predicate.MessageFeedback(sql.FieldContainsFold(FieldMessageID, v))
+}
+
+// TurnIDEQ applies the EQ predicate on the "turn_id" field.
+func TurnIDEQ(v string) predicate.MessageFeedback {
+	return predicate.MessageFeedback(sql.FieldEQ(FieldTurnID, v))
+}
+
+// TurnIDNEQ applies the NEQ predicate on the "turn_id" field.
+func TurnIDNEQ(v string) predicate.MessageFeedback {
+	return predicate.MessageFeedback(sql.FieldNEQ(FieldTurnID, v))
+}
+
+// TurnIDIn applies the In predicate on the "turn_id" field.
+func TurnIDIn(vs ...string) predicate.MessageFeedback {
+	return predicate.MessageFeedback(sql.FieldIn(FieldTurnID, vs...))
+}
+
+// TurnIDNotIn applies the NotIn predicate on the "turn_id" field.
+func TurnIDNotIn(vs ...string) predicate.MessageFeedback {
+	return predicate.MessageFeedback(sql.FieldNotIn(FieldTurnID, vs...))
+}
+
+// TurnIDGT applies the GT predicate on the "turn_id" field.
+func TurnIDGT(v string) predicate.MessageFeedback {
+	return predicate.MessageFeedback(sql.FieldGT(FieldTurnID, v))
+}
+
+// TurnIDGTE applies the GTE predicate on the "turn_id" field.
+func TurnIDGTE(v string) predicate.MessageFeedback {
+	return predicate.MessageFeedback(sql.FieldGTE(FieldTurnID, v))
+}
+
+// TurnIDLT applies the LT predicate on the "turn_id" field.
+func TurnIDLT(v string) predicate.MessageFeedback {
+	return predicate.MessageFeedback(sql.FieldLT(FieldTurnID, v))
+}
+
+// TurnIDLTE applies the LTE predicate on the "turn_id" field.
+func TurnIDLTE(v string) predicate.MessageFeedback {
+	return predicate.MessageFeedback(sql.FieldLTE(FieldTurnID, v))
+}
+
+// TurnIDContains applies the Contains predicate on the "turn_id" field.
+func TurnIDContains(v string) predicate.MessageFeedback {
+	return predicate.MessageFeedback(sql.FieldContains(FieldTurnID, v))
+}
+
+// TurnIDHasPrefix applies the HasPrefix predicate on the "turn_id" field.
+func TurnIDHasPrefix(v string) predicate.MessageFeedback {
+	return predicate.MessageFeedback(sql.FieldHasPrefix(FieldTurnID, v))
+}
+
+// TurnIDHasSuffix applies the HasSuffix predicate on the "turn_id" field.
+func TurnIDHasSuffix(v string) predicate.MessageFeedback {
+	return predicate.MessageFeedback(sql.FieldHasSuffix(FieldTurnID, v))
+}
+
+// TurnIDIsNil applies the IsNil predicate on the "turn_id" field.
+func TurnIDIsNil() predicate.MessageFeedback {
+	return predicate.MessageFeedback(sql.FieldIsNull(FieldTurnID))
+}
+
+// TurnIDNotNil applies the NotNil predicate on the "turn_id" field.
+func TurnIDNotNil() predicate.MessageFeedback {
+	return predicate.MessageFeedback(sql.FieldNotNull(FieldTurnID))
+}
+
+// TurnIDEqualFold applies the EqualFold predicate on the "turn_id" field.
+func TurnIDEqualFold(v string) predicate.MessageFeedback {
+	return predicate.MessageFeedback(sql.FieldEqualFold(FieldTurnID, v))
+}
+
+// TurnIDContainsFold applies the ContainsFold predicate on the "turn_id" field.
+func TurnIDContainsFold(v string) predicate.MessageFeedback {
+	return predicate.MessageFeedback(sql.FieldContainsFold(FieldTurnID, v))
 }
 
 // FeedbackEQ applies the EQ predicate on the "feedback" field.
@@ -387,6 +482,71 @@ func FeedbackLT(v int64) predicate.MessageFeedback {
 // FeedbackLTE applies the LTE predicate on the "feedback" field.
 func FeedbackLTE(v int64) predicate.MessageFeedback {
 	return predicate.MessageFeedback(sql.FieldLTE(FieldFeedback, v))
+}
+
+// ExecutionErrorEQ applies the EQ predicate on the "execution_error" field.
+func ExecutionErrorEQ(v string) predicate.MessageFeedback {
+	return predicate.MessageFeedback(sql.FieldEQ(FieldExecutionError, v))
+}
+
+// ExecutionErrorNEQ applies the NEQ predicate on the "execution_error" field.
+func ExecutionErrorNEQ(v string) predicate.MessageFeedback {
+	return predicate.MessageFeedback(sql.FieldNEQ(FieldExecutionError, v))
+}
+
+// ExecutionErrorIn applies the In predicate on the "execution_error" field.
+func ExecutionErrorIn(vs ...string) predicate.MessageFeedback {
+	return predicate.MessageFeedback(sql.FieldIn(FieldExecutionError, vs...))
+}
+
+// ExecutionErrorNotIn applies the NotIn predicate on the "execution_error" field.
+func ExecutionErrorNotIn(vs ...string) predicate.MessageFeedback {
+	return predicate.MessageFeedback(sql.FieldNotIn(FieldExecutionError, vs...))
+}
+
+// ExecutionErrorGT applies the GT predicate on the "execution_error" field.
+func ExecutionErrorGT(v string) predicate.MessageFeedback {
+	return predicate.MessageFeedback(sql.FieldGT(FieldExecutionError, v))
+}
+
+// ExecutionErrorGTE applies the GTE predicate on the "execution_error" field.
+func ExecutionErrorGTE(v string) predicate.MessageFeedback {
+	return predicate.MessageFeedback(sql.FieldGTE(FieldExecutionError, v))
+}
+
+// ExecutionErrorLT applies the LT predicate on the "execution_error" field.
+func ExecutionErrorLT(v string) predicate.MessageFeedback {
+	return predicate.MessageFeedback(sql.FieldLT(FieldExecutionError, v))
+}
+
+// ExecutionErrorLTE applies the LTE predicate on the "execution_error" field.
+func ExecutionErrorLTE(v string) predicate.MessageFeedback {
+	return predicate.MessageFeedback(sql.FieldLTE(FieldExecutionError, v))
+}
+
+// ExecutionErrorContains applies the Contains predicate on the "execution_error" field.
+func ExecutionErrorContains(v string) predicate.MessageFeedback {
+	return predicate.MessageFeedback(sql.FieldContains(FieldExecutionError, v))
+}
+
+// ExecutionErrorHasPrefix applies the HasPrefix predicate on the "execution_error" field.
+func ExecutionErrorHasPrefix(v string) predicate.MessageFeedback {
+	return predicate.MessageFeedback(sql.FieldHasPrefix(FieldExecutionError, v))
+}
+
+// ExecutionErrorHasSuffix applies the HasSuffix predicate on the "execution_error" field.
+func ExecutionErrorHasSuffix(v string) predicate.MessageFeedback {
+	return predicate.MessageFeedback(sql.FieldHasSuffix(FieldExecutionError, v))
+}
+
+// ExecutionErrorEqualFold applies the EqualFold predicate on the "execution_error" field.
+func ExecutionErrorEqualFold(v string) predicate.MessageFeedback {
+	return predicate.MessageFeedback(sql.FieldEqualFold(FieldExecutionError, v))
+}
+
+// ExecutionErrorContainsFold applies the ContainsFold predicate on the "execution_error" field.
+func ExecutionErrorContainsFold(v string) predicate.MessageFeedback {
+	return predicate.MessageFeedback(sql.FieldContainsFold(FieldExecutionError, v))
 }
 
 // CreatedAtEQ applies the EQ predicate on the "created_at" field.

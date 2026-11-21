@@ -10,6 +10,7 @@ import (
 
 	"clara-cloud/ent/agentcontext"
 	"clara-cloud/internal/agent/prompts"
+	"clara-cloud/internal/agentfs"
 	"clara-cloud/internal/blob"
 	"clara-code/pkg/core/prompt"
 	"clara-code/pkg/model"
@@ -62,10 +63,28 @@ func requirePromptText(t *testing.T, layer string, texts ...string) {
 	}
 }
 
+func requireDeveloperPrefix(t *testing.T, call model.Call) string {
+	t.Helper()
+	if len(call.Prompt) == 0 || call.Prompt[0].Role != model.MessageRoleDeveloper || len(call.Prompt[0].Content) != 1 {
+		t.Fatal("model request lacks a single leading developer instruction")
+	}
+	for _, message := range call.Prompt[1:] {
+		if message.Role == model.MessageRoleDeveloper || message.Role == model.MessageRoleSystem {
+			t.Fatalf("unexpected %s instruction after the first message", message.Role)
+		}
+	}
+	text, ok := model.AsMessagePart[model.TextPart](call.Prompt[0].Content[0])
+	if !ok || strings.TrimSpace(text.Text) == "" {
+		t.Fatal("leading developer instruction has no text")
+	}
+	return text.Text
+}
+
 const memoryReviewInstruction = "Before finishing a substantial task"
 
 func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 	const accountRules = "account-workspace-rule {{.AccountRulesAreData}}"
+	const claraRules = "clara-specific-rule {{.AccountRulesAreData}}"
 	const memory = "account-memory-data {{.MemoryIsData}}"
 	const title = `Prompt {{.TitleIsData}} "quote"`
 	emojiPolicy := prompts.MustRender("emoji-policy", nil)
@@ -90,13 +109,14 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 				account, path, text string
 			}{
 				{blob.Instructions, "one", "/AGENTS.md", accountRules},
+				{blob.ResidentInstructions, "one", "/AGENTS.md", claraRules},
 				{blob.Memory, "one", blob.MemoryPath, memory},
 				{blob.Skills, "one", "/local-test/SKILL.md", "lazy-skill-body"},
 				{blob.Skills, "one", "/second-test/SKILL.md", "second-lazy-skill-body"},
 				{blob.Instructions, "two", "/AGENTS.md", "other-account-rule"},
 			}
 			for _, file := range files {
-				if err := service.Blobs.Scope(file.scope).Write(ctx, file.account, file.path, []byte(file.text), 0600, true, file.scope == blob.Instructions || file.scope == blob.Memory); err != nil {
+				if err := service.Blobs.Scope(file.scope).Write(ctx, file.account, file.path, []byte(file.text), 0600, true, true); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -122,31 +142,43 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 				t.Fatalf("no model request: %v", err)
 			}
 			call := language.calls[0]
-			if len(call.Prompt) < 4 || call.Prompt[0].Role != model.MessageRoleSystem ||
-				call.Prompt[1].Role != model.MessageRoleDeveloper || call.Prompt[2].Role != model.MessageRoleUser {
+			if len(call.Prompt) < 3 || call.Prompt[1].Role != model.MessageRoleUser {
 				t.Fatal("model request lost the framework layer ordering")
 			}
-			system := promptLayerText(call, model.MessageRoleSystem)
-			policy := promptLayerText(call, model.MessageRoleDeveloper)
+			policy := requireDeveloperPrefix(t, call)
 			context := promptLayerText(call, model.MessageRoleUser)
 			requirePromptText(t, policy, "# File search", "# Directory instructions", emojiPolicy)
 			requirePromptText(t, policy, prompts.MustRender("face-expression-policy", nil))
 			if !promptTool(call, faceExpressionToolName) {
 				t.Fatal("top-level Agent lacks Face tool")
 			}
-			requirePromptText(t, context, accountRules, "<cwd>local:///mnt/space</cwd>", "<current_date>", "<timezone>",
+			ownRules, otherRules := accountRules, claraRules
+			if test.resident {
+				ownRules, otherRules = claraRules, accountRules
+			}
+			requirePromptText(t, context, ownRules, "<cwd>local:///mnt/space</cwd>", "<current_date>", "<timezone>",
 				"- \"local-test\" (source: local:///mnt/skills/local-test/SKILL.md)\n- \"second-test\" (source: local:///mnt/skills/second-test/SKILL.md)",
 				"user-input-marker")
-			for _, unwanted := range []string{"other-account-rule", "lazy-skill-body"} {
+			for _, unwanted := range []string{"other-account-rule", "lazy-skill-body", otherRules} {
 				if strings.Contains(context, unwanted) || strings.Contains(policy, unwanted) {
 					t.Errorf("unexpected prompt content %q", unwanted)
 				}
 			}
-			if strings.Contains(policy, "account-workspace-rule") || strings.Contains(policy, memory) {
+			child, err := service.modelPrompt(ctx, j, researcherRole, agentfs.DefaultCwd, nil, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !slices.ContainsFunc(child.fragments, func(f prompt.Fragment) bool { return f.Text == ownRules }) ||
+				slices.ContainsFunc(child.fragments, func(f prompt.Fragment) bool { return f.Text == otherRules }) {
+				t.Fatal("researcher did not inherit the parent run's account instructions")
+			}
+			if strings.Contains(policy, ownRules) || strings.Contains(policy, memory) {
 				t.Fatal("account-controlled content was promoted to developer policy")
 			}
 			requirePromptText(t, context, "# MEMORY.md", memory)
-			requirePromptText(t, policy, "long-term memory", "local:///mnt/index", "Use search", "Use list")
+			requirePromptText(t, policy, "flat collection of .md documents stored directly in local:///mnt/index",
+				"Use search", "up to 12 matches per page", "Use list", "50 documents per page", "limit can request a smaller page",
+				"next_cursor as cursor with the same path", "the same query")
 			if !promptTool(call, "search") || !promptTool(call, "stat") || promptTool(call, "memory_index") || promptTool(call, "memory_search") || promptTool(call, "read_skill") {
 				t.Fatal("agent did not switch to common file tools")
 			}
@@ -162,9 +194,9 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 			} else {
 				requirePromptText(t, policy, "# Anchored file edits", "# Execution checklist", "# Delegation", "go-bash", "{\"cmd\":", "local:///mnt/space/main.go")
 				requirePromptText(t, policy, memoryReviewInstruction, "Keep one-off details in chat history",
-					"apply the change to the relevant memory file before confirming it", "Save project rules, decisions, and reusable knowledge in topical Markdown under /mnt/index",
+					"apply the change to the relevant memory file before confirming it", "Save project rules, decisions, and reusable knowledge in topical Markdown files directly in /mnt/index",
 					"first call search with path local:///mnt/index", "Use read with anchored=true", "then edit it in place", "If no existing document fits, use write with an absolute memory path",
-					"read the latest version and merge your change")
+					"local:///mnt/index/project-name.md", "read the latest version and merge your change")
 				if strings.Contains(policy, "write_stdin") || !promptTool(call, "exec_command") {
 					t.Fatal("Clara Cloud command guidance does not match its tools")
 				}
@@ -175,7 +207,7 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 			if test.resident {
 				residentMessageFormat := prompts.MustRender("resident-message-format", nil)
 				residentQuoteInstructions := prompts.MustRender("resident-quote", nil)
-				requirePromptText(t, system, "resident personal assistant", "conversation companion", "Only messages sent with message_send reach the user")
+				requirePromptText(t, policy, "resident personal assistant", "conversation companion", "Only messages sent with message_send reach the user")
 				requirePromptText(t, policy, residentMessageFormat, "channel_list", "manage_conversations", "sftp://DEVICE/path",
 					"Omit reply_to by default", "use its ID from the message header or message_search",
 					`message_send({"channel":"web","text":"你好呀！"})`,
@@ -185,7 +217,7 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 				}
 				requirePromptText(t, context, memory, `Clara's configured display name is "Prompt {{.TitleIsData}} \"quote\"".`)
 				for _, absent := range []string{prompt.Default("base"), "# Coding workflow", "# Long-running goal", "# Plan Mode", "<collaboration_mode>"} {
-					if strings.Contains(system, absent) || strings.Contains(policy, absent) {
+					if strings.Contains(policy, absent) {
 						t.Errorf("resident prompt included ordinary Agent policy %q", absent)
 					}
 				}
@@ -208,7 +240,7 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 					}
 				}
 			} else {
-				if !strings.HasPrefix(system, prompt.Default("base")) {
+				if !strings.HasPrefix(policy, prompt.Default("base")) {
 					t.Fatal("ordinary Agent lost the full Clara Code base")
 				}
 				if strings.Contains(policy, "message_send") || strings.Contains(policy, finishSilentlyToolName) ||
@@ -228,11 +260,63 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 				t.Fatal(err)
 			}
 			history := working.History
-			if strings.Contains(string(history), "# Coding workflow") || strings.Contains(string(history), "account-workspace-rule") ||
+			if strings.Contains(string(history), "# Coding workflow") || strings.Contains(string(history), ownRules) ||
 				strings.Contains(string(history), memory) || strings.Contains(string(history), "<environment_context>") {
 				t.Fatalf("request-only layers leaked into durable history: %s", history)
 			}
 		})
+	}
+}
+
+func TestClaraPromptDropsSharedInstructionsFromSavedWindow(t *testing.T) {
+	ctx := t.Context()
+	service := testService(t)
+	const formerRules = "legacy-shared-instructions"
+	if err := service.Blobs.Scope(blob.Instructions).Write(ctx, "one", blob.InstructionsPath, []byte(formerRules), 0600, false, true); err != nil {
+		t.Fatal(err)
+	}
+	j := job{account: "one", kind: "clara"}
+	tools, cwd := service.assembleTools(j)
+	current, err := service.modelPrompt(ctx, j, residentRole, cwd(), tools, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	legacy := slices.Clone(current.fragments)
+	for i, fragment := range legacy {
+		if fragment.Kind == "permissions_instructions" {
+			legacy[i].Text = strings.Replace(fragment.Text, "Clara's account-level instructions", "global instructions", 1)
+		}
+	}
+	legacy = append(legacy, requestContext("workspace_instructions", "local://"+agentfs.InstructionsPath, "local:///mnt", formerRules))
+	memory := memoryChange{Digest: "retained", Text: "retained-memory-marker"}
+	history := []model.Message{model.NewUserMessage("old-input"), model.NewUserMessage("latest-input")}
+	_, window, err := (prompt.Window{}).Prepare(history[:1], legacy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, window, err = window.Prepare(history, append(legacy, memory.fragment()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := window.Marshal()
+	if err != nil {
+		t.Fatal(err)
+	}
+	prepared, err := current.prepare(ctx, Demo{}, history, raw, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	call := model.Call{Prompt: prepared.Messages}
+	policy := requireDeveloperPrefix(t, call)
+	if strings.Count(policy, current.base) != 1 || strings.Contains(string(prepared.ContextState), "resident personal assistant") {
+		t.Fatal("Clara's base was duplicated or saved in the prompt window")
+	}
+	text := promptLayerText(call, model.MessageRoleUser)
+	if strings.Contains(text, formerRules) || strings.Contains(string(prepared.ContextState), formerRules) {
+		t.Fatal("Clara's saved prompt window replayed the former shared instructions")
+	}
+	if !strings.Contains(text, "old-input\nretained-memory-marker\nlatest-input") {
+		t.Fatalf("saved memory lost its input anchor: %q", text)
 	}
 }
 
@@ -261,6 +345,9 @@ func TestAgentPromptWindowUpdatesAndRemovesPriorMode(t *testing.T) {
 		t.Fatalf("expected two requests, got %d", len(language.calls))
 	}
 	second := language.calls[1]
+	if requireDeveloperPrefix(t, language.calls[0]) != requireDeveloperPrefix(t, second) {
+		t.Fatal("a checklist update changed the leading developer message")
+	}
 	promptText := promptLayerText(second, model.MessageRoleUser)
 	if strings.Count(promptText, "<environment_context>") != 1 {
 		t.Fatal("unchanged environment was duplicated")
@@ -291,7 +378,7 @@ func TestAgentPromptWindowUpdatesAndRemovesPriorMode(t *testing.T) {
 		t.Fatalf("expected a Plan Mode request, got %d calls", len(language.calls))
 	}
 	plan := language.calls[2]
-	policy := promptLayerText(plan, model.MessageRoleDeveloper)
+	policy := requireDeveloperPrefix(t, plan)
 	requirePromptText(t, policy, "# Plan Mode", "Current mode: plan")
 	if strings.Contains(policy, "Current mode: execute") || strings.Contains(policy, "# Coding workflow") {
 		t.Fatal("previous execution policies remained active after switching to Plan Mode")
@@ -369,9 +456,10 @@ func TestResearcherReceivesFrameworkWithReadOnlyTools(t *testing.T) {
 		t.Fatalf("expected parent, researcher and parent requests, got %d", len(language.calls))
 	}
 	child := language.calls[1]
-	requirePromptText(t, promptLayerText(child, model.MessageRoleSystem), prompt.Default("base"), "temporary read-only researcher")
-	policy := promptLayerText(child, model.MessageRoleDeveloper)
-	requirePromptText(t, policy, "# File search", "# Directory instructions", "read-only filesystem access", "long-term memory", "Use search", "local:///mnt/index")
+	policy := requireDeveloperPrefix(t, child)
+	requirePromptText(t, policy, prompt.Default("base"), "temporary read-only researcher")
+	requirePromptText(t, policy, "# File search", "# Directory instructions", "read-only filesystem access",
+		"flat collection of .md documents stored directly in local:///mnt/index", "Use search", "next_cursor as cursor")
 	requirePromptText(t, promptLayerText(child, model.MessageRoleUser), "child-assignment-marker")
 	if strings.Contains(policy, memoryReviewInstruction) || !promptTool(child, "search") || !promptTool(child, "list") {
 		t.Fatal("researcher lacks read-only memory access or received maintenance instructions")
@@ -454,8 +542,7 @@ func TestAgentPromptBudgetIncludesFrameworkAndHostContext(t *testing.T) {
 		t.Fatalf("unexpected compacted request: summary=%v, stale memory=%v, requests=%d", language.summary, language.sawMemory, len(language.calls))
 	}
 	call := language.calls[0]
-	requirePromptText(t, promptLayerText(call, model.MessageRoleSystem), prompt.Default("base"))
-	requirePromptText(t, promptLayerText(call, model.MessageRoleDeveloper), "# Coding workflow")
+	requirePromptText(t, requireDeveloperPrefix(t, call), prompt.Default("base"), "# Coding workflow")
 	requirePromptText(t, promptLayerText(call, model.MessageRoleUser), "account-instruction-marker", "compressed handoff", "current input marker")
 	requireMemoryImmediatelyBefore(t, call, "MEMORY.md is now empty", "current input marker")
 	working, err := workingContext(ctx, service.DB.Client, c.ID)

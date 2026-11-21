@@ -99,6 +99,16 @@ func PathHash(v []byte) predicate.TrashFile {
 	return predicate.TrashFile(sql.FieldEQ(FieldPathHash, v))
 }
 
+// OriginConversationID applies equality check predicate on the "origin_conversation_id" field. It's identical to OriginConversationIDEQ.
+func OriginConversationID(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldEQ(FieldOriginConversationID, v))
+}
+
+// OriginConversationTitle applies equality check predicate on the "origin_conversation_title" field. It's identical to OriginConversationTitleEQ.
+func OriginConversationTitle(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldEQ(FieldOriginConversationTitle, v))
+}
+
 // ItemIDEQ applies the EQ predicate on the "item_id" field.
 func ItemIDEQ(v string) predicate.TrashFile {
 	return predicate.TrashFile(sql.FieldEQ(FieldItemID, v))
@@ -552,6 +562,136 @@ func PathHashLT(v []byte) predicate.TrashFile {
 // PathHashLTE applies the LTE predicate on the "path_hash" field.
 func PathHashLTE(v []byte) predicate.TrashFile {
 	return predicate.TrashFile(sql.FieldLTE(FieldPathHash, v))
+}
+
+// OriginConversationIDEQ applies the EQ predicate on the "origin_conversation_id" field.
+func OriginConversationIDEQ(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldEQ(FieldOriginConversationID, v))
+}
+
+// OriginConversationIDNEQ applies the NEQ predicate on the "origin_conversation_id" field.
+func OriginConversationIDNEQ(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldNEQ(FieldOriginConversationID, v))
+}
+
+// OriginConversationIDIn applies the In predicate on the "origin_conversation_id" field.
+func OriginConversationIDIn(vs ...string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldIn(FieldOriginConversationID, vs...))
+}
+
+// OriginConversationIDNotIn applies the NotIn predicate on the "origin_conversation_id" field.
+func OriginConversationIDNotIn(vs ...string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldNotIn(FieldOriginConversationID, vs...))
+}
+
+// OriginConversationIDGT applies the GT predicate on the "origin_conversation_id" field.
+func OriginConversationIDGT(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldGT(FieldOriginConversationID, v))
+}
+
+// OriginConversationIDGTE applies the GTE predicate on the "origin_conversation_id" field.
+func OriginConversationIDGTE(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldGTE(FieldOriginConversationID, v))
+}
+
+// OriginConversationIDLT applies the LT predicate on the "origin_conversation_id" field.
+func OriginConversationIDLT(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldLT(FieldOriginConversationID, v))
+}
+
+// OriginConversationIDLTE applies the LTE predicate on the "origin_conversation_id" field.
+func OriginConversationIDLTE(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldLTE(FieldOriginConversationID, v))
+}
+
+// OriginConversationIDContains applies the Contains predicate on the "origin_conversation_id" field.
+func OriginConversationIDContains(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldContains(FieldOriginConversationID, v))
+}
+
+// OriginConversationIDHasPrefix applies the HasPrefix predicate on the "origin_conversation_id" field.
+func OriginConversationIDHasPrefix(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldHasPrefix(FieldOriginConversationID, v))
+}
+
+// OriginConversationIDHasSuffix applies the HasSuffix predicate on the "origin_conversation_id" field.
+func OriginConversationIDHasSuffix(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldHasSuffix(FieldOriginConversationID, v))
+}
+
+// OriginConversationIDEqualFold applies the EqualFold predicate on the "origin_conversation_id" field.
+func OriginConversationIDEqualFold(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldEqualFold(FieldOriginConversationID, v))
+}
+
+// OriginConversationIDContainsFold applies the ContainsFold predicate on the "origin_conversation_id" field.
+func OriginConversationIDContainsFold(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldContainsFold(FieldOriginConversationID, v))
+}
+
+// OriginConversationTitleEQ applies the EQ predicate on the "origin_conversation_title" field.
+func OriginConversationTitleEQ(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldEQ(FieldOriginConversationTitle, v))
+}
+
+// OriginConversationTitleNEQ applies the NEQ predicate on the "origin_conversation_title" field.
+func OriginConversationTitleNEQ(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldNEQ(FieldOriginConversationTitle, v))
+}
+
+// OriginConversationTitleIn applies the In predicate on the "origin_conversation_title" field.
+func OriginConversationTitleIn(vs ...string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldIn(FieldOriginConversationTitle, vs...))
+}
+
+// OriginConversationTitleNotIn applies the NotIn predicate on the "origin_conversation_title" field.
+func OriginConversationTitleNotIn(vs ...string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldNotIn(FieldOriginConversationTitle, vs...))
+}
+
+// OriginConversationTitleGT applies the GT predicate on the "origin_conversation_title" field.
+func OriginConversationTitleGT(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldGT(FieldOriginConversationTitle, v))
+}
+
+// OriginConversationTitleGTE applies the GTE predicate on the "origin_conversation_title" field.
+func OriginConversationTitleGTE(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldGTE(FieldOriginConversationTitle, v))
+}
+
+// OriginConversationTitleLT applies the LT predicate on the "origin_conversation_title" field.
+func OriginConversationTitleLT(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldLT(FieldOriginConversationTitle, v))
+}
+
+// OriginConversationTitleLTE applies the LTE predicate on the "origin_conversation_title" field.
+func OriginConversationTitleLTE(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldLTE(FieldOriginConversationTitle, v))
+}
+
+// OriginConversationTitleContains applies the Contains predicate on the "origin_conversation_title" field.
+func OriginConversationTitleContains(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldContains(FieldOriginConversationTitle, v))
+}
+
+// OriginConversationTitleHasPrefix applies the HasPrefix predicate on the "origin_conversation_title" field.
+func OriginConversationTitleHasPrefix(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldHasPrefix(FieldOriginConversationTitle, v))
+}
+
+// OriginConversationTitleHasSuffix applies the HasSuffix predicate on the "origin_conversation_title" field.
+func OriginConversationTitleHasSuffix(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldHasSuffix(FieldOriginConversationTitle, v))
+}
+
+// OriginConversationTitleEqualFold applies the EqualFold predicate on the "origin_conversation_title" field.
+func OriginConversationTitleEqualFold(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldEqualFold(FieldOriginConversationTitle, v))
+}
+
+// OriginConversationTitleContainsFold applies the ContainsFold predicate on the "origin_conversation_title" field.
+func OriginConversationTitleContainsFold(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldContainsFold(FieldOriginConversationTitle, v))
 }
 
 // HasItem applies the HasEdge predicate on the "item" edge.

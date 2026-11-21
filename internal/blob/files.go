@@ -22,12 +22,15 @@ import (
 
 type fileEntry struct {
 	Entry
-	id       int64
-	digest   *string
-	checksum uint32
-	text     string
-	restore  bool
-	oldPath  string
+	id                      int64
+	digest                  *string
+	checksum                uint32
+	text                    string
+	restore                 bool
+	oldPath                 string
+	originConversationID    string
+	originConversationTitle string
+	attachmentSubmissionKey string
 }
 
 func activeEntry(id int64, path []byte, mode, modified int64, digest *string, object *ent.Blob) fileEntry {
@@ -48,6 +51,9 @@ func nodeEntry(item *ent.File) fileEntry {
 	entry.ID = strconv.FormatInt(item.ID, 10)
 	entry.MetaRevision = item.MetaRevision
 	entry.text = item.SearchText
+	entry.originConversationID = item.OriginConversationID
+	entry.originConversationTitle = item.OriginConversationTitle
+	entry.attachmentSubmissionKey = item.AttachmentSubmissionKey
 	_ = json.Unmarshal(item.Meta, &entry.Meta)
 	return entry
 }
@@ -109,7 +115,11 @@ func filePath(name string) func(*sql.Selector) {
 }
 
 func (s *ScopedStore) nodes(client *ent.Client, account string) *ent.FileQuery {
-	return client.File.Query().Where(file.AccountIDEQ(account), file.KindEQ(string(s.kind)))
+	query := client.File.Query().Where(file.AccountIDEQ(account), file.KindEQ(string(s.kind)))
+	if s.kind == Index {
+		query.Where(entstore.IndexDocumentFile)
+	}
+	return query
 }
 
 func (s *ScopedStore) findFile(ctx context.Context, client *ent.Client, account, name string) (fileEntry, error) {
@@ -180,7 +190,9 @@ func (s *ScopedStore) createFiles(ctx context.Context, tx *ent.Tx, account strin
 			}
 			builder := tx.File.Create().SetAccountID(account).SetKind(string(s.kind)).SetPath([]byte(entry.Path)).
 				SetMode(int64(entry.Mode)).SetModifiedAt(entry.Modified.UnixMilli()).SetNillableDigest(entry.digest).
-				SetMeta(meta).SetMetaRevision(entry.MetaRevision).SetSearchText(entry.text).SetSearchIndexed(true)
+				SetMeta(meta).SetMetaRevision(entry.MetaRevision).SetSearchText(entry.text).SetSearchIndexed(true).
+				SetOriginConversationID(entry.originConversationID).SetOriginConversationTitle(entry.originConversationTitle).
+				SetAttachmentSubmissionKey(entry.attachmentSubmissionKey)
 			if entry.restore && entry.id > 0 {
 				builder.SetID(entry.id)
 				restoredNodes = append(restoredNodes, builder)
@@ -234,6 +246,9 @@ func (s *ScopedStore) renameFile(ctx context.Context, tx *ent.Tx, entry fileEntr
 }
 
 func (s *ScopedStore) deleteTree(ctx context.Context, tx *ent.Tx, account, name string) error {
+	if err := s.checkProjectFolders(ctx, tx, account, name); err != nil {
+		return err
+	}
 	root, err := s.nodes(tx.Client(), account).Where(filePath(name)).Only(ctx)
 	if err != nil && !ent.IsNotFound(err) {
 		return err
@@ -243,7 +258,11 @@ func (s *ScopedStore) deleteTree(ctx context.Context, tx *ent.Tx, account, name 
 			return err
 		}
 	}
-	_, err = tx.File.Delete().Where(file.AccountIDEQ(account), file.KindEQ(string(s.kind)), pathTree(name)).Exec(ctx)
+	matching := pathTree(name)
+	if s.kind == Index {
+		matching = filePath(name)
+	}
+	_, err = tx.File.Delete().Where(file.AccountIDEQ(account), file.KindEQ(string(s.kind)), matching).Exec(ctx)
 	return err
 }
 

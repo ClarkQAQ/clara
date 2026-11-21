@@ -169,8 +169,16 @@ func TestKnowledgeAgentRPCPageEditAndProjectCitation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if _, err := cloud.MakeDirectory(ctx, wikiRPCRequest(token, &v1.MakeDirectoryRequest{Path: "/发布项目"})); err != nil {
+		t.Fatal(err)
+	}
+	files, err := cloud.ListFiles(ctx, wikiRPCRequest(token, &v1.ListFilesRequest{Term: "发布项目"}))
+	if err != nil || len(files.Msg.Files) != 1 {
+		t.Fatalf("project folder lookup: %+v, %v", files, err)
+	}
+	folder := files.Msg.Files[0].EntryId
 	project, err := cloud.PutSidebarGroup(ctx, wikiRPCRequest(token, &v1.PutSidebarGroupRequest{Version: sidebar.Msg.Sidebar.Version,
-		Group: &v1.SidebarGroup{Title: "发布项目", KnowledgeSources: &v1.ProjectKnowledgeSources{SpaceIds: []string{space.Msg.Id}}}}))
+		Group: &v1.SidebarGroup{Title: "发布项目", FolderEntryId: &folder, KnowledgeSources: &v1.ProjectKnowledgeSources{SpaceIds: []string{space.Msg.Id}}}}))
 	if err != nil {
 		t.Fatal(err)
 	}

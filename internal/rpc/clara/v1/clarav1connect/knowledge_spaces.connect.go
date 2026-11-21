@@ -125,9 +125,9 @@ type KnowledgeSpacesServiceClient interface {
 	ListSpaces(context.Context, *connect.Request[v1.ListKnowledgeSpacesRequest]) (*connect.Response[v1.ListKnowledgeSpacesResponse], error)
 	// CreateSpace 在当前账号名下创建资料空间。
 	CreateSpace(context.Context, *connect.Request[v1.CreateKnowledgeSpaceRequest]) (*connect.Response[v1.KnowledgeSpace], error)
-	// GetSpace 读取可访问的资料空间和当前成员角色。
+	// GetSpace 读取可访问的资料空间、正文和当前成员角色。
 	GetSpace(context.Context, *connect.Request[v1.KnowledgeSpaceKey]) (*connect.Response[v1.KnowledgeSpace], error)
-	// UpdateSpace 修改资料空间的名称和描述。
+	// UpdateSpace 修改资料空间的名称、描述和 Markdown 正文。
 	UpdateSpace(context.Context, *connect.Request[v1.UpdateKnowledgeSpaceRequest]) (*connect.Response[v1.KnowledgeSpace], error)
 	// DeleteSpace 将拥有的空间移入回收站。
 	DeleteSpace(context.Context, *connect.Request[v1.KnowledgeSpaceKey]) (*connect.Response[v1.KnowledgeEmpty], error)
@@ -169,7 +169,7 @@ type KnowledgeSpacesServiceClient interface {
 	ListAttachments(context.Context, *connect.Request[v1.KnowledgePageKey]) (*connect.Response[v1.ListKnowledgeAttachmentsResponse], error)
 	// CopyAttachment 将账号资料库中的文件加入共享页面。
 	CopyAttachment(context.Context, *connect.Request[v1.CopyKnowledgeAttachmentRequest]) (*connect.Response[v1.KnowledgeAttachment], error)
-	// ApplyPageSteps 校验并提交基于指定版本的幂等编辑步骤。
+	// ApplyPageSteps 校验并提交基于指定版本的幂等编辑步骤或 Markdown 原文。
 	ApplyPageSteps(context.Context, *connect.Request[v1.ApplyKnowledgePageStepsRequest]) (*connect.Response[v1.ApplyKnowledgePageStepsResponse], error)
 	// WatchPage 订阅页面协作状态。
 	//
@@ -546,9 +546,9 @@ type KnowledgeSpacesServiceHandler interface {
 	ListSpaces(context.Context, *connect.Request[v1.ListKnowledgeSpacesRequest]) (*connect.Response[v1.ListKnowledgeSpacesResponse], error)
 	// CreateSpace 在当前账号名下创建资料空间。
 	CreateSpace(context.Context, *connect.Request[v1.CreateKnowledgeSpaceRequest]) (*connect.Response[v1.KnowledgeSpace], error)
-	// GetSpace 读取可访问的资料空间和当前成员角色。
+	// GetSpace 读取可访问的资料空间、正文和当前成员角色。
 	GetSpace(context.Context, *connect.Request[v1.KnowledgeSpaceKey]) (*connect.Response[v1.KnowledgeSpace], error)
-	// UpdateSpace 修改资料空间的名称和描述。
+	// UpdateSpace 修改资料空间的名称、描述和 Markdown 正文。
 	UpdateSpace(context.Context, *connect.Request[v1.UpdateKnowledgeSpaceRequest]) (*connect.Response[v1.KnowledgeSpace], error)
 	// DeleteSpace 将拥有的空间移入回收站。
 	DeleteSpace(context.Context, *connect.Request[v1.KnowledgeSpaceKey]) (*connect.Response[v1.KnowledgeEmpty], error)
@@ -590,7 +590,7 @@ type KnowledgeSpacesServiceHandler interface {
 	ListAttachments(context.Context, *connect.Request[v1.KnowledgePageKey]) (*connect.Response[v1.ListKnowledgeAttachmentsResponse], error)
 	// CopyAttachment 将账号资料库中的文件加入共享页面。
 	CopyAttachment(context.Context, *connect.Request[v1.CopyKnowledgeAttachmentRequest]) (*connect.Response[v1.KnowledgeAttachment], error)
-	// ApplyPageSteps 校验并提交基于指定版本的幂等编辑步骤。
+	// ApplyPageSteps 校验并提交基于指定版本的幂等编辑步骤或 Markdown 原文。
 	ApplyPageSteps(context.Context, *connect.Request[v1.ApplyKnowledgePageStepsRequest]) (*connect.Response[v1.ApplyKnowledgePageStepsResponse], error)
 	// WatchPage 订阅页面协作状态。
 	//

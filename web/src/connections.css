@@ -1,0 +1,274 @@
+.connections-views {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.connections-views button[aria-selected='true'] {
+  background: var(--raised);
+  color: var(--foreground);
+}
+
+.connections-heading,
+.connections-feedback {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.connections-heading {
+  margin: 32px 0 16px;
+}
+
+.connections-heading > h2 {
+  margin: 0;
+}
+
+.connection-add {
+  display: inline-flex;
+  min-height: var(--action-height);
+  align-items: center;
+  gap: 5px;
+}
+
+.connection-add svg,
+.connection-public-key svg {
+  width: 16px;
+  height: 16px;
+}
+
+.connections-feedback,
+.connection-empty {
+  padding: 16px 0;
+  color: var(--text-secondary);
+}
+
+.connections-feedback p,
+.connection-error {
+  overflow-wrap: anywhere;
+}
+
+.settings-content .connection-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 8px 16px;
+  min-height: 70px;
+}
+
+.settings-content .connection-key-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.connection-row-button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 5px 0;
+  text-align: left;
+  border-radius: 8px;
+}
+
+.connection-row-button:hover .connection-name {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.connection-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--raised);
+  color: var(--foreground);
+}
+
+.connection-name {
+  display: block;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 500;
+}
+
+.connection-name small {
+  display: block;
+  color: var(--text-secondary);
+  margin-top: 3px;
+}
+
+.connection-endpoint {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.connection-result {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: .93rem;
+  white-space: nowrap;
+}
+
+.connection-result::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+.connection-result[data-result='passed']::before {
+  background: light-dark(#21754e, #64c595);
+}
+
+.connection-result[data-result='failed']::before {
+  background: light-dark(#a1282f, #ff9b9c);
+}
+
+.work-dialog.connection-dialog {
+  width: min(560px, calc(100% - 28px));
+}
+
+.connection-dialog[open] {
+  animation: connection-dialog-enter 160ms ease-out;
+}
+
+@keyframes connection-dialog-enter {
+  from { opacity: 0; transform: translateY(4px); }
+}
+
+.connection-dialog .dialog-content > header h2 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.connection-detail {
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.connection-detail > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+  gap: 8px;
+  padding: 10px 12px;
+}
+
+.connection-detail > div + div {
+  border-top: 1px solid var(--line);
+}
+
+.connection-detail dt {
+  color: var(--text-secondary);
+}
+
+.connection-detail dd {
+  margin: 0;
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+
+.connection-detail dd small {
+  display: block;
+  margin-top: 4px;
+}
+
+.connection-access {
+  margin-top: 16px;
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--base);
+}
+
+.connection-access .field-switch {
+  display: flex;
+  min-height: var(--action-height);
+}
+
+.connection-detail-actions {
+  margin-top: 16px;
+}
+
+.connection-detail-actions .plain.danger,
+.connection-error {
+  color: light-dark(#a1282f, #ff9b9c);
+}
+
+.connection-upstream-issue {
+  color: light-dark(#8d5620, #ffc279);
+}
+
+.connection-detail + .connection-error {
+  margin-top: 12px;
+}
+
+.connection-form fieldset {
+  display: grid;
+  gap: 12px;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.connection-address-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 88px;
+  gap: 12px;
+}
+
+.connection-form .connection-access {
+  margin-top: 0;
+}
+
+.connection-fingerprint-field small {
+  display: block;
+  margin-top: 4px;
+}
+
+.connection-key-preview > summary {
+  width: fit-content;
+  cursor: pointer;
+  color: var(--text-secondary);
+}
+
+.connection-public-key {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  min-width: 0;
+  margin-top: 12px;
+}
+
+.connection-public-key > code {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--base);
+  font-size: var(--code-size);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+@media (max-width: 760px) {
+  .settings-content .connection-row {
+    column-gap: 8px;
+  }
+
+  .connection-row-button {
+    gap: 8px;
+  }
+
+  .connection-dialog .dialog-content {
+    padding: 16px;
+  }
+}

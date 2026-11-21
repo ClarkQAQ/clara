@@ -37,6 +37,12 @@ const (
 	FieldSearchIndexed = "search_indexed"
 	// FieldPathHash holds the string denoting the path_hash field in the database.
 	FieldPathHash = "path_hash"
+	// FieldOriginConversationID holds the string denoting the origin_conversation_id field in the database.
+	FieldOriginConversationID = "origin_conversation_id"
+	// FieldOriginConversationTitle holds the string denoting the origin_conversation_title field in the database.
+	FieldOriginConversationTitle = "origin_conversation_title"
+	// FieldAttachmentSubmissionKey holds the string denoting the attachment_submission_key field in the database.
+	FieldAttachmentSubmissionKey = "attachment_submission_key"
 	// EdgeBlob holds the string denoting the blob edge name in mutations.
 	EdgeBlob = "blob"
 	// EdgeAccount holds the string denoting the account edge name in mutations.
@@ -76,6 +82,9 @@ var Columns = []string{
 	FieldSearchText,
 	FieldSearchIndexed,
 	FieldPathHash,
+	FieldOriginConversationID,
+	FieldOriginConversationTitle,
+	FieldAttachmentSubmissionKey,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -109,6 +118,12 @@ var (
 	DefaultSearchIndexed bool
 	// PathHashValidator is a validator for the "path_hash" field. It is called by the builders before save.
 	PathHashValidator func([]byte) error
+	// DefaultOriginConversationID holds the default value on creation for the "origin_conversation_id" field.
+	DefaultOriginConversationID string
+	// DefaultOriginConversationTitle holds the default value on creation for the "origin_conversation_title" field.
+	DefaultOriginConversationTitle string
+	// DefaultAttachmentSubmissionKey holds the default value on creation for the "attachment_submission_key" field.
+	DefaultAttachmentSubmissionKey string
 )
 
 // OrderOption defines the ordering options for the File queries.
@@ -162,6 +177,21 @@ func BySearchText(opts ...sql.OrderTermOption) OrderOption {
 // BySearchIndexed orders the results by the search_indexed field.
 func BySearchIndexed(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldSearchIndexed, opts...).ToFunc()
+}
+
+// ByOriginConversationID orders the results by the origin_conversation_id field.
+func ByOriginConversationID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldOriginConversationID, opts...).ToFunc()
+}
+
+// ByOriginConversationTitle orders the results by the origin_conversation_title field.
+func ByOriginConversationTitle(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldOriginConversationTitle, opts...).ToFunc()
+}
+
+// ByAttachmentSubmissionKey orders the results by the attachment_submission_key field.
+func ByAttachmentSubmissionKey(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldAttachmentSubmissionKey, opts...).ToFunc()
 }
 
 // ByBlobField orders the results by blob field.

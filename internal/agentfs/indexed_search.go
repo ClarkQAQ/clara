@@ -98,6 +98,9 @@ func (n Namespace) search(ctx context.Context, name, query, cursor string, limit
 	if err != nil {
 		return blob.SearchPage{}, err
 	}
+	if err := n.checkConversationFile(ctx, entry); err != nil {
+		return blob.SearchPage{}, err
+	}
 	roots, wikiPath, err := n.searchRoots(ctx, entry)
 	if err != nil {
 		return blob.SearchPage{}, err
@@ -182,10 +185,10 @@ func (n Namespace) searchRoots(ctx context.Context, entry mountEntry) ([]blob.Se
 		return []blob.SearchRoot{start(entry.scope, entry.physical, entry.virtual)}, "", nil
 	}
 	roots := []blob.SearchRoot{start(blob.Space, path.Join("/", n.Root), SpaceRoot)}
-	if n.Root == "" {
+	if n.hasAccountMounts() {
 		for _, mount := range accountMounts {
 			if n.allows(mount) {
-				roots = append(roots, start(mount.scope, path.Join("/", mount.file), mount.path))
+				roots = append(roots, start(n.accountMountScope(mount), path.Join("/", mount.file), mount.path))
 			}
 		}
 		for _, mount := range []string{SharedRoot, SharedSkillsRoot} {

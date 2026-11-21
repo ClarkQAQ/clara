@@ -261,6 +261,18 @@ func (_q *InstallationQuery) Clone() *InstallationQuery {
 
 // GroupBy is used to group vertices by one or more fields/columns.
 // It is often used with aggregate functions, like: count, max, mean, min, sum.
+//
+// Example:
+//
+//	var v []struct {
+//		ConversationFilesMigrated bool `json:"conversation_files_migrated,omitempty"`
+//		Count int `json:"count,omitempty"`
+//	}
+//
+//	client.Installation.Query().
+//		GroupBy(installation.FieldConversationFilesMigrated).
+//		Aggregate(ent.Count()).
+//		Scan(ctx, &v)
 func (_q *InstallationQuery) GroupBy(field string, fields ...string) *InstallationGroupBy {
 	_q.ctx.Fields = append([]string{field}, fields...)
 	grbuild := &InstallationGroupBy{build: _q}
@@ -272,6 +284,16 @@ func (_q *InstallationQuery) GroupBy(field string, fields ...string) *Installati
 
 // Select allows the selection one or more fields/columns for the given query,
 // instead of selecting all fields in the entity.
+//
+// Example:
+//
+//	var v []struct {
+//		ConversationFilesMigrated bool `json:"conversation_files_migrated,omitempty"`
+//	}
+//
+//	client.Installation.Query().
+//		Select(installation.FieldConversationFilesMigrated).
+//		Scan(ctx, &v)
 func (_q *InstallationQuery) Select(fields ...string) *InstallationSelect {
 	_q.ctx.Fields = append(_q.ctx.Fields, fields...)
 	sbuild := &InstallationSelect{InstallationQuery: _q}

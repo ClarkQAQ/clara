@@ -26,6 +26,7 @@ import (
 	"clara-cloud/ent/sidebargroup"
 	"clara-cloud/ent/sidebarversion"
 	"clara-cloud/ent/specialfile"
+	"clara-cloud/ent/sshkey"
 	"clara-cloud/ent/trashitem"
 	"clara-cloud/ent/usagemonth"
 	"context"
@@ -68,6 +69,7 @@ type AccountQuery struct {
 	withSidebarGroups              *SidebarGroupQuery
 	withSidebarVersions            *SidebarVersionQuery
 	withSpecialFiles               *SpecialFileQuery
+	withSSHKeys                    *SSHKeyQuery
 	withTrashItems                 *TrashItemQuery
 	withUsageMonths                *UsageMonthQuery
 	modifiers                      []func(*sql.Selector)
@@ -569,6 +571,28 @@ func (_q *AccountQuery) QuerySpecialFiles() *SpecialFileQuery {
 	return query
 }
 
+// QuerySSHKeys chains the current query on the "ssh_keys" edge.
+func (_q *AccountQuery) QuerySSHKeys() *SSHKeyQuery {
+	query := (&SSHKeyClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(account.Table, account.FieldID, selector),
+			sqlgraph.To(sshkey.Table, sshkey.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, account.SSHKeysTable, account.SSHKeysColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
 // QueryTrashItems chains the current query on the "trash_items" edge.
 func (_q *AccountQuery) QueryTrashItems() *TrashItemQuery {
 	query := (&TrashItemClient{config: _q.config}).Query()
@@ -826,6 +850,7 @@ func (_q *AccountQuery) Clone() *AccountQuery {
 		withSidebarGroups:              _q.withSidebarGroups.Clone(),
 		withSidebarVersions:            _q.withSidebarVersions.Clone(),
 		withSpecialFiles:               _q.withSpecialFiles.Clone(),
+		withSSHKeys:                    _q.withSSHKeys.Clone(),
 		withTrashItems:                 _q.withTrashItems.Clone(),
 		withUsageMonths:                _q.withUsageMonths.Clone(),
 		// clone intermediate query.
@@ -1066,6 +1091,17 @@ func (_q *AccountQuery) WithSpecialFiles(opts ...func(*SpecialFileQuery)) *Accou
 	return _q
 }
 
+// WithSSHKeys tells the query-builder to eager-load the nodes that are connected to
+// the "ssh_keys" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *AccountQuery) WithSSHKeys(opts ...func(*SSHKeyQuery)) *AccountQuery {
+	query := (&SSHKeyClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withSSHKeys = query
+	return _q
+}
+
 // WithTrashItems tells the query-builder to eager-load the nodes that are connected to
 // the "trash_items" edge. The optional arguments are used to configure the query builder of the edge.
 func (_q *AccountQuery) WithTrashItems(opts ...func(*TrashItemQuery)) *AccountQuery {
@@ -1166,7 +1202,7 @@ func (_q *AccountQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Acco
 	var (
 		nodes       = []*Account{}
 		_spec       = _q.querySpec()
-		loadedTypes = [23]bool{
+		loadedTypes = [24]bool{
 			_q.withAccountPreferences != nil,
 			_q.withAPIKeys != nil,
 			_q.withAutomationRuns != nil,
@@ -1188,6 +1224,7 @@ func (_q *AccountQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Acco
 			_q.withSidebarGroups != nil,
 			_q.withSidebarVersions != nil,
 			_q.withSpecialFiles != nil,
+			_q.withSSHKeys != nil,
 			_q.withTrashItems != nil,
 			_q.withUsageMonths != nil,
 		}
@@ -1357,6 +1394,13 @@ func (_q *AccountQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Acco
 		if err := _q.loadSpecialFiles(ctx, query, nodes,
 			func(n *Account) { n.Edges.SpecialFiles = []*SpecialFile{} },
 			func(n *Account, e *SpecialFile) { n.Edges.SpecialFiles = append(n.Edges.SpecialFiles, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withSSHKeys; query != nil {
+		if err := _q.loadSSHKeys(ctx, query, nodes,
+			func(n *Account) { n.Edges.SSHKeys = []*SSHKey{} },
+			func(n *Account, e *SSHKey) { n.Edges.SSHKeys = append(n.Edges.SSHKeys, e) }); err != nil {
 			return nil, err
 		}
 	}
@@ -1980,6 +2024,36 @@ func (_q *AccountQuery) loadSpecialFiles(ctx context.Context, query *SpecialFile
 	}
 	query.Where(predicate.SpecialFile(func(s *sql.Selector) {
 		s.Where(sql.InValues(s.C(account.SpecialFilesColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.AccountID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "account_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *AccountQuery) loadSSHKeys(ctx context.Context, query *SSHKeyQuery, nodes []*Account, init func(*Account), assign func(*Account, *SSHKey)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*Account)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(sshkey.FieldAccountID)
+	}
+	query.Where(predicate.SSHKey(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(account.SSHKeysColumn), fks...))
 	}))
 	neighbors, err := query.All(ctx)
 	if err != nil {

@@ -159,6 +159,9 @@ type ResidentRetiredRun func(*sql.Selector)
 // Run is the predicate function for run builders.
 type Run func(*sql.Selector)
 
+// SSHKey is the predicate function for sshkey builders.
+type SSHKey func(*sql.Selector)
+
 // Session is the predicate function for session builders.
 type Session func(*sql.Selector)
 

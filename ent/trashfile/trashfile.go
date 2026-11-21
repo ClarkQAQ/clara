@@ -33,6 +33,10 @@ const (
 	FieldSearchText = "search_text"
 	// FieldPathHash holds the string denoting the path_hash field in the database.
 	FieldPathHash = "path_hash"
+	// FieldOriginConversationID holds the string denoting the origin_conversation_id field in the database.
+	FieldOriginConversationID = "origin_conversation_id"
+	// FieldOriginConversationTitle holds the string denoting the origin_conversation_title field in the database.
+	FieldOriginConversationTitle = "origin_conversation_title"
 	// EdgeItem holds the string denoting the item edge name in mutations.
 	EdgeItem = "item"
 	// EdgeBlob holds the string denoting the blob edge name in mutations.
@@ -70,6 +74,8 @@ var Columns = []string{
 	FieldMetaRevision,
 	FieldSearchText,
 	FieldPathHash,
+	FieldOriginConversationID,
+	FieldOriginConversationTitle,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -99,6 +105,10 @@ var (
 	DefaultSearchText string
 	// PathHashValidator is a validator for the "path_hash" field. It is called by the builders before save.
 	PathHashValidator func([]byte) error
+	// DefaultOriginConversationID holds the default value on creation for the "origin_conversation_id" field.
+	DefaultOriginConversationID string
+	// DefaultOriginConversationTitle holds the default value on creation for the "origin_conversation_title" field.
+	DefaultOriginConversationTitle string
 )
 
 // OrderOption defines the ordering options for the TrashFile queries.
@@ -142,6 +152,16 @@ func ByMetaRevision(opts ...sql.OrderTermOption) OrderOption {
 // BySearchText orders the results by the search_text field.
 func BySearchText(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldSearchText, opts...).ToFunc()
+}
+
+// ByOriginConversationID orders the results by the origin_conversation_id field.
+func ByOriginConversationID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldOriginConversationID, opts...).ToFunc()
+}
+
+// ByOriginConversationTitle orders the results by the origin_conversation_title field.
+func ByOriginConversationTitle(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldOriginConversationTitle, opts...).ToFunc()
 }
 
 // ByItemField orders the results by item field.

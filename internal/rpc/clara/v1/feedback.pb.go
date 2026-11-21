@@ -21,25 +21,27 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// AdminMessageFeedbackEntry 是管理员可查看的消息反馈记录。
+// AdminMessageFeedbackEntry 是管理员可查看的消息或执行反馈记录。
 type AdminMessageFeedbackEntry struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 反馈记录标识，用于读取快照详情。
+	// 反馈记录标识，用于读取详情。
 	Id int64 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
-	// 提交反馈的账号引用。
+	// 提交评价或执行发生时对应的账号。
 	Account *AccountReference `protobuf:"bytes,2,opt,name=account,proto3" json:"account,omitempty"`
-	// 被反馈消息所属的会话标识。
+	// 消息或执行轮次所属的会话标识。
 	ConversationId string `protobuf:"bytes,3,opt,name=conversation_id,json=conversationId,proto3" json:"conversation_id,omitempty"`
-	// 记录中保存的会话标题。
+	// 手动评价时保存的会话标题。自动记录执行错误时为空。
 	ConversationTitle string `protobuf:"bytes,4,opt,name=conversation_title,json=conversationTitle,proto3" json:"conversation_title,omitempty"`
-	// 被反馈的消息标识。
+	// 手动反馈对应的消息标识。自动记录执行错误时为空。
 	MessageId string `protobuf:"bytes,5,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
 	// 当前记录的反馈状态。
 	Feedback MessageFeedback `protobuf:"varint,6,opt,name=feedback,proto3,enum=clara.v1.MessageFeedback" json:"feedback,omitempty"`
 	// 记录创建时间，Unix 毫秒时间戳。
 	CreatedAt int64 `protobuf:"varint,7,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	// 最近更新时间，Unix 毫秒时间戳。
-	UpdatedAt     int64 `protobuf:"varint,8,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	UpdatedAt int64 `protobuf:"varint,8,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	// 自动记录的执行错误所属轮次标识。手动反馈时为空。
+	TurnId        string `protobuf:"bytes,9,opt,name=turn_id,json=turnId,proto3" json:"turn_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -128,6 +130,13 @@ func (x *AdminMessageFeedbackEntry) GetUpdatedAt() int64 {
 		return x.UpdatedAt
 	}
 	return 0
+}
+
+func (x *AdminMessageFeedbackEntry) GetTurnId() string {
+	if x != nil {
+		return x.TurnId
+	}
+	return ""
 }
 
 // FeedbackSnapshotMessage 保存提交反馈时的消息内容。
@@ -636,17 +645,19 @@ func (x *GetAdminMessageFeedbackRequest) GetBefore() int64 {
 	return 0
 }
 
-// GetAdminMessageFeedbackResponse 返回反馈记录及按顺序排列的一页快照。
+// GetAdminMessageFeedbackResponse 返回反馈记录及一页手动评价快照或执行错误详情。
 type GetAdminMessageFeedbackResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 请求的反馈记录。
 	Entry *AdminMessageFeedbackEntry `protobuf:"bytes,1,opt,name=entry,proto3" json:"entry,omitempty"`
-	// 当前页快照条目，按位置升序排列，最多 25 条。
+	// 当前页快照条目，按位置升序排列，最多 25 条。执行错误记录无快照。
 	Items []*FeedbackSnapshotItem `protobuf:"bytes,2,rep,name=items,proto3" json:"items,omitempty"`
 	// 读取较早一页时传给 before。为 0 时无更早条目。
-	NextBefore    int64 `protobuf:"varint,3,opt,name=next_before,json=nextBefore,proto3" json:"next_before,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	NextBefore int64 `protobuf:"varint,3,opt,name=next_before,json=nextBefore,proto3" json:"next_before,omitempty"`
+	// 自动记录的执行错误详情。手动反馈时为空。
+	ExecutionError string `protobuf:"bytes,4,opt,name=execution_error,json=executionError,proto3" json:"execution_error,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *GetAdminMessageFeedbackResponse) Reset() {
@@ -700,11 +711,18 @@ func (x *GetAdminMessageFeedbackResponse) GetNextBefore() int64 {
 	return 0
 }
 
+func (x *GetAdminMessageFeedbackResponse) GetExecutionError() string {
+	if x != nil {
+		return x.ExecutionError
+	}
+	return ""
+}
+
 var File_clara_v1_feedback_proto protoreflect.FileDescriptor
 
 const file_clara_v1_feedback_proto_rawDesc = "" +
 	"\n" +
-	"\x17clara/v1/feedback.proto\x12\bclara.v1\x1a\x1cclara/v1/conversations.proto\x1a\x1cclara/v1/observability.proto\"\xcd\x02\n" +
+	"\x17clara/v1/feedback.proto\x12\bclara.v1\x1a\x1cclara/v1/conversations.proto\x1a\x1cclara/v1/observability.proto\"\xe6\x02\n" +
 	"\x19AdminMessageFeedbackEntry\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x124\n" +
 	"\aaccount\x18\x02 \x01(\v2\x1a.clara.v1.AccountReferenceR\aaccount\x12'\n" +
@@ -716,7 +734,8 @@ const file_clara_v1_feedback_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\a \x01(\x03R\tcreatedAt\x12\x1d\n" +
 	"\n" +
-	"updated_at\x18\b \x01(\x03R\tupdatedAt\"\xbe\x01\n" +
+	"updated_at\x18\b \x01(\x03R\tupdatedAt\x12\x17\n" +
+	"\aturn_id\x18\t \x01(\tR\x06turnId\"\xbe\x01\n" +
 	"\x17FeedbackSnapshotMessage\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04role\x18\x02 \x01(\tR\x04role\x12\x12\n" +
@@ -755,12 +774,13 @@ const file_clara_v1_feedback_proto_rawDesc = "" +
 	"nextCursor\"H\n" +
 	"\x1eGetAdminMessageFeedbackRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x16\n" +
-	"\x06before\x18\x02 \x01(\x03R\x06before\"\xb3\x01\n" +
+	"\x06before\x18\x02 \x01(\x03R\x06before\"\xdc\x01\n" +
 	"\x1fGetAdminMessageFeedbackResponse\x129\n" +
 	"\x05entry\x18\x01 \x01(\v2#.clara.v1.AdminMessageFeedbackEntryR\x05entry\x124\n" +
 	"\x05items\x18\x02 \x03(\v2\x1e.clara.v1.FeedbackSnapshotItemR\x05items\x12\x1f\n" +
 	"\vnext_before\x18\x03 \x01(\x03R\n" +
-	"nextBeforeB+Z)clara-cloud/internal/rpc/clara/v1;clarav1b\x06proto3"
+	"nextBefore\x12'\n" +
+	"\x0fexecution_error\x18\x04 \x01(\tR\x0eexecutionErrorB+Z)clara-cloud/internal/rpc/clara/v1;clarav1b\x06proto3"
 
 var (
 	file_clara_v1_feedback_proto_rawDescOnce sync.Once

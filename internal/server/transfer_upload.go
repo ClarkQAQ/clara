@@ -91,11 +91,19 @@ func (i transferUploadIntent) relayPlan(name string) (transferUploadPlan, error)
 	case "file":
 		route = "/files"
 		params.Set("path", name)
+	case "conversation_upload":
+		if i.Overwrite || i.Revision != "" {
+			return transferUploadPlan{}, fs.ErrInvalid
+		}
+		route = "/transfers/conversation-upload"
+		params.Set("path", name)
 	case "sticker":
 		route = "/library/stickers/file"
 		params.Set("path", name)
 	case "instructions":
 		route = "/library/instructions"
+	case "resident_instructions":
+		route = "/library/resident-instructions"
 	case "project_instructions":
 		route = "/library/project-instructions"
 		params.Set("project", i.Target.Project)
@@ -117,10 +125,11 @@ func (i transferUploadIntent) relayPlan(name string) (transferUploadPlan, error)
 	if i.Overwrite && (i.Target.Kind == "file" || i.Target.Kind == "sticker" || i.Target.Kind == "index") {
 		params.Set("overwrite", "1")
 	}
-	if _, err := i.expectedRevision(); err != nil {
+	revision, err := i.expectedRevision()
+	if err != nil {
 		return transferUploadPlan{}, err
 	}
-	if i.Revision != "" && (i.Target.Kind == "project_instructions" || i.Target.Kind == "memory" || i.Target.Kind == "index" && i.Overwrite) {
+	if revision != "" {
 		plan.Headers["If-Match"] = i.Revision
 	}
 	plan.URL = (&url.URL{Path: apipath.Prefix + route, RawQuery: params.Encode()}).String()
@@ -137,7 +146,7 @@ func (i transferUploadIntent) expectedRevision() (string, error) {
 			return "", errUploadRevisionRequired
 		}
 		return parseLibraryRevision(i.Revision)
-	case "memory", "project_instructions":
+	case "instructions", "resident_instructions", "memory", "project_instructions":
 		if i.Revision != "" {
 			return parseLibraryRevision(i.Revision)
 		}
@@ -213,10 +222,12 @@ func (s *Server) applyTransferUpload(ctx context.Context, account string, intent
 	switch intent.Target.Kind {
 	case "file":
 		parents = true
-	case "instructions", "project_instructions", "memory":
+	case "conversation_upload":
+		if intent.Overwrite || intent.Revision != "" {
+			return "", fs.ErrInvalid
+		}
+	case "instructions", "resident_instructions", "project_instructions", "memory":
 		overwrite = true
-	case "index":
-		// The store validates index content and directory permissions.
 	case "skills_zip", "sticker":
 		staged, err := blob.StageContent(ctx, reader, size)
 		if err != nil {
@@ -245,6 +256,28 @@ func (s *Server) applyTransferUpload(ctx context.Context, account string, intent
 		return "", fs.ErrPermission
 	}
 	return resolved.store.WriteStream(ctx, account, resolved.name, reader, 0600, parents, overwrite, revision)
+}
+
+func (s *Server) conversationUpload(w http.ResponseWriter, r *http.Request, account string) {
+	name := r.URL.Query().Get("path")
+	if !blob.IsConversationUploadPath(name) {
+		s.transferUploadError(w, r, fs.ErrInvalid)
+		return
+	}
+	if r.Method == http.MethodDelete {
+		if err := s.Blobs.RemoveStagedConversationFile(r.Context(), account, name); err != nil {
+			s.transferUploadError(w, r, err)
+			return
+		}
+		writeTransferUploadComplete(w, "")
+		return
+	}
+	revision, err := s.Blobs.Scope(blob.ConversationFiles).WriteStream(r.Context(), account, name, r.Body, 0600, false, false, "")
+	if err != nil {
+		s.transferUploadError(w, r, err)
+		return
+	}
+	writeTransferUploadComplete(w, revision)
 }
 
 func writeTransferUploadComplete(w http.ResponseWriter, revision string) {

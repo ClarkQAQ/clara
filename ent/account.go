@@ -86,13 +86,15 @@ type AccountEdges struct {
 	SidebarVersions *SidebarVersion `json:"sidebar_versions,omitempty"`
 	// SpecialFiles holds the value of the special_files edge.
 	SpecialFiles []*SpecialFile `json:"special_files,omitempty"`
+	// SSHKeys holds the value of the ssh_keys edge.
+	SSHKeys []*SSHKey `json:"ssh_keys,omitempty"`
 	// TrashItems holds the value of the trash_items edge.
 	TrashItems []*TrashItem `json:"trash_items,omitempty"`
 	// UsageMonths holds the value of the usage_months edge.
 	UsageMonths []*UsageMonth `json:"usage_months,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [23]bool
+	loadedTypes [24]bool
 }
 
 // AccountPreferencesOrErr returns the AccountPreferences value or an error if the edge
@@ -292,10 +294,19 @@ func (e AccountEdges) SpecialFilesOrErr() ([]*SpecialFile, error) {
 	return nil, &NotLoadedError{edge: "special_files"}
 }
 
+// SSHKeysOrErr returns the SSHKeys value or an error if the edge
+// was not loaded in eager-loading.
+func (e AccountEdges) SSHKeysOrErr() ([]*SSHKey, error) {
+	if e.loadedTypes[21] {
+		return e.SSHKeys, nil
+	}
+	return nil, &NotLoadedError{edge: "ssh_keys"}
+}
+
 // TrashItemsOrErr returns the TrashItems value or an error if the edge
 // was not loaded in eager-loading.
 func (e AccountEdges) TrashItemsOrErr() ([]*TrashItem, error) {
-	if e.loadedTypes[21] {
+	if e.loadedTypes[22] {
 		return e.TrashItems, nil
 	}
 	return nil, &NotLoadedError{edge: "trash_items"}
@@ -304,7 +315,7 @@ func (e AccountEdges) TrashItemsOrErr() ([]*TrashItem, error) {
 // UsageMonthsOrErr returns the UsageMonths value or an error if the edge
 // was not loaded in eager-loading.
 func (e AccountEdges) UsageMonthsOrErr() ([]*UsageMonth, error) {
-	if e.loadedTypes[22] {
+	if e.loadedTypes[23] {
 		return e.UsageMonths, nil
 	}
 	return nil, &NotLoadedError{edge: "usage_months"}
@@ -506,6 +517,11 @@ func (_m *Account) QuerySidebarVersions() *SidebarVersionQuery {
 // QuerySpecialFiles queries the "special_files" edge of the Account entity.
 func (_m *Account) QuerySpecialFiles() *SpecialFileQuery {
 	return NewAccountClient(_m.config).QuerySpecialFiles(_m)
+}
+
+// QuerySSHKeys queries the "ssh_keys" edge of the Account entity.
+func (_m *Account) QuerySSHKeys() *SSHKeyQuery {
+	return NewAccountClient(_m.config).QuerySSHKeys(_m)
 }
 
 // QueryTrashItems queries the "trash_items" edge of the Account entity.

@@ -84,7 +84,10 @@ func searchableBytes(body []byte) string {
 
 func (s *ScopedStore) updateNodeIndex(ctx context.Context, tx *ent.Tx, item *ent.File) error {
 	ctx = entstore.WithoutDebugLogging(ctx)
-	if s.kind == sharedSkillSnapshot {
+	if s.kind == sharedSkillSnapshot || s.kind == ConversationFiles {
+		return nil
+	}
+	if s.kind == Index && (item.Digest == nil || !fs.FileMode(item.Mode).IsRegular() || !entstore.IsIndexDocumentPath(string(item.Path))) {
 		return nil
 	}
 	if _, err := tx.StorageTerm.Delete().Where(storageterm.NodeIDEQ(item.ID)).Exec(ctx); err != nil {
@@ -138,6 +141,11 @@ func (s *Store) SearchNodes(ctx context.Context, actor string, roots []SearchRoo
 	if len(terms) > 32 {
 		return page, fs.ErrInvalid
 	}
+	for _, root := range roots {
+		if root.Scope == Index && root.Path != "/" && !entstore.IsIndexDocumentPath(root.Path) {
+			return page, fs.ErrInvalid
+		}
+	}
 	scope, err := json.Marshal(roots)
 	if err != nil {
 		return page, err
@@ -164,6 +172,9 @@ func (s *Store) SearchNodes(ctx context.Context, actor string, roots []SearchRoo
 			filters[i] = file.And(file.AccountIDEQ(root.Account), file.KindEQ(string(root.Scope)))
 			if root.Path != "/" {
 				filters[i] = file.And(filters[i], pathTree(root.Path))
+			}
+			if root.Scope == Index {
+				filters[i] = file.And(filters[i], entstore.IndexDocumentFile)
 			}
 			if root.Scope == Space && root.Account != actor {
 				filters[i] = file.And(filters[i], func(selector *sql.Selector) {
@@ -260,7 +271,8 @@ func searchExcerpt(body, query string, terms []string) string {
 func (s *Store) BackfillSearch(ctx context.Context) error {
 	ctx = entstore.WithoutDebugLogging(ctx)
 	for {
-		rows, err := s.db.File.Query().Where(file.SearchIndexedEQ(false)).WithBlob().Order(ent.Asc(file.FieldID)).Limit(50).All(ctx)
+		rows, err := s.db.File.Query().Where(file.SearchIndexedEQ(false),
+			file.Or(file.KindNEQ(string(Index)), entstore.IndexDocumentFile)).WithBlob().Order(ent.Asc(file.FieldID)).Limit(50).All(ctx)
 		if err != nil || len(rows) == 0 {
 			return err
 		}

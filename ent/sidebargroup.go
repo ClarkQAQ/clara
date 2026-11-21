@@ -35,6 +35,8 @@ type SidebarGroup struct {
 	Pinned bool `json:"pinned,omitempty"`
 	// WorkspaceAccess holds the value of the "workspace_access" field.
 	WorkspaceAccess bool `json:"workspace_access,omitempty"`
+	// WorkspaceFolderID holds the value of the "workspace_folder_id" field.
+	WorkspaceFolderID int64 `json:"workspace_folder_id,omitempty"`
 	// KnowledgeReferences holds the value of the "knowledge_references" field.
 	KnowledgeReferences jsontext.Value `json:"knowledge_references,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
@@ -72,7 +74,7 @@ func (*SidebarGroup) scanValues(columns []string) ([]any, error) {
 			values[i] = new([]byte)
 		case sidebargroup.FieldCollapsed, sidebargroup.FieldPinned, sidebargroup.FieldWorkspaceAccess:
 			values[i] = new(sql.NullBool)
-		case sidebargroup.FieldPosition:
+		case sidebargroup.FieldPosition, sidebargroup.FieldWorkspaceFolderID:
 			values[i] = new(sql.NullInt64)
 		case sidebargroup.FieldID, sidebargroup.FieldAccountID, sidebargroup.FieldTitle, sidebargroup.FieldIcon, sidebargroup.FieldColor:
 			values[i] = new(sql.NullString)
@@ -144,6 +146,12 @@ func (_m *SidebarGroup) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field workspace_access", values[i])
 			} else if value.Valid {
 				_m.WorkspaceAccess = value.Bool
+			}
+		case sidebargroup.FieldWorkspaceFolderID:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field workspace_folder_id", values[i])
+			} else if value.Valid {
+				_m.WorkspaceFolderID = value.Int64
 			}
 		case sidebargroup.FieldKnowledgeReferences:
 			if value, ok := values[i].(*[]byte); !ok {
@@ -217,6 +225,9 @@ func (_m *SidebarGroup) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("workspace_access=")
 	builder.WriteString(fmt.Sprintf("%v", _m.WorkspaceAccess))
+	builder.WriteString(", ")
+	builder.WriteString("workspace_folder_id=")
+	builder.WriteString(fmt.Sprintf("%v", _m.WorkspaceFolderID))
 	builder.WriteString(", ")
 	builder.WriteString("knowledge_references=")
 	builder.WriteString(fmt.Sprintf("%v", _m.KnowledgeReferences))

@@ -7,162 +7,482 @@ import (
 	"fmt"
 	"net"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"clara-cloud/ent"
+	"clara-cloud/ent/account"
 	"clara-cloud/ent/device"
+	"clara-cloud/ent/sshkey"
 	"clara-cloud/internal/db/entstore"
-	"clara-code/pkg/tool"
-	corefs "clara-code/pkg/tool/fs"
-	"clara-code/pkg/tool/fs/sftp"
-	"golang.org/x/crypto/ssh"
+	"clara-cloud/internal/secret"
 )
 
-var ErrInvalid = errors.New("invalid device configuration")
+var (
+	ErrInvalid         = errors.New("invalid device configuration")
+	ErrAliasExists     = errors.New("连接别名已存在")
+	ErrKeyInUse        = errors.New("SSH key is in use")
+	ErrKeyRequired     = errors.New("device needs an available SSH key")
+	ErrHostPinRequired = errors.New("SSH host fingerprint must be recorded before using this connection")
+	ErrDeviceInUse     = errors.New("jump host is in use")
+	ErrDeviceChanged   = errors.New("device configuration changed during probe")
+	ErrJumpUnavailable = errors.New("jump host is unavailable")
+)
 
 var aliasPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
 
 type Service struct {
-	DB         *entstore.Store
-	privateKey []byte
-	signer     ssh.Signer
+	DB  *entstore.Store
+	key *secret.Box
 }
 
 type Config struct {
 	AccountID, Alias, Address, Username, Fingerprint string
-	Enabled                                          bool
+	KeyID, JumpAlias                                 string
+	Enabled, PreserveJump, CreateOnly                bool
 }
 
-func New(database *entstore.Store, encoded string) (*Service, error) {
-	s := &Service{DB: database}
-	if encoded == "" {
-		return s, nil
-	}
-	var err error
-	s.privateKey, err = base64.StdEncoding.DecodeString(encoded)
-	if err != nil {
-		return nil, fmt.Errorf("invalid SSH private key encoding")
-	}
-	s.signer, err = ssh.ParsePrivateKey(s.privateKey)
-	if err != nil {
-		return nil, fmt.Errorf("invalid SSH private key")
-	}
-	return s, nil
+type endpoint struct {
+	Alias, Address, Username, Fingerprint string
+	PrivateKey                            []byte
+	RememberHost                          func(context.Context, string) error
 }
 
-func (s *Service) PublicKey() string {
-	if s.signer == nil {
-		return ""
+func New(database *entstore.Store, key *secret.Box) (*Service, error) {
+	if key == nil {
+		return nil, secret.ErrUnavailable
 	}
-	return strings.TrimSpace(string(ssh.MarshalAuthorizedKey(s.signer.PublicKey())))
+	return &Service{DB: database, key: key}, nil
+}
+
+func (s *Service) write(ctx context.Context, accountID string, run func(*ent.Tx) error) error {
+	return s.DB.Write(ctx, func(tx *ent.Tx) error {
+		owner, err := s.DB.LockAccount(ctx, tx, accountID)
+		if err != nil {
+			return err
+		}
+		if owner.Disabled {
+			return &ent.NotFoundError{}
+		}
+		return run(tx)
+	})
+}
+
+func validateAddress(value Config) error {
+	host, portText, err := net.SplitHostPort(value.Address)
+	port, portErr := strconv.Atoi(portText)
+	if err != nil || host == "" || strings.ContainsFunc(host, unicode.IsSpace) || strings.ContainsFunc(host, unicode.IsControl) ||
+		portErr != nil || port < 1 || port > 65535 || value.Username == "" || len(value.Username) > 128 ||
+		strings.ContainsFunc(value.Username, unicode.IsControl) {
+		return fmt.Errorf("%w: 请填写有效的主机、端口和 SSH 用户", ErrInvalid)
+	}
+	if value.Fingerprint != "" {
+		encoded, hasPrefix := strings.CutPrefix(value.Fingerprint, "SHA256:")
+		key, err := base64.RawStdEncoding.DecodeString(encoded)
+		if !hasPrefix || err != nil || len(key) != 32 {
+			return fmt.Errorf("%w: 服务器主机指纹必须使用 SHA256 格式", ErrInvalid)
+		}
+	}
+	return nil
+}
+
+func sameHostAddress(left, right string) bool {
+	leftHost, leftPort, leftErr := net.SplitHostPort(left)
+	rightHost, rightPort, rightErr := net.SplitHostPort(right)
+	leftNumber, leftPortErr := strconv.Atoi(leftPort)
+	rightNumber, rightPortErr := strconv.Atoi(rightPort)
+	return leftErr == nil && rightErr == nil && leftPortErr == nil && rightPortErr == nil &&
+		leftHost == rightHost && leftNumber == rightNumber
 }
 
 func (s *Service) Put(ctx context.Context, value Config) error {
 	if !aliasPattern.MatchString(value.Alias) {
 		return fmt.Errorf("%w: invalid device alias", ErrInvalid)
 	}
-	if !value.Enabled && value.Address == "" {
-		return s.DB.Device.Update().Where(device.AccountIDEQ(value.AccountID), device.AliasEQ(value.Alias)).
-			SetEnabled(false).Exec(ctx)
+	if !value.CreateOnly && !value.Enabled && value.Address == "" {
+		return s.SetEnabled(ctx, value.AccountID, value.Alias, false)
 	}
-	host, portText, err := net.SplitHostPort(value.Address)
-	port, portErr := strconv.Atoi(portText)
-	key, keyErr := base64.RawStdEncoding.DecodeString(strings.TrimPrefix(value.Fingerprint, "SHA256:"))
-	if err != nil || host == "" || portErr != nil || port < 1 || port > 65535 || value.Username == "" ||
-		len(value.Username) > 128 || !strings.HasPrefix(value.Fingerprint, "SHA256:") || keyErr != nil || len(key) != 32 {
-		return fmt.Errorf("%w: provide host:port, username and a trusted SHA256 host fingerprint", ErrInvalid)
+	if err := validateAddress(value); err != nil {
+		return err
 	}
-	return s.DB.Device.Create().SetAccountID(value.AccountID).SetAlias(value.Alias).
-		SetAddress(value.Address).SetUsername(value.Username).SetFingerprint(value.Fingerprint).SetEnabled(value.Enabled).
-		OnConflictColumns(device.FieldAccountID, device.FieldAlias).Update(func(update *ent.DeviceUpsert) {
-		update.SetAddress(value.Address).SetUsername(value.Username).SetFingerprint(value.Fingerprint).
-			SetEnabled(value.Enabled).SetCheckedAt(0).SetConnected(false)
-	}).Exec(ctx)
+	return s.write(ctx, value.AccountID, func(tx *ent.Tx) error {
+		current, err := tx.Device.Query().Where(device.AccountIDEQ(value.AccountID), device.AliasEQ(value.Alias)).Only(ctx)
+		if err != nil && !ent.IsNotFound(err) {
+			return err
+		}
+		if current != nil {
+			if value.CreateOnly {
+				return ErrAliasExists
+			}
+			if value.PreserveJump {
+				value.JumpAlias = current.JumpAlias
+			}
+			if value.KeyID == "" {
+				value.KeyID = current.KeyID
+			}
+			if value.Fingerprint == "" && sameHostAddress(value.Address, current.Address) {
+				value.Fingerprint = current.Fingerprint
+			}
+		} else if value.KeyID == "" {
+			key, err := publicKeys(tx.SSHKey.Query(), value.AccountID).First(ctx)
+			if ent.IsNotFound(err) {
+				key, err = s.createKey(ctx, tx, value.AccountID, defaultKeyName)
+			}
+			if err != nil {
+				return err
+			}
+			value.KeyID = key.ID
+		}
+		if err := validateLinks(ctx, tx, value); err != nil {
+			return err
+		}
+		if current == nil {
+			return tx.Device.Create().SetAccountID(value.AccountID).SetAlias(value.Alias).
+				SetAddress(value.Address).SetUsername(value.Username).SetFingerprint(value.Fingerprint).
+				SetKeyID(value.KeyID).SetJumpAlias(value.JumpAlias).
+				SetEnabled(value.Enabled).Exec(ctx)
+		}
+		if current.Address == value.Address && current.Username == value.Username && current.Fingerprint == value.Fingerprint &&
+			current.KeyID == value.KeyID && current.JumpAlias == value.JumpAlias {
+			return setEnabled(ctx, tx, current, value.Enabled)
+		}
+		if err := tx.Device.UpdateOneID(current.ID).SetAddress(value.Address).SetUsername(value.Username).SetFingerprint(value.Fingerprint).
+			SetKeyID(value.KeyID).SetJumpAlias(value.JumpAlias).SetEnabled(value.Enabled).
+			SetCheckedAt(0).SetConnected(false).SetProbeFailure("").SetProbeFailureAlias("").AddRevision(1).Exec(ctx); err != nil {
+			return err
+		}
+		return invalidateDependents(ctx, tx, current)
+	})
 }
 
-func (s *Service) List(ctx context.Context, account string) ([]*ent.Device, error) {
-	return s.DB.Device.Query().Where(device.AccountIDEQ(account)).Order(device.ByAlias()).All(ctx)
+func validateLinks(ctx context.Context, tx *ent.Tx, value Config) error {
+	if value.KeyID == "" {
+		if value.Enabled {
+			return ErrKeyRequired
+		}
+	} else {
+		keyExists, err := tx.SSHKey.Query().Where(sshkey.AccountIDEQ(value.AccountID), sshkey.IDEQ(value.KeyID)).Exist(ctx)
+		if err != nil {
+			return err
+		}
+		if !keyExists {
+			return ErrKeyRequired
+		}
+	}
+	if value.JumpAlias == "" {
+		return nil
+	}
+	devices, err := tx.Device.Query().Where(device.AccountIDEQ(value.AccountID)).
+		Select(device.FieldAlias, device.FieldJumpAlias).All(ctx)
+	if err != nil {
+		return err
+	}
+	graph := devicesByAlias(devices)
+	graph[value.Alias] = &ent.Device{Alias: value.Alias, JumpAlias: value.JumpAlias}
+	_, err = connectionPath(graph, value.Alias)
+	return err
 }
 
-// EnabledAliases exposes only the workspace names the account's Clara can use.
-func (s *Service) EnabledAliases(ctx context.Context, account string) ([]string, error) {
-	if s == nil || s.signer == nil {
+func devicesByAlias(devices []*ent.Device) map[string]*ent.Device {
+	graph := make(map[string]*ent.Device, len(devices))
+	for _, item := range devices {
+		graph[item.Alias] = item
+	}
+	return graph
+}
+
+func connectionPath(graph map[string]*ent.Device, alias string) ([]*ent.Device, error) {
+	var path []*ent.Device
+	seen := make(map[string]bool)
+	for alias != "" {
+		if seen[alias] {
+			return nil, &connectionError{stage: "configuration", alias: alias,
+				err: fmt.Errorf("%w: SSH 连接形成循环跳转", ErrInvalid)}
+		}
+		seen[alias] = true
+		item := graph[alias]
+		if item == nil {
+			return nil, &connectionError{stage: "configuration", alias: alias, err: ErrJumpUnavailable}
+		}
+		path = append(path, item)
+		alias = item.JumpAlias
+	}
+	slices.Reverse(path)
+	return path, nil
+}
+
+func downstreamDevices(devices []*ent.Device, alias string) []*ent.Device {
+	children := make(map[string][]*ent.Device)
+	for _, item := range devices {
+		children[item.JumpAlias] = append(children[item.JumpAlias], item)
+	}
+	seen := map[string]bool{alias: true}
+	queue := []string{alias}
+	var downstream []*ent.Device
+	for index := 0; index < len(queue); index++ {
+		for _, child := range children[queue[index]] {
+			if seen[child.Alias] {
+				continue
+			}
+			seen[child.Alias] = true
+			downstream = append(downstream, child)
+			queue = append(queue, child.Alias)
+		}
+	}
+	return downstream
+}
+
+func (s *Service) SetEnabled(ctx context.Context, accountID, alias string, enabled bool) error {
+	return s.write(ctx, accountID, func(tx *ent.Tx) error {
+		item, err := tx.Device.Query().Where(device.AccountIDEQ(accountID), device.AliasEQ(alias)).Only(ctx)
+		if err != nil {
+			return err
+		}
+		return setEnabled(ctx, tx, item, enabled)
+	})
+}
+
+func setEnabled(ctx context.Context, tx *ent.Tx, item *ent.Device, enabled bool) error {
+	if enabled && item.KeyID == "" {
+		return ErrKeyRequired
+	}
+	if item.Enabled == enabled {
+		return nil
+	}
+	if err := tx.Device.UpdateOneID(item.ID).SetEnabled(enabled).AddRevision(1).Exec(ctx); err != nil {
+		return err
+	}
+	return invalidateDependents(ctx, tx, item)
+}
+
+func invalidateDependents(ctx context.Context, tx *ent.Tx, item *ent.Device) error {
+	devices, err := tx.Device.Query().Where(device.AccountIDEQ(item.AccountID), device.JumpAliasNEQ("")).
+		Select(device.FieldID, device.FieldAlias, device.FieldJumpAlias).All(ctx)
+	if err != nil {
+		return err
+	}
+	dependents := downstreamDevices(devices, item.Alias)
+	if len(dependents) == 0 {
+		return nil
+	}
+	ids := make([]int64, 0, len(dependents))
+	for _, dependent := range dependents {
+		ids = append(ids, dependent.ID)
+	}
+	return tx.Device.Update().Where(device.AccountIDEQ(item.AccountID), device.IDIn(ids...)).
+		SetCheckedAt(0).SetConnected(false).SetProbeFailure("").SetProbeFailureAlias("").AddRevision(1).Exec(ctx)
+}
+
+func (s *Service) Delete(ctx context.Context, accountID, alias string) error {
+	return s.write(ctx, accountID, func(tx *ent.Tx) error {
+		item, err := tx.Device.Query().Where(device.AccountIDEQ(accountID), device.AliasEQ(alias)).Only(ctx)
+		if err != nil {
+			return err
+		}
+		inUse, err := tx.Device.Query().Where(device.AccountIDEQ(accountID), device.JumpAliasEQ(alias)).Exist(ctx)
+		if err != nil {
+			return err
+		}
+		if inUse {
+			return ErrDeviceInUse
+		}
+		return tx.Device.DeleteOneID(item.ID).Exec(ctx)
+	})
+}
+
+func (s *Service) ListWithKeys(ctx context.Context, accountID string) ([]*ent.Device, []*ent.SSHKey, error) {
+	var devices []*ent.Device
+	var keys []*ent.SSHKey
+	loadDevices := func(tx *ent.Tx) error {
+		var err error
+		devices, err = tx.Device.Query().Where(device.AccountIDEQ(accountID)).Order(device.ByAlias()).All(ctx)
+		return err
+	}
+	err := s.DB.Read(ctx, func(tx *ent.Tx) error {
+		var err error
+		keys, err = publicKeys(tx.SSHKey.Query(), accountID).All(ctx)
+		if err != nil || len(keys) == 0 {
+			return err
+		}
+		return loadDevices(tx)
+	})
+	if err == nil && len(keys) == 0 {
+		err = s.write(ctx, accountID, func(tx *ent.Tx) error {
+			var err error
+			keys, err = s.ensureKeys(ctx, tx, accountID)
+			if err != nil {
+				return err
+			}
+			return loadDevices(tx)
+		})
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, item := range devices {
+		if item.KeyID == "" {
+			item.CheckedAt = 0
+			item.Connected = false
+			item.ProbeFailure = ""
+			item.ProbeFailureAlias = ""
+		}
+	}
+	return devices, keys, nil
+}
+
+// EnabledAliases exposes the account's enabled SSH workspaces.
+func (s *Service) EnabledAliases(ctx context.Context, accountID string) ([]string, error) {
+	return s.enabledAliases(ctx, accountID, false)
+}
+
+// EnabledPinnedAliases only includes routes with a saved host fingerprint at every hop.
+func (s *Service) EnabledPinnedAliases(ctx context.Context, accountID string) ([]string, error) {
+	return s.enabledAliases(ctx, accountID, true)
+}
+
+func (s *Service) enabledAliases(ctx context.Context, accountID string, requirePin bool) ([]string, error) {
+	if s == nil {
 		return nil, nil
 	}
-	devices, err := s.DB.Device.Query().Where(device.AccountIDEQ(account), device.EnabledEQ(true)).
-		Order(device.ByAlias()).Select(device.FieldAlias).All(ctx)
+	query := s.DB.Device.Query().Where(device.AccountIDEQ(accountID), device.EnabledEQ(true),
+		device.KeyIDNEQ(""), device.HasAccountWith(account.DisabledEQ(false)))
+	if requirePin {
+		query.Where(device.FingerprintNEQ(""))
+	}
+	devices, err := query.
+		Select(device.FieldAlias, device.FieldJumpAlias).All(ctx)
 	if err != nil {
 		return nil, err
 	}
 	var aliases []string
-	for _, device := range devices {
-		aliases = append(aliases, device.Alias)
+	for _, item := range downstreamDevices(devices, "") {
+		aliases = append(aliases, item.Alias)
 	}
+	slices.Sort(aliases)
 	return aliases, nil
 }
 
-func (s *Service) enabled(ctx context.Context, account, alias string) (*ent.Device, error) {
-	return s.DB.Device.Query().Where(device.AccountIDEQ(account), device.AliasEQ(alias), device.EnabledEQ(true)).Only(ctx)
+func (s *Service) target(ctx context.Context, accountID, alias string) ([]endpoint, error) {
+	_, route, err := s.resolve(ctx, accountID, alias, false)
+	return route, err
 }
 
-func (s *Service) target(ctx context.Context, account, alias string) (*ent.Device, ssh.HostKeyCallback, error) {
-	if s == nil || s.signer == nil {
-		return nil, nil, fmt.Errorf("deployment SSH key is unavailable")
+func (s *Service) resolve(ctx context.Context, accountID, alias string, allowDisabledTarget bool) (*ent.Device, []endpoint, error) {
+	if s == nil {
+		return nil, nil, &ent.NotFoundError{}
 	}
-	value, err := s.enabled(ctx, account, alias)
-	if err != nil {
-		return value, nil, err
-	}
-	verify := func(_ string, _ net.Addr, key ssh.PublicKey) error {
-		if ssh.FingerprintSHA256(key) != value.Fingerprint {
-			return fmt.Errorf("SSH host key does not match the trusted fingerprint")
+	var item *ent.Device
+	var route []endpoint
+	err := s.DB.Read(ctx, func(tx *ent.Tx) error {
+		devices, err := tx.Device.Query().Where(device.AccountIDEQ(accountID),
+			device.HasAccountWith(account.DisabledEQ(false))).All(ctx)
+		if err != nil {
+			return err
+		}
+		graph := devicesByAlias(devices)
+		item = graph[alias]
+		if item == nil || (!item.Enabled && !allowDisabledTarget) {
+			return &ent.NotFoundError{}
+		}
+		path, err := connectionPath(graph, alias)
+		if err != nil {
+			return err
+		}
+		for _, hop := range path {
+			if !hop.Enabled && hop != item {
+				return &connectionError{stage: "configuration", alias: hop.Alias, err: ErrJumpUnavailable}
+			}
+			next, err := s.endpoint(ctx, tx, hop)
+			if errors.Is(err, ErrKeyRequired) {
+				return &connectionError{stage: "configuration", alias: hop.Alias, err: err}
+			}
+			if err != nil {
+				return err
+			}
+			route = append(route, next)
 		}
 		return nil
-	}
-	return value, verify, nil
+	})
+	return item, route, err
 }
 
-func (s *Service) Runner(ctx context.Context, account, alias string) (tool.Runner, error) {
-	value, verify, err := s.target(ctx, account, alias)
-	if err != nil {
-		return nil, err
+func (s *Service) endpoint(ctx context.Context, tx *ent.Tx, item *ent.Device) (endpoint, error) {
+	if item.KeyID == "" {
+		return endpoint{}, ErrKeyRequired
 	}
-	return tool.NewSSH(tool.SSHConfig{Address: value.Address, User: value.Username, PrivateKey: s.privateKey, HostKeyCallback: verify, Timeout: 10 * time.Second})
+	key, err := tx.SSHKey.Query().Where(sshkey.AccountIDEQ(item.AccountID), sshkey.IDEQ(item.KeyID)).
+		Select(sshkey.FieldPrivateKey).Only(ctx)
+	if ent.IsNotFound(err) {
+		return endpoint{}, ErrKeyRequired
+	}
+	if err != nil {
+		return endpoint{}, err
+	}
+	private, err := s.key.OpenText(keyScope(item.AccountID, item.KeyID), key.PrivateKey)
+	if err != nil {
+		return endpoint{}, ErrKeyRequired
+	}
+	return endpoint{
+		Alias: item.Alias, Address: item.Address, Username: item.Username,
+		Fingerprint: item.Fingerprint, PrivateKey: []byte(private),
+		RememberHost: func(ctx context.Context, fingerprint string) error {
+			return s.rememberHostFingerprint(ctx, item, fingerprint)
+		},
+	}, nil
 }
 
-func (s *Service) Files(ctx context.Context, account, alias string) (corefs.FS, func() error, error) {
-	value, verify, err := s.target(ctx, account, alias)
-	if err != nil {
-		return nil, nil, err
-	}
-	files, err := sftp.Dial(ctx, sftp.Config{Address: value.Address, User: value.Username, PrivateKey: s.privateKey, HostKeyCallback: verify, Root: "/", Timeout: 10 * time.Second})
-	if err != nil {
-		return nil, nil, err
-	}
-	stop := context.AfterFunc(ctx, func() { _ = files.Close() })
-	return files, func() error { stop(); return files.Close() }, nil
+func (s *Service) rememberHostFingerprint(ctx context.Context, item *ent.Device, fingerprint string) error {
+	return s.write(ctx, item.AccountID, func(tx *ent.Tx) error {
+		current, err := tx.Device.Query().Where(device.AccountIDEQ(item.AccountID), device.IDEQ(item.ID),
+			device.RevisionEQ(item.Revision)).Select(device.FieldFingerprint).Only(ctx)
+		if ent.IsNotFound(err) {
+			return ErrDeviceChanged
+		}
+		if err != nil {
+			return err
+		}
+		if current.Fingerprint != "" {
+			return checkHostFingerprint(current.Fingerprint, fingerprint)
+		}
+		return tx.Device.UpdateOneID(item.ID).SetFingerprint(fingerprint).Exec(ctx)
+	})
 }
 
-func (s *Service) Probe(ctx context.Context, account, alias string) (bool, error) {
-	item, err := s.enabled(ctx, account, alias)
-	if err != nil {
-		return false, err
+func (s *Service) Probe(ctx context.Context, accountID, alias string) (bool, string, string, error) {
+	item, route, check := s.resolve(ctx, accountID, alias, true)
+	if check != nil {
+		var config *connectionError
+		if !errors.As(check, &config) {
+			return false, "", "", check
+		}
+	} else {
+		probe, cancel := context.WithTimeout(ctx, 12*time.Second)
+		defer cancel()
+		_, close, err := files(probe, route)
+		check = err
+		if close != nil {
+			_ = close()
+		}
 	}
-	probe, cancel := context.WithTimeout(ctx, 12*time.Second)
-	defer cancel()
-	_, close, check := s.Files(probe, account, alias)
-	if close != nil {
-		_ = close()
+	if err := ctx.Err(); err != nil {
+		return false, "", "", err
 	}
-	up := check == nil
-	if ctx.Err() != nil {
-		return false, ctx.Err()
+	connected := check == nil
+	var failure, failureAlias string
+	if !connected {
+		failure, failureAlias = failureDetails(check)
 	}
-	err = s.DB.Device.Update().Where(device.IDEQ(item.ID), device.AccountIDEQ(account),
-		device.AliasEQ(alias), device.EnabledEQ(true), device.AddressEQ(item.Address),
-		device.FingerprintEQ(item.Fingerprint), device.UsernameEQ(item.Username)).
-		SetCheckedAt(time.Now().UnixMilli()).SetConnected(up).Exec(ctx)
-	return up, err
+	err := s.DB.Write(ctx, func(tx *ent.Tx) error {
+		count, err := tx.Device.Update().Where(device.IDEQ(item.ID), device.RevisionEQ(item.Revision)).
+			SetCheckedAt(time.Now().UnixMilli()).SetConnected(connected).
+			SetProbeFailure(failure).SetProbeFailureAlias(failureAlias).Save(ctx)
+		if err == nil && count == 0 {
+			return ErrDeviceChanged
+		}
+		return err
+	})
+	return connected, failure, failureAlias, err
 }

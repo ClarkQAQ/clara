@@ -109,6 +109,8 @@ message Preferences {
   ComposerSettings composer = 5;
   // 消息编辑器设置当前版本。
   int64 composer_version = 6;
+  // 上次确认删除对话时是否选择同时删除文件。
+  bool delete_conversation_files = 7;
 }
 
 // 按版本替换外观设置。
@@ -129,6 +131,8 @@ message UpdateSidebarSettingsRequest {
 
 // 用于组织会话和配置项目工作空间的侧栏分组。
 message SidebarGroup {
+  reserved 9;
+  reserved "workspace_access";
   // 分组 ID。创建分组时留空。
   string id = 1;
   // 分组标题，去除首尾空白后不能为空，最多 80 个 Unicode 字符。
@@ -145,10 +149,12 @@ message SidebarGroup {
   optional string instructions = 7 [deprecated = true];
   // 分组是否置顶。更新时省略则保留原值。
   optional bool pinned = 8;
-  // 分组会话是否可访问账号工作空间。更新时省略则保留原值。
-  optional bool workspace_access = 9;
   // 更新时省略则保留项目关联的空间。传空列表则清除。
   ProjectKnowledgeSources knowledge_sources = 10;
+  // 项目工作目录的文件条目 ID。更新时省略则保留原值。
+  optional string folder_entry_id = 11;
+  // 项目工作目录在「文件」中的路径。由服务端填写。
+  string folder_path = 12;
 }
 
 // 读取当前账号的分组状态。

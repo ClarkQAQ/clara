@@ -16,7 +16,7 @@ func WithConversationTitleRequest(ctx context.Context) context.Context {
 type handlerTransport struct{ handler http.Handler }
 
 func (t handlerTransport) RoundTrip(request *http.Request) (*http.Response, error) {
-	ctx, cancel := context.WithCancel(request.Context())
+	ctx, cancel := context.WithCancel(beginFailureRequest(request.Context()))
 	reader, writer := io.Pipe()
 	result := make(chan *http.Response, 1)
 	body := &transportBody{PipeReader: reader, cancel: cancel}

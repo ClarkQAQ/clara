@@ -18,6 +18,7 @@ const (
 	feedbackNone int64 = iota
 	feedbackPositive
 	feedbackNegative
+	feedbackExecutionError
 )
 
 type feedbackEvent struct {
@@ -86,6 +87,13 @@ func (s *Service) SetMessageFeedback(ctx context.Context, account, conversation,
 		return 0, err
 	}
 	return revision, nil
+}
+
+func recordExecutionFeedback(ctx context.Context, tx *ent.Tx, chat *ent.Conversation, change *ent.Event, detail string) error {
+	return tx.MessageFeedback.Create().SetID(change.ID).SetAccountID(chat.AccountID).SetConversationID(chat.ID).
+		SetConversationTitle("").SetTurnID(change.TurnID).SetFeedback(feedbackExecutionError).SetExecutionError(detail).
+		SetCreatedAt(change.CreatedAt).SetUpdatedAt(change.CreatedAt).
+		OnConflictColumns(messagefeedback.FieldTurnID).Ignore().Exec(ctx)
 }
 
 type feedbackSnapshot struct {

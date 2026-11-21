@@ -79,6 +79,16 @@ func Fingerprint(v string) predicate.Device {
 	return predicate.Device(sql.FieldEQ(FieldFingerprint, v))
 }
 
+// KeyID applies equality check predicate on the "key_id" field. It's identical to KeyIDEQ.
+func KeyID(v string) predicate.Device {
+	return predicate.Device(sql.FieldEQ(FieldKeyID, v))
+}
+
+// JumpAlias applies equality check predicate on the "jump_alias" field. It's identical to JumpAliasEQ.
+func JumpAlias(v string) predicate.Device {
+	return predicate.Device(sql.FieldEQ(FieldJumpAlias, v))
+}
+
 // Enabled applies equality check predicate on the "enabled" field. It's identical to EnabledEQ.
 func Enabled(v bool) predicate.Device {
 	return predicate.Device(sql.FieldEQ(FieldEnabled, v))
@@ -92,6 +102,21 @@ func CheckedAt(v int64) predicate.Device {
 // Connected applies equality check predicate on the "connected" field. It's identical to ConnectedEQ.
 func Connected(v bool) predicate.Device {
 	return predicate.Device(sql.FieldEQ(FieldConnected, v))
+}
+
+// ProbeFailure applies equality check predicate on the "probe_failure" field. It's identical to ProbeFailureEQ.
+func ProbeFailure(v string) predicate.Device {
+	return predicate.Device(sql.FieldEQ(FieldProbeFailure, v))
+}
+
+// ProbeFailureAlias applies equality check predicate on the "probe_failure_alias" field. It's identical to ProbeFailureAliasEQ.
+func ProbeFailureAlias(v string) predicate.Device {
+	return predicate.Device(sql.FieldEQ(FieldProbeFailureAlias, v))
+}
+
+// Revision applies equality check predicate on the "revision" field. It's identical to RevisionEQ.
+func Revision(v int64) predicate.Device {
+	return predicate.Device(sql.FieldEQ(FieldRevision, v))
 }
 
 // AccountIDEQ applies the EQ predicate on the "account_id" field.
@@ -419,6 +444,136 @@ func FingerprintContainsFold(v string) predicate.Device {
 	return predicate.Device(sql.FieldContainsFold(FieldFingerprint, v))
 }
 
+// KeyIDEQ applies the EQ predicate on the "key_id" field.
+func KeyIDEQ(v string) predicate.Device {
+	return predicate.Device(sql.FieldEQ(FieldKeyID, v))
+}
+
+// KeyIDNEQ applies the NEQ predicate on the "key_id" field.
+func KeyIDNEQ(v string) predicate.Device {
+	return predicate.Device(sql.FieldNEQ(FieldKeyID, v))
+}
+
+// KeyIDIn applies the In predicate on the "key_id" field.
+func KeyIDIn(vs ...string) predicate.Device {
+	return predicate.Device(sql.FieldIn(FieldKeyID, vs...))
+}
+
+// KeyIDNotIn applies the NotIn predicate on the "key_id" field.
+func KeyIDNotIn(vs ...string) predicate.Device {
+	return predicate.Device(sql.FieldNotIn(FieldKeyID, vs...))
+}
+
+// KeyIDGT applies the GT predicate on the "key_id" field.
+func KeyIDGT(v string) predicate.Device {
+	return predicate.Device(sql.FieldGT(FieldKeyID, v))
+}
+
+// KeyIDGTE applies the GTE predicate on the "key_id" field.
+func KeyIDGTE(v string) predicate.Device {
+	return predicate.Device(sql.FieldGTE(FieldKeyID, v))
+}
+
+// KeyIDLT applies the LT predicate on the "key_id" field.
+func KeyIDLT(v string) predicate.Device {
+	return predicate.Device(sql.FieldLT(FieldKeyID, v))
+}
+
+// KeyIDLTE applies the LTE predicate on the "key_id" field.
+func KeyIDLTE(v string) predicate.Device {
+	return predicate.Device(sql.FieldLTE(FieldKeyID, v))
+}
+
+// KeyIDContains applies the Contains predicate on the "key_id" field.
+func KeyIDContains(v string) predicate.Device {
+	return predicate.Device(sql.FieldContains(FieldKeyID, v))
+}
+
+// KeyIDHasPrefix applies the HasPrefix predicate on the "key_id" field.
+func KeyIDHasPrefix(v string) predicate.Device {
+	return predicate.Device(sql.FieldHasPrefix(FieldKeyID, v))
+}
+
+// KeyIDHasSuffix applies the HasSuffix predicate on the "key_id" field.
+func KeyIDHasSuffix(v string) predicate.Device {
+	return predicate.Device(sql.FieldHasSuffix(FieldKeyID, v))
+}
+
+// KeyIDEqualFold applies the EqualFold predicate on the "key_id" field.
+func KeyIDEqualFold(v string) predicate.Device {
+	return predicate.Device(sql.FieldEqualFold(FieldKeyID, v))
+}
+
+// KeyIDContainsFold applies the ContainsFold predicate on the "key_id" field.
+func KeyIDContainsFold(v string) predicate.Device {
+	return predicate.Device(sql.FieldContainsFold(FieldKeyID, v))
+}
+
+// JumpAliasEQ applies the EQ predicate on the "jump_alias" field.
+func JumpAliasEQ(v string) predicate.Device {
+	return predicate.Device(sql.FieldEQ(FieldJumpAlias, v))
+}
+
+// JumpAliasNEQ applies the NEQ predicate on the "jump_alias" field.
+func JumpAliasNEQ(v string) predicate.Device {
+	return predicate.Device(sql.FieldNEQ(FieldJumpAlias, v))
+}
+
+// JumpAliasIn applies the In predicate on the "jump_alias" field.
+func JumpAliasIn(vs ...string) predicate.Device {
+	return predicate.Device(sql.FieldIn(FieldJumpAlias, vs...))
+}
+
+// JumpAliasNotIn applies the NotIn predicate on the "jump_alias" field.
+func JumpAliasNotIn(vs ...string) predicate.Device {
+	return predicate.Device(sql.FieldNotIn(FieldJumpAlias, vs...))
+}
+
+// JumpAliasGT applies the GT predicate on the "jump_alias" field.
+func JumpAliasGT(v string) predicate.Device {
+	return predicate.Device(sql.FieldGT(FieldJumpAlias, v))
+}
+
+// JumpAliasGTE applies the GTE predicate on the "jump_alias" field.
+func JumpAliasGTE(v string) predicate.Device {
+	return predicate.Device(sql.FieldGTE(FieldJumpAlias, v))
+}
+
+// JumpAliasLT applies the LT predicate on the "jump_alias" field.
+func JumpAliasLT(v string) predicate.Device {
+	return predicate.Device(sql.FieldLT(FieldJumpAlias, v))
+}
+
+// JumpAliasLTE applies the LTE predicate on the "jump_alias" field.
+func JumpAliasLTE(v string) predicate.Device {
+	return predicate.Device(sql.FieldLTE(FieldJumpAlias, v))
+}
+
+// JumpAliasContains applies the Contains predicate on the "jump_alias" field.
+func JumpAliasContains(v string) predicate.Device {
+	return predicate.Device(sql.FieldContains(FieldJumpAlias, v))
+}
+
+// JumpAliasHasPrefix applies the HasPrefix predicate on the "jump_alias" field.
+func JumpAliasHasPrefix(v string) predicate.Device {
+	return predicate.Device(sql.FieldHasPrefix(FieldJumpAlias, v))
+}
+
+// JumpAliasHasSuffix applies the HasSuffix predicate on the "jump_alias" field.
+func JumpAliasHasSuffix(v string) predicate.Device {
+	return predicate.Device(sql.FieldHasSuffix(FieldJumpAlias, v))
+}
+
+// JumpAliasEqualFold applies the EqualFold predicate on the "jump_alias" field.
+func JumpAliasEqualFold(v string) predicate.Device {
+	return predicate.Device(sql.FieldEqualFold(FieldJumpAlias, v))
+}
+
+// JumpAliasContainsFold applies the ContainsFold predicate on the "jump_alias" field.
+func JumpAliasContainsFold(v string) predicate.Device {
+	return predicate.Device(sql.FieldContainsFold(FieldJumpAlias, v))
+}
+
 // EnabledEQ applies the EQ predicate on the "enabled" field.
 func EnabledEQ(v bool) predicate.Device {
 	return predicate.Device(sql.FieldEQ(FieldEnabled, v))
@@ -477,6 +632,176 @@ func ConnectedEQ(v bool) predicate.Device {
 // ConnectedNEQ applies the NEQ predicate on the "connected" field.
 func ConnectedNEQ(v bool) predicate.Device {
 	return predicate.Device(sql.FieldNEQ(FieldConnected, v))
+}
+
+// ProbeFailureEQ applies the EQ predicate on the "probe_failure" field.
+func ProbeFailureEQ(v string) predicate.Device {
+	return predicate.Device(sql.FieldEQ(FieldProbeFailure, v))
+}
+
+// ProbeFailureNEQ applies the NEQ predicate on the "probe_failure" field.
+func ProbeFailureNEQ(v string) predicate.Device {
+	return predicate.Device(sql.FieldNEQ(FieldProbeFailure, v))
+}
+
+// ProbeFailureIn applies the In predicate on the "probe_failure" field.
+func ProbeFailureIn(vs ...string) predicate.Device {
+	return predicate.Device(sql.FieldIn(FieldProbeFailure, vs...))
+}
+
+// ProbeFailureNotIn applies the NotIn predicate on the "probe_failure" field.
+func ProbeFailureNotIn(vs ...string) predicate.Device {
+	return predicate.Device(sql.FieldNotIn(FieldProbeFailure, vs...))
+}
+
+// ProbeFailureGT applies the GT predicate on the "probe_failure" field.
+func ProbeFailureGT(v string) predicate.Device {
+	return predicate.Device(sql.FieldGT(FieldProbeFailure, v))
+}
+
+// ProbeFailureGTE applies the GTE predicate on the "probe_failure" field.
+func ProbeFailureGTE(v string) predicate.Device {
+	return predicate.Device(sql.FieldGTE(FieldProbeFailure, v))
+}
+
+// ProbeFailureLT applies the LT predicate on the "probe_failure" field.
+func ProbeFailureLT(v string) predicate.Device {
+	return predicate.Device(sql.FieldLT(FieldProbeFailure, v))
+}
+
+// ProbeFailureLTE applies the LTE predicate on the "probe_failure" field.
+func ProbeFailureLTE(v string) predicate.Device {
+	return predicate.Device(sql.FieldLTE(FieldProbeFailure, v))
+}
+
+// ProbeFailureContains applies the Contains predicate on the "probe_failure" field.
+func ProbeFailureContains(v string) predicate.Device {
+	return predicate.Device(sql.FieldContains(FieldProbeFailure, v))
+}
+
+// ProbeFailureHasPrefix applies the HasPrefix predicate on the "probe_failure" field.
+func ProbeFailureHasPrefix(v string) predicate.Device {
+	return predicate.Device(sql.FieldHasPrefix(FieldProbeFailure, v))
+}
+
+// ProbeFailureHasSuffix applies the HasSuffix predicate on the "probe_failure" field.
+func ProbeFailureHasSuffix(v string) predicate.Device {
+	return predicate.Device(sql.FieldHasSuffix(FieldProbeFailure, v))
+}
+
+// ProbeFailureEqualFold applies the EqualFold predicate on the "probe_failure" field.
+func ProbeFailureEqualFold(v string) predicate.Device {
+	return predicate.Device(sql.FieldEqualFold(FieldProbeFailure, v))
+}
+
+// ProbeFailureContainsFold applies the ContainsFold predicate on the "probe_failure" field.
+func ProbeFailureContainsFold(v string) predicate.Device {
+	return predicate.Device(sql.FieldContainsFold(FieldProbeFailure, v))
+}
+
+// ProbeFailureAliasEQ applies the EQ predicate on the "probe_failure_alias" field.
+func ProbeFailureAliasEQ(v string) predicate.Device {
+	return predicate.Device(sql.FieldEQ(FieldProbeFailureAlias, v))
+}
+
+// ProbeFailureAliasNEQ applies the NEQ predicate on the "probe_failure_alias" field.
+func ProbeFailureAliasNEQ(v string) predicate.Device {
+	return predicate.Device(sql.FieldNEQ(FieldProbeFailureAlias, v))
+}
+
+// ProbeFailureAliasIn applies the In predicate on the "probe_failure_alias" field.
+func ProbeFailureAliasIn(vs ...string) predicate.Device {
+	return predicate.Device(sql.FieldIn(FieldProbeFailureAlias, vs...))
+}
+
+// ProbeFailureAliasNotIn applies the NotIn predicate on the "probe_failure_alias" field.
+func ProbeFailureAliasNotIn(vs ...string) predicate.Device {
+	return predicate.Device(sql.FieldNotIn(FieldProbeFailureAlias, vs...))
+}
+
+// ProbeFailureAliasGT applies the GT predicate on the "probe_failure_alias" field.
+func ProbeFailureAliasGT(v string) predicate.Device {
+	return predicate.Device(sql.FieldGT(FieldProbeFailureAlias, v))
+}
+
+// ProbeFailureAliasGTE applies the GTE predicate on the "probe_failure_alias" field.
+func ProbeFailureAliasGTE(v string) predicate.Device {
+	return predicate.Device(sql.FieldGTE(FieldProbeFailureAlias, v))
+}
+
+// ProbeFailureAliasLT applies the LT predicate on the "probe_failure_alias" field.
+func ProbeFailureAliasLT(v string) predicate.Device {
+	return predicate.Device(sql.FieldLT(FieldProbeFailureAlias, v))
+}
+
+// ProbeFailureAliasLTE applies the LTE predicate on the "probe_failure_alias" field.
+func ProbeFailureAliasLTE(v string) predicate.Device {
+	return predicate.Device(sql.FieldLTE(FieldProbeFailureAlias, v))
+}
+
+// ProbeFailureAliasContains applies the Contains predicate on the "probe_failure_alias" field.
+func ProbeFailureAliasContains(v string) predicate.Device {
+	return predicate.Device(sql.FieldContains(FieldProbeFailureAlias, v))
+}
+
+// ProbeFailureAliasHasPrefix applies the HasPrefix predicate on the "probe_failure_alias" field.
+func ProbeFailureAliasHasPrefix(v string) predicate.Device {
+	return predicate.Device(sql.FieldHasPrefix(FieldProbeFailureAlias, v))
+}
+
+// ProbeFailureAliasHasSuffix applies the HasSuffix predicate on the "probe_failure_alias" field.
+func ProbeFailureAliasHasSuffix(v string) predicate.Device {
+	return predicate.Device(sql.FieldHasSuffix(FieldProbeFailureAlias, v))
+}
+
+// ProbeFailureAliasEqualFold applies the EqualFold predicate on the "probe_failure_alias" field.
+func ProbeFailureAliasEqualFold(v string) predicate.Device {
+	return predicate.Device(sql.FieldEqualFold(FieldProbeFailureAlias, v))
+}
+
+// ProbeFailureAliasContainsFold applies the ContainsFold predicate on the "probe_failure_alias" field.
+func ProbeFailureAliasContainsFold(v string) predicate.Device {
+	return predicate.Device(sql.FieldContainsFold(FieldProbeFailureAlias, v))
+}
+
+// RevisionEQ applies the EQ predicate on the "revision" field.
+func RevisionEQ(v int64) predicate.Device {
+	return predicate.Device(sql.FieldEQ(FieldRevision, v))
+}
+
+// RevisionNEQ applies the NEQ predicate on the "revision" field.
+func RevisionNEQ(v int64) predicate.Device {
+	return predicate.Device(sql.FieldNEQ(FieldRevision, v))
+}
+
+// RevisionIn applies the In predicate on the "revision" field.
+func RevisionIn(vs ...int64) predicate.Device {
+	return predicate.Device(sql.FieldIn(FieldRevision, vs...))
+}
+
+// RevisionNotIn applies the NotIn predicate on the "revision" field.
+func RevisionNotIn(vs ...int64) predicate.Device {
+	return predicate.Device(sql.FieldNotIn(FieldRevision, vs...))
+}
+
+// RevisionGT applies the GT predicate on the "revision" field.
+func RevisionGT(v int64) predicate.Device {
+	return predicate.Device(sql.FieldGT(FieldRevision, v))
+}
+
+// RevisionGTE applies the GTE predicate on the "revision" field.
+func RevisionGTE(v int64) predicate.Device {
+	return predicate.Device(sql.FieldGTE(FieldRevision, v))
+}
+
+// RevisionLT applies the LT predicate on the "revision" field.
+func RevisionLT(v int64) predicate.Device {
+	return predicate.Device(sql.FieldLT(FieldRevision, v))
+}
+
+// RevisionLTE applies the LTE predicate on the "revision" field.
+func RevisionLTE(v int64) predicate.Device {
+	return predicate.Device(sql.FieldLTE(FieldRevision, v))
 }
 
 // HasAccount applies the HasEdge predicate on the "account" edge.

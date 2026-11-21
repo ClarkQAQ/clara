@@ -228,7 +228,7 @@ func (s *Service) inspectionModel(ctx context.Context, j *job, explicit bool) (m
 }
 
 func (out *ContextInspection) setPrompt(p requestPrompt, request []model.Message, window prompt.Window, language model.LanguageModel) error {
-	out.addPrompt(prompt.Fragment{Kind: "base", Source: "prompt", Role: model.MessageRoleSystem, Text: p.system})
+	out.addPrompt(prompt.Fragment{Kind: "base", Source: "prompt", Role: model.MessageRoleDeveloper, Text: p.base})
 	for _, fragment := range window.Snapshot {
 		out.addPrompt(fragment)
 	}
@@ -279,7 +279,7 @@ func (out *ContextInspection) setPrompt(p requestPrompt, request []model.Message
 	if budget.Project != nil {
 		request = budget.Project(request)
 	}
-	total, err := prompt.Measure(p.system, request, definitions)
+	total, err := prompt.Measure("", request, definitions)
 	if err != nil {
 		return err
 	}
