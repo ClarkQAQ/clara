@@ -1,6 +1,7 @@
 package relay
 
 import (
+	"context"
 	"encoding/base64"
 	"errors"
 	"io"
@@ -9,6 +10,7 @@ import (
 	"net/http/httptest"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"clara-cloud/ent"
@@ -48,6 +50,7 @@ func testKeyScopedRouting(t *testing.T, dsn string) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(service.Close)
 	seen := make(chan string, 16)
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		key := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
@@ -76,6 +79,17 @@ func testKeyScopedRouting(t *testing.T, dsn string) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	var channelQueries, modelQueries atomic.Int32
+	countQueries := func(count *atomic.Int32) ent.Interceptor {
+		return ent.InterceptFunc(func(next ent.Querier) ent.Querier {
+			return ent.QuerierFunc(func(ctx context.Context, q ent.Query) (ent.Value, error) {
+				count.Add(1)
+				return next.Query(ctx, q)
+			})
+		})
+	}
+	root.ModelChannel.Intercept(countQueries(&channelQueries))
+	root.ManagedModel.Intercept(countQueries(&modelQueries))
 	send := func(status int, keys ...string) {
 		t.Helper()
 		req := httptest.NewRequest(http.MethodPost, "/v1/responses", strings.NewReader(`{"model":"model","input":"test"}`))
@@ -95,9 +109,16 @@ func testKeyScopedRouting(t *testing.T, dsn string) {
 	}
 	send(200, "first-secret", "second-secret")
 	send(200, "second-secret")
+	if got := channelQueries.Load(); got != 1 {
+		t.Fatalf("routing queried the shared channel %d times across two requests and three attempts", got)
+	}
+	before := modelQueries.Load()
 	current, err := service.model(ctx, value.ID, false)
 	if err != nil || current.ActiveKeyID != channel.Keys[1].ID {
 		t.Fatalf("sticky key: %q %v", current.ActiveKeyID, err)
+	}
+	if modelQueries.Load() != before {
+		t.Fatal("model lookup missed the warm routing cache")
 	}
 	if _, err := service.SwitchTarget(ctx, actor, value.ID, 1, channel.Keys[1].ID, current.Revision); !errors.Is(err, ErrUpstreamUnavailable) {
 		t.Fatalf("switched to unrelated key: %v", err)
@@ -146,6 +167,30 @@ func testKeyScopedRouting(t *testing.T, dsn string) {
 	if err != nil || persisted.Active != third.Active || persisted.ActiveKeyID != third.ActiveKeyID || persisted.Revision != third.Revision {
 		t.Fatalf("persisted target: %+v %v", persisted, err)
 	}
+	priorTargets, err := service.targets(ctx, persisted)
+	if err != nil || len(priorTargets) != 1 {
+		t.Fatalf("routing snapshot: %d targets, %v", len(priorTargets), err)
+	}
+	rotated := "rotated-secret"
+	channel.Keys[1].Secret = &rotated
+	channel, err = service.PutChannel(ctx, actor, channel)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dest, err := service.destination(ctx, priorTargets[0].Candidate, "responses")
+	if err != nil || dest.upstream.APIKey != rotated {
+		t.Fatal("an in-flight request continued using a rotated credential")
+	}
+	send(200, rotated)
+	channel.Enabled = false
+	channel, err = service.PutChannel(ctx, actor, channel)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.destination(ctx, priorTargets[0].Candidate, "responses"); !errors.Is(err, ErrRoute) {
+		t.Fatalf("an in-flight request used a disabled channel: %v", err)
+	}
+	send(503)
 	if err := root.ManagedModel.Create().SetID("preexisting").SetActive(true).SetConfig(`{"ID":"preexisting","APIEnabled":true}`).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}

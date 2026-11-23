@@ -28,6 +28,7 @@ func (Account) Fields() []ent.Field {
 		field.String("speech_voice").Default(""),
 		field.Int64("created_at"),
 		field.String("display_name").Default(""),
+		field.String("billing_balance").Default("0"),
 	}
 }
 
@@ -37,6 +38,10 @@ func (Account) Edges() []ent.Edge {
 		edge.To("api_keys", APIKey.Type).Unique().Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("automation_runs", AutomationRun.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("automations", Automation.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("billing_adjustments", BillingAdjustment.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("billing_charges", BillingCharge.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("billing_reservations", BillingReservation.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("billing_subscriptions", BillingSubscription.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("channel_bindings", ChannelBinding.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("channel_pairings", ChannelPairing.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("conversation_create_requests", ConversationCreateRequest.Type).Annotations(entsql.OnDelete(entsql.Cascade)),

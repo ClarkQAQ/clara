@@ -19,9 +19,11 @@ import (
 
 	"clara-cloud/internal/audit"
 	"clara-cloud/internal/auth"
+	"clara-cloud/internal/billing"
 	"clara-cloud/internal/config"
 	"clara-cloud/internal/logging"
 	"clara-cloud/internal/requestlog"
+	"clara-cloud/internal/runtimesettings"
 	"clara-cloud/internal/testutil"
 	"clara-code/pkg/model"
 	"github.com/coder/websocket"
@@ -29,7 +31,8 @@ import (
 )
 
 func TestDirectRoutesUseCustomHeadersAndParameters(t *testing.T) {
-	ctx := context.Background()
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
 	cfg := config.Env{DataRoot: t.TempDir(), BillingCurrency: " cny ", SecretsConfigKey: base64.StdEncoding.EncodeToString(make([]byte, 32))}
 	database, err := testutil.Open(ctx, cfg.DataRoot)
 	if err != nil {
@@ -37,6 +40,13 @@ func TestDirectRoutesUseCustomHeadersAndParameters(t *testing.T) {
 	}
 	defer database.Close()
 	if err := testutil.Account(ctx, database, "test", "relay@test.local"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := runtimesettings.Open(ctx, database); err != nil {
+		t.Fatal(err)
+	}
+	wallet := billing.Service{DB: database, Currency: "CNY"}
+	if _, err := wallet.UpdateAccount(ctx, audit.Actor{}, "test", billing.AccountUpdate{IdempotencyKey: "fixture-balance", BalanceDelta: "1"}); err != nil {
 		t.Fatal(err)
 	}
 	authentication := auth.Service{DB: database, Config: cfg}
@@ -48,7 +58,9 @@ func TestDirectRoutesUseCustomHeadersAndParameters(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	var upstreamCalls atomic.Int64
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		upstreamCalls.Add(1)
 		var value map[string]any
 		if err := json.NewDecoder(r.Body).Decode(&value); err != nil {
 			t.Error(err)
@@ -73,8 +85,18 @@ func TestDirectRoutesUseCustomHeadersAndParameters(t *testing.T) {
 		if r.URL.Path != "/v1/chat/completions" || value["max_tokens"] != float64(32) {
 			t.Errorf("unexpected chat request: %s %v", r.URL.Path, value)
 		}
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = io.WriteString(w, `{"id":"chat","model":"target","choices":[],"usage":{"prompt_tokens":2,"completion_tokens":3,"total_tokens":5}}`)
+		if options, ok := value["stream_options"].(map[string]any); !ok || options["include_usage"] != true {
+			t.Errorf("missing upstream stream usage option: %v", value["stream_options"])
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		for _, frame := range []string{
+			`{"id":"chat","model":"target","choices":[{"index":0,"delta":{"content":"hello"},"finish_reason":null}],"usage":null}`,
+			`{"id":"chat","model":"target","choices":[{"index":0,"delta":{},"finish_reason":"stop"}],"usage":null}`,
+			`{"id":"chat","model":"target","choices":[],"usage":{"prompt_tokens":2,"completion_tokens":3,"total_tokens":5}}`,
+			`[DONE]`,
+		} {
+			_, _ = io.WriteString(w, "data: "+frame+"\n\n")
+		}
 	}))
 	defer upstream.Close()
 	key, header, params := "upstream-key", "Bearer custom", `{"temperature":0.7,"reasoning":{"effort":"minimal"},"reasoning_effort":"minimal"}`
@@ -84,13 +106,13 @@ func TestDirectRoutesUseCustomHeadersAndParameters(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	model, err := service.PutModel(ctx, audit.Actor{}, Model{ID: "fixture", APIEnabled: true, MaxOutput: 32, Candidates: []Candidate{{ChannelID: channel.ID, Model: "target"}},
-		Price:           &Price{Currency: "USD", Input: "0.1", Output: "1.00"},
+	fixture, err := service.PutModel(ctx, audit.Actor{}, Model{ID: "fixture", APIEnabled: true, InternalEnabled: true, MaxOutput: 32, Candidates: []Candidate{{ChannelID: channel.ID, Model: "target"}},
+		Price:           &Price{Name: "标准", Currency: "USD", Input: "0.1", Output: "1.00"},
 		ReasoningLevels: []ReasoningLevel{{Level: "high", DisplayName: "高档"}, {Level: "none"}}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	row, err := database.ManagedModel.Get(ctx, model.ID)
+	row, err := database.ManagedModel.Get(ctx, fixture.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,11 +125,11 @@ func TestDirectRoutesUseCustomHeadersAndParameters(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := database.ManagedModel.UpdateOneID(model.ID).SetConfig(string(legacy)).Exec(ctx); err != nil {
+	if err := database.ManagedModel.UpdateOneID(fixture.ID).SetConfig(string(legacy)).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	saved, err := service.model(ctx, model.ID, false)
-	if err != nil || !slices.Equal(saved.ReasoningLevels, model.ReasoningLevels) {
+	saved, err := service.model(ctx, fixture.ID, false)
+	if err != nil || !slices.Equal(saved.ReasoningLevels, fixture.ReasoningLevels) {
 		t.Fatalf("legacy reasoning levels: %+v, %v", saved.ReasoningLevels, err)
 	}
 	original := `{ "model":"fixture","stream":true,"max_output_tokens":64,"vendor_extension":"preserved","temperature":0.1,"input":[{"role":"user","content":[{"type":"input_image","image_url":"data:image/png;base64,Y2xhcmE="}]}],"reasoning":{"effort":"high","summary":"auto"},"reasoning_effort":"none"}`
@@ -127,23 +149,96 @@ func TestDirectRoutesUseCustomHeadersAndParameters(t *testing.T) {
 		if entry.Upstream == nil || entry.Upstream.Model != "target" || entry.Upstream.KeyName != "key" || entry.TPS == nil || *entry.TPS <= 0 {
 			t.Fatalf("upstream summary: %+v", entry)
 		}
+		want := "0.0000022"
+		if path == "/v1/chat/completions" {
+			want = "0.0000032"
+			if strings.Contains(out.Body.String(), `"usage"`) {
+				t.Fatalf("hidden billing usage reached the client: %s", out.Body)
+			}
+		}
+		if entry.PriceName != "标准" || entry.BillingCurrency != "CNY" || entry.Amount == nil || *entry.Amount != want || entry.BalanceAmount == nil || *entry.BalanceAmount != want {
+			t.Fatalf("priced request %+v, want amount %s", entry, want)
+		}
 		assertRequestBody(t, service.logs, entry.Sequence, "input", "saved", original)
 		assertRequestBody(t, service.logs, entry.Sequence, "output", "saved", out.Body.String())
 	}
-	model.Price = &Price{Currency: "USD", Input: "1", Output: "2"}
-	if _, err := service.PutModel(ctx, audit.Actor{}, model); err != nil {
+	fixture.Price = &Price{Currency: "USD", Input: "1", Output: "2", WeeklySchedule: &WeeklyPriceSchedule{Rules: []WeeklyPriceRule{
+		{Name: "活动价", Weekdays: []int32{1, 2, 3, 4, 5, 6, 7}, AllDay: true, Input: "3", CacheRead: "0.25", Output: "4"},
+	}}}
+	scheduled, err := service.PutModel(ctx, audit.Actor{}, fixture)
+	if err != nil {
 		t.Fatal(err)
 	}
 	logs, err := service.logs.Snapshot(ctx, requestlog.Filter{}, 0)
 	if err != nil || len(logs.Entries) != 2 || logs.Tokens != 9 || !strings.Contains(string(logs.Entries[0].Price), `"output":"1.00"`) || !strings.Contains(string(logs.Entries[0].Price), `"currency":"CNY"`) {
 		t.Fatalf("request history %+v: %v", logs, err)
 	}
+	req := httptest.NewRequest(http.MethodPost, "/v1/responses", strings.NewReader(original))
+	req.Header.Set("Authorization", "Bearer "+token)
+	out := httptest.NewRecorder()
+	service.ServeHTTP(out, req)
+	if out.Code != 200 {
+		t.Fatalf("scheduled request: %d %s", out.Code, out.Body.String())
+	}
+	updated, err := service.logs.Snapshot(ctx, requestlog.Filter{}, 0)
+	if err != nil || len(updated.Entries) != 3 {
+		t.Fatalf("request history: %+v, %v", updated, err)
+	}
+	entry := updated.Entries[0]
+	if entry.PriceVersion != scheduled.PriceVersion || string(entry.Price) != `{"name":"活动价","currency":"CNY","input":"3","cache_read":"0.25","output":"4"}` || entry.PriceName != "活动价" || entry.Amount == nil || *entry.Amount != "0.000014" {
+		t.Fatalf("scheduled price snapshot: version %d, %s", entry.PriceVersion, entry.Price)
+	}
+	if historical := updated.Entries[1]; historical.PriceVersion != logs.Entries[0].PriceVersion || string(historical.Price) != string(logs.Entries[0].Price) {
+		t.Fatalf("historical price snapshot changed: version %d, %s", historical.PriceVersion, historical.Price)
+	}
+	if account, err := database.Account.Get(ctx, "test"); err != nil || account.BillingBalance != "0.9999806" {
+		t.Fatalf("balance after successful requests: %+v, %v", account, err)
+	}
+	if err := testutil.Account(ctx, database, "empty-wallet", "empty-wallet@relay.test"); err != nil {
+		t.Fatal(err)
+	}
+	emptyToken, _, err := authentication.RotateKey(ctx, audit.Actor{Identity: "empty-wallet"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	req = httptest.NewRequest(http.MethodPost, "/v1/responses", strings.NewReader(original))
+	req.Header.Set("Authorization", "Bearer "+emptyToken)
+	rejected := httptest.NewRecorder()
+	service.ServeHTTP(rejected, req)
+	if rejected.Code != http.StatusPaymentRequired || !strings.Contains(rejected.Body.String(), `"insufficient_credit"`) {
+		t.Fatalf("empty wallet API status: %d %s", rejected.Code, rejected.Body)
+	}
+	server := httptest.NewServer(service)
+	defer server.Close()
+	socket, _, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(server.URL, "http")+"/v1/responses", &websocket.DialOptions{HTTPHeader: http.Header{"Authorization": {"Bearer " + emptyToken}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer socket.CloseNow()
+	if err := wsjson.Write(ctx, socket, map[string]any{"type": "response.create", "model": fixture.ID, "input": "hello"}); err != nil {
+		t.Fatal(err)
+	}
+	_, socketError, err := socket.Read(ctx)
+	if err != nil || !strings.Contains(string(socketError), `"insufficient_credit"`) {
+		t.Fatalf("empty wallet WebSocket frame: %s %v", socketError, err)
+	}
+	agent, err := service.AgentModel(ctx, "empty-wallet", fixture.ID, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = agent.Generate(ctx, model.Call{Prompt: []model.Message{model.NewUserMessage("hello")}})
+	if failure := DiagnoseFailure(err); failure.Code != "insufficient_credit" || failure.HTTPStatus != http.StatusPaymentRequired {
+		t.Fatalf("empty wallet Agent failure: %+v %v", failure, err)
+	}
+	if got := upstreamCalls.Load(); got != 3 {
+		t.Fatalf("empty wallet contacted upstream: expected 3 total calls, got %d", got)
+	}
 	if _, _, err := authentication.RotateKey(ctx, audit.Actor{Identity: "test"}); err != nil {
 		t.Fatal(err)
 	}
-	req := httptest.NewRequest(http.MethodGet, "/v1/models", nil)
+	req = httptest.NewRequest(http.MethodGet, "/v1/models", nil)
 	req.Header.Set("Authorization", "Bearer "+token)
-	out := httptest.NewRecorder()
+	out = httptest.NewRecorder()
 	service.ServeHTTP(out, req)
 	if out.Code != 401 {
 		t.Fatal("old API key remained active")

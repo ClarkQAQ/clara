@@ -36,7 +36,7 @@ type TrashItem struct {
 	ExpiresAt time.Time
 }
 
-func (s *Store) TrashRetention() time.Duration { return s.retention }
+func (s *storage) TrashRetention() time.Duration { return s.limits().TrashRetention }
 
 func (s *ScopedStore) Remove(ctx context.Context, account, name string, recursive bool) error {
 	name, err := s.mutableTree(name)
@@ -104,7 +104,7 @@ func (s *ScopedStore) trashTree(ctx context.Context, tx *ent.Tx, account string,
 	}
 	if err := tx.TrashItem.Create().SetID(key).SetAccountID(account).SetKind(string(s.kind)).
 		SetPath(display).SetDirectory(entry.Mode.IsDir()).SetSize(size).
-		SetDeletedAt(now.UnixMilli()).SetExpiresAt(now.Add(s.retention).UnixMilli()).Exec(ctx); err != nil {
+		SetDeletedAt(now.UnixMilli()).SetExpiresAt(now.Add(s.TrashRetention()).UnixMilli()).Exec(ctx); err != nil {
 		return err
 	}
 	for batch := range slices.Chunk(entries, fileBatchSize) {
@@ -245,14 +245,14 @@ func (s *Store) PurgeExpiredTrash(ctx context.Context, now time.Time) error {
 			return err
 		}
 		staleUploads := file.And(file.KindEQ(string(ConversationFiles)), file.OriginConversationIDEQ(""),
-			file.ModifiedAtLTE(now.Add(-s.retention).UnixMilli()))
+			file.ModifiedAtLTE(now.Add(-s.TrashRetention()).UnixMilli()))
 		if _, err := tx.Blob.Update().Where(storedblob.HasFilesWith(staleUploads)).SetTouchedAt(now.UnixMilli()).Save(ctx); err != nil {
 			return err
 		}
 		if _, err := tx.File.Delete().Where(staleUploads).Exec(ctx); err != nil {
 			return err
 		}
-		_, err := tx.StorageChange.Delete().Where(storagechange.CreatedAtLT(now.Add(-s.retention).UnixMilli())).Exec(ctx)
+		_, err := tx.StorageChange.Delete().Where(storagechange.CreatedAtLT(now.Add(-s.TrashRetention()).UnixMilli())).Exec(ctx)
 		return err
 	})
 }
@@ -334,7 +334,7 @@ func (s *Store) CleanUnreferenced(ctx context.Context, before time.Time) error {
 			if count == 0 || err != nil {
 				return err
 			}
-			return s.backend.remove(ctx, key)
+			return s.removeBlob(ctx, key)
 		})
 		failures = errors.Join(failures, err)
 	}

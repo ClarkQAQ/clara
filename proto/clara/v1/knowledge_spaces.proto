@@ -28,7 +28,7 @@ service KnowledgeSpacesService {
   rpc ListMembers(KnowledgeSpaceKey) returns (ListKnowledgeMembersResponse);
   // ListInvitations 列出当前账号收到的站内邀请。
   rpc ListInvitations(ListKnowledgeSpacesRequest) returns (ListKnowledgeInvitationsResponse);
-  // InviteMember 按邮箱邀请已注册的 Clara 账号。
+  // InviteMember 按邮箱邀请已注册的账号。
   rpc InviteMember(InviteKnowledgeMemberRequest) returns (KnowledgeMember);
   // RespondToInvite 接受或拒绝一份站内邀请。
   rpc RespondToInvite(RespondToKnowledgeInviteRequest) returns (KnowledgeEmpty);

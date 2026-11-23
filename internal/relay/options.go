@@ -7,58 +7,41 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-	"sync"
-	"time"
 
 	"clara-cloud/ent"
 	"clara-cloud/ent/modelchannel"
+	"clara-cloud/internal/cache"
 	"clara-code/pkg/util/id"
 )
 
 var ErrCatalogExpired = errors.New("模型列表已过期，请重新拉取")
 
-type discoveryCache struct {
-	mu      sync.Mutex
-	entries map[string]discoveredCatalog
-}
 type discoveredCatalog struct {
-	owner   string
-	models  []string
-	expires time.Time
+	owner  string
+	models []string
 }
 
 func (s *Service) RememberDiscovery(owner string, models []string) string {
-	c := &s.discoveries
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.entries == nil {
-		c.entries = make(map[string]discoveredCatalog)
-	}
-	now := time.Now()
-	var oldest string
-	for key, entry := range c.entries {
-		if !entry.expires.After(now) {
-			delete(c.entries, key)
-			continue
+	discoveries := s.discoveries.Load()
+	if discoveries == nil {
+		discoveries = cache.New[string, discoveredCatalog](cache.Discovery)
+		if !s.discoveries.CompareAndSwap(nil, discoveries) {
+			discoveries.Close()
+			discoveries = s.discoveries.Load()
 		}
-		if oldest == "" || entry.expires.Before(c.entries[oldest].expires) {
-			oldest = key
-		}
-	}
-	if len(c.entries) >= 24 {
-		delete(c.entries, oldest)
 	}
 	key := id.New("catalog")
-	c.entries[key] = discoveredCatalog{owner: owner, models: models, expires: now.Add(5 * time.Minute)}
+	discoveries.Set(key, discoveredCatalog{owner: owner, models: slices.Clone(models)})
 	return key
 }
 
 func (s *Service) discovered(owner, key string) ([]string, error) {
-	c := &s.discoveries
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	entry, ok := c.entries[key]
-	if !ok || entry.owner != owner || !entry.expires.After(time.Now()) {
+	discoveries := s.discoveries.Load()
+	if discoveries == nil {
+		return nil, ErrCatalogExpired
+	}
+	entry, ok := discoveries.GetIfPresent(key)
+	if !ok || entry.owner != owner {
 		return nil, ErrCatalogExpired
 	}
 	return entry.models, nil

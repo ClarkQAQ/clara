@@ -1,5 +1,5 @@
 import { createClient } from '@connectrpc/connect'
-import { createConnectTransport } from '@connectrpc/connect-web'
+import { createConnectTransport, type ConnectTransportOptions } from '@connectrpc/connect-web'
 import { CloudService } from './rpc/clara/v1/cloud_pb'
 
 export const tokenKey = 'clara-session'
@@ -9,7 +9,7 @@ export function apiURL(path: string) {
   return new URL('/api' + path, location.origin)
 }
 
-export const rpcTransport = createConnectTransport({
+const rpcOptions: ConnectTransportOptions = {
   baseUrl: apiURL('/rpc').href,
   fetch: (input, options) => typeof input === 'string' && input.endsWith('/DiscardTemporaryConversation')
     ? fetch(input, { ...options, keepalive: true })
@@ -19,9 +19,12 @@ export const rpcTransport = createConnectTransport({
     if (token) request.header.set('Authorization', 'Bearer ' + token)
     return next(request)
   }],
-})
+}
 
+export const rpcTransport = createConnectTransport(rpcOptions)
 export const api = createClient(CloudService, rpcTransport)
+export const {streamMessageSpeech: streamMessageSpeechRPC} = createClient(CloudService,
+  createConnectTransport({...rpcOptions, useBinaryFormat: true}))
 
 export function authorizedRequest(url: URL, options: RequestInit) {
   const headers = new Headers(options.headers)
@@ -116,11 +119,27 @@ export async function discardConversationUpload(path: string) {
   if (!response.ok && response.status !== 403) throw new Error((await response.text()).trim() || '无法清除暂存文件')
 }
 
-async function prepareDownload(target: TransferTarget, purpose: 'download' | 'read', signal?: AbortSignal) {
+type DownloadGrant = {
+  url: string
+  expiresAt: number
+  revision: string
+  contentType: string
+  size: number
+  backupAvailable?: boolean
+}
+
+async function prepareDownload(target: TransferTarget, purpose: 'download' | 'read' | 'preview', signal?: AbortSignal) {
   const response = await transferRequest('downloads', {target, purpose}, signal)
   if (!response.ok) throw new Error((await response.text()).trim() || '无法下载文件')
-  return await response.json() as {url: string; revision: string; backupAvailable?: boolean}
+  return await response.json() as DownloadGrant
 }
+
+export async function prepareFilePreview(path: string, signal?: AbortSignal) {
+  const grant = await prepareDownload({kind: isConversationFile(path) ? 'conversation_file' : 'file', path}, 'preview', signal)
+  return {...grant, url: sameOriginURL(grant.url).href}
+}
+
+export type FilePreviewGrant = Awaited<ReturnType<typeof prepareFilePreview>>
 
 export async function readResource(target: TransferTarget, signal?: AbortSignal) {
   const grant = await prepareDownload(target, 'read', signal)
@@ -145,6 +164,6 @@ export async function download(path: string, name?: string) {
   await downloadResource({kind: isConversationFile(path) ? 'conversation_file' : 'file', path, name})
 }
 
-function isConversationFile(path: string) {
+export function isConversationFile(path: string) {
   return path.startsWith('/mnt/conversation/')
 }

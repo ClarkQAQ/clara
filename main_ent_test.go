@@ -103,7 +103,8 @@ func startEntTestServer(t *testing.T, ctx context.Context, dsn string) string {
 	cfg := config.Env{
 		Listen: "127.0.0.1:0", DataRoot: root, DatabaseURL: dsn,
 		BlobBackend: "localfs", Registration: true, ModelDemo: true,
-		SessionTTL: time.Hour, MaxConcurrentTurns: 2, MaxFileBytes: 1 << 20,
+		BillingCurrency: "CNY",
+		SessionTTL:      time.Hour, MaxFileBytes: 1 << 20,
 		SecretsConfigKey: base64.StdEncoding.EncodeToString(make([]byte, 32)),
 		LogFile:          filepath.Join(root, "server.jsonl"),
 	}
@@ -133,7 +134,7 @@ func startEntTestServer(t *testing.T, ctx context.Context, dsn string) string {
 				Message string `json:"msg"`
 				Address string `json:"address"`
 			}
-			if json.Unmarshal([]byte(line), &event) == nil && event.Message == "Clara Cloud listening" {
+			if json.Unmarshal([]byte(line), &event) == nil && event.Message == "Clara server listening" {
 				return "http://" + event.Address
 			}
 		}

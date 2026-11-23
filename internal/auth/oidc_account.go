@@ -13,7 +13,7 @@ import (
 )
 
 var (
-	ErrOIDCInUse         = errors.New("该第三方账号已关联其他 Clara 账号")
+	ErrOIDCInUse         = errors.New("该第三方账号已关联其他账号")
 	ErrOIDCAlreadyLinked = errors.New("当前账号已关联此提供方")
 )
 

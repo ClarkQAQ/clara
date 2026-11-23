@@ -42,6 +42,14 @@ type RequestLog struct {
 	PriceVersion int64 `json:"price_version,omitempty"`
 	// Price holds the value of the "price" field.
 	Price jsontext.Value `json:"price,omitempty"`
+	// PriceName holds the value of the "price_name" field.
+	PriceName string `json:"price_name,omitempty"`
+	// BillingCurrency holds the value of the "billing_currency" field.
+	BillingCurrency string `json:"billing_currency,omitempty"`
+	// Amount holds the value of the "amount" field.
+	Amount *string `json:"amount,omitempty"`
+	// BalanceAmount holds the value of the "balance_amount" field.
+	BalanceAmount *string `json:"balance_amount,omitempty"`
 	// AccountName holds the value of the "account_name" field.
 	AccountName string `json:"account_name,omitempty"`
 	// InboundProtocol holds the value of the "inbound_protocol" field.
@@ -85,7 +93,7 @@ func (*RequestLog) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullFloat64)
 		case requestlog.FieldID, requestlog.FieldStatus, requestlog.FieldCreatedAt, requestlog.FieldFinishedAt, requestlog.FieldTokens, requestlog.FieldPriceVersion:
 			values[i] = new(sql.NullInt64)
-		case requestlog.FieldAccountID, requestlog.FieldAlias, requestlog.FieldProtocol, requestlog.FieldState, requestlog.FieldAccountName, requestlog.FieldInboundProtocol:
+		case requestlog.FieldAccountID, requestlog.FieldAlias, requestlog.FieldProtocol, requestlog.FieldState, requestlog.FieldPriceName, requestlog.FieldBillingCurrency, requestlog.FieldAmount, requestlog.FieldBalanceAmount, requestlog.FieldAccountName, requestlog.FieldInboundProtocol:
 			values[i] = new(sql.NullString)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -186,6 +194,32 @@ func (_m *RequestLog) assignValues(columns []string, values []any) error {
 				if err := json.Unmarshal(*value, &_m.Price); err != nil {
 					return fmt.Errorf("unmarshal field price: %w", err)
 				}
+			}
+		case requestlog.FieldPriceName:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field price_name", values[i])
+			} else if value.Valid {
+				_m.PriceName = value.String
+			}
+		case requestlog.FieldBillingCurrency:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field billing_currency", values[i])
+			} else if value.Valid {
+				_m.BillingCurrency = value.String
+			}
+		case requestlog.FieldAmount:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field amount", values[i])
+			} else if value.Valid {
+				_m.Amount = new(string)
+				*_m.Amount = value.String
+			}
+		case requestlog.FieldBalanceAmount:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field balance_amount", values[i])
+			} else if value.Valid {
+				_m.BalanceAmount = new(string)
+				*_m.BalanceAmount = value.String
 			}
 		case requestlog.FieldAccountName:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -292,6 +326,22 @@ func (_m *RequestLog) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("price=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Price))
+	builder.WriteString(", ")
+	builder.WriteString("price_name=")
+	builder.WriteString(_m.PriceName)
+	builder.WriteString(", ")
+	builder.WriteString("billing_currency=")
+	builder.WriteString(_m.BillingCurrency)
+	builder.WriteString(", ")
+	if v := _m.Amount; v != nil {
+		builder.WriteString("amount=")
+		builder.WriteString(*v)
+	}
+	builder.WriteString(", ")
+	if v := _m.BalanceAmount; v != nil {
+		builder.WriteString("balance_amount=")
+		builder.WriteString(*v)
+	}
 	builder.WriteString(", ")
 	builder.WriteString("account_name=")
 	builder.WriteString(_m.AccountName)

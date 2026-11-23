@@ -1,24 +1,38 @@
 import { useEffect, useState, type ComponentProps } from 'react'
 import { fileRequest } from './api'
 import { ClaraFace } from './clara-face'
+import { defaultPersonalAgentName } from './personal-agent-name'
 import { usePreferences } from './preferences'
 
-export const claraAvatarPresets = [
-  ['face', '动态 Face'],
+export const defaultPersonalAgentAvatarPath = 'preset:clara/face'
+const personalAgentPresetPrefix = 'preset:personal-agent/'
+
+export const personalAgentAvatarPresets = [
+  { path: defaultPersonalAgentAvatarPath, src: '', label: '动态' },
+  ...[
+    ['star', '星星'], ['moon', '月牙'], ['cloud', '云朵'], ['flower', '花朵'],
+    ['rabbit', '兔耳'], ['cat', '猫耳'], ['headphones', '耳机'], ['glasses', '眼镜'],
+  ].map(([id, label]) => ({ path: personalAgentPresetPrefix + id, src: '/assets/personal-agent/' + id + '.png', label })),
+]
+
+const legacyPersonalAgentAvatarPresets = [
   ['gentle', '温柔'], ['happy', '开心'], ['shy', '害羞'],
   ['surprised', '惊讶'], ['wink', '眨眼'], ['sleepy', '困困'],
-].map(([id, label]) => ({path: 'preset:clara/' + id, src: '/assets/clara/' + id + '.png', label}))
+].map(([id, label]) => ({ path: 'preset:clara/' + id, src: '/assets/clara/' + id + '.png', label }))
 
-export function ClaraAvatar({ path = '', color = 'blue', size = '', name = 'Clara', face }: {
+const avatarPresets = [...personalAgentAvatarPresets, ...legacyPersonalAgentAvatarPresets]
+
+export function ClaraAvatar({ path = '', color = 'blue', size = '', name = defaultPersonalAgentName, face, previewURL, decorative }: {
   path?: string; color?: string; size?: string; name?: string
   face?: Omit<ComponentProps<typeof ClaraFace>, 'size' | 'label'>
+  previewURL?: string
+  decorative?: boolean
 }) {
   const [preview, setPreview] = useState<{path: string; url: string}>()
   const [failed, setFailed] = useState('')
-  const preset = claraAvatarPresets.find(preset => preset.path === path)
+  const preset = avatarPresets.find(preset => preset.path === path)
   useEffect(() => {
-    setFailed('')
-    if (!path || preset) return
+    if (!path || preset || previewURL) return
     const controller = new AbortController()
     let url = ''
     void fileRequest(path, {signal: controller.signal}).then(async response => {
@@ -32,19 +46,22 @@ export function ClaraAvatar({ path = '', color = 'blue', size = '', name = 'Clar
       controller.abort()
       if (url) URL.revokeObjectURL(url)
     }
-  }, [path, preset])
-  const src = failed === path ? undefined : preset?.src ?? (preview?.path === path ? preview.url : undefined)
-  if (path === 'preset:clara/face') return <span className={'clara-mark clara-avatar ' + size} data-face="true">
+  }, [path, preset, previewURL])
+  const candidate = previewURL ?? preset?.src ?? (preview?.path === path ? preview.url : undefined)
+  const src = failed === candidate ? undefined : candidate
+  if (!previewURL && path === defaultPersonalAgentAvatarPath) return <span className={'clara-mark clara-avatar ' + size} data-face="true" aria-hidden={decorative}>
     <ClaraFace label={name + ' 的头像'} {...face} />
   </span>
-  return <span className={'clara-mark clara-avatar ' + size} data-color={color} data-image={!!src} role="img" aria-label={name + ' 的头像'}>
-    {src && <img src={src} alt="" onError={() => setFailed(path)} />}
+  return <span className={'clara-mark clara-avatar ' + size} data-color={color} data-image={!!src}
+    data-transparent={!!src && !previewURL && path.startsWith(personalAgentPresetPrefix)}
+    role="img" aria-label={name + ' 的头像'} aria-hidden={decorative}>
+    {src && <img src={src} alt="" onError={() => setFailed(src)} />}
   </span>
 }
 
 const greetings = ['累了就靠过来歇会儿', '今天想聊点什么？', '我在，慢慢说', '有什么想做的，我陪你', '想到什么就说什么', '嗨，你来啦～']
 
-export function HomeGreeting({ avatar = 'preset:clara/face', color, name, inputActive = false, visible = true }: {
+export function HomeGreeting({ avatar = defaultPersonalAgentAvatarPath, color, name, inputActive = false, visible = true }: {
   avatar?: string; color?: string; name?: string; inputActive?: boolean; visible?: boolean
 }) {
   const [greeting] = useState(() => greetings[Math.floor(Math.random() * greetings.length)])

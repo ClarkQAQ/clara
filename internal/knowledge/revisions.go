@@ -290,10 +290,14 @@ func (s *Service) Changes(ctx context.Context, actor, spaceID, pageID string, af
 }
 
 func (s *Service) FindPageSaveReceipt(ctx context.Context, actor, operationID string) (MutationResult, bool, error) {
-	if err := AuthorizeAccount(ctx, s.DB.Client, actor); err != nil {
+	return s.FindPageSaveReceiptWithClient(ctx, s.DB.Client, actor, operationID)
+}
+
+func (s *Service) FindPageSaveReceiptWithClient(ctx context.Context, client *ent.Client, actor, operationID string) (MutationResult, bool, error) {
+	if err := AuthorizeAccount(ctx, client, actor); err != nil {
 		return MutationResult{}, false, err
 	}
-	row, err := s.DB.WikiRevision.Query().Where(wikirevision.OperationIDEQ(operationID), wikirevision.AuthorIDEQ(actor)).WithPage().Only(ctx)
+	row, err := client.WikiRevision.Query().Where(wikirevision.OperationIDEQ(operationID), wikirevision.AuthorIDEQ(actor)).WithPage().Only(ctx)
 	if ent.IsNotFound(err) {
 		return MutationResult{}, false, nil
 	}

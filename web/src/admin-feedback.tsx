@@ -18,7 +18,7 @@ const feedbackStates = [
 
 const feedbackLabels = new Map<MessageFeedback, string>(feedbackStates)
 const roles: Record<string, string> = {
-  user: '用户', assistant: '助手', automation: '自动化', attachment: '附件', channel: '外部渠道', clara: 'Clara 委派',
+  user: '用户', assistant: '助手', automation: '自动化', attachment: '附件', channel: '外部渠道', clara: '个人 Agent 委派',
 }
 const toolStatuses: Record<string, string> = { running: '运行中', completed: '已完成', failed: '失败' }
 type FeedbackFilter = Pick<ListAdminMessageFeedbackRequest, 'accountId' | 'status' | 'from' | 'until'>
@@ -52,9 +52,8 @@ export function AdminFeedback() {
         <option value="">全部</option>
         {feedbackStates.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
       </select></label>
-      <TimeRange />
+      <TimeRange labelPrefix="最近变更" />
     </Filters>
-    <small className="subtle">时间范围按最近变更时间筛选。</small>
     <PanelStatus {...panel} />
     {data && <DataTable empty="没有符合条件的评价" columns={['反馈时间', '账号', '评价', '对话', '最近变更', '操作']} rows={data.entries.map(entry => ({
       id: String(entry.id),

@@ -1351,7 +1351,7 @@ export const KnowledgeSpacesService: GenService<{
     output: typeof ListKnowledgeInvitationsResponseSchema;
   },
   /**
-   * InviteMember 按邮箱邀请已注册的 Clara 账号。
+   * InviteMember 按邮箱邀请已注册的账号。
    *
    * @generated from rpc clara.v1.KnowledgeSpacesService.InviteMember
    */

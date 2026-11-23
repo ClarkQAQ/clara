@@ -6,8 +6,11 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"clara-cloud/internal/channel/wire"
 )
@@ -124,6 +127,7 @@ func TestSharedReceiveIdentifiesBotAndRoutesUpdates(t *testing.T) {
 
 	ctx := context.Background()
 	bot := New(fixture.URL, token, "")
+	t.Cleanup(func() { _ = bot.Close() })
 	var messages []wire.Inbound
 	collect := func(message wire.Inbound) error {
 		messages = append(messages, message)
@@ -172,4 +176,46 @@ func TestSharedReceiveIdentifiesBotAndRoutesUpdates(t *testing.T) {
 	if _, err := bot.Receive(ctx, cursor, collect); err != nil || identityRequests.Load() != 3 {
 		t.Fatalf("cached getMe count %d, error %v", identityRequests.Load(), err)
 	}
+}
+
+type fixtureTransport func(*http.Request) (*http.Response, error)
+
+func (transport fixtureTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	return transport(req)
+}
+
+func TestBotIdentityRefreshesAfterExpiration(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		bot := New("https://telegram.test", "123:fixture", "")
+		defer bot.Close()
+		var identityCalls int
+		bot.client.Transport = fixtureTransport(func(req *http.Request) (*http.Response, error) {
+			body := `{"ok":true,"result":[]}`
+			if strings.HasSuffix(req.URL.Path, "/getMe") {
+				identityCalls++
+				body = `{"ok":true,"result":{"id":123,"username":"before"}}`
+				if identityCalls > 1 {
+					body = `{"ok":true,"result":{"id":123,"username":"after"}}`
+				}
+			}
+			return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body))}, nil
+		})
+		poll := func() {
+			t.Helper()
+			if _, err := bot.Receive(t.Context(), "", nil); err != nil {
+				t.Fatal(err)
+			}
+		}
+		poll()
+		time.Sleep(14 * time.Minute)
+		poll()
+		if name := bot.Username(); name != "before" || identityCalls != 1 {
+			t.Fatalf("warm identity %q after %d calls", name, identityCalls)
+		}
+		time.Sleep(time.Minute)
+		poll()
+		if name := bot.Username(); name != "after" || identityCalls != 2 {
+			t.Fatalf("refreshed identity %q after %d calls", name, identityCalls)
+		}
+	})
 }

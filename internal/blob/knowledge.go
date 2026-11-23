@@ -47,7 +47,7 @@ func (w *KnowledgeWriter) Replace(name string, content []byte) error {
 	if entry.digest == nil {
 		return fs.ErrInvalid
 	}
-	if int64(len(content)) > w.store.maxFile {
+	if int64(len(content)) > w.store.MaxFileBytes() {
 		return ErrTreeLimit
 	}
 	now := time.Now().UnixMilli()
@@ -90,7 +90,7 @@ func (w *KnowledgeWriter) WriteStaged(name string, staged *StagedContent) error 
 }
 
 func (w *KnowledgeWriter) writeSource(name string, source contentSource) error {
-	if source.Size > w.store.maxFile {
+	if source.Size > w.store.MaxFileBytes() {
 		return ErrTreeLimit
 	}
 	now := time.Now()
@@ -237,5 +237,6 @@ func (w *KnowledgeWriter) Read(name string) ([]byte, error) {
 	if entry.digest == nil {
 		return nil, fs.ErrNotExist
 	}
-	return w.store.readFileBlob(w.ctx, name, *entry.digest, entry.Size, entry.checksum)
+	body, err := w.store.readVerifiedUncached(w.ctx, *entry.digest, entry.Size, entry.checksum)
+	return fileContentResult(name, body, err)
 }

@@ -16,12 +16,14 @@ import (
 	"clara-cloud/internal/audit"
 	"clara-cloud/internal/config"
 	"clara-cloud/internal/db/entstore"
+	"clara-cloud/internal/runtimesettings"
 	"clara-code/pkg/util/id"
 )
 
 type Service struct {
-	DB     *entstore.Store
-	Config config.Env
+	DB       *entstore.Store
+	Config   config.Env
+	Settings *runtimesettings.Store
 }
 
 func (s Service) write(ctx context.Context, apply func(*ent.Tx) error) error {
@@ -33,8 +35,19 @@ func (s Service) write(ctx context.Context, apply func(*ent.Tx) error) error {
 	})
 }
 
+func (s Service) accountSettings() runtimesettings.Account {
+	if s.Settings != nil {
+		return s.Settings.Account()
+	}
+	return runtimesettings.Account{Registration: s.Config.Registration, SessionTTL: s.Config.SessionTTL}
+}
+
+func (s Service) RegistrationEnabled() bool {
+	return s.accountSettings().Registration
+}
+
 func (s Service) Register(ctx context.Context, email, password string) (*ent.Account, error) {
-	if !s.Config.Registration {
+	if !s.RegistrationEnabled() {
 		return nil, ErrRegistration
 	}
 	return s.create(ctx, email, password, nil)
@@ -55,6 +68,9 @@ func (s Service) create(ctx context.Context, email, password string, actor *audi
 	}
 	var value *ent.Account
 	err = s.write(ctx, func(tx *ent.Tx) error {
+		if actor == nil && !s.RegistrationEnabled() {
+			return ErrRegistration
+		}
 		created, err := insertEntAccount(ctx, tx, email, hash)
 		if err != nil {
 			return err
@@ -136,7 +152,7 @@ func (s Service) Issue(ctx context.Context, accountID string) (string, error) {
 
 func (s Service) issueSession(ctx context.Context, tx *ent.Tx, accountID, token string) error {
 	return tx.Session.Create().SetID(digest(token)).SetAccountID(accountID).
-		SetExpiresAt(time.Now().Add(s.Config.SessionTTL).UnixMilli()).Exec(ctx)
+		SetExpiresAt(time.Now().Add(s.accountSettings().SessionTTL).UnixMilli()).Exec(ctx)
 }
 
 func (s Service) IssuePasswordSession(ctx context.Context, verified *ent.Account) (string, error) {
@@ -164,16 +180,54 @@ func (s Service) IssuePasswordSession(ctx context.Context, verified *ent.Account
 }
 
 func (s Service) Authenticate(ctx context.Context, header string) (*ent.Account, error) {
-	token, ok := strings.CutPrefix(header, "Bearer ")
-	if !ok || len(token) != 64 {
+	id := sessionDigest(header)
+	if id == "" {
 		return nil, ErrCredentials
 	}
 	value, err := s.DB.Account.Query().Where(entaccount.DisabledEQ(false),
-		entaccount.HasSessionsWith(session.IDEQ(digest(token)), session.ExpiresAtGT(time.Now().UnixMilli()))).Only(ctx)
+		entaccount.HasSessionsWith(session.IDEQ(id), session.ExpiresAtGT(time.Now().UnixMilli()))).Only(ctx)
 	if ent.IsNotFound(err) {
 		return nil, ErrCredentials
 	}
 	return value, err
+}
+
+func (s Service) AuthenticateSession(ctx context.Context, header string) (entstore.AccountProfile, error) {
+	_, profile, err := s.sessionProfile(ctx, header)
+	return profile, err
+}
+
+func (s Service) sessionProfile(ctx context.Context, header string) (entstore.SessionIdentity, entstore.AccountProfile, error) {
+	id := sessionDigest(header)
+	if id == "" {
+		return entstore.SessionIdentity{}, entstore.AccountProfile{}, ErrCredentials
+	}
+	identity, err := s.DB.SessionIdentity(ctx, id)
+	if ent.IsNotFound(err) {
+		err = ErrCredentials
+	}
+	if err != nil {
+		return entstore.SessionIdentity{}, entstore.AccountProfile{}, err
+	}
+	if identity.ExpiresAt <= time.Now().UnixMilli() {
+		return entstore.SessionIdentity{}, entstore.AccountProfile{}, ErrCredentials
+	}
+	profile, err := s.accountProfile(ctx, identity.AccountID)
+	if err != nil {
+		return entstore.SessionIdentity{}, entstore.AccountProfile{}, err
+	}
+	if identity.ExpiresAt <= time.Now().UnixMilli() {
+		return entstore.SessionIdentity{}, entstore.AccountProfile{}, ErrCredentials
+	}
+	return identity, profile, nil
+}
+
+func (s Service) accountProfile(ctx context.Context, id string) (entstore.AccountProfile, error) {
+	profile, err := s.DB.AccountProfile(ctx, id)
+	if ent.IsNotFound(err) || (err == nil && profile.Disabled) {
+		return entstore.AccountProfile{}, ErrCredentials
+	}
+	return profile, err
 }
 
 func (s Service) Revoke(ctx context.Context, header string) error {
@@ -182,7 +236,10 @@ func (s Service) Revoke(ctx context.Context, header string) error {
 		return ErrCredentials
 	}
 	return s.write(ctx, func(tx *ent.Tx) error {
-		_, err := tx.Session.Delete().Where(session.IDEQ(digest(token))).Exec(ctx)
+		err := tx.Session.DeleteOneID(digest(token)).Exec(ctx)
+		if ent.IsNotFound(err) {
+			return nil
+		}
 		return err
 	})
 }

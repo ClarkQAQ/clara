@@ -1,0 +1,21 @@
+.setting-measurement {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  min-width: 0;
+  gap: 8px;
+}
+
+.setting-measurement > input {
+  min-width: 0;
+  width: 100%;
+}
+
+.setting-measurement > select {
+  width: auto;
+}
+
+.setting-measurement-field {
+  display: grid;
+  gap: 5px;
+}

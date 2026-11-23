@@ -238,7 +238,7 @@ func (s *ScopedStore) prepareTree(update TreeUpdate, remaining *int, remainingBy
 			if file.Source != nil && (len(file.Body) != 0 || s.kind != Skills) {
 				return nil, fs.ErrInvalid
 			}
-			if size > s.maxFile || size > *remainingBytes {
+			if size > s.MaxFileBytes() || size > *remainingBytes {
 				return nil, ErrTreeLimit
 			}
 			*remainingBytes -= size

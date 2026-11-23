@@ -28,6 +28,8 @@ const (
 	FieldCreatedAt = "created_at"
 	// FieldDisplayName holds the string denoting the display_name field in the database.
 	FieldDisplayName = "display_name"
+	// FieldBillingBalance holds the string denoting the billing_balance field in the database.
+	FieldBillingBalance = "billing_balance"
 	// EdgeAccountPreferences holds the string denoting the account_preferences edge name in mutations.
 	EdgeAccountPreferences = "account_preferences"
 	// EdgeAPIKeys holds the string denoting the api_keys edge name in mutations.
@@ -36,6 +38,14 @@ const (
 	EdgeAutomationRuns = "automation_runs"
 	// EdgeAutomations holds the string denoting the automations edge name in mutations.
 	EdgeAutomations = "automations"
+	// EdgeBillingAdjustments holds the string denoting the billing_adjustments edge name in mutations.
+	EdgeBillingAdjustments = "billing_adjustments"
+	// EdgeBillingCharges holds the string denoting the billing_charges edge name in mutations.
+	EdgeBillingCharges = "billing_charges"
+	// EdgeBillingReservations holds the string denoting the billing_reservations edge name in mutations.
+	EdgeBillingReservations = "billing_reservations"
+	// EdgeBillingSubscriptions holds the string denoting the billing_subscriptions edge name in mutations.
+	EdgeBillingSubscriptions = "billing_subscriptions"
 	// EdgeChannelBindings holds the string denoting the channel_bindings edge name in mutations.
 	EdgeChannelBindings = "channel_bindings"
 	// EdgeChannelPairings holds the string denoting the channel_pairings edge name in mutations.
@@ -78,6 +88,10 @@ const (
 	EdgeUsageMonths = "usage_months"
 	// APIKeyFieldID holds the string denoting the ID field of the APIKey.
 	APIKeyFieldID = "digest"
+	// BillingChargeFieldID holds the string denoting the ID field of the BillingCharge.
+	BillingChargeFieldID = "request_sequence"
+	// BillingReservationFieldID holds the string denoting the ID field of the BillingReservation.
+	BillingReservationFieldID = "request_sequence"
 	// LoginGrantFieldID holds the string denoting the ID field of the LoginGrant.
 	LoginGrantFieldID = "digest"
 	// SessionFieldID holds the string denoting the ID field of the Session.
@@ -112,6 +126,34 @@ const (
 	AutomationsInverseTable = "automations"
 	// AutomationsColumn is the table column denoting the automations relation/edge.
 	AutomationsColumn = "account_id"
+	// BillingAdjustmentsTable is the table that holds the billing_adjustments relation/edge.
+	BillingAdjustmentsTable = "billing_adjustments"
+	// BillingAdjustmentsInverseTable is the table name for the BillingAdjustment entity.
+	// It exists in this package in order to avoid circular dependency with the "billingadjustment" package.
+	BillingAdjustmentsInverseTable = "billing_adjustments"
+	// BillingAdjustmentsColumn is the table column denoting the billing_adjustments relation/edge.
+	BillingAdjustmentsColumn = "account_id"
+	// BillingChargesTable is the table that holds the billing_charges relation/edge.
+	BillingChargesTable = "billing_charges"
+	// BillingChargesInverseTable is the table name for the BillingCharge entity.
+	// It exists in this package in order to avoid circular dependency with the "billingcharge" package.
+	BillingChargesInverseTable = "billing_charges"
+	// BillingChargesColumn is the table column denoting the billing_charges relation/edge.
+	BillingChargesColumn = "account_id"
+	// BillingReservationsTable is the table that holds the billing_reservations relation/edge.
+	BillingReservationsTable = "billing_reservations"
+	// BillingReservationsInverseTable is the table name for the BillingReservation entity.
+	// It exists in this package in order to avoid circular dependency with the "billingreservation" package.
+	BillingReservationsInverseTable = "billing_reservations"
+	// BillingReservationsColumn is the table column denoting the billing_reservations relation/edge.
+	BillingReservationsColumn = "account_id"
+	// BillingSubscriptionsTable is the table that holds the billing_subscriptions relation/edge.
+	BillingSubscriptionsTable = "billing_subscriptions"
+	// BillingSubscriptionsInverseTable is the table name for the BillingSubscription entity.
+	// It exists in this package in order to avoid circular dependency with the "billingsubscription" package.
+	BillingSubscriptionsInverseTable = "billing_subscriptions"
+	// BillingSubscriptionsColumn is the table column denoting the billing_subscriptions relation/edge.
+	BillingSubscriptionsColumn = "account_id"
 	// ChannelBindingsTable is the table that holds the channel_bindings relation/edge.
 	ChannelBindingsTable = "channel_bindings"
 	// ChannelBindingsInverseTable is the table name for the ChannelBinding entity.
@@ -265,6 +307,7 @@ var Columns = []string{
 	FieldSpeechVoice,
 	FieldCreatedAt,
 	FieldDisplayName,
+	FieldBillingBalance,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -288,6 +331,8 @@ var (
 	DefaultSpeechVoice string
 	// DefaultDisplayName holds the default value on creation for the "display_name" field.
 	DefaultDisplayName string
+	// DefaultBillingBalance holds the default value on creation for the "billing_balance" field.
+	DefaultBillingBalance string
 	// IDValidator is a validator for the "id" field. It is called by the builders before save.
 	IDValidator func(string) error
 )
@@ -340,6 +385,11 @@ func ByDisplayName(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldDisplayName, opts...).ToFunc()
 }
 
+// ByBillingBalance orders the results by the billing_balance field.
+func ByBillingBalance(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldBillingBalance, opts...).ToFunc()
+}
+
 // ByAccountPreferencesField orders the results by account_preferences field.
 func ByAccountPreferencesField(field string, opts ...sql.OrderTermOption) OrderOption {
 	return func(s *sql.Selector) {
@@ -379,6 +429,62 @@ func ByAutomationsCount(opts ...sql.OrderTermOption) OrderOption {
 func ByAutomations(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 	return func(s *sql.Selector) {
 		sqlgraph.OrderByNeighborTerms(s, newAutomationsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByBillingAdjustmentsCount orders the results by billing_adjustments count.
+func ByBillingAdjustmentsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newBillingAdjustmentsStep(), opts...)
+	}
+}
+
+// ByBillingAdjustments orders the results by billing_adjustments terms.
+func ByBillingAdjustments(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newBillingAdjustmentsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByBillingChargesCount orders the results by billing_charges count.
+func ByBillingChargesCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newBillingChargesStep(), opts...)
+	}
+}
+
+// ByBillingCharges orders the results by billing_charges terms.
+func ByBillingCharges(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newBillingChargesStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByBillingReservationsCount orders the results by billing_reservations count.
+func ByBillingReservationsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newBillingReservationsStep(), opts...)
+	}
+}
+
+// ByBillingReservations orders the results by billing_reservations terms.
+func ByBillingReservations(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newBillingReservationsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByBillingSubscriptionsCount orders the results by billing_subscriptions count.
+func ByBillingSubscriptionsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newBillingSubscriptionsStep(), opts...)
+	}
+}
+
+// ByBillingSubscriptions orders the results by billing_subscriptions terms.
+func ByBillingSubscriptions(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newBillingSubscriptionsStep(), append([]sql.OrderTerm{term}, terms...)...)
 	}
 }
 
@@ -673,6 +779,34 @@ func newAutomationsStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(AutomationsInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, AutomationsTable, AutomationsColumn),
+	)
+}
+func newBillingAdjustmentsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(BillingAdjustmentsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, BillingAdjustmentsTable, BillingAdjustmentsColumn),
+	)
+}
+func newBillingChargesStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(BillingChargesInverseTable, BillingChargeFieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, BillingChargesTable, BillingChargesColumn),
+	)
+}
+func newBillingReservationsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(BillingReservationsInverseTable, BillingReservationFieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, BillingReservationsTable, BillingReservationsColumn),
+	)
+}
+func newBillingSubscriptionsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(BillingSubscriptionsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, BillingSubscriptionsTable, BillingSubscriptionsColumn),
 	)
 }
 func newChannelBindingsStep() *sqlgraph.Step {

@@ -48,6 +48,7 @@ func testLibrary(t *testing.T, quota int64) (*Store, *entstore.Store) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(store.Close)
 	return store, database
 }
 

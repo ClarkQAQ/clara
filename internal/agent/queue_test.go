@@ -150,7 +150,7 @@ func TestSteeringAtSafeBoundaryAndFinalBoundary(t *testing.T) {
 					t.Fatal("safe-boundary guide was not consumed")
 				}
 				got := transcript(t, s, c.ID)
-				if len(got) != 3 || got[2] != "assistant:Clara 演示回复：new instruction" {
+				if len(got) != 3 || got[2] != "assistant:演示回复：new instruction" {
 					t.Fatalf("unexpected steered transcript: %v", got)
 				}
 				current, err := s.DB.Client.Run.Get(ctx, first.TurnID)
@@ -166,7 +166,7 @@ func TestSteeringAtSafeBoundaryAndFinalBoundary(t *testing.T) {
 					t.Fatalf("late input lost: %+v", q)
 				}
 				got := transcript(t, s, c.ID)
-				if len(got) != 3 || got[2] != "assistant:Clara 演示回复：first" {
+				if len(got) != 3 || got[2] != "assistant:演示回复：first" {
 					t.Fatalf("first answer overwritten: %v", got)
 				}
 				if err := s.promoteQueues(ctx); err != nil {
@@ -176,7 +176,7 @@ func TestSteeringAtSafeBoundaryAndFinalBoundary(t *testing.T) {
 					t.Fatal(err)
 				}
 				got = transcript(t, s, c.ID)
-				if len(got) != 4 || got[3] != "assistant:Clara 演示回复：new instruction" {
+				if len(got) != 4 || got[3] != "assistant:演示回复：new instruction" {
 					t.Fatalf("follow-up lost or duplicated: %v", got)
 				}
 			}
@@ -207,7 +207,7 @@ func TestQueueFIFOAndIndependentReplies(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	want := []string{"user:one", "assistant:Clara 演示回复：one", "user:two", "assistant:Clara 演示回复：two", "user:three", "assistant:Clara 演示回复：three", "user:four", "assistant:Clara 演示回复：four"}
+	want := []string{"user:one", "assistant:演示回复：one", "user:two", "assistant:演示回复：two", "user:three", "assistant:演示回复：three", "user:four", "assistant:演示回复：four"}
 	if got := transcript(t, s, c.ID); !reflect.DeepEqual(got, want) {
 		t.Fatalf("transcript %v", got)
 	}
@@ -543,7 +543,7 @@ func TestPausedQueueSteerResumesRemainingMessages(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := transcript(t, s, c.ID)
-	if got[len(got)-3] != "assistant:Clara 演示回复：queued two" || got[len(got)-1] != "assistant:Clara 演示回复：queued one" {
+	if got[len(got)-3] != "assistant:演示回复：queued two" || got[len(got)-1] != "assistant:演示回复：queued one" {
 		t.Fatalf("steer did not go first: %v", got)
 	}
 }

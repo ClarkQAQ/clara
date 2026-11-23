@@ -1,0 +1,167 @@
+.settings-content:has(> .admin-runtime-settings) {
+  padding-bottom: 0;
+}
+
+.admin-runtime-settings {
+  max-width: 760px;
+}
+
+.admin-runtime-settings h2 {
+  margin: 0 0 12px;
+}
+
+.runtime-groups {
+  display: grid;
+  gap: 32px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.runtime-setting-field {
+  align-items: center;
+}
+
+.runtime-setting-field > :is(input, select, .rounded-textarea, .setting-measurement) {
+  width: min(50%, 280px);
+  max-width: none;
+}
+
+.runtime-setting-field .setting-measurement > select {
+  max-width: none;
+}
+
+.runtime-groups :is(input, select, textarea, button) {
+  scroll-margin-block-end: 72px;
+}
+
+.runtime-setting-field textarea {
+  resize: vertical;
+  padding: 8px 11px;
+}
+
+.runtime-actions,
+.runtime-voices-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.runtime-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  padding-block: 8px max(8px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+  background: var(--base);
+}
+
+.runtime-feedback {
+  flex: 1;
+  min-width: 0;
+}
+
+.runtime-actions button {
+  flex: none;
+  min-height: var(--action-height);
+}
+
+.runtime-speech-status {
+  padding-block: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.runtime-voices {
+  display: grid;
+  gap: 12px;
+  padding-block: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.runtime-voice-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+}
+
+.runtime-voice-row label {
+  display: grid;
+  gap: 4px;
+}
+
+.runtime-voice-row button {
+  width: 36px;
+  height: 36px;
+}
+
+.billing-tier,
+.billing-add-tier {
+  padding: 12px 0;
+}
+
+.billing-tier {
+  display: grid;
+  gap: 12px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  min-width: 0;
+  margin: 0;
+}
+
+.billing-tier-summary,
+.billing-window {
+  display: grid;
+  gap: 8px;
+  align-items: end;
+}
+
+.billing-tier-summary {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+}
+
+.billing-window {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+}
+
+.billing-tier-summary label,
+.billing-window label,
+.billing-input-group {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+
+.billing-tier > .field-switch {
+  justify-self: start;
+}
+
+.billing-windows {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.billing-windows:not([hidden]) {
+  display: grid;
+  gap: 12px;
+}
+
+@media (max-width: 760px) {
+  .billing-tier-summary,
+  .billing-window {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  :is(.billing-tier-summary, .billing-window) > :is(label, .billing-input-group) {
+    grid-column: 1;
+  }
+
+  :is(.billing-tier-summary, .billing-window) > .icon {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}

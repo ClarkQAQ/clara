@@ -16,7 +16,10 @@ import (
 	"github.com/gorilla/websocket"
 )
 
-const pcmChunk = 32 << 10
+const (
+	pcmChunk          = 32 << 10
+	defaultSampleRate = 24000
+)
 
 // Options overrides Breeze generation parameters. Nil fields use Clara's
 // deployment defaults or the model's own sampling defaults.
@@ -111,6 +114,10 @@ func (c *Client) health(ctx context.Context) (healthResponse, error) {
 
 // SynthesizeHTTP streams one complete text through Breeze's HTTP endpoint.
 func (c *Client) SynthesizeHTTP(ctx context.Context, alias, text string, options Options, emit func([]byte) error) (Result, error) {
+	return c.synthesizeHTTP(ctx, alias, text, options, bytesOnly(emit))
+}
+
+func (c *Client) synthesizeHTTP(ctx context.Context, alias, text string, options Options, emit pcmEmitter) (Result, error) {
 	started := time.Now()
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
@@ -150,12 +157,12 @@ func (c *Client) SynthesizeHTTP(ctx context.Context, alias, text string, options
 	if contentType != "" && !strings.HasPrefix(contentType, "audio/pcm") {
 		return Result{}, fmt.Errorf("%w: unexpected content type %s", ErrUnavailable, contentType)
 	}
-	sampleRate := headerInt(response.Header.Get("X-Sample-Rate"), 24000)
+	sampleRate := headerInt(response.Header.Get("X-Sample-Rate"), defaultSampleRate)
 	format := strings.ToLower(strings.TrimSpace(response.Header.Get("X-Sample-Format")))
 	if format != "" && format != "s16le" {
 		return Result{}, fmt.Errorf("%w: unsupported sample format %s", ErrUnavailable, format)
 	}
-	audioBytes, err := c.copyPCM(ctx, response.Body, emit)
+	audioBytes, err := c.copyPCM(ctx, response.Body, sampleRate, emit)
 	if err != nil {
 		return Result{}, err
 	}
@@ -169,6 +176,10 @@ func (c *Client) SynthesizeHTTP(ctx context.Context, alias, text string, options
 // SynthesizeRealtime feeds one finished sentence through Breeze's WebSocket
 // endpoint. The caller serializes sentences to preserve playback order.
 func (c *Client) SynthesizeRealtime(ctx context.Context, alias, text string, options Options, emit func([]byte) error) (Result, error) {
+	return c.synthesizeRealtime(ctx, alias, text, options, bytesOnly(emit), false)
+}
+
+func (c *Client) synthesizeRealtime(ctx context.Context, alias, text string, options Options, emit pcmEmitter, validatePCM bool) (Result, error) {
 	started := time.Now()
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
@@ -190,6 +201,9 @@ func (c *Client) SynthesizeRealtime(ctx context.Context, alias, text string, opt
 		if ctx.Err() != nil {
 			return Result{}, ctx.Err()
 		}
+		if c.discoveredWS != nil {
+			c.discoveredWS.InvalidateIf(struct{}{}, func(current string) bool { return current == address })
+		}
 		return Result{}, fmt.Errorf("%w: websocket dial: %v", ErrUnavailable, err)
 	}
 	defer connection.Close()
@@ -204,9 +218,34 @@ func (c *Client) SynthesizeRealtime(ctx context.Context, alias, text string, opt
 	}()
 
 	var (
-		sampleRate = 24000
+		sampleRate = defaultSampleRate
 		audioBytes int64
 	)
+	type controlEvent struct {
+		Type       string `json:"type"`
+		Message    string `json:"message"`
+		SampleRate int    `json:"sample_rate"`
+		Format     string `json:"format"`
+	}
+	decodeControl := func(data []byte, readAudioMetadata bool) (controlEvent, error) {
+		var event controlEvent
+		if err := json.Unmarshal(data, &event); err != nil {
+			return event, fmt.Errorf("%w: invalid websocket event: %v", ErrUnavailable, err)
+		}
+		if !readAudioMetadata {
+			return event, nil
+		}
+		if format := strings.ToLower(strings.TrimSpace(event.Format)); validatePCM && format != "" && format != "s16le" {
+			return event, fmt.Errorf("%w: unsupported sample format %s", ErrUnavailable, format)
+		}
+		if event.SampleRate > 0 {
+			if audioBytes > 0 && event.SampleRate != sampleRate {
+				return event, fmt.Errorf("%w: sample rate changed during synthesis", ErrUnavailable)
+			}
+			sampleRate = event.SampleRate
+		}
+		return event, nil
+	}
 	readControl := func() (string, error) {
 		for {
 			kind, data, err := connection.ReadMessage()
@@ -219,16 +258,9 @@ func (c *Client) SynthesizeRealtime(ctx context.Context, alias, text string, opt
 			if kind != websocket.TextMessage {
 				continue
 			}
-			var event struct {
-				Type       string `json:"type"`
-				Message    string `json:"message"`
-				SampleRate int    `json:"sample_rate"`
-			}
-			if err := json.Unmarshal(data, &event); err != nil {
-				return "", fmt.Errorf("%w: invalid websocket event: %v", ErrUnavailable, err)
-			}
-			if event.SampleRate > 0 {
-				sampleRate = event.SampleRate
+			event, err := decodeControl(data, true)
+			if err != nil {
+				return "", err
 			}
 			switch event.Type {
 			case "ready", "started", "queued", "speaking", "instruction_set", "cancelled":
@@ -289,17 +321,14 @@ func (c *Client) SynthesizeRealtime(ctx context.Context, alias, text string, opt
 				return Result{}, fmt.Errorf("%w: audio exceeds configured limit", ErrUnavailable)
 			}
 			if emit != nil && len(data) > 0 {
-				if err := emit(data); err != nil {
+				if err := emit(sampleRate, data); err != nil {
 					return Result{}, err
 				}
 			}
 		case websocket.TextMessage:
-			var event struct {
-				Type    string `json:"type"`
-				Message string `json:"message"`
-			}
-			if err := json.Unmarshal(data, &event); err != nil {
-				return Result{}, fmt.Errorf("%w: invalid websocket event: %v", ErrUnavailable, err)
+			event, err := decodeControl(data, validatePCM)
+			if err != nil {
+				return Result{}, err
 			}
 			switch event.Type {
 			case "done":
@@ -319,24 +348,64 @@ func (c *Client) SynthesizeRealtime(ctx context.Context, alias, text string, opt
 // before any audio has been delivered. A stream that fails after playback has
 // begun is returned as an error so two different renderings never overlap.
 func (c *Client) SynthesizeLive(ctx context.Context, alias, text string, options Options, emit func([]byte) error) (Result, error) {
-	delivered := false
-	realtime, realtimeErr := c.SynthesizeRealtime(ctx, alias, text, options, func(chunk []byte) error {
-		if len(chunk) > 0 {
-			delivered = true
+	return c.synthesizeLive(ctx, alias, text, options, bytesOnly(emit), false)
+}
+
+// StreamPCM delivers complete mono s16le samples at the negotiated sample rate.
+// The callback must copy any PCM bytes it keeps after returning.
+func (c *Client) StreamPCM(ctx context.Context, alias, text string, options Options, emit func(sampleRate int, pcm []byte) error) error {
+	if !c.Enabled() {
+		return ErrNotConfigured
+	}
+	ctx, cancel := context.WithTimeout(ctx, c.timeout)
+	defer cancel()
+	_, err := c.synthesizeLive(ctx, alias, text, options, func(sampleRate int, pcm []byte) error {
+		if err := ctx.Err(); err != nil {
+			return err
 		}
 		if emit != nil {
-			return emit(chunk)
+			return emit(sampleRate, pcm)
 		}
 		return nil
+	}, true)
+	return err
+}
+
+func (c *Client) synthesizeLive(ctx context.Context, alias, text string, options Options, emit pcmEmitter, alignSamples bool) (Result, error) {
+	delivered := false
+	send := func(sampleRate int, chunk []byte) error {
+		delivered = true
+		if emit != nil {
+			return emit(sampleRate, chunk)
+		}
+		return nil
+	}
+	synthesize := func(attempt func(pcmEmitter) (Result, error)) (Result, error) {
+		if !alignSamples {
+			return attempt(send)
+		}
+		output := alignedPCM{emit: send}
+		result, err := attempt(output.write)
+		if err == nil {
+			err = output.finish(result.AudioBytes)
+		}
+		return result, err
+	}
+	realtime, realtimeErr := synthesize(func(emit pcmEmitter) (Result, error) {
+		return c.synthesizeRealtime(ctx, alias, text, options, emit, alignSamples)
 	})
 	if realtimeErr == nil && realtime.AudioBytes > 0 {
 		return realtime, nil
 	}
-	if ctx.Err() != nil || delivered ||
-		errors.Is(realtimeErr, ErrNotConfigured) || errors.Is(realtimeErr, ErrUnknownVoice) {
+	if delivered || errors.Is(realtimeErr, ErrNotConfigured) || errors.Is(realtimeErr, ErrUnknownVoice) {
 		return Result{}, realtimeErr
 	}
-	fallback, fallbackErr := c.SynthesizeHTTP(ctx, alias, text, options, emit)
+	if err := ctx.Err(); err != nil {
+		return Result{}, err
+	}
+	fallback, fallbackErr := synthesize(func(emit pcmEmitter) (Result, error) {
+		return c.synthesizeHTTP(ctx, alias, text, options, emit)
+	})
 	if fallbackErr != nil {
 		if realtimeErr == nil {
 			return Result{}, fallbackErr
@@ -350,10 +419,8 @@ func (c *Client) websocketURL(ctx context.Context) (string, error) {
 	if c.explicitWS != "" {
 		return c.explicitWS, nil
 	}
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.wsURL != "" {
-		return c.wsURL, nil
+	if address, ok := c.discoveredWS.GetIfPresent(struct{}{}); ok {
+		return address, nil
 	}
 	probe, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
@@ -369,11 +436,10 @@ func (c *Client) websocketURL(ctx context.Context) (string, error) {
 		scheme = "wss"
 	}
 	host := net.JoinHostPort(c.httpBase.Hostname(), strconv.Itoa(health.WSPort))
-	c.wsURL = scheme + "://" + host + "/"
-	return c.wsURL, nil
+	return c.discoveredWS.SetIfAbsent(struct{}{}, scheme+"://"+host+"/"), nil
 }
 
-func (c *Client) copyPCM(ctx context.Context, body io.Reader, emit func([]byte) error) (int64, error) {
+func (c *Client) copyPCM(ctx context.Context, body io.Reader, sampleRate int, emit pcmEmitter) (int64, error) {
 	buffer := make([]byte, pcmChunk)
 	var total int64
 	for {
@@ -384,7 +450,7 @@ func (c *Client) copyPCM(ctx context.Context, body io.Reader, emit func([]byte) 
 				return total, fmt.Errorf("%w: audio exceeds configured limit", ErrUnavailable)
 			}
 			if emit != nil {
-				if err := emit(buffer[:read]); err != nil {
+				if err := emit(sampleRate, buffer[:read]); err != nil {
 					return total, err
 				}
 			}

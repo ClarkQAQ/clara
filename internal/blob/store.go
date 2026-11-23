@@ -18,8 +18,10 @@ import (
 	storedblob "clara-cloud/ent/blob"
 	"clara-cloud/ent/file"
 	"clara-cloud/ent/sidebargroup"
+	"clara-cloud/internal/cache"
 	"clara-cloud/internal/config"
 	"clara-cloud/internal/db/entstore"
+	"clara-cloud/internal/runtimesettings"
 	"entgo.io/ent/dialect/sql"
 )
 
@@ -55,13 +57,13 @@ type ScopedStore struct {
 }
 
 type storage struct {
-	db        *entstore.Store
-	backend   backend
-	mu        sync.RWMutex
-	maxFile   int64
-	quota     int64
-	retention time.Duration
-	config    config.Env
+	db            *entstore.Store
+	backend       backend
+	contents      *cache.Cache[string, cachedBlob]
+	mu            sync.RWMutex
+	initialLimits runtimesettings.Storage
+	settings      *runtimesettings.Store
+	config        config.Env
 }
 
 type Entry struct {
@@ -83,15 +85,37 @@ func New(_ context.Context, database *entstore.Store, cfg config.Env) (*Store, e
 	if retention == 0 {
 		retention = defaultRetention
 	}
-	data := &storage{db: database, backend: backend, maxFile: cfg.MaxFileBytes, quota: cfg.QuotaStorageBytes, retention: retention, config: cfg}
+	data := &storage{
+		db: database, backend: backend, config: cfg,
+		contents:      newContentCache(),
+		initialLimits: runtimesettings.Storage{MaxFileBytes: cfg.MaxFileBytes, QuotaStorageBytes: cfg.QuotaStorageBytes, TrashRetention: retention},
+	}
 	return &Store{ScopedStore: &ScopedStore{storage: data, kind: Space}}, nil
+}
+
+func (s *Store) Close() {
+	s.contents.Close()
 }
 
 func (s *Store) Scope(kind Scope) *ScopedStore {
 	return &ScopedStore{storage: s.storage, kind: kind}
 }
 
-func (s *storage) MaxFileBytes() int64 { return s.maxFile }
+// UseRuntimeSettings attaches the active limits before the store is shared.
+func (s *Store) UseRuntimeSettings(settings *runtimesettings.Store) {
+	s.settings = settings
+}
+
+func (s *storage) limits() runtimesettings.Storage {
+	if s.settings != nil {
+		return s.settings.Storage()
+	}
+	return s.initialLimits
+}
+
+func (s *storage) MaxFileBytes() int64 { return s.limits().MaxFileBytes }
+
+func (s *storage) StorageQuotaBytes() int64 { return s.limits().QuotaStorageBytes }
 
 func Clean(name string) (string, error) {
 	if !strings.HasPrefix(name, "/") || strings.ContainsAny(name, "\x00\\") || len(name) > 4096 {
@@ -296,23 +320,6 @@ func (s *ScopedStore) ReadChanged(ctx context.Context, account, name, previousDi
 	return body, key, err
 }
 
-func (s *storage) readFileBlob(ctx context.Context, name, key string, size int64, checksum uint32) ([]byte, error) {
-	body, err := s.readVerified(ctx, key, size, checksum)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil, fmt.Errorf("stored content missing for %q", name)
-	}
-	return body, err
-}
-
-func (s *storage) readVerified(ctx context.Context, key string, size int64, checksum uint32) ([]byte, error) {
-	reader, err := s.openVerified(ctx, key, size, checksum)
-	if err != nil {
-		return nil, err
-	}
-	defer reader.Close()
-	return io.ReadAll(reader)
-}
-
 func (s *storage) putBlob(ctx context.Context, tx *ent.Tx, body []byte, now int64, uploads *[]string) (string, error) {
 	source, err := sourceFromBytes(ctx, body)
 	if err != nil {
@@ -350,7 +357,7 @@ func (s *storage) discardUploads(ctx context.Context, uploads []string) error {
 			slices.Sort(keys)
 			for _, key := range batch {
 				if _, exists := slices.BinarySearch(keys, key); !exists {
-					failures = errors.Join(failures, s.backend.remove(ctx, key))
+					failures = errors.Join(failures, s.removeBlob(ctx, key))
 				}
 			}
 		}
@@ -390,7 +397,7 @@ func (s *ScopedStore) WriteIfMatch(ctx context.Context, account, name string, bo
 }
 
 func (s *ScopedStore) write(ctx context.Context, account, name string, body []byte, mode fs.FileMode, parents, overwrite bool, revision string) error {
-	if int64(len(body)) > s.maxFile {
+	if int64(len(body)) > s.MaxFileBytes() {
 		return fs.ErrInvalid
 	}
 	source, err := sourceFromBytes(ctx, body)
@@ -413,7 +420,7 @@ func (s *ScopedStore) WriteStream(ctx context.Context, account, name string, rea
 		}
 		return s.writeSource(ctx, account, name, contentSource{contentMeta: meta, stage: staged, searchText: searchableBytes(prefix.Bytes())}, mode, parents, overwrite, revision)
 	}
-	limit := s.maxFile
+	limit := s.MaxFileBytes()
 	if s.kind == Index {
 		limit = s.MaxIndexDocumentBytes()
 	}
@@ -437,7 +444,7 @@ func (s *ScopedStore) writeSource(ctx context.Context, account, name string, sou
 	if name == "/" || s.kind == LegacyInstructions {
 		return "", fs.ErrPermission
 	}
-	if source.Size > s.maxFile {
+	if source.Size > s.MaxFileBytes() {
 		return "", fs.ErrInvalid
 	}
 	if s.kind.virtualTextFile() {
@@ -528,7 +535,7 @@ func (s *ScopedStore) writeSource(ctx context.Context, account, name string, sou
 			}
 		}
 		mode = mode.Perm()
-		if existing && s.kind.virtualTextFile() {
+		if existing && (s.kind.virtualTextFile() || s.kind == Space && revision != "") {
 			mode = previous.Mode
 		}
 		entry := fileEntry{Entry: Entry{Path: name, Mode: mode, Modified: time.UnixMilli(now)}, digest: &key, id: previous.id, text: searchText}
@@ -850,14 +857,15 @@ func (s *Store) Usage(ctx context.Context, account string) (int64, error) {
 }
 
 func (s *storage) checkQuota(ctx context.Context, client *ent.Client, account string, delta, now int64) error {
-	if s.quota == 0 || delta <= 0 {
+	quota := s.StorageQuotaBytes()
+	if quota == 0 || delta <= 0 {
 		return nil
 	}
 	used, err := storageUsage(ctx, client, account, now)
 	if err != nil {
 		return err
 	}
-	if delta > s.quota-used {
+	if delta > quota-used {
 		return ErrQuota
 	}
 	return nil

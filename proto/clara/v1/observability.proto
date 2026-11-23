@@ -149,6 +149,11 @@ message RequestLog {
   optional int64 output_tokens = 18;
   // 缓存命中的输入 token 占输入总量的比例，0.5 表示 50%。
   optional double cache_hit_rate = 19;
+  // 请求开始时命中的计价区间名称。
+  string price_name = 20;
+  // 请求金额的精确十进制文本。缺少可用结算数据时省略。
+  optional string amount = 21;
+  string billing_currency = 22;
 }
 
 // UsageHour 是一个 UTC 整点区间内的请求用量。
@@ -282,6 +287,8 @@ message SetLogRetentionRequest {
   optional int32 audit_days = 3;
   // 是否记录新请求的正文。省略时保留当前值。
   optional bool record_bodies = 4;
+  // 单侧正文的保存上限，单位为字节。省略时保留当前值。
+  optional int64 body_limit_bytes = 5;
 }
 
 // SetLogRetentionResponse 确认保留策略已更新。

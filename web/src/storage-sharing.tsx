@@ -267,7 +267,7 @@ export function SharedStoragePage() {
 
   function enable(entry: StorageShare) {
     const action = entry.skillEnabled ? '更新' : '启用'
-    setConfirmation({title:action + '共享技能',label:action,description:`允许 Clara 使用「${entry.name}」的当前版本？`,
+    setConfirmation({title:action + '共享技能',label:action,description:`允许 Agent 使用「${entry.name}」的当前版本？`,
       run:async () => {
         try {await storageApi.enableSharedSkill({entryId:entry.entryId,version:entry.skillVersion})}
         finally {await refresh(true)}

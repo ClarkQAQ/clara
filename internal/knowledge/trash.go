@@ -253,26 +253,31 @@ func removeTrashedPage(ctx context.Context, tx *ent.Tx, writer *blob.KnowledgeWr
 
 func (s *Service) AuthorizeTrashReference(ctx context.Context, actor, spaceID, pageID string) error {
 	return s.DB.Read(ctx, func(tx *ent.Tx) error {
-		if pageID == "" {
-			space, _, err := authorizedSpace(ctx, tx.Client(), actor, spaceID, false, true)
-			if err != nil {
-				return err
-			}
-			if space.DeletedAt <= s.trashCutoff(time.Now()) {
-				return fs.ErrNotExist
-			}
-			return nil
-		}
-		if _, _, err := authorizedSpace(ctx, tx.Client(), actor, spaceID, true, false); err != nil {
-			return err
-		}
-		page, err := loadPage(ctx, tx.Client(), spaceID, pageID, true)
+		return s.AuthorizeTrashReferenceWithClient(ctx, tx.Client(), actor, spaceID, pageID)
+	})
+}
+
+func (s *Service) AuthorizeTrashReferenceWithClient(ctx context.Context, client *ent.Client, actor, spaceID, pageID string) error {
+	cutoff := s.trashCutoff(time.Now())
+	if pageID == "" {
+		space, _, err := authorizedSpace(ctx, client, actor, spaceID, false, true)
 		if err != nil {
 			return err
 		}
-		if page.DeletedAt <= s.trashCutoff(time.Now()) {
+		if space.DeletedAt <= cutoff {
 			return fs.ErrNotExist
 		}
 		return nil
-	})
+	}
+	if _, _, err := authorizedSpace(ctx, client, actor, spaceID, true, false); err != nil {
+		return err
+	}
+	page, err := loadPage(ctx, client, spaceID, pageID, true)
+	if err != nil {
+		return err
+	}
+	if page.DeletedAt <= cutoff {
+		return fs.ErrNotExist
+	}
+	return nil
 }

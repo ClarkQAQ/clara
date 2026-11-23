@@ -1,6 +1,7 @@
 import { useDeferredValue, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import { Car, Cat, ChevronLeft, Clock, Coffee, FaceSlightlySmiling, FaceSlightlySmilingPlus, Flag, Hand, Hash, Lightbulb, Medal, Search } from 'lucide-react'
 import catalogUrl from '../../internal/emoji/catalog.json?url'
+import { usePersonalAgentName } from './personal-agent-name'
 import { TooltipButton } from './tooltip'
 import './clara-reactions.css'
 
@@ -303,8 +304,9 @@ function EmojiGrid({label, items, grid, recommended, userEmoji, claraEmoji, sele
 function EmojiButton({entry, userEmoji, claraEmoji, select, tabIndex, onFocus}: {
   entry: EmojiEntry; userEmoji?: string; claraEmoji?: string; select: (emoji: string) => void; tabIndex?: number; onFocus?: () => void
 }) {
+  const personalAgentName = usePersonalAgentName()
   const owned = entry.emoji === userEmoji
-  const description = (owned ? `移除我的表情 ${entry.name}` : entry.name) + (entry.emoji === claraEmoji ? '，Clara 已添加' : '')
+  const description = (owned ? `移除我的表情 ${entry.name}` : entry.name) + (entry.emoji === claraEmoji ? `，${personalAgentName} 已添加` : '')
   return <button type="button" className="clara-reaction-emoji" aria-label={description} title={description} aria-pressed={owned}
     tabIndex={tabIndex} onFocus={onFocus} onClick={() => select(entry.emoji)}><span aria-hidden="true">{entry.emoji}</span></button>
 }
@@ -330,11 +332,12 @@ function moveAmongReactions(event: KeyboardEvent<HTMLDivElement>, columns: numbe
 export function ClaraReactionBadges({userEmoji, claraEmoji, onRemove, disabled}: {
   userEmoji?: string; claraEmoji?: string; onRemove?: () => void; disabled?: boolean
 }) {
+  const personalAgentName = usePersonalAgentName()
   if (!userEmoji && !claraEmoji) return null
   return <div className="clara-reaction-badges">
     {userEmoji && (onRemove ? <button type="button" data-actor="user" aria-label={`移除你的表情 ${userEmoji}`} title={`移除你的表情 ${userEmoji}`}
       disabled={disabled} onClick={onRemove}><span aria-hidden="true">{userEmoji}</span></button> :
       <span role="img" aria-label={`你的表情 ${userEmoji}`} title={`你的表情 ${userEmoji}`} data-actor="user">{userEmoji}</span>)}
-    {claraEmoji && <span role="img" aria-label={`Clara 的表情 ${claraEmoji}`} title={`Clara 的表情 ${claraEmoji}`} data-actor="clara">{claraEmoji}</span>}
+    {claraEmoji && <span role="img" aria-label={`${personalAgentName} 的表情 ${claraEmoji}`} title={`${personalAgentName} 的表情 ${claraEmoji}`} data-actor="clara">{claraEmoji}</span>}
   </div>
 }

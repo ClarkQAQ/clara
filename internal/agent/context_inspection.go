@@ -168,7 +168,7 @@ func (s *Service) readContextInspection(ctx context.Context, account, conversati
 			if active.PlanMode != nil {
 				j.plan = *active.PlanMode
 			}
-			if active.State == run.StateRunning {
+			if active.State == run.StateRunning || active.State == run.StateStopping {
 				runningCheckpoint = active.Checkpoint
 			}
 		}

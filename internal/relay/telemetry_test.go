@@ -93,7 +93,10 @@ func TestCapturedTelemetryWithFailoverAndCancellation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	service, err := New(root, authenticator, config.Env{RequestLogBodyLimitBytes: 256, SecretsConfigKey: base64.StdEncoding.EncodeToString(make([]byte, 32))}, slog.Default())
+	if err := root.RequestSetting.UpdateOneID(1).SetBodyLimitBytes(256).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	service, err := New(root, authenticator, config.Env{SecretsConfigKey: base64.StdEncoding.EncodeToString(make([]byte, 32))}, slog.Default())
 	if err != nil {
 		t.Fatal(err)
 	}

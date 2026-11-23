@@ -126,6 +126,27 @@ func (_u *RequestSettingUpdate) SetNillableRecordBodies(v *bool) *RequestSetting
 	return _u
 }
 
+// SetBodyLimitBytes sets the "body_limit_bytes" field.
+func (_u *RequestSettingUpdate) SetBodyLimitBytes(v int64) *RequestSettingUpdate {
+	_u.mutation.ResetBodyLimitBytes()
+	_u.mutation.SetBodyLimitBytes(v)
+	return _u
+}
+
+// SetNillableBodyLimitBytes sets the "body_limit_bytes" field if the given value is not nil.
+func (_u *RequestSettingUpdate) SetNillableBodyLimitBytes(v *int64) *RequestSettingUpdate {
+	if v != nil {
+		_u.SetBodyLimitBytes(*v)
+	}
+	return _u
+}
+
+// AddBodyLimitBytes adds value to the "body_limit_bytes" field.
+func (_u *RequestSettingUpdate) AddBodyLimitBytes(v int64) *RequestSettingUpdate {
+	_u.mutation.AddBodyLimitBytes(v)
+	return _u
+}
+
 // Mutation returns the RequestSettingMutation object of the builder.
 func (_u *RequestSettingUpdate) Mutation() *RequestSettingMutation {
 	return _u.mutation
@@ -199,6 +220,12 @@ func (_u *RequestSettingUpdate) sqlSave(ctx context.Context) (_node int, err err
 	}
 	if value, ok := _u.mutation.RecordBodies(); ok {
 		_spec.SetField(requestsetting.FieldRecordBodies, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.BodyLimitBytes(); ok {
+		_spec.SetField(requestsetting.FieldBodyLimitBytes, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedBodyLimitBytes(); ok {
+		_spec.AddField(requestsetting.FieldBodyLimitBytes, field.TypeInt64, value)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
@@ -320,6 +347,27 @@ func (_u *RequestSettingUpdateOne) SetNillableRecordBodies(v *bool) *RequestSett
 	return _u
 }
 
+// SetBodyLimitBytes sets the "body_limit_bytes" field.
+func (_u *RequestSettingUpdateOne) SetBodyLimitBytes(v int64) *RequestSettingUpdateOne {
+	_u.mutation.ResetBodyLimitBytes()
+	_u.mutation.SetBodyLimitBytes(v)
+	return _u
+}
+
+// SetNillableBodyLimitBytes sets the "body_limit_bytes" field if the given value is not nil.
+func (_u *RequestSettingUpdateOne) SetNillableBodyLimitBytes(v *int64) *RequestSettingUpdateOne {
+	if v != nil {
+		_u.SetBodyLimitBytes(*v)
+	}
+	return _u
+}
+
+// AddBodyLimitBytes adds value to the "body_limit_bytes" field.
+func (_u *RequestSettingUpdateOne) AddBodyLimitBytes(v int64) *RequestSettingUpdateOne {
+	_u.mutation.AddBodyLimitBytes(v)
+	return _u
+}
+
 // Mutation returns the RequestSettingMutation object of the builder.
 func (_u *RequestSettingUpdateOne) Mutation() *RequestSettingMutation {
 	return _u.mutation
@@ -423,6 +471,12 @@ func (_u *RequestSettingUpdateOne) sqlSave(ctx context.Context) (_node *RequestS
 	}
 	if value, ok := _u.mutation.RecordBodies(); ok {
 		_spec.SetField(requestsetting.FieldRecordBodies, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.BodyLimitBytes(); ok {
+		_spec.SetField(requestsetting.FieldBodyLimitBytes, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedBodyLimitBytes(); ok {
+		_spec.AddField(requestsetting.FieldBodyLimitBytes, field.TypeInt64, value)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	_node = &RequestSetting{config: _u.config}

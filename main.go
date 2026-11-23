@@ -22,6 +22,7 @@ import (
 	"clara-cloud/internal/agent"
 	"clara-cloud/internal/audit"
 	"clara-cloud/internal/auth"
+	"clara-cloud/internal/billing"
 	"clara-cloud/internal/blob"
 	"clara-cloud/internal/channel"
 	"clara-cloud/internal/config"
@@ -31,6 +32,7 @@ import (
 	"clara-cloud/internal/logging"
 	"clara-cloud/internal/relay"
 	"clara-cloud/internal/requestlog"
+	"clara-cloud/internal/runtimesettings"
 	"clara-cloud/internal/secret"
 	"clara-cloud/internal/server"
 	"clara-cloud/internal/speech"
@@ -87,6 +89,10 @@ func serve(ctx context.Context, cfg config.Env) error {
 	if credentials == nil {
 		return errors.New("SECRETS_CONFIG_KEY is required to start the server")
 	}
+	cfg.BillingCurrency = strings.ToUpper(strings.TrimSpace(cfg.BillingCurrency))
+	if len(cfg.BillingCurrency) != 3 || strings.ContainsFunc(cfg.BillingCurrency, func(c rune) bool { return c < 'A' || c > 'Z' }) {
+		return errors.New("BILLING_CURRENCY must be explicitly set to a three-letter currency code")
+	}
 	if err := os.MkdirAll(cfg.DataRoot, 0700); err != nil {
 		return err
 	}
@@ -96,7 +102,7 @@ func serve(ctx context.Context, cfg config.Env) error {
 		return err
 	}
 	if !locked {
-		return errors.New("another Clara Cloud server owns this data directory")
+		return errors.New("another workspace server owns this data directory")
 	}
 	defer lock.Close()
 	logger, flush, err := logging.New(cfg)
@@ -138,10 +144,20 @@ func serve(ctx context.Context, cfg config.Env) error {
 		return err
 	}
 	defer database.Close()
+	accountBilling := billing.Service{DB: database, Currency: cfg.BillingCurrency}
+	if err := accountBilling.EnsureCurrency(ctx); err != nil {
+		return err
+	}
+	settings, err := runtimesettings.Open(ctx, database)
+	if err != nil {
+		return err
+	}
 	objects, err := do.Invoke[*blob.Store](injector)
 	if err != nil {
 		return err
 	}
+	defer objects.Close()
+	objects.UseRuntimeSettings(settings)
 	devices, err := do.Invoke[*device.Service](injector)
 	if err != nil {
 		return err
@@ -151,7 +167,8 @@ func serve(ctx context.Context, cfg config.Env) error {
 	if err != nil {
 		return err
 	}
-	agents := agent.New(database, objects, devices, language, cfg.MaxConcurrentTurns, logger)
+	agents := agent.New(database, objects, devices, language, settings.Agent().MaxConcurrentTurns, logger)
+	agents.Settings = settings
 	spaces := knowledge.New(database, objects)
 	if err := spaces.MigrateStorage(ctx); err != nil {
 		return err
@@ -164,9 +181,8 @@ func serve(ctx context.Context, cfg config.Env) error {
 	}
 	agents.Knowledge = spaces
 	agents.AutomationSecrets = credentials
-	agents.QuotaTokensPerMonth = cfg.QuotaTokensPerMonth
-	agents.QuotaConcurrentTurns = cfg.QuotaConcurrentTurns
-	agents.Speech = speech.New(cfg)
+	agents.SpeechRuntime = speech.NewRuntime(settings, cfg.SpeechHTTPURL, cfg.SpeechWSURL)
+	defer agents.SpeechRuntime.Close()
 	channels, err := channel.New(database, objects, agents.Clara, cfg, logger)
 	if err != nil {
 		return err
@@ -174,7 +190,7 @@ func serve(ctx context.Context, cfg config.Env) error {
 	if err := channels.Prepare(ctx); err != nil {
 		return fmt.Errorf("prepare chat channels: %w", err)
 	}
-	authentication := auth.Service{DB: database, Config: cfg}
+	authentication := auth.Service{DB: database, Config: cfg, Settings: settings}
 	oidc, err := auth.NewOIDC(authentication, cfg)
 	if err != nil {
 		return err
@@ -191,23 +207,28 @@ func serve(ctx context.Context, cfg config.Env) error {
 	if err != nil {
 		return err
 	}
+	defer relays.Close()
 	logs := requestlog.New(database)
 	if err := logs.Recover(ctx); err != nil {
 		return err
 	}
 	agents.ListModels = relays.Models
 	agents.SelectModel = relays.SelectModel
+	agents.RelayBilling = true
 	if !cfg.ModelDemo {
 		agents.ResolveModel = relays.AgentModel
 	}
 	if err := agents.RecoverContextOperations(ctx); err != nil {
 		return err
 	}
+	if err := agents.RecoverStoppingTurns(ctx); err != nil {
+		return err
+	}
 	if err := agents.PruneTemporaryConversations(ctx); err != nil {
 		return err
 	}
 	logger.Debug("services initialized", "model_demo", cfg.ModelDemo, "environment_model", cfg.Model != "",
-		"oidc_enabled", cfg.OIDCProviders != "", "speech_enabled", agents.Speech.Enabled(), "max_concurrent_turns", cfg.MaxConcurrentTurns)
+		"oidc_enabled", cfg.OIDCProviders != "", "speech_enabled", agents.SpeechClient().Enabled(), "max_concurrent_turns", settings.Agent().MaxConcurrentTurns)
 	app := &server.Server{
 		Relay: relays, OIDC: oidc, Passkeys: passkeys, EmailChanges: emailChanges,
 		Channels: channels, Agents: agents, Auth: authentication, Blobs: objects, Devices: devices, Knowledge: spaces, Log: logger,
@@ -329,7 +350,7 @@ func serve(ctx context.Context, cfg config.Env) error {
 	shutdownDone := make(chan struct{})
 	context.AfterFunc(runCtx, func() {
 		defer close(shutdownDone)
-		logger.Info("Clara Cloud shutting down")
+		logger.Info("Clara server shutting down")
 		shutdown, stop := context.WithTimeout(context.Background(), 10*time.Second)
 		defer stop()
 		if err := httpServer.Shutdown(shutdown); err != nil {
@@ -337,13 +358,13 @@ func serve(ctx context.Context, cfg config.Env) error {
 			_ = httpServer.Close()
 		}
 	})
-	logger.Info("Clara Cloud listening", "address", listener.Addr().String())
+	logger.Info("Clara server listening", "address", listener.Addr().String())
 	err = httpServer.Serve(listener)
 	cancel()
 	<-shutdownDone
 	workers.Wait()
 	if errors.Is(err, http.ErrServerClosed) {
-		logger.Info("Clara Cloud stopped")
+		logger.Info("Clara server stopped")
 		return nil
 	}
 	logger.Error("HTTP server failed", "error_type", fmt.Sprintf("%T", err))

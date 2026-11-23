@@ -1,0 +1,41 @@
+const requestSources: Record<string, string> = {agent: 'Agent', api: 'API', other: '其他'}
+
+export function requestSourceLabel(source: string) {
+  return requestSources[source] ?? requestSources.other
+}
+
+export const requestStateLabels: Record<string, string> = {
+  running: '进行中',
+  succeeded: '成功',
+  failed: '失败',
+  canceled: '已取消',
+  interrupted: '已中断',
+}
+
+const currencyTemplates = new Map([
+  ['CNY', {prefix: '', suffix: ' 元'}],
+  ['USD', {prefix: '$ ', suffix: ''}],
+])
+
+export function billingAmountLabel(amount: string | undefined, currency: string) {
+  if (!amount) return '—'
+  const template = currencyTemplates.get(currency)
+  if (template) {
+    const negative = amount.startsWith('-')
+    const digits = negative ? amount.slice(1) : amount
+    return `${negative ? '-' : ''}${template.prefix}${digits}${template.suffix}`
+  }
+  return currency ? `${amount} ${currency}` : amount
+}
+
+export function billingBalanceLabel(amount: string | undefined, currency: string) {
+  const decimal = amount?.match(/^(-?)(\d+)(?:\.(\d+))?$/u)
+  if (!decimal) return '—'
+
+  const [, sign, whole, fraction = ''] = decimal
+  const cents = BigInt(whole + fraction.slice(0, 2).padEnd(2, '0')) + (fraction.charAt(2) >= '5' ? 1n : 0n)
+  const digits = cents.toString().padStart(3, '0')
+  const decimals = digits.slice(-2).replace(/0+$/u, '')
+  const magnitude = decimals ? `${digits.slice(0, -2)}.${decimals}` : digits.slice(0, -2)
+  return billingAmountLabel(cents === 0n ? '0' : sign + magnitude, currency)
+}

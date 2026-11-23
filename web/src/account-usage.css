@@ -1,0 +1,116 @@
+.account-usage {
+  min-width: 0;
+}
+
+.usage-tabs {
+  margin: 0 0 24px;
+}
+
+.usage-group + .usage-group {
+  margin-top: 28px;
+}
+
+.usage-line {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 16px;
+}
+
+.usage-quota + .usage-quota {
+  margin-top: 12px;
+}
+
+.usage-quota {
+  display: grid;
+  gap: 8px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.usage-quota progress {
+  width: 100%;
+  height: 8px;
+  accent-color: var(--accent);
+}
+
+.rail-usage {
+  position: relative;
+  display: flex;
+}
+
+.rail-usage .icon[aria-expanded='true'] {
+  background: var(--rail-selected);
+  color: var(--foreground);
+}
+
+.rail-usage .usage-popover {
+  inset-inline-start: calc(100% + (var(--rail) - var(--action-height)) / 2 + 6px);
+  inset-block-end: 0;
+  display: flex;
+  flex-direction: column;
+  width: min(260px, calc(100dvw - var(--rail) - 14px));
+  min-width: 0;
+  max-height: calc(var(--visible-height, 100dvh) - max(8px, env(safe-area-inset-top)) - max(8px, env(safe-area-inset-bottom)) - var(--action-height) - 16px);
+  visibility: hidden;
+  opacity: 0;
+  translate: -4px;
+  transition: opacity 100ms ease-in, visibility 0s 100ms, translate 0s 100ms;
+}
+
+.rail-usage .usage-popover[data-open='true'] {
+  visibility: visible;
+  opacity: 1;
+  translate: 0;
+  transition: opacity 140ms ease-out, translate 140ms ease-out;
+}
+
+:root[data-reduced-motion='true'] .rail-usage .usage-popover {
+  transition: none;
+}
+
+.usage-popover-details {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 4px 4px 8px;
+  overflow-wrap: anywhere;
+}
+
+.usage-popover-source {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 8px;
+  color: var(--muted);
+}
+
+.usage-popover-values {
+  display: grid;
+  gap: 8px;
+  padding-top: 8px;
+}
+
+.usage-popover .usage-line > span:last-child {
+  margin-inline-start: auto;
+  text-align: end;
+}
+
+.usage-popover > hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 0 4px 4px;
+}
+
+.usage-popover > .nav-row {
+  flex: none;
+}
+
+.usage-group .setting-row > span:last-child,
+.usage-line > span:last-child {
+  overflow-wrap: anywhere;
+}
+
+.account-usage .log-heatmap {
+  padding-bottom: 16px;
+}

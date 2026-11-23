@@ -1,0 +1,266 @@
+package agent
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"path"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"clara-cloud/ent/run"
+	"clara-code/pkg/core"
+	"clara-code/pkg/model"
+	"clara-code/pkg/tool"
+)
+
+func TestStoppedToolResultsReachNextModelCall(t *testing.T) {
+	s, space, page := testKnowledge(t, "original wiki text\n")
+	ctx := t.Context()
+	chat, err := s.GetOrCreatePageConversation(ctx, "one", space.ID, page.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	submitTest(t, s, chat.ID, "first", "steer")
+	j := nextJob(t, s, chat.ID)
+	state, err := s.begin(ctx, j)
+	if err != nil || state == nil {
+		t.Fatalf("begin: %v", err)
+	}
+	if _, err := s.receive(ctx, j, state); err != nil {
+		t.Fatal(err)
+	}
+	state.Staged = []model.Message{{Role: model.MessageRoleAssistant, Content: []model.MessagePart{
+		model.ToolCallPart{ToolCallID: "wiki", ToolName: "write", Input: `{"content":"private-wiki-arguments"}`},
+		model.ToolCallPart{ToolCallID: "saved", ToolName: "read", Input: "{}"},
+		model.ToolCallPart{ToolCallID: "lost", ToolName: "read", Input: "{}"},
+		model.ToolCallPart{ToolCallID: "not-started", ToolName: "exec_command", Input: "{}"},
+		model.ToolCallPart{ToolCallID: "unknown", ToolName: "exec_command", Input: "{}"},
+		model.ToolCallPart{ToolCallID: "provider", ToolName: "web_search", ProviderExecuted: true},
+		model.ToolResultPart{ToolCallID: "provider", ProviderExecuted: true},
+		model.ToolResultPart{ToolCallID: "orphan-provider", ProviderExecuted: true},
+	}}}
+	state.Effects = map[string]bool{"wiki": true, "unknown": true}
+	state.ReadCalls = map[string]bool{"saved": true, "lost": true}
+	state.PrivateToolCalls = map[string]bool{"wiki": true}
+	state.saveToolResult(model.ToolResultPart{
+		ToolCallID: "saved", Output: model.ToolResultOutputContentText{Text: "durable stdout"},
+	})
+	state.saveToolResult(model.ToolResultPart{
+		ToolCallID: "orphan", Output: model.ToolResultOutputContentText{Text: "orphan stdout"},
+	})
+	if err := s.save(ctx, j, state); err != nil {
+		t.Fatal(err)
+	}
+	location, err := s.Knowledge.StoragePath(ctx, "one", space.ID, page.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if path.Base(location) != "page.md" {
+		location = path.Join(location, "page.md")
+	}
+	doc, digest, err := s.Knowledge.StorageRead(ctx, "one", location)
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc = bytes.Replace(doc, []byte("original wiki text"), []byte("committed wiki text"), 1)
+	if err := s.Knowledge.StorageWrite(ctx, "one", location, doc, false, true, digest, knowledgeEditID(j.turn, "wiki")); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Stop(ctx, "one", chat.ID, false, j.turn); err != nil {
+		t.Fatal(err)
+	}
+	stopped, err := s.DB.Run.Get(ctx, j.turn)
+	if err != nil || stopped.State != run.StateInterrupted {
+		t.Fatalf("stop with an unknown effect: %v, %v", stopped, err)
+	}
+	if err := s.ConfirmInterrupted(ctx, "one", chat.ID, j.turn); err != nil {
+		t.Fatal(err)
+	}
+	submitTest(t, s, chat.ID, "continue", "steer")
+	probe := &capturedPromptModel{}
+	s.Model = probe
+	if err := s.run(ctx, nextJob(t, s, chat.ID)); err != nil {
+		t.Fatal(err)
+	}
+	if len(probe.calls) == 0 {
+		t.Fatal("the next turn never reached the model")
+	}
+	calls, ids, results := recoveredToolExchange(t, probe.calls[0].Prompt)
+	want := []string{"wiki", "saved", "lost", "not-started", "unknown"}
+	if !slices.Equal(calls, want) || !slices.Equal(ids, want) {
+		t.Fatalf("local calls %v and results %v do not match %v", calls, ids, want)
+	}
+	if !strings.Contains(results["wiki"], `"action":"write_document"`) || results["saved"] != "durable stdout" ||
+		results["lost"] != toolResultLost || results["not-started"] != toolNotDispatched || results["unknown"] != toolOutcomeUnknown {
+		t.Fatalf("incorrect recovered results: %v", results)
+	}
+}
+
+func TestStoppedParallelReadResultsDoNotRequireConfirmation(t *testing.T) {
+	s := testService(t)
+	ctx, timeout := context.WithTimeout(t.Context(), 10*time.Second)
+	defer timeout()
+	chat, err := s.Create(ctx, "one", "", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	submitTest(t, s, chat.ID, "read two things", "steer")
+	j := nextJob(t, s, chat.ID)
+	work, cancel, ok := s.acquire(ctx, j)
+	if !ok {
+		t.Fatal("acquire")
+	}
+	defer cancel()
+	fast, slow := make(chan struct{}), make(chan struct{})
+	read := tool.Func(tool.Definition{Name: "test_read", Effects: []tool.Effect{tool.EffectRead}, ParallelSafe: true},
+		func(ctx context.Context, input struct {
+			Slow bool `json:"slow"`
+		}) (tool.Result, error) {
+			if input.Slow {
+				close(slow)
+				<-ctx.Done()
+				return tool.Result{}, ctx.Err()
+			}
+			close(fast)
+			return tool.TextResult("completed but not checkpointed"), nil
+		})
+	language := &capturedPromptModel{reply: func(context.Context, model.Call, int) (model.StreamResponse, error) {
+		return residentPartsStream(
+			model.StreamPart{Type: model.StreamPartTypeToolCall, ID: "slow", ToolCallName: "test_read", ToolCallInput: `{"slow":true}`},
+			model.StreamPart{Type: model.StreamPartTypeToolCall, ID: "fast", ToolCallName: "test_read", ToolCallInput: `{"slow":false}`},
+			model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls},
+		), nil
+	}}
+	stream := func(ctx context.Context, j job, state *checkpoint, language model.LanguageModel) error {
+		return s.streamModel(ctx, j, state, language, []tool.Tool{read}, func() string { return "local:///" }, codingRole)
+	}
+	done := make(chan error, 1)
+	s.Model = language
+	go func() {
+		err := s.execute(work, j, stream, nil)
+		s.release(j, cancel)
+		done <- err
+	}()
+	for _, started := range []chan struct{}{slow, fast} {
+		select {
+		case <-started:
+		case err := <-done:
+			t.Fatalf("read tools did not dispatch in parallel: %v", err)
+		case <-ctx.Done():
+			t.Fatal(ctx.Err())
+		}
+	}
+	if err := s.Stop(ctx, "one", chat.ID, false, j.turn); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; !errors.Is(err, context.Canceled) {
+		t.Fatalf("the model run did not observe cancellation: %v", err)
+	}
+	stopped, err := s.DB.Run.Get(ctx, j.turn)
+	if err != nil || stopped.State != run.StateStopped {
+		t.Fatalf("read interruption required confirmation: %v, %v", stopped, err)
+	}
+	submitTest(t, s, chat.ID, "continue", "steer")
+	probe := &capturedPromptModel{}
+	s.Model = probe
+	if err := s.run(ctx, nextJob(t, s, chat.ID)); err != nil {
+		t.Fatal(err)
+	}
+	if len(probe.calls) == 0 {
+		t.Fatal("the next turn never reached the model")
+	}
+	calls, ids, results := recoveredToolExchange(t, probe.calls[0].Prompt)
+	want := []string{"slow", "fast"}
+	if !slices.Equal(calls, want) || !slices.Equal(ids, want) || results["slow"] != toolResultLost || results["fast"] != toolResultLost {
+		t.Fatalf("local calls %v and results %v did not recover in order: %v", calls, ids, results)
+	}
+}
+
+func TestStoppedToolRecoveryDropsOversizeExchangeAsUnit(t *testing.T) {
+	s := testService(t)
+	ctx := t.Context()
+	chat, err := s.Create(ctx, "one", "", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	submitTest(t, s, chat.ID, "previous prompt", "steer")
+	j := nextJob(t, s, chat.ID)
+	state, err := s.begin(ctx, j)
+	if err != nil || state == nil {
+		t.Fatalf("begin: %v", err)
+	}
+	if _, err := s.receive(ctx, j, state); err != nil {
+		t.Fatal(err)
+	}
+	call := model.ToolCallPart{ToolCallID: "oversize", ToolName: "exec_command", Input: "{}"}
+	state.Staged = []model.Message{{Role: model.MessageRoleAssistant, Content: []model.MessagePart{call}}}
+	state.Effects = map[string]bool{call.ToolCallID: true}
+	_, raw, err := marshalCheckpoint(state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	call.Input = `{"cmd":"` + strings.Repeat("x", core.MaxStateBytes-len(raw)-32) + `"}`
+	state.Staged[0].Content[0] = call
+	if err := s.save(ctx, j, state); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Stop(ctx, "one", chat.ID, false, j.turn); err != nil {
+		t.Fatal(err)
+	}
+	current, err := s.DB.Run.Get(ctx, j.turn)
+	if err != nil || current.State != run.StateInterrupted || current.Acknowledged {
+		t.Fatalf("oversize recovery lost the confirmation requirement: %v, %v", current, err)
+	}
+	recovered, err := readRunCheckpoint(ctx, s.DB.Client, j.conversation, current.Checkpoint)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(recovered.Staged) != 0 || len(recovered.History) != len(state.History) {
+		t.Fatalf("partial staged exchange survived: %d staged, %d history", len(recovered.Staged), len(recovered.History))
+	}
+	calls, ids, _ := recoveredToolExchange(t, recovered.History)
+	if len(calls) != 0 || len(ids) != 0 || recovered.History[0].Role != model.MessageRoleUser {
+		t.Fatalf("committed history was not preserved: calls %v, results %v", calls, ids)
+	}
+}
+
+func recoveredToolExchange(t *testing.T, prompt []model.Message) (calls, ids []string, results map[string]string) {
+	t.Helper()
+	results = make(map[string]string)
+	for _, message := range prompt {
+		for _, part := range message.Content {
+			if call, ok := model.AsMessagePart[model.ToolCallPart](part); ok && !call.ProviderExecuted {
+				if message.Role != model.MessageRoleAssistant || call.ToolCallID == "wiki" && call.Input != "{}" {
+					t.Errorf("invalid recovered call: %+v", call)
+				}
+				calls = append(calls, call.ToolCallID)
+			}
+			result, ok := model.AsMessagePart[model.ToolResultPart](part)
+			if !ok {
+				continue
+			}
+			if result.ProviderExecuted {
+				if message.Role != model.MessageRoleAssistant || result.ToolCallID != "provider" {
+					t.Errorf("provider result leaked into local tool results: %+v", result)
+				}
+				continue
+			}
+			if message.Role != model.MessageRoleTool {
+				t.Errorf("invalid local tool result role: %v", message.Role)
+			}
+			ids = append(ids, result.ToolCallID)
+			switch output := result.Output.(type) {
+			case model.ToolResultOutputContentText:
+				results[result.ToolCallID] = output.Text
+			case model.ToolResultOutputContentError:
+				results[result.ToolCallID] = output.Error.Error()
+			default:
+				t.Errorf("unexpected tool result: %+v", result)
+			}
+		}
+	}
+	return
+}

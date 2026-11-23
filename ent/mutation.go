@@ -13,6 +13,11 @@ import (
 	"clara-cloud/ent/automation"
 	"clara-cloud/ent/automationmessage"
 	"clara-cloud/ent/automationrun"
+	"clara-cloud/ent/billingadjustment"
+	"clara-cloud/ent/billingcharge"
+	"clara-cloud/ent/billingreservation"
+	"clara-cloud/ent/billingsubscription"
+	"clara-cloud/ent/billingwindow"
 	"clara-cloud/ent/blob"
 	"clara-cloud/ent/blobtransfer"
 	"clara-cloud/ent/channelbinding"
@@ -55,6 +60,7 @@ import (
 	"clara-cloud/ent/residentevent"
 	"clara-cloud/ent/residentretiredrun"
 	"clara-cloud/ent/run"
+	"clara-cloud/ent/runtimesetting"
 	"clara-cloud/ent/session"
 	"clara-cloud/ent/sidebargroup"
 	"clara-cloud/ent/sidebarversion"
@@ -106,6 +112,11 @@ const (
 	TypeAutomation                  = "Automation"
 	TypeAutomationMessage           = "AutomationMessage"
 	TypeAutomationRun               = "AutomationRun"
+	TypeBillingAdjustment           = "BillingAdjustment"
+	TypeBillingCharge               = "BillingCharge"
+	TypeBillingReservation          = "BillingReservation"
+	TypeBillingSubscription         = "BillingSubscription"
+	TypeBillingWindow               = "BillingWindow"
 	TypeBlob                        = "Blob"
 	TypeBlobTransfer                = "BlobTransfer"
 	TypeChannelBinding              = "ChannelBinding"
@@ -147,6 +158,7 @@ const (
 	TypeResidentEvent               = "ResidentEvent"
 	TypeResidentRetiredRun          = "ResidentRetiredRun"
 	TypeRun                         = "Run"
+	TypeRuntimeSetting              = "RuntimeSetting"
 	TypeSSHKey                      = "SSHKey"
 	TypeSession                     = "Session"
 	TypeSidebarGroup                = "SidebarGroup"
@@ -716,6 +728,7 @@ type AccountMutation struct {
 	created_at                          *int64
 	addcreated_at                       *int64
 	display_name                        *string
+	billing_balance                     *string
 	clearedFields                       map[string]struct{}
 	account_preferences                 *int64
 	clearedaccount_preferences          bool
@@ -727,6 +740,18 @@ type AccountMutation struct {
 	automations                         map[string]struct{}
 	removedautomations                  map[string]struct{}
 	clearedautomations                  bool
+	billing_adjustments                 map[int64]struct{}
+	removedbilling_adjustments          map[int64]struct{}
+	clearedbilling_adjustments          bool
+	billing_charges                     map[int64]struct{}
+	removedbilling_charges              map[int64]struct{}
+	clearedbilling_charges              bool
+	billing_reservations                map[int64]struct{}
+	removedbilling_reservations         map[int64]struct{}
+	clearedbilling_reservations         bool
+	billing_subscriptions               map[int64]struct{}
+	removedbilling_subscriptions        map[int64]struct{}
+	clearedbilling_subscriptions        bool
 	channel_bindings                    map[string]struct{}
 	removedchannel_bindings             map[string]struct{}
 	clearedchannel_bindings             bool
@@ -1202,6 +1227,42 @@ func (m *AccountMutation) ResetDisplayName() {
 	m.display_name = nil
 }
 
+// SetBillingBalance sets the "billing_balance" field.
+func (m *AccountMutation) SetBillingBalance(s string) {
+	m.billing_balance = &s
+}
+
+// BillingBalance returns the value of the "billing_balance" field in the mutation.
+func (m *AccountMutation) BillingBalance() (r string, exists bool) {
+	v := m.billing_balance
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBillingBalance returns the old "billing_balance" field's value of the Account entity.
+// If the Account object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AccountMutation) OldBillingBalance(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBillingBalance is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBillingBalance requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBillingBalance: %w", err)
+	}
+	return oldValue.BillingBalance, nil
+}
+
+// ResetBillingBalance resets all changes to the "billing_balance" field.
+func (m *AccountMutation) ResetBillingBalance() {
+	m.billing_balance = nil
+}
+
 // SetAccountPreferencesID sets the "account_preferences" edge to the AccountPreference entity by id.
 func (m *AccountMutation) SetAccountPreferencesID(id int64) {
 	m.account_preferences = &id
@@ -1386,6 +1447,222 @@ func (m *AccountMutation) ResetAutomations() {
 	m.automations = nil
 	m.clearedautomations = false
 	m.removedautomations = nil
+}
+
+// AddBillingAdjustmentIDs adds the "billing_adjustments" edge to the BillingAdjustment entity by ids.
+func (m *AccountMutation) AddBillingAdjustmentIDs(ids ...int64) {
+	if m.billing_adjustments == nil {
+		m.billing_adjustments = make(map[int64]struct{})
+	}
+	for i := range ids {
+		m.billing_adjustments[ids[i]] = struct{}{}
+	}
+}
+
+// ClearBillingAdjustments clears the "billing_adjustments" edge to the BillingAdjustment entity.
+func (m *AccountMutation) ClearBillingAdjustments() {
+	m.clearedbilling_adjustments = true
+}
+
+// BillingAdjustmentsCleared reports if the "billing_adjustments" edge to the BillingAdjustment entity was cleared.
+func (m *AccountMutation) BillingAdjustmentsCleared() bool {
+	return m.clearedbilling_adjustments
+}
+
+// RemoveBillingAdjustmentIDs removes the "billing_adjustments" edge to the BillingAdjustment entity by IDs.
+func (m *AccountMutation) RemoveBillingAdjustmentIDs(ids ...int64) {
+	if m.removedbilling_adjustments == nil {
+		m.removedbilling_adjustments = make(map[int64]struct{})
+	}
+	for i := range ids {
+		delete(m.billing_adjustments, ids[i])
+		m.removedbilling_adjustments[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedBillingAdjustments returns the removed IDs of the "billing_adjustments" edge to the BillingAdjustment entity.
+func (m *AccountMutation) RemovedBillingAdjustmentsIDs() (ids []int64) {
+	for id := range m.removedbilling_adjustments {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// BillingAdjustmentsIDs returns the "billing_adjustments" edge IDs in the mutation.
+func (m *AccountMutation) BillingAdjustmentsIDs() (ids []int64) {
+	for id := range m.billing_adjustments {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetBillingAdjustments resets all changes to the "billing_adjustments" edge.
+func (m *AccountMutation) ResetBillingAdjustments() {
+	m.billing_adjustments = nil
+	m.clearedbilling_adjustments = false
+	m.removedbilling_adjustments = nil
+}
+
+// AddBillingChargeIDs adds the "billing_charges" edge to the BillingCharge entity by ids.
+func (m *AccountMutation) AddBillingChargeIDs(ids ...int64) {
+	if m.billing_charges == nil {
+		m.billing_charges = make(map[int64]struct{})
+	}
+	for i := range ids {
+		m.billing_charges[ids[i]] = struct{}{}
+	}
+}
+
+// ClearBillingCharges clears the "billing_charges" edge to the BillingCharge entity.
+func (m *AccountMutation) ClearBillingCharges() {
+	m.clearedbilling_charges = true
+}
+
+// BillingChargesCleared reports if the "billing_charges" edge to the BillingCharge entity was cleared.
+func (m *AccountMutation) BillingChargesCleared() bool {
+	return m.clearedbilling_charges
+}
+
+// RemoveBillingChargeIDs removes the "billing_charges" edge to the BillingCharge entity by IDs.
+func (m *AccountMutation) RemoveBillingChargeIDs(ids ...int64) {
+	if m.removedbilling_charges == nil {
+		m.removedbilling_charges = make(map[int64]struct{})
+	}
+	for i := range ids {
+		delete(m.billing_charges, ids[i])
+		m.removedbilling_charges[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedBillingCharges returns the removed IDs of the "billing_charges" edge to the BillingCharge entity.
+func (m *AccountMutation) RemovedBillingChargesIDs() (ids []int64) {
+	for id := range m.removedbilling_charges {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// BillingChargesIDs returns the "billing_charges" edge IDs in the mutation.
+func (m *AccountMutation) BillingChargesIDs() (ids []int64) {
+	for id := range m.billing_charges {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetBillingCharges resets all changes to the "billing_charges" edge.
+func (m *AccountMutation) ResetBillingCharges() {
+	m.billing_charges = nil
+	m.clearedbilling_charges = false
+	m.removedbilling_charges = nil
+}
+
+// AddBillingReservationIDs adds the "billing_reservations" edge to the BillingReservation entity by ids.
+func (m *AccountMutation) AddBillingReservationIDs(ids ...int64) {
+	if m.billing_reservations == nil {
+		m.billing_reservations = make(map[int64]struct{})
+	}
+	for i := range ids {
+		m.billing_reservations[ids[i]] = struct{}{}
+	}
+}
+
+// ClearBillingReservations clears the "billing_reservations" edge to the BillingReservation entity.
+func (m *AccountMutation) ClearBillingReservations() {
+	m.clearedbilling_reservations = true
+}
+
+// BillingReservationsCleared reports if the "billing_reservations" edge to the BillingReservation entity was cleared.
+func (m *AccountMutation) BillingReservationsCleared() bool {
+	return m.clearedbilling_reservations
+}
+
+// RemoveBillingReservationIDs removes the "billing_reservations" edge to the BillingReservation entity by IDs.
+func (m *AccountMutation) RemoveBillingReservationIDs(ids ...int64) {
+	if m.removedbilling_reservations == nil {
+		m.removedbilling_reservations = make(map[int64]struct{})
+	}
+	for i := range ids {
+		delete(m.billing_reservations, ids[i])
+		m.removedbilling_reservations[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedBillingReservations returns the removed IDs of the "billing_reservations" edge to the BillingReservation entity.
+func (m *AccountMutation) RemovedBillingReservationsIDs() (ids []int64) {
+	for id := range m.removedbilling_reservations {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// BillingReservationsIDs returns the "billing_reservations" edge IDs in the mutation.
+func (m *AccountMutation) BillingReservationsIDs() (ids []int64) {
+	for id := range m.billing_reservations {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetBillingReservations resets all changes to the "billing_reservations" edge.
+func (m *AccountMutation) ResetBillingReservations() {
+	m.billing_reservations = nil
+	m.clearedbilling_reservations = false
+	m.removedbilling_reservations = nil
+}
+
+// AddBillingSubscriptionIDs adds the "billing_subscriptions" edge to the BillingSubscription entity by ids.
+func (m *AccountMutation) AddBillingSubscriptionIDs(ids ...int64) {
+	if m.billing_subscriptions == nil {
+		m.billing_subscriptions = make(map[int64]struct{})
+	}
+	for i := range ids {
+		m.billing_subscriptions[ids[i]] = struct{}{}
+	}
+}
+
+// ClearBillingSubscriptions clears the "billing_subscriptions" edge to the BillingSubscription entity.
+func (m *AccountMutation) ClearBillingSubscriptions() {
+	m.clearedbilling_subscriptions = true
+}
+
+// BillingSubscriptionsCleared reports if the "billing_subscriptions" edge to the BillingSubscription entity was cleared.
+func (m *AccountMutation) BillingSubscriptionsCleared() bool {
+	return m.clearedbilling_subscriptions
+}
+
+// RemoveBillingSubscriptionIDs removes the "billing_subscriptions" edge to the BillingSubscription entity by IDs.
+func (m *AccountMutation) RemoveBillingSubscriptionIDs(ids ...int64) {
+	if m.removedbilling_subscriptions == nil {
+		m.removedbilling_subscriptions = make(map[int64]struct{})
+	}
+	for i := range ids {
+		delete(m.billing_subscriptions, ids[i])
+		m.removedbilling_subscriptions[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedBillingSubscriptions returns the removed IDs of the "billing_subscriptions" edge to the BillingSubscription entity.
+func (m *AccountMutation) RemovedBillingSubscriptionsIDs() (ids []int64) {
+	for id := range m.removedbilling_subscriptions {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// BillingSubscriptionsIDs returns the "billing_subscriptions" edge IDs in the mutation.
+func (m *AccountMutation) BillingSubscriptionsIDs() (ids []int64) {
+	for id := range m.billing_subscriptions {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetBillingSubscriptions resets all changes to the "billing_subscriptions" edge.
+func (m *AccountMutation) ResetBillingSubscriptions() {
+	m.billing_subscriptions = nil
+	m.clearedbilling_subscriptions = false
+	m.removedbilling_subscriptions = nil
 }
 
 // AddChannelBindingIDs adds the "channel_bindings" edge to the ChannelBinding entity by ids.
@@ -2472,7 +2749,7 @@ func (m *AccountMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *AccountMutation) Fields() []string {
-	fields := make([]string, 0, 8)
+	fields := make([]string, 0, 9)
 	if m.email != nil {
 		fields = append(fields, account.FieldEmail)
 	}
@@ -2496,6 +2773,9 @@ func (m *AccountMutation) Fields() []string {
 	}
 	if m.display_name != nil {
 		fields = append(fields, account.FieldDisplayName)
+	}
+	if m.billing_balance != nil {
+		fields = append(fields, account.FieldBillingBalance)
 	}
 	return fields
 }
@@ -2521,6 +2801,8 @@ func (m *AccountMutation) Field(name string) (ent.Value, bool) {
 		return m.CreatedAt()
 	case account.FieldDisplayName:
 		return m.DisplayName()
+	case account.FieldBillingBalance:
+		return m.BillingBalance()
 	}
 	return nil, false
 }
@@ -2546,6 +2828,8 @@ func (m *AccountMutation) OldField(ctx context.Context, name string) (ent.Value,
 		return m.OldCreatedAt(ctx)
 	case account.FieldDisplayName:
 		return m.OldDisplayName(ctx)
+	case account.FieldBillingBalance:
+		return m.OldBillingBalance(ctx)
 	}
 	return nil, fmt.Errorf("unknown Account field %s", name)
 }
@@ -2610,6 +2894,13 @@ func (m *AccountMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetDisplayName(v)
+		return nil
+	case account.FieldBillingBalance:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBillingBalance(v)
 		return nil
 	}
 	return fmt.Errorf("unknown Account field %s", name)
@@ -2699,13 +2990,16 @@ func (m *AccountMutation) ResetField(name string) error {
 	case account.FieldDisplayName:
 		m.ResetDisplayName()
 		return nil
+	case account.FieldBillingBalance:
+		m.ResetBillingBalance()
+		return nil
 	}
 	return fmt.Errorf("unknown Account field %s", name)
 }
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *AccountMutation) AddedEdges() []string {
-	edges := make([]string, 0, 24)
+	edges := make([]string, 0, 28)
 	if m.account_preferences != nil {
 		edges = append(edges, account.EdgeAccountPreferences)
 	}
@@ -2717,6 +3011,18 @@ func (m *AccountMutation) AddedEdges() []string {
 	}
 	if m.automations != nil {
 		edges = append(edges, account.EdgeAutomations)
+	}
+	if m.billing_adjustments != nil {
+		edges = append(edges, account.EdgeBillingAdjustments)
+	}
+	if m.billing_charges != nil {
+		edges = append(edges, account.EdgeBillingCharges)
+	}
+	if m.billing_reservations != nil {
+		edges = append(edges, account.EdgeBillingReservations)
+	}
+	if m.billing_subscriptions != nil {
+		edges = append(edges, account.EdgeBillingSubscriptions)
 	}
 	if m.channel_bindings != nil {
 		edges = append(edges, account.EdgeChannelBindings)
@@ -2802,6 +3108,30 @@ func (m *AccountMutation) AddedIDs(name string) []ent.Value {
 	case account.EdgeAutomations:
 		ids := make([]ent.Value, 0, len(m.automations))
 		for id := range m.automations {
+			ids = append(ids, id)
+		}
+		return ids
+	case account.EdgeBillingAdjustments:
+		ids := make([]ent.Value, 0, len(m.billing_adjustments))
+		for id := range m.billing_adjustments {
+			ids = append(ids, id)
+		}
+		return ids
+	case account.EdgeBillingCharges:
+		ids := make([]ent.Value, 0, len(m.billing_charges))
+		for id := range m.billing_charges {
+			ids = append(ids, id)
+		}
+		return ids
+	case account.EdgeBillingReservations:
+		ids := make([]ent.Value, 0, len(m.billing_reservations))
+		for id := range m.billing_reservations {
+			ids = append(ids, id)
+		}
+		return ids
+	case account.EdgeBillingSubscriptions:
+		ids := make([]ent.Value, 0, len(m.billing_subscriptions))
+		for id := range m.billing_subscriptions {
 			ids = append(ids, id)
 		}
 		return ids
@@ -2927,12 +3257,24 @@ func (m *AccountMutation) AddedIDs(name string) []ent.Value {
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *AccountMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 24)
+	edges := make([]string, 0, 28)
 	if m.removedautomation_runs != nil {
 		edges = append(edges, account.EdgeAutomationRuns)
 	}
 	if m.removedautomations != nil {
 		edges = append(edges, account.EdgeAutomations)
+	}
+	if m.removedbilling_adjustments != nil {
+		edges = append(edges, account.EdgeBillingAdjustments)
+	}
+	if m.removedbilling_charges != nil {
+		edges = append(edges, account.EdgeBillingCharges)
+	}
+	if m.removedbilling_reservations != nil {
+		edges = append(edges, account.EdgeBillingReservations)
+	}
+	if m.removedbilling_subscriptions != nil {
+		edges = append(edges, account.EdgeBillingSubscriptions)
 	}
 	if m.removedchannel_bindings != nil {
 		edges = append(edges, account.EdgeChannelBindings)
@@ -3004,6 +3346,30 @@ func (m *AccountMutation) RemovedIDs(name string) []ent.Value {
 	case account.EdgeAutomations:
 		ids := make([]ent.Value, 0, len(m.removedautomations))
 		for id := range m.removedautomations {
+			ids = append(ids, id)
+		}
+		return ids
+	case account.EdgeBillingAdjustments:
+		ids := make([]ent.Value, 0, len(m.removedbilling_adjustments))
+		for id := range m.removedbilling_adjustments {
+			ids = append(ids, id)
+		}
+		return ids
+	case account.EdgeBillingCharges:
+		ids := make([]ent.Value, 0, len(m.removedbilling_charges))
+		for id := range m.removedbilling_charges {
+			ids = append(ids, id)
+		}
+		return ids
+	case account.EdgeBillingReservations:
+		ids := make([]ent.Value, 0, len(m.removedbilling_reservations))
+		for id := range m.removedbilling_reservations {
+			ids = append(ids, id)
+		}
+		return ids
+	case account.EdgeBillingSubscriptions:
+		ids := make([]ent.Value, 0, len(m.removedbilling_subscriptions))
+		for id := range m.removedbilling_subscriptions {
 			ids = append(ids, id)
 		}
 		return ids
@@ -3121,7 +3487,7 @@ func (m *AccountMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *AccountMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 24)
+	edges := make([]string, 0, 28)
 	if m.clearedaccount_preferences {
 		edges = append(edges, account.EdgeAccountPreferences)
 	}
@@ -3133,6 +3499,18 @@ func (m *AccountMutation) ClearedEdges() []string {
 	}
 	if m.clearedautomations {
 		edges = append(edges, account.EdgeAutomations)
+	}
+	if m.clearedbilling_adjustments {
+		edges = append(edges, account.EdgeBillingAdjustments)
+	}
+	if m.clearedbilling_charges {
+		edges = append(edges, account.EdgeBillingCharges)
+	}
+	if m.clearedbilling_reservations {
+		edges = append(edges, account.EdgeBillingReservations)
+	}
+	if m.clearedbilling_subscriptions {
+		edges = append(edges, account.EdgeBillingSubscriptions)
 	}
 	if m.clearedchannel_bindings {
 		edges = append(edges, account.EdgeChannelBindings)
@@ -3209,6 +3587,14 @@ func (m *AccountMutation) EdgeCleared(name string) bool {
 		return m.clearedautomation_runs
 	case account.EdgeAutomations:
 		return m.clearedautomations
+	case account.EdgeBillingAdjustments:
+		return m.clearedbilling_adjustments
+	case account.EdgeBillingCharges:
+		return m.clearedbilling_charges
+	case account.EdgeBillingReservations:
+		return m.clearedbilling_reservations
+	case account.EdgeBillingSubscriptions:
+		return m.clearedbilling_subscriptions
 	case account.EdgeChannelBindings:
 		return m.clearedchannel_bindings
 	case account.EdgeChannelPairings:
@@ -3288,6 +3674,18 @@ func (m *AccountMutation) ResetEdge(name string) error {
 		return nil
 	case account.EdgeAutomations:
 		m.ResetAutomations()
+		return nil
+	case account.EdgeBillingAdjustments:
+		m.ResetBillingAdjustments()
+		return nil
+	case account.EdgeBillingCharges:
+		m.ResetBillingCharges()
+		return nil
+	case account.EdgeBillingReservations:
+		m.ResetBillingReservations()
+		return nil
+	case account.EdgeBillingSubscriptions:
+		m.ResetBillingSubscriptions()
 		return nil
 	case account.EdgeChannelBindings:
 		m.ResetChannelBindings()
@@ -11158,6 +11556,3858 @@ func (m *AutomationRunMutation) ResetEdge(name string) error {
 		return nil
 	}
 	return fmt.Errorf("unknown AutomationRun edge %s", name)
+}
+
+// BillingAdjustmentMutation represents an operation that mutates the BillingAdjustment nodes in the graph.
+type BillingAdjustmentMutation struct {
+	config
+	op              Op
+	typ             string
+	id              *int64
+	idempotency_key *string
+	input_hash      *string
+	currency        *string
+	balance_delta   *string
+	created_at      *int64
+	addcreated_at   *int64
+	clearedFields   map[string]struct{}
+	account         *string
+	clearedaccount  bool
+	done            bool
+	oldValue        func(context.Context) (*BillingAdjustment, error)
+	predicates      []predicate.BillingAdjustment
+}
+
+var _ ent.Mutation = (*BillingAdjustmentMutation)(nil)
+
+// billingadjustmentOption allows management of the mutation configuration using functional options.
+type billingadjustmentOption func(*BillingAdjustmentMutation)
+
+// newBillingAdjustmentMutation creates new mutation for the BillingAdjustment entity.
+func newBillingAdjustmentMutation(c config, op Op, opts ...billingadjustmentOption) *BillingAdjustmentMutation {
+	m := &BillingAdjustmentMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeBillingAdjustment,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withBillingAdjustmentID sets the ID field of the mutation.
+func withBillingAdjustmentID(id int64) billingadjustmentOption {
+	return func(m *BillingAdjustmentMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *BillingAdjustment
+		)
+		m.oldValue = func(ctx context.Context) (*BillingAdjustment, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().BillingAdjustment.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withBillingAdjustment sets the old BillingAdjustment of the mutation.
+func withBillingAdjustment(node *BillingAdjustment) billingadjustmentOption {
+	return func(m *BillingAdjustmentMutation) {
+		m.oldValue = func(context.Context) (*BillingAdjustment, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m BillingAdjustmentMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m BillingAdjustmentMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of BillingAdjustment entities.
+func (m *BillingAdjustmentMutation) SetID(id int64) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *BillingAdjustmentMutation) ID() (id int64, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *BillingAdjustmentMutation) IDs(ctx context.Context) ([]int64, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int64{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().BillingAdjustment.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetAccountID sets the "account_id" field.
+func (m *BillingAdjustmentMutation) SetAccountID(s string) {
+	m.account = &s
+}
+
+// AccountID returns the value of the "account_id" field in the mutation.
+func (m *BillingAdjustmentMutation) AccountID() (r string, exists bool) {
+	v := m.account
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAccountID returns the old "account_id" field's value of the BillingAdjustment entity.
+// If the BillingAdjustment object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BillingAdjustmentMutation) OldAccountID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAccountID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAccountID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAccountID: %w", err)
+	}
+	return oldValue.AccountID, nil
+}
+
+// ResetAccountID resets all changes to the "account_id" field.
+func (m *BillingAdjustmentMutation) ResetAccountID() {
+	m.account = nil
+}
+
+// SetIdempotencyKey sets the "idempotency_key" field.
+func (m *BillingAdjustmentMutation) SetIdempotencyKey(s string) {
+	m.idempotency_key = &s
+}
+
+// IdempotencyKey returns the value of the "idempotency_key" field in the mutation.
+func (m *BillingAdjustmentMutation) IdempotencyKey() (r string, exists bool) {
+	v := m.idempotency_key
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldIdempotencyKey returns the old "idempotency_key" field's value of the BillingAdjustment entity.
+// If the BillingAdjustment object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BillingAdjustmentMutation) OldIdempotencyKey(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldIdempotencyKey is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldIdempotencyKey requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldIdempotencyKey: %w", err)
+	}
+	return oldValue.IdempotencyKey, nil
+}
+
+// ResetIdempotencyKey resets all changes to the "idempotency_key" field.
+func (m *BillingAdjustmentMutation) ResetIdempotencyKey() {
+	m.idempotency_key = nil
+}
+
+// SetInputHash sets the "input_hash" field.
+func (m *BillingAdjustmentMutation) SetInputHash(s string) {
+	m.input_hash = &s
+}
+
+// InputHash returns the value of the "input_hash" field in the mutation.
+func (m *BillingAdjustmentMutation) InputHash() (r string, exists bool) {
+	v := m.input_hash
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldInputHash returns the old "input_hash" field's value of the BillingAdjustment entity.
+// If the BillingAdjustment object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BillingAdjustmentMutation) OldInputHash(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldInputHash is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldInputHash requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldInputHash: %w", err)
+	}
+	return oldValue.InputHash, nil
+}
+
+// ResetInputHash resets all changes to the "input_hash" field.
+func (m *BillingAdjustmentMutation) ResetInputHash() {
+	m.input_hash = nil
+}
+
+// SetCurrency sets the "currency" field.
+func (m *BillingAdjustmentMutation) SetCurrency(s string) {
+	m.currency = &s
+}
+
+// Currency returns the value of the "currency" field in the mutation.
+func (m *BillingAdjustmentMutation) Currency() (r string, exists bool) {
+	v := m.currency
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCurrency returns the old "currency" field's value of the BillingAdjustment entity.
+// If the BillingAdjustment object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BillingAdjustmentMutation) OldCurrency(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCurrency is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCurrency requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCurrency: %w", err)
+	}
+	return oldValue.Currency, nil
+}
+
+// ResetCurrency resets all changes to the "currency" field.
+func (m *BillingAdjustmentMutation) ResetCurrency() {
+	m.currency = nil
+}
+
+// SetBalanceDelta sets the "balance_delta" field.
+func (m *BillingAdjustmentMutation) SetBalanceDelta(s string) {
+	m.balance_delta = &s
+}
+
+// BalanceDelta returns the value of the "balance_delta" field in the mutation.
+func (m *BillingAdjustmentMutation) BalanceDelta() (r string, exists bool) {
+	v := m.balance_delta
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBalanceDelta returns the old "balance_delta" field's value of the BillingAdjustment entity.
+// If the BillingAdjustment object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BillingAdjustmentMutation) OldBalanceDelta(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBalanceDelta is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBalanceDelta requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBalanceDelta: %w", err)
+	}
+	return oldValue.BalanceDelta, nil
+}
+
+// ResetBalanceDelta resets all changes to the "balance_delta" field.
+func (m *BillingAdjustmentMutation) ResetBalanceDelta() {
+	m.balance_delta = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *BillingAdjustmentMutation) SetCreatedAt(i int64) {
+	m.created_at = &i
+	m.addcreated_at = nil
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *BillingAdjustmentMutation) CreatedAt() (r int64, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the BillingAdjustment entity.
+// If the BillingAdjustment object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BillingAdjustmentMutation) OldCreatedAt(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// AddCreatedAt adds i to the "created_at" field.
+func (m *BillingAdjustmentMutation) AddCreatedAt(i int64) {
+	if m.addcreated_at != nil {
+		*m.addcreated_at += i
+	} else {
+		m.addcreated_at = &i
+	}
+}
+
+// AddedCreatedAt returns the value that was added to the "created_at" field in this mutation.
+func (m *BillingAdjustmentMutation) AddedCreatedAt() (r int64, exists bool) {
+	v := m.addcreated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *BillingAdjustmentMutation) ResetCreatedAt() {
+	m.created_at = nil
+	m.addcreated_at = nil
+}
+
+// ClearAccount clears the "account" edge to the Account entity.
+func (m *BillingAdjustmentMutation) ClearAccount() {
+	m.clearedaccount = true
+	m.clearedFields[billingadjustment.FieldAccountID] = struct{}{}
+}
+
+// AccountCleared reports if the "account" edge to the Account entity was cleared.
+func (m *BillingAdjustmentMutation) AccountCleared() bool {
+	return m.clearedaccount
+}
+
+// AccountIDs returns the "account" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// AccountID instead. It exists only for internal usage by the builders.
+func (m *BillingAdjustmentMutation) AccountIDs() (ids []string) {
+	if id := m.account; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetAccount resets all changes to the "account" edge.
+func (m *BillingAdjustmentMutation) ResetAccount() {
+	m.account = nil
+	m.clearedaccount = false
+}
+
+// Where appends a list predicates to the BillingAdjustmentMutation builder.
+func (m *BillingAdjustmentMutation) Where(ps ...predicate.BillingAdjustment) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the BillingAdjustmentMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *BillingAdjustmentMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.BillingAdjustment, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *BillingAdjustmentMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *BillingAdjustmentMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (BillingAdjustment).
+func (m *BillingAdjustmentMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *BillingAdjustmentMutation) Fields() []string {
+	fields := make([]string, 0, 6)
+	if m.account != nil {
+		fields = append(fields, billingadjustment.FieldAccountID)
+	}
+	if m.idempotency_key != nil {
+		fields = append(fields, billingadjustment.FieldIdempotencyKey)
+	}
+	if m.input_hash != nil {
+		fields = append(fields, billingadjustment.FieldInputHash)
+	}
+	if m.currency != nil {
+		fields = append(fields, billingadjustment.FieldCurrency)
+	}
+	if m.balance_delta != nil {
+		fields = append(fields, billingadjustment.FieldBalanceDelta)
+	}
+	if m.created_at != nil {
+		fields = append(fields, billingadjustment.FieldCreatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *BillingAdjustmentMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case billingadjustment.FieldAccountID:
+		return m.AccountID()
+	case billingadjustment.FieldIdempotencyKey:
+		return m.IdempotencyKey()
+	case billingadjustment.FieldInputHash:
+		return m.InputHash()
+	case billingadjustment.FieldCurrency:
+		return m.Currency()
+	case billingadjustment.FieldBalanceDelta:
+		return m.BalanceDelta()
+	case billingadjustment.FieldCreatedAt:
+		return m.CreatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *BillingAdjustmentMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case billingadjustment.FieldAccountID:
+		return m.OldAccountID(ctx)
+	case billingadjustment.FieldIdempotencyKey:
+		return m.OldIdempotencyKey(ctx)
+	case billingadjustment.FieldInputHash:
+		return m.OldInputHash(ctx)
+	case billingadjustment.FieldCurrency:
+		return m.OldCurrency(ctx)
+	case billingadjustment.FieldBalanceDelta:
+		return m.OldBalanceDelta(ctx)
+	case billingadjustment.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown BillingAdjustment field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *BillingAdjustmentMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case billingadjustment.FieldAccountID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAccountID(v)
+		return nil
+	case billingadjustment.FieldIdempotencyKey:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetIdempotencyKey(v)
+		return nil
+	case billingadjustment.FieldInputHash:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetInputHash(v)
+		return nil
+	case billingadjustment.FieldCurrency:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCurrency(v)
+		return nil
+	case billingadjustment.FieldBalanceDelta:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBalanceDelta(v)
+		return nil
+	case billingadjustment.FieldCreatedAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown BillingAdjustment field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *BillingAdjustmentMutation) AddedFields() []string {
+	var fields []string
+	if m.addcreated_at != nil {
+		fields = append(fields, billingadjustment.FieldCreatedAt)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *BillingAdjustmentMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case billingadjustment.FieldCreatedAt:
+		return m.AddedCreatedAt()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *BillingAdjustmentMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case billingadjustment.FieldCreatedAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddCreatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown BillingAdjustment numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *BillingAdjustmentMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *BillingAdjustmentMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *BillingAdjustmentMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown BillingAdjustment nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *BillingAdjustmentMutation) ResetField(name string) error {
+	switch name {
+	case billingadjustment.FieldAccountID:
+		m.ResetAccountID()
+		return nil
+	case billingadjustment.FieldIdempotencyKey:
+		m.ResetIdempotencyKey()
+		return nil
+	case billingadjustment.FieldInputHash:
+		m.ResetInputHash()
+		return nil
+	case billingadjustment.FieldCurrency:
+		m.ResetCurrency()
+		return nil
+	case billingadjustment.FieldBalanceDelta:
+		m.ResetBalanceDelta()
+		return nil
+	case billingadjustment.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown BillingAdjustment field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *BillingAdjustmentMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.account != nil {
+		edges = append(edges, billingadjustment.EdgeAccount)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *BillingAdjustmentMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case billingadjustment.EdgeAccount:
+		if id := m.account; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *BillingAdjustmentMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *BillingAdjustmentMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *BillingAdjustmentMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.clearedaccount {
+		edges = append(edges, billingadjustment.EdgeAccount)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *BillingAdjustmentMutation) EdgeCleared(name string) bool {
+	switch name {
+	case billingadjustment.EdgeAccount:
+		return m.clearedaccount
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *BillingAdjustmentMutation) ClearEdge(name string) error {
+	switch name {
+	case billingadjustment.EdgeAccount:
+		m.ClearAccount()
+		return nil
+	}
+	return fmt.Errorf("unknown BillingAdjustment unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *BillingAdjustmentMutation) ResetEdge(name string) error {
+	switch name {
+	case billingadjustment.EdgeAccount:
+		m.ResetAccount()
+		return nil
+	}
+	return fmt.Errorf("unknown BillingAdjustment edge %s", name)
+}
+
+// BillingChargeMutation represents an operation that mutates the BillingCharge nodes in the graph.
+type BillingChargeMutation struct {
+	config
+	op             Op
+	typ            string
+	id             *int64
+	source         *string
+	currency       *string
+	amount         *string
+	quota_amount   *string
+	balance_amount *string
+	created_at     *int64
+	addcreated_at  *int64
+	clearedFields  map[string]struct{}
+	account        *string
+	clearedaccount bool
+	done           bool
+	oldValue       func(context.Context) (*BillingCharge, error)
+	predicates     []predicate.BillingCharge
+}
+
+var _ ent.Mutation = (*BillingChargeMutation)(nil)
+
+// billingchargeOption allows management of the mutation configuration using functional options.
+type billingchargeOption func(*BillingChargeMutation)
+
+// newBillingChargeMutation creates new mutation for the BillingCharge entity.
+func newBillingChargeMutation(c config, op Op, opts ...billingchargeOption) *BillingChargeMutation {
+	m := &BillingChargeMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeBillingCharge,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withBillingChargeID sets the ID field of the mutation.
+func withBillingChargeID(id int64) billingchargeOption {
+	return func(m *BillingChargeMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *BillingCharge
+		)
+		m.oldValue = func(ctx context.Context) (*BillingCharge, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().BillingCharge.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withBillingCharge sets the old BillingCharge of the mutation.
+func withBillingCharge(node *BillingCharge) billingchargeOption {
+	return func(m *BillingChargeMutation) {
+		m.oldValue = func(context.Context) (*BillingCharge, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m BillingChargeMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m BillingChargeMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of BillingCharge entities.
+func (m *BillingChargeMutation) SetID(id int64) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *BillingChargeMutation) ID() (id int64, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *BillingChargeMutation) IDs(ctx context.Context) ([]int64, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int64{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().BillingCharge.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetAccountID sets the "account_id" field.
+func (m *BillingChargeMutation) SetAccountID(s string) {
+	m.account = &s
+}
+
+// AccountID returns the value of the "account_id" field in the mutation.
+func (m *BillingChargeMutation) AccountID() (r string, exists bool) {
+	v := m.account
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAccountID returns the old "account_id" field's value of the BillingCharge entity.
+// If the BillingCharge object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BillingChargeMutation) OldAccountID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAccountID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAccountID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAccountID: %w", err)
+	}
+	return oldValue.AccountID, nil
+}
+
+// ResetAccountID resets all changes to the "account_id" field.
+func (m *BillingChargeMutation) ResetAccountID() {
+	m.account = nil
+}
+
+// SetSource sets the "source" field.
+func (m *BillingChargeMutation) SetSource(s string) {
+	m.source = &s
+}
+
+// Source returns the value of the "source" field in the mutation.
+func (m *BillingChargeMutation) Source() (r string, exists bool) {
+	v := m.source
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSource returns the old "source" field's value of the BillingCharge entity.
+// If the BillingCharge object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BillingChargeMutation) OldSource(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSource is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSource requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSource: %w", err)
+	}
+	return oldValue.Source, nil
+}
+
+// ResetSource resets all changes to the "source" field.
+func (m *BillingChargeMutation) ResetSource() {
+	m.source = nil
+}
+
+// SetCurrency sets the "currency" field.
+func (m *BillingChargeMutation) SetCurrency(s string) {
+	m.currency = &s
+}
+
+// Currency returns the value of the "currency" field in the mutation.
+func (m *BillingChargeMutation) Currency() (r string, exists bool) {
+	v := m.currency
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCurrency returns the old "currency" field's value of the BillingCharge entity.
+// If the BillingCharge object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BillingChargeMutation) OldCurrency(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCurrency is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCurrency requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCurrency: %w", err)
+	}
+	return oldValue.Currency, nil
+}
+
+// ResetCurrency resets all changes to the "currency" field.
+func (m *BillingChargeMutation) ResetCurrency() {
+	m.currency = nil
+}
+
+// SetAmount sets the "amount" field.
+func (m *BillingChargeMutation) SetAmount(s string) {
+	m.amount = &s
+}
+
+// Amount returns the value of the "amount" field in the mutation.
+func (m *BillingChargeMutation) Amount() (r string, exists bool) {
+	v := m.amount
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAmount returns the old "amount" field's value of the BillingCharge entity.
+// If the BillingCharge object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BillingChargeMutation) OldAmount(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAmount is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAmount requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAmount: %w", err)
+	}
+	return oldValue.Amount, nil
+}
+
+// ResetAmount resets all changes to the "amount" field.
+func (m *BillingChargeMutation) ResetAmount() {
+	m.amount = nil
+}
+
+// SetQuotaAmount sets the "quota_amount" field.
+func (m *BillingChargeMutation) SetQuotaAmount(s string) {
+	m.quota_amount = &s
+}
+
+// QuotaAmount returns the value of the "quota_amount" field in the mutation.
+func (m *BillingChargeMutation) QuotaAmount() (r string, exists bool) {
+	v := m.quota_amount
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldQuotaAmount returns the old "quota_amount" field's value of the BillingCharge entity.
+// If the BillingCharge object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BillingChargeMutation) OldQuotaAmount(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldQuotaAmount is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldQuotaAmount requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldQuotaAmount: %w", err)
+	}
+	return oldValue.QuotaAmount, nil
+}
+
+// ResetQuotaAmount resets all changes to the "quota_amount" field.
+func (m *BillingChargeMutation) ResetQuotaAmount() {
+	m.quota_amount = nil
+}
+
+// SetBalanceAmount sets the "balance_amount" field.
+func (m *BillingChargeMutation) SetBalanceAmount(s string) {
+	m.balance_amount = &s
+}
+
+// BalanceAmount returns the value of the "balance_amount" field in the mutation.
+func (m *BillingChargeMutation) BalanceAmount() (r string, exists bool) {
+	v := m.balance_amount
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBalanceAmount returns the old "balance_amount" field's value of the BillingCharge entity.
+// If the BillingCharge object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BillingChargeMutation) OldBalanceAmount(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBalanceAmount is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBalanceAmount requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBalanceAmount: %w", err)
+	}
+	return oldValue.BalanceAmount, nil
+}
+
+// ResetBalanceAmount resets all changes to the "balance_amount" field.
+func (m *BillingChargeMutation) ResetBalanceAmount() {
+	m.balance_amount = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *BillingChargeMutation) SetCreatedAt(i int64) {
+	m.created_at = &i
+	m.addcreated_at = nil
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *BillingChargeMutation) CreatedAt() (r int64, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the BillingCharge entity.
+// If the BillingCharge object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BillingChargeMutation) OldCreatedAt(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// AddCreatedAt adds i to the "created_at" field.
+func (m *BillingChargeMutation) AddCreatedAt(i int64) {
+	if m.addcreated_at != nil {
+		*m.addcreated_at += i
+	} else {
+		m.addcreated_at = &i
+	}
+}
+
+// AddedCreatedAt returns the value that was added to the "created_at" field in this mutation.
+func (m *BillingChargeMutation) AddedCreatedAt() (r int64, exists bool) {
+	v := m.addcreated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *BillingChargeMutation) ResetCreatedAt() {
+	m.created_at = nil
+	m.addcreated_at = nil
+}
+
+// ClearAccount clears the "account" edge to the Account entity.
+func (m *BillingChargeMutation) ClearAccount() {
+	m.clearedaccount = true
+	m.clearedFields[billingcharge.FieldAccountID] = struct{}{}
+}
+
+// AccountCleared reports if the "account" edge to the Account entity was cleared.
+func (m *BillingChargeMutation) AccountCleared() bool {
+	return m.clearedaccount
+}
+
+// AccountIDs returns the "account" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// AccountID instead. It exists only for internal usage by the builders.
+func (m *BillingChargeMutation) AccountIDs() (ids []string) {
+	if id := m.account; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetAccount resets all changes to the "account" edge.
+func (m *BillingChargeMutation) ResetAccount() {
+	m.account = nil
+	m.clearedaccount = false
+}
+
+// Where appends a list predicates to the BillingChargeMutation builder.
+func (m *BillingChargeMutation) Where(ps ...predicate.BillingCharge) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the BillingChargeMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *BillingChargeMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.BillingCharge, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *BillingChargeMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *BillingChargeMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (BillingCharge).
+func (m *BillingChargeMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *BillingChargeMutation) Fields() []string {
+	fields := make([]string, 0, 7)
+	if m.account != nil {
+		fields = append(fields, billingcharge.FieldAccountID)
+	}
+	if m.source != nil {
+		fields = append(fields, billingcharge.FieldSource)
+	}
+	if m.currency != nil {
+		fields = append(fields, billingcharge.FieldCurrency)
+	}
+	if m.amount != nil {
+		fields = append(fields, billingcharge.FieldAmount)
+	}
+	if m.quota_amount != nil {
+		fields = append(fields, billingcharge.FieldQuotaAmount)
+	}
+	if m.balance_amount != nil {
+		fields = append(fields, billingcharge.FieldBalanceAmount)
+	}
+	if m.created_at != nil {
+		fields = append(fields, billingcharge.FieldCreatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *BillingChargeMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case billingcharge.FieldAccountID:
+		return m.AccountID()
+	case billingcharge.FieldSource:
+		return m.Source()
+	case billingcharge.FieldCurrency:
+		return m.Currency()
+	case billingcharge.FieldAmount:
+		return m.Amount()
+	case billingcharge.FieldQuotaAmount:
+		return m.QuotaAmount()
+	case billingcharge.FieldBalanceAmount:
+		return m.BalanceAmount()
+	case billingcharge.FieldCreatedAt:
+		return m.CreatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *BillingChargeMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case billingcharge.FieldAccountID:
+		return m.OldAccountID(ctx)
+	case billingcharge.FieldSource:
+		return m.OldSource(ctx)
+	case billingcharge.FieldCurrency:
+		return m.OldCurrency(ctx)
+	case billingcharge.FieldAmount:
+		return m.OldAmount(ctx)
+	case billingcharge.FieldQuotaAmount:
+		return m.OldQuotaAmount(ctx)
+	case billingcharge.FieldBalanceAmount:
+		return m.OldBalanceAmount(ctx)
+	case billingcharge.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown BillingCharge field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *BillingChargeMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case billingcharge.FieldAccountID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAccountID(v)
+		return nil
+	case billingcharge.FieldSource:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSource(v)
+		return nil
+	case billingcharge.FieldCurrency:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCurrency(v)
+		return nil
+	case billingcharge.FieldAmount:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAmount(v)
+		return nil
+	case billingcharge.FieldQuotaAmount:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetQuotaAmount(v)
+		return nil
+	case billingcharge.FieldBalanceAmount:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBalanceAmount(v)
+		return nil
+	case billingcharge.FieldCreatedAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown BillingCharge field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *BillingChargeMutation) AddedFields() []string {
+	var fields []string
+	if m.addcreated_at != nil {
+		fields = append(fields, billingcharge.FieldCreatedAt)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *BillingChargeMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case billingcharge.FieldCreatedAt:
+		return m.AddedCreatedAt()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *BillingChargeMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case billingcharge.FieldCreatedAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddCreatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown BillingCharge numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *BillingChargeMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *BillingChargeMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *BillingChargeMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown BillingCharge nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *BillingChargeMutation) ResetField(name string) error {
+	switch name {
+	case billingcharge.FieldAccountID:
+		m.ResetAccountID()
+		return nil
+	case billingcharge.FieldSource:
+		m.ResetSource()
+		return nil
+	case billingcharge.FieldCurrency:
+		m.ResetCurrency()
+		return nil
+	case billingcharge.FieldAmount:
+		m.ResetAmount()
+		return nil
+	case billingcharge.FieldQuotaAmount:
+		m.ResetQuotaAmount()
+		return nil
+	case billingcharge.FieldBalanceAmount:
+		m.ResetBalanceAmount()
+		return nil
+	case billingcharge.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown BillingCharge field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *BillingChargeMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.account != nil {
+		edges = append(edges, billingcharge.EdgeAccount)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *BillingChargeMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case billingcharge.EdgeAccount:
+		if id := m.account; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *BillingChargeMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *BillingChargeMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *BillingChargeMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.clearedaccount {
+		edges = append(edges, billingcharge.EdgeAccount)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *BillingChargeMutation) EdgeCleared(name string) bool {
+	switch name {
+	case billingcharge.EdgeAccount:
+		return m.clearedaccount
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *BillingChargeMutation) ClearEdge(name string) error {
+	switch name {
+	case billingcharge.EdgeAccount:
+		m.ClearAccount()
+		return nil
+	}
+	return fmt.Errorf("unknown BillingCharge unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *BillingChargeMutation) ResetEdge(name string) error {
+	switch name {
+	case billingcharge.EdgeAccount:
+		m.ResetAccount()
+		return nil
+	}
+	return fmt.Errorf("unknown BillingCharge edge %s", name)
+}
+
+// BillingReservationMutation represents an operation that mutates the BillingReservation nodes in the graph.
+type BillingReservationMutation struct {
+	config
+	op               Op
+	typ              string
+	id               *int64
+	source           *billingreservation.Source
+	window_ids       *[]int64
+	appendwindow_ids []int64
+	clearedFields    map[string]struct{}
+	account          *string
+	clearedaccount   bool
+	done             bool
+	oldValue         func(context.Context) (*BillingReservation, error)
+	predicates       []predicate.BillingReservation
+}
+
+var _ ent.Mutation = (*BillingReservationMutation)(nil)
+
+// billingreservationOption allows management of the mutation configuration using functional options.
+type billingreservationOption func(*BillingReservationMutation)
+
+// newBillingReservationMutation creates new mutation for the BillingReservation entity.
+func newBillingReservationMutation(c config, op Op, opts ...billingreservationOption) *BillingReservationMutation {
+	m := &BillingReservationMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeBillingReservation,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withBillingReservationID sets the ID field of the mutation.
+func withBillingReservationID(id int64) billingreservationOption {
+	return func(m *BillingReservationMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *BillingReservation
+		)
+		m.oldValue = func(ctx context.Context) (*BillingReservation, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().BillingReservation.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withBillingReservation sets the old BillingReservation of the mutation.
+func withBillingReservation(node *BillingReservation) billingreservationOption {
+	return func(m *BillingReservationMutation) {
+		m.oldValue = func(context.Context) (*BillingReservation, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m BillingReservationMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m BillingReservationMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of BillingReservation entities.
+func (m *BillingReservationMutation) SetID(id int64) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *BillingReservationMutation) ID() (id int64, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *BillingReservationMutation) IDs(ctx context.Context) ([]int64, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int64{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().BillingReservation.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetAccountID sets the "account_id" field.
+func (m *BillingReservationMutation) SetAccountID(s string) {
+	m.account = &s
+}
+
+// AccountID returns the value of the "account_id" field in the mutation.
+func (m *BillingReservationMutation) AccountID() (r string, exists bool) {
+	v := m.account
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAccountID returns the old "account_id" field's value of the BillingReservation entity.
+// If the BillingReservation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BillingReservationMutation) OldAccountID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAccountID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAccountID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAccountID: %w", err)
+	}
+	return oldValue.AccountID, nil
+}
+
+// ResetAccountID resets all changes to the "account_id" field.
+func (m *BillingReservationMutation) ResetAccountID() {
+	m.account = nil
+}
+
+// SetSource sets the "source" field.
+func (m *BillingReservationMutation) SetSource(b billingreservation.Source) {
+	m.source = &b
+}
+
+// Source returns the value of the "source" field in the mutation.
+func (m *BillingReservationMutation) Source() (r billingreservation.Source, exists bool) {
+	v := m.source
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSource returns the old "source" field's value of the BillingReservation entity.
+// If the BillingReservation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BillingReservationMutation) OldSource(ctx context.Context) (v billingreservation.Source, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSource is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSource requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSource: %w", err)
+	}
+	return oldValue.Source, nil
+}
+
+// ResetSource resets all changes to the "source" field.
+func (m *BillingReservationMutation) ResetSource() {
+	m.source = nil
+}
+
+// SetWindowIds sets the "window_ids" field.
+func (m *BillingReservationMutation) SetWindowIds(i []int64) {
+	m.window_ids = &i
+	m.appendwindow_ids = nil
+}
+
+// WindowIds returns the value of the "window_ids" field in the mutation.
+func (m *BillingReservationMutation) WindowIds() (r []int64, exists bool) {
+	v := m.window_ids
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldWindowIds returns the old "window_ids" field's value of the BillingReservation entity.
+// If the BillingReservation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BillingReservationMutation) OldWindowIds(ctx context.Context) (v []int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldWindowIds is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldWindowIds requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldWindowIds: %w", err)
+	}
+	return oldValue.WindowIds, nil
+}
+
+// AppendWindowIds adds i to the "window_ids" field.
+func (m *BillingReservationMutation) AppendWindowIds(i []int64) {
+	m.appendwindow_ids = append(m.appendwindow_ids, i...)
+}
+
+// AppendedWindowIds returns the list of values that were appended to the "window_ids" field in this mutation.
+func (m *BillingReservationMutation) AppendedWindowIds() ([]int64, bool) {
+	if len(m.appendwindow_ids) == 0 {
+		return nil, false
+	}
+	return m.appendwindow_ids, true
+}
+
+// ResetWindowIds resets all changes to the "window_ids" field.
+func (m *BillingReservationMutation) ResetWindowIds() {
+	m.window_ids = nil
+	m.appendwindow_ids = nil
+}
+
+// ClearAccount clears the "account" edge to the Account entity.
+func (m *BillingReservationMutation) ClearAccount() {
+	m.clearedaccount = true
+	m.clearedFields[billingreservation.FieldAccountID] = struct{}{}
+}
+
+// AccountCleared reports if the "account" edge to the Account entity was cleared.
+func (m *BillingReservationMutation) AccountCleared() bool {
+	return m.clearedaccount
+}
+
+// AccountIDs returns the "account" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// AccountID instead. It exists only for internal usage by the builders.
+func (m *BillingReservationMutation) AccountIDs() (ids []string) {
+	if id := m.account; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetAccount resets all changes to the "account" edge.
+func (m *BillingReservationMutation) ResetAccount() {
+	m.account = nil
+	m.clearedaccount = false
+}
+
+// Where appends a list predicates to the BillingReservationMutation builder.
+func (m *BillingReservationMutation) Where(ps ...predicate.BillingReservation) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the BillingReservationMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *BillingReservationMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.BillingReservation, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *BillingReservationMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *BillingReservationMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (BillingReservation).
+func (m *BillingReservationMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *BillingReservationMutation) Fields() []string {
+	fields := make([]string, 0, 3)
+	if m.account != nil {
+		fields = append(fields, billingreservation.FieldAccountID)
+	}
+	if m.source != nil {
+		fields = append(fields, billingreservation.FieldSource)
+	}
+	if m.window_ids != nil {
+		fields = append(fields, billingreservation.FieldWindowIds)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *BillingReservationMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case billingreservation.FieldAccountID:
+		return m.AccountID()
+	case billingreservation.FieldSource:
+		return m.Source()
+	case billingreservation.FieldWindowIds:
+		return m.WindowIds()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *BillingReservationMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case billingreservation.FieldAccountID:
+		return m.OldAccountID(ctx)
+	case billingreservation.FieldSource:
+		return m.OldSource(ctx)
+	case billingreservation.FieldWindowIds:
+		return m.OldWindowIds(ctx)
+	}
+	return nil, fmt.Errorf("unknown BillingReservation field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *BillingReservationMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case billingreservation.FieldAccountID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAccountID(v)
+		return nil
+	case billingreservation.FieldSource:
+		v, ok := value.(billingreservation.Source)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSource(v)
+		return nil
+	case billingreservation.FieldWindowIds:
+		v, ok := value.([]int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetWindowIds(v)
+		return nil
+	}
+	return fmt.Errorf("unknown BillingReservation field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *BillingReservationMutation) AddedFields() []string {
+	return nil
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *BillingReservationMutation) AddedField(name string) (ent.Value, bool) {
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *BillingReservationMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown BillingReservation numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *BillingReservationMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *BillingReservationMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *BillingReservationMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown BillingReservation nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *BillingReservationMutation) ResetField(name string) error {
+	switch name {
+	case billingreservation.FieldAccountID:
+		m.ResetAccountID()
+		return nil
+	case billingreservation.FieldSource:
+		m.ResetSource()
+		return nil
+	case billingreservation.FieldWindowIds:
+		m.ResetWindowIds()
+		return nil
+	}
+	return fmt.Errorf("unknown BillingReservation field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *BillingReservationMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.account != nil {
+		edges = append(edges, billingreservation.EdgeAccount)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *BillingReservationMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case billingreservation.EdgeAccount:
+		if id := m.account; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *BillingReservationMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *BillingReservationMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *BillingReservationMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.clearedaccount {
+		edges = append(edges, billingreservation.EdgeAccount)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *BillingReservationMutation) EdgeCleared(name string) bool {
+	switch name {
+	case billingreservation.EdgeAccount:
+		return m.clearedaccount
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *BillingReservationMutation) ClearEdge(name string) error {
+	switch name {
+	case billingreservation.EdgeAccount:
+		m.ClearAccount()
+		return nil
+	}
+	return fmt.Errorf("unknown BillingReservation unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *BillingReservationMutation) ResetEdge(name string) error {
+	switch name {
+	case billingreservation.EdgeAccount:
+		m.ResetAccount()
+		return nil
+	}
+	return fmt.Errorf("unknown BillingReservation edge %s", name)
+}
+
+// BillingSubscriptionMutation represents an operation that mutates the BillingSubscription nodes in the graph.
+type BillingSubscriptionMutation struct {
+	config
+	op                     Op
+	typ                    string
+	id                     *int64
+	tier_id                *string
+	tier_name              *string
+	default_duration_ms    *int64
+	adddefault_duration_ms *int64
+	unlimited              *bool
+	starts_at              *int64
+	addstarts_at           *int64
+	ends_at                *int64
+	addends_at             *int64
+	clearedFields          map[string]struct{}
+	account                *string
+	clearedaccount         bool
+	windows                map[int64]struct{}
+	removedwindows         map[int64]struct{}
+	clearedwindows         bool
+	done                   bool
+	oldValue               func(context.Context) (*BillingSubscription, error)
+	predicates             []predicate.BillingSubscription
+}
+
+var _ ent.Mutation = (*BillingSubscriptionMutation)(nil)
+
+// billingsubscriptionOption allows management of the mutation configuration using functional options.
+type billingsubscriptionOption func(*BillingSubscriptionMutation)
+
+// newBillingSubscriptionMutation creates new mutation for the BillingSubscription entity.
+func newBillingSubscriptionMutation(c config, op Op, opts ...billingsubscriptionOption) *BillingSubscriptionMutation {
+	m := &BillingSubscriptionMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeBillingSubscription,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withBillingSubscriptionID sets the ID field of the mutation.
+func withBillingSubscriptionID(id int64) billingsubscriptionOption {
+	return func(m *BillingSubscriptionMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *BillingSubscription
+		)
+		m.oldValue = func(ctx context.Context) (*BillingSubscription, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().BillingSubscription.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withBillingSubscription sets the old BillingSubscription of the mutation.
+func withBillingSubscription(node *BillingSubscription) billingsubscriptionOption {
+	return func(m *BillingSubscriptionMutation) {
+		m.oldValue = func(context.Context) (*BillingSubscription, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m BillingSubscriptionMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m BillingSubscriptionMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of BillingSubscription entities.
+func (m *BillingSubscriptionMutation) SetID(id int64) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *BillingSubscriptionMutation) ID() (id int64, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *BillingSubscriptionMutation) IDs(ctx context.Context) ([]int64, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int64{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().BillingSubscription.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetAccountID sets the "account_id" field.
+func (m *BillingSubscriptionMutation) SetAccountID(s string) {
+	m.account = &s
+}
+
+// AccountID returns the value of the "account_id" field in the mutation.
+func (m *BillingSubscriptionMutation) AccountID() (r string, exists bool) {
+	v := m.account
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAccountID returns the old "account_id" field's value of the BillingSubscription entity.
+// If the BillingSubscription object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BillingSubscriptionMutation) OldAccountID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAccountID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAccountID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAccountID: %w", err)
+	}
+	return oldValue.AccountID, nil
+}
+
+// ResetAccountID resets all changes to the "account_id" field.
+func (m *BillingSubscriptionMutation) ResetAccountID() {
+	m.account = nil
+}
+
+// SetTierID sets the "tier_id" field.
+func (m *BillingSubscriptionMutation) SetTierID(s string) {
+	m.tier_id = &s
+}
+
+// TierID returns the value of the "tier_id" field in the mutation.
+func (m *BillingSubscriptionMutation) TierID() (r string, exists bool) {
+	v := m.tier_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTierID returns the old "tier_id" field's value of the BillingSubscription entity.
+// If the BillingSubscription object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BillingSubscriptionMutation) OldTierID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTierID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTierID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTierID: %w", err)
+	}
+	return oldValue.TierID, nil
+}
+
+// ResetTierID resets all changes to the "tier_id" field.
+func (m *BillingSubscriptionMutation) ResetTierID() {
+	m.tier_id = nil
+}
+
+// SetTierName sets the "tier_name" field.
+func (m *BillingSubscriptionMutation) SetTierName(s string) {
+	m.tier_name = &s
+}
+
+// TierName returns the value of the "tier_name" field in the mutation.
+func (m *BillingSubscriptionMutation) TierName() (r string, exists bool) {
+	v := m.tier_name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTierName returns the old "tier_name" field's value of the BillingSubscription entity.
+// If the BillingSubscription object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BillingSubscriptionMutation) OldTierName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTierName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTierName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTierName: %w", err)
+	}
+	return oldValue.TierName, nil
+}
+
+// ResetTierName resets all changes to the "tier_name" field.
+func (m *BillingSubscriptionMutation) ResetTierName() {
+	m.tier_name = nil
+}
+
+// SetDefaultDurationMs sets the "default_duration_ms" field.
+func (m *BillingSubscriptionMutation) SetDefaultDurationMs(i int64) {
+	m.default_duration_ms = &i
+	m.adddefault_duration_ms = nil
+}
+
+// DefaultDurationMs returns the value of the "default_duration_ms" field in the mutation.
+func (m *BillingSubscriptionMutation) DefaultDurationMs() (r int64, exists bool) {
+	v := m.default_duration_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDefaultDurationMs returns the old "default_duration_ms" field's value of the BillingSubscription entity.
+// If the BillingSubscription object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BillingSubscriptionMutation) OldDefaultDurationMs(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDefaultDurationMs is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDefaultDurationMs requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDefaultDurationMs: %w", err)
+	}
+	return oldValue.DefaultDurationMs, nil
+}
+
+// AddDefaultDurationMs adds i to the "default_duration_ms" field.
+func (m *BillingSubscriptionMutation) AddDefaultDurationMs(i int64) {
+	if m.adddefault_duration_ms != nil {
+		*m.adddefault_duration_ms += i
+	} else {
+		m.adddefault_duration_ms = &i
+	}
+}
+
+// AddedDefaultDurationMs returns the value that was added to the "default_duration_ms" field in this mutation.
+func (m *BillingSubscriptionMutation) AddedDefaultDurationMs() (r int64, exists bool) {
+	v := m.adddefault_duration_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetDefaultDurationMs resets all changes to the "default_duration_ms" field.
+func (m *BillingSubscriptionMutation) ResetDefaultDurationMs() {
+	m.default_duration_ms = nil
+	m.adddefault_duration_ms = nil
+}
+
+// SetUnlimited sets the "unlimited" field.
+func (m *BillingSubscriptionMutation) SetUnlimited(b bool) {
+	m.unlimited = &b
+}
+
+// Unlimited returns the value of the "unlimited" field in the mutation.
+func (m *BillingSubscriptionMutation) Unlimited() (r bool, exists bool) {
+	v := m.unlimited
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUnlimited returns the old "unlimited" field's value of the BillingSubscription entity.
+// If the BillingSubscription object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BillingSubscriptionMutation) OldUnlimited(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUnlimited is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUnlimited requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUnlimited: %w", err)
+	}
+	return oldValue.Unlimited, nil
+}
+
+// ResetUnlimited resets all changes to the "unlimited" field.
+func (m *BillingSubscriptionMutation) ResetUnlimited() {
+	m.unlimited = nil
+}
+
+// SetStartsAt sets the "starts_at" field.
+func (m *BillingSubscriptionMutation) SetStartsAt(i int64) {
+	m.starts_at = &i
+	m.addstarts_at = nil
+}
+
+// StartsAt returns the value of the "starts_at" field in the mutation.
+func (m *BillingSubscriptionMutation) StartsAt() (r int64, exists bool) {
+	v := m.starts_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStartsAt returns the old "starts_at" field's value of the BillingSubscription entity.
+// If the BillingSubscription object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BillingSubscriptionMutation) OldStartsAt(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStartsAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStartsAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStartsAt: %w", err)
+	}
+	return oldValue.StartsAt, nil
+}
+
+// AddStartsAt adds i to the "starts_at" field.
+func (m *BillingSubscriptionMutation) AddStartsAt(i int64) {
+	if m.addstarts_at != nil {
+		*m.addstarts_at += i
+	} else {
+		m.addstarts_at = &i
+	}
+}
+
+// AddedStartsAt returns the value that was added to the "starts_at" field in this mutation.
+func (m *BillingSubscriptionMutation) AddedStartsAt() (r int64, exists bool) {
+	v := m.addstarts_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetStartsAt resets all changes to the "starts_at" field.
+func (m *BillingSubscriptionMutation) ResetStartsAt() {
+	m.starts_at = nil
+	m.addstarts_at = nil
+}
+
+// SetEndsAt sets the "ends_at" field.
+func (m *BillingSubscriptionMutation) SetEndsAt(i int64) {
+	m.ends_at = &i
+	m.addends_at = nil
+}
+
+// EndsAt returns the value of the "ends_at" field in the mutation.
+func (m *BillingSubscriptionMutation) EndsAt() (r int64, exists bool) {
+	v := m.ends_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldEndsAt returns the old "ends_at" field's value of the BillingSubscription entity.
+// If the BillingSubscription object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BillingSubscriptionMutation) OldEndsAt(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldEndsAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldEndsAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldEndsAt: %w", err)
+	}
+	return oldValue.EndsAt, nil
+}
+
+// AddEndsAt adds i to the "ends_at" field.
+func (m *BillingSubscriptionMutation) AddEndsAt(i int64) {
+	if m.addends_at != nil {
+		*m.addends_at += i
+	} else {
+		m.addends_at = &i
+	}
+}
+
+// AddedEndsAt returns the value that was added to the "ends_at" field in this mutation.
+func (m *BillingSubscriptionMutation) AddedEndsAt() (r int64, exists bool) {
+	v := m.addends_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetEndsAt resets all changes to the "ends_at" field.
+func (m *BillingSubscriptionMutation) ResetEndsAt() {
+	m.ends_at = nil
+	m.addends_at = nil
+}
+
+// ClearAccount clears the "account" edge to the Account entity.
+func (m *BillingSubscriptionMutation) ClearAccount() {
+	m.clearedaccount = true
+	m.clearedFields[billingsubscription.FieldAccountID] = struct{}{}
+}
+
+// AccountCleared reports if the "account" edge to the Account entity was cleared.
+func (m *BillingSubscriptionMutation) AccountCleared() bool {
+	return m.clearedaccount
+}
+
+// AccountIDs returns the "account" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// AccountID instead. It exists only for internal usage by the builders.
+func (m *BillingSubscriptionMutation) AccountIDs() (ids []string) {
+	if id := m.account; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetAccount resets all changes to the "account" edge.
+func (m *BillingSubscriptionMutation) ResetAccount() {
+	m.account = nil
+	m.clearedaccount = false
+}
+
+// AddWindowIDs adds the "windows" edge to the BillingWindow entity by ids.
+func (m *BillingSubscriptionMutation) AddWindowIDs(ids ...int64) {
+	if m.windows == nil {
+		m.windows = make(map[int64]struct{})
+	}
+	for i := range ids {
+		m.windows[ids[i]] = struct{}{}
+	}
+}
+
+// ClearWindows clears the "windows" edge to the BillingWindow entity.
+func (m *BillingSubscriptionMutation) ClearWindows() {
+	m.clearedwindows = true
+}
+
+// WindowsCleared reports if the "windows" edge to the BillingWindow entity was cleared.
+func (m *BillingSubscriptionMutation) WindowsCleared() bool {
+	return m.clearedwindows
+}
+
+// RemoveWindowIDs removes the "windows" edge to the BillingWindow entity by IDs.
+func (m *BillingSubscriptionMutation) RemoveWindowIDs(ids ...int64) {
+	if m.removedwindows == nil {
+		m.removedwindows = make(map[int64]struct{})
+	}
+	for i := range ids {
+		delete(m.windows, ids[i])
+		m.removedwindows[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedWindows returns the removed IDs of the "windows" edge to the BillingWindow entity.
+func (m *BillingSubscriptionMutation) RemovedWindowsIDs() (ids []int64) {
+	for id := range m.removedwindows {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// WindowsIDs returns the "windows" edge IDs in the mutation.
+func (m *BillingSubscriptionMutation) WindowsIDs() (ids []int64) {
+	for id := range m.windows {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetWindows resets all changes to the "windows" edge.
+func (m *BillingSubscriptionMutation) ResetWindows() {
+	m.windows = nil
+	m.clearedwindows = false
+	m.removedwindows = nil
+}
+
+// Where appends a list predicates to the BillingSubscriptionMutation builder.
+func (m *BillingSubscriptionMutation) Where(ps ...predicate.BillingSubscription) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the BillingSubscriptionMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *BillingSubscriptionMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.BillingSubscription, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *BillingSubscriptionMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *BillingSubscriptionMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (BillingSubscription).
+func (m *BillingSubscriptionMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *BillingSubscriptionMutation) Fields() []string {
+	fields := make([]string, 0, 7)
+	if m.account != nil {
+		fields = append(fields, billingsubscription.FieldAccountID)
+	}
+	if m.tier_id != nil {
+		fields = append(fields, billingsubscription.FieldTierID)
+	}
+	if m.tier_name != nil {
+		fields = append(fields, billingsubscription.FieldTierName)
+	}
+	if m.default_duration_ms != nil {
+		fields = append(fields, billingsubscription.FieldDefaultDurationMs)
+	}
+	if m.unlimited != nil {
+		fields = append(fields, billingsubscription.FieldUnlimited)
+	}
+	if m.starts_at != nil {
+		fields = append(fields, billingsubscription.FieldStartsAt)
+	}
+	if m.ends_at != nil {
+		fields = append(fields, billingsubscription.FieldEndsAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *BillingSubscriptionMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case billingsubscription.FieldAccountID:
+		return m.AccountID()
+	case billingsubscription.FieldTierID:
+		return m.TierID()
+	case billingsubscription.FieldTierName:
+		return m.TierName()
+	case billingsubscription.FieldDefaultDurationMs:
+		return m.DefaultDurationMs()
+	case billingsubscription.FieldUnlimited:
+		return m.Unlimited()
+	case billingsubscription.FieldStartsAt:
+		return m.StartsAt()
+	case billingsubscription.FieldEndsAt:
+		return m.EndsAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *BillingSubscriptionMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case billingsubscription.FieldAccountID:
+		return m.OldAccountID(ctx)
+	case billingsubscription.FieldTierID:
+		return m.OldTierID(ctx)
+	case billingsubscription.FieldTierName:
+		return m.OldTierName(ctx)
+	case billingsubscription.FieldDefaultDurationMs:
+		return m.OldDefaultDurationMs(ctx)
+	case billingsubscription.FieldUnlimited:
+		return m.OldUnlimited(ctx)
+	case billingsubscription.FieldStartsAt:
+		return m.OldStartsAt(ctx)
+	case billingsubscription.FieldEndsAt:
+		return m.OldEndsAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown BillingSubscription field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *BillingSubscriptionMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case billingsubscription.FieldAccountID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAccountID(v)
+		return nil
+	case billingsubscription.FieldTierID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTierID(v)
+		return nil
+	case billingsubscription.FieldTierName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTierName(v)
+		return nil
+	case billingsubscription.FieldDefaultDurationMs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDefaultDurationMs(v)
+		return nil
+	case billingsubscription.FieldUnlimited:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUnlimited(v)
+		return nil
+	case billingsubscription.FieldStartsAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStartsAt(v)
+		return nil
+	case billingsubscription.FieldEndsAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetEndsAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown BillingSubscription field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *BillingSubscriptionMutation) AddedFields() []string {
+	var fields []string
+	if m.adddefault_duration_ms != nil {
+		fields = append(fields, billingsubscription.FieldDefaultDurationMs)
+	}
+	if m.addstarts_at != nil {
+		fields = append(fields, billingsubscription.FieldStartsAt)
+	}
+	if m.addends_at != nil {
+		fields = append(fields, billingsubscription.FieldEndsAt)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *BillingSubscriptionMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case billingsubscription.FieldDefaultDurationMs:
+		return m.AddedDefaultDurationMs()
+	case billingsubscription.FieldStartsAt:
+		return m.AddedStartsAt()
+	case billingsubscription.FieldEndsAt:
+		return m.AddedEndsAt()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *BillingSubscriptionMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case billingsubscription.FieldDefaultDurationMs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddDefaultDurationMs(v)
+		return nil
+	case billingsubscription.FieldStartsAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddStartsAt(v)
+		return nil
+	case billingsubscription.FieldEndsAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddEndsAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown BillingSubscription numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *BillingSubscriptionMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *BillingSubscriptionMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *BillingSubscriptionMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown BillingSubscription nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *BillingSubscriptionMutation) ResetField(name string) error {
+	switch name {
+	case billingsubscription.FieldAccountID:
+		m.ResetAccountID()
+		return nil
+	case billingsubscription.FieldTierID:
+		m.ResetTierID()
+		return nil
+	case billingsubscription.FieldTierName:
+		m.ResetTierName()
+		return nil
+	case billingsubscription.FieldDefaultDurationMs:
+		m.ResetDefaultDurationMs()
+		return nil
+	case billingsubscription.FieldUnlimited:
+		m.ResetUnlimited()
+		return nil
+	case billingsubscription.FieldStartsAt:
+		m.ResetStartsAt()
+		return nil
+	case billingsubscription.FieldEndsAt:
+		m.ResetEndsAt()
+		return nil
+	}
+	return fmt.Errorf("unknown BillingSubscription field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *BillingSubscriptionMutation) AddedEdges() []string {
+	edges := make([]string, 0, 2)
+	if m.account != nil {
+		edges = append(edges, billingsubscription.EdgeAccount)
+	}
+	if m.windows != nil {
+		edges = append(edges, billingsubscription.EdgeWindows)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *BillingSubscriptionMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case billingsubscription.EdgeAccount:
+		if id := m.account; id != nil {
+			return []ent.Value{*id}
+		}
+	case billingsubscription.EdgeWindows:
+		ids := make([]ent.Value, 0, len(m.windows))
+		for id := range m.windows {
+			ids = append(ids, id)
+		}
+		return ids
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *BillingSubscriptionMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 2)
+	if m.removedwindows != nil {
+		edges = append(edges, billingsubscription.EdgeWindows)
+	}
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *BillingSubscriptionMutation) RemovedIDs(name string) []ent.Value {
+	switch name {
+	case billingsubscription.EdgeWindows:
+		ids := make([]ent.Value, 0, len(m.removedwindows))
+		for id := range m.removedwindows {
+			ids = append(ids, id)
+		}
+		return ids
+	}
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *BillingSubscriptionMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 2)
+	if m.clearedaccount {
+		edges = append(edges, billingsubscription.EdgeAccount)
+	}
+	if m.clearedwindows {
+		edges = append(edges, billingsubscription.EdgeWindows)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *BillingSubscriptionMutation) EdgeCleared(name string) bool {
+	switch name {
+	case billingsubscription.EdgeAccount:
+		return m.clearedaccount
+	case billingsubscription.EdgeWindows:
+		return m.clearedwindows
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *BillingSubscriptionMutation) ClearEdge(name string) error {
+	switch name {
+	case billingsubscription.EdgeAccount:
+		m.ClearAccount()
+		return nil
+	}
+	return fmt.Errorf("unknown BillingSubscription unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *BillingSubscriptionMutation) ResetEdge(name string) error {
+	switch name {
+	case billingsubscription.EdgeAccount:
+		m.ResetAccount()
+		return nil
+	case billingsubscription.EdgeWindows:
+		m.ResetWindows()
+		return nil
+	}
+	return fmt.Errorf("unknown BillingSubscription edge %s", name)
+}
+
+// BillingWindowMutation represents an operation that mutates the BillingWindow nodes in the graph.
+type BillingWindowMutation struct {
+	config
+	op                  Op
+	typ                 string
+	id                  *int64
+	rule_id             *string
+	name                *string
+	position            *int
+	addposition         *int
+	starts_at           *int64
+	addstarts_at        *int64
+	period_ms           *int64
+	addperiod_ms        *int64
+	next_period_ms      *int64
+	addnext_period_ms   *int64
+	amount              *string
+	used                *string
+	current             *bool
+	clearedFields       map[string]struct{}
+	subscription        *int64
+	clearedsubscription bool
+	done                bool
+	oldValue            func(context.Context) (*BillingWindow, error)
+	predicates          []predicate.BillingWindow
+}
+
+var _ ent.Mutation = (*BillingWindowMutation)(nil)
+
+// billingwindowOption allows management of the mutation configuration using functional options.
+type billingwindowOption func(*BillingWindowMutation)
+
+// newBillingWindowMutation creates new mutation for the BillingWindow entity.
+func newBillingWindowMutation(c config, op Op, opts ...billingwindowOption) *BillingWindowMutation {
+	m := &BillingWindowMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeBillingWindow,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withBillingWindowID sets the ID field of the mutation.
+func withBillingWindowID(id int64) billingwindowOption {
+	return func(m *BillingWindowMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *BillingWindow
+		)
+		m.oldValue = func(ctx context.Context) (*BillingWindow, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().BillingWindow.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withBillingWindow sets the old BillingWindow of the mutation.
+func withBillingWindow(node *BillingWindow) billingwindowOption {
+	return func(m *BillingWindowMutation) {
+		m.oldValue = func(context.Context) (*BillingWindow, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m BillingWindowMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m BillingWindowMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of BillingWindow entities.
+func (m *BillingWindowMutation) SetID(id int64) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *BillingWindowMutation) ID() (id int64, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *BillingWindowMutation) IDs(ctx context.Context) ([]int64, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int64{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().BillingWindow.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetSubscriptionID sets the "subscription_id" field.
+func (m *BillingWindowMutation) SetSubscriptionID(i int64) {
+	m.subscription = &i
+}
+
+// SubscriptionID returns the value of the "subscription_id" field in the mutation.
+func (m *BillingWindowMutation) SubscriptionID() (r int64, exists bool) {
+	v := m.subscription
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSubscriptionID returns the old "subscription_id" field's value of the BillingWindow entity.
+// If the BillingWindow object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BillingWindowMutation) OldSubscriptionID(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSubscriptionID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSubscriptionID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSubscriptionID: %w", err)
+	}
+	return oldValue.SubscriptionID, nil
+}
+
+// ResetSubscriptionID resets all changes to the "subscription_id" field.
+func (m *BillingWindowMutation) ResetSubscriptionID() {
+	m.subscription = nil
+}
+
+// SetRuleID sets the "rule_id" field.
+func (m *BillingWindowMutation) SetRuleID(s string) {
+	m.rule_id = &s
+}
+
+// RuleID returns the value of the "rule_id" field in the mutation.
+func (m *BillingWindowMutation) RuleID() (r string, exists bool) {
+	v := m.rule_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRuleID returns the old "rule_id" field's value of the BillingWindow entity.
+// If the BillingWindow object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BillingWindowMutation) OldRuleID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRuleID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRuleID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRuleID: %w", err)
+	}
+	return oldValue.RuleID, nil
+}
+
+// ResetRuleID resets all changes to the "rule_id" field.
+func (m *BillingWindowMutation) ResetRuleID() {
+	m.rule_id = nil
+}
+
+// SetName sets the "name" field.
+func (m *BillingWindowMutation) SetName(s string) {
+	m.name = &s
+}
+
+// Name returns the value of the "name" field in the mutation.
+func (m *BillingWindowMutation) Name() (r string, exists bool) {
+	v := m.name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldName returns the old "name" field's value of the BillingWindow entity.
+// If the BillingWindow object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BillingWindowMutation) OldName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldName: %w", err)
+	}
+	return oldValue.Name, nil
+}
+
+// ResetName resets all changes to the "name" field.
+func (m *BillingWindowMutation) ResetName() {
+	m.name = nil
+}
+
+// SetPosition sets the "position" field.
+func (m *BillingWindowMutation) SetPosition(i int) {
+	m.position = &i
+	m.addposition = nil
+}
+
+// Position returns the value of the "position" field in the mutation.
+func (m *BillingWindowMutation) Position() (r int, exists bool) {
+	v := m.position
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPosition returns the old "position" field's value of the BillingWindow entity.
+// If the BillingWindow object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BillingWindowMutation) OldPosition(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPosition is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPosition requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPosition: %w", err)
+	}
+	return oldValue.Position, nil
+}
+
+// AddPosition adds i to the "position" field.
+func (m *BillingWindowMutation) AddPosition(i int) {
+	if m.addposition != nil {
+		*m.addposition += i
+	} else {
+		m.addposition = &i
+	}
+}
+
+// AddedPosition returns the value that was added to the "position" field in this mutation.
+func (m *BillingWindowMutation) AddedPosition() (r int, exists bool) {
+	v := m.addposition
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetPosition resets all changes to the "position" field.
+func (m *BillingWindowMutation) ResetPosition() {
+	m.position = nil
+	m.addposition = nil
+}
+
+// SetStartsAt sets the "starts_at" field.
+func (m *BillingWindowMutation) SetStartsAt(i int64) {
+	m.starts_at = &i
+	m.addstarts_at = nil
+}
+
+// StartsAt returns the value of the "starts_at" field in the mutation.
+func (m *BillingWindowMutation) StartsAt() (r int64, exists bool) {
+	v := m.starts_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStartsAt returns the old "starts_at" field's value of the BillingWindow entity.
+// If the BillingWindow object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BillingWindowMutation) OldStartsAt(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStartsAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStartsAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStartsAt: %w", err)
+	}
+	return oldValue.StartsAt, nil
+}
+
+// AddStartsAt adds i to the "starts_at" field.
+func (m *BillingWindowMutation) AddStartsAt(i int64) {
+	if m.addstarts_at != nil {
+		*m.addstarts_at += i
+	} else {
+		m.addstarts_at = &i
+	}
+}
+
+// AddedStartsAt returns the value that was added to the "starts_at" field in this mutation.
+func (m *BillingWindowMutation) AddedStartsAt() (r int64, exists bool) {
+	v := m.addstarts_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetStartsAt resets all changes to the "starts_at" field.
+func (m *BillingWindowMutation) ResetStartsAt() {
+	m.starts_at = nil
+	m.addstarts_at = nil
+}
+
+// SetPeriodMs sets the "period_ms" field.
+func (m *BillingWindowMutation) SetPeriodMs(i int64) {
+	m.period_ms = &i
+	m.addperiod_ms = nil
+}
+
+// PeriodMs returns the value of the "period_ms" field in the mutation.
+func (m *BillingWindowMutation) PeriodMs() (r int64, exists bool) {
+	v := m.period_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPeriodMs returns the old "period_ms" field's value of the BillingWindow entity.
+// If the BillingWindow object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BillingWindowMutation) OldPeriodMs(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPeriodMs is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPeriodMs requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPeriodMs: %w", err)
+	}
+	return oldValue.PeriodMs, nil
+}
+
+// AddPeriodMs adds i to the "period_ms" field.
+func (m *BillingWindowMutation) AddPeriodMs(i int64) {
+	if m.addperiod_ms != nil {
+		*m.addperiod_ms += i
+	} else {
+		m.addperiod_ms = &i
+	}
+}
+
+// AddedPeriodMs returns the value that was added to the "period_ms" field in this mutation.
+func (m *BillingWindowMutation) AddedPeriodMs() (r int64, exists bool) {
+	v := m.addperiod_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetPeriodMs resets all changes to the "period_ms" field.
+func (m *BillingWindowMutation) ResetPeriodMs() {
+	m.period_ms = nil
+	m.addperiod_ms = nil
+}
+
+// SetNextPeriodMs sets the "next_period_ms" field.
+func (m *BillingWindowMutation) SetNextPeriodMs(i int64) {
+	m.next_period_ms = &i
+	m.addnext_period_ms = nil
+}
+
+// NextPeriodMs returns the value of the "next_period_ms" field in the mutation.
+func (m *BillingWindowMutation) NextPeriodMs() (r int64, exists bool) {
+	v := m.next_period_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldNextPeriodMs returns the old "next_period_ms" field's value of the BillingWindow entity.
+// If the BillingWindow object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BillingWindowMutation) OldNextPeriodMs(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldNextPeriodMs is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldNextPeriodMs requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldNextPeriodMs: %w", err)
+	}
+	return oldValue.NextPeriodMs, nil
+}
+
+// AddNextPeriodMs adds i to the "next_period_ms" field.
+func (m *BillingWindowMutation) AddNextPeriodMs(i int64) {
+	if m.addnext_period_ms != nil {
+		*m.addnext_period_ms += i
+	} else {
+		m.addnext_period_ms = &i
+	}
+}
+
+// AddedNextPeriodMs returns the value that was added to the "next_period_ms" field in this mutation.
+func (m *BillingWindowMutation) AddedNextPeriodMs() (r int64, exists bool) {
+	v := m.addnext_period_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetNextPeriodMs resets all changes to the "next_period_ms" field.
+func (m *BillingWindowMutation) ResetNextPeriodMs() {
+	m.next_period_ms = nil
+	m.addnext_period_ms = nil
+}
+
+// SetAmount sets the "amount" field.
+func (m *BillingWindowMutation) SetAmount(s string) {
+	m.amount = &s
+}
+
+// Amount returns the value of the "amount" field in the mutation.
+func (m *BillingWindowMutation) Amount() (r string, exists bool) {
+	v := m.amount
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAmount returns the old "amount" field's value of the BillingWindow entity.
+// If the BillingWindow object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BillingWindowMutation) OldAmount(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAmount is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAmount requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAmount: %w", err)
+	}
+	return oldValue.Amount, nil
+}
+
+// ResetAmount resets all changes to the "amount" field.
+func (m *BillingWindowMutation) ResetAmount() {
+	m.amount = nil
+}
+
+// SetUsed sets the "used" field.
+func (m *BillingWindowMutation) SetUsed(s string) {
+	m.used = &s
+}
+
+// Used returns the value of the "used" field in the mutation.
+func (m *BillingWindowMutation) Used() (r string, exists bool) {
+	v := m.used
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUsed returns the old "used" field's value of the BillingWindow entity.
+// If the BillingWindow object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BillingWindowMutation) OldUsed(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUsed is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUsed requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUsed: %w", err)
+	}
+	return oldValue.Used, nil
+}
+
+// ResetUsed resets all changes to the "used" field.
+func (m *BillingWindowMutation) ResetUsed() {
+	m.used = nil
+}
+
+// SetCurrent sets the "current" field.
+func (m *BillingWindowMutation) SetCurrent(b bool) {
+	m.current = &b
+}
+
+// Current returns the value of the "current" field in the mutation.
+func (m *BillingWindowMutation) Current() (r bool, exists bool) {
+	v := m.current
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCurrent returns the old "current" field's value of the BillingWindow entity.
+// If the BillingWindow object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BillingWindowMutation) OldCurrent(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCurrent is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCurrent requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCurrent: %w", err)
+	}
+	return oldValue.Current, nil
+}
+
+// ResetCurrent resets all changes to the "current" field.
+func (m *BillingWindowMutation) ResetCurrent() {
+	m.current = nil
+}
+
+// ClearSubscription clears the "subscription" edge to the BillingSubscription entity.
+func (m *BillingWindowMutation) ClearSubscription() {
+	m.clearedsubscription = true
+	m.clearedFields[billingwindow.FieldSubscriptionID] = struct{}{}
+}
+
+// SubscriptionCleared reports if the "subscription" edge to the BillingSubscription entity was cleared.
+func (m *BillingWindowMutation) SubscriptionCleared() bool {
+	return m.clearedsubscription
+}
+
+// SubscriptionIDs returns the "subscription" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// SubscriptionID instead. It exists only for internal usage by the builders.
+func (m *BillingWindowMutation) SubscriptionIDs() (ids []int64) {
+	if id := m.subscription; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetSubscription resets all changes to the "subscription" edge.
+func (m *BillingWindowMutation) ResetSubscription() {
+	m.subscription = nil
+	m.clearedsubscription = false
+}
+
+// Where appends a list predicates to the BillingWindowMutation builder.
+func (m *BillingWindowMutation) Where(ps ...predicate.BillingWindow) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the BillingWindowMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *BillingWindowMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.BillingWindow, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *BillingWindowMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *BillingWindowMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (BillingWindow).
+func (m *BillingWindowMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *BillingWindowMutation) Fields() []string {
+	fields := make([]string, 0, 10)
+	if m.subscription != nil {
+		fields = append(fields, billingwindow.FieldSubscriptionID)
+	}
+	if m.rule_id != nil {
+		fields = append(fields, billingwindow.FieldRuleID)
+	}
+	if m.name != nil {
+		fields = append(fields, billingwindow.FieldName)
+	}
+	if m.position != nil {
+		fields = append(fields, billingwindow.FieldPosition)
+	}
+	if m.starts_at != nil {
+		fields = append(fields, billingwindow.FieldStartsAt)
+	}
+	if m.period_ms != nil {
+		fields = append(fields, billingwindow.FieldPeriodMs)
+	}
+	if m.next_period_ms != nil {
+		fields = append(fields, billingwindow.FieldNextPeriodMs)
+	}
+	if m.amount != nil {
+		fields = append(fields, billingwindow.FieldAmount)
+	}
+	if m.used != nil {
+		fields = append(fields, billingwindow.FieldUsed)
+	}
+	if m.current != nil {
+		fields = append(fields, billingwindow.FieldCurrent)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *BillingWindowMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case billingwindow.FieldSubscriptionID:
+		return m.SubscriptionID()
+	case billingwindow.FieldRuleID:
+		return m.RuleID()
+	case billingwindow.FieldName:
+		return m.Name()
+	case billingwindow.FieldPosition:
+		return m.Position()
+	case billingwindow.FieldStartsAt:
+		return m.StartsAt()
+	case billingwindow.FieldPeriodMs:
+		return m.PeriodMs()
+	case billingwindow.FieldNextPeriodMs:
+		return m.NextPeriodMs()
+	case billingwindow.FieldAmount:
+		return m.Amount()
+	case billingwindow.FieldUsed:
+		return m.Used()
+	case billingwindow.FieldCurrent:
+		return m.Current()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *BillingWindowMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case billingwindow.FieldSubscriptionID:
+		return m.OldSubscriptionID(ctx)
+	case billingwindow.FieldRuleID:
+		return m.OldRuleID(ctx)
+	case billingwindow.FieldName:
+		return m.OldName(ctx)
+	case billingwindow.FieldPosition:
+		return m.OldPosition(ctx)
+	case billingwindow.FieldStartsAt:
+		return m.OldStartsAt(ctx)
+	case billingwindow.FieldPeriodMs:
+		return m.OldPeriodMs(ctx)
+	case billingwindow.FieldNextPeriodMs:
+		return m.OldNextPeriodMs(ctx)
+	case billingwindow.FieldAmount:
+		return m.OldAmount(ctx)
+	case billingwindow.FieldUsed:
+		return m.OldUsed(ctx)
+	case billingwindow.FieldCurrent:
+		return m.OldCurrent(ctx)
+	}
+	return nil, fmt.Errorf("unknown BillingWindow field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *BillingWindowMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case billingwindow.FieldSubscriptionID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSubscriptionID(v)
+		return nil
+	case billingwindow.FieldRuleID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRuleID(v)
+		return nil
+	case billingwindow.FieldName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetName(v)
+		return nil
+	case billingwindow.FieldPosition:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPosition(v)
+		return nil
+	case billingwindow.FieldStartsAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStartsAt(v)
+		return nil
+	case billingwindow.FieldPeriodMs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPeriodMs(v)
+		return nil
+	case billingwindow.FieldNextPeriodMs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetNextPeriodMs(v)
+		return nil
+	case billingwindow.FieldAmount:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAmount(v)
+		return nil
+	case billingwindow.FieldUsed:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUsed(v)
+		return nil
+	case billingwindow.FieldCurrent:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCurrent(v)
+		return nil
+	}
+	return fmt.Errorf("unknown BillingWindow field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *BillingWindowMutation) AddedFields() []string {
+	var fields []string
+	if m.addposition != nil {
+		fields = append(fields, billingwindow.FieldPosition)
+	}
+	if m.addstarts_at != nil {
+		fields = append(fields, billingwindow.FieldStartsAt)
+	}
+	if m.addperiod_ms != nil {
+		fields = append(fields, billingwindow.FieldPeriodMs)
+	}
+	if m.addnext_period_ms != nil {
+		fields = append(fields, billingwindow.FieldNextPeriodMs)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *BillingWindowMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case billingwindow.FieldPosition:
+		return m.AddedPosition()
+	case billingwindow.FieldStartsAt:
+		return m.AddedStartsAt()
+	case billingwindow.FieldPeriodMs:
+		return m.AddedPeriodMs()
+	case billingwindow.FieldNextPeriodMs:
+		return m.AddedNextPeriodMs()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *BillingWindowMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case billingwindow.FieldPosition:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddPosition(v)
+		return nil
+	case billingwindow.FieldStartsAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddStartsAt(v)
+		return nil
+	case billingwindow.FieldPeriodMs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddPeriodMs(v)
+		return nil
+	case billingwindow.FieldNextPeriodMs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddNextPeriodMs(v)
+		return nil
+	}
+	return fmt.Errorf("unknown BillingWindow numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *BillingWindowMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *BillingWindowMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *BillingWindowMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown BillingWindow nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *BillingWindowMutation) ResetField(name string) error {
+	switch name {
+	case billingwindow.FieldSubscriptionID:
+		m.ResetSubscriptionID()
+		return nil
+	case billingwindow.FieldRuleID:
+		m.ResetRuleID()
+		return nil
+	case billingwindow.FieldName:
+		m.ResetName()
+		return nil
+	case billingwindow.FieldPosition:
+		m.ResetPosition()
+		return nil
+	case billingwindow.FieldStartsAt:
+		m.ResetStartsAt()
+		return nil
+	case billingwindow.FieldPeriodMs:
+		m.ResetPeriodMs()
+		return nil
+	case billingwindow.FieldNextPeriodMs:
+		m.ResetNextPeriodMs()
+		return nil
+	case billingwindow.FieldAmount:
+		m.ResetAmount()
+		return nil
+	case billingwindow.FieldUsed:
+		m.ResetUsed()
+		return nil
+	case billingwindow.FieldCurrent:
+		m.ResetCurrent()
+		return nil
+	}
+	return fmt.Errorf("unknown BillingWindow field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *BillingWindowMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.subscription != nil {
+		edges = append(edges, billingwindow.EdgeSubscription)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *BillingWindowMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case billingwindow.EdgeSubscription:
+		if id := m.subscription; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *BillingWindowMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *BillingWindowMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *BillingWindowMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.clearedsubscription {
+		edges = append(edges, billingwindow.EdgeSubscription)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *BillingWindowMutation) EdgeCleared(name string) bool {
+	switch name {
+	case billingwindow.EdgeSubscription:
+		return m.clearedsubscription
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *BillingWindowMutation) ClearEdge(name string) error {
+	switch name {
+	case billingwindow.EdgeSubscription:
+		m.ClearSubscription()
+		return nil
+	}
+	return fmt.Errorf("unknown BillingWindow unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *BillingWindowMutation) ResetEdge(name string) error {
+	switch name {
+	case billingwindow.EdgeSubscription:
+		m.ResetSubscription()
+		return nil
+	}
+	return fmt.Errorf("unknown BillingWindow edge %s", name)
 }
 
 // BlobMutation represents an operation that mutates the Blob nodes in the graph.
@@ -30490,6 +34740,7 @@ type InstallationMutation struct {
 	typ                         string
 	id                          *string
 	conversation_files_migrated *bool
+	billing_currency            *string
 	clearedFields               map[string]struct{}
 	done                        bool
 	oldValue                    func(context.Context) (*Installation, error)
@@ -30636,6 +34887,42 @@ func (m *InstallationMutation) ResetConversationFilesMigrated() {
 	m.conversation_files_migrated = nil
 }
 
+// SetBillingCurrency sets the "billing_currency" field.
+func (m *InstallationMutation) SetBillingCurrency(s string) {
+	m.billing_currency = &s
+}
+
+// BillingCurrency returns the value of the "billing_currency" field in the mutation.
+func (m *InstallationMutation) BillingCurrency() (r string, exists bool) {
+	v := m.billing_currency
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBillingCurrency returns the old "billing_currency" field's value of the Installation entity.
+// If the Installation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *InstallationMutation) OldBillingCurrency(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBillingCurrency is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBillingCurrency requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBillingCurrency: %w", err)
+	}
+	return oldValue.BillingCurrency, nil
+}
+
+// ResetBillingCurrency resets all changes to the "billing_currency" field.
+func (m *InstallationMutation) ResetBillingCurrency() {
+	m.billing_currency = nil
+}
+
 // Where appends a list predicates to the InstallationMutation builder.
 func (m *InstallationMutation) Where(ps ...predicate.Installation) {
 	m.predicates = append(m.predicates, ps...)
@@ -30670,9 +34957,12 @@ func (m *InstallationMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *InstallationMutation) Fields() []string {
-	fields := make([]string, 0, 1)
+	fields := make([]string, 0, 2)
 	if m.conversation_files_migrated != nil {
 		fields = append(fields, installation.FieldConversationFilesMigrated)
+	}
+	if m.billing_currency != nil {
+		fields = append(fields, installation.FieldBillingCurrency)
 	}
 	return fields
 }
@@ -30684,6 +34974,8 @@ func (m *InstallationMutation) Field(name string) (ent.Value, bool) {
 	switch name {
 	case installation.FieldConversationFilesMigrated:
 		return m.ConversationFilesMigrated()
+	case installation.FieldBillingCurrency:
+		return m.BillingCurrency()
 	}
 	return nil, false
 }
@@ -30695,6 +34987,8 @@ func (m *InstallationMutation) OldField(ctx context.Context, name string) (ent.V
 	switch name {
 	case installation.FieldConversationFilesMigrated:
 		return m.OldConversationFilesMigrated(ctx)
+	case installation.FieldBillingCurrency:
+		return m.OldBillingCurrency(ctx)
 	}
 	return nil, fmt.Errorf("unknown Installation field %s", name)
 }
@@ -30710,6 +35004,13 @@ func (m *InstallationMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetConversationFilesMigrated(v)
+		return nil
+	case installation.FieldBillingCurrency:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBillingCurrency(v)
 		return nil
 	}
 	return fmt.Errorf("unknown Installation field %s", name)
@@ -30762,6 +35063,9 @@ func (m *InstallationMutation) ResetField(name string) error {
 	switch name {
 	case installation.FieldConversationFilesMigrated:
 		m.ResetConversationFilesMigrated()
+		return nil
+	case installation.FieldBillingCurrency:
+		m.ResetBillingCurrency()
 		return nil
 	}
 	return fmt.Errorf("unknown Installation field %s", name)
@@ -40145,6 +44449,10 @@ type RequestLogMutation struct {
 	addprice_version      *int64
 	price                 *jsontext.Value
 	appendprice           jsontext.Value
+	price_name            *string
+	billing_currency      *string
+	amount                *string
+	balance_amount        *string
 	account_name          *string
 	inbound_protocol      *string
 	upstream              *jsontext.Value
@@ -40883,6 +45191,176 @@ func (m *RequestLogMutation) ResetPrice() {
 	delete(m.clearedFields, requestlog.FieldPrice)
 }
 
+// SetPriceName sets the "price_name" field.
+func (m *RequestLogMutation) SetPriceName(s string) {
+	m.price_name = &s
+}
+
+// PriceName returns the value of the "price_name" field in the mutation.
+func (m *RequestLogMutation) PriceName() (r string, exists bool) {
+	v := m.price_name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPriceName returns the old "price_name" field's value of the RequestLog entity.
+// If the RequestLog object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RequestLogMutation) OldPriceName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPriceName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPriceName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPriceName: %w", err)
+	}
+	return oldValue.PriceName, nil
+}
+
+// ResetPriceName resets all changes to the "price_name" field.
+func (m *RequestLogMutation) ResetPriceName() {
+	m.price_name = nil
+}
+
+// SetBillingCurrency sets the "billing_currency" field.
+func (m *RequestLogMutation) SetBillingCurrency(s string) {
+	m.billing_currency = &s
+}
+
+// BillingCurrency returns the value of the "billing_currency" field in the mutation.
+func (m *RequestLogMutation) BillingCurrency() (r string, exists bool) {
+	v := m.billing_currency
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBillingCurrency returns the old "billing_currency" field's value of the RequestLog entity.
+// If the RequestLog object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RequestLogMutation) OldBillingCurrency(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBillingCurrency is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBillingCurrency requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBillingCurrency: %w", err)
+	}
+	return oldValue.BillingCurrency, nil
+}
+
+// ResetBillingCurrency resets all changes to the "billing_currency" field.
+func (m *RequestLogMutation) ResetBillingCurrency() {
+	m.billing_currency = nil
+}
+
+// SetAmount sets the "amount" field.
+func (m *RequestLogMutation) SetAmount(s string) {
+	m.amount = &s
+}
+
+// Amount returns the value of the "amount" field in the mutation.
+func (m *RequestLogMutation) Amount() (r string, exists bool) {
+	v := m.amount
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAmount returns the old "amount" field's value of the RequestLog entity.
+// If the RequestLog object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RequestLogMutation) OldAmount(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAmount is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAmount requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAmount: %w", err)
+	}
+	return oldValue.Amount, nil
+}
+
+// ClearAmount clears the value of the "amount" field.
+func (m *RequestLogMutation) ClearAmount() {
+	m.amount = nil
+	m.clearedFields[requestlog.FieldAmount] = struct{}{}
+}
+
+// AmountCleared returns if the "amount" field was cleared in this mutation.
+func (m *RequestLogMutation) AmountCleared() bool {
+	_, ok := m.clearedFields[requestlog.FieldAmount]
+	return ok
+}
+
+// ResetAmount resets all changes to the "amount" field.
+func (m *RequestLogMutation) ResetAmount() {
+	m.amount = nil
+	delete(m.clearedFields, requestlog.FieldAmount)
+}
+
+// SetBalanceAmount sets the "balance_amount" field.
+func (m *RequestLogMutation) SetBalanceAmount(s string) {
+	m.balance_amount = &s
+}
+
+// BalanceAmount returns the value of the "balance_amount" field in the mutation.
+func (m *RequestLogMutation) BalanceAmount() (r string, exists bool) {
+	v := m.balance_amount
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBalanceAmount returns the old "balance_amount" field's value of the RequestLog entity.
+// If the RequestLog object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RequestLogMutation) OldBalanceAmount(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBalanceAmount is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBalanceAmount requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBalanceAmount: %w", err)
+	}
+	return oldValue.BalanceAmount, nil
+}
+
+// ClearBalanceAmount clears the value of the "balance_amount" field.
+func (m *RequestLogMutation) ClearBalanceAmount() {
+	m.balance_amount = nil
+	m.clearedFields[requestlog.FieldBalanceAmount] = struct{}{}
+}
+
+// BalanceAmountCleared returns if the "balance_amount" field was cleared in this mutation.
+func (m *RequestLogMutation) BalanceAmountCleared() bool {
+	_, ok := m.clearedFields[requestlog.FieldBalanceAmount]
+	return ok
+}
+
+// ResetBalanceAmount resets all changes to the "balance_amount" field.
+func (m *RequestLogMutation) ResetBalanceAmount() {
+	m.balance_amount = nil
+	delete(m.clearedFields, requestlog.FieldBalanceAmount)
+}
+
 // SetAccountName sets the "account_name" field.
 func (m *RequestLogMutation) SetAccountName(s string) {
 	m.account_name = &s
@@ -41178,7 +45656,7 @@ func (m *RequestLogMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *RequestLogMutation) Fields() []string {
-	fields := make([]string, 0, 16)
+	fields := make([]string, 0, 20)
 	if m.account_id != nil {
 		fields = append(fields, requestlog.FieldAccountID)
 	}
@@ -41214,6 +45692,18 @@ func (m *RequestLogMutation) Fields() []string {
 	}
 	if m.price != nil {
 		fields = append(fields, requestlog.FieldPrice)
+	}
+	if m.price_name != nil {
+		fields = append(fields, requestlog.FieldPriceName)
+	}
+	if m.billing_currency != nil {
+		fields = append(fields, requestlog.FieldBillingCurrency)
+	}
+	if m.amount != nil {
+		fields = append(fields, requestlog.FieldAmount)
+	}
+	if m.balance_amount != nil {
+		fields = append(fields, requestlog.FieldBalanceAmount)
 	}
 	if m.account_name != nil {
 		fields = append(fields, requestlog.FieldAccountName)
@@ -41259,6 +45749,14 @@ func (m *RequestLogMutation) Field(name string) (ent.Value, bool) {
 		return m.PriceVersion()
 	case requestlog.FieldPrice:
 		return m.Price()
+	case requestlog.FieldPriceName:
+		return m.PriceName()
+	case requestlog.FieldBillingCurrency:
+		return m.BillingCurrency()
+	case requestlog.FieldAmount:
+		return m.Amount()
+	case requestlog.FieldBalanceAmount:
+		return m.BalanceAmount()
 	case requestlog.FieldAccountName:
 		return m.AccountName()
 	case requestlog.FieldInboundProtocol:
@@ -41300,6 +45798,14 @@ func (m *RequestLogMutation) OldField(ctx context.Context, name string) (ent.Val
 		return m.OldPriceVersion(ctx)
 	case requestlog.FieldPrice:
 		return m.OldPrice(ctx)
+	case requestlog.FieldPriceName:
+		return m.OldPriceName(ctx)
+	case requestlog.FieldBillingCurrency:
+		return m.OldBillingCurrency(ctx)
+	case requestlog.FieldAmount:
+		return m.OldAmount(ctx)
+	case requestlog.FieldBalanceAmount:
+		return m.OldBalanceAmount(ctx)
 	case requestlog.FieldAccountName:
 		return m.OldAccountName(ctx)
 	case requestlog.FieldInboundProtocol:
@@ -41400,6 +45906,34 @@ func (m *RequestLogMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetPrice(v)
+		return nil
+	case requestlog.FieldPriceName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPriceName(v)
+		return nil
+	case requestlog.FieldBillingCurrency:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBillingCurrency(v)
+		return nil
+	case requestlog.FieldAmount:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAmount(v)
+		return nil
+	case requestlog.FieldBalanceAmount:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBalanceAmount(v)
 		return nil
 	case requestlog.FieldAccountName:
 		v, ok := value.(string)
@@ -41543,6 +46077,12 @@ func (m *RequestLogMutation) ClearedFields() []string {
 	if m.FieldCleared(requestlog.FieldPrice) {
 		fields = append(fields, requestlog.FieldPrice)
 	}
+	if m.FieldCleared(requestlog.FieldAmount) {
+		fields = append(fields, requestlog.FieldAmount)
+	}
+	if m.FieldCleared(requestlog.FieldBalanceAmount) {
+		fields = append(fields, requestlog.FieldBalanceAmount)
+	}
 	if m.FieldCleared(requestlog.FieldUpstream) {
 		fields = append(fields, requestlog.FieldUpstream)
 	}
@@ -41571,6 +46111,12 @@ func (m *RequestLogMutation) ClearField(name string) error {
 		return nil
 	case requestlog.FieldPrice:
 		m.ClearPrice()
+		return nil
+	case requestlog.FieldAmount:
+		m.ClearAmount()
+		return nil
+	case requestlog.FieldBalanceAmount:
+		m.ClearBalanceAmount()
 		return nil
 	case requestlog.FieldUpstream:
 		m.ClearUpstream()
@@ -41621,6 +46167,18 @@ func (m *RequestLogMutation) ResetField(name string) error {
 		return nil
 	case requestlog.FieldPrice:
 		m.ResetPrice()
+		return nil
+	case requestlog.FieldPriceName:
+		m.ResetPriceName()
+		return nil
+	case requestlog.FieldBillingCurrency:
+		m.ResetBillingCurrency()
+		return nil
+	case requestlog.FieldAmount:
+		m.ResetAmount()
+		return nil
+	case requestlog.FieldBalanceAmount:
+		m.ResetBalanceAmount()
 		return nil
 	case requestlog.FieldAccountName:
 		m.ResetAccountName()
@@ -41725,22 +46283,24 @@ func (m *RequestLogMutation) ResetEdge(name string) error {
 // RequestSettingMutation represents an operation that mutates the RequestSetting nodes in the graph.
 type RequestSettingMutation struct {
 	config
-	op                 Op
-	typ                string
-	id                 *int64
-	days               *int64
-	adddays            *int64
-	max_entries        *int64
-	addmax_entries     *int64
-	cursor_floor       *int64
-	addcursor_floor    *int64
-	completed_count    *int64
-	addcompleted_count *int64
-	record_bodies      *bool
-	clearedFields      map[string]struct{}
-	done               bool
-	oldValue           func(context.Context) (*RequestSetting, error)
-	predicates         []predicate.RequestSetting
+	op                  Op
+	typ                 string
+	id                  *int64
+	days                *int64
+	adddays             *int64
+	max_entries         *int64
+	addmax_entries      *int64
+	cursor_floor        *int64
+	addcursor_floor     *int64
+	completed_count     *int64
+	addcompleted_count  *int64
+	record_bodies       *bool
+	body_limit_bytes    *int64
+	addbody_limit_bytes *int64
+	clearedFields       map[string]struct{}
+	done                bool
+	oldValue            func(context.Context) (*RequestSetting, error)
+	predicates          []predicate.RequestSetting
 }
 
 var _ ent.Mutation = (*RequestSettingMutation)(nil)
@@ -42107,6 +46667,62 @@ func (m *RequestSettingMutation) ResetRecordBodies() {
 	m.record_bodies = nil
 }
 
+// SetBodyLimitBytes sets the "body_limit_bytes" field.
+func (m *RequestSettingMutation) SetBodyLimitBytes(i int64) {
+	m.body_limit_bytes = &i
+	m.addbody_limit_bytes = nil
+}
+
+// BodyLimitBytes returns the value of the "body_limit_bytes" field in the mutation.
+func (m *RequestSettingMutation) BodyLimitBytes() (r int64, exists bool) {
+	v := m.body_limit_bytes
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBodyLimitBytes returns the old "body_limit_bytes" field's value of the RequestSetting entity.
+// If the RequestSetting object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RequestSettingMutation) OldBodyLimitBytes(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBodyLimitBytes is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBodyLimitBytes requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBodyLimitBytes: %w", err)
+	}
+	return oldValue.BodyLimitBytes, nil
+}
+
+// AddBodyLimitBytes adds i to the "body_limit_bytes" field.
+func (m *RequestSettingMutation) AddBodyLimitBytes(i int64) {
+	if m.addbody_limit_bytes != nil {
+		*m.addbody_limit_bytes += i
+	} else {
+		m.addbody_limit_bytes = &i
+	}
+}
+
+// AddedBodyLimitBytes returns the value that was added to the "body_limit_bytes" field in this mutation.
+func (m *RequestSettingMutation) AddedBodyLimitBytes() (r int64, exists bool) {
+	v := m.addbody_limit_bytes
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetBodyLimitBytes resets all changes to the "body_limit_bytes" field.
+func (m *RequestSettingMutation) ResetBodyLimitBytes() {
+	m.body_limit_bytes = nil
+	m.addbody_limit_bytes = nil
+}
+
 // Where appends a list predicates to the RequestSettingMutation builder.
 func (m *RequestSettingMutation) Where(ps ...predicate.RequestSetting) {
 	m.predicates = append(m.predicates, ps...)
@@ -42141,7 +46757,7 @@ func (m *RequestSettingMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *RequestSettingMutation) Fields() []string {
-	fields := make([]string, 0, 5)
+	fields := make([]string, 0, 6)
 	if m.days != nil {
 		fields = append(fields, requestsetting.FieldDays)
 	}
@@ -42156,6 +46772,9 @@ func (m *RequestSettingMutation) Fields() []string {
 	}
 	if m.record_bodies != nil {
 		fields = append(fields, requestsetting.FieldRecordBodies)
+	}
+	if m.body_limit_bytes != nil {
+		fields = append(fields, requestsetting.FieldBodyLimitBytes)
 	}
 	return fields
 }
@@ -42175,6 +46794,8 @@ func (m *RequestSettingMutation) Field(name string) (ent.Value, bool) {
 		return m.CompletedCount()
 	case requestsetting.FieldRecordBodies:
 		return m.RecordBodies()
+	case requestsetting.FieldBodyLimitBytes:
+		return m.BodyLimitBytes()
 	}
 	return nil, false
 }
@@ -42194,6 +46815,8 @@ func (m *RequestSettingMutation) OldField(ctx context.Context, name string) (ent
 		return m.OldCompletedCount(ctx)
 	case requestsetting.FieldRecordBodies:
 		return m.OldRecordBodies(ctx)
+	case requestsetting.FieldBodyLimitBytes:
+		return m.OldBodyLimitBytes(ctx)
 	}
 	return nil, fmt.Errorf("unknown RequestSetting field %s", name)
 }
@@ -42238,6 +46861,13 @@ func (m *RequestSettingMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetRecordBodies(v)
 		return nil
+	case requestsetting.FieldBodyLimitBytes:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBodyLimitBytes(v)
+		return nil
 	}
 	return fmt.Errorf("unknown RequestSetting field %s", name)
 }
@@ -42258,6 +46888,9 @@ func (m *RequestSettingMutation) AddedFields() []string {
 	if m.addcompleted_count != nil {
 		fields = append(fields, requestsetting.FieldCompletedCount)
 	}
+	if m.addbody_limit_bytes != nil {
+		fields = append(fields, requestsetting.FieldBodyLimitBytes)
+	}
 	return fields
 }
 
@@ -42274,6 +46907,8 @@ func (m *RequestSettingMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedCursorFloor()
 	case requestsetting.FieldCompletedCount:
 		return m.AddedCompletedCount()
+	case requestsetting.FieldBodyLimitBytes:
+		return m.AddedBodyLimitBytes()
 	}
 	return nil, false
 }
@@ -42310,6 +46945,13 @@ func (m *RequestSettingMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddCompletedCount(v)
+		return nil
+	case requestsetting.FieldBodyLimitBytes:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddBodyLimitBytes(v)
 		return nil
 	}
 	return fmt.Errorf("unknown RequestSetting numeric field %s", name)
@@ -42352,6 +46994,9 @@ func (m *RequestSettingMutation) ResetField(name string) error {
 		return nil
 	case requestsetting.FieldRecordBodies:
 		m.ResetRecordBodies()
+		return nil
+	case requestsetting.FieldBodyLimitBytes:
+		m.ResetBodyLimitBytes()
 		return nil
 	}
 	return fmt.Errorf("unknown RequestSetting field %s", name)
@@ -45784,6 +50429,1656 @@ func (m *RunMutation) ResetEdge(name string) error {
 		return nil
 	}
 	return fmt.Errorf("unknown Run edge %s", name)
+}
+
+// RuntimeSettingMutation represents an operation that mutates the RuntimeSetting nodes in the graph.
+type RuntimeSettingMutation struct {
+	config
+	op                           Op
+	typ                          string
+	id                           *int64
+	revision                     *int64
+	addrevision                  *int64
+	registration                 *bool
+	session_ttl_ns               *int64
+	addsession_ttl_ns            *int64
+	max_concurrent_turns         *int
+	addmax_concurrent_turns      *int
+	quota_concurrent_turns       *int
+	addquota_concurrent_turns    *int
+	quota_tokens_per_month       *int64
+	addquota_tokens_per_month    *int64
+	max_file_bytes               *int64
+	addmax_file_bytes            *int64
+	quota_storage_bytes          *int64
+	addquota_storage_bytes       *int64
+	trash_retention_ns           *int64
+	addtrash_retention_ns        *int64
+	speech_voices                *jsontext.Value
+	appendspeech_voices          jsontext.Value
+	speech_default_voice         *string
+	speech_instruction           *string
+	speech_cfg_scale             *float64
+	addspeech_cfg_scale          *float64
+	speech_seed                  *int
+	addspeech_seed               *int
+	speech_request_timeout_ns    *int64
+	addspeech_request_timeout_ns *int64
+	speech_max_audio_bytes       *int64
+	addspeech_max_audio_bytes    *int64
+	billing                      *jsontext.Value
+	appendbilling                jsontext.Value
+	clearedFields                map[string]struct{}
+	done                         bool
+	oldValue                     func(context.Context) (*RuntimeSetting, error)
+	predicates                   []predicate.RuntimeSetting
+}
+
+var _ ent.Mutation = (*RuntimeSettingMutation)(nil)
+
+// runtimesettingOption allows management of the mutation configuration using functional options.
+type runtimesettingOption func(*RuntimeSettingMutation)
+
+// newRuntimeSettingMutation creates new mutation for the RuntimeSetting entity.
+func newRuntimeSettingMutation(c config, op Op, opts ...runtimesettingOption) *RuntimeSettingMutation {
+	m := &RuntimeSettingMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeRuntimeSetting,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withRuntimeSettingID sets the ID field of the mutation.
+func withRuntimeSettingID(id int64) runtimesettingOption {
+	return func(m *RuntimeSettingMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *RuntimeSetting
+		)
+		m.oldValue = func(ctx context.Context) (*RuntimeSetting, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().RuntimeSetting.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withRuntimeSetting sets the old RuntimeSetting of the mutation.
+func withRuntimeSetting(node *RuntimeSetting) runtimesettingOption {
+	return func(m *RuntimeSettingMutation) {
+		m.oldValue = func(context.Context) (*RuntimeSetting, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m RuntimeSettingMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m RuntimeSettingMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of RuntimeSetting entities.
+func (m *RuntimeSettingMutation) SetID(id int64) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *RuntimeSettingMutation) ID() (id int64, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *RuntimeSettingMutation) IDs(ctx context.Context) ([]int64, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int64{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().RuntimeSetting.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetRevision sets the "revision" field.
+func (m *RuntimeSettingMutation) SetRevision(i int64) {
+	m.revision = &i
+	m.addrevision = nil
+}
+
+// Revision returns the value of the "revision" field in the mutation.
+func (m *RuntimeSettingMutation) Revision() (r int64, exists bool) {
+	v := m.revision
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRevision returns the old "revision" field's value of the RuntimeSetting entity.
+// If the RuntimeSetting object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RuntimeSettingMutation) OldRevision(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRevision is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRevision requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRevision: %w", err)
+	}
+	return oldValue.Revision, nil
+}
+
+// AddRevision adds i to the "revision" field.
+func (m *RuntimeSettingMutation) AddRevision(i int64) {
+	if m.addrevision != nil {
+		*m.addrevision += i
+	} else {
+		m.addrevision = &i
+	}
+}
+
+// AddedRevision returns the value that was added to the "revision" field in this mutation.
+func (m *RuntimeSettingMutation) AddedRevision() (r int64, exists bool) {
+	v := m.addrevision
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetRevision resets all changes to the "revision" field.
+func (m *RuntimeSettingMutation) ResetRevision() {
+	m.revision = nil
+	m.addrevision = nil
+}
+
+// SetRegistration sets the "registration" field.
+func (m *RuntimeSettingMutation) SetRegistration(b bool) {
+	m.registration = &b
+}
+
+// Registration returns the value of the "registration" field in the mutation.
+func (m *RuntimeSettingMutation) Registration() (r bool, exists bool) {
+	v := m.registration
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRegistration returns the old "registration" field's value of the RuntimeSetting entity.
+// If the RuntimeSetting object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RuntimeSettingMutation) OldRegistration(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRegistration is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRegistration requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRegistration: %w", err)
+	}
+	return oldValue.Registration, nil
+}
+
+// ResetRegistration resets all changes to the "registration" field.
+func (m *RuntimeSettingMutation) ResetRegistration() {
+	m.registration = nil
+}
+
+// SetSessionTTLNs sets the "session_ttl_ns" field.
+func (m *RuntimeSettingMutation) SetSessionTTLNs(i int64) {
+	m.session_ttl_ns = &i
+	m.addsession_ttl_ns = nil
+}
+
+// SessionTTLNs returns the value of the "session_ttl_ns" field in the mutation.
+func (m *RuntimeSettingMutation) SessionTTLNs() (r int64, exists bool) {
+	v := m.session_ttl_ns
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSessionTTLNs returns the old "session_ttl_ns" field's value of the RuntimeSetting entity.
+// If the RuntimeSetting object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RuntimeSettingMutation) OldSessionTTLNs(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSessionTTLNs is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSessionTTLNs requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSessionTTLNs: %w", err)
+	}
+	return oldValue.SessionTTLNs, nil
+}
+
+// AddSessionTTLNs adds i to the "session_ttl_ns" field.
+func (m *RuntimeSettingMutation) AddSessionTTLNs(i int64) {
+	if m.addsession_ttl_ns != nil {
+		*m.addsession_ttl_ns += i
+	} else {
+		m.addsession_ttl_ns = &i
+	}
+}
+
+// AddedSessionTTLNs returns the value that was added to the "session_ttl_ns" field in this mutation.
+func (m *RuntimeSettingMutation) AddedSessionTTLNs() (r int64, exists bool) {
+	v := m.addsession_ttl_ns
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetSessionTTLNs resets all changes to the "session_ttl_ns" field.
+func (m *RuntimeSettingMutation) ResetSessionTTLNs() {
+	m.session_ttl_ns = nil
+	m.addsession_ttl_ns = nil
+}
+
+// SetMaxConcurrentTurns sets the "max_concurrent_turns" field.
+func (m *RuntimeSettingMutation) SetMaxConcurrentTurns(i int) {
+	m.max_concurrent_turns = &i
+	m.addmax_concurrent_turns = nil
+}
+
+// MaxConcurrentTurns returns the value of the "max_concurrent_turns" field in the mutation.
+func (m *RuntimeSettingMutation) MaxConcurrentTurns() (r int, exists bool) {
+	v := m.max_concurrent_turns
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMaxConcurrentTurns returns the old "max_concurrent_turns" field's value of the RuntimeSetting entity.
+// If the RuntimeSetting object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RuntimeSettingMutation) OldMaxConcurrentTurns(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMaxConcurrentTurns is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMaxConcurrentTurns requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMaxConcurrentTurns: %w", err)
+	}
+	return oldValue.MaxConcurrentTurns, nil
+}
+
+// AddMaxConcurrentTurns adds i to the "max_concurrent_turns" field.
+func (m *RuntimeSettingMutation) AddMaxConcurrentTurns(i int) {
+	if m.addmax_concurrent_turns != nil {
+		*m.addmax_concurrent_turns += i
+	} else {
+		m.addmax_concurrent_turns = &i
+	}
+}
+
+// AddedMaxConcurrentTurns returns the value that was added to the "max_concurrent_turns" field in this mutation.
+func (m *RuntimeSettingMutation) AddedMaxConcurrentTurns() (r int, exists bool) {
+	v := m.addmax_concurrent_turns
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetMaxConcurrentTurns resets all changes to the "max_concurrent_turns" field.
+func (m *RuntimeSettingMutation) ResetMaxConcurrentTurns() {
+	m.max_concurrent_turns = nil
+	m.addmax_concurrent_turns = nil
+}
+
+// SetQuotaConcurrentTurns sets the "quota_concurrent_turns" field.
+func (m *RuntimeSettingMutation) SetQuotaConcurrentTurns(i int) {
+	m.quota_concurrent_turns = &i
+	m.addquota_concurrent_turns = nil
+}
+
+// QuotaConcurrentTurns returns the value of the "quota_concurrent_turns" field in the mutation.
+func (m *RuntimeSettingMutation) QuotaConcurrentTurns() (r int, exists bool) {
+	v := m.quota_concurrent_turns
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldQuotaConcurrentTurns returns the old "quota_concurrent_turns" field's value of the RuntimeSetting entity.
+// If the RuntimeSetting object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RuntimeSettingMutation) OldQuotaConcurrentTurns(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldQuotaConcurrentTurns is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldQuotaConcurrentTurns requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldQuotaConcurrentTurns: %w", err)
+	}
+	return oldValue.QuotaConcurrentTurns, nil
+}
+
+// AddQuotaConcurrentTurns adds i to the "quota_concurrent_turns" field.
+func (m *RuntimeSettingMutation) AddQuotaConcurrentTurns(i int) {
+	if m.addquota_concurrent_turns != nil {
+		*m.addquota_concurrent_turns += i
+	} else {
+		m.addquota_concurrent_turns = &i
+	}
+}
+
+// AddedQuotaConcurrentTurns returns the value that was added to the "quota_concurrent_turns" field in this mutation.
+func (m *RuntimeSettingMutation) AddedQuotaConcurrentTurns() (r int, exists bool) {
+	v := m.addquota_concurrent_turns
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetQuotaConcurrentTurns resets all changes to the "quota_concurrent_turns" field.
+func (m *RuntimeSettingMutation) ResetQuotaConcurrentTurns() {
+	m.quota_concurrent_turns = nil
+	m.addquota_concurrent_turns = nil
+}
+
+// SetQuotaTokensPerMonth sets the "quota_tokens_per_month" field.
+func (m *RuntimeSettingMutation) SetQuotaTokensPerMonth(i int64) {
+	m.quota_tokens_per_month = &i
+	m.addquota_tokens_per_month = nil
+}
+
+// QuotaTokensPerMonth returns the value of the "quota_tokens_per_month" field in the mutation.
+func (m *RuntimeSettingMutation) QuotaTokensPerMonth() (r int64, exists bool) {
+	v := m.quota_tokens_per_month
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldQuotaTokensPerMonth returns the old "quota_tokens_per_month" field's value of the RuntimeSetting entity.
+// If the RuntimeSetting object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RuntimeSettingMutation) OldQuotaTokensPerMonth(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldQuotaTokensPerMonth is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldQuotaTokensPerMonth requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldQuotaTokensPerMonth: %w", err)
+	}
+	return oldValue.QuotaTokensPerMonth, nil
+}
+
+// AddQuotaTokensPerMonth adds i to the "quota_tokens_per_month" field.
+func (m *RuntimeSettingMutation) AddQuotaTokensPerMonth(i int64) {
+	if m.addquota_tokens_per_month != nil {
+		*m.addquota_tokens_per_month += i
+	} else {
+		m.addquota_tokens_per_month = &i
+	}
+}
+
+// AddedQuotaTokensPerMonth returns the value that was added to the "quota_tokens_per_month" field in this mutation.
+func (m *RuntimeSettingMutation) AddedQuotaTokensPerMonth() (r int64, exists bool) {
+	v := m.addquota_tokens_per_month
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetQuotaTokensPerMonth resets all changes to the "quota_tokens_per_month" field.
+func (m *RuntimeSettingMutation) ResetQuotaTokensPerMonth() {
+	m.quota_tokens_per_month = nil
+	m.addquota_tokens_per_month = nil
+}
+
+// SetMaxFileBytes sets the "max_file_bytes" field.
+func (m *RuntimeSettingMutation) SetMaxFileBytes(i int64) {
+	m.max_file_bytes = &i
+	m.addmax_file_bytes = nil
+}
+
+// MaxFileBytes returns the value of the "max_file_bytes" field in the mutation.
+func (m *RuntimeSettingMutation) MaxFileBytes() (r int64, exists bool) {
+	v := m.max_file_bytes
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMaxFileBytes returns the old "max_file_bytes" field's value of the RuntimeSetting entity.
+// If the RuntimeSetting object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RuntimeSettingMutation) OldMaxFileBytes(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMaxFileBytes is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMaxFileBytes requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMaxFileBytes: %w", err)
+	}
+	return oldValue.MaxFileBytes, nil
+}
+
+// AddMaxFileBytes adds i to the "max_file_bytes" field.
+func (m *RuntimeSettingMutation) AddMaxFileBytes(i int64) {
+	if m.addmax_file_bytes != nil {
+		*m.addmax_file_bytes += i
+	} else {
+		m.addmax_file_bytes = &i
+	}
+}
+
+// AddedMaxFileBytes returns the value that was added to the "max_file_bytes" field in this mutation.
+func (m *RuntimeSettingMutation) AddedMaxFileBytes() (r int64, exists bool) {
+	v := m.addmax_file_bytes
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetMaxFileBytes resets all changes to the "max_file_bytes" field.
+func (m *RuntimeSettingMutation) ResetMaxFileBytes() {
+	m.max_file_bytes = nil
+	m.addmax_file_bytes = nil
+}
+
+// SetQuotaStorageBytes sets the "quota_storage_bytes" field.
+func (m *RuntimeSettingMutation) SetQuotaStorageBytes(i int64) {
+	m.quota_storage_bytes = &i
+	m.addquota_storage_bytes = nil
+}
+
+// QuotaStorageBytes returns the value of the "quota_storage_bytes" field in the mutation.
+func (m *RuntimeSettingMutation) QuotaStorageBytes() (r int64, exists bool) {
+	v := m.quota_storage_bytes
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldQuotaStorageBytes returns the old "quota_storage_bytes" field's value of the RuntimeSetting entity.
+// If the RuntimeSetting object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RuntimeSettingMutation) OldQuotaStorageBytes(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldQuotaStorageBytes is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldQuotaStorageBytes requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldQuotaStorageBytes: %w", err)
+	}
+	return oldValue.QuotaStorageBytes, nil
+}
+
+// AddQuotaStorageBytes adds i to the "quota_storage_bytes" field.
+func (m *RuntimeSettingMutation) AddQuotaStorageBytes(i int64) {
+	if m.addquota_storage_bytes != nil {
+		*m.addquota_storage_bytes += i
+	} else {
+		m.addquota_storage_bytes = &i
+	}
+}
+
+// AddedQuotaStorageBytes returns the value that was added to the "quota_storage_bytes" field in this mutation.
+func (m *RuntimeSettingMutation) AddedQuotaStorageBytes() (r int64, exists bool) {
+	v := m.addquota_storage_bytes
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetQuotaStorageBytes resets all changes to the "quota_storage_bytes" field.
+func (m *RuntimeSettingMutation) ResetQuotaStorageBytes() {
+	m.quota_storage_bytes = nil
+	m.addquota_storage_bytes = nil
+}
+
+// SetTrashRetentionNs sets the "trash_retention_ns" field.
+func (m *RuntimeSettingMutation) SetTrashRetentionNs(i int64) {
+	m.trash_retention_ns = &i
+	m.addtrash_retention_ns = nil
+}
+
+// TrashRetentionNs returns the value of the "trash_retention_ns" field in the mutation.
+func (m *RuntimeSettingMutation) TrashRetentionNs() (r int64, exists bool) {
+	v := m.trash_retention_ns
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTrashRetentionNs returns the old "trash_retention_ns" field's value of the RuntimeSetting entity.
+// If the RuntimeSetting object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RuntimeSettingMutation) OldTrashRetentionNs(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTrashRetentionNs is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTrashRetentionNs requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTrashRetentionNs: %w", err)
+	}
+	return oldValue.TrashRetentionNs, nil
+}
+
+// AddTrashRetentionNs adds i to the "trash_retention_ns" field.
+func (m *RuntimeSettingMutation) AddTrashRetentionNs(i int64) {
+	if m.addtrash_retention_ns != nil {
+		*m.addtrash_retention_ns += i
+	} else {
+		m.addtrash_retention_ns = &i
+	}
+}
+
+// AddedTrashRetentionNs returns the value that was added to the "trash_retention_ns" field in this mutation.
+func (m *RuntimeSettingMutation) AddedTrashRetentionNs() (r int64, exists bool) {
+	v := m.addtrash_retention_ns
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetTrashRetentionNs resets all changes to the "trash_retention_ns" field.
+func (m *RuntimeSettingMutation) ResetTrashRetentionNs() {
+	m.trash_retention_ns = nil
+	m.addtrash_retention_ns = nil
+}
+
+// SetSpeechVoices sets the "speech_voices" field.
+func (m *RuntimeSettingMutation) SetSpeechVoices(j jsontext.Value) {
+	m.speech_voices = &j
+	m.appendspeech_voices = nil
+}
+
+// SpeechVoices returns the value of the "speech_voices" field in the mutation.
+func (m *RuntimeSettingMutation) SpeechVoices() (r jsontext.Value, exists bool) {
+	v := m.speech_voices
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSpeechVoices returns the old "speech_voices" field's value of the RuntimeSetting entity.
+// If the RuntimeSetting object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RuntimeSettingMutation) OldSpeechVoices(ctx context.Context) (v jsontext.Value, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSpeechVoices is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSpeechVoices requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSpeechVoices: %w", err)
+	}
+	return oldValue.SpeechVoices, nil
+}
+
+// AppendSpeechVoices adds j to the "speech_voices" field.
+func (m *RuntimeSettingMutation) AppendSpeechVoices(j jsontext.Value) {
+	m.appendspeech_voices = append(m.appendspeech_voices, j...)
+}
+
+// AppendedSpeechVoices returns the list of values that were appended to the "speech_voices" field in this mutation.
+func (m *RuntimeSettingMutation) AppendedSpeechVoices() (jsontext.Value, bool) {
+	if len(m.appendspeech_voices) == 0 {
+		return nil, false
+	}
+	return m.appendspeech_voices, true
+}
+
+// ResetSpeechVoices resets all changes to the "speech_voices" field.
+func (m *RuntimeSettingMutation) ResetSpeechVoices() {
+	m.speech_voices = nil
+	m.appendspeech_voices = nil
+}
+
+// SetSpeechDefaultVoice sets the "speech_default_voice" field.
+func (m *RuntimeSettingMutation) SetSpeechDefaultVoice(s string) {
+	m.speech_default_voice = &s
+}
+
+// SpeechDefaultVoice returns the value of the "speech_default_voice" field in the mutation.
+func (m *RuntimeSettingMutation) SpeechDefaultVoice() (r string, exists bool) {
+	v := m.speech_default_voice
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSpeechDefaultVoice returns the old "speech_default_voice" field's value of the RuntimeSetting entity.
+// If the RuntimeSetting object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RuntimeSettingMutation) OldSpeechDefaultVoice(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSpeechDefaultVoice is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSpeechDefaultVoice requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSpeechDefaultVoice: %w", err)
+	}
+	return oldValue.SpeechDefaultVoice, nil
+}
+
+// ResetSpeechDefaultVoice resets all changes to the "speech_default_voice" field.
+func (m *RuntimeSettingMutation) ResetSpeechDefaultVoice() {
+	m.speech_default_voice = nil
+}
+
+// SetSpeechInstruction sets the "speech_instruction" field.
+func (m *RuntimeSettingMutation) SetSpeechInstruction(s string) {
+	m.speech_instruction = &s
+}
+
+// SpeechInstruction returns the value of the "speech_instruction" field in the mutation.
+func (m *RuntimeSettingMutation) SpeechInstruction() (r string, exists bool) {
+	v := m.speech_instruction
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSpeechInstruction returns the old "speech_instruction" field's value of the RuntimeSetting entity.
+// If the RuntimeSetting object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RuntimeSettingMutation) OldSpeechInstruction(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSpeechInstruction is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSpeechInstruction requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSpeechInstruction: %w", err)
+	}
+	return oldValue.SpeechInstruction, nil
+}
+
+// ResetSpeechInstruction resets all changes to the "speech_instruction" field.
+func (m *RuntimeSettingMutation) ResetSpeechInstruction() {
+	m.speech_instruction = nil
+}
+
+// SetSpeechCfgScale sets the "speech_cfg_scale" field.
+func (m *RuntimeSettingMutation) SetSpeechCfgScale(f float64) {
+	m.speech_cfg_scale = &f
+	m.addspeech_cfg_scale = nil
+}
+
+// SpeechCfgScale returns the value of the "speech_cfg_scale" field in the mutation.
+func (m *RuntimeSettingMutation) SpeechCfgScale() (r float64, exists bool) {
+	v := m.speech_cfg_scale
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSpeechCfgScale returns the old "speech_cfg_scale" field's value of the RuntimeSetting entity.
+// If the RuntimeSetting object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RuntimeSettingMutation) OldSpeechCfgScale(ctx context.Context) (v float64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSpeechCfgScale is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSpeechCfgScale requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSpeechCfgScale: %w", err)
+	}
+	return oldValue.SpeechCfgScale, nil
+}
+
+// AddSpeechCfgScale adds f to the "speech_cfg_scale" field.
+func (m *RuntimeSettingMutation) AddSpeechCfgScale(f float64) {
+	if m.addspeech_cfg_scale != nil {
+		*m.addspeech_cfg_scale += f
+	} else {
+		m.addspeech_cfg_scale = &f
+	}
+}
+
+// AddedSpeechCfgScale returns the value that was added to the "speech_cfg_scale" field in this mutation.
+func (m *RuntimeSettingMutation) AddedSpeechCfgScale() (r float64, exists bool) {
+	v := m.addspeech_cfg_scale
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetSpeechCfgScale resets all changes to the "speech_cfg_scale" field.
+func (m *RuntimeSettingMutation) ResetSpeechCfgScale() {
+	m.speech_cfg_scale = nil
+	m.addspeech_cfg_scale = nil
+}
+
+// SetSpeechSeed sets the "speech_seed" field.
+func (m *RuntimeSettingMutation) SetSpeechSeed(i int) {
+	m.speech_seed = &i
+	m.addspeech_seed = nil
+}
+
+// SpeechSeed returns the value of the "speech_seed" field in the mutation.
+func (m *RuntimeSettingMutation) SpeechSeed() (r int, exists bool) {
+	v := m.speech_seed
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSpeechSeed returns the old "speech_seed" field's value of the RuntimeSetting entity.
+// If the RuntimeSetting object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RuntimeSettingMutation) OldSpeechSeed(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSpeechSeed is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSpeechSeed requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSpeechSeed: %w", err)
+	}
+	return oldValue.SpeechSeed, nil
+}
+
+// AddSpeechSeed adds i to the "speech_seed" field.
+func (m *RuntimeSettingMutation) AddSpeechSeed(i int) {
+	if m.addspeech_seed != nil {
+		*m.addspeech_seed += i
+	} else {
+		m.addspeech_seed = &i
+	}
+}
+
+// AddedSpeechSeed returns the value that was added to the "speech_seed" field in this mutation.
+func (m *RuntimeSettingMutation) AddedSpeechSeed() (r int, exists bool) {
+	v := m.addspeech_seed
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetSpeechSeed resets all changes to the "speech_seed" field.
+func (m *RuntimeSettingMutation) ResetSpeechSeed() {
+	m.speech_seed = nil
+	m.addspeech_seed = nil
+}
+
+// SetSpeechRequestTimeoutNs sets the "speech_request_timeout_ns" field.
+func (m *RuntimeSettingMutation) SetSpeechRequestTimeoutNs(i int64) {
+	m.speech_request_timeout_ns = &i
+	m.addspeech_request_timeout_ns = nil
+}
+
+// SpeechRequestTimeoutNs returns the value of the "speech_request_timeout_ns" field in the mutation.
+func (m *RuntimeSettingMutation) SpeechRequestTimeoutNs() (r int64, exists bool) {
+	v := m.speech_request_timeout_ns
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSpeechRequestTimeoutNs returns the old "speech_request_timeout_ns" field's value of the RuntimeSetting entity.
+// If the RuntimeSetting object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RuntimeSettingMutation) OldSpeechRequestTimeoutNs(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSpeechRequestTimeoutNs is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSpeechRequestTimeoutNs requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSpeechRequestTimeoutNs: %w", err)
+	}
+	return oldValue.SpeechRequestTimeoutNs, nil
+}
+
+// AddSpeechRequestTimeoutNs adds i to the "speech_request_timeout_ns" field.
+func (m *RuntimeSettingMutation) AddSpeechRequestTimeoutNs(i int64) {
+	if m.addspeech_request_timeout_ns != nil {
+		*m.addspeech_request_timeout_ns += i
+	} else {
+		m.addspeech_request_timeout_ns = &i
+	}
+}
+
+// AddedSpeechRequestTimeoutNs returns the value that was added to the "speech_request_timeout_ns" field in this mutation.
+func (m *RuntimeSettingMutation) AddedSpeechRequestTimeoutNs() (r int64, exists bool) {
+	v := m.addspeech_request_timeout_ns
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetSpeechRequestTimeoutNs resets all changes to the "speech_request_timeout_ns" field.
+func (m *RuntimeSettingMutation) ResetSpeechRequestTimeoutNs() {
+	m.speech_request_timeout_ns = nil
+	m.addspeech_request_timeout_ns = nil
+}
+
+// SetSpeechMaxAudioBytes sets the "speech_max_audio_bytes" field.
+func (m *RuntimeSettingMutation) SetSpeechMaxAudioBytes(i int64) {
+	m.speech_max_audio_bytes = &i
+	m.addspeech_max_audio_bytes = nil
+}
+
+// SpeechMaxAudioBytes returns the value of the "speech_max_audio_bytes" field in the mutation.
+func (m *RuntimeSettingMutation) SpeechMaxAudioBytes() (r int64, exists bool) {
+	v := m.speech_max_audio_bytes
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSpeechMaxAudioBytes returns the old "speech_max_audio_bytes" field's value of the RuntimeSetting entity.
+// If the RuntimeSetting object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RuntimeSettingMutation) OldSpeechMaxAudioBytes(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSpeechMaxAudioBytes is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSpeechMaxAudioBytes requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSpeechMaxAudioBytes: %w", err)
+	}
+	return oldValue.SpeechMaxAudioBytes, nil
+}
+
+// AddSpeechMaxAudioBytes adds i to the "speech_max_audio_bytes" field.
+func (m *RuntimeSettingMutation) AddSpeechMaxAudioBytes(i int64) {
+	if m.addspeech_max_audio_bytes != nil {
+		*m.addspeech_max_audio_bytes += i
+	} else {
+		m.addspeech_max_audio_bytes = &i
+	}
+}
+
+// AddedSpeechMaxAudioBytes returns the value that was added to the "speech_max_audio_bytes" field in this mutation.
+func (m *RuntimeSettingMutation) AddedSpeechMaxAudioBytes() (r int64, exists bool) {
+	v := m.addspeech_max_audio_bytes
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetSpeechMaxAudioBytes resets all changes to the "speech_max_audio_bytes" field.
+func (m *RuntimeSettingMutation) ResetSpeechMaxAudioBytes() {
+	m.speech_max_audio_bytes = nil
+	m.addspeech_max_audio_bytes = nil
+}
+
+// SetBilling sets the "billing" field.
+func (m *RuntimeSettingMutation) SetBilling(j jsontext.Value) {
+	m.billing = &j
+	m.appendbilling = nil
+}
+
+// Billing returns the value of the "billing" field in the mutation.
+func (m *RuntimeSettingMutation) Billing() (r jsontext.Value, exists bool) {
+	v := m.billing
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBilling returns the old "billing" field's value of the RuntimeSetting entity.
+// If the RuntimeSetting object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RuntimeSettingMutation) OldBilling(ctx context.Context) (v jsontext.Value, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBilling is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBilling requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBilling: %w", err)
+	}
+	return oldValue.Billing, nil
+}
+
+// AppendBilling adds j to the "billing" field.
+func (m *RuntimeSettingMutation) AppendBilling(j jsontext.Value) {
+	m.appendbilling = append(m.appendbilling, j...)
+}
+
+// AppendedBilling returns the list of values that were appended to the "billing" field in this mutation.
+func (m *RuntimeSettingMutation) AppendedBilling() (jsontext.Value, bool) {
+	if len(m.appendbilling) == 0 {
+		return nil, false
+	}
+	return m.appendbilling, true
+}
+
+// ClearBilling clears the value of the "billing" field.
+func (m *RuntimeSettingMutation) ClearBilling() {
+	m.billing = nil
+	m.appendbilling = nil
+	m.clearedFields[runtimesetting.FieldBilling] = struct{}{}
+}
+
+// BillingCleared returns if the "billing" field was cleared in this mutation.
+func (m *RuntimeSettingMutation) BillingCleared() bool {
+	_, ok := m.clearedFields[runtimesetting.FieldBilling]
+	return ok
+}
+
+// ResetBilling resets all changes to the "billing" field.
+func (m *RuntimeSettingMutation) ResetBilling() {
+	m.billing = nil
+	m.appendbilling = nil
+	delete(m.clearedFields, runtimesetting.FieldBilling)
+}
+
+// Where appends a list predicates to the RuntimeSettingMutation builder.
+func (m *RuntimeSettingMutation) Where(ps ...predicate.RuntimeSetting) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the RuntimeSettingMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *RuntimeSettingMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.RuntimeSetting, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *RuntimeSettingMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *RuntimeSettingMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (RuntimeSetting).
+func (m *RuntimeSettingMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *RuntimeSettingMutation) Fields() []string {
+	fields := make([]string, 0, 17)
+	if m.revision != nil {
+		fields = append(fields, runtimesetting.FieldRevision)
+	}
+	if m.registration != nil {
+		fields = append(fields, runtimesetting.FieldRegistration)
+	}
+	if m.session_ttl_ns != nil {
+		fields = append(fields, runtimesetting.FieldSessionTTLNs)
+	}
+	if m.max_concurrent_turns != nil {
+		fields = append(fields, runtimesetting.FieldMaxConcurrentTurns)
+	}
+	if m.quota_concurrent_turns != nil {
+		fields = append(fields, runtimesetting.FieldQuotaConcurrentTurns)
+	}
+	if m.quota_tokens_per_month != nil {
+		fields = append(fields, runtimesetting.FieldQuotaTokensPerMonth)
+	}
+	if m.max_file_bytes != nil {
+		fields = append(fields, runtimesetting.FieldMaxFileBytes)
+	}
+	if m.quota_storage_bytes != nil {
+		fields = append(fields, runtimesetting.FieldQuotaStorageBytes)
+	}
+	if m.trash_retention_ns != nil {
+		fields = append(fields, runtimesetting.FieldTrashRetentionNs)
+	}
+	if m.speech_voices != nil {
+		fields = append(fields, runtimesetting.FieldSpeechVoices)
+	}
+	if m.speech_default_voice != nil {
+		fields = append(fields, runtimesetting.FieldSpeechDefaultVoice)
+	}
+	if m.speech_instruction != nil {
+		fields = append(fields, runtimesetting.FieldSpeechInstruction)
+	}
+	if m.speech_cfg_scale != nil {
+		fields = append(fields, runtimesetting.FieldSpeechCfgScale)
+	}
+	if m.speech_seed != nil {
+		fields = append(fields, runtimesetting.FieldSpeechSeed)
+	}
+	if m.speech_request_timeout_ns != nil {
+		fields = append(fields, runtimesetting.FieldSpeechRequestTimeoutNs)
+	}
+	if m.speech_max_audio_bytes != nil {
+		fields = append(fields, runtimesetting.FieldSpeechMaxAudioBytes)
+	}
+	if m.billing != nil {
+		fields = append(fields, runtimesetting.FieldBilling)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *RuntimeSettingMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case runtimesetting.FieldRevision:
+		return m.Revision()
+	case runtimesetting.FieldRegistration:
+		return m.Registration()
+	case runtimesetting.FieldSessionTTLNs:
+		return m.SessionTTLNs()
+	case runtimesetting.FieldMaxConcurrentTurns:
+		return m.MaxConcurrentTurns()
+	case runtimesetting.FieldQuotaConcurrentTurns:
+		return m.QuotaConcurrentTurns()
+	case runtimesetting.FieldQuotaTokensPerMonth:
+		return m.QuotaTokensPerMonth()
+	case runtimesetting.FieldMaxFileBytes:
+		return m.MaxFileBytes()
+	case runtimesetting.FieldQuotaStorageBytes:
+		return m.QuotaStorageBytes()
+	case runtimesetting.FieldTrashRetentionNs:
+		return m.TrashRetentionNs()
+	case runtimesetting.FieldSpeechVoices:
+		return m.SpeechVoices()
+	case runtimesetting.FieldSpeechDefaultVoice:
+		return m.SpeechDefaultVoice()
+	case runtimesetting.FieldSpeechInstruction:
+		return m.SpeechInstruction()
+	case runtimesetting.FieldSpeechCfgScale:
+		return m.SpeechCfgScale()
+	case runtimesetting.FieldSpeechSeed:
+		return m.SpeechSeed()
+	case runtimesetting.FieldSpeechRequestTimeoutNs:
+		return m.SpeechRequestTimeoutNs()
+	case runtimesetting.FieldSpeechMaxAudioBytes:
+		return m.SpeechMaxAudioBytes()
+	case runtimesetting.FieldBilling:
+		return m.Billing()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *RuntimeSettingMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case runtimesetting.FieldRevision:
+		return m.OldRevision(ctx)
+	case runtimesetting.FieldRegistration:
+		return m.OldRegistration(ctx)
+	case runtimesetting.FieldSessionTTLNs:
+		return m.OldSessionTTLNs(ctx)
+	case runtimesetting.FieldMaxConcurrentTurns:
+		return m.OldMaxConcurrentTurns(ctx)
+	case runtimesetting.FieldQuotaConcurrentTurns:
+		return m.OldQuotaConcurrentTurns(ctx)
+	case runtimesetting.FieldQuotaTokensPerMonth:
+		return m.OldQuotaTokensPerMonth(ctx)
+	case runtimesetting.FieldMaxFileBytes:
+		return m.OldMaxFileBytes(ctx)
+	case runtimesetting.FieldQuotaStorageBytes:
+		return m.OldQuotaStorageBytes(ctx)
+	case runtimesetting.FieldTrashRetentionNs:
+		return m.OldTrashRetentionNs(ctx)
+	case runtimesetting.FieldSpeechVoices:
+		return m.OldSpeechVoices(ctx)
+	case runtimesetting.FieldSpeechDefaultVoice:
+		return m.OldSpeechDefaultVoice(ctx)
+	case runtimesetting.FieldSpeechInstruction:
+		return m.OldSpeechInstruction(ctx)
+	case runtimesetting.FieldSpeechCfgScale:
+		return m.OldSpeechCfgScale(ctx)
+	case runtimesetting.FieldSpeechSeed:
+		return m.OldSpeechSeed(ctx)
+	case runtimesetting.FieldSpeechRequestTimeoutNs:
+		return m.OldSpeechRequestTimeoutNs(ctx)
+	case runtimesetting.FieldSpeechMaxAudioBytes:
+		return m.OldSpeechMaxAudioBytes(ctx)
+	case runtimesetting.FieldBilling:
+		return m.OldBilling(ctx)
+	}
+	return nil, fmt.Errorf("unknown RuntimeSetting field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *RuntimeSettingMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case runtimesetting.FieldRevision:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRevision(v)
+		return nil
+	case runtimesetting.FieldRegistration:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRegistration(v)
+		return nil
+	case runtimesetting.FieldSessionTTLNs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSessionTTLNs(v)
+		return nil
+	case runtimesetting.FieldMaxConcurrentTurns:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMaxConcurrentTurns(v)
+		return nil
+	case runtimesetting.FieldQuotaConcurrentTurns:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetQuotaConcurrentTurns(v)
+		return nil
+	case runtimesetting.FieldQuotaTokensPerMonth:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetQuotaTokensPerMonth(v)
+		return nil
+	case runtimesetting.FieldMaxFileBytes:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMaxFileBytes(v)
+		return nil
+	case runtimesetting.FieldQuotaStorageBytes:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetQuotaStorageBytes(v)
+		return nil
+	case runtimesetting.FieldTrashRetentionNs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTrashRetentionNs(v)
+		return nil
+	case runtimesetting.FieldSpeechVoices:
+		v, ok := value.(jsontext.Value)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSpeechVoices(v)
+		return nil
+	case runtimesetting.FieldSpeechDefaultVoice:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSpeechDefaultVoice(v)
+		return nil
+	case runtimesetting.FieldSpeechInstruction:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSpeechInstruction(v)
+		return nil
+	case runtimesetting.FieldSpeechCfgScale:
+		v, ok := value.(float64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSpeechCfgScale(v)
+		return nil
+	case runtimesetting.FieldSpeechSeed:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSpeechSeed(v)
+		return nil
+	case runtimesetting.FieldSpeechRequestTimeoutNs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSpeechRequestTimeoutNs(v)
+		return nil
+	case runtimesetting.FieldSpeechMaxAudioBytes:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSpeechMaxAudioBytes(v)
+		return nil
+	case runtimesetting.FieldBilling:
+		v, ok := value.(jsontext.Value)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBilling(v)
+		return nil
+	}
+	return fmt.Errorf("unknown RuntimeSetting field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *RuntimeSettingMutation) AddedFields() []string {
+	var fields []string
+	if m.addrevision != nil {
+		fields = append(fields, runtimesetting.FieldRevision)
+	}
+	if m.addsession_ttl_ns != nil {
+		fields = append(fields, runtimesetting.FieldSessionTTLNs)
+	}
+	if m.addmax_concurrent_turns != nil {
+		fields = append(fields, runtimesetting.FieldMaxConcurrentTurns)
+	}
+	if m.addquota_concurrent_turns != nil {
+		fields = append(fields, runtimesetting.FieldQuotaConcurrentTurns)
+	}
+	if m.addquota_tokens_per_month != nil {
+		fields = append(fields, runtimesetting.FieldQuotaTokensPerMonth)
+	}
+	if m.addmax_file_bytes != nil {
+		fields = append(fields, runtimesetting.FieldMaxFileBytes)
+	}
+	if m.addquota_storage_bytes != nil {
+		fields = append(fields, runtimesetting.FieldQuotaStorageBytes)
+	}
+	if m.addtrash_retention_ns != nil {
+		fields = append(fields, runtimesetting.FieldTrashRetentionNs)
+	}
+	if m.addspeech_cfg_scale != nil {
+		fields = append(fields, runtimesetting.FieldSpeechCfgScale)
+	}
+	if m.addspeech_seed != nil {
+		fields = append(fields, runtimesetting.FieldSpeechSeed)
+	}
+	if m.addspeech_request_timeout_ns != nil {
+		fields = append(fields, runtimesetting.FieldSpeechRequestTimeoutNs)
+	}
+	if m.addspeech_max_audio_bytes != nil {
+		fields = append(fields, runtimesetting.FieldSpeechMaxAudioBytes)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *RuntimeSettingMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case runtimesetting.FieldRevision:
+		return m.AddedRevision()
+	case runtimesetting.FieldSessionTTLNs:
+		return m.AddedSessionTTLNs()
+	case runtimesetting.FieldMaxConcurrentTurns:
+		return m.AddedMaxConcurrentTurns()
+	case runtimesetting.FieldQuotaConcurrentTurns:
+		return m.AddedQuotaConcurrentTurns()
+	case runtimesetting.FieldQuotaTokensPerMonth:
+		return m.AddedQuotaTokensPerMonth()
+	case runtimesetting.FieldMaxFileBytes:
+		return m.AddedMaxFileBytes()
+	case runtimesetting.FieldQuotaStorageBytes:
+		return m.AddedQuotaStorageBytes()
+	case runtimesetting.FieldTrashRetentionNs:
+		return m.AddedTrashRetentionNs()
+	case runtimesetting.FieldSpeechCfgScale:
+		return m.AddedSpeechCfgScale()
+	case runtimesetting.FieldSpeechSeed:
+		return m.AddedSpeechSeed()
+	case runtimesetting.FieldSpeechRequestTimeoutNs:
+		return m.AddedSpeechRequestTimeoutNs()
+	case runtimesetting.FieldSpeechMaxAudioBytes:
+		return m.AddedSpeechMaxAudioBytes()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *RuntimeSettingMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case runtimesetting.FieldRevision:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddRevision(v)
+		return nil
+	case runtimesetting.FieldSessionTTLNs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddSessionTTLNs(v)
+		return nil
+	case runtimesetting.FieldMaxConcurrentTurns:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddMaxConcurrentTurns(v)
+		return nil
+	case runtimesetting.FieldQuotaConcurrentTurns:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddQuotaConcurrentTurns(v)
+		return nil
+	case runtimesetting.FieldQuotaTokensPerMonth:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddQuotaTokensPerMonth(v)
+		return nil
+	case runtimesetting.FieldMaxFileBytes:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddMaxFileBytes(v)
+		return nil
+	case runtimesetting.FieldQuotaStorageBytes:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddQuotaStorageBytes(v)
+		return nil
+	case runtimesetting.FieldTrashRetentionNs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddTrashRetentionNs(v)
+		return nil
+	case runtimesetting.FieldSpeechCfgScale:
+		v, ok := value.(float64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddSpeechCfgScale(v)
+		return nil
+	case runtimesetting.FieldSpeechSeed:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddSpeechSeed(v)
+		return nil
+	case runtimesetting.FieldSpeechRequestTimeoutNs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddSpeechRequestTimeoutNs(v)
+		return nil
+	case runtimesetting.FieldSpeechMaxAudioBytes:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddSpeechMaxAudioBytes(v)
+		return nil
+	}
+	return fmt.Errorf("unknown RuntimeSetting numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *RuntimeSettingMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(runtimesetting.FieldBilling) {
+		fields = append(fields, runtimesetting.FieldBilling)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *RuntimeSettingMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *RuntimeSettingMutation) ClearField(name string) error {
+	switch name {
+	case runtimesetting.FieldBilling:
+		m.ClearBilling()
+		return nil
+	}
+	return fmt.Errorf("unknown RuntimeSetting nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *RuntimeSettingMutation) ResetField(name string) error {
+	switch name {
+	case runtimesetting.FieldRevision:
+		m.ResetRevision()
+		return nil
+	case runtimesetting.FieldRegistration:
+		m.ResetRegistration()
+		return nil
+	case runtimesetting.FieldSessionTTLNs:
+		m.ResetSessionTTLNs()
+		return nil
+	case runtimesetting.FieldMaxConcurrentTurns:
+		m.ResetMaxConcurrentTurns()
+		return nil
+	case runtimesetting.FieldQuotaConcurrentTurns:
+		m.ResetQuotaConcurrentTurns()
+		return nil
+	case runtimesetting.FieldQuotaTokensPerMonth:
+		m.ResetQuotaTokensPerMonth()
+		return nil
+	case runtimesetting.FieldMaxFileBytes:
+		m.ResetMaxFileBytes()
+		return nil
+	case runtimesetting.FieldQuotaStorageBytes:
+		m.ResetQuotaStorageBytes()
+		return nil
+	case runtimesetting.FieldTrashRetentionNs:
+		m.ResetTrashRetentionNs()
+		return nil
+	case runtimesetting.FieldSpeechVoices:
+		m.ResetSpeechVoices()
+		return nil
+	case runtimesetting.FieldSpeechDefaultVoice:
+		m.ResetSpeechDefaultVoice()
+		return nil
+	case runtimesetting.FieldSpeechInstruction:
+		m.ResetSpeechInstruction()
+		return nil
+	case runtimesetting.FieldSpeechCfgScale:
+		m.ResetSpeechCfgScale()
+		return nil
+	case runtimesetting.FieldSpeechSeed:
+		m.ResetSpeechSeed()
+		return nil
+	case runtimesetting.FieldSpeechRequestTimeoutNs:
+		m.ResetSpeechRequestTimeoutNs()
+		return nil
+	case runtimesetting.FieldSpeechMaxAudioBytes:
+		m.ResetSpeechMaxAudioBytes()
+		return nil
+	case runtimesetting.FieldBilling:
+		m.ResetBilling()
+		return nil
+	}
+	return fmt.Errorf("unknown RuntimeSetting field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *RuntimeSettingMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *RuntimeSettingMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *RuntimeSettingMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *RuntimeSettingMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *RuntimeSettingMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *RuntimeSettingMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *RuntimeSettingMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown RuntimeSetting unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *RuntimeSettingMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown RuntimeSetting edge %s", name)
 }
 
 // SSHKeyMutation represents an operation that mutates the SSHKey nodes in the graph.

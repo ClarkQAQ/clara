@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file clara/v1/workspace.proto.
  */
 export const file_clara_v1_workspace: GenFile = /*@__PURE__*/
-  fileDesc("ChhjbGFyYS92MS93b3Jrc3BhY2UucHJvdG8SCGNsYXJhLnYxImgKBEZpbGUSDAoEcGF0aBgBIAEoCRIRCglkaXJlY3RvcnkYAiABKAgSDAoEc2l6ZRgDIAEoAxITCgttb2RpZmllZF9hdBgEIAEoAxIQCghlbnRyeV9pZBgFIAEoCRIKCgJpZBgGIAEoCSKEAgoGRGV2aWNlEg0KBWFsaWFzGAEgASgJEg8KB2FkZHJlc3MYAiABKAkSEAoIdXNlcm5hbWUYAyABKAkSEwoLZmluZ2VycHJpbnQYBCABKAkSDwoHZW5hYmxlZBgFIAEoCBISCgpjaGVja2VkX2F0GAYgASgDEhEKCWNvbm5lY3RlZBgHIAEoCBIOCgZrZXlfaWQYCCABKAkSFwoKanVtcF9hbGlhcxgJIAEoCUgAiAEBEhUKDXByb2JlX2ZhaWx1cmUYCyABKAkSGwoTcHJvYmVfZmFpbHVyZV9hbGlhcxgMIAEoCUINCgtfanVtcF9hbGlhc0oECAoQC1IJanVtcF9vbmx5Il8KBlNTSEtleRIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEhIKCnB1YmxpY19rZXkYAyABKAkSEwoLZmluZ2VycHJpbnQYBCABKAkSEgoKY3JlYXRlZF9hdBgFIAEoAyIuChBMaXN0RmlsZXNSZXF1ZXN0EgwKBHBhdGgYASABKAkSDAoEdGVybRgCIAEoCSIyChFMaXN0RmlsZXNSZXNwb25zZRIdCgVmaWxlcxgBIAMoCzIOLmNsYXJhLnYxLkZpbGUirwEKEENvbnZlcnNhdGlvbkZpbGUSCgoCaWQYASABKAkSDAoEcGF0aBgCIAEoCRIMCgRuYW1lGAMgASgJEgwKBHNpemUYBCABKAMSEgoKY3JlYXRlZF9hdBgFIAEoAxIXCg9jb252ZXJzYXRpb25faWQYBiABKAkSGgoSY29udmVyc2F0aW9uX3RpdGxlGAcgASgJEhwKFGNvbnZlcnNhdGlvbl9kZWxldGVkGAggASgIIkAKHExpc3RDb252ZXJzYXRpb25GaWxlc1JlcXVlc3QSDAoEdGVybRgBIAEoCRISCgpwYWdlX3Rva2VuGAIgASgJImMKHUxpc3RDb252ZXJzYXRpb25GaWxlc1Jlc3BvbnNlEikKBWZpbGVzGAEgAygLMhouY2xhcmEudjEuQ29udmVyc2F0aW9uRmlsZRIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkiOAoFU2tpbGwSDAoEbmFtZRgBIAEoCRITCgtkZXNjcmlwdGlvbhgCIAEoCRIMCgRwYXRoGAMgASgJIhMKEUxpc3RTa2lsbHNSZXF1ZXN0IjUKEkxpc3RTa2lsbHNSZXNwb25zZRIfCgZza2lsbHMYASADKAsyDy5jbGFyYS52MS5Ta2lsbCIUChJMaXN0RGV2aWNlc1JlcXVlc3QicAoTTGlzdERldmljZXNSZXNwb25zZRIhCgdkZXZpY2VzGAEgAygLMhAuY2xhcmEudjEuRGV2aWNlEhIKCnB1YmxpY19rZXkYAiABKAkSIgoIc3NoX2tleXMYAyADKAsyEC5jbGFyYS52MS5TU0hLZXkiSQoQUHV0RGV2aWNlUmVxdWVzdBIgCgZkZXZpY2UYASABKAsyEC5jbGFyYS52MS5EZXZpY2USEwoLY3JlYXRlX29ubHkYAiABKAgiEwoRUHV0RGV2aWNlUmVzcG9uc2UiOQoXU2V0RGV2aWNlRW5hYmxlZFJlcXVlc3QSDQoFYWxpYXMYASABKAkSDwoHZW5hYmxlZBgCIAEoCCIaChhTZXREZXZpY2VFbmFibGVkUmVzcG9uc2UiJAoTRGVsZXRlRGV2aWNlUmVxdWVzdBINCgVhbGlhcxgBIAEoCSIWChREZWxldGVEZXZpY2VSZXNwb25zZSIjChNDcmVhdGVTU0hLZXlSZXF1ZXN0EgwKBG5hbWUYASABKAkiNQoUQ3JlYXRlU1NIS2V5UmVzcG9uc2USHQoDa2V5GAEgASgLMhAuY2xhcmEudjEuU1NIS2V5IiEKE0RlbGV0ZVNTSEtleVJlcXVlc3QSCgoCaWQYASABKAkiFgoURGVsZXRlU1NIS2V5UmVzcG9uc2UiEgoQR2V0U3BlZWNoUmVxdWVzdCI1ChFHZXRTcGVlY2hSZXNwb25zZRIOCgZ2b2ljZXMYASADKAkSEAoIc2VsZWN0ZWQYAiABKAkiIQoQU2V0U3BlZWNoUmVxdWVzdBINCgV2b2ljZRgBIAEoCSITChFTZXRTcGVlY2hSZXNwb25zZSJAChdTeW50aGVzaXplU3BlZWNoUmVxdWVzdBIMCgR0ZXh0GAEgASgJEhcKD2NvbnZlcnNhdGlvbl9pZBgCIAEoCSIoChhTeW50aGVzaXplU3BlZWNoUmVzcG9uc2USDAoEcGF0aBgBIAEoCSIlChVDcmVhdGVEb3dubG9hZFJlcXVlc3QSDAoEcGF0aBgBIAEoCSI5ChZDcmVhdGVEb3dubG9hZFJlc3BvbnNlEgsKA3VybBgBIAEoCRISCgpleHBpcmVzX2F0GAIgASgDIiQKFE1ha2VEaXJlY3RvcnlSZXF1ZXN0EgwKBHBhdGgYASABKAkiFwoVTWFrZURpcmVjdG9yeVJlc3BvbnNlIisKD01vdmVGaWxlUmVxdWVzdBIMCgRmcm9tGAEgASgJEgoKAnRvGAIgASgJIhIKEE1vdmVGaWxlUmVzcG9uc2UiKwoPQ29weUZpbGVSZXF1ZXN0EgwKBGZyb20YASABKAkSCgoCdG8YAiABKAkiEgoQQ29weUZpbGVSZXNwb25zZSI0ChFEZWxldGVGaWxlUmVxdWVzdBIMCgRwYXRoGAEgASgJEhEKCXJlY3Vyc2l2ZRgCIAEoCCIUChJEZWxldGVGaWxlUmVzcG9uc2UiWgoQRGVsZXRlRmlsZVRhcmdldBIKCgJpZBgBIAEoCRIMCgRwYXRoGAIgASgJEhEKCXJlY3Vyc2l2ZRgDIAEoCBIZChFjb252ZXJzYXRpb25fZmlsZRgEIAEoCCI/ChJEZWxldGVGaWxlc1JlcXVlc3QSKQoFZmlsZXMYASADKAsyGi5jbGFyYS52MS5EZWxldGVGaWxlVGFyZ2V0IhUKE0RlbGV0ZUZpbGVzUmVzcG9uc2UibgoJVHJhc2hJdGVtEgoKAmlkGAEgASgJEgwKBHBhdGgYAiABKAkSEQoJZGlyZWN0b3J5GAMgASgIEgwKBHNpemUYBCABKAMSEgoKZGVsZXRlZF9hdBgFIAEoAxISCgpleHBpcmVzX2F0GAYgASgDIiYKEExpc3RUcmFzaFJlcXVlc3QSEgoKcGFnZV90b2tlbhgBIAEoCSJqChFMaXN0VHJhc2hSZXNwb25zZRIiCgVpdGVtcxgBIAMoCzITLmNsYXJhLnYxLlRyYXNoSXRlbRIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkSGAoQcmV0ZW50aW9uX21pbGxpcxgDIAEoAyIhChNSZXN0b3JlVHJhc2hSZXF1ZXN0EgoKAmlkGAEgASgJIhYKFFJlc3RvcmVUcmFzaFJlc3BvbnNlIh8KEVB1cmdlVHJhc2hSZXF1ZXN0EgoKAmlkGAEgASgJIhQKElB1cmdlVHJhc2hSZXNwb25zZSITChFDbGVhclRyYXNoUmVxdWVzdCIUChJDbGVhclRyYXNoUmVzcG9uc2UiIwoSUHJvYmVEZXZpY2VSZXF1ZXN0Eg0KBWFsaWFzGAEgASgJIlAKE1Byb2JlRGV2aWNlUmVzcG9uc2USEQoJY29ubmVjdGVkGAEgASgIEg8KB2ZhaWx1cmUYAiABKAkSFQoNZmFpbHVyZV9hbGlhcxgDIAEoCUIrWiljbGFyYS1jbG91ZC9pbnRlcm5hbC9ycGMvY2xhcmEvdjE7Y2xhcmF2MWIGcHJvdG8z");
+  fileDesc("ChhjbGFyYS92MS93b3Jrc3BhY2UucHJvdG8SCGNsYXJhLnYxImgKBEZpbGUSDAoEcGF0aBgBIAEoCRIRCglkaXJlY3RvcnkYAiABKAgSDAoEc2l6ZRgDIAEoAxITCgttb2RpZmllZF9hdBgEIAEoAxIQCghlbnRyeV9pZBgFIAEoCRIKCgJpZBgGIAEoCSKEAgoGRGV2aWNlEg0KBWFsaWFzGAEgASgJEg8KB2FkZHJlc3MYAiABKAkSEAoIdXNlcm5hbWUYAyABKAkSEwoLZmluZ2VycHJpbnQYBCABKAkSDwoHZW5hYmxlZBgFIAEoCBISCgpjaGVja2VkX2F0GAYgASgDEhEKCWNvbm5lY3RlZBgHIAEoCBIOCgZrZXlfaWQYCCABKAkSFwoKanVtcF9hbGlhcxgJIAEoCUgAiAEBEhUKDXByb2JlX2ZhaWx1cmUYCyABKAkSGwoTcHJvYmVfZmFpbHVyZV9hbGlhcxgMIAEoCUINCgtfanVtcF9hbGlhc0oECAoQC1IJanVtcF9vbmx5Il8KBlNTSEtleRIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEhIKCnB1YmxpY19rZXkYAyABKAkSEwoLZmluZ2VycHJpbnQYBCABKAkSEgoKY3JlYXRlZF9hdBgFIAEoAyIuChBMaXN0RmlsZXNSZXF1ZXN0EgwKBHBhdGgYASABKAkSDAoEdGVybRgCIAEoCSIyChFMaXN0RmlsZXNSZXNwb25zZRIdCgVmaWxlcxgBIAMoCzIOLmNsYXJhLnYxLkZpbGUirwEKEENvbnZlcnNhdGlvbkZpbGUSCgoCaWQYASABKAkSDAoEcGF0aBgCIAEoCRIMCgRuYW1lGAMgASgJEgwKBHNpemUYBCABKAMSEgoKY3JlYXRlZF9hdBgFIAEoAxIXCg9jb252ZXJzYXRpb25faWQYBiABKAkSGgoSY29udmVyc2F0aW9uX3RpdGxlGAcgASgJEhwKFGNvbnZlcnNhdGlvbl9kZWxldGVkGAggASgIIkAKHExpc3RDb252ZXJzYXRpb25GaWxlc1JlcXVlc3QSDAoEdGVybRgBIAEoCRISCgpwYWdlX3Rva2VuGAIgASgJImMKHUxpc3RDb252ZXJzYXRpb25GaWxlc1Jlc3BvbnNlEikKBWZpbGVzGAEgAygLMhouY2xhcmEudjEuQ29udmVyc2F0aW9uRmlsZRIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkiOAoFU2tpbGwSDAoEbmFtZRgBIAEoCRITCgtkZXNjcmlwdGlvbhgCIAEoCRIMCgRwYXRoGAMgASgJIhMKEUxpc3RTa2lsbHNSZXF1ZXN0IjUKEkxpc3RTa2lsbHNSZXNwb25zZRIfCgZza2lsbHMYASADKAsyDy5jbGFyYS52MS5Ta2lsbCIUChJMaXN0RGV2aWNlc1JlcXVlc3QicAoTTGlzdERldmljZXNSZXNwb25zZRIhCgdkZXZpY2VzGAEgAygLMhAuY2xhcmEudjEuRGV2aWNlEhIKCnB1YmxpY19rZXkYAiABKAkSIgoIc3NoX2tleXMYAyADKAsyEC5jbGFyYS52MS5TU0hLZXkiSQoQUHV0RGV2aWNlUmVxdWVzdBIgCgZkZXZpY2UYASABKAsyEC5jbGFyYS52MS5EZXZpY2USEwoLY3JlYXRlX29ubHkYAiABKAgiEwoRUHV0RGV2aWNlUmVzcG9uc2UiOQoXU2V0RGV2aWNlRW5hYmxlZFJlcXVlc3QSDQoFYWxpYXMYASABKAkSDwoHZW5hYmxlZBgCIAEoCCIaChhTZXREZXZpY2VFbmFibGVkUmVzcG9uc2UiJAoTRGVsZXRlRGV2aWNlUmVxdWVzdBINCgVhbGlhcxgBIAEoCSIWChREZWxldGVEZXZpY2VSZXNwb25zZSIjChNDcmVhdGVTU0hLZXlSZXF1ZXN0EgwKBG5hbWUYASABKAkiNQoUQ3JlYXRlU1NIS2V5UmVzcG9uc2USHQoDa2V5GAEgASgLMhAuY2xhcmEudjEuU1NIS2V5IiEKE0RlbGV0ZVNTSEtleVJlcXVlc3QSCgoCaWQYASABKAkiFgoURGVsZXRlU1NIS2V5UmVzcG9uc2UiEgoQR2V0U3BlZWNoUmVxdWVzdCJNChFHZXRTcGVlY2hSZXNwb25zZRIOCgZ2b2ljZXMYASADKAkSEAoIc2VsZWN0ZWQYAiABKAkSFgoOY2FjaGVfcmV2aXNpb24YAyABKAkiIQoQU2V0U3BlZWNoUmVxdWVzdBINCgV2b2ljZRgBIAEoCSITChFTZXRTcGVlY2hSZXNwb25zZSJJChpTdHJlYW1NZXNzYWdlU3BlZWNoUmVxdWVzdBIXCg9jb252ZXJzYXRpb25faWQYASABKAkSEgoKbWVzc2FnZV9pZBgCIAEoCSJXChtTdHJlYW1NZXNzYWdlU3BlZWNoUmVzcG9uc2USCwoDcGNtGAEgASgMEhMKC3NhbXBsZV9yYXRlGAIgASgNEhYKDmNhY2hlX3JldmlzaW9uGAMgASgJIkAKF1N5bnRoZXNpemVTcGVlY2hSZXF1ZXN0EgwKBHRleHQYASABKAkSFwoPY29udmVyc2F0aW9uX2lkGAIgASgJIigKGFN5bnRoZXNpemVTcGVlY2hSZXNwb25zZRIMCgRwYXRoGAEgASgJIiUKFUNyZWF0ZURvd25sb2FkUmVxdWVzdBIMCgRwYXRoGAEgASgJIjkKFkNyZWF0ZURvd25sb2FkUmVzcG9uc2USCwoDdXJsGAEgASgJEhIKCmV4cGlyZXNfYXQYAiABKAMiJAoUTWFrZURpcmVjdG9yeVJlcXVlc3QSDAoEcGF0aBgBIAEoCSIXChVNYWtlRGlyZWN0b3J5UmVzcG9uc2UiKwoPTW92ZUZpbGVSZXF1ZXN0EgwKBGZyb20YASABKAkSCgoCdG8YAiABKAkiEgoQTW92ZUZpbGVSZXNwb25zZSIrCg9Db3B5RmlsZVJlcXVlc3QSDAoEZnJvbRgBIAEoCRIKCgJ0bxgCIAEoCSISChBDb3B5RmlsZVJlc3BvbnNlIjQKEURlbGV0ZUZpbGVSZXF1ZXN0EgwKBHBhdGgYASABKAkSEQoJcmVjdXJzaXZlGAIgASgIIhQKEkRlbGV0ZUZpbGVSZXNwb25zZSJaChBEZWxldGVGaWxlVGFyZ2V0EgoKAmlkGAEgASgJEgwKBHBhdGgYAiABKAkSEQoJcmVjdXJzaXZlGAMgASgIEhkKEWNvbnZlcnNhdGlvbl9maWxlGAQgASgIIj8KEkRlbGV0ZUZpbGVzUmVxdWVzdBIpCgVmaWxlcxgBIAMoCzIaLmNsYXJhLnYxLkRlbGV0ZUZpbGVUYXJnZXQiFQoTRGVsZXRlRmlsZXNSZXNwb25zZSJuCglUcmFzaEl0ZW0SCgoCaWQYASABKAkSDAoEcGF0aBgCIAEoCRIRCglkaXJlY3RvcnkYAyABKAgSDAoEc2l6ZRgEIAEoAxISCgpkZWxldGVkX2F0GAUgASgDEhIKCmV4cGlyZXNfYXQYBiABKAMiJgoQTGlzdFRyYXNoUmVxdWVzdBISCgpwYWdlX3Rva2VuGAEgASgJImoKEUxpc3RUcmFzaFJlc3BvbnNlEiIKBWl0ZW1zGAEgAygLMhMuY2xhcmEudjEuVHJhc2hJdGVtEhcKD25leHRfcGFnZV90b2tlbhgCIAEoCRIYChByZXRlbnRpb25fbWlsbGlzGAMgASgDIiEKE1Jlc3RvcmVUcmFzaFJlcXVlc3QSCgoCaWQYASABKAkiFgoUUmVzdG9yZVRyYXNoUmVzcG9uc2UiHwoRUHVyZ2VUcmFzaFJlcXVlc3QSCgoCaWQYASABKAkiFAoSUHVyZ2VUcmFzaFJlc3BvbnNlIhMKEUNsZWFyVHJhc2hSZXF1ZXN0IhQKEkNsZWFyVHJhc2hSZXNwb25zZSIjChJQcm9iZURldmljZVJlcXVlc3QSDQoFYWxpYXMYASABKAkiUAoTUHJvYmVEZXZpY2VSZXNwb25zZRIRCgljb25uZWN0ZWQYASABKAgSDwoHZmFpbHVyZRgCIAEoCRIVCg1mYWlsdXJlX2FsaWFzGAMgASgJQitaKWNsYXJhLWNsb3VkL2ludGVybmFsL3JwYy9jbGFyYS92MTtjbGFyYXYxYgZwcm90bzM");
 
 /**
  * File 描述账号工作空间中的文件或目录。
@@ -103,7 +103,7 @@ export type Device = Message<"clara.v1.Device"> & {
   fingerprint: string;
 
   /**
-   * 启用后，账号下的 Clara 和对话 Agent 可以使用。保存时可传 false 和空地址，仅停用现有连接。
+   * 启用后，账号下的 个人 Agent 和对话 Agent 可以使用。保存时可传 false 和空地址，仅停用现有连接。
    *
    * @generated from field: bool enabled = 5;
    */
@@ -374,7 +374,7 @@ export type Skill = Message<"clara.v1.Skill"> & {
   description: string;
 
   /**
-   * 技能清单 SKILL.md 在 Clara 虚拟文件系统中的路径。
+   * 技能清单 SKILL.md 在 工作区虚拟文件系统中的路径。
    *
    * @generated from field: string path = 3;
    */
@@ -680,6 +680,13 @@ export type GetSpeechResponse = Message<"clara.v1.GetSpeechResponse"> & {
    * @generated from field: string selected = 2;
    */
   selected: string;
+
+  /**
+   * 当前音色和合成部署的缓存版本。无法合成时为空。
+   *
+   * @generated from field: string cache_revision = 3;
+   */
+  cacheRevision: string;
 };
 
 /**
@@ -726,6 +733,69 @@ export const SetSpeechResponseSchema: GenMessage<SetSpeechResponse> = /*@__PURE_
   messageDesc(file_clara_v1_workspace, 26);
 
 /**
+ * StreamMessageSpeechRequest 指定要朗读的助手消息。
+ *
+ * @generated from message clara.v1.StreamMessageSpeechRequest
+ */
+export type StreamMessageSpeechRequest = Message<"clara.v1.StreamMessageSpeechRequest"> & {
+  /**
+   * 消息所属的会话 ID。
+   *
+   * @generated from field: string conversation_id = 1;
+   */
+  conversationId: string;
+
+  /**
+   * 助手消息的 ID。
+   *
+   * @generated from field: string message_id = 2;
+   */
+  messageId: string;
+};
+
+/**
+ * Describes the message clara.v1.StreamMessageSpeechRequest.
+ * Use `create(StreamMessageSpeechRequestSchema)` to create a new message.
+ */
+export const StreamMessageSpeechRequestSchema: GenMessage<StreamMessageSpeechRequest> = /*@__PURE__*/
+  messageDesc(file_clara_v1_workspace, 27);
+
+/**
+ * StreamMessageSpeechResponse 携带一块完整对齐的单声道 s16le PCM。
+ *
+ * @generated from message clara.v1.StreamMessageSpeechResponse
+ */
+export type StreamMessageSpeechResponse = Message<"clara.v1.StreamMessageSpeechResponse"> & {
+  /**
+   * 当前音频块的 PCM 字节。
+   *
+   * @generated from field: bytes pcm = 1;
+   */
+  pcm: Uint8Array;
+
+  /**
+   * 实际采样率，单位为 Hz。仅首块携带。
+   *
+   * @generated from field: uint32 sample_rate = 2;
+   */
+  sampleRate: number;
+
+  /**
+   * 本次合成使用的音色和生成参数版本。仅首块携带。
+   *
+   * @generated from field: string cache_revision = 3;
+   */
+  cacheRevision: string;
+};
+
+/**
+ * Describes the message clara.v1.StreamMessageSpeechResponse.
+ * Use `create(StreamMessageSpeechResponseSchema)` to create a new message.
+ */
+export const StreamMessageSpeechResponseSchema: GenMessage<StreamMessageSpeechResponse> = /*@__PURE__*/
+  messageDesc(file_clara_v1_workspace, 28);
+
+/**
  * SynthesizeSpeechRequest 指定要合成语音的文本。
  *
  * @generated from message clara.v1.SynthesizeSpeechRequest
@@ -751,7 +821,7 @@ export type SynthesizeSpeechRequest = Message<"clara.v1.SynthesizeSpeechRequest"
  * Use `create(SynthesizeSpeechRequestSchema)` to create a new message.
  */
 export const SynthesizeSpeechRequestSchema: GenMessage<SynthesizeSpeechRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_workspace, 27);
+  messageDesc(file_clara_v1_workspace, 29);
 
 /**
  * SynthesizeSpeechResponse 返回合成音频的工作空间位置。
@@ -772,7 +842,7 @@ export type SynthesizeSpeechResponse = Message<"clara.v1.SynthesizeSpeechRespons
  * Use `create(SynthesizeSpeechResponseSchema)` to create a new message.
  */
 export const SynthesizeSpeechResponseSchema: GenMessage<SynthesizeSpeechResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_workspace, 28);
+  messageDesc(file_clara_v1_workspace, 30);
 
 /**
  * CreateDownloadRequest 指定要为其签发临时下载链接的文件。
@@ -793,7 +863,7 @@ export type CreateDownloadRequest = Message<"clara.v1.CreateDownloadRequest"> & 
  * Use `create(CreateDownloadRequestSchema)` to create a new message.
  */
 export const CreateDownloadRequestSchema: GenMessage<CreateDownloadRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_workspace, 29);
+  messageDesc(file_clara_v1_workspace, 31);
 
 /**
  * CreateDownloadResponse 返回绑定到文件当前内容的签名链接。
@@ -821,7 +891,7 @@ export type CreateDownloadResponse = Message<"clara.v1.CreateDownloadResponse"> 
  * Use `create(CreateDownloadResponseSchema)` to create a new message.
  */
 export const CreateDownloadResponseSchema: GenMessage<CreateDownloadResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_workspace, 30);
+  messageDesc(file_clara_v1_workspace, 32);
 
 /**
  * MakeDirectoryRequest 指定要创建的工作空间目录。
@@ -842,7 +912,7 @@ export type MakeDirectoryRequest = Message<"clara.v1.MakeDirectoryRequest"> & {
  * Use `create(MakeDirectoryRequestSchema)` to create a new message.
  */
 export const MakeDirectoryRequestSchema: GenMessage<MakeDirectoryRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_workspace, 31);
+  messageDesc(file_clara_v1_workspace, 33);
 
 /**
  * MakeDirectoryResponse 确认目录创建成功。
@@ -857,7 +927,7 @@ export type MakeDirectoryResponse = Message<"clara.v1.MakeDirectoryResponse"> & 
  * Use `create(MakeDirectoryResponseSchema)` to create a new message.
  */
 export const MakeDirectoryResponseSchema: GenMessage<MakeDirectoryResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_workspace, 32);
+  messageDesc(file_clara_v1_workspace, 34);
 
 /**
  * MoveFileRequest 指定要移动或重命名的工作空间条目。
@@ -885,7 +955,7 @@ export type MoveFileRequest = Message<"clara.v1.MoveFileRequest"> & {
  * Use `create(MoveFileRequestSchema)` to create a new message.
  */
 export const MoveFileRequestSchema: GenMessage<MoveFileRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_workspace, 33);
+  messageDesc(file_clara_v1_workspace, 35);
 
 /**
  * MoveFileResponse 确认移动成功。
@@ -900,7 +970,7 @@ export type MoveFileResponse = Message<"clara.v1.MoveFileResponse"> & {
  * Use `create(MoveFileResponseSchema)` to create a new message.
  */
 export const MoveFileResponseSchema: GenMessage<MoveFileResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_workspace, 34);
+  messageDesc(file_clara_v1_workspace, 36);
 
 /**
  * CopyFileRequest 指定要复制的工作空间条目。
@@ -928,7 +998,7 @@ export type CopyFileRequest = Message<"clara.v1.CopyFileRequest"> & {
  * Use `create(CopyFileRequestSchema)` to create a new message.
  */
 export const CopyFileRequestSchema: GenMessage<CopyFileRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_workspace, 35);
+  messageDesc(file_clara_v1_workspace, 37);
 
 /**
  * CopyFileResponse 确认复制成功。
@@ -943,7 +1013,7 @@ export type CopyFileResponse = Message<"clara.v1.CopyFileResponse"> & {
  * Use `create(CopyFileResponseSchema)` to create a new message.
  */
 export const CopyFileResponseSchema: GenMessage<CopyFileResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_workspace, 36);
+  messageDesc(file_clara_v1_workspace, 38);
 
 /**
  * DeleteFileRequest 指定要移入回收站的工作空间条目。
@@ -971,7 +1041,7 @@ export type DeleteFileRequest = Message<"clara.v1.DeleteFileRequest"> & {
  * Use `create(DeleteFileRequestSchema)` to create a new message.
  */
 export const DeleteFileRequestSchema: GenMessage<DeleteFileRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_workspace, 37);
+  messageDesc(file_clara_v1_workspace, 39);
 
 /**
  * DeleteFileResponse 确认删除成功。
@@ -986,7 +1056,7 @@ export type DeleteFileResponse = Message<"clara.v1.DeleteFileResponse"> & {
  * Use `create(DeleteFileResponseSchema)` to create a new message.
  */
 export const DeleteFileResponseSchema: GenMessage<DeleteFileResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_workspace, 38);
+  messageDesc(file_clara_v1_workspace, 40);
 
 /**
  * DeleteFileTarget 按 ID 和路径指定删除的文件或目录。
@@ -1020,7 +1090,7 @@ export type DeleteFileTarget = Message<"clara.v1.DeleteFileTarget"> & {
  * Use `create(DeleteFileTargetSchema)` to create a new message.
  */
 export const DeleteFileTargetSchema: GenMessage<DeleteFileTarget> = /*@__PURE__*/
-  messageDesc(file_clara_v1_workspace, 39);
+  messageDesc(file_clara_v1_workspace, 41);
 
 /**
  * DeleteFilesRequest 将选中的条目同时移入回收站。
@@ -1039,7 +1109,7 @@ export type DeleteFilesRequest = Message<"clara.v1.DeleteFilesRequest"> & {
  * Use `create(DeleteFilesRequestSchema)` to create a new message.
  */
 export const DeleteFilesRequestSchema: GenMessage<DeleteFilesRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_workspace, 40);
+  messageDesc(file_clara_v1_workspace, 42);
 
 /**
  * @generated from message clara.v1.DeleteFilesResponse
@@ -1052,7 +1122,7 @@ export type DeleteFilesResponse = Message<"clara.v1.DeleteFilesResponse"> & {
  * Use `create(DeleteFilesResponseSchema)` to create a new message.
  */
 export const DeleteFilesResponseSchema: GenMessage<DeleteFilesResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_workspace, 41);
+  messageDesc(file_clara_v1_workspace, 43);
 
 /**
  * TrashItem 描述当前账号回收站中仍可恢复的条目。
@@ -1108,7 +1178,7 @@ export type TrashItem = Message<"clara.v1.TrashItem"> & {
  * Use `create(TrashItemSchema)` to create a new message.
  */
 export const TrashItemSchema: GenMessage<TrashItem> = /*@__PURE__*/
-  messageDesc(file_clara_v1_workspace, 42);
+  messageDesc(file_clara_v1_workspace, 44);
 
 /**
  * ListTrashRequest 分页列出当前账号回收站的条目。
@@ -1129,7 +1199,7 @@ export type ListTrashRequest = Message<"clara.v1.ListTrashRequest"> & {
  * Use `create(ListTrashRequestSchema)` to create a new message.
  */
 export const ListTrashRequestSchema: GenMessage<ListTrashRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_workspace, 43);
+  messageDesc(file_clara_v1_workspace, 45);
 
 /**
  * ListTrashResponse 返回仍可恢复的回收站条目和分页信息。
@@ -1164,7 +1234,7 @@ export type ListTrashResponse = Message<"clara.v1.ListTrashResponse"> & {
  * Use `create(ListTrashResponseSchema)` to create a new message.
  */
 export const ListTrashResponseSchema: GenMessage<ListTrashResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_workspace, 44);
+  messageDesc(file_clara_v1_workspace, 46);
 
 /**
  * RestoreTrashRequest 指定要恢复到原路径的回收站条目。
@@ -1185,7 +1255,7 @@ export type RestoreTrashRequest = Message<"clara.v1.RestoreTrashRequest"> & {
  * Use `create(RestoreTrashRequestSchema)` to create a new message.
  */
 export const RestoreTrashRequestSchema: GenMessage<RestoreTrashRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_workspace, 45);
+  messageDesc(file_clara_v1_workspace, 47);
 
 /**
  * RestoreTrashResponse 确认条目恢复成功。
@@ -1200,7 +1270,7 @@ export type RestoreTrashResponse = Message<"clara.v1.RestoreTrashResponse"> & {
  * Use `create(RestoreTrashResponseSchema)` to create a new message.
  */
 export const RestoreTrashResponseSchema: GenMessage<RestoreTrashResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_workspace, 46);
+  messageDesc(file_clara_v1_workspace, 48);
 
 /**
  * PurgeTrashRequest 指定要永久删除的回收站条目。
@@ -1221,7 +1291,7 @@ export type PurgeTrashRequest = Message<"clara.v1.PurgeTrashRequest"> & {
  * Use `create(PurgeTrashRequestSchema)` to create a new message.
  */
 export const PurgeTrashRequestSchema: GenMessage<PurgeTrashRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_workspace, 47);
+  messageDesc(file_clara_v1_workspace, 49);
 
 /**
  * PurgeTrashResponse 确认永久删除成功。
@@ -1236,7 +1306,7 @@ export type PurgeTrashResponse = Message<"clara.v1.PurgeTrashResponse"> & {
  * Use `create(PurgeTrashResponseSchema)` to create a new message.
  */
 export const PurgeTrashResponseSchema: GenMessage<PurgeTrashResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_workspace, 48);
+  messageDesc(file_clara_v1_workspace, 50);
 
 /**
  * ClearTrashRequest 请求永久删除当前账号回收站中的全部工作空间条目。
@@ -1251,7 +1321,7 @@ export type ClearTrashRequest = Message<"clara.v1.ClearTrashRequest"> & {
  * Use `create(ClearTrashRequestSchema)` to create a new message.
  */
 export const ClearTrashRequestSchema: GenMessage<ClearTrashRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_workspace, 49);
+  messageDesc(file_clara_v1_workspace, 51);
 
 /**
  * ClearTrashResponse 确认回收站已清空。
@@ -1266,7 +1336,7 @@ export type ClearTrashResponse = Message<"clara.v1.ClearTrashResponse"> & {
  * Use `create(ClearTrashResponseSchema)` to create a new message.
  */
 export const ClearTrashResponseSchema: GenMessage<ClearTrashResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_workspace, 50);
+  messageDesc(file_clara_v1_workspace, 52);
 
 /**
  * ProbeDeviceRequest 指定要测试的 SSH 连接。
@@ -1287,7 +1357,7 @@ export type ProbeDeviceRequest = Message<"clara.v1.ProbeDeviceRequest"> & {
  * Use `create(ProbeDeviceRequestSchema)` to create a new message.
  */
 export const ProbeDeviceRequestSchema: GenMessage<ProbeDeviceRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_workspace, 51);
+  messageDesc(file_clara_v1_workspace, 53);
 
 /**
  * ProbeDeviceResponse 返回到目标的 SFTP 探测结果。
@@ -1322,5 +1392,5 @@ export type ProbeDeviceResponse = Message<"clara.v1.ProbeDeviceResponse"> & {
  * Use `create(ProbeDeviceResponseSchema)` to create a new message.
  */
 export const ProbeDeviceResponseSchema: GenMessage<ProbeDeviceResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_workspace, 52);
+  messageDesc(file_clara_v1_workspace, 54);
 

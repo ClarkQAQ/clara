@@ -4,7 +4,7 @@ package clara.v1;
 
 option go_package = "clara-cloud/internal/rpc/clara/v1;clarav1";
 
-// ModelOption 描述客户端可为 Clara 或普通会话选择的模型。
+// ModelOption 描述客户端可为个人 Agent 或对话 Agent 选择的模型。
 message ModelOption {
   // 请求中用于选择模型的别名。
   string alias = 1;
@@ -101,7 +101,35 @@ message ReasoningLevel {
   string display_name = 2;
 }
 
-// ModelPrice 描述受管模型每百万 token 的价格。
+// WeeklyModelPriceRule 为指定星期的重复时段设置每百万 token 单价。
+message WeeklyModelPriceRule {
+  // ISO 星期编号，1 为周一，7 为周日。
+  repeated int32 weekdays = 1;
+  // 是否覆盖所选日期的全天。全天规则省略起止时间。
+  bool all_day = 2;
+  // 当地开始时间，格式为 HH:mm，包含该时刻。
+  string start_time = 3;
+  // 当地结束时间，格式为 HH:mm，排除该时刻。早于开始时间时跨到次日。
+  string end_time = 4;
+  // 每百万输入 token 的单价，使用十进制字符串。
+  string input = 5;
+  // 每百万缓存读取 token 的单价，使用十进制字符串。可留空。
+  string cache_read = 6;
+  // 每百万输出 token 的单价，使用十进制字符串。
+  string output = 7;
+  // 此时段的名称，随请求计价快照保存。
+  string name = 8;
+}
+
+// WeeklyModelPriceSchedule 描述模型的每周周期定价。
+message WeeklyModelPriceSchedule {
+  // 计算星期和当地时间的 IANA 时区。配置规则时默认为 Asia/Shanghai。
+  string timezone = 1;
+  // 每周生效的规则，时段不能重叠。提交空列表会清除周期定价。
+  repeated WeeklyModelPriceRule rules = 2;
+}
+
+// ModelPrice 描述受管模型每百万 token 的基础单价和周期单价。
 message ModelPrice {
   // 部署的统一计价币种，由服务端填充。
   string currency = 1;
@@ -111,6 +139,10 @@ message ModelPrice {
   string cache_read = 3;
   // 每百万输出 token 的单价，使用十进制字符串。
   string output = 4;
+  // 周期单价。更新基础单价时省略此字段可保留已保存的周期单价。
+  WeeklyModelPriceSchedule weekly_schedule = 5;
+  // 默认单价的名称，随未命中时段的请求保存。
+  string name = 6;
 }
 
 // ManagedModel 描述管理员配置的模型、路由候选和计价。
@@ -121,7 +153,7 @@ message ManagedModel {
   string display_name = 2;
   // 是否通过模型中继 API 提供此模型。
   bool api_enabled = 3;
-  // 是否允许 Clara 和普通会话选择此模型。
+  // 是否允许个人 Agent 和对话 Agent 选择此模型。
   bool internal_enabled = 4;
   // 上下文窗口的 token 数。为 0 时不指定。
   int64 context_window = 5;

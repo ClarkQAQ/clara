@@ -1,0 +1,46 @@
+.message .message-speech:not([data-speech-phase='idle']),
+.message-footer:has(.message-speech:not([data-speech-phase='idle'])) {
+  opacity: 1;
+}
+
+.message-speech[aria-disabled='true'] {
+  cursor: wait;
+}
+
+.message-speech .message-speech-stop {
+  display: none;
+}
+
+.message-speech[data-speech-phase='playing']:is(:hover, :focus-visible) .message-speech-speaker {
+  display: none;
+}
+
+.message-speech[data-speech-phase='playing']:is(:hover, :focus-visible) .message-speech-stop {
+  display: block;
+}
+
+@media (hover: none), (pointer: coarse) {
+  .message-speech[data-speech-phase='playing'] .message-speech-speaker {
+    display: none;
+  }
+
+  .message-speech[data-speech-phase='playing'] .message-speech-stop {
+    display: block;
+  }
+}
+
+[data-reduced-motion='false'] .message-speech[data-speech-phase='loading'] > svg {
+  animation: message-speech-spin 1s linear infinite;
+}
+
+[data-reduced-motion='false'] .message-speech[data-speech-phase='playing'] .message-speech-speaker {
+  animation: message-speech-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes message-speech-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes message-speech-pulse {
+  50% { transform: scale(1.11); }
+}

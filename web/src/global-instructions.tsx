@@ -5,13 +5,13 @@ import { useErrorReporter } from './error-provider'
 import { RoundedTextarea } from './form-controls'
 import { Dialog } from './dialog'
 import { DownloadIcon } from './openai-icons'
+import { conversationAgentName, usePersonalAgentName } from './personal-agent-name'
 import './library-assets.css'
 
 type MarkdownSettingsEditorProps = {
   resource: 'instructions' | 'resident_instructions' | 'project-instructions' | 'memory'
   project?: string
   title: string
-  hint: string
   placeholder: string
   saveLabel?: string
   disabled?: boolean
@@ -20,7 +20,7 @@ type MarkdownSettingsEditorProps = {
   actionLabel?: string
 }
 
-export function MarkdownSettingsEditor({ resource, project, title, hint, placeholder, saveLabel = '保存', disabled, dialog = false, label = title, actionLabel = '管理' }: MarkdownSettingsEditorProps) {
+export function MarkdownSettingsEditor({ resource, project, title, placeholder, saveLabel = '保存', disabled, dialog = false, label = title, actionLabel = '管理' }: MarkdownSettingsEditorProps) {
   const report = useErrorReporter()
   const id = useId()
   const [saved, setSaved] = useState<Awaited<ReturnType<typeof readResource>>>()
@@ -80,11 +80,10 @@ export function MarkdownSettingsEditor({ resource, project, title, hint, placeho
   }
 
   const editor = <>
-    <p className="subtle" id={id + '-hint'}>{hint}</p>
     {saved === undefined ? loadFailed ? <button type="button" className="chip" onClick={reload}>重新加载</button> :
       <p className="subtle" role="status">正在读取 {title}…</p> :
       <form className="work-form" onSubmit={event => { event.preventDefault(); void save() }}>
-        <RoundedTextarea aria-label={title} aria-describedby={id + '-hint'} spellCheck={false}
+        <RoundedTextarea aria-label={title} spellCheck={false}
           placeholder={placeholder} value={draft} readOnly={busy || disabled}
           onChange={event => { setDraft(event.target.value); setStatus('') }} />
         <div className="library-editor-actions">
@@ -101,7 +100,7 @@ export function MarkdownSettingsEditor({ resource, project, title, hint, placeho
   </>
 
   if (dialog) return <section className="setting-row personalization-row" aria-labelledby={id + '-title'}>
-    <span><strong id={id + '-title'}>{label}</strong><small>{hint}</small></span>
+    <span><strong id={id + '-title'}>{label}</strong></span>
     <button type="button" className="chip" aria-label={`${actionLabel} ${label}`} aria-haspopup="dialog" onClick={() => setOpen(true)}>{actionLabel}</button>
     {open && <Dialog title={title} className="personalization-editor library-markdown-settings"
       close={() => {if (!busy) setOpen(false)}} closeDisabled={busy}>
@@ -117,21 +116,19 @@ export function MarkdownSettingsEditor({ resource, project, title, hint, placeho
 
 export function GlobalInstructions() {
   const id = useId()
+  const personalAgentName = usePersonalAgentName()
   return <section className="custom-instructions" aria-labelledby={id}>
     <h2 id={id}>自定义指令</h2>
     <div className="setting-group">
-      <MarkdownSettingsEditor resource="resident_instructions" title="Clara 的 AGENTS.md" label="Clara" actionLabel="编辑" dialog
-        hint="应用于常驻 Clara 后续的回复和任务。留空可停用。"
-        placeholder="写下你希望 Clara 遵循的指令" />
-      <MarkdownSettingsEditor resource="instructions" title="对话 Agent 的 AGENTS.md" label="对话 Agent" actionLabel="编辑" dialog
-        hint="应用于账号下普通对话中的 Agent。留空可停用。"
-        placeholder="写下你希望对话 Agent 遵循的指令" />
+      <MarkdownSettingsEditor resource="resident_instructions" title={`${personalAgentName} 的 AGENTS.md`} label={personalAgentName} actionLabel="编辑" dialog
+        placeholder={`写下你希望 ${personalAgentName} 遵循的指令`} />
+      <MarkdownSettingsEditor resource="instructions" title={`${conversationAgentName} 的 AGENTS.md`} label={conversationAgentName} actionLabel="编辑" dialog
+        placeholder={`写下你希望${conversationAgentName}遵循的指令`} />
     </div>
   </section>
 }
 
 export function ImportantMemory() {
   return <MarkdownSettingsEditor resource="memory" title="重要记忆（MEMORY.md）" label="重要记忆" dialog
-    hint="记录角色设定、长期偏好和重要事实。保存后在下一轮输入时生效。"
     placeholder="写下角色设定、称呼、偏好等重要记忆" saveLabel="保存重要记忆" />
 }

@@ -91,7 +91,7 @@ func (s *Server) Handler(cfg config.Env) http.Handler {
 		}
 		http.ServeFileFS(w, r, root, "index.html")
 	}
-	for _, route := range []string{"/", "/spaces", "/spaces/:spaceId", "/spaces/:spaceId/pages/:pageId", "/admin", "/admin/accounts", "/admin/models", "/admin/channels", "/admin/requests", "/admin/feedback", "/admin/audit", "/admin/diagnostics"} {
+	for _, route := range []string{"/", "/spaces", "/spaces/:spaceId", "/spaces/:spaceId/pages/:pageId", "/admin", "/admin/accounts", "/admin/models", "/admin/channels", "/admin/requests", "/admin/feedback", "/admin/audit", "/admin/diagnostics", "/admin/settings"} {
 		registerGet(app, route, http.HandlerFunc(serveApp))
 	}
 	return app
@@ -183,7 +183,7 @@ func redirectHTTPPath(c *echo.Context, escaped string) error {
 }
 
 func (s *Server) files(w http.ResponseWriter, r *http.Request) {
-	account, err := s.Auth.Authenticate(r.Context(), r.Header.Get("Authorization"))
+	account, err := s.Auth.AuthenticateSession(r.Context(), r.Header.Get("Authorization"))
 	if err != nil {
 		http.Error(w, "需要登录", http.StatusUnauthorized)
 		return
@@ -207,7 +207,19 @@ func (s *Server) files(w http.ResponseWriter, r *http.Request) {
 		disposition := mime.FormatMediaType("attachment", map[string]string{"filename": path.Base(name)})
 		s.serveTransferContent(w, r, content, "application/octet-stream", disposition)
 	case http.MethodPut:
-		_, err := s.Blobs.WriteStream(r.Context(), account.ID, name, r.Body, 0600, true, r.URL.Query().Get("overwrite") == "1", "")
+		var revision string
+		if value := r.Header.Get("If-Match"); value != "" {
+			revision, err = parseLibraryRevision(value)
+			if err != nil {
+				s.transferUploadError(w, r, err)
+				return
+			}
+		}
+		result, err := s.Blobs.WriteStream(r.Context(), account.ID, name, r.Body, 0600, true, revision != "" || r.URL.Query().Get("overwrite") == "1", revision)
+		if errors.Is(err, blob.ErrVersionConflict) {
+			s.transferUploadError(w, r, err)
+			return
+		}
 		if errors.Is(err, blob.ErrTreeLimit) {
 			http.Error(w, "文件超过限制或未完整上传", http.StatusRequestEntityTooLarge)
 			return
@@ -216,7 +228,7 @@ func (s *Server) files(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "无法保存文件，请检查文件名、同名文件和账号配额", http.StatusConflict)
 			return
 		}
-		w.WriteHeader(http.StatusNoContent)
+		writeTransferUploadComplete(w, result)
 	case http.MethodDelete:
 		if err := s.Blobs.Remove(r.Context(), account.ID, name, false); err != nil {
 			http.Error(w, "无法删除文件", http.StatusConflict)

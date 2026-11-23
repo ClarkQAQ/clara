@@ -2,6 +2,7 @@ package requestlog
 
 import (
 	"encoding/json"
+	"slices"
 	"time"
 )
 
@@ -22,6 +23,10 @@ type Entry struct {
 	Usage           json.RawMessage `json:"usage,omitempty"`
 	PriceVersion    int64           `json:"price_version,omitempty"`
 	Price           json.RawMessage `json:"price,omitempty"`
+	PriceName       string          `json:"price_name,omitempty"`
+	BillingCurrency string          `json:"billing_currency,omitempty"`
+	Amount          *string         `json:"amount,omitempty"`
+	BalanceAmount   *string         `json:"balance_amount,omitempty"`
 }
 
 type Upstream struct {
@@ -63,6 +68,19 @@ type Filter struct {
 	CalendarFrom, CalendarUntil time.Time
 	From, Until                 int64
 	Account, Model, State       string
+	Source                      string
+}
+
+var apiProtocols = []string{"responses", "completions", "responses.websocket"}
+
+func SourceOfProtocol(protocol string) string {
+	if protocol == "agent" {
+		return "agent"
+	}
+	if slices.Contains(apiProtocols, protocol) {
+		return "api"
+	}
+	return "other"
 }
 
 type Snapshot struct {

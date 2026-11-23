@@ -73,8 +73,7 @@
   outline-offset: 3px;
 }
 .ordinary-message[data-turn-target] .message-files { border-radius: 12px; }
-.ordinary-message.mine > .message-files .file-attachment { justify-items: end; }
-.ordinary-message.mine > .message-files img { max-width: min(100%, 140px); max-height: 120px; }
+.ordinary-message.mine > .message-files .message-file { justify-items: end; }
 .message-footer { display: flex; gap: 2px; min-height: 32px; align-items: center; color: var(--muted); font-size: 12px; opacity: 0; }
 .ordinary-message:hover .message-footer, .ordinary-message:focus-within .message-footer, .message-footer:has([data-menu-open]) { opacity: 1; }
 .ordinary-message .icon { opacity: 1; }
@@ -180,8 +179,10 @@
 .timeline-fold-clip { display: flow-root; min-width: 0; min-height: 0; overflow: clip; }
 .reply-reveal { animation: reveal-reply-text 150ms ease-out; }
 @keyframes reveal-reply-text { from { opacity: .35; } }
-.clara-chat [data-live-message] .message-content { animation: reveal-clara-message 190ms ease-out; }
-@keyframes reveal-clara-message { from { opacity: .35; translate: 0 3px; } }
+[data-reduced-motion="false"] .clara-chat [data-live-message] .message-content > :is(.bubble, .turn-files) {
+  animation: reveal-clara-message 160ms ease-out;
+}
+@keyframes reveal-clara-message { from { opacity: 0; translate: 0 3px; } }
 .tool-rows { max-height: 230px; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; padding-inline-end: 4px; }
 .tool-row { width: 100%; }
 .tool-row span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

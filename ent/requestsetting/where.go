@@ -78,6 +78,11 @@ func RecordBodies(v bool) predicate.RequestSetting {
 	return predicate.RequestSetting(sql.FieldEQ(FieldRecordBodies, v))
 }
 
+// BodyLimitBytes applies equality check predicate on the "body_limit_bytes" field. It's identical to BodyLimitBytesEQ.
+func BodyLimitBytes(v int64) predicate.RequestSetting {
+	return predicate.RequestSetting(sql.FieldEQ(FieldBodyLimitBytes, v))
+}
+
 // DaysEQ applies the EQ predicate on the "days" field.
 func DaysEQ(v int64) predicate.RequestSetting {
 	return predicate.RequestSetting(sql.FieldEQ(FieldDays, v))
@@ -246,6 +251,46 @@ func RecordBodiesEQ(v bool) predicate.RequestSetting {
 // RecordBodiesNEQ applies the NEQ predicate on the "record_bodies" field.
 func RecordBodiesNEQ(v bool) predicate.RequestSetting {
 	return predicate.RequestSetting(sql.FieldNEQ(FieldRecordBodies, v))
+}
+
+// BodyLimitBytesEQ applies the EQ predicate on the "body_limit_bytes" field.
+func BodyLimitBytesEQ(v int64) predicate.RequestSetting {
+	return predicate.RequestSetting(sql.FieldEQ(FieldBodyLimitBytes, v))
+}
+
+// BodyLimitBytesNEQ applies the NEQ predicate on the "body_limit_bytes" field.
+func BodyLimitBytesNEQ(v int64) predicate.RequestSetting {
+	return predicate.RequestSetting(sql.FieldNEQ(FieldBodyLimitBytes, v))
+}
+
+// BodyLimitBytesIn applies the In predicate on the "body_limit_bytes" field.
+func BodyLimitBytesIn(vs ...int64) predicate.RequestSetting {
+	return predicate.RequestSetting(sql.FieldIn(FieldBodyLimitBytes, vs...))
+}
+
+// BodyLimitBytesNotIn applies the NotIn predicate on the "body_limit_bytes" field.
+func BodyLimitBytesNotIn(vs ...int64) predicate.RequestSetting {
+	return predicate.RequestSetting(sql.FieldNotIn(FieldBodyLimitBytes, vs...))
+}
+
+// BodyLimitBytesGT applies the GT predicate on the "body_limit_bytes" field.
+func BodyLimitBytesGT(v int64) predicate.RequestSetting {
+	return predicate.RequestSetting(sql.FieldGT(FieldBodyLimitBytes, v))
+}
+
+// BodyLimitBytesGTE applies the GTE predicate on the "body_limit_bytes" field.
+func BodyLimitBytesGTE(v int64) predicate.RequestSetting {
+	return predicate.RequestSetting(sql.FieldGTE(FieldBodyLimitBytes, v))
+}
+
+// BodyLimitBytesLT applies the LT predicate on the "body_limit_bytes" field.
+func BodyLimitBytesLT(v int64) predicate.RequestSetting {
+	return predicate.RequestSetting(sql.FieldLT(FieldBodyLimitBytes, v))
+}
+
+// BodyLimitBytesLTE applies the LTE predicate on the "body_limit_bytes" field.
+func BodyLimitBytesLTE(v int64) predicate.RequestSetting {
+	return predicate.RequestSetting(sql.FieldLTE(FieldBodyLimitBytes, v))
 }
 
 // And groups predicates with the AND operator between them.

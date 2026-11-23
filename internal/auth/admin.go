@@ -10,6 +10,7 @@ import (
 
 	"clara-cloud/ent"
 	entaccount "clara-cloud/ent/account"
+	"clara-cloud/ent/billingreservation"
 	"clara-cloud/ent/conversation"
 	"clara-cloud/ent/logingrant"
 	"clara-cloud/ent/run"
@@ -110,6 +111,13 @@ func (s Service) Delete(ctx context.Context, actor audit.Actor, accountID string
 			return err
 		}
 		if busy {
+			return ErrBusy
+		}
+		pendingBilling, err := tx.BillingReservation.Query().Where(billingreservation.AccountIDEQ(accountID)).Exist(ctx)
+		if err != nil {
+			return err
+		}
+		if pendingBilling {
 			return ErrBusy
 		}
 		hasSpaces, err := tx.WikiSpace.Query().Where(wikispace.OwnerIDEQ(accountID), wikispace.DeletedAtEQ(0)).Exist(ctx)
@@ -238,7 +246,7 @@ var ErrProtected = errors.New("无法更改当前账号或最后一个启用的�
 var ErrOwnsKnowledgeSpace = errors.New("请先处理该账号名下的资料空间")
 var ErrInactive = errors.New("目标账号已停用")
 var ErrDisplayName = errors.New("显示名最多 80 个字符，且不能包含控制字符")
-var ErrBusy = errors.New("账号还有排队或进行中的会话")
+var ErrBusy = errors.New("账号还有排队或进行中的任务或模型请求")
 
 type Edit struct {
 	ID, Email, Password string

@@ -1,0 +1,140 @@
+syntax = "proto3";
+
+package clara.v1;
+
+option go_package = "clara-cloud/internal/rpc/clara/v1;clarav1";
+
+import "clara/v1/observability.proto";
+
+// SubscriptionQuotaWindow 配置订阅内反复重置的模型调用额度。
+message SubscriptionQuotaWindow {
+  string id = 1;
+  string name = 2;
+  // 带单位的 Go 时长，例如 5h 或 168h。
+  string period = 3;
+  // 部署计价币种下的精确十进制金额。
+  string amount = 4;
+}
+
+// SubscriptionTier 描述管理员可以开通的订阅档位。
+message SubscriptionTier {
+  string id = 1;
+  string name = 2;
+  string default_duration = 3;
+  bool unlimited = 4;
+  repeated SubscriptionQuotaWindow windows = 5;
+}
+
+// BillingQuotaWindow 返回当前额度的剩余比例和重置时间。
+message BillingQuotaWindow {
+  string name = 1;
+  // 百分数，范围为 0 到 100。
+  double remaining_percent = 2;
+  // Unix 毫秒，无后续重置时为 0。
+  int64 resets_at = 3;
+}
+
+message BillingSubscription {
+  string name = 1;
+  int64 starts_at = 2;
+  int64 ends_at = 3;
+  bool unlimited = 4;
+  repeated BillingQuotaWindow windows = 5;
+  bool active = 6;
+}
+
+message BillingOverview {
+  string currency = 1;
+  // 可用于模型调用的余额，欠额以负数表示。
+  string balance = 2;
+  BillingSubscription subscription = 3;
+}
+
+message AdminQuotaWindowState {
+  string id = 1;
+  string name = 2;
+  string amount = 3;
+  string used = 4;
+  string remaining = 5;
+  string period = 6;
+  string next_period = 7;
+}
+
+message AdminBillingOverview {
+  BillingOverview billing = 1;
+  int64 subscription_id = 2;
+  string tier_id = 3;
+  repeated AdminQuotaWindowState windows = 4;
+  // 开通该订阅时的默认时长。
+  string default_duration = 5;
+}
+
+message GetMyBillingOverviewRequest {}
+
+message GetMyBillingOverviewResponse {
+  BillingOverview overview = 1;
+}
+
+message GetAccountBillingRequest {
+  string account_id = 1;
+}
+
+message GetAccountBillingResponse {
+  AdminBillingOverview overview = 1;
+}
+
+message UpdateAccountBillingRequest {
+  string account_id = 1;
+  // 重试时使用相同的键和请求参数。
+  string idempotency_key = 2;
+  // open、renew、change 或 end。单独调整余额时省略。
+  string operation = 3;
+  string tier_id = 4;
+  // 带单位的 Go 时长，省略时取档位默认时长。
+  string duration = 5;
+  // 带符号的精确十进制变动金额。
+  string balance_delta = 6;
+}
+
+message UpdateAccountBillingResponse {
+  AdminBillingOverview overview = 1;
+}
+
+message MyRequestLogFilter {
+  int64 from = 1;
+  int64 until = 2;
+  string model = 3;
+  string state = 4;
+  // agent、api 或 other。
+  string source = 5;
+}
+
+// MyRequestLog 是请求日志面向发起账号的用量投影。
+message MyRequestLog {
+  int64 sequence = 1;
+  string alias = 2;
+  string source = 3;
+  string state = 4;
+  int64 started_at = 5;
+  int64 finished_at = 6;
+  optional int64 input_tokens = 7;
+  optional int64 output_tokens = 8;
+  optional double cache_hit_rate = 9;
+  // 仅包含本次实际扣除的余额。
+  optional string balance_amount = 10;
+  string billing_currency = 11;
+}
+
+message ListMyRequestLogsRequest {
+  MyRequestLogFilter filter = 1;
+  int64 before = 2;
+  string timezone = 3;
+  string calendar_end = 4;
+}
+
+message ListMyRequestLogsResponse {
+  repeated MyRequestLog running = 1;
+  repeated MyRequestLog entries = 2;
+  int64 next_before = 3;
+  RequestStats stats = 4;
+}

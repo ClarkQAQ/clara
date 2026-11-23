@@ -8,6 +8,10 @@ import (
 	"clara-cloud/ent/apikey"
 	"clara-cloud/ent/automation"
 	"clara-cloud/ent/automationrun"
+	"clara-cloud/ent/billingadjustment"
+	"clara-cloud/ent/billingcharge"
+	"clara-cloud/ent/billingreservation"
+	"clara-cloud/ent/billingsubscription"
 	"clara-cloud/ent/channelbinding"
 	"clara-cloud/ent/channelpairing"
 	"clara-cloud/ent/conversation"
@@ -171,6 +175,20 @@ func (_u *AccountUpdate) SetNillableDisplayName(v *string) *AccountUpdate {
 	return _u
 }
 
+// SetBillingBalance sets the "billing_balance" field.
+func (_u *AccountUpdate) SetBillingBalance(v string) *AccountUpdate {
+	_u.mutation.SetBillingBalance(v)
+	return _u
+}
+
+// SetNillableBillingBalance sets the "billing_balance" field if the given value is not nil.
+func (_u *AccountUpdate) SetNillableBillingBalance(v *string) *AccountUpdate {
+	if v != nil {
+		_u.SetBillingBalance(*v)
+	}
+	return _u
+}
+
 // SetAccountPreferencesID sets the "account_preferences" edge to the AccountPreference entity by ID.
 func (_u *AccountUpdate) SetAccountPreferencesID(id int64) *AccountUpdate {
 	_u.mutation.SetAccountPreferencesID(id)
@@ -237,6 +255,66 @@ func (_u *AccountUpdate) AddAutomations(v ...*Automation) *AccountUpdate {
 		ids[i] = v[i].ID
 	}
 	return _u.AddAutomationIDs(ids...)
+}
+
+// AddBillingAdjustmentIDs adds the "billing_adjustments" edge to the BillingAdjustment entity by IDs.
+func (_u *AccountUpdate) AddBillingAdjustmentIDs(ids ...int64) *AccountUpdate {
+	_u.mutation.AddBillingAdjustmentIDs(ids...)
+	return _u
+}
+
+// AddBillingAdjustments adds the "billing_adjustments" edges to the BillingAdjustment entity.
+func (_u *AccountUpdate) AddBillingAdjustments(v ...*BillingAdjustment) *AccountUpdate {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddBillingAdjustmentIDs(ids...)
+}
+
+// AddBillingChargeIDs adds the "billing_charges" edge to the BillingCharge entity by IDs.
+func (_u *AccountUpdate) AddBillingChargeIDs(ids ...int64) *AccountUpdate {
+	_u.mutation.AddBillingChargeIDs(ids...)
+	return _u
+}
+
+// AddBillingCharges adds the "billing_charges" edges to the BillingCharge entity.
+func (_u *AccountUpdate) AddBillingCharges(v ...*BillingCharge) *AccountUpdate {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddBillingChargeIDs(ids...)
+}
+
+// AddBillingReservationIDs adds the "billing_reservations" edge to the BillingReservation entity by IDs.
+func (_u *AccountUpdate) AddBillingReservationIDs(ids ...int64) *AccountUpdate {
+	_u.mutation.AddBillingReservationIDs(ids...)
+	return _u
+}
+
+// AddBillingReservations adds the "billing_reservations" edges to the BillingReservation entity.
+func (_u *AccountUpdate) AddBillingReservations(v ...*BillingReservation) *AccountUpdate {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddBillingReservationIDs(ids...)
+}
+
+// AddBillingSubscriptionIDs adds the "billing_subscriptions" edge to the BillingSubscription entity by IDs.
+func (_u *AccountUpdate) AddBillingSubscriptionIDs(ids ...int64) *AccountUpdate {
+	_u.mutation.AddBillingSubscriptionIDs(ids...)
+	return _u
+}
+
+// AddBillingSubscriptions adds the "billing_subscriptions" edges to the BillingSubscription entity.
+func (_u *AccountUpdate) AddBillingSubscriptions(v ...*BillingSubscription) *AccountUpdate {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddBillingSubscriptionIDs(ids...)
 }
 
 // AddChannelBindingIDs adds the "channel_bindings" edge to the ChannelBinding entity by IDs.
@@ -604,6 +682,90 @@ func (_u *AccountUpdate) RemoveAutomations(v ...*Automation) *AccountUpdate {
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveAutomationIDs(ids...)
+}
+
+// ClearBillingAdjustments clears all "billing_adjustments" edges to the BillingAdjustment entity.
+func (_u *AccountUpdate) ClearBillingAdjustments() *AccountUpdate {
+	_u.mutation.ClearBillingAdjustments()
+	return _u
+}
+
+// RemoveBillingAdjustmentIDs removes the "billing_adjustments" edge to BillingAdjustment entities by IDs.
+func (_u *AccountUpdate) RemoveBillingAdjustmentIDs(ids ...int64) *AccountUpdate {
+	_u.mutation.RemoveBillingAdjustmentIDs(ids...)
+	return _u
+}
+
+// RemoveBillingAdjustments removes "billing_adjustments" edges to BillingAdjustment entities.
+func (_u *AccountUpdate) RemoveBillingAdjustments(v ...*BillingAdjustment) *AccountUpdate {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveBillingAdjustmentIDs(ids...)
+}
+
+// ClearBillingCharges clears all "billing_charges" edges to the BillingCharge entity.
+func (_u *AccountUpdate) ClearBillingCharges() *AccountUpdate {
+	_u.mutation.ClearBillingCharges()
+	return _u
+}
+
+// RemoveBillingChargeIDs removes the "billing_charges" edge to BillingCharge entities by IDs.
+func (_u *AccountUpdate) RemoveBillingChargeIDs(ids ...int64) *AccountUpdate {
+	_u.mutation.RemoveBillingChargeIDs(ids...)
+	return _u
+}
+
+// RemoveBillingCharges removes "billing_charges" edges to BillingCharge entities.
+func (_u *AccountUpdate) RemoveBillingCharges(v ...*BillingCharge) *AccountUpdate {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveBillingChargeIDs(ids...)
+}
+
+// ClearBillingReservations clears all "billing_reservations" edges to the BillingReservation entity.
+func (_u *AccountUpdate) ClearBillingReservations() *AccountUpdate {
+	_u.mutation.ClearBillingReservations()
+	return _u
+}
+
+// RemoveBillingReservationIDs removes the "billing_reservations" edge to BillingReservation entities by IDs.
+func (_u *AccountUpdate) RemoveBillingReservationIDs(ids ...int64) *AccountUpdate {
+	_u.mutation.RemoveBillingReservationIDs(ids...)
+	return _u
+}
+
+// RemoveBillingReservations removes "billing_reservations" edges to BillingReservation entities.
+func (_u *AccountUpdate) RemoveBillingReservations(v ...*BillingReservation) *AccountUpdate {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveBillingReservationIDs(ids...)
+}
+
+// ClearBillingSubscriptions clears all "billing_subscriptions" edges to the BillingSubscription entity.
+func (_u *AccountUpdate) ClearBillingSubscriptions() *AccountUpdate {
+	_u.mutation.ClearBillingSubscriptions()
+	return _u
+}
+
+// RemoveBillingSubscriptionIDs removes the "billing_subscriptions" edge to BillingSubscription entities by IDs.
+func (_u *AccountUpdate) RemoveBillingSubscriptionIDs(ids ...int64) *AccountUpdate {
+	_u.mutation.RemoveBillingSubscriptionIDs(ids...)
+	return _u
+}
+
+// RemoveBillingSubscriptions removes "billing_subscriptions" edges to BillingSubscription entities.
+func (_u *AccountUpdate) RemoveBillingSubscriptions(v ...*BillingSubscription) *AccountUpdate {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveBillingSubscriptionIDs(ids...)
 }
 
 // ClearChannelBindings clears all "channel_bindings" edges to the ChannelBinding entity.
@@ -1065,6 +1227,9 @@ func (_u *AccountUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if value, ok := _u.mutation.DisplayName(); ok {
 		_spec.SetField(account.FieldDisplayName, field.TypeString, value)
 	}
+	if value, ok := _u.mutation.BillingBalance(); ok {
+		_spec.SetField(account.FieldBillingBalance, field.TypeString, value)
+	}
 	if _u.mutation.AccountPreferencesCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2O,
@@ -1206,6 +1371,186 @@ func (_u *AccountUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(automation.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.BillingAdjustmentsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.BillingAdjustmentsTable,
+			Columns: []string{account.BillingAdjustmentsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(billingadjustment.FieldID, field.TypeInt64),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedBillingAdjustmentsIDs(); len(nodes) > 0 && !_u.mutation.BillingAdjustmentsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.BillingAdjustmentsTable,
+			Columns: []string{account.BillingAdjustmentsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(billingadjustment.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.BillingAdjustmentsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.BillingAdjustmentsTable,
+			Columns: []string{account.BillingAdjustmentsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(billingadjustment.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.BillingChargesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.BillingChargesTable,
+			Columns: []string{account.BillingChargesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(billingcharge.FieldID, field.TypeInt64),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedBillingChargesIDs(); len(nodes) > 0 && !_u.mutation.BillingChargesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.BillingChargesTable,
+			Columns: []string{account.BillingChargesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(billingcharge.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.BillingChargesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.BillingChargesTable,
+			Columns: []string{account.BillingChargesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(billingcharge.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.BillingReservationsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.BillingReservationsTable,
+			Columns: []string{account.BillingReservationsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(billingreservation.FieldID, field.TypeInt64),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedBillingReservationsIDs(); len(nodes) > 0 && !_u.mutation.BillingReservationsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.BillingReservationsTable,
+			Columns: []string{account.BillingReservationsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(billingreservation.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.BillingReservationsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.BillingReservationsTable,
+			Columns: []string{account.BillingReservationsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(billingreservation.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.BillingSubscriptionsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.BillingSubscriptionsTable,
+			Columns: []string{account.BillingSubscriptionsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(billingsubscription.FieldID, field.TypeInt64),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedBillingSubscriptionsIDs(); len(nodes) > 0 && !_u.mutation.BillingSubscriptionsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.BillingSubscriptionsTable,
+			Columns: []string{account.BillingSubscriptionsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(billingsubscription.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.BillingSubscriptionsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.BillingSubscriptionsTable,
+			Columns: []string{account.BillingSubscriptionsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(billingsubscription.FieldID, field.TypeInt64),
 			},
 		}
 		for _, k := range nodes {
@@ -2222,6 +2567,20 @@ func (_u *AccountUpdateOne) SetNillableDisplayName(v *string) *AccountUpdateOne 
 	return _u
 }
 
+// SetBillingBalance sets the "billing_balance" field.
+func (_u *AccountUpdateOne) SetBillingBalance(v string) *AccountUpdateOne {
+	_u.mutation.SetBillingBalance(v)
+	return _u
+}
+
+// SetNillableBillingBalance sets the "billing_balance" field if the given value is not nil.
+func (_u *AccountUpdateOne) SetNillableBillingBalance(v *string) *AccountUpdateOne {
+	if v != nil {
+		_u.SetBillingBalance(*v)
+	}
+	return _u
+}
+
 // SetAccountPreferencesID sets the "account_preferences" edge to the AccountPreference entity by ID.
 func (_u *AccountUpdateOne) SetAccountPreferencesID(id int64) *AccountUpdateOne {
 	_u.mutation.SetAccountPreferencesID(id)
@@ -2288,6 +2647,66 @@ func (_u *AccountUpdateOne) AddAutomations(v ...*Automation) *AccountUpdateOne {
 		ids[i] = v[i].ID
 	}
 	return _u.AddAutomationIDs(ids...)
+}
+
+// AddBillingAdjustmentIDs adds the "billing_adjustments" edge to the BillingAdjustment entity by IDs.
+func (_u *AccountUpdateOne) AddBillingAdjustmentIDs(ids ...int64) *AccountUpdateOne {
+	_u.mutation.AddBillingAdjustmentIDs(ids...)
+	return _u
+}
+
+// AddBillingAdjustments adds the "billing_adjustments" edges to the BillingAdjustment entity.
+func (_u *AccountUpdateOne) AddBillingAdjustments(v ...*BillingAdjustment) *AccountUpdateOne {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddBillingAdjustmentIDs(ids...)
+}
+
+// AddBillingChargeIDs adds the "billing_charges" edge to the BillingCharge entity by IDs.
+func (_u *AccountUpdateOne) AddBillingChargeIDs(ids ...int64) *AccountUpdateOne {
+	_u.mutation.AddBillingChargeIDs(ids...)
+	return _u
+}
+
+// AddBillingCharges adds the "billing_charges" edges to the BillingCharge entity.
+func (_u *AccountUpdateOne) AddBillingCharges(v ...*BillingCharge) *AccountUpdateOne {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddBillingChargeIDs(ids...)
+}
+
+// AddBillingReservationIDs adds the "billing_reservations" edge to the BillingReservation entity by IDs.
+func (_u *AccountUpdateOne) AddBillingReservationIDs(ids ...int64) *AccountUpdateOne {
+	_u.mutation.AddBillingReservationIDs(ids...)
+	return _u
+}
+
+// AddBillingReservations adds the "billing_reservations" edges to the BillingReservation entity.
+func (_u *AccountUpdateOne) AddBillingReservations(v ...*BillingReservation) *AccountUpdateOne {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddBillingReservationIDs(ids...)
+}
+
+// AddBillingSubscriptionIDs adds the "billing_subscriptions" edge to the BillingSubscription entity by IDs.
+func (_u *AccountUpdateOne) AddBillingSubscriptionIDs(ids ...int64) *AccountUpdateOne {
+	_u.mutation.AddBillingSubscriptionIDs(ids...)
+	return _u
+}
+
+// AddBillingSubscriptions adds the "billing_subscriptions" edges to the BillingSubscription entity.
+func (_u *AccountUpdateOne) AddBillingSubscriptions(v ...*BillingSubscription) *AccountUpdateOne {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddBillingSubscriptionIDs(ids...)
 }
 
 // AddChannelBindingIDs adds the "channel_bindings" edge to the ChannelBinding entity by IDs.
@@ -2655,6 +3074,90 @@ func (_u *AccountUpdateOne) RemoveAutomations(v ...*Automation) *AccountUpdateOn
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveAutomationIDs(ids...)
+}
+
+// ClearBillingAdjustments clears all "billing_adjustments" edges to the BillingAdjustment entity.
+func (_u *AccountUpdateOne) ClearBillingAdjustments() *AccountUpdateOne {
+	_u.mutation.ClearBillingAdjustments()
+	return _u
+}
+
+// RemoveBillingAdjustmentIDs removes the "billing_adjustments" edge to BillingAdjustment entities by IDs.
+func (_u *AccountUpdateOne) RemoveBillingAdjustmentIDs(ids ...int64) *AccountUpdateOne {
+	_u.mutation.RemoveBillingAdjustmentIDs(ids...)
+	return _u
+}
+
+// RemoveBillingAdjustments removes "billing_adjustments" edges to BillingAdjustment entities.
+func (_u *AccountUpdateOne) RemoveBillingAdjustments(v ...*BillingAdjustment) *AccountUpdateOne {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveBillingAdjustmentIDs(ids...)
+}
+
+// ClearBillingCharges clears all "billing_charges" edges to the BillingCharge entity.
+func (_u *AccountUpdateOne) ClearBillingCharges() *AccountUpdateOne {
+	_u.mutation.ClearBillingCharges()
+	return _u
+}
+
+// RemoveBillingChargeIDs removes the "billing_charges" edge to BillingCharge entities by IDs.
+func (_u *AccountUpdateOne) RemoveBillingChargeIDs(ids ...int64) *AccountUpdateOne {
+	_u.mutation.RemoveBillingChargeIDs(ids...)
+	return _u
+}
+
+// RemoveBillingCharges removes "billing_charges" edges to BillingCharge entities.
+func (_u *AccountUpdateOne) RemoveBillingCharges(v ...*BillingCharge) *AccountUpdateOne {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveBillingChargeIDs(ids...)
+}
+
+// ClearBillingReservations clears all "billing_reservations" edges to the BillingReservation entity.
+func (_u *AccountUpdateOne) ClearBillingReservations() *AccountUpdateOne {
+	_u.mutation.ClearBillingReservations()
+	return _u
+}
+
+// RemoveBillingReservationIDs removes the "billing_reservations" edge to BillingReservation entities by IDs.
+func (_u *AccountUpdateOne) RemoveBillingReservationIDs(ids ...int64) *AccountUpdateOne {
+	_u.mutation.RemoveBillingReservationIDs(ids...)
+	return _u
+}
+
+// RemoveBillingReservations removes "billing_reservations" edges to BillingReservation entities.
+func (_u *AccountUpdateOne) RemoveBillingReservations(v ...*BillingReservation) *AccountUpdateOne {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveBillingReservationIDs(ids...)
+}
+
+// ClearBillingSubscriptions clears all "billing_subscriptions" edges to the BillingSubscription entity.
+func (_u *AccountUpdateOne) ClearBillingSubscriptions() *AccountUpdateOne {
+	_u.mutation.ClearBillingSubscriptions()
+	return _u
+}
+
+// RemoveBillingSubscriptionIDs removes the "billing_subscriptions" edge to BillingSubscription entities by IDs.
+func (_u *AccountUpdateOne) RemoveBillingSubscriptionIDs(ids ...int64) *AccountUpdateOne {
+	_u.mutation.RemoveBillingSubscriptionIDs(ids...)
+	return _u
+}
+
+// RemoveBillingSubscriptions removes "billing_subscriptions" edges to BillingSubscription entities.
+func (_u *AccountUpdateOne) RemoveBillingSubscriptions(v ...*BillingSubscription) *AccountUpdateOne {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveBillingSubscriptionIDs(ids...)
 }
 
 // ClearChannelBindings clears all "channel_bindings" edges to the ChannelBinding entity.
@@ -3146,6 +3649,9 @@ func (_u *AccountUpdateOne) sqlSave(ctx context.Context) (_node *Account, err er
 	if value, ok := _u.mutation.DisplayName(); ok {
 		_spec.SetField(account.FieldDisplayName, field.TypeString, value)
 	}
+	if value, ok := _u.mutation.BillingBalance(); ok {
+		_spec.SetField(account.FieldBillingBalance, field.TypeString, value)
+	}
 	if _u.mutation.AccountPreferencesCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2O,
@@ -3287,6 +3793,186 @@ func (_u *AccountUpdateOne) sqlSave(ctx context.Context) (_node *Account, err er
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(automation.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.BillingAdjustmentsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.BillingAdjustmentsTable,
+			Columns: []string{account.BillingAdjustmentsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(billingadjustment.FieldID, field.TypeInt64),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedBillingAdjustmentsIDs(); len(nodes) > 0 && !_u.mutation.BillingAdjustmentsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.BillingAdjustmentsTable,
+			Columns: []string{account.BillingAdjustmentsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(billingadjustment.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.BillingAdjustmentsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.BillingAdjustmentsTable,
+			Columns: []string{account.BillingAdjustmentsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(billingadjustment.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.BillingChargesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.BillingChargesTable,
+			Columns: []string{account.BillingChargesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(billingcharge.FieldID, field.TypeInt64),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedBillingChargesIDs(); len(nodes) > 0 && !_u.mutation.BillingChargesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.BillingChargesTable,
+			Columns: []string{account.BillingChargesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(billingcharge.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.BillingChargesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.BillingChargesTable,
+			Columns: []string{account.BillingChargesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(billingcharge.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.BillingReservationsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.BillingReservationsTable,
+			Columns: []string{account.BillingReservationsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(billingreservation.FieldID, field.TypeInt64),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedBillingReservationsIDs(); len(nodes) > 0 && !_u.mutation.BillingReservationsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.BillingReservationsTable,
+			Columns: []string{account.BillingReservationsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(billingreservation.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.BillingReservationsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.BillingReservationsTable,
+			Columns: []string{account.BillingReservationsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(billingreservation.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.BillingSubscriptionsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.BillingSubscriptionsTable,
+			Columns: []string{account.BillingSubscriptionsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(billingsubscription.FieldID, field.TypeInt64),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedBillingSubscriptionsIDs(); len(nodes) > 0 && !_u.mutation.BillingSubscriptionsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.BillingSubscriptionsTable,
+			Columns: []string{account.BillingSubscriptionsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(billingsubscription.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.BillingSubscriptionsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.BillingSubscriptionsTable,
+			Columns: []string{account.BillingSubscriptionsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(billingsubscription.FieldID, field.TypeInt64),
 			},
 		}
 		for _, k := range nodes {

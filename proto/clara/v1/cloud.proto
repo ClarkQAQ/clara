@@ -6,6 +6,7 @@ option go_package = "clara-cloud/internal/rpc/clara/v1;clarav1";
 
 import "clara/v1/account_security.proto";
 import "clara/v1/accounts.proto";
+import "clara/v1/billing.proto";
 import "clara/v1/resident.proto";
 import "clara/v1/preferences.proto";
 import "clara/v1/conversations.proto";
@@ -13,26 +14,27 @@ import "clara/v1/feedback.proto";
 import "clara/v1/integrations.proto";
 import "clara/v1/models.proto";
 import "clara/v1/observability.proto";
+import "clara/v1/runtime_settings.proto";
 import "clara/v1/workspace.proto";
 
 // CloudService 提供账号、会话、工作空间、集成和运维接口。
 service CloudService {
-  // GetClara 读取当前账号的常驻 Clara 状态，首次访问时初始化常驻会话。
+  // GetClara 读取当前账号的个人 Agent 状态，首次访问时初始化常驻会话。
   rpc GetClara(GetClaraRequest) returns (GetClaraResponse);
-  // SendClaraMessage 向常驻 Clara 发送或排队一条消息，返回消息与执行状态。
+  // SendClaraMessage 向个人 Agent 发送或排队一条消息，返回消息与执行状态。
   rpc SendClaraMessage(SendClaraMessageRequest) returns (SendClaraMessageResponse);
-  // GetClaraTimeline 分页读取常驻 Clara 的时间线、上下文操作和消息表态。
+  // GetClaraTimeline 分页读取个人 Agent 的时间线、上下文操作和消息表态。
   rpc GetClaraTimeline(GetClaraTimelineRequest) returns (GetClaraTimelineResponse);
-  // SetClaraMessageReaction 设置当前账号对常驻 Clara 消息的表态，传空字符串可撤销。
+  // SetClaraMessageReaction 设置当前账号对个人 Agent 消息的表态，传空字符串可撤销。
   rpc SetClaraMessageReaction(SetClaraMessageReactionRequest) returns (SetClaraMessageReactionResponse);
-  // WatchClara 从指定事件游标继续接收常驻 Clara 的时间线事件。
+  // WatchClara 从指定事件游标继续接收个人 Agent 的时间线事件。
   //
   // 每个数据帧承载 WatchClaraResponse，空消息为心跳。游标过期时重新读取时间线。
   // 订阅持续至客户端取消或服务端结束。
   rpc WatchClara(WatchClaraRequest) returns (stream WatchClaraResponse);
-  // StopClaraRun 停止常驻 Clara 的指定执行轮次或上下文操作。
+  // StopClaraRun 停止个人 Agent 的指定执行轮次或上下文操作。
   rpc StopClaraRun(StopClaraRunRequest) returns (StopClaraRunResponse);
-  // RewriteClaraContext 重写常驻 Clara 的工作上下文，操作可选择折叠或压缩。
+  // RewriteClaraContext 重写个人 Agent 的工作上下文，操作可选择折叠或压缩。
   rpc RewriteClaraContext(RewriteClaraContextRequest) returns (RewriteClaraContextResponse);
   // FoldConversation 折叠普通会话工作上下文中的较早交流，保留最近交流。
   rpc FoldConversation(FoldConversationRequest) returns (FoldConversationResponse);
@@ -130,15 +132,27 @@ service CloudService {
   rpc Logout(LogoutRequest) returns (LogoutResponse);
   // GetUsage 读取当前账号本月令牌用量、文件存储用量及配额。
   rpc GetUsage(GetUsageRequest) returns (GetUsageResponse);
+  // GetMyBillingOverview 读取当前账号的订阅、剩余额度比例和余额。
+  rpc GetMyBillingOverview(GetMyBillingOverviewRequest) returns (GetMyBillingOverviewResponse);
+  // ListMyRequestLogs 分页查询当前账号的模型请求用量和余额扣款。
+  rpc ListMyRequestLogs(ListMyRequestLogsRequest) returns (ListMyRequestLogsResponse);
+  // GetAccountBilling 读取指定账号的订阅、额度与余额。
+  //
+  // 需要管理员权限。
+  rpc GetAccountBilling(GetAccountBillingRequest) returns (GetAccountBillingResponse);
+  // UpdateAccountBilling 操作指定账号的订阅或调整余额。
+  //
+  // 需要管理员权限。
+  rpc UpdateAccountBilling(UpdateAccountBillingRequest) returns (UpdateAccountBillingResponse);
   // GetAccount 读取当前登录账号资料。
   rpc GetAccount(GetAccountRequest) returns (GetAccountResponse);
   // UpdateAccount 更新当前账号是否实时显示执行详情。
   rpc UpdateAccount(UpdateAccountRequest) returns (UpdateAccountResponse);
   // ListModels 列出当前账号可选的模型和推理档位。
   rpc ListModels(ListModelsRequest) returns (ListModelsResponse);
-  // SetConversationPresentation 更新普通会话或常驻 Clara 的外观和模型偏好。
+  // SetConversationPresentation 更新对话或个人 Agent 的名称、外观和模型偏好。
   rpc SetConversationPresentation(SetConversationPresentationRequest) returns (SetConversationPresentationResponse);
-  // ControlClara 暂停、重启或重置当前账号的常驻 Clara。
+  // ControlClara 暂停、重启或重置当前账号的个人 Agent。
   rpc ControlClara(ControlClaraRequest) returns (ControlClaraResponse);
   // ListConversations 列出当前账号可见的会话。
   rpc ListConversations(ListConversationsRequest) returns (ListConversationsResponse);
@@ -151,13 +165,13 @@ service CloudService {
   rpc WatchConversationWorkspace(WatchConversationWorkspaceRequest) returns (stream WatchConversationWorkspaceResponse);
   // MarkConversationRead 推进指定会话的已读回复位置。
   rpc MarkConversationRead(MarkConversationReadRequest) returns (MarkConversationReadResponse);
-  // CreateConversation 创建会话，可指定项目、临时状态和幂等键。也可获取或初始化账号的常驻 Clara 会话。
+  // CreateConversation 创建会话，可指定项目、临时状态和幂等键。也可获取或初始化账号的个人 Agent 会话。
   rpc CreateConversation(CreateConversationRequest) returns (CreateConversationResponse);
   // SaveTemporaryConversation 将临时普通会话保存为持久会话。
   rpc SaveTemporaryConversation(SaveTemporaryConversationRequest) returns (SaveTemporaryConversationResponse);
   // DiscardTemporaryConversation 丢弃临时普通会话。
   rpc DiscardTemporaryConversation(DiscardTemporaryConversationRequest) returns (DiscardTemporaryConversationResponse);
-  // UpdateConversation 更新会话名称、普通会话的归档状态或常驻 Clara 的详情显示设置。
+  // UpdateConversation 更新会话名称、普通会话的归档状态或个人 Agent 的详情显示设置。
   rpc UpdateConversation(UpdateConversationRequest) returns (UpdateConversationResponse);
   // SetConversationLocked 锁定或解锁普通会话。
   rpc SetConversationLocked(SetConversationLockedRequest) returns (SetConversationLockedResponse);
@@ -254,6 +268,11 @@ service CloudService {
   rpc GetSpeech(GetSpeechRequest) returns (GetSpeechResponse);
   // SetSpeech 更新当前账号的语音合成偏好。
   rpc SetSpeech(SetSpeechRequest) returns (SetSpeechResponse);
+  // StreamMessageSpeech 通过服务端流朗读账号可访问的助手消息。
+  //
+  // 每个数据帧承载 StreamMessageSpeechResponse。首帧同时携带采样率、音色缓存版本和 PCM，后续帧继续发送 PCM。
+  // 客户端应持续读取，直至 Connect 流结束，以确认完成或接收错误。
+  rpc StreamMessageSpeech(StreamMessageSpeechRequest) returns (stream StreamMessageSpeechResponse);
   // SynthesizeSpeech 按当前或指定的音色合成文本语音。
   rpc SynthesizeSpeech(SynthesizeSpeechRequest) returns (SynthesizeSpeechResponse);
   // ListAutomations 列出当前账号的自动化规则。
@@ -264,11 +283,11 @@ service CloudService {
   rpc DeleteAutomation(DeleteAutomationRequest) returns (DeleteAutomationResponse);
   // ListAutomationMessages 分页读取自动化规则的收件箱消息。
   rpc ListAutomationMessages(ListAutomationMessagesRequest) returns (ListAutomationMessagesResponse);
-  // AddAutomationMessage 向自动化收件箱添加消息并触发 Clara 处理。
+  // AddAutomationMessage 向自动化收件箱添加消息并触发 个人 Agent 处理。
   rpc AddAutomationMessage(AddAutomationMessageRequest) returns (AddAutomationMessageResponse);
   // MarkAutomationMessageRead 已弃用。仅校验自动化收件消息是否可访问。
   //
-  // 当前处理进度由 Clara 读取消息后自动更新，可通过 ListAutomationMessages 获取。
+  // 当前处理进度由 个人 Agent 读取消息后自动更新，可通过 ListAutomationMessages 获取。
   rpc MarkAutomationMessageRead(MarkAutomationMessageReadRequest) returns (MarkAutomationMessageReadResponse) {
     option deprecated = true;
   }
@@ -298,6 +317,14 @@ service CloudService {
   //
   // 需要管理员权限。
   rpc GetDiagnostics(GetDiagnosticsRequest) returns (GetDiagnosticsResponse);
+  // GetRuntimeSettings 读取站点当前的运行设置及修订号。
+  //
+  // 需要管理员权限。
+  rpc GetRuntimeSettings(GetRuntimeSettingsRequest) returns (GetRuntimeSettingsResponse);
+  // UpdateRuntimeSettings 按修订号保存运行设置，并返回完整设置。提供多个设置组时一并提交。
+  //
+  // 需要管理员权限。
+  rpc UpdateRuntimeSettings(UpdateRuntimeSettingsRequest) returns (UpdateRuntimeSettingsResponse);
   // GetAdminAccount 读取指定账号的资料。
   //
   // 需要管理员权限。

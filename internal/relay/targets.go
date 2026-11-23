@@ -31,23 +31,23 @@ func enabledKeys(channel Channel, selected string) []string {
 func (s *Service) targets(ctx context.Context, model Model) ([]routeTarget, error) {
 	var ordered []routeTarget
 	first := -1
-	channels := map[string]Channel{}
+	channels := map[string]*channelSnapshot{}
 	for offset := range model.Candidates {
 		index := (model.Active + offset) % len(model.Candidates)
 		candidate := model.Candidates[index]
 		var keys []string
-		if candidate.ChannelID != "" {
-			channel, ok := channels[candidate.ChannelID]
+		if id := candidate.ChannelID; id != "" {
+			channel, ok := channels[id]
 			if !ok {
 				var err error
-				channel, err = channelConfig(ctx, s.DB.Client, candidate.ChannelID)
+				channel, err = s.cachedChannel(ctx, id)
 				if err != nil && !ent.IsNotFound(err) {
 					return nil, err
 				}
-				channels[candidate.ChannelID] = channel
+				channels[id] = channel
 			}
-			if channel.Enabled {
-				keys = enabledKeys(channel, candidate.KeyID)
+			if channel != nil && channel.config.Enabled {
+				keys = enabledKeys(channel.config, candidate.KeyID)
 			}
 		}
 		if len(keys) == 0 {
@@ -96,8 +96,8 @@ func updateTarget(ctx context.Context, tx *ent.Tx, row *ent.ManagedModel, index 
 }
 
 func (s *Service) advanceTarget(ctx context.Context, id string, index int, keyID string, revision int64) (bool, error) {
-	updated := false
-	err := s.writeRouting(ctx, func(tx *ent.Tx) error {
+	var changed routingChange
+	err := s.writeRouting(ctx, &changed, func(tx *ent.Tx) error {
 		row, err := tx.ManagedModel.Query().Where(managedmodel.IDEQ(id), managedmodel.RevisionEQ(revision)).Only(ctx)
 		if ent.IsNotFound(err) {
 			return nil
@@ -108,15 +108,16 @@ func (s *Service) advanceTarget(ctx context.Context, id string, index int, keyID
 		if err := updateTarget(ctx, tx, row, index, keyID); err != nil {
 			return err
 		}
-		updated = true
+		changed.model = id
 		return nil
 	})
-	return updated, err
+	return changed.model != "", err
 }
 
 func (s *Service) SwitchTarget(ctx context.Context, actor audit.Actor, id string, index int, keyID string, revision int64) (Model, error) {
 	var value Model
-	err := s.writeRouting(ctx, func(tx *ent.Tx) error {
+	var changed routingChange
+	err := s.writeRouting(ctx, &changed, func(tx *ent.Tx) error {
 		row, err := tx.ManagedModel.Get(ctx, id)
 		if err != nil {
 			return err
@@ -155,6 +156,7 @@ func (s *Service) SwitchTarget(ctx context.Context, actor audit.Actor, id string
 		}
 		value.Active, value.ActiveKeyID = index, keyID
 		value.Revision++
+		changed.model = id
 		return audit.Record(ctx, tx, actor, "model.upstream.switch", id, before, map[string]any{"candidate": index, "key_id": keyID}, nil)
 	})
 	return value, err

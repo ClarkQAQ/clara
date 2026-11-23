@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowRight, Brain, ListEnd, Wrench } from 'lucide-react'
 import { api } from './api'
+import { isActiveContextOperation, isActiveTurn } from './agent-execution'
 import type { TurnFile } from './agent-turn-files'
 import { TooltipButton } from './tooltip'
 import { useReplyPlayback, type ReplyReveal } from './reply-playback'
@@ -10,7 +11,7 @@ import { QuestionHistory } from './agent-questions'
 import { isQuestionEvent, readQuestionResolution } from './question-events'
 import {
   BookOpenIcon, BranchIcon, CheckIcon, ChevronRightIcon, ClockIcon, CloseIcon, CopyIcon, DotsIcon, EditIcon,
-  GlobeIcon, RefreshIcon, RegenerateIcon, ReplyIcon, SearchIcon, SpeakerIcon, TerminalIcon, ThumbDownFilledIcon,
+  GlobeIcon, RefreshIcon, RegenerateIcon, ReplyIcon, SearchIcon, TerminalIcon, ThumbDownFilledIcon,
   ThumbDownIcon, ThumbUpFilledIcon, ThumbUpIcon,
 } from './openai-icons'
 import { MessageFeedback, TurnMode, type ChatMessage, type ContextOperation, type Event, type GetToolCallDetailsResponse, type Turn } from './rpc/clara/v1/conversations_pb'
@@ -20,10 +21,6 @@ type Report = (error: unknown) => void
 const MarkdownView = lazy(() => import('./markdown'))
 export function Markdown({ text, ...props }: React.ComponentProps<typeof MarkdownView>) {
   return <Suspense fallback={<p>{text}</p>}><MarkdownView text={text} {...props} /></Suspense>
-}
-
-export function isActiveTurn(turn: Turn) {
-  return turn.state === 'queued' || turn.state === 'running'
 }
 
 const toolCategories = {
@@ -179,10 +176,11 @@ function useElapsedTime(startedAt: bigint, finishedAt: bigint, running: boolean)
 }
 
 function TurnTime({ turn, expanded, toggle, waitingForQuestion }: {turn: Turn; expanded?: boolean; toggle?: () => void; waitingForQuestion?: boolean}) {
-  const elapsed = useElapsedTime(turn.startedAt, turn.finishedAt, turn.state === 'running' && !waitingForQuestion)
+  const elapsed = useElapsedTime(turn.startedAt, turn.finishedAt, (turn.state === 'running' && !waitingForQuestion) || turn.state === 'stopping')
   const duration = elapsed && '用时 ' + elapsed
   const status = turn.state === 'queued' ? '已加入队列'
     : turn.state === 'running' ? waitingForQuestion ? '等待回答' : '正在处理'
+    : turn.state === 'stopping' ? '正在停止'
     : turn.state === 'stopped' ? '已停止'
     : turn.state === 'failed' ? '执行失败'
     : turn.state === 'interrupted' ? '执行中断' : ''
@@ -196,17 +194,18 @@ function TurnTime({ turn, expanded, toggle, waitingForQuestion }: {turn: Turn; e
 }
 
 export function ContextOperationStatus({operation}: {operation: Pick<ContextOperation, 'action' | 'state' | 'startedAt' | 'finishedAt'>}) {
-  const running = operation.state === 'running'
+  const active = isActiveContextOperation(operation)
   const folding = operation.action === 'fold'
   const action = folding ? '折叠' : '压缩'
-  const elapsed = useElapsedTime(operation.startedAt, operation.finishedAt, running)
-  const status = running ? '正在' + action + '上下文' + (folding ? '' : ' · 可能需要几分钟')
+  const elapsed = useElapsedTime(operation.startedAt, operation.finishedAt, active)
+  const status = operation.state === 'running' ? '正在' + action + '上下文' + (folding ? '' : ' · 可能需要几分钟')
+    : operation.state === 'stopping' ? '正在停止' + action + '上下文'
     : operation.state === 'completed' ? '上下文已' + action
     : operation.state === 'stopped' ? '已停止' + action + '上下文'
     : operation.state === 'interrupted' ? action + '上下文已中断'
     : action + '上下文失败'
   return <section className="agent-turn context-operation" data-action={operation.action} data-state={operation.state} aria-label={action + '上下文'}>
-    {running && elapsed && <div className="turn-time">已处理 {elapsed}</div>}
+    {active && elapsed && <div className="turn-time">已处理 {elapsed}</div>}
     <div className="turn-process"><div className="turn-activity" role="status"><ListEnd aria-hidden="true" />{status}</div></div>
   </section>
 }
@@ -494,8 +493,8 @@ export function FeedbackAction({ value, busy, select }: FeedbackActionProps) {
   </MessageActionMenu>
 }
 
-export function MessageActions({ message, report, reply, branch, speak, speaking, feedback, regenerate, retrying }: {
-  message: ChatMessage; report: Report; reply?: () => void; branch?: () => void; speak?: () => void; speaking: boolean;
+export function MessageActions({ message, report, reply, branch, speechAction, feedback, regenerate, retrying }: {
+  message: ChatMessage; report: Report; reply?: () => void; branch?: () => void; speechAction?: ReactNode;
   feedback?: FeedbackActionProps; regenerate?: () => void; retrying?: boolean
 }) {
   const sent = new Date(Number(message.createdAt))
@@ -508,7 +507,7 @@ export function MessageActions({ message, report, reply, branch, speak, speaking
   return <div className="message-footer">
     {text && message.role !== 'attachment' && <CopyAction text={text} label="复制消息" tooltip={assistant ? '复制回复' : undefined} report={report} />}
     {assistant && !message.proposal && feedback && <FeedbackAction {...feedback} />}
-    {assistant && speak && <Action label="朗读" disabled={speaking} onClick={speak}><SpeakerIcon /></Action>}
+    {speechAction}
     <MessageActionMenu label="消息更多操作" tooltip="更多" menuLabel="消息操作" icon={<DotsIcon />} alignEnd={mine}>
       {close => <>
         <time dateTime={sent.toISOString()}>{date} {time}</time>

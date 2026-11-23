@@ -11,6 +11,7 @@ import {
   EditIcon, EyeIcon, EyeOffIcon, PauseIcon, PlayIcon, PlusIcon, RefreshIcon, TrashIcon,
 } from './openai-icons'
 import { dateLabel, EditDialog, field, Pager, PanelStatus, usePagination } from './panels'
+import { usePersonalAgentName } from './personal-agent-name'
 import { SidebarMenu, type SidebarMenuItem } from './sidebar-menu'
 import { TooltipButton } from './tooltip'
 import { AutomationSchema, type Automation, type AutomationMessage, type ListAutomationMessagesResponse } from './rpc/clara/v1/integrations_pb'
@@ -78,7 +79,7 @@ export function useAutomations(enabled: boolean, onDelete: (id: string) => void)
   const [items, setItems] = useState<Automation[]>([])
   const [busy, setBusy] = useState(false)
   const [confirmation, setConfirmation] = useState<ConfirmActionOptions>()
-  const [notice, setNotice] = useState<{ automationId: string; text: string }>()
+  const [queuedAutomation, setQueuedAutomation] = useState<string>()
   const pending = useRef(false)
   const runRequests = useRef(new Map<string, string>())
   const revision = useRef(0)
@@ -121,12 +122,12 @@ export function useAutomations(enabled: boolean, onDelete: (id: string) => void)
 
   function run(item: Automation) {
     return perform(async () => {
-      setNotice(undefined)
+      setQueuedAutomation(undefined)
       const requestId = runRequests.current.get(item.id) ?? crypto.randomUUID()
       runRequests.current.set(item.id, requestId)
       await api.runAutomationNow({ automationId: item.id, requestId })
       runRequests.current.delete(item.id)
-      setNotice({ automationId: item.id, text: '已加入 Clara 的执行队列。' })
+      setQueuedAutomation(item.id)
     })
   }
 
@@ -147,7 +148,7 @@ export function useAutomations(enabled: boolean, onDelete: (id: string) => void)
     })
   }
 
-  return { items, refresh, put, remove, toggle, run, busy, notice, confirmation, setConfirmation }
+  return { items, refresh, put, remove, toggle, run, busy, queuedAutomation, confirmation, setConfirmation }
 }
 
 export type AutomationStore = ReturnType<typeof useAutomations>
@@ -189,6 +190,7 @@ export function AutomationsPage({ item, draft, edit, close, pick, store }: {
   pick: (id: string) => void; store: AutomationStore;
 }) {
   const report = useErrorReporter()
+  const personalAgentName = usePersonalAgentName()
   const trigger = item?.trigger.case ?? 'cron'
   const imap = item?.trigger.case === 'imap' ? item.trigger.value : undefined
 
@@ -210,7 +212,7 @@ export function AutomationsPage({ item, draft, edit, close, pick, store }: {
             }}><TrashIcon /></TooltipButton>
         </div>
       </header>
-      {store.notice?.automationId === item.id && <div role="status" className="automation-notice">{store.notice.text}</div>}
+      {store.queuedAutomation === item.id && <div role="status" className="automation-notice">已加入 {personalAgentName} 的执行队列。</div>}
       <div className="automation-metadata">
         <div className="automation-meta-row"><span>任务内容</span><p>{item.prompt}</p></div>
         {trigger === 'cron' ? <>
@@ -319,11 +321,11 @@ function AutomationEditor({ draft, item, close, save, toggle, toggling }: {
             {kind === 'imap' && <>
               <label><span>IMAP 主机</span><input name="host" required value={host} onChange={event => setHost(event.target.value)} placeholder="imap.example.com" /></label>
               <label><span>账号</span><input name="username" autoComplete="off" required value={username} onChange={event => setUsername(event.target.value)} /></label>
-              <label><span>应用密码</span><input type="password" name="password" required={passwordRequired} autoComplete="new-password"
-                placeholder={passwordRequired ? '密码或应用专用密码' : '留空保留已保存的密码'} /></label>
+              <label><span>{passwordRequired ? '应用密码' : '应用密码（可选）'}</span>
+                <input type="password" name="password" required={passwordRequired} autoComplete="new-password"
+                  placeholder="密码或应用专用密码" /></label>
             </>}
           </div>
-          {kind === 'inbox' && <p className="subtle">保存后会生成收件地址和令牌，外部系统可通过 HTTP 发送消息。</p>}
           {kind === 'imap' && <Disclosure title="高级" className="automation-advanced">
             <div className="automation-editor-group">
               <label><span>端口</span><input name="port" type="number" min={1} max={65535} required value={port}
@@ -554,13 +556,19 @@ function AutomationMessages({ item, refreshAutomation }: {
   item: Automation; refreshAutomation?: () => Promise<void>;
 }) {
   const report = useErrorReporter()
+  const personalAgentName = usePersonalAgentName()
   const pagination = usePagination(0n)
   const panel = useAutomationInbox(item.id, pagination.cursor)
   const [open, setOpen] = useState('')
   const [add, setAdd] = useState(false)
   const [removed, setRemoved] = useState<ReadonlySet<string>>(() => new Set())
   const [confirmation, setConfirmation] = useState<ConfirmActionOptions>()
-  const [notice, setNotice] = useState('')
+  const [notice, setNotice] = useState<'added' | 'removed' | 'canceled'>()
+  const noticeText = {
+    added: `消息已添加，并加入 ${personalAgentName} 的执行队列。`,
+    removed: '消息已删除。',
+    canceled: '消息已删除，待执行任务已取消。',
+  }
   const messages = panel.data?.messages.filter(message => !removed.has(message.id)) ?? []
 
   function refresh(checkRule = false) {
@@ -572,14 +580,14 @@ function AutomationMessages({ item, refreshAutomation }: {
   function remove(message: AutomationMessage) {
     setConfirmation({
       title: '删除消息',
-      description: '删除「' + messageSubject(message) + '」后，尚未交给 Clara 的执行将取消。已经交给 Clara 的执行将继续。',
+      description: `删除「${messageSubject(message)}」后，尚未交给 ${personalAgentName} 的执行将取消。已经交给 ${personalAgentName} 的执行将继续。`,
       label: '删除消息',
       danger: true,
       run: async () => {
         const result = await api.deleteAutomationMessage({ automationId: item.id, messageId: message.id })
         setRemoved(previous => new Set(previous).add(message.id))
         setOpen(previous => previous === message.id ? '' : previous)
-        setNotice(result.deliveryCancelled ? '消息已删除，待执行任务已取消。' : '消息已删除。')
+        setNotice(result.deliveryCancelled ? 'canceled' : 'removed')
       },
     })
   }
@@ -594,7 +602,7 @@ function AutomationMessages({ item, refreshAutomation }: {
           onClick={() => setAdd(true)}><PlusIcon />添加消息</button>
       </div>
     </header>
-    {notice && <p role="status" className="automation-notice">{notice}</p>}
+    {notice && <p role="status" className="automation-notice">{noticeText[notice]}</p>}
     {(panel.error || !panel.data) && <PanelStatus {...panel} />}
     {panel.data && <>
       {messages.length ? <>
@@ -608,7 +616,7 @@ function AutomationMessages({ item, refreshAutomation }: {
       <Pager previous={pagination.previous} next={panel.data.nextBefore ? () => pagination.next(panel.data!.nextBefore) : undefined} />
     </>}
     {add && <AddMessageDialog automationId={item.id} close={() => setAdd(false)} added={() => {
-      setNotice('消息已添加，并加入 Clara 的执行队列。')
+      setNotice('added')
       refresh()
     }} />}
     {confirmation && <ConfirmAction action={confirmation} close={() => setConfirmation(undefined)} />}

@@ -121,8 +121,8 @@ func (e *EmailChanges) Begin(ctx context.Context, authorization, newEmail string
 	if err != nil {
 		return EmailChangeInfo{}, err
 	}
-	body := "你的 Clara Cloud 邮箱换绑验证码为 " + code + "。验证码在 10 分钟内有效。\r\n\r\n如果你没有发起此请求，可以忽略这封邮件。\r\n"
-	if err := e.send(ctx, newEmail, "Clara Cloud 邮箱换绑验证码", body); err != nil {
+	body := "你的 Clara 邮箱换绑验证码为 " + code + "。验证码在 10 分钟内有效。\r\n\r\n如果你没有发起此请求，可以忽略这封邮件。\r\n"
+	if err := e.send(ctx, newEmail, "Clara 邮箱换绑验证码", body); err != nil {
 		return EmailChangeInfo{}, ErrEmailChangeDelivery
 	}
 	err = e.auth.DB.Write(ctx, func(tx *ent.Tx) error {
@@ -233,8 +233,8 @@ func (e *EmailChanges) DeliverNotifications(ctx context.Context) error {
 		if claimed == 0 {
 			continue
 		}
-		body := "你的 Clara Cloud 账号邮箱已变更。\r\n\r\n如果这不是你的操作，请联系站点管理员。\r\n"
-		if err := e.send(ctx, row.OldEmail, "Clara Cloud 账号邮箱已变更", body); err != nil {
+		body := "你的 Clara 账号邮箱已变更。\r\n\r\n如果这不是你的操作，请联系站点管理员。\r\n"
+		if err := e.send(ctx, row.OldEmail, "Clara 账号邮箱已变更", body); err != nil {
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}

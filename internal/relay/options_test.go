@@ -1,7 +1,6 @@
 package relay
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"testing"
@@ -9,12 +8,14 @@ import (
 
 func TestDiscoveredOptionsPageAndOwner(t *testing.T) {
 	var service Service
-	ctx := context.Background()
+	t.Cleanup(service.Close)
+	ctx := t.Context()
 	models := make([]string, 130)
 	for i := range models {
 		models[i] = fmt.Sprintf("fixture-%03d", i)
 	}
 	key := service.RememberDiscovery("owner", models)
+	models[1] = "changed after saving"
 	first, total, err := service.RoutingOptions(ctx, "owner", "discovery", key, "", 1000, 0, []string{"fixture-000"})
 	if err != nil || total != 129 || len(first) != 100 || first[0].Value != "fixture-001" {
 		t.Fatalf("first page: %d %d %v", len(first), total, err)

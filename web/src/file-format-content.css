@@ -1,0 +1,119 @@
+.file-format-text,
+.file-format-text-editor,
+.file-format-markdown {
+  min-width: 0;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+
+.file-format-text,
+.file-format-text-editor {
+  margin: 0;
+  font-family: var(--mono, monospace);
+  font-size: var(--code-size, 12px);
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+
+.file-format-text-editor {
+  width: 100%;
+  min-height: min(46vh, 360px);
+  resize: vertical;
+}
+
+.file-format-markdown pre { overflow: auto; }
+.file-format-markdown table { display: block; overflow: auto; }
+
+.file-format-word {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px;
+  background: var(--base);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+
+.file-format-word p {
+  margin: 0;
+  min-height: 1lh;
+  white-space: pre-wrap;
+}
+
+.file-format-word-heading { font-weight: 650; }
+.file-format-word-heading:is([aria-level='1'], [aria-level='2']) { font-size: 1.3em; }
+.file-format-word-bold { font-weight: 650; }
+.file-format-word-italic { font-style: italic; }
+.file-format-word-input { width: 100%; }
+
+.file-format-table-scroll {
+  max-width: 100%;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.file-format-grid,
+.file-format-word-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: start;
+}
+
+.file-format-grid :is(th, td),
+.file-format-word-table td {
+  padding: 8px;
+  border-inline-end: 1px solid var(--line);
+  border-block-end: 1px solid var(--line);
+  vertical-align: top;
+  text-align: start;
+}
+
+.file-format-grid :is(th, td):last-child,
+.file-format-word-table td:last-child { border-inline-end: 0; }
+.file-format-grid tbody tr:last-child :is(th, td),
+.file-format-word-table tr:last-child td { border-block-end: 0; }
+
+.file-format-grid :is(th, thead td) {
+  background: var(--panel);
+  color: var(--text-secondary);
+}
+
+.file-format-grid tbody td {
+  min-width: 104px;
+  max-width: 320px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.file-format-grid textarea {
+  display: block;
+  width: 100%;
+  min-width: 88px;
+  padding: 4px 6px;
+  resize: vertical;
+}
+
+.file-format-sheet { max-width: 100%; }
+.file-format-grid-pages,
+.file-format-pagination {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.file-format-grid-pages { flex-wrap: wrap; justify-content: end; }
+.file-format-pagination { justify-content: center; }
+
+.file-format-pagination .icon {
+  display: grid;
+  place-items: center;
+  min-width: 36px;
+  min-height: 36px;
+}
+
+.file-format-pagination svg { width: 16px; height: 16px; }
+.file-format-pagination span { min-width: 5ch; text-align: center; }
+.file-format-pdf { display: grid; justify-items: center; gap: 8px; min-width: 0; }
+.file-format-pdf canvas { width: 100%; height: auto; max-width: 920px; background: white; }

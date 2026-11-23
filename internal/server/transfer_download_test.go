@@ -160,6 +160,7 @@ func TestTransferDownloadRedirectAndHead(t *testing.T) {
 	var mu sync.Mutex
 	objects := make(map[string][]byte)
 	var getCount int
+	var storageRanges []string
 	storage := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
 		defer mu.Unlock()
@@ -170,6 +171,11 @@ func TestTransferDownloadRedirectAndHead(t *testing.T) {
 			if !exists {
 				w.WriteHeader(http.StatusNotFound)
 				_, _ = io.WriteString(w, "<Error><Code>NoSuchKey</Code></Error>")
+				return
+			}
+			if value := r.Header.Get("Range"); value != "" {
+				storageRanges = append(storageRanges, value)
+				http.ServeContent(w, r, "file", time.Time{}, bytes.NewReader(body))
 				return
 			}
 			_, _ = w.Write(body)
@@ -243,6 +249,34 @@ func TestTransferDownloadRedirectAndHead(t *testing.T) {
 			t.Fatalf("%s response = %d %q %v", test.header, response.Code, response.Body, response.Header())
 		}
 	}
+	t.Run("preview reads only sampled and requested object bytes", func(t *testing.T) {
+		const mediaName = "/movie.mp4"
+		mediaBytes := []byte("\x00\x00\x00\x18ftypisom\x00\x00\x00\x00" + strings.Repeat("a", 1024) + "last")
+		if err := fixture.app.Blobs.Write(t.Context(), "one", mediaName, mediaBytes, 0600, false, false); err != nil {
+			t.Fatal(err)
+		}
+		mu.Lock()
+		before := getCount
+		mu.Unlock()
+		media := prepareTestDownload(t, fixture, "one", `{"target":{"kind":"file","path":"/movie.mp4"},"purpose":"preview"}`)
+		if media.ContentType != "video/mp4" || media.Size != int64(len(mediaBytes)) {
+			t.Fatalf("preview metadata: %+v", media)
+		}
+		request := httptest.NewRequest(http.MethodGet, media.URL, nil).WithContext(t.Context())
+		request.Header.Set("Range", "bytes=-4")
+		response := httptest.NewRecorder()
+		fixture.app.Handler(cfg).ServeHTTP(response, request)
+		if response.Code != http.StatusPartialContent || response.Body.String() != "last" || response.Header().Get("Content-Type") != "video/mp4" || response.Header().Get("Location") != "" {
+			t.Fatalf("S3 preview response = %d %q %v", response.Code, response.Body, response.Header())
+		}
+		mu.Lock()
+		gets := getCount - before
+		ranges := append([]string(nil), storageRanges...)
+		mu.Unlock()
+		if gets != 2 || len(ranges) != 2 || ranges[0] != "bytes=0-511" || ranges[1] != "bytes=1040-1043" {
+			t.Fatalf("S3 preview issued %d GETs, ranges %v", gets, ranges)
+		}
+	})
 	mu.Lock()
 	objects["/fixture/private/"+transfer.Revision] = []byte("corrupt")
 	mu.Unlock()

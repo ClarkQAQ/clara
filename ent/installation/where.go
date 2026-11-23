@@ -68,6 +68,11 @@ func ConversationFilesMigrated(v bool) predicate.Installation {
 	return predicate.Installation(sql.FieldEQ(FieldConversationFilesMigrated, v))
 }
 
+// BillingCurrency applies equality check predicate on the "billing_currency" field. It's identical to BillingCurrencyEQ.
+func BillingCurrency(v string) predicate.Installation {
+	return predicate.Installation(sql.FieldEQ(FieldBillingCurrency, v))
+}
+
 // ConversationFilesMigratedEQ applies the EQ predicate on the "conversation_files_migrated" field.
 func ConversationFilesMigratedEQ(v bool) predicate.Installation {
 	return predicate.Installation(sql.FieldEQ(FieldConversationFilesMigrated, v))
@@ -76,6 +81,71 @@ func ConversationFilesMigratedEQ(v bool) predicate.Installation {
 // ConversationFilesMigratedNEQ applies the NEQ predicate on the "conversation_files_migrated" field.
 func ConversationFilesMigratedNEQ(v bool) predicate.Installation {
 	return predicate.Installation(sql.FieldNEQ(FieldConversationFilesMigrated, v))
+}
+
+// BillingCurrencyEQ applies the EQ predicate on the "billing_currency" field.
+func BillingCurrencyEQ(v string) predicate.Installation {
+	return predicate.Installation(sql.FieldEQ(FieldBillingCurrency, v))
+}
+
+// BillingCurrencyNEQ applies the NEQ predicate on the "billing_currency" field.
+func BillingCurrencyNEQ(v string) predicate.Installation {
+	return predicate.Installation(sql.FieldNEQ(FieldBillingCurrency, v))
+}
+
+// BillingCurrencyIn applies the In predicate on the "billing_currency" field.
+func BillingCurrencyIn(vs ...string) predicate.Installation {
+	return predicate.Installation(sql.FieldIn(FieldBillingCurrency, vs...))
+}
+
+// BillingCurrencyNotIn applies the NotIn predicate on the "billing_currency" field.
+func BillingCurrencyNotIn(vs ...string) predicate.Installation {
+	return predicate.Installation(sql.FieldNotIn(FieldBillingCurrency, vs...))
+}
+
+// BillingCurrencyGT applies the GT predicate on the "billing_currency" field.
+func BillingCurrencyGT(v string) predicate.Installation {
+	return predicate.Installation(sql.FieldGT(FieldBillingCurrency, v))
+}
+
+// BillingCurrencyGTE applies the GTE predicate on the "billing_currency" field.
+func BillingCurrencyGTE(v string) predicate.Installation {
+	return predicate.Installation(sql.FieldGTE(FieldBillingCurrency, v))
+}
+
+// BillingCurrencyLT applies the LT predicate on the "billing_currency" field.
+func BillingCurrencyLT(v string) predicate.Installation {
+	return predicate.Installation(sql.FieldLT(FieldBillingCurrency, v))
+}
+
+// BillingCurrencyLTE applies the LTE predicate on the "billing_currency" field.
+func BillingCurrencyLTE(v string) predicate.Installation {
+	return predicate.Installation(sql.FieldLTE(FieldBillingCurrency, v))
+}
+
+// BillingCurrencyContains applies the Contains predicate on the "billing_currency" field.
+func BillingCurrencyContains(v string) predicate.Installation {
+	return predicate.Installation(sql.FieldContains(FieldBillingCurrency, v))
+}
+
+// BillingCurrencyHasPrefix applies the HasPrefix predicate on the "billing_currency" field.
+func BillingCurrencyHasPrefix(v string) predicate.Installation {
+	return predicate.Installation(sql.FieldHasPrefix(FieldBillingCurrency, v))
+}
+
+// BillingCurrencyHasSuffix applies the HasSuffix predicate on the "billing_currency" field.
+func BillingCurrencyHasSuffix(v string) predicate.Installation {
+	return predicate.Installation(sql.FieldHasSuffix(FieldBillingCurrency, v))
+}
+
+// BillingCurrencyEqualFold applies the EqualFold predicate on the "billing_currency" field.
+func BillingCurrencyEqualFold(v string) predicate.Installation {
+	return predicate.Installation(sql.FieldEqualFold(FieldBillingCurrency, v))
+}
+
+// BillingCurrencyContainsFold applies the ContainsFold predicate on the "billing_currency" field.
+func BillingCurrencyContainsFold(v string) predicate.Installation {
+	return predicate.Installation(sql.FieldContainsFold(FieldBillingCurrency, v))
 }
 
 // And groups predicates with the AND operator between them.

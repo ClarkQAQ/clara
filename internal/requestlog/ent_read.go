@@ -3,6 +3,7 @@ package requestlog
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"slices"
 	"time"
 
@@ -14,7 +15,11 @@ import (
 )
 
 func filteredEntLogs(query *ent.RequestLogQuery, filter Filter) *ent.RequestLogQuery {
-	query.Where(requestlog.FinishedAtGT(0), requestlog.CreatedAtGTE(filter.From))
+	return filterEntLogs(query.Where(requestlog.FinishedAtGT(0)), filter)
+}
+
+func filterEntLogs(query *ent.RequestLogQuery, filter Filter) *ent.RequestLogQuery {
+	query.Where(requestlog.CreatedAtGTE(filter.From))
 	if filter.Until != 0 {
 		query.Where(requestlog.CreatedAtLT(filter.Until))
 	}
@@ -27,6 +32,14 @@ func filteredEntLogs(query *ent.RequestLogQuery, filter Filter) *ent.RequestLogQ
 	if filter.State != "" {
 		query.Where(requestlog.StateEQ(filter.State))
 	}
+	switch filter.Source {
+	case "agent":
+		query.Where(requestlog.ProtocolEQ("agent"))
+	case "api":
+		query.Where(requestlog.ProtocolIn(apiProtocols...))
+	case "other":
+		query.Where(requestlog.ProtocolNEQ("agent"), requestlog.ProtocolNotIn(apiProtocols...))
+	}
 	return query
 }
 
@@ -35,7 +48,8 @@ func entEntry(row *ent.RequestLog) (Entry, error) {
 		Sequence: row.ID, Account: row.AccountID, AccountName: row.AccountName, InboundProtocol: row.InboundProtocol,
 		TPS: row.Tps, Alias: row.Alias, Protocol: row.Protocol, State: row.State, Status: int(row.Status),
 		Started: row.CreatedAt, Finished: row.FinishedAt, Attempts: row.Attempts, Usage: row.Usage,
-		PriceVersion: row.PriceVersion, Price: row.Price,
+		PriceVersion: row.PriceVersion, Price: row.Price, PriceName: row.PriceName, BillingCurrency: row.BillingCurrency,
+		Amount: row.Amount, BalanceAmount: row.BalanceAmount,
 	}
 	if len(row.Upstream) != 0 {
 		err := json.Unmarshal(row.Upstream, &entry.Upstream)
@@ -66,19 +80,41 @@ func entEntries(rows []*ent.RequestLog) ([]Entry, error) {
 	return entries, nil
 }
 
-func (s Store) Snapshot(ctx context.Context, filter Filter, before int64) (out Snapshot, err error) {
-	err = s.DB.Read(ctx, func(tx *ent.Tx) error {
-		settings, err := tx.RequestSetting.Get(ctx, 1)
-		if err != nil {
-			return err
-		}
-		latest, err := tx.RequestChange.Query().Order(requestchange.ByID(entsql.OrderDesc())).FirstID(ctx)
-		if err != nil && !ent.IsNotFound(err) {
-			return err
-		}
-		out.Cursor = max(settings.CursorFloor, latest)
+func (s Store) Snapshot(ctx context.Context, filter Filter, before int64) (Snapshot, error) {
+	return s.snapshot(ctx, filter, before, false)
+}
 
-		running, err := tx.RequestLog.Query().Where(requestlog.FinishedAtEQ(0)).Order(requestlog.ByID(entsql.OrderDesc())).All(ctx)
+func (s Store) SnapshotAccount(ctx context.Context, account string, filter Filter, before int64) (Snapshot, error) {
+	if account == "" {
+		return Snapshot{}, errors.New("请求日志查询缺少账号")
+	}
+	filter.Account = account
+	return s.snapshot(ctx, filter, before, true)
+}
+
+var accountLogFields = []string{
+	requestlog.FieldID, requestlog.FieldAccountID, requestlog.FieldAlias, requestlog.FieldProtocol,
+	requestlog.FieldState, requestlog.FieldCreatedAt, requestlog.FieldFinishedAt, requestlog.FieldUsage,
+	requestlog.FieldBalanceAmount, requestlog.FieldBillingCurrency,
+}
+
+func (s Store) snapshot(ctx context.Context, filter Filter, before int64, accountOnly bool) (out Snapshot, err error) {
+	err = s.DB.Read(ctx, func(tx *ent.Tx) error {
+		runningQuery := tx.RequestLog.Query().Where(requestlog.FinishedAtEQ(0))
+		if accountOnly {
+			filterEntLogs(runningQuery, filter).Select(accountLogFields...)
+		} else {
+			settings, err := tx.RequestSetting.Get(ctx, 1)
+			if err != nil {
+				return err
+			}
+			latest, err := tx.RequestChange.Query().Order(requestchange.ByID(entsql.OrderDesc())).FirstID(ctx)
+			if err != nil && !ent.IsNotFound(err) {
+				return err
+			}
+			out.Cursor = max(settings.CursorFloor, latest)
+		}
+		running, err := runningQuery.Order(requestlog.ByID(entsql.OrderDesc())).All(ctx)
 		if err != nil {
 			return err
 		}
@@ -88,6 +124,9 @@ func (s Store) Snapshot(ctx context.Context, filter Filter, before int64) (out S
 		}
 		query := filteredEntLogs(tx.RequestLog.Query(), filter)
 		page := query.Clone().Order(requestlog.ByID(entsql.OrderDesc())).Limit(51)
+		if accountOnly {
+			page.Select(accountLogFields...)
+		}
 		if before != 0 {
 			page.Where(requestlog.IDLT(before))
 		}

@@ -143,7 +143,7 @@ type KnowledgeSpacesServiceClient interface {
 	ListMembers(context.Context, *connect.Request[v1.KnowledgeSpaceKey]) (*connect.Response[v1.ListKnowledgeMembersResponse], error)
 	// ListInvitations 列出当前账号收到的站内邀请。
 	ListInvitations(context.Context, *connect.Request[v1.ListKnowledgeSpacesRequest]) (*connect.Response[v1.ListKnowledgeInvitationsResponse], error)
-	// InviteMember 按邮箱邀请已注册的 Clara 账号。
+	// InviteMember 按邮箱邀请已注册的账号。
 	InviteMember(context.Context, *connect.Request[v1.InviteKnowledgeMemberRequest]) (*connect.Response[v1.KnowledgeMember], error)
 	// RespondToInvite 接受或拒绝一份站内邀请。
 	RespondToInvite(context.Context, *connect.Request[v1.RespondToKnowledgeInviteRequest]) (*connect.Response[v1.KnowledgeEmpty], error)
@@ -564,7 +564,7 @@ type KnowledgeSpacesServiceHandler interface {
 	ListMembers(context.Context, *connect.Request[v1.KnowledgeSpaceKey]) (*connect.Response[v1.ListKnowledgeMembersResponse], error)
 	// ListInvitations 列出当前账号收到的站内邀请。
 	ListInvitations(context.Context, *connect.Request[v1.ListKnowledgeSpacesRequest]) (*connect.Response[v1.ListKnowledgeInvitationsResponse], error)
-	// InviteMember 按邮箱邀请已注册的 Clara 账号。
+	// InviteMember 按邮箱邀请已注册的账号。
 	InviteMember(context.Context, *connect.Request[v1.InviteKnowledgeMemberRequest]) (*connect.Response[v1.KnowledgeMember], error)
 	// RespondToInvite 接受或拒绝一份站内邀请。
 	RespondToInvite(context.Context, *connect.Request[v1.RespondToKnowledgeInviteRequest]) (*connect.Response[v1.KnowledgeEmpty], error)

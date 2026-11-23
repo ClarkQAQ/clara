@@ -4,14 +4,16 @@ import { useErrorReporter } from './error-provider'
 import { Switch } from './form-controls'
 import { adminNav, type AdminSection } from './admin-route'
 import { AdminFeedback } from './admin-feedback'
+import { AccountBillingDialog } from './admin-account-billing'
 import { Channels, Models } from './admin-models'
 import { Audit, Requests } from './admin-logs'
+import { AdminRuntimeSettings } from './admin-runtime-settings'
 import { CopyIcon, PlusIcon } from './openai-icons'
 import type { Account } from './rpc/clara/v1/accounts_pb'
 import { DataTable, dateLabel, EditDialog, field, Filters, Pager, PanelStatus, TimeRange, timeValue, usePagination, usePanel } from './panels'
 import { Dialog, formatBytes } from './workspace'
 
-const panels={accounts:Accounts,channels:Channels,models:Models,requests:Requests,feedback:AdminFeedback,audit:Audit,diagnostics:Diagnostics}
+const panels={accounts:Accounts,channels:Channels,models:Models,requests:Requests,feedback:AdminFeedback,audit:Audit,settings:AdminRuntimeSettings,diagnostics:Diagnostics}
 
 export function AdminPage({section,currentAccount,onAccount}: {section:AdminSection;currentAccount:string;onAccount:(account:Account)=>void}) {
   const title=adminNav.find(([key])=>key===section)?.[1]
@@ -33,6 +35,7 @@ function Accounts({currentAccount,onAccount}: {currentAccount:string;onAccount:(
     from:filter.from,until:filter.until,oldestFirst:filter.oldestFirst,cursor:page.cursor,
   },{signal}),[version,page.cursor].join(':'))
   const [edit,setEdit]=useState<Account|'new'>()
+  const [billing,setBilling]=useState<Account>()
   const [remove,setRemove]=useState<Account>()
   const [link,setLink]=useState<{url:string;expires:bigint}>()
   const [copying,setCopying]=useState(false)
@@ -76,11 +79,13 @@ function Accounts({currentAccount,onAccount}: {currentAccount:string;onAccount:(
       account.admin?'管理员':'普通账号',account.disabled?'已停用':'已启用',dateLabel(account.createdAt),
       <div className="panel-actions">
         <button className="chip" onClick={()=>setEdit(account)}>编辑</button>
+        <button className="chip" onClick={()=>setBilling(account)}>订阅与余额</button>
         <button className="chip" disabled={account.disabled || issuing} onClick={()=>void createLink(account)}>登录链接</button>
         {account.id!==currentAccount && <button className="chip danger" onClick={()=>setRemove(account)}>删除</button>}
       </div>,
     ]}))} />}
     <Pager previous={page.previous} next={panel.data?.nextCursor?()=>page.next(panel.data!.nextCursor):undefined} />
+    {billing && <AccountBillingDialog accountId={billing.id} label={billing.displayName || billing.email} close={()=>setBilling(undefined)} />}
     {edit && <EditDialog title={edit==='new'?'新建账号':'编辑账号'} close={()=>setEdit(undefined)} save={async data=>{
       const email=field(data,'email'), password=String(data.get('password')??'')
       const result=edit==='new'?await api.createAccount({email,password}):await api.editAccount({
@@ -92,7 +97,7 @@ function Accounts({currentAccount,onAccount}: {currentAccount:string;onAccount:(
       <label>账号邮箱<input name="email" type="email" required defaultValue={edit==='new'?'':edit.email} /></label>
       <label>{edit==='new'?'初始密码':'新密码（可选）'}<input name="password" type="password" required={edit==='new'} minLength={10} autoComplete="new-password" /></label>
       {edit!=='new' && <>
-        <label>显示名称<input name="displayName" placeholder="留空时显示邮箱" defaultValue={edit.displayName} /></label>
+        <label>显示名称<input name="displayName" defaultValue={edit.displayName} /></label>
         <Switch label="管理员权限" name="admin" defaultChecked={edit.admin} />
         <Switch label="启用账号" name="enabled" defaultChecked={!edit.disabled} />
       </>}

@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import {
   Book, Brain, Briefcase, ChartNoAxesColumn, ChevronLeft, Code, Coins, Dumbbell, FlaskConical, Flower2,
-  Gift, Globe, GraduationCap, Heart, Languages, Lightbulb, Medal, Music, Notebook, Palette, PawPrint,
+  Gift, Globe, GraduationCap, Heart, Languages, Medal, Music, Notebook, Palette, PawPrint,
   Pencil, PenTool, Plane, Popcorn, Puzzle, Scale, Scissors, Search, Stethoscope, Terminal, Wrench,
 } from 'lucide-react'
 import { FloatingOptions } from './dropdown'
@@ -147,9 +147,6 @@ export function ProjectSettingsDialog({ project, close, save, remove, report, bu
         <button type="button" className="chip" aria-describedby={pickerId + '-folder'} disabled={busy}
           onClick={() => setShowFolders(true)}><FolderIcon aria-hidden="true" />{folderPath || '选择文件夹'}</button>
       </div>
-      {!project && <p className="project-settings-tip"><Lightbulb aria-hidden="true" />
-        创建项目后，可以在项目设置中添加项目规则。
-      </p>}
       {project && <ProjectKnowledgeSources value={value.knowledgeSources.spaceIds} disabled={busy}
         change={spaceIds => setValue({...value,knowledgeSources:{spaceIds}})} />}
       <div className="project-settings-actions">
@@ -161,7 +158,7 @@ export function ProjectSettingsDialog({ project, close, save, remove, report, bu
       </div>
     </form>
     {project && <MarkdownSettingsEditor key={project.id} resource="project-instructions" project={project.id}
-      title="项目 AGENTS.md" hint="为项目中的对话设置专用规则。保存项目规则后，后续对话会读取此文件。"
+      title="项目 AGENTS.md"
       placeholder="写下 Agent 在此项目中应遵循的规则" saveLabel="保存项目规则" disabled={busy} />}
     {showFolders && <ProjectFolderPicker close={() => setShowFolders(false)} report={report} pick={folder => {
       setFolderPath(folder.path)
@@ -246,8 +243,7 @@ function ProjectKnowledgeSources({value,change,disabled}: {value:string[];change
     else if (value.length < 10) change([...value,id])
   }
   return <fieldset className="project-knowledge-sources" disabled={disabled}>
-    <legend>项目知识库</legend>
-    <p className="subtle">优先参考选中的资料空间。Agent 仍可使用账号有权限的其他空间。</p>
+    <legend>优先参考的资料空间</legend>
     <div className="project-knowledge-options">
       {visible.map(space => <label key={space.id}><input type="checkbox" checked={value.includes(space.id)}
         disabled={value.length >= 10 && !value.includes(space.id)} onChange={() => toggle(space.id)} />{space.name}</label>)}

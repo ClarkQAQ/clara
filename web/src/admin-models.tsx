@@ -3,6 +3,8 @@ import { ArrowDown } from 'lucide-react'
 import { api } from './api'
 import { useErrorReporter } from './error-provider'
 import { isFormError } from './errors'
+import { ModelPriceEditor } from './admin-model-pricing'
+import { createModelPriceDraft, modelPriceInput } from './admin-model-pricing-values'
 import { ChipSelect, RoundedTextarea, Switch } from './form-controls'
 import { AsyncSelect, type LoadOptions } from './dropdown'
 import { CredentialLine, type CredentialDraft } from './credential-line'
@@ -130,7 +132,7 @@ function ChannelEditor({value,close,refresh}: {value?:ModelChannel;close:()=>voi
       {parameters && <label>自定义 JSON 参数<RoundedTextarea name="parameters" rows={3} spellCheck={false} placeholder={'{"temperature": 0.7}'} /></label>}
     </details>
     <section className="config-section">
-      <div className="config-heading"><div><h3>可用模型</h3><small>拉取后选择要启用的模型，也可手动输入 ID。</small></div>
+      <div className="config-heading"><h3>可用模型</h3>
         <button type="button" className="chip" disabled={loading} onClick={event=>void discover(event.currentTarget.form)}><DownloadIcon />{loading?'正在拉取…':'拉取模型'}</button></div>
       {catalogError && <p className="error" role="alert">{catalogError}</p>}
       <ChipSelect label="可用上游模型" value={models} change={setModels} placeholder="搜索模型或输入模型 ID" allowCustom
@@ -169,16 +171,17 @@ export function Models() {
     <div className="panel-actions"><button className="primary" onClick={()=>setEdit('new')}><PlusIcon />新建模型</button>
       <button className="chip" onClick={()=>void panel.refresh()}>刷新</button></div>
     <PanelStatus {...panel} />
-    {panel.data && <DataTable columns={['模型','可见性','当前上游','切换方式','价格','操作']} rows={panel.data.models.map(model=>({
-      id:model.id,cells:[
+    {panel.data && <DataTable columns={['模型','可见性','当前上游','切换方式','价格','操作']} rows={panel.data.models.map(model=>{
+      const cycleCount = model.price?.weeklySchedule?.rules.length ?? 0
+      return {id:model.id,cells:[
         <span>{model.displayName||model.id}<small>{model.id}</small></span>,
         [model.apiEnabled?'API':'',model.internalEnabled?'应用内':''].filter(Boolean).join('、')||'隐藏',
         <ActiveUpstream model={model} refresh={panel.refresh} />,model.automatic?'故障自动切换':'手动',
-        model.price?<span>{model.price.input} / {model.price.output}<small>每百万输入 / 输出 token{model.price.currency?' · '+model.price.currency:''}</small></span>:'—',
+        model.price?<span>{model.price.name || '默认价格'}<small>{model.price.input} / {model.price.output} 每百万输入 / 输出 token{model.price.currency?' · '+model.price.currency:''}{cycleCount > 0 && ` · ${cycleCount} 个时段`}</small></span>:'—',
         <div className="panel-actions"><button className="chip" onClick={()=>setEdit(model)}>编辑</button>
           <button className="chip danger" onClick={()=>setRemove(model)}>删除</button></div>,
-      ],
-    }))} />}
+      ]}
+    })} />}
     {edit && <ModelEditor value={edit==='new'?undefined:edit} currency={panel.data?.billingCurrency??''} close={()=>setEdit(undefined)} refresh={panel.refresh} />}
     {remove && <EditDialog title="删除模型" close={()=>setRemove(undefined)} submit="确认删除" save={async()=>{
       await api.deleteManagedModel({id:remove.id});await panel.refresh()
@@ -189,7 +192,7 @@ export function Models() {
 function ModelEditor({value,currency,close,refresh}: {value?:ManagedModel;currency:string;close:()=>void;refresh:()=>Promise<void>}) {
   const [candidates,setCandidates]=useState(()=>value?.candidates.map(item=>({channelId:item.channelId,upstreamModel:item.upstreamModel,keyId:item.keyId,channelName:item.channelName,keyName:item.keyName,row:rowID()}))??[])
   const [originalActive]=useState(()=>candidates[value?.active??0])
-  const [priced,setPriced]=useState(!!value?.price)
+  const [pricing,setPricing]=useState(()=>createModelPriceDraft(value?.price))
   const [modalities,setModalities]=useState(value?.modalities??['text','image'])
   const [levels,setLevels]=useState(()=>{
     const saved=value?.reasoningLevels.length?value.reasoningLevels:value?.reasoningEfforts.map(level=>({level,displayName:''}))??[]
@@ -224,7 +227,7 @@ function ModelEditor({value,currency,close,refresh}: {value?:ManagedModel;curren
       modalities,reasoningLevels:reasoning?levels.map(({level,displayName})=>({level,displayName})):[],
       automatic:field(data,'mode')==='automatic',active,activeKeyId:same?value?.activeKeyId:target?.keyId,revision:value?.revision??0n,
       candidates:candidates.map(({channelId,upstreamModel,keyId})=>({channelId,upstreamModel,keyId})),
-      price:priced?{input:field(data,'inputPrice'),cacheRead:field(data,'cachePrice'),output:field(data,'outputPrice')}:undefined,
+      price:modelPriceInput(pricing),
     }})
     await refresh()
   }}>
@@ -243,7 +246,7 @@ function ModelEditor({value,currency,close,refresh}: {value?:ManagedModel;curren
       <ChipSelect label="输入模态" options={modalityOptions} value={modalities} change={setModalities} />
     </section>
     <section className="config-section">
-      <div className="config-heading"><div><h3>推理强度</h3><small>请求使用左侧固定档位。右侧名称显示在 Agent 中，留空使用默认名称。</small></div>
+      <div className="config-heading"><h3>推理强度</h3>
         <Switch label="启用推理强度" checked={reasoning} onChange={event=>setReasoning(event.target.checked)} /></div>
       {reasoning && <>
         {levels.length>0 && <div className="reasoning-mapping mapping-labels"><span>固定档位</span><span>显示名称</span></div>}
@@ -286,14 +289,6 @@ function ModelEditor({value,currency,close,refresh}: {value?:ManagedModel;curren
         <button type="button" className="chip" onClick={()=>setCandidates(items=>[...items,{row:rowID(),channelId:'',channelName:'',upstreamModel:'',keyId:'',keyName:''}])}><PlusIcon />添加候选</button>
       </div>
     </section>
-    <section className="config-section">
-      <div className="config-heading"><div><h3>每百万 token 单价</h3>{currency && <small>全局币种 {currency}</small>}</div>
-        <Switch label="配置单价" checked={priced} onChange={event=>setPriced(event.target.checked)} /></div>
-      {priced && <div className="panel-repeat">
-        <label>输入<input name="inputPrice" required inputMode="decimal" defaultValue={value?.price?.input} /></label>
-        <label>缓存读取（可选）<input name="cachePrice" inputMode="decimal" defaultValue={value?.price?.cacheRead} /></label>
-        <label>输出<input name="outputPrice" required inputMode="decimal" defaultValue={value?.price?.output} /></label>
-      </div>}
-    </section>
+    <ModelPriceEditor currency={currency} draft={pricing} change={setPricing} />
   </EditDialog>
 }

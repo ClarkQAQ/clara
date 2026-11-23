@@ -3,7 +3,6 @@ package knowledge
 import (
 	"context"
 	"errors"
-	"io"
 	"io/fs"
 	"path"
 	"strconv"
@@ -185,12 +184,7 @@ func (s *Service) GetPage(ctx context.Context, actor, spaceID, pageID string) (P
 }
 
 func (s *Service) readContent(ctx context.Context, content blob.DownloadContent) ([]byte, error) {
-	reader, err := s.Blobs.OpenDownload(ctx, content)
-	if err != nil {
-		return nil, err
-	}
-	defer reader.Close()
-	return io.ReadAll(reader)
+	return s.Blobs.ReadDownload(ctx, content)
 }
 
 func (s *Service) UpdatePage(ctx context.Context, actor, spaceID, pageID string, input UpdatePageInput) (Page, error) {

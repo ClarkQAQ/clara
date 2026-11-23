@@ -97,7 +97,7 @@ func (s *storage) presignTTL() time.Duration {
 
 func (s *Store) BeginUpload(ctx context.Context, account, target string, size int64) (UploadGrant, error) {
 	store, ok := s.backend.(objectStore)
-	if !ok || s.UploadMode() != "presigned" || size < 0 || size > max(s.maxFile, MaxTreeBytes) {
+	if !ok || s.UploadMode() != "presigned" || size < 0 || size > max(s.MaxFileBytes(), MaxTreeBytes) {
 		return UploadGrant{}, fs.ErrInvalid
 	}
 	now := time.Now().UTC().Truncate(time.Second)

@@ -44,7 +44,7 @@ type IndexPage struct {
 }
 
 func (s *ScopedStore) MaxIndexDocumentBytes() int64 {
-	return min(s.maxFile, indexMaxFileBytes)
+	return min(s.MaxFileBytes(), indexMaxFileBytes)
 }
 
 func CleanIndexDocumentPath(name string) (string, error) {

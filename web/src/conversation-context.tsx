@@ -28,7 +28,7 @@ const promptLabels: Record<string, string> = {
   collaboration_mode: '协作模式', tool_workflow: '工具使用流程', message_history: '消息历史规则',
   communication_style: '沟通风格', face_expression: '表情规则', account_memory: '记忆使用规则',
   account_memory_file: '记忆', workspace_instructions: '工作区说明', workspace_rules: '工作区规则', workspace_state: '工作区状态',
-  display_name: 'Clara 名称', search: '搜索规则', coding: '编程规则', hashline: '文本编辑规则', commands: '命令运行规则',
+  display_name: '名称', search: '搜索规则', coding: '编程规则', hashline: '文本编辑规则', commands: '命令运行规则',
   checklist: '执行清单规则', plan: '计划', plan_questions: '计划提问规则', goal: '持续目标', tasks: '子任务', review: '审查规则',
 }
 const environmentLabels: Record<string, string> = {
@@ -143,8 +143,7 @@ export function ConversationContext({ id, choice, close }: { id: string; choice:
     }
   }
 
-  return <Dialog title="上下文" description="根据当前设置和已进入上下文的消息估算下一轮输入。"
-    className="conversation-context" close={close} headerActions={<>
+  return <Dialog title="上下文" className="conversation-context" close={close} headerActions={<>
       <TooltipButton label="刷新上下文" className="icon" disabled={busy} onClick={refreshSnapshot}><RefreshCw aria-hidden="true" /></TooltipButton>
       {data && <CopyAction label="复制诊断摘要" text={diagnosticSummary(data)} report={report} />}
     </>}>
@@ -158,7 +157,6 @@ export function ConversationContext({ id, choice, close }: { id: string; choice:
         </ContextSection>
         <PromptSections prompts={data.prompts} />
         <ContextSection title="消息时序" meta={number(data.messageCount) + ' 条'}>
-          {data.runtime?.running && <p className="context-note">当前回合的内容写入上下文后会出现在这里。</p>}
           {data.truncated && <p className="context-note">部分内容已截断。</p>}
           {!messages.length && <p className="context-note">暂无上下文消息。</p>}
           {pageError === 'expired' ? <div className="context-page" role="status">

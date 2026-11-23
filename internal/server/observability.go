@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"math"
 	"os"
 	"strings"
 	"time"
@@ -34,6 +35,7 @@ func asRequest(e requestlog.Entry, labels map[string]string) *v1.RequestLog {
 	msg := &v1.RequestLog{Sequence: e.Sequence, Account: e.Account, Alias: e.Alias, Protocol: e.Protocol, State: e.State, Status: int32(e.Status),
 		StartedAt: e.Started, FinishedAt: e.Finished, AttemptsJson: string(e.Attempts), UsageJson: string(e.Usage), PriceVersion: e.PriceVersion, PriceJson: string(e.Price),
 		InboundProtocol: e.InboundProtocol, AccountReference: accountReference(labels, e.Account, e.AccountName), Tps: e.TPS,
+		PriceName: e.PriceName, Amount: e.Amount, BillingCurrency: e.BillingCurrency,
 	}
 	if msg.InboundProtocol == "" {
 		msg.InboundProtocol = e.Protocol
@@ -45,15 +47,20 @@ func asRequest(e requestlog.Entry, labels map[string]string) *v1.RequestLog {
 		u := e.Upstream
 		msg.Upstream = &v1.RequestUpstream{ChannelId: u.Channel, ChannelName: u.ChannelName, Model: u.Model, Protocol: u.Protocol, KeyName: u.KeyName}
 	}
-	var usage requestlog.Usage
-	if len(e.Usage) > 0 && json.Unmarshal(e.Usage, &usage) == nil {
-		msg.InputTokens, msg.OutputTokens = usage.Input, usage.Output
-		if usage.Input != nil && usage.Cached != nil && *usage.Input > 0 && *usage.Cached >= 0 {
-			rate := float64(*usage.Cached) / float64(*usage.Input)
-			msg.CacheHitRate = &rate
-		}
-	}
+	msg.InputTokens, msg.OutputTokens, msg.CacheHitRate = loggedTokenUsage(e.Usage)
 	return msg
+}
+
+func loggedTokenUsage(raw json.RawMessage) (input, output *int64, cacheHitRate *float64) {
+	var usage requestlog.Usage
+	if len(raw) == 0 || json.Unmarshal(raw, &usage) != nil {
+		return nil, nil, nil
+	}
+	if usage.Input != nil && usage.Cached != nil && *usage.Input > 0 && *usage.Cached >= 0 && *usage.Cached <= *usage.Input {
+		rate := float64(*usage.Cached) / float64(*usage.Input)
+		cacheHitRate = &rate
+	}
+	return usage.Input, usage.Output, cacheHitRate
 }
 
 func (s *Server) ListRequestLogs(ctx context.Context, req *connect.Request[v1.ListRequestLogsRequest]) (*connect.Response[v1.ListRequestLogsResponse], error) {
@@ -61,33 +68,14 @@ func (s *Server) ListRequestLogs(ctx context.Context, req *connect.Request[v1.Li
 		return nil, err
 	}
 	filter := requestFilter(req.Msg.Filter)
-	if !validRange(filter.From, filter.Until) || req.Msg.Before < 0 {
-		return nil, s.rpcError(ctx, agent.ErrInvalid)
-	}
-	if req.Msg.Timezone != "" || req.Msg.CalendarEnd != "" {
-		zone := req.Msg.Timezone
-		if zone == "" {
-			zone = "UTC"
-		}
-		if len(zone) > 100 {
-			return nil, s.rpcError(ctx, agent.ErrInvalid)
-		}
-		location, err := time.LoadLocation(zone)
-		if err != nil {
-			return nil, s.rpcError(ctx, agent.ErrInvalid)
-		}
-		filter.CalendarFrom, filter.CalendarUntil, err = requestlog.CalendarBounds(location, req.Msg.CalendarEnd, filter, time.Now())
-		if err != nil {
-			return nil, s.rpcError(ctx, agent.ErrInvalid)
-		}
+	if err := prepareRequestLogFilter(&filter, req.Msg.Before, req.Msg.Timezone, req.Msg.CalendarEnd); err != nil {
+		return nil, s.rpcError(ctx, err)
 	}
 	data, err := requestlog.New(s.Auth.DB).Snapshot(ctx, filter, req.Msg.Before)
 	if err != nil {
 		return nil, s.rpcError(ctx, err)
 	}
-	msg := &v1.ListRequestLogsResponse{Cursor: data.Cursor, NextBefore: data.Next, Stats: &v1.RequestStats{
-		Count: data.Count, Succeeded: data.Succeeded, Tokens: data.Tokens, P95Ms: data.P95,
-	}}
+	msg := &v1.ListRequestLogsResponse{Cursor: data.Cursor, NextBefore: data.Next, Stats: asRequestStats(data)}
 	var ids []string
 	for _, entries := range [][]requestlog.Entry{data.Entries, data.Running} {
 		for _, item := range entries {
@@ -104,13 +92,39 @@ func (s *Server) ListRequestLogs(ctx context.Context, req *connect.Request[v1.Li
 	for _, item := range data.Running {
 		msg.Running = append(msg.Running, asRequest(item, labels))
 	}
+	return connect.NewResponse(msg), nil
+}
+
+func prepareRequestLogFilter(filter *requestlog.Filter, before int64, zone, end string) error {
+	if !validRange(filter.From, filter.Until) || before < 0 || len(zone) > 100 {
+		return agent.ErrInvalid
+	}
+	if zone == "" && end == "" {
+		return nil
+	}
+	if zone == "" {
+		zone = "UTC"
+	}
+	location, err := time.LoadLocation(zone)
+	if err != nil {
+		return agent.ErrInvalid
+	}
+	filter.CalendarFrom, filter.CalendarUntil, err = requestlog.CalendarBounds(location, end, *filter, time.Now())
+	if err != nil {
+		return agent.ErrInvalid
+	}
+	return nil
+}
+
+func asRequestStats(data requestlog.Snapshot) *v1.RequestStats {
+	stats := &v1.RequestStats{Count: data.Count, Succeeded: data.Succeeded, Tokens: data.Tokens, P95Ms: data.P95}
 	for _, hour := range data.Hours {
-		msg.Stats.Hours = append(msg.Stats.Hours, &v1.UsageHour{Start: hour.Start, Count: hour.Count, Tokens: hour.Tokens})
+		stats.Hours = append(stats.Hours, &v1.UsageHour{Start: hour.Start, Count: hour.Count, Tokens: hour.Tokens})
 	}
 	for _, day := range data.Days {
-		msg.Stats.Days = append(msg.Stats.Days, &v1.UsageDay{Date: day.Date, Count: day.Count, Tokens: day.Tokens})
+		stats.Days = append(stats.Days, &v1.UsageDay{Date: day.Date, Count: day.Count, Tokens: day.Tokens})
 	}
-	return connect.NewResponse(msg), nil
+	return stats
 }
 
 func (s *Server) WatchRequestLogs(ctx context.Context, req *connect.Request[v1.WatchRequestLogsRequest], stream *connect.ServerStream[v1.WatchRequestLogsResponse]) error {
@@ -271,11 +285,7 @@ func (s *Server) GetLogRetention(ctx context.Context, req *connect.Request[v1.Ge
 	if _, err := s.admin(ctx, req.Header()); err != nil {
 		return nil, err
 	}
-	limit := s.Auth.Config.RequestLogBodyLimitBytes
-	if limit <= 0 {
-		limit = requestlog.DefaultBodyLimit
-	}
-	msg := &v1.GetLogRetentionResponse{BodyLimitBytes: int64(limit)}
+	msg := &v1.GetLogRetentionResponse{}
 	err := s.Auth.DB.Read(ctx, func(tx *ent.Tx) error {
 		request, err := tx.RequestSetting.Query().Only(ctx)
 		if err != nil {
@@ -286,6 +296,7 @@ func (s *Server) GetLogRetention(ctx context.Context, req *connect.Request[v1.Ge
 			return err
 		}
 		msg.RequestDays, msg.RequestCount, msg.RecordBodies = int32(request.Days), int32(request.MaxEntries), request.RecordBodies
+		msg.BodyLimitBytes = request.BodyLimitBytes
 		msg.AuditDays = int32(audit.Days)
 		return nil
 	})
@@ -306,6 +317,9 @@ func (s *Server) SetLogRetention(ctx context.Context, req *connect.Request[v1.Se
 			return nil, s.rpcError(ctx, agent.ErrInvalid)
 		}
 	}
+	if m.BodyLimitBytes != nil && (*m.BodyLimitBytes < 1 || *m.BodyLimitBytes > math.MaxInt32) {
+		return nil, s.rpcError(ctx, agent.ErrInvalid)
+	}
 	err = s.Auth.DB.Write(ctx, func(tx *ent.Tx) error {
 		request, err := s.Auth.DB.LockRequestSettings(ctx, tx)
 		if err != nil {
@@ -316,7 +330,8 @@ func (s *Server) SetLogRetention(ctx context.Context, req *connect.Request[v1.Se
 			return err
 		}
 		days, count, recordBodies, auditDays := request.Days, request.MaxEntries, request.RecordBodies, settings.Days
-		before := map[string]any{"request_days": days, "request_count": count, "audit_days": auditDays, "record_bodies": recordBodies}
+		bodyLimit := request.BodyLimitBytes
+		before := map[string]any{"request_days": days, "request_count": count, "audit_days": auditDays, "record_bodies": recordBodies, "body_limit_bytes": bodyLimit}
 		if m.RequestDays != nil {
 			days = int64(*m.RequestDays)
 		}
@@ -329,18 +344,25 @@ func (s *Server) SetLogRetention(ctx context.Context, req *connect.Request[v1.Se
 		if m.RecordBodies != nil {
 			recordBodies = *m.RecordBodies
 		}
-		after := map[string]any{"request_days": days, "request_count": count, "audit_days": auditDays, "record_bodies": recordBodies}
-		if err := tx.RequestSetting.UpdateOneID(request.ID).SetDays(days).SetMaxEntries(count).SetRecordBodies(recordBodies).Exec(ctx); err != nil {
+		if m.BodyLimitBytes != nil {
+			bodyLimit = *m.BodyLimitBytes
+		}
+		after := map[string]any{"request_days": days, "request_count": count, "audit_days": auditDays, "record_bodies": recordBodies, "body_limit_bytes": bodyLimit}
+		if err := tx.RequestSetting.UpdateOneID(request.ID).SetDays(days).SetMaxEntries(count).SetRecordBodies(recordBodies).SetBodyLimitBytes(bodyLimit).Exec(ctx); err != nil {
 			return err
 		}
 		if err := tx.AuditSetting.UpdateOneID(settings.ID).SetDays(auditDays).Exec(ctx); err != nil {
 			return err
 		}
-		if err := requestlog.New(s.Auth.DB).Prune(ctx, tx); err != nil {
-			return err
+		if days != request.Days || count != request.MaxEntries {
+			if err := requestlog.New(s.Auth.DB).Prune(ctx, tx); err != nil {
+				return err
+			}
 		}
-		if _, err := tx.AuditEntry.Delete().Where(auditentry.CreatedAtLT(time.Now().Add(-time.Duration(auditDays) * 24 * time.Hour).UnixMilli())).Exec(ctx); err != nil {
-			return err
+		if auditDays != settings.Days {
+			if _, err := tx.AuditEntry.Delete().Where(auditentry.CreatedAtLT(time.Now().Add(-time.Duration(auditDays) * 24 * time.Hour).UnixMilli())).Exec(ctx); err != nil {
+				return err
+			}
 		}
 		return audit.Record(ctx, tx, actor, "logs.retention.update", "logs", before, after, nil)
 	})

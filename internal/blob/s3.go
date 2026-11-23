@@ -334,6 +334,21 @@ func (s objectStore) open(ctx context.Context, key string) (io.ReadCloser, error
 	return response.Body, nil
 }
 
+func (s objectStore) openRange(ctx context.Context, key string, size, offset, length int64) (io.ReadCloser, error) {
+	last := offset + length - 1
+	headers := make(http.Header)
+	headers.Set("Range", fmt.Sprintf("bytes=%d-%d", offset, last))
+	response, err := s.request(ctx, s.endpoint, http.MethodGet, s.objectKey(key), headers, s3Payload{})
+	if err != nil {
+		return nil, s3ObjectError(err)
+	}
+	expected := fmt.Sprintf("bytes %d-%d/%d", offset, last, size)
+	if response.StatusCode != http.StatusPartialContent || response.Header.Get("Content-Range") != expected || response.ContentLength != length {
+		return nil, errors.Join(errors.New("unexpected S3 range response"), response.Body.Close())
+	}
+	return response.Body, nil
+}
+
 func (s objectStore) getObject(ctx context.Context, key string) (*http.Response, error) {
 	response, err := s.request(ctx, s.endpoint, http.MethodGet, key, nil, s3Payload{})
 	return response, s3ObjectError(err)

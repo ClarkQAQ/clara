@@ -26,6 +26,7 @@ type attemptWriter struct {
 	responseID                               string
 	output                                   json.RawMessage
 	usage                                    *requestlog.Usage
+	hideBillingUsage                         bool
 	chunk                                    func()
 	reportError                              func(int, string, string)
 	reasoning                                *responseReasoning
@@ -116,6 +117,13 @@ func (w *attemptWriter) event(raw []byte) {
 		return
 	}
 	emit, frame := w.observe(frame)
+	if w.hideBillingUsage && len(frame["usage"]) != 0 {
+		var choices []json.RawMessage
+		if parseUsage(frame["usage"]) != nil && json.Unmarshal(frame["choices"], &choices) == nil && len(choices) == 0 {
+			return
+		}
+		delete(frame, "usage")
+	}
 	data, _ = json.Marshal(frame)
 	var kind string
 	_ = json.Unmarshal(frame["type"], &kind)

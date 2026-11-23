@@ -34,7 +34,7 @@ func (s *Server) libraryRoutes(api *echo.Group) {
 
 func (s *Server) libraryAuth(next func(http.ResponseWriter, *http.Request, string)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		account, err := s.Auth.Authenticate(r.Context(), r.Header.Get("Authorization"))
+		account, err := s.Auth.AuthenticateSession(r.Context(), r.Header.Get("Authorization"))
 		if err != nil {
 			http.Error(w, "需要登录", http.StatusUnauthorized)
 			return

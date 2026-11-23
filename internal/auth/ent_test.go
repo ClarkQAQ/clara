@@ -150,6 +150,9 @@ func exerciseEntAuthentication(t *testing.T, databaseConfig entstore.Config) {
 	if _, err := service.Authenticate(ctx, memberHeader); !errors.Is(err, ErrCredentials) {
 		t.Fatalf("deleted account session still valid: %v", err)
 	}
+	if _, err := service.AuthenticateSession(ctx, memberHeader); !errors.Is(err, ErrCredentials) {
+		t.Fatalf("deleted account cached session still valid: %v", err)
+	}
 	if _, err := store.Run.Get(ctx, "queued"); !ent.IsNotFound(err) {
 		t.Fatalf("deleted account left behind its run: %v", err)
 	}

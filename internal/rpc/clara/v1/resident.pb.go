@@ -21,7 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// 读取当前账号的常驻 Clara。首次调用会初始化常驻会话。
+// 读取当前账号的个人 Agent。首次调用会初始化常驻会话。
 type GetClaraRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -58,12 +58,12 @@ func (*GetClaraRequest) Descriptor() ([]byte, []int) {
 	return file_clara_v1_resident_proto_rawDescGZIP(), []int{0}
 }
 
-// 常驻 Clara 的会话配置和运行状态。
+// 个人 Agent 的会话配置和运行状态。
 type GetClaraResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 常驻 Clara 的会话资料与展示配置。
+	// 个人 Agent 的会话资料与展示配置。
 	Presentation *Conversation `protobuf:"bytes,1,opt,name=presentation,proto3" json:"presentation,omitempty"`
-	// 当前状态，可取 idle、paused、queued、running 或 blocked。
+	// 当前状态，可取 idle、paused、queued、running、stopping 或 blocked。
 	State string `protobuf:"bytes,2,opt,name=state,proto3" json:"state,omitempty"`
 	// 当前工作上下文版本。
 	ContextVersion int64 `protobuf:"varint,3,opt,name=context_version,json=contextVersion,proto3" json:"context_version,omitempty"`
@@ -205,10 +205,10 @@ func (*FoldConversationResponse) Descriptor() ([]byte, []int) {
 	return file_clara_v1_resident_proto_rawDescGZIP(), []int{3}
 }
 
-// 折叠或压缩常驻 Clara 的工作上下文。
+// 折叠或压缩个人 Agent 的工作上下文。
 type RewriteClaraContextRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 常驻 Clara 会话 ID。
+	// 个人 Agent 会话 ID。
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	// 可取 fold 或 compress。fold 折叠较早交流，compress 由模型压缩上下文。
 	Action        string `protobuf:"bytes,2,opt,name=action,proto3" json:"action,omitempty"`
@@ -260,7 +260,7 @@ func (x *RewriteClaraContextRequest) GetAction() string {
 	return ""
 }
 
-// 常驻 Clara 的工作上下文已重写。
+// 个人 Agent 的工作上下文已重写。
 type RewriteClaraContextResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -297,10 +297,10 @@ func (*RewriteClaraContextResponse) Descriptor() ([]byte, []int) {
 	return file_clara_v1_resident_proto_rawDescGZIP(), []int{5}
 }
 
-// 将消息直接发给常驻 Clara 或加入等待队列。
+// 将消息直接发给个人 Agent 或加入等待队列。
 type SendClaraMessageRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 目标常驻 Clara 会话 ID。
+	// 目标个人 Agent 会话 ID。
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	// 消息正文。无正文时必须提供附件。
 	Text string `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
@@ -451,7 +451,7 @@ func (x *SendClaraMessageRequest) GetKnowledgeContext() *KnowledgeReference {
 	return nil
 }
 
-// 一条常驻 Clara 消息的提交结果。
+// 一条个人 Agent 消息的提交结果。
 type SendClaraMessageResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 已分配的轮次 ID。消息仍在等待队列时可为空。
@@ -515,10 +515,10 @@ func (x *SendClaraMessageResponse) GetStatus() string {
 	return ""
 }
 
-// 读取常驻 Clara 的消息页及关联状态。消息游标与事件游标独立。
+// 读取个人 Agent 的消息页及关联状态。消息游标与事件游标独立。
 type GetClaraTimelineRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 常驻 Clara 会话 ID。
+	// 个人 Agent 会话 ID。
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	// 消息序号的排除下界。为 0 时不设下界。
 	After int64 `protobuf:"varint,2,opt,name=after,proto3" json:"after,omitempty"`
@@ -588,10 +588,10 @@ func (x *GetClaraTimelineRequest) GetReactionsAfter() int64 {
 	return 0
 }
 
-// 常驻 Clara 的一页消息及当前时间线状态。
+// 个人 Agent 的一页消息及当前时间线状态。
 type GetClaraTimelineResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 当前范围内最新的至多 500 条消息，按消息序号升序排列。
+	// 当前范围内最新的至多 50 条消息，按消息序号升序排列。
 	Messages []*ChatMessage `protobuf:"bytes,1,rep,name=messages,proto3" json:"messages,omitempty"`
 	// 与当前页相关的轮次。读取最新页时也会包含活动轮次。
 	Turns []*Turn `protobuf:"bytes,2,rep,name=turns,proto3" json:"turns,omitempty"`
@@ -601,7 +601,7 @@ type GetClaraTimelineResponse struct {
 	Process []*Event `protobuf:"bytes,4,rep,name=process,proto3" json:"process,omitempty"`
 	// 当前页最早消息之前是否还有更早的消息。
 	HasOlder bool `protobuf:"varint,5,opt,name=has_older,json=hasOlder,proto3" json:"has_older,omitempty"`
-	// 为接口兼容保留的计划模式标记，常驻 Clara 始终为假。
+	// 为接口兼容保留的计划模式标记，个人 Agent 始终为假。
 	PlanMode bool `protobuf:"varint,6,opt,name=plan_mode,json=planMode,proto3" json:"plan_mode,omitempty"`
 	// 当前消息队列状态。
 	Queue *MessageQueue `protobuf:"bytes,7,opt,name=queue,proto3" json:"queue,omitempty"`
@@ -706,14 +706,14 @@ func (x *GetClaraTimelineResponse) GetReactions() []*ClaraMessageReactionState {
 	return nil
 }
 
-// 当前账号和常驻 Clara 对同一条消息的表态。
+// 当前账号和个人 Agent 对同一条消息的表态。
 type ClaraMessageReactionState struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 被表态的消息 ID。
 	MessageId string `protobuf:"bytes,1,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
 	// 当前账号的表态。为空时表示未表态。
 	UserEmoji string `protobuf:"bytes,2,opt,name=user_emoji,json=userEmoji,proto3" json:"user_emoji,omitempty"`
-	// 常驻 Clara 的表态。为空时表示未表态。
+	// 个人 Agent 的表态。为空时表示未表态。
 	ClaraEmoji string `protobuf:"bytes,3,opt,name=clara_emoji,json=claraEmoji,proto3" json:"clara_emoji,omitempty"`
 	// 表态版本，可用作增量读取的游标。
 	Version       int64 `protobuf:"varint,4,opt,name=version,proto3" json:"version,omitempty"`
@@ -779,10 +779,10 @@ func (x *ClaraMessageReactionState) GetVersion() int64 {
 	return 0
 }
 
-// 设置当前账号对常驻 Clara 会话中一条 Web 消息的表态。
+// 设置当前账号对个人 Agent 会话中一条 Web 消息的表态。
 type SetClaraMessageReactionRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 常驻 Clara 会话 ID。
+	// 个人 Agent 会话 ID。
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	// 要表态的消息 ID。
 	MessageId string `protobuf:"bytes,2,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
@@ -889,10 +889,10 @@ func (x *SetClaraMessageReactionResponse) GetState() *ClaraMessageReactionState 
 	return nil
 }
 
-// 订阅常驻 Clara 的时间线。
+// 订阅个人 Agent 的时间线。
 type WatchClaraRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 常驻 Clara 会话 ID。
+	// 个人 Agent 会话 ID。
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	// 从此事件游标之后开始接收。可使用 GetClaraTimeline 返回的 cursor。
 	After         int64 `protobuf:"varint,2,opt,name=after,proto3" json:"after,omitempty"`
@@ -944,7 +944,7 @@ func (x *WatchClaraRequest) GetAfter() int64 {
 	return 0
 }
 
-// 常驻 Clara 时间线的一帧。
+// 个人 Agent 时间线的一帧。
 type WatchClaraResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 新产生的时间线事件。心跳帧省略该字段。
@@ -990,10 +990,10 @@ func (x *WatchClaraResponse) GetEvent() *Event {
 	return nil
 }
 
-// 停止常驻 Clara 的活动轮次或指定上下文操作。
+// 停止个人 Agent 的活动轮次或指定上下文操作。
 type StopClaraRunRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 常驻 Clara 会话 ID。
+	// 个人 Agent 会话 ID。
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	// 要停止的轮次 ID。留空时匹配当前活动轮次。
 	TurnId string `protobuf:"bytes,2,opt,name=turn_id,json=turnId,proto3" json:"turn_id,omitempty"`
@@ -1054,7 +1054,7 @@ func (x *StopClaraRunRequest) GetContextOperationId() string {
 	return ""
 }
 
-// 停止常驻 Clara 的请求已处理。
+// 停止个人 Agent 的请求已处理。通过时间线查看执行何时结束。
 type StopClaraRunResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields

@@ -143,6 +143,11 @@ func verifyEmailChange(t *testing.T, cfg entstore.Config) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	for _, header := range []string{authorization, second} {
+		if value, err := service.AuthenticateSession(ctx, header); err != nil || value.Email != oldEmail {
+			t.Fatalf("session before address change: %+v, %v", value, err)
+		}
+	}
 	results := make(chan error, 2)
 	for range 2 {
 		go func() {
@@ -168,8 +173,14 @@ func verifyEmailChange(t *testing.T, cfg entstore.Config) {
 	if _, err := service.Authenticate(ctx, second); !errors.Is(err, ErrCredentials) {
 		t.Fatalf("other session remained active: %v", err)
 	}
+	if _, err := service.AuthenticateSession(ctx, second); !errors.Is(err, ErrCredentials) {
+		t.Fatalf("cached session remained active: %v", err)
+	}
 	if value, err := service.Authenticate(ctx, authorization); err != nil || value.Email != newEmail {
 		t.Fatalf("current session did not follow the address change: %v", err)
+	}
+	if value, err := service.AuthenticateSession(ctx, authorization); err != nil || value.Email != newEmail {
+		t.Fatalf("cached profile did not follow the address change: %+v, %v", value, err)
 	}
 	if _, err := service.Login(ctx, oldEmail, password); !errors.Is(err, ErrCredentials) {
 		t.Fatalf("old email remained a password login: %v", err)

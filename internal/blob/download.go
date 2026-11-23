@@ -58,6 +58,25 @@ func (s *Store) OpenDownload(ctx context.Context, content DownloadContent) (io.R
 	return s.openVerified(ctx, content.Revision, content.Size, content.checksum)
 }
 
+// ReadDownload buffers previously resolved content and reuses verified small objects.
+func (s *Store) ReadDownload(ctx context.Context, content DownloadContent) ([]byte, error) {
+	if content.empty || !cacheableBlobSize(content.Size) {
+		return readBlobBody(s.OpenDownload(ctx, content))
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.readVerified(ctx, content.Revision, content.Size, content.checksum)
+}
+
+func (s *Store) OpenDownloadRange(ctx context.Context, content DownloadContent, offset, length int64) (io.ReadCloser, error) {
+	if _, err := contentDigest(content.Revision); err != nil || offset < 0 || length <= 0 || length > content.Size || offset > content.Size-length {
+		return nil, errors.New("invalid stored blob range")
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.backend.openRange(ctx, content.Revision, content.Size, offset, length)
+}
+
 func (s *storage) openVerified(ctx context.Context, key string, size int64, checksum uint32) (io.ReadCloser, error) {
 	digest, err := contentDigest(key)
 	if err != nil || size < 0 {

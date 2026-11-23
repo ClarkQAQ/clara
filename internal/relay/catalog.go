@@ -22,6 +22,7 @@ import (
 
 var (
 	ErrRoute               = errors.New("模型路由配置无效")
+	ErrPrice               = errors.New("模型单价配置无效")
 	ErrModel               = errors.New("模型或推理强度不可用，请重新选择")
 	ErrReferenced          = errors.New("渠道、上游模型或密钥仍被模型路由引用")
 	ErrUpstreamUnavailable = errors.New("该上游或密钥目前不可用")
@@ -61,10 +62,12 @@ type Candidate struct {
 }
 
 type Price struct {
-	Currency  string `json:"currency,omitempty"`
-	Input     string `json:"input"`
-	CacheRead string `json:"cache_read,omitempty"`
-	Output    string `json:"output"`
+	Name           string               `json:"name,omitempty"`
+	Currency       string               `json:"currency,omitempty"`
+	Input          string               `json:"input"`
+	CacheRead      string               `json:"cache_read,omitempty"`
+	Output         string               `json:"output"`
+	WeeklySchedule *WeeklyPriceSchedule `json:"weekly_schedule,omitempty"`
 }
 
 type ReasoningLevel struct {
@@ -107,7 +110,6 @@ type Model struct {
 
 var (
 	modelID      = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,119}$`)
-	priceNumber  = regexp.MustCompile(`^(0|[1-9][0-9]{0,11})(\.[0-9]{1,8})?$`)
 	currencyCode = regexp.MustCompile(`^[A-Z]{3}$`)
 )
 
@@ -144,13 +146,31 @@ func protectedParameter(name string) bool {
 	}
 }
 
-func (s *Service) writeRouting(ctx context.Context, apply func(*ent.Tx) error) error {
-	return s.DB.Write(ctx, func(tx *ent.Tx) error {
+type routingChange struct {
+	model, channel string
+}
+
+func (s *Service) writeRouting(ctx context.Context, changed *routingChange, apply func(*ent.Tx) error) error {
+	s.routing.mu.Lock()
+	defer s.routing.mu.Unlock()
+	if err := s.DB.Write(ctx, func(tx *ent.Tx) error {
 		if err := s.DB.LockInstallation(ctx, tx); err != nil {
 			return err
 		}
 		return apply(tx)
-	})
+	}); err != nil {
+		return err
+	}
+	if changed != nil && s.routing.catalog != nil {
+		if changed.model != "" {
+			s.routing.models.Invalidate(changed.model)
+			s.routing.catalog.InvalidateAll()
+		}
+		if changed.channel != "" {
+			s.routing.channels.Invalidate(changed.channel)
+		}
+	}
+	return nil
 }
 
 func (s *Service) Channels(ctx context.Context) ([]Channel, error) {
@@ -176,26 +196,43 @@ func decodeChannel(row *ent.ModelChannel) (Channel, error) {
 	return value, err
 }
 
-func (s *Service) channel(ctx context.Context, client *ent.Client, key string) (Channel, credentials, error) {
-	secret := credentials{Keys: map[string]string{}, Headers: map[string]string{}}
+type channelSnapshot struct {
+	config     Channel
+	ciphertext []byte
+}
+
+func loadChannel(ctx context.Context, client *ent.Client, key string) (*channelSnapshot, error) {
 	row, err := client.ModelChannel.Get(ctx, key)
 	if err != nil {
-		return Channel{}, secret, err
+		return nil, err
 	}
 	value, err := decodeChannel(row)
+	return &channelSnapshot{config: value, ciphertext: row.Credentials}, err
+}
+
+func (s *Service) channel(ctx context.Context, client *ent.Client, key string) (Channel, credentials, error) {
+	value, err := loadChannel(ctx, client, key)
+	if value == nil {
+		return Channel{}, credentials{Keys: map[string]string{}, Headers: map[string]string{}}, err
+	}
 	if err != nil {
-		return value, secret, err
+		return value.config, credentials{}, err
 	}
-	if len(row.Credentials) > 0 {
-		raw, err := s.key.OpenText("model-channel:"+key, row.Credentials)
-		if err != nil {
-			return value, secret, err
-		}
-		if err := json.Unmarshal([]byte(raw), &secret); err != nil {
-			return value, secret, err
-		}
+	secret, err := s.decryptChannelCredentials(key, value.ciphertext)
+	return value.config, secret, err
+}
+
+func (s *Service) decryptChannelCredentials(key string, ciphertext []byte) (credentials, error) {
+	secret := credentials{Keys: map[string]string{}, Headers: map[string]string{}}
+	if len(ciphertext) == 0 {
+		return secret, nil
 	}
-	return value, secret, nil
+	raw, err := s.key.OpenText("model-channel:"+key, ciphertext)
+	if err != nil {
+		return secret, err
+	}
+	err = json.Unmarshal([]byte(raw), &secret)
+	return secret, err
 }
 
 func (s *Service) PutChannel(ctx context.Context, actor audit.Actor, value Channel) (Channel, error) {
@@ -221,7 +258,7 @@ func (s *Service) PutChannel(ctx context.Context, actor audit.Actor, value Chann
 	if value.ID == "" {
 		value.ID = id.New("model-channel")
 	}
-	err := s.writeRouting(ctx, func(tx *ent.Tx) error {
+	err := s.writeRouting(ctx, &routingChange{channel: value.ID}, func(tx *ent.Tx) error {
 		old, previous, err := s.channel(ctx, tx.Client(), value.ID)
 		if err != nil && !ent.IsNotFound(err) {
 			return err
@@ -434,7 +471,7 @@ func (s *Service) RevealChannelValue(ctx context.Context, actor audit.Actor, cha
 		return "", ErrRoute
 	}
 	var value string
-	err := s.writeRouting(ctx, func(tx *ent.Tx) error {
+	err := s.writeRouting(ctx, nil, func(tx *ent.Tx) error {
 		_, secrets, err := s.channel(ctx, tx.Client(), channelID)
 		if err != nil {
 			return err
@@ -461,7 +498,7 @@ func (s *Service) RevealChannelValue(ctx context.Context, actor audit.Actor, cha
 }
 
 func (s *Service) DeleteChannel(ctx context.Context, actor audit.Actor, id string) error {
-	return s.writeRouting(ctx, func(tx *ent.Tx) error {
+	return s.writeRouting(ctx, &routingChange{channel: id}, func(tx *ent.Tx) error {
 		value, err := channelConfig(ctx, tx.Client(), id)
 		if err != nil {
 			return err
@@ -540,14 +577,26 @@ func (s *Service) PutModel(ctx context.Context, actor audit.Actor, value Model) 
 	if err := normalizeEfforts(&value); err != nil {
 		return Model{}, err
 	}
+	var preserveWeeklySchedule bool
 	if price := value.Price; price != nil {
-		price.Currency = s.Config.BillingCurrency
-		if !priceNumber.MatchString(price.Input) || !priceNumber.MatchString(price.Output) ||
-			(price.CacheRead != "" && !priceNumber.MatchString(price.CacheRead)) {
-			return Model{}, ErrRoute
+		if !validPrice(price.Input, price.CacheRead, price.Output) {
+			return Model{}, fmt.Errorf("%w：基础单价格式无效", ErrPrice)
 		}
+		preserveWeeklySchedule = price.WeeklySchedule == nil
+		schedule, err := normalizeWeeklyPriceSchedule(price.WeeklySchedule)
+		if err != nil {
+			return Model{}, err
+		}
+		current := *price
+		current.Name = strings.TrimSpace(current.Name)
+		if !validPriceName(current.Name) {
+			return Model{}, fmt.Errorf("%w：默认价格的名称无效", ErrPrice)
+		}
+		current.Currency = s.Config.BillingCurrency
+		current.WeeklySchedule = schedule
+		value.Price = &current
 	}
-	err := s.writeRouting(ctx, func(tx *ent.Tx) error {
+	err := s.writeRouting(ctx, &routingChange{model: value.ID}, func(tx *ent.Tx) error {
 		old, err := modelConfig(ctx, tx.Client(), value.ID)
 		if err != nil && !ent.IsNotFound(err) {
 			return err
@@ -586,6 +635,14 @@ func (s *Service) PutModel(ctx context.Context, actor audit.Actor, value Model) 
 			value.ActiveKeyID = ""
 		}
 
+		if value.Price != nil && old.Price != nil {
+			if preserveWeeklySchedule {
+				value.Price.WeeklySchedule = old.Price.WeeklySchedule
+			}
+			if value.Price.Name == "" {
+				value.Price.Name = old.Price.Name
+			}
+		}
 		value.PriceVersion = old.PriceVersion
 		if !equalJSON(old.Price, value.Price) {
 			value.PriceVersion = 0
@@ -630,7 +687,7 @@ func modelAudit(value Model) any {
 }
 
 func (s *Service) DeleteModel(ctx context.Context, actor audit.Actor, id string) error {
-	return s.writeRouting(ctx, func(tx *ent.Tx) error {
+	return s.writeRouting(ctx, &routingChange{model: id}, func(tx *ent.Tx) error {
 		old, err := modelConfig(ctx, tx.Client(), id)
 		if err != nil {
 			return err

@@ -21,7 +21,7 @@ func (Run) Fields() []ent.Field {
 	return []ent.Field{
 		field.String("id").NotEmpty(),
 		field.String("conversation_id"),
-		field.Enum("state").Values("queued", "running", "completed", "failed", "stopped", "interrupted"),
+		field.Enum("state").Values("queued", "running", "stopping", "completed", "failed", "stopped", "interrupted"),
 		field.String("error").Default(""),
 		field.Bool("acknowledged").Default(false),
 		field.Int64("started_at"),
@@ -49,7 +49,7 @@ func (Run) Edges() []ent.Edge {
 func (Run) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("conversation_id", "sequence").Unique(),
-		index.Fields("conversation_id").Unique().StorageKey("active_run").Annotations(entsql.IndexWhere("state IN ('queued', 'running')")),
+		index.Fields("conversation_id").Unique().StorageKey("active_run").Annotations(entsql.IndexWhere("state IN ('queued', 'running', 'stopping')")),
 		index.Fields("conversation_id", "finished_at").StorageKey("context_finished_runs").Annotations(entsql.IndexWhere("finished_at>0"), entsql.DescColumns("finished_at")),
 	}
 }

@@ -47,14 +47,14 @@ function Gallery({ dark }: { dark?: boolean }) {
     <h2>{dark ? '深色背景' : '浅色背景'}</h2>
     <div className="actual-smiles">
       <ExpressionSample expression="happy" label="开心 · 32px 顶栏" size={32} />
-      <ExpressionSample expression="happy" label="开心 · 51px Clara" size={51} />
+      <ExpressionSample expression="happy" label="开心 · 51px" size={51} />
     </div>
     <div className="mood-grid">
       {expressions.map(([expression, label]) => <ExpressionSample key={expression} expression={expression} label={label} />)}
     </div>
     <div className="size-grid">
       {sizes.map(size => <div className="face-sample" key={size}>
-        <ClaraFace size={size} label={size + 'px Clara'} />
+        <ClaraFace size={size} label={size + 'px 头像'} />
         <span>{size}px</span>
       </div>)}
     </div>
@@ -95,17 +95,17 @@ function Preview() {
           <div className="stage-sample">
             <div className="stage-context stage-toolbar">
               {options.mounted && <ClaraFace {...options} size={32} label="顶栏头像" />}
-              <strong>Clara</strong>
+              <strong>Agent</strong>
             </div>
             <span>32px · 顶栏</span>
           </div>
           <div className="stage-face">
-            {options.mounted && <ClaraFace {...options} className="preview-face" label="Clara 互动预览" />}
+            {options.mounted && <ClaraFace {...options} className="preview-face" label="头像互动预览" />}
           </div>
           <div className="stage-sample">
             <div className="stage-context stage-resident">
-              {options.mounted && <ClaraFace {...options} size={51} label="Clara 会话头像" />}
-              <strong>Clara</strong>
+              {options.mounted && <ClaraFace {...options} size={51} label="会话头像" />}
+              <strong>Agent</strong>
             </div>
             <span>51px · 会话</span>
           </div>

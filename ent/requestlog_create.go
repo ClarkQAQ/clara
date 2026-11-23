@@ -127,6 +127,62 @@ func (_c *RequestLogCreate) SetPrice(v jsontext.Value) *RequestLogCreate {
 	return _c
 }
 
+// SetPriceName sets the "price_name" field.
+func (_c *RequestLogCreate) SetPriceName(v string) *RequestLogCreate {
+	_c.mutation.SetPriceName(v)
+	return _c
+}
+
+// SetNillablePriceName sets the "price_name" field if the given value is not nil.
+func (_c *RequestLogCreate) SetNillablePriceName(v *string) *RequestLogCreate {
+	if v != nil {
+		_c.SetPriceName(*v)
+	}
+	return _c
+}
+
+// SetBillingCurrency sets the "billing_currency" field.
+func (_c *RequestLogCreate) SetBillingCurrency(v string) *RequestLogCreate {
+	_c.mutation.SetBillingCurrency(v)
+	return _c
+}
+
+// SetNillableBillingCurrency sets the "billing_currency" field if the given value is not nil.
+func (_c *RequestLogCreate) SetNillableBillingCurrency(v *string) *RequestLogCreate {
+	if v != nil {
+		_c.SetBillingCurrency(*v)
+	}
+	return _c
+}
+
+// SetAmount sets the "amount" field.
+func (_c *RequestLogCreate) SetAmount(v string) *RequestLogCreate {
+	_c.mutation.SetAmount(v)
+	return _c
+}
+
+// SetNillableAmount sets the "amount" field if the given value is not nil.
+func (_c *RequestLogCreate) SetNillableAmount(v *string) *RequestLogCreate {
+	if v != nil {
+		_c.SetAmount(*v)
+	}
+	return _c
+}
+
+// SetBalanceAmount sets the "balance_amount" field.
+func (_c *RequestLogCreate) SetBalanceAmount(v string) *RequestLogCreate {
+	_c.mutation.SetBalanceAmount(v)
+	return _c
+}
+
+// SetNillableBalanceAmount sets the "balance_amount" field if the given value is not nil.
+func (_c *RequestLogCreate) SetNillableBalanceAmount(v *string) *RequestLogCreate {
+	if v != nil {
+		_c.SetBalanceAmount(*v)
+	}
+	return _c
+}
+
 // SetAccountName sets the "account_name" field.
 func (_c *RequestLogCreate) SetAccountName(v string) *RequestLogCreate {
 	_c.mutation.SetAccountName(v)
@@ -247,6 +303,14 @@ func (_c *RequestLogCreate) defaults() {
 		v := requestlog.DefaultPriceVersion
 		_c.mutation.SetPriceVersion(v)
 	}
+	if _, ok := _c.mutation.PriceName(); !ok {
+		v := requestlog.DefaultPriceName
+		_c.mutation.SetPriceName(v)
+	}
+	if _, ok := _c.mutation.BillingCurrency(); !ok {
+		v := requestlog.DefaultBillingCurrency
+		_c.mutation.SetBillingCurrency(v)
+	}
 	if _, ok := _c.mutation.AccountName(); !ok {
 		v := requestlog.DefaultAccountName
 		_c.mutation.SetAccountName(v)
@@ -285,6 +349,12 @@ func (_c *RequestLogCreate) check() error {
 	}
 	if _, ok := _c.mutation.PriceVersion(); !ok {
 		return &ValidationError{Name: "price_version", err: errors.New(`ent: missing required field "RequestLog.price_version"`)}
+	}
+	if _, ok := _c.mutation.PriceName(); !ok {
+		return &ValidationError{Name: "price_name", err: errors.New(`ent: missing required field "RequestLog.price_name"`)}
+	}
+	if _, ok := _c.mutation.BillingCurrency(); !ok {
+		return &ValidationError{Name: "billing_currency", err: errors.New(`ent: missing required field "RequestLog.billing_currency"`)}
 	}
 	if _, ok := _c.mutation.AccountName(); !ok {
 		return &ValidationError{Name: "account_name", err: errors.New(`ent: missing required field "RequestLog.account_name"`)}
@@ -372,6 +442,22 @@ func (_c *RequestLogCreate) createSpec() (*RequestLog, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Price(); ok {
 		_spec.SetField(requestlog.FieldPrice, field.TypeJSON, value)
 		_node.Price = value
+	}
+	if value, ok := _c.mutation.PriceName(); ok {
+		_spec.SetField(requestlog.FieldPriceName, field.TypeString, value)
+		_node.PriceName = value
+	}
+	if value, ok := _c.mutation.BillingCurrency(); ok {
+		_spec.SetField(requestlog.FieldBillingCurrency, field.TypeString, value)
+		_node.BillingCurrency = value
+	}
+	if value, ok := _c.mutation.Amount(); ok {
+		_spec.SetField(requestlog.FieldAmount, field.TypeString, value)
+		_node.Amount = &value
+	}
+	if value, ok := _c.mutation.BalanceAmount(); ok {
+		_spec.SetField(requestlog.FieldBalanceAmount, field.TypeString, value)
+		_node.BalanceAmount = &value
 	}
 	if value, ok := _c.mutation.AccountName(); ok {
 		_spec.SetField(requestlog.FieldAccountName, field.TypeString, value)
@@ -646,6 +732,66 @@ func (u *RequestLogUpsert) UpdatePrice() *RequestLogUpsert {
 // ClearPrice clears the value of the "price" field.
 func (u *RequestLogUpsert) ClearPrice() *RequestLogUpsert {
 	u.SetNull(requestlog.FieldPrice)
+	return u
+}
+
+// SetPriceName sets the "price_name" field.
+func (u *RequestLogUpsert) SetPriceName(v string) *RequestLogUpsert {
+	u.Set(requestlog.FieldPriceName, v)
+	return u
+}
+
+// UpdatePriceName sets the "price_name" field to the value that was provided on create.
+func (u *RequestLogUpsert) UpdatePriceName() *RequestLogUpsert {
+	u.SetExcluded(requestlog.FieldPriceName)
+	return u
+}
+
+// SetBillingCurrency sets the "billing_currency" field.
+func (u *RequestLogUpsert) SetBillingCurrency(v string) *RequestLogUpsert {
+	u.Set(requestlog.FieldBillingCurrency, v)
+	return u
+}
+
+// UpdateBillingCurrency sets the "billing_currency" field to the value that was provided on create.
+func (u *RequestLogUpsert) UpdateBillingCurrency() *RequestLogUpsert {
+	u.SetExcluded(requestlog.FieldBillingCurrency)
+	return u
+}
+
+// SetAmount sets the "amount" field.
+func (u *RequestLogUpsert) SetAmount(v string) *RequestLogUpsert {
+	u.Set(requestlog.FieldAmount, v)
+	return u
+}
+
+// UpdateAmount sets the "amount" field to the value that was provided on create.
+func (u *RequestLogUpsert) UpdateAmount() *RequestLogUpsert {
+	u.SetExcluded(requestlog.FieldAmount)
+	return u
+}
+
+// ClearAmount clears the value of the "amount" field.
+func (u *RequestLogUpsert) ClearAmount() *RequestLogUpsert {
+	u.SetNull(requestlog.FieldAmount)
+	return u
+}
+
+// SetBalanceAmount sets the "balance_amount" field.
+func (u *RequestLogUpsert) SetBalanceAmount(v string) *RequestLogUpsert {
+	u.Set(requestlog.FieldBalanceAmount, v)
+	return u
+}
+
+// UpdateBalanceAmount sets the "balance_amount" field to the value that was provided on create.
+func (u *RequestLogUpsert) UpdateBalanceAmount() *RequestLogUpsert {
+	u.SetExcluded(requestlog.FieldBalanceAmount)
+	return u
+}
+
+// ClearBalanceAmount clears the value of the "balance_amount" field.
+func (u *RequestLogUpsert) ClearBalanceAmount() *RequestLogUpsert {
+	u.SetNull(requestlog.FieldBalanceAmount)
 	return u
 }
 
@@ -984,6 +1130,76 @@ func (u *RequestLogUpsertOne) UpdatePrice() *RequestLogUpsertOne {
 func (u *RequestLogUpsertOne) ClearPrice() *RequestLogUpsertOne {
 	return u.Update(func(s *RequestLogUpsert) {
 		s.ClearPrice()
+	})
+}
+
+// SetPriceName sets the "price_name" field.
+func (u *RequestLogUpsertOne) SetPriceName(v string) *RequestLogUpsertOne {
+	return u.Update(func(s *RequestLogUpsert) {
+		s.SetPriceName(v)
+	})
+}
+
+// UpdatePriceName sets the "price_name" field to the value that was provided on create.
+func (u *RequestLogUpsertOne) UpdatePriceName() *RequestLogUpsertOne {
+	return u.Update(func(s *RequestLogUpsert) {
+		s.UpdatePriceName()
+	})
+}
+
+// SetBillingCurrency sets the "billing_currency" field.
+func (u *RequestLogUpsertOne) SetBillingCurrency(v string) *RequestLogUpsertOne {
+	return u.Update(func(s *RequestLogUpsert) {
+		s.SetBillingCurrency(v)
+	})
+}
+
+// UpdateBillingCurrency sets the "billing_currency" field to the value that was provided on create.
+func (u *RequestLogUpsertOne) UpdateBillingCurrency() *RequestLogUpsertOne {
+	return u.Update(func(s *RequestLogUpsert) {
+		s.UpdateBillingCurrency()
+	})
+}
+
+// SetAmount sets the "amount" field.
+func (u *RequestLogUpsertOne) SetAmount(v string) *RequestLogUpsertOne {
+	return u.Update(func(s *RequestLogUpsert) {
+		s.SetAmount(v)
+	})
+}
+
+// UpdateAmount sets the "amount" field to the value that was provided on create.
+func (u *RequestLogUpsertOne) UpdateAmount() *RequestLogUpsertOne {
+	return u.Update(func(s *RequestLogUpsert) {
+		s.UpdateAmount()
+	})
+}
+
+// ClearAmount clears the value of the "amount" field.
+func (u *RequestLogUpsertOne) ClearAmount() *RequestLogUpsertOne {
+	return u.Update(func(s *RequestLogUpsert) {
+		s.ClearAmount()
+	})
+}
+
+// SetBalanceAmount sets the "balance_amount" field.
+func (u *RequestLogUpsertOne) SetBalanceAmount(v string) *RequestLogUpsertOne {
+	return u.Update(func(s *RequestLogUpsert) {
+		s.SetBalanceAmount(v)
+	})
+}
+
+// UpdateBalanceAmount sets the "balance_amount" field to the value that was provided on create.
+func (u *RequestLogUpsertOne) UpdateBalanceAmount() *RequestLogUpsertOne {
+	return u.Update(func(s *RequestLogUpsert) {
+		s.UpdateBalanceAmount()
+	})
+}
+
+// ClearBalanceAmount clears the value of the "balance_amount" field.
+func (u *RequestLogUpsertOne) ClearBalanceAmount() *RequestLogUpsertOne {
+	return u.Update(func(s *RequestLogUpsert) {
+		s.ClearBalanceAmount()
 	})
 }
 
@@ -1499,6 +1715,76 @@ func (u *RequestLogUpsertBulk) UpdatePrice() *RequestLogUpsertBulk {
 func (u *RequestLogUpsertBulk) ClearPrice() *RequestLogUpsertBulk {
 	return u.Update(func(s *RequestLogUpsert) {
 		s.ClearPrice()
+	})
+}
+
+// SetPriceName sets the "price_name" field.
+func (u *RequestLogUpsertBulk) SetPriceName(v string) *RequestLogUpsertBulk {
+	return u.Update(func(s *RequestLogUpsert) {
+		s.SetPriceName(v)
+	})
+}
+
+// UpdatePriceName sets the "price_name" field to the value that was provided on create.
+func (u *RequestLogUpsertBulk) UpdatePriceName() *RequestLogUpsertBulk {
+	return u.Update(func(s *RequestLogUpsert) {
+		s.UpdatePriceName()
+	})
+}
+
+// SetBillingCurrency sets the "billing_currency" field.
+func (u *RequestLogUpsertBulk) SetBillingCurrency(v string) *RequestLogUpsertBulk {
+	return u.Update(func(s *RequestLogUpsert) {
+		s.SetBillingCurrency(v)
+	})
+}
+
+// UpdateBillingCurrency sets the "billing_currency" field to the value that was provided on create.
+func (u *RequestLogUpsertBulk) UpdateBillingCurrency() *RequestLogUpsertBulk {
+	return u.Update(func(s *RequestLogUpsert) {
+		s.UpdateBillingCurrency()
+	})
+}
+
+// SetAmount sets the "amount" field.
+func (u *RequestLogUpsertBulk) SetAmount(v string) *RequestLogUpsertBulk {
+	return u.Update(func(s *RequestLogUpsert) {
+		s.SetAmount(v)
+	})
+}
+
+// UpdateAmount sets the "amount" field to the value that was provided on create.
+func (u *RequestLogUpsertBulk) UpdateAmount() *RequestLogUpsertBulk {
+	return u.Update(func(s *RequestLogUpsert) {
+		s.UpdateAmount()
+	})
+}
+
+// ClearAmount clears the value of the "amount" field.
+func (u *RequestLogUpsertBulk) ClearAmount() *RequestLogUpsertBulk {
+	return u.Update(func(s *RequestLogUpsert) {
+		s.ClearAmount()
+	})
+}
+
+// SetBalanceAmount sets the "balance_amount" field.
+func (u *RequestLogUpsertBulk) SetBalanceAmount(v string) *RequestLogUpsertBulk {
+	return u.Update(func(s *RequestLogUpsert) {
+		s.SetBalanceAmount(v)
+	})
+}
+
+// UpdateBalanceAmount sets the "balance_amount" field to the value that was provided on create.
+func (u *RequestLogUpsertBulk) UpdateBalanceAmount() *RequestLogUpsertBulk {
+	return u.Update(func(s *RequestLogUpsert) {
+		s.UpdateBalanceAmount()
+	})
+}
+
+// ClearBalanceAmount clears the value of the "balance_amount" field.
+func (u *RequestLogUpsertBulk) ClearBalanceAmount() *RequestLogUpsertBulk {
+	return u.Update(func(s *RequestLogUpsert) {
+		s.ClearBalanceAmount()
 	})
 }
 

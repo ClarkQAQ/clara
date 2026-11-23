@@ -30,7 +30,7 @@ const SQLiteFilename = "clara-ent.sqlite3"
 const installationID = "clara"
 const serverLockKey int64 = 0x436c617261436c64
 
-var ErrDatabaseInUse = errors.New("another Clara Cloud server owns this PostgreSQL database")
+var ErrDatabaseInUse = errors.New("another workspace server owns this PostgreSQL database")
 
 type Config struct {
 	DataRoot    string
@@ -40,6 +40,7 @@ type Config struct {
 type Store struct {
 	*ent.Client
 	dialect      string
+	accounts     accountCaches
 	watches      eventWatches
 	serverLock   *sql.Conn
 	sqliteWrites chan struct{}
@@ -84,6 +85,7 @@ func open(ctx context.Context, cfg Config, initialize, server bool) (*Store, err
 		}
 	}
 	store := &Store{Client: ent.NewClient(ent.Driver(driver)), dialect: backend}
+	store.initAccountCaches()
 	if backend == dialect.SQLite {
 		store.sqliteWrites = make(chan struct{}, 1)
 	}
@@ -134,7 +136,7 @@ func open(ctx context.Context, cfg Config, initialize, server bool) (*Store, err
 			return nil, fmt.Errorf("migrate storage nodes: %w", err)
 		}
 	} else if initialized, err := store.Installation.Query().Where(installation.IDEQ(installationID)).Exist(ctx); err != nil || !initialized {
-		return nil, errors.New("database not initialized; start Clara Cloud with this database configuration first")
+		return nil, errors.New("database not initialized; start the workspace server with this database configuration first")
 	}
 	ready = true
 	return store, nil
@@ -158,6 +160,7 @@ func (s *Store) lockPostgres(ctx context.Context, pool *sql.DB) error {
 
 func (s *Store) Close() error {
 	s.closeOnce.Do(func() {
+		s.accounts.close()
 		if s.serverLock != nil {
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
@@ -209,7 +212,7 @@ func connect(root, databaseURL string, initialize bool) (string, *sql.DB, error)
 			return "", nil, err
 		}
 	} else if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
-		return "", nil, errors.New("database not initialized; start Clara Cloud first")
+		return "", nil, errors.New("database not initialized; start the workspace server first")
 	} else if err != nil {
 		return "", nil, err
 	}

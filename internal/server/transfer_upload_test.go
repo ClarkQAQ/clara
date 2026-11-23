@@ -212,7 +212,7 @@ func TestTransferUploadPresignedCompletion(t *testing.T) {
 	const route = "/api/transfers/uploads"
 	prepare := func(t *testing.T, target string, size int, revision string) transferUploadPlan {
 		t.Helper()
-		request := []byte(fmt.Sprintf(`{"target":%s,"size":%d,"revision":%q}`, target, size, revision))
+		request := []byte(fmt.Sprintf(`{"target":%s,"size":%d,"overwrite":%t,"revision":%q}`, target, size, revision != "", revision))
 		response := fixture.request(t, "one", http.MethodPost, route, request, http.StatusOK)
 		var plan transferUploadPlan
 		if err := json.Unmarshal(response.Body.Bytes(), &plan); err != nil {
@@ -281,6 +281,20 @@ func TestTransferUploadPresignedCompletion(t *testing.T) {
 	if copyCount != 1 || objectCount != 1 || canonical != "fixture" {
 		t.Fatalf("staging promoted %d times, %d objects after cleanup", copyCount, objectCount)
 	}
+	t.Run("conditional workspace replacement", func(t *testing.T) {
+		const target = `{"kind":"file","path":"/report.txt"}`
+		const updated = "edited report"
+		const stale = "stale draft"
+		editing := prepare(t, target, len(updated), wantETag)
+		competing := prepare(t, target, len(stale), wantETag)
+		stage(t, editing, updated, http.StatusOK)
+		stage(t, competing, stale, http.StatusOK)
+		newETag := fixture.request(t, "one", http.MethodPost, route+"/"+editing.UploadID+"/complete", nil, http.StatusNoContent).Header().Get("ETag")
+		fixture.request(t, "one", http.MethodPost, route+"/"+competing.UploadID+"/complete", nil, http.StatusPreconditionFailed)
+		if got := fixture.request(t, "one", http.MethodGet, "/api/files?path=/report.txt", nil, http.StatusOK); got.Header().Get("ETag") != newETag || newETag == wantETag || got.Body.String() != updated {
+			t.Fatalf("conditional upload persisted %q with headers %v, expected %q with %q", got.Body.String(), got.Header(), updated, newETag)
+		}
+	})
 
 	t.Run("conversation upload", func(t *testing.T) {
 		const name = "/mnt/conversation/4115adc6-4d3f-489a-a3fd-38de653774a0/report.txt"

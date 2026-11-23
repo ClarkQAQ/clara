@@ -21,7 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// Automation 是向常驻 Clara 投递任务或消息的自动化规则。
+// Automation 是向个人 Agent 投递任务或消息的自动化规则。
 type Automation struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 自动化规则标识。创建规则时留空。
@@ -30,7 +30,7 @@ type Automation struct {
 	Title string `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
 	// 兼容旧客户端的 Cron 表达式。写入时仅在省略 trigger 时使用。
 	Expression string `protobuf:"bytes,3,opt,name=expression,proto3" json:"expression,omitempty"`
-	// 触发时交给 Clara 的任务指令。
+	// 触发时交给 个人 Agent 的任务指令。
 	Prompt string `protobuf:"bytes,4,opt,name=prompt,proto3" json:"prompt,omitempty"`
 	// 下次 Cron 执行时间，Unix 毫秒时间戳。由服务端计算，其他触发方式为 0。
 	NextAt int64 `protobuf:"varint,5,opt,name=next_at,json=nextAt,proto3" json:"next_at,omitempty"`
@@ -371,13 +371,13 @@ type AutomationMessage struct {
 	From string `protobuf:"bytes,2,opt,name=from,proto3" json:"from,omitempty"`
 	// 消息标题。
 	Subject string `protobuf:"bytes,3,opt,name=subject,proto3" json:"subject,omitempty"`
-	// 可供 Clara 阅读的消息正文。
+	// 可供 个人 Agent 阅读的消息正文。
 	Body string `protobuf:"bytes,4,opt,name=body,proto3" json:"body,omitempty"`
 	// JSON 文本形式的原始收件箱载荷。
 	RawJson string `protobuf:"bytes,5,opt,name=raw_json,json=rawJson,proto3" json:"raw_json,omitempty"`
 	// 收件时间，Unix 毫秒时间戳。
 	ReceivedAt int64 `protobuf:"varint,6,opt,name=received_at,json=receivedAt,proto3" json:"received_at,omitempty"`
-	// 关联自动化执行是否已投递到 Clara 的事件收件箱。
+	// 关联自动化执行是否已投递到 个人 Agent 的事件收件箱。
 	Delivered bool `protobuf:"varint,7,opt,name=delivered,proto3" json:"delivered,omitempty"`
 	// 正文提取状态。truncated 表示已截断，unavailable 表示无法提取。
 	BodyStatus string `protobuf:"bytes,8,opt,name=body_status,json=bodyStatus,proto3" json:"body_status,omitempty"`
@@ -387,7 +387,7 @@ type AutomationMessage struct {
 	//
 	// Deprecated: Marked as deprecated in clara/v1/integrations.proto.
 	ReadAt int64 `protobuf:"varint,10,opt,name=read_at,json=readAt,proto3" json:"read_at,omitempty"`
-	// Clara 是否已将该消息读入执行检查点。
+	// 个人 Agent 是否已将该消息读入执行检查点。
 	ReadByClara   bool `protobuf:"varint,11,opt,name=read_by_clara,json=readByClara,proto3" json:"read_by_clara,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1293,7 +1293,7 @@ func (x *DeleteAutomationMessageRequest) GetMessageId() string {
 // DeleteAutomationMessageResponse 返回删除时的投递取消结果。
 type DeleteAutomationMessageResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 为 true 时表示尚未投递到 Clara 事件收件箱的关联执行已取消。
+	// 为 true 时表示尚未投递到 个人 Agent 事件收件箱的关联执行已取消。
 	DeliveryCancelled bool `protobuf:"varint,1,opt,name=delivery_cancelled,json=deliveryCancelled,proto3" json:"delivery_cancelled,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache

@@ -221,32 +221,37 @@ func (s *Service) activeKnowledgeAccess(ctx context.Context, j job) (access know
 // The effect and its receipt are committed together. A restarted worker can
 // resolve a pending edit without keeping the Markdown arguments in its state.
 func (s *Service) recoverKnowledgeEdits(ctx context.Context, j job, state *checkpoint) error {
+	return s.recoverKnowledgeEditsWithClient(ctx, s.DB.Client, j, state)
+}
+
+func (s *Service) recoverKnowledgeEditsWithClient(ctx context.Context, client *ent.Client, j job, state *checkpoint) error {
 	if s.Knowledge == nil {
 		return nil
 	}
 	for _, message := range state.Staged {
 		for _, part := range message.Content {
 			call, ok := model.AsMessagePart[model.ToolCallPart](part)
-			if !ok || !state.Effects[call.ToolCallID] || len(state.Results[call.ToolCallID].Content) > 0 {
+			if !ok || call.ProviderExecuted || !state.Effects[call.ToolCallID] || state.savedToolResult(call.ToolCallID).Output != nil {
 				continue
 			}
 			legacy := knowledgeWriteTool(call.ToolName)
-			storageWrite := state.PrivateToolCalls[call.ToolCallID] && (call.ToolName == "write" || call.ToolName == "edit" || call.ToolName == "restore_trash")
+			storageWrite := call.ToolName == "write" || call.ToolName == "edit" || call.ToolName == "restore_trash"
 			if !legacy && !storageWrite {
 				continue
 			}
-			receipt, found, err := s.Knowledge.MutationReceipt(ctx, j.account, knowledgeEditID(j.turn, call.ToolCallID))
+			operation := knowledgeEditID(j.turn, call.ToolCallID)
+			receipt, found, err := s.Knowledge.MutationReceiptWithClient(ctx, client, j.account, operation)
 			if err == nil && !found && call.ToolName == knowledgeEditPageTool {
-				receipt, found, err = s.Knowledge.FindPageSaveReceipt(ctx, j.account, knowledgeEditID(j.turn, call.ToolCallID))
+				receipt, found, err = s.Knowledge.FindPageSaveReceiptWithClient(ctx, client, j.account, operation)
 			}
 			if err == nil && !found && !legacy {
 				continue
 			}
 			if err == nil && found {
 				if receipt.Deleted {
-					err = s.Knowledge.AuthorizeTrashReference(ctx, j.account, receipt.SpaceID, receipt.PageID)
+					err = s.Knowledge.AuthorizeTrashReferenceWithClient(ctx, client, j.account, receipt.SpaceID, receipt.PageID)
 				} else {
-					err = s.Knowledge.AuthorizeReference(ctx, s.DB.Client, j.account, receipt.SpaceID, receipt.PageID, false)
+					err = s.Knowledge.AuthorizeReference(ctx, client, j.account, receipt.SpaceID, receipt.PageID, false)
 				}
 			}
 			var output model.ToolResultOutputContent
@@ -264,12 +269,7 @@ func (s *Service) recoverKnowledgeEdits(ctx context.Context, j job, state *check
 			default:
 				output = model.ToolResultOutputContentError{Error: errors.New("上次编辑未提交，请重新读取当前版本后重试。")}
 			}
-			if state.Results == nil {
-				state.Results = make(map[string]model.Message)
-			}
-			state.Results[call.ToolCallID] = model.Message{Role: model.MessageRoleTool, Content: []model.MessagePart{
-				model.ToolResultPart{ToolCallID: call.ToolCallID, Output: output},
-			}}
+			state.saveToolResult(model.ToolResultPart{ToolCallID: call.ToolCallID, Output: output})
 		}
 	}
 	return nil

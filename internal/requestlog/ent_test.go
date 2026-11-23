@@ -1,6 +1,7 @@
 package requestlog
 
 import (
+	"encoding/json"
 	"testing"
 	"time"
 
@@ -8,6 +9,47 @@ import (
 	"clara-cloud/internal/db/entstore"
 	"clara-cloud/internal/testutil/postgresfixture"
 )
+
+func TestAccountSnapshotScopesRunningAndHistory(t *testing.T) {
+	ctx := t.Context()
+	database, err := entstore.Initialize(ctx, entstore.Config{DataRoot: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = database.Close() })
+	service := New(database)
+	start := func(account, protocol string) int64 {
+		t.Helper()
+		id, err := service.Start(ctx, account, "requested-model", protocol, 1, json.RawMessage(`{"input":"2","output":"1"}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	finish := func(id int64) {
+		t.Helper()
+		amount := "0.01"
+		total := int64(6)
+		if err := service.FinishPriced(ctx, id, "succeeded", 200, []Attempt{{Channel: "private"}},
+			&Usage{Total: &total}, &Upstream{Channel: "private"}, nil, nil, &amount, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	finish(start("alice", "responses"))
+	finish(start("alice", "agent"))
+	finish(start("bob", "completions"))
+	ownRunning := start("alice", "responses.websocket")
+	start("alice", "agent")
+	start("bob", "responses.websocket")
+	result, err := service.SnapshotAccount(ctx, "alice", Filter{Account: "bob", Source: "api"}, 0)
+	if err != nil || result.Count != 1 || result.Tokens != 6 || len(result.Entries) != 1 || len(result.Running) != 1 || result.Running[0].Sequence != ownRunning {
+		t.Fatalf("own API requests: %+v %v", result, err)
+	}
+	entry := result.Entries[0]
+	if entry.Account != "alice" || entry.Upstream != nil || entry.Amount != nil || len(entry.Price) != 0 || len(entry.Attempts) != 0 {
+		t.Fatalf("unexpected account log fields: %+v", entry)
+	}
+}
 
 func TestEntRequestLog(t *testing.T) {
 	t.Run("SQLite", func(t *testing.T) {
@@ -27,10 +69,10 @@ func exerciseEntRequestLog(t *testing.T, config entstore.Config) {
 	}
 	t.Cleanup(func() { _ = database.Close() })
 	service := New(database)
-	id, enabled, err := service.StartObserved(ctx, Entry{Account: "account", Alias: "model", Protocol: "responses"},
-		Body{State: "saved", Format: "json", Data: []byte("input")}, 32)
-	if err != nil || !enabled {
-		t.Fatalf("start observed: %d %t %v", id, enabled, err)
+	id, limit, err := service.StartObserved(ctx, Entry{Account: "account", Alias: "model", Protocol: "responses"},
+		Body{State: "saved", Format: "json", Data: []byte("input")}, true)
+	if err != nil || limit != DefaultBodyLimit {
+		t.Fatalf("start observed: %d %d %v", id, limit, err)
 	}
 	first, err := service.Snapshot(ctx, Filter{}, 0)
 	if err != nil || len(first.Running) != 1 || first.Running[0].Sequence != id || first.Cursor == 0 {
@@ -72,7 +114,7 @@ func exerciseEntRequestLog(t *testing.T, config entstore.Config) {
 	}
 
 	pending, _, err := service.StartObserved(ctx, Entry{Account: "account", Alias: "model", Protocol: "responses"},
-		Body{State: "saved"}, 32)
+		Body{State: "saved"}, true)
 	if err != nil {
 		t.Fatal(err)
 	}

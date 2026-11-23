@@ -4,12 +4,16 @@ import { api } from './api'
 import { useErrorReporter } from './error-provider'
 import type { AccountReference, AuditEntry, LogFilter, RequestLog } from './rpc/clara/v1/observability_pb'
 import { DataTable, dateLabel, EditDialog, field, Filters, Pager, PanelStatus, TimeRange, timeValue, usePagination, usePanel } from './panels'
-import { Dialog, formatBytes } from './workspace'
+import { Dialog } from './workspace'
 import { AccountInfo, AccountLink } from './admin-account-ref'
 import { Heatmap } from './admin-log-calendar'
 import { JsonPreview, RequestDetail, RequestTable, requestStates } from './admin-request-detail'
 import { Switch } from './form-controls'
 import { DownloadIcon, SettingsIcon, TrashIcon } from './openai-icons'
+import { ByteSizeInput } from './admin-settings-inputs'
+import { byteSizeSetting } from './admin-settings-values'
+
+const maxRequestBodyLimit = 2147483647n
 
 type Filter = Omit<LogFilter,'$typeName'>
 const initialFilter:Filter={from:0n,until:0n,account:'',model:'',state:'',actor:'',action:''}
@@ -43,14 +47,21 @@ function Retention({kind,close,refresh}: {kind:'requests'|'audit';close:()=>void
   if (!panel.data) return <Dialog title="保留策略" close={close}><PanelStatus {...panel} /></Dialog>
   const data=panel.data
   return <EditDialog title="保留策略" close={close} save={async form=>{
-    await api.setLogRetention(kind==='requests'?{requestDays:Number(field(form,'days')),requestCount:Number(field(form,'count')),recordBodies:form.has('recordBodies')}:{auditDays:Number(field(form,'days'))})
+    await api.setLogRetention(kind==='requests'?{
+      requestDays:Number(field(form,'days')),requestCount:Number(field(form,'count')),
+      recordBodies:form.has('recordBodies'),bodyLimitBytes:byteSizeSetting(form,'bodyLimit','单侧正文上限',1n,maxRequestBodyLimit),
+    }:{auditDays:Number(field(form,'days'))})
     await refresh()
   }}>
     <label>保留天数<input type="number" name="days" min="1" max="3650" required defaultValue={kind==='requests'?data.requestDays:data.auditDays} /></label>
     {kind==='requests' && <label>最多保留已结束请求<input type="number" name="count" min="1" max="1000000" required defaultValue={data.requestCount} /></label>}
     {kind==='requests' && <>
       <Switch label="记录请求与响应正文" name="recordBodies" defaultChecked={data.recordBodies} />
-      <small className="subtle">仅对新请求生效。输入和输出各限 {formatBytes(data.bodyLimitBytes)}，超限时舍弃该侧正文。</small>
+      <div className="setting-measurement-field">
+        <span>单侧正文上限</span>
+        <ByteSizeInput name="bodyLimit" label="单侧正文上限" value={data.bodyLimitBytes} minimum={1n} maximum={maxRequestBodyLimit} />
+      </div>
+      <small className="subtle">正文设置对新请求生效。超过上限时舍弃该侧正文。</small>
     </>}
     <p className="subtle">保存后，超过保留上限的记录会被清除。</p>
   </EditDialog>
@@ -140,11 +151,10 @@ export function Requests() {
       <button className="chip danger" disabled={!rangeValid} onClick={()=>setClear(true)}><TrashIcon />清除时间段</button>
       <span role="status" className="subtle">{streamState}</span>
     </div>
-    <Filters apply={form=>{setCalendarEnd('');apply(form)}}><TimeRange />
+    <Filters apply={form=>{setCalendarEnd('');apply(form)}}><TimeRange endLabel="结束时间（不含，导出或清除时必填）" />
       <label>账号 ID<input name="account" /></label><label>模型 ID<input name="model" /></label>
       <label>状态<select name="state"><option value="">全部</option>{Object.entries(requestStates).filter(([id])=>id!=='running').map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>
     </Filters>
-    <small className="subtle">设置结束时间后可导出或清除。清除按时间范围执行。</small>
     <PanelStatus {...panel} />
     {stats && <>
       <div className="log-stats">{[
@@ -195,9 +205,8 @@ export function Audit() {
         setExporting(true)
         void exportLog('audit',api.exportAudit({filter})).catch(report).finally(()=>setExporting(false))
       }}><DownloadIcon />{exporting?'正在导出…':'导出 JSONL'}</button><button className="chip" onClick={()=>void panel.refresh()}>刷新</button></div>
-    <Filters apply={apply}><TimeRange /><label>操作人 ID<input name="actor" /></label>
+    <Filters apply={apply}><TimeRange endLabel="结束时间（不含，导出时必填）" /><label>操作人 ID<input name="actor" /></label>
       <label>动作<input name="action" placeholder="例如 account.update" /></label></Filters>
-    <small className="subtle">设置结束时间后可导出该时间范围内的记录。</small>
     <PanelStatus {...panel} />
     {panel.data && <DataTable columns={['时间','动作','操作人','目标','结果','操作']} rows={panel.data.entries.map(item=>({
       id:String(item.sequence),cells:[dateLabel(item.createdAt),item.action,<span><AccountLink account={item.actorAccount} fallback={item.actor} open={setAccount} />

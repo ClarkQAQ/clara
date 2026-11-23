@@ -1,0 +1,138 @@
+package server
+
+import (
+	"strings"
+	"testing"
+	"time"
+
+	"clara-cloud/internal/auth"
+	"clara-cloud/internal/config"
+	"clara-cloud/internal/db/entstore"
+	v1 "clara-cloud/internal/rpc/clara/v1"
+	"clara-cloud/internal/runtimesettings"
+	"connectrpc.com/connect"
+	"google.golang.org/protobuf/encoding/protojson"
+)
+
+func TestMyRequestLogsScopesRowsAndStatistics(t *testing.T) {
+	forEachServerDatabase(t, func(t *testing.T, store *entstore.Store) {
+		ctx := t.Context()
+		app := &Server{Auth: auth.Service{DB: store, Config: config.Env{SessionTTL: time.Hour}}}
+		member := seedServerAccount(t, ctx, store, "member@my-logs.test", false)
+		other := seedServerAccount(t, ctx, store, "other@my-logs.test", false)
+		token, err := app.Auth.Issue(ctx, member.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		started := time.Now().Add(-time.Second).UnixMilli()
+		for _, record := range []struct {
+			account, alias, protocol string
+			finished                 bool
+		}{
+			{member.ID, "visible-agent", "agent", true},
+			{member.ID, "visible-api", "responses.websocket", true},
+			{member.ID, "visible-running", "responses", false},
+			{other.ID, "other-history", "agent", true},
+			{other.ID, "other-running", "responses", false},
+		} {
+			create := store.RequestLog.Create().SetAccountID(record.account).SetAlias(record.alias).
+				SetProtocol(record.protocol).SetCreatedAt(started).SetState("running").
+				SetPriceName("private-price").SetAmount("5.5").SetBillingCurrency("CNY").
+				SetUpstream([]byte(`{"model":"private-upstream"}`))
+			if record.finished {
+				create.SetFinishedAt(started + 2).SetState("succeeded").SetBalanceAmount("0.125").
+					SetTokens(30).SetUsage([]byte(`{"input_tokens":20,"output_tokens":10,"cached_tokens":5}`))
+			}
+			if err := create.Exec(ctx); err != nil {
+				t.Fatal(err)
+			}
+		}
+		request := &v1.ListMyRequestLogsRequest{Timezone: "UTC"}
+		result, err := app.ListMyRequestLogs(ctx, preferenceRequest(request, token))
+		if err != nil {
+			t.Fatal(err)
+		}
+		log := result.Msg
+		if len(log.Running) != 1 || log.Running[0].Alias != "visible-running" || len(log.Entries) != 2 ||
+			log.Stats.Count != 2 || log.Stats.Tokens != 60 || log.Entries[0].Source != "api" || log.Entries[1].Source != "agent" {
+			t.Fatalf("unexpected self log: %v", log)
+		}
+		if debit := log.Entries[0].GetBalanceAmount(); debit != "0.125" || log.Entries[0].GetInputTokens() != 20 || log.Entries[0].GetCacheHitRate() != 0.25 {
+			t.Fatalf("unexpected usage or wallet charge: %v", log.Entries[0])
+		}
+		body, err := protojson.Marshal(log)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, secret := range []string{"other-history", "other-running", "private-price", "private-upstream", "5.5"} {
+			if strings.Contains(string(body), secret) {
+				t.Fatalf("self request log exposed %s", secret)
+			}
+		}
+		request.Filter = &v1.MyRequestLogFilter{Source: "agent"}
+		filtered, err := app.ListMyRequestLogs(ctx, preferenceRequest(request, token))
+		if err != nil || filtered.Msg.Stats.Count != 1 || len(filtered.Msg.Running) != 0 || len(filtered.Msg.Entries) != 1 {
+			t.Fatalf("source filtering: %v %v", filtered, err)
+		}
+		if _, err := app.ListRequestLogs(ctx, preferenceRequest(&v1.ListRequestLogsRequest{}, token)); connect.CodeOf(err) != connect.CodePermissionDenied {
+			t.Fatalf("member accessed administrator request logs: %v", err)
+		}
+	})
+}
+
+func TestAccountBillingProjectionAndAuthorization(t *testing.T) {
+	forEachServerDatabase(t, func(t *testing.T, store *entstore.Store) {
+		ctx := t.Context()
+		settings, err := runtimesettings.Open(ctx, store)
+		if err != nil {
+			t.Fatal(err)
+		}
+		app := &Server{Auth: auth.Service{DB: store, Settings: settings, Config: config.Env{BillingCurrency: "CNY"}}}
+		if err := app.billingService().EnsureCurrency(ctx); err != nil {
+			t.Fatal(err)
+		}
+		admin := seedServerAccount(t, ctx, store, "admin@billing-rpc.test", true)
+		member := seedServerAccount(t, ctx, store, "member@billing-rpc.test", false)
+		adminToken, err := app.Auth.Issue(ctx, admin.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		memberToken, err := app.Auth.Issue(ctx, member.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		patch := &v1.UpdateRuntimeSettingsRequest{
+			Group: &v1.UpdateRuntimeSettingsRequest_Patch{Patch: &v1.RuntimeSettingsPatch{Billing: &v1.RuntimeBillingSettings{
+				Tiers: []*v1.SubscriptionTier{{Id: "standard", Name: "标准", DefaultDuration: "720h", Windows: []*v1.SubscriptionQuotaWindow{
+					{Id: "weekly", Name: "每周", Period: "168h", Amount: "12.345"},
+				}}},
+			}}},
+		}
+		result, err := app.UpdateRuntimeSettings(ctx, preferenceRequest(patch, adminToken))
+		if err != nil || result.Msg.Settings.Billing.Currency != "CNY" {
+			t.Fatalf("save tiers: %v, %v", result, err)
+		}
+		update := &v1.UpdateAccountBillingRequest{
+			AccountId: member.ID, IdempotencyKey: "test-open-billing", Operation: "open", TierId: "standard", BalanceDelta: "7.5",
+		}
+		if _, err := app.UpdateAccountBilling(ctx, preferenceRequest(update, memberToken)); connect.CodeOf(err) != connect.CodePermissionDenied {
+			t.Fatalf("member updated billing: %v", err)
+		}
+		if _, err := app.UpdateAccountBilling(ctx, preferenceRequest(update, adminToken)); err != nil {
+			t.Fatal(err)
+		}
+		resultAdmin, err := app.UpdateAccountBilling(ctx, preferenceRequest(update, adminToken))
+		if err != nil || resultAdmin.Msg.Overview.Billing.Balance != "7.5" || resultAdmin.Msg.Overview.Windows[0].Amount != "12.345" {
+			t.Fatalf("administrator billing after replay: %v, %v", resultAdmin, err)
+		}
+		resultMember, err := app.GetMyBillingOverview(ctx, preferenceRequest(&v1.GetMyBillingOverviewRequest{}, memberToken))
+		if err != nil || resultMember.Msg.Overview.Balance != "7.5" || !resultMember.Msg.Overview.Subscription.Active ||
+			resultMember.Msg.Overview.Subscription.Windows[0].RemainingPercent != 100 {
+			t.Fatalf("member billing: %v, %v", resultMember, err)
+		}
+		body, err := protojson.Marshal(resultMember.Msg)
+		if err != nil || strings.Contains(string(body), "12.345") {
+			t.Fatalf("member received quota amount: %s, %v", body, err)
+		}
+	})
+}

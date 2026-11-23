@@ -11,7 +11,6 @@ import (
 	"strings"
 
 	"clara-cloud/ent"
-	"clara-cloud/ent/contextoperation"
 	conv "clara-cloud/ent/conversation"
 	"clara-cloud/ent/delegation"
 	msg "clara-cloud/ent/message"
@@ -360,12 +359,19 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 		if c.Archived {
 			return ErrArchived
 		}
+		stopping, err := conversationStopping(ctx, tx, conversation)
+		if err != nil {
+			return err
+		}
+		if stopping && (source == nil || source.Approve) {
+			return ErrBusy
+		}
 		rewriting, err := contextOperationRunning(ctx, tx.Client(), conversation)
 		if err != nil {
 			return err
 		}
 		mode, queueAction := in.Mode, in.QueueAction
-		if rewriting {
+		if rewriting || stopping {
 			mode, queueAction = "queue", ""
 		}
 		if source != nil && source.Approve {
@@ -490,7 +496,7 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 		if err != nil && !ent.IsNotFound(err) {
 			return err
 		}
-		if !rewriting && (mode == "steer" || turn == "") && !c.QueuePaused && !c.Paused {
+		if !rewriting && !stopping && (mode == "steer" || turn == "") && !c.QueuePaused && !c.Paused {
 			next := result.MessageID
 			if mode == "queue" {
 				nextSubmission, err := nextQueuedSubmission(ctx, tx, conversation)
@@ -556,12 +562,12 @@ func (s *Service) canSubmit(ctx context.Context, tx *ent.Tx, account, conversati
 	if blocked {
 		return ErrConfirmation
 	}
-	if s.QuotaTokensPerMonth > 0 {
+	if limit := s.Limits().QuotaTokensPerMonth; limit > 0 {
 		used, err := monthUsage(ctx, tx.Client(), account)
 		if err != nil {
 			return err
 		}
-		if used >= s.QuotaTokensPerMonth {
+		if used >= limit {
 			return ErrTokenQuota
 		}
 	}
@@ -588,12 +594,12 @@ func (s *Service) attachSubmission(ctx context.Context, tx *ent.Tx, chat *ent.Co
 		return err
 	}
 	if turn == "" {
-		if s.QuotaConcurrentTurns > 0 {
+		if limit := s.Limits().QuotaConcurrentTurns; limit > 0 {
 			active, err := activeRunCount(ctx, tx.Client(), chat.AccountID)
 			if err != nil {
 				return err
 			}
-			if active >= s.QuotaConcurrentTurns {
+			if active >= limit {
 				return ErrBusy
 			}
 		}
@@ -686,7 +692,7 @@ func (s *Service) promoteQueues(ctx context.Context) error {
 	eligible := []predicate.Conversation{conv.ArchivedEQ(false), conv.LockedEQ(false), conv.PausedEQ(false), conv.QueuePausedEQ(false),
 		conv.HasSubmissionsWith(sub.StatusEQ(sub.StatusQueued)),
 		conv.Not(conv.HasRunsWith(run.Or(activeRunState(), unconfirmedRun()))),
-		conv.Not(conv.HasContextOperationsWith(contextoperation.StateEQ(contextoperation.StateRunning)))}
+		conv.Not(conv.HasContextOperationsWith(activeContextOperationState()))}
 	rows, err := s.DB.Conversation.Query().Where(eligible...).All(entstore.WithoutDebugLogging(ctx))
 	if err != nil {
 		return err
@@ -775,6 +781,11 @@ func (s *Service) ChangeQueue(ctx context.Context, account, conversation, messag
 		if c.Locked {
 			return ErrLocked
 		}
+		if action == "steer" || action == "resume" {
+			if err := ensureNotStopping(ctx, tx, conversation); err != nil {
+				return err
+			}
+		}
 		q, err := ReadQueue(ctx, tx, conversation)
 		if err != nil {
 			return err
@@ -819,7 +830,7 @@ func (s *Service) ChangeQueue(ctx context.Context, account, conversation, messag
 				return ErrQueueChanged
 			}
 			if action == "withdraw" && item.Role == "clara" {
-				return fmt.Errorf("%w: 主 Agent 的消息只能取消或引导，不能转为用户草稿", ErrInvalid)
+				return fmt.Errorf("%w: 个人 Agent 的消息只能取消或引导，不能转为用户草稿", ErrInvalid)
 			}
 			if action == "steer" {
 				if err := s.canSubmit(ctx, tx, account, conversation); err != nil {

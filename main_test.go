@@ -42,14 +42,31 @@ func TestServeValidatesSecretsKeyBeforeCreatingDataDirectory(t *testing.T) {
 	}
 }
 
+func TestServeRequiresBillingCurrencyBeforeCreatingDataDirectory(t *testing.T) {
+	for _, currency := range []string{"", "   ", "CN", "12A"} {
+		t.Run("currency="+currency, func(t *testing.T) {
+			root := filepath.Join(t.TempDir(), "data")
+			cfg := config.Env{DataRoot: root, SecretsConfigKey: base64.StdEncoding.EncodeToString(make([]byte, 32)), BillingCurrency: currency}
+			err := serve(t.Context(), cfg)
+			if err == nil || !strings.Contains(err.Error(), "BILLING_CURRENCY") {
+				t.Fatalf("serve returned %v", err)
+			}
+			if _, err := os.Stat(root); !errors.Is(err, os.ErrNotExist) {
+				t.Fatalf("data directory was accessed before validating currency: %v", err)
+			}
+		})
+	}
+}
+
 func TestServeFlushesHTTPAndWorkerLogsOnShutdown(t *testing.T) {
 	root := t.TempDir()
 	webRoot := t.TempDir()
-	if err := os.WriteFile(filepath.Join(webRoot, "index.html"), []byte("Clara Cloud"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(webRoot, "index.html"), []byte("Clara"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	cfg := config.Env{
 		Listen: "127.0.0.1:0", DataRoot: root, WebRoot: webRoot, ModelDemo: true, BlobBackend: "localfs",
+		BillingCurrency:  "CNY",
 		SecretsConfigKey: base64.StdEncoding.EncodeToString(make([]byte, 32)),
 		Debug:            true,
 		LogFile:          filepath.Join(root, "clara.jsonl"),
@@ -106,7 +123,7 @@ func TestServeFlushesHTTPAndWorkerLogsOnShutdown(t *testing.T) {
 	var address string
 	for address == "" {
 		for _, entry := range readLogs() {
-			if entry.Message == "Clara Cloud listening" {
+			if entry.Message == "Clara server listening" {
 				address = entry.Address
 				break
 			}
@@ -149,7 +166,7 @@ func TestServeFlushesHTTPAndWorkerLogsOnShutdown(t *testing.T) {
 	for _, entry := range readLogs() {
 		requestLogged = requestLogged || entry.Level == "INFO" && entry.RequestID == requestID
 		workerStopped = workerStopped || entry.Level == "DEBUG" && entry.Message == "worker stopped"
-		serverStopped = serverStopped || entry.Message == "Clara Cloud stopped"
+		serverStopped = serverStopped || entry.Message == "Clara server stopped"
 		if entry.Component == "ent" {
 			if entry.Level != "DEBUG" {
 				t.Fatalf("Ent log level = %q, want DEBUG", entry.Level)

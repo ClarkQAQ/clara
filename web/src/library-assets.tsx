@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ComponentType } from 'react'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { Image, RotateCcw, Sparkles } from 'lucide-react'
 import { api, downloadResource, libraryRequest, uploadResource } from './api'
@@ -21,8 +21,8 @@ const supportedStickerTypes = ['image/png', 'image/jpeg', 'image/gif', 'image/we
 type StickerBatch = {controller: AbortController; directory: string; uploaded: number; replaced: number; skipped: number; failed: number}
 type StickerConflict = {batch: StickerBatch; file: File; path: string; remaining: File[]}
 
-export function Empty({ icon: Icon, title, children }: {icon: ComponentType; title: string; children?: ReactNode}) {
-  return <div className="library-empty"><Icon /><h2>{title}</h2>{children && <p className="subtle">{children}</p>}</div>
+export function Empty({ icon: Icon, title }: {icon: ComponentType; title: string}) {
+  return <div className="library-empty"><Icon /><h2>{title}</h2></div>
 }
 
 export function Loading({ failed, retry }: {failed: boolean; retry: () => void}) {
@@ -112,7 +112,7 @@ export function SkillsPage() {
         <button type="button" className="primary inline" disabled={busy} onClick={() => uploadInput.current?.click()}><UploadIcon />上传 ZIP</button>
       </div>
     </header>
-    <p className="subtle library-summary">上传包含 <code>SKILL.md</code> 的技能 ZIP，聊天时可直接选用。</p>
+    <p className="subtle library-summary">ZIP 须包含 <code>SKILL.md</code>。</p>
     <input type="file" hidden ref={uploadInput} aria-label="技能 ZIP" accept=".zip,application/zip" onChange={event => {
       const file = event.target.files?.[0]
       event.target.value = ''
@@ -123,7 +123,7 @@ export function SkillsPage() {
       <button type="button" className="chip" disabled={!selected.length || exporting} onClick={() => void exportSkills(selected)}><DownloadIcon />下载所选 ZIP</button>
     </div>
     {!skills ? <Loading failed={loadFailed} retry={refresh} /> : !shown?.length ?
-      <Empty icon={Sparkles} title={query ? '没有匹配的技能' : '暂无技能'}>{query ? '试试其他关键词。' : '上传技能 ZIP 后，技能会显示在这里。'}</Empty> :
+      <Empty icon={Sparkles} title={query ? '没有匹配的技能' : '暂无技能'} /> :
       <ul className="library-managed-list" aria-label="已安装的技能">
         {shown.map(skill => <li className="library-managed-row" key={skill.id}>
           <input type="checkbox" aria-label={'选择技能 ' + skill.id} checked={selected.includes(skill.id)} onChange={event => {
@@ -343,7 +343,7 @@ export function StickersPage() {
     <header className="library-heading"><h1>贴纸</h1>
       <button type="button" className="primary inline" disabled={busy || uploading} onClick={() => uploadInput.current?.click()}><UploadIcon />上传贴纸</button>
     </header>
-    <p className="subtle library-summary">管理 Agent 在聊天中可以发送的贴纸，支持 PNG、JPEG、GIF 和 WebP。</p>
+    <p className="subtle library-summary">支持 PNG、JPEG、GIF 和 WebP。</p>
     <input type="file" hidden multiple ref={uploadInput} aria-label="贴纸文件" accept={supportedStickerTypes.join(',')} onChange={event => {
       const files = Array.from(event.target.files ?? [])
       event.target.value = ''
@@ -357,7 +357,7 @@ export function StickersPage() {
       <span className="subtle" role="status">{status}</span>
     </div>
     {!files ? <Loading failed={loadFailed} retry={refresh} /> : !files.length ?
-      <Empty icon={Image} title="暂无贴纸">上传图片后，可以在此预览、下载或替换。</Empty> :
+      <Empty icon={Image} title="暂无贴纸" /> :
       <ul className="library-managed-list" aria-label="贴纸列表">
         {files.map(file => {
           const name = nameOf(file.path)
@@ -523,7 +523,7 @@ export function TrashPage() {
         </div>
       </li>)}
     </ul> : files.busy || knowledge.busy ? <Loading failed={false} retry={refresh} /> :
-      !files.error && !knowledge.error && <Empty icon={TrashIcon} title="回收站为空">移到回收站的项目会显示在这里。</Empty>}
+      !files.error && !knowledge.error && <Empty icon={TrashIcon} title="回收站为空" />}
     {hasMore && <button type="button" className="chip library-load" disabled={busy} onClick={() => {
       if (files.cursor) files.more()
       if (knowledge.cursor) knowledge.more()

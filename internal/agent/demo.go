@@ -20,6 +20,9 @@ func (Demo) Generate(ctx context.Context, call model.Call) (*model.Response, err
 	if len(call.Tools) == 1 && call.Tools[0].GetName() == conversationTitleTool {
 		return demoConversationTitle(ctx, call)
 	}
+	if demoOnlyNameChanges(call.Prompt) {
+		return demoText(""), nil
+	}
 	if response, ok := demoManagement(call); ok {
 		return response, nil
 	}
@@ -151,11 +154,11 @@ func (Demo) Generate(ctx context.Context, call model.Call) (*model.Response, err
 			if channel == "" || channel == "internal" {
 				channel = "web"
 			}
-			input, _ := json.Marshal(SendOutput{Channel: channel, Text: "Clara 演示回复：" + body})
+			input, _ := json.Marshal(SendOutput{Channel: channel, Text: "演示回复：" + body})
 			return &model.Response{Content: model.ResponseContent{model.ToolCallContent{ToolCallID: "demo-send", ToolName: "message_send", Input: string(input)}}, FinishReason: model.FinishReasonToolCalls}, nil
 		}
 	}
-	return demoText("Clara 演示回复：" + body), nil
+	return demoText("演示回复：" + body), nil
 }
 
 func demoTurnFiles(results map[string]bool, output string, fileOnly bool) *model.Response {
@@ -273,7 +276,38 @@ func splitDemoInput(text string) (body, channel, event string) {
 }
 
 func demoInput(message model.Message) bool {
-	return message.Role == model.MessageRoleUser && (message.Metadata == nil || message.Metadata.Kind != "context")
+	return message.Role == model.MessageRoleUser && (message.Metadata == nil || message.Metadata.Kind != "context") &&
+		!demoNameChange(message)
+}
+
+func demoNameChange(message model.Message) bool {
+	if message.Role != model.MessageRoleUser || message.Metadata == nil || message.Metadata.TurnID == "" {
+		return false
+	}
+	for _, part := range message.Content {
+		if text, ok := model.AsMessagePart[model.TextPart](part); ok {
+			_, channel, event := splitDemoInput(text.Text)
+			return channel == "internal" && event == personalAgentNameChangedEvent
+		}
+	}
+	return false
+}
+
+func demoOnlyNameChanges(messages []model.Message) bool {
+	var latestNameChangeTurn string
+	for i := len(messages) - 1; i >= 0; i-- {
+		message := messages[i]
+		if demoNameChange(message) {
+			if latestNameChangeTurn == "" {
+				latestNameChangeTurn = message.Metadata.TurnID
+			}
+			continue
+		}
+		if demoInput(message) {
+			return latestNameChangeTurn != "" && (message.Metadata == nil || message.Metadata.TurnID != latestNameChangeTurn)
+		}
+	}
+	return latestNameChangeTurn != ""
 }
 
 func demoText(text string) *model.Response {

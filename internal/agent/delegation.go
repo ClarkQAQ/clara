@@ -264,10 +264,10 @@ func recoverDispatches(ctx context.Context, reader *ent.Client, run string, stat
 	for _, message := range state.Staged {
 		for _, part := range message.Content {
 			call, ok := model.AsMessagePart[model.ToolCallPart](part)
-			if !ok || call.ToolName != "manage_conversations" {
+			if !ok || call.ProviderExecuted || call.ToolName != "manage_conversations" {
 				continue
 			}
-			if _, exists := state.Results[call.ToolCallID]; exists {
+			if state.savedToolResult(call.ToolCallID).Output != nil {
 				continue
 			}
 			var in manageInput
@@ -290,10 +290,7 @@ func recoverDispatches(ctx context.Context, reader *ent.Client, run string, stat
 			if err != nil {
 				return err
 			}
-			if state.Results == nil {
-				state.Results = map[string]model.Message{}
-			}
-			state.Results[call.ToolCallID] = model.Message{Role: model.MessageRoleTool, Content: []model.MessagePart{model.ToolResultPart{ToolCallID: call.ToolCallID, Output: model.ToolResultOutputContentText{Text: string(raw)}}}}
+			state.saveToolResult(model.ToolResultPart{ToolCallID: call.ToolCallID, Output: model.ToolResultOutputContentText{Text: string(raw)}})
 		}
 	}
 	return nil

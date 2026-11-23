@@ -147,6 +147,7 @@ type State string
 const (
 	StateQueued      State = "queued"
 	StateRunning     State = "running"
+	StateStopping    State = "stopping"
 	StateCompleted   State = "completed"
 	StateFailed      State = "failed"
 	StateStopped     State = "stopped"
@@ -160,7 +161,7 @@ func (s State) String() string {
 // StateValidator is a validator for the "state" field enum values. It is called by the builders before save.
 func StateValidator(s State) error {
 	switch s {
-	case StateQueued, StateRunning, StateCompleted, StateFailed, StateStopped, StateInterrupted:
+	case StateQueued, StateRunning, StateStopping, StateCompleted, StateFailed, StateStopped, StateInterrupted:
 		return nil
 	default:
 		return fmt.Errorf("run: invalid enum value for state field: %q", s)

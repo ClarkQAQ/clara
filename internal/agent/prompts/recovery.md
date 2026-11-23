@@ -6,6 +6,10 @@ Earlier messages were folded out of context. Use message_search with scope=curre
 tool was not dispatched before interruption
 {{end}}
 
+{{define "tool-result-lost"}}
+tool result was not retained before interruption
+{{end}}
+
 {{define "tool-outcome-unknown"}}
 tool execution outcome is unknown; verify externally and wait for explicit user confirmation before retrying
 {{end}}

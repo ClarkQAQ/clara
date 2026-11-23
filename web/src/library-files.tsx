@@ -3,10 +3,12 @@ import { MessageCircle, X } from 'lucide-react'
 import { api, download, downloadResource, uploadResource } from './api'
 import { ConfirmAction, Dialog, type ConfirmActionOptions } from './dialog'
 import { useErrorReporter } from './error-provider'
+import { FilePreviewDialog } from './file-preview'
+import { fileTypeLabel, type PreviewFile } from './file-preview-types'
 import { KnowledgeCreateMenu, type KnowledgeCreateAction } from './knowledge-create-menu'
 import { useKnowledgeCursor } from './knowledge-data'
 import {
-  ArrowLeftIcon, BookOpenIcon, CopyIcon, DotsIcon, EditIcon, FileIcon, FolderIcon, SearchIcon, TrashIcon, UsersIcon,
+  ArrowLeftIcon, BookOpenIcon, CopyIcon, DotsIcon, DownloadIcon, EditIcon, FileIcon, FolderIcon, SearchIcon, TrashIcon, UsersIcon,
 } from './openai-icons'
 import type { File as WorkspaceFile } from './rpc/clara/v1/workspace_pb'
 import { SidebarMenu } from './sidebar-menu'
@@ -29,6 +31,7 @@ type ListRow = {
   detail?: string
   source?: { title: string; deleted: boolean; open?: () => void }
   directory?: boolean
+  fileType?: string
   size: bigint
   date: bigint
   open: () => void
@@ -140,6 +143,7 @@ function FileList({rows, selection}: {rows: ListRow[]; selection: FileDeletion})
                 {row.source && <span aria-hidden="true">·</span>}
                 {date && <time dateTime={date.toISOString()}>{date.toLocaleDateString('zh-CN')}</time>}
                 {date && !row.directory && <span aria-hidden="true">·</span>}
+                {row.fileType && <><span>{row.fileType}</span><span aria-hidden="true">·</span></>}
                 {!row.directory && <span>{formatBytes(row.size)}</span>}
               </span>}
             </small>}
@@ -207,6 +211,7 @@ export function FilesPage({ref, create}: {ref: Ref<FileCreateActions>; create: (
   const [folder, setFolder] = useState(false)
   const [relocate, setRelocate] = useState<{file: WorkspaceFile; copy: boolean}>()
   const [sharing, setSharing] = useState<WorkspaceFile>()
+  const [preview, setPreview] = useState<PreviewFile>()
   const [saving, setSaving] = useState(false)
   const uploader = useRef<HTMLInputElement>(null)
   const refresh = useRef(files.refresh)
@@ -243,11 +248,12 @@ export function FilesPage({ref, create}: {ref: Ref<FileCreateActions>; create: (
     name: nameOf(file.path),
     detail: query ? file.path : undefined,
     directory: file.directory,
+    fileType: file.directory ? undefined : fileTypeLabel(nameOf(file.path)),
     size: file.size,
     date: file.modifiedAt,
     open: () => {
       if (file.directory) changeDirectory(file.path)
-      else void downloadResource({kind: 'file', path: file.path}).catch(report)
+      else setPreview({path: file.path, name: nameOf(file.path), size: file.size})
     },
     actions: <TooltipButton className="icon" label={'文件选项 ' + nameOf(file.path)} aria-haspopup="menu"
       disabled={selection.busy} aria-expanded={menu?.file.id === file.id} onClick={event => {
@@ -276,14 +282,15 @@ export function FilesPage({ref, create}: {ref: Ref<FileCreateActions>; create: (
         if (file) void upload(file).catch(report)
       }} />
       {rows.length > 0 ? <FileList rows={rows} selection={selection} /> : !files.busy && !files.error &&
-        <div className="library-empty"><BookOpenIcon /><h2>{query ? '没有匹配的文件' : '把文件放进资料库'}</h2>
-          <p className="subtle">{query ? '试试其他关键词。' : '上传文档和图像，聊天时也可以直接添加。'}</p>
+        <div className="library-empty"><BookOpenIcon /><h2>{query ? '没有匹配的文件' : '暂无文件'}</h2>
           {!query && <button type="button" className="chip" onClick={() => uploader.current?.click()}>上传文件</button>}
         </div>}
       <FileListState busy={files.busy && !files.cursor} error={files.error} retry={() => void files.refresh()} />
     </section>
     <FileSelectionActions selection={selection} />
     {menu && <SidebarMenu anchor={menu.anchor} close={closeMenu} label={'文件选项 ' + nameOf(menu.file.path)} items={[
+      ...(!menu.file.directory ? [{id: 'download', label: '下载', icon: <DownloadIcon />,
+        action: () => {closeMenu(true); void downloadResource({kind: 'file', path: menu.file.path}).catch(report)}}] : []),
       ...(menu.file.entryId ? [{id: 'share', label: '共享', icon: <UsersIcon />, action: () => {closeMenu(true); setSharing(menu.file)}}] : []),
       {id: 'move', label: '移动或重命名', icon: <EditIcon />, action: () => {closeMenu(true); setRelocate({file: menu.file, copy: false})}},
       {id: 'copy', label: '复制', icon: <CopyIcon />, action: () => {closeMenu(true); setRelocate({file: menu.file, copy: true})}},
@@ -333,12 +340,15 @@ export function FilesPage({ref, create}: {ref: Ref<FileCreateActions>; create: (
     </Dialog>}
     {sharing && <StorageShareDialog target={{entryId: sharing.entryId, name: nameOf(sharing.path),
       kind: sharing.directory ? 'folder' : 'file'}} close={() => setSharing(undefined)} />}
+    {preview && <FilePreviewDialog file={preview} close={() => setPreview(undefined)} report={report}
+      onSaved={() => void refresh.current().catch(report)} />}
   </>
 }
 
 export function ConversationFilesPage({openConversation}: {openConversation: (id: string) => void}) {
   const report = useErrorReporter()
   const [term, setTerm] = useState('')
+  const [preview, setPreview] = useState<PreviewFile>()
   const query = term.trim()
   const files = useKnowledgeCursor(query, async (pageToken, signal) => {
     const result = await api.listConversationFiles({term: query, pageToken}, {signal})
@@ -354,11 +364,17 @@ export function ConversationFilesPage({openConversation}: {openConversation: (id
       deleted: file.conversationDeleted,
       open: file.conversationId && !file.conversationDeleted ? () => openConversation(file.conversationId) : undefined,
     },
+    fileType: fileTypeLabel(file.name),
     size: file.size,
     date: file.createdAt,
-    open: () => void download(file.path, file.name).catch(report),
-    actions: <TooltipButton className="icon" label={'将 ' + file.name + ' 移到回收站'} disabled={selection.busy}
-      onClick={() => void selection.remove([targets[index]]).catch(report)}><TrashIcon /></TooltipButton>,
+    open: () => setPreview(file),
+    actions: <div className="library-file-actions">
+      <TooltipButton className="icon" label={'下载 ' + file.name} onClick={() => void download(file.path, file.name).catch(report)}>
+        <DownloadIcon />
+      </TooltipButton>
+      <TooltipButton className="icon" label={'将 ' + file.name + ' 移到回收站'} disabled={selection.busy}
+        onClick={() => void selection.remove([targets[index]]).catch(report)}><TrashIcon /></TooltipButton>
+    </div>,
   }))
 
   return <>
@@ -370,14 +386,13 @@ export function ConversationFilesPage({openConversation}: {openConversation: (id
         </div>
       </header>
       {rows.length > 0 ? <FileList rows={rows} selection={selection} /> : !files.busy && !files.error &&
-        <div className="library-empty"><MessageCircle /><h2>{query ? '没有匹配的文件' : '暂无对话文件'}</h2>
-          <p className="subtle">{query ? '试试其他关键词。' : '对话中发送和接收的文件会显示在这里。'}</p>
-        </div>}
+        <div className="library-empty"><MessageCircle /><h2>{query ? '没有匹配的文件' : '暂无对话文件'}</h2></div>}
       <FileListState busy={files.busy} error={files.error} retry={() => void files.refresh()} />
       {files.cursor && !files.error && <button type="button" className="chip library-load" disabled={files.busy} onClick={files.more}>
         {files.busy ? '正在加载…' : '加载更多'}
       </button>}
     </section>
     <FileSelectionActions selection={selection} />
+    {preview && <FilePreviewDialog file={preview} copyOnly close={() => setPreview(undefined)} report={report} />}
   </>
 }

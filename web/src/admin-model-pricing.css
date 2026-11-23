@@ -1,0 +1,30 @@
+.model-price-timezone {
+  display: grid;
+  gap: 5px;
+}
+
+.model-price-rule {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.model-price-rule > .config-heading {
+  align-items: end;
+  flex-wrap: nowrap;
+}
+
+.model-price-rule .chip-select {
+  flex: 1;
+}
+
+.model-price-rule .config-heading > .icon {
+  width: 36px;
+  height: 36px;
+}
+
+.model-price-rule > .field-switch {
+  justify-self: start;
+}

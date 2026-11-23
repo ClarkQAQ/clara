@@ -185,15 +185,15 @@ func (TimelineSubscriptionCode) EnumDescriptor() ([]byte, []int) {
 	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{2}
 }
 
-// 可对常驻 Clara 执行的控制操作。
+// 可对个人 Agent 执行的控制操作。
 type ClaraAction int32
 
 const (
 	// 未指定操作，无效。
 	ClaraAction_CLARA_ACTION_UNSPECIFIED ClaraAction = 0
-	// 暂停 Clara 并停止正在运行的轮次。
+	// 暂停 个人 Agent 并停止正在运行的轮次。
 	ClaraAction_CLARA_ACTION_PAUSE ClaraAction = 1
-	// 恢复 Clara 及其队列推进。
+	// 恢复 个人 Agent 及其队列推进。
 	ClaraAction_CLARA_ACTION_RESTART ClaraAction = 2
 	// 在工作已处理完毕后清空工作上下文，保留可见消息。
 	ClaraAction_CLARA_ACTION_RESET ClaraAction = 3
@@ -249,11 +249,11 @@ type Conversation struct {
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	// 当前显示标题。
 	Title string `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
-	// 是否为账号的常驻 Clara 会话。
+	// 是否为账号的个人 Agent 会话。
 	Clara bool `protobuf:"varint,3,opt,name=clara,proto3" json:"clara,omitempty"`
 	// 普通会话是否已归档。
 	Archived bool `protobuf:"varint,4,opt,name=archived,proto3" json:"archived,omitempty"`
-	// 常驻 Clara 是否隐藏执行详情。
+	// 个人 Agent 是否隐藏执行详情。
 	HideDetails bool `protobuf:"varint,5,opt,name=hide_details,json=hideDetails,proto3" json:"hide_details,omitempty"`
 	// 最后更新时间，Unix 毫秒。
 	UpdatedAt int64 `protobuf:"varint,6,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
@@ -578,7 +578,7 @@ func (x *MessageSource) GetName() string {
 	return ""
 }
 
-// 常驻 Clara 收到的委派状态或结果快照。
+// 个人 Agent 收到的委派状态或结果快照。
 type DelegationCallback struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 委派 ID。
@@ -593,7 +593,7 @@ type DelegationCallback struct {
 	MessageId string `protobuf:"bytes,5,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
 	// 委派回调对应的处理状态。
 	Status string `protobuf:"bytes,6,opt,name=status,proto3" json:"status,omitempty"`
-	// 常驻 Clara 是否已读取此回调。
+	// 个人 Agent 是否已读取此回调。
 	Read bool `protobuf:"varint,7,opt,name=read,proto3" json:"read,omitempty"`
 	// 委派结果文本。
 	Answer string `protobuf:"bytes,8,opt,name=answer,proto3" json:"answer,omitempty"`
@@ -1017,7 +1017,7 @@ type Turn struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 轮次 ID。
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// 轮次状态，例如 queued、running、completed、failed、stopped 或 interrupted。
+	// 轮次状态，例如 queued、running、stopping、completed、failed、stopped 或 interrupted。
 	State string `protobuf:"bytes,2,opt,name=state,proto3" json:"state,omitempty"`
 	// 执行失败或中断时的说明。
 	Error string `protobuf:"bytes,3,opt,name=error,proto3" json:"error,omitempty"`
@@ -1380,7 +1380,7 @@ func (*ListConversationsRequest) Descriptor() ([]byte, []int) {
 // 当前账号的会话列表。
 type ListConversationsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 包含普通会话和已初始化的常驻 Clara。按置顶和最近更新时间排列。
+	// 包含普通会话和已初始化的个人 Agent。按置顶和最近更新时间排列。
 	Conversations []*Conversation `protobuf:"bytes,1,rep,name=conversations,proto3" json:"conversations,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2288,12 +2288,12 @@ func (x *SetConversationLockedResponse) GetConversation() *Conversation {
 	return nil
 }
 
-// 创建普通会话，或取得当前账号唯一的常驻 Clara 会话。
+// 创建普通会话，或取得当前账号唯一的个人 Agent 会话。
 type CreateConversationRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 初始标题。普通会话留空时先使用默认标题，再从对话生成标题。
 	Title string `protobuf:"bytes,1,opt,name=title,proto3" json:"title,omitempty"`
-	// 为真时取得或创建常驻 Clara，不可同时指定项目、幂等键或临时状态。
+	// 为真时取得或创建个人 Agent，不可同时指定项目、幂等键或临时状态。
 	Clara bool `protobuf:"varint,2,opt,name=clara,proto3" json:"clara,omitempty"`
 	// 普通会话的项目分组 ID。留空时不分组。
 	ProjectId string `protobuf:"bytes,3,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
@@ -2600,7 +2600,7 @@ func (*DiscardTemporaryConversationResponse) Descriptor() ([]byte, []int) {
 	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{31}
 }
 
-// 更新会话名、普通会话归档状态或常驻 Clara 详情显示设置。
+// 更新会话名、普通会话归档状态或个人 Agent 详情显示设置。
 type UpdateConversationRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 要更新的会话 ID。
@@ -2609,7 +2609,7 @@ type UpdateConversationRequest struct {
 	Title *string `protobuf:"bytes,2,opt,name=title,proto3,oneof" json:"title,omitempty"`
 	// 是否归档普通会话。省略时保留原值。
 	Archived *bool `protobuf:"varint,3,opt,name=archived,proto3,oneof" json:"archived,omitempty"`
-	// 是否隐藏常驻 Clara 的执行详情。省略时保留原值。
+	// 是否隐藏个人 Agent 的执行详情。省略时保留原值。
 	HideDetails *bool `protobuf:"varint,4,opt,name=hide_details,json=hideDetails,proto3,oneof" json:"hide_details,omitempty"`
 	// JSON Merge Patch：对象递归合并，null 删除字段，数组整体替换。
 	MetaPatch     *structpb.Struct `protobuf:"bytes,5,opt,name=meta_patch,json=metaPatch,proto3" json:"meta_patch,omitempty"`
@@ -2887,7 +2887,7 @@ func (x *GetTimelineRequest) GetBefore() int64 {
 // 会话消息页、关联执行数据和当前状态。
 type GetTimelineResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 当前范围内最新的至多 500 条消息，按消息序号升序排列。
+	// 当前范围内最新的至多 50 条消息，按消息序号升序排列。
 	Messages []*ChatMessage `protobuf:"bytes,1,rep,name=messages,proto3" json:"messages,omitempty"`
 	// 当前消息页关联的轮次，最新页也包含活动轮次。
 	Turns []*Turn `protobuf:"bytes,2,rep,name=turns,proto3" json:"turns,omitempty"`
@@ -3138,7 +3138,7 @@ type ContextOperation struct {
 	Sequence int64 `protobuf:"varint,2,opt,name=sequence,proto3" json:"sequence,omitempty"`
 	// 操作类型，例如 fold 或 compress。
 	Action string `protobuf:"bytes,3,opt,name=action,proto3" json:"action,omitempty"`
-	// 操作状态，例如 running、completed、failed、stopped 或 interrupted。
+	// 操作状态，例如 running、stopping、completed、failed、stopped 或 interrupted。
 	State string `protobuf:"bytes,4,opt,name=state,proto3" json:"state,omitempty"`
 	// 触发该操作的轮次 ID。手动操作可为空。
 	TurnId string `protobuf:"bytes,5,opt,name=turn_id,json=turnId,proto3" json:"turn_id,omitempty"`
@@ -3757,7 +3757,7 @@ type QueuedMessage struct {
 	CreatedAt int64 `protobuf:"varint,7,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	// 消息角色，例如 user 或 clara。
 	Role string `protobuf:"bytes,8,opt,name=role,proto3" json:"role,omitempty"`
-	// Clara 代发时携带的 Agent 身份。
+	// 个人 Agent 代发时携带的 Agent 身份。
 	Source *MessageSource `protobuf:"bytes,9,opt,name=source,proto3" json:"source,omitempty"`
 	// 关联的原问题文字。
 	QuestionQuote       string                `protobuf:"bytes,10,opt,name=question_quote,json=questionQuote,proto3" json:"question_quote,omitempty"`
@@ -4251,7 +4251,7 @@ func (x *StopTurnRequest) GetContextOperationId() string {
 	return ""
 }
 
-// 停止请求已处理。
+// 停止请求已处理。通过时间线查看执行何时结束。
 type StopTurnResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -5798,7 +5798,7 @@ type SetConversationPresentationRequest struct {
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	// 新会话标题。省略时保留原值。
 	Title *string `protobuf:"bytes,2,opt,name=title,proto3,oneof" json:"title,omitempty"`
-	// 常驻 Clara 的强调色，可取 gray、blue、yellow、pink、lime 或 purple。
+	// 个人 Agent 的强调色，可取 gray、blue、yellow、pink、lime 或 purple。
 	Color *string `protobuf:"bytes,3,opt,name=color,proto3,oneof" json:"color,omitempty"`
 	// 持久普通会话是否置顶。省略时保留原值。
 	Pinned *bool `protobuf:"varint,4,opt,name=pinned,proto3,oneof" json:"pinned,omitempty"`
@@ -5806,7 +5806,7 @@ type SetConversationPresentationRequest struct {
 	ModelAlias *string `protobuf:"bytes,5,opt,name=model_alias,json=modelAlias,proto3,oneof" json:"model_alias,omitempty"`
 	// 会话默认推理档位。省略时保留原值。
 	ReasoningEffort *string `protobuf:"bytes,6,opt,name=reasoning_effort,json=reasoningEffort,proto3,oneof" json:"reasoning_effort,omitempty"`
-	// 常驻 Clara 的头像文件路径或预设标识。空字符串清除设置。
+	// 个人 Agent 的头像文件路径或预设标识。空字符串清除设置。
 	AvatarPath    *string `protobuf:"bytes,7,opt,name=avatar_path,json=avatarPath,proto3,oneof" json:"avatar_path,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -5937,10 +5937,10 @@ func (x *SetConversationPresentationResponse) GetConversation() *Conversation {
 	return nil
 }
 
-// 暂停、恢复或重置常驻 Clara。
+// 暂停、恢复或重置个人 Agent。
 type ControlClaraRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 常驻 Clara 会话 ID。
+	// 个人 Agent 会话 ID。
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	// 要执行的控制操作。
 	Action        ClaraAction `protobuf:"varint,2,opt,name=action,proto3,enum=clara.v1.ClaraAction" json:"action,omitempty"`
@@ -5995,7 +5995,7 @@ func (x *ControlClaraRequest) GetAction() ClaraAction {
 // 控制操作执行后的会话。
 type ControlClaraResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 更新后的常驻 Clara 会话资料。
+	// 更新后的个人 Agent 会话资料。
 	Conversation  *Conversation `protobuf:"bytes,1,opt,name=conversation,proto3" json:"conversation,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

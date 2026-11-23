@@ -170,24 +170,27 @@ func TestBodyRetentionLimitAndClear(t *testing.T) {
 			t.Fatalf("%s: %+v %v", direction, body, err)
 		}
 	}
-	id, enabled, err := logs.StartObserved(ctx, Entry{}, Body{Data: []byte("12345"), Format: "json", State: "saved"}, 4)
-	if err != nil || !enabled {
-		t.Fatalf("start enabled: %v %v", enabled, err)
+	if err := root.RequestSetting.UpdateOneID(1).SetBodyLimitBytes(4).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	id, limit, err := logs.StartObserved(ctx, Entry{}, Body{Data: []byte("12345"), Format: "json", State: "saved"}, true)
+	if err != nil || limit != 4 {
+		t.Fatalf("start limit: %v %v", limit, err)
 	}
 	verify(id, "input", "too_large", "")
 	verify(id, "output", "pending", "")
 	if err := root.RequestSetting.UpdateOneID(1).SetRecordBodies(false).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	capture := NewCapture(enabled, 4)
+	capture := NewCapture(true, limit)
 	capture.Append([]byte("12"))
 	capture.Append([]byte("34"))
 	output := capture.Body("text/event-stream")
 	finish(id, &output)
 	verify(id, "output", "saved", "1234")
-	disabled, enabled, err := logs.StartObserved(ctx, Entry{}, Body{Data: []byte("off"), Format: "json", State: "saved"}, 4)
-	if err != nil || enabled {
-		t.Fatalf("start disabled: %v %v", enabled, err)
+	disabled, limit, err := logs.StartObserved(ctx, Entry{}, Body{Data: []byte("off"), Format: "json", State: "saved"}, true)
+	if err != nil || limit != 0 {
+		t.Fatalf("start disabled: %v %v", limit, err)
 	}
 	finish(disabled, nil)
 	verify(disabled, "input", "disabled", "")

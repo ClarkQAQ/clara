@@ -49,7 +49,7 @@ func checkTimelineScopesProcessToMessagePage(t *testing.T, database *entstore.St
 		SetRole("assistant").SetBody("旧回复").SetCreatedAt(40).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	seedUserMessages(t, ctx, database.Message, chat.ID, "copy-", "分支历史", 500, 40)
+	seedUserMessages(t, ctx, database.Message, chat.ID, "copy-", "分支历史", timelinePageSize, 40)
 	if err := database.Message.Create().SetKey("current-input").SetConversationID(chat.ID).SetTurnID("current").
 		SetRole("user").SetBody("当前请求").SetCreatedAt(541).Exec(ctx); err != nil {
 		t.Fatal(err)
@@ -91,8 +91,11 @@ func checkTimelineScopesProcessToMessagePage(t *testing.T, database *entstore.St
 		return res.Msg
 	}
 	latest := getPage(0)
-	if !latest.HasOlder || len(latest.Messages) != 500 || len(latest.Turns) != 1 || len(latest.Process) != 5 {
+	if !latest.HasOlder || len(latest.Messages) != timelinePageSize || len(latest.Turns) != 1 || len(latest.Process) != 5 {
 		t.Fatalf("unexpected recent page: messages=%d turns=%d events=%d", len(latest.Messages), len(latest.Turns), len(latest.Process))
+	}
+	if latest.Messages[0].Id != "copy-2" || latest.Messages[len(latest.Messages)-1].Id != "current-input" {
+		t.Fatal("recent page has unexpected message boundaries")
 	}
 	if turn := latest.Turns[0]; turn.Mode != v1.TurnMode_TURN_MODE_PLAN || turn.StartedAt != 110 || turn.FinishedAt != 0 {
 		t.Fatalf("invalid timing or mode: %v", turn)
@@ -107,6 +110,9 @@ func checkTimelineScopesProcessToMessagePage(t *testing.T, database *entstore.St
 		t.Fatalf("invalid process delta after progress: %v", event)
 	}
 	old := getPage(latest.Messages[0].Sequence)
+	if len(old.Messages) != 2 || old.Messages[0].Id != "legacy-answer" || old.Messages[1].Id != "copy-1" {
+		t.Fatalf("older page has unexpected messages: %v", old.Messages)
+	}
 	if old.HasOlder || len(old.Turns) != 1 || old.Turns[0].Mode != v1.TurnMode_TURN_MODE_UNSPECIFIED ||
 		old.Turns[0].StartedAt != 20 || old.Turns[0].FinishedAt != 40 || len(old.Process) != 2 ||
 		old.Process[0].Text != "legacy_tool" || old.Process[1].Kind != "reasoning.summary" || old.Process[1].Text != "历史摘要" {
@@ -166,7 +172,7 @@ func checkPendingQuestionSurvivesTimelinePagination(t *testing.T, database *ents
 		SetCallID("tool-call").SetDeadlineMs(2).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	seedUserMessages(t, ctx, database.Message, chat.ID, "later-", "后来的消息", 500, 2)
+	seedUserMessages(t, ctx, database.Message, chat.ID, "later-", "后来的消息", timelinePageSize, 2)
 	page := func(before int64) *v1.GetTimelineResponse {
 		t.Helper()
 		value, err := app.GetTimeline(ctx, preferenceRequest(&v1.GetTimelineRequest{Id: chat.ID, Before: before}, token))
@@ -176,7 +182,7 @@ func checkPendingQuestionSurvivesTimelinePagination(t *testing.T, database *ents
 		return value.Msg
 	}
 	latest := page(0)
-	if len(latest.Messages) != 500 || len(latest.Process) != 0 || len(latest.PendingQuestions) != 1 {
+	if len(latest.Messages) != timelinePageSize || len(latest.Process) != 0 || len(latest.PendingQuestions) != 1 {
 		t.Fatalf("latest page did not include the pending question independently: %v", latest.PendingQuestions)
 	}
 	question := latest.PendingQuestions[0]

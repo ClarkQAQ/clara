@@ -36,6 +36,20 @@ func (_c *InstallationCreate) SetNillableConversationFilesMigrated(v *bool) *Ins
 	return _c
 }
 
+// SetBillingCurrency sets the "billing_currency" field.
+func (_c *InstallationCreate) SetBillingCurrency(v string) *InstallationCreate {
+	_c.mutation.SetBillingCurrency(v)
+	return _c
+}
+
+// SetNillableBillingCurrency sets the "billing_currency" field if the given value is not nil.
+func (_c *InstallationCreate) SetNillableBillingCurrency(v *string) *InstallationCreate {
+	if v != nil {
+		_c.SetBillingCurrency(*v)
+	}
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *InstallationCreate) SetID(v string) *InstallationCreate {
 	_c.mutation.SetID(v)
@@ -81,12 +95,19 @@ func (_c *InstallationCreate) defaults() {
 		v := installation.DefaultConversationFilesMigrated
 		_c.mutation.SetConversationFilesMigrated(v)
 	}
+	if _, ok := _c.mutation.BillingCurrency(); !ok {
+		v := installation.DefaultBillingCurrency
+		_c.mutation.SetBillingCurrency(v)
+	}
 }
 
 // check runs all checks and user-defined validators on the builder.
 func (_c *InstallationCreate) check() error {
 	if _, ok := _c.mutation.ConversationFilesMigrated(); !ok {
 		return &ValidationError{Name: "conversation_files_migrated", err: errors.New(`ent: missing required field "Installation.conversation_files_migrated"`)}
+	}
+	if _, ok := _c.mutation.BillingCurrency(); !ok {
+		return &ValidationError{Name: "billing_currency", err: errors.New(`ent: missing required field "Installation.billing_currency"`)}
 	}
 	if v, ok := _c.mutation.ID(); ok {
 		if err := installation.IDValidator(v); err != nil {
@@ -132,6 +153,10 @@ func (_c *InstallationCreate) createSpec() (*Installation, *sqlgraph.CreateSpec)
 	if value, ok := _c.mutation.ConversationFilesMigrated(); ok {
 		_spec.SetField(installation.FieldConversationFilesMigrated, field.TypeBool, value)
 		_node.ConversationFilesMigrated = value
+	}
+	if value, ok := _c.mutation.BillingCurrency(); ok {
+		_spec.SetField(installation.FieldBillingCurrency, field.TypeString, value)
+		_node.BillingCurrency = value
 	}
 	return _node, _spec
 }
@@ -197,6 +222,18 @@ func (u *InstallationUpsert) UpdateConversationFilesMigrated() *InstallationUpse
 	return u
 }
 
+// SetBillingCurrency sets the "billing_currency" field.
+func (u *InstallationUpsert) SetBillingCurrency(v string) *InstallationUpsert {
+	u.Set(installation.FieldBillingCurrency, v)
+	return u
+}
+
+// UpdateBillingCurrency sets the "billing_currency" field to the value that was provided on create.
+func (u *InstallationUpsert) UpdateBillingCurrency() *InstallationUpsert {
+	u.SetExcluded(installation.FieldBillingCurrency)
+	return u
+}
+
 // UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
 // Using this option is equivalent to using:
 //
@@ -256,6 +293,20 @@ func (u *InstallationUpsertOne) SetConversationFilesMigrated(v bool) *Installati
 func (u *InstallationUpsertOne) UpdateConversationFilesMigrated() *InstallationUpsertOne {
 	return u.Update(func(s *InstallationUpsert) {
 		s.UpdateConversationFilesMigrated()
+	})
+}
+
+// SetBillingCurrency sets the "billing_currency" field.
+func (u *InstallationUpsertOne) SetBillingCurrency(v string) *InstallationUpsertOne {
+	return u.Update(func(s *InstallationUpsert) {
+		s.SetBillingCurrency(v)
+	})
+}
+
+// UpdateBillingCurrency sets the "billing_currency" field to the value that was provided on create.
+func (u *InstallationUpsertOne) UpdateBillingCurrency() *InstallationUpsertOne {
+	return u.Update(func(s *InstallationUpsert) {
+		s.UpdateBillingCurrency()
 	})
 }
 
@@ -485,6 +536,20 @@ func (u *InstallationUpsertBulk) SetConversationFilesMigrated(v bool) *Installat
 func (u *InstallationUpsertBulk) UpdateConversationFilesMigrated() *InstallationUpsertBulk {
 	return u.Update(func(s *InstallationUpsert) {
 		s.UpdateConversationFilesMigrated()
+	})
+}
+
+// SetBillingCurrency sets the "billing_currency" field.
+func (u *InstallationUpsertBulk) SetBillingCurrency(v string) *InstallationUpsertBulk {
+	return u.Update(func(s *InstallationUpsert) {
+		s.SetBillingCurrency(v)
+	})
+}
+
+// UpdateBillingCurrency sets the "billing_currency" field to the value that was provided on create.
+func (u *InstallationUpsertBulk) UpdateBillingCurrency() *InstallationUpsertBulk {
+	return u.Update(func(s *InstallationUpsert) {
+		s.UpdateBillingCurrency()
 	})
 }
 

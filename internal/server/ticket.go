@@ -24,12 +24,13 @@ const downloadLifetime = 10 * time.Minute
 var errDownloadKey = errors.New("WEB_SESSION_KEY is not configured")
 
 type downloadTicket struct {
-	Account string
-	Path    string `json:",omitempty"`
-	Hash    string `json:",omitempty"`
-	Expiry  int64
-	Target  transferTarget `json:",omitzero"`
-	Purpose string         `json:",omitempty"`
+	Account     string
+	Path        string `json:",omitempty"`
+	Hash        string `json:",omitempty"`
+	Expiry      int64
+	Target      transferTarget `json:",omitzero"`
+	Purpose     string         `json:",omitempty"`
+	ContentType string         `json:",omitempty"`
 }
 
 func (s *Server) downloadKey() ([]byte, error) {

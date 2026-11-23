@@ -10,6 +10,7 @@ import (
 
 	"clara-cloud/ent"
 	"clara-cloud/ent/channelbinding"
+	"clara-cloud/ent/conversation"
 	"clara-cloud/internal/agent"
 	"clara-cloud/internal/channel/wire"
 	"clara-cloud/internal/config"
@@ -66,7 +67,8 @@ func testSharedPairing(t *testing.T, dsn string) {
 	}
 	claim := func(platform channelbinding.Platform, bot, peer, code string, want bool) {
 		t.Helper()
-		known, claimed, err := service.claimPairing(ctx, platform, bot, peer, code, true)
+		known, name, err := service.claimPairing(ctx, platform, bot, peer, code, true)
+		claimed := name != ""
 		if err != nil || !known || claimed != want {
 			t.Fatalf("claim known=%v claimed=%v err=%v, want claim=%v", known, claimed, err, want)
 		}
@@ -91,7 +93,7 @@ func testSharedPairing(t *testing.T, dsn string) {
 	check("one", second, "pending")
 
 	results := make(chan error, 2)
-	claimed := make(chan bool, 2)
+	claimed := make(chan string, 2)
 	for _, peer := range []string{"first-peer", "second-peer"} {
 		go func() {
 			_, used, err := service.claimPairing(ctx, channelbinding.PlatformTelegram, "123", peer, second.Code, true)
@@ -102,8 +104,12 @@ func testSharedPairing(t *testing.T, dsn string) {
 	if err := errors.Join(<-results, <-results); err != nil {
 		t.Fatal(err)
 	}
-	if (<-claimed) == (<-claimed) {
-		t.Fatal("the one-time code must be claimed exactly once")
+	name, secondName := <-claimed, <-claimed
+	if name == "" {
+		name, secondName = secondName, name
+	}
+	if name != agent.DefaultPersonalAgentName || secondName != "" {
+		t.Fatalf("expected one claim with the default personal Agent name, got %q and %q", name, secondName)
 	}
 	check("one", second, "confirmed")
 	bindings, err := service.List(ctx, "one")
@@ -156,6 +162,10 @@ func TestSharedBotRoutesDirectedGroupMessages(t *testing.T) {
 	ctx := t.Context()
 	incoming := &pairingAgent{}
 	service, _ := pairingService(t, "", incoming)
+	if err := service.database.Conversation.Create().SetID("personal-agent").SetAccountID("one").
+		SetKind(conversation.KindClara).SetTitle("点点").SetUpdatedAt(time.Now().UnixMilli()).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
 	platform := channelbinding.PlatformTelegram
 	bot := service.bots[platform]
 	first, err := service.CreatePairing(ctx, "one", "telegram")
@@ -163,24 +173,24 @@ func TestSharedBotRoutesDirectedGroupMessages(t *testing.T) {
 		t.Fatal(err)
 	}
 	collected := false
-	answers := 0
+	var answers []string
 	deliver := func(message wire.Inbound) error { return service.botInbound(ctx, platform, bot, message) }
 	code := wire.Inbound{ID: "pair", Peer: "group", Text: first.Code, PairingText: strings.ToLower(first.Code), Group: true,
 		Collect: func(context.Context) ([]wire.File, error) {
 			collected = true
 			return nil, nil
 		},
-		Respond: func(context.Context, string) error {
-			answers++
+		Respond: func(_ context.Context, answer string) error {
+			answers = append(answers, answer)
 			return nil
 		},
 	}
-	if err := deliver(code); err != nil || answers != 0 {
-		t.Fatalf("bare group code was processed: %d %v", answers, err)
+	if err := deliver(code); err != nil || len(answers) != 0 {
+		t.Fatalf("bare group code was processed: %v %v", answers, err)
 	}
 	code.Directed, code.PairingCommand = true, true
-	if err := errors.Join(deliver(code), deliver(code)); err != nil || answers != 1 || collected {
-		t.Fatalf("group pairing failed or was delivered: %d %v %v", answers, collected, err)
+	if err := errors.Join(deliver(code), deliver(code)); err != nil || len(answers) != 1 || answers[0] != "已把这个会话绑定到 点点。" || collected {
+		t.Fatalf("group pairing failed or was delivered: %v %v %v", answers, collected, err)
 	}
 	second, err := service.CreatePairing(ctx, "two", "telegram")
 	if err != nil {
@@ -234,8 +244,8 @@ func TestBotReplacementRetiresPreviousRoutes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, claimed, err := service.claimPairing(ctx, channelbinding.PlatformTelegram, "123", "old-peer", code.Code, true); err != nil || !claimed {
-		t.Fatalf("legacy route blocked fresh pairing: %v %v", claimed, err)
+	if _, name, err := service.claimPairing(ctx, channelbinding.PlatformTelegram, "123", "old-peer", code.Code, true); err != nil || name == "" {
+		t.Fatalf("legacy route blocked fresh pairing: %q %v", name, err)
 	}
 	unused, err := service.CreatePairing(ctx, "one", "telegram")
 	if err != nil {

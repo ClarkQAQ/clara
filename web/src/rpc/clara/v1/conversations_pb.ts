@@ -38,7 +38,7 @@ export type Conversation = Message<"clara.v1.Conversation"> & {
   title: string;
 
   /**
-   * 是否为账号的常驻 Clara 会话。
+   * 是否为账号的个人 Agent 会话。
    *
    * @generated from field: bool clara = 3;
    */
@@ -52,7 +52,7 @@ export type Conversation = Message<"clara.v1.Conversation"> & {
   archived: boolean;
 
   /**
-   * 常驻 Clara 是否隐藏执行详情。
+   * 个人 Agent 是否隐藏执行详情。
    *
    * @generated from field: bool hide_details = 5;
    */
@@ -235,7 +235,7 @@ export const MessageSourceSchema: GenMessage<MessageSource> = /*@__PURE__*/
   messageDesc(file_clara_v1_conversations, 2);
 
 /**
- * 常驻 Clara 收到的委派状态或结果快照。
+ * 个人 Agent 收到的委派状态或结果快照。
  *
  * @generated from message clara.v1.DelegationCallback
  */
@@ -283,7 +283,7 @@ export type DelegationCallback = Message<"clara.v1.DelegationCallback"> & {
   status: string;
 
   /**
-   * 常驻 Clara 是否已读取此回调。
+   * 个人 Agent 是否已读取此回调。
    *
    * @generated from field: bool read = 7;
    */
@@ -540,7 +540,7 @@ export type Turn = Message<"clara.v1.Turn"> & {
   id: string;
 
   /**
-   * 轮次状态，例如 queued、running、completed、failed、stopped 或 interrupted。
+   * 轮次状态，例如 queued、running、stopping、completed、failed、stopped 或 interrupted。
    *
    * @generated from field: string state = 2;
    */
@@ -744,7 +744,7 @@ export const ListConversationsRequestSchema: GenMessage<ListConversationsRequest
  */
 export type ListConversationsResponse = Message<"clara.v1.ListConversationsResponse"> & {
   /**
-   * 包含普通会话和已初始化的常驻 Clara。按置顶和最近更新时间排列。
+   * 包含普通会话和已初始化的个人 Agent。按置顶和最近更新时间排列。
    *
    * @generated from field: repeated clara.v1.Conversation conversations = 1;
    */
@@ -1198,7 +1198,7 @@ export const SetConversationLockedResponseSchema: GenMessage<SetConversationLock
   messageDesc(file_clara_v1_conversations, 25);
 
 /**
- * 创建普通会话，或取得当前账号唯一的常驻 Clara 会话。
+ * 创建普通会话，或取得当前账号唯一的个人 Agent 会话。
  *
  * @generated from message clara.v1.CreateConversationRequest
  */
@@ -1211,7 +1211,7 @@ export type CreateConversationRequest = Message<"clara.v1.CreateConversationRequ
   title: string;
 
   /**
-   * 为真时取得或创建常驻 Clara，不可同时指定项目、幂等键或临时状态。
+   * 为真时取得或创建个人 Agent，不可同时指定项目、幂等键或临时状态。
    *
    * @generated from field: bool clara = 2;
    */
@@ -1353,7 +1353,7 @@ export const DiscardTemporaryConversationResponseSchema: GenMessage<DiscardTempo
   messageDesc(file_clara_v1_conversations, 31);
 
 /**
- * 更新会话名、普通会话归档状态或常驻 Clara 详情显示设置。
+ * 更新会话名、普通会话归档状态或个人 Agent 详情显示设置。
  *
  * @generated from message clara.v1.UpdateConversationRequest
  */
@@ -1380,7 +1380,7 @@ export type UpdateConversationRequest = Message<"clara.v1.UpdateConversationRequ
   archived?: boolean | undefined;
 
   /**
-   * 是否隐藏常驻 Clara 的执行详情。省略时保留原值。
+   * 是否隐藏个人 Agent 的执行详情。省略时保留原值。
    *
    * @generated from field: optional bool hide_details = 4;
    */
@@ -1507,7 +1507,7 @@ export const GetTimelineRequestSchema: GenMessage<GetTimelineRequest> = /*@__PUR
  */
 export type GetTimelineResponse = Message<"clara.v1.GetTimelineResponse"> & {
   /**
-   * 当前范围内最新的至多 500 条消息，按消息序号升序排列。
+   * 当前范围内最新的至多 50 条消息，按消息序号升序排列。
    *
    * @generated from field: repeated clara.v1.ChatMessage messages = 1;
    */
@@ -1689,7 +1689,7 @@ export type ContextOperation = Message<"clara.v1.ContextOperation"> & {
   action: string;
 
   /**
-   * 操作状态，例如 running、completed、failed、stopped 或 interrupted。
+   * 操作状态，例如 running、stopping、completed、failed、stopped 或 interrupted。
    *
    * @generated from field: string state = 4;
    */
@@ -2077,7 +2077,7 @@ export type QueuedMessage = Message<"clara.v1.QueuedMessage"> & {
   role: string;
 
   /**
-   * Clara 代发时携带的 Agent 身份。
+   * 个人 Agent 代发时携带的 Agent 身份。
    *
    * @generated from field: clara.v1.MessageSource source = 9;
    */
@@ -2308,7 +2308,7 @@ export const StopTurnRequestSchema: GenMessage<StopTurnRequest> = /*@__PURE__*/
   messageDesc(file_clara_v1_conversations, 52);
 
 /**
- * 停止请求已处理。
+ * 停止请求已处理。通过时间线查看执行何时结束。
  *
  * @generated from message clara.v1.StopTurnResponse
  */
@@ -3118,7 +3118,7 @@ export type SetConversationPresentationRequest = Message<"clara.v1.SetConversati
   title?: string | undefined;
 
   /**
-   * 常驻 Clara 的强调色，可取 gray、blue、yellow、pink、lime 或 purple。
+   * 个人 Agent 的强调色，可取 gray、blue、yellow、pink、lime 或 purple。
    *
    * @generated from field: optional string color = 3;
    */
@@ -3146,7 +3146,7 @@ export type SetConversationPresentationRequest = Message<"clara.v1.SetConversati
   reasoningEffort?: string | undefined;
 
   /**
-   * 常驻 Clara 的头像文件路径或预设标识。空字符串清除设置。
+   * 个人 Agent 的头像文件路径或预设标识。空字符串清除设置。
    *
    * @generated from field: optional string avatar_path = 7;
    */
@@ -3182,13 +3182,13 @@ export const SetConversationPresentationResponseSchema: GenMessage<SetConversati
   messageDesc(file_clara_v1_conversations, 82);
 
 /**
- * 暂停、恢复或重置常驻 Clara。
+ * 暂停、恢复或重置个人 Agent。
  *
  * @generated from message clara.v1.ControlClaraRequest
  */
 export type ControlClaraRequest = Message<"clara.v1.ControlClaraRequest"> & {
   /**
-   * 常驻 Clara 会话 ID。
+   * 个人 Agent 会话 ID。
    *
    * @generated from field: string id = 1;
    */
@@ -3216,7 +3216,7 @@ export const ControlClaraRequestSchema: GenMessage<ControlClaraRequest> = /*@__P
  */
 export type ControlClaraResponse = Message<"clara.v1.ControlClaraResponse"> & {
   /**
-   * 更新后的常驻 Clara 会话资料。
+   * 更新后的个人 Agent 会话资料。
    *
    * @generated from field: clara.v1.Conversation conversation = 1;
    */
@@ -3886,7 +3886,7 @@ export const TimelineSubscriptionCodeSchema: GenEnum<TimelineSubscriptionCode> =
   enumDesc(file_clara_v1_conversations, 2);
 
 /**
- * 可对常驻 Clara 执行的控制操作。
+ * 可对个人 Agent 执行的控制操作。
  *
  * @generated from enum clara.v1.ClaraAction
  */
@@ -3899,14 +3899,14 @@ export enum ClaraAction {
   UNSPECIFIED = 0,
 
   /**
-   * 暂停 Clara 并停止正在运行的轮次。
+   * 暂停 个人 Agent 并停止正在运行的轮次。
    *
    * @generated from enum value: CLARA_ACTION_PAUSE = 1;
    */
   PAUSE = 1,
 
   /**
-   * 恢复 Clara 及其队列推进。
+   * 恢复 个人 Agent 及其队列推进。
    *
    * @generated from enum value: CLARA_ACTION_RESTART = 2;
    */

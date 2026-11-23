@@ -171,7 +171,6 @@ export function FilePicker({ close, pick, report, root = '/' }: {close:()=>void;
   </Dialog>
 }
 
-export const palette=[['gray','银灰'],['blue','天蓝'],['yellow','金黄'],['pink','桃粉'],['lime','青柠'],['purple','紫色']]
 export { Appearance } from './appearance'
 
 export function formatBytes(value:bigint) {
@@ -188,7 +187,7 @@ export function Storage({ openFiles,report }: {openFiles:()=>void;report:Report}
   return <div className="storage-content">
     {usage && <><strong>已使用 {formatBytes(usage.storageBytes)}{usage.storageQuota ? '，共 '+formatBytes(usage.storageQuota) : ' · 无配额限制'}</strong>
       {!!usage.storageQuota && <progress aria-label="存储使用率" value={Math.min(Number(usage.storageBytes),Number(usage.storageQuota))} max={Number(usage.storageQuota)} />}</>}
-    <h2>管理存储空间</h2><p className="subtle">普通文件、对话文件、全局指令、技能、贴纸和回收站共用账户容量。</p>
+    <h2>管理存储空间</h2>
     <div className="setting-group"><button type="button" className="setting-row storage-link" onClick={openFiles}>文件<ChevronRight /></button></div>
   </div>
 }

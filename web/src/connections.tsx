@@ -4,6 +4,7 @@ import { api } from './api'
 import { ConfirmAction, Dialog } from './dialog'
 import { errorMessage } from './errors'
 import { Switch } from './form-controls'
+import { claraBrandName } from './personal-agent-name'
 import type { Device, ListDevicesResponse, SSHKey } from './rpc/clara/v1/workspace_pb'
 import { TooltipButton } from './tooltip'
 import './connections.css'
@@ -110,7 +111,6 @@ function DeviceForm({ device, keys, devices, busy, close, save, report }: {
 }) {
   const aliasInput = useRef<HTMLInputElement>(null)
   const hostInput = useRef<HTMLInputElement>(null)
-  const fingerprintHint = useId()
   const [keyId, setKeyId] = useState(device?.keyId || keys[0]?.id || '')
   const [jumpAlias, setJumpAlias] = useState(device?.jumpAlias || '')
   const [issue, setIssue] = useState('')
@@ -147,13 +147,7 @@ function DeviceForm({ device, keys, devices, busy, close, save, report }: {
           <label>端口<input name="port" type="number" min={1} max={65535} step={1} defaultValue={port} required /></label>
         </div>
         <label>SSH 用户<input name="username" defaultValue={device?.username} maxLength={128} autoComplete="off" required /></label>
-        <div className="connection-fingerprint-field">
-          <label>服务器主机指纹<input name="fingerprint" defaultValue={device?.fingerprint} placeholder="SHA256:…"
-            aria-describedby={fingerprintHint} /></label>
-          <small id={fingerprintHint}>{device?.fingerprint
-            ? '留空时沿用当前地址的指纹。地址变更后，首次 SSH 握手时记录。'
-            : '可留空，首次 SSH 握手时记录主机指纹。'}</small>
-        </div>
+        <label>服务器主机指纹<input name="fingerprint" defaultValue={device?.fingerprint} placeholder="SHA256:…" /></label>
         <label>账户 SSH 密钥<select name="key" value={keyId} onChange={event => setKeyId(event.target.value)} required>
           <option value="" disabled>{keys.length ? '选择账户密钥' : '请先创建 SSH 密钥'}</option>
           {keys.map(key => <option key={key.id} value={key.id}>{key.name}</option>)}
@@ -320,7 +314,7 @@ export function Connections({ report }: { report: Report }) {
       {!snapshot && loading && <p className="connections-feedback" role="status">正在读取连接…</p>}
       {snapshot && <div className="setting-group connection-list" aria-busy={busy}>
         {view === 'keys' ? <>
-          {!keys.length && <p className="connection-empty">创建密钥后，可复制公钥到需要访问的设备。</p>}
+          {!keys.length && <p className="connection-empty">暂无 SSH 密钥</p>}
           {keys.map(item => <div className="setting-row connection-row connection-key-row" key={item.id}>
             <button type="button" className="connection-row-button" onClick={event => {
               opener.current = event.currentTarget
@@ -332,7 +326,7 @@ export function Connections({ report }: { report: Report }) {
             <CopyPublicKey value={item} report={report} iconOnly />
           </div>)}
         </> : <>
-          {!devices.length && <p className="connection-empty">暂无 SSH 连接{!keys.length && '，请先创建账户密钥'}。</p>}
+          {!devices.length && <p className="connection-empty">暂无 SSH 连接</p>}
           {devices.map(item => <div className="setting-row connection-row" key={item.alias}>
             <button type="button" className="connection-row-button" onClick={event => {
               opener.current = event.currentTarget
@@ -362,9 +356,9 @@ export function Connections({ report }: { report: Report }) {
         <div><dt>主机</dt><dd>{addressParts(device.address).host}</dd></div>
         <div><dt>端口</dt><dd>{addressParts(device.address).port}</dd></div>
         <div><dt>SSH 用户</dt><dd>{device.username}</dd></div>
-        <div><dt>服务器主机指纹</dt><dd>{device.fingerprint || '首次握手后记录'}</dd></div>
+        <div><dt>服务器主机指纹</dt><dd>{device.fingerprint || '未记录'}</dd></div>
         <div><dt>账户 SSH 密钥</dt><dd>{deviceKey?.name ?? '需分配密钥'}</dd></div>
-        <div><dt>连接链路</dt><dd>{['Clara Cloud', ...route.aliases, device.alias].join(' → ')}
+        <div><dt>连接链路</dt><dd>{[claraBrandName, ...route.aliases, device.alias].join(' → ')}
           {upstreamIssue && <small className="connection-upstream-issue">{upstreamIssue}</small>}</dd></div>
         <div><dt>最近测试</dt><dd role="status">{operation === 'probe' ? '测试中…' : deviceTestLabel(device)}
           {!!device.keyId && !!device.checkedAt && <small>{formatDate.format(Number(device.checkedAt))}</small>}</dd></div>

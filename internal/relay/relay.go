@@ -9,10 +9,12 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"clara-cloud/ent"
 	"clara-cloud/internal/auth"
+	"clara-cloud/internal/cache"
 	"clara-cloud/internal/config"
 	"clara-cloud/internal/db/entstore"
 	"clara-cloud/internal/requestlog"
@@ -24,7 +26,8 @@ import (
 
 type Service struct {
 	requestSpeeds sync.Map
-	discoveries   discoveryCache
+	discoveries   atomic.Pointer[cache.Cache[string, discoveredCatalog]]
+	routing       routingCache
 	DB            *entstore.Store
 	Auth          auth.Service
 	Config        config.Env
@@ -52,7 +55,7 @@ func New(database *entstore.Store, authentication auth.Service, cfg config.Env, 
 	return &Service{
 		DB: database, Auth: authentication, Config: cfg, Log: logger, key: key,
 		logs: requestlog.New(database), client: newHTTPClient(45 * time.Second), titleClient: newHTTPClient(0), upstreamIdle: 2 * time.Minute,
-		chains: continuationStore{entries: map[chainKey]continuation{}},
+		chains: continuationStore{entries: map[chainKey]continuation{}}, routing: newRoutingCache(),
 	}, nil
 }
 
@@ -67,7 +70,14 @@ func (s *Service) environmentModel() Model {
 		Candidates: []Candidate{{Model: s.Config.Model}}}
 }
 
-func (s *Service) visible(ctx context.Context, client *ent.Client, internal bool) ([]Model, error) {
+func (s *Service) visible(ctx context.Context, client *ent.Client, audience catalogAudience) ([]Model, error) {
+	internal := audience == catalogAgent
+	if internal && s.Config.ModelDemo {
+		return []Model{{ID: "demo", DisplayName: "demo", Efforts: []string{"low", "medium", "high"}, Modalities: []string{"text", "image"}}}, nil
+	}
+	if client == nil {
+		client = s.DB.Client
+	}
 	list, err := managedModels(ctx, client)
 	if err != nil {
 		return nil, err
@@ -82,38 +92,36 @@ func (s *Service) visible(ctx context.Context, client *ent.Client, internal bool
 }
 
 func (s *Service) Models(ctx context.Context) ([]Model, string, error) {
-	return s.modelsForAgent(ctx, s.DB.Client)
-}
-
-func (s *Service) modelsForAgent(ctx context.Context, client *ent.Client) ([]Model, string, error) {
-	if s.Config.ModelDemo {
-		return []Model{{ID: "demo", DisplayName: "demo", Efforts: []string{"low", "medium", "high"}, Modalities: []string{"text", "image"}}}, "demo", nil
-	}
-	values, err := s.visible(ctx, client, true)
+	values, err := s.cachedModels(ctx, catalogAgent)
 	if err != nil {
 		return nil, "", err
 	}
-	fallback := ""
-	if len(values) > 0 {
-		fallback = values[0].ID
-	}
+	return cloneCatalogModels(values), s.defaultModel(values), nil
+}
+
+func (s *Service) defaultModel(values []Model) string {
 	if slices.ContainsFunc(values, func(m Model) bool { return m.ID == s.Config.Model }) {
-		fallback = s.Config.Model
+		return s.Config.Model
 	}
-	return values, fallback, nil
+	if len(values) > 0 {
+		return values[0].ID
+	}
+	return ""
 }
 
 func (s *Service) SelectModel(ctx context.Context, tx *ent.Tx, alias, effort string) (string, error) {
-	client := s.DB.Client
+	var values []Model
+	var err error
 	if tx != nil {
-		client = tx.Client()
+		values, err = s.visible(ctx, tx.Client(), catalogAgent)
+	} else {
+		values, err = s.cachedModels(ctx, catalogAgent)
 	}
-	values, fallback, err := s.modelsForAgent(ctx, client)
 	if err != nil {
 		return "", err
 	}
 	if alias == "" {
-		alias = fallback
+		alias = s.defaultModel(values)
 	}
 	for _, value := range values {
 		if value.ID == alias && (effort == "" || slices.Contains(value.Efforts, effort)) {
@@ -150,7 +158,7 @@ func (s *Service) AgentModel(ctx context.Context, account, alias, _ string) (mod
 	if err != nil {
 		return nil, err
 	}
-	return &agentModel{LanguageModel: language, window: value.ContextWindow, maxOutput: value.MaxOutput, modalities: value.Modalities, efforts: value.Efforts}, nil
+	return &agentModel{LanguageModel: language, window: value.ContextWindow, maxOutput: value.MaxOutput, modalities: slices.Clone(value.Modalities), efforts: value.Efforts}, nil
 }
 
 type agentModel struct {
@@ -221,10 +229,7 @@ func (m *agentModel) Stream(ctx context.Context, call model.Call) (model.StreamR
 }
 
 func (s *Service) model(ctx context.Context, id string, internal bool) (Model, error) {
-	value, err := modelConfig(ctx, s.DB.Client, id)
-	if ent.IsNotFound(err) && id == s.Config.Model && s.Config.ModelEndpoint != "" {
-		return s.environmentModel(), nil
-	}
+	value, err := s.cachedModel(ctx, id)
 	if err != nil {
 		return value, err
 	}
@@ -277,7 +282,7 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) models(w http.ResponseWriter, r *http.Request) {
-	list, err := s.visible(r.Context(), s.DB.Client, false)
+	list, err := s.cachedModels(r.Context(), catalogAPI)
 	if err != nil {
 		writeError(w, 500, "catalog_error", "无法读取模型目录")
 		return

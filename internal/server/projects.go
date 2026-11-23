@@ -63,8 +63,8 @@ func (s *Server) lockOwnedConversation(ctx context.Context, tx *ent.Tx, account,
 
 func conversationIdle(ctx context.Context, tx *ent.Tx, id string) error {
 	active, err := tx.Conversation.Query().Where(conversation.IDEQ(id), conversation.Or(
-		conversation.HasRunsWith(run.StateIn(run.StateQueued, run.StateRunning)),
-		conversation.HasContextOperationsWith(contextoperation.StateEQ(contextoperation.StateRunning)),
+		conversation.HasRunsWith(run.StateIn(run.StateQueued, run.StateRunning, run.StateStopping)),
+		conversation.HasContextOperationsWith(contextoperation.StateIn(contextoperation.StateRunning, contextoperation.StateStopping)),
 	)).Exist(ctx)
 	if err == nil && active {
 		return agent.ErrBusy

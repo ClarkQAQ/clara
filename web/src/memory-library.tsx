@@ -224,7 +224,6 @@ export function MemoryPage() {
         <button type="button" className="primary inline" onClick={() => setEditor({})}><PlusIcon />新建文档</button>
       </div>
     </header>
-    <p className="subtle library-summary">用 Markdown 保存长期资料。Agent 可按需要搜索并读取相关文档。</p>
     {!result ? <Loading failed={failed} retry={refresh} /> : !result.files.length ?
       <Empty icon={Brain} title={term ? '没有匹配的记忆' : '暂无记忆文档'} /> :
       <ul className="library-managed-list" aria-label={term ? '记忆搜索结果' : '记忆列表'}>

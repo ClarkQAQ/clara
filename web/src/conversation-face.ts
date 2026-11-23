@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { isActiveTurn } from './agent-execution'
 import type { Event, Turn } from './rpc/clara/v1/conversations_pb'
 import type { ClaraFaceState, FaceReaction } from './clara-face'
 import { faceExpressions } from './clara-face-motion'
@@ -60,7 +61,7 @@ export function useFaceCompletion(turns: Turn[], epoch: number, visible: boolean
       return
     }
     if (previous.current?.epoch === epoch) {
-      const finished = turns.find(turn => turn.state === 'completed' && ['queued', 'running'].includes(previous.current!.turns.get(turn.id) ?? ''))
+      const finished = turns.find(turn => turn.state === 'completed' && isActiveTurn({state: previous.current!.turns.get(turn.id) ?? ''}))
       if (finished) complete(finished.id)
     }
     previous.current = {epoch, turns: new Map(turns.map(turn => [turn.id, turn.state]))}

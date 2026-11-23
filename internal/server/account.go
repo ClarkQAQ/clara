@@ -19,18 +19,18 @@ import (
 func (s *Server) GetAuthMethods(ctx context.Context, _ *connect.Request[v1.GetAuthMethodsRequest]) (*connect.Response[v1.GetAuthMethodsResponse], error) {
 	rp := s.requestPasskeys(ctx)
 	msg := &v1.GetAuthMethodsResponse{
-		Registration: s.Auth.Config.Registration, Oidc: s.OIDC.Names(),
+		Registration: s.Auth.RegistrationEnabled(), Oidc: s.OIDC.Names(),
 		PasskeysEnabled: rp != nil, PasskeyOrigin: rp.Origin(),
 	}
 	return securityResponse(msg, nil)
 }
 
 func (s *Server) ChangePassword(ctx context.Context, req *connect.Request[v1.ChangePasswordRequest]) (*connect.Response[v1.ChangePasswordResponse], error) {
-	account, err := s.account(ctx, req.Header())
+	account, err := s.liveAccount(ctx, req.Header())
 	if err != nil {
 		return nil, err
 	}
-	actor, err := s.Auth.Actor(ctx, req.Header().Get("Authorization"), account.ID)
+	actor, err := s.Auth.LiveActor(ctx, req.Header().Get("Authorization"), account.ID)
 	if err != nil {
 		return nil, s.rpcError(ctx, err)
 	}
@@ -39,7 +39,7 @@ func (s *Server) ChangePassword(ctx context.Context, req *connect.Request[v1.Cha
 }
 
 func (s *Server) ListSessions(ctx context.Context, req *connect.Request[v1.ListSessionsRequest]) (*connect.Response[v1.ListSessionsResponse], error) {
-	account, err := s.account(ctx, req.Header())
+	account, err := s.liveAccount(ctx, req.Header())
 	if err != nil {
 		return nil, err
 	}
@@ -52,7 +52,7 @@ func (s *Server) ListSessions(ctx context.Context, req *connect.Request[v1.ListS
 }
 
 func (s *Server) RevokeSession(ctx context.Context, req *connect.Request[v1.RevokeSessionRequest]) (*connect.Response[v1.RevokeSessionResponse], error) {
-	account, err := s.account(ctx, req.Header())
+	account, err := s.liveAccount(ctx, req.Header())
 	if err != nil {
 		return nil, err
 	}
@@ -65,7 +65,7 @@ func (s *Server) RevokeSession(ctx context.Context, req *connect.Request[v1.Revo
 }
 
 func (s *Server) GetAPIKey(ctx context.Context, req *connect.Request[v1.GetAPIKeyRequest]) (*connect.Response[v1.GetAPIKeyResponse], error) {
-	account, err := s.account(ctx, req.Header())
+	account, err := s.liveAccount(ctx, req.Header())
 	if err != nil {
 		return nil, err
 	}
@@ -74,7 +74,7 @@ func (s *Server) GetAPIKey(ctx context.Context, req *connect.Request[v1.GetAPIKe
 }
 
 func (s *Server) RotateAPIKey(ctx context.Context, req *connect.Request[v1.RotateAPIKeyRequest]) (*connect.Response[v1.RotateAPIKeyResponse], error) {
-	account, err := s.account(ctx, req.Header())
+	account, err := s.liveAccount(ctx, req.Header())
 	if err != nil {
 		return nil, err
 	}
@@ -87,9 +87,9 @@ func (s *Server) RotateAPIKey(ctx context.Context, req *connect.Request[v1.Rotat
 }
 
 func (s *Server) admin(ctx context.Context, header interface{ Get(string) string }) (*ent.Account, error) {
-	account, err := s.Auth.Authenticate(ctx, header.Get("Authorization"))
+	account, err := s.liveAccount(ctx, header)
 	if err != nil {
-		return account, s.rpcError(ctx, err)
+		return account, err
 	}
 	if !account.Admin {
 		return account, connect.NewError(connect.CodePermissionDenied, errors.New("需要管理员权限"))
@@ -103,7 +103,7 @@ func (s *Server) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageR
 		return nil, err
 	}
 	tokens, bytes, err := s.Agents.Usage(ctx, account.ID)
-	msg := &v1.GetUsageResponse{Tokens: tokens, TokenQuota: s.Auth.Config.QuotaTokensPerMonth, StorageBytes: bytes, StorageQuota: s.Auth.Config.QuotaStorageBytes}
+	msg := &v1.GetUsageResponse{Tokens: tokens, TokenQuota: s.Agents.Limits().QuotaTokensPerMonth, StorageBytes: bytes, StorageQuota: s.Blobs.StorageQuotaBytes()}
 	return response(msg, s.rpcError(ctx, err))
 }
 

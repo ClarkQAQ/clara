@@ -75,7 +75,7 @@ function VerifyIdentity({accountID, security, task, close, complete}: {
   const canUsePasskey = security.passkeysEnabled && security.passkeys.length > 0 && supportsPasskeys(security.passkeyOrigin)
   const linkedIssuers = new Set(security.oidcIdentities.filter(item => item.available).map(item => item.issuer))
   const providers = security.oidcProviders.filter(item => linkedIssuers.has(item.issuer))
-  return <Dialog title="验证身份" className="account-security-dialog" description="使用已关联的登录方式确认身份。"
+  return <Dialog title="验证身份" className="account-security-dialog"
     initialFocus={password} close={close} closeDisabled={request.busy}>
     <div className="account-verification-methods">
       {security.hasPassword && <form className="work-form" onSubmit={event => {
@@ -163,7 +163,6 @@ export function SecurityTaskDialog({account, security, task, close, complete, re
   if (task.kind === 'passkey-add' || task.kind === 'passkey-rename') {
     const adding = task.kind === 'passkey-add'
     return <SecurityForm title={adding ? '添加通行密钥' : '重命名通行密钥'} initialFocus={field} close={close}
-      description={adding ? '使用设备的指纹、面容、解锁码或硬件安全密钥。' : undefined}
       request={request} primary={adding ? '创建通行密钥' : '保存名称'} submit={async () => {
         if (task.kind === 'passkey-add') await registerPasskey(name.trim())
         else await api.renamePasskey({id: task.id, name: name.trim()})
@@ -174,7 +173,7 @@ export function SecurityTaskDialog({account, security, task, close, complete, re
   }
 
   if (task.kind === 'oidc-link') {
-    return <SecurityForm title={`关联 ${task.provider}`} description="在提供方确认账号后，将返回此设置页。" close={close}
+    return <SecurityForm title={`关联 ${task.provider}`} close={close}
       request={request} primary="继续绑定" submit={async () => {
         const {authorizationUrl} = await api.beginOIDCLink({provider: task.provider})
         openOIDC(authorizationUrl)

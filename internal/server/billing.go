@@ -1,0 +1,154 @@
+package server
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"time"
+
+	"clara-cloud/internal/agent"
+	"clara-cloud/internal/billing"
+	"clara-cloud/internal/requestlog"
+	v1 "clara-cloud/internal/rpc/clara/v1"
+	"connectrpc.com/connect"
+)
+
+func (s *Server) billingService() billing.Service {
+	return billing.Service{DB: s.Auth.DB, Currency: strings.ToUpper(strings.TrimSpace(s.Auth.Config.BillingCurrency))}
+}
+
+func (s *Server) GetMyBillingOverview(ctx context.Context, req *connect.Request[v1.GetMyBillingOverviewRequest]) (*connect.Response[v1.GetMyBillingOverviewResponse], error) {
+	account, err := s.account(ctx, req.Header())
+	if err != nil {
+		return nil, err
+	}
+	overview, err := s.billingService().Overview(ctx, account.ID)
+	if err != nil {
+		return nil, s.billingError(ctx, err)
+	}
+	return privateBillingResponse(&v1.GetMyBillingOverviewResponse{Overview: asBillingOverview(overview)}), nil
+}
+
+func (s *Server) GetAccountBilling(ctx context.Context, req *connect.Request[v1.GetAccountBillingRequest]) (*connect.Response[v1.GetAccountBillingResponse], error) {
+	if _, err := s.admin(ctx, req.Header()); err != nil {
+		return nil, err
+	}
+	overview, err := s.billingService().Overview(ctx, req.Msg.AccountId)
+	if err != nil {
+		return nil, s.billingError(ctx, err)
+	}
+	return privateBillingResponse(&v1.GetAccountBillingResponse{Overview: asAdminBillingOverview(overview)}), nil
+}
+
+func (s *Server) UpdateAccountBilling(ctx context.Context, req *connect.Request[v1.UpdateAccountBillingRequest]) (*connect.Response[v1.UpdateAccountBillingResponse], error) {
+	actor, err := s.adminActor(ctx, req.Header())
+	if err != nil {
+		return nil, err
+	}
+	input := req.Msg
+	var duration time.Duration
+	if input.Duration != "" {
+		duration, err = parseRuntimeDuration(input.Duration, "订阅有效时长")
+		if err != nil {
+			return nil, connect.NewError(connect.CodeInvalidArgument, err)
+		}
+	}
+	overview, err := s.billingService().UpdateAccount(ctx, actor, input.AccountId, billing.AccountUpdate{
+		IdempotencyKey: input.IdempotencyKey, Operation: input.Operation, TierID: input.TierId,
+		Duration: duration, BalanceDelta: input.BalanceDelta,
+	})
+	if err != nil {
+		return nil, s.billingError(ctx, err)
+	}
+	return privateBillingResponse(&v1.UpdateAccountBillingResponse{Overview: asAdminBillingOverview(overview)}), nil
+}
+
+func (s *Server) ListMyRequestLogs(ctx context.Context, req *connect.Request[v1.ListMyRequestLogsRequest]) (*connect.Response[v1.ListMyRequestLogsResponse], error) {
+	account, err := s.account(ctx, req.Header())
+	if err != nil {
+		return nil, err
+	}
+	input := req.Msg.GetFilter()
+	filter := requestlog.Filter{
+		From: input.GetFrom(), Until: input.GetUntil(), Model: input.GetModel(), State: input.GetState(), Source: input.GetSource(),
+	}
+	switch filter.Source {
+	case "", "agent", "api", "other":
+	default:
+		return nil, s.rpcError(ctx, agent.ErrInvalid)
+	}
+	if err := prepareRequestLogFilter(&filter, req.Msg.Before, req.Msg.Timezone, req.Msg.CalendarEnd); err != nil {
+		return nil, s.rpcError(ctx, err)
+	}
+	data, err := requestlog.New(s.Auth.DB).SnapshotAccount(ctx, account.ID, filter, req.Msg.Before)
+	if err != nil {
+		return nil, s.rpcError(ctx, err)
+	}
+	msg := &v1.ListMyRequestLogsResponse{NextBefore: data.Next, Stats: asRequestStats(data)}
+	for _, entry := range data.Running {
+		msg.Running = append(msg.Running, asMyRequestLog(entry))
+	}
+	for _, entry := range data.Entries {
+		msg.Entries = append(msg.Entries, asMyRequestLog(entry))
+	}
+	return privateBillingResponse(msg), nil
+}
+
+func privateBillingResponse[T any](msg *T) *connect.Response[T] {
+	response := connect.NewResponse(msg)
+	response.Header().Set("Cache-Control", "no-store")
+	return response
+}
+
+func asMyRequestLog(entry requestlog.Entry) *v1.MyRequestLog {
+	input, output, cacheHitRate := loggedTokenUsage(entry.Usage)
+	msg := &v1.MyRequestLog{
+		Sequence: entry.Sequence, Alias: entry.Alias, Source: requestlog.SourceOfProtocol(entry.Protocol), State: entry.State,
+		StartedAt: entry.Started, FinishedAt: entry.Finished, InputTokens: input, OutputTokens: output, CacheHitRate: cacheHitRate,
+	}
+	if entry.BalanceAmount != nil && *entry.BalanceAmount != "0" {
+		msg.BalanceAmount, msg.BillingCurrency = entry.BalanceAmount, entry.BillingCurrency
+	}
+	return msg
+}
+
+func asBillingOverview(value billing.Overview) *v1.BillingOverview {
+	result := &v1.BillingOverview{Currency: value.Currency, Balance: value.Balance}
+	if current := value.Subscription; current != nil {
+		result.Subscription = &v1.BillingSubscription{
+			Name: current.TierName, StartsAt: current.StartsAt, EndsAt: current.EndsAt, Unlimited: current.Unlimited, Active: current.Active,
+		}
+		for _, window := range value.Windows {
+			result.Subscription.Windows = append(result.Subscription.Windows, &v1.BillingQuotaWindow{
+				Name: window.Name, RemainingPercent: window.RemainingPercent, ResetsAt: window.ResetsAt,
+			})
+		}
+	}
+	return result
+}
+
+func asAdminBillingOverview(value billing.Overview) *v1.AdminBillingOverview {
+	result := &v1.AdminBillingOverview{Billing: asBillingOverview(value)}
+	if current := value.Subscription; current != nil {
+		result.SubscriptionId, result.TierId = current.ID, current.TierID
+		result.DefaultDuration = current.DefaultDuration.String()
+	}
+	for _, window := range value.Windows {
+		result.Windows = append(result.Windows, &v1.AdminQuotaWindowState{
+			Id: window.ID, Name: window.Name, Amount: window.Amount, Used: window.Used, Remaining: window.Remaining,
+			Period: window.Period.String(), NextPeriod: window.NextPeriod.String(),
+		})
+	}
+	return result
+}
+
+func (s *Server) billingError(ctx context.Context, err error) error {
+	switch {
+	case errors.Is(err, billing.ErrInvalid):
+		return connect.NewError(connect.CodeInvalidArgument, err)
+	case errors.Is(err, billing.ErrConflict), errors.Is(err, billing.ErrSubscription), errors.Is(err, billing.ErrCurrency):
+		return connect.NewError(connect.CodeFailedPrecondition, err)
+	default:
+		return s.rpcError(ctx, err)
+	}
+}

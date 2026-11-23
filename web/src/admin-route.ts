@@ -1,9 +1,9 @@
-import { ApiKeysIcon, FeedbackIcon, HistoryIcon, NotebookCheckIcon, RobotIcon, TerminalIcon, UsersIcon } from './openai-icons'
+import { ApiKeysIcon, FeedbackIcon, HistoryIcon, NotebookCheckIcon, RobotIcon, SettingsIcon, TerminalIcon, UsersIcon } from './openai-icons'
 
 export const adminNav=[
   ['accounts','账号管理',UsersIcon],['channels','模型渠道',ApiKeysIcon],['models','模型',RobotIcon],
   ['requests','请求日志',HistoryIcon],['feedback','回复评价',FeedbackIcon],
-  ['audit','审计记录',NotebookCheckIcon],['diagnostics','部署诊断',TerminalIcon],
+  ['audit','审计记录',NotebookCheckIcon],['settings','运行设置',SettingsIcon],['diagnostics','部署诊断',TerminalIcon],
 ] as const
 
 export const adminSections = adminNav.map(([section]) => section)

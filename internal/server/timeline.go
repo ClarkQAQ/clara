@@ -18,6 +18,8 @@ import (
 	entsql "entgo.io/ent/dialect/sql"
 )
 
+const timelinePageSize = 50
+
 func inConversationWorkspace(account string) predicate.Conversation {
 	return conversation.And(conversation.AccountIDEQ(account), conversation.Temporary(false))
 }
@@ -55,7 +57,7 @@ func (s *Server) getTimeline(ctx context.Context, account string, req *v1.GetTim
 		msg.Queue = asQueue(queue)
 
 		page := tx.Message.Query().Where(message.ConversationIDEQ(id), message.IDGT(req.After)).
-			Order(ent.Desc(message.FieldID)).Limit(500)
+			Order(ent.Desc(message.FieldID)).Limit(timelinePageSize)
 		if req.Before != 0 {
 			page.Where(message.IDLT(req.Before))
 		}
@@ -172,7 +174,7 @@ func timelineContextOperations(ctx context.Context, tx *ent.Tx, id string, page 
 		filters = append(filters, contextoperation.AfterMessageSequenceEQ(0))
 	}
 	if includeActive {
-		filters = append(filters, contextoperation.StateEQ(contextoperation.StateRunning))
+		filters = append(filters, contextoperation.StateIn(contextoperation.StateRunning, contextoperation.StateStopping))
 	}
 	if len(filters) == 0 {
 		return nil, nil
@@ -195,7 +197,7 @@ func timelineContextOperations(ctx context.Context, tx *ent.Tx, id string, page 
 func timelineRuns(ctx context.Context, tx *ent.Tx, id string, turnIDs []string, includeActive bool) ([]*ent.Run, error) {
 	matching := run.IDIn(turnIDs...)
 	if includeActive {
-		matching = run.Or(matching, run.StateIn(run.StateQueued, run.StateRunning),
+		matching = run.Or(matching, run.StateIn(run.StateQueued, run.StateRunning, run.StateStopping),
 			run.And(run.StateEQ(run.StateInterrupted), run.Acknowledged(false)))
 	}
 	return tx.Run.Query().Where(run.ConversationIDEQ(id), matching).
@@ -210,7 +212,7 @@ func timelineProcess(ctx context.Context, tx *ent.Tx, id string, turns []*ent.Ru
 	var active, running []string
 	for _, turn := range turns {
 		turnIDs = append(turnIDs, turn.ID)
-		if turn.State == run.StateQueued || turn.State == run.StateRunning {
+		if turn.State == run.StateQueued || turn.State == run.StateRunning || turn.State == run.StateStopping {
 			active = append(active, turn.ID)
 		}
 		if turn.State == run.StateRunning {

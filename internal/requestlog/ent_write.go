@@ -3,12 +3,15 @@ package requestlog
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"math"
 	"time"
 
 	"clara-cloud/ent"
 	"clara-cloud/ent/requestbody"
 	"clara-cloud/ent/requestchange"
 	"clara-cloud/ent/requestlog"
+	"clara-cloud/internal/billing"
 	"clara-cloud/internal/db/entstore"
 	entsql "entgo.io/ent/dialect/sql"
 )
@@ -32,20 +35,32 @@ func (s Store) write(ctx context.Context, apply func(*ent.Tx, *ent.RequestSettin
 }
 
 func (s Store) Start(ctx context.Context, account, alias, protocol string, priceVersion int64, price json.RawMessage) (int64, error) {
-	id, _, err := s.StartObserved(ctx, Entry{Account: account, Alias: alias, Protocol: protocol, PriceVersion: priceVersion, Price: price}, Body{}, 0)
+	id, _, err := s.StartObserved(ctx, Entry{Account: account, Alias: alias, Protocol: protocol, PriceVersion: priceVersion, Price: price}, Body{}, false)
 	return id, err
 }
 
-func (s Store) StartObserved(ctx context.Context, entry Entry, input Body, limit int) (int64, bool, error) {
+func (s Store) StartObserved(ctx context.Context, entry Entry, input Body, observeBodies bool) (int64, int, error) {
+	return s.startObserved(ctx, entry, input, observeBodies, nil)
+}
+
+// StartBilled admits the request and records its log in one transaction. An
+// admission denial has a log to finish, while a storage error rolls it back.
+func (s Store) StartBilled(ctx context.Context, entry Entry, input Body, observeBodies bool, wallet billing.Service) (int64, int, error) {
+	return s.startObserved(ctx, entry, input, observeBodies, &wallet)
+}
+
+func (s Store) startObserved(ctx context.Context, entry Entry, input Body, observeBodies bool, wallet *billing.Service) (int64, int, error) {
 	if entry.Started == 0 {
 		entry.Started = time.Now().UnixMilli()
 	}
 	var id int64
-	var enabled bool
+	var bodyLimit int
+	var admissionErr error
 	err := s.write(ctx, func(tx *ent.Tx, settings *ent.RequestSetting) error {
 		create := tx.RequestLog.Create().SetAccountID(entry.Account).SetAccountName(entry.AccountName).
 			SetAlias(entry.Alias).SetProtocol(entry.Protocol).SetInboundProtocol(entry.InboundProtocol).
-			SetCreatedAt(entry.Started).SetPriceVersion(entry.PriceVersion).SetState("running")
+			SetCreatedAt(entry.Started).SetPriceVersion(entry.PriceVersion).SetState("running").
+			SetPriceName(entry.PriceName).SetBillingCurrency(entry.BillingCurrency)
 		if len(entry.Price) != 0 {
 			create.SetPrice(entry.Price)
 		}
@@ -54,14 +69,20 @@ func (s Store) StartObserved(ctx context.Context, entry Entry, input Body, limit
 			return err
 		}
 		id = row.ID
-		if limit > 0 {
-			enabled = settings.RecordBodies
+		if wallet != nil {
+			admissionErr = wallet.Reserve(ctx, tx, entry.Account, id, entry.Started)
+			if admissionErr != nil && !errors.Is(admissionErr, billing.ErrInsufficient) && !errors.Is(admissionErr, billing.ErrCurrency) {
+				return admissionErr
+			}
+		}
+		if observeBodies {
 			outputState := "disabled"
-			if !enabled {
+			if !settings.RecordBodies {
 				input.State = "disabled"
 			} else {
 				outputState = "pending"
-				if len(input.Data) > limit {
+				bodyLimit = int(settings.BodyLimitBytes)
+				if len(input.Data) > bodyLimit {
 					input.State = "too_large"
 				}
 			}
@@ -78,9 +99,9 @@ func (s Store) StartObserved(ctx context.Context, entry Entry, input Body, limit
 		return appendEntChange(ctx, tx, id)
 	})
 	if err != nil {
-		return 0, false, err
+		return 0, 0, err
 	}
-	return id, enabled, nil
+	return id, bodyLimit, admissionErr
 }
 
 func saveEntBody(ctx context.Context, tx *ent.Tx, sequence int64, direction requestbody.Direction, body Body) error {
@@ -105,6 +126,10 @@ func (s Store) Finish(ctx context.Context, id int64, state string, status int, a
 }
 
 func (s Store) FinishObserved(ctx context.Context, id int64, state string, status int, attempts []Attempt, usage *Usage, upstream *Upstream, tps *float64, output *Body) error {
+	return s.FinishPriced(ctx, id, state, status, attempts, usage, upstream, tps, output, nil, nil)
+}
+
+func (s Store) FinishPriced(ctx context.Context, id int64, state string, status int, attempts []Attempt, usage *Usage, upstream *Upstream, tps *float64, output *Body, amount *string, wallet *billing.Service) error {
 	if attempts == nil {
 		attempts = []Attempt{}
 	}
@@ -120,9 +145,15 @@ func (s Store) FinishObserved(ctx context.Context, id int64, state string, statu
 			return err
 		}
 		tokens = usage.Total
+		if tokens != nil && *tokens < 0 {
+			tokens = nil
+		}
 		if tokens == nil && usage.Input != nil && usage.Output != nil {
-			total := *usage.Input + *usage.Output
-			tokens = &total
+			input, output := *usage.Input, *usage.Output
+			if input >= 0 && output >= 0 && input <= math.MaxInt64-output {
+				total := input + output
+				tokens = &total
+			}
 		}
 	}
 	if upstream != nil {
@@ -154,9 +185,29 @@ func (s Store) FinishObserved(ctx context.Context, id int64, state string, statu
 		} else {
 			finish.ClearTps()
 		}
+		if amount != nil {
+			finish.SetAmount(*amount)
+		}
 		count, err := finish.Save(ctx)
-		if err != nil {
+		if err != nil || count == 0 {
 			return err
+		}
+		if wallet != nil {
+			if amount == nil {
+				if err := wallet.Release(ctx, tx, id); err != nil {
+					return err
+				}
+			} else {
+				charge, err := wallet.Settle(ctx, tx, id, *amount, wallet.Currency)
+				if err != nil {
+					return err
+				}
+				if charge.BalanceAmount != "" {
+					if err := tx.RequestLog.UpdateOneID(id).SetBalanceAmount(charge.BalanceAmount).Exec(ctx); err != nil {
+						return err
+					}
+				}
+			}
 		}
 		settings.CompletedCount += int64(count)
 		if output != nil {
@@ -186,6 +237,9 @@ func (s Store) RecordAttempts(ctx context.Context, id int64, attempts []Attempt)
 
 func (s Store) Recover(ctx context.Context) error {
 	return s.write(ctx, func(tx *ent.Tx, settings *ent.RequestSetting) error {
+		if err := (billing.Service{DB: s.DB}).ReleaseAll(ctx, tx); err != nil {
+			return err
+		}
 		count, err := tx.RequestLog.Update().Where(requestlog.FinishedAtEQ(0)).
 			SetState("interrupted").SetFinishedAt(time.Now().UnixMilli()).Save(ctx)
 		if err != nil {

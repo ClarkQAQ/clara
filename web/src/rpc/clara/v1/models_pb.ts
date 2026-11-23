@@ -10,10 +10,10 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file clara/v1/models.proto.
  */
 export const file_clara_v1_models: GenFile = /*@__PURE__*/
-  fileDesc("ChVjbGFyYS92MS9tb2RlbHMucHJvdG8SCGNsYXJhLnYxIsgBCgtNb2RlbE9wdGlvbhINCgVhbGlhcxgBIAEoCRIZChFyZWFzb25pbmdfZWZmb3J0cxgCIAMoCRIUCgxkaXNwbGF5X25hbWUYAyABKAkSFgoOY29udGV4dF93aW5kb3cYBCABKAMSGQoRbWF4X291dHB1dF90b2tlbnMYBSABKAMSEgoKbW9kYWxpdGllcxgGIAMoCRIyChByZWFzb25pbmdfbGV2ZWxzGAcgAygLMhguY2xhcmEudjEuUmVhc29uaW5nTGV2ZWwiEwoRTGlzdE1vZGVsc1JlcXVlc3QiUgoSTGlzdE1vZGVsc1Jlc3BvbnNlEiUKBm1vZGVscxgBIAMoCzIVLmNsYXJhLnYxLk1vZGVsT3B0aW9uEhUKDWRlZmF1bHRfYWxpYXMYAiABKAkicAoPTW9kZWxDaGFubmVsS2V5EgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDwoHZW5hYmxlZBgDIAEoCBISCgpoYXNfc2VjcmV0GAQgASgIEhMKBnNlY3JldBgFIAEoCUgAiAEBQgkKB19zZWNyZXQiQAoSTW9kZWxDaGFubmVsSGVhZGVyEgwKBG5hbWUYASABKAkSEgoFdmFsdWUYAiABKAlIAIgBAUIICgZfdmFsdWUikAIKDE1vZGVsQ2hhbm5lbBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEhAKCGVuZHBvaW50GAMgASgJEhEKCXByb3RvY29scxgEIAMoCRIOCgZtb2RlbHMYBSADKAkSDwoHZW5hYmxlZBgGIAEoCBInCgRrZXlzGAcgAygLMhkuY2xhcmEudjEuTW9kZWxDaGFubmVsS2V5Ei0KB2hlYWRlcnMYCCADKAsyHC5jbGFyYS52MS5Nb2RlbENoYW5uZWxIZWFkZXISHAoPcGFyYW1ldGVyc19qc29uGAkgASgJSACIAQESFgoOaGFzX3BhcmFtZXRlcnMYCiABKAhCEgoQX3BhcmFtZXRlcnNfanNvbiJ0Cg5Nb2RlbENhbmRpZGF0ZRISCgpjaGFubmVsX2lkGAEgASgJEhYKDnVwc3RyZWFtX21vZGVsGAIgASgJEg4KBmtleV9pZBgDIAEoCRIUCgxjaGFubmVsX25hbWUYBCABKAkSEAoIa2V5X25hbWUYBSABKAkiNQoOUmVhc29uaW5nTGV2ZWwSDQoFbGV2ZWwYASABKAkSFAoMZGlzcGxheV9uYW1lGAIgASgJIlEKCk1vZGVsUHJpY2USEAoIY3VycmVuY3kYASABKAkSDQoFaW5wdXQYAiABKAkSEgoKY2FjaGVfcmVhZBgDIAEoCRIOCgZvdXRwdXQYBCABKAkixAMKDE1hbmFnZWRNb2RlbBIKCgJpZBgBIAEoCRIUCgxkaXNwbGF5X25hbWUYAiABKAkSEwoLYXBpX2VuYWJsZWQYAyABKAgSGAoQaW50ZXJuYWxfZW5hYmxlZBgEIAEoCBIWCg5jb250ZXh0X3dpbmRvdxgFIAEoAxIZChFtYXhfb3V0cHV0X3Rva2VucxgGIAEoAxISCgptb2RhbGl0aWVzGAcgAygJEhkKEXJlYXNvbmluZ19lZmZvcnRzGAggAygJEiwKCmNhbmRpZGF0ZXMYCSADKAsyGC5jbGFyYS52MS5Nb2RlbENhbmRpZGF0ZRIRCglhdXRvbWF0aWMYCiABKAgSDgoGYWN0aXZlGAsgASgFEiMKBXByaWNlGAwgASgLMhQuY2xhcmEudjEuTW9kZWxQcmljZRIQCghyZXZpc2lvbhgNIAEoAxIyChByZWFzb25pbmdfbGV2ZWxzGA4gAygLMhguY2xhcmEudjEuUmVhc29uaW5nTGV2ZWwSFQoNYWN0aXZlX2tleV9pZBgPIAEoCRIuCg1hY3RpdmVfdGFyZ2V0GBAgASgLMhcuY2xhcmEudjEuUm91dGluZ09wdGlvbiIaChhMaXN0TW9kZWxDaGFubmVsc1JlcXVlc3QiRQoZTGlzdE1vZGVsQ2hhbm5lbHNSZXNwb25zZRIoCghjaGFubmVscxgBIAMoCzIWLmNsYXJhLnYxLk1vZGVsQ2hhbm5lbCJBChZQdXRNb2RlbENoYW5uZWxSZXF1ZXN0EicKB2NoYW5uZWwYASABKAsyFi5jbGFyYS52MS5Nb2RlbENoYW5uZWwiQgoXUHV0TW9kZWxDaGFubmVsUmVzcG9uc2USJwoHY2hhbm5lbBgBIAEoCzIWLmNsYXJhLnYxLk1vZGVsQ2hhbm5lbCInChlEZWxldGVNb2RlbENoYW5uZWxSZXF1ZXN0EgoKAmlkGAEgASgJIhwKGkRlbGV0ZU1vZGVsQ2hhbm5lbFJlc3BvbnNlIhoKGExpc3RNYW5hZ2VkTW9kZWxzUmVxdWVzdCJdChlMaXN0TWFuYWdlZE1vZGVsc1Jlc3BvbnNlEiYKBm1vZGVscxgBIAMoCzIWLmNsYXJhLnYxLk1hbmFnZWRNb2RlbBIYChBiaWxsaW5nX2N1cnJlbmN5GAIgASgJIj8KFlB1dE1hbmFnZWRNb2RlbFJlcXVlc3QSJQoFbW9kZWwYASABKAsyFi5jbGFyYS52MS5NYW5hZ2VkTW9kZWwiQAoXUHV0TWFuYWdlZE1vZGVsUmVzcG9uc2USJQoFbW9kZWwYASABKAsyFi5jbGFyYS52MS5NYW5hZ2VkTW9kZWwiJwoZRGVsZXRlTWFuYWdlZE1vZGVsUmVxdWVzdBIKCgJpZBgBIAEoCSIcChpEZWxldGVNYW5hZ2VkTW9kZWxSZXNwb25zZSJWChxEaXNjb3ZlckNoYW5uZWxNb2RlbHNSZXF1ZXN0EicKB2NoYW5uZWwYASABKAsyFi5jbGFyYS52MS5Nb2RlbENoYW5uZWwSDQoFbGltaXQYAiABKAUiVAodRGlzY292ZXJDaGFubmVsTW9kZWxzUmVzcG9uc2USDgoGbW9kZWxzGAEgAygJEhQKDGRpc2NvdmVyeV9pZBgCIAEoCRINCgV0b3RhbBgDIAEoBSJ4Cg1Sb3V0aW5nT3B0aW9uEg0KBXZhbHVlGAEgASgJEg0KBWxhYmVsGAIgASgJEhEKCWNhbmRpZGF0ZRgDIAEoBRIOCgZrZXlfaWQYBCABKAkSFAoMY2hhbm5lbF9uYW1lGAUgASgJEhAKCGtleV9uYW1lGAYgASgJInYKGUxpc3RSb3V0aW5nT3B0aW9uc1JlcXVlc3QSDAoEa2luZBgBIAEoCRIKCgJpZBgCIAEoCRIOCgZzZWFyY2gYAyABKAkSDQoFbGltaXQYBCABKAUSDgoGb2Zmc2V0GAUgASgFEhAKCGV4Y2x1ZGVkGAYgAygJIn8KGkxpc3RSb3V0aW5nT3B0aW9uc1Jlc3BvbnNlEigKB29wdGlvbnMYASADKAsyFy5jbGFyYS52MS5Sb3V0aW5nT3B0aW9uEhgKC25leHRfb2Zmc2V0GAIgASgFSACIAQESDQoFdG90YWwYAyABKAVCDgoMX25leHRfb2Zmc2V0ImYKHlJldmVhbE1vZGVsQ2hhbm5lbFZhbHVlUmVxdWVzdBISCgpjaGFubmVsX2lkGAEgASgJEhAKBmtleV9pZBgCIAEoCUgAEhUKC2hlYWRlcl9uYW1lGAMgASgJSABCBwoFZmllbGQiMAofUmV2ZWFsTW9kZWxDaGFubmVsVmFsdWVSZXNwb25zZRINCgV2YWx1ZRgBIAEoCSJqCiFTd2l0Y2hNYW5hZ2VkTW9kZWxVcHN0cmVhbVJlcXVlc3QSEAoIbW9kZWxfaWQYASABKAkSEQoJY2FuZGlkYXRlGAIgASgFEg4KBmtleV9pZBgDIAEoCRIQCghyZXZpc2lvbhgEIAEoAyJLCiJTd2l0Y2hNYW5hZ2VkTW9kZWxVcHN0cmVhbVJlc3BvbnNlEiUKBW1vZGVsGAEgASgLMhYuY2xhcmEudjEuTWFuYWdlZE1vZGVsQitaKWNsYXJhLWNsb3VkL2ludGVybmFsL3JwYy9jbGFyYS92MTtjbGFyYXYxYgZwcm90bzM");
+  fileDesc("ChVjbGFyYS92MS9tb2RlbHMucHJvdG8SCGNsYXJhLnYxIsgBCgtNb2RlbE9wdGlvbhINCgVhbGlhcxgBIAEoCRIZChFyZWFzb25pbmdfZWZmb3J0cxgCIAMoCRIUCgxkaXNwbGF5X25hbWUYAyABKAkSFgoOY29udGV4dF93aW5kb3cYBCABKAMSGQoRbWF4X291dHB1dF90b2tlbnMYBSABKAMSEgoKbW9kYWxpdGllcxgGIAMoCRIyChByZWFzb25pbmdfbGV2ZWxzGAcgAygLMhguY2xhcmEudjEuUmVhc29uaW5nTGV2ZWwiEwoRTGlzdE1vZGVsc1JlcXVlc3QiUgoSTGlzdE1vZGVsc1Jlc3BvbnNlEiUKBm1vZGVscxgBIAMoCzIVLmNsYXJhLnYxLk1vZGVsT3B0aW9uEhUKDWRlZmF1bHRfYWxpYXMYAiABKAkicAoPTW9kZWxDaGFubmVsS2V5EgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDwoHZW5hYmxlZBgDIAEoCBISCgpoYXNfc2VjcmV0GAQgASgIEhMKBnNlY3JldBgFIAEoCUgAiAEBQgkKB19zZWNyZXQiQAoSTW9kZWxDaGFubmVsSGVhZGVyEgwKBG5hbWUYASABKAkSEgoFdmFsdWUYAiABKAlIAIgBAUIICgZfdmFsdWUikAIKDE1vZGVsQ2hhbm5lbBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEhAKCGVuZHBvaW50GAMgASgJEhEKCXByb3RvY29scxgEIAMoCRIOCgZtb2RlbHMYBSADKAkSDwoHZW5hYmxlZBgGIAEoCBInCgRrZXlzGAcgAygLMhkuY2xhcmEudjEuTW9kZWxDaGFubmVsS2V5Ei0KB2hlYWRlcnMYCCADKAsyHC5jbGFyYS52MS5Nb2RlbENoYW5uZWxIZWFkZXISHAoPcGFyYW1ldGVyc19qc29uGAkgASgJSACIAQESFgoOaGFzX3BhcmFtZXRlcnMYCiABKAhCEgoQX3BhcmFtZXRlcnNfanNvbiJ0Cg5Nb2RlbENhbmRpZGF0ZRISCgpjaGFubmVsX2lkGAEgASgJEhYKDnVwc3RyZWFtX21vZGVsGAIgASgJEg4KBmtleV9pZBgDIAEoCRIUCgxjaGFubmVsX25hbWUYBCABKAkSEAoIa2V5X25hbWUYBSABKAkiNQoOUmVhc29uaW5nTGV2ZWwSDQoFbGV2ZWwYASABKAkSFAoMZGlzcGxheV9uYW1lGAIgASgJIqABChRXZWVrbHlNb2RlbFByaWNlUnVsZRIQCgh3ZWVrZGF5cxgBIAMoBRIPCgdhbGxfZGF5GAIgASgIEhIKCnN0YXJ0X3RpbWUYAyABKAkSEAoIZW5kX3RpbWUYBCABKAkSDQoFaW5wdXQYBSABKAkSEgoKY2FjaGVfcmVhZBgGIAEoCRIOCgZvdXRwdXQYByABKAkSDAoEbmFtZRgIIAEoCSJbChhXZWVrbHlNb2RlbFByaWNlU2NoZWR1bGUSEAoIdGltZXpvbmUYASABKAkSLQoFcnVsZXMYAiADKAsyHi5jbGFyYS52MS5XZWVrbHlNb2RlbFByaWNlUnVsZSKcAQoKTW9kZWxQcmljZRIQCghjdXJyZW5jeRgBIAEoCRINCgVpbnB1dBgCIAEoCRISCgpjYWNoZV9yZWFkGAMgASgJEg4KBm91dHB1dBgEIAEoCRI7Cg93ZWVrbHlfc2NoZWR1bGUYBSABKAsyIi5jbGFyYS52MS5XZWVrbHlNb2RlbFByaWNlU2NoZWR1bGUSDAoEbmFtZRgGIAEoCSLEAwoMTWFuYWdlZE1vZGVsEgoKAmlkGAEgASgJEhQKDGRpc3BsYXlfbmFtZRgCIAEoCRITCgthcGlfZW5hYmxlZBgDIAEoCBIYChBpbnRlcm5hbF9lbmFibGVkGAQgASgIEhYKDmNvbnRleHRfd2luZG93GAUgASgDEhkKEW1heF9vdXRwdXRfdG9rZW5zGAYgASgDEhIKCm1vZGFsaXRpZXMYByADKAkSGQoRcmVhc29uaW5nX2VmZm9ydHMYCCADKAkSLAoKY2FuZGlkYXRlcxgJIAMoCzIYLmNsYXJhLnYxLk1vZGVsQ2FuZGlkYXRlEhEKCWF1dG9tYXRpYxgKIAEoCBIOCgZhY3RpdmUYCyABKAUSIwoFcHJpY2UYDCABKAsyFC5jbGFyYS52MS5Nb2RlbFByaWNlEhAKCHJldmlzaW9uGA0gASgDEjIKEHJlYXNvbmluZ19sZXZlbHMYDiADKAsyGC5jbGFyYS52MS5SZWFzb25pbmdMZXZlbBIVCg1hY3RpdmVfa2V5X2lkGA8gASgJEi4KDWFjdGl2ZV90YXJnZXQYECABKAsyFy5jbGFyYS52MS5Sb3V0aW5nT3B0aW9uIhoKGExpc3RNb2RlbENoYW5uZWxzUmVxdWVzdCJFChlMaXN0TW9kZWxDaGFubmVsc1Jlc3BvbnNlEigKCGNoYW5uZWxzGAEgAygLMhYuY2xhcmEudjEuTW9kZWxDaGFubmVsIkEKFlB1dE1vZGVsQ2hhbm5lbFJlcXVlc3QSJwoHY2hhbm5lbBgBIAEoCzIWLmNsYXJhLnYxLk1vZGVsQ2hhbm5lbCJCChdQdXRNb2RlbENoYW5uZWxSZXNwb25zZRInCgdjaGFubmVsGAEgASgLMhYuY2xhcmEudjEuTW9kZWxDaGFubmVsIicKGURlbGV0ZU1vZGVsQ2hhbm5lbFJlcXVlc3QSCgoCaWQYASABKAkiHAoaRGVsZXRlTW9kZWxDaGFubmVsUmVzcG9uc2UiGgoYTGlzdE1hbmFnZWRNb2RlbHNSZXF1ZXN0Il0KGUxpc3RNYW5hZ2VkTW9kZWxzUmVzcG9uc2USJgoGbW9kZWxzGAEgAygLMhYuY2xhcmEudjEuTWFuYWdlZE1vZGVsEhgKEGJpbGxpbmdfY3VycmVuY3kYAiABKAkiPwoWUHV0TWFuYWdlZE1vZGVsUmVxdWVzdBIlCgVtb2RlbBgBIAEoCzIWLmNsYXJhLnYxLk1hbmFnZWRNb2RlbCJAChdQdXRNYW5hZ2VkTW9kZWxSZXNwb25zZRIlCgVtb2RlbBgBIAEoCzIWLmNsYXJhLnYxLk1hbmFnZWRNb2RlbCInChlEZWxldGVNYW5hZ2VkTW9kZWxSZXF1ZXN0EgoKAmlkGAEgASgJIhwKGkRlbGV0ZU1hbmFnZWRNb2RlbFJlc3BvbnNlIlYKHERpc2NvdmVyQ2hhbm5lbE1vZGVsc1JlcXVlc3QSJwoHY2hhbm5lbBgBIAEoCzIWLmNsYXJhLnYxLk1vZGVsQ2hhbm5lbBINCgVsaW1pdBgCIAEoBSJUCh1EaXNjb3ZlckNoYW5uZWxNb2RlbHNSZXNwb25zZRIOCgZtb2RlbHMYASADKAkSFAoMZGlzY292ZXJ5X2lkGAIgASgJEg0KBXRvdGFsGAMgASgFIngKDVJvdXRpbmdPcHRpb24SDQoFdmFsdWUYASABKAkSDQoFbGFiZWwYAiABKAkSEQoJY2FuZGlkYXRlGAMgASgFEg4KBmtleV9pZBgEIAEoCRIUCgxjaGFubmVsX25hbWUYBSABKAkSEAoIa2V5X25hbWUYBiABKAkidgoZTGlzdFJvdXRpbmdPcHRpb25zUmVxdWVzdBIMCgRraW5kGAEgASgJEgoKAmlkGAIgASgJEg4KBnNlYXJjaBgDIAEoCRINCgVsaW1pdBgEIAEoBRIOCgZvZmZzZXQYBSABKAUSEAoIZXhjbHVkZWQYBiADKAkifwoaTGlzdFJvdXRpbmdPcHRpb25zUmVzcG9uc2USKAoHb3B0aW9ucxgBIAMoCzIXLmNsYXJhLnYxLlJvdXRpbmdPcHRpb24SGAoLbmV4dF9vZmZzZXQYAiABKAVIAIgBARINCgV0b3RhbBgDIAEoBUIOCgxfbmV4dF9vZmZzZXQiZgoeUmV2ZWFsTW9kZWxDaGFubmVsVmFsdWVSZXF1ZXN0EhIKCmNoYW5uZWxfaWQYASABKAkSEAoGa2V5X2lkGAIgASgJSAASFQoLaGVhZGVyX25hbWUYAyABKAlIAEIHCgVmaWVsZCIwCh9SZXZlYWxNb2RlbENoYW5uZWxWYWx1ZVJlc3BvbnNlEg0KBXZhbHVlGAEgASgJImoKIVN3aXRjaE1hbmFnZWRNb2RlbFVwc3RyZWFtUmVxdWVzdBIQCghtb2RlbF9pZBgBIAEoCRIRCgljYW5kaWRhdGUYAiABKAUSDgoGa2V5X2lkGAMgASgJEhAKCHJldmlzaW9uGAQgASgDIksKIlN3aXRjaE1hbmFnZWRNb2RlbFVwc3RyZWFtUmVzcG9uc2USJQoFbW9kZWwYASABKAsyFi5jbGFyYS52MS5NYW5hZ2VkTW9kZWxCK1opY2xhcmEtY2xvdWQvaW50ZXJuYWwvcnBjL2NsYXJhL3YxO2NsYXJhdjFiBnByb3RvMw");
 
 /**
- * ModelOption 描述客户端可为 Clara 或普通会话选择的模型。
+ * ModelOption 描述客户端可为个人 Agent 或对话 Agent 选择的模型。
  *
  * @generated from message clara.v1.ModelOption
  */
@@ -357,7 +357,105 @@ export const ReasoningLevelSchema: GenMessage<ReasoningLevel> = /*@__PURE__*/
   messageDesc(file_clara_v1_models, 7);
 
 /**
- * ModelPrice 描述受管模型每百万 token 的价格。
+ * WeeklyModelPriceRule 为指定星期的重复时段设置每百万 token 单价。
+ *
+ * @generated from message clara.v1.WeeklyModelPriceRule
+ */
+export type WeeklyModelPriceRule = Message<"clara.v1.WeeklyModelPriceRule"> & {
+  /**
+   * ISO 星期编号，1 为周一，7 为周日。
+   *
+   * @generated from field: repeated int32 weekdays = 1;
+   */
+  weekdays: number[];
+
+  /**
+   * 是否覆盖所选日期的全天。全天规则省略起止时间。
+   *
+   * @generated from field: bool all_day = 2;
+   */
+  allDay: boolean;
+
+  /**
+   * 当地开始时间，格式为 HH:mm，包含该时刻。
+   *
+   * @generated from field: string start_time = 3;
+   */
+  startTime: string;
+
+  /**
+   * 当地结束时间，格式为 HH:mm，排除该时刻。早于开始时间时跨到次日。
+   *
+   * @generated from field: string end_time = 4;
+   */
+  endTime: string;
+
+  /**
+   * 每百万输入 token 的单价，使用十进制字符串。
+   *
+   * @generated from field: string input = 5;
+   */
+  input: string;
+
+  /**
+   * 每百万缓存读取 token 的单价，使用十进制字符串。可留空。
+   *
+   * @generated from field: string cache_read = 6;
+   */
+  cacheRead: string;
+
+  /**
+   * 每百万输出 token 的单价，使用十进制字符串。
+   *
+   * @generated from field: string output = 7;
+   */
+  output: string;
+
+  /**
+   * 此时段的名称，随请求计价快照保存。
+   *
+   * @generated from field: string name = 8;
+   */
+  name: string;
+};
+
+/**
+ * Describes the message clara.v1.WeeklyModelPriceRule.
+ * Use `create(WeeklyModelPriceRuleSchema)` to create a new message.
+ */
+export const WeeklyModelPriceRuleSchema: GenMessage<WeeklyModelPriceRule> = /*@__PURE__*/
+  messageDesc(file_clara_v1_models, 8);
+
+/**
+ * WeeklyModelPriceSchedule 描述模型的每周周期定价。
+ *
+ * @generated from message clara.v1.WeeklyModelPriceSchedule
+ */
+export type WeeklyModelPriceSchedule = Message<"clara.v1.WeeklyModelPriceSchedule"> & {
+  /**
+   * 计算星期和当地时间的 IANA 时区。配置规则时默认为 Asia/Shanghai。
+   *
+   * @generated from field: string timezone = 1;
+   */
+  timezone: string;
+
+  /**
+   * 每周生效的规则，时段不能重叠。提交空列表会清除周期定价。
+   *
+   * @generated from field: repeated clara.v1.WeeklyModelPriceRule rules = 2;
+   */
+  rules: WeeklyModelPriceRule[];
+};
+
+/**
+ * Describes the message clara.v1.WeeklyModelPriceSchedule.
+ * Use `create(WeeklyModelPriceScheduleSchema)` to create a new message.
+ */
+export const WeeklyModelPriceScheduleSchema: GenMessage<WeeklyModelPriceSchedule> = /*@__PURE__*/
+  messageDesc(file_clara_v1_models, 9);
+
+/**
+ * ModelPrice 描述受管模型每百万 token 的基础单价和周期单价。
  *
  * @generated from message clara.v1.ModelPrice
  */
@@ -389,6 +487,20 @@ export type ModelPrice = Message<"clara.v1.ModelPrice"> & {
    * @generated from field: string output = 4;
    */
   output: string;
+
+  /**
+   * 周期单价。更新基础单价时省略此字段可保留已保存的周期单价。
+   *
+   * @generated from field: clara.v1.WeeklyModelPriceSchedule weekly_schedule = 5;
+   */
+  weeklySchedule?: WeeklyModelPriceSchedule | undefined;
+
+  /**
+   * 默认单价的名称，随未命中时段的请求保存。
+   *
+   * @generated from field: string name = 6;
+   */
+  name: string;
 };
 
 /**
@@ -396,7 +508,7 @@ export type ModelPrice = Message<"clara.v1.ModelPrice"> & {
  * Use `create(ModelPriceSchema)` to create a new message.
  */
 export const ModelPriceSchema: GenMessage<ModelPrice> = /*@__PURE__*/
-  messageDesc(file_clara_v1_models, 8);
+  messageDesc(file_clara_v1_models, 10);
 
 /**
  * ManagedModel 描述管理员配置的模型、路由候选和计价。
@@ -426,7 +538,7 @@ export type ManagedModel = Message<"clara.v1.ManagedModel"> & {
   apiEnabled: boolean;
 
   /**
-   * 是否允许 Clara 和普通会话选择此模型。
+   * 是否允许个人 Agent 和对话 Agent 选择此模型。
    *
    * @generated from field: bool internal_enabled = 4;
    */
@@ -522,7 +634,7 @@ export type ManagedModel = Message<"clara.v1.ManagedModel"> & {
  * Use `create(ManagedModelSchema)` to create a new message.
  */
 export const ManagedModelSchema: GenMessage<ManagedModel> = /*@__PURE__*/
-  messageDesc(file_clara_v1_models, 9);
+  messageDesc(file_clara_v1_models, 11);
 
 /**
  * ListModelChannelsRequest 请求管理员列出模型渠道。
@@ -537,7 +649,7 @@ export type ListModelChannelsRequest = Message<"clara.v1.ListModelChannelsReques
  * Use `create(ListModelChannelsRequestSchema)` to create a new message.
  */
 export const ListModelChannelsRequestSchema: GenMessage<ListModelChannelsRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_models, 10);
+  messageDesc(file_clara_v1_models, 12);
 
 /**
  * ListModelChannelsResponse 返回当前模型渠道配置。
@@ -558,7 +670,7 @@ export type ListModelChannelsResponse = Message<"clara.v1.ListModelChannelsRespo
  * Use `create(ListModelChannelsResponseSchema)` to create a new message.
  */
 export const ListModelChannelsResponseSchema: GenMessage<ListModelChannelsResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_models, 11);
+  messageDesc(file_clara_v1_models, 13);
 
 /**
  * PutModelChannelRequest 提交模型渠道配置。
@@ -579,7 +691,7 @@ export type PutModelChannelRequest = Message<"clara.v1.PutModelChannelRequest"> 
  * Use `create(PutModelChannelRequestSchema)` to create a new message.
  */
 export const PutModelChannelRequestSchema: GenMessage<PutModelChannelRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_models, 12);
+  messageDesc(file_clara_v1_models, 14);
 
 /**
  * PutModelChannelResponse 返回保存结果。
@@ -600,7 +712,7 @@ export type PutModelChannelResponse = Message<"clara.v1.PutModelChannelResponse"
  * Use `create(PutModelChannelResponseSchema)` to create a new message.
  */
 export const PutModelChannelResponseSchema: GenMessage<PutModelChannelResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_models, 13);
+  messageDesc(file_clara_v1_models, 15);
 
 /**
  * DeleteModelChannelRequest 指定要删除的模型渠道。
@@ -621,7 +733,7 @@ export type DeleteModelChannelRequest = Message<"clara.v1.DeleteModelChannelRequ
  * Use `create(DeleteModelChannelRequestSchema)` to create a new message.
  */
 export const DeleteModelChannelRequestSchema: GenMessage<DeleteModelChannelRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_models, 14);
+  messageDesc(file_clara_v1_models, 16);
 
 /**
  * DeleteModelChannelResponse 确认渠道删除成功。
@@ -636,7 +748,7 @@ export type DeleteModelChannelResponse = Message<"clara.v1.DeleteModelChannelRes
  * Use `create(DeleteModelChannelResponseSchema)` to create a new message.
  */
 export const DeleteModelChannelResponseSchema: GenMessage<DeleteModelChannelResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_models, 15);
+  messageDesc(file_clara_v1_models, 17);
 
 /**
  * ListManagedModelsRequest 请求管理员列出受管模型。
@@ -651,7 +763,7 @@ export type ListManagedModelsRequest = Message<"clara.v1.ListManagedModelsReques
  * Use `create(ListManagedModelsRequestSchema)` to create a new message.
  */
 export const ListManagedModelsRequestSchema: GenMessage<ListManagedModelsRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_models, 16);
+  messageDesc(file_clara_v1_models, 18);
 
 /**
  * ListManagedModelsResponse 返回受管模型及部署计价币种。
@@ -679,7 +791,7 @@ export type ListManagedModelsResponse = Message<"clara.v1.ListManagedModelsRespo
  * Use `create(ListManagedModelsResponseSchema)` to create a new message.
  */
 export const ListManagedModelsResponseSchema: GenMessage<ListManagedModelsResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_models, 17);
+  messageDesc(file_clara_v1_models, 19);
 
 /**
  * PutManagedModelRequest 提交受管模型配置。
@@ -700,7 +812,7 @@ export type PutManagedModelRequest = Message<"clara.v1.PutManagedModelRequest"> 
  * Use `create(PutManagedModelRequestSchema)` to create a new message.
  */
 export const PutManagedModelRequestSchema: GenMessage<PutManagedModelRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_models, 18);
+  messageDesc(file_clara_v1_models, 20);
 
 /**
  * PutManagedModelResponse 返回保存结果。
@@ -721,7 +833,7 @@ export type PutManagedModelResponse = Message<"clara.v1.PutManagedModelResponse"
  * Use `create(PutManagedModelResponseSchema)` to create a new message.
  */
 export const PutManagedModelResponseSchema: GenMessage<PutManagedModelResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_models, 19);
+  messageDesc(file_clara_v1_models, 21);
 
 /**
  * DeleteManagedModelRequest 指定要删除的受管模型。
@@ -742,7 +854,7 @@ export type DeleteManagedModelRequest = Message<"clara.v1.DeleteManagedModelRequ
  * Use `create(DeleteManagedModelRequestSchema)` to create a new message.
  */
 export const DeleteManagedModelRequestSchema: GenMessage<DeleteManagedModelRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_models, 20);
+  messageDesc(file_clara_v1_models, 22);
 
 /**
  * DeleteManagedModelResponse 确认模型删除成功。
@@ -757,7 +869,7 @@ export type DeleteManagedModelResponse = Message<"clara.v1.DeleteManagedModelRes
  * Use `create(DeleteManagedModelResponseSchema)` to create a new message.
  */
 export const DeleteManagedModelResponseSchema: GenMessage<DeleteManagedModelResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_models, 21);
+  messageDesc(file_clara_v1_models, 23);
 
 /**
  * DiscoverChannelModelsRequest 使用渠道配置查询上游模型目录。
@@ -785,7 +897,7 @@ export type DiscoverChannelModelsRequest = Message<"clara.v1.DiscoverChannelMode
  * Use `create(DiscoverChannelModelsRequestSchema)` to create a new message.
  */
 export const DiscoverChannelModelsRequestSchema: GenMessage<DiscoverChannelModelsRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_models, 22);
+  messageDesc(file_clara_v1_models, 24);
 
 /**
  * DiscoverChannelModelsResponse 返回上游目录的首批可选模型与临时发现标识。
@@ -820,7 +932,7 @@ export type DiscoverChannelModelsResponse = Message<"clara.v1.DiscoverChannelMod
  * Use `create(DiscoverChannelModelsResponseSchema)` to create a new message.
  */
 export const DiscoverChannelModelsResponseSchema: GenMessage<DiscoverChannelModelsResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_models, 23);
+  messageDesc(file_clara_v1_models, 25);
 
 /**
  * RoutingOption 是管理界面可以选用的渠道、模型、密钥或上游目标。
@@ -876,7 +988,7 @@ export type RoutingOption = Message<"clara.v1.RoutingOption"> & {
  * Use `create(RoutingOptionSchema)` to create a new message.
  */
 export const RoutingOptionSchema: GenMessage<RoutingOption> = /*@__PURE__*/
-  messageDesc(file_clara_v1_models, 24);
+  messageDesc(file_clara_v1_models, 26);
 
 /**
  * ListRoutingOptionsRequest 分页搜索供管理员配置模型路由的选项。
@@ -932,7 +1044,7 @@ export type ListRoutingOptionsRequest = Message<"clara.v1.ListRoutingOptionsRequ
  * Use `create(ListRoutingOptionsRequestSchema)` to create a new message.
  */
 export const ListRoutingOptionsRequestSchema: GenMessage<ListRoutingOptionsRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_models, 25);
+  messageDesc(file_clara_v1_models, 27);
 
 /**
  * ListRoutingOptionsResponse 返回匹配选项的一页结果。
@@ -967,7 +1079,7 @@ export type ListRoutingOptionsResponse = Message<"clara.v1.ListRoutingOptionsRes
  * Use `create(ListRoutingOptionsResponseSchema)` to create a new message.
  */
 export const ListRoutingOptionsResponseSchema: GenMessage<ListRoutingOptionsResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_models, 26);
+  messageDesc(file_clara_v1_models, 28);
 
 /**
  * RevealModelChannelValueRequest 请管理员读取一项已保存的渠道凭据。
@@ -1011,7 +1123,7 @@ export type RevealModelChannelValueRequest = Message<"clara.v1.RevealModelChanne
  * Use `create(RevealModelChannelValueRequestSchema)` to create a new message.
  */
 export const RevealModelChannelValueRequestSchema: GenMessage<RevealModelChannelValueRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_models, 27);
+  messageDesc(file_clara_v1_models, 29);
 
 /**
  * RevealModelChannelValueResponse 返回所请求凭据的明文。
@@ -1032,7 +1144,7 @@ export type RevealModelChannelValueResponse = Message<"clara.v1.RevealModelChann
  * Use `create(RevealModelChannelValueResponseSchema)` to create a new message.
  */
 export const RevealModelChannelValueResponseSchema: GenMessage<RevealModelChannelValueResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_models, 28);
+  messageDesc(file_clara_v1_models, 30);
 
 /**
  * SwitchManagedModelUpstreamRequest 在指定模型版本上切换手动路由目标。
@@ -1074,7 +1186,7 @@ export type SwitchManagedModelUpstreamRequest = Message<"clara.v1.SwitchManagedM
  * Use `create(SwitchManagedModelUpstreamRequestSchema)` to create a new message.
  */
 export const SwitchManagedModelUpstreamRequestSchema: GenMessage<SwitchManagedModelUpstreamRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_models, 29);
+  messageDesc(file_clara_v1_models, 31);
 
 /**
  * SwitchManagedModelUpstreamResponse 返回切换后的模型。
@@ -1095,5 +1207,5 @@ export type SwitchManagedModelUpstreamResponse = Message<"clara.v1.SwitchManaged
  * Use `create(SwitchManagedModelUpstreamResponseSchema)` to create a new message.
  */
 export const SwitchManagedModelUpstreamResponseSchema: GenMessage<SwitchManagedModelUpstreamResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_models, 30);
+  messageDesc(file_clara_v1_models, 32);
 

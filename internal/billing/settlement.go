@@ -1,0 +1,171 @@
+package billing
+
+import (
+	"context"
+	"fmt"
+	"math/big"
+
+	"clara-cloud/ent"
+	"clara-cloud/ent/billingreservation"
+	"clara-cloud/ent/billingsubscription"
+	"clara-cloud/ent/billingwindow"
+)
+
+type Charge struct {
+	Source        string
+	QuotaAmount   string
+	BalanceAmount string
+}
+
+func (s Service) Reserve(ctx context.Context, tx *ent.Tx, accountID string, requestID, startAt int64) error {
+	if !currency.MatchString(s.Currency) {
+		return ErrCurrency
+	}
+	account, err := s.DB.LockAccount(ctx, tx, accountID)
+	if err != nil {
+		return err
+	}
+	if account.Disabled {
+		return ErrInsufficient
+	}
+	sub, err := tx.BillingSubscription.Query().Where(billingsubscription.AccountIDEQ(accountID),
+		billingsubscription.StartsAtLTE(startAt), billingsubscription.EndsAtGT(startAt)).
+		Order(ent.Desc(billingsubscription.FieldID)).First(ctx)
+	if err != nil && !ent.IsNotFound(err) {
+		return err
+	}
+	var windowIDs []int64
+	source := billingreservation.SourceBalance
+	if sub != nil {
+		if sub.Unlimited {
+			source = billingreservation.SourceSubscription
+		} else {
+			windows, err := windowsAt(ctx, tx, sub.ID, startAt)
+			if err != nil {
+				return err
+			}
+			for _, window := range windows {
+				_, remaining, err := amountsRemaining(window.Amount, window.Used)
+				if err != nil {
+					return err
+				}
+				if remaining.Sign() == 0 {
+					windowIDs = nil
+					break
+				}
+				windowIDs = append(windowIDs, window.ID)
+			}
+			if len(windowIDs) > 0 {
+				source = billingreservation.SourceSubscription
+			}
+		}
+	}
+	if source == billingreservation.SourceBalance {
+		balance, err := parseAmount(account.BillingBalance)
+		if err != nil {
+			return err
+		}
+		if balance.Sign() <= 0 {
+			return ErrInsufficient
+		}
+	}
+	return tx.BillingReservation.Create().SetID(requestID).SetAccountID(accountID).SetSource(source).
+		SetWindowIds(windowIDs).Exec(ctx)
+}
+
+func (s Service) Settle(ctx context.Context, tx *ent.Tx, requestID int64, amount, currency string) (Charge, error) {
+	reservation, err := tx.BillingReservation.Get(ctx, requestID)
+	if ent.IsNotFound(err) {
+		return Charge{}, nil
+	}
+	if err != nil {
+		return Charge{}, err
+	}
+	if currency != s.Currency || currency == "" {
+		return Charge{}, ErrCurrency
+	}
+	fee, err := ParseAmount(amount)
+	if err != nil || fee.Sign() < 0 {
+		return Charge{}, fmt.Errorf("%w：请求金额无效", ErrInvalid)
+	}
+	account, err := s.DB.LockAccount(ctx, tx, reservation.AccountID)
+	if ent.IsNotFound(err) {
+		return Charge{}, nil
+	}
+	if err != nil {
+		return Charge{}, err
+	}
+	deleted, err := tx.BillingReservation.Delete().Where(billingreservation.IDEQ(requestID)).Exec(ctx)
+	if err != nil || deleted == 0 {
+		return Charge{}, err
+	}
+	charge := Charge{Source: string(reservation.Source), QuotaAmount: "0", BalanceAmount: "0"}
+	if reservation.Source == billingreservation.SourceBalance {
+		balance, err := parseAmount(account.BillingBalance)
+		if err != nil {
+			return Charge{}, err
+		}
+		if err := tx.Account.UpdateOneID(account.ID).SetBillingBalance(FormatAmount(balance.Sub(balance, fee))).Exec(ctx); err != nil {
+			return Charge{}, err
+		}
+		charge.BalanceAmount = FormatAmount(fee)
+	} else {
+		used, err := chargeQuota(ctx, tx, reservation.WindowIds, fee)
+		if err != nil {
+			return Charge{}, err
+		}
+		charge.QuotaAmount = FormatAmount(used)
+	}
+	if err := tx.BillingCharge.Create().SetID(requestID).SetAccountID(account.ID).SetSource(charge.Source).
+		SetCurrency(currency).SetAmount(FormatAmount(fee)).SetQuotaAmount(charge.QuotaAmount).
+		SetBalanceAmount(charge.BalanceAmount).SetCreatedAt(s.timeNow()).Exec(ctx); err != nil {
+		return Charge{}, err
+	}
+	return charge, nil
+}
+
+func chargeQuota(ctx context.Context, tx *ent.Tx, windowIDs []int64, fee *big.Int) (*big.Int, error) {
+	if len(windowIDs) == 0 || fee.Sign() == 0 {
+		return fee, nil
+	}
+	windows, err := tx.BillingWindow.Query().Where(billingwindow.IDIn(windowIDs...)).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if len(windows) != len(windowIDs) {
+		return nil, fmt.Errorf("billing windows missing for settlement")
+	}
+	charge := new(big.Int).Set(fee)
+	for _, window := range windows {
+		_, remaining, err := amountsRemaining(window.Amount, window.Used)
+		if err != nil {
+			return nil, err
+		}
+		if remaining.Cmp(charge) < 0 {
+			charge.Set(remaining)
+		}
+	}
+	if charge.Sign() == 0 {
+		return charge, nil
+	}
+	for _, window := range windows {
+		used, err := ParseAmount(window.Used)
+		if err != nil {
+			return nil, err
+		}
+		if err := tx.BillingWindow.UpdateOneID(window.ID).SetUsed(FormatAmount(used.Add(used, charge))).Exec(ctx); err != nil {
+			return nil, err
+		}
+	}
+	return charge, nil
+}
+
+func (s Service) Release(ctx context.Context, tx *ent.Tx, requestID int64) error {
+	_, err := tx.BillingReservation.Delete().Where(billingreservation.IDEQ(requestID)).Exec(ctx)
+	return err
+}
+
+func (s Service) ReleaseAll(ctx context.Context, tx *ent.Tx) error {
+	_, err := tx.BillingReservation.Delete().Exec(ctx)
+	return err
+}

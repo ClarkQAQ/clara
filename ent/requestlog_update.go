@@ -246,6 +246,74 @@ func (_u *RequestLogUpdate) ClearPrice() *RequestLogUpdate {
 	return _u
 }
 
+// SetPriceName sets the "price_name" field.
+func (_u *RequestLogUpdate) SetPriceName(v string) *RequestLogUpdate {
+	_u.mutation.SetPriceName(v)
+	return _u
+}
+
+// SetNillablePriceName sets the "price_name" field if the given value is not nil.
+func (_u *RequestLogUpdate) SetNillablePriceName(v *string) *RequestLogUpdate {
+	if v != nil {
+		_u.SetPriceName(*v)
+	}
+	return _u
+}
+
+// SetBillingCurrency sets the "billing_currency" field.
+func (_u *RequestLogUpdate) SetBillingCurrency(v string) *RequestLogUpdate {
+	_u.mutation.SetBillingCurrency(v)
+	return _u
+}
+
+// SetNillableBillingCurrency sets the "billing_currency" field if the given value is not nil.
+func (_u *RequestLogUpdate) SetNillableBillingCurrency(v *string) *RequestLogUpdate {
+	if v != nil {
+		_u.SetBillingCurrency(*v)
+	}
+	return _u
+}
+
+// SetAmount sets the "amount" field.
+func (_u *RequestLogUpdate) SetAmount(v string) *RequestLogUpdate {
+	_u.mutation.SetAmount(v)
+	return _u
+}
+
+// SetNillableAmount sets the "amount" field if the given value is not nil.
+func (_u *RequestLogUpdate) SetNillableAmount(v *string) *RequestLogUpdate {
+	if v != nil {
+		_u.SetAmount(*v)
+	}
+	return _u
+}
+
+// ClearAmount clears the value of the "amount" field.
+func (_u *RequestLogUpdate) ClearAmount() *RequestLogUpdate {
+	_u.mutation.ClearAmount()
+	return _u
+}
+
+// SetBalanceAmount sets the "balance_amount" field.
+func (_u *RequestLogUpdate) SetBalanceAmount(v string) *RequestLogUpdate {
+	_u.mutation.SetBalanceAmount(v)
+	return _u
+}
+
+// SetNillableBalanceAmount sets the "balance_amount" field if the given value is not nil.
+func (_u *RequestLogUpdate) SetNillableBalanceAmount(v *string) *RequestLogUpdate {
+	if v != nil {
+		_u.SetBalanceAmount(*v)
+	}
+	return _u
+}
+
+// ClearBalanceAmount clears the value of the "balance_amount" field.
+func (_u *RequestLogUpdate) ClearBalanceAmount() *RequestLogUpdate {
+	_u.mutation.ClearBalanceAmount()
+	return _u
+}
+
 // SetAccountName sets the "account_name" field.
 func (_u *RequestLogUpdate) SetAccountName(v string) *RequestLogUpdate {
 	_u.mutation.SetAccountName(v)
@@ -476,6 +544,24 @@ func (_u *RequestLogUpdate) sqlSave(ctx context.Context) (_node int, err error) 
 	}
 	if _u.mutation.PriceCleared() {
 		_spec.ClearField(requestlog.FieldPrice, field.TypeJSON)
+	}
+	if value, ok := _u.mutation.PriceName(); ok {
+		_spec.SetField(requestlog.FieldPriceName, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.BillingCurrency(); ok {
+		_spec.SetField(requestlog.FieldBillingCurrency, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Amount(); ok {
+		_spec.SetField(requestlog.FieldAmount, field.TypeString, value)
+	}
+	if _u.mutation.AmountCleared() {
+		_spec.ClearField(requestlog.FieldAmount, field.TypeString)
+	}
+	if value, ok := _u.mutation.BalanceAmount(); ok {
+		_spec.SetField(requestlog.FieldBalanceAmount, field.TypeString, value)
+	}
+	if _u.mutation.BalanceAmountCleared() {
+		_spec.ClearField(requestlog.FieldBalanceAmount, field.TypeString)
 	}
 	if value, ok := _u.mutation.AccountName(); ok {
 		_spec.SetField(requestlog.FieldAccountName, field.TypeString, value)
@@ -785,6 +871,74 @@ func (_u *RequestLogUpdateOne) ClearPrice() *RequestLogUpdateOne {
 	return _u
 }
 
+// SetPriceName sets the "price_name" field.
+func (_u *RequestLogUpdateOne) SetPriceName(v string) *RequestLogUpdateOne {
+	_u.mutation.SetPriceName(v)
+	return _u
+}
+
+// SetNillablePriceName sets the "price_name" field if the given value is not nil.
+func (_u *RequestLogUpdateOne) SetNillablePriceName(v *string) *RequestLogUpdateOne {
+	if v != nil {
+		_u.SetPriceName(*v)
+	}
+	return _u
+}
+
+// SetBillingCurrency sets the "billing_currency" field.
+func (_u *RequestLogUpdateOne) SetBillingCurrency(v string) *RequestLogUpdateOne {
+	_u.mutation.SetBillingCurrency(v)
+	return _u
+}
+
+// SetNillableBillingCurrency sets the "billing_currency" field if the given value is not nil.
+func (_u *RequestLogUpdateOne) SetNillableBillingCurrency(v *string) *RequestLogUpdateOne {
+	if v != nil {
+		_u.SetBillingCurrency(*v)
+	}
+	return _u
+}
+
+// SetAmount sets the "amount" field.
+func (_u *RequestLogUpdateOne) SetAmount(v string) *RequestLogUpdateOne {
+	_u.mutation.SetAmount(v)
+	return _u
+}
+
+// SetNillableAmount sets the "amount" field if the given value is not nil.
+func (_u *RequestLogUpdateOne) SetNillableAmount(v *string) *RequestLogUpdateOne {
+	if v != nil {
+		_u.SetAmount(*v)
+	}
+	return _u
+}
+
+// ClearAmount clears the value of the "amount" field.
+func (_u *RequestLogUpdateOne) ClearAmount() *RequestLogUpdateOne {
+	_u.mutation.ClearAmount()
+	return _u
+}
+
+// SetBalanceAmount sets the "balance_amount" field.
+func (_u *RequestLogUpdateOne) SetBalanceAmount(v string) *RequestLogUpdateOne {
+	_u.mutation.SetBalanceAmount(v)
+	return _u
+}
+
+// SetNillableBalanceAmount sets the "balance_amount" field if the given value is not nil.
+func (_u *RequestLogUpdateOne) SetNillableBalanceAmount(v *string) *RequestLogUpdateOne {
+	if v != nil {
+		_u.SetBalanceAmount(*v)
+	}
+	return _u
+}
+
+// ClearBalanceAmount clears the value of the "balance_amount" field.
+func (_u *RequestLogUpdateOne) ClearBalanceAmount() *RequestLogUpdateOne {
+	_u.mutation.ClearBalanceAmount()
+	return _u
+}
+
 // SetAccountName sets the "account_name" field.
 func (_u *RequestLogUpdateOne) SetAccountName(v string) *RequestLogUpdateOne {
 	_u.mutation.SetAccountName(v)
@@ -1045,6 +1199,24 @@ func (_u *RequestLogUpdateOne) sqlSave(ctx context.Context) (_node *RequestLog, 
 	}
 	if _u.mutation.PriceCleared() {
 		_spec.ClearField(requestlog.FieldPrice, field.TypeJSON)
+	}
+	if value, ok := _u.mutation.PriceName(); ok {
+		_spec.SetField(requestlog.FieldPriceName, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.BillingCurrency(); ok {
+		_spec.SetField(requestlog.FieldBillingCurrency, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Amount(); ok {
+		_spec.SetField(requestlog.FieldAmount, field.TypeString, value)
+	}
+	if _u.mutation.AmountCleared() {
+		_spec.ClearField(requestlog.FieldAmount, field.TypeString)
+	}
+	if value, ok := _u.mutation.BalanceAmount(); ok {
+		_spec.SetField(requestlog.FieldBalanceAmount, field.TypeString, value)
+	}
+	if _u.mutation.BalanceAmountCleared() {
+		_spec.ClearField(requestlog.FieldBalanceAmount, field.TypeString)
 	}
 	if value, ok := _u.mutation.AccountName(); ok {
 		_spec.SetField(requestlog.FieldAccountName, field.TypeString, value)

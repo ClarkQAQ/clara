@@ -36,6 +36,21 @@ type AutomationMessage func(*sql.Selector)
 // AutomationRun is the predicate function for automationrun builders.
 type AutomationRun func(*sql.Selector)
 
+// BillingAdjustment is the predicate function for billingadjustment builders.
+type BillingAdjustment func(*sql.Selector)
+
+// BillingCharge is the predicate function for billingcharge builders.
+type BillingCharge func(*sql.Selector)
+
+// BillingReservation is the predicate function for billingreservation builders.
+type BillingReservation func(*sql.Selector)
+
+// BillingSubscription is the predicate function for billingsubscription builders.
+type BillingSubscription func(*sql.Selector)
+
+// BillingWindow is the predicate function for billingwindow builders.
+type BillingWindow func(*sql.Selector)
+
 // Blob is the predicate function for blob builders.
 type Blob func(*sql.Selector)
 
@@ -158,6 +173,9 @@ type ResidentRetiredRun func(*sql.Selector)
 
 // Run is the predicate function for run builders.
 type Run func(*sql.Selector)
+
+// RuntimeSetting is the predicate function for runtimesetting builders.
+type RuntimeSetting func(*sql.Selector)
 
 // SSHKey is the predicate function for sshkey builders.
 type SSHKey func(*sql.Selector)

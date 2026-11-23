@@ -17,6 +17,7 @@ type backend interface {
 	put(context.Context, string, []byte) error
 	read(context.Context, string, int64) ([]byte, error)
 	open(context.Context, string) (io.ReadCloser, error)
+	openRange(ctx context.Context, key string, size, offset, length int64) (io.ReadCloser, error)
 	putStream(context.Context, string, io.ReadSeeker, int64, string, string) error
 	remove(context.Context, string) error
 }
@@ -74,6 +75,27 @@ func (l local) open(ctx context.Context, key string) (io.ReadCloser, error) {
 		return nil, err
 	}
 	return os.Open(l.name(key))
+}
+
+func (l local) openRange(ctx context.Context, key string, size, offset, length int64) (io.ReadCloser, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	file, err := os.Open(l.name(key))
+	if err != nil {
+		return nil, err
+	}
+	info, err := file.Stat()
+	if err != nil || info.Size() != size {
+		if err == nil {
+			err = io.ErrUnexpectedEOF
+		}
+		return nil, errors.Join(err, file.Close())
+	}
+	return struct {
+		io.Reader
+		io.Closer
+	}{contextReader{ctx, io.NewSectionReader(file, offset, length)}, file}, nil
 }
 
 func (l local) remove(ctx context.Context, key string) error {

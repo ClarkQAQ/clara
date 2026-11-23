@@ -3,16 +3,63 @@ package server
 import (
 	"context"
 	"log/slog"
+	"strconv"
 	"testing"
 	"time"
 
 	"clara-cloud/internal/agent"
 	"clara-cloud/internal/auth"
 	"clara-cloud/internal/config"
+	"clara-cloud/internal/db/entstore"
 	v1 "clara-cloud/internal/rpc/clara/v1"
 	"clara-cloud/internal/testutil"
 	"connectrpc.com/connect"
 )
+
+func TestClaraTimelinePaginatesMessages(t *testing.T) {
+	forEachServerDatabase(t, func(t *testing.T, database *entstore.Store) {
+		ctx := t.Context()
+		accounts := auth.Service{DB: database, Config: config.Env{SessionTTL: time.Hour}}
+		owner := seedServerAccount(t, ctx, database, "pagination@resident.test", false)
+		token, err := accounts.Issue(ctx, owner.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		agents := agent.New(database, nil, nil, nil, 1, slog.Default())
+		app := Server{Auth: accounts, Agents: agents, Log: slog.Default()}
+		clara, err := agents.Clara.Ensure(ctx, owner.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		const pageSize, remainder = 50, 3
+		seedUserMessages(t, ctx, database.Message, clara.ID, "history-", "历史消息", 2*pageSize+remainder, 0)
+
+		var before int64
+		for _, want := range []struct {
+			first, count int
+			hasOlder     bool
+		}{
+			{pageSize + remainder + 1, pageSize, true},
+			{remainder + 1, pageSize, true},
+			{1, remainder, false},
+		} {
+			page, err := app.GetClaraTimeline(ctx, preferenceRequest(&v1.GetClaraTimelineRequest{Id: clara.ID, Before: before}, token))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(page.Msg.Messages) != want.count || page.Msg.HasOlder != want.hasOlder {
+				t.Fatalf("page before %d: got %d messages with hasOlder=%v", before, len(page.Msg.Messages), page.Msg.HasOlder)
+			}
+			for i, message := range page.Msg.Messages {
+				id := "history-" + strconv.Itoa(want.first+i)
+				if message.Id != id {
+					t.Fatalf("page before %d: message %d = %q, want %q", before, i, message.Id, id)
+				}
+			}
+			before = page.Msg.Messages[0].Sequence
+		}
+	})
+}
 
 func TestResidentRPCIdentityIsolationAndCompatibility(t *testing.T) {
 	ctx := context.Background()

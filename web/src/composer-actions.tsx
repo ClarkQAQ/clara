@@ -11,7 +11,7 @@ export type ComposerSearchPriority = 'default' | 'commands' | 'skills' | 'knowle
 export type ComposerCommand = {
   id: string
   name: string
-  description: string
+  description?: string
   icon: ComponentType<Pick<AriaAttributes, 'aria-hidden'>>
   aliases?: readonly string[]
   disabled?: boolean
@@ -87,22 +87,22 @@ export function ComposerActions({ ref, query, priority, upload, files, pick, clo
     const term = search.trim().toLocaleLowerCase()
     if (knowledge && pickKnowledge) {
       const spaces: Action[] = directory.items.filter(item => !item.deletedAt && !item.invited && item.name.toLocaleLowerCase().includes(term))
-        .map(item => ({kind:'knowledge',id:'space:' + item.id,name:item.name,description:'资料空间',icon:StackIcon,
+        .map(item => ({kind:'knowledge',id:'space:' + item.id,name:item.name,icon:StackIcon,
           run:() => pickKnowledge({spaceId:item.id,pageId:'',title:item.name})}))
       const results: Action[] = pages.items.flatMap(hit => {
         const page = hit.page
-        return page ? [{kind:'knowledge',id:'page:' + page.id,name:page.title,description:hit.spaceName || 'Wiki 页面',icon:FileIcon,
+        return page ? [{kind:'knowledge',id:'page:' + page.id,name:page.title,description:hit.spaceName,icon:FileIcon,
           run:() => pickKnowledge({spaceId:page.spaceId,pageId:page.id,title:page.title,spaceName:hit.spaceName})}] : []
       })
       return term ? [...results,...spaces] : [...spaces,...results]
     }
     const attachments: Action[] = []
     if (!uploadsDisabled) {
-      attachments.push({kind: 'attachment', id: 'upload', name: '添加照片和文件', description: '从计算机上传', icon: PaperclipIcon, aliases: ['/attach'], run: upload})
-      if (filesEnabled) attachments.push({kind: 'attachment', id: 'files', name: '从资料库添加', description: '浏览并搜索你的文件', icon: BookOpenIcon, run: files})
+      attachments.push({kind: 'attachment', id: 'upload', name: '添加照片和文件', icon: PaperclipIcon, aliases: ['从计算机上传', '/attach'], run: upload})
+      if (filesEnabled) attachments.push({kind: 'attachment', id: 'files', name: '从资料库添加', icon: BookOpenIcon, aliases: ['浏览并搜索你的文件'], run: files})
     }
-    if (showKnowledgePicker) attachments.push({kind:'attachment',id:'wiki-reference',name:'从资料空间引用',description:'选择 Wiki 空间或页面',
-      icon:StackIcon,run:showKnowledgePicker})
+    if (showKnowledgePicker) attachments.push({kind:'attachment',id:'wiki-reference',name:'从资料空间引用',icon:StackIcon,
+      aliases:['选择 Wiki 空间或页面'],run:showKnowledgePicker})
     const commandActions: Action[] = (commands ?? []).map(command => ({...command, kind: 'command'}))
     const skillActions: Action[] = skills.map(skill => ({
       kind: 'skill', id: skill.path, name: skill.name, description: skill.description, icon: Sparkles, aliases: ['/skills'], run: () => pick(skill),
@@ -110,7 +110,7 @@ export function ComposerActions({ ref, query, priority, upload, files, pick, clo
     const groups = priority === 'commands' ? [commandActions, attachments, skillActions]
       : priority === 'skills' ? [skillActions, attachments, commandActions] : [attachments, commandActions, skillActions]
     const all = groups.flat()
-    return term ? all.filter(item => [item.name, item.description, ...(item.aliases ?? [])].join(' ').toLocaleLowerCase().includes(term)) : all
+    return term ? all.filter(item => [item.name, item.description, ...(item.aliases ?? [])].filter(Boolean).join(' ').toLocaleLowerCase().includes(term)) : all
   }, [commands, directory.items, files, filesEnabled, knowledge, pages.items, pick, pickKnowledge, priority, search, showKnowledgePicker, skills, upload, uploadsDisabled])
   const waitingForSkills = priority === 'skills' && loading && !items.some(item => item.kind === 'skill')
   const activeIndex = activeId === undefined ? -1 : items.findIndex(item => item.id === activeId && !item.disabled)
@@ -249,7 +249,8 @@ export function ComposerActions({ ref, query, priority, upload, files, pick, clo
             aria-label={item.name} aria-disabled={item.disabled} disabled={item.disabled} title={item.description} style={{top: index * rowHeight, height: rowHeight}}
             onPointerMove={() => {if (!item.disabled && !waitingForSkills) setActiveId(item.id)}} onMouseDown={event => event.preventDefault()} onClick={() => runAction(item)}>
             <Icon aria-hidden="true" />
-            <span className="composer-action-name">{item.name}</span><span className="composer-action-description">{item.description}</span>
+            <span className="composer-action-name">{item.name}</span>
+            {item.description && <span className="composer-action-description">{item.description}</span>}
           </button>
         })}
       </div>

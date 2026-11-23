@@ -11,11 +11,12 @@ type DialogProps = {
   description?: string
   descriptionId?: string
   headerActions?: ReactNode
+  hideTitle?: boolean
   initialFocus?: RefObject<HTMLElement | null>
   closeDisabled?: boolean
 }
 
-export function Dialog({ title, close, children, className = '', description, descriptionId, headerActions, initialFocus, closeDisabled }: DialogProps) {
+export function Dialog({ title, close, children, className = '', description, descriptionId, headerActions, hideTitle, initialFocus, closeDisabled }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null)
   const headerDescription = useId()
   const registerErrors = useErrorDialogTarget()
@@ -43,9 +44,9 @@ export function Dialog({ title, close, children, className = '', description, de
     <div className="dialog-content">
       <header>
         {description ? <div className="dialog-heading">
-          <h2>{title}</h2>
+          {!hideTitle && <h2>{title}</h2>}
           <p id={headerDescription}>{description}</p>
-        </div> : <h2>{title}</h2>}
+        </div> : !hideTitle && <h2>{title}</h2>}
         {headerActions ? <div className="dialog-header-actions">{headerActions}{closeButton}</div> : closeButton}
       </header>
       {children}

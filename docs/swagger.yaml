@@ -3,10 +3,10 @@ openapi_options:
     - file: clara/v1/cloud.proto
       option:
         info:
-          title: Clara Cloud Connect API
+          title: Clara Connect API
           version: v1
           description: |
-            Clara Cloud 的账号、会话、工作区、集成与管理接口。
+            Clara 的账号、会话、工作区、集成与管理接口。
 
             一元调用使用 ProtoJSON，字段名为 lowerCamelCase，64 位整数应写成十进制字符串。发送 `Connect-Protocol-Version: 1`。一元调用失败时，Connect 返回 HTTP 错误状态码和包含 `code`、`message` 及可选 `details` 的 JSON。
 
@@ -63,6 +63,8 @@ openapi_options:
     - method: clara.v1.AccountStorageService.WatchStorageEntry
       option: *server_stream
     - method: clara.v1.CloudService.ListSkills
+      option: *server_stream
+    - method: clara.v1.CloudService.StreamMessageSpeech
       option: *server_stream
     - method: clara.v1.CloudService.WatchRequestLogs
       option: *server_stream

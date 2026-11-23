@@ -3,6 +3,7 @@ import { create, toJson } from '@bufbuild/protobuf'
 import { RotateCcw } from 'lucide-react'
 import { Switch } from './form-controls'
 import { CheckIcon, DownloadIcon, UploadIcon } from './openai-icons'
+import { claraBrandName } from './personal-agent-name'
 import {
   AppearanceSettingsSchema,
   type AppearanceProfile,
@@ -219,7 +220,7 @@ export function Appearance() {
                 })
               }
             >
-              <option value="clara">Clara</option>
+              <option value="clara">默认</option>
               <option value="neutral">中性灰</option>
               <option value="paper">暖纸</option>
             </select>
@@ -277,16 +278,13 @@ export function Appearance() {
         <div className="setting-group">
           {(
             [
-              ['interfaceSize', '界面字号', '调整导航、菜单和控件的基础字号', 12, 20],
-              ['contentSize', '内容字体大小', '调整聊天和计划正文的基础字号', 12, 24],
-              ['codeSize', '代码字体大小', '调整代码块和工具输出的基础字号', 10, 20],
+              ['interfaceSize', '界面字号', 12, 20],
+              ['contentSize', '内容字体大小', 12, 24],
+              ['codeSize', '代码字体大小', 10, 20],
             ] as const
-          ).map(([key, label, description, min, max]) => (
+          ).map(([key, label, min, max]) => (
             <label key={key} className="setting-row">
-              <span>
-                {label}
-                <small>{description}</small>
-              </span>
+              <span>{label}</span>
               <span className="number-field">
                 <input
                   type="number"
@@ -307,9 +305,7 @@ export function Appearance() {
         </div>
         <div className="setting-group">
           <div className="setting-row">
-            <span>
-              减少动态效果<small>减少动画和逐字播放，或跟随系统设置</small>
-            </span>
+            <span>减少动态效果</span>
             <Segments
               label="减少动态效果"
               value={a.reducedMotion}
@@ -322,9 +318,7 @@ export function Appearance() {
             />
           </div>
           <div className="setting-row">
-            <span>
-              分别设置浅色和深色模式<small>分别选择各自的主题、颜色和字号</small>
-            </span>
+            <span>分别设置浅色和深色模式</span>
             <Switch
               label="分别设置浅色和深色模式"
               visuallyHiddenLabel
@@ -350,9 +344,7 @@ export function Appearance() {
         </label>
         <div className="setting-group">
           <div className="setting-row">
-            <span>
-              智能标点<small>为新键入的自然语言设置引号、破折号、省略号、箭头和数学符号</small>
-            </span>
+            <span>智能标点</span>
             <Switch
               label="智能标点"
               visuallyHiddenLabel
@@ -361,9 +353,7 @@ export function Appearance() {
             />
           </div>
           <div className="setting-row">
-            <span>
-              页面全宽显示<small>以全宽显示聊天内容，仅影响你的视图</small>
-            </span>
+            <span>页面全宽显示</span>
             <Switch
               label="页面全宽显示"
               visuallyHiddenLabel
@@ -374,9 +364,7 @@ export function Appearance() {
         </div>
         <div className="setting-group">
           <div className="setting-row">
-            <span>
-              差异标记<small>在 diff 和 patch 代码块中使用颜色或 +/− 标记</small>
-            </span>
+            <span>差异标记</span>
             <Segments
               label="差异标记"
               value={a.diffStyle}
@@ -395,10 +383,10 @@ export function Appearance() {
         style={{ background: colors.background, color: colors.foreground, fontSize: profile.interfaceSize }}
       >
         <div>
-          Clara <CheckIcon />
+          {claraBrandName} <CheckIcon />
         </div>
         <p style={{ fontSize: profile.contentSize }}>留一点空间，让每一段文字更容易阅读。</p>
-        <code style={{ fontSize: profile.codeSize }}>const hello = '你好，Clara'</code>
+        <code style={{ fontSize: profile.codeSize }}>const hello = '你好'</code>
       </section>
       <button
         type="button"

@@ -1,0 +1,145 @@
+.message-file {
+  display: grid;
+  min-width: 0;
+  width: fit-content;
+  max-width: 100%;
+  justify-items: start;
+  gap: 2px;
+}
+.message-file:has(> .file-audio) { width: 380px; }
+.message-file:has(> .file-video) { width: 440px; }
+.message-file-card {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 3px 4px 3px 3px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  color: var(--foreground);
+  background: var(--panel);
+}
+.message-file-open {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 44px;
+  max-width: 260px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  text-align: start;
+}
+.message-file-open:is(:hover, :focus-visible) { background: var(--hover); }
+.message-file-open > svg { width: 20px; height: 20px; flex: none; color: var(--accent); }
+.message-file-details { display: grid; min-width: 0; gap: 2px; }
+.file-preview-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: start; }
+.file-preview-facts { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 0.86em; }
+.message-file-media-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  justify-content: space-between;
+  width: 100%;
+  min-width: 0;
+  padding-inline-start: 4px;
+  color: var(--muted);
+  font-size: 0.86em;
+}
+.message-file-media-actions .file-preview-name:hover { text-decoration: underline; }
+.clara-chat .mine .bubble .message-file-media-actions { color: inherit; }
+.message-file :is(.message-file-card, .message-file-media-actions) .icon { flex: none; }
+.message-file :is(.message-file-card, .message-file-media-actions) .icon svg { width: 16px; height: 16px; }
+
+.file-image-open {
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  border-radius: 12px;
+  cursor: zoom-in;
+}
+.file-image, .file-video {
+  display: block;
+  max-width: 100%;
+  border-radius: 12px;
+}
+.message-file .file-image { max-height: 320px; }
+.message-file .file-video { width: min(440px, 100%); max-height: 360px; background: #000; }
+
+.file-audio {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  width: min(380px, 100%);
+  padding: 8px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--accent) 13%, var(--panel));
+}
+.file-audio-play {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border-radius: 50%;
+  color: var(--foreground);
+  background: color-mix(in srgb, var(--accent) 56%, var(--panel));
+}
+.file-audio-play:is(:hover, :focus-visible) { background: var(--accent); }
+.file-audio-play svg { width: 20px; height: 20px; fill: currentColor; }
+.file-audio-progress { flex: 1; min-width: 0; }
+.file-audio-position { position: relative; display: grid; align-items: center; height: 30px; }
+.file-audio-position:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.file-audio-position input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.file-waveform {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  align-items: center;
+  column-gap: 1px;
+  height: 100%;
+  color: color-mix(in srgb, var(--accent) 62%, var(--muted));
+}
+.file-waveform > i { min-height: 2px; background: currentColor; }
+.file-waveform > i[data-played] { color: var(--foreground); }
+.file-audio-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--accent) var(--file-audio-position), var(--edge) var(--file-audio-position));
+}
+.file-audio-facts {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 8px;
+  color: var(--muted);
+  font-size: 0.87em;
+  font-variant-numeric: tabular-nums;
+}
+
+.work-dialog.file-preview-dialog { width: min(920px, calc(100% - 28px)); }
+.file-preview-dialog h2 { overflow-wrap: anywhere; }
+.file-preview-dialog .dialog-content { min-width: 0; }
+.file-preview-body { min-width: 0; min-height: 48px; margin-block: 12px; }
+.file-preview-body > :is(.file-image, .file-video) { max-height: min(66dvh, 760px); margin-inline: auto; }
+.file-preview-body > .file-audio { margin-inline: auto; }
+.file-preview-state { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.file-preview-edit { display: grid; gap: 8px; }
+.file-preview-edit > label { display: grid; gap: 6px; }
+.file-preview-edit [role="alert"] { margin: 0; color: var(--danger); }
+
+@media (forced-colors: active) {
+  .file-waveform > i, .file-audio-track { background: CanvasText; }
+  .file-waveform > i[data-played] { background: Highlight; }
+}

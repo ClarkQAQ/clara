@@ -141,9 +141,11 @@ export function EditDialog({title,close,save,children,submit='保存',className}
   </Dialog>
 }
 
-export function TimeRange({from,until}: {from?:string;until?:string}) {
-  return <><label>开始时间<input type="datetime-local" name="from" defaultValue={from} /></label>
-    <label>结束时间（不含）<input type="datetime-local" name="until" defaultValue={until} /></label></>
+export function TimeRange({from,until,labelPrefix='',endLabel='结束时间（不含）'}: {
+  from?:string;until?:string;labelPrefix?:string;endLabel?:string
+}) {
+  return <><label>{labelPrefix}开始时间<input type="datetime-local" name="from" defaultValue={from} /></label>
+    <label>{labelPrefix}{endLabel}<input type="datetime-local" name="until" defaultValue={until} /></label></>
 }
 
 export function field(data:FormData,name:string) {return String(data.get(name) ?? '').trim()}

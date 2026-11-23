@@ -97,6 +97,6 @@ export function Heatmap({days,from,until,end,change}: {
         })}
       </div>
     </div>
-    <small className="heat-description">{selectedDay?dayLabel(selectedDay):'选择日期查看请求数和 token 用量'}</small>
+    {selectedDay && <small className="heat-description">{dayLabel(selectedDay)}</small>}
   </section>
 }

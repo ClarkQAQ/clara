@@ -267,7 +267,7 @@ func TestRegenerateStoppedAndFailedRunPreservesQueue(t *testing.T) {
 				t.Fatal(err)
 			}
 			got := transcript(t, s, c.ID)
-			want := []string{"user:latest prompt", "assistant:Clara 演示回复：latest prompt"}
+			want := []string{"user:latest prompt", "assistant:演示回复：latest prompt"}
 			if !slices.Equal(got, want) {
 				t.Fatalf("transcript = %v, want %v", got, want)
 			}

@@ -95,8 +95,9 @@ func TestRunContextOperationQueuesFollowups(t *testing.T) {
 			}
 			done := make(chan error, 1)
 			go func() {
-				defer s.release(j, cancelRun)
-				done <- s.run(run, j)
+				err := s.run(run, j)
+				s.release(j, cancelRun)
+				done <- err
 			}()
 			select {
 			case <-modelFixture.entered:

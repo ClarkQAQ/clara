@@ -1,4 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, useState, type UIEvent } from 'react'
+import { flushSync } from 'react-dom'
 import { usePreferences } from './preferences'
 
 const followDuration = 220
@@ -12,13 +13,17 @@ export function getTimelineViewport(node: HTMLElement) {
   }
 }
 
+function findMessage(node: HTMLElement, id: string) {
+  return node.querySelector<HTMLElement>(`[data-timeline-message="${CSS.escape(id)}"]`)
+}
+
 export function useChatScroll(clara: boolean, contextOperationRunning: boolean, revision: unknown[]) {
   const {reducedMotion} = usePreferences()
   const scroll = useRef<HTMLDivElement>(null)
   const pinned = useRef(true)
   const scrollPosition = useRef(0)
-  const messageJump = useRef(false)
-  const pageAnchor = useRef<{ node: HTMLElement; offset: number }>(null)
+  const anchoredScroll = useRef(false)
+  const pageAnchor = useRef<{ id: string; offset: number }>(null)
   const [awayFromLatest, setAwayFromLatest] = useState(false)
   const measured = useRef(false)
   const layoutFrame = useRef(0)
@@ -63,10 +68,15 @@ export function useChatScroll(clara: boolean, contextOperationRunning: boolean, 
 
     if (initial && body.querySelector('[data-timeline-message]')) measured.current = true
     pageAnchor.current = null
-    if (anchor?.node.isConnected) {
+    const anchoredMessage = anchor && findMessage(node, anchor.id)
+    if (anchoredMessage) {
       cancelFollow()
-      node.scrollTop += anchor.node.getBoundingClientRect().top - anchor.offset
+      const offset = anchoredMessage.getBoundingClientRect().top - getTimelineViewport(node).top
+      node.scrollTop += offset - anchor.offset
       scrollPosition.current = node.scrollTop
+      anchoredScroll.current = true
+      pinned.current = node.scrollHeight - node.clientHeight - node.scrollTop < 1
+      if (!clara) setAwayFromLatest(!pinned.current)
       return
     }
     if (!pinned.current) return
@@ -134,10 +144,36 @@ export function useChatScroll(clara: boolean, contextOperationRunning: boolean, 
     }
   }, [cancelFollow, followReveal, stopFollowing])
 
+  function preservePagePosition(applyPage: () => void) {
+    const node = scroll.current
+    if (!node?.clientHeight) {
+      applyPage()
+      return
+    }
+    const {top} = getTimelineViewport(node)
+    const rows = Array.from(node.querySelectorAll<HTMLElement>('[data-timeline-message]'))
+    const message = rows.find(row => row.getBoundingClientRect().bottom > top) ?? rows.at(-1)
+    const id = message?.dataset.timelineMessage
+    if (!message || !id) {
+      applyPage()
+      return
+    }
+
+    pageAnchor.current = {id, offset: message.getBoundingClientRect().top - top}
+    node.setAttribute('data-prepending-history', '')
+    try {
+      flushSync(applyPage)
+    } finally {
+      pageAnchor.current = null
+      node.removeAttribute('data-prepending-history')
+    }
+  }
+
   function jumpToLatest() {
     const node = scroll.current
     if (node) scrollPosition.current = node.scrollTop
-    messageJump.current = false
+    pageAnchor.current = null
+    anchoredScroll.current = false
     pinned.current = true
     setAwayFromLatest(false)
     position()
@@ -145,21 +181,21 @@ export function useChatScroll(clara: boolean, contextOperationRunning: boolean, 
 
   function jumpToMessage(messageId: string) {
     const node = scroll.current
-    const message = node?.querySelector<HTMLElement>(`[data-timeline-message="${CSS.escape(messageId)}"]`)
+    const message = node && findMessage(node, messageId)
     if (!node || !message) return false
     stopFollowing()
     pageAnchor.current = null
     node.scrollTop += message.getBoundingClientRect().top - getTimelineViewport(node).top
     scrollPosition.current = node.scrollTop
-    messageJump.current = true
+    anchoredScroll.current = true
     return true
   }
 
   function onScroll(event: UIEvent<HTMLDivElement>) {
     const node = event.currentTarget
-    const jumped = messageJump.current && node.scrollTop === scrollPosition.current
-    messageJump.current = false
-    if (jumped) return
+    const adjusted = anchoredScroll.current && node.scrollTop === scrollPosition.current
+    anchoredScroll.current = false
+    if (adjusted) return
     const target = Math.max(0, node.scrollHeight - node.clientHeight)
     const gap = target - node.scrollTop
     if (clara) pinned.current = gap < 80
@@ -170,5 +206,5 @@ export function useChatScroll(clara: boolean, contextOperationRunning: boolean, 
     }
     scrollPosition.current = node.scrollTop
   }
-  return { scroll, pageAnchor, followReveal, jumpToLatest, jumpToMessage, onScroll, awayFromLatest }
+  return { scroll, preservePagePosition, followReveal, jumpToLatest, jumpToMessage, onScroll, awayFromLatest }
 }

@@ -69,7 +69,7 @@ func TestLogRetentionPrunesAndAudits(t *testing.T) {
 			t.Fatal(err)
 		}
 		created := time.Now()
-		cutoff := created.Add(-48 * time.Hour).UnixMilli()
+		cutoff := created.Add(-48 * 24 * time.Hour).UnixMilli()
 		if err := store.RequestLog.UpdateOneID(aged).SetCreatedAt(cutoff).Exec(ctx); err != nil {
 			t.Fatal(err)
 		}
@@ -81,6 +81,18 @@ func TestLogRetentionPrunesAndAudits(t *testing.T) {
 		if err := store.AuditEntry.Update().SetCreatedAt(cutoff).Exec(ctx); err != nil {
 			t.Fatal(err)
 		}
+		if _, err := app.SetLogRetention(ctx, preferenceRequest(&v1.SetLogRetentionRequest{
+			BodyLimitBytes: proto.Int64(4),
+		}, token)); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := store.RequestLog.Get(ctx, aged); err != nil {
+			t.Fatalf("body-only adjustment pruned an existing request: %v", err)
+		}
+		_, captureLimit, err := logs.StartObserved(ctx, requestlog.Entry{}, requestlog.Body{State: "saved"}, true)
+		if err != nil || captureLimit != 4 {
+			t.Fatalf("capture limit after adjustment = %d, error = %v", captureLimit, err)
+		}
 		request := &v1.SetLogRetentionRequest{
 			RequestDays: proto.Int32(1), RequestCount: proto.Int32(7), AuditDays: proto.Int32(1), RecordBodies: proto.Bool(true),
 		}
@@ -89,7 +101,7 @@ func TestLogRetentionPrunesAndAudits(t *testing.T) {
 		}
 		settings, err := app.GetLogRetention(ctx, preferenceRequest(&v1.GetLogRetentionRequest{}, token))
 		if err != nil || settings.Msg.RequestDays != 1 || settings.Msg.RequestCount != 7 ||
-			settings.Msg.AuditDays != 1 || !settings.Msg.RecordBodies {
+			settings.Msg.AuditDays != 1 || !settings.Msg.RecordBodies || settings.Msg.BodyLimitBytes != 4 {
 			t.Fatalf("retention settings: %v %v", settings, err)
 		}
 		if _, err := store.RequestLog.Get(ctx, aged); !ent.IsNotFound(err) {
@@ -101,7 +113,7 @@ func TestLogRetentionPrunesAndAudits(t *testing.T) {
 			t.Fatal(err)
 		}
 		recorded, err := app.ListAudit(ctx, preferenceRequest(&v1.ListAuditRequest{}, token))
-		if err != nil || len(recorded.Msg.Entries) != 2 ||
+		if err != nil || len(recorded.Msg.Entries) != 3 ||
 			recorded.Msg.Entries[0].Action != "requests.clear" || recorded.Msg.Entries[1].Action != "logs.retention.update" {
 			t.Fatalf("retention audit: %v %v", recorded, err)
 		}
@@ -241,7 +253,7 @@ func TestLogBodyAuthorizationAndAccountSnapshots(t *testing.T) {
 	}
 	rename()
 	logs := requestlog.New(root)
-	seq, _, err := logs.StartObserved(ctx, requestlog.Entry{Account: member.ID, AccountName: name, Alias: "model"}, requestlog.Body{State: "saved", Format: "application/json", Data: []byte("client body")}, 256)
+	seq, _, err := logs.StartObserved(ctx, requestlog.Entry{Account: member.ID, AccountName: name, Alias: "model"}, requestlog.Body{State: "saved", Format: "application/json", Data: []byte("client body")}, true)
 	if err != nil {
 		t.Fatal(err)
 	}

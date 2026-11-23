@@ -33,7 +33,7 @@ message Device {
   string username = 3;
   // 主机公钥指纹，格式为 SHA256:<指纹>。首次 SSH 握手可自动记录。
   string fingerprint = 4;
-  // 启用后，账号下的 Clara 和对话 Agent 可以使用。保存时可传 false 和空地址，仅停用现有连接。
+  // 启用后，账号下的 个人 Agent 和对话 Agent 可以使用。保存时可传 false 和空地址，仅停用现有连接。
   bool enabled = 5;
   // 最近一次探测时间，Unix 毫秒时间戳。为 0 时表示尚未探测。
   int64 checked_at = 6;
@@ -104,7 +104,7 @@ message Skill {
   string name = 1;
   // 技能清单中的用途说明。
   string description = 2;
-  // 技能清单 SKILL.md 在 Clara 虚拟文件系统中的路径。
+  // 技能清单 SKILL.md 在 工作区虚拟文件系统中的路径。
   string path = 3;
 }
 
@@ -177,6 +177,8 @@ message GetSpeechResponse {
   repeated string voices = 1;
   // 账号选择的语音。账号未选择且服务已启用时，返回部署默认语音。
   string selected = 2;
+  // 当前音色和合成部署的缓存版本。无法合成时为空。
+  string cache_revision = 3;
 }
 
 // SetSpeechRequest 设置账号的语音选择。
@@ -187,6 +189,24 @@ message SetSpeechRequest {
 
 // SetSpeechResponse 确认语音选择保存成功。
 message SetSpeechResponse {}
+
+// StreamMessageSpeechRequest 指定要朗读的助手消息。
+message StreamMessageSpeechRequest {
+  // 消息所属的会话 ID。
+  string conversation_id = 1;
+  // 助手消息的 ID。
+  string message_id = 2;
+}
+
+// StreamMessageSpeechResponse 携带一块完整对齐的单声道 s16le PCM。
+message StreamMessageSpeechResponse {
+  // 当前音频块的 PCM 字节。
+  bytes pcm = 1;
+  // 实际采样率，单位为 Hz。仅首块携带。
+  uint32 sample_rate = 2;
+  // 本次合成使用的音色和生成参数版本。仅首块携带。
+  string cache_revision = 3;
+}
 
 // SynthesizeSpeechRequest 指定要合成语音的文本。
 message SynthesizeSpeechRequest {

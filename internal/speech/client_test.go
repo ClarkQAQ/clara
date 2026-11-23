@@ -5,17 +5,20 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/gorilla/websocket"
 
 	"clara-cloud/internal/config"
+	"clara-cloud/internal/runtimesettings"
 )
 
 func testClient(rawURL string) *Client {
@@ -29,6 +32,56 @@ func testClient(rawURL string) *Client {
 		SpeechRequestTimeout: 5 * time.Second,
 		SpeechMaxAudioBytes:  1 << 20,
 	})
+}
+
+func TestConfiguredWebSocketURLSchemes(t *testing.T) {
+	const address = "://[fd00::7]:8765/speech%2flive/%74urn?voice=one%2btwo&mode=+&voice=backup"
+	for _, test := range []struct {
+		scheme string
+		want   string
+	}{
+		{scheme: "http", want: "ws"},
+		{scheme: "https", want: "wss"},
+		{scheme: "ws", want: "ws"},
+		{scheme: "wss", want: "wss"},
+	} {
+		t.Run(test.scheme, func(t *testing.T) {
+			client := New(config.Env{
+				SpeechHTTPURL: "http://127.0.0.1:8137",
+				SpeechWSURL:   test.scheme + address,
+				SpeechVoices:  []string{"clara:voice-a"},
+			})
+			if !client.Enabled() || client.Error() != "" {
+				t.Fatalf("enabled=%t error=%q", client.Enabled(), client.Error())
+			}
+			if got, err := client.websocketURL(t.Context()); err != nil || got != test.want+address {
+				t.Fatalf("WebSocket URL = %q, %v, want %q", got, err, test.want+address)
+			}
+		})
+	}
+}
+
+func TestConfiguredWebSocketURLRejectsInvalidInput(t *testing.T) {
+	for _, test := range []struct {
+		name    string
+		address string
+	}{
+		{name: "unsupported scheme", address: "ftp://breeze.example:8765/speech"},
+		{name: "missing host", address: "ws:///speech"},
+		{name: "port without hostname", address: "http://:8765/speech"},
+		{name: "invalid escape", address: "https://breeze.example:8765/speech%zz"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			client := New(config.Env{
+				SpeechHTTPURL: "http://127.0.0.1:8137",
+				SpeechWSURL:   test.address,
+				SpeechVoices:  []string{"clara:voice-a"},
+			})
+			if client.Enabled() || !strings.Contains(client.Error(), "SPEECH_WS_URL") {
+				t.Fatalf("enabled=%t error=%q", client.Enabled(), client.Error())
+			}
+		})
+	}
 }
 
 func TestAliasesUseTwoFieldsAndRejectDuplicates(t *testing.T) {
@@ -99,14 +152,14 @@ func TestVoiceAliasCharactersAndLength(t *testing.T) {
 		"":                      false,
 		strings.Repeat("音", 65): false,
 	} {
-		if got := validVoiceAlias(alias); got != want {
+		if got := runtimesettings.ValidVoiceAlias(alias); got != want {
 			t.Errorf("validVoiceAlias(%q) = %v, want %v", alias, got, want)
 		}
 	}
-	if voiceID.MatchString("声音") {
+	if runtimesettings.ValidVoiceID("声音") {
 		t.Fatal("Unicode voice id was accepted")
 	}
-	if !voiceID.MatchString("voice_1-a") {
+	if !runtimesettings.ValidVoiceID("voice_1-a") {
 		t.Fatal("valid Breeze voice id was rejected")
 	}
 }
@@ -190,6 +243,7 @@ func TestRealtimeSynthesisUsesWebSocketProtocol(t *testing.T) {
 		mu       sync.Mutex
 		started  map[string]any
 		spoken   string
+		uri      string
 		upgrader websocket.Upgrader
 	)
 	upgrader.CheckOrigin = func(*http.Request) bool { return true }
@@ -216,6 +270,7 @@ func TestRealtimeSynthesisUsesWebSocketProtocol(t *testing.T) {
 		_ = json.Unmarshal(data, &end)
 		mu.Lock()
 		spoken = end.Text
+		uri = request.RequestURI
 		mu.Unlock()
 		writeEvent(map[string]any{"type": "speaking", "text": end.Text})
 		_ = connection.WriteMessage(websocket.BinaryMessage, []byte{1, 0, 2, 0})
@@ -224,70 +279,103 @@ func TestRealtimeSynthesisUsesWebSocketProtocol(t *testing.T) {
 	}))
 	defer server.Close()
 
-	wsURL := "ws" + strings.TrimPrefix(server.URL, "http")
-	client := New(config.Env{
-		SpeechHTTPURL:        server.URL,
-		SpeechWSURL:          wsURL,
-		SpeechVoices:         []string{"clara:voice-a"},
-		SpeechDefaultVoice:   "clara",
-		SpeechInstruction:    "Speak warmly.",
-		SpeechCFGScale:       1,
-		SpeechSeed:           42,
-		SpeechRequestTimeout: 5 * time.Second,
-	})
-	var audio []byte
-	result, err := client.SynthesizeRealtime(context.Background(), "", "实时测试。", Options{}, func(chunk []byte) error {
-		audio = append(audio, chunk...)
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(audio) != string([]byte{1, 0, 2, 0, 3, 0}) || result.AudioBytes != 6 {
-		t.Fatalf("audio=%v result=%+v", audio, result)
-	}
-	mu.Lock()
-	defer mu.Unlock()
-	if started["type"] != "start" || started["voice_id"] != "voice-a" || spoken != "实时测试。" {
-		t.Fatalf("start=%v spoken=%q", started, spoken)
+	wsPort := server.Listener.Addr().(*net.TCPAddr).Port
+	health := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		if request.URL.Path != "/health" {
+			http.NotFound(writer, request)
+			return
+		}
+		_ = json.NewEncoder(writer).Encode(healthResponse{Status: "ok", WSPort: wsPort})
+	}))
+	defer health.Close()
+
+	const escapedURI = "/speech%2flive/%74urn?voice=one%2btwo&mode=+"
+	for _, test := range []struct {
+		name    string
+		wsURL   string
+		wantURI string
+	}{
+		{name: "HTTP URL shorthand", wsURL: server.URL + escapedURI, wantURI: escapedURI},
+		{name: "health discovery", wantURI: "/"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			client := New(config.Env{
+				SpeechHTTPURL:        health.URL,
+				SpeechWSURL:          test.wsURL,
+				SpeechVoices:         []string{"clara:voice-a"},
+				SpeechRequestTimeout: 5 * time.Second,
+			})
+			var audio []byte
+			message := "实时测试。" + test.name
+			result, err := client.SynthesizeRealtime(t.Context(), "", message, Options{}, func(chunk []byte) error {
+				audio = append(audio, chunk...)
+				return nil
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(audio) != string([]byte{1, 0, 2, 0, 3, 0}) || result.AudioBytes != 6 || result.Transport != "websocket" {
+				t.Fatalf("audio=%v result=%+v", audio, result)
+			}
+			mu.Lock()
+			defer mu.Unlock()
+			if started["type"] != "start" || started["voice_id"] != "voice-a" || spoken != message || uri != test.wantURI {
+				t.Fatalf("start=%v spoken=%q uri=%q, want message=%q uri=%q", started, spoken, uri, message, test.wantURI)
+			}
+		})
 	}
 }
 
 func TestLiveSynthesisFallsBackToHTTPWhenWebSocketIsUnavailable(t *testing.T) {
-	var httpCalls int
-	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		switch request.URL.Path {
-		case "/v1/audio/speech":
-			httpCalls++
-			writer.Header().Set("Content-Type", "audio/pcm")
-			writer.Header().Set("X-Sample-Rate", "24000")
-			writer.Header().Set("X-Sample-Format", "s16le")
-			_, _ = writer.Write([]byte{1, 0, 2, 0})
-		default:
-			http.NotFound(writer, request)
-		}
-	}))
-	defer server.Close()
-	client := New(config.Env{
-		SpeechHTTPURL:        server.URL,
-		SpeechWSURL:          "ws" + strings.TrimPrefix(server.URL, "http") + "/missing",
-		SpeechVoices:         []string{"clara:voice-a"},
-		SpeechDefaultVoice:   "clara",
-		SpeechInstruction:    "Speak warmly.",
-		SpeechCFGScale:       1,
-		SpeechSeed:           42,
-		SpeechRequestTimeout: 5 * time.Second,
-	})
-	var audio []byte
-	result, err := client.SynthesizeLive(context.Background(), "", "fallback", Options{}, func(chunk []byte) error {
-		audio = append(audio, chunk...)
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if result.Transport != "http" || httpCalls != 1 || string(audio) != string([]byte{1, 0, 2, 0}) {
-		t.Fatalf("result=%+v calls=%d audio=%v", result, httpCalls, audio)
+	for _, test := range []struct {
+		name            string
+		wsPath          string
+		wantHealthCalls int32
+	}{
+		{name: "failed WebSocket upgrade", wsPath: "/missing"},
+		{name: "health reports no WebSocket port", wantHealthCalls: 1},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			var healthCalls, httpCalls atomic.Int32
+			server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+				switch request.URL.Path {
+				case "/health":
+					healthCalls.Add(1)
+					_ = json.NewEncoder(writer).Encode(healthResponse{Status: "ok"})
+				case "/v1/audio/speech":
+					httpCalls.Add(1)
+					writer.Header().Set("Content-Type", "audio/pcm")
+					writer.Header().Set("X-Sample-Rate", "24000")
+					writer.Header().Set("X-Sample-Format", "s16le")
+					_, _ = writer.Write([]byte{1, 0, 2, 0})
+				default:
+					http.NotFound(writer, request)
+				}
+			}))
+			defer server.Close()
+			cfg := config.Env{
+				SpeechHTTPURL:        server.URL,
+				SpeechVoices:         []string{"clara:voice-a"},
+				SpeechRequestTimeout: 5 * time.Second,
+			}
+			if test.wsPath != "" {
+				cfg.SpeechWSURL = "ws" + strings.TrimPrefix(server.URL, "http") + test.wsPath
+			}
+			var audio []byte
+			result, err := New(cfg).SynthesizeLive(t.Context(), "", "fallback", Options{}, func(chunk []byte) error {
+				audio = append(audio, chunk...)
+				return nil
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if result.Transport != "http" || string(audio) != string([]byte{1, 0, 2, 0}) {
+				t.Fatalf("result=%+v audio=%v", result, audio)
+			}
+			if gotHealth, gotHTTP := healthCalls.Load(), httpCalls.Load(); gotHealth != test.wantHealthCalls || gotHTTP != 1 {
+				t.Fatalf("health calls=%d HTTP synthesis calls=%d, want %d and 1", gotHealth, gotHTTP, test.wantHealthCalls)
+			}
+		})
 	}
 }
 

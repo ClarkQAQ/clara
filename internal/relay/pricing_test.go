@@ -1,0 +1,211 @@
+package relay
+
+import (
+	"encoding/json"
+	"errors"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"clara-cloud/internal/audit"
+	"clara-cloud/internal/auth"
+	"clara-cloud/internal/config"
+	"clara-cloud/internal/testutil"
+)
+
+func TestWeeklyPriceAtRequestStart(t *testing.T) {
+	schedule, err := normalizeWeeklyPriceSchedule(&WeeklyPriceSchedule{Rules: []WeeklyPriceRule{
+		{Name: "  工作日  ", Weekdays: []int32{5, 1, 3}, AllDay: true, Input: "3", CacheRead: "0.25", Output: "4"},
+		{Weekdays: []int32{2, 4, 6}, StartTime: "17:00", EndTime: "22:00", Input: "5", Output: "6"},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if schedule.Timezone != "Asia/Shanghai" || !slices.Equal(schedule.Rules[0].Weekdays, []int32{1, 3, 5}) {
+		t.Fatalf("normalized schedule: %+v", schedule)
+	}
+	base := Price{Name: "默认价格", Currency: "CNY", Input: "1", CacheRead: "0.5", Output: "2"}
+	fullDay := Price{Name: "工作日", Currency: "CNY", Input: "3", CacheRead: "0.25", Output: "4"}
+	evening := Price{Name: "时段 2", Currency: "CNY", Input: "5", Output: "6"}
+	price := base
+	price.Name = ""
+	price.WeeklySchedule = schedule
+	for _, tc := range []struct {
+		at   string
+		want Price
+	}{
+		{"2026-01-04T15:59:59Z", base},
+		{"2026-01-04T16:00:00Z", fullDay},
+		{"2026-01-06T08:59:59Z", base},
+		{"2026-01-06T09:00:00Z", evening},
+		{"2026-01-06T13:59:59Z", evening},
+		{"2026-01-06T14:00:00Z", base},
+		{"2026-01-07T10:00:00Z", fullDay},
+		{"2026-01-08T10:00:00Z", evening},
+		{"2026-01-09T10:00:00Z", fullDay},
+		{"2026-01-10T10:00:00Z", evening},
+		{"2026-01-11T10:00:00Z", base},
+		{"2026-01-12T10:00:00Z", fullDay},
+	} {
+		at, err := time.Parse(time.RFC3339, tc.at)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := price.effectiveAt(at); got != tc.want {
+			t.Errorf("price at %s = %+v, want %+v", tc.at, got, tc.want)
+		}
+	}
+}
+
+func TestWeeklyPriceAcrossMidnight(t *testing.T) {
+	schedule, err := normalizeWeeklyPriceSchedule(&WeeklyPriceSchedule{Timezone: "UTC", Rules: []WeeklyPriceRule{
+		{Weekdays: []int32{7}, StartTime: "23:00", EndTime: "01:00", Input: "2", Output: "2"},
+		{Weekdays: []int32{1}, StartTime: "01:00", EndTime: "02:00", Input: "3", Output: "3"},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	price := Price{Input: "1", Output: "1", WeeklySchedule: schedule}
+	for _, tc := range []struct {
+		at   string
+		want string
+	}{
+		{"2026-01-04T22:59:59Z", "1"},
+		{"2026-01-04T23:00:00Z", "2"},
+		{"2026-01-05T00:59:59Z", "2"},
+		{"2026-01-05T01:00:00Z", "3"},
+		{"2026-01-05T02:00:00Z", "1"},
+		{"2026-01-05T23:30:00Z", "1"},
+	} {
+		at, err := time.Parse(time.RFC3339, tc.at)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := price.effectiveAt(at).Input; got != tc.want {
+			t.Errorf("price at %s = %s, want %s", tc.at, got, tc.want)
+		}
+	}
+}
+
+func TestWeeklyPriceWithDaylightSavingTime(t *testing.T) {
+	schedule, err := normalizeWeeklyPriceSchedule(&WeeklyPriceSchedule{Timezone: "America/New_York", Rules: []WeeklyPriceRule{
+		{Weekdays: []int32{7}, StartTime: "01:15", EndTime: "01:45", Input: "2", Output: "2"},
+		{Weekdays: []int32{7}, StartTime: "02:00", EndTime: "03:00", Input: "3", Output: "3"},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	price := Price{Input: "1", Output: "1", WeeklySchedule: schedule}
+	for _, tc := range []struct {
+		at   string
+		want string
+	}{
+		{"2026-03-08T06:59:59Z", "1"},
+		{"2026-03-08T07:00:00Z", "1"},
+		{"2026-11-01T05:30:00Z", "2"},
+		{"2026-11-01T06:30:00Z", "2"},
+	} {
+		at, err := time.Parse(time.RFC3339, tc.at)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := price.effectiveAt(at).Input; got != tc.want {
+			t.Errorf("price at %s = %s, want %s", tc.at, got, tc.want)
+		}
+	}
+}
+
+func TestRejectInvalidWeeklyPriceSchedules(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		zone  string
+		rules []WeeklyPriceRule
+		want  string
+	}{
+		{name: "unknown timezone", zone: "Asia/Missing", rules: []WeeklyPriceRule{{Weekdays: []int32{1}, AllDay: true, Input: "1", Output: "2"}}, want: "IANA 时区"},
+		{name: "host timezone", zone: "Local", rules: []WeeklyPriceRule{{Weekdays: []int32{1}, AllDay: true, Input: "1", Output: "2"}}, want: "IANA 时区"},
+		{name: "missing weekday", rules: []WeeklyPriceRule{{AllDay: true, Input: "1", Output: "2"}}, want: "至少需要选择一天"},
+		{name: "invalid weekday", rules: []WeeklyPriceRule{{Weekdays: []int32{0}, AllDay: true, Input: "1", Output: "2"}}, want: "星期无效"},
+		{name: "duplicate weekday", rules: []WeeklyPriceRule{{Weekdays: []int32{1, 1}, AllDay: true, Input: "1", Output: "2"}}, want: "星期无效"},
+		{name: "invalid price", rules: []WeeklyPriceRule{{Weekdays: []int32{1}, AllDay: true, Input: "1", CacheRead: "-1", Output: "2"}}, want: "单价无效"},
+		{name: "unrecognized time", rules: []WeeklyPriceRule{{Weekdays: []int32{1}, StartTime: "7:00", EndTime: "08:00", Input: "1", Output: "2"}}, want: "开始和结束时间"},
+		{name: "equal times", rules: []WeeklyPriceRule{{Weekdays: []int32{1}, StartTime: "07:00", EndTime: "07:00", Input: "1", Output: "2"}}, want: "开始和结束时间"},
+		{name: "overnight overlap", rules: []WeeklyPriceRule{
+			{Weekdays: []int32{7}, StartTime: "23:00", EndTime: "01:00", Input: "1", Output: "2"},
+			{Weekdays: []int32{1}, AllDay: true, Input: "1", Output: "2"},
+		}, want: "规则 1 与规则 2 时间重叠"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := normalizeWeeklyPriceSchedule(&WeeklyPriceSchedule{Timezone: tc.zone, Rules: tc.rules})
+			if !errors.Is(err, ErrPrice) || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("schedule error = %v, want %q", err, tc.want)
+			}
+		})
+	}
+}
+
+func TestWeeklyPriceConfigVersions(t *testing.T) {
+	ctx := t.Context()
+	database, err := testutil.Open(ctx, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer database.Close()
+	service, err := New(database, auth.Service{DB: database}, config.Env{BillingCurrency: "CNY"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	save := func(value Model) Model {
+		t.Helper()
+		saved, err := service.PutModel(ctx, audit.Actor{}, value)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return saved
+	}
+	base := Price{Input: "1", CacheRead: "0.5", Output: "2"}
+	fixed := save(Model{ID: "weekly", Price: &base})
+	value := fixed
+	value.Price = &Price{Input: base.Input, CacheRead: base.CacheRead, Output: base.Output, WeeklySchedule: &WeeklyPriceSchedule{Rules: []WeeklyPriceRule{
+		{Weekdays: []int32{3, 1}, AllDay: true, Input: "3", CacheRead: "0.25", Output: "4"},
+	}}}
+	weekly := save(value)
+	if fixed.PriceVersion == 0 || weekly.PriceVersion <= fixed.PriceVersion {
+		t.Fatalf("price versions: fixed %d, weekly %d", fixed.PriceVersion, weekly.PriceVersion)
+	}
+	version, err := database.ModelPrice.Get(ctx, weekly.PriceVersion)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fromVersion Price
+	if err := json.Unmarshal([]byte(version.Price), &fromVersion); err != nil || !equalJSON(&fromVersion, weekly.Price) {
+		t.Fatalf("stored version: %s, %v", version.Price, err)
+	}
+	fromDB, err := modelConfig(ctx, database.Client, weekly.ID)
+	if err != nil || !equalJSON(fromDB.Price, weekly.Price) {
+		t.Fatalf("stored model: %+v, %v", fromDB.Price, err)
+	}
+	value = save(fromDB)
+	if value.PriceVersion != weekly.PriceVersion {
+		t.Fatalf("saving identical prices changed version: %d to %d", weekly.PriceVersion, value.PriceVersion)
+	}
+	value.Price = &base
+	preserved := save(value)
+	if preserved.PriceVersion != weekly.PriceVersion || !equalJSON(preserved.Price, weekly.Price) {
+		t.Fatalf("saving with no schedule changed pricing: %+v", preserved.Price)
+	}
+	value = preserved
+	clearing := base
+	clearing.WeeklySchedule = &WeeklyPriceSchedule{}
+	value.Price = &clearing
+	cleared := save(value)
+	if cleared.PriceVersion <= weekly.PriceVersion || !equalJSON(cleared.Price, fixed.Price) {
+		t.Fatalf("clearing schedule: %+v", cleared)
+	}
+	cleared.Price = nil
+	unpriced := save(cleared)
+	if unpriced.PriceVersion != 0 || unpriced.Price != nil {
+		t.Fatalf("unpriced model: %+v", unpriced)
+	}
+}

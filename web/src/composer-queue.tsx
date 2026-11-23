@@ -1,15 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
 import { CornerDownRight, ListEnd, MoreHorizontal, Pause, Pencil, Play, Trash2 } from 'lucide-react'
 import type { MessageQueue, QueuedMessage } from './rpc/clara/v1/conversations_pb'
+import { ClaraReceipt } from './clara-chat-status'
+import type { ReceiptText } from './clara-receipts'
+import { usePersonalAgentName } from './personal-agent-name'
 import { usePreferences } from './preferences'
 import { TooltipButton } from './tooltip'
 
-export function ComposerQueue({queue, busy, forceQueue, action, report, receipt}: {
-  queue: MessageQueue; busy: boolean; forceQueue: boolean
+export function ComposerQueue({queue, busy, schedulingBlocked, withdrawalBlocked, action, report, receipt}: {
+  queue: MessageQueue; busy: boolean; schedulingBlocked: boolean; withdrawalBlocked: boolean
   action: (action: 'resume' | 'steer' | 'remove' | 'withdraw', item?: QueuedMessage) => void
   report: (reason: unknown) => void
-  receipt?: (id: string) => string | undefined
+  receipt?: (id: string) => ReceiptText | undefined
 }) {
+  const personalAgentName = usePersonalAgentName()
   const [expanded, setExpanded] = useState<string[]>([])
   const [menu, setMenu] = useState('')
   const root = useRef<HTMLDivElement>(null)
@@ -29,18 +33,18 @@ export function ComposerQueue({queue, busy, forceQueue, action, report, receipt}
   return <div className="composer-queue" ref={root} aria-label="待处理消息">
     {queue.paused && <div className="queue-paused" role="status">
       <Pause aria-hidden="true" /><span>队列已暂停</span>
-      <button type="button" disabled={busy || forceQueue} onClick={() => action('resume')}><Play />继续</button>
+      <button type="button" disabled={busy || schedulingBlocked} onClick={() => action('resume')}><Play />继续</button>
     </div>}
     <div className="queue-items">{queue.messages.map(item => <div className={'queue-item' + (item.role === 'clara' ? ' manager-queue-item' : '')} key={item.id}>
       <ListEnd className="queue-symbol" aria-hidden="true" />
       <button type="button" className="queue-text" aria-expanded={expanded.includes(item.id)} onClick={() => setExpanded(items => items.includes(item.id) ? items.filter(id => id !== item.id) : [...items,item.id])}>
-        {item.role === 'clara' && <small className="manager-label">来自主 Agent · {item.source?.name || 'Clara'}</small>}
+        {item.role === 'clara' && <small className="manager-label">来自 {personalAgentName}</small>}
         {item.questionQuote && <small>{item.questionQuote}</small>}
         <span>{item.draft || item.text || item.attachments.map(file => file.name).join('、')}</span>
         {(item.attachments.length > 0 || item.skills.length > 0) && <small>{[...item.attachments.map(file => file.name), ...item.skills.map(skill => skill.name)].join(' · ')}</small>}
       </button>
-      <QueueReceipt text={receipt?.(item.id)} />
-      <button type="button" className="queue-steer" disabled={busy || forceQueue} onClick={() => action('steer',item)}><CornerDownRight />引导</button>
+      {receipt && <ClaraReceipt text={receipt(item.id)} placement="queue" />}
+      <button type="button" className="queue-steer" disabled={busy || schedulingBlocked} onClick={() => action('steer',item)}><CornerDownRight />引导</button>
       <TooltipButton className="icon" label="删除排队消息" disabled={busy} onClick={() => action('remove',item)}><Trash2 /></TooltipButton>
       <div className="queue-menu-anchor" data-queue-menu={item.id}>
         <TooltipButton className="icon" label="排队消息选项" aria-expanded={menu === item.id} aria-haspopup="menu" disabled={busy} onClick={event => {
@@ -48,7 +52,7 @@ export function ComposerQueue({queue, busy, forceQueue, action, report, receipt}
           setMenu(menu === item.id ? '' : item.id)
         }}><MoreHorizontal /></TooltipButton>
         {menu === item.id && <div className="popup queue-menu" role="menu">
-          {item.role !== 'clara' && <button type="button" role="menuitem" disabled={busy} onClick={() => {
+          {item.role !== 'clara' && <button type="button" role="menuitem" disabled={busy || withdrawalBlocked} onClick={() => {
             menuTrigger.current?.focus({preventScroll: true})
             setMenu('')
             action('withdraw', item)
@@ -60,14 +64,10 @@ export function ComposerQueue({queue, busy, forceQueue, action, report, receipt}
   </div>
 }
 
-function QueueReceipt({ text }: {text?: string}) {
-  return text ? <span className="message-receipt" role="status">{text}</span> : null
-}
-
 export function ComposerSettings({report}: {report: (reason: unknown) => void}) {
   const {composer, setComposer, composerSaving, ready} = usePreferences()
   return <><h2>编辑器</h2><div className="setting-group"><div className="setting-row">
-    <span>后续消息处理方式<small>Agent 执行时，将消息加入队列或引导当前任务。Alt+Enter 或 Alt+点击发送对单条消息执行相反操作。</small></span>
+    <span>后续消息处理方式<small>按 Alt+Enter 或按住 Alt 点击发送，可切换本条消息的处理方式。</small></span>
     <div className="segments" role="group" aria-label="后续消息处理方式">
       {([['queue','排队'],['steer','引导']] as const).map(([mode,label]) => <button type="button" key={mode} aria-pressed={composer.followupMode === mode} disabled={!ready || composerSaving} onClick={() => void setComposer(mode).catch(report)}>{label}</button>)}
     </div>

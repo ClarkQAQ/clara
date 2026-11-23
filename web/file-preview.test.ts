@@ -1,0 +1,25 @@
+import {expect, test} from 'bun:test'
+import {filePreviewKind, fileTypeLabel} from './src/file-preview-types'
+import {mediaTime, waveformPeaks} from './src/file-waveform'
+
+test('按预览响应的 MIME 类型选择查看方式', () => {
+  expect(filePreviewKind('image/png')).toBe('image')
+  expect(filePreviewKind('audio/ogg')).toBe('audio')
+  expect(filePreviewKind('video/mp4')).toBe('video')
+  expect(filePreviewKind('text/csv; charset=utf-8')).toBe('csv')
+  expect(filePreviewKind('image/svg+xml')).toBeUndefined()
+  expect(filePreviewKind('application/octet-stream')).toBeUndefined()
+  expect(fileTypeLabel('archive.tar.gz', 'application/octet-stream')).toBe('GZ')
+})
+
+test('音频波形取各声道的绝对峰值并保留静音', () => {
+  const samples = [new Float32Array([0.1, 0, -0.25, 0]), new Float32Array([0, -1, 0.3, 0])]
+  const peaks = waveformPeaks({length: 4, numberOfChannels: 2, getChannelData: channel => samples[channel]}, 4)
+  expect(peaks[0]).toBeCloseTo(0.1)
+  expect(peaks[1]).toBe(1)
+  expect(peaks[2]).toBeCloseTo(0.3)
+  expect(peaks[3]).toBe(0)
+  expect(mediaTime(61.7)).toBe('01:01')
+  expect(mediaTime(3661)).toBe('1:01:01')
+  expect(mediaTime(Infinity)).toBe('00:00')
+})

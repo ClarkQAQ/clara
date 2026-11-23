@@ -18,7 +18,9 @@ type Installation struct {
 	ID string `json:"id,omitempty"`
 	// ConversationFilesMigrated holds the value of the "conversation_files_migrated" field.
 	ConversationFilesMigrated bool `json:"conversation_files_migrated,omitempty"`
-	selectValues              sql.SelectValues
+	// BillingCurrency holds the value of the "billing_currency" field.
+	BillingCurrency string `json:"billing_currency,omitempty"`
+	selectValues    sql.SelectValues
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -28,7 +30,7 @@ func (*Installation) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case installation.FieldConversationFilesMigrated:
 			values[i] = new(sql.NullBool)
-		case installation.FieldID:
+		case installation.FieldID, installation.FieldBillingCurrency:
 			values[i] = new(sql.NullString)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -56,6 +58,12 @@ func (_m *Installation) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field conversation_files_migrated", values[i])
 			} else if value.Valid {
 				_m.ConversationFilesMigrated = value.Bool
+			}
+		case installation.FieldBillingCurrency:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field billing_currency", values[i])
+			} else if value.Valid {
+				_m.BillingCurrency = value.String
 			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
@@ -95,6 +103,9 @@ func (_m *Installation) String() string {
 	builder.WriteString(fmt.Sprintf("id=%v, ", _m.ID))
 	builder.WriteString("conversation_files_migrated=")
 	builder.WriteString(fmt.Sprintf("%v", _m.ConversationFilesMigrated))
+	builder.WriteString(", ")
+	builder.WriteString("billing_currency=")
+	builder.WriteString(_m.BillingCurrency)
 	builder.WriteByte(')')
 	return builder.String()
 }

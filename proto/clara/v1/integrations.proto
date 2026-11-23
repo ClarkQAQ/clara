@@ -4,7 +4,7 @@ package clara.v1;
 
 option go_package = "clara-cloud/internal/rpc/clara/v1;clarav1";
 
-// Automation 是向常驻 Clara 投递任务或消息的自动化规则。
+// Automation 是向个人 Agent 投递任务或消息的自动化规则。
 message Automation {
   // 自动化规则标识。创建规则时留空。
   string id = 1;
@@ -12,7 +12,7 @@ message Automation {
   string title = 2;
   // 兼容旧客户端的 Cron 表达式。写入时仅在省略 trigger 时使用。
   string expression = 3;
-  // 触发时交给 Clara 的任务指令。
+  // 触发时交给 个人 Agent 的任务指令。
   string prompt = 4;
   // 下次 Cron 执行时间，Unix 毫秒时间戳。由服务端计算，其他触发方式为 0。
   int64 next_at = 5;
@@ -64,13 +64,13 @@ message AutomationMessage {
   string from = 2;
   // 消息标题。
   string subject = 3;
-  // 可供 Clara 阅读的消息正文。
+  // 可供 个人 Agent 阅读的消息正文。
   string body = 4;
   // JSON 文本形式的原始收件箱载荷。
   string raw_json = 5;
   // 收件时间，Unix 毫秒时间戳。
   int64 received_at = 6;
-  // 关联自动化执行是否已投递到 Clara 的事件收件箱。
+  // 关联自动化执行是否已投递到 个人 Agent 的事件收件箱。
   bool delivered = 7;
   // 正文提取状态。truncated 表示已截断，unavailable 表示无法提取。
   string body_status = 8;
@@ -78,7 +78,7 @@ message AutomationMessage {
   string topic = 9;
   // 已弃用的账号所有者已读时间，Unix 毫秒时间戳，仅保留历史值。
   int64 read_at = 10 [deprecated = true];
-  // Clara 是否已将该消息读入执行检查点。
+  // 个人 Agent 是否已将该消息读入执行检查点。
   bool read_by_clara = 11;
 }
 
@@ -193,7 +193,7 @@ message DeleteAutomationMessageRequest {
 
 // DeleteAutomationMessageResponse 返回删除时的投递取消结果。
 message DeleteAutomationMessageResponse {
-  // 为 true 时表示尚未投递到 Clara 事件收件箱的关联执行已取消。
+  // 为 true 时表示尚未投递到 个人 Agent 事件收件箱的关联执行已取消。
   bool delivery_cancelled = 1;
 }
 

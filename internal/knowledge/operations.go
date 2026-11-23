@@ -107,13 +107,17 @@ func (s *Service) readMutation(ctx context.Context, client *ent.Client, actor, o
 }
 
 func (s *Service) MutationReceipt(ctx context.Context, actor, operationID string) (MutationResult, bool, error) {
+	return s.MutationReceiptWithClient(ctx, s.DB.Client, actor, operationID)
+}
+
+func (s *Service) MutationReceiptWithClient(ctx context.Context, client *ent.Client, actor, operationID string) (MutationResult, bool, error) {
 	if !validOperation(operationID) {
 		return MutationResult{}, false, fs.ErrInvalid
 	}
-	if err := AuthorizeAccount(ctx, s.DB.Client, actor); err != nil {
+	if err := AuthorizeAccount(ctx, client, actor); err != nil {
 		return MutationResult{}, false, err
 	}
-	return s.readMutation(ctx, s.DB.Client, actor, operationID, "", "")
+	return s.readMutation(ctx, client, actor, operationID, "", "")
 }
 
 func mutationValue[T any](value *T) (out T) {

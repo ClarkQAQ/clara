@@ -134,9 +134,45 @@ func reasoningLevels(m relay.Model) []*v1.ReasoningLevel {
 	return levels
 }
 
+func asModelPrice(price *relay.Price, currency string) *v1.ModelPrice {
+	if price == nil {
+		return nil
+	}
+	out := &v1.ModelPrice{Name: price.DisplayName(), Currency: currency, Input: price.Input, CacheRead: price.CacheRead, Output: price.Output}
+	if schedule := price.WeeklySchedule; schedule != nil {
+		out.WeeklySchedule = &v1.WeeklyModelPriceSchedule{Timezone: schedule.Timezone}
+		for index, rule := range schedule.Rules {
+			out.WeeklySchedule.Rules = append(out.WeeklySchedule.Rules, &v1.WeeklyModelPriceRule{
+				Name:     rule.DisplayName(index),
+				Weekdays: rule.Weekdays, AllDay: rule.AllDay, StartTime: rule.StartTime, EndTime: rule.EndTime,
+				Input: rule.Input, CacheRead: rule.CacheRead, Output: rule.Output,
+			})
+		}
+	}
+	return out
+}
+
+func modelPriceInput(price *v1.ModelPrice) *relay.Price {
+	if price == nil {
+		return nil
+	}
+	out := &relay.Price{Name: price.GetName(), Input: price.Input, CacheRead: price.CacheRead, Output: price.Output}
+	if schedule := price.WeeklySchedule; schedule != nil {
+		out.WeeklySchedule = &relay.WeeklyPriceSchedule{Timezone: schedule.Timezone}
+		for _, rule := range schedule.Rules {
+			out.WeeklySchedule.Rules = append(out.WeeklySchedule.Rules, relay.WeeklyPriceRule{
+				Name: rule.GetName(), Weekdays: rule.GetWeekdays(), AllDay: rule.GetAllDay(), StartTime: rule.GetStartTime(), EndTime: rule.GetEndTime(),
+				Input: rule.GetInput(), CacheRead: rule.GetCacheRead(), Output: rule.GetOutput(),
+			})
+		}
+	}
+	return out
+}
+
 func asManaged(m relay.Model, currency string, channels map[string]relay.Channel) *v1.ManagedModel {
 	out := &v1.ManagedModel{Id: m.ID, DisplayName: m.DisplayName, ApiEnabled: m.APIEnabled, InternalEnabled: m.InternalEnabled, ContextWindow: m.ContextWindow,
-		MaxOutputTokens: m.MaxOutput, Modalities: m.Modalities, ReasoningEfforts: m.Efforts, Automatic: m.Automatic, Active: int32(m.Active), ActiveKeyId: m.ActiveKeyID, Revision: m.Revision}
+		MaxOutputTokens: m.MaxOutput, Modalities: m.Modalities, ReasoningEfforts: m.Efforts, Automatic: m.Automatic, Active: int32(m.Active), ActiveKeyId: m.ActiveKeyID,
+		Revision: m.Revision, Price: asModelPrice(m.Price, currency)}
 	for _, c := range m.Candidates {
 		out.Candidates = append(out.Candidates, &v1.ModelCandidate{ChannelId: c.ChannelID, UpstreamModel: c.Model, KeyId: c.KeyID, ChannelName: channels[c.ChannelID].Name, KeyName: relay.KeyName(channels[c.ChannelID], c.KeyID)})
 	}
@@ -144,9 +180,6 @@ func asManaged(m relay.Model, currency string, channels map[string]relay.Channel
 		out.ActiveTarget = asRoutingOption(active)
 	}
 	out.ReasoningLevels = reasoningLevels(m)
-	if p := m.Price; p != nil {
-		out.Price = &v1.ModelPrice{Currency: currency, Input: p.Input, CacheRead: p.CacheRead, Output: p.Output}
-	}
 	return out
 }
 
@@ -179,15 +212,13 @@ func (s *Server) PutManagedModel(ctx context.Context, req *connect.Request[v1.Pu
 		return nil, s.rpcError(ctx, relay.ErrRoute)
 	}
 	value := relay.Model{ID: m.Id, DisplayName: m.DisplayName, APIEnabled: m.ApiEnabled, InternalEnabled: m.InternalEnabled, ContextWindow: m.ContextWindow,
-		MaxOutput: m.MaxOutputTokens, Modalities: m.Modalities, Efforts: m.ReasoningEfforts, Automatic: m.Automatic, Active: int(m.Active), ActiveKeyID: m.ActiveKeyId, Revision: m.Revision}
+		MaxOutput: m.MaxOutputTokens, Modalities: m.Modalities, Efforts: m.ReasoningEfforts, Automatic: m.Automatic, Active: int(m.Active), ActiveKeyID: m.ActiveKeyId,
+		Revision: m.Revision, Price: modelPriceInput(m.Price)}
 	for _, c := range m.Candidates {
 		value.Candidates = append(value.Candidates, relay.Candidate{ChannelID: c.GetChannelId(), Model: c.GetUpstreamModel(), KeyID: c.GetKeyId()})
 	}
 	for _, level := range m.ReasoningLevels {
 		value.ReasoningLevels = append(value.ReasoningLevels, relay.ReasoningLevel{Level: level.GetLevel(), DisplayName: level.GetDisplayName()})
-	}
-	if p := m.Price; p != nil {
-		value.Price = &relay.Price{Input: p.Input, CacheRead: p.CacheRead, Output: p.Output}
 	}
 	model, err := s.Relay.PutModel(ctx, actor, value)
 	return response(&v1.PutManagedModelResponse{Model: asManaged(model, s.Relay.Config.BillingCurrency, nil)}, s.rpcError(ctx, err))

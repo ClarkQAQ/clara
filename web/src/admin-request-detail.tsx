@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { api } from './api'
 import { AccountLink } from './admin-account-ref'
+import { billingAmountLabel, requestStateLabels } from './billing-display'
 import { DownloadIcon } from './openai-icons'
 import { DataTable, dateLabel, PanelStatus, TextPreview, usePanel } from './panels'
 import type { AccountReference, RequestLog } from './rpc/clara/v1/observability_pb'
 import { Dialog, formatBytes } from './workspace'
 
-export const requestStates:Record<string,string>={running:'进行中',succeeded:'成功',failed:'失败',canceled:'已取消',interrupted:'已中断'}
+export const requestStates = requestStateLabels
 const percent=new Intl.NumberFormat('zh-CN',{style:'percent',maximumFractionDigits:1})
 const rate=new Intl.NumberFormat('zh-CN',{maximumFractionDigits:1})
 const protocols:Record<string,string>={responses:'Responses',completions:'Chat Completions',chat:'Chat Completions','chat.completions':'Chat Completions',chat_completions:'Chat Completions'}
@@ -19,13 +20,15 @@ const status=(item:RequestLog)=>(requestStates[item.state]??item.state)+(item.st
 export function RequestTable({entries,details,account,speeds,empty}: {
   entries:RequestLog[];details:(entry:RequestLog)=>void;account:(account:AccountReference)=>void;speeds:Map<bigint,number>;empty?:string
 }) {
-  return <DataTable nowrap empty={empty} columns={['开始时间','账号','请求模型','成功上游','输入 / 输出','缓存命中率','状态','耗时','速度','操作']} rows={entries.map(item=>{
+  return <DataTable nowrap empty={empty} columns={['开始时间','账号','请求模型','成功上游','输入 / 输出','缓存命中率','请求金额','状态','耗时','速度','操作']} rows={entries.map(item=>{
     const value=item.finishedAt?item.tps:speeds.get(item.sequence)
     return {id:String(item.sequence),cells:[
       dateLabel(item.startedAt),<AccountLink account={item.accountReference} open={account} />,
       <span>{item.alias||'—'}<small>{protocol(item.inboundProtocol)}</small></span>,
       item.upstream?<span>{item.upstream.model}<small>{item.upstream.channelName||item.upstream.channelId||'环境配置'} · {protocol(item.upstream.protocol)}</small></span>:'—',
-      `${tokens(item.inputTokens)} / ${tokens(item.outputTokens)}`,hit(item.cacheHitRate),status(item),duration(item),
+      `${tokens(item.inputTokens)} / ${tokens(item.outputTokens)}`,hit(item.cacheHitRate),
+      <span>{billingAmountLabel(item.amount, item.billingCurrency)}{item.priceName && <small>{item.priceName}</small>}</span>,
+      status(item),duration(item),
       value===undefined?'—':rate.format(value)+(item.finishedAt?' TPS':' CPS'),
       <button className="chip" onClick={()=>details(item)}>详情</button>,
     ]}
@@ -47,6 +50,8 @@ export function RequestDetail({entry,account,close}: {
         <dt>成功上游</dt><dd>{upstream?[upstream.channelName||upstream.channelId,upstream.model,upstream.keyName,protocol(upstream.protocol)].filter(Boolean).join(' · '):'—'}</dd>
         <dt>输入与输出</dt><dd>{tokens(entry.inputTokens)} / {tokens(entry.outputTokens)} token</dd>
         <dt>缓存命中率</dt><dd>{hit(entry.cacheHitRate)}</dd>
+        <dt>计价区间</dt><dd>{entry.priceName || '—'}</dd>
+        <dt>请求金额</dt><dd>{billingAmountLabel(entry.amount, entry.billingCurrency)}</dd>
       </dl>
       <section className="log-detail-section" aria-label="请求正文">
         <h3>请求正文</h3>

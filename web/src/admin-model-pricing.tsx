@@ -1,0 +1,121 @@
+import { useState } from 'react'
+import { createRuleDraft, defaultPricingTimezone, type PriceDraft, type RuleDraft, type TokenPrices } from './admin-model-pricing-values'
+import { AsyncSelect } from './dropdown'
+import { ChipSelect, Switch } from './form-controls'
+import { PlusIcon, TrashIcon } from './openai-icons'
+import './admin-model-pricing.css'
+
+const timezones = Intl.supportedValuesOf?.('timeZone') ?? []
+const weekdays = ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
+  .map((label, index) => ({ value: String(index + 1), label }))
+const priceFields = [
+  { key: 'input', label: '输入', name: 'inputPrice', required: true },
+  { key: 'cacheRead', label: '缓存读取（可选）', name: 'cachePrice', required: false },
+  { key: 'output', label: '输出', name: 'outputPrice', required: true },
+] as const
+
+function timezoneOptionLabel(timezone: string, now: Date) {
+  try {
+    const offset = new Intl.DateTimeFormat('en-US', { timeZone: timezone, timeZoneName: 'longOffset' })
+      .formatToParts(now).find(part => part.type === 'timeZoneName')?.value
+    if (offset?.startsWith('GMT') || offset?.startsWith('UTC')) {
+      const hoursAndMinutes = offset.slice(3).replace('-', '−') || '+00:00'
+      return `${timezone} (UTC${hoursAndMinutes})`
+    }
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error
+  }
+  return timezone
+}
+
+function timezoneSearchText(value: string) {
+  return value.toLowerCase().replaceAll('_', ' ')
+}
+
+function TokenPriceFields({ prices, change, base = false }: {
+  prices: TokenPrices
+  change: (values: Partial<TokenPrices>) => void
+  base?: boolean
+}) {
+  return <div className="panel-repeat">
+    {priceFields.map(({ key, label, name, required }) => <label key={key}>{label}
+      <input name={base ? name : undefined} inputMode="decimal" required={required} value={prices[key]}
+        onChange={event => change({ [key]: event.target.value })} />
+    </label>)}
+  </div>
+}
+
+export function ModelPriceEditor({ currency, draft, change }: {
+  currency: string
+  draft: PriceDraft
+  change: (draft: PriceDraft) => void
+}) {
+  const [timezoneNames] = useState(() => {
+    const sorted = [...timezones, draft.timezone].sort()
+    return [...new Set([defaultPricingTimezone, 'UTC', ...sorted])]
+  })
+
+  async function searchTimezones(query: string) {
+    const search = timezoneSearchText(query.trim())
+    const now = new Date()
+    const options = timezoneNames.filter(timezone => timezoneSearchText(timezone).includes(search))
+      .map(timezone => ({ value: timezone, label: timezoneOptionLabel(timezone, now) }))
+    return { options, total: options.length }
+  }
+
+  function editRule(id: number, values: Partial<Omit<RuleDraft, 'id'>>) {
+    change({ ...draft, rules: draft.rules.map(rule => rule.id === id ? { ...rule, ...values } : rule) })
+  }
+
+  return <>
+    <section className="config-section">
+      <div className="config-heading">
+        <div><h3>每百万 token 单价</h3>{currency && <small>全局币种 {currency}</small>}</div>
+        <Switch label="配置单价" checked={draft.enabled} onChange={event => change({ ...draft, enabled: event.target.checked })} />
+      </div>
+      {draft.enabled && <>
+        <label>默认价格名称
+          <input value={draft.name} required onChange={event => change({ ...draft, name: event.target.value })} />
+        </label>
+        <TokenPriceFields prices={draft} change={values => change({ ...draft, ...values })} base />
+      </>}
+    </section>
+    {draft.enabled && <section className="config-section">
+      <div className="config-heading">
+        <h3>周期价格</h3>
+        <button type="button" className="chip" onClick={() => change({ ...draft, rules: [...draft.rules, createRuleDraft()] })}>
+          <PlusIcon />添加时段
+        </button>
+      </div>
+      {draft.rules.length > 0 && <>
+        <div className="model-price-timezone">
+          <span className="field-label">计价时区</span>
+          <AsyncSelect label="计价时区" selected={{ value: draft.timezone, label: draft.timezone }}
+            placeholder="选择时区" sourceKey="pricing-timezones" load={searchTimezones}
+            change={option => change({ ...draft, timezone: option.value })} />
+        </div>
+        {draft.rules.map((rule, index) => <div className="model-price-rule" key={rule.id} role="group" aria-label={`计价时段 ${index + 1}`}>
+          <div className="config-heading">
+            <ChipSelect label="星期" options={weekdays} value={rule.weekdays.map(String)}
+              change={days => editRule(rule.id, { weekdays: days.map(Number) })} />
+            <button type="button" className="icon danger" title="移除时段" aria-label={`移除计价时段 ${index + 1}`}
+              onClick={() => change({ ...draft, rules: draft.rules.filter(item => item.id !== rule.id) })}><TrashIcon /></button>
+          </div>
+          <label>区间名称
+            <input value={rule.name} required onChange={event => editRule(rule.id, { name: event.target.value })} />
+          </label>
+          <Switch label="全天" checked={rule.allDay} onChange={event => editRule(rule.id, { allDay: event.target.checked })} />
+          {!rule.allDay && <div className="config-grid">
+            <label>开始时间
+              <input type="time" required value={rule.startTime} onChange={event => editRule(rule.id, { startTime: event.target.value })} />
+            </label>
+            <label>{rule.endTime && rule.startTime && rule.endTime < rule.startTime ? '结束时间（次日）' : '结束时间'}
+              <input type="time" required value={rule.endTime} onChange={event => editRule(rule.id, { endTime: event.target.value })} />
+            </label>
+          </div>}
+          <TokenPriceFields prices={rule} change={values => editRule(rule.id, values)} />
+        </div>)}
+      </>}
+    </section>}
+  </>
+}

@@ -26,7 +26,9 @@ type RequestSetting struct {
 	CompletedCount int64 `json:"completed_count,omitempty"`
 	// RecordBodies holds the value of the "record_bodies" field.
 	RecordBodies bool `json:"record_bodies,omitempty"`
-	selectValues sql.SelectValues
+	// BodyLimitBytes holds the value of the "body_limit_bytes" field.
+	BodyLimitBytes int64 `json:"body_limit_bytes,omitempty"`
+	selectValues   sql.SelectValues
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -36,7 +38,7 @@ func (*RequestSetting) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case requestsetting.FieldRecordBodies:
 			values[i] = new(sql.NullBool)
-		case requestsetting.FieldID, requestsetting.FieldDays, requestsetting.FieldMaxEntries, requestsetting.FieldCursorFloor, requestsetting.FieldCompletedCount:
+		case requestsetting.FieldID, requestsetting.FieldDays, requestsetting.FieldMaxEntries, requestsetting.FieldCursorFloor, requestsetting.FieldCompletedCount, requestsetting.FieldBodyLimitBytes:
 			values[i] = new(sql.NullInt64)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -89,6 +91,12 @@ func (_m *RequestSetting) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.RecordBodies = value.Bool
 			}
+		case requestsetting.FieldBodyLimitBytes:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field body_limit_bytes", values[i])
+			} else if value.Valid {
+				_m.BodyLimitBytes = value.Int64
+			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -139,6 +147,9 @@ func (_m *RequestSetting) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("record_bodies=")
 	builder.WriteString(fmt.Sprintf("%v", _m.RecordBodies))
+	builder.WriteString(", ")
+	builder.WriteString("body_limit_bytes=")
+	builder.WriteString(fmt.Sprintf("%v", _m.BodyLimitBytes))
 	builder.WriteByte(')')
 	return builder.String()
 }

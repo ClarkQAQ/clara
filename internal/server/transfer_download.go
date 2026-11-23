@@ -49,7 +49,10 @@ func (s *Server) prepareTransferDownload(w http.ResponseWriter, r *http.Request,
 }
 
 func (s *Server) issueTransferDownload(ctx context.Context, account string, target transferTarget, purpose string) (transferDownloadResponse, error) {
-	if purpose != "download" && purpose != "read" {
+	if purpose != "download" && purpose != "read" && purpose != "preview" {
+		return transferDownloadResponse{}, fs.ErrInvalid
+	}
+	if purpose == "preview" && target.Kind != "file" && target.Kind != "conversation_file" && target.Kind != "shared" {
 		return transferDownloadResponse{}, fs.ErrInvalid
 	}
 	expiresAt := time.Now().Add(downloadLifetime).Unix()
@@ -82,6 +85,12 @@ func (s *Server) issueTransferDownload(ctx context.Context, account string, targ
 			return transferDownloadResponse{}, err
 		}
 		result.Revision, result.Size = content.Revision, content.Size
+		if purpose == "preview" {
+			result.ContentType, err = s.detectPreviewType(ctx, content)
+			if err != nil {
+				return transferDownloadResponse{}, err
+			}
+		}
 	}
 	if target.Kind == "instructions" && purpose == "read" {
 		_, err := s.resolveDownloadContent(ctx, account, transferTarget{Kind: "instructions_backup"})
@@ -91,9 +100,13 @@ func (s *Server) issueTransferDownload(ctx context.Context, account string, targ
 		}
 	}
 	target.Name = attachmentName(target.Name, "")
-	url, err := s.signDownloadTicket(downloadTicket{
+	ticket := downloadTicket{
 		Account: account, Target: target, Purpose: purpose, Hash: result.Revision, Expiry: expiresAt,
-	})
+	}
+	if purpose == "preview" {
+		ticket.ContentType = result.ContentType
+	}
+	url, err := s.signDownloadTicket(ticket)
 	result.URL = url
 	return result, err
 }
@@ -121,6 +134,10 @@ func (s *Server) serveDownloadTicket(w http.ResponseWriter, r *http.Request, tic
 	content, err := s.resolveDownloadContent(r.Context(), ticket.Account, ticket.Target)
 	if err != nil || content.Revision != ticket.Hash {
 		http.NotFound(w, r)
+		return
+	}
+	if ticket.Purpose == "preview" {
+		s.servePreviewContent(w, r, content, ticket.ContentType)
 		return
 	}
 	contentType := transferContentType(ticket.Target)

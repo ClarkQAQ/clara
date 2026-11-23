@@ -1,5 +1,5 @@
 {{define "tool-face_expression"}}
-Express a brief emotion through this conversation's Clara Face in the Web UI.
+Express a brief emotion through this conversation's animated avatar in the Web UI.
 Choose gentle, happy, shy, surprised, wink, concerned, love, affirm, curious, or
 refuse. Use love for affection, affirm for acknowledgment, curious for curiosity
 or uncertainty, and refuse for disagreement or refusal. These express attitude,

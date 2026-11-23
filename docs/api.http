@@ -161,7 +161,7 @@ Authorization: Bearer {{token}}
 # CloudService 提供账号、会话、工作空间、集成和运维接口。
 
 ### GetClara
-# GetClara 读取当前账号的常驻 Clara 状态，首次访问时初始化常驻会话。
+# GetClara 读取当前账号的个人 Agent 状态，首次访问时初始化常驻会话。
 # @name GetClara
 POST {{host}}/clara.v1.CloudService/GetClara
 Content-Type: application/json
@@ -172,8 +172,8 @@ Authorization: Bearer {{token}}
 {}
 
 ### SendClaraMessage
-# SendClaraMessage 向常驻 Clara 发送或排队一条消息，返回消息与执行状态。
-# id (string) — 目标常驻 Clara 会话 ID。
+# SendClaraMessage 向个人 Agent 发送或排队一条消息，返回消息与执行状态。
+# id (string) — 目标个人 Agent 会话 ID。
 # text (string) — 消息正文。无正文时必须提供附件。
 # replyTo (string) — 要引用的同一会话消息 ID。无需引用时留空。
 # requestId (string) — 客户端幂等键。重试同一次提交时复用。
@@ -215,8 +215,8 @@ Authorization: Bearer {{token}}
 }
 
 ### GetClaraTimeline
-# GetClaraTimeline 分页读取常驻 Clara 的时间线、上下文操作和消息表态。
-# id (string) — 常驻 Clara 会话 ID。
+# GetClaraTimeline 分页读取个人 Agent 的时间线、上下文操作和消息表态。
+# id (string) — 个人 Agent 会话 ID。
 # after (int64) — 消息序号的排除下界。为 0 时不设下界。
 # before (int64) — 消息序号的排除上界。为 0 时不设上界。
 # reactionsAfter (optional int64) — 额外获取版本大于此值的表态变更。省略时只返回当前页消息的表态。
@@ -234,8 +234,8 @@ Authorization: Bearer {{token}}
 }
 
 ### SetClaraMessageReaction
-# SetClaraMessageReaction 设置当前账号对常驻 Clara 消息的表态，传空字符串可撤销。
-# id (string) — 常驻 Clara 会话 ID。
+# SetClaraMessageReaction 设置当前账号对个人 Agent 消息的表态，传空字符串可撤销。
+# id (string) — 个人 Agent 会话 ID。
 # messageId (string) — 要表态的消息 ID。
 # emoji (string) — 支持的表情符号。空字符串撤销当前账号的表态。
 # @name SetClaraMessageReaction
@@ -252,7 +252,7 @@ Authorization: Bearer {{token}}
 }
 
 ### WatchClara（流式）
-# WatchClara 从指定事件游标继续接收常驻 Clara 的时间线事件。
+# WatchClara 从指定事件游标继续接收个人 Agent 的时间线事件。
 # 每个数据帧承载 WatchClaraResponse，空消息为心跳。游标过期时重新读取时间线。
 # 订阅持续至客户端取消或服务端结束。
 # /api/rpc/clara.v1.CloudService/WatchClara
@@ -260,8 +260,8 @@ Authorization: Bearer {{token}}
 # 使用 Connect 客户端调用，协议见 https://connectrpc.com/docs/protocol/。
 
 ### StopClaraRun
-# StopClaraRun 停止常驻 Clara 的指定执行轮次或上下文操作。
-# id (string) — 常驻 Clara 会话 ID。
+# StopClaraRun 停止个人 Agent 的指定执行轮次或上下文操作。
+# id (string) — 个人 Agent 会话 ID。
 # turnId (string) — 要停止的轮次 ID。留空时匹配当前活动轮次。
 # contextOperationId (string) — 要停止的上下文操作 ID。非空时优先处理该操作。
 # @name StopClaraRun
@@ -278,8 +278,8 @@ Authorization: Bearer {{token}}
 }
 
 ### RewriteClaraContext
-# RewriteClaraContext 重写常驻 Clara 的工作上下文，操作可选择折叠或压缩。
-# id (string) — 常驻 Clara 会话 ID。
+# RewriteClaraContext 重写个人 Agent 的工作上下文，操作可选择折叠或压缩。
+# id (string) — 个人 Agent 会话 ID。
 # action (string) — 可取 fold 或 compress。fold 折叠较早交流，compress 由模型压缩上下文。
 # @name RewriteClaraContext
 POST {{host}}/clara.v1.CloudService/RewriteClaraContext
@@ -967,6 +967,83 @@ Authorization: Bearer {{token}}
 
 {}
 
+### GetMyBillingOverview
+# GetMyBillingOverview 读取当前账号的订阅、剩余额度比例和余额。
+# @name GetMyBillingOverview
+POST {{host}}/clara.v1.CloudService/GetMyBillingOverview
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{}
+
+### ListMyRequestLogs
+# ListMyRequestLogs 分页查询当前账号的模型请求用量和余额扣款。
+# filter (clara.v1.MyRequestLogFilter)
+# before (int64)
+# timezone (string)
+# calendarEnd (string)
+# @name ListMyRequestLogs
+POST {{host}}/clara.v1.CloudService/ListMyRequestLogs
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "filter": {
+    "from": "0",
+    "until": "0",
+    "model": "<model>",
+    "state": "<state>",
+    "source": "<source>"
+  },
+  "before": "0",
+  "timezone": "<timezone>",
+  "calendarEnd": "<calendarEnd>"
+}
+
+### GetAccountBilling
+# GetAccountBilling 读取指定账号的订阅、额度与余额。
+# 需要管理员权限。
+# accountId (string)
+# @name GetAccountBilling
+POST {{host}}/clara.v1.CloudService/GetAccountBilling
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "accountId": "<accountId>"
+}
+
+### UpdateAccountBilling
+# UpdateAccountBilling 操作指定账号的订阅或调整余额。
+# 需要管理员权限。
+# accountId (string)
+# idempotencyKey (string) — 重试时使用相同的键和请求参数。
+# operation (string) — open、renew、change 或 end。单独调整余额时省略。
+# tierId (string)
+# duration (string) — 带单位的 Go 时长，省略时取档位默认时长。
+# balanceDelta (string) — 带符号的精确十进制变动金额。
+# @name UpdateAccountBilling
+POST {{host}}/clara.v1.CloudService/UpdateAccountBilling
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "accountId": "<accountId>",
+  "idempotencyKey": "<idempotencyKey>",
+  "operation": "<operation>",
+  "tierId": "<tierId>",
+  "duration": "<duration>",
+  "balanceDelta": "<balanceDelta>"
+}
+
 ### GetAccount
 # GetAccount 读取当前登录账号资料。
 # @name GetAccount
@@ -1004,14 +1081,14 @@ Authorization: Bearer {{token}}
 {}
 
 ### SetConversationPresentation
-# SetConversationPresentation 更新普通会话或常驻 Clara 的外观和模型偏好。
+# SetConversationPresentation 更新对话或个人 Agent 的名称、外观和模型偏好。
 # id (string) — 目标会话 ID。
 # title (optional string) — 新会话标题。省略时保留原值。
-# color (optional string) — 常驻 Clara 的强调色，可取 gray、blue、yellow、pink、lime 或 purple。
+# color (optional string) — 个人 Agent 的强调色，可取 gray、blue、yellow、pink、lime 或 purple。
 # pinned (optional bool) — 持久普通会话是否置顶。省略时保留原值。
 # modelAlias (optional string) — 会话默认模型别名。省略时保留原值。
 # reasoningEffort (optional string) — 会话默认推理档位。省略时保留原值。
-# avatarPath (optional string) — 常驻 Clara 的头像文件路径或预设标识。空字符串清除设置。
+# avatarPath (optional string) — 个人 Agent 的头像文件路径或预设标识。空字符串清除设置。
 # @name SetConversationPresentation
 POST {{host}}/clara.v1.CloudService/SetConversationPresentation
 Content-Type: application/json
@@ -1024,8 +1101,8 @@ Authorization: Bearer {{token}}
 }
 
 ### ControlClara
-# ControlClara 暂停、重启或重置当前账号的常驻 Clara。
-# id (string) — 常驻 Clara 会话 ID。
+# ControlClara 暂停、重启或重置当前账号的个人 Agent。
+# id (string) — 个人 Agent 会话 ID。
 # action (clara.v1.ClaraAction) — 要执行的控制操作。
 # @name ControlClara
 POST {{host}}/clara.v1.CloudService/ControlClara
@@ -1086,9 +1163,9 @@ Authorization: Bearer {{token}}
 }
 
 ### CreateConversation
-# CreateConversation 创建会话，可指定项目、临时状态和幂等键。也可获取或初始化账号的常驻 Clara 会话。
+# CreateConversation 创建会话，可指定项目、临时状态和幂等键。也可获取或初始化账号的个人 Agent 会话。
 # title (string) — 初始标题。普通会话留空时先使用默认标题，再从对话生成标题。
-# clara (bool) — 为真时取得或创建常驻 Clara，不可同时指定项目、幂等键或临时状态。
+# clara (bool) — 为真时取得或创建个人 Agent，不可同时指定项目、幂等键或临时状态。
 # projectId (string) — 普通会话的项目分组 ID。留空时不分组。
 # requestId (string) — 普通会话创建的幂等键。重试同一次创建时复用。
 # temporary (bool) — 是否创建临时普通会话。临时会话不能放入项目分组。
@@ -1138,11 +1215,11 @@ Authorization: Bearer {{token}}
 }
 
 ### UpdateConversation
-# UpdateConversation 更新会话名称、普通会话的归档状态或常驻 Clara 的详情显示设置。
+# UpdateConversation 更新会话名称、普通会话的归档状态或个人 Agent 的详情显示设置。
 # id (string) — 要更新的会话 ID。
 # title (optional string) — 新标题。省略时保留原值，显式提供时不得为空。
 # archived (optional bool) — 是否归档普通会话。省略时保留原值。
-# hideDetails (optional bool) — 是否隐藏常驻 Clara 的执行详情。省略时保留原值。
+# hideDetails (optional bool) — 是否隐藏个人 Agent 的执行详情。省略时保留原值。
 # metaPatch (google.protobuf.Struct) — JSON Merge Patch：对象递归合并，null 删除字段，数组整体替换。
 # @name UpdateConversation
 POST {{host}}/clara.v1.CloudService/UpdateConversation
@@ -1868,6 +1945,14 @@ Authorization: Bearer {{token}}
   "voice": "<voice>"
 }
 
+### StreamMessageSpeech（流式）
+# StreamMessageSpeech 通过服务端流朗读账号可访问的助手消息。
+# 每个数据帧承载 StreamMessageSpeechResponse。首帧同时携带采样率、音色缓存版本和 PCM，后续帧继续发送 PCM。
+# 客户端应持续读取，直至 Connect 流结束，以确认完成或接收错误。
+# /api/rpc/clara.v1.CloudService/StreamMessageSpeech
+# 请求 clara.v1.StreamMessageSpeechRequest，响应 clara.v1.StreamMessageSpeechResponse。
+# 使用 Connect 客户端调用，协议见 https://connectrpc.com/docs/protocol/。
+
 ### SynthesizeSpeech
 # SynthesizeSpeech 按当前或指定的音色合成文本语音。
 # text (string) — 使用账号当前语音朗读的文本。
@@ -1952,7 +2037,7 @@ Authorization: Bearer {{token}}
 }
 
 ### AddAutomationMessage
-# AddAutomationMessage 向自动化收件箱添加消息并触发 Clara 处理。
+# AddAutomationMessage 向自动化收件箱添加消息并触发 个人 Agent 处理。
 # automationId (string) — 自动化规则标识。首次投递要求规则处于启用状态。
 # requestId (string) — 客户端幂等键，长度为 1 至 128 个可打印的非空格 ASCII 字符。同一消息重试时复用。
 # subject (string) — 可选的消息标题。
@@ -1975,7 +2060,7 @@ Authorization: Bearer {{token}}
 
 ### MarkAutomationMessageRead
 # MarkAutomationMessageRead 已弃用。仅校验自动化收件消息是否可访问。
-# 当前处理进度由 Clara 读取消息后自动更新，可通过 ListAutomationMessages 获取。
+# 当前处理进度由 个人 Agent 读取消息后自动更新，可通过 ListAutomationMessages 获取。
 # automationId (string) — 消息所属的自动化规则标识。
 # messageId (string) — 需要校验访问权限的消息标识。
 # @name MarkAutomationMessageRead
@@ -2162,6 +2247,42 @@ Connect-Protocol-Version: 1
 Authorization: Bearer {{token}}
 
 {}
+
+### GetRuntimeSettings
+# GetRuntimeSettings 读取站点当前的运行设置及修订号。
+# 需要管理员权限。
+# @name GetRuntimeSettings
+POST {{host}}/clara.v1.CloudService/GetRuntimeSettings
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{}
+
+### UpdateRuntimeSettings
+# UpdateRuntimeSettings 按修订号保存运行设置，并返回完整设置。提供多个设置组时一并提交。
+# 需要管理员权限。
+# revision (int64)
+# account (clara.v1.RuntimeAccountSettings) [group]
+# agent (clara.v1.RuntimeAgentSettings) [group]
+# storage (clara.v1.RuntimeStorageSettings) [group]
+# speech (clara.v1.RuntimeSpeechSettings) [group]
+# patch (clara.v1.RuntimeSettingsPatch) [group]
+# @name UpdateRuntimeSettings
+POST {{host}}/clara.v1.CloudService/UpdateRuntimeSettings
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "revision": "0",
+  "account": {
+    "registration": false,
+    "sessionTtl": "<sessionTtl>"
+  }
+}
 
 ### GetAdminAccount
 # GetAdminAccount 读取指定账号的资料。
@@ -2414,7 +2535,12 @@ Authorization: Bearer {{token}}
       "currency": "<currency>",
       "input": "<input>",
       "cacheRead": "<cacheRead>",
-      "output": "<output>"
+      "output": "<output>",
+      "weeklySchedule": {
+        "timezone": "<timezone>",
+        "rules": []
+      },
+      "name": "<name>"
     },
     "revision": "0",
     "reasoningLevels": [],
@@ -2560,6 +2686,7 @@ Authorization: Bearer {{token}}
 # requestCount (optional int32) — 已结束请求日志的保留条数，取值 1 至 1000000。省略时保留当前值。
 # auditDays (optional int32) — 审计日志保留天数，取值 1 至 3650。省略时保留当前值。
 # recordBodies (optional bool) — 是否记录新请求的正文。省略时保留当前值。
+# bodyLimitBytes (optional int64) — 单侧正文的保存上限，单位为字节。省略时保留当前值。
 # @name SetLogRetention
 POST {{host}}/clara.v1.CloudService/SetLogRetention
 Content-Type: application/json
@@ -2774,7 +2901,7 @@ Authorization: Bearer {{token}}
 }
 
 ### InviteMember
-# InviteMember 按邮箱邀请已注册的 Clara 账号。
+# InviteMember 按邮箱邀请已注册的账号。
 # spaceId (string)
 # email (string)
 # role (string)

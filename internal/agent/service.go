@@ -24,12 +24,14 @@ import (
 	"clara-cloud/ent/predicate"
 	"clara-cloud/ent/questionwait"
 	"clara-cloud/ent/run"
+	"clara-cloud/ent/submission"
 	"clara-cloud/internal/blob"
 	"clara-cloud/internal/db/entstore"
 	"clara-cloud/internal/device"
 	"clara-cloud/internal/knowledge"
 	"clara-cloud/internal/logging"
 	"clara-cloud/internal/relay"
+	"clara-cloud/internal/runtimesettings"
 	"clara-cloud/internal/secret"
 	"clara-cloud/internal/speech"
 	"clara-code/pkg/model"
@@ -49,15 +51,18 @@ var (
 )
 
 type Service struct {
+	Settings             *runtimesettings.Store
 	Clara                *ResidentRuntime
 	AutomationSecrets    *secret.Box
 	QuotaTokensPerMonth  int64
+	RelayBilling         bool
 	ResolveModel         func(context.Context, string, string, string) (model.LanguageModel, error)
 	SelectModel          func(context.Context, *ent.Tx, string, string) (string, error)
 	ListModels           func(context.Context) ([]relay.Model, string, error)
 	QuotaConcurrentTurns int
 	runningConversations map[string]bool
 	Speech               *speech.Client
+	SpeechRuntime        *speech.Runtime
 	DB                   *entstore.Store
 	Blobs                *blob.Store
 	Knowledge            *knowledge.Service
@@ -70,6 +75,8 @@ type Service struct {
 	mu                   sync.Mutex
 	active               map[string]context.CancelFunc
 	activeAccounts       map[string]string
+	stoppingTurns        map[string]job
+	stoppingContexts     map[string]string
 	workers              sync.WaitGroup
 	contextCancels       map[string]context.CancelFunc
 	contextWorkers       sync.WaitGroup
@@ -87,7 +94,26 @@ func New(database *entstore.Store, blobs *blob.Store, devices *device.Service, l
 	s.titleWake = make(chan struct{}, 1)
 	s.Clara = &ResidentRuntime{service: s, wake: make(chan struct{}, 1)}
 	s.contextCancels = make(map[string]context.CancelFunc)
+	s.stoppingTurns = make(map[string]job)
+	s.stoppingContexts = make(map[string]string)
 	return s
+}
+
+func (s *Service) Limits() runtimesettings.Agent {
+	limits := runtimesettings.Agent{
+		MaxConcurrentTurns: s.MaxTurns, QuotaConcurrentTurns: s.QuotaConcurrentTurns, QuotaTokensPerMonth: s.QuotaTokensPerMonth,
+	}
+	if s.Settings != nil {
+		limits = s.Settings.Agent()
+	}
+	if s.RelayBilling {
+		limits.QuotaTokensPerMonth = 0
+	}
+	return limits
+}
+
+func (s *Service) NotifyLimitsChanged() {
+	s.signal()
 }
 
 func (s *Service) signal() {
@@ -143,7 +169,7 @@ func (s *Service) createConversation(ctx context.Context, account, title string,
 	}
 	kind, fallback, avatar := conv.KindOrdinary, "新聊天", ""
 	if clara {
-		kind, fallback = conv.KindClara, "Clara"
+		kind, fallback = conv.KindClara, DefaultPersonalAgentName
 		avatar = claraFaceAvatar
 	}
 	title = strings.TrimSpace(title)
@@ -275,6 +301,7 @@ func (s *Service) Update(ctx context.Context, account, conversation string, titl
 		if manager && value.Archived && (archived == nil || *archived || title != nil) {
 			return ErrArchived
 		}
+		previousTitle := value.Title
 		if title != nil {
 			value.Title = strings.TrimSpace(*title)
 			if value.Title == "" || len([]rune(value.Title)) > 120 {
@@ -324,6 +351,9 @@ func (s *Service) Update(ctx context.Context, account, conversation string, titl
 			SetHideDetails(value.HideDetails).SetUpdatedAt(value.UpdatedAt).SetMeta(value.Meta).Exec(ctx); err != nil {
 			return err
 		}
+		if err := s.recordPersonalAgentNameChange(ctx, tx, value, previousTitle); err != nil {
+			return err
+		}
 		if !value.Temporary {
 			s.DB.NotifyAccountActivityAfterCommit(tx, account)
 		}
@@ -359,7 +389,7 @@ func flag(value bool) int64 {
 func ensureIdle(ctx context.Context, tx *ent.Tx, conversation string) error {
 	exists, err := tx.Conversation.Query().Where(conv.IDEQ(conversation), conv.Or(
 		conv.HasRunsWith(activeRunState()),
-		conv.HasContextOperationsWith(contextoperation.StateEQ(contextoperation.StateRunning)),
+		conv.HasContextOperationsWith(activeContextOperationState()),
 	)).Exist(ctx)
 	if err == nil && exists {
 		return ErrBusy
@@ -542,11 +572,19 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 				return err
 			}
 		}
+		stopping, err := conversationStopping(ctx, tx, conversation)
+		if err != nil {
+			return err
+		}
+		queueChannel := role == "channel" && (stopping || value.QueuePaused)
+		if (stopping && !queueChannel) || (role == "goal" && value.QueuePaused) {
+			return ErrBusy
+		}
 		rewriting, err := tx.ContextOperation.Query().Where(manualContextOperation(conversation)...).Exist(ctx)
 		if err != nil {
 			return err
 		}
-		deferredChannel := rewriting && binding != "" && value.Kind == "clara"
+		deferredChannel := queueChannel || (rewriting && binding != "" && value.Kind == "clara")
 		if rewriting && !deferredChannel {
 			return ErrBusy
 		}
@@ -560,15 +598,15 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 		if err != nil {
 			return err
 		}
-		if blocked && !value.Paused {
+		if blocked && !value.Paused && !queueChannel {
 			return ErrConfirmation
 		}
-		if s.QuotaTokensPerMonth > 0 {
+		if limit := s.Limits().QuotaTokensPerMonth; limit > 0 {
 			used, err := monthUsage(ctx, tx.Client(), account)
 			if err != nil {
 				return err
 			}
-			if used >= s.QuotaTokensPerMonth {
+			if used >= limit {
 				return ErrTokenQuota
 			}
 		}
@@ -597,12 +635,12 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 			turn, err = activeRunID(ctx, tx.Client(), conversation)
 		}
 		if !deferredChannel && ent.IsNotFound(err) {
-			if s.QuotaConcurrentTurns > 0 {
+			if limit := s.Limits().QuotaConcurrentTurns; limit > 0 {
 				active, err := activeRunCount(ctx, tx.Client(), account)
 				if err != nil {
 					return err
 				}
-				if active >= s.QuotaConcurrentTurns {
+				if active >= limit {
 					return ErrBusy
 				}
 			}
@@ -647,7 +685,12 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 		if err != nil {
 			return err
 		}
-		if deferredChannel {
+		if queueChannel {
+			err = tx.Submission.Create().SetKey(messageID).SetConversationID(conversation).SetRole(role).
+				SetBody(text).SetDraft(text).SetReplyTo(reply).SetAttachments(attachments).SetKnowledgeContext(incoming.KnowledgeContext).
+				SetMode(submission.ModeQueue).SetStatus(submission.StatusQueued).SetCreatedAt(createdAt).
+				SetModelAlias(alias).SetReasoningEffort(value.ReasoningEffort).SetPlanMode(value.PlanMode).Exec(ctx)
+		} else if deferredChannel {
 			err = addResidentInput(ctx, tx, incoming, "")
 		} else {
 			err = addRunInput(ctx, tx, incoming, turn, false)
@@ -692,6 +735,9 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 		if err := setConversationTitleFallback(ctx, tx, conversation, text, files); err != nil {
 			return err
 		}
+		if queueChannel {
+			return queueChanged(ctx, s.DB, tx, conversation)
+		}
 		if err := tx.Conversation.UpdateOneID(conversation).SetUpdatedAt(now()).Exec(ctx); err != nil {
 			return err
 		}
@@ -708,8 +754,7 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 }
 
 func (s *Service) Stop(ctx context.Context, account, conversation string, manager bool, expected ...string) error {
-	var turn string
-	status := "stopped"
+	var stopping job
 	err := s.DB.Write(ctx, func(tx *ent.Tx) error {
 		if _, err := s.DB.LockAccount(ctx, tx, account); err != nil {
 			return err
@@ -731,49 +776,140 @@ func (s *Service) Stop(ctx context.Context, account, conversation string, manage
 		if err != nil {
 			return err
 		}
-		turn = activeRun.ID
-		if len(expected) > 0 && expected[0] != "" && expected[0] != turn {
-			turn = ""
+		if len(expected) > 0 && expected[0] != "" && expected[0] != activeRun.ID {
 			return nil
 		}
-		if err := tx.Conversation.UpdateOneID(conversation).SetQueuePaused(true).Exec(ctx); err != nil {
-			return err
+		j := job{turn: activeRun.ID, conversation: conversation, account: account, kind: string(c.Kind)}
+		if activeRun.State == run.StateQueued {
+			return s.stopQueuedTurn(ctx, tx, j)
 		}
-		j := job{turn: turn, conversation: conversation, kind: string(c.Kind)}
-		if activeRun.State == "queued" {
-			if err := tx.Run.UpdateOneID(turn).SetState(run.StateStopped).SetFinishedAt(now()).Exec(ctx); err != nil {
-				return err
-			}
-			if err := finishDelegations(ctx, s.DB, tx, turn, "stopped", "", ""); err != nil {
-				return err
-			}
-			if err := releaseInputs(ctx, s.DB, tx, j); err != nil {
-				return err
-			}
-			return insertEvent(ctx, s.DB, tx, conversation, turn, "state", "stopped")
-		}
-		state, err := readRunCheckpoint(ctx, tx.Client(), conversation, activeRun.Checkpoint)
-		if err != nil {
-			return err
-		}
-		if err := recoverDeliveries(ctx, tx.Client(), turn, state); err != nil {
-			return err
-		}
-		detail := ""
-		if state.recoverPending() {
-			status, detail = "interrupted", "有操作结果未知。请核对状态后确认继续。"
-		}
-		return finishTurn(ctx, s.DB, tx, j, state, status, detail)
+		stopping = j
+		return s.beginTurnStop(ctx, tx, j, activeRun.State)
 	})
-	if err == nil && turn != "" {
-		s.mu.Lock()
-		if cancel := s.active[turn]; cancel != nil {
-			cancel()
-		}
-		s.mu.Unlock()
-		s.Log.DebugContext(logging.WithRunID(ctx, turn), "agent run finished", "conversation_id", conversation, "status", status)
+	if err == nil && stopping.turn != "" {
+		s.cancelStoppingTurn(stopping)
 	}
 	return err
+}
+
+func (s *Service) stopQueuedTurn(ctx context.Context, tx *ent.Tx, j job) error {
+	if err := tx.Conversation.UpdateOneID(j.conversation).SetQueuePaused(true).Exec(ctx); err != nil {
+		return err
+	}
+	if err := tx.Run.UpdateOneID(j.turn).SetState(run.StateStopped).SetFinishedAt(now()).Exec(ctx); err != nil {
+		return err
+	}
+	if err := finishDelegations(ctx, s.DB, tx, j.turn, "stopped", "", ""); err != nil {
+		return err
+	}
+	if err := releaseInputs(ctx, s.DB, tx, j); err != nil {
+		return err
+	}
+	return insertEvent(ctx, s.DB, tx, j.conversation, j.turn, "state", "stopped")
+}
+
+func (s *Service) beginTurnStop(ctx context.Context, tx *ent.Tx, j job, state run.State) error {
+	if state == run.StateStopping {
+		return nil
+	}
+	if err := tx.Conversation.UpdateOneID(j.conversation).SetQueuePaused(true).Exec(ctx); err != nil {
+		return err
+	}
+	if err := tx.Run.UpdateOneID(j.turn).SetState(run.StateStopping).Exec(ctx); err != nil {
+		return err
+	}
+	count, err := tx.ContextOperation.Update().Where(contextoperation.ConversationIDEQ(j.conversation), contextoperation.TurnIDEQ(j.turn),
+		contextoperation.StateEQ(contextoperation.StateRunning)).SetState(contextoperation.StateStopping).Save(ctx)
+	if err != nil {
+		return err
+	}
+	if count != 0 {
+		if err := insertEvent(ctx, s.DB, tx, j.conversation, j.turn, contextOperationEvent, ""); err != nil {
+			return err
+		}
+	}
+	if err := queueChanged(ctx, s.DB, tx, j.conversation); err != nil {
+		return err
+	}
+	return insertEvent(ctx, s.DB, tx, j.conversation, j.turn, "state", string(run.StateStopping))
+}
+
+func (s *Service) cancelStoppingTurn(j job) {
+	s.mu.Lock()
+	s.stoppingTurns[j.turn] = j
+	cancel := s.active[j.turn]
+	s.mu.Unlock()
+	if cancel != nil {
+		cancel()
+	} else {
+		s.settleStoppingTurn(j)
+	}
+}
+
+func (s *Service) settleStoppingTurn(j job) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := s.finalizeStoppedTurn(ctx, j); err != nil {
+		s.Log.ErrorContext(logging.WithRunID(ctx, j.turn), "agent stop finalization failed", "conversation_id", j.conversation, "error_type", fmt.Sprintf("%T", err))
+		return
+	}
+	s.mu.Lock()
+	delete(s.stoppingTurns, j.turn)
+	s.mu.Unlock()
+	s.signal()
+}
+
+func (s *Service) finalizeStoppedTurn(ctx context.Context, j job) error {
+	return s.DB.Write(ctx, func(tx *ent.Tx) error {
+		if _, err := s.DB.LockAccount(ctx, tx, j.account); err != nil {
+			return ent.MaskNotFound(err)
+		}
+		if _, err := lockOwnedConversation(ctx, s.DB, tx, j.account, j.conversation); err != nil {
+			return ent.MaskNotFound(err)
+		}
+		current, err := tx.Run.Query().Where(run.IDEQ(j.turn), run.ConversationIDEQ(j.conversation), run.StateEQ(run.StateStopping)).Only(ctx)
+		if err != nil {
+			return ent.MaskNotFound(err)
+		}
+		return s.finishStoppedTurn(ctx, tx, j, current)
+	})
+}
+
+func (s *Service) RecoverStoppingTurns(ctx context.Context) error {
+	rows, err := s.DB.Run.Query().Where(run.StateEQ(run.StateStopping)).WithConversation().All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, row := range rows {
+		j := job{turn: row.ID, conversation: row.ConversationID, account: row.Edges.Conversation.AccountID, kind: string(row.Kind)}
+		if err := s.finalizeStoppedTurn(ctx, j); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *Service) retryStoppingWork() {
+	s.mu.Lock()
+	var ready []job
+	for turn, j := range s.stoppingTurns {
+		if s.active[turn] == nil {
+			ready = append(ready, j)
+		}
+	}
+	readyContexts := make(map[string]string)
+	for operation, conversation := range s.stoppingContexts {
+		if s.contextCancels[operation] == nil {
+			readyContexts[operation] = conversation
+		}
+	}
+	s.mu.Unlock()
+	for _, j := range ready {
+		s.settleStoppingTurn(j)
+	}
+	for operation, conversation := range readyContexts {
+		s.settleStoppingContext(conversation, operation)
+	}
 }
 
 func insertEvent(ctx context.Context, store *entstore.Store, tx *ent.Tx, conversation, turn, kind, body string) error {
@@ -803,16 +939,35 @@ func (s *Service) emitRunning(ctx context.Context, j job, kind, body string) err
 }
 
 func activeRunState() predicate.Run {
+	return run.StateIn(run.StateQueued, run.StateRunning, run.StateStopping)
+}
+
+func dispatchableRunState() predicate.Run {
 	return run.StateIn(run.StateQueued, run.StateRunning)
 }
 
 func activeRunID(ctx context.Context, client *ent.Client, conversation string) (string, error) {
-	return client.Run.Query().Where(run.ConversationIDEQ(conversation), activeRunState()).OnlyID(ctx)
+	return client.Run.Query().Where(run.ConversationIDEQ(conversation), dispatchableRunState()).OnlyID(ctx)
+}
+
+func conversationStopping(ctx context.Context, tx *ent.Tx, conversation string) (bool, error) {
+	return tx.Conversation.Query().Where(conv.IDEQ(conversation), conv.Or(
+		conv.HasRunsWith(run.StateEQ(run.StateStopping)),
+		conv.HasContextOperationsWith(contextoperation.StateEQ(contextoperation.StateStopping)),
+	)).Exist(ctx)
+}
+
+func ensureNotStopping(ctx context.Context, tx *ent.Tx, conversation string) error {
+	stopping, err := conversationStopping(ctx, tx, conversation)
+	if err == nil && stopping {
+		return ErrBusy
+	}
+	return err
 }
 
 func activeRunCount(ctx context.Context, client *ent.Client, account string) (int, error) {
 	return client.Run.Query().Where(run.HasConversationWith(conv.AccountIDEQ(account)), activeRunState(),
-		withoutSynchronousQuestion()).Count(ctx)
+		run.Or(run.StateEQ(run.StateStopping), withoutSynchronousQuestion())).Count(ctx)
 }
 
 func withoutSynchronousQuestion() predicate.Run {
@@ -876,6 +1031,7 @@ func (s *Service) Run(ctx context.Context) {
 		if ctx.Err() != nil {
 			return
 		}
+		s.retryStoppingWork()
 		if err := s.dispatch(ctx); err != nil && ctx.Err() == nil {
 			s.Log.ErrorContext(ctx, "agent dispatch failed", "kind", "ordinary", "error_type", fmt.Sprintf("%T", err))
 		}
@@ -893,12 +1049,12 @@ func (s *Service) dispatch(ctx context.Context) error {
 		return err
 	}
 	s.mu.Lock()
-	available := s.MaxTurns - len(s.active)
+	available := s.Limits().MaxConcurrentTurns - len(s.active)
 	s.mu.Unlock()
 	if available < 1 {
 		return nil
 	}
-	rows, err := s.DB.Client.Run.Query().Where(run.KindEQ(run.KindOrdinary), activeRunState(), withoutSynchronousQuestion(),
+	rows, err := s.DB.Client.Run.Query().Where(run.KindEQ(run.KindOrdinary), dispatchableRunState(), withoutSynchronousQuestion(),
 		run.HasConversationWith(conv.PausedEQ(false), conv.Not(conv.HasRunsWith(unconfirmedRun())))).
 		WithConversation().Order(ent.Asc(run.FieldStartedAt, run.FieldID)).All(entstore.WithoutDebugLogging(ctx))
 	if err != nil {

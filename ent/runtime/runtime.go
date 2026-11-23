@@ -12,6 +12,7 @@ import (
 	"clara-cloud/ent/automation"
 	"clara-cloud/ent/automationmessage"
 	"clara-cloud/ent/automationrun"
+	"clara-cloud/ent/billingwindow"
 	"clara-cloud/ent/blob"
 	"clara-cloud/ent/blobtransfer"
 	"clara-cloud/ent/channelbinding"
@@ -43,6 +44,7 @@ import (
 	"clara-cloud/ent/residentagent"
 	"clara-cloud/ent/residentevent"
 	"clara-cloud/ent/run"
+	"clara-cloud/ent/runtimesetting"
 	"clara-cloud/ent/schema"
 	"clara-cloud/ent/session"
 	"clara-cloud/ent/sidebargroup"
@@ -101,6 +103,10 @@ func init() {
 	accountDescDisplayName := accountFields[8].Descriptor()
 	// account.DefaultDisplayName holds the default value on creation for the display_name field.
 	account.DefaultDisplayName = accountDescDisplayName.Default.(string)
+	// accountDescBillingBalance is the schema descriptor for billing_balance field.
+	accountDescBillingBalance := accountFields[9].Descriptor()
+	// account.DefaultBillingBalance holds the default value on creation for the billing_balance field.
+	account.DefaultBillingBalance = accountDescBillingBalance.Default.(string)
 	// accountDescID is the schema descriptor for id field.
 	accountDescID := accountFields[0].Descriptor()
 	// account.IDValidator is a validator for the "id" field. It is called by the builders before save.
@@ -243,6 +249,16 @@ func init() {
 	automationrunDescID := automationrunFields[0].Descriptor()
 	// automationrun.IDValidator is a validator for the "id" field. It is called by the builders before save.
 	automationrun.IDValidator = automationrunDescID.Validators[0].(func(string) error)
+	billingwindowFields := schema.BillingWindow{}.Fields()
+	_ = billingwindowFields
+	// billingwindowDescUsed is the schema descriptor for used field.
+	billingwindowDescUsed := billingwindowFields[9].Descriptor()
+	// billingwindow.DefaultUsed holds the default value on creation for the used field.
+	billingwindow.DefaultUsed = billingwindowDescUsed.Default.(string)
+	// billingwindowDescCurrent is the schema descriptor for current field.
+	billingwindowDescCurrent := billingwindowFields[10].Descriptor()
+	// billingwindow.DefaultCurrent holds the default value on creation for the current field.
+	billingwindow.DefaultCurrent = billingwindowDescCurrent.Default.(bool)
 	blobFields := schema.Blob{}.Fields()
 	_ = blobFields
 	// blobDescID is the schema descriptor for id field.
@@ -645,6 +661,10 @@ func init() {
 	installationDescConversationFilesMigrated := installationFields[1].Descriptor()
 	// installation.DefaultConversationFilesMigrated holds the default value on creation for the conversation_files_migrated field.
 	installation.DefaultConversationFilesMigrated = installationDescConversationFilesMigrated.Default.(bool)
+	// installationDescBillingCurrency is the schema descriptor for billing_currency field.
+	installationDescBillingCurrency := installationFields[2].Descriptor()
+	// installation.DefaultBillingCurrency holds the default value on creation for the billing_currency field.
+	installation.DefaultBillingCurrency = installationDescBillingCurrency.Default.(string)
 	// installationDescID is the schema descriptor for id field.
 	installationDescID := installationFields[0].Descriptor()
 	// installation.IDValidator is a validator for the "id" field. It is called by the builders before save.
@@ -795,12 +815,20 @@ func init() {
 	requestlogDescPriceVersion := requestlogFields[11].Descriptor()
 	// requestlog.DefaultPriceVersion holds the default value on creation for the price_version field.
 	requestlog.DefaultPriceVersion = requestlogDescPriceVersion.Default.(int64)
+	// requestlogDescPriceName is the schema descriptor for price_name field.
+	requestlogDescPriceName := requestlogFields[13].Descriptor()
+	// requestlog.DefaultPriceName holds the default value on creation for the price_name field.
+	requestlog.DefaultPriceName = requestlogDescPriceName.Default.(string)
+	// requestlogDescBillingCurrency is the schema descriptor for billing_currency field.
+	requestlogDescBillingCurrency := requestlogFields[14].Descriptor()
+	// requestlog.DefaultBillingCurrency holds the default value on creation for the billing_currency field.
+	requestlog.DefaultBillingCurrency = requestlogDescBillingCurrency.Default.(string)
 	// requestlogDescAccountName is the schema descriptor for account_name field.
-	requestlogDescAccountName := requestlogFields[13].Descriptor()
+	requestlogDescAccountName := requestlogFields[17].Descriptor()
 	// requestlog.DefaultAccountName holds the default value on creation for the account_name field.
 	requestlog.DefaultAccountName = requestlogDescAccountName.Default.(string)
 	// requestlogDescInboundProtocol is the schema descriptor for inbound_protocol field.
-	requestlogDescInboundProtocol := requestlogFields[14].Descriptor()
+	requestlogDescInboundProtocol := requestlogFields[18].Descriptor()
 	// requestlog.DefaultInboundProtocol holds the default value on creation for the inbound_protocol field.
 	requestlog.DefaultInboundProtocol = requestlogDescInboundProtocol.Default.(string)
 	requestsettingFields := schema.RequestSetting{}.Fields()
@@ -825,6 +853,10 @@ func init() {
 	requestsettingDescRecordBodies := requestsettingFields[5].Descriptor()
 	// requestsetting.DefaultRecordBodies holds the default value on creation for the record_bodies field.
 	requestsetting.DefaultRecordBodies = requestsettingDescRecordBodies.Default.(bool)
+	// requestsettingDescBodyLimitBytes is the schema descriptor for body_limit_bytes field.
+	requestsettingDescBodyLimitBytes := requestsettingFields[6].Descriptor()
+	// requestsetting.DefaultBodyLimitBytes holds the default value on creation for the body_limit_bytes field.
+	requestsetting.DefaultBodyLimitBytes = requestsettingDescBodyLimitBytes.Default.(int64)
 	residentagentFields := schema.ResidentAgent{}.Fields()
 	_ = residentagentFields
 	// residentagentDescPaused is the schema descriptor for paused field.
@@ -875,6 +907,12 @@ func init() {
 	runDescID := runFields[0].Descriptor()
 	// run.IDValidator is a validator for the "id" field. It is called by the builders before save.
 	run.IDValidator = runDescID.Validators[0].(func(string) error)
+	runtimesettingFields := schema.RuntimeSetting{}.Fields()
+	_ = runtimesettingFields
+	// runtimesettingDescRevision is the schema descriptor for revision field.
+	runtimesettingDescRevision := runtimesettingFields[1].Descriptor()
+	// runtimesetting.DefaultRevision holds the default value on creation for the revision field.
+	runtimesetting.DefaultRevision = runtimesettingDescRevision.Default.(int64)
 	sshkeyFields := schema.SSHKey{}.Fields()
 	_ = sshkeyFields
 	// sshkeyDescName is the schema descriptor for name field.

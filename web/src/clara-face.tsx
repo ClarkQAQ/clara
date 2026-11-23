@@ -30,7 +30,7 @@ const neutral = faceFrame('gentle')
 
 export function ClaraFace({
   state = 'idle', expression, size, interactive = false, visible = true,
-  reducedMotion = false, inputActive = false, label = 'Clara', statusLabel, className = '',
+  reducedMotion = false, inputActive = false, label = 'Agent 头像', statusLabel, className = '',
 }: ClaraFaceProps) {
   const id = useId().replace(/:/g, '')
   const root = useRef<HTMLElement | null>(null)

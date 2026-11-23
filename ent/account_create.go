@@ -8,6 +8,10 @@ import (
 	"clara-cloud/ent/apikey"
 	"clara-cloud/ent/automation"
 	"clara-cloud/ent/automationrun"
+	"clara-cloud/ent/billingadjustment"
+	"clara-cloud/ent/billingcharge"
+	"clara-cloud/ent/billingreservation"
+	"clara-cloud/ent/billingsubscription"
 	"clara-cloud/ent/channelbinding"
 	"clara-cloud/ent/channelpairing"
 	"clara-cloud/ent/conversation"
@@ -134,6 +138,20 @@ func (_c *AccountCreate) SetNillableDisplayName(v *string) *AccountCreate {
 	return _c
 }
 
+// SetBillingBalance sets the "billing_balance" field.
+func (_c *AccountCreate) SetBillingBalance(v string) *AccountCreate {
+	_c.mutation.SetBillingBalance(v)
+	return _c
+}
+
+// SetNillableBillingBalance sets the "billing_balance" field if the given value is not nil.
+func (_c *AccountCreate) SetNillableBillingBalance(v *string) *AccountCreate {
+	if v != nil {
+		_c.SetBillingBalance(*v)
+	}
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *AccountCreate) SetID(v string) *AccountCreate {
 	_c.mutation.SetID(v)
@@ -206,6 +224,66 @@ func (_c *AccountCreate) AddAutomations(v ...*Automation) *AccountCreate {
 		ids[i] = v[i].ID
 	}
 	return _c.AddAutomationIDs(ids...)
+}
+
+// AddBillingAdjustmentIDs adds the "billing_adjustments" edge to the BillingAdjustment entity by IDs.
+func (_c *AccountCreate) AddBillingAdjustmentIDs(ids ...int64) *AccountCreate {
+	_c.mutation.AddBillingAdjustmentIDs(ids...)
+	return _c
+}
+
+// AddBillingAdjustments adds the "billing_adjustments" edges to the BillingAdjustment entity.
+func (_c *AccountCreate) AddBillingAdjustments(v ...*BillingAdjustment) *AccountCreate {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddBillingAdjustmentIDs(ids...)
+}
+
+// AddBillingChargeIDs adds the "billing_charges" edge to the BillingCharge entity by IDs.
+func (_c *AccountCreate) AddBillingChargeIDs(ids ...int64) *AccountCreate {
+	_c.mutation.AddBillingChargeIDs(ids...)
+	return _c
+}
+
+// AddBillingCharges adds the "billing_charges" edges to the BillingCharge entity.
+func (_c *AccountCreate) AddBillingCharges(v ...*BillingCharge) *AccountCreate {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddBillingChargeIDs(ids...)
+}
+
+// AddBillingReservationIDs adds the "billing_reservations" edge to the BillingReservation entity by IDs.
+func (_c *AccountCreate) AddBillingReservationIDs(ids ...int64) *AccountCreate {
+	_c.mutation.AddBillingReservationIDs(ids...)
+	return _c
+}
+
+// AddBillingReservations adds the "billing_reservations" edges to the BillingReservation entity.
+func (_c *AccountCreate) AddBillingReservations(v ...*BillingReservation) *AccountCreate {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddBillingReservationIDs(ids...)
+}
+
+// AddBillingSubscriptionIDs adds the "billing_subscriptions" edge to the BillingSubscription entity by IDs.
+func (_c *AccountCreate) AddBillingSubscriptionIDs(ids ...int64) *AccountCreate {
+	_c.mutation.AddBillingSubscriptionIDs(ids...)
+	return _c
+}
+
+// AddBillingSubscriptions adds the "billing_subscriptions" edges to the BillingSubscription entity.
+func (_c *AccountCreate) AddBillingSubscriptions(v ...*BillingSubscription) *AccountCreate {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddBillingSubscriptionIDs(ids...)
 }
 
 // AddChannelBindingIDs adds the "channel_bindings" edge to the ChannelBinding entity by IDs.
@@ -571,6 +649,10 @@ func (_c *AccountCreate) defaults() {
 		v := account.DefaultDisplayName
 		_c.mutation.SetDisplayName(v)
 	}
+	if _, ok := _c.mutation.BillingBalance(); !ok {
+		v := account.DefaultBillingBalance
+		_c.mutation.SetBillingBalance(v)
+	}
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -598,6 +680,9 @@ func (_c *AccountCreate) check() error {
 	}
 	if _, ok := _c.mutation.DisplayName(); !ok {
 		return &ValidationError{Name: "display_name", err: errors.New(`ent: missing required field "Account.display_name"`)}
+	}
+	if _, ok := _c.mutation.BillingBalance(); !ok {
+		return &ValidationError{Name: "billing_balance", err: errors.New(`ent: missing required field "Account.billing_balance"`)}
 	}
 	if v, ok := _c.mutation.ID(); ok {
 		if err := account.IDValidator(v); err != nil {
@@ -672,6 +757,10 @@ func (_c *AccountCreate) createSpec() (*Account, *sqlgraph.CreateSpec) {
 		_spec.SetField(account.FieldDisplayName, field.TypeString, value)
 		_node.DisplayName = value
 	}
+	if value, ok := _c.mutation.BillingBalance(); ok {
+		_spec.SetField(account.FieldBillingBalance, field.TypeString, value)
+		_node.BillingBalance = value
+	}
 	if nodes := _c.mutation.AccountPreferencesIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2O,
@@ -729,6 +818,70 @@ func (_c *AccountCreate) createSpec() (*Account, *sqlgraph.CreateSpec) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(automation.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.BillingAdjustmentsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.BillingAdjustmentsTable,
+			Columns: []string{account.BillingAdjustmentsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(billingadjustment.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.BillingChargesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.BillingChargesTable,
+			Columns: []string{account.BillingChargesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(billingcharge.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.BillingReservationsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.BillingReservationsTable,
+			Columns: []string{account.BillingReservationsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(billingreservation.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.BillingSubscriptionsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.BillingSubscriptionsTable,
+			Columns: []string{account.BillingSubscriptionsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(billingsubscription.FieldID, field.TypeInt64),
 			},
 		}
 		for _, k := range nodes {
@@ -1210,6 +1363,18 @@ func (u *AccountUpsert) UpdateDisplayName() *AccountUpsert {
 	return u
 }
 
+// SetBillingBalance sets the "billing_balance" field.
+func (u *AccountUpsert) SetBillingBalance(v string) *AccountUpsert {
+	u.Set(account.FieldBillingBalance, v)
+	return u
+}
+
+// UpdateBillingBalance sets the "billing_balance" field to the value that was provided on create.
+func (u *AccountUpsert) UpdateBillingBalance() *AccountUpsert {
+	u.SetExcluded(account.FieldBillingBalance)
+	return u
+}
+
 // UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
 // Using this option is equivalent to using:
 //
@@ -1374,6 +1539,20 @@ func (u *AccountUpsertOne) SetDisplayName(v string) *AccountUpsertOne {
 func (u *AccountUpsertOne) UpdateDisplayName() *AccountUpsertOne {
 	return u.Update(func(s *AccountUpsert) {
 		s.UpdateDisplayName()
+	})
+}
+
+// SetBillingBalance sets the "billing_balance" field.
+func (u *AccountUpsertOne) SetBillingBalance(v string) *AccountUpsertOne {
+	return u.Update(func(s *AccountUpsert) {
+		s.SetBillingBalance(v)
+	})
+}
+
+// UpdateBillingBalance sets the "billing_balance" field to the value that was provided on create.
+func (u *AccountUpsertOne) UpdateBillingBalance() *AccountUpsertOne {
+	return u.Update(func(s *AccountUpsert) {
+		s.UpdateBillingBalance()
 	})
 }
 
@@ -1708,6 +1887,20 @@ func (u *AccountUpsertBulk) SetDisplayName(v string) *AccountUpsertBulk {
 func (u *AccountUpsertBulk) UpdateDisplayName() *AccountUpsertBulk {
 	return u.Update(func(s *AccountUpsert) {
 		s.UpdateDisplayName()
+	})
+}
+
+// SetBillingBalance sets the "billing_balance" field.
+func (u *AccountUpsertBulk) SetBillingBalance(v string) *AccountUpsertBulk {
+	return u.Update(func(s *AccountUpsert) {
+		s.SetBillingBalance(v)
+	})
+}
+
+// UpdateBillingBalance sets the "billing_balance" field to the value that was provided on create.
+func (u *AccountUpsertBulk) UpdateBillingBalance() *AccountUpsertBulk {
+	return u.Update(func(s *AccountUpsert) {
+		s.UpdateBillingBalance()
 	})
 }
 

@@ -38,6 +38,14 @@ const (
 	FieldPriceVersion = "price_version"
 	// FieldPrice holds the string denoting the price field in the database.
 	FieldPrice = "price"
+	// FieldPriceName holds the string denoting the price_name field in the database.
+	FieldPriceName = "price_name"
+	// FieldBillingCurrency holds the string denoting the billing_currency field in the database.
+	FieldBillingCurrency = "billing_currency"
+	// FieldAmount holds the string denoting the amount field in the database.
+	FieldAmount = "amount"
+	// FieldBalanceAmount holds the string denoting the balance_amount field in the database.
+	FieldBalanceAmount = "balance_amount"
 	// FieldAccountName holds the string denoting the account_name field in the database.
 	FieldAccountName = "account_name"
 	// FieldInboundProtocol holds the string denoting the inbound_protocol field in the database.
@@ -76,6 +84,10 @@ var Columns = []string{
 	FieldTokens,
 	FieldPriceVersion,
 	FieldPrice,
+	FieldPriceName,
+	FieldBillingCurrency,
+	FieldAmount,
+	FieldBalanceAmount,
 	FieldAccountName,
 	FieldInboundProtocol,
 	FieldUpstream,
@@ -101,6 +113,10 @@ var (
 	DefaultAttempts jsontext.Value
 	// DefaultPriceVersion holds the default value on creation for the "price_version" field.
 	DefaultPriceVersion int64
+	// DefaultPriceName holds the default value on creation for the "price_name" field.
+	DefaultPriceName string
+	// DefaultBillingCurrency holds the default value on creation for the "billing_currency" field.
+	DefaultBillingCurrency string
 	// DefaultAccountName holds the default value on creation for the "account_name" field.
 	DefaultAccountName string
 	// DefaultInboundProtocol holds the default value on creation for the "inbound_protocol" field.
@@ -158,6 +174,26 @@ func ByTokens(opts ...sql.OrderTermOption) OrderOption {
 // ByPriceVersion orders the results by the price_version field.
 func ByPriceVersion(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldPriceVersion, opts...).ToFunc()
+}
+
+// ByPriceName orders the results by the price_name field.
+func ByPriceName(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldPriceName, opts...).ToFunc()
+}
+
+// ByBillingCurrency orders the results by the billing_currency field.
+func ByBillingCurrency(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldBillingCurrency, opts...).ToFunc()
+}
+
+// ByAmount orders the results by the amount field.
+func ByAmount(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldAmount, opts...).ToFunc()
+}
+
+// ByBalanceAmount orders the results by the balance_amount field.
+func ByBalanceAmount(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldBalanceAmount, opts...).ToFunc()
 }
 
 // ByAccountName orders the results by the account_name field.

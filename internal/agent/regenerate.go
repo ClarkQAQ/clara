@@ -195,12 +195,12 @@ func (s *Service) Regenerate(ctx context.Context, account, conversation, turnID,
 		if len(target.input) == 0 || turnID != targetTurn || messageID != targetReply {
 			return ErrStaleRetry
 		}
-		if s.QuotaConcurrentTurns > 0 {
+		if limit := s.Limits().QuotaConcurrentTurns; limit > 0 {
 			active, err := activeRunCount(ctx, tx.Client(), account)
 			if err != nil {
 				return err
 			}
-			if active >= s.QuotaConcurrentTurns {
+			if active >= limit {
 				return ErrBusy
 			}
 		}

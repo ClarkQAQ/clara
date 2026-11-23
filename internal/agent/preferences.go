@@ -12,7 +12,6 @@ import (
 
 	"clara-cloud/ent"
 	"clara-cloud/ent/agentcontext"
-	"clara-cloud/ent/contextoperation"
 	"clara-cloud/ent/residentagent"
 	"clara-cloud/ent/residentevent"
 	"clara-cloud/ent/run"
@@ -36,6 +35,7 @@ func (s *Service) SetPresentation(ctx context.Context, account, conversation str
 		if value.Locked && (prefs.Title != nil || prefs.Color != nil || prefs.ModelAlias != nil || prefs.Effort != nil || prefs.AvatarPath != nil) {
 			return ErrLocked
 		}
+		previousTitle := value.Title
 		if prefs.Title != nil {
 			title := strings.TrimSpace(*prefs.Title)
 			if len([]rune(title)) < 1 || len([]rune(title)) > 120 {
@@ -66,7 +66,7 @@ func (s *Service) SetPresentation(ctx context.Context, account, conversation str
 				return ErrInvalid
 			}
 			name := *prefs.AvatarPath
-			if name != "" && !isClaraAvatarPreset(name) {
+			if name != "" && !isPersonalAgentAvatarPreset(name) {
 				clean, err := blob.Clean(name)
 				if err != nil || clean != name || s.Blobs == nil {
 					return ErrInvalid
@@ -102,25 +102,34 @@ func (s *Service) SetPresentation(ctx context.Context, account, conversation str
 		out, err = tx.Conversation.UpdateOneID(conversation).SetTitle(value.Title).SetColor(value.Color).
 			SetPinned(value.Pinned).SetModelAlias(value.ModelAlias).SetReasoningEffort(value.ReasoningEffort).
 			SetAvatarPath(value.AvatarPath).Save(ctx)
-		if err == nil && !value.Temporary {
+		if err != nil {
+			return err
+		}
+		if err := s.recordPersonalAgentNameChange(ctx, tx, out, previousTitle); err != nil {
+			return err
+		}
+		if !value.Temporary {
 			s.DB.NotifyAccountActivityAfterCommit(tx, account)
 		}
-		return err
+		return nil
 	})
 	return out, err
 }
 
-func isClaraAvatarPreset(name string) bool {
+func isPersonalAgentAvatarPreset(name string) bool {
 	return slices.Contains([]string{
 		claraFaceAvatar,
 		"preset:clara/gentle", "preset:clara/happy", "preset:clara/shy",
 		"preset:clara/surprised", "preset:clara/wink", "preset:clara/sleepy",
+		"preset:personal-agent/star", "preset:personal-agent/moon", "preset:personal-agent/cloud", "preset:personal-agent/flower",
+		"preset:personal-agent/rabbit", "preset:personal-agent/cat", "preset:personal-agent/headphones", "preset:personal-agent/glasses",
 	}, name)
 }
 
 func (s *Service) ControlClara(ctx context.Context, account, conversation, action string) (*ent.Conversation, error) {
 	var out *ent.Conversation
-	var cancelTurn, cancelOperation string
+	var stopping job
+	var cancelOperation string
 	err := s.DB.Write(ctx, func(tx *ent.Tx) error {
 		if _, err := s.DB.LockAccount(ctx, tx, account); err != nil {
 			return err
@@ -140,39 +149,30 @@ func (s *Service) ControlClara(ctx context.Context, account, conversation, actio
 			if err := tx.ResidentAgent.Update().Where(residentagent.ConversationIDEQ(conversation)).SetPaused(true).Exec(ctx); err != nil {
 				return err
 			}
-			cancelOperation, err = tx.ContextOperation.Query().Where(contextoperation.ConversationIDEQ(conversation),
-				contextoperation.TurnIDEQ(""), contextoperation.StateEQ(contextoperation.StateRunning)).
-				Select(contextoperation.FieldKey).String(ctx)
+			operation, err := tx.ContextOperation.Query().Where(manualContextOperation(conversation)...).Only(ctx)
 			if err == nil {
-				if err := pauseAfterContextOperation(ctx, s.DB, tx, conversation, cancelOperation, "stopped"); err != nil {
+				cancelOperation = operation.Key
+				if err := s.beginContextStop(ctx, tx, conversation, operation); err != nil {
 					return err
 				}
 			} else if !ent.IsNotFound(err) {
 				return err
 			}
-			active, err := tx.Run.Query().Where(run.ConversationIDEQ(conversation), run.StateEQ(run.StateRunning)).Only(ctx)
+			active, err := tx.Run.Query().Where(run.ConversationIDEQ(conversation), run.StateIn(run.StateRunning, run.StateStopping)).Only(ctx)
 			if ent.IsNotFound(err) {
 				break
 			}
 			if err != nil {
 				return err
 			}
-			cancelTurn = active.ID
-			state, err := readRunCheckpoint(ctx, tx.Client(), conversation, active.Checkpoint)
-			if err != nil {
-				return err
-			}
-			if err := recoverDeliveries(ctx, tx.Client(), cancelTurn, state); err != nil {
-				return err
-			}
-			status, detail := "stopped", ""
-			if state.recoverPending() {
-				status, detail = "interrupted", "有操作结果未知。请核对状态，再发送新消息继续。"
-			}
-			if err := finishTurn(ctx, s.DB, tx, job{turn: cancelTurn, conversation: conversation, account: account, kind: "clara"}, state, status, detail); err != nil {
+			stopping = job{turn: active.ID, conversation: conversation, account: account, kind: "clara"}
+			if err := s.beginTurnStop(ctx, tx, stopping, active.State); err != nil {
 				return err
 			}
 		case "restart":
+			if err := ensureNotStopping(ctx, tx, conversation); err != nil {
+				return err
+			}
 			if err := tx.Conversation.UpdateOneID(conversation).SetPaused(false).SetQueuePaused(false).Exec(ctx); err != nil {
 				return err
 			}
@@ -199,7 +199,7 @@ func (s *Service) ControlClara(ctx context.Context, account, conversation, actio
 				return err
 			}
 			pending, err := tx.ResidentEvent.Query().Where(residentevent.HasAgentWith(residentagent.ConversationIDEQ(conversation)),
-				residentevent.DeliveredEQ(false)).Exist(ctx)
+				residentevent.DeliveredEQ(false), residentevent.KindNEQ(personalAgentNameChangedEvent)).Exist(ctx)
 			if err != nil {
 				return err
 			}
@@ -225,15 +225,11 @@ func (s *Service) ControlClara(ctx context.Context, account, conversation, actio
 	if err != nil {
 		return out, err
 	}
-	if cancelTurn != "" {
-		s.mu.Lock()
-		if cancel := s.active[cancelTurn]; cancel != nil {
-			cancel()
-		}
-		s.mu.Unlock()
+	if stopping.turn != "" {
+		s.cancelStoppingTurn(stopping)
 	}
 	if cancelOperation != "" {
-		s.cancelContextWork(cancelOperation)
+		s.cancelStoppingContext(conversation, cancelOperation)
 	}
 	s.signal()
 	return out, nil

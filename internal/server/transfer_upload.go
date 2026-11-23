@@ -138,6 +138,13 @@ func (i transferUploadIntent) relayPlan(name string) (transferUploadPlan, error)
 
 func (i transferUploadIntent) expectedRevision() (string, error) {
 	switch i.Target.Kind {
+	case "file":
+		if i.Revision != "" {
+			if !i.Overwrite {
+				return "", fs.ErrInvalid
+			}
+			return parseLibraryRevision(i.Revision)
+		}
 	case "index":
 		if !i.Overwrite {
 			return "", nil

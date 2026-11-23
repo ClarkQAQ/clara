@@ -41,6 +41,7 @@ var (
 		{Name: "speech_voice", Type: field.TypeString, Default: ""},
 		{Name: "created_at", Type: field.TypeInt64},
 		{Name: "display_name", Type: field.TypeString, Default: ""},
+		{Name: "billing_balance", Type: field.TypeString, Default: "0"},
 	}
 	// AccountsTable holds the schema information for the "accounts" table.
 	AccountsTable = &schema.Table{
@@ -321,6 +322,165 @@ var (
 			},
 		},
 	}
+	// BillingAdjustmentsColumns holds the columns for the "billing_adjustments" table.
+	BillingAdjustmentsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "idempotency_key", Type: field.TypeString},
+		{Name: "input_hash", Type: field.TypeString},
+		{Name: "currency", Type: field.TypeString},
+		{Name: "balance_delta", Type: field.TypeString},
+		{Name: "created_at", Type: field.TypeInt64},
+		{Name: "account_id", Type: field.TypeString},
+	}
+	// BillingAdjustmentsTable holds the schema information for the "billing_adjustments" table.
+	BillingAdjustmentsTable = &schema.Table{
+		Name:       "billing_adjustments",
+		Columns:    BillingAdjustmentsColumns,
+		PrimaryKey: []*schema.Column{BillingAdjustmentsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "billing_adjustments_accounts_billing_adjustments",
+				Columns:    []*schema.Column{BillingAdjustmentsColumns[6]},
+				RefColumns: []*schema.Column{AccountsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "billingadjustment_account_id_idempotency_key",
+				Unique:  true,
+				Columns: []*schema.Column{BillingAdjustmentsColumns[6], BillingAdjustmentsColumns[1]},
+			},
+		},
+	}
+	// BillingChargesColumns holds the columns for the "billing_charges" table.
+	BillingChargesColumns = []*schema.Column{
+		{Name: "request_sequence", Type: field.TypeInt64, Increment: true},
+		{Name: "source", Type: field.TypeString},
+		{Name: "currency", Type: field.TypeString},
+		{Name: "amount", Type: field.TypeString},
+		{Name: "quota_amount", Type: field.TypeString},
+		{Name: "balance_amount", Type: field.TypeString},
+		{Name: "created_at", Type: field.TypeInt64},
+		{Name: "account_id", Type: field.TypeString},
+	}
+	// BillingChargesTable holds the schema information for the "billing_charges" table.
+	BillingChargesTable = &schema.Table{
+		Name:       "billing_charges",
+		Columns:    BillingChargesColumns,
+		PrimaryKey: []*schema.Column{BillingChargesColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "billing_charges_accounts_billing_charges",
+				Columns:    []*schema.Column{BillingChargesColumns[7]},
+				RefColumns: []*schema.Column{AccountsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "billingcharge_account_id_created_at_request_sequence",
+				Unique:  false,
+				Columns: []*schema.Column{BillingChargesColumns[7], BillingChargesColumns[6], BillingChargesColumns[0]},
+			},
+		},
+	}
+	// BillingReservationsColumns holds the columns for the "billing_reservations" table.
+	BillingReservationsColumns = []*schema.Column{
+		{Name: "request_sequence", Type: field.TypeInt64, Increment: true},
+		{Name: "source", Type: field.TypeEnum, Enums: []string{"subscription", "balance"}},
+		{Name: "window_ids", Type: field.TypeJSON},
+		{Name: "account_id", Type: field.TypeString},
+	}
+	// BillingReservationsTable holds the schema information for the "billing_reservations" table.
+	BillingReservationsTable = &schema.Table{
+		Name:       "billing_reservations",
+		Columns:    BillingReservationsColumns,
+		PrimaryKey: []*schema.Column{BillingReservationsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "billing_reservations_accounts_billing_reservations",
+				Columns:    []*schema.Column{BillingReservationsColumns[3]},
+				RefColumns: []*schema.Column{AccountsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+	}
+	// BillingSubscriptionsColumns holds the columns for the "billing_subscriptions" table.
+	BillingSubscriptionsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "tier_id", Type: field.TypeString},
+		{Name: "tier_name", Type: field.TypeString},
+		{Name: "default_duration_ms", Type: field.TypeInt64},
+		{Name: "unlimited", Type: field.TypeBool},
+		{Name: "starts_at", Type: field.TypeInt64},
+		{Name: "ends_at", Type: field.TypeInt64},
+		{Name: "account_id", Type: field.TypeString},
+	}
+	// BillingSubscriptionsTable holds the schema information for the "billing_subscriptions" table.
+	BillingSubscriptionsTable = &schema.Table{
+		Name:       "billing_subscriptions",
+		Columns:    BillingSubscriptionsColumns,
+		PrimaryKey: []*schema.Column{BillingSubscriptionsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "billing_subscriptions_accounts_billing_subscriptions",
+				Columns:    []*schema.Column{BillingSubscriptionsColumns[7]},
+				RefColumns: []*schema.Column{AccountsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "billingsubscription_account_id_id",
+				Unique:  false,
+				Columns: []*schema.Column{BillingSubscriptionsColumns[7], BillingSubscriptionsColumns[0]},
+			},
+			{
+				Name:    "billingsubscription_tier_id_ends_at",
+				Unique:  false,
+				Columns: []*schema.Column{BillingSubscriptionsColumns[1], BillingSubscriptionsColumns[6]},
+			},
+		},
+	}
+	// BillingWindowsColumns holds the columns for the "billing_windows" table.
+	BillingWindowsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "rule_id", Type: field.TypeString},
+		{Name: "name", Type: field.TypeString},
+		{Name: "position", Type: field.TypeInt},
+		{Name: "starts_at", Type: field.TypeInt64},
+		{Name: "period_ms", Type: field.TypeInt64},
+		{Name: "next_period_ms", Type: field.TypeInt64},
+		{Name: "amount", Type: field.TypeString},
+		{Name: "used", Type: field.TypeString, Default: "0"},
+		{Name: "current", Type: field.TypeBool, Default: true},
+		{Name: "subscription_id", Type: field.TypeInt64},
+	}
+	// BillingWindowsTable holds the schema information for the "billing_windows" table.
+	BillingWindowsTable = &schema.Table{
+		Name:       "billing_windows",
+		Columns:    BillingWindowsColumns,
+		PrimaryKey: []*schema.Column{BillingWindowsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "billing_windows_billing_subscriptions_windows",
+				Columns:    []*schema.Column{BillingWindowsColumns[10]},
+				RefColumns: []*schema.Column{BillingSubscriptionsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "billingwindow_subscription_id_rule_id",
+				Unique:  true,
+				Columns: []*schema.Column{BillingWindowsColumns[10], BillingWindowsColumns[1]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "current",
+				},
+			},
+		},
+	}
 	// BlobsColumns holds the columns for the "blobs" table.
 	BlobsColumns = []*schema.Column{
 		{Name: "digest", Type: field.TypeString},
@@ -580,7 +740,7 @@ var (
 		{Name: "key", Type: field.TypeString},
 		{Name: "turn_id", Type: field.TypeString, Default: ""},
 		{Name: "action", Type: field.TypeEnum, Enums: []string{"compress", "fold"}},
-		{Name: "state", Type: field.TypeEnum, Enums: []string{"running", "completed", "failed", "stopped", "interrupted"}},
+		{Name: "state", Type: field.TypeEnum, Enums: []string{"running", "stopping", "completed", "failed", "stopped", "interrupted"}},
 		{Name: "after_message_sequence", Type: field.TypeInt64},
 		{Name: "started_at", Type: field.TypeInt64},
 		{Name: "finished_at", Type: field.TypeInt64, Default: 0},
@@ -605,7 +765,7 @@ var (
 				Unique:  true,
 				Columns: []*schema.Column{ContextOperationsColumns[8]},
 				Annotation: &entsql.IndexAnnotation{
-					Where: "state = 'running' AND turn_id = ''",
+					Where: "state IN ('running', 'stopping') AND turn_id = ''",
 				},
 			},
 			{
@@ -613,7 +773,7 @@ var (
 				Unique:  false,
 				Columns: []*schema.Column{ContextOperationsColumns[8], ContextOperationsColumns[2]},
 				Annotation: &entsql.IndexAnnotation{
-					Where: "state='running'",
+					Where: "state IN ('running', 'stopping')",
 				},
 			},
 			{
@@ -1126,6 +1286,7 @@ var (
 	InstallationsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
 		{Name: "conversation_files_migrated", Type: field.TypeBool, Default: false},
+		{Name: "billing_currency", Type: field.TypeString, Default: ""},
 	}
 	// InstallationsTable holds the schema information for the "installations" table.
 	InstallationsTable = &schema.Table{
@@ -1564,6 +1725,10 @@ var (
 		{Name: "tokens", Type: field.TypeInt64, Nullable: true},
 		{Name: "price_version", Type: field.TypeInt64, Default: 0},
 		{Name: "price", Type: field.TypeJSON, Nullable: true},
+		{Name: "price_name", Type: field.TypeString, Default: ""},
+		{Name: "billing_currency", Type: field.TypeString, Default: ""},
+		{Name: "amount", Type: field.TypeString, Nullable: true},
+		{Name: "balance_amount", Type: field.TypeString, Nullable: true},
 		{Name: "account_name", Type: field.TypeString, Default: ""},
 		{Name: "inbound_protocol", Type: field.TypeString, Default: ""},
 		{Name: "upstream", Type: field.TypeJSON, Nullable: true},
@@ -1591,6 +1756,11 @@ var (
 					Where: "finished_at>0",
 				},
 			},
+			{
+				Name:    "requests_account_sequence",
+				Unique:  false,
+				Columns: []*schema.Column{RequestLogsColumns[1], RequestLogsColumns[0]},
+			},
 		},
 	}
 	// RequestSettingsColumns holds the columns for the "request_settings" table.
@@ -1601,6 +1771,7 @@ var (
 		{Name: "cursor_floor", Type: field.TypeInt64, Default: 0},
 		{Name: "completed_count", Type: field.TypeInt64, Default: 0},
 		{Name: "record_bodies", Type: field.TypeBool, Default: true},
+		{Name: "body_limit_bytes", Type: field.TypeInt64, Default: 2097152},
 	}
 	// RequestSettingsTable holds the schema information for the "request_settings" table.
 	RequestSettingsTable = &schema.Table{
@@ -1701,7 +1872,7 @@ var (
 	// RunsColumns holds the columns for the "runs" table.
 	RunsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
-		{Name: "state", Type: field.TypeEnum, Enums: []string{"queued", "running", "completed", "failed", "stopped", "interrupted"}},
+		{Name: "state", Type: field.TypeEnum, Enums: []string{"queued", "running", "stopping", "completed", "failed", "stopped", "interrupted"}},
 		{Name: "error", Type: field.TypeString, Default: ""},
 		{Name: "acknowledged", Type: field.TypeBool, Default: false},
 		{Name: "started_at", Type: field.TypeInt64},
@@ -1738,7 +1909,7 @@ var (
 				Unique:  true,
 				Columns: []*schema.Column{RunsColumns[12]},
 				Annotation: &entsql.IndexAnnotation{
-					Where: "state IN ('queued', 'running')",
+					Where: "state IN ('queued', 'running', 'stopping')",
 				},
 			},
 			{
@@ -1753,6 +1924,33 @@ var (
 				},
 			},
 		},
+	}
+	// RuntimeSettingsColumns holds the columns for the "runtime_settings" table.
+	RuntimeSettingsColumns = []*schema.Column{
+		{Name: "singleton", Type: field.TypeInt64, Increment: true},
+		{Name: "revision", Type: field.TypeInt64, Default: 0},
+		{Name: "registration", Type: field.TypeBool},
+		{Name: "session_ttl_ns", Type: field.TypeInt64},
+		{Name: "max_concurrent_turns", Type: field.TypeInt},
+		{Name: "quota_concurrent_turns", Type: field.TypeInt},
+		{Name: "quota_tokens_per_month", Type: field.TypeInt64},
+		{Name: "max_file_bytes", Type: field.TypeInt64},
+		{Name: "quota_storage_bytes", Type: field.TypeInt64},
+		{Name: "trash_retention_ns", Type: field.TypeInt64},
+		{Name: "speech_voices", Type: field.TypeJSON},
+		{Name: "speech_default_voice", Type: field.TypeString},
+		{Name: "speech_instruction", Type: field.TypeString, Size: 2147483647},
+		{Name: "speech_cfg_scale", Type: field.TypeFloat64},
+		{Name: "speech_seed", Type: field.TypeInt},
+		{Name: "speech_request_timeout_ns", Type: field.TypeInt64},
+		{Name: "speech_max_audio_bytes", Type: field.TypeInt64},
+		{Name: "billing", Type: field.TypeJSON, Nullable: true},
+	}
+	// RuntimeSettingsTable holds the schema information for the "runtime_settings" table.
+	RuntimeSettingsTable = &schema.Table{
+		Name:       "runtime_settings",
+		Columns:    RuntimeSettingsColumns,
+		PrimaryKey: []*schema.Column{RuntimeSettingsColumns[0]},
 	}
 	// SSHKeysColumns holds the columns for the "ssh_keys" table.
 	SSHKeysColumns = []*schema.Column{
@@ -2578,6 +2776,11 @@ var (
 		AutomationsTable,
 		AutomationMessagesTable,
 		AutomationRunsTable,
+		BillingAdjustmentsTable,
+		BillingChargesTable,
+		BillingReservationsTable,
+		BillingSubscriptionsTable,
+		BillingWindowsTable,
 		BlobsTable,
 		BlobTransfersTable,
 		ChannelBindingsTable,
@@ -2619,6 +2822,7 @@ var (
 		ResidentEventsTable,
 		ResidentRetiredRunsTable,
 		RunsTable,
+		RuntimeSettingsTable,
 		SSHKeysTable,
 		SessionsTable,
 		SidebarGroupsTable,
@@ -2687,6 +2891,26 @@ func init() {
 	AutomationRunsTable.ForeignKeys[1].RefTable = AutomationsTable
 	AutomationRunsTable.Annotation = &entsql.Annotation{
 		Table: "automation_runs",
+	}
+	BillingAdjustmentsTable.ForeignKeys[0].RefTable = AccountsTable
+	BillingAdjustmentsTable.Annotation = &entsql.Annotation{
+		Table: "billing_adjustments",
+	}
+	BillingChargesTable.ForeignKeys[0].RefTable = AccountsTable
+	BillingChargesTable.Annotation = &entsql.Annotation{
+		Table: "billing_charges",
+	}
+	BillingReservationsTable.ForeignKeys[0].RefTable = AccountsTable
+	BillingReservationsTable.Annotation = &entsql.Annotation{
+		Table: "billing_reservations",
+	}
+	BillingSubscriptionsTable.ForeignKeys[0].RefTable = AccountsTable
+	BillingSubscriptionsTable.Annotation = &entsql.Annotation{
+		Table: "billing_subscriptions",
+	}
+	BillingWindowsTable.ForeignKeys[0].RefTable = BillingSubscriptionsTable
+	BillingWindowsTable.Annotation = &entsql.Annotation{
+		Table: "billing_windows",
 	}
 	BlobsTable.Annotation = &entsql.Annotation{
 		Table: "blobs",
@@ -2853,6 +3077,12 @@ func init() {
 	RunsTable.ForeignKeys[0].RefTable = ConversationsTable
 	RunsTable.Annotation = &entsql.Annotation{
 		Table: "runs",
+	}
+	RuntimeSettingsTable.Annotation = &entsql.Annotation{
+		Table: "runtime_settings",
+	}
+	RuntimeSettingsTable.Annotation.Checks = map[string]string{
+		"runtime_singleton": "singleton = 1",
 	}
 	SSHKeysTable.ForeignKeys[0].RefTable = AccountsTable
 	SSHKeysTable.Annotation = &entsql.Annotation{

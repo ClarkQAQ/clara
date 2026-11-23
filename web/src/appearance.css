@@ -483,7 +483,8 @@
   display: flow-root;
   min-width: 0;
 }
-.chat-layout:not(.clara-chat) .timeline {
+.chat-layout:not(.clara-chat) .timeline,
+.timeline[data-prepending-history] {
   overflow-anchor: none;
 }
 .bubble,

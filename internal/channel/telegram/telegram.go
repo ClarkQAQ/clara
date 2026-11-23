@@ -12,21 +12,29 @@ import (
 	"path"
 	"strconv"
 	"strings"
-	"sync/atomic"
 	"time"
 	"unicode/utf16"
 
+	"clara-cloud/internal/cache"
 	"clara-cloud/internal/channel/wire"
 )
 
 type Adapter struct {
 	base, token, peer string
 	client            *http.Client
-	identity          atomic.Pointer[botIdentity]
+	identity          *cache.Cache[struct{}, botIdentity]
 }
 
 func New(base, token, peer string) *Adapter {
-	return &Adapter{base: strings.TrimRight(base, "/"), token: token, peer: peer, client: &http.Client{Timeout: 35 * time.Second}}
+	return newAdapter(strings.TrimRight(base, "/"), token, peer, &http.Client{Timeout: 35 * time.Second})
+}
+
+func newAdapter(base, token, peer string, client *http.Client) *Adapter {
+	adapter := &Adapter{base: base, token: token, peer: peer, client: client}
+	if peer == "" {
+		adapter.identity = cache.New[struct{}, botIdentity](cache.TelegramIdentity)
+	}
+	return adapter
 }
 
 type botIdentity struct {
@@ -35,14 +43,15 @@ type botIdentity struct {
 }
 
 func (a *Adapter) Username() string {
-	if bot := a.identity.Load(); bot != nil {
-		return bot.Username
+	if a.identity == nil {
+		return ""
 	}
-	return ""
+	bot, _ := a.identity.GetIfPresent(struct{}{})
+	return bot.Username
 }
 
 func (a *Adapter) ForPeer(peer string) wire.Adapter {
-	return &Adapter{base: a.base, token: a.token, peer: peer, client: a.client}
+	return newAdapter(a.base, a.token, peer, a.client)
 }
 
 func (a *Adapter) request(ctx context.Context, method string, request any, response any) error {
@@ -109,19 +118,14 @@ type updateMessage struct {
 }
 
 func (a *Adapter) Receive(ctx context.Context, cursor string, emit wire.Receiver) (string, error) {
-	bot := a.identity.Load()
+	var bot botIdentity
 	shared := a.peer == ""
-	if shared && bot == nil {
-		bot = &botIdentity{}
-		if err := a.request(ctx, "getMe", struct{}{}, bot); err != nil {
+	if shared {
+		var err error
+		bot, err = a.identity.Get(ctx, struct{}{}, a.loadIdentity)
+		if err != nil {
 			return cursor, err
 		}
-		tokenID, _, _ := strings.Cut(a.token, ":")
-		configuredID, _ := strconv.ParseInt(tokenID, 10, 64)
-		if bot.ID <= 0 || bot.ID != configuredID || bot.Username == "" {
-			return cursor, fmt.Errorf("Telegram returned an invalid bot identity")
-		}
-		a.identity.Store(bot)
 	}
 	offset, _ := strconv.ParseInt(cursor, 10, 64)
 	var updates []struct {
@@ -157,7 +161,7 @@ func (a *Adapter) Receive(ctx context.Context, cursor string, emit wire.Receiver
 			Group: group, Directed: !group, PairingText: plain, Collect: collect,
 		}
 		if shared {
-			if !message.setAddressing(bot, &inbound) {
+			if !message.setAddressing(&bot, &inbound) {
 				continue
 			}
 			inbound.Respond = func(ctx context.Context, text string) error {
@@ -175,6 +179,19 @@ func (a *Adapter) Receive(ctx context.Context, cursor string, emit wire.Receiver
 		}
 	}
 	return strconv.FormatInt(offset, 10), nil
+}
+
+func (a *Adapter) loadIdentity(ctx context.Context, _ struct{}) (botIdentity, error) {
+	var bot botIdentity
+	if err := a.request(ctx, "getMe", struct{}{}, &bot); err != nil {
+		return botIdentity{}, err
+	}
+	tokenID, _, _ := strings.Cut(a.token, ":")
+	configuredID, _ := strconv.ParseInt(tokenID, 10, 64)
+	if bot.ID <= 0 || bot.ID != configuredID || bot.Username == "" {
+		return botIdentity{}, fmt.Errorf("Telegram returned an invalid bot identity")
+	}
+	return bot, nil
 }
 
 func (m *updateMessage) setAddressing(bot *botIdentity, inbound *wire.Inbound) bool {
@@ -273,7 +290,12 @@ func (a *Adapter) sendTo(ctx context.Context, peer, reply, text string) error {
 	return nil
 }
 
-func (*Adapter) Close() error { return nil }
+func (a *Adapter) Close() error {
+	if a.identity != nil {
+		a.identity.Close()
+	}
+	return nil
+}
 
 func (a *Adapter) download(ctx context.Context, key string) ([]byte, error) {
 	var file struct {

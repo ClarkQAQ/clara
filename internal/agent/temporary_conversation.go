@@ -87,7 +87,7 @@ func (s *Service) DiscardTemporaryConversation(ctx context.Context, account, id 
 			return err
 		}
 		operation, err = tx.ContextOperation.Query().Where(contextoperation.ConversationIDEQ(id),
-			contextoperation.TurnIDEQ(""), contextoperation.StateEQ(contextoperation.StateRunning)).
+			contextoperation.TurnIDEQ(""), activeContextOperationState()).
 			Select(contextoperation.FieldKey).String(ctx)
 		if err != nil && !ent.IsNotFound(err) {
 			return err
@@ -109,7 +109,7 @@ func (s *Service) DiscardTemporaryConversation(ctx context.Context, account, id 
 
 func temporaryActiveTurn(ctx context.Context, tx *ent.Tx, id string) (string, error) {
 	turn, err := tx.Run.Query().Where(run.ConversationIDEQ(id), run.KindEQ(run.KindOrdinary),
-		run.StateIn(run.StateQueued, run.StateRunning)).OnlyID(ctx)
+		activeRunState()).OnlyID(ctx)
 	return turn, ent.MaskNotFound(err)
 }
 
@@ -152,7 +152,7 @@ func (s *Service) PruneTemporaryConversations(ctx context.Context) error {
 				return nil
 			}
 			busy, err := tx.ContextOperation.Query().Where(contextoperation.ConversationIDEQ(row.ID),
-				contextoperation.TurnIDEQ(""), contextoperation.StateEQ(contextoperation.StateRunning)).Exist(ctx)
+				contextoperation.TurnIDEQ(""), activeContextOperationState()).Exist(ctx)
 			if err != nil || busy {
 				return err
 			}

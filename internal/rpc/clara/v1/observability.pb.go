@@ -690,9 +690,14 @@ type RequestLog struct {
 	// 上游报告的输出 token 数。
 	OutputTokens *int64 `protobuf:"varint,18,opt,name=output_tokens,json=outputTokens,proto3,oneof" json:"output_tokens,omitempty"`
 	// 缓存命中的输入 token 占输入总量的比例，0.5 表示 50%。
-	CacheHitRate  *float64 `protobuf:"fixed64,19,opt,name=cache_hit_rate,json=cacheHitRate,proto3,oneof" json:"cache_hit_rate,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	CacheHitRate *float64 `protobuf:"fixed64,19,opt,name=cache_hit_rate,json=cacheHitRate,proto3,oneof" json:"cache_hit_rate,omitempty"`
+	// 请求开始时命中的计价区间名称。
+	PriceName string `protobuf:"bytes,20,opt,name=price_name,json=priceName,proto3" json:"price_name,omitempty"`
+	// 请求金额的精确十进制文本。缺少可用结算数据时省略。
+	Amount          *string `protobuf:"bytes,21,opt,name=amount,proto3,oneof" json:"amount,omitempty"`
+	BillingCurrency string  `protobuf:"bytes,22,opt,name=billing_currency,json=billingCurrency,proto3" json:"billing_currency,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *RequestLog) Reset() {
@@ -856,6 +861,27 @@ func (x *RequestLog) GetCacheHitRate() float64 {
 		return *x.CacheHitRate
 	}
 	return 0
+}
+
+func (x *RequestLog) GetPriceName() string {
+	if x != nil {
+		return x.PriceName
+	}
+	return ""
+}
+
+func (x *RequestLog) GetAmount() string {
+	if x != nil && x.Amount != nil {
+		return *x.Amount
+	}
+	return ""
+}
+
+func (x *RequestLog) GetBillingCurrency() string {
+	if x != nil {
+		return x.BillingCurrency
+	}
+	return ""
 }
 
 // UsageHour 是一个 UTC 整点区间内的请求用量。
@@ -1645,9 +1671,11 @@ type SetLogRetentionRequest struct {
 	// 审计日志保留天数，取值 1 至 3650。省略时保留当前值。
 	AuditDays *int32 `protobuf:"varint,3,opt,name=audit_days,json=auditDays,proto3,oneof" json:"audit_days,omitempty"`
 	// 是否记录新请求的正文。省略时保留当前值。
-	RecordBodies  *bool `protobuf:"varint,4,opt,name=record_bodies,json=recordBodies,proto3,oneof" json:"record_bodies,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	RecordBodies *bool `protobuf:"varint,4,opt,name=record_bodies,json=recordBodies,proto3,oneof" json:"record_bodies,omitempty"`
+	// 单侧正文的保存上限，单位为字节。省略时保留当前值。
+	BodyLimitBytes *int64 `protobuf:"varint,5,opt,name=body_limit_bytes,json=bodyLimitBytes,proto3,oneof" json:"body_limit_bytes,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *SetLogRetentionRequest) Reset() {
@@ -1706,6 +1734,13 @@ func (x *SetLogRetentionRequest) GetRecordBodies() bool {
 		return *x.RecordBodies
 	}
 	return false
+}
+
+func (x *SetLogRetentionRequest) GetBodyLimitBytes() int64 {
+	if x != nil && x.BodyLimitBytes != nil {
+		return *x.BodyLimitBytes
+	}
+	return 0
 }
 
 // SetLogRetentionResponse 确认保留策略已更新。
@@ -2206,7 +2241,7 @@ const file_clara_v1_observability_proto_rawDesc = "" +
 	"\fchannel_name\x18\x02 \x01(\tR\vchannelName\x12\x14\n" +
 	"\x05model\x18\x03 \x01(\tR\x05model\x12\x1a\n" +
 	"\bprotocol\x18\x04 \x01(\tR\bprotocol\x12\x19\n" +
-	"\bkey_name\x18\x05 \x01(\tR\akeyName\"\xe7\x05\n" +
+	"\bkey_name\x18\x05 \x01(\tR\akeyName\"\xd9\x06\n" +
 	"\n" +
 	"RequestLog\x12\x1a\n" +
 	"\bsequence\x18\x01 \x01(\x03R\bsequence\x12\x18\n" +
@@ -2232,11 +2267,16 @@ const file_clara_v1_observability_proto_rawDesc = "" +
 	"\x03tps\x18\x10 \x01(\x01H\x00R\x03tps\x88\x01\x01\x12&\n" +
 	"\finput_tokens\x18\x11 \x01(\x03H\x01R\vinputTokens\x88\x01\x01\x12(\n" +
 	"\routput_tokens\x18\x12 \x01(\x03H\x02R\foutputTokens\x88\x01\x01\x12)\n" +
-	"\x0ecache_hit_rate\x18\x13 \x01(\x01H\x03R\fcacheHitRate\x88\x01\x01B\x06\n" +
+	"\x0ecache_hit_rate\x18\x13 \x01(\x01H\x03R\fcacheHitRate\x88\x01\x01\x12\x1d\n" +
+	"\n" +
+	"price_name\x18\x14 \x01(\tR\tpriceName\x12\x1b\n" +
+	"\x06amount\x18\x15 \x01(\tH\x04R\x06amount\x88\x01\x01\x12)\n" +
+	"\x10billing_currency\x18\x16 \x01(\tR\x0fbillingCurrencyB\x06\n" +
 	"\x04_tpsB\x0f\n" +
 	"\r_input_tokensB\x10\n" +
 	"\x0e_output_tokensB\x11\n" +
-	"\x0f_cache_hit_rate\"O\n" +
+	"\x0f_cache_hit_rateB\t\n" +
+	"\a_amount\"O\n" +
 	"\tUsageHour\x12\x14\n" +
 	"\x05start\x18\x01 \x01(\x03R\x05start\x12\x14\n" +
 	"\x05count\x18\x02 \x01(\x03R\x05count\x12\x16\n" +
@@ -2287,17 +2327,19 @@ const file_clara_v1_observability_proto_rawDesc = "" +
 	"\n" +
 	"audit_days\x18\x03 \x01(\x05R\tauditDays\x12#\n" +
 	"\rrecord_bodies\x18\x04 \x01(\bR\frecordBodies\x12(\n" +
-	"\x10body_limit_bytes\x18\x05 \x01(\x03R\x0ebodyLimitBytes\"\xfc\x01\n" +
+	"\x10body_limit_bytes\x18\x05 \x01(\x03R\x0ebodyLimitBytes\"\xc0\x02\n" +
 	"\x16SetLogRetentionRequest\x12&\n" +
 	"\frequest_days\x18\x01 \x01(\x05H\x00R\vrequestDays\x88\x01\x01\x12(\n" +
 	"\rrequest_count\x18\x02 \x01(\x05H\x01R\frequestCount\x88\x01\x01\x12\"\n" +
 	"\n" +
 	"audit_days\x18\x03 \x01(\x05H\x02R\tauditDays\x88\x01\x01\x12(\n" +
-	"\rrecord_bodies\x18\x04 \x01(\bH\x03R\frecordBodies\x88\x01\x01B\x0f\n" +
+	"\rrecord_bodies\x18\x04 \x01(\bH\x03R\frecordBodies\x88\x01\x01\x12-\n" +
+	"\x10body_limit_bytes\x18\x05 \x01(\x03H\x04R\x0ebodyLimitBytes\x88\x01\x01B\x0f\n" +
 	"\r_request_daysB\x10\n" +
 	"\x0e_request_countB\r\n" +
 	"\v_audit_daysB\x10\n" +
-	"\x0e_record_bodies\"\x19\n" +
+	"\x0e_record_bodiesB\x13\n" +
+	"\x11_body_limit_bytes\"\x19\n" +
 	"\x17SetLogRetentionResponse\"G\n" +
 	"\x18ExportRequestLogsRequest\x12+\n" +
 	"\x06filter\x18\x01 \x01(\v2\x13.clara.v1.LogFilterR\x06filter\"1\n" +

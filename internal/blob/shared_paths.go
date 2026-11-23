@@ -137,6 +137,8 @@ func (s *Store) sharedFile(ctx context.Context, actor, id, name string, pinned b
 }
 
 func (s *Store) sharedReadVersion(ctx context.Context, actor, id, name string, pinned bool) ([]byte, string, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
 	entry, err := s.sharedFile(ctx, actor, id, name, pinned)
 	if err != nil {
 		return nil, "", err

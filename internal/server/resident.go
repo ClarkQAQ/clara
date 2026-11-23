@@ -7,6 +7,7 @@ import (
 	"clara-cloud/ent"
 	"clara-cloud/ent/agentcontext"
 	"clara-cloud/ent/claramessagereaction"
+	"clara-cloud/ent/contextoperation"
 	"clara-cloud/ent/message"
 	"clara-cloud/ent/residentagent"
 	"clara-cloud/ent/run"
@@ -35,17 +36,31 @@ func (s *Server) GetClara(ctx context.Context, req *connect.Request[v1.GetClaraR
 			return err
 		}
 		result.ContextVersion, result.State = working.Version, "idle"
-		if resident.Paused {
-			result.State = "paused"
+		stopping, err := tx.ContextOperation.Query().Where(contextoperation.ConversationIDEQ(c.ID), contextoperation.StateEQ(contextoperation.StateStopping)).Exist(ctx)
+		if err != nil {
+			return err
+		}
+		if stopping {
+			result.State = string(contextoperation.StateStopping)
 			return nil
 		}
+		if resident.Paused {
+			result.State = "paused"
+		}
 		active, err := tx.Run.Query().Where(run.ConversationIDEQ(c.ID), run.KindEQ(run.KindClara),
-			run.Or(run.StateIn(run.StateRunning, run.StateQueued), run.And(run.StateEQ(run.StateInterrupted), run.Acknowledged(false)))).
+			run.Or(run.StateIn(run.StateRunning, run.StateQueued, run.StateStopping), run.And(run.StateEQ(run.StateInterrupted), run.Acknowledged(false)))).
 			Select(run.FieldState).All(ctx)
 		if err != nil {
 			return err
 		}
 		for _, row := range active {
+			if row.State == run.StateStopping {
+				result.State = string(row.State)
+				break
+			}
+			if resident.Paused {
+				continue
+			}
 			if row.State == run.StateInterrupted {
 				result.State = "blocked"
 				break

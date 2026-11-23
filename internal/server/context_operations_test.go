@@ -37,7 +37,8 @@ func TestContextOperationsFollowTimelinePages(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	seedUserMessages(t, ctx, database.Message, chat.ID, "message-", "历史消息", 502, 0)
+	const messageCount = timelinePageSize + 2
+	seedUserMessages(t, ctx, database.Message, chat.ID, "message-", "历史消息", messageCount, 0)
 	for _, operation := range []struct {
 		key, id              string
 		action               contextoperation.Action
@@ -48,7 +49,7 @@ func TestContextOperationsFollowTimelinePages(t *testing.T) {
 		{"early-1", chat.ID, contextoperation.ActionCompress, contextoperation.StateCompleted, 2, 3, 4},
 		{"early-2", chat.ID, contextoperation.ActionFold, contextoperation.StateCompleted, 2, 5, 6},
 		{"boundary", chat.ID, contextoperation.ActionFold, contextoperation.StateCompleted, 3, 7, 8},
-		{"recent", chat.ID, contextoperation.ActionCompress, contextoperation.StateCompleted, 502, 9, 10},
+		{"recent", chat.ID, contextoperation.ActionCompress, contextoperation.StateCompleted, messageCount, 9, 10},
 		{"clara-live", clara.ID, contextoperation.ActionCompress, contextoperation.StateRunning, 0, 11, 0},
 	} {
 		if err := database.ContextOperation.Create().SetKey(operation.key).SetConversationID(operation.id).
@@ -73,7 +74,7 @@ func TestContextOperationsFollowTimelinePages(t *testing.T) {
 		return result
 	}
 	latest := read(0)
-	if len(latest.Messages) != 500 || !latest.HasOlder || !slices.Equal(ids(latest.ContextOperations), []string{"boundary", "recent"}) {
+	if len(latest.Messages) != timelinePageSize || !latest.HasOlder || !slices.Equal(ids(latest.ContextOperations), []string{"boundary", "recent"}) {
 		t.Fatalf("latest timeline: %d messages, operations %v", len(latest.Messages), ids(latest.ContextOperations))
 	}
 	early := read(latest.Messages[0].Sequence)

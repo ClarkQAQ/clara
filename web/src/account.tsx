@@ -50,7 +50,6 @@ export function AccountSettings({account, updateAccount, revokeCurrent, security
   }
 
   return <>
-    <p className="account-security-intro">管理登录邮箱、通行密钥和登录会话。</p>
     {notice && <p className={noticeError ? 'error account-security-notice' : 'account-security-notice'} role={noticeError ? 'alert' : 'status'}>{notice}</p>}
     <h2>账号资料</h2>
     <div className="setting-group">
@@ -67,17 +66,17 @@ export function AccountSettings({account, updateAccount, revokeCurrent, security
       {!methods.allowChanges && <p className="subtle account-security-notice">代登录会话只能查看登录方式和邮箱设置。</p>}
       <div className="setting-group">
         <div className="setting-row">
-          <span>通行密钥<small>使用设备解锁方式或硬件安全密钥登录。</small></span>
+          <span>通行密钥</span>
           <RowAction label="管理通行密钥" onClick={() => setManager('passkeys')}>
             {methods.passkeysEnabled || methods.passkeys.length ? `${methods.passkeys.length} 个` : '未启用'}
           </RowAction>
         </div>
         <div className="setting-row">
-          <span>密码<small>{methods.hasPassword ? '使用登录邮箱和密码登录。' : '此账号尚未设置密码。'}</small></span>
+          <span>密码{!methods.hasPassword && <small>尚未设置</small>}</span>
           {methods.hasPassword && <RowAction label="更改密码" disabled={!methods.allowChanges} onClick={() => setPassword(true)}>更改</RowAction>}
         </div>
         <div className="setting-row">
-          <span>第三方登录<small>管理可用于登录 Clara Cloud 的第三方账号。</small></span>
+          <span>第三方登录</span>
           <RowAction label="管理第三方登录" onClick={() => setManager('oidc')}>{methods.oidcIdentities.length} 个</RowAction>
         </div>
       </div>
@@ -87,7 +86,7 @@ export function AccountSettings({account, updateAccount, revokeCurrent, security
     <PanelStatus busy={sessions.busy} error={sessions.error} refresh={() => void sessions.refresh()} />
     {sessions.data && <div className="setting-group">
       <div className="setting-row">
-        <span>活动会话<small>查看当前会话和其他仍有效的登录会话。</small></span>
+        <span>活动会话</span>
         <RowAction label="管理活动会话" onClick={() => setManager('sessions')}>{sessions.data.sessions.length} 个</RowAction>
       </div>
     </div>}
@@ -213,9 +212,9 @@ function ModelAPIKeySettings({report}: {report: Report}) {
 
   const keyStatus = tail === undefined ? '正在读取密钥状态…' : tail === null ? '密钥状态读取失败' : tail ? '•••• ' + tail : '尚未生成密钥'
   return <>
-    <h2>模型 API 密钥</h2>
+    <h2>/v1 模型 API 密钥</h2>
     <div className="setting-group">
-      <div className="setting-row"><span>{keyStatus}<small>适用于 /v1 模型接口</small></span>
+      <div className="setting-row"><span>{keyStatus}</span>
         <button type="button" className="chip" disabled={tail === undefined || rotating} onClick={event => {
           if (tail === null) {
             void loadKey()

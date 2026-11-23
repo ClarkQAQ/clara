@@ -24,7 +24,7 @@ func (ContextOperation) Fields() []ent.Field {
 		field.String("conversation_id"),
 		field.String("turn_id").Default(""),
 		field.Enum("action").Values("compress", "fold"),
-		field.Enum("state").Values("running", "completed", "failed", "stopped", "interrupted"),
+		field.Enum("state").Values("running", "stopping", "completed", "failed", "stopped", "interrupted"),
 		field.Int64("after_message_sequence"),
 		field.Int64("started_at"),
 		field.Int64("finished_at").Default(0),
@@ -39,8 +39,8 @@ func (ContextOperation) Edges() []ent.Edge {
 
 func (ContextOperation) Indexes() []ent.Index {
 	return []ent.Index{
-		index.Fields("conversation_id").Unique().StorageKey("context_operations_manual_active").Annotations(entsql.IndexWhere("state = 'running' AND turn_id = ''")),
-		index.Fields("conversation_id", "turn_id").StorageKey("context_operations_active").Annotations(entsql.IndexWhere("state='running'")),
+		index.Fields("conversation_id").Unique().StorageKey("context_operations_manual_active").Annotations(entsql.IndexWhere("state IN ('running', 'stopping') AND turn_id = ''")),
+		index.Fields("conversation_id", "turn_id").StorageKey("context_operations_active").Annotations(entsql.IndexWhere("state IN ('running', 'stopping')")),
 		index.Fields("conversation_id", "after_message_sequence", "id").StorageKey("context_operations_timeline"),
 		index.Fields("key").Unique(),
 	}

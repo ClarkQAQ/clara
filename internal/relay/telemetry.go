@@ -18,13 +18,6 @@ func WithoutRequestBodyLogging(ctx context.Context) context.Context {
 	return context.WithValue(ctx, omitRequestBodies{}, true)
 }
 
-func (s *Service) BodyLimit() int {
-	if s.Config.RequestLogBodyLimitBytes > 0 {
-		return s.Config.RequestLogBodyLimitBytes
-	}
-	return requestlog.DefaultBodyLimit
-}
-
 const speedInterval = 5 * time.Second
 
 type speedWindow struct {

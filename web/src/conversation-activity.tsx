@@ -286,6 +286,7 @@ export function useConversationWorkspace(currentChat: string) {
 }
 
 export function conversationIndicator(activity?: ConversationActivity): ConversationIndicator | undefined {
+  if (activity?.state === 'stopping') return 'running'
   if (activity?.state === 'queued' || activity?.state === 'running' || activity?.state === 'waiting_for_input') return activity.state
   if (activity && activity.latestReplySequence > activity.readSequence) return 'unread'
 }

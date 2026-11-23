@@ -13,7 +13,7 @@ export const file_clara_v1_integrations: GenFile = /*@__PURE__*/
   fileDesc("ChtjbGFyYS92MS9pbnRlZ3JhdGlvbnMucHJvdG8SCGNsYXJhLnYxIo0CCgpBdXRvbWF0aW9uEgoKAmlkGAEgASgJEg0KBXRpdGxlGAIgASgJEhIKCmV4cHJlc3Npb24YAyABKAkSDgoGcHJvbXB0GAQgASgJEg8KB25leHRfYXQYBSABKAMSDwoHZW5hYmxlZBgGIAEoCBIvCgRjcm9uGAcgASgLMh8uY2xhcmEudjEuQXV0b21hdGlvbkNyb25UcmlnZ2VySAASMQoFaW5ib3gYCCABKAsyIC5jbGFyYS52MS5BdXRvbWF0aW9uSW5ib3hUcmlnZ2VySAASLwoEaW1hcBgJIAEoCzIfLmNsYXJhLnYxLkF1dG9tYXRpb25JbWFwVHJpZ2dlckgAQgkKB3RyaWdnZXIiKwoVQXV0b21hdGlvbkNyb25UcmlnZ2VyEhIKCmV4cHJlc3Npb24YASABKAkiGAoWQXV0b21hdGlvbkluYm94VHJpZ2dlciKUAQoVQXV0b21hdGlvbkltYXBUcmlnZ2VyEgwKBGhvc3QYASABKAkSDAoEcG9ydBgCIAEoDRIQCgh1c2VybmFtZRgDIAEoCRIPCgdtYWlsYm94GAQgASgJEhQKDGhhc19wYXNzd29yZBgFIAEoCBIXCg9sYXN0X2NoZWNrZWRfYXQYBiABKAMSDQoFZXJyb3IYByABKAki1gEKEUF1dG9tYXRpb25NZXNzYWdlEgoKAmlkGAEgASgJEgwKBGZyb20YAiABKAkSDwoHc3ViamVjdBgDIAEoCRIMCgRib2R5GAQgASgJEhAKCHJhd19qc29uGAUgASgJEhMKC3JlY2VpdmVkX2F0GAYgASgDEhEKCWRlbGl2ZXJlZBgHIAEoCBITCgtib2R5X3N0YXR1cxgIIAEoCRINCgV0b3BpYxgJIAEoCRITCgdyZWFkX2F0GAogASgDQgIYARIVCg1yZWFkX2J5X2NsYXJhGAsgASgIIkYKB0NoYW5uZWwSCgoCaWQYASABKAkSEAoIcGxhdGZvcm0YAiABKAkSDAoEcGVlchgDIAEoCRIPCgdlbmFibGVkGAQgASgIIjAKCkNoYW5uZWxCb3QSEAoIcGxhdGZvcm0YASABKAkSEAoIdXNlcm5hbWUYAiABKAkiGAoWTGlzdEF1dG9tYXRpb25zUmVxdWVzdCJEChdMaXN0QXV0b21hdGlvbnNSZXNwb25zZRIpCgthdXRvbWF0aW9ucxgBIAMoCzIULmNsYXJhLnYxLkF1dG9tYXRpb24iVwoUUHV0QXV0b21hdGlvblJlcXVlc3QSKAoKYXV0b21hdGlvbhgBIAEoCzIULmNsYXJhLnYxLkF1dG9tYXRpb24SFQoNaW1hcF9wYXNzd29yZBgCIAEoCSJWChVQdXRBdXRvbWF0aW9uUmVzcG9uc2USKAoKYXV0b21hdGlvbhgBIAEoCzIULmNsYXJhLnYxLkF1dG9tYXRpb24SEwoLaW5ib3hfdG9rZW4YAiABKAkiJQoXRGVsZXRlQXV0b21hdGlvblJlcXVlc3QSCgoCaWQYASABKAkiGgoYRGVsZXRlQXV0b21hdGlvblJlc3BvbnNlIkYKHUxpc3RBdXRvbWF0aW9uTWVzc2FnZXNSZXF1ZXN0EhUKDWF1dG9tYXRpb25faWQYASABKAkSDgoGYmVmb3JlGAIgASgDImQKHkxpc3RBdXRvbWF0aW9uTWVzc2FnZXNSZXNwb25zZRItCghtZXNzYWdlcxgBIAMoCzIbLmNsYXJhLnYxLkF1dG9tYXRpb25NZXNzYWdlEhMKC25leHRfYmVmb3JlGAIgASgDInYKG0FkZEF1dG9tYXRpb25NZXNzYWdlUmVxdWVzdBIVCg1hdXRvbWF0aW9uX2lkGAEgASgJEhIKCnJlcXVlc3RfaWQYAiABKAkSDwoHc3ViamVjdBgDIAEoCRINCgV0b3BpYxgEIAEoCRIMCgRib2R5GAUgASgJIjIKHEFkZEF1dG9tYXRpb25NZXNzYWdlUmVzcG9uc2USEgoKbWVzc2FnZV9pZBgBIAEoCSJNCiBNYXJrQXV0b21hdGlvbk1lc3NhZ2VSZWFkUmVxdWVzdBIVCg1hdXRvbWF0aW9uX2lkGAEgASgJEhIKCm1lc3NhZ2VfaWQYAiABKAkiIwohTWFya0F1dG9tYXRpb25NZXNzYWdlUmVhZFJlc3BvbnNlIksKHkRlbGV0ZUF1dG9tYXRpb25NZXNzYWdlUmVxdWVzdBIVCg1hdXRvbWF0aW9uX2lkGAEgASgJEhIKCm1lc3NhZ2VfaWQYAiABKAkiPQofRGVsZXRlQXV0b21hdGlvbk1lc3NhZ2VSZXNwb25zZRIaChJkZWxpdmVyeV9jYW5jZWxsZWQYASABKAgiRAoXUnVuQXV0b21hdGlvbk5vd1JlcXVlc3QSFQoNYXV0b21hdGlvbl9pZBgBIAEoCRISCgpyZXF1ZXN0X2lkGAIgASgJIiYKGFJ1bkF1dG9tYXRpb25Ob3dSZXNwb25zZRIKCgJpZBgBIAEoCSI3Ch5HZXRBdXRvbWF0aW9uSW5ib3hUb2tlblJlcXVlc3QSFQoNYXV0b21hdGlvbl9pZBgBIAEoCSIwCh9HZXRBdXRvbWF0aW9uSW5ib3hUb2tlblJlc3BvbnNlEg0KBXRva2VuGAEgASgJIjoKIVJvdGF0ZUF1dG9tYXRpb25JbmJveFRva2VuUmVxdWVzdBIVCg1hdXRvbWF0aW9uX2lkGAEgASgJIjMKIlJvdGF0ZUF1dG9tYXRpb25JbmJveFRva2VuUmVzcG9uc2USDQoFdG9rZW4YASABKAkiFQoTTGlzdENoYW5uZWxzUmVxdWVzdCJfChRMaXN0Q2hhbm5lbHNSZXNwb25zZRIjCghjaGFubmVscxgBIAMoCzIRLmNsYXJhLnYxLkNoYW5uZWwSIgoEYm90cxgCIAMoCzIULmNsYXJhLnYxLkNoYW5uZWxCb3QiSwoRUHV0Q2hhbm5lbFJlcXVlc3QSIgoHY2hhbm5lbBgBIAEoCzIRLmNsYXJhLnYxLkNoYW5uZWwSEgoKY3JlZGVudGlhbBgCIAEoCSI4ChJQdXRDaGFubmVsUmVzcG9uc2USIgoHY2hhbm5lbBgBIAEoCzIRLmNsYXJhLnYxLkNoYW5uZWwiIgoURGVsZXRlQ2hhbm5lbFJlcXVlc3QSCgoCaWQYASABKAkiFwoVRGVsZXRlQ2hhbm5lbFJlc3BvbnNlIi8KG0NyZWF0ZUNoYW5uZWxQYWlyaW5nUmVxdWVzdBIQCghwbGF0Zm9ybRgBIAEoCSJMChxDcmVhdGVDaGFubmVsUGFpcmluZ1Jlc3BvbnNlEgoKAmlkGAEgASgJEgwKBGNvZGUYAiABKAkSEgoKZXhwaXJlc19hdBgDIAEoAyIoChpDaGVja0NoYW5uZWxQYWlyaW5nUmVxdWVzdBIKCgJpZBgBIAEoCSItChtDaGVja0NoYW5uZWxQYWlyaW5nUmVzcG9uc2USDgoGc3RhdHVzGAEgASgJIhQKElN0YXJ0V2VDaGF0UmVxdWVzdCIuChNTdGFydFdlQ2hhdFJlc3BvbnNlEgoKAmlkGAEgASgJEgsKA3VybBgCIAEoCSI2ChJDaGVja1dlQ2hhdFJlcXVlc3QSCgoCaWQYASABKAkSFAoMdmVyaWZpY2F0aW9uGAIgASgJIiUKE0NoZWNrV2VDaGF0UmVzcG9uc2USDgoGc3RhdHVzGAEgASgJQitaKWNsYXJhLWNsb3VkL2ludGVybmFsL3JwYy9jbGFyYS92MTtjbGFyYXYxYgZwcm90bzM");
 
 /**
- * Automation 是向常驻 Clara 投递任务或消息的自动化规则。
+ * Automation 是向个人 Agent 投递任务或消息的自动化规则。
  *
  * @generated from message clara.v1.Automation
  */
@@ -40,7 +40,7 @@ export type Automation = Message<"clara.v1.Automation"> & {
   expression: string;
 
   /**
-   * 触发时交给 Clara 的任务指令。
+   * 触发时交给 个人 Agent 的任务指令。
    *
    * @generated from field: string prompt = 4;
    */
@@ -226,7 +226,7 @@ export type AutomationMessage = Message<"clara.v1.AutomationMessage"> & {
   subject: string;
 
   /**
-   * 可供 Clara 阅读的消息正文。
+   * 可供 个人 Agent 阅读的消息正文。
    *
    * @generated from field: string body = 4;
    */
@@ -247,7 +247,7 @@ export type AutomationMessage = Message<"clara.v1.AutomationMessage"> & {
   receivedAt: bigint;
 
   /**
-   * 关联自动化执行是否已投递到 Clara 的事件收件箱。
+   * 关联自动化执行是否已投递到 个人 Agent 的事件收件箱。
    *
    * @generated from field: bool delivered = 7;
    */
@@ -276,7 +276,7 @@ export type AutomationMessage = Message<"clara.v1.AutomationMessage"> & {
   readAt: bigint;
 
   /**
-   * Clara 是否已将该消息读入执行检查点。
+   * 个人 Agent 是否已将该消息读入执行检查点。
    *
    * @generated from field: bool read_by_clara = 11;
    */
@@ -692,7 +692,7 @@ export const DeleteAutomationMessageRequestSchema: GenMessage<DeleteAutomationMe
  */
 export type DeleteAutomationMessageResponse = Message<"clara.v1.DeleteAutomationMessageResponse"> & {
   /**
-   * 为 true 时表示尚未投递到 Clara 事件收件箱的关联执行已取消。
+   * 为 true 时表示尚未投递到 个人 Agent 事件收件箱的关联执行已取消。
    *
    * @generated from field: bool delivery_cancelled = 1;
    */

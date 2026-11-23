@@ -3,6 +3,7 @@ import { Send, MessageCircle, MessagesSquare } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
 import { api } from './api'
 import { errorMessage, isFormError } from './errors'
+import { usePersonalAgentName } from './personal-agent-name'
 import type { Channel, ChannelBot, CreateChannelPairingResponse } from './rpc/clara/v1/integrations_pb'
 
 type Report = (error:unknown) => void
@@ -23,6 +24,7 @@ function ChannelPairing({platform, bot, loading, onPaired}: {
   onPaired:()=>Promise<void>
 }) {
   const label = channelLabel(platform)
+  const personalAgentName = usePersonalAgentName()
   const [pairing, setPairing] = useState<CreateChannelPairingResponse>()
   const [checked, setChecked] = useState<{id:string;status:string}>()
   const [now, setNow] = useState(Date.now)
@@ -118,7 +120,7 @@ function ChannelPairing({platform, bot, loading, onPaired}: {
       </div>
       <p className="subtle">
         {platform === 'telegram' ? <>在群里发送 <code>/pair{username || '@机器人用户名'} {pairing.code}</code>。</> : '在群里请先 @机器人，再发送配对码。'}
-        群成员可以触发 Clara，回复在群内可见。
+        群成员可以触发 {personalAgentName}，回复在群内可见。
       </p>
     </>}
     <p className={status === 'expired' ? 'subtle' : undefined} role="status">
@@ -229,7 +231,7 @@ export function ChannelBindings({report,initialPlatform,onChannelsChange}: {
       </div> : <ChannelPairing key={platform} platform={platform} bot={bots?.find(bot => bot.platform === platform)}
         loading={bots === undefined} onPaired={refreshChannels} />)}
       {platform==='wechat' && !qr && <div className="contact-wechat">
-        <MessageCircle /><p>连接微信，随时开始聊天</p><span className="subtle">扫描二维码后在微信中确认绑定。</span>
+        <MessageCircle aria-hidden="true" />
         <button className="primary" onClick={() => void api.startWeChat({}).then(value => {setQRState('');setQR(value)}).catch(reportError)}>连接微信</button>
       </div>}
       {qr && <div className="setting-row channel-qr">

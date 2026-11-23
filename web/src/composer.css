@@ -4,6 +4,9 @@
 .clara-avatar[data-image='true']::after {
   display: none;
 }
+.clara-avatar[data-transparent='true'] {
+  background: transparent;
+}
 .clara-avatar[data-face='true'] {
   overflow: visible;
   background: transparent;
@@ -114,17 +117,20 @@
   background: var(--control);
 }
 .composer-action svg {
+  flex: none;
   width: 1.3rem;
   height: 1.3rem;
   color: var(--muted);
 }
 .composer-action-name {
   min-width: 0;
-  max-width: 55%;
-  flex-shrink: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.composer-action-name:not(:last-child) {
+  max-width: 55%;
+  flex-shrink: 0;
 }
 .composer-action-description {
   min-width: 0;
@@ -235,7 +241,12 @@
   line-height: 1.5;
 }
 .composer:focus-within { border-color: var(--edge); }
+.composer[data-file-drag='true'] { border-color: var(--accent); }
 .composer textarea::placeholder { color: var(--muted); }
+.composer-upload-status {
+  align-self: center;
+  color: var(--muted);
+}
 
 .composer-tools {
   display: flex;
@@ -277,6 +288,25 @@
   height: 36px;
   background: var(--accent);
 }
+.composer .send[data-stopping='true']:disabled {
+  background: var(--control);
+  color: var(--muted);
+  opacity: 1;
+}
+[data-reduced-motion='false'] .composer .send[data-stopping='true'] svg {
+  animation: composer-stop-spin .8s linear infinite;
+}
+@keyframes composer-stop-spin {
+  to { transform: rotate(360deg); }
+}
+.composer-stop-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 .composer-queue {
   position: relative;
   margin: 0 13px -18px;
@@ -291,9 +321,10 @@
   overscroll-behavior: contain;
 }
 .queue-item {
+  --queue-item-gap: 8px;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--queue-item-gap);
   min-height: 48px;
   padding: 6px 12px;
 }
@@ -384,7 +415,7 @@
     margin-inline: 7px;
   }
   .queue-item {
-    gap: 4px;
+    --queue-item-gap: 4px;
     padding-inline: 8px;
   }
   .queue-paused {

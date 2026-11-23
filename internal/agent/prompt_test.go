@@ -183,8 +183,8 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 				t.Fatal("agent did not switch to common file tools")
 			}
 			if test.plan {
-				requirePromptText(t, policy, "# Plan Mode", "# Structured questions", "Clara Cloud displays approval controls",
-					"Clara Cloud offers the implementation choices in the chat interface", "read-only filesystem access")
+				requirePromptText(t, policy, "# Plan Mode", "# Structured questions", "The chat interface displays approval controls",
+					"The chat interface offers the implementation choices", "read-only filesystem access")
 				if strings.Contains(policy, "# Anchored file edits") || strings.Contains(policy, "# Coding workflow") ||
 					strings.Contains(policy, "The terminal offers the implementation choices") || promptTool(call, "exec_command") ||
 					promptTool(call, "edit") || promptTool(call, "write") || promptTool(call, "spawn_agent") ||
@@ -215,7 +215,10 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 				if strings.Contains(policy, "Web already shows the callback card") {
 					t.Fatal("resident prompt assumes the user can see delegation callbacks")
 				}
-				requirePromptText(t, context, memory, `Clara's configured display name is "Prompt {{.TitleIsData}} \"quote\"".`)
+				requirePromptText(t, policy, `Your current name as the personal Agent is "Prompt {{.TitleIsData}} \"quote\"".`)
+				if strings.Contains(context, promptJSON(title)) {
+					t.Fatal("personal Agent name was duplicated in user context")
+				}
 				for _, absent := range []string{prompt.Default("base"), "# Coding workflow", "# Long-running goal", "# Plan Mode", "<collaboration_mode>"} {
 					if strings.Contains(policy, absent) {
 						t.Errorf("resident prompt included ordinary Agent policy %q", absent)
@@ -240,6 +243,9 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 					}
 				}
 			} else {
+				if strings.Contains(policy, "## Your configured name") {
+					t.Fatal("conversation Agent received personal Agent identity")
+				}
 				if !strings.HasPrefix(policy, prompt.Default("base")) {
 					t.Fatal("ordinary Agent lost the full Clara Code base")
 				}
@@ -275,7 +281,11 @@ func TestClaraPromptDropsSharedInstructionsFromSavedWindow(t *testing.T) {
 	if err := service.Blobs.Scope(blob.Instructions).Write(ctx, "one", blob.InstructionsPath, []byte(formerRules), 0600, false, true); err != nil {
 		t.Fatal(err)
 	}
-	j := job{account: "one", kind: "clara"}
+	resident, err := service.Clara.Ensure(ctx, "one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	j := job{account: "one", conversation: resident.ID, kind: "clara"}
 	tools, cwd := service.assembleTools(j)
 	current, err := service.modelPrompt(ctx, j, residentRole, cwd(), tools, nil)
 	if err != nil {
@@ -284,7 +294,7 @@ func TestClaraPromptDropsSharedInstructionsFromSavedWindow(t *testing.T) {
 	legacy := slices.Clone(current.fragments)
 	for i, fragment := range legacy {
 		if fragment.Kind == "permissions_instructions" {
-			legacy[i].Text = strings.Replace(fragment.Text, "Clara's account-level instructions", "global instructions", 1)
+			legacy[i].Text = strings.Replace(fragment.Text, "the personal Agent's account-level instructions", "global instructions", 1)
 		}
 	}
 	legacy = append(legacy, requestContext("workspace_instructions", "local://"+agentfs.InstructionsPath, "local:///mnt", formerRules))

@@ -103,7 +103,7 @@ func (p *Passkeys) ForOrigin(origin string) *PasskeyOrigin {
 	web, err := webauthn.New(&webauthn.Config{
 		RPID:                  rpID,
 		RPOrigins:             []string{origin},
-		RPDisplayName:         "Clara Cloud",
+		RPDisplayName:         "Clara",
 		AttestationPreference: protocol.PreferNoAttestation,
 		Timeouts:              webauthn.TimeoutsConfig{Login: timeout, Registration: timeout},
 	})

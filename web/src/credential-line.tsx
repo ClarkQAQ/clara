@@ -50,7 +50,7 @@ export function CredentialLine({kind,draft,change,remove,reveal,lockedName=false
         <span className="credential-name" title={draft.name}>{draft.name}</span>}
       {editing?
         <input aria-label={kind+'值'} type={visible?'text':'password'} value={draft.value??storedValue??''} spellCheck={false} autoComplete="off"
-          placeholder={reveal?'已保存，留空保留':'输入'+kind+'值'}
+          placeholder={reveal ? '已有保存值' : undefined}
           onChange={event=>change({...draft,value:event.target.value,enabled:kind==='密钥' && event.target.value===''?false:draft.enabled})} />:
         <input className="credential-preview" data-visible={visible}
           aria-label={visible?'已保存的'+kind+'值':hasValue?'值已隐藏':'尚未设置'} tabIndex={visible?0:-1}

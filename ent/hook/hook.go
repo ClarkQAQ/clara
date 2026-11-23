@@ -128,6 +128,66 @@ func (f AutomationRunFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Valu
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.AutomationRunMutation", m)
 }
 
+// The BillingAdjustmentFunc type is an adapter to allow the use of ordinary
+// function as BillingAdjustment mutator.
+type BillingAdjustmentFunc func(context.Context, *ent.BillingAdjustmentMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f BillingAdjustmentFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.BillingAdjustmentMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.BillingAdjustmentMutation", m)
+}
+
+// The BillingChargeFunc type is an adapter to allow the use of ordinary
+// function as BillingCharge mutator.
+type BillingChargeFunc func(context.Context, *ent.BillingChargeMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f BillingChargeFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.BillingChargeMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.BillingChargeMutation", m)
+}
+
+// The BillingReservationFunc type is an adapter to allow the use of ordinary
+// function as BillingReservation mutator.
+type BillingReservationFunc func(context.Context, *ent.BillingReservationMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f BillingReservationFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.BillingReservationMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.BillingReservationMutation", m)
+}
+
+// The BillingSubscriptionFunc type is an adapter to allow the use of ordinary
+// function as BillingSubscription mutator.
+type BillingSubscriptionFunc func(context.Context, *ent.BillingSubscriptionMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f BillingSubscriptionFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.BillingSubscriptionMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.BillingSubscriptionMutation", m)
+}
+
+// The BillingWindowFunc type is an adapter to allow the use of ordinary
+// function as BillingWindow mutator.
+type BillingWindowFunc func(context.Context, *ent.BillingWindowMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f BillingWindowFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.BillingWindowMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.BillingWindowMutation", m)
+}
+
 // The BlobFunc type is an adapter to allow the use of ordinary
 // function as Blob mutator.
 type BlobFunc func(context.Context, *ent.BlobMutation) (ent.Value, error)
@@ -618,6 +678,18 @@ func (f RunFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) 
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.RunMutation", m)
+}
+
+// The RuntimeSettingFunc type is an adapter to allow the use of ordinary
+// function as RuntimeSetting mutator.
+type RuntimeSettingFunc func(context.Context, *ent.RuntimeSettingMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f RuntimeSettingFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.RuntimeSettingMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.RuntimeSettingMutation", m)
 }
 
 // The SSHKeyFunc type is an adapter to allow the use of ordinary

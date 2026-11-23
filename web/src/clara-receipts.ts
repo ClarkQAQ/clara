@@ -1,7 +1,8 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
+import { isActiveTurn } from './agent-execution'
 import type { ChatMessage, MessageQueue, Turn } from './rpc/clara/v1/conversations_pb'
 
-type ReceiptText = '已送达' | '已读'
+export type ReceiptText = '已送达' | '已读'
 type Receipt = { text?: ReceiptText; until: number; missingUntil?: number; earlierReply?: bigint }
 type VisibleReceipt = { text: ReceiptText; queued: boolean }
 type ReceiptSession = { pending: Map<string, Receipt>; timer?: number }
@@ -46,7 +47,7 @@ export function useClaraReceipts(active: boolean, connectionEpoch: number, messa
         receipt.missingUntil = undefined
         if (message && !queued) {
           const turn = turns.find(turn => turn.id === message.turnId)
-          if ((turn && turn.state !== 'queued' && turn.state !== 'running') || hasReply(message, messages, receipt)) {
+          if ((turn && !isActiveTurn(turn)) || hasReply(message, messages, receipt)) {
             current.pending.delete(id)
             continue
           }

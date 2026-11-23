@@ -21,7 +21,6 @@ import (
 	"clara-cloud/ent/run"
 	"clara-cloud/ent/submission"
 	"clara-cloud/ent/turninput"
-	"clara-cloud/internal/agent/prompts"
 	"clara-cloud/internal/agentfs"
 	"clara-cloud/internal/blob"
 	"clara-cloud/internal/db/entstore"
@@ -38,6 +37,7 @@ type job struct {
 	modelAlias, effort, retiredMode               string
 	plan, temporary                               bool
 	project                                       *projectWorkspace
+	researchCleanup                               *researchTaskCleanup
 }
 
 func (j job) inPlanMode() bool { return j.kind == "ordinary" && j.plan }
@@ -55,6 +55,7 @@ type checkpoint struct {
 	Staged           []model.Message
 	Results          map[string]model.Message
 	Effects          map[string]bool
+	ReadCalls        map[string]bool
 	Final            string
 	Complete         bool
 	ReplyReminderFor int64 `json:",omitempty"`
@@ -80,7 +81,7 @@ func (s *Service) run(ctx context.Context, j job) error {
 	return s.execute(ctx, j, s.stream, nil)
 }
 
-func (s *Service) execute(ctx context.Context, j job, stream func(context.Context, job, *checkpoint, model.LanguageModel) error, checkCompletion func(context.Context, job, *checkpoint) error) error {
+func (s *Service) execute(ctx context.Context, j job, stream func(context.Context, job, *checkpoint, model.LanguageModel) error, checkCompletion func(context.Context, job, *checkpoint) error) (runErr error) {
 	ctx = logging.WithRunID(ctx, j.turn)
 	state, err := s.begin(ctx, j)
 	if err != nil {
@@ -88,6 +89,10 @@ func (s *Service) execute(ctx context.Context, j job, stream func(context.Contex
 	}
 	if state == nil {
 		return nil
+	}
+	if !j.inPlanMode() {
+		j.researchCleanup = newResearchTaskCleanup(ctx)
+		defer func() { j.researchCleanup.finish(ctx, runErr) }()
 	}
 	j.temporary = j.temporary || state.Temporary
 	if j.temporary {
@@ -204,7 +209,7 @@ func (s *Service) begin(ctx context.Context, j job) (*checkpoint, error) {
 		if err != nil {
 			return err
 		}
-		current, err := tx.Run.Query().Where(run.IDEQ(j.turn), run.ConversationIDEQ(j.conversation), activeRunState()).
+		current, err := tx.Run.Query().Where(run.IDEQ(j.turn), run.ConversationIDEQ(j.conversation), dispatchableRunState()).
 			WithResidentRetiredRuns().Only(ctx)
 		if ent.IsNotFound(err) {
 			return nil
@@ -283,67 +288,12 @@ func readRunCheckpoint(ctx context.Context, client *ent.Client, owner string, ra
 	if err != nil {
 		return nil, err
 	}
+	state.History = pairedProviderTools(state.History)
 	state.ContextVersion, state.PromptWindow = working.Version, working.PromptWindow
 	return state, nil
 }
 
-var (
-	toolNotDispatched  = prompts.MustRender("tool-not-dispatched", nil)
-	toolOutcomeUnknown = prompts.MustRender("tool-outcome-unknown", nil)
-)
-
-func (state *checkpoint) recoverPending() bool {
-	var toolResults model.Message
-	toolResults.Role = model.MessageRoleTool
-	unknown, hasCalls := false, false
-	for _, message := range state.Staged {
-		for _, part := range message.Content {
-			call, ok := model.AsMessagePart[model.ToolCallPart](part)
-			if !ok || call.ProviderExecuted {
-				continue
-			}
-			hasCalls = true
-			if result, exists := state.Results[call.ToolCallID]; exists {
-				toolResults.Content = append(toolResults.Content, result.Content...)
-				continue
-			}
-			detail := toolNotDispatched
-			if state.Effects[call.ToolCallID] {
-				unknown = true
-				detail = toolOutcomeUnknown
-			}
-			toolResults.Content = append(toolResults.Content, model.ToolResultPart{ToolCallID: call.ToolCallID,
-				Output: model.ToolResultOutputContentError{Error: errors.New(detail)}})
-		}
-	}
-	if hasCalls && (len(state.Results) > 0 || unknown) {
-		state.History = append(state.History, state.Staged...)
-		state.History = append(state.History, toolResults)
-	} else if len(state.Staged) > 0 && !hasCalls && state.StagedFinal {
-		state.Final = ""
-		// The model finished a text-only step before the step checkpoint.
-		for _, message := range state.Staged {
-			for _, part := range message.Content {
-				if text, ok := model.AsMessagePart[model.TextPart](part); ok {
-					state.Final += text.Text
-				}
-			}
-		}
-		if state.Final != "" {
-			state.History = append(state.History, state.Staged...)
-			state.Complete = true
-		}
-	}
-	state.Staged, state.Results, state.Effects, state.StagedFinal = nil, nil, nil, false
-	return unknown
-}
-
-func writeCheckpoint(ctx context.Context, store *entstore.Store, tx *ent.Tx, j job, state *checkpoint) (err error) {
-	defer func() {
-		if err != nil && !errors.Is(err, context.Canceled) {
-			err = &checkpointError{cause: err}
-		}
-	}()
+func marshalCheckpoint(state *checkpoint) (checkpoint, []byte, error) {
 	persisted := *state
 	persisted.ContextVersion++
 	persisted.History = redactKnowledgeCalls(state.History, state.PrivateToolCalls)
@@ -355,15 +305,32 @@ func writeCheckpoint(ctx context.Context, store *entstore.Store, tx *ent.Tx, j j
 	}
 	raw, err := json.Marshal(&persisted)
 	if err != nil {
-		return err
+		return persisted, nil, err
 	}
 	if len(raw) > core.MaxStateBytes || len(state.PromptWindow) > core.MaxContextStateBytes {
-		return errAgentContextLimit
+		return persisted, nil, errAgentContextLimit
+	}
+	return persisted, raw, nil
+}
+
+func writeCheckpoint(ctx context.Context, store *entstore.Store, tx *ent.Tx, j job, state *checkpoint) error {
+	return writeCheckpointForState(ctx, store, tx, j, state, run.StateRunning)
+}
+
+func writeCheckpointForState(ctx context.Context, store *entstore.Store, tx *ent.Tx, j job, state *checkpoint, expected run.State) (err error) {
+	defer func() {
+		if err != nil && !errors.Is(err, context.Canceled) {
+			err = &checkpointError{cause: err}
+		}
+	}()
+	persisted, raw, err := marshalCheckpoint(state)
+	if err != nil {
+		return err
 	}
 	if _, err := store.LockConversation(ctx, tx, j.conversation); err != nil {
 		return err
 	}
-	count, err := tx.Run.Update().Where(run.IDEQ(j.turn), run.ConversationIDEQ(j.conversation), run.StateEQ(run.StateRunning)).
+	count, err := tx.Run.Update().Where(run.IDEQ(j.turn), run.ConversationIDEQ(j.conversation), run.StateEQ(expected)).
 		SetCheckpoint(raw).Save(ctx)
 	if err != nil {
 		return err
@@ -662,7 +629,7 @@ func (s *Service) assembleTools(j job) ([]tool.Tool, func() string) {
 		tools = append(tools, s.sendFileTool(j, cwd))
 	}
 	tools = append(tools, s.faceExpressionTool(j))
-	if s.Speech != nil && s.Speech.Enabled() {
+	if s.SpeechClient().Enabled() {
 		tools = append(tools, s.speechTool(j))
 	}
 	plan := persistentPlan{s: s, j: j}
@@ -691,8 +658,12 @@ func (s *Service) appendRunTools(ctx context.Context, j job, tools []tool.Tool, 
 	}
 	tools = append(tools, editor.tools(language)...)
 	if !j.inPlanMode() {
+		closeAgent := tool.CloseAgent(tasks)
+		if j.researchCleanup != nil {
+			closeAgent = j.researchCleanup.closeAgent(tasks)
+		}
 		tools = append(tools, tool.SpawnAgent(tasks), tool.RunTask(tasks), tool.SendMessage(tasks), tool.FollowupTask(tasks),
-			tool.WaitAgent(tasks), tool.ListAgents(tasks), tool.CloseAgent(tasks), tool.InterruptAgent(tasks))
+			tool.WaitAgent(tasks), tool.ListAgents(tasks), closeAgent, tool.InterruptAgent(tasks))
 	}
 	return tools
 }
@@ -805,9 +776,20 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 				return s.emitRunning(ctx, j, "task", info.Name+" · "+info.Status)
 			}})
 		defer func() {
-			cleanup, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			wait := ctx
+			if j.researchCleanup == nil {
+				wait = context.WithoutCancel(ctx)
+			}
+			cleanup, cancel := context.WithTimeout(wait, 5*time.Second)
 			defer cancel()
-			_ = tasks.Close(cleanup)
+			if j.researchCleanup == nil {
+				_ = tasks.Close(cleanup)
+				return
+			}
+			closeTaskScope := func(cleanup context.Context) (tool.Result, error) {
+				return tool.Result{}, tasks.Close(cleanup)
+			}
+			_, _ = j.researchCleanup.run(cleanup, closeTaskScope)
 		}()
 	}
 	tools = s.appendRunTools(ctx, j, tools, language, editor, tasks, &stepUsage)
@@ -836,12 +818,12 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			if steeringErr != nil {
 				return ctx, core.PrepareStepResult{}, steeringErr
 			}
-			if s.QuotaTokensPerMonth > 0 {
+			if limit := s.Limits().QuotaTokensPerMonth; limit > 0 {
 				used, err := monthUsage(ctx, s.DB.Client, j.account)
 				if err != nil {
 					return ctx, core.PrepareStepResult{}, err
 				}
-				if used >= s.QuotaTokensPerMonth {
+				if used >= limit {
 					return ctx, core.PrepareStepResult{}, ErrTokenQuota
 				}
 			}
@@ -971,10 +953,25 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			return nil
 		},
 		OnModelMessages: func(messages []model.Message) error {
+			messages = pairedProviderTools(messages)
+			readTools := make(map[string]bool)
+			for _, item := range currentPrompt.tools {
+				info := item.Info()
+				if info.Effect == tool.EffectRead {
+					readTools[info.Name] = true
+				}
+			}
+			state.ReadCalls = make(map[string]bool)
 			for _, message := range messages {
 				for _, part := range message.Content {
 					call, ok := model.AsMessagePart[model.ToolCallPart](part)
-					if !ok || !workspaceToolName(call.ToolName) {
+					if !ok || call.ProviderExecuted {
+						continue
+					}
+					if readTools[call.ToolName] {
+						state.ReadCalls[call.ToolCallID] = true
+					}
+					if !workspaceToolName(call.ToolName) {
 						continue
 					}
 					if state.Knowledge || workspacePrivateInput(call.ToolName, call.Input, cwd(), workspaceRoot(j.project)) {
@@ -1052,7 +1049,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			if j.inPlanMode() {
 				return tool.PlanOnly(toolCtx, info, call)
 			}
-			if info.Effect == tool.EffectRead || info.Name == questionToolName || info.Name == "compress_context" || info.Name == "fold_context" ||
+			if info.Effect == tool.EffectRead || localTaskTool(info.Name) || info.Name == questionToolName || info.Name == "compress_context" || info.Name == "fold_context" ||
 				(info.Name == faceExpressionToolName && info.Effect == tool.EffectInteraction) {
 				return nil
 			}
@@ -1060,6 +1057,9 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			return s.save(ctx, j, state)
 		},
 		OnToolResult: func(result model.ToolResultContent) error {
+			if result.ProviderExecuted {
+				return nil
+			}
 			if result.ToolName == questionToolName && result.ClientMetadata == pendingQuestionResult {
 				return errQuestionPending
 			}
@@ -1073,9 +1073,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 				state.PrivateToolCalls[result.ToolCallID] = true
 				state.Knowledge = true
 			}
-			state.Results[result.ToolCallID] = model.Message{Role: model.MessageRoleTool, Content: []model.MessagePart{
-				model.ToolResultPart{ToolCallID: result.ToolCallID, Output: result.Result, ClientMetadata: result.ClientMetadata},
-			}}
+			state.saveToolResult(model.ToolResultPart{ToolCallID: result.ToolCallID, Output: result.Result, ClientMetadata: result.ClientMetadata})
 			if result.ToolName == finishSilentlyToolName && result.StopTurn {
 				// Checkpoint completion with the result so a restart can finish the run.
 				state.Complete, state.Final = true, ""
@@ -1091,12 +1089,12 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			return s.save(ctx, j, state)
 		},
 		OnStepFinish: func(step core.StepResult) error {
-			messages := step.Messages
+			messages := pairedProviderTools(step.Messages)
 			if state.Knowledge {
 				messages = redactKnowledgeReasoning(messages, 0)
 			}
 			state.History = append(state.History, messages...)
-			state.Staged, state.Results, state.Effects, state.StagedFinal = nil, nil, nil, false
+			state.clearStaged()
 			var text strings.Builder
 			for _, part := range step.Content {
 				if value, ok := model.AsContentType[model.TextContent](part); ok {
@@ -1189,7 +1187,11 @@ func (s *Service) finish(ctx context.Context, j job, state *checkpoint, status, 
 }
 
 func finishTurn(ctx context.Context, store *entstore.Store, tx *ent.Tx, j job, state *checkpoint, status, detail string) error {
-	if err := writeCheckpoint(ctx, store, tx, j, state); err != nil {
+	return finishTurnForState(ctx, store, tx, j, state, status, detail, run.StateRunning)
+}
+
+func finishTurnForState(ctx context.Context, store *entstore.Store, tx *ent.Tx, j job, state *checkpoint, status, detail string, expected run.State) error {
+	if err := writeCheckpointForState(ctx, store, tx, j, state, expected); err != nil {
 		return err
 	}
 	operationStatus := status

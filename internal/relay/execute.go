@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"clara-cloud/ent"
+	"clara-cloud/internal/billing"
 	"clara-cloud/internal/requestlog"
 	corerelay "clara-code/pkg/model/relay"
 )
@@ -45,7 +46,12 @@ func (s *Service) destination(ctx context.Context, candidate Candidate, family s
 		out.upstream = corerelay.Upstream{BaseURL: baseURL(s.Config.ModelEndpoint), APIKey: s.Config.ModelAPIKey, Protocol: corerelay.Protocol(protocol), Model: candidate.Model}
 		return out, nil
 	}
-	channel, secrets, err := s.channel(ctx, s.DB.Client, candidate.ChannelID)
+	snapshot, err := s.cachedChannel(ctx, candidate.ChannelID)
+	if err != nil {
+		return out, err
+	}
+	channel := snapshot.config
+	secrets, err := s.decryptChannelCredentials(candidate.ChannelID, snapshot.ciphertext)
 	if err != nil {
 		return out, err
 	}
@@ -135,12 +141,14 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 		protocol = "responses.websocket"
 	}
 	var value Model
+	var effectivePrice *Price
 	var price json.RawMessage
 	if valid {
 		value, err = s.model(ctx, alias, internal)
 		if value.Price != nil {
-			current := *value.Price
+			current := value.Price.effectiveAt(started)
 			current.Currency = s.Config.BillingCurrency
+			effectivePrice = &current
 			price, _ = json.Marshal(current)
 		}
 	}
@@ -149,11 +157,8 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 		recordAlias = ""
 	}
 	accountName := ""
-	if identity, lookupErr := s.DB.Account.Get(ctx, account); lookupErr == nil {
-		accountName = identity.DisplayName
-		if accountName == "" {
-			accountName = identity.Email
-		}
+	if identity, lookupErr := s.DB.AccountProfile(ctx, account); lookupErr == nil {
+		accountName = identity.Label()
 	}
 	input := requestlog.Body{Data: raw, Format: r.Header.Get("Content-Type"), State: "saved"}
 	if input.Format == "" {
@@ -170,24 +175,36 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 	if socketOut != nil {
 		input = requestlog.Body{Data: socketOut.input, Format: "application/json", State: "saved"}
 	}
-	bodyLimit := s.BodyLimit()
 	omitBodies := ctx.Value(omitRequestBodies{}) != nil
-	if omitBodies {
-		bodyLimit = 0
-	}
-	logID, capturing, logErr := s.logs.StartObserved(ctx, requestlog.Entry{
+	entry := requestlog.Entry{
 		Account: account, AccountName: accountName, Alias: recordAlias, Protocol: protocol, InboundProtocol: family,
 		Started: startedAt, PriceVersion: value.PriceVersion, Price: price,
-	}, input, bodyLimit)
+	}
+	if valid && err == nil {
+		entry.BillingCurrency = s.Config.BillingCurrency
+	}
+	if effectivePrice != nil {
+		entry.PriceName = effectivePrice.Name
+	}
+	var wallet *billing.Service
+	var logID int64
+	var bodyLimit int
+	var logErr error
+	if effectivePrice != nil && effectivePrice.positive() && err == nil && len(value.Candidates) > 0 {
+		wallet = &billing.Service{DB: s.DB, Currency: effectivePrice.Currency}
+		logID, bodyLimit, logErr = s.logs.StartBilled(ctx, entry, input, !omitBodies, *wallet)
+	} else {
+		logID, bodyLimit, logErr = s.logs.StartObserved(ctx, entry, input, !omitBodies)
+	}
 	logger := s.Log.With("protocol", protocol, "model_alias", value.ID)
 	if logID != 0 {
 		logger = logger.With("request_log_id", logID)
 	}
-	if logErr != nil {
+	if logErr != nil && !errors.Is(logErr, billing.ErrInsufficient) {
 		logger.WarnContext(ctx, "model request log start failed", "error_type", fmt.Sprintf("%T", logErr))
 	}
 	var captured *requestlog.Capture
-	if capturing {
+	if bodyLimit > 0 {
 		captured = requestlog.NewCapture(true, bodyLimit)
 		if socketOut != nil {
 			socketOut.capture = captured
@@ -262,10 +279,26 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 			body := captured.Body(format)
 			output = &body
 		}
-		done, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
-		defer cancel()
-		if err := s.logs.FinishObserved(done, logID, state, status, attempts, usage, successful, tps, output); err != nil {
-			logger.WarnContext(done, "model request log finish failed", "error_type", fmt.Sprintf("%T", err))
+		var amount *string
+		if state == "succeeded" {
+			if effectivePrice != nil {
+				amount = effectivePrice.amount(usage)
+			} else {
+				zero := "0"
+				amount = &zero
+			}
+		}
+		finalize := func() error {
+			done, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+			defer cancel()
+			return s.logs.FinishPriced(done, logID, state, status, attempts, usage, successful, tps, output, amount, wallet)
+		}
+		finishErr := finalize()
+		if finishErr != nil && wallet != nil && !errors.Is(finishErr, billing.ErrCurrency) && !errors.Is(finishErr, billing.ErrInvalid) {
+			finishErr = finalize()
+		}
+		if finishErr != nil {
+			logger.WarnContext(context.WithoutCancel(ctx), "model request log finish failed", "error_type", fmt.Sprintf("%T", finishErr))
 		}
 	}()
 	persistAttempts := func(values []requestlog.Attempt) {
@@ -306,6 +339,14 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 	}
 	if len(value.Candidates) == 0 {
 		fail(503, "upstream_unavailable", "模型未配置上游")
+		return
+	}
+	if wallet != nil && logErr != nil {
+		if errors.Is(logErr, billing.ErrInsufficient) {
+			fail(http.StatusPaymentRequired, "insufficient_credit", "可用额度和余额不足")
+		} else {
+			fail(http.StatusServiceUnavailable, "billing_unavailable", "暂时无法确认计费，请稍后重试")
+		}
 		return
 	}
 	var prevID string
@@ -403,6 +444,9 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 			}
 		}
 		tap := newAttemptWriter(w, alias)
+		if wallet != nil && family == "completions" && native && streaming {
+			tap.hideBillingUsage = requestBillingUsage(body)
+		}
 		if internal && family == "responses" {
 			if capture, ok := ctx.Value(reasoningKey{}).(*ReasoningCapture); ok {
 				tap.reasoning = &responseReasoning{
@@ -487,6 +531,25 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 		}
 		return
 	}
+}
+
+func requestBillingUsage(body map[string]json.RawMessage) bool {
+	var options map[string]json.RawMessage
+	if raw := body["stream_options"]; len(raw) > 0 && json.Unmarshal(raw, &options) != nil {
+		return false
+	}
+	if options == nil {
+		options = make(map[string]json.RawMessage)
+	}
+	if raw, ok := options["include_usage"]; ok {
+		var includeUsage bool
+		if json.Unmarshal(raw, &includeUsage) != nil || includeUsage {
+			return false
+		}
+	}
+	options["include_usage"] = json.RawMessage("true")
+	body["stream_options"], _ = json.Marshal(options)
+	return true
 }
 
 func hasDeveloperPrefix(input json.RawMessage) bool {

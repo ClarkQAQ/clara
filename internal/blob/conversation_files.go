@@ -148,7 +148,7 @@ func (s *Store) attachConversationFile(ctx context.Context, tx *ent.Tx, account,
 
 // WriteConversationFile stores generated content together with its publishing operation.
 func (s *Store) WriteConversationFile(ctx context.Context, account, conversation, title, targetPath string, body []byte, after func(*ent.Tx) error) error {
-	if conversation == "" || !IsConversationFilePath(targetPath) || int64(len(body)) > s.maxFile {
+	if conversation == "" || !IsConversationFilePath(targetPath) || int64(len(body)) > s.MaxFileBytes() {
 		return fs.ErrInvalid
 	}
 	scope := s.Scope(ConversationFiles)

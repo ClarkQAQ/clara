@@ -161,13 +161,13 @@ func (s *Service) botInbound(ctx context.Context, platform channelbinding.Platfo
 	if code != "" {
 		canPair := !message.Group || platform == channelbinding.PlatformTelegram && message.PairingCommand ||
 			platform == channelbinding.PlatformWecom && message.Directed
-		recognized, claimed, err := s.claimPairing(ctx, platform, bot.id, message.Peer, code, canPair)
+		recognized, personalAgentName, err := s.claimPairing(ctx, platform, bot.id, message.Peer, code, canPair)
 		if err != nil {
 			return err
 		}
-		if claimed && message.Respond != nil {
+		if personalAgentName != "" && message.Respond != nil {
 			answer, cancel := context.WithTimeout(ctx, 10*time.Second)
-			err := message.Respond(answer, "已把这个会话绑定到 Clara。")
+			err := message.Respond(answer, "已把这个会话绑定到 "+personalAgentName+"。")
 			cancel()
 			if err != nil && ctx.Err() == nil {
 				s.log.WarnContext(ctx, "channel pairing acknowledgement failed", "platform", platform, "error_type", fmt.Sprintf("%T", err))

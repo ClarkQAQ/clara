@@ -13,6 +13,7 @@ import (
 	"clara-cloud/ent"
 	"clara-cloud/ent/channelbinding"
 	"clara-cloud/ent/channelpairing"
+	"clara-cloud/ent/conversation"
 	"clara-cloud/internal/agent"
 	"clara-cloud/internal/channel/wire"
 	"clara-cloud/internal/db/entstore"
@@ -103,17 +104,17 @@ func (s *Service) CheckPairing(ctx context.Context, account, id string) (string,
 	return "pending", nil
 }
 
-func (s *Service) claimPairing(ctx context.Context, platform channelbinding.Platform, botID, peer, code string, canPair bool) (recognized, claimed bool, err error) {
+func (s *Service) claimPairing(ctx context.Context, platform channelbinding.Platform, botID, peer, code string, canPair bool) (recognized bool, personalAgentName string, err error) {
 	ctx = entstore.WithoutDebugLogging(ctx)
 	row, err := s.database.ChannelPairing.Query().Where(channelpairing.CodeHashEQ(s.pairingHash(code))).Only(ctx)
 	if ent.IsNotFound(err) {
-		return false, false, nil
+		return false, "", nil
 	}
 	if err != nil {
-		return false, false, err
+		return false, "", err
 	}
 	if !canPair || row.Platform != string(platform) || row.BotID != botID || row.UsedAt != 0 || row.ExpiresAt <= time.Now().UnixMilli() {
-		return true, false, nil
+		return true, "", nil
 	}
 	err = s.database.Write(ctx, func(tx *ent.Tx) error {
 		if err := s.database.LockInstallation(ctx, tx); err != nil {
@@ -149,10 +150,21 @@ func (s *Service) claimPairing(ctx context.Context, platform channelbinding.Plat
 		if err := tx.ChannelPairing.UpdateOneID(current.ID).SetUsedAt(now).Exec(ctx); err != nil {
 			return err
 		}
-		claimed = true
+		personal := tx.Conversation.Query().Where(conversation.AccountIDEQ(owner.ID), conversation.KindEQ(conversation.KindClara))
+		name, err := personal.Select(conversation.FieldTitle).String(ctx)
+		if err != nil && !ent.IsNotFound(err) {
+			return err
+		}
+		if name == "" {
+			name = agent.DefaultPersonalAgentName
+		}
+		personalAgentName = name
 		return nil
 	})
-	return true, err == nil && claimed, err
+	if err != nil {
+		return true, "", err
+	}
+	return true, personalAgentName, nil
 }
 
 func randomPairingCode() string {

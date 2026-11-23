@@ -118,7 +118,7 @@ func (s *Service) tickGoals(ctx context.Context) error {
 	rows, err := s.DB.Goal.Query().Where(goal.StateEQ("active"), goal.HasConversationWith(
 		conversation.KindEQ(conversation.KindOrdinary), conversation.ArchivedEQ(false),
 		conversation.LockedEQ(false), conversation.PausedEQ(false),
-		conversation.Not(conversation.HasRunsWith(run.StateIn(run.StateQueued, run.StateRunning))),
+		conversation.Not(conversation.HasRunsWith(activeRunState())),
 	)).Limit(64).WithConversation().All(entstore.WithoutDebugLogging(ctx))
 	if err != nil {
 		return err

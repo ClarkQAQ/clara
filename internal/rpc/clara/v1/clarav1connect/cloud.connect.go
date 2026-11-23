@@ -168,6 +168,18 @@ const (
 	CloudServiceLogoutProcedure = "/clara.v1.CloudService/Logout"
 	// CloudServiceGetUsageProcedure is the fully-qualified name of the CloudService's GetUsage RPC.
 	CloudServiceGetUsageProcedure = "/clara.v1.CloudService/GetUsage"
+	// CloudServiceGetMyBillingOverviewProcedure is the fully-qualified name of the CloudService's
+	// GetMyBillingOverview RPC.
+	CloudServiceGetMyBillingOverviewProcedure = "/clara.v1.CloudService/GetMyBillingOverview"
+	// CloudServiceListMyRequestLogsProcedure is the fully-qualified name of the CloudService's
+	// ListMyRequestLogs RPC.
+	CloudServiceListMyRequestLogsProcedure = "/clara.v1.CloudService/ListMyRequestLogs"
+	// CloudServiceGetAccountBillingProcedure is the fully-qualified name of the CloudService's
+	// GetAccountBilling RPC.
+	CloudServiceGetAccountBillingProcedure = "/clara.v1.CloudService/GetAccountBilling"
+	// CloudServiceUpdateAccountBillingProcedure is the fully-qualified name of the CloudService's
+	// UpdateAccountBilling RPC.
+	CloudServiceUpdateAccountBillingProcedure = "/clara.v1.CloudService/UpdateAccountBilling"
 	// CloudServiceGetAccountProcedure is the fully-qualified name of the CloudService's GetAccount RPC.
 	CloudServiceGetAccountProcedure = "/clara.v1.CloudService/GetAccount"
 	// CloudServiceUpdateAccountProcedure is the fully-qualified name of the CloudService's
@@ -320,6 +332,9 @@ const (
 	CloudServiceGetSpeechProcedure = "/clara.v1.CloudService/GetSpeech"
 	// CloudServiceSetSpeechProcedure is the fully-qualified name of the CloudService's SetSpeech RPC.
 	CloudServiceSetSpeechProcedure = "/clara.v1.CloudService/SetSpeech"
+	// CloudServiceStreamMessageSpeechProcedure is the fully-qualified name of the CloudService's
+	// StreamMessageSpeech RPC.
+	CloudServiceStreamMessageSpeechProcedure = "/clara.v1.CloudService/StreamMessageSpeech"
 	// CloudServiceSynthesizeSpeechProcedure is the fully-qualified name of the CloudService's
 	// SynthesizeSpeech RPC.
 	CloudServiceSynthesizeSpeechProcedure = "/clara.v1.CloudService/SynthesizeSpeech"
@@ -376,6 +391,12 @@ const (
 	// CloudServiceGetDiagnosticsProcedure is the fully-qualified name of the CloudService's
 	// GetDiagnostics RPC.
 	CloudServiceGetDiagnosticsProcedure = "/clara.v1.CloudService/GetDiagnostics"
+	// CloudServiceGetRuntimeSettingsProcedure is the fully-qualified name of the CloudService's
+	// GetRuntimeSettings RPC.
+	CloudServiceGetRuntimeSettingsProcedure = "/clara.v1.CloudService/GetRuntimeSettings"
+	// CloudServiceUpdateRuntimeSettingsProcedure is the fully-qualified name of the CloudService's
+	// UpdateRuntimeSettings RPC.
+	CloudServiceUpdateRuntimeSettingsProcedure = "/clara.v1.CloudService/UpdateRuntimeSettings"
 	// CloudServiceGetAdminAccountProcedure is the fully-qualified name of the CloudService's
 	// GetAdminAccount RPC.
 	CloudServiceGetAdminAccountProcedure = "/clara.v1.CloudService/GetAdminAccount"
@@ -452,22 +473,22 @@ const (
 
 // CloudServiceClient is a client for the clara.v1.CloudService service.
 type CloudServiceClient interface {
-	// GetClara 读取当前账号的常驻 Clara 状态，首次访问时初始化常驻会话。
+	// GetClara 读取当前账号的个人 Agent 状态，首次访问时初始化常驻会话。
 	GetClara(context.Context, *connect.Request[v1.GetClaraRequest]) (*connect.Response[v1.GetClaraResponse], error)
-	// SendClaraMessage 向常驻 Clara 发送或排队一条消息，返回消息与执行状态。
+	// SendClaraMessage 向个人 Agent 发送或排队一条消息，返回消息与执行状态。
 	SendClaraMessage(context.Context, *connect.Request[v1.SendClaraMessageRequest]) (*connect.Response[v1.SendClaraMessageResponse], error)
-	// GetClaraTimeline 分页读取常驻 Clara 的时间线、上下文操作和消息表态。
+	// GetClaraTimeline 分页读取个人 Agent 的时间线、上下文操作和消息表态。
 	GetClaraTimeline(context.Context, *connect.Request[v1.GetClaraTimelineRequest]) (*connect.Response[v1.GetClaraTimelineResponse], error)
-	// SetClaraMessageReaction 设置当前账号对常驻 Clara 消息的表态，传空字符串可撤销。
+	// SetClaraMessageReaction 设置当前账号对个人 Agent 消息的表态，传空字符串可撤销。
 	SetClaraMessageReaction(context.Context, *connect.Request[v1.SetClaraMessageReactionRequest]) (*connect.Response[v1.SetClaraMessageReactionResponse], error)
-	// WatchClara 从指定事件游标继续接收常驻 Clara 的时间线事件。
+	// WatchClara 从指定事件游标继续接收个人 Agent 的时间线事件。
 	//
 	// 每个数据帧承载 WatchClaraResponse，空消息为心跳。游标过期时重新读取时间线。
 	// 订阅持续至客户端取消或服务端结束。
 	WatchClara(context.Context, *connect.Request[v1.WatchClaraRequest]) (*connect.ServerStreamForClient[v1.WatchClaraResponse], error)
-	// StopClaraRun 停止常驻 Clara 的指定执行轮次或上下文操作。
+	// StopClaraRun 停止个人 Agent 的指定执行轮次或上下文操作。
 	StopClaraRun(context.Context, *connect.Request[v1.StopClaraRunRequest]) (*connect.Response[v1.StopClaraRunResponse], error)
-	// RewriteClaraContext 重写常驻 Clara 的工作上下文，操作可选择折叠或压缩。
+	// RewriteClaraContext 重写个人 Agent 的工作上下文，操作可选择折叠或压缩。
 	RewriteClaraContext(context.Context, *connect.Request[v1.RewriteClaraContextRequest]) (*connect.Response[v1.RewriteClaraContextResponse], error)
 	// FoldConversation 折叠普通会话工作上下文中的较早交流，保留最近交流。
 	FoldConversation(context.Context, *connect.Request[v1.FoldConversationRequest]) (*connect.Response[v1.FoldConversationResponse], error)
@@ -565,15 +586,27 @@ type CloudServiceClient interface {
 	Logout(context.Context, *connect.Request[v1.LogoutRequest]) (*connect.Response[v1.LogoutResponse], error)
 	// GetUsage 读取当前账号本月令牌用量、文件存储用量及配额。
 	GetUsage(context.Context, *connect.Request[v1.GetUsageRequest]) (*connect.Response[v1.GetUsageResponse], error)
+	// GetMyBillingOverview 读取当前账号的订阅、剩余额度比例和余额。
+	GetMyBillingOverview(context.Context, *connect.Request[v1.GetMyBillingOverviewRequest]) (*connect.Response[v1.GetMyBillingOverviewResponse], error)
+	// ListMyRequestLogs 分页查询当前账号的模型请求用量和余额扣款。
+	ListMyRequestLogs(context.Context, *connect.Request[v1.ListMyRequestLogsRequest]) (*connect.Response[v1.ListMyRequestLogsResponse], error)
+	// GetAccountBilling 读取指定账号的订阅、额度与余额。
+	//
+	// 需要管理员权限。
+	GetAccountBilling(context.Context, *connect.Request[v1.GetAccountBillingRequest]) (*connect.Response[v1.GetAccountBillingResponse], error)
+	// UpdateAccountBilling 操作指定账号的订阅或调整余额。
+	//
+	// 需要管理员权限。
+	UpdateAccountBilling(context.Context, *connect.Request[v1.UpdateAccountBillingRequest]) (*connect.Response[v1.UpdateAccountBillingResponse], error)
 	// GetAccount 读取当前登录账号资料。
 	GetAccount(context.Context, *connect.Request[v1.GetAccountRequest]) (*connect.Response[v1.GetAccountResponse], error)
 	// UpdateAccount 更新当前账号是否实时显示执行详情。
 	UpdateAccount(context.Context, *connect.Request[v1.UpdateAccountRequest]) (*connect.Response[v1.UpdateAccountResponse], error)
 	// ListModels 列出当前账号可选的模型和推理档位。
 	ListModels(context.Context, *connect.Request[v1.ListModelsRequest]) (*connect.Response[v1.ListModelsResponse], error)
-	// SetConversationPresentation 更新普通会话或常驻 Clara 的外观和模型偏好。
+	// SetConversationPresentation 更新对话或个人 Agent 的名称、外观和模型偏好。
 	SetConversationPresentation(context.Context, *connect.Request[v1.SetConversationPresentationRequest]) (*connect.Response[v1.SetConversationPresentationResponse], error)
-	// ControlClara 暂停、重启或重置当前账号的常驻 Clara。
+	// ControlClara 暂停、重启或重置当前账号的个人 Agent。
 	ControlClara(context.Context, *connect.Request[v1.ControlClaraRequest]) (*connect.Response[v1.ControlClaraResponse], error)
 	// ListConversations 列出当前账号可见的会话。
 	ListConversations(context.Context, *connect.Request[v1.ListConversationsRequest]) (*connect.Response[v1.ListConversationsResponse], error)
@@ -586,13 +619,13 @@ type CloudServiceClient interface {
 	WatchConversationWorkspace(context.Context, *connect.Request[v1.WatchConversationWorkspaceRequest]) (*connect.ServerStreamForClient[v1.WatchConversationWorkspaceResponse], error)
 	// MarkConversationRead 推进指定会话的已读回复位置。
 	MarkConversationRead(context.Context, *connect.Request[v1.MarkConversationReadRequest]) (*connect.Response[v1.MarkConversationReadResponse], error)
-	// CreateConversation 创建会话，可指定项目、临时状态和幂等键。也可获取或初始化账号的常驻 Clara 会话。
+	// CreateConversation 创建会话，可指定项目、临时状态和幂等键。也可获取或初始化账号的个人 Agent 会话。
 	CreateConversation(context.Context, *connect.Request[v1.CreateConversationRequest]) (*connect.Response[v1.CreateConversationResponse], error)
 	// SaveTemporaryConversation 将临时普通会话保存为持久会话。
 	SaveTemporaryConversation(context.Context, *connect.Request[v1.SaveTemporaryConversationRequest]) (*connect.Response[v1.SaveTemporaryConversationResponse], error)
 	// DiscardTemporaryConversation 丢弃临时普通会话。
 	DiscardTemporaryConversation(context.Context, *connect.Request[v1.DiscardTemporaryConversationRequest]) (*connect.Response[v1.DiscardTemporaryConversationResponse], error)
-	// UpdateConversation 更新会话名称、普通会话的归档状态或常驻 Clara 的详情显示设置。
+	// UpdateConversation 更新会话名称、普通会话的归档状态或个人 Agent 的详情显示设置。
 	UpdateConversation(context.Context, *connect.Request[v1.UpdateConversationRequest]) (*connect.Response[v1.UpdateConversationResponse], error)
 	// SetConversationLocked 锁定或解锁普通会话。
 	SetConversationLocked(context.Context, *connect.Request[v1.SetConversationLockedRequest]) (*connect.Response[v1.SetConversationLockedResponse], error)
@@ -689,6 +722,11 @@ type CloudServiceClient interface {
 	GetSpeech(context.Context, *connect.Request[v1.GetSpeechRequest]) (*connect.Response[v1.GetSpeechResponse], error)
 	// SetSpeech 更新当前账号的语音合成偏好。
 	SetSpeech(context.Context, *connect.Request[v1.SetSpeechRequest]) (*connect.Response[v1.SetSpeechResponse], error)
+	// StreamMessageSpeech 通过服务端流朗读账号可访问的助手消息。
+	//
+	// 每个数据帧承载 StreamMessageSpeechResponse。首帧同时携带采样率、音色缓存版本和 PCM，后续帧继续发送 PCM。
+	// 客户端应持续读取，直至 Connect 流结束，以确认完成或接收错误。
+	StreamMessageSpeech(context.Context, *connect.Request[v1.StreamMessageSpeechRequest]) (*connect.ServerStreamForClient[v1.StreamMessageSpeechResponse], error)
 	// SynthesizeSpeech 按当前或指定的音色合成文本语音。
 	SynthesizeSpeech(context.Context, *connect.Request[v1.SynthesizeSpeechRequest]) (*connect.Response[v1.SynthesizeSpeechResponse], error)
 	// ListAutomations 列出当前账号的自动化规则。
@@ -699,11 +737,11 @@ type CloudServiceClient interface {
 	DeleteAutomation(context.Context, *connect.Request[v1.DeleteAutomationRequest]) (*connect.Response[v1.DeleteAutomationResponse], error)
 	// ListAutomationMessages 分页读取自动化规则的收件箱消息。
 	ListAutomationMessages(context.Context, *connect.Request[v1.ListAutomationMessagesRequest]) (*connect.Response[v1.ListAutomationMessagesResponse], error)
-	// AddAutomationMessage 向自动化收件箱添加消息并触发 Clara 处理。
+	// AddAutomationMessage 向自动化收件箱添加消息并触发 个人 Agent 处理。
 	AddAutomationMessage(context.Context, *connect.Request[v1.AddAutomationMessageRequest]) (*connect.Response[v1.AddAutomationMessageResponse], error)
 	// MarkAutomationMessageRead 已弃用。仅校验自动化收件消息是否可访问。
 	//
-	// 当前处理进度由 Clara 读取消息后自动更新，可通过 ListAutomationMessages 获取。
+	// 当前处理进度由 个人 Agent 读取消息后自动更新，可通过 ListAutomationMessages 获取。
 	//
 	// Deprecated: do not use.
 	MarkAutomationMessageRead(context.Context, *connect.Request[v1.MarkAutomationMessageReadRequest]) (*connect.Response[v1.MarkAutomationMessageReadResponse], error)
@@ -733,6 +771,14 @@ type CloudServiceClient interface {
 	//
 	// 需要管理员权限。
 	GetDiagnostics(context.Context, *connect.Request[v1.GetDiagnosticsRequest]) (*connect.Response[v1.GetDiagnosticsResponse], error)
+	// GetRuntimeSettings 读取站点当前的运行设置及修订号。
+	//
+	// 需要管理员权限。
+	GetRuntimeSettings(context.Context, *connect.Request[v1.GetRuntimeSettingsRequest]) (*connect.Response[v1.GetRuntimeSettingsResponse], error)
+	// UpdateRuntimeSettings 按修订号保存运行设置，并返回完整设置。提供多个设置组时一并提交。
+	//
+	// 需要管理员权限。
+	UpdateRuntimeSettings(context.Context, *connect.Request[v1.UpdateRuntimeSettingsRequest]) (*connect.Response[v1.UpdateRuntimeSettingsResponse], error)
 	// GetAdminAccount 读取指定账号的资料。
 	//
 	// 需要管理员权限。
@@ -1131,6 +1177,30 @@ func NewCloudServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(cloudServiceMethods.ByName("GetUsage")),
 			connect.WithClientOptions(opts...),
 		),
+		getMyBillingOverview: connect.NewClient[v1.GetMyBillingOverviewRequest, v1.GetMyBillingOverviewResponse](
+			httpClient,
+			baseURL+CloudServiceGetMyBillingOverviewProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("GetMyBillingOverview")),
+			connect.WithClientOptions(opts...),
+		),
+		listMyRequestLogs: connect.NewClient[v1.ListMyRequestLogsRequest, v1.ListMyRequestLogsResponse](
+			httpClient,
+			baseURL+CloudServiceListMyRequestLogsProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("ListMyRequestLogs")),
+			connect.WithClientOptions(opts...),
+		),
+		getAccountBilling: connect.NewClient[v1.GetAccountBillingRequest, v1.GetAccountBillingResponse](
+			httpClient,
+			baseURL+CloudServiceGetAccountBillingProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("GetAccountBilling")),
+			connect.WithClientOptions(opts...),
+		),
+		updateAccountBilling: connect.NewClient[v1.UpdateAccountBillingRequest, v1.UpdateAccountBillingResponse](
+			httpClient,
+			baseURL+CloudServiceUpdateAccountBillingProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("UpdateAccountBilling")),
+			connect.WithClientOptions(opts...),
+		),
 		getAccount: connect.NewClient[v1.GetAccountRequest, v1.GetAccountResponse](
 			httpClient,
 			baseURL+CloudServiceGetAccountProcedure,
@@ -1467,6 +1537,12 @@ func NewCloudServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(cloudServiceMethods.ByName("SetSpeech")),
 			connect.WithClientOptions(opts...),
 		),
+		streamMessageSpeech: connect.NewClient[v1.StreamMessageSpeechRequest, v1.StreamMessageSpeechResponse](
+			httpClient,
+			baseURL+CloudServiceStreamMessageSpeechProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("StreamMessageSpeech")),
+			connect.WithClientOptions(opts...),
+		),
 		synthesizeSpeech: connect.NewClient[v1.SynthesizeSpeechRequest, v1.SynthesizeSpeechResponse](
 			httpClient,
 			baseURL+CloudServiceSynthesizeSpeechProcedure,
@@ -1579,6 +1655,18 @@ func NewCloudServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			httpClient,
 			baseURL+CloudServiceGetDiagnosticsProcedure,
 			connect.WithSchema(cloudServiceMethods.ByName("GetDiagnostics")),
+			connect.WithClientOptions(opts...),
+		),
+		getRuntimeSettings: connect.NewClient[v1.GetRuntimeSettingsRequest, v1.GetRuntimeSettingsResponse](
+			httpClient,
+			baseURL+CloudServiceGetRuntimeSettingsProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("GetRuntimeSettings")),
+			connect.WithClientOptions(opts...),
+		),
+		updateRuntimeSettings: connect.NewClient[v1.UpdateRuntimeSettingsRequest, v1.UpdateRuntimeSettingsResponse](
+			httpClient,
+			baseURL+CloudServiceUpdateRuntimeSettingsProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("UpdateRuntimeSettings")),
 			connect.WithClientOptions(opts...),
 		),
 		getAdminAccount: connect.NewClient[v1.GetAdminAccountRequest, v1.GetAdminAccountResponse](
@@ -1778,6 +1866,10 @@ type cloudServiceClient struct {
 	login                        *connect.Client[v1.LoginRequest, v1.LoginResponse]
 	logout                       *connect.Client[v1.LogoutRequest, v1.LogoutResponse]
 	getUsage                     *connect.Client[v1.GetUsageRequest, v1.GetUsageResponse]
+	getMyBillingOverview         *connect.Client[v1.GetMyBillingOverviewRequest, v1.GetMyBillingOverviewResponse]
+	listMyRequestLogs            *connect.Client[v1.ListMyRequestLogsRequest, v1.ListMyRequestLogsResponse]
+	getAccountBilling            *connect.Client[v1.GetAccountBillingRequest, v1.GetAccountBillingResponse]
+	updateAccountBilling         *connect.Client[v1.UpdateAccountBillingRequest, v1.UpdateAccountBillingResponse]
 	getAccount                   *connect.Client[v1.GetAccountRequest, v1.GetAccountResponse]
 	updateAccount                *connect.Client[v1.UpdateAccountRequest, v1.UpdateAccountResponse]
 	listModels                   *connect.Client[v1.ListModelsRequest, v1.ListModelsResponse]
@@ -1834,6 +1926,7 @@ type cloudServiceClient struct {
 	deleteSSHKey                 *connect.Client[v1.DeleteSSHKeyRequest, v1.DeleteSSHKeyResponse]
 	getSpeech                    *connect.Client[v1.GetSpeechRequest, v1.GetSpeechResponse]
 	setSpeech                    *connect.Client[v1.SetSpeechRequest, v1.SetSpeechResponse]
+	streamMessageSpeech          *connect.Client[v1.StreamMessageSpeechRequest, v1.StreamMessageSpeechResponse]
 	synthesizeSpeech             *connect.Client[v1.SynthesizeSpeechRequest, v1.SynthesizeSpeechResponse]
 	listAutomations              *connect.Client[v1.ListAutomationsRequest, v1.ListAutomationsResponse]
 	putAutomation                *connect.Client[v1.PutAutomationRequest, v1.PutAutomationResponse]
@@ -1853,6 +1946,8 @@ type cloudServiceClient struct {
 	startWeChat                  *connect.Client[v1.StartWeChatRequest, v1.StartWeChatResponse]
 	checkWeChat                  *connect.Client[v1.CheckWeChatRequest, v1.CheckWeChatResponse]
 	getDiagnostics               *connect.Client[v1.GetDiagnosticsRequest, v1.GetDiagnosticsResponse]
+	getRuntimeSettings           *connect.Client[v1.GetRuntimeSettingsRequest, v1.GetRuntimeSettingsResponse]
+	updateRuntimeSettings        *connect.Client[v1.UpdateRuntimeSettingsRequest, v1.UpdateRuntimeSettingsResponse]
 	getAdminAccount              *connect.Client[v1.GetAdminAccountRequest, v1.GetAdminAccountResponse]
 	editAccount                  *connect.Client[v1.EditAccountRequest, v1.EditAccountResponse]
 	issueLoginLink               *connect.Client[v1.IssueLoginLinkRequest, v1.IssueLoginLinkResponse]
@@ -2117,6 +2212,26 @@ func (c *cloudServiceClient) Logout(ctx context.Context, req *connect.Request[v1
 // GetUsage calls clara.v1.CloudService.GetUsage.
 func (c *cloudServiceClient) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageRequest]) (*connect.Response[v1.GetUsageResponse], error) {
 	return c.getUsage.CallUnary(ctx, req)
+}
+
+// GetMyBillingOverview calls clara.v1.CloudService.GetMyBillingOverview.
+func (c *cloudServiceClient) GetMyBillingOverview(ctx context.Context, req *connect.Request[v1.GetMyBillingOverviewRequest]) (*connect.Response[v1.GetMyBillingOverviewResponse], error) {
+	return c.getMyBillingOverview.CallUnary(ctx, req)
+}
+
+// ListMyRequestLogs calls clara.v1.CloudService.ListMyRequestLogs.
+func (c *cloudServiceClient) ListMyRequestLogs(ctx context.Context, req *connect.Request[v1.ListMyRequestLogsRequest]) (*connect.Response[v1.ListMyRequestLogsResponse], error) {
+	return c.listMyRequestLogs.CallUnary(ctx, req)
+}
+
+// GetAccountBilling calls clara.v1.CloudService.GetAccountBilling.
+func (c *cloudServiceClient) GetAccountBilling(ctx context.Context, req *connect.Request[v1.GetAccountBillingRequest]) (*connect.Response[v1.GetAccountBillingResponse], error) {
+	return c.getAccountBilling.CallUnary(ctx, req)
+}
+
+// UpdateAccountBilling calls clara.v1.CloudService.UpdateAccountBilling.
+func (c *cloudServiceClient) UpdateAccountBilling(ctx context.Context, req *connect.Request[v1.UpdateAccountBillingRequest]) (*connect.Response[v1.UpdateAccountBillingResponse], error) {
+	return c.updateAccountBilling.CallUnary(ctx, req)
 }
 
 // GetAccount calls clara.v1.CloudService.GetAccount.
@@ -2399,6 +2514,11 @@ func (c *cloudServiceClient) SetSpeech(ctx context.Context, req *connect.Request
 	return c.setSpeech.CallUnary(ctx, req)
 }
 
+// StreamMessageSpeech calls clara.v1.CloudService.StreamMessageSpeech.
+func (c *cloudServiceClient) StreamMessageSpeech(ctx context.Context, req *connect.Request[v1.StreamMessageSpeechRequest]) (*connect.ServerStreamForClient[v1.StreamMessageSpeechResponse], error) {
+	return c.streamMessageSpeech.CallServerStream(ctx, req)
+}
+
 // SynthesizeSpeech calls clara.v1.CloudService.SynthesizeSpeech.
 func (c *cloudServiceClient) SynthesizeSpeech(ctx context.Context, req *connect.Request[v1.SynthesizeSpeechRequest]) (*connect.Response[v1.SynthesizeSpeechResponse], error) {
 	return c.synthesizeSpeech.CallUnary(ctx, req)
@@ -2494,6 +2614,16 @@ func (c *cloudServiceClient) CheckWeChat(ctx context.Context, req *connect.Reque
 // GetDiagnostics calls clara.v1.CloudService.GetDiagnostics.
 func (c *cloudServiceClient) GetDiagnostics(ctx context.Context, req *connect.Request[v1.GetDiagnosticsRequest]) (*connect.Response[v1.GetDiagnosticsResponse], error) {
 	return c.getDiagnostics.CallUnary(ctx, req)
+}
+
+// GetRuntimeSettings calls clara.v1.CloudService.GetRuntimeSettings.
+func (c *cloudServiceClient) GetRuntimeSettings(ctx context.Context, req *connect.Request[v1.GetRuntimeSettingsRequest]) (*connect.Response[v1.GetRuntimeSettingsResponse], error) {
+	return c.getRuntimeSettings.CallUnary(ctx, req)
+}
+
+// UpdateRuntimeSettings calls clara.v1.CloudService.UpdateRuntimeSettings.
+func (c *cloudServiceClient) UpdateRuntimeSettings(ctx context.Context, req *connect.Request[v1.UpdateRuntimeSettingsRequest]) (*connect.Response[v1.UpdateRuntimeSettingsResponse], error) {
+	return c.updateRuntimeSettings.CallUnary(ctx, req)
 }
 
 // GetAdminAccount calls clara.v1.CloudService.GetAdminAccount.
@@ -2618,22 +2748,22 @@ func (c *cloudServiceClient) GetConversationContext(ctx context.Context, req *co
 
 // CloudServiceHandler is an implementation of the clara.v1.CloudService service.
 type CloudServiceHandler interface {
-	// GetClara 读取当前账号的常驻 Clara 状态，首次访问时初始化常驻会话。
+	// GetClara 读取当前账号的个人 Agent 状态，首次访问时初始化常驻会话。
 	GetClara(context.Context, *connect.Request[v1.GetClaraRequest]) (*connect.Response[v1.GetClaraResponse], error)
-	// SendClaraMessage 向常驻 Clara 发送或排队一条消息，返回消息与执行状态。
+	// SendClaraMessage 向个人 Agent 发送或排队一条消息，返回消息与执行状态。
 	SendClaraMessage(context.Context, *connect.Request[v1.SendClaraMessageRequest]) (*connect.Response[v1.SendClaraMessageResponse], error)
-	// GetClaraTimeline 分页读取常驻 Clara 的时间线、上下文操作和消息表态。
+	// GetClaraTimeline 分页读取个人 Agent 的时间线、上下文操作和消息表态。
 	GetClaraTimeline(context.Context, *connect.Request[v1.GetClaraTimelineRequest]) (*connect.Response[v1.GetClaraTimelineResponse], error)
-	// SetClaraMessageReaction 设置当前账号对常驻 Clara 消息的表态，传空字符串可撤销。
+	// SetClaraMessageReaction 设置当前账号对个人 Agent 消息的表态，传空字符串可撤销。
 	SetClaraMessageReaction(context.Context, *connect.Request[v1.SetClaraMessageReactionRequest]) (*connect.Response[v1.SetClaraMessageReactionResponse], error)
-	// WatchClara 从指定事件游标继续接收常驻 Clara 的时间线事件。
+	// WatchClara 从指定事件游标继续接收个人 Agent 的时间线事件。
 	//
 	// 每个数据帧承载 WatchClaraResponse，空消息为心跳。游标过期时重新读取时间线。
 	// 订阅持续至客户端取消或服务端结束。
 	WatchClara(context.Context, *connect.Request[v1.WatchClaraRequest], *connect.ServerStream[v1.WatchClaraResponse]) error
-	// StopClaraRun 停止常驻 Clara 的指定执行轮次或上下文操作。
+	// StopClaraRun 停止个人 Agent 的指定执行轮次或上下文操作。
 	StopClaraRun(context.Context, *connect.Request[v1.StopClaraRunRequest]) (*connect.Response[v1.StopClaraRunResponse], error)
-	// RewriteClaraContext 重写常驻 Clara 的工作上下文，操作可选择折叠或压缩。
+	// RewriteClaraContext 重写个人 Agent 的工作上下文，操作可选择折叠或压缩。
 	RewriteClaraContext(context.Context, *connect.Request[v1.RewriteClaraContextRequest]) (*connect.Response[v1.RewriteClaraContextResponse], error)
 	// FoldConversation 折叠普通会话工作上下文中的较早交流，保留最近交流。
 	FoldConversation(context.Context, *connect.Request[v1.FoldConversationRequest]) (*connect.Response[v1.FoldConversationResponse], error)
@@ -2731,15 +2861,27 @@ type CloudServiceHandler interface {
 	Logout(context.Context, *connect.Request[v1.LogoutRequest]) (*connect.Response[v1.LogoutResponse], error)
 	// GetUsage 读取当前账号本月令牌用量、文件存储用量及配额。
 	GetUsage(context.Context, *connect.Request[v1.GetUsageRequest]) (*connect.Response[v1.GetUsageResponse], error)
+	// GetMyBillingOverview 读取当前账号的订阅、剩余额度比例和余额。
+	GetMyBillingOverview(context.Context, *connect.Request[v1.GetMyBillingOverviewRequest]) (*connect.Response[v1.GetMyBillingOverviewResponse], error)
+	// ListMyRequestLogs 分页查询当前账号的模型请求用量和余额扣款。
+	ListMyRequestLogs(context.Context, *connect.Request[v1.ListMyRequestLogsRequest]) (*connect.Response[v1.ListMyRequestLogsResponse], error)
+	// GetAccountBilling 读取指定账号的订阅、额度与余额。
+	//
+	// 需要管理员权限。
+	GetAccountBilling(context.Context, *connect.Request[v1.GetAccountBillingRequest]) (*connect.Response[v1.GetAccountBillingResponse], error)
+	// UpdateAccountBilling 操作指定账号的订阅或调整余额。
+	//
+	// 需要管理员权限。
+	UpdateAccountBilling(context.Context, *connect.Request[v1.UpdateAccountBillingRequest]) (*connect.Response[v1.UpdateAccountBillingResponse], error)
 	// GetAccount 读取当前登录账号资料。
 	GetAccount(context.Context, *connect.Request[v1.GetAccountRequest]) (*connect.Response[v1.GetAccountResponse], error)
 	// UpdateAccount 更新当前账号是否实时显示执行详情。
 	UpdateAccount(context.Context, *connect.Request[v1.UpdateAccountRequest]) (*connect.Response[v1.UpdateAccountResponse], error)
 	// ListModels 列出当前账号可选的模型和推理档位。
 	ListModels(context.Context, *connect.Request[v1.ListModelsRequest]) (*connect.Response[v1.ListModelsResponse], error)
-	// SetConversationPresentation 更新普通会话或常驻 Clara 的外观和模型偏好。
+	// SetConversationPresentation 更新对话或个人 Agent 的名称、外观和模型偏好。
 	SetConversationPresentation(context.Context, *connect.Request[v1.SetConversationPresentationRequest]) (*connect.Response[v1.SetConversationPresentationResponse], error)
-	// ControlClara 暂停、重启或重置当前账号的常驻 Clara。
+	// ControlClara 暂停、重启或重置当前账号的个人 Agent。
 	ControlClara(context.Context, *connect.Request[v1.ControlClaraRequest]) (*connect.Response[v1.ControlClaraResponse], error)
 	// ListConversations 列出当前账号可见的会话。
 	ListConversations(context.Context, *connect.Request[v1.ListConversationsRequest]) (*connect.Response[v1.ListConversationsResponse], error)
@@ -2752,13 +2894,13 @@ type CloudServiceHandler interface {
 	WatchConversationWorkspace(context.Context, *connect.Request[v1.WatchConversationWorkspaceRequest], *connect.ServerStream[v1.WatchConversationWorkspaceResponse]) error
 	// MarkConversationRead 推进指定会话的已读回复位置。
 	MarkConversationRead(context.Context, *connect.Request[v1.MarkConversationReadRequest]) (*connect.Response[v1.MarkConversationReadResponse], error)
-	// CreateConversation 创建会话，可指定项目、临时状态和幂等键。也可获取或初始化账号的常驻 Clara 会话。
+	// CreateConversation 创建会话，可指定项目、临时状态和幂等键。也可获取或初始化账号的个人 Agent 会话。
 	CreateConversation(context.Context, *connect.Request[v1.CreateConversationRequest]) (*connect.Response[v1.CreateConversationResponse], error)
 	// SaveTemporaryConversation 将临时普通会话保存为持久会话。
 	SaveTemporaryConversation(context.Context, *connect.Request[v1.SaveTemporaryConversationRequest]) (*connect.Response[v1.SaveTemporaryConversationResponse], error)
 	// DiscardTemporaryConversation 丢弃临时普通会话。
 	DiscardTemporaryConversation(context.Context, *connect.Request[v1.DiscardTemporaryConversationRequest]) (*connect.Response[v1.DiscardTemporaryConversationResponse], error)
-	// UpdateConversation 更新会话名称、普通会话的归档状态或常驻 Clara 的详情显示设置。
+	// UpdateConversation 更新会话名称、普通会话的归档状态或个人 Agent 的详情显示设置。
 	UpdateConversation(context.Context, *connect.Request[v1.UpdateConversationRequest]) (*connect.Response[v1.UpdateConversationResponse], error)
 	// SetConversationLocked 锁定或解锁普通会话。
 	SetConversationLocked(context.Context, *connect.Request[v1.SetConversationLockedRequest]) (*connect.Response[v1.SetConversationLockedResponse], error)
@@ -2855,6 +2997,11 @@ type CloudServiceHandler interface {
 	GetSpeech(context.Context, *connect.Request[v1.GetSpeechRequest]) (*connect.Response[v1.GetSpeechResponse], error)
 	// SetSpeech 更新当前账号的语音合成偏好。
 	SetSpeech(context.Context, *connect.Request[v1.SetSpeechRequest]) (*connect.Response[v1.SetSpeechResponse], error)
+	// StreamMessageSpeech 通过服务端流朗读账号可访问的助手消息。
+	//
+	// 每个数据帧承载 StreamMessageSpeechResponse。首帧同时携带采样率、音色缓存版本和 PCM，后续帧继续发送 PCM。
+	// 客户端应持续读取，直至 Connect 流结束，以确认完成或接收错误。
+	StreamMessageSpeech(context.Context, *connect.Request[v1.StreamMessageSpeechRequest], *connect.ServerStream[v1.StreamMessageSpeechResponse]) error
 	// SynthesizeSpeech 按当前或指定的音色合成文本语音。
 	SynthesizeSpeech(context.Context, *connect.Request[v1.SynthesizeSpeechRequest]) (*connect.Response[v1.SynthesizeSpeechResponse], error)
 	// ListAutomations 列出当前账号的自动化规则。
@@ -2865,11 +3012,11 @@ type CloudServiceHandler interface {
 	DeleteAutomation(context.Context, *connect.Request[v1.DeleteAutomationRequest]) (*connect.Response[v1.DeleteAutomationResponse], error)
 	// ListAutomationMessages 分页读取自动化规则的收件箱消息。
 	ListAutomationMessages(context.Context, *connect.Request[v1.ListAutomationMessagesRequest]) (*connect.Response[v1.ListAutomationMessagesResponse], error)
-	// AddAutomationMessage 向自动化收件箱添加消息并触发 Clara 处理。
+	// AddAutomationMessage 向自动化收件箱添加消息并触发 个人 Agent 处理。
 	AddAutomationMessage(context.Context, *connect.Request[v1.AddAutomationMessageRequest]) (*connect.Response[v1.AddAutomationMessageResponse], error)
 	// MarkAutomationMessageRead 已弃用。仅校验自动化收件消息是否可访问。
 	//
-	// 当前处理进度由 Clara 读取消息后自动更新，可通过 ListAutomationMessages 获取。
+	// 当前处理进度由 个人 Agent 读取消息后自动更新，可通过 ListAutomationMessages 获取。
 	//
 	// Deprecated: do not use.
 	MarkAutomationMessageRead(context.Context, *connect.Request[v1.MarkAutomationMessageReadRequest]) (*connect.Response[v1.MarkAutomationMessageReadResponse], error)
@@ -2899,6 +3046,14 @@ type CloudServiceHandler interface {
 	//
 	// 需要管理员权限。
 	GetDiagnostics(context.Context, *connect.Request[v1.GetDiagnosticsRequest]) (*connect.Response[v1.GetDiagnosticsResponse], error)
+	// GetRuntimeSettings 读取站点当前的运行设置及修订号。
+	//
+	// 需要管理员权限。
+	GetRuntimeSettings(context.Context, *connect.Request[v1.GetRuntimeSettingsRequest]) (*connect.Response[v1.GetRuntimeSettingsResponse], error)
+	// UpdateRuntimeSettings 按修订号保存运行设置，并返回完整设置。提供多个设置组时一并提交。
+	//
+	// 需要管理员权限。
+	UpdateRuntimeSettings(context.Context, *connect.Request[v1.UpdateRuntimeSettingsRequest]) (*connect.Response[v1.UpdateRuntimeSettingsResponse], error)
 	// GetAdminAccount 读取指定账号的资料。
 	//
 	// 需要管理员权限。
@@ -3293,6 +3448,30 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(cloudServiceMethods.ByName("GetUsage")),
 		connect.WithHandlerOptions(opts...),
 	)
+	cloudServiceGetMyBillingOverviewHandler := connect.NewUnaryHandler(
+		CloudServiceGetMyBillingOverviewProcedure,
+		svc.GetMyBillingOverview,
+		connect.WithSchema(cloudServiceMethods.ByName("GetMyBillingOverview")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceListMyRequestLogsHandler := connect.NewUnaryHandler(
+		CloudServiceListMyRequestLogsProcedure,
+		svc.ListMyRequestLogs,
+		connect.WithSchema(cloudServiceMethods.ByName("ListMyRequestLogs")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceGetAccountBillingHandler := connect.NewUnaryHandler(
+		CloudServiceGetAccountBillingProcedure,
+		svc.GetAccountBilling,
+		connect.WithSchema(cloudServiceMethods.ByName("GetAccountBilling")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceUpdateAccountBillingHandler := connect.NewUnaryHandler(
+		CloudServiceUpdateAccountBillingProcedure,
+		svc.UpdateAccountBilling,
+		connect.WithSchema(cloudServiceMethods.ByName("UpdateAccountBilling")),
+		connect.WithHandlerOptions(opts...),
+	)
 	cloudServiceGetAccountHandler := connect.NewUnaryHandler(
 		CloudServiceGetAccountProcedure,
 		svc.GetAccount,
@@ -3629,6 +3808,12 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(cloudServiceMethods.ByName("SetSpeech")),
 		connect.WithHandlerOptions(opts...),
 	)
+	cloudServiceStreamMessageSpeechHandler := connect.NewServerStreamHandler(
+		CloudServiceStreamMessageSpeechProcedure,
+		svc.StreamMessageSpeech,
+		connect.WithSchema(cloudServiceMethods.ByName("StreamMessageSpeech")),
+		connect.WithHandlerOptions(opts...),
+	)
 	cloudServiceSynthesizeSpeechHandler := connect.NewUnaryHandler(
 		CloudServiceSynthesizeSpeechProcedure,
 		svc.SynthesizeSpeech,
@@ -3741,6 +3926,18 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 		CloudServiceGetDiagnosticsProcedure,
 		svc.GetDiagnostics,
 		connect.WithSchema(cloudServiceMethods.ByName("GetDiagnostics")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceGetRuntimeSettingsHandler := connect.NewUnaryHandler(
+		CloudServiceGetRuntimeSettingsProcedure,
+		svc.GetRuntimeSettings,
+		connect.WithSchema(cloudServiceMethods.ByName("GetRuntimeSettings")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceUpdateRuntimeSettingsHandler := connect.NewUnaryHandler(
+		CloudServiceUpdateRuntimeSettingsProcedure,
+		svc.UpdateRuntimeSettings,
+		connect.WithSchema(cloudServiceMethods.ByName("UpdateRuntimeSettings")),
 		connect.WithHandlerOptions(opts...),
 	)
 	cloudServiceGetAdminAccountHandler := connect.NewUnaryHandler(
@@ -3985,6 +4182,14 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 			cloudServiceLogoutHandler.ServeHTTP(w, r)
 		case CloudServiceGetUsageProcedure:
 			cloudServiceGetUsageHandler.ServeHTTP(w, r)
+		case CloudServiceGetMyBillingOverviewProcedure:
+			cloudServiceGetMyBillingOverviewHandler.ServeHTTP(w, r)
+		case CloudServiceListMyRequestLogsProcedure:
+			cloudServiceListMyRequestLogsHandler.ServeHTTP(w, r)
+		case CloudServiceGetAccountBillingProcedure:
+			cloudServiceGetAccountBillingHandler.ServeHTTP(w, r)
+		case CloudServiceUpdateAccountBillingProcedure:
+			cloudServiceUpdateAccountBillingHandler.ServeHTTP(w, r)
 		case CloudServiceGetAccountProcedure:
 			cloudServiceGetAccountHandler.ServeHTTP(w, r)
 		case CloudServiceUpdateAccountProcedure:
@@ -4097,6 +4302,8 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 			cloudServiceGetSpeechHandler.ServeHTTP(w, r)
 		case CloudServiceSetSpeechProcedure:
 			cloudServiceSetSpeechHandler.ServeHTTP(w, r)
+		case CloudServiceStreamMessageSpeechProcedure:
+			cloudServiceStreamMessageSpeechHandler.ServeHTTP(w, r)
 		case CloudServiceSynthesizeSpeechProcedure:
 			cloudServiceSynthesizeSpeechHandler.ServeHTTP(w, r)
 		case CloudServiceListAutomationsProcedure:
@@ -4135,6 +4342,10 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 			cloudServiceCheckWeChatHandler.ServeHTTP(w, r)
 		case CloudServiceGetDiagnosticsProcedure:
 			cloudServiceGetDiagnosticsHandler.ServeHTTP(w, r)
+		case CloudServiceGetRuntimeSettingsProcedure:
+			cloudServiceGetRuntimeSettingsHandler.ServeHTTP(w, r)
+		case CloudServiceUpdateRuntimeSettingsProcedure:
+			cloudServiceUpdateRuntimeSettingsHandler.ServeHTTP(w, r)
 		case CloudServiceGetAdminAccountProcedure:
 			cloudServiceGetAdminAccountHandler.ServeHTTP(w, r)
 		case CloudServiceEditAccountProcedure:
@@ -4384,6 +4595,22 @@ func (UnimplementedCloudServiceHandler) GetUsage(context.Context, *connect.Reque
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.GetUsage is not implemented"))
 }
 
+func (UnimplementedCloudServiceHandler) GetMyBillingOverview(context.Context, *connect.Request[v1.GetMyBillingOverviewRequest]) (*connect.Response[v1.GetMyBillingOverviewResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.GetMyBillingOverview is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) ListMyRequestLogs(context.Context, *connect.Request[v1.ListMyRequestLogsRequest]) (*connect.Response[v1.ListMyRequestLogsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.ListMyRequestLogs is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) GetAccountBilling(context.Context, *connect.Request[v1.GetAccountBillingRequest]) (*connect.Response[v1.GetAccountBillingResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.GetAccountBilling is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) UpdateAccountBilling(context.Context, *connect.Request[v1.UpdateAccountBillingRequest]) (*connect.Response[v1.UpdateAccountBillingResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.UpdateAccountBilling is not implemented"))
+}
+
 func (UnimplementedCloudServiceHandler) GetAccount(context.Context, *connect.Request[v1.GetAccountRequest]) (*connect.Response[v1.GetAccountResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.GetAccount is not implemented"))
 }
@@ -4608,6 +4835,10 @@ func (UnimplementedCloudServiceHandler) SetSpeech(context.Context, *connect.Requ
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.SetSpeech is not implemented"))
 }
 
+func (UnimplementedCloudServiceHandler) StreamMessageSpeech(context.Context, *connect.Request[v1.StreamMessageSpeechRequest], *connect.ServerStream[v1.StreamMessageSpeechResponse]) error {
+	return connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.StreamMessageSpeech is not implemented"))
+}
+
 func (UnimplementedCloudServiceHandler) SynthesizeSpeech(context.Context, *connect.Request[v1.SynthesizeSpeechRequest]) (*connect.Response[v1.SynthesizeSpeechResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.SynthesizeSpeech is not implemented"))
 }
@@ -4682,6 +4913,14 @@ func (UnimplementedCloudServiceHandler) CheckWeChat(context.Context, *connect.Re
 
 func (UnimplementedCloudServiceHandler) GetDiagnostics(context.Context, *connect.Request[v1.GetDiagnosticsRequest]) (*connect.Response[v1.GetDiagnosticsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.GetDiagnostics is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) GetRuntimeSettings(context.Context, *connect.Request[v1.GetRuntimeSettingsRequest]) (*connect.Response[v1.GetRuntimeSettingsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.GetRuntimeSettings is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) UpdateRuntimeSettings(context.Context, *connect.Request[v1.UpdateRuntimeSettingsRequest]) (*connect.Response[v1.UpdateRuntimeSettingsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.UpdateRuntimeSettings is not implemented"))
 }
 
 func (UnimplementedCloudServiceHandler) GetAdminAccount(context.Context, *connect.Request[v1.GetAdminAccountRequest]) (*connect.Response[v1.GetAdminAccountResponse], error) {

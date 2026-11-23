@@ -21,6 +21,8 @@ const (
 	FieldCompletedCount = "completed_count"
 	// FieldRecordBodies holds the string denoting the record_bodies field in the database.
 	FieldRecordBodies = "record_bodies"
+	// FieldBodyLimitBytes holds the string denoting the body_limit_bytes field in the database.
+	FieldBodyLimitBytes = "body_limit_bytes"
 	// Table holds the table name of the requestsetting in the database.
 	Table = "request_settings"
 )
@@ -33,6 +35,7 @@ var Columns = []string{
 	FieldCursorFloor,
 	FieldCompletedCount,
 	FieldRecordBodies,
+	FieldBodyLimitBytes,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -56,6 +59,8 @@ var (
 	DefaultCompletedCount int64
 	// DefaultRecordBodies holds the default value on creation for the "record_bodies" field.
 	DefaultRecordBodies bool
+	// DefaultBodyLimitBytes holds the default value on creation for the "body_limit_bytes" field.
+	DefaultBodyLimitBytes int64
 )
 
 // OrderOption defines the ordering options for the RequestSetting queries.
@@ -89,4 +94,9 @@ func ByCompletedCount(opts ...sql.OrderTermOption) OrderOption {
 // ByRecordBodies orders the results by the record_bodies field.
 func ByRecordBodies(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldRecordBodies, opts...).ToFunc()
+}
+
+// ByBodyLimitBytes orders the results by the body_limit_bytes field.
+func ByBodyLimitBytes(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldBodyLimitBytes, opts...).ToFunc()
 }

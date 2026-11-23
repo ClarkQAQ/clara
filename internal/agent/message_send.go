@@ -329,7 +329,7 @@ func recoverDeliveries(ctx context.Context, reader *ent.Client, run string, stat
 	for _, staged := range state.Staged {
 		for _, part := range staged.Content {
 			call, ok := model.AsMessagePart[model.ToolCallPart](part)
-			if !ok {
+			if !ok || call.ProviderExecuted {
 				continue
 			}
 			if call.ToolName == "request_user_input" {
@@ -337,7 +337,7 @@ func recoverDeliveries(ctx context.Context, reader *ent.Client, run string, stat
 				delete(state.Effects, call.ToolCallID)
 				continue
 			}
-			if _, exists := state.Results[call.ToolCallID]; exists {
+			if state.savedToolResult(call.ToolCallID).Output != nil {
 				continue
 			}
 			var receipt any
@@ -370,10 +370,7 @@ func recoverDeliveries(ctx context.Context, reader *ent.Client, run string, stat
 			if err != nil {
 				return err
 			}
-			if state.Results == nil {
-				state.Results = map[string]model.Message{}
-			}
-			state.Results[call.ToolCallID] = model.Message{Role: model.MessageRoleTool, Content: []model.MessagePart{model.ToolResultPart{ToolCallID: call.ToolCallID, Output: model.ToolResultOutputContentText{Text: string(raw)}}}}
+			state.saveToolResult(model.ToolResultPart{ToolCallID: call.ToolCallID, Output: model.ToolResultOutputContentText{Text: string(raw)}})
 		}
 	}
 	return nil

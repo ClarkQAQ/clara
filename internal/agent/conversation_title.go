@@ -192,12 +192,12 @@ func (s *Service) processConversationTitle(ctx context.Context, item conversatio
 	var title string
 	var usage model.Usage
 	var quotaReached bool
-	if s.QuotaTokensPerMonth > 0 {
+	if limit := s.Limits().QuotaTokensPerMonth; limit > 0 {
 		used, err := monthUsage(work, s.DB.Client, item.AccountID)
 		if err != nil {
 			return err
 		}
-		quotaReached = used >= s.QuotaTokensPerMonth
+		quotaReached = used >= limit
 	}
 	if !quotaReached {
 		request, stopRequest := context.WithTimeout(work, requestTimeout)

@@ -21,6 +21,7 @@ import (
 	"clara-cloud/internal/auth"
 	"clara-cloud/internal/blob"
 	"clara-cloud/internal/channel"
+	"clara-cloud/internal/db/entstore"
 	"clara-cloud/internal/device"
 	"clara-cloud/internal/knowledge"
 	"clara-cloud/internal/relay"
@@ -49,7 +50,12 @@ type Server struct {
 
 var _ clarav1connect.CloudServiceHandler = (*Server)(nil)
 
-func (s *Server) account(ctx context.Context, header http.Header) (*ent.Account, error) {
+func (s *Server) account(ctx context.Context, header http.Header) (entstore.AccountProfile, error) {
+	account, err := s.Auth.AuthenticateSession(ctx, header.Get("Authorization"))
+	return account, s.rpcError(ctx, err)
+}
+
+func (s *Server) liveAccount(ctx context.Context, header interface{ Get(string) string }) (*ent.Account, error) {
 	account, err := s.Auth.Authenticate(ctx, header.Get("Authorization"))
 	return account, s.rpcError(ctx, err)
 }
@@ -70,7 +76,7 @@ func (s *Server) rpcError(ctx context.Context, err error) error {
 	case ent.IsNotFound(err), errors.Is(err, fs.ErrNotExist):
 		code = connect.CodeNotFound
 		err = errors.New("未找到资源")
-	case errors.Is(err, agent.ErrInvalid), errors.Is(err, auth.ErrDisplayName), errors.Is(err, relay.ErrRoute), errors.Is(err, relay.ErrModel), errors.Is(err, device.ErrInvalid), errors.Is(err, agent.ErrNotOrdinary), errors.Is(err, fs.ErrInvalid),
+	case errors.Is(err, agent.ErrInvalid), errors.Is(err, auth.ErrDisplayName), errors.Is(err, relay.ErrRoute), errors.Is(err, relay.ErrPrice), errors.Is(err, relay.ErrModel), errors.Is(err, device.ErrInvalid), errors.Is(err, agent.ErrNotOrdinary), errors.Is(err, fs.ErrInvalid),
 		errors.Is(err, auth.ErrSecurityPassword), errors.Is(err, auth.ErrPasskeyName), errors.Is(err, auth.ErrPasskeyResponse),
 		errors.Is(err, auth.ErrEmailChangeCode), errors.Is(err, auth.ErrEmailChangeAddress), errors.Is(err, auth.ErrOIDCOrigin):
 		code = connect.CodeInvalidArgument
@@ -244,7 +250,7 @@ func (s *Server) Logout(ctx context.Context, req *connect.Request[v1.LogoutReque
 }
 
 func (s *Server) GetAccount(ctx context.Context, req *connect.Request[v1.GetAccountRequest]) (*connect.Response[v1.GetAccountResponse], error) {
-	account, err := s.account(ctx, req.Header())
+	account, err := s.liveAccount(ctx, req.Header())
 	return response(&v1.GetAccountResponse{Account: asAccount(account)}, err)
 }
 
@@ -253,8 +259,8 @@ func (s *Server) UpdateAccount(ctx context.Context, req *connect.Request[v1.Upda
 	if err != nil {
 		return nil, err
 	}
-	account, err = s.Auth.DB.Account.UpdateOneID(account.ID).SetDetailsLive(req.Msg.DetailsLive).Save(ctx)
-	return response(&v1.UpdateAccountResponse{Account: asAccount(account)}, s.rpcError(ctx, err))
+	updated, err := s.Auth.DB.Account.UpdateOneID(account.ID).SetDetailsLive(req.Msg.DetailsLive).Save(ctx)
+	return response(&v1.UpdateAccountResponse{Account: asAccount(updated)}, s.rpcError(ctx, err))
 }
 
 func (s *Server) ListConversations(ctx context.Context, req *connect.Request[v1.ListConversationsRequest]) (*connect.Response[v1.ListConversationsResponse], error) {
@@ -487,15 +493,11 @@ func (s *Server) ListFiles(ctx context.Context, req *connect.Request[v1.ListFile
 }
 
 func (s *Server) GetDiagnostics(ctx context.Context, req *connect.Request[v1.GetDiagnosticsRequest]) (*connect.Response[v1.GetDiagnosticsResponse], error) {
-	account, err := s.account(ctx, req.Header())
-	if err != nil {
+	if _, err := s.admin(ctx, req.Header()); err != nil {
 		return nil, err
 	}
-	if !account.Admin {
-		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("需要管理员权限"))
-	}
 	msg := &v1.GetDiagnosticsResponse{}
-	err = s.Auth.DB.Read(ctx, func(tx *ent.Tx) error {
+	err := s.Auth.DB.Read(ctx, func(tx *ent.Tx) error {
 		accounts, err := tx.Account.Query().Count(ctx)
 		if err != nil {
 			return err
@@ -505,7 +507,7 @@ func (s *Server) GetDiagnostics(ctx context.Context, req *connect.Request[v1.Get
 			State run.State
 			Count int64
 		}
-		err = tx.Run.Query().Where(run.StateIn(run.StateQueued, run.StateRunning)).
+		err = tx.Run.Query().Where(run.StateIn(run.StateQueued, run.StateRunning, run.StateStopping)).
 			GroupBy(run.FieldState).Aggregate(ent.Count()).Scan(ctx, &states)
 		if err != nil {
 			return err
@@ -514,8 +516,8 @@ func (s *Server) GetDiagnostics(ctx context.Context, req *connect.Request[v1.Get
 			switch row.State {
 			case run.StateQueued:
 				msg.Queued = row.Count
-			case run.StateRunning:
-				msg.Running = row.Count
+			case run.StateRunning, run.StateStopping:
+				msg.Running += row.Count
 			}
 		}
 		var totals []struct {
@@ -553,11 +555,10 @@ func (s *Server) GetSpeech(ctx context.Context, req *connect.Request[v1.GetSpeec
 		return nil, err
 	}
 	msg := &v1.GetSpeechResponse{Selected: account.SpeechVoice}
-	if s.Agents.Speech != nil && s.Agents.Speech.Enabled() {
-		msg.Voices = s.Agents.Speech.Aliases()
-		if msg.Selected == "" {
-			msg.Selected = s.Agents.Speech.DefaultAlias()
-		}
+	if client := s.Agents.SpeechClient(); client.Enabled() {
+		msg.Voices = client.Aliases()
+		msg.Selected = client.SelectedAlias(account.SpeechVoice)
+		msg.CacheRevision = client.CacheRevision(msg.Selected)
 	}
 	return connect.NewResponse(msg), nil
 }
@@ -567,10 +568,11 @@ func (s *Server) SetSpeech(ctx context.Context, req *connect.Request[v1.SetSpeec
 	if err != nil {
 		return nil, err
 	}
-	if s.Agents.Speech == nil || !s.Agents.Speech.Enabled() {
+	client := s.Agents.SpeechClient()
+	if !client.Enabled() {
 		return nil, s.rpcError(ctx, agent.ErrInvalid)
 	}
-	if _, err := s.Agents.Speech.Resolve(req.Msg.Voice); err != nil {
+	if _, err := client.Resolve(req.Msg.Voice); err != nil {
 		return nil, s.rpcError(ctx, agent.ErrInvalid)
 	}
 	err = s.Auth.DB.Account.UpdateOneID(account.ID).SetSpeechVoice(req.Msg.Voice).Exec(ctx)

@@ -99,6 +99,26 @@ func PriceVersion(v int64) predicate.RequestLog {
 	return predicate.RequestLog(sql.FieldEQ(FieldPriceVersion, v))
 }
 
+// PriceName applies equality check predicate on the "price_name" field. It's identical to PriceNameEQ.
+func PriceName(v string) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldEQ(FieldPriceName, v))
+}
+
+// BillingCurrency applies equality check predicate on the "billing_currency" field. It's identical to BillingCurrencyEQ.
+func BillingCurrency(v string) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldEQ(FieldBillingCurrency, v))
+}
+
+// Amount applies equality check predicate on the "amount" field. It's identical to AmountEQ.
+func Amount(v string) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldEQ(FieldAmount, v))
+}
+
+// BalanceAmount applies equality check predicate on the "balance_amount" field. It's identical to BalanceAmountEQ.
+func BalanceAmount(v string) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldEQ(FieldBalanceAmount, v))
+}
+
 // AccountName applies equality check predicate on the "account_name" field. It's identical to AccountNameEQ.
 func AccountName(v string) predicate.RequestLog {
 	return predicate.RequestLog(sql.FieldEQ(FieldAccountName, v))
@@ -602,6 +622,286 @@ func PriceIsNil() predicate.RequestLog {
 // PriceNotNil applies the NotNil predicate on the "price" field.
 func PriceNotNil() predicate.RequestLog {
 	return predicate.RequestLog(sql.FieldNotNull(FieldPrice))
+}
+
+// PriceNameEQ applies the EQ predicate on the "price_name" field.
+func PriceNameEQ(v string) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldEQ(FieldPriceName, v))
+}
+
+// PriceNameNEQ applies the NEQ predicate on the "price_name" field.
+func PriceNameNEQ(v string) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldNEQ(FieldPriceName, v))
+}
+
+// PriceNameIn applies the In predicate on the "price_name" field.
+func PriceNameIn(vs ...string) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldIn(FieldPriceName, vs...))
+}
+
+// PriceNameNotIn applies the NotIn predicate on the "price_name" field.
+func PriceNameNotIn(vs ...string) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldNotIn(FieldPriceName, vs...))
+}
+
+// PriceNameGT applies the GT predicate on the "price_name" field.
+func PriceNameGT(v string) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldGT(FieldPriceName, v))
+}
+
+// PriceNameGTE applies the GTE predicate on the "price_name" field.
+func PriceNameGTE(v string) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldGTE(FieldPriceName, v))
+}
+
+// PriceNameLT applies the LT predicate on the "price_name" field.
+func PriceNameLT(v string) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldLT(FieldPriceName, v))
+}
+
+// PriceNameLTE applies the LTE predicate on the "price_name" field.
+func PriceNameLTE(v string) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldLTE(FieldPriceName, v))
+}
+
+// PriceNameContains applies the Contains predicate on the "price_name" field.
+func PriceNameContains(v string) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldContains(FieldPriceName, v))
+}
+
+// PriceNameHasPrefix applies the HasPrefix predicate on the "price_name" field.
+func PriceNameHasPrefix(v string) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldHasPrefix(FieldPriceName, v))
+}
+
+// PriceNameHasSuffix applies the HasSuffix predicate on the "price_name" field.
+func PriceNameHasSuffix(v string) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldHasSuffix(FieldPriceName, v))
+}
+
+// PriceNameEqualFold applies the EqualFold predicate on the "price_name" field.
+func PriceNameEqualFold(v string) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldEqualFold(FieldPriceName, v))
+}
+
+// PriceNameContainsFold applies the ContainsFold predicate on the "price_name" field.
+func PriceNameContainsFold(v string) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldContainsFold(FieldPriceName, v))
+}
+
+// BillingCurrencyEQ applies the EQ predicate on the "billing_currency" field.
+func BillingCurrencyEQ(v string) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldEQ(FieldBillingCurrency, v))
+}
+
+// BillingCurrencyNEQ applies the NEQ predicate on the "billing_currency" field.
+func BillingCurrencyNEQ(v string) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldNEQ(FieldBillingCurrency, v))
+}
+
+// BillingCurrencyIn applies the In predicate on the "billing_currency" field.
+func BillingCurrencyIn(vs ...string) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldIn(FieldBillingCurrency, vs...))
+}
+
+// BillingCurrencyNotIn applies the NotIn predicate on the "billing_currency" field.
+func BillingCurrencyNotIn(vs ...string) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldNotIn(FieldBillingCurrency, vs...))
+}
+
+// BillingCurrencyGT applies the GT predicate on the "billing_currency" field.
+func BillingCurrencyGT(v string) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldGT(FieldBillingCurrency, v))
+}
+
+// BillingCurrencyGTE applies the GTE predicate on the "billing_currency" field.
+func BillingCurrencyGTE(v string) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldGTE(FieldBillingCurrency, v))
+}
+
+// BillingCurrencyLT applies the LT predicate on the "billing_currency" field.
+func BillingCurrencyLT(v string) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldLT(FieldBillingCurrency, v))
+}
+
+// BillingCurrencyLTE applies the LTE predicate on the "billing_currency" field.
+func BillingCurrencyLTE(v string) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldLTE(FieldBillingCurrency, v))
+}
+
+// BillingCurrencyContains applies the Contains predicate on the "billing_currency" field.
+func BillingCurrencyContains(v string) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldContains(FieldBillingCurrency, v))
+}
+
+// BillingCurrencyHasPrefix applies the HasPrefix predicate on the "billing_currency" field.
+func BillingCurrencyHasPrefix(v string) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldHasPrefix(FieldBillingCurrency, v))
+}
+
+// BillingCurrencyHasSuffix applies the HasSuffix predicate on the "billing_currency" field.
+func BillingCurrencyHasSuffix(v string) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldHasSuffix(FieldBillingCurrency, v))
+}
+
+// BillingCurrencyEqualFold applies the EqualFold predicate on the "billing_currency" field.
+func BillingCurrencyEqualFold(v string) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldEqualFold(FieldBillingCurrency, v))
+}
+
+// BillingCurrencyContainsFold applies the ContainsFold predicate on the "billing_currency" field.
+func BillingCurrencyContainsFold(v string) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldContainsFold(FieldBillingCurrency, v))
+}
+
+// AmountEQ applies the EQ predicate on the "amount" field.
+func AmountEQ(v string) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldEQ(FieldAmount, v))
+}
+
+// AmountNEQ applies the NEQ predicate on the "amount" field.
+func AmountNEQ(v string) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldNEQ(FieldAmount, v))
+}
+
+// AmountIn applies the In predicate on the "amount" field.
+func AmountIn(vs ...string) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldIn(FieldAmount, vs...))
+}
+
+// AmountNotIn applies the NotIn predicate on the "amount" field.
+func AmountNotIn(vs ...string) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldNotIn(FieldAmount, vs...))
+}
+
+// AmountGT applies the GT predicate on the "amount" field.
+func AmountGT(v string) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldGT(FieldAmount, v))
+}
+
+// AmountGTE applies the GTE predicate on the "amount" field.
+func AmountGTE(v string) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldGTE(FieldAmount, v))
+}
+
+// AmountLT applies the LT predicate on the "amount" field.
+func AmountLT(v string) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldLT(FieldAmount, v))
+}
+
+// AmountLTE applies the LTE predicate on the "amount" field.
+func AmountLTE(v string) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldLTE(FieldAmount, v))
+}
+
+// AmountContains applies the Contains predicate on the "amount" field.
+func AmountContains(v string) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldContains(FieldAmount, v))
+}
+
+// AmountHasPrefix applies the HasPrefix predicate on the "amount" field.
+func AmountHasPrefix(v string) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldHasPrefix(FieldAmount, v))
+}
+
+// AmountHasSuffix applies the HasSuffix predicate on the "amount" field.
+func AmountHasSuffix(v string) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldHasSuffix(FieldAmount, v))
+}
+
+// AmountIsNil applies the IsNil predicate on the "amount" field.
+func AmountIsNil() predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldIsNull(FieldAmount))
+}
+
+// AmountNotNil applies the NotNil predicate on the "amount" field.
+func AmountNotNil() predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldNotNull(FieldAmount))
+}
+
+// AmountEqualFold applies the EqualFold predicate on the "amount" field.
+func AmountEqualFold(v string) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldEqualFold(FieldAmount, v))
+}
+
+// AmountContainsFold applies the ContainsFold predicate on the "amount" field.
+func AmountContainsFold(v string) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldContainsFold(FieldAmount, v))
+}
+
+// BalanceAmountEQ applies the EQ predicate on the "balance_amount" field.
+func BalanceAmountEQ(v string) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldEQ(FieldBalanceAmount, v))
+}
+
+// BalanceAmountNEQ applies the NEQ predicate on the "balance_amount" field.
+func BalanceAmountNEQ(v string) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldNEQ(FieldBalanceAmount, v))
+}
+
+// BalanceAmountIn applies the In predicate on the "balance_amount" field.
+func BalanceAmountIn(vs ...string) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldIn(FieldBalanceAmount, vs...))
+}
+
+// BalanceAmountNotIn applies the NotIn predicate on the "balance_amount" field.
+func BalanceAmountNotIn(vs ...string) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldNotIn(FieldBalanceAmount, vs...))
+}
+
+// BalanceAmountGT applies the GT predicate on the "balance_amount" field.
+func BalanceAmountGT(v string) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldGT(FieldBalanceAmount, v))
+}
+
+// BalanceAmountGTE applies the GTE predicate on the "balance_amount" field.
+func BalanceAmountGTE(v string) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldGTE(FieldBalanceAmount, v))
+}
+
+// BalanceAmountLT applies the LT predicate on the "balance_amount" field.
+func BalanceAmountLT(v string) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldLT(FieldBalanceAmount, v))
+}
+
+// BalanceAmountLTE applies the LTE predicate on the "balance_amount" field.
+func BalanceAmountLTE(v string) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldLTE(FieldBalanceAmount, v))
+}
+
+// BalanceAmountContains applies the Contains predicate on the "balance_amount" field.
+func BalanceAmountContains(v string) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldContains(FieldBalanceAmount, v))
+}
+
+// BalanceAmountHasPrefix applies the HasPrefix predicate on the "balance_amount" field.
+func BalanceAmountHasPrefix(v string) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldHasPrefix(FieldBalanceAmount, v))
+}
+
+// BalanceAmountHasSuffix applies the HasSuffix predicate on the "balance_amount" field.
+func BalanceAmountHasSuffix(v string) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldHasSuffix(FieldBalanceAmount, v))
+}
+
+// BalanceAmountIsNil applies the IsNil predicate on the "balance_amount" field.
+func BalanceAmountIsNil() predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldIsNull(FieldBalanceAmount))
+}
+
+// BalanceAmountNotNil applies the NotNil predicate on the "balance_amount" field.
+func BalanceAmountNotNil() predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldNotNull(FieldBalanceAmount))
+}
+
+// BalanceAmountEqualFold applies the EqualFold predicate on the "balance_amount" field.
+func BalanceAmountEqualFold(v string) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldEqualFold(FieldBalanceAmount, v))
+}
+
+// BalanceAmountContainsFold applies the ContainsFold predicate on the "balance_amount" field.
+func BalanceAmountContainsFold(v string) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldContainsFold(FieldBalanceAmount, v))
 }
 
 // AccountNameEQ applies the EQ predicate on the "account_name" field.

@@ -229,11 +229,6 @@
   margin-top: 0;
 }
 
-.connection-fingerprint-field small {
-  display: block;
-  margin-top: 4px;
-}
-
 .connection-key-preview > summary {
   width: fit-content;
   cursor: pointer;

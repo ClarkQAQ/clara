@@ -104,6 +104,11 @@ func DisplayName(v string) predicate.Account {
 	return predicate.Account(sql.FieldEQ(FieldDisplayName, v))
 }
 
+// BillingBalance applies equality check predicate on the "billing_balance" field. It's identical to BillingBalanceEQ.
+func BillingBalance(v string) predicate.Account {
+	return predicate.Account(sql.FieldEQ(FieldBillingBalance, v))
+}
+
 // EmailEQ applies the EQ predicate on the "email" field.
 func EmailEQ(v string) predicate.Account {
 	return predicate.Account(sql.FieldEQ(FieldEmail, v))
@@ -434,6 +439,71 @@ func DisplayNameContainsFold(v string) predicate.Account {
 	return predicate.Account(sql.FieldContainsFold(FieldDisplayName, v))
 }
 
+// BillingBalanceEQ applies the EQ predicate on the "billing_balance" field.
+func BillingBalanceEQ(v string) predicate.Account {
+	return predicate.Account(sql.FieldEQ(FieldBillingBalance, v))
+}
+
+// BillingBalanceNEQ applies the NEQ predicate on the "billing_balance" field.
+func BillingBalanceNEQ(v string) predicate.Account {
+	return predicate.Account(sql.FieldNEQ(FieldBillingBalance, v))
+}
+
+// BillingBalanceIn applies the In predicate on the "billing_balance" field.
+func BillingBalanceIn(vs ...string) predicate.Account {
+	return predicate.Account(sql.FieldIn(FieldBillingBalance, vs...))
+}
+
+// BillingBalanceNotIn applies the NotIn predicate on the "billing_balance" field.
+func BillingBalanceNotIn(vs ...string) predicate.Account {
+	return predicate.Account(sql.FieldNotIn(FieldBillingBalance, vs...))
+}
+
+// BillingBalanceGT applies the GT predicate on the "billing_balance" field.
+func BillingBalanceGT(v string) predicate.Account {
+	return predicate.Account(sql.FieldGT(FieldBillingBalance, v))
+}
+
+// BillingBalanceGTE applies the GTE predicate on the "billing_balance" field.
+func BillingBalanceGTE(v string) predicate.Account {
+	return predicate.Account(sql.FieldGTE(FieldBillingBalance, v))
+}
+
+// BillingBalanceLT applies the LT predicate on the "billing_balance" field.
+func BillingBalanceLT(v string) predicate.Account {
+	return predicate.Account(sql.FieldLT(FieldBillingBalance, v))
+}
+
+// BillingBalanceLTE applies the LTE predicate on the "billing_balance" field.
+func BillingBalanceLTE(v string) predicate.Account {
+	return predicate.Account(sql.FieldLTE(FieldBillingBalance, v))
+}
+
+// BillingBalanceContains applies the Contains predicate on the "billing_balance" field.
+func BillingBalanceContains(v string) predicate.Account {
+	return predicate.Account(sql.FieldContains(FieldBillingBalance, v))
+}
+
+// BillingBalanceHasPrefix applies the HasPrefix predicate on the "billing_balance" field.
+func BillingBalanceHasPrefix(v string) predicate.Account {
+	return predicate.Account(sql.FieldHasPrefix(FieldBillingBalance, v))
+}
+
+// BillingBalanceHasSuffix applies the HasSuffix predicate on the "billing_balance" field.
+func BillingBalanceHasSuffix(v string) predicate.Account {
+	return predicate.Account(sql.FieldHasSuffix(FieldBillingBalance, v))
+}
+
+// BillingBalanceEqualFold applies the EqualFold predicate on the "billing_balance" field.
+func BillingBalanceEqualFold(v string) predicate.Account {
+	return predicate.Account(sql.FieldEqualFold(FieldBillingBalance, v))
+}
+
+// BillingBalanceContainsFold applies the ContainsFold predicate on the "billing_balance" field.
+func BillingBalanceContainsFold(v string) predicate.Account {
+	return predicate.Account(sql.FieldContainsFold(FieldBillingBalance, v))
+}
+
 // HasAccountPreferences applies the HasEdge predicate on the "account_preferences" edge.
 func HasAccountPreferences() predicate.Account {
 	return predicate.Account(func(s *sql.Selector) {
@@ -518,6 +588,98 @@ func HasAutomations() predicate.Account {
 func HasAutomationsWith(preds ...predicate.Automation) predicate.Account {
 	return predicate.Account(func(s *sql.Selector) {
 		step := newAutomationsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasBillingAdjustments applies the HasEdge predicate on the "billing_adjustments" edge.
+func HasBillingAdjustments() predicate.Account {
+	return predicate.Account(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, BillingAdjustmentsTable, BillingAdjustmentsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasBillingAdjustmentsWith applies the HasEdge predicate on the "billing_adjustments" edge with a given conditions (other predicates).
+func HasBillingAdjustmentsWith(preds ...predicate.BillingAdjustment) predicate.Account {
+	return predicate.Account(func(s *sql.Selector) {
+		step := newBillingAdjustmentsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasBillingCharges applies the HasEdge predicate on the "billing_charges" edge.
+func HasBillingCharges() predicate.Account {
+	return predicate.Account(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, BillingChargesTable, BillingChargesColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasBillingChargesWith applies the HasEdge predicate on the "billing_charges" edge with a given conditions (other predicates).
+func HasBillingChargesWith(preds ...predicate.BillingCharge) predicate.Account {
+	return predicate.Account(func(s *sql.Selector) {
+		step := newBillingChargesStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasBillingReservations applies the HasEdge predicate on the "billing_reservations" edge.
+func HasBillingReservations() predicate.Account {
+	return predicate.Account(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, BillingReservationsTable, BillingReservationsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasBillingReservationsWith applies the HasEdge predicate on the "billing_reservations" edge with a given conditions (other predicates).
+func HasBillingReservationsWith(preds ...predicate.BillingReservation) predicate.Account {
+	return predicate.Account(func(s *sql.Selector) {
+		step := newBillingReservationsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasBillingSubscriptions applies the HasEdge predicate on the "billing_subscriptions" edge.
+func HasBillingSubscriptions() predicate.Account {
+	return predicate.Account(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, BillingSubscriptionsTable, BillingSubscriptionsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasBillingSubscriptionsWith applies the HasEdge predicate on the "billing_subscriptions" edge with a given conditions (other predicates).
+func HasBillingSubscriptionsWith(preds ...predicate.BillingSubscription) predicate.Account {
+	return predicate.Account(func(s *sql.Selector) {
+		step := newBillingSubscriptionsStep()
 		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
 			for _, p := range preds {
 				p(s)

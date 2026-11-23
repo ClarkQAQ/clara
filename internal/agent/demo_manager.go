@@ -93,7 +93,7 @@ func demoManagement(call model.Call) (*model.Response, bool) {
 		return nil, false
 	}
 	if _, ok := results["demo-manager-create"]; !ok {
-		return invoke("demo-manager-create", "manage_conversations", manageInput{Action: "create", Title: "主 Agent 委派测试"})
+		return invoke("demo-manager-create", "manage_conversations", manageInput{Action: "create", Title: "个人 Agent 委派测试"})
 	}
 	var c ent.Conversation
 	if json.Unmarshal([]byte(results["demo-manager-create"]), &c) != nil || c.ID == "" {

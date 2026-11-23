@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -9,7 +10,6 @@ import (
 	"time"
 
 	"clara-cloud/ent"
-	"clara-cloud/ent/contextoperation"
 	conv "clara-cloud/ent/conversation"
 	"clara-cloud/ent/message"
 	"clara-cloud/ent/predicate"
@@ -20,11 +20,50 @@ import (
 	"clara-cloud/internal/agent/prompts"
 	"clara-cloud/internal/db/entstore"
 	"clara-cloud/internal/logging"
+	"clara-cloud/internal/relay"
 	"clara-code/pkg/model"
 	"clara-code/pkg/tool"
 	"clara-code/pkg/util/id"
 	entsql "entgo.io/ent/dialect/sql"
 )
+
+// DefaultPersonalAgentName is the initial name of an account's personal Agent.
+const DefaultPersonalAgentName = "Clara"
+
+const personalAgentNameChangedEvent = "profile.name_changed"
+
+type personalAgentNameChange struct {
+	PreviousName string `json:"previous_name"`
+	Name         string `json:"name"`
+}
+
+func (s *Service) recordPersonalAgentNameChange(ctx context.Context, tx *ent.Tx, conversation *ent.Conversation, previousName string) error {
+	if conversation.Kind != conv.KindClara || conversation.Title == previousName {
+		return nil
+	}
+	agentID, err := residentIdentity(ctx, tx.Client(), conversation.ID)
+	if err != nil {
+		return err
+	}
+	body, err := json.Marshal(personalAgentNameChange{PreviousName: previousName, Name: conversation.Title})
+	if err != nil {
+		return err
+	}
+	if err := tx.ResidentEvent.Create().SetKey(id.New("event")).SetAgentID(agentID).SetRunID("").
+		SetKind(personalAgentNameChangedEvent).SetBody(string(body)).SetCreatedAt(now()).Exec(ctx); err != nil {
+		return err
+	}
+	tx.OnCommit(func(next ent.Committer) ent.Committer {
+		return ent.CommitFunc(func(ctx context.Context, tx *ent.Tx) error {
+			if err := next.Commit(ctx, tx); err != nil {
+				return err
+			}
+			s.signal()
+			return nil
+		})
+	})
+	return nil
+}
 
 // ResidentRuntime owns the account agent. Conversation records are retained as
 // stable transcript/settings handles for existing clients, never as its runtime.
@@ -63,7 +102,7 @@ func (r *ResidentRuntime) dispatch(ctx context.Context) error {
 	if err := r.promoteEvents(ctx); err != nil {
 		return err
 	}
-	rows, err := s.DB.Client.Run.Query().Where(run.KindEQ(run.KindClara), activeRunState(),
+	rows, err := s.DB.Client.Run.Query().Where(run.KindEQ(run.KindClara), dispatchableRunState(),
 		run.HasConversationWith(conv.Not(conv.HasRunsWith(unconfirmedRun())), conv.HasResidentAgents()),
 		run.Or(run.HasResidentRetiredRuns(), run.HasConversationWith(conv.HasResidentAgentsWith(residentagent.PausedEQ(false))))).
 		WithConversation().WithResidentRetiredRuns().Order(ent.Asc(run.FieldStartedAt, run.FieldID)).All(entstore.WithoutDebugLogging(ctx))
@@ -113,10 +152,11 @@ func (s *Service) acquire(ctx context.Context, j job) (context.Context, context.
 
 // The caller holds mu.
 func (s *Service) slotAvailable(account string) bool {
-	if len(s.active) >= s.MaxTurns {
+	limits := s.Limits()
+	if len(s.active) >= limits.MaxConcurrentTurns {
 		return false
 	}
-	if s.QuotaConcurrentTurns <= 0 {
+	if limits.QuotaConcurrentTurns <= 0 {
 		return true
 	}
 	active := 0
@@ -125,7 +165,7 @@ func (s *Service) slotAvailable(account string) bool {
 			active++
 		}
 	}
-	return active < s.QuotaConcurrentTurns
+	return active < limits.QuotaConcurrentTurns
 }
 
 func (s *Service) release(j job, cancel context.CancelFunc) {
@@ -134,7 +174,11 @@ func (s *Service) release(j job, cancel context.CancelFunc) {
 	delete(s.active, j.turn)
 	delete(s.activeAccounts, j.turn)
 	delete(s.runningConversations, j.conversation)
+	stopping := s.stoppingTurns[j.turn]
 	s.mu.Unlock()
+	if stopping.turn != "" {
+		s.settleStoppingTurn(stopping)
+	}
 	s.signal()
 }
 
@@ -163,7 +207,7 @@ func finishSilentlyTool() tool.Tool {
 	})
 }
 
-var errMessageNotSent = errors.New("Clara 已生成回答，但未通过 message_send 发出。请重试或检查模型的工具调用支持。")
+var errMessageNotSent = errors.New("回答未通过 message_send 发出。请重试或检查模型的工具调用支持。")
 
 type replyReminderPrompt struct {
 	MessageID string
@@ -269,7 +313,7 @@ func (r *ResidentRuntime) enqueue(ctx context.Context, tx *ent.Tx, account, owne
 		return "", err
 	}
 	var run string
-	if !rewriting {
+	if !rewriting && !c.QueuePaused {
 		run, err = r.eventRun(ctx, tx, c)
 		if err != nil {
 			return "", err
@@ -293,12 +337,12 @@ func (r *ResidentRuntime) eventRun(ctx context.Context, tx *ent.Tx, c *ent.Conve
 		return "", err
 	}
 	s := r.service
-	if s.QuotaConcurrentTurns > 0 {
+	if limit := s.Limits().QuotaConcurrentTurns; limit > 0 {
 		active, err := activeRunCount(ctx, tx.Client(), c.AccountID)
 		if err != nil {
 			return "", err
 		}
-		if active >= s.QuotaConcurrentTurns {
+		if active >= limit {
 			return "", ErrBusy
 		}
 	}
@@ -354,7 +398,8 @@ func (r *ResidentRuntime) promoteEvents(ctx context.Context) error {
 		residentevent.Or(residentevent.MessageIDEQ(""), residentevent.And(residentevent.KindEQ("channel"), withoutResidentSubmission()))}
 	rows, err := s.DB.ResidentAgent.Query().Where(residentagent.PausedEQ(false), residentagent.HasResidentEventsWith(eligible...),
 		residentagent.HasConversationWith(conv.PausedEQ(false), conv.QueuePausedEQ(false),
-			conv.Not(conv.HasContextOperationsWith(contextoperation.StateEQ(contextoperation.StateRunning))))).
+			conv.Not(conv.HasRunsWith(run.StateEQ(run.StateStopping))),
+			conv.Not(conv.HasContextOperationsWith(activeContextOperationState())))).
 		All(entstore.WithoutDebugLogging(ctx))
 	if err != nil {
 		return err
@@ -370,6 +415,9 @@ func (r *ResidentRuntime) promoteEvents(ctx context.Context) error {
 			}
 			if c.Paused || c.QueuePaused {
 				return nil
+			}
+			if err := ensureNotStopping(ctx, tx, c.ID); err != nil {
+				return err
 			}
 			rewriting, err := contextOperationRunning(ctx, tx.Client(), c.ID)
 			if err != nil || rewriting {
@@ -412,7 +460,8 @@ func (r *ResidentRuntime) promoteEvents(ctx context.Context) error {
 			}
 			return nil
 		})
-		if err != nil && !errors.Is(err, ErrBusy) && !errors.Is(err, ErrConfirmation) && !errors.Is(err, ErrTokenQuota) {
+		if err != nil && !errors.Is(err, ErrBusy) && !errors.Is(err, ErrConfirmation) &&
+			!errors.Is(err, ErrTokenQuota) && !errors.Is(err, relay.ErrModel) {
 			return err
 		}
 	}

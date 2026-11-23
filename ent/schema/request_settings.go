@@ -23,5 +23,6 @@ func (RequestSetting) Fields() []ent.Field {
 		field.Int64("cursor_floor").Default(0),
 		field.Int64("completed_count").Default(0),
 		field.Bool("record_bodies").Default(true),
+		field.Int64("body_limit_bytes").Default(2 << 20),
 	}
 }

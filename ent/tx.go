@@ -32,6 +32,16 @@ type Tx struct {
 	AutomationMessage *AutomationMessageClient
 	// AutomationRun is the client for interacting with the AutomationRun builders.
 	AutomationRun *AutomationRunClient
+	// BillingAdjustment is the client for interacting with the BillingAdjustment builders.
+	BillingAdjustment *BillingAdjustmentClient
+	// BillingCharge is the client for interacting with the BillingCharge builders.
+	BillingCharge *BillingChargeClient
+	// BillingReservation is the client for interacting with the BillingReservation builders.
+	BillingReservation *BillingReservationClient
+	// BillingSubscription is the client for interacting with the BillingSubscription builders.
+	BillingSubscription *BillingSubscriptionClient
+	// BillingWindow is the client for interacting with the BillingWindow builders.
+	BillingWindow *BillingWindowClient
 	// Blob is the client for interacting with the Blob builders.
 	Blob *BlobClient
 	// BlobTransfer is the client for interacting with the BlobTransfer builders.
@@ -114,6 +124,8 @@ type Tx struct {
 	ResidentRetiredRun *ResidentRetiredRunClient
 	// Run is the client for interacting with the Run builders.
 	Run *RunClient
+	// RuntimeSetting is the client for interacting with the RuntimeSetting builders.
+	RuntimeSetting *RuntimeSettingClient
 	// SSHKey is the client for interacting with the SSHKey builders.
 	SSHKey *SSHKeyClient
 	// Session is the client for interacting with the Session builders.
@@ -299,6 +311,11 @@ func (tx *Tx) init() {
 	tx.Automation = NewAutomationClient(tx.config)
 	tx.AutomationMessage = NewAutomationMessageClient(tx.config)
 	tx.AutomationRun = NewAutomationRunClient(tx.config)
+	tx.BillingAdjustment = NewBillingAdjustmentClient(tx.config)
+	tx.BillingCharge = NewBillingChargeClient(tx.config)
+	tx.BillingReservation = NewBillingReservationClient(tx.config)
+	tx.BillingSubscription = NewBillingSubscriptionClient(tx.config)
+	tx.BillingWindow = NewBillingWindowClient(tx.config)
 	tx.Blob = NewBlobClient(tx.config)
 	tx.BlobTransfer = NewBlobTransferClient(tx.config)
 	tx.ChannelBinding = NewChannelBindingClient(tx.config)
@@ -340,6 +357,7 @@ func (tx *Tx) init() {
 	tx.ResidentEvent = NewResidentEventClient(tx.config)
 	tx.ResidentRetiredRun = NewResidentRetiredRunClient(tx.config)
 	tx.Run = NewRunClient(tx.config)
+	tx.RuntimeSetting = NewRuntimeSettingClient(tx.config)
 	tx.SSHKey = NewSSHKeyClient(tx.config)
 	tx.Session = NewSessionClient(tx.config)
 	tx.SidebarGroup = NewSidebarGroupClient(tx.config)

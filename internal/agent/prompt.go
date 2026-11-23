@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"clara-cloud/ent"
+	"clara-cloud/ent/conversation"
 	"clara-cloud/internal/agent/prompts"
 	"clara-cloud/internal/agentfs"
 	"clara-cloud/internal/blob"
@@ -74,7 +75,7 @@ func (s *Service) modelPrompt(ctx context.Context, j job, role agentRole, cwd st
 	root := workspaceRoot(j.project)
 	cwd = agentfs.WorkspaceCwd(cwd, root)
 	restricted := root != ""
-	fragments, err := s.accountPromptContext(ctx, j, role, cwd)
+	fragments, err := s.accountPromptContext(ctx, j, cwd)
 	if err != nil {
 		return requestPrompt{}, err
 	}
@@ -149,8 +150,23 @@ func (s *Service) modelPrompt(ctx context.Context, j job, role agentRole, cwd st
 	fragments = append(fragments, (prompt.Environment{Cwd: cwd, Shell: shell, CurrentDate: at.Format(time.DateOnly),
 		Timezone: localtime.Zone(at), WorkspaceRoots: roots, FileSystemAccess: access}).Fragments()...)
 	result, err := assemblePrompt(role, mode, command, tools, fragments, restricted, j.project != nil && j.project.ID != "", j.memoryAllowed(), remote)
+	if err != nil {
+		return requestPrompt{}, err
+	}
+	if role == residentRole {
+		name, err := s.DB.Conversation.Query().Where(conversation.IDEQ(j.conversation),
+			conversation.AccountIDEQ(j.account), conversation.KindEQ(conversation.KindClara)).Select(conversation.FieldTitle).String(ctx)
+		if err != nil {
+			return requestPrompt{}, err
+		}
+		identity, err := prompts.Render("personal-agent-identity", promptJSON(name))
+		if err != nil {
+			return requestPrompt{}, err
+		}
+		result.base += "\n\n" + identity
+	}
 	result.live = live
-	return result, err
+	return result, nil
 }
 
 func promptToolDescription(tools []tool.Tool, name string) string {
@@ -256,7 +272,7 @@ func assemblePrompt(role agentRole, mode prompt.Mode, command string, tools []to
 	return requestPrompt{base: base, fragments: append(append(policies, prompt.Policy(config)...), fragments...), tools: tools}, nil
 }
 
-func (s *Service) accountPromptContext(ctx context.Context, j job, role agentRole, cwd string) ([]prompt.Fragment, error) {
+func (s *Service) accountPromptContext(ctx context.Context, j job, cwd string) ([]prompt.Fragment, error) {
 	var fragments []prompt.Fragment
 	root := workspaceRoot(j.project)
 	body, err := s.workspaceNamespace(j).Read(ctx, agentfs.InstructionsPath)
@@ -287,15 +303,6 @@ func (s *Service) accountPromptContext(ctx context.Context, j job, role agentRol
 	}
 	if rules != "" {
 		fragments = append(fragments, requestContext("workspace_instructions", "local://"+space, "local://"+agentfs.SpaceRoot, rules))
-	}
-	if role == residentRole {
-		if j.title != "" {
-			name, err := prompts.Render("resident-display-name", j.title)
-			if err != nil {
-				return nil, err
-			}
-			fragments = append(fragments, requestContext("display_name", "account preferences", "Clara", name))
-		}
 	}
 	return fragments, nil
 }

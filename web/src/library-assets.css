@@ -65,6 +65,7 @@
   display:grid; grid-template-columns:minmax(0,1fr) 36px; gap:8px; align-items:center;
   min-height:64px; padding:8px 12px; line-height:calc(20 / 14);
 }
+.library-file-row:has(> .library-file-actions) { grid-template-columns:minmax(0,1fr) max-content; }
 .library-file-checkbox { display:grid; place-items:center; min-height:36px; cursor:pointer; }
 .library-file-checkbox input { width:16px; height:16px; margin:0; accent-color:var(--accent); cursor:inherit; }
 @media (hover:hover) and (pointer:fine) {
@@ -87,7 +88,8 @@
 .library-file-source :is(button,span) { min-width:0; overflow-wrap:anywhere; text-align:start; }
 .library-file-source button { color:inherit; padding:0; }
 .library-file-source button:is(:hover,:focus-visible) { color:var(--foreground); text-decoration:underline; }
-.library-file-facts { white-space:nowrap; }
+.library-file-facts { flex-wrap:wrap; white-space:nowrap; }
+.library-file-actions { display:flex; gap:4px; }
 .library-file-selection-region:empty { display:none; }
 .library-file-selection-region {
   flex:none; display:flex; justify-content:center;
@@ -159,7 +161,6 @@
   align-items: flex-start;
 }
 .memory-editor-path { display:block; overflow-wrap:anywhere; margin-bottom:10px; }
-.memory-library .library-summary { margin-block-end:16px; }
 .memory-library .library-managed-name small { color:var(--muted); }
 
 @media (max-width:760px) {

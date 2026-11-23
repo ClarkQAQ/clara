@@ -4,9 +4,12 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"clara-cloud/ent"
+	"clara-cloud/ent/conversation"
+	"clara-cloud/ent/message"
 	"clara-cloud/ent/run"
 	"clara-cloud/internal/agent/prompts"
 	"clara-cloud/internal/agentfs"
@@ -16,17 +19,51 @@ import (
 	"clara-code/pkg/util/id"
 )
 
+const maxSpeechTextBytes = 16000
+
 var (
 	ordinarySpeechDescription = prompts.MustRender("tool-speech_generate", toolRolePromptData{})
 	residentSpeechDescription = prompts.MustRender("tool-speech_generate", toolRolePromptData{Resident: true})
 )
 
+func (s *Service) SpeechClient() *speech.Client {
+	if s.SpeechRuntime != nil {
+		return s.SpeechRuntime.Client()
+	}
+	return s.Speech
+}
+
 func (s *Service) Synthesize(ctx context.Context, account, conversation, voice, text string) (string, error) {
 	return s.synthesize(ctx, account, conversation, "", voice, text)
 }
 
+// StreamMessageSpeech relays audio for a saved assistant message without creating a file.
+func (s *Service) StreamMessageSpeech(ctx context.Context, client *speech.Client, accountID, conversationID, messageID, voice string, emit func(sampleRate int, pcm []byte) error) error {
+	if conversationID == "" || messageID == "" {
+		return ErrInvalid
+	}
+	row, err := s.DB.Message.Query().Where(
+		message.KeyEQ(messageID), message.ConversationIDEQ(conversationID), message.RoleEQ("assistant"),
+		message.HasConversationWith(conversation.AccountIDEQ(accountID)),
+	).Select(message.FieldBody, message.FieldPlanProposal).Only(ctx)
+	if err != nil {
+		return err
+	}
+	text := row.Body
+	if row.PlanProposal {
+		if proposal, ok := ParseProposal(text); ok {
+			text = proposal.Markdown
+		}
+	}
+	if strings.TrimSpace(text) == "" || len(text) > maxSpeechTextBytes {
+		return ErrInvalid
+	}
+	return client.StreamPCM(ctx, client.SelectedAlias(voice), text, speech.Options{}, emit)
+}
+
 func (s *Service) synthesize(ctx context.Context, account, conversation, turn, voice, text string) (string, error) {
-	if s.Speech == nil || !s.Speech.Enabled() || conversation == "" || len(text) == 0 || len(text) > 16000 {
+	client := s.SpeechClient()
+	if !client.Enabled() || conversation == "" || len(text) == 0 || len(text) > maxSpeechTextBytes {
 		return "", ErrInvalid
 	}
 	chat, err := s.Get(ctx, account, conversation)
@@ -34,15 +71,16 @@ func (s *Service) synthesize(ctx context.Context, account, conversation, turn, v
 		return "", err
 	}
 	if voice == "" {
-		owner, err := s.DB.Account.Get(ctx, account)
+		owner, err := s.DB.AccountProfile(ctx, account)
 		if err != nil {
 			return "", err
 		}
-		voice = owner.SpeechVoice
+		voice = client.SelectedAlias(owner.SpeechVoice)
 	}
 	var pcm bytes.Buffer
-	metadata, err := s.Speech.SynthesizeLive(ctx, voice, text, speech.Options{}, func(chunk []byte) error {
-		if int64(pcm.Len())+int64(len(chunk))+64 > s.Blobs.MaxFileBytes() {
+	fileLimit := s.Blobs.MaxFileBytes()
+	metadata, err := client.SynthesizeLive(ctx, voice, text, speech.Options{}, func(chunk []byte) error {
+		if int64(pcm.Len())+int64(len(chunk))+64 > fileLimit {
 			return fmt.Errorf("synthesized audio exceeds file limit")
 		}
 		_, err := pcm.Write(chunk)

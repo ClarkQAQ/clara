@@ -2,7 +2,6 @@
   margin-bottom: 8px;
 }
 
-.account-security-intro,
 .account-security-description {
   color: var(--text-secondary);
   overflow-wrap: anywhere;

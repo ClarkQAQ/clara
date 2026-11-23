@@ -13,6 +13,11 @@ import (
 	"clara-cloud/ent/automation"
 	"clara-cloud/ent/automationmessage"
 	"clara-cloud/ent/automationrun"
+	"clara-cloud/ent/billingadjustment"
+	"clara-cloud/ent/billingcharge"
+	"clara-cloud/ent/billingreservation"
+	"clara-cloud/ent/billingsubscription"
+	"clara-cloud/ent/billingwindow"
 	"clara-cloud/ent/blob"
 	"clara-cloud/ent/blobtransfer"
 	"clara-cloud/ent/channelbinding"
@@ -54,6 +59,7 @@ import (
 	"clara-cloud/ent/residentevent"
 	"clara-cloud/ent/residentretiredrun"
 	"clara-cloud/ent/run"
+	"clara-cloud/ent/runtimesetting"
 	"clara-cloud/ent/session"
 	"clara-cloud/ent/sidebargroup"
 	"clara-cloud/ent/sidebarversion"
@@ -155,6 +161,11 @@ func checkColumn(t, c string) error {
 			automation.Table:                  automation.ValidColumn,
 			automationmessage.Table:           automationmessage.ValidColumn,
 			automationrun.Table:               automationrun.ValidColumn,
+			billingadjustment.Table:           billingadjustment.ValidColumn,
+			billingcharge.Table:               billingcharge.ValidColumn,
+			billingreservation.Table:          billingreservation.ValidColumn,
+			billingsubscription.Table:         billingsubscription.ValidColumn,
+			billingwindow.Table:               billingwindow.ValidColumn,
 			blob.Table:                        blob.ValidColumn,
 			blobtransfer.Table:                blobtransfer.ValidColumn,
 			channelbinding.Table:              channelbinding.ValidColumn,
@@ -196,6 +207,7 @@ func checkColumn(t, c string) error {
 			residentevent.Table:               residentevent.ValidColumn,
 			residentretiredrun.Table:          residentretiredrun.ValidColumn,
 			run.Table:                         run.ValidColumn,
+			runtimesetting.Table:              runtimesetting.ValidColumn,
 			sshkey.Table:                      sshkey.ValidColumn,
 			session.Table:                     session.ValidColumn,
 			sidebargroup.Table:                sidebargroup.ValidColumn,

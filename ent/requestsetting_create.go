@@ -91,6 +91,20 @@ func (_c *RequestSettingCreate) SetNillableRecordBodies(v *bool) *RequestSetting
 	return _c
 }
 
+// SetBodyLimitBytes sets the "body_limit_bytes" field.
+func (_c *RequestSettingCreate) SetBodyLimitBytes(v int64) *RequestSettingCreate {
+	_c.mutation.SetBodyLimitBytes(v)
+	return _c
+}
+
+// SetNillableBodyLimitBytes sets the "body_limit_bytes" field if the given value is not nil.
+func (_c *RequestSettingCreate) SetNillableBodyLimitBytes(v *int64) *RequestSettingCreate {
+	if v != nil {
+		_c.SetBodyLimitBytes(*v)
+	}
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *RequestSettingCreate) SetID(v int64) *RequestSettingCreate {
 	_c.mutation.SetID(v)
@@ -152,6 +166,10 @@ func (_c *RequestSettingCreate) defaults() {
 		v := requestsetting.DefaultRecordBodies
 		_c.mutation.SetRecordBodies(v)
 	}
+	if _, ok := _c.mutation.BodyLimitBytes(); !ok {
+		v := requestsetting.DefaultBodyLimitBytes
+		_c.mutation.SetBodyLimitBytes(v)
+	}
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -170,6 +188,9 @@ func (_c *RequestSettingCreate) check() error {
 	}
 	if _, ok := _c.mutation.RecordBodies(); !ok {
 		return &ValidationError{Name: "record_bodies", err: errors.New(`ent: missing required field "RequestSetting.record_bodies"`)}
+	}
+	if _, ok := _c.mutation.BodyLimitBytes(); !ok {
+		return &ValidationError{Name: "body_limit_bytes", err: errors.New(`ent: missing required field "RequestSetting.body_limit_bytes"`)}
 	}
 	return nil
 }
@@ -223,6 +244,10 @@ func (_c *RequestSettingCreate) createSpec() (*RequestSetting, *sqlgraph.CreateS
 	if value, ok := _c.mutation.RecordBodies(); ok {
 		_spec.SetField(requestsetting.FieldRecordBodies, field.TypeBool, value)
 		_node.RecordBodies = value
+	}
+	if value, ok := _c.mutation.BodyLimitBytes(); ok {
+		_spec.SetField(requestsetting.FieldBodyLimitBytes, field.TypeInt64, value)
+		_node.BodyLimitBytes = value
 	}
 	return _node, _spec
 }
@@ -357,6 +382,24 @@ func (u *RequestSettingUpsert) SetRecordBodies(v bool) *RequestSettingUpsert {
 // UpdateRecordBodies sets the "record_bodies" field to the value that was provided on create.
 func (u *RequestSettingUpsert) UpdateRecordBodies() *RequestSettingUpsert {
 	u.SetExcluded(requestsetting.FieldRecordBodies)
+	return u
+}
+
+// SetBodyLimitBytes sets the "body_limit_bytes" field.
+func (u *RequestSettingUpsert) SetBodyLimitBytes(v int64) *RequestSettingUpsert {
+	u.Set(requestsetting.FieldBodyLimitBytes, v)
+	return u
+}
+
+// UpdateBodyLimitBytes sets the "body_limit_bytes" field to the value that was provided on create.
+func (u *RequestSettingUpsert) UpdateBodyLimitBytes() *RequestSettingUpsert {
+	u.SetExcluded(requestsetting.FieldBodyLimitBytes)
+	return u
+}
+
+// AddBodyLimitBytes adds v to the "body_limit_bytes" field.
+func (u *RequestSettingUpsert) AddBodyLimitBytes(v int64) *RequestSettingUpsert {
+	u.Add(requestsetting.FieldBodyLimitBytes, v)
 	return u
 }
 
@@ -503,6 +546,27 @@ func (u *RequestSettingUpsertOne) SetRecordBodies(v bool) *RequestSettingUpsertO
 func (u *RequestSettingUpsertOne) UpdateRecordBodies() *RequestSettingUpsertOne {
 	return u.Update(func(s *RequestSettingUpsert) {
 		s.UpdateRecordBodies()
+	})
+}
+
+// SetBodyLimitBytes sets the "body_limit_bytes" field.
+func (u *RequestSettingUpsertOne) SetBodyLimitBytes(v int64) *RequestSettingUpsertOne {
+	return u.Update(func(s *RequestSettingUpsert) {
+		s.SetBodyLimitBytes(v)
+	})
+}
+
+// AddBodyLimitBytes adds v to the "body_limit_bytes" field.
+func (u *RequestSettingUpsertOne) AddBodyLimitBytes(v int64) *RequestSettingUpsertOne {
+	return u.Update(func(s *RequestSettingUpsert) {
+		s.AddBodyLimitBytes(v)
+	})
+}
+
+// UpdateBodyLimitBytes sets the "body_limit_bytes" field to the value that was provided on create.
+func (u *RequestSettingUpsertOne) UpdateBodyLimitBytes() *RequestSettingUpsertOne {
+	return u.Update(func(s *RequestSettingUpsert) {
+		s.UpdateBodyLimitBytes()
 	})
 }
 
@@ -815,6 +879,27 @@ func (u *RequestSettingUpsertBulk) SetRecordBodies(v bool) *RequestSettingUpsert
 func (u *RequestSettingUpsertBulk) UpdateRecordBodies() *RequestSettingUpsertBulk {
 	return u.Update(func(s *RequestSettingUpsert) {
 		s.UpdateRecordBodies()
+	})
+}
+
+// SetBodyLimitBytes sets the "body_limit_bytes" field.
+func (u *RequestSettingUpsertBulk) SetBodyLimitBytes(v int64) *RequestSettingUpsertBulk {
+	return u.Update(func(s *RequestSettingUpsert) {
+		s.SetBodyLimitBytes(v)
+	})
+}
+
+// AddBodyLimitBytes adds v to the "body_limit_bytes" field.
+func (u *RequestSettingUpsertBulk) AddBodyLimitBytes(v int64) *RequestSettingUpsertBulk {
+	return u.Update(func(s *RequestSettingUpsert) {
+		s.AddBodyLimitBytes(v)
+	})
+}
+
+// UpdateBodyLimitBytes sets the "body_limit_bytes" field to the value that was provided on create.
+func (u *RequestSettingUpsertBulk) UpdateBodyLimitBytes() *RequestSettingUpsertBulk {
+	return u.Update(func(s *RequestSettingUpsert) {
+		s.UpdateBodyLimitBytes()
 	})
 }
 

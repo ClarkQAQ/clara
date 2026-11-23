@@ -99,6 +99,10 @@ func describeFailure(status int, code string) Failure {
 		return failure("upstream_timeout", "等待模型上游响应超时。")
 	}
 	switch code {
+	case "insufficient_credit":
+		return failure("insufficient_credit", "可用额度和余额不足。")
+	case "billing_unavailable":
+		return failure("billing_unavailable", "暂时无法确认计费，请稍后重试。")
 	case "context_length_exceeded":
 		return failure("context_length_exceeded", "当前对话超出了模型的上下文长度限制。")
 	case "upstream_connection_error":

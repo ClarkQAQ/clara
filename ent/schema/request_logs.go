@@ -34,6 +34,10 @@ func (RequestLog) Fields() []ent.Field {
 		field.Int64("tokens").Optional().Nillable(),
 		field.Int64("price_version").Default(0),
 		field.JSON("price", json.RawMessage{}).Optional(),
+		field.String("price_name").Default(""),
+		field.String("billing_currency").Default(""),
+		field.String("amount").Optional().Nillable(),
+		field.String("balance_amount").Optional().Nillable(),
 		field.String("account_name").Default(""),
 		field.String("inbound_protocol").Default(""),
 		field.JSON("upstream", json.RawMessage{}).Optional(),
@@ -51,5 +55,6 @@ func (RequestLog) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("id").StorageKey("requests_running").Annotations(entsql.IndexWhere("finished_at=0")),
 		index.Fields("created_at", "id").StorageKey("requests_finished_time").Annotations(entsql.IndexWhere("finished_at>0")),
+		index.Fields("account_id", "id").StorageKey("requests_account_sequence"),
 	}
 }

@@ -13,6 +13,7 @@ import (
 	"clara-cloud/ent/logingrant"
 	"clara-cloud/ent/session"
 	"clara-cloud/internal/audit"
+	"clara-cloud/internal/db/entstore"
 	entsql "entgo.io/ent/dialect/sql"
 )
 
@@ -57,15 +58,17 @@ func (s Service) AuthenticateKey(ctx context.Context, header string) (string, er
 	if !ok || !strings.HasPrefix(token, "clara_") || len(token) != 70 {
 		return "", ErrCredentials
 	}
-	value, err := s.DB.APIKey.Query().Where(apikey.IDEQ(digest(token)),
-		apikey.HasAccountWith(entaccount.DisabledEQ(false))).Only(ctx)
+	accountID, err := s.DB.APIKeyAccount(ctx, digest(token))
 	if ent.IsNotFound(err) {
 		return "", ErrCredentials
 	}
 	if err != nil {
 		return "", err
 	}
-	return value.AccountID, nil
+	if _, err := s.accountProfile(ctx, accountID); err != nil {
+		return "", err
+	}
+	return accountID, nil
 }
 
 func (s Service) Sessions(ctx context.Context, accountID, authorization string) ([]SessionInfo, error) {
@@ -84,8 +87,11 @@ func (s Service) Sessions(ctx context.Context, accountID, authorization string) 
 
 func (s Service) RevokeSession(ctx context.Context, actor audit.Actor, key string) error {
 	return s.write(ctx, func(tx *ent.Tx) error {
-		removed, err := tx.Session.Delete().Where(session.IDEQ(key), session.AccountIDEQ(actor.Identity)).Exec(ctx)
-		if err != nil || removed == 0 {
+		err := tx.Session.DeleteOneID(key).Where(session.AccountIDEQ(actor.Identity)).Exec(ctx)
+		if ent.IsNotFound(err) {
+			return nil
+		}
+		if err != nil {
 			return err
 		}
 		return audit.Record(ctx, tx, actor, "account.session.revoke", actor.Identity,
@@ -131,6 +137,17 @@ func (s Service) ChangePassword(ctx context.Context, value *ent.Account, actor a
 }
 
 func (s Service) Actor(ctx context.Context, authorization, identity string) (audit.Actor, error) {
+	row, _, err := s.sessionProfile(ctx, authorization)
+	if err != nil {
+		return audit.Actor{}, err
+	}
+	if row.AccountID != identity {
+		return audit.Actor{}, ErrCredentials
+	}
+	return audit.Actor{Origin: row.OriginID, Identity: identity}, nil
+}
+
+func (s Service) LiveActor(ctx context.Context, authorization, identity string) (audit.Actor, error) {
 	token := strings.TrimPrefix(authorization, "Bearer ")
 	row, err := s.DB.Session.Query().Where(session.IDEQ(digest(token)),
 		session.AccountIDEQ(identity), session.ExpiresAtGT(time.Now().UnixMilli())).Only(ctx)
@@ -146,7 +163,7 @@ func (s Service) Actor(ctx context.Context, authorization, identity string) (aud
 func (s Service) PruneCredentials(ctx context.Context, cutoff time.Time) error {
 	return s.write(ctx, func(tx *ent.Tx) error {
 		expired := cutoff.UnixMilli()
-		if _, err := tx.Session.Delete().Where(session.ExpiresAtLTE(expired)).Exec(ctx); err != nil {
+		if err := entstore.PruneExpiredSessions(ctx, tx, cutoff); err != nil {
 			return err
 		}
 		if _, err := tx.LoginGrant.Delete().Where(logingrant.ExpiresAtLTE(expired)).Exec(ctx); err != nil {
