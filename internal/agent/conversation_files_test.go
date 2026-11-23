@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
+	"path"
 	"strings"
 	"testing"
 	"time"
@@ -110,9 +111,14 @@ func checkLegacyConversationFilesMigrationAndBranch(t *testing.T, s *Service) {
 	if err := json.Unmarshal([]byte(row.Body), &item); err != nil {
 		t.Fatal(err)
 	}
-	body, err := s.workspaceNamespace(job{account: "one", conversation: branch.ID}).Read(ctx, item.Path)
+	namespace := s.workspaceNamespace(job{account: "one", conversation: branch.ID})
+	body, err := namespace.Read(ctx, item.Path)
 	if err != nil || string(body) != output {
 		t.Fatalf("branch attachment disappeared: %q, %v", body, err)
+	}
+	entries, err := namespace.List(ctx, path.Dir(item.Path))
+	if err != nil || len(entries) != 1 || entries[0].Path != item.Path {
+		t.Fatalf("branch attachment directory = %+v, %v", entries, err)
 	}
 	if _, err := s.Blobs.Stat(ctx, "one", original); err != nil {
 		t.Fatalf("library original disappeared: %v", err)

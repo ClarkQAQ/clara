@@ -749,8 +749,6 @@ type ChatMessage struct {
 	CreatedAt int64 `protobuf:"varint,6,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	// 用于消息排序和分页的序号。
 	Sequence int64 `protobuf:"varint,7,opt,name=sequence,proto3" json:"sequence,omitempty"`
-	// 随消息附带的工作空间文件。
-	Attachments []*FileAttachment `protobuf:"bytes,8,rep,name=attachments,proto3" json:"attachments,omitempty"`
 	// 兼容旧客户端的负面反馈标记。
 	Disliked bool `protobuf:"varint,9,opt,name=disliked,proto3" json:"disliked,omitempty"`
 	// 此消息包含的计划提案。普通消息省略。
@@ -774,8 +772,14 @@ type ChatMessage struct {
 	KnowledgeReferences []*KnowledgeReference `protobuf:"bytes,19,rep,name=knowledge_references,json=knowledgeReferences,proto3" json:"knowledge_references,omitempty"`
 	// 提交时冻结的知识空间和页面上下文。
 	KnowledgeContext *KnowledgeReference `protobuf:"bytes,20,opt,name=knowledge_context,json=knowledgeContext,proto3" json:"knowledge_context,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// 独立文件消息的内容。正文消息省略。
+	Attachment *FileAttachment `protobuf:"bytes,21,opt,name=attachment,proto3" json:"attachment,omitempty"`
+	// 本次发送首条消息的 ID。文件消息仍可通过自身 ID 引用。
+	SendKey string `protobuf:"bytes,22,opt,name=send_key,json=sendKey,proto3" json:"send_key,omitempty"`
+	// 此条已保存的助手正文可发起朗读。
+	SpeechEligible bool `protobuf:"varint,23,opt,name=speech_eligible,json=speechEligible,proto3" json:"speech_eligible,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *ChatMessage) Reset() {
@@ -855,13 +859,6 @@ func (x *ChatMessage) GetSequence() int64 {
 		return x.Sequence
 	}
 	return 0
-}
-
-func (x *ChatMessage) GetAttachments() []*FileAttachment {
-	if x != nil {
-		return x.Attachments
-	}
-	return nil
 }
 
 func (x *ChatMessage) GetDisliked() bool {
@@ -946,6 +943,27 @@ func (x *ChatMessage) GetKnowledgeContext() *KnowledgeReference {
 		return x.KnowledgeContext
 	}
 	return nil
+}
+
+func (x *ChatMessage) GetAttachment() *FileAttachment {
+	if x != nil {
+		return x.Attachment
+	}
+	return nil
+}
+
+func (x *ChatMessage) GetSendKey() string {
+	if x != nil {
+		return x.SendKey
+	}
+	return ""
+}
+
+func (x *ChatMessage) GetSpeechEligible() bool {
+	if x != nil {
+		return x.SpeechEligible
+	}
+	return false
 }
 
 // 从模型回复中提取的计划及其上下文。
@@ -2915,7 +2933,7 @@ type GetTimelineResponse struct {
 	RetryMessageId string `protobuf:"bytes,13,opt,name=retry_message_id,json=retryMessageId,proto3" json:"retry_message_id,omitempty"`
 	// 最近一次重新生成答复的时间线事件序号。
 	TimelineRevision int64 `protobuf:"varint,14,opt,name=timeline_revision,json=timelineRevision,proto3" json:"timeline_revision,omitempty"`
-	// 关联执行轮次产生的文件消息分组。
+	// 支持正文解析 attachment: 链接的轮次文件索引。
 	TurnFiles []*TurnFiles `protobuf:"bytes,15,rep,name=turn_files,json=turnFiles,proto3" json:"turn_files,omitempty"`
 	// 分支中最后一条继承消息的序号。非分支或无继承消息时为 0。
 	BranchAfterMessageSequence int64 `protobuf:"varint,16,opt,name=branch_after_message_sequence,json=branchAfterMessageSequence,proto3" json:"branch_after_message_sequence,omitempty"`
@@ -3065,7 +3083,7 @@ func (x *GetTimelineResponse) GetBranchAfterMessageSequence() int64 {
 	return 0
 }
 
-// 一组应在时间线中一起展示的轮次文件消息。
+// 供正文链接查找的轮次文件消息。每条文件消息独立显示。
 type TurnFiles struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 文件消息组的稳定标识。
@@ -6945,7 +6963,7 @@ const file_clara_v1_conversations_proto_rawDesc = "" +
 	" \x03(\v2\x18.clara.v1.FileAttachmentR\vattachments\x12+\n" +
 	"\x11question_sequence\x18\v \x01(\x03R\x10questionSequence\x12%\n" +
 	"\x0equestions_json\x18\f \x01(\tR\rquestionsJson\x12%\n" +
-	"\x0etarget_deleted\x18\r \x01(\bR\rtargetDeleted\"\xbd\x06\n" +
+	"\x0etarget_deleted\x18\r \x01(\bR\rtargetDeleted\"\x92\a\n" +
 	"\vChatMessage\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\aturn_id\x18\x02 \x01(\tR\x06turnId\x12\x12\n" +
@@ -6954,8 +6972,7 @@ const file_clara_v1_conversations_proto_rawDesc = "" +
 	"\breply_to\x18\x05 \x01(\tR\areplyTo\x12\x1d\n" +
 	"\n" +
 	"created_at\x18\x06 \x01(\x03R\tcreatedAt\x12\x1a\n" +
-	"\bsequence\x18\a \x01(\x03R\bsequence\x12:\n" +
-	"\vattachments\x18\b \x03(\v2\x18.clara.v1.FileAttachmentR\vattachments\x12\x1a\n" +
+	"\bsequence\x18\a \x01(\x03R\bsequence\x12\x1a\n" +
 	"\bdisliked\x18\t \x01(\bR\bdisliked\x122\n" +
 	"\bproposal\x18\n" +
 	" \x01(\v2\x16.clara.v1.ProposedPlanR\bproposal\x12\x1d\n" +
@@ -6969,7 +6986,12 @@ const file_clara_v1_conversations_proto_rawDesc = "" +
 	"\bfeedback\x18\x11 \x01(\x0e2\x19.clara.v1.MessageFeedbackR\bfeedback\x12+\n" +
 	"\x11feedback_revision\x18\x12 \x01(\x03R\x10feedbackRevision\x12O\n" +
 	"\x14knowledge_references\x18\x13 \x03(\v2\x1c.clara.v1.KnowledgeReferenceR\x13knowledgeReferences\x12I\n" +
-	"\x11knowledge_context\x18\x14 \x01(\v2\x1c.clara.v1.KnowledgeReferenceR\x10knowledgeContext\"X\n" +
+	"\x11knowledge_context\x18\x14 \x01(\v2\x1c.clara.v1.KnowledgeReferenceR\x10knowledgeContext\x128\n" +
+	"\n" +
+	"attachment\x18\x15 \x01(\v2\x18.clara.v1.FileAttachmentR\n" +
+	"attachment\x12\x19\n" +
+	"\bsend_key\x18\x16 \x01(\tR\asendKey\x12'\n" +
+	"\x0fspeech_eligible\x18\x17 \x01(\bR\x0espeechEligibleJ\x04\b\b\x10\tR\vattachments\"X\n" +
 	"\fProposedPlan\x12\x1a\n" +
 	"\bmarkdown\x18\x01 \x01(\tR\bmarkdown\x12\x16\n" +
 	"\x06before\x18\x02 \x01(\tR\x06before\x12\x14\n" +
@@ -7557,13 +7579,13 @@ var file_clara_v1_conversations_proto_goTypes = []any{
 var file_clara_v1_conversations_proto_depIdxs = []int32{
 	98,  // 0: clara.v1.Conversation.meta:type_name -> google.protobuf.Struct
 	5,   // 1: clara.v1.DelegationCallback.attachments:type_name -> clara.v1.FileAttachment
-	5,   // 2: clara.v1.ChatMessage.attachments:type_name -> clara.v1.FileAttachment
-	9,   // 3: clara.v1.ChatMessage.proposal:type_name -> clara.v1.ProposedPlan
-	6,   // 4: clara.v1.ChatMessage.source:type_name -> clara.v1.MessageSource
-	7,   // 5: clara.v1.ChatMessage.callback:type_name -> clara.v1.DelegationCallback
-	0,   // 6: clara.v1.ChatMessage.feedback:type_name -> clara.v1.MessageFeedback
-	99,  // 7: clara.v1.ChatMessage.knowledge_references:type_name -> clara.v1.KnowledgeReference
-	99,  // 8: clara.v1.ChatMessage.knowledge_context:type_name -> clara.v1.KnowledgeReference
+	9,   // 2: clara.v1.ChatMessage.proposal:type_name -> clara.v1.ProposedPlan
+	6,   // 3: clara.v1.ChatMessage.source:type_name -> clara.v1.MessageSource
+	7,   // 4: clara.v1.ChatMessage.callback:type_name -> clara.v1.DelegationCallback
+	0,   // 5: clara.v1.ChatMessage.feedback:type_name -> clara.v1.MessageFeedback
+	99,  // 6: clara.v1.ChatMessage.knowledge_references:type_name -> clara.v1.KnowledgeReference
+	99,  // 7: clara.v1.ChatMessage.knowledge_context:type_name -> clara.v1.KnowledgeReference
+	5,   // 8: clara.v1.ChatMessage.attachment:type_name -> clara.v1.FileAttachment
 	1,   // 9: clara.v1.Turn.mode:type_name -> clara.v1.TurnMode
 	11,  // 10: clara.v1.Event.tool:type_name -> clara.v1.ToolActivity
 	8,   // 11: clara.v1.SearchHit.message:type_name -> clara.v1.ChatMessage

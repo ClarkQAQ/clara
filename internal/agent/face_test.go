@@ -37,6 +37,13 @@ func TestFaceExpressionValidationAndRunIsolation(t *testing.T) {
 				t.Fatal(err)
 			}
 			face := s.faceExpressionTool(j)
+			if !resident {
+				if _, err := face.Run(ctx, call); !errors.Is(err, ErrInvalid) {
+					t.Fatalf("ordinary conversation expressed an emotion: %v", err)
+				}
+				countTest(t, 0, s.DB.Event.Query().Where(event.KindEQ(FaceExpressionEventKind)))
+				return
+			}
 			if err := tool.PlanOnly(ctx, face.Info(), call); err != nil {
 				t.Fatalf("Face unavailable in Plan Mode: %v", err)
 			}
@@ -93,7 +100,7 @@ func TestFaceExpressionDoesNotBlockRecovery(t *testing.T) {
 		t.Run(map[bool]string{false: "face", true: "face and external effect"}[mixed], func(t *testing.T) {
 			s := testService(t)
 			ctx := t.Context()
-			chat, err := s.Create(ctx, "one", "Face recovery", false)
+			chat, err := s.Create(ctx, "one", "Face recovery", true)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -123,7 +130,7 @@ func TestFaceExpressionDoesNotBlockRecovery(t *testing.T) {
 					model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls},
 				), nil
 			}}
-			if err := s.streamModel(runCtx, j, state, language, []tool.Tool{crash}, func() string { return "local:///" }, codingRole); !errors.Is(err, context.Canceled) {
+			if err := s.streamModel(runCtx, j, state, language, []tool.Tool{crash}, func() string { return "local:///" }, residentRole); !errors.Is(err, context.Canceled) {
 				t.Fatalf("expected interrupted result checkpoint: %v", err)
 			}
 			recovered, err := s.begin(ctx, j)
@@ -146,7 +153,7 @@ func TestFaceExpressionDoesNotBlockRecovery(t *testing.T) {
 	}
 }
 
-func TestTemporaryAgentCanExpressEmotion(t *testing.T) {
+func TestTemporaryAgentLacksFaceToolAndPolicy(t *testing.T) {
 	s := testService(t)
 	ctx := t.Context()
 	chat, err := s.CreateTemporaryConversation(ctx, "one", "", "face")
@@ -154,21 +161,18 @@ func TestTemporaryAgentCanExpressEmotion(t *testing.T) {
 		t.Fatal(err)
 	}
 	submitTest(t, s, chat.ID, "temporary face", "steer")
-	language := &capturedPromptModel{reply: func(_ context.Context, call model.Call, step int) (model.StreamResponse, error) {
-		if !promptTool(call, faceExpressionToolName) || !strings.Contains(promptLayerText(call, model.MessageRoleDeveloper), "<face_expression>") {
-			t.Error("temporary Agent lacks Face tool or guidance")
-		}
-		if step == 1 {
-			return residentPartsStream(
-				model.StreamPart{Type: model.StreamPartTypeToolCall, ID: "temporary-face", ToolCallName: faceExpressionToolName, ToolCallInput: `{"expression":"happy"}`},
-				model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls},
-			), nil
-		}
+	language := &capturedPromptModel{reply: func(context.Context, model.Call, int) (model.StreamResponse, error) {
 		return residentTextStream("hello"), nil
 	}}
 	s.Model = language
 	if err := s.run(ctx, nextJob(t, s, chat.ID)); err != nil {
 		t.Fatal(err)
 	}
-	countTest(t, 1, s.DB.Event.Query().Where(event.ConversationIDEQ(chat.ID), event.KindEQ(FaceExpressionEventKind)))
+	if len(language.calls) != 1 {
+		t.Fatalf("expected a single model call, got %d", len(language.calls))
+	}
+	call := language.calls[0]
+	if promptTool(call, faceExpressionToolName) || strings.Contains(promptLayerText(call, model.MessageRoleDeveloper), "<face_expression>") {
+		t.Fatal("temporary Agent received the Face tool or policy")
+	}
 }

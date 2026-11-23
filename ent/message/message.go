@@ -28,6 +28,10 @@ const (
 	FieldReplyTo = "reply_to"
 	// FieldAttachments holds the string denoting the attachments field in the database.
 	FieldAttachments = "attachments"
+	// FieldAttachment holds the string denoting the attachment field in the database.
+	FieldAttachment = "attachment"
+	// FieldSendKey holds the string denoting the send_key field in the database.
+	FieldSendKey = "send_key"
 	// FieldKnowledgeReferences holds the string denoting the knowledge_references field in the database.
 	FieldKnowledgeReferences = "knowledge_references"
 	// FieldKnowledgeContext holds the string denoting the knowledge_context field in the database.
@@ -125,6 +129,8 @@ var Columns = []string{
 	FieldBody,
 	FieldReplyTo,
 	FieldAttachments,
+	FieldAttachment,
+	FieldSendKey,
 	FieldKnowledgeReferences,
 	FieldKnowledgeContext,
 	FieldCreatedAt,
@@ -156,6 +162,8 @@ var (
 	DefaultReplyTo string
 	// DefaultAttachments holds the default value on creation for the "attachments" field.
 	DefaultAttachments jsontext.Value
+	// DefaultSendKey holds the default value on creation for the "send_key" field.
+	DefaultSendKey string
 	// DefaultKnowledgeReferences holds the default value on creation for the "knowledge_references" field.
 	DefaultKnowledgeReferences jsontext.Value
 	// DefaultKnowledgeContext holds the default value on creation for the "knowledge_context" field.
@@ -220,6 +228,11 @@ func ByBody(opts ...sql.OrderTermOption) OrderOption {
 // ByReplyTo orders the results by the reply_to field.
 func ByReplyTo(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldReplyTo, opts...).ToFunc()
+}
+
+// BySendKey orders the results by the send_key field.
+func BySendKey(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldSendKey, opts...).ToFunc()
 }
 
 // ByCreatedAt orders the results by the created_at field.

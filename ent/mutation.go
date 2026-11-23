@@ -36297,6 +36297,9 @@ type MessageMutation struct {
 	reply_to                       *string
 	attachments                    *jsontext.Value
 	appendattachments              jsontext.Value
+	attachment                     *jsontext.Value
+	appendattachment               jsontext.Value
+	send_key                       *string
 	knowledge_references           *jsontext.Value
 	appendknowledge_references     jsontext.Value
 	knowledge_context              *jsontext.Value
@@ -36703,6 +36706,107 @@ func (m *MessageMutation) AppendedAttachments() (jsontext.Value, bool) {
 func (m *MessageMutation) ResetAttachments() {
 	m.attachments = nil
 	m.appendattachments = nil
+}
+
+// SetAttachment sets the "attachment" field.
+func (m *MessageMutation) SetAttachment(j jsontext.Value) {
+	m.attachment = &j
+	m.appendattachment = nil
+}
+
+// Attachment returns the value of the "attachment" field in the mutation.
+func (m *MessageMutation) Attachment() (r jsontext.Value, exists bool) {
+	v := m.attachment
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAttachment returns the old "attachment" field's value of the Message entity.
+// If the Message object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MessageMutation) OldAttachment(ctx context.Context) (v jsontext.Value, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAttachment is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAttachment requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAttachment: %w", err)
+	}
+	return oldValue.Attachment, nil
+}
+
+// AppendAttachment adds j to the "attachment" field.
+func (m *MessageMutation) AppendAttachment(j jsontext.Value) {
+	m.appendattachment = append(m.appendattachment, j...)
+}
+
+// AppendedAttachment returns the list of values that were appended to the "attachment" field in this mutation.
+func (m *MessageMutation) AppendedAttachment() (jsontext.Value, bool) {
+	if len(m.appendattachment) == 0 {
+		return nil, false
+	}
+	return m.appendattachment, true
+}
+
+// ClearAttachment clears the value of the "attachment" field.
+func (m *MessageMutation) ClearAttachment() {
+	m.attachment = nil
+	m.appendattachment = nil
+	m.clearedFields[message.FieldAttachment] = struct{}{}
+}
+
+// AttachmentCleared returns if the "attachment" field was cleared in this mutation.
+func (m *MessageMutation) AttachmentCleared() bool {
+	_, ok := m.clearedFields[message.FieldAttachment]
+	return ok
+}
+
+// ResetAttachment resets all changes to the "attachment" field.
+func (m *MessageMutation) ResetAttachment() {
+	m.attachment = nil
+	m.appendattachment = nil
+	delete(m.clearedFields, message.FieldAttachment)
+}
+
+// SetSendKey sets the "send_key" field.
+func (m *MessageMutation) SetSendKey(s string) {
+	m.send_key = &s
+}
+
+// SendKey returns the value of the "send_key" field in the mutation.
+func (m *MessageMutation) SendKey() (r string, exists bool) {
+	v := m.send_key
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSendKey returns the old "send_key" field's value of the Message entity.
+// If the Message object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MessageMutation) OldSendKey(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSendKey is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSendKey requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSendKey: %w", err)
+	}
+	return oldValue.SendKey, nil
+}
+
+// ResetSendKey resets all changes to the "send_key" field.
+func (m *MessageMutation) ResetSendKey() {
+	m.send_key = nil
 }
 
 // SetKnowledgeReferences sets the "knowledge_references" field.
@@ -37574,7 +37678,7 @@ func (m *MessageMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *MessageMutation) Fields() []string {
-	fields := make([]string, 0, 21)
+	fields := make([]string, 0, 23)
 	if m.key != nil {
 		fields = append(fields, message.FieldKey)
 	}
@@ -37595,6 +37699,12 @@ func (m *MessageMutation) Fields() []string {
 	}
 	if m.attachments != nil {
 		fields = append(fields, message.FieldAttachments)
+	}
+	if m.attachment != nil {
+		fields = append(fields, message.FieldAttachment)
+	}
+	if m.send_key != nil {
+		fields = append(fields, message.FieldSendKey)
 	}
 	if m.knowledge_references != nil {
 		fields = append(fields, message.FieldKnowledgeReferences)
@@ -37660,6 +37770,10 @@ func (m *MessageMutation) Field(name string) (ent.Value, bool) {
 		return m.ReplyTo()
 	case message.FieldAttachments:
 		return m.Attachments()
+	case message.FieldAttachment:
+		return m.Attachment()
+	case message.FieldSendKey:
+		return m.SendKey()
 	case message.FieldKnowledgeReferences:
 		return m.KnowledgeReferences()
 	case message.FieldKnowledgeContext:
@@ -37711,6 +37825,10 @@ func (m *MessageMutation) OldField(ctx context.Context, name string) (ent.Value,
 		return m.OldReplyTo(ctx)
 	case message.FieldAttachments:
 		return m.OldAttachments(ctx)
+	case message.FieldAttachment:
+		return m.OldAttachment(ctx)
+	case message.FieldSendKey:
+		return m.OldSendKey(ctx)
 	case message.FieldKnowledgeReferences:
 		return m.OldKnowledgeReferences(ctx)
 	case message.FieldKnowledgeContext:
@@ -37796,6 +37914,20 @@ func (m *MessageMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetAttachments(v)
+		return nil
+	case message.FieldAttachment:
+		v, ok := value.(jsontext.Value)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAttachment(v)
+		return nil
+	case message.FieldSendKey:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSendKey(v)
 		return nil
 	case message.FieldKnowledgeReferences:
 		v, ok := value.(jsontext.Value)
@@ -37964,6 +38096,9 @@ func (m *MessageMutation) AddField(name string, value ent.Value) error {
 // mutation.
 func (m *MessageMutation) ClearedFields() []string {
 	var fields []string
+	if m.FieldCleared(message.FieldAttachment) {
+		fields = append(fields, message.FieldAttachment)
+	}
 	if m.FieldCleared(message.FieldKnowledgeReferences) {
 		fields = append(fields, message.FieldKnowledgeReferences)
 	}
@@ -37984,6 +38119,9 @@ func (m *MessageMutation) FieldCleared(name string) bool {
 // error if the field is not defined in the schema.
 func (m *MessageMutation) ClearField(name string) error {
 	switch name {
+	case message.FieldAttachment:
+		m.ClearAttachment()
+		return nil
 	case message.FieldKnowledgeReferences:
 		m.ClearKnowledgeReferences()
 		return nil
@@ -38018,6 +38156,12 @@ func (m *MessageMutation) ResetField(name string) error {
 		return nil
 	case message.FieldAttachments:
 		m.ResetAttachments()
+		return nil
+	case message.FieldAttachment:
+		m.ResetAttachment()
+		return nil
+	case message.FieldSendKey:
+		m.ResetSendKey()
 		return nil
 	case message.FieldKnowledgeReferences:
 		m.ResetKnowledgeReferences()

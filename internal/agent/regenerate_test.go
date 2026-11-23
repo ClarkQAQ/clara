@@ -11,6 +11,7 @@ import (
 	"clara-cloud/ent"
 	"clara-cloud/ent/event"
 	"clara-cloud/ent/message"
+	"clara-cloud/ent/run"
 	"clara-cloud/ent/submission"
 	"clara-cloud/ent/turninput"
 	"clara-cloud/internal/config"
@@ -273,6 +274,81 @@ func TestRegenerateStoppedAndFailedRunPreservesQueue(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestRegenerateStoppedRunPreservesInputAttachments(t *testing.T) {
+	ctx := t.Context()
+	s := testService(t)
+	chat := ordinaryTest(t, s)
+	paths := []string{"/video.mp4", "/notes.txt"}
+	for _, path := range paths {
+		if err := s.Blobs.Write(ctx, "one", path, []byte(path), 0600, false, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const prompt = "查看视频和文件"
+	first, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Text: prompt, Paths: paths, Mode: "steer"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	readMessages := func() []*ent.Message {
+		t.Helper()
+		rows, err := s.DB.Message.Query().Where(message.ConversationIDEQ(chat.ID)).Order(message.ByID()).All(ctx)
+		if err != nil || len(rows) != 3 {
+			t.Fatalf("messages = %+v, %v", rows, err)
+		}
+		return rows
+	}
+	original := readMessages()
+	if original[0].Key != first.MessageID || original[0].Body != prompt {
+		t.Fatalf("unexpected input message: %+v", original[0])
+	}
+	for index, row := range original[1:] {
+		file, err := MessageFile(row)
+		if err != nil || file == nil || file.SourcePath != paths[index] || row.SendKey != first.MessageID {
+			t.Fatalf("unexpected attachment %d: %+v, %+v, %v", index, row, file, err)
+		}
+	}
+	checkBatch := func(turnID string) {
+		t.Helper()
+		for index, row := range readMessages() {
+			before := original[index]
+			if row.TurnID != turnID || row.ID != before.ID || row.Key != before.Key || row.SendKey != before.SendKey ||
+				row.Body != before.Body || !slices.Equal(row.Attachment, before.Attachment) {
+				t.Fatalf("message %d after turn change = %+v, want turn %q and original message %+v", index, row, turnID, before)
+			}
+		}
+	}
+	stopRunningTurn := func(turnID string) {
+		t.Helper()
+		j := nextJob(t, s, chat.ID)
+		state, err := s.begin(ctx, j)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if input, err := s.receive(ctx, j, state); err != nil || len(input) != 1 {
+			t.Fatalf("receiving input for %q: %d, %v", turnID, len(input), err)
+		}
+		if err := s.emitRunning(ctx, j, "text.delta", "正在查看"); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.Stop(ctx, "one", chat.ID, false, turnID); err != nil {
+			t.Fatal(err)
+		}
+		if stopped, err := s.DB.Run.Get(ctx, turnID); err != nil || stopped.State != run.StateStopped {
+			t.Fatalf("stopped run = %+v, %v", stopped, err)
+		}
+	}
+
+	stopRunningTurn(first.TurnID)
+	checkBatch(first.TurnID)
+	replacement, err := s.Regenerate(ctx, "one", chat.ID, first.TurnID, "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkBatch(replacement)
+	stopRunningTurn(replacement)
+	checkBatch(replacement)
 }
 
 func TestRegenerateInheritedReplyUsesLocalBranchHistory(t *testing.T) {

@@ -527,8 +527,8 @@ func TestDelegationMultipleSteersAndAttachments(t *testing.T) {
 	if _, err := s.receive(ctx, target, state); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.DB.Message.Create().SetKey("output").SetConversationID(c.ID).SetTurnID(target.turn).SetRole("attachment").
-		SetBody(`{"path":"/result.txt","name":"result.txt"}`).SetCreatedAt(now()).Exec(ctx); err != nil {
+	if err := s.DB.Message.Create().SetKey("output").SetConversationID(c.ID).SetTurnID(target.turn).SetRole("assistant").
+		SetBody("").SetAttachment(json.RawMessage(`{"path":"/result.txt","name":"result.txt"}`)).SetCreatedAt(now()).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.complete(ctx, target, state); err != nil {

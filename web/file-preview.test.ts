@@ -7,6 +7,7 @@ test('按预览响应的 MIME 类型选择查看方式', () => {
   expect(filePreviewKind('audio/ogg')).toBe('audio')
   expect(filePreviewKind('video/mp4')).toBe('video')
   expect(filePreviewKind('text/csv; charset=utf-8')).toBe('csv')
+  expect(filePreviewKind('application/vnd.openxmlformats-officedocument.presentationml.presentation')).toBe('pptx')
   expect(filePreviewKind('image/svg+xml')).toBeUndefined()
   expect(filePreviewKind('application/octet-stream')).toBeUndefined()
   expect(fileTypeLabel('archive.tar.gz', 'application/octet-stream')).toBe('GZ')

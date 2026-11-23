@@ -127,3 +127,7 @@ func (s *Store) SharedSkillList(ctx context.Context, actor, id, name string) ([]
 func (s *Store) SharedSkillReadVersion(ctx context.Context, actor, id, name string) ([]byte, string, error) {
 	return s.sharedReadVersion(ctx, actor, id, name, true)
 }
+
+func (s *Store) SharedSkillDownloadMetadata(ctx context.Context, actor, id, name string) (DownloadContent, error) {
+	return s.sharedDownloadMetadata(ctx, actor, id, name, true)
+}

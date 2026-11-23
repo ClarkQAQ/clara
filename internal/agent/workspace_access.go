@@ -3,13 +3,13 @@ package agent
 import (
 	"context"
 	"encoding/json"
-	"io/fs"
 	"slices"
 	"strings"
 	"sync"
 
 	"clara-cloud/ent"
 	"clara-cloud/internal/agentfs"
+	"clara-cloud/internal/blob"
 	"clara-cloud/internal/db/entstore"
 	"clara-code/pkg/model"
 	"clara-code/pkg/tool"
@@ -23,29 +23,30 @@ func (j job) remoteWorkspaceAllowed() bool {
 func (s *Service) workspaceOptions(j job) agentfs.WorkspaceOptions {
 	options := j.workspaceOptions()
 	if j.conversation != "" {
-		options.ConversationFiles = &agentfs.ConversationFileAccess{Authorize: func(ctx context.Context, name string) error {
-			var origin string
-			err := s.DB.Read(ctx, func(tx *ent.Tx) error {
-				var err error
-				origin, err = s.Blobs.ConversationFileOrigin(ctx, tx, j.account, name)
-				return err
-			})
-			if err != nil || origin == j.conversation {
-				return err
-			}
-			if origin == "" {
-				return fs.ErrNotExist
-			}
-			if inherited, err := s.inheritedAttachment(ctx, j, name); err != nil || inherited {
-				return err
-			}
-			return fs.ErrNotExist
-		}}
+		options.ConversationFiles = &agentfs.ConversationFileAccess{
+			ConversationID: j.conversation,
+			Resolve: func(ctx context.Context, name string) ([]blob.DownloadContent, error) {
+				var content []blob.DownloadContent
+				err := s.DB.Read(ctx, func(tx *ent.Tx) error {
+					var err error
+					content, err = s.conversationWorkspaceFiles(ctx, tx, j, name)
+					return err
+				})
+				return content, err
+			},
+			Search: func(ctx context.Context, name, query, cursor string, limit int) (blob.SearchPage, error) {
+				return s.Blobs.SearchConversationWorkspaceFiles(ctx, j.account, j.conversation, name, query, cursor, limit)
+			},
+		}
 	}
 	if s.Knowledge != nil {
 		options.Wiki = s.Knowledge
 	}
 	return options
+}
+
+func (s *Service) conversationWorkspaceFiles(ctx context.Context, tx *ent.Tx, j job, name string) ([]blob.DownloadContent, error) {
+	return s.Blobs.ConversationWorkspaceFiles(ctx, tx, j.account, j.conversation, name)
 }
 
 func (s *Service) workspaceNamespace(j job) agentfs.Namespace {

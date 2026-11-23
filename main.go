@@ -53,7 +53,7 @@ func run(args []string) error {
 		return keygen()
 	}
 	if len(args) > 0 && (args[0] == "help" || args[0] == "--help") {
-		fmt.Println("Usage: clara-cloud [server | keygen | admin EMAIL]")
+		fmt.Println("Usage: clara-cloud [server | keygen | admin EMAIL | migrate-message-attachments --dry-run|--apply]")
 		fmt.Println("  admin EMAIL  Grant administrator access to an existing account.")
 		return nil
 	}
@@ -63,6 +63,9 @@ func run(args []string) error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	if len(args) != 0 && args[0] == "migrate-message-attachments" {
+		return migrateAttachmentMessages(ctx, databaseConfig(cfg), args[1:])
+	}
 	if len(args) == 2 && args[0] == "admin" {
 		database, err := entstore.Open(ctx, databaseConfig(cfg))
 		if err != nil {
@@ -72,13 +75,58 @@ func run(args []string) error {
 		return (auth.Service{DB: database, Config: cfg}).Promote(ctx, args[1])
 	}
 	if len(args) > 1 || (len(args) == 1 && args[0] != "server") {
-		return errors.New("usage: clara-cloud [server | keygen | admin EMAIL]")
+		return errors.New("usage: clara-cloud [server | keygen | admin EMAIL | migrate-message-attachments --dry-run|--apply]")
 	}
 	return serve(ctx, cfg)
 }
 
 func databaseConfig(cfg config.Env) entstore.Config {
 	return entstore.Config{DataRoot: cfg.DataRoot, DatabaseURL: cfg.DatabaseURL}
+}
+
+func migrateAttachmentMessages(ctx context.Context, cfg entstore.Config, args []string) error {
+	if len(args) != 1 || (args[0] != "--dry-run" && args[0] != "--apply") {
+		return errors.New("usage: clara-cloud migrate-message-attachments --dry-run|--apply")
+	}
+	if args[0] == "--dry-run" {
+		store, err := entstore.Open(ctx, cfg)
+		if err != nil {
+			return err
+		}
+		defer store.Close()
+		report, err := store.InspectAttachmentMigration(ctx)
+		if err == nil {
+			printAttachmentMigration("dry run", report)
+		}
+		return err
+	}
+	if cfg.DataRoot == "" {
+		return errors.New("DATA_ROOT is required")
+	}
+	lock := flock.New(filepath.Join(cfg.DataRoot, "server.lock"))
+	defer lock.Close()
+	locked, err := lock.TryLock()
+	if err != nil {
+		return err
+	}
+	if !locked {
+		return errors.New("stop the workspace server before migrating message attachments")
+	}
+	store, err := entstore.InitializeServer(ctx, cfg)
+	if err != nil {
+		return err
+	}
+	defer store.Close()
+	report, err := store.MigrateMessageAttachments(ctx)
+	if err == nil {
+		printAttachmentMigration("complete", report)
+	}
+	return err
+}
+
+func printAttachmentMigration(state string, report entstore.AttachmentMigrationReport) {
+	fmt.Printf("%s: scanned %d messages, normalized %d messages with %d attachments, added %d message rows\n",
+		state, report.Messages, report.LegacyMessages, report.Attachments, report.AddedMessages)
 }
 
 func serve(ctx context.Context, cfg config.Env) error {

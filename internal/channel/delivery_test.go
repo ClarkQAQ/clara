@@ -3,6 +3,7 @@ package channel
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"log"
 	"log/slog"
@@ -111,6 +112,12 @@ func testMessageDelivery(t *testing.T, dsn string) {
 	}
 	second := queue(binding, 20, "second", "two")
 	first := queue(binding, 10, "first", "one")
+	const firstFile = "first-file"
+	if err := database.Message.Create().SetKey(firstFile).SetSendKey(first).SetConversationID(c.ID).SetTurnID(runID).
+		SetRole("assistant").SetBody("").SetAttachment(json.RawMessage(`{"path":"/attached.png","name":"attached.png"}`)).
+		SetCreatedAt(1).SetChannelID(binding.ID).SetDeliveryState("pending").Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
 	assertState := func(id, want string) {
 		t.Helper()
 		stored, err := database.Message.Query().Where(message.KeyEQ(id)).Only(ctx)
@@ -146,6 +153,7 @@ func testMessageDelivery(t *testing.T, dsn string) {
 		t.Fatalf("the head was claimed %d times", count)
 	}
 	assertState(first, "sending")
+	assertState(firstFile, "sending")
 	wake, unsubscribe := database.WatchTimeline(c.ID)
 	defer unsubscribe()
 	for range 2 {
@@ -154,6 +162,7 @@ func testMessageDelivery(t *testing.T, dsn string) {
 		}
 	}
 	assertState(first, "interrupted")
+	assertState(firstFile, "interrupted")
 	count, err = database.Event.Query().Where(event.ConversationIDEQ(c.ID), event.KindEQ("channel.interrupted")).Count(ctx)
 	if err != nil || count != 1 {
 		t.Fatalf("recovery events = %d %v", count, err)
@@ -163,9 +172,11 @@ func testMessageDelivery(t *testing.T, dsn string) {
 	default:
 		t.Fatal("recovery did not notify timeline watchers")
 	}
-	if err := service.Retry(ctx, "one", c.ID, runID, first); err != nil {
+	if err := service.Retry(ctx, "one", c.ID, runID, firstFile); err != nil {
 		t.Fatal(err)
 	}
+	assertState(first, "pending")
+	assertState(firstFile, "pending")
 	adapter := &deliveryAdapter{failure: errors.New("acknowledgment lost")}
 	if err := service.deliver(ctx, binding, adapter); err == nil {
 		t.Fatal("unknown result not returned")
@@ -195,6 +206,7 @@ func testMessageDelivery(t *testing.T, dsn string) {
 	if strings.Join(adapter.calls, ",") != "one,one,two" {
 		t.Fatalf("order %v", adapter.calls)
 	}
+	assertState(firstFile, "delivered")
 	third := queue(binding, 30, "third", "old target")
 	if err := service.Delete(ctx, "two", binding.ID); err != nil {
 		t.Fatal(err)

@@ -35,6 +35,10 @@ type Message struct {
 	ReplyTo string `json:"reply_to,omitempty"`
 	// Attachments holds the value of the "attachments" field.
 	Attachments jsontext.Value `json:"attachments,omitempty"`
+	// Attachment holds the value of the "attachment" field.
+	Attachment jsontext.Value `json:"attachment,omitempty"`
+	// SendKey holds the value of the "send_key" field.
+	SendKey string `json:"send_key,omitempty"`
 	// KnowledgeReferences holds the value of the "knowledge_references" field.
 	KnowledgeReferences jsontext.Value `json:"knowledge_references,omitempty"`
 	// KnowledgeContext holds the value of the "knowledge_context" field.
@@ -142,13 +146,13 @@ func (*Message) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case message.FieldAttachments, message.FieldKnowledgeReferences, message.FieldKnowledgeContext:
+		case message.FieldAttachments, message.FieldAttachment, message.FieldKnowledgeReferences, message.FieldKnowledgeContext:
 			values[i] = new([]byte)
 		case message.FieldDisliked, message.FieldPlanProposal:
 			values[i] = new(sql.NullBool)
 		case message.FieldID, message.FieldCreatedAt, message.FieldFeedback, message.FieldFeedbackRevision:
 			values[i] = new(sql.NullInt64)
-		case message.FieldKey, message.FieldConversationID, message.FieldTurnID, message.FieldRole, message.FieldBody, message.FieldReplyTo, message.FieldChannelID, message.FieldChannelLabel, message.FieldDeliveryState, message.FieldSourceAgentID, message.FieldSourceName, message.FieldCallback, message.FieldQuestionQuote:
+		case message.FieldKey, message.FieldConversationID, message.FieldTurnID, message.FieldRole, message.FieldBody, message.FieldReplyTo, message.FieldSendKey, message.FieldChannelID, message.FieldChannelLabel, message.FieldDeliveryState, message.FieldSourceAgentID, message.FieldSourceName, message.FieldCallback, message.FieldQuestionQuote:
 			values[i] = new(sql.NullString)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -214,6 +218,20 @@ func (_m *Message) assignValues(columns []string, values []any) error {
 				if err := json.Unmarshal(*value, &_m.Attachments); err != nil {
 					return fmt.Errorf("unmarshal field attachments: %w", err)
 				}
+			}
+		case message.FieldAttachment:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field attachment", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.Attachment); err != nil {
+					return fmt.Errorf("unmarshal field attachment: %w", err)
+				}
+			}
+		case message.FieldSendKey:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field send_key", values[i])
+			} else if value.Valid {
+				_m.SendKey = value.String
 			}
 		case message.FieldKnowledgeReferences:
 			if value, ok := values[i].(*[]byte); !ok {
@@ -384,6 +402,12 @@ func (_m *Message) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("attachments=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Attachments))
+	builder.WriteString(", ")
+	builder.WriteString("attachment=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Attachment))
+	builder.WriteString(", ")
+	builder.WriteString("send_key=")
+	builder.WriteString(_m.SendKey)
 	builder.WriteString(", ")
 	builder.WriteString("knowledge_references=")
 	builder.WriteString(fmt.Sprintf("%v", _m.KnowledgeReferences))

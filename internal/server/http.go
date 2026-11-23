@@ -89,12 +89,24 @@ func (s *Server) Handler(cfg config.Env) http.Handler {
 			http.Error(w, "请先运行 bun run build", http.StatusServiceUnavailable)
 			return
 		}
+		w.Header().Set("Content-Security-Policy", officePreviewPolicy(w.Header().Get("Content-Security-Policy")))
 		http.ServeFileFS(w, r, root, "index.html")
 	}
 	for _, route := range []string{"/", "/spaces", "/spaces/:spaceId", "/spaces/:spaceId/pages/:pageId", "/admin", "/admin/accounts", "/admin/models", "/admin/channels", "/admin/requests", "/admin/feedback", "/admin/audit", "/admin/diagnostics", "/admin/settings"} {
 		registerGet(app, route, http.HandlerFunc(serveApp))
 	}
 	return app
+}
+
+func officePreviewPolicy(policy string) string {
+	policy = strings.Replace(policy, "script-src 'self';", "script-src 'self' 'wasm-unsafe-eval';", 1)
+	// EigenPal PPTX 0.6 emits these fixed SVG text attributes for shaping, whitespace, bullets, and RTL.
+	return policy + "; style-src-attr 'unsafe-hashes'" +
+		" 'sha256-7AUHYtkEqDo0s2GdbjazMqzYFvq2Ls00m2PrioN5SZQ='" +
+		" 'sha256-akGRfPV66JHQZhf//s0FQOoEei/SzsKT1JH+ezsk9dI='" +
+		" 'sha256-KcQceXp/gd6fdIRCKzyhvdeGgPyFgrzA+cbQ7U1WGm0='" +
+		" 'sha256-qYuIDdJXUqBt58H4sJCWtdjo9/oe38XvLoqDPmxO3R0='" +
+		" 'sha256-+QwLId+9cORXmQmxoRlzfC4sYZKfGj/mZM7xEFICVhs='"
 }
 
 type webOriginKey struct{}

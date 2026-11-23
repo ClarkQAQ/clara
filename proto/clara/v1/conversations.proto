@@ -114,6 +114,9 @@ enum MessageFeedback {
 
 // 会话时间线中的一条可见消息及其关联信息。
 message ChatMessage {
+  reserved 8;
+  reserved "attachments";
+
   // 消息 ID，用于引用消息或提交反馈。
   string id = 1;
   // 生成或处理此消息的轮次 ID。
@@ -128,8 +131,6 @@ message ChatMessage {
   int64 created_at = 6;
   // 用于消息排序和分页的序号。
   int64 sequence = 7;
-  // 随消息附带的工作空间文件。
-  repeated FileAttachment attachments = 8;
   // 兼容旧客户端的负面反馈标记。
   bool disliked = 9;
   // 此消息包含的计划提案。普通消息省略。
@@ -153,6 +154,12 @@ message ChatMessage {
   repeated KnowledgeReference knowledge_references = 19;
   // 提交时冻结的知识空间和页面上下文。
   KnowledgeReference knowledge_context = 20;
+  // 独立文件消息的内容。正文消息省略。
+  FileAttachment attachment = 21;
+  // 本次发送首条消息的 ID。文件消息仍可通过自身 ID 引用。
+  string send_key = 22;
+  // 此条已保存的助手正文可发起朗读。
+  bool speech_eligible = 23;
 }
 
 // 从模型回复中提取的计划及其上下文。
@@ -488,13 +495,13 @@ message GetTimelineResponse {
   string retry_message_id = 13;
   // 最近一次重新生成答复的时间线事件序号。
   int64 timeline_revision = 14;
-  // 关联执行轮次产生的文件消息分组。
+  // 支持正文解析 attachment: 链接的轮次文件索引。
   repeated TurnFiles turn_files = 15;
   // 分支中最后一条继承消息的序号。非分支或无继承消息时为 0。
   int64 branch_after_message_sequence = 16;
 }
 
-// 一组应在时间线中一起展示的轮次文件消息。
+// 供正文链接查找的轮次文件消息。每条文件消息独立显示。
 message TurnFiles {
   // 文件消息组的稳定标识。
   string group_id = 1;

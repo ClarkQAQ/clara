@@ -1,19 +1,31 @@
-import { useEffect, useRef, useState, type CSSProperties, type SyntheticEvent } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type SyntheticEvent } from 'react'
 import { Pause, Play } from 'lucide-react'
 import { prepareFilePreview, type FilePreviewGrant } from './api'
 import type { MediaPreviewKind, PreviewFile } from './file-preview-types'
 import { mediaTime, waveformPeaks } from './file-waveform'
 import { formatBytes } from './workspace'
+import './file-video-player.css'
 
 const waveformBars = 80
 const waveformMaxBytes = 8 * 1024 * 1024
 const waveformMaxSeconds = 5 * 60
+const grantRefreshLead = 1500
+const VideoAttachmentPlayer = lazy(() => import('./file-video-player'))
 
-function AudioPlayer({ file, grant, onError, onMetadata, onActivity }: {
-  file: PreviewFile; grant: FilePreviewGrant; onError: (event: SyntheticEvent<HTMLMediaElement>) => void
+export type FileMediaPlaybackEvents = {
+  onError: (event: SyntheticEvent<HTMLMediaElement>) => void
   onMetadata: (event: SyntheticEvent<HTMLMediaElement>) => void
   onActivity: (event: SyntheticEvent<HTMLMediaElement>) => void
-}) {
+}
+type AudioPlayerProps = FileMediaPlaybackEvents & {file: PreviewFile; grant: FilePreviewGrant}
+
+function togglePlayback(player: HTMLMediaElement | null) {
+  if (!player) return
+  if (player.paused) void player.play().catch(() => {})
+  else player.pause()
+}
+
+function AudioPlayer({ file, grant, onError, onMetadata, onActivity }: AudioPlayerProps) {
   const audio = useRef<HTMLAudioElement>(null)
   const [duration, setDuration] = useState(0)
   const [current, setCurrent] = useState(0)
@@ -43,13 +55,6 @@ function AudioPlayer({ file, grant, onError, onMetadata, onActivity }: {
     return () => request.abort()
   }, [url, size, duration, revision])
 
-  function toggle() {
-    const player = audio.current
-    if (!player) return
-    if (player.paused) void player.play().catch(() => setPlaying(false))
-    else player.pause()
-  }
-
   const position = duration ? Math.min(current / duration, 1) : 0
   return <div className="file-audio" role="group" aria-label={file.name}>
     <audio ref={audio} src={url} preload="metadata" onLoadedMetadata={event => {
@@ -65,10 +70,11 @@ function AudioPlayer({ file, grant, onError, onMetadata, onActivity }: {
       setPlaying(true)
       onActivity(event)
     }} onPause={event => {setPlaying(false); onActivity(event)}} onEnded={event => {setPlaying(false); onActivity(event)}} onError={onError} />
-    <button type="button" className="file-audio-play" onClick={toggle} aria-label={playing ? '暂停音频' : '播放音频'}>
+    <button type="button" className="file-audio-play" onClick={() => togglePlayback(audio.current)} aria-label={playing ? '暂停音频' : '播放音频'}>
       {playing ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
     </button>
     <div className="file-audio-progress">
+      <div className="file-player-heading"><span className="file-preview-name" title={file.name}>{file.name}</span></div>
       <div className="file-audio-position" style={{'--file-audio-position': `${position * 100}%`} as CSSProperties}>
         {peaks ? <div className="file-waveform" aria-hidden="true">
           {peaks.map((peak, index) => <i key={index} data-played={index / peaks.length < position || undefined}
@@ -90,25 +96,30 @@ function AudioPlayer({ file, grant, onError, onMetadata, onActivity }: {
   </div>
 }
 
-export function FileMedia({ file, kind, grant, onOpen, onError }: {
-  file: PreviewFile; kind: MediaPreviewKind; grant: FilePreviewGrant; onOpen?: () => void; onError: () => void
+export function FileMedia({ file, kind, grant, onError }: {
+  file: PreviewFile; kind: MediaPreviewKind; grant: FilePreviewGrant; onError: () => void
 }) {
-  const [renewed, setRenewed] = useState<FilePreviewGrant>()
-  const active = renewed?.revision === grant.revision ? renewed : grant
+  const [renewed, setRenewed] = useState<{original: FilePreviewGrant; replacement: FilePreviewGrant}>()
+  const active = renewed?.original === grant ? renewed.replacement : grant
   const renewal = useRef<AbortController>(undefined)
   const desiredPlayback = useRef(false)
   const resume = useRef<{time: number; replacingSource: boolean}>(undefined)
-  useEffect(() => () => renewal.current?.abort(), [])
+  useEffect(() => () => {
+    renewal.current?.abort()
+    renewal.current = undefined
+    resume.current = undefined
+    desiredPlayback.current = false
+  }, [file.path, grant])
 
   function renewIfExpired(player?: HTMLMediaElement) {
-    if (Date.now() < active.expiresAt - 1500) return false
+    if (Date.now() < active.expiresAt - grantRefreshLead) return false
     if (player && !resume.current?.replacingSource) resume.current = {time: player.currentTime, replacingSource: false}
-    if (renewal.current) return true
+    if (renewal.current || resume.current?.replacingSource) return true
     const request = new AbortController()
     renewal.current = request
     void prepareFilePreview(file.path, request.signal).then(next => {
       if (request.signal.aborted) return
-      if (next.revision !== active.revision) onError()
+      if (next.revision !== active.revision || next.url === active.url || next.expiresAt <= Date.now() + grantRefreshLead) onError()
       else {
         if (resume.current) {
           if (player && !player.error) {
@@ -117,12 +128,12 @@ export function FileMedia({ file, kind, grant, onOpen, onError }: {
           }
           resume.current.replacingSource = true
         }
-        setRenewed(next)
+        setRenewed({original: grant, replacement: next})
       }
     }).catch(() => {
       if (!request.signal.aborted) onError()
     }).finally(() => {
-      renewal.current = undefined
+      if (renewal.current === request) renewal.current = undefined
     })
     return true
   }
@@ -147,15 +158,15 @@ export function FileMedia({ file, kind, grant, onOpen, onError }: {
     if (!saved) return
     resume.current = undefined
     const player = event.currentTarget
-    if (saved.time > 0) player.currentTime = saved.time
+    const time = Number.isFinite(player.duration) ? Math.min(saved.time, player.duration) : saved.time
+    if (Number.isFinite(time) && time > 0) player.currentTime = time
     if (desiredPlayback.current) void player.play().catch(() => {})
   }
 
   if (kind === 'audio') return <AudioPlayer file={file} grant={active} onError={failed} onMetadata={restore} onActivity={onActivity} />
-  if (kind === 'video') return <video className="file-video" controls playsInline preload="metadata"
-    src={active.url} aria-label={file.name} onError={failed} onLoadedMetadata={restore} onPlay={onActivity} onPause={onActivity}
-    onEnded={onActivity} onSeeking={onActivity} onWaiting={onActivity} onStalled={onActivity} />
+  if (kind === 'video') return <Suspense fallback={<div className="file-video-player" role="status" aria-label="正在加载视频播放器" />}>
+    <VideoAttachmentPlayer name={file.name} src={active.url} onError={failed} onMetadata={restore} onActivity={onActivity} />
+  </Suspense>
 
-  const image = <img className="file-image" src={active.url} alt={file.name} decoding="async" onError={() => failed()} />
-  return onOpen ? <button type="button" className="file-image-open" aria-label={'预览 ' + file.name} onClick={onOpen}>{image}</button> : image
+  return <img className="file-image" src={active.url} alt={file.name} decoding="async" onError={() => failed()} />
 }

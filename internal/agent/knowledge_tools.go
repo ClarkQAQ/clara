@@ -25,7 +25,7 @@ const (
 	knowledgeResultPrefix    = "knowledge-result:"
 	knowledgeResultLimit     = 16 << 10
 	knowledgeRequestBudget   = 36 << 10
-	knowledgeUnavailable     = "该资料对这一轮不可用。"
+	knowledgeUnavailable     = "This knowledge source is unavailable for this turn."
 )
 
 type knowledgePayload struct {
@@ -51,7 +51,7 @@ func newKnowledgeSession(service *Service, j job) *knowledgeSession {
 
 func (k *knowledgeSession) protectResult(result tool.Result, payload knowledgePayload) (tool.Result, error) {
 	if len(result.Content) > knowledgeResultLimit {
-		return tool.ErrorResult("资料结果过长，请缩小搜索范围。"), nil
+		return tool.ErrorResult("The knowledge result is too large. Narrow your search."), nil
 	}
 	resultID := id.New("wiki")
 	k.mu.Lock()
@@ -64,7 +64,7 @@ func (k *knowledgeSession) protectResult(result tool.Result, payload knowledgePa
 	payload.failed = result.IsError
 	k.results[resultID] = payload
 	k.mu.Unlock()
-	result.Content = "资料已查找。正文仅供当前授权轮次使用。"
+	result.Content = "Source retrieved. Its contents are available only for the current authorized turn."
 	result.Metadata = knowledgeResultPrefix + resultID
 	return result, nil
 }
@@ -120,13 +120,13 @@ func (k *knowledgeSession) expand(ctx context.Context, messages []model.Message,
 				continue
 			}
 			item := results[strings.TrimPrefix(result.ClientMetadata, knowledgeResultPrefix)]
-			text := "此资料片段不可用，请在仍有权限时重新读取。"
+			text := "This knowledge excerpt is unavailable. Read it again while you still have access."
 			if item.text != "" && k.permitsWorkspaceExpansion(ctx, item.workspace) {
 				if len(item.text) <= budget {
 					text = item.text
 					budget -= len(text)
 				} else {
-					text = "此资料片段超出当前上下文预算，请缩小读取范围。"
+					text = "This knowledge excerpt exceeds the current context budget. Narrow the read scope."
 				}
 			}
 			if parts == nil {

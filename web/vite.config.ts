@@ -3,6 +3,7 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { adminSection } from './src/admin-route.ts'
 import { knowledgeRoute } from './src/knowledge-route.ts'
+import { officePreviewAssets } from './file-format-office-assets.ts'
 import { pdfPreviewAssets } from './file-format-pdf-assets.ts'
 
 const backend = process.env.CLARA_DEV_BACKEND || 'http://127.0.0.1:8080'
@@ -10,6 +11,7 @@ export default defineConfig({
   appType: 'mpa',
   plugins: [
     react(),
+    officePreviewAssets(),
     pdfPreviewAssets(),
     {
       name: 'clara-app-pages',

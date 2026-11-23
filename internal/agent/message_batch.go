@@ -1,0 +1,135 @@
+package agent
+
+import (
+	"context"
+	"encoding/json"
+	"strings"
+
+	"clara-cloud/ent"
+	"clara-cloud/ent/message"
+	"clara-cloud/ent/predicate"
+	"clara-cloud/internal/db/entstore"
+)
+
+// MessageFile returns the file owned by this message, if any.
+func MessageFile(row *ent.Message) (*MessageAttachment, error) {
+	if len(row.Attachment) == 0 {
+		return nil, nil
+	}
+	var file MessageAttachment
+	if err := json.Unmarshal(row.Attachment, &file); err != nil {
+		return nil, err
+	}
+	return &file, nil
+}
+
+func createMessageBatch(ctx context.Context, tx *ent.Tx, root *ent.MessageCreate, text string, files []MessageAttachment) (*ent.Message, error) {
+	firstChild := 0
+	if len(files) != 0 && strings.TrimSpace(text) == "" {
+		data, err := json.Marshal(files[0])
+		if err != nil {
+			return nil, err
+		}
+		root.SetAttachment(data)
+		text = ""
+		firstChild = 1
+	}
+	root.SetBody(text)
+	anchor, err := root.Save(ctx)
+	if err != nil || firstChild == len(files) {
+		return anchor, err
+	}
+	children := make([]*ent.MessageCreate, 0, len(files)-firstChild)
+	for index, file := range files[firstChild:] {
+		data, err := json.Marshal(file)
+		if err != nil {
+			return nil, err
+		}
+		children = append(children, tx.Message.Create().SetKey(entstore.MessageAttachmentKey(anchor.Key, firstChild+index)).
+			SetSendKey(anchor.Key).SetConversationID(anchor.ConversationID).SetTurnID(anchor.TurnID).
+			SetRole(anchor.Role).SetBody("").SetAttachment(data).SetCreatedAt(anchor.CreatedAt).
+			SetChannelID(anchor.ChannelID).SetChannelLabel(anchor.ChannelLabel).SetDeliveryState(anchor.DeliveryState).
+			SetSourceAgentID(anchor.SourceAgentID).SetSourceName(anchor.SourceName))
+	}
+	if err := tx.Message.CreateBulk(children...).Exec(ctx); err != nil {
+		return nil, err
+	}
+	return anchor, nil
+}
+
+func messageBatchRows(key string) predicate.Message {
+	return message.Or(message.KeyEQ(key), message.SendKeyEQ(key))
+}
+
+func messageBatchKey(row *ent.Message) string {
+	if row.SendKey != "" {
+		return row.SendKey
+	}
+	return row.Key
+}
+
+func messageBatchFiles(ctx context.Context, client *ent.Client, conversation string, anchors ...*ent.Message) (map[string][]MessageAttachment, error) {
+	files := make(map[string][]MessageAttachment)
+	keys := make([]string, 0, len(anchors))
+	for _, row := range anchors {
+		if row.SendKey != "" {
+			continue
+		}
+		file, err := MessageFile(row)
+		if err != nil {
+			return nil, err
+		}
+		if file != nil {
+			files[row.Key] = []MessageAttachment{*file}
+		}
+		keys = append(keys, row.Key)
+	}
+	if len(keys) == 0 {
+		return files, nil
+	}
+	children, err := client.Message.Query().Where(message.ConversationIDEQ(conversation), message.SendKeyIn(keys...)).
+		Select(message.FieldSendKey, message.FieldAttachment).Order(message.ByID()).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, row := range children {
+		file, err := MessageFile(row)
+		if err != nil {
+			return nil, err
+		}
+		if file != nil {
+			files[row.SendKey] = append(files[row.SendKey], *file)
+		}
+	}
+	return files, nil
+}
+
+func messageBatchJSON(ctx context.Context, client *ent.Client, anchor *ent.Message) (json.RawMessage, error) {
+	files, err := messageBatchFiles(ctx, client, anchor.ConversationID, anchor)
+	if err != nil {
+		return nil, err
+	}
+	if len(files[anchor.Key]) == 0 {
+		return json.RawMessage("[]"), nil
+	}
+	return json.Marshal(files[anchor.Key])
+}
+
+func messageFilesSize(files []MessageAttachment) int {
+	var size int
+	for _, file := range files {
+		size += len(file.Path) + len(file.Name) + len(file.SourcePath) + 40
+	}
+	return size
+}
+
+func replyMessageText(row *ent.Message) (string, error) {
+	file, err := MessageFile(row)
+	if err != nil {
+		return "", err
+	}
+	if file != nil {
+		return file.Name, nil
+	}
+	return row.Body, nil
+}

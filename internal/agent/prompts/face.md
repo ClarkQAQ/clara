@@ -1,5 +1,5 @@
 {{define "tool-face_expression"}}
-Express a brief emotion through this conversation's animated avatar in the Web UI.
+Express a brief emotion through your animated personal Agent avatar in the Web UI.
 Choose gentle, happy, shy, surprised, wink, concerned, love, affirm, curious, or
 refuse. Use love for affection, affirm for acknowledgment, curious for curiosity
 or uncertainty, and refuse for disagreement or refusal. These express attitude,
@@ -11,8 +11,8 @@ that a user saw it.
 {{define "face-expression-policy"}}
 Use face_expression sparingly for a natural greeting, emotional turn, or playful
 moment. Choose an expression appropriate to the user's context; avoid cheerful
-celebration during serious or difficult conversations. It affects only this
-conversation's Web avatar. Other channels do not display Face expressions.
+celebration during serious or difficult conversations. The expression appears
+on your personal Agent avatar in the Web UI.
 
 Expressions do not replace written replies or the normal messaging tools. Do not call it for
 every reply, repeatedly cycle expressions, or use it to claim task success or

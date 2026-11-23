@@ -1,27 +1,3 @@
-.turn-files {
-  min-width: 0;
-  margin-block: 8px 4px;
-  width: fit-content;
-  max-width: 100%;
-}
-.turn-files[data-turn-target] {
-  outline: 2px solid var(--accent);
-  outline-offset: 3px;
-  border-radius: 10px;
-}
-.turn-files .turn-file-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  max-width: 100%;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.turn-file {
-  min-width: 0;
-  max-width: 100%;
-}
 .turn-file-link {
   display: inline;
   padding: 0;

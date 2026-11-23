@@ -1351,6 +1351,8 @@ var (
 		{Name: "body", Type: field.TypeString},
 		{Name: "reply_to", Type: field.TypeString, Default: ""},
 		{Name: "attachments", Type: field.TypeJSON},
+		{Name: "attachment", Type: field.TypeJSON, Nullable: true},
+		{Name: "send_key", Type: field.TypeString, Default: ""},
 		{Name: "knowledge_references", Type: field.TypeJSON, Nullable: true},
 		{Name: "knowledge_context", Type: field.TypeJSON, Nullable: true},
 		{Name: "created_at", Type: field.TypeInt64},
@@ -1375,7 +1377,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "messages_conversations_messages",
-				Columns:    []*schema.Column{MessagesColumns[21]},
+				Columns:    []*schema.Column{MessagesColumns[23]},
 				RefColumns: []*schema.Column{ConversationsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -1384,7 +1386,7 @@ var (
 			{
 				Name:    "messages_conversation_turn_files",
 				Unique:  false,
-				Columns: []*schema.Column{MessagesColumns[21], MessagesColumns[2], MessagesColumns[0]},
+				Columns: []*schema.Column{MessagesColumns[23], MessagesColumns[2], MessagesColumns[0]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "role IN ('attachment', 'assistant')",
 				},
@@ -1392,7 +1394,7 @@ var (
 			{
 				Name:    "sidebar_assistant_replies",
 				Unique:  false,
-				Columns: []*schema.Column{MessagesColumns[21], MessagesColumns[0]},
+				Columns: []*schema.Column{MessagesColumns[23], MessagesColumns[0]},
 				Annotation: &entsql.IndexAnnotation{
 					DescColumns: map[string]bool{
 						MessagesColumns[0].Name: true,
@@ -1403,12 +1405,17 @@ var (
 			{
 				Name:    "message_channel",
 				Unique:  false,
-				Columns: []*schema.Column{MessagesColumns[21], MessagesColumns[12], MessagesColumns[0]},
+				Columns: []*schema.Column{MessagesColumns[23], MessagesColumns[14], MessagesColumns[0]},
 			},
 			{
 				Name:    "messages_conversation",
 				Unique:  false,
-				Columns: []*schema.Column{MessagesColumns[21], MessagesColumns[0]},
+				Columns: []*schema.Column{MessagesColumns[23], MessagesColumns[0]},
+			},
+			{
+				Name:    "messages_send",
+				Unique:  false,
+				Columns: []*schema.Column{MessagesColumns[8], MessagesColumns[23], MessagesColumns[0]},
 			},
 			{
 				Name:    "message_key",

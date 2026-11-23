@@ -7,7 +7,7 @@
   flex: 0 1 auto;
   width: fit-content;
   min-width: 0;
-  max-width: calc(100% - 72px);
+  max-width: 100%;
 }
 .clara-chat .bubble {
   width: fit-content;
@@ -17,21 +17,15 @@
   line-height: 1.55;
 }
 .clara-chat .theirs .bubble { padding: 10px 17px; background: var(--panel); }
-.clara-chat .message-content > .turn-files { margin-block: 0; }
-.clara-chat .bubble + .turn-files { margin-block-start: 8px; }
-.clara-chat .mine .turn-file-list { justify-content: flex-end; }
 .clara-chat .mine .bubble, .clara-chat .send { background: var(--accent); color: #fff; }
 .clara-chat .mine .bubble blockquote { color: inherit; opacity: .8; border-color: currentColor; }
-.clara-chat .bubble-actions { align-self: center; align-items: center; }
-.clara-chat .bubble-actions .icon {
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border-radius: 50%;
-}
+.clara-message-row { display: flex; align-items: center; gap: 8px; width: fit-content; min-width: 0; max-width: 100%; }
+.clara-chat .mine .clara-message-row { flex-direction: row-reverse; margin-inline-start: auto; }
+.clara-message-row .message-footer[data-placement="side"] { flex: none; align-self: center; }
+.clara-message-row .message-footer:is([data-reaction-open], [data-speech-active]) { opacity: 1; }
 .clara-chat .message-channel { margin: 4px 6px 0; gap: 4px; font-size: 11px; line-height: 1.4; color: var(--muted); opacity: 1; }
 .clara-chat .mine .message-channel { justify-content: flex-end; }
-.clara-chat .mine .bubble { margin-inline-start: auto; }
+.clara-chat .mine .message-content > .bubble { margin-inline-start: auto; }
 .message-channel .channel-name { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .message-receipt, .message-channel time { flex: none; white-space: nowrap; }
 .clara-receipt, .clara-typing-slot {
@@ -199,6 +193,8 @@
   box-shadow: 0 16px 50px #0003;
 }
 .clara-chat .clara-panel-content { padding: 24px 20px; }
+.clara-output-file { display: grid; gap: 4px; margin-block-end: 8px; }
+.clara-output-file > .icon { justify-self: end; }
 .clara-chat:has(.clara-panel) .clara-identity { visibility: visible; }
 .clara-panel .profile-close { position: absolute; z-index: 1; right: 7px; top: 7px; width: 26px; height: 26px; color: var(--muted); }
 .clara-panel .clara-profile { gap: 16px; margin: 0 8px 22px 0; }
@@ -249,10 +245,11 @@
 .contact-wechat { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 14px; padding: 16px 0; }
 .contact-wechat > svg { width: 36px; height: 36px; color: var(--accent); }
 .contact-wechat .primary { margin-top: 10px; width: 100%; }
+@media (max-width: 600px), (pointer: coarse) {
+  .clara-message-row .message-footer[data-placement="side"] { gap: 0; flex-direction: column; }
+}
 @media (max-width: 600px) {
-  .clara-chat .message-content { max-width: calc(100% - 38px); }
   .clara-chat .bubble { border-radius: 21px; }
-  .clara-chat .bubble-actions { gap: 0; flex-direction: column; }
   .clara-chat .clara-panel { right: 10px; max-width: calc(100% - 20px); }
   .clara-chat .clara-panel-content { padding: 22px 18px; }
   .contact-dialog .dialog-content { padding: 28px 18px 18px; }

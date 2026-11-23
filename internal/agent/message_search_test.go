@@ -10,6 +10,36 @@ import (
 	"clara-cloud/internal/testutil/postgresfixture"
 )
 
+func TestRecallPublishesAttachmentPathsOnlyAfterDelivery(t *testing.T) {
+	s := testService(t)
+	ctx := t.Context()
+	chat := ordinaryTest(t, s)
+	other := ordinaryTest(t, s)
+	const path = "/not-yet-published.txt"
+	if err := s.Blobs.Write(ctx, "one", path, []byte("pending"), 0600, false, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Paths: []string{path}, Mode: "steer", RequestID: "attachment-visibility"}); err != nil {
+		t.Fatal(err)
+	}
+	search := MessageSearch{Scope: "all", Query: "not-yet-published.txt"}
+	if result, err := s.Recall(ctx, "one", other.ID, search); err != nil || len(result.Messages) != 0 {
+		t.Fatalf("recall before delivery: %+v, %v", result, err)
+	}
+	j := nextJob(t, s, chat.ID)
+	state, err := s.begin(ctx, j)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.receive(ctx, j, state); err != nil {
+		t.Fatal(err)
+	}
+	if result, err := s.Recall(ctx, "one", other.ID, search); err != nil || len(result.Messages) != 1 ||
+		result.Messages[0].Attachment == nil || result.Messages[0].Attachment.Path == "" {
+		t.Fatalf("recall after delivery: %+v, %v", result, err)
+	}
+}
+
 func TestRecallAroundBindings(t *testing.T) {
 	for _, backend := range []string{"sqlite", "postgres"} {
 		t.Run(backend, func(t *testing.T) {

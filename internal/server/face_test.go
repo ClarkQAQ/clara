@@ -110,6 +110,9 @@ func TestFaceEventsAreLiveOnlyAndExpiredBatchesAdvance(t *testing.T) {
 				received = append(received, event)
 				return nil
 			})
+			if !resident {
+				fresh = nil
+			}
 			if !errors.Is(err, stop) || len(received) != len(fresh) {
 				t.Fatalf("unexpected streamed events: %+v %v", received, err)
 			}

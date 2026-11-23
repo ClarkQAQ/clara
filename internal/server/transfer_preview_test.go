@@ -23,6 +23,7 @@ func TestTransferPreviewType(t *testing.T) {
 		{"document.pdf", "%PDF-1.7", "application/pdf"},
 		{"document.docx", "PK\x03\x04", previewDOCX},
 		{"sheet.xlsx", "PK\x03\x04", previewXLSX},
+		{"slides.pptx", "PK\x03\x04", previewPPTX},
 		{"sheet.CSV", "\ufeff标题,栏目\r\n1,2\r\n", "text/csv"},
 		{"sheet.tsv", "栏目\t1\n", "text/tab-separated-values"},
 		{"note.md", "# 标题\n", "text/markdown"},

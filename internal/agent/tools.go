@@ -3,7 +3,8 @@ package agent
 import (
 	"context"
 	"encoding/json"
-	"io/fs"
+	"errors"
+	"io"
 	"net/http"
 	"path"
 	"strings"
@@ -41,6 +42,8 @@ type SearchHit struct {
 	ID, ConversationID, Title, TurnID, Role, Body, ReplyTo string
 	ChannelID, ChannelLabel, DeliveryState                 string
 	SourceAgentID, SourceName, QuestionQuote               string
+	SendKey                                                string
+	Attachment                                             *MessageAttachment
 	Sequence, CreatedAt                                    int64
 }
 
@@ -53,7 +56,7 @@ func (s *Service) Search(ctx context.Context, account, term string) ([]SearchHit
 	err := s.DB.Read(ctx, func(tx *ent.Tx) error {
 		var err error
 		rows, err = tx.Message.Query().Where(message.RoleIn("user", "assistant", "clara", "channel", "attachment"),
-			message.BodyContainsFold(term), message.HasConversationWith(conv.AccountIDEQ(account), conv.TemporaryEQ(false))).
+			messageSearchMatch(term), message.HasConversationWith(conv.AccountIDEQ(account), conv.TemporaryEQ(false))).
 			WithConversation().Order(ent.Desc(message.FieldID)).Limit(50).All(ctx)
 		return err
 	})
@@ -62,11 +65,16 @@ func (s *Service) Search(ctx context.Context, account, term string) ([]SearchHit
 	}
 	hits := make([]SearchHit, 0, len(rows))
 	for _, row := range rows {
+		file, err := MessageFile(row)
+		if err != nil {
+			return nil, err
+		}
 		hits = append(hits, SearchHit{
 			ID: row.Key, ConversationID: row.ConversationID, Title: row.Edges.Conversation.Title,
 			TurnID: row.TurnID, Role: row.Role, Body: row.Body, ReplyTo: row.ReplyTo,
 			ChannelID: row.ChannelID, ChannelLabel: row.ChannelLabel, DeliveryState: row.DeliveryState,
 			SourceAgentID: row.SourceAgentID, SourceName: row.SourceName, QuestionQuote: row.QuestionQuote,
+			SendKey: row.SendKey, Attachment: file,
 			Sequence: row.ID, CreatedAt: row.CreatedAt,
 		})
 	}
@@ -89,28 +97,33 @@ func (s *Service) sendFileTool(j job, cwd func() string) tool.Tool {
 			if err != nil || target.Scheme != "local" || target.Path == "/" || sensitiveWorkspacePath(target.Path) {
 				return tool.Result{}, ErrInvalid
 			}
-			body, err := s.workspaceNamespace(j).Read(ctx, target.Path)
+			namespace := s.workspaceNamespace(j)
+			var body []byte
+			var revision string
+			if blob.IsConversationFilePath(target.Path) {
+				content, err := namespace.ConversationFile(ctx, target.Path)
+				if err != nil {
+					return tool.Result{}, err
+				}
+				reader, err := s.Blobs.OpenDownload(ctx, content)
+				if err != nil {
+					return tool.Result{}, err
+				}
+				body, err = io.ReadAll(io.LimitReader(reader, 512))
+				if err = errors.Join(err, reader.Close()); err != nil {
+					return tool.Result{}, err
+				}
+				revision = content.Revision
+			} else {
+				body, err = namespace.Read(ctx, target.Path)
+			}
 			if err != nil {
 				return tool.Result{}, err
 			}
 			key := id.New("file")
 			name := path.Base(target.Path)
 			destination := blob.ConversationFileRoot + "/" + key + "/" + name
-			reuse := false
-			if blob.IsConversationFilePath(target.Path) {
-				err = s.DB.Read(ctx, func(tx *ent.Tx) error {
-					var err error
-					reuse, err = s.Blobs.PublishedConversationFile(ctx, tx, j.account, j.conversation, target.Path)
-					return err
-				})
-				if err != nil {
-					return tool.Result{}, err
-				}
-				if reuse {
-					destination = target.Path
-				}
-			}
-			data, _ := json.Marshal(attachment{Path: destination, Name: name, Mime: http.DetectContentType(body)})
+			file := MessageAttachment{Path: destination, Name: name, MIME: http.DetectContentType(body)}
 			publish := func(tx *ent.Tx) error {
 				if _, err := lockOwnedConversation(ctx, s.DB, tx, j.account, j.conversation); err != nil {
 					return err
@@ -118,24 +131,23 @@ func (s *Service) sendFileTool(j job, cwd func() string) tool.Tool {
 				if err := ensureFileSendRunning(ctx, tx, j.conversation, j.turn); err != nil {
 					return err
 				}
-				if err := tx.Message.Create().SetKey(key).SetConversationID(j.conversation).SetTurnID(j.turn).
-					SetRole("attachment").SetBody(string(data)).SetCreatedAt(now()).Exec(ctx); err != nil {
+				create := tx.Message.Create().SetKey(key).SetConversationID(j.conversation).SetTurnID(j.turn).
+					SetRole("assistant").SetCreatedAt(now())
+				if _, err := createMessageBatch(ctx, tx, create, "", []MessageAttachment{file}); err != nil {
 					return err
 				}
 				return insertEvent(ctx, s.DB, tx, j.conversation, j.turn, "message", "")
 			}
-			if reuse {
+			if revision != "" {
 				err = s.DB.Write(ctx, func(tx *ent.Tx) error {
 					if _, err := s.DB.LockAccount(ctx, tx, j.account); err != nil {
 						return err
 					}
-					present, err := s.Blobs.PublishedConversationFile(ctx, tx, j.account, j.conversation, destination)
+					location, err := s.forwardConversationFile(ctx, tx, j, j.title, target.Path, destination, revision)
 					if err != nil {
 						return err
 					}
-					if !present {
-						return fs.ErrNotExist
-					}
+					file.Path = location
 					return publish(tx)
 				})
 			} else {

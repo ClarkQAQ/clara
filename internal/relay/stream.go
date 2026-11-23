@@ -30,6 +30,8 @@ type attemptWriter struct {
 	chunk                                    func()
 	reportError                              func(int, string, string)
 	reasoning                                *responseReasoning
+	privateResponseTool                      string
+	privateResponse                          bool
 }
 
 func newAttemptWriter(w http.ResponseWriter, alias string) *attemptWriter {
@@ -178,6 +180,9 @@ func (w *attemptWriter) observe(frame map[string]json.RawMessage) (bool, map[str
 			content = inner
 		}
 	}
+	if w.privateResponseTool != "" && !w.privateResponse {
+		w.privateResponse = hasResponseTool(frame["item"], content["output"], w.privateResponseTool)
+	}
 	if _, ok := content["model"]; ok {
 		content["model"], _ = json.Marshal(w.alias)
 	}
@@ -256,6 +261,23 @@ func (w *attemptWriter) observe(frame map[string]json.RawMessage) (bool, map[str
 		}
 	}
 	return !w.failed, frame
+}
+
+func hasResponseTool(item, output json.RawMessage, name string) bool {
+	type call struct{ Type, Name string }
+	var entry call
+	if len(item) > 0 && json.Unmarshal(item, &entry) == nil && entry.Type == "function_call" && entry.Name == name {
+		return true
+	}
+	var entries []call
+	if len(output) > 0 && json.Unmarshal(output, &entries) == nil {
+		for _, entry := range entries {
+			if entry.Type == "function_call" && entry.Name == name {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func parseUsage(raw json.RawMessage) *requestlog.Usage {

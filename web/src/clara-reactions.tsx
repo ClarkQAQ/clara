@@ -1,8 +1,7 @@
-import { useDeferredValue, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
+import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import { Car, Cat, ChevronLeft, Clock, Coffee, FaceSlightlySmiling, FaceSlightlySmilingPlus, Flag, Hand, Hash, Lightbulb, Medal, Search } from 'lucide-react'
 import catalogUrl from '../../internal/emoji/catalog.json?url'
 import { usePersonalAgentName } from './personal-agent-name'
-import { TooltipButton } from './tooltip'
 import './clara-reactions.css'
 
 type EmojiEntry = { emoji: string; name: string; keywords: string[] }
@@ -78,37 +77,24 @@ export function rememberClaraReaction(scope: string, emoji: string) {
   }
 }
 
-export function ClaraReactionButton({messageId, userEmoji, claraEmoji, onSelect, open, onOpenChange, disabled, recentKey}: {
-  messageId: string; userEmoji?: string; claraEmoji?: string; onSelect: (emoji: string) => void
+export type ClaraReactionProps = {
+  userEmoji?: string; claraEmoji?: string; onSelect: (emoji: string) => void
   open: boolean; onOpenChange: (open: boolean) => void; disabled?: boolean; recentKey?: string
-}) {
-  const id = useId()
-  const anchor = useRef<HTMLButtonElement>(null)
-
-  return <>
-    <TooltipButton ref={anchor} className="icon clara-reaction-trigger" label="添加表情" side="above" disabled={disabled}
-      aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => onOpenChange(!open)}>
-      <FaceSlightlySmilingPlus aria-hidden="true" />
-    </TooltipButton>
-    {open && <ReactionPicker id={id} messageId={messageId} anchor={anchor} userEmoji={userEmoji} claraEmoji={claraEmoji} recentKey={recentKey}
-      close={() => onOpenChange(false)} select={onSelect} />}
-  </>
 }
 
-function ReactionPicker({id, messageId, anchor, userEmoji, claraEmoji, recentKey, close, select}: {
-  id: string; messageId: string; anchor: RefObject<HTMLButtonElement | null>; userEmoji?: string; claraEmoji?: string
-  recentKey?: string; close: () => void; select: (emoji: string) => void
+export function ClaraReactionPicker({messageId, anchor, userEmoji, claraEmoji, recentKey, onOpenChange, onSelect}: ClaraReactionProps & {
+  messageId: string; anchor: RefObject<HTMLButtonElement | null>
 }) {
   const popup = useRef<HTMLDivElement>(null)
-  const closeRef = useRef(close)
+  const openChangeRef = useRef(onOpenChange)
   const [expanded, setExpanded] = useState(false)
-  closeRef.current = close
+  openChangeRef.current = onOpenChange
 
   useLayoutEffect(() => {
     const panel = popup.current
     const trigger = anchor.current
     if (!panel || !trigger) return
-    const bubble = trigger.closest('.message')?.querySelector('.bubble') ?? trigger
+    const bubble = trigger.closest('.message')?.querySelector('[data-message-bubble]') ?? trigger
     const viewport = window.visualViewport
     panel.showPopover()
 
@@ -134,19 +120,19 @@ function ReactionPicker({id, messageId, anchor, userEmoji, claraEmoji, recentKey
 
     function outside(event: PointerEvent) {
       const target = event.target as Node
-      if (!panel?.contains(target) && !trigger?.contains(target)) closeRef.current()
+      if (!panel?.contains(target) && !trigger?.contains(target)) openChangeRef.current(false)
     }
 
     function escape(event: globalThis.KeyboardEvent) {
       if (event.key !== 'Escape' || event.isComposing) return
       event.preventDefault()
       event.stopPropagation()
-      closeRef.current()
+      openChangeRef.current(false)
       trigger?.focus({preventScroll: true})
     }
 
     const visibility = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting) closeRef.current()
+      if (!entry.isIntersecting) openChangeRef.current(false)
     })
     let resizeFrame = 0
     const resize = new ResizeObserver(() => {
@@ -185,14 +171,14 @@ function ReactionPicker({id, messageId, anchor, userEmoji, claraEmoji, recentKey
   }, [expanded])
 
   function choose(emoji: string) {
-    close()
+    onOpenChange(false)
     anchor.current?.focus({preventScroll: true})
-    select(emoji === userEmoji ? '' : emoji)
+    onSelect(emoji === userEmoji ? '' : emoji)
   }
 
-  return <div id={id} ref={popup} popover="manual" className="clara-reaction-picker" role="dialog" aria-label="添加表情"
+  return <div ref={popup} popover="manual" className="clara-reaction-picker" role="dialog" aria-label="添加表情"
     data-reaction-message={messageId} data-expanded={expanded} onBlur={event => {
-      if (event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget) && !anchor.current?.contains(event.relatedTarget)) close()
+      if (event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget) && !anchor.current?.contains(event.relatedTarget)) onOpenChange(false)
     }}>
     {expanded ? <EmojiLibrary userEmoji={userEmoji} claraEmoji={claraEmoji} recentKey={recentKey} select={choose} back={() => setExpanded(false)} /> :
       <div className="clara-reaction-quick" role="group" aria-label="快捷表情" onKeyDown={event => moveAmongReactions(event, 0)}>

@@ -29,6 +29,8 @@ func (Message) Fields() []ent.Field {
 		field.String("body"),
 		field.String("reply_to").Default(""),
 		field.JSON("attachments", json.RawMessage{}).Default(json.RawMessage("[]")),
+		field.JSON("attachment", json.RawMessage{}).Optional(),
+		field.String("send_key").Default(""),
 		field.JSON("knowledge_references", json.RawMessage{}).Optional().Default(json.RawMessage("[]")),
 		field.JSON("knowledge_context", json.RawMessage{}).Optional().Default(json.RawMessage("{}")),
 		field.Int64("created_at"),
@@ -62,6 +64,7 @@ func (Message) Indexes() []ent.Index {
 		index.Fields("conversation_id", "id").StorageKey("sidebar_assistant_replies").Annotations(entsql.IndexWhere("role='assistant'"), entsql.DescColumns("sequence")),
 		index.Fields("conversation_id", "channel_id", "id").StorageKey("message_channel"),
 		index.Fields("conversation_id", "id").StorageKey("messages_conversation"),
+		index.Fields("send_key", "conversation_id", "id").StorageKey("messages_send"),
 		index.Fields("key").Unique(),
 	}
 }

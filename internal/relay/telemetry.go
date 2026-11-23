@@ -13,9 +13,15 @@ import (
 )
 
 type omitRequestBodies struct{}
+type privateResponseToolKey struct{}
 
 func WithoutRequestBodyLogging(ctx context.Context) context.Context {
 	return context.WithValue(ctx, omitRequestBodies{}, true)
+}
+
+// WithPrivateResponseTool omits the recorded response body when the model calls name.
+func WithPrivateResponseTool(ctx context.Context, name string) context.Context {
+	return context.WithValue(ctx, privateResponseToolKey{}, name)
 }
 
 const speedInterval = 5 * time.Second

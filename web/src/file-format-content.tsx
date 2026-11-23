@@ -2,18 +2,26 @@ import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { readSheetCell, readSpreadsheet, readWordFile, sheetColumnLabel, type Spreadsheet, type WordBlock, type WordFile } from './file-format-office'
-import { readDelimitedFile, readTextFile, tableCellKey, type DelimitedFile } from './file-format-text'
+import type { OfficeFormat } from './file-format-office-guard'
+import { readDelimitedFile, readTextFile, sheetColumnLabel, tableCellKey, type DelimitedFile } from './file-format-text'
 import './file-format-content.css'
 
 const PDF = lazy(() => import('./file-format-pdf'))
+const officeViews = {
+  docx: lazy(() => import('./file-format-docx')),
+  pptx: lazy(() => import('./file-format-pptx')),
+  xlsx: lazy(() => import('./file-format-xlsx')),
+}
 
-export type FileFormatKind = 'text' | 'markdown' | 'csv' | 'tsv' | 'docx' | 'xlsx' | 'pdf'
+function isOfficeFormat(kind: FileFormatKind): kind is OfficeFormat {
+  return kind === 'docx' || kind === 'pptx' || kind === 'xlsx'
+}
+
+export type FileFormatKind = 'text' | 'markdown' | 'csv' | 'tsv' | OfficeFormat | 'pdf'
 type Draft = Blob | (() => Promise<Blob>) | undefined
 type OnDraft = (draft: Draft) => void
 
-type FileFormatProps = {
-  kind: FileFormatKind
+export type OfficeContentProps = {
   data: ArrayBuffer
   name: string
   editable: boolean
@@ -21,14 +29,12 @@ type FileFormatProps = {
   onEditableData?: (data: ArrayBuffer | undefined) => void
 }
 
-function readFile(kind: Exclude<FileFormatKind, 'pdf'>, data: ArrayBuffer) {
+function readFile(kind: Exclude<FileFormatKind, 'pdf' | OfficeFormat>, data: ArrayBuffer) {
   switch (kind) {
     case 'text':
     case 'markdown': return {kind, file: readTextFile(data, kind === 'markdown')}
     case 'csv':
     case 'tsv': return {kind, file: readDelimitedFile(data, kind === 'csv' ? ',' : '\t')}
-    case 'docx': return {kind, file: readWordFile(data)}
-    case 'xlsx': return {kind, file: readSpreadsheet(data)}
   }
 }
 
@@ -50,46 +56,6 @@ function TextContent({file, markdown, editable, onDraft}: {
       a: ({href, children}) => href ? <a href={href} target="_blank" rel="noopener noreferrer">{children}</a> : <span>{children}</span>,
     }}>{draft}</ReactMarkdown>
   </article>
-}
-
-function DocumentBlocks({blocks, editable, changes, change}: {
-  blocks: WordBlock[]; editable: boolean; changes: ReadonlyMap<number, string>; change: (index: number, value: string, original: string) => void
-}) {
-  return blocks.map((block, index) => {
-    if (block.kind === 'table') return <div className="file-format-table-scroll" key={index}>
-      <table className="file-format-word-table"><tbody>{block.rows.map((row, rowIndex) => <tr key={rowIndex}>
-        {row.map((cell, column) => <td key={column}><DocumentBlocks blocks={cell} editable={editable} changes={changes} change={change} /></td>)}
-      </tr>)}</tbody></table>
-    </div>
-    const original = block.runs.map(run => run.text).join('')
-    const draft = changes.get(block.index)
-    if (editable && block.editable) return <input key={index} className="file-format-word-input"
-      aria-label={`段落 ${block.index + 1}`} value={draft ?? original} onChange={event => change(block.index, event.currentTarget.value, original)} />
-    const runs = draft ?? block.runs.map((run, runIndex) => <span key={runIndex} className={[
-      run.bold ? 'file-format-word-bold' : '', run.italic ? 'file-format-word-italic' : '',
-    ].join(' ')}>{run.text}</span>)
-    if (block.level) return <div key={index} className="file-format-word-heading" role="heading" aria-level={block.level}>{runs}</div>
-    return <p key={index}>{runs}</p>
-  })
-}
-
-function WordContent({file, editable, onDraft}: {file: WordFile; editable: boolean; onDraft: OnDraft}) {
-  const [changes, setChanges] = useState(new Map<number, string>())
-  if (!file.blocks.length) return <p className="subtle" role="status">没有可预览的正文</p>
-  return <article className="file-format-word">
-    <DocumentBlocks blocks={file.blocks} editable={editable} changes={changes} change={(index, value, original) => {
-      const next = new Map(changes)
-      if (value === original) next.delete(index)
-      else next.set(index, value)
-      setChanges(next)
-      onDraft(next.size ? async () => file.save(next) : undefined)
-    }} />
-  </article>
-}
-
-function hasEditableParagraph(blocks: WordBlock[]): boolean {
-  return blocks.some(block => block.kind === 'paragraph' ? block.editable :
-    block.rows.some(row => row.some(cell => hasEditableParagraph(cell))))
 }
 
 type GridCell = {text: string; editable: boolean; formula?: string}
@@ -157,37 +123,10 @@ function DelimitedContent({file, editable, onDraft}: {file: DelimitedFile; edita
   }} />
 }
 
-function SpreadsheetContent({file, editable, onDraft}: {file: Spreadsheet; editable: boolean; onDraft: OnDraft}) {
-  const [index, setIndex] = useState(0)
-  const [changes, setChanges] = useState(new Map<number, Map<string, string>>())
-  const sheet = file.sheets[index]
-  return <>
-    {file.sheets.length > 1 && <select className="file-format-sheet" aria-label="工作表" value={index}
-      onChange={event => setIndex(Number(event.currentTarget.value))}>
-      {file.sheets.map((sheet, number) => <option key={number} value={number}>{sheet.name}</option>)}
-    </select>}
-    <DataGrid key={index} rows={sheet.rows} columns={sheet.columns} editable={editable}
-      cell={(row, column) => {
-        const original = readSheetCell(sheet, row, column)
-        return {...original, text: changes.get(index)?.get(tableCellKey(row, column)) ?? original.text}
-      }}
-      change={(row, column, value) => {
-        const next = new Map(changes)
-        const sheetChanges = new Map(next.get(index))
-        const key = tableCellKey(row, column)
-        if (value === readSheetCell(sheet, row, column).text) sheetChanges.delete(key)
-        else sheetChanges.set(key, value)
-        if (sheetChanges.size) next.set(index, sheetChanges)
-        else next.delete(index)
-        setChanges(next)
-        onDraft(next.size ? async () => file.save(next) : undefined)
-      }} />
-  </>
-}
-
-export function FileFormatContent({kind, data, name, editable, onDraft, onEditableData}: FileFormatProps) {
+export function FileFormatContent(props: OfficeContentProps & {kind: FileFormatKind}) {
+  const {kind, data, name, editable, onDraft, onEditableData} = props
   const value = useMemo(() => {
-    if (kind === 'pdf') return undefined
+    if (kind === 'pdf' || isOfficeFormat(kind)) return undefined
     try {
       return readFile(kind, data)
     } catch {
@@ -196,12 +135,14 @@ export function FileFormatContent({kind, data, name, editable, onDraft, onEditab
   }, [kind, data])
 
   useEffect(() => {
-    if (kind === 'pdf') return
-    const canEdit = value && (value.kind === 'docx' ? hasEditableParagraph(value.file.blocks) :
-      value.kind === 'xlsx' ? value.file.sheets.some(sheet => !sheet.locked) : true)
-    onEditableData?.(canEdit ? data : undefined)
+    if (kind === 'pdf' || isOfficeFormat(kind)) return
+    onEditableData?.(value ? data : undefined)
   }, [kind, data, value, onEditableData])
 
+  if (isOfficeFormat(kind)) {
+    const OfficeView = officeViews[kind]
+    return <Suspense fallback={<p role="status">正在加载 Office 预览…</p>}><OfficeView {...props} /></Suspense>
+  }
   if (kind === 'pdf') return <Suspense fallback={<p className="subtle" role="status">正在加载 PDF…</p>}>
     <PDF data={data} name={name} />
   </Suspense>
@@ -211,8 +152,6 @@ export function FileFormatContent({kind, data, name, editable, onDraft, onEditab
     case 'markdown': return <TextContent key={value.kind} file={value.file} markdown={value.kind === 'markdown'} editable={editable} onDraft={onDraft} />
     case 'csv':
     case 'tsv': return <DelimitedContent key={value.kind} file={value.file} editable={editable} onDraft={onDraft} />
-    case 'docx': return <WordContent file={value.file} editable={editable} onDraft={onDraft} />
-    case 'xlsx': return <SpreadsheetContent file={value.file} editable={editable} onDraft={onDraft} />
   }
 }
 

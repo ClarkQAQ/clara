@@ -84,6 +84,11 @@ func ReplyTo(v string) predicate.Message {
 	return predicate.Message(sql.FieldEQ(FieldReplyTo, v))
 }
 
+// SendKey applies equality check predicate on the "send_key" field. It's identical to SendKeyEQ.
+func SendKey(v string) predicate.Message {
+	return predicate.Message(sql.FieldEQ(FieldSendKey, v))
+}
+
 // CreatedAt applies equality check predicate on the "created_at" field. It's identical to CreatedAtEQ.
 func CreatedAt(v int64) predicate.Message {
 	return predicate.Message(sql.FieldEQ(FieldCreatedAt, v))
@@ -532,6 +537,81 @@ func ReplyToEqualFold(v string) predicate.Message {
 // ReplyToContainsFold applies the ContainsFold predicate on the "reply_to" field.
 func ReplyToContainsFold(v string) predicate.Message {
 	return predicate.Message(sql.FieldContainsFold(FieldReplyTo, v))
+}
+
+// AttachmentIsNil applies the IsNil predicate on the "attachment" field.
+func AttachmentIsNil() predicate.Message {
+	return predicate.Message(sql.FieldIsNull(FieldAttachment))
+}
+
+// AttachmentNotNil applies the NotNil predicate on the "attachment" field.
+func AttachmentNotNil() predicate.Message {
+	return predicate.Message(sql.FieldNotNull(FieldAttachment))
+}
+
+// SendKeyEQ applies the EQ predicate on the "send_key" field.
+func SendKeyEQ(v string) predicate.Message {
+	return predicate.Message(sql.FieldEQ(FieldSendKey, v))
+}
+
+// SendKeyNEQ applies the NEQ predicate on the "send_key" field.
+func SendKeyNEQ(v string) predicate.Message {
+	return predicate.Message(sql.FieldNEQ(FieldSendKey, v))
+}
+
+// SendKeyIn applies the In predicate on the "send_key" field.
+func SendKeyIn(vs ...string) predicate.Message {
+	return predicate.Message(sql.FieldIn(FieldSendKey, vs...))
+}
+
+// SendKeyNotIn applies the NotIn predicate on the "send_key" field.
+func SendKeyNotIn(vs ...string) predicate.Message {
+	return predicate.Message(sql.FieldNotIn(FieldSendKey, vs...))
+}
+
+// SendKeyGT applies the GT predicate on the "send_key" field.
+func SendKeyGT(v string) predicate.Message {
+	return predicate.Message(sql.FieldGT(FieldSendKey, v))
+}
+
+// SendKeyGTE applies the GTE predicate on the "send_key" field.
+func SendKeyGTE(v string) predicate.Message {
+	return predicate.Message(sql.FieldGTE(FieldSendKey, v))
+}
+
+// SendKeyLT applies the LT predicate on the "send_key" field.
+func SendKeyLT(v string) predicate.Message {
+	return predicate.Message(sql.FieldLT(FieldSendKey, v))
+}
+
+// SendKeyLTE applies the LTE predicate on the "send_key" field.
+func SendKeyLTE(v string) predicate.Message {
+	return predicate.Message(sql.FieldLTE(FieldSendKey, v))
+}
+
+// SendKeyContains applies the Contains predicate on the "send_key" field.
+func SendKeyContains(v string) predicate.Message {
+	return predicate.Message(sql.FieldContains(FieldSendKey, v))
+}
+
+// SendKeyHasPrefix applies the HasPrefix predicate on the "send_key" field.
+func SendKeyHasPrefix(v string) predicate.Message {
+	return predicate.Message(sql.FieldHasPrefix(FieldSendKey, v))
+}
+
+// SendKeyHasSuffix applies the HasSuffix predicate on the "send_key" field.
+func SendKeyHasSuffix(v string) predicate.Message {
+	return predicate.Message(sql.FieldHasSuffix(FieldSendKey, v))
+}
+
+// SendKeyEqualFold applies the EqualFold predicate on the "send_key" field.
+func SendKeyEqualFold(v string) predicate.Message {
+	return predicate.Message(sql.FieldEqualFold(FieldSendKey, v))
+}
+
+// SendKeyContainsFold applies the ContainsFold predicate on the "send_key" field.
+func SendKeyContainsFold(v string) predicate.Message {
+	return predicate.Message(sql.FieldContainsFold(FieldSendKey, v))
 }
 
 // KnowledgeReferencesIsNil applies the IsNil predicate on the "knowledge_references" field.

@@ -97,7 +97,7 @@ func titleLineBreakOrControl(r rune) bool {
 type conversationTitleJob struct {
 	ConversationID, AccountID, TurnID, ModelAlias, ReasoningEffort string
 	UserBody, SubmittedBody, AssistantReply                        string
-	Attachments                                                    []byte
+	Attachments                                                    []MessageAttachment
 	Private                                                        bool
 }
 
@@ -126,11 +126,15 @@ func (s *Service) nextConversationTitleJob(ctx context.Context) (conversationTit
 		if err != nil {
 			return err
 		}
+		files, err := messageBatchFiles(ctx, tx.Client(), chat.ID, input)
+		if err != nil {
+			return err
+		}
 		item = conversationTitleJob{
 			ConversationID: chat.ID, AccountID: chat.AccountID, TurnID: turn.ID,
 			ModelAlias: turn.ModelAlias, ReasoningEffort: turn.ReasoningEffort,
 			UserBody: input.Body, SubmittedBody: input.Body, AssistantReply: answer.Body,
-			Attachments: input.Attachments, Private: pending.Private,
+			Attachments: files[input.Key], Private: pending.Private,
 		}
 		staged, err := tx.Submission.Query().Where(submission.KeyEQ(input.Key)).Only(ctx)
 		if err == nil {
@@ -229,9 +233,8 @@ func (s *Service) requestConversationTitle(ctx context.Context, item conversatio
 	}
 	user := item.UserBody
 	if strings.TrimSpace(user) == "" {
-		var attachments []MessageAttachment
-		if err := json.Unmarshal([]byte(item.Attachments), &attachments); err == nil && len(attachments) > 0 {
-			user = attachments[0].Name
+		if len(item.Attachments) > 0 {
+			user = item.Attachments[0].Name
 		} else {
 			user = item.SubmittedBody
 		}

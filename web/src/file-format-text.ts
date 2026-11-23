@@ -35,6 +35,14 @@ export function tableCellKey(row: number, column: number) {
   return `${row}:${column}`
 }
 
+export function sheetColumnLabel(column: number) {
+  let label = ''
+  for (let index = column + 1; index > 0; index = Math.floor((index - 1) / 26)) {
+    label = String.fromCharCode(65 + (index - 1) % 26) + label
+  }
+  return label
+}
+
 export function readDelimitedFile(data: ArrayBuffer, delimiter: ',' | '\t'): DelimitedFile {
   const {text, hasBOM} = readUTF8(data)
   const rows: string[][] = []

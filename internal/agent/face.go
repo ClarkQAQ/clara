@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"clara-cloud/ent"
+	"clara-cloud/ent/conversation"
 	"clara-cloud/ent/run"
 	"clara-cloud/internal/agent/prompts"
 	"clara-cloud/internal/db/entstore"
@@ -54,8 +55,12 @@ func (s *Service) faceExpressionTool(j job) tool.Tool {
 	}) (tool.Result, error) {
 		var event faceExpressionEvent
 		err := s.DB.Write(ctx, func(tx *ent.Tx) error {
-			if _, err := lockOwnedConversation(ctx, s.DB, tx, j.account, j.conversation); err != nil {
+			chat, err := lockOwnedConversation(ctx, s.DB, tx, j.account, j.conversation)
+			if err != nil {
 				return err
+			}
+			if chat.Kind != conversation.KindClara {
+				return ErrInvalid
 			}
 			if _, err := tx.Run.Query().Where(run.IDEQ(j.turn), run.ConversationIDEQ(j.conversation), run.StateEQ(run.StateRunning)).OnlyID(ctx); err != nil {
 				return err

@@ -506,6 +506,8 @@ type MessageAttachment struct {
 	Path       string `json:"path"`
 	Name       string `json:"name"`
 	SourcePath string `json:"source_path,omitempty"`
+	MIME       string `json:"mime,omitempty"`
+	LegacyPath string `json:"legacy_path,omitempty"`
 }
 
 func (s *Service) SendChannel(ctx context.Context, account, conversation, text, request, binding, replyKey string, version []byte, files []MessageAttachment) (string, error) {
@@ -551,11 +553,11 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 		}
 		existing, err := tx.Message.Query().Where(message.KeyEQ(messageID)).Only(ctx)
 		if err == nil {
-			var previous []MessageAttachment
-			if err := json.Unmarshal(existing.Attachments, &previous); err != nil {
+			previous, err := messageBatchFiles(ctx, tx.Client(), conversation, existing)
+			if err != nil {
 				return err
 			}
-			if existing.Body != text || existing.ReplyTo != reply || (previous == nil) != (files == nil) || !sameInputFiles(previous, files) {
+			if existing.Body != text || existing.ReplyTo != reply || !sameInputFiles(previous[messageID], files) {
 				return ErrInvalid
 			}
 			turn = existing.TurnID
@@ -680,8 +682,9 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 			return err
 		}
 		createdAt := now()
-		incoming, err := tx.Message.Create().SetKey(messageID).SetConversationID(conversation).SetTurnID(turn).
-			SetRole(role).SetBody(text).SetReplyTo(reply).SetAttachments(attachments).SetKnowledgeContext(encodeKnowledgeContext(knowledgeContext)).SetCreatedAt(createdAt).Save(ctx)
+		create := tx.Message.Create().SetKey(messageID).SetConversationID(conversation).SetTurnID(turn).
+			SetRole(role).SetReplyTo(reply).SetKnowledgeContext(encodeKnowledgeContext(knowledgeContext)).SetCreatedAt(createdAt)
+		incoming, err := createMessageBatch(ctx, tx, create, text, captured)
 		if err != nil {
 			return err
 		}
@@ -725,7 +728,7 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 			if err != nil {
 				return err
 			}
-			if err := tx.Message.UpdateOneID(incoming.ID).SetChannelID(binding).SetChannelLabel(string(channel.Platform) + " · " + channel.Peer).Exec(ctx); err != nil {
+			if err := tx.Message.Update().Where(messageBatchRows(messageID)).SetChannelID(binding).SetChannelLabel(string(channel.Platform) + " · " + channel.Peer).Exec(ctx); err != nil {
 				return err
 			}
 			if err := tx.ChannelInput.Create().SetMessageID(incoming.ID).SetBindingID(binding).SetReplyKey(replyKey).Exec(ctx); err != nil {

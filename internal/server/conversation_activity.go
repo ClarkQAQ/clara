@@ -82,7 +82,7 @@ func readConversationActivity(ctx context.Context, tx *ent.Tx, account string, c
 	}
 
 	replies, err := tx.Message.Query().Where(message.RoleEQ("assistant"), message.HasConversationWith(owned, conversation.Archived(false)),
-		latestSidebarReply).Select(message.FieldID, message.FieldConversationID, message.FieldBody).All(ctx)
+		latestSidebarReply).Select(message.FieldID, message.FieldConversationID, message.FieldBody, message.FieldAttachment).All(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -90,7 +90,11 @@ func readConversationActivity(ctx context.Context, tx *ent.Tx, account string, c
 		row := byID[reply.ConversationID]
 		row.LatestReplySequence = reply.ID
 		if !row.Locked && reply.ID > row.ReadSequence {
-			preview := []rune(strings.Trim(reply.Body, " "))
+			text := reply.Body
+			if len(reply.Attachment) != 0 {
+				text = "发送了文件"
+			}
+			preview := []rune(strings.Trim(text, " "))
 			row.Preview = string(preview[:min(len(preview), 160)])
 		}
 	}

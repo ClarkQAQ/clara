@@ -1,6 +1,7 @@
 package server
 
 import (
+	"encoding/json"
 	"log/slog"
 	"slices"
 	"testing"
@@ -44,18 +45,22 @@ func TestTimelineFilesIncludeBothSidesOfPageBoundary(t *testing.T) {
 				}
 			}
 			var replySequence int64
-			for _, message := range []struct{ suffix, role, body string }{
-				{"input", "user", "send files"},
-				{"early", "attachment", `{"name":"a.txt","path":"/early/a.txt"}`},
-				{"reply", "assistant", "here are the files"},
-				{"late", "attachment", `{"name":"b.txt","path":"/late/b.txt"}`},
+			for _, message := range []struct{ suffix, role, body, attachment string }{
+				{"input", "user", "send files", ""},
+				{"early", "assistant", "", `{"name":"a.txt","path":"/early/a.txt"}`},
+				{"reply", "assistant", "here are the files", ""},
+				{"late", "assistant", "", `{"name":"b.txt","path":"/late/b.txt"}`},
 			} {
-				row, err := database.Message.Create().SetKey(chat.ID + ":" + message.suffix).SetConversationID(chat.ID).
-					SetTurnID(turn).SetRole(message.role).SetBody(message.body).SetCreatedAt(1).Save(ctx)
+				write := database.Message.Create().SetKey(chat.ID + ":" + message.suffix).SetConversationID(chat.ID).
+					SetTurnID(turn).SetRole(message.role).SetBody(message.body).SetCreatedAt(1)
+				if message.attachment != "" {
+					write.SetAttachment(json.RawMessage(message.attachment))
+				}
+				row, err := write.Save(ctx)
 				if err != nil {
 					t.Fatal(err)
 				}
-				if message.role == "assistant" {
+				if message.suffix == "reply" {
 					replySequence = row.ID
 				}
 			}
@@ -77,11 +82,18 @@ func TestTimelineFilesIncludeBothSidesOfPageBoundary(t *testing.T) {
 				}
 				var ids []string
 				for _, file := range files[0].Messages {
+					if file.Attachment == nil || file.SpeechEligible || file.Text != "" || file.SendKey != file.Id {
+						t.Fatalf("file is not an independent attachment message: %v", file)
+					}
 					ids = append(ids, file.Id)
 				}
 				if !slices.Equal(ids, []string{chat.ID + ":early", chat.ID + ":late"}) {
 					t.Fatalf("incomplete file group in page %v: %v", request, ids)
 				}
+			}
+			response, err := app.GetTimeline(ctx, preferenceRequest(&v1.GetTimelineRequest{Id: chat.ID}, token))
+			if err != nil || len(response.Msg.Messages) != 4 || !response.Msg.Messages[2].SpeechEligible {
+				t.Fatalf("expected four independent rows and speech for the reply: %v, %v", response, err)
 			}
 		})
 	}

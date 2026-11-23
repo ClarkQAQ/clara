@@ -131,6 +131,38 @@ func (_u *MessageUpdate) AppendAttachments(v jsontext.Value) *MessageUpdate {
 	return _u
 }
 
+// SetAttachment sets the "attachment" field.
+func (_u *MessageUpdate) SetAttachment(v jsontext.Value) *MessageUpdate {
+	_u.mutation.SetAttachment(v)
+	return _u
+}
+
+// AppendAttachment appends value to the "attachment" field.
+func (_u *MessageUpdate) AppendAttachment(v jsontext.Value) *MessageUpdate {
+	_u.mutation.AppendAttachment(v)
+	return _u
+}
+
+// ClearAttachment clears the value of the "attachment" field.
+func (_u *MessageUpdate) ClearAttachment() *MessageUpdate {
+	_u.mutation.ClearAttachment()
+	return _u
+}
+
+// SetSendKey sets the "send_key" field.
+func (_u *MessageUpdate) SetSendKey(v string) *MessageUpdate {
+	_u.mutation.SetSendKey(v)
+	return _u
+}
+
+// SetNillableSendKey sets the "send_key" field if the given value is not nil.
+func (_u *MessageUpdate) SetNillableSendKey(v *string) *MessageUpdate {
+	if v != nil {
+		_u.SetSendKey(*v)
+	}
+	return _u
+}
+
 // SetKnowledgeReferences sets the "knowledge_references" field.
 func (_u *MessageUpdate) SetKnowledgeReferences(v jsontext.Value) *MessageUpdate {
 	_u.mutation.SetKnowledgeReferences(v)
@@ -570,6 +602,20 @@ func (_u *MessageUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			sqljson.Append(u, message.FieldAttachments, value)
 		})
 	}
+	if value, ok := _u.mutation.Attachment(); ok {
+		_spec.SetField(message.FieldAttachment, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedAttachment(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, message.FieldAttachment, value)
+		})
+	}
+	if _u.mutation.AttachmentCleared() {
+		_spec.ClearField(message.FieldAttachment, field.TypeJSON)
+	}
+	if value, ok := _u.mutation.SendKey(); ok {
+		_spec.SetField(message.FieldSendKey, field.TypeString, value)
+	}
 	if value, ok := _u.mutation.KnowledgeReferences(); ok {
 		_spec.SetField(message.FieldKnowledgeReferences, field.TypeJSON, value)
 	}
@@ -929,6 +975,38 @@ func (_u *MessageUpdateOne) SetAttachments(v jsontext.Value) *MessageUpdateOne {
 // AppendAttachments appends value to the "attachments" field.
 func (_u *MessageUpdateOne) AppendAttachments(v jsontext.Value) *MessageUpdateOne {
 	_u.mutation.AppendAttachments(v)
+	return _u
+}
+
+// SetAttachment sets the "attachment" field.
+func (_u *MessageUpdateOne) SetAttachment(v jsontext.Value) *MessageUpdateOne {
+	_u.mutation.SetAttachment(v)
+	return _u
+}
+
+// AppendAttachment appends value to the "attachment" field.
+func (_u *MessageUpdateOne) AppendAttachment(v jsontext.Value) *MessageUpdateOne {
+	_u.mutation.AppendAttachment(v)
+	return _u
+}
+
+// ClearAttachment clears the value of the "attachment" field.
+func (_u *MessageUpdateOne) ClearAttachment() *MessageUpdateOne {
+	_u.mutation.ClearAttachment()
+	return _u
+}
+
+// SetSendKey sets the "send_key" field.
+func (_u *MessageUpdateOne) SetSendKey(v string) *MessageUpdateOne {
+	_u.mutation.SetSendKey(v)
+	return _u
+}
+
+// SetNillableSendKey sets the "send_key" field if the given value is not nil.
+func (_u *MessageUpdateOne) SetNillableSendKey(v *string) *MessageUpdateOne {
+	if v != nil {
+		_u.SetSendKey(*v)
+	}
 	return _u
 }
 
@@ -1400,6 +1478,20 @@ func (_u *MessageUpdateOne) sqlSave(ctx context.Context) (_node *Message, err er
 		_spec.AddModifier(func(u *sql.UpdateBuilder) {
 			sqljson.Append(u, message.FieldAttachments, value)
 		})
+	}
+	if value, ok := _u.mutation.Attachment(); ok {
+		_spec.SetField(message.FieldAttachment, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedAttachment(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, message.FieldAttachment, value)
+		})
+	}
+	if _u.mutation.AttachmentCleared() {
+		_spec.ClearField(message.FieldAttachment, field.TypeJSON)
+	}
+	if value, ok := _u.mutation.SendKey(); ok {
+		_spec.SetField(message.FieldSendKey, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.KnowledgeReferences(); ok {
 		_spec.SetField(message.FieldKnowledgeReferences, field.TypeJSON, value)

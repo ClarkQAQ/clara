@@ -239,7 +239,7 @@ func (r *ResidentRuntime) checkReply(ctx context.Context, j job, state *checkpoi
 		return nil
 	}
 	sent, err := client.Message.Query().Where(message.ConversationIDEQ(j.conversation), message.IDGT(input.ID),
-		message.TurnIDEQ(j.turn), message.RoleEQ("assistant")).Exist(ctx)
+		message.TurnIDEQ(j.turn), message.RoleEQ("assistant"), message.DeliveryStateNEQ("")).Exist(ctx)
 	if err != nil {
 		return err
 	}
@@ -447,7 +447,7 @@ func (r *ResidentRuntime) promoteEvents(ctx context.Context) error {
 				if err != nil {
 					return err
 				}
-				if err := tx.Message.UpdateOneID(incoming.ID).SetTurnID(turn).Exec(ctx); err != nil {
+				if err := tx.Message.Update().Where(messageBatchRows(incoming.Key)).SetTurnID(turn).Exec(ctx); err != nil {
 					return err
 				}
 				if err := addRunInput(ctx, tx, incoming, turn, false); err != nil {

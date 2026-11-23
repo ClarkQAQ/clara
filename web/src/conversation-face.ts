@@ -3,7 +3,6 @@ import { isActiveTurn } from './agent-execution'
 import type { Event, Turn } from './rpc/clara/v1/conversations_pb'
 import type { ClaraFaceState, FaceReaction } from './clara-face'
 import { faceExpressions } from './clara-face-motion'
-import { updatePendingQuestions } from './question-events'
 
 export function readFaceReaction(event: Event, now = Date.now()): FaceReaction | undefined {
   try {
@@ -38,7 +37,10 @@ export function useFaceFeedback(visible: boolean) {
   }, [])
 
   useEffect(() => {
-    if (!visible) setReaction(undefined)
+    if (!visible) {
+      setReaction(undefined)
+      return
+    }
     const hide = () => { if (document.hidden) setReaction(undefined) }
     document.addEventListener('visibilitychange', hide)
     return () => document.removeEventListener('visibilitychange', hide)
@@ -68,19 +70,18 @@ export function useFaceCompletion(turns: Turn[], epoch: number, visible: boolean
   }, [turns, epoch, visible, complete])
 }
 
-export function conversationFaceState({online, paused, organizing, running, turns, events, queued, awaitingPlan, awaitingQuestion}: {
-  online: boolean; paused: boolean; organizing: boolean; running?: Turn; turns: Turn[]; events: Event[]; queued: boolean; awaitingPlan?: boolean; awaitingQuestion?: boolean
+export function conversationFaceState({online, paused, organizing, running, turns, events, queued}: {
+  online: boolean; paused: boolean; organizing: boolean; running?: Turn; turns: Turn[]; events: Event[]; queued: boolean
 }): ClaraFaceState {
   if (!online) return 'connecting'
   if (paused) return 'paused'
   const latest = turns.reduce<Turn | undefined>((found, turn) => !found || turn.startedAt > found.startedAt ? turn : found, undefined)
-  if (latest?.requiresConfirmation || awaitingPlan) return 'waiting'
-  const process = running ? events.filter(event => event.turnId === running.id) : []
-  if (awaitingQuestion ?? process.reduce<Event[]>(updatePendingQuestions, []).some(event => event.kind === 'question')) return 'waiting'
+  if (latest?.requiresConfirmation) return 'waiting'
   if (organizing) return 'organizing'
   if (running?.state === 'queued' || (!running && queued)) return 'queued'
   if (running) {
-    const progress = process.findLast(event => ['tool', 'tool.call', 'tool.result', 'step', 'resume', 'task', 'plan', 'model.start'].includes(event.kind))
+    const progress = events.findLast(event => event.turnId === running.id &&
+      ['tool', 'tool.call', 'tool.result', 'step', 'resume', 'task', 'plan', 'model.start'].includes(event.kind))
     if (progress?.kind === 'tool' || progress?.kind === 'tool.call' || progress?.kind === 'task') return 'working'
     return 'thinking'
   }

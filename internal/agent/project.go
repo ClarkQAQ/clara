@@ -83,8 +83,12 @@ func (s *Service) RebaseProjectContext(ctx context.Context, tx *ent.Tx, id strin
 			return err
 		}
 	}
-	rows, err := tx.Message.Query().Where(message.ConversationIDEQ(id), message.RoleIn("user", "assistant", "clara", "channel"),
-		visiblePersistedMessage).Order(message.ByID(entsql.OrderDesc())).Limit(200).All(ctx)
+	rows, err := tx.Message.Query().Where(message.ConversationIDEQ(id), conversationalMessage(),
+		withoutUndeliveredSubmission()).Order(message.ByID(entsql.OrderDesc())).Limit(200).All(ctx)
+	if err != nil {
+		return err
+	}
+	files, err := messageBatchFiles(ctx, tx.Client(), id, rows...)
 	if err != nil {
 		return err
 	}
@@ -115,15 +119,12 @@ func (s *Service) RebaseProjectContext(ctx context.Context, tx *ent.Tx, id strin
 		if draft, exists := drafts[row.Key]; exists {
 			body = draft
 		}
-		bytes += len(body) + len(row.Attachments) + len(row.QuestionQuote)
+		bytes += len(body) + messageFilesSize(files[row.Key]) + len(row.QuestionQuote)
 		if bytes > 1<<20 && len(history) > 0 {
 			break
 		}
 		header := messageHeader{id: row.Key, event: row.Role, channel: row.ChannelID, createdAt: row.CreatedAt}
-		value, err := visibleHistoryMessage(header, withQuestionQuote(body, row.QuestionQuote), string(row.Attachments), root)
-		if err != nil {
-			return err
-		}
+		value := visibleHistoryMessage(header, withQuestionQuote(body, row.QuestionQuote), files[row.Key], root)
 		history = append(history, value)
 	}
 	slices.Reverse(history)
@@ -152,14 +153,6 @@ func (s *Service) RebaseProjectContext(ctx context.Context, tx *ent.Tx, id strin
 	return err
 }
 
-func visiblePersistedMessage(selected *entsql.Selector) {
-	pending := entsql.Table(submission.Table)
-	selected.Where(entsql.NotExists(entsql.Select(pending.C(submission.FieldID)).From(pending).Where(entsql.And(
-		entsql.ColumnsEQ(pending.C(submission.FieldKey), selected.C(message.FieldKey)),
-		entsql.NEQ(pending.C(submission.FieldStatus), submission.StatusDelivered),
-	))))
-}
-
 func resetProjectContextFloor(ctx context.Context, tx *ent.Tx, chat *ent.Conversation) error {
 	latest, err := tx.Run.Query().Where(run.ConversationIDEQ(chat.ID)).
 		Order(run.BySequence(entsql.OrderDesc())).First(ctx)
@@ -180,12 +173,12 @@ func resetProjectContextFloor(ctx context.Context, tx *ent.Tx, chat *ent.Convers
 	return nil
 }
 
-func visibleHistoryMessage(header messageHeader, body, attachments, root string) (model.Message, error) {
+func visibleHistoryMessage(header messageHeader, body string, attachments []MessageAttachment, root string) model.Message {
 	if header.event == "assistant" {
-		return model.Message{Role: model.MessageRoleAssistant, Content: []model.MessagePart{model.TextPart{Text: body}}}, nil
+		return model.Message{Role: model.MessageRoleAssistant, Content: []model.MessagePart{model.TextPart{Text: body}}}
 	}
-	text, err := withAttachments(body, attachments, root)
-	return model.NewUserMessage(header.forConversation().prepend(text)), err
+	text := withAttachments(body, attachments, root)
+	return model.NewUserMessage(header.forConversation().prepend(text))
 }
 
 func withQuestionQuote(body, quote string) string {
@@ -211,10 +204,4 @@ func visibleAttachments(files []MessageAttachment, root string) []MessageAttachm
 		}
 	}
 	return visible
-}
-
-func decodeVisibleAttachments(raw, root string) ([]MessageAttachment, error) {
-	var files []MessageAttachment
-	err := json.Unmarshal([]byte(raw), &files)
-	return visibleAttachments(files, root), err
 }

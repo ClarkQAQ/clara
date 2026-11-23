@@ -28,7 +28,7 @@ import (
 const (
 	legacyProjectRoot      = "/.agents/projects/"
 	legacyVoicePrefix      = "/.agents/outputs/voice_"
-	inheritedAttachmentKey = "@branch"
+	inheritedAttachmentKey = blob.ConversationBranchAttachmentKey
 )
 
 // MigrateLegacyAgentFiles runs before requests, run recovery, and channel workers.

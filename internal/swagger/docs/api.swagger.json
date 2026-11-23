@@ -6280,14 +6280,6 @@
           "format": "int64",
           "title": "用于消息排序和分页的序号。"
         },
-        "attachments": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "$ref": "#/definitions/v1FileAttachment"
-          },
-          "title": "随消息附带的工作空间文件。"
-        },
         "disliked": {
           "type": "boolean",
           "title": "兼容旧客户端的负面反馈标记。"
@@ -6359,6 +6351,22 @@
               "$ref": "#/definitions/v1KnowledgeReference"
             }
           ]
+        },
+        "attachment": {
+          "title": "独立文件消息的内容。正文消息省略。",
+          "allOf": [
+            {
+              "$ref": "#/definitions/v1FileAttachment"
+            }
+          ]
+        },
+        "sendKey": {
+          "type": "string",
+          "title": "本次发送首条消息的 ID。文件消息仍可通过自身 ID 引用。"
+        },
+        "speechEligible": {
+          "type": "boolean",
+          "title": "此条已保存的助手正文可发起朗读。"
         }
       },
       "title": "会话时间线中的一条可见消息及其关联信息。"
@@ -8906,7 +8914,7 @@
             "type": "object",
             "$ref": "#/definitions/v1TurnFiles"
           },
-          "title": "关联执行轮次产生的文件消息分组。"
+          "title": "支持正文解析 attachment: 链接的轮次文件索引。"
         },
         "branchAfterMessageSequence": {
           "type": "string",
@@ -13296,7 +13304,7 @@
           "title": "文件组包含的消息 ID。"
         }
       },
-      "title": "一组应在时间线中一起展示的轮次文件消息。"
+      "title": "供正文链接查找的轮次文件消息。每条文件消息独立显示。"
     },
     "v1TurnMode": {
       "type": "string",

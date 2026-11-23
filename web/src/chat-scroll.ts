@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef, useState, type UIEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type UIEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { usePreferences } from './preferences'
 
@@ -17,13 +17,17 @@ function findMessage(node: HTMLElement, id: string) {
   return node.querySelector<HTMLElement>(`[data-timeline-message="${CSS.escape(id)}"]`)
 }
 
-export function useChatScroll(clara: boolean, contextOperationRunning: boolean, revision: unknown[]) {
+export function useChatScroll(clara: boolean, contextOperationRunning: boolean, revision: unknown[],
+  history?: { before: bigint; load: () => void }) {
   const {reducedMotion} = usePreferences()
   const scroll = useRef<HTMLDivElement>(null)
   const pinned = useRef(true)
   const scrollPosition = useRef(0)
   const anchoredScroll = useRef(false)
   const pageAnchor = useRef<{ id: string; offset: number }>(null)
+  const historyTopReached = useRef(false)
+  const loadHistory = useRef(history?.load)
+  loadHistory.current = history?.load
   const [awayFromLatest, setAwayFromLatest] = useState(false)
   const measured = useRef(false)
   const layoutFrame = useRef(0)
@@ -115,15 +119,23 @@ export function useChatScroll(clara: boolean, contextOperationRunning: boolean, 
     if (!state.frame) state.frame = requestAnimationFrame(tick)
   }, [cancelFollow, clara, contextOperationRunning, reducedMotion, stopFollowing])
 
+  const checkHistory = useCallback(() => {
+    const node = scroll.current
+    if (!loadHistory.current || !node?.clientHeight || node.scrollTop > 1) return
+    if (historyTopReached.current || node.scrollHeight - node.clientHeight <= 1) loadHistory.current()
+  }, [])
+
   const followReveal = useCallback(() => {
     if (layoutFrame.current) return
     layoutFrame.current = requestAnimationFrame(() => {
       layoutFrame.current = 0
       position()
+      checkHistory()
     })
-  }, [position])
+  }, [position, checkHistory])
 
   useLayoutEffect(position, [position, ...revision])
+  useEffect(checkHistory, [checkHistory, history?.before])
   useLayoutEffect(() => {
     const node = scroll.current
     if (!node) return
@@ -172,6 +184,7 @@ export function useChatScroll(clara: boolean, contextOperationRunning: boolean, 
   function jumpToLatest() {
     const node = scroll.current
     if (node) scrollPosition.current = node.scrollTop
+    historyTopReached.current = false
     pageAnchor.current = null
     anchoredScroll.current = false
     pinned.current = true
@@ -184,6 +197,7 @@ export function useChatScroll(clara: boolean, contextOperationRunning: boolean, 
     const message = node && findMessage(node, messageId)
     if (!node || !message) return false
     stopFollowing()
+    historyTopReached.current = false
     pageAnchor.current = null
     node.scrollTop += message.getBoundingClientRect().top - getTimelineViewport(node).top
     scrollPosition.current = node.scrollTop
@@ -193,9 +207,12 @@ export function useChatScroll(clara: boolean, contextOperationRunning: boolean, 
 
   function onScroll(event: UIEvent<HTMLDivElement>) {
     const node = event.currentTarget
+    const atTop = node.scrollTop <= 1
+    if (!atTop) historyTopReached.current = false
     const adjusted = anchoredScroll.current && node.scrollTop === scrollPosition.current
     anchoredScroll.current = false
     if (adjusted) return
+    const reachedTop = atTop && scrollPosition.current > 1
     const target = Math.max(0, node.scrollHeight - node.clientHeight)
     const gap = target - node.scrollTop
     if (clara) pinned.current = gap < 80
@@ -205,6 +222,10 @@ export function useChatScroll(clara: boolean, contextOperationRunning: boolean, 
       setAwayFromLatest(!pinned.current)
     }
     scrollPosition.current = node.scrollTop
+    if (reachedTop) {
+      historyTopReached.current = true
+      checkHistory()
+    }
   }
   return { scroll, preservePagePosition, followReveal, jumpToLatest, jumpToMessage, onScroll, awayFromLatest }
 }

@@ -313,7 +313,7 @@ func TestSharedFileToolResultsFollowCurrentAccess(t *testing.T) {
 			}
 			return knowledgeFixtureCall(t, "stat", map[string]any{"path": "local:///mnt/space"}), nil
 		default:
-			requirePromptText(t, memoryToolResult(t, call, "read"), "资料片段不可用")
+			requirePromptText(t, memoryToolResult(t, call, "read"), "This knowledge excerpt is unavailable.")
 			return residentTextStream("共享文件目前不可用。"), nil
 		}
 	}}

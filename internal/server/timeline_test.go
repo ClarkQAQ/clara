@@ -1,6 +1,7 @@
 package server
 
 import (
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"testing"
@@ -15,6 +16,79 @@ import (
 	v1 "clara-cloud/internal/rpc/clara/v1"
 	"connectrpc.com/connect"
 )
+
+func TestTimelineUsesSendRootTurnAcrossPageBoundary(t *testing.T) {
+	forEachServerDatabase(t, func(t *testing.T, database *entstore.Store) {
+		ctx := t.Context()
+		accounts := auth.Service{DB: database, Config: config.Env{Registration: true, SessionTTL: time.Hour}}
+		owner := seedServerAccount(t, ctx, database, "send-root@example.test", false)
+		token, err := accounts.Issue(ctx, owner.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		agents := agent.New(database, nil, nil, nil, 1, slog.Default())
+		app := Server{Auth: accounts, Agents: agents, Log: slog.Default()}
+		chat, err := agents.Create(ctx, owner.ID, "附件时间线", false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		const rootKey, currentTurn, retiredTurn = "send-root", "current-turn", "removed-turn"
+		if err := testRun(database.Run, chat, currentTurn, run.StateStopped, 1, 2).SetFinishedAt(2).Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+		root, err := database.Message.Create().SetKey(rootKey).SetConversationID(chat.ID).SetTurnID(currentTurn).
+			SetRole("user").SetBody("请查看附件").SetCreatedAt(1).Save(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var attachments []*ent.Message
+		for _, name := range []string{"clip.mp4", "notes.txt"} {
+			data := json.RawMessage(fmt.Sprintf(`{"name":%q,"path":%q}`, name, "/files/"+name))
+			row, err := database.Message.Create().SetKey(name).SetSendKey(root.Key).SetConversationID(chat.ID).
+				SetTurnID(retiredTurn).SetRole("user").SetBody("").SetAttachment(data).SetCreatedAt(1).Save(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			attachments = append(attachments, row)
+		}
+		seedUserMessages(t, ctx, database.Message, chat.ID, "later-", "后来的消息", timelinePageSize-len(attachments), 2)
+		page := func(before int64) *v1.GetTimelineResponse {
+			t.Helper()
+			res, err := app.GetTimeline(ctx, preferenceRequest(&v1.GetTimelineRequest{Id: chat.ID, Before: before}, token))
+			if err != nil {
+				t.Fatal(err)
+			}
+			return res.Msg
+		}
+		checkAttachments := func(messages []*v1.ChatMessage) {
+			t.Helper()
+			for index, row := range attachments {
+				file := messages[index]
+				if file.Id != row.Key || file.Sequence != row.ID || file.SendKey != root.Key ||
+					file.TurnId != currentTurn || file.GetAttachment().GetName() != row.Key {
+					t.Fatalf("attachment %d did not retain its place in the send: %v", index, file)
+				}
+			}
+		}
+		latest := page(0)
+		if !latest.HasOlder || len(latest.Messages) != timelinePageSize {
+			t.Fatalf("unexpected recent page: %d messages, has older = %v", len(latest.Messages), latest.HasOlder)
+		}
+		checkAttachments(latest.Messages)
+		if len(latest.Turns) != 1 || latest.Turns[0].Id != currentTurn || latest.Turns[0].State != string(run.StateStopped) {
+			t.Fatalf("attachment page did not include the stopped run: %v", latest.Turns)
+		}
+		previous := page(latest.Messages[0].Sequence)
+		if len(previous.Messages) != 1 || previous.Messages[0].Id != root.Key || previous.Messages[0].TurnId != currentTurn {
+			t.Fatalf("unexpected root message page: %v", previous.Messages)
+		}
+		samePage := page(latest.Messages[len(attachments)].Sequence)
+		if len(samePage.Messages) != 1+len(attachments) || samePage.Messages[0].Id != root.Key {
+			t.Fatalf("unexpected complete send: %v", samePage.Messages)
+		}
+		checkAttachments(samePage.Messages[1:])
+	})
+}
 
 func TestTimelineScopesProcessToMessagePage(t *testing.T) {
 	forEachServerDatabase(t, checkTimelineScopesProcessToMessagePage)

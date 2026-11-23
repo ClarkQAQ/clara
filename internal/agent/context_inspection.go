@@ -96,6 +96,7 @@ func (s *Service) InspectContext(ctx context.Context, account, conversation stri
 		inspection.Mode = string(prompt.Plan)
 	}
 	tools, cwd := s.assembleTools(j)
+	tools = newImageViewSession(s.runWorkspaceFiles(j, cwd)).appendTool(tools, language)
 	tools = s.appendRunTools(ctx, j, tools, language, &contextEditor{}, nil, new(model.Usage))
 	access, err := s.activeKnowledgeAccess(ctx, j)
 	if err != nil {

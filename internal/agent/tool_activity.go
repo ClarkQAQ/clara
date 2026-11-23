@@ -62,7 +62,9 @@ func (s *Service) recordToolCall(ctx context.Context, j job, call model.ToolCall
 		}
 	}
 	activity.Label, _ = clipActivity(strings.Join(strings.Fields(label), " "), 240)
-	if isKnowledgeTool(call.ToolName) || private {
+	if call.ToolName == imageViewToolName {
+		activity.Category = "read"
+	} else if isKnowledgeTool(call.ToolName) || private {
 		activity.Category = "knowledge"
 		activity.Label = ""
 	} else {

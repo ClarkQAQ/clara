@@ -26,6 +26,10 @@ go run . server
 
 `DATABASE_URL` 留空时，服务使用 `DATA_ROOT/clara-ent.sqlite3` 并启用 WAL。填写 PostgreSQL 连接 URL 可切换到独占数据库，连接账号需具备初始化表的权限；一个数据库只运行一个服务进程。服务启动时由 Ent 建表并应用兼容性增量变更，`admin` 只连接已经初始化的库。不再支持旧分库或自动搬迁旧数据；切换后端不会搬迁任何数据或 Blob。
 
+### 开发库的独立附件消息迁移
+
+部署新版前可用 `go run . migrate-message-attachments --dry-run` 检查现有消息。停止开发服务并备份数据库后，使用同一份 `.env` 运行 `go run . migrate-message-attachments --apply`。迁移保留原消息引用和文件路径，重新分配时间线序号。服务启动后刷新打开的页面。
+
 ## 运行设置
 
 在「管理后台 → 运行设置」调整账号注册、登录有效期、Agent 并发、订阅档位、文件和存储配额、回收站保留期，以及 Breeze 音色和生成参数。设置保存在数据库中，修改记录可在审计记录中查看。登录有效期用于新签发的会话。调短回收站保留期会让超过新期限的 Wiki 页面和资料空间提前过期，普通文件仍按删除时记录的期限恢复。Breeze 地址、数据库连接和启动密钥由环境变量配置。
@@ -70,9 +74,9 @@ RPC 契约和接口说明维护在 `proto/clara/v1/`。`go generate .` 使用 `g
 
 个人 Agent 的默认名称为 Clara。定制弹窗可改名、选择预设头像或上传图片。个人 Agent 的系统提示词在每个模型步骤读取当前名称。收到改名产生的 `profile.name_changed` 内部事件时，个人 Agent 可以在网页聊天里简短回应。
 
-个人 Agent 默认使用独立绘制的 SVG 动态头像，对话 Agent 的会话标题前也会显示动态头像。头像保持固定的圆形边界，空闲时朝正面，不跟随鼠标。开心时睁眼微笑，好奇时轻轻侧探，拒绝时左右摆头，动作结束后回正。点击或键盘激活可轻互动。空闲时会自然眨眼、低频自主看向侧边，当前输入框打字时呈现认真听的反应；工作或需要处理的状态不会被输入回应覆盖。减少动态时显示静态表情，导航头像保持静态。
+个人 Agent 默认使用独立绘制的 SVG 动态头像。头像保持固定的圆形边界，空闲时朝正面，不跟随鼠标。开心时睁眼微笑，好奇时轻轻侧探，拒绝时左右摆头，动作结束后回正。点击或键盘激活可轻互动。空闲时会自然眨眼、低频自主看向侧边，当前输入框打字时呈现认真听的反应；工作或需要处理的状态不会被输入回应覆盖。减少动态时显示静态表情，导航头像保持静态。
 
-所有顶层 Agent（含计划模式）可用 `face_expression` 表达 `gentle`、`happy`、`shy`、`surprised`、`wink`、`concerned`、`love`、`affirm`、`curious` 或 `refuse`，持续四秒，仅影响当前会话的 Web 头像。肯定和拒绝只表达态度，不表示任务成功或执行失败；刷新、切换会话或重连不补播旧表情，外部聊天渠道不展示。内部 researcher 不提供此工具。
+个人 Agent 可用 `face_expression` 表达 `gentle`、`happy`、`shy`、`surprised`、`wink`、`concerned`、`love`、`affirm`、`curious` 或 `refuse`，持续四秒，仅在个人 Agent 的 Web 头像上展示。肯定和拒绝只表达态度，不表示任务成功或执行失败；刷新、切换会话或重连不补播旧表情。
 
 个人 Agent 的 Web 与外部聊天渠道共享上下文，通过 `channel_list` 发现目标，再用 `message_send(channel, text, attachments?, reply_to?)` 显式发送。个人 Agent 默认直接回复，需要指明上下文时可通过 `reply_to` 选择同一渠道的消息。每次调用发一句简短纯文本，代码或格式化内容通过附件交付。模型普通文本不会自动成为 个人 Agent 回复。每次工具发信独立持久化、去重和投递，结果未知时需核对后重试。Web 汇总所有渠道消息，显示来源／目标和投递状态。普通对话保持流式回复。
 
@@ -80,7 +84,8 @@ RPC 契约和接口说明维护在 `proto/clara/v1/`。`go generate .` 使用 `g
 
 无法确认来源的旧消息显示“历史渠道未知”。个人 Agent 专用 RPC 包括 `GetClara`、`SendClaraMessage`、`GetClaraTimeline`、`WatchClara`、`StopClaraRun`、`ControlClara` 与 `RewriteClaraContext`，原有 RPC 入口继续兼容。
 
-- Agent 默认在 `local:///mnt/space` 工作。文件工具和本地 go-bash 共享资料树。go-bash 无网络，可用 `which` 查询沙箱命令。创建项目时，从「资料库 → 文件」选择一个工作文件夹。对话 Agent 在项目中把这个文件夹挂载为 `/mnt/space`，项目规则保存在 `/mnt/project/AGENTS.md`。旧版中可访问整个资料库的项目需要先在项目设置中选择文件夹。
+- Agent 默认在 `local:///mnt/space` 工作。文件工具和本地 go-bash 共享资料树。go-bash 无网络，可用 `which` 查询沙箱命令。创建项目时，从「资料库 → 文件」选择一个工作文件夹。对话 Agent 把项目文件夹挂载为 `/mnt/space`，通过只读的 `/mnt/account` 查阅账号资料库。项目规则保存在 `/mnt/project/AGENTS.md`。旧版中可访问整个资料库的项目需要先在项目设置中选择文件夹。
+- Agent 可以通过 `/mnt/conversation` 查找本账号已发布的历史附件，也可以用 `message_search` 查到附件路径。临时会话产生的附件仅在该会话可见。支持视觉的模型可以用 `image_view` 打开图片。
 - 在「设置 → 个性化 → 自定义指令」分别编辑 个人 Agent 和对话 Agent 的规则。各自工作区的 `/mnt/AGENTS.md` 指向对应文件，保存后从下一次模型请求生效，留空可停用。升级后原账户全局规则用于对话 Agent，个人 Agent 的配置初始为空。
 - 技能和贴纸在资料库的独立页面管理，对应 `/mnt/skills` 和 `/mnt/stickers`。指令、技能和贴纸的挂载点不可删除或改名，内容计入账户容量。技能支持一个 ZIP 导入多个技能和批量导出，上传同名包时先确认再整包替换。
 - 重要记忆在「设置 → 个性化」编辑，对应 `/mnt/MEMORY.md`，保存角色设定、稳定偏好和重要事实。Agent 在首轮载入，每批新输入到达时按内容摘要检测更新。长期记忆在「资料空间 → 记忆」管理，所有 `.md` 文档平铺在 `/mnt/index` 根目录，例如 `/mnt/index/偏好.md`。新记忆可使用 OKF frontmatter。Agent 用 `list` 每页浏览最多 50 篇，用 `search` 每页搜索最多 12 篇，并通过游标继续。用 `stat` 查看元信息、用 `read` 阅读正文。临时聊天保存为普通聊天后，从下一轮开始使用账户记忆。

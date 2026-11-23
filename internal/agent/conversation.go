@@ -175,11 +175,16 @@ func (s *Service) Branch(ctx context.Context, account, conversation, title, mess
 }
 
 func branchHistory(ctx context.Context, tx *ent.Tx, conversation, messageID, branchID, root string) ([]model.Message, int64, error) {
-	point, err := tx.Message.Query().Where(message.ConversationIDEQ(conversation), message.KeyEQ(messageID), message.RoleEQ("assistant")).Only(ctx)
+	point, err := tx.Message.Query().Where(message.ConversationIDEQ(conversation), message.KeyEQ(messageID),
+		message.RoleEQ("assistant"), message.AttachmentIsNil()).Only(ctx)
 	if err != nil {
 		return nil, 0, err
 	}
-	through := point.ID
+	through, err := tx.Message.Query().Where(message.ConversationIDEQ(conversation), messageBatchRows(point.Key)).
+		Order(message.ByID(entsql.OrderDesc())).FirstID(ctx)
+	if err != nil {
+		return nil, 0, err
+	}
 	prior, err := tx.Run.Query().Where(run.IDEQ(point.TurnID), run.ConversationIDEQ(conversation)).Only(ctx)
 	if err != nil && !ent.IsNotFound(err) {
 		return nil, 0, err
@@ -199,9 +204,13 @@ func branchHistory(ctx context.Context, tx *ent.Tx, conversation, messageID, bra
 	if err != nil {
 		return nil, 0, err
 	}
+	files, err := messageBatchFiles(ctx, tx.Client(), conversation, rows...)
+	if err != nil {
+		return nil, 0, err
+	}
 	var history []model.Message
 	for _, row := range rows {
-		if row.Role == "attachment" {
+		if row.SendKey != "" || row.Role == "attachment" || row.Role == "assistant" && len(row.Attachment) != 0 {
 			continue
 		}
 		body, err := historyMessageBody(ctx, tx.Client(), row, root)
@@ -209,10 +218,7 @@ func branchHistory(ctx context.Context, tx *ent.Tx, conversation, messageID, bra
 			return nil, 0, err
 		}
 		header := messageHeader{id: branchID + ":" + row.Key, event: row.Role, channel: row.ChannelID, createdAt: row.CreatedAt}
-		value, err := visibleHistoryMessage(header, withQuestionQuote(body, row.QuestionQuote), string(row.Attachments), root)
-		if err != nil {
-			return nil, 0, err
-		}
+		value := visibleHistoryMessage(header, withQuestionQuote(body, row.QuestionQuote), files[row.Key], root)
 		history = append(history, value)
 	}
 	return history, through, nil
@@ -242,15 +248,22 @@ func (s *Service) copyBranchMessages(ctx context.Context, tx *ent.Tx, branch *en
 			if reply != "" {
 				reply = branch.ID + ":" + reply
 			}
-			body, files, err := s.copyBranchFiles(ctx, tx, branch, row, refs)
+			body, files, file, err := s.copyBranchFiles(ctx, tx, branch, row, refs)
 			if err != nil {
 				return nil, err
 			}
-			batch = append(batch, tx.Message.Create().SetKey(branch.ID+":"+row.Key).SetConversationID(branch.ID).SetTurnID("").
+			create := tx.Message.Create().SetKey(branch.ID + ":" + row.Key).SetConversationID(branch.ID).SetTurnID("").
 				SetRole(row.Role).SetBody(body).SetReplyTo(reply).SetQuestionQuote(row.QuestionQuote).
 				SetAttachments(files).SetKnowledgeReferences(row.KnowledgeReferences).SetKnowledgeContext(row.KnowledgeContext).SetCreatedAt(row.CreatedAt).SetPlanProposal(row.PlanProposal).
 				SetSourceAgentID(row.SourceAgentID).SetSourceName(row.SourceName).
-				SetChannelID(row.ChannelID).SetChannelLabel(row.ChannelLabel))
+				SetChannelID(row.ChannelID).SetChannelLabel(row.ChannelLabel)
+			if row.SendKey != "" {
+				create.SetSendKey(branch.ID + ":" + row.SendKey)
+			}
+			if len(file) != 0 {
+				create.SetAttachment(file)
+			}
+			batch = append(batch, create)
 		}
 		if err := tx.Message.CreateBulk(batch...).Exec(ctx); err != nil || len(rows) < pageSize {
 			return refs, err
@@ -259,7 +272,7 @@ func (s *Service) copyBranchMessages(ctx context.Context, tx *ent.Tx, branch *en
 	}
 }
 
-func (s *Service) copyBranchFiles(ctx context.Context, tx *ent.Tx, branch *ent.Conversation, row *ent.Message, refs map[string]string) (string, []byte, error) {
+func (s *Service) copyBranchFiles(ctx context.Context, tx *ent.Tx, branch *ent.Conversation, row *ent.Message, refs map[string]string) (string, []byte, []byte, error) {
 	copyFile := func(name, label string) error {
 		if !blob.IsConversationFilePath(name) || refs[name] != "" {
 			return nil
@@ -276,12 +289,26 @@ func (s *Service) copyBranchFiles(ctx context.Context, tx *ent.Tx, branch *ent.C
 		}
 		return err
 	}
+	file, err := MessageFile(row)
+	if err != nil {
+		return "", nil, nil, err
+	}
+	if file != nil {
+		if err := copyFile(file.Path, file.Name); err != nil {
+			return "", nil, nil, err
+		}
+		data := row.Attachment
+		if rewritten := rewriteAttachmentJSON(data, refs); rewritten != nil {
+			data = rewritten
+		}
+		return row.Body, row.Attachments, data, nil
+	}
 	body, attachments := row.Body, row.Attachments
 	if row.Role == "attachment" {
 		var item attachment
 		if json.Unmarshal([]byte(body), &item) == nil && item.Name != "" {
 			if err := copyFile(item.Path, item.Name); err != nil {
-				return "", nil, err
+				return "", nil, nil, err
 			}
 			if raw := rewriteAttachmentJSON([]byte(body), refs); raw != nil {
 				body = string(raw)
@@ -292,21 +319,22 @@ func (s *Service) copyBranchFiles(ctx context.Context, tx *ent.Tx, branch *ent.C
 	if json.Unmarshal(attachments, &files) == nil {
 		for _, file := range files {
 			if err := copyFile(file.Path, file.Name); err != nil {
-				return "", nil, err
+				return "", nil, nil, err
 			}
 		}
 		if raw := rewriteAttachmentJSON(attachments, refs); raw != nil {
 			attachments = raw
 		}
 	}
-	return body, attachments, nil
+	return body, attachments, nil, nil
 }
 
 func withoutUndeliveredSubmission() predicate.Message {
 	return func(selector *entsql.Selector) {
 		item := entsql.Table(submission.Table)
 		invisible := entsql.Dialect(selector.Dialect()).Select(item.C(submission.FieldID)).From(item).
-			Where(entsql.And(entsql.ColumnsEQ(item.C(submission.FieldKey), selector.C(message.FieldKey)),
+			Where(entsql.And(entsql.Or(entsql.ColumnsEQ(item.C(submission.FieldKey), selector.C(message.FieldKey)),
+				entsql.ColumnsEQ(item.C(submission.FieldKey), selector.C(message.FieldSendKey))),
 				entsql.NEQ(item.C(submission.FieldStatus), submission.StatusDelivered)))
 		selector.Where(entsql.NotExists(invisible))
 	}

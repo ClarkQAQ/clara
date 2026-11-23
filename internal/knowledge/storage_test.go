@@ -9,8 +9,48 @@ import (
 	"testing"
 
 	"clara-cloud/ent"
+	"clara-cloud/internal/agentfs"
 	"clara-cloud/internal/blob"
 )
+
+func TestWikiImageSourcePreservesAttachmentNameAndRechecksMembership(t *testing.T) {
+	ctx := t.Context()
+	service := wikiFixture(t, "", 0)
+	space, err := service.CreateSpace(ctx, "owner", "Manuals", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	page, err := service.CreatePage(ctx, "owner", space.ID, CreatePageInput{Title: "Runbook"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	asset, err := service.UploadAttachment(ctx, "owner", space.ID, page.ID, "截图.png", strings.NewReader("image fixture"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.InviteMember(ctx, "owner", space.ID, "viewer@example.test", RoleViewer); err != nil {
+		t.Fatal(err)
+	}
+	if err := service.RespondInvitation(ctx, "viewer", space.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	pagePath, err := service.StoragePath(ctx, "viewer", space.ID, page.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	filePath := path.Join(agentfs.WikiRoot, pagePath, attachmentDirectory, asset.ID)
+	files := agentfs.Files{Store: service.Blobs, Account: "viewer", WorkspaceOptions: agentfs.WorkspaceOptions{Wiki: service}}
+	source, err := files.ReadImageSource(ctx, filePath, 256)
+	if err != nil || source.Name != asset.Name || !source.Sensitive || string(source.Data) != "image fixture" || source.Revision == "" {
+		t.Fatalf("wiki attachment source: %+v, %v", source, err)
+	}
+	if err := service.RemoveMember(ctx, "owner", space.ID, "viewer"); err != nil {
+		t.Fatal(err)
+	}
+	if err := files.ValidateImageSource(ctx, source, 256); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("wiki source after revocation: %v", err)
+	}
+}
 
 func TestWikiStorageUsesTheSameDocumentAsCollaboration(t *testing.T) {
 	ctx := t.Context()

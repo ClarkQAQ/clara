@@ -21,6 +21,8 @@ import (
 	corerelay "clara-code/pkg/model/relay"
 )
 
+const MaxRequestBodyBytes = 8 << 20
+
 type destination struct {
 	candidate            Candidate
 	channelName, keyName string
@@ -123,7 +125,7 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 	started := time.Now()
 	startedAt := started.UnixMilli()
 	defer r.Body.Close()
-	raw, readErr := io.ReadAll(http.MaxBytesReader(w, r.Body, 8<<20))
+	raw, readErr := io.ReadAll(http.MaxBytesReader(w, r.Body, MaxRequestBodyBytes))
 	var err error
 	var payload map[string]json.RawMessage
 	var alias string
@@ -204,6 +206,8 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 		logger.WarnContext(ctx, "model request log start failed", "error_type", fmt.Sprintf("%T", logErr))
 	}
 	var captured *requestlog.Capture
+	var privateResponse bool
+	privateResponseTool, _ := ctx.Value(privateResponseToolKey{}).(string)
 	if bodyLimit > 0 {
 		captured = requestlog.NewCapture(true, bodyLimit)
 		if socketOut != nil {
@@ -277,6 +281,9 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 				format = "application/x-ndjson"
 			}
 			body := captured.Body(format)
+			if privateResponse {
+				body = requestlog.Body{State: "unavailable"}
+			}
 			output = &body
 		}
 		var amount *string
@@ -444,6 +451,9 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 			}
 		}
 		tap := newAttemptWriter(w, alias)
+		if captured != nil && internal && family == "responses" {
+			tap.privateResponseTool = privateResponseTool
+		}
 		if wallet != nil && family == "completions" && native && streaming {
 			tap.hideBillingUsage = requestBillingUsage(body)
 		}
@@ -464,6 +474,7 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 		}
 		tap.reportError = recordError
 		result := s.try(r, body, previous, value, dest, native, titleRequest, skipDefaultInstructions, tap)
+		privateResponse = privateResponse || tap.privateResponse
 		if titleRequest && ctx.Err() != nil {
 			result.state, result.retry = "canceled", false
 		}

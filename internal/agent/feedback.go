@@ -12,6 +12,7 @@ import (
 	"clara-cloud/ent/messagefeedback"
 	"clara-cloud/ent/messagefeedbacksnapshotitem"
 	"clara-cloud/internal/db/entstore"
+	entsql "entgo.io/ent/dialect/sql"
 )
 
 const (
@@ -52,7 +53,7 @@ func (s *Service) SetMessageFeedback(ctx context.Context, account, conversation,
 			return ErrTemporaryConversation
 		}
 		target, err := tx.Message.Query().Where(message.KeyEQ(key), message.ConversationIDEQ(conversation),
-			message.RoleEQ("assistant")).Only(ctx)
+			message.RoleEQ("assistant"), message.AttachmentIsNil()).Only(ctx)
 		if err != nil {
 			return err
 		}
@@ -125,8 +126,13 @@ type feedbackSnapshotTool struct {
 }
 
 func captureFeedbackSnapshot(ctx context.Context, tx *ent.Tx, feedback int64, target *ent.Message) error {
+	through, err := tx.Message.Query().Where(message.ConversationIDEQ(target.ConversationID), messageBatchRows(target.Key)).
+		Order(message.ByID(entsql.OrderDesc())).FirstID(ctx)
+	if err != nil {
+		return err
+	}
 	rows, err := tx.Message.Query().Where(message.ConversationIDEQ(target.ConversationID),
-		message.IDLTE(target.ID), visiblePersistedMessage).Order(message.ByID()).All(ctx)
+		message.IDLTE(through), withoutUndeliveredSubmission()).Order(message.ByID()).All(ctx)
 	if err != nil {
 		return err
 	}
@@ -139,7 +145,7 @@ func captureFeedbackSnapshot(ctx context.Context, tx *ent.Tx, feedback int64, ta
 		if row.TurnID != "" {
 			anchor := anchors[row.TurnID]
 			anchor.last = row.ID
-			if row.Role == "assistant" {
+			if row.Role == "assistant" && len(row.Attachment) == 0 {
 				anchor.assistant = row.ID
 			}
 			anchors[row.TurnID] = anchor
@@ -217,7 +223,10 @@ func feedbackMessageSnapshot(row *ent.Message) feedbackSnapshotMessage {
 		AttachmentNames: []string{},
 	}
 	var files []json.RawMessage
-	if row.Role == "attachment" {
+	if len(row.Attachment) != 0 {
+		value.Text = ""
+		files = []json.RawMessage{row.Attachment}
+	} else if row.Role == "attachment" {
 		value.Text = ""
 		files = []json.RawMessage{json.RawMessage(row.Body)}
 	} else {

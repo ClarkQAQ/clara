@@ -23,7 +23,7 @@ func setDeliveryState(ctx context.Context, tx *ent.Tx, row *ent.ChannelDelivery,
 		return false, err
 	}
 	if row.MessageID != "" {
-		_, err = tx.Message.Update().Where(message.KeyEQ(row.MessageID)).SetDeliveryState(state).Save(ctx)
+		_, err = tx.Message.Update().Where(message.Or(message.KeyEQ(row.MessageID), message.SendKeyEQ(row.MessageID))).SetDeliveryState(state).Save(ctx)
 	}
 	return true, err
 }
@@ -214,8 +214,17 @@ func (s *Service) Retry(ctx context.Context, account, conversation, turn string,
 			return err
 		}
 		query := tx.ChannelDelivery.Query().Where(channeldelivery.TurnIDEQ(turn), channeldelivery.StateEQ("interrupted"))
+		deliveryTarget := target
 		if target != "" {
-			query.Where(channeldelivery.MessageIDEQ(target))
+			row, err := tx.Message.Query().Where(message.KeyEQ(target), message.ConversationIDEQ(conversation), message.TurnIDEQ(turn)).
+				Select(message.FieldSendKey).Only(ctx)
+			if err != nil && !ent.IsNotFound(err) {
+				return err
+			}
+			if row != nil && row.SendKey != "" {
+				deliveryTarget = row.SendKey
+			}
+			query.Where(channeldelivery.MessageIDEQ(deliveryTarget))
 		}
 		rows, err := query.All(ctx)
 		if err != nil {
@@ -254,7 +263,7 @@ func (s *Service) Retry(ctx context.Context, account, conversation, turn string,
 		}
 		now := time.Now().UnixMilli()
 		if _, err := s.database.AppendTimeline(ctx, tx, entstore.TimelineEvent{ConversationID: conversation, TurnID: turn,
-			Kind: "message", Body: target, CreatedAt: now}); err != nil {
+			Kind: "message", Body: deliveryTarget, CreatedAt: now}); err != nil {
 			return err
 		}
 		_, err = s.database.AppendTimeline(ctx, tx, entstore.TimelineEvent{ConversationID: conversation, TurnID: turn, Kind: "channel.retry", CreatedAt: now})

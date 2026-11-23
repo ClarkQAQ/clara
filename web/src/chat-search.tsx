@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { ArrowLeft, Download, File, Image, MessageCircle, X } from 'lucide-react'
 import { api, downloadResource, workspaceFileRequest } from './api'
+import { messageDisplayText } from './agent-turn-groups'
 import { useErrorDialogTarget, useErrorReporter } from './error-provider'
 import { ProjectIcon } from './project-settings'
 import type { Conversation, SearchHit } from './rpc/clara/v1/conversations_pb'
@@ -213,9 +214,10 @@ export function ChatSearch({ conversations, projects, close, openConversation, o
       const existing = byConversation.get(hit.conversationId)
       if (existing?.subtitle) continue
       const title = item?.title ?? hit.title
+      const text = messageDisplayText(hit.message)
       byConversation.set(hit.conversationId, {
         id: 'chat:' + hit.conversationId, kind: 'chat', conversationId: hit.conversationId, title,
-        subtitle: hit.message?.text && excerpt(hit.message.text, needle),
+        subtitle: text && excerpt(text, needle),
         date: hit.message?.createdAt || item?.updatedAt, rank: existing?.rank ?? titleRank(title, needle),
       })
     }

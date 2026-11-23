@@ -11,8 +11,10 @@ import (
 	"clara-cloud/ent/claramessagereaction"
 	"clara-cloud/ent/conversation"
 	"clara-cloud/ent/message"
+	"clara-cloud/ent/predicate"
 	"clara-cloud/internal/agent/prompts"
 	"clara-cloud/internal/agentfs"
+	"clara-cloud/internal/blob"
 	"clara-code/pkg/tool"
 	entsql "entgo.io/ent/dialect/sql"
 )
@@ -49,7 +51,8 @@ type RecalledMessage struct {
 	ChannelLabel string                    `json:"channel_label"`
 	Text         string                    `json:"text"`
 	ReplyTo      string                    `json:"reply_to,omitempty"`
-	Attachments  []MessageAttachment       `json:"attachments,omitempty"`
+	Attachment   *MessageAttachment        `json:"attachment,omitempty"`
+	SendKey      string                    `json:"send_key,omitempty"`
 	Reactions    *RecalledMessageReactions `json:"reactions,omitempty"`
 	CreatedAt    int64                     `json:"created_at"`
 	NextOffset   int                       `json:"next_offset,omitempty"`
@@ -147,12 +150,24 @@ func (s *Service) Recall(ctx context.Context, account, current string, in Messag
 			ID: row.Key, Owner: row.ConversationID, Sequence: row.ID, Role: row.Role,
 			Channel: row.ChannelID, ChannelLabel: row.ChannelLabel, ReplyTo: row.ReplyTo, CreatedAt: row.CreatedAt,
 			Reactions: reactions[row.Key],
+			SendKey:   row.SendKey,
 		}
-		item.Attachments, err = decodeVisibleAttachments(string(row.Attachments), root)
+		file, err := MessageFile(row)
 		if err != nil {
 			return page, err
 		}
-		if row.Role == "attachment" {
+		if file != nil {
+			visible := visibleAttachments([]MessageAttachment{*file}, root)
+			if len(visible) == 0 {
+				continue
+			}
+			file.Path = visible[0].Path
+			if !blob.IsConversationFilePath(file.Path) {
+				file.Path = agentfs.SpaceRoot + file.Path
+			}
+			file.SourcePath, file.LegacyPath = "", ""
+			item.Attachment = file
+		} else if row.Role == "attachment" {
 			var file attachment
 			if err := json.Unmarshal([]byte(row.Body), &file); err != nil {
 				continue
@@ -171,16 +186,13 @@ func (s *Service) Recall(ctx context.Context, account, current string, in Messag
 		if root != "" {
 			if keyword := strings.ToLower(strings.TrimSpace(in.Query)); keyword != "" {
 				text := row.Body
-				for _, file := range item.Attachments {
-					text += " " + file.Path + " " + file.Name
+				if item.Attachment != nil {
+					text += " " + item.Attachment.Path + " " + item.Attachment.Name
 				}
 				if !strings.Contains(strings.ToLower(text), keyword) {
 					continue
 				}
 			}
-		}
-		for i := range item.Attachments {
-			item.Attachments[i].Path = agentfs.SpaceRoot + item.Attachments[i].Path
 		}
 		chars := []rune(row.Body)
 		if in.Offset > len(chars) {
@@ -230,7 +242,8 @@ func recallRows(ctx context.Context, client *ent.Client, account, scope string, 
 	if scope != "" {
 		chats.Where(conversation.IDEQ(scope))
 	}
-	rows := chats.QueryMessages().Where(message.RoleIn("user", "assistant", "clara", "channel", "attachment"))
+	rows := chats.QueryMessages().Where(message.RoleIn("user", "assistant", "clara", "channel", "attachment"),
+		message.Or(message.AttachmentIsNil(), withoutUndeliveredSubmission()))
 	if in.Owner != "" {
 		rows.Where(message.ConversationIDEQ(in.Owner))
 	}
@@ -238,14 +251,7 @@ func recallRows(ctx context.Context, client *ent.Client, account, scope string, 
 		rows.Where(message.ChannelIDEQ(in.Channel))
 	}
 	if keyword := strings.TrimSpace(in.Query); keyword != "" {
-		pattern := "%" + strings.NewReplacer("!", "!!", "%", "!%", "_", "!_").Replace(keyword) + "%"
-		rows.Where(func(m *entsql.Selector) {
-			m.Where(entsql.P(func(b *entsql.Builder) {
-				b.WriteString("LOWER(").Ident(m.C(message.FieldBody)).WriteString(" || ' ' || CAST(").
-					Ident(m.C(message.FieldAttachments)).WriteString(" AS TEXT)) LIKE LOWER(").
-					Arg(pattern).WriteString(") ESCAPE '!'")
-			}))
-		})
+		rows.Where(messageSearchMatch(keyword))
 	}
 	if in.Before > 0 {
 		rows.Where(message.IDLT(in.Before))
@@ -271,6 +277,17 @@ func recallRows(ctx context.Context, client *ent.Client, account, scope string, 
 		rows.Order(message.ByID(entsql.OrderDesc()))
 	}
 	return rows.Limit(in.Limit + 1).All(ctx)
+}
+
+func messageSearchMatch(keyword string) predicate.Message {
+	pattern := "%" + strings.NewReplacer("!", "!!", "%", "!%", "_", "!_").Replace(keyword) + "%"
+	return func(m *entsql.Selector) {
+		m.Where(entsql.P(func(b *entsql.Builder) {
+			b.WriteString("LOWER(").Ident(m.C(message.FieldBody)).WriteString(" || ' ' || COALESCE(CAST(").
+				Ident(m.C(message.FieldAttachment)).WriteString(" AS TEXT), '')) LIKE LOWER(").
+				Arg(pattern).WriteString(") ESCAPE '!'")
+		}))
+	}
 }
 
 func (s *Service) searchTool(account, current string) tool.Tool {

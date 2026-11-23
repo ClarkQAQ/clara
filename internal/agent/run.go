@@ -61,6 +61,13 @@ type checkpoint struct {
 	ReplyReminderFor int64 `json:",omitempty"`
 }
 
+func (state *checkpoint) markPrivateToolCall(id string) {
+	if state.PrivateToolCalls == nil {
+		state.PrivateToolCalls = make(map[string]bool)
+	}
+	state.PrivateToolCalls[id] = true
+}
+
 func (s *Service) run(ctx context.Context, j job) error {
 	conversation, err := s.Get(ctx, j.account, j.conversation)
 	if err != nil {
@@ -372,19 +379,19 @@ func (s *Service) save(ctx context.Context, j job, state *checkpoint) error {
 	return s.DB.Write(ctx, func(tx *ent.Tx) error { return writeCheckpoint(ctx, s.DB, tx, j, state) })
 }
 
-func withAttachments(body, raw, root string) (string, error) {
-	files, err := decodeVisibleAttachments(raw, root)
-	if err != nil {
-		return "", err
+func withAttachments(body string, files []MessageAttachment, root string) string {
+	for _, file := range visibleAttachments(files, root) {
+		body += "\nAttachment: " + inputAttachmentURI(file)
 	}
-	for _, file := range files {
-		name := file.Path
-		if !blob.IsConversationFilePath(name) {
-			name = agentfs.SpaceRoot + name
-		}
-		body += "\nAttachment: " + (agentfs.Target{Scheme: "local", Path: name}).String()
+	return body
+}
+
+func inputAttachmentURI(file MessageAttachment) string {
+	name := file.Path
+	if !blob.IsConversationFilePath(name) {
+		name = agentfs.SpaceRoot + name
 	}
-	return body, nil
+	return (agentfs.Target{Scheme: "local", Path: name}).String()
 }
 
 type messageHeader struct {
@@ -455,8 +462,8 @@ func (s *Service) receive(ctx context.Context, j job, state *checkpoint) ([]mode
 			if !seen[row.ID] {
 				break
 			}
-			body, rawFiles := row.Body, row.Attachments
-			size := len(body) + len(rawFiles) + len(row.QuestionQuote)
+			body := row.Body
+			size := len(body) + messageFilesSize(row.Attachments) + len(row.QuestionQuote)
 			if len(consumed) > 0 && bytes+size > 128<<10 {
 				break
 			}
@@ -473,10 +480,7 @@ func (s *Service) receive(ctx context.Context, j job, state *checkpoint) ([]mode
 				chars := []rune(row.QuotedBody)
 				body = "Replying to the following message:\n" + string(chars[:min(1000, len(chars))]) + "\n\n" + body
 			}
-			body, err = withAttachments(body, rawFiles, root)
-			if err != nil {
-				return err
-			}
+			body = withAttachments(body, row.Attachments, root)
 			header := messageHeader{id: row.ID, event: row.Role, channel: row.ChannelID, createdAt: row.CreatedAt}
 			if j.kind == "ordinary" {
 				header = header.forConversation()
@@ -515,8 +519,10 @@ func (s *Service) receive(ctx context.Context, j job, state *checkpoint) ([]mode
 }
 
 type pendingRunInput struct {
-	ID, Role, Body, ReplyTo, QuotedBody, Attachments, ChannelID, QuestionQuote string
-	CreatedAt, MessageID, ResidentEventID                                      int64
+	ID, Role, Body, ReplyTo, QuotedBody, ChannelID, QuestionQuote string
+	MessageKey                                                    string
+	Attachments                                                   []MessageAttachment
+	CreatedAt, MessageID, ResidentEventID                         int64
 }
 
 func pendingRunInputs(ctx context.Context, client *ent.Client, j job, root string) ([]pendingRunInput, error) {
@@ -527,8 +533,9 @@ func pendingRunInputs(ctx context.Context, client *ent.Client, j job, root strin
 		if err != nil {
 			return nil, err
 		}
+		var sources []*ent.Message
 		for _, event := range events {
-			row := pendingRunInput{ID: event.Key, Role: event.Kind, Body: event.Body, Attachments: "[]",
+			row := pendingRunInput{ID: event.Key, Role: event.Kind, Body: event.Body,
 				ChannelID: "internal", CreatedAt: event.CreatedAt, ResidentEventID: event.ID}
 			if event.MessageID != "" {
 				source, err := replyMessage(ctx, client, j.conversation, event.MessageID)
@@ -536,15 +543,28 @@ func pendingRunInputs(ctx context.Context, client *ent.Client, j job, root strin
 					return nil, err
 				}
 				if source != nil {
-					row.MessageID, row.Body, row.ReplyTo, row.Attachments = source.ID, source.Body, source.ReplyTo, string(source.Attachments)
+					row.MessageID, row.Body, row.ReplyTo = source.ID, source.Body, source.ReplyTo
+					row.MessageKey = source.Key
 					row.ChannelID, row.CreatedAt, row.QuestionQuote = source.ChannelID, source.CreatedAt, source.QuestionQuote
+					sources = append(sources, source)
 				}
 			}
 			inputs = append(inputs, row)
 		}
+		files, err := messageBatchFiles(ctx, client, j.conversation, sources...)
+		if err != nil {
+			return nil, err
+		}
+		for index := range inputs {
+			inputs[index].Attachments = files[inputs[index].MessageKey]
+		}
 	} else {
 		messages, err := client.Message.Query().Where(message.HasTurnInputsWith(turninput.TurnIDEQ(j.turn), turninput.DeliveredEQ(false))).
 			Order(ent.Asc(message.FieldID)).Limit(32).All(ctx)
+		if err != nil {
+			return nil, err
+		}
+		files, err := messageBatchFiles(ctx, client, j.conversation, messages...)
 		if err != nil {
 			return nil, err
 		}
@@ -554,8 +574,8 @@ func pendingRunInputs(ctx context.Context, client *ent.Client, j job, root strin
 				return nil, err
 			}
 			inputs = append(inputs, pendingRunInput{ID: source.Key, Role: source.Role, Body: body, ReplyTo: source.ReplyTo,
-				Attachments: string(source.Attachments), ChannelID: source.ChannelID, QuestionQuote: source.QuestionQuote,
-				CreatedAt: source.CreatedAt, MessageID: source.ID})
+				Attachments: files[source.Key], ChannelID: source.ChannelID, QuestionQuote: source.QuestionQuote,
+				CreatedAt: source.CreatedAt, MessageID: source.ID, MessageKey: source.Key})
 		}
 	}
 	for i := range inputs {
@@ -564,7 +584,10 @@ func pendingRunInputs(ctx context.Context, client *ent.Client, j job, root strin
 		}
 		quoted, err := replyMessage(ctx, client, j.conversation, inputs[i].ReplyTo)
 		if err == nil {
-			inputs[i].QuotedBody = quoted.Body
+			inputs[i].QuotedBody, err = replyMessageText(quoted)
+			if err != nil {
+				return nil, err
+			}
 		} else if !ent.IsNotFound(err) {
 			return nil, err
 		}
@@ -587,7 +610,7 @@ func (s *Service) deliverRunInput(ctx context.Context, tx *ent.Tx, j job, row pe
 			return err
 		}
 		if row.MessageID != 0 && (row.Role == "user" || row.Role == "channel") {
-			count, err := tx.Message.Update().Where(message.IDEQ(row.MessageID), message.DeliveryStateNEQ("read")).
+			count, err := tx.Message.Update().Where(messageBatchRows(row.MessageKey), message.DeliveryStateNEQ("read")).
 				SetDeliveryState("read").Save(ctx)
 			if err != nil {
 				return err
@@ -608,6 +631,14 @@ func (s *Service) deliverRunInput(ctx context.Context, tx *ent.Tx, j job, row pe
 	return tx.Submission.Update().Where(submission.KeyEQ(row.ID)).SetStatus(submission.StatusDelivered).Exec(ctx)
 }
 
+func (s *Service) runWorkspaceFiles(j job, cwd func() string) agentfs.Files {
+	return agentfs.Files{
+		Store: s.Blobs, Devices: s.Devices, Account: j.account, LocalRoot: workspaceRoot(j.project), CwdSource: cwd,
+		RemoteAllowed: j.remoteWorkspaceAllowed(), PinnedRemoteOnly: j.inPlanMode(), PlainMountPaths: j.kind == "ordinary",
+		WorkspaceOptions: s.workspaceOptions(j),
+	}
+}
+
 func (s *Service) assembleTools(j job) ([]tool.Tool, func() string) {
 	var workspace atomic.Value
 	root := workspaceRoot(j.project)
@@ -615,20 +646,18 @@ func (s *Service) assembleTools(j job) ([]tool.Tool, func() string) {
 	cwd := func() string { return workspace.Load().(string) }
 	remote := j.remoteWorkspaceAllowed()
 	planMode := j.inPlanMode()
-	workspaceOptions := s.workspaceOptions(j)
-	files := agentfs.Files{Store: s.Blobs, Devices: s.Devices, Account: j.account, LocalRoot: root, CwdSource: cwd,
-		RemoteAllowed: remote, PinnedRemoteOnly: planMode, PlainMountPaths: j.kind == "ordinary", WorkspaceOptions: workspaceOptions}
+	files := s.runWorkspaceFiles(j, cwd)
 	tools := files.Tools().All()
 	tools = append(tools, s.listStorageTrashTool(j), s.restoreStorageTrashTool(j))
-	namespace := agentfs.Namespace{Store: s.Blobs, Account: j.account, Root: root, WorkspaceOptions: workspaceOptions}
+	namespace := agentfs.Namespace{Store: s.Blobs, Account: j.account, Root: root, WorkspaceOptions: files.WorkspaceOptions}
 	tools = append(tools, agentfs.CommandToolWithNamespace(namespace, s.Devices, cwd, remote && !planMode), s.searchTool(j.account, j.conversation),
 		s.workspaceTool(j, cwd, func(value string) { workspace.Store(value) }))
 	if j.kind == "clara" {
 		tools = append(tools, s.Clara.messagingTools(j, cwd)...)
+		tools = append(tools, s.faceExpressionTool(j))
 	} else {
 		tools = append(tools, s.sendFileTool(j, cwd))
 	}
-	tools = append(tools, s.faceExpressionTool(j))
 	if s.SpeechClient().Enabled() {
 		tools = append(tools, s.speechTool(j))
 	}
@@ -671,7 +700,9 @@ func (s *Service) appendRunTools(ctx context.Context, j job, tools []tool.Tool, 
 func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, language model.LanguageModel, tools []tool.Tool, cwd func() string, role agentRole) error {
 	details := role == codingRole
 	knowledge := newKnowledgeSession(s, j)
-	tools = knowledge.protectWorkspace(tools)
+	imageViews := newImageViewSession(s.runWorkspaceFiles(j, cwd))
+	_, _, canViewImage := imageModelLimits(language)
+	tools = knowledge.protectWorkspace(imageViews.appendTool(tools, language))
 	privateKnowledgeHistory := state.Knowledge || transcriptHasKnowledgeCalls(state.History)
 	var stepUsage model.Usage
 	var currentPrompt requestPrompt
@@ -721,12 +752,16 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 	}
 	var tasks *tool.TaskScope
 	if !j.inPlanMode() {
-		childFiles := agentfs.Files{Store: s.Blobs, Devices: s.Devices, Account: j.account, LocalRoot: workspaceRoot(j.project),
-			Cwd: "local:///mnt/space", WorkspaceOptions: s.workspaceOptions(j)}.Tools()
+		childWorkspace := agentfs.Files{Store: s.Blobs, Devices: s.Devices, Account: j.account, LocalRoot: workspaceRoot(j.project),
+			Cwd: "local:///mnt/space", WorkspaceOptions: s.workspaceOptions(j)}
+		childFiles := childWorkspace.Tools()
 		childTools := []tool.Tool{childFiles.Read(), childFiles.List(), childFiles.Stat(), childFiles.Instructions(), childFiles.Grep(), childFiles.Glob(), childFiles.Search(), s.searchTool(j.account, j.conversation), s.listStorageTrashTool(j)}
 		names := make([]string, 0, len(childTools))
 		for _, item := range childTools {
 			names = append(names, item.Info().Name)
+		}
+		if canViewImage {
+			names = append(names, imageViewToolName)
 		}
 		manager := tool.NewTaskManager(func(_ context.Context, spec tool.TaskSpec, _ *tool.TaskScope) (tool.TaskSetup, error) {
 			if spec.Role != "researcher" || spec.Model != "" || spec.Reasoning != "" || spec.ResumeSessionID != "" {
@@ -734,14 +769,19 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			}
 			memory := childMemory.Load()
 			childKnowledge := newKnowledgeSession(s, j)
-			taskTools := childKnowledge.protectWorkspace(childTools)
+			childImages := newImageViewSession(childWorkspace)
+			taskTools := childKnowledge.protectWorkspace(childImages.appendTool(childTools, language))
 			return tool.TaskSetup{Model: language, Tools: taskTools, PrepareStep: func(ctx context.Context, step core.PrepareStepFunctionOptions) (context.Context, core.PrepareStepResult, error) {
+				if canViewImage {
+					ctx = relay.WithPrivateResponseTool(ctx, imageViewToolName)
+				}
 				access, err := s.activeKnowledgeAccess(ctx, j)
 				if err != nil {
 					return ctx, core.PrepareStepResult{}, err
 				}
 				access.writable = false
-				if childKnowledge.used.Load() || transcriptHasKnowledgeCalls(step.Messages) {
+				private := childKnowledge.used.Load() || childImages.privateUsed.Load() || transcriptHasKnowledgeCalls(step.Messages)
+				if private {
 					knowledge.used.Store(true)
 					ctx = relay.WithoutRequestBodyLogging(ctx)
 				}
@@ -758,13 +798,19 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 				if memory != nil {
 					childPrompt.memory = []memoryChange{*memory}
 				}
-				history := redactKnowledgeCalls(step.Messages)
-				if childKnowledge.used.Load() || transcriptHasKnowledgeCalls(step.Messages) {
+				history := redactKnowledgeCalls(step.Messages, privateImageViewCalls(step.Messages))
+				if private {
 					history = redactKnowledgeReasoning(history, prompt.ActiveTurn(history))
 				}
 				result, err := childPrompt.prepare(ctx, language, history, step.ContextState, false)
 				if err == nil {
 					result.Messages = childKnowledge.expand(ctx, result.Messages, language, childPrompt)
+					var viewed bool
+					result.Messages, viewed = childImages.project(ctx, childPrompt, language, result.Messages)
+					if viewed {
+						ctx = relay.WithoutRequestBodyLogging(ctx)
+					}
+					err = ctx.Err()
 				}
 				return ctx, result, err
 			}}, nil
@@ -817,6 +863,9 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 		PrepareStep: func(ctx context.Context, step core.PrepareStepFunctionOptions) (context.Context, core.PrepareStepResult, error) {
 			if steeringErr != nil {
 				return ctx, core.PrepareStepResult{}, steeringErr
+			}
+			if canViewImage {
+				ctx = relay.WithPrivateResponseTool(ctx, imageViewToolName)
 			}
 			if limit := s.Limits().QuotaTokensPerMonth; limit > 0 {
 				used, err := monthUsage(ctx, s.DB.Client, j.account)
@@ -882,6 +931,16 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 				return ctx, core.PrepareStepResult{}, err
 			}
 			result.Messages = knowledge.expand(ctx, result.Messages, language, p)
+			var viewed bool
+			result.Messages, viewed = imageViews.project(ctx, p, language, result.Messages)
+			finalMessages, hasImages, err := s.attachInputImages(ctx, j, language, p, result.Messages)
+			if err != nil {
+				return ctx, core.PrepareStepResult{}, err
+			}
+			result.Messages = finalMessages
+			if viewed || hasImages {
+				ctx = relay.WithoutRequestBodyLogging(ctx)
+			}
 			if result.History == nil && rewritten {
 				result.History = history
 			}
@@ -971,14 +1030,15 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 					if readTools[call.ToolName] {
 						state.ReadCalls[call.ToolCallID] = true
 					}
+					if call.ToolName == imageViewToolName {
+						state.markPrivateToolCall(call.ToolCallID)
+						continue
+					}
 					if !workspaceToolName(call.ToolName) {
 						continue
 					}
 					if state.Knowledge || workspacePrivateInput(call.ToolName, call.Input, cwd(), workspaceRoot(j.project)) {
-						if state.PrivateToolCalls == nil {
-							state.PrivateToolCalls = make(map[string]bool)
-						}
-						state.PrivateToolCalls[call.ToolCallID] = true
+						state.markPrivateToolCall(call.ToolCallID)
 						state.Knowledge = true
 					}
 				}
@@ -1067,10 +1127,10 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 				return nil
 			}
 			if strings.HasPrefix(result.ClientMetadata, knowledgeResultPrefix) {
-				if state.PrivateToolCalls == nil {
-					state.PrivateToolCalls = make(map[string]bool)
-				}
-				state.PrivateToolCalls[result.ToolCallID] = true
+				state.markPrivateToolCall(result.ToolCallID)
+				state.Knowledge = true
+			}
+			if result.ToolName == imageViewToolName && imageViews.privateUsed.Load() {
 				state.Knowledge = true
 			}
 			state.saveToolResult(model.ToolResultPart{ToolCallID: result.ToolCallID, Output: result.Result, ClientMetadata: result.ClientMetadata})

@@ -10,11 +10,17 @@ type Timeline = { messages: ChatMessage[]; turns: Turn[]; queue?: MessageQueue }
 
 const receiptDuration = 1500
 
+export function findClaraReply(message: ChatMessage, messages: readonly ChatMessage[]) {
+  const targets = new Set(messages.filter(item => item.sendKey === message.id).map(item => item.id))
+  targets.add(message.id)
+  return messages.findLast(item => item.role === 'assistant' && item.channelId === 'web' && item.sendKey === item.id &&
+    item.sequence > message.sequence && (item.replyTo ? targets.has(item.replyTo) : item.turnId === message.turnId))
+}
+
 function hasReply(message: ChatMessage, messages: ChatMessage[], receipt: Receipt) {
-  const reply = messages.findLast(item => item.role === 'assistant' && item.channelId === 'web' &&
-    item.sequence > message.sequence && (item.replyTo === message.id || (!item.replyTo && item.turnId === message.turnId)))
+  const reply = findClaraReply(message, messages)
   if (!reply) return false
-  if (reply.replyTo === message.id) return true
+  if (reply.replyTo) return true
   if (message.deliveryState === 'read') return receipt.earlierReply === undefined || reply.sequence > receipt.earlierReply
   receipt.earlierReply = reply.sequence
   return false

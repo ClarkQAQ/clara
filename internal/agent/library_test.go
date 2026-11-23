@@ -78,7 +78,11 @@ func TestClaraInstructionAttachmentUsesResidentFile(t *testing.T) {
 	}
 	submitTest(t, s, resident.ID, "send instructions", "steer")
 	j := nextJob(t, s, resident.ID)
-	if _, err := s.begin(ctx, j); err != nil {
+	state, err := s.begin(ctx, j)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.receive(ctx, j, state); err != nil {
 		t.Fatal(err)
 	}
 	in := SendOutput{Channel: "web", Attachments: []string{"local:///mnt/AGENTS.md"}}
@@ -90,11 +94,15 @@ func TestClaraInstructionAttachmentUsesResidentFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var files []MessageAttachment
-	if err := json.Unmarshal(row.Attachments, &files); err != nil || len(files) != 1 || !blob.IsConversationFilePath(files[0].Path) {
-		t.Fatalf("instruction attachment lost its retry identity: %s, %v", row.Attachments, err)
+	file, err := MessageFile(row)
+	if err != nil || file == nil || !blob.IsConversationFilePath(file.Path) {
+		t.Fatalf("instruction attachment lost its retry identity: %s, %v", row.Attachment, err)
 	}
-	body, err := s.Blobs.Scope(blob.ConversationFiles).Read(ctx, "one", files[0].Path)
+	state.Complete, state.Final = true, "私下核对"
+	if err := s.Clara.checkReply(ctx, j, state); err != nil || !state.Complete {
+		t.Fatalf("attachment-only reply was not recognized: %+v, %v", row, err)
+	}
+	body, err := s.Blobs.Scope(blob.ConversationFiles).Read(ctx, "one", file.Path)
 	if err != nil || string(body) != "Clara rules" {
 		t.Fatalf("instruction attachment body: %q, %v", body, err)
 	}

@@ -1,12 +1,16 @@
 package agent
 
 import (
+	"bytes"
+	"context"
 	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/json"
 	"errors"
+	"image"
+	"image/png"
 	"net"
 	"net/url"
 	"os"
@@ -165,6 +169,69 @@ func TestTopLevelAgentSSHWorkspace(t *testing.T) {
 			}
 		})
 	}
+	t.Run("image-view-in-plan", func(t *testing.T) {
+		ctx := t.Context()
+		const filename = "截图.png"
+		name := filepath.Join(remoteRoot, filename)
+		bitmap := image.NewNRGBA(image.Rect(0, 0, 6, 4))
+		bitmap.Set(0, 0, image.Black)
+		var encoded bytes.Buffer
+		if err := png.Encode(&encoded, bitmap); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(name, encoded.Bytes(), 0600); err != nil {
+			t.Fatal(err)
+		}
+		chat := ordinaryTest(t, s)
+		if err := s.SetPlanMode(ctx, "one", chat.ID, true); err != nil {
+			t.Fatal(err)
+		}
+		cwd := remote("fixture", remoteRoot)
+		if err := s.DB.Conversation.UpdateOneID(chat.ID).SetCwd(cwd).Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+		capture := &inputImageCapture{modalities: []string{"text", "image"}}
+		capture.reply = func(_ context.Context, call model.Call, step int) (model.StreamResponse, error) {
+			switch step {
+			case 1:
+				if !promptTool(call, imageViewToolName) {
+					t.Fatal("planning did not advertise image_view")
+				}
+				return knowledgeFixtureCall(t, imageViewToolName, map[string]any{"path": remote("unverified", name)}), nil
+			case 2:
+				denied, ok := model.AsToolResultOutputType[model.ToolResultOutputContentError](questionTestResults(call)[imageViewToolName+"-fixture"])
+				if len(imageParts(call.Prompt)) != 0 || !ok || denied.Error == nil || !strings.Contains(denied.Error.Error(), "cannot be opened") {
+					t.Fatal("planning opened an image from an unverified device")
+				}
+				return residentPartsStream(
+					model.StreamPart{Type: model.StreamPartTypeToolCall, ID: "pinned-fixture", ToolCallName: imageViewToolName, ToolCallInput: `{"path":"` + filename + `"}`},
+					model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls},
+				), nil
+			case 3:
+				pictures := imageParts(call.Prompt)
+				if len(pictures) != 1 || pictures[0].Filename != filename || pictures[0].MediaType != "image/png" {
+					t.Fatalf("pinned remote image = %+v", pictures)
+				}
+				config, err := png.DecodeConfig(bytes.NewReader(pictures[0].Data))
+				if err != nil || image.Pt(config.Width, config.Height) != bitmap.Bounds().Size() {
+					t.Fatalf("pinned remote image dimensions = %dx%d, %v", config.Width, config.Height, err)
+				}
+				return residentTextStream("Inspected the remote screenshot."), nil
+			default:
+				t.Fatalf("unexpected model call %d", step)
+				return nil, nil
+			}
+		}
+		s.Model = capture
+		sent := submitTest(t, s, chat.ID, "Inspect the remote screenshot", "steer")
+		if err := s.run(ctx, nextJob(t, s, chat.ID)); err != nil {
+			t.Fatal(err)
+		}
+		if len(capture.calls) != 3 {
+			t.Fatalf("model received %d calls, want 3", len(capture.calls))
+		}
+		requireNoPersistedInputImages(t, s, sent.TurnID)
+	})
 }
 
 func startAgentSSHFixture(t *testing.T, clientFingerprint string) (address, fingerprint string) {

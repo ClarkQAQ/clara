@@ -1,5 +1,5 @@
-import { lazy, Suspense, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { ArrowRight, Brain, ListEnd, Wrench } from 'lucide-react'
+import { lazy, Suspense, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { ArrowRight, Brain, FaceSlightlySmilingPlus, ListEnd, Wrench } from 'lucide-react'
 import { api } from './api'
 import { isActiveContextOperation, isActiveTurn } from './agent-execution'
 import type { TurnFile } from './agent-turn-files'
@@ -7,6 +7,9 @@ import { TooltipButton } from './tooltip'
 import { useReplyPlayback, type ReplyReveal } from './reply-playback'
 import { usePreferences } from './preferences'
 import { ToolOutput } from './diff-code'
+import { DownloadFileButton } from './file-preview'
+import { ClaraReactionPicker, type ClaraReactionProps } from './clara-reactions'
+import { MessageSpeechButton, type MessageSpeechAction } from './message-speech-button'
 import { QuestionHistory } from './agent-questions'
 import { isQuestionEvent, readQuestionResolution } from './question-events'
 import {
@@ -398,15 +401,17 @@ export function CopyAction({ text, label, tooltip, report }: {text: string; labe
   }}><CopyIcon /></TooltipButton>
 }
 
-function MessageActionMenu({ label, tooltip, menuLabel, icon, alignEnd, pressed, busy, focusFirst, className, children }: {
+function MessageActionMenu({ label, tooltip, menuLabel, icon, alignEnd, pressed, busy, focusFirst, triggerRef, onOpen, className, children }: {
   label: string; tooltip?: string; menuLabel: string; icon: ReactNode; alignEnd?: boolean
   pressed?: boolean; busy?: boolean; focusFirst?: boolean; className?: string
+  triggerRef?: RefObject<HTMLButtonElement | null>; onOpen?: () => void
   children: (close: (restoreFocus?: boolean) => void) => ReactNode
 }) {
   const [menu, setMenu] = useState(false)
   const id = useId()
   const anchor = useRef<HTMLDivElement>(null)
-  const trigger = useRef<HTMLButtonElement>(null)
+  const defaultTrigger = useRef<HTMLButtonElement>(null)
+  const trigger = triggerRef ?? defaultTrigger
   const popup = useRef<HTMLDivElement>(null)
   function close(restoreFocus = false) {
     setMenu(false)
@@ -440,7 +445,7 @@ function MessageActionMenu({ label, tooltip, menuLabel, icon, alignEnd, pressed,
       }
     }
     position()
-    if (focusFirst) panel.querySelector('button')?.focus({preventScroll: true})
+    if (focusFirst) panel.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus({preventScroll: true})
     const observer = new IntersectionObserver(([entry]) => { if (!entry.isIntersecting) setMenu(false) })
     observer.observe(button)
     document.addEventListener('pointerdown', outside)
@@ -459,13 +464,17 @@ function MessageActionMenu({ label, tooltip, menuLabel, icon, alignEnd, pressed,
       viewport?.removeEventListener('resize', position)
       viewport?.removeEventListener('scroll', position)
     }
-  }, [menu, alignEnd, focusFirst])
+  }, [menu, alignEnd, focusFirst, trigger])
   return <div ref={anchor} data-menu-open={menu || undefined} onBlur={event => {
     if (!event.currentTarget.contains(event.relatedTarget as Node | null)) close()
   }}>
     <TooltipButton ref={trigger} className="icon" label={label} tooltip={tooltip} side="above" aria-expanded={menu}
       aria-controls={menu ? id : undefined} aria-pressed={pressed} aria-disabled={busy || undefined}
-      onClick={() => {if (!busy) setMenu(!menu)}}>{icon}</TooltipButton>
+      onClick={() => {
+        if (busy) return
+        if (!menu) onOpen?.()
+        setMenu(!menu)
+      }}>{icon}</TooltipButton>
     {menu && <div id={id} className={className ? `message-menu ${className}` : 'message-menu'} ref={popup} popover="manual" role="group" aria-label={menuLabel}>
       <div className="message-menu-scroll">{children(close)}</div>
     </div>}
@@ -493,9 +502,9 @@ export function FeedbackAction({ value, busy, select }: FeedbackActionProps) {
   </MessageActionMenu>
 }
 
-export function MessageActions({ message, report, reply, branch, speechAction, feedback, regenerate, retrying }: {
-  message: ChatMessage; report: Report; reply?: () => void; branch?: () => void; speechAction?: ReactNode;
-  feedback?: FeedbackActionProps; regenerate?: () => void; retrying?: boolean
+export function MessageActions({ message, report, reply, branch, speech, reaction, feedback, regenerate, retrying, placement }: {
+  message: ChatMessage; report: Report; reply?: () => void; branch?: () => void; speech?: MessageSpeechAction
+  reaction?: ClaraReactionProps; feedback?: FeedbackActionProps; regenerate?: () => void; retrying?: boolean; placement: 'below' | 'side'
 }) {
   const sent = new Date(Number(message.createdAt))
   const pad = (value: number, width = 2) => String(value).padStart(width, '0')
@@ -503,19 +512,36 @@ export function MessageActions({ message, report, reply, branch, speechAction, f
   const time = [sent.getHours(), sent.getMinutes(), sent.getSeconds()].map(value => pad(value)).join(':')
   const mine = message.role === 'user' || message.role === 'channel' || message.role === 'clara'
   const assistant = message.role === 'assistant'
+  const attachment = message.attachment
+  const side = placement === 'side'
+  const moreFirst = side && mine
+  const moreTrigger = useRef<HTMLButtonElement>(null)
   const text = message.proposal ? [message.proposal.before, message.proposal.markdown, message.proposal.after].filter(Boolean).join('\n\n') : message.text
-  return <div className="message-footer">
-    {text && message.role !== 'attachment' && <CopyAction text={text} label="复制消息" tooltip={assistant ? '复制回复' : undefined} report={report} />}
-    {assistant && !message.proposal && feedback && <FeedbackAction {...feedback} />}
-    {speechAction}
-    <MessageActionMenu label="消息更多操作" tooltip="更多" menuLabel="消息操作" icon={<DotsIcon />} alignEnd={mine}>
-      {close => <>
-        <time dateTime={sent.toISOString()}>{date} {time}</time>
-        {regenerate && <button type="button" className="nav-row" disabled={retrying} onClick={() => {close(); regenerate()}}><RegenerateIcon />重新生成回复</button>}
-        {reply && <button type="button" className="nav-row" onClick={() => {close(); reply()}}><ReplyIcon />引用回复</button>}
-        {branch && <button type="button" className="nav-row" onClick={() => {close(); branch()}}><BranchIcon />分支到新聊天</button>}
-      </>}
-    </MessageActionMenu>
+  const more = <MessageActionMenu label="消息更多操作" tooltip="更多" menuLabel="消息操作" icon={<DotsIcon />} alignEnd={mine}
+    triggerRef={moreTrigger} onOpen={() => {if (reaction?.open) reaction.onOpenChange(false)}} focusFirst={side || !!attachment}>
+    {close => <>
+      <time dateTime={sent.toISOString()}>{date} {time}</time>
+      {!attachment && regenerate && <button type="button" className="nav-row" disabled={retrying} onClick={() => {close(); regenerate()}}><RegenerateIcon />重新生成回复</button>}
+      {reply && <button type="button" className="nav-row" onClick={() => {close(side || !!attachment); reply()}}><ReplyIcon />引用回复</button>}
+      {side && speech && !attachment && <MessageSpeechButton inMenu phase={speech.phase} onClick={() => {close(true); speech.onClick()}} />}
+      {side && reaction && <button type="button" className="nav-row" aria-haspopup="dialog" disabled={reaction.disabled} onClick={() => {
+        close()
+        reaction.onOpenChange(true)
+      }}><FaceSlightlySmilingPlus aria-hidden="true" />添加表情</button>}
+      {!attachment && branch && <button type="button" className="nav-row" onClick={() => {close(); branch()}}><BranchIcon />分支到新聊天</button>}
+    </>}
+  </MessageActionMenu>
+
+  return <div className="message-footer" data-placement={placement}
+    data-reaction-open={reaction?.open || undefined}
+    data-speech-active={side && !!speech && speech.phase !== 'idle' || undefined}>
+    {moreFirst && more}
+    {attachment ? <DownloadFileButton file={attachment} report={report} /> :
+      text && <CopyAction text={text} label="复制消息" tooltip={assistant ? '复制回复' : undefined} report={report} />}
+    {!side && !attachment && assistant && !message.proposal && feedback && <FeedbackAction {...feedback} />}
+    {!side && !attachment && speech && <MessageSpeechButton {...speech} />}
+    {!moreFirst && more}
+    {side && reaction?.open && <ClaraReactionPicker messageId={message.id} anchor={moreTrigger} {...reaction} />}
   </div>
 }
 

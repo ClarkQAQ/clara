@@ -19,6 +19,7 @@ const (
 	previewUnknown = "application/octet-stream"
 	previewDOCX    = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 	previewXLSX    = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+	previewPPTX    = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
 )
 
 func (s *Server) detectPreviewType(ctx context.Context, content blob.DownloadContent) (string, error) {
@@ -88,6 +89,8 @@ func previewFileType(name string, prefix []byte, complete bool) string {
 			return previewDOCX
 		case ".xlsx":
 			return previewXLSX
+		case ".pptx":
+			return previewPPTX
 		}
 	}
 	if previewText(prefix, complete) {

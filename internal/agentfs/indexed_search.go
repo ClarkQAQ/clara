@@ -86,7 +86,7 @@ func searchTextLimit(text string, limit int) string {
 type searchCursor struct {
 	Key    string `json:"key"`
 	Cursor string `json:"cursor"`
-	Wiki   bool   `json:"wiki"`
+	Source int    `json:"source"`
 }
 
 func (n Namespace) search(ctx context.Context, name, query, cursor string, limit int) (blob.SearchPage, error) {
@@ -98,47 +98,66 @@ func (n Namespace) search(ctx context.Context, name, query, cursor string, limit
 	if err != nil {
 		return blob.SearchPage{}, err
 	}
-	if err := n.checkConversationFile(ctx, entry); err != nil {
-		return blob.SearchPage{}, err
+	type searchSource func(string, int) (blob.SearchPage, error)
+	var sources []searchSource
+	var roots []blob.SearchRoot
+	var wikiPath, conversationPath, conversationID string
+	if entry.scope == blob.ConversationFiles {
+		conversationPath = entry.virtual
+	} else {
+		roots, wikiPath, err = n.searchRoots(ctx, entry)
+		if err != nil {
+			return blob.SearchPage{}, err
+		}
+		if n.ConversationFiles != nil && (entry.virtual == "/" || entry.virtual == MountRoot) {
+			conversationPath = blob.ConversationFileRoot
+		}
 	}
-	roots, wikiPath, err := n.searchRoots(ctx, entry)
-	if err != nil {
-		return blob.SearchPage{}, err
+	if len(roots) > 0 {
+		sources = append(sources, func(cursor string, limit int) (blob.SearchPage, error) {
+			return n.Store.SearchNodes(ctx, n.Account, roots, query, cursor, limit)
+		})
 	}
-	key := fmt.Sprintf("%x", sha256.Sum256([]byte(n.Account+"\x00"+n.Root+"\x00"+entry.virtual+"\x00"+query)))
-	position := searchCursor{Key: key, Wiki: len(roots) == 0 && wikiPath != ""}
+	if conversationPath != "" && n.ConversationFiles != nil && n.ConversationFiles.Search != nil {
+		conversationID = n.ConversationFiles.ConversationID
+		sources = append(sources, func(cursor string, limit int) (blob.SearchPage, error) {
+			return n.ConversationFiles.Search(ctx, conversationPath, query, cursor, limit)
+		})
+	}
+	if wikiPath != "" {
+		sources = append(sources, func(cursor string, limit int) (blob.SearchPage, error) {
+			result, err := n.Wiki.StorageSearch(ctx, n.Account, wikiPath, query, cursor, limit)
+			for i := range result.Hits {
+				result.Hits[i].Entry.Path = path.Join(WikiRoot, result.Hits[i].Entry.Path)
+			}
+			return result, err
+		})
+	}
+	key := fmt.Sprintf("%x", sha256.Sum256([]byte(strings.Join([]string{n.Account, n.Root, entry.virtual, conversationID, query}, "\x00"))))
+	position := searchCursor{Key: key}
 	if cursor != "" {
 		if len(cursor) > 32<<10 {
 			return blob.SearchPage{}, fs.ErrInvalid
 		}
 		data, err := base64.RawURLEncoding.DecodeString(cursor)
-		if err != nil || json.Unmarshal(data, &position) != nil || position.Key != key ||
-			position.Wiki && wikiPath == "" || !position.Wiki && len(roots) == 0 {
+		if err != nil || json.Unmarshal(data, &position) != nil || position.Key != key || position.Source < 0 || position.Source >= len(sources) {
 			return blob.SearchPage{}, fs.ErrInvalid
 		}
 	}
 	var result blob.SearchPage
-	if !position.Wiki && len(roots) > 0 {
-		result, err = n.Store.SearchNodes(ctx, n.Account, roots, query, position.Cursor, limit)
+	for position.Source < len(sources) && len(result.Hits) < limit {
+		page, err := sources[position.Source](position.Cursor, limit-len(result.Hits))
 		if err != nil {
 			return blob.SearchPage{}, err
 		}
-		position.Cursor = result.NextCursor
-		position.Wiki = result.NextCursor == "" && wikiPath != ""
-	}
-	if position.Wiki && len(result.Hits) < limit {
-		wiki, err := n.Wiki.StorageSearch(ctx, n.Account, wikiPath, query, position.Cursor, limit-len(result.Hits))
-		if err != nil {
-			return blob.SearchPage{}, err
+		result.Hits = append(result.Hits, page.Hits...)
+		position.Cursor = page.NextCursor
+		if position.Cursor != "" {
+			break
 		}
-		for i := range wiki.Hits {
-			wiki.Hits[i].Entry.Path = path.Join(WikiRoot, wiki.Hits[i].Entry.Path)
-		}
-		result.Hits = append(result.Hits, wiki.Hits...)
-		position.Cursor, position.Wiki = wiki.NextCursor, wiki.NextCursor != ""
+		position.Source++
 	}
-	result.NextCursor = ""
-	if position.Wiki || position.Cursor != "" {
+	if position.Source < len(sources) {
 		data, err := json.Marshal(position)
 		if err != nil {
 			return blob.SearchPage{}, err
@@ -184,7 +203,11 @@ func (n Namespace) searchRoots(ctx context.Context, entry mountEntry) ([]blob.Se
 	if !entry.synthetic {
 		return []blob.SearchRoot{start(entry.scope, entry.physical, entry.virtual)}, "", nil
 	}
-	roots := []blob.SearchRoot{start(blob.Space, path.Join("/", n.Root), SpaceRoot)}
+	fileRoot := start(blob.Space, path.Join("/", n.Root), SpaceRoot)
+	if n.Root != "" && n.ProjectID != "" {
+		fileRoot = start(blob.Space, "/", AccountLibraryRoot)
+	}
+	roots := []blob.SearchRoot{fileRoot}
 	if n.hasAccountMounts() {
 		for _, mount := range accountMounts {
 			if n.allows(mount) {

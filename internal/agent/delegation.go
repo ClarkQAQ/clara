@@ -221,25 +221,19 @@ func cancelDelegations(ctx context.Context, store *entstore.Store, tx *ent.Tx, c
 }
 
 func turnAttachments(ctx context.Context, tx *ent.Tx, turn string) ([]MessageAttachment, error) {
-	rows, err := tx.Message.Query().Where(message.TurnIDEQ(turn), message.RoleIn("attachment", "assistant")).
+	rows, err := tx.Message.Query().Where(message.TurnIDEQ(turn), message.RoleEQ("assistant"), message.AttachmentNotNil()).
 		Order(message.ByID()).All(ctx)
 	if err != nil {
 		return nil, err
 	}
 	var result []MessageAttachment
 	for _, row := range rows {
-		if row.Role == "attachment" {
-			var file MessageAttachment
-			if err := json.Unmarshal([]byte(row.Body), &file); err != nil {
-				return nil, err
-			}
-			result = append(result, file)
-		} else {
-			var files []MessageAttachment
-			if err := json.Unmarshal(row.Attachments, &files); err != nil {
-				return nil, err
-			}
-			result = append(result, files...)
+		file, err := MessageFile(row)
+		if err != nil {
+			return nil, err
+		}
+		if file != nil {
+			result = append(result, *file)
 		}
 	}
 	return result, nil

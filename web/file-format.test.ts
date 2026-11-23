@@ -1,20 +1,16 @@
 import { expect, test } from 'bun:test'
-import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
-import { readSheetCell, readSpreadsheet, readWordFile } from './src/file-format-office'
+import { strToU8, unzipSync, zipSync } from 'fflate'
+import ExcelJS from 'exceljs'
+import { inspectOfficeFile } from './src/file-format-office-guard'
+import { isEditableCell, readSpreadsheet, spreadsheetCellText } from './src/file-format-spreadsheet'
 import { readDelimitedFile, readTextFile, tableCellKey } from './src/file-format-text'
 
 const utf8 = new TextEncoder()
-const wordNS = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'
-const sheetNS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main'
-const officeRelationships = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships'
-const zipRelationships = 'http://schemas.openxmlformats.org/package/2006/relationships'
+const contentTypes = '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>'
 
-function archive(entries: Record<string, string>) {
-  return new Blob([zipSync(Object.fromEntries(Object.entries(entries).map(([name, data]) => [name, strToU8(data)])))]).arrayBuffer()
-}
-
-async function unzipText(blob: Blob, path: string) {
-  return strFromU8(unzipSync(new Uint8Array(await blob.arrayBuffer()))[path])
+function archive(entries: Record<string, string | Uint8Array>) {
+  return new Blob([zipSync(Object.fromEntries(Object.entries({'[Content_Types].xml': contentTypes, ...entries})
+    .map(([name, data]) => [name, typeof data === 'string' ? strToU8(data) : data])))]).arrayBuffer()
 }
 
 test('text editing retains the UTF-8 BOM and Windows line endings', async () => {
@@ -46,85 +42,68 @@ test('TSV maintains the tab separator and preserves a field containing tabs', as
   expect(await result.text()).toBe('一\t"含\t制表符"\n三\t四')
 })
 
-test('Word edits keep unchanged Unicode text in its original styled run and preserve other parts', async () => {
-  const name = 'word/document.xml'
-  const input = await archive({[name]: `<w:document xmlns:w="${wordNS}"><w:body><w:p>
-    <w:r><w:rPr><w:b/></w:rPr><w:t>甲😀乙</w:t></w:r><w:r><w:t>丙丁</w:t></w:r></w:p>
-    <w:p><w:r><w:br/><w:t>另一个段落</w:t></w:r></w:p><w:p/>
-  </w:body></w:document>`, 'word/styles.xml': '<styles unchanged="1"/>', 'word/media/fixture.bin': '保留'})
-  const file = readWordFile(input)
-  expect(file.blocks[0]).toMatchObject({editable: true, runs: [{text: '甲😀乙', bold: true}, {text: '丙丁', bold: false}]})
-  expect(file.blocks[1]).toMatchObject({editable: false})
-  expect(() => file.save(new Map([[1, '覆盖']]))).toThrow('无法保存此 Word 段落')
-  const changed = file.save(new Map([[0, '新甲😀乙丙丁'], [2, ' 空白段落 ']]))
-  const saved = await unzipText(changed, name)
-  expect(saved).toContain('<w:rPr><w:b/></w:rPr><w:t>新甲😀乙</w:t>')
-  expect(saved).toContain('<w:t>丙丁</w:t>')
-  expect(saved).toContain('<w:t xml:space="preserve"> 空白段落 </w:t>')
-  expect(await unzipText(changed, 'word/styles.xml')).toBe('<styles unchanged="1"/>')
-  expect(await unzipText(changed, 'word/media/fixture.bin')).toBe('保留')
-  expect(await unzipText(file.save(new Map([[0, '甲😀乙丙戊']])), name)).toContain('<w:t>甲😀乙</w:t>')
+
+async function workbookFixture() {
+  const workbook = new ExcelJS.Workbook()
+  const sheet = workbook.addWorksheet('库存')
+  sheet.getCell('A1').value = 5
+  sheet.getCell('A1').font = {bold: true, color: {argb: 'FF127335'}}
+  sheet.getCell('B1').value = {formula: 'SUM(A1,5)', result: 10}
+  sheet.mergeCells('A3:B3')
+  sheet.getCell('A3').value = '合并单元格'
+  workbook.addWorksheet('空表')
+  workbook.addWorksheet('隐藏', {state: 'veryHidden'}).getCell('A1').value = '保留'
+  return workbook.xlsx.writeBuffer()
+}
+
+test('ExcelJS preserves formulas, worksheet visibility, blank sheets and cell styling', async () => {
+  const input = await workbookFixture()
+  const file = await readSpreadsheet(input)
+  expect(file.readOnly).toBe(false)
+  expect(file.sheets.map(sheet => sheet.name)).toEqual(['库存', '空表'])
+  const [sheet] = file.sheets
+  expect(spreadsheetCellText(sheet, 1, 2)).toBe('10')
+  expect(isEditableCell(sheet, 1, 2)).toBe(false)
+  expect(isEditableCell(sheet, 3, 1)).toBe(true)
+  expect(isEditableCell(sheet, 3, 2)).toBe(false)
+  await expect(file.save([{sheet: sheet.id, row: 1, column: 2, text: '禁止修改'}])).rejects.toThrow('无法保存此单元格')
+  const output = await file.save([{sheet: sheet.id, row: 1, column: 1, text: '42'}])
+  const workbook = new ExcelJS.Workbook()
+  await workbook.xlsx.load(await output.arrayBuffer())
+  expect(workbook.getWorksheet('库存')?.getCell('A1')).toMatchObject({value: 42, font: {bold: true, color: {argb: 'FF127335'}}})
+  expect(workbook.getWorksheet('库存')?.getCell('B1').value).toMatchObject({formula: 'SUM(A1,5)', result: 10})
+  expect(workbook.getWorksheet('隐藏')?.state).toBe('veryHidden')
+  expect(workbook.getWorksheet('空表')).toBeDefined()
+  expect(spreadsheetCellText(sheet, 1, 1)).toBe('5')
 })
 
-test('Excel value edits preserve formulas, hidden sheets, rich strings and untouched workbook parts', async () => {
-  const hidden = `<worksheet xmlns="${sheetNS}"><sheetData><row r="1"><c r="A1"><v>99</v></c></row></sheetData></worksheet>`
-  const strings = `<sst xmlns="${sheetNS}"><si><t>普通</t></si><si><r><t>富</t></r><r><t>文本</t></r></si></sst>`
-  const input = await archive({
-    'xl/workbook.xml': `<workbook xmlns="${sheetNS}" xmlns:r="${officeRelationships}"><sheets>
-      <sheet name="第一页" sheetId="1" r:id="r1"/><sheet name="隐藏" sheetId="2" state="hidden" r:id="r2"/>
-      </sheets><calcPr calcId="10" fullCalcOnLoad="0"/></workbook>`,
-    'xl/_rels/workbook.xml.rels': `<Relationships xmlns="${zipRelationships}">
-      <Relationship Id="r1" Type="${officeRelationships}/worksheet" Target="worksheets/sheet1.xml"/>
-      <Relationship Id="r2" Type="${officeRelationships}/worksheet" Target="/xl/worksheets/sheet2.xml"/>
-      <Relationship Id="r3" Type="${officeRelationships}/sharedStrings" Target="sharedStrings.xml"/>
-      </Relationships>`,
-    'xl/sharedStrings.xml': strings,
-    'xl/worksheets/sheet1.xml': `<worksheet xmlns="${sheetNS}"><sheetData>
-      <row r="1"><c r="A1" s="4" t="s"><v>0</v></c><c r="B1"><f>SUM(C1)</f><v>5</v></c>
-      <c r="C1"><v>5</v></c><c r="D1" t="s"><v>1</v></c><c r="E1"><f t="array" ref="E1:E3">A1:A3</f><v>1</v></c></row>
-      <row r="2"><c r="A2" t="inlineStr"><is><t>合并</t></is></c><c r="E2"><v>2</v></c></row>
-      </sheetData><mergeCells><mergeCell ref="A2:B2"/></mergeCells></worksheet>`,
-    'xl/worksheets/sheet2.xml': hidden,
-  })
-  const file = readSpreadsheet(input)
-  expect(file.sheets.map(sheet => sheet.name)).toEqual(['第一页'])
-  expect(readSheetCell(file.sheets[0], 0, 1)).toEqual({text: '5', formula: 'SUM(C1)', editable: false})
-  expect(readSheetCell(file.sheets[0], 0, 3)).toMatchObject({text: '富文本', editable: false})
-  expect(readSheetCell(file.sheets[0], 1, 0).editable).toBe(true)
-  expect(readSheetCell(file.sheets[0], 1, 1).editable).toBe(false)
-  expect(readSheetCell(file.sheets[0], 1, 4).editable).toBe(false)
-  expect(readSheetCell(file.sheets[0], 2, 4).editable).toBe(false)
-  expect(() => file.save(new Map([[0, new Map([['2:4', '99']])]]))).toThrow('无法保存此单元格')
-
-  const updated = file.save(new Map([[0, new Map([['0:0', ' 新值 '], ['0:2', '42'], ['2:0', '编号001']])]]))
-  const sheet = await unzipText(updated, 'xl/worksheets/sheet1.xml')
-  expect(sheet).toContain('<c r="A1" s="4" t="inlineStr"><is><t xml:space="preserve"> 新值 </t></is></c>')
-  expect(sheet).toContain('<c r="C1"><v>42</v></c>')
-  expect(sheet).toContain('<f>SUM(C1)</f><v>5</v>')
-  expect(sheet).toContain('<f t="array" ref="E1:E3">A1:A3</f>')
-  expect(await unzipText(updated, 'xl/workbook.xml')).toContain('fullCalcOnLoad="1"')
-  expect(await unzipText(updated, 'xl/worksheets/sheet2.xml')).toBe(hidden)
-  expect(await unzipText(updated, 'xl/sharedStrings.xml')).toBe(strings)
-  const saved = readSpreadsheet(await updated.arrayBuffer()).sheets[0]
-  expect(readSheetCell(saved, 2, 0).text).toBe('编号001')
+test('workbooks with unsupported package parts can be previewed but cannot be overwritten', async () => {
+  const initial = unzipSync(new Uint8Array(await workbookFixture()))
+  const input = await archive({...initial, 'xl/charts/chart1.xml': '<chart/>'})
+  const file = await readSpreadsheet(input)
+  expect(file.readOnly).toBe(true)
+  expect(spreadsheetCellText(file.sheets[0], 1, 1)).toBe('5')
+  await expect(file.save([{sheet: file.sheets[0].id, row: 1, column: 1, text: '42'}])).rejects.toThrow('此工作簿只能预览')
 })
 
-test('Office parsing refuses unsafe archives and XML declarations', async () => {
+test('signed and write-protected documents stay read-only', async () => {
+  const word = '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"/>'
+  const settings = '<w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:documentProtection w:enforcement="1"/></w:settings>'
+  const docx = await archive({'word/document.xml': word, 'word/settings.xml': settings})
+  expect(inspectOfficeFile(docx, 'docx').readOnly).toBe(true)
+  const pptx = await archive({'ppt/presentation.xml': '<p:presentation xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"/>',
+    '_xmlsignatures/sig1.xml': '<Signature/>'})
+  expect(inspectOfficeFile(pptx, 'pptx').readOnly).toBe(true)
+  const emptyFolders = await archive({'ppt/presentation.xml': '<presentation/>', 'ppt/embeddings/': '', '_xmlsignatures/': ''})
+  expect(inspectOfficeFile(emptyFolders, 'pptx').readOnly).toBe(false)
+})
+
+test('Office archive limits reject unsafe entries, entity declarations, and excessive spreadsheet ranges', async () => {
   const traversal = await archive({'../word/document.xml': '<root/>'})
-  expect(() => readWordFile(traversal)).toThrow('Office 文件目录无效')
+  expect(() => inspectOfficeFile(traversal, 'docx')).toThrow('Office 文件目录无效')
   const entity = await archive({'word/document.xml': '<!DOCTYPE x [<!ENTITY a "content">]><document/>'})
-  expect(() => readWordFile(entity)).toThrow('不受支持的 XML 声明')
-})
-
-test('Word documents with editing protection or digital signatures stay readable and cannot be saved', async () => {
-  const document = `<w:document xmlns:w="${wordNS}"><w:body><w:p><w:r><w:t>只读内容</w:t></w:r></w:p></w:body></w:document>`
-  const restrictions: Record<string, string>[] = [
-    {'word/settings.xml': `<w:settings xmlns:w="${wordNS}"><w:documentProtection w:enforcement="1" w:edit="readOnly"/></w:settings>`},
-    {'_xmlsignatures/sig1.xml': '<Signature/>'},
-  ]
-  for (const entries of restrictions) {
-    const file = readWordFile(await archive({'word/document.xml': document, ...entries}))
-    expect(file.blocks[0]).toMatchObject({editable: false, runs: [{text: '只读内容'}]})
-    expect(() => file.save(new Map([[0, '修改']]))).toThrow('无法保存此 Word 段落')
-  }
+  expect(() => inspectOfficeFile(entity, 'docx')).toThrow('不受支持的 XML 声明')
+  const limit = await archive({'xl/workbook.xml': '<workbook/>', 'xl/worksheets/sheet1.xml':
+    '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><mergeCells><mergeCell ref="A1:XFD1048576"/></mergeCells></worksheet>'})
+  expect(() => inspectOfficeFile(limit, 'xlsx')).toThrow('Excel 表格超出预览范围')
 })

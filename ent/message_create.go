@@ -77,6 +77,26 @@ func (_c *MessageCreate) SetAttachments(v jsontext.Value) *MessageCreate {
 	return _c
 }
 
+// SetAttachment sets the "attachment" field.
+func (_c *MessageCreate) SetAttachment(v jsontext.Value) *MessageCreate {
+	_c.mutation.SetAttachment(v)
+	return _c
+}
+
+// SetSendKey sets the "send_key" field.
+func (_c *MessageCreate) SetSendKey(v string) *MessageCreate {
+	_c.mutation.SetSendKey(v)
+	return _c
+}
+
+// SetNillableSendKey sets the "send_key" field if the given value is not nil.
+func (_c *MessageCreate) SetNillableSendKey(v *string) *MessageCreate {
+	if v != nil {
+		_c.SetSendKey(*v)
+	}
+	return _c
+}
+
 // SetKnowledgeReferences sets the "knowledge_references" field.
 func (_c *MessageCreate) SetKnowledgeReferences(v jsontext.Value) *MessageCreate {
 	_c.mutation.SetKnowledgeReferences(v)
@@ -371,6 +391,10 @@ func (_c *MessageCreate) defaults() {
 		v := message.DefaultAttachments
 		_c.mutation.SetAttachments(v)
 	}
+	if _, ok := _c.mutation.SendKey(); !ok {
+		v := message.DefaultSendKey
+		_c.mutation.SetSendKey(v)
+	}
 	if _, ok := _c.mutation.KnowledgeReferences(); !ok {
 		v := message.DefaultKnowledgeReferences
 		_c.mutation.SetKnowledgeReferences(v)
@@ -447,6 +471,9 @@ func (_c *MessageCreate) check() error {
 	}
 	if _, ok := _c.mutation.Attachments(); !ok {
 		return &ValidationError{Name: "attachments", err: errors.New(`ent: missing required field "Message.attachments"`)}
+	}
+	if _, ok := _c.mutation.SendKey(); !ok {
+		return &ValidationError{Name: "send_key", err: errors.New(`ent: missing required field "Message.send_key"`)}
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "Message.created_at"`)}
@@ -543,6 +570,14 @@ func (_c *MessageCreate) createSpec() (*Message, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Attachments(); ok {
 		_spec.SetField(message.FieldAttachments, field.TypeJSON, value)
 		_node.Attachments = value
+	}
+	if value, ok := _c.mutation.Attachment(); ok {
+		_spec.SetField(message.FieldAttachment, field.TypeJSON, value)
+		_node.Attachment = value
+	}
+	if value, ok := _c.mutation.SendKey(); ok {
+		_spec.SetField(message.FieldSendKey, field.TypeString, value)
+		_node.SendKey = value
 	}
 	if value, ok := _c.mutation.KnowledgeReferences(); ok {
 		_spec.SetField(message.FieldKnowledgeReferences, field.TypeJSON, value)
@@ -814,6 +849,36 @@ func (u *MessageUpsert) SetAttachments(v jsontext.Value) *MessageUpsert {
 // UpdateAttachments sets the "attachments" field to the value that was provided on create.
 func (u *MessageUpsert) UpdateAttachments() *MessageUpsert {
 	u.SetExcluded(message.FieldAttachments)
+	return u
+}
+
+// SetAttachment sets the "attachment" field.
+func (u *MessageUpsert) SetAttachment(v jsontext.Value) *MessageUpsert {
+	u.Set(message.FieldAttachment, v)
+	return u
+}
+
+// UpdateAttachment sets the "attachment" field to the value that was provided on create.
+func (u *MessageUpsert) UpdateAttachment() *MessageUpsert {
+	u.SetExcluded(message.FieldAttachment)
+	return u
+}
+
+// ClearAttachment clears the value of the "attachment" field.
+func (u *MessageUpsert) ClearAttachment() *MessageUpsert {
+	u.SetNull(message.FieldAttachment)
+	return u
+}
+
+// SetSendKey sets the "send_key" field.
+func (u *MessageUpsert) SetSendKey(v string) *MessageUpsert {
+	u.Set(message.FieldSendKey, v)
+	return u
+}
+
+// UpdateSendKey sets the "send_key" field to the value that was provided on create.
+func (u *MessageUpsert) UpdateSendKey() *MessageUpsert {
+	u.SetExcluded(message.FieldSendKey)
 	return u
 }
 
@@ -1158,6 +1223,41 @@ func (u *MessageUpsertOne) SetAttachments(v jsontext.Value) *MessageUpsertOne {
 func (u *MessageUpsertOne) UpdateAttachments() *MessageUpsertOne {
 	return u.Update(func(s *MessageUpsert) {
 		s.UpdateAttachments()
+	})
+}
+
+// SetAttachment sets the "attachment" field.
+func (u *MessageUpsertOne) SetAttachment(v jsontext.Value) *MessageUpsertOne {
+	return u.Update(func(s *MessageUpsert) {
+		s.SetAttachment(v)
+	})
+}
+
+// UpdateAttachment sets the "attachment" field to the value that was provided on create.
+func (u *MessageUpsertOne) UpdateAttachment() *MessageUpsertOne {
+	return u.Update(func(s *MessageUpsert) {
+		s.UpdateAttachment()
+	})
+}
+
+// ClearAttachment clears the value of the "attachment" field.
+func (u *MessageUpsertOne) ClearAttachment() *MessageUpsertOne {
+	return u.Update(func(s *MessageUpsert) {
+		s.ClearAttachment()
+	})
+}
+
+// SetSendKey sets the "send_key" field.
+func (u *MessageUpsertOne) SetSendKey(v string) *MessageUpsertOne {
+	return u.Update(func(s *MessageUpsert) {
+		s.SetSendKey(v)
+	})
+}
+
+// UpdateSendKey sets the "send_key" field to the value that was provided on create.
+func (u *MessageUpsertOne) UpdateSendKey() *MessageUpsertOne {
+	return u.Update(func(s *MessageUpsert) {
+		s.UpdateSendKey()
 	})
 }
 
@@ -1701,6 +1801,41 @@ func (u *MessageUpsertBulk) SetAttachments(v jsontext.Value) *MessageUpsertBulk 
 func (u *MessageUpsertBulk) UpdateAttachments() *MessageUpsertBulk {
 	return u.Update(func(s *MessageUpsert) {
 		s.UpdateAttachments()
+	})
+}
+
+// SetAttachment sets the "attachment" field.
+func (u *MessageUpsertBulk) SetAttachment(v jsontext.Value) *MessageUpsertBulk {
+	return u.Update(func(s *MessageUpsert) {
+		s.SetAttachment(v)
+	})
+}
+
+// UpdateAttachment sets the "attachment" field to the value that was provided on create.
+func (u *MessageUpsertBulk) UpdateAttachment() *MessageUpsertBulk {
+	return u.Update(func(s *MessageUpsert) {
+		s.UpdateAttachment()
+	})
+}
+
+// ClearAttachment clears the value of the "attachment" field.
+func (u *MessageUpsertBulk) ClearAttachment() *MessageUpsertBulk {
+	return u.Update(func(s *MessageUpsert) {
+		s.ClearAttachment()
+	})
+}
+
+// SetSendKey sets the "send_key" field.
+func (u *MessageUpsertBulk) SetSendKey(v string) *MessageUpsertBulk {
+	return u.Update(func(s *MessageUpsert) {
+		s.SetSendKey(v)
+	})
+}
+
+// UpdateSendKey sets the "send_key" field to the value that was provided on create.
+func (u *MessageUpsertBulk) UpdateSendKey() *MessageUpsertBulk {
+	return u.Update(func(s *MessageUpsert) {
+		s.UpdateSendKey()
 	})
 }
 

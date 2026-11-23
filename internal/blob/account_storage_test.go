@@ -116,6 +116,13 @@ func TestPinnedSkillSurvivesPublisherUpdateUntilRevoked(t *testing.T) {
 	if err != nil || string(body) != "old helper" {
 		t.Fatalf("pinned script after update = %q, %v", body, err)
 	}
+	pinned, err := store.SharedSkillDownloadMetadata(ctx, "two", entry.ID, "/helper.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if body, err := store.ReadDownload(ctx, pinned); err != nil || string(body) != "old helper" {
+		t.Fatalf("pinned download after update = %q, %v", body, err)
+	}
 	if err := store.EnableSharedSkill(ctx, "two", entry.ID, second); err != nil {
 		t.Fatal(err)
 	}
@@ -128,6 +135,9 @@ func TestPinnedSkillSurvivesPublisherUpdateUntilRevoked(t *testing.T) {
 	}
 	if _, _, err := store.SharedSkillReadVersion(ctx, "two", entry.ID, "/helper.txt"); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("revoked skill = %v", err)
+	}
+	if _, err := store.SharedSkillDownloadMetadata(ctx, "two", entry.ID, "/helper.txt"); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("revoked skill download = %v", err)
 	}
 }
 

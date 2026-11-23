@@ -29,7 +29,9 @@ type WorkspaceOptions struct {
 }
 
 type ConversationFileAccess struct {
-	Authorize func(context.Context, string) error
+	ConversationID string
+	Resolve        func(context.Context, string) ([]blob.DownloadContent, error)
+	Search         func(context.Context, string, string, string, int) (blob.SearchPage, error)
 }
 
 type mountEntry struct {
@@ -46,6 +48,7 @@ type WikiStorage interface {
 	StorageStat(context.Context, string, string) (blob.Entry, error)
 	StorageList(context.Context, string, string) ([]blob.Entry, error)
 	StorageRead(context.Context, string, string) ([]byte, string, error)
+	StorageDownloadMetadata(context.Context, string, string) (blob.DownloadContent, error)
 	StorageWrite(context.Context, string, string, []byte, bool, bool, string, string) error
 	StorageMkdir(context.Context, string, string, bool) error
 	StorageRemove(context.Context, string, string, bool) error
@@ -68,8 +71,15 @@ func (n Namespace) lookup(name string) (mountEntry, error) {
 	}
 	name = virtualPath(n.Root, clean)
 	entry := mountEntry{virtual: name}
-	if n.ConversationFiles != nil && blob.IsConversationFilePath(name) {
-		entry.scope, entry.physical, entry.protected = blob.ConversationFiles, name, true
+	if n.ConversationFiles != nil {
+		directory := blob.IsConversationFileDirectory(name)
+		if directory || blob.IsConversationFilePath(name) {
+			entry.scope, entry.physical, entry.protected, entry.synthetic = blob.ConversationFiles, name, true, directory
+			return entry, nil
+		}
+	}
+	if n.Root != "" && n.ProjectID != "" && pathIn(name, AccountLibraryRoot) {
+		entry.physical, entry.protected = path.Join("/", strings.TrimPrefix(name, AccountLibraryRoot)), true
 		return entry, nil
 	}
 	if physical, ok := StoragePath(n.Root, name); ok {
@@ -166,8 +176,8 @@ func (n Namespace) Stat(ctx context.Context, name string) (blob.Entry, error) {
 	if err != nil {
 		return blob.Entry{}, err
 	}
-	if err := n.checkConversationFile(ctx, entry); err != nil {
-		return blob.Entry{}, err
+	if entry.scope == blob.ConversationFiles {
+		return n.statConversationFile(ctx, entry)
 	}
 	if entry.synthetic || entry.virtual == SpaceRoot {
 		return blob.Entry{Path: entry.virtual, Mode: fs.ModeDir | 0755}, nil
@@ -184,6 +194,9 @@ func (n Namespace) Stat(ctx context.Context, name string) (blob.Entry, error) {
 		item, err = n.storage(entry).Stat(ctx, n.Account, entry.physical)
 	}
 	item.Path = entry.virtual
+	if pathIn(entry.virtual, AccountLibraryRoot) {
+		item.Mode &^= 0222
+	}
 	if err == nil && entry.sensitive() {
 		observeAccess(ctx, item.Path, item.ID)
 	}
@@ -195,19 +208,25 @@ func (n Namespace) List(ctx context.Context, name string) ([]blob.Entry, error) 
 	if err != nil {
 		return nil, err
 	}
-	if err := n.checkConversationFile(ctx, entry); err != nil {
-		return nil, err
+	if entry.scope == blob.ConversationFiles {
+		return n.listConversationFiles(ctx, entry)
 	}
 	if entry.synthetic {
 		children := []string{MountRoot}
 		switch entry.virtual {
 		case MountRoot:
 			children = []string{SpaceRoot}
+			if n.ConversationFiles != nil {
+				children = append(children, blob.ConversationFileRoot)
+			}
 			if n.Wiki != nil {
 				children = append(children, WikiRoot)
 			}
 			if n.ProjectID != "" {
 				children = append(children, ProjectInstructionsRoot)
+				if n.Root != "" {
+					children = append(children, AccountLibraryRoot)
+				}
 			}
 			if n.hasAccountMounts() {
 				children = append(children, SharedRoot, SharedSkillsRoot)
@@ -256,6 +275,9 @@ func (n Namespace) List(ctx context.Context, name string) ([]blob.Entry, error) 
 	}
 	for i := range items {
 		items[i].Path = path.Join(entry.virtual, path.Base(items[i].Path))
+		if pathIn(entry.virtual, AccountLibraryRoot) {
+			items[i].Mode &^= 0222
+		}
 		if entry.sensitive() {
 			observeAccess(ctx, items[i].Path, items[i].ID)
 		}
@@ -273,10 +295,20 @@ func (n Namespace) readVersion(ctx context.Context, name string) ([]byte, string
 	if err != nil {
 		return nil, "", err
 	}
-	if err := n.checkConversationFile(ctx, entry); err != nil {
-		return nil, "", err
+	if entry.scope == blob.ConversationFiles && !entry.synthetic {
+		content, err := n.ConversationFile(ctx, entry.virtual)
+		if err != nil {
+			return nil, "", err
+		}
+		body, err := n.Store.ReadDownload(ctx, content)
+		return body, "", err
 	}
 	if entry.synthetic {
+		if entry.scope == blob.ConversationFiles {
+			if _, err := n.statConversationFile(ctx, entry); err != nil {
+				return nil, "", err
+			}
+		}
 		return nil, "", fs.ErrInvalid
 	}
 	if entry.sensitive() && hasAccessObserver(ctx) {
@@ -297,13 +329,6 @@ func (n Namespace) readVersion(ctx context.Context, name string) ([]byte, string
 		revision = ""
 	}
 	return body, revision, err
-}
-
-func (n Namespace) checkConversationFile(ctx context.Context, entry mountEntry) error {
-	if entry.scope == blob.ConversationFiles {
-		return n.ConversationFiles.Authorize(ctx, entry.physical)
-	}
-	return nil
 }
 
 func (m mountEntry) tracksRevision() bool {
@@ -368,8 +393,22 @@ func (n Namespace) Mkdir(ctx context.Context, name string, mode fs.FileMode, par
 	if err != nil {
 		return err
 	}
+	if entry.scope == blob.ConversationFiles {
+		if parents && entry.synthetic {
+			if _, err := n.statConversationFile(ctx, entry); !errors.Is(err, fs.ErrNotExist) {
+				return err
+			}
+		}
+		return fs.ErrPermission
+	}
 	if entry.protected {
 		if parents && !entry.editable {
+			if pathIn(entry.virtual, AccountLibraryRoot) {
+				item, err := n.Stat(ctx, entry.virtual)
+				if err != nil || !item.Mode.IsDir() {
+					return fs.ErrPermission
+				}
+			}
 			return nil
 		}
 		return fs.ErrPermission

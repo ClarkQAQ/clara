@@ -6,24 +6,20 @@ import { conversationFaceState, readFaceReaction } from './src/conversation-face
 const running = create(TurnSchema, {id: 'current', state: 'running', startedAt: 10n})
 const base = {online: true, paused: false, organizing: false, turns: [running], events: [], running, queued: false}
 
-describe('会话头像语义', () => {
-  test('历史失败不覆盖新工作，未回答问题只属于当前运行', () => {
+describe('个人 Agent 头像语义', () => {
+  test('历史失败和工具活动不覆盖当前运行', () => {
     const failed = create(TurnSchema, {id: 'old', state: 'failed', startedAt: 1n})
-    const question = create(EventSchema, {turnId: 'old', kind: 'question', sequence: 1n})
-    expect(conversationFaceState({...base, turns: [failed, running], events: [question]})).toBe('thinking')
-    question.turnId = running.id
-    expect(conversationFaceState({...base, events: [question]})).toBe('waiting')
-    const answer = create(EventSchema, {turnId: running.id, kind: 'question.answered', sequence: 2n})
-    expect(conversationFaceState({...base, events: [question, answer]})).toBe('thinking')
+    const tool = create(EventSchema, {turnId: failed.id, kind: 'tool', sequence: 1n})
+    expect(conversationFaceState({...base, turns: [failed, running], events: [tool]})).toBe('thinking')
+    expect(conversationFaceState({...base, turns: [failed], running: undefined})).toBe('error')
   })
 
-  test('连接、暂停和待核对优先于工作，计划审批也等待用户', () => {
+  test('连接、暂停和待核对优先于工作', () => {
     const turn = create(TurnSchema, {...running, requiresConfirmation: true})
     const context = {...base, turns: [turn], running: turn, organizing: true}
     expect(conversationFaceState(context)).toBe('waiting')
     expect(conversationFaceState({...context, paused: true})).toBe('paused')
     expect(conversationFaceState({...context, paused: true, online: false})).toBe('connecting')
-    expect(conversationFaceState({...base, running: undefined, turns: [], awaitingPlan: true})).toBe('waiting')
   })
 
   test('流中工具完成后恢复思考，完成记录呈现空闲', () => {

@@ -101,7 +101,7 @@ func latestRetryTarget(ctx context.Context, client *ent.Client, conversation *en
 		return retryTarget{}, err
 	}
 	inputs, err := client.Message.Query().Where(message.ConversationIDEQ(conversation.ID), message.TurnIDEQ(""),
-		message.IDGT(boundary), message.IDLT(reply.ID), message.RoleIn("user", "channel", "clara")).
+		message.IDGT(boundary), message.IDLT(reply.ID), message.RoleIn("user", "channel", "clara"), message.SendKeyEQ("")).
 		Order(ent.Asc(message.FieldID)).All(ctx)
 	return retryTarget{reply: reply, input: inputs}, err
 }
@@ -142,12 +142,14 @@ func retryRunTarget(ctx context.Context, client *ent.Client, current *ent.Run) (
 }
 
 func conversationalMessage() predicate.Message {
-	return message.RoleIn("user", "assistant", "clara", "channel")
+	return message.And(message.SendKeyEQ(""), message.Or(message.RoleIn("user", "clara", "channel"),
+		message.And(message.RoleEQ("assistant"), message.AttachmentIsNil())))
 }
 
 func inheritedInputBoundary(ctx context.Context, client *ent.Client, reply *ent.Message) (int64, error) {
 	sequence, err := client.Message.Query().Where(message.ConversationIDEQ(reply.ConversationID), message.IDLT(reply.ID),
-		message.Or(message.RoleEQ("assistant"), message.TurnIDNEQ(""))).Order(ent.Desc(message.FieldID)).FirstID(ctx)
+		message.Or(message.And(message.RoleEQ("assistant"), message.AttachmentIsNil()), message.TurnIDNEQ(""))).
+		Order(ent.Desc(message.FieldID)).FirstID(ctx)
 	if ent.IsNotFound(err) {
 		return 0, nil
 	}
@@ -240,7 +242,8 @@ func (s *Service) Regenerate(ctx context.Context, account, conversation, turnID,
 			}
 		}
 		for _, input := range target.input {
-			if err := tx.Message.UpdateOneID(input.ID).SetTurnID(replacement).Exec(ctx); err != nil {
+			if err := tx.Message.Update().Where(message.ConversationIDEQ(conversation), messageBatchRows(input.Key)).
+				SetTurnID(replacement).Exec(ctx); err != nil {
 				return err
 			}
 			if err := addRunInput(ctx, tx, input, replacement, false); err != nil {
@@ -309,6 +312,10 @@ func retryHistory(ctx context.Context, tx *ent.Tx, conversation *ent.Conversatio
 	if err != nil {
 		return source, err
 	}
+	files, err := messageBatchFiles(ctx, tx.Client(), conversation.ID, rows...)
+	if err != nil {
+		return source, err
+	}
 	type historyRow struct {
 		message *ent.Message
 		body    string
@@ -320,7 +327,7 @@ func retryHistory(ctx context.Context, tx *ent.Tx, conversation *ent.Conversatio
 		if err != nil {
 			return source, err
 		}
-		bytes += len(body) + len(row.Attachments) + len(row.QuestionQuote)
+		bytes += len(body) + messageFilesSize(files[row.Key]) + len(row.QuestionQuote)
 		if bytes > 1<<20 && len(visible) > 0 {
 			break
 		}
@@ -331,10 +338,7 @@ func retryHistory(ctx context.Context, tx *ent.Tx, conversation *ent.Conversatio
 	for _, item := range visible {
 		row := item.message
 		header := messageHeader{id: row.Key, event: row.Role, channel: row.ChannelID, createdAt: row.CreatedAt}
-		value, err := visibleHistoryMessage(header, withQuestionQuote(item.body, row.QuestionQuote), string(row.Attachments), root)
-		if err != nil {
-			return source, err
-		}
+		value := visibleHistoryMessage(header, withQuestionQuote(item.body, row.QuestionQuote), files[row.Key], root)
 		source.history = append(source.history, value)
 	}
 	return source, nil
@@ -358,7 +362,8 @@ func discardRetryOutput(ctx context.Context, tx *ent.Tx, conversation string, ta
 			return err
 		}
 		filter := message.And(message.ConversationIDEQ(conversation), message.TurnIDEQ(""),
-			message.Or(message.IDEQ(target.reply.ID), message.And(message.RoleEQ("attachment"), message.IDGT(boundary))))
+			message.Or(message.IDEQ(target.reply.ID), message.And(message.IDGT(boundary),
+				message.Or(message.RoleEQ("attachment"), message.And(message.RoleEQ("assistant"), message.AttachmentNotNil())))))
 		if err := discardRetryMessages(ctx, tx, conversation, filter); err != nil {
 			return err
 		}

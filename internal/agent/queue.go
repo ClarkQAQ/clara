@@ -527,30 +527,26 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 
 // Older clients may retry a submission whose receipt predates the queue schema.
 func existingSubmission(ctx context.Context, tx *ent.Tx, message string, in SubmitInput, files []MessageAttachment) (string, bool, error) {
-	var turn, body, reply, raw string
 	existing, err := tx.Message.Query().Where(msg.KeyEQ(message)).Only(ctx)
-	if err == nil {
-		turn, body, reply, raw = existing.TurnID, existing.Body, existing.ReplyTo, string(existing.Attachments)
-	}
 	if ent.IsNotFound(err) {
 		return "", false, nil
 	}
 	if err != nil {
 		return "", false, err
 	}
-	var attachments []MessageAttachment
-	if err := json.Unmarshal([]byte(raw), &attachments); err != nil {
+	attachments, err := messageBatchFiles(ctx, tx.Client(), existing.ConversationID, existing)
+	if err != nil {
 		return "", true, err
 	}
 	knowledgeContext, err := DecodeKnowledgeContext(existing.KnowledgeContext)
 	if err != nil {
 		return "", true, err
 	}
-	if body != in.Text || reply != in.ReplyTo || !sameInputFiles(attachments, files) || in.Mode != "steer" || in.QueueAction != "" || len(in.KnowledgeReferences) != 0 || in.KnowledgeEdit ||
+	if existing.Body != in.Text || existing.ReplyTo != in.ReplyTo || !sameInputFiles(attachments[message], files) || in.Mode != "steer" || in.QueueAction != "" || len(in.KnowledgeReferences) != 0 || in.KnowledgeEdit ||
 		!bytes.Equal(encodeKnowledgeContext(knowledgeContext), encodeKnowledgeContext(in.KnowledgeContext)) {
 		return "", true, ErrInvalid
 	}
-	return turn, true, nil
+	return existing.TurnID, true, nil
 }
 
 func (s *Service) canSubmit(ctx context.Context, tx *ent.Tx, account, conversation string) error {
@@ -610,13 +606,17 @@ func (s *Service) attachSubmission(ctx context.Context, tx *ent.Tx, chat *ent.Co
 	}
 	incoming, err := tx.Message.Query().Where(msg.KeyEQ(message)).Only(ctx)
 	if ent.IsNotFound(err) {
-		incoming, err = tx.Message.Create().SetKey(message).SetConversationID(chat.ID).SetTurnID(turn).SetRole(item.Role).
-			SetSourceAgentID(item.SourceAgentID).SetSourceName(item.SourceName).SetBody(item.Body).SetReplyTo(item.ReplyTo).
-			SetQuestionQuote(item.QuestionQuote).SetAttachments(item.Attachments).SetKnowledgeReferences(item.KnowledgeReferences).
-			SetKnowledgeContext(item.KnowledgeContext).
-			SetCreatedAt(item.CreatedAt).Save(ctx)
+		var files []MessageAttachment
+		if err := json.Unmarshal(item.Attachments, &files); err != nil {
+			return err
+		}
+		create := tx.Message.Create().SetKey(message).SetConversationID(chat.ID).SetTurnID(turn).SetRole(item.Role).
+			SetSourceAgentID(item.SourceAgentID).SetSourceName(item.SourceName).SetReplyTo(item.ReplyTo).
+			SetQuestionQuote(item.QuestionQuote).SetKnowledgeReferences(item.KnowledgeReferences).
+			SetKnowledgeContext(item.KnowledgeContext).SetCreatedAt(item.CreatedAt)
+		incoming, err = createMessageBatch(ctx, tx, create, item.Body, files)
 	} else if err == nil {
-		err = tx.Message.UpdateOneID(incoming.ID).SetTurnID(turn).Exec(ctx)
+		err = tx.Message.Update().Where(messageBatchRows(message)).SetTurnID(turn).Exec(ctx)
 	}
 	if err != nil {
 		return err
@@ -670,8 +670,12 @@ func releaseInputs(ctx context.Context, store *entstore.Store, tx *ent.Tx, j job
 	}
 	for _, input := range inputs {
 		message := input.Edges.Message
+		files, err := messageBatchJSON(ctx, tx.Client(), message)
+		if err != nil {
+			return err
+		}
 		if err := tx.Submission.Create().SetKey(message.Key).SetConversationID(message.ConversationID).SetRole(message.Role).
-			SetBody(message.Body).SetReplyTo(message.ReplyTo).SetQuestionQuote(message.QuestionQuote).SetAttachments(message.Attachments).
+			SetBody(message.Body).SetReplyTo(message.ReplyTo).SetQuestionQuote(message.QuestionQuote).SetAttachments(files).
 			SetKnowledgeReferences(message.KnowledgeReferences).SetKnowledgeEdit(input.KnowledgeEdit).
 			SetKnowledgeContext(message.KnowledgeContext).
 			SetDraft(message.Body).SetMode(sub.ModeSteer).SetStatus(sub.StatusQueued).SetModelAlias(current.ModelAlias).

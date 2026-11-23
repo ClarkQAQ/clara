@@ -1,0 +1,381 @@
+package agent
+
+import (
+	"bytes"
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"image"
+	"image/color"
+	"image/png"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"slices"
+	"strings"
+	"testing"
+
+	logrow "clara-cloud/ent/requestlog"
+	"clara-cloud/ent/run"
+	"clara-cloud/internal/agentfs"
+	"clara-cloud/internal/auth"
+	"clara-cloud/internal/blob"
+	"clara-cloud/internal/config"
+	"clara-cloud/internal/relay"
+	"clara-cloud/internal/requestlog"
+	"clara-code/pkg/model"
+)
+
+func writeInputImage(t *testing.T, s *Service, path string, size image.Point) {
+	t.Helper()
+	bitmap := image.NewNRGBA(image.Rectangle{Max: size})
+	bitmap.SetNRGBA(0, 0, color.NRGBA{R: 40, G: 110, B: 210, A: 255})
+	var encoded bytes.Buffer
+	if err := png.Encode(&encoded, bitmap); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Blobs.Write(t.Context(), "one", path, encoded.Bytes(), 0600, false, false); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func imageParts(messages []model.Message) []model.FilePart {
+	var images []model.FilePart
+	for _, message := range messages {
+		for _, part := range message.Content {
+			if file, ok := model.AsMessagePart[model.FilePart](part); ok {
+				images = append(images, file)
+			}
+		}
+	}
+	return images
+}
+
+func requireNoPersistedInputImages(t *testing.T, s *Service, turn string) {
+	t.Helper()
+	saved, err := s.DB.Run.Get(t.Context(), turn)
+	if err != nil || saved.State != run.StateCompleted {
+		t.Fatalf("turn %s did not complete: %+v, %v", turn, saved, err)
+	}
+	state, err := readRunCheckpoint(t.Context(), s.DB.Client, saved.ConversationID, saved.Checkpoint)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if files := imageParts(state.History); len(files) != 0 {
+		t.Fatalf("persisted %d image parts in turn history", len(files))
+	}
+}
+
+type imageWireInput struct {
+	Input []struct {
+		Role    string
+		Content json.RawMessage
+	}
+}
+
+func (in imageWireInput) imageURLs(t *testing.T) []string {
+	t.Helper()
+	var images []string
+	for _, message := range in.Input {
+		if message.Role != "user" || len(message.Content) == 0 || message.Content[0] != '[' {
+			continue
+		}
+		var content []struct {
+			Type     string
+			ImageURL string `json:"image_url"`
+		}
+		if err := json.Unmarshal(message.Content, &content); err != nil {
+			t.Fatal(err)
+		}
+		for _, part := range content {
+			if part.Type == "input_image" {
+				images = append(images, part.ImageURL)
+			}
+		}
+	}
+	return images
+}
+
+func TestConversationImageAttachmentsReachRelayAndRetry(t *testing.T) {
+	ctx := t.Context()
+	s := testService(t)
+	chat := ordinaryTest(t, s)
+	if err := s.DB.RequestSetting.UpdateOneID(1).SetRecordBodies(true).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	calls := make(chan imageWireInput, 8)
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var input imageWireInput
+		if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
+			t.Error(err)
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		select {
+		case calls <- input:
+		default:
+			t.Error("unexpected number of image fixture calls")
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		_, _ = io.WriteString(w, "data: {\"type\":\"response.output_text.delta\",\"item_id\":\"msg_fixture\",\"delta\":\"Image inspected\"}\n\n")
+		_, _ = io.WriteString(w, "data: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_fixture\",\"status\":\"completed\",\"output\":[{\"id\":\"msg_fixture\",\"type\":\"message\",\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"text\":\"Image inspected\"}]}]}}\n\n")
+	}))
+	t.Cleanup(upstream.Close)
+	cfg := config.Env{Model: "fixture", ModelEndpoint: upstream.URL, ModelProtocol: "responses"}
+	gateway, err := relay.New(s.DB, auth.Service{DB: s.DB}, cfg, s.Log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.ResolveModel = gateway.AgentModel
+
+	wantSizes := []image.Point{{X: 8, Y: 5}, {X: 12, Y: 9}}
+	paths := []string{"/截图.png", "/第二张 图.png"}
+	for i, name := range paths {
+		writeInputImage(t, s, name, wantSizes[i])
+	}
+	first, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Text: "查看两张图片", Paths: paths, Mode: "steer"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkRequest := func(want []image.Point) {
+		t.Helper()
+		var input imageWireInput
+		select {
+		case input = <-calls:
+		default:
+			t.Fatal("agent request did not reach the model relay")
+		}
+		var sizes []image.Point
+		for _, url := range input.imageURLs(t) {
+			encoded, ok := strings.CutPrefix(url, "data:image/png;base64,")
+			if !ok {
+				t.Fatal("expected a PNG data URL in input_image")
+			}
+			bitmap, err := png.Decode(base64.NewDecoder(base64.StdEncoding, strings.NewReader(encoded)))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if pixel := color.NRGBAModel.Convert(bitmap.At(0, 0)); pixel != (color.NRGBA{R: 40, G: 110, B: 210, A: 255}) {
+				t.Fatalf("unexpected image pixel: %v", pixel)
+			}
+			sizes = append(sizes, bitmap.Bounds().Size())
+		}
+		if !slices.Equal(sizes, want) {
+			t.Fatalf("model received images sized %v, want %v", sizes, want)
+		}
+	}
+	if err := s.run(ctx, nextJob(t, s, chat.ID)); err != nil {
+		t.Fatal(err)
+	}
+	checkRequest(wantSizes)
+	requireNoPersistedInputImages(t, s, first.TurnID)
+	regenerated, err := s.Regenerate(ctx, "one", chat.ID, first.TurnID, "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.run(ctx, nextJob(t, s, chat.ID)); err != nil {
+		t.Fatal(err)
+	}
+	checkRequest(wantSizes)
+	requireNoPersistedInputImages(t, s, regenerated)
+
+	old := agentfs.Target{Scheme: "local", Path: conversationAttachmentPath(first.MessageID, 0, "截图.png")}
+	followup, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Text: "上一轮说了什么？\nAttachment: " + old.String(), Mode: "steer"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.run(ctx, nextJob(t, s, chat.ID)); err != nil {
+		t.Fatal(err)
+	}
+	checkRequest(nil)
+	requireNoPersistedInputImages(t, s, followup.TurnID)
+
+	logs := requestlog.New(s.DB)
+	entries, err := s.DB.RequestLog.Query().Order(logrow.ByID()).All(ctx)
+	if err != nil || len(entries) != 3 {
+		t.Fatalf("expected three relay requests, got %d, %v", len(entries), err)
+	}
+	for _, entry := range entries[:2] {
+		body, err := logs.Body(ctx, entry.ID, "input")
+		if err != nil || body.State != "unavailable" || len(body.Data) != 0 {
+			t.Fatalf("image request body was retained: state = %q, size = %d, error = %v", body.State, len(body.Data), err)
+		}
+	}
+}
+
+type inputImageCapture struct {
+	capturedPromptModel
+	modalities []string
+	window     int64
+}
+
+func (m *inputImageCapture) ModelLimits() (int64, int64, []string) {
+	window := m.window
+	if window == 0 {
+		window = 128_000
+	}
+	return window, 4096, m.modalities
+}
+
+func TestResidentImageAttachmentsResumeAndSteer(t *testing.T) {
+	ctx := t.Context()
+	s := testService(t)
+	chat, err := s.Clara.Ensure(ctx, "one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"/恢复.png", "/渠道.png", "/补充.png", "/排队.png"} {
+		writeInputImage(t, s, path, image.Pt(7, 6))
+	}
+	if _, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Paths: []string{"/恢复.png"}, Mode: "steer"}); err != nil {
+		t.Fatal(err)
+	}
+	const binding = "image-test-telegram"
+	if err := s.DB.ChannelBinding.Create().SetID(binding).SetAccountID("one").SetPlatform("telegram").
+		SetPeer("peer").SetCredential([]byte{1}).SetCredentialHash("hash").SetEnabled(true).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	channelFiles := []MessageAttachment{{Path: "/渠道.png", Name: "渠道.png", MIME: "image/png"}}
+	if _, err := s.Clara.SendChannel(ctx, "one", chat.ID, "View image", "resume-channel-image", binding, "reply", []byte{1}, channelFiles); err != nil {
+		t.Fatal(err)
+	}
+	j := nextJob(t, s, chat.ID)
+	state, err := s.begin(ctx, j)
+	if err != nil || state == nil {
+		t.Fatalf("begin: %v", err)
+	}
+	if inputs, err := s.receive(ctx, j, state); err != nil || len(inputs) != 2 {
+		t.Fatalf("initial receive = %d inputs, %v", len(inputs), err)
+	}
+	if _, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Paths: []string{"/排队.png"}, Mode: "queue"}); err != nil {
+		t.Fatal(err)
+	}
+	capture := &inputImageCapture{modalities: []string{"text", "image"}}
+	capture.reply = func(ctx context.Context, call model.Call, step int) (model.StreamResponse, error) {
+		var names []string
+		for _, image := range imageParts(call.Prompt) {
+			names = append(names, image.Filename)
+		}
+		want := [][]string{{"恢复.png", "渠道.png"}, {"恢复.png", "渠道.png", "补充.png"}, {"排队.png"}}
+		if step > len(want) || !slices.Equal(names, want[step-1]) {
+			t.Fatalf("unexpected images in model call %d: %v", step, names)
+		}
+		if step == 1 {
+			if _, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Paths: []string{"/补充.png"}, Mode: "steer"}); err != nil {
+				t.Fatal(err)
+			}
+			return knowledgeFixtureCall(t, "pwd", map[string]any{}), nil
+		}
+		return residentTextStream(""), nil
+	}
+	s.Model = capture
+	if err := s.execute(ctx, j, s.Clara.stream, s.Clara.checkReply); err != nil {
+		t.Fatal(err)
+	}
+	if len(capture.calls) != 2 {
+		t.Fatalf("expected two model calls, got %d", len(capture.calls))
+	}
+	requireNoPersistedInputImages(t, s, j.turn)
+	if err := s.promoteQueues(ctx); err != nil {
+		t.Fatal(err)
+	}
+	queued := nextJob(t, s, chat.ID)
+	if err := s.execute(ctx, queued, s.Clara.stream, s.Clara.checkReply); err != nil {
+		t.Fatal(err)
+	}
+	if len(capture.calls) != 3 {
+		t.Fatalf("the promoted message did not reach the model, got %d calls", len(capture.calls))
+	}
+	requireNoPersistedInputImages(t, s, queued.turn)
+}
+
+func TestInputImageFallbackPreservesAttachmentPaths(t *testing.T) {
+	for _, test := range []struct {
+		name       string
+		modalities []string
+		wantImages int
+	}{
+		{name: "image model", modalities: []string{"text", "image"}, wantImages: 1},
+		{name: "text-only model", modalities: []string{"text"}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := t.Context()
+			s := testService(t)
+			capture := &inputImageCapture{modalities: test.modalities}
+			capture.reply = func(context.Context, model.Call, int) (model.StreamResponse, error) {
+				return residentTextStream("Finished"), nil
+			}
+			s.Model = capture
+			chat := ordinaryTest(t, s)
+			writeInputImage(t, s, "/valid.png", image.Pt(8, 6))
+			writeInputImage(t, s, "/removed.png", image.Pt(8, 6))
+			for path, data := range map[string][]byte{
+				"/broken.png": []byte("\x89PNG\r\n\x1a\ntruncated"),
+				"/notes.txt":  []byte("Notes"),
+			} {
+				if err := s.Blobs.Write(ctx, "one", path, data, 0600, false, false); err != nil {
+					t.Fatal(err)
+				}
+			}
+			sent, err := s.Submit(ctx, "one", chat.ID, SubmitInput{
+				Text: "Inspect attachments", Paths: []string{"/valid.png", "/broken.png", "/notes.txt", "/removed.png"}, Mode: "steer",
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			removed := conversationAttachmentPath(sent.MessageID, 3, "removed.png")
+			if err := s.Blobs.Scope(blob.ConversationFiles).Remove(ctx, "one", removed, false); err != nil {
+				t.Fatal(err)
+			}
+			if err := s.run(ctx, nextJob(t, s, chat.ID)); err != nil {
+				t.Fatal(err)
+			}
+			if len(capture.calls) != 1 {
+				t.Fatalf("expected one model call, got %d", len(capture.calls))
+			}
+			call := capture.calls[0]
+			if files := imageParts(call.Prompt); len(files) != test.wantImages || len(files) != 0 && files[0].Filename != "valid.png" {
+				t.Fatalf("expected %d valid image parts, got %d", test.wantImages, len(files))
+			}
+			user := promptLayerText(call, model.MessageRoleUser)
+			for i, name := range []string{"valid.png", "broken.png", "notes.txt", "removed.png"} {
+				uri := agentfs.Target{Scheme: "local", Path: conversationAttachmentPath(sent.MessageID, i, name)}
+				requirePromptText(t, user, "Attachment: "+uri.String())
+			}
+			requirePromptText(t, user, "The file is unavailable.")
+			if test.wantImages == 0 {
+				requirePromptText(t, user, "The current model does not accept image inputs.")
+			} else {
+				requirePromptText(t, user, "The file could not be decoded as a supported static image.")
+			}
+			requireNoPersistedInputImages(t, s, sent.TurnID)
+		})
+	}
+}
+
+func TestInputImageOverContextBudgetKeepsItsPath(t *testing.T) {
+	ctx := t.Context()
+	s := testService(t)
+	chat := ordinaryTest(t, s)
+	writeInputImage(t, s, "/over-budget.png", image.Pt(8, 6))
+	sent, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Paths: []string{"/over-budget.png"}, Mode: "steer"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	j := nextJob(t, s, chat.ID)
+	state, err := s.begin(ctx, j)
+	if err != nil || state == nil {
+		t.Fatalf("begin: %v", err)
+	}
+	if _, err := s.receive(ctx, j, state); err != nil {
+		t.Fatal(err)
+	}
+	language := &inputImageCapture{modalities: []string{"text", "image"}, window: 8_192}
+	messages, sentImages, err := s.attachInputImages(ctx, j, language, requestPrompt{}, state.History)
+	if err != nil || sentImages || len(imageParts(messages)) != 0 {
+		t.Fatalf("sent image despite model context budget: %t, %v", sentImages, err)
+	}
+	uri := agentfs.Target{Scheme: "local", Path: conversationAttachmentPath(sent.MessageID, 0, "over-budget.png")}
+	requirePromptText(t, promptLayerText(model.Call{Prompt: messages}, model.MessageRoleUser),
+		"Attachment: "+uri.String(), "The image exceeds the remaining model request budget.")
+}

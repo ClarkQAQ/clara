@@ -1,17 +1,3 @@
-.clara-reaction-trigger > svg {
-  width: 15px;
-  height: 15px;
-}
-
-.clara-chat .clara-reaction-trigger[aria-expanded='true'] {
-  background: var(--hover);
-  opacity: 1;
-}
-
-@media (hover: none), (pointer: coarse) {
-  .clara-chat .clara-reaction-trigger { opacity: .85; }
-}
-
 .clara-chat .message:has(.clara-reaction-badges) { margin-block-start: 16px; }
 .clara-chat .bubble:has(> .clara-reaction-badges) { position: relative; }
 

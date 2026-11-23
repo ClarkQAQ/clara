@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"clara-cloud/ent"
 	"clara-cloud/ent/conversation"
@@ -24,6 +26,7 @@ const maxSpeechTextBytes = 16000
 var (
 	ordinarySpeechDescription = prompts.MustRender("tool-speech_generate", toolRolePromptData{})
 	residentSpeechDescription = prompts.MustRender("tool-speech_generate", toolRolePromptData{Resident: true})
+	speechAttachmentLink      = regexp.MustCompile(`!?\[(?:\\.|[^\]\\])*\]\(\s*<?attachment:[^>\s)]+>?\s*\)|<attachment:[^>\s]+>`)
 )
 
 func (s *Service) SpeechClient() *speech.Client {
@@ -45,9 +48,21 @@ func (s *Service) StreamMessageSpeech(ctx context.Context, client *speech.Client
 	row, err := s.DB.Message.Query().Where(
 		message.KeyEQ(messageID), message.ConversationIDEQ(conversationID), message.RoleEQ("assistant"),
 		message.HasConversationWith(conversation.AccountIDEQ(accountID)),
-	).Select(message.FieldBody, message.FieldPlanProposal).Only(ctx)
+	).Select(message.FieldRole, message.FieldBody, message.FieldPlanProposal, message.FieldAttachment).Only(ctx)
 	if err != nil {
 		return err
+	}
+	text := MessageSpeechText(row)
+	if text == "" {
+		return ErrInvalid
+	}
+	return client.StreamPCM(ctx, client.SelectedAlias(voice), text, speech.Options{}, emit)
+}
+
+// MessageSpeechText returns the assistant's readable text without attachment cards.
+func MessageSpeechText(row *ent.Message) string {
+	if row.Role != "assistant" || len(row.Attachment) != 0 {
+		return ""
 	}
 	text := row.Body
 	if row.PlanProposal {
@@ -55,10 +70,11 @@ func (s *Service) StreamMessageSpeech(ctx context.Context, client *speech.Client
 			text = proposal.Markdown
 		}
 	}
-	if strings.TrimSpace(text) == "" || len(text) > maxSpeechTextBytes {
-		return ErrInvalid
+	text = strings.TrimSpace(speechAttachmentLink.ReplaceAllString(text, ""))
+	if len(text) > maxSpeechTextBytes || !utf8.ValidString(text) {
+		return ""
 	}
-	return client.StreamPCM(ctx, client.SelectedAlias(voice), text, speech.Options{}, emit)
+	return text
 }
 
 func (s *Service) synthesize(ctx context.Context, account, conversation, turn, voice, text string) (string, error) {

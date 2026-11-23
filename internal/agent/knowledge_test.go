@@ -128,7 +128,7 @@ func exerciseKnowledgePageChatEdit(t *testing.T, s *Service) {
 				model.StreamPart{Type: model.StreamPartTypeReasoningDelta, ID: "thought", Delta: rawReasoning},
 				model.StreamPart{Type: model.StreamPartTypeReasoningEnd, ID: "thought"}), nil
 		default:
-			if result := memoryToolResult(t, call, "edit"); strings.Contains(result, "资料片段不可用") {
+			if result := memoryToolResult(t, call, "edit"); strings.Contains(result, "This knowledge excerpt is unavailable.") {
 				t.Fatal(result)
 			}
 			for _, message := range call.Prompt {
@@ -244,7 +244,7 @@ func TestKnowledgeReferencesPreferSourcesAndRespectRevocation(t *testing.T) {
 			if !promptTool(call, "read") || !promptTool(call, "search") {
 				t.Fatal("membership revocation removed account-level capabilities")
 			}
-			requirePromptText(t, memoryToolResult(t, call, "search"), "资料片段不可用")
+			requirePromptText(t, memoryToolResult(t, call, "search"), "This knowledge excerpt is unavailable.")
 			return residentTextStream("此资料目前不可用。"), nil
 		}
 	}}

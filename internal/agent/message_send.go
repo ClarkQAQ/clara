@@ -103,22 +103,21 @@ func (source outputAttachment) key() string {
 	return string(source.scope) + ":" + source.path
 }
 
-func matchingOutputAttachments(key string, raw []byte, files []MessageAttachment, sources []outputAttachment) bool {
-	var saved []struct {
-		MessageAttachment
-		LegacyPath string `json:"legacy_path"`
-	}
-	if err := json.Unmarshal(raw, &saved); err != nil || len(saved) != len(files) {
+func matchingOutputAttachments(key string, saved, files []MessageAttachment, sources []outputAttachment) bool {
+	if len(saved) != len(files) {
 		return false
 	}
 	for i, previous := range saved {
-		if previous.MessageAttachment == files[i] || previous.Path == files[i].Path && previous.SourcePath == "" ||
-			sources[i].scope == blob.Space && previous.SourcePath == sources[i].path ||
-			previous.Path == files[i].Path && matchesFormerSnapshot(key, i, sources[i], previous.SourcePath) {
+		source := sources[i]
+		if previous == files[i] || previous.Path == files[i].Path && previous.SourcePath == "" ||
+			source.scope == blob.ConversationFiles && previous.Path == source.path &&
+				(previous.SourcePath == "" || previous.SourcePath == source.key()) ||
+			source.scope == blob.Space && previous.SourcePath == source.path ||
+			previous.Path == files[i].Path && matchesFormerSnapshot(key, i, source, previous.SourcePath) {
 			continue
 		}
 		legacy, err := outputSource(previous.LegacyPath)
-		if err != nil || legacy != sources[i] {
+		if err != nil || legacy != source {
 			return false
 		}
 	}
@@ -139,7 +138,13 @@ func matchesFormerSnapshot(key string, index int, source outputAttachment, oldPa
 
 func (r *ResidentRuntime) SendOutput(ctx context.Context, account, owner, run, call string, in SendOutput) (SentMessage, error) {
 	result := SentMessage{ID: run + ":send:" + call}
-	if call == "" || in.Channel == "" || len(in.Text) > 65536 || len(in.Attachments) > 10 || strings.TrimSpace(in.Text) == "" && len(in.Attachments) == 0 {
+	if len(in.Text) > 65536 {
+		return result, ErrInvalid
+	}
+	if strings.TrimSpace(in.Text) == "" {
+		in.Text = ""
+	}
+	if call == "" || in.Channel == "" || len(in.Attachments) > 10 || in.Text == "" && len(in.Attachments) == 0 {
 		return result, ErrInvalid
 	}
 	s := r.service
@@ -152,17 +157,10 @@ func (r *ResidentRuntime) SendOutput(ctx context.Context, account, owner, run, c
 		}
 		filename := path.Base(source.path)
 		location := conversationAttachmentPath(result.ID, i, filename)
-		if source.scope == blob.ConversationFiles {
-			location = source.path
-		}
 		files = append(files, MessageAttachment{Path: location, Name: filename, SourcePath: source.key()})
 		sources = append(sources, source)
 	}
-	raw, err := json.Marshal(files)
-	if err != nil {
-		return result, err
-	}
-	err = s.DB.Write(ctx, func(tx *ent.Tx) error {
+	err := s.DB.Write(ctx, func(tx *ent.Tx) error {
 		if _, err := s.DB.LockAccount(ctx, tx, account); err != nil {
 			return err
 		}
@@ -171,8 +169,12 @@ func (r *ResidentRuntime) SendOutput(ctx context.Context, account, owner, run, c
 		}
 		saved, err := tx.Message.Query().Where(message.KeyEQ(result.ID)).Only(ctx)
 		if err == nil {
+			attached, err := messageBatchFiles(ctx, tx.Client(), owner, saved)
+			if err != nil {
+				return err
+			}
 			if saved.Body != in.Text || saved.ChannelID != in.Channel || saved.ReplyTo != in.ReplyTo ||
-				!matchingOutputAttachments(result.ID, saved.Attachments, files, sources) {
+				!matchingOutputAttachments(result.ID, attached[result.ID], files, sources) {
 				return ErrInvalid
 			}
 			result.Status = saved.DeliveryState
@@ -187,6 +189,15 @@ func (r *ResidentRuntime) SendOutput(ctx context.Context, account, owner, run, c
 		}
 		for i, attachment := range files {
 			source := sources[i]
+			if source.scope == blob.ConversationFiles {
+				j := job{account: account, conversation: owner}
+				location, err := s.forwardConversationFile(ctx, tx, j, chat.Title, source.path, attachment.Path, "")
+				if err != nil {
+					return err
+				}
+				files[i].Path = location
+				continue
+			}
 			if err := s.Blobs.AttachConversationFile(ctx, tx, account, owner, chat.Title, source.path, attachment.Path, source.scope); err != nil {
 				return err
 			}
@@ -212,12 +223,17 @@ func (r *ResidentRuntime) SendOutput(ctx context.Context, account, owner, run, c
 				return err
 			}
 		}
-		if err := tx.Message.Create().SetKey(result.ID).SetConversationID(owner).SetTurnID(run).
-			SetRole("assistant").SetBody(in.Text).SetReplyTo(in.ReplyTo).SetAttachments(raw).
-			SetCreatedAt(now()).SetChannelID(in.Channel).SetChannelLabel(label).SetDeliveryState(result.Status).Exec(ctx); err != nil {
+		create := tx.Message.Create().SetKey(result.ID).SetConversationID(owner).SetTurnID(run).
+			SetRole("assistant").SetReplyTo(in.ReplyTo).
+			SetCreatedAt(now()).SetChannelID(in.Channel).SetChannelLabel(label).SetDeliveryState(result.Status)
+		if _, err := createMessageBatch(ctx, tx, create, in.Text, files); err != nil {
 			return err
 		}
 		if binding != nil {
+			raw, err := json.Marshal(files)
+			if err != nil {
+				return err
+			}
 			latest, err := tx.ChannelDelivery.Query().Where(channeldelivery.BindingIDEQ(binding.ID)).
 				Order(channeldelivery.BySequence(entsql.OrderDesc())).First(ctx)
 			if err != nil && !ent.IsNotFound(err) {
@@ -263,7 +279,11 @@ func channelBindingLabel(binding *ent.ChannelBinding) string {
 func channelReplyKey(ctx context.Context, tx *ent.Tx, binding, owner, reply string) (string, error) {
 	matches := []predicate.Message{message.ConversationIDEQ(owner)}
 	if reply != "" {
-		matches = append(matches, message.KeyEQ(reply))
+		target, err := replyMessage(ctx, tx.Client(), owner, reply)
+		if err != nil {
+			return "", err
+		}
+		matches = append(matches, message.KeyEQ(messageBatchKey(target)))
 	}
 	row, err := tx.ChannelInput.Query().Where(channelinput.BindingIDEQ(binding), channelinput.HasMessageWith(matches...)).
 		Order(channelinput.ByMessageID(entsql.OrderDesc())).First(ctx)

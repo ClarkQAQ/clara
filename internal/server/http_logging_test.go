@@ -143,6 +143,11 @@ func TestEchoRoutesAndAccessLogs(t *testing.T) {
 			if header.Get("X-Content-Type-Options") != "nosniff" || header.Get("Referrer-Policy") != "no-referrer" || header.Get("Content-Security-Policy") == "" {
 				t.Fatalf("missing security headers: %v", header)
 			}
+			policy := header.Get("Content-Security-Policy")
+			if strings.Contains(policy, "'wasm-unsafe-eval'") != (test.target == "/") ||
+				strings.Contains(policy, "style-src-attr 'unsafe-hashes'") != (test.target == "/") || strings.Contains(policy, "'unsafe-inline'") {
+				t.Fatalf("unexpected Office preview policy: %s", policy)
+			}
 			if test.method == http.MethodHead && response.Body.Len() != 0 {
 				t.Fatalf("HEAD wrote a response body: %q", response.Body)
 			}

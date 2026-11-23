@@ -149,6 +149,16 @@ func (s *Service) storageRead(ctx context.Context, actor, name string, run func(
 }
 
 func (s *Service) StorageRead(ctx context.Context, actor, name string) ([]byte, string, error) {
+	content, err := s.StorageDownloadMetadata(ctx, actor, name)
+	if err != nil {
+		return nil, "", err
+	}
+	raw, err := s.readContent(ctx, content)
+	return raw, content.Revision, err
+}
+
+// StorageDownloadMetadata resolves an immutable file version through wiki access checks.
+func (s *Service) StorageDownloadMetadata(ctx context.Context, actor, name string) (blob.DownloadContent, error) {
 	var content blob.DownloadContent
 	err := s.storageRead(ctx, actor, name, func(client *ent.Client, target storageTarget) error {
 		if target.directory() {
@@ -159,13 +169,15 @@ func (s *Service) StorageRead(ctx context.Context, actor, name string) ([]byte, 
 		}
 		var err error
 		content, err = s.Blobs.KnowledgeContent(ctx, client, target.space.OwnerID, target.physical)
+		if err == nil && target.asset != nil {
+			if content.Meta == nil {
+				content.Meta = make(map[string]any)
+			}
+			content.Meta["title"] = target.asset.Name
+		}
 		return err
 	})
-	if err != nil {
-		return nil, "", err
-	}
-	raw, err := s.readContent(ctx, content)
-	return raw, content.Revision, err
+	return content, err
 }
 
 func (s *Service) StorageStat(ctx context.Context, actor, name string) (blob.Entry, error) {

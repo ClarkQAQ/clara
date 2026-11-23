@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"maps"
 	"slices"
 
 	"clara-cloud/ent"
@@ -71,9 +72,19 @@ func (s *Server) getTimeline(ctx context.Context, account string, req *v1.GetTim
 				return err
 			}
 		}
+		var attachmentTurns map[string]string
+		if selected.Kind == conversation.KindOrdinary {
+			attachmentTurns, err = timelineInputAttachmentTurns(ctx, tx, id, rows)
+			if err != nil {
+				return err
+			}
+		}
 		var messageTurns []string
 		for _, row := range rows {
 			value := asMessage(row)
+			if turn, ok := attachmentTurns[row.Key]; ok {
+				value.TurnId = turn
+			}
 			if value.Callback != nil {
 				exists, err := tx.Conversation.Query().Where(conversation.IDEQ(value.Callback.ConversationId),
 					conversation.AccountIDEQ(account)).Exist(ctx)
@@ -83,8 +94,8 @@ func (s *Server) getTimeline(ctx context.Context, account string, req *v1.GetTim
 				value.Callback.TargetDeleted = !exists
 			}
 			msg.Messages = append(msg.Messages, value)
-			if row.TurnID != "" {
-				messageTurns = append(messageTurns, row.TurnID)
+			if value.TurnId != "" {
+				messageTurns = append(messageTurns, value.TurnId)
 			}
 		}
 		if len(rows) != 0 {
@@ -137,6 +148,43 @@ func (s *Server) getTimeline(ctx context.Context, account string, req *v1.GetTim
 		return err
 	})
 	return msg, err
+}
+
+// Older retries could move the input to a new run while leaving its attachments on the old run.
+func timelineInputAttachmentTurns(ctx context.Context, tx *ent.Tx, id string, page []*ent.Message) (map[string]string, error) {
+	rootTurns := make(map[string]string)
+	missingRoots := make(map[string]struct{})
+	var attachments []*ent.Message
+	for _, row := range page {
+		if row.SendKey == "" {
+			rootTurns[row.Key] = row.TurnID
+			continue
+		}
+		if row.Role == "assistant" {
+			continue
+		}
+		attachments = append(attachments, row)
+		if _, ok := rootTurns[row.SendKey]; !ok {
+			missingRoots[row.SendKey] = struct{}{}
+		}
+	}
+	if len(missingRoots) > 0 {
+		roots, err := tx.Message.Query().Where(message.ConversationIDEQ(id), message.SendKeyEQ(""),
+			message.KeyIn(slices.Collect(maps.Keys(missingRoots))...)).Select(message.FieldKey, message.FieldTurnID).All(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, root := range roots {
+			rootTurns[root.Key] = root.TurnID
+		}
+	}
+	turns := make(map[string]string)
+	for _, row := range attachments {
+		if turn, ok := rootTurns[row.SendKey]; ok && turn != row.TurnID {
+			turns[row.Key] = turn
+		}
+	}
+	return turns, nil
 }
 
 func latestTimelineSequence(ctx context.Context, tx *ent.Tx, filters ...predicate.Event) (int64, error) {

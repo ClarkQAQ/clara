@@ -2,7 +2,6 @@ package agent
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
@@ -29,7 +28,7 @@ func TestOrdinaryTurnSendsFilesAcrossToolCalls(t *testing.T) {
 	if err := s.run(ctx, j); err != nil {
 		t.Fatal(err)
 	}
-	rows, err := s.DB.Message.Query().Where(message.TurnIDEQ(turn), message.RoleEQ("attachment")).Order(message.ByID()).All(ctx)
+	rows, err := s.DB.Message.Query().Where(message.TurnIDEQ(turn), message.RoleEQ("assistant"), message.AttachmentNotNil()).Order(message.ByID()).All(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,9 +40,9 @@ func TestOrdinaryTurnSendsFilesAcrossToolCalls(t *testing.T) {
 		if len(links) == len(wanted) {
 			t.Fatal("unexpected third attachment")
 		}
-		var file attachment
-		if err := json.Unmarshal([]byte(row.Body), &file); err != nil {
-			t.Fatal(err)
+		file, err := MessageFile(row)
+		if err != nil || file == nil || row.Body != "" {
+			t.Fatalf("invalid attachment message: %+v, %v", row, err)
 		}
 		body, err := s.Blobs.Scope(blob.ConversationFiles).Read(ctx, "one", file.Path)
 		expected := wanted[len(links)]
@@ -59,7 +58,7 @@ func TestOrdinaryTurnSendsFilesAcrossToolCalls(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	final, err := s.DB.Message.Query().Where(message.TurnIDEQ(turn), message.RoleEQ("assistant")).Select(message.FieldBody).String(ctx)
+	final, err := s.DB.Message.Query().Where(message.TurnIDEQ(turn), message.RoleEQ("assistant"), message.AttachmentIsNil()).Select(message.FieldBody).String(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}

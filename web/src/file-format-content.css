@@ -24,28 +24,38 @@
 .file-format-markdown pre { overflow: auto; }
 .file-format-markdown table { display: block; overflow: auto; }
 
-.file-format-word {
-  display: grid;
-  gap: 12px;
+.file-format-office-editor {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
-  padding: 16px;
-  background: var(--base);
+  height: clamp(280px, 65dvh, 880px);
+  overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 8px;
-  overflow-wrap: anywhere;
 }
 
-.file-format-word p {
-  margin: 0;
-  min-height: 1lh;
-  white-space: pre-wrap;
+.file-format-office-editor > * { flex: 1; min-height: 0; }
+
+.file-format-office-editor :is(.pptx-surface__slide, .pptx-surface__overlay, .pptx-surface__comment-bands) {
+  width: 100%;
+  height: 100%;
+  stroke-width: initial;
 }
 
-.file-format-word-heading { font-weight: 650; }
-.file-format-word-heading:is([aria-level='1'], [aria-level='2']) { font-size: 1.3em; }
-.file-format-word-bold { font-weight: 650; }
-.file-format-word-italic { font-style: italic; }
-.file-format-word-input { width: 100%; }
+.file-format-spreadsheet { display: grid; gap: 8px; min-width: 0; }
+.file-format-spreadsheet-grid {
+  height: min(62dvh, 780px);
+  min-width: 0;
+  border-radius: 8px;
+  --rdg-color: var(--foreground);
+  --rdg-border-color: var(--line);
+  --rdg-background-color: var(--base);
+  --rdg-header-background-color: var(--panel);
+  --rdg-row-hover-background-color: var(--hover);
+  --rdg-selection-color: var(--accent);
+}
+.file-format-spreadsheet-index { color: var(--muted); background: var(--panel); }
+.file-format-spreadsheet-value { display: block; overflow: hidden; text-overflow: ellipsis; }
 
 .file-format-table-scroll {
   max-width: 100%;
@@ -54,15 +64,13 @@
   border-radius: 8px;
 }
 
-.file-format-grid,
-.file-format-word-table {
+.file-format-grid {
   width: 100%;
   border-collapse: collapse;
   text-align: start;
 }
 
-.file-format-grid :is(th, td),
-.file-format-word-table td {
+.file-format-grid :is(th, td) {
   padding: 8px;
   border-inline-end: 1px solid var(--line);
   border-block-end: 1px solid var(--line);
@@ -70,10 +78,8 @@
   text-align: start;
 }
 
-.file-format-grid :is(th, td):last-child,
-.file-format-word-table td:last-child { border-inline-end: 0; }
-.file-format-grid tbody tr:last-child :is(th, td),
-.file-format-word-table tr:last-child td { border-block-end: 0; }
+.file-format-grid :is(th, td):last-child { border-inline-end: 0; }
+.file-format-grid tbody tr:last-child :is(th, td) { border-block-end: 0; }
 
 .file-format-grid :is(th, thead td) {
   background: var(--panel);

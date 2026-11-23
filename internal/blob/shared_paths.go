@@ -168,7 +168,11 @@ func (s *Store) SharedRevision(ctx context.Context, actor, id, name string) (str
 }
 
 func (s *Store) SharedDownloadMetadata(ctx context.Context, actor, id, name string) (DownloadContent, error) {
-	entry, err := s.sharedFile(ctx, actor, id, name, false)
+	return s.sharedDownloadMetadata(ctx, actor, id, name, false)
+}
+
+func (s *Store) sharedDownloadMetadata(ctx context.Context, actor, id, name string, pinned bool) (DownloadContent, error) {
+	entry, err := s.sharedFile(ctx, actor, id, name, pinned)
 	if err != nil {
 		return DownloadContent{}, err
 	}

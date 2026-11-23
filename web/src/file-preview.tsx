@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
-import { Download, File, FileAudio, FileImage, FileSpreadsheet, FileText, FileVideo, SquarePen } from 'lucide-react'
+import { Download, File, FileAudio, FileImage, FileSpreadsheet, FileText, FileVideo, Presentation, SquarePen, X } from 'lucide-react'
 import { download, isConversationFile, prepareFilePreview, uploadResource, type FilePreviewGrant } from './api'
 import { ConfirmAction, Dialog } from './dialog'
 import { FileMedia } from './file-media'
@@ -21,13 +21,14 @@ function fileIcon(kind: FilePreviewKind | undefined) {
     case 'video': return FileVideo
     case 'csv': case 'tsv': case 'xlsx': return FileSpreadsheet
     case 'text': case 'markdown': case 'docx': case 'pdf': return FileText
+    case 'pptx': return Presentation
     default: return File
   }
 }
 
 function previewByteLimit(kind: FilePreviewKind) {
   switch (kind) {
-    case 'docx': case 'xlsx': return 24 * 1024 * 1024
+    case 'docx': case 'xlsx': case 'pptx': return 24 * 1024 * 1024
     case 'pdf': return 48 * 1024 * 1024
     default: return 4 * 1024 * 1024
   }
@@ -46,8 +47,8 @@ function FileFacts({file, grant, id}: {file: PreviewFile; grant?: FilePreviewGra
   </span>
 }
 
-function DownloadFileButton({file, report}: {file: PreviewFile; report: Report}) {
-  return <TooltipButton type="button" className="icon" label={'下载 ' + file.name}
+export function DownloadFileButton({file, report}: {file: PreviewFile; report: Report}) {
+  return <TooltipButton className="icon" label={'下载 ' + file.name} tooltip="下载" side="above"
     onClick={() => void download(file.path, file.name).catch(report)}><Download aria-hidden="true" /></TooltipButton>
 }
 
@@ -56,6 +57,7 @@ export function FileAttachment({file, report}: {file: PreviewFile; report: Repor
   const container = useRef<HTMLDivElement>(null)
   const [visible, setVisible] = useState(false)
   const [grant, setGrant] = useState<FilePreviewGrant>()
+  const [grantFailed, setGrantFailed] = useState(false)
   const [mediaFailed, setMediaFailed] = useState(false)
   const [open, setOpen] = useState(false)
 
@@ -81,33 +83,44 @@ export function FileAttachment({file, report}: {file: PreviewFile; report: Repor
     const request = new AbortController()
     void prepareFilePreview(file.path, request.signal).then(result => {
       if (!request.signal.aborted) setGrant(result)
-    }).catch(() => {})
+    }).catch(() => {
+      if (!request.signal.aborted) setGrantFailed(true)
+    })
     return () => request.abort()
   }, [file.path, visible])
 
   const kind = filePreviewKind(grant?.contentType ?? '')
   const Icon = fileIcon(kind ?? filePreviewKind(file.mime ?? ''))
+  const imageHint = file.mime?.startsWith('image/') || /\.(?:avif|bmp|gif|heic|heif|ico|jpe?g|png|webp)$/i.test(file.name)
+  const image = kind === 'image' || (!grant && imageHint)
   const view = () => setOpen(true)
+  const fileDetails = <>
+    <Icon aria-hidden="true" />
+    <span className="message-file-details"><span className="file-preview-name">{file.name}</span><FileFacts file={file} grant={grant} id={facts} /></span>
+  </>
+
   return <div className="message-file" ref={container}>
-    {grant && isMediaPreview(kind) && !mediaFailed ? <>
-      <FileMedia file={file} kind={kind} grant={grant} onOpen={view} onError={() => setMediaFailed(true)} />
-      <div className="message-file-media-actions">
-        <button type="button" className="file-preview-name" title={file.name} onClick={view}>{file.name}</button>
-        <DownloadFileButton file={file} report={report} />
-      </div>
-    </> : <div className="message-file-card">
-      <button type="button" className="message-file-open" aria-label={'预览 ' + file.name} aria-describedby={facts} title={file.name} onClick={view}>
-        <Icon aria-hidden="true" />
-        <span className="message-file-details"><span className="file-preview-name">{file.name}</span><FileFacts file={file} grant={grant} id={facts} /></span>
+    {image ? (
+      <button type="button" className="file-image-open" aria-label={'预览 ' + file.name} onClick={view}>
+        {grant && !mediaFailed ? <FileMedia file={file} kind="image" grant={grant} onError={() => setMediaFailed(true)} /> :
+          <span className="file-image-placeholder">
+            <FileImage aria-hidden="true" />{mediaFailed || grantFailed ? '无法预览图片' : '预览图片'}
+          </span>}
       </button>
-      <DownloadFileButton file={file} report={report} />
-    </div>}
-    {open && <FilePreviewDialog file={file} initial={grant} copyOnly close={() => setOpen(false)} report={report} />}
+    ) : grant && isMediaPreview(kind) && !mediaFailed ?
+      <FileMedia file={file} kind={kind} grant={grant} onError={() => setMediaFailed(true)} /> :
+      <div className="message-file-card">
+        {kind || grantFailed ?
+          <button type="button" className="message-file-details-row" aria-label={'预览 ' + file.name}
+            aria-describedby={facts} title={file.name} onClick={view}>{fileDetails}</button> :
+          <span className="message-file-details-row" title={file.name}>{fileDetails}</span>}
+      </div>}
+    {open && <FilePreviewDialog file={file} initial={grant} imageOnly={image} copyOnly close={() => setOpen(false)} report={report} />}
   </div>
 }
 
-export function FilePreviewDialog({ file, initial, copyOnly = false, close, report, onSaved }: {
-  file: PreviewFile; initial?: FilePreviewGrant; copyOnly?: boolean; close: () => void; report: Report; onSaved?: () => void
+export function FilePreviewDialog({ file, initial, imageOnly = false, copyOnly = false, close, report, onSaved }: {
+  file: PreviewFile; initial?: FilePreviewGrant; imageOnly?: boolean; copyOnly?: boolean; close: () => void; report: Report; onSaved?: () => void
 }) {
   const [content, setContent] = useState<PreviewContent>()
   const [loading, setLoading] = useState(true)
@@ -127,6 +140,7 @@ export function FilePreviewDialog({ file, initial, copyOnly = false, close, repo
   const pending = useRef(false)
   const previewBody = useRef<HTMLDivElement>(null)
   const editButton = useRef<HTMLButtonElement>(null)
+  const lightboxClose = useRef<HTMLButtonElement>(null)
   const filePath = file.path
   const initialGrant = useRef(initial)
   const canEdit = editableData !== undefined && editableData === content?.data
@@ -233,25 +247,37 @@ export function FilePreviewDialog({ file, initial, copyOnly = false, close, repo
   }
 
   const kind = filePreviewKind(content?.grant.contentType ?? '')
+  const image = imageOnly || (content ? kind : filePreviewKind(initial?.contentType ?? '')) === 'image'
+  const office = kind === 'docx' || kind === 'xlsx' || kind === 'pptx'
+  useLayoutEffect(() => {
+    if (image) lightboxClose.current?.focus({preventScroll: true})
+  }, [image])
   return <>
-    <Dialog title={file.name} className="file-preview-dialog" close={requestClose} closeDisabled={saving}
+    <Dialog title={file.name} className={`file-preview-dialog${image ? ' file-image-lightbox' : office ? ' file-preview-dialog-office' : ''}`}
+      hideTitle={image} close={requestClose} closeDisabled={saving}
       headerActions={<>
         {canEdit && !editing && <TooltipButton ref={editButton} className="icon" label="编辑文件" onClick={() => setEditing(true)}>
           <SquarePen aria-hidden="true" />
         </TooltipButton>}
-        <DownloadFileButton file={file} report={report} />
+        {!image && <DownloadFileButton file={file} report={report} />}
       </>}>
-      <FileFacts file={file} grant={content?.grant} />
+      {!image && <FileFacts file={file} grant={content?.grant} />}
       <div ref={previewBody} className="file-preview-body" aria-busy={loading} tabIndex={-1} inert={saving}>
         {loading ? <p role="status">正在加载预览…</p> : failure ? <div className="file-preview-state" role="status">
           <span>{failure}</span><button type="button" className="chip" onClick={retry}>重试</button>
-        </div> : content?.error ? <p role="status">{content.error}</p> : content && isMediaPreview(kind) ?
-          <FileMedia file={file} kind={kind} grant={content.grant} onError={() => setFailure('无法预览此媒体')} /> :
+        </div> : image && kind !== 'image' ? <p role="status">无法预览图片</p> :
+          content?.error ? <p role="status">{content.error}</p> : content && isMediaPreview(kind) ?
+          <FileMedia file={file} kind={kind} grant={content.grant} onError={() => setFailure(image ? '无法预览图片' : '无法预览此媒体')} /> :
           content?.data && kind && !isMediaPreview(kind) ? <Suspense fallback={<p role="status">正在打开文件…</p>}>
             <FileFormatContent key={editorSession} kind={kind} data={content.data} name={file.name} editable={editing}
               onDraft={value => setDraft(() => value)} onEditableData={setEditableData} />
           </Suspense> : <p role="status">无法预览此文件</p>}
       </div>
+      {image && <div className="file-image-lightbox-actions">
+        <span className="file-preview-name" title={file.name}>{file.name}</span>
+        <DownloadFileButton file={file} report={report} />
+        <TooltipButton className="icon" label="关闭" ref={lightboxClose} onClick={requestClose}><X aria-hidden="true" /></TooltipButton>
+      </div>}
       {editing && <form className="file-preview-edit" onSubmit={event => {event.preventDefault(); void save()}}>
         {copy && <label>文件路径<input value={copyPath} onChange={event => setCopyPath(event.target.value)}
           required disabled={saving} /></label>}

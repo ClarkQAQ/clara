@@ -148,9 +148,13 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 			policy := requireDeveloperPrefix(t, call)
 			context := promptLayerText(call, model.MessageRoleUser)
 			requirePromptText(t, policy, "# File search", "# Directory instructions", emojiPolicy)
-			requirePromptText(t, policy, prompts.MustRender("face-expression-policy", nil))
-			if !promptTool(call, faceExpressionToolName) {
-				t.Fatal("top-level Agent lacks Face tool")
+			if test.resident {
+				requirePromptText(t, policy, prompts.MustRender("face-expression-policy", nil))
+				if !promptTool(call, faceExpressionToolName) {
+					t.Fatal("personal Agent lacks Face tool")
+				}
+			} else if promptTool(call, faceExpressionToolName) || strings.Contains(policy, "<face_expression>") {
+				t.Fatal("ordinary conversation received the Face tool or policy")
 			}
 			ownRules, otherRules := accountRules, claraRules
 			if test.resident {
@@ -377,6 +381,42 @@ func TestAgentPromptWindowUpdatesAndRemovesPriorMode(t *testing.T) {
 	if resultAt < 0 || contextAt <= resultAt {
 		t.Fatal("updated checklist was missing or inserted before the tool result")
 	}
+	working, err := workingContext(ctx, service.DB.Client, c.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var history []model.Message
+	if err := json.Unmarshal(working.History, &history); err != nil {
+		t.Fatal(err)
+	}
+	oldWindow, err := prompt.LoadWindow(working.PromptWindow)
+	if err != nil || !oldWindow.Matches(history) {
+		t.Fatalf("expected a matching prompt window: %v", err)
+	}
+	fragments := append(slices.Clone(oldWindow.Snapshot), developerPolicy("face_expression", prompts.MustRender("face-expression-policy", nil)))
+	_, oldWindow, err = (prompt.Window{}).Prepare(history, fragments)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := oldWindow.Marshal()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := service.DB.AgentContext.UpdateOneID(working.ID).SetPromptWindow(raw).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	submitTest(t, service, c.ID, "resumed-run-marker", "steer")
+	if err := service.run(ctx, nextJob(t, service, c.ID)); err != nil {
+		t.Fatal(err)
+	}
+	if len(language.calls) != 3 {
+		t.Fatalf("expected a resumed execution request, got %d calls", len(language.calls))
+	}
+	resumed := language.calls[2]
+	if strings.Contains(requireDeveloperPrefix(t, resumed), "<face_expression>") || promptTool(resumed, faceExpressionToolName) {
+		t.Fatal("the saved prompt window restored the obsolete Face capability")
+	}
+	requirePromptText(t, promptLayerText(resumed, model.MessageRoleUser), "first-run-marker", "resumed-run-marker")
 	if err := service.SetPlanMode(ctx, "one", c.ID, true); err != nil {
 		t.Fatal(err)
 	}
@@ -384,10 +424,10 @@ func TestAgentPromptWindowUpdatesAndRemovesPriorMode(t *testing.T) {
 	if err := service.run(ctx, nextJob(t, service, c.ID)); err != nil {
 		t.Fatal(err)
 	}
-	if len(language.calls) != 3 {
+	if len(language.calls) != 4 {
 		t.Fatalf("expected a Plan Mode request, got %d calls", len(language.calls))
 	}
-	plan := language.calls[2]
+	plan := language.calls[3]
 	policy := requireDeveloperPrefix(t, plan)
 	requirePromptText(t, policy, "# Plan Mode", "Current mode: plan")
 	if strings.Contains(policy, "Current mode: execute") || strings.Contains(policy, "# Coding workflow") {

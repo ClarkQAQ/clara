@@ -161,9 +161,13 @@ func asKnowledgeContext(ref *agent.KnowledgeReference) *v1.KnowledgeReference {
 }
 
 func asMessage(value *ent.Message) *v1.ChatMessage {
-	var files []agent.MessageAttachment
-	_ = json.Unmarshal([]byte(value.Attachments), &files)
 	message := &v1.ChatMessage{Id: value.Key, TurnId: value.TurnID, Role: value.Role, Text: value.Body, ReplyTo: value.ReplyTo, CreatedAt: value.CreatedAt, Sequence: value.ID, Disliked: value.Disliked, ChannelId: value.ChannelID, ChannelLabel: value.ChannelLabel, DeliveryState: value.DeliveryState, QuestionQuote: value.QuestionQuote}
+	message.SendKey = sendMessageKey(value.Key, value.SendKey)
+	if file, err := agent.MessageFile(value); err == nil && file != nil {
+		message.Attachment = asFileAttachment(file)
+		message.Text = ""
+	}
+	message.SpeechEligible = agent.MessageSpeechText(value) != ""
 	message.Feedback = v1.MessageFeedback(value.Feedback)
 	message.FeedbackRevision = value.FeedbackRevision
 	references, _ := agent.DecodeKnowledgeReferences(value.KnowledgeReferences)
@@ -190,10 +194,21 @@ func asMessage(value *ent.Message) *v1.ChatMessage {
 			message.Proposal = &v1.ProposedPlan{Markdown: proposal.Markdown, Before: proposal.Before, After: proposal.After}
 		}
 	}
-	for _, file := range files {
-		message.Attachments = append(message.Attachments, &v1.FileAttachment{Path: file.Path, Name: file.Name})
-	}
 	return message
+}
+
+func asFileAttachment(file *agent.MessageAttachment) *v1.FileAttachment {
+	if file == nil {
+		return nil
+	}
+	return &v1.FileAttachment{Path: file.Path, Name: file.Name}
+}
+
+func sendMessageKey(key, sendKey string) string {
+	if sendKey == "" {
+		return key
+	}
+	return sendKey
 }
 
 func asKnowledgeReferences(references []agent.KnowledgeReference) []*v1.KnowledgeReference {
@@ -422,14 +437,15 @@ func (s *Server) watchTimeline(ctx context.Context, headers http.Header, owner s
 func (s *Server) drainTimelineEvents(ctx context.Context, account, owner string, cursor *int64, send func(*v1.Event) error) error {
 	for {
 		var floor int64
+		var kind conversation.Kind
 		var events []*ent.Event
 		err := s.Auth.DB.Read(ctx, func(tx *ent.Tx) error {
 			row, err := tx.Conversation.Query().Where(conversation.IDEQ(owner), conversation.AccountIDEQ(account)).
-				Select(conversation.FieldStreamFloor).Only(ctx)
+				Select(conversation.FieldStreamFloor, conversation.FieldKind).Only(ctx)
 			if err != nil {
 				return err
 			}
-			floor = row.StreamFloor
+			floor, kind = row.StreamFloor, row.Kind
 			if *cursor >= floor {
 				events, err = tx.Event.Query().Where(event.ConversationIDEQ(owner), event.IDGT(*cursor)).
 					Order(ent.Asc(event.FieldID)).Limit(128).All(ctx)
@@ -443,7 +459,8 @@ func (s *Server) drainTimelineEvents(ctx context.Context, account, owner string,
 			return connect.NewError(connect.CodeFailedPrecondition, errors.New("事件游标已过期，请重新读取会话"))
 		}
 		for _, item := range events {
-			if item.Kind != agent.FaceExpressionEventKind || agent.ActiveFaceExpressionEvent(item.Body, time.Now().UnixMilli()) {
+			if item.Kind != agent.FaceExpressionEventKind ||
+				(kind == conversation.KindClara && agent.ActiveFaceExpressionEvent(item.Body, time.Now().UnixMilli())) {
 				if err := send(asEvent(item)); err != nil {
 					return err
 				}
@@ -466,6 +483,7 @@ func (s *Server) SearchMessages(ctx context.Context, req *connect.Request[v1.Sea
 	for _, value := range rows {
 		msg.Hits = append(msg.Hits, &v1.SearchHit{ConversationId: value.ConversationID, Title: value.Title, Message: &v1.ChatMessage{
 			Id: value.ID, Sequence: value.Sequence, TurnId: value.TurnID, Role: value.Role, Text: value.Body, ReplyTo: value.ReplyTo, CreatedAt: value.CreatedAt, ChannelId: value.ChannelID, ChannelLabel: value.ChannelLabel, DeliveryState: value.DeliveryState, Source: &v1.MessageSource{AgentId: value.SourceAgentID, Name: value.SourceName}, QuestionQuote: value.QuestionQuote,
+			Attachment: asFileAttachment(value.Attachment), SendKey: sendMessageKey(value.ID, value.SendKey),
 		}})
 	}
 	return response(msg, s.rpcError(ctx, err))

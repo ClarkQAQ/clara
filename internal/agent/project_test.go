@@ -185,7 +185,8 @@ func TestProjectBoundaryRebuildsWorkingContext(t *testing.T) {
 				SetRole(role).SetBody(body).SetCreatedAt(at)
 		}
 		if err := tx.Message.CreateBulk(
-			newMessage("visible-input", "user", "visible-user", 0).SetAttachments(json.RawMessage(`[{"path":"/secret.txt","name":"secret.txt"}]`)),
+			newMessage("visible-input", "user", "visible-user", 0),
+			newMessage("visible-file", "user", "", 0).SetSendKey("visible-input").SetAttachment(json.RawMessage(`{"path":"/secret.txt","name":"secret.txt"}`)),
 			newMessage("visible-delegation", "clara", "visible-task", 1),
 			newMessage("visible-channel", "channel", "visible-external", 2).SetChannelID("telegram-binding").SetChannelLabel("Telegram"),
 			newMessage("visible-answer", "assistant", "visible-answer", 0),
@@ -238,8 +239,8 @@ func TestProjectBoundaryRebuildsWorkingContext(t *testing.T) {
 	requirePromptText(t, history, "visible-user", "visible-answer")
 	countTest(t, 2, s.DB.Run.Query().Where(run.ConversationIDEQ(chat.ID), run.CheckpointIsNil()))
 	countTest(t, 1, s.DB.Run.Query().Where(run.IDEQ("unknown-turn"), run.StateEQ(run.StateInterrupted), run.AcknowledgedEQ(false)))
-	stored, err := s.DB.Message.Query().Where(message.KeyEQ("visible-input")).Only(ctx)
-	if err != nil || !strings.Contains(string(stored.Attachments), "secret.txt") {
+	stored, err := s.DB.Message.Query().Where(message.KeyEQ("visible-file")).Only(ctx)
+	if err != nil || !strings.Contains(string(stored.Attachment), "secret.txt") {
 		t.Fatalf("source attachment lost: %+v, %v", stored, err)
 	}
 	countTest(t, 1, s.DB.Delegation.Query().Where(delegation.IDEQ(receipt.ID), delegation.StatusEQ("pending")))

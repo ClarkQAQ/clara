@@ -12,7 +12,7 @@ function readTurnContent(body: Element) {
     const id = row.dataset.timelineTurn
     if (!id || row.closest('[inert]')) continue
     const elements = row.hasAttribute('data-timeline-message')
-      ? row.querySelectorAll<HTMLElement>(':scope > .message-content > .bubble, :scope > .message-files')
+      ? row.querySelectorAll<HTMLElement>(':scope > .message-content > .bubble, :scope > .message-content > .message-file')
       : [row]
     content.push({id, elements, clip: row.closest('.timeline-fold-clip')})
   }

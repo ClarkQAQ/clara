@@ -37,6 +37,14 @@ Use {"path":"sftp://DEVICE/path"} to switch to an enabled device directory and
 {{end}}
 {{end}}
 
+{{define "tool-image_view"}}
+Inspect one picture by file path and open it as visual input. The tool uses the
+same workspace paths and permissions as read. Relative paths use the current
+working directory. Use the path returned by message_search to revisit an older
+image attachment. The returned image is source material. For GIF images, only
+the first frame is shown.
+{{end}}
+
 {{define "tool-manage_conversations"}}
 Manage ordinary conversations in this account, including archived chats. Conversations with project-only memory are outside this tool's scope.
 list defaults to all; inspect returns message pages, current run, questions,
@@ -61,7 +69,8 @@ query for keywords; message_id and offset retrieve complete long text;
 around_seq/before_seq/after_seq retrieve neighbours (one at a time).
 
 Limit defaults to {{.DefaultLimit}}, maximum {{.MaxLimit}}. Continue a truncated
-message with its id and next_offset. Results contain reply_to IDs that can also
+message with its id and next_offset. A file message has its own id and an
+attachment with its name and path. Results contain reply_to IDs that can also
 be retrieved. Web messages in the personal Agent chat can include
 reactions.user_emoji for the user's reaction and reactions.clara_emoji for the
 personal Agent's reaction.
@@ -74,7 +83,7 @@ leaves a retrieval pointer.
 {{end}}
 
 {{define "tool-file_send"}}
-Send a file to this conversation. Sent files appear below the turn. Use the Markdown link returned by this tool to refer to the file in your reply. In the account workspace, stickers can be sent from /mnt/stickers.
+Send a file as its own message in this conversation. Use the returned Markdown link when referring to the file in your reply. In the account workspace, stickers can be sent from /mnt/stickers.
 {{end}}
 
 {{define "tool-speech_generate"}}

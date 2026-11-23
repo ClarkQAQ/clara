@@ -1,6 +1,6 @@
 import React, { lazy, Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { createPortal, flushSync } from 'react-dom'
+import { flushSync } from 'react-dom'
 import {
   Bookmark, List, LogOut, Brain, RotateCcw, Gauge,
   Play, SquarePen, X, Reply, ChevronDown, ChevronRight, Lock, LockOpen, GitBranch, Lightbulb,
@@ -27,12 +27,12 @@ import { ClaraAction, MessageFeedback, TurnMode } from './rpc/clara/v1/conversat
 import { ContextOperationStatus, Markdown, MessageActions, PlanPrompt, TurnProcess, type FeedbackActionProps } from './agent-timeline'
 import { isActiveContextOperation, isActiveTurn } from './agent-execution'
 import { createMessageSpeechCache, useMessageSpeech, type MessageSpeechCache } from './message-speech'
-import { MessageSpeechButton } from './message-speech-button'
+import type { MessageSpeechAction } from './message-speech-button'
 import { QuestionCard } from './agent-questions'
 import { updatePendingQuestions } from './question-events'
-import { buildAgentTurnGroups, type AgentTurnGroup } from './agent-turn-groups'
-import { collectTurnFiles, isTurnFileMessage, readFileMessage, TurnFiles, type TurnFile } from './agent-turn-files'
-import { FileAttachment } from './file-preview'
+import { buildAgentTurnGroups, messageDisplayText, type AgentTurnGroup } from './agent-turn-groups'
+import { collectTurnFiles, type TurnFile } from './agent-turn-files'
+import { DownloadFileButton, FileAttachment } from './file-preview'
 import { AgentTurnNavigation } from './agent-turn-navigation'
 import { Appearance, Dialog, FilePicker, ModelPicker, Storage, type ModelPickerHandle } from './workspace'
 import { AutomationsPage, emptyAutomationDraft, useAutomations, type AutomationDraft } from './automations'
@@ -62,8 +62,7 @@ import { ProjectIcon, SidebarConversations } from './sidebar-conversations'
 import { conversationIndicator, ReplyNotices, retryAfter, useConversationWorkspace, type ConversationIndicator, type TimelineSubscriber } from './conversation-activity'
 import { ClaraAvatar, HomeGreeting, defaultPersonalAgentAvatarPath } from './clara-avatar'
 import { PersonalAgentCustomize } from './personal-agent-customize'
-import { ClaraFace } from './clara-face'
-import { ClaraReactionBadges, ClaraReactionButton, rememberClaraReaction } from './clara-reactions'
+import { ClaraReactionBadges, rememberClaraReaction, type ClaraReactionProps } from './clara-reactions'
 import type { ClaraMessageReactionState } from './rpc/clara/v1/resident_pb'
 import { conversationFaceState, faceStatusLabels, useFaceCompletion, useFaceFeedback } from './conversation-face'
 import { ClaraReceipt, ClaraTyping } from './clara-chat-status'
@@ -288,7 +287,6 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
   const [openingChat, setOpeningChat] = useState<Conversation>()
   const [timelineTitle, setTimelineTitle] = useState<{ id: string; pending: boolean }>()
   const [savingTemporary, setSavingTemporary] = useState(false)
-  const [faceSlot, setFaceSlot] = useState<HTMLSpanElement | null>(null)
   const navButton = useRef<HTMLButtonElement>(null)
   const rail = useRef<HTMLElement>(null)
   const sidebarButton = useRef<HTMLButtonElement>(null)
@@ -899,7 +897,6 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
         <IconButton className="icon nav-open" ref={navButton} label="展开导航" aria-controls="workspace-sidebar"
           aria-expanded={drawer} onClick={toggleSidebar}><SidebarIcon /></IconButton>
         {page==='chat' && project && <ProjectIcon project={project} className="topbar-project-icon" />}
-        {page==='chat' && current && !current.clara && <span className="topbar-face-slot" ref={setFaceSlot} />}
         {page === 'spaces' ? <div id="knowledge-topbar" className="knowledge-topbar-slot">
           <span className="wiki-topbar-fallback">资料空间</span>
         </div> : <span className="topbar-title" data-title-pending={page === 'chat' && current && titlePending(current.id) || undefined}>
@@ -940,7 +937,7 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
           onMissing={current.temporary ? () => choose('chat') : clearActive}
           goHome={() => choose('chat')} openConversation={(id, opening) => choose('chat', id, opening)} openChatSearch={openChatSearch}
           catalog={catalog} choice={modelChoice} changeModel={changeModel} savingModel={savingModel} refreshCatalog={refreshCatalog} report={report}
-          project={project} faceSlot={dock ? null : faceSlot} activity={activities.get(current.id)} pageActive={page === 'chat' || dock} chatOpen={chatOpen} speechCache={speechCache}
+          project={project} activity={activities.get(current.id)} pageActive={page === 'chat' || dock} chatOpen={chatOpen} speechCache={speechCache}
           dock={dock} knowledgeContext={dock && knowledgeTarget ? {spaceId: knowledgeTarget.spaceId, pageId: knowledgeTarget.pageId ?? ''} : chatKnowledgeContext?.id === current.id ? chatKnowledgeContext.context : undefined}
           knowledgePending={dock && !!knowledgeTarget?.dirty}
           onActivity={() => {if (dock) setDockExpanded(true)}} onKnowledgeChange={() => refreshKnowledgeDirectory()}
@@ -1340,7 +1337,7 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
       event.preventDefault()
       void addFiles(files)
     }}>
-    {(reply || restoredReply || restoredQuestion) && <div className="quote-preview"><Reply /><span>{reply ? (reply.proposal?.markdown ?? reply.text).slice(0, 120) : restoredQuestion?.quote ?? '引用原消息'}</span><IconButton label="取消引用" disabled={sending || acting} onClick={() => {clearReply?.();setRestoredReply(undefined);setRestoredQuestion(undefined);requestId.current=''}}><X /></IconButton></div>}
+    {(reply || restoredReply || restoredQuestion) && <div className="quote-preview"><Reply /><span>{reply ? messageDisplayText(reply).slice(0, 120) : restoredQuestion?.quote ?? '引用原消息'}</span><IconButton label="取消引用" disabled={sending || acting} onClick={() => {clearReply?.();setRestoredReply(undefined);setRestoredQuestion(undefined);requestId.current=''}}><X /></IconButton></div>}
     {(attachments.length>0 || skills.length>0 || knowledge.length>0 || uploading) && <div className="composer-attachments">{attachments.map(file => <div className="attachment-chip" key={file.path}><FileIcon /><span>{file.name}</span><IconButton label={'移除 ' + file.name} disabled={sending || acting} onClick={() => {
       requestId.current=''
       setAttachments(items => items.filter(item => item.path !== file.path))
@@ -1525,7 +1522,7 @@ function isDraftEvent(event: Event) {
 }
 
 function useTimeline(id: string, smooth: boolean, resident: boolean, subscribe: TimelineSubscriber,
-  onTitle: (id: string, value: TimelineTitle) => void, onFace: (event?: Event) => void) {
+  onTitle: (id: string, value: TimelineTitle) => void, onFace?: (event?: Event) => void) {
   const [timeline, setTimeline] = useState<Timeline>({
     messages: [], turns: [], events: [], pendingQuestions: [], contextOperations: [], hasOlder: false, playbackEpoch: 0, connectionEpoch: 0, liveTurns: new Set(), liveMessages: new Set(),
     turnFiles: [], timelineRevision: 0n, retryTurnId: '', retryMessageId: '', feedbackUpdates: new Map(),
@@ -1534,6 +1531,7 @@ function useTimeline(id: string, smooth: boolean, resident: boolean, subscribe: 
   const [goalChanges, setGoalChanges] = useState(0)
   const [missing, setMissing] = useState(false)
   const [paging, setPaging] = useState(false)
+  const [failedPage, setFailedPage] = useState<{before: bigint; revision: bigint}>()
   const [reactions, setReactions] = useState<ReadonlyMap<string, ClaraReactionState>>(new Map())
   const [requestedRefresh, setRequestedRefresh] = useState<TimelineRefresh>()
   const pendingRefresh = useRef<TimelineRefresh>(undefined)
@@ -1686,7 +1684,7 @@ function useTimeline(id: string, smooth: boolean, resident: boolean, subscribe: 
       while (!signal.aborted) {
         let watching = false
         try {
-          faceEvents.current()
+          faceEvents.current?.()
           const current = await snapshot(cursorExpired, true, cursorExpired)
           if (signal.aborted) return
           finishRefresh(current)
@@ -1701,7 +1699,7 @@ function useTimeline(id: string, smooth: boolean, resident: boolean, subscribe: 
               if (event.sequence <= lastFaceSequence) continue
               lastFaceSequence = event.sequence
               if (event.sequence > cursor) cursor = event.sequence
-              faceEvents.current(event)
+              faceEvents.current?.(event)
               continue
             }
             if (event.sequence <= cursor) continue
@@ -1766,7 +1764,7 @@ function useTimeline(id: string, smooth: boolean, resident: boolean, subscribe: 
             return
           }
         } finally {
-          if (!signal.aborted) faceEvents.current()
+          if (!signal.aborted) faceEvents.current?.()
         }
         flush()
         await retryAfter(signal, 600)
@@ -1780,12 +1778,15 @@ function useTimeline(id: string, smooth: boolean, resident: boolean, subscribe: 
     }
   }, [id, smooth, resident, subscribe, requestedRefresh])
 
+  const oldestSequence = timeline.messages[0]?.sequence
+  const historyLoadFailed = failedPage?.before === oldestSequence && failedPage?.revision === timeline.timelineRevision
   async function loadOlder(commitPage: (applyPage: () => void) => void) {
-    const before = timeline.messages[0]?.sequence
-    if (!before || loading.current) return
+    const before = oldestSequence
+    if (!timeline.hasOlder || before === undefined || loading.current) return
     const controller = new AbortController()
     loading.current = controller
     setPaging(true)
+    setFailedPage(undefined)
     try {
       const value = await (resident ? api.getClaraTimeline : api.getTimeline)({id, before}, {signal: controller.signal})
       if (controller.signal.aborted || ('timelineRevision' in value && value.timelineRevision !== timelineRevision.current)) return
@@ -1800,19 +1801,22 @@ function useTimeline(id: string, smooth: boolean, resident: boolean, subscribe: 
             oldestPagedSequence: older[0]?.sequence ?? previous.oldestPagedSequence,
             turns: [...previous.turns, ...value.turns.filter(turn => !currentTurns.has(turn.id))],
             events: mergeEvents(value.process.filter(event => !isDraftEvent(event)), previous.events),
-            contextOperations: mergeContextOperations(value.contextOperations, previous.contextOperations), hasOlder: value.hasOlder,
+            contextOperations: mergeContextOperations(value.contextOperations, previous.contextOperations), hasOlder: older.length > 0 && value.hasOlder,
             turnFiles: 'turnFiles' in value ? mergeTurnFiles(value.turnFiles, previous.turnFiles) : []}
         })
       })
     } catch (reason) {
-      if (!controller.signal.aborted) throw reason
+      if (!controller.signal.aborted) {
+        setFailedPage({before, revision: timeline.timelineRevision})
+        throw reason
+      }
     } finally {
       loading.current = undefined
       setPaging(false)
     }
   }
   const setQueue = (queue: MessageQueue) => setTimeline(previous => ({...previous,queue: !previous.queue || queue.version >= previous.queue.version ? queue : previous.queue}))
-  return {...timeline, online, missing, goalChanges, paging, loadOlder, refreshTimeline, setFeedback, setQueue, reactions, mergeReactions}
+  return {...timeline, online, missing, goalChanges, paging, oldestSequence, historyLoadFailed, loadOlder, refreshTimeline, setFeedback, setQueue, reactions, mergeReactions}
 }
 
 type ContextAction = 'compress' | 'fold'
@@ -1826,7 +1830,7 @@ type ContextRequest = {
 }
 type StopRequest = {turnId: string} | {contextOperationId: string} | {startingContext: ContextRequest}
 
-function Chat({ conversation, branchSource, onTitle, goHome, openConversation, openChatSearch, catalog, choice, changeModel, savingModel, refreshCatalog, report, project, activity, pageActive, chatOpen, speechCache, visible, markRead, faceSlot, subscribeTimeline, onMissing, dock = false, knowledgeContext, knowledgePending, onActivity, onKnowledgeChange }: {
+function Chat({ conversation, branchSource, onTitle, goHome, openConversation, openChatSearch, catalog, choice, changeModel, savingModel, refreshCatalog, report, project, activity, pageActive, chatOpen, speechCache, visible, markRead, subscribeTimeline, onMissing, dock = false, knowledgeContext, knowledgePending, onActivity, onKnowledgeChange }: {
   conversation: Conversation; goHome: () => void; openConversation: (id:string, opening?: Conversation) => void; catalog?:ListModelsResponse; refreshCatalog:()=>void; report: ErrorHandler
   openChatSearch: () => void
   choice:ModelChoice; changeModel:(choice:ModelChoice)=>Promise<void>; savingModel:boolean; project?:SidebarGroup; branchSource?:Conversation
@@ -1835,18 +1839,18 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
   onTitle: (id: string, value: TimelineTitle) => void
   onMissing: () => void
   subscribeTimeline: TimelineSubscriber
-  faceSlot: HTMLSpanElement | null
   dock?: boolean; knowledgeContext?: KnowledgeChatReference; knowledgePending?: boolean; onActivity?: () => void; onKnowledgeChange?: () => void
 }) {
   const {reducedMotion} = usePreferences()
   const personalAgentDetails = useRef<HTMLButtonElement>(null)
   const [inputActive, setInputActive] = useState(false)
-  const face = useFaceFeedback(visible)
+  const faceVisible = conversation.clara && visible
+  const face = useFaceFeedback(faceVisible)
   const {messages: timelineMessages, turns, events, pendingQuestions, contextOperations, online, missing, goalChanges, hasOlder, paging, loadOlder, queue, setQueue, planMode: timelineMode,
-    refreshTimeline, setFeedback, liveTurns, liveMessages, playbackEpoch, connectionEpoch, retryTurnId, retryMessageId, timelineRevision, turnFiles, reactions, mergeReactions,
+    oldestSequence, historyLoadFailed, refreshTimeline, setFeedback, liveTurns, liveMessages, playbackEpoch, connectionEpoch, retryTurnId, retryMessageId, timelineRevision, turnFiles, reactions, mergeReactions,
     branchAfterMessageSequence = conversation.branchAfterMessageSequence} =
-    useTimeline(conversation.id, !conversation.clara, conversation.clara, subscribeTimeline, onTitle, face.receive)
-  useFaceCompletion(turns, connectionEpoch, visible && online, face.complete)
+    useTimeline(conversation.id, !conversation.clara, conversation.clara, subscribeTimeline, onTitle, conversation.clara ? face.receive : undefined)
+  useFaceCompletion(turns, connectionEpoch, faceVisible && online, face.complete)
   const messages = useMemo(() => conversation.clara
     ? timelineMessages.filter(message => message.role !== 'callback' && !message.callback)
     : timelineMessages, [conversation.clara, timelineMessages])
@@ -1980,19 +1984,23 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
   const pendingQuestionSequences = useMemo(() => new Set(pendingQuestions.map(event => event.sequence)), [pendingQuestions])
   const showQuestions = !conversation.clara && !conversation.archived && !conversation.locked
   const questionOpen = showQuestions && !!synchronousQuestion
-  const outputs = messages.filter(message => message.role === 'attachment' || message.attachments.length > 0).slice(-4)
+  const outputs = messages.filter(message => message.role === 'assistant' && message.attachment).slice(-4)
   const planMode = !conversation.clara && (timelineMode ?? conversation.planMode)
   const supportsBranchAndGoal = !conversation.clara && !conversation.temporary
   const canEditChat = !conversation.locked && !conversation.archived && online
   const rewriteDisabled = !canEditChat || !!running || forceQueue || !!contextRequest || !!queue?.messages.length || changingPlan || retrying
   const branchDisabled = conversation.locked || !online || !!running || forceQueue || branching
-  const latest = messages.at(-1)
+  const latestRow = messages.at(-1)
+  const latest = latestRow?.attachment
+    ? messages.findLast(message => message.sendKey === latestRow.sendKey && !message.attachment) : latestRow
   const proposalTurn = latest?.proposal && turns.find(turn => turn.id === latest.turnId)
   const proposal = !conversation.archived && !conversation.locked && planMode && !running && !forceQueue && !queue?.messages.length && online
     && latest?.proposal && proposalTurn && proposalTurn.mode === TurnMode.PLAN && proposalTurn.state === 'completed'
     && dismissedPlan !== latest.id && !sessionStorage.getItem('clara.plan.dismissed.' + latest.id) ? latest : undefined
 
-  const {scroll,preservePagePosition,followReveal,jumpToLatest,jumpToMessage,onScroll,awayFromLatest}=useChatScroll(conversation.clara,forceQueue,[messages,events,turns,contextOperations,optimisticContextOperation,proposal?.id,receipts,claraTyping])
+  const {scroll, preservePagePosition, followReveal, jumpToLatest, jumpToMessage, onScroll, awayFromLatest} = useChatScroll(
+    conversation.clara, forceQueue, [messages, events, turns, contextOperations, optimisticContextOperation, proposal?.id, receipts, claraTyping],
+    visible && hasOlder && !paging && !historyLoadFailed && oldestSequence !== undefined ? {before: oldestSequence, load: readOlder} : undefined)
   const observedRevision = useRef(timelineRevision)
   useLayoutEffect(() => {
     if (observedRevision.current === timelineRevision) return
@@ -2276,7 +2284,9 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
   const residentStatus = !online ? '重新连接中' : stopping ? '正在停止' : conversation.paused ? '已暂停' : forceQueue ? '整理记忆' : running?.state==='queued' ? '等待开始' : running
     ? progressEvent?.kind==='tool' ? toolStatus[progressEvent.text] ?? '忙着做事' : progressEvent?.kind==='task' ? '协作中' : progressEvent?.kind==='plan' ? '梳理计划' : '正在思考'
     : ''
-  const faceState = conversationFaceState({online, paused: conversation.paused, organizing: forceQueue, running, turns, events, queued: !!queue?.messages.length, awaitingPlan: !!proposal, awaitingQuestion: questionOpen})
+  const faceState = conversation.clara
+    ? conversationFaceState({online, paused: conversation.paused, organizing: forceQueue, running, turns, events, queued: !!queue?.messages.length})
+    : 'idle'
   const faceStatus = faceStatusLabels[faceState]
   const latestResidentResult = conversation.clara ? turns.find(turn => !isActiveTurn(turn)) : undefined
 
@@ -2299,18 +2309,13 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
     if (!conversation.clara) {
       const files = filesByGroup.get(turn.id)
       const regenerateTurn = () => void regenerate({case: 'turnId', value: turn.id})
-      const retry = turn.id === retryTurnId && (turn.state === 'stopped' || turn.state === 'failed')
-        ? regenerateTurn : undefined
-      const fileMessage = !final && turn.id === retryTurnId && turn.state === 'completed'
-        ? [...(fileMessagesByGroup.get(turn.id)?.values() ?? [])].find(isTurnFileMessage) : undefined
-      return <React.Fragment key={turn.id}><TurnProcess turn={turn} events={group} finalText={final?.text} structured={!!final?.proposal}
+      const retry = turn.id === retryTurnId && (turn.state === 'stopped' || turn.state === 'failed' ||
+        (!final && turn.state === 'completed' && !!files?.length)) ? regenerateTurn : undefined
+      return <TurnProcess key={turn.id} turn={turn} events={group} finalText={final?.text} structured={!!final?.proposal}
         renderFinal={renderFinal} conversation={conversation.id} notices={notices} report={report}
         epoch={playbackEpoch} animateInitial={liveTurns.has(turn.id)} onReveal={followReveal}
         contextOperationRunning={activeContextOperation?.turnId === turn.id} pendingQuestions={pendingQuestionSequences}
         files={files} retry={retry} retrying={retryDisabled} />
-        {!final && !!files?.length && renderTurnFiles(turn.id, files, fileMessage && <MessageActions message={fileMessage} report={report}
-          regenerate={regenerateTurn} retrying={retryDisabled} />)}
-      </React.Fragment>
     }
     if (!error && !turn.requiresConfirmation) return null
     return <div className="resident-notice" key={turn.id}>{notices}</div>
@@ -2325,8 +2330,6 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
   const byMessage = new Map(messages.map(message => [message.id, message]))
   const finalMessages = new Map<string, string>()
   const lastMessages = new Map<string, string>()
-  const navigationTargets = new Map(turnGroups?.entries.map(entry => [entry.id, entry.targetMessageId]))
-  const groupHosts = new Map<string, ChatMessage>()
   const fileMessagesByGroup = new Map<string, Map<string, ChatMessage>>()
   function addFileMessages(groupId: string, items: ChatMessage[]) {
     const group = fileMessagesByGroup.get(groupId) ?? new Map<string, ChatMessage>()
@@ -2335,28 +2338,16 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
   }
   for (const message of messages) {
     const groupId = turnGroups?.byMessage.get(message.id)
-    if (groupId) {
-      if (message.role === 'attachment' || (message.role === 'assistant' && message.attachments.length)) addFileMessages(groupId, [message])
-      if (message.role === 'assistant' || groupHosts.get(groupId)?.role !== 'assistant') groupHosts.set(groupId, message)
-    }
+    if (groupId && message.attachment) addFileMessages(groupId, [message])
     if (!message.turnId) continue
     lastMessages.set(message.turnId, message.id)
-    if (message.role === 'assistant' && !finalMessages.has(message.turnId)) finalMessages.set(message.turnId, message.id)
+    if (message.role === 'assistant' && !message.attachment && !finalMessages.has(message.turnId)) finalMessages.set(message.turnId, message.id)
   }
-  for (const group of turnFiles) if (groupHosts.has(group.groupId)) addFileMessages(group.groupId, group.messages)
+  for (const group of turnFiles) addFileMessages(group.groupId, group.messages)
   const filesByGroup = new Map<string, TurnFile[]>()
   for (const [groupId, members] of fileMessagesByGroup) {
     const ordered = [...members.values()].sort((a, b) => a.sequence < b.sequence ? -1 : a.sequence > b.sequence ? 1 : 0)
     filesByGroup.set(groupId, collectTurnFiles(ordered))
-  }
-  function renderTurnFiles(groupId: string, files: TurnFile[], actions?: React.ReactNode) {
-    const targetId = navigationTargets.get(groupId)
-    const target = targetId ? byMessage.get(targetId) : undefined
-    const anchor = target && isTurnFileMessage(target) ? target.id : undefined
-    return <div className="ordinary-message message theirs" key={'files:' + groupId}>
-      <TurnFiles files={files} report={report} messageId={anchor} groupId={groupId} turnTarget={!!anchor && turnTarget === anchor} />
-      {actions}
-    </div>
   }
   let previousDate: Date | undefined
   function timelineDate(id: string, timestamp: bigint) {
@@ -2408,13 +2399,11 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
     const endOfUnfinished = turn && !conversation.clara && !finalMessages.has(turn.id) && lastMessages.get(turn.id) === message.id && (!isActiveTurn(turn) || i === messages.length - 1)
     const groupId = turnGroups?.byMessage.get(message.id)
     const files = groupId ? filesByGroup.get(groupId) : undefined
-    const hostsFiles = !!groupId && groupHosts.get(groupId)?.id === message.id && !!files?.length
-    const fileOnly = !conversation.clara && isTurnFileMessage(message)
-    const retry = message.role === 'assistant' && (message.id === retryMessageId || (final && turn.id === retryTurnId && turn.state === 'completed'))
+    const retry = message.role === 'assistant' && !message.attachment && (message.id === retryMessageId || (final && turn.id === retryTurnId && turn.state === 'completed'))
       ? () => void regenerate(message.id === retryMessageId ? {case: 'messageId', value: message.id} : {case: 'turnId', value: message.turnId})
       : undefined
     const rows = timelineMarkersBefore(message.sequence)
-    if (!fileOnly || hostsFiles) rows.push(timelineDate(message.id, message.createdAt))
+    rows.push(timelineDate(message.id, message.createdAt))
     const reaction = conversation.clara && message.channelId === 'web' && (message.role === 'user' || message.role === 'assistant') ? {
       userEmoji: reactions.get(message.id)?.userEmoji, claraEmoji: reactions.get(message.id)?.claraEmoji,
       recentKey: conversation.id,
@@ -2424,29 +2413,29 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
       onOpenChange: (open: boolean) => setReactionMenu(current => open ? message.id : current === message.id ? undefined : current),
     } : undefined
     const receipt = receipts.get(message.id)
-    const speechAction = speechEnabled && message.role === 'assistant' && <MessageSpeechButton
-      phase={activeSpeech?.messageId === message.id ? activeSpeech.phase : 'idle'}
-      onClick={() => toggleSpeech(message.id, message.proposal?.markdown ?? message.text)} />
+    const speech: MessageSpeechAction | undefined = speechEnabled && !message.attachment && message.speechEligible ? {
+      phase: activeSpeech?.messageId === message.id ? activeSpeech.phase : 'idle',
+      onClick: () => toggleSpeech(message.id, message.proposal?.markdown ?? message.text),
+    } : undefined
     const renderMessage = (draft?: string, reveals?: ReplyReveal[]) => <Message key={message.id} message={message} draft={draft} retryDelivery={retryDelivery} clara={conversation.clara}
       receipt={receipt?.queued ? undefined : receipt?.text}
       reaction={reaction}
-      timelineTurn={groupId} turnTarget={turnTarget === message.id} turnFiles={files} showFiles={hostsFiles && message.role === 'assistant'}
+      timelineTurn={groupId} turnTarget={turnTarget === message.id} turnFiles={files}
       reveals={reveals} live={liveMessages.has(message.id)} quote={byMessage.get(message.replyTo)} onReply={conversation.locked ? undefined : () => {
       setReply(message)
       if (proposal) dismissProposal(proposal)
       if (!conversation.clara) setFocusRequest(value => value + 1)
-    }} report={report} speechAction={speechAction} ordinary={!conversation.clara ? {
-      branch: supportsBranchAndGoal && !branchDisabled && message.role === 'assistant' ? () => void branch(message.id) : undefined,
+    }} report={report} speech={speech} ordinary={!conversation.clara ? {
+      branch: supportsBranchAndGoal && !branchDisabled && message.role === 'assistant' && !message.attachment ? () => void branch(message.id) : undefined,
       regenerate: retry, retrying: retryDisabled,
-      feedback: conversation.locked || conversation.temporary || message.role !== 'assistant' || draft !== undefined ? undefined : async feedback => {
+      feedback: conversation.locked || conversation.temporary || message.role !== 'assistant' || message.attachment || draft !== undefined ? undefined : async feedback => {
         const result = await api.setMessageFeedback({id: conversation.id, messageId: message.id, feedback})
         setFeedback(message.id, result)
       },
     } : undefined} />
     if (final && !conversation.clara) rows.push(process(turn, message, renderMessage))
-    else if (!fileOnly) rows.push(renderMessage())
+    else rows.push(renderMessage())
     if (endOfUnfinished) rows.push(process(turn))
-    if (hostsFiles && !turn && message.role !== 'assistant' && files) rows.push(renderTurnFiles(groupId, files))
     return rows
   })
   timelineRows.push(...timelineMarkersBefore())
@@ -2488,8 +2477,6 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
 
   return <div className={'chat-layout ' + (conversation.clara ? 'clara-chat' : 'ordinary-chat') + (panel ? ' with-panel':'')}
     data-color={conversation.color} data-start-at-top={startAtTop || undefined}>
-    {!conversation.clara && faceSlot && createPortal(<ClaraFace state={faceState} expression={face.reaction}
-      interactive visible={visible} reducedMotion={reducedMotion} inputActive={inputActive} label={conversation.title + ' 的头像'} statusLabel={faceStatus} />, faceSlot)}
     {!conversation.temporary && <div className="floating-actions">
       {conversation.clara && <IconButton ref={personalAgentDetails} label={`${conversation.title} 详情`} aria-expanded={panel} aria-controls="clara-details" onClick={() => {setPanel(!panel);setMenu(false)}}><SettingsSliderIcon /></IconButton>}
       <div className="menu-anchor chat-options">
@@ -2535,14 +2522,19 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
       </div>}
       <div className="timeline-region" data-turn-navigation={turnNavigation ? '' : undefined}>
         <div className="timeline" ref={scroll} onScroll={onScroll}>
-          <div className="chat-content"><div className="timeline-body">
-            {hasOlder && <div className="centered"><button className="chip" disabled={paging} onClick={readOlder}>载入更早的消息</button></div>}
-            {!online && <p className="subtle centered">正在重新连接…</p>}
-            {conversation.clara && messages.length === 0 && <div className="clara-welcome"><button className="chip" onClick={()=>setCustomize(true)}>定制 {conversation.title} <ChevronRight /></button></div>}
-            {timelineRows}
-            {[...turns].reverse().filter(turn => (conversation.clara || !finalMessages.has(turn.id)) && (conversation.clara || !lastMessages.has(turn.id) || (isActiveTurn(turn) && messages.at(-1)?.turnId !== turn.id))).map(turn => process(turn))}
-            {conversation.clara && <ClaraTyping open={claraTyping} name={conversation.title} />}
-          </div></div>
+          <div className="chat-content">
+            {hasOlder && <div className="timeline-history-status">
+              <span role="status">{paging ? '正在加载更早的消息…' : ''}</span>
+              {historyLoadFailed && !paging && <button type="button" className="chip" onClick={readOlder}>重试加载更早的消息</button>}
+            </div>}
+            <div className="timeline-body">
+              {!online && <p className="subtle centered">正在重新连接…</p>}
+              {conversation.clara && messages.length === 0 && <div className="clara-welcome"><button className="chip" onClick={()=>setCustomize(true)}>定制 {conversation.title} <ChevronRight /></button></div>}
+              {timelineRows}
+              {[...turns].reverse().filter(turn => (conversation.clara || !finalMessages.has(turn.id)) && (conversation.clara || !lastMessages.has(turn.id) || (isActiveTurn(turn) && messages.at(-1)?.turnId !== turn.id))).map(turn => process(turn))}
+              {conversation.clara && <ClaraTyping open={claraTyping} name={conversation.title} />}
+            </div>
+          </div>
         </div>
         {turnNavigation && <AgentTurnNavigation entries={turnNavigation} scroll={scroll} onJump={jumpToTurn} />}
         {!conversation.clara && awayFromLatest && <IconButton className="icon jump-latest" label="返回最新消息" onClick={jumpToLatest}><ArrowDownIcon /></IconButton>}
@@ -2569,7 +2561,7 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
           </div>}
         {!conversation.archived && <Composer suspended={conversation.locked} questionOpen={questionOpen} showAlongsidePlan={asynchronousQuestions.length > 0} compact={dock || conversation.clara || conversation.temporary} onSend={send} conversationId={conversation.id} queue={queue} setQueue={setQueue} catalog={catalog} choice={choice} changeModel={changeModel} refreshCatalog={refreshCatalog} report={report} busy={savingModel || retrying || changingPlan} placeholder={dock ? knowledgeContext?.pageId ? '处理此页面…' : '询问此空间…' : '发送消息'} reply={reply} clearReply={() => setReply(undefined)} focusRequest={focusRequest} project={project} timelineRevision={timelineRevision}
           plan={plan} commands={commands} openChatSearch={openChatSearch} knowledgeContext={knowledgeContext} knowledgePending={knowledgePending} docked={dock}
-          onInputActivity={setInputActive} pageActive={pageActive} visible={visible}
+          onInputActivity={conversation.clara ? setInputActive : undefined} pageActive={pageActive} visible={visible}
           queueReceipt={conversation.clara ? id => {const receipt = receipts.get(id); return receipt?.queued ? receipt.text : undefined} : undefined}
           planPrompt={proposal && <PlanPrompt busy={approving||savingModel} approve={() => void approvePlan(proposal)} revise={() => dismissProposal(proposal, true)} dismiss={() => dismissProposal(proposal)} />}
           forceQueue={forceQueue} stop={forceQueue || running ? stopChat : undefined} stopping={stopping}
@@ -2601,9 +2593,10 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
         <section><h3>近期活动</h3><p className="subtle">{running?.state==='queued'?'任务已排队':running?'任务执行中':turns.length?'最近任务已结束':'最近无活动'}</p></section>
         <section><h3>输出内容</h3>
           {!outputs.length && <p className="subtle">暂无输出文件</p>}
-          {outputs.map(message => message.attachments.length ? message.attachments.map(file =>
-            <FileAttachment key={message.id+file.path} file={file} report={report} />) :
-            <Message key={message.id} message={message} retryDelivery={retryDelivery} onReply={() => setReply(message)} report={report} />)}
+          {outputs.map(message => message.attachment && <div className="clara-output-file" key={message.id}>
+            <FileAttachment file={message.attachment} report={report} />
+            <DownloadFileButton file={message.attachment} report={report} />
+          </div>)}
         </section>
       </div>
     </aside>}
@@ -2635,11 +2628,11 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
   </div>
 }
 
-function Message({ message, draft, reveals, live, quote, onReply, report, speechAction, clara, ordinary, timelineTurn, turnTarget, turnFiles, showFiles, reaction, receipt, retryDelivery }: {
-  message: ChatMessage; draft?: string; reveals?: ReplyReveal[]; live?: boolean; quote?: ChatMessage; onReply?: () => void; report: ErrorHandler; speechAction?: React.ReactNode; clara?: boolean
+function Message({ message, draft, reveals, live, quote, onReply, report, speech, clara, ordinary, timelineTurn, turnTarget, turnFiles, reaction, receipt, retryDelivery }: {
+  message: ChatMessage; draft?: string; reveals?: ReplyReveal[]; live?: boolean; quote?: ChatMessage; onReply?: () => void; report: ErrorHandler; speech?: MessageSpeechAction; clara?: boolean
   ordinary?: {branch?: () => void; feedback?: (value: MessageFeedback) => Promise<void>; regenerate?: () => void; retrying?: boolean}
-  timelineTurn?: string; turnTarget?: boolean; turnFiles?: TurnFile[]; showFiles?: boolean; receipt?: ReceiptText
-  reaction?: Omit<React.ComponentProps<typeof ClaraReactionButton>, 'messageId'>
+  timelineTurn?: string; turnTarget?: boolean; turnFiles?: TurnFile[]; receipt?: ReceiptText
+  reaction?: ClaraReactionProps
   retryDelivery: (turnId: string, trigger: HTMLButtonElement, messageId: string) => void
 }) {
   const personalAgentName = usePersonalAgentName()
@@ -2662,58 +2655,48 @@ function Message({ message, draft, reveals, live, quote, onReply, report, speech
   }
   const manager = message.role === 'clara'
   const mine = message.role === 'user' || message.role === 'channel' || manager
-  const sentFiles = clara ? collectTurnFiles([message]) : undefined
-  const hasSentFiles = !!sentFiles?.length
-  const text = hasSentFiles && message.role === 'attachment' ? '' : draft ?? message.text
-  const attachment = hasSentFiles ? undefined : readFileMessage(message)
-  const userFiles = ordinary && mine && message.attachments.length > 0
-  const showBubble = !!(message.questionQuote || quote || (hasSentFiles ? text.trim() : !userFiles || message.text))
+  const attachment = message.attachment
+  const text = draft ?? message.text
+  const quoteMarkup = message.questionQuote ? <blockquote className="question-quote">{message.questionQuote}</blockquote> :
+    quote && <blockquote>{messageDisplayText(quote).slice(0,140)}</blockquote>
   const reactionBadges = reaction && <ClaraReactionBadges userEmoji={reaction.userEmoji} claraEmoji={reaction.claraEmoji}
     onRemove={() => reaction.onSelect('')} disabled={reaction.disabled} />
+  const body = attachment ? <div className="message-file-bubble" data-message-bubble>
+    <FileAttachment file={attachment} report={report} />
+    {reactionBadges}
+  </div> : <div className="bubble" data-message-bubble>
+    {quoteMarkup}
+    {manager && <div className="message-label">来自 {personalAgentName}</div>}
+    {mine ? <span>{message.text}</span> :
+      ordinary && message.proposal ? <Suspense fallback={<div className="proposal-card"><div className="proposal-preview" /></div>}>
+        <ProposalCard proposal={message.proposal} report={report} files={turnFiles} feedback={feedback} />
+      </Suspense> :
+      <Markdown text={text} reveals={reveals} files={turnFiles} report={report} />}
+    {reactionBadges}
+  </div>
+  const actions = draft === undefined && <MessageActions message={message} report={report} reply={onReply} branch={ordinary?.branch}
+    speech={speech} reaction={reaction} feedback={feedback} regenerate={ordinary?.regenerate}
+    retrying={ordinary?.retrying} placement={clara ? 'side' : 'below'} />
   return <article className={'message ' + (mine ? 'mine' : 'theirs') + (ordinary ? ' ordinary-message' : '') + (manager ? ' manager-message' : '')} data-timeline-message={message.id}
     data-timeline-turn={timelineTurn} data-turn-target={turnTarget ? '' : undefined}
     data-streaming-reply={draft !== undefined ? '' : undefined} data-live-message={fading ? '' : undefined}>
-    {userFiles && <div className="message-files">{message.attachments.map(file => <FileAttachment key={file.path} file={file} report={report} />)}</div>}
     {!!message.knowledgeReferences.length && <div className="composer-attachments" aria-label="Wiki 引用">
       {message.knowledgeReferences.map(({spaceId,pageId}) => <a className="attachment-chip" href={knowledgePath({spaceId,pageId})} key={spaceId + ':' + pageId}>
         <StackIcon />{pageId ? 'Wiki 页面' : 'Wiki 空间'}
       </a>)}
     </div>}
     <div className="message-content">
-      {showBubble && <div className="bubble">
-        {message.questionQuote ? <blockquote className="question-quote">{message.questionQuote}</blockquote> :
-          quote && <blockquote>{(quote.proposal?.markdown ?? quote.text).slice(0,140)}</blockquote>}
-        {manager && <div className="message-label">来自 {personalAgentName}</div>}
-        {attachment ? <FileAttachment file={attachment} report={report} /> :
-          mine ? <span>{message.text}</span> :
-          ordinary && message.proposal ? <Suspense fallback={<div className="proposal-card"><div className="proposal-preview" /></div>}>
-            <ProposalCard proposal={message.proposal} report={report} files={turnFiles} feedback={feedback} />
-          </Suspense> :
-          <Markdown text={text} reveals={reveals} files={turnFiles} report={report} />}
-        {!hasSentFiles && !userFiles && !(ordinary && message.role === 'assistant') && message.attachments.map(file =>
-          <FileAttachment key={file.path} file={file} report={report} />)}
-        {reactionBadges}
-      </div>}
-      {!!sentFiles?.length && <TurnFiles files={sentFiles} report={report} />}
-      {!showBubble && reactionBadges}
-      {clara && mine && message.channelId === 'web' && <ClaraReceipt text={receipt} placement="message" />}
+      {attachment && message.id === message.sendKey && quoteMarkup && <div className="bubble">{quoteMarkup}</div>}
+      {clara ? <div className="clara-message-row">{body}{actions}</div> : <>{body}{actions}</>}
+      {clara && mine && message.channelId === 'web' && message.id === message.sendKey && <ClaraReceipt text={receipt} placement="message" />}
       {!ordinary && message.channelId !== 'web' && <div className="message-channel" data-channel={message.channelId}>
         <span className="channel-name" title={message.channelLabel || '历史渠道未知'}>{message.channelLabel || '历史渠道未知'}</span>
         <span className="message-receipt">{({read:'已读',pending:'待发送',sending:'发送中',delivered:'已送达',interrupted:'待核对',canceled:'已取消'} as Record<string,string>)[message.deliveryState] ?? (mine?'已发送':message.deliveryState)}</span>
-        {mine && <time dateTime={new Date(Number(message.createdAt)).toISOString()}>{new Date(Number(message.createdAt)).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false})}</time>}
-        {message.deliveryState === 'interrupted' && <button className="chip"
+        {mine && !attachment && <time dateTime={new Date(Number(message.createdAt)).toISOString()}>{new Date(Number(message.createdAt)).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false})}</time>}
+        {message.deliveryState === 'interrupted' && message.id === message.sendKey && <button className="chip"
           onClick={event => retryDelivery(message.turnId, event.currentTarget, message.id)}>重新发送</button>}
       </div>}
     </div>
-    {showFiles && turnFiles && <TurnFiles files={turnFiles} report={report} groupId={timelineTurn} />}
-    {draft !== undefined ? null : ordinary ? <MessageActions message={message} report={report} reply={onReply} branch={ordinary.branch}
-      speechAction={speechAction} feedback={feedback}
-      regenerate={ordinary.regenerate} retrying={ordinary.retrying} /> :
-    <div className="bubble-actions">
-      <IconButton label="引用回复" onClick={onReply}><Reply /></IconButton>
-      {reaction && <ClaraReactionButton messageId={message.id} {...reaction} />}
-      {speechAction}
-    </div>}
   </article>
 }
 

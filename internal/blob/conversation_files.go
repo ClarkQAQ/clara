@@ -14,13 +14,17 @@ import (
 	"clara-cloud/ent"
 	conversationrow "clara-cloud/ent/conversation"
 	"clara-cloud/ent/file"
+	"clara-cloud/ent/predicate"
 	"clara-cloud/ent/submission"
 	"clara-cloud/ent/trashfile"
 	"clara-cloud/ent/trashitem"
 	"entgo.io/ent/dialect/sql"
 )
 
-const ConversationFileRoot = "/mnt/conversation"
+const (
+	ConversationFileRoot            = "/mnt/conversation"
+	ConversationBranchAttachmentKey = "@branch"
+)
 
 // LegacyConversationFileSource identifies recovered files without a verifiable chat.
 const LegacyConversationFileSource = "legacy:unknown"
@@ -53,6 +57,70 @@ func IsConversationUploadPath(name string) bool {
 	}
 	decoded, err := hex.DecodeString(key[:8] + key[9:13] + key[14:18] + key[19:23] + key[24:])
 	return err == nil && len(decoded) == 16
+}
+
+func IsConversationFileDirectory(name string) bool {
+	return name == ConversationFileRoot || IsConversationFilePath(name+"/file")
+}
+
+// ConversationWorkspaceFiles resolves readable attachment records for a file or virtual directory.
+func (s *Store) ConversationWorkspaceFiles(ctx context.Context, tx *ent.Tx, account, conversation, name string) ([]DownloadContent, error) {
+	query, err := s.conversationWorkspaceQuery(ctx, tx, account, conversation, name)
+	if err != nil {
+		return nil, err
+	}
+	const limit = 10000
+	rows, err := query.WithBlob().Limit(limit + 1).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if len(rows) > limit {
+		return nil, errors.New("directory entry limit exceeded")
+	}
+	content := make([]DownloadContent, 0, len(rows))
+	for _, row := range rows {
+		entry := nodeEntry(row)
+		if IsConversationFilePath(entry.Path) {
+			content = append(content, DownloadContent{Entry: entry.Entry, Revision: *entry.digest, checksum: entry.checksum})
+		}
+	}
+	return content, nil
+}
+
+func (s *Store) conversationWorkspaceQuery(ctx context.Context, tx *ent.Tx, account, conversation, name string) (*ent.FileQuery, error) {
+	if conversation == "" || (!IsConversationFilePath(name) && !IsConversationFileDirectory(name)) {
+		return nil, fs.ErrInvalid
+	}
+	own, err := tx.Conversation.Query().Where(conversationrow.IDEQ(conversation), conversationrow.AccountIDEQ(account)).Exist(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if !own {
+		return nil, fs.ErrNotExist
+	}
+	scope := s.Scope(ConversationFiles)
+	filter := scope.children(name + "/")
+	switch {
+	case IsConversationFilePath(name):
+		filter = filePath(name)
+	case name == ConversationFileRoot:
+		filter = descendantPaths(name + "/")
+	}
+	return scope.nodes(tx.Client(), account).Where(filter, file.DigestNotNil(), file.OriginConversationIDNEQ(""),
+		file.Or(visibleConversationFile, file.AttachmentSubmissionKeyEQ(ConversationBranchAttachmentKey)),
+		conversationWorkspaceOrigin(account, conversation)), nil
+}
+
+func conversationWorkspaceOrigin(account, current string) predicate.File {
+	return func(selector *sql.Selector) {
+		origin := sql.Table(conversationrow.Table)
+		blocked := sql.Dialect(selector.Dialect()).Select(origin.C(conversationrow.FieldID)).From(origin).Where(sql.And(
+			sql.ColumnsEQ(origin.C(conversationrow.FieldID), selector.C(file.FieldOriginConversationID)),
+			sql.Or(sql.NEQ(origin.C(conversationrow.FieldAccountID), account), sql.And(
+				sql.EQ(origin.C(conversationrow.FieldTemporary), true), sql.NEQ(origin.C(conversationrow.FieldID), current))),
+		))
+		selector.Where(sql.NotExists(blocked))
+	}
 }
 
 func (s *Store) ConversationFileOrigin(ctx context.Context, tx *ent.Tx, account, name string) (string, error) {
@@ -90,7 +158,6 @@ func (s *Store) attachConversationFile(ctx context.Context, tx *ent.Tx, account,
 	if err != nil || name == "/" || name != sourcePath {
 		return fs.ErrInvalid
 	}
-	scope := s.Scope(ConversationFiles)
 	client := tx.Client()
 	entry, err := source.findFile(ctx, client, account, name)
 	if err != nil {
@@ -127,6 +194,28 @@ func (s *Store) attachConversationFile(ctx context.Context, tx *ent.Tx, account,
 		return tx.File.UpdateOneID(entry.id).SetOriginConversationID(conversation).SetOriginConversationTitle(title).
 			SetAttachmentSubmissionKey(key).SetModifiedAt(createdAt.UnixMilli()).Exec(ctx)
 	}
+	return s.snapshotConversationFile(ctx, tx, account, conversation, title, targetPath, entry, createdAt, key, backfill)
+}
+
+// SnapshotConversationFile copies a published version resolved by ConversationWorkspaceFiles in this transaction.
+// The caller holds the account lock.
+func (s *Store) SnapshotConversationFile(ctx context.Context, tx *ent.Tx, account, conversation, title, targetPath string, source DownloadContent) error {
+	if conversation == "" || !IsConversationFilePath(source.Path) || !IsConversationFilePath(targetPath) || targetPath == source.Path {
+		return fs.ErrInvalid
+	}
+	entry, err := s.Scope(ConversationFiles).findFile(ctx, tx.Client(), account, source.Path)
+	if err != nil {
+		return err
+	}
+	if entry.digest == nil || entry.ID != source.ID || *entry.digest != source.Revision {
+		return ErrVersionConflict
+	}
+	return s.snapshotConversationFile(ctx, tx, account, conversation, title, targetPath, entry, time.Now(), "", false)
+}
+
+func (s *Store) snapshotConversationFile(ctx context.Context, tx *ent.Tx, account, conversation, title, targetPath string, entry fileEntry, createdAt time.Time, submissionKey string, backfill bool) error {
+	scope := s.Scope(ConversationFiles)
+	client := tx.Client()
 	if err := scope.checkMissing(ctx, client, account, targetPath); err != nil {
 		return err
 	}
@@ -142,7 +231,7 @@ func (s *Store) attachConversationFile(ctx context.Context, tx *ent.Tx, account,
 	entry.text = ""
 	entry.originConversationID = conversation
 	entry.originConversationTitle = title
-	entry.attachmentSubmissionKey = key
+	entry.attachmentSubmissionKey = submissionKey
 	return scope.createFiles(ctx, tx, account, []fileEntry{entry})
 }
 
@@ -223,63 +312,110 @@ func (s *Store) ListConversationFiles(ctx context.Context, account, term, cursor
 	var files []ConversationFile
 	next := ""
 	err = s.db.Read(ctx, func(tx *ent.Tx) error {
-		const scanSize = 100
-		for {
-			query := scope.nodes(tx.Client(), account).Where(file.OriginConversationIDNEQ(""),
-				visibleConversationFile, temporaryConversationFile).WithBlob().
-				Order(ent.Desc(file.FieldModifiedAt), ent.Desc(file.FieldID)).Limit(scanSize)
-			if after != 0 {
-				query.Where(file.Or(file.ModifiedAtLT(modified), file.And(file.ModifiedAtEQ(modified), file.IDLT(after))))
-			}
-			rows, err := query.All(ctx)
-			if err != nil {
-				return err
-			}
-			if len(rows) == 0 {
-				next = ""
-				return nil
-			}
-			conversationIDs := make([]string, 0, len(rows))
-			for _, row := range rows {
-				conversationIDs = append(conversationIDs, row.OriginConversationID)
-			}
-			conversations, err := tx.Conversation.Query().Where(conversationrow.AccountIDEQ(account),
-				conversationrow.IDIn(conversationIDs...)).Select(conversationrow.FieldID, conversationrow.FieldTitle).All(ctx)
-			if err != nil {
-				return err
-			}
-			titles := make(map[string]string, len(conversations))
-			for _, conversation := range conversations {
-				titles[conversation.ID] = conversation.Title
-			}
-			for _, row := range rows {
-				title, exists := titles[row.OriginConversationID]
-				if !exists {
-					title = row.OriginConversationTitle
-				}
-				name := path.Base(string(row.Path))
-				if strings.Contains(strings.ToLower(name), term) || strings.Contains(strings.ToLower(title), term) {
-					if len(files) == limit {
-						return nil
-					}
-					origin := row.OriginConversationID
-					if origin == LegacyConversationFileSource {
-						origin = ""
-					}
-					files = append(files, ConversationFile{Entry: nodeEntry(row).Entry, Name: name,
-						ConversationID: origin, ConversationTitle: title, ConversationDeleted: origin != "" && !exists})
-					next = strconv.FormatInt(row.ModifiedAt, 10) + ":" + strconv.FormatInt(row.ID, 10)
-				}
-			}
-			if len(rows) < scanSize {
-				next = ""
-				return nil
-			}
-			last := rows[len(rows)-1]
-			modified, after = last.ModifiedAt, last.ID
-		}
+		query := scope.nodes(tx.Client(), account).Where(file.OriginConversationIDNEQ(""), visibleConversationFile, temporaryConversationFile)
+		var err error
+		files, next, err = scanConversationFiles(ctx, tx, query, account, term, modified, after, limit)
+		return err
 	})
 	return files, next, err
+}
+
+// SearchConversationWorkspaceFiles matches a file name or source conversation title.
+func (s *Store) SearchConversationWorkspaceFiles(ctx context.Context, account, conversation, name, term, cursor string, limit int) (SearchPage, error) {
+	var page SearchPage
+	term = strings.ToLower(strings.TrimSpace(term))
+	if term == "" || len(term) > 512 || !utf8.ValidString(term) || len(cursor) > 64 || limit < 1 || limit > 100 {
+		return page, fs.ErrInvalid
+	}
+	modified, after, err := parseConversationFileCursor(cursor)
+	if err != nil {
+		return page, err
+	}
+	err = s.db.Read(ctx, func(tx *ent.Tx) error {
+		query, err := s.conversationWorkspaceQuery(ctx, tx, account, conversation, name)
+		if err != nil {
+			return err
+		}
+		if name != ConversationFileRoot {
+			exists, err := query.Clone().Exist(ctx)
+			if err != nil {
+				return err
+			}
+			if !exists {
+				return fs.ErrNotExist
+			}
+		}
+		files, next, err := scanConversationFiles(ctx, tx, query, account, term, modified, after, limit)
+		if err != nil {
+			return err
+		}
+		for _, file := range files {
+			entry := file.Entry
+			entry.Meta = map[string]any{"title": file.ConversationTitle}
+			page.Hits = append(page.Hits, SearchHit{Entry: entry})
+		}
+		page.NextCursor = next
+		return nil
+	})
+	return page, err
+}
+
+func scanConversationFiles(ctx context.Context, tx *ent.Tx, query *ent.FileQuery, account, term string, modified, after int64, limit int) ([]ConversationFile, string, error) {
+	const scanSize = 100
+	query = query.WithBlob().Order(ent.Desc(file.FieldModifiedAt), ent.Desc(file.FieldID)).Limit(scanSize)
+	var files []ConversationFile
+	var next string
+	for {
+		batch := query.Clone()
+		if after != 0 {
+			batch.Where(file.Or(file.ModifiedAtLT(modified), file.And(file.ModifiedAtEQ(modified), file.IDLT(after))))
+		}
+		rows, err := batch.All(ctx)
+		if err != nil {
+			return nil, "", err
+		}
+		if len(rows) == 0 {
+			return files, "", nil
+		}
+		conversationIDs := make([]string, 0, len(rows))
+		for _, row := range rows {
+			conversationIDs = append(conversationIDs, row.OriginConversationID)
+		}
+		conversations, err := tx.Conversation.Query().Where(conversationrow.AccountIDEQ(account),
+			conversationrow.IDIn(conversationIDs...)).Select(conversationrow.FieldID, conversationrow.FieldTitle).All(ctx)
+		if err != nil {
+			return nil, "", err
+		}
+		titles := make(map[string]string, len(conversations))
+		for _, conversation := range conversations {
+			titles[conversation.ID] = conversation.Title
+		}
+		for _, row := range rows {
+			title, exists := titles[row.OriginConversationID]
+			if !exists {
+				title = row.OriginConversationTitle
+			}
+			name := path.Base(string(row.Path))
+			if !strings.Contains(strings.ToLower(name), term) && !strings.Contains(strings.ToLower(title), term) {
+				continue
+			}
+			if len(files) == limit {
+				return files, next, nil
+			}
+			origin := row.OriginConversationID
+			if origin == LegacyConversationFileSource {
+				origin = ""
+			}
+			files = append(files, ConversationFile{Entry: nodeEntry(row).Entry, Name: name,
+				ConversationID: origin, ConversationTitle: title, ConversationDeleted: origin != "" && !exists})
+			next = strconv.FormatInt(row.ModifiedAt, 10) + ":" + strconv.FormatInt(row.ID, 10)
+		}
+		if len(rows) < scanSize {
+			return files, "", nil
+		}
+		last := rows[len(rows)-1]
+		modified, after = last.ModifiedAt, last.ID
+	}
 }
 
 // DeleteConversationFiles runs under the caller's account and conversation locks.

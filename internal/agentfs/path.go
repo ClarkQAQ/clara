@@ -18,6 +18,7 @@ type Target struct {
 const (
 	MountRoot               = "/mnt"
 	SpaceRoot               = MountRoot + "/space"
+	AccountLibraryRoot      = MountRoot + "/account"
 	InstructionsPath        = MountRoot + "/AGENTS.md"
 	MemoryPath              = MountRoot + "/MEMORY.md"
 	IndexRoot               = MountRoot + "/index"

@@ -142,7 +142,8 @@ type managedQuestion struct {
 type managedMessage struct {
 	Sequence, CreatedAt, Feedback, FeedbackRevision int64
 	ID, ConversationID, TurnID, Role, Body, ReplyTo string
-	Attachments, ChannelID, ChannelLabel            string
+	SendKey, ChannelID, ChannelLabel                string
+	Attachment                                      *MessageAttachment
 	DeliveryState, SourceAgentID, SourceName        string
 	Callback, QuestionQuote                         string
 	Disliked, PlanProposal                          bool
@@ -192,9 +193,13 @@ func (s *Service) inspectConversation(ctx context.Context, c *ent.Conversation, 
 		}
 		slices.Reverse(messages)
 		for _, row := range messages {
+			file, err := MessageFile(row)
+			if err != nil {
+				return err
+			}
 			result.Messages = append(result.Messages, managedMessage{
 				Sequence: row.ID, ID: row.Key, ConversationID: row.ConversationID, TurnID: row.TurnID,
-				Role: row.Role, Body: row.Body, ReplyTo: row.ReplyTo, Attachments: string(row.Attachments), CreatedAt: row.CreatedAt,
+				Role: row.Role, Body: row.Body, ReplyTo: row.ReplyTo, Attachment: file, SendKey: row.SendKey, CreatedAt: row.CreatedAt,
 				Disliked: row.Disliked, PlanProposal: row.PlanProposal, ChannelID: row.ChannelID, ChannelLabel: row.ChannelLabel,
 				DeliveryState: row.DeliveryState, SourceAgentID: row.SourceAgentID, SourceName: row.SourceName,
 				Callback: row.Callback, QuestionQuote: row.QuestionQuote, Feedback: row.Feedback, FeedbackRevision: row.FeedbackRevision,
