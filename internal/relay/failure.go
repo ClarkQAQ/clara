@@ -92,38 +92,38 @@ func describeFailure(status int, code string) Failure {
 	}
 	switch {
 	case status == http.StatusTooManyRequests || code == "rate_limit_error" || code == "rate_limit_exceeded":
-		return failure("upstream_rate_limit", "模型上游限流，请稍后重试。")
+		return failure("upstream_rate_limit", "The model provider is rate limiting requests. Try again later.")
 	case status == http.StatusUnauthorized || status == http.StatusForbidden:
-		return failure("upstream_access_denied", "模型上游拒绝访问，请检查渠道的凭据和权限。")
+		return failure("upstream_access_denied", "The model provider denied access. Check the channel credentials and permissions.")
 	case status == http.StatusRequestTimeout || status == http.StatusGatewayTimeout || code == "upstream_timeout":
-		return failure("upstream_timeout", "等待模型上游响应超时。")
+		return failure("upstream_timeout", "The model provider took too long to respond.")
 	}
 	switch code {
 	case "insufficient_credit":
-		return failure("insufficient_credit", "可用额度和余额不足。")
+		return failure("insufficient_credit", "Insufficient quota and balance.")
 	case "billing_unavailable":
-		return failure("billing_unavailable", "暂时无法确认计费，请稍后重试。")
+		return failure("billing_unavailable", "Billing could not be verified. Try again later.")
 	case "context_length_exceeded":
-		return failure("context_length_exceeded", "当前对话超出了模型的上下文长度限制。")
+		return failure("context_length_exceeded", "The conversation exceeds the model's context limit.")
 	case "upstream_connection_error":
-		return failure("upstream_connection_error", "无法连接模型上游。")
+		return failure("upstream_connection_error", "Could not connect to the model provider.")
 	case "upstream_stream_interrupted", "upstream_stream_read_error":
-		return failure("upstream_stream_interrupted", "模型的流式响应在发送完成前中断。")
+		return failure("upstream_stream_interrupted", "The model response stream ended before completion.")
 	case "invalid_upstream_response", "invalid_stream":
-		return failure("invalid_upstream_response", "模型上游返回了无法解析的响应。")
+		return failure("invalid_upstream_response", "The model provider returned an unreadable response.")
 	case "model_not_found":
-		return failure("model_not_found", "当前模型不可用，请重新选择模型。")
+		return failure("model_not_found", "This model is unavailable. Select another model.")
 	case "catalog_error":
-		return failure("catalog_error", "服务暂时无法读取模型路由。")
+		return failure("catalog_error", "The model route is temporarily unavailable.")
 	case "upstream_unavailable":
-		return failure("upstream_unavailable", "当前模型没有可用的上游渠道。")
+		return failure("upstream_unavailable", "No upstream channel is available for the selected model.")
 	case "previous_response_not_found":
-		return failure("previous_response_not_found", "模型上游无法续接本轮的上下文。")
+		return failure("previous_response_not_found", "The model provider could not resume this turn's context.")
 	case "content_policy_violation":
-		return failure("content_policy_violation", "模型上游因内容限制拒绝了本次请求。")
+		return failure("content_policy_violation", "The model provider rejected the request under its content policy.")
 	}
 	if status >= 400 && status < 500 {
-		return failure("upstream_request_rejected", "模型上游拒绝了本次请求。")
+		return failure("upstream_request_rejected", "The model provider rejected the request.")
 	}
-	return failure("upstream_error", "模型上游处理请求失败。")
+	return failure("upstream_error", "The model provider failed to process the request.")
 }

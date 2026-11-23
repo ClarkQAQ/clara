@@ -80,7 +80,7 @@ func (s *Service) run(ctx context.Context, j job) error {
 		if beginErr != nil || state == nil {
 			return beginErr
 		}
-		return s.finish(ctx, j, state, "stopped", err.Error())
+		return s.finish(ctx, j, state, "stopped", storedStatus("project_folder_required", blob.ErrProjectFolderRequired.Error()))
 	}
 	if err != nil {
 		return err
@@ -118,16 +118,16 @@ func (s *Service) execute(ctx context.Context, j job, stream func(context.Contex
 	if err := recoverDeliveries(ctx, s.DB.Client, j.turn, state); err != nil {
 		return err
 	}
-	if err := s.recoverKnowledgeEdits(ctx, j, state); err != nil {
+	if err := s.recoverToolEffects(ctx, s.DB.Client, j, state); err != nil {
 		return err
 	}
 	if state.recoverPending() {
-		return s.finish(ctx, j, state, "interrupted", "有操作已开始，但结果尚未确认。请核对设备或渠道状态，再发送新消息继续。")
+		return s.finish(ctx, j, state, "interrupted", storedStatus("execution_interrupted", "An operation started but its outcome is unknown. Check the device or channel before sending a new message."))
 	}
 	if j.retiredMode != "" {
-		detail := "持续目标已停用。"
+		detail := storedStatus("goal_disabled", "The goal is disabled.")
 		if j.retiredMode == "plan" {
-			detail = "计划模式已停用。"
+			detail = storedStatus("plan_mode_disabled", "Plan mode is disabled.")
 		}
 		return s.finish(ctx, j, state, "stopped", detail)
 	}
@@ -142,7 +142,7 @@ func (s *Service) execute(ctx context.Context, j job, stream func(context.Contex
 			if checkCompletion != nil {
 				if err := checkCompletion(ctx, j, state); err != nil {
 					if errors.Is(err, errMessageNotSent) {
-						return s.finish(ctx, j, state, "failed", err.Error())
+						return s.finish(ctx, j, state, "failed", storedStatus("resident_reply_not_sent", errMessageNotSent.Error()))
 					}
 					return err
 				}
@@ -165,14 +165,14 @@ func (s *Service) execute(ctx context.Context, j job, stream func(context.Contex
 		language, modelErr := s.languageModel(ctx, j.account, j.modelAlias, j.effort)
 		if language == nil || modelErr != nil {
 			s.Log.WarnContext(ctx, "agent model unavailable", "error_type", fmt.Sprintf("%T", modelErr))
-			failure := relay.Failure{Code: "model_not_configured", Message: "尚未配置模型。"}
+			failure := relay.Failure{Code: "model_not_configured", Message: "No model is configured."}
 			switch {
 			case errors.Is(modelErr, relay.ErrModel):
 				failure = relay.Failure{Code: "model_unavailable", Message: relay.ErrModel.Error()}
 			case modelErr != nil:
 				failure = relay.DiagnoseFailure(modelErr)
 				if failure.Code == "" {
-					failure = relay.Failure{Code: "model_setup_failed", Message: "服务无法初始化当前模型。"}
+					failure = relay.Failure{Code: "model_setup_failed", Message: "The service could not initialize the selected model."}
 				}
 			}
 			return s.finish(ctx, j, state, "failed", formatRunFailure(j.turn, failure))
@@ -185,11 +185,11 @@ func (s *Service) execute(ctx context.Context, j job, stream func(context.Contex
 				s.Log.DebugContext(ctx, "agent run waiting for user input")
 				return nil
 			}
-			if err := s.recoverKnowledgeEdits(ctx, j, state); err != nil {
+			if err := s.recoverToolEffects(ctx, s.DB.Client, j, state); err != nil {
 				return err
 			}
 			if state.recoverPending() {
-				return s.finish(ctx, j, state, "interrupted", "有操作结果未知。请核对状态，再发送新消息继续。")
+				return s.finish(ctx, j, state, "interrupted", storedStatus("execution_interrupted", "The outcome of an operation is unknown. Verify it before sending a new message."))
 			}
 			if errors.Is(err, ErrTokenQuota) {
 				failure := relay.Failure{Code: "token_quota_exceeded", Message: ErrTokenQuota.Error()}
@@ -259,7 +259,7 @@ func (s *Service) begin(ctx context.Context, j job) (*checkpoint, error) {
 			if err := clearReasoningPreview(ctx, tx.Client(), j.turn); err != nil {
 				return err
 			}
-			return insertEvent(ctx, s.DB, tx, j.conversation, j.turn, "resume", "已从检查点接续")
+			return insertEvent(ctx, s.DB, tx, j.conversation, j.turn, "resume", "Resumed from a checkpoint")
 		}
 		if err := tx.Run.UpdateOneID(j.turn).SetState(run.StateRunning).Exec(ctx); err != nil {
 			return err
@@ -473,7 +473,7 @@ func (s *Service) receive(ctx context.Context, j job, state *checkpoint) ([]mode
 				if !ok {
 					return ErrInvalid
 				}
-				body += "\n\nImplement the following approved plan:\n\n" + proposal.Markdown
+				body = approvedPlanInstruction + proposal.Markdown
 			} else if row.QuestionQuote != "" {
 				body = withQuestionQuote(body, row.QuestionQuote)
 			} else if row.QuotedBody != "" {
@@ -666,6 +666,10 @@ func (s *Service) assembleTools(j job) ([]tool.Tool, func() string) {
 	if j.kind == "ordinary" && !j.temporary {
 		tools = append(tools, s.goalTools(j)...)
 	}
+	if s.Calendar != nil {
+		tools = append(tools, s.calendarReadTools(j.account)...)
+		tools = append(tools, s.calendarWriteTools(j)...)
+	}
 	if planMode {
 		tools = tool.PlanTools(tools)
 	}
@@ -756,6 +760,9 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			Cwd: "local:///mnt/space", WorkspaceOptions: s.workspaceOptions(j)}
 		childFiles := childWorkspace.Tools()
 		childTools := []tool.Tool{childFiles.Read(), childFiles.List(), childFiles.Stat(), childFiles.Instructions(), childFiles.Grep(), childFiles.Glob(), childFiles.Search(), s.searchTool(j.account, j.conversation), s.listStorageTrashTool(j)}
+		if s.Calendar != nil {
+			childTools = append(childTools, s.calendarReadTools(j.account)...)
+		}
 		names := make([]string, 0, len(childTools))
 		for _, item := range childTools {
 			names = append(names, item.Info().Name)
@@ -774,6 +781,9 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			return tool.TaskSetup{Model: language, Tools: taskTools, PrepareStep: func(ctx context.Context, step core.PrepareStepFunctionOptions) (context.Context, core.PrepareStepResult, error) {
 				if canViewImage {
 					ctx = relay.WithPrivateResponseTool(ctx, imageViewToolName)
+				}
+				if s.Calendar != nil {
+					ctx = calendarModelContext(ctx, step.Messages)
 				}
 				access, err := s.activeKnowledgeAccess(ctx, j)
 				if err != nil {
@@ -866,6 +876,9 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			}
 			if canViewImage {
 				ctx = relay.WithPrivateResponseTool(ctx, imageViewToolName)
+			}
+			if s.Calendar != nil {
+				ctx = calendarModelContext(ctx, step.Messages)
 			}
 			if limit := s.Limits().QuotaTokensPerMonth; limit > 0 {
 				used, err := monthUsage(ctx, s.DB.Client, j.account)

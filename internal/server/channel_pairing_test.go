@@ -245,7 +245,7 @@ func TestSharedWeComRoutesPairedChats(t *testing.T) {
 	}
 	confirmed, delivered := collect(confirmations), collect(deliveries)
 	for _, chat := range chats {
-	if !confirmed[chat.peer+"-pair"] || !delivered[chat.peer+"/"+chat.kind+"/演示回复："+chat.text] {
+		if !confirmed[chat.peer+"-pair"] || !delivered[chat.peer+"/"+chat.kind+"/Demo reply: "+chat.text] {
 			t.Fatalf("wrong enterprise WeChat route for %s: confirmations %v, deliveries %v", chat.peer, confirmed, delivered)
 		}
 		listed, err := client.ListChannels(ctx, preferenceRequest(&v1.ListChannelsRequest{}, fixture.token[chat.account]))

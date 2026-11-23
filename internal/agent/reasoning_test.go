@@ -23,8 +23,8 @@ func TestReasoningPersistsWithTurn(t *testing.T) {
 	for _, variant := range []string{"delta", "item", "completed", "duplicate", "none", "converted", "raw-delta", "raw-done", "raw-item", "raw-completed", "summary-first", "content-first"} {
 		t.Run(variant, func(t *testing.T) {
 			ctx := t.Context()
-			const summary = "一份摘要"
-			const final = "最终正文"
+			const summary = "\u4e00\u4efd\u6458\u8981"
+			const final = "\u6700\u7ec8\u6b63\u6587"
 			const rawReasoning = "raw reasoning"
 			upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				w.Header().Set("Content-Type", "text/event-stream")
@@ -91,11 +91,11 @@ func TestReasoningPersistsWithTurn(t *testing.T) {
 				t.Fatal(err)
 			}
 			s.ResolveModel = gateway.AgentModel
-			chat, err := s.Create(ctx, "one", "摘要", false)
+			chat, err := s.Create(ctx, "one", "\u6458\u8981", false)
 			if err != nil {
 				t.Fatal(err)
 			}
-			turn, err := s.Send(ctx, "one", chat.ID, "问题", "", "", "user")
+			turn, err := s.Send(ctx, "one", chat.ID, "\u95ee\u9898", "", "", "user")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -145,13 +145,13 @@ func TestReasoningLivePreview(t *testing.T) {
 			upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				w.Header().Set("Content-Type", "text/event-stream")
 				if variant == "converted" {
-					fmt.Fprint(w, "data: {\"id\":\"cmpl\",\"model\":\"fixture\",\"choices\":[{\"index\":0,\"delta\":{\"reasoning_content\":\"实时思考\"}}]}\n\n")
+					fmt.Fprint(w, "data: {\"id\":\"cmpl\",\"model\":\"fixture\",\"choices\":[{\"index\":0,\"delta\":{\"reasoning_content\":\"\u5b9e\u65f6\u601d\u8003\"}}]}\n\n")
 				} else {
 					kind := "response.reasoning_summary_text.delta"
 					if variant == "content" {
 						kind = "response.reasoning_text.delta"
 					}
-					fmt.Fprintf(w, "data: {\"type\":%q,\"item_id\":\"rs_fixture\",\"delta\":\"实时思考\"}\n\n", kind)
+					fmt.Fprintf(w, "data: {\"type\":%q,\"item_id\":\"rs_fixture\",\"delta\":\"\u5b9e\u65f6\u601d\u8003\"}\n\n", kind)
 				}
 				w.(http.Flusher).Flush()
 				select {
@@ -160,10 +160,10 @@ func TestReasoningLivePreview(t *testing.T) {
 					return
 				}
 				if variant == "converted" {
-					fmt.Fprint(w, "data: {\"id\":\"cmpl\",\"model\":\"fixture\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"回答\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n")
+					fmt.Fprint(w, "data: {\"id\":\"cmpl\",\"model\":\"fixture\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"\u56de\u7b54\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n")
 				} else {
-					fmt.Fprint(w, "data: {\"type\":\"response.output_text.delta\",\"item_id\":\"msg_fixture\",\"delta\":\"回答\"}\n\n")
-					fmt.Fprint(w, "data: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_fixture\",\"status\":\"completed\",\"output\":[{\"id\":\"msg_fixture\",\"type\":\"message\",\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"text\":\"回答\"}]}]}}\n\n")
+					fmt.Fprint(w, "data: {\"type\":\"response.output_text.delta\",\"item_id\":\"msg_fixture\",\"delta\":\"\u56de\u7b54\"}\n\n")
+					fmt.Fprint(w, "data: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_fixture\",\"status\":\"completed\",\"output\":[{\"id\":\"msg_fixture\",\"type\":\"message\",\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"text\":\"\u56de\u7b54\"}]}]}}\n\n")
 				}
 			}))
 			defer upstream.Close()
@@ -178,11 +178,11 @@ func TestReasoningLivePreview(t *testing.T) {
 				t.Fatal(err)
 			}
 			s.ResolveModel = gateway.AgentModel
-			chat, err := s.Create(ctx, "one", "思考", false)
+			chat, err := s.Create(ctx, "one", "\u601d\u8003", false)
 			if err != nil {
 				t.Fatal(err)
 			}
-			turn, err := s.Send(ctx, "one", chat.ID, "问题", "", "", "user")
+			turn, err := s.Send(ctx, "one", chat.ID, "\u95ee\u9898", "", "", "user")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -206,7 +206,7 @@ func TestReasoningLivePreview(t *testing.T) {
 					if err := json.Unmarshal([]byte(body), &preview); err != nil {
 						t.Fatal(err)
 					}
-					if preview.Text != "实时思考" || !preview.Active {
+					if preview.Text != "\u5b9e\u65f6\u601d\u8003" || !preview.Active {
 						t.Fatalf("preview: %+v", preview)
 					}
 					break
@@ -228,7 +228,7 @@ func TestReasoningLivePreview(t *testing.T) {
 			}
 			text, err := s.DB.Event.Query().Where(event.TurnIDEQ(turn), event.KindEQ("reasoning.text")).
 				Select(event.FieldBody).String(ctx)
-			if err != nil || text != "实时思考" {
+			if err != nil || text != "\u5b9e\u65f6\u601d\u8003" {
 				t.Fatalf("persisted: %q, %v", text, err)
 			}
 			countTest(t, 0, s.DB.Event.Query().Where(event.TurnIDEQ(turn), event.KindEQ("reasoning.preview")))
@@ -239,11 +239,11 @@ func TestReasoningLivePreview(t *testing.T) {
 func TestReasoningBudgetIncludesLegacySummary(t *testing.T) {
 	s := testService(t)
 	ctx := t.Context()
-	chat, err := s.Create(ctx, "one", "思考", false)
+	chat, err := s.Create(ctx, "one", "\u601d\u8003", false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	turn, err := s.Send(ctx, "one", chat.ID, "问题", "", "", "user")
+	turn, err := s.Send(ctx, "one", chat.ID, "\u95ee\u9898", "", "", "user")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -251,14 +251,14 @@ func TestReasoningBudgetIncludesLegacySummary(t *testing.T) {
 		t.Fatal(err)
 	}
 	err = s.DB.Write(ctx, func(tx *ent.Tx) error {
-		return s.saveReasoningText(ctx, tx, job{turn: turn, conversation: chat.ID}, "正文内容")
+		return s.saveReasoningText(ctx, tx, job{turn: turn, conversation: chat.ID}, "\u6b63\u6587\u5185\u5bb9")
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	body, err := s.DB.Event.Query().Where(event.TurnIDEQ(turn), event.KindEQ("reasoning.text")).
 		Select(event.FieldBody).String(ctx)
-	if err != nil || body != "正" {
+	if err != nil || body != "\u6b63" {
 		t.Fatalf("clipped: %q, %v", body, err)
 	}
 	remaining, err := remainingReasoningBytes(ctx, s.DB.Client, turn)

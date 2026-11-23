@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"errors"
-	"fmt"
 	"io/fs"
 	"path"
 	"slices"
@@ -17,6 +16,7 @@ import (
 	"clara-cloud/ent/storagegrant"
 	"clara-cloud/ent/wikipage"
 	"clara-cloud/ent/wikispace"
+	"clara-cloud/internal/apperror"
 	"clara-cloud/internal/blob"
 
 	"entgo.io/ent/dialect/sql"
@@ -162,7 +162,7 @@ func (s *Service) PurgeTrash(ctx context.Context, actor, spaceID, pageID string)
 	return s.pageWrite(ctx, spaceID, func(tx *ent.Tx, writer *blob.KnowledgeWriter) error {
 		if err := requireOwner(ctx, tx.Client(), actor, spaceID, pageID == ""); err != nil {
 			if errors.Is(err, fs.ErrPermission) {
-				return fmt.Errorf("%w，只有空间所有者可以永久删除回收站条目", err)
+				return apperror.Wrap(err, "knowledge_trash_owner_required", "Only the space owner can permanently delete trash items", nil)
 			}
 			return err
 		}

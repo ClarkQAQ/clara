@@ -153,7 +153,7 @@ func (x *KnowledgePageKey) GetPageId() string {
 	return ""
 }
 
-// 省略页面 ID 时引用整个空间。
+// Omitting the page ID references the entire space.
 type KnowledgeReference struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	SpaceId       string                 `protobuf:"bytes,1,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
@@ -255,16 +255,16 @@ type KnowledgeSpace struct {
 	Id          string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	Name        string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	Description string                 `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
-	// owner、editor 或 viewer。
+	// owner, editor, or viewer.
 	Role      string `protobuf:"bytes,4,opt,name=role,proto3" json:"role,omitempty"`
 	CreatedAt int64  `protobuf:"varint,5,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	UpdatedAt int64  `protobuf:"varint,6,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
 	Invited   bool   `protobuf:"varint,7,opt,name=invited,proto3" json:"invited,omitempty"`
 	DeletedAt int64  `protobuf:"varint,8,opt,name=deleted_at,json=deletedAt,proto3" json:"deleted_at,omitempty"`
-	// 至少一名已加入且处于启用状态的协作者可访问此空间。
+	// At least one active collaborator has joined and can access this space.
 	Shared           bool  `protobuf:"varint,9,opt,name=shared,proto3" json:"shared,omitempty"`
 	MetadataRevision int64 `protobuf:"varint,10,opt,name=metadata_revision,json=metadataRevision,proto3" json:"metadata_revision,omitempty"`
-	// 详情和更新响应包含 space.md 的正文。
+	// Detail and update responses include the body of space.md.
 	Markdown      *string `protobuf:"bytes,11,opt,name=markdown,proto3,oneof" json:"markdown,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -476,7 +476,7 @@ func (x *ListKnowledgeTrashResponse) GetNextCursor() string {
 type KnowledgeTrashItem struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	SpaceId string                 `protobuf:"bytes,1,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
-	// 空字符串表示该条目为整个资料空间。
+	// An empty string identifies the entire knowledge space.
 	PageId        string `protobuf:"bytes,2,opt,name=page_id,json=pageId,proto3" json:"page_id,omitempty"`
 	Name          string `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
 	SpaceName     string `protobuf:"bytes,4,opt,name=space_name,json=spaceName,proto3" json:"space_name,omitempty"`
@@ -720,7 +720,7 @@ type UpdateKnowledgeSpaceRequest struct {
 	Name                 string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	Description          string                 `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
 	BaseMetadataRevision *int64                 `protobuf:"varint,4,opt,name=base_metadata_revision,json=baseMetadataRevision,proto3,oneof" json:"base_metadata_revision,omitempty"`
-	// 提供正文时须传入基准版本。省略保留原文，显式空字符串清空正文。
+	// Supply the base version when updating the body. Omit the body to keep the existing content or provide an empty string to clear it.
 	Markdown      *string `protobuf:"bytes,5,opt,name=markdown,proto3,oneof" json:"markdown,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1251,7 +1251,7 @@ type KnowledgePage struct {
 	CreatedAt   int64                  `protobuf:"varint,8,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	UpdatedAt   int64                  `protobuf:"varint,9,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
 	DeletedAt   int64                  `protobuf:"varint,10,opt,name=deleted_at,json=deletedAt,proto3" json:"deleted_at,omitempty"`
-	// 列表和搜索只返回摘要字段。
+	// List and search responses include only summary fields.
 	Markdown         string `protobuf:"bytes,11,opt,name=markdown,proto3" json:"markdown,omitempty"`
 	DocumentJson     string `protobuf:"bytes,12,opt,name=document_json,json=documentJson,proto3" json:"document_json,omitempty"`
 	MetadataRevision int64  `protobuf:"varint,13,opt,name=metadata_revision,json=metadataRevision,proto3" json:"metadata_revision,omitempty"`
@@ -2120,7 +2120,7 @@ type ApplyKnowledgePageStepsRequest struct {
 	ClientId     string                 `protobuf:"bytes,4,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
 	OperationId  string                 `protobuf:"bytes,5,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
 	StepsJson    []string               `protobuf:"bytes,6,rep,name=steps_json,json=stepsJson,proto3" json:"steps_json,omitempty"`
-	// Markdown 原文，与 steps_json 互斥。显式传入空字符串会清空正文。
+	// Raw Markdown, mutually exclusive with steps_json. Provide an empty string to clear the body.
 	Markdown      *string `protobuf:"bytes,7,opt,name=markdown,proto3,oneof" json:"markdown,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

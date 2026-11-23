@@ -6,17 +6,17 @@ option go_package = "clara-cloud/internal/rpc/clara/v1;clarav1";
 
 import "clara/v1/observability.proto";
 
-// SubscriptionQuotaWindow 配置订阅内反复重置的模型调用额度。
+// SubscriptionQuotaWindow configures a recurring allowance for model calls within a subscription.
 message SubscriptionQuotaWindow {
   string id = 1;
   string name = 2;
-  // 带单位的 Go 时长，例如 5h 或 168h。
+  // Go duration with a unit, such as 5h or 168h.
   string period = 3;
-  // 部署计价币种下的精确十进制金额。
+  // Exact decimal amount in the deployment's billing currency.
   string amount = 4;
 }
 
-// SubscriptionTier 描述管理员可以开通的订阅档位。
+// SubscriptionTier describes a subscription tier an administrator can activate.
 message SubscriptionTier {
   string id = 1;
   string name = 2;
@@ -25,12 +25,12 @@ message SubscriptionTier {
   repeated SubscriptionQuotaWindow windows = 5;
 }
 
-// BillingQuotaWindow 返回当前额度的剩余比例和重置时间。
+// BillingQuotaWindow reports the remaining allowance and next reset time.
 message BillingQuotaWindow {
   string name = 1;
-  // 百分数，范围为 0 到 100。
+  // Percentage from 0 to 100.
   double remaining_percent = 2;
-  // Unix 毫秒，无后续重置时为 0。
+  // Unix milliseconds, or zero when no further reset is scheduled.
   int64 resets_at = 3;
 }
 
@@ -45,7 +45,7 @@ message BillingSubscription {
 
 message BillingOverview {
   string currency = 1;
-  // 可用于模型调用的余额，欠额以负数表示。
+  // Balance available for model calls. Debt is represented by a negative value.
   string balance = 2;
   BillingSubscription subscription = 3;
 }
@@ -65,7 +65,7 @@ message AdminBillingOverview {
   int64 subscription_id = 2;
   string tier_id = 3;
   repeated AdminQuotaWindowState windows = 4;
-  // 开通该订阅时的默认时长。
+  // Default duration when activating this subscription.
   string default_duration = 5;
 }
 
@@ -85,14 +85,14 @@ message GetAccountBillingResponse {
 
 message UpdateAccountBillingRequest {
   string account_id = 1;
-  // 重试时使用相同的键和请求参数。
+  // Reuse the same key and request parameters when retrying.
   string idempotency_key = 2;
-  // open、renew、change 或 end。单独调整余额时省略。
+  // open, renew, change, or end. Omit to adjust only the balance.
   string operation = 3;
   string tier_id = 4;
-  // 带单位的 Go 时长，省略时取档位默认时长。
+  // Go duration with a unit. Omit to use the tier's default duration.
   string duration = 5;
-  // 带符号的精确十进制变动金额。
+  // Signed exact decimal amount to add to the balance.
   string balance_delta = 6;
 }
 
@@ -105,11 +105,11 @@ message MyRequestLogFilter {
   int64 until = 2;
   string model = 3;
   string state = 4;
-  // agent、api 或 other。
+  // agent, api, or other.
   string source = 5;
 }
 
-// MyRequestLog 是请求日志面向发起账号的用量投影。
+// MyRequestLog exposes request usage to the account that initiated it.
 message MyRequestLog {
   int64 sequence = 1;
   string alias = 2;
@@ -120,7 +120,7 @@ message MyRequestLog {
   optional int64 input_tokens = 7;
   optional int64 output_tokens = 8;
   optional double cache_hit_rate = 9;
-  // 仅包含本次实际扣除的余额。
+  // Only the amount actually deducted from the balance for this request.
   optional string balance_amount = 10;
   string billing_currency = 11;
 }

@@ -3,10 +3,10 @@ package server
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strings"
 	"time"
 
+	"clara-cloud/internal/apperror"
 	"clara-cloud/internal/billing"
 	v1 "clara-cloud/internal/rpc/clara/v1"
 	"clara-cloud/internal/runtimesettings"
@@ -52,9 +52,9 @@ func (s *Server) UpdateRuntimeSettings(ctx context.Context, req *connect.Request
 	if err != nil {
 		switch {
 		case errors.Is(err, runtimesettings.ErrInvalid):
-			return nil, connect.NewError(connect.CodeInvalidArgument, err)
+			return nil, connectError(connect.CodeInvalidArgument, err)
 		case errors.Is(err, runtimesettings.ErrConflict):
-			return nil, connect.NewError(connect.CodeAborted, errors.New("设置已被更新，请重新加载"))
+			return nil, publicConnectError(connect.CodeAborted, "runtime_settings_conflict", "Settings have changed. Reload them and try again")
 		default:
 			return nil, s.rpcError(ctx, err)
 		}
@@ -67,10 +67,10 @@ func (s *Server) UpdateRuntimeSettings(ctx context.Context, req *connect.Request
 
 func applyRuntimeSettings(next *runtimesettings.Values, patch *v1.RuntimeSettingsPatch) error {
 	if patch.Account == nil && patch.Agent == nil && patch.Storage == nil && patch.Speech == nil && patch.Billing == nil {
-		return fmt.Errorf("%w：请选择要保存的设置", runtimesettings.ErrInvalid)
+		return apperror.Wrap(runtimesettings.ErrInvalid, "runtime_settings_empty_patch", "Select the settings to save", nil)
 	}
 	if value := patch.Account; value != nil {
-		duration, err := parseRuntimeDuration(value.SessionTtl, "登录有效期")
+		duration, err := parseRuntimeDuration(value.SessionTtl, "session_ttl")
 		if err != nil {
 			return err
 		}
@@ -79,7 +79,7 @@ func applyRuntimeSettings(next *runtimesettings.Values, patch *v1.RuntimeSetting
 	if value := patch.Agent; value != nil {
 		if int64(int(value.MaxConcurrentTurns)) != value.MaxConcurrentTurns ||
 			int64(int(value.QuotaConcurrentTurns)) != value.QuotaConcurrentTurns {
-			return fmt.Errorf("%w：并发上限超出允许范围", runtimesettings.ErrInvalid)
+			return apperror.Wrap(runtimesettings.ErrInvalid, "runtime_settings_concurrency_range", "The concurrency limit is outside the allowed range", nil)
 		}
 		next.Agent = runtimesettings.Agent{
 			MaxConcurrentTurns: int(value.MaxConcurrentTurns), QuotaConcurrentTurns: int(value.QuotaConcurrentTurns),
@@ -87,7 +87,7 @@ func applyRuntimeSettings(next *runtimesettings.Values, patch *v1.RuntimeSetting
 		}
 	}
 	if value := patch.Storage; value != nil {
-		duration, err := parseRuntimeDuration(value.TrashRetention, "回收站保留期")
+		duration, err := parseRuntimeDuration(value.TrashRetention, "trash_retention")
 		if err != nil {
 			return err
 		}
@@ -96,12 +96,12 @@ func applyRuntimeSettings(next *runtimesettings.Values, patch *v1.RuntimeSetting
 		}
 	}
 	if value := patch.Speech; value != nil {
-		duration, err := parseRuntimeDuration(value.RequestTimeout, "语音生成超时")
+		duration, err := parseRuntimeDuration(value.RequestTimeout, "speech_timeout")
 		if err != nil {
 			return err
 		}
 		if int64(int(value.Seed)) != value.Seed {
-			return fmt.Errorf("%w：采样种子超出允许范围", runtimesettings.ErrInvalid)
+			return apperror.Wrap(runtimesettings.ErrInvalid, "runtime_settings_seed_range", "The sampling seed is outside the allowed range", nil)
 		}
 		voices := make([]runtimesettings.Voice, 0, len(value.Voices))
 		for _, voice := range value.Voices {
@@ -115,13 +115,13 @@ func applyRuntimeSettings(next *runtimesettings.Values, patch *v1.RuntimeSetting
 	if value := patch.Billing; value != nil {
 		tiers := make([]billing.Tier, 0, len(value.Tiers))
 		for _, input := range value.Tiers {
-			duration, err := parseRuntimeDuration(input.GetDefaultDuration(), "订阅有效时长")
+			duration, err := parseRuntimeDuration(input.GetDefaultDuration(), "subscription_duration")
 			if err != nil {
 				return err
 			}
 			tier := billing.Tier{ID: input.GetId(), Name: input.GetName(), DefaultDuration: duration, Unlimited: input.GetUnlimited()}
 			for _, window := range input.GetWindows() {
-				period, err := parseRuntimeDuration(window.GetPeriod(), "额度重置周期")
+				period, err := parseRuntimeDuration(window.GetPeriod(), "quota_reset_period")
 				if err != nil {
 					return err
 				}
@@ -134,10 +134,10 @@ func applyRuntimeSettings(next *runtimesettings.Values, patch *v1.RuntimeSetting
 	return nil
 }
 
-func parseRuntimeDuration(value, label string) (time.Duration, error) {
+func parseRuntimeDuration(value, field string) (time.Duration, error) {
 	duration, err := time.ParseDuration(strings.TrimSpace(value))
 	if err != nil || duration <= 0 {
-		return 0, fmt.Errorf("%w：%s需填写带单位的正数时长", runtimesettings.ErrInvalid, label)
+		return 0, apperror.Wrap(runtimesettings.ErrInvalid, "duration_invalid", "Enter a positive duration with a unit", map[string]string{"field": field})
 	}
 	return duration, nil
 }
@@ -177,5 +177,5 @@ func (s *Server) asRuntimeSettings(value runtimesettings.Values) *v1.RuntimeSett
 }
 
 func runtimeSettingsUnavailable() error {
-	return connect.NewError(connect.CodeUnavailable, errors.New("运行设置不可用"))
+	return publicConnectError(connect.CodeUnavailable, "runtime_settings_unavailable", "Runtime settings are unavailable")
 }

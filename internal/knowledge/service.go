@@ -5,7 +5,6 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
-	"errors"
 	"io/fs"
 	"slices"
 	"strings"
@@ -17,6 +16,7 @@ import (
 	"clara-cloud/ent/storagegrant"
 	"clara-cloud/ent/wikipage"
 	"clara-cloud/ent/wikispace"
+	"clara-cloud/internal/apperror"
 	"clara-cloud/internal/blob"
 	"clara-cloud/internal/db/entstore"
 )
@@ -29,8 +29,8 @@ const (
 	pageSize = 50
 )
 
-var ErrConflict = errors.New("页面版本已更新")
-var ErrNotEmpty = errors.New("请先移走或删除子页面")
+var ErrConflict = apperror.New("knowledge_page_changed", "The page revision has changed")
+var ErrNotEmpty = apperror.New("knowledge_page_has_children", "Move or delete child pages first")
 
 type Service struct {
 	DB    *entstore.Store

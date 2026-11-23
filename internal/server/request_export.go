@@ -61,7 +61,7 @@ func (s *Server) CreateRequestLogExport(ctx context.Context, req *connect.Reques
 		}
 	}
 	if len(tickets.items) >= 128 {
-		return nil, connect.NewError(connect.CodeResourceExhausted, agent.ErrBusy)
+		return nil, connectError(connect.CodeResourceExhausted, agent.ErrBusy)
 	}
 	tickets.items[token] = ticket
 	result := connect.NewResponse(&v1.CreateRequestLogExportResponse{Url: apipath.Prefix + "/admin/request-logs/export/" + token})

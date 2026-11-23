@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { Download, File, FileAudio, FileImage, FileSpreadsheet, FileText, FileVideo, Presentation, SquarePen, X } from 'lucide-react'
+import { DisplayError, checkHttpResponse, errorMessage } from './errors'
 import { download, isConversationFile, prepareFilePreview, uploadResource, type FilePreviewGrant } from './api'
 import { ConfirmAction, Dialog } from './dialog'
 import { FileMedia } from './file-media'
@@ -162,7 +163,7 @@ export function FilePreviewDialog({ file, initial, imageOnly = false, copyOnly =
         return
       }
       const response = await fetch(grant.url, {signal: request.signal, credentials: 'omit'})
-      if (!response.ok) throw new Error('无法读取文件')
+      checkHttpResponse(response, '无法读取文件')
       const data = await response.arrayBuffer()
       if (!request.signal.aborted) setContent({grant, data})
     })().catch(() => {
@@ -225,10 +226,10 @@ export function FilePreviewDialog({ file, initial, imageOnly = false, copyOnly =
       const response = await uploadResource({kind: 'file', path}, body, {overwrite: !copy, revision})
       if (response.status === 412) {
         setConflict(true)
-        throw new Error('文件已在其他位置更新。可以将当前内容另存为新文件。')
+        throw new DisplayError('文件已在其他位置更新。可以将当前内容另存为新文件。')
       }
-      if (copy && response.status === 409) throw new Error('该路径已有文件，请换一个路径')
-      if (!response.ok) throw new Error((await response.text()).trim() || '无法保存文件')
+      if (copy && response.status === 409) throw new DisplayError('该路径已有文件，请换一个路径')
+      checkHttpResponse(response, '无法保存文件')
       onSaved?.()
       if (copy) {
         close()
@@ -239,7 +240,7 @@ export function FilePreviewDialog({ file, initial, imageOnly = false, copyOnly =
       endEdit()
       if (!etag) retry()
     } catch (error) {
-      setSaveError(error instanceof Error ? error.message : '无法保存文件')
+      setSaveError(errorMessage(error))
     } finally {
       pending.current = false
       setSaving(false)

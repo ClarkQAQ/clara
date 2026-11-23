@@ -6,7 +6,6 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
-	"errors"
 	"strings"
 	"time"
 
@@ -15,6 +14,7 @@ import (
 	"clara-cloud/ent/channelpairing"
 	"clara-cloud/ent/conversation"
 	"clara-cloud/internal/agent"
+	"clara-cloud/internal/apperror"
 	"clara-cloud/internal/channel/wire"
 	"clara-cloud/internal/db/entstore"
 	"clara-code/pkg/util/id"
@@ -26,7 +26,7 @@ const (
 	pairingTTL      = 30 * time.Minute
 )
 
-var ErrBotNotConfigured = errors.New("此渠道尚未配置 Bot")
+var ErrBotNotConfigured = apperror.New("channel_bot_not_configured", "This channel has no configured bot")
 
 type Pairing struct {
 	ID, Code  string

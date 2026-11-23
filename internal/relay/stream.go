@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 
@@ -30,7 +31,7 @@ type attemptWriter struct {
 	chunk                                    func()
 	reportError                              func(int, string, string)
 	reasoning                                *responseReasoning
-	privateResponseTool                      string
+	privateResponseTools                     []string
 	privateResponse                          bool
 }
 
@@ -180,8 +181,8 @@ func (w *attemptWriter) observe(frame map[string]json.RawMessage) (bool, map[str
 			content = inner
 		}
 	}
-	if w.privateResponseTool != "" && !w.privateResponse {
-		w.privateResponse = hasResponseTool(frame["item"], content["output"], w.privateResponseTool)
+	if len(w.privateResponseTools) != 0 && !w.privateResponse {
+		w.privateResponse = hasResponseTool(frame["item"], content["output"], w.privateResponseTools)
 	}
 	if _, ok := content["model"]; ok {
 		content["model"], _ = json.Marshal(w.alias)
@@ -263,21 +264,15 @@ func (w *attemptWriter) observe(frame map[string]json.RawMessage) (bool, map[str
 	return !w.failed, frame
 }
 
-func hasResponseTool(item, output json.RawMessage, name string) bool {
+func hasResponseTool(item, output json.RawMessage, names []string) bool {
 	type call struct{ Type, Name string }
 	var entry call
-	if len(item) > 0 && json.Unmarshal(item, &entry) == nil && entry.Type == "function_call" && entry.Name == name {
+	isPrivate := func(entry call) bool { return entry.Type == "function_call" && slices.Contains(names, entry.Name) }
+	if len(item) > 0 && json.Unmarshal(item, &entry) == nil && isPrivate(entry) {
 		return true
 	}
 	var entries []call
-	if len(output) > 0 && json.Unmarshal(output, &entries) == nil {
-		for _, entry := range entries {
-			if entry.Type == "function_call" && entry.Name == name {
-				return true
-			}
-		}
-	}
-	return false
+	return len(output) > 0 && json.Unmarshal(output, &entries) == nil && slices.ContainsFunc(entries, isPrivate)
 }
 
 func parseUsage(raw json.RawMessage) *requestlog.Usage {
@@ -314,7 +309,7 @@ func parseUsage(raw json.RawMessage) *requestlog.Usage {
 }
 
 func (w *attemptWriter) emitFailure(family string) {
-	frame := map[string]any{"error": map[string]string{"type": "upstream_error", "code": "upstream_error", "message": "上游流式响应中断"}}
+	frame := map[string]any{"error": map[string]string{"type": "upstream_error", "code": "upstream_error", "message": "The upstream response stream was interrupted"}}
 	if family == "responses" {
 		frame["type"] = "error"
 	}
@@ -539,7 +534,7 @@ func (w *socketWriter) finish() error {
 		return w.send(socketError(w.status, value.Error.Code, value.Error.Message))
 	}
 	if w.buffer.Len() != 0 && !strings.Contains(w.header.Get("Content-Type"), "text/event-stream") {
-		return w.send(socketError(502, "invalid_stream", "上游未返回 Responses 事件流"))
+		return w.send(socketError(502, "invalid_stream", "The upstream did not return a Responses event stream"))
 	}
 	return nil
 }

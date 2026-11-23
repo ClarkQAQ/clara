@@ -3,18 +3,18 @@ package relay
 import (
 	"cmp"
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
 
 	"clara-cloud/ent"
 	"clara-cloud/ent/modelchannel"
+	"clara-cloud/internal/apperror"
 	"clara-cloud/internal/cache"
 	"clara-code/pkg/util/id"
 )
 
-var ErrCatalogExpired = errors.New("模型列表已过期，请重新拉取")
+var ErrCatalogExpired = apperror.New("model_catalog_expired", "Model catalog expired. Fetch it again.")
 
 type discoveredCatalog struct {
 	owner  string
@@ -48,7 +48,7 @@ func (s *Service) discovered(owner, key string) ([]string, error) {
 }
 
 type RoutingOption struct {
-	Value, Label                string
+	Value, Label, LabelKind     string
 	Candidate                   int
 	KeyID, ChannelName, KeyName string
 }
@@ -81,11 +81,11 @@ func (s *Service) RoutingOptions(ctx context.Context, owner, kind, key, search s
 				options = append(options, RoutingOption{Value: model, Label: model})
 			}
 		} else {
-			label := "全部启用密钥"
+			option := RoutingOption{Label: "All enabled keys", LabelKind: "all_enabled_keys"}
 			if len(channel.Keys) == 0 {
-				label = "无需密钥"
+				option = RoutingOption{Label: "No key required", LabelKind: "no_key_required"}
 			}
-			options = append(options, RoutingOption{Label: label})
+			options = append(options, option)
 			for _, key := range channel.Keys {
 				if key.Enabled {
 					options = append(options, RoutingOption{Value: key.ID, Label: key.Name})
@@ -141,11 +141,12 @@ func (s *Service) channelOptions(ctx context.Context, search string, limit, offs
 		if !strings.Contains(name, search) && !strings.Contains(asciiLower(row.ID), search) {
 			continue
 		}
-		label := channel.Name
+		option := RoutingOption{Value: row.ID, Label: channel.Name, ChannelName: channel.Name}
 		if !channel.Enabled {
-			label += "（停用）"
+			option.Label += " (disabled)"
+			option.LabelKind = "disabled_channel"
 		}
-		matches = append(matches, match{RoutingOption: RoutingOption{Value: row.ID, Label: label}, name: name})
+		matches = append(matches, match{RoutingOption: option, name: name})
 	}
 	slices.SortFunc(matches, func(a, b match) int {
 		if order := cmp.Compare(a.name, b.name); order != 0 {

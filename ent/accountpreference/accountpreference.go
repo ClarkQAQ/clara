@@ -28,6 +28,12 @@ const (
 	FieldComposerVersion = "composer_version"
 	// FieldDeleteConversationFiles holds the string denoting the delete_conversation_files field in the database.
 	FieldDeleteConversationFiles = "delete_conversation_files"
+	// FieldCalendarTimezone holds the string denoting the calendar_timezone field in the database.
+	FieldCalendarTimezone = "calendar_timezone"
+	// FieldCalendarShowLunar holds the string denoting the calendar_show_lunar field in the database.
+	FieldCalendarShowLunar = "calendar_show_lunar"
+	// FieldCalendarVersion holds the string denoting the calendar_version field in the database.
+	FieldCalendarVersion = "calendar_version"
 	// EdgeAccount holds the string denoting the account edge name in mutations.
 	EdgeAccount = "account"
 	// Table holds the table name of the accountpreference in the database.
@@ -52,6 +58,9 @@ var Columns = []string{
 	FieldComposer,
 	FieldComposerVersion,
 	FieldDeleteConversationFiles,
+	FieldCalendarTimezone,
+	FieldCalendarShowLunar,
+	FieldCalendarVersion,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -73,6 +82,12 @@ var (
 	DefaultComposerVersion int64
 	// DefaultDeleteConversationFiles holds the default value on creation for the "delete_conversation_files" field.
 	DefaultDeleteConversationFiles bool
+	// DefaultCalendarTimezone holds the default value on creation for the "calendar_timezone" field.
+	DefaultCalendarTimezone string
+	// DefaultCalendarShowLunar holds the default value on creation for the "calendar_show_lunar" field.
+	DefaultCalendarShowLunar bool
+	// DefaultCalendarVersion holds the default value on creation for the "calendar_version" field.
+	DefaultCalendarVersion int64
 )
 
 // OrderOption defines the ordering options for the AccountPreference queries.
@@ -106,6 +121,21 @@ func ByComposerVersion(opts ...sql.OrderTermOption) OrderOption {
 // ByDeleteConversationFiles orders the results by the delete_conversation_files field.
 func ByDeleteConversationFiles(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldDeleteConversationFiles, opts...).ToFunc()
+}
+
+// ByCalendarTimezone orders the results by the calendar_timezone field.
+func ByCalendarTimezone(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldCalendarTimezone, opts...).ToFunc()
+}
+
+// ByCalendarShowLunar orders the results by the calendar_show_lunar field.
+func ByCalendarShowLunar(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldCalendarShowLunar, opts...).ToFunc()
+}
+
+// ByCalendarVersion orders the results by the calendar_version field.
+func ByCalendarVersion(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldCalendarVersion, opts...).ToFunc()
 }
 
 // ByAccountField orders the results by account field.

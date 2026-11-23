@@ -65,7 +65,7 @@ export const KnowledgePageKeySchema: GenMessage<KnowledgePageKey> = /*@__PURE__*
   messageDesc(file_clara_v1_knowledge_spaces, 2);
 
 /**
- * 省略页面 ID 时引用整个空间。
+ * Omitting the page ID references the entire space.
  *
  * @generated from message clara.v1.KnowledgeReference
  */
@@ -125,7 +125,7 @@ export type KnowledgeSpace = Message<"clara.v1.KnowledgeSpace"> & {
   description: string;
 
   /**
-   * owner、editor 或 viewer。
+   * owner, editor, or viewer.
    *
    * @generated from field: string role = 4;
    */
@@ -152,7 +152,7 @@ export type KnowledgeSpace = Message<"clara.v1.KnowledgeSpace"> & {
   deletedAt: bigint;
 
   /**
-   * 至少一名已加入且处于启用状态的协作者可访问此空间。
+   * At least one active collaborator has joined and can access this space.
    *
    * @generated from field: bool shared = 9;
    */
@@ -164,7 +164,7 @@ export type KnowledgeSpace = Message<"clara.v1.KnowledgeSpace"> & {
   metadataRevision: bigint;
 
   /**
-   * 详情和更新响应包含 space.md 的正文。
+   * Detail and update responses include the body of space.md.
    *
    * @generated from field: optional string markdown = 11;
    */
@@ -227,7 +227,7 @@ export type KnowledgeTrashItem = Message<"clara.v1.KnowledgeTrashItem"> & {
   spaceId: string;
 
   /**
-   * 空字符串表示该条目为整个资料空间。
+   * An empty string identifies the entire knowledge space.
    *
    * @generated from field: string page_id = 2;
    */
@@ -352,7 +352,7 @@ export type UpdateKnowledgeSpaceRequest = Message<"clara.v1.UpdateKnowledgeSpace
   baseMetadataRevision?: bigint | undefined;
 
   /**
-   * 提供正文时须传入基准版本。省略保留原文，显式空字符串清空正文。
+   * Supply the base version when updating the body. Omit the body to keep the existing content or provide an empty string to clear it.
    *
    * @generated from field: optional string markdown = 5;
    */
@@ -617,7 +617,7 @@ export type KnowledgePage = Message<"clara.v1.KnowledgePage"> & {
   deletedAt: bigint;
 
   /**
-   * 列表和搜索只返回摘要字段。
+   * List and search responses include only summary fields.
    *
    * @generated from field: string markdown = 11;
    */
@@ -1018,7 +1018,7 @@ export type ApplyKnowledgePageStepsRequest = Message<"clara.v1.ApplyKnowledgePag
   stepsJson: string[];
 
   /**
-   * Markdown 原文，与 steps_json 互斥。显式传入空字符串会清空正文。
+   * Raw Markdown, mutually exclusive with steps_json. Provide an empty string to clear the body.
    *
    * @generated from field: optional string markdown = 7;
    */
@@ -1235,13 +1235,13 @@ export const OpenKnowledgePageChatResponseSchema: GenMessage<OpenKnowledgePageCh
   messageDesc(file_clara_v1_knowledge_spaces, 40);
 
 /**
- * 管理团队 Wiki 的页面、成员、协作编辑和站内邀请。
+ * Manages team Wiki pages, membership, collaborative editing, and invitations.
  *
  * @generated from service clara.v1.KnowledgeSpacesService
  */
 export const KnowledgeSpacesService: GenService<{
   /**
-   * ListSpaces 列出账号拥有、加入或移入回收站的资料空间。
+   * ListSpaces lists knowledge spaces the account owns, has joined, or has moved to the trash.
    *
    * @generated from rpc clara.v1.KnowledgeSpacesService.ListSpaces
    */
@@ -1251,7 +1251,7 @@ export const KnowledgeSpacesService: GenService<{
     output: typeof ListKnowledgeSpacesResponseSchema;
   },
   /**
-   * CreateSpace 在当前账号名下创建资料空间。
+   * CreateSpace creates a knowledge space owned by the current account.
    *
    * @generated from rpc clara.v1.KnowledgeSpacesService.CreateSpace
    */
@@ -1261,7 +1261,7 @@ export const KnowledgeSpacesService: GenService<{
     output: typeof KnowledgeSpaceSchema;
   },
   /**
-   * GetSpace 读取可访问的资料空间、正文和当前成员角色。
+   * GetSpace reads an accessible knowledge space, its content, and the current member role.
    *
    * @generated from rpc clara.v1.KnowledgeSpacesService.GetSpace
    */
@@ -1271,7 +1271,7 @@ export const KnowledgeSpacesService: GenService<{
     output: typeof KnowledgeSpaceSchema;
   },
   /**
-   * UpdateSpace 修改资料空间的名称、描述和 Markdown 正文。
+   * UpdateSpace changes a knowledge space's name, description, and Markdown content.
    *
    * @generated from rpc clara.v1.KnowledgeSpacesService.UpdateSpace
    */
@@ -1281,7 +1281,7 @@ export const KnowledgeSpacesService: GenService<{
     output: typeof KnowledgeSpaceSchema;
   },
   /**
-   * DeleteSpace 将拥有的空间移入回收站。
+   * DeleteSpace moves an owned space to the trash.
    *
    * @generated from rpc clara.v1.KnowledgeSpacesService.DeleteSpace
    */
@@ -1291,7 +1291,7 @@ export const KnowledgeSpacesService: GenService<{
     output: typeof KnowledgeEmptySchema;
   },
   /**
-   * RestoreSpace 从回收站恢复拥有的空间。
+   * RestoreSpace restores an owned space from the trash.
    *
    * @generated from rpc clara.v1.KnowledgeSpacesService.RestoreSpace
    */
@@ -1301,7 +1301,7 @@ export const KnowledgeSpacesService: GenService<{
     output: typeof KnowledgeEmptySchema;
   },
   /**
-   * ListKnowledgeTrash 按删除时间分页列出有权限恢复的空间和页面。
+   * ListKnowledgeTrash paginates spaces and pages the account can restore, sorted by deletion time.
    *
    * @generated from rpc clara.v1.KnowledgeSpacesService.ListKnowledgeTrash
    */
@@ -1311,7 +1311,7 @@ export const KnowledgeSpacesService: GenService<{
     output: typeof ListKnowledgeTrashResponseSchema;
   },
   /**
-   * PurgeKnowledgeTrash 永久删除拥有的回收站条目。省略页面 ID 时删除整个空间。
+   * PurgeKnowledgeTrash permanently deletes an owned trash entry. Omit the page ID to delete the entire space.
    *
    * @generated from rpc clara.v1.KnowledgeSpacesService.PurgeKnowledgeTrash
    */
@@ -1321,7 +1321,7 @@ export const KnowledgeSpacesService: GenService<{
     output: typeof KnowledgeEmptySchema;
   },
   /**
-   * ClearKnowledgeTrash 永久清除当前账号拥有的可永久删除的空间和页面回收站条目。
+   * ClearKnowledgeTrash permanently deletes eligible trashed spaces and pages owned by the current account.
    *
    * @generated from rpc clara.v1.KnowledgeSpacesService.ClearKnowledgeTrash
    */
@@ -1331,7 +1331,7 @@ export const KnowledgeSpacesService: GenService<{
     output: typeof KnowledgeEmptySchema;
   },
   /**
-   * ListMembers 列出空间成员和待接受邀请。
+   * ListMembers lists space members and pending invitations.
    *
    * @generated from rpc clara.v1.KnowledgeSpacesService.ListMembers
    */
@@ -1341,7 +1341,7 @@ export const KnowledgeSpacesService: GenService<{
     output: typeof ListKnowledgeMembersResponseSchema;
   },
   /**
-   * ListInvitations 列出当前账号收到的站内邀请。
+   * ListInvitations lists invitations received by the current account.
    *
    * @generated from rpc clara.v1.KnowledgeSpacesService.ListInvitations
    */
@@ -1351,7 +1351,7 @@ export const KnowledgeSpacesService: GenService<{
     output: typeof ListKnowledgeInvitationsResponseSchema;
   },
   /**
-   * InviteMember 按邮箱邀请已注册的账号。
+   * InviteMember invites a registered account by email.
    *
    * @generated from rpc clara.v1.KnowledgeSpacesService.InviteMember
    */
@@ -1361,7 +1361,7 @@ export const KnowledgeSpacesService: GenService<{
     output: typeof KnowledgeMemberSchema;
   },
   /**
-   * RespondToInvite 接受或拒绝一份站内邀请。
+   * RespondToInvite accepts or declines an invitation.
    *
    * @generated from rpc clara.v1.KnowledgeSpacesService.RespondToInvite
    */
@@ -1371,7 +1371,7 @@ export const KnowledgeSpacesService: GenService<{
     output: typeof KnowledgeEmptySchema;
   },
   /**
-   * RemoveMember 移除成员并撤销空间访问权限。
+   * RemoveMember removes a member and revokes space access.
    *
    * @generated from rpc clara.v1.KnowledgeSpacesService.RemoveMember
    */
@@ -1381,7 +1381,7 @@ export const KnowledgeSpacesService: GenService<{
     output: typeof KnowledgeEmptySchema;
   },
   /**
-   * UpdateMember 调整成员的编辑或阅读权限。
+   * UpdateMember changes a member's edit or read access.
    *
    * @generated from rpc clara.v1.KnowledgeSpacesService.UpdateMember
    */
@@ -1391,7 +1391,7 @@ export const KnowledgeSpacesService: GenService<{
     output: typeof KnowledgeMemberSchema;
   },
   /**
-   * ListPages 以游标分页列出某个父页面下的条目。
+   * ListPages lists entries under a parent page with cursor pagination.
    *
    * @generated from rpc clara.v1.KnowledgeSpacesService.ListPages
    */
@@ -1401,7 +1401,7 @@ export const KnowledgeSpacesService: GenService<{
     output: typeof ListKnowledgePagesResponseSchema;
   },
   /**
-   * SearchPages 检索账号有权限访问的页面。
+   * SearchPages searches pages the account can access.
    *
    * @generated from rpc clara.v1.KnowledgeSpacesService.SearchPages
    */
@@ -1411,7 +1411,7 @@ export const KnowledgeSpacesService: GenService<{
     output: typeof SearchKnowledgePagesResponseSchema;
   },
   /**
-   * CreatePage 创建支持协作的 Markdown 页面。
+   * CreatePage creates a collaborative Markdown page.
    *
    * @generated from rpc clara.v1.KnowledgeSpacesService.CreatePage
    */
@@ -1421,7 +1421,7 @@ export const KnowledgeSpacesService: GenService<{
     output: typeof KnowledgePageSchema;
   },
   /**
-   * GetPage 读取有权限访问的 Markdown 页面和编辑状态。
+   * GetPage reads an accessible Markdown page and its editing state.
    *
    * @generated from rpc clara.v1.KnowledgeSpacesService.GetPage
    */
@@ -1431,7 +1431,7 @@ export const KnowledgeSpacesService: GenService<{
     output: typeof KnowledgePageSchema;
   },
   /**
-   * UpdatePage 修改页面标题、目录位置和检索元数据。
+   * UpdatePage changes a page's title, location in the page tree, and search metadata.
    *
    * @generated from rpc clara.v1.KnowledgeSpacesService.UpdatePage
    */
@@ -1441,7 +1441,7 @@ export const KnowledgeSpacesService: GenService<{
     output: typeof KnowledgePageSchema;
   },
   /**
-   * DeletePage 将叶子页面移入回收站。
+   * DeletePage moves a leaf page to the trash.
    *
    * @generated from rpc clara.v1.KnowledgeSpacesService.DeletePage
    */
@@ -1451,7 +1451,7 @@ export const KnowledgeSpacesService: GenService<{
     output: typeof KnowledgeEmptySchema;
   },
   /**
-   * RestorePage 将已删除页面恢复到目录。
+   * RestorePage restores a deleted page to the page tree.
    *
    * @generated from rpc clara.v1.KnowledgeSpacesService.RestorePage
    */
@@ -1461,7 +1461,7 @@ export const KnowledgeSpacesService: GenService<{
     output: typeof KnowledgeEmptySchema;
   },
   /**
-   * ListAttachments 读取页面的附件列表。
+   * ListAttachments reads the page attachment list.
    *
    * @generated from rpc clara.v1.KnowledgeSpacesService.ListAttachments
    */
@@ -1471,7 +1471,7 @@ export const KnowledgeSpacesService: GenService<{
     output: typeof ListKnowledgeAttachmentsResponseSchema;
   },
   /**
-   * CopyAttachment 将账号资料库中的文件加入共享页面。
+   * CopyAttachment adds a file from the account library to a shared page.
    *
    * @generated from rpc clara.v1.KnowledgeSpacesService.CopyAttachment
    */
@@ -1481,7 +1481,7 @@ export const KnowledgeSpacesService: GenService<{
     output: typeof KnowledgeAttachmentSchema;
   },
   /**
-   * ApplyPageSteps 校验并提交基于指定版本的幂等编辑步骤或 Markdown 原文。
+   * ApplyPageSteps validates and commits idempotent editing steps or raw Markdown against a base version.
    *
    * @generated from rpc clara.v1.KnowledgeSpacesService.ApplyPageSteps
    */
@@ -1491,9 +1491,9 @@ export const KnowledgeSpacesService: GenService<{
     output: typeof ApplyKnowledgePageStepsResponseSchema;
   },
   /**
-   * WatchPage 订阅页面协作状态。
+   * WatchPage subscribes to page collaboration state.
    *
-   * 每个 WatchKnowledgePageResponse 帧包含编辑步骤、重置快照或在线光标。
+   * Each WatchKnowledgePageResponse frame carries editing steps, a reset snapshot, or online cursor positions.
    *
    * @generated from rpc clara.v1.KnowledgeSpacesService.WatchPage
    */
@@ -1503,7 +1503,7 @@ export const KnowledgeSpacesService: GenService<{
     output: typeof WatchKnowledgePageResponseSchema;
   },
   /**
-   * UpdatePagePresence 更新在线标签页的协作光标。
+   * UpdatePagePresence updates the collaboration cursor for an active browser tab.
    *
    * @generated from rpc clara.v1.KnowledgeSpacesService.UpdatePagePresence
    */
@@ -1513,7 +1513,7 @@ export const KnowledgeSpacesService: GenService<{
     output: typeof KnowledgeEmptySchema;
   },
   /**
-   * OpenPageChat 是旧客户端兼容入口，按页面上下文元信息恢复或创建普通可见会话。
+   * OpenPageChat is a compatibility endpoint that resumes or creates a visible ordinary conversation using page context metadata.
    *
    * @generated from rpc clara.v1.KnowledgeSpacesService.OpenPageChat
    * @deprecated

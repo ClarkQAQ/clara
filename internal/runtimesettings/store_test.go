@@ -33,16 +33,16 @@ func TestSettingsImportUpdateAndReopen(t *testing.T) {
 	initial := Defaults()
 	initial.Account.Registration = false
 	initial.Account.SessionTTL = 21*time.Hour + 15*time.Minute
-	initial.Speech.Voices = []Voice{{Alias: " 晨风 ", ID: " voice_1 "}}
+	initial.Speech.Voices = []Voice{{Alias: " \u6668\u98ce ", ID: " voice_1 "}}
 	settings, err := OpenWithDefaults(ctx, db, initial)
 	if err != nil {
 		t.Fatal(err)
 	}
 	before := settings.Current()
-	if before.Revision != 0 || before.Account != initial.Account || before.Speech.DefaultVoice != "晨风" || before.Speech.Voices[0].ID != "voice_1" {
+	if before.Revision != 0 || before.Account != initial.Account || before.Speech.DefaultVoice != "\u6668\u98ce" || before.Speech.Voices[0].ID != "voice_1" {
 		t.Fatalf("unexpected imported settings: %+v", before)
 	}
-	if initial.Speech.Voices[0].Alias != " 晨风 " {
+	if initial.Speech.Voices[0].Alias != " \u6668\u98ce " {
 		t.Fatalf("import mutated the caller's initial settings: %+v", initial.Speech.Voices)
 	}
 
@@ -68,7 +68,7 @@ func TestSettingsImportUpdateAndReopen(t *testing.T) {
 	updated.Speech.Voices[0].Alias = "caller-result"
 	callbackValue.Speech.Voices[0].Alias = "caller-callback"
 	callbackValue.Account.Registration = false
-	if snapshot := settings.Current(); snapshot.Speech.Voices[0].Alias != "晨风" || !snapshot.Account.Registration {
+	if snapshot := settings.Current(); snapshot.Speech.Voices[0].Alias != "\u6668\u98ce" || !snapshot.Account.Registration {
 		t.Fatalf("caller modified the published settings: %+v", snapshot)
 	}
 
@@ -174,8 +174,8 @@ func TestSettingsValidationAndRollback(t *testing.T) {
 		{"global concurrency", func(v *Values) { v.Agent.MaxConcurrentTurns = 0 }},
 		{"storage quota", func(v *Values) { v.Storage.QuotaStorageBytes = -1 }},
 		{"trash retention", func(v *Values) { v.Storage.TrashRetention = time.Millisecond - 1 }},
-		{"voice aliases", func(v *Values) { v.Speech.Voices = []Voice{{"春", "spring"}, {" 春 ", "other"}} }},
-		{"voice ID", func(v *Values) { v.Speech.Voices = []Voice{{"春", "invalid:voice"}} }},
+		{"voice aliases", func(v *Values) { v.Speech.Voices = []Voice{{"\u6625", "spring"}, {" \u6625 ", "other"}} }},
+		{"voice ID", func(v *Values) { v.Speech.Voices = []Voice{{"\u6625", "invalid:voice"}} }},
 		{"unknown default voice", func(v *Values) { v.Speech.DefaultVoice = "missing" }},
 		{"guidance scale", func(v *Values) { v.Speech.CFGScale = math.NaN() }},
 	} {

@@ -304,7 +304,8 @@ func TestLogBodyAuthorizationAndAccountSnapshots(t *testing.T) {
 		t.Fatal(err)
 	}
 	entries = list()
-	if !entries[1].AccountReference.Deleted || entries[1].AccountReference.Label != "First display name" || entries[0].AccountReference.Label != "已删除账号" {
+	if !entries[1].AccountReference.Deleted || entries[1].AccountReference.Label != "First display name" || entries[0].AccountReference.Label != "Deleted account" ||
+		!entries[0].AccountReference.LabelIsPlaceholder || entries[1].AccountReference.LabelIsPlaceholder {
 		t.Fatalf("deleted references: %v", entries)
 	}
 	auditReq := connect.NewRequest(&v1.ListAuditRequest{})

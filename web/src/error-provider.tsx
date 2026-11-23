@@ -45,12 +45,12 @@ export function ErrorProvider({ children }: {children: ReactNode}) {
 
 export function useErrorReporter() {
   const report = useContext(ErrorContext)
-  if (!report) throw new Error('错误提示组件尚未初始化')
+  if (!report) throw new Error('ErrorProvider is missing')
   return report
 }
 
 export function useErrorDialogTarget() {
   const register = useContext(DialogContext)
-  if (!register) throw new Error('错误提示组件尚未初始化')
+  if (!register) throw new Error('ErrorProvider is missing')
   return register
 }

@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { create, toJson } from '@bufbuild/protobuf'
 import { RotateCcw } from 'lucide-react'
+import { DisplayError, errorMessage } from './errors'
 import { Switch } from './form-controls'
 import { CheckIcon, DownloadIcon, UploadIcon } from './openai-icons'
 import { claraBrandName } from './personal-agent-name'
@@ -415,17 +416,17 @@ export function Appearance() {
           event.target.value = ''
           if (!file) return
           try {
-            if (file.size > 65536) throw new Error('外观配置文件不能超过 64 KB')
+            if (file.size > 65536) throw new DisplayError('外观配置文件不能超过 64 KB')
             const data = JSON.parse(await file.text())
             if (
               data.version !== 1 ||
               Object.keys(data).some((key) => !['version', 'appearance'].includes(key))
             )
-              throw new Error('不支持的外观配置版本或格式')
+              throw new DisplayError('不支持的外观配置版本或格式')
             setAppearance(parseAppearance(data.appearance))
             setIssue('')
           } catch (reason) {
-            setIssue(reason instanceof Error ? reason.message : '无法导入外观配置')
+            setIssue(reason instanceof DisplayError ? errorMessage(reason) : '无法导入外观配置')
           }
         }}
       />

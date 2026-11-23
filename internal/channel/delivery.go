@@ -185,7 +185,7 @@ func (s *Service) recoverDeliveries(ctx context.Context) error {
 		if turn != nil {
 			conversationID = turn.ConversationID
 			events = append(events, entstore.TimelineEvent{ConversationID: conversationID, TurnID: row.TurnID, Kind: "channel.interrupted",
-				Body: "外部渠道发送结果未知，请先核对渠道状态。", CreatedAt: time.Now().UnixMilli()})
+				Body: "The external delivery outcome is unknown. Check the channel status.", CreatedAt: time.Now().UnixMilli()})
 		}
 		if _, err := s.saveDelivery(ctx, row, conversationID, "interrupted", events...); err != nil {
 			return err

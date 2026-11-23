@@ -1,4 +1,5 @@
 import { useEffect, useState, type Ref } from 'react'
+import { DisplayError } from './errors'
 import { api } from './api'
 import { Heatmap } from './admin-log-calendar'
 import { billingAmountLabel, billingBalanceLabel, requestSourceLabel, requestStateLabels } from './billing-display'
@@ -8,7 +9,7 @@ import './account-usage.css'
 
 async function loadOverview(signal: AbortSignal) {
   const {overview} = await api.getMyBillingOverview({}, {signal})
-  if (!overview) throw new Error('用量概览不可用')
+  if (!overview) throw new DisplayError('用量概览不可用')
   return overview
 }
 

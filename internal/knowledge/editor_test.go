@@ -9,7 +9,7 @@ import (
 )
 
 func TestWikiMarkdownRichRoundTrip(t *testing.T) {
-	const source = "# 使用手册\n\n- [x] 中文事项\n- [ ] English **task**\n\n| 服务 | 结果 |\n| :--- | ---: |\n| **API** | Healthy \\| OK |\n\n[页面](/spaces/group/pages/doc) ![附件](/api/knowledge/spaces/group/pages/doc/attachments/image)\n\n```go\nfunc main() {}\n```\n"
+	const source = "# \u4f7f\u7528\u624b\u518c\n\n- [x] \u4e2d\u6587\u4e8b\u9879\n- [ ] English **task**\n\n| \u670d\u52a1 | \u7ed3\u679c |\n| :--- | ---: |\n| **API** | Healthy \\| OK |\n\n[\u9875\u9762](/spaces/group/pages/doc) ![\u9644\u4ef6](/api/knowledge/spaces/group/pages/doc/attachments/image)\n\n```go\nfunc main() {}\n```\n"
 	document, err := ParseEditorMarkdown(source)
 	if err != nil {
 		t.Fatal(err)
@@ -19,7 +19,7 @@ func TestWikiMarkdownRichRoundTrip(t *testing.T) {
 			t.Fatalf("editor document omitted %s: %s", fragment, document)
 		}
 	}
-	steps, err := ReplaceEditorMarkdown(document, strings.Replace(source, "English", "公开", 1))
+	steps, err := ReplaceEditorMarkdown(document, strings.Replace(source, "English", "\u516c\u5f00", 1))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -34,13 +34,13 @@ func TestWikiMarkdownRichRoundTrip(t *testing.T) {
 }
 
 func TestWikiEditorRejectsInvalidStepsAndKeepsEmojiOffsets(t *testing.T) {
-	document, err := ParseEditorMarkdown("中🐈语")
+	document, err := ParseEditorMarkdown("\u4e2d\U0001f408\u8bed")
 	if err != nil {
 		t.Fatal(err)
 	}
-	valid := json.RawMessage(`{"stepType":"replace","from":4,"to":4,"slice":{"content":[{"type":"text","text":"文"}]}}`)
+	valid := json.RawMessage("{\"stepType\":\"replace\",\"from\":4,\"to\":4,\"slice\":{\"content\":[{\"type\":\"text\",\"text\":\"\u6587\"}]}}")
 	_, body, err := ApplyEditorSteps(document, []json.RawMessage{valid})
-	if err != nil || body != "中🐈文语" {
+	if err != nil || body != "\u4e2d\U0001f408\u6587\u8bed" {
 		t.Fatalf("applying Unicode step: %q, %v", body, err)
 	}
 	for _, invalid := range []json.RawMessage{

@@ -28,7 +28,7 @@ func TestTimelineUsesSendRootTurnAcrossPageBoundary(t *testing.T) {
 		}
 		agents := agent.New(database, nil, nil, nil, 1, slog.Default())
 		app := Server{Auth: accounts, Agents: agents, Log: slog.Default()}
-		chat, err := agents.Create(ctx, owner.ID, "附件时间线", false)
+		chat, err := agents.Create(ctx, owner.ID, "\u9644\u4ef6\u65f6\u95f4\u7ebf", false)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -37,7 +37,7 @@ func TestTimelineUsesSendRootTurnAcrossPageBoundary(t *testing.T) {
 			t.Fatal(err)
 		}
 		root, err := database.Message.Create().SetKey(rootKey).SetConversationID(chat.ID).SetTurnID(currentTurn).
-			SetRole("user").SetBody("请查看附件").SetCreatedAt(1).Save(ctx)
+			SetRole("user").SetBody("\u8bf7\u67e5\u770b\u9644\u4ef6").SetCreatedAt(1).Save(ctx)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -51,7 +51,7 @@ func TestTimelineUsesSendRootTurnAcrossPageBoundary(t *testing.T) {
 			}
 			attachments = append(attachments, row)
 		}
-		seedUserMessages(t, ctx, database.Message, chat.ID, "later-", "后来的消息", timelinePageSize-len(attachments), 2)
+		seedUserMessages(t, ctx, database.Message, chat.ID, "later-", "\u540e\u6765\u7684\u6d88\u606f", timelinePageSize-len(attachments), 2)
 		page := func(before int64) *v1.GetTimelineResponse {
 			t.Helper()
 			res, err := app.GetTimeline(ctx, preferenceRequest(&v1.GetTimelineRequest{Id: chat.ID, Before: before}, token))
@@ -109,7 +109,7 @@ func checkTimelineScopesProcessToMessagePage(t *testing.T, database *entstore.St
 	}
 	agents := agent.New(database, nil, nil, nil, 1, slog.Default())
 	app := Server{Auth: accounts, Agents: agents, Log: slog.Default()}
-	chat, err := agents.Create(ctx, owner.ID, "时间线", false)
+	chat, err := agents.Create(ctx, owner.ID, "\u65f6\u95f4\u7ebf", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -120,12 +120,12 @@ func checkTimelineScopesProcessToMessagePage(t *testing.T, database *entstore.St
 		t.Fatal(err)
 	}
 	if err := database.Message.Create().SetKey("legacy-answer").SetConversationID(chat.ID).SetTurnID("legacy").
-		SetRole("assistant").SetBody("旧回复").SetCreatedAt(40).Exec(ctx); err != nil {
+		SetRole("assistant").SetBody("\u65e7\u56de\u590d").SetCreatedAt(40).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	seedUserMessages(t, ctx, database.Message, chat.ID, "copy-", "分支历史", timelinePageSize, 40)
+	seedUserMessages(t, ctx, database.Message, chat.ID, "copy-", "\u5206\u652f\u5386\u53f2", timelinePageSize, 40)
 	if err := database.Message.Create().SetKey("current-input").SetConversationID(chat.ID).SetTurnID("current").
-		SetRole("user").SetBody("当前请求").SetCreatedAt(541).Exec(ctx); err != nil {
+		SetRole("user").SetBody("\u5f53\u524d\u8bf7\u6c42").SetCreatedAt(541).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	event := func(turn, kind, body string, createdAt int64) *ent.EventCreate {
@@ -134,23 +134,23 @@ func checkTimelineScopesProcessToMessagePage(t *testing.T, database *entstore.St
 	if err := database.Event.CreateBulk(
 		event("legacy", "state", "running", 20),
 		event("legacy", "tool", "legacy_tool", 30),
-		event("legacy", "reasoning.summary", "历史摘要", 35),
-		event("legacy", "reasoning.preview", "过期预览", 36),
+		event("legacy", "reasoning.summary", "\u5386\u53f2\u6458\u8981", 35),
+		event("legacy", "reasoning.preview", "\u8fc7\u671f\u9884\u89c8", 36),
 		event("current", "state", "running", 110),
 	).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	call, err := event("current", "tool.call", `{"name":"read","category":"read","detail":"完整工具参数","status":"running"}`, 120).Save(ctx)
+	call, err := event("current", "tool.call", "{\"name\":\"read\",\"category\":\"read\",\"detail\":\"\u5b8c\u6574\u5de5\u5177\u53c2\u6570\",\"status\":\"running\"}", 120).Save(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
 	sequence := call.ID
 	if err := database.Event.CreateBulk(
-		event("current", "tool.result", fmt.Sprintf(`{"call":%d,"detail":"完整工具结果","status":"completed"}`, sequence), 130),
-		event("current", "reasoning.text", "当前思考", 140),
-		event("current", "text.delta", "旧的部分回复", 150),
+		event("current", "tool.result", fmt.Sprintf("{\"call\":%d,\"detail\":\"\u5b8c\u6574\u5de5\u5177\u7ed3\u679c\",\"status\":\"completed\"}", sequence), 130),
+		event("current", "reasoning.text", "\u5f53\u524d\u601d\u8003", 140),
+		event("current", "text.delta", "\u65e7\u7684\u90e8\u5206\u56de\u590d", 150),
 		event("current", "progress", "", 160),
-		event("current", "text.delta", "当前部分回复", 170),
+		event("current", "text.delta", "\u5f53\u524d\u90e8\u5206\u56de\u590d", 170),
 	).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -177,10 +177,10 @@ func checkTimelineScopesProcessToMessagePage(t *testing.T, database *entstore.St
 	if summary := latest.Process[0]; summary.Text != "" || summary.Tool.GetCallSequence() != sequence {
 		t.Fatalf("tool details leaked or summary absent: %v", summary)
 	}
-	if event := latest.Process[2]; event.Kind != "reasoning.text" || event.Text != "当前思考" {
+	if event := latest.Process[2]; event.Kind != "reasoning.text" || event.Text != "\u5f53\u524d\u601d\u8003" {
 		t.Fatalf("missing reasoning: %v", event)
 	}
-	if event := latest.Process[4]; event.Kind != "text.delta" || event.Text != "当前部分回复" {
+	if event := latest.Process[4]; event.Kind != "text.delta" || event.Text != "\u5f53\u524d\u90e8\u5206\u56de\u590d" {
 		t.Fatalf("invalid process delta after progress: %v", event)
 	}
 	old := getPage(latest.Messages[0].Sequence)
@@ -189,7 +189,7 @@ func checkTimelineScopesProcessToMessagePage(t *testing.T, database *entstore.St
 	}
 	if old.HasOlder || len(old.Turns) != 1 || old.Turns[0].Mode != v1.TurnMode_TURN_MODE_UNSPECIFIED ||
 		old.Turns[0].StartedAt != 20 || old.Turns[0].FinishedAt != 40 || len(old.Process) != 2 ||
-		old.Process[0].Text != "legacy_tool" || old.Process[1].Kind != "reasoning.summary" || old.Process[1].Text != "历史摘要" {
+		old.Process[0].Text != "legacy_tool" || old.Process[1].Kind != "reasoning.summary" || old.Process[1].Text != "\u5386\u53f2\u6458\u8981" {
 		t.Fatalf("legacy page lost process data: %v", old)
 	}
 	details := func(token string) (*connect.Response[v1.GetToolCallDetailsResponse], error) {
@@ -198,7 +198,7 @@ func checkTimelineScopesProcessToMessagePage(t *testing.T, database *entstore.St
 		return app.GetToolCallDetails(ctx, req)
 	}
 	detail, err := details(ownerToken)
-	if err != nil || detail.Msg.Output != "完整工具结果" || detail.Msg.Input != "完整工具参数" || detail.Msg.Status != "completed" {
+	if err != nil || detail.Msg.Output != "\u5b8c\u6574\u5de5\u5177\u7ed3\u679c" || detail.Msg.Input != "\u5b8c\u6574\u5de5\u5177\u53c2\u6570" || detail.Msg.Status != "completed" {
 		t.Fatalf("tool details: %v %v", detail, err)
 	}
 	if _, err := details(memberToken); connect.CodeOf(err) != connect.CodeNotFound {
@@ -226,7 +226,7 @@ func checkPendingQuestionSurvivesTimelinePagination(t *testing.T, database *ents
 	_, foreign := register("foreign@question.test")
 	agents := agent.New(database, nil, nil, nil, 1, slog.Default())
 	app := Server{Auth: accounts, Agents: agents, Log: slog.Default()}
-	chat, err := agents.Create(ctx, owner, "旧问题", false)
+	chat, err := agents.Create(ctx, owner, "\u65e7\u95ee\u9898", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -234,11 +234,11 @@ func checkPendingQuestionSurvivesTimelinePagination(t *testing.T, database *ents
 		t.Fatal(err)
 	}
 	if err := database.Message.Create().SetKey("ask-input").SetConversationID(chat.ID).SetTurnID("ask").
-		SetRole("user").SetBody("请提问").SetCreatedAt(1).Exec(ctx); err != nil {
+		SetRole("user").SetBody("\u8bf7\u63d0\u95ee").SetCreatedAt(1).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	waitEvent, err := database.Event.Create().SetConversationID(chat.ID).SetTurnID("ask").SetKind("question.async").
-		SetBody(`[{"id":"color","text":"选什么颜色？"}]`).SetCreatedAt(1).Save(ctx)
+		SetBody("[{\"id\":\"color\",\"text\":\"\u9009\u4ec0\u4e48\u989c\u8272\uff1f\"}]").SetCreatedAt(1).Save(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -246,7 +246,7 @@ func checkPendingQuestionSurvivesTimelinePagination(t *testing.T, database *ents
 		SetCallID("tool-call").SetDeadlineMs(2).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	seedUserMessages(t, ctx, database.Message, chat.ID, "later-", "后来的消息", timelinePageSize, 2)
+	seedUserMessages(t, ctx, database.Message, chat.ID, "later-", "\u540e\u6765\u7684\u6d88\u606f", timelinePageSize, 2)
 	page := func(before int64) *v1.GetTimelineResponse {
 		t.Helper()
 		value, err := app.GetTimeline(ctx, preferenceRequest(&v1.GetTimelineRequest{Id: chat.ID, Before: before}, token))
@@ -267,7 +267,7 @@ func checkPendingQuestionSurvivesTimelinePagination(t *testing.T, database *ents
 	if len(older.PendingQuestions) != 0 || len(older.Process) != 1 || older.Process[0].Sequence != question.Sequence {
 		t.Fatalf("older page scoped the question incorrectly: process=%v pending=%v", older.Process, older.PendingQuestions)
 	}
-	answer := &v1.AnswerQuestionRequest{Id: chat.ID, TurnId: question.TurnId, QuestionSequence: question.Sequence, Answers: map[string]string{"color": "  蓝色\n和绿色  "}}
+	answer := &v1.AnswerQuestionRequest{Id: chat.ID, TurnId: question.TurnId, QuestionSequence: question.Sequence, Answers: map[string]string{"color": "  \u84dd\u8272\n\u548c\u7eff\u8272  "}}
 	if _, err := app.AnswerQuestion(ctx, preferenceRequest(answer, foreign)); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("foreign answer returned %v", err)
 	}
@@ -282,7 +282,7 @@ func checkPendingQuestionSurvivesTimelinePagination(t *testing.T, database *ents
 	}
 	var matches int
 	for _, message := range latest.Messages {
-		if message.QuestionQuote == "选什么颜色？" && message.Text == answer.Answers["color"] && message.Role == "user" {
+		if message.QuestionQuote == "\u9009\u4ec0\u4e48\u989c\u8272\uff1f" && message.Text == answer.Answers["color"] && message.Role == "user" {
 			matches++
 		}
 	}

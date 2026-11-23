@@ -18,7 +18,7 @@ func TestGetConversationContextAccessAndPagination(t *testing.T) {
 	fixture := testLibrary(t, 0)
 	app := fixture.app
 	app.Agents = agent.New(app.Auth.DB, app.Blobs, nil, agent.Demo{}, 1, slog.Default())
-	ordinary, err := app.Agents.Create(ctx, "one", "上下文测试", false)
+	ordinary, err := app.Agents.Create(ctx, "one", "\u4e0a\u4e0b\u6587\u6d4b\u8bd5", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -28,7 +28,7 @@ func TestGetConversationContextAccessAndPagination(t *testing.T) {
 	}
 	history := make([]model.Message, 52)
 	for i := range history {
-		history[i] = model.NewUserMessage(fmt.Sprintf("上下文 #%d", i+1))
+		history[i] = model.NewUserMessage(fmt.Sprintf("\u4e0a\u4e0b\u6587 #%d", i+1))
 	}
 	raw, err := json.Marshal(history)
 	if err != nil {
@@ -65,7 +65,7 @@ func TestGetConversationContextAccessAndPagination(t *testing.T) {
 		}
 		older := &v1.GetConversationContextRequest{Id: id, Before: snapshot.NextBefore, Version: &snapshot.Version}
 		page := read(older)
-		if page.NextBefore != nil || len(page.Messages) != 2 || page.Messages[0].Index != 1 || page.Messages[1].Parts[0].Text != "上下文 #2" {
+		if page.NextBefore != nil || len(page.Messages) != 2 || page.Messages[0].Index != 1 || page.Messages[1].Parts[0].Text != "\u4e0a\u4e0b\u6587 #2" {
 			t.Fatalf("invalid older page: %v", page.Messages)
 		}
 		if err := app.Auth.DB.AgentContext.Update().Where(agentcontext.ConversationIDEQ(id)).AddVersion(1).Exec(ctx); err != nil {

@@ -2,13 +2,13 @@ package billing
 
 import (
 	"context"
-	"fmt"
 	"math/big"
 	"time"
 
 	"clara-cloud/ent"
 	"clara-cloud/ent/billingsubscription"
 	"clara-cloud/ent/billingwindow"
+	"clara-cloud/internal/apperror"
 	"clara-cloud/internal/db/entstore"
 )
 
@@ -28,11 +28,11 @@ func updateSubscription(ctx context.Context, tx *ent.Tx, accountID string, setti
 			return ErrSubscription
 		}
 		if active && latest.TierID == input.TierID {
-			return fmt.Errorf("%w：请选择其他档位", ErrInvalid)
+			return apperror.Wrap(ErrInvalid, "subscription_tier_unchanged", "Select a different subscription tier", nil)
 		}
 		tier, ok := settings.tier(input.TierID)
 		if !ok {
-			return fmt.Errorf("%w：订阅档位不存在", ErrInvalid)
+			return apperror.Wrap(ErrInvalid, "subscription_tier_not_found", "Subscription tier does not exist", nil)
 		}
 		if active {
 			if err := tx.BillingSubscription.UpdateOneID(latest.ID).SetEndsAt(at).Exec(ctx); err != nil {

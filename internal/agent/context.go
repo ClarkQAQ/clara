@@ -4,13 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"slices"
 	"sync"
 
 	"clara-cloud/ent"
 	"clara-cloud/ent/agentcontext"
 	"clara-cloud/internal/agent/prompts"
+	"clara-cloud/internal/apperror"
 	"clara-code/pkg/core/prompt"
 	"clara-code/pkg/model"
 	"clara-code/pkg/tool"
@@ -21,7 +21,7 @@ var foldNotice = prompts.MustRender("context-folded", nil)
 func foldedHistory(history []model.Message) ([]model.Message, error) {
 	cut := prompt.ActiveTurn(history)
 	if cut <= 0 {
-		return nil, fmt.Errorf("%w: 没有可折叠的完整历史交流", ErrInvalid)
+		return nil, apperror.Wrap(ErrInvalid, "context_fold_empty", "There is no complete exchange to fold", nil)
 	}
 	pending := map[string]bool{}
 	for _, message := range history[:cut] {
@@ -35,7 +35,7 @@ func foldedHistory(history []model.Message) ([]model.Message, error) {
 		}
 	}
 	if len(pending) > 0 {
-		return nil, fmt.Errorf("%w: 旧上下文包含未完成的工具调用，不能折叠", ErrInvalid)
+		return nil, apperror.Wrap(ErrInvalid, "context_fold_pending_tools", "Unfinished tool calls prevent folding the context", nil)
 	}
 	// Keep the complete active turn, including every pending tool call.
 	notice := model.NewUserMessage(foldNotice)
@@ -99,7 +99,7 @@ func (e *contextEditor) tools(language model.LanguageModel) []tool.Tool {
 			e.mu.Lock()
 			defer e.mu.Unlock()
 			if e.replacement != nil {
-				return tool.ErrorResult("上下文已等待重写，请在下一步骤继续"), nil
+				return tool.ErrorResult("Context rewrite is queued. Continue in the next step."), nil
 			}
 			rewrite := contextRewrite{Prefix: len(e.observed)}
 			if e.start != nil {
@@ -127,7 +127,7 @@ func (e *contextEditor) tools(language model.LanguageModel) []tool.Tool {
 				return tool.ErrorResult(err.Error()), nil
 			}
 			if rewrite.History == nil {
-				return tool.ErrorResult("没有可压缩的历史"), nil
+				return tool.ErrorResult("There is no history to compact"), nil
 			}
 			if e.persist != nil {
 				if err := e.persist(&rewrite); err != nil {
@@ -137,7 +137,7 @@ func (e *contextEditor) tools(language model.LanguageModel) []tool.Tool {
 			e.replacement = rewrite.History
 			e.prefix = rewrite.Prefix
 			scheduled = true
-			return tool.TextResult("上下文将在下一步骤更新；原始消息保留，可使用 message_search 查询。"), nil
+			return tool.TextResult("The context will update on the next step. Use message_search to look up the original messages."), nil
 		}))
 	}
 	return tools

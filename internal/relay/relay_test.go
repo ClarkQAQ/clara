@@ -107,8 +107,8 @@ func TestDirectRoutesUseCustomHeadersAndParameters(t *testing.T) {
 		t.Fatal(err)
 	}
 	fixture, err := service.PutModel(ctx, audit.Actor{}, Model{ID: "fixture", APIEnabled: true, InternalEnabled: true, MaxOutput: 32, Candidates: []Candidate{{ChannelID: channel.ID, Model: "target"}},
-		Price:           &Price{Name: "标准", Currency: "USD", Input: "0.1", Output: "1.00"},
-		ReasoningLevels: []ReasoningLevel{{Level: "high", DisplayName: "高档"}, {Level: "none"}}})
+		Price:           &Price{Name: "\u6807\u51c6", Currency: "USD", Input: "0.1", Output: "1.00"},
+		ReasoningLevels: []ReasoningLevel{{Level: "high", DisplayName: "\u9ad8\u6863"}, {Level: "none"}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -120,7 +120,7 @@ func TestDirectRoutesUseCustomHeadersAndParameters(t *testing.T) {
 	if err := json.Unmarshal([]byte(row.Config), &stored); err != nil {
 		t.Fatal(err)
 	}
-	stored["ReasoningLevels"] = json.RawMessage(`[{"Level":"none","APIValue":""},{"Level":"high","APIValue":"高档"}]`)
+	stored["ReasoningLevels"] = json.RawMessage("[{\"Level\":\"none\",\"APIValue\":\"\"},{\"Level\":\"high\",\"APIValue\":\"\u9ad8\u6863\"}]")
 	legacy, err := json.Marshal(stored)
 	if err != nil {
 		t.Fatal(err)
@@ -156,14 +156,14 @@ func TestDirectRoutesUseCustomHeadersAndParameters(t *testing.T) {
 				t.Fatalf("hidden billing usage reached the client: %s", out.Body)
 			}
 		}
-		if entry.PriceName != "标准" || entry.BillingCurrency != "CNY" || entry.Amount == nil || *entry.Amount != want || entry.BalanceAmount == nil || *entry.BalanceAmount != want {
+		if entry.PriceName != "\u6807\u51c6" || entry.BillingCurrency != "CNY" || entry.Amount == nil || *entry.Amount != want || entry.BalanceAmount == nil || *entry.BalanceAmount != want {
 			t.Fatalf("priced request %+v, want amount %s", entry, want)
 		}
 		assertRequestBody(t, service.logs, entry.Sequence, "input", "saved", original)
 		assertRequestBody(t, service.logs, entry.Sequence, "output", "saved", out.Body.String())
 	}
 	fixture.Price = &Price{Currency: "USD", Input: "1", Output: "2", WeeklySchedule: &WeeklyPriceSchedule{Rules: []WeeklyPriceRule{
-		{Name: "活动价", Weekdays: []int32{1, 2, 3, 4, 5, 6, 7}, AllDay: true, Input: "3", CacheRead: "0.25", Output: "4"},
+		{Name: "\u6d3b\u52a8\u4ef7", Weekdays: []int32{1, 2, 3, 4, 5, 6, 7}, AllDay: true, Input: "3", CacheRead: "0.25", Output: "4"},
 	}}}
 	scheduled, err := service.PutModel(ctx, audit.Actor{}, fixture)
 	if err != nil {
@@ -185,7 +185,7 @@ func TestDirectRoutesUseCustomHeadersAndParameters(t *testing.T) {
 		t.Fatalf("request history: %+v, %v", updated, err)
 	}
 	entry := updated.Entries[0]
-	if entry.PriceVersion != scheduled.PriceVersion || string(entry.Price) != `{"name":"活动价","currency":"CNY","input":"3","cache_read":"0.25","output":"4"}` || entry.PriceName != "活动价" || entry.Amount == nil || *entry.Amount != "0.000014" {
+	if entry.PriceVersion != scheduled.PriceVersion || string(entry.Price) != "{\"name\":\"\u6d3b\u52a8\u4ef7\",\"currency\":\"CNY\",\"input\":\"3\",\"cache_read\":\"0.25\",\"output\":\"4\"}" || entry.PriceName != "\u6d3b\u52a8\u4ef7" || entry.Amount == nil || *entry.Amount != "0.000014" {
 		t.Fatalf("scheduled price snapshot: version %d, %s", entry.PriceVersion, entry.Price)
 	}
 	if historical := updated.Entries[1]; historical.PriceVersion != logs.Entries[0].PriceVersion || string(historical.Price) != string(logs.Entries[0].Price) {
@@ -411,9 +411,9 @@ func TestCoreRelayContinuationAndAgentTransport(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	levels := []ReasoningLevel{{Level: "none", DisplayName: "关闭"}, {Level: "low", DisplayName: "低"}, {Level: "high", DisplayName: "中"}, {Level: "max", DisplayName: "高"}}
+	levels := []ReasoningLevel{{Level: "none", DisplayName: "\u5173\u95ed"}, {Level: "low", DisplayName: "\u4f4e"}, {Level: "high", DisplayName: "\u4e2d"}, {Level: "max", DisplayName: "\u9ad8"}}
 	for _, entry := range []Model{
-		{ID: "fixture", APIEnabled: true, InternalEnabled: true, ReasoningLevels: []ReasoningLevel{{Level: "high", DisplayName: "高档"}}, Candidates: []Candidate{{ChannelID: responses.ID, Model: "target"}}},
+		{ID: "fixture", APIEnabled: true, InternalEnabled: true, ReasoningLevels: []ReasoningLevel{{Level: "high", DisplayName: "\u9ad8\u6863"}}, Candidates: []Candidate{{ChannelID: responses.ID, Model: "target"}}},
 		{ID: "named-responses", InternalEnabled: true, ReasoningLevels: levels, Candidates: []Candidate{{ChannelID: responses.ID, Model: "target"}}},
 		{ID: "named-completions", InternalEnabled: true, ReasoningLevels: levels, Candidates: []Candidate{{ChannelID: chat.ID, Model: "chat-target"}}},
 		{ID: "responses-only", APIEnabled: true, Candidates: []Candidate{{ChannelID: responses.ID, Model: "target"}}},

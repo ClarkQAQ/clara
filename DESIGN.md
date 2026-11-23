@@ -55,7 +55,7 @@ A transition should show which element changed. Input, focus, selection, and can
 
 | Existing interaction | Trigger, transition, and end state | With reduced motion |
 | --- | --- | --- |
-| Icon tooltip | After 340ms of pointer hover, fade in over 120ms with `ease-out`. Keyboard focus triggers the tooltip immediately. Dismiss on pointer leave, blur, or Escape. Touch users can operate the named button directly. | Keep the trigger timing and show the tooltip immediately once triggered. |
+| Icon tooltip | Trigger after 340ms of pointer hover. For 300ms after leaving a button with a pointer-triggered tooltip, entering another tooltip button triggers its tooltip immediately. Fade in over 120ms with `ease-out`. Keyboard focus triggers the tooltip immediately. Dismiss on pointer leave, blur, or Escape. Touch users can operate the named button directly. | Keep the trigger timing and show the tooltip immediately once triggered. |
 | Settings switch | On click or Space, update the checked state. Move the thumb 14px to its new position over 150ms with `ease`. | Move the thumb immediately and expose the checked state. |
 | Tool details | Rotate the disclosure arrow 90°. Expand the content height over 180ms with `ease` and change opacity over 150ms with `ease`. Reverse on collapse. | Switch directly between expanded and collapsed. |
 | Live message | Fade new text in an ordinary reply from 0.35 to 1 opacity over 150ms with `ease-out`. Sent and received bubbles in the personal Agent chat fade in from 3px below over 160ms with `ease-out`. Display history immediately. | Display new messages immediately. |

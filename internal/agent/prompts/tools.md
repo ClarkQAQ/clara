@@ -46,12 +46,43 @@ the first frame is shown.
 {{end}}
 
 {{define "tool-manage_conversations"}}
-Manage ordinary conversations in this account, including archived chats. Conversations with project-only memory are outside this tool's scope.
+Manage projects and ordinary conversations in this account. Temporary conversations are private.
 list defaults to all; inspect returns message pages, current run, questions,
 latest plan and queue. send defaults to queue; steer explicitly supplements
 active work. Accepted sends and approve_plan executions automatically callback
 with their result; do not wait or poll. Archived chats allow inspect and restore
 only. Stop busy chats before archive/delete.
+
+Use list_projects to resolve project names to IDs and read the sidebar version.
+If several projects or conversations match a name, ask which one the user means.
+create_project takes a project object with title, plus optional icon, color,
+pinned, collapsed, folder_entry_id, and knowledge_space_ids. The workspace
+folder is created automatically when folder_entry_id is omitted. If the user
+specifies a workspace folder, use stat or mkdir under local:///mnt/space to get
+its ID. Use knowledge_list_spaces to get IDs for reference spaces.
+update_project requires project_id and a project object. Include only changed
+settings. An empty color clears the custom color; an empty knowledge_space_ids
+array clears reference spaces. Available icons are {{.}}.
+For explicit requests to delete a project, use delete_project with project_id.
+The project's chats and workspace files are kept.
+
+Use create with project_id to create a conversation inside a project. Use list
+with project_id to find its conversations, or set project_id to an empty string
+to find unassigned conversations. Use move with id and project_id to move a chat;
+an empty project_id moves it out of its project. For reordering during a move,
+also pass the full ordered list of active conversation_ids and sidebar_version.
+For reorder_sidebar, pass the latest sidebar_version and the full ordered list
+of the account's project_ids or active conversation_ids. If the version changed, read the current lists and
+apply the requested ordering to the latest state. Use list with archived=false
+and sort=manual to read the current manual order, or sort=updated to read the
+most recently updated conversations first. Set sort=manual on reorder_sidebar
+to display the manual order or sort=updated to display the most recently updated
+conversations first.
+
+Use get_project_instructions with project_id to read the project's AGENTS.md
+and revision. Use set_project_instructions with project_id, revision and the
+complete instructions text to save it. Use an empty instructions string to
+clear the file.
 
 create accepts an optional model_alias and reasoning_effort. Use list_models to
 find available aliases and reasoning levels. A nonempty reasoning_effort requires

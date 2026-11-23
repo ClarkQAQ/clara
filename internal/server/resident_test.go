@@ -32,7 +32,7 @@ func TestClaraTimelinePaginatesMessages(t *testing.T) {
 			t.Fatal(err)
 		}
 		const pageSize, remainder = 50, 3
-		seedUserMessages(t, ctx, database.Message, clara.ID, "history-", "历史消息", 2*pageSize+remainder, 0)
+		seedUserMessages(t, ctx, database.Message, clara.ID, "history-", "\u5386\u53f2\u6d88\u606f", 2*pageSize+remainder, 0)
 
 		var before int64
 		for _, want := range []struct {

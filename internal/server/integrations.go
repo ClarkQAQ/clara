@@ -15,9 +15,10 @@ func asAutomation(value agent.Automation) *v1.Automation {
 	case agent.AutomationInbox:
 		item.Trigger = &v1.Automation_Inbox{Inbox: &v1.AutomationInboxTrigger{}}
 	case agent.AutomationIMAP:
+		failure, detail := storedError(value.IMAPError)
 		item.Trigger = &v1.Automation_Imap{Imap: &v1.AutomationImapTrigger{
 			Host: value.IMAPHost, Port: uint32(value.IMAPPort), Username: value.IMAPUsername, Mailbox: value.IMAPMailbox,
-			HasPassword: value.IMAPHasPassword, LastCheckedAt: value.IMAPLastCheckedAt, Error: value.IMAPError,
+			HasPassword: value.IMAPHasPassword, LastCheckedAt: value.IMAPLastCheckedAt, Error: failure, ErrorDetail: detail,
 		}}
 	default:
 		item.Expression = value.Expression

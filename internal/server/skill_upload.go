@@ -18,6 +18,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"clara-cloud/internal/apperror"
 	"clara-cloud/internal/blob"
 )
 
@@ -223,7 +224,7 @@ func (s *Server) uploadSkills(w http.ResponseWriter, r *http.Request, account st
 	if err != nil {
 		var tooLarge *http.MaxBytesError
 		if errors.As(err, &tooLarge) || errors.Is(err, io.ErrUnexpectedEOF) {
-			http.Error(w, "文件超过限制或未完整上传", http.StatusRequestEntityTooLarge)
+			apperror.WriteHTTP(w, http.StatusRequestEntityTooLarge, "file_too_large_or_incomplete", "The file exceeds the size limit or was not uploaded completely")
 		} else {
 			s.libraryError(w, r, err)
 		}

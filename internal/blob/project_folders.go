@@ -3,8 +3,11 @@ package blob
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"slices"
+	"strings"
+	"unicode"
 
 	"clara-cloud/ent"
 	"clara-cloud/ent/contextoperation"
@@ -12,11 +15,12 @@ import (
 	"clara-cloud/ent/file"
 	"clara-cloud/ent/run"
 	"clara-cloud/ent/sidebargroup"
+	"clara-cloud/internal/apperror"
 )
 
 var (
-	ErrProjectFolderRequired = errors.New("请在项目设置中选择工作文件夹")
-	ErrProjectFolderInUse    = errors.New("项目对话正在使用此文件夹，请等相关任务结束后重试")
+	ErrProjectFolderRequired = apperror.New("project_folder_required", "Select a working folder in project settings")
+	ErrProjectFolderInUse    = apperror.New("project_folder_in_use", "Active project chats are using this folder. Wait for them to finish and try again.")
 )
 
 func ParseProjectFolderID(raw string) (int64, error) {
@@ -43,6 +47,43 @@ func ProjectFolder(ctx context.Context, client *ent.Client, account string, id i
 		return "", ErrProjectFolderRequired
 	}
 	return name, nil
+}
+
+// CreateProjectFolder creates a workspace directory in the caller's account-locked transaction.
+func (s *Store) CreateProjectFolder(ctx context.Context, tx *ent.Tx, account, title string) (int64, error) {
+	label := strings.Map(func(r rune) rune {
+		if r == '/' || r == '\\' || unicode.IsControl(r) {
+			return '-'
+		}
+		return r
+	}, title)
+	label = strings.TrimSpace(label)
+	switch label {
+	case "", ".", "..", ".agents":
+		label = "Project"
+	}
+	client := tx.Client()
+	name, err := s.freeProjectPath(ctx, client, account, label)
+	if err != nil {
+		return 0, err
+	}
+	if err := s.createDirectory(ctx, tx, account, name, 0755); err != nil {
+		return 0, err
+	}
+	return s.nodes(client, account).Where(filePath(name)).OnlyID(ctx)
+}
+
+func (s *Store) freeProjectPath(ctx context.Context, client *ent.Client, account, label string) (string, error) {
+	for number := 1; ; number++ {
+		name := "/" + label
+		if number > 1 {
+			name = fmt.Sprintf("%s-%d", name, number)
+		}
+		err := s.checkMissing(ctx, client, account, name)
+		if !errors.Is(err, fs.ErrExist) {
+			return name, err
+		}
+	}
 }
 
 func (s *ScopedStore) checkProjectFolders(ctx context.Context, tx *ent.Tx, owner, root string) error {

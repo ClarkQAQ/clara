@@ -4,33 +4,33 @@ package clara.v1;
 
 option go_package = "clara-cloud/internal/rpc/clara/v1;clarav1";
 
-// AccountStorageService 管理账号存储条目的共享权限和邀请。
+// AccountStorageService manages access and invitations for account storage entries.
 service AccountStorageService {
-  // ListStorageMembers 列出条目的成员和待接受邀请。
+  // ListStorageMembers lists the entry's members and pending invitations.
   rpc ListStorageMembers(StorageEntryKey) returns (ListStorageMembersResponse);
-  // InviteStorageMember 按邮箱邀请已有账号访问条目。
+  // InviteStorageMember invites an existing account by email.
   rpc InviteStorageMember(InviteStorageMemberRequest) returns (StorageMember);
-  // UpdateStorageMember 调整已有成员的访问权限。
+  // UpdateStorageMember changes an existing member's access.
   rpc UpdateStorageMember(UpdateStorageMemberRequest) returns (StorageMember);
-  // RemoveStorageMember 撤销成员的访问权限或移除待接受邀请。
+  // RemoveStorageMember revokes a member's access or removes a pending invitation.
   rpc RemoveStorageMember(StorageMemberKey) returns (StorageEmpty);
-  // ListStorageInvitations 列出登录账号尚未处理的存储条目邀请。
+  // ListStorageInvitations lists pending storage invitations for the signed-in account.
   rpc ListStorageInvitations(StorageEmpty) returns (ListStorageInvitationsResponse);
-  // RespondToStorageInvite 接受或拒绝存储条目邀请。
+  // RespondToStorageInvite accepts or declines a storage invitation.
   rpc RespondToStorageInvite(RespondToStorageInviteRequest) returns (StorageEmpty);
-  // ListSharedStorage 列出登录账号已接受的共享条目。
+  // ListSharedStorage lists the shared entries the signed-in account has accepted.
   rpc ListSharedStorage(StorageEmpty) returns (ListSharedStorageResponse);
-  // ListSharedStorageChildren 列出共享文件夹的直接子项。
+  // ListSharedStorageChildren lists direct children of a shared folder.
   rpc ListSharedStorageChildren(SharedStoragePath) returns (ListSharedStorageChildrenResponse);
-  // WatchStorageShares 订阅登录账号收到的共享和邀请变动。
+  // WatchStorageShares subscribes to updates to the signed-in account's incoming shares and invitations.
   //
-  // 每帧 StorageShareActivity 给出当前共享游标。收到新游标后重新读取邀请和共享列表。
+  // Each StorageShareActivity frame carries the current sharing cursor. Reload the invitation and share lists after receiving a new cursor.
   rpc WatchStorageShares(WatchStorageSharesRequest) returns (stream StorageShareActivity);
-  // WatchStorageEntry 订阅有权访问的文件或文件夹的变更。
+  // WatchStorageEntry subscribes to changes to an accessible file or folder.
   //
-  // 每帧 StorageEntryChanges 包含有序变更，或要求客户端重新读取当前条目的重置信号。
+  // Each StorageEntryChanges frame carries ordered changes or a reset signal that instructs the client to reload the current entry.
   rpc WatchStorageEntry(WatchStorageEntryRequest) returns (stream StorageEntryChanges);
-  // EnableSharedSkill 授权使用指定版本的共享技能。
+  // EnableSharedSkill authorizes use of a specific shared skill version.
   rpc EnableSharedSkill(EnableSharedSkillRequest) returns (StorageEmpty);
 }
 
@@ -49,7 +49,7 @@ message StorageMember {
   string account_id = 1;
   string name = 2;
   string email = 3;
-  // owner、editor 或 viewer。
+  // owner, editor, or viewer.
   string role = 4;
   bool invited = 5;
 }
@@ -61,14 +61,14 @@ message ListStorageMembersResponse {
 message InviteStorageMemberRequest {
   string entry_id = 1;
   string email = 2;
-  // editor 或 viewer。
+  // editor or viewer.
   string role = 3;
 }
 
 message UpdateStorageMemberRequest {
   string entry_id = 1;
   string account_id = 2;
-  // editor 或 viewer。
+  // editor or viewer.
   string role = 3;
 }
 
@@ -76,7 +76,7 @@ message StorageShare {
   string entry_id = 1;
   string name = 2;
   string owner_name = 3;
-  // editor 或 viewer。
+  // editor or viewer.
   string role = 4;
   bool directory = 5;
   string kind = 6;
@@ -100,7 +100,7 @@ message ListSharedStorageResponse {
 
 message SharedStoragePath {
   string entry_id = 1;
-  // 共享条目内的绝对形式路径。根路径为 /。
+  // Absolute path within the shared entry. The root path is /.
   string path = 2;
 }
 
@@ -122,7 +122,7 @@ message EnableSharedSkillRequest {
 }
 
 message WatchStorageSharesRequest {
-  // 留空时先返回当前游标。重连时传上次收到的游标。
+  // Leave empty to receive the current cursor first. When reconnecting, send the last received cursor.
   int64 after = 1;
 }
 
@@ -132,7 +132,7 @@ message StorageShareActivity {
 
 message WatchStorageEntryRequest {
   string entry_id = 1;
-  // 留空时先返回重置信号。重连时传上次收到的游标。
+  // Leave empty to receive a reset signal first. When reconnecting, send the last received cursor.
   int64 after = 2;
 }
 

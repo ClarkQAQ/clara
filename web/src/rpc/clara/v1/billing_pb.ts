@@ -15,7 +15,7 @@ export const file_clara_v1_billing: GenFile = /*@__PURE__*/
   fileDesc("ChZjbGFyYS92MS9iaWxsaW5nLnByb3RvEghjbGFyYS52MSJTChdTdWJzY3JpcHRpb25RdW90YVdpbmRvdxIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEg4KBnBlcmlvZBgDIAEoCRIOCgZhbW91bnQYBCABKAkijQEKEFN1YnNjcmlwdGlvblRpZXISCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIYChBkZWZhdWx0X2R1cmF0aW9uGAMgASgJEhEKCXVubGltaXRlZBgEIAEoCBIyCgd3aW5kb3dzGAUgAygLMiEuY2xhcmEudjEuU3Vic2NyaXB0aW9uUXVvdGFXaW5kb3ciUAoSQmlsbGluZ1F1b3RhV2luZG93EgwKBG5hbWUYASABKAkSGQoRcmVtYWluaW5nX3BlcmNlbnQYAiABKAESEQoJcmVzZXRzX2F0GAMgASgDIpkBChNCaWxsaW5nU3Vic2NyaXB0aW9uEgwKBG5hbWUYASABKAkSEQoJc3RhcnRzX2F0GAIgASgDEg8KB2VuZHNfYXQYAyABKAMSEQoJdW5saW1pdGVkGAQgASgIEi0KB3dpbmRvd3MYBSADKAsyHC5jbGFyYS52MS5CaWxsaW5nUXVvdGFXaW5kb3cSDgoGYWN0aXZlGAYgASgIImkKD0JpbGxpbmdPdmVydmlldxIQCghjdXJyZW5jeRgBIAEoCRIPCgdiYWxhbmNlGAIgASgJEjMKDHN1YnNjcmlwdGlvbhgDIAEoCzIdLmNsYXJhLnYxLkJpbGxpbmdTdWJzY3JpcHRpb24ihwEKFUFkbWluUXVvdGFXaW5kb3dTdGF0ZRIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEg4KBmFtb3VudBgDIAEoCRIMCgR1c2VkGAQgASgJEhEKCXJlbWFpbmluZxgFIAEoCRIOCgZwZXJpb2QYBiABKAkSEwoLbmV4dF9wZXJpb2QYByABKAkiuAEKFEFkbWluQmlsbGluZ092ZXJ2aWV3EioKB2JpbGxpbmcYASABKAsyGS5jbGFyYS52MS5CaWxsaW5nT3ZlcnZpZXcSFwoPc3Vic2NyaXB0aW9uX2lkGAIgASgDEg8KB3RpZXJfaWQYAyABKAkSMAoHd2luZG93cxgEIAMoCzIfLmNsYXJhLnYxLkFkbWluUXVvdGFXaW5kb3dTdGF0ZRIYChBkZWZhdWx0X2R1cmF0aW9uGAUgASgJIh0KG0dldE15QmlsbGluZ092ZXJ2aWV3UmVxdWVzdCJLChxHZXRNeUJpbGxpbmdPdmVydmlld1Jlc3BvbnNlEisKCG92ZXJ2aWV3GAEgASgLMhkuY2xhcmEudjEuQmlsbGluZ092ZXJ2aWV3Ii4KGEdldEFjY291bnRCaWxsaW5nUmVxdWVzdBISCgphY2NvdW50X2lkGAEgASgJIk0KGUdldEFjY291bnRCaWxsaW5nUmVzcG9uc2USMAoIb3ZlcnZpZXcYASABKAsyHi5jbGFyYS52MS5BZG1pbkJpbGxpbmdPdmVydmlldyKXAQobVXBkYXRlQWNjb3VudEJpbGxpbmdSZXF1ZXN0EhIKCmFjY291bnRfaWQYASABKAkSFwoPaWRlbXBvdGVuY3lfa2V5GAIgASgJEhEKCW9wZXJhdGlvbhgDIAEoCRIPCgd0aWVyX2lkGAQgASgJEhAKCGR1cmF0aW9uGAUgASgJEhUKDWJhbGFuY2VfZGVsdGEYBiABKAkiUAocVXBkYXRlQWNjb3VudEJpbGxpbmdSZXNwb25zZRIwCghvdmVydmlldxgBIAEoCzIeLmNsYXJhLnYxLkFkbWluQmlsbGluZ092ZXJ2aWV3Il8KEk15UmVxdWVzdExvZ0ZpbHRlchIMCgRmcm9tGAEgASgDEg0KBXVudGlsGAIgASgDEg0KBW1vZGVsGAMgASgJEg0KBXN0YXRlGAQgASgJEg4KBnNvdXJjZRgFIAEoCSLLAgoMTXlSZXF1ZXN0TG9nEhAKCHNlcXVlbmNlGAEgASgDEg0KBWFsaWFzGAIgASgJEg4KBnNvdXJjZRgDIAEoCRINCgVzdGF0ZRgEIAEoCRISCgpzdGFydGVkX2F0GAUgASgDEhMKC2ZpbmlzaGVkX2F0GAYgASgDEhkKDGlucHV0X3Rva2VucxgHIAEoA0gAiAEBEhoKDW91dHB1dF90b2tlbnMYCCABKANIAYgBARIbCg5jYWNoZV9oaXRfcmF0ZRgJIAEoAUgCiAEBEhsKDmJhbGFuY2VfYW1vdW50GAogASgJSAOIAQESGAoQYmlsbGluZ19jdXJyZW5jeRgLIAEoCUIPCg1faW5wdXRfdG9rZW5zQhAKDl9vdXRwdXRfdG9rZW5zQhEKD19jYWNoZV9oaXRfcmF0ZUIRCg9fYmFsYW5jZV9hbW91bnQigAEKGExpc3RNeVJlcXVlc3RMb2dzUmVxdWVzdBIsCgZmaWx0ZXIYASABKAsyHC5jbGFyYS52MS5NeVJlcXVlc3RMb2dGaWx0ZXISDgoGYmVmb3JlGAIgASgDEhAKCHRpbWV6b25lGAMgASgJEhQKDGNhbGVuZGFyX2VuZBgEIAEoCSKpAQoZTGlzdE15UmVxdWVzdExvZ3NSZXNwb25zZRInCgdydW5uaW5nGAEgAygLMhYuY2xhcmEudjEuTXlSZXF1ZXN0TG9nEicKB2VudHJpZXMYAiADKAsyFi5jbGFyYS52MS5NeVJlcXVlc3RMb2cSEwoLbmV4dF9iZWZvcmUYAyABKAMSJQoFc3RhdHMYBCABKAsyFi5jbGFyYS52MS5SZXF1ZXN0U3RhdHNCK1opY2xhcmEtY2xvdWQvaW50ZXJuYWwvcnBjL2NsYXJhL3YxO2NsYXJhdjFiBnByb3RvMw", [file_clara_v1_observability]);
 
 /**
- * SubscriptionQuotaWindow 配置订阅内反复重置的模型调用额度。
+ * SubscriptionQuotaWindow configures a recurring allowance for model calls within a subscription.
  *
  * @generated from message clara.v1.SubscriptionQuotaWindow
  */
@@ -31,14 +31,14 @@ export type SubscriptionQuotaWindow = Message<"clara.v1.SubscriptionQuotaWindow"
   name: string;
 
   /**
-   * 带单位的 Go 时长，例如 5h 或 168h。
+   * Go duration with a unit, such as 5h or 168h.
    *
    * @generated from field: string period = 3;
    */
   period: string;
 
   /**
-   * 部署计价币种下的精确十进制金额。
+   * Exact decimal amount in the deployment's billing currency.
    *
    * @generated from field: string amount = 4;
    */
@@ -53,7 +53,7 @@ export const SubscriptionQuotaWindowSchema: GenMessage<SubscriptionQuotaWindow> 
   messageDesc(file_clara_v1_billing, 0);
 
 /**
- * SubscriptionTier 描述管理员可以开通的订阅档位。
+ * SubscriptionTier describes a subscription tier an administrator can activate.
  *
  * @generated from message clara.v1.SubscriptionTier
  */
@@ -92,7 +92,7 @@ export const SubscriptionTierSchema: GenMessage<SubscriptionTier> = /*@__PURE__*
   messageDesc(file_clara_v1_billing, 1);
 
 /**
- * BillingQuotaWindow 返回当前额度的剩余比例和重置时间。
+ * BillingQuotaWindow reports the remaining allowance and next reset time.
  *
  * @generated from message clara.v1.BillingQuotaWindow
  */
@@ -103,14 +103,14 @@ export type BillingQuotaWindow = Message<"clara.v1.BillingQuotaWindow"> & {
   name: string;
 
   /**
-   * 百分数，范围为 0 到 100。
+   * Percentage from 0 to 100.
    *
    * @generated from field: double remaining_percent = 2;
    */
   remainingPercent: number;
 
   /**
-   * Unix 毫秒，无后续重置时为 0。
+   * Unix milliseconds, or zero when no further reset is scheduled.
    *
    * @generated from field: int64 resets_at = 3;
    */
@@ -176,7 +176,7 @@ export type BillingOverview = Message<"clara.v1.BillingOverview"> & {
   currency: string;
 
   /**
-   * 可用于模型调用的余额，欠额以负数表示。
+   * Balance available for model calls. Debt is represented by a negative value.
    *
    * @generated from field: string balance = 2;
    */
@@ -267,7 +267,7 @@ export type AdminBillingOverview = Message<"clara.v1.AdminBillingOverview"> & {
   windows: AdminQuotaWindowState[];
 
   /**
-   * 开通该订阅时的默认时长。
+   * Default duration when activating this subscription.
    *
    * @generated from field: string default_duration = 5;
    */
@@ -355,14 +355,14 @@ export type UpdateAccountBillingRequest = Message<"clara.v1.UpdateAccountBilling
   accountId: string;
 
   /**
-   * 重试时使用相同的键和请求参数。
+   * Reuse the same key and request parameters when retrying.
    *
    * @generated from field: string idempotency_key = 2;
    */
   idempotencyKey: string;
 
   /**
-   * open、renew、change 或 end。单独调整余额时省略。
+   * open, renew, change, or end. Omit to adjust only the balance.
    *
    * @generated from field: string operation = 3;
    */
@@ -374,14 +374,14 @@ export type UpdateAccountBillingRequest = Message<"clara.v1.UpdateAccountBilling
   tierId: string;
 
   /**
-   * 带单位的 Go 时长，省略时取档位默认时长。
+   * Go duration with a unit. Omit to use the tier's default duration.
    *
    * @generated from field: string duration = 5;
    */
   duration: string;
 
   /**
-   * 带符号的精确十进制变动金额。
+   * Signed exact decimal amount to add to the balance.
    *
    * @generated from field: string balance_delta = 6;
    */
@@ -437,7 +437,7 @@ export type MyRequestLogFilter = Message<"clara.v1.MyRequestLogFilter"> & {
   state: string;
 
   /**
-   * agent、api 或 other。
+   * agent, api, or other.
    *
    * @generated from field: string source = 5;
    */
@@ -452,7 +452,7 @@ export const MyRequestLogFilterSchema: GenMessage<MyRequestLogFilter> = /*@__PUR
   messageDesc(file_clara_v1_billing, 13);
 
 /**
- * MyRequestLog 是请求日志面向发起账号的用量投影。
+ * MyRequestLog exposes request usage to the account that initiated it.
  *
  * @generated from message clara.v1.MyRequestLog
  */
@@ -503,7 +503,7 @@ export type MyRequestLog = Message<"clara.v1.MyRequestLog"> & {
   cacheHitRate?: number | undefined;
 
   /**
-   * 仅包含本次实际扣除的余额。
+   * Only the amount actually deducted from the balance for this request.
    *
    * @generated from field: optional string balance_amount = 10;
    */

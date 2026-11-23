@@ -3,6 +3,7 @@ import { PptxEditor, useFonts, type PptxEditorRef } from '@pptx-editor.dev/react
 import { setHarfBuzzWasmUrl } from '@pptx-editor.dev/core/layout'
 import wasm from '@pptx-editor.dev/core/harfbuzz.wasm?url'
 import zhCN from '@pptx-editor.dev/i18n/zh-CN'
+import { DisplayError } from './errors'
 import { inspectOfficeFile } from './file-format-office-guard'
 import { officeFonts } from './file-format-local-fonts'
 import { usePreferences } from './preferences'
@@ -46,7 +47,7 @@ function Slides({data, editable, onDraft, onEditableData, readOnly}: OfficeConte
     }
     onDraft(async () => {
       const bytes = editor.save()
-      if (!bytes) throw new Error('此演示文稿无法保存')
+      if (!bytes) throw new DisplayError('此演示文稿无法保存')
       return new Blob([bytes], {type: mime})
     })
   }

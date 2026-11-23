@@ -51,12 +51,12 @@ func checkMessageFeedbackKeepsFirstSnapshot(t *testing.T, s *Service) {
 		key, turn, role, body, attachments, replyTo, quote string
 		at                                                 int64
 	}{
-		{"prompt", "turn", "user", "原始问题", `[{"name":"输入.txt","path":"/private"},"legacy"]`, "", "引用", 10},
-		{"file", "turn", "attachment", `{"name":"结果.txt","path":"/private"}`, "[]", "", "", 12},
-		{"queued", "another", "user", "排队输入", "[]", "", "", 12},
-		{"steer", "turn", "user", "插话", "[]", "", "", 9},
-		{"reply", "turn", "assistant", "原始回复", "[]", "prompt", "", 13},
-		{"future", "another", "assistant", "后续回复", "[]", "", "", 14},
+		{"prompt", "turn", "user", "\u539f\u59cb\u95ee\u9898", "[{\"name\":\"\u8f93\u5165.txt\",\"path\":\"/private\"},\"legacy\"]", "", "\u5f15\u7528", 10},
+		{"file", "turn", "attachment", "{\"name\":\"\u7ed3\u679c.txt\",\"path\":\"/private\"}", "[]", "", "", 12},
+		{"queued", "another", "user", "\u6392\u961f\u8f93\u5165", "[]", "", "", 12},
+		{"steer", "turn", "user", "\u63d2\u8bdd", "[]", "", "", 9},
+		{"reply", "turn", "assistant", "\u539f\u59cb\u56de\u590d", "[]", "prompt", "", 13},
+		{"future", "another", "assistant", "\u540e\u7eed\u56de\u590d", "[]", "", "", 14},
 	}
 	for _, fixture := range fixtures {
 		if err := s.DB.Message.Create().SetKey(fixture.key).SetConversationID(chat.ID).SetTurnID(fixture.turn).
@@ -65,18 +65,18 @@ func checkMessageFeedbackKeepsFirstSnapshot(t *testing.T, s *Service) {
 			t.Fatal(err)
 		}
 	}
-	if err := s.DB.Submission.Create().SetKey("queued").SetConversationID(chat.ID).SetBody("排队输入").
+	if err := s.DB.Submission.Create().SetKey("queued").SetConversationID(chat.ID).SetBody("\u6392\u961f\u8f93\u5165").
 		SetMode(submission.ModeQueue).SetStatus(submission.StatusQueued).SetCreatedAt(12).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	call, err := s.DB.Event.Create().SetConversationID(chat.ID).SetTurnID("turn").SetKind("tool.call").SetCreatedAt(11).
-		SetBody(`{"name":"read","category":"read","label":"输入.txt","detail":"工具输入","clipped":true}`).Save(ctx)
+		SetBody("{\"name\":\"read\",\"category\":\"read\",\"label\":\"\u8f93\u5165.txt\",\"detail\":\"\u5de5\u5177\u8f93\u5165\",\"clipped\":true}").Save(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := s.DB.Event.CreateBulk(
 		s.DB.Event.Create().SetConversationID(chat.ID).SetTurnID("turn").SetKind("tool.result").SetCreatedAt(12).
-			SetBody(fmt.Sprintf(`{"call":%d,"status":"completed","detail":"工具输出"}`, call.ID)),
+			SetBody(fmt.Sprintf("{\"call\":%d,\"status\":\"completed\",\"detail\":\"\u5de5\u5177\u8f93\u51fa\"}", call.ID)),
 		s.DB.Event.Create().SetConversationID(chat.ID).SetTurnID("turn").SetKind("tool").SetCreatedAt(14).SetBody("after_target"),
 		s.DB.Event.Create().SetConversationID(chat.ID).SetTurnID("another").SetKind("tool").SetCreatedAt(11).SetBody("another_turn"),
 	).Exec(ctx); err != nil {
@@ -98,7 +98,7 @@ func checkMessageFeedbackKeepsFirstSnapshot(t *testing.T, s *Service) {
 	if err != nil || len(latest) != 2 || latest[0].Position != 5 || latest[0].Kind != "message" || latest[1].Kind != "tool" || latest[1].TurnID != "turn" {
 		t.Fatalf("latest snapshot = %+v, %v", latest, err)
 	}
-	if body := readFeedbackMessage(t, latest[0]); body.Text != "原始回复" || body.ReplyTo != "prompt" {
+	if body := readFeedbackMessage(t, latest[0]); body.Text != "\u539f\u59cb\u56de\u590d" || body.ReplyTo != "prompt" {
 		t.Fatalf("reply snapshot = %+v", body)
 	}
 	older, err := itemsByPosition.Clone().Where(snapshot.PositionLT(latest[1].Position)).Limit(10).All(ctx)
@@ -108,10 +108,10 @@ func checkMessageFeedbackKeepsFirstSnapshot(t *testing.T, s *Service) {
 	if body := readFeedbackMessage(t, older[0]); body.ID != "steer" {
 		t.Fatalf("steering snapshot = %+v", body)
 	}
-	if body := readFeedbackMessage(t, older[1]); !slices.Equal(body.AttachmentNames, []string{"结果.txt"}) || strings.Contains(string(older[1].Body), "/private") {
+	if body := readFeedbackMessage(t, older[1]); !slices.Equal(body.AttachmentNames, []string{"\u7ed3\u679c.txt"}) || strings.Contains(string(older[1].Body), "/private") {
 		t.Fatalf("output attachment snapshot = %s", older[1].Body)
 	}
-	if body := readFeedbackMessage(t, older[2]); !slices.Equal(body.AttachmentNames, []string{"输入.txt"}) || body.QuestionQuote != "引用" || strings.Contains(string(older[2].Body), "/private") {
+	if body := readFeedbackMessage(t, older[2]); !slices.Equal(body.AttachmentNames, []string{"\u8f93\u5165.txt"}) || body.QuestionQuote != "\u5f15\u7528" || strings.Contains(string(older[2].Body), "/private") {
 		t.Fatalf("input attachment snapshot = %s", older[2].Body)
 	}
 	var tool struct {
@@ -120,11 +120,11 @@ func checkMessageFeedbackKeepsFirstSnapshot(t *testing.T, s *Service) {
 		OutputTruncated                              bool `json:"output_truncated"`
 	}
 	if err := json.Unmarshal([]byte(latest[1].Body), &tool); err != nil || tool.Name != "read" || tool.Category != "read" ||
-		tool.Label != "输入.txt" || tool.Status != "completed" || tool.Input != "工具输入" || tool.Output != "工具输出" ||
+		tool.Label != "\u8f93\u5165.txt" || tool.Status != "completed" || tool.Input != "\u5de5\u5177\u8f93\u5165" || tool.Output != "\u5de5\u5177\u8f93\u51fa" ||
 		!tool.InputTruncated || tool.OutputTruncated {
 		t.Fatalf("tool snapshot = %+v, %v", tool, err)
 	}
-	if err := s.DB.Message.Update().Where(message.KeyEQ("reply")).SetBody("改写后的回复").Exec(ctx); err != nil {
+	if err := s.DB.Message.Update().Where(message.KeyEQ("reply")).SetBody("\u6539\u5199\u540e\u7684\u56de\u590d").Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	previous := id
@@ -179,7 +179,7 @@ func TestAutomaticExecutionFeedback(t *testing.T) {
 func checkAutomaticExecutionFeedback(t *testing.T, s *Service) {
 	ctx := t.Context()
 	chat := ordinaryTest(t, s)
-	first := submitTest(t, s, chat.ID, "生成回复", "steer")
+	first := submitTest(t, s, chat.ID, "\u751f\u6210\u56de\u590d", "steer")
 	firstJob := nextJob(t, s, chat.ID)
 	s.Model = nil
 	for range 2 {
@@ -238,11 +238,11 @@ func checkAutomaticExecutionFeedback(t *testing.T, s *Service) {
 func TestAutomaticExecutionFeedbackSkipsTemporaryAndStoppedRuns(t *testing.T) {
 	forEachFeedbackService(t, func(t *testing.T, s *Service) {
 		ctx := t.Context()
-		temporary, err := s.CreateTemporaryConversation(ctx, "one", "临时对话", "")
+		temporary, err := s.CreateTemporaryConversation(ctx, "one", "\u4e34\u65f6\u5bf9\u8bdd", "")
 		if err != nil {
 			t.Fatal(err)
 		}
-		failed := submitTest(t, s, temporary.ID, "临时提问", "steer")
+		failed := submitTest(t, s, temporary.ID, "\u4e34\u65f6\u63d0\u95ee", "steer")
 		s.Model = nil
 		if err := s.run(ctx, nextJob(t, s, temporary.ID)); err != nil {
 			t.Fatal(err)
@@ -250,7 +250,7 @@ func TestAutomaticExecutionFeedbackSkipsTemporaryAndStoppedRuns(t *testing.T) {
 		countTest(t, 1, s.DB.Run.Query().Where(run.IDEQ(failed.TurnID), run.StateEQ(run.StateFailed)))
 
 		chat := ordinaryTest(t, s)
-		stopped := submitTest(t, s, chat.ID, "待取消提问", "steer")
+		stopped := submitTest(t, s, chat.ID, "\u5f85\u53d6\u6d88\u63d0\u95ee", "steer")
 		if err := s.Stop(ctx, "one", chat.ID, false, stopped.TurnID); err != nil {
 			t.Fatal(err)
 		}
@@ -262,7 +262,7 @@ func TestAutomaticExecutionFeedbackSkipsTemporaryAndStoppedRuns(t *testing.T) {
 func checkMessageFeedbackSurvivesRegenerationAndChatDeletion(t *testing.T, s *Service) {
 	ctx := t.Context()
 	chat := ordinaryTest(t, s)
-	turn := submitTest(t, s, chat.ID, "保留原回复", "steer")
+	turn := submitTest(t, s, chat.ID, "\u4fdd\u7559\u539f\u56de\u590d", "steer")
 	if err := s.run(ctx, nextJob(t, s, chat.ID)); err != nil {
 		t.Fatal(err)
 	}
@@ -305,7 +305,7 @@ func checkConcurrentMessageFeedbackKeepsLatestRevision(t *testing.T, s *Service)
 	ctx := t.Context()
 	chat := ordinaryTest(t, s)
 	if err := s.DB.Message.Create().SetKey("reply").SetConversationID(chat.ID).SetTurnID("").SetRole("assistant").
-		SetBody("原始回复").SetCreatedAt(1).Exec(ctx); err != nil {
+		SetBody("\u539f\u59cb\u56de\u590d").SetCreatedAt(1).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	type result struct {
@@ -348,7 +348,7 @@ func TestMessageFeedbackAuthorizationAndRollback(t *testing.T) {
 func checkMessageFeedbackAuthorizationAndRollback(t *testing.T, s *Service) {
 	ctx := t.Context()
 	chat := ordinaryTest(t, s)
-	temporary, err := s.CreateTemporaryConversation(ctx, "one", "临时对话", "")
+	temporary, err := s.CreateTemporaryConversation(ctx, "one", "\u4e34\u65f6\u5bf9\u8bdd", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -357,10 +357,10 @@ func checkMessageFeedbackAuthorizationAndRollback(t *testing.T, s *Service) {
 		t.Fatal(err)
 	}
 	if err := s.DB.Message.CreateBulk(
-		s.DB.Message.Create().SetKey("reply").SetConversationID(chat.ID).SetTurnID("").SetRole("assistant").SetBody("回复").SetCreatedAt(1),
-		s.DB.Message.Create().SetKey("user").SetConversationID(chat.ID).SetTurnID("").SetRole("user").SetBody("提问").SetCreatedAt(1),
-		s.DB.Message.Create().SetKey("temporary").SetConversationID(temporary.ID).SetTurnID("").SetRole("assistant").SetBody("临时回复").SetCreatedAt(1),
-		s.DB.Message.Create().SetKey("resident").SetConversationID(resident.ID).SetTurnID("").SetRole("assistant").SetBody("常驻回复").SetCreatedAt(1),
+		s.DB.Message.Create().SetKey("reply").SetConversationID(chat.ID).SetTurnID("").SetRole("assistant").SetBody("\u56de\u590d").SetCreatedAt(1),
+		s.DB.Message.Create().SetKey("user").SetConversationID(chat.ID).SetTurnID("").SetRole("user").SetBody("\u63d0\u95ee").SetCreatedAt(1),
+		s.DB.Message.Create().SetKey("temporary").SetConversationID(temporary.ID).SetTurnID("").SetRole("assistant").SetBody("\u4e34\u65f6\u56de\u590d").SetCreatedAt(1),
+		s.DB.Message.Create().SetKey("resident").SetConversationID(resident.ID).SetTurnID("").SetRole("assistant").SetBody("\u5e38\u9a7b\u56de\u590d").SetCreatedAt(1),
 	).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}

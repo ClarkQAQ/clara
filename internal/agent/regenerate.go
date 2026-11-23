@@ -16,6 +16,7 @@ import (
 	"clara-cloud/ent/run"
 	"clara-cloud/ent/submission"
 	"clara-cloud/ent/turninput"
+	"clara-cloud/internal/apperror"
 	"clara-cloud/internal/db/entstore"
 	"clara-cloud/internal/relay"
 	"clara-code/pkg/model"
@@ -25,7 +26,7 @@ import (
 
 const TimelineRegeneratedEvent = "timeline.regenerated"
 
-var ErrStaleRetry = errors.New("只能重新生成当前最新一轮回复")
+var ErrStaleRetry = apperror.New("retry_stale", "Only the latest reply can be regenerated")
 
 type retryTarget struct {
 	run   *ent.Run

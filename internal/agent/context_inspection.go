@@ -11,6 +11,7 @@ import (
 
 	"clara-cloud/ent"
 	"clara-cloud/ent/run"
+	"clara-cloud/internal/apperror"
 	"clara-cloud/internal/relay"
 	"clara-code/pkg/core/prompt"
 	"clara-code/pkg/model"
@@ -23,7 +24,7 @@ const (
 	contextPartLimit   = 128
 )
 
-var ErrContextChanged = errors.New("上下文已更新，请刷新后查看")
+var ErrContextChanged = apperror.New("context_changed", "Context changed. Refresh to view it.")
 
 type ContextInspection struct {
 	Version, InspectedAt, MessageCount                   int64

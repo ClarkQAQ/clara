@@ -3,6 +3,7 @@ import { DocxEditor, useFonts, type DocxEditorRef } from '@docx-editor.dev/react
 import { setHarfBuzzWasmUrl } from '@docx-editor.dev/core/layout'
 import wasm from '@docx-editor.dev/core/harfbuzz.wasm?url'
 import zhCN from '@docx-editor.dev/i18n/zh-CN'
+import { DisplayError } from './errors'
 import { inspectOfficeFile } from './file-format-office-guard'
 import { officeFonts } from './file-format-local-fonts'
 import { usePreferences } from './preferences'
@@ -58,9 +59,9 @@ function WordEditorContent({data, name, editable, onDraft, onEditableData, readO
         }
         onDraft(async () => {
           const editor = view.current
-          if (!editor?.snapshot().editable) throw new Error('此文档无法保存')
+          if (!editor?.snapshot().editable) throw new DisplayError('此文档无法保存')
           const bytes = await editor.save()
-          if (!bytes) throw new Error('此文档无法保存')
+          if (!bytes) throw new DisplayError('此文档无法保存')
           return new Blob([bytes], {type: mime})
         })
       }} />

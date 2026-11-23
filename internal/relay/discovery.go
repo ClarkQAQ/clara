@@ -3,16 +3,17 @@ package relay
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"slices"
 	"strings"
 	"time"
+
+	"clara-cloud/internal/apperror"
 )
 
-var ErrDiscovery = errors.New("无法拉取上游模型")
+var ErrDiscovery = apperror.New("model_discovery_failed", "Could not fetch upstream models")
 
 func (s *Service) DiscoverModels(ctx context.Context, channel Channel) ([]string, error) {
 	target, err := endpoint(channel.Endpoint)
@@ -34,12 +35,12 @@ func (s *Service) DiscoverModels(ctx context.Context, channel Channel) ([]string
 		} else {
 			for _, key := range channel.Keys {
 				if key.Enabled && key.ID != "" && key.Secret == nil {
-					return nil, fmt.Errorf("%w，请为新上游地址重新填写密钥", ErrDiscovery)
+					return nil, apperror.Wrap(ErrDiscovery, "model_discovery_key_required", "Enter the key for the new upstream address", nil)
 				}
 			}
 			for _, header := range channel.Headers {
 				if header.Value == nil {
-					return nil, fmt.Errorf("%w，请为新上游地址重新填写 Header 值", ErrDiscovery)
+					return nil, apperror.Wrap(ErrDiscovery, "model_discovery_header_required", "Enter the header value for the new upstream address", nil)
 				}
 			}
 		}
@@ -66,7 +67,7 @@ func (s *Service) DiscoverModels(ctx context.Context, channel Channel) ([]string
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, fmt.Errorf("%w（HTTP %d）", ErrDiscovery, resp.StatusCode)
+		return nil, fmt.Errorf("%w (HTTP %d)", ErrDiscovery, resp.StatusCode)
 	}
 	const limit = 2 << 20
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
@@ -74,7 +75,7 @@ func (s *Service) DiscoverModels(ctx context.Context, channel Channel) ([]string
 		Data []struct{ ID string } `json:"data"`
 	}
 	if err != nil || len(raw) > limit || json.Unmarshal(raw, &catalog) != nil || catalog.Data == nil {
-		return nil, fmt.Errorf("%w，响应不是有效的模型列表", ErrDiscovery)
+		return nil, apperror.Wrap(ErrDiscovery, "model_discovery_response_invalid", "The response did not contain a valid list of models", nil)
 	}
 	ids := make(map[string]struct{}, len(catalog.Data))
 	for _, model := range catalog.Data {

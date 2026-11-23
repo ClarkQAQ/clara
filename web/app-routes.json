@@ -1,0 +1,20 @@
+{
+  "pages": {
+    "home": "/",
+    "calendar": "/calendar",
+    "spaces": "/spaces",
+    "space": "/spaces/:spaceId",
+    "spacePage": "/spaces/:spaceId/pages/:pageId",
+    "admin": "/admin"
+  },
+  "admin": {
+    "accounts": "/admin/accounts",
+    "channels": "/admin/channels",
+    "models": "/admin/models",
+    "requests": "/admin/requests",
+    "feedback": "/admin/feedback",
+    "audit": "/admin/audit",
+    "settings": "/admin/settings",
+    "diagnostics": "/admin/diagnostics"
+  }
+}

@@ -43,12 +43,12 @@ func exerciseEntServerFlow(t *testing.T, dsn string) {
 	}
 	owner := register("owner@example.test")
 	visitor := register("visitor@example.test")
-	proof := "native Ent 便携全文测试"
+	proof := "native Ent \u4fbf\u643a\u5168\u6587\u6d4b\u8bd5"
 	path := url.QueryEscape("/portable.md")
 	indexFile := address + "/api/library/index/file?path=" + path
 	verifyEntIndex(t, ctx, httpClient, address, indexFile, proof, owner, visitor)
 
-	created, err := client.CreateConversation(ctx, testEntRequest(owner, &v1.CreateConversationRequest{Title: "Ent 巡检"}))
+	created, err := client.CreateConversation(ctx, testEntRequest(owner, &v1.CreateConversationRequest{Title: "Ent \u5de1\u68c0"}))
 	if err != nil || created.Msg.GetConversation().GetId() == "" {
 		t.Fatalf("create conversation: %v", err)
 	}

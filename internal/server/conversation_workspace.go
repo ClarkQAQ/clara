@@ -2,7 +2,6 @@ package server
 
 import (
 	"context"
-	"errors"
 	"time"
 
 	"clara-cloud/ent"
@@ -18,7 +17,7 @@ func (s *Server) WatchConversationWorkspace(ctx context.Context, req *connect.Re
 		return err
 	}
 	if req.Msg.TimelineAfter < 0 {
-		return connect.NewError(connect.CodeInvalidArgument, errors.New("无效的时间线游标"))
+		return publicConnectError(connect.CodeInvalidArgument, "timeline_cursor_invalid", "The timeline cursor is invalid")
 	}
 	store := s.Auth.DB
 	activityChanges, stopActivity := store.WatchAccountActivity(account.ID)

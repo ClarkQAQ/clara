@@ -421,7 +421,7 @@ func exerciseIndexSearch(t *testing.T, store *Store) {
 	if err := store.Blob.Create().SetID("document").SetChecksum(1).SetSize(1).SetTouchedAt(1).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.IndexDocument.Create().SetDigest("document").SetName("CAFÉ").SetDescription("").SetTags("[]").SetBody("文件，含 100% 和 %_! 标记").Exec(ctx); err != nil {
+	if err := store.IndexDocument.Create().SetDigest("document").SetName("CAFÉ").SetDescription("").SetTags("[]").SetBody("\u6587\u4ef6\uff0c\u542b 100% \u548c %_! \u6807\u8bb0").Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	add := func(owner, path string, digest bool) {
@@ -434,15 +434,15 @@ func exerciseIndexSearch(t *testing.T, store *Store) {
 			t.Fatal(err)
 		}
 	}
-	add("owner", "/目录.md", false)
-	add("owner", "/目录/子目录/草稿.md", true)
-	add("owner", "/标记_说明.MD", true)
-	add("owner", "/文件.md", true)
-	add("owner", "/错误.txt", true)
-	add("other", "/私有.md", true)
+	add("owner", "/\u76ee\u5f55.md", false)
+	add("owner", "/\u76ee\u5f55/\u5b50\u76ee\u5f55/\u8349\u7a3f.md", true)
+	add("owner", "/\u6807\u8bb0_\u8bf4\u660e.MD", true)
+	add("owner", "/\u6587\u4ef6.md", true)
+	add("owner", "/\u9519\u8bef.txt", true)
+	add("other", "/\u79c1\u6709.md", true)
 	longPath := "/" + strings.Repeat("a", 4096-len("/.md")) + ".md"
 	add("owner", longPath, true)
-	for term, want := range map[string]int{"café": 3, "文件": 3, "100%": 3, "!": 3, "%_!": 3, "%_!!": 0, "标记_": 1} {
+	for term, want := range map[string]int{"café": 3, "\u6587\u4ef6": 3, "100%": 3, "!": 3, "%_!": 3, "%_!!": 0, "\u6807\u8bb0_": 1} {
 		page, err := store.SearchIndex(ctx, "owner", "/", "", term)
 		if err != nil || len(page.Files) != want {
 			t.Fatalf("search for %q = %d results, want %d (%v)", term, len(page.Files), want, err)
@@ -453,7 +453,7 @@ func exerciseIndexSearch(t *testing.T, store *Store) {
 		}
 	}
 	page, err := store.ListIndexPage(ctx, "owner", "", 2)
-	if err != nil || len(page.Files) != 2 || page.NextPath != "/文件.md" {
+	if err != nil || len(page.Files) != 2 || page.NextPath != "/\u6587\u4ef6.md" {
 		t.Fatalf("first index page = %d results with next path %q, %v", len(page.Files), page.NextPath, err)
 	}
 	for _, node := range page.Files {
@@ -463,7 +463,7 @@ func exerciseIndexSearch(t *testing.T, store *Store) {
 		}
 	}
 	page, err = store.ListIndexPage(ctx, "owner", page.NextPath, 2)
-	if err != nil || len(page.Files) != 1 || string(page.Files[0].Path) != "/标记_说明.MD" || page.NextPath != "" {
+	if err != nil || len(page.Files) != 1 || string(page.Files[0].Path) != "/\u6807\u8bb0_\u8bf4\u660e.MD" || page.NextPath != "" {
 		t.Fatalf("second index page = %d results with next path %q, %v", len(page.Files), page.NextPath, err)
 	}
 	exerciseRankedIndexSearch(t, store)
@@ -491,21 +491,21 @@ func exerciseRankedIndexSearch(t *testing.T, store *Store) {
 	}
 
 	const prefix = "/"
-	const term = "  CAFÉ记忆  "
-	const match = "café记忆"
-	const exact = prefix + "z-完整标题.md"
-	const partial = prefix + "y-部分标题.md"
+	const term = "  CAF\u00c9\u8bb0\u5fc6  "
+	const match = "caf\u00e9\u8bb0\u5fc6"
+	const exact = prefix + "z-\u5b8c\u6574\u6807\u9898.md"
+	const partial = prefix + "y-\u90e8\u5206\u6807\u9898.md"
 	const pathMatch = prefix + "x-" + match + ".md"
-	const description = prefix + "w-描述.md"
-	const tags = prefix + "v-标签.md"
-	add("owner", exact, "CAFÉ记忆", match, `["`+match+`"]`, match)
-	add("owner", partial, "关于"+match, "", "[]", "")
+	const description = prefix + "w-\u63cf\u8ff0.md"
+	const tags = prefix + "v-\u6807\u7b7e.md"
+	add("owner", exact, "CAF\u00c9\u8bb0\u5fc6", match, `["`+match+`"]`, match)
+	add("owner", partial, "\u5173\u4e8e"+match, "", "[]", "")
 	add("owner", pathMatch, "", "", "", "")
 	add("owner", description, "", match, "[]", "")
 	add("owner", tags, "", "", `["`+match+`"]`, "")
 	add("other", prefix+"private.md", match, "", "[]", "")
-	add("owner", "/排序外/other.md", match, "", "[]", "")
-	add("owner", prefix+"absent.md", "与搜索无关", "", "[]", "")
+	add("owner", "/\u6392\u5e8f\u5916/other.md", match, "", "[]", "")
+	add("owner", prefix+"absent.md", "\u4e0e\u641c\u7d22\u65e0\u5173", "", "[]", "")
 	if err := store.File.Create().SetAccountID("owner").SetKind("index").SetPath([]byte(prefix + match)).
 		SetMode(0).SetModifiedAt(1).Exec(ctx); err != nil {
 		t.Fatal(err)
@@ -513,13 +513,13 @@ func exerciseRankedIndexSearch(t *testing.T, store *Store) {
 
 	want := []string{exact, partial, pathMatch}
 	for i := range MaxIndexPageSize - 5 {
-		path := fmt.Sprintf("%su-描述-%02d.md", prefix, i)
+		path := fmt.Sprintf("%su-\u63cf\u8ff0-%02d.md", prefix, i)
 		add("owner", path, "", match, "[]", "")
 		want = append(want, path)
 	}
 	want = append(want, tags, description)
 	for i := range MaxIndexPageSize + 1 {
-		path := fmt.Sprintf("%sa-正文-%02d.md", prefix, i)
+		path := fmt.Sprintf("%sa-\u6b63\u6587-%02d.md", prefix, i)
 		add("owner", path, "", "", "[]", match)
 		want = append(want, path)
 	}

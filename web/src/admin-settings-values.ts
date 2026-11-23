@@ -1,3 +1,5 @@
+import { DisplayError } from './errors'
+
 const maxInt64 = 9223372036854775807n
 const second = 1_000_000_000n
 const millisecond = 1_000_000n
@@ -52,7 +54,7 @@ export function durationSetting(form: FormData, name: string, label: string, min
 
 export function billingDurationSetting(form: FormData, name: string, label: string) {
   const nanoseconds = readQuantity(form, name, label, durationUnits, '纳秒', millisecond, maxInt64)
-  if (nanoseconds % millisecond !== 0n) throw new Error(`${label}须精确到整毫秒`)
+  if (nanoseconds % millisecond !== 0n) throw new DisplayError(`${label}须精确到整毫秒`)
   return `${nanoseconds}ns`
 }
 
@@ -62,20 +64,20 @@ export function billingSettingsInput(form: FormData, currency: string) {
     const id = String(value)
     const tier = `tier:${id}`
     const name = text(`${tier}:name`)
-    if (!name) throw new Error('请填写档位名称')
+    if (!name) throw new DisplayError('请填写档位名称')
     const unlimited = form.has(`${tier}:unlimited`)
     const windows = form.getAll(`${tier}:window`).map(value => {
       const id = String(value)
       const window = `${tier}:window:${id}`
       const name = text(`${window}:name`)
       const amount = text(`${window}:amount`)
-      if (!name) throw new Error('请填写额度名称')
+      if (!name) throw new DisplayError('请填写额度名称')
       return {
         id, name, amount,
         period: billingDurationSetting(form, `${window}:period`, '重置周期'),
       }
     })
-    if (!unlimited && windows.length === 0) throw new Error(`请为「${name}」添加额度`)
+    if (!unlimited && windows.length === 0) throw new DisplayError(`请为「${name}」添加额度`)
     return {
       id, name, unlimited, windows,
       defaultDuration: billingDurationSetting(form, `${tier}:duration`, '订阅时长'),
@@ -91,28 +93,28 @@ export function byteSizeSetting(form: FormData, name: string, label: string, min
 function readQuantity(form: FormData, name: string, label: string, units: readonly SettingUnit[], baseLabel: string, minimum: bigint, maximum: bigint) {
   const rawUnit = form.get(`${name}Unit`)
   const unit = units.find(candidate => candidate.value === rawUnit)
-  if (!unit) throw new Error(`${label}单位无效`)
+  if (!unit) throw new DisplayError(`${label}单位无效`)
 
   const rawAmount = form.get(name)
   if (typeof rawAmount !== 'string' || !/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(rawAmount)) {
-    throw new Error(`${label}须为非负十进制数`)
+    throw new DisplayError(`${label}须为非负十进制数`)
   }
 
   const [whole, decimals = ''] = rawAmount.split('.')
   const fraction = decimals.replace(/0+$/, '')
   const divisor = 10n ** BigInt(fraction.length)
   const scaledFraction = BigInt(fraction || '0') * unit.factor
-  if (scaledFraction % divisor !== 0n) throw new Error(`${label}须精确到整${baseLabel}`)
+  if (scaledFraction % divisor !== 0n) throw new DisplayError(`${label}须精确到整${baseLabel}`)
 
   const value = BigInt(whole || '0') * unit.factor + scaledFraction / divisor
-  if (value < minimum || value > maximum) throw new Error(`${label}超出范围`)
+  if (value < minimum || value > maximum) throw new DisplayError(`${label}超出范围`)
   return value
 }
 
 export function settingInteger(value: string, label: string, minimum: bigint, maximum = maxInt64) {
-  if (!/^-?[0-9]+$/.test(value)) throw new Error(`${label}须为整数`)
+  if (!/^-?[0-9]+$/.test(value)) throw new DisplayError(`${label}须为整数`)
   const number = BigInt(value)
-  if (number < minimum || number > maximum) throw new Error(`${label}超出范围`)
+  if (number < minimum || number > maximum) throw new DisplayError(`${label}超出范围`)
   return number
 }
 

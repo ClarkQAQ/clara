@@ -21,22 +21,22 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// Automation 是向个人 Agent 投递任务或消息的自动化规则。
+// Automation defines a rule that delivers tasks or messages to the personal Agent.
 type Automation struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 自动化规则标识。创建规则时留空。
+	// Automation rule ID. Leave empty when creating a rule.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// 规则在界面中的标题。
+	// Rule title shown in the UI.
 	Title string `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
-	// 兼容旧客户端的 Cron 表达式。写入时仅在省略 trigger 时使用。
+	// Cron expression for compatibility with older clients. Used on writes only when trigger is omitted.
 	Expression string `protobuf:"bytes,3,opt,name=expression,proto3" json:"expression,omitempty"`
-	// 触发时交给 个人 Agent 的任务指令。
+	// Task instructions handed to the personal Agent when the rule triggers.
 	Prompt string `protobuf:"bytes,4,opt,name=prompt,proto3" json:"prompt,omitempty"`
-	// 下次 Cron 执行时间，Unix 毫秒时间戳。由服务端计算，其他触发方式为 0。
+	// Server-calculated next cron run time in Unix milliseconds. Zero for other trigger types.
 	NextAt int64 `protobuf:"varint,5,opt,name=next_at,json=nextAt,proto3" json:"next_at,omitempty"`
-	// 是否启用自动触发。
+	// Whether automatic triggering is enabled.
 	Enabled bool `protobuf:"varint,6,opt,name=enabled,proto3" json:"enabled,omitempty"`
-	// 自动化的触发方式，创建后固定。
+	// Automation trigger type, fixed when the rule is created.
 	//
 	// Types that are valid to be assigned to Trigger:
 	//
@@ -159,17 +159,17 @@ type isAutomation_Trigger interface {
 }
 
 type Automation_Cron struct {
-	// 按计划定时触发。
+	// Triggers on a schedule.
 	Cron *AutomationCronTrigger `protobuf:"bytes,7,opt,name=cron,proto3,oneof"`
 }
 
 type Automation_Inbox struct {
-	// 收到 HTTP 收件箱消息时触发。
+	// Triggers when the HTTP inbox receives a message.
 	Inbox *AutomationInboxTrigger `protobuf:"bytes,8,opt,name=inbox,proto3,oneof"`
 }
 
 type Automation_Imap struct {
-	// 收到指定 IMAP 邮箱的新邮件时触发。
+	// Triggers when new mail arrives in the configured IMAP folder.
 	Imap *AutomationImapTrigger `protobuf:"bytes,9,opt,name=imap,proto3,oneof"`
 }
 
@@ -179,10 +179,10 @@ func (*Automation_Inbox) isAutomation_Trigger() {}
 
 func (*Automation_Imap) isAutomation_Trigger() {}
 
-// AutomationCronTrigger 描述按 Cron 调度的触发条件。
+// AutomationCronTrigger defines a cron schedule.
 type AutomationCronTrigger struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 五段 Cron 表达式，默认以 UTC 计算，也支持在表达式中指定时区。
+	// Five-field cron expression. Defaults to UTC and accepts a timezone in the expression.
 	Expression    string `protobuf:"bytes,1,opt,name=expression,proto3" json:"expression,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -225,7 +225,7 @@ func (x *AutomationCronTrigger) GetExpression() string {
 	return ""
 }
 
-// AutomationInboxTrigger 选择由 HTTP 收件箱触发的规则。
+// AutomationInboxTrigger selects an HTTP inbox trigger.
 type AutomationInboxTrigger struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -262,23 +262,24 @@ func (*AutomationInboxTrigger) Descriptor() ([]byte, []int) {
 	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{2}
 }
 
-// AutomationImapTrigger 描述通过 TLS 连接 IMAP 邮箱的配置和最近轮询状态。
+// AutomationImapTrigger describes TLS connection settings and recent polling status for an IMAP mailbox.
 type AutomationImapTrigger struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// IMAP 服务器主机名或 IP 地址。
+	// IMAP server hostname or IP address.
 	Host string `protobuf:"bytes,1,opt,name=host,proto3" json:"host,omitempty"`
-	// IMAP 服务器端口。为 0 时使用 993。
+	// IMAP server port. Zero uses port 993.
 	Port uint32 `protobuf:"varint,2,opt,name=port,proto3" json:"port,omitempty"`
-	// IMAP 登录用户名。
+	// IMAP login username.
 	Username string `protobuf:"bytes,3,opt,name=username,proto3" json:"username,omitempty"`
-	// 要轮询的邮箱文件夹。留空时使用 INBOX。
+	// Mailbox folder to poll. Empty uses INBOX.
 	Mailbox string `protobuf:"bytes,4,opt,name=mailbox,proto3" json:"mailbox,omitempty"`
-	// 是否已保存 IMAP 密码，由服务端返回。
+	// Whether an IMAP password has been saved, as reported by the server.
 	HasPassword bool `protobuf:"varint,5,opt,name=has_password,json=hasPassword,proto3" json:"has_password,omitempty"`
-	// 最近一次检查时间，Unix 毫秒时间戳。尚未检查时为 0。
+	// Most recent check time in Unix milliseconds. Zero before the first check.
 	LastCheckedAt int64 `protobuf:"varint,6,opt,name=last_checked_at,json=lastCheckedAt,proto3" json:"last_checked_at,omitempty"`
-	// 最近一次轮询错误。为空时没有记录到错误。
-	Error         string `protobuf:"bytes,7,opt,name=error,proto3" json:"error,omitempty"`
+	// Most recent polling error. Empty when no error was recorded.
+	Error         string       `protobuf:"bytes,7,opt,name=error,proto3" json:"error,omitempty"`
+	ErrorDetail   *ErrorDetail `protobuf:"bytes,8,opt,name=error_detail,json=errorDetail,proto3" json:"error_detail,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -362,32 +363,39 @@ func (x *AutomationImapTrigger) GetError() string {
 	return ""
 }
 
-// AutomationMessage 是自动化收件箱中的一条消息及其投递状态。
+func (x *AutomationImapTrigger) GetErrorDetail() *ErrorDetail {
+	if x != nil {
+		return x.ErrorDetail
+	}
+	return nil
+}
+
+// AutomationMessage contains a message in an automation inbox and its delivery state.
 type AutomationMessage struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 消息标识，用于检查访问权限或删除。
+	// Message ID for checking access or deleting the message.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// 消息发送方，通常由邮件提供。
+	// Message sender, usually provided by the email.
 	From string `protobuf:"bytes,2,opt,name=from,proto3" json:"from,omitempty"`
-	// 消息标题。
+	// Message title.
 	Subject string `protobuf:"bytes,3,opt,name=subject,proto3" json:"subject,omitempty"`
-	// 可供 个人 Agent 阅读的消息正文。
+	// Message body available to the personal Agent.
 	Body string `protobuf:"bytes,4,opt,name=body,proto3" json:"body,omitempty"`
-	// JSON 文本形式的原始收件箱载荷。
+	// Original inbox payload encoded as JSON text.
 	RawJson string `protobuf:"bytes,5,opt,name=raw_json,json=rawJson,proto3" json:"raw_json,omitempty"`
-	// 收件时间，Unix 毫秒时间戳。
+	// Receipt time in Unix milliseconds.
 	ReceivedAt int64 `protobuf:"varint,6,opt,name=received_at,json=receivedAt,proto3" json:"received_at,omitempty"`
-	// 关联自动化执行是否已投递到 个人 Agent 的事件收件箱。
+	// Whether the related automation run has been delivered to the personal Agent's event inbox.
 	Delivered bool `protobuf:"varint,7,opt,name=delivered,proto3" json:"delivered,omitempty"`
-	// 正文提取状态。truncated 表示已截断，unavailable 表示无法提取。
+	// Body extraction state. truncated means the body was shortened. unavailable means it could not be extracted.
 	BodyStatus string `protobuf:"bytes,8,opt,name=body_status,json=bodyStatus,proto3" json:"body_status,omitempty"`
-	// 发送方提供的主题标签。
+	// Subject tag supplied by the sender.
 	Topic string `protobuf:"bytes,9,opt,name=topic,proto3" json:"topic,omitempty"`
-	// 已弃用的账号所有者已读时间，Unix 毫秒时间戳，仅保留历史值。
+	// Deprecated account-owner read time in Unix milliseconds. Only historical values are preserved.
 	//
 	// Deprecated: Marked as deprecated in clara/v1/integrations.proto.
 	ReadAt int64 `protobuf:"varint,10,opt,name=read_at,json=readAt,proto3" json:"read_at,omitempty"`
-	// 个人 Agent 是否已将该消息读入执行检查点。
+	// Whether the personal Agent has read this message into a run checkpoint.
 	ReadByClara   bool `protobuf:"varint,11,opt,name=read_by_clara,json=readByClara,proto3" json:"read_by_clara,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -501,16 +509,16 @@ func (x *AutomationMessage) GetReadByClara() bool {
 	return false
 }
 
-// Channel 描述当前账号与外部消息平台的绑定。
+// Channel describes a binding between the current account and an external messaging platform.
 type Channel struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 绑定标识，由服务生成。
+	// Binding ID generated by the service.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// 平台标识，取值为 telegram、wecom 或 wechat。
+	// Platform ID, one of telegram, wecom, or wechat.
 	Platform string `protobuf:"bytes,2,opt,name=platform,proto3" json:"platform,omitempty"`
-	// 平台上的对端标识，例如 Telegram 的 Chat ID。
+	// Remote peer ID on the platform, such as a Telegram chat ID.
 	Peer string `protobuf:"bytes,3,opt,name=peer,proto3" json:"peer,omitempty"`
-	// 是否启用此绑定的消息收发。
+	// Whether messaging is enabled for this binding.
 	Enabled       bool `protobuf:"varint,4,opt,name=enabled,proto3" json:"enabled,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -574,12 +582,12 @@ func (x *Channel) GetEnabled() bool {
 	return false
 }
 
-// ChannelBot 描述部署提供的共享聊天机器人。
+// ChannelBot describes a shared chat bot provided by the deployment.
 type ChannelBot struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 平台标识，取值为 telegram 或 wecom。
+	// Platform ID, either telegram or wecom.
 	Platform string `protobuf:"bytes,1,opt,name=platform,proto3" json:"platform,omitempty"`
-	// Telegram 机器人用户名，不含 @。尚未取得时和企业微信均为空。
+	// Telegram bot username without the @ prefix. Empty until known and always empty for WeCom.
 	Username      string `protobuf:"bytes,2,opt,name=username,proto3" json:"username,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -629,7 +637,7 @@ func (x *ChannelBot) GetUsername() string {
 	return ""
 }
 
-// ListAutomationsRequest 请求列出当前账号的自动化规则。
+// ListAutomationsRequest lists the current account's automation rules.
 type ListAutomationsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -666,10 +674,10 @@ func (*ListAutomationsRequest) Descriptor() ([]byte, []int) {
 	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{7}
 }
 
-// ListAutomationsResponse 返回当前账号的自动化规则。
+// ListAutomationsResponse returns the current account's automation rules.
 type ListAutomationsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 按标题和标识排序的规则。
+	// Rules sorted by title and ID.
 	Automations   []*Automation `protobuf:"bytes,1,rep,name=automations,proto3" json:"automations,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -712,12 +720,12 @@ func (x *ListAutomationsResponse) GetAutomations() []*Automation {
 	return nil
 }
 
-// PutAutomationRequest 创建或更新一条自动化规则。
+// PutAutomationRequest creates or updates an automation rule.
 type PutAutomationRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 要保存的规则。更新已有规则时提供其 id。
+	// Rule to save. Supply its ID when updating an existing rule.
 	Automation *Automation `protobuf:"bytes,1,opt,name=automation,proto3" json:"automation,omitempty"`
-	// IMAP 密码。新建规则或变更服务器、端口、用户名时必填，其他编辑留空时保留原密码。
+	// IMAP password. Required for a new rule or when changing the server, port, or username. For other edits, an empty value preserves the password.
 	ImapPassword  string `protobuf:"bytes,2,opt,name=imap_password,json=imapPassword,proto3" json:"imap_password,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -767,12 +775,12 @@ func (x *PutAutomationRequest) GetImapPassword() string {
 	return ""
 }
 
-// PutAutomationResponse 返回保存后的规则及可能新签发的令牌。
+// PutAutomationResponse returns the saved rule and any newly issued token.
 type PutAutomationResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 已保存的规则和服务端计算的状态。
+	// Saved rule and server-calculated state.
 	Automation *Automation `protobuf:"bytes,1,opt,name=automation,proto3" json:"automation,omitempty"`
-	// 仅创建 HTTP 收件箱规则时返回的投递令牌。
+	// Delivery token returned only when creating an HTTP inbox rule.
 	InboxToken    string `protobuf:"bytes,2,opt,name=inbox_token,json=inboxToken,proto3" json:"inbox_token,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -822,10 +830,10 @@ func (x *PutAutomationResponse) GetInboxToken() string {
 	return ""
 }
 
-// DeleteAutomationRequest 指定要删除的自动化规则。
+// DeleteAutomationRequest identifies the automation rule to delete.
 type DeleteAutomationRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 当前账号的自动化规则标识。
+	// Automation rule ID on the current account.
 	Id            string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -868,7 +876,7 @@ func (x *DeleteAutomationRequest) GetId() string {
 	return ""
 }
 
-// DeleteAutomationResponse 确认删除规则的请求成功完成。
+// DeleteAutomationResponse confirms that the rule deletion completed.
 type DeleteAutomationResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -905,12 +913,12 @@ func (*DeleteAutomationResponse) Descriptor() ([]byte, []int) {
 	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{12}
 }
 
-// ListAutomationMessagesRequest 分页读取指定规则的收件箱。
+// ListAutomationMessagesRequest reads a page from the specified rule's inbox.
 type ListAutomationMessagesRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 自动化规则标识。
+	// Automation rule ID.
 	AutomationId string `protobuf:"bytes,1,opt,name=automation_id,json=automationId,proto3" json:"automation_id,omitempty"`
-	// 上一页返回的 nextBefore。为 0 时读取最新一页。
+	// nextBefore returned by the previous page. Zero reads the newest page.
 	Before        int64 `protobuf:"varint,2,opt,name=before,proto3" json:"before,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -960,12 +968,12 @@ func (x *ListAutomationMessagesRequest) GetBefore() int64 {
 	return 0
 }
 
-// ListAutomationMessagesResponse 返回按收件顺序从新到旧排列的消息。
+// ListAutomationMessagesResponse returns messages from newest to oldest by receipt order.
 type ListAutomationMessagesResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 当前页的未删除消息。
+	// Undeleted messages in the current page.
 	Messages []*AutomationMessage `protobuf:"bytes,1,rep,name=messages,proto3" json:"messages,omitempty"`
-	// 继续读取较早消息的游标。为 0 时无下一页。
+	// Cursor for older messages. Zero when there is no next page.
 	NextBefore    int64 `protobuf:"varint,2,opt,name=next_before,json=nextBefore,proto3" json:"next_before,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1015,18 +1023,18 @@ func (x *ListAutomationMessagesResponse) GetNextBefore() int64 {
 	return 0
 }
 
-// AddAutomationMessageRequest 为 HTTP 或 IMAP 收件箱手动添加一条待投递消息。
+// AddAutomationMessageRequest manually adds a message for delivery through an HTTP or IMAP inbox.
 type AddAutomationMessageRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 自动化规则标识。首次投递要求规则处于启用状态。
+	// Automation rule ID. The rule must be enabled for the first delivery.
 	AutomationId string `protobuf:"bytes,1,opt,name=automation_id,json=automationId,proto3" json:"automation_id,omitempty"`
-	// 客户端幂等键，长度为 1 至 128 个可打印的非空格 ASCII 字符。同一消息重试时复用。
+	// Client idempotency key of 1 to 128 printable, non-space ASCII characters. Reuse it when retrying the same message.
 	RequestId string `protobuf:"bytes,2,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
-	// 可选的消息标题。
+	// Optional message title.
 	Subject string `protobuf:"bytes,3,opt,name=subject,proto3" json:"subject,omitempty"`
-	// 可选的主题标签。
+	// Optional subject tag.
 	Topic string `protobuf:"bytes,4,opt,name=topic,proto3" json:"topic,omitempty"`
-	// 消息正文，去除空白后必须有内容。
+	// Message body. It must be nonempty after trimming whitespace.
 	Body          string `protobuf:"bytes,5,opt,name=body,proto3" json:"body,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1097,10 +1105,10 @@ func (x *AddAutomationMessageRequest) GetBody() string {
 	return ""
 }
 
-// AddAutomationMessageResponse 返回接收回执。
+// AddAutomationMessageResponse returns a receipt.
 type AddAutomationMessageResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 已接收消息的标识。同一幂等键及相同内容会返回相同标识。
+	// ID of the accepted message. Reusing an idempotency key with identical content returns the same ID.
 	MessageId     string `protobuf:"bytes,1,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1143,12 +1151,12 @@ func (x *AddAutomationMessageResponse) GetMessageId() string {
 	return ""
 }
 
-// MarkAutomationMessageReadRequest 是已弃用的兼容请求，只校验消息访问权限。
+// MarkAutomationMessageReadRequest is a deprecated compatibility request that only checks message access.
 type MarkAutomationMessageReadRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 消息所属的自动化规则标识。
+	// ID of the automation rule that owns the message.
 	AutomationId string `protobuf:"bytes,1,opt,name=automation_id,json=automationId,proto3" json:"automation_id,omitempty"`
-	// 需要校验访问权限的消息标识。
+	// Message ID to check for access.
 	MessageId     string `protobuf:"bytes,2,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1198,7 +1206,7 @@ func (x *MarkAutomationMessageReadRequest) GetMessageId() string {
 	return ""
 }
 
-// MarkAutomationMessageReadResponse 确认调用者可以访问消息。
+// MarkAutomationMessageReadResponse confirms the caller can access the message.
 type MarkAutomationMessageReadResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -1235,12 +1243,12 @@ func (*MarkAutomationMessageReadResponse) Descriptor() ([]byte, []int) {
 	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{18}
 }
 
-// DeleteAutomationMessageRequest 从指定规则的收件箱删除消息。
+// DeleteAutomationMessageRequest removes a message from the specified rule's inbox.
 type DeleteAutomationMessageRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 消息所属的自动化规则标识。
+	// ID of the automation rule that owns the message.
 	AutomationId string `protobuf:"bytes,1,opt,name=automation_id,json=automationId,proto3" json:"automation_id,omitempty"`
-	// 要删除的消息标识。
+	// ID of the message to delete.
 	MessageId     string `protobuf:"bytes,2,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1290,10 +1298,10 @@ func (x *DeleteAutomationMessageRequest) GetMessageId() string {
 	return ""
 }
 
-// DeleteAutomationMessageResponse 返回删除时的投递取消结果。
+// DeleteAutomationMessageResponse reports whether delivery was canceled on deletion.
 type DeleteAutomationMessageResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 为 true 时表示尚未投递到 个人 Agent 事件收件箱的关联执行已取消。
+	// True if the associated run was canceled before delivery to the personal Agent's event inbox.
 	DeliveryCancelled bool `protobuf:"varint,1,opt,name=delivery_cancelled,json=deliveryCancelled,proto3" json:"delivery_cancelled,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
@@ -1336,12 +1344,12 @@ func (x *DeleteAutomationMessageResponse) GetDeliveryCancelled() bool {
 	return false
 }
 
-// RunAutomationNowRequest 为 Cron 规则安排一次立即执行，也适用于已暂停的规则。
+// RunAutomationNowRequest schedules an immediate execution of a cron rule, including a paused rule.
 type RunAutomationNowRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 需要执行的 Cron 规则标识。
+	// ID of the cron rule to run.
 	AutomationId string `protobuf:"bytes,1,opt,name=automation_id,json=automationId,proto3" json:"automation_id,omitempty"`
-	// 客户端幂等键，长度为 1 至 128 个可打印的非空格 ASCII 字符。
+	// Client idempotency key of 1 to 128 printable, non-space ASCII characters.
 	RequestId     string `protobuf:"bytes,2,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1391,10 +1399,10 @@ func (x *RunAutomationNowRequest) GetRequestId() string {
 	return ""
 }
 
-// RunAutomationNowResponse 返回本次安排的自动化执行标识。
+// RunAutomationNowResponse returns the ID of the scheduled automation run.
 type RunAutomationNowResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 自动化执行标识。相同规则和幂等键会得到同一标识。
+	// Automation run ID. The same rule and idempotency key return the same ID.
 	Id            string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1437,10 +1445,10 @@ func (x *RunAutomationNowResponse) GetId() string {
 	return ""
 }
 
-// GetAutomationInboxTokenRequest 读取当前账号指定 HTTP 收件箱的投递令牌。
+// GetAutomationInboxTokenRequest retrieves the delivery token for an HTTP inbox on the current account.
 type GetAutomationInboxTokenRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// HTTP 收件箱规则标识。
+	// HTTP inbox rule ID.
 	AutomationId  string `protobuf:"bytes,1,opt,name=automation_id,json=automationId,proto3" json:"automation_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1483,10 +1491,10 @@ func (x *GetAutomationInboxTokenRequest) GetAutomationId() string {
 	return ""
 }
 
-// GetAutomationInboxTokenResponse 返回用于 HTTP 投递的令牌。
+// GetAutomationInboxTokenResponse returns the token for HTTP delivery.
 type GetAutomationInboxTokenResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Bearer 投递令牌。旧规则只保存校验摘要时为空。
+	// Bearer delivery token. Empty for legacy rules that only store a verification digest.
 	Token         string `protobuf:"bytes,1,opt,name=token,proto3" json:"token,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1529,10 +1537,10 @@ func (x *GetAutomationInboxTokenResponse) GetToken() string {
 	return ""
 }
 
-// RotateAutomationInboxTokenRequest 为指定 HTTP 收件箱重置投递令牌。
+// RotateAutomationInboxTokenRequest rotates the delivery token for an HTTP inbox.
 type RotateAutomationInboxTokenRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// HTTP 收件箱规则标识。
+	// HTTP inbox rule ID.
 	AutomationId  string `protobuf:"bytes,1,opt,name=automation_id,json=automationId,proto3" json:"automation_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1575,10 +1583,10 @@ func (x *RotateAutomationInboxTokenRequest) GetAutomationId() string {
 	return ""
 }
 
-// RotateAutomationInboxTokenResponse 返回新的投递令牌。
+// RotateAutomationInboxTokenResponse returns the new delivery token.
 type RotateAutomationInboxTokenResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 新的 Bearer 投递令牌。签发后旧令牌失效。
+	// New bearer delivery token. Issuing it invalidates the old token.
 	Token         string `protobuf:"bytes,1,opt,name=token,proto3" json:"token,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1621,7 +1629,7 @@ func (x *RotateAutomationInboxTokenResponse) GetToken() string {
 	return ""
 }
 
-// ListChannelsRequest 请求列出当前账号的消息渠道绑定。
+// ListChannelsRequest lists messaging channel bindings on the current account.
 type ListChannelsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -1658,12 +1666,12 @@ func (*ListChannelsRequest) Descriptor() ([]byte, []int) {
 	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{27}
 }
 
-// ListChannelsResponse 返回当前账号的渠道绑定。
+// ListChannelsResponse returns the current account's channel bindings.
 type ListChannelsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 已保存的渠道和启用状态。
+	// Saved channels and their enabled state.
 	Channels []*Channel `protobuf:"bytes,1,rep,name=channels,proto3" json:"channels,omitempty"`
-	// 当前部署已配置的共享聊天机器人。
+	// Shared chat bots configured in the deployment.
 	Bots          []*ChannelBot `protobuf:"bytes,2,rep,name=bots,proto3" json:"bots,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1713,12 +1721,12 @@ func (x *ListChannelsResponse) GetBots() []*ChannelBot {
 	return nil
 }
 
-// PutChannelRequest 保存微信渠道或更新现有绑定的启用状态。
+// PutChannelRequest saves a WeChat channel or changes whether an existing binding is enabled.
 type PutChannelRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 要保存的微信渠道配置，或要更新的绑定标识与启用状态。
+	// WeChat channel configuration to save, or the binding ID and enabled state to update.
 	Channel *Channel `protobuf:"bytes,1,opt,name=channel,proto3" json:"channel,omitempty"`
-	// 微信渠道凭据。仅更新启用状态时留空。
+	// WeChat channel credentials. Leave empty when changing only the enabled state.
 	Credential    string `protobuf:"bytes,2,opt,name=credential,proto3" json:"credential,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1768,10 +1776,10 @@ func (x *PutChannelRequest) GetCredential() string {
 	return ""
 }
 
-// PutChannelResponse 返回本次保存操作的结果。
+// PutChannelResponse returns the result of saving the channel.
 type PutChannelResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 保存后的绑定。仅切换启用状态时响应只有绑定标识和启用值。
+	// Saved binding. When only toggling the enabled state, the response contains only the binding ID and enabled state.
 	Channel       *Channel `protobuf:"bytes,1,opt,name=channel,proto3" json:"channel,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1814,10 +1822,10 @@ func (x *PutChannelResponse) GetChannel() *Channel {
 	return nil
 }
 
-// DeleteChannelRequest 指定要移除的消息渠道绑定。
+// DeleteChannelRequest identifies the messaging channel binding to remove.
 type DeleteChannelRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 当前账号的渠道绑定标识。
+	// Channel binding ID on the current account.
 	Id            string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1860,7 +1868,7 @@ func (x *DeleteChannelRequest) GetId() string {
 	return ""
 }
 
-// DeleteChannelResponse 确认删除绑定的请求成功完成。
+// DeleteChannelResponse confirms that the binding deletion completed.
 type DeleteChannelResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -1897,10 +1905,10 @@ func (*DeleteChannelResponse) Descriptor() ([]byte, []int) {
 	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{32}
 }
 
-// CreateChannelPairingRequest 为当前账号签发一枚新的共享聊天机器人配对码。
+// CreateChannelPairingRequest issues a new shared chat bot pairing code for the current account.
 type CreateChannelPairingRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 配对目标平台，取值为 telegram 或 wecom。
+	// Pairing destination platform, either telegram or wecom.
 	Platform      string `protobuf:"bytes,1,opt,name=platform,proto3" json:"platform,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1943,14 +1951,14 @@ func (x *CreateChannelPairingRequest) GetPlatform() string {
 	return ""
 }
 
-// CreateChannelPairingResponse 返回需要发给机器人的码和查询配对状态的标识。
+// CreateChannelPairingResponse returns the code to send to the bot and the ID for polling pairing status.
 type CreateChannelPairingResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 配对尝试标识，传给 CheckChannelPairing。
+	// Pairing attempt ID to pass to CheckChannelPairing.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// 一次性配对码。发送至要绑定的机器人私聊或群聊。
+	// One-time pairing code. Send it to the bot in the direct or group chat to bind.
 	Code string `protobuf:"bytes,2,opt,name=code,proto3" json:"code,omitempty"`
-	// 码失效的时间，Unix 毫秒时间戳。
+	// Code expiration time in Unix milliseconds.
 	ExpiresAt     int64 `protobuf:"varint,3,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2007,10 +2015,10 @@ func (x *CreateChannelPairingResponse) GetExpiresAt() int64 {
 	return 0
 }
 
-// CheckChannelPairingRequest 查询当前账号签发的配对码状态。
+// CheckChannelPairingRequest checks the status of a pairing code issued for the current account.
 type CheckChannelPairingRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// CreateChannelPairing 返回的配对尝试标识。
+	// Pairing attempt ID returned by CreateChannelPairing.
 	Id            string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2053,10 +2061,10 @@ func (x *CheckChannelPairingRequest) GetId() string {
 	return ""
 }
 
-// CheckChannelPairingResponse 返回配对状态。
+// CheckChannelPairingResponse returns the pairing status.
 type CheckChannelPairingResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 状态取值为 pending、confirmed 或 expired。
+	// Pairing status, one of pending, confirmed, or expired.
 	Status        string `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2099,7 +2107,7 @@ func (x *CheckChannelPairingResponse) GetStatus() string {
 	return ""
 }
 
-// StartWeChatRequest 为当前账号发起一次微信扫码绑定。
+// StartWeChatRequest starts a WeChat QR pairing for the current account.
 type StartWeChatRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -2136,12 +2144,12 @@ func (*StartWeChatRequest) Descriptor() ([]byte, []int) {
 	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{37}
 }
 
-// StartWeChatResponse 返回需要扫码的内容和查询进度的标识。
+// StartWeChatResponse returns what to scan and the ID for polling progress.
 type StartWeChatResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 临时绑定会话标识，传给 CheckWeChat。
+	// Temporary pairing session ID to pass to CheckWeChat.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// 微信返回的二维码地址。
+	// QR code URL returned by WeChat.
 	Url           string `protobuf:"bytes,2,opt,name=url,proto3" json:"url,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2191,12 +2199,12 @@ func (x *StartWeChatResponse) GetUrl() string {
 	return ""
 }
 
-// CheckWeChatRequest 查询扫码绑定进度并在需要时提交验证码。
+// CheckWeChatRequest checks QR pairing progress and submits a verification code if needed.
 type CheckWeChatRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// StartWeChat 返回的绑定会话标识。
+	// Pairing session ID returned by StartWeChat.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// 微信要求的附加验证码。仅查询扫码状态时留空。
+	// Additional verification code requested by WeChat. Leave empty when only polling.
 	Verification  string `protobuf:"bytes,2,opt,name=verification,proto3" json:"verification,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2246,10 +2254,10 @@ func (x *CheckWeChatRequest) GetVerification() string {
 	return ""
 }
 
-// CheckWeChatResponse 返回微信扫码绑定进度。
+// CheckWeChatResponse returns WeChat QR pairing progress.
 type CheckWeChatResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 微信扫码状态。confirmed 表示绑定已保存，expired 表示扫码已失效。
+	// WeChat QR pairing status. confirmed means the binding was saved. expired means the QR code expired.
 	Status        string `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2296,7 +2304,7 @@ var File_clara_v1_integrations_proto protoreflect.FileDescriptor
 
 const file_clara_v1_integrations_proto_rawDesc = "" +
 	"\n" +
-	"\x1bclara/v1/integrations.proto\x12\bclara.v1\"\xd0\x02\n" +
+	"\x1bclara/v1/integrations.proto\x12\bclara.v1\x1a\x15clara/v1/errors.proto\"\xd0\x02\n" +
 	"\n" +
 	"Automation\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
@@ -2315,7 +2323,7 @@ const file_clara_v1_integrations_proto_rawDesc = "" +
 	"\n" +
 	"expression\x18\x01 \x01(\tR\n" +
 	"expression\"\x18\n" +
-	"\x16AutomationInboxTrigger\"\xd6\x01\n" +
+	"\x16AutomationInboxTrigger\"\x90\x02\n" +
 	"\x15AutomationImapTrigger\x12\x12\n" +
 	"\x04host\x18\x01 \x01(\tR\x04host\x12\x12\n" +
 	"\x04port\x18\x02 \x01(\rR\x04port\x12\x1a\n" +
@@ -2323,7 +2331,8 @@ const file_clara_v1_integrations_proto_rawDesc = "" +
 	"\amailbox\x18\x04 \x01(\tR\amailbox\x12!\n" +
 	"\fhas_password\x18\x05 \x01(\bR\vhasPassword\x12&\n" +
 	"\x0flast_checked_at\x18\x06 \x01(\x03R\rlastCheckedAt\x12\x14\n" +
-	"\x05error\x18\a \x01(\tR\x05error\"\xb7\x02\n" +
+	"\x05error\x18\a \x01(\tR\x05error\x128\n" +
+	"\ferror_detail\x18\b \x01(\v2\x15.clara.v1.ErrorDetailR\verrorDetail\"\xb7\x02\n" +
 	"\x11AutomationMessage\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04from\x18\x02 \x01(\tR\x04from\x12\x18\n" +
@@ -2497,24 +2506,26 @@ var file_clara_v1_integrations_proto_goTypes = []any{
 	(*StartWeChatResponse)(nil),                // 38: clara.v1.StartWeChatResponse
 	(*CheckWeChatRequest)(nil),                 // 39: clara.v1.CheckWeChatRequest
 	(*CheckWeChatResponse)(nil),                // 40: clara.v1.CheckWeChatResponse
+	(*ErrorDetail)(nil),                        // 41: clara.v1.ErrorDetail
 }
 var file_clara_v1_integrations_proto_depIdxs = []int32{
 	1,  // 0: clara.v1.Automation.cron:type_name -> clara.v1.AutomationCronTrigger
 	2,  // 1: clara.v1.Automation.inbox:type_name -> clara.v1.AutomationInboxTrigger
 	3,  // 2: clara.v1.Automation.imap:type_name -> clara.v1.AutomationImapTrigger
-	0,  // 3: clara.v1.ListAutomationsResponse.automations:type_name -> clara.v1.Automation
-	0,  // 4: clara.v1.PutAutomationRequest.automation:type_name -> clara.v1.Automation
-	0,  // 5: clara.v1.PutAutomationResponse.automation:type_name -> clara.v1.Automation
-	4,  // 6: clara.v1.ListAutomationMessagesResponse.messages:type_name -> clara.v1.AutomationMessage
-	5,  // 7: clara.v1.ListChannelsResponse.channels:type_name -> clara.v1.Channel
-	6,  // 8: clara.v1.ListChannelsResponse.bots:type_name -> clara.v1.ChannelBot
-	5,  // 9: clara.v1.PutChannelRequest.channel:type_name -> clara.v1.Channel
-	5,  // 10: clara.v1.PutChannelResponse.channel:type_name -> clara.v1.Channel
-	11, // [11:11] is the sub-list for method output_type
-	11, // [11:11] is the sub-list for method input_type
-	11, // [11:11] is the sub-list for extension type_name
-	11, // [11:11] is the sub-list for extension extendee
-	0,  // [0:11] is the sub-list for field type_name
+	41, // 3: clara.v1.AutomationImapTrigger.error_detail:type_name -> clara.v1.ErrorDetail
+	0,  // 4: clara.v1.ListAutomationsResponse.automations:type_name -> clara.v1.Automation
+	0,  // 5: clara.v1.PutAutomationRequest.automation:type_name -> clara.v1.Automation
+	0,  // 6: clara.v1.PutAutomationResponse.automation:type_name -> clara.v1.Automation
+	4,  // 7: clara.v1.ListAutomationMessagesResponse.messages:type_name -> clara.v1.AutomationMessage
+	5,  // 8: clara.v1.ListChannelsResponse.channels:type_name -> clara.v1.Channel
+	6,  // 9: clara.v1.ListChannelsResponse.bots:type_name -> clara.v1.ChannelBot
+	5,  // 10: clara.v1.PutChannelRequest.channel:type_name -> clara.v1.Channel
+	5,  // 11: clara.v1.PutChannelResponse.channel:type_name -> clara.v1.Channel
+	12, // [12:12] is the sub-list for method output_type
+	12, // [12:12] is the sub-list for method input_type
+	12, // [12:12] is the sub-list for extension type_name
+	12, // [12:12] is the sub-list for extension extendee
+	0,  // [0:12] is the sub-list for field type_name
 }
 
 func init() { file_clara_v1_integrations_proto_init() }
@@ -2522,6 +2533,7 @@ func file_clara_v1_integrations_proto_init() {
 	if File_clara_v1_integrations_proto != nil {
 		return
 	}
+	file_clara_v1_errors_proto_init()
 	file_clara_v1_integrations_proto_msgTypes[0].OneofWrappers = []any{
 		(*Automation_Cron)(nil),
 		(*Automation_Inbox)(nil),

@@ -5,58 +5,58 @@ import { findWikiSourceTable, type SourceTableCommand } from './src/wiki-source-
 function editTable(value: string, selected: string, command: SourceTableCommand) {
   const from = value.indexOf(selected)
   const edit = findWikiSourceTable({value, from, to: from + selected.length})?.edit(command)
-  if (!edit) throw new Error('无法编辑原文表格')
+  if (!edit) throw new Error('The source table cannot be edited')
   return {value: value.slice(0, edit.from) + edit.text + value.slice(edit.to), edit}
 }
 
 const head = '| A | B |\n| :--- | ---: |'
-const body = '| a\\|b | **原文** |\n| 第二行 | 最后一格 |'
+const body = '| a\\|b | **\u539F\u6587** |\n| \u7B2C\u4E8C\u884C | \u6700\u540E\u4E00\u683C |'
 const table = head + '\n' + body
-const before = '前文  \n\n'
-const after = '\n\n后文  \n'
+const before = '\u524D\u6587  \n\n'
+const after = '\n\n\u540E\u6587  \n'
 
-test('原文表格在选中的列后插入，保留转义、对齐和周围原文', () => {
+test('inserts a column while preserving escapes, alignment, and surrounding source', () => {
   const {value, edit} = editTable(before + table + after, 'a\\|b', 'add-column')
-  expect(value).toBe(before + '| A |   | B |\n| :--- | --- | ---: |\n| a\\|b |   | **原文** |\n| 第二行 |   | 最后一格 |' + after)
+  expect(value).toBe(before + '| A |   | B |\n| :--- | --- | ---: |\n| a\\|b |   | **\u539F\u6587** |\n| \u7B2C\u4E8C\u884C |   | \u6700\u540E\u4E00\u683C |' + after)
   expect(edit.selectFrom).toBe(value.indexOf('|   |', value.indexOf('a\\|b')) + 1)
 })
 
-test('原文表格删除列时保留剩余列并可继续渲染', () => {
-  const {value} = editTable(table, '**原文**', 'delete-column')
-  expect(value).toBe('| A |\n| :--- |\n| a\\|b |\n| 第二行 |')
+test('keeps remaining columns renderable after deleting a column', () => {
+  const {value} = editTable(table, '**\u539F\u6587**', 'delete-column')
+  expect(value).toBe('| A |\n| :--- |\n| a\\|b |\n| \u7B2C\u4E8C\u884C |')
   expect(parseWikiMarkdown(value).firstChild?.firstChild?.childCount).toBe(1)
 })
 
-test('原文表格可编辑没有外侧管道的行', () => {
-  const table = 'A | B | C\n--- | --- | ---\na | > 示例 | c'
+test('edits rows without outer pipe characters', () => {
+  const table = 'A | B | C\n--- | --- | ---\na | > \u793A\u4F8B | c'
   const added = editTable(table, ' C', 'add-column').value
   expect(parseWikiMarkdown(added).firstChild?.firstChild?.childCount).toBe(4)
   const removed = editTable(table, 'A', 'delete-column').value
   expect(parseWikiMarkdown(removed).firstChild?.type.name).toBe('table')
-  expect(removed).toContain('> 示例 | c')
+  expect(removed).toContain('> \u793A\u4F8B | c')
 })
 
-test('添加和删除原文表格行时保留表头分隔行', () => {
+test('preserves the heading separator while inserting and deleting rows', () => {
   const value = before + table + after
-  const added = editTable(value, '最后一格', 'add-row')
+  const added = editTable(value, '\u6700\u540E\u4E00\u683C', 'add-row')
   expect(added.value).toBe(before + table + '\n|   |   |' + after)
   expect(added.value[added.edit.selectFrom!]).toBe(' ')
-  expect(editTable(value, '原文', 'delete-row').value).toBe(before + head + '\n| 第二行 | 最后一格 |' + after)
-  expect(editTable(value, 'A', 'delete-row').value).toBe(before + '| a\\|b | **原文** |\n| :--- | ---: |\n| 第二行 | 最后一格 |' + after)
+  expect(editTable(value, '\u539F\u6587', 'delete-row').value).toBe(before + head + '\n| \u7B2C\u4E8C\u884C | \u6700\u540E\u4E00\u683C |' + after)
+  expect(editTable(value, 'A', 'delete-row').value).toBe(before + '| a\\|b | **\u539F\u6587** |\n| :--- | ---: |\n| \u7B2C\u4E8C\u884C | \u6700\u540E\u4E00\u683C |' + after)
   expect(editTable(head, 'A', 'add-row').value).toBe(head + '\n|   |   |')
 })
 
-test('删除当前原文表格不改写周围段落', () => {
+test('deletes a table without changing surrounding paragraphs', () => {
   expect(editTable(before + table + after, 'a\\|b', 'delete-table').value).toBe(before + after)
 })
 
-test('选区越界、围栏代码、嵌套表和不规则行禁用结构编辑', () => {
+test('disables structural editing outside the selection or in fenced, nested, or ragged tables', () => {
   for (const value of [
     '```md\n' + table + '\n```',
     table.split('\n').map(line => '> ' + line).join('\n'),
-    '- 项目\n\n' + table.split('\n').map(line => '  ' + line).join('\n'),
-    table + '\n没有明确分隔的段落',
-    head + '\n| 过少 |',
+    '- \u9879\u76EE\n\n' + table.split('\n').map(line => '  ' + line).join('\n'),
+    table + '\n\u6CA1\u6709\u660E\u786E\u5206\u9694\u7684\u6BB5\u843D',
+    head + '\n| \u8FC7\u5C11 |',
   ]) {
     const from = value.indexOf('A')
     expect(findWikiSourceTable({value, from, to: from + 1})).toBeUndefined()
@@ -65,7 +65,7 @@ test('选区越界、围栏代码、嵌套表和不规则行禁用结构编辑',
   expect(findWikiSourceTable({value, from: 0, to: value.indexOf('A')})).toBeUndefined()
 })
 
-test('原文表格仍保留至少一行一列，每次列编辑只作用于一个单元格所在列', () => {
+test('keeps at least one row and column and edits only the selected column', () => {
   const single = '| A |\n| --- |'
   const context = findWikiSourceTable({value: single, from: 2, to: 2})
   expect(context?.edit('delete-row')).toBeUndefined()

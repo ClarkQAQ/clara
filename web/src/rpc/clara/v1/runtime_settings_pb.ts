@@ -15,7 +15,7 @@ export const file_clara_v1_runtime_settings: GenFile = /*@__PURE__*/
   fileDesc("Ch9jbGFyYS92MS9ydW50aW1lX3NldHRpbmdzLnByb3RvEghjbGFyYS52MSJDChZSdW50aW1lQWNjb3VudFNldHRpbmdzEhQKDHJlZ2lzdHJhdGlvbhgBIAEoCBITCgtzZXNzaW9uX3R0bBgCIAEoCSJ0ChRSdW50aW1lQWdlbnRTZXR0aW5ncxIcChRtYXhfY29uY3VycmVudF90dXJucxgBIAEoAxIeChZxdW90YV9jb25jdXJyZW50X3R1cm5zGAIgASgDEh4KFnF1b3RhX3Rva2Vuc19wZXJfbW9udGgYAyABKAMiZgoWUnVudGltZVN0b3JhZ2VTZXR0aW5ncxIWCg5tYXhfZmlsZV9ieXRlcxgBIAEoAxIbChNxdW90YV9zdG9yYWdlX2J5dGVzGAIgASgDEhcKD3RyYXNoX3JldGVudGlvbhgDIAEoCSIvChJSdW50aW1lU3BlZWNoVm9pY2USDQoFYWxpYXMYASABKAkSCgoCaWQYAiABKAkixAEKFVJ1bnRpbWVTcGVlY2hTZXR0aW5ncxIsCgZ2b2ljZXMYASADKAsyHC5jbGFyYS52MS5SdW50aW1lU3BlZWNoVm9pY2USFQoNZGVmYXVsdF92b2ljZRgCIAEoCRITCgtpbnN0cnVjdGlvbhgDIAEoCRIRCgljZmdfc2NhbGUYBCABKAESDAoEc2VlZBgFIAEoAxIXCg9yZXF1ZXN0X3RpbWVvdXQYBiABKAkSFwoPbWF4X2F1ZGlvX2J5dGVzGAcgASgDIlUKFlJ1bnRpbWVCaWxsaW5nU2V0dGluZ3MSKQoFdGllcnMYASADKAsyGi5jbGFyYS52MS5TdWJzY3JpcHRpb25UaWVyEhAKCGN1cnJlbmN5GAIgASgJIrcCCg9SdW50aW1lU2V0dGluZ3MSEAoIcmV2aXNpb24YASABKAMSMQoHYWNjb3VudBgCIAEoCzIgLmNsYXJhLnYxLlJ1bnRpbWVBY2NvdW50U2V0dGluZ3MSLQoFYWdlbnQYAyABKAsyHi5jbGFyYS52MS5SdW50aW1lQWdlbnRTZXR0aW5ncxIxCgdzdG9yYWdlGAQgASgLMiAuY2xhcmEudjEuUnVudGltZVN0b3JhZ2VTZXR0aW5ncxIvCgZzcGVlY2gYBSABKAsyHy5jbGFyYS52MS5SdW50aW1lU3BlZWNoU2V0dGluZ3MSGQoRc3BlZWNoX2NvbmZpZ3VyZWQYBiABKAgSMQoHYmlsbGluZxgHIAEoCzIgLmNsYXJhLnYxLlJ1bnRpbWVCaWxsaW5nU2V0dGluZ3MiGwoZR2V0UnVudGltZVNldHRpbmdzUmVxdWVzdCJJChpHZXRSdW50aW1lU2V0dGluZ3NSZXNwb25zZRIrCghzZXR0aW5ncxgBIAEoCzIZLmNsYXJhLnYxLlJ1bnRpbWVTZXR0aW5ncyKPAgoUUnVudGltZVNldHRpbmdzUGF0Y2gSMQoHYWNjb3VudBgBIAEoCzIgLmNsYXJhLnYxLlJ1bnRpbWVBY2NvdW50U2V0dGluZ3MSLQoFYWdlbnQYAiABKAsyHi5jbGFyYS52MS5SdW50aW1lQWdlbnRTZXR0aW5ncxIxCgdzdG9yYWdlGAMgASgLMiAuY2xhcmEudjEuUnVudGltZVN0b3JhZ2VTZXR0aW5ncxIvCgZzcGVlY2gYBCABKAsyHy5jbGFyYS52MS5SdW50aW1lU3BlZWNoU2V0dGluZ3MSMQoHYmlsbGluZxgFIAEoCzIgLmNsYXJhLnYxLlJ1bnRpbWVCaWxsaW5nU2V0dGluZ3MiuAIKHFVwZGF0ZVJ1bnRpbWVTZXR0aW5nc1JlcXVlc3QSEAoIcmV2aXNpb24YASABKAMSMwoHYWNjb3VudBgCIAEoCzIgLmNsYXJhLnYxLlJ1bnRpbWVBY2NvdW50U2V0dGluZ3NIABIvCgVhZ2VudBgDIAEoCzIeLmNsYXJhLnYxLlJ1bnRpbWVBZ2VudFNldHRpbmdzSAASMwoHc3RvcmFnZRgEIAEoCzIgLmNsYXJhLnYxLlJ1bnRpbWVTdG9yYWdlU2V0dGluZ3NIABIxCgZzcGVlY2gYBSABKAsyHy5jbGFyYS52MS5SdW50aW1lU3BlZWNoU2V0dGluZ3NIABIvCgVwYXRjaBgGIAEoCzIeLmNsYXJhLnYxLlJ1bnRpbWVTZXR0aW5nc1BhdGNoSABCBwoFZ3JvdXAiTAodVXBkYXRlUnVudGltZVNldHRpbmdzUmVzcG9uc2USKwoIc2V0dGluZ3MYASABKAsyGS5jbGFyYS52MS5SdW50aW1lU2V0dGluZ3NCK1opY2xhcmEtY2xvdWQvaW50ZXJuYWwvcnBjL2NsYXJhL3YxO2NsYXJhdjFiBnByb3RvMw", [file_clara_v1_billing]);
 
 /**
- * RuntimeAccountSettings 配置密码注册和新会话的有效期。
+ * RuntimeAccountSettings configures password registration and the lifetime of newly issued sessions.
  *
  * @generated from message clara.v1.RuntimeAccountSettings
  */
@@ -26,7 +26,7 @@ export type RuntimeAccountSettings = Message<"clara.v1.RuntimeAccountSettings"> 
   registration: boolean;
 
   /**
-   * Go 时长字符串，例如 720h。
+   * Go duration string, such as 720h.
    *
    * @generated from field: string session_ttl = 2;
    */
@@ -41,7 +41,7 @@ export const RuntimeAccountSettingsSchema: GenMessage<RuntimeAccountSettings> = 
   messageDesc(file_clara_v1_runtime_settings, 0);
 
 /**
- * RuntimeAgentSettings 配置部署并发和单账号 Agent 配额。
+ * RuntimeAgentSettings configures deployment concurrency and per-account Agent quotas.
  *
  * @generated from message clara.v1.RuntimeAgentSettings
  */
@@ -52,14 +52,14 @@ export type RuntimeAgentSettings = Message<"clara.v1.RuntimeAgentSettings"> & {
   maxConcurrentTurns: bigint;
 
   /**
-   * 零表示不限。
+   * Zero means unlimited.
    *
    * @generated from field: int64 quota_concurrent_turns = 2;
    */
   quotaConcurrentTurns: bigint;
 
   /**
-   * 零表示不限。
+   * Zero means unlimited.
    *
    * @generated from field: int64 quota_tokens_per_month = 3;
    */
@@ -74,7 +74,7 @@ export const RuntimeAgentSettingsSchema: GenMessage<RuntimeAgentSettings> = /*@_
   messageDesc(file_clara_v1_runtime_settings, 1);
 
 /**
- * RuntimeStorageSettings 配置文件上限、账号配额和回收站保留时长。
+ * RuntimeStorageSettings configures file limits, per-account quotas, and trash retention.
  *
  * @generated from message clara.v1.RuntimeStorageSettings
  */
@@ -85,14 +85,14 @@ export type RuntimeStorageSettings = Message<"clara.v1.RuntimeStorageSettings"> 
   maxFileBytes: bigint;
 
   /**
-   * 零表示不限。
+   * Zero means unlimited.
    *
    * @generated from field: int64 quota_storage_bytes = 2;
    */
   quotaStorageBytes: bigint;
 
   /**
-   * Go 时长字符串，例如 168h。
+   * Go duration string, such as 168h.
    *
    * @generated from field: string trash_retention = 3;
    */
@@ -107,7 +107,7 @@ export const RuntimeStorageSettingsSchema: GenMessage<RuntimeStorageSettings> = 
   messageDesc(file_clara_v1_runtime_settings, 2);
 
 /**
- * RuntimeSpeechVoice 关联用户可见的语音别名和语音服务中的音色 ID。
+ * RuntimeSpeechVoice maps a user-facing voice alias to a voice ID in the speech service.
  *
  * @generated from message clara.v1.RuntimeSpeechVoice
  */
@@ -131,7 +131,7 @@ export const RuntimeSpeechVoiceSchema: GenMessage<RuntimeSpeechVoice> = /*@__PUR
   messageDesc(file_clara_v1_runtime_settings, 3);
 
 /**
- * RuntimeSpeechSettings 配置语音生成可用的音色和采样参数。
+ * RuntimeSpeechSettings configures the available voices and sampling parameters for speech synthesis.
  *
  * @generated from message clara.v1.RuntimeSpeechSettings
  */
@@ -162,14 +162,14 @@ export type RuntimeSpeechSettings = Message<"clara.v1.RuntimeSpeechSettings"> & 
   seed: bigint;
 
   /**
-   * Go 时长字符串，例如 10m。
+   * Go duration string, such as 10m.
    *
    * @generated from field: string request_timeout = 6;
    */
   requestTimeout: string;
 
   /**
-   * 零表示不限。
+   * Zero means unlimited.
    *
    * @generated from field: int64 max_audio_bytes = 7;
    */
@@ -193,7 +193,7 @@ export type RuntimeBillingSettings = Message<"clara.v1.RuntimeBillingSettings"> 
   tiers: SubscriptionTier[];
 
   /**
-   * 由部署配置指定。
+   * Specified by deployment configuration.
    *
    * @generated from field: string currency = 2;
    */
@@ -208,7 +208,7 @@ export const RuntimeBillingSettingsSchema: GenMessage<RuntimeBillingSettings> = 
   messageDesc(file_clara_v1_runtime_settings, 5);
 
 /**
- * RuntimeSettings 是当前站点运行设置的完整快照。
+ * RuntimeSettings is a complete snapshot of the current deployment settings.
  *
  * @generated from message clara.v1.RuntimeSettings
  */
@@ -239,7 +239,7 @@ export type RuntimeSettings = Message<"clara.v1.RuntimeSettings"> & {
   speech?: RuntimeSpeechSettings | undefined;
 
   /**
-   * 部署是否配置了语音服务连接。
+   * Whether the deployment has a speech service connection configured.
    *
    * @generated from field: bool speech_configured = 6;
    */
@@ -289,7 +289,7 @@ export const GetRuntimeSettingsResponseSchema: GenMessage<GetRuntimeSettingsResp
   messageDesc(file_clara_v1_runtime_settings, 8);
 
 /**
- * RuntimeSettingsPatch 一次保存多个设置组。每个提供的组包含该组的完整设置。
+ * RuntimeSettingsPatch saves multiple settings groups in one operation. Each supplied group contains the group's complete settings.
  *
  * @generated from message clara.v1.RuntimeSettingsPatch
  */

@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
-	"errors"
 	"strings"
 
 	"clara-cloud/ent"
@@ -92,7 +91,7 @@ func (s *Server) admin(ctx context.Context, header interface{ Get(string) string
 		return account, err
 	}
 	if !account.Admin {
-		return account, connect.NewError(connect.CodePermissionDenied, errors.New("需要管理员权限"))
+		return account, publicConnectError(connect.CodePermissionDenied, "admin_required", "Administrator privileges are required")
 	}
 	return account, nil
 }

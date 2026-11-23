@@ -125,6 +125,13 @@ func (state *checkpoint) clearStaged() {
 	state.Staged, state.Results, state.Effects, state.ReadCalls, state.StagedFinal = nil, nil, nil, nil, false
 }
 
+func (s *Service) recoverToolEffects(ctx context.Context, client *ent.Client, j job, state *checkpoint) error {
+	if err := s.recoverKnowledgeEditsWithClient(ctx, client, j, state); err != nil {
+		return err
+	}
+	return s.recoverCalendarMutations(ctx, client, j, state)
+}
+
 func recoverStoppedQuestions(ctx context.Context, client *ent.Client, turn string, state *checkpoint) error {
 	for _, message := range state.Staged {
 		for _, part := range message.Content {
@@ -163,7 +170,7 @@ func (s *Service) finishStoppedTurn(ctx context.Context, tx *ent.Tx, j job, curr
 	if err := recoverDeliveries(ctx, tx.Client(), j.turn, state); err != nil {
 		return err
 	}
-	if err := s.recoverKnowledgeEditsWithClient(ctx, tx.Client(), j, state); err != nil {
+	if err := s.recoverToolEffects(ctx, tx.Client(), j, state); err != nil {
 		return err
 	}
 	if err := recoverStoppedQuestions(ctx, tx.Client(), j.turn, state); err != nil {
@@ -172,7 +179,7 @@ func (s *Service) finishStoppedTurn(ctx context.Context, tx *ent.Tx, j job, curr
 	previous := *state
 	status, detail := string(run.StateStopped), ""
 	if state.recoverPending() {
-		status, detail = string(run.StateInterrupted), "有操作结果未知。请核对状态后确认继续。"
+		status, detail = string(run.StateInterrupted), storedStatus("operation_outcome_unknown", "The outcome of an operation is unknown. Verify it before confirming to continue.")
 	}
 	state.Rewrite = nil
 	if len(state.PromptWindow) > core.MaxContextStateBytes {

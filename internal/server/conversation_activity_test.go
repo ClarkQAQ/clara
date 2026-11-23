@@ -50,7 +50,7 @@ func checkConversationActivityAndLock(t *testing.T, database *entstore.Store) {
 	}
 	ordinary := chat(owner, "", false)
 	resident := chat(owner, "Clara", true)
-	foreignChat := chat(other, "其他账号", false)
+	foreignChat := chat(other, "\u5176\u4ed6\u8d26\u53f7", false)
 	id, clara, foreign := ordinary.ID, resident.ID, foreignChat.ID
 
 	if err := database.Run.CreateBulk(
@@ -70,12 +70,12 @@ func checkConversationActivityAndLock(t *testing.T, database *entstore.Store) {
 		}
 		return row.ID
 	}
-	first := insert("first", id, "ordinary-first", "assistant", strings.Repeat("早", 220), "")
-	second := insert("second", id, "ordinary-second", "assistant", "第二次回复", "")
-	userInput := insert("user", id, "ordinary-second", "user", "用户消息", "")
-	claraWeb := insert("web", clara, "clara-run", "assistant", "Web 回复", "web")
-	insert("channel", clara, "clara-run", "assistant", "外部回复", "other")
-	foreignSequence := insert("foreign", foreign, "foreign-run", "assistant", "他人回复", "")
+	first := insert("first", id, "ordinary-first", "assistant", strings.Repeat("\u65e9", 220), "")
+	second := insert("second", id, "ordinary-second", "assistant", "\u7b2c\u4e8c\u6b21\u56de\u590d", "")
+	userInput := insert("user", id, "ordinary-second", "user", "\u7528\u6237\u6d88\u606f", "")
+	claraWeb := insert("web", clara, "clara-run", "assistant", "Web \u56de\u590d", "web")
+	insert("channel", clara, "clara-run", "assistant", "\u5916\u90e8\u56de\u590d", "other")
+	foreignSequence := insert("foreign", foreign, "foreign-run", "assistant", "\u4ed6\u4eba\u56de\u590d", "")
 
 	activity := func(token string) map[string]*v1.ConversationActivity {
 		t.Helper()
@@ -145,15 +145,15 @@ func checkConversationActivityAndLock(t *testing.T, database *entstore.Store) {
 		SetTurnID("ordinary-second").SetMessageID(userInput).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if got := activity(token)[id]; !got.TitlePending || got.State != "" || got.LatestReplySequence != second || got.ReadSequence != first || got.Preview != "第二次回复" {
+	if got := activity(token)[id]; !got.TitlePending || got.State != "" || got.LatestReplySequence != second || got.ReadSequence != first || got.Preview != "\u7b2c\u4e8c\u6b21\u56de\u590d" {
 		t.Fatalf("completion was lost or prematurely read: %v", got)
 	}
 	failed := "ordinary-failed"
 	if err := testRun(database.Run, ordinary, failed, run.StateFailed, 3, 3).SetPlanMode(false).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	insert("partial", id, failed, "assistant", "失败的部分输出", "")
-	insert("branch-copy", id, "", "assistant", "分支历史", "")
+	insert("partial", id, failed, "assistant", "\u5931\u8d25\u7684\u90e8\u5206\u8f93\u51fa", "")
+	insert("branch-copy", id, "", "assistant", "\u5206\u652f\u5386\u53f2", "")
 	if got := activity(token)[id].LatestReplySequence; got != second {
 		t.Fatalf("nonfinal output became unread: %d", got)
 	}
@@ -174,10 +174,10 @@ func checkConversationActivityAndLock(t *testing.T, database *entstore.Store) {
 	if timeline, err := app.GetTimeline(ctx, preferenceRequest(&v1.GetTimelineRequest{Id: id}, token)); err != nil || timeline.Msg.TitlePending {
 		t.Fatalf("locked conversation timeline: %v %v", timeline, err)
 	}
-	if _, err := app.SendMessage(ctx, preferenceRequest(&v1.SendMessageRequest{Id: id, Text: "写入"}, token)); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+	if _, err := app.SendMessage(ctx, preferenceRequest(&v1.SendMessageRequest{Id: id, Text: "\u5199\u5165"}, token)); connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("wrote to locked conversation: %v", err)
 	}
-	if _, err := app.UpdateConversation(ctx, preferenceRequest(&v1.UpdateConversationRequest{Id: id, Title: proto.String("改名")}, token)); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+	if _, err := app.UpdateConversation(ctx, preferenceRequest(&v1.UpdateConversationRequest{Id: id, Title: proto.String("\u6539\u540d")}, token)); connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("renamed locked conversation: %v", err)
 	}
 	if result, err := app.SetConversationPresentation(ctx, preferenceRequest(&v1.SetConversationPresentationRequest{Id: id, Pinned: proto.Bool(true)}, token)); err != nil || !result.Msg.Conversation.Pinned {

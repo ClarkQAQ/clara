@@ -2,20 +2,24 @@ package server
 
 import (
 	"bytes"
+	"errors"
+	"io"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"testing"
 
+	"clara-cloud/internal/agent"
 	"clara-cloud/internal/blob"
 	v1 "clara-cloud/internal/rpc/clara/v1"
 )
 
 func TestMemoryAndProjectRulesEditors(t *testing.T) {
 	fixture := testLibrary(t, 1<<20)
+	fixture.app.Agents = agent.New(fixture.app.Auth.DB, fixture.app.Blobs, nil, nil, 1, nil)
 	ctx := t.Context()
 	created, err := fixture.app.PutSidebarGroup(ctx, preferenceRequest(&v1.PutSidebarGroupRequest{
-		Group: &v1.SidebarGroup{Title: "项目", FolderEntryId: projectFolderFixture(t, fixture.app.Auth.DB, "one", "/项目")},
+		Group: &v1.SidebarGroup{Title: "\u9879\u76ee", FolderEntryId: projectFolderFixture(t, fixture.app.Auth.DB, "one", "/\u9879\u76ee")},
 	}, fixture.token["one"]))
 	if err != nil {
 		t.Fatal(err)
@@ -44,10 +48,10 @@ func TestMemoryAndProjectRulesEditors(t *testing.T) {
 			return response
 		}
 		put("invalid\x00", revision, http.StatusBadRequest)
-		saved := put("# 设置\n", revision, http.StatusNoContent)
+		saved := put("# \u8bbe\u7f6e\n", revision, http.StatusNoContent)
 		put("stale", revision, http.StatusPreconditionFailed)
 		read := fixture.request(t, "one", http.MethodGet, route, nil, http.StatusOK)
-		if read.Body.String() != "# 设置\n" || read.Header().Get("ETag") != saved.Header().Get("ETag") {
+		if read.Body.String() != "# \u8bbe\u7f6e\n" || read.Header().Get("ETag") != saved.Header().Get("ETag") {
 			t.Fatalf("file or revision changed: %q %v", read.Body.String(), read.Header())
 		}
 		if route == "/api/library/memory" {
@@ -58,15 +62,35 @@ func TestMemoryAndProjectRulesEditors(t *testing.T) {
 			put("", read.Header().Get("ETag"), http.StatusNoContent)
 		}
 	}
+	// The upload passes the HTTP ownership check before the project is deleted.
+	body, upload := io.Pipe()
+	defer upload.Close()
+	pending := httptest.NewRequest(http.MethodPut, projectRoute, body).WithContext(ctx)
+	pending.Header.Set("Authorization", "Bearer "+fixture.token["one"])
+	uploaded := make(chan *httptest.ResponseRecorder, 1)
+	go func() {
+		defer body.Close()
+		result := httptest.NewRecorder()
+		fixture.app.Handler(fixture.app.Auth.Config).ServeHTTP(result, pending)
+		uploaded <- result
+	}()
+	if _, err := upload.Write([]byte("\u8fdf\u5230\u7684\u4fdd\u5b58")); err != nil {
+		t.Fatalf("start concurrent upload: %v", err)
+	}
 	_, err = fixture.app.DeleteSidebarGroup(ctx, preferenceRequest(&v1.DeleteSidebarGroupRequest{
 		Id: project, Version: created.Msg.Sidebar.Version,
 	}, fixture.token["one"]))
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := upload.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if result := <-uploaded; result.Code != http.StatusNotFound {
+		t.Fatalf("concurrent upload returned %d, want not found: %s", result.Code, result.Body)
+	}
 	fixture.request(t, "one", http.MethodGet, projectRoute, nil, http.StatusNotFound)
-	body, err := fixture.app.Blobs.Scope(blob.ProjectInstructions).Read(ctx, "one", blob.ProjectInstructionsFile(project))
-	if err != nil || len(body) != 0 {
-		t.Fatalf("project deletion retained instructions: %s, %v", strings.TrimSpace(string(body)), err)
+	if _, err := fixture.app.Blobs.Scope(blob.ProjectInstructions).Read(ctx, "one", blob.ProjectInstructionsFile(project)); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("deleted project rules returned %v, want not found", err)
 	}
 }

@@ -40,17 +40,17 @@ func TestAgentModelFailureDiagnostics(t *testing.T) {
 		partial(w, r)
 		_, _ = fmt.Fprintf(w, "data: {\"type\":\"error\",\"code\":\"context_length_exceeded\",\"message\":%q}\n\n", private)
 	}
-	success := func(w http.ResponseWriter, _ *http.Request) { writeResponsesFixture(w, "备用回复") }
+	success := func(w http.ResponseWriter, _ *http.Request) { writeResponsesFixture(w, "\u5907\u7528\u56de\u590d") }
 	for _, tc := range []struct {
 		name     string
 		upstream []http.HandlerFunc
 		want     Failure
 	}{
-		{name: "rate limit", upstream: []http.HandlerFunc{respond(429)}, want: Failure{"upstream_rate_limit", "模型上游限流，请稍后重试。", 429}},
-		{name: "timeout", upstream: []http.HandlerFunc{stall}, want: Failure{"upstream_timeout", "等待模型上游响应超时。", 502}},
-		{name: "stream interrupted", upstream: []http.HandlerFunc{partial, success}, want: Failure{"upstream_stream_interrupted", "模型的流式响应在发送完成前中断。", 502}},
-		{name: "declared stream failure", upstream: []http.HandlerFunc{declaredFailure}, want: Failure{"context_length_exceeded", "当前对话超出了模型的上下文长度限制。", 502}},
-		{name: "final candidate", upstream: []http.HandlerFunc{respond(429), respond(400)}, want: Failure{"upstream_request_rejected", "模型上游拒绝了本次请求。", 400}},
+		{name: "rate limit", upstream: []http.HandlerFunc{respond(429)}, want: Failure{"upstream_rate_limit", "The model provider is rate limiting requests. Try again later.", 429}},
+		{name: "timeout", upstream: []http.HandlerFunc{stall}, want: Failure{"upstream_timeout", "The model provider took too long to respond.", 502}},
+		{name: "stream interrupted", upstream: []http.HandlerFunc{partial, success}, want: Failure{"upstream_stream_interrupted", "The model response stream ended before completion.", 502}},
+		{name: "declared stream failure", upstream: []http.HandlerFunc{declaredFailure}, want: Failure{"context_length_exceeded", "The conversation exceeds the model's context limit.", 502}},
+		{name: "final candidate", upstream: []http.HandlerFunc{respond(429), respond(400)}, want: Failure{"upstream_request_rejected", "The model provider rejected the request.", 400}},
 		{name: "successful fallback", upstream: []http.HandlerFunc{respond(429), success}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -114,7 +114,7 @@ func TestAgentModelFailureDiagnostics(t *testing.T) {
 					t.Fatalf("retried failure = %+v, want %+v", got, tc.want)
 				}
 			}
-			if tc.want.Code == "" && (streamErr != nil || answer != "备用回复") {
+			if tc.want.Code == "" && (streamErr != nil || answer != "\u5907\u7528\u56de\u590d") {
 				t.Fatalf("fallback reply = %q, error = %v", answer, streamErr)
 			}
 			if tc.name == "successful fallback" {

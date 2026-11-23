@@ -2,7 +2,7 @@ import {expect, test} from 'bun:test'
 import {filePreviewKind, fileTypeLabel} from './src/file-preview-types'
 import {mediaTime, waveformPeaks} from './src/file-waveform'
 
-test('按预览响应的 MIME 类型选择查看方式', () => {
+test('selects a preview based on the response MIME type', () => {
   expect(filePreviewKind('image/png')).toBe('image')
   expect(filePreviewKind('audio/ogg')).toBe('audio')
   expect(filePreviewKind('video/mp4')).toBe('video')
@@ -13,7 +13,7 @@ test('按预览响应的 MIME 类型选择查看方式', () => {
   expect(fileTypeLabel('archive.tar.gz', 'application/octet-stream')).toBe('GZ')
 })
 
-test('音频波形取各声道的绝对峰值并保留静音', () => {
+test('audio waveform uses absolute peaks across channels and preserves silence', () => {
   const samples = [new Float32Array([0.1, 0, -0.25, 0]), new Float32Array([0, -1, 0.3, 0])]
   const peaks = waveformPeaks({length: 4, numberOfChannels: 2, getChannelData: channel => samples[channel]}, 4)
   expect(peaks[0]).toBeCloseTo(0.1)

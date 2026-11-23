@@ -2,7 +2,6 @@ package auth
 
 import (
 	"context"
-	"errors"
 	"strings"
 	"time"
 
@@ -11,15 +10,16 @@ import (
 	"clara-cloud/ent/oidcidentity"
 	"clara-cloud/ent/passkey"
 	"clara-cloud/ent/session"
+	"clara-cloud/internal/apperror"
 )
 
 const securityVerificationTTL = 5 * time.Minute
 
 var (
-	ErrSecurityVerification = errors.New("请重新验证身份")
-	ErrSecurityPassword     = errors.New("当前密码不正确")
-	ErrDelegatedSession     = errors.New("代登录会话无法修改账号安全设置")
-	ErrLastLoginMethod      = errors.New("请先添加另一种可用的登录方式")
+	ErrSecurityVerification = apperror.New("security_verification_required", "Verify your identity again")
+	ErrSecurityPassword     = apperror.New("security_password_invalid", "The current password is incorrect")
+	ErrDelegatedSession     = apperror.New("delegated_session_forbidden", "A delegated session cannot change account security settings")
+	ErrLastLoginMethod      = apperror.New("last_login_method", "Add another usable sign-in method first")
 )
 
 func sessionDigest(authorization string) string {

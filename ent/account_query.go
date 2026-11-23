@@ -12,6 +12,8 @@ import (
 	"clara-cloud/ent/billingcharge"
 	"clara-cloud/ent/billingreservation"
 	"clara-cloud/ent/billingsubscription"
+	"clara-cloud/ent/calendarentry"
+	"clara-cloud/ent/calendaroperation"
 	"clara-cloud/ent/channelbinding"
 	"clara-cloud/ent/channelpairing"
 	"clara-cloud/ent/conversation"
@@ -60,6 +62,8 @@ type AccountQuery struct {
 	withBillingCharges             *BillingChargeQuery
 	withBillingReservations        *BillingReservationQuery
 	withBillingSubscriptions       *BillingSubscriptionQuery
+	withCalendarEntries            *CalendarEntryQuery
+	withCalendarOperations         *CalendarOperationQuery
 	withChannelBindings            *ChannelBindingQuery
 	withChannelPairings            *ChannelPairingQuery
 	withConversationCreateRequests *ConversationCreateRequestQuery
@@ -286,6 +290,50 @@ func (_q *AccountQuery) QueryBillingSubscriptions() *BillingSubscriptionQuery {
 			sqlgraph.From(account.Table, account.FieldID, selector),
 			sqlgraph.To(billingsubscription.Table, billingsubscription.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, account.BillingSubscriptionsTable, account.BillingSubscriptionsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryCalendarEntries chains the current query on the "calendar_entries" edge.
+func (_q *AccountQuery) QueryCalendarEntries() *CalendarEntryQuery {
+	query := (&CalendarEntryClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(account.Table, account.FieldID, selector),
+			sqlgraph.To(calendarentry.Table, calendarentry.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, account.CalendarEntriesTable, account.CalendarEntriesColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryCalendarOperations chains the current query on the "calendar_operations" edge.
+func (_q *AccountQuery) QueryCalendarOperations() *CalendarOperationQuery {
+	query := (&CalendarOperationClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(account.Table, account.FieldID, selector),
+			sqlgraph.To(calendaroperation.Table, calendaroperation.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, account.CalendarOperationsTable, account.CalendarOperationsColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -933,6 +981,8 @@ func (_q *AccountQuery) Clone() *AccountQuery {
 		withBillingCharges:             _q.withBillingCharges.Clone(),
 		withBillingReservations:        _q.withBillingReservations.Clone(),
 		withBillingSubscriptions:       _q.withBillingSubscriptions.Clone(),
+		withCalendarEntries:            _q.withCalendarEntries.Clone(),
+		withCalendarOperations:         _q.withCalendarOperations.Clone(),
 		withChannelBindings:            _q.withChannelBindings.Clone(),
 		withChannelPairings:            _q.withChannelPairings.Clone(),
 		withConversationCreateRequests: _q.withConversationCreateRequests.Clone(),
@@ -1045,6 +1095,28 @@ func (_q *AccountQuery) WithBillingSubscriptions(opts ...func(*BillingSubscripti
 		opt(query)
 	}
 	_q.withBillingSubscriptions = query
+	return _q
+}
+
+// WithCalendarEntries tells the query-builder to eager-load the nodes that are connected to
+// the "calendar_entries" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *AccountQuery) WithCalendarEntries(opts ...func(*CalendarEntryQuery)) *AccountQuery {
+	query := (&CalendarEntryClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withCalendarEntries = query
+	return _q
+}
+
+// WithCalendarOperations tells the query-builder to eager-load the nodes that are connected to
+// the "calendar_operations" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *AccountQuery) WithCalendarOperations(opts ...func(*CalendarOperationQuery)) *AccountQuery {
+	query := (&CalendarOperationClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withCalendarOperations = query
 	return _q
 }
 
@@ -1346,7 +1418,7 @@ func (_q *AccountQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Acco
 	var (
 		nodes       = []*Account{}
 		_spec       = _q.querySpec()
-		loadedTypes = [28]bool{
+		loadedTypes = [30]bool{
 			_q.withAccountPreferences != nil,
 			_q.withAPIKeys != nil,
 			_q.withAutomationRuns != nil,
@@ -1355,6 +1427,8 @@ func (_q *AccountQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Acco
 			_q.withBillingCharges != nil,
 			_q.withBillingReservations != nil,
 			_q.withBillingSubscriptions != nil,
+			_q.withCalendarEntries != nil,
+			_q.withCalendarOperations != nil,
 			_q.withChannelBindings != nil,
 			_q.withChannelPairings != nil,
 			_q.withConversationCreateRequests != nil,
@@ -1454,6 +1528,22 @@ func (_q *AccountQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Acco
 			func(n *Account) { n.Edges.BillingSubscriptions = []*BillingSubscription{} },
 			func(n *Account, e *BillingSubscription) {
 				n.Edges.BillingSubscriptions = append(n.Edges.BillingSubscriptions, e)
+			}); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withCalendarEntries; query != nil {
+		if err := _q.loadCalendarEntries(ctx, query, nodes,
+			func(n *Account) { n.Edges.CalendarEntries = []*CalendarEntry{} },
+			func(n *Account, e *CalendarEntry) { n.Edges.CalendarEntries = append(n.Edges.CalendarEntries, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withCalendarOperations; query != nil {
+		if err := _q.loadCalendarOperations(ctx, query, nodes,
+			func(n *Account) { n.Edges.CalendarOperations = []*CalendarOperation{} },
+			func(n *Account, e *CalendarOperation) {
+				n.Edges.CalendarOperations = append(n.Edges.CalendarOperations, e)
 			}); err != nil {
 			return nil, err
 		}
@@ -1822,6 +1912,66 @@ func (_q *AccountQuery) loadBillingSubscriptions(ctx context.Context, query *Bil
 	}
 	query.Where(predicate.BillingSubscription(func(s *sql.Selector) {
 		s.Where(sql.InValues(s.C(account.BillingSubscriptionsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.AccountID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "account_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *AccountQuery) loadCalendarEntries(ctx context.Context, query *CalendarEntryQuery, nodes []*Account, init func(*Account), assign func(*Account, *CalendarEntry)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*Account)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(calendarentry.FieldAccountID)
+	}
+	query.Where(predicate.CalendarEntry(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(account.CalendarEntriesColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.AccountID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "account_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *AccountQuery) loadCalendarOperations(ctx context.Context, query *CalendarOperationQuery, nodes []*Account, init func(*Account), assign func(*Account, *CalendarOperation)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*Account)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(calendaroperation.FieldAccountID)
+	}
+	query.Where(predicate.CalendarOperation(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(account.CalendarOperationsColumn), fks...))
 	}))
 	neighbors, err := query.All(ctx)
 	if err != nil {

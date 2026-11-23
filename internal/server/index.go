@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"net/http"
 
+	"clara-cloud/internal/apperror"
 	"clara-cloud/internal/blob"
 )
 
@@ -53,7 +54,7 @@ func (s *Server) indexFile(w http.ResponseWriter, r *http.Request, account strin
 		if overwrite {
 			supplied := r.Header.Get("If-Match")
 			if supplied == "" {
-				http.Error(w, "请重新加载文档后保存", http.StatusPreconditionRequired)
+				apperror.WriteHTTP(w, http.StatusPreconditionRequired, "document_revision_required", "Reload the document before saving")
 				return
 			}
 			revision, err = parseLibraryRevision(supplied)
@@ -64,7 +65,7 @@ func (s *Server) indexFile(w http.ResponseWriter, r *http.Request, account strin
 		}
 		revision, err = store.WriteStream(ctx, account, name, r.Body, 0600, false, overwrite, revision)
 		if errors.Is(err, blob.ErrVersionConflict) {
-			http.Error(w, "文档已更新，请重新加载后再保存", http.StatusPreconditionFailed)
+			apperror.WriteHTTP(w, http.StatusPreconditionFailed, "document_conflict", "The document has changed. Reload it before saving")
 			return
 		}
 		if err != nil {

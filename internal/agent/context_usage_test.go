@@ -15,7 +15,7 @@ func TestContextUsageLatestFinishedRun(t *testing.T) {
 		t.Run(fmt.Sprintf("clara=%t", clara), func(t *testing.T) {
 			s := testService(t)
 			ctx := t.Context()
-			chat, err := s.Create(ctx, "one", "用量", clara)
+			chat, err := s.Create(ctx, "one", "\u7528\u91cf", clara)
 			if err != nil {
 				t.Fatal(err)
 			}

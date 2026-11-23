@@ -22,17 +22,17 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// 普通会话消息或执行轮次的评价。
+// Feedback on an ordinary conversation message or execution turn.
 type MessageFeedback int32
 
 const (
-	// 未评价。更新时使用此值可清除评价。
+	// No feedback. Use this value to clear feedback when updating.
 	MessageFeedback_MESSAGE_FEEDBACK_UNSPECIFIED MessageFeedback = 0
-	// 正面评价。
+	// Positive feedback.
 	MessageFeedback_MESSAGE_FEEDBACK_POSITIVE MessageFeedback = 1
-	// 负面评价。
+	// Negative feedback.
 	MessageFeedback_MESSAGE_FEEDBACK_NEGATIVE MessageFeedback = 2
-	// 系统自动记录的执行错误。
+	// Execution error recorded by the service.
 	MessageFeedback_MESSAGE_FEEDBACK_EXECUTION_ERROR MessageFeedback = 3
 )
 
@@ -79,15 +79,15 @@ func (MessageFeedback) EnumDescriptor() ([]byte, []int) {
 	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{0}
 }
 
-// 创建轮次时采用的工作模式。
+// Work mode used when the turn was created.
 type TurnMode int32
 
 const (
-	// 未记录轮次模式。
+	// No recorded work mode.
 	TurnMode_TURN_MODE_UNSPECIFIED TurnMode = 0
-	// 执行模式。
+	// Execution mode.
 	TurnMode_TURN_MODE_EXECUTION TurnMode = 1
-	// 计划模式。
+	// Plan mode.
 	TurnMode_TURN_MODE_PLAN TurnMode = 2
 )
 
@@ -132,15 +132,15 @@ func (TurnMode) EnumDescriptor() ([]byte, []int) {
 	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{1}
 }
 
-// 工作区流内的时间线订阅错误类型。
+// Timeline subscription error type within the workspace stream.
 type TimelineSubscriptionCode int32
 
 const (
-	// 未指定错误类型。
+	// No error type specified.
 	TimelineSubscriptionCode_TIMELINE_SUBSCRIPTION_CODE_UNSPECIFIED TimelineSubscriptionCode = 0
-	// 事件游标过期，需要重新读取时间线。
+	// The event cursor has expired. Reload the timeline.
 	TimelineSubscriptionCode_TIMELINE_SUBSCRIPTION_CODE_CURSOR_EXPIRED TimelineSubscriptionCode = 1
-	// 会话不存在或当前账号无权访问。
+	// The conversation is missing or the current account cannot access it.
 	TimelineSubscriptionCode_TIMELINE_SUBSCRIPTION_CODE_NOT_FOUND TimelineSubscriptionCode = 2
 )
 
@@ -185,17 +185,17 @@ func (TimelineSubscriptionCode) EnumDescriptor() ([]byte, []int) {
 	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{2}
 }
 
-// 可对个人 Agent 执行的控制操作。
+// Control operations available for the personal Agent.
 type ClaraAction int32
 
 const (
-	// 未指定操作，无效。
+	// Unspecified operation. Invalid in requests.
 	ClaraAction_CLARA_ACTION_UNSPECIFIED ClaraAction = 0
-	// 暂停 个人 Agent 并停止正在运行的轮次。
+	// Pauses the personal Agent and stops any running turn.
 	ClaraAction_CLARA_ACTION_PAUSE ClaraAction = 1
-	// 恢复 个人 Agent 及其队列推进。
+	// Resumes the personal Agent and restarts queue progression.
 	ClaraAction_CLARA_ACTION_RESTART ClaraAction = 2
-	// 在工作已处理完毕后清空工作上下文，保留可见消息。
+	// Clears the working context after work has finished, preserving visible messages.
 	ClaraAction_CLARA_ACTION_RESET ClaraAction = 3
 )
 
@@ -242,50 +242,50 @@ func (ClaraAction) EnumDescriptor() ([]byte, []int) {
 	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{3}
 }
 
-// 当前账号的一项会话及其展示和运行配置。
+// A conversation on the current account, with its display and execution settings.
 type Conversation struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 会话 ID。
+	// Conversation ID.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// 当前显示标题。
+	// Current display title.
 	Title string `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
-	// 是否为账号的个人 Agent 会话。
+	// Whether this is the account's personal Agent conversation.
 	Clara bool `protobuf:"varint,3,opt,name=clara,proto3" json:"clara,omitempty"`
-	// 普通会话是否已归档。
+	// Whether the ordinary conversation is archived.
 	Archived bool `protobuf:"varint,4,opt,name=archived,proto3" json:"archived,omitempty"`
-	// 个人 Agent 是否隐藏执行详情。
+	// Whether the personal Agent hides execution details.
 	HideDetails bool `protobuf:"varint,5,opt,name=hide_details,json=hideDetails,proto3" json:"hide_details,omitempty"`
-	// 最后更新时间，Unix 毫秒。
+	// Last update time in Unix milliseconds.
 	UpdatedAt int64 `protobuf:"varint,6,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
-	// 普通会话是否启用计划模式。
+	// Whether plan mode is enabled for the ordinary conversation.
 	PlanMode bool `protobuf:"varint,7,opt,name=plan_mode,json=planMode,proto3" json:"plan_mode,omitempty"`
-	// 普通会话是否在侧栏置顶。
+	// Whether the ordinary conversation is pinned in the sidebar.
 	Pinned bool `protobuf:"varint,8,opt,name=pinned,proto3" json:"pinned,omitempty"`
-	// 会话的强调色名称。
+	// Accent color name.
 	Color string `protobuf:"bytes,9,opt,name=color,proto3" json:"color,omitempty"`
-	// 会话是否暂停。
+	// Whether the conversation is paused.
 	Paused bool `protobuf:"varint,10,opt,name=paused,proto3" json:"paused,omitempty"`
-	// 会话默认模型别名。为空时使用服务默认选择。
+	// Default model alias. Empty uses the service default.
 	ModelAlias string `protobuf:"bytes,11,opt,name=model_alias,json=modelAlias,proto3" json:"model_alias,omitempty"`
-	// 会话默认推理档位。为空时使用模型默认选择。
+	// Default reasoning effort. Empty uses the model default.
 	ReasoningEffort string `protobuf:"bytes,12,opt,name=reasoning_effort,json=reasoningEffort,proto3" json:"reasoning_effort,omitempty"`
-	// 所属项目分组的 ID。未分组时为空。
+	// Project group ID. Empty when ungrouped.
 	GroupId string `protobuf:"bytes,13,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
-	// 侧栏手动排序位置。
+	// Manual ordering position in the sidebar.
 	ManualOrder int64 `protobuf:"varint,14,opt,name=manual_order,json=manualOrder,proto3" json:"manual_order,omitempty"`
-	// 会话头像的文件路径或预设标识。
+	// Conversation avatar file path or preset ID.
 	AvatarPath string `protobuf:"bytes,15,opt,name=avatar_path,json=avatarPath,proto3" json:"avatar_path,omitempty"`
-	// 普通会话是否锁定。
+	// Whether the ordinary conversation is locked.
 	Locked bool `protobuf:"varint,17,opt,name=locked,proto3" json:"locked,omitempty"`
-	// 是否为尚未保存的临时会话。
+	// Whether this is an unsaved temporary conversation.
 	Temporary bool `protobuf:"varint,18,opt,name=temporary,proto3" json:"temporary,omitempty"`
-	// 创建分支时的原始会话 ID。
+	// Source conversation ID at the time the branch was created.
 	BranchSourceId string `protobuf:"bytes,19,opt,name=branch_source_id,json=branchSourceId,proto3" json:"branch_source_id,omitempty"`
-	// 创建分支时记录的原始会话标题。
+	// Source conversation title at the time the branch was created.
 	BranchSourceTitle string `protobuf:"bytes,20,opt,name=branch_source_title,json=branchSourceTitle,proto3" json:"branch_source_title,omitempty"`
-	// 分支中最后一条继承消息的序号。
+	// Sequence number of the last inherited message in the branch.
 	BranchAfterMessageSequence int64 `protobuf:"varint,21,opt,name=branch_after_message_sequence,json=branchAfterMessageSequence,proto3" json:"branch_after_message_sequence,omitempty"`
-	// 会话的可扩展元信息。未知字段保留，已知 context 描述默认知识空间。
+	// Extensible conversation metadata. Unknown fields are preserved. The recognized context field describes the default knowledge space.
 	Meta          *structpb.Struct `protobuf:"bytes,22,opt,name=meta,proto3" json:"meta,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -468,12 +468,12 @@ func (x *Conversation) GetMeta() *structpb.Struct {
 	return nil
 }
 
-// 消息关联的工作空间文件。
+// A workspace file associated with a message.
 type FileAttachment struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 文件的工作空间路径。
+	// Workspace path of the file.
 	Path string `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
-	// 显示给用户的文件名。
+	// File name shown to the user.
 	Name          string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -523,12 +523,12 @@ func (x *FileAttachment) GetName() string {
 	return ""
 }
 
-// 消息由其他 Agent 发出时记录的身份。
+// The recorded identity of the Agent that sent a message on behalf of another party.
 type MessageSource struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 发出消息的 Agent ID。
+	// ID of the Agent that sent the message.
 	AgentId string `protobuf:"bytes,1,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty"`
-	// 发出消息的 Agent 显示名。
+	// Display name of the Agent that sent the message.
 	Name          string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -578,35 +578,36 @@ func (x *MessageSource) GetName() string {
 	return ""
 }
 
-// 个人 Agent 收到的委派状态或结果快照。
+// A delegation status or result snapshot received by the personal Agent.
 type DelegationCallback struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 委派 ID。
+	// Delegation ID.
 	DispatchId string `protobuf:"bytes,1,opt,name=dispatch_id,json=dispatchId,proto3" json:"dispatch_id,omitempty"`
-	// 委派目标会话 ID。
+	// Destination conversation ID.
 	ConversationId string `protobuf:"bytes,2,opt,name=conversation_id,json=conversationId,proto3" json:"conversation_id,omitempty"`
-	// 委派目标的会话标题快照。
+	// Snapshot of the destination conversation title.
 	Title string `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
-	// 目标会话中处理委派的轮次 ID。
+	// ID of the turn that handled the delegation in the destination conversation.
 	TurnId string `protobuf:"bytes,4,opt,name=turn_id,json=turnId,proto3" json:"turn_id,omitempty"`
-	// 委派相关的消息 ID。
+	// Message ID associated with the delegation.
 	MessageId string `protobuf:"bytes,5,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
-	// 委派回调对应的处理状态。
+	// Processing status reported by the delegation callback.
 	Status string `protobuf:"bytes,6,opt,name=status,proto3" json:"status,omitempty"`
-	// 个人 Agent 是否已读取此回调。
+	// Whether the personal Agent has read this callback.
 	Read bool `protobuf:"varint,7,opt,name=read,proto3" json:"read,omitempty"`
-	// 委派结果文本。
+	// Delegation result text.
 	Answer string `protobuf:"bytes,8,opt,name=answer,proto3" json:"answer,omitempty"`
-	// 执行失败或结束时的错误详情。
+	// Error details from a failed or ended execution.
 	Error string `protobuf:"bytes,9,opt,name=error,proto3" json:"error,omitempty"`
-	// 委派结果关联的文件。
+	// Files associated with the delegation result.
 	Attachments []*FileAttachment `protobuf:"bytes,10,rep,name=attachments,proto3" json:"attachments,omitempty"`
-	// 委派提问在目标时间线中的事件序号。
+	// Sequence number of the delegation question in the destination timeline.
 	QuestionSequence int64 `protobuf:"varint,11,opt,name=question_sequence,json=questionSequence,proto3" json:"question_sequence,omitempty"`
-	// 编码为 JSON 字符串的待回答问题集合。
+	// Pending questions encoded as a JSON string.
 	QuestionsJson string `protobuf:"bytes,12,opt,name=questions_json,json=questionsJson,proto3" json:"questions_json,omitempty"`
-	// 委派对应的会话是否已被删除。
-	TargetDeleted bool `protobuf:"varint,13,opt,name=target_deleted,json=targetDeleted,proto3" json:"target_deleted,omitempty"`
+	// Whether the destination conversation has been deleted.
+	TargetDeleted bool         `protobuf:"varint,13,opt,name=target_deleted,json=targetDeleted,proto3" json:"target_deleted,omitempty"`
+	ErrorDetail   *ErrorDetail `protobuf:"bytes,14,opt,name=error_detail,json=errorDetail,proto3" json:"error_detail,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -732,51 +733,58 @@ func (x *DelegationCallback) GetTargetDeleted() bool {
 	return false
 }
 
-// 会话时间线中的一条可见消息及其关联信息。
+func (x *DelegationCallback) GetErrorDetail() *ErrorDetail {
+	if x != nil {
+		return x.ErrorDetail
+	}
+	return nil
+}
+
+// A visible message in the conversation timeline with its associated metadata.
 type ChatMessage struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 消息 ID，用于引用消息或提交反馈。
+	// Message ID for quoting or submitting feedback.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// 生成或处理此消息的轮次 ID。
+	// ID of the turn that generated or processed this message.
 	TurnId string `protobuf:"bytes,2,opt,name=turn_id,json=turnId,proto3" json:"turn_id,omitempty"`
-	// 消息角色，例如 user、assistant 或 callback。
+	// Message role, such as user, assistant, or callback.
 	Role string `protobuf:"bytes,3,opt,name=role,proto3" json:"role,omitempty"`
-	// 消息正文。
+	// Message body.
 	Text string `protobuf:"bytes,4,opt,name=text,proto3" json:"text,omitempty"`
-	// 被引用的消息 ID。无引用时为空。
+	// Quoted message ID. Empty when there is no quote.
 	ReplyTo string `protobuf:"bytes,5,opt,name=reply_to,json=replyTo,proto3" json:"reply_to,omitempty"`
-	// 消息创建时间，Unix 毫秒。
+	// Message creation time in Unix milliseconds.
 	CreatedAt int64 `protobuf:"varint,6,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	// 用于消息排序和分页的序号。
+	// Sequence number for ordering and paginating messages.
 	Sequence int64 `protobuf:"varint,7,opt,name=sequence,proto3" json:"sequence,omitempty"`
-	// 兼容旧客户端的负面反馈标记。
+	// Negative feedback flag for compatibility with older clients.
 	Disliked bool `protobuf:"varint,9,opt,name=disliked,proto3" json:"disliked,omitempty"`
-	// 此消息包含的计划提案。普通消息省略。
+	// Plan proposal included in this message. Omitted for ordinary messages.
 	Proposal *ProposedPlan `protobuf:"bytes,10,opt,name=proposal,proto3" json:"proposal,omitempty"`
-	// 关联外部渠道或 Web 界面的标识。
+	// ID of the associated external channel or web UI.
 	ChannelId string `protobuf:"bytes,11,opt,name=channel_id,json=channelId,proto3" json:"channel_id,omitempty"`
-	// 渠道的显示名称。
+	// Channel display name.
 	ChannelLabel string `protobuf:"bytes,12,opt,name=channel_label,json=channelLabel,proto3" json:"channel_label,omitempty"`
-	// 消息的外部渠道投递状态。
+	// Delivery status on the external channel.
 	DeliveryState string `protobuf:"bytes,13,opt,name=delivery_state,json=deliveryState,proto3" json:"delivery_state,omitempty"`
-	// 代发消息的 Agent 身份。
+	// Identity of the Agent that sent the message on another party's behalf.
 	Source *MessageSource `protobuf:"bytes,14,opt,name=source,proto3" json:"source,omitempty"`
-	// 从委派目标收到的状态或结果快照。
+	// Status or result snapshot received from a delegation destination.
 	Callback *DelegationCallback `protobuf:"bytes,15,opt,name=callback,proto3" json:"callback,omitempty"`
-	// 回复待回答问题时引用的问题文字。
+	// Text of the question quoted when answering a pending question.
 	QuestionQuote string `protobuf:"bytes,16,opt,name=question_quote,json=questionQuote,proto3" json:"question_quote,omitempty"`
-	// 当前的消息反馈。
+	// Current message feedback.
 	Feedback MessageFeedback `protobuf:"varint,17,opt,name=feedback,proto3,enum=clara.v1.MessageFeedback" json:"feedback,omitempty"`
-	// 反馈版本，可用于识别较新的变更。
+	// Feedback version for identifying newer updates.
 	FeedbackRevision    int64                 `protobuf:"varint,18,opt,name=feedback_revision,json=feedbackRevision,proto3" json:"feedback_revision,omitempty"`
 	KnowledgeReferences []*KnowledgeReference `protobuf:"bytes,19,rep,name=knowledge_references,json=knowledgeReferences,proto3" json:"knowledge_references,omitempty"`
-	// 提交时冻结的知识空间和页面上下文。
+	// Knowledge space and page context captured at submission.
 	KnowledgeContext *KnowledgeReference `protobuf:"bytes,20,opt,name=knowledge_context,json=knowledgeContext,proto3" json:"knowledge_context,omitempty"`
-	// 独立文件消息的内容。正文消息省略。
+	// Contents of a standalone file message. Omitted for text messages.
 	Attachment *FileAttachment `protobuf:"bytes,21,opt,name=attachment,proto3" json:"attachment,omitempty"`
-	// 本次发送首条消息的 ID。文件消息仍可通过自身 ID 引用。
+	// ID of the first message in this submission. Each file message still has its own referenceable ID.
 	SendKey string `protobuf:"bytes,22,opt,name=send_key,json=sendKey,proto3" json:"send_key,omitempty"`
-	// 此条已保存的助手正文可发起朗读。
+	// Whether speech playback can be requested for this saved assistant message.
 	SpeechEligible bool `protobuf:"varint,23,opt,name=speech_eligible,json=speechEligible,proto3" json:"speech_eligible,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
@@ -966,14 +974,14 @@ func (x *ChatMessage) GetSpeechEligible() bool {
 	return false
 }
 
-// 从模型回复中提取的计划及其上下文。
+// A plan extracted from a model reply, with its surrounding text.
 type ProposedPlan struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 计划正文，使用 Markdown。
+	// Plan body in Markdown.
 	Markdown string `protobuf:"bytes,1,opt,name=markdown,proto3" json:"markdown,omitempty"`
-	// 消息在计划之前的内容。
+	// Message text before the plan.
 	Before string `protobuf:"bytes,2,opt,name=before,proto3" json:"before,omitempty"`
-	// 消息在计划之后的内容。
+	// Message text after the plan.
 	After         string `protobuf:"bytes,3,opt,name=after,proto3" json:"after,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1030,23 +1038,24 @@ func (x *ProposedPlan) GetAfter() string {
 	return ""
 }
 
-// 一次会话执行的状态及起止信息。
+// Status and timing of a conversation turn.
 type Turn struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 轮次 ID。
+	// Turn ID.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// 轮次状态，例如 queued、running、stopping、completed、failed、stopped 或 interrupted。
+	// Turn status, such as queued, running, stopping, completed, failed, stopped, or interrupted.
 	State string `protobuf:"bytes,2,opt,name=state,proto3" json:"state,omitempty"`
-	// 执行失败或中断时的说明。
+	// Details of a failed or interrupted turn.
 	Error string `protobuf:"bytes,3,opt,name=error,proto3" json:"error,omitempty"`
-	// 是否需要用户核对中断的外部操作并确认。
+	// Whether the user must review and confirm an interrupted external operation.
 	RequiresConfirmation bool `protobuf:"varint,4,opt,name=requires_confirmation,json=requiresConfirmation,proto3" json:"requires_confirmation,omitempty"`
-	// 此轮次采用的工作模式。
+	// Work mode used for this turn.
 	Mode TurnMode `protobuf:"varint,5,opt,name=mode,proto3,enum=clara.v1.TurnMode" json:"mode,omitempty"`
-	// 轮次创建排队的时间，Unix 毫秒。
+	// Time the turn was created and queued, in Unix milliseconds.
 	StartedAt int64 `protobuf:"varint,6,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
-	// 结束时间，Unix 毫秒。尚未结束时为 0。
-	FinishedAt    int64 `protobuf:"varint,7,opt,name=finished_at,json=finishedAt,proto3" json:"finished_at,omitempty"`
+	// End time in Unix milliseconds. Zero until the turn ends.
+	FinishedAt    int64        `protobuf:"varint,7,opt,name=finished_at,json=finishedAt,proto3" json:"finished_at,omitempty"`
+	ErrorDetail   *ErrorDetail `protobuf:"bytes,8,opt,name=error_detail,json=errorDetail,proto3" json:"error_detail,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1130,18 +1139,25 @@ func (x *Turn) GetFinishedAt() int64 {
 	return 0
 }
 
-// 时间线中一次工具调用的概要。
+func (x *Turn) GetErrorDetail() *ErrorDetail {
+	if x != nil {
+		return x.ErrorDetail
+	}
+	return nil
+}
+
+// Summary of a tool call in the timeline.
 type ToolActivity struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 工具调用起始事件的序号，可用来查询详情。
+	// Sequence number of the event that started the tool call, for looking up details.
 	CallSequence int64 `protobuf:"varint,1,opt,name=call_sequence,json=callSequence,proto3" json:"call_sequence,omitempty"`
-	// 工具名。
+	// Tool name.
 	Name string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	// 工具活动类别。
+	// Tool activity category.
 	Category string `protobuf:"bytes,3,opt,name=category,proto3" json:"category,omitempty"`
-	// 供界面显示的调用摘要。
+	// Tool call summary for display.
 	Label string `protobuf:"bytes,4,opt,name=label,proto3" json:"label,omitempty"`
-	// 工具调用状态。
+	// Tool call status.
 	Status        string `protobuf:"bytes,5,opt,name=status,proto3" json:"status,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1212,18 +1228,18 @@ func (x *ToolActivity) GetStatus() string {
 	return ""
 }
 
-// 会话时间线中的一条事件。事件序号与消息序号独立。
+// A conversation timeline event. Event sequence numbers are independent of message sequence numbers.
 type Event struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 用于事件排序和流式续接的序号。
+	// Sequence number for event ordering and resuming a stream.
 	Sequence int64 `protobuf:"varint,1,opt,name=sequence,proto3" json:"sequence,omitempty"`
-	// 关联的轮次 ID。会话级事件可为空。
+	// Associated turn ID. May be empty for conversation-level events.
 	TurnId string `protobuf:"bytes,2,opt,name=turn_id,json=turnId,proto3" json:"turn_id,omitempty"`
-	// 事件类型，例如 state、tool.call 或 tool.result。
+	// Event type, such as state, tool.call, or tool.result.
 	Kind string `protobuf:"bytes,3,opt,name=kind,proto3" json:"kind,omitempty"`
-	// 由事件类型定义的文本或编码为字符串的事件数据。
+	// Event text or string-encoded event data, as defined by the event type.
 	Text string `protobuf:"bytes,4,opt,name=text,proto3" json:"text,omitempty"`
-	// 工具调用或结果事件的结构化摘要。
+	// Structured summary of a tool call or result.
 	Tool          *ToolActivity `protobuf:"bytes,5,opt,name=tool,proto3" json:"tool,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1294,14 +1310,14 @@ func (x *Event) GetTool() *ToolActivity {
 	return nil
 }
 
-// 一条消息搜索结果。
+// A message search result.
 type SearchHit struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 命中消息所属的会话 ID。
+	// Conversation ID of the matching message.
 	ConversationId string `protobuf:"bytes,1,opt,name=conversation_id,json=conversationId,proto3" json:"conversation_id,omitempty"`
-	// 命中会话的当前标题。
+	// Current title of the matching conversation.
 	Title string `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
-	// 命中的消息。
+	// Matching message.
 	Message       *ChatMessage `protobuf:"bytes,3,opt,name=message,proto3" json:"message,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1358,7 +1374,7 @@ func (x *SearchHit) GetMessage() *ChatMessage {
 	return nil
 }
 
-// 列出当前账号的持久会话。
+// Lists the current account's persistent conversations.
 type ListConversationsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -1395,10 +1411,10 @@ func (*ListConversationsRequest) Descriptor() ([]byte, []int) {
 	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{10}
 }
 
-// 当前账号的会话列表。
+// Persistent conversations on the current account.
 type ListConversationsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 包含普通会话和已初始化的个人 Agent。按置顶和最近更新时间排列。
+	// Includes ordinary conversations and any initialized personal Agent conversation. Sorted by pin status and most recent update.
 	Conversations []*Conversation `protobuf:"bytes,1,rep,name=conversations,proto3" json:"conversations,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1441,27 +1457,28 @@ func (x *ListConversationsResponse) GetConversations() []*Conversation {
 	return nil
 }
 
-// 侧栏展示所需的会话执行、未读和标题摘要。
+// Conversation activity, unread progress, and title summary for the sidebar.
 type ConversationActivity struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 会话 ID。
+	// Conversation ID.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// 当前执行状态。没有活动轮次时可为空。
+	// Current execution status. May be empty when no turn is active.
 	State string `protobuf:"bytes,2,opt,name=state,proto3" json:"state,omitempty"`
-	// 最近一条可用于未读提示的回复序号。
+	// Sequence number of the most recent reply eligible for an unread indicator.
 	LatestReplySequence int64 `protobuf:"varint,3,opt,name=latest_reply_sequence,json=latestReplySequence,proto3" json:"latest_reply_sequence,omitempty"`
-	// 已记录的已读回复序号。
+	// Saved read-through reply sequence number.
 	ReadSequence int64 `protobuf:"varint,4,opt,name=read_sequence,json=readSequence,proto3" json:"read_sequence,omitempty"`
-	// 最近回复的文字预览。
+	// Text preview of the most recent reply.
 	Preview string `protobuf:"bytes,5,opt,name=preview,proto3" json:"preview,omitempty"`
-	// 会话当前是否锁定。
+	// Whether the conversation is currently locked.
 	Locked bool `protobuf:"varint,6,opt,name=locked,proto3" json:"locked,omitempty"`
-	// 当前显示的会话标题。
+	// Current conversation display title.
 	Title string `protobuf:"bytes,7,opt,name=title,proto3" json:"title,omitempty"`
-	// 是否正在等待自动生成标题。
-	TitlePending  bool `protobuf:"varint,8,opt,name=title_pending,json=titlePending,proto3" json:"title_pending,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// Whether automatic title generation is pending.
+	TitlePending        bool `protobuf:"varint,8,opt,name=title_pending,json=titlePending,proto3" json:"title_pending,omitempty"`
+	PreviewIsAttachment bool `protobuf:"varint,9,opt,name=preview_is_attachment,json=previewIsAttachment,proto3" json:"preview_is_attachment,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *ConversationActivity) Reset() {
@@ -1550,7 +1567,14 @@ func (x *ConversationActivity) GetTitlePending() bool {
 	return false
 }
 
-// 查询当前账号的持久会话活动。
+func (x *ConversationActivity) GetPreviewIsAttachment() bool {
+	if x != nil {
+		return x.PreviewIsAttachment
+	}
+	return false
+}
+
+// Gets activity for the current account's persistent conversations.
 type ListConversationActivityRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -1587,10 +1611,10 @@ func (*ListConversationActivityRequest) Descriptor() ([]byte, []int) {
 	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{13}
 }
 
-// 执行状态、未读进度和预览摘要列表。
+// Execution status, unread progress, and preview summaries.
 type ListConversationActivityResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 当前账号各持久会话的活动摘要。
+	// Activity summaries for the current account's persistent conversations.
 	Activities    []*ConversationActivity `protobuf:"bytes,1,rep,name=activities,proto3" json:"activities,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1633,12 +1657,12 @@ func (x *ListConversationActivityResponse) GetActivities() []*ConversationActivi
 	return nil
 }
 
-// 订阅会话工作区状态，并可同时续接一个会话的时间线。
+// Subscribes to conversation workspace updates, with the option to resume one conversation timeline.
 type WatchConversationWorkspaceRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 要订阅时间线的会话 ID。留空时只跟踪工作区。
+	// ID of the conversation whose timeline to subscribe to. Empty subscribes to the workspace only.
 	ConversationId string `protobuf:"bytes,1,opt,name=conversation_id,json=conversationId,proto3" json:"conversation_id,omitempty"`
-	// 时间线事件的排除游标。可以使用最近读取的时间线 cursor。
+	// Exclusive timeline event cursor. Use the cursor from the latest timeline read.
 	TimelineAfter int64 `protobuf:"varint,2,opt,name=timeline_after,json=timelineAfter,proto3" json:"timeline_after,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1688,12 +1712,12 @@ func (x *WatchConversationWorkspaceRequest) GetTimelineAfter() int64 {
 	return 0
 }
 
-// 工作区内一项会话及其活动摘要。
+// A conversation in the workspace and its activity summary.
 type ConversationWorkspaceEntry struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 会话资料。
+	// Conversation details.
 	Conversation *Conversation `protobuf:"bytes,1,opt,name=conversation,proto3" json:"conversation,omitempty"`
-	// 执行和未读状态摘要。
+	// Execution and unread status summary.
 	Activity      *ConversationActivity `protobuf:"bytes,2,opt,name=activity,proto3" json:"activity,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1743,12 +1767,12 @@ func (x *ConversationWorkspaceEntry) GetActivity() *ConversationActivity {
 	return nil
 }
 
-// 工作区快照或变更携带的侧栏显示设置。
+// Sidebar display settings sent with a workspace snapshot or update.
 type ConversationWorkspaceSidebarSettings struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 已保存的侧栏显示偏好。未保存时省略。
+	// Saved sidebar display preferences. Omitted if never saved.
 	Settings *SidebarSettings `protobuf:"bytes,1,opt,name=settings,proto3" json:"settings,omitempty"`
-	// 侧栏显示偏好的版本。
+	// Sidebar display preferences version.
 	Version       int64 `protobuf:"varint,2,opt,name=version,proto3" json:"version,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1798,14 +1822,14 @@ func (x *ConversationWorkspaceSidebarSettings) GetVersion() int64 {
 	return 0
 }
 
-// 工作区订阅的完整初始状态。
+// Full initial state for a workspace subscription.
 type ConversationWorkspaceSnapshot struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 当前账号的会话和活动列表。
+	// Conversations and their activity on the current account.
 	Entries []*ConversationWorkspaceEntry `protobuf:"bytes,1,rep,name=entries,proto3" json:"entries,omitempty"`
-	// 当前侧栏分组及其版本。
+	// Current sidebar groups and their version.
 	Sidebar *SidebarState `protobuf:"bytes,2,opt,name=sidebar,proto3" json:"sidebar,omitempty"`
-	// 当前已保存的侧栏显示设置及其版本。
+	// Currently saved sidebar display settings and their version.
 	SidebarSettings *ConversationWorkspaceSidebarSettings `protobuf:"bytes,3,opt,name=sidebar_settings,json=sidebarSettings,proto3" json:"sidebar_settings,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
@@ -1862,16 +1886,16 @@ func (x *ConversationWorkspaceSnapshot) GetSidebarSettings() *ConversationWorksp
 	return nil
 }
 
-// 对上次工作区状态的增量更新。
+// Incremental update to the previous workspace state.
 type ConversationWorkspaceChanges struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 新增或更新的完整会话条目。
+	// Complete entries for new or updated conversations.
 	Upserts []*ConversationWorkspaceEntry `protobuf:"bytes,1,rep,name=upserts,proto3" json:"upserts,omitempty"`
-	// 已移出列表的会话 ID。
+	// IDs of conversations removed from the list.
 	RemovedIds []string `protobuf:"bytes,2,rep,name=removed_ids,json=removedIds,proto3" json:"removed_ids,omitempty"`
-	// 变更后的分组状态。没有分组变更时省略。
+	// Updated group state. Omitted when groups are unchanged.
 	Sidebar *SidebarState `protobuf:"bytes,3,opt,name=sidebar,proto3" json:"sidebar,omitempty"`
-	// 变更后的侧栏显示偏好。没有对应变更时省略。
+	// Updated sidebar display preferences. Omitted when preferences are unchanged.
 	SidebarSettings *ConversationWorkspaceSidebarSettings `protobuf:"bytes,4,opt,name=sidebar_settings,json=sidebarSettings,proto3" json:"sidebar_settings,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
@@ -1935,10 +1959,10 @@ func (x *ConversationWorkspaceChanges) GetSidebarSettings() *ConversationWorkspa
 	return nil
 }
 
-// 工作区流内报告的时间线错误。工作区订阅继续。
+// A timeline error reported within the workspace stream. The workspace subscription continues.
 type TimelineSubscriptionError struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 结束时间线订阅的原因。
+	// Reason the timeline subscription ended.
 	Code          TimelineSubscriptionCode `protobuf:"varint,1,opt,name=code,proto3,enum=clara.v1.TimelineSubscriptionCode" json:"code,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1981,10 +2005,10 @@ func (x *TimelineSubscriptionError) GetCode() TimelineSubscriptionCode {
 	return TimelineSubscriptionCode_TIMELINE_SUBSCRIPTION_CODE_UNSPECIFIED
 }
 
-// 工作区订阅中的快照、增量、时间线数据或心跳。
+// A snapshot, incremental update, timeline event, or heartbeat in a workspace subscription.
 type WatchConversationWorkspaceResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 单帧携带的一种更新。心跳帧未设置此值。
+	// The kind of update carried by the frame. Omitted in heartbeat frames.
 	//
 	// Types that are valid to be assigned to Update:
 	//
@@ -2075,22 +2099,22 @@ type isWatchConversationWorkspaceResponse_Update interface {
 }
 
 type WatchConversationWorkspaceResponse_Snapshot struct {
-	// 建立订阅时发送的完整工作区状态。
+	// Full workspace state sent when the subscription starts.
 	Snapshot *ConversationWorkspaceSnapshot `protobuf:"bytes,1,opt,name=snapshot,proto3,oneof"`
 }
 
 type WatchConversationWorkspaceResponse_Changes struct {
-	// 对上个工作区状态的增量。
+	// Incremental update to the previous workspace state.
 	Changes *ConversationWorkspaceChanges `protobuf:"bytes,2,opt,name=changes,proto3,oneof"`
 }
 
 type WatchConversationWorkspaceResponse_TimelineEvent struct {
-	// 所订阅会话的一个时间线事件。
+	// A timeline event from the subscribed conversation.
 	TimelineEvent *Event `protobuf:"bytes,3,opt,name=timeline_event,json=timelineEvent,proto3,oneof"`
 }
 
 type WatchConversationWorkspaceResponse_TimelineError struct {
-	// 时间线订阅错误。后续仍可接收工作区更新。
+	// Timeline subscription error. Subsequent workspace updates can still arrive.
 	TimelineError *TimelineSubscriptionError `protobuf:"bytes,4,opt,name=timeline_error,json=timelineError,proto3,oneof"`
 }
 
@@ -2104,12 +2128,12 @@ func (*WatchConversationWorkspaceResponse_TimelineEvent) isWatchConversationWork
 func (*WatchConversationWorkspaceResponse_TimelineError) isWatchConversationWorkspaceResponse_Update() {
 }
 
-// 推进会话的已读回复游标。
+// Advances a conversation's read-through reply cursor.
 type MarkConversationReadRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 目标会话 ID。
+	// Target conversation ID.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// 同一会话中可报告为已读的助手回复序号，包含该条回复。
+	// Inclusive sequence number of the assistant reply to mark as read in this conversation.
 	ThroughMessageSequence int64 `protobuf:"varint,2,opt,name=through_message_sequence,json=throughMessageSequence,proto3" json:"through_message_sequence,omitempty"`
 	unknownFields          protoimpl.UnknownFields
 	sizeCache              protoimpl.SizeCache
@@ -2159,10 +2183,10 @@ func (x *MarkConversationReadRequest) GetThroughMessageSequence() int64 {
 	return 0
 }
 
-// 更新后的已读进度。
+// Updated read progress.
 type MarkConversationReadResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 当前已读序号。重复报告更早的消息不会降低它。
+	// Current read-through sequence number. Reporting an older message again leaves it unchanged.
 	ReadSequence  int64 `protobuf:"varint,1,opt,name=read_sequence,json=readSequence,proto3" json:"read_sequence,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2205,12 +2229,12 @@ func (x *MarkConversationReadResponse) GetReadSequence() int64 {
 	return 0
 }
 
-// 设置指定普通会话的锁定状态。
+// Sets the lock state of an ordinary conversation.
 type SetConversationLockedRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 普通会话 ID。
+	// Ordinary conversation ID.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// 为真时锁定，为假时解锁。
+	// True locks the conversation. False unlocks it.
 	Locked        bool `protobuf:"varint,2,opt,name=locked,proto3" json:"locked,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2260,10 +2284,10 @@ func (x *SetConversationLockedRequest) GetLocked() bool {
 	return false
 }
 
-// 保存锁定状态后的会话。
+// Conversation after saving its lock state.
 type SetConversationLockedResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 更新后的会话资料。
+	// Updated conversation details.
 	Conversation  *Conversation `protobuf:"bytes,1,opt,name=conversation,proto3" json:"conversation,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2306,21 +2330,23 @@ func (x *SetConversationLockedResponse) GetConversation() *Conversation {
 	return nil
 }
 
-// 创建普通会话，或取得当前账号唯一的个人 Agent 会话。
+// Creates an ordinary conversation or gets the current account's sole personal Agent conversation.
 type CreateConversationRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 初始标题。普通会话留空时先使用默认标题，再从对话生成标题。
+	// Initial title. An ordinary conversation with no title starts with the default, then gets a title generated from its content.
 	Title string `protobuf:"bytes,1,opt,name=title,proto3" json:"title,omitempty"`
-	// 为真时取得或创建个人 Agent，不可同时指定项目、幂等键或临时状态。
+	// True gets or creates the personal Agent conversation. Omit the project, idempotency key, and temporary state.
 	Clara bool `protobuf:"varint,2,opt,name=clara,proto3" json:"clara,omitempty"`
-	// 普通会话的项目分组 ID。留空时不分组。
+	// Project group ID for an ordinary conversation. Empty leaves it ungrouped.
 	ProjectId string `protobuf:"bytes,3,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
-	// 普通会话创建的幂等键。重试同一次创建时复用。
+	// Idempotency key for creating an ordinary conversation. Reuse it when retrying the same creation.
 	RequestId string `protobuf:"bytes,4,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
-	// 是否创建临时普通会话。临时会话不能放入项目分组。
+	// Whether to create a temporary ordinary conversation. Temporary conversations cannot belong to projects.
 	Temporary bool `protobuf:"varint,5,opt,name=temporary,proto3" json:"temporary,omitempty"`
-	// 初始元信息，参与创建幂等比较。
-	Meta          *structpb.Struct `protobuf:"bytes,6,opt,name=meta,proto3" json:"meta,omitempty"`
+	// Initial metadata, included in idempotency comparisons on creation.
+	Meta *structpb.Struct `protobuf:"bytes,6,opt,name=meta,proto3" json:"meta,omitempty"`
+	// Display title until the automatic title is generated. Ignored when title is set.
+	FallbackTitle string `protobuf:"bytes,7,opt,name=fallback_title,json=fallbackTitle,proto3" json:"fallback_title,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2397,10 +2423,17 @@ func (x *CreateConversationRequest) GetMeta() *structpb.Struct {
 	return nil
 }
 
-// 会话创建或常驻会话获取结果。
+func (x *CreateConversationRequest) GetFallbackTitle() string {
+	if x != nil {
+		return x.FallbackTitle
+	}
+	return ""
+}
+
+// Result of creating a conversation or getting the existing personal Agent conversation.
 type CreateConversationResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 新建或已经存在的会话。
+	// Newly created or existing conversation.
 	Conversation  *Conversation `protobuf:"bytes,1,opt,name=conversation,proto3" json:"conversation,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2443,10 +2476,10 @@ func (x *CreateConversationResponse) GetConversation() *Conversation {
 	return nil
 }
 
-// 将临时普通会话保存为持久会话。
+// Saves a temporary ordinary conversation as a persistent conversation.
 type SaveTemporaryConversationRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 要保存的临时会话 ID。
+	// ID of the temporary conversation to save.
 	Id            string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2489,10 +2522,10 @@ func (x *SaveTemporaryConversationRequest) GetId() string {
 	return ""
 }
 
-// 临时会话保存结果。
+// Result of saving a temporary conversation.
 type SaveTemporaryConversationResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 保存后的会话资料。
+	// Saved conversation details.
 	Conversation  *Conversation `protobuf:"bytes,1,opt,name=conversation,proto3" json:"conversation,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2535,10 +2568,10 @@ func (x *SaveTemporaryConversationResponse) GetConversation() *Conversation {
 	return nil
 }
 
-// 丢弃临时普通会话。
+// Discards a temporary ordinary conversation.
 type DiscardTemporaryConversationRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 要丢弃的临时会话 ID。
+	// ID of the temporary conversation to discard.
 	Id            string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2581,7 +2614,7 @@ func (x *DiscardTemporaryConversationRequest) GetId() string {
 	return ""
 }
 
-// 临时会话已丢弃。
+// Confirms that the temporary conversation was discarded.
 type DiscardTemporaryConversationResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -2618,18 +2651,18 @@ func (*DiscardTemporaryConversationResponse) Descriptor() ([]byte, []int) {
 	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{31}
 }
 
-// 更新会话名、普通会话归档状态或个人 Agent 详情显示设置。
+// Updates the title, an ordinary conversation's archive status, or the personal Agent's execution detail setting.
 type UpdateConversationRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 要更新的会话 ID。
+	// ID of the conversation to update.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// 新标题。省略时保留原值，显式提供时不得为空。
+	// New title. Omit to keep the existing title. A supplied title must be nonempty.
 	Title *string `protobuf:"bytes,2,opt,name=title,proto3,oneof" json:"title,omitempty"`
-	// 是否归档普通会话。省略时保留原值。
+	// Whether the ordinary conversation is archived. Omit to keep the existing value.
 	Archived *bool `protobuf:"varint,3,opt,name=archived,proto3,oneof" json:"archived,omitempty"`
-	// 是否隐藏个人 Agent 的执行详情。省略时保留原值。
+	// Whether the personal Agent hides execution details. Omit to keep the existing value.
 	HideDetails *bool `protobuf:"varint,4,opt,name=hide_details,json=hideDetails,proto3,oneof" json:"hide_details,omitempty"`
-	// JSON Merge Patch：对象递归合并，null 删除字段，数组整体替换。
+	// JSON Merge Patch. Objects merge recursively, null removes a field, and arrays are replaced in full.
 	MetaPatch     *structpb.Struct `protobuf:"bytes,5,opt,name=meta_patch,json=metaPatch,proto3" json:"meta_patch,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2700,10 +2733,10 @@ func (x *UpdateConversationRequest) GetMetaPatch() *structpb.Struct {
 	return nil
 }
 
-// 更新指定字段后的会话。
+// Conversation after updating the specified fields.
 type UpdateConversationResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 更新后的会话资料。
+	// Updated conversation details.
 	Conversation  *Conversation `protobuf:"bytes,1,opt,name=conversation,proto3" json:"conversation,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2746,12 +2779,12 @@ func (x *UpdateConversationResponse) GetConversation() *Conversation {
 	return nil
 }
 
-// 删除普通会话。
+// Deletes an ordinary conversation.
 type DeleteConversationRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 要删除的普通会话 ID。
+	// ID of the ordinary conversation to delete.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// 同时将此会话的文件移入回收站。显式提供时记住选项。
+	// Whether to move this conversation's files to the trash as well. A supplied value is remembered.
 	DeleteFiles   *bool `protobuf:"varint,2,opt,name=delete_files,json=deleteFiles,proto3,oneof" json:"delete_files,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2801,7 +2834,7 @@ func (x *DeleteConversationRequest) GetDeleteFiles() bool {
 	return false
 }
 
-// 会话已删除。
+// Confirms that the conversation was deleted.
 type DeleteConversationResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -2838,14 +2871,14 @@ func (*DeleteConversationResponse) Descriptor() ([]byte, []int) {
 	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{35}
 }
 
-// 用消息序号指定会话消息页。返回的事件 cursor 用于另行订阅。
+// Selects a conversation message page using sequence numbers. Use the returned event cursor to subscribe separately.
 type GetTimelineRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 目标会话 ID。
+	// Target conversation ID.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// 消息序号的排除下界。为 0 时不设下界。
+	// Exclusive lower bound for message sequence numbers. Zero sets no lower bound.
 	After int64 `protobuf:"varint,2,opt,name=after,proto3" json:"after,omitempty"`
-	// 消息序号的排除上界。为 0 时不设上界。
+	// Exclusive upper bound for message sequence numbers. Zero sets no upper bound.
 	Before        int64 `protobuf:"varint,3,opt,name=before,proto3" json:"before,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2902,40 +2935,40 @@ func (x *GetTimelineRequest) GetBefore() int64 {
 	return 0
 }
 
-// 会话消息页、关联执行数据和当前状态。
+// A conversation message page with associated turn data and current state.
 type GetTimelineResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 当前范围内最新的至多 50 条消息，按消息序号升序排列。
+	// Up to the 50 newest messages in the requested range, in ascending sequence order.
 	Messages []*ChatMessage `protobuf:"bytes,1,rep,name=messages,proto3" json:"messages,omitempty"`
-	// 当前消息页关联的轮次，最新页也包含活动轮次。
+	// Turns associated with this page. The newest page also includes active turns.
 	Turns []*Turn `protobuf:"bytes,2,rep,name=turns,proto3" json:"turns,omitempty"`
-	// 当前时间线事件游标，用于续接事件流。
+	// Current timeline event cursor for resuming the event stream.
 	Cursor int64 `protobuf:"varint,3,opt,name=cursor,proto3" json:"cursor,omitempty"`
-	// 当前轮次相关的执行过程事件。
+	// Execution events from the returned turns.
 	Process []*Event `protobuf:"bytes,4,rep,name=process,proto3" json:"process,omitempty"`
-	// 当前页最早消息之前是否还有更早的消息。
+	// Whether older messages precede the earliest message in this page.
 	HasOlder bool `protobuf:"varint,5,opt,name=has_older,json=hasOlder,proto3" json:"has_older,omitempty"`
-	// 普通会话当前是否启用计划模式。
+	// Whether plan mode is currently enabled for the ordinary conversation.
 	PlanMode bool `protobuf:"varint,6,opt,name=plan_mode,json=planMode,proto3" json:"plan_mode,omitempty"`
-	// 当前等待队列及其版本。
+	// Current queue and its version.
 	Queue *MessageQueue `protobuf:"bytes,7,opt,name=queue,proto3" json:"queue,omitempty"`
-	// 当前范围相关的上下文折叠或压缩操作。
+	// Context folding or compression operations associated with this range.
 	ContextOperations []*ContextOperation `protobuf:"bytes,8,rep,name=context_operations,json=contextOperations,proto3" json:"context_operations,omitempty"`
-	// 当前会话标题。
+	// Current conversation title.
 	Title string `protobuf:"bytes,9,opt,name=title,proto3" json:"title,omitempty"`
-	// 是否正在等待自动生成标题。
+	// Whether automatic title generation is pending.
 	TitlePending bool `protobuf:"varint,10,opt,name=title_pending,json=titlePending,proto3" json:"title_pending,omitempty"`
-	// 普通会话最新页中的待答问题事件。
+	// Pending question events in the newest page of an ordinary conversation.
 	PendingQuestions []*Event `protobuf:"bytes,11,rep,name=pending_questions,json=pendingQuestions,proto3" json:"pending_questions,omitempty"`
-	// 当前可重试的轮次 ID。使用此值时无需 retry_message_id。
+	// ID of the turn that can currently be retried. Omit retry_message_id when using this value.
 	RetryTurnId string `protobuf:"bytes,12,opt,name=retry_turn_id,json=retryTurnId,proto3" json:"retry_turn_id,omitempty"`
-	// 当前可重试的回复消息 ID。使用此值时无需 retry_turn_id。
+	// ID of the reply that can currently be retried. Omit retry_turn_id when using this value.
 	RetryMessageId string `protobuf:"bytes,13,opt,name=retry_message_id,json=retryMessageId,proto3" json:"retry_message_id,omitempty"`
-	// 最近一次重新生成答复的时间线事件序号。
+	// Sequence number of the most recent reply regeneration event in the timeline.
 	TimelineRevision int64 `protobuf:"varint,14,opt,name=timeline_revision,json=timelineRevision,proto3" json:"timeline_revision,omitempty"`
-	// 支持正文解析 attachment: 链接的轮次文件索引。
+	// Turn file index used to resolve attachment: links in message text.
 	TurnFiles []*TurnFiles `protobuf:"bytes,15,rep,name=turn_files,json=turnFiles,proto3" json:"turn_files,omitempty"`
-	// 分支中最后一条继承消息的序号。非分支或无继承消息时为 0。
+	// Sequence number of the last inherited message in the branch. Zero for non-branches or branches without inherited messages.
 	BranchAfterMessageSequence int64 `protobuf:"varint,16,opt,name=branch_after_message_sequence,json=branchAfterMessageSequence,proto3" json:"branch_after_message_sequence,omitempty"`
 	unknownFields              protoimpl.UnknownFields
 	sizeCache                  protoimpl.SizeCache
@@ -3083,14 +3116,14 @@ func (x *GetTimelineResponse) GetBranchAfterMessageSequence() int64 {
 	return 0
 }
 
-// 供正文链接查找的轮次文件消息。每条文件消息独立显示。
+// Turn file messages used to resolve links in message text. Each file message is displayed separately.
 type TurnFiles struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 文件消息组的稳定标识。
+	// Stable ID of the file message group.
 	GroupId string `protobuf:"bytes,1,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
-	// 文件组包含的消息。
+	// Messages in the file group.
 	Messages []*ChatMessage `protobuf:"bytes,2,rep,name=messages,proto3" json:"messages,omitempty"`
-	// 文件组包含的消息 ID。
+	// Message IDs in the file group.
 	MessageIds    []string `protobuf:"bytes,3,rep,name=message_ids,json=messageIds,proto3" json:"message_ids,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3147,24 +3180,24 @@ func (x *TurnFiles) GetMessageIds() []string {
 	return nil
 }
 
-// 会话工作上下文的一次折叠或压缩操作。
+// A folding or compression operation on a conversation's working context.
 type ContextOperation struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 操作 ID，可用于请求停止。
+	// Operation ID for requesting a stop.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// 对应的时间线事件序号。
+	// Sequence number of the corresponding timeline event.
 	Sequence int64 `protobuf:"varint,2,opt,name=sequence,proto3" json:"sequence,omitempty"`
-	// 操作类型，例如 fold 或 compress。
+	// Operation type, such as fold or compress.
 	Action string `protobuf:"bytes,3,opt,name=action,proto3" json:"action,omitempty"`
-	// 操作状态，例如 running、stopping、completed、failed、stopped 或 interrupted。
+	// Operation status, such as running, stopping, completed, failed, stopped, or interrupted.
 	State string `protobuf:"bytes,4,opt,name=state,proto3" json:"state,omitempty"`
-	// 触发该操作的轮次 ID。手动操作可为空。
+	// ID of the turn that triggered the operation. May be empty for manual operations.
 	TurnId string `protobuf:"bytes,5,opt,name=turn_id,json=turnId,proto3" json:"turn_id,omitempty"`
-	// 操作在时间线中对应的前一条消息序号。
+	// Sequence number of the previous message at the operation's position in the timeline.
 	AfterMessageSequence int64 `protobuf:"varint,6,opt,name=after_message_sequence,json=afterMessageSequence,proto3" json:"after_message_sequence,omitempty"`
-	// 操作开始时间，Unix 毫秒。
+	// Operation start time in Unix milliseconds.
 	StartedAt int64 `protobuf:"varint,7,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
-	// 操作结束时间，Unix 毫秒。未结束时为 0。
+	// Operation end time in Unix milliseconds. Zero until the operation ends.
 	FinishedAt    int64 `protobuf:"varint,8,opt,name=finished_at,json=finishedAt,proto3" json:"finished_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3256,12 +3289,12 @@ func (x *ContextOperation) GetFinishedAt() int64 {
 	return 0
 }
 
-// 单次调用的模型及推理配置。
+// Model and reasoning settings for one request.
 type ModelSelection struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 可用模型的别名。
+	// Alias of an available model.
 	Alias string `protobuf:"bytes,1,opt,name=alias,proto3" json:"alias,omitempty"`
-	// 用于选定模型的推理档位。
+	// Reasoning effort for the selected model.
 	Effort        string `protobuf:"bytes,2,opt,name=effort,proto3" json:"effort,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3311,12 +3344,12 @@ func (x *ModelSelection) GetEffort() string {
 	return ""
 }
 
-// 用户发送消息时选择加载的一项技能。
+// A skill the user selected to load when sending a message.
 type ComposerSkill struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 技能名称。
+	// Skill name.
 	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	// 技能清单路径。
+	// Path to the skill manifest.
 	Path          string `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3366,40 +3399,40 @@ func (x *ComposerSkill) GetPath() string {
 	return ""
 }
 
-// 提交消息，可为当前轮次补充内容或加入等待队列。
+// Submits a message to steer the current turn or join the queue.
 type SendMessageRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 目标会话 ID。
+	// Target conversation ID.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// 消息正文。无正文时必须提供附件，正文最多 65536 字节。
+	// Message body, up to 65536 bytes. An empty body requires at least one attachment.
 	Text string `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
-	// 要引用的同一会话消息 ID。与 withdrawn_message_id 互斥。
+	// ID of a message to quote in the same conversation. Mutually exclusive with withdrawn_message_id.
 	ReplyTo string `protobuf:"bytes,3,opt,name=reply_to,json=replyTo,proto3" json:"reply_to,omitempty"`
-	// 客户端幂等键。重试同一次提交时复用，最多 100 字节。
+	// Client idempotency key, up to 100 bytes. Reuse it when retrying the same submission.
 	RequestId string `protobuf:"bytes,4,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
-	// 随消息提交的文件路径，最多十项。
+	// Up to ten file paths to send with the message.
 	AttachmentPaths []string `protobuf:"bytes,5,rep,name=attachment_paths,json=attachmentPaths,proto3" json:"attachment_paths,omitempty"`
-	// 此次发送采用的模型和推理设置。省略时沿用会话配置。
+	// Model and reasoning settings for this submission. Omit to use the conversation settings.
 	ModelSelection *ModelSelection `protobuf:"bytes,6,opt,name=model_selection,json=modelSelection,proto3" json:"model_selection,omitempty"`
-	// 提交方式，可取 steer 或 queue。留空时使用 steer。
+	// Submission mode, steer or queue. Empty uses steer.
 	Mode string `protobuf:"bytes,7,opt,name=mode,proto3" json:"mode,omitempty"`
-	// steer 提交时可选的队列处理方式，可取 keep 或 clear。
+	// Optional queue action when steering, keep or clear.
 	QueueAction string `protobuf:"bytes,8,opt,name=queue_action,json=queueAction,proto3" json:"queue_action,omitempty"`
-	// 执行队列处理前要求的当前队列版本。
+	// Current queue version required for the queue action.
 	QueueVersion int64 `protobuf:"varint,9,opt,name=queue_version,json=queueVersion,proto3" json:"queue_version,omitempty"`
-	// 用于撤回后继续编辑的草稿。省略时使用正文。
+	// Draft text restored when the message is withdrawn. Omit to use the message body.
 	Draft *string `protobuf:"bytes,10,opt,name=draft,proto3,oneof" json:"draft,omitempty"`
-	// 随消息选择加载的技能，最多 100 项。
+	// Up to 100 skills selected to load with this message.
 	Skills []*ComposerSkill `protobuf:"bytes,11,rep,name=skills,proto3" json:"skills,omitempty"`
-	// 重新发送撤回草稿时使用的原排队消息 ID。与 reply_to 互斥。
+	// Original queued message ID when resending a withdrawn draft. Mutually exclusive with reply_to.
 	WithdrawnMessageId string `protobuf:"bytes,12,opt,name=withdrawn_message_id,json=withdrawnMessageId,proto3" json:"withdrawn_message_id,omitempty"`
-	// 本轮显式选择的团队知识来源。
+	// Team knowledge sources explicitly selected for this turn.
 	KnowledgeReferences []*KnowledgeReference `protobuf:"bytes,13,rep,name=knowledge_references,json=knowledgeReferences,proto3" json:"knowledge_references,omitempty"`
-	// 旧客户端兼容字段；资料写权限由账户角色和运行模式决定，不再授予每轮权限。
+	// Compatibility field for older clients. Account roles and work mode now determine write access to materials.
 	//
 	// Deprecated: Marked as deprecated in clara/v1/conversations.proto.
 	KnowledgeEdit bool `protobuf:"varint,14,opt,name=knowledge_edit,json=knowledgeEdit,proto3" json:"knowledge_edit,omitempty"`
-	// 显式知识上下文。省略时冻结会话默认值，空消息表示本条不使用默认上下文。
+	// Explicit knowledge context. Omit to capture the conversation default, or pass an empty message to skip the default for this submission.
 	KnowledgeContext *KnowledgeReference `protobuf:"bytes,15,opt,name=knowledge_context,json=knowledgeContext,proto3" json:"knowledge_context,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
@@ -3541,14 +3574,14 @@ func (x *SendMessageRequest) GetKnowledgeContext() *KnowledgeReference {
 	return nil
 }
 
-// 提交的消息、已分配轮次及提交状态。
+// Submitted message, assigned turn, and submission status.
 type SendMessageResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 已分配的轮次 ID。消息仍在等待队列时可为空。
+	// Assigned turn ID. May be empty while the message is queued.
 	TurnId string `protobuf:"bytes,1,opt,name=turn_id,json=turnId,proto3" json:"turn_id,omitempty"`
-	// 本次提交的消息 ID。
+	// ID of the submitted message.
 	MessageId string `protobuf:"bytes,2,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
-	// 提交状态，例如 queued、steering 或 delivered。
+	// Submission status, such as queued, steering, or delivered.
 	Status        string `protobuf:"bytes,3,opt,name=status,proto3" json:"status,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3605,19 +3638,19 @@ func (x *SendMessageResponse) GetStatus() string {
 	return ""
 }
 
-// 根据当前仍可重试的轮次或回复消息重新生成答复。
+// Regenerates a reply from a turn or reply message that is still eligible for retry.
 type RegenerateReplyRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 普通会话 ID。
+	// Ordinary conversation ID.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// 必须指定一项重试目标，可从最新的 GetTimeline 响应获取。
+	// Supply one retry target from the latest GetTimeline response.
 	//
 	// Types that are valid to be assigned to Target:
 	//
 	//	*RegenerateReplyRequest_TurnId
 	//	*RegenerateReplyRequest_MessageId
 	Target isRegenerateReplyRequest_Target `protobuf_oneof:"target"`
-	// 此次重试的模型和推理设置。省略时沿用会话配置。
+	// Model and reasoning settings for this retry. Omit to use the conversation settings.
 	ModelSelection *ModelSelection `protobuf:"bytes,4,opt,name=model_selection,json=modelSelection,proto3" json:"model_selection,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
@@ -3697,12 +3730,12 @@ type isRegenerateReplyRequest_Target interface {
 }
 
 type RegenerateReplyRequest_TurnId struct {
-	// 当前可重试的轮次 ID。
+	// ID of the turn that can currently be retried.
 	TurnId string `protobuf:"bytes,2,opt,name=turn_id,json=turnId,proto3,oneof"`
 }
 
 type RegenerateReplyRequest_MessageId struct {
-	// 当前可重试的回复消息 ID，例如分支继承的回复。
+	// ID of the reply that can currently be retried, such as a reply inherited by a branch.
 	MessageId string `protobuf:"bytes,3,opt,name=message_id,json=messageId,proto3,oneof"`
 }
 
@@ -3710,10 +3743,10 @@ func (*RegenerateReplyRequest_TurnId) isRegenerateReplyRequest_Target() {}
 
 func (*RegenerateReplyRequest_MessageId) isRegenerateReplyRequest_Target() {}
 
-// 重新生成答复时创建的新轮次。
+// The new turn created by regenerating a reply.
 type RegenerateReplyResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 新轮次 ID。
+	// New turn ID.
 	TurnId        string `protobuf:"bytes,1,opt,name=turn_id,json=turnId,proto3" json:"turn_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3756,35 +3789,35 @@ func (x *RegenerateReplyResponse) GetTurnId() string {
 	return ""
 }
 
-// 等待执行的消息及其编辑数据。
+// A queued message with its editing data.
 type QueuedMessage struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 等待消息 ID。
+	// Queued message ID.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// 将提交给模型的正文。
+	// Message body to submit to the model.
 	Text string `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
-	// 被引用的消息 ID。
+	// Quoted message ID.
 	ReplyTo string `protobuf:"bytes,3,opt,name=reply_to,json=replyTo,proto3" json:"reply_to,omitempty"`
-	// 等待提交的附件。
+	// Queued attachments.
 	Attachments []*FileAttachment `protobuf:"bytes,4,rep,name=attachments,proto3" json:"attachments,omitempty"`
-	// 撤回消息时可恢复的草稿内容。
+	// Draft text that can be restored by withdrawing the message.
 	Draft string `protobuf:"bytes,5,opt,name=draft,proto3" json:"draft,omitempty"`
-	// 随消息选中的技能。
+	// Skills selected for this message.
 	Skills []*ComposerSkill `protobuf:"bytes,6,rep,name=skills,proto3" json:"skills,omitempty"`
-	// 消息入队时间，Unix 毫秒。
+	// Queue entry time in Unix milliseconds.
 	CreatedAt int64 `protobuf:"varint,7,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	// 消息角色，例如 user 或 clara。
+	// Message role, such as user or clara.
 	Role string `protobuf:"bytes,8,opt,name=role,proto3" json:"role,omitempty"`
-	// 个人 Agent 代发时携带的 Agent 身份。
+	// Identity of the personal Agent when it sends a message on another party's behalf.
 	Source *MessageSource `protobuf:"bytes,9,opt,name=source,proto3" json:"source,omitempty"`
-	// 关联的原问题文字。
+	// Original text of the associated question.
 	QuestionQuote       string                `protobuf:"bytes,10,opt,name=question_quote,json=questionQuote,proto3" json:"question_quote,omitempty"`
 	KnowledgeReferences []*KnowledgeReference `protobuf:"bytes,11,rep,name=knowledge_references,json=knowledgeReferences,proto3" json:"knowledge_references,omitempty"`
-	// 旧客户端兼容字段；资料写权限由账户角色和运行模式决定，不再授予每轮权限。
+	// Compatibility field for older clients. Account roles and work mode now determine write access to materials.
 	//
 	// Deprecated: Marked as deprecated in clara/v1/conversations.proto.
 	KnowledgeEdit bool `protobuf:"varint,12,opt,name=knowledge_edit,json=knowledgeEdit,proto3" json:"knowledge_edit,omitempty"`
-	// 提交时冻结的知识空间和页面上下文。
+	// Knowledge space and page context captured at submission.
 	KnowledgeContext *KnowledgeReference `protobuf:"bytes,13,opt,name=knowledge_context,json=knowledgeContext,proto3" json:"knowledge_context,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
@@ -3912,14 +3945,14 @@ func (x *QueuedMessage) GetKnowledgeContext() *KnowledgeReference {
 	return nil
 }
 
-// 指定会话当前的等待队列。
+// Current queue for a conversation.
 type MessageQueue struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 按等待顺序排列的消息。
+	// Messages in queue order.
 	Messages []*QueuedMessage `protobuf:"bytes,1,rep,name=messages,proto3" json:"messages,omitempty"`
-	// 队列推进是否已暂停。
+	// Whether progression of the queue is paused.
 	Paused bool `protobuf:"varint,2,opt,name=paused,proto3" json:"paused,omitempty"`
-	// 当前队列版本，用于提交基于现状的变更。
+	// Current queue version for updates based on this state.
 	Version       int64 `protobuf:"varint,3,opt,name=version,proto3" json:"version,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3976,10 +4009,10 @@ func (x *MessageQueue) GetVersion() int64 {
 	return 0
 }
 
-// 查询指定会话的等待队列。
+// Gets the current queue for the specified conversation.
 type GetMessageQueueRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 目标会话 ID。
+	// Target conversation ID.
 	Id            string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -4022,10 +4055,10 @@ func (x *GetMessageQueueRequest) GetId() string {
 	return ""
 }
 
-// 当前队列及其版本。
+// Current queue and its version.
 type GetMessageQueueResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 当前队列状态。
+	// Current queue state.
 	Queue         *MessageQueue `protobuf:"bytes,1,opt,name=queue,proto3" json:"queue,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -4068,18 +4101,18 @@ func (x *GetMessageQueueResponse) GetQueue() *MessageQueue {
 	return nil
 }
 
-// 根据读取的版本对等待队列执行操作。
+// Performs a queue action against the version previously read.
 type UpdateMessageQueueRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 目标会话 ID。
+	// Target conversation ID.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// 要立即发送、移除或撤回的等待消息 ID。resume 时可留空。
+	// ID of the queued message to send immediately, remove, or withdraw. May be empty when resuming.
 	MessageId string `protobuf:"bytes,2,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
-	// 队列操作，可取 steer、remove、withdraw 或 resume。
+	// Queue action, one of steer, remove, withdraw, or resume.
 	Action string `protobuf:"bytes,3,opt,name=action,proto3" json:"action,omitempty"`
-	// 操作前读取的队列版本。版本不匹配时返回 ABORTED。
+	// Queue version read before this action. A mismatch returns ABORTED.
 	Version int64 `protobuf:"varint,4,opt,name=version,proto3" json:"version,omitempty"`
-	// 客户端幂等键。重试同一次操作时复用。
+	// Client idempotency key. Reuse it when retrying the same action.
 	RequestId     string `protobuf:"bytes,5,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -4150,12 +4183,12 @@ func (x *UpdateMessageQueueRequest) GetRequestId() string {
 	return ""
 }
 
-// 队列操作后的状态及可能撤回的消息。
+// Queue state after the action and any withdrawn message.
 type UpdateMessageQueueResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 操作后的队列。
+	// Queue after the action.
 	Queue *MessageQueue `protobuf:"bytes,1,opt,name=queue,proto3" json:"queue,omitempty"`
-	// withdraw 撤回的消息，其余操作省略。
+	// Message withdrawn by a withdraw action. Omitted for other actions.
 	Withdrawn     *QueuedMessage `protobuf:"bytes,2,opt,name=withdrawn,proto3" json:"withdrawn,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -4205,14 +4238,14 @@ func (x *UpdateMessageQueueResponse) GetWithdrawn() *QueuedMessage {
 	return nil
 }
 
-// 停止活动轮次或指定的上下文操作。
+// Stops an active turn or a specified context operation.
 type StopTurnRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 目标会话 ID。
+	// Target conversation ID.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// 要停止的轮次 ID。留空匹配当前活动轮次。
+	// ID of the turn to stop. Empty matches the active turn.
 	TurnId string `protobuf:"bytes,2,opt,name=turn_id,json=turnId,proto3" json:"turn_id,omitempty"`
-	// 要停止的上下文操作 ID。非空时优先处理该操作。
+	// ID of the context operation to stop. When supplied, it takes precedence.
 	ContextOperationId string `protobuf:"bytes,3,opt,name=context_operation_id,json=contextOperationId,proto3" json:"context_operation_id,omitempty"`
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
@@ -4269,7 +4302,7 @@ func (x *StopTurnRequest) GetContextOperationId() string {
 	return ""
 }
 
-// 停止请求已处理。通过时间线查看执行何时结束。
+// Confirms that the stop request was handled. Use the timeline to see when execution ends.
 type StopTurnResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -4306,12 +4339,12 @@ func (*StopTurnResponse) Descriptor() ([]byte, []int) {
 	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{53}
 }
 
-// 订阅指定会话的时间线事件。
+// Subscribes to timeline events for the specified conversation.
 type WatchConversationRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 目标会话 ID。
+	// Target conversation ID.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// 从此事件游标之后开始接收。可使用 GetTimeline 返回的 cursor。
+	// Receives events after this cursor. Use the cursor returned by GetTimeline.
 	After         int64 `protobuf:"varint,2,opt,name=after,proto3" json:"after,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -4361,10 +4394,10 @@ func (x *WatchConversationRequest) GetAfter() int64 {
 	return 0
 }
 
-// 会话流中的一帧。
+// One frame in the conversation stream.
 type WatchConversationResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 新产生的时间线事件。心跳帧省略该字段。
+	// A new timeline event. Omitted in heartbeat frames.
 	Event         *Event `protobuf:"bytes,1,opt,name=event,proto3" json:"event,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -4407,10 +4440,10 @@ func (x *WatchConversationResponse) GetEvent() *Event {
 	return nil
 }
 
-// 在当前账号的可搜索会话中查询消息。
+// Searches messages in searchable conversations on the current account.
 type SearchMessagesRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 要查找的文本。
+	// Text to search for.
 	Term          string `protobuf:"bytes,1,opt,name=term,proto3" json:"term,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -4453,10 +4486,10 @@ func (x *SearchMessagesRequest) GetTerm() string {
 	return ""
 }
 
-// 匹配关键词的消息列表。
+// Messages matching the search terms.
 type SearchMessagesResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 当前账号可访问的命中项。
+	// Matches accessible by the current account.
 	Hits          []*SearchHit `protobuf:"bytes,1,rep,name=hits,proto3" json:"hits,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -4499,20 +4532,20 @@ func (x *SearchMessagesResponse) GetHits() []*SearchHit {
 	return nil
 }
 
-// 对一次尚在等待的问题事件提交答案或跳过决定。
+// Submits answers or skip decisions for a pending question event.
 type AnswerQuestionRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 目标会话 ID。
+	// Target conversation ID.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// 提问所属的轮次 ID。
+	// ID of the turn that asked the questions.
 	TurnId string `protobuf:"bytes,2,opt,name=turn_id,json=turnId,proto3" json:"turn_id,omitempty"`
-	// 问题事件的时间线序号。
+	// Timeline sequence number of the question event.
 	QuestionSequence int64 `protobuf:"varint,3,opt,name=question_sequence,json=questionSequence,proto3" json:"question_sequence,omitempty"`
-	// 按问题 ID 索引的答案。
+	// Answers keyed by question ID.
 	Answers map[string]string `protobuf:"bytes,4,rep,name=answers,proto3" json:"answers,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
-	// 本次主动跳过的问题 ID。
+	// IDs of the questions explicitly skipped by this submission.
 	SkippedQuestionIds []string `protobuf:"bytes,5,rep,name=skipped_question_ids,json=skippedQuestionIds,proto3" json:"skipped_question_ids,omitempty"`
-	// 是否关闭整份待答问题。
+	// Whether to close the entire set of pending questions.
 	Dismiss       bool `protobuf:"varint,6,opt,name=dismiss,proto3" json:"dismiss,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -4590,7 +4623,7 @@ func (x *AnswerQuestionRequest) GetDismiss() bool {
 	return false
 }
 
-// 问题答复已经处理。
+// Confirms that the answers were processed.
 type AnswerQuestionResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -4627,15 +4660,17 @@ func (*AnswerQuestionResponse) Descriptor() ([]byte, []int) {
 	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{59}
 }
 
-// 从现有普通会话创建独立分支。
+// Creates an independent branch from an existing ordinary conversation.
 type BranchConversationRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 分支的来源会话 ID。
+	// Source conversation ID.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// 新分支标题。留空时根据来源会话标题生成。
+	// New branch title. Empty generates it from the source conversation title.
 	Title string `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
-	// 分支截止的消息 ID。留空时继承来源会话完整历史。
-	MessageId     string `protobuf:"bytes,3,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
+	// ID of the last message to include. Empty inherits the complete source conversation history.
+	MessageId string `protobuf:"bytes,3,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
+	// Prefix for the generated title. Ignored when title is set.
+	TitlePrefix   string `protobuf:"bytes,4,opt,name=title_prefix,json=titlePrefix,proto3" json:"title_prefix,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4691,10 +4726,17 @@ func (x *BranchConversationRequest) GetMessageId() string {
 	return ""
 }
 
-// 创建的分支会话。
+func (x *BranchConversationRequest) GetTitlePrefix() string {
+	if x != nil {
+		return x.TitlePrefix
+	}
+	return ""
+}
+
+// The newly created branch conversation.
 type BranchConversationResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 新分支的资料与来源信息。
+	// Branch details and source information.
 	Conversation  *Conversation `protobuf:"bytes,1,opt,name=conversation,proto3" json:"conversation,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -4737,10 +4779,10 @@ func (x *BranchConversationResponse) GetConversation() *Conversation {
 	return nil
 }
 
-// 使用模型压缩指定会话的工作上下文。
+// Uses a model to compress a conversation's working context.
 type CompressConversationRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 目标会话 ID。
+	// Target conversation ID.
 	Id            string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -4783,7 +4825,7 @@ func (x *CompressConversationRequest) GetId() string {
 	return ""
 }
 
-// 手动压缩已完成。可见聊天历史仍可读取。
+// Confirms manual compression completed. Visible conversation history remains readable.
 type CompressConversationResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -4820,12 +4862,12 @@ func (*CompressConversationResponse) Descriptor() ([]byte, []int) {
 	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{63}
 }
 
-// 设置普通会话后续轮次是否采用计划模式。
+// Sets whether subsequent turns in an ordinary conversation use plan mode.
 type SetPlanModeRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 普通会话 ID。
+	// Ordinary conversation ID.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// 是否开启计划模式。
+	// Whether to enable plan mode.
 	Enabled       bool `protobuf:"varint,2,opt,name=enabled,proto3" json:"enabled,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -4875,7 +4917,7 @@ func (x *SetPlanModeRequest) GetEnabled() bool {
 	return false
 }
 
-// 普通会话的计划模式已更新。
+// Confirms that plan mode was updated for the ordinary conversation.
 type SetPlanModeResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -4912,17 +4954,19 @@ func (*SetPlanModeResponse) Descriptor() ([]byte, []int) {
 	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{65}
 }
 
-// 批准普通会话的有效计划提案。
+// Approves a valid plan proposal in an ordinary conversation.
 type ApprovePlanRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 普通会话 ID。
+	// Ordinary conversation ID.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// 包含计划提案的消息 ID。
+	// ID of the message containing the plan proposal.
 	MessageId string `protobuf:"bytes,2,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
-	// 获批计划执行时所用的模型和推理设置。省略时沿用会话配置。
+	// Model and reasoning settings for the approved plan execution. Omit to use the conversation settings.
 	ModelSelection *ModelSelection `protobuf:"bytes,3,opt,name=model_selection,json=modelSelection,proto3" json:"model_selection,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Text displayed for the approval message.
+	DisplayText   string `protobuf:"bytes,4,opt,name=display_text,json=displayText,proto3" json:"display_text,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ApprovePlanRequest) Reset() {
@@ -4976,10 +5020,17 @@ func (x *ApprovePlanRequest) GetModelSelection() *ModelSelection {
 	return nil
 }
 
-// 批准计划后启动的执行信息。
+func (x *ApprovePlanRequest) GetDisplayText() string {
+	if x != nil {
+		return x.DisplayText
+	}
+	return ""
+}
+
+// Execution started by approving the plan.
 type ApprovePlanResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 新的执行轮次 ID。
+	// New execution turn ID.
 	TurnId        string `protobuf:"bytes,1,opt,name=turn_id,json=turnId,proto3" json:"turn_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -5022,16 +5073,16 @@ func (x *ApprovePlanResponse) GetTurnId() string {
 	return ""
 }
 
-// 设置或清除普通会话的消息反馈。
+// Sets or clears feedback on a message in an ordinary conversation.
 type SetMessageFeedbackRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 消息所属的普通会话 ID。
+	// ID of the ordinary conversation that contains the message.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// 要评价的消息 ID。
+	// ID of the message to rate.
 	MessageId string `protobuf:"bytes,2,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
-	// 兼容旧客户端的负面反馈标记。仅省略 feedback 时读取。
+	// Negative feedback flag for older clients. Used only when feedback is omitted.
 	Disliked bool `protobuf:"varint,3,opt,name=disliked,proto3" json:"disliked,omitempty"`
-	// 新评价。显式指定未评价时清除，省略时按 disliked 计算。
+	// New feedback. Explicitly specifying no feedback clears it. When omitted, uses disliked.
 	Feedback      *MessageFeedback `protobuf:"varint,4,opt,name=feedback,proto3,enum=clara.v1.MessageFeedback,oneof" json:"feedback,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -5095,12 +5146,12 @@ func (x *SetMessageFeedbackRequest) GetFeedback() MessageFeedback {
 	return MessageFeedback_MESSAGE_FEEDBACK_UNSPECIFIED
 }
 
-// 最新反馈状态及版本。
+// Latest feedback state and version.
 type SetMessageFeedbackResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 当前已保存的评价。
+	// Current saved feedback.
 	Feedback MessageFeedback `protobuf:"varint,1,opt,name=feedback,proto3,enum=clara.v1.MessageFeedback" json:"feedback,omitempty"`
-	// 当前反馈版本。
+	// Current feedback version.
 	FeedbackRevision int64 `protobuf:"varint,2,opt,name=feedback_revision,json=feedbackRevision,proto3" json:"feedback_revision,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
@@ -5150,12 +5201,12 @@ func (x *SetMessageFeedbackResponse) GetFeedbackRevision() int64 {
 	return 0
 }
 
-// 读取一个工具调用的详情。
+// Gets details of one tool call.
 type GetToolCallDetailsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 目标会话 ID。
+	// Target conversation ID.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// 工具调用起始事件的序号。
+	// Sequence number of the event that started the tool call.
 	CallSequence  int64 `protobuf:"varint,2,opt,name=call_sequence,json=callSequence,proto3" json:"call_sequence,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -5205,18 +5256,18 @@ func (x *GetToolCallDetailsRequest) GetCallSequence() int64 {
 	return 0
 }
 
-// 工具调用的输入、结果和状态。
+// Tool call input, output, and status.
 type GetToolCallDetailsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 工具调用输入文本。
+	// Tool call input text.
 	Input string `protobuf:"bytes,1,opt,name=input,proto3" json:"input,omitempty"`
-	// 工具调用输出文本。
+	// Tool call output text.
 	Output string `protobuf:"bytes,2,opt,name=output,proto3" json:"output,omitempty"`
-	// 工具调用结果状态。
+	// Tool call result status.
 	Status string `protobuf:"bytes,3,opt,name=status,proto3" json:"status,omitempty"`
-	// 输入详情是否截断。
+	// Whether the full input was truncated.
 	InputTruncated bool `protobuf:"varint,4,opt,name=input_truncated,json=inputTruncated,proto3" json:"input_truncated,omitempty"`
-	// 输出详情是否截断。
+	// Whether the full output was truncated.
 	OutputTruncated bool `protobuf:"varint,5,opt,name=output_truncated,json=outputTruncated,proto3" json:"output_truncated,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
@@ -5287,24 +5338,24 @@ func (x *GetToolCallDetailsResponse) GetOutputTruncated() bool {
 	return false
 }
 
-// 普通会话的持续目标及其执行预算。
+// An ordinary conversation's ongoing goal and its execution budget.
 type Goal struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 目标 ID。
+	// Goal ID.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// 目标描述。
+	// Goal description.
 	Objective string `protobuf:"bytes,2,opt,name=objective,proto3" json:"objective,omitempty"`
-	// 当前状态，例如 active、paused、blocked、stopped 或 budget_exhausted。
+	// Current status, such as active, paused, blocked, stopped, or budget_exhausted.
 	State string `protobuf:"bytes,3,opt,name=state,proto3" json:"state,omitempty"`
-	// 当前保存的目标进度摘要。
+	// Current saved summary of goal progress.
 	Summary string `protobuf:"bytes,4,opt,name=summary,proto3" json:"summary,omitempty"`
-	// 该目标可使用的轮次数上限。
+	// Maximum number of turns available to this goal.
 	TurnBudget int64 `protobuf:"varint,5,opt,name=turn_budget,json=turnBudget,proto3" json:"turn_budget,omitempty"`
-	// 该目标已使用的轮次数。
+	// Number of turns used by this goal.
 	TurnsUsed int64 `protobuf:"varint,6,opt,name=turns_used,json=turnsUsed,proto3" json:"turns_used,omitempty"`
-	// 该目标可使用的模型令牌上限。为 0 时不限制令牌。
+	// Maximum model tokens available to this goal. Zero is unlimited.
 	TokenBudget int64 `protobuf:"varint,7,opt,name=token_budget,json=tokenBudget,proto3" json:"token_budget,omitempty"`
-	// 该目标已使用的模型令牌数。
+	// Number of model tokens used by this goal.
 	TokensUsed    int64 `protobuf:"varint,8,opt,name=tokens_used,json=tokensUsed,proto3" json:"tokens_used,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -5396,10 +5447,10 @@ func (x *Goal) GetTokensUsed() int64 {
 	return 0
 }
 
-// 读取指定普通会话的当前目标。
+// Gets the current goal of the specified ordinary conversation.
 type GetGoalRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 普通会话 ID。
+	// Ordinary conversation ID.
 	Id            string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -5442,10 +5493,10 @@ func (x *GetGoalRequest) GetId() string {
 	return ""
 }
 
-// 当前目标的状态和预算。
+// Current goal state and budget.
 type GetGoalResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 会话当前目标。没有目标时省略。
+	// Current conversation goal. Omitted if there is no goal.
 	Goal          *Goal `protobuf:"bytes,1,opt,name=goal,proto3" json:"goal,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -5488,18 +5539,18 @@ func (x *GetGoalResponse) GetGoal() *Goal {
 	return nil
 }
 
-// 创建、暂停、恢复或停止普通会话的持续目标。
+// Starts, pauses, resumes, or stops an ongoing goal in an ordinary conversation.
 type SetGoalRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 普通会话 ID。
+	// Ordinary conversation ID.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// 目标操作，可取 start、pause、resume 或 stop。
+	// Goal action, one of start, pause, resume, or stop.
 	Action string `protobuf:"bytes,2,opt,name=action,proto3" json:"action,omitempty"`
-	// start 时提供的目标文字，最多 8192 字节。
+	// Goal text for start, up to 8192 bytes.
 	Objective string `protobuf:"bytes,3,opt,name=objective,proto3" json:"objective,omitempty"`
-	// start 时的轮次预算。为 0 时使用 5，最多 100。
+	// Turn budget for start. Zero uses 5, and the maximum is 100.
 	TurnBudget int64 `protobuf:"varint,4,opt,name=turn_budget,json=turnBudget,proto3" json:"turn_budget,omitempty"`
-	// start 时的模型令牌预算。为 0 时不限制令牌。
+	// Model token budget for start. Zero is unlimited.
 	TokenBudget   int64 `protobuf:"varint,5,opt,name=token_budget,json=tokenBudget,proto3" json:"token_budget,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -5570,10 +5621,10 @@ func (x *SetGoalRequest) GetTokenBudget() int64 {
 	return 0
 }
 
-// 目标变更后的状态及用量。
+// Goal state and usage after the change.
 type SetGoalResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 创建或更新后的目标。
+	// Created or updated goal.
 	Goal          *Goal `protobuf:"bytes,1,opt,name=goal,proto3" json:"goal,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -5616,12 +5667,12 @@ func (x *SetGoalResponse) GetGoal() *Goal {
 	return nil
 }
 
-// 确认已核对中断轮次的不确定外部操作。
+// Confirms review of an interrupted turn's indeterminate external operation.
 type ConfirmInterruptedTurnRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 目标会话 ID。
+	// Target conversation ID.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// 要确认的中断轮次 ID。
+	// ID of the interrupted turn to confirm.
 	TurnId        string `protobuf:"bytes,2,opt,name=turn_id,json=turnId,proto3" json:"turn_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -5671,7 +5722,7 @@ func (x *ConfirmInterruptedTurnRequest) GetTurnId() string {
 	return ""
 }
 
-// 中断轮次已确认。
+// Confirms that the interrupted turn was acknowledged.
 type ConfirmInterruptedTurnResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -5708,14 +5759,14 @@ func (*ConfirmInterruptedTurnResponse) Descriptor() ([]byte, []int) {
 	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{78}
 }
 
-// 重试指定回复的外部渠道投递。
+// Retries delivery of a reply to an external channel.
 type RetryChannelDeliveryRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 回复所属的会话 ID。
+	// Conversation ID of the reply.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// 回复所属的轮次 ID。
+	// Turn ID of the reply.
 	TurnId string `protobuf:"bytes,2,opt,name=turn_id,json=turnId,proto3" json:"turn_id,omitempty"`
-	// 需要重试投递的回复消息 ID。
+	// ID of the reply to redeliver.
 	MessageId     string `protobuf:"bytes,3,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -5772,7 +5823,7 @@ func (x *RetryChannelDeliveryRequest) GetMessageId() string {
 	return ""
 }
 
-// 渠道投递重试请求已处理。
+// Confirms that the channel delivery retry request was handled.
 type RetryChannelDeliveryResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -5809,22 +5860,22 @@ func (*RetryChannelDeliveryResponse) Descriptor() ([]byte, []int) {
 	return file_clara_v1_conversations_proto_rawDescGZIP(), []int{80}
 }
 
-// 更新会话的外观或模型偏好。仅修改显式提供的字段。
+// Updates conversation appearance or model preferences. Only supplied fields are updated.
 type SetConversationPresentationRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 目标会话 ID。
+	// Target conversation ID.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// 新会话标题。省略时保留原值。
+	// New conversation title. Omit to keep the existing value.
 	Title *string `protobuf:"bytes,2,opt,name=title,proto3,oneof" json:"title,omitempty"`
-	// 个人 Agent 的强调色，可取 gray、blue、yellow、pink、lime 或 purple。
+	// Personal Agent accent color, one of gray, blue, yellow, pink, lime, or purple.
 	Color *string `protobuf:"bytes,3,opt,name=color,proto3,oneof" json:"color,omitempty"`
-	// 持久普通会话是否置顶。省略时保留原值。
+	// Whether to pin the persistent ordinary conversation. Omit to keep the existing value.
 	Pinned *bool `protobuf:"varint,4,opt,name=pinned,proto3,oneof" json:"pinned,omitempty"`
-	// 会话默认模型别名。省略时保留原值。
+	// Default model alias. Omit to keep the existing value.
 	ModelAlias *string `protobuf:"bytes,5,opt,name=model_alias,json=modelAlias,proto3,oneof" json:"model_alias,omitempty"`
-	// 会话默认推理档位。省略时保留原值。
+	// Default reasoning effort. Omit to keep the existing value.
 	ReasoningEffort *string `protobuf:"bytes,6,opt,name=reasoning_effort,json=reasoningEffort,proto3,oneof" json:"reasoning_effort,omitempty"`
-	// 个人 Agent 的头像文件路径或预设标识。空字符串清除设置。
+	// Personal Agent avatar file path or preset ID. An empty string clears it.
 	AvatarPath    *string `protobuf:"bytes,7,opt,name=avatar_path,json=avatarPath,proto3,oneof" json:"avatar_path,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -5909,10 +5960,10 @@ func (x *SetConversationPresentationRequest) GetAvatarPath() string {
 	return ""
 }
 
-// 更新外观或模型偏好后的会话。
+// Conversation after updating appearance or model preferences.
 type SetConversationPresentationResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 更新后的会话资料。
+	// Updated conversation details.
 	Conversation  *Conversation `protobuf:"bytes,1,opt,name=conversation,proto3" json:"conversation,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -5955,12 +6006,12 @@ func (x *SetConversationPresentationResponse) GetConversation() *Conversation {
 	return nil
 }
 
-// 暂停、恢复或重置个人 Agent。
+// Pauses, resumes, or resets the personal Agent.
 type ControlClaraRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 个人 Agent 会话 ID。
+	// Personal Agent conversation ID.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// 要执行的控制操作。
+	// Control operation to perform.
 	Action        ClaraAction `protobuf:"varint,2,opt,name=action,proto3,enum=clara.v1.ClaraAction" json:"action,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -6010,10 +6061,10 @@ func (x *ControlClaraRequest) GetAction() ClaraAction {
 	return ClaraAction_CLARA_ACTION_UNSPECIFIED
 }
 
-// 控制操作执行后的会话。
+// Conversation after applying the control operation.
 type ControlClaraResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 更新后的个人 Agent 会话资料。
+	// Updated personal Agent conversation details.
 	Conversation  *Conversation `protobuf:"bytes,1,opt,name=conversation,proto3" json:"conversation,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -6056,16 +6107,16 @@ func (x *ControlClaraResponse) GetConversation() *Conversation {
 	return nil
 }
 
-// 检查会话工作上下文，或读取同一版本的较早消息。
+// Inspects the working context or reads older messages from the same context version.
 type GetConversationContextRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 目标会话 ID。
+	// Target conversation ID.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// 首次查询空闲会话时用于估算的模型和推理设置。省略时使用当前配置。
+	// Model and reasoning settings used to estimate the context on the first read of an idle conversation. Omit to use the current settings.
 	ModelSelection *ModelSelection `protobuf:"bytes,2,opt,name=model_selection,json=modelSelection,proto3" json:"model_selection,omitempty"`
-	// 消息索引的排除上界。读取旧页时使用 next_before，并同时传入 version。
+	// Exclusive upper bound on message indexes. For older pages, use next_before together with version.
 	Before *int64 `protobuf:"varint,3,opt,name=before,proto3,oneof" json:"before,omitempty"`
-	// 首次查询返回的上下文版本。读取旧页时与 before 成对提供。
+	// Context version returned by the first read. Supply with before when reading older pages.
 	Version       *int64 `protobuf:"varint,4,opt,name=version,proto3,oneof" json:"version,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -6129,30 +6180,30 @@ func (x *GetConversationContextRequest) GetVersion() int64 {
 	return 0
 }
 
-// 当前工作上下文快照或同一快照的一页较早消息。
+// A current working context snapshot or a page of older messages from the same snapshot.
 type GetConversationContextResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 快照采集时间，Unix 毫秒。翻页时不返回。
+	// Snapshot capture time in Unix milliseconds. Omitted in subsequent pages.
 	CapturedAt int64 `protobuf:"varint,1,opt,name=captured_at,json=capturedAt,proto3" json:"captured_at,omitempty"`
-	// 工作上下文版本，翻页时需传回。
+	// Working context version. Send it when reading subsequent pages.
 	Version int64 `protobuf:"varint,2,opt,name=version,proto3" json:"version,omitempty"`
-	// 工作上下文中的消息总数。
+	// Total messages in the working context.
 	MessageCount int64 `protobuf:"varint,3,opt,name=message_count,json=messageCount,proto3" json:"message_count,omitempty"`
-	// 较早消息页的游标。没有更早消息时省略。
+	// Cursor for older messages. Omitted when there are no older messages.
 	NextBefore *int64 `protobuf:"varint,4,opt,name=next_before,json=nextBefore,proto3,oneof" json:"next_before,omitempty"`
-	// 首次查询返回的当前模型和容量估算。
+	// Current model and capacity estimates, returned on the first read.
 	Runtime *ConversationContextRuntime `protobuf:"bytes,5,opt,name=runtime,proto3" json:"runtime,omitempty"`
-	// 最近一次有用量记录的轮次统计。
+	// Statistics from the latest turn with recorded usage.
 	RecentUsage *ConversationContextUsage `protobuf:"bytes,6,opt,name=recent_usage,json=recentUsage,proto3" json:"recent_usage,omitempty"`
-	// 首次查询返回的提示词分段。
+	// Prompt sections returned on the first read.
 	Prompts []*ConversationContextPrompt `protobuf:"bytes,7,rep,name=prompts,proto3" json:"prompts,omitempty"`
-	// 当前页工作上下文消息。
+	// Working context messages on this page.
 	Messages []*ConversationContextMessage `protobuf:"bytes,8,rep,name=messages,proto3" json:"messages,omitempty"`
-	// 首次查询返回的工具定义预览。
+	// Preview of the current tool definitions, returned on the first read.
 	Tools []*ConversationContextTool `protobuf:"bytes,9,rep,name=tools,proto3" json:"tools,omitempty"`
-	// 当前读取范围内是否包含上下文交接记录。
+	// Whether the current range contains a context handoff.
 	HasHandoff bool `protobuf:"varint,10,opt,name=has_handoff,json=hasHandoff,proto3" json:"has_handoff,omitempty"`
-	// 响应中的预览内容是否因显示上限截断。
+	// Whether any returned previews were truncated by display limits.
 	Truncated     bool `protobuf:"varint,11,opt,name=truncated,proto3" json:"truncated,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -6265,34 +6316,34 @@ func (x *GetConversationContextResponse) GetTruncated() bool {
 	return false
 }
 
-// 当前模型、上下文容量及预计输入令牌。
+// Current model, context capacity, and estimated input tokens.
 type ConversationContextRuntime struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 模型别名。
+	// Model alias.
 	Model string `protobuf:"bytes,1,opt,name=model,proto3" json:"model,omitempty"`
-	// 当前推理档位。
+	// Current reasoning effort.
 	ReasoningEffort string `protobuf:"bytes,2,opt,name=reasoning_effort,json=reasoningEffort,proto3" json:"reasoning_effort,omitempty"`
-	// 当前工作模式。
+	// Current work mode.
 	Mode string `protobuf:"bytes,3,opt,name=mode,proto3" json:"mode,omitempty"`
-	// 模型上下文窗口上限，单位为令牌。未知时省略。
+	// Model context window limit in tokens. Omitted when unknown.
 	ContextLimit *int64 `protobuf:"varint,4,opt,name=context_limit,json=contextLimit,proto3,oneof" json:"context_limit,omitempty"`
-	// 模型输出上限，单位为令牌。未知时省略。
+	// Model output limit in tokens. Omitted when unknown.
 	OutputLimit *int64 `protobuf:"varint,5,opt,name=output_limit,json=outputLimit,proto3,oneof" json:"output_limit,omitempty"`
-	// 触发上下文压缩的令牌阈值。未提供时省略。
+	// Token threshold for triggering context compression. Omitted when unavailable.
 	CompactionThresholdTokens *int64 `protobuf:"varint,6,opt,name=compaction_threshold_tokens,json=compactionThresholdTokens,proto3,oneof" json:"compaction_threshold_tokens,omitempty"`
-	// 触发上下文压缩的字节阈值。未提供时省略。
+	// Byte threshold for triggering context compression. Omitted when unavailable.
 	CompactionThresholdBytes *int64 `protobuf:"varint,7,opt,name=compaction_threshold_bytes,json=compactionThresholdBytes,proto3,oneof" json:"compaction_threshold_bytes,omitempty"`
-	// 下次模型请求的预计输入令牌总数。
+	// Estimated total input tokens for the next model request.
 	EstimatedInputTokens *int64 `protobuf:"varint,8,opt,name=estimated_input_tokens,json=estimatedInputTokens,proto3,oneof" json:"estimated_input_tokens,omitempty"`
-	// 提示词预计占用的令牌数。
+	// Estimated prompt tokens.
 	EstimatedPromptTokens *int64 `protobuf:"varint,9,opt,name=estimated_prompt_tokens,json=estimatedPromptTokens,proto3,oneof" json:"estimated_prompt_tokens,omitempty"`
-	// 工具定义预计占用的令牌数。
+	// Estimated tool definition tokens.
 	EstimatedToolTokens *int64 `protobuf:"varint,10,opt,name=estimated_tool_tokens,json=estimatedToolTokens,proto3,oneof" json:"estimated_tool_tokens,omitempty"`
-	// 工作上下文消息预计占用的令牌数。
+	// Estimated working context message tokens.
 	EstimatedMessageTokens *int64 `protobuf:"varint,11,opt,name=estimated_message_tokens,json=estimatedMessageTokens,proto3,oneof" json:"estimated_message_tokens,omitempty"`
-	// 当前是否存在活动轮次。
+	// Whether a turn is currently active.
 	Running bool `protobuf:"varint,12,opt,name=running,proto3" json:"running,omitempty"`
-	// 预计请求是否已超过压缩阈值。
+	// Whether the estimated request already exceeds the compression threshold.
 	OverCompactionThreshold bool `protobuf:"varint,13,opt,name=over_compaction_threshold,json=overCompactionThreshold,proto3" json:"over_compaction_threshold,omitempty"`
 	unknownFields           protoimpl.UnknownFields
 	sizeCache               protoimpl.SizeCache
@@ -6419,28 +6470,28 @@ func (x *ConversationContextRuntime) GetOverCompactionThreshold() bool {
 	return false
 }
 
-// 最近一次记录的轮次模型用量。
+// The latest recorded model usage for a turn.
 type ConversationContextUsage struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 对应用量的轮次 ID。
+	// ID of the turn whose usage was recorded.
 	RunId string `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
-	// 轮次结束状态。
+	// Final turn status.
 	State string `protobuf:"bytes,2,opt,name=state,proto3" json:"state,omitempty"`
-	// 轮次结束时间，Unix 毫秒。
+	// Turn end time in Unix milliseconds.
 	FinishedAt int64 `protobuf:"varint,3,opt,name=finished_at,json=finishedAt,proto3" json:"finished_at,omitempty"`
-	// 此轮次的模型调用数。
+	// Number of model calls in this turn.
 	Calls int64 `protobuf:"varint,4,opt,name=calls,proto3" json:"calls,omitempty"`
-	// 此轮次中报告了用量的模型调用数。
+	// Number of model calls that reported usage in this turn.
 	ReportedCalls int64 `protobuf:"varint,5,opt,name=reported_calls,json=reportedCalls,proto3" json:"reported_calls,omitempty"`
-	// 已报告的输入令牌数。
+	// Reported input tokens.
 	InputTokens int64 `protobuf:"varint,6,opt,name=input_tokens,json=inputTokens,proto3" json:"input_tokens,omitempty"`
-	// 已报告的输出令牌数。
+	// Reported output tokens.
 	OutputTokens int64 `protobuf:"varint,7,opt,name=output_tokens,json=outputTokens,proto3" json:"output_tokens,omitempty"`
-	// 已报告的令牌总数。
+	// Total reported tokens.
 	TotalTokens int64 `protobuf:"varint,8,opt,name=total_tokens,json=totalTokens,proto3" json:"total_tokens,omitempty"`
-	// 从缓存读取的已报告令牌数。
+	// Reported tokens read from cache.
 	CacheReadTokens int64 `protobuf:"varint,9,opt,name=cache_read_tokens,json=cacheReadTokens,proto3" json:"cache_read_tokens,omitempty"`
-	// 报告了缓存用量的模型调用数。
+	// Number of model calls that reported cache usage.
 	CacheReportedCalls int64 `protobuf:"varint,10,opt,name=cache_reported_calls,json=cacheReportedCalls,proto3" json:"cache_reported_calls,omitempty"`
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
@@ -6546,22 +6597,22 @@ func (x *ConversationContextUsage) GetCacheReportedCalls() int64 {
 	return 0
 }
 
-// 模型提示词的一段预览。
+// Preview of one section of the model prompt.
 type ConversationContextPrompt struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 提示词片段的类型。
+	// Prompt section type.
 	Kind string `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
-	// 片段来源。
+	// Prompt section source.
 	Source string `protobuf:"bytes,2,opt,name=source,proto3" json:"source,omitempty"`
-	// 片段的适用范围。
+	// Scope of the prompt section.
 	Scope string `protobuf:"bytes,3,opt,name=scope,proto3" json:"scope,omitempty"`
-	// 片段对应的模型消息角色。
+	// Model message role for the prompt section.
 	Role string `protobuf:"bytes,4,opt,name=role,proto3" json:"role,omitempty"`
-	// 提示词内容预览。
+	// Prompt content preview.
 	Text string `protobuf:"bytes,5,opt,name=text,proto3" json:"text,omitempty"`
-	// 截断前的字符数量。
+	// Character count before truncation.
 	Characters int64 `protobuf:"varint,6,opt,name=characters,proto3" json:"characters,omitempty"`
-	// 预览文本是否截断。
+	// Whether the preview was truncated.
 	Truncated     bool `protobuf:"varint,7,opt,name=truncated,proto3" json:"truncated,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -6646,18 +6697,18 @@ func (x *ConversationContextPrompt) GetTruncated() bool {
 	return false
 }
 
-// 模型工作上下文中的一条消息预览。
+// Preview of one message from the model's working context.
 type ConversationContextMessage struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 此消息在工作上下文中从 1 开始的索引。
+	// One-based message index in the working context.
 	Index int64 `protobuf:"varint,1,opt,name=index,proto3" json:"index,omitempty"`
-	// 模型消息的角色。
+	// Model message role.
 	Role string `protobuf:"bytes,2,opt,name=role,proto3" json:"role,omitempty"`
-	// 消息的用途标识，例如 handoff。
+	// Message purpose identifier, such as handoff.
 	Kind string `protobuf:"bytes,3,opt,name=kind,proto3" json:"kind,omitempty"`
-	// 消息中可用于检查的内容片段。
+	// Message content available for inspection.
 	Parts []*ConversationContextPart `protobuf:"bytes,4,rep,name=parts,proto3" json:"parts,omitempty"`
-	// 消息内容是否截断。
+	// Whether the message content was truncated.
 	Truncated     bool `protobuf:"varint,5,opt,name=truncated,proto3" json:"truncated,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -6728,24 +6779,24 @@ func (x *ConversationContextMessage) GetTruncated() bool {
 	return false
 }
 
-// 工作上下文消息的一项文本、工具调用或附件预览。
+// Preview of a text part, tool call, or attachment in a working context message.
 type ConversationContextPart struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 内容片段类型。
+	// Content part type.
 	Kind string `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
-	// 片段的文字预览。
+	// Text preview of the content part.
 	Text string `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
-	// 片段关联的工具名称。
+	// Name of the associated tool.
 	ToolName string `protobuf:"bytes,3,opt,name=tool_name,json=toolName,proto3" json:"tool_name,omitempty"`
-	// 片段关联的工具调用 ID。
+	// ID of the associated tool call.
 	CallId string `protobuf:"bytes,4,opt,name=call_id,json=callId,proto3" json:"call_id,omitempty"`
-	// 工具结果状态。
+	// Tool result status.
 	Status string `protobuf:"bytes,5,opt,name=status,proto3" json:"status,omitempty"`
-	// 附件文件的媒体类型。
+	// Attachment media type.
 	MediaType string `protobuf:"bytes,6,opt,name=media_type,json=mediaType,proto3" json:"media_type,omitempty"`
-	// 附件文件名。
+	// Attachment file name.
 	Filename string `protobuf:"bytes,7,opt,name=filename,proto3" json:"filename,omitempty"`
-	// 此内容片段是否截断。
+	// Whether this content part was truncated.
 	Truncated     bool `protobuf:"varint,8,opt,name=truncated,proto3" json:"truncated,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -6837,16 +6888,16 @@ func (x *ConversationContextPart) GetTruncated() bool {
 	return false
 }
 
-// 可用于当前会话的模型工具定义预览。
+// Preview of a model tool available to this conversation.
 type ConversationContextTool struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 工具名。
+	// Tool name.
 	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	// 工具用途说明。
+	// Tool description.
 	Description string `protobuf:"bytes,2,opt,name=description,proto3" json:"description,omitempty"`
-	// 工具输入的 JSON Schema 文本预览。
+	// Preview of the tool input JSON Schema.
 	InputSchema string `protobuf:"bytes,3,opt,name=input_schema,json=inputSchema,proto3" json:"input_schema,omitempty"`
-	// 工具定义预览是否截断。
+	// Whether the tool definition preview was truncated.
 	Truncated     bool `protobuf:"varint,4,opt,name=truncated,proto3" json:"truncated,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -6914,7 +6965,7 @@ var File_clara_v1_conversations_proto protoreflect.FileDescriptor
 
 const file_clara_v1_conversations_proto_rawDesc = "" +
 	"\n" +
-	"\x1cclara/v1/conversations.proto\x12\bclara.v1\x1a\x1aclara/v1/preferences.proto\x1a\x1fclara/v1/knowledge_spaces.proto\x1a\x1cgoogle/protobuf/struct.proto\"\xb6\x05\n" +
+	"\x1cclara/v1/conversations.proto\x12\bclara.v1\x1a\x1aclara/v1/preferences.proto\x1a\x1fclara/v1/knowledge_spaces.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x15clara/v1/errors.proto\"\xb6\x05\n" +
 	"\fConversation\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x14\n" +
@@ -6946,7 +6997,7 @@ const file_clara_v1_conversations_proto_rawDesc = "" +
 	"\x04name\x18\x02 \x01(\tR\x04name\">\n" +
 	"\rMessageSource\x12\x19\n" +
 	"\bagent_id\x18\x01 \x01(\tR\aagentId\x12\x12\n" +
-	"\x04name\x18\x02 \x01(\tR\x04name\"\xbd\x03\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\"\xf7\x03\n" +
 	"\x12DelegationCallback\x12\x1f\n" +
 	"\vdispatch_id\x18\x01 \x01(\tR\n" +
 	"dispatchId\x12'\n" +
@@ -6963,7 +7014,8 @@ const file_clara_v1_conversations_proto_rawDesc = "" +
 	" \x03(\v2\x18.clara.v1.FileAttachmentR\vattachments\x12+\n" +
 	"\x11question_sequence\x18\v \x01(\x03R\x10questionSequence\x12%\n" +
 	"\x0equestions_json\x18\f \x01(\tR\rquestionsJson\x12%\n" +
-	"\x0etarget_deleted\x18\r \x01(\bR\rtargetDeleted\"\x92\a\n" +
+	"\x0etarget_deleted\x18\r \x01(\bR\rtargetDeleted\x128\n" +
+	"\ferror_detail\x18\x0e \x01(\v2\x15.clara.v1.ErrorDetailR\verrorDetail\"\x92\a\n" +
 	"\vChatMessage\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\aturn_id\x18\x02 \x01(\tR\x06turnId\x12\x12\n" +
@@ -6995,7 +7047,7 @@ const file_clara_v1_conversations_proto_rawDesc = "" +
 	"\fProposedPlan\x12\x1a\n" +
 	"\bmarkdown\x18\x01 \x01(\tR\bmarkdown\x12\x16\n" +
 	"\x06before\x18\x02 \x01(\tR\x06before\x12\x14\n" +
-	"\x05after\x18\x03 \x01(\tR\x05after\"\xdf\x01\n" +
+	"\x05after\x18\x03 \x01(\tR\x05after\"\x99\x02\n" +
 	"\x04Turn\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05state\x18\x02 \x01(\tR\x05state\x12\x14\n" +
@@ -7005,7 +7057,8 @@ const file_clara_v1_conversations_proto_rawDesc = "" +
 	"\n" +
 	"started_at\x18\x06 \x01(\x03R\tstartedAt\x12\x1f\n" +
 	"\vfinished_at\x18\a \x01(\x03R\n" +
-	"finishedAt\"\x91\x01\n" +
+	"finishedAt\x128\n" +
+	"\ferror_detail\x18\b \x01(\v2\x15.clara.v1.ErrorDetailR\verrorDetail\"\x91\x01\n" +
 	"\fToolActivity\x12#\n" +
 	"\rcall_sequence\x18\x01 \x01(\x03R\fcallSequence\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1a\n" +
@@ -7024,7 +7077,7 @@ const file_clara_v1_conversations_proto_rawDesc = "" +
 	"\amessage\x18\x03 \x01(\v2\x15.clara.v1.ChatMessageR\amessage\"\x1a\n" +
 	"\x18ListConversationsRequest\"Y\n" +
 	"\x19ListConversationsResponse\x12<\n" +
-	"\rconversations\x18\x01 \x03(\v2\x16.clara.v1.ConversationR\rconversations\"\x82\x02\n" +
+	"\rconversations\x18\x01 \x03(\v2\x16.clara.v1.ConversationR\rconversations\"\xb6\x02\n" +
 	"\x14ConversationActivity\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05state\x18\x02 \x01(\tR\x05state\x122\n" +
@@ -7033,7 +7086,8 @@ const file_clara_v1_conversations_proto_rawDesc = "" +
 	"\apreview\x18\x05 \x01(\tR\apreview\x12\x16\n" +
 	"\x06locked\x18\x06 \x01(\bR\x06locked\x12\x14\n" +
 	"\x05title\x18\a \x01(\tR\x05title\x12#\n" +
-	"\rtitle_pending\x18\b \x01(\bR\ftitlePending\"!\n" +
+	"\rtitle_pending\x18\b \x01(\bR\ftitlePending\x122\n" +
+	"\x15preview_is_attachment\x18\t \x01(\bR\x13previewIsAttachment\"!\n" +
 	"\x1fListConversationActivityRequest\"b\n" +
 	" ListConversationActivityResponse\x12>\n" +
 	"\n" +
@@ -7075,7 +7129,7 @@ const file_clara_v1_conversations_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
 	"\x06locked\x18\x02 \x01(\bR\x06locked\"[\n" +
 	"\x1dSetConversationLockedResponse\x12:\n" +
-	"\fconversation\x18\x01 \x01(\v2\x16.clara.v1.ConversationR\fconversation\"\xd0\x01\n" +
+	"\fconversation\x18\x01 \x01(\v2\x16.clara.v1.ConversationR\fconversation\"\xf7\x01\n" +
 	"\x19CreateConversationRequest\x12\x14\n" +
 	"\x05title\x18\x01 \x01(\tR\x05title\x12\x14\n" +
 	"\x05clara\x18\x02 \x01(\bR\x05clara\x12\x1d\n" +
@@ -7084,7 +7138,8 @@ const file_clara_v1_conversations_proto_rawDesc = "" +
 	"\n" +
 	"request_id\x18\x04 \x01(\tR\trequestId\x12\x1c\n" +
 	"\ttemporary\x18\x05 \x01(\bR\ttemporary\x12+\n" +
-	"\x04meta\x18\x06 \x01(\v2\x17.google.protobuf.StructR\x04meta\"X\n" +
+	"\x04meta\x18\x06 \x01(\v2\x17.google.protobuf.StructR\x04meta\x12%\n" +
+	"\x0efallback_title\x18\a \x01(\tR\rfallbackTitle\"X\n" +
 	"\x1aCreateConversationResponse\x12:\n" +
 	"\fconversation\x18\x01 \x01(\v2\x16.clara.v1.ConversationR\fconversation\"2\n" +
 	" SaveTemporaryConversationRequest\x12\x0e\n" +
@@ -7248,12 +7303,13 @@ const file_clara_v1_conversations_proto_rawDesc = "" +
 	"\fAnswersEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x18\n" +
-	"\x16AnswerQuestionResponse\"`\n" +
+	"\x16AnswerQuestionResponse\"\x83\x01\n" +
 	"\x19BranchConversationRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x1d\n" +
 	"\n" +
-	"message_id\x18\x03 \x01(\tR\tmessageId\"X\n" +
+	"message_id\x18\x03 \x01(\tR\tmessageId\x12!\n" +
+	"\ftitle_prefix\x18\x04 \x01(\tR\vtitlePrefix\"X\n" +
 	"\x1aBranchConversationResponse\x12:\n" +
 	"\fconversation\x18\x01 \x01(\v2\x16.clara.v1.ConversationR\fconversation\"-\n" +
 	"\x1bCompressConversationRequest\x12\x0e\n" +
@@ -7262,12 +7318,13 @@ const file_clara_v1_conversations_proto_rawDesc = "" +
 	"\x12SetPlanModeRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
 	"\aenabled\x18\x02 \x01(\bR\aenabled\"\x15\n" +
-	"\x13SetPlanModeResponse\"\x86\x01\n" +
+	"\x13SetPlanModeResponse\"\xa9\x01\n" +
 	"\x12ApprovePlanRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
 	"message_id\x18\x02 \x01(\tR\tmessageId\x12A\n" +
-	"\x0fmodel_selection\x18\x03 \x01(\v2\x18.clara.v1.ModelSelectionR\x0emodelSelection\".\n" +
+	"\x0fmodel_selection\x18\x03 \x01(\v2\x18.clara.v1.ModelSelectionR\x0emodelSelection\x12!\n" +
+	"\fdisplay_text\x18\x04 \x01(\tR\vdisplayText\".\n" +
 	"\x13ApprovePlanResponse\x12\x17\n" +
 	"\aturn_id\x18\x01 \x01(\tR\x06turnId\"\xaf\x01\n" +
 	"\x19SetMessageFeedbackRequest\x12\x0e\n" +
@@ -7572,91 +7629,94 @@ var file_clara_v1_conversations_proto_goTypes = []any{
 	(*ConversationContextTool)(nil),              // 96: clara.v1.ConversationContextTool
 	nil,                                          // 97: clara.v1.AnswerQuestionRequest.AnswersEntry
 	(*structpb.Struct)(nil),                      // 98: google.protobuf.Struct
-	(*KnowledgeReference)(nil),                   // 99: clara.v1.KnowledgeReference
-	(*SidebarSettings)(nil),                      // 100: clara.v1.SidebarSettings
-	(*SidebarState)(nil),                         // 101: clara.v1.SidebarState
+	(*ErrorDetail)(nil),                          // 99: clara.v1.ErrorDetail
+	(*KnowledgeReference)(nil),                   // 100: clara.v1.KnowledgeReference
+	(*SidebarSettings)(nil),                      // 101: clara.v1.SidebarSettings
+	(*SidebarState)(nil),                         // 102: clara.v1.SidebarState
 }
 var file_clara_v1_conversations_proto_depIdxs = []int32{
 	98,  // 0: clara.v1.Conversation.meta:type_name -> google.protobuf.Struct
 	5,   // 1: clara.v1.DelegationCallback.attachments:type_name -> clara.v1.FileAttachment
-	9,   // 2: clara.v1.ChatMessage.proposal:type_name -> clara.v1.ProposedPlan
-	6,   // 3: clara.v1.ChatMessage.source:type_name -> clara.v1.MessageSource
-	7,   // 4: clara.v1.ChatMessage.callback:type_name -> clara.v1.DelegationCallback
-	0,   // 5: clara.v1.ChatMessage.feedback:type_name -> clara.v1.MessageFeedback
-	99,  // 6: clara.v1.ChatMessage.knowledge_references:type_name -> clara.v1.KnowledgeReference
-	99,  // 7: clara.v1.ChatMessage.knowledge_context:type_name -> clara.v1.KnowledgeReference
-	5,   // 8: clara.v1.ChatMessage.attachment:type_name -> clara.v1.FileAttachment
-	1,   // 9: clara.v1.Turn.mode:type_name -> clara.v1.TurnMode
-	11,  // 10: clara.v1.Event.tool:type_name -> clara.v1.ToolActivity
-	8,   // 11: clara.v1.SearchHit.message:type_name -> clara.v1.ChatMessage
-	4,   // 12: clara.v1.ListConversationsResponse.conversations:type_name -> clara.v1.Conversation
-	16,  // 13: clara.v1.ListConversationActivityResponse.activities:type_name -> clara.v1.ConversationActivity
-	4,   // 14: clara.v1.ConversationWorkspaceEntry.conversation:type_name -> clara.v1.Conversation
-	16,  // 15: clara.v1.ConversationWorkspaceEntry.activity:type_name -> clara.v1.ConversationActivity
-	100, // 16: clara.v1.ConversationWorkspaceSidebarSettings.settings:type_name -> clara.v1.SidebarSettings
-	20,  // 17: clara.v1.ConversationWorkspaceSnapshot.entries:type_name -> clara.v1.ConversationWorkspaceEntry
-	101, // 18: clara.v1.ConversationWorkspaceSnapshot.sidebar:type_name -> clara.v1.SidebarState
-	21,  // 19: clara.v1.ConversationWorkspaceSnapshot.sidebar_settings:type_name -> clara.v1.ConversationWorkspaceSidebarSettings
-	20,  // 20: clara.v1.ConversationWorkspaceChanges.upserts:type_name -> clara.v1.ConversationWorkspaceEntry
-	101, // 21: clara.v1.ConversationWorkspaceChanges.sidebar:type_name -> clara.v1.SidebarState
-	21,  // 22: clara.v1.ConversationWorkspaceChanges.sidebar_settings:type_name -> clara.v1.ConversationWorkspaceSidebarSettings
-	2,   // 23: clara.v1.TimelineSubscriptionError.code:type_name -> clara.v1.TimelineSubscriptionCode
-	22,  // 24: clara.v1.WatchConversationWorkspaceResponse.snapshot:type_name -> clara.v1.ConversationWorkspaceSnapshot
-	23,  // 25: clara.v1.WatchConversationWorkspaceResponse.changes:type_name -> clara.v1.ConversationWorkspaceChanges
-	12,  // 26: clara.v1.WatchConversationWorkspaceResponse.timeline_event:type_name -> clara.v1.Event
-	24,  // 27: clara.v1.WatchConversationWorkspaceResponse.timeline_error:type_name -> clara.v1.TimelineSubscriptionError
-	4,   // 28: clara.v1.SetConversationLockedResponse.conversation:type_name -> clara.v1.Conversation
-	98,  // 29: clara.v1.CreateConversationRequest.meta:type_name -> google.protobuf.Struct
-	4,   // 30: clara.v1.CreateConversationResponse.conversation:type_name -> clara.v1.Conversation
-	4,   // 31: clara.v1.SaveTemporaryConversationResponse.conversation:type_name -> clara.v1.Conversation
-	98,  // 32: clara.v1.UpdateConversationRequest.meta_patch:type_name -> google.protobuf.Struct
-	4,   // 33: clara.v1.UpdateConversationResponse.conversation:type_name -> clara.v1.Conversation
-	8,   // 34: clara.v1.GetTimelineResponse.messages:type_name -> clara.v1.ChatMessage
-	10,  // 35: clara.v1.GetTimelineResponse.turns:type_name -> clara.v1.Turn
-	12,  // 36: clara.v1.GetTimelineResponse.process:type_name -> clara.v1.Event
-	51,  // 37: clara.v1.GetTimelineResponse.queue:type_name -> clara.v1.MessageQueue
-	43,  // 38: clara.v1.GetTimelineResponse.context_operations:type_name -> clara.v1.ContextOperation
-	12,  // 39: clara.v1.GetTimelineResponse.pending_questions:type_name -> clara.v1.Event
-	42,  // 40: clara.v1.GetTimelineResponse.turn_files:type_name -> clara.v1.TurnFiles
-	8,   // 41: clara.v1.TurnFiles.messages:type_name -> clara.v1.ChatMessage
-	44,  // 42: clara.v1.SendMessageRequest.model_selection:type_name -> clara.v1.ModelSelection
-	45,  // 43: clara.v1.SendMessageRequest.skills:type_name -> clara.v1.ComposerSkill
-	99,  // 44: clara.v1.SendMessageRequest.knowledge_references:type_name -> clara.v1.KnowledgeReference
-	99,  // 45: clara.v1.SendMessageRequest.knowledge_context:type_name -> clara.v1.KnowledgeReference
-	44,  // 46: clara.v1.RegenerateReplyRequest.model_selection:type_name -> clara.v1.ModelSelection
-	5,   // 47: clara.v1.QueuedMessage.attachments:type_name -> clara.v1.FileAttachment
-	45,  // 48: clara.v1.QueuedMessage.skills:type_name -> clara.v1.ComposerSkill
-	6,   // 49: clara.v1.QueuedMessage.source:type_name -> clara.v1.MessageSource
-	99,  // 50: clara.v1.QueuedMessage.knowledge_references:type_name -> clara.v1.KnowledgeReference
-	99,  // 51: clara.v1.QueuedMessage.knowledge_context:type_name -> clara.v1.KnowledgeReference
-	50,  // 52: clara.v1.MessageQueue.messages:type_name -> clara.v1.QueuedMessage
-	51,  // 53: clara.v1.GetMessageQueueResponse.queue:type_name -> clara.v1.MessageQueue
-	51,  // 54: clara.v1.UpdateMessageQueueResponse.queue:type_name -> clara.v1.MessageQueue
-	50,  // 55: clara.v1.UpdateMessageQueueResponse.withdrawn:type_name -> clara.v1.QueuedMessage
-	12,  // 56: clara.v1.WatchConversationResponse.event:type_name -> clara.v1.Event
-	13,  // 57: clara.v1.SearchMessagesResponse.hits:type_name -> clara.v1.SearchHit
-	97,  // 58: clara.v1.AnswerQuestionRequest.answers:type_name -> clara.v1.AnswerQuestionRequest.AnswersEntry
-	4,   // 59: clara.v1.BranchConversationResponse.conversation:type_name -> clara.v1.Conversation
-	44,  // 60: clara.v1.ApprovePlanRequest.model_selection:type_name -> clara.v1.ModelSelection
-	0,   // 61: clara.v1.SetMessageFeedbackRequest.feedback:type_name -> clara.v1.MessageFeedback
-	0,   // 62: clara.v1.SetMessageFeedbackResponse.feedback:type_name -> clara.v1.MessageFeedback
-	76,  // 63: clara.v1.GetGoalResponse.goal:type_name -> clara.v1.Goal
-	76,  // 64: clara.v1.SetGoalResponse.goal:type_name -> clara.v1.Goal
-	4,   // 65: clara.v1.SetConversationPresentationResponse.conversation:type_name -> clara.v1.Conversation
-	3,   // 66: clara.v1.ControlClaraRequest.action:type_name -> clara.v1.ClaraAction
-	4,   // 67: clara.v1.ControlClaraResponse.conversation:type_name -> clara.v1.Conversation
-	44,  // 68: clara.v1.GetConversationContextRequest.model_selection:type_name -> clara.v1.ModelSelection
-	91,  // 69: clara.v1.GetConversationContextResponse.runtime:type_name -> clara.v1.ConversationContextRuntime
-	92,  // 70: clara.v1.GetConversationContextResponse.recent_usage:type_name -> clara.v1.ConversationContextUsage
-	93,  // 71: clara.v1.GetConversationContextResponse.prompts:type_name -> clara.v1.ConversationContextPrompt
-	94,  // 72: clara.v1.GetConversationContextResponse.messages:type_name -> clara.v1.ConversationContextMessage
-	96,  // 73: clara.v1.GetConversationContextResponse.tools:type_name -> clara.v1.ConversationContextTool
-	95,  // 74: clara.v1.ConversationContextMessage.parts:type_name -> clara.v1.ConversationContextPart
-	75,  // [75:75] is the sub-list for method output_type
-	75,  // [75:75] is the sub-list for method input_type
-	75,  // [75:75] is the sub-list for extension type_name
-	75,  // [75:75] is the sub-list for extension extendee
-	0,   // [0:75] is the sub-list for field type_name
+	99,  // 2: clara.v1.DelegationCallback.error_detail:type_name -> clara.v1.ErrorDetail
+	9,   // 3: clara.v1.ChatMessage.proposal:type_name -> clara.v1.ProposedPlan
+	6,   // 4: clara.v1.ChatMessage.source:type_name -> clara.v1.MessageSource
+	7,   // 5: clara.v1.ChatMessage.callback:type_name -> clara.v1.DelegationCallback
+	0,   // 6: clara.v1.ChatMessage.feedback:type_name -> clara.v1.MessageFeedback
+	100, // 7: clara.v1.ChatMessage.knowledge_references:type_name -> clara.v1.KnowledgeReference
+	100, // 8: clara.v1.ChatMessage.knowledge_context:type_name -> clara.v1.KnowledgeReference
+	5,   // 9: clara.v1.ChatMessage.attachment:type_name -> clara.v1.FileAttachment
+	1,   // 10: clara.v1.Turn.mode:type_name -> clara.v1.TurnMode
+	99,  // 11: clara.v1.Turn.error_detail:type_name -> clara.v1.ErrorDetail
+	11,  // 12: clara.v1.Event.tool:type_name -> clara.v1.ToolActivity
+	8,   // 13: clara.v1.SearchHit.message:type_name -> clara.v1.ChatMessage
+	4,   // 14: clara.v1.ListConversationsResponse.conversations:type_name -> clara.v1.Conversation
+	16,  // 15: clara.v1.ListConversationActivityResponse.activities:type_name -> clara.v1.ConversationActivity
+	4,   // 16: clara.v1.ConversationWorkspaceEntry.conversation:type_name -> clara.v1.Conversation
+	16,  // 17: clara.v1.ConversationWorkspaceEntry.activity:type_name -> clara.v1.ConversationActivity
+	101, // 18: clara.v1.ConversationWorkspaceSidebarSettings.settings:type_name -> clara.v1.SidebarSettings
+	20,  // 19: clara.v1.ConversationWorkspaceSnapshot.entries:type_name -> clara.v1.ConversationWorkspaceEntry
+	102, // 20: clara.v1.ConversationWorkspaceSnapshot.sidebar:type_name -> clara.v1.SidebarState
+	21,  // 21: clara.v1.ConversationWorkspaceSnapshot.sidebar_settings:type_name -> clara.v1.ConversationWorkspaceSidebarSettings
+	20,  // 22: clara.v1.ConversationWorkspaceChanges.upserts:type_name -> clara.v1.ConversationWorkspaceEntry
+	102, // 23: clara.v1.ConversationWorkspaceChanges.sidebar:type_name -> clara.v1.SidebarState
+	21,  // 24: clara.v1.ConversationWorkspaceChanges.sidebar_settings:type_name -> clara.v1.ConversationWorkspaceSidebarSettings
+	2,   // 25: clara.v1.TimelineSubscriptionError.code:type_name -> clara.v1.TimelineSubscriptionCode
+	22,  // 26: clara.v1.WatchConversationWorkspaceResponse.snapshot:type_name -> clara.v1.ConversationWorkspaceSnapshot
+	23,  // 27: clara.v1.WatchConversationWorkspaceResponse.changes:type_name -> clara.v1.ConversationWorkspaceChanges
+	12,  // 28: clara.v1.WatchConversationWorkspaceResponse.timeline_event:type_name -> clara.v1.Event
+	24,  // 29: clara.v1.WatchConversationWorkspaceResponse.timeline_error:type_name -> clara.v1.TimelineSubscriptionError
+	4,   // 30: clara.v1.SetConversationLockedResponse.conversation:type_name -> clara.v1.Conversation
+	98,  // 31: clara.v1.CreateConversationRequest.meta:type_name -> google.protobuf.Struct
+	4,   // 32: clara.v1.CreateConversationResponse.conversation:type_name -> clara.v1.Conversation
+	4,   // 33: clara.v1.SaveTemporaryConversationResponse.conversation:type_name -> clara.v1.Conversation
+	98,  // 34: clara.v1.UpdateConversationRequest.meta_patch:type_name -> google.protobuf.Struct
+	4,   // 35: clara.v1.UpdateConversationResponse.conversation:type_name -> clara.v1.Conversation
+	8,   // 36: clara.v1.GetTimelineResponse.messages:type_name -> clara.v1.ChatMessage
+	10,  // 37: clara.v1.GetTimelineResponse.turns:type_name -> clara.v1.Turn
+	12,  // 38: clara.v1.GetTimelineResponse.process:type_name -> clara.v1.Event
+	51,  // 39: clara.v1.GetTimelineResponse.queue:type_name -> clara.v1.MessageQueue
+	43,  // 40: clara.v1.GetTimelineResponse.context_operations:type_name -> clara.v1.ContextOperation
+	12,  // 41: clara.v1.GetTimelineResponse.pending_questions:type_name -> clara.v1.Event
+	42,  // 42: clara.v1.GetTimelineResponse.turn_files:type_name -> clara.v1.TurnFiles
+	8,   // 43: clara.v1.TurnFiles.messages:type_name -> clara.v1.ChatMessage
+	44,  // 44: clara.v1.SendMessageRequest.model_selection:type_name -> clara.v1.ModelSelection
+	45,  // 45: clara.v1.SendMessageRequest.skills:type_name -> clara.v1.ComposerSkill
+	100, // 46: clara.v1.SendMessageRequest.knowledge_references:type_name -> clara.v1.KnowledgeReference
+	100, // 47: clara.v1.SendMessageRequest.knowledge_context:type_name -> clara.v1.KnowledgeReference
+	44,  // 48: clara.v1.RegenerateReplyRequest.model_selection:type_name -> clara.v1.ModelSelection
+	5,   // 49: clara.v1.QueuedMessage.attachments:type_name -> clara.v1.FileAttachment
+	45,  // 50: clara.v1.QueuedMessage.skills:type_name -> clara.v1.ComposerSkill
+	6,   // 51: clara.v1.QueuedMessage.source:type_name -> clara.v1.MessageSource
+	100, // 52: clara.v1.QueuedMessage.knowledge_references:type_name -> clara.v1.KnowledgeReference
+	100, // 53: clara.v1.QueuedMessage.knowledge_context:type_name -> clara.v1.KnowledgeReference
+	50,  // 54: clara.v1.MessageQueue.messages:type_name -> clara.v1.QueuedMessage
+	51,  // 55: clara.v1.GetMessageQueueResponse.queue:type_name -> clara.v1.MessageQueue
+	51,  // 56: clara.v1.UpdateMessageQueueResponse.queue:type_name -> clara.v1.MessageQueue
+	50,  // 57: clara.v1.UpdateMessageQueueResponse.withdrawn:type_name -> clara.v1.QueuedMessage
+	12,  // 58: clara.v1.WatchConversationResponse.event:type_name -> clara.v1.Event
+	13,  // 59: clara.v1.SearchMessagesResponse.hits:type_name -> clara.v1.SearchHit
+	97,  // 60: clara.v1.AnswerQuestionRequest.answers:type_name -> clara.v1.AnswerQuestionRequest.AnswersEntry
+	4,   // 61: clara.v1.BranchConversationResponse.conversation:type_name -> clara.v1.Conversation
+	44,  // 62: clara.v1.ApprovePlanRequest.model_selection:type_name -> clara.v1.ModelSelection
+	0,   // 63: clara.v1.SetMessageFeedbackRequest.feedback:type_name -> clara.v1.MessageFeedback
+	0,   // 64: clara.v1.SetMessageFeedbackResponse.feedback:type_name -> clara.v1.MessageFeedback
+	76,  // 65: clara.v1.GetGoalResponse.goal:type_name -> clara.v1.Goal
+	76,  // 66: clara.v1.SetGoalResponse.goal:type_name -> clara.v1.Goal
+	4,   // 67: clara.v1.SetConversationPresentationResponse.conversation:type_name -> clara.v1.Conversation
+	3,   // 68: clara.v1.ControlClaraRequest.action:type_name -> clara.v1.ClaraAction
+	4,   // 69: clara.v1.ControlClaraResponse.conversation:type_name -> clara.v1.Conversation
+	44,  // 70: clara.v1.GetConversationContextRequest.model_selection:type_name -> clara.v1.ModelSelection
+	91,  // 71: clara.v1.GetConversationContextResponse.runtime:type_name -> clara.v1.ConversationContextRuntime
+	92,  // 72: clara.v1.GetConversationContextResponse.recent_usage:type_name -> clara.v1.ConversationContextUsage
+	93,  // 73: clara.v1.GetConversationContextResponse.prompts:type_name -> clara.v1.ConversationContextPrompt
+	94,  // 74: clara.v1.GetConversationContextResponse.messages:type_name -> clara.v1.ConversationContextMessage
+	96,  // 75: clara.v1.GetConversationContextResponse.tools:type_name -> clara.v1.ConversationContextTool
+	95,  // 76: clara.v1.ConversationContextMessage.parts:type_name -> clara.v1.ConversationContextPart
+	77,  // [77:77] is the sub-list for method output_type
+	77,  // [77:77] is the sub-list for method input_type
+	77,  // [77:77] is the sub-list for extension type_name
+	77,  // [77:77] is the sub-list for extension extendee
+	0,   // [0:77] is the sub-list for field type_name
 }
 
 func init() { file_clara_v1_conversations_proto_init() }
@@ -7666,6 +7726,7 @@ func file_clara_v1_conversations_proto_init() {
 	}
 	file_clara_v1_preferences_proto_init()
 	file_clara_v1_knowledge_spaces_proto_init()
+	file_clara_v1_errors_proto_init()
 	file_clara_v1_conversations_proto_msgTypes[21].OneofWrappers = []any{
 		(*WatchConversationWorkspaceResponse_Snapshot)(nil),
 		(*WatchConversationWorkspaceResponse_Changes)(nil),

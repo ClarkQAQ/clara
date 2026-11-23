@@ -15,6 +15,8 @@ import (
 	"clara-cloud/ent/billingwindow"
 	"clara-cloud/ent/blob"
 	"clara-cloud/ent/blobtransfer"
+	"clara-cloud/ent/calendarentry"
+	"clara-cloud/ent/calendaroperation"
 	"clara-cloud/ent/channelbinding"
 	"clara-cloud/ent/channelbotstate"
 	"clara-cloud/ent/channeldelivery"
@@ -129,6 +131,18 @@ func init() {
 	accountpreferenceDescDeleteConversationFiles := accountpreferenceFields[8].Descriptor()
 	// accountpreference.DefaultDeleteConversationFiles holds the default value on creation for the delete_conversation_files field.
 	accountpreference.DefaultDeleteConversationFiles = accountpreferenceDescDeleteConversationFiles.Default.(bool)
+	// accountpreferenceDescCalendarTimezone is the schema descriptor for calendar_timezone field.
+	accountpreferenceDescCalendarTimezone := accountpreferenceFields[9].Descriptor()
+	// accountpreference.DefaultCalendarTimezone holds the default value on creation for the calendar_timezone field.
+	accountpreference.DefaultCalendarTimezone = accountpreferenceDescCalendarTimezone.Default.(string)
+	// accountpreferenceDescCalendarShowLunar is the schema descriptor for calendar_show_lunar field.
+	accountpreferenceDescCalendarShowLunar := accountpreferenceFields[10].Descriptor()
+	// accountpreference.DefaultCalendarShowLunar holds the default value on creation for the calendar_show_lunar field.
+	accountpreference.DefaultCalendarShowLunar = accountpreferenceDescCalendarShowLunar.Default.(bool)
+	// accountpreferenceDescCalendarVersion is the schema descriptor for calendar_version field.
+	accountpreferenceDescCalendarVersion := accountpreferenceFields[11].Descriptor()
+	// accountpreference.DefaultCalendarVersion holds the default value on creation for the calendar_version field.
+	accountpreference.DefaultCalendarVersion = accountpreferenceDescCalendarVersion.Default.(int64)
 	agentcontextFields := schema.AgentContext{}.Fields()
 	_ = agentcontextFields
 	// agentcontextDescVersion is the schema descriptor for version field.
@@ -303,6 +317,84 @@ func init() {
 	blobtransferDescID := blobtransferFields[0].Descriptor()
 	// blobtransfer.IDValidator is a validator for the "id" field. It is called by the builders before save.
 	blobtransfer.IDValidator = blobtransferDescID.Validators[0].(func(string) error)
+	calendarentryFields := schema.CalendarEntry{}.Fields()
+	_ = calendarentryFields
+	// calendarentryDescNotes is the schema descriptor for notes field.
+	calendarentryDescNotes := calendarentryFields[4].Descriptor()
+	// calendarentry.DefaultNotes holds the default value on creation for the notes field.
+	calendarentry.DefaultNotes = calendarentryDescNotes.Default.(string)
+	// calendarentryDescLocation is the schema descriptor for location field.
+	calendarentryDescLocation := calendarentryFields[5].Descriptor()
+	// calendarentry.DefaultLocation holds the default value on creation for the location field.
+	calendarentry.DefaultLocation = calendarentryDescLocation.Default.(string)
+	// calendarentryDescSearchText is the schema descriptor for search_text field.
+	calendarentryDescSearchText := calendarentryFields[6].Descriptor()
+	// calendarentry.DefaultSearchText holds the default value on creation for the search_text field.
+	calendarentry.DefaultSearchText = calendarentryDescSearchText.Default.(string)
+	// calendarentryDescStartDate is the schema descriptor for start_date field.
+	calendarentryDescStartDate := calendarentryFields[7].Descriptor()
+	// calendarentry.DefaultStartDate holds the default value on creation for the start_date field.
+	calendarentry.DefaultStartDate = calendarentryDescStartDate.Default.(string)
+	// calendarentry.StartDateValidator is a validator for the "start_date" field. It is called by the builders before save.
+	calendarentry.StartDateValidator = calendarentryDescStartDate.Validators[0].(func(string) error)
+	// calendarentryDescEndDate is the schema descriptor for end_date field.
+	calendarentryDescEndDate := calendarentryFields[8].Descriptor()
+	// calendarentry.DefaultEndDate holds the default value on creation for the end_date field.
+	calendarentry.DefaultEndDate = calendarentryDescEndDate.Default.(string)
+	// calendarentry.EndDateValidator is a validator for the "end_date" field. It is called by the builders before save.
+	calendarentry.EndDateValidator = calendarentryDescEndDate.Validators[0].(func(string) error)
+	// calendarentryDescDueDate is the schema descriptor for due_date field.
+	calendarentryDescDueDate := calendarentryFields[9].Descriptor()
+	// calendarentry.DefaultDueDate holds the default value on creation for the due_date field.
+	calendarentry.DefaultDueDate = calendarentryDescDueDate.Default.(string)
+	// calendarentry.DueDateValidator is a validator for the "due_date" field. It is called by the builders before save.
+	calendarentry.DueDateValidator = calendarentryDescDueDate.Validators[0].(func(string) error)
+	// calendarentryDescVersion is the schema descriptor for version field.
+	calendarentryDescVersion := calendarentryFields[16].Descriptor()
+	// calendarentry.DefaultVersion holds the default value on creation for the version field.
+	calendarentry.DefaultVersion = calendarentryDescVersion.Default.(int64)
+	// calendarentryDescID is the schema descriptor for id field.
+	calendarentryDescID := calendarentryFields[0].Descriptor()
+	// calendarentry.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	calendarentry.IDValidator = calendarentryDescID.Validators[0].(func(string) error)
+	calendaroperationFields := schema.CalendarOperation{}.Fields()
+	_ = calendaroperationFields
+	// calendaroperationDescOperationID is the schema descriptor for operation_id field.
+	calendaroperationDescOperationID := calendaroperationFields[1].Descriptor()
+	// calendaroperation.OperationIDValidator is a validator for the "operation_id" field. It is called by the builders before save.
+	calendaroperation.OperationIDValidator = func() func(string) error {
+		validators := calendaroperationDescOperationID.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(operation_id string) error {
+			for _, fn := range fns {
+				if err := fn(operation_id); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// calendaroperationDescRequestHash is the schema descriptor for request_hash field.
+	calendaroperationDescRequestHash := calendaroperationFields[2].Descriptor()
+	// calendaroperation.RequestHashValidator is a validator for the "request_hash" field. It is called by the builders before save.
+	calendaroperation.RequestHashValidator = func() func([]byte) error {
+		validators := calendaroperationDescRequestHash.Validators
+		fns := [...]func([]byte) error{
+			validators[0].(func([]byte) error),
+			validators[1].(func([]byte) error),
+		}
+		return func(request_hash []byte) error {
+			for _, fn := range fns {
+				if err := fn(request_hash); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
 	channelbindingFields := schema.ChannelBinding{}.Fields()
 	_ = channelbindingFields
 	// channelbindingDescBotID is the schema descriptor for bot_id field.

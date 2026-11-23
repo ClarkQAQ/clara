@@ -44,16 +44,16 @@ func TestAutomationInboxHTTPAndRPC(t *testing.T) {
 		}
 		return result.Msg
 	}
-	cron := create(owner, &v1.Automation{Title: "旧版 Cron", Prompt: "汇总", Enabled: true, Expression: "* * * * *"})
+	cron := create(owner, &v1.Automation{Title: "\u65e7\u7248 Cron", Prompt: "\u6c47\u603b", Enabled: true, Expression: "* * * * *"})
 	if cron.InboxToken != "" || cron.Automation.GetCron().GetExpression() != "* * * * *" || cron.Automation.NextAt <= 0 {
 		t.Fatal("legacy schedule did not round trip")
 	}
 	inbox := create(owner, &v1.Automation{
-		Title: "收件箱", Prompt: "检查", Enabled: true,
+		Title: "\u6536\u4ef6\u7bb1", Prompt: "\u68c0\u67e5", Enabled: true,
 		Trigger: &v1.Automation_Inbox{Inbox: &v1.AutomationInboxTrigger{}},
 	})
 	otherInbox := create(other, &v1.Automation{
-		Title: "另一个收件箱", Prompt: "检查", Enabled: true,
+		Title: "\u53e6\u4e00\u4e2a\u6536\u4ef6\u7bb1", Prompt: "\u68c0\u67e5", Enabled: true,
 		Trigger: &v1.Automation_Inbox{Inbox: &v1.AutomationInboxTrigger{}},
 	})
 	if inbox.InboxToken == "" || inbox.Automation.GetInbox() == nil || inbox.Automation.NextAt != 0 {
@@ -114,7 +114,7 @@ func TestAutomationInboxHTTPAndRPC(t *testing.T) {
 		return value
 	}
 	const mediaType = "application/json"
-	const message = `{"from":"监控","topic":"payments","subject":"告警","body":"需要处理","number":42}`
+	const message = "{\"from\":\"\u76d1\u63a7\",\"topic\":\"payments\",\"subject\":\"\u544a\u8b66\",\"body\":\"\u9700\u8981\u5904\u7406\",\"number\":42}"
 	post(owner, "", mediaType, message, false, http.StatusUnauthorized)
 	post(otherInbox.InboxToken, "", mediaType, message, false, http.StatusUnauthorized)
 	post(inbox.InboxToken, "", "text/plain", message, false, http.StatusUnsupportedMediaType)
@@ -152,8 +152,8 @@ func TestAutomationInboxHTTPAndRPC(t *testing.T) {
 		t.Fatalf("second page: %v %v", second, err)
 	}
 	item := second.Msg.Messages[0]
-	if item.Id != receipt || item.From != "监控" || item.Topic != "payments" || item.Subject != "告警" ||
-		item.Body != "需要处理" || item.RawJson != message || item.Delivered || item.ReadAt != 0 || item.ReadByClara {
+	if item.Id != receipt || item.From != "\u76d1\u63a7" || item.Topic != "payments" || item.Subject != "\u544a\u8b66" ||
+		item.Body != "\u9700\u8981\u5904\u7406" || item.RawJson != message || item.Delivered || item.ReadAt != 0 || item.ReadByClara {
 		t.Fatalf("message: %v", item)
 	}
 
@@ -170,13 +170,13 @@ func TestAutomationInboxHTTPAndRPC(t *testing.T) {
 	}
 
 	manual := &v1.AddAutomationMessageRequest{
-		AutomationId: inbox.Automation.Id, RequestId: "client-1", Subject: "手动告警", Topic: "tests", Body: "检查测试通知",
+		AutomationId: inbox.Automation.Id, RequestId: "client-1", Subject: "\u624b\u52a8\u544a\u8b66", Topic: "tests", Body: "\u68c0\u67e5\u6d4b\u8bd5\u901a\u77e5",
 	}
 	added, err := client.AddAutomationMessage(ctx, preferenceRequest(manual, owner))
 	if err != nil || added.Msg.MessageId == "" {
 		t.Fatalf("add message: %v %v", added, err)
 	}
-	manual.Body = "不同正文"
+	manual.Body = "\u4e0d\u540c\u6b63\u6587"
 	if _, err := client.AddAutomationMessage(ctx, preferenceRequest(manual, owner)); connect.CodeOf(err) != connect.CodeAlreadyExists {
 		t.Fatalf("conflicting manual retry: %v", err)
 	}

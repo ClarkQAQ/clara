@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { ArrowRight, Brain, FaceSlightlySmilingPlus, ListEnd, Wrench } from 'lucide-react'
+import { DisplayError } from './errors'
 import { api } from './api'
 import { isActiveContextOperation, isActiveTurn } from './agent-execution'
 import type { TurnFile } from './agent-turn-files'
@@ -274,7 +275,7 @@ export function TurnProcess({ turn, events, finalText, renderFinal, structured, 
         if (item.event.kind === 'progress' || item.event.kind === 'step.text') {
           return <div className="turn-progress" key={key}><Markdown text={item.event.text} files={files} report={report} /></div>
         }
-        return <div className="turn-activity" key={key}><ClockIcon />{item.event.kind === 'plan' ? '更新执行清单' : item.event.text}</div>
+        return <div className="turn-activity" key={key}><ClockIcon />{item.event.kind === 'plan' ? '更新执行清单' : item.event.kind === 'resume' ? '已从检查点接续' : item.event.text}</div>
       })}
       {active && liveText && shown && <div className="turn-progress" data-streaming-reply data-timeline-turn={turn.id}><Markdown text={shown} reveals={reveals} files={files} report={report} /></div>}
     </div></FoldContent>
@@ -394,7 +395,7 @@ export function CopyAction({ text, label, tooltip, report }: {text: string; labe
   }, [copied])
   return <TooltipButton className="icon" side="above" label={copied ? '已复制' : label} tooltip={copied ? undefined : tooltip} onClick={() => {
     if (!navigator.clipboard) {
-      report(new Error('当前页面无法访问剪贴板'))
+      report(new DisplayError('当前页面无法访问剪贴板'))
       return
     }
     void navigator.clipboard.writeText(text).then(() => setCopied(true)).catch(report)

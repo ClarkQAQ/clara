@@ -1,5 +1,6 @@
 import { createClient } from '@connectrpc/connect'
 import { apiURL, authorizedRequest, rpcTransport } from './api'
+import { DisplayError, checkHttpResponse } from './errors'
 import { KnowledgeSpacesService, type KnowledgeAttachment } from './rpc/clara/v1/knowledge_spaces_pb'
 
 export const knowledgeApi = createClient(KnowledgeSpacesService, rpcTransport)
@@ -26,16 +27,16 @@ export async function uploadKnowledgeAttachment(page: PageKey, file: File) {
   const response = await authorizedRequest(url, {
     method: 'POST', body: file, headers: {'Content-Type': file.type || 'application/octet-stream'},
   })
-  if (!response.ok) throw new Error((await response.text()).trim() || '无法上传附件')
+  checkHttpResponse(response, '无法上传附件')
   return await response.json() as KnowledgeAttachment
 }
 
 export async function readKnowledgeAttachment(href: string, signal?: AbortSignal, preview = false) {
-  if (!isKnowledgeAttachmentHref(href)) throw new Error('附件地址无效')
+  if (!isKnowledgeAttachmentHref(href)) throw new DisplayError('附件地址无效')
   const url = new URL(href, location.origin)
   if (preview) url.searchParams.set('preview','1')
   const response = await authorizedRequest(url, {signal})
-  if (!response.ok) throw new Error('无法读取附件')
+  checkHttpResponse(response, '无法读取附件')
   return await response.blob()
 }
 

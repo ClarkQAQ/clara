@@ -79,6 +79,21 @@ func DeleteConversationFiles(v bool) predicate.AccountPreference {
 	return predicate.AccountPreference(sql.FieldEQ(FieldDeleteConversationFiles, v))
 }
 
+// CalendarTimezone applies equality check predicate on the "calendar_timezone" field. It's identical to CalendarTimezoneEQ.
+func CalendarTimezone(v string) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldEQ(FieldCalendarTimezone, v))
+}
+
+// CalendarShowLunar applies equality check predicate on the "calendar_show_lunar" field. It's identical to CalendarShowLunarEQ.
+func CalendarShowLunar(v bool) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldEQ(FieldCalendarShowLunar, v))
+}
+
+// CalendarVersion applies equality check predicate on the "calendar_version" field. It's identical to CalendarVersionEQ.
+func CalendarVersion(v int64) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldEQ(FieldCalendarVersion, v))
+}
+
 // AccountIDEQ applies the EQ predicate on the "account_id" field.
 func AccountIDEQ(v string) predicate.AccountPreference {
 	return predicate.AccountPreference(sql.FieldEQ(FieldAccountID, v))
@@ -302,6 +317,121 @@ func DeleteConversationFilesEQ(v bool) predicate.AccountPreference {
 // DeleteConversationFilesNEQ applies the NEQ predicate on the "delete_conversation_files" field.
 func DeleteConversationFilesNEQ(v bool) predicate.AccountPreference {
 	return predicate.AccountPreference(sql.FieldNEQ(FieldDeleteConversationFiles, v))
+}
+
+// CalendarTimezoneEQ applies the EQ predicate on the "calendar_timezone" field.
+func CalendarTimezoneEQ(v string) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldEQ(FieldCalendarTimezone, v))
+}
+
+// CalendarTimezoneNEQ applies the NEQ predicate on the "calendar_timezone" field.
+func CalendarTimezoneNEQ(v string) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldNEQ(FieldCalendarTimezone, v))
+}
+
+// CalendarTimezoneIn applies the In predicate on the "calendar_timezone" field.
+func CalendarTimezoneIn(vs ...string) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldIn(FieldCalendarTimezone, vs...))
+}
+
+// CalendarTimezoneNotIn applies the NotIn predicate on the "calendar_timezone" field.
+func CalendarTimezoneNotIn(vs ...string) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldNotIn(FieldCalendarTimezone, vs...))
+}
+
+// CalendarTimezoneGT applies the GT predicate on the "calendar_timezone" field.
+func CalendarTimezoneGT(v string) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldGT(FieldCalendarTimezone, v))
+}
+
+// CalendarTimezoneGTE applies the GTE predicate on the "calendar_timezone" field.
+func CalendarTimezoneGTE(v string) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldGTE(FieldCalendarTimezone, v))
+}
+
+// CalendarTimezoneLT applies the LT predicate on the "calendar_timezone" field.
+func CalendarTimezoneLT(v string) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldLT(FieldCalendarTimezone, v))
+}
+
+// CalendarTimezoneLTE applies the LTE predicate on the "calendar_timezone" field.
+func CalendarTimezoneLTE(v string) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldLTE(FieldCalendarTimezone, v))
+}
+
+// CalendarTimezoneContains applies the Contains predicate on the "calendar_timezone" field.
+func CalendarTimezoneContains(v string) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldContains(FieldCalendarTimezone, v))
+}
+
+// CalendarTimezoneHasPrefix applies the HasPrefix predicate on the "calendar_timezone" field.
+func CalendarTimezoneHasPrefix(v string) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldHasPrefix(FieldCalendarTimezone, v))
+}
+
+// CalendarTimezoneHasSuffix applies the HasSuffix predicate on the "calendar_timezone" field.
+func CalendarTimezoneHasSuffix(v string) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldHasSuffix(FieldCalendarTimezone, v))
+}
+
+// CalendarTimezoneEqualFold applies the EqualFold predicate on the "calendar_timezone" field.
+func CalendarTimezoneEqualFold(v string) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldEqualFold(FieldCalendarTimezone, v))
+}
+
+// CalendarTimezoneContainsFold applies the ContainsFold predicate on the "calendar_timezone" field.
+func CalendarTimezoneContainsFold(v string) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldContainsFold(FieldCalendarTimezone, v))
+}
+
+// CalendarShowLunarEQ applies the EQ predicate on the "calendar_show_lunar" field.
+func CalendarShowLunarEQ(v bool) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldEQ(FieldCalendarShowLunar, v))
+}
+
+// CalendarShowLunarNEQ applies the NEQ predicate on the "calendar_show_lunar" field.
+func CalendarShowLunarNEQ(v bool) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldNEQ(FieldCalendarShowLunar, v))
+}
+
+// CalendarVersionEQ applies the EQ predicate on the "calendar_version" field.
+func CalendarVersionEQ(v int64) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldEQ(FieldCalendarVersion, v))
+}
+
+// CalendarVersionNEQ applies the NEQ predicate on the "calendar_version" field.
+func CalendarVersionNEQ(v int64) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldNEQ(FieldCalendarVersion, v))
+}
+
+// CalendarVersionIn applies the In predicate on the "calendar_version" field.
+func CalendarVersionIn(vs ...int64) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldIn(FieldCalendarVersion, vs...))
+}
+
+// CalendarVersionNotIn applies the NotIn predicate on the "calendar_version" field.
+func CalendarVersionNotIn(vs ...int64) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldNotIn(FieldCalendarVersion, vs...))
+}
+
+// CalendarVersionGT applies the GT predicate on the "calendar_version" field.
+func CalendarVersionGT(v int64) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldGT(FieldCalendarVersion, v))
+}
+
+// CalendarVersionGTE applies the GTE predicate on the "calendar_version" field.
+func CalendarVersionGTE(v int64) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldGTE(FieldCalendarVersion, v))
+}
+
+// CalendarVersionLT applies the LT predicate on the "calendar_version" field.
+func CalendarVersionLT(v int64) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldLT(FieldCalendarVersion, v))
+}
+
+// CalendarVersionLTE applies the LTE predicate on the "calendar_version" field.
+func CalendarVersionLTE(v int64) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldLTE(FieldCalendarVersion, v))
 }
 
 // HasAccount applies the HasEdge predicate on the "account" edge.

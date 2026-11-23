@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"clara-cloud/ent/oidcidentity"
+	"clara-cloud/internal/apperror"
 	"clara-cloud/internal/config"
 	"clara-cloud/internal/db/entstore"
 	"clara-cloud/internal/testutil/postgresfixture"
@@ -46,6 +47,35 @@ func TestOIDCFirstAccountIsAdministrator(t *testing.T) {
 	cleared := result.Result().Cookies()
 	if len(cleared) != 1 || cleared[0].Name != stateCookie || cleared[0].Path != oidcPath || cleared[0].MaxAge != -1 {
 		t.Fatalf("OIDC state cookie was not cleared at its original path: %v", cleared)
+	}
+}
+
+func TestOIDCNavigationFailureReturnsToTheWebApp(t *testing.T) {
+	flow := &OIDC{providers: map[string]providerConfig{"fixture": {name: "fixture"}}}
+	for _, test := range []struct {
+		name, origin, mode, destination string
+		redirect                        bool
+	}{
+		{name: "top-level navigation", origin: "https://clara.example.test", mode: "navigate", destination: "document", redirect: true},
+		{name: "nested navigation", origin: oidcFixtureOrigin, mode: "navigate", destination: "iframe"},
+		{name: "invalid origin", origin: "http://clara.example.test", mode: "navigate", destination: "document"},
+		{name: "protocol request", origin: oidcFixtureOrigin},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			request := httptest.NewRequest(http.MethodGet, test.origin+oidcFixtureCallback, nil)
+			request.Header.Set("Sec-Fetch-Mode", test.mode)
+			request.Header.Set("Sec-Fetch-Dest", test.destination)
+			result := sendOIDCCallback(flow, request)
+			if test.redirect {
+				if result.Code != http.StatusFound || result.Header().Get("Location") != "/#auth-error=oidc_sign_in_failed" {
+					t.Fatalf("navigation failure returned %d with location %q", result.Code, result.Header().Get("Location"))
+				}
+				return
+			}
+			if result.Code != http.StatusBadRequest || result.Header().Get(apperror.HTTPCodeHeader) != "oidc_sign_in_failed" {
+				t.Fatalf("protocol failure returned %d with headers %v", result.Code, result.Header())
+			}
+		})
 	}
 }
 

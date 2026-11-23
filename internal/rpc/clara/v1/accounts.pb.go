@@ -21,22 +21,22 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// 当前账号或管理员查询所得的账号资料。
+// Profile of the current account or of an account an administrator looked up.
 type Account struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 账号 ID。
+	// Account ID.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// 登录邮箱。
+	// Sign-in email address.
 	Email string `protobuf:"bytes,2,opt,name=email,proto3" json:"email,omitempty"`
-	// 是否拥有管理员权限。
+	// Whether the account has administrator privileges.
 	Admin bool `protobuf:"varint,3,opt,name=admin,proto3" json:"admin,omitempty"`
-	// 是否实时显示执行详情。
+	// Whether to show execution details in real time.
 	DetailsLive bool `protobuf:"varint,4,opt,name=details_live,json=detailsLive,proto3" json:"details_live,omitempty"`
-	// 账号是否已禁用。
+	// Whether the account is disabled.
 	Disabled bool `protobuf:"varint,5,opt,name=disabled,proto3" json:"disabled,omitempty"`
-	// 创建时间，Unix 毫秒。
+	// Creation time in Unix milliseconds.
 	CreatedAt int64 `protobuf:"varint,6,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	// 显示名。未设置时为空。
+	// Display name. Empty when unset.
 	DisplayName   string `protobuf:"bytes,7,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -121,12 +121,12 @@ func (x *Account) GetDisplayName() string {
 	return ""
 }
 
-// 使用邮箱和密码自助注册。
+// Creates an account with an email address and password.
 type RegisterRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 用于登录的邮箱。
+	// Email address to use for sign-in.
 	Email string `protobuf:"bytes,1,opt,name=email,proto3" json:"email,omitempty"`
-	// 初始密码，长度为 10 至 1024 字节。
+	// Initial password, 10 to 1024 bytes.
 	Password      string `protobuf:"bytes,2,opt,name=password,proto3" json:"password,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -176,12 +176,12 @@ func (x *RegisterRequest) GetPassword() string {
 	return ""
 }
 
-// 注册结果及新建的登录会话。
+// Registration result and newly created session.
 type RegisterResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 会话令牌，用于 Authorization 请求头中的 Bearer 凭据。
+	// Session token to use as a Bearer credential in the Authorization request header.
 	Token string `protobuf:"bytes,1,opt,name=token,proto3" json:"token,omitempty"`
-	// 新建的账号资料。
+	// Profile of the newly created account.
 	Account       *Account `protobuf:"bytes,2,opt,name=account,proto3" json:"account,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -231,12 +231,12 @@ func (x *RegisterResponse) GetAccount() *Account {
 	return nil
 }
 
-// 使用密码建立登录会话。
+// Creates a sign-in session using a password.
 type LoginRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 账号邮箱。
+	// Account email address.
 	Email string `protobuf:"bytes,1,opt,name=email,proto3" json:"email,omitempty"`
-	// 当前密码。
+	// Current password.
 	Password      string `protobuf:"bytes,2,opt,name=password,proto3" json:"password,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -286,12 +286,12 @@ func (x *LoginRequest) GetPassword() string {
 	return ""
 }
 
-// 密码登录结果。
+// Result of signing in with a password.
 type LoginResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 会话令牌，用于 Authorization 请求头中的 Bearer 凭据。
+	// Session token to use as a Bearer credential in the Authorization request header.
 	Token string `protobuf:"bytes,1,opt,name=token,proto3" json:"token,omitempty"`
-	// 已登录的账号资料。
+	// Profile of the signed-in account.
 	Account       *Account `protobuf:"bytes,2,opt,name=account,proto3" json:"account,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -341,7 +341,7 @@ func (x *LoginResponse) GetAccount() *Account {
 	return nil
 }
 
-// 注销会话。会话令牌来自请求头。
+// Signs out of the session identified by the token in the request header.
 type LogoutRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -378,7 +378,7 @@ func (*LogoutRequest) Descriptor() ([]byte, []int) {
 	return file_clara_v1_accounts_proto_rawDescGZIP(), []int{5}
 }
 
-// 会话注销成功。
+// Confirms that the session was signed out.
 type LogoutResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -415,7 +415,7 @@ func (*LogoutResponse) Descriptor() ([]byte, []int) {
 	return file_clara_v1_accounts_proto_rawDescGZIP(), []int{6}
 }
 
-// 读取当前登录账号。账号由请求头的会话令牌确定。
+// Gets the account identified by the session token in the request header.
 type GetAccountRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -452,10 +452,10 @@ func (*GetAccountRequest) Descriptor() ([]byte, []int) {
 	return file_clara_v1_accounts_proto_rawDescGZIP(), []int{7}
 }
 
-// 当前登录账号的资料。
+// Signed-in account profile.
 type GetAccountResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 当前登录账号。
+	// The signed-in account.
 	Account       *Account `protobuf:"bytes,1,opt,name=account,proto3" json:"account,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -498,10 +498,10 @@ func (x *GetAccountResponse) GetAccount() *Account {
 	return nil
 }
 
-// 保存当前账号的详情显示偏好。
+// Saves the current account's execution detail preference.
 type UpdateAccountRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 是否实时显示执行详情。
+	// Whether to show execution details in real time.
 	DetailsLive   bool `protobuf:"varint,1,opt,name=details_live,json=detailsLive,proto3" json:"details_live,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -544,10 +544,10 @@ func (x *UpdateAccountRequest) GetDetailsLive() bool {
 	return false
 }
 
-// 保存账号偏好后的结果。
+// Result of saving the account preference.
 type UpdateAccountResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 更新后的账号资料。
+	// Updated account profile.
 	Account       *Account `protobuf:"bytes,1,opt,name=account,proto3" json:"account,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -590,7 +590,7 @@ func (x *UpdateAccountResponse) GetAccount() *Account {
 	return nil
 }
 
-// 查询站点提供的登录方式。此接口无需登录。
+// Lists the deployment's sign-in methods. No session is required.
 type GetAuthMethodsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -627,16 +627,16 @@ func (*GetAuthMethodsRequest) Descriptor() ([]byte, []int) {
 	return file_clara_v1_accounts_proto_rawDescGZIP(), []int{11}
 }
 
-// 站点注册和第三方登录配置。
+// Deployment registration and third-party sign-in configuration.
 type GetAuthMethodsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 是否开放密码自助注册。
+	// Whether self-service password registration is enabled.
 	Registration bool `protobuf:"varint,1,opt,name=registration,proto3" json:"registration,omitempty"`
-	// 已启用的 OpenID Connect 提供商名称。
+	// Names of enabled OpenID Connect providers.
 	Oidc []string `protobuf:"bytes,2,rep,name=oidc,proto3" json:"oidc,omitempty"`
-	// 是否启用通行密钥登录。
+	// Whether passkey sign-in is enabled.
 	PasskeysEnabled bool `protobuf:"varint,3,opt,name=passkeys_enabled,json=passkeysEnabled,proto3" json:"passkeys_enabled,omitempty"`
-	// 通行密钥可用的浏览器来源。
+	// Browser origin used for passkeys.
 	PasskeyOrigin string `protobuf:"bytes,4,opt,name=passkey_origin,json=passkeyOrigin,proto3" json:"passkey_origin,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -700,12 +700,12 @@ func (x *GetAuthMethodsResponse) GetPasskeyOrigin() string {
 	return ""
 }
 
-// 用当前密码确认身份并更新密码。
+// Verifies identity with the current password and updates it.
 type ChangePasswordRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 当前密码。
+	// Current password.
 	OldPassword string `protobuf:"bytes,1,opt,name=old_password,json=oldPassword,proto3" json:"old_password,omitempty"`
-	// 新密码，长度为 10 至 1024 字节。
+	// New password, 10 to 1024 bytes.
 	NewPassword   string `protobuf:"bytes,2,opt,name=new_password,json=newPassword,proto3" json:"new_password,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -755,7 +755,7 @@ func (x *ChangePasswordRequest) GetNewPassword() string {
 	return ""
 }
 
-// 密码已更新。当前会话保持有效，其余登录会话已撤销。
+// Confirms that the password was updated. The current session remains valid and other sign-in sessions are revoked.
 type ChangePasswordResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -792,14 +792,14 @@ func (*ChangePasswordResponse) Descriptor() ([]byte, []int) {
 	return file_clara_v1_accounts_proto_rawDescGZIP(), []int{14}
 }
 
-// 当前账号的一个有效登录会话。
+// An active sign-in session for the current account.
 type Session struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 用于撤销会话的标识。
+	// ID for revoking the session.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// 会话到期时间，Unix 毫秒。
+	// Session expiration in Unix milliseconds.
 	ExpiresAt int64 `protobuf:"varint,2,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
-	// 是否为发起此请求的会话。
+	// Whether this session issued the request.
 	Current       bool `protobuf:"varint,3,opt,name=current,proto3" json:"current,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -856,7 +856,7 @@ func (x *Session) GetCurrent() bool {
 	return false
 }
 
-// 查询当前账号的有效登录会话。
+// Lists the current account's active sign-in sessions.
 type ListSessionsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -893,10 +893,10 @@ func (*ListSessionsRequest) Descriptor() ([]byte, []int) {
 	return file_clara_v1_accounts_proto_rawDescGZIP(), []int{16}
 }
 
-// 当前账号的会话列表。
+// Current account's session list.
 type ListSessionsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 未过期会话，按到期时间从晚到早排列。
+	// Unexpired sessions, latest expiration first.
 	Sessions      []*Session `protobuf:"bytes,1,rep,name=sessions,proto3" json:"sessions,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -939,10 +939,10 @@ func (x *ListSessionsResponse) GetSessions() []*Session {
 	return nil
 }
 
-// 撤销当前账号的一条会话。
+// Revokes a session on the current account.
 type RevokeSessionRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// ListSessions 返回的会话 ID。
+	// Session ID returned by ListSessions.
 	Id            string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -985,7 +985,7 @@ func (x *RevokeSessionRequest) GetId() string {
 	return ""
 }
 
-// 会话撤销请求已处理。
+// Confirms that the session revocation was processed.
 type RevokeSessionResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -1022,7 +1022,7 @@ func (*RevokeSessionResponse) Descriptor() ([]byte, []int) {
 	return file_clara_v1_accounts_proto_rawDescGZIP(), []int{19}
 }
 
-// 查询当前账号的模型中继密钥摘要。
+// Gets the model relay API key summary for the current account.
 type GetAPIKeyRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -1059,12 +1059,12 @@ func (*GetAPIKeyRequest) Descriptor() ([]byte, []int) {
 	return file_clara_v1_accounts_proto_rawDescGZIP(), []int{20}
 }
 
-// 模型中继密钥摘要。
+// Model relay API key summary.
 type GetAPIKeyResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 已配置密钥的最后四个字符。未配置时为空。
+	// Last four characters of the configured key. Empty when there is no key.
 	LastFour string `protobuf:"bytes,1,opt,name=last_four,json=lastFour,proto3" json:"last_four,omitempty"`
-	// 密钥创建时间，Unix 毫秒。未配置时为 0。
+	// Key creation time in Unix milliseconds. Zero when there is no key.
 	CreatedAt     int64 `protobuf:"varint,2,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1114,7 +1114,7 @@ func (x *GetAPIKeyResponse) GetCreatedAt() int64 {
 	return 0
 }
 
-// 创建新的模型中继密钥并使旧密钥失效。
+// Creates a new model relay API key and invalidates the old key.
 type RotateAPIKeyRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -1151,12 +1151,12 @@ func (*RotateAPIKeyRequest) Descriptor() ([]byte, []int) {
 	return file_clara_v1_accounts_proto_rawDescGZIP(), []int{22}
 }
 
-// 新模型中继密钥及摘要。
+// Newly issued model relay API key and its summary.
 type RotateAPIKeyResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 完整的新模型中继密钥，仅在此响应中返回。
+	// Full new model relay API key, returned only in this response.
 	Token string `protobuf:"bytes,1,opt,name=token,proto3" json:"token,omitempty"`
-	// 密钥的最后四个字符。
+	// Last four characters of the key.
 	LastFour      string `protobuf:"bytes,2,opt,name=last_four,json=lastFour,proto3" json:"last_four,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1206,24 +1206,24 @@ func (x *RotateAPIKeyResponse) GetLastFour() string {
 	return ""
 }
 
-// 筛选和分页查询站点账号，需要管理员权限。
+// Filters and paginates deployment accounts. Requires administrator privileges.
 type ListAccountsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 对邮箱、账号 ID 或显示名做不区分大小写的子串匹配。
+	// Case-insensitive substring match on email address, account ID, or display name.
 	Search string `protobuf:"bytes,1,opt,name=search,proto3" json:"search,omitempty"`
-	// 仅返回指定角色的账号。省略时不限角色。
+	// Limits results to this account role. Omit to include all roles.
 	Admin *bool `protobuf:"varint,2,opt,name=admin,proto3,oneof" json:"admin,omitempty"`
-	// 仅返回指定启用状态的账号。省略时不限状态。
+	// Limits results to this enabled state. Omit to include all states.
 	Enabled *bool `protobuf:"varint,3,opt,name=enabled,proto3,oneof" json:"enabled,omitempty"`
-	// 创建时间的包含下界，Unix 毫秒。
+	// Inclusive lower bound on creation time in Unix milliseconds.
 	From int64 `protobuf:"varint,4,opt,name=from,proto3" json:"from,omitempty"`
-	// 创建时间的排除上界，Unix 毫秒。为 0 时无上界。
+	// Exclusive upper bound on creation time in Unix milliseconds. Zero sets no upper bound.
 	Until int64 `protobuf:"varint,5,opt,name=until,proto3" json:"until,omitempty"`
-	// 为真时按创建时间和 ID 升序排列，否则降序。
+	// True sorts by creation time and ID ascending. False sorts descending.
 	OldestFirst bool `protobuf:"varint,6,opt,name=oldest_first,json=oldestFirst,proto3" json:"oldest_first,omitempty"`
-	// 前一页返回的续页游标。首次查询时留空，翻页时保持筛选和排序一致。
+	// Continuation cursor from the previous page. Empty reads the first page. Use the same filters and sort order on subsequent pages.
 	Cursor string `protobuf:"bytes,7,opt,name=cursor,proto3" json:"cursor,omitempty"`
-	// 每页数量。非正数使用 50，最多 200。
+	// Page size. Nonpositive values use 50, and the maximum is 200.
 	Limit         int32 `protobuf:"varint,8,opt,name=limit,proto3" json:"limit,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1315,12 +1315,12 @@ func (x *ListAccountsRequest) GetLimit() int32 {
 	return 0
 }
 
-// 一页账号资料及续页游标。
+// One page of account profiles and a continuation cursor.
 type ListAccountsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 当前页的账号资料。
+	// Account profiles on the current page.
 	Accounts []*Account `protobuf:"bytes,1,rep,name=accounts,proto3" json:"accounts,omitempty"`
-	// 续页游标。为空时已到最后一页。
+	// Continuation cursor. Empty on the last page.
 	NextCursor    string `protobuf:"bytes,2,opt,name=next_cursor,json=nextCursor,proto3" json:"next_cursor,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1370,12 +1370,12 @@ func (x *ListAccountsResponse) GetNextCursor() string {
 	return ""
 }
 
-// 管理员为指定邮箱创建账号。
+// Creates an account with the specified email address as an administrator.
 type CreateAccountRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 新账号的登录邮箱。
+	// Sign-in email address for the new account.
 	Email string `protobuf:"bytes,1,opt,name=email,proto3" json:"email,omitempty"`
-	// 初始密码，长度为 10 至 1024 字节。
+	// Initial password, 10 to 1024 bytes.
 	Password      string `protobuf:"bytes,2,opt,name=password,proto3" json:"password,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1425,10 +1425,10 @@ func (x *CreateAccountRequest) GetPassword() string {
 	return ""
 }
 
-// 管理员创建账号后的结果。
+// Result of creating an account as an administrator.
 type CreateAccountResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 新建的账号资料。
+	// Profile of the newly created account.
 	Account       *Account `protobuf:"bytes,1,opt,name=account,proto3" json:"account,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1471,10 +1471,10 @@ func (x *CreateAccountResponse) GetAccount() *Account {
 	return nil
 }
 
-// 管理员删除账号。
+// Deletes an account as an administrator.
 type DeleteAccountRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 要删除的账号 ID。
+	// ID of the account to delete.
 	Id            string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1517,7 +1517,7 @@ func (x *DeleteAccountRequest) GetId() string {
 	return ""
 }
 
-// 账号已删除。
+// Confirms that the account was deleted.
 type DeleteAccountResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -1554,7 +1554,7 @@ func (*DeleteAccountResponse) Descriptor() ([]byte, []int) {
 	return file_clara_v1_accounts_proto_rawDescGZIP(), []int{29}
 }
 
-// 查询当前账号用量。
+// Gets usage for the current account.
 type GetUsageRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -1591,16 +1591,16 @@ func (*GetUsageRequest) Descriptor() ([]byte, []int) {
 	return file_clara_v1_accounts_proto_rawDescGZIP(), []int{30}
 }
 
-// 当前账号的令牌和存储用量与配额。
+// Current account token and storage usage and quotas.
 type GetUsageResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 当前 UTC 自然月已用的模型令牌数。
+	// Model tokens used during the current UTC calendar month.
 	Tokens int64 `protobuf:"varint,1,opt,name=tokens,proto3" json:"tokens,omitempty"`
-	// 每月模型令牌配额。为 0 时无限制。
+	// Monthly model token quota. Zero means unlimited.
 	TokenQuota int64 `protobuf:"varint,2,opt,name=token_quota,json=tokenQuota,proto3" json:"token_quota,omitempty"`
-	// 已计入配额的文件存储用量，单位为字节。
+	// File storage usage charged to the quota, in bytes.
 	StorageBytes int64 `protobuf:"varint,3,opt,name=storage_bytes,json=storageBytes,proto3" json:"storage_bytes,omitempty"`
-	// 文件存储配额，单位为字节。为 0 时无限制。
+	// File storage quota in bytes. Zero means unlimited.
 	StorageQuota  int64 `protobuf:"varint,4,opt,name=storage_quota,json=storageQuota,proto3" json:"storage_quota,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1664,20 +1664,20 @@ func (x *GetUsageResponse) GetStorageQuota() int64 {
 	return 0
 }
 
-// 管理员保存指定账号的资料和状态。
+// Saves the specified account's profile and state as an administrator.
 type EditAccountRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 要编辑的账号 ID。
+	// ID of the account to edit.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// 保存后的登录邮箱。
+	// Updated sign-in email address.
 	Email string `protobuf:"bytes,2,opt,name=email,proto3" json:"email,omitempty"`
-	// 保存后的管理员标记。
+	// Updated administrator flag.
 	Admin bool `protobuf:"varint,3,opt,name=admin,proto3" json:"admin,omitempty"`
-	// 保存后的启用状态。
+	// Updated enabled state.
 	Enabled bool `protobuf:"varint,4,opt,name=enabled,proto3" json:"enabled,omitempty"`
-	// 新密码。留空时保留原密码。
+	// New password. Empty preserves the existing password.
 	Password string `protobuf:"bytes,5,opt,name=password,proto3" json:"password,omitempty"`
-	// 新显示名。省略时保留原值，空字符串清除显示名。
+	// New display name. Omit to keep the current name, or use an empty string to clear it.
 	DisplayName   *string `protobuf:"bytes,6,opt,name=display_name,json=displayName,proto3,oneof" json:"display_name,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1755,10 +1755,10 @@ func (x *EditAccountRequest) GetDisplayName() string {
 	return ""
 }
 
-// 管理员编辑账号后的结果。
+// Result of editing an account as an administrator.
 type EditAccountResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 更新后的账号资料。
+	// Updated account profile.
 	Account       *Account `protobuf:"bytes,1,opt,name=account,proto3" json:"account,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1801,10 +1801,10 @@ func (x *EditAccountResponse) GetAccount() *Account {
 	return nil
 }
 
-// 管理员为指定已启用账号签发登录授权。
+// Issues sign-in authorization for an active account as an administrator.
 type IssueLoginLinkRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 目标账号 ID。
+	// Target account ID.
 	Id            string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1847,12 +1847,12 @@ func (x *IssueLoginLinkRequest) GetId() string {
 	return ""
 }
 
-// 一次性登录授权及到期时间。
+// Single-use sign-in authorization and expiration.
 type IssueLoginLinkResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 用于兑换会话的一次性授权。
+	// Single-use authorization that can be exchanged for a session.
 	Grant string `protobuf:"bytes,1,opt,name=grant,proto3" json:"grant,omitempty"`
-	// 到期时间，Unix 毫秒。授权最多有效五分钟，且不超过签发者的会话有效期。
+	// Expiration in Unix milliseconds. Valid for up to five minutes, bounded by the issuer's session expiration.
 	ExpiresAt     int64 `protobuf:"varint,2,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1902,10 +1902,10 @@ func (x *IssueLoginLinkResponse) GetExpiresAt() int64 {
 	return 0
 }
 
-// 使用一次性授权建立登录会话。
+// Starts a sign-in session using single-use authorization.
 type RedeemLoginLinkRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// IssueLoginLink 返回的授权值。
+	// Authorization value returned by IssueLoginLink.
 	Grant         string `protobuf:"bytes,1,opt,name=grant,proto3" json:"grant,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1948,12 +1948,12 @@ func (x *RedeemLoginLinkRequest) GetGrant() string {
 	return ""
 }
 
-// 兑换登录授权后的会话和账号。
+// Session and account after redeeming the sign-in authorization.
 type RedeemLoginLinkResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 会话令牌，用于 Authorization 请求头中的 Bearer 凭据。
+	// Session token to use as a Bearer credential in the Authorization request header.
 	Token string `protobuf:"bytes,1,opt,name=token,proto3" json:"token,omitempty"`
-	// 目标账号资料。
+	// Target account profile.
 	Account       *Account `protobuf:"bytes,2,opt,name=account,proto3" json:"account,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2003,10 +2003,10 @@ func (x *RedeemLoginLinkResponse) GetAccount() *Account {
 	return nil
 }
 
-// 管理员读取指定账号的资料。
+// Reads the specified account as an administrator.
 type GetAdminAccountRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 要查询的账号 ID。
+	// ID of the account to look up.
 	Id            string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2049,10 +2049,10 @@ func (x *GetAdminAccountRequest) GetId() string {
 	return ""
 }
 
-// 管理员查询单个账号的结果。
+// Result of an administrator's single-account lookup.
 type GetAdminAccountResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 目标账号资料。
+	// Target account profile.
 	Account       *Account `protobuf:"bytes,1,opt,name=account,proto3" json:"account,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

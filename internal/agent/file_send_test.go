@@ -16,7 +16,7 @@ import (
 func TestOrdinaryTurnSendsFilesAcrossToolCalls(t *testing.T) {
 	ctx := context.Background()
 	s := testService(t)
-	chat, err := s.Create(ctx, "one", "文件发送", false)
+	chat, err := s.Create(ctx, "one", "\u6587\u4ef6\u53d1\u9001", false)
 	if err != nil {
 		t.Fatal(err)
 	}

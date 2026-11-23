@@ -126,7 +126,7 @@ func TestRuntimeSettingsAuthorizeAndApply(t *testing.T) {
 		speechChange := &v1.UpdateRuntimeSettingsRequest{
 			Revision: storageSaved.Msg.Settings.Revision,
 			Group: &v1.UpdateRuntimeSettingsRequest_Speech{Speech: &v1.RuntimeSpeechSettings{
-				Voices: []*v1.RuntimeSpeechVoice{{Alias: "温暖", Id: "warm_voice"}}, DefaultVoice: "温暖",
+				Voices: []*v1.RuntimeSpeechVoice{{Alias: "\u6e29\u6696", Id: "warm_voice"}}, DefaultVoice: "\u6e29\u6696",
 				Instruction: "Read aloud.", CfgScale: 1, Seed: 42, RequestTimeout: "2s", MaxAudioBytes: 1024,
 			}},
 		}
@@ -137,7 +137,7 @@ func TestRuntimeSettingsAuthorizeAndApply(t *testing.T) {
 			t.Fatal(err)
 		}
 		voices, err := app.GetSpeech(ctx, preferenceRequest(&v1.GetSpeechRequest{}, memberToken))
-		if err != nil || voices.Msg.Selected != "温暖" || voices.Msg.CacheRevision == "" || agents.SpeechClient().Timeout() != 2*time.Second {
+		if err != nil || voices.Msg.Selected != "\u6e29\u6696" || voices.Msg.CacheRevision == "" || agents.SpeechClient().Timeout() != 2*time.Second {
 			t.Fatalf("live speech settings: %v, %v", voices, err)
 		}
 	})
@@ -172,7 +172,7 @@ func TestRuntimeSettingsPatchIsAtomic(t *testing.T) {
 				MaxFileBytes: 16, QuotaStorageBytes: 64, TrashRetention: "24h",
 			},
 			Speech: &v1.RuntimeSpeechSettings{
-				Voices:   []*v1.RuntimeSpeechVoice{{Alias: "温暖", Id: "warm_voice"}},
+				Voices:   []*v1.RuntimeSpeechVoice{{Alias: "\u6e29\u6696", Id: "warm_voice"}},
 				CfgScale: 1.25, Seed: 8, RequestTimeout: "2s", MaxAudioBytes: 1024,
 			},
 		}
@@ -200,7 +200,7 @@ func TestRuntimeSettingsPatchIsAtomic(t *testing.T) {
 			}
 		}
 		invalid := proto.CloneOf(patch)
-		invalid.Speech.Voices = append(invalid.Speech.Voices, &v1.RuntimeSpeechVoice{Alias: "温暖", Id: "another_voice"})
+		invalid.Speech.Voices = append(invalid.Speech.Voices, &v1.RuntimeSpeechVoice{Alias: "\u6e29\u6696", Id: "another_voice"})
 		if _, err := update(before.Revision, invalid); connect.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Fatalf("invalid speech in a batch: %v", err)
 		}
@@ -215,7 +215,7 @@ func TestRuntimeSettingsPatchIsAtomic(t *testing.T) {
 			Agent:    runtimesettings.Agent{MaxConcurrentTurns: 12, QuotaConcurrentTurns: 2, QuotaTokensPerMonth: 100},
 			Storage:  runtimesettings.Storage{MaxFileBytes: 16, QuotaStorageBytes: 64, TrashRetention: 24 * time.Hour},
 			Speech: runtimesettings.Speech{
-				Voices: []runtimesettings.Voice{{Alias: "温暖", ID: "warm_voice"}}, DefaultVoice: "温暖",
+				Voices: []runtimesettings.Voice{{Alias: "\u6e29\u6696", ID: "warm_voice"}}, DefaultVoice: "\u6e29\u6696",
 				Instruction: before.Speech.Instruction, CFGScale: 1.25, Seed: 8, RequestTimeout: 2 * time.Second, MaxAudioBytes: 1024,
 			},
 		}

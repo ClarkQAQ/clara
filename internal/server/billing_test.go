@@ -103,8 +103,8 @@ func TestAccountBillingProjectionAndAuthorization(t *testing.T) {
 		}
 		patch := &v1.UpdateRuntimeSettingsRequest{
 			Group: &v1.UpdateRuntimeSettingsRequest_Patch{Patch: &v1.RuntimeSettingsPatch{Billing: &v1.RuntimeBillingSettings{
-				Tiers: []*v1.SubscriptionTier{{Id: "standard", Name: "标准", DefaultDuration: "720h", Windows: []*v1.SubscriptionQuotaWindow{
-					{Id: "weekly", Name: "每周", Period: "168h", Amount: "12.345"},
+				Tiers: []*v1.SubscriptionTier{{Id: "standard", Name: "\u6807\u51c6", DefaultDuration: "720h", Windows: []*v1.SubscriptionQuotaWindow{
+					{Id: "weekly", Name: "\u6bcf\u5468", Period: "168h", Amount: "12.345"},
 				}}},
 			}}},
 		}

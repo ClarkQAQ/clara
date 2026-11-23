@@ -10,7 +10,7 @@ import {
 import { create, fromJson, toJson } from '@bufbuild/protobuf'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { api } from './api'
-import { errorMessage as message } from './errors'
+import { DisplayError, errorMessage as message } from './errors'
 import type { ConversationWorkspaceSidebarSettings } from './rpc/clara/v1/conversations_pb'
 import {
   ComposerSettingsSchema,
@@ -91,7 +91,7 @@ export function parseAppearance(value: unknown) {
     AppearanceSettingsSchema,
     value as Parameters<typeof fromJson<typeof AppearanceSettingsSchema>>[1],
   )
-  if (!validAppearance(a)) throw new Error('外观配置包含无效的颜色、字号或选项')
+  if (!validAppearance(a)) throw new DisplayError('外观配置包含无效的颜色、字号或选项')
   return a
 }
 export function resolvedMode(
@@ -402,7 +402,7 @@ export function PreferencesProvider({ account, workspaceSidebar, children }: {
     timer.current = setTimeout(() => void save(), 350)
   }
   async function setSidebar(value: SidebarSettings) {
-    if (sidebarWriting.current) throw new Error('正在保存侧栏设置，请稍候')
+    if (sidebarWriting.current) throw new DisplayError('正在保存侧栏设置，请稍候')
     sidebarWriting.current = true
     request.current++
     pendingSidebar.current = value

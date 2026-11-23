@@ -4,11 +4,15 @@ import { dateLabel, PanelStatus, usePanel } from './panels'
 import type { AccountReference } from './rpc/clara/v1/observability_pb'
 import { Dialog } from './workspace'
 
+function accountLabel(account: AccountReference) {
+  return account.labelIsPlaceholder ? '已删除账号' : account.label
+}
+
 export function AccountLink({account, fallback='—', open}: {
   account?:AccountReference;fallback?:string;open:(account:AccountReference)=>void
 }) {
   if (!account) return <>{fallback}</>
-  return <button className="entity-reference" type="button" onClick={()=>open(account)}>{account.label}</button>
+  return <button className="entity-reference" type="button" onClick={()=>open(account)}>{accountLabel(account)}</button>
 }
 
 export function AccountInfo({account,close}: {account:AccountReference;close:()=>void}) {
@@ -25,7 +29,7 @@ export function AccountInfo({account,close}: {account:AccountReference;close:()=
   return <Dialog title="账号信息" close={close}>
     <PanelStatus {...panel} />
     <dl className="log-fields">
-      <dt>显示名称</dt><dd>{current?.displayName||current?.email||account.label}</dd>
+      <dt>显示名称</dt><dd>{current?.displayName||current?.email||accountLabel(account)}</dd>
       <dt>账号 ID</dt><dd>{account.id}</dd>
       {current && <>
         <dt>邮箱</dt><dd>{current.email}</dd>

@@ -21,20 +21,20 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// File 描述账号工作空间中的文件或目录。
+// File describes a file or directory in the account workspace.
 type File struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 工作空间内以 / 开头的路径。
+	// Workspace path starting with a slash.
 	Path string `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
-	// 为 true 时表示目录。
+	// True for a directory.
 	Directory bool `protobuf:"varint,2,opt,name=directory,proto3" json:"directory,omitempty"`
-	// 文件大小，单位为字节。
+	// File size in bytes.
 	Size int64 `protobuf:"varint,3,opt,name=size,proto3" json:"size,omitempty"`
-	// 最后修改时间，Unix 毫秒时间戳。
+	// Last modification time in Unix milliseconds.
 	ModifiedAt int64 `protobuf:"varint,4,opt,name=modified_at,json=modifiedAt,proto3" json:"modified_at,omitempty"`
-	// 共享管理使用的稳定条目 ID。
+	// Stable entry ID for managing shared access.
 	EntryId string `protobuf:"bytes,5,opt,name=entry_id,json=entryId,proto3" json:"entry_id,omitempty"`
-	// 删除操作使用的稳定条目 ID。
+	// Stable entry ID used for deletion.
 	Id            string `protobuf:"bytes,6,opt,name=id,proto3" json:"id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -112,30 +112,30 @@ func (x *File) GetId() string {
 	return ""
 }
 
-// Device 描述账号的 SSH 连接及最近一次探测结果。
+// Device describes an account SSH connection and its latest probe result.
 type Device struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 账号内唯一的设备别名，用于 SSH 和 SFTP 路径。
+	// Device alias unique within the account, used in SSH and SFTP paths.
 	Alias string `protobuf:"bytes,1,opt,name=alias,proto3" json:"alias,omitempty"`
-	// SSH 主机和端口，格式为 host:port。
+	// SSH host and port in host:port format.
 	Address string `protobuf:"bytes,2,opt,name=address,proto3" json:"address,omitempty"`
-	// SSH 登录用户名。
+	// SSH login username.
 	Username string `protobuf:"bytes,3,opt,name=username,proto3" json:"username,omitempty"`
-	// 主机公钥指纹，格式为 SHA256:<指纹>。首次 SSH 握手可自动记录。
+	// Host public key fingerprint in SHA256:<fingerprint> format. It can be captured automatically during the first SSH handshake.
 	Fingerprint string `protobuf:"bytes,4,opt,name=fingerprint,proto3" json:"fingerprint,omitempty"`
-	// 启用后，账号下的 个人 Agent 和对话 Agent 可以使用。保存时可传 false 和空地址，仅停用现有连接。
+	// When enabled, the personal Agent and conversation Agent on this account can use the connection. To only disable an existing connection, save it with false and an empty address.
 	Enabled bool `protobuf:"varint,5,opt,name=enabled,proto3" json:"enabled,omitempty"`
-	// 最近一次探测时间，Unix 毫秒时间戳。为 0 时表示尚未探测。
+	// Last probe time in Unix milliseconds. Zero if never probed.
 	CheckedAt int64 `protobuf:"varint,6,opt,name=checked_at,json=checkedAt,proto3" json:"checked_at,omitempty"`
-	// 最近一次到目标的 SFTP 探测是否成功。
+	// Whether the most recent SFTP probe to the destination succeeded.
 	Connected bool `protobuf:"varint,7,opt,name=connected,proto3" json:"connected,omitempty"`
-	// 登录使用的账户 SSH 密钥 ID。创建时留空会选用账户默认密钥。
+	// Account SSH key ID used for sign-in. Leave empty on creation to use the default account key.
 	KeyId string `protobuf:"bytes,8,opt,name=key_id,json=keyId,proto3" json:"key_id,omitempty"`
-	// 同一账户的上游 SSH 连接别名。留空时直连。
+	// Alias of an upstream SSH connection on the same account. Empty connects directly.
 	JumpAlias *string `protobuf:"bytes,9,opt,name=jump_alias,json=jumpAlias,proto3,oneof" json:"jump_alias,omitempty"`
-	// 最近一次探测失败的阶段，与 ProbeDeviceResponse.failure 一致。
+	// Stage of the last failed probe, matching ProbeDeviceResponse.failure.
 	ProbeFailure string `protobuf:"bytes,11,opt,name=probe_failure,json=probeFailure,proto3" json:"probe_failure,omitempty"`
-	// 最近一次探测失败所在的连接别名。
+	// Alias of the connection where the last probe failed.
 	ProbeFailureAlias string `protobuf:"bytes,12,opt,name=probe_failure_alias,json=probeFailureAlias,proto3" json:"probe_failure_alias,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
@@ -248,15 +248,15 @@ func (x *Device) GetProbeFailureAlias() string {
 	return ""
 }
 
-// SSHKey 描述公钥认证使用的账户密钥。
+// SSHKey describes an account key used for public-key authentication.
 type SSHKey struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	Name  string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	// authorized_keys 格式的公钥。
+	// Public key in authorized_keys format.
 	PublicKey   string `protobuf:"bytes,3,opt,name=public_key,json=publicKey,proto3" json:"public_key,omitempty"`
 	Fingerprint string `protobuf:"bytes,4,opt,name=fingerprint,proto3" json:"fingerprint,omitempty"`
-	// 创建时间，Unix 毫秒时间戳。
+	// Creation time in Unix milliseconds.
 	CreatedAt     int64 `protobuf:"varint,5,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -327,12 +327,12 @@ func (x *SSHKey) GetCreatedAt() int64 {
 	return 0
 }
 
-// ListFilesRequest 指定要列出或搜索的工作空间目录。
+// ListFilesRequest identifies the workspace directory to list or search.
 type ListFilesRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 目录路径，留空时使用根目录 /。
+	// Directory path. Empty uses the root directory, /.
 	Path string `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
-	// 搜索词。留空时列出直接子项，否则在子树中按相对路径匹配，最多返回 500 项。
+	// Search term. Empty lists direct children, otherwise matches relative paths in the subtree and returns up to 500 entries.
 	Term          string `protobuf:"bytes,2,opt,name=term,proto3" json:"term,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -382,10 +382,10 @@ func (x *ListFilesRequest) GetTerm() string {
 	return ""
 }
 
-// ListFilesResponse 返回匹配的工作空间条目。
+// ListFilesResponse returns matching workspace entries.
 type ListFilesResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 匹配的文件和目录。
+	// Matching files and directories.
 	Files         []*File `protobuf:"bytes,1,rep,name=files,proto3" json:"files,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -428,7 +428,7 @@ func (x *ListFilesResponse) GetFiles() []*File {
 	return nil
 }
 
-// ConversationFile 描述账号在对话中发送或收到的文件。
+// ConversationFile describes a file sent or received in an account conversation.
 type ConversationFile struct {
 	state               protoimpl.MessageState `protogen:"open.v1"`
 	Id                  string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -531,9 +531,9 @@ func (x *ConversationFile) GetConversationDeleted() bool {
 
 type ListConversationFilesRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 按名称或来源对话标题搜索。
+	// Search term matching the file name or source conversation title.
 	Term string `protobuf:"bytes,1,opt,name=term,proto3" json:"term,omitempty"`
-	// 留空时读取第一页。
+	// Leave empty to read the first page.
 	PageToken     string `protobuf:"bytes,2,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -635,14 +635,14 @@ func (x *ListConversationFilesResponse) GetNextPageToken() string {
 	return ""
 }
 
-// Skill 描述账号已安装的技能。
+// Skill describes a skill installed on the account.
 type Skill struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 技能显示名称，缺少有效清单名称时使用目录名。
+	// Skill display name, falling back to the directory name when no valid manifest name is available.
 	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	// 技能清单中的用途说明。
+	// Description of the skill's purpose from its manifest.
 	Description string `protobuf:"bytes,2,opt,name=description,proto3" json:"description,omitempty"`
-	// 技能清单 SKILL.md 在 工作区虚拟文件系统中的路径。
+	// Path of the SKILL.md manifest in the workspace virtual file system.
 	Path          string `protobuf:"bytes,3,opt,name=path,proto3" json:"path,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -699,7 +699,7 @@ func (x *Skill) GetPath() string {
 	return ""
 }
 
-// ListSkillsRequest 请求枚举当前账号的技能。
+// ListSkillsRequest enumerates skills on the current account.
 type ListSkillsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -736,10 +736,10 @@ func (*ListSkillsRequest) Descriptor() ([]byte, []int) {
 	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{9}
 }
 
-// ListSkillsResponse 是技能清单流中的一批结果。
+// ListSkillsResponse is one batch in the skill list stream.
 type ListSkillsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 本批有效技能，最多 32 项。空清单时可以直接结束流。
+	// Up to 32 valid skills in this batch. The stream can end immediately if there are no skills.
 	Skills        []*Skill `protobuf:"bytes,1,rep,name=skills,proto3" json:"skills,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -782,7 +782,7 @@ func (x *ListSkillsResponse) GetSkills() []*Skill {
 	return nil
 }
 
-// ListDevicesRequest 请求列出当前账号的 SSH 连接和密钥。
+// ListDevicesRequest lists SSH connections and keys for the current account.
 type ListDevicesRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -819,14 +819,14 @@ func (*ListDevicesRequest) Descriptor() ([]byte, []int) {
 	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{11}
 }
 
-// ListDevicesResponse 返回 SSH 连接和可安装到远程主机的公钥。
+// ListDevicesResponse returns SSH connections and public keys that can be installed on remote hosts.
 type ListDevicesResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 按别名排序的设备配置和最近探测状态。
+	// Device configurations and latest probe states, sorted by alias.
 	Devices []*Device `protobuf:"bytes,1,rep,name=devices,proto3" json:"devices,omitempty"`
-	// authorized_keys 格式的账户默认公钥。
+	// Default account public key in authorized_keys format.
 	PublicKey string `protobuf:"bytes,2,opt,name=public_key,json=publicKey,proto3" json:"public_key,omitempty"`
-	// 按创建时间排序的账户 SSH 密钥，第一项为默认密钥。
+	// Account SSH keys in creation order, with the default key first.
 	SshKeys       []*SSHKey `protobuf:"bytes,3,rep,name=ssh_keys,json=sshKeys,proto3" json:"ssh_keys,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -883,12 +883,12 @@ func (x *ListDevicesResponse) GetSshKeys() []*SSHKey {
 	return nil
 }
 
-// PutDeviceRequest 按设备别名创建、更新或停用设备。
+// PutDeviceRequest creates, updates, or disables a device by alias.
 type PutDeviceRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 要保存的配置。探测时间和连接结果由服务端维护。
+	// Configuration to save. The server maintains probe times and connection results.
 	Device *Device `protobuf:"bytes,1,opt,name=device,proto3" json:"device,omitempty"`
-	// 为 true 时仅创建新连接，别名已存在时返回 AlreadyExists。
+	// True creates a new connection only and returns AlreadyExists if the alias is in use.
 	CreateOnly    bool `protobuf:"varint,2,opt,name=create_only,json=createOnly,proto3" json:"create_only,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -938,7 +938,7 @@ func (x *PutDeviceRequest) GetCreateOnly() bool {
 	return false
 }
 
-// PutDeviceResponse 确认设备操作成功。
+// PutDeviceResponse confirms a successful device operation.
 type PutDeviceResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -1311,7 +1311,7 @@ func (*DeleteSSHKeyResponse) Descriptor() ([]byte, []int) {
 	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{22}
 }
 
-// GetSpeechRequest 请求读取当前账号的语音配置。
+// GetSpeechRequest reads the current account's speech configuration.
 type GetSpeechRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -1348,14 +1348,14 @@ func (*GetSpeechRequest) Descriptor() ([]byte, []int) {
 	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{23}
 }
 
-// GetSpeechResponse 返回可选语音和当前选择。
+// GetSpeechResponse returns available voices and the current selection.
 type GetSpeechResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 服务配置的语音别名。未启用语音合成时为空。
+	// Voice aliases configured by the service. Empty when speech synthesis is disabled.
 	Voices []string `protobuf:"bytes,1,rep,name=voices,proto3" json:"voices,omitempty"`
-	// 账号选择的语音。账号未选择且服务已启用时，返回部署默认语音。
+	// Selected account voice. When unset and speech is enabled, returns the deployment's default voice.
 	Selected string `protobuf:"bytes,2,opt,name=selected,proto3" json:"selected,omitempty"`
-	// 当前音色和合成部署的缓存版本。无法合成时为空。
+	// Cache version of the current voice and synthesis deployment. Empty when synthesis is unavailable.
 	CacheRevision string `protobuf:"bytes,3,opt,name=cache_revision,json=cacheRevision,proto3" json:"cache_revision,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1412,10 +1412,10 @@ func (x *GetSpeechResponse) GetCacheRevision() string {
 	return ""
 }
 
-// SetSpeechRequest 设置账号的语音选择。
+// SetSpeechRequest sets the account's voice selection.
 type SetSpeechRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 可用语音别名。留空时清除账号选择并使用部署默认语音。
+	// Available voice alias. Empty clears the selection and uses the deployment's default voice.
 	Voice         string `protobuf:"bytes,1,opt,name=voice,proto3" json:"voice,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1458,7 +1458,7 @@ func (x *SetSpeechRequest) GetVoice() string {
 	return ""
 }
 
-// SetSpeechResponse 确认语音选择保存成功。
+// SetSpeechResponse confirms that the voice selection was saved.
 type SetSpeechResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -1495,12 +1495,12 @@ func (*SetSpeechResponse) Descriptor() ([]byte, []int) {
 	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{26}
 }
 
-// StreamMessageSpeechRequest 指定要朗读的助手消息。
+// StreamMessageSpeechRequest identifies the assistant message to read aloud.
 type StreamMessageSpeechRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 消息所属的会话 ID。
+	// Conversation ID of the message.
 	ConversationId string `protobuf:"bytes,1,opt,name=conversation_id,json=conversationId,proto3" json:"conversation_id,omitempty"`
-	// 助手消息的 ID。
+	// Assistant message ID.
 	MessageId     string `protobuf:"bytes,2,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1550,14 +1550,14 @@ func (x *StreamMessageSpeechRequest) GetMessageId() string {
 	return ""
 }
 
-// StreamMessageSpeechResponse 携带一块完整对齐的单声道 s16le PCM。
+// StreamMessageSpeechResponse carries one sample-aligned chunk of mono s16le PCM.
 type StreamMessageSpeechResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 当前音频块的 PCM 字节。
+	// PCM bytes of the current audio chunk.
 	Pcm []byte `protobuf:"bytes,1,opt,name=pcm,proto3" json:"pcm,omitempty"`
-	// 实际采样率，单位为 Hz。仅首块携带。
+	// Actual sample rate in Hz. Only sent in the first chunk.
 	SampleRate uint32 `protobuf:"varint,2,opt,name=sample_rate,json=sampleRate,proto3" json:"sample_rate,omitempty"`
-	// 本次合成使用的音色和生成参数版本。仅首块携带。
+	// Version of the voice and generation settings used for this synthesis. Only sent in the first chunk.
 	CacheRevision string `protobuf:"bytes,3,opt,name=cache_revision,json=cacheRevision,proto3" json:"cache_revision,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1614,12 +1614,12 @@ func (x *StreamMessageSpeechResponse) GetCacheRevision() string {
 	return ""
 }
 
-// SynthesizeSpeechRequest 指定要合成语音的文本。
+// SynthesizeSpeechRequest specifies the text to synthesize.
 type SynthesizeSpeechRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 使用账号当前语音朗读的文本。
+	// Text to read in the account's current voice.
 	Text string `protobuf:"bytes,1,opt,name=text,proto3" json:"text,omitempty"`
-	// 语音所属的对话 ID。
+	// ID of the conversation associated with the speech audio.
 	ConversationId string `protobuf:"bytes,2,opt,name=conversation_id,json=conversationId,proto3" json:"conversation_id,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
@@ -1669,10 +1669,10 @@ func (x *SynthesizeSpeechRequest) GetConversationId() string {
 	return ""
 }
 
-// SynthesizeSpeechResponse 返回合成音频的工作空间位置。
+// SynthesizeSpeechResponse returns the workspace location of the synthesized audio.
 type SynthesizeSpeechResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 生成的对话文件路径，包含稳定的文件 ID。
+	// Generated conversation file path, including a stable file ID.
 	Path          string `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1715,10 +1715,10 @@ func (x *SynthesizeSpeechResponse) GetPath() string {
 	return ""
 }
 
-// CreateDownloadRequest 指定要为其签发临时下载链接的文件。
+// CreateDownloadRequest identifies the file to issue a temporary download link for.
 type CreateDownloadRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 工作空间内已存在的文件路径。
+	// Existing file path in the workspace.
 	Path          string `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1761,12 +1761,12 @@ func (x *CreateDownloadRequest) GetPath() string {
 	return ""
 }
 
-// CreateDownloadResponse 返回绑定到文件当前内容的签名链接。
+// CreateDownloadResponse returns a signed link bound to the current file contents.
 type CreateDownloadResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 同源下载地址，可在到期前直接获取。文件内容改变时链接失效。
+	// Same-origin download URL, usable until expiration. A file content change invalidates it.
 	Url string `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
-	// 链接到期时间，Unix 毫秒时间戳。
+	// Link expiration in Unix milliseconds.
 	ExpiresAt     int64 `protobuf:"varint,2,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1816,10 +1816,10 @@ func (x *CreateDownloadResponse) GetExpiresAt() int64 {
 	return 0
 }
 
-// MakeDirectoryRequest 指定要创建的工作空间目录。
+// MakeDirectoryRequest identifies the workspace directory to create.
 type MakeDirectoryRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 新目录路径。父目录应已存在。
+	// New directory path. The parent directory must already exist.
 	Path          string `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1862,7 +1862,7 @@ func (x *MakeDirectoryRequest) GetPath() string {
 	return ""
 }
 
-// MakeDirectoryResponse 确认目录创建成功。
+// MakeDirectoryResponse confirms that the directory was created.
 type MakeDirectoryResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -1899,12 +1899,12 @@ func (*MakeDirectoryResponse) Descriptor() ([]byte, []int) {
 	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{34}
 }
 
-// MoveFileRequest 指定要移动或重命名的工作空间条目。
+// MoveFileRequest identifies a workspace entry to move or rename.
 type MoveFileRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 源文件或源目录路径。
+	// Source file or directory path.
 	From string `protobuf:"bytes,1,opt,name=from,proto3" json:"from,omitempty"`
-	// 新路径，父目录应已存在。
+	// New path. The parent directory must already exist.
 	To            string `protobuf:"bytes,2,opt,name=to,proto3" json:"to,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1954,7 +1954,7 @@ func (x *MoveFileRequest) GetTo() string {
 	return ""
 }
 
-// MoveFileResponse 确认移动成功。
+// MoveFileResponse confirms that the entry was moved.
 type MoveFileResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -1991,12 +1991,12 @@ func (*MoveFileResponse) Descriptor() ([]byte, []int) {
 	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{36}
 }
 
-// CopyFileRequest 指定要复制的工作空间条目。
+// CopyFileRequest identifies the workspace entry to copy.
 type CopyFileRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 源文件或源目录路径。复制目录时包含子项。
+	// Source file or directory path. Copying a directory includes its children.
 	From string `protobuf:"bytes,1,opt,name=from,proto3" json:"from,omitempty"`
-	// 新路径，父目录应已存在。
+	// New path. The parent directory must already exist.
 	To            string `protobuf:"bytes,2,opt,name=to,proto3" json:"to,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2046,7 +2046,7 @@ func (x *CopyFileRequest) GetTo() string {
 	return ""
 }
 
-// CopyFileResponse 确认复制成功。
+// CopyFileResponse confirms that the entry was copied.
 type CopyFileResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -2083,12 +2083,12 @@ func (*CopyFileResponse) Descriptor() ([]byte, []int) {
 	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{38}
 }
 
-// DeleteFileRequest 指定要移入回收站的工作空间条目。
+// DeleteFileRequest identifies the workspace entry to move to the trash.
 type DeleteFileRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 文件或目录路径。
+	// File or directory path.
 	Path string `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
-	// 为 true 时允许一并删除目录中的子项。
+	// True allows deleting all children of the directory with it.
 	Recursive     bool `protobuf:"varint,2,opt,name=recursive,proto3" json:"recursive,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2138,7 +2138,7 @@ func (x *DeleteFileRequest) GetRecursive() bool {
 	return false
 }
 
-// DeleteFileResponse 确认删除成功。
+// DeleteFileResponse confirms that deletion succeeded.
 type DeleteFileResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -2175,7 +2175,7 @@ func (*DeleteFileResponse) Descriptor() ([]byte, []int) {
 	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{40}
 }
 
-// DeleteFileTarget 按 ID 和路径指定删除的文件或目录。
+// DeleteFileTarget identifies a file or directory to delete by ID and path.
 type DeleteFileTarget struct {
 	state            protoimpl.MessageState `protogen:"open.v1"`
 	Id               string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -2244,7 +2244,7 @@ func (x *DeleteFileTarget) GetConversationFile() bool {
 	return false
 }
 
-// DeleteFilesRequest 将选中的条目同时移入回收站。
+// DeleteFilesRequest moves the selected entries to the trash as a batch.
 type DeleteFilesRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Files         []*DeleteFileTarget    `protobuf:"bytes,1,rep,name=files,proto3" json:"files,omitempty"`
@@ -2325,23 +2325,25 @@ func (*DeleteFilesResponse) Descriptor() ([]byte, []int) {
 	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{43}
 }
 
-// TrashItem 描述当前账号回收站中仍可恢复的条目。
+// TrashItem describes a restorable entry in the current account's trash.
 type TrashItem struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 回收站条目标识，用于恢复或永久删除。
+	// Trash entry ID for restoration or permanent deletion.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// 删除前的工作空间路径。
+	// Workspace path before deletion.
 	Path string `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
-	// 为 true 时表示删除的是目录。
+	// True when the deleted entry was a directory.
 	Directory bool `protobuf:"varint,3,opt,name=directory,proto3" json:"directory,omitempty"`
-	// 条目占用的逻辑存储空间，单位为字节。
+	// Logical size occupied by the entry in bytes.
 	Size int64 `protobuf:"varint,4,opt,name=size,proto3" json:"size,omitempty"`
-	// 移入回收站的时间，Unix 毫秒时间戳。
+	// Time moved to the trash, in Unix milliseconds.
 	DeletedAt int64 `protobuf:"varint,5,opt,name=deleted_at,json=deletedAt,proto3" json:"deleted_at,omitempty"`
-	// 可恢复期限的结束时间，Unix 毫秒时间戳。
-	ExpiresAt     int64 `protobuf:"varint,6,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// End of the recovery period in Unix milliseconds.
+	ExpiresAt int64 `protobuf:"varint,6,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	// Whether this item is an attachment from a conversation.
+	ConversationFile bool `protobuf:"varint,7,opt,name=conversation_file,json=conversationFile,proto3" json:"conversation_file,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *TrashItem) Reset() {
@@ -2416,10 +2418,17 @@ func (x *TrashItem) GetExpiresAt() int64 {
 	return 0
 }
 
-// ListTrashRequest 分页列出当前账号回收站的条目。
+func (x *TrashItem) GetConversationFile() bool {
+	if x != nil {
+		return x.ConversationFile
+	}
+	return false
+}
+
+// ListTrashRequest lists the current account's trashed entries with pagination.
 type ListTrashRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 上一页返回的 nextPageToken。留空时读取第一页。
+	// nextPageToken returned by the previous page. Empty reads the first page.
 	PageToken     string `protobuf:"bytes,1,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2462,14 +2471,14 @@ func (x *ListTrashRequest) GetPageToken() string {
 	return ""
 }
 
-// ListTrashResponse 返回仍可恢复的回收站条目和分页信息。
+// ListTrashResponse returns restorable trash entries and pagination data.
 type ListTrashResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 本页回收站条目，最多 50 项。
+	// Up to 50 trash entries on this page.
 	Items []*TrashItem `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
-	// 读取下一页的游标。为空时已到最后一页。
+	// Cursor for the next page. Empty on the last page.
 	NextPageToken string `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
-	// 新删除条目的保留时长，单位为毫秒。
+	// Retention period for newly deleted items, in milliseconds.
 	RetentionMillis int64 `protobuf:"varint,3,opt,name=retention_millis,json=retentionMillis,proto3" json:"retention_millis,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
@@ -2526,10 +2535,10 @@ func (x *ListTrashResponse) GetRetentionMillis() int64 {
 	return 0
 }
 
-// RestoreTrashRequest 指定要恢复到原路径的回收站条目。
+// RestoreTrashRequest identifies the entries to restore to their original paths.
 type RestoreTrashRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 尚未到期的回收站条目标识。
+	// ID of an unexpired trash entry.
 	Id            string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2572,7 +2581,7 @@ func (x *RestoreTrashRequest) GetId() string {
 	return ""
 }
 
-// RestoreTrashResponse 确认条目恢复成功。
+// RestoreTrashResponse confirms that the entries were restored.
 type RestoreTrashResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -2609,10 +2618,10 @@ func (*RestoreTrashResponse) Descriptor() ([]byte, []int) {
 	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{48}
 }
 
-// PurgeTrashRequest 指定要永久删除的回收站条目。
+// PurgeTrashRequest identifies the trash entries to delete permanently.
 type PurgeTrashRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 回收站条目标识。
+	// Trash entry ID.
 	Id            string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2655,7 +2664,7 @@ func (x *PurgeTrashRequest) GetId() string {
 	return ""
 }
 
-// PurgeTrashResponse 确认永久删除成功。
+// PurgeTrashResponse confirms permanent deletion.
 type PurgeTrashResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -2692,7 +2701,7 @@ func (*PurgeTrashResponse) Descriptor() ([]byte, []int) {
 	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{50}
 }
 
-// ClearTrashRequest 请求永久删除当前账号回收站中的全部工作空间条目。
+// ClearTrashRequest permanently deletes all workspace entries in the current account's trash.
 type ClearTrashRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -2729,7 +2738,7 @@ func (*ClearTrashRequest) Descriptor() ([]byte, []int) {
 	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{51}
 }
 
-// ClearTrashResponse 确认回收站已清空。
+// ClearTrashResponse confirms that the trash was emptied.
 type ClearTrashResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -2766,10 +2775,10 @@ func (*ClearTrashResponse) Descriptor() ([]byte, []int) {
 	return file_clara_v1_workspace_proto_rawDescGZIP(), []int{52}
 }
 
-// ProbeDeviceRequest 指定要测试的 SSH 连接。
+// ProbeDeviceRequest identifies the SSH connection to test.
 type ProbeDeviceRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 设备别名。
+	// Device alias.
 	Alias         string `protobuf:"bytes,1,opt,name=alias,proto3" json:"alias,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2812,14 +2821,14 @@ func (x *ProbeDeviceRequest) GetAlias() string {
 	return ""
 }
 
-// ProbeDeviceResponse 返回到目标的 SFTP 探测结果。
+// ProbeDeviceResponse returns the result of an SFTP probe to the destination.
 type ProbeDeviceResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 为 true 时表示主机指纹校验以及 SSH 认证成功，并且目标支持 SFTP。
+	// True when host fingerprint verification and SSH authentication succeeded and the destination supports SFTP.
 	Connected bool `protobuf:"varint,1,opt,name=connected,proto3" json:"connected,omitempty"`
-	// 失败阶段。可能为 configuration、jump-auth、forward、target-auth 或 sftp。
+	// Failure stage, one of configuration, jump-auth, forward, target-auth, or sftp.
 	Failure string `protobuf:"bytes,2,opt,name=failure,proto3" json:"failure,omitempty"`
-	// 失败所在的连接别名。转发失败时是发起转发的上游连接。
+	// Alias of the failed connection. For forwarding failures, this is the upstream connection that initiated forwarding.
 	FailureAlias  string `protobuf:"bytes,3,opt,name=failure_alias,json=failureAlias,proto3" json:"failure_alias,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3017,7 +3026,7 @@ const file_clara_v1_workspace_proto_rawDesc = "" +
 	"\x11conversation_file\x18\x04 \x01(\bR\x10conversationFile\"F\n" +
 	"\x12DeleteFilesRequest\x120\n" +
 	"\x05files\x18\x01 \x03(\v2\x1a.clara.v1.DeleteFileTargetR\x05files\"\x15\n" +
-	"\x13DeleteFilesResponse\"\x9f\x01\n" +
+	"\x13DeleteFilesResponse\"\xcc\x01\n" +
 	"\tTrashItem\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12\x1c\n" +
@@ -3026,7 +3035,8 @@ const file_clara_v1_workspace_proto_rawDesc = "" +
 	"\n" +
 	"deleted_at\x18\x05 \x01(\x03R\tdeletedAt\x12\x1d\n" +
 	"\n" +
-	"expires_at\x18\x06 \x01(\x03R\texpiresAt\"1\n" +
+	"expires_at\x18\x06 \x01(\x03R\texpiresAt\x12+\n" +
+	"\x11conversation_file\x18\a \x01(\bR\x10conversationFile\"1\n" +
 	"\x10ListTrashRequest\x12\x1d\n" +
 	"\n" +
 	"page_token\x18\x01 \x01(\tR\tpageToken\"\x91\x01\n" +

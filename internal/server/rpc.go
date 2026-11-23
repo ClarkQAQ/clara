@@ -7,7 +7,6 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
-	"sync"
 	"time"
 
 	"google.golang.org/protobuf/types/known/structpb"
@@ -20,6 +19,7 @@ import (
 	"clara-cloud/internal/agent"
 	"clara-cloud/internal/auth"
 	"clara-cloud/internal/blob"
+	"clara-cloud/internal/calendar"
 	"clara-cloud/internal/channel"
 	"clara-cloud/internal/db/entstore"
 	"clara-cloud/internal/device"
@@ -32,20 +32,20 @@ import (
 )
 
 type Server struct {
-	requestExports      exportTickets
-	projectInstructions sync.Mutex
-	wikiPresence        wikiPresenceHub
-	Relay               *relay.Service
-	OIDC                *auth.OIDC
-	Passkeys            *auth.Passkeys
-	EmailChanges        *auth.EmailChanges
-	Channels            *channel.Service
-	Agents              *agent.Service
-	Auth                auth.Service
-	Blobs               *blob.Store
-	Devices             *device.Service
-	Knowledge           *knowledge.Service
-	Log                 *slog.Logger
+	requestExports exportTickets
+	wikiPresence   wikiPresenceHub
+	Relay          *relay.Service
+	OIDC           *auth.OIDC
+	Passkeys       *auth.Passkeys
+	EmailChanges   *auth.EmailChanges
+	Channels       *channel.Service
+	Agents         *agent.Service
+	Auth           auth.Service
+	Blobs          *blob.Store
+	Calendar       *calendar.Service
+	Devices        *device.Service
+	Knowledge      *knowledge.Service
+	Log            *slog.Logger
 }
 
 var _ clarav1connect.CloudServiceHandler = (*Server)(nil)
@@ -75,7 +75,6 @@ func (s *Server) rpcError(ctx context.Context, err error) error {
 		code = connect.CodeAlreadyExists
 	case ent.IsNotFound(err), errors.Is(err, fs.ErrNotExist):
 		code = connect.CodeNotFound
-		err = errors.New("未找到资源")
 	case errors.Is(err, agent.ErrInvalid), errors.Is(err, auth.ErrDisplayName), errors.Is(err, relay.ErrRoute), errors.Is(err, relay.ErrPrice), errors.Is(err, relay.ErrModel), errors.Is(err, device.ErrInvalid), errors.Is(err, agent.ErrNotOrdinary), errors.Is(err, fs.ErrInvalid),
 		errors.Is(err, auth.ErrSecurityPassword), errors.Is(err, auth.ErrPasskeyName), errors.Is(err, auth.ErrPasskeyResponse),
 		errors.Is(err, auth.ErrEmailChangeCode), errors.Is(err, auth.ErrEmailChangeAddress), errors.Is(err, auth.ErrOIDCOrigin):
@@ -107,10 +106,9 @@ func (s *Server) rpcError(ctx context.Context, err error) error {
 		if s.Log != nil {
 			s.Log.ErrorContext(ctx, "request failed", "error_type", errorType(err))
 		}
-		code = connect.CodeInternal
-		err = errors.New("服务内部错误")
+		return connect.NewError(connect.CodeInternal, errors.New("Internal server error"))
 	}
-	return connect.NewError(code, err)
+	return connectError(code, err)
 }
 
 func asAccount(value *ent.Account) *v1.Account {
@@ -183,7 +181,8 @@ func asMessage(value *ent.Message) *v1.ChatMessage {
 	if value.Role == "callback" {
 		var event agent.DelegationEvent
 		if json.Unmarshal([]byte(value.Callback), &event) == nil {
-			message.Callback = &v1.DelegationCallback{DispatchId: event.DispatchID, ConversationId: event.ConversationID, Title: event.Title, TurnId: event.TurnID, MessageId: event.MessageID, Status: event.Status, Read: event.Read, Answer: event.Answer, Error: event.Error, QuestionSequence: event.QuestionSequence, QuestionsJson: string(event.Questions)}
+			failure, detail := storedError(event.Error)
+			message.Callback = &v1.DelegationCallback{DispatchId: event.DispatchID, ConversationId: event.ConversationID, Title: event.Title, TurnId: event.TurnID, MessageId: event.MessageID, Status: event.Status, Read: event.Read, Answer: event.Answer, Error: failure, ErrorDetail: detail, QuestionSequence: event.QuestionSequence, QuestionsJson: string(event.Questions)}
 			for _, file := range event.Attachments {
 				message.Callback.Attachments = append(message.Callback.Attachments, &v1.FileAttachment{Path: file.Path, Name: file.Name})
 			}
@@ -300,14 +299,8 @@ func (s *Server) CreateConversation(ctx context.Context, req *connect.Request[v1
 	if err != nil {
 		return nil, s.rpcError(ctx, err)
 	}
-	if req.Msg.Temporary {
-		if req.Msg.Clara || req.Msg.ProjectId != "" {
-			return nil, s.rpcError(ctx, agent.ErrInvalid)
-		}
-		value, err := s.Agents.CreateTemporaryConversation(ctx, account.ID, req.Msg.Title, req.Msg.RequestId, meta)
-		return response(&v1.CreateConversationResponse{Conversation: asConversation(value)}, s.rpcError(ctx, err))
-	}
-	value, err := s.Agents.CreateInProject(ctx, account.ID, req.Msg.Title, req.Msg.Clara, req.Msg.ProjectId, req.Msg.RequestId, meta)
+	value, err := s.Agents.CreateConversationWithFallback(ctx, account.ID, req.Msg.Title, req.Msg.FallbackTitle,
+		req.Msg.Clara, req.Msg.ProjectId, req.Msg.RequestId, req.Msg.Temporary, meta)
 	return response(&v1.CreateConversationResponse{Conversation: asConversation(value)}, s.rpcError(ctx, err))
 }
 
@@ -456,7 +449,7 @@ func (s *Server) drainTimelineEvents(ctx context.Context, account, owner string,
 			return s.rpcError(ctx, err)
 		}
 		if *cursor < floor {
-			return connect.NewError(connect.CodeFailedPrecondition, errors.New("事件游标已过期，请重新读取会话"))
+			return publicConnectError(connect.CodeFailedPrecondition, "timeline_cursor_expired", "The event cursor has expired. Reload the conversation")
 		}
 		for _, item := range events {
 			if item.Kind != agent.FaceExpressionEventKind ||

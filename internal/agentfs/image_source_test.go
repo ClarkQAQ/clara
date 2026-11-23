@@ -15,8 +15,8 @@ import (
 func TestImageSourcePinsPathAndChecksRevision(t *testing.T) {
 	ctx := t.Context()
 	store, _ := workspaceStore(t)
-	const name = "/first/图片.png"
-	const other = "/second/图片.png"
+	const name = "/first/\u56fe\u7247.png"
+	const other = "/second/\u56fe\u7247.png"
 	if err := store.Write(ctx, "one", name, []byte("first"), 0600, true, false); err != nil {
 		t.Fatal(err)
 	}
@@ -25,12 +25,12 @@ func TestImageSourcePinsPathAndChecksRevision(t *testing.T) {
 	}
 	cwd := "local:///mnt/space/first"
 	files := Files{Store: store, Account: "one", CwdSource: func() string { return cwd }}
-	source, err := files.ReadImageSource(ctx, "图片.png", 5)
+	source, err := files.ReadImageSource(ctx, "\u56fe\u7247.png", 5)
 	canonical := (Target{Scheme: "local", Path: SpaceRoot + name}).String()
-	if err != nil || source.Canonical != canonical || source.Name != "图片.png" || string(source.Data) != "first" || source.Revision == "" || source.Sensitive {
+	if err != nil || source.Canonical != canonical || source.Name != "\u56fe\u7247.png" || string(source.Data) != "first" || source.Revision == "" || source.Sensitive {
 		t.Fatalf("initial source: %+v, %v", source, err)
 	}
-	if _, err := files.ReadImageSource(ctx, "图片.png", 4); !errors.Is(err, ErrImageSourceTooLarge) {
+	if _, err := files.ReadImageSource(ctx, "\u56fe\u7247.png", 4); !errors.Is(err, ErrImageSourceTooLarge) {
 		t.Fatalf("oversize source: %v", err)
 	}
 	source.Data = nil

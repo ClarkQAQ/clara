@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { ImagePlus } from 'lucide-react'
+import { DisplayError, checkHttpResponse } from './errors'
 import { api, uploadResource } from './api'
 import { ClaraAvatar, personalAgentAvatarPresets } from './clara-avatar'
 import { Dialog } from './dialog'
@@ -38,7 +39,7 @@ export function PersonalAgentCustomize({ conversation, close, report }: {
 
   function selectFile(file: File) {
     if (file.size > 5 * 1024 * 1024) {
-      report(new Error('头像不能超过 5 MB'))
+      report(new DisplayError('头像不能超过 5 MB'))
       return
     }
     const path = '/uploads/' + crypto.randomUUID() + '/' + file.name.replaceAll('\\', '_')
@@ -66,7 +67,7 @@ export function PersonalAgentCustomize({ conversation, close, report }: {
       if (upload && avatarPath !== uploadedPath) {
         setProgress('uploading')
         const response = await uploadResource({kind: 'file', path: avatarPath}, upload.file, {overwrite: true})
-        if (!response.ok) throw new Error((await response.text()).trim() || '无法上传头像')
+        checkHttpResponse(response, '无法上传头像')
         setUploadedPath(avatarPath)
       }
       setProgress('saving')

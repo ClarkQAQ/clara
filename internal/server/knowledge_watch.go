@@ -149,7 +149,7 @@ func (s *Server) WatchPage(ctx context.Context, req *connect.Request[v1.WatchKno
 		return err
 	}
 	if s.Knowledge == nil {
-		return connect.NewError(connect.CodeUnavailable, errors.New("资料空间服务暂不可用"))
+		return publicConnectError(connect.CodeUnavailable, "knowledge_unavailable", "The knowledge space service is temporarily unavailable")
 	}
 	msg := req.Msg
 	if !wikiClientID(account.ID, msg.ClientId) || msg.AfterRevision < 0 {

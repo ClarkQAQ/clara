@@ -48,13 +48,11 @@ func checkMessageFeedbackMigration(t *testing.T, databaseURL string) {
 	if err := previous.Account.Create().SetID("owner").SetEmail("owner@example.test").SetPasswordHash("fixture").SetCreatedAt(1).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = pool.ExecContext(ctx, `INSERT INTO message_feedback
-		(id, account_id, conversation_id, conversation_title, message_id, feedback, created_at, updated_at)
-		VALUES (1, 'owner', 'old-chat', '已有对话', 'old-reply', 2, 1, 1)`); err != nil {
+	if _, err = pool.ExecContext(ctx, "INSERT INTO message_feedback\n\t\t(id, account_id, conversation_id, conversation_title, message_id, feedback, created_at, updated_at)\n\t\tVALUES (1, 'owner', 'old-chat', '\u5df2\u6709\u5bf9\u8bdd', 'old-reply', 2, 1, 1)"); err != nil {
 		t.Fatal(err)
 	}
 	if err := previous.MessageFeedbackSnapshotItem.Create().SetFeedbackID(1).SetPosition(1).SetTurnID("old-turn").
-		SetCreatedAt(1).SetKind("message").SetBody([]byte(`{"id":"old-reply","text":"已有评价快照"}`)).Exec(ctx); err != nil {
+		SetCreatedAt(1).SetKind("message").SetBody([]byte("{\"id\":\"old-reply\",\"text\":\"\u5df2\u6709\u8bc4\u4ef7\u5feb\u7167\"}")).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if err := pool.Close(); err != nil {
@@ -77,7 +75,7 @@ func checkMessageFeedbackMigration(t *testing.T, databaseURL string) {
 	for sequence, turn := range []string{"failed-one", "failed-two"} {
 		if err := upgraded.MessageFeedback.Create().SetID(int64(sequence + 2)).SetAccountID("owner").
 			SetConversationID("old-chat").SetConversationTitle("").SetTurnID(turn).SetFeedback(3).
-			SetExecutionError("执行失败").SetCreatedAt(2).SetUpdatedAt(2).Exec(ctx); err != nil {
+			SetExecutionError("\u6267\u884c\u5931\u8d25").SetCreatedAt(2).SetUpdatedAt(2).Exec(ctx); err != nil {
 			t.Fatalf("write execution feedback after migration: %v", err)
 		}
 	}

@@ -109,7 +109,7 @@ func (s *Service) synthesize(ctx context.Context, account, conversation, turn, v
 	if err != nil {
 		return "", err
 	}
-	name := blob.ConversationFileRoot + "/" + id.New("voice") + "/语音.wav"
+	name := blob.ConversationFileRoot + "/" + id.New("voice") + "/voice.wav"
 	err = s.Blobs.WriteConversationFile(ctx, account, conversation, chat.Title, name, wav, func(tx *ent.Tx) error {
 		if _, err := lockOwnedConversation(ctx, s.DB, tx, account, conversation); err != nil {
 			return err

@@ -25,7 +25,7 @@ func TestLibraryIndexManagement(t *testing.T) {
 	fixture.request(t, "one", http.MethodGet, nested, nil, 400)
 	fixture.request(t, "one", http.MethodPut, nested, []byte("nested memory"), 400)
 	fixture.request(t, "one", http.MethodPut, root+"/file?path=/binary.txt", []byte("plain text"), 400)
-	fixture.request(t, "one", http.MethodPut, file, []byte("---\nname: 使用偏好\n---\n平时偏好中文回复"), 204)
+	fixture.request(t, "one", http.MethodPut, file, []byte("---\nname: \u4f7f\u7528\u504f\u597d\n---\n\u5e73\u65f6\u504f\u597d\u4e2d\u6587\u56de\u590d"), 204)
 	fixture.request(t, "one", http.MethodPut, file, []byte("clobbered"), 409)
 	fixture.request(t, "one", http.MethodPut, file+"&overwrite=1", []byte("unchecked"), 428)
 	fixture.request(t, "two", http.MethodGet, file, nil, 404)
@@ -46,11 +46,11 @@ func TestLibraryIndexManagement(t *testing.T) {
 		}
 		return page.Files
 	}
-	initial := search("one", "中文")
-	if len(initial) != 1 || initial[0].Name != "使用偏好" || initial[0].Revision != strings.Trim(revision, `"`) || !strings.Contains(initial[0].Snippet, "中文") {
+	initial := search("one", "\u4e2d\u6587")
+	if len(initial) != 1 || initial[0].Name != "\u4f7f\u7528\u504f\u597d" || initial[0].Revision != strings.Trim(revision, `"`) || !strings.Contains(initial[0].Snippet, "\u4e2d\u6587") {
 		t.Fatalf("unexpected search results: %+v", initial)
 	}
-	if other := search("two", "中文"); len(other) != 0 {
+	if other := search("two", "\u4e2d\u6587"); len(other) != 0 {
 		t.Fatalf("search leaked another account's documents: %+v", other)
 	}
 	for _, update := range []struct {

@@ -1,3 +1,5 @@
+import { DisplayError } from './errors'
+
 const utf8 = new TextEncoder()
 const bom = '\uFEFF'
 const maxTableCells = 500_000
@@ -7,7 +9,7 @@ type LineEnding = '\r\n' | '\n' | '\r'
 
 export function readUTF8(data: ArrayBuffer) {
   const source = new TextDecoder('utf-8', {fatal: true, ignoreBOM: true}).decode(data)
-  if (source.includes('\0')) throw new Error('文件包含二进制内容')
+  if (source.includes('\0')) throw new Error('File contains binary data')
   const hasBOM = source.startsWith(bom)
   return {text: hasBOM ? source.slice(1) : source, hasBOM}
 }
@@ -56,7 +58,7 @@ export function readDelimitedFile(data: ArrayBuffer, delimiter: ',' | '\t'): Del
 
   function finishCell() {
     cells++
-    if (row.length >= maxTableColumns || cells > maxTableCells) throw new Error('表格超出预览范围')
+    if (row.length >= maxTableColumns || cells > maxTableCells) throw new Error('Table exceeds preview limits')
     row.push(value)
     value = ''
     state = 'start'
@@ -92,12 +94,12 @@ export function readDelimitedFile(data: ArrayBuffer, delimiter: ',' | '\t'): Del
     } else if (char === '"' && state === 'start') {
       state = 'quoted'
     } else {
-      if (state === 'afterQuote' || char === '"') throw new Error('表格中的引号格式无效')
+      if (state === 'afterQuote' || char === '"') throw new Error('Invalid quoting in table')
       value += char
       state = 'plain'
     }
   }
-  if (state === 'quoted') throw new Error('表格中的引号未闭合')
+  if (state === 'quoted') throw new Error('Unterminated quoted table field')
   if (!endsWithNewline) finishRow()
 
   const mime = delimiter === ',' ? 'text/csv' : 'text/tab-separated-values'
@@ -106,7 +108,7 @@ export function readDelimitedFile(data: ArrayBuffer, delimiter: ',' | '\t'): Del
     for (const [key, value] of changes) {
       const [row, column] = key.split(':').map(Number)
       const values = changedRows.get(row) ?? rows[row]?.slice()
-      if (!values || !Number.isInteger(column) || column < 0 || column >= columns) throw new Error('无法保存此单元格')
+      if (!values || !Number.isInteger(column) || column < 0 || column >= columns) throw new DisplayError('无法保存此单元格')
       values[column] = value
       changedRows.set(row, values)
     }

@@ -22,7 +22,7 @@ func TestSubmittedFilesAreIndependentMessagesAndOneModelInput(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	in := SubmitInput{Text: "请查看这些文件", Paths: paths, Mode: "steer", RequestID: "message-batch"}
+	in := SubmitInput{Text: "\u8bf7\u67e5\u770b\u8fd9\u4e9b\u6587\u4ef6", Paths: paths, Mode: "steer", RequestID: "message-batch"}
 	first, err := s.Submit(ctx, "one", chat.ID, in)
 	if err != nil {
 		t.Fatal(err)
@@ -60,7 +60,7 @@ func TestSubmittedFilesAreIndependentMessagesAndOneModelInput(t *testing.T) {
 		strings.Count(part.Text, "\nAttachment: ") != 2 {
 		t.Fatalf("model received %q", part.Text)
 	}
-	if _, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Text: "这一份", ReplyTo: rows[2].Key, Mode: "steer", RequestID: "quote-file"}); err != nil {
+	if _, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Text: "\u8fd9\u4e00\u4efd", ReplyTo: rows[2].Key, Mode: "steer", RequestID: "quote-file"}); err != nil {
 		t.Fatal(err)
 	}
 	inputs, err = s.receive(ctx, turn, state)
@@ -68,18 +68,18 @@ func TestSubmittedFilesAreIndependentMessagesAndOneModelInput(t *testing.T) {
 		t.Fatalf("reply model inputs = %+v, %v", inputs, err)
 	}
 	part, ok = model.AsMessagePart[model.TextPart](inputs[0].Content[0])
-	if !ok || !strings.Contains(part.Text, "Replying to the following message:\nsecond.txt\n\n这一份") {
+	if !ok || !strings.Contains(part.Text, "Replying to the following message:\nsecond.txt\n\n\u8fd9\u4e00\u4efd") {
 		t.Fatalf("model received quote %q", part.Text)
 	}
 	hits, err := s.Search(ctx, "one", "second.txt")
 	if err != nil || len(hits) != 1 || hits[0].ID != rows[2].Key || hits[0].Attachment == nil || hits[0].Attachment.Name != "second.txt" {
 		t.Fatalf("file search = %+v, %v", hits, err)
 	}
-	state.Final = "检查完成"
+	state.Final = "\u68c0\u67e5\u5b8c\u6210"
 	if _, err := s.complete(ctx, turn, state); err != nil {
 		t.Fatal(err)
 	}
-	branch, err := s.Branch(ctx, "one", chat.ID, "附件分支", turn.turn+":answer")
+	branch, err := s.Branch(ctx, "one", chat.ID, "\u9644\u4ef6\u5206\u652f", turn.turn+":answer")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,11 +103,11 @@ func TestMessageSpeechTextExcludesAttachmentMessagesAndLinks(t *testing.T) {
 		row  ent.Message
 		want string
 	}{
-		{"assistant text", ent.Message{Role: "assistant", Body: "请查看 [语音.wav](attachment:file_1)\n\n说明"}, "请查看 \n\n说明"},
-		{"links only", ent.Message{Role: "assistant", Body: "[结果表](attachment:file_1)"}, ""},
-		{"file", ent.Message{Role: "assistant", Body: "旧名称", Attachment: json.RawMessage(`{"name":"旧名称"}`)}, ""},
-		{"user", ent.Message{Role: "user", Body: "你好"}, ""},
-		{"oversize UTF-8", ent.Message{Role: "assistant", Body: strings.Repeat("你", maxSpeechTextBytes/3+1)}, ""},
+		{"assistant text", ent.Message{Role: "assistant", Body: "\u8bf7\u67e5\u770b [\u8bed\u97f3.wav](attachment:file_1)\n\n\u8bf4\u660e"}, "\u8bf7\u67e5\u770b \n\n\u8bf4\u660e"},
+		{"links only", ent.Message{Role: "assistant", Body: "[\u7ed3\u679c\u8868](attachment:file_1)"}, ""},
+		{"file", ent.Message{Role: "assistant", Body: "\u65e7\u540d\u79f0", Attachment: json.RawMessage("{\"name\":\"\u65e7\u540d\u79f0\"}")}, ""},
+		{"user", ent.Message{Role: "user", Body: "\u4f60\u597d"}, ""},
+		{"oversize UTF-8", ent.Message{Role: "assistant", Body: strings.Repeat("\u4f60", maxSpeechTextBytes/3+1)}, ""},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			if actual := MessageSpeechText(&test.row); actual != test.want {

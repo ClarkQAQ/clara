@@ -106,17 +106,17 @@ func TestAliasesUseTwoFieldsAndRejectDuplicates(t *testing.T) {
 func TestUnicodeVoiceAliases(t *testing.T) {
 	client := New(config.Env{
 		SpeechHTTPURL:      "http://127.0.0.1:8137",
-		SpeechVoices:       []string{"默认:clara,温暖:voice-b"},
-		SpeechDefaultVoice: "默认",
+		SpeechVoices:       []string{"\u9ed8\u8ba4:clara,\u6e29\u6696:voice-b"},
+		SpeechDefaultVoice: "\u9ed8\u8ba4",
 	})
 	if err := client.Error(); err != "" {
 		t.Fatal(err)
 	}
-	if aliases := client.Aliases(); len(aliases) != 2 || aliases[0] != "默认" || aliases[1] != "温暖" {
+	if aliases := client.Aliases(); len(aliases) != 2 || aliases[0] != "\u9ed8\u8ba4" || aliases[1] != "\u6e29\u6696" {
 		t.Fatalf("aliases = %v", aliases)
 	}
-	if target, err := client.Resolve("温暖"); err != nil || target != "voice-b" {
-		t.Fatalf("Resolve(温暖) = %q, %v", target, err)
+	if target, err := client.Resolve("\u6e29\u6696"); err != nil || target != "voice-b" {
+		t.Fatalf("Resolve(\u6e29\u6696) = %q, %v", target, err)
 	}
 	if target, err := client.Resolve(""); err != nil || target != "clara" {
 		t.Fatalf("Resolve(default) = %q, %v", target, err)
@@ -128,8 +128,8 @@ func TestVoiceValidationNamesTheInvalidSide(t *testing.T) {
 		entry string
 		want  string
 	}{
-		{entry: "默 认:clara", want: `invalid alias "默 认"`},
-		{entry: "默认:声音", want: `invalid voice id "声音"`},
+		{entry: "\u9ed8 \u8ba4:clara", want: "invalid alias \"\u9ed8 \u8ba4\""},
+		{entry: "\u9ed8\u8ba4:\u58f0\u97f3", want: "invalid voice id \"\u58f0\u97f3\""},
 	} {
 		client := New(config.Env{
 			SpeechHTTPURL: "http://127.0.0.1:8137",
@@ -143,20 +143,20 @@ func TestVoiceValidationNamesTheInvalidSide(t *testing.T) {
 
 func TestVoiceAliasCharactersAndLength(t *testing.T) {
 	for alias, want := range map[string]bool{
-		"默认":                    true,
-		"warm_voice-2":          true,
-		"e\u0301":               true,
-		"默 认":                   false,
-		"默,认":                   false,
-		"默:认":                   false,
-		"":                      false,
-		strings.Repeat("音", 65): false,
+		"\u9ed8\u8ba4":               true,
+		"warm_voice-2":               true,
+		"e\u0301":                    true,
+		"\u9ed8 \u8ba4":              false,
+		"\u9ed8,\u8ba4":              false,
+		"\u9ed8:\u8ba4":              false,
+		"":                           false,
+		strings.Repeat("\u97f3", 65): false,
 	} {
 		if got := runtimesettings.ValidVoiceAlias(alias); got != want {
 			t.Errorf("validVoiceAlias(%q) = %v, want %v", alias, got, want)
 		}
 	}
-	if runtimesettings.ValidVoiceID("声音") {
+	if runtimesettings.ValidVoiceID("\u58f0\u97f3") {
 		t.Fatal("Unicode voice id was accepted")
 	}
 	if !runtimesettings.ValidVoiceID("voice_1-a") {
@@ -196,7 +196,7 @@ func TestHTTPSynthesisStreamsPCMAndSendsNativeFields(t *testing.T) {
 	split := 180
 	client := testClient(server.URL)
 	var audio []byte
-	result, err := client.SynthesizeHTTP(context.Background(), "clara", "你好。", Options{
+	result, err := client.SynthesizeHTTP(context.Background(), "clara", "\u4f60\u597d\u3002", Options{
 		Instruction: &instruction, Seed: &seed,
 		Temperature: &temperature, TopK: &topK, TopP: &topP,
 		RepetitionPenalty: &penalty, MaxNewTokens: &maxTokens, SplitChars: &split,
@@ -214,7 +214,7 @@ func TestHTTPSynthesisStreamsPCMAndSendsNativeFields(t *testing.T) {
 		t.Fatalf("result = %+v", result)
 	}
 	for key, want := range map[string]string{
-		"text": "你好。", "voice_id": "voice-a", "instruction": instruction,
+		"text": "\u4f60\u597d\u3002", "voice_id": "voice-a", "instruction": instruction,
 		"cfg_scale": "1.25", "seed": "99", "temperature": "0.7",
 		"top_k": "31", "top_p": "0.85", "repetition_penalty": "1.1",
 		"max_new_tokens": "600", "split_chars": "180",
@@ -306,7 +306,7 @@ func TestRealtimeSynthesisUsesWebSocketProtocol(t *testing.T) {
 				SpeechRequestTimeout: 5 * time.Second,
 			})
 			var audio []byte
-			message := "实时测试。" + test.name
+			message := "\u5b9e\u65f6\u6d4b\u8bd5\u3002" + test.name
 			result, err := client.SynthesizeRealtime(t.Context(), "", message, Options{}, func(chunk []byte) error {
 				audio = append(audio, chunk...)
 				return nil

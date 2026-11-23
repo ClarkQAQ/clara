@@ -46,6 +46,10 @@ type Tx struct {
 	Blob *BlobClient
 	// BlobTransfer is the client for interacting with the BlobTransfer builders.
 	BlobTransfer *BlobTransferClient
+	// CalendarEntry is the client for interacting with the CalendarEntry builders.
+	CalendarEntry *CalendarEntryClient
+	// CalendarOperation is the client for interacting with the CalendarOperation builders.
+	CalendarOperation *CalendarOperationClient
 	// ChannelBinding is the client for interacting with the ChannelBinding builders.
 	ChannelBinding *ChannelBindingClient
 	// ChannelBotState is the client for interacting with the ChannelBotState builders.
@@ -318,6 +322,8 @@ func (tx *Tx) init() {
 	tx.BillingWindow = NewBillingWindowClient(tx.config)
 	tx.Blob = NewBlobClient(tx.config)
 	tx.BlobTransfer = NewBlobTransferClient(tx.config)
+	tx.CalendarEntry = NewCalendarEntryClient(tx.config)
+	tx.CalendarOperation = NewCalendarOperationClient(tx.config)
 	tx.ChannelBinding = NewChannelBindingClient(tx.config)
 	tx.ChannelBotState = NewChannelBotStateClient(tx.config)
 	tx.ChannelDelivery = NewChannelDeliveryClient(tx.config)

@@ -1,0 +1,65 @@
+package server
+
+import (
+	"errors"
+	"fmt"
+	"strings"
+	"testing"
+
+	"clara-cloud/internal/apperror"
+	"clara-cloud/internal/auth"
+	v1 "clara-cloud/internal/rpc/clara/v1"
+	"connectrpc.com/connect"
+)
+
+func requireErrorDetail(t *testing.T, err error, reason string) *v1.ErrorDetail {
+	t.Helper()
+	var rpcErr *connect.Error
+	if !errors.As(err, &rpcErr) || len(rpcErr.Details()) != 1 {
+		t.Fatalf("expected one Connect error detail, got %v", err)
+	}
+	detail, decodeErr := rpcErr.Details()[0].Value()
+	if decodeErr != nil {
+		t.Fatal(decodeErr)
+	}
+	wire, ok := detail.(*v1.ErrorDetail)
+	if !ok || wire.GetReason() != reason {
+		t.Fatalf("got detail %v, want reason %q", detail, reason)
+	}
+	return wire
+}
+
+func TestRPCErrorDoesNotExposePrivateContext(t *testing.T) {
+	s := &Server{}
+	const private = "private diagnostic context"
+	err := s.rpcError(t.Context(), fmt.Errorf("%s: %w", private, auth.ErrSecurityVerification))
+	if connect.CodeOf(err) != connect.CodeFailedPrecondition || !errors.Is(err, auth.ErrSecurityVerification) {
+		t.Fatalf("unexpected error %v", err)
+	}
+	requireErrorDetail(t, err, "security_verification_required")
+	if strings.Contains(err.Error(), private) {
+		t.Fatalf("Connect error leaked private context: %v", err)
+	}
+	err = s.rpcError(t.Context(), errors.New(private))
+	if connect.CodeOf(err) != connect.CodeInternal || strings.Contains(err.Error(), private) {
+		t.Fatalf("unexpected internal error %v", err)
+	}
+}
+
+func TestStoredErrorKeepsLegacyTextAndDecodesDetails(t *testing.T) {
+	const legacy = "Legacy error"
+	const reason = "upstream_rate_limit"
+	value := apperror.Encode(apperror.Detail{
+		Reason: reason, Params: map[string]string{"run_id": "turn-1"}, UpstreamHTTPStatus: 429,
+	}, "The provider rate limit was reached")
+
+	message, detail := storedError(value)
+	if message != "The provider rate limit was reached" || detail.GetReason() != reason ||
+		detail.GetUpstreamHttpStatus() != 429 || detail.GetParams()["run_id"] != "turn-1" {
+		t.Fatalf("unexpected stored error %q, %v", message, detail)
+	}
+	message, detail = storedError(legacy)
+	if message != legacy || detail != nil {
+		t.Fatalf("unexpected legacy error %q, %v", message, detail)
+	}
+}

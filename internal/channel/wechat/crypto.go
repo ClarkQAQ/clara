@@ -29,7 +29,7 @@ func decodeAESKey(encoded string) ([]byte, error) {
 		decoded, err = base64.RawStdEncoding.DecodeString(encoded)
 	}
 	if err != nil {
-		return nil, fmt.Errorf("ilink: 解不开 aes_key：%w", err)
+		return nil, fmt.Errorf("ilink: could not decode aes_key: %w", err)
 	}
 	if len(decoded) == 16 {
 		return decoded, nil
@@ -37,7 +37,7 @@ func decodeAESKey(encoded string) ([]byte, error) {
 	if len(decoded) == 32 && isHexKey(string(decoded)) {
 		return hex.DecodeString(string(decoded))
 	}
-	return nil, fmt.Errorf("ilink: aes_key 长度不对：%d", len(decoded))
+	return nil, fmt.Errorf("ilink: invalid aes_key length: %d", len(decoded))
 }
 
 // isHexKey reports whether one string is a 32 character hex key.
@@ -77,7 +77,7 @@ func encryptECB(plaintext, key []byte) ([]byte, error) {
 // decryptECB decrypts AES-128-ECB ciphertext and strips the padding.
 func decryptECB(ciphertext, key []byte) ([]byte, error) {
 	if len(ciphertext) == 0 || len(ciphertext)%aes.BlockSize != 0 {
-		return nil, fmt.Errorf("ilink: 密文长度不对：%d", len(ciphertext))
+		return nil, fmt.Errorf("ilink: invalid ciphertext length: %d", len(ciphertext))
 	}
 	block, err := aes.NewCipher(key)
 	if err != nil {
@@ -106,11 +106,11 @@ func padPKCS7(data []byte, blockSize int) []byte {
 
 func unpadPKCS7(data []byte) ([]byte, error) {
 	if len(data) == 0 {
-		return nil, fmt.Errorf("ilink: 空密文")
+		return nil, fmt.Errorf("ilink: empty ciphertext")
 	}
 	padding := int(data[len(data)-1])
 	if padding == 0 || padding > len(data) || padding > aes.BlockSize {
-		return nil, fmt.Errorf("ilink: PKCS7 填充不对")
+		return nil, fmt.Errorf("ilink: invalid PKCS7 padding")
 	}
 	return data[:len(data)-padding], nil
 }

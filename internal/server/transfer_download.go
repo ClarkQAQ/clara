@@ -13,6 +13,7 @@ import (
 	"time"
 	"unicode"
 
+	"clara-cloud/internal/apperror"
 	"clara-cloud/internal/blob"
 )
 
@@ -38,7 +39,7 @@ func (s *Server) prepareTransferDownload(w http.ResponseWriter, r *http.Request,
 	}
 	result, err := s.issueTransferDownload(r.Context(), account, request.Target, request.Purpose)
 	if errors.Is(err, errDownloadKey) {
-		http.Error(w, "未配置文件下载签名密钥", http.StatusServiceUnavailable)
+		apperror.WriteHTTP(w, http.StatusServiceUnavailable, "download_signing_unavailable", "The file download signing key is not configured")
 		return
 	}
 	if err != nil {

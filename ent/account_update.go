@@ -12,6 +12,8 @@ import (
 	"clara-cloud/ent/billingcharge"
 	"clara-cloud/ent/billingreservation"
 	"clara-cloud/ent/billingsubscription"
+	"clara-cloud/ent/calendarentry"
+	"clara-cloud/ent/calendaroperation"
 	"clara-cloud/ent/channelbinding"
 	"clara-cloud/ent/channelpairing"
 	"clara-cloud/ent/conversation"
@@ -315,6 +317,36 @@ func (_u *AccountUpdate) AddBillingSubscriptions(v ...*BillingSubscription) *Acc
 		ids[i] = v[i].ID
 	}
 	return _u.AddBillingSubscriptionIDs(ids...)
+}
+
+// AddCalendarEntryIDs adds the "calendar_entries" edge to the CalendarEntry entity by IDs.
+func (_u *AccountUpdate) AddCalendarEntryIDs(ids ...string) *AccountUpdate {
+	_u.mutation.AddCalendarEntryIDs(ids...)
+	return _u
+}
+
+// AddCalendarEntries adds the "calendar_entries" edges to the CalendarEntry entity.
+func (_u *AccountUpdate) AddCalendarEntries(v ...*CalendarEntry) *AccountUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddCalendarEntryIDs(ids...)
+}
+
+// AddCalendarOperationIDs adds the "calendar_operations" edge to the CalendarOperation entity by IDs.
+func (_u *AccountUpdate) AddCalendarOperationIDs(ids ...int) *AccountUpdate {
+	_u.mutation.AddCalendarOperationIDs(ids...)
+	return _u
+}
+
+// AddCalendarOperations adds the "calendar_operations" edges to the CalendarOperation entity.
+func (_u *AccountUpdate) AddCalendarOperations(v ...*CalendarOperation) *AccountUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddCalendarOperationIDs(ids...)
 }
 
 // AddChannelBindingIDs adds the "channel_bindings" edge to the ChannelBinding entity by IDs.
@@ -766,6 +798,48 @@ func (_u *AccountUpdate) RemoveBillingSubscriptions(v ...*BillingSubscription) *
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveBillingSubscriptionIDs(ids...)
+}
+
+// ClearCalendarEntries clears all "calendar_entries" edges to the CalendarEntry entity.
+func (_u *AccountUpdate) ClearCalendarEntries() *AccountUpdate {
+	_u.mutation.ClearCalendarEntries()
+	return _u
+}
+
+// RemoveCalendarEntryIDs removes the "calendar_entries" edge to CalendarEntry entities by IDs.
+func (_u *AccountUpdate) RemoveCalendarEntryIDs(ids ...string) *AccountUpdate {
+	_u.mutation.RemoveCalendarEntryIDs(ids...)
+	return _u
+}
+
+// RemoveCalendarEntries removes "calendar_entries" edges to CalendarEntry entities.
+func (_u *AccountUpdate) RemoveCalendarEntries(v ...*CalendarEntry) *AccountUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveCalendarEntryIDs(ids...)
+}
+
+// ClearCalendarOperations clears all "calendar_operations" edges to the CalendarOperation entity.
+func (_u *AccountUpdate) ClearCalendarOperations() *AccountUpdate {
+	_u.mutation.ClearCalendarOperations()
+	return _u
+}
+
+// RemoveCalendarOperationIDs removes the "calendar_operations" edge to CalendarOperation entities by IDs.
+func (_u *AccountUpdate) RemoveCalendarOperationIDs(ids ...int) *AccountUpdate {
+	_u.mutation.RemoveCalendarOperationIDs(ids...)
+	return _u
+}
+
+// RemoveCalendarOperations removes "calendar_operations" edges to CalendarOperation entities.
+func (_u *AccountUpdate) RemoveCalendarOperations(v ...*CalendarOperation) *AccountUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveCalendarOperationIDs(ids...)
 }
 
 // ClearChannelBindings clears all "channel_bindings" edges to the ChannelBinding entity.
@@ -1551,6 +1625,96 @@ func (_u *AccountUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(billingsubscription.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.CalendarEntriesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.CalendarEntriesTable,
+			Columns: []string{account.CalendarEntriesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(calendarentry.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedCalendarEntriesIDs(); len(nodes) > 0 && !_u.mutation.CalendarEntriesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.CalendarEntriesTable,
+			Columns: []string{account.CalendarEntriesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(calendarentry.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.CalendarEntriesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.CalendarEntriesTable,
+			Columns: []string{account.CalendarEntriesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(calendarentry.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.CalendarOperationsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.CalendarOperationsTable,
+			Columns: []string{account.CalendarOperationsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(calendaroperation.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedCalendarOperationsIDs(); len(nodes) > 0 && !_u.mutation.CalendarOperationsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.CalendarOperationsTable,
+			Columns: []string{account.CalendarOperationsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(calendaroperation.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.CalendarOperationsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.CalendarOperationsTable,
+			Columns: []string{account.CalendarOperationsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(calendaroperation.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {
@@ -2709,6 +2873,36 @@ func (_u *AccountUpdateOne) AddBillingSubscriptions(v ...*BillingSubscription) *
 	return _u.AddBillingSubscriptionIDs(ids...)
 }
 
+// AddCalendarEntryIDs adds the "calendar_entries" edge to the CalendarEntry entity by IDs.
+func (_u *AccountUpdateOne) AddCalendarEntryIDs(ids ...string) *AccountUpdateOne {
+	_u.mutation.AddCalendarEntryIDs(ids...)
+	return _u
+}
+
+// AddCalendarEntries adds the "calendar_entries" edges to the CalendarEntry entity.
+func (_u *AccountUpdateOne) AddCalendarEntries(v ...*CalendarEntry) *AccountUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddCalendarEntryIDs(ids...)
+}
+
+// AddCalendarOperationIDs adds the "calendar_operations" edge to the CalendarOperation entity by IDs.
+func (_u *AccountUpdateOne) AddCalendarOperationIDs(ids ...int) *AccountUpdateOne {
+	_u.mutation.AddCalendarOperationIDs(ids...)
+	return _u
+}
+
+// AddCalendarOperations adds the "calendar_operations" edges to the CalendarOperation entity.
+func (_u *AccountUpdateOne) AddCalendarOperations(v ...*CalendarOperation) *AccountUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddCalendarOperationIDs(ids...)
+}
+
 // AddChannelBindingIDs adds the "channel_bindings" edge to the ChannelBinding entity by IDs.
 func (_u *AccountUpdateOne) AddChannelBindingIDs(ids ...string) *AccountUpdateOne {
 	_u.mutation.AddChannelBindingIDs(ids...)
@@ -3158,6 +3352,48 @@ func (_u *AccountUpdateOne) RemoveBillingSubscriptions(v ...*BillingSubscription
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveBillingSubscriptionIDs(ids...)
+}
+
+// ClearCalendarEntries clears all "calendar_entries" edges to the CalendarEntry entity.
+func (_u *AccountUpdateOne) ClearCalendarEntries() *AccountUpdateOne {
+	_u.mutation.ClearCalendarEntries()
+	return _u
+}
+
+// RemoveCalendarEntryIDs removes the "calendar_entries" edge to CalendarEntry entities by IDs.
+func (_u *AccountUpdateOne) RemoveCalendarEntryIDs(ids ...string) *AccountUpdateOne {
+	_u.mutation.RemoveCalendarEntryIDs(ids...)
+	return _u
+}
+
+// RemoveCalendarEntries removes "calendar_entries" edges to CalendarEntry entities.
+func (_u *AccountUpdateOne) RemoveCalendarEntries(v ...*CalendarEntry) *AccountUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveCalendarEntryIDs(ids...)
+}
+
+// ClearCalendarOperations clears all "calendar_operations" edges to the CalendarOperation entity.
+func (_u *AccountUpdateOne) ClearCalendarOperations() *AccountUpdateOne {
+	_u.mutation.ClearCalendarOperations()
+	return _u
+}
+
+// RemoveCalendarOperationIDs removes the "calendar_operations" edge to CalendarOperation entities by IDs.
+func (_u *AccountUpdateOne) RemoveCalendarOperationIDs(ids ...int) *AccountUpdateOne {
+	_u.mutation.RemoveCalendarOperationIDs(ids...)
+	return _u
+}
+
+// RemoveCalendarOperations removes "calendar_operations" edges to CalendarOperation entities.
+func (_u *AccountUpdateOne) RemoveCalendarOperations(v ...*CalendarOperation) *AccountUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveCalendarOperationIDs(ids...)
 }
 
 // ClearChannelBindings clears all "channel_bindings" edges to the ChannelBinding entity.
@@ -3973,6 +4209,96 @@ func (_u *AccountUpdateOne) sqlSave(ctx context.Context) (_node *Account, err er
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(billingsubscription.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.CalendarEntriesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.CalendarEntriesTable,
+			Columns: []string{account.CalendarEntriesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(calendarentry.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedCalendarEntriesIDs(); len(nodes) > 0 && !_u.mutation.CalendarEntriesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.CalendarEntriesTable,
+			Columns: []string{account.CalendarEntriesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(calendarentry.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.CalendarEntriesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.CalendarEntriesTable,
+			Columns: []string{account.CalendarEntriesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(calendarentry.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.CalendarOperationsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.CalendarOperationsTable,
+			Columns: []string{account.CalendarOperationsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(calendaroperation.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedCalendarOperationsIDs(); len(nodes) > 0 && !_u.mutation.CalendarOperationsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.CalendarOperationsTable,
+			Columns: []string{account.CalendarOperationsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(calendaroperation.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.CalendarOperationsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.CalendarOperationsTable,
+			Columns: []string{account.CalendarOperationsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(calendaroperation.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {

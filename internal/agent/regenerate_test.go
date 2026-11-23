@@ -134,7 +134,7 @@ func TestRunOrdinalAcrossContextFloorAndRegeneration(t *testing.T) {
 func TestRegenerateReplacesLatestRunAndModelContext(t *testing.T) {
 	ctx := t.Context()
 	s := testService(t)
-	c, err := s.Create(ctx, "one", "测试", false)
+	c, err := s.Create(ctx, "one", "\u6d4b\u8bd5", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -216,7 +216,7 @@ func TestRegenerateStoppedAndFailedRunPreservesQueue(t *testing.T) {
 		t.Run(terminal, func(t *testing.T) {
 			ctx := t.Context()
 			s := testService(t)
-			c, err := s.Create(ctx, "one", "测试", false)
+			c, err := s.Create(ctx, "one", "\u6d4b\u8bd5", false)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -235,7 +235,7 @@ func TestRegenerateStoppedAndFailedRunPreservesQueue(t *testing.T) {
 			}
 			queued := submitTest(t, s, c.ID, "queued prompt", "queue")
 			if terminal == "failed" {
-				err = s.finish(ctx, j, state, "failed", "测试失败")
+				err = s.finish(ctx, j, state, "failed", "\u6d4b\u8bd5\u5931\u8d25")
 			} else {
 				err = s.Stop(ctx, "one", c.ID, false)
 			}
@@ -268,7 +268,7 @@ func TestRegenerateStoppedAndFailedRunPreservesQueue(t *testing.T) {
 				t.Fatal(err)
 			}
 			got := transcript(t, s, c.ID)
-			want := []string{"user:latest prompt", "assistant:演示回复：latest prompt"}
+			want := []string{"user:latest prompt", "assistant:Demo reply: latest prompt"}
 			if !slices.Equal(got, want) {
 				t.Fatalf("transcript = %v, want %v", got, want)
 			}
@@ -286,7 +286,7 @@ func TestRegenerateStoppedRunPreservesInputAttachments(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	const prompt = "查看视频和文件"
+	const prompt = "\u67e5\u770b\u89c6\u9891\u548c\u6587\u4ef6"
 	first, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Text: prompt, Paths: paths, Mode: "steer"})
 	if err != nil {
 		t.Fatal(err)
@@ -329,7 +329,7 @@ func TestRegenerateStoppedRunPreservesInputAttachments(t *testing.T) {
 		if input, err := s.receive(ctx, j, state); err != nil || len(input) != 1 {
 			t.Fatalf("receiving input for %q: %d, %v", turnID, len(input), err)
 		}
-		if err := s.emitRunning(ctx, j, "text.delta", "正在查看"); err != nil {
+		if err := s.emitRunning(ctx, j, "text.delta", "\u6b63\u5728\u67e5\u770b"); err != nil {
 			t.Fatal(err)
 		}
 		if err := s.Stop(ctx, "one", chat.ID, false, turnID); err != nil {
@@ -354,7 +354,7 @@ func TestRegenerateStoppedRunPreservesInputAttachments(t *testing.T) {
 func TestRegenerateInheritedReplyUsesLocalBranchHistory(t *testing.T) {
 	ctx := t.Context()
 	s := testService(t)
-	source, err := s.Create(ctx, "one", "原聊天", false)
+	source, err := s.Create(ctx, "one", "\u539f\u804a\u5929", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -401,11 +401,11 @@ func TestRegenerateInheritedReplyUsesLocalBranchHistory(t *testing.T) {
 func TestRegenerateConcurrentFileOnlyReply(t *testing.T) {
 	ctx := t.Context()
 	s := testService(t)
-	c, err := s.Create(ctx, "one", "仅文件回复", false)
+	c, err := s.Create(ctx, "one", "\u4ec5\u6587\u4ef6\u56de\u590d", false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	first := submitTest(t, s, c.ID, "生成文件", "steer")
+	first := submitTest(t, s, c.ID, "\u751f\u6210\u6587\u4ef6", "steer")
 	j := nextJob(t, s, c.ID)
 	state, err := s.begin(ctx, j)
 	if err != nil {
@@ -460,7 +460,7 @@ func TestRegenerateConcurrentFileOnlyReply(t *testing.T) {
 func TestRegenerateReplaysSteeringAfterRetryStoppedBeforeStart(t *testing.T) {
 	ctx := t.Context()
 	s := testService(t)
-	c, err := s.Create(ctx, "one", "追补消息", false)
+	c, err := s.Create(ctx, "one", "\u8ffd\u8865\u6d88\u606f", false)
 	if err != nil {
 		t.Fatal(err)
 	}

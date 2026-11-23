@@ -26,7 +26,7 @@ func verifyKnowledgeTrashPermissions(t *testing.T, databaseURL string) {
 			t.Fatal(err)
 		}
 	}
-	space, err := service.CreateSpace(ctx, "owner", "团队知识库", "")
+	space, err := service.CreateSpace(ctx, "owner", "\u56e2\u961f\u77e5\u8bc6\u5e93", "")
 	must(err)
 	for account, role := range map[string]string{"editor": RoleEditor, "viewer": RoleViewer, "other": RoleEditor} {
 		_, err := service.InviteMember(ctx, "owner", space.ID, account+"@example.test", role)
@@ -35,16 +35,16 @@ func verifyKnowledgeTrashPermissions(t *testing.T, databaseURL string) {
 			must(service.RespondInvitation(ctx, account, space.ID, true))
 		}
 	}
-	parent, err := service.CreatePage(ctx, "owner", space.ID, CreatePageInput{Title: "父页面", Markdown: "# 父页面\n"})
+	parent, err := service.CreatePage(ctx, "owner", space.ID, CreatePageInput{Title: "\u7236\u9875\u9762", Markdown: "# \u7236\u9875\u9762\n"})
 	must(err)
-	child, err := service.CreatePage(ctx, "editor", space.ID, CreatePageInput{ParentID: parent.ID, Title: "子页面", Markdown: "# 子页面\n"})
+	child, err := service.CreatePage(ctx, "editor", space.ID, CreatePageInput{ParentID: parent.ID, Title: "\u5b50\u9875\u9762", Markdown: "# \u5b50\u9875\u9762\n"})
 	must(err)
 	must(service.DeletePage(ctx, "editor", space.ID, child.ID))
 	must(service.DeletePage(ctx, "editor", space.ID, parent.ID))
-	archived, err := service.CreateSpace(ctx, "owner", "待删除的资料空间", "")
+	archived, err := service.CreateSpace(ctx, "owner", "\u5f85\u5220\u9664\u7684\u8d44\u6599\u7a7a\u95f4", "")
 	must(err)
 	archivedPage, err := service.CreatePage(ctx, "owner", archived.ID, CreatePageInput{
-		Title: "已删除空间里的页面", Markdown: "这页会随资料空间一起清除。",
+		Title: "\u5df2\u5220\u9664\u7a7a\u95f4\u91cc\u7684\u9875\u9762", Markdown: "\u8fd9\u9875\u4f1a\u968f\u8d44\u6599\u7a7a\u95f4\u4e00\u8d77\u6e05\u9664\u3002",
 	})
 	must(err)
 	must(service.DeletePage(ctx, "owner", archived.ID, archivedPage.ID))
@@ -101,7 +101,7 @@ func verifyKnowledgeTrashPermissions(t *testing.T, databaseURL string) {
 		t.Fatalf("restored child = %+v, %v", page, err)
 	}
 
-	private, err := service.CreateSpace(ctx, "editor", "编辑者自有空间", "")
+	private, err := service.CreateSpace(ctx, "editor", "\u7f16\u8f91\u8005\u81ea\u6709\u7a7a\u95f4", "")
 	must(err)
 	must(service.DeleteSpace(ctx, "editor", private.ID))
 	must(service.DeletePage(ctx, "editor", space.ID, child.ID))
@@ -124,7 +124,7 @@ func TestKnowledgeTrashMixedPaginationAndClear(t *testing.T) {
 func verifyKnowledgeTrashPagination(t *testing.T, databaseURL string) {
 	ctx := t.Context()
 	service := wikiFixture(t, databaseURL, 4096)
-	space, err := service.CreateSpace(ctx, "owner", "资料空间", "")
+	space, err := service.CreateSpace(ctx, "owner", "\u8d44\u6599\u7a7a\u95f4", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -157,7 +157,7 @@ func verifyKnowledgeTrashPagination(t *testing.T, databaseURL string) {
 	createPage("active", 0)
 	expiredAt := deletedAt - service.Blobs.TrashRetention().Milliseconds()
 	createPage("expired-page", expiredAt)
-	if err := service.DB.WikiSpace.Create().SetID("expired-space").SetOwnerID("owner").SetName("已过期空间").
+	if err := service.DB.WikiSpace.Create().SetID("expired-space").SetOwnerID("owner").SetName("\u5df2\u8fc7\u671f\u7a7a\u95f4").
 		SetDescription("").SetCreatedAt(expiredAt).SetUpdatedAt(expiredAt).SetDeletedAt(expiredAt).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}

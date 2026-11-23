@@ -170,7 +170,9 @@ func (s *Store) SearchNodes(ctx context.Context, actor string, roots []SearchRoo
 		filters := make([]predicate.File, len(permitted))
 		for i, root := range permitted {
 			filters[i] = file.And(file.AccountIDEQ(root.Account), file.KindEQ(string(root.Scope)))
-			if root.Path != "/" {
+			if root.Scope == ProjectInstructions {
+				filters[i] = file.And(filters[i], filePath(root.Path))
+			} else if root.Path != "/" {
 				filters[i] = file.And(filters[i], pathTree(root.Path))
 			}
 			if root.Scope == Index {

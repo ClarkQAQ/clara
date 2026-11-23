@@ -14,6 +14,7 @@ import (
 	"clara-cloud/ent/automation"
 	"clara-cloud/ent/automationmessage"
 	"clara-cloud/ent/automationrun"
+	"clara-cloud/internal/apperror"
 	"clara-cloud/internal/db/entstore"
 	"clara-cloud/internal/logging"
 	"clara-code/pkg/util/id"
@@ -41,7 +42,7 @@ var cronParser = cron.NewParser(cron.Minute | cron.Hour | cron.Dom | cron.Month 
 
 var (
 	errAutomationAccountInactive = errors.New("automation account inactive")
-	ErrAutomationRunRequiresCron = errors.New("仅定时任务支持立即运行")
+	ErrAutomationRunRequiresCron = apperror.New("automation_run_requires_cron", "Only scheduled automations can run immediately")
 )
 
 func automationFromRow(row *ent.Automation) Automation {
@@ -90,7 +91,7 @@ func (s *Service) PutAutomationWithCredentials(ctx context.Context, account stri
 				inboxToken, err = s.newAutomationInboxToken(value.ID)
 			case AutomationIMAP:
 				if password == "" {
-					return fmt.Errorf("%w：请输入 IMAP 密码", ErrInvalid)
+					return apperror.Wrap(ErrInvalid, "imap_password_required", "Enter the IMAP password", nil)
 				}
 				credential, err = s.AutomationSecrets.SealText(automationIMAPScope(value.ID), password)
 			}
@@ -109,12 +110,12 @@ func (s *Service) PutAutomationWithCredentials(ctx context.Context, account stri
 			return err
 		}
 		if string(previous.Kind) != value.Kind {
-			return fmt.Errorf("%w：触发方式在创建后固定", ErrInvalid)
+			return apperror.Wrap(ErrInvalid, "automation_trigger_immutable", "Trigger type cannot change after creation", nil)
 		}
 		endpointChanged := value.Kind == AutomationIMAP && (previous.ImapHost != value.IMAPHost ||
 			previous.ImapPort != int64(value.IMAPPort) || previous.ImapUsername != value.IMAPUsername)
 		if endpointChanged && password == "" {
-			return fmt.Errorf("%w：修改 IMAP 服务器、端口或用户名时请重新输入密码", ErrInvalid)
+			return apperror.Wrap(ErrInvalid, "imap_password_required_for_change", "Enter the password again when changing the IMAP server, port, or username", nil)
 		}
 		resetPoll := value.Kind == AutomationIMAP && (endpointChanged || previous.ImapMailbox != value.IMAPMailbox)
 		revisionChange := value.Kind == AutomationIMAP && (resetPoll || password != "" || previous.Enabled != value.Enabled)
@@ -164,11 +165,11 @@ func (a *Automation) validate(password string) error {
 	case AutomationCron:
 		schedule, err := cronParser.Parse(a.Expression)
 		if err != nil {
-			return fmt.Errorf("%w：请输入有效的五段 Cron 表达式", ErrInvalid)
+			return apperror.Wrap(ErrInvalid, "automation_cron_invalid", "Enter a valid five-field cron expression", nil)
 		}
 		next := schedule.Next(time.Now().UTC())
 		if next.IsZero() {
-			return fmt.Errorf("%w：Cron 表达式没有下一次执行时间", ErrInvalid)
+			return apperror.Wrap(ErrInvalid, "automation_cron_no_next_run", "The cron expression has no next run", nil)
 		}
 		a.Next = next.UnixMilli()
 	case AutomationInbox:
@@ -186,7 +187,7 @@ func (a *Automation) validate(password string) error {
 		if a.IMAPHost == "" || len(a.IMAPHost) > 253 || (ipErr != nil && strings.ContainsAny(a.IMAPHost, " \t\r\n/:@[]\\\x00")) ||
 			a.IMAPPort < 1 || a.IMAPPort > 65535 || a.IMAPUsername == "" || len(a.IMAPUsername) > 320 ||
 			len(a.IMAPMailbox) > 512 || len(password) > 4096 || strings.ContainsAny(a.IMAPUsername+a.IMAPMailbox+password, "\r\n\x00") {
-			return fmt.Errorf("%w：IMAP 连接配置无效", ErrInvalid)
+			return apperror.Wrap(ErrInvalid, "imap_configuration_invalid", "Invalid IMAP connection settings", nil)
 		}
 	default:
 		return ErrInvalid

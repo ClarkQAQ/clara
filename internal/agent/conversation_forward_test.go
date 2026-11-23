@@ -46,7 +46,7 @@ func TestResidentFindsViewsAndForwardsHistoricalImage(t *testing.T) {
 	}
 	submitTest(t, s, resident.ID, "Find my old picture and send it here", "steer")
 	j := nextJob(t, s, resident.ID)
-	const response = "这是你之前发的图片。"
+	const response = "\u8fd9\u662f\u4f60\u4e4b\u524d\u53d1\u7684\u56fe\u7247\u3002"
 	input := SendOutput{Channel: "web", Text: response}
 	capture := &inputImageCapture{modalities: []string{"text", "image"}}
 	capture.reply = func(ctx context.Context, call model.Call, step int) (model.StreamResponse, error) {

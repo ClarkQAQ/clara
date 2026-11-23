@@ -688,6 +688,52 @@ func HasBillingSubscriptionsWith(preds ...predicate.BillingSubscription) predica
 	})
 }
 
+// HasCalendarEntries applies the HasEdge predicate on the "calendar_entries" edge.
+func HasCalendarEntries() predicate.Account {
+	return predicate.Account(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, CalendarEntriesTable, CalendarEntriesColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasCalendarEntriesWith applies the HasEdge predicate on the "calendar_entries" edge with a given conditions (other predicates).
+func HasCalendarEntriesWith(preds ...predicate.CalendarEntry) predicate.Account {
+	return predicate.Account(func(s *sql.Selector) {
+		step := newCalendarEntriesStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasCalendarOperations applies the HasEdge predicate on the "calendar_operations" edge.
+func HasCalendarOperations() predicate.Account {
+	return predicate.Account(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, CalendarOperationsTable, CalendarOperationsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasCalendarOperationsWith applies the HasEdge predicate on the "calendar_operations" edge with a given conditions (other predicates).
+func HasCalendarOperationsWith(preds ...predicate.CalendarOperation) predicate.Account {
+	return predicate.Account(func(s *sql.Selector) {
+		step := newCalendarOperationsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
 // HasChannelBindings applies the HasEdge predicate on the "channel_bindings" edge.
 func HasChannelBindings() predicate.Account {
 	return predicate.Account(func(s *sql.Selector) {

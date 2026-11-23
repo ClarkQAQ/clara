@@ -30,7 +30,7 @@ func TestSpeechStreamForwardsAudioBeforeSynthesisEnds(t *testing.T) {
 					http.NotFound(w, r)
 					return
 				}
-				if err := r.ParseForm(); err != nil || r.FormValue("text") != "测试语音。" {
+				if err := r.ParseForm(); err != nil || r.FormValue("text") != "\u6d4b\u8bd5\u8bed\u97f3\u3002" {
 					t.Errorf("synthesis text=%q, error=%v", r.FormValue("text"), err)
 				}
 				w.Header().Set("Content-Type", "audio/pcm")
@@ -94,7 +94,7 @@ func TestSpeechStreamChecksSessionAndMessage(t *testing.T) {
 	fixture, valid, client := speechStreamFixture(t, upstream.URL)
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
-	otherConversation, err := fixture.app.Agents.Create(ctx, "one", "其他会话", false)
+	otherConversation, err := fixture.app.Agents.Create(ctx, "one", "\u5176\u4ed6\u4f1a\u8bdd", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -139,10 +139,11 @@ func TestSpeechStreamUsesConnectTerminalErrors(t *testing.T) {
 		httpStatus int
 		audio      []byte
 		want       connect.Code
+		reason     string
 	}{
-		{name: "upstream failure before first frame", httpStatus: http.StatusBadGateway, want: connect.CodeUnavailable},
-		{name: "provider busy", httpStatus: http.StatusConflict, want: connect.CodeResourceExhausted},
-		{name: "invalid audio after first frame", httpStatus: http.StatusOK, audio: []byte{1, 2, 3}, want: connect.CodeUnavailable},
+		{name: "upstream failure before first frame", httpStatus: http.StatusBadGateway, want: connect.CodeUnavailable, reason: "speech_unavailable"},
+		{name: "provider busy", httpStatus: http.StatusConflict, want: connect.CodeResourceExhausted, reason: "speech_busy"},
+		{name: "invalid audio after first frame", httpStatus: http.StatusOK, audio: []byte{1, 2, 3}, want: connect.CodeUnavailable, reason: "speech_unavailable"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -166,6 +167,7 @@ func TestSpeechStreamUsesConnectTerminalErrors(t *testing.T) {
 				readSpeechFrame(t, stream, []byte{1, 2})
 			}
 			err := requireSpeechStreamEnd(t, stream, tc.want)
+			requireErrorDetail(t, err, tc.reason)
 			if strings.Contains(err.Error(), upstreamDetail) || strings.Contains(err.Error(), upstream.URL) {
 				t.Fatalf("stream leaked provider details: %v", err)
 			}
@@ -237,7 +239,7 @@ func TestSpeechStreamKeepsItsRuntimeVoiceSnapshot(t *testing.T) {
 	update := &v1.UpdateRuntimeSettingsRequest{
 		Revision: settings.Msg.Settings.Revision,
 		Group: &v1.UpdateRuntimeSettingsRequest_Speech{Speech: &v1.RuntimeSpeechSettings{
-			Voices: []*v1.RuntimeSpeechVoice{{Alias: "默认", Id: "voice-b"}}, DefaultVoice: "默认",
+			Voices: []*v1.RuntimeSpeechVoice{{Alias: "\u9ed8\u8ba4", Id: "voice-b"}}, DefaultVoice: "\u9ed8\u8ba4",
 			Instruction: "Read softly.", CfgScale: 1, Seed: 42, RequestTimeout: "4s", MaxAudioBytes: 1024,
 		}},
 	}
@@ -285,7 +287,7 @@ func speechStreamFixture(t *testing.T, upstreamURL string) (libraryFixture, *v1.
 	cfg.SpeechWSURL = upstreamURL + "/unsupported-websocket"
 	app.Auth.Config = cfg
 	defaults := runtimesettings.Defaults()
-	defaults.Speech.Voices = []runtimesettings.Voice{{Alias: "默认", ID: "voice-a"}}
+	defaults.Speech.Voices = []runtimesettings.Voice{{Alias: "\u9ed8\u8ba4", ID: "voice-a"}}
 	defaults.Speech.Instruction = "Read steadily."
 	defaults.Speech.RequestTimeout = 5 * time.Second
 	settings, err := runtimesettings.OpenWithDefaults(ctx, app.Auth.DB, defaults)
@@ -297,7 +299,7 @@ func speechStreamFixture(t *testing.T, upstreamURL string) (libraryFixture, *v1.
 	app.Agents.SpeechRuntime = speech.NewRuntime(settings, cfg.SpeechHTTPURL, cfg.SpeechWSURL)
 	t.Cleanup(app.Agents.SpeechRuntime.Close)
 
-	chat, err := app.Agents.Create(ctx, "one", "语音验收", false)
+	chat, err := app.Agents.Create(ctx, "one", "\u8bed\u97f3\u9a8c\u6536", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -308,8 +310,8 @@ func speechStreamFixture(t *testing.T, upstreamURL string) (libraryFixture, *v1.
 		t.Fatalf("branch message fixture is only %d bytes", len(messageID))
 	}
 	if err := messages.CreateBulk(
-		messages.Create().SetKey(messageID).SetConversationID(chat.ID).SetTurnID("test-turn").SetRole("assistant").SetBody("测试语音。").SetCreatedAt(1),
-		messages.Create().SetKey("user-message").SetConversationID(chat.ID).SetTurnID("test-turn").SetRole("user").SetBody("用户输入").SetCreatedAt(2),
+		messages.Create().SetKey(messageID).SetConversationID(chat.ID).SetTurnID("test-turn").SetRole("assistant").SetBody("\u6d4b\u8bd5\u8bed\u97f3\u3002").SetCreatedAt(1),
+		messages.Create().SetKey("user-message").SetConversationID(chat.ID).SetTurnID("test-turn").SetRole("user").SetBody("\u7528\u6237\u8f93\u5165").SetCreatedAt(2),
 	).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}

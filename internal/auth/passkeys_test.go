@@ -83,20 +83,20 @@ func testPasskeyLifecycle(t *testing.T, databaseConfig entstore.Config) {
 		t.Fatal(err)
 	}
 	response := device.registration(t, keys, registration)
-	if _, err := keys.FinishRegistration(ctx, "Bearer "+otherToken, registration.ID, "测试密钥", response); !errors.Is(err, ErrPasskeyChallenge) {
+	if _, err := keys.FinishRegistration(ctx, "Bearer "+otherToken, registration.ID, "\u6d4b\u8bd5\u5bc6\u94a5", response); !errors.Is(err, ErrPasskeyChallenge) {
 		t.Fatalf("registration from another session: %v", err)
 	}
-	info, err := keys.FinishRegistration(ctx, authorization, registration.ID, "测试密钥", response)
+	info, err := keys.FinishRegistration(ctx, authorization, registration.ID, "\u6d4b\u8bd5\u5bc6\u94a5", response)
 	if err != nil || info.ID == "" || info.RPID != "clara.example.test" || info.CreatedAt == 0 {
 		t.Fatalf("finish registration: %+v, %v", info, err)
 	}
-	if _, err := keys.FinishRegistration(ctx, authorization, registration.ID, "测试密钥", response); !errors.Is(err, ErrPasskeyChallenge) {
+	if _, err := keys.FinishRegistration(ctx, authorization, registration.ID, "\u6d4b\u8bd5\u5bc6\u94a5", response); !errors.Is(err, ErrPasskeyChallenge) {
 		t.Fatalf("registration replay: %v", err)
 	}
-	if err := keys.Rename(ctx, authorization, info.ID, "笔记本"); err != nil {
+	if err := keys.Rename(ctx, authorization, info.ID, "\u7b14\u8bb0\u672c"); err != nil {
 		t.Fatal(err)
 	}
-	if err := otherHost.Rename(ctx, authorization, info.ID, "跨域改名"); !ent.IsNotFound(err) {
+	if err := otherHost.Rename(ctx, authorization, info.ID, "\u8de8\u57df\u6539\u540d"); !ent.IsNotFound(err) {
 		t.Fatalf("rename passkey from another relying party: %v", err)
 	}
 	if err := otherHost.Remove(ctx, authorization, info.ID, nil); !ent.IsNotFound(err) {
@@ -174,7 +174,7 @@ func testPasskeyLifecycle(t *testing.T, databaseConfig entstore.Config) {
 		t.Fatalf("login on another port with the existing relying party credential: %v, %v", value, err)
 	}
 	row, err := store.Passkey.Get(ctx, info.ID)
-	if err != nil || row.Name != "笔记本" || row.LastUsedAt == 0 {
+	if err != nil || row.Name != "\u7b14\u8bb0\u672c" || row.LastUsedAt == 0 {
 		t.Fatalf("passkey metadata: %v, %v", row, err)
 	}
 	if err := store.Account.UpdateOneID(account.ID).SetPasswordHash("").Exec(ctx); err != nil {
@@ -189,7 +189,7 @@ func testPasskeyLifecycle(t *testing.T, databaseConfig entstore.Config) {
 	}
 	second := device
 	second.id = []byte("second test credential ID")
-	secondKey, err := keys.FinishRegistration(ctx, loginHeader, secondRegistration.ID, "备用密钥", second.registration(t, keys, secondRegistration))
+	secondKey, err := keys.FinishRegistration(ctx, loginHeader, secondRegistration.ID, "\u5907\u7528\u5bc6\u94a5", second.registration(t, keys, secondRegistration))
 	if err != nil {
 		t.Fatal(err)
 	}

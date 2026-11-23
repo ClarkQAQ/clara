@@ -21,11 +21,11 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// RuntimeAccountSettings 配置密码注册和新会话的有效期。
+// RuntimeAccountSettings configures password registration and the lifetime of newly issued sessions.
 type RuntimeAccountSettings struct {
 	state        protoimpl.MessageState `protogen:"open.v1"`
 	Registration bool                   `protobuf:"varint,1,opt,name=registration,proto3" json:"registration,omitempty"`
-	// Go 时长字符串，例如 720h。
+	// Go duration string, such as 720h.
 	SessionTtl    string `protobuf:"bytes,2,opt,name=session_ttl,json=sessionTtl,proto3" json:"session_ttl,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -75,13 +75,13 @@ func (x *RuntimeAccountSettings) GetSessionTtl() string {
 	return ""
 }
 
-// RuntimeAgentSettings 配置部署并发和单账号 Agent 配额。
+// RuntimeAgentSettings configures deployment concurrency and per-account Agent quotas.
 type RuntimeAgentSettings struct {
 	state              protoimpl.MessageState `protogen:"open.v1"`
 	MaxConcurrentTurns int64                  `protobuf:"varint,1,opt,name=max_concurrent_turns,json=maxConcurrentTurns,proto3" json:"max_concurrent_turns,omitempty"`
-	// 零表示不限。
+	// Zero means unlimited.
 	QuotaConcurrentTurns int64 `protobuf:"varint,2,opt,name=quota_concurrent_turns,json=quotaConcurrentTurns,proto3" json:"quota_concurrent_turns,omitempty"`
-	// 零表示不限。
+	// Zero means unlimited.
 	QuotaTokensPerMonth int64 `protobuf:"varint,3,opt,name=quota_tokens_per_month,json=quotaTokensPerMonth,proto3" json:"quota_tokens_per_month,omitempty"`
 	unknownFields       protoimpl.UnknownFields
 	sizeCache           protoimpl.SizeCache
@@ -138,13 +138,13 @@ func (x *RuntimeAgentSettings) GetQuotaTokensPerMonth() int64 {
 	return 0
 }
 
-// RuntimeStorageSettings 配置文件上限、账号配额和回收站保留时长。
+// RuntimeStorageSettings configures file limits, per-account quotas, and trash retention.
 type RuntimeStorageSettings struct {
 	state        protoimpl.MessageState `protogen:"open.v1"`
 	MaxFileBytes int64                  `protobuf:"varint,1,opt,name=max_file_bytes,json=maxFileBytes,proto3" json:"max_file_bytes,omitempty"`
-	// 零表示不限。
+	// Zero means unlimited.
 	QuotaStorageBytes int64 `protobuf:"varint,2,opt,name=quota_storage_bytes,json=quotaStorageBytes,proto3" json:"quota_storage_bytes,omitempty"`
-	// Go 时长字符串，例如 168h。
+	// Go duration string, such as 168h.
 	TrashRetention string `protobuf:"bytes,3,opt,name=trash_retention,json=trashRetention,proto3" json:"trash_retention,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
@@ -201,7 +201,7 @@ func (x *RuntimeStorageSettings) GetTrashRetention() string {
 	return ""
 }
 
-// RuntimeSpeechVoice 关联用户可见的语音别名和语音服务中的音色 ID。
+// RuntimeSpeechVoice maps a user-facing voice alias to a voice ID in the speech service.
 type RuntimeSpeechVoice struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Alias         string                 `protobuf:"bytes,1,opt,name=alias,proto3" json:"alias,omitempty"`
@@ -254,7 +254,7 @@ func (x *RuntimeSpeechVoice) GetId() string {
 	return ""
 }
 
-// RuntimeSpeechSettings 配置语音生成可用的音色和采样参数。
+// RuntimeSpeechSettings configures the available voices and sampling parameters for speech synthesis.
 type RuntimeSpeechSettings struct {
 	state        protoimpl.MessageState `protogen:"open.v1"`
 	Voices       []*RuntimeSpeechVoice  `protobuf:"bytes,1,rep,name=voices,proto3" json:"voices,omitempty"`
@@ -262,9 +262,9 @@ type RuntimeSpeechSettings struct {
 	Instruction  string                 `protobuf:"bytes,3,opt,name=instruction,proto3" json:"instruction,omitempty"`
 	CfgScale     float64                `protobuf:"fixed64,4,opt,name=cfg_scale,json=cfgScale,proto3" json:"cfg_scale,omitempty"`
 	Seed         int64                  `protobuf:"varint,5,opt,name=seed,proto3" json:"seed,omitempty"`
-	// Go 时长字符串，例如 10m。
+	// Go duration string, such as 10m.
 	RequestTimeout string `protobuf:"bytes,6,opt,name=request_timeout,json=requestTimeout,proto3" json:"request_timeout,omitempty"`
-	// 零表示不限。
+	// Zero means unlimited.
 	MaxAudioBytes int64 `protobuf:"varint,7,opt,name=max_audio_bytes,json=maxAudioBytes,proto3" json:"max_audio_bytes,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -352,7 +352,7 @@ func (x *RuntimeSpeechSettings) GetMaxAudioBytes() int64 {
 type RuntimeBillingSettings struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Tiers []*SubscriptionTier    `protobuf:"bytes,1,rep,name=tiers,proto3" json:"tiers,omitempty"`
-	// 由部署配置指定。
+	// Specified by deployment configuration.
 	Currency      string `protobuf:"bytes,2,opt,name=currency,proto3" json:"currency,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -402,7 +402,7 @@ func (x *RuntimeBillingSettings) GetCurrency() string {
 	return ""
 }
 
-// RuntimeSettings 是当前站点运行设置的完整快照。
+// RuntimeSettings is a complete snapshot of the current deployment settings.
 type RuntimeSettings struct {
 	state    protoimpl.MessageState  `protogen:"open.v1"`
 	Revision int64                   `protobuf:"varint,1,opt,name=revision,proto3" json:"revision,omitempty"`
@@ -410,7 +410,7 @@ type RuntimeSettings struct {
 	Agent    *RuntimeAgentSettings   `protobuf:"bytes,3,opt,name=agent,proto3" json:"agent,omitempty"`
 	Storage  *RuntimeStorageSettings `protobuf:"bytes,4,opt,name=storage,proto3" json:"storage,omitempty"`
 	Speech   *RuntimeSpeechSettings  `protobuf:"bytes,5,opt,name=speech,proto3" json:"speech,omitempty"`
-	// 部署是否配置了语音服务连接。
+	// Whether the deployment has a speech service connection configured.
 	SpeechConfigured bool                    `protobuf:"varint,6,opt,name=speech_configured,json=speechConfigured,proto3" json:"speech_configured,omitempty"`
 	Billing          *RuntimeBillingSettings `protobuf:"bytes,7,opt,name=billing,proto3" json:"billing,omitempty"`
 	unknownFields    protoimpl.UnknownFields
@@ -576,7 +576,7 @@ func (x *GetRuntimeSettingsResponse) GetSettings() *RuntimeSettings {
 	return nil
 }
 
-// RuntimeSettingsPatch 一次保存多个设置组。每个提供的组包含该组的完整设置。
+// RuntimeSettingsPatch saves multiple settings groups in one operation. Each supplied group contains the group's complete settings.
 type RuntimeSettingsPatch struct {
 	state         protoimpl.MessageState  `protogen:"open.v1"`
 	Account       *RuntimeAccountSettings `protobuf:"bytes,1,opt,name=account,proto3" json:"account,omitempty"`

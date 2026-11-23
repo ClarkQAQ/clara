@@ -66,6 +66,7 @@ func TestSwaggerMatchesConnectServices(t *testing.T) {
 		v1.File_clara_v1_cloud_proto.Services().ByName("CloudService"),
 		v1.File_clara_v1_knowledge_spaces_proto.Services().ByName("KnowledgeSpacesService"),
 		v1.File_clara_v1_account_storage_proto.Services().ByName("AccountStorageService"),
+		v1.File_clara_v1_calendar_proto.Services().ByName("CalendarService"),
 	}
 	expected := 0
 	for _, service := range services {

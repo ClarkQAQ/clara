@@ -150,7 +150,7 @@ func TestSteeringAtSafeBoundaryAndFinalBoundary(t *testing.T) {
 					t.Fatal("safe-boundary guide was not consumed")
 				}
 				got := transcript(t, s, c.ID)
-				if len(got) != 3 || got[2] != "assistant:演示回复：new instruction" {
+				if len(got) != 3 || got[2] != "assistant:Demo reply: new instruction" {
 					t.Fatalf("unexpected steered transcript: %v", got)
 				}
 				current, err := s.DB.Client.Run.Get(ctx, first.TurnID)
@@ -166,7 +166,7 @@ func TestSteeringAtSafeBoundaryAndFinalBoundary(t *testing.T) {
 					t.Fatalf("late input lost: %+v", q)
 				}
 				got := transcript(t, s, c.ID)
-				if len(got) != 3 || got[2] != "assistant:演示回复：first" {
+				if len(got) != 3 || got[2] != "assistant:Demo reply: first" {
 					t.Fatalf("first answer overwritten: %v", got)
 				}
 				if err := s.promoteQueues(ctx); err != nil {
@@ -176,7 +176,7 @@ func TestSteeringAtSafeBoundaryAndFinalBoundary(t *testing.T) {
 					t.Fatal(err)
 				}
 				got = transcript(t, s, c.ID)
-				if len(got) != 4 || got[3] != "assistant:演示回复：new instruction" {
+				if len(got) != 4 || got[3] != "assistant:Demo reply: new instruction" {
 					t.Fatalf("follow-up lost or duplicated: %v", got)
 				}
 			}
@@ -207,7 +207,7 @@ func TestQueueFIFOAndIndependentReplies(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	want := []string{"user:one", "assistant:演示回复：one", "user:two", "assistant:演示回复：two", "user:three", "assistant:演示回复：three", "user:four", "assistant:演示回复：four"}
+	want := []string{"user:one", "assistant:Demo reply: one", "user:two", "assistant:Demo reply: two", "user:three", "assistant:Demo reply: three", "user:four", "assistant:Demo reply: four"}
 	if got := transcript(t, s, c.ID); !reflect.DeepEqual(got, want) {
 		t.Fatalf("transcript %v", got)
 	}
@@ -345,13 +345,13 @@ func TestQuestionAnswerUsesOrdinaryQueueAndPreservesQuote(t *testing.T) {
 	s := testService(t)
 	ctx := t.Context()
 	c := ordinaryTest(t, s)
-	first := submitTest(t, s, c.ID, "最初的问题", "steer")
-	queued := submitTest(t, s, c.ID, "已经在队列中的消息", "queue")
+	first := submitTest(t, s, c.ID, "\u6700\u521d\u7684\u95ee\u9898", "steer")
+	queued := submitTest(t, s, c.ID, "\u5df2\u7ecf\u5728\u961f\u5217\u4e2d\u7684\u6d88\u606f", "queue")
 	if err := s.Stop(ctx, "one", c.ID, false, first.TurnID); err != nil {
 		t.Fatal(err)
 	}
-	const quote = "你选什么颜色？"
-	const answer = "  蓝色\n浅一点  "
+	const quote = "\u4f60\u9009\u4ec0\u4e48\u989c\u8272\uff1f"
+	const answer = "  \u84dd\u8272\n\u6d45\u4e00\u70b9  "
 	writeAnswer := func(tx *ent.Tx) error {
 		return s.submitQuestionAnswer(ctx, tx, "one", c.ID, answer, quote)
 	}
@@ -383,7 +383,7 @@ func TestQuestionAnswerUsesOrdinaryQueueAndPreservesQuote(t *testing.T) {
 		t.Fatalf("withdrawn answer lost quote: %+v %v", withdrawn, err)
 	}
 	other := ordinaryTest(t, s)
-	resend := SubmitInput{Text: "改成绿色", Mode: "queue", WithdrawnMessageID: item.ID}
+	resend := SubmitInput{Text: "\u6539\u6210\u7eff\u8272", Mode: "queue", WithdrawnMessageID: item.ID}
 	if _, err := s.Submit(ctx, "one", other.ID, resend); !ent.IsNotFound(err) {
 		t.Fatalf("withdrawn reference escaped its conversation: %v", err)
 	}
@@ -411,7 +411,7 @@ func TestQuestionAnswerUsesOrdinaryQueueAndPreservesQuote(t *testing.T) {
 	if err := s.finish(ctx, j, state, "completed", ""); err != nil {
 		t.Fatal(err)
 	}
-	branch, err := s.Branch(ctx, "one", c.ID, "答复分支", "")
+	branch, err := s.Branch(ctx, "one", c.ID, "\u7b54\u590d\u5206\u652f", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -543,7 +543,7 @@ func TestPausedQueueSteerResumesRemainingMessages(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := transcript(t, s, c.ID)
-	if got[len(got)-3] != "assistant:演示回复：queued two" || got[len(got)-1] != "assistant:演示回复：queued one" {
+	if got[len(got)-3] != "assistant:Demo reply: queued two" || got[len(got)-1] != "assistant:Demo reply: queued one" {
 		t.Fatalf("steer did not go first: %v", got)
 	}
 }

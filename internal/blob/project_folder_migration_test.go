@@ -21,18 +21,18 @@ func TestMigrateProjectFolders(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := store.Mkdir(ctx, "one", "/项目-隔离-isolated", 0755, false); err != nil {
+	if err := store.Mkdir(ctx, "one", "/Project-\u9694\u79bb-isolated", 0755, false); err != nil {
 		t.Fatal(err)
 	}
-	if err := database.SidebarGroup.Create().SetID("isolated").SetAccountID("one").SetTitle("隔离").
+	if err := database.SidebarGroup.Create().SetID("isolated").SetAccountID("one").SetTitle("\u9694\u79bb").
 		SetWorkspaceAccess(false).SetPosition(1).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if err := database.SidebarGroup.Create().SetID("unconfigured").SetAccountID("one").SetTitle("待选择").SetPosition(2).Exec(ctx); err != nil {
+	if err := database.SidebarGroup.Create().SetID("unconfigured").SetAccountID("one").SetTitle("\u5f85\u9009\u62e9").SetPosition(2).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	const chat = "project-chat"
-	if err := database.Conversation.Create().SetID(chat).SetAccountID("one").SetGroupID("isolated").SetKind("ordinary").SetTitle("项目").SetUpdatedAt(0).Exec(ctx); err != nil {
+	if err := database.Conversation.Create().SetID(chat).SetAccountID("one").SetGroupID("isolated").SetKind("ordinary").SetTitle("\u9879\u76ee").SetUpdatedAt(0).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if err := database.Message.Create().SetKey("with-file").SetConversationID(chat).SetRole("user").SetTurnID("").SetBody("file").
@@ -50,7 +50,7 @@ func TestMigrateProjectFolders(t *testing.T) {
 		t.Fatalf("project folder identity changed: %v %v", group, err)
 	}
 	folder, err := ProjectFolder(ctx, database.Client, "one", group.WorkspaceFolderID)
-	if err != nil || folder != "/项目-隔离-isolated-2" {
+	if err != nil || folder != "/Project-\u9694\u79bb-isolated-2" {
 		t.Fatalf("project folder: %s %v", folder, err)
 	}
 	if _, err := store.Stat(ctx, "one", oldRoot); !errors.Is(err, fs.ErrNotExist) {

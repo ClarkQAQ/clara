@@ -23,18 +23,18 @@ func TestStreamMessageSpeechReadsOwnedAssistantText(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	temporary, err := s.CreateTemporaryConversation(ctx, "one", "临时对话", "")
+	temporary, err := s.CreateTemporaryConversation(ctx, "one", "\u4e34\u65f6\u5bf9\u8bdd", "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := s.DB.Message.CreateBulk(
 		s.DB.Message.Create().SetKey("branch:reply").SetConversationID(ordinary.ID).SetTurnID("").SetRole("assistant").
-			SetBody("说明\n\n<proposed_plan>\n## 实施方案\n</proposed_plan>\n\n后续").SetPlanProposal(true).SetCreatedAt(1),
-		s.DB.Message.Create().SetKey("resident").SetConversationID(clara.ID).SetTurnID("").SetRole("assistant").SetBody("常驻回复").SetCreatedAt(1),
-		s.DB.Message.Create().SetKey("temporary").SetConversationID(temporary.ID).SetTurnID("").SetRole("assistant").SetBody("临时回复").SetCreatedAt(1),
-		s.DB.Message.Create().SetKey("user").SetConversationID(ordinary.ID).SetTurnID("").SetRole("user").SetBody("用户输入").SetCreatedAt(2),
+			SetBody("\u8bf4\u660e\n\n<proposed_plan>\n## \u5b9e\u65bd\u65b9\u6848\n</proposed_plan>\n\n\u540e\u7eed").SetPlanProposal(true).SetCreatedAt(1),
+		s.DB.Message.Create().SetKey("resident").SetConversationID(clara.ID).SetTurnID("").SetRole("assistant").SetBody("\u5e38\u9a7b\u56de\u590d").SetCreatedAt(1),
+		s.DB.Message.Create().SetKey("temporary").SetConversationID(temporary.ID).SetTurnID("").SetRole("assistant").SetBody("\u4e34\u65f6\u56de\u590d").SetCreatedAt(1),
+		s.DB.Message.Create().SetKey("user").SetConversationID(ordinary.ID).SetTurnID("").SetRole("user").SetBody("\u7528\u6237\u8f93\u5165").SetCreatedAt(2),
 		s.DB.Message.Create().SetKey("blank").SetConversationID(ordinary.ID).SetTurnID("").SetRole("assistant").SetBody(" \t\n").SetCreatedAt(3),
-		s.DB.Message.Create().SetKey("too-long").SetConversationID(ordinary.ID).SetTurnID("").SetRole("assistant").SetBody(strings.Repeat("界", maxSpeechTextBytes/3+1)).SetCreatedAt(4),
+		s.DB.Message.Create().SetKey("too-long").SetConversationID(ordinary.ID).SetTurnID("").SetRole("assistant").SetBody(strings.Repeat("\u754c", maxSpeechTextBytes/3+1)).SetCreatedAt(4),
 	).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -65,9 +65,9 @@ func TestStreamMessageSpeechReadsOwnedAssistantText(t *testing.T) {
 		conversationID, messageID, voice string
 		want                             synthesis
 	}{
-		{ordinary.ID, "branch:reply", "warm", synthesis{"## 实施方案", "other_voice"}},
-		{clara.ID, "resident", "", synthesis{"常驻回复", "default_voice"}},
-		{temporary.ID, "temporary", "", synthesis{"临时回复", "default_voice"}},
+		{ordinary.ID, "branch:reply", "warm", synthesis{"## \u5b9e\u65bd\u65b9\u6848", "other_voice"}},
+		{clara.ID, "resident", "", synthesis{"\u5e38\u9a7b\u56de\u590d", "default_voice"}},
+		{temporary.ID, "temporary", "", synthesis{"\u4e34\u65f6\u56de\u590d", "default_voice"}},
 	} {
 		var audio []byte
 		err := s.StreamMessageSpeech(ctx, s.SpeechClient(), "one", tc.conversationID, tc.messageID, tc.voice, func(sampleRate int, pcm []byte) error {

@@ -129,11 +129,11 @@ func TestConversationImageAttachmentsReachRelayAndRetry(t *testing.T) {
 	s.ResolveModel = gateway.AgentModel
 
 	wantSizes := []image.Point{{X: 8, Y: 5}, {X: 12, Y: 9}}
-	paths := []string{"/截图.png", "/第二张 图.png"}
+	paths := []string{"/\u622a\u56fe.png", "/\u7b2c\u4e8c\u5f20 \u56fe.png"}
 	for i, name := range paths {
 		writeInputImage(t, s, name, wantSizes[i])
 	}
-	first, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Text: "查看两张图片", Paths: paths, Mode: "steer"})
+	first, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Text: "\u67e5\u770b\u4e24\u5f20\u56fe\u7247", Paths: paths, Mode: "steer"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -179,8 +179,8 @@ func TestConversationImageAttachmentsReachRelayAndRetry(t *testing.T) {
 	checkRequest(wantSizes)
 	requireNoPersistedInputImages(t, s, regenerated)
 
-	old := agentfs.Target{Scheme: "local", Path: conversationAttachmentPath(first.MessageID, 0, "截图.png")}
-	followup, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Text: "上一轮说了什么？\nAttachment: " + old.String(), Mode: "steer"})
+	old := agentfs.Target{Scheme: "local", Path: conversationAttachmentPath(first.MessageID, 0, "\u622a\u56fe.png")}
+	followup, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Text: "\u4e0a\u4e00\u8f6e\u8bf4\u4e86\u4ec0\u4e48\uff1f\nAttachment: " + old.String(), Mode: "steer"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -224,10 +224,10 @@ func TestResidentImageAttachmentsResumeAndSteer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, path := range []string{"/恢复.png", "/渠道.png", "/补充.png", "/排队.png"} {
+	for _, path := range []string{"/\u6062\u590d.png", "/\u6e20\u9053.png", "/\u8865\u5145.png", "/\u6392\u961f.png"} {
 		writeInputImage(t, s, path, image.Pt(7, 6))
 	}
-	if _, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Paths: []string{"/恢复.png"}, Mode: "steer"}); err != nil {
+	if _, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Paths: []string{"/\u6062\u590d.png"}, Mode: "steer"}); err != nil {
 		t.Fatal(err)
 	}
 	const binding = "image-test-telegram"
@@ -235,7 +235,7 @@ func TestResidentImageAttachmentsResumeAndSteer(t *testing.T) {
 		SetPeer("peer").SetCredential([]byte{1}).SetCredentialHash("hash").SetEnabled(true).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	channelFiles := []MessageAttachment{{Path: "/渠道.png", Name: "渠道.png", MIME: "image/png"}}
+	channelFiles := []MessageAttachment{{Path: "/\u6e20\u9053.png", Name: "\u6e20\u9053.png", MIME: "image/png"}}
 	if _, err := s.Clara.SendChannel(ctx, "one", chat.ID, "View image", "resume-channel-image", binding, "reply", []byte{1}, channelFiles); err != nil {
 		t.Fatal(err)
 	}
@@ -247,7 +247,7 @@ func TestResidentImageAttachmentsResumeAndSteer(t *testing.T) {
 	if inputs, err := s.receive(ctx, j, state); err != nil || len(inputs) != 2 {
 		t.Fatalf("initial receive = %d inputs, %v", len(inputs), err)
 	}
-	if _, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Paths: []string{"/排队.png"}, Mode: "queue"}); err != nil {
+	if _, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Paths: []string{"/\u6392\u961f.png"}, Mode: "queue"}); err != nil {
 		t.Fatal(err)
 	}
 	capture := &inputImageCapture{modalities: []string{"text", "image"}}
@@ -256,12 +256,12 @@ func TestResidentImageAttachmentsResumeAndSteer(t *testing.T) {
 		for _, image := range imageParts(call.Prompt) {
 			names = append(names, image.Filename)
 		}
-		want := [][]string{{"恢复.png", "渠道.png"}, {"恢复.png", "渠道.png", "补充.png"}, {"排队.png"}}
+		want := [][]string{{"\u6062\u590d.png", "\u6e20\u9053.png"}, {"\u6062\u590d.png", "\u6e20\u9053.png", "\u8865\u5145.png"}, {"\u6392\u961f.png"}}
 		if step > len(want) || !slices.Equal(names, want[step-1]) {
 			t.Fatalf("unexpected images in model call %d: %v", step, names)
 		}
 		if step == 1 {
-			if _, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Paths: []string{"/补充.png"}, Mode: "steer"}); err != nil {
+			if _, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Paths: []string{"/\u8865\u5145.png"}, Mode: "steer"}); err != nil {
 				t.Fatal(err)
 			}
 			return knowledgeFixtureCall(t, "pwd", map[string]any{}), nil

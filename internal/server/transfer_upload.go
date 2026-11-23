@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"clara-cloud/internal/apipath"
+	"clara-cloud/internal/apperror"
 	"clara-cloud/internal/blob"
 )
 
@@ -194,10 +195,6 @@ func (s *Server) completeTransferUpload(w http.ResponseWriter, r *http.Request, 
 		}
 		intent.Revision = *req.Revision
 	}
-	if intent.Target.Kind == "project_instructions" {
-		s.projectInstructions.Lock()
-		defer s.projectInstructions.Unlock()
-	}
 	resolved, err := s.resolveTransferTarget(ctx, account, intent.Target)
 	if err != nil {
 		s.transferUploadError(w, r, err)
@@ -303,13 +300,13 @@ func (s *Server) transferUploadError(w http.ResponseWriter, r *http.Request, err
 	case errors.As(err, &conflicts):
 		libraryJSON(w, http.StatusConflict, conflicts)
 	case errors.As(err, &tooLarge):
-		http.Error(w, "请求超过大小限制", http.StatusRequestEntityTooLarge)
+		apperror.WriteHTTP(w, http.StatusRequestEntityTooLarge, "payload_too_large", "The request exceeds the size limit")
 	case errors.Is(err, errTransferStickerType):
-		http.Error(w, "请上传有效的 PNG、JPEG、GIF 或 WebP 图像", http.StatusUnsupportedMediaType)
+		apperror.WriteHTTP(w, http.StatusUnsupportedMediaType, "invalid_image", "Upload a valid PNG, JPEG, GIF, or WebP image")
 	case errors.Is(err, errUploadRevisionRequired):
-		http.Error(w, "请重新加载文档后保存", http.StatusPreconditionRequired)
+		apperror.WriteHTTP(w, http.StatusPreconditionRequired, "document_revision_required", "Reload the document before saving")
 	case errors.Is(err, blob.ErrVersionConflict):
-		http.Error(w, "文档已更新，请重新加载后再保存", http.StatusPreconditionFailed)
+		apperror.WriteHTTP(w, http.StatusPreconditionFailed, "document_conflict", "The document has changed. Reload it before saving")
 	default:
 		s.libraryError(w, r, err)
 	}

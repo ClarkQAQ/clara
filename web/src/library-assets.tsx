@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ComponentType } from 'react'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { Image, RotateCcw, Sparkles } from 'lucide-react'
+import { DisplayError, errorMessage } from './errors'
 import { api, downloadResource, libraryRequest, uploadResource } from './api'
 import { ConfirmAction, Dialog, type ConfirmActionOptions } from './dialog'
 import { useErrorReporter } from './error-provider'
@@ -268,7 +269,7 @@ export function StickersPage() {
       } catch (reason) {
         if (signal.aborted) return
         batch.failed++
-        report(new Error(`无法上传「${file.name}」：${reason instanceof Error ? reason.message : '请重试'}`))
+        report(new DisplayError(`无法上传「${file.name}」：${errorMessage(reason) || '请重试'}`))
       }
     }
     if (signal.aborted) return
@@ -310,7 +311,7 @@ export function StickersPage() {
 
   async function renameFile(file: StickerFile, name: string) {
     if (!name || name.includes('/') || name.includes('\\') || name === '.' || name === '..') {
-      report(new Error('请输入有效的名称'))
+      report(new DisplayError('请输入有效的名称'))
       return
     }
     if (name === nameOf(file.path)) { setRename(undefined); return }
@@ -438,7 +439,8 @@ export function TrashPage() {
     return {items:result.items, cursor:result.nextCursor}
   })
   const entries: RecycledEntry[] = files.items.map(item => ({
-    key:'file:' + item.id, name:nameOf(item.path), detail:item.path + ' · ' + formatBytes(item.size),
+    key:'file:' + item.id, name:nameOf(item.path),
+    detail:(item.conversationFile ? '/对话/' + nameOf(item.path) : item.path) + ' · ' + formatBytes(item.size),
     deletedAt:item.deletedAt, expiresAt:item.expiresAt, icon:item.directory ? FolderIcon : FileIcon,
     restore:() => api.restoreTrash({id:item.id}), purge:() => api.purgeTrash({id:item.id}),
   }))
@@ -471,7 +473,7 @@ export function TrashPage() {
       await refresh()
       setStatus('已恢复 ' + item.name)
     } catch (reason) {
-      if (ConnectError.from(reason).code === Code.AlreadyExists) report(new Error('原位置已有同名项目。请先移动或重命名现有项目。'))
+      if (ConnectError.from(reason).code === Code.AlreadyExists) report(new DisplayError('原位置已有同名项目。请先移动或重命名现有项目。'))
       else report(reason)
     } finally {
       setRestoring('')

@@ -64,7 +64,7 @@ type GetAccountSecurityResponse struct {
 	PasskeyOrigin      string                 `protobuf:"bytes,3,opt,name=passkey_origin,json=passkeyOrigin,proto3" json:"passkey_origin,omitempty"`
 	EmailChangeEnabled bool                   `protobuf:"varint,4,opt,name=email_change_enabled,json=emailChangeEnabled,proto3" json:"email_change_enabled,omitempty"`
 	AllowChanges       bool                   `protobuf:"varint,5,opt,name=allow_changes,json=allowChanges,proto3" json:"allow_changes,omitempty"`
-	// 当前会话是否已通过短期身份复核。
+	// Whether this session passed a recent identity check for sensitive operations.
 	RecentlyVerified bool            `protobuf:"varint,6,opt,name=recently_verified,json=recentlyVerified,proto3" json:"recently_verified,omitempty"`
 	Passkeys         []*Passkey      `protobuf:"bytes,7,rep,name=passkeys,proto3" json:"passkeys,omitempty"`
 	OidcProviders    []*OIDCProvider `protobuf:"bytes,8,rep,name=oidc_providers,json=oidcProviders,proto3" json:"oidc_providers,omitempty"`
@@ -170,9 +170,9 @@ type Passkey struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	Name  string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	// 创建时间，Unix 毫秒。
+	// Creation time in Unix milliseconds.
 	CreatedAt int64 `protobuf:"varint,3,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	// 最近使用时间，Unix 毫秒。尚未使用时为 0。
+	// Most recent use in Unix milliseconds. Zero if unused.
 	LastUsedAt    int64 `protobuf:"varint,4,opt,name=last_used_at,json=lastUsedAt,proto3" json:"last_used_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -292,7 +292,7 @@ type OIDCIdentity struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	Id     string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	Issuer string                 `protobuf:"bytes,2,opt,name=issuer,proto3" json:"issuer,omitempty"`
-	// 当前配置的提供方名称。提供方下线时为空。
+	// Name of the currently configured provider. Empty when the provider is unavailable.
 	Provider      string `protobuf:"bytes,3,opt,name=provider,proto3" json:"provider,omitempty"`
 	Available     bool   `protobuf:"varint,4,opt,name=available,proto3" json:"available,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -547,9 +547,9 @@ func (*BeginPasskeyReauthRequest) Descriptor() ([]byte, []int) {
 
 type PasskeyOptions struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 服务端的一次性验证标识。
+	// One-time verification ID issued by the server.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// WebAuthn PublicKeyCredentialCreationOptionsJSON 或 PublicKeyCredentialRequestOptionsJSON。
+	// WebAuthn PublicKeyCredentialCreationOptionsJSON or PublicKeyCredentialRequestOptionsJSON.
 	OptionsJson   string `protobuf:"bytes,2,opt,name=options_json,json=optionsJson,proto3" json:"options_json,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -603,7 +603,7 @@ type FinishPasskeyRegistrationRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	Name  string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	// 浏览器返回的 WebAuthn 凭据 JSON。
+	// WebAuthn credential JSON returned by the browser.
 	CredentialJson string `protobuf:"bytes,3,opt,name=credential_json,json=credentialJson,proto3" json:"credential_json,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
@@ -1059,9 +1059,9 @@ func (x *BeginEmailChangeRequest) GetEmail() string {
 type BeginEmailChangeResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// 验证码到期时间，Unix 毫秒。
+	// Verification code expiration in Unix milliseconds.
 	ExpiresAt int64 `protobuf:"varint,2,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
-	// 最早可重发的时间，Unix 毫秒。
+	// Earliest time to resend the code, in Unix milliseconds.
 	RetryAt       int64 `protobuf:"varint,3,opt,name=retry_at,json=retryAt,proto3" json:"retry_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1304,7 +1304,7 @@ func (x *BeginOIDCReauthRequest) GetProvider() string {
 
 type OIDCAuthorization struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 由浏览器访问的提供方授权地址。
+	// Provider authorization URL for the browser.
 	AuthorizationUrl string `protobuf:"bytes,1,opt,name=authorization_url,json=authorizationUrl,proto3" json:"authorization_url,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache

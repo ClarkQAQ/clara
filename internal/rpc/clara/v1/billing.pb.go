@@ -21,14 +21,14 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// SubscriptionQuotaWindow 配置订阅内反复重置的模型调用额度。
+// SubscriptionQuotaWindow configures a recurring allowance for model calls within a subscription.
 type SubscriptionQuotaWindow struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	Name  string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	// 带单位的 Go 时长，例如 5h 或 168h。
+	// Go duration with a unit, such as 5h or 168h.
 	Period string `protobuf:"bytes,3,opt,name=period,proto3" json:"period,omitempty"`
-	// 部署计价币种下的精确十进制金额。
+	// Exact decimal amount in the deployment's billing currency.
 	Amount        string `protobuf:"bytes,4,opt,name=amount,proto3" json:"amount,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -92,7 +92,7 @@ func (x *SubscriptionQuotaWindow) GetAmount() string {
 	return ""
 }
 
-// SubscriptionTier 描述管理员可以开通的订阅档位。
+// SubscriptionTier describes a subscription tier an administrator can activate.
 type SubscriptionTier struct {
 	state           protoimpl.MessageState     `protogen:"open.v1"`
 	Id              string                     `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -169,13 +169,13 @@ func (x *SubscriptionTier) GetWindows() []*SubscriptionQuotaWindow {
 	return nil
 }
 
-// BillingQuotaWindow 返回当前额度的剩余比例和重置时间。
+// BillingQuotaWindow reports the remaining allowance and next reset time.
 type BillingQuotaWindow struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	// 百分数，范围为 0 到 100。
+	// Percentage from 0 to 100.
 	RemainingPercent float64 `protobuf:"fixed64,2,opt,name=remaining_percent,json=remainingPercent,proto3" json:"remaining_percent,omitempty"`
-	// Unix 毫秒，无后续重置时为 0。
+	// Unix milliseconds, or zero when no further reset is scheduled.
 	ResetsAt      int64 `protobuf:"varint,3,opt,name=resets_at,json=resetsAt,proto3" json:"resets_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -319,7 +319,7 @@ func (x *BillingSubscription) GetActive() bool {
 type BillingOverview struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	Currency string                 `protobuf:"bytes,1,opt,name=currency,proto3" json:"currency,omitempty"`
-	// 可用于模型调用的余额，欠额以负数表示。
+	// Balance available for model calls. Debt is represented by a negative value.
 	Balance       string               `protobuf:"bytes,2,opt,name=balance,proto3" json:"balance,omitempty"`
 	Subscription  *BillingSubscription `protobuf:"bytes,3,opt,name=subscription,proto3" json:"subscription,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -475,7 +475,7 @@ type AdminBillingOverview struct {
 	SubscriptionId int64                    `protobuf:"varint,2,opt,name=subscription_id,json=subscriptionId,proto3" json:"subscription_id,omitempty"`
 	TierId         string                   `protobuf:"bytes,3,opt,name=tier_id,json=tierId,proto3" json:"tier_id,omitempty"`
 	Windows        []*AdminQuotaWindowState `protobuf:"bytes,4,rep,name=windows,proto3" json:"windows,omitempty"`
-	// 开通该订阅时的默认时长。
+	// Default duration when activating this subscription.
 	DefaultDuration string `protobuf:"bytes,5,opt,name=default_duration,json=defaultDuration,proto3" json:"default_duration,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
@@ -717,14 +717,14 @@ func (x *GetAccountBillingResponse) GetOverview() *AdminBillingOverview {
 type UpdateAccountBillingRequest struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	AccountId string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
-	// 重试时使用相同的键和请求参数。
+	// Reuse the same key and request parameters when retrying.
 	IdempotencyKey string `protobuf:"bytes,2,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
-	// open、renew、change 或 end。单独调整余额时省略。
+	// open, renew, change, or end. Omit to adjust only the balance.
 	Operation string `protobuf:"bytes,3,opt,name=operation,proto3" json:"operation,omitempty"`
 	TierId    string `protobuf:"bytes,4,opt,name=tier_id,json=tierId,proto3" json:"tier_id,omitempty"`
-	// 带单位的 Go 时长，省略时取档位默认时长。
+	// Go duration with a unit. Omit to use the tier's default duration.
 	Duration string `protobuf:"bytes,5,opt,name=duration,proto3" json:"duration,omitempty"`
-	// 带符号的精确十进制变动金额。
+	// Signed exact decimal amount to add to the balance.
 	BalanceDelta  string `protobuf:"bytes,6,opt,name=balance_delta,json=balanceDelta,proto3" json:"balance_delta,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -852,7 +852,7 @@ type MyRequestLogFilter struct {
 	Until int64                  `protobuf:"varint,2,opt,name=until,proto3" json:"until,omitempty"`
 	Model string                 `protobuf:"bytes,3,opt,name=model,proto3" json:"model,omitempty"`
 	State string                 `protobuf:"bytes,4,opt,name=state,proto3" json:"state,omitempty"`
-	// agent、api 或 other。
+	// agent, api, or other.
 	Source        string `protobuf:"bytes,5,opt,name=source,proto3" json:"source,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -923,7 +923,7 @@ func (x *MyRequestLogFilter) GetSource() string {
 	return ""
 }
 
-// MyRequestLog 是请求日志面向发起账号的用量投影。
+// MyRequestLog exposes request usage to the account that initiated it.
 type MyRequestLog struct {
 	state        protoimpl.MessageState `protogen:"open.v1"`
 	Sequence     int64                  `protobuf:"varint,1,opt,name=sequence,proto3" json:"sequence,omitempty"`
@@ -935,7 +935,7 @@ type MyRequestLog struct {
 	InputTokens  *int64                 `protobuf:"varint,7,opt,name=input_tokens,json=inputTokens,proto3,oneof" json:"input_tokens,omitempty"`
 	OutputTokens *int64                 `protobuf:"varint,8,opt,name=output_tokens,json=outputTokens,proto3,oneof" json:"output_tokens,omitempty"`
 	CacheHitRate *float64               `protobuf:"fixed64,9,opt,name=cache_hit_rate,json=cacheHitRate,proto3,oneof" json:"cache_hit_rate,omitempty"`
-	// 仅包含本次实际扣除的余额。
+	// Only the amount actually deducted from the balance for this request.
 	BalanceAmount   *string `protobuf:"bytes,10,opt,name=balance_amount,json=balanceAmount,proto3,oneof" json:"balance_amount,omitempty"`
 	BillingCurrency string  `protobuf:"bytes,11,opt,name=billing_currency,json=billingCurrency,proto3" json:"billing_currency,omitempty"`
 	unknownFields   protoimpl.UnknownFields

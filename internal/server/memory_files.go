@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"clara-cloud/ent"
+	"clara-cloud/internal/apperror"
 	"clara-cloud/internal/blob"
 )
 
@@ -14,10 +15,6 @@ func (s *Server) importantMemory(w http.ResponseWriter, r *http.Request, account
 
 func (s *Server) projectInstructionsFile(w http.ResponseWriter, r *http.Request, account string) {
 	project := r.URL.Query().Get("project")
-	if r.Method == http.MethodPut {
-		s.projectInstructions.Lock()
-		defer s.projectInstructions.Unlock()
-	}
 	_, err := ownedSidebarGroup(r.Context(), s.Auth.DB.Client, account, project)
 	if err != nil {
 		if ent.IsNotFound(err) {
@@ -52,7 +49,7 @@ func (s *Server) editLibraryText(w http.ResponseWriter, r *http.Request, account
 		}
 		revision, err = store.WriteStream(ctx, account, name, r.Body, 0600, false, true, revision)
 		if errors.Is(err, blob.ErrVersionConflict) {
-			http.Error(w, "文档已更新，请重新加载后再保存", http.StatusPreconditionFailed)
+			apperror.WriteHTTP(w, http.StatusPreconditionFailed, "document_conflict", "The document has changed. Reload it before saving")
 			return
 		}
 		if err != nil {

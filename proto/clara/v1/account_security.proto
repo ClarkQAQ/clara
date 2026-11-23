@@ -14,7 +14,7 @@ message GetAccountSecurityResponse {
   string passkey_origin = 3;
   bool email_change_enabled = 4;
   bool allow_changes = 5;
-  // 当前会话是否已通过短期身份复核。
+  // Whether this session passed a recent identity check for sensitive operations.
   bool recently_verified = 6;
   repeated Passkey passkeys = 7;
   repeated OIDCProvider oidc_providers = 8;
@@ -24,9 +24,9 @@ message GetAccountSecurityResponse {
 message Passkey {
   string id = 1;
   string name = 2;
-  // 创建时间，Unix 毫秒。
+  // Creation time in Unix milliseconds.
   int64 created_at = 3;
-  // 最近使用时间，Unix 毫秒。尚未使用时为 0。
+  // Most recent use in Unix milliseconds. Zero if unused.
   int64 last_used_at = 4;
 }
 
@@ -38,7 +38,7 @@ message OIDCProvider {
 message OIDCIdentity {
   string id = 1;
   string issuer = 2;
-  // 当前配置的提供方名称。提供方下线时为空。
+  // Name of the currently configured provider. Empty when the provider is unavailable.
   string provider = 3;
   bool available = 4;
 }
@@ -54,16 +54,16 @@ message BeginPasskeyLoginRequest {}
 message BeginPasskeyReauthRequest {}
 
 message PasskeyOptions {
-  // 服务端的一次性验证标识。
+  // One-time verification ID issued by the server.
   string id = 1;
-  // WebAuthn PublicKeyCredentialCreationOptionsJSON 或 PublicKeyCredentialRequestOptionsJSON。
+  // WebAuthn PublicKeyCredentialCreationOptionsJSON or PublicKeyCredentialRequestOptionsJSON.
   string options_json = 2;
 }
 
 message FinishPasskeyRegistrationRequest {
   string id = 1;
   string name = 2;
-  // 浏览器返回的 WebAuthn 凭据 JSON。
+  // WebAuthn credential JSON returned by the browser.
   string credential_json = 3;
 }
 
@@ -102,9 +102,9 @@ message BeginEmailChangeRequest {
 
 message BeginEmailChangeResponse {
   string id = 1;
-  // 验证码到期时间，Unix 毫秒。
+  // Verification code expiration in Unix milliseconds.
   int64 expires_at = 2;
-  // 最早可重发的时间，Unix 毫秒。
+  // Earliest time to resend the code, in Unix milliseconds.
   int64 retry_at = 3;
 }
 
@@ -126,7 +126,7 @@ message BeginOIDCReauthRequest {
 }
 
 message OIDCAuthorization {
-  // 由浏览器访问的提供方授权地址。
+  // Provider authorization URL for the browser.
   string authorization_url = 1;
 }
 

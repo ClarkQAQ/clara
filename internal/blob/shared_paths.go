@@ -302,6 +302,18 @@ func (s *Store) permittedSearchRoots(ctx context.Context, client *ent.Client, ac
 		if root.Scope == Knowledge || root.Scope == sharedSkillSnapshot {
 			continue
 		}
+		if root.Scope == ProjectInstructions {
+			if root.Account != actor || !validProjectInstructionsFile(root.Path) {
+				continue
+			}
+			err := requireProjectInstructions(ctx, client, actor, root.Path)
+			if errors.Is(err, fs.ErrNotExist) {
+				continue
+			}
+			if err != nil {
+				return nil, err
+			}
+		}
 		if root.Account == actor {
 			permitted = append(permitted, root)
 			continue

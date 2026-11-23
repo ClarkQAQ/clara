@@ -24,6 +24,7 @@ import (
 	"clara-cloud/internal/auth"
 	"clara-cloud/internal/billing"
 	"clara-cloud/internal/blob"
+	"clara-cloud/internal/calendar"
 	"clara-cloud/internal/channel"
 	"clara-cloud/internal/config"
 	"clara-cloud/internal/db/entstore"
@@ -217,6 +218,8 @@ func serve(ctx context.Context, cfg config.Env) error {
 	}
 	agents := agent.New(database, objects, devices, language, settings.Agent().MaxConcurrentTurns, logger)
 	agents.Settings = settings
+	personalCalendar := calendar.New(database)
+	agents.Calendar = personalCalendar
 	spaces := knowledge.New(database, objects)
 	if err := spaces.MigrateStorage(ctx); err != nil {
 		return err
@@ -279,7 +282,8 @@ func serve(ctx context.Context, cfg config.Env) error {
 		"oidc_enabled", cfg.OIDCProviders != "", "speech_enabled", agents.SpeechClient().Enabled(), "max_concurrent_turns", settings.Agent().MaxConcurrentTurns)
 	app := &server.Server{
 		Relay: relays, OIDC: oidc, Passkeys: passkeys, EmailChanges: emailChanges,
-		Channels: channels, Agents: agents, Auth: authentication, Blobs: objects, Devices: devices, Knowledge: spaces, Log: logger,
+		Channels: channels, Agents: agents, Auth: authentication, Blobs: objects, Calendar: personalCalendar,
+		Devices: devices, Knowledge: spaces, Log: logger,
 	}
 	handler := app.Handler(cfg)
 	listener, err := net.Listen("tcp", cfg.Listen)

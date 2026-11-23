@@ -27,8 +27,8 @@ func TestKnowledgeRPCSpaceMarkdown(t *testing.T) {
 	defer host.Close()
 	client := clarav1connect.NewKnowledgeSpacesServiceClient(host.Client(), host.URL+"/api/rpc", connect.WithProtoJSON())
 	ctx := t.Context()
-	const description = "目录摘要"
-	created, err := client.CreateSpace(ctx, wikiRequest(fixture, "one", &v1.CreateKnowledgeSpaceRequest{Name: "团队手册", Description: description}))
+	const description = "\u76ee\u5f55\u6458\u8981"
+	created, err := client.CreateSpace(ctx, wikiRequest(fixture, "one", &v1.CreateKnowledgeSpaceRequest{Name: "\u56e2\u961f\u624b\u518c", Description: description}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +44,7 @@ func TestKnowledgeRPCSpaceMarkdown(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw := []byte("---\ntype: Knowledge Space\ntitle: 团队手册\ndescription: " + description + "\ncustom: agent-metadata\n---\n" + agentSource)
+	raw := []byte("---\ntype: Knowledge Space\ntitle: \u56e2\u961f\u624b\u518c\ndescription: " + description + "\ncustom: agent-metadata\n---\n" + agentSource)
 	if err := service.StorageWrite(ctx, "one", name, raw, false, true, digest, "agent-space-edit"); err != nil {
 		t.Fatal(err)
 	}
@@ -57,13 +57,13 @@ func TestKnowledgeRPCSpaceMarkdown(t *testing.T) {
 		t.Fatalf("summary should return only space metadata: %+v, %v", list, err)
 	}
 
-	const newName = "发布手册"
+	const newName = "\u53d1\u5e03\u624b\u518c"
 	update := func(actor string, base *int64, markdown *string) (*connect.Response[v1.KnowledgeSpace], error) {
 		return client.UpdateSpace(ctx, wikiRequest(fixture, actor, &v1.UpdateKnowledgeSpaceRequest{
 			SpaceId: key.SpaceId, Name: newName, Description: description, BaseMetadataRevision: base, Markdown: markdown,
 		}))
 	}
-	source := "发布流程\r\n========\r\n\r\n* 验证\r\n\r\n"
+	source := "\u53d1\u5e03\u6d41\u7a0b\r\n========\r\n\r\n* \u9a8c\u8bc1\r\n\r\n"
 	if _, err := update("one", nil, &source); connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("source with missing base returned %v", err)
 	}
@@ -119,13 +119,13 @@ func TestKnowledgeRPCMarkdownSource(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 
-	space, err := client.CreateSpace(ctx, wikiRequest(fixture, "one", &v1.CreateKnowledgeSpaceRequest{Name: "团队手册"}))
+	space, err := client.CreateSpace(ctx, wikiRequest(fixture, "one", &v1.CreateKnowledgeSpaceRequest{Name: "\u56e2\u961f\u624b\u518c"}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	created, err := client.CreatePage(ctx, wikiRequest(fixture, "one", &v1.CreateKnowledgePageRequest{
-		SpaceId: space.Msg.Id, Title: "部署手册", Description: "发布说明", Tags: []string{"流程"},
-		Markdown: "# 发布说明\n\n- 回滚\n\n[入口](https://example.com)",
+		SpaceId: space.Msg.Id, Title: "\u90e8\u7f72\u624b\u518c", Description: "\u53d1\u5e03\u8bf4\u660e", Tags: []string{"\u6d41\u7a0b"},
+		Markdown: "# \u53d1\u5e03\u8bf4\u660e\n\n- \u56de\u6eda\n\n[\u5165\u53e3](https://example.com)",
 	}))
 	if err != nil {
 		t.Fatal(err)
@@ -142,7 +142,7 @@ func TestKnowledgeRPCMarkdownSource(t *testing.T) {
 		t.Fatalf("initial stream presence: %v", stream.Err())
 	}
 
-	source := "发布说明\n========\n\n* 回滚\n\n[入口][release]\n\n[release]: https://example.com\n\n"
+	source := "\u53d1\u5e03\u8bf4\u660e\n========\n\n* \u56de\u6eda\n\n[\u5165\u53e3][release]\n\n[release]: https://example.com\n\n"
 	apply := func(operation string, base int64, markdown *string, steps []string) (*connect.Response[v1.ApplyKnowledgePageStepsResponse], error) {
 		return client.ApplyPageSteps(ctx, wikiRequest(fixture, "one", &v1.ApplyKnowledgePageStepsRequest{
 			SpaceId: page.SpaceId, PageId: page.Id, BaseRevision: base, ClientId: "one:source-tab",
@@ -208,13 +208,13 @@ func TestKnowledgeRPCSharingAndLiveRevocation(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 
-	newSpace, err := client.CreateSpace(ctx, wikiRequest(fixture, "one", &v1.CreateKnowledgeSpaceRequest{Name: "团队手册"}))
+	newSpace, err := client.CreateSpace(ctx, wikiRequest(fixture, "one", &v1.CreateKnowledgeSpaceRequest{Name: "\u56e2\u961f\u624b\u518c"}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	spaceID := newSpace.Msg.Id
 	created, err := client.CreatePage(ctx, wikiRequest(fixture, "one", &v1.CreateKnowledgePageRequest{
-		SpaceId: spaceID, Title: "部署手册", Markdown: "发布说明",
+		SpaceId: spaceID, Title: "\u90e8\u7f72\u624b\u518c", Markdown: "\u53d1\u5e03\u8bf4\u660e",
 	}))
 	if err != nil {
 		t.Fatal(err)
@@ -256,20 +256,20 @@ func TestKnowledgeRPCSharingAndLiveRevocation(t *testing.T) {
 	}
 	steps := &v1.ApplyKnowledgePageStepsRequest{
 		SpaceId: spaceID, PageId: pageID, BaseRevision: created.Msg.Revision, ClientId: tabTwo, OperationId: "operation-one",
-		StepsJson: []string{`{"stepType":"replace","from":5,"to":5,"slice":{"content":[{"type":"text","text":"与回滚"}]}}`},
+		StepsJson: []string{"{\"stepType\":\"replace\",\"from\":5,\"to\":5,\"slice\":{\"content\":[{\"type\":\"text\",\"text\":\"\u4e0e\u56de\u6eda\"}]}}"},
 	}
 	if _, err := client.ApplyPageSteps(ctx, wikiRequest(fixture, "one", steps)); connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("spoofed tab ID returned %v", err)
 	}
 	steps.ClientId = "one:session-tab-one"
 	applied, err := client.ApplyPageSteps(ctx, wikiRequest(fixture, "one", steps))
-	if err != nil || applied.Msg.Page.Markdown != "发布说明与回滚" {
+	if err != nil || applied.Msg.Page.Markdown != "\u53d1\u5e03\u8bf4\u660e\u4e0e\u56de\u6eda" {
 		t.Fatalf("apply: %+v, %v", applied, err)
 	}
 	if !stream.Receive() || stream.Msg().GetBatch().GetToRevision() != applied.Msg.Page.Revision {
 		t.Fatalf("viewer did not receive committed edit: %+v, %v", stream.Msg(), stream.Err())
 	}
-	search, err := client.SearchPages(ctx, wikiRequest(fixture, "two", &v1.SearchKnowledgePagesRequest{Query: "回滚"}))
+	search, err := client.SearchPages(ctx, wikiRequest(fixture, "two", &v1.SearchKnowledgePagesRequest{Query: "\u56de\u6eda"}))
 	if err != nil || len(search.Msg.Hits) != 1 || search.Msg.Hits[0].Page.Id != pageID {
 		t.Fatalf("search: %+v, %v", search, err)
 	}
@@ -310,15 +310,15 @@ func TestKnowledgePageChatEntersConversationWorkspace(t *testing.T) {
 	app.Agents = agent.New(app.Auth.DB, app.Blobs, nil, agent.Demo{}, 1, slog.Default())
 	app.Agents.Knowledge = app.Knowledge
 	ctx := t.Context()
-	normal, err := app.CreateConversation(ctx, wikiRequest(fixture, "one", &v1.CreateConversationRequest{Title: "普通聊天"}))
+	normal, err := app.CreateConversation(ctx, wikiRequest(fixture, "one", &v1.CreateConversationRequest{Title: "\u666e\u901a\u804a\u5929"}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	space, err := app.Knowledge.CreateSpace(ctx, "one", "团队手册", "")
+	space, err := app.Knowledge.CreateSpace(ctx, "one", "\u56e2\u961f\u624b\u518c", "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	page, err := app.Knowledge.CreatePage(ctx, "one", space.ID, knowledge.CreatePageInput{Title: "部署文档"})
+	page, err := app.Knowledge.CreatePage(ctx, "one", space.ID, knowledge.CreatePageInput{Title: "\u90e8\u7f72\u6587\u6863"})
 	if err != nil {
 		t.Fatal(err)
 	}

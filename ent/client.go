@@ -28,6 +28,8 @@ import (
 	"clara-cloud/ent/billingwindow"
 	"clara-cloud/ent/blob"
 	"clara-cloud/ent/blobtransfer"
+	"clara-cloud/ent/calendarentry"
+	"clara-cloud/ent/calendaroperation"
 	"clara-cloud/ent/channelbinding"
 	"clara-cloud/ent/channelbotstate"
 	"clara-cloud/ent/channeldelivery"
@@ -136,6 +138,10 @@ type Client struct {
 	Blob *BlobClient
 	// BlobTransfer is the client for interacting with the BlobTransfer builders.
 	BlobTransfer *BlobTransferClient
+	// CalendarEntry is the client for interacting with the CalendarEntry builders.
+	CalendarEntry *CalendarEntryClient
+	// CalendarOperation is the client for interacting with the CalendarOperation builders.
+	CalendarOperation *CalendarOperationClient
 	// ChannelBinding is the client for interacting with the ChannelBinding builders.
 	ChannelBinding *ChannelBindingClient
 	// ChannelBotState is the client for interacting with the ChannelBotState builders.
@@ -288,6 +294,8 @@ func (c *Client) init() {
 	c.BillingWindow = NewBillingWindowClient(c.config)
 	c.Blob = NewBlobClient(c.config)
 	c.BlobTransfer = NewBlobTransferClient(c.config)
+	c.CalendarEntry = NewCalendarEntryClient(c.config)
+	c.CalendarOperation = NewCalendarOperationClient(c.config)
 	c.ChannelBinding = NewChannelBindingClient(c.config)
 	c.ChannelBotState = NewChannelBotStateClient(c.config)
 	c.ChannelDelivery = NewChannelDeliveryClient(c.config)
@@ -459,6 +467,8 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		BillingWindow:               NewBillingWindowClient(cfg),
 		Blob:                        NewBlobClient(cfg),
 		BlobTransfer:                NewBlobTransferClient(cfg),
+		CalendarEntry:               NewCalendarEntryClient(cfg),
+		CalendarOperation:           NewCalendarOperationClient(cfg),
 		ChannelBinding:              NewChannelBindingClient(cfg),
 		ChannelBotState:             NewChannelBotStateClient(cfg),
 		ChannelDelivery:             NewChannelDeliveryClient(cfg),
@@ -557,6 +567,8 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		BillingWindow:               NewBillingWindowClient(cfg),
 		Blob:                        NewBlobClient(cfg),
 		BlobTransfer:                NewBlobTransferClient(cfg),
+		CalendarEntry:               NewCalendarEntryClient(cfg),
+		CalendarOperation:           NewCalendarOperationClient(cfg),
 		ChannelBinding:              NewChannelBindingClient(cfg),
 		ChannelBotState:             NewChannelBotStateClient(cfg),
 		ChannelDelivery:             NewChannelDeliveryClient(cfg),
@@ -652,21 +664,21 @@ func (c *Client) Use(hooks ...Hook) {
 		c.AgentContextRunUsage, c.AuditEntry, c.AuditSetting, c.Automation,
 		c.AutomationMessage, c.AutomationRun, c.BillingAdjustment, c.BillingCharge,
 		c.BillingReservation, c.BillingSubscription, c.BillingWindow, c.Blob,
-		c.BlobTransfer, c.ChannelBinding, c.ChannelBotState, c.ChannelDelivery,
-		c.ChannelInput, c.ChannelPairing, c.ClaraMessageReaction,
-		c.ClaraMessageReactionCall, c.ContextOperation, c.Conversation,
-		c.ConversationCreateRequest, c.ConversationTitleJob, c.Delegation, c.Device,
-		c.EmailChange, c.EmailChangeNotice, c.Event, c.File, c.Goal, c.IndexDocument,
-		c.Installation, c.LoginGrant, c.ManagedModel, c.Message, c.MessageFeedback,
-		c.MessageFeedbackSnapshotItem, c.ModelChannel, c.ModelPrice, c.OIDCIdentity,
-		c.Passkey, c.QuestionWait, c.QueueOperation, c.RequestBody, c.RequestChange,
-		c.RequestLog, c.RequestSetting, c.ResidentAgent, c.ResidentEvent,
-		c.ResidentRetiredRun, c.Run, c.RuntimeSetting, c.SSHKey, c.Session,
-		c.SidebarGroup, c.SidebarVersion, c.SpecialFile, c.StorageChange,
-		c.StorageGrant, c.StorageTerm, c.Submission, c.TrashFile, c.TrashItem,
-		c.TurnInput, c.UsageMonth, c.WikiAttachment, c.WikiComment, c.WikiMember,
-		c.WikiOperation, c.WikiPage, c.WikiRevision, c.WikiSearchDocument,
-		c.WikiSearchTerm, c.WikiSpace,
+		c.BlobTransfer, c.CalendarEntry, c.CalendarOperation, c.ChannelBinding,
+		c.ChannelBotState, c.ChannelDelivery, c.ChannelInput, c.ChannelPairing,
+		c.ClaraMessageReaction, c.ClaraMessageReactionCall, c.ContextOperation,
+		c.Conversation, c.ConversationCreateRequest, c.ConversationTitleJob,
+		c.Delegation, c.Device, c.EmailChange, c.EmailChangeNotice, c.Event, c.File,
+		c.Goal, c.IndexDocument, c.Installation, c.LoginGrant, c.ManagedModel,
+		c.Message, c.MessageFeedback, c.MessageFeedbackSnapshotItem, c.ModelChannel,
+		c.ModelPrice, c.OIDCIdentity, c.Passkey, c.QuestionWait, c.QueueOperation,
+		c.RequestBody, c.RequestChange, c.RequestLog, c.RequestSetting,
+		c.ResidentAgent, c.ResidentEvent, c.ResidentRetiredRun, c.Run,
+		c.RuntimeSetting, c.SSHKey, c.Session, c.SidebarGroup, c.SidebarVersion,
+		c.SpecialFile, c.StorageChange, c.StorageGrant, c.StorageTerm, c.Submission,
+		c.TrashFile, c.TrashItem, c.TurnInput, c.UsageMonth, c.WikiAttachment,
+		c.WikiComment, c.WikiMember, c.WikiOperation, c.WikiPage, c.WikiRevision,
+		c.WikiSearchDocument, c.WikiSearchTerm, c.WikiSpace,
 	} {
 		n.Use(hooks...)
 	}
@@ -680,21 +692,21 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.AgentContextRunUsage, c.AuditEntry, c.AuditSetting, c.Automation,
 		c.AutomationMessage, c.AutomationRun, c.BillingAdjustment, c.BillingCharge,
 		c.BillingReservation, c.BillingSubscription, c.BillingWindow, c.Blob,
-		c.BlobTransfer, c.ChannelBinding, c.ChannelBotState, c.ChannelDelivery,
-		c.ChannelInput, c.ChannelPairing, c.ClaraMessageReaction,
-		c.ClaraMessageReactionCall, c.ContextOperation, c.Conversation,
-		c.ConversationCreateRequest, c.ConversationTitleJob, c.Delegation, c.Device,
-		c.EmailChange, c.EmailChangeNotice, c.Event, c.File, c.Goal, c.IndexDocument,
-		c.Installation, c.LoginGrant, c.ManagedModel, c.Message, c.MessageFeedback,
-		c.MessageFeedbackSnapshotItem, c.ModelChannel, c.ModelPrice, c.OIDCIdentity,
-		c.Passkey, c.QuestionWait, c.QueueOperation, c.RequestBody, c.RequestChange,
-		c.RequestLog, c.RequestSetting, c.ResidentAgent, c.ResidentEvent,
-		c.ResidentRetiredRun, c.Run, c.RuntimeSetting, c.SSHKey, c.Session,
-		c.SidebarGroup, c.SidebarVersion, c.SpecialFile, c.StorageChange,
-		c.StorageGrant, c.StorageTerm, c.Submission, c.TrashFile, c.TrashItem,
-		c.TurnInput, c.UsageMonth, c.WikiAttachment, c.WikiComment, c.WikiMember,
-		c.WikiOperation, c.WikiPage, c.WikiRevision, c.WikiSearchDocument,
-		c.WikiSearchTerm, c.WikiSpace,
+		c.BlobTransfer, c.CalendarEntry, c.CalendarOperation, c.ChannelBinding,
+		c.ChannelBotState, c.ChannelDelivery, c.ChannelInput, c.ChannelPairing,
+		c.ClaraMessageReaction, c.ClaraMessageReactionCall, c.ContextOperation,
+		c.Conversation, c.ConversationCreateRequest, c.ConversationTitleJob,
+		c.Delegation, c.Device, c.EmailChange, c.EmailChangeNotice, c.Event, c.File,
+		c.Goal, c.IndexDocument, c.Installation, c.LoginGrant, c.ManagedModel,
+		c.Message, c.MessageFeedback, c.MessageFeedbackSnapshotItem, c.ModelChannel,
+		c.ModelPrice, c.OIDCIdentity, c.Passkey, c.QuestionWait, c.QueueOperation,
+		c.RequestBody, c.RequestChange, c.RequestLog, c.RequestSetting,
+		c.ResidentAgent, c.ResidentEvent, c.ResidentRetiredRun, c.Run,
+		c.RuntimeSetting, c.SSHKey, c.Session, c.SidebarGroup, c.SidebarVersion,
+		c.SpecialFile, c.StorageChange, c.StorageGrant, c.StorageTerm, c.Submission,
+		c.TrashFile, c.TrashItem, c.TurnInput, c.UsageMonth, c.WikiAttachment,
+		c.WikiComment, c.WikiMember, c.WikiOperation, c.WikiPage, c.WikiRevision,
+		c.WikiSearchDocument, c.WikiSearchTerm, c.WikiSpace,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -737,6 +749,10 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.Blob.mutate(ctx, m)
 	case *BlobTransferMutation:
 		return c.BlobTransfer.mutate(ctx, m)
+	case *CalendarEntryMutation:
+		return c.CalendarEntry.mutate(ctx, m)
+	case *CalendarOperationMutation:
+		return c.CalendarOperation.mutate(ctx, m)
 	case *ChannelBindingMutation:
 		return c.ChannelBinding.mutate(ctx, m)
 	case *ChannelBotStateMutation:
@@ -1244,6 +1260,38 @@ func (c *AccountClient) QueryBillingSubscriptions(_m *Account) *BillingSubscript
 			sqlgraph.From(account.Table, account.FieldID, id),
 			sqlgraph.To(billingsubscription.Table, billingsubscription.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, account.BillingSubscriptionsTable, account.BillingSubscriptionsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryCalendarEntries queries the calendar_entries edge of a Account.
+func (c *AccountClient) QueryCalendarEntries(_m *Account) *CalendarEntryQuery {
+	query := (&CalendarEntryClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(account.Table, account.FieldID, id),
+			sqlgraph.To(calendarentry.Table, calendarentry.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, account.CalendarEntriesTable, account.CalendarEntriesColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryCalendarOperations queries the calendar_operations edge of a Account.
+func (c *AccountClient) QueryCalendarOperations(_m *Account) *CalendarOperationQuery {
+	query := (&CalendarOperationClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(account.Table, account.FieldID, id),
+			sqlgraph.To(calendaroperation.Table, calendaroperation.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, account.CalendarOperationsTable, account.CalendarOperationsColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -3940,6 +3988,304 @@ func (c *BlobTransferClient) mutate(ctx context.Context, m *BlobTransferMutation
 		return (&BlobTransferDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown BlobTransfer mutation op: %q", m.Op())
+	}
+}
+
+// CalendarEntryClient is a client for the CalendarEntry schema.
+type CalendarEntryClient struct {
+	config
+}
+
+// NewCalendarEntryClient returns a client for the CalendarEntry from the given config.
+func NewCalendarEntryClient(c config) *CalendarEntryClient {
+	return &CalendarEntryClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `calendarentry.Hooks(f(g(h())))`.
+func (c *CalendarEntryClient) Use(hooks ...Hook) {
+	c.hooks.CalendarEntry = append(c.hooks.CalendarEntry, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `calendarentry.Intercept(f(g(h())))`.
+func (c *CalendarEntryClient) Intercept(interceptors ...Interceptor) {
+	c.inters.CalendarEntry = append(c.inters.CalendarEntry, interceptors...)
+}
+
+// Create returns a builder for creating a CalendarEntry entity.
+func (c *CalendarEntryClient) Create() *CalendarEntryCreate {
+	mutation := newCalendarEntryMutation(c.config, OpCreate)
+	return &CalendarEntryCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of CalendarEntry entities.
+func (c *CalendarEntryClient) CreateBulk(builders ...*CalendarEntryCreate) *CalendarEntryCreateBulk {
+	return &CalendarEntryCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *CalendarEntryClient) MapCreateBulk(slice any, setFunc func(*CalendarEntryCreate, int)) *CalendarEntryCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &CalendarEntryCreateBulk{err: fmt.Errorf("calling to CalendarEntryClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*CalendarEntryCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &CalendarEntryCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for CalendarEntry.
+func (c *CalendarEntryClient) Update() *CalendarEntryUpdate {
+	mutation := newCalendarEntryMutation(c.config, OpUpdate)
+	return &CalendarEntryUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *CalendarEntryClient) UpdateOne(_m *CalendarEntry) *CalendarEntryUpdateOne {
+	mutation := newCalendarEntryMutation(c.config, OpUpdateOne, withCalendarEntry(_m))
+	return &CalendarEntryUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *CalendarEntryClient) UpdateOneID(id string) *CalendarEntryUpdateOne {
+	mutation := newCalendarEntryMutation(c.config, OpUpdateOne, withCalendarEntryID(id))
+	return &CalendarEntryUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for CalendarEntry.
+func (c *CalendarEntryClient) Delete() *CalendarEntryDelete {
+	mutation := newCalendarEntryMutation(c.config, OpDelete)
+	return &CalendarEntryDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *CalendarEntryClient) DeleteOne(_m *CalendarEntry) *CalendarEntryDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *CalendarEntryClient) DeleteOneID(id string) *CalendarEntryDeleteOne {
+	builder := c.Delete().Where(calendarentry.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &CalendarEntryDeleteOne{builder}
+}
+
+// Query returns a query builder for CalendarEntry.
+func (c *CalendarEntryClient) Query() *CalendarEntryQuery {
+	return &CalendarEntryQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeCalendarEntry},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a CalendarEntry entity by its id.
+func (c *CalendarEntryClient) Get(ctx context.Context, id string) (*CalendarEntry, error) {
+	return c.Query().Where(calendarentry.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *CalendarEntryClient) GetX(ctx context.Context, id string) *CalendarEntry {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryAccount queries the account edge of a CalendarEntry.
+func (c *CalendarEntryClient) QueryAccount(_m *CalendarEntry) *AccountQuery {
+	query := (&AccountClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(calendarentry.Table, calendarentry.FieldID, id),
+			sqlgraph.To(account.Table, account.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, calendarentry.AccountTable, calendarentry.AccountColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *CalendarEntryClient) Hooks() []Hook {
+	return c.hooks.CalendarEntry
+}
+
+// Interceptors returns the client interceptors.
+func (c *CalendarEntryClient) Interceptors() []Interceptor {
+	return c.inters.CalendarEntry
+}
+
+func (c *CalendarEntryClient) mutate(ctx context.Context, m *CalendarEntryMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&CalendarEntryCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&CalendarEntryUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&CalendarEntryUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&CalendarEntryDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown CalendarEntry mutation op: %q", m.Op())
+	}
+}
+
+// CalendarOperationClient is a client for the CalendarOperation schema.
+type CalendarOperationClient struct {
+	config
+}
+
+// NewCalendarOperationClient returns a client for the CalendarOperation from the given config.
+func NewCalendarOperationClient(c config) *CalendarOperationClient {
+	return &CalendarOperationClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `calendaroperation.Hooks(f(g(h())))`.
+func (c *CalendarOperationClient) Use(hooks ...Hook) {
+	c.hooks.CalendarOperation = append(c.hooks.CalendarOperation, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `calendaroperation.Intercept(f(g(h())))`.
+func (c *CalendarOperationClient) Intercept(interceptors ...Interceptor) {
+	c.inters.CalendarOperation = append(c.inters.CalendarOperation, interceptors...)
+}
+
+// Create returns a builder for creating a CalendarOperation entity.
+func (c *CalendarOperationClient) Create() *CalendarOperationCreate {
+	mutation := newCalendarOperationMutation(c.config, OpCreate)
+	return &CalendarOperationCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of CalendarOperation entities.
+func (c *CalendarOperationClient) CreateBulk(builders ...*CalendarOperationCreate) *CalendarOperationCreateBulk {
+	return &CalendarOperationCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *CalendarOperationClient) MapCreateBulk(slice any, setFunc func(*CalendarOperationCreate, int)) *CalendarOperationCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &CalendarOperationCreateBulk{err: fmt.Errorf("calling to CalendarOperationClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*CalendarOperationCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &CalendarOperationCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for CalendarOperation.
+func (c *CalendarOperationClient) Update() *CalendarOperationUpdate {
+	mutation := newCalendarOperationMutation(c.config, OpUpdate)
+	return &CalendarOperationUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *CalendarOperationClient) UpdateOne(_m *CalendarOperation) *CalendarOperationUpdateOne {
+	mutation := newCalendarOperationMutation(c.config, OpUpdateOne, withCalendarOperation(_m))
+	return &CalendarOperationUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *CalendarOperationClient) UpdateOneID(id int) *CalendarOperationUpdateOne {
+	mutation := newCalendarOperationMutation(c.config, OpUpdateOne, withCalendarOperationID(id))
+	return &CalendarOperationUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for CalendarOperation.
+func (c *CalendarOperationClient) Delete() *CalendarOperationDelete {
+	mutation := newCalendarOperationMutation(c.config, OpDelete)
+	return &CalendarOperationDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *CalendarOperationClient) DeleteOne(_m *CalendarOperation) *CalendarOperationDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *CalendarOperationClient) DeleteOneID(id int) *CalendarOperationDeleteOne {
+	builder := c.Delete().Where(calendaroperation.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &CalendarOperationDeleteOne{builder}
+}
+
+// Query returns a query builder for CalendarOperation.
+func (c *CalendarOperationClient) Query() *CalendarOperationQuery {
+	return &CalendarOperationQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeCalendarOperation},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a CalendarOperation entity by its id.
+func (c *CalendarOperationClient) Get(ctx context.Context, id int) (*CalendarOperation, error) {
+	return c.Query().Where(calendaroperation.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *CalendarOperationClient) GetX(ctx context.Context, id int) *CalendarOperation {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryAccount queries the account edge of a CalendarOperation.
+func (c *CalendarOperationClient) QueryAccount(_m *CalendarOperation) *AccountQuery {
+	query := (&AccountClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(calendaroperation.Table, calendaroperation.FieldID, id),
+			sqlgraph.To(account.Table, account.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, calendaroperation.AccountTable, calendaroperation.AccountColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *CalendarOperationClient) Hooks() []Hook {
+	return c.hooks.CalendarOperation
+}
+
+// Interceptors returns the client interceptors.
+func (c *CalendarOperationClient) Interceptors() []Interceptor {
+	return c.inters.CalendarOperation
+}
+
+func (c *CalendarOperationClient) mutate(ctx context.Context, m *CalendarOperationMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&CalendarOperationCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&CalendarOperationUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&CalendarOperationUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&CalendarOperationDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown CalendarOperation mutation op: %q", m.Op())
 	}
 }
 
@@ -13687,9 +14033,9 @@ type (
 		APIKey, Account, AccountPreference, AgentContext, AgentContextRunUsage,
 		AuditEntry, AuditSetting, Automation, AutomationMessage, AutomationRun,
 		BillingAdjustment, BillingCharge, BillingReservation, BillingSubscription,
-		BillingWindow, Blob, BlobTransfer, ChannelBinding, ChannelBotState,
-		ChannelDelivery, ChannelInput, ChannelPairing, ClaraMessageReaction,
-		ClaraMessageReactionCall, ContextOperation, Conversation,
+		BillingWindow, Blob, BlobTransfer, CalendarEntry, CalendarOperation,
+		ChannelBinding, ChannelBotState, ChannelDelivery, ChannelInput, ChannelPairing,
+		ClaraMessageReaction, ClaraMessageReactionCall, ContextOperation, Conversation,
 		ConversationCreateRequest, ConversationTitleJob, Delegation, Device,
 		EmailChange, EmailChangeNotice, Event, File, Goal, IndexDocument, Installation,
 		LoginGrant, ManagedModel, Message, MessageFeedback,
@@ -13706,9 +14052,9 @@ type (
 		APIKey, Account, AccountPreference, AgentContext, AgentContextRunUsage,
 		AuditEntry, AuditSetting, Automation, AutomationMessage, AutomationRun,
 		BillingAdjustment, BillingCharge, BillingReservation, BillingSubscription,
-		BillingWindow, Blob, BlobTransfer, ChannelBinding, ChannelBotState,
-		ChannelDelivery, ChannelInput, ChannelPairing, ClaraMessageReaction,
-		ClaraMessageReactionCall, ContextOperation, Conversation,
+		BillingWindow, Blob, BlobTransfer, CalendarEntry, CalendarOperation,
+		ChannelBinding, ChannelBotState, ChannelDelivery, ChannelInput, ChannelPairing,
+		ClaraMessageReaction, ClaraMessageReactionCall, ContextOperation, Conversation,
 		ConversationCreateRequest, ConversationTitleJob, Delegation, Device,
 		EmailChange, EmailChangeNotice, Event, File, Goal, IndexDocument, Installation,
 		LoginGrant, ManagedModel, Message, MessageFeedback,

@@ -1,3 +1,4 @@
+import { DisplayError } from './errors'
 import type { ModelPrice, WeeklyModelPriceRule } from './rpc/clara/v1/models_pb'
 
 export const defaultPricingTimezone = 'Asia/Shanghai'
@@ -53,10 +54,10 @@ function tokenPriceInput(prices?: TokenPrices): TokenPrices {
 export function modelPriceInput(draft: PriceDraft) {
   if (!draft.enabled) return undefined
   const price = { ...tokenPriceInput(draft), name: draft.name.trim() }
-  if (!price.name) throw new Error('请填写默认价格名称')
+  if (!price.name) throw new DisplayError('请填写默认价格名称')
   if (!draft.rules.length) return draft.hadRules ? { ...price, weeklySchedule: { rules: [] } } : price
-  if (draft.rules.some(rule => !rule.weekdays.length)) throw new Error('请为每个计价时段选择星期')
-  if (draft.rules.some(rule => !rule.name.trim())) throw new Error('请填写每个计价时段的名称')
+  if (draft.rules.some(rule => !rule.weekdays.length)) throw new DisplayError('请为每个计价时段选择星期')
+  if (draft.rules.some(rule => !rule.name.trim())) throw new DisplayError('请填写每个计价时段的名称')
 
   return {
     ...price,

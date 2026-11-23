@@ -68,7 +68,7 @@ func (s *Server) CreateDownload(ctx context.Context, req *connect.Request[v1.Cre
 	}
 	result, err := s.issueTransferDownload(ctx, account.ID, transferTarget{Kind: "file", Path: name}, "download")
 	if errors.Is(err, errDownloadKey) {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+		return nil, connectError(connect.CodeFailedPrecondition, err)
 	}
 	if err != nil {
 		return nil, s.rpcError(ctx, err)

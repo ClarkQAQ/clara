@@ -121,63 +121,63 @@ const (
 
 // KnowledgeSpacesServiceClient is a client for the clara.v1.KnowledgeSpacesService service.
 type KnowledgeSpacesServiceClient interface {
-	// ListSpaces 列出账号拥有、加入或移入回收站的资料空间。
+	// ListSpaces lists knowledge spaces the account owns, has joined, or has moved to the trash.
 	ListSpaces(context.Context, *connect.Request[v1.ListKnowledgeSpacesRequest]) (*connect.Response[v1.ListKnowledgeSpacesResponse], error)
-	// CreateSpace 在当前账号名下创建资料空间。
+	// CreateSpace creates a knowledge space owned by the current account.
 	CreateSpace(context.Context, *connect.Request[v1.CreateKnowledgeSpaceRequest]) (*connect.Response[v1.KnowledgeSpace], error)
-	// GetSpace 读取可访问的资料空间、正文和当前成员角色。
+	// GetSpace reads an accessible knowledge space, its content, and the current member role.
 	GetSpace(context.Context, *connect.Request[v1.KnowledgeSpaceKey]) (*connect.Response[v1.KnowledgeSpace], error)
-	// UpdateSpace 修改资料空间的名称、描述和 Markdown 正文。
+	// UpdateSpace changes a knowledge space's name, description, and Markdown content.
 	UpdateSpace(context.Context, *connect.Request[v1.UpdateKnowledgeSpaceRequest]) (*connect.Response[v1.KnowledgeSpace], error)
-	// DeleteSpace 将拥有的空间移入回收站。
+	// DeleteSpace moves an owned space to the trash.
 	DeleteSpace(context.Context, *connect.Request[v1.KnowledgeSpaceKey]) (*connect.Response[v1.KnowledgeEmpty], error)
-	// RestoreSpace 从回收站恢复拥有的空间。
+	// RestoreSpace restores an owned space from the trash.
 	RestoreSpace(context.Context, *connect.Request[v1.KnowledgeSpaceKey]) (*connect.Response[v1.KnowledgeEmpty], error)
-	// ListKnowledgeTrash 按删除时间分页列出有权限恢复的空间和页面。
+	// ListKnowledgeTrash paginates spaces and pages the account can restore, sorted by deletion time.
 	ListKnowledgeTrash(context.Context, *connect.Request[v1.ListKnowledgeTrashRequest]) (*connect.Response[v1.ListKnowledgeTrashResponse], error)
-	// PurgeKnowledgeTrash 永久删除拥有的回收站条目。省略页面 ID 时删除整个空间。
+	// PurgeKnowledgeTrash permanently deletes an owned trash entry. Omit the page ID to delete the entire space.
 	PurgeKnowledgeTrash(context.Context, *connect.Request[v1.KnowledgePageKey]) (*connect.Response[v1.KnowledgeEmpty], error)
-	// ClearKnowledgeTrash 永久清除当前账号拥有的可永久删除的空间和页面回收站条目。
+	// ClearKnowledgeTrash permanently deletes eligible trashed spaces and pages owned by the current account.
 	ClearKnowledgeTrash(context.Context, *connect.Request[v1.KnowledgeEmpty]) (*connect.Response[v1.KnowledgeEmpty], error)
-	// ListMembers 列出空间成员和待接受邀请。
+	// ListMembers lists space members and pending invitations.
 	ListMembers(context.Context, *connect.Request[v1.KnowledgeSpaceKey]) (*connect.Response[v1.ListKnowledgeMembersResponse], error)
-	// ListInvitations 列出当前账号收到的站内邀请。
+	// ListInvitations lists invitations received by the current account.
 	ListInvitations(context.Context, *connect.Request[v1.ListKnowledgeSpacesRequest]) (*connect.Response[v1.ListKnowledgeInvitationsResponse], error)
-	// InviteMember 按邮箱邀请已注册的账号。
+	// InviteMember invites a registered account by email.
 	InviteMember(context.Context, *connect.Request[v1.InviteKnowledgeMemberRequest]) (*connect.Response[v1.KnowledgeMember], error)
-	// RespondToInvite 接受或拒绝一份站内邀请。
+	// RespondToInvite accepts or declines an invitation.
 	RespondToInvite(context.Context, *connect.Request[v1.RespondToKnowledgeInviteRequest]) (*connect.Response[v1.KnowledgeEmpty], error)
-	// RemoveMember 移除成员并撤销空间访问权限。
+	// RemoveMember removes a member and revokes space access.
 	RemoveMember(context.Context, *connect.Request[v1.KnowledgeMemberKey]) (*connect.Response[v1.KnowledgeEmpty], error)
-	// UpdateMember 调整成员的编辑或阅读权限。
+	// UpdateMember changes a member's edit or read access.
 	UpdateMember(context.Context, *connect.Request[v1.UpdateKnowledgeMemberRequest]) (*connect.Response[v1.KnowledgeMember], error)
-	// ListPages 以游标分页列出某个父页面下的条目。
+	// ListPages lists entries under a parent page with cursor pagination.
 	ListPages(context.Context, *connect.Request[v1.ListKnowledgePagesRequest]) (*connect.Response[v1.ListKnowledgePagesResponse], error)
-	// SearchPages 检索账号有权限访问的页面。
+	// SearchPages searches pages the account can access.
 	SearchPages(context.Context, *connect.Request[v1.SearchKnowledgePagesRequest]) (*connect.Response[v1.SearchKnowledgePagesResponse], error)
-	// CreatePage 创建支持协作的 Markdown 页面。
+	// CreatePage creates a collaborative Markdown page.
 	CreatePage(context.Context, *connect.Request[v1.CreateKnowledgePageRequest]) (*connect.Response[v1.KnowledgePage], error)
-	// GetPage 读取有权限访问的 Markdown 页面和编辑状态。
+	// GetPage reads an accessible Markdown page and its editing state.
 	GetPage(context.Context, *connect.Request[v1.KnowledgePageKey]) (*connect.Response[v1.KnowledgePage], error)
-	// UpdatePage 修改页面标题、目录位置和检索元数据。
+	// UpdatePage changes a page's title, location in the page tree, and search metadata.
 	UpdatePage(context.Context, *connect.Request[v1.UpdateKnowledgePageRequest]) (*connect.Response[v1.KnowledgePage], error)
-	// DeletePage 将叶子页面移入回收站。
+	// DeletePage moves a leaf page to the trash.
 	DeletePage(context.Context, *connect.Request[v1.KnowledgePageKey]) (*connect.Response[v1.KnowledgeEmpty], error)
-	// RestorePage 将已删除页面恢复到目录。
+	// RestorePage restores a deleted page to the page tree.
 	RestorePage(context.Context, *connect.Request[v1.KnowledgePageKey]) (*connect.Response[v1.KnowledgeEmpty], error)
-	// ListAttachments 读取页面的附件列表。
+	// ListAttachments reads the page attachment list.
 	ListAttachments(context.Context, *connect.Request[v1.KnowledgePageKey]) (*connect.Response[v1.ListKnowledgeAttachmentsResponse], error)
-	// CopyAttachment 将账号资料库中的文件加入共享页面。
+	// CopyAttachment adds a file from the account library to a shared page.
 	CopyAttachment(context.Context, *connect.Request[v1.CopyKnowledgeAttachmentRequest]) (*connect.Response[v1.KnowledgeAttachment], error)
-	// ApplyPageSteps 校验并提交基于指定版本的幂等编辑步骤或 Markdown 原文。
+	// ApplyPageSteps validates and commits idempotent editing steps or raw Markdown against a base version.
 	ApplyPageSteps(context.Context, *connect.Request[v1.ApplyKnowledgePageStepsRequest]) (*connect.Response[v1.ApplyKnowledgePageStepsResponse], error)
-	// WatchPage 订阅页面协作状态。
+	// WatchPage subscribes to page collaboration state.
 	//
-	// 每个 WatchKnowledgePageResponse 帧包含编辑步骤、重置快照或在线光标。
+	// Each WatchKnowledgePageResponse frame carries editing steps, a reset snapshot, or online cursor positions.
 	WatchPage(context.Context, *connect.Request[v1.WatchKnowledgePageRequest]) (*connect.ServerStreamForClient[v1.WatchKnowledgePageResponse], error)
-	// UpdatePagePresence 更新在线标签页的协作光标。
+	// UpdatePagePresence updates the collaboration cursor for an active browser tab.
 	UpdatePagePresence(context.Context, *connect.Request[v1.UpdateKnowledgePagePresenceRequest]) (*connect.Response[v1.KnowledgeEmpty], error)
-	// OpenPageChat 是旧客户端兼容入口，按页面上下文元信息恢复或创建普通可见会话。
+	// OpenPageChat is a compatibility endpoint that resumes or creates a visible ordinary conversation using page context metadata.
 	//
 	// Deprecated: do not use.
 	OpenPageChat(context.Context, *connect.Request[v1.KnowledgePageKey]) (*connect.Response[v1.OpenKnowledgePageChatResponse], error)
@@ -542,63 +542,63 @@ func (c *knowledgeSpacesServiceClient) OpenPageChat(ctx context.Context, req *co
 // KnowledgeSpacesServiceHandler is an implementation of the clara.v1.KnowledgeSpacesService
 // service.
 type KnowledgeSpacesServiceHandler interface {
-	// ListSpaces 列出账号拥有、加入或移入回收站的资料空间。
+	// ListSpaces lists knowledge spaces the account owns, has joined, or has moved to the trash.
 	ListSpaces(context.Context, *connect.Request[v1.ListKnowledgeSpacesRequest]) (*connect.Response[v1.ListKnowledgeSpacesResponse], error)
-	// CreateSpace 在当前账号名下创建资料空间。
+	// CreateSpace creates a knowledge space owned by the current account.
 	CreateSpace(context.Context, *connect.Request[v1.CreateKnowledgeSpaceRequest]) (*connect.Response[v1.KnowledgeSpace], error)
-	// GetSpace 读取可访问的资料空间、正文和当前成员角色。
+	// GetSpace reads an accessible knowledge space, its content, and the current member role.
 	GetSpace(context.Context, *connect.Request[v1.KnowledgeSpaceKey]) (*connect.Response[v1.KnowledgeSpace], error)
-	// UpdateSpace 修改资料空间的名称、描述和 Markdown 正文。
+	// UpdateSpace changes a knowledge space's name, description, and Markdown content.
 	UpdateSpace(context.Context, *connect.Request[v1.UpdateKnowledgeSpaceRequest]) (*connect.Response[v1.KnowledgeSpace], error)
-	// DeleteSpace 将拥有的空间移入回收站。
+	// DeleteSpace moves an owned space to the trash.
 	DeleteSpace(context.Context, *connect.Request[v1.KnowledgeSpaceKey]) (*connect.Response[v1.KnowledgeEmpty], error)
-	// RestoreSpace 从回收站恢复拥有的空间。
+	// RestoreSpace restores an owned space from the trash.
 	RestoreSpace(context.Context, *connect.Request[v1.KnowledgeSpaceKey]) (*connect.Response[v1.KnowledgeEmpty], error)
-	// ListKnowledgeTrash 按删除时间分页列出有权限恢复的空间和页面。
+	// ListKnowledgeTrash paginates spaces and pages the account can restore, sorted by deletion time.
 	ListKnowledgeTrash(context.Context, *connect.Request[v1.ListKnowledgeTrashRequest]) (*connect.Response[v1.ListKnowledgeTrashResponse], error)
-	// PurgeKnowledgeTrash 永久删除拥有的回收站条目。省略页面 ID 时删除整个空间。
+	// PurgeKnowledgeTrash permanently deletes an owned trash entry. Omit the page ID to delete the entire space.
 	PurgeKnowledgeTrash(context.Context, *connect.Request[v1.KnowledgePageKey]) (*connect.Response[v1.KnowledgeEmpty], error)
-	// ClearKnowledgeTrash 永久清除当前账号拥有的可永久删除的空间和页面回收站条目。
+	// ClearKnowledgeTrash permanently deletes eligible trashed spaces and pages owned by the current account.
 	ClearKnowledgeTrash(context.Context, *connect.Request[v1.KnowledgeEmpty]) (*connect.Response[v1.KnowledgeEmpty], error)
-	// ListMembers 列出空间成员和待接受邀请。
+	// ListMembers lists space members and pending invitations.
 	ListMembers(context.Context, *connect.Request[v1.KnowledgeSpaceKey]) (*connect.Response[v1.ListKnowledgeMembersResponse], error)
-	// ListInvitations 列出当前账号收到的站内邀请。
+	// ListInvitations lists invitations received by the current account.
 	ListInvitations(context.Context, *connect.Request[v1.ListKnowledgeSpacesRequest]) (*connect.Response[v1.ListKnowledgeInvitationsResponse], error)
-	// InviteMember 按邮箱邀请已注册的账号。
+	// InviteMember invites a registered account by email.
 	InviteMember(context.Context, *connect.Request[v1.InviteKnowledgeMemberRequest]) (*connect.Response[v1.KnowledgeMember], error)
-	// RespondToInvite 接受或拒绝一份站内邀请。
+	// RespondToInvite accepts or declines an invitation.
 	RespondToInvite(context.Context, *connect.Request[v1.RespondToKnowledgeInviteRequest]) (*connect.Response[v1.KnowledgeEmpty], error)
-	// RemoveMember 移除成员并撤销空间访问权限。
+	// RemoveMember removes a member and revokes space access.
 	RemoveMember(context.Context, *connect.Request[v1.KnowledgeMemberKey]) (*connect.Response[v1.KnowledgeEmpty], error)
-	// UpdateMember 调整成员的编辑或阅读权限。
+	// UpdateMember changes a member's edit or read access.
 	UpdateMember(context.Context, *connect.Request[v1.UpdateKnowledgeMemberRequest]) (*connect.Response[v1.KnowledgeMember], error)
-	// ListPages 以游标分页列出某个父页面下的条目。
+	// ListPages lists entries under a parent page with cursor pagination.
 	ListPages(context.Context, *connect.Request[v1.ListKnowledgePagesRequest]) (*connect.Response[v1.ListKnowledgePagesResponse], error)
-	// SearchPages 检索账号有权限访问的页面。
+	// SearchPages searches pages the account can access.
 	SearchPages(context.Context, *connect.Request[v1.SearchKnowledgePagesRequest]) (*connect.Response[v1.SearchKnowledgePagesResponse], error)
-	// CreatePage 创建支持协作的 Markdown 页面。
+	// CreatePage creates a collaborative Markdown page.
 	CreatePage(context.Context, *connect.Request[v1.CreateKnowledgePageRequest]) (*connect.Response[v1.KnowledgePage], error)
-	// GetPage 读取有权限访问的 Markdown 页面和编辑状态。
+	// GetPage reads an accessible Markdown page and its editing state.
 	GetPage(context.Context, *connect.Request[v1.KnowledgePageKey]) (*connect.Response[v1.KnowledgePage], error)
-	// UpdatePage 修改页面标题、目录位置和检索元数据。
+	// UpdatePage changes a page's title, location in the page tree, and search metadata.
 	UpdatePage(context.Context, *connect.Request[v1.UpdateKnowledgePageRequest]) (*connect.Response[v1.KnowledgePage], error)
-	// DeletePage 将叶子页面移入回收站。
+	// DeletePage moves a leaf page to the trash.
 	DeletePage(context.Context, *connect.Request[v1.KnowledgePageKey]) (*connect.Response[v1.KnowledgeEmpty], error)
-	// RestorePage 将已删除页面恢复到目录。
+	// RestorePage restores a deleted page to the page tree.
 	RestorePage(context.Context, *connect.Request[v1.KnowledgePageKey]) (*connect.Response[v1.KnowledgeEmpty], error)
-	// ListAttachments 读取页面的附件列表。
+	// ListAttachments reads the page attachment list.
 	ListAttachments(context.Context, *connect.Request[v1.KnowledgePageKey]) (*connect.Response[v1.ListKnowledgeAttachmentsResponse], error)
-	// CopyAttachment 将账号资料库中的文件加入共享页面。
+	// CopyAttachment adds a file from the account library to a shared page.
 	CopyAttachment(context.Context, *connect.Request[v1.CopyKnowledgeAttachmentRequest]) (*connect.Response[v1.KnowledgeAttachment], error)
-	// ApplyPageSteps 校验并提交基于指定版本的幂等编辑步骤或 Markdown 原文。
+	// ApplyPageSteps validates and commits idempotent editing steps or raw Markdown against a base version.
 	ApplyPageSteps(context.Context, *connect.Request[v1.ApplyKnowledgePageStepsRequest]) (*connect.Response[v1.ApplyKnowledgePageStepsResponse], error)
-	// WatchPage 订阅页面协作状态。
+	// WatchPage subscribes to page collaboration state.
 	//
-	// 每个 WatchKnowledgePageResponse 帧包含编辑步骤、重置快照或在线光标。
+	// Each WatchKnowledgePageResponse frame carries editing steps, a reset snapshot, or online cursor positions.
 	WatchPage(context.Context, *connect.Request[v1.WatchKnowledgePageRequest], *connect.ServerStream[v1.WatchKnowledgePageResponse]) error
-	// UpdatePagePresence 更新在线标签页的协作光标。
+	// UpdatePagePresence updates the collaboration cursor for an active browser tab.
 	UpdatePagePresence(context.Context, *connect.Request[v1.UpdateKnowledgePagePresenceRequest]) (*connect.Response[v1.KnowledgeEmpty], error)
-	// OpenPageChat 是旧客户端兼容入口，按页面上下文元信息恢复或创建普通可见会话。
+	// OpenPageChat is a compatibility endpoint that resumes or creates a visible ordinary conversation using page context metadata.
 	//
 	// Deprecated: do not use.
 	OpenPageChat(context.Context, *connect.Request[v1.KnowledgePageKey]) (*connect.Response[v1.OpenKnowledgePageChatResponse], error)

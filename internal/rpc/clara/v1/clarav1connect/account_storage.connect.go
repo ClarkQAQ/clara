@@ -70,31 +70,31 @@ const (
 
 // AccountStorageServiceClient is a client for the clara.v1.AccountStorageService service.
 type AccountStorageServiceClient interface {
-	// ListStorageMembers 列出条目的成员和待接受邀请。
+	// ListStorageMembers lists the entry's members and pending invitations.
 	ListStorageMembers(context.Context, *connect.Request[v1.StorageEntryKey]) (*connect.Response[v1.ListStorageMembersResponse], error)
-	// InviteStorageMember 按邮箱邀请已有账号访问条目。
+	// InviteStorageMember invites an existing account by email.
 	InviteStorageMember(context.Context, *connect.Request[v1.InviteStorageMemberRequest]) (*connect.Response[v1.StorageMember], error)
-	// UpdateStorageMember 调整已有成员的访问权限。
+	// UpdateStorageMember changes an existing member's access.
 	UpdateStorageMember(context.Context, *connect.Request[v1.UpdateStorageMemberRequest]) (*connect.Response[v1.StorageMember], error)
-	// RemoveStorageMember 撤销成员的访问权限或移除待接受邀请。
+	// RemoveStorageMember revokes a member's access or removes a pending invitation.
 	RemoveStorageMember(context.Context, *connect.Request[v1.StorageMemberKey]) (*connect.Response[v1.StorageEmpty], error)
-	// ListStorageInvitations 列出登录账号尚未处理的存储条目邀请。
+	// ListStorageInvitations lists pending storage invitations for the signed-in account.
 	ListStorageInvitations(context.Context, *connect.Request[v1.StorageEmpty]) (*connect.Response[v1.ListStorageInvitationsResponse], error)
-	// RespondToStorageInvite 接受或拒绝存储条目邀请。
+	// RespondToStorageInvite accepts or declines a storage invitation.
 	RespondToStorageInvite(context.Context, *connect.Request[v1.RespondToStorageInviteRequest]) (*connect.Response[v1.StorageEmpty], error)
-	// ListSharedStorage 列出登录账号已接受的共享条目。
+	// ListSharedStorage lists the shared entries the signed-in account has accepted.
 	ListSharedStorage(context.Context, *connect.Request[v1.StorageEmpty]) (*connect.Response[v1.ListSharedStorageResponse], error)
-	// ListSharedStorageChildren 列出共享文件夹的直接子项。
+	// ListSharedStorageChildren lists direct children of a shared folder.
 	ListSharedStorageChildren(context.Context, *connect.Request[v1.SharedStoragePath]) (*connect.Response[v1.ListSharedStorageChildrenResponse], error)
-	// WatchStorageShares 订阅登录账号收到的共享和邀请变动。
+	// WatchStorageShares subscribes to updates to the signed-in account's incoming shares and invitations.
 	//
-	// 每帧 StorageShareActivity 给出当前共享游标。收到新游标后重新读取邀请和共享列表。
+	// Each StorageShareActivity frame carries the current sharing cursor. Reload the invitation and share lists after receiving a new cursor.
 	WatchStorageShares(context.Context, *connect.Request[v1.WatchStorageSharesRequest]) (*connect.ServerStreamForClient[v1.StorageShareActivity], error)
-	// WatchStorageEntry 订阅有权访问的文件或文件夹的变更。
+	// WatchStorageEntry subscribes to changes to an accessible file or folder.
 	//
-	// 每帧 StorageEntryChanges 包含有序变更，或要求客户端重新读取当前条目的重置信号。
+	// Each StorageEntryChanges frame carries ordered changes or a reset signal that instructs the client to reload the current entry.
 	WatchStorageEntry(context.Context, *connect.Request[v1.WatchStorageEntryRequest]) (*connect.ServerStreamForClient[v1.StorageEntryChanges], error)
-	// EnableSharedSkill 授权使用指定版本的共享技能。
+	// EnableSharedSkill authorizes use of a specific shared skill version.
 	EnableSharedSkill(context.Context, *connect.Request[v1.EnableSharedSkillRequest]) (*connect.Response[v1.StorageEmpty], error)
 }
 
@@ -250,31 +250,31 @@ func (c *accountStorageServiceClient) EnableSharedSkill(ctx context.Context, req
 
 // AccountStorageServiceHandler is an implementation of the clara.v1.AccountStorageService service.
 type AccountStorageServiceHandler interface {
-	// ListStorageMembers 列出条目的成员和待接受邀请。
+	// ListStorageMembers lists the entry's members and pending invitations.
 	ListStorageMembers(context.Context, *connect.Request[v1.StorageEntryKey]) (*connect.Response[v1.ListStorageMembersResponse], error)
-	// InviteStorageMember 按邮箱邀请已有账号访问条目。
+	// InviteStorageMember invites an existing account by email.
 	InviteStorageMember(context.Context, *connect.Request[v1.InviteStorageMemberRequest]) (*connect.Response[v1.StorageMember], error)
-	// UpdateStorageMember 调整已有成员的访问权限。
+	// UpdateStorageMember changes an existing member's access.
 	UpdateStorageMember(context.Context, *connect.Request[v1.UpdateStorageMemberRequest]) (*connect.Response[v1.StorageMember], error)
-	// RemoveStorageMember 撤销成员的访问权限或移除待接受邀请。
+	// RemoveStorageMember revokes a member's access or removes a pending invitation.
 	RemoveStorageMember(context.Context, *connect.Request[v1.StorageMemberKey]) (*connect.Response[v1.StorageEmpty], error)
-	// ListStorageInvitations 列出登录账号尚未处理的存储条目邀请。
+	// ListStorageInvitations lists pending storage invitations for the signed-in account.
 	ListStorageInvitations(context.Context, *connect.Request[v1.StorageEmpty]) (*connect.Response[v1.ListStorageInvitationsResponse], error)
-	// RespondToStorageInvite 接受或拒绝存储条目邀请。
+	// RespondToStorageInvite accepts or declines a storage invitation.
 	RespondToStorageInvite(context.Context, *connect.Request[v1.RespondToStorageInviteRequest]) (*connect.Response[v1.StorageEmpty], error)
-	// ListSharedStorage 列出登录账号已接受的共享条目。
+	// ListSharedStorage lists the shared entries the signed-in account has accepted.
 	ListSharedStorage(context.Context, *connect.Request[v1.StorageEmpty]) (*connect.Response[v1.ListSharedStorageResponse], error)
-	// ListSharedStorageChildren 列出共享文件夹的直接子项。
+	// ListSharedStorageChildren lists direct children of a shared folder.
 	ListSharedStorageChildren(context.Context, *connect.Request[v1.SharedStoragePath]) (*connect.Response[v1.ListSharedStorageChildrenResponse], error)
-	// WatchStorageShares 订阅登录账号收到的共享和邀请变动。
+	// WatchStorageShares subscribes to updates to the signed-in account's incoming shares and invitations.
 	//
-	// 每帧 StorageShareActivity 给出当前共享游标。收到新游标后重新读取邀请和共享列表。
+	// Each StorageShareActivity frame carries the current sharing cursor. Reload the invitation and share lists after receiving a new cursor.
 	WatchStorageShares(context.Context, *connect.Request[v1.WatchStorageSharesRequest], *connect.ServerStream[v1.StorageShareActivity]) error
-	// WatchStorageEntry 订阅有权访问的文件或文件夹的变更。
+	// WatchStorageEntry subscribes to changes to an accessible file or folder.
 	//
-	// 每帧 StorageEntryChanges 包含有序变更，或要求客户端重新读取当前条目的重置信号。
+	// Each StorageEntryChanges frame carries ordered changes or a reset signal that instructs the client to reload the current entry.
 	WatchStorageEntry(context.Context, *connect.Request[v1.WatchStorageEntryRequest], *connect.ServerStream[v1.StorageEntryChanges]) error
-	// EnableSharedSkill 授权使用指定版本的共享技能。
+	// EnableSharedSkill authorizes use of a specific shared skill version.
 	EnableSharedSkill(context.Context, *connect.Request[v1.EnableSharedSkillRequest]) (*connect.Response[v1.StorageEmpty], error)
 }
 

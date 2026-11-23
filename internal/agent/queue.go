@@ -2,6 +2,7 @@ package agent
 
 import (
 	"bytes"
+	"clara-cloud/internal/apperror"
 	"context"
 	"crypto/sha256"
 	"encoding/json"
@@ -27,8 +28,8 @@ import (
 	"clara-code/pkg/util/id"
 )
 
-var ErrQueueChanged = errors.New("队列已发生变化，请重新确认")
-var ErrQueuePaused = errors.New("队列已暂停，请选择保留或清空队列后发送")
+var ErrQueueChanged = apperror.New("queue_changed", "The queue changed. Confirm it again.")
+var ErrQueuePaused = apperror.New("queue_paused", "The queue is paused. Keep or clear it before sending.")
 
 type ComposerSkill struct {
 	Name string `json:"name"`
@@ -241,8 +242,12 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 			name = delegator.Edges.Conversation.Title
 			existing, err := tx.Delegation.Get(ctx, source.ID())
 			if err == nil {
-				if existing.RequestHash != dispatchHash(conversation, raw, source.Approve) {
-					return fmt.Errorf("%w: 同一委派调用不能修改参数", ErrInvalid)
+				matches := existing.RequestHash == dispatchHash(conversation, raw, source.Approve)
+				if !matches && source.Approve && in.Text == defaultApprovalText {
+					matches = existing.RequestHash == legacyApprovalDispatchHash(conversation, in)
+				}
+				if !matches {
+					return apperror.Wrap(ErrInvalid, "delegation_arguments_changed", "A delegation cannot reuse a call ID with different arguments", nil)
 				}
 				result.MessageID, result.TurnID, result.Status = existing.MessageID, existing.TurnID, existing.Status
 				if result.Status == "pending" {
@@ -422,7 +427,7 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 				return ErrQueueChanged
 			}
 			if queueAction == "clear" {
-				if err := cancelDelegations(ctx, s.DB, tx, conversation, "", "排队消息已清空"); err != nil {
+				if err := cancelDelegations(ctx, s.DB, tx, conversation, "", storedStatus("delegation_queue_cleared", "Queued messages were cleared.")); err != nil {
 					return err
 				}
 				if err := removeSubmissions(ctx, tx, conversation, ""); err != nil {
@@ -834,7 +839,7 @@ func (s *Service) ChangeQueue(ctx context.Context, account, conversation, messag
 				return ErrQueueChanged
 			}
 			if action == "withdraw" && item.Role == "clara" {
-				return fmt.Errorf("%w: 个人 Agent 的消息只能取消或引导，不能转为用户草稿", ErrInvalid)
+				return apperror.Wrap(ErrInvalid, "queue_personal_agent_draft_invalid", "Personal Agent messages can only be canceled or used to steer a run", nil)
 			}
 			if action == "steer" {
 				if err := s.canSubmit(ctx, tx, account, conversation); err != nil {
@@ -861,7 +866,7 @@ func (s *Service) ChangeQueue(ctx context.Context, account, conversation, messag
 					return err
 				}
 			} else {
-				if err := cancelDelegations(ctx, s.DB, tx, conversation, message, "排队消息已取消"); err != nil {
+				if err := cancelDelegations(ctx, s.DB, tx, conversation, message, storedStatus("delegation_queue_cancelled", "The queued message was canceled.")); err != nil {
 					return err
 				}
 				if err := removeSubmissions(ctx, tx, conversation, message); err != nil {

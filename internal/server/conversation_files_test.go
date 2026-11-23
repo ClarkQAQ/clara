@@ -19,7 +19,7 @@ func TestConversationFileTransferAndDeletePreference(t *testing.T) {
 	ctx, app := t.Context(), fixture.app
 	app.Auth.Config.SecretsConfigKey = base64.StdEncoding.EncodeToString(make([]byte, 32))
 	app.Agents = agent.New(app.Auth.DB, app.Blobs, nil, nil, 1, app.Log)
-	chat, err := app.Agents.Create(ctx, "one", "文件测试", false)
+	chat, err := app.Agents.Create(ctx, "one", "\u6587\u4ef6\u6d4b\u8bd5", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +77,7 @@ func TestConversationFileTransferAndDeletePreference(t *testing.T) {
 		t.Fatalf("delete preference = %v, %v", prefs, err)
 	}
 	trash, err := app.ListTrash(ctx, wikiRequest(fixture, "one", &v1.ListTrashRequest{}))
-	if err != nil || len(trash.Msg.Items) != 1 || trash.Msg.Items[0].Path != "/对话/test.txt" {
+	if err != nil || len(trash.Msg.Items) != 1 || trash.Msg.Items[0].Path != "/Conversations/test.txt" || !trash.Msg.Items[0].ConversationFile {
 		t.Fatalf("conversation recycle bin = %v, %v", trash, err)
 	}
 	if _, err := app.RestoreTrash(ctx, wikiRequest(fixture, "one", &v1.RestoreTrashRequest{Id: trash.Msg.Items[0].Id})); err != nil {
@@ -86,7 +86,7 @@ func TestConversationFileTransferAndDeletePreference(t *testing.T) {
 	list(1)
 	fixture.request(t, "", http.MethodGet, transfer.URL, nil, http.StatusOK)
 
-	retained, err := app.Agents.Create(ctx, "one", "保留文件", false)
+	retained, err := app.Agents.Create(ctx, "one", "\u4fdd\u7559\u6587\u4ef6", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,7 +102,7 @@ func TestConversationFileTransferAndDeletePreference(t *testing.T) {
 	if err != nil || !prefs.Msg.GetPreferences().GetDeleteConversationFiles() {
 		t.Fatalf("legacy delete changed the remembered choice: %v, %v", prefs, err)
 	}
-	unchecked, err := app.Agents.Create(ctx, "one", "取消勾选", false)
+	unchecked, err := app.Agents.Create(ctx, "one", "\u53d6\u6d88\u52fe\u9009", false)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { Check, ChevronDown, Search } from 'lucide-react'
+import { errorMessage } from './errors'
 
 export type DropdownOption = {value:string;label:string;candidate?:number;keyId?:string}
 export type LoadOptions = (search:string,offset:number,signal:AbortSignal)=>Promise<{
@@ -31,7 +32,7 @@ export function useDropdownOptions(open:boolean,query:string,sourceKey:string,lo
       })
     } catch(reason) {
       if(!controller.signal.aborted)setState(previous=>({key,options:previous?.key===key?previous.options:[],
-        next:offset,error:reason instanceof Error?reason.message:'读取选项失败',busy:false}))
+        next:offset,error:errorMessage(reason),busy:false}))
     } finally {
       if(request.current===controller)request.current=null
     }

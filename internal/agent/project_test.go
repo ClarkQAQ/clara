@@ -218,12 +218,7 @@ func TestProjectBoundaryRebuildsWorkingContext(t *testing.T) {
 	if err := s.DB.Run.UpdateOneID("unknown-turn").SetAcknowledged(false).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.DB.Write(ctx, func(tx *ent.Tx) error {
-		if err := tx.Conversation.UpdateOneID(chat.ID).SetGroupID(project.ID).Exec(ctx); err != nil {
-			return err
-		}
-		return s.RebaseProjectContext(ctx, tx, chat.ID, project)
-	}); err != nil {
+	if _, err := s.MoveProjectConversation(ctx, "one", chat.ID, project.ID, nil, SidebarOrder{}); err != nil {
 		t.Fatal(err)
 	}
 	working, err := s.DB.AgentContext.Query().Where(agentcontext.ConversationIDEQ(chat.ID)).Only(ctx)

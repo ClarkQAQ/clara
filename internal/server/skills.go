@@ -120,9 +120,9 @@ func (s *Server) streamSkills(ctx context.Context, account string, emit func([]*
 		}
 		readSkillHeader(body, definition)
 		if definition.Description == "" {
-			definition.Description = "共享技能"
+			definition.Description = "Shared skill"
 		} else {
-			definition.Description += " · 共享技能"
+			definition.Description += " (shared skill)"
 		}
 		if err := add(definition); err != nil {
 			return err

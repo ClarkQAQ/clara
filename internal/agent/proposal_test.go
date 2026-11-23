@@ -13,16 +13,16 @@ import (
 )
 
 func TestParseProposal(t *testing.T) {
-	const block = "<proposed_plan>\n# 实施\n</proposed_plan>"
-	proposal, ok := ParseProposal("前言\n\n" + block + "\n\n后记")
-	if !ok || proposal != (Proposal{Before: "前言", Markdown: "# 实施", After: "后记"}) {
+	const block = "<proposed_plan>\n# \u5b9e\u65bd\n</proposed_plan>"
+	proposal, ok := ParseProposal("\u524d\u8a00\n\n" + block + "\n\n\u540e\u8bb0")
+	if !ok || proposal != (Proposal{Before: "\u524d\u8a00", Markdown: "# \u5b9e\u65bd", After: "\u540e\u8bb0"}) {
 		t.Fatalf("unexpected proposal: %#v (%t)", proposal, ok)
 	}
 	for _, text := range []string{
 		"```md\n" + block + "\n```",
 		"~~~md\n" + block + "\n~~~",
-		"    <proposed_plan>\n# 实施\n    </proposed_plan>",
-		"<proposed_plan>\n# 实施",
+		"    <proposed_plan>\n# \u5b9e\u65bd\n    </proposed_plan>",
+		"<proposed_plan>\n# \u5b9e\u65bd",
 		block + "\n" + block,
 		"<proposed_plan>\n\n</proposed_plan>",
 	} {
@@ -35,18 +35,18 @@ func TestParseProposal(t *testing.T) {
 func TestApprovePlanTransaction(t *testing.T) {
 	ctx := context.Background()
 	s := testService(t)
-	chat, err := s.Create(ctx, "one", "计划", false)
+	chat, err := s.Create(ctx, "one", "\u8ba1\u5212", false)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := s.SetPlanMode(ctx, "one", chat.ID, true); err != nil {
 		t.Fatal(err)
 	}
-	const tail = "完整计划的最后一行"
-	markdown := "# 完整计划\n" + strings.Repeat("步骤\n", 1000) + tail
+	const tail = "\u5b8c\u6574\u8ba1\u5212\u7684\u6700\u540e\u4e00\u884c"
+	markdown := "# \u5b8c\u6574\u8ba1\u5212\n" + strings.Repeat("\u6b65\u9aa4\n", 1000) + tail
 	makePlan := func(request string) string {
 		t.Helper()
-		turn, err := s.Send(ctx, "one", chat.ID, "制定计划", "", request, "user")
+		turn, err := s.Send(ctx, "one", chat.ID, "\u5236\u5b9a\u8ba1\u5212", "", request, "user")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -72,11 +72,11 @@ func TestApprovePlanTransaction(t *testing.T) {
 		t.Fatal("another account approved a plan")
 	}
 	s.QuotaConcurrentTurns = 1
-	other, err := s.Create(ctx, "one", "占用配额", false)
+	other, err := s.Create(ctx, "one", "\u5360\u7528\u914d\u989d", false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Send(ctx, "one", other.ID, "排队", "", "", "user"); err != nil {
+	if _, err := s.Send(ctx, "one", other.ID, "\u6392\u961f", "", "", "user"); err != nil {
 		t.Fatal(err)
 	}
 	selection := &ModelSelection{Alias: "implementation", Effort: "max"}
@@ -92,9 +92,10 @@ func TestApprovePlanTransaction(t *testing.T) {
 	}
 	var group sync.WaitGroup
 	ids := make(chan string, 6)
+	const approvalText = "\u662f\u7684\uff0c\u5b9e\u65bd\u6b64\u8ba1\u5212"
 	for range cap(ids) {
 		group.Go(func() {
-			id, err := s.ApprovePlan(ctx, "one", chat.ID, latest, selection)
+			id, err := s.ApprovePlanWithDisplayText(ctx, "one", chat.ID, latest, approvalText, selection)
 			if err != nil {
 				t.Error(err)
 			}
@@ -114,6 +115,13 @@ func TestApprovePlanTransaction(t *testing.T) {
 		t.Fatalf("approved turn: %+v, %v", current, err)
 	}
 	countTest(t, 1, s.DB.Message.Query().Where(message.ReplyToEQ(latest)))
+	approval, err := s.DB.Message.Query().Where(message.ReplyToEQ(latest)).Only(ctx)
+	if err != nil || approval.Body != approvalText {
+		t.Fatalf("displayed approval: %+v, %v", approval, err)
+	}
+	if retry, err := s.ApprovePlan(ctx, "one", chat.ID, latest, selection); err != nil || retry != turn {
+		t.Fatalf("approval retry: %q, %v", retry, err)
+	}
 	j := job{turn: turn, account: "one", conversation: chat.ID, kind: "ordinary"}
 	state, err := s.begin(ctx, j)
 	if err != nil {
@@ -124,7 +132,7 @@ func TestApprovePlanTransaction(t *testing.T) {
 		t.Fatalf("execution input: %v (%d)", err, len(input))
 	}
 	body, ok := model.AsMessagePart[model.TextPart](input[0].Content[0])
-	if !ok || !strings.Contains(body.Text, markdown) {
+	if !ok || !strings.Contains(body.Text, approvedPlanInstruction+markdown) || strings.Contains(body.Text, approvalText) {
 		t.Fatal("execution did not receive the complete approved plan")
 	}
 }
@@ -132,7 +140,7 @@ func TestApprovePlanTransaction(t *testing.T) {
 func TestBranchAtReplyWithAndWithoutCheckpoint(t *testing.T) {
 	ctx := context.Background()
 	s := testService(t)
-	chat, err := s.Create(ctx, "one", "源会话", false)
+	chat, err := s.Create(ctx, "one", "\u6e90\u4f1a\u8bdd", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -147,8 +155,8 @@ func TestBranchAtReplyWithAndWithoutCheckpoint(t *testing.T) {
 		}
 		return turn
 	}
-	first := send("保留这一轮")
-	second := send("排除后续内容")
+	first := send("\u4fdd\u7559\u8fd9\u4e00\u8f6e")
+	second := send("\u6392\u9664\u540e\u7eed\u5185\u5bb9")
 	if _, err := s.Branch(ctx, "two", chat.ID, "", first+":answer"); err == nil {
 		t.Fatal("another account created a branch")
 	}
@@ -173,13 +181,17 @@ func TestBranchAtReplyWithAndWithoutCheckpoint(t *testing.T) {
 				branch.BranchAfterMessageSequence, chat.ID, chat.Title, sequence)
 		}
 		seed := string(branch.Seed)
-		if !strings.Contains(seed, "保留这一轮") || strings.Contains(seed, "排除后续内容") {
+		if !strings.Contains(seed, "\u4fdd\u7559\u8fd9\u4e00\u8f6e") || strings.Contains(seed, "\u6392\u9664\u540e\u7eed\u5185\u5bb9") {
 			t.Fatalf("invalid branch history: %s", seed)
 		}
 	}
-	whole, err := s.Branch(ctx, "one", chat.ID, "", "")
+	const prefix = "\u5206\u652f · "
+	whole, err := s.BranchWithTitlePrefix(ctx, "one", chat.ID, "", "", prefix)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if whole.Title != prefix+chat.Title {
+		t.Fatalf("branch title = %q, want %q", whole.Title, prefix+chat.Title)
 	}
 	lastMessage, err := s.DB.Message.Query().Where(message.IDEQ(whole.BranchAfterMessageSequence),
 		message.ConversationIDEQ(whole.ID)).Select(message.FieldKey).String(ctx)
@@ -191,7 +203,7 @@ func TestBranchAtReplyWithAndWithoutCheckpoint(t *testing.T) {
 func TestEmptyBranchRetainsOriginAfterSourceDeletion(t *testing.T) {
 	ctx := t.Context()
 	s := testService(t)
-	source, err := s.Create(ctx, "one", "空会话", false)
+	source, err := s.Create(ctx, "one", "\u7a7a\u4f1a\u8bdd", false)
 	if err != nil {
 		t.Fatal(err)
 	}

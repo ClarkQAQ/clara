@@ -20,27 +20,27 @@ func TestSynchronousQuestionSuspendsAndRestoresToolResult(t *testing.T) {
 	if err := s.SetPlanMode(ctx, "one", chat.ID, true); err != nil {
 		t.Fatal(err)
 	}
-	submitTest(t, s, chat.ID, "询问后继续", "steer")
+	submitTest(t, s, chat.ID, "\u8be2\u95ee\u540e\u7ee7\u7eed", "steer")
 	j := nextJob(t, s, chat.ID)
 	language := &capturedPromptModel{reply: func(_ context.Context, call model.Call, step int) (model.StreamResponse, error) {
 		if step == 1 {
 			return residentPartsStream(
-				model.StreamPart{Type: model.StreamPartTypeToolCall, ID: "sync-question", ToolCallName: questionToolName, ToolCallInput: `{"questions":[{"id":"choice","text":"选择","options":["一","二"]},{"id":"text","text":"为什么？"}]}`},
-				model.StreamPart{Type: model.StreamPartTypeToolCall, ID: "not-dispatched", ToolCallName: questionToolName, ToolCallInput: `{"questions":[{"id":"later","text":"另一组问题"}]}`},
+				model.StreamPart{Type: model.StreamPartTypeToolCall, ID: "sync-question", ToolCallName: questionToolName, ToolCallInput: "{\"questions\":[{\"id\":\"choice\",\"text\":\"\u9009\u62e9\",\"options\":[\"\u4e00\",\"\u4e8c\"]},{\"id\":\"text\",\"text\":\"\u4e3a\u4ec0\u4e48\uff1f\"}]}"},
+				model.StreamPart{Type: model.StreamPartTypeToolCall, ID: "not-dispatched", ToolCallName: questionToolName, ToolCallInput: "{\"questions\":[{\"id\":\"later\",\"text\":\"\u53e6\u4e00\u7ec4\u95ee\u9898\"}]}"},
 				model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls, Usage: model.Usage{TotalTokens: 5}},
 			), nil
 		}
 		results := questionTestResults(call)
-		if result, ok := results["sync-question"].(model.ToolResultOutputContentText); !ok || result.Text != `{"choice":" 自定义答案 "}` {
+		if result, ok := results["sync-question"].(model.ToolResultOutputContentText); !ok || result.Text != "{\"choice\":\" \u81ea\u5b9a\u4e49\u7b54\u6848 \"}" {
 			t.Errorf("recovered synchronous result = %v", results["sync-question"])
 		}
 		if _, ok := results["not-dispatched"].(model.ToolResultOutputContentError); !ok {
 			t.Errorf("undispatched tool result = %v", results["not-dispatched"])
 		}
-		if strings.Contains(promptLayerText(call, model.MessageRoleUser), "自定义答案") {
+		if strings.Contains(promptLayerText(call, model.MessageRoleUser), "\u81ea\u5b9a\u4e49\u7b54\u6848") {
 			t.Error("synchronous answer was also sent as a user message")
 		}
-		return residentTextStream("已收到"), nil
+		return residentTextStream("\u5df2\u6536\u5230"), nil
 	}}
 	s.Model = language
 	if err := s.run(ctx, j); err != nil {
@@ -61,7 +61,7 @@ func TestSynchronousQuestionSuspendsAndRestoresToolResult(t *testing.T) {
 		t.Fatalf("suspended run restarted without an answer: %v", err)
 	}
 	sequence := pending[0].ID
-	answers := map[string]string{"choice": " 自定义答案 "}
+	answers := map[string]string{"choice": " \u81ea\u5b9a\u4e49\u7b54\u6848 "}
 	options := QuestionAnswerOptions{SkippedIDs: []string{"text"}}
 	if err := restarted.Answer(ctx, "one", chat.ID, j.turn, sequence, answers, options); err != nil {
 		t.Fatal(err)
@@ -91,9 +91,9 @@ func TestQuestionToolRequiresPlanForSynchronousWait(t *testing.T) {
 	j := job{kind: "ordinary"}
 	ask := s.questionTool(ctx, j, &model.Usage{})
 	for _, input := range []string{
-		`{"questions":[{"id":"text","text":"问题"}]}`,
-		`{"timeout_ms":0,"questions":[{"id":"text","text":"问题"}]}`,
-		`{"timeout_ms":-1,"questions":[{"id":"text","text":"问题"}]}`,
+		"{\"questions\":[{\"id\":\"text\",\"text\":\"\u95ee\u9898\"}]}",
+		"{\"timeout_ms\":0,\"questions\":[{\"id\":\"text\",\"text\":\"\u95ee\u9898\"}]}",
+		"{\"timeout_ms\":-1,\"questions\":[{\"id\":\"text\",\"text\":\"\u95ee\u9898\"}]}",
 	} {
 		result, err := ask.Run(ctx, model.ToolCall{ID: "question", Name: questionToolName, Input: input})
 		if err != nil || !result.IsError {
@@ -128,23 +128,23 @@ func TestAsyncQuestionContinuesWithUserMessageAfterEarlyAnswer(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
 	defer cancel()
 	chat := ordinaryTest(t, s)
-	submitTest(t, s, chat.ID, "发出异步问题", "steer")
+	submitTest(t, s, chat.ID, "\u53d1\u51fa\u5f02\u6b65\u95ee\u9898", "steer")
 	j := nextJob(t, s, chat.ID)
 	language := &capturedPromptModel{reply: func(_ context.Context, call model.Call, step int) (model.StreamResponse, error) {
 		if step == 1 {
 			return residentPartsStream(
-				model.StreamPart{Type: model.StreamPartTypeToolCall, ID: "async-question", ToolCallName: questionToolName, ToolCallInput: `{"timeout_ms":60000,"questions":[{"id":"text","text":"你想做什么？"}]}`},
+				model.StreamPart{Type: model.StreamPartTypeToolCall, ID: "async-question", ToolCallName: questionToolName, ToolCallInput: "{\"timeout_ms\":60000,\"questions\":[{\"id\":\"text\",\"text\":\"\u4f60\u60f3\u505a\u4ec0\u4e48\uff1f\"}]}"},
 				model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls},
 			), nil
 		}
 		result, ok := questionTestResults(call)["async-question"].(model.ToolResultOutputContentText)
-		if !ok || !strings.Contains(result.Text, `"status":"posted"`) || strings.Contains(result.Text, "去散步") {
+		if !ok || !strings.Contains(result.Text, `"status":"posted"`) || strings.Contains(result.Text, "\u53bb\u6563\u6b65") {
 			t.Errorf("async tool receipt = %v", result)
 		}
-		if !strings.Contains(promptLayerText(call, model.MessageRoleUser), "你想做什么？\n\n去散步") {
+		if !strings.Contains(promptLayerText(call, model.MessageRoleUser), "\u4f60\u60f3\u505a\u4ec0\u4e48\uff1f\n\n\u53bb\u6563\u6b65") {
 			t.Error("early answer did not reach the model as quoted user text")
 		}
-		return residentTextStream("已收到异步答案"), nil
+		return residentTextStream("\u5df2\u6536\u5230\u5f02\u6b65\u7b54\u6848"), nil
 	}}
 	s.Model = language
 	done := make(chan error, 1)
@@ -160,7 +160,7 @@ func TestAsyncQuestionContinuesWithUserMessageAfterEarlyAnswer(t *testing.T) {
 			if pending[0].Kind != "question.async" {
 				t.Fatalf("unexpected pending question: %+v", pending)
 			}
-			if err := s.Answer(ctx, "one", chat.ID, j.turn, pending[0].ID, map[string]string{"text": "去散步"}); err != nil {
+			if err := s.Answer(ctx, "one", chat.ID, j.turn, pending[0].ID, map[string]string{"text": "\u53bb\u6563\u6b65"}); err != nil {
 				t.Fatal(err)
 			}
 			break
@@ -184,7 +184,7 @@ func TestAsyncQuestionContinuesWithUserMessageAfterEarlyAnswer(t *testing.T) {
 func TestAsyncQuestionRecoveryUsesStoredDeadline(t *testing.T) {
 	s := testService(t)
 	chat := ordinaryTest(t, s)
-	submitTest(t, s, chat.ID, "恢复异步问题", "steer")
+	submitTest(t, s, chat.ID, "\u6062\u590d\u5f02\u6b65\u95ee\u9898", "steer")
 	j := nextJob(t, s, chat.ID)
 
 	initial, cancelInitial := context.WithCancel(t.Context())
@@ -194,7 +194,7 @@ func TestAsyncQuestionRecoveryUsesStoredDeadline(t *testing.T) {
 			t.Error("initial run made an unexpected model call")
 		}
 		return residentPartsStream(
-			model.StreamPart{Type: model.StreamPartTypeToolCall, ID: "async-restart", ToolCallName: questionToolName, ToolCallInput: `{"timeout_ms":60000,"questions":[{"id":"text","text":"待回答的问题"}]}`},
+			model.StreamPart{Type: model.StreamPartTypeToolCall, ID: "async-restart", ToolCallName: questionToolName, ToolCallInput: "{\"timeout_ms\":60000,\"questions\":[{\"id\":\"text\",\"text\":\"\u5f85\u56de\u7b54\u7684\u95ee\u9898\"}]}"},
 			model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls},
 		), nil
 	}}
@@ -242,7 +242,7 @@ func TestAsyncQuestionRecoveryUsesStoredDeadline(t *testing.T) {
 		if !ok || !strings.Contains(result.Text, `"status":"posted"`) {
 			t.Errorf("recovered async tool receipt = %v", result)
 		}
-		return residentTextStream("可以继续"), nil
+		return residentTextStream("\u53ef\u4ee5\u7ee7\u7eed"), nil
 	}}
 	restarted := New(s.DB, s.Blobs, s.Devices, language, s.MaxTurns, s.Log)
 	if err := restarted.run(ctx, j); err != nil {
@@ -252,7 +252,7 @@ func TestAsyncQuestionRecoveryUsesStoredDeadline(t *testing.T) {
 	if err != nil || len(pending) != 1 || pending[0].ID != sequence || now() < deadline {
 		t.Fatalf("expired async question was not retained: %v, %v", pending, err)
 	}
-	if err := s.Answer(ctx, "one", chat.ID, j.turn, sequence, map[string]string{"text": "迟到的答案"}); err != nil {
+	if err := s.Answer(ctx, "one", chat.ID, j.turn, sequence, map[string]string{"text": "\u8fdf\u5230\u7684\u7b54\u6848"}); err != nil {
 		t.Fatal(err)
 	}
 }

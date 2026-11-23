@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"clara-cloud/ent/run"
+	"clara-cloud/internal/apperror"
 	"clara-code/pkg/model"
 )
 
@@ -20,11 +21,11 @@ func TestRunPersistsSafeFailureDetails(t *testing.T) {
 	ctx := t.Context()
 	s := testService(t)
 	s.Model = runErrorModel{}
-	chat, err := s.Create(ctx, "one", "执行失败", false)
+	chat, err := s.Create(ctx, "one", "\u6267\u884c\u5931\u8d25", false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	turn, err := s.Send(ctx, "one", chat.ID, "执行", "", "", "user")
+	turn, err := s.Send(ctx, "one", chat.ID, "\u6267\u884c", "", "", "user")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -35,8 +36,9 @@ func TestRunPersistsSafeFailureDetails(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if current.State != run.StateFailed || !strings.Contains(current.Error, "upstream_rate_limit · HTTP 429") ||
-		!strings.Contains(current.Error, turn) || strings.Contains(current.Error, "fixture private") {
+	summary, detail := apperror.Decode(current.Error)
+	if current.State != run.StateFailed || detail.Reason != "upstream_rate_limit" || detail.UpstreamHTTPStatus != 429 ||
+		!strings.Contains(summary, turn) || strings.Contains(current.Error, "fixture private") {
 		t.Fatalf("unexpected failure %s: %q", current.State, current.Error)
 	}
 }
@@ -47,11 +49,13 @@ func TestRunUnknownFailureOmitsInternalDetails(t *testing.T) {
 		err  error
 		want string
 	}{
-		{err: errors.New(private), want: "运行未完成"},
+		{err: errors.New(private), want: "run_failed"},
 		{err: &checkpointError{cause: errors.New(private)}, want: "checkpoint_write_failed"},
 		{err: &checkpointError{cause: errAgentContextLimit}, want: "agent_context_limit"},
 	} {
-		if got := runFailureDetail(turn, tc.err); !strings.Contains(got, tc.want) || !strings.Contains(got, turn) || strings.Contains(got, private) {
+		got := runFailureDetail(turn, tc.err)
+		summary, detail := apperror.Decode(got)
+		if detail.Reason != tc.want || !strings.Contains(summary, turn) || strings.Contains(got, private) {
 			t.Errorf("unexpected failure detail %q, want %q and run ID", got, tc.want)
 		}
 	}

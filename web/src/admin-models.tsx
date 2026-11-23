@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowDown } from 'lucide-react'
 import { api } from './api'
 import { useErrorReporter } from './error-provider'
-import { isFormError } from './errors'
+import { DisplayError, isFormError } from './errors'
 import { ModelPriceEditor } from './admin-model-pricing'
 import { createModelPriceDraft, modelPriceInput } from './admin-model-pricing-values'
 import { ChipSelect, RoundedTextarea, Switch } from './form-controls'
@@ -11,7 +11,7 @@ import { CredentialLine, type CredentialDraft } from './credential-line'
 import { ArrowUpIcon, DownloadIcon, PlusIcon, TrashIcon } from './openai-icons'
 import { defaultEffortLabel, effortOrder } from './reasoning'
 import { DataTable, EditDialog, field, message, PanelStatus, usePanel } from './panels'
-import type { ManagedModel, ModelCandidate, ModelChannel } from './rpc/clara/v1/models_pb'
+import type { ManagedModel, ModelCandidate, ModelChannel, RoutingOption } from './rpc/clara/v1/models_pb'
 
 const protocols=[['responses','Responses'],['completions','Chat Completions']] as const
 const protocolOptions=protocols.map(([value,label])=>({value,label}))
@@ -20,7 +20,19 @@ let rowSequence=0
 const rowID=()=>String(++rowSequence)
 const pageSize=30
 function routingOptions(kind:string,id='',excluded:string[]=[]):LoadOptions {
-  return (search,offset,signal)=>api.listRoutingOptions({kind,id,search,offset,limit:pageSize,excluded},{signal})
+  return async (search,offset,signal)=>{
+    const result = await api.listRoutingOptions({kind,id,search,offset,limit:pageSize,excluded},{signal})
+    return {...result, options:result.options.map(option=>({...option,label:routingOptionLabel(option)}))}
+  }
+}
+
+function routingOptionLabel(option: RoutingOption) {
+  switch (option.labelKind) {
+    case 'all_enabled_keys': return '全部启用密钥'
+    case 'no_key_required': return '无需密钥'
+    case 'disabled_channel': return `${option.channelName}（停用）`
+    default: return option.label
+  }
 }
 
 
@@ -92,8 +104,8 @@ function ChannelEditor({value,close,refresh}: {value?:ModelChannel;close:()=>voi
     }
   }
   return <EditDialog className="model-editor" title={value?'编辑模型渠道':'新建模型渠道'} close={close} save={async data=>{
-    if (!selectedProtocols.length) throw new Error('至少选择一种上游协议')
-    if (!models.length) throw new Error('至少选择一个可用上游模型')
+    if (!selectedProtocols.length) throw new DisplayError('至少选择一种上游协议')
+    if (!models.length) throw new DisplayError('至少选择一个可用上游模型')
     await api.putModelChannel({channel:draft(data)})
     await refresh()
   }}>
@@ -216,8 +228,8 @@ function ModelEditor({value,currency,close,refresh}: {value?:ManagedModel;curren
     setCandidates(list=>list.map(item=>item.row===row?{...item,...change}:item))
   }
   return <EditDialog className="model-editor" title={value?'编辑模型':'新建模型'} close={close} save={async data=>{
-    if (!modalities.length) throw new Error('至少选择一种输入模态')
-    if(candidates.some(item=>!item.channelId || !item.upstreamModel)) throw new Error('请为每个候选选择渠道和模型')
+    if (!modalities.length) throw new DisplayError('至少选择一种输入模态')
+    if(candidates.some(item=>!item.channelId || !item.upstreamModel)) throw new DisplayError('请为每个候选选择渠道和模型')
     const active=Math.max(0,candidates.findIndex(item=>item.row===originalActive?.row))
     const target=candidates[active]
     const same=target?.channelId===originalActive?.channelId && target?.upstreamModel===originalActive?.upstreamModel && target?.keyId===originalActive?.keyId

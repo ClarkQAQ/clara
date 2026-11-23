@@ -42,6 +42,8 @@ func (Account) Edges() []ent.Edge {
 		edge.To("billing_charges", BillingCharge.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("billing_reservations", BillingReservation.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("billing_subscriptions", BillingSubscription.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("calendar_entries", CalendarEntry.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("calendar_operations", CalendarOperation.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("channel_bindings", ChannelBinding.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("channel_pairings", ChannelPairing.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("conversation_create_requests", ConversationCreateRequest.Type).Annotations(entsql.OnDelete(entsql.Cascade)),

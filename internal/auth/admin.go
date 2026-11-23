@@ -2,7 +2,6 @@ package auth
 
 import (
 	"context"
-	"errors"
 	"strings"
 	"time"
 	"unicode"
@@ -16,6 +15,7 @@ import (
 	"clara-cloud/ent/run"
 	"clara-cloud/ent/session"
 	"clara-cloud/ent/wikispace"
+	"clara-cloud/internal/apperror"
 	"clara-cloud/internal/audit"
 	"clara-cloud/internal/db/entstore"
 )
@@ -242,11 +242,11 @@ func entAdminSession(ctx context.Context, tx *ent.Tx, tokenDigest string, now in
 	return audit.Actor{Origin: row.OriginID, Identity: row.AccountID}, row.ExpiresAt, nil
 }
 
-var ErrProtected = errors.New("无法更改当前账号或最后一个启用的管理员")
-var ErrOwnsKnowledgeSpace = errors.New("请先处理该账号名下的资料空间")
-var ErrInactive = errors.New("目标账号已停用")
-var ErrDisplayName = errors.New("显示名最多 80 个字符，且不能包含控制字符")
-var ErrBusy = errors.New("账号还有排队或进行中的任务或模型请求")
+var ErrProtected = apperror.New("account_protected", "The current account or last active administrator cannot be changed")
+var ErrOwnsKnowledgeSpace = apperror.New("account_owns_knowledge_space", "Transfer or remove the knowledge spaces owned by this account first")
+var ErrInactive = apperror.New("account_inactive", "The target account is disabled")
+var ErrDisplayName = apperror.New("display_name_invalid", "The display name must contain at most 80 characters and no control characters")
+var ErrBusy = apperror.New("account_busy", "The account has queued or active tasks or model requests")
 
 type Edit struct {
 	ID, Email, Password string

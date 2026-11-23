@@ -2,9 +2,9 @@ package agent
 
 import (
 	"bytes"
+	"clara-cloud/internal/apperror"
 	"context"
 	"encoding/json"
-	"fmt"
 
 	"clara-cloud/ent"
 )
@@ -20,7 +20,7 @@ func normalizeConversationMeta(raw json.RawMessage) (json.RawMessage, error) {
 	}
 	var object map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &object); err != nil || object == nil {
-		return nil, fmt.Errorf("%w: 会话元信息必须是 JSON 对象", ErrInvalid)
+		return nil, apperror.Wrap(ErrInvalid, "conversation_metadata_invalid", "Conversation metadata must be a JSON object", nil)
 	}
 	return json.Marshal(object)
 }
@@ -124,14 +124,14 @@ func ConversationKnowledgeContext(chat *ent.Conversation) (*KnowledgeReference, 
 		Kind string `json:"kind"`
 	}
 	if err := json.Unmarshal(object.Context, &value); err != nil {
-		return nil, fmt.Errorf("%w: 无效的会话上下文", ErrInvalid)
+		return nil, apperror.Wrap(ErrInvalid, "conversation_context_invalid", "Invalid conversation context", nil)
 	}
 	if value.Kind != "knowledge" {
 		return nil, nil
 	}
 	var ref KnowledgeReference
 	if err := json.Unmarshal(object.Context, &ref); err != nil {
-		return nil, fmt.Errorf("%w: 无效的资料空间上下文", ErrInvalid)
+		return nil, apperror.Wrap(ErrInvalid, "conversation_knowledge_context_invalid", "Invalid knowledge space context", nil)
 	}
 	if !knowledgeReferenceWellFormed(ref) {
 		return nil, ErrInvalid

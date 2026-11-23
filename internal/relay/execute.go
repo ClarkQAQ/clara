@@ -207,7 +207,7 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 	}
 	var captured *requestlog.Capture
 	var privateResponse bool
-	privateResponseTool, _ := ctx.Value(privateResponseToolKey{}).(string)
+	privateResponseTools, _ := ctx.Value(privateResponseToolKey{}).([]string)
 	if bodyLimit > 0 {
 		captured = requestlog.NewCapture(true, bodyLimit)
 		if socketOut != nil {
@@ -259,7 +259,7 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 			attempt.Status, attempt.Result = status, state
 			attempt.Errors = append(attempt.Errors, requestlog.AttemptError{
 				At: at, DurationMs: attempt.DurationMs, Status: status,
-				Code: "conversation_title_timeout", Message: "生成会话标题超时",
+				Code: "conversation_title_timeout", Message: "Conversation title generation timed out",
 			})
 		} else if (!titleResponseDelivered && ctx.Err() != nil) || (socketOut != nil && socketOut.err != nil) {
 			state, successful, tps = "canceled", nil, nil
@@ -333,26 +333,26 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 		}
 	}
 	if !valid {
-		fail(400, "invalid_request", "需要有效的 model 和 JSON 请求正文")
+		fail(400, "invalid_request", "A valid model and JSON request body are required")
 		return
 	}
 	if ent.IsNotFound(err) || errors.Is(err, ErrModel) {
-		fail(404, "model_not_found", "模型不可用")
+		fail(404, "model_not_found", "Model is unavailable")
 		return
 	}
 	if err != nil {
-		fail(503, "catalog_error", "无法读取模型路由")
+		fail(503, "catalog_error", "Could not read the model route")
 		return
 	}
 	if len(value.Candidates) == 0 {
-		fail(503, "upstream_unavailable", "模型未配置上游")
+		fail(503, "upstream_unavailable", "The model has no configured upstream")
 		return
 	}
 	if wallet != nil && logErr != nil {
 		if errors.Is(logErr, billing.ErrInsufficient) {
-			fail(http.StatusPaymentRequired, "insufficient_credit", "可用额度和余额不足")
+			fail(http.StatusPaymentRequired, "insufficient_credit", "Insufficient quota and balance")
 		} else {
-			fail(http.StatusServiceUnavailable, "billing_unavailable", "暂时无法确认计费，请稍后重试")
+			fail(http.StatusServiceUnavailable, "billing_unavailable", "Billing could not be verified. Try again later.")
 		}
 		return
 	}
@@ -360,7 +360,7 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 	var previous continuation
 	if family == "responses" && len(payload["previous_response_id"]) > 0 && string(payload["previous_response_id"]) != "null" {
 		if json.Unmarshal(payload["previous_response_id"], &prevID) != nil || prevID == "" {
-			fail(400, "invalid_request", "previous_response_id 无效")
+			fail(400, "invalid_request", "Invalid previous_response_id")
 			return
 		}
 		var ok bool
@@ -372,13 +372,13 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 			previous, ok = s.chains.get(key)
 		}
 		if !ok {
-			fail(400, "previous_response_not_found", "续接上下文不可用，请重新发送完整上下文")
+			fail(400, "previous_response_not_found", "Resumed context is unavailable. Send the complete context again.")
 			return
 		}
 	}
 	order, err := s.targets(ctx, value)
 	if err != nil {
-		fail(503, "catalog_error", "无法读取模型路由")
+		fail(503, "catalog_error", "Could not read the model route")
 		return
 	}
 	expectedRevision := value.Revision
@@ -417,7 +417,7 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 				requestFailure.Store(&failure)
 			}
 			if omitBodies {
-				kind, message = "upstream_error", "模型请求失败"
+				kind, message = "upstream_error", "Model request failed"
 			}
 			at := time.Now()
 			attempt.Errors = append(attempt.Errors, requestlog.AttemptError{At: at.UnixMilli(), DurationMs: at.Sub(started).Milliseconds(), Status: code, Code: kind, Message: boundedError(message)})
@@ -426,7 +426,7 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 			persistAttempts(append(attempts, preview))
 		}
 		if err != nil {
-			recordError(503, "upstream_unavailable", "渠道或密钥不可用")
+			recordError(503, "upstream_unavailable", "The channel or key is unavailable")
 			attempt.Result, attempt.Status, attempt.DurationMs = "unavailable", 503, time.Since(started).Milliseconds()
 			attempts = append(attempts, attempt)
 			logAttempt(position, attempt, !last)
@@ -434,7 +434,7 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 			if !last {
 				continue
 			}
-			fail(503, "upstream_unavailable", "模型上游不可用")
+			fail(503, "upstream_unavailable", "The model provider is unavailable")
 			return
 		}
 		native := string(dest.upstream.Protocol) == family
@@ -442,17 +442,17 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 		body := clonePayload(payload)
 		if prevID != "" && (!native || binding != previous.binding || !previous.native) {
 			if !previous.replayable || !replay(body, previous) {
-				recordError(400, "previous_response_not_found", "备用上游无法续接")
+				recordError(400, "previous_response_not_found", "The fallback provider could not resume the context")
 				attempt.Status, attempt.Result, attempt.DurationMs = 400, "failed", time.Since(started).Milliseconds()
 				attempts = append(attempts, attempt)
 				logAttempt(position, attempt, false)
-				fail(400, "previous_response_not_found", "备用上游无法续接，请重新发送完整上下文")
+				fail(400, "previous_response_not_found", "The fallback provider could not resume the context. Send the complete context again.")
 				return
 			}
 		}
 		tap := newAttemptWriter(w, alias)
 		if captured != nil && internal && family == "responses" {
-			tap.privateResponseTool = privateResponseTool
+			tap.privateResponseTools = privateResponseTools
 		}
 		if wallet != nil && family == "completions" && native && streaming {
 			tap.hideBillingUsage = requestBillingUsage(body)
@@ -479,7 +479,7 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 			result.state, result.retry = "canceled", false
 		}
 		if socketOut != nil && result.state == "succeeded" && !tap.stream() {
-			recordError(502, "invalid_stream", "上游未返回 Responses 事件流")
+			recordError(502, "invalid_stream", "The upstream did not return a Responses event stream")
 			result = attemptResult{502, "failed", true}
 		}
 		finished := time.Now()
@@ -488,7 +488,7 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 		attempt.DurationMs = finished.Sub(started).Milliseconds()
 		attempt.Status, attempt.Result = status, result.state
 		if result.state == "failed" && len(attempt.Errors) == 0 {
-			recordError(status, "upstream_error", "模型请求失败")
+			recordError(status, "upstream_error", "Model request failed")
 		}
 		attempts = append(attempts, attempt)
 		if result.state == "succeeded" {
@@ -518,9 +518,9 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 			tap.emitFailure(family)
 		}
 		if !tap.committed && (result.retry || (result.status >= 400 && result.status != tap.status)) {
-			message := "上游拒绝了模型请求"
+			message := "The upstream rejected the model request"
 			if result.retry {
-				message = "模型上游不可用"
+				message = "The model provider is unavailable"
 			}
 			fail(status, "upstream_error", message)
 			return
@@ -623,7 +623,7 @@ func (s *Service) try(r *http.Request, body map[string]json.RawMessage, previous
 			response.Body.Close()
 			doer.status, doer.failed = 0, false
 			if string(body["previous_response_id"]) != "" && string(body["previous_response_id"]) != "null" && (!previous.replayable || !replay(body, previous)) {
-				writeError(out, 400, "previous_response_not_found", "压缩需要重新发送完整上下文")
+				writeError(out, 400, "previous_response_not_found", "Send the complete context to compact it")
 				out.finish()
 				return attemptResult{400, "failed", false}
 			}
@@ -640,7 +640,7 @@ func (s *Service) try(r *http.Request, body map[string]json.RawMessage, previous
 			}
 			out.WriteHeader(response.StatusCode)
 			if response.StatusCode < 200 || response.StatusCode >= 300 {
-				writeError(out, response.StatusCode, "upstream_error", "上游拒绝了模型请求")
+				writeError(out, response.StatusCode, "upstream_error", "The upstream rejected the model request")
 			} else if strings.Contains(contentType, "text/event-stream") {
 				if _, err := io.Copy(out, response.Body); err != nil {
 					doer.failed = true
@@ -651,7 +651,7 @@ func (s *Service) try(r *http.Request, body map[string]json.RawMessage, previous
 				if err != nil || len(data) > 32<<20 || !json.Valid(data) {
 					doer.failed = true
 					if err == nil && out.reportError != nil {
-						out.reportError(502, "invalid_upstream_response", "上游未返回有效的 JSON 正文")
+						out.reportError(502, "invalid_upstream_response", "The upstream did not return a valid JSON body")
 					}
 				} else {
 					_, _ = out.Write(data)
@@ -674,7 +674,7 @@ func (s *Service) try(r *http.Request, body map[string]json.RawMessage, previous
 	}
 	if doer.failed || out.streamBroken() {
 		if !doer.failed && out.streamBroken() && out.reportError != nil {
-			out.reportError(502, "upstream_stream_interrupted", "上游流式响应中断")
+			out.reportError(502, "upstream_stream_interrupted", "The upstream response stream was interrupted")
 		}
 		return attemptResult{502, "failed", true}
 	}
@@ -756,9 +756,9 @@ func (c *attemptClient) Do(r *http.Request) (*http.Response, error) {
 		if c.reportError != nil && r.Context().Err() == nil {
 			var timeout net.Error
 			if errors.As(err, &timeout) && timeout.Timeout() {
-				c.reportError(502, "upstream_timeout", "连接上游超时")
+				c.reportError(502, "upstream_timeout", "Connecting to the upstream timed out")
 			} else {
-				c.reportError(502, "upstream_connection_error", "连接上游失败")
+				c.reportError(502, "upstream_connection_error", "Could not connect to the upstream")
 			}
 		}
 		return response, err
@@ -800,7 +800,7 @@ func upstreamError(raw []byte) (string, string) {
 		}
 	}
 	if json.Unmarshal(raw, &value) != nil {
-		return "upstream_http_error", "上游返回 HTTP 错误"
+		return "upstream_http_error", "The upstream returned an HTTP error"
 	}
 	var code string
 	_ = json.Unmarshal(value.Error.Code, &code)
@@ -869,9 +869,9 @@ func (b *watchedBody) Read(p []byte) (int, error) {
 		if b.client.reportError != nil && b.parent.Err() == nil {
 			var timeout net.Error
 			if errors.Is(err, context.Canceled) || (errors.As(err, &timeout) && timeout.Timeout()) {
-				b.client.reportError(502, "upstream_timeout", "读取上游响应超时")
+				b.client.reportError(502, "upstream_timeout", "Reading the upstream response timed out")
 			} else {
-				b.client.reportError(502, "upstream_stream_read_error", "读取上游响应中断")
+				b.client.reportError(502, "upstream_stream_read_error", "Reading the upstream response was interrupted")
 			}
 		}
 	}

@@ -17,7 +17,7 @@ func TestFromRequest(t *testing.T) {
 		{name: "loopback", host: "127.0.0.1:8080", want: "http://127.0.0.1:8080"},
 		{name: "direct TLS", host: "Clara.Example:443", tls: true, forwarded: []string{"http"}, want: "https://clara.example"},
 		{name: "proxied TLS", host: "clara.example:8443", forwarded: []string{"https"}, want: "https://clara.example:8443"},
-		{name: "IDNA", host: "例子.example", tls: true, want: "https://xn--fsqu00a.example"},
+		{name: "IDNA", host: "\u4f8b\u5b50.example", tls: true, want: "https://xn--fsqu00a.example"},
 		{name: "IPv6", host: "[2001:0DB8:0:0:0:0:0:1]:8443", tls: true, want: "https://[2001:db8::1]:8443"},
 		{name: "mapped IPv6", host: "[::ffff:127.0.0.1]", tls: true, want: "https://[::ffff:7f00:1]"},
 		{name: "remote HTTP", host: "clara.example"},

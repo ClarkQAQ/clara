@@ -18,6 +18,12 @@ type Proposal struct {
 	After    string
 }
 
+const (
+	defaultApprovalText     = "Yes, implement this plan"
+	legacyApprovalText      = "\u662f\u7684\uff0c\u5b9e\u65bd\u6b64\u8ba1\u5212"
+	approvedPlanInstruction = "Implement the following approved plan:\n\n"
+)
+
 // ParseProposal recognizes one standalone block outside Markdown code fences.
 func ParseProposal(text string) (Proposal, bool) {
 	var start, content, contentEnd, end, offset, fenceWidth int
@@ -73,10 +79,18 @@ func approvalMessageID(conversation, message string) string {
 }
 
 func (s *Service) ApprovePlan(ctx context.Context, account, conversation, message string, selection *ModelSelection) (string, error) {
+	return s.ApprovePlanWithDisplayText(ctx, account, conversation, message, "", selection)
+}
+
+func (s *Service) ApprovePlanWithDisplayText(ctx context.Context, account, conversation, message, displayText string, selection *ModelSelection) (string, error) {
 	if message == "" {
 		return "", ErrInvalid
 	}
-	return s.send(ctx, account, conversation, "是的，实施此计划", message, "", "user", "", "", nil, nil, true, selection)
+	displayText = strings.TrimSpace(displayText)
+	if displayText == "" {
+		displayText = defaultApprovalText
+	}
+	return s.send(ctx, account, conversation, displayText, message, "", "user", "", "", nil, nil, true, selection)
 }
 
 func approveLatestPlan(ctx context.Context, tx *ent.Tx, conversation *ent.Conversation, key string) error {

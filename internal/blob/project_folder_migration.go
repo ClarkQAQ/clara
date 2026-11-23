@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io/fs"
 	"maps"
 	"path"
@@ -56,7 +55,7 @@ func (s *Store) migrateAccountProjectFolders(ctx context.Context, tx *ent.Tx, ac
 		return err
 	}
 	if root.id != 0 && !root.Mode.IsDir() {
-		destination, err := s.freeMigratedProjectPath(ctx, client, account, "旧项目资料")
+		destination, err := s.freeProjectPath(ctx, client, account, "Legacy Project Files")
 		if err != nil {
 			return err
 		}
@@ -91,7 +90,7 @@ func (s *Store) migrateAccountProjectFolders(ctx context.Context, tx *ent.Tx, ac
 		if project != nil {
 			label = strings.NewReplacer("/", "-", "\\", "-", "\x00", "-").Replace(project.Title) + "-" + label
 		}
-		destination, err := s.freeMigratedProjectPath(ctx, client, account, "项目-"+label)
+		destination, err := s.freeProjectPath(ctx, client, account, "Project-"+label)
 		if err != nil {
 			return err
 		}
@@ -101,7 +100,7 @@ func (s *Store) migrateAccountProjectFolders(ctx context.Context, tx *ent.Tx, ac
 			err = s.renameTree(ctx, tx, account, previous, destination)
 			if errors.Is(err, fs.ErrInvalid) && project != nil {
 				// The descriptive name may be longer than the old root.
-				destination, err = s.freeMigratedProjectPath(ctx, client, account, "项目-"+path.Base(previous))
+				destination, err = s.freeProjectPath(ctx, client, account, "Project-"+path.Base(previous))
 				if err == nil {
 					err = s.renameTree(ctx, tx, account, previous, destination)
 				}
@@ -135,19 +134,6 @@ func (s *Store) migrateAccountProjectFolders(ctx context.Context, tx *ent.Tx, ac
 		return err
 	}
 	return s.deleteTree(ctx, tx, account, legacyProjectsRoot)
-}
-
-func (s *Store) freeMigratedProjectPath(ctx context.Context, client *ent.Client, account, label string) (string, error) {
-	for number := 1; ; number++ {
-		name := "/" + label
-		if number > 1 {
-			name = fmt.Sprintf("%s-%d", name, number)
-		}
-		err := s.checkMissing(ctx, client, account, name)
-		if !errors.Is(err, fs.ErrExist) {
-			return name, err
-		}
-	}
 }
 
 func migrateProjectReferences(ctx context.Context, tx *ent.Tx, account string, roots map[string]string) error {

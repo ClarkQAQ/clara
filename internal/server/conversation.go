@@ -31,7 +31,7 @@ func (s *Server) BranchConversation(ctx context.Context, req *connect.Request[v1
 	if err != nil {
 		return nil, err
 	}
-	item, err := s.Agents.Branch(ctx, account.ID, req.Msg.Id, req.Msg.Title, req.Msg.MessageId)
+	item, err := s.Agents.BranchWithTitlePrefix(ctx, account.ID, req.Msg.Id, req.Msg.Title, req.Msg.MessageId, req.Msg.TitlePrefix)
 	return response(&v1.BranchConversationResponse{Conversation: asConversation(item)}, s.rpcError(ctx, err))
 }
 
@@ -69,7 +69,7 @@ func (s *Server) ApprovePlan(ctx context.Context, req *connect.Request[v1.Approv
 		return nil, err
 	}
 	msg := req.Msg
-	turn, err := s.Agents.ApprovePlan(ctx, account.ID, msg.Id, msg.MessageId, asModelSelection(msg.ModelSelection))
+	turn, err := s.Agents.ApprovePlanWithDisplayText(ctx, account.ID, msg.Id, msg.MessageId, msg.DisplayText, asModelSelection(msg.ModelSelection))
 	return response(&v1.ApprovePlanResponse{TurnId: turn}, s.rpcError(ctx, err))
 }
 

@@ -73,7 +73,7 @@ func assertTitleRelayTestFailure(t *testing.T, entry requestlog.Entry, status in
 
 func TestConversationTitleRequestUsesItsDeadline(t *testing.T) {
 	const ordinaryTimeout = 60 * time.Millisecond
-	call := model.Call{Prompt: []model.Message{model.NewUserMessage("首条消息")}}
+	call := model.Call{Prompt: []model.Message{model.NewUserMessage("\u9996\u6761\u6d88\u606f")}}
 	for _, phase := range []string{"headers", "body"} {
 		t.Run(phase, func(t *testing.T) {
 			started := make(chan struct{}, 1)
@@ -93,7 +93,7 @@ func TestConversationTitleRequestUsesItsDeadline(t *testing.T) {
 				case <-request.Context().Done():
 					return
 				}
-				_, _ = io.WriteString(w, `{"id":"resp_title","object":"response","status":"completed","output":[{"id":"msg_title","type":"message","status":"completed","role":"assistant","content":[{"type":"output_text","text":"生成的标题"}]}]}`)
+				_, _ = io.WriteString(w, "{\"id\":\"resp_title\",\"object\":\"response\",\"status\":\"completed\",\"output\":[{\"id\":\"msg_title\",\"type\":\"message\",\"status\":\"completed\",\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"text\":\"\u751f\u6210\u7684\u6807\u9898\"}]}]}")
 			})
 			if phase == "headers" {
 				service.client.Transport.(*http.Transport).ResponseHeaderTimeout = ordinaryTimeout
@@ -105,7 +105,7 @@ func TestConversationTitleRequestUsesItsDeadline(t *testing.T) {
 
 			ordinary := httptest.NewRecorder()
 			ordinaryRequest := httptest.NewRequestWithContext(ctx, http.MethodPost, "/v1/responses",
-				strings.NewReader(`{"model":"fixture","input":"首条消息"}`))
+				strings.NewReader("{\"model\":\"fixture\",\"input\":\"\u9996\u6761\u6d88\u606f\"}"))
 			service.execute(ordinary, ordinaryRequest, "fixture", true, nil)
 			select {
 			case <-started:
@@ -121,7 +121,7 @@ func TestConversationTitleRequestUsesItsDeadline(t *testing.T) {
 			title := make(chan error, 1)
 			go func() {
 				response, err := language.Generate(WithConversationTitleRequest(ctx), call)
-				if err == nil && (response == nil || response.Content.Text() != "生成的标题") {
+				if err == nil && (response == nil || response.Content.Text() != "\u751f\u6210\u7684\u6807\u9898") {
 					err = errors.New("missing title response")
 				}
 				title <- err
@@ -169,7 +169,7 @@ func TestConversationTitleRequestDistinguishesDeadlineFromCancel(t *testing.T) {
 			go func() {
 				requestCtx := WithoutRequestBodyLogging(WithConversationTitleRequest(ctx))
 				_, err := language.Generate(requestCtx, model.Call{
-					Prompt: []model.Message{model.NewUserMessage("首条消息")},
+					Prompt: []model.Message{model.NewUserMessage("\u9996\u6761\u6d88\u606f")},
 				})
 				result <- err
 			}()

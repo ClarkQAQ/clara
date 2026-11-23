@@ -34,12 +34,12 @@ func TestAutomationInboxPaginationAndClaraDispatch(t *testing.T) {
 	s := testAutomationService(t)
 	ctx := t.Context()
 	rule, token, err := s.PutAutomationWithCredentials(ctx, "one", Automation{
-		Kind: AutomationInbox, Title: "收件箱", Prompt: "汇总事件", Enabled: true,
+		Kind: AutomationInbox, Title: "\u6536\u4ef6\u7bb1", Prompt: "\u6c47\u603b\u4e8b\u4ef6", Enabled: true,
 	}, "")
 	if err != nil || token == "" {
 		t.Fatalf("create inbox: %v, token set=%v", err, token != "")
 	}
-	const payloadFormat = `{"from":"API","subject":"通知 %d","body":"正文","marker":"{{.Task}}","number":1e900}` + "\n "
+	const payloadFormat = "{\"from\":\"API\",\"subject\":\"\u901a\u77e5 %d\",\"body\":\"\u6b63\u6587\",\"marker\":\"{{.Task}}\",\"number\":1e900}" + "\n "
 	var firstID string
 	for number := range AutomationMessagePageSize + 2 {
 		body := fmt.Sprintf(payloadFormat, number)
@@ -65,7 +65,7 @@ func TestAutomationInboxPaginationAndClaraDispatch(t *testing.T) {
 		t.Fatalf("cross-account history: %v", err)
 	}
 	page, err := s.ListAutomationMessages(ctx, "one", rule.ID, 0)
-	if err != nil || len(page) != AutomationMessagePageSize+1 || page[0].Delivered || page[0].From != "API" || page[0].Subject != "通知 21" {
+	if err != nil || len(page) != AutomationMessagePageSize+1 || page[0].Delivered || page[0].From != "API" || page[0].Subject != "\u901a\u77e5 21" {
 		t.Fatalf("first page of length %d: %v", len(page), err)
 	}
 	if err := s.tickAutomations(ctx); err != nil {
@@ -75,7 +75,7 @@ func TestAutomationInboxPaginationAndClaraDispatch(t *testing.T) {
 		t.Fatal(err)
 	}
 	older, err := s.ListAutomationMessages(ctx, "one", rule.ID, page[AutomationMessagePageSize-1].Cursor)
-	if err != nil || len(older) != 2 || older[1].ID != firstID || !older[1].Delivered || older[1].ReadByClara || older[1].Body != "正文" {
+	if err != nil || len(older) != 2 || older[1].ID != firstID || !older[1].Delivered || older[1].ReadByClara || older[1].Body != "\u6b63\u6587" {
 		t.Fatalf("older page: %+v, %v", older, err)
 	}
 	eventBody, err := s.DB.ResidentEvent.Query().Where(residentevent.KindEQ("automation"), residentevent.KeyHasSuffix(":automation:"+firstID),
@@ -116,7 +116,7 @@ func TestAutomationIMAPPollPreservesCursorOnPasswordChange(t *testing.T) {
 	s := testAutomationService(t)
 	ctx := t.Context()
 	rule, _, err := s.PutAutomationWithCredentials(ctx, "one", Automation{
-		Kind: AutomationIMAP, Title: "邮件", Prompt: "归档邮件", Enabled: true,
+		Kind: AutomationIMAP, Title: "\u90ae\u4ef6", Prompt: "\u5f52\u6863\u90ae\u4ef6", Enabled: true,
 		IMAPHost: "mail.example.org", IMAPUsername: "me@example.org",
 	}, "original password")
 	if err != nil || !rule.IMAPHasPassword || rule.IMAPPort != 993 || rule.IMAPMailbox != "INBOX" {
@@ -137,7 +137,7 @@ func TestAutomationIMAPPollPreservesCursorOnPasswordChange(t *testing.T) {
 	if _, _, err := s.PutAutomationWithCredentials(ctx, "one", rule, "rotated password"); err != nil {
 		t.Fatal(err)
 	}
-	mail := AutomationIMAPMessage{UID: 8, From: "me@example.org", Subject: "更新", Body: "邮件正文", BodyStatus: "truncated"}
+	mail := AutomationIMAPMessage{UID: 8, From: "me@example.org", Subject: "\u66f4\u65b0", Body: "\u90ae\u4ef6\u6b63\u6587", BodyStatus: "truncated"}
 	if err := s.CommitAutomationIMAPPoll(ctx, old, 1, 8, 0, []AutomationIMAPMessage{mail}, ""); err != nil {
 		t.Fatal(err)
 	}
@@ -203,12 +203,12 @@ func TestAutomationInboxReadAndDeletePreserveReceipt(t *testing.T) {
 	s := testAutomationService(t)
 	ctx := t.Context()
 	rule, token, err := s.PutAutomationWithCredentials(ctx, "one", Automation{
-		Kind: AutomationInbox, Title: "收件箱", Prompt: "汇总事件", Enabled: true,
+		Kind: AutomationInbox, Title: "\u6536\u4ef6\u7bb1", Prompt: "\u6c47\u603b\u4e8b\u4ef6", Enabled: true,
 	}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	const raw = `{"topic":"构建","from":"CI","subject":"回归","body":"重跑验证"}`
+	const raw = "{\"topic\":\"\u6784\u5efa\",\"from\":\"CI\",\"subject\":\"\u56de\u5f52\",\"body\":\"\u91cd\u8dd1\u9a8c\u8bc1\"}"
 	beforeDelivery, err := s.ReceiveAutomationInbox(ctx, rule.ID, token, "before-delivery", raw)
 	if err != nil {
 		t.Fatal(err)
@@ -229,7 +229,7 @@ func TestAutomationInboxReadAndDeletePreserveReceipt(t *testing.T) {
 	}
 	messages, err := s.ListAutomationMessages(ctx, "one", rule.ID, 0)
 	if err != nil || len(messages) != 1 || messages[0].ReadAt != legacyReadAt || messages[0].ReadByClara || messages[0].Delivered ||
-		messages[0].Topic != "构建" || messages[0].From != "CI" {
+		messages[0].Topic != "\u6784\u5efa" || messages[0].From != "CI" {
 		t.Fatalf("message previously read by a viewer: %+v, %v", messages, err)
 	}
 	selected, err := s.readyAutomationRuns(ctx, now())
@@ -272,7 +272,7 @@ func TestAutomationInboxReadAndDeletePreserveReceipt(t *testing.T) {
 		}
 	}
 	countTest(t, 1, s.DB.ResidentEvent.Query().Where(residentevent.KindEQ("automation"),
-		residentevent.KeyHasSuffix(afterDelivery), residentevent.BodyContains("重跑验证")))
+		residentevent.KeyHasSuffix(afterDelivery), residentevent.BodyContains("\u91cd\u8dd1\u9a8c\u8bc1")))
 	assertDeletedAutomationMessages(t, 2, s.DB.AutomationMessage.Query().Where(automationmessage.BodyStatusEQ("")))
 	if rows, err := s.ListAutomationMessages(ctx, "one", rule.ID, 0); err != nil || len(rows) != 0 {
 		t.Fatalf("deleted messages still listed: %+v %v", rows, err)
@@ -295,7 +295,7 @@ func TestAutomationInboxDeleteCompetesWithDispatch(t *testing.T) {
 	s := testAutomationService(t)
 	ctx := t.Context()
 	rule, token, err := s.PutAutomationWithCredentials(ctx, "one", Automation{
-		Kind: AutomationInbox, Title: "竞争测试", Prompt: "汇总事件", Enabled: true,
+		Kind: AutomationInbox, Title: "\u7ade\u4e89\u6d4b\u8bd5", Prompt: "\u6c47\u603b\u4e8b\u4ef6", Enabled: true,
 	}, "")
 	if err != nil {
 		t.Fatal(err)
@@ -306,7 +306,7 @@ func TestAutomationInboxDeleteCompetesWithDispatch(t *testing.T) {
 	}
 
 	const entries = 8
-	const raw = `{"topic":"构建","from":"CI","subject":"回归","body":"重跑验证"}`
+	const raw = "{\"topic\":\"\u6784\u5efa\",\"from\":\"CI\",\"subject\":\"\u56de\u5f52\",\"body\":\"\u91cd\u8dd1\u9a8c\u8bc1\"}"
 	for index := range entries {
 		key := fmt.Sprintf("race-%d", index)
 		messageID, err := s.ReceiveAutomationInbox(ctx, rule.ID, token, key, raw)
@@ -359,7 +359,7 @@ func TestAutomationInboxDeleteCompetesWithDispatch(t *testing.T) {
 func TestAutomationInboxCredentialReadResetAndLegacyAuthentication(t *testing.T) {
 	s := testAutomationService(t)
 	ctx := t.Context()
-	draft := Automation{Kind: AutomationInbox, Title: "收件箱", Prompt: "处理事件", Enabled: true}
+	draft := Automation{Kind: AutomationInbox, Title: "\u6536\u4ef6\u7bb1", Prompt: "\u5904\u7406\u4e8b\u4ef6", Enabled: true}
 	rule, token, err := s.PutAutomationWithCredentials(ctx, "one", draft, "")
 	if err != nil || token == "" {
 		t.Fatalf("create inbox: token returned=%v, error=%v", token != "", err)
@@ -382,7 +382,7 @@ func TestAutomationInboxCredentialReadResetAndLegacyAuthentication(t *testing.T)
 		t.Fatalf("cross-account token reset: %v", err)
 	}
 	cron, err := s.PutAutomation(ctx, "one", Automation{
-		Title: "Cron", Prompt: "处理事件", Expression: "0 9 * * *", Enabled: true,
+		Title: "Cron", Prompt: "\u5904\u7406\u4e8b\u4ef6", Expression: "0 9 * * *", Enabled: true,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -438,7 +438,7 @@ func TestAutomationManualAddAndCronRunNow(t *testing.T) {
 	ctx := t.Context()
 	for _, kind := range []string{AutomationCron, AutomationInbox, AutomationIMAP} {
 		t.Run(kind, func(t *testing.T) {
-			draft := Automation{Kind: kind, Title: kind, Prompt: "按保存的任务运行", Enabled: true}
+			draft := Automation{Kind: kind, Title: kind, Prompt: "\u6309\u4fdd\u5b58\u7684\u4efb\u52a1\u8fd0\u884c", Enabled: true}
 			var password string
 			switch kind {
 			case AutomationCron:
@@ -450,7 +450,7 @@ func TestAutomationManualAddAndCronRunNow(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			messageID, err := s.AddAutomationMessage(ctx, "one", rule.ID, "same-key", "主题", "topic", "新增收件")
+			messageID, err := s.AddAutomationMessage(ctx, "one", rule.ID, "same-key", "\u4e3b\u9898", "topic", "\u65b0\u589e\u6536\u4ef6")
 			if kind == AutomationCron {
 				if !errors.Is(err, ErrInvalid) {
 					t.Fatalf("manual message on Cron: %v", err)
@@ -459,10 +459,10 @@ func TestAutomationManualAddAndCronRunNow(t *testing.T) {
 				if err != nil || messageID == "" {
 					t.Fatalf("manual message: %v", err)
 				}
-				if repeated, err := s.AddAutomationMessage(ctx, "one", rule.ID, "same-key", "主题", "topic", "新增收件"); err != nil || repeated != messageID {
+				if repeated, err := s.AddAutomationMessage(ctx, "one", rule.ID, "same-key", "\u4e3b\u9898", "topic", "\u65b0\u589e\u6536\u4ef6"); err != nil || repeated != messageID {
 					t.Fatalf("manual repeat: %s %v", repeated, err)
 				}
-				if _, err := s.AddAutomationMessage(ctx, "one", rule.ID, "same-key", "主题", "changed", "新增收件"); !errors.Is(err, ErrAutomationInboxConflict) {
+				if _, err := s.AddAutomationMessage(ctx, "one", rule.ID, "same-key", "\u4e3b\u9898", "changed", "\u65b0\u589e\u6536\u4ef6"); !errors.Is(err, ErrAutomationInboxConflict) {
 					t.Fatalf("modified repeat: %v", err)
 				}
 				rows, err := s.ListAutomationMessages(ctx, "one", rule.ID, 0)
@@ -475,7 +475,7 @@ func TestAutomationManualAddAndCronRunNow(t *testing.T) {
 				t.Fatal(err)
 			}
 			if kind != AutomationCron {
-				if _, err := s.AddAutomationMessage(ctx, "one", rule.ID, "new-key", "", "", "新增收件"); !errors.Is(err, ErrAutomationPaused) {
+				if _, err := s.AddAutomationMessage(ctx, "one", rule.ID, "new-key", "", "", "\u65b0\u589e\u6536\u4ef6"); !errors.Is(err, ErrAutomationPaused) {
 					t.Fatalf("manual add on paused inbox: %v", err)
 				}
 			}

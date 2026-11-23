@@ -2,7 +2,6 @@ package billing
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"regexp"
 	"slices"
@@ -10,6 +9,8 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"clara-cloud/internal/apperror"
 )
 
 type Settings struct {
@@ -32,11 +33,11 @@ type QuotaWindow struct {
 }
 
 var (
-	ErrInvalid      = errors.New("计费设置或操作无效")
-	ErrConflict     = errors.New("计费操作标识已使用")
-	ErrSubscription = errors.New("订阅状态已变化，请刷新后重试")
-	ErrInsufficient = errors.New("可用额度和余额不足")
-	ErrCurrency     = errors.New("计费币种未配置或与账本币种不一致")
+	ErrInvalid      = apperror.New("billing_invalid", "Invalid billing settings or operation")
+	ErrConflict     = apperror.New("billing_operation_conflict", "Billing operation ID is already in use")
+	ErrSubscription = apperror.New("subscription_changed", "Subscription changed. Refresh and try again.")
+	ErrInsufficient = apperror.New("insufficient_credit", "Insufficient quota and balance")
+	ErrCurrency     = apperror.New("billing_currency_mismatch", "Billing currency is missing or does not match the ledger")
 )
 
 var (
@@ -62,11 +63,11 @@ func (s *Settings) Normalize() error {
 		tier := &s.Tiers[i]
 		tier.Name = strings.TrimSpace(tier.Name)
 		if !stableID.MatchString(tier.ID) || ids[tier.ID] || !validName(tier.Name) || !validDuration(tier.DefaultDuration) {
-			return fmt.Errorf("%w：第 %d 个订阅档位的标识、名称或有效期无效", ErrInvalid, i+1)
+			return apperror.Wrap(ErrInvalid, "billing_tier_invalid", fmt.Sprintf("Tier %d has an invalid ID, name, or duration", i+1), nil)
 		}
 		ids[tier.ID] = true
 		if tier.Unlimited && len(tier.Windows) != 0 || !tier.Unlimited && len(tier.Windows) == 0 {
-			return fmt.Errorf("%w：档位 %s 的额度窗口与不限额设置不一致", ErrInvalid, tier.Name)
+			return apperror.Wrap(ErrInvalid, "billing_tier_quota_conflict", fmt.Sprintf("Tier %s has inconsistent quota windows and unlimited settings", tier.Name), nil)
 		}
 		if tier.Unlimited {
 			tier.Windows = nil
@@ -77,7 +78,7 @@ func (s *Settings) Normalize() error {
 			window.Name = strings.TrimSpace(window.Name)
 			amount, err := ParseAmount(window.Amount)
 			if !stableID.MatchString(window.ID) || windowIDs[window.ID] || !validName(window.Name) || !validDuration(window.Period) || err != nil || amount.Sign() < 0 {
-				return fmt.Errorf("%w：档位 %s 的第 %d 个额度窗口无效", ErrInvalid, tier.Name, j+1)
+				return apperror.Wrap(ErrInvalid, "billing_tier_window_invalid", fmt.Sprintf("Tier %s has an invalid quota window at position %d", tier.Name, j+1), nil)
 			}
 			window.Amount = FormatAmount(amount)
 			windowIDs[window.ID] = true

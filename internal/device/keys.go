@@ -17,7 +17,7 @@ import (
 	"golang.org/x/crypto/ssh"
 )
 
-const defaultKeyName = "默认密钥"
+const defaultKeyName = "Default key"
 
 func publicKeys(query *ent.SSHKeyQuery, accountID string) *ent.SSHKeySelect {
 	return query.Where(sshkey.AccountIDEQ(accountID)).

@@ -17,7 +17,7 @@ export const file_clara_v1_resident: GenFile = /*@__PURE__*/
   fileDesc("ChdjbGFyYS92MS9yZXNpZGVudC5wcm90bxIIY2xhcmEudjEiEQoPR2V0Q2xhcmFSZXF1ZXN0ImgKEEdldENsYXJhUmVzcG9uc2USLAoMcHJlc2VudGF0aW9uGAEgASgLMhYuY2xhcmEudjEuQ29udmVyc2F0aW9uEg0KBXN0YXRlGAIgASgJEhcKD2NvbnRleHRfdmVyc2lvbhgDIAEoAyIlChdGb2xkQ29udmVyc2F0aW9uUmVxdWVzdBIKCgJpZBgBIAEoCSIaChhGb2xkQ29udmVyc2F0aW9uUmVzcG9uc2UiOAoaUmV3cml0ZUNsYXJhQ29udGV4dFJlcXVlc3QSCgoCaWQYASABKAkSDgoGYWN0aW9uGAIgASgJIh0KG1Jld3JpdGVDbGFyYUNvbnRleHRSZXNwb25zZSKdAwoXU2VuZENsYXJhTWVzc2FnZVJlcXVlc3QSCgoCaWQYASABKAkSDAoEdGV4dBgCIAEoCRIQCghyZXBseV90bxgDIAEoCRISCgpyZXF1ZXN0X2lkGAQgASgJEhgKEGF0dGFjaG1lbnRfcGF0aHMYBSADKAkSMQoPbW9kZWxfc2VsZWN0aW9uGAYgASgLMhguY2xhcmEudjEuTW9kZWxTZWxlY3Rpb24SDAoEbW9kZRgHIAEoCRIUCgxxdWV1ZV9hY3Rpb24YCCABKAkSFQoNcXVldWVfdmVyc2lvbhgJIAEoAxISCgVkcmFmdBgKIAEoCUgAiAEBEicKBnNraWxscxgLIAMoCzIXLmNsYXJhLnYxLkNvbXBvc2VyU2tpbGwSOgoUa25vd2xlZGdlX3JlZmVyZW5jZXMYDCADKAsyHC5jbGFyYS52MS5Lbm93bGVkZ2VSZWZlcmVuY2USNwoRa25vd2xlZGdlX2NvbnRleHQYDSABKAsyHC5jbGFyYS52MS5Lbm93bGVkZ2VSZWZlcmVuY2VCCAoGX2RyYWZ0Ik8KGFNlbmRDbGFyYU1lc3NhZ2VSZXNwb25zZRIPCgd0dXJuX2lkGAEgASgJEhIKCm1lc3NhZ2VfaWQYAiABKAkSDgoGc3RhdHVzGAMgASgJInYKF0dldENsYXJhVGltZWxpbmVSZXF1ZXN0EgoKAmlkGAEgASgJEg0KBWFmdGVyGAIgASgDEg4KBmJlZm9yZRgDIAEoAxIcCg9yZWFjdGlvbnNfYWZ0ZXIYBCABKANIAIgBAUISChBfcmVhY3Rpb25zX2FmdGVyItECChhHZXRDbGFyYVRpbWVsaW5lUmVzcG9uc2USJwoIbWVzc2FnZXMYASADKAsyFS5jbGFyYS52MS5DaGF0TWVzc2FnZRIdCgV0dXJucxgCIAMoCzIOLmNsYXJhLnYxLlR1cm4SDgoGY3Vyc29yGAMgASgDEiAKB3Byb2Nlc3MYBCADKAsyDy5jbGFyYS52MS5FdmVudBIRCgloYXNfb2xkZXIYBSABKAgSEQoJcGxhbl9tb2RlGAYgASgIEiUKBXF1ZXVlGAcgASgLMhYuY2xhcmEudjEuTWVzc2FnZVF1ZXVlEjYKEmNvbnRleHRfb3BlcmF0aW9ucxgIIAMoCzIaLmNsYXJhLnYxLkNvbnRleHRPcGVyYXRpb24SNgoJcmVhY3Rpb25zGAkgAygLMiMuY2xhcmEudjEuQ2xhcmFNZXNzYWdlUmVhY3Rpb25TdGF0ZSJpChlDbGFyYU1lc3NhZ2VSZWFjdGlvblN0YXRlEhIKCm1lc3NhZ2VfaWQYASABKAkSEgoKdXNlcl9lbW9qaRgCIAEoCRITCgtjbGFyYV9lbW9qaRgDIAEoCRIPCgd2ZXJzaW9uGAQgASgDIk8KHlNldENsYXJhTWVzc2FnZVJlYWN0aW9uUmVxdWVzdBIKCgJpZBgBIAEoCRISCgptZXNzYWdlX2lkGAIgASgJEg0KBWVtb2ppGAMgASgJIlUKH1NldENsYXJhTWVzc2FnZVJlYWN0aW9uUmVzcG9uc2USMgoFc3RhdGUYASABKAsyIy5jbGFyYS52MS5DbGFyYU1lc3NhZ2VSZWFjdGlvblN0YXRlIi4KEVdhdGNoQ2xhcmFSZXF1ZXN0EgoKAmlkGAEgASgJEg0KBWFmdGVyGAIgASgDIjQKEldhdGNoQ2xhcmFSZXNwb25zZRIeCgVldmVudBgBIAEoCzIPLmNsYXJhLnYxLkV2ZW50IlAKE1N0b3BDbGFyYVJ1blJlcXVlc3QSCgoCaWQYASABKAkSDwoHdHVybl9pZBgCIAEoCRIcChRjb250ZXh0X29wZXJhdGlvbl9pZBgDIAEoCSIWChRTdG9wQ2xhcmFSdW5SZXNwb25zZUIrWiljbGFyYS1jbG91ZC9pbnRlcm5hbC9ycGMvY2xhcmEvdjE7Y2xhcmF2MWIGcHJvdG8z", [file_clara_v1_conversations, file_clara_v1_knowledge_spaces]);
 
 /**
- * 读取当前账号的个人 Agent。首次调用会初始化常驻会话。
+ * Gets the current account's personal Agent, initializing its resident conversation on first access.
  *
  * @generated from message clara.v1.GetClaraRequest
  */
@@ -32,27 +32,27 @@ export const GetClaraRequestSchema: GenMessage<GetClaraRequest> = /*@__PURE__*/
   messageDesc(file_clara_v1_resident, 0);
 
 /**
- * 个人 Agent 的会话配置和运行状态。
+ * Conversation configuration and execution state of the personal Agent.
  *
  * @generated from message clara.v1.GetClaraResponse
  */
 export type GetClaraResponse = Message<"clara.v1.GetClaraResponse"> & {
   /**
-   * 个人 Agent 的会话资料与展示配置。
+   * Personal Agent conversation details and display settings.
    *
    * @generated from field: clara.v1.Conversation presentation = 1;
    */
   presentation?: Conversation | undefined;
 
   /**
-   * 当前状态，可取 idle、paused、queued、running、stopping 或 blocked。
+   * Current state, one of idle, paused, queued, running, stopping, or blocked.
    *
    * @generated from field: string state = 2;
    */
   state: string;
 
   /**
-   * 当前工作上下文版本。
+   * Current working context version.
    *
    * @generated from field: int64 context_version = 3;
    */
@@ -67,13 +67,13 @@ export const GetClaraResponseSchema: GenMessage<GetClaraResponse> = /*@__PURE__*
   messageDesc(file_clara_v1_resident, 1);
 
 /**
- * 折叠普通会话的较早工作上下文，保留最近的完整交流。
+ * Folds older working context in an ordinary conversation while keeping recent complete exchanges.
  *
  * @generated from message clara.v1.FoldConversationRequest
  */
 export type FoldConversationRequest = Message<"clara.v1.FoldConversationRequest"> & {
   /**
-   * 要折叠上下文的普通会话 ID。
+   * ID of the ordinary conversation whose context to fold.
    *
    * @generated from field: string id = 1;
    */
@@ -88,7 +88,7 @@ export const FoldConversationRequestSchema: GenMessage<FoldConversationRequest> 
   messageDesc(file_clara_v1_resident, 2);
 
 /**
- * 已折叠会话的工作上下文。可见聊天历史仍可读取。
+ * Working context after folding. Visible chat history remains readable.
  *
  * @generated from message clara.v1.FoldConversationResponse
  */
@@ -103,20 +103,20 @@ export const FoldConversationResponseSchema: GenMessage<FoldConversationResponse
   messageDesc(file_clara_v1_resident, 3);
 
 /**
- * 折叠或压缩个人 Agent 的工作上下文。
+ * Folds or compresses the personal Agent's working context.
  *
  * @generated from message clara.v1.RewriteClaraContextRequest
  */
 export type RewriteClaraContextRequest = Message<"clara.v1.RewriteClaraContextRequest"> & {
   /**
-   * 个人 Agent 会话 ID。
+   * Personal Agent conversation ID.
    *
    * @generated from field: string id = 1;
    */
   id: string;
 
   /**
-   * 可取 fold 或 compress。fold 折叠较早交流，compress 由模型压缩上下文。
+   * Either fold or compress. fold removes older exchanges from the working context, and compress summarizes the context with a model.
    *
    * @generated from field: string action = 2;
    */
@@ -131,7 +131,7 @@ export const RewriteClaraContextRequestSchema: GenMessage<RewriteClaraContextReq
   messageDesc(file_clara_v1_resident, 4);
 
 /**
- * 个人 Agent 的工作上下文已重写。
+ * Confirms that the personal Agent's working context was rewritten.
  *
  * @generated from message clara.v1.RewriteClaraContextResponse
  */
@@ -146,97 +146,97 @@ export const RewriteClaraContextResponseSchema: GenMessage<RewriteClaraContextRe
   messageDesc(file_clara_v1_resident, 5);
 
 /**
- * 将消息直接发给个人 Agent 或加入等待队列。
+ * Sends a message directly to the personal Agent or adds it to its queue.
  *
  * @generated from message clara.v1.SendClaraMessageRequest
  */
 export type SendClaraMessageRequest = Message<"clara.v1.SendClaraMessageRequest"> & {
   /**
-   * 目标个人 Agent 会话 ID。
+   * Target personal Agent conversation ID.
    *
    * @generated from field: string id = 1;
    */
   id: string;
 
   /**
-   * 消息正文。无正文时必须提供附件。
+   * Message body. An empty body requires at least one attachment.
    *
    * @generated from field: string text = 2;
    */
   text: string;
 
   /**
-   * 要引用的同一会话消息 ID。无需引用时留空。
+   * ID of a message to quote from the same conversation. Empty when there is no quote.
    *
    * @generated from field: string reply_to = 3;
    */
   replyTo: string;
 
   /**
-   * 客户端幂等键。重试同一次提交时复用。
+   * Client idempotency key. Reuse it when retrying the same submission.
    *
    * @generated from field: string request_id = 4;
    */
   requestId: string;
 
   /**
-   * 随消息提交的文件路径。
+   * File paths to send with the message.
    *
    * @generated from field: repeated string attachment_paths = 5;
    */
   attachmentPaths: string[];
 
   /**
-   * 此次发送采用的模型和推理设置。省略时沿用会话配置。
+   * Model and reasoning settings for this submission. Omit to use the conversation settings.
    *
    * @generated from field: clara.v1.ModelSelection model_selection = 6;
    */
   modelSelection?: ModelSelection | undefined;
 
   /**
-   * 提交方式，可取 steer 或 queue。留空时使用 steer。
+   * Submission mode, steer or queue. Empty uses steer.
    *
    * @generated from field: string mode = 7;
    */
   mode: string;
 
   /**
-   * steer 提交时可选的队列处理方式，可取 keep 或 clear。
+   * Optional queue action when steering, keep or clear.
    *
    * @generated from field: string queue_action = 8;
    */
   queueAction: string;
 
   /**
-   * 执行队列处理前要求的当前队列版本。
+   * Current queue version required for the queue action.
    *
    * @generated from field: int64 queue_version = 9;
    */
   queueVersion: bigint;
 
   /**
-   * 消息撤回到编辑器时使用的草稿。省略时使用正文。
+   * Draft text to restore when the message is withdrawn to the composer. Omit to use the message body.
    *
    * @generated from field: optional string draft = 10;
    */
   draft?: string | undefined;
 
   /**
-   * 随消息选择的技能。
+   * Skills selected for this message.
    *
    * @generated from field: repeated clara.v1.ComposerSkill skills = 11;
    */
   skills: ComposerSkill[];
 
   /**
-   * 本条消息显式选择的知识来源。
+   * Knowledge sources explicitly selected for this message.
    *
    * @generated from field: repeated clara.v1.KnowledgeReference knowledge_references = 12;
    */
   knowledgeReferences: KnowledgeReference[];
 
   /**
-   * 提交时冻结的知识空间和页面上下文，空消息清除默认上下文。
+   * Knowledge space and page context captured at submission. An empty message clears the default context.
    *
    * @generated from field: clara.v1.KnowledgeReference knowledge_context = 13;
    */
@@ -251,27 +251,27 @@ export const SendClaraMessageRequestSchema: GenMessage<SendClaraMessageRequest> 
   messageDesc(file_clara_v1_resident, 6);
 
 /**
- * 一条个人 Agent 消息的提交结果。
+ * Submission result for a personal Agent message.
  *
  * @generated from message clara.v1.SendClaraMessageResponse
  */
 export type SendClaraMessageResponse = Message<"clara.v1.SendClaraMessageResponse"> & {
   /**
-   * 已分配的轮次 ID。消息仍在等待队列时可为空。
+   * Assigned turn ID. May be empty while the message is queued.
    *
    * @generated from field: string turn_id = 1;
    */
   turnId: string;
 
   /**
-   * 消息 ID。
+   * Message ID.
    *
    * @generated from field: string message_id = 2;
    */
   messageId: string;
 
   /**
-   * 消息当前的提交状态。
+   * Current submission status of this message.
    *
    * @generated from field: string status = 3;
    */
@@ -286,34 +286,34 @@ export const SendClaraMessageResponseSchema: GenMessage<SendClaraMessageResponse
   messageDesc(file_clara_v1_resident, 7);
 
 /**
- * 读取个人 Agent 的消息页及关联状态。消息游标与事件游标独立。
+ * Reads a page of personal Agent messages and associated state. Message cursors and event cursors are independent.
  *
  * @generated from message clara.v1.GetClaraTimelineRequest
  */
 export type GetClaraTimelineRequest = Message<"clara.v1.GetClaraTimelineRequest"> & {
   /**
-   * 个人 Agent 会话 ID。
+   * Personal Agent conversation ID.
    *
    * @generated from field: string id = 1;
    */
   id: string;
 
   /**
-   * 消息序号的排除下界。为 0 时不设下界。
+   * Exclusive lower bound for message sequence numbers. Zero sets no lower bound.
    *
    * @generated from field: int64 after = 2;
    */
   after: bigint;
 
   /**
-   * 消息序号的排除上界。为 0 时不设上界。
+   * Exclusive upper bound for message sequence numbers. Zero sets no upper bound.
    *
    * @generated from field: int64 before = 3;
    */
   before: bigint;
 
   /**
-   * 额外获取版本大于此值的表态变更。省略时只返回当前页消息的表态。
+   * Also retrieves reaction changes with a version above this value. Omit to return reactions for the current message page only.
    *
    * @generated from field: optional int64 reactions_after = 4;
    */
@@ -328,69 +328,69 @@ export const GetClaraTimelineRequestSchema: GenMessage<GetClaraTimelineRequest> 
   messageDesc(file_clara_v1_resident, 8);
 
 /**
- * 个人 Agent 的一页消息及当前时间线状态。
+ * A page of personal Agent messages and current timeline state.
  *
  * @generated from message clara.v1.GetClaraTimelineResponse
  */
 export type GetClaraTimelineResponse = Message<"clara.v1.GetClaraTimelineResponse"> & {
   /**
-   * 当前范围内最新的至多 50 条消息，按消息序号升序排列。
+   * Up to the 50 newest messages in the requested range, in ascending sequence order.
    *
    * @generated from field: repeated clara.v1.ChatMessage messages = 1;
    */
   messages: ChatMessage[];
 
   /**
-   * 与当前页相关的轮次。读取最新页时也会包含活动轮次。
+   * Turns associated with this page. The newest page also includes active turns.
    *
    * @generated from field: repeated clara.v1.Turn turns = 2;
    */
   turns: Turn[];
 
   /**
-   * 当前时间线事件游标，供 WatchClara 续接。
+   * Current timeline event cursor for resuming WatchClara.
    *
    * @generated from field: int64 cursor = 3;
    */
   cursor: bigint;
 
   /**
-   * 关联轮次的执行过程事件。
+   * Execution events for the associated turns.
    *
    * @generated from field: repeated clara.v1.Event process = 4;
    */
   process: Event[];
 
   /**
-   * 当前页最早消息之前是否还有更早的消息。
+   * Whether older messages precede the earliest message on the current page.
    *
    * @generated from field: bool has_older = 5;
    */
   hasOlder: boolean;
 
   /**
-   * 为接口兼容保留的计划模式标记，个人 Agent 始终为假。
+   * Legacy plan mode flag. Always false for the personal Agent.
    *
    * @generated from field: bool plan_mode = 6;
    */
   planMode: boolean;
 
   /**
-   * 当前消息队列状态。
+   * Current message queue state.
    *
    * @generated from field: clara.v1.MessageQueue queue = 7;
    */
   queue?: MessageQueue | undefined;
 
   /**
-   * 与时间线当前范围相关的上下文操作。
+   * Context operations associated with the current timeline range.
    *
    * @generated from field: repeated clara.v1.ContextOperation context_operations = 8;
    */
   contextOperations: ContextOperation[];
 
   /**
-   * 当前页消息的表态和请求指定的增量表态，按版本升序排列。
+   * Reactions for this message page and requested changes, ordered by version ascending.
    *
    * @generated from field: repeated clara.v1.ClaraMessageReactionState reactions = 9;
    */
@@ -405,34 +405,34 @@ export const GetClaraTimelineResponseSchema: GenMessage<GetClaraTimelineResponse
   messageDesc(file_clara_v1_resident, 9);
 
 /**
- * 当前账号和个人 Agent 对同一条消息的表态。
+ * Reactions from the current account and personal Agent on the same message.
  *
  * @generated from message clara.v1.ClaraMessageReactionState
  */
 export type ClaraMessageReactionState = Message<"clara.v1.ClaraMessageReactionState"> & {
   /**
-   * 被表态的消息 ID。
+   * ID of the message with the reactions.
    *
    * @generated from field: string message_id = 1;
    */
   messageId: string;
 
   /**
-   * 当前账号的表态。为空时表示未表态。
+   * Current account's reaction. Empty when there is no reaction.
    *
    * @generated from field: string user_emoji = 2;
    */
   userEmoji: string;
 
   /**
-   * 个人 Agent 的表态。为空时表示未表态。
+   * Personal Agent's reaction. Empty when there is no reaction.
    *
    * @generated from field: string clara_emoji = 3;
    */
   claraEmoji: string;
 
   /**
-   * 表态版本，可用作增量读取的游标。
+   * Reaction version for incremental reads.
    *
    * @generated from field: int64 version = 4;
    */
@@ -447,27 +447,27 @@ export const ClaraMessageReactionStateSchema: GenMessage<ClaraMessageReactionSta
   messageDesc(file_clara_v1_resident, 10);
 
 /**
- * 设置当前账号对个人 Agent 会话中一条 Web 消息的表态。
+ * Sets the current account's reaction to a web message in the personal Agent conversation.
  *
  * @generated from message clara.v1.SetClaraMessageReactionRequest
  */
 export type SetClaraMessageReactionRequest = Message<"clara.v1.SetClaraMessageReactionRequest"> & {
   /**
-   * 个人 Agent 会话 ID。
+   * Personal Agent conversation ID.
    *
    * @generated from field: string id = 1;
    */
   id: string;
 
   /**
-   * 要表态的消息 ID。
+   * ID of the message to react to.
    *
    * @generated from field: string message_id = 2;
    */
   messageId: string;
 
   /**
-   * 支持的表情符号。空字符串撤销当前账号的表态。
+   * Supported emoji. An empty string removes the current account's reaction.
    *
    * @generated from field: string emoji = 3;
    */
@@ -482,13 +482,13 @@ export const SetClaraMessageReactionRequestSchema: GenMessage<SetClaraMessageRea
   messageDesc(file_clara_v1_resident, 11);
 
 /**
- * 表态更新结果。
+ * Result of updating a reaction.
  *
  * @generated from message clara.v1.SetClaraMessageReactionResponse
  */
 export type SetClaraMessageReactionResponse = Message<"clara.v1.SetClaraMessageReactionResponse"> & {
   /**
-   * 更新后的双方表态及版本。
+   * Updated reactions from both sides and their version.
    *
    * @generated from field: clara.v1.ClaraMessageReactionState state = 1;
    */
@@ -503,20 +503,20 @@ export const SetClaraMessageReactionResponseSchema: GenMessage<SetClaraMessageRe
   messageDesc(file_clara_v1_resident, 12);
 
 /**
- * 订阅个人 Agent 的时间线。
+ * Subscribes to the personal Agent timeline.
  *
  * @generated from message clara.v1.WatchClaraRequest
  */
 export type WatchClaraRequest = Message<"clara.v1.WatchClaraRequest"> & {
   /**
-   * 个人 Agent 会话 ID。
+   * Personal Agent conversation ID.
    *
    * @generated from field: string id = 1;
    */
   id: string;
 
   /**
-   * 从此事件游标之后开始接收。可使用 GetClaraTimeline 返回的 cursor。
+   * Receives events after this cursor. Use the cursor returned by GetClaraTimeline.
    *
    * @generated from field: int64 after = 2;
    */
@@ -531,13 +531,13 @@ export const WatchClaraRequestSchema: GenMessage<WatchClaraRequest> = /*@__PURE_
   messageDesc(file_clara_v1_resident, 13);
 
 /**
- * 个人 Agent 时间线的一帧。
+ * A frame in the personal Agent timeline stream.
  *
  * @generated from message clara.v1.WatchClaraResponse
  */
 export type WatchClaraResponse = Message<"clara.v1.WatchClaraResponse"> & {
   /**
-   * 新产生的时间线事件。心跳帧省略该字段。
+   * A new timeline event. Omitted in heartbeat frames.
    *
    * @generated from field: clara.v1.Event event = 1;
    */
@@ -552,27 +552,27 @@ export const WatchClaraResponseSchema: GenMessage<WatchClaraResponse> = /*@__PUR
   messageDesc(file_clara_v1_resident, 14);
 
 /**
- * 停止个人 Agent 的活动轮次或指定上下文操作。
+ * Stops the personal Agent's active turn or a specified context operation.
  *
  * @generated from message clara.v1.StopClaraRunRequest
  */
 export type StopClaraRunRequest = Message<"clara.v1.StopClaraRunRequest"> & {
   /**
-   * 个人 Agent 会话 ID。
+   * Personal Agent conversation ID.
    *
    * @generated from field: string id = 1;
    */
   id: string;
 
   /**
-   * 要停止的轮次 ID。留空时匹配当前活动轮次。
+   * Turn ID to stop. Empty matches the active turn.
    *
    * @generated from field: string turn_id = 2;
    */
   turnId: string;
 
   /**
-   * 要停止的上下文操作 ID。非空时优先处理该操作。
+   * ID of the context operation to stop. When supplied, it takes precedence.
    *
    * @generated from field: string context_operation_id = 3;
    */
@@ -587,7 +587,7 @@ export const StopClaraRunRequestSchema: GenMessage<StopClaraRunRequest> = /*@__P
   messageDesc(file_clara_v1_resident, 15);
 
 /**
- * 停止个人 Agent 的请求已处理。通过时间线查看执行何时结束。
+ * Confirms that the personal Agent stop request was handled. Use the timeline to see when execution ends.
  *
  * @generated from message clara.v1.StopClaraRunResponse
  */

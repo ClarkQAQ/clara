@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ComponentType } from 'react'
 import { Code, ConnectError, createClient } from '@connectrpc/connect'
 import { LockKeyhole, Sparkles } from 'lucide-react'
+import { DisplayError } from './errors'
 import { apiURL, authorizedRequest, downloadResource, rpcTransport } from './api'
 import { ConfirmAction, Dialog, type ConfirmActionOptions } from './dialog'
 import { useErrorReporter } from './error-provider'
@@ -170,7 +171,7 @@ function ReplaceSharedFile({entryId, path, name, changed}: {entryId: string; pat
     try {
       const current = await checkLibraryResponse(await sharedFileRequest(entryId,path,{method:'HEAD'}))
       const revision = current.headers.get('ETag')
-      if (!revision) throw new Error('无法读取文件版本')
+      if (!revision) throw new DisplayError('无法读取文件版本')
       await checkLibraryResponse(await sharedFileRequest(entryId,path,{method:'PUT',headers:{'If-Match':revision},body:file}))
       setSaved(true)
       changed()

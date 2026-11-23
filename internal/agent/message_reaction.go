@@ -120,11 +120,11 @@ func (r *ResidentRuntime) reactionTool(j job) tool.Tool {
 	return callTool{Tool: base, invoke: func(ctx context.Context, call model.ToolCall) (tool.Result, error) {
 		var input messageReactionInput
 		if err := json.Unmarshal([]byte(call.Input), &input); err != nil || input.Emoji == nil || input.MessageID == "" || call.ID == "" {
-			return tool.ErrorResult("message_id 和 emoji 必填"), nil
+			return tool.ErrorResult("message_id and emoji are required"), nil
 		}
 		canonical, err := canonicalReaction(*input.Emoji)
 		if err != nil {
-			return tool.ErrorResult("请使用一个有效的表情"), nil
+			return tool.ErrorResult("Use one valid emoji"), nil
 		}
 		receipt := messageReactionReceipt{MessageID: input.MessageID, Emoji: canonical}
 		err = r.service.DB.Write(ctx, func(tx *ent.Tx) error {
@@ -149,9 +149,9 @@ func (r *ResidentRuntime) reactionTool(j job) tool.Tool {
 		})
 		switch {
 		case ent.IsNotFound(err):
-			return tool.ErrorResult("这条消息无法添加表情"), nil
+			return tool.ErrorResult("This message does not support reactions"), nil
 		case errors.Is(err, ErrInvalid):
-			return tool.ErrorResult("该调用已经使用其他参数"), nil
+			return tool.ErrorResult("This call already used different arguments"), nil
 		case err != nil:
 			return tool.Result{}, err
 		}

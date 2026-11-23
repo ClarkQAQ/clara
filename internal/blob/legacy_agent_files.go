@@ -118,7 +118,7 @@ func (s *Store) ArchiveLegacyAgentTree(ctx context.Context, account string) erro
 			return err
 		}
 		for index := 1; ; index++ {
-			destination := "/旧 Agent 文件"
+			destination := "/Legacy Agent Files"
 			if index > 1 {
 				destination = fmt.Sprintf("%s %d", destination, index)
 			}

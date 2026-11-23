@@ -90,7 +90,7 @@ func TestAutomationIMAPMailboxReadsNewUIDsWithoutMarkingSeen(t *testing.T) {
 	if again := read(); len(again.messages) != 0 || again.lastUID != second.lastUID {
 		t.Fatalf("repeat polling emitted mail: %+v", again)
 	}
-	appendMail(strings.Repeat("邮", automationIMAPRawLimit))
+	appendMail(strings.Repeat("\u90ae", automationIMAPRawLimit))
 	large := read()
 	if len(large.messages) != 1 || large.messages[0].BodyStatus != "truncated" ||
 		len(large.messages[0].Body) > automationIMAPBodyLimit || !utf8.ValidString(large.messages[0].Body) {
@@ -113,7 +113,7 @@ func TestAutomationIMAPMIMEBody(t *testing.T) {
 				"--mail\r\nContent-Type: text/html\r\n\r\n<p>HTML</p>\r\n" +
 				"--mail\r\nContent-Type: text/plain; charset=utf-8\r\n" +
 				"Content-Transfer-Encoding: quoted-printable\r\n\r\n=E6=96=B0=E9=82=AE=E4=BB=B6\r\n--mail--\r\n",
-			body: "新邮件",
+			body: "\u65b0\u90ae\u4ef6",
 		},
 		{
 			name: "reads html text",
@@ -151,7 +151,7 @@ func TestAutomationIMAPMIMEBody(t *testing.T) {
 			}
 		})
 	}
-	raw := "Content-Type: text/plain; charset=utf-8\r\n\r\n" + strings.Repeat("邮", automationIMAPBodyLimit)
+	raw := "Content-Type: text/plain; charset=utf-8\r\n\r\n" + strings.Repeat("\u90ae", automationIMAPBodyLimit)
 	body, status := imapMailBody([]byte(raw), false)
 	if len(body) > automationIMAPBodyLimit || !utf8.ValidString(body) || status != "truncated" {
 		t.Fatalf("truncated body length=%d valid=%v status=%q", len(body), utf8.ValidString(body), status)

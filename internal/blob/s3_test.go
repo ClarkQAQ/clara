@@ -211,7 +211,7 @@ func TestS3PresignV4(t *testing.T) {
 	if _, err := presignS3Request(req, nil, 7*24*time.Hour+time.Second, credentials, "us-east-1", now); err == nil {
 		t.Fatal("presigned a URL beyond the S3 maximum lifetime")
 	}
-	if got := canonicalS3Query(url.Values{"ab": {"1"}, "a": {"雪", "+", " "}, "z": {""}}); got != "a=%20&a=%2B&a=%E9%9B%AA&ab=1&z=" {
+	if got := canonicalS3Query(url.Values{"ab": {"1"}, "a": {"\u96ea", "+", " "}, "z": {""}}); got != "a=%20&a=%2B&a=%E9%9B%AA&ab=1&z=" {
 		t.Fatalf("canonical query = %q", got)
 	}
 }
@@ -461,7 +461,7 @@ func TestS3BackendObjectPathAndBytes(t *testing.T) {
 	}))
 	defer server.Close()
 	cfg := s3TestConfig(server.URL + "/base%2Fpath/")
-	cfg.S3Prefix = "//中文//..//a +%$/%2F/"
+	cfg.S3Prefix = "//\u4e2d\u6587//..//a +%$/%2F/"
 	cfg.S3SessionToken = "session-token"
 	store := openS3TestBackend(t, cfg)
 	ctx := t.Context()

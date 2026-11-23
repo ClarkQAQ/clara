@@ -55,6 +55,9 @@ func (Demo) Generate(ctx context.Context, call model.Call) (*model.Response, err
 		}
 	}
 	body, channel, _ := splitDemoInput(last)
+	if response := demoCalendar(call.Tools, body, channel, lastToolOutput, toolResults); response != nil {
+		return response, nil
+	}
 	if body == "FAIL_RUN_TEST" {
 		return nil, errors.New("fixture run failure")
 	}
@@ -69,10 +72,10 @@ func (Demo) Generate(ctx context.Context, call model.Call) (*model.Response, err
 		if strings.Contains(body, "FAIL_COMPACTION_TEST") {
 			return nil, errors.New("fixture compaction failure")
 		}
-		return demoText("已整理演示会话的历史上下文。"), nil
+		return demoText("Compacted the demo conversation context."), nil
 	}
-	if strings.HasPrefix(body, "是的，实施此计划\n\nImplement the following approved plan:") {
-		return demoText("已实施演示计划。"), nil
+	if strings.HasPrefix(body, approvedPlanInstruction) || strings.HasPrefix(body, legacyApprovalText+"\n\n"+approvedPlanInstruction) {
+		return demoText("Implemented the demo plan."), nil
 	}
 	if strings.Contains(body, "QUESTION_UI_TEST") || strings.Contains(body, "QUEUE_HOLD_TEST") {
 		return demoQuestions(body, toolResults), nil
@@ -83,13 +86,13 @@ func (Demo) Generate(ctx context.Context, call model.Call) (*model.Response, err
 	if strings.Contains(body, "PLAN_TEST") {
 		if !toolResults["demo-plan-list"] {
 			return &model.Response{Content: model.ResponseContent{
-				model.TextContent{Text: "先检查工作空间。"},
+				model.TextContent{Text: "I will check the workspace first."},
 				model.ToolCallContent{ToolCallID: "demo-plan-list", ToolName: "list", Input: `{"path":"/"}`},
 				model.ToolCallContent{ToolCallID: "demo-plan-stat", ToolName: "stat", Input: `{"path":"/"}`},
 			}, FinishReason: model.FinishReasonToolCalls}, nil
 		}
 		if strings.Contains(body, "ASK") && !toolResults["demo-plan-question"] {
-			input := `{"questions":[{"id":"check","text":"健康检查要返回什么？","options":["简单状态","服务详情"]}]}`
+			input := `{"questions":[{"id":"check","text":"What should the health check return?","options":["Basic status","Service details"]}]}`
 			if strings.Contains(body, "ASYNC") {
 				input = `{"timeout_ms":80,` + input[1:]
 			}
@@ -98,7 +101,7 @@ func (Demo) Generate(ctx context.Context, call model.Call) (*model.Response, err
 					Input: input},
 			}, FinishReason: model.FinishReasonToolCalls}, nil
 		}
-		return demoText("可以按下面的步骤实施。\n\n<proposed_plan>\n# 添加健康检查\n\n## 目标\n提供服务健康状态。\n\n## 实现\n添加健康检查端点。\n\n## 验证\n检查响应状态与正文。\n</proposed_plan>"), nil
+		return demoText("Follow these steps to implement it.\n\n<proposed_plan>\n# Add a health check\n\n## Goal\nReport the health of the service.\n\n## Implementation\nAdd a health check endpoint.\n\n## Verification\nCheck the response status and body.\n</proposed_plan>"), nil
 	}
 	if strings.Contains(body, "TIMELINE_LIVE_TEST") && ranTool {
 		timer := time.NewTimer(2300 * time.Millisecond)
@@ -125,7 +128,7 @@ func (Demo) Generate(ctx context.Context, call model.Call) (*model.Response, err
 		}
 		input, _ := json.Marshal(map[string]string{"cmd": command})
 		return &model.Response{Content: model.ResponseContent{
-			model.TextContent{Text: "正在验证账号沙盒"},
+			model.TextContent{Text: "Checking the account sandbox"},
 			model.ToolCallContent{ToolCallID: "demo-shell", ToolName: "exec_command", Input: string(input)},
 		}, FinishReason: model.FinishReasonToolCalls}, nil
 	}
@@ -154,11 +157,11 @@ func (Demo) Generate(ctx context.Context, call model.Call) (*model.Response, err
 			if channel == "" || channel == "internal" {
 				channel = "web"
 			}
-			input, _ := json.Marshal(SendOutput{Channel: channel, Text: "演示回复：" + body})
+			input, _ := json.Marshal(SendOutput{Channel: channel, Text: "Demo reply: " + body})
 			return &model.Response{Content: model.ResponseContent{model.ToolCallContent{ToolCallID: "demo-send", ToolName: "message_send", Input: string(input)}}, FinishReason: model.FinishReasonToolCalls}, nil
 		}
 	}
-	return demoText("演示回复：" + body), nil
+	return demoText("Demo reply: " + body), nil
 }
 
 func demoTurnFiles(results map[string]bool, output string, fileOnly bool) *model.Response {
@@ -174,7 +177,7 @@ func demoTurnFiles(results map[string]bool, output string, fileOnly bool) *model
 		call = model.ToolCallContent{ToolCallID: "demo-file-send-first", ToolName: "file_send", Input: `{"path":"` + first + `"}`}
 	case !results["demo-file-write-second"]:
 		if !fileOnly {
-			content = append(content, model.TextContent{Text: "第一个文件 " + link})
+			content = append(content, model.TextContent{Text: "First file " + link})
 		}
 		call = model.ToolCallContent{ToolCallID: "demo-file-write-second", ToolName: "exec_command", Input: `{"cmd":"printf second > ` + second + `"}`}
 	case !results["demo-file-send-second"]:
@@ -183,14 +186,14 @@ func demoTurnFiles(results map[string]bool, output string, fileOnly bool) *model
 		if fileOnly {
 			return demoText("")
 		}
-		return demoText("第二个文件 " + link)
+		return demoText("Second file " + link)
 	}
 	return &model.Response{Content: append(content, call), FinishReason: model.FinishReasonToolCalls}
 }
 
 func demoQuestions(body string, results map[string]bool) *model.Response {
-	const color = `{"id":"color","text":"你想选哪个颜色？","options":["蓝色","绿色","橙色"],"option_descriptions":["沿用默认配色","使用绿色配色","使用橙色配色"],"recommended":"蓝色"}`
-	const preference = `{"id":"preference","text":"请描述你的偏好。"}`
+	const color = `{"id":"color","text":"Which color would you like?","options":["Blue","Green","Orange"],"option_descriptions":["Keep the default color scheme","Use the green color scheme","Use the orange color scheme"],"recommended":"Blue"}`
+	const preference = `{"id":"preference","text":"Describe your preference."}`
 	ask := func(id, input string) *model.Response {
 		return &model.Response{
 			Content:      model.ResponseContent{model.ToolCallContent{ToolCallID: id, ToolName: "request_user_input", Input: input}},
@@ -209,7 +212,7 @@ func demoQuestions(body string, results map[string]bool) *model.Response {
 	case strings.Contains(body, "QUESTION_UI_TEST ASYNC") && !results["demo-question-preference"]:
 		return ask("demo-question-preference", `{"timeout_ms":80,"questions":[`+preference+`]}`)
 	default:
-		return demoText("演示提问已完成。")
+		return demoText("The demo questions are complete.")
 	}
 }
 
@@ -235,7 +238,7 @@ func demoConversationTitle(ctx context.Context, call model.Call) (*model.Respons
 		}
 	}
 	line, _, _ := strings.Cut(strings.TrimSpace(input.UserMessage), "\n")
-	title := []rune("演示 · " + strings.TrimSpace(line))
+	title := []rune("Demo · " + strings.TrimSpace(line))
 	result, err := json.Marshal(conversationTitleResult{Title: string(title[:min(len(title), conversationTitleLimit)])})
 	if err != nil {
 		return nil, err

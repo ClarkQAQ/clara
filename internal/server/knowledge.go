@@ -3,11 +3,11 @@ package server
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"io/fs"
 	"net/http"
 	"strings"
 
+	"clara-cloud/internal/apperror"
 	"clara-cloud/internal/knowledge"
 	v1 "clara-cloud/internal/rpc/clara/v1"
 	"clara-cloud/internal/rpc/clara/v1/clarav1connect"
@@ -23,7 +23,7 @@ func knowledgeCall[Req, Res any](s *Server, ctx context.Context, req *connect.Re
 		return nil, err
 	}
 	if s.Knowledge == nil {
-		return nil, connect.NewError(connect.CodeUnavailable, errors.New("资料空间服务暂不可用"))
+		return nil, publicConnectError(connect.CodeUnavailable, "knowledge_unavailable", "The knowledge space service is temporarily unavailable")
 	}
 	value, err := run(account.ID, req.Msg)
 	return response(value, s.rpcError(ctx, err))
@@ -311,7 +311,7 @@ func (s *Server) knowledgeAttachmentRoute(download bool) echo.HandlerFunc {
 		spaceID, pageID, attachmentID := c.Param("spaceId"), c.Param("pageId"), c.Param("attachmentId")
 		s.libraryAuth(func(w http.ResponseWriter, r *http.Request, actor string) {
 			if s.Knowledge == nil {
-				http.Error(w, "资料空间服务暂不可用", http.StatusServiceUnavailable)
+				apperror.WriteHTTP(w, http.StatusServiceUnavailable, "knowledge_unavailable", "The knowledge space service is temporarily unavailable")
 				return
 			}
 			if download {

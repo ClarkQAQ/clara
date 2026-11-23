@@ -66,6 +66,9 @@ var (
 		{Name: "composer", Type: field.TypeJSON, Nullable: true},
 		{Name: "composer_version", Type: field.TypeInt64, Default: 0},
 		{Name: "delete_conversation_files", Type: field.TypeBool, Default: false},
+		{Name: "calendar_timezone", Type: field.TypeString, Default: ""},
+		{Name: "calendar_show_lunar", Type: field.TypeBool, Default: false},
+		{Name: "calendar_version", Type: field.TypeInt64, Default: 0},
 		{Name: "account_id", Type: field.TypeString, Unique: true},
 	}
 	// AccountPreferencesTable holds the schema information for the "account_preferences" table.
@@ -76,7 +79,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "account_preferences_accounts_account_preferences",
-				Columns:    []*schema.Column{AccountPreferencesColumns[8]},
+				Columns:    []*schema.Column{AccountPreferencesColumns[11]},
 				RefColumns: []*schema.Column{AccountsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -523,6 +526,97 @@ var (
 				Name:    "blobtransfer_account_id_expires_at",
 				Unique:  false,
 				Columns: []*schema.Column{BlobTransfersColumns[1], BlobTransfersColumns[7]},
+			},
+		},
+	}
+	// CalendarEntriesColumns holds the columns for the "calendar_entries" table.
+	CalendarEntriesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "kind", Type: field.TypeEnum, Enums: []string{"event", "task"}},
+		{Name: "title", Type: field.TypeString},
+		{Name: "notes", Type: field.TypeString, Size: 2147483647, Default: ""},
+		{Name: "location", Type: field.TypeString, Size: 2147483647, Default: ""},
+		{Name: "search_text", Type: field.TypeString, Size: 2147483647, Default: ""},
+		{Name: "start_date", Type: field.TypeString, Size: 10, Default: ""},
+		{Name: "end_date", Type: field.TypeString, Size: 10, Default: ""},
+		{Name: "due_date", Type: field.TypeString, Size: 10, Default: ""},
+		{Name: "start_at", Type: field.TypeInt64, Nullable: true},
+		{Name: "end_at", Type: field.TypeInt64, Nullable: true},
+		{Name: "due_at", Type: field.TypeInt64, Nullable: true},
+		{Name: "completed_at", Type: field.TypeInt64, Nullable: true},
+		{Name: "created_at", Type: field.TypeInt64},
+		{Name: "updated_at", Type: field.TypeInt64},
+		{Name: "version", Type: field.TypeInt64, Default: 1},
+		{Name: "account_id", Type: field.TypeString},
+	}
+	// CalendarEntriesTable holds the schema information for the "calendar_entries" table.
+	CalendarEntriesTable = &schema.Table{
+		Name:       "calendar_entries",
+		Columns:    CalendarEntriesColumns,
+		PrimaryKey: []*schema.Column{CalendarEntriesColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "calendar_entries_accounts_calendar_entries",
+				Columns:    []*schema.Column{CalendarEntriesColumns[16]},
+				RefColumns: []*schema.Column{AccountsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "calendarentry_account_id_created_at_id",
+				Unique:  false,
+				Columns: []*schema.Column{CalendarEntriesColumns[16], CalendarEntriesColumns[13], CalendarEntriesColumns[0]},
+			},
+			{
+				Name:    "calendarentry_account_id_start_date",
+				Unique:  false,
+				Columns: []*schema.Column{CalendarEntriesColumns[16], CalendarEntriesColumns[6]},
+			},
+			{
+				Name:    "calendarentry_account_id_start_at",
+				Unique:  false,
+				Columns: []*schema.Column{CalendarEntriesColumns[16], CalendarEntriesColumns[9]},
+			},
+			{
+				Name:    "calendarentry_account_id_due_date",
+				Unique:  false,
+				Columns: []*schema.Column{CalendarEntriesColumns[16], CalendarEntriesColumns[8]},
+			},
+			{
+				Name:    "calendarentry_account_id_due_at",
+				Unique:  false,
+				Columns: []*schema.Column{CalendarEntriesColumns[16], CalendarEntriesColumns[11]},
+			},
+		},
+	}
+	// CalendarOperationsColumns holds the columns for the "calendar_operations" table.
+	CalendarOperationsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "operation_id", Type: field.TypeString, Size: 256},
+		{Name: "request_hash", Type: field.TypeBytes, Size: 32},
+		{Name: "entry_id", Type: field.TypeString},
+		{Name: "entry_version", Type: field.TypeInt64},
+		{Name: "account_id", Type: field.TypeString},
+	}
+	// CalendarOperationsTable holds the schema information for the "calendar_operations" table.
+	CalendarOperationsTable = &schema.Table{
+		Name:       "calendar_operations",
+		Columns:    CalendarOperationsColumns,
+		PrimaryKey: []*schema.Column{CalendarOperationsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "calendar_operations_accounts_calendar_operations",
+				Columns:    []*schema.Column{CalendarOperationsColumns[5]},
+				RefColumns: []*schema.Column{AccountsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "calendaroperation_account_id_operation_id",
+				Unique:  true,
+				Columns: []*schema.Column{CalendarOperationsColumns[5], CalendarOperationsColumns[1]},
 			},
 		},
 	}
@@ -2790,6 +2884,8 @@ var (
 		BillingWindowsTable,
 		BlobsTable,
 		BlobTransfersTable,
+		CalendarEntriesTable,
+		CalendarOperationsTable,
 		ChannelBindingsTable,
 		ChannelBotStatesTable,
 		ChannelDeliveriesTable,
@@ -2921,6 +3017,14 @@ func init() {
 	}
 	BlobsTable.Annotation = &entsql.Annotation{
 		Table: "blobs",
+	}
+	CalendarEntriesTable.ForeignKeys[0].RefTable = AccountsTable
+	CalendarEntriesTable.Annotation = &entsql.Annotation{
+		Table: "calendar_entries",
+	}
+	CalendarOperationsTable.ForeignKeys[0].RefTable = AccountsTable
+	CalendarOperationsTable.Annotation = &entsql.Annotation{
+		Table: "calendar_operations",
 	}
 	ChannelBindingsTable.ForeignKeys[0].RefTable = AccountsTable
 	ChannelBindingsTable.Annotation = &entsql.Annotation{

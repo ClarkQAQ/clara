@@ -163,7 +163,7 @@ func TestSharedBotRoutesDirectedGroupMessages(t *testing.T) {
 	incoming := &pairingAgent{}
 	service, _ := pairingService(t, "", incoming)
 	if err := service.database.Conversation.Create().SetID("personal-agent").SetAccountID("one").
-		SetKind(conversation.KindClara).SetTitle("点点").SetUpdatedAt(time.Now().UnixMilli()).Exec(ctx); err != nil {
+		SetKind(conversation.KindClara).SetTitle("\u70b9\u70b9").SetUpdatedAt(time.Now().UnixMilli()).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	platform := channelbinding.PlatformTelegram
@@ -189,7 +189,7 @@ func TestSharedBotRoutesDirectedGroupMessages(t *testing.T) {
 		t.Fatalf("bare group code was processed: %v %v", answers, err)
 	}
 	code.Directed, code.PairingCommand = true, true
-	if err := errors.Join(deliver(code), deliver(code)); err != nil || len(answers) != 1 || answers[0] != "已把这个会话绑定到 点点。" || collected {
+	if err := errors.Join(deliver(code), deliver(code)); err != nil || len(answers) != 1 || answers[0] != "Linked this chat to \u70b9\u70b9." || collected {
 		t.Fatalf("group pairing failed or was delivered: %v %v %v", answers, collected, err)
 	}
 	second, err := service.CreatePairing(ctx, "two", "telegram")

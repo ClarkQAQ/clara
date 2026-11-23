@@ -48,7 +48,7 @@ func supervisorTest(t *testing.T, s *Service) (job, *checkpoint) {
 
 func ordinaryTest(t *testing.T, s *Service) *ent.Conversation {
 	t.Helper()
-	c, err := s.Create(context.Background(), "one", "目标对话", false)
+	c, err := s.Create(context.Background(), "one", "\u76ee\u6807\u5bf9\u8bdd", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,7 +102,7 @@ func TestManagerDispatchIdempotencyAndCallback(t *testing.T) {
 	j, state := supervisorTest(t, s)
 	c := ordinaryTest(t, s)
 	call := id.New("call")
-	in := manageInput{Action: "send", ID: c.ID, Text: "执行委派"}
+	in := manageInput{Action: "send", ID: c.ID, Text: "\u6267\u884c\u59d4\u6d3e"}
 	raw, _ := json.Marshal(in)
 	if len(j.turn+"-"+id.New("dispatch")) <= 100 {
 		t.Fatal("fixture does not reproduce long request IDs")
@@ -147,7 +147,7 @@ func TestManagerDispatchIdempotencyAndCallback(t *testing.T) {
 		t.Fatal(err)
 	}
 	event := callbackTest(t, s, first.ID)
-	if event.Status != "completed" || !event.Read || !strings.Contains(event.Answer, "执行委派") {
+	if event.Status != "completed" || !event.Read || !strings.Contains(event.Answer, "\u6267\u884c\u59d4\u6d3e") {
 		t.Fatalf("callback: %+v", event)
 	}
 	if err := s.DB.Write(ctx, func(tx *ent.Tx) error {
@@ -174,7 +174,7 @@ func TestDelegationTerminalStates(t *testing.T) {
 			ctx := context.Background()
 			j, _ := supervisorTest(t, s)
 			c := ordinaryTest(t, s)
-			d := dispatchTest(t, s, j, manageInput{ID: c.ID, Text: "任务"})
+			d := dispatchTest(t, s, j, manageInput{ID: c.ID, Text: "\u4efb\u52a1"})
 			target := nextJob(t, s, c.ID)
 			state, err := s.begin(ctx, target)
 			if err != nil {
@@ -183,12 +183,12 @@ func TestDelegationTerminalStates(t *testing.T) {
 			if _, err := s.receive(ctx, target, state); err != nil {
 				t.Fatal(err)
 			}
-			state.Final = "执行结果"
-			if err := s.finish(ctx, target, state, status, "测试原因"); err != nil {
+			state.Final = "\u6267\u884c\u7ed3\u679c"
+			if err := s.finish(ctx, target, state, status, "\u6d4b\u8bd5\u539f\u56e0"); err != nil {
 				t.Fatal(err)
 			}
 			e := callbackTest(t, s, d.ID)
-			if e.Status != status || !e.Read || e.Answer != "执行结果" || e.Error != "测试原因" {
+			if e.Status != status || !e.Read || e.Answer != "\u6267\u884c\u7ed3\u679c" || e.Error != "\u6d4b\u8bd5\u539f\u56e0" {
 				t.Fatalf("%+v", e)
 			}
 		})
@@ -202,8 +202,8 @@ func TestDelegationQueueCancellationAndBoundary(t *testing.T) {
 			ctx := context.Background()
 			j, _ := supervisorTest(t, s)
 			c := ordinaryTest(t, s)
-			submitTest(t, s, c.ID, "用户正在执行", "steer")
-			d := dispatchTest(t, s, j, manageInput{ID: c.ID, Text: "主 Agent 排队"})
+			submitTest(t, s, c.ID, "\u7528\u6237\u6b63\u5728\u6267\u884c", "steer")
+			d := dispatchTest(t, s, j, manageInput{ID: c.ID, Text: "\u4e3b Agent \u6392\u961f"})
 			if d.TurnID != "" || d.Status != "queued" {
 				t.Fatalf("default send interrupted active run: %+v", d)
 			}
@@ -224,7 +224,7 @@ func TestDelegationQueueCancellationAndBoundary(t *testing.T) {
 					t.Fatal(err)
 				}
 				q = queueTest(t, s, c.ID)
-				if _, err := s.Submit(ctx, "one", c.ID, SubmitInput{Text: "替代任务", Mode: "steer", QueueAction: "clear", QueueVersion: q.Version}); err != nil {
+				if _, err := s.Submit(ctx, "one", c.ID, SubmitInput{Text: "\u66ff\u4ee3\u4efb\u52a1", Mode: "steer", QueueAction: "clear", QueueVersion: q.Version}); err != nil {
 					t.Fatal(err)
 				}
 			case "archive", "delete":
@@ -294,12 +294,12 @@ func TestManagerScopeInspectAndApproval(t *testing.T) {
 	if err != nil || view.State != "idle" || view.Messages == nil || len(view.Messages) != 0 {
 		t.Fatalf("empty: %+v %v", view, err)
 	}
-	other, err := s.Create(ctx, "two", "其他账号", false)
+	other, err := s.Create(ctx, "two", "\u5176\u4ed6\u8d26\u53f7", false)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, target := range []string{other.ID, j.conversation} {
-		if _, err := s.manage(ctx, j, "scope", manageInput{Action: "send", ID: target, Text: "不允许"}); err == nil {
+		if _, err := s.manage(ctx, j, "scope", manageInput{Action: "send", ID: target, Text: "\u4e0d\u5141\u8bb8"}); err == nil {
 			t.Fatal("invalid target allowed")
 		}
 	}
@@ -318,7 +318,18 @@ func TestManagerScopeInspectAndApproval(t *testing.T) {
 	if err != nil || view.PlanMessageID == "" {
 		t.Fatalf("plan inspect: %+v %v", view, err)
 	}
-	approved := dispatchTest(t, s, j, manageInput{Action: "approve_plan", ID: c.ID, MessageID: view.PlanMessageID})
+	approval := manageInput{Action: "approve_plan", ID: c.ID, MessageID: view.PlanMessageID}
+	approved, err := s.dispatchMessage(ctx, j, "approve-call", approval)
+	if err != nil {
+		t.Fatal(err)
+	}
+	legacy := legacyApprovalDispatchHash(c.ID, SubmitInput{ReplyTo: view.PlanMessageID, RequestID: approved.ID, Mode: "steer", Paths: []string{}})
+	if err := s.DB.Delegation.UpdateOneID(approved.ID).SetRequestHash(legacy).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if retry, err := s.dispatchMessage(ctx, j, "approve-call", approval); err != nil || retry != approved {
+		t.Fatalf("legacy approval dispatch retry: %+v, %v", retry, err)
+	}
 	countTest(t, 1, s.DB.Message.Query().Where(message.KeyEQ(approved.MessageID), message.RoleEQ("clara"), message.SourceAgentIDEQ(j.conversation)))
 	if err := s.run(ctx, nextJob(t, s, c.ID)); err != nil {
 		t.Fatal(err)
@@ -361,7 +372,7 @@ func TestDelegationCallbackSurvivesRestartPauseAndQuota(t *testing.T) {
 	s := New(database, blobs, nil, Demo{}, 2, nil)
 	j, state := supervisorTest(t, s)
 	c := ordinaryTest(t, s)
-	d := dispatchTest(t, s, j, manageInput{ID: c.ID, Text: "重启后回调"})
+	d := dispatchTest(t, s, j, manageInput{ID: c.ID, Text: "\u91cd\u542f\u540e\u56de\u8c03"})
 	if _, err := s.complete(ctx, j, state); err != nil {
 		t.Fatal(err)
 	}
@@ -393,7 +404,7 @@ func TestDelegationCallbackSurvivesRestartPauseAndQuota(t *testing.T) {
 	}
 	s.QuotaConcurrentTurns = 1
 	busy := ordinaryTest(t, s)
-	submitTest(t, s, busy.ID, "占用配额", "steer")
+	submitTest(t, s, busy.ID, "\u5360\u7528\u914d\u989d", "steer")
 	if err := s.Clara.promoteEvents(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -424,7 +435,7 @@ func TestDelegatedQuestionYieldsSlotAndAnswerRace(t *testing.T) {
 	if err := s.SetPlanMode(ctx, "one", c.ID, true); err != nil {
 		t.Fatal(err)
 	}
-	d := dispatchTest(t, s, j, manageInput{ID: c.ID, Text: "先询问"})
+	d := dispatchTest(t, s, j, manageInput{ID: c.ID, Text: "\u5148\u8be2\u95ee"})
 	if d.Status != "queued" {
 		t.Fatalf("quota should durably queue dispatch: %+v", d)
 	}
@@ -447,7 +458,7 @@ func TestDelegatedQuestionYieldsSlotAndAnswerRace(t *testing.T) {
 		t.Fatal(err)
 	}
 	request, err := s.openQuestion(ctx, target, "question", questionInput{
-		Questions: []question{{ID: "choice", Text: "选择", Options: []string{"一", "二"}}},
+		Questions: []question{{ID: "choice", Text: "\u9009\u62e9", Options: []string{"\u4e00", "\u4e8c"}}},
 	}, model.Usage{})
 	if err != nil {
 		t.Fatal(err)
@@ -470,7 +481,7 @@ func TestDelegatedQuestionYieldsSlotAndAnswerRace(t *testing.T) {
 	}
 	var group sync.WaitGroup
 	answers := make(chan error, 2)
-	for _, answer := range []string{"一", "二"} {
+	for _, answer := range []string{"\u4e00", "\u4e8c"} {
 		group.Go(func() {
 			answers <- s.Answer(ctx, "one", c.ID, target.turn, request.Sequence, map[string]string{"choice": answer})
 		})
@@ -594,7 +605,7 @@ func TestSupervisorCreatesDelegatesAnswersAndReceivesCallback(t *testing.T) {
 	defer func() { cancel(); <-done }()
 	for {
 		complete, err := s.DB.Message.Query().Where(message.ConversationIDEQ(parent.ID), message.RoleEQ("assistant"),
-			message.BodyHasPrefix("委派结果："), message.BodyHasSuffix("completed")).Exist(ctx)
+			message.BodyHasPrefix("Delegation result: "), message.BodyHasSuffix("completed")).Exist(ctx)
 		if err != nil {
 			t.Fatal(err)
 		}

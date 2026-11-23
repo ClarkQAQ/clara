@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useEffectEvent, useRef, useState, type FormEvent } from 'react'
 import { Code, ConnectError } from '@connectrpc/connect'
+import { DisplayError } from './errors'
 import { ConfirmAction, Dialog, type ConfirmActionOptions } from './dialog'
 import { useErrorReporter } from './error-provider'
 import { knowledgeApi, uploadKnowledgeAttachment, type KnowledgeSelection } from './knowledge-api'
@@ -347,7 +348,7 @@ export function KnowledgePageView({space,pageId,navigate,accountId}: {
       const file = event.target.files?.[0]
       event.target.value = ''
       if (!file) return
-      if (imagesOnly && !/^image\/(png|jpeg|webp|gif|avif)$/.test(file.type)) return report(new Error('请选择可预览的图片文件'))
+      if (imagesOnly && !/^image\/(png|jpeg|webp|gif|avif)$/.test(file.type)) return report(new DisplayError('请选择可预览的图片文件'))
       void attach(() => uploadKnowledgeAttachment(key,file))
     }} />
     {filePicker && <FilePicker close={() => setFilePicker(false)} report={report}

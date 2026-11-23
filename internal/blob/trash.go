@@ -100,7 +100,7 @@ func (s *ScopedStore) trashTree(ctx context.Context, tx *ent.Tx, account string,
 	key := id.New("trash")
 	display := strings.ToValidUTF8(entry.Path, string(unicode.ReplacementChar))
 	if s.kind == ConversationFiles {
-		display = "/对话/" + path.Base(display)
+		display = "/Conversations/" + path.Base(display)
 	}
 	if err := tx.TrashItem.Create().SetID(key).SetAccountID(account).SetKind(string(s.kind)).
 		SetPath(display).SetDirectory(entry.Mode.IsDir()).SetSize(size).

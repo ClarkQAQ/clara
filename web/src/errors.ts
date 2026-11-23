@@ -1,38 +1,365 @@
 import { Code, ConnectError } from '@connectrpc/connect'
+import { ErrorDetailSchema, type ErrorDetail } from './rpc/clara/v1/errors_pb'
 
-export function isCanceled(reason: unknown) {
-  return (reason instanceof DOMException && reason.name === 'AbortError') ||
-    (reason instanceof ConnectError && reason.code === Code.Canceled)
+const requestFailed = '请求失败，请重试'
+const serviceFailure = '服务暂时异常，请稍后重试'
+const networkFailure = '网络连接失败，请检查网络后重试'
+
+const connectMessages: Partial<Record<Code, string>> = {
+  [Code.InvalidArgument]: '输入有误，请检查后重试',
+  [Code.DeadlineExceeded]: '请求超时，请重试',
+  [Code.NotFound]: '未找到资源',
+  [Code.AlreadyExists]: '同名资源已存在',
+  [Code.PermissionDenied]: '没有权限执行此操作',
+  [Code.ResourceExhausted]: '已达到用量或容量限制',
+  [Code.FailedPrecondition]: '当前状态无法执行此操作',
+  [Code.Aborted]: '内容已更新，请刷新后重试',
+  [Code.OutOfRange]: '输入超出允许范围',
+  [Code.Unimplemented]: '此操作暂不可用',
+  [Code.Internal]: serviceFailure,
+  [Code.Unavailable]: '暂时无法连接服务，请检查网络后重试',
+  [Code.DataLoss]: serviceFailure,
+  [Code.Unauthenticated]: '登录信息无效或已过期',
 }
 
-export function errorMessage(reason: unknown): string {
-  if (isCanceled(reason)) return ''
-  if (reason instanceof ConnectError) {
-    switch (reason.code) {
-      case Code.Unauthenticated:
-        return '登录信息无效或已过期'
-      case Code.DeadlineExceeded:
-        return '请求超时，请重试'
-      case Code.Unavailable:
-        return '暂时无法连接服务，请检查网络后重试'
-      case Code.Internal:
-      case Code.DataLoss:
-        return '服务暂时异常，请稍后重试'
-      case Code.Unknown:
-        return errorMessage(reason.cause ?? new Error('请求失败，请重试'))
-      default:
-        return reason.rawMessage || '请求失败，请重试'
-    }
-  }
-  if (reason instanceof TypeError && /fetch|network|load failed/i.test(reason.message)) {
-    return '网络连接失败，请检查网络后重试'
-  }
-  return reason instanceof Error ? reason.message : '请求失败，请重试'
+const httpMessages: Partial<Record<number, string>> = {
+  400: connectMessages[Code.InvalidArgument],
+  401: connectMessages[Code.Unauthenticated],
+  403: connectMessages[Code.PermissionDenied],
+  404: connectMessages[Code.NotFound],
+  405: connectMessages[Code.Unimplemented],
+  408: connectMessages[Code.DeadlineExceeded],
+  409: '内容有冲突，请刷新后重试',
+  410: '资源已失效',
+  412: '内容已更新，请重新加载后重试',
+  413: '文件或请求超过大小限制',
+  415: '不支持此文件格式',
+  428: '请重新加载后再保存',
+  429: '操作过于频繁，请稍后重试',
+  503: connectMessages[Code.Unavailable],
+  504: connectMessages[Code.DeadlineExceeded],
+  507: '账户容量不足',
 }
 
-export function isFormError(reason: unknown) {
-  if (!(reason instanceof ConnectError)) {
-    return reason instanceof Error && !(reason instanceof TypeError) && !isCanceled(reason)
+const reasonMessages: Record<string, string> = {
+  file_conflict: '文件已发生变化，请刷新后重试',
+  knowledge_unavailable: '资料空间暂时不可用',
+  payload_too_large: '请求超过大小限制',
+  invalid_image: '请上传有效的 PNG、JPEG、GIF 或 WebP 图像',
+  document_revision_required: '请重新加载文档后保存',
+  document_conflict: '文档已更新，请重新加载后再保存',
+  file_too_large_or_incomplete: '文件超过限制或未完整上传',
+  download_signing_unavailable: '目前无法下载文件，请稍后重试',
+  login_required: '请先登录',
+  resource_not_found: '未找到资源',
+  resource_exists: '同名资源已存在',
+  directory_not_empty: '文件夹不为空',
+  operation_forbidden: '不允许此操作',
+  resource_invalid: '资源路径或内容无效',
+  resource_too_large: '资源超过大小或条目数量限制',
+  storage_quota_exceeded: '账户容量不足',
+  knowledge_request_failed: '无法处理资料空间请求，请稍后重试',
+  method_not_allowed: '不支持此操作',
+  sticker_preview_unsupported: '此贴纸不支持预览',
+  web_build_missing: '界面暂时无法加载',
+  file_path_invalid: '文件路径无效',
+  file_read_failed: '无法读取文件',
+  file_save_failed: '无法保存文件，请检查文件名、同名文件和账号配额',
+  file_delete_failed: '无法删除文件',
+  oidc_sign_in_failed: '第三方登录失败，请重试',
+  speech_message_not_found: '未找到要朗读的消息',
+  speech_message_invalid: '无法朗读此消息',
+  speech_not_configured: '尚未配置语音服务',
+  speech_voice_unavailable: '此音色暂不可用，请选择其他音色',
+  speech_busy: '语音服务繁忙，请稍后重试',
+  speech_timeout: '等待语音响应超时，请重试',
+  speech_unavailable: '语音服务暂不可用，请稍后重试',
+  timeline_cursor_invalid: '时间线游标无效，请重新加载',
+  timeline_cursor_expired: '时间线已更新，请重新加载',
+  calendar_unavailable: '日历暂时不可用',
+  runtime_settings_conflict: '运行设置已被更新，请重新加载后再保存',
+  runtime_settings_unavailable: '运行设置暂不可用',
+  admin_required: '需要管理员权限',
+  preferences_conflict: '偏好设置已被更新，请重新加载后再保存',
+  preferences_invalid: '偏好设置无效',
+  runtime_settings_empty_patch: '请选择要修改的运行设置',
+  runtime_settings_concurrency_range: '并发数超出允许范围',
+  runtime_settings_seed_range: '随机种子超出允许范围',
+  duration_invalid: '时长超出允许范围',
+  credentials_invalid: '登录信息无效或已过期',
+  registration_disabled: '此站点未开放注册',
+  email_in_use: '此邮箱已被使用',
+  oidc_account_in_use: '此第三方账号已关联其他账号',
+  oidc_already_linked: '此登录方式已关联',
+  account_protected: '无法修改此受保护账号',
+  account_owns_knowledge_space: '请先移交或删除此账号拥有的资料空间',
+  account_inactive: '账号已停用',
+  display_name_invalid: '显示名称无效',
+  account_busy: '账号正在更新，请稍后重试',
+  oidc_provider_unavailable: '此第三方登录方式不可用',
+  oidc_connection_unavailable: '暂时无法连接第三方登录服务',
+  oidc_request_limit: '第三方登录操作过于频繁，请稍后重试',
+  oidc_origin_invalid: '当前访问地址不支持第三方登录',
+  passkeys_unavailable: '当前无法使用通行密钥',
+  passkey_name_invalid: '通行密钥名称无效',
+  passkey_challenge_expired: '通行密钥验证已过期，请重试',
+  passkey_response_invalid: '通行密钥验证失败，请重试',
+  passkey_limit: '已达到通行密钥数量上限',
+  passkey_busy: '通行密钥操作过于频繁，请稍后重试',
+  passkey_exists: '此通行密钥已添加',
+  security_verification_required: '请重新验证身份',
+  security_password_invalid: '当前密码不正确',
+  delegated_session_forbidden: '当前会话无权执行此操作',
+  last_login_method: '账号至少要保留一种登录方式',
+  email_change_unavailable: '站点尚未配置邮箱换绑',
+  email_change_cooldown: '请等 60 秒再发送验证码',
+  email_change_code_invalid: '验证码无效、已过期或已达到尝试上限',
+  email_change_address_invalid: '请输入与当前邮箱不同的有效邮箱',
+  email_change_delivery_failed: '邮件暂时无法发送，请稍后重试',
+  agent_token_quota: '本月 Agent 模型用量已达上限',
+  operation_confirmation_required: '请先核对上次中断的操作，并确认继续',
+  conversation_locked: '聊天已锁定，请先解锁',
+  plan_stale: '此计划已无法实施，请确认当前会话中的最新计划',
+  reasoning_model_required: '请选择模型后再设置推理强度',
+  queue_changed: '待发送队列已更新，请重新确认',
+  queue_paused: '待发送队列已暂停，请保留或清空队列后再发送',
+  queue_personal_agent_draft_invalid: '个人 Agent 的排队消息只能取消或用于指导当前运行',
+  delegation_arguments_changed: '委派参数已更改，请发起新的委派',
+  retry_stale: '只能重新生成最新的回复',
+  temporary_chat_unsaved: '请先将临时聊天保存到历史记录',
+  context_changed: '对话上下文已更新，请刷新后查看',
+  context_fold_empty: '没有可折叠的完整对话',
+  context_fold_pending_tools: '请等待工具调用完成后再折叠上下文',
+  conversation_metadata_invalid: '会话元数据必须是 JSON 对象',
+  conversation_context_invalid: '会话上下文无效',
+  conversation_knowledge_context_invalid: '资料空间上下文无效',
+  question_requires_chat_reply: '请在聊天中回答此问题',
+  sidebar_changed: '侧栏设置已在另一台设备上更新，请刷新后重试',
+  project_folder_required: '请先在项目设置中选择工作文件夹',
+  project_folder_in_use: '此文件夹仍在项目聊天中使用，请等待运行结束后重试',
+  knowledge_page_changed: '页面已更新，请刷新后重试',
+  knowledge_page_has_children: '请先移动或删除子页面',
+  knowledge_trash_owner_required: '只有空间所有者可以永久删除回收站中的项目',
+  channel_bot_not_configured: '此渠道尚未配置机器人',
+  device_alias_exists: '已有同名连接',
+  device_address_invalid: '请输入有效的主机、端口和 SSH 用户名',
+  device_fingerprint_invalid: '服务器主机指纹必须采用 SHA256 格式',
+  device_jump_cycle: 'SSH 跳转连接存在循环，请检查连接设置',
+  automation_run_requires_cron: '只有定时任务可以立即运行',
+  automation_trigger_immutable: '自动化任务创建后无法更改触发方式',
+  automation_cron_invalid: '请输入有效的五段 Cron 表达式',
+  automation_cron_no_next_run: '此 Cron 表达式没有下一次运行时间',
+  automation_inbox_unauthorized: '自动化收件箱凭据无效',
+  automation_inbox_token_unreadable: '请重置收件箱令牌后再查看',
+  automation_paused: '自动化收件箱已暂停',
+  automation_inbox_conflict: '该请求标识已用于另一条收件箱消息',
+  imap_configuration_invalid: 'IMAP 连接设置无效',
+  imap_password_required: '请输入 IMAP 密码',
+  imap_password_required_for_change: '修改 IMAP 服务器、端口或用户名时，请重新输入密码',
+  billing_invalid: '计费设置或操作无效',
+  billing_operation_conflict: '该计费操作标识已被使用',
+  subscription_changed: '订阅已更新，请刷新后重试',
+  subscription_tier_unchanged: '请选择其他订阅档位',
+  subscription_tier_not_found: '订阅档位不存在',
+  billing_currency_mismatch: '计费币种为空或与账本不一致',
+  billing_tier_invalid: '订阅档位的标识、名称或时长无效',
+  billing_tier_quota_conflict: '订阅档位的额度周期与不限额设置冲突',
+  billing_tier_window_invalid: '订阅档位的额度周期无效',
+  billing_charge_amount_invalid: '扣费金额无效',
+  billing_adjustment_invalid: '余额调整金额无效',
+  settings_changed: '设置已更新，请刷新后重试',
+  settings_invalid: '设置无效，请检查后重试',
+  settings_session_ttl_invalid: '会话有效期至少为 1 毫秒',
+  settings_site_concurrency_invalid: '站点并发轮次上限至少为 1',
+  settings_account_concurrency_invalid: '账号并发轮次上限不能为负数',
+  settings_token_quota_invalid: '账号每月 Token 额度不能为负数',
+  settings_max_file_size_invalid: '文件大小上限至少为 1 字节',
+  settings_storage_quota_invalid: '账号存储额度不能为负数',
+  settings_trash_retention_invalid: '回收站保留时长至少为 1 毫秒',
+  settings_speech_guidance_invalid: '语音引导强度须为非负有限数值',
+  settings_speech_timeout_invalid: '语音请求超时时长须大于零',
+  settings_max_audio_size_invalid: '语音音频大小上限不能为负数',
+  settings_voice_invalid: '音色的别名或标识无效',
+  settings_voice_duplicate: '音色别名重复',
+  settings_default_voice_invalid: '请从已配置的音色中选择默认音色',
+  calendar_invalid: '日历参数无效',
+  calendar_changed: '日历内容已更新，请刷新后重试',
+  calendar_entry_not_found: '未找到日历条目',
+  calendar_timezone_invalid: '请选择有效的日历时区',
+  calendar_date_invalid: '请输入有效日期',
+  calendar_entry_id_invalid: '日历条目标识无效',
+  calendar_title_invalid: '请输入标题，最多 200 个字符',
+  calendar_entry_text_invalid: '地点或备注过长，或包含无效字符',
+  calendar_kind_invalid: '请选择日程或待办',
+  calendar_event_time_required: '请输入日程的开始和结束时间',
+  calendar_all_day_range_invalid: '请输入有效的全天日期范围',
+  calendar_event_range_invalid: '结束时间必须晚于开始时间',
+  calendar_task_time_invalid: '请为待办选择有效的截止日期或时间',
+  calendar_due_invalid: '请输入有效的截止日期或时间',
+  calendar_operation_id_invalid: '日历操作标识无效',
+  calendar_entry_revision_invalid: '日历条目标识或版本无效，请刷新后重试',
+  calendar_kind_changed: '无法更改已有条目的类型',
+  calendar_task_completion_required: '只有待办可以标记为完成',
+  calendar_query_invalid: '日历查询条件无效',
+  calendar_search_required: '请输入搜索词',
+  calendar_query_range_invalid: '请选择有效的日历查询范围',
+  calendar_query_range_too_large: '日历查询范围最多为 380 天',
+  calendar_filter_invalid: '日历条目类型或待办状态无效',
+  calendar_cursor_expired: '日历结果已更新，请重新加载',
+  model_pricing_timezone_invalid: '请为计价时段选择有效的 IANA 时区',
+  model_pricing_window_invalid: '计价时段名称无效',
+  model_pricing_rule_price_invalid: '计价规则的单价无效',
+  model_pricing_times_invalid: '请输入有效的计价开始和结束时间，两者须不同',
+  model_pricing_days_required: '请为每个计价时段选择星期',
+  model_pricing_weekday_invalid: '计价时段包含无效的星期',
+  model_pricing_overlap: '计价时段有重叠，请调整后重试',
+  model_discovery_failed: '无法获取上游模型列表，请重试',
+  model_discovery_key_required: '请输入新上游地址的密钥',
+  model_discovery_header_required: '请输入新上游地址的请求头值',
+  model_discovery_response_invalid: '上游未返回有效的模型列表',
+  model_catalog_expired: '模型列表已失效，请重新获取',
+  model_route_invalid: '模型路由配置无效',
+  model_price_invalid: '模型价格配置无效',
+  model_unavailable: '请选择可用的模型和推理强度',
+  model_route_in_use: '仍有路由在使用此渠道、上游模型或密钥',
+  model_upstream_unavailable: '上游渠道或密钥暂不可用',
+  model_revision_changed: '模型配置已更新，请刷新后重试',
+  model_gateway_header_managed: '此请求头由网关设置，无法手动修改',
+  model_base_price_invalid: '模型基础单价格式无效',
+  model_default_price_name_invalid: '默认价格名称无效',
+  upstream_rate_limit: '模型上游限流，请稍后重试。',
+  upstream_access_denied: '模型上游拒绝访问，请检查渠道的凭据和权限。',
+  upstream_timeout: '等待模型上游响应超时。',
+  insufficient_credit: '可用额度和余额不足。',
+  billing_unavailable: '暂时无法确认计费，请稍后重试。',
+  context_length_exceeded: '当前对话超出了模型的上下文长度限制。',
+  upstream_connection_error: '无法连接模型上游。',
+  upstream_stream_interrupted: '模型的流式响应在发送完成前中断。',
+  invalid_upstream_response: '模型上游返回了无法解析的响应。',
+  model_not_found: '当前模型不可用，请重新选择模型。',
+  catalog_error: '服务暂时无法读取模型路由。',
+  upstream_unavailable: '当前模型没有可用的上游渠道。',
+  previous_response_not_found: '模型上游无法续接本轮的上下文。',
+  content_policy_violation: '模型上游因内容限制拒绝了本次请求。',
+  upstream_request_rejected: '模型上游拒绝了本次请求。',
+  upstream_error: '模型上游处理请求失败。',
+  run_failed: '运行未完成。请检查模型或服务状态后重试。',
+  agent_context_limit: '本轮的执行上下文超出了服务的存储上限。',
+  checkpoint_write_failed: '保存本轮执行进度失败。',
+  model_not_configured: '尚未配置模型。',
+  model_setup_failed: '服务无法初始化当前模型。',
+  token_quota_exceeded: '本月 Agent 模型用量已达上限',
+  execution_interrupted: '有操作结果未知，请核对设备或渠道状态后继续。',
+  operation_outcome_unknown: '有操作结果未知，请核对状态后继续。',
+  goal_disabled: '持续目标已停用。',
+  plan_mode_disabled: '计划模式已停用。',
+  resident_reply_not_sent: '回复未通过 message_send 发出，请重试或检查模型是否支持工具调用。',
+  channel_delivery_unknown: '渠道发送结果未知，请核对后再重新发送。',
+  imap_credentials_unavailable: '无法读取 IMAP 登录凭据',
+  imap_timeout: 'IMAP 检查超时，稍后将重试',
+  imap_connect_failed: '无法连接 IMAP 服务器，请检查主机、端口和 TLS 证书',
+  imap_login_failed: 'IMAP 登录失败，请检查用户名和应用密码',
+  imap_mailbox_failed: '无法读取 IMAP 邮箱，请检查文件夹设置',
+  imap_read_failed: '无法读取 IMAP 新邮件，稍后将重试',
+  delegation_target_archived: '目标对话已归档',
+  delegation_target_deleted: '目标对话已删除',
+  delegation_input_unread: '执行已结束，委派指令尚未读取',
+  delegation_queue_cleared: '目标对话的待发送队列已清空',
+  delegation_queue_cancelled: '委派指令已从目标对话的待发送队列移除',
+}
+
+const durationFields: Record<string, string> = {
+  session_ttl: '登录会话有效期',
+  trash_retention: '回收站保留时长',
+  speech_timeout: '语音超时时长',
+  subscription_duration: '订阅时长',
+  quota_reset_period: '额度重置周期',
+}
+
+const legacyReasons = new Map([
+  ['有操作已开始，但结果尚未确认。请核对设备或渠道状态，再发送新消息继续。', 'operation_outcome_unknown'],
+  ['有操作结果未知。请核对状态，再发送新消息继续。', 'operation_outcome_unknown'],
+  ['有操作结果未知。请核对状态后确认继续。', 'operation_outcome_unknown'],
+  ['回答未通过 message_send 发出。请重试或检查模型的工具调用支持。', 'resident_reply_not_sent'],
+  ['排队消息已清空', 'delegation_queue_cleared'],
+  ['排队消息已取消', 'delegation_queue_cancelled'],
+])
+
+export class DisplayError extends Error {}
+
+class HttpResponseError extends Error {
+  readonly status: number
+  readonly reason: string
+
+  constructor(response: Response, readonly fallback?: string) {
+    super(`HTTP ${response.status}`)
+    this.status = response.status
+    this.reason = response.headers.get('Clara-Error-Code') ?? ''
   }
-  return [Code.InvalidArgument, Code.AlreadyExists, Code.FailedPrecondition, Code.OutOfRange].includes(reason.code)
+}
+
+export function checkHttpResponse(response: Response, fallback?: string) {
+  if (!response.ok) throw new HttpResponseError(response, fallback)
+  return response
+}
+
+function connectDetail(error: unknown) {
+  return error instanceof ConnectError ? error.findDetails(ErrorDetailSchema).find(detail => detail.reason) : undefined
+}
+
+export function errorReason(error: unknown) {
+  return connectDetail(error)?.reason ?? ''
+}
+
+export function isCanceled(error: unknown) {
+  return (error instanceof DOMException && error.name === 'AbortError') ||
+    (error instanceof ConnectError && error.code === Code.Canceled)
+}
+
+function isNetworkError(error: unknown) {
+  return error instanceof TypeError && /fetch|network|load failed/i.test(error.message)
+}
+
+export function reasonMessage(reason: string, params?: Record<string, string>) {
+  const field = params?.field
+  if (reason === 'duration_invalid' && field && Object.hasOwn(durationFields, field)) {
+    return `${durationFields[field]}须为带单位的正数`
+  }
+  return Object.hasOwn(reasonMessages, reason) ? reasonMessages[reason] : undefined
+}
+
+export function errorMessage(error: unknown): string {
+  if (isCanceled(error)) return ''
+  if (error instanceof DisplayError) return error.message || requestFailed
+  if (error instanceof ConnectError) {
+    if (error.code === Code.Unknown && isNetworkError(error.cause)) return networkFailure
+    const detail = connectDetail(error)
+    return reasonMessage(detail?.reason ?? '', detail?.params) ?? connectMessages[error.code] ?? requestFailed
+  }
+  if (error instanceof HttpResponseError) {
+    return reasonMessage(error.reason) ?? httpMessages[error.status] ??
+      (error.status >= 500 ? serviceFailure : error.fallback ?? requestFailed)
+  }
+  if (isNetworkError(error)) return networkFailure
+  return requestFailed
+}
+
+export function isFormError(error: unknown) {
+  if (error instanceof HttpResponseError) return error.status >= 400 && error.status < 500
+  if (error instanceof ConnectError) {
+    return [Code.InvalidArgument, Code.AlreadyExists, Code.FailedPrecondition, Code.OutOfRange].includes(error.code)
+  }
+  return error instanceof DisplayError
+}
+
+export function storedErrorMessage(detail: ErrorDetail | undefined, legacy: string, fallback: string, runID?: string) {
+  if (!detail?.reason && !legacy) return ''
+  const legacyCode = /(?:^|\n)(?:错误代码：|Error code: )([a-z_][a-z0-9_]*)(?: · HTTP (\d{3}))?(?:\n|$)/i.exec(legacy)
+  const reason = detail?.reason || legacyCode?.[1] || legacyReasons.get(legacy) || ''
+  const legacyMessage = Object.values(reasonMessages).find(message => message === legacy)
+  const message = reasonMessage(reason, detail?.params) ?? legacyMessage ?? fallback
+  if (!runID || !/^[a-z_][a-z0-9_]*$/.test(reason)) return message
+  const status = detail?.upstreamHttpStatus || Number(legacyCode?.[2])
+  const upstream = status >= 400 && status < 600 ? ` · HTTP ${status}` : ''
+  return `${message}\n错误代码：${reason}${upstream}\n运行 ID：${runID}`
 }

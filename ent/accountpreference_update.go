@@ -176,6 +176,55 @@ func (_u *AccountPreferenceUpdate) SetNillableDeleteConversationFiles(v *bool) *
 	return _u
 }
 
+// SetCalendarTimezone sets the "calendar_timezone" field.
+func (_u *AccountPreferenceUpdate) SetCalendarTimezone(v string) *AccountPreferenceUpdate {
+	_u.mutation.SetCalendarTimezone(v)
+	return _u
+}
+
+// SetNillableCalendarTimezone sets the "calendar_timezone" field if the given value is not nil.
+func (_u *AccountPreferenceUpdate) SetNillableCalendarTimezone(v *string) *AccountPreferenceUpdate {
+	if v != nil {
+		_u.SetCalendarTimezone(*v)
+	}
+	return _u
+}
+
+// SetCalendarShowLunar sets the "calendar_show_lunar" field.
+func (_u *AccountPreferenceUpdate) SetCalendarShowLunar(v bool) *AccountPreferenceUpdate {
+	_u.mutation.SetCalendarShowLunar(v)
+	return _u
+}
+
+// SetNillableCalendarShowLunar sets the "calendar_show_lunar" field if the given value is not nil.
+func (_u *AccountPreferenceUpdate) SetNillableCalendarShowLunar(v *bool) *AccountPreferenceUpdate {
+	if v != nil {
+		_u.SetCalendarShowLunar(*v)
+	}
+	return _u
+}
+
+// SetCalendarVersion sets the "calendar_version" field.
+func (_u *AccountPreferenceUpdate) SetCalendarVersion(v int64) *AccountPreferenceUpdate {
+	_u.mutation.ResetCalendarVersion()
+	_u.mutation.SetCalendarVersion(v)
+	return _u
+}
+
+// SetNillableCalendarVersion sets the "calendar_version" field if the given value is not nil.
+func (_u *AccountPreferenceUpdate) SetNillableCalendarVersion(v *int64) *AccountPreferenceUpdate {
+	if v != nil {
+		_u.SetCalendarVersion(*v)
+	}
+	return _u
+}
+
+// AddCalendarVersion adds value to the "calendar_version" field.
+func (_u *AccountPreferenceUpdate) AddCalendarVersion(v int64) *AccountPreferenceUpdate {
+	_u.mutation.AddCalendarVersion(v)
+	return _u
+}
+
 // SetAccount sets the "account" edge to the Account entity.
 func (_u *AccountPreferenceUpdate) SetAccount(v *Account) *AccountPreferenceUpdate {
 	return _u.SetAccountID(v.ID)
@@ -298,6 +347,18 @@ func (_u *AccountPreferenceUpdate) sqlSave(ctx context.Context) (_node int, err 
 	}
 	if value, ok := _u.mutation.DeleteConversationFiles(); ok {
 		_spec.SetField(accountpreference.FieldDeleteConversationFiles, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.CalendarTimezone(); ok {
+		_spec.SetField(accountpreference.FieldCalendarTimezone, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.CalendarShowLunar(); ok {
+		_spec.SetField(accountpreference.FieldCalendarShowLunar, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.CalendarVersion(); ok {
+		_spec.SetField(accountpreference.FieldCalendarVersion, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedCalendarVersion(); ok {
+		_spec.AddField(accountpreference.FieldCalendarVersion, field.TypeInt64, value)
 	}
 	if _u.mutation.AccountCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -495,6 +556,55 @@ func (_u *AccountPreferenceUpdateOne) SetNillableDeleteConversationFiles(v *bool
 	return _u
 }
 
+// SetCalendarTimezone sets the "calendar_timezone" field.
+func (_u *AccountPreferenceUpdateOne) SetCalendarTimezone(v string) *AccountPreferenceUpdateOne {
+	_u.mutation.SetCalendarTimezone(v)
+	return _u
+}
+
+// SetNillableCalendarTimezone sets the "calendar_timezone" field if the given value is not nil.
+func (_u *AccountPreferenceUpdateOne) SetNillableCalendarTimezone(v *string) *AccountPreferenceUpdateOne {
+	if v != nil {
+		_u.SetCalendarTimezone(*v)
+	}
+	return _u
+}
+
+// SetCalendarShowLunar sets the "calendar_show_lunar" field.
+func (_u *AccountPreferenceUpdateOne) SetCalendarShowLunar(v bool) *AccountPreferenceUpdateOne {
+	_u.mutation.SetCalendarShowLunar(v)
+	return _u
+}
+
+// SetNillableCalendarShowLunar sets the "calendar_show_lunar" field if the given value is not nil.
+func (_u *AccountPreferenceUpdateOne) SetNillableCalendarShowLunar(v *bool) *AccountPreferenceUpdateOne {
+	if v != nil {
+		_u.SetCalendarShowLunar(*v)
+	}
+	return _u
+}
+
+// SetCalendarVersion sets the "calendar_version" field.
+func (_u *AccountPreferenceUpdateOne) SetCalendarVersion(v int64) *AccountPreferenceUpdateOne {
+	_u.mutation.ResetCalendarVersion()
+	_u.mutation.SetCalendarVersion(v)
+	return _u
+}
+
+// SetNillableCalendarVersion sets the "calendar_version" field if the given value is not nil.
+func (_u *AccountPreferenceUpdateOne) SetNillableCalendarVersion(v *int64) *AccountPreferenceUpdateOne {
+	if v != nil {
+		_u.SetCalendarVersion(*v)
+	}
+	return _u
+}
+
+// AddCalendarVersion adds value to the "calendar_version" field.
+func (_u *AccountPreferenceUpdateOne) AddCalendarVersion(v int64) *AccountPreferenceUpdateOne {
+	_u.mutation.AddCalendarVersion(v)
+	return _u
+}
+
 // SetAccount sets the "account" edge to the Account entity.
 func (_u *AccountPreferenceUpdateOne) SetAccount(v *Account) *AccountPreferenceUpdateOne {
 	return _u.SetAccountID(v.ID)
@@ -647,6 +757,18 @@ func (_u *AccountPreferenceUpdateOne) sqlSave(ctx context.Context) (_node *Accou
 	}
 	if value, ok := _u.mutation.DeleteConversationFiles(); ok {
 		_spec.SetField(accountpreference.FieldDeleteConversationFiles, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.CalendarTimezone(); ok {
+		_spec.SetField(accountpreference.FieldCalendarTimezone, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.CalendarShowLunar(); ok {
+		_spec.SetField(accountpreference.FieldCalendarShowLunar, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.CalendarVersion(); ok {
+		_spec.SetField(accountpreference.FieldCalendarVersion, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedCalendarVersion(); ok {
+		_spec.AddField(accountpreference.FieldCalendarVersion, field.TypeInt64, value)
 	}
 	if _u.mutation.AccountCleared() {
 		edge := &sqlgraph.EdgeSpec{

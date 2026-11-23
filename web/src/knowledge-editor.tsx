@@ -10,6 +10,7 @@ import { liftListItem, sinkListItem, splitListItem, wrapInList } from 'prosemirr
 import { Plugin, PluginKey, type Command } from 'prosemirror-state'
 import { addColumnAfter, addRowAfter, deleteColumn, deleteRow, deleteTable, tableEditing } from 'prosemirror-tables'
 import { Decoration, DecorationSet, EditorView, type NodeView } from 'prosemirror-view'
+import { DisplayError } from './errors'
 import { Dialog } from './dialog'
 import { useErrorReporter } from './error-provider'
 import { downloadKnowledgeAttachment, isKnowledgeAttachmentHref, knowledgeAttachmentHref, readKnowledgeAttachment } from './knowledge-api'
@@ -320,9 +321,9 @@ export default function KnowledgeEditor(props: EditorProps & {
         if (transaction.docChanged) {
           try {
             checkWikiDocument(next.doc)
-            if (new TextEncoder().encode(serializeWikiMarkdown(next.doc)).length > maxWikiMarkdownBytes) throw new Error('页面大小超出限制')
+            if (new TextEncoder().encode(serializeWikiMarkdown(next.doc)).length > maxWikiMarkdownBytes) throw new Error('Page exceeds the Markdown size limit')
           } catch {
-            report(new Error('编辑内容超出页面支持范围，原内容已保留'))
+            report(new DisplayError('编辑内容超出页面支持范围，原内容已保留'))
             return
           }
         }
@@ -566,7 +567,7 @@ export default function KnowledgeEditor(props: EditorProps & {
         event.preventDefault()
         const values = new FormData(event.currentTarget)
         const href = String(values.get('href')).trim()
-        if (!safeWikiURL(href)) return report(new Error('链接地址无效'))
+        if (!safeWikiURL(href)) return report(new DisplayError('链接地址无效'))
         addLink(href,String(values.get('title') || ''))
         setLink(false)
       }}><label>链接地址<input name="href" autoFocus required /></label><label>显示文字<input name="title" /></label>

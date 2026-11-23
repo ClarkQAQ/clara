@@ -9,12 +9,13 @@ import (
 
 	"clara-cloud/ent"
 	"clara-cloud/ent/oidcidentity"
+	"clara-cloud/internal/apperror"
 	"clara-cloud/internal/audit"
 )
 
 var (
-	ErrOIDCInUse         = errors.New("该第三方账号已关联其他账号")
-	ErrOIDCAlreadyLinked = errors.New("当前账号已关联此提供方")
+	ErrOIDCInUse         = apperror.New("oidc_account_in_use", "This external identity is linked to another account")
+	ErrOIDCAlreadyLinked = apperror.New("oidc_already_linked", "This provider is already linked to the account")
 )
 
 func (s Service) oidcLogin(ctx context.Context, issuer string, claims oidcClaims) (string, string, error) {

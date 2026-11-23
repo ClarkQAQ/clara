@@ -1,5 +1,6 @@
 import { useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react'
 import { MessageCircle, X } from 'lucide-react'
+import { DisplayError, checkHttpResponse } from './errors'
 import { api, download, downloadResource, uploadResource } from './api'
 import { ConfirmAction, Dialog, type ConfirmActionOptions } from './dialog'
 import { useErrorReporter } from './error-provider'
@@ -234,7 +235,7 @@ export function FilesPage({ref, create}: {ref: Ref<FileCreateActions>; create: (
 
   async function upload(file: File) {
     const result = await uploadResource({kind: 'file', path: directory.replace(/\/$/, '') + '/' + file.name.replaceAll('\\', '_')}, file)
-    if (!result.ok) throw new Error(await result.text())
+    checkHttpResponse(result, '无法上传文件')
     await refresh.current()
   }
 
@@ -306,7 +307,7 @@ export function FilesPage({ref, create}: {ref: Ref<FileCreateActions>; create: (
         event.preventDefault()
         const name = String(new FormData(event.currentTarget).get('name')).trim()
         if (!name || name.includes('/') || name.includes('\\') || name === '.' || name === '..') {
-          report(new Error('请输入有效的文件夹名称'))
+          report(new DisplayError('请输入有效的文件夹名称'))
           return
         }
         void save(async () => {

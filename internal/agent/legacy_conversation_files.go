@@ -101,9 +101,9 @@ func (s *Service) migrateConversationFiles(ctx context.Context, account string) 
 			return err
 		}
 		for _, entry := range migration.outputs {
-			name := "旧文件 · 来源未知"
+			name := "Legacy file · Unknown source"
 			if strings.Contains(entry.Path, legacyVoicePrefix) {
-				name = "历史语音 · 来源未知"
+				name = "Legacy voice recording · Unknown source"
 			}
 			chat := &ent.Conversation{ID: blob.LegacyConversationFileSource, AccountID: account, Title: name}
 			if _, err := migration.storeFile(ctx, tx, chat, entry.Path, path.Base(entry.Path), entry.Path, 0, entry.Modified, "", ""); err != nil {

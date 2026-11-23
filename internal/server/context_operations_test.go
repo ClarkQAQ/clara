@@ -29,7 +29,7 @@ func TestContextOperationsFollowTimelinePages(t *testing.T) {
 	}
 	agents := agent.New(database, nil, nil, nil, 1, slog.Default())
 	app := Server{Auth: accounts, Agents: agents, Log: slog.Default()}
-	chat, err := agents.Create(ctx, owner.ID, "分页", false)
+	chat, err := agents.Create(ctx, owner.ID, "\u5206\u9875", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,7 +38,7 @@ func TestContextOperationsFollowTimelinePages(t *testing.T) {
 		t.Fatal(err)
 	}
 	const messageCount = timelinePageSize + 2
-	seedUserMessages(t, ctx, database.Message, chat.ID, "message-", "历史消息", messageCount, 0)
+	seedUserMessages(t, ctx, database.Message, chat.ID, "message-", "\u5386\u53f2\u6d88\u606f", messageCount, 0)
 	for _, operation := range []struct {
 		key, id              string
 		action               contextoperation.Action

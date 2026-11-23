@@ -48,7 +48,7 @@ func TestSMTPSenderTLS(t *testing.T) {
 				t.Fatal(err)
 			}
 			sender.tls.RootCAs = trusted
-			if err := sender.send(t.Context(), "recipient@example.test", "验证码", "你的验证码为 123456。\r\n"); err != nil {
+			if err := sender.send(t.Context(), "recipient@example.test", "\u9a8c\u8bc1\u7801", "\u4f60\u7684\u9a8c\u8bc1\u7801\u4e3a 123456\u3002\r\n"); err != nil {
 				t.Fatal(err)
 			}
 			if err := <-result; err != nil {
@@ -108,11 +108,11 @@ func receiveSMTPMessage(conn net.Conn, tlsConfig *tls.Config, upgrade bool) erro
 		return err
 	}
 	subject, err := new(mime.WordDecoder).DecodeHeader(message.Header.Get("Subject"))
-	if err != nil || subject != "验证码" {
+	if err != nil || subject != "\u9a8c\u8bc1\u7801" {
 		return errors.New("could not read UTF-8 subject")
 	}
 	body, err := io.ReadAll(quotedprintable.NewReader(message.Body))
-	if err != nil || !strings.Contains(string(body), "你的验证码为 123456。") {
+	if err != nil || !strings.Contains(string(body), "\u4f60\u7684\u9a8c\u8bc1\u7801\u4e3a 123456\u3002") {
 		return errors.New("could not read UTF-8 message body")
 	}
 	if err := peer.PrintfLine("250 queued"); err != nil {

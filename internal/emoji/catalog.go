@@ -12,20 +12,14 @@ var canonical = loadCatalog()
 
 func loadCatalog() map[string]string {
 	var data struct {
-		Groups []struct {
-			Entries []struct {
-				Emoji string
-			}
-		}
+		Emoji   []string
 		Aliases map[string]string
 	}
 	if err := json.Unmarshal(catalog, &data); err != nil {
 		panic(err)
 	}
-	for _, group := range data.Groups {
-		for _, entry := range group.Entries {
-			data.Aliases[entry.Emoji] = entry.Emoji
-		}
+	for _, value := range data.Emoji {
+		data.Aliases[value] = value
 	}
 	return data.Aliases
 }

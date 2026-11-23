@@ -40,13 +40,13 @@ func TestMessageFeedbackRPC(t *testing.T) {
 	httpServer := httptest.NewServer(app.Handler(cfg))
 	defer httpServer.Close()
 	client := clarav1connect.NewCloudServiceClient(httpServer.Client(), httpServer.URL+"/api/rpc")
-	chat, err := agents.Create(ctx, owner.ID, "快照标题", false)
+	chat, err := agents.Create(ctx, owner.ID, "\u5feb\u7167\u6807\u9898", false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	seedUserMessages(t, ctx, database.Message, chat.ID, "input-", "对话上下文", 30, 0)
+	seedUserMessages(t, ctx, database.Message, chat.ID, "input-", "\u5bf9\u8bdd\u4e0a\u4e0b\u6587", 30, 0)
 	if err := database.Message.Create().SetKey("target").SetConversationID(chat.ID).SetTurnID("").
-		SetRole("assistant").SetBody("被评价的回复").SetAttachments([]byte(`[{"path":"/file.txt","name":"file.txt"}]`)).
+		SetRole("assistant").SetBody("\u88ab\u8bc4\u4ef7\u7684\u56de\u590d").SetAttachments([]byte(`[{"path":"/file.txt","name":"file.txt"}]`)).
 		SetCreatedAt(31).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -111,7 +111,7 @@ func TestMessageFeedbackRPC(t *testing.T) {
 		t.Fatalf("feedback entry: %v", entry)
 	}
 
-	const failureDetail = "模型请求失败\n上游暂不可用"
+	const failureDetail = "\u6a21\u578b\u8bf7\u6c42\u5931\u8d25\n\u4e0a\u6e38\u6682\u4e0d\u53ef\u7528"
 	if err := database.MessageFeedback.Create().SetID(entry.Id + 100).SetAccountID(owner.ID).SetConversationID(chat.ID).
 		SetConversationTitle("").SetTurnID("failed-turn").SetFeedback(int64(executionError)).SetExecutionError(failureDetail).
 		SetCreatedAt(40).SetUpdatedAt(40).Exec(ctx); err != nil {
@@ -150,7 +150,7 @@ func TestMessageFeedbackRPC(t *testing.T) {
 		t.Fatalf("latest snapshot page: %v %v", latest, err)
 	}
 	target := latest.Msg.Items[24].GetMessage()
-	if target.GetId() != "target" || target.GetText() != "被评价的回复" || len(target.GetAttachmentNames()) != 1 || target.GetAttachmentNames()[0] != "file.txt" {
+	if target.GetId() != "target" || target.GetText() != "\u88ab\u8bc4\u4ef7\u7684\u56de\u590d" || len(target.GetAttachmentNames()) != 1 || target.GetAttachmentNames()[0] != "file.txt" {
 		t.Fatalf("snapshot target: %v", target)
 	}
 	older, err := detail(adminToken, latest.Msg.NextBefore)

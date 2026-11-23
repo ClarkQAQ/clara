@@ -140,7 +140,7 @@ func (k *knowledgeSession) protectWorkspace(items []tool.Tool) []tool.Tool {
 			}
 			k.used.Store(true)
 			if tooMany {
-				return tool.ErrorResult("读取范围过大，请缩小路径或查询范围。"), nil
+				return tool.ErrorResult("The read range is too large. Narrow the path or query."), nil
 			}
 			if err != nil {
 				result = tool.ErrorResult(err.Error())

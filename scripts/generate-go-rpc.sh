@@ -4,7 +4,7 @@ set -eu
 CDPATH= cd "$(dirname "$0")/.."
 
 if ! command -v protoc >/dev/null 2>&1; then
-    echo '请安装 Protocol Buffers 编译器（protoc），并将它加入 PATH。' >&2
+    echo 'Install the Protocol Buffers compiler (protoc) and add it to PATH.' >&2
     exit 1
 fi
 
@@ -43,4 +43,4 @@ protoc --proto_path=proto --fatal_warnings \
     --openapi_opt=enable_rpc_deprecation=true \
     --openapi_opt=enable_field_deprecation=true \
     --openapi_opt=use_allof_for_refs=true \
-    proto/clara/v1/cloud.proto proto/clara/v1/knowledge_spaces.proto proto/clara/v1/account_storage.proto
+    proto/clara/v1/cloud.proto proto/clara/v1/knowledge_spaces.proto proto/clara/v1/account_storage.proto proto/clara/v1/calendar.proto
