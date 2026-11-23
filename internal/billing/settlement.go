@@ -9,6 +9,7 @@ import (
 	"clara-cloud/ent/billingreservation"
 	"clara-cloud/ent/billingsubscription"
 	"clara-cloud/ent/billingwindow"
+	"clara-cloud/internal/apperror"
 )
 
 type Charge struct {
@@ -86,7 +87,7 @@ func (s Service) Settle(ctx context.Context, tx *ent.Tx, requestID int64, amount
 	}
 	fee, err := ParseAmount(amount)
 	if err != nil || fee.Sign() < 0 {
-		return Charge{}, fmt.Errorf("%w：请求金额无效", ErrInvalid)
+		return Charge{}, apperror.Wrap(ErrInvalid, "billing_charge_amount_invalid", "Invalid charge amount", nil)
 	}
 	account, err := s.DB.LockAccount(ctx, tx, reservation.AccountID)
 	if ent.IsNotFound(err) {

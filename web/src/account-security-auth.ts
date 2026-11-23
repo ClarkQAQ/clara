@@ -1,3 +1,4 @@
+import { DisplayError } from './errors'
 import { api } from './api'
 
 export function supportsPasskeys(origin: string) {
@@ -8,7 +9,7 @@ export function supportsPasskeys(origin: string) {
 }
 
 function credentialJSON(value: Credential | null) {
-  if (!(value instanceof PublicKeyCredential)) throw new Error('未获取到通行密钥，请重试')
+  if (!(value instanceof PublicKeyCredential)) throw new DisplayError('未获取到通行密钥，请重试')
   return JSON.stringify(value.toJSON())
 }
 
@@ -84,7 +85,7 @@ export function readSecurityReturn(): SecurityReturn | undefined {
 
 export function openOIDC(authorizationURL: string, pending?: SecurityReturn['pending']) {
   const url = new URL(authorizationURL)
-  if (url.protocol !== 'https:' && url.protocol !== 'http:') throw new Error('第三方登录地址无效')
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') throw new DisplayError('第三方登录地址无效')
   if (pending) sessionStorage.setItem(pendingVerificationKey, JSON.stringify(pending))
   else sessionStorage.removeItem(pendingVerificationKey)
   location.assign(url)

@@ -14,6 +14,7 @@ import (
 	"clara-cloud/ent/submission"
 	"clara-cloud/ent/turninput"
 	"clara-cloud/internal/agentfs"
+	"clara-cloud/internal/apperror"
 	"clara-cloud/internal/db/entstore"
 	"clara-code/pkg/model"
 )
@@ -61,7 +62,7 @@ func (s *Service) dispatchMessage(ctx context.Context, j job, call string, in ma
 	}
 	text, reply := in.Text, in.ReplyTo
 	if source.Approve {
-		text, reply, mode = "是的，实施此计划", in.MessageID, "steer"
+		text, reply, mode = defaultApprovalText, in.MessageID, "steer"
 		if reply == "" {
 			return result, ErrInvalid
 		}
@@ -87,8 +88,22 @@ func dispatchHash(conversation string, raw []byte, approve bool) string {
 	return fmt.Sprintf("%x", sha256.Sum256([]byte(fmt.Sprintf("%s\x00%t\x00%s", conversation, approve, raw))))
 }
 
+func legacyApprovalDispatchHash(conversation string, input SubmitInput) string {
+	input.Text = legacyApprovalText
+	raw, err := json.Marshal(input)
+	if err != nil {
+		return ""
+	}
+	return dispatchHash(conversation, raw, true)
+}
+
 func delegationEvent(ctx context.Context, store *entstore.Store, tx *ent.Tx, eventID, owner string, event DelegationEvent) error {
 	raw, err := json.Marshal(event)
+	if err != nil {
+		return err
+	}
+	event.Error, _ = apperror.Decode(event.Error)
+	modelEvent, err := json.Marshal(event)
 	if err != nil {
 		return err
 	}
@@ -102,7 +117,7 @@ func delegationEvent(ctx context.Context, store *entstore.Store, tx *ent.Tx, eve
 	}
 	at := now()
 	if err := tx.ResidentEvent.Create().SetKey(eventID).SetAgentID(residentID).SetRunID("").
-		SetKind("delegation").SetBody(string(raw)).SetCreatedAt(at).
+		SetKind("delegation").SetBody(string(modelEvent)).SetCreatedAt(at).
 		OnConflictColumns(residentevent.FieldKey).Ignore().Exec(ctx); err != nil {
 		return err
 	}
@@ -160,7 +175,7 @@ func finishDelegations(ctx context.Context, store *entstore.Store, tx *ent.Tx, t
 		if read {
 			event.Attachments = files
 		} else {
-			event.Status, event.Answer, event.Error = "canceled", "", "执行已结束，委派指令尚未读取"
+			event.Status, event.Answer, event.Error = "canceled", "", storedStatus("delegation_input_unread", "The run ended before the delegation was read.")
 		}
 		if err := finishDelegation(ctx, store, tx, row.SourceAgentID, event); err != nil {
 			return err

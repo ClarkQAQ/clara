@@ -19,7 +19,7 @@ func TestStoppedAndFailedTurnsKeepToolDetails(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			turn, err := s.Send(ctx, "one", chat.ID, "执行", "", "", "user")
+			turn, err := s.Send(ctx, "one", chat.ID, "\u6267\u884c", "", "", "user")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -35,7 +35,7 @@ func TestStoppedAndFailedTurnsKeepToolDetails(t *testing.T) {
 			}
 			if err := s.DB.Write(ctx, func(tx *ent.Tx) error {
 				return recordToolResult(ctx, s.DB, tx, j, call, model.ToolResultContent{
-					Result: model.ToolResultOutputContentError{Error: errors.New("命令出错")},
+					Result: model.ToolResultOutputContentError{Error: errors.New("\u547d\u4ee4\u51fa\u9519")},
 				})
 			}); err != nil {
 				t.Fatal(err)
@@ -43,7 +43,7 @@ func TestStoppedAndFailedTurnsKeepToolDetails(t *testing.T) {
 			if terminal == "stopped" {
 				err = s.Stop(ctx, "one", chat.ID, false)
 			} else {
-				err = s.finish(ctx, j, state, "failed", "执行失败")
+				err = s.finish(ctx, j, state, "failed", "\u6267\u884c\u5931\u8d25")
 			}
 			if err != nil {
 				t.Fatal(err)
@@ -61,7 +61,7 @@ func TestStoppedAndFailedTurnsKeepToolDetails(t *testing.T) {
 				t.Fatalf("unexpected terminal time: %q [%d, %d]", current.State, started.CreatedAt, current.FinishedAt)
 			}
 			args, result, err := s.ToolCallDetails(ctx, "one", chat.ID, call)
-			if err != nil || args.Detail != input || result.Status != "failed" || result.Detail != "命令出错" {
+			if err != nil || args.Detail != input || result.Status != "failed" || result.Detail != "\u547d\u4ee4\u51fa\u9519" {
 				t.Fatalf("unexpected tool details: %+v %+v %v", args, result, err)
 			}
 		})

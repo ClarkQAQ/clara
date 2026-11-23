@@ -3,7 +3,6 @@ package agent
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"time"
 
 	"clara-cloud/ent"
@@ -13,16 +12,17 @@ import (
 	"clara-cloud/ent/event"
 	"clara-cloud/ent/message"
 	"clara-cloud/ent/run"
+	"clara-cloud/internal/apperror"
 	"clara-cloud/internal/db/entstore"
 	entsql "entgo.io/ent/dialect/sql"
 )
 
-var ErrTemporaryConversation = errors.New("请先将临时聊天保存到历史记录")
+var ErrTemporaryConversation = apperror.New("temporary_chat_unsaved", "Save the temporary chat to history first")
 
 const temporaryConversationIdleLimit = 24 * time.Hour
 
 func (s *Service) CreateTemporaryConversation(ctx context.Context, account, title, request string, meta ...json.RawMessage) (*ent.Conversation, error) {
-	return s.createConversation(ctx, account, title, false, "", request, true, ModelSelection{}, meta...)
+	return s.createConversation(ctx, account, title, "", false, "", request, true, ModelSelection{}, meta...)
 }
 
 func (s *Service) SaveTemporaryConversation(ctx context.Context, account, id string) (*ent.Conversation, error) {

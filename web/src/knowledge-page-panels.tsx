@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Eye } from 'lucide-react'
+import { DisplayError } from './errors'
 import { Dialog } from './dialog'
 import { useErrorReporter } from './error-provider'
 import { downloadKnowledgeAttachment, knowledgeApi, knowledgeAttachmentHref, readKnowledgeAttachment, type PageKey } from './knowledge-api'
@@ -31,7 +32,7 @@ export function PageAttachments({page,writable,files,busy,upload,copy}: PanelPro
           setLoading(file.id)
           try {
             const blob = await readKnowledgeAttachment(knowledgeAttachmentHref(page,file.id),undefined,true)
-            if (!previewable(blob.type)) throw new Error('无法预览此文件类型')
+            if (!previewable(blob.type)) throw new DisplayError('无法预览此文件类型')
             if (preview) URL.revokeObjectURL(preview.url)
             setPreview({url:URL.createObjectURL(blob),type:blob.type,name:file.name})
           } catch(reason) {report(reason)} finally {setLoading('')}

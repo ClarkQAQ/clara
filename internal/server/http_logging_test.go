@@ -115,6 +115,7 @@ func TestEchoRoutesAndAccessLogs(t *testing.T) {
 		route, level    string
 	}{
 		{http.MethodHead, "/", http.StatusOK, "", "", "/", "INFO"},
+		{http.MethodGet, "/calendar", http.StatusOK, "", "", "/calendar", "INFO"},
 		{http.MethodGet, "/assets/script.js", http.StatusOK, "", "", "/assets/*", "DEBUG"},
 		{http.MethodGet, "/assets?code=private-query", http.StatusTemporaryRedirect, "", "/assets/?code=private-query", "/assets", "INFO"},
 		{http.MethodGet, "/api/rpc/clara.v1.CloudService", http.StatusTemporaryRedirect, "", "/api/rpc/clara.v1.CloudService/", "/api/rpc/clara.v1.CloudService", "INFO"},
@@ -144,8 +145,9 @@ func TestEchoRoutesAndAccessLogs(t *testing.T) {
 				t.Fatalf("missing security headers: %v", header)
 			}
 			policy := header.Get("Content-Security-Policy")
-			if strings.Contains(policy, "'wasm-unsafe-eval'") != (test.target == "/") ||
-				strings.Contains(policy, "style-src-attr 'unsafe-hashes'") != (test.target == "/") || strings.Contains(policy, "'unsafe-inline'") {
+			spa := test.target == "/" || test.target == "/calendar"
+			if strings.Contains(policy, "'wasm-unsafe-eval'") != spa ||
+				strings.Contains(policy, "style-src-attr 'unsafe-hashes'") != spa || strings.Contains(policy, "'unsafe-inline'") {
 				t.Fatalf("unexpected Office preview policy: %s", policy)
 			}
 			if test.method == http.MethodHead && response.Body.Len() != 0 {

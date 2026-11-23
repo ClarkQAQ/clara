@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"clara-cloud/ent"
+	"clara-cloud/ent/conversationcreaterequest"
 	"clara-cloud/ent/conversationtitlejob"
 	"clara-cloud/ent/event"
 	"clara-cloud/ent/message"
@@ -20,7 +21,7 @@ import (
 
 const (
 	titleTestTool  = "set_conversation_title"
-	titleTestReply = "首轮回复正文。"
+	titleTestReply = "\u9996\u8f6e\u56de\u590d\u6b63\u6587\u3002"
 )
 
 type conversationTitleTestModel struct {
@@ -46,24 +47,52 @@ func titleTestResponse(input string) *model.Response {
 }
 
 func TestDemoGeneratesConversationTitle(t *testing.T) {
-	title, _, err := generateConversationTitle(t.Context(), Demo{}, "high", "整理会议纪要", titleTestReply)
-	if err != nil || title != "演示 · 整理会议纪要" {
+	title, _, err := generateConversationTitle(t.Context(), Demo{}, "high", "\u6574\u7406\u4f1a\u8bae\u7eaa\u8981", titleTestReply)
+	if err != nil || title != "Demo \u00b7 \u6574\u7406\u4f1a\u8bae\u7eaa\u8981" {
 		t.Fatalf("demo title=%q, error=%v", title, err)
 	}
 }
 
+func TestConversationFallbackTitleKeepsAutomaticNamingAndIdempotency(t *testing.T) {
+	ctx := t.Context()
+	s := testService(t)
+	const fallback = "\u65b0\u804a\u5929"
+	chat, err := s.CreateConversationWithFallback(ctx, "one", "", fallback, false, "", "localized", true, nil)
+	if err != nil || chat.Title != fallback {
+		t.Fatalf("localized temporary chat: %+v, %v", chat, err)
+	}
+	countTest(t, 1, s.DB.ConversationTitleJob.Query().Where(conversationtitlejob.ConversationIDEQ(chat.ID)))
+	if retry, err := s.CreateConversationWithFallback(ctx, "one", "", fallback, false, "", "localized", true, nil); err != nil || retry.ID != chat.ID {
+		t.Fatalf("localized temporary chat retry: %+v, %v", retry, err)
+	}
+	chat, err = s.CreateConversationWithFallback(ctx, "one", "Explicit", fallback, false, "", "explicit", false, nil)
+	if err != nil || chat.Title != "Explicit" {
+		t.Fatalf("explicit chat: %+v, %v", chat, err)
+	}
+	countTest(t, 0, s.DB.ConversationTitleJob.Query().Where(conversationtitlejob.ConversationIDEQ(chat.ID)))
+	legacy, err := s.CreateConversationWithFallback(ctx, "one", "", fallback, false, "", "legacy", false, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	legacyRequests := s.DB.ConversationCreateRequest.Query().Where(conversationcreaterequest.RequestIDEQ("legacy"))
+	countTest(t, 1, legacyRequests)
+	if retry, err := s.CreateInProject(ctx, "one", "", false, "", "legacy"); err != nil || retry.ID != legacy.ID {
+		t.Fatalf("legacy chat retry: %+v, %v", retry, err)
+	}
+}
+
 func TestGenerateConversationTitleRequiresValidToolInput(t *testing.T) {
-	valid := model.ToolCallContent{ToolCallID: "title", ToolName: titleTestTool, Input: `{"title":"  短标题  "}`}
+	valid := model.ToolCallContent{ToolCallID: "title", ToolName: titleTestTool, Input: "{\"title\":\"  \u77ed\u6807\u9898  \"}"}
 	cases := []struct {
 		name    string
 		content model.ResponseContent
 		err     error
 		want    string
 	}{
-		{name: "valid", content: model.ResponseContent{valid}, want: "短标题"},
-		{name: "Unicode length limit", content: titleTestResponse(`{"title":"` + strings.Repeat("题", 36) + `"}`).Content, want: strings.Repeat("题", 36)},
-		{name: "ignore free text", content: model.ResponseContent{model.TextContent{Text: "ignored"}, valid}, want: "短标题"},
-		{name: "free text only", content: model.ResponseContent{model.TextContent{Text: "短标题"}}},
+		{name: "valid", content: model.ResponseContent{valid}, want: "\u77ed\u6807\u9898"},
+		{name: "Unicode length limit", content: titleTestResponse(`{"title":"` + strings.Repeat("\u9898", 36) + `"}`).Content, want: strings.Repeat("\u9898", 36)},
+		{name: "ignore free text", content: model.ResponseContent{model.TextContent{Text: "ignored"}, valid}, want: "\u77ed\u6807\u9898"},
+		{name: "free text only", content: model.ResponseContent{model.TextContent{Text: "\u77ed\u6807\u9898"}}},
 		{name: "different tool", content: model.ResponseContent{model.ToolCallContent{ToolName: "rename", Input: valid.Input}}},
 		{name: "multiple calls", content: model.ResponseContent{valid, valid}},
 		{name: "provider tool", content: model.ResponseContent{model.ToolCallContent{ToolName: titleTestTool, Input: valid.Input, ProviderExecuted: true}}},
@@ -78,7 +107,7 @@ func TestGenerateConversationTitleRequiresValidToolInput(t *testing.T) {
 				}
 				return &model.Response{Content: tc.content, FinishReason: model.FinishReasonToolCalls}, nil
 			}}
-			title, _, err := generateConversationTitle(t.Context(), language, "", "用户问题", titleTestReply)
+			title, _, err := generateConversationTitle(t.Context(), language, "", "\u7528\u6237\u95ee\u9898", titleTestReply)
 			if title != tc.want || (err == nil) != (tc.want != "") {
 				t.Fatalf("title=%q, error=%v, want %q", title, err, tc.want)
 			}
@@ -87,22 +116,22 @@ func TestGenerateConversationTitleRequiresValidToolInput(t *testing.T) {
 
 	for _, tc := range []struct{ name, input string }{
 		{"malformed", `{"title":`},
-		{"trailing value", `{"title":"标题"}{}`},
+		{"trailing value", "{\"title\":\"\u6807\u9898\"}{}"},
 		{"missing", `{}`},
 		{"non-string", `{"title":5}`},
 		{"blank", `{"title":"  "}`},
-		{"line break", `{"title":"一\n二"}`},
-		{"line separator", `{"title":"一\u2028二"}`},
-		{"control character", `{"title":"一\u0000二"}`},
-		{"extra field", `{"title":"一","other":"二"}`},
-		{"duplicate field", `{"title":"一","title":"二"}`},
-		{"too long", `{"title":"` + strings.Repeat("长", 37) + `"}`},
+		{"line break", "{\"title\":\"\u4e00\\n\u4e8c\"}"},
+		{"line separator", "{\"title\":\"\u4e00\\u2028\u4e8c\"}"},
+		{"control character", "{\"title\":\"\u4e00\\u0000\u4e8c\"}"},
+		{"extra field", "{\"title\":\"\u4e00\",\"other\":\"\u4e8c\"}"},
+		{"duplicate field", "{\"title\":\"\u4e00\",\"title\":\"\u4e8c\"}"},
+		{"too long", `{"title":"` + strings.Repeat("\u957f", 37) + `"}`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			language := conversationTitleTestModel{generate: func(context.Context, model.Call) (*model.Response, error) {
 				return titleTestResponse(tc.input), nil
 			}}
-			title, _, err := generateConversationTitle(t.Context(), language, "", "用户问题", titleTestReply)
+			title, _, err := generateConversationTitle(t.Context(), language, "", "\u7528\u6237\u95ee\u9898", titleTestReply)
 			if title != "" || err == nil {
 				t.Fatalf("accepted invalid title %q: %v", title, err)
 			}
@@ -230,16 +259,16 @@ func TestConversationTitleRunsAfterCommittedFirstReply(t *testing.T) {
 	s := testService(t)
 	calls := make(chan titleTestCall, 4)
 	release := make(chan struct{})
-	const generated = "首轮对话摘要"
+	const generated = "\u9996\u8f6e\u5bf9\u8bdd\u6458\u8981"
 	s.ResolveModel = titleTestResolver(calls, release, generated)
 	chat, err := s.Create(ctx, "one", "", false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	fallback := strings.Repeat("字", 36)
-	input := fallback + "以及完整的首句\n第二行包含 \"引号\"。"
+	fallback := strings.Repeat("\u5b57", 36)
+	input := fallback + "\u4ee5\u53ca\u5b8c\u6574\u7684\u9996\u53e5\n\u7b2c\u4e8c\u884c\u5305\u542b \"\u5f15\u53f7\"\u3002"
 	first, err := s.Submit(ctx, "one", chat.ID, SubmitInput{
-		Text:  fallback + "以及完整的首句\n编辑器展开的文本。",
+		Text:  fallback + "\u4ee5\u53ca\u5b8c\u6574\u7684\u9996\u53e5\n\u7f16\u8f91\u5668\u5c55\u5f00\u7684\u6587\u672c\u3002",
 		Draft: &input, Mode: "steer", Selection: &ModelSelection{Alias: "selected-model", Effort: "high"},
 	})
 	if err != nil {
@@ -268,7 +297,7 @@ func TestConversationTitleRunsAfterCommittedFirstReply(t *testing.T) {
 	if got, err := lookupTitle(ctx); err != nil || got != fallback {
 		t.Fatalf("title during generation=%q, error=%v", got, err)
 	}
-	second := submitTest(t, s, chat.ID, "继续聊下一轮。", "steer")
+	second := submitTest(t, s, chat.ID, "\u7ee7\u7eed\u804a\u4e0b\u4e00\u8f6e\u3002", "steer")
 	titleTestWait(t, func(ctx context.Context) (string, error) {
 		current, err := s.DB.Run.Get(ctx, second.TurnID)
 		if err != nil {
@@ -298,7 +327,7 @@ func TestConversationTitleRestartsAndRespectsManualTitle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	fallback := "后台运行之前的消息"
+	fallback := "\u540e\u53f0\u8fd0\u884c\u4e4b\u524d\u7684\u6d88\u606f"
 	_, err = s.Submit(ctx, "one", chat.ID, SubmitInput{
 		Text: fallback, Mode: "steer", Selection: &ModelSelection{Alias: "first-model", Effort: "high"},
 	})
@@ -316,7 +345,7 @@ func TestConversationTitleRestartsAndRespectsManualTitle(t *testing.T) {
 	restarted := New(s.DB, s.Blobs, s.Devices, s.Model, 1, s.Log)
 	calls := make(chan titleTestCall, 4)
 	release := make(chan struct{})
-	const generated = "重新启动后生成的标题"
+	const generated = "\u91cd\u65b0\u542f\u52a8\u540e\u751f\u6210\u7684\u6807\u9898"
 	restarted.ResolveModel = titleTestResolver(calls, release, generated)
 	startTitleTestWorker(t, restarted.runConversationTitles)
 	got := receiveTitleTestCall(t, calls)
@@ -331,7 +360,7 @@ func TestConversationTitleRestartsAndRespectsManualTitle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	submitTest(t, s, next.ID, "另一个聊天的首条消息。", "steer")
+	submitTest(t, s, next.ID, "\u53e6\u4e00\u4e2a\u804a\u5929\u7684\u9996\u6761\u6d88\u606f\u3002", "steer")
 	if err := s.run(ctx, nextJob(t, s, next.ID)); err != nil {
 		t.Fatal(err)
 	}
@@ -357,7 +386,7 @@ func TestConversationTitleFailureKeepsFallbackAndConsumesJob(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const fallback = "首次输入保留为标题"
+	const fallback = "\u9996\u6b21\u8f93\u5165\u4fdd\u7559\u4e3a\u6807\u9898"
 	submitTest(t, s, chat.ID, fallback, "steer")
 	if err := s.run(ctx, nextJob(t, s, chat.ID)); err != nil {
 		t.Fatal(err)
@@ -375,7 +404,7 @@ func TestConversationTitleFailureKeepsFallbackAndConsumesJob(t *testing.T) {
 		t.Fatalf("expected one failed title call, got %d", calls.Load())
 	}
 
-	submitTest(t, s, chat.ID, "下一轮不再尝试生成标题。", "steer")
+	submitTest(t, s, chat.ID, "\u4e0b\u4e00\u8f6e\u4e0d\u518d\u5c1d\u8bd5\u751f\u6210\u6807\u9898\u3002", "steer")
 	if err := s.run(ctx, nextJob(t, s, chat.ID)); err != nil {
 		t.Fatal(err)
 	}
@@ -397,7 +426,7 @@ func TestConversationTitleTimeoutKeepsFallbackAndConsumesJob(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const fallback = "标题超时后保留首句"
+	const fallback = "\u6807\u9898\u8d85\u65f6\u540e\u4fdd\u7559\u9996\u53e5"
 	submitTest(t, s, chat.ID, fallback, "steer")
 	if err := s.run(ctx, nextJob(t, s, chat.ID)); err != nil {
 		t.Fatal(err)
@@ -453,8 +482,8 @@ func TestTemporaryAttachmentTitleStopsWhenDiscarded(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const name = "会话标题样例.txt"
-	if err := s.Blobs.Write(ctx, "one", "/"+name, []byte("仅用文件名生成标题"), 0600, true, false); err != nil {
+	const name = "\u4f1a\u8bdd\u6807\u9898\u6837\u4f8b.txt"
+	if err := s.Blobs.Write(ctx, "one", "/"+name, []byte("\u4ec5\u7528\u6587\u4ef6\u540d\u751f\u6210\u6807\u9898"), 0600, true, false); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.Submit(ctx, "one", chat.ID, SubmitInput{

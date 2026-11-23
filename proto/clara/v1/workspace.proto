@@ -4,77 +4,77 @@ package clara.v1;
 
 option go_package = "clara-cloud/internal/rpc/clara/v1;clarav1";
 
-// File 描述账号工作空间中的文件或目录。
+// File describes a file or directory in the account workspace.
 message File {
-  // 工作空间内以 / 开头的路径。
+  // Workspace path starting with a slash.
   string path = 1;
-  // 为 true 时表示目录。
+  // True for a directory.
   bool directory = 2;
-  // 文件大小，单位为字节。
+  // File size in bytes.
   int64 size = 3;
-  // 最后修改时间，Unix 毫秒时间戳。
+  // Last modification time in Unix milliseconds.
   int64 modified_at = 4;
-  // 共享管理使用的稳定条目 ID。
+  // Stable entry ID for managing shared access.
   string entry_id = 5;
-  // 删除操作使用的稳定条目 ID。
+  // Stable entry ID used for deletion.
   string id = 6;
 }
 
-// Device 描述账号的 SSH 连接及最近一次探测结果。
+// Device describes an account SSH connection and its latest probe result.
 message Device {
   reserved 10;
   reserved "jump_only";
 
-  // 账号内唯一的设备别名，用于 SSH 和 SFTP 路径。
+  // Device alias unique within the account, used in SSH and SFTP paths.
   string alias = 1;
-  // SSH 主机和端口，格式为 host:port。
+  // SSH host and port in host:port format.
   string address = 2;
-  // SSH 登录用户名。
+  // SSH login username.
   string username = 3;
-  // 主机公钥指纹，格式为 SHA256:<指纹>。首次 SSH 握手可自动记录。
+  // Host public key fingerprint in SHA256:<fingerprint> format. It can be captured automatically during the first SSH handshake.
   string fingerprint = 4;
-  // 启用后，账号下的 个人 Agent 和对话 Agent 可以使用。保存时可传 false 和空地址，仅停用现有连接。
+  // When enabled, the personal Agent and conversation Agent on this account can use the connection. To only disable an existing connection, save it with false and an empty address.
   bool enabled = 5;
-  // 最近一次探测时间，Unix 毫秒时间戳。为 0 时表示尚未探测。
+  // Last probe time in Unix milliseconds. Zero if never probed.
   int64 checked_at = 6;
-  // 最近一次到目标的 SFTP 探测是否成功。
+  // Whether the most recent SFTP probe to the destination succeeded.
   bool connected = 7;
-  // 登录使用的账户 SSH 密钥 ID。创建时留空会选用账户默认密钥。
+  // Account SSH key ID used for sign-in. Leave empty on creation to use the default account key.
   string key_id = 8;
-  // 同一账户的上游 SSH 连接别名。留空时直连。
+  // Alias of an upstream SSH connection on the same account. Empty connects directly.
   optional string jump_alias = 9;
-  // 最近一次探测失败的阶段，与 ProbeDeviceResponse.failure 一致。
+  // Stage of the last failed probe, matching ProbeDeviceResponse.failure.
   string probe_failure = 11;
-  // 最近一次探测失败所在的连接别名。
+  // Alias of the connection where the last probe failed.
   string probe_failure_alias = 12;
 }
 
-// SSHKey 描述公钥认证使用的账户密钥。
+// SSHKey describes an account key used for public-key authentication.
 message SSHKey {
   string id = 1;
   string name = 2;
-  // authorized_keys 格式的公钥。
+  // Public key in authorized_keys format.
   string public_key = 3;
   string fingerprint = 4;
-  // 创建时间，Unix 毫秒时间戳。
+  // Creation time in Unix milliseconds.
   int64 created_at = 5;
 }
 
-// ListFilesRequest 指定要列出或搜索的工作空间目录。
+// ListFilesRequest identifies the workspace directory to list or search.
 message ListFilesRequest {
-  // 目录路径，留空时使用根目录 /。
+  // Directory path. Empty uses the root directory, /.
   string path = 1;
-  // 搜索词。留空时列出直接子项，否则在子树中按相对路径匹配，最多返回 500 项。
+  // Search term. Empty lists direct children, otherwise matches relative paths in the subtree and returns up to 500 entries.
   string term = 2;
 }
 
-// ListFilesResponse 返回匹配的工作空间条目。
+// ListFilesResponse returns matching workspace entries.
 message ListFilesResponse {
-  // 匹配的文件和目录。
+  // Matching files and directories.
   repeated File files = 1;
 }
 
-// ConversationFile 描述账号在对话中发送或收到的文件。
+// ConversationFile describes a file sent or received in an account conversation.
 message ConversationFile {
   string id = 1;
   string path = 2;
@@ -87,9 +87,9 @@ message ConversationFile {
 }
 
 message ListConversationFilesRequest {
-  // 按名称或来源对话标题搜索。
+  // Search term matching the file name or source conversation title.
   string term = 1;
-  // 留空时读取第一页。
+  // Leave empty to read the first page.
   string page_token = 2;
 }
 
@@ -98,47 +98,47 @@ message ListConversationFilesResponse {
   string next_page_token = 2;
 }
 
-// Skill 描述账号已安装的技能。
+// Skill describes a skill installed on the account.
 message Skill {
-  // 技能显示名称，缺少有效清单名称时使用目录名。
+  // Skill display name, falling back to the directory name when no valid manifest name is available.
   string name = 1;
-  // 技能清单中的用途说明。
+  // Description of the skill's purpose from its manifest.
   string description = 2;
-  // 技能清单 SKILL.md 在 工作区虚拟文件系统中的路径。
+  // Path of the SKILL.md manifest in the workspace virtual file system.
   string path = 3;
 }
 
-// ListSkillsRequest 请求枚举当前账号的技能。
+// ListSkillsRequest enumerates skills on the current account.
 message ListSkillsRequest {}
 
-// ListSkillsResponse 是技能清单流中的一批结果。
+// ListSkillsResponse is one batch in the skill list stream.
 message ListSkillsResponse {
-  // 本批有效技能，最多 32 项。空清单时可以直接结束流。
+  // Up to 32 valid skills in this batch. The stream can end immediately if there are no skills.
   repeated Skill skills = 1;
 }
 
-// ListDevicesRequest 请求列出当前账号的 SSH 连接和密钥。
+// ListDevicesRequest lists SSH connections and keys for the current account.
 message ListDevicesRequest {}
 
-// ListDevicesResponse 返回 SSH 连接和可安装到远程主机的公钥。
+// ListDevicesResponse returns SSH connections and public keys that can be installed on remote hosts.
 message ListDevicesResponse {
-  // 按别名排序的设备配置和最近探测状态。
+  // Device configurations and latest probe states, sorted by alias.
   repeated Device devices = 1;
-  // authorized_keys 格式的账户默认公钥。
+  // Default account public key in authorized_keys format.
   string public_key = 2;
-  // 按创建时间排序的账户 SSH 密钥，第一项为默认密钥。
+  // Account SSH keys in creation order, with the default key first.
   repeated SSHKey ssh_keys = 3;
 }
 
-// PutDeviceRequest 按设备别名创建、更新或停用设备。
+// PutDeviceRequest creates, updates, or disables a device by alias.
 message PutDeviceRequest {
-  // 要保存的配置。探测时间和连接结果由服务端维护。
+  // Configuration to save. The server maintains probe times and connection results.
   Device device = 1;
-  // 为 true 时仅创建新连接，别名已存在时返回 AlreadyExists。
+  // True creates a new connection only and returns AlreadyExists if the alias is in use.
   bool create_only = 2;
 }
 
-// PutDeviceResponse 确认设备操作成功。
+// PutDeviceResponse confirms a successful device operation.
 message PutDeviceResponse {}
 
 message SetDeviceEnabledRequest {
@@ -168,117 +168,117 @@ message DeleteSSHKeyRequest {
 
 message DeleteSSHKeyResponse {}
 
-// GetSpeechRequest 请求读取当前账号的语音配置。
+// GetSpeechRequest reads the current account's speech configuration.
 message GetSpeechRequest {}
 
-// GetSpeechResponse 返回可选语音和当前选择。
+// GetSpeechResponse returns available voices and the current selection.
 message GetSpeechResponse {
-  // 服务配置的语音别名。未启用语音合成时为空。
+  // Voice aliases configured by the service. Empty when speech synthesis is disabled.
   repeated string voices = 1;
-  // 账号选择的语音。账号未选择且服务已启用时，返回部署默认语音。
+  // Selected account voice. When unset and speech is enabled, returns the deployment's default voice.
   string selected = 2;
-  // 当前音色和合成部署的缓存版本。无法合成时为空。
+  // Cache version of the current voice and synthesis deployment. Empty when synthesis is unavailable.
   string cache_revision = 3;
 }
 
-// SetSpeechRequest 设置账号的语音选择。
+// SetSpeechRequest sets the account's voice selection.
 message SetSpeechRequest {
-  // 可用语音别名。留空时清除账号选择并使用部署默认语音。
+  // Available voice alias. Empty clears the selection and uses the deployment's default voice.
   string voice = 1;
 }
 
-// SetSpeechResponse 确认语音选择保存成功。
+// SetSpeechResponse confirms that the voice selection was saved.
 message SetSpeechResponse {}
 
-// StreamMessageSpeechRequest 指定要朗读的助手消息。
+// StreamMessageSpeechRequest identifies the assistant message to read aloud.
 message StreamMessageSpeechRequest {
-  // 消息所属的会话 ID。
+  // Conversation ID of the message.
   string conversation_id = 1;
-  // 助手消息的 ID。
+  // Assistant message ID.
   string message_id = 2;
 }
 
-// StreamMessageSpeechResponse 携带一块完整对齐的单声道 s16le PCM。
+// StreamMessageSpeechResponse carries one sample-aligned chunk of mono s16le PCM.
 message StreamMessageSpeechResponse {
-  // 当前音频块的 PCM 字节。
+  // PCM bytes of the current audio chunk.
   bytes pcm = 1;
-  // 实际采样率，单位为 Hz。仅首块携带。
+  // Actual sample rate in Hz. Only sent in the first chunk.
   uint32 sample_rate = 2;
-  // 本次合成使用的音色和生成参数版本。仅首块携带。
+  // Version of the voice and generation settings used for this synthesis. Only sent in the first chunk.
   string cache_revision = 3;
 }
 
-// SynthesizeSpeechRequest 指定要合成语音的文本。
+// SynthesizeSpeechRequest specifies the text to synthesize.
 message SynthesizeSpeechRequest {
-  // 使用账号当前语音朗读的文本。
+  // Text to read in the account's current voice.
   string text = 1;
-  // 语音所属的对话 ID。
+  // ID of the conversation associated with the speech audio.
   string conversation_id = 2;
 }
 
-// SynthesizeSpeechResponse 返回合成音频的工作空间位置。
+// SynthesizeSpeechResponse returns the workspace location of the synthesized audio.
 message SynthesizeSpeechResponse {
-  // 生成的对话文件路径，包含稳定的文件 ID。
+  // Generated conversation file path, including a stable file ID.
   string path = 1;
 }
 
-// CreateDownloadRequest 指定要为其签发临时下载链接的文件。
+// CreateDownloadRequest identifies the file to issue a temporary download link for.
 message CreateDownloadRequest {
-  // 工作空间内已存在的文件路径。
+  // Existing file path in the workspace.
   string path = 1;
 }
 
-// CreateDownloadResponse 返回绑定到文件当前内容的签名链接。
+// CreateDownloadResponse returns a signed link bound to the current file contents.
 message CreateDownloadResponse {
-  // 同源下载地址，可在到期前直接获取。文件内容改变时链接失效。
+  // Same-origin download URL, usable until expiration. A file content change invalidates it.
   string url = 1;
-  // 链接到期时间，Unix 毫秒时间戳。
+  // Link expiration in Unix milliseconds.
   int64 expires_at = 2;
 }
 
-// MakeDirectoryRequest 指定要创建的工作空间目录。
+// MakeDirectoryRequest identifies the workspace directory to create.
 message MakeDirectoryRequest {
-  // 新目录路径。父目录应已存在。
+  // New directory path. The parent directory must already exist.
   string path = 1;
 }
 
-// MakeDirectoryResponse 确认目录创建成功。
+// MakeDirectoryResponse confirms that the directory was created.
 message MakeDirectoryResponse {}
 
-// MoveFileRequest 指定要移动或重命名的工作空间条目。
+// MoveFileRequest identifies a workspace entry to move or rename.
 message MoveFileRequest {
-  // 源文件或源目录路径。
+  // Source file or directory path.
   string from = 1;
-  // 新路径，父目录应已存在。
+  // New path. The parent directory must already exist.
   string to = 2;
 }
 
-// MoveFileResponse 确认移动成功。
+// MoveFileResponse confirms that the entry was moved.
 message MoveFileResponse {}
 
-// CopyFileRequest 指定要复制的工作空间条目。
+// CopyFileRequest identifies the workspace entry to copy.
 message CopyFileRequest {
-  // 源文件或源目录路径。复制目录时包含子项。
+  // Source file or directory path. Copying a directory includes its children.
   string from = 1;
-  // 新路径，父目录应已存在。
+  // New path. The parent directory must already exist.
   string to = 2;
 }
 
-// CopyFileResponse 确认复制成功。
+// CopyFileResponse confirms that the entry was copied.
 message CopyFileResponse {}
 
-// DeleteFileRequest 指定要移入回收站的工作空间条目。
+// DeleteFileRequest identifies the workspace entry to move to the trash.
 message DeleteFileRequest {
-  // 文件或目录路径。
+  // File or directory path.
   string path = 1;
-  // 为 true 时允许一并删除目录中的子项。
+  // True allows deleting all children of the directory with it.
   bool recursive = 2;
 }
 
-// DeleteFileResponse 确认删除成功。
+// DeleteFileResponse confirms that deletion succeeded.
 message DeleteFileResponse {}
 
-// DeleteFileTarget 按 ID 和路径指定删除的文件或目录。
+// DeleteFileTarget identifies a file or directory to delete by ID and path.
 message DeleteFileTarget {
   string id = 1;
   string path = 2;
@@ -286,81 +286,83 @@ message DeleteFileTarget {
   bool conversation_file = 4;
 }
 
-// DeleteFilesRequest 将选中的条目同时移入回收站。
+// DeleteFilesRequest moves the selected entries to the trash as a batch.
 message DeleteFilesRequest {
   repeated DeleteFileTarget files = 1;
 }
 
 message DeleteFilesResponse {}
 
-// TrashItem 描述当前账号回收站中仍可恢复的条目。
+// TrashItem describes a restorable entry in the current account's trash.
 message TrashItem {
-  // 回收站条目标识，用于恢复或永久删除。
+  // Trash entry ID for restoration or permanent deletion.
   string id = 1;
-  // 删除前的工作空间路径。
+  // Workspace path before deletion.
   string path = 2;
-  // 为 true 时表示删除的是目录。
+  // True when the deleted entry was a directory.
   bool directory = 3;
-  // 条目占用的逻辑存储空间，单位为字节。
+  // Logical size occupied by the entry in bytes.
   int64 size = 4;
-  // 移入回收站的时间，Unix 毫秒时间戳。
+  // Time moved to the trash, in Unix milliseconds.
   int64 deleted_at = 5;
-  // 可恢复期限的结束时间，Unix 毫秒时间戳。
+  // End of the recovery period in Unix milliseconds.
   int64 expires_at = 6;
+  // Whether this item is an attachment from a conversation.
+  bool conversation_file = 7;
 }
 
-// ListTrashRequest 分页列出当前账号回收站的条目。
+// ListTrashRequest lists the current account's trashed entries with pagination.
 message ListTrashRequest {
-  // 上一页返回的 nextPageToken。留空时读取第一页。
+  // nextPageToken returned by the previous page. Empty reads the first page.
   string page_token = 1;
 }
 
-// ListTrashResponse 返回仍可恢复的回收站条目和分页信息。
+// ListTrashResponse returns restorable trash entries and pagination data.
 message ListTrashResponse {
-  // 本页回收站条目，最多 50 项。
+  // Up to 50 trash entries on this page.
   repeated TrashItem items = 1;
-  // 读取下一页的游标。为空时已到最后一页。
+  // Cursor for the next page. Empty on the last page.
   string next_page_token = 2;
-  // 新删除条目的保留时长，单位为毫秒。
+  // Retention period for newly deleted items, in milliseconds.
   int64 retention_millis = 3;
 }
 
-// RestoreTrashRequest 指定要恢复到原路径的回收站条目。
+// RestoreTrashRequest identifies the entries to restore to their original paths.
 message RestoreTrashRequest {
-  // 尚未到期的回收站条目标识。
+  // ID of an unexpired trash entry.
   string id = 1;
 }
 
-// RestoreTrashResponse 确认条目恢复成功。
+// RestoreTrashResponse confirms that the entries were restored.
 message RestoreTrashResponse {}
 
-// PurgeTrashRequest 指定要永久删除的回收站条目。
+// PurgeTrashRequest identifies the trash entries to delete permanently.
 message PurgeTrashRequest {
-  // 回收站条目标识。
+  // Trash entry ID.
   string id = 1;
 }
 
-// PurgeTrashResponse 确认永久删除成功。
+// PurgeTrashResponse confirms permanent deletion.
 message PurgeTrashResponse {}
 
-// ClearTrashRequest 请求永久删除当前账号回收站中的全部工作空间条目。
+// ClearTrashRequest permanently deletes all workspace entries in the current account's trash.
 message ClearTrashRequest {}
 
-// ClearTrashResponse 确认回收站已清空。
+// ClearTrashResponse confirms that the trash was emptied.
 message ClearTrashResponse {}
 
-// ProbeDeviceRequest 指定要测试的 SSH 连接。
+// ProbeDeviceRequest identifies the SSH connection to test.
 message ProbeDeviceRequest {
-  // 设备别名。
+  // Device alias.
   string alias = 1;
 }
 
-// ProbeDeviceResponse 返回到目标的 SFTP 探测结果。
+// ProbeDeviceResponse returns the result of an SFTP probe to the destination.
 message ProbeDeviceResponse {
-  // 为 true 时表示主机指纹校验以及 SSH 认证成功，并且目标支持 SFTP。
+  // True when host fingerprint verification and SSH authentication succeeded and the destination supports SFTP.
   bool connected = 1;
-  // 失败阶段。可能为 configuration、jump-auth、forward、target-auth 或 sftp。
+  // Failure stage, one of configuration, jump-auth, forward, target-auth, or sftp.
   string failure = 2;
-  // 失败所在的连接别名。转发失败时是发起转发的上游连接。
+  // Alias of the failed connection. For forwarding failures, this is the upstream connection that initiated forwarding.
   string failure_alias = 3;
 }

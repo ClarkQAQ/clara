@@ -23,7 +23,7 @@ func checkKnowledgeReferencesMigration(t *testing.T, databaseURL string) {
 	t.Helper()
 	ctx := t.Context()
 	cfg := Config{DataRoot: t.TempDir(), DatabaseURL: databaseURL}
-	const history, pending, project = "历史消息", "待处理消息", "已有项目"
+	const history, pending, project = "\u5386\u53f2\u6d88\u606f", "\u5f85\u5904\u7406\u6d88\u606f", "\u5df2\u6709\u9879\u76ee"
 	store, err := InitializeServer(ctx, cfg)
 	if err != nil {
 		t.Fatal(err)

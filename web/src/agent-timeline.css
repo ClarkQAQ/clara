@@ -65,6 +65,7 @@
   background: var(--base);
 }
 .timeline-history-status > button { pointer-events: auto; }
+.timeline-history-status + .timeline-body { padding-block-start: 16px; }
 .timeline[data-follow-motion] .chat-content { transition: padding-block-start 180ms ease-out; }
 .chat-layout .chat-input {
   position: relative;

@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"clara-cloud/internal/apipath"
+	"clara-cloud/internal/apperror"
 	"clara-cloud/internal/blob"
 	"clara-cloud/internal/config"
 	v1 "clara-cloud/internal/rpc/clara/v1"
@@ -56,6 +57,8 @@ func (s *Server) Handler(cfg config.Env) http.Handler {
 	registerRPC(api, prefix, handler, v1.File_clara_v1_knowledge_spaces_proto.Services().ByName("KnowledgeSpacesService"))
 	prefix, handler = clarav1connect.NewAccountStorageServiceHandler(s, options...)
 	registerRPC(api, prefix, handler, v1.File_clara_v1_account_storage_proto.Services().ByName("AccountStorageService"))
+	prefix, handler = clarav1connect.NewCalendarServiceHandler(s, options...)
+	registerRPC(api, prefix, handler, v1.File_clara_v1_calendar_proto.Services().ByName("CalendarService"))
 	api.Match([]string{http.MethodGet, http.MethodHead}, "/rpc/swagger", appendTrailingSlash)
 	registerGet(api, "/rpc/swagger/*", http.StripPrefix(apipath.Prefix+"/rpc/swagger", swagger.Handler()))
 	api.Any("/files", echo.WrapHandler(http.HandlerFunc(s.files)))
@@ -86,14 +89,17 @@ func (s *Server) Handler(cfg config.Env) http.Handler {
 	serveApp := func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-cache")
 		if _, err := fs.Stat(root, "index.html"); err != nil {
-			http.Error(w, "请先运行 bun run build", http.StatusServiceUnavailable)
+			apperror.WriteHTTP(w, http.StatusServiceUnavailable, "web_build_missing", "Run bun run build first")
 			return
 		}
 		w.Header().Set("Content-Security-Policy", officePreviewPolicy(w.Header().Get("Content-Security-Policy")))
 		http.ServeFileFS(w, r, root, "index.html")
 	}
-	for _, route := range []string{"/", "/spaces", "/spaces/:spaceId", "/spaces/:spaceId/pages/:pageId", "/admin", "/admin/accounts", "/admin/models", "/admin/channels", "/admin/requests", "/admin/feedback", "/admin/audit", "/admin/diagnostics", "/admin/settings"} {
+	for _, route := range web.PageRoutes() {
 		registerGet(app, route, http.HandlerFunc(serveApp))
+		if route != "/" {
+			registerGet(app, route+"/", http.HandlerFunc(serveApp))
+		}
 	}
 	return app
 }
@@ -197,12 +203,12 @@ func redirectHTTPPath(c *echo.Context, escaped string) error {
 func (s *Server) files(w http.ResponseWriter, r *http.Request) {
 	account, err := s.Auth.AuthenticateSession(r.Context(), r.Header.Get("Authorization"))
 	if err != nil {
-		http.Error(w, "需要登录", http.StatusUnauthorized)
+		apperror.WriteHTTP(w, http.StatusUnauthorized, "login_required", "Authentication is required")
 		return
 	}
 	name, err := blobPath(r)
 	if err != nil {
-		http.Error(w, "文件路径无效", http.StatusBadRequest)
+		apperror.WriteHTTP(w, http.StatusBadRequest, "file_path_invalid", "The file path is invalid")
 		return
 	}
 	switch r.Method {
@@ -213,7 +219,7 @@ func (s *Server) files(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if err != nil {
-			http.Error(w, "无法读取文件", http.StatusInternalServerError)
+			apperror.WriteHTTP(w, http.StatusInternalServerError, "file_read_failed", "The file could not be read")
 			return
 		}
 		disposition := mime.FormatMediaType("attachment", map[string]string{"filename": path.Base(name)})
@@ -233,23 +239,23 @@ func (s *Server) files(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if errors.Is(err, blob.ErrTreeLimit) {
-			http.Error(w, "文件超过限制或未完整上传", http.StatusRequestEntityTooLarge)
+			apperror.WriteHTTP(w, http.StatusRequestEntityTooLarge, "file_too_large_or_incomplete", "The file exceeds the size limit or was not uploaded completely")
 			return
 		}
 		if err != nil {
-			http.Error(w, "无法保存文件，请检查文件名、同名文件和账号配额", http.StatusConflict)
+			apperror.WriteHTTP(w, http.StatusConflict, "file_save_failed", "The file could not be saved. Check its name, duplicates, and the account quota")
 			return
 		}
 		writeTransferUploadComplete(w, result)
 	case http.MethodDelete:
 		if err := s.Blobs.Remove(r.Context(), account.ID, name, false); err != nil {
-			http.Error(w, "无法删除文件", http.StatusConflict)
+			apperror.WriteHTTP(w, http.StatusConflict, "file_delete_failed", "The file could not be deleted")
 			return
 		}
 		w.WriteHeader(http.StatusNoContent)
 	default:
 		w.Header().Set("Allow", "GET, HEAD, PUT, DELETE")
-		http.Error(w, "方法不受支持", http.StatusMethodNotAllowed)
+		apperror.WriteHTTP(w, http.StatusMethodNotAllowed, "method_not_allowed", "The HTTP method is not supported")
 	}
 }
 

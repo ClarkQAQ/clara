@@ -4,13 +4,13 @@ import { flushSync } from 'react-dom'
 import {
   Bookmark, List, LogOut, Brain, RotateCcw, Gauge,
   Play, SquarePen, X, Reply, ChevronDown, ChevronRight, Lock, LockOpen, GitBranch, Lightbulb,
-  KeyRound, ListTree, LoaderCircle, MessageSquarePlus, Minimize2, ShieldCheck, Target,
+  CalendarDays, KeyRound, ListTree, LoaderCircle, MessageSquarePlus, Minimize2, ShieldCheck, Target,
 } from 'lucide-react'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { api, apiURL, discardConversationUpload, tokenKey, uploadResource } from './api'
 import { ConfirmAction, type ConfirmActionOptions } from './dialog'
 import { ErrorProvider, useErrorReporter } from './error-provider'
-import { errorMessage, isCanceled, isFormError } from './errors'
+import { DisplayError, checkHttpResponse, errorMessage, isCanceled, isFormError, reasonMessage, storedErrorMessage } from './errors'
 import type { Account } from './rpc/clara/v1/accounts_pb'
 import type { Channel } from './rpc/clara/v1/integrations_pb'
 import type { ChatMessage, ContextOperation, Conversation, ConversationActivity, Event, GetTimelineResponse, Goal, Turn, MessageQueue, QueuedMessage, RegenerateReplyRequest } from './rpc/clara/v1/conversations_pb'
@@ -22,6 +22,7 @@ import { AccountUsage, UsagePopover } from './account-usage'
 import { assertPasskey, passkeyError, readSecurityReturn, supportsPasskeys, type SecurityReturn } from './account-security-auth'
 import { NavList, NavSearch } from './panels'
 import { adminNav, adminPath, adminSection, pendingAdminLogin, rememberedAdminSection, type AdminSection } from './admin-route'
+import { appPages, canonicalPagePath } from './app-routes'
 import { ChannelBindings, VoiceSettings, channelPlatforms } from './integrations'
 import { ClaraAction, MessageFeedback, TurnMode } from './rpc/clara/v1/conversations_pb'
 import { ContextOperationStatus, Markdown, MessageActions, PlanPrompt, TurnProcess, type FeedbackActionProps } from './agent-timeline'
@@ -52,6 +53,7 @@ import { confirmKnowledgeNavigation, knowledgePath, knowledgeRoute, type Knowled
 import { defaultChoice, resolveModelChoice, type ModelChoice } from './reasoning'
 import { mobileNavigation, SidebarResize } from './sidebar-resize'
 import { useSidebarPreview, type NavigationArea } from './sidebar-preview'
+import type { CalendarSection, CalendarView } from './calendar-date'
 import { PreferencesProvider, usePreferences } from './preferences'
 import { claraBrandName, conversationAgentName, defaultPersonalAgentName, PersonalAgentNameContext, usePersonalAgentName } from './personal-agent-name'
 import { useChatScroll } from './chat-scroll'
@@ -113,9 +115,11 @@ const ProposalCard = lazy(() => import('./proposal-card'))
 const KnowledgeSpaceView = lazy(() => import('./knowledge-spaces').then(module => ({default:module.KnowledgeSpaceView})))
 const KnowledgeSidebar = lazy(() => import('./knowledge-spaces').then(module => ({default:module.KnowledgeSidebar})))
 const KnowledgeCreateDialog = lazy(() => import('./knowledge-spaces').then(module => ({default:module.KnowledgeCreateDialog})))
+const CalendarPage = lazy(() => import('./calendar').then(module => ({default:module.CalendarPage})))
+const CalendarNavigation = lazy(() => import('./calendar').then(module => ({default:module.CalendarNavigation})))
 
-type WorkspacePage = Exclude<NavigationArea, 'spaces'> | 'settings' | 'archive'
-type Page = WorkspacePage | 'spaces' | 'admin'
+type WorkspacePage = Exclude<NavigationArea, 'spaces' | 'calendar'> | 'settings' | 'archive'
+type Page = WorkspacePage | 'spaces' | 'calendar' | 'admin'
 const settingsSections=[
   ['general','常规',SettingsIcon],['personalization','个性化',SettingsSliderIcon],['appearance','外观',PaletteIcon],['account','账号与安全',ShieldLockIcon],
   ['usage','使用情况',Gauge],
@@ -123,7 +127,7 @@ const settingsSections=[
 ] as const
 type Section = typeof settingsSections[number][0]
 const managedLibraryPages = {skills:SkillsPage, stickers:StickersPage, memory:MemoryPage, shared:SharedStoragePage}
-const pageNames:Record<Page,string>={chat:claraBrandName,settings:'设置',spaces:'资料空间',archive:'设置',schedule:'自动化',admin:'管理'}
+const pageNames:Record<Page,string>={chat:claraBrandName,settings:'设置',spaces:'资料空间',archive:'设置',schedule:'自动化',calendar:'日历',admin:'管理'}
 type AgentKind='clara'|'chat'
 
 function modelChoiceKey(account:string,kind:AgentKind) {
@@ -177,7 +181,7 @@ function Login({ onLogin, notice }: {onLogin: (account: Account) => void; notice
     setError('')
     try {
       const result = await action()
-      if (!result.account) throw new Error('无法读取账号')
+      if (!result.account) throw new DisplayError('无法读取账号')
       sessionStorage.removeItem(tokenKey)
       localStorage.setItem(tokenKey, result.token)
       onLogin(result.account)
@@ -209,7 +213,7 @@ function Login({ onLogin, notice }: {onLogin: (account: Account) => void; notice
       {methods.registration && <button type="button" className="plain" disabled={!!busy} onClick={() => {setRegister(!register); setError('')}}>{register ? '已有账号？登录' : '没有账号？注册'}</button>}
       {!register && methods.oidc.map(name => <a className="chip" key={name} href={apiURL('/oidc/' + encodeURIComponent(name) + '/start').href} onClick={() => {
         const path = location.pathname
-        if (path === '/admin' || adminSection(path)) sessionStorage.setItem(pendingAdminLogin, path)
+        if (canonicalPagePath(path) === appPages.admin || adminSection(path)) sessionStorage.setItem(pendingAdminLogin, path)
         else sessionStorage.removeItem(pendingAdminLogin)
       }}>通过 {name} 登录</a>)}
     </form>
@@ -220,7 +224,7 @@ function conversationHash(id: string) {
   return id ? '#chat=' + encodeURIComponent(id) : ''
 }
 
-function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, openAdmin, leaveAdmin, spaceRoute, updateSpaceRoute, securityReturn, consumeSecurityReturn }: {
+function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, openAdmin, leaveAdmin, spaceRoute, updateSpaceRoute, calendarOpen, updateCalendarRoute, securityReturn, consumeSecurityReturn }: {
   account: Account
   setAccount: (value: Account | undefined) => void
   workspaceHash: string
@@ -230,13 +234,15 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
   leaveAdmin: () => void
   spaceRoute?: KnowledgeRoute
   updateSpaceRoute: (route?: KnowledgeRoute) => void
+  calendarOpen: boolean
+  updateCalendarRoute: (open: boolean) => void
   securityReturn?: SecurityReturn
   consumeSecurityReturn: () => void
 }) {
   const [active, setActive] = useState(() => new URLSearchParams(workspaceHash.slice(1)).get('chat') ?? '')
   const [draftProject, setDraftProject] = useState('')
   const [workspacePage, setPage] = useState<WorkspacePage>(() => securityReturn ? 'settings' : 'chat')
-  const page=admin?'admin':spaceRoute?'spaces':workspacePage
+  const page=admin?'admin':spaceRoute?'spaces':calendarOpen?'calendar':workspacePage
   const [knowledgeTarget, setKnowledgeTarget] = useState<KnowledgeChatTarget>()
   const [speechCache] = useState(createMessageSpeechCache)
   const [homeKnowledgeContext, setHomeKnowledgeContext] = useState<KnowledgeChatReference>()
@@ -257,6 +263,10 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
   const fileCreate = useRef<FileCreateActions>(null)
   const [scheduleID,setScheduleID]=useState('')
   const [taskDraft,setTaskDraft]=useState<AutomationDraft>()
+  const [calendarDate, setCalendarDate] = useState<string>()
+  const [calendarToday, setCalendarToday] = useState<string>()
+  const [calendarView, setCalendarView] = useState<CalendarView>('month')
+  const [calendarSection, setCalendarSection] = useState<CalendarSection>('calendar')
   const [catalog,setCatalog]=useState<ListModelsResponse>()
   const [modelChoices,setModelChoices]=useState(()=>({
     clara:readModelChoice(account.id,'clara'),
@@ -502,8 +512,8 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
 
   const showingSpaces = !!spaceRoute
   useLayoutEffect(() => {
-    if (showingSpaces && temporary.current) prepareNavigation()
-  }, [showingSpaces, prepareNavigation])
+    if ((showingSpaces || calendarOpen) && temporary.current) prepareNavigation()
+  }, [showingSpaces, calendarOpen, prepareNavigation])
 
   function openSpace(route: KnowledgeRoute = {}) {
     if (spaceRoute && knowledgePath(route) !== knowledgePath(spaceRoute) && !confirmKnowledgeNavigation()) return false
@@ -517,6 +527,7 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
     prepareNavigation()
     if (admin) leaveAdmin()
     if (spaceRoute) updateSpaceRoute()
+    if (calendarOpen) updateCalendarRoute(false)
     setPage(next)
     if (next==='chat') {
       setChatKnowledgeContext(undefined)
@@ -586,7 +597,7 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
     const id = session.id
     setSavingTemporary(true)
     const saving = api.saveTemporaryConversation({id}).then(result => {
-      if (!result.conversation) throw new Error('无法保存聊天')
+      if (!result.conversation) throw new DisplayError('无法保存聊天')
       return result.conversation
     })
     session.saving = saving
@@ -618,7 +629,7 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
     try {
       if (clara) return choose('chat', clara.id)
       const result = await api.getClara({}).then(result => ({conversation: result.presentation}))
-      if (!result.conversation) throw new Error(`无法打开 ${personalAgentName}`)
+      if (!result.conversation) throw new DisplayError(`无法打开 ${personalAgentName}`)
       if (origin === navigationVersion.current) choose('chat', result.conversation.id, result.conversation)
     } catch (reason) { report(reason) }
   }
@@ -650,9 +661,9 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
     setSendingDraft(homeDraft)
     try {
       if (!submission.conversation) {
-        const result = await api.createConversation({ projectId: draftProject, requestId: submission.requestId, temporary: !!session,
+        const result = await api.createConversation({ projectId: draftProject, requestId: submission.requestId, temporary: !!session, fallbackTitle: '新聊天',
           meta: options.knowledgeContext ? knowledgeChatMeta(options.knowledgeContext) : undefined })
-        if (!result.conversation) throw new Error('无法创建聊天')
+        if (!result.conversation) throw new DisplayError('无法创建聊天')
         submission.conversation = result.conversation
         if (session) {
           if (temporary.current !== session) {
@@ -747,9 +758,20 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
     else openManagement(rememberedAdminSection())
   }
 
+  function openCalendar(section?: CalendarSection) {
+    if (spaceRoute && !confirmKnowledgeNavigation()) return false
+    prepareNavigation()
+    if (section) setCalendarSection(section)
+    if (!calendarOpen) updateCalendarRoute(true)
+    if (drawer) requestAnimationFrame(() => navButton.current?.focus())
+    return true
+  }
+
   function chooseNavigationArea(area: NavigationArea, id = '') {
     if (area === 'spaces') {
       openSpace(spaceRoute)
+    } else if (area === 'calendar') {
+      openCalendar()
     } else if (area === 'chat' && dock) {
       openDockFull()
     } else if (area === 'chat' && admin) {
@@ -825,6 +847,7 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
       <nav ref={rail} className="rail" aria-label="主导航">
         {railButton('chat', '主页', homeSelected ? <HomeFilledIcon /> : <HomeIcon />)}
         {railButton('spaces', '资料空间', <FoldersIcon />)}
+        {railButton('calendar', pageNames.calendar, <CalendarDays />)}
         {railButton('schedule', pageNames.schedule, <ClockIcon />)}
         <div className="rail-spacer" />
         <div className="rail-usage">
@@ -874,7 +897,14 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
           <KnowledgeSidebar route={spaceRoute} navigate={openSpace} create={createKnowledge}
             librarySection={librarySection} openLibrary={openLibrary} />
         </Suspense> : sidebarArea==='schedule' ? <AutomationSidebar sidebar={automationSidebar} store={schedule} selected={scheduleID} create={newTask}
-          open={id=>{openSchedule();setScheduleID(id)}} edit={setTaskDraft} /> : null}
+          open={id=>{openSchedule();setScheduleID(id)}} edit={setTaskDraft} /> : sidebarArea==='calendar' ? <Suspense fallback={null}>
+          <CalendarNavigation date={calendarDate} today={calendarToday} section={calendarSection} choose={openCalendar}
+            select={date => {
+              if (!openCalendar('calendar')) return
+              setCalendarDate(date)
+              if (calendarView === 'year') setCalendarView('month')
+            }} />
+        </Suspense> : null}
         <div className="sidebar-chat-content" hidden={sidebarArea!=='chat'}>
           <div className="nav-shortcuts">
             <button className="nav-row" onClick={() => choose('chat')}><ComposeIcon />新聊天</button>
@@ -924,6 +954,10 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
         navigate={openSpace} close={() => setKnowledgeCreate(undefined)} /></Suspense>}
       {page==='schedule' && <AutomationsPage item={schedule.items.find(item=>item.id===scheduleID)} draft={taskDraft}
         edit={setTaskDraft} close={()=>setTaskDraft(undefined)} pick={setScheduleID} store={schedule} />}
+      {page==='calendar' && <Suspense fallback={<section className="page-content" role="status">正在读取日历…</section>}>
+        <CalendarPage date={calendarDate} select={setCalendarDate} setToday={setCalendarToday} view={calendarView}
+          setView={setCalendarView} section={calendarSection} />
+      </Suspense>}
       {page === 'archive' && <section className="page-content settings-content"><h1 tabIndex={-1}>已归档的聊天</h1>
         {conversations.filter(item => item.archived).map(item => <div className="setting-row" key={item.id}>
           <button className="plain" onClick={() => choose('chat', item.id)}>{item.title}</button>
@@ -1156,11 +1190,11 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
   async function addFiles(files: File[], keepActionsOpen = false) {
     if (!files.length || !canEditAttachments || sendLock.current || actionLock.current) return
     if (uploading || uploadRequest.current) {
-      report(new Error('附件正在上传，请稍后再添加'))
+      report(new DisplayError('附件正在上传，请稍后再添加'))
       return
     }
     const {accepted, skipped} = composerUploadBatch(files, attachments.length)
-    if (skipped) report(new Error(`每条消息最多添加 ${maxComposerAttachments} 个附件，${skipped} 个文件未添加`))
+    if (skipped) report(new DisplayError(`每条消息最多添加 ${maxComposerAttachments} 个附件，${skipped} 个文件未添加`))
     if (!accepted.length) return
 
     const request = new AbortController()
@@ -1177,7 +1211,7 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
           setAttachments(items => [...items, {path, name, staged: true}])
         } catch (reason) {
           if (request.signal.aborted) break
-          report(new Error(`无法上传「${name}」。${errorMessage(reason) || '请重试'}`))
+          report(new DisplayError(`无法上传「${name}」。${errorMessage(reason) || '请重试'}`))
         }
       }
     } finally {
@@ -1959,7 +1993,7 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
   }, [contextRequest, observedContextOperation])
   useEffect(() => {
     if (!missing) return
-    if (conversation.temporary) report(new Error('临时聊天已结束'))
+    if (conversation.temporary) report(new DisplayError('临时聊天已结束'))
     onMissing()
   }, [conversation.temporary, missing, onMissing, report])
   const unreadReply = visible && activity && activity.latestReplySequence > activity.readSequence &&
@@ -2179,7 +2213,7 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
     if (approving || savingModel) return
     setApproving(true)
     try {
-      await api.approvePlan({id: conversation.id, messageId: message.id, modelSelection:choice})
+      await api.approvePlan({id: conversation.id, messageId: message.id, modelSelection:choice, displayText:'是的，实施此计划'})
       dismissProposal(message)
       setReply(undefined)
       jumpToLatest()
@@ -2206,7 +2240,7 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
     setBranching(true)
     setMenu(false)
     try {
-      const value = await api.branchConversation({id: conversation.id, messageId})
+      const value = await api.branchConversation({id: conversation.id, messageId, titlePrefix:'分支 · '})
       if (value.conversation) openConversation(value.conversation.id, value.conversation)
     } catch (reason) {report(reason)}
     finally {branchRequest.current = false;setBranching(false)}
@@ -2294,7 +2328,9 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
     const group = processes.get(turn.id) ?? []
     const latestDelivery = group.findLast(item => item.kind === 'channel.interrupted' || item.kind === 'channel.retry')
     const delivery = !conversation.clara && latestDelivery?.kind === 'channel.interrupted' ? latestDelivery : undefined
-    const error = !conversation.clara || turn.id === latestResidentResult?.id || turn.requiresConfirmation ? turn.error : ''
+    const error = !conversation.clara || turn.id === latestResidentResult?.id || turn.requiresConfirmation
+      ? storedErrorMessage(turn.errorDetail, turn.error, '运行未完成，请重试。', turn.state === 'failed' ? turn.id : undefined)
+      : ''
     const notices = <>
       {error && <p className="error turn-error">{error}</p>}
       {turn.requiresConfirmation && <button className="chip" disabled={conversation.locked} onClick={event => requestConfirmation({
@@ -2303,7 +2339,7 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
         label: '允许继续',
         run: async () => { await api.confirmInterruptedTurn({id: conversation.id, turnId: turn.id}) },
       }, event.currentTarget)}>已核对，允许继续</button>}
-      {delivery && <div><p className="error">{delivery.text}</p><button className="chip" disabled={conversation.locked}
+      {delivery && <div><p className="error">渠道发送结果未知，请核对后再重新发送。</p><button className="chip" disabled={conversation.locked}
         onClick={event => retryDelivery(turn.id, event.currentTarget)}>重新发送渠道回复</button></div>}
     </>
     if (!conversation.clara) {
@@ -2703,7 +2739,7 @@ function Message({ message, draft, reveals, live, quote, onReply, report, speech
 async function uploadAttachment(file: File, name: string, signal: AbortSignal) {
   const path = '/mnt/conversation/' + crypto.randomUUID() + '/' + name
   const result = await uploadResource({kind:'conversation_upload', path}, file, {signal})
-  if (!result.ok) throw new Error((await result.text()).trim() || '请重试')
+  checkHttpResponse(result, '无法上传附件')
   return path
 }
 
@@ -2730,8 +2766,17 @@ function SettingsPage({ report, section, openFiles, account, updateAccount, revo
   </section>
 }
 
-const loginGrant=new URLSearchParams(location.hash.slice(1)).get('login-link')
+const loginHash = new URLSearchParams(location.hash.slice(1))
+const loginGrant = loginHash.get('login-link')
+const authFailure = loginHash.get('auth-error')
+const initialAuthError = authFailure === 'oidc_sign_in_failed' ? reasonMessage(authFailure) ?? '' : ''
 if(loginGrant) history.replaceState(null,'',location.pathname)
+else if (initialAuthError) {
+  loginHash.delete('auth-error')
+  const remainingHash = loginHash.toString()
+  history.replaceState(history.state, '', location.pathname + location.search + (remainingHash ? '#' + remainingHash : ''))
+  sessionStorage.removeItem(pendingAdminLogin)
+}
 const initialSecurityReturn = readSecurityReturn()
 
 function App() {
@@ -2744,7 +2789,7 @@ function App() {
     if (!loginGrant && auth && auth === token) {
       const pending = sessionStorage.getItem(pendingAdminLogin)
       sessionStorage.removeItem(pendingAdminLogin)
-      if (pending && (pending === '/admin' || adminSection(pending))) history.replaceState(null, '', pending)
+      if (pending && (canonicalPagePath(pending) === appPages.admin || adminSection(pending))) history.replaceState(null, '', pending)
     }
     return !!token || !!loginGrant
   })
@@ -2755,12 +2800,12 @@ function App() {
   const [attempt, setAttempt] = useState(0)
   const [restoreFailed, setRestoreFailed] = useState(false)
   const pendingGrant = useRef(loginGrant)
-  const [linkError,setLinkError]=useState('')
-  const savedHash = location.pathname === '/' ? location.hash : history.state?.workspaceHash
+  const [linkError,setLinkError]=useState(initialAuthError)
+  const savedHash = location.pathname === appPages.home ? location.hash : history.state?.workspaceHash
   const workspaceHash = useRef(typeof savedHash === 'string' && savedHash.startsWith('#chat=') ? savedHash : '')
   const section = adminSection(path)
   const spaceRoute = knowledgeRoute(path)
-  const adminRequested = path === '/admin' || section !== undefined
+  const adminRequested = canonicalPagePath(path) === appPages.admin || section !== undefined
   const inAdmin = !!account?.admin && adminRequested
 
   function navigateAdmin(next: AdminSection, replace = false) {
@@ -2774,10 +2819,10 @@ function App() {
   }
 
   function returnToWorkspace(replace = false) {
-    const destination = '/' + workspaceHash.current
+    const destination = appPages.home + workspaceHash.current
     if (replace) history.replaceState(null, '', destination)
     else history.pushState(null, '', destination)
-    setPath('/')
+    setPath(appPages.home)
   }
 
   function updateSpaceRoute(route?: KnowledgeRoute) {
@@ -2789,9 +2834,17 @@ function App() {
     }
   }
 
+  function updateCalendarRoute(open: boolean) {
+    if (!open) returnToWorkspace()
+    else {
+      if (location.pathname !== appPages.calendar) history.pushState({workspaceHash: workspaceHash.current}, '', appPages.calendar)
+      setPath(appPages.calendar)
+    }
+  }
+
   function updateWorkspace(id: string) {
     workspaceHash.current = conversationHash(id)
-    if (location.pathname === '/') history.replaceState(null, '', '/' + workspaceHash.current)
+    if (location.pathname === appPages.home) history.replaceState(null, '', appPages.home + workspaceHash.current)
     else history.replaceState({workspaceHash: workspaceHash.current}, '', location.href)
   }
 
@@ -2802,8 +2855,8 @@ function App() {
         history.pushState({workspaceHash:workspaceHash.current}, '', previous)
         return
       }
-      if (location.pathname === '/' && location.hash !== workspaceHash.current) {
-        history.replaceState(null, '', '/' + workspaceHash.current)
+      if (location.pathname === appPages.home && location.hash !== workspaceHash.current) {
+        history.replaceState(null, '', appPages.home + workspaceHash.current)
       }
       setPath(location.pathname)
     }
@@ -2815,7 +2868,7 @@ function App() {
     if (!account || !adminRequested) return
     if (!account.admin) {
       returnToWorkspace(true)
-      report(new Error('需要管理员权限'))
+      report(new DisplayError('需要管理员权限'))
     } else if (section) {
       localStorage.setItem('clara.admin.last', section)
     } else {
@@ -2849,7 +2902,7 @@ function App() {
           ? await api.redeemLoginLink({grant}, options)
           : await api.getAccount({}, options)
         if (!current()) return
-        if (!result.account) throw new Error('无法读取账号，请重试')
+        if (!result.account) throw new DisplayError('无法读取账号，请重试')
         if ('token' in result) sessionStorage.setItem(tokenKey, result.token)
         setAccount(result.account)
         setRestoreFailed(false)
@@ -2885,6 +2938,7 @@ function App() {
   return <Shell key={account.id} account={account} setAccount={setAccount} workspaceHash={workspaceHash.current}
       updateWorkspace={updateWorkspace} admin={inAdmin?section??rememberedAdminSection():undefined}
       openAdmin={navigateAdmin} leaveAdmin={()=>returnToWorkspace()} spaceRoute={spaceRoute} updateSpaceRoute={updateSpaceRoute}
+      calendarOpen={canonicalPagePath(path) === appPages.calendar} updateCalendarRoute={updateCalendarRoute}
       securityReturn={securityReturn} consumeSecurityReturn={consumeSecurityReturn} />
 }
 

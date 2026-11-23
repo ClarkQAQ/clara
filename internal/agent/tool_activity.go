@@ -64,6 +64,8 @@ func (s *Service) recordToolCall(ctx context.Context, j job, call model.ToolCall
 	activity.Label, _ = clipActivity(strings.Join(strings.Fields(label), " "), 240)
 	if call.ToolName == imageViewToolName {
 		activity.Category = "read"
+	} else if isCalendarTool(call.ToolName) {
+		activity.Category = "calendar"
 	} else if isKnowledgeTool(call.ToolName) || private {
 		activity.Category = "knowledge"
 		activity.Label = ""
@@ -112,7 +114,9 @@ func recordToolResult(ctx context.Context, store *entstore.Store, tx *ent.Tx, j 
 	case model.ToolResultOutputContentMedia:
 		output = value.Text
 	}
-	activity.Detail, activity.Clipped = clipActivity(output, 16<<10)
+	if !isCalendarTool(result.ToolName) {
+		activity.Detail, activity.Clipped = clipActivity(output, 16<<10)
+	}
 	body, err := json.Marshal(activity)
 	if err != nil {
 		return err

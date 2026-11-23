@@ -149,6 +149,17 @@ func (s *Service) modelPrompt(ctx context.Context, j job, role agentRole, cwd st
 	at := time.Now()
 	fragments = append(fragments, (prompt.Environment{Cwd: cwd, Shell: shell, CurrentDate: at.Format(time.DateOnly),
 		Timezone: localtime.Zone(at), WorkspaceRoots: roots, FileSystemAccess: access}).Fragments()...)
+	if s.Calendar != nil && promptToolDescription(tools, calendarListToolName) != "" {
+		settings, err := s.Calendar.GetSettings(ctx, j.account)
+		if err != nil {
+			return requestPrompt{}, err
+		}
+		policy, err := prompts.Render("calendar-policy", settings)
+		if err != nil {
+			return requestPrompt{}, err
+		}
+		fragments = append(fragments, developerPolicy("calendar_instructions", policy))
+	}
 	result, err := assemblePrompt(role, mode, command, tools, fragments, restricted, j.project != nil && j.project.ID != "", j.memoryAllowed(), remote)
 	if err != nil {
 		return requestPrompt{}, err

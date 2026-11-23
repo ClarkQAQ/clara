@@ -99,7 +99,7 @@ type apiError struct {
 
 func (e *apiError) Error() string {
 	if e.message != "" {
-		return fmt.Sprintf("ilink: %s（http=%d code=%d）", e.message, e.status, e.code)
+		return fmt.Sprintf("ilink: %s (http=%d code=%d)", e.message, e.status, e.code)
 	}
 	return fmt.Sprintf("ilink: http=%d code=%d", e.status, e.code)
 }
@@ -343,14 +343,14 @@ func (c *client) uploadCDN(ctx context.Context, address string, ciphertext []byt
 	defer func() { _ = response.Body.Close() }()
 	if response.StatusCode != http.StatusOK {
 		_, _ = io.Copy(io.Discard, response.Body)
-		return "", fmt.Errorf("ilink cdn: 上传失败 http=%d %s", response.StatusCode, response.Header.Get("x-error-message"))
+		return "", fmt.Errorf("ilink cdn: upload failed http=%d %s", response.StatusCode, response.Header.Get("x-error-message"))
 	}
 	param := response.Header.Get("x-encrypted-param")
 	if param == "" {
 		param = fallback
 	}
 	if param == "" {
-		return "", fmt.Errorf("ilink cdn: 上传响应没有可用的加密参数")
+		return "", fmt.Errorf("ilink cdn: upload response did not include usable encryption parameters")
 	}
 	return param, nil
 }
@@ -369,7 +369,7 @@ func (c *client) downloadCDN(ctx context.Context, address string) ([]byte, error
 	}
 	defer func() { _ = response.Body.Close() }()
 	if response.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("ilink cdn: 下载失败 http=%d", response.StatusCode)
+		return nil, fmt.Errorf("ilink cdn: download failed http=%d", response.StatusCode)
 	}
 	const maximum = 32 << 20
 	body, err := io.ReadAll(io.LimitReader(response.Body, maximum+1))

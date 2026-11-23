@@ -4,10 +4,10 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
+	"clara-cloud/internal/apperror"
 	"clara-cloud/internal/audit"
 	"clara-cloud/internal/auth"
 	"clara-cloud/internal/config"
@@ -16,7 +16,7 @@ import (
 
 func TestWeeklyPriceAtRequestStart(t *testing.T) {
 	schedule, err := normalizeWeeklyPriceSchedule(&WeeklyPriceSchedule{Rules: []WeeklyPriceRule{
-		{Name: "  工作日  ", Weekdays: []int32{5, 1, 3}, AllDay: true, Input: "3", CacheRead: "0.25", Output: "4"},
+		{Name: "  \u5de5\u4f5c\u65e5  ", Weekdays: []int32{5, 1, 3}, AllDay: true, Input: "3", CacheRead: "0.25", Output: "4"},
 		{Weekdays: []int32{2, 4, 6}, StartTime: "17:00", EndTime: "22:00", Input: "5", Output: "6"},
 	}})
 	if err != nil {
@@ -25,9 +25,9 @@ func TestWeeklyPriceAtRequestStart(t *testing.T) {
 	if schedule.Timezone != "Asia/Shanghai" || !slices.Equal(schedule.Rules[0].Weekdays, []int32{1, 3, 5}) {
 		t.Fatalf("normalized schedule: %+v", schedule)
 	}
-	base := Price{Name: "默认价格", Currency: "CNY", Input: "1", CacheRead: "0.5", Output: "2"}
-	fullDay := Price{Name: "工作日", Currency: "CNY", Input: "3", CacheRead: "0.25", Output: "4"}
-	evening := Price{Name: "时段 2", Currency: "CNY", Input: "5", Output: "6"}
+	base := Price{Name: "Default price", Currency: "CNY", Input: "1", CacheRead: "0.5", Output: "2"}
+	fullDay := Price{Name: "\u5de5\u4f5c\u65e5", Currency: "CNY", Input: "3", CacheRead: "0.25", Output: "4"}
+	evening := Price{Name: "Window 2", Currency: "CNY", Input: "5", Output: "6"}
 	price := base
 	price.Name = ""
 	price.WeeklySchedule = schedule
@@ -123,22 +123,23 @@ func TestRejectInvalidWeeklyPriceSchedules(t *testing.T) {
 		rules []WeeklyPriceRule
 		want  string
 	}{
-		{name: "unknown timezone", zone: "Asia/Missing", rules: []WeeklyPriceRule{{Weekdays: []int32{1}, AllDay: true, Input: "1", Output: "2"}}, want: "IANA 时区"},
-		{name: "host timezone", zone: "Local", rules: []WeeklyPriceRule{{Weekdays: []int32{1}, AllDay: true, Input: "1", Output: "2"}}, want: "IANA 时区"},
-		{name: "missing weekday", rules: []WeeklyPriceRule{{AllDay: true, Input: "1", Output: "2"}}, want: "至少需要选择一天"},
-		{name: "invalid weekday", rules: []WeeklyPriceRule{{Weekdays: []int32{0}, AllDay: true, Input: "1", Output: "2"}}, want: "星期无效"},
-		{name: "duplicate weekday", rules: []WeeklyPriceRule{{Weekdays: []int32{1, 1}, AllDay: true, Input: "1", Output: "2"}}, want: "星期无效"},
-		{name: "invalid price", rules: []WeeklyPriceRule{{Weekdays: []int32{1}, AllDay: true, Input: "1", CacheRead: "-1", Output: "2"}}, want: "单价无效"},
-		{name: "unrecognized time", rules: []WeeklyPriceRule{{Weekdays: []int32{1}, StartTime: "7:00", EndTime: "08:00", Input: "1", Output: "2"}}, want: "开始和结束时间"},
-		{name: "equal times", rules: []WeeklyPriceRule{{Weekdays: []int32{1}, StartTime: "07:00", EndTime: "07:00", Input: "1", Output: "2"}}, want: "开始和结束时间"},
+		{name: "unknown timezone", zone: "Asia/Missing", rules: []WeeklyPriceRule{{Weekdays: []int32{1}, AllDay: true, Input: "1", Output: "2"}}, want: "model_pricing_timezone_invalid"},
+		{name: "host timezone", zone: "Local", rules: []WeeklyPriceRule{{Weekdays: []int32{1}, AllDay: true, Input: "1", Output: "2"}}, want: "model_pricing_timezone_invalid"},
+		{name: "missing weekday", rules: []WeeklyPriceRule{{AllDay: true, Input: "1", Output: "2"}}, want: "model_pricing_days_required"},
+		{name: "invalid weekday", rules: []WeeklyPriceRule{{Weekdays: []int32{0}, AllDay: true, Input: "1", Output: "2"}}, want: "model_pricing_weekday_invalid"},
+		{name: "duplicate weekday", rules: []WeeklyPriceRule{{Weekdays: []int32{1, 1}, AllDay: true, Input: "1", Output: "2"}}, want: "model_pricing_weekday_invalid"},
+		{name: "invalid price", rules: []WeeklyPriceRule{{Weekdays: []int32{1}, AllDay: true, Input: "1", CacheRead: "-1", Output: "2"}}, want: "model_pricing_rule_price_invalid"},
+		{name: "unrecognized time", rules: []WeeklyPriceRule{{Weekdays: []int32{1}, StartTime: "7:00", EndTime: "08:00", Input: "1", Output: "2"}}, want: "model_pricing_times_invalid"},
+		{name: "equal times", rules: []WeeklyPriceRule{{Weekdays: []int32{1}, StartTime: "07:00", EndTime: "07:00", Input: "1", Output: "2"}}, want: "model_pricing_times_invalid"},
 		{name: "overnight overlap", rules: []WeeklyPriceRule{
 			{Weekdays: []int32{7}, StartTime: "23:00", EndTime: "01:00", Input: "1", Output: "2"},
 			{Weekdays: []int32{1}, AllDay: true, Input: "1", Output: "2"},
-		}, want: "规则 1 与规则 2 时间重叠"},
+		}, want: "model_pricing_overlap"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			_, err := normalizeWeeklyPriceSchedule(&WeeklyPriceSchedule{Timezone: tc.zone, Rules: tc.rules})
-			if !errors.Is(err, ErrPrice) || !strings.Contains(err.Error(), tc.want) {
+			detail, _ := apperror.Details(err)
+			if !errors.Is(err, ErrPrice) || detail.Reason != tc.want {
 				t.Fatalf("schedule error = %v, want %q", err, tc.want)
 			}
 		})

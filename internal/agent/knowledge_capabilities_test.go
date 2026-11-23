@@ -31,7 +31,7 @@ func knowledgeFixtureTool(t *testing.T, items []tool.Tool, name string) tool.Too
 func TestKnowledgeDefaultCapabilitiesEveryAgentMode(t *testing.T) {
 	for _, name := range []string{"ordinary", "clara", "temporary", "isolated", "automation", "plan", "researcher"} {
 		t.Run(name, func(t *testing.T) {
-			s, space, _ := testKnowledge(t, "账户资料\n")
+			s, space, _ := testKnowledge(t, "\u8d26\u6237\u8d44\u6599\n")
 			ctx := t.Context()
 			var chat *ent.Conversation
 			var err error
@@ -90,22 +90,22 @@ func TestKnowledgeDefaultCapabilitiesEveryAgentMode(t *testing.T) {
 }
 
 func TestKnowledgeCrossSpaceEditAndRecovery(t *testing.T) {
-	s, preferred, _ := testKnowledge(t, "默认空间")
+	s, preferred, _ := testKnowledge(t, "\u9ed8\u8ba4\u7a7a\u95f4")
 	ctx := t.Context()
-	other, err := s.Knowledge.CreateSpace(ctx, "one", "另一空间", "")
+	other, err := s.Knowledge.CreateSpace(ctx, "one", "\u53e6\u4e00\u7a7a\u95f4", "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	page, err := s.Knowledge.CreatePage(ctx, "one", other.ID, knowledge.CreatePageInput{Title: "目标页面", Markdown: "跨空间内容\n"})
+	page, err := s.Knowledge.CreatePage(ctx, "one", other.ID, knowledge.CreatePageInput{Title: "\u76ee\u6807\u9875\u9762", Markdown: "\u8de8\u7a7a\u95f4\u5185\u5bb9\n"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	meta := json.RawMessage(fmt.Sprintf(`{"context":{"kind":"knowledge","spaceId":%q}}`, preferred.ID))
-	chat, err := s.CreateInProject(ctx, "one", "跨空间", false, "", "", meta)
+	chat, err := s.CreateInProject(ctx, "one", "\u8de8\u7a7a\u95f4", false, "", "", meta)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Text: "编辑另一个空间"}); err != nil {
+	if _, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Text: "\u7f16\u8f91\u53e6\u4e00\u4e2a\u7a7a\u95f4"}); err != nil {
 		t.Fatal(err)
 	}
 	j := nextJob(t, s, chat.ID)
@@ -131,7 +131,7 @@ func TestKnowledgeCrossSpaceEditAndRecovery(t *testing.T) {
 	part, _ := model.AsMessagePart[model.ToolResultPart](expanded[0].Content[0])
 	readOutput, _ := model.AsToolResultOutputType[model.ToolResultOutputContentText](part.Output)
 	header, _, _ := strings.Cut(readOutput.Text, "\n")
-	input, _ := json.Marshal(map[string]any{"input": header + "\nPUT >$:\n+新增内容"})
+	input, _ := json.Marshal(map[string]any{"input": header + "\nPUT >$:\n+\u65b0\u589e\u5185\u5bb9"})
 	result, err := knowledgeFixtureTool(t, tools, "edit").Run(ctx, model.ToolCall{ID: "cross-edit", Name: "edit", Input: string(input)})
 	if err != nil || result.IsError {
 		t.Fatalf("cross-space edit rejected: %+v, %v", result, err)
@@ -146,7 +146,7 @@ func TestKnowledgeCrossSpaceEditAndRecovery(t *testing.T) {
 		t.Fatal("cross-space operation was not recovered")
 	}
 	updated, err := s.Knowledge.GetPage(ctx, "one", other.ID, page.ID)
-	if err != nil || strings.Count(updated.Markdown, "新增内容") != 1 {
+	if err != nil || strings.Count(updated.Markdown, "\u65b0\u589e\u5185\u5bb9") != 1 {
 		t.Fatalf("edit repeated: %+v, %v", updated, err)
 	}
 }
@@ -156,11 +156,11 @@ func TestResearcherKnowledgeUsesIndependentReadOnlySession(t *testing.T) {
 	file := wikiPageFixturePath(t, s, "one", space.ID, page.ID)
 	ctx := t.Context()
 	chat := ordinaryTest(t, s)
-	submitTest(t, s, chat.ID, "查阅资料", "steer")
+	submitTest(t, s, chat.ID, "\u67e5\u9605\u8d44\u6599", "steer")
 	s.Model = &capturedPromptModel{reply: func(_ context.Context, call model.Call, step int) (model.StreamResponse, error) {
 		switch step {
 		case 1:
-			return knowledgeFixtureCall(t, "subagent_task", map[string]any{"task_name": "wiki_research", "role": "researcher", "message": "查阅指定的资料"}), nil
+			return knowledgeFixtureCall(t, "subagent_task", map[string]any{"task_name": "wiki_research", "role": "researcher", "message": "\u67e5\u9605\u6307\u5b9a\u7684\u8d44\u6599"}), nil
 		case 2:
 			for _, name := range []string{"mkdir", "set_meta", "edit", "write", knowledgeManagePageTool, knowledgeEditPageTool} {
 				if promptTool(call, name) {
@@ -174,9 +174,9 @@ func TestResearcherKnowledgeUsesIndependentReadOnlySession(t *testing.T) {
 			return knowledgeFixtureCall(t, "read", map[string]any{"path": file}), nil
 		case 3:
 			requirePromptText(t, memoryToolResult(t, call, "read"), "researcher-private-source-726")
-			return residentTextStream("资料已核对"), nil
+			return residentTextStream("\u8d44\u6599\u5df2\u6838\u5bf9"), nil
 		default:
-			return residentTextStream("已完成核对"), nil
+			return residentTextStream("\u5df2\u5b8c\u6210\u6838\u5bf9"), nil
 		}
 	}}
 	if err := s.run(ctx, nextJob(t, s, chat.ID)); err != nil {
@@ -192,14 +192,14 @@ func TestResearcherKnowledgeUsesIndependentReadOnlySession(t *testing.T) {
 }
 
 func TestKnowledgeManagementRecoveryAndTrashedContext(t *testing.T) {
-	s, space, _ := testKnowledge(t, "已有页面")
+	s, space, _ := testKnowledge(t, "\u5df2\u6709\u9875\u9762")
 	ctx := t.Context()
 	meta := json.RawMessage(fmt.Sprintf(`{"context":{"kind":"knowledge","spaceId":%q}}`, space.ID))
-	chat, err := s.CreateInProject(ctx, "one", "资料管理", false, "", "", meta)
+	chat, err := s.CreateInProject(ctx, "one", "\u8d44\u6599\u7ba1\u7406", false, "", "", meta)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Text: "创建页面"}); err != nil {
+	if _, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Text: "\u521b\u5efa\u9875\u9762"}); err != nil {
 		t.Fatal(err)
 	}
 	j := nextJob(t, s, chat.ID)
@@ -214,7 +214,7 @@ func TestKnowledgeManagementRecoveryAndTrashedContext(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	title := "恢复凭据测试"
+	title := "\u6062\u590d\u51ed\u636e\u6d4b\u8bd5"
 	if _, err := s.Knowledge.Mutate(ctx, "one", knowledgeEditID(j.turn, "create-durable"), knowledge.Mutation{Action: "create_page", SpaceID: space.ID, Title: &title}); err != nil {
 		t.Fatal(err)
 	}
@@ -229,7 +229,7 @@ func TestKnowledgeManagementRecoveryAndTrashedContext(t *testing.T) {
 	if err := s.Knowledge.DeleteSpace(ctx, "one", space.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Text: "恢复当前空间"}); err != nil {
+	if _, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Text: "\u6062\u590d\u5f53\u524d\u7a7a\u95f4"}); err != nil {
 		t.Fatalf("trashed default context blocked ordinary input: %v", err)
 	}
 	access, err = s.activeKnowledgeAccess(ctx, j)
@@ -299,7 +299,7 @@ func TestSharedFileToolResultsFollowCurrentAccess(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Submit(ctx, "two", chat.ID, SubmitInput{Text: "查看共享文件"}); err != nil {
+	if _, err := s.Submit(ctx, "two", chat.ID, SubmitInput{Text: "\u67e5\u770b\u5171\u4eab\u6587\u4ef6"}); err != nil {
 		t.Fatal(err)
 	}
 	s.Model = &capturedPromptModel{reply: func(_ context.Context, call model.Call, step int) (model.StreamResponse, error) {
@@ -314,7 +314,7 @@ func TestSharedFileToolResultsFollowCurrentAccess(t *testing.T) {
 			return knowledgeFixtureCall(t, "stat", map[string]any{"path": "local:///mnt/space"}), nil
 		default:
 			requirePromptText(t, memoryToolResult(t, call, "read"), "This knowledge excerpt is unavailable.")
-			return residentTextStream("共享文件目前不可用。"), nil
+			return residentTextStream("\u5171\u4eab\u6587\u4ef6\u76ee\u524d\u4e0d\u53ef\u7528\u3002"), nil
 		}
 	}}
 	if err := s.run(ctx, nextJob(t, s, chat.ID)); err != nil {

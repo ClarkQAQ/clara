@@ -61,12 +61,12 @@ func (r *ResidentRuntime) sendTool(j job, cwd func() string) tool.Tool {
 	return callTool{Tool: base, invoke: func(ctx context.Context, call model.ToolCall) (tool.Result, error) {
 		var in SendOutput
 		if err := json.Unmarshal([]byte(call.Input), &in); err != nil {
-			return tool.ErrorResult("消息参数无效"), nil
+			return tool.ErrorResult("Invalid message parameters"), nil
 		}
 		for i, name := range in.Attachments {
 			target, err := agentfs.ResolveWorkspace(name, cwd(), "")
 			if err != nil || target.Scheme != "local" || name == "" {
-				return tool.ErrorResult("附件必须是本地资料路径"), nil
+				return tool.ErrorResult("Attachments must use local file paths"), nil
 			}
 			in.Attachments[i] = target.String()
 		}
@@ -214,7 +214,7 @@ func (r *ResidentRuntime) SendOutput(ctx context.Context, account, owner, run, c
 			label = channelBindingLabel(binding)
 			replyKey, err = channelReplyKey(ctx, tx, binding.ID, owner, in.ReplyTo)
 			if err != nil && (!ent.IsNotFound(err) || in.ReplyTo != "" || binding.Platform != channelbinding.PlatformTelegram) {
-				return errors.New("该渠道没有可用的回复上下文")
+				return errors.New("This channel has no available reply context")
 			}
 			result.Status = "pending"
 		} else if in.ReplyTo != "" {

@@ -2,6 +2,10 @@ import { useId, useLayoutEffect, useRef, useState, type ComponentPropsWithRef } 
 import { createPortal } from 'react-dom'
 import './tooltip.css'
 
+const hoverDelay = 340
+const hoverSkipDelay = 300
+let skipHoverDelayUntil = 0
+
 type TooltipButtonProps = ComponentPropsWithRef<'button'> & {
   label: string
   tooltip?: string
@@ -15,11 +19,13 @@ export function TooltipButton({ label, tooltip = label, tooltipDetail, shortcut,
   'aria-describedby': describedBy, ...props }: TooltipButtonProps) {
   const id = useId()
   const timer = useRef<number>(undefined)
+  const openedByHover = useRef(false)
   const bubble = useRef<HTMLDivElement>(null)
   const [anchor, setAnchor] = useState<HTMLButtonElement>()
 
   function hide() {
     window.clearTimeout(timer.current)
+    openedByHover.current = false
     setAnchor(undefined)
   }
 
@@ -82,13 +88,29 @@ export function TooltipButton({ label, tooltip = label, tooltipDetail, shortcut,
       if (event.pointerType === 'touch' || event.currentTarget.disabled || event.defaultPrevented) return
       const button = event.currentTarget
       window.clearTimeout(timer.current)
-      timer.current = window.setTimeout(() => setAnchor(button), 340)
+      function showOnHover() {
+        if (!button.isConnected || button.disabled) return
+        skipHoverDelayUntil = 0
+        openedByHover.current = true
+        setAnchor(button)
+      }
+      if (performance.now() < skipHoverDelayUntil) showOnHover()
+      else timer.current = window.setTimeout(showOnHover, hoverDelay)
     }}
-    onPointerLeave={event => { hide(); onPointerLeave?.(event) }}
+    onPointerLeave={event => {
+      if (event.pointerType !== 'touch' && openedByHover.current) {
+        skipHoverDelayUntil = performance.now() + hoverSkipDelay
+      }
+      hide()
+      onPointerLeave?.(event)
+    }}
     onPointerDown={event => { hide(); onPointerDown?.(event) }}
     onFocus={event => {
       onFocus?.(event)
-      if (!event.defaultPrevented && event.currentTarget.matches(':focus-visible')) setAnchor(event.currentTarget)
+      if (event.defaultPrevented || !event.currentTarget.matches(':focus-visible')) return
+      window.clearTimeout(timer.current)
+      openedByHover.current = false
+      setAnchor(event.currentTarget)
     }}
     onBlur={event => { hide(); onBlur?.(event) }}
     onClick={event => { hide(); onClick?.(event) }}>{children}</button>

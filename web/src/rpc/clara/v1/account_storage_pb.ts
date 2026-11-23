@@ -84,7 +84,7 @@ export type StorageMember = Message<"clara.v1.StorageMember"> & {
   email: string;
 
   /**
-   * owner、editor 或 viewer。
+   * owner, editor, or viewer.
    *
    * @generated from field: string role = 4;
    */
@@ -135,7 +135,7 @@ export type InviteStorageMemberRequest = Message<"clara.v1.InviteStorageMemberRe
   email: string;
 
   /**
-   * editor 或 viewer。
+   * editor or viewer.
    *
    * @generated from field: string role = 3;
    */
@@ -164,7 +164,7 @@ export type UpdateStorageMemberRequest = Message<"clara.v1.UpdateStorageMemberRe
   accountId: string;
 
   /**
-   * editor 或 viewer。
+   * editor or viewer.
    *
    * @generated from field: string role = 3;
    */
@@ -198,7 +198,7 @@ export type StorageShare = Message<"clara.v1.StorageShare"> & {
   ownerName: string;
 
   /**
-   * editor 或 viewer。
+   * editor or viewer.
    *
    * @generated from field: string role = 4;
    */
@@ -303,7 +303,7 @@ export type SharedStoragePath = Message<"clara.v1.SharedStoragePath"> & {
   entryId: string;
 
   /**
-   * 共享条目内的绝对形式路径。根路径为 /。
+   * Absolute path within the shared entry. The root path is /.
    *
    * @generated from field: string path = 2;
    */
@@ -398,7 +398,7 @@ export const EnableSharedSkillRequestSchema: GenMessage<EnableSharedSkillRequest
  */
 export type WatchStorageSharesRequest = Message<"clara.v1.WatchStorageSharesRequest"> & {
   /**
-   * 留空时先返回当前游标。重连时传上次收到的游标。
+   * Leave empty to receive the current cursor first. When reconnecting, send the last received cursor.
    *
    * @generated from field: int64 after = 1;
    */
@@ -439,7 +439,7 @@ export type WatchStorageEntryRequest = Message<"clara.v1.WatchStorageEntryReques
   entryId: string;
 
   /**
-   * 留空时先返回重置信号。重连时传上次收到的游标。
+   * Leave empty to receive a reset signal first. When reconnecting, send the last received cursor.
    *
    * @generated from field: int64 after = 2;
    */
@@ -528,13 +528,13 @@ export const StorageEntryChangeSchema: GenMessage<StorageEntryChange> = /*@__PUR
   messageDesc(file_clara_v1_account_storage, 19);
 
 /**
- * AccountStorageService 管理账号存储条目的共享权限和邀请。
+ * AccountStorageService manages access and invitations for account storage entries.
  *
  * @generated from service clara.v1.AccountStorageService
  */
 export const AccountStorageService: GenService<{
   /**
-   * ListStorageMembers 列出条目的成员和待接受邀请。
+   * ListStorageMembers lists the entry's members and pending invitations.
    *
    * @generated from rpc clara.v1.AccountStorageService.ListStorageMembers
    */
@@ -544,7 +544,7 @@ export const AccountStorageService: GenService<{
     output: typeof ListStorageMembersResponseSchema;
   },
   /**
-   * InviteStorageMember 按邮箱邀请已有账号访问条目。
+   * InviteStorageMember invites an existing account by email.
    *
    * @generated from rpc clara.v1.AccountStorageService.InviteStorageMember
    */
@@ -554,7 +554,7 @@ export const AccountStorageService: GenService<{
     output: typeof StorageMemberSchema;
   },
   /**
-   * UpdateStorageMember 调整已有成员的访问权限。
+   * UpdateStorageMember changes an existing member's access.
    *
    * @generated from rpc clara.v1.AccountStorageService.UpdateStorageMember
    */
@@ -564,7 +564,7 @@ export const AccountStorageService: GenService<{
     output: typeof StorageMemberSchema;
   },
   /**
-   * RemoveStorageMember 撤销成员的访问权限或移除待接受邀请。
+   * RemoveStorageMember revokes a member's access or removes a pending invitation.
    *
    * @generated from rpc clara.v1.AccountStorageService.RemoveStorageMember
    */
@@ -574,7 +574,7 @@ export const AccountStorageService: GenService<{
     output: typeof StorageEmptySchema;
   },
   /**
-   * ListStorageInvitations 列出登录账号尚未处理的存储条目邀请。
+   * ListStorageInvitations lists pending storage invitations for the signed-in account.
    *
    * @generated from rpc clara.v1.AccountStorageService.ListStorageInvitations
    */
@@ -584,7 +584,7 @@ export const AccountStorageService: GenService<{
     output: typeof ListStorageInvitationsResponseSchema;
   },
   /**
-   * RespondToStorageInvite 接受或拒绝存储条目邀请。
+   * RespondToStorageInvite accepts or declines a storage invitation.
    *
    * @generated from rpc clara.v1.AccountStorageService.RespondToStorageInvite
    */
@@ -594,7 +594,7 @@ export const AccountStorageService: GenService<{
     output: typeof StorageEmptySchema;
   },
   /**
-   * ListSharedStorage 列出登录账号已接受的共享条目。
+   * ListSharedStorage lists the shared entries the signed-in account has accepted.
    *
    * @generated from rpc clara.v1.AccountStorageService.ListSharedStorage
    */
@@ -604,7 +604,7 @@ export const AccountStorageService: GenService<{
     output: typeof ListSharedStorageResponseSchema;
   },
   /**
-   * ListSharedStorageChildren 列出共享文件夹的直接子项。
+   * ListSharedStorageChildren lists direct children of a shared folder.
    *
    * @generated from rpc clara.v1.AccountStorageService.ListSharedStorageChildren
    */
@@ -614,9 +614,9 @@ export const AccountStorageService: GenService<{
     output: typeof ListSharedStorageChildrenResponseSchema;
   },
   /**
-   * WatchStorageShares 订阅登录账号收到的共享和邀请变动。
+   * WatchStorageShares subscribes to updates to the signed-in account's incoming shares and invitations.
    *
-   * 每帧 StorageShareActivity 给出当前共享游标。收到新游标后重新读取邀请和共享列表。
+   * Each StorageShareActivity frame carries the current sharing cursor. Reload the invitation and share lists after receiving a new cursor.
    *
    * @generated from rpc clara.v1.AccountStorageService.WatchStorageShares
    */
@@ -626,9 +626,9 @@ export const AccountStorageService: GenService<{
     output: typeof StorageShareActivitySchema;
   },
   /**
-   * WatchStorageEntry 订阅有权访问的文件或文件夹的变更。
+   * WatchStorageEntry subscribes to changes to an accessible file or folder.
    *
-   * 每帧 StorageEntryChanges 包含有序变更，或要求客户端重新读取当前条目的重置信号。
+   * Each StorageEntryChanges frame carries ordered changes or a reset signal that instructs the client to reload the current entry.
    *
    * @generated from rpc clara.v1.AccountStorageService.WatchStorageEntry
    */
@@ -638,7 +638,7 @@ export const AccountStorageService: GenService<{
     output: typeof StorageEntryChangesSchema;
   },
   /**
-   * EnableSharedSkill 授权使用指定版本的共享技能。
+   * EnableSharedSkill authorizes use of a specific shared skill version.
    *
    * @generated from rpc clara.v1.AccountStorageService.EnableSharedSkill
    */

@@ -1,4 +1,5 @@
 import { completeResourceUpload, downloadResource, libraryRequest, uploadResource } from './api'
+import { DisplayError, checkHttpResponse } from './errors'
 
 export type ManagedSkill = {
   id: string; entryId: string; name: string; description: string; path: string; size: number; modifiedAt: number; valid: boolean
@@ -8,12 +9,7 @@ export type StickerFile = {
 }
 export type SkillConflict = {conflicts: string[]; revision: string}
 
-export async function checkLibraryResponse(response: Response) {
-  if (response.ok) return response
-  if (response.status === 401) throw new Error('登录信息无效或已过期')
-  if (response.status >= 500 && response.status !== 507) throw new Error('服务暂时异常，请稍后重试')
-  throw new Error((await response.text()).trim() || '请求失败，请重试')
-}
+export const checkLibraryResponse = checkHttpResponse
 
 export async function listManagedSkills(signal?: AbortSignal) {
   const response = await checkLibraryResponse(await libraryRequest('skills', undefined, {signal}))
@@ -31,9 +27,9 @@ export async function uploadSkillZip(file: File, revision?: string): Promise<Ski
       revision,
       onDirectUpload: (id, expiresAt) => pendingSkillUploads.set(file, {id, expiresAt}),
     })
-  if (response.status === 409) {
+  if (response.status === 409 && response.headers.get('Content-Type')?.includes('application/json')) {
     const result: SkillConflict = await response.json()
-    if (!result.revision) throw new Error('技能已发生变化，请重新上传')
+    if (!result.revision) throw new DisplayError('技能已发生变化，请重新上传')
     return {...result, conflicts:result.conflicts ?? []}
   }
   await checkLibraryResponse(response)

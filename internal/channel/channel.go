@@ -516,7 +516,7 @@ func (s *Service) sendOutput(ctx context.Context, binding Binding, adapter wire.
 	fileSender, canSendFiles := adapter.(wire.FileSender)
 	if !canSendFiles && len(files) > 0 {
 		for _, item := range files {
-			body += "\n附件：" + item.Name
+			body += "\nAttachment: " + item.Name
 		}
 		files = nil
 	}

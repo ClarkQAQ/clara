@@ -56,11 +56,11 @@ func verifySpaceSharingStatus(t *testing.T, databaseURL string) {
 	t.Helper()
 	ctx := t.Context()
 	s := wikiFixture(t, databaseURL, 4096)
-	space, err := s.CreateSpace(ctx, "owner", "团队空间", "")
+	space, err := s.CreateSpace(ctx, "owner", "\u56e2\u961f\u7a7a\u95f4", "")
 	if err != nil || space.Shared {
 		t.Fatalf("new space = %+v, %v", space, err)
 	}
-	other, err := s.CreateSpace(ctx, "owner", "个人空间", "")
+	other, err := s.CreateSpace(ctx, "owner", "\u4e2a\u4eba\u7a7a\u95f4", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,12 +119,12 @@ func verifySpaceSharingStatus(t *testing.T, databaseURL string) {
 func exerciseWiki(t *testing.T, databaseURL string) {
 	ctx := t.Context()
 	service := wikiFixture(t, databaseURL, 4096)
-	space, err := service.CreateSpace(ctx, "owner", "部署手册", "给团队访问的知识")
+	space, err := service.CreateSpace(ctx, "owner", "\u90e8\u7f72\u624b\u518c", "\u7ed9\u56e2\u961f\u8bbf\u95ee\u7684\u77e5\u8bc6")
 	if err != nil {
 		t.Fatal(err)
 	}
 	created, err := service.CreatePage(ctx, "owner", space.ID, CreatePageInput{
-		Title: "回滚步骤", Description: "回滚守则", Markdown: "# 发布\n\n及时复核部署。\n", Tags: []string{"安全", "流程"},
+		Title: "\u56de\u6eda\u6b65\u9aa4", Description: "\u56de\u6eda\u5b88\u5219", Markdown: "# \u53d1\u5e03\n\n\u53ca\u65f6\u590d\u6838\u90e8\u7f72\u3002\n", Tags: []string{"\u5b89\u5168", "\u6d41\u7a0b"},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -209,7 +209,7 @@ func exerciseWiki(t *testing.T, databaseURL string) {
 	if _, _, err := service.GetAttachment(ctx, "viewer", space.ID, created.ID, snapshot.ID); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("revoked viewer attachment = %v", err)
 	}
-	search, err := service.Search(ctx, "viewer", []Reference{{SpaceID: space.ID}}, "回滚", "", 20)
+	search, err := service.Search(ctx, "viewer", []Reference{{SpaceID: space.ID}}, "\u56de\u6eda", "", 20)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) || len(search.Hits) != 0 {
 		t.Fatalf("revoked viewer search = %+v, %v", search, err)
 	}

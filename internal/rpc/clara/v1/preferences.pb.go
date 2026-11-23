@@ -21,28 +21,28 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// 一套主题颜色、字号和对比度设置。
+// Theme colors, font sizes, and contrast settings.
 type AppearanceProfile struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 基础主题，可取 clara、neutral 或 paper。
+	// Base theme, one of clara, neutral, or paper.
 	Preset string `protobuf:"bytes,1,opt,name=preset,proto3" json:"preset,omitempty"`
-	// 强调色。可用 gray、blue、yellow、pink、lime、purple 或十六进制 RGB 颜色。
+	// Accent color, one of gray, blue, yellow, pink, lime, purple, or a hexadecimal RGB value.
 	Accent string `protobuf:"bytes,2,opt,name=accent,proto3" json:"accent,omitempty"`
-	// 浅色背景，使用十六进制 RGB 颜色。为空时沿用主题。
+	// Light background as a hexadecimal RGB color. Empty uses the theme value.
 	LightBackground string `protobuf:"bytes,3,opt,name=light_background,json=lightBackground,proto3" json:"light_background,omitempty"`
-	// 浅色前景，使用十六进制 RGB 颜色。为空时沿用主题。
+	// Light foreground as a hexadecimal RGB color. Empty uses the theme value.
 	LightForeground string `protobuf:"bytes,4,opt,name=light_foreground,json=lightForeground,proto3" json:"light_foreground,omitempty"`
-	// 深色背景，使用十六进制 RGB 颜色。为空时沿用主题。
+	// Dark background as a hexadecimal RGB color. Empty uses the theme value.
 	DarkBackground string `protobuf:"bytes,5,opt,name=dark_background,json=darkBackground,proto3" json:"dark_background,omitempty"`
-	// 深色前景，使用十六进制 RGB 颜色。为空时沿用主题。
+	// Dark foreground as a hexadecimal RGB color. Empty uses the theme value.
 	DarkForeground string `protobuf:"bytes,6,opt,name=dark_foreground,json=darkForeground,proto3" json:"dark_foreground,omitempty"`
-	// 界面字号，范围为 12 至 20 像素。
+	// UI font size, from 12 to 20 pixels.
 	InterfaceSize int32 `protobuf:"varint,7,opt,name=interface_size,json=interfaceSize,proto3" json:"interface_size,omitempty"`
-	// 正文字号，范围为 12 至 24 像素。
+	// Content font size, from 12 to 24 pixels.
 	ContentSize int32 `protobuf:"varint,8,opt,name=content_size,json=contentSize,proto3" json:"content_size,omitempty"`
-	// 代码字号，范围为 10 至 20 像素。
+	// Code font size, from 10 to 20 pixels.
 	CodeSize int32 `protobuf:"varint,9,opt,name=code_size,json=codeSize,proto3" json:"code_size,omitempty"`
-	// 对比度，取 0 至 100 的整数。
+	// Contrast as an integer from 0 to 100.
 	Contrast      int32 `protobuf:"varint,10,opt,name=contrast,proto3" json:"contrast,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -148,28 +148,28 @@ func (x *AppearanceProfile) GetContrast() int32 {
 	return 0
 }
 
-// 当前账号的主题和消息显示偏好。
+// Theme and message display preferences for the current account.
 type AppearanceSettings struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 明暗模式，可取 dark、light 或 system。
+	// Color mode, one of dark, light, or system.
 	Mode string `protobuf:"bytes,1,opt,name=mode,proto3" json:"mode,omitempty"`
-	// 是否为深色和浅色模式分别应用设置。
+	// Whether to apply distinct settings for dark and light modes.
 	SeparateModes bool `protobuf:"varint,2,opt,name=separate_modes,json=separateModes,proto3" json:"separate_modes,omitempty"`
-	// 共用主题配置。
+	// Shared theme settings.
 	Shared *AppearanceProfile `protobuf:"bytes,3,opt,name=shared,proto3" json:"shared,omitempty"`
-	// 浅色模式配置。
+	// Light mode settings.
 	Light *AppearanceProfile `protobuf:"bytes,4,opt,name=light,proto3" json:"light,omitempty"`
-	// 深色模式配置。
+	// Dark mode settings.
 	Dark *AppearanceProfile `protobuf:"bytes,5,opt,name=dark,proto3" json:"dark,omitempty"`
-	// 动效减少策略，可取 system、on 或 off。
+	// Reduced-motion preference, one of system, on, or off.
 	ReducedMotion string `protobuf:"bytes,6,opt,name=reduced_motion,json=reducedMotion,proto3" json:"reduced_motion,omitempty"`
-	// 是否启用智能标点显示。
+	// Whether smart punctuation display is enabled.
 	SmartPunctuation bool `protobuf:"varint,7,opt,name=smart_punctuation,json=smartPunctuation,proto3" json:"smart_punctuation,omitempty"`
-	// 是否使用全宽内容布局。
+	// Whether to use a full-width content layout.
 	FullWidth bool `protobuf:"varint,8,opt,name=full_width,json=fullWidth,proto3" json:"full_width,omitempty"`
-	// 差异显示样式，可取 color 或 sign。
+	// Diff style, either color or sign.
 	DiffStyle string `protobuf:"bytes,9,opt,name=diff_style,json=diffStyle,proto3" json:"diff_style,omitempty"`
-	// 是否已经初始化分别设置的深浅色主题。
+	// Whether separate light and dark theme settings have been initialized.
 	SeparateInitialized bool `protobuf:"varint,10,opt,name=separate_initialized,json=separateInitialized,proto3" json:"separate_initialized,omitempty"`
 	unknownFields       protoimpl.UnknownFields
 	sizeCache           protoimpl.SizeCache
@@ -275,22 +275,22 @@ func (x *AppearanceSettings) GetSeparateInitialized() bool {
 	return false
 }
 
-// 当前账号的侧栏显示和排序偏好。
+// Sidebar display and ordering preferences for the current account.
 type SidebarSettings struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 排序方式，可取 updated 或 manual。
+	// Sort order, either updated or manual.
 	Sort string `protobuf:"bytes,1,opt,name=sort,proto3" json:"sort,omitempty"`
-	// 是否显示置顶会话。
+	// Whether pinned conversations are shown.
 	ShowPinned bool `protobuf:"varint,2,opt,name=show_pinned,json=showPinned,proto3" json:"show_pinned,omitempty"`
-	// 是否显示分组。
+	// Whether sidebar groups are shown.
 	ShowGroups bool `protobuf:"varint,3,opt,name=show_groups,json=showGroups,proto3" json:"show_groups,omitempty"`
-	// 是否显示没有会话的分组。
+	// Whether groups without conversations are shown.
 	ShowEmptyGroups bool `protobuf:"varint,4,opt,name=show_empty_groups,json=showEmptyGroups,proto3" json:"show_empty_groups,omitempty"`
-	// 是否已初始化手动排序。
+	// Whether manual ordering has been initialized.
 	ManualInitialized bool `protobuf:"varint,5,opt,name=manual_initialized,json=manualInitialized,proto3" json:"manual_initialized,omitempty"`
-	// 兼容旧版本的项目会话隐藏标记。
+	// Legacy flag for hiding project conversations.
 	HideProjectChats bool `protobuf:"varint,6,opt,name=hide_project_chats,json=hideProjectChats,proto3" json:"hide_project_chats,omitempty"`
-	// 会话类型筛选，可取 all、ordinary 或 project。空字符串表示未设置。
+	// Conversation type filter, one of all, ordinary, or project. Empty leaves it unset.
 	ChatType      string `protobuf:"bytes,7,opt,name=chat_type,json=chatType,proto3" json:"chat_type,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -375,10 +375,10 @@ func (x *SidebarSettings) GetChatType() string {
 	return ""
 }
 
-// 当前账号的消息编辑器偏好。
+// Message composer preferences for the current account.
 type ComposerSettings struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 在执行期间发送后续消息的默认方式，可取 steer 或 queue。
+	// Default mode when sending a follow-up during execution, either steer or queue.
 	FollowupMode  string `protobuf:"bytes,1,opt,name=followup_mode,json=followupMode,proto3" json:"followup_mode,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -421,12 +421,12 @@ func (x *ComposerSettings) GetFollowupMode() string {
 	return ""
 }
 
-// 按版本替换消息编辑器偏好。
+// Replaces composer preferences using the current version.
 type UpdateComposerSettingsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 要保存的消息编辑器设置。
+	// Composer preferences to save.
 	Composer *ComposerSettings `protobuf:"bytes,1,opt,name=composer,proto3" json:"composer,omitempty"`
-	// 读取到的编辑器设置版本。版本不匹配时返回 ABORTED。
+	// Composer preference version read by the client. A mismatch returns ABORTED.
 	Version       int64 `protobuf:"varint,2,opt,name=version,proto3" json:"version,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -476,10 +476,10 @@ func (x *UpdateComposerSettingsRequest) GetVersion() int64 {
 	return 0
 }
 
-// 编辑器设置保存后的账号偏好。
+// Account preferences after saving composer settings.
 type UpdateComposerSettingsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 保存后的偏好和版本。
+	// Saved preferences and version.
 	Preferences   *Preferences `protobuf:"bytes,1,opt,name=preferences,proto3" json:"preferences,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -522,7 +522,7 @@ func (x *UpdateComposerSettingsResponse) GetPreferences() *Preferences {
 	return nil
 }
 
-// 读取当前账号偏好。
+// Gets the current account's preferences.
 type GetPreferencesRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -559,22 +559,22 @@ func (*GetPreferencesRequest) Descriptor() ([]byte, []int) {
 	return file_clara_v1_preferences_proto_rawDescGZIP(), []int{6}
 }
 
-// 当前账号各类偏好及其独立的变更版本。
+// Current account preferences and their independent versions.
 type Preferences struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 已保存的外观设置。未保存时省略。
+	// Saved appearance settings, omitted if never saved.
 	Appearance *AppearanceSettings `protobuf:"bytes,1,opt,name=appearance,proto3" json:"appearance,omitempty"`
-	// 已保存的侧栏设置。未保存时省略。
+	// Saved sidebar settings, omitted if never saved.
 	Sidebar *SidebarSettings `protobuf:"bytes,2,opt,name=sidebar,proto3" json:"sidebar,omitempty"`
-	// 外观设置当前版本。
+	// Current appearance settings version.
 	AppearanceVersion int64 `protobuf:"varint,3,opt,name=appearance_version,json=appearanceVersion,proto3" json:"appearance_version,omitempty"`
-	// 侧栏设置当前版本。
+	// Current sidebar settings version.
 	SidebarVersion int64 `protobuf:"varint,4,opt,name=sidebar_version,json=sidebarVersion,proto3" json:"sidebar_version,omitempty"`
-	// 已保存的消息编辑器设置。未保存时省略。
+	// Saved composer settings, omitted if never saved.
 	Composer *ComposerSettings `protobuf:"bytes,5,opt,name=composer,proto3" json:"composer,omitempty"`
-	// 消息编辑器设置当前版本。
+	// Current composer settings version.
 	ComposerVersion int64 `protobuf:"varint,6,opt,name=composer_version,json=composerVersion,proto3" json:"composer_version,omitempty"`
-	// 上次确认删除对话时是否选择同时删除文件。
+	// Whether files were included the last time conversation deletion was confirmed.
 	DeleteConversationFiles bool `protobuf:"varint,7,opt,name=delete_conversation_files,json=deleteConversationFiles,proto3" json:"delete_conversation_files,omitempty"`
 	unknownFields           protoimpl.UnknownFields
 	sizeCache               protoimpl.SizeCache
@@ -659,12 +659,12 @@ func (x *Preferences) GetDeleteConversationFiles() bool {
 	return false
 }
 
-// 按版本替换外观设置。
+// Replaces appearance settings using the current version.
 type UpdateAppearanceRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 完整的外观设置，包含共用、浅色和深色配置。
+	// Complete appearance settings, including shared, light, and dark configurations.
 	Appearance *AppearanceSettings `protobuf:"bytes,1,opt,name=appearance,proto3" json:"appearance,omitempty"`
-	// 读取到的外观设置版本。版本不匹配时返回 ABORTED。
+	// Appearance settings version read by the client. A mismatch returns ABORTED.
 	Version       int64 `protobuf:"varint,2,opt,name=version,proto3" json:"version,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -714,12 +714,12 @@ func (x *UpdateAppearanceRequest) GetVersion() int64 {
 	return 0
 }
 
-// 按版本替换侧栏显示偏好。
+// Replaces sidebar display settings using the current version.
 type UpdateSidebarSettingsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 要保存的侧栏设置。
+	// Sidebar settings to save.
 	Sidebar *SidebarSettings `protobuf:"bytes,1,opt,name=sidebar,proto3" json:"sidebar,omitempty"`
-	// 读取到的侧栏设置版本。版本不匹配时返回 ABORTED。
+	// Sidebar settings version read by the client. A mismatch returns ABORTED.
 	Version       int64 `protobuf:"varint,2,opt,name=version,proto3" json:"version,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -769,34 +769,34 @@ func (x *UpdateSidebarSettingsRequest) GetVersion() int64 {
 	return 0
 }
 
-// 用于组织会话和配置项目工作空间的侧栏分组。
+// Sidebar group for organizing conversations and configuring a project workspace.
 type SidebarGroup struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 分组 ID。创建分组时留空。
+	// Group ID. Leave empty when creating a group.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// 分组标题，去除首尾空白后不能为空，最多 80 个 Unicode 字符。
+	// Group title, up to 80 Unicode characters. It must be nonempty after trimming whitespace.
 	Title string `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
-	// 分组是否折叠。
+	// Whether the group is collapsed.
 	Collapsed bool `protobuf:"varint,3,opt,name=collapsed,proto3" json:"collapsed,omitempty"`
-	// 分组图标。更新时省略则保留原值。
+	// Group icon. Omit on update to preserve the current value.
 	Icon *string `protobuf:"bytes,4,opt,name=icon,proto3,oneof" json:"icon,omitempty"`
-	// 十六进制 RGB 分组颜色。省略时保留原值，空字符串清除颜色。
+	// Group color as hexadecimal RGB. Omit to keep the current value, or supply an empty string to clear it.
 	Color *string `protobuf:"bytes,5,opt,name=color,proto3,oneof" json:"color,omitempty"`
-	// 已弃用的项目记忆模式字段。
+	// Deprecated project memory mode.
 	//
 	// Deprecated: Marked as deprecated in clara/v1/preferences.proto.
 	MemoryMode *string `protobuf:"bytes,6,opt,name=memory_mode,json=memoryMode,proto3,oneof" json:"memory_mode,omitempty"`
-	// 已弃用的内联项目指令字段。项目指令由工作空间文件保存。
+	// Deprecated inline project instructions. Project instructions are stored in a workspace file.
 	//
 	// Deprecated: Marked as deprecated in clara/v1/preferences.proto.
 	Instructions *string `protobuf:"bytes,7,opt,name=instructions,proto3,oneof" json:"instructions,omitempty"`
-	// 分组是否置顶。更新时省略则保留原值。
+	// Whether the group is pinned. Omit on update to preserve the current value.
 	Pinned *bool `protobuf:"varint,8,opt,name=pinned,proto3,oneof" json:"pinned,omitempty"`
-	// 更新时省略则保留项目关联的空间。传空列表则清除。
+	// Omit on update to keep the project's associated spaces, or send an empty list to clear them.
 	KnowledgeSources *ProjectKnowledgeSources `protobuf:"bytes,10,opt,name=knowledge_sources,json=knowledgeSources,proto3" json:"knowledge_sources,omitempty"`
-	// 项目工作目录的文件条目 ID。更新时省略则保留原值。
+	// File entry ID of the project working directory. Omit on update to keep the current value.
 	FolderEntryId *string `protobuf:"bytes,11,opt,name=folder_entry_id,json=folderEntryId,proto3,oneof" json:"folder_entry_id,omitempty"`
-	// 项目工作目录在「文件」中的路径。由服务端填写。
+	// Path of the project working directory in Files, supplied by the server.
 	FolderPath    string `protobuf:"bytes,12,opt,name=folder_path,json=folderPath,proto3" json:"folder_path,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -911,7 +911,7 @@ func (x *SidebarGroup) GetFolderPath() string {
 	return ""
 }
 
-// 读取当前账号的分组状态。
+// Reads sidebar group state for the current account.
 type GetSidebarRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -948,12 +948,12 @@ func (*GetSidebarRequest) Descriptor() ([]byte, []int) {
 	return file_clara_v1_preferences_proto_rawDescGZIP(), []int{11}
 }
 
-// 账号的有序侧栏分组及其更新版本。
+// Ordered account sidebar groups and their version.
 type SidebarState struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 当前排列顺序的分组列表。
+	// Groups in their current order.
 	Groups []*SidebarGroup `protobuf:"bytes,1,rep,name=groups,proto3" json:"groups,omitempty"`
-	// 侧栏分组与排序的当前版本。
+	// Current version of sidebar groups and ordering.
 	Version       int64 `protobuf:"varint,2,opt,name=version,proto3" json:"version,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1003,12 +1003,12 @@ func (x *SidebarState) GetVersion() int64 {
 	return 0
 }
 
-// 按版本创建或更新侧栏分组。
+// Creates or updates a sidebar group using the current version.
 type PutSidebarGroupRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 要保存的分组资料。
+	// Group details to save.
 	Group *SidebarGroup `protobuf:"bytes,1,opt,name=group,proto3" json:"group,omitempty"`
-	// 读取到的分组版本。版本不匹配时返回 ABORTED。
+	// Sidebar group version read by the client. A mismatch returns ABORTED.
 	Version       int64 `protobuf:"varint,2,opt,name=version,proto3" json:"version,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1058,12 +1058,12 @@ func (x *PutSidebarGroupRequest) GetVersion() int64 {
 	return 0
 }
 
-// 按版本删除侧栏分组。
+// Deletes a sidebar group using the current version.
 type DeleteSidebarGroupRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 要删除的分组 ID。
+	// Group ID to delete.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// 读取到的分组版本。版本不匹配时返回 ABORTED。
+	// Sidebar group version read by the client. A mismatch returns ABORTED.
 	Version       int64 `protobuf:"varint,2,opt,name=version,proto3" json:"version,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1113,14 +1113,14 @@ func (x *DeleteSidebarGroupRequest) GetVersion() int64 {
 	return 0
 }
 
-// 按版本保存侧栏中的分组及会话顺序。
+// Saves the order of sidebar groups and conversations using the current version.
 type ReorderSidebarRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 按所需顺序排列的分组 ID。
+	// Group IDs in the desired order.
 	GroupIds []string `protobuf:"bytes,1,rep,name=group_ids,json=groupIds,proto3" json:"group_ids,omitempty"`
-	// 按所需顺序排列的会话 ID。
+	// Conversation IDs in the desired order.
 	ConversationIds []string `protobuf:"bytes,2,rep,name=conversation_ids,json=conversationIds,proto3" json:"conversation_ids,omitempty"`
-	// 读取到的分组版本。版本不匹配时返回 ABORTED。
+	// Sidebar group version read by the client. A mismatch returns ABORTED.
 	Version       int64 `protobuf:"varint,3,opt,name=version,proto3" json:"version,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1177,16 +1177,16 @@ func (x *ReorderSidebarRequest) GetVersion() int64 {
 	return 0
 }
 
-// 按版本将普通会话移动到指定分组。
+// Moves an ordinary conversation to a group using the current version.
 type MoveSidebarConversationRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 要移动的会话 ID。
+	// Conversation ID to move.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// 目标分组 ID。空字符串表示移出当前分组。
+	// Destination group ID. An empty string leaves the conversation ungrouped.
 	GroupId string `protobuf:"bytes,2,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
-	// 读取到的分组版本。版本不匹配时返回 ABORTED。
+	// Sidebar group version read by the client. A mismatch returns ABORTED.
 	Version int64 `protobuf:"varint,3,opt,name=version,proto3" json:"version,omitempty"`
-	// 可选的目标列表顺序。提供非空列表时必须包含被移动的会话。
+	// Optional order of the destination list. A nonempty list must include the moved conversation.
 	ConversationIds []string `protobuf:"bytes,4,rep,name=conversation_ids,json=conversationIds,proto3" json:"conversation_ids,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
@@ -1250,10 +1250,10 @@ func (x *MoveSidebarConversationRequest) GetConversationIds() []string {
 	return nil
 }
 
-// 当前账号的已保存偏好及各自版本。
+// Saved preferences for the current account and their respective versions.
 type GetPreferencesResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 当前账号偏好。
+	// Current account preferences.
 	Preferences   *Preferences `protobuf:"bytes,1,opt,name=preferences,proto3" json:"preferences,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1296,10 +1296,10 @@ func (x *GetPreferencesResponse) GetPreferences() *Preferences {
 	return nil
 }
 
-// 保存外观设置后的状态。
+// State after saving appearance settings.
 type UpdateAppearanceResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 保存后的偏好和版本。
+	// Saved preferences and version.
 	Preferences   *Preferences `protobuf:"bytes,1,opt,name=preferences,proto3" json:"preferences,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1342,10 +1342,10 @@ func (x *UpdateAppearanceResponse) GetPreferences() *Preferences {
 	return nil
 }
 
-// 保存侧栏设置后的状态。
+// State after saving sidebar settings.
 type UpdateSidebarSettingsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 保存后的偏好和版本。
+	// Saved preferences and version.
 	Preferences   *Preferences `protobuf:"bytes,1,opt,name=preferences,proto3" json:"preferences,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1388,10 +1388,10 @@ func (x *UpdateSidebarSettingsResponse) GetPreferences() *Preferences {
 	return nil
 }
 
-// 当前账号的侧栏分组状态。
+// Sidebar group state for the current account.
 type GetSidebarResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 当前分组及版本。
+	// Current groups and their version.
 	Sidebar       *SidebarState `protobuf:"bytes,1,opt,name=sidebar,proto3" json:"sidebar,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1434,10 +1434,10 @@ func (x *GetSidebarResponse) GetSidebar() *SidebarState {
 	return nil
 }
 
-// 创建或更新分组后的状态。
+// State after creating or updating a group.
 type PutSidebarGroupResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 保存后的分组及版本。
+	// Saved groups and their version.
 	Sidebar       *SidebarState `protobuf:"bytes,1,opt,name=sidebar,proto3" json:"sidebar,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1480,10 +1480,10 @@ func (x *PutSidebarGroupResponse) GetSidebar() *SidebarState {
 	return nil
 }
 
-// 删除分组后的状态。
+// State after deleting a group.
 type DeleteSidebarGroupResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 剩余分组及更新后的版本。
+	// Remaining groups and their updated version.
 	Sidebar       *SidebarState `protobuf:"bytes,1,opt,name=sidebar,proto3" json:"sidebar,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1526,10 +1526,10 @@ func (x *DeleteSidebarGroupResponse) GetSidebar() *SidebarState {
 	return nil
 }
 
-// 保存侧栏顺序后的状态。
+// State after saving sidebar order.
 type ReorderSidebarResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 更新后的分组及版本。
+	// Updated groups and their version.
 	Sidebar       *SidebarState `protobuf:"bytes,1,opt,name=sidebar,proto3" json:"sidebar,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1572,10 +1572,10 @@ func (x *ReorderSidebarResponse) GetSidebar() *SidebarState {
 	return nil
 }
 
-// 移动会话后的分组状态。
+// Group state after moving a conversation.
 type MoveSidebarConversationResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 更新后的分组及版本。
+	// Updated groups and their version.
 	Sidebar       *SidebarState `protobuf:"bytes,1,opt,name=sidebar,proto3" json:"sidebar,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

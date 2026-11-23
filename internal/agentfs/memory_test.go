@@ -17,9 +17,15 @@ import (
 
 func TestMemoryMountsAndProjectRules(t *testing.T) {
 	ctx := t.Context()
-	store, _ := workspaceStore(t)
+	store, _, database := workspaceStoreWithDB(t)
 	account := "one"
 	options := WorkspaceOptions{ProjectID: "group-test"}
+	for _, project := range []string{options.ProjectID, "other"} {
+		if err := database.SidebarGroup.Create().SetID(project).SetAccountID(account).
+			SetTitle(project).SetPosition(0).Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
 	namespace := Namespace{Store: store, Account: account, WorkspaceOptions: options}
 	if err := namespace.Write(ctx, MemoryPath, []byte("important-memory"), 0600, false, true); err != nil {
 		t.Fatal(err)
@@ -62,15 +68,15 @@ func TestMemoryMountsAndProjectRules(t *testing.T) {
 	}
 
 	shell := CommandToolWithNamespace(namespace, nil, func() string { return DefaultCwd }, false)
-	result := invoke(t, shell, Command{Script: `printf '一段长期记忆' > /mnt/index/note.md && cat /mnt/project/AGENTS.md`})
+	result := invoke(t, shell, Command{Script: "printf '\u4e00\u6bb5\u957f\u671f\u8bb0\u5fc6' > /mnt/index/note.md && cat /mnt/project/AGENTS.md"})
 	if result.IsError || !strings.HasPrefix(result.Content, "Exit 0\nupdated-project-rule") {
 		t.Fatalf("shell could not write memory or read project rules: %+v", result)
 	}
-	page, err := store.Scope(blob.Index).SearchIndex(ctx, account, "/", "长期记忆", "")
+	page, err := store.Scope(blob.Index).SearchIndex(ctx, account, "/", "\u957f\u671f\u8bb0\u5fc6", "")
 	if err != nil || len(page.Files) != 1 || page.Files[0].Path != "/note.md" {
 		t.Fatalf("Bash write absent from search: %+v, %v", page, err)
 	}
-	if result := invoke(t, files.Write(), map[string]string{"path": IndexRoot + "/from-tool.md", "content": "文件工具写入记忆"}); result.IsError {
+	if result := invoke(t, files.Write(), map[string]string{"path": IndexRoot + "/from-tool.md", "content": "\u6587\u4ef6\u5de5\u5177\u5199\u5165\u8bb0\u5fc6"}); result.IsError {
 		t.Fatalf("agent could not write document: %+v", result)
 	}
 	for _, name := range []string{"/invalid.bin", "/notes/invalid.md"} {

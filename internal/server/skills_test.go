@@ -38,7 +38,7 @@ func TestSkillsStreamIsolationAndCancellation(t *testing.T) {
 	}
 	for i := range 73 {
 		name := fmt.Sprintf("/skill-%03d/SKILL.md", i)
-		body := fmt.Sprintf("---\nname: 技能 %d\ndescription: >-\n  第一行\n  第二行\n---\n内容", i)
+		body := fmt.Sprintf("---\nname: \u6280\u80fd %d\ndescription: >-\n  \u7b2c\u4e00\u884c\n  \u7b2c\u4e8c\u884c\n---\n\u5185\u5bb9", i)
 		if err := store.Scope(blob.Skills).Write(ctx, "one", name, []byte(body), 0600, true, false); err != nil {
 			t.Fatal(err)
 		}
@@ -80,7 +80,7 @@ func TestSkillsStreamIsolationAndCancellation(t *testing.T) {
 		if account == "two" && len(skills) != 0 {
 			t.Fatal("cross-account skill leak")
 		}
-		if account == "one" && (len(skills) != 73 || batches != 3 || skills[0].Description != "第一行 第二行" || skills[72].Name != "技能 72") {
+		if account == "one" && (len(skills) != 73 || batches != 3 || skills[0].Description != "\u7b2c\u4e00\u884c \u7b2c\u4e8c\u884c" || skills[72].Name != "\u6280\u80fd 72") {
 			t.Fatalf("incomplete stream: %d skills, %d batches", len(skills), batches)
 		}
 	}
@@ -108,7 +108,7 @@ func TestSkillsStreamIsolationAndCancellation(t *testing.T) {
 func TestSkillHeaders(t *testing.T) {
 	for _, tt := range []struct{ body, name, description string }{
 		{"+++\nname = 'TOML'\ndescription = 'description'\n+++\n", "TOML", "description"},
-		{"\ufeff---\r\nname: YAML\r\ndescription: 中文\r\n---\r\n", "YAML", "中文"},
+		{"\ufeff---\r\nname: YAML\r\ndescription: \u4e2d\u6587\r\n---\r\n", "YAML", "\u4e2d\u6587"},
 		{"plain markdown", "fallback", ""},
 		{"---\nname: [invalid\n---", "fallback", ""},
 		{"---\nname: " + strings.Repeat("x", 9000) + "\n---", "fallback", ""},

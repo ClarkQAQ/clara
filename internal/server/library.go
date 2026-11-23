@@ -14,6 +14,7 @@ import (
 	"path"
 	"strings"
 
+	"clara-cloud/internal/apperror"
 	"clara-cloud/internal/blob"
 	"github.com/labstack/echo/v5"
 	_ "golang.org/x/image/webp"
@@ -36,7 +37,7 @@ func (s *Server) libraryAuth(next func(http.ResponseWriter, *http.Request, strin
 	return func(w http.ResponseWriter, r *http.Request) {
 		account, err := s.Auth.AuthenticateSession(r.Context(), r.Header.Get("Authorization"))
 		if err != nil {
-			http.Error(w, "需要登录", http.StatusUnauthorized)
+			apperror.WriteHTTP(w, http.StatusUnauthorized, "login_required", "Authentication is required")
 			return
 		}
 		w.Header().Set("Cache-Control", "private, no-store")
@@ -47,24 +48,24 @@ func (s *Server) libraryAuth(next func(http.ResponseWriter, *http.Request, strin
 func (s *Server) libraryError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
-		http.Error(w, "未找到资源", http.StatusNotFound)
+		apperror.WriteHTTP(w, http.StatusNotFound, "resource_not_found", "The resource was not found")
 	case errors.Is(err, fs.ErrExist):
-		http.Error(w, "同名资源已存在", http.StatusConflict)
+		apperror.WriteHTTP(w, http.StatusConflict, "resource_exists", "A resource with this name already exists")
 	case errors.Is(err, blob.ErrDirectoryNotEmpty):
-		http.Error(w, "文件夹不为空", http.StatusBadRequest)
+		apperror.WriteHTTP(w, http.StatusBadRequest, "directory_not_empty", "The folder is not empty")
 	case errors.Is(err, fs.ErrPermission):
-		http.Error(w, "不允许此操作", http.StatusForbidden)
+		apperror.WriteHTTP(w, http.StatusForbidden, "operation_forbidden", "This operation is forbidden")
 	case errors.Is(err, fs.ErrInvalid):
-		http.Error(w, "资源路径或内容无效", http.StatusBadRequest)
+		apperror.WriteHTTP(w, http.StatusBadRequest, "resource_invalid", "The resource path or content is invalid")
 	case errors.Is(err, blob.ErrTreeLimit):
-		http.Error(w, "资源超过大小或条目数量限制", http.StatusRequestEntityTooLarge)
+		apperror.WriteHTTP(w, http.StatusRequestEntityTooLarge, "resource_too_large", "The resource exceeds its size or item-count limit")
 	case errors.Is(err, blob.ErrQuota):
-		http.Error(w, "账户容量不足", http.StatusInsufficientStorage)
+		apperror.WriteHTTP(w, http.StatusInsufficientStorage, "storage_quota_exceeded", "The account storage quota has been exceeded")
 	default:
 		if s.Log != nil {
 			s.Log.ErrorContext(r.Context(), "library request failed", "error_type", errorType(err))
 		}
-		http.Error(w, "无法处理资料空间请求", http.StatusInternalServerError)
+		apperror.WriteHTTP(w, http.StatusInternalServerError, "knowledge_request_failed", "The knowledge space request could not be processed")
 	}
 }
 
@@ -76,7 +77,7 @@ func libraryJSON(w http.ResponseWriter, status int, value any) {
 
 func libraryMethod(w http.ResponseWriter, methods string) {
 	w.Header().Set("Allow", methods)
-	http.Error(w, "方法不受支持", http.StatusMethodNotAllowed)
+	apperror.WriteHTTP(w, http.StatusMethodNotAllowed, "method_not_allowed", "The HTTP method is not supported")
 }
 
 func (s *Server) instructions(w http.ResponseWriter, r *http.Request, account string) {
@@ -171,7 +172,7 @@ func (s *Server) stickerFile(w http.ResponseWriter, r *http.Request, account str
 			reader.Close()
 			disposition = ""
 			if kind == "" {
-				http.Error(w, "此贴纸不支持预览", http.StatusUnsupportedMediaType)
+				apperror.WriteHTTP(w, http.StatusUnsupportedMediaType, "sticker_preview_unsupported", "This sticker cannot be previewed")
 				return
 			}
 		}
@@ -192,7 +193,7 @@ func (s *Server) stickerFile(w http.ResponseWriter, r *http.Request, account str
 		kind := stickerTypeReader(reader)
 		reader.Close()
 		if kind == "" {
-			http.Error(w, "请上传有效的 PNG、JPEG、GIF 或 WebP 图像", http.StatusUnsupportedMediaType)
+			apperror.WriteHTTP(w, http.StatusUnsupportedMediaType, "invalid_image", "Upload a valid PNG, JPEG, GIF, or WebP image")
 			return
 		}
 		_, err = store.WriteStaged(ctx, account, name, staged, 0600, false, args.Get("overwrite") == "1", "")

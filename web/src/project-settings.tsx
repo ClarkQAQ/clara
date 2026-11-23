@@ -4,6 +4,7 @@ import {
   Gift, Globe, GraduationCap, Heart, Languages, Medal, Music, Notebook, Palette, PawPrint,
   Pencil, PenTool, Plane, Popcorn, Puzzle, Scale, Scissors, Search, Stethoscope, Terminal, Wrench,
 } from 'lucide-react'
+import { DisplayError } from './errors'
 import { FloatingOptions } from './dropdown'
 import { MarkdownSettingsEditor } from './global-instructions'
 import { useKnowledgeSpaces } from './knowledge-data'
@@ -197,7 +198,7 @@ function ProjectFolderPicker({close, pick, report}: {
   async function createFolder() {
     const folder = name?.trim()
     if (!folder || folder === '.' || folder === '..' || /[/\\]/.test(folder) || directory === '/' && folder === '.agents') {
-      report(new Error('请输入有效的文件夹名称'))
+      report(new DisplayError('请输入有效的文件夹名称'))
       return
     }
     setSaving(true)

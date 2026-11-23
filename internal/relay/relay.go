@@ -185,7 +185,7 @@ func (m *agentModel) Project(messages []model.Message) []model.Message {
 					modality = "file"
 				}
 				if !slices.Contains(m.modalities, modality) {
-					parts = append(parts, model.TextPart{Text: "[附件与当前模型不兼容]"})
+					parts = append(parts, model.TextPart{Text: "[The attachment is incompatible with the selected model]"})
 					continue
 				}
 			}
@@ -252,7 +252,7 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	account, err := s.Auth.AuthenticateKey(r.Context(), header)
 	if err != nil {
-		writeError(w, http.StatusUnauthorized, "unauthorized", "需要模型访问密钥")
+		writeError(w, http.StatusUnauthorized, "unauthorized", "A model access key is required")
 		return
 	}
 	switch r.URL.Path {
@@ -284,7 +284,7 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 func (s *Service) models(w http.ResponseWriter, r *http.Request) {
 	list, err := s.cachedModels(r.Context(), catalogAPI)
 	if err != nil {
-		writeError(w, 500, "catalog_error", "无法读取模型目录")
+		writeError(w, 500, "catalog_error", "Could not read the model catalog")
 		return
 	}
 	values := make([]map[string]any, 0, len(list))
@@ -335,7 +335,7 @@ func (s *Service) socket(w http.ResponseWriter, r *http.Request, account, header
 		payload := map[string]json.RawMessage{}
 		var kind string
 		if json.Unmarshal(raw, &payload) != nil || json.Unmarshal(payload["type"], &kind) != nil || kind != "response.create" {
-			_ = sendSocketError(ctx, conn, 400, "invalid_request", "需要 response.create 消息")
+			_ = sendSocketError(ctx, conn, 400, "invalid_request", "A response.create message is required")
 			continue
 		}
 		delete(payload, "type")

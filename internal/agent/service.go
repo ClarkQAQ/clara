@@ -25,7 +25,9 @@ import (
 	"clara-cloud/ent/questionwait"
 	"clara-cloud/ent/run"
 	"clara-cloud/ent/submission"
+	"clara-cloud/internal/apperror"
 	"clara-cloud/internal/blob"
+	"clara-cloud/internal/calendar"
 	"clara-cloud/internal/db/entstore"
 	"clara-cloud/internal/device"
 	"clara-cloud/internal/knowledge"
@@ -40,14 +42,14 @@ import (
 )
 
 var (
-	ErrTokenQuota   = errors.New("本月 Agent 模型用量已达上限")
-	ErrConfirmation = errors.New("请先核对上次中断的操作，并确认继续")
+	ErrTokenQuota   = apperror.New("agent_token_quota", "The Agent reached its monthly model usage quota")
+	ErrConfirmation = apperror.New("operation_confirmation_required", "Review the interrupted operation and confirm before continuing")
 	ErrInvalid      = errors.New("invalid request")
 	ErrArchived     = errors.New("conversation is archived")
-	ErrLocked       = errors.New("聊天已锁定，请先解锁")
+	ErrLocked       = apperror.New("conversation_locked", "Unlock this chat first")
 	ErrBusy         = errors.New("conversation has an active turn")
 	ErrNotOrdinary  = errors.New("operation requires an ordinary conversation")
-	ErrStalePlan    = errors.New("此计划已无法实施，请确认当前会话中的最新计划")
+	ErrStalePlan    = apperror.New("plan_stale", "This plan is stale. Approve the latest plan in this chat.")
 )
 
 type Service struct {
@@ -65,6 +67,7 @@ type Service struct {
 	SpeechRuntime        *speech.Runtime
 	DB                   *entstore.Store
 	Blobs                *blob.Store
+	Calendar             *calendar.Service
 	Knowledge            *knowledge.Service
 	Devices              *device.Service
 	Model                model.LanguageModel
@@ -146,10 +149,14 @@ func (s *Service) Create(ctx context.Context, account, title string, clara bool)
 }
 
 func (s *Service) CreateInProject(ctx context.Context, account, title string, clara bool, project, request string, meta ...json.RawMessage) (*ent.Conversation, error) {
-	return s.createConversation(ctx, account, title, clara, project, request, false, ModelSelection{}, meta...)
+	return s.createConversation(ctx, account, title, "", clara, project, request, false, ModelSelection{}, meta...)
 }
 
-func (s *Service) createConversation(ctx context.Context, account, title string, clara bool, project, request string, temporary bool, selection ModelSelection, metadata ...json.RawMessage) (*ent.Conversation, error) {
+func (s *Service) CreateConversationWithFallback(ctx context.Context, account, title, fallback string, clara bool, project, request string, temporary bool, meta json.RawMessage) (*ent.Conversation, error) {
+	return s.createConversation(ctx, account, title, fallback, clara, project, request, temporary, ModelSelection{}, meta)
+}
+
+func (s *Service) createConversation(ctx context.Context, account, title, fallback string, clara bool, project, request string, temporary bool, selection ModelSelection, metadata ...json.RawMessage) (*ent.Conversation, error) {
 	var rawMeta json.RawMessage
 	if len(metadata) > 0 {
 		rawMeta = metadata[0]
@@ -161,13 +168,17 @@ func (s *Service) createConversation(ctx context.Context, account, title string,
 	if clara && !equalConversationMeta(meta, nil) {
 		return nil, ErrInvalid
 	}
-	if (clara && (project != "" || request != "")) || len(request) > 128 {
+	if (clara && (project != "" || request != "" || temporary)) || (temporary && project != "") || len(request) > 128 {
 		return nil, ErrInvalid
 	}
 	if selection.Alias == "" && selection.Effort != "" {
-		return nil, fmt.Errorf("%w：指定 reasoning_effort 时需要提供 model_alias", ErrInvalid)
+		return nil, apperror.Wrap(ErrInvalid, "reasoning_model_required", "model_alias is required when reasoning_effort is set", nil)
 	}
-	kind, fallback, avatar := conv.KindOrdinary, "新聊天", ""
+	kind, avatar := conv.KindOrdinary, ""
+	fallback = strings.TrimSpace(fallback)
+	if fallback == "" {
+		fallback = "New chat"
+	}
 	if clara {
 		kind, fallback = conv.KindClara, DefaultPersonalAgentName
 		avatar = claraFaceAvatar
@@ -189,7 +200,9 @@ func (s *Service) createConversation(ctx context.Context, account, title string,
 			record, err := tx.ConversationCreateRequest.Query().Where(conversationcreaterequest.AccountIDEQ(account),
 				conversationcreaterequest.RequestIDEQ(request)).Only(ctx)
 			if err == nil {
-				if record.Temporary != temporary || record.ProjectID != project || (record.Title != "" && record.Title != title) || !equalConversationMeta(record.Meta, meta) {
+				const legacyDefaultConversationTitle = "\u65b0\u804a\u5929"
+				titleMatches := record.Title == "" || record.Title == title || (automaticTitle && record.Title == legacyDefaultConversationTitle)
+				if record.Temporary != temporary || record.ProjectID != project || !titleMatches || !equalConversationMeta(record.Meta, meta) {
 					return ErrInvalid
 				}
 				value, err = ownedConversation(ctx, tx.Client(), account, record.ConversationID)
@@ -322,7 +335,7 @@ func (s *Service) Update(ctx context.Context, account, conversation string, titl
 				if err := ensureIdle(ctx, tx, conversation); err != nil {
 					return err
 				}
-				if err := cancelDelegations(ctx, s.DB, tx, conversation, "", "目标对话已归档"); err != nil {
+				if err := cancelDelegations(ctx, s.DB, tx, conversation, "", storedStatus("delegation_target_archived", "The target chat was archived.")); err != nil {
 					return err
 				}
 			}
@@ -439,7 +452,7 @@ func (s *Service) deleteConversation(ctx context.Context, account, conversation 
 				return err
 			}
 		}
-		if err := cancelDelegations(ctx, s.DB, tx, conversation, "", "目标对话已删除"); err != nil {
+		if err := cancelDelegations(ctx, s.DB, tx, conversation, "", storedStatus("delegation_target_deleted", "The target chat was deleted.")); err != nil {
 			return err
 		}
 		if err := entstore.DeleteConversationDeliveries(ctx, tx, conversation); err != nil {
@@ -557,7 +570,7 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 			if err != nil {
 				return err
 			}
-			if existing.Body != text || existing.ReplyTo != reply || !sameInputFiles(previous[messageID], files) {
+			if (!approve && existing.Body != text) || existing.ReplyTo != reply || !sameInputFiles(previous[messageID], files) {
 				return ErrInvalid
 			}
 			turn = existing.TurnID

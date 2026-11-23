@@ -40,7 +40,7 @@ func checkConversationFileProvenance(t *testing.T) {
 	writeSpace("/note.txt")
 	writeSpace("/folder/child.txt")
 	for _, id := range []string{"chat", "temporary"} {
-		if err := db.Conversation.Create().SetID(id).SetAccountID("one").SetTitle("来源对话").
+		if err := db.Conversation.Create().SetID(id).SetAccountID("one").SetTitle("\u6765\u6e90\u5bf9\u8bdd").
 			SetKind(conversation.KindOrdinary).SetTemporary(id == "temporary").SetUpdatedAt(1).Exec(ctx); err != nil {
 			t.Fatal(err)
 		}
@@ -48,7 +48,7 @@ func checkConversationFileProvenance(t *testing.T) {
 	if err := store.Scope(ConversationFiles).Write(ctx, "one", staged, []byte("uploaded"), 0600, false, false); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.WriteConversationFile(ctx, "one", "temporary", "临时对话", temp, []byte("temporary"), nil); err != nil {
+	if err := store.WriteConversationFile(ctx, "one", "temporary", "\u4e34\u65f6\u5bf9\u8bdd", temp, []byte("temporary"), nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.Write(ctx, func(tx *ent.Tx) error {
@@ -74,7 +74,7 @@ func checkConversationFileProvenance(t *testing.T) {
 		}
 		return files, next
 	}
-	if files, next := list("one", "来源", "", 1); len(files) != 1 || files[0].Path != generated || next != "" {
+	if files, next := list("one", "\u6765\u6e90", "", 1); len(files) != 1 || files[0].Path != generated || next != "" {
 		t.Fatalf("visible files = %+v, %q", files, next)
 	}
 	if files, _ := list("two", "", "", 1); len(files) != 0 {
@@ -115,14 +115,14 @@ func checkConversationFileProvenance(t *testing.T) {
 		if _, err := db.LockAccount(ctx, tx, "one"); err != nil {
 			return err
 		}
-		if err := store.DeleteConversationFiles(ctx, tx, "one", "chat", "最终标题", false); err != nil {
+		if err := store.DeleteConversationFiles(ctx, tx, "one", "chat", "\u6700\u7ec8\u6807\u9898", false); err != nil {
 			return err
 		}
 		return tx.Conversation.DeleteOneID("chat").Exec(ctx)
 	}); err != nil {
 		t.Fatal(err)
 	}
-	remaining, _ := list("one", "最终标题", "", 10)
+	remaining, _ := list("one", "\u6700\u7ec8\u6807\u9898", "", 10)
 	if len(remaining) != 1 || remaining[0].Path != generated || !remaining[0].ConversationDeleted {
 		t.Fatalf("retained files = %+v", remaining)
 	}
@@ -135,7 +135,7 @@ func checkConversationFileProvenance(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	remaining, _ = list("one", "最终标题", "", 10)
+	remaining, _ = list("one", "\u6700\u7ec8\u6807\u9898", "", 10)
 	if len(remaining) != 2 || remaining[0].ID != files[0].ID || !remaining[0].ConversationDeleted {
 		t.Fatalf("restored files = %+v", remaining)
 	}

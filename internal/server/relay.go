@@ -53,7 +53,7 @@ func (s *Server) DiscoverChannelModels(ctx context.Context, req *connect.Request
 	}
 	models, err := s.Relay.DiscoverModels(ctx, modelChannelInput(req.Msg.Channel))
 	if errors.Is(err, relay.ErrDiscovery) {
-		return nil, connect.NewError(connect.CodeUnavailable, err)
+		return nil, connectError(connect.CodeUnavailable, err)
 	}
 	if err != nil {
 		return nil, s.rpcError(ctx, err)
@@ -77,7 +77,8 @@ func (s *Server) DiscoverChannelModels(ctx context.Context, req *connect.Request
 }
 
 func asRoutingOption(value relay.RoutingOption) *v1.RoutingOption {
-	return &v1.RoutingOption{Value: value.Value, Label: value.Label, Candidate: int32(value.Candidate), KeyId: value.KeyID, ChannelName: value.ChannelName, KeyName: value.KeyName}
+	return &v1.RoutingOption{Value: value.Value, Label: value.Label, Candidate: int32(value.Candidate),
+		KeyId: value.KeyID, ChannelName: value.ChannelName, KeyName: value.KeyName, LabelKind: value.LabelKind}
 }
 
 func (s *Server) ListRoutingOptions(ctx context.Context, req *connect.Request[v1.ListRoutingOptionsRequest]) (*connect.Response[v1.ListRoutingOptionsResponse], error) {
@@ -88,7 +89,7 @@ func (s *Server) ListRoutingOptions(ctx context.Context, req *connect.Request[v1
 	input := req.Msg
 	values, total, err := s.Relay.RoutingOptions(ctx, account.ID, input.Kind, input.Id, input.Search, int(input.Limit), int(input.Offset), input.Excluded)
 	if errors.Is(err, relay.ErrCatalogExpired) {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+		return nil, connectError(connect.CodeFailedPrecondition, err)
 	}
 	if err != nil {
 		return nil, s.rpcError(ctx, err)
@@ -138,12 +139,12 @@ func asModelPrice(price *relay.Price, currency string) *v1.ModelPrice {
 	if price == nil {
 		return nil
 	}
-	out := &v1.ModelPrice{Name: price.DisplayName(), Currency: currency, Input: price.Input, CacheRead: price.CacheRead, Output: price.Output}
+	out := &v1.ModelPrice{Name: price.Name, Currency: currency, Input: price.Input, CacheRead: price.CacheRead, Output: price.Output}
 	if schedule := price.WeeklySchedule; schedule != nil {
 		out.WeeklySchedule = &v1.WeeklyModelPriceSchedule{Timezone: schedule.Timezone}
-		for index, rule := range schedule.Rules {
+		for _, rule := range schedule.Rules {
 			out.WeeklySchedule.Rules = append(out.WeeklySchedule.Rules, &v1.WeeklyModelPriceRule{
-				Name:     rule.DisplayName(index),
+				Name:     rule.Name,
 				Weekdays: rule.Weekdays, AllDay: rule.AllDay, StartTime: rule.StartTime, EndTime: rule.EndTime,
 				Input: rule.Input, CacheRead: rule.CacheRead, Output: rule.Output,
 			})

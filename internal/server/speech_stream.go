@@ -50,21 +50,21 @@ func (s *Server) speechStreamError(ctx context.Context, err error) error {
 	case err == nil:
 		return nil
 	case ent.IsNotFound(err):
-		return connect.NewError(connect.CodeNotFound, errors.New("未找到可朗读的消息。"))
+		return publicConnectError(connect.CodeNotFound, "speech_message_not_found", "No speakable message was found")
 	case errors.Is(err, agent.ErrInvalid):
-		return connect.NewError(connect.CodeInvalidArgument, errors.New("此消息无法朗读。"))
+		return publicConnectError(connect.CodeInvalidArgument, "speech_message_invalid", "The message cannot be read aloud")
 	case errors.Is(err, speech.ErrNotConfigured):
-		return connect.NewError(connect.CodeFailedPrecondition, errors.New("部署尚未配置语音服务。"))
+		return publicConnectError(connect.CodeFailedPrecondition, "speech_not_configured", "The speech service is not configured")
 	case errors.Is(err, speech.ErrUnknownVoice):
-		return connect.NewError(connect.CodeFailedPrecondition, errors.New("所选语音不可用。"))
+		return publicConnectError(connect.CodeFailedPrecondition, "speech_voice_unavailable", "The selected voice is unavailable")
 	case errors.Is(err, speech.ErrBusy):
-		return connect.NewError(connect.CodeResourceExhausted, errors.New("语音服务正忙，请稍后重试。"))
+		return publicConnectError(connect.CodeResourceExhausted, "speech_busy", "The speech service is busy. Try again later")
 	case errors.Is(err, context.Canceled), connect.CodeOf(err) == connect.CodeCanceled:
 		return connect.NewError(connect.CodeCanceled, context.Canceled)
 	case errors.Is(err, context.DeadlineExceeded), connect.CodeOf(err) == connect.CodeDeadlineExceeded:
-		return connect.NewError(connect.CodeDeadlineExceeded, errors.New("朗读请求超时，请重试。"))
+		return publicConnectError(connect.CodeDeadlineExceeded, "speech_timeout", "The speech request timed out. Try again")
 	case errors.Is(err, speech.ErrUnavailable):
-		return connect.NewError(connect.CodeUnavailable, errors.New("朗读失败，请重试。"))
+		return publicConnectError(connect.CodeUnavailable, "speech_unavailable", "Speech generation failed. Try again")
 	default:
 		return s.rpcError(ctx, err)
 	}

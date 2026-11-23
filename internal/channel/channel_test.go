@@ -121,7 +121,7 @@ func testWeComRoundTrip(t *testing.T, dsn string) {
 	defer func() { stop(); <-agentDone; <-channelDone }()
 	select {
 	case answer := <-output:
-		if answer != "演示回复：channel fixture" {
+		if answer != "Demo reply: channel fixture" {
 			t.Fatalf("answer %q", answer)
 		}
 	case <-ctx.Done():

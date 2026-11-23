@@ -8,6 +8,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"clara-cloud/internal/apperror"
 	"clara-cloud/internal/billing"
 	"clara-cloud/internal/requestlog"
 )
@@ -54,11 +55,11 @@ func validPriceName(name string) bool {
 }
 
 func (p Price) DisplayName() string {
-	return priceName(p.Name, "默认价格")
+	return priceName(p.Name, "Default price")
 }
 
 func (r WeeklyPriceRule) DisplayName(index int) string {
-	return priceName(r.Name, fmt.Sprintf("时段 %d", index+1))
+	return priceName(r.Name, fmt.Sprintf("Window %d", index+1))
 }
 
 func (p Price) positive() bool {
@@ -95,7 +96,7 @@ func normalizeWeeklyPriceSchedule(schedule *WeeklyPriceSchedule) (*WeeklyPriceSc
 	}
 	if _, err := time.LoadLocation(timezone); err != nil || timezone == "Local" || timezone == "localtime" || timezone == "posixrules" ||
 		strings.HasPrefix(timezone, "posix/") || strings.HasPrefix(timezone, "right/") {
-		return nil, fmt.Errorf("%w：周期计价需要有效的 IANA 时区", ErrPrice)
+		return nil, apperror.Wrap(ErrPrice, "model_pricing_timezone_invalid", "Recurring prices require a valid IANA time zone", nil)
 	}
 
 	normalized := &WeeklyPriceSchedule{Timezone: timezone, Rules: slices.Clone(schedule.Rules)}
@@ -104,29 +105,29 @@ func normalizeWeeklyPriceSchedule(schedule *WeeklyPriceSchedule) (*WeeklyPriceSc
 		index := i + 1
 		rule.Name = strings.TrimSpace(rule.Name)
 		if !validPriceName(rule.Name) {
-			return nil, fmt.Errorf("%w：周期规则 %d 的区间名称无效", ErrPrice, index)
+			return nil, apperror.Wrap(ErrPrice, "model_pricing_window_invalid", fmt.Sprintf("Recurring rule %d has an invalid window name", index), nil)
 		}
 		if !validPrice(rule.Input, rule.CacheRead, rule.Output) {
-			return nil, fmt.Errorf("%w：周期规则 %d 的单价无效", ErrPrice, index)
+			return nil, apperror.Wrap(ErrPrice, "model_pricing_rule_price_invalid", fmt.Sprintf("Recurring rule %d has an invalid unit price", index), nil)
 		}
 		start, duration := rule.window()
 		if duration == 0 {
-			return nil, fmt.Errorf("%w：周期规则 %d 需要有效且不同的开始和结束时间", ErrPrice, index)
+			return nil, apperror.Wrap(ErrPrice, "model_pricing_times_invalid", fmt.Sprintf("Recurring rule %d requires valid and distinct start and end times", index), nil)
 		}
 		if len(rule.Weekdays) == 0 {
-			return nil, fmt.Errorf("%w：周期规则 %d 至少需要选择一天", ErrPrice, index)
+			return nil, apperror.Wrap(ErrPrice, "model_pricing_days_required", fmt.Sprintf("Recurring rule %d requires at least one weekday", index), nil)
 		}
 		rule.Weekdays = slices.Clone(rule.Weekdays)
 		slices.Sort(rule.Weekdays)
 		for j, weekday := range rule.Weekdays {
 			if weekday < 1 || weekday > 7 || (j > 0 && weekday == rule.Weekdays[j-1]) {
-				return nil, fmt.Errorf("%w：周期规则 %d 的星期无效", ErrPrice, index)
+				return nil, apperror.Wrap(ErrPrice, "model_pricing_weekday_invalid", fmt.Sprintf("Recurring rule %d contains an invalid weekday", index), nil)
 			}
 			first := int(weekday-1)*minutesPerDay + start
 			for offset := range duration {
 				minute := (first + offset) % minutesPerWeek
 				if previous := occupied[minute]; previous != 0 {
-					return nil, fmt.Errorf("%w：周期规则 %d 与规则 %d 时间重叠", ErrPrice, previous, index)
+					return nil, apperror.Wrap(ErrPrice, "model_pricing_overlap", fmt.Sprintf("Recurring rule %d overlaps rule %d", previous, index), nil)
 				}
 				occupied[minute] = index
 			}

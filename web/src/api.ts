@@ -1,5 +1,6 @@
 import { createClient } from '@connectrpc/connect'
 import { createConnectTransport, type ConnectTransportOptions } from '@connectrpc/connect-web'
+import { DisplayError, checkHttpResponse } from './errors'
 import { CloudService } from './rpc/clara/v1/cloud_pb'
 
 export const tokenKey = 'clara-session'
@@ -86,7 +87,7 @@ function transferRequest(path: string, body: unknown, signal?: AbortSignal) {
 
 function sameOriginURL(value: string) {
   const url = new URL(value, location.origin)
-  if (url.origin !== location.origin) throw new Error('传输地址无效')
+  if (url.origin !== location.origin) throw new DisplayError('传输地址无效')
   return url
 }
 
@@ -103,11 +104,11 @@ export async function uploadResource(target: TransferTarget, body: Blob | string
   if (plan.mode === 'relay') {
     return authorizedRequest(sameOriginURL(plan.url), {method: plan.method, headers: plan.headers, body, signal})
   }
-  if (plan.mode !== 'presigned' || !plan.uploadId || !plan.expiresAt) throw new Error('上传凭据无效')
+  if (plan.mode !== 'presigned' || !plan.uploadId || !plan.expiresAt) throw new DisplayError('上传凭据无效')
   const result = await fetch(plan.url, {
     method: plan.method, headers: plan.headers, body, signal, credentials: 'omit', redirect: 'error',
   })
-  if (!result.ok) throw new Error('无法写入对象存储')
+  if (!result.ok) throw new DisplayError('无法写入对象存储')
   onDirectUpload?.(plan.uploadId, plan.expiresAt)
   return completeResourceUpload(plan.uploadId, undefined, signal)
 }
@@ -116,7 +117,7 @@ export async function discardConversationUpload(path: string) {
   const url = apiURL('/transfers/conversation-upload')
   url.searchParams.set('path', path)
   const response = await authorizedRequest(url, {method: 'DELETE', keepalive: true})
-  if (!response.ok && response.status !== 403) throw new Error((await response.text()).trim() || '无法清除暂存文件')
+  if (response.status !== 403) checkHttpResponse(response, '无法清除暂存文件')
 }
 
 type DownloadGrant = {
@@ -130,7 +131,7 @@ type DownloadGrant = {
 
 async function prepareDownload(target: TransferTarget, purpose: 'download' | 'read' | 'preview', signal?: AbortSignal) {
   const response = await transferRequest('downloads', {target, purpose}, signal)
-  if (!response.ok) throw new Error((await response.text()).trim() || '无法下载文件')
+  checkHttpResponse(response, '无法下载文件')
   return await response.json() as DownloadGrant
 }
 
@@ -144,7 +145,7 @@ export type FilePreviewGrant = Awaited<ReturnType<typeof prepareFilePreview>>
 export async function readResource(target: TransferTarget, signal?: AbortSignal) {
   const grant = await prepareDownload(target, 'read', signal)
   const response = await fetch(sameOriginURL(grant.url), {signal, credentials: 'omit'})
-  if (!response.ok) throw new Error('无法读取文件')
+  checkHttpResponse(response, '无法读取文件')
   return {
     text: await response.text(),
     revision: grant.revision ? '"' + grant.revision + '"' : null,

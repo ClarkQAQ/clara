@@ -124,7 +124,7 @@ func (s *Service) GetOrCreatePageConversation(ctx context.Context, account, spac
 			}
 		}
 		meta, _ := json.Marshal(map[string]any{"context": map[string]string{"kind": "knowledge", "spaceId": spaceID, "pageId": pageID}})
-		chat, err = createConversationRecord(ctx, tx, id.New("chat"), account, "页面聊天", conversation.KindOrdinary, "", func(create *ent.ConversationCreate) {
+		chat, err = createConversationRecord(ctx, tx, id.New("chat"), account, "Page chat", conversation.KindOrdinary, "", func(create *ent.ConversationCreate) {
 			create.SetMeta(meta)
 		})
 		if err == nil {
@@ -267,7 +267,7 @@ func (s *Service) recoverKnowledgeEditsWithClient(ctx context.Context, client *e
 				}
 				output = model.ToolResultOutputContentText{Text: result.Content}
 			default:
-				output = model.ToolResultOutputContentError{Error: errors.New("上次编辑未提交，请重新读取当前版本后重试。")}
+				output = model.ToolResultOutputContentError{Error: errors.New("The last edit was not saved. Read the current version and try again.")}
 			}
 			state.saveToolResult(model.ToolResultPart{ToolCallID: call.ToolCallID, Output: output})
 		}

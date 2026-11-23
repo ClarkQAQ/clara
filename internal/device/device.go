@@ -17,13 +17,14 @@ import (
 	"clara-cloud/ent/account"
 	"clara-cloud/ent/device"
 	"clara-cloud/ent/sshkey"
+	"clara-cloud/internal/apperror"
 	"clara-cloud/internal/db/entstore"
 	"clara-cloud/internal/secret"
 )
 
 var (
 	ErrInvalid         = errors.New("invalid device configuration")
-	ErrAliasExists     = errors.New("连接别名已存在")
+	ErrAliasExists     = apperror.New("device_alias_exists", "Connection alias already exists")
 	ErrKeyInUse        = errors.New("SSH key is in use")
 	ErrKeyRequired     = errors.New("device needs an available SSH key")
 	ErrHostPinRequired = errors.New("SSH host fingerprint must be recorded before using this connection")
@@ -77,13 +78,13 @@ func validateAddress(value Config) error {
 	if err != nil || host == "" || strings.ContainsFunc(host, unicode.IsSpace) || strings.ContainsFunc(host, unicode.IsControl) ||
 		portErr != nil || port < 1 || port > 65535 || value.Username == "" || len(value.Username) > 128 ||
 		strings.ContainsFunc(value.Username, unicode.IsControl) {
-		return fmt.Errorf("%w: 请填写有效的主机、端口和 SSH 用户", ErrInvalid)
+		return apperror.Wrap(ErrInvalid, "device_address_invalid", "Enter a valid host, port, and SSH user", nil)
 	}
 	if value.Fingerprint != "" {
 		encoded, hasPrefix := strings.CutPrefix(value.Fingerprint, "SHA256:")
 		key, err := base64.RawStdEncoding.DecodeString(encoded)
 		if !hasPrefix || err != nil || len(key) != 32 {
-			return fmt.Errorf("%w: 服务器主机指纹必须使用 SHA256 格式", ErrInvalid)
+			return apperror.Wrap(ErrInvalid, "device_fingerprint_invalid", "Server host fingerprint must use SHA256 format", nil)
 		}
 	}
 	return nil
@@ -200,7 +201,7 @@ func connectionPath(graph map[string]*ent.Device, alias string) ([]*ent.Device, 
 	for alias != "" {
 		if seen[alias] {
 			return nil, &connectionError{stage: "configuration", alias: alias,
-				err: fmt.Errorf("%w: SSH 连接形成循环跳转", ErrInvalid)}
+				err: apperror.Wrap(ErrInvalid, "device_jump_cycle", "SSH connections form a jump cycle", nil)}
 		}
 		seen[alias] = true
 		item := graph[alias]

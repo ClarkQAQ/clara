@@ -26,7 +26,7 @@ import (
 	"connectrpc.com/connect"
 )
 
-const wikiRPCEdit = "Agent 增加了发布回滚说明。"
+const wikiRPCEdit = "Agent \u589e\u52a0\u4e86\u53d1\u5e03\u56de\u6eda\u8bf4\u660e\u3002"
 
 type wikiRPCModel struct {
 	agent.Demo
@@ -43,7 +43,7 @@ func (m wikiRPCModel) Stream(_ context.Context, call model.Call) (model.StreamRe
 	}
 	for _, message := range call.Prompt {
 		for _, part := range message.Content {
-			if text, ok := model.AsMessagePart[model.TextPart](part); ok && message.Role == model.MessageRoleUser && strings.Contains(text.Text, "为此页补上回滚说明") {
+			if text, ok := model.AsMessagePart[model.TextPart](part); ok && message.Role == model.MessageRoleUser && strings.Contains(text.Text, "\u4e3a\u6b64\u9875\u8865\u4e0a\u56de\u6eda\u8bf4\u660e") {
 				editRequested = true
 			}
 			result, ok := model.AsMessagePart[model.ToolResultPart](part)
@@ -51,7 +51,7 @@ func (m wikiRPCModel) Stream(_ context.Context, call model.Call) (model.StreamRe
 				continue
 			}
 			text, _ := model.AsToolResultOutputType[model.ToolResultOutputContentText](result.Output)
-			if result.ToolCallID == readID && strings.Contains(text.Text, "发布") && strings.HasPrefix(text.Text, "[") {
+			if result.ToolCallID == readID && strings.Contains(text.Text, "\u53d1\u5e03") && strings.HasPrefix(text.Text, "[") {
 				header, _, _ = strings.Cut(text.Text, "\n")
 			}
 			edited = edited || result.ToolCallID == editID && text.Text != ""
@@ -71,7 +71,7 @@ func (m wikiRPCModel) Stream(_ context.Context, call model.Call) (model.StreamRe
 		return toolStream(editID, "edit", fmt.Sprintf(`{"input":%q}`, header+"\nPUT >$:\n+\n+"+wikiRPCEdit)), nil
 	}
 	return func(yield func(model.StreamPart) bool) {
-		citation := fmt.Sprintf("[发布手册](/spaces/%s/pages/%s)", m.space, m.page)
+		citation := fmt.Sprintf("[\u53d1\u5e03\u624b\u518c](/spaces/%s/pages/%s)", m.space, m.page)
 		for _, part := range []model.StreamPart{
 			{Type: model.StreamPartTypeTextStart, ID: "citation"},
 			{Type: model.StreamPartTypeTextDelta, ID: "citation", Delta: citation},
@@ -117,11 +117,11 @@ func TestKnowledgeAgentRPCPageEditAndProjectCitation(t *testing.T) {
 	defer host.Close()
 	pages := clarav1connect.NewKnowledgeSpacesServiceClient(host.Client(), host.URL+"/api/rpc")
 	cloud := clarav1connect.NewCloudServiceClient(host.Client(), host.URL+"/api/rpc")
-	space, err := pages.CreateSpace(ctx, wikiRPCRequest(token, &v1.CreateKnowledgeSpaceRequest{Name: "发布资料"}))
+	space, err := pages.CreateSpace(ctx, wikiRPCRequest(token, &v1.CreateKnowledgeSpaceRequest{Name: "\u53d1\u5e03\u8d44\u6599"}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	page, err := pages.CreatePage(ctx, wikiRPCRequest(token, &v1.CreateKnowledgePageRequest{SpaceId: space.Msg.Id, Title: "发布手册", Markdown: "原有发布说明"}))
+	page, err := pages.CreatePage(ctx, wikiRPCRequest(token, &v1.CreateKnowledgePageRequest{SpaceId: space.Msg.Id, Title: "\u53d1\u5e03\u624b\u518c", Markdown: "\u539f\u6709\u53d1\u5e03\u8bf4\u660e"}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -141,7 +141,7 @@ func TestKnowledgeAgentRPCPageEditAndProjectCitation(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer watch.Close()
-	if _, err := cloud.SendMessage(ctx, wikiRPCRequest(token, &v1.SendMessageRequest{Id: opened.Msg.ConversationId, Text: "为此页补上回滚说明", KnowledgeEdit: true})); err != nil {
+	if _, err := cloud.SendMessage(ctx, wikiRPCRequest(token, &v1.SendMessageRequest{Id: opened.Msg.ConversationId, Text: "\u4e3a\u6b64\u9875\u8865\u4e0a\u56de\u6eda\u8bf4\u660e", KnowledgeEdit: true})); err != nil {
 		t.Fatal(err)
 	}
 	var received bool
@@ -169,24 +169,24 @@ func TestKnowledgeAgentRPCPageEditAndProjectCitation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := cloud.MakeDirectory(ctx, wikiRPCRequest(token, &v1.MakeDirectoryRequest{Path: "/发布项目"})); err != nil {
+	if _, err := cloud.MakeDirectory(ctx, wikiRPCRequest(token, &v1.MakeDirectoryRequest{Path: "/\u53d1\u5e03\u9879\u76ee"})); err != nil {
 		t.Fatal(err)
 	}
-	files, err := cloud.ListFiles(ctx, wikiRPCRequest(token, &v1.ListFilesRequest{Term: "发布项目"}))
+	files, err := cloud.ListFiles(ctx, wikiRPCRequest(token, &v1.ListFilesRequest{Term: "\u53d1\u5e03\u9879\u76ee"}))
 	if err != nil || len(files.Msg.Files) != 1 {
 		t.Fatalf("project folder lookup: %+v, %v", files, err)
 	}
 	folder := files.Msg.Files[0].EntryId
 	project, err := cloud.PutSidebarGroup(ctx, wikiRPCRequest(token, &v1.PutSidebarGroupRequest{Version: sidebar.Msg.Sidebar.Version,
-		Group: &v1.SidebarGroup{Title: "发布项目", FolderEntryId: &folder, KnowledgeSources: &v1.ProjectKnowledgeSources{SpaceIds: []string{space.Msg.Id}}}}))
+		Group: &v1.SidebarGroup{Title: "\u53d1\u5e03\u9879\u76ee", FolderEntryId: &folder, KnowledgeSources: &v1.ProjectKnowledgeSources{SpaceIds: []string{space.Msg.Id}}}}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	chat, err := cloud.CreateConversation(ctx, wikiRPCRequest(token, &v1.CreateConversationRequest{Title: "查项目知识", ProjectId: project.Msg.Sidebar.Groups[0].Id}))
+	chat, err := cloud.CreateConversation(ctx, wikiRPCRequest(token, &v1.CreateConversationRequest{Title: "\u67e5\u9879\u76ee\u77e5\u8bc6", ProjectId: project.Msg.Sidebar.Groups[0].Id}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := cloud.SendMessage(ctx, wikiRPCRequest(token, &v1.SendMessageRequest{Id: chat.Msg.Conversation.Id, Text: "引用项目发布手册"})); err != nil {
+	if _, err := cloud.SendMessage(ctx, wikiRPCRequest(token, &v1.SendMessageRequest{Id: chat.Msg.Conversation.Id, Text: "\u5f15\u7528\u9879\u76ee\u53d1\u5e03\u624b\u518c"})); err != nil {
 		t.Fatal(err)
 	}
 	citation := "/spaces/" + key.SpaceId + "/pages/" + key.PageId

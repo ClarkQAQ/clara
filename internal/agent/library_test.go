@@ -98,7 +98,7 @@ func TestClaraInstructionAttachmentUsesResidentFile(t *testing.T) {
 	if err != nil || file == nil || !blob.IsConversationFilePath(file.Path) {
 		t.Fatalf("instruction attachment lost its retry identity: %s, %v", row.Attachment, err)
 	}
-	state.Complete, state.Final = true, "私下核对"
+	state.Complete, state.Final = true, "\u79c1\u4e0b\u6838\u5bf9"
 	if err := s.Clara.checkReply(ctx, j, state); err != nil || !state.Complete {
 		t.Fatalf("attachment-only reply was not recognized: %+v, %v", row, err)
 	}

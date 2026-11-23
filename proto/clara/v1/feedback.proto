@@ -3,123 +3,125 @@ syntax = "proto3";
 package clara.v1;
 
 import "clara/v1/conversations.proto";
+import "clara/v1/errors.proto";
 import "clara/v1/observability.proto";
 
 option go_package = "clara-cloud/internal/rpc/clara/v1;clarav1";
 
-// AdminMessageFeedbackEntry 是管理员可查看的消息或执行反馈记录。
+// AdminMessageFeedbackEntry records message or execution feedback visible to administrators.
 message AdminMessageFeedbackEntry {
-  // 反馈记录标识，用于读取详情。
+  // Feedback record ID for looking up details.
   int64 id = 1;
-  // 提交评价或执行发生时对应的账号。
+  // Account associated with the submitted feedback or recorded execution.
   AccountReference account = 2;
-  // 消息或执行轮次所属的会话标识。
+  // ID of the conversation containing the message or execution turn.
   string conversation_id = 3;
-  // 手动评价时保存的会话标题。自动记录执行错误时为空。
+  // Conversation title captured for manual feedback. Empty for automatic execution errors.
   string conversation_title = 4;
-  // 手动反馈对应的消息标识。自动记录执行错误时为空。
+  // Message ID for manual feedback. Empty for automatic execution errors.
   string message_id = 5;
-  // 当前记录的反馈状态。
+  // Current feedback state.
   MessageFeedback feedback = 6;
-  // 记录创建时间，Unix 毫秒时间戳。
+  // Record creation time in Unix milliseconds.
   int64 created_at = 7;
-  // 最近更新时间，Unix 毫秒时间戳。
+  // Last update time in Unix milliseconds.
   int64 updated_at = 8;
-  // 自动记录的执行错误所属轮次标识。手动反馈时为空。
+  // Turn ID for an automatically recorded execution error. Empty for manual feedback.
   string turn_id = 9;
 }
 
-// FeedbackSnapshotMessage 保存提交反馈时的消息内容。
+// FeedbackSnapshotMessage captures message content at the time feedback was submitted.
 message FeedbackSnapshotMessage {
-  // 快照中的消息标识。
+  // Message ID in the snapshot.
   string id = 1;
-  // 消息发送方角色。
+  // Role of the message sender.
   string role = 2;
-  // 保存的消息文本。
+  // Saved message text.
   string text = 3;
-  // 被回复的消息标识。没有明确的回复目标时为空。
+  // ID of the message being replied to. Empty when there is no explicit reply target.
   string reply_to = 4;
-  // 消息引用的问题文本。
+  // Question text quoted by the message.
   string question_quote = 5;
-  // 消息携带的附件名称。
+  // Names of the message's attachments.
   repeated string attachment_names = 6;
 }
 
-// FeedbackSnapshotTool 保存提交反馈时的工具调用摘要。
+// FeedbackSnapshotTool captures a tool call summary when feedback is submitted.
 message FeedbackSnapshotTool {
-  // 工具名称。
+  // Tool name.
   string name = 1;
-  // 工具类别。
+  // Tool category.
   string category = 2;
-  // 工具活动的显示标签。
+  // Display label for the tool activity.
   string label = 3;
-  // 工具执行状态。
+  // Tool execution status.
   string status = 4;
-  // 保存的工具输入。
+  // Saved tool input.
   string input = 5;
-  // 保存的工具输出。
+  // Saved tool output.
   string output = 6;
-  // 工具输入超过快照限制且已截断时为 true。
+  // Whether the tool input exceeded the snapshot limit and was truncated.
   bool input_truncated = 7;
-  // 工具输出超过快照限制且已截断时为 true。
+  // Whether the tool output exceeded the snapshot limit and was truncated.
   bool output_truncated = 8;
 }
 
-// FeedbackSnapshotItem 是反馈上下文中的一条消息或工具活动。
+// FeedbackSnapshotItem contains one message or tool activity in the feedback context.
 message FeedbackSnapshotItem {
-  // 条目在快照中的位置，用作详情分页游标。
+  // Item position in the snapshot, used as a pagination cursor.
   int64 position = 1;
-  // 条目所属的执行轮次标识。
+  // ID of the execution turn containing this item.
   string turn_id = 2;
-  // 条目的时间，Unix 毫秒时间戳。
+  // Item timestamp in Unix milliseconds.
   int64 created_at = 3;
-  // 快照条目的内容类型。
+  // Snapshot item content type.
   oneof content {
-    // 保存的消息内容。
+    // Saved message content.
     FeedbackSnapshotMessage message = 4;
-    // 保存的工具调用摘要。
+    // Saved tool call summary.
     FeedbackSnapshotTool tool = 5;
   }
 }
 
-// ListAdminMessageFeedbackRequest 指定管理员查询消息反馈的筛选条件和游标。
+// ListAdminMessageFeedbackRequest contains filters and a cursor for an administrative feedback query.
 message ListAdminMessageFeedbackRequest {
-  // 只查询此账号的反馈。留空时查询所有账号。
+  // Only list feedback for this account. Empty lists feedback for all accounts.
   string account_id = 1;
-  // 只查询指定反馈状态。省略时不按状态筛选。
+  // Only list feedback with this state. Omit to skip state filtering.
   optional MessageFeedback status = 2;
-  // 最早更新时间（含），Unix 毫秒时间戳。
+  // Inclusive lower bound for update time in Unix milliseconds.
   int64 from = 3;
-  // 最晚更新时间（不含），Unix 毫秒时间戳。为 0 时无上限。
+  // Exclusive upper bound for update time in Unix milliseconds. Zero sets no upper bound.
   int64 until = 4;
-  // 上一页返回的 nextCursor。留空时读取最新一页。
+  // The nextCursor returned by the previous page. Empty reads the newest page.
   string cursor = 5;
 }
 
-// ListAdminMessageFeedbackResponse 返回一页消息反馈记录。
+// ListAdminMessageFeedbackResponse returns one page of message feedback records.
 message ListAdminMessageFeedbackResponse {
-  // 当前页记录，按更新时间及记录标识降序排列，最多 50 条。
+  // Up to 50 records, in descending order by update time and record ID.
   repeated AdminMessageFeedbackEntry entries = 1;
-  // 继续读取较早记录的游标。为空时无下一页。
+  // Cursor for older records. Empty when there is no next page.
   string next_cursor = 2;
 }
 
-// GetAdminMessageFeedbackRequest 请求读取反馈记录及其上下文快照。
+// GetAdminMessageFeedbackRequest reads a feedback record and its context snapshot.
 message GetAdminMessageFeedbackRequest {
-  // 反馈记录标识，必须大于 0。
+  // Positive feedback record ID.
   int64 id = 1;
-  // 只读取位置严格早于该值的快照条目。为 0 时读取最后一页。
+  // Only read snapshot items at positions strictly before this value. Zero reads the last page.
   int64 before = 2;
 }
 
-// GetAdminMessageFeedbackResponse 返回反馈记录及一页手动评价快照或执行错误详情。
+// GetAdminMessageFeedbackResponse returns the feedback record and a page of manual feedback context or execution error details.
 message GetAdminMessageFeedbackResponse {
-  // 请求的反馈记录。
+  // The requested feedback record.
   AdminMessageFeedbackEntry entry = 1;
-  // 当前页快照条目，按位置升序排列，最多 25 条。执行错误记录无快照。
+  // Up to 25 snapshot items in ascending position order. Execution error records have no snapshot.
   repeated FeedbackSnapshotItem items = 2;
-  // 读取较早一页时传给 before。为 0 时无更早条目。
+  // Cursor to pass as before for an earlier page. Zero when there are no older items.
   int64 next_before = 3;
-  // 自动记录的执行错误详情。手动反馈时为空。
+  // Automatically recorded execution error details. Empty for manual feedback.
   string execution_error = 4;
+  ErrorDetail error_detail = 5;
 }

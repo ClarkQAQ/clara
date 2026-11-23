@@ -35,14 +35,14 @@ func TestLegacyConversationFilesMigrationAndBranch(t *testing.T) {
 func checkLegacyConversationFilesMigrationAndBranch(t *testing.T, s *Service) {
 	t.Helper()
 	ctx := t.Context()
-	chat, err := s.Create(ctx, "one", "旧对话", false)
+	chat, err := s.Create(ctx, "one", "\u65e7\u5bf9\u8bdd", false)
 	if err != nil {
 		t.Fatal(err)
 	}
 	original := "/notes.txt"
 	output := "/.agents/outputs/file_old/notes.txt"
-	voice := "/.agents/outputs/voice_old/语音.wav"
-	unknown := "/.agents/outputs/voice_unknown/语音.wav"
+	voice := "/.agents/outputs/voice_old/\u8bed\u97f3.wav"
+	unknown := "/.agents/outputs/voice_unknown/\u8bed\u97f3.wav"
 	for _, name := range []string{original, output, voice, unknown} {
 		if err := s.Blobs.Write(ctx, "one", name, []byte(name), 0600, true, false); err != nil {
 			t.Fatal(err)
@@ -53,7 +53,7 @@ func checkLegacyConversationFilesMigrationAndBranch(t *testing.T, s *Service) {
 		t.Fatal(err)
 	}
 	if err := s.DB.Message.Create().SetKey("original-input").SetConversationID(chat.ID).SetTurnID("").
-		SetRole("user").SetBody("原始文件").SetAttachments(sent).SetCreatedAt(now()).Exec(ctx); err != nil {
+		SetRole("user").SetBody("\u539f\u59cb\u6587\u4ef6").SetAttachments(sent).SetCreatedAt(now()).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	attached, err := json.Marshal(attachment{Path: output, Name: "notes.txt", Mime: "text/plain"})
@@ -88,14 +88,14 @@ func checkLegacyConversationFilesMigrationAndBranch(t *testing.T, s *Service) {
 	}
 	for _, file := range files {
 		body, err := s.Blobs.Scope(blob.ConversationFiles).Read(ctx, "one", file.Path)
-		if err != nil || (string(body) == unknown) != strings.Contains(file.ConversationTitle, "来源未知") {
+		if err != nil || (string(body) == unknown) != strings.Contains(file.ConversationTitle, "Unknown source") {
 			t.Fatalf("incorrect migrated provenance: %+v, %q, %v", file, body, err)
 		}
 	}
 	if _, err := s.Blobs.Stat(ctx, "one", "/.agents"); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("legacy tree is still present: %v", err)
 	}
-	branch, err := s.Branch(ctx, "one", chat.ID, "分支", "")
+	branch, err := s.Branch(ctx, "one", chat.ID, "\u5206\u652f", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -124,7 +124,7 @@ func checkLegacyConversationFilesMigrationAndBranch(t *testing.T, s *Service) {
 		t.Fatalf("library original disappeared: %v", err)
 	}
 	files, _, err = s.Blobs.ListConversationFiles(ctx, "one", "", "", 20)
-	if err != nil || len(files) != 1 || !strings.Contains(files[0].ConversationTitle, "来源未知") {
+	if err != nil || len(files) != 1 || !strings.Contains(files[0].ConversationTitle, "Unknown source") {
 		t.Fatalf("unexpected items after deleting source: %+v, %v", files, err)
 	}
 }
@@ -132,7 +132,7 @@ func checkLegacyConversationFilesMigrationAndBranch(t *testing.T, s *Service) {
 func TestTemporaryConversationFilesStayPrivateOnDelete(t *testing.T) {
 	s := testService(t)
 	ctx := t.Context()
-	chat, err := s.CreateTemporaryConversation(ctx, "one", "临时聊天", "")
+	chat, err := s.CreateTemporaryConversation(ctx, "one", "\u4e34\u65f6\u804a\u5929", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -152,7 +152,7 @@ func TestTemporaryConversationFilesStayPrivateOnDelete(t *testing.T) {
 func TestConversationSpeechDoesNotOutliveDeletion(t *testing.T) {
 	s := testService(t)
 	ctx := t.Context()
-	chat, err := s.Create(ctx, "one", "朗读", false)
+	chat, err := s.Create(ctx, "one", "\u6717\u8bfb", false)
 	if err != nil {
 		t.Fatal(err)
 	}

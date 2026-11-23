@@ -20,6 +20,8 @@ import (
 	"clara-cloud/ent/billingwindow"
 	"clara-cloud/ent/blob"
 	"clara-cloud/ent/blobtransfer"
+	"clara-cloud/ent/calendarentry"
+	"clara-cloud/ent/calendaroperation"
 	"clara-cloud/ent/channelbinding"
 	"clara-cloud/ent/channelbotstate"
 	"clara-cloud/ent/channeldelivery"
@@ -119,6 +121,8 @@ const (
 	TypeBillingWindow               = "BillingWindow"
 	TypeBlob                        = "Blob"
 	TypeBlobTransfer                = "BlobTransfer"
+	TypeCalendarEntry               = "CalendarEntry"
+	TypeCalendarOperation           = "CalendarOperation"
 	TypeChannelBinding              = "ChannelBinding"
 	TypeChannelBotState             = "ChannelBotState"
 	TypeChannelDelivery             = "ChannelDelivery"
@@ -752,6 +756,12 @@ type AccountMutation struct {
 	billing_subscriptions               map[int64]struct{}
 	removedbilling_subscriptions        map[int64]struct{}
 	clearedbilling_subscriptions        bool
+	calendar_entries                    map[string]struct{}
+	removedcalendar_entries             map[string]struct{}
+	clearedcalendar_entries             bool
+	calendar_operations                 map[int]struct{}
+	removedcalendar_operations          map[int]struct{}
+	clearedcalendar_operations          bool
 	channel_bindings                    map[string]struct{}
 	removedchannel_bindings             map[string]struct{}
 	clearedchannel_bindings             bool
@@ -1663,6 +1673,114 @@ func (m *AccountMutation) ResetBillingSubscriptions() {
 	m.billing_subscriptions = nil
 	m.clearedbilling_subscriptions = false
 	m.removedbilling_subscriptions = nil
+}
+
+// AddCalendarEntryIDs adds the "calendar_entries" edge to the CalendarEntry entity by ids.
+func (m *AccountMutation) AddCalendarEntryIDs(ids ...string) {
+	if m.calendar_entries == nil {
+		m.calendar_entries = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.calendar_entries[ids[i]] = struct{}{}
+	}
+}
+
+// ClearCalendarEntries clears the "calendar_entries" edge to the CalendarEntry entity.
+func (m *AccountMutation) ClearCalendarEntries() {
+	m.clearedcalendar_entries = true
+}
+
+// CalendarEntriesCleared reports if the "calendar_entries" edge to the CalendarEntry entity was cleared.
+func (m *AccountMutation) CalendarEntriesCleared() bool {
+	return m.clearedcalendar_entries
+}
+
+// RemoveCalendarEntryIDs removes the "calendar_entries" edge to the CalendarEntry entity by IDs.
+func (m *AccountMutation) RemoveCalendarEntryIDs(ids ...string) {
+	if m.removedcalendar_entries == nil {
+		m.removedcalendar_entries = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.calendar_entries, ids[i])
+		m.removedcalendar_entries[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedCalendarEntries returns the removed IDs of the "calendar_entries" edge to the CalendarEntry entity.
+func (m *AccountMutation) RemovedCalendarEntriesIDs() (ids []string) {
+	for id := range m.removedcalendar_entries {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// CalendarEntriesIDs returns the "calendar_entries" edge IDs in the mutation.
+func (m *AccountMutation) CalendarEntriesIDs() (ids []string) {
+	for id := range m.calendar_entries {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetCalendarEntries resets all changes to the "calendar_entries" edge.
+func (m *AccountMutation) ResetCalendarEntries() {
+	m.calendar_entries = nil
+	m.clearedcalendar_entries = false
+	m.removedcalendar_entries = nil
+}
+
+// AddCalendarOperationIDs adds the "calendar_operations" edge to the CalendarOperation entity by ids.
+func (m *AccountMutation) AddCalendarOperationIDs(ids ...int) {
+	if m.calendar_operations == nil {
+		m.calendar_operations = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.calendar_operations[ids[i]] = struct{}{}
+	}
+}
+
+// ClearCalendarOperations clears the "calendar_operations" edge to the CalendarOperation entity.
+func (m *AccountMutation) ClearCalendarOperations() {
+	m.clearedcalendar_operations = true
+}
+
+// CalendarOperationsCleared reports if the "calendar_operations" edge to the CalendarOperation entity was cleared.
+func (m *AccountMutation) CalendarOperationsCleared() bool {
+	return m.clearedcalendar_operations
+}
+
+// RemoveCalendarOperationIDs removes the "calendar_operations" edge to the CalendarOperation entity by IDs.
+func (m *AccountMutation) RemoveCalendarOperationIDs(ids ...int) {
+	if m.removedcalendar_operations == nil {
+		m.removedcalendar_operations = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.calendar_operations, ids[i])
+		m.removedcalendar_operations[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedCalendarOperations returns the removed IDs of the "calendar_operations" edge to the CalendarOperation entity.
+func (m *AccountMutation) RemovedCalendarOperationsIDs() (ids []int) {
+	for id := range m.removedcalendar_operations {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// CalendarOperationsIDs returns the "calendar_operations" edge IDs in the mutation.
+func (m *AccountMutation) CalendarOperationsIDs() (ids []int) {
+	for id := range m.calendar_operations {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetCalendarOperations resets all changes to the "calendar_operations" edge.
+func (m *AccountMutation) ResetCalendarOperations() {
+	m.calendar_operations = nil
+	m.clearedcalendar_operations = false
+	m.removedcalendar_operations = nil
 }
 
 // AddChannelBindingIDs adds the "channel_bindings" edge to the ChannelBinding entity by ids.
@@ -2999,7 +3117,7 @@ func (m *AccountMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *AccountMutation) AddedEdges() []string {
-	edges := make([]string, 0, 28)
+	edges := make([]string, 0, 30)
 	if m.account_preferences != nil {
 		edges = append(edges, account.EdgeAccountPreferences)
 	}
@@ -3023,6 +3141,12 @@ func (m *AccountMutation) AddedEdges() []string {
 	}
 	if m.billing_subscriptions != nil {
 		edges = append(edges, account.EdgeBillingSubscriptions)
+	}
+	if m.calendar_entries != nil {
+		edges = append(edges, account.EdgeCalendarEntries)
+	}
+	if m.calendar_operations != nil {
+		edges = append(edges, account.EdgeCalendarOperations)
 	}
 	if m.channel_bindings != nil {
 		edges = append(edges, account.EdgeChannelBindings)
@@ -3132,6 +3256,18 @@ func (m *AccountMutation) AddedIDs(name string) []ent.Value {
 	case account.EdgeBillingSubscriptions:
 		ids := make([]ent.Value, 0, len(m.billing_subscriptions))
 		for id := range m.billing_subscriptions {
+			ids = append(ids, id)
+		}
+		return ids
+	case account.EdgeCalendarEntries:
+		ids := make([]ent.Value, 0, len(m.calendar_entries))
+		for id := range m.calendar_entries {
+			ids = append(ids, id)
+		}
+		return ids
+	case account.EdgeCalendarOperations:
+		ids := make([]ent.Value, 0, len(m.calendar_operations))
+		for id := range m.calendar_operations {
 			ids = append(ids, id)
 		}
 		return ids
@@ -3257,7 +3393,7 @@ func (m *AccountMutation) AddedIDs(name string) []ent.Value {
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *AccountMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 28)
+	edges := make([]string, 0, 30)
 	if m.removedautomation_runs != nil {
 		edges = append(edges, account.EdgeAutomationRuns)
 	}
@@ -3275,6 +3411,12 @@ func (m *AccountMutation) RemovedEdges() []string {
 	}
 	if m.removedbilling_subscriptions != nil {
 		edges = append(edges, account.EdgeBillingSubscriptions)
+	}
+	if m.removedcalendar_entries != nil {
+		edges = append(edges, account.EdgeCalendarEntries)
+	}
+	if m.removedcalendar_operations != nil {
+		edges = append(edges, account.EdgeCalendarOperations)
 	}
 	if m.removedchannel_bindings != nil {
 		edges = append(edges, account.EdgeChannelBindings)
@@ -3370,6 +3512,18 @@ func (m *AccountMutation) RemovedIDs(name string) []ent.Value {
 	case account.EdgeBillingSubscriptions:
 		ids := make([]ent.Value, 0, len(m.removedbilling_subscriptions))
 		for id := range m.removedbilling_subscriptions {
+			ids = append(ids, id)
+		}
+		return ids
+	case account.EdgeCalendarEntries:
+		ids := make([]ent.Value, 0, len(m.removedcalendar_entries))
+		for id := range m.removedcalendar_entries {
+			ids = append(ids, id)
+		}
+		return ids
+	case account.EdgeCalendarOperations:
+		ids := make([]ent.Value, 0, len(m.removedcalendar_operations))
+		for id := range m.removedcalendar_operations {
 			ids = append(ids, id)
 		}
 		return ids
@@ -3487,7 +3641,7 @@ func (m *AccountMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *AccountMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 28)
+	edges := make([]string, 0, 30)
 	if m.clearedaccount_preferences {
 		edges = append(edges, account.EdgeAccountPreferences)
 	}
@@ -3511,6 +3665,12 @@ func (m *AccountMutation) ClearedEdges() []string {
 	}
 	if m.clearedbilling_subscriptions {
 		edges = append(edges, account.EdgeBillingSubscriptions)
+	}
+	if m.clearedcalendar_entries {
+		edges = append(edges, account.EdgeCalendarEntries)
+	}
+	if m.clearedcalendar_operations {
+		edges = append(edges, account.EdgeCalendarOperations)
 	}
 	if m.clearedchannel_bindings {
 		edges = append(edges, account.EdgeChannelBindings)
@@ -3595,6 +3755,10 @@ func (m *AccountMutation) EdgeCleared(name string) bool {
 		return m.clearedbilling_reservations
 	case account.EdgeBillingSubscriptions:
 		return m.clearedbilling_subscriptions
+	case account.EdgeCalendarEntries:
+		return m.clearedcalendar_entries
+	case account.EdgeCalendarOperations:
+		return m.clearedcalendar_operations
 	case account.EdgeChannelBindings:
 		return m.clearedchannel_bindings
 	case account.EdgeChannelPairings:
@@ -3687,6 +3851,12 @@ func (m *AccountMutation) ResetEdge(name string) error {
 	case account.EdgeBillingSubscriptions:
 		m.ResetBillingSubscriptions()
 		return nil
+	case account.EdgeCalendarEntries:
+		m.ResetCalendarEntries()
+		return nil
+	case account.EdgeCalendarOperations:
+		m.ResetCalendarOperations()
+		return nil
 	case account.EdgeChannelBindings:
 		m.ResetChannelBindings()
 		return nil
@@ -3770,6 +3940,10 @@ type AccountPreferenceMutation struct {
 	composer_version          *int64
 	addcomposer_version       *int64
 	delete_conversation_files *bool
+	calendar_timezone         *string
+	calendar_show_lunar       *bool
+	calendar_version          *int64
+	addcalendar_version       *int64
 	clearedFields             map[string]struct{}
 	account                   *string
 	clearedaccount            bool
@@ -4317,6 +4491,134 @@ func (m *AccountPreferenceMutation) ResetDeleteConversationFiles() {
 	m.delete_conversation_files = nil
 }
 
+// SetCalendarTimezone sets the "calendar_timezone" field.
+func (m *AccountPreferenceMutation) SetCalendarTimezone(s string) {
+	m.calendar_timezone = &s
+}
+
+// CalendarTimezone returns the value of the "calendar_timezone" field in the mutation.
+func (m *AccountPreferenceMutation) CalendarTimezone() (r string, exists bool) {
+	v := m.calendar_timezone
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCalendarTimezone returns the old "calendar_timezone" field's value of the AccountPreference entity.
+// If the AccountPreference object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AccountPreferenceMutation) OldCalendarTimezone(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCalendarTimezone is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCalendarTimezone requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCalendarTimezone: %w", err)
+	}
+	return oldValue.CalendarTimezone, nil
+}
+
+// ResetCalendarTimezone resets all changes to the "calendar_timezone" field.
+func (m *AccountPreferenceMutation) ResetCalendarTimezone() {
+	m.calendar_timezone = nil
+}
+
+// SetCalendarShowLunar sets the "calendar_show_lunar" field.
+func (m *AccountPreferenceMutation) SetCalendarShowLunar(b bool) {
+	m.calendar_show_lunar = &b
+}
+
+// CalendarShowLunar returns the value of the "calendar_show_lunar" field in the mutation.
+func (m *AccountPreferenceMutation) CalendarShowLunar() (r bool, exists bool) {
+	v := m.calendar_show_lunar
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCalendarShowLunar returns the old "calendar_show_lunar" field's value of the AccountPreference entity.
+// If the AccountPreference object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AccountPreferenceMutation) OldCalendarShowLunar(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCalendarShowLunar is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCalendarShowLunar requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCalendarShowLunar: %w", err)
+	}
+	return oldValue.CalendarShowLunar, nil
+}
+
+// ResetCalendarShowLunar resets all changes to the "calendar_show_lunar" field.
+func (m *AccountPreferenceMutation) ResetCalendarShowLunar() {
+	m.calendar_show_lunar = nil
+}
+
+// SetCalendarVersion sets the "calendar_version" field.
+func (m *AccountPreferenceMutation) SetCalendarVersion(i int64) {
+	m.calendar_version = &i
+	m.addcalendar_version = nil
+}
+
+// CalendarVersion returns the value of the "calendar_version" field in the mutation.
+func (m *AccountPreferenceMutation) CalendarVersion() (r int64, exists bool) {
+	v := m.calendar_version
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCalendarVersion returns the old "calendar_version" field's value of the AccountPreference entity.
+// If the AccountPreference object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AccountPreferenceMutation) OldCalendarVersion(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCalendarVersion is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCalendarVersion requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCalendarVersion: %w", err)
+	}
+	return oldValue.CalendarVersion, nil
+}
+
+// AddCalendarVersion adds i to the "calendar_version" field.
+func (m *AccountPreferenceMutation) AddCalendarVersion(i int64) {
+	if m.addcalendar_version != nil {
+		*m.addcalendar_version += i
+	} else {
+		m.addcalendar_version = &i
+	}
+}
+
+// AddedCalendarVersion returns the value that was added to the "calendar_version" field in this mutation.
+func (m *AccountPreferenceMutation) AddedCalendarVersion() (r int64, exists bool) {
+	v := m.addcalendar_version
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetCalendarVersion resets all changes to the "calendar_version" field.
+func (m *AccountPreferenceMutation) ResetCalendarVersion() {
+	m.calendar_version = nil
+	m.addcalendar_version = nil
+}
+
 // ClearAccount clears the "account" edge to the Account entity.
 func (m *AccountPreferenceMutation) ClearAccount() {
 	m.clearedaccount = true
@@ -4378,7 +4680,7 @@ func (m *AccountPreferenceMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *AccountPreferenceMutation) Fields() []string {
-	fields := make([]string, 0, 8)
+	fields := make([]string, 0, 11)
 	if m.account != nil {
 		fields = append(fields, accountpreference.FieldAccountID)
 	}
@@ -4402,6 +4704,15 @@ func (m *AccountPreferenceMutation) Fields() []string {
 	}
 	if m.delete_conversation_files != nil {
 		fields = append(fields, accountpreference.FieldDeleteConversationFiles)
+	}
+	if m.calendar_timezone != nil {
+		fields = append(fields, accountpreference.FieldCalendarTimezone)
+	}
+	if m.calendar_show_lunar != nil {
+		fields = append(fields, accountpreference.FieldCalendarShowLunar)
+	}
+	if m.calendar_version != nil {
+		fields = append(fields, accountpreference.FieldCalendarVersion)
 	}
 	return fields
 }
@@ -4427,6 +4738,12 @@ func (m *AccountPreferenceMutation) Field(name string) (ent.Value, bool) {
 		return m.ComposerVersion()
 	case accountpreference.FieldDeleteConversationFiles:
 		return m.DeleteConversationFiles()
+	case accountpreference.FieldCalendarTimezone:
+		return m.CalendarTimezone()
+	case accountpreference.FieldCalendarShowLunar:
+		return m.CalendarShowLunar()
+	case accountpreference.FieldCalendarVersion:
+		return m.CalendarVersion()
 	}
 	return nil, false
 }
@@ -4452,6 +4769,12 @@ func (m *AccountPreferenceMutation) OldField(ctx context.Context, name string) (
 		return m.OldComposerVersion(ctx)
 	case accountpreference.FieldDeleteConversationFiles:
 		return m.OldDeleteConversationFiles(ctx)
+	case accountpreference.FieldCalendarTimezone:
+		return m.OldCalendarTimezone(ctx)
+	case accountpreference.FieldCalendarShowLunar:
+		return m.OldCalendarShowLunar(ctx)
+	case accountpreference.FieldCalendarVersion:
+		return m.OldCalendarVersion(ctx)
 	}
 	return nil, fmt.Errorf("unknown AccountPreference field %s", name)
 }
@@ -4517,6 +4840,27 @@ func (m *AccountPreferenceMutation) SetField(name string, value ent.Value) error
 		}
 		m.SetDeleteConversationFiles(v)
 		return nil
+	case accountpreference.FieldCalendarTimezone:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCalendarTimezone(v)
+		return nil
+	case accountpreference.FieldCalendarShowLunar:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCalendarShowLunar(v)
+		return nil
+	case accountpreference.FieldCalendarVersion:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCalendarVersion(v)
+		return nil
 	}
 	return fmt.Errorf("unknown AccountPreference field %s", name)
 }
@@ -4534,6 +4878,9 @@ func (m *AccountPreferenceMutation) AddedFields() []string {
 	if m.addcomposer_version != nil {
 		fields = append(fields, accountpreference.FieldComposerVersion)
 	}
+	if m.addcalendar_version != nil {
+		fields = append(fields, accountpreference.FieldCalendarVersion)
+	}
 	return fields
 }
 
@@ -4548,6 +4895,8 @@ func (m *AccountPreferenceMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedSidebarVersion()
 	case accountpreference.FieldComposerVersion:
 		return m.AddedComposerVersion()
+	case accountpreference.FieldCalendarVersion:
+		return m.AddedCalendarVersion()
 	}
 	return nil, false
 }
@@ -4577,6 +4926,13 @@ func (m *AccountPreferenceMutation) AddField(name string, value ent.Value) error
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddComposerVersion(v)
+		return nil
+	case accountpreference.FieldCalendarVersion:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddCalendarVersion(v)
 		return nil
 	}
 	return fmt.Errorf("unknown AccountPreference numeric field %s", name)
@@ -4649,6 +5005,15 @@ func (m *AccountPreferenceMutation) ResetField(name string) error {
 		return nil
 	case accountpreference.FieldDeleteConversationFiles:
 		m.ResetDeleteConversationFiles()
+		return nil
+	case accountpreference.FieldCalendarTimezone:
+		m.ResetCalendarTimezone()
+		return nil
+	case accountpreference.FieldCalendarShowLunar:
+		m.ResetCalendarShowLunar()
+		return nil
+	case accountpreference.FieldCalendarVersion:
+		m.ResetCalendarVersion()
 		return nil
 	}
 	return fmt.Errorf("unknown AccountPreference field %s", name)
@@ -17188,6 +17553,2151 @@ func (m *BlobTransferMutation) ClearEdge(name string) error {
 // It returns an error if the edge is not defined in the schema.
 func (m *BlobTransferMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown BlobTransfer edge %s", name)
+}
+
+// CalendarEntryMutation represents an operation that mutates the CalendarEntry nodes in the graph.
+type CalendarEntryMutation struct {
+	config
+	op              Op
+	typ             string
+	id              *string
+	kind            *calendarentry.Kind
+	title           *string
+	notes           *string
+	location        *string
+	search_text     *string
+	start_date      *string
+	end_date        *string
+	due_date        *string
+	start_at        *int64
+	addstart_at     *int64
+	end_at          *int64
+	addend_at       *int64
+	due_at          *int64
+	adddue_at       *int64
+	completed_at    *int64
+	addcompleted_at *int64
+	created_at      *int64
+	addcreated_at   *int64
+	updated_at      *int64
+	addupdated_at   *int64
+	version         *int64
+	addversion      *int64
+	clearedFields   map[string]struct{}
+	account         *string
+	clearedaccount  bool
+	done            bool
+	oldValue        func(context.Context) (*CalendarEntry, error)
+	predicates      []predicate.CalendarEntry
+}
+
+var _ ent.Mutation = (*CalendarEntryMutation)(nil)
+
+// calendarentryOption allows management of the mutation configuration using functional options.
+type calendarentryOption func(*CalendarEntryMutation)
+
+// newCalendarEntryMutation creates new mutation for the CalendarEntry entity.
+func newCalendarEntryMutation(c config, op Op, opts ...calendarentryOption) *CalendarEntryMutation {
+	m := &CalendarEntryMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeCalendarEntry,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withCalendarEntryID sets the ID field of the mutation.
+func withCalendarEntryID(id string) calendarentryOption {
+	return func(m *CalendarEntryMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *CalendarEntry
+		)
+		m.oldValue = func(ctx context.Context) (*CalendarEntry, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().CalendarEntry.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withCalendarEntry sets the old CalendarEntry of the mutation.
+func withCalendarEntry(node *CalendarEntry) calendarentryOption {
+	return func(m *CalendarEntryMutation) {
+		m.oldValue = func(context.Context) (*CalendarEntry, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m CalendarEntryMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m CalendarEntryMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of CalendarEntry entities.
+func (m *CalendarEntryMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *CalendarEntryMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *CalendarEntryMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().CalendarEntry.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetAccountID sets the "account_id" field.
+func (m *CalendarEntryMutation) SetAccountID(s string) {
+	m.account = &s
+}
+
+// AccountID returns the value of the "account_id" field in the mutation.
+func (m *CalendarEntryMutation) AccountID() (r string, exists bool) {
+	v := m.account
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAccountID returns the old "account_id" field's value of the CalendarEntry entity.
+// If the CalendarEntry object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CalendarEntryMutation) OldAccountID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAccountID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAccountID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAccountID: %w", err)
+	}
+	return oldValue.AccountID, nil
+}
+
+// ResetAccountID resets all changes to the "account_id" field.
+func (m *CalendarEntryMutation) ResetAccountID() {
+	m.account = nil
+}
+
+// SetKind sets the "kind" field.
+func (m *CalendarEntryMutation) SetKind(c calendarentry.Kind) {
+	m.kind = &c
+}
+
+// Kind returns the value of the "kind" field in the mutation.
+func (m *CalendarEntryMutation) Kind() (r calendarentry.Kind, exists bool) {
+	v := m.kind
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldKind returns the old "kind" field's value of the CalendarEntry entity.
+// If the CalendarEntry object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CalendarEntryMutation) OldKind(ctx context.Context) (v calendarentry.Kind, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldKind is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldKind requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldKind: %w", err)
+	}
+	return oldValue.Kind, nil
+}
+
+// ResetKind resets all changes to the "kind" field.
+func (m *CalendarEntryMutation) ResetKind() {
+	m.kind = nil
+}
+
+// SetTitle sets the "title" field.
+func (m *CalendarEntryMutation) SetTitle(s string) {
+	m.title = &s
+}
+
+// Title returns the value of the "title" field in the mutation.
+func (m *CalendarEntryMutation) Title() (r string, exists bool) {
+	v := m.title
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTitle returns the old "title" field's value of the CalendarEntry entity.
+// If the CalendarEntry object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CalendarEntryMutation) OldTitle(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTitle is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTitle requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTitle: %w", err)
+	}
+	return oldValue.Title, nil
+}
+
+// ResetTitle resets all changes to the "title" field.
+func (m *CalendarEntryMutation) ResetTitle() {
+	m.title = nil
+}
+
+// SetNotes sets the "notes" field.
+func (m *CalendarEntryMutation) SetNotes(s string) {
+	m.notes = &s
+}
+
+// Notes returns the value of the "notes" field in the mutation.
+func (m *CalendarEntryMutation) Notes() (r string, exists bool) {
+	v := m.notes
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldNotes returns the old "notes" field's value of the CalendarEntry entity.
+// If the CalendarEntry object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CalendarEntryMutation) OldNotes(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldNotes is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldNotes requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldNotes: %w", err)
+	}
+	return oldValue.Notes, nil
+}
+
+// ResetNotes resets all changes to the "notes" field.
+func (m *CalendarEntryMutation) ResetNotes() {
+	m.notes = nil
+}
+
+// SetLocation sets the "location" field.
+func (m *CalendarEntryMutation) SetLocation(s string) {
+	m.location = &s
+}
+
+// Location returns the value of the "location" field in the mutation.
+func (m *CalendarEntryMutation) Location() (r string, exists bool) {
+	v := m.location
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLocation returns the old "location" field's value of the CalendarEntry entity.
+// If the CalendarEntry object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CalendarEntryMutation) OldLocation(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLocation is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLocation requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLocation: %w", err)
+	}
+	return oldValue.Location, nil
+}
+
+// ResetLocation resets all changes to the "location" field.
+func (m *CalendarEntryMutation) ResetLocation() {
+	m.location = nil
+}
+
+// SetSearchText sets the "search_text" field.
+func (m *CalendarEntryMutation) SetSearchText(s string) {
+	m.search_text = &s
+}
+
+// SearchText returns the value of the "search_text" field in the mutation.
+func (m *CalendarEntryMutation) SearchText() (r string, exists bool) {
+	v := m.search_text
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSearchText returns the old "search_text" field's value of the CalendarEntry entity.
+// If the CalendarEntry object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CalendarEntryMutation) OldSearchText(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSearchText is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSearchText requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSearchText: %w", err)
+	}
+	return oldValue.SearchText, nil
+}
+
+// ResetSearchText resets all changes to the "search_text" field.
+func (m *CalendarEntryMutation) ResetSearchText() {
+	m.search_text = nil
+}
+
+// SetStartDate sets the "start_date" field.
+func (m *CalendarEntryMutation) SetStartDate(s string) {
+	m.start_date = &s
+}
+
+// StartDate returns the value of the "start_date" field in the mutation.
+func (m *CalendarEntryMutation) StartDate() (r string, exists bool) {
+	v := m.start_date
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStartDate returns the old "start_date" field's value of the CalendarEntry entity.
+// If the CalendarEntry object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CalendarEntryMutation) OldStartDate(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStartDate is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStartDate requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStartDate: %w", err)
+	}
+	return oldValue.StartDate, nil
+}
+
+// ResetStartDate resets all changes to the "start_date" field.
+func (m *CalendarEntryMutation) ResetStartDate() {
+	m.start_date = nil
+}
+
+// SetEndDate sets the "end_date" field.
+func (m *CalendarEntryMutation) SetEndDate(s string) {
+	m.end_date = &s
+}
+
+// EndDate returns the value of the "end_date" field in the mutation.
+func (m *CalendarEntryMutation) EndDate() (r string, exists bool) {
+	v := m.end_date
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldEndDate returns the old "end_date" field's value of the CalendarEntry entity.
+// If the CalendarEntry object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CalendarEntryMutation) OldEndDate(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldEndDate is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldEndDate requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldEndDate: %w", err)
+	}
+	return oldValue.EndDate, nil
+}
+
+// ResetEndDate resets all changes to the "end_date" field.
+func (m *CalendarEntryMutation) ResetEndDate() {
+	m.end_date = nil
+}
+
+// SetDueDate sets the "due_date" field.
+func (m *CalendarEntryMutation) SetDueDate(s string) {
+	m.due_date = &s
+}
+
+// DueDate returns the value of the "due_date" field in the mutation.
+func (m *CalendarEntryMutation) DueDate() (r string, exists bool) {
+	v := m.due_date
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDueDate returns the old "due_date" field's value of the CalendarEntry entity.
+// If the CalendarEntry object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CalendarEntryMutation) OldDueDate(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDueDate is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDueDate requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDueDate: %w", err)
+	}
+	return oldValue.DueDate, nil
+}
+
+// ResetDueDate resets all changes to the "due_date" field.
+func (m *CalendarEntryMutation) ResetDueDate() {
+	m.due_date = nil
+}
+
+// SetStartAt sets the "start_at" field.
+func (m *CalendarEntryMutation) SetStartAt(i int64) {
+	m.start_at = &i
+	m.addstart_at = nil
+}
+
+// StartAt returns the value of the "start_at" field in the mutation.
+func (m *CalendarEntryMutation) StartAt() (r int64, exists bool) {
+	v := m.start_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStartAt returns the old "start_at" field's value of the CalendarEntry entity.
+// If the CalendarEntry object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CalendarEntryMutation) OldStartAt(ctx context.Context) (v *int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStartAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStartAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStartAt: %w", err)
+	}
+	return oldValue.StartAt, nil
+}
+
+// AddStartAt adds i to the "start_at" field.
+func (m *CalendarEntryMutation) AddStartAt(i int64) {
+	if m.addstart_at != nil {
+		*m.addstart_at += i
+	} else {
+		m.addstart_at = &i
+	}
+}
+
+// AddedStartAt returns the value that was added to the "start_at" field in this mutation.
+func (m *CalendarEntryMutation) AddedStartAt() (r int64, exists bool) {
+	v := m.addstart_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearStartAt clears the value of the "start_at" field.
+func (m *CalendarEntryMutation) ClearStartAt() {
+	m.start_at = nil
+	m.addstart_at = nil
+	m.clearedFields[calendarentry.FieldStartAt] = struct{}{}
+}
+
+// StartAtCleared returns if the "start_at" field was cleared in this mutation.
+func (m *CalendarEntryMutation) StartAtCleared() bool {
+	_, ok := m.clearedFields[calendarentry.FieldStartAt]
+	return ok
+}
+
+// ResetStartAt resets all changes to the "start_at" field.
+func (m *CalendarEntryMutation) ResetStartAt() {
+	m.start_at = nil
+	m.addstart_at = nil
+	delete(m.clearedFields, calendarentry.FieldStartAt)
+}
+
+// SetEndAt sets the "end_at" field.
+func (m *CalendarEntryMutation) SetEndAt(i int64) {
+	m.end_at = &i
+	m.addend_at = nil
+}
+
+// EndAt returns the value of the "end_at" field in the mutation.
+func (m *CalendarEntryMutation) EndAt() (r int64, exists bool) {
+	v := m.end_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldEndAt returns the old "end_at" field's value of the CalendarEntry entity.
+// If the CalendarEntry object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CalendarEntryMutation) OldEndAt(ctx context.Context) (v *int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldEndAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldEndAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldEndAt: %w", err)
+	}
+	return oldValue.EndAt, nil
+}
+
+// AddEndAt adds i to the "end_at" field.
+func (m *CalendarEntryMutation) AddEndAt(i int64) {
+	if m.addend_at != nil {
+		*m.addend_at += i
+	} else {
+		m.addend_at = &i
+	}
+}
+
+// AddedEndAt returns the value that was added to the "end_at" field in this mutation.
+func (m *CalendarEntryMutation) AddedEndAt() (r int64, exists bool) {
+	v := m.addend_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearEndAt clears the value of the "end_at" field.
+func (m *CalendarEntryMutation) ClearEndAt() {
+	m.end_at = nil
+	m.addend_at = nil
+	m.clearedFields[calendarentry.FieldEndAt] = struct{}{}
+}
+
+// EndAtCleared returns if the "end_at" field was cleared in this mutation.
+func (m *CalendarEntryMutation) EndAtCleared() bool {
+	_, ok := m.clearedFields[calendarentry.FieldEndAt]
+	return ok
+}
+
+// ResetEndAt resets all changes to the "end_at" field.
+func (m *CalendarEntryMutation) ResetEndAt() {
+	m.end_at = nil
+	m.addend_at = nil
+	delete(m.clearedFields, calendarentry.FieldEndAt)
+}
+
+// SetDueAt sets the "due_at" field.
+func (m *CalendarEntryMutation) SetDueAt(i int64) {
+	m.due_at = &i
+	m.adddue_at = nil
+}
+
+// DueAt returns the value of the "due_at" field in the mutation.
+func (m *CalendarEntryMutation) DueAt() (r int64, exists bool) {
+	v := m.due_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDueAt returns the old "due_at" field's value of the CalendarEntry entity.
+// If the CalendarEntry object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CalendarEntryMutation) OldDueAt(ctx context.Context) (v *int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDueAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDueAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDueAt: %w", err)
+	}
+	return oldValue.DueAt, nil
+}
+
+// AddDueAt adds i to the "due_at" field.
+func (m *CalendarEntryMutation) AddDueAt(i int64) {
+	if m.adddue_at != nil {
+		*m.adddue_at += i
+	} else {
+		m.adddue_at = &i
+	}
+}
+
+// AddedDueAt returns the value that was added to the "due_at" field in this mutation.
+func (m *CalendarEntryMutation) AddedDueAt() (r int64, exists bool) {
+	v := m.adddue_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearDueAt clears the value of the "due_at" field.
+func (m *CalendarEntryMutation) ClearDueAt() {
+	m.due_at = nil
+	m.adddue_at = nil
+	m.clearedFields[calendarentry.FieldDueAt] = struct{}{}
+}
+
+// DueAtCleared returns if the "due_at" field was cleared in this mutation.
+func (m *CalendarEntryMutation) DueAtCleared() bool {
+	_, ok := m.clearedFields[calendarentry.FieldDueAt]
+	return ok
+}
+
+// ResetDueAt resets all changes to the "due_at" field.
+func (m *CalendarEntryMutation) ResetDueAt() {
+	m.due_at = nil
+	m.adddue_at = nil
+	delete(m.clearedFields, calendarentry.FieldDueAt)
+}
+
+// SetCompletedAt sets the "completed_at" field.
+func (m *CalendarEntryMutation) SetCompletedAt(i int64) {
+	m.completed_at = &i
+	m.addcompleted_at = nil
+}
+
+// CompletedAt returns the value of the "completed_at" field in the mutation.
+func (m *CalendarEntryMutation) CompletedAt() (r int64, exists bool) {
+	v := m.completed_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCompletedAt returns the old "completed_at" field's value of the CalendarEntry entity.
+// If the CalendarEntry object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CalendarEntryMutation) OldCompletedAt(ctx context.Context) (v *int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCompletedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCompletedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCompletedAt: %w", err)
+	}
+	return oldValue.CompletedAt, nil
+}
+
+// AddCompletedAt adds i to the "completed_at" field.
+func (m *CalendarEntryMutation) AddCompletedAt(i int64) {
+	if m.addcompleted_at != nil {
+		*m.addcompleted_at += i
+	} else {
+		m.addcompleted_at = &i
+	}
+}
+
+// AddedCompletedAt returns the value that was added to the "completed_at" field in this mutation.
+func (m *CalendarEntryMutation) AddedCompletedAt() (r int64, exists bool) {
+	v := m.addcompleted_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearCompletedAt clears the value of the "completed_at" field.
+func (m *CalendarEntryMutation) ClearCompletedAt() {
+	m.completed_at = nil
+	m.addcompleted_at = nil
+	m.clearedFields[calendarentry.FieldCompletedAt] = struct{}{}
+}
+
+// CompletedAtCleared returns if the "completed_at" field was cleared in this mutation.
+func (m *CalendarEntryMutation) CompletedAtCleared() bool {
+	_, ok := m.clearedFields[calendarentry.FieldCompletedAt]
+	return ok
+}
+
+// ResetCompletedAt resets all changes to the "completed_at" field.
+func (m *CalendarEntryMutation) ResetCompletedAt() {
+	m.completed_at = nil
+	m.addcompleted_at = nil
+	delete(m.clearedFields, calendarentry.FieldCompletedAt)
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *CalendarEntryMutation) SetCreatedAt(i int64) {
+	m.created_at = &i
+	m.addcreated_at = nil
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *CalendarEntryMutation) CreatedAt() (r int64, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the CalendarEntry entity.
+// If the CalendarEntry object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CalendarEntryMutation) OldCreatedAt(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// AddCreatedAt adds i to the "created_at" field.
+func (m *CalendarEntryMutation) AddCreatedAt(i int64) {
+	if m.addcreated_at != nil {
+		*m.addcreated_at += i
+	} else {
+		m.addcreated_at = &i
+	}
+}
+
+// AddedCreatedAt returns the value that was added to the "created_at" field in this mutation.
+func (m *CalendarEntryMutation) AddedCreatedAt() (r int64, exists bool) {
+	v := m.addcreated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *CalendarEntryMutation) ResetCreatedAt() {
+	m.created_at = nil
+	m.addcreated_at = nil
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (m *CalendarEntryMutation) SetUpdatedAt(i int64) {
+	m.updated_at = &i
+	m.addupdated_at = nil
+}
+
+// UpdatedAt returns the value of the "updated_at" field in the mutation.
+func (m *CalendarEntryMutation) UpdatedAt() (r int64, exists bool) {
+	v := m.updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedAt returns the old "updated_at" field's value of the CalendarEntry entity.
+// If the CalendarEntry object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CalendarEntryMutation) OldUpdatedAt(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
+	}
+	return oldValue.UpdatedAt, nil
+}
+
+// AddUpdatedAt adds i to the "updated_at" field.
+func (m *CalendarEntryMutation) AddUpdatedAt(i int64) {
+	if m.addupdated_at != nil {
+		*m.addupdated_at += i
+	} else {
+		m.addupdated_at = &i
+	}
+}
+
+// AddedUpdatedAt returns the value that was added to the "updated_at" field in this mutation.
+func (m *CalendarEntryMutation) AddedUpdatedAt() (r int64, exists bool) {
+	v := m.addupdated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetUpdatedAt resets all changes to the "updated_at" field.
+func (m *CalendarEntryMutation) ResetUpdatedAt() {
+	m.updated_at = nil
+	m.addupdated_at = nil
+}
+
+// SetVersion sets the "version" field.
+func (m *CalendarEntryMutation) SetVersion(i int64) {
+	m.version = &i
+	m.addversion = nil
+}
+
+// Version returns the value of the "version" field in the mutation.
+func (m *CalendarEntryMutation) Version() (r int64, exists bool) {
+	v := m.version
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldVersion returns the old "version" field's value of the CalendarEntry entity.
+// If the CalendarEntry object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CalendarEntryMutation) OldVersion(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldVersion is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldVersion requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldVersion: %w", err)
+	}
+	return oldValue.Version, nil
+}
+
+// AddVersion adds i to the "version" field.
+func (m *CalendarEntryMutation) AddVersion(i int64) {
+	if m.addversion != nil {
+		*m.addversion += i
+	} else {
+		m.addversion = &i
+	}
+}
+
+// AddedVersion returns the value that was added to the "version" field in this mutation.
+func (m *CalendarEntryMutation) AddedVersion() (r int64, exists bool) {
+	v := m.addversion
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetVersion resets all changes to the "version" field.
+func (m *CalendarEntryMutation) ResetVersion() {
+	m.version = nil
+	m.addversion = nil
+}
+
+// ClearAccount clears the "account" edge to the Account entity.
+func (m *CalendarEntryMutation) ClearAccount() {
+	m.clearedaccount = true
+	m.clearedFields[calendarentry.FieldAccountID] = struct{}{}
+}
+
+// AccountCleared reports if the "account" edge to the Account entity was cleared.
+func (m *CalendarEntryMutation) AccountCleared() bool {
+	return m.clearedaccount
+}
+
+// AccountIDs returns the "account" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// AccountID instead. It exists only for internal usage by the builders.
+func (m *CalendarEntryMutation) AccountIDs() (ids []string) {
+	if id := m.account; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetAccount resets all changes to the "account" edge.
+func (m *CalendarEntryMutation) ResetAccount() {
+	m.account = nil
+	m.clearedaccount = false
+}
+
+// Where appends a list predicates to the CalendarEntryMutation builder.
+func (m *CalendarEntryMutation) Where(ps ...predicate.CalendarEntry) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the CalendarEntryMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *CalendarEntryMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.CalendarEntry, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *CalendarEntryMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *CalendarEntryMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (CalendarEntry).
+func (m *CalendarEntryMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *CalendarEntryMutation) Fields() []string {
+	fields := make([]string, 0, 16)
+	if m.account != nil {
+		fields = append(fields, calendarentry.FieldAccountID)
+	}
+	if m.kind != nil {
+		fields = append(fields, calendarentry.FieldKind)
+	}
+	if m.title != nil {
+		fields = append(fields, calendarentry.FieldTitle)
+	}
+	if m.notes != nil {
+		fields = append(fields, calendarentry.FieldNotes)
+	}
+	if m.location != nil {
+		fields = append(fields, calendarentry.FieldLocation)
+	}
+	if m.search_text != nil {
+		fields = append(fields, calendarentry.FieldSearchText)
+	}
+	if m.start_date != nil {
+		fields = append(fields, calendarentry.FieldStartDate)
+	}
+	if m.end_date != nil {
+		fields = append(fields, calendarentry.FieldEndDate)
+	}
+	if m.due_date != nil {
+		fields = append(fields, calendarentry.FieldDueDate)
+	}
+	if m.start_at != nil {
+		fields = append(fields, calendarentry.FieldStartAt)
+	}
+	if m.end_at != nil {
+		fields = append(fields, calendarentry.FieldEndAt)
+	}
+	if m.due_at != nil {
+		fields = append(fields, calendarentry.FieldDueAt)
+	}
+	if m.completed_at != nil {
+		fields = append(fields, calendarentry.FieldCompletedAt)
+	}
+	if m.created_at != nil {
+		fields = append(fields, calendarentry.FieldCreatedAt)
+	}
+	if m.updated_at != nil {
+		fields = append(fields, calendarentry.FieldUpdatedAt)
+	}
+	if m.version != nil {
+		fields = append(fields, calendarentry.FieldVersion)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *CalendarEntryMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case calendarentry.FieldAccountID:
+		return m.AccountID()
+	case calendarentry.FieldKind:
+		return m.Kind()
+	case calendarentry.FieldTitle:
+		return m.Title()
+	case calendarentry.FieldNotes:
+		return m.Notes()
+	case calendarentry.FieldLocation:
+		return m.Location()
+	case calendarentry.FieldSearchText:
+		return m.SearchText()
+	case calendarentry.FieldStartDate:
+		return m.StartDate()
+	case calendarentry.FieldEndDate:
+		return m.EndDate()
+	case calendarentry.FieldDueDate:
+		return m.DueDate()
+	case calendarentry.FieldStartAt:
+		return m.StartAt()
+	case calendarentry.FieldEndAt:
+		return m.EndAt()
+	case calendarentry.FieldDueAt:
+		return m.DueAt()
+	case calendarentry.FieldCompletedAt:
+		return m.CompletedAt()
+	case calendarentry.FieldCreatedAt:
+		return m.CreatedAt()
+	case calendarentry.FieldUpdatedAt:
+		return m.UpdatedAt()
+	case calendarentry.FieldVersion:
+		return m.Version()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *CalendarEntryMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case calendarentry.FieldAccountID:
+		return m.OldAccountID(ctx)
+	case calendarentry.FieldKind:
+		return m.OldKind(ctx)
+	case calendarentry.FieldTitle:
+		return m.OldTitle(ctx)
+	case calendarentry.FieldNotes:
+		return m.OldNotes(ctx)
+	case calendarentry.FieldLocation:
+		return m.OldLocation(ctx)
+	case calendarentry.FieldSearchText:
+		return m.OldSearchText(ctx)
+	case calendarentry.FieldStartDate:
+		return m.OldStartDate(ctx)
+	case calendarentry.FieldEndDate:
+		return m.OldEndDate(ctx)
+	case calendarentry.FieldDueDate:
+		return m.OldDueDate(ctx)
+	case calendarentry.FieldStartAt:
+		return m.OldStartAt(ctx)
+	case calendarentry.FieldEndAt:
+		return m.OldEndAt(ctx)
+	case calendarentry.FieldDueAt:
+		return m.OldDueAt(ctx)
+	case calendarentry.FieldCompletedAt:
+		return m.OldCompletedAt(ctx)
+	case calendarentry.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case calendarentry.FieldUpdatedAt:
+		return m.OldUpdatedAt(ctx)
+	case calendarentry.FieldVersion:
+		return m.OldVersion(ctx)
+	}
+	return nil, fmt.Errorf("unknown CalendarEntry field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *CalendarEntryMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case calendarentry.FieldAccountID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAccountID(v)
+		return nil
+	case calendarentry.FieldKind:
+		v, ok := value.(calendarentry.Kind)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetKind(v)
+		return nil
+	case calendarentry.FieldTitle:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTitle(v)
+		return nil
+	case calendarentry.FieldNotes:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetNotes(v)
+		return nil
+	case calendarentry.FieldLocation:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLocation(v)
+		return nil
+	case calendarentry.FieldSearchText:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSearchText(v)
+		return nil
+	case calendarentry.FieldStartDate:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStartDate(v)
+		return nil
+	case calendarentry.FieldEndDate:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetEndDate(v)
+		return nil
+	case calendarentry.FieldDueDate:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDueDate(v)
+		return nil
+	case calendarentry.FieldStartAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStartAt(v)
+		return nil
+	case calendarentry.FieldEndAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetEndAt(v)
+		return nil
+	case calendarentry.FieldDueAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDueAt(v)
+		return nil
+	case calendarentry.FieldCompletedAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCompletedAt(v)
+		return nil
+	case calendarentry.FieldCreatedAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case calendarentry.FieldUpdatedAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedAt(v)
+		return nil
+	case calendarentry.FieldVersion:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetVersion(v)
+		return nil
+	}
+	return fmt.Errorf("unknown CalendarEntry field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *CalendarEntryMutation) AddedFields() []string {
+	var fields []string
+	if m.addstart_at != nil {
+		fields = append(fields, calendarentry.FieldStartAt)
+	}
+	if m.addend_at != nil {
+		fields = append(fields, calendarentry.FieldEndAt)
+	}
+	if m.adddue_at != nil {
+		fields = append(fields, calendarentry.FieldDueAt)
+	}
+	if m.addcompleted_at != nil {
+		fields = append(fields, calendarentry.FieldCompletedAt)
+	}
+	if m.addcreated_at != nil {
+		fields = append(fields, calendarentry.FieldCreatedAt)
+	}
+	if m.addupdated_at != nil {
+		fields = append(fields, calendarentry.FieldUpdatedAt)
+	}
+	if m.addversion != nil {
+		fields = append(fields, calendarentry.FieldVersion)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *CalendarEntryMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case calendarentry.FieldStartAt:
+		return m.AddedStartAt()
+	case calendarentry.FieldEndAt:
+		return m.AddedEndAt()
+	case calendarentry.FieldDueAt:
+		return m.AddedDueAt()
+	case calendarentry.FieldCompletedAt:
+		return m.AddedCompletedAt()
+	case calendarentry.FieldCreatedAt:
+		return m.AddedCreatedAt()
+	case calendarentry.FieldUpdatedAt:
+		return m.AddedUpdatedAt()
+	case calendarentry.FieldVersion:
+		return m.AddedVersion()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *CalendarEntryMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case calendarentry.FieldStartAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddStartAt(v)
+		return nil
+	case calendarentry.FieldEndAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddEndAt(v)
+		return nil
+	case calendarentry.FieldDueAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddDueAt(v)
+		return nil
+	case calendarentry.FieldCompletedAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddCompletedAt(v)
+		return nil
+	case calendarentry.FieldCreatedAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddCreatedAt(v)
+		return nil
+	case calendarentry.FieldUpdatedAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddUpdatedAt(v)
+		return nil
+	case calendarentry.FieldVersion:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddVersion(v)
+		return nil
+	}
+	return fmt.Errorf("unknown CalendarEntry numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *CalendarEntryMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(calendarentry.FieldStartAt) {
+		fields = append(fields, calendarentry.FieldStartAt)
+	}
+	if m.FieldCleared(calendarentry.FieldEndAt) {
+		fields = append(fields, calendarentry.FieldEndAt)
+	}
+	if m.FieldCleared(calendarentry.FieldDueAt) {
+		fields = append(fields, calendarentry.FieldDueAt)
+	}
+	if m.FieldCleared(calendarentry.FieldCompletedAt) {
+		fields = append(fields, calendarentry.FieldCompletedAt)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *CalendarEntryMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *CalendarEntryMutation) ClearField(name string) error {
+	switch name {
+	case calendarentry.FieldStartAt:
+		m.ClearStartAt()
+		return nil
+	case calendarentry.FieldEndAt:
+		m.ClearEndAt()
+		return nil
+	case calendarentry.FieldDueAt:
+		m.ClearDueAt()
+		return nil
+	case calendarentry.FieldCompletedAt:
+		m.ClearCompletedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown CalendarEntry nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *CalendarEntryMutation) ResetField(name string) error {
+	switch name {
+	case calendarentry.FieldAccountID:
+		m.ResetAccountID()
+		return nil
+	case calendarentry.FieldKind:
+		m.ResetKind()
+		return nil
+	case calendarentry.FieldTitle:
+		m.ResetTitle()
+		return nil
+	case calendarentry.FieldNotes:
+		m.ResetNotes()
+		return nil
+	case calendarentry.FieldLocation:
+		m.ResetLocation()
+		return nil
+	case calendarentry.FieldSearchText:
+		m.ResetSearchText()
+		return nil
+	case calendarentry.FieldStartDate:
+		m.ResetStartDate()
+		return nil
+	case calendarentry.FieldEndDate:
+		m.ResetEndDate()
+		return nil
+	case calendarentry.FieldDueDate:
+		m.ResetDueDate()
+		return nil
+	case calendarentry.FieldStartAt:
+		m.ResetStartAt()
+		return nil
+	case calendarentry.FieldEndAt:
+		m.ResetEndAt()
+		return nil
+	case calendarentry.FieldDueAt:
+		m.ResetDueAt()
+		return nil
+	case calendarentry.FieldCompletedAt:
+		m.ResetCompletedAt()
+		return nil
+	case calendarentry.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case calendarentry.FieldUpdatedAt:
+		m.ResetUpdatedAt()
+		return nil
+	case calendarentry.FieldVersion:
+		m.ResetVersion()
+		return nil
+	}
+	return fmt.Errorf("unknown CalendarEntry field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *CalendarEntryMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.account != nil {
+		edges = append(edges, calendarentry.EdgeAccount)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *CalendarEntryMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case calendarentry.EdgeAccount:
+		if id := m.account; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *CalendarEntryMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *CalendarEntryMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *CalendarEntryMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.clearedaccount {
+		edges = append(edges, calendarentry.EdgeAccount)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *CalendarEntryMutation) EdgeCleared(name string) bool {
+	switch name {
+	case calendarentry.EdgeAccount:
+		return m.clearedaccount
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *CalendarEntryMutation) ClearEdge(name string) error {
+	switch name {
+	case calendarentry.EdgeAccount:
+		m.ClearAccount()
+		return nil
+	}
+	return fmt.Errorf("unknown CalendarEntry unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *CalendarEntryMutation) ResetEdge(name string) error {
+	switch name {
+	case calendarentry.EdgeAccount:
+		m.ResetAccount()
+		return nil
+	}
+	return fmt.Errorf("unknown CalendarEntry edge %s", name)
+}
+
+// CalendarOperationMutation represents an operation that mutates the CalendarOperation nodes in the graph.
+type CalendarOperationMutation struct {
+	config
+	op               Op
+	typ              string
+	id               *int
+	operation_id     *string
+	request_hash     *[]byte
+	entry_id         *string
+	entry_version    *int64
+	addentry_version *int64
+	clearedFields    map[string]struct{}
+	account          *string
+	clearedaccount   bool
+	done             bool
+	oldValue         func(context.Context) (*CalendarOperation, error)
+	predicates       []predicate.CalendarOperation
+}
+
+var _ ent.Mutation = (*CalendarOperationMutation)(nil)
+
+// calendaroperationOption allows management of the mutation configuration using functional options.
+type calendaroperationOption func(*CalendarOperationMutation)
+
+// newCalendarOperationMutation creates new mutation for the CalendarOperation entity.
+func newCalendarOperationMutation(c config, op Op, opts ...calendaroperationOption) *CalendarOperationMutation {
+	m := &CalendarOperationMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeCalendarOperation,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withCalendarOperationID sets the ID field of the mutation.
+func withCalendarOperationID(id int) calendaroperationOption {
+	return func(m *CalendarOperationMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *CalendarOperation
+		)
+		m.oldValue = func(ctx context.Context) (*CalendarOperation, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().CalendarOperation.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withCalendarOperation sets the old CalendarOperation of the mutation.
+func withCalendarOperation(node *CalendarOperation) calendaroperationOption {
+	return func(m *CalendarOperationMutation) {
+		m.oldValue = func(context.Context) (*CalendarOperation, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m CalendarOperationMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m CalendarOperationMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *CalendarOperationMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *CalendarOperationMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().CalendarOperation.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetAccountID sets the "account_id" field.
+func (m *CalendarOperationMutation) SetAccountID(s string) {
+	m.account = &s
+}
+
+// AccountID returns the value of the "account_id" field in the mutation.
+func (m *CalendarOperationMutation) AccountID() (r string, exists bool) {
+	v := m.account
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAccountID returns the old "account_id" field's value of the CalendarOperation entity.
+// If the CalendarOperation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CalendarOperationMutation) OldAccountID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAccountID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAccountID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAccountID: %w", err)
+	}
+	return oldValue.AccountID, nil
+}
+
+// ResetAccountID resets all changes to the "account_id" field.
+func (m *CalendarOperationMutation) ResetAccountID() {
+	m.account = nil
+}
+
+// SetOperationID sets the "operation_id" field.
+func (m *CalendarOperationMutation) SetOperationID(s string) {
+	m.operation_id = &s
+}
+
+// OperationID returns the value of the "operation_id" field in the mutation.
+func (m *CalendarOperationMutation) OperationID() (r string, exists bool) {
+	v := m.operation_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOperationID returns the old "operation_id" field's value of the CalendarOperation entity.
+// If the CalendarOperation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CalendarOperationMutation) OldOperationID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOperationID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOperationID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOperationID: %w", err)
+	}
+	return oldValue.OperationID, nil
+}
+
+// ResetOperationID resets all changes to the "operation_id" field.
+func (m *CalendarOperationMutation) ResetOperationID() {
+	m.operation_id = nil
+}
+
+// SetRequestHash sets the "request_hash" field.
+func (m *CalendarOperationMutation) SetRequestHash(b []byte) {
+	m.request_hash = &b
+}
+
+// RequestHash returns the value of the "request_hash" field in the mutation.
+func (m *CalendarOperationMutation) RequestHash() (r []byte, exists bool) {
+	v := m.request_hash
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRequestHash returns the old "request_hash" field's value of the CalendarOperation entity.
+// If the CalendarOperation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CalendarOperationMutation) OldRequestHash(ctx context.Context) (v []byte, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRequestHash is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRequestHash requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRequestHash: %w", err)
+	}
+	return oldValue.RequestHash, nil
+}
+
+// ResetRequestHash resets all changes to the "request_hash" field.
+func (m *CalendarOperationMutation) ResetRequestHash() {
+	m.request_hash = nil
+}
+
+// SetEntryID sets the "entry_id" field.
+func (m *CalendarOperationMutation) SetEntryID(s string) {
+	m.entry_id = &s
+}
+
+// EntryID returns the value of the "entry_id" field in the mutation.
+func (m *CalendarOperationMutation) EntryID() (r string, exists bool) {
+	v := m.entry_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldEntryID returns the old "entry_id" field's value of the CalendarOperation entity.
+// If the CalendarOperation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CalendarOperationMutation) OldEntryID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldEntryID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldEntryID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldEntryID: %w", err)
+	}
+	return oldValue.EntryID, nil
+}
+
+// ResetEntryID resets all changes to the "entry_id" field.
+func (m *CalendarOperationMutation) ResetEntryID() {
+	m.entry_id = nil
+}
+
+// SetEntryVersion sets the "entry_version" field.
+func (m *CalendarOperationMutation) SetEntryVersion(i int64) {
+	m.entry_version = &i
+	m.addentry_version = nil
+}
+
+// EntryVersion returns the value of the "entry_version" field in the mutation.
+func (m *CalendarOperationMutation) EntryVersion() (r int64, exists bool) {
+	v := m.entry_version
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldEntryVersion returns the old "entry_version" field's value of the CalendarOperation entity.
+// If the CalendarOperation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CalendarOperationMutation) OldEntryVersion(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldEntryVersion is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldEntryVersion requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldEntryVersion: %w", err)
+	}
+	return oldValue.EntryVersion, nil
+}
+
+// AddEntryVersion adds i to the "entry_version" field.
+func (m *CalendarOperationMutation) AddEntryVersion(i int64) {
+	if m.addentry_version != nil {
+		*m.addentry_version += i
+	} else {
+		m.addentry_version = &i
+	}
+}
+
+// AddedEntryVersion returns the value that was added to the "entry_version" field in this mutation.
+func (m *CalendarOperationMutation) AddedEntryVersion() (r int64, exists bool) {
+	v := m.addentry_version
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetEntryVersion resets all changes to the "entry_version" field.
+func (m *CalendarOperationMutation) ResetEntryVersion() {
+	m.entry_version = nil
+	m.addentry_version = nil
+}
+
+// ClearAccount clears the "account" edge to the Account entity.
+func (m *CalendarOperationMutation) ClearAccount() {
+	m.clearedaccount = true
+	m.clearedFields[calendaroperation.FieldAccountID] = struct{}{}
+}
+
+// AccountCleared reports if the "account" edge to the Account entity was cleared.
+func (m *CalendarOperationMutation) AccountCleared() bool {
+	return m.clearedaccount
+}
+
+// AccountIDs returns the "account" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// AccountID instead. It exists only for internal usage by the builders.
+func (m *CalendarOperationMutation) AccountIDs() (ids []string) {
+	if id := m.account; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetAccount resets all changes to the "account" edge.
+func (m *CalendarOperationMutation) ResetAccount() {
+	m.account = nil
+	m.clearedaccount = false
+}
+
+// Where appends a list predicates to the CalendarOperationMutation builder.
+func (m *CalendarOperationMutation) Where(ps ...predicate.CalendarOperation) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the CalendarOperationMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *CalendarOperationMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.CalendarOperation, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *CalendarOperationMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *CalendarOperationMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (CalendarOperation).
+func (m *CalendarOperationMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *CalendarOperationMutation) Fields() []string {
+	fields := make([]string, 0, 5)
+	if m.account != nil {
+		fields = append(fields, calendaroperation.FieldAccountID)
+	}
+	if m.operation_id != nil {
+		fields = append(fields, calendaroperation.FieldOperationID)
+	}
+	if m.request_hash != nil {
+		fields = append(fields, calendaroperation.FieldRequestHash)
+	}
+	if m.entry_id != nil {
+		fields = append(fields, calendaroperation.FieldEntryID)
+	}
+	if m.entry_version != nil {
+		fields = append(fields, calendaroperation.FieldEntryVersion)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *CalendarOperationMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case calendaroperation.FieldAccountID:
+		return m.AccountID()
+	case calendaroperation.FieldOperationID:
+		return m.OperationID()
+	case calendaroperation.FieldRequestHash:
+		return m.RequestHash()
+	case calendaroperation.FieldEntryID:
+		return m.EntryID()
+	case calendaroperation.FieldEntryVersion:
+		return m.EntryVersion()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *CalendarOperationMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case calendaroperation.FieldAccountID:
+		return m.OldAccountID(ctx)
+	case calendaroperation.FieldOperationID:
+		return m.OldOperationID(ctx)
+	case calendaroperation.FieldRequestHash:
+		return m.OldRequestHash(ctx)
+	case calendaroperation.FieldEntryID:
+		return m.OldEntryID(ctx)
+	case calendaroperation.FieldEntryVersion:
+		return m.OldEntryVersion(ctx)
+	}
+	return nil, fmt.Errorf("unknown CalendarOperation field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *CalendarOperationMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case calendaroperation.FieldAccountID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAccountID(v)
+		return nil
+	case calendaroperation.FieldOperationID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOperationID(v)
+		return nil
+	case calendaroperation.FieldRequestHash:
+		v, ok := value.([]byte)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRequestHash(v)
+		return nil
+	case calendaroperation.FieldEntryID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetEntryID(v)
+		return nil
+	case calendaroperation.FieldEntryVersion:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetEntryVersion(v)
+		return nil
+	}
+	return fmt.Errorf("unknown CalendarOperation field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *CalendarOperationMutation) AddedFields() []string {
+	var fields []string
+	if m.addentry_version != nil {
+		fields = append(fields, calendaroperation.FieldEntryVersion)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *CalendarOperationMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case calendaroperation.FieldEntryVersion:
+		return m.AddedEntryVersion()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *CalendarOperationMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case calendaroperation.FieldEntryVersion:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddEntryVersion(v)
+		return nil
+	}
+	return fmt.Errorf("unknown CalendarOperation numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *CalendarOperationMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *CalendarOperationMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *CalendarOperationMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown CalendarOperation nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *CalendarOperationMutation) ResetField(name string) error {
+	switch name {
+	case calendaroperation.FieldAccountID:
+		m.ResetAccountID()
+		return nil
+	case calendaroperation.FieldOperationID:
+		m.ResetOperationID()
+		return nil
+	case calendaroperation.FieldRequestHash:
+		m.ResetRequestHash()
+		return nil
+	case calendaroperation.FieldEntryID:
+		m.ResetEntryID()
+		return nil
+	case calendaroperation.FieldEntryVersion:
+		m.ResetEntryVersion()
+		return nil
+	}
+	return fmt.Errorf("unknown CalendarOperation field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *CalendarOperationMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.account != nil {
+		edges = append(edges, calendaroperation.EdgeAccount)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *CalendarOperationMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case calendaroperation.EdgeAccount:
+		if id := m.account; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *CalendarOperationMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *CalendarOperationMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *CalendarOperationMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.clearedaccount {
+		edges = append(edges, calendaroperation.EdgeAccount)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *CalendarOperationMutation) EdgeCleared(name string) bool {
+	switch name {
+	case calendaroperation.EdgeAccount:
+		return m.clearedaccount
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *CalendarOperationMutation) ClearEdge(name string) error {
+	switch name {
+	case calendaroperation.EdgeAccount:
+		m.ClearAccount()
+		return nil
+	}
+	return fmt.Errorf("unknown CalendarOperation unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *CalendarOperationMutation) ResetEdge(name string) error {
+	switch name {
+	case calendaroperation.EdgeAccount:
+		m.ResetAccount()
+		return nil
+	}
+	return fmt.Errorf("unknown CalendarOperation edge %s", name)
 }
 
 // ChannelBindingMutation represents an operation that mutates the ChannelBinding nodes in the graph.

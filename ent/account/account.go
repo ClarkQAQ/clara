@@ -46,6 +46,10 @@ const (
 	EdgeBillingReservations = "billing_reservations"
 	// EdgeBillingSubscriptions holds the string denoting the billing_subscriptions edge name in mutations.
 	EdgeBillingSubscriptions = "billing_subscriptions"
+	// EdgeCalendarEntries holds the string denoting the calendar_entries edge name in mutations.
+	EdgeCalendarEntries = "calendar_entries"
+	// EdgeCalendarOperations holds the string denoting the calendar_operations edge name in mutations.
+	EdgeCalendarOperations = "calendar_operations"
 	// EdgeChannelBindings holds the string denoting the channel_bindings edge name in mutations.
 	EdgeChannelBindings = "channel_bindings"
 	// EdgeChannelPairings holds the string denoting the channel_pairings edge name in mutations.
@@ -154,6 +158,20 @@ const (
 	BillingSubscriptionsInverseTable = "billing_subscriptions"
 	// BillingSubscriptionsColumn is the table column denoting the billing_subscriptions relation/edge.
 	BillingSubscriptionsColumn = "account_id"
+	// CalendarEntriesTable is the table that holds the calendar_entries relation/edge.
+	CalendarEntriesTable = "calendar_entries"
+	// CalendarEntriesInverseTable is the table name for the CalendarEntry entity.
+	// It exists in this package in order to avoid circular dependency with the "calendarentry" package.
+	CalendarEntriesInverseTable = "calendar_entries"
+	// CalendarEntriesColumn is the table column denoting the calendar_entries relation/edge.
+	CalendarEntriesColumn = "account_id"
+	// CalendarOperationsTable is the table that holds the calendar_operations relation/edge.
+	CalendarOperationsTable = "calendar_operations"
+	// CalendarOperationsInverseTable is the table name for the CalendarOperation entity.
+	// It exists in this package in order to avoid circular dependency with the "calendaroperation" package.
+	CalendarOperationsInverseTable = "calendar_operations"
+	// CalendarOperationsColumn is the table column denoting the calendar_operations relation/edge.
+	CalendarOperationsColumn = "account_id"
 	// ChannelBindingsTable is the table that holds the channel_bindings relation/edge.
 	ChannelBindingsTable = "channel_bindings"
 	// ChannelBindingsInverseTable is the table name for the ChannelBinding entity.
@@ -488,6 +506,34 @@ func ByBillingSubscriptions(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOpt
 	}
 }
 
+// ByCalendarEntriesCount orders the results by calendar_entries count.
+func ByCalendarEntriesCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newCalendarEntriesStep(), opts...)
+	}
+}
+
+// ByCalendarEntries orders the results by calendar_entries terms.
+func ByCalendarEntries(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newCalendarEntriesStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByCalendarOperationsCount orders the results by calendar_operations count.
+func ByCalendarOperationsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newCalendarOperationsStep(), opts...)
+	}
+}
+
+// ByCalendarOperations orders the results by calendar_operations terms.
+func ByCalendarOperations(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newCalendarOperationsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
 // ByChannelBindingsCount orders the results by channel_bindings count.
 func ByChannelBindingsCount(opts ...sql.OrderTermOption) OrderOption {
 	return func(s *sql.Selector) {
@@ -807,6 +853,20 @@ func newBillingSubscriptionsStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(BillingSubscriptionsInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, BillingSubscriptionsTable, BillingSubscriptionsColumn),
+	)
+}
+func newCalendarEntriesStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(CalendarEntriesInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, CalendarEntriesTable, CalendarEntriesColumn),
+	)
+}
+func newCalendarOperationsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(CalendarOperationsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, CalendarOperationsTable, CalendarOperationsColumn),
 	)
 }
 func newChannelBindingsStep() *sqlgraph.Step {

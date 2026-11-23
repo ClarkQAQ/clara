@@ -17,6 +17,7 @@ import (
 	"clara-cloud/ent/questionwait"
 	"clara-cloud/ent/run"
 	"clara-cloud/ent/turninput"
+	"clara-cloud/internal/apperror"
 	"clara-cloud/internal/db/entstore"
 	"clara-code/pkg/model"
 	"clara-code/pkg/tool"
@@ -329,7 +330,7 @@ func (s *Service) Answer(ctx context.Context, account, conversation, turn string
 			return &ent.NotFoundError{}
 		}
 		if option.syncOnly && request.DeadlineMs > 0 {
-			return fmt.Errorf("%w: 异步问题由用户在聊天中回答", ErrInvalid)
+			return apperror.Wrap(ErrInvalid, "question_requires_chat_reply", "The user must answer asynchronous questions in the chat", nil)
 		}
 		var questions []question
 		if err := json.Unmarshal([]byte(request.Edges.Event.Body), &questions); err != nil {

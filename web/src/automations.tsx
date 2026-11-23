@@ -4,7 +4,7 @@ import { Code, ConnectError } from '@connectrpc/connect'
 import { api, apiURL } from './api'
 import { ConfirmAction, Dialog, type ConfirmActionOptions } from './dialog'
 import { useErrorReporter } from './error-provider'
-import { errorMessage, isFormError } from './errors'
+import { DisplayError, errorMessage, isFormError, storedErrorMessage } from './errors'
 import { RoundedTextarea } from './form-controls'
 import {
   ArrowUpRightIcon, CheckIcon, ChevronDownIcon, ChevronRightIcon, ClockIcon, CopyIcon, DotsIcon,
@@ -193,6 +193,7 @@ export function AutomationsPage({ item, draft, edit, close, pick, store }: {
   const personalAgentName = usePersonalAgentName()
   const trigger = item?.trigger.case ?? 'cron'
   const imap = item?.trigger.case === 'imap' ? item.trigger.value : undefined
+  const imapError = imap && storedErrorMessage(imap.errorDetail, imap.error, '无法检查 IMAP 新邮件，稍后将重试')
 
   return <section className="library-page automation-page">
     {item ? <div className="automation-detail">
@@ -224,7 +225,7 @@ export function AutomationsPage({ item, draft, edit, close, pick, store }: {
           <div className="automation-meta-row"><span>IMAP 服务器</span><p>{imap.host}:{imap.port}</p></div>
           <div className="automation-meta-row"><span>邮箱文件夹</span><p>{imap.username} · {imap.mailbox}</p></div>
           <div className="automation-meta-row"><span>最近检查</span><span>{dateLabel(imap.lastCheckedAt)}</span></div>
-          {imap.error && <div className="automation-meta-row"><span>收信错误</span><p className="danger">{imap.error}</p></div>}
+          {imapError && <div className="automation-meta-row"><span>收信错误</span><p className="danger">{imapError}</p></div>}
         </>}
       </div>
       {trigger !== 'cron' && <AutomationMessages key={item.id} item={item} refreshAutomation={imap ? store.refresh : undefined} />}
@@ -449,7 +450,7 @@ function InboxCredential({ automationId, confirm }: { automationId: string; conf
       await navigator.clipboard.writeText(token)
       if (revision === copyRevision.current) setCopied(true)
     } catch {
-      if (revision === copyRevision.current) report(new Error('复制失败，请显示令牌后手动复制。'))
+      if (revision === copyRevision.current) report(new DisplayError('复制失败，请显示令牌后手动复制。'))
     }
   }
 
@@ -627,7 +628,7 @@ function AddMessageDialog({ automationId, close, added }: { automationId: string
   const attempt = useRef<{ data: string; id: string; promise?: Promise<void> }>(undefined)
   return <EditDialog title="添加消息" close={close} submit="添加" save={data => {
     const input = { subject: field(data, 'subject'), topic: field(data, 'topic'), body: field(data, 'body') }
-    if (!input.body) throw new Error('请输入正文')
+    if (!input.body) throw new DisplayError('请输入正文')
     const content = JSON.stringify(input)
     if (attempt.current?.data === content && attempt.current.promise) return attempt.current.promise
     const requestId = attempt.current?.data === content ? attempt.current.id : crypto.randomUUID()

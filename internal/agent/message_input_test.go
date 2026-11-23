@@ -48,7 +48,7 @@ func TestConversationAgentModelInput(t *testing.T) {
 	parent, _ := supervisorTest(t, s)
 	chat := ordinaryTest(t, s)
 	created := time.Date(2026, time.November, 12, 8, 0, 0, 123*int(time.Millisecond), time.UTC)
-	first := submitTest(t, s, chat.ID, "账户消息", "queue")
+	first := submitTest(t, s, chat.ID, "\u8d26\u6237\u6d88\u606f", "queue")
 	if err := s.DB.Message.Update().Where(message.KeyEQ(first.MessageID)).SetCreatedAt(created.UnixMilli()).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -57,21 +57,21 @@ func TestConversationAgentModelInput(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	accountInput := expectedModelInput{channel: "web", id: first.MessageID, event: "user", timestamp: "2026-11-12T08:00:00.123Z", body: "账户消息"}
+	accountInput := expectedModelInput{channel: "web", id: first.MessageID, event: "user", timestamp: "2026-11-12T08:00:00.123Z", body: "\u8d26\u6237\u6d88\u606f"}
 	input, err := s.receive(ctx, j, state)
 	if err != nil || len(input) != 1 {
 		t.Fatalf("receive account input: %+v, %v", input, err)
 	}
 	accountInput.check(t, input[0])
 
-	queued := submitTest(t, s, chat.ID, "排队消息", "queue")
+	queued := submitTest(t, s, chat.ID, "\u6392\u961f\u6d88\u606f", "queue")
 	if queued.Status != "queued" {
 		t.Fatalf("expected queued input: %+v", queued)
 	}
 	if err := s.DB.Submission.Update().Where(submission.KeyEQ(queued.MessageID)).SetCreatedAt(created.Add(time.Second).UnixMilli()).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	steered := dispatchTest(t, s, parent, manageInput{ID: chat.ID, Text: "主 Agent 消息", ReplyTo: first.MessageID, Mode: "steer"})
+	steered := dispatchTest(t, s, parent, manageInput{ID: chat.ID, Text: "\u4e3b Agent \u6d88\u606f", ReplyTo: first.MessageID, Mode: "steer"})
 	if steered.TurnID != j.turn {
 		t.Fatalf("steering targeted %q, want %q", steered.TurnID, j.turn)
 	}
@@ -80,7 +80,7 @@ func TestConversationAgentModelInput(t *testing.T) {
 	}
 	supervisorInput := expectedModelInput{
 		channel: "internal", id: steered.MessageID, event: "clara", timestamp: "2026-11-12T08:00:02.123Z",
-		body: "Replying to the following message:\n账户消息\n\n主 Agent 消息",
+		body: "Replying to the following message:\n\u8d26\u6237\u6d88\u606f\n\n\u4e3b Agent \u6d88\u606f",
 	}
 	input, err = s.receive(ctx, j, state)
 	if err != nil || len(input) != 1 || input[0].Metadata == nil || input[0].Metadata.Kind != "steering" {
@@ -115,7 +115,7 @@ func TestConversationAgentModelInput(t *testing.T) {
 	if err != nil || len(input) != 1 {
 		t.Fatalf("receive promoted input: %+v, %v", input, err)
 	}
-	expectedModelInput{channel: "web", id: queued.MessageID, event: "user", timestamp: "2026-11-12T08:00:01.123Z", body: "排队消息"}.check(t, input[0])
+	expectedModelInput{channel: "web", id: queued.MessageID, event: "user", timestamp: "2026-11-12T08:00:01.123Z", body: "\u6392\u961f\u6d88\u606f"}.check(t, input[0])
 }
 
 func TestResidentAgentModelInput(t *testing.T) {

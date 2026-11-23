@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Brain } from 'lucide-react'
+import { DisplayError } from './errors'
 import { libraryRequest, readResource, uploadResource } from './api'
 import { ConfirmAction, Dialog, type ConfirmActionOptions } from './dialog'
 import { useErrorReporter } from './error-provider'
@@ -76,7 +77,7 @@ function MemoryEditor({ entry, close, saved }: EditorProps) {
     if (busy || stale || original === undefined || (entry && draft === original)) return
     const path = entry?.path ?? documentPath(name)
     if (!path) {
-      report(new Error('请输入有效的文件名'))
+      report(new DisplayError('请输入有效的文件名'))
       return
     }
     setBusy(true)
@@ -127,7 +128,7 @@ function MemoryRenameDialog({ entry, close, saved }: RenameProps) {
   async function submit() {
     if (busy || to === entry.path) return
     if (!to) {
-      report(new Error('请输入有效的文件名'))
+      report(new DisplayError('请输入有效的文件名'))
       return
     }
     setBusy(true)

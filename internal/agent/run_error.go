@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 
+	"clara-cloud/internal/apperror"
 	"clara-cloud/internal/relay"
 )
 
@@ -18,9 +19,9 @@ func runFailureDetail(turn string, err error) string {
 	var checkpoint *checkpointError
 	switch {
 	case errors.Is(err, errAgentContextLimit):
-		return formatRunFailure(turn, relay.Failure{Code: "agent_context_limit", Message: "本轮的执行上下文超出了服务的存储上限。"})
+		return formatRunFailure(turn, relay.Failure{Code: "agent_context_limit", Message: "The execution context exceeds the service storage limit."})
 	case errors.As(err, &checkpoint):
-		return formatRunFailure(turn, relay.Failure{Code: "checkpoint_write_failed", Message: "保存本轮执行进度失败。"})
+		return formatRunFailure(turn, relay.Failure{Code: "checkpoint_write_failed", Message: "Could not save execution progress."})
 	default:
 		return formatRunFailure(turn, relay.DiagnoseFailure(err))
 	}
@@ -28,11 +29,15 @@ func runFailureDetail(turn string, err error) string {
 
 func formatRunFailure(turn string, failure relay.Failure) string {
 	if failure.Code == "" {
-		failure = relay.Failure{Code: "run_failed", Message: "运行未完成。请检查模型或服务状态后重试。"}
+		failure = relay.Failure{Code: "run_failed", Message: "The run did not finish. Check the model or service status and try again."}
 	}
-	detail := failure.Message + "\n错误代码：" + failure.Code
+	detail := failure.Message + "\nError code: " + failure.Code
 	if failure.HTTPStatus != 0 {
 		detail += fmt.Sprintf(" · HTTP %d", failure.HTTPStatus)
 	}
-	return detail + "\n运行 ID：" + turn
+	return apperror.Encode(apperror.Detail{Reason: failure.Code, UpstreamHTTPStatus: failure.HTTPStatus}, detail+"\nRun ID: "+turn)
+}
+
+func storedStatus(reason, message string) string {
+	return apperror.Encode(apperror.Detail{Reason: reason}, message)
 }

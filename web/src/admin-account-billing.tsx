@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { DisplayError } from './errors'
 import { api } from './api'
 import { DurationInput } from './admin-settings-inputs'
 import { billingAmountPattern, billingDurationSetting } from './admin-settings-values'
@@ -13,7 +14,7 @@ export function AccountBillingDialog({accountId, label, close}: {accountId: stri
       api.getAccountBilling({accountId}, {signal}),
       api.getRuntimeSettings({}, {signal}),
     ])
-    if (!overview?.billing) throw new Error('账户计费信息不可用')
+    if (!overview?.billing) throw new DisplayError('账户计费信息不可用')
     return {overview, tiers: settings?.billing?.tiers ?? []}
   }, accountId)
 
@@ -65,7 +66,7 @@ function BillingEditor({accountId, label, overview, tiers, close}: {
   return <EditDialog title="订阅与余额" close={close} submit={operationLabels[operation]} save={async form => {
     const amount = field(form, 'balanceAmount')
     const balanceDelta = amount && field(form, 'balanceDirection') === 'debit' ? `-${amount}` : amount
-    if (!operation && !/[1-9]/.test(balanceDelta)) throw new Error('请输入大于零的调整金额')
+    if (!operation && !/[1-9]/.test(balanceDelta)) throw new DisplayError('请输入大于零的调整金额')
     const request = {
       accountId, operation, balanceDelta,
       tierId: operation === 'open' || operation === 'change' ? selected?.id ?? '' : '',

@@ -3,7 +3,7 @@ import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { api } from './api'
 import { BillingSettingsFields } from './admin-billing-settings'
 import { ConfirmAction } from './dialog'
-import { errorMessage } from './errors'
+import { DisplayError, errorMessage } from './errors'
 import { RoundedTextarea, Switch } from './form-controls'
 import { PlusIcon, TrashIcon } from './openai-icons'
 import { field, PanelStatus, usePanel } from './panels'
@@ -16,7 +16,7 @@ const millisecond = 1000000n
 
 function completeSettings(settings?: RuntimeSettings) {
   if (!settings?.account || !settings.agent || !settings.storage || !settings.speech) {
-    throw new Error('运行设置响应不完整')
+    throw new DisplayError('运行设置响应不完整')
   }
   return {
     revision: settings.revision, account: settings.account, agent: settings.agent,
@@ -213,13 +213,13 @@ function speechValues(form: FormData) {
   const seenAliases = new Set<string>()
   for (const [index, {alias, id}] of voices.entries()) {
     if (!/^[\p{L}\p{N}\p{M}_-]{1,64}$/u.test(alias) || !/^[a-zA-Z0-9_-]{1,64}$/.test(id)) {
-      throw new Error(`第 ${index + 1} 个音色的别名或 ID 格式无效`)
+      throw new DisplayError(`第 ${index + 1} 个音色的别名或 ID 格式无效`)
     }
-    if (seenAliases.has(alias)) throw new Error(`音色别名「${alias}」重复`)
+    if (seenAliases.has(alias)) throw new DisplayError(`音色别名「${alias}」重复`)
     seenAliases.add(alias)
   }
   const cfgScale = Number(field(form, 'cfgScale'))
-  if (!Number.isFinite(cfgScale) || cfgScale < 0) throw new Error('引导强度须为非负有限数值')
+  if (!Number.isFinite(cfgScale) || cfgScale < 0) throw new DisplayError('引导强度须为非负有限数值')
   return {
     voices, defaultVoice: voices[Number(field(form, 'defaultVoice'))]?.alias ?? '',
     instruction: field(form, 'instruction'), cfgScale,

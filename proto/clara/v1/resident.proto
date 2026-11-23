@@ -7,164 +7,164 @@ option go_package = "clara-cloud/internal/rpc/clara/v1;clarav1";
 import "clara/v1/conversations.proto";
 import "clara/v1/knowledge_spaces.proto";
 
-// 读取当前账号的个人 Agent。首次调用会初始化常驻会话。
+// Gets the current account's personal Agent, initializing its resident conversation on first access.
 message GetClaraRequest {}
 
-// 个人 Agent 的会话配置和运行状态。
+// Conversation configuration and execution state of the personal Agent.
 message GetClaraResponse {
-  // 个人 Agent 的会话资料与展示配置。
+  // Personal Agent conversation details and display settings.
   Conversation presentation = 1;
-  // 当前状态，可取 idle、paused、queued、running、stopping 或 blocked。
+  // Current state, one of idle, paused, queued, running, stopping, or blocked.
   string state = 2;
-  // 当前工作上下文版本。
+  // Current working context version.
   int64 context_version = 3;
 }
 
-// 折叠普通会话的较早工作上下文，保留最近的完整交流。
+// Folds older working context in an ordinary conversation while keeping recent complete exchanges.
 message FoldConversationRequest {
-  // 要折叠上下文的普通会话 ID。
+  // ID of the ordinary conversation whose context to fold.
   string id = 1;
 }
 
-// 已折叠会话的工作上下文。可见聊天历史仍可读取。
+// Working context after folding. Visible chat history remains readable.
 message FoldConversationResponse {}
 
-// 折叠或压缩个人 Agent 的工作上下文。
+// Folds or compresses the personal Agent's working context.
 message RewriteClaraContextRequest {
-  // 个人 Agent 会话 ID。
+  // Personal Agent conversation ID.
   string id = 1;
-  // 可取 fold 或 compress。fold 折叠较早交流，compress 由模型压缩上下文。
+  // Either fold or compress. fold removes older exchanges from the working context, and compress summarizes the context with a model.
   string action = 2;
 }
 
-// 个人 Agent 的工作上下文已重写。
+// Confirms that the personal Agent's working context was rewritten.
 message RewriteClaraContextResponse {}
 
-// 将消息直接发给个人 Agent 或加入等待队列。
+// Sends a message directly to the personal Agent or adds it to its queue.
 message SendClaraMessageRequest {
-  // 目标个人 Agent 会话 ID。
+  // Target personal Agent conversation ID.
   string id = 1;
-  // 消息正文。无正文时必须提供附件。
+  // Message body. An empty body requires at least one attachment.
   string text = 2;
-  // 要引用的同一会话消息 ID。无需引用时留空。
+  // ID of a message to quote from the same conversation. Empty when there is no quote.
   string reply_to = 3;
-  // 客户端幂等键。重试同一次提交时复用。
+  // Client idempotency key. Reuse it when retrying the same submission.
   string request_id = 4;
-  // 随消息提交的文件路径。
+  // File paths to send with the message.
   repeated string attachment_paths = 5;
-  // 此次发送采用的模型和推理设置。省略时沿用会话配置。
+  // Model and reasoning settings for this submission. Omit to use the conversation settings.
   ModelSelection model_selection = 6;
-  // 提交方式，可取 steer 或 queue。留空时使用 steer。
+  // Submission mode, steer or queue. Empty uses steer.
   string mode = 7;
-  // steer 提交时可选的队列处理方式，可取 keep 或 clear。
+  // Optional queue action when steering, keep or clear.
   string queue_action = 8;
-  // 执行队列处理前要求的当前队列版本。
+  // Current queue version required for the queue action.
   int64 queue_version = 9;
-  // 消息撤回到编辑器时使用的草稿。省略时使用正文。
+  // Draft text to restore when the message is withdrawn to the composer. Omit to use the message body.
   optional string draft = 10;
-  // 随消息选择的技能。
+  // Skills selected for this message.
   repeated ComposerSkill skills = 11;
-  // 本条消息显式选择的知识来源。
+  // Knowledge sources explicitly selected for this message.
   repeated KnowledgeReference knowledge_references = 12;
-  // 提交时冻结的知识空间和页面上下文，空消息清除默认上下文。
+  // Knowledge space and page context captured at submission. An empty message clears the default context.
   KnowledgeReference knowledge_context = 13;
 }
 
-// 一条个人 Agent 消息的提交结果。
+// Submission result for a personal Agent message.
 message SendClaraMessageResponse {
-  // 已分配的轮次 ID。消息仍在等待队列时可为空。
+  // Assigned turn ID. May be empty while the message is queued.
   string turn_id = 1;
-  // 消息 ID。
+  // Message ID.
   string message_id = 2;
-  // 消息当前的提交状态。
+  // Current submission status of this message.
   string status = 3;
 }
 
-// 读取个人 Agent 的消息页及关联状态。消息游标与事件游标独立。
+// Reads a page of personal Agent messages and associated state. Message cursors and event cursors are independent.
 message GetClaraTimelineRequest {
-  // 个人 Agent 会话 ID。
+  // Personal Agent conversation ID.
   string id = 1;
-  // 消息序号的排除下界。为 0 时不设下界。
+  // Exclusive lower bound for message sequence numbers. Zero sets no lower bound.
   int64 after = 2;
-  // 消息序号的排除上界。为 0 时不设上界。
+  // Exclusive upper bound for message sequence numbers. Zero sets no upper bound.
   int64 before = 3;
-  // 额外获取版本大于此值的表态变更。省略时只返回当前页消息的表态。
+  // Also retrieves reaction changes with a version above this value. Omit to return reactions for the current message page only.
   optional int64 reactions_after = 4;
 }
 
-// 个人 Agent 的一页消息及当前时间线状态。
+// A page of personal Agent messages and current timeline state.
 message GetClaraTimelineResponse {
-  // 当前范围内最新的至多 50 条消息，按消息序号升序排列。
+  // Up to the 50 newest messages in the requested range, in ascending sequence order.
   repeated ChatMessage messages = 1;
-  // 与当前页相关的轮次。读取最新页时也会包含活动轮次。
+  // Turns associated with this page. The newest page also includes active turns.
   repeated Turn turns = 2;
-  // 当前时间线事件游标，供 WatchClara 续接。
+  // Current timeline event cursor for resuming WatchClara.
   int64 cursor = 3;
-  // 关联轮次的执行过程事件。
+  // Execution events for the associated turns.
   repeated Event process = 4;
-  // 当前页最早消息之前是否还有更早的消息。
+  // Whether older messages precede the earliest message on the current page.
   bool has_older = 5;
-  // 为接口兼容保留的计划模式标记，个人 Agent 始终为假。
+  // Legacy plan mode flag. Always false for the personal Agent.
   bool plan_mode = 6;
-  // 当前消息队列状态。
+  // Current message queue state.
   MessageQueue queue = 7;
-  // 与时间线当前范围相关的上下文操作。
+  // Context operations associated with the current timeline range.
   repeated ContextOperation context_operations = 8;
-  // 当前页消息的表态和请求指定的增量表态，按版本升序排列。
+  // Reactions for this message page and requested changes, ordered by version ascending.
   repeated ClaraMessageReactionState reactions = 9;
 }
 
-// 当前账号和个人 Agent 对同一条消息的表态。
+// Reactions from the current account and personal Agent on the same message.
 message ClaraMessageReactionState {
-  // 被表态的消息 ID。
+  // ID of the message with the reactions.
   string message_id = 1;
-  // 当前账号的表态。为空时表示未表态。
+  // Current account's reaction. Empty when there is no reaction.
   string user_emoji = 2;
-  // 个人 Agent 的表态。为空时表示未表态。
+  // Personal Agent's reaction. Empty when there is no reaction.
   string clara_emoji = 3;
-  // 表态版本，可用作增量读取的游标。
+  // Reaction version for incremental reads.
   int64 version = 4;
 }
 
-// 设置当前账号对个人 Agent 会话中一条 Web 消息的表态。
+// Sets the current account's reaction to a web message in the personal Agent conversation.
 message SetClaraMessageReactionRequest {
-  // 个人 Agent 会话 ID。
+  // Personal Agent conversation ID.
   string id = 1;
-  // 要表态的消息 ID。
+  // ID of the message to react to.
   string message_id = 2;
-  // 支持的表情符号。空字符串撤销当前账号的表态。
+  // Supported emoji. An empty string removes the current account's reaction.
   string emoji = 3;
 }
 
-// 表态更新结果。
+// Result of updating a reaction.
 message SetClaraMessageReactionResponse {
-  // 更新后的双方表态及版本。
+  // Updated reactions from both sides and their version.
   ClaraMessageReactionState state = 1;
 }
 
-// 订阅个人 Agent 的时间线。
+// Subscribes to the personal Agent timeline.
 message WatchClaraRequest {
-  // 个人 Agent 会话 ID。
+  // Personal Agent conversation ID.
   string id = 1;
-  // 从此事件游标之后开始接收。可使用 GetClaraTimeline 返回的 cursor。
+  // Receives events after this cursor. Use the cursor returned by GetClaraTimeline.
   int64 after = 2;
 }
 
-// 个人 Agent 时间线的一帧。
+// A frame in the personal Agent timeline stream.
 message WatchClaraResponse {
-  // 新产生的时间线事件。心跳帧省略该字段。
+  // A new timeline event. Omitted in heartbeat frames.
   Event event = 1;
 }
 
-// 停止个人 Agent 的活动轮次或指定上下文操作。
+// Stops the personal Agent's active turn or a specified context operation.
 message StopClaraRunRequest {
-  // 个人 Agent 会话 ID。
+  // Personal Agent conversation ID.
   string id = 1;
-  // 要停止的轮次 ID。留空时匹配当前活动轮次。
+  // Turn ID to stop. Empty matches the active turn.
   string turn_id = 2;
-  // 要停止的上下文操作 ID。非空时优先处理该操作。
+  // ID of the context operation to stop. When supplied, it takes precedence.
   string context_operation_id = 3;
 }
 
-// 停止个人 Agent 的请求已处理。通过时间线查看执行何时结束。
+// Confirms that the personal Agent stop request was handled. Use the timeline to see when execution ends.
 message StopClaraRunResponse {}

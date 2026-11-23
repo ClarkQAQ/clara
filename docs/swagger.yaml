@@ -6,13 +6,13 @@ openapi_options:
           title: Clara Connect API
           version: v1
           description: |
-            Clara 的账号、会话、工作区、集成与管理接口。
+            Clara endpoints for accounts, conversations, workspaces, integrations, and administration.
 
-            一元调用使用 ProtoJSON，字段名为 lowerCamelCase，64 位整数应写成十进制字符串。发送 `Connect-Protocol-Version: 1`。一元调用失败时，Connect 返回 HTTP 错误状态码和包含 `code`、`message` 及可选 `details` 的 JSON。
+            Unary calls use ProtoJSON with lowerCamelCase field names and decimal strings for 64-bit integers. Send `Connect-Protocol-Version: 1`. For failed unary calls, Connect returns an HTTP error status and a JSON body containing `code`, `message`, and optional `details`.
 
-            在鉴权框输入完整的 `Bearer <会话令牌>`，会话令牌可从 `Login` 的响应取得。模型中继 API 密钥用于 `/api/v1`。标有管理员权限的接口需要管理员账号的会话令牌。
+            Enter the full `Bearer <session-token>` value in the authorization field. Obtain a session token from the `Login` response. Model relay API keys are for `/api/v1`. Methods marked as administrative require an administrator's session token.
 
-            流式接口使用 Connect 客户端。每帧包含 1 字节标志、4 字节大端长度和消息，最后一帧表示流结束并可携带错误信息。详见 [Connect 协议](https://connectrpc.com/docs/protocol/)。
+            Use a Connect client for streaming methods. Each frame contains one flag byte, a four-byte big-endian length, and the message. The final frame ends the stream and can carry an error. See the [Connect protocol](https://connectrpc.com/docs/protocol/).
         base_path: /api/rpc
         consumes: [application/json]
         produces: [application/json]
@@ -22,7 +22,7 @@ openapi_options:
               type: TYPE_API_KEY
               in: IN_HEADER
               name: Authorization
-              description: 输入完整的 Bearer <会话令牌>。
+              description: Enter the full Bearer <session-token> value.
         security:
           - security_requirement:
               SessionToken: {}
@@ -47,7 +47,7 @@ openapi_options:
         produces: *framed
         responses:
           '200':
-            description: Connect 流式信封。文档中的请求与响应消息类型对应信封内的载荷。
+            description: Connect streaming envelope. The documented request and response message types describe the payloads inside the envelopes.
             schema:
               json_schema:
                 type: [STRING]

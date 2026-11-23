@@ -1,36 +1,36 @@
 import { expect, test } from 'bun:test'
 import { createMessageSpeechCache, createMessageSpeechPlayer, messageSpeechCacheByteLimit } from './src/message-speech-audio'
 
-test('朗读缓存按消息正文和音色版本命中，并淘汰最久未使用的条目', () => {
+test('speech cache matches the message text and voice revision and evicts the least recently used entry', () => {
   const cache = createMessageSpeechCache()
   const audio = {sampleRate: 24000, chunks: [new ArrayBuffer(2)]}
-  for (let index = 0; index < 64; index++) cache.set('聊天一', String(index), '正文', '音色一', audio)
+  for (let index = 0; index < 64; index++) cache.set('chat one', String(index), 'message text', 'voice one', audio)
 
-  expect(cache.get('聊天一', '0', '正文', '音色一')).toBe(audio)
-  expect(cache.get('聊天二', '0', '正文', '音色一')).toBeUndefined()
-  expect(cache.get('聊天一', '0', '改后的正文', '音色一')).toBeUndefined()
-  expect(cache.get('聊天一', '0', '正文', '音色二')).toBeUndefined()
-  expect(createMessageSpeechCache().get('聊天一', '0', '正文', '音色一')).toBeUndefined()
+  expect(cache.get('chat one', '0', 'message text', 'voice one')).toBe(audio)
+  expect(cache.get('chat two', '0', 'message text', 'voice one')).toBeUndefined()
+  expect(cache.get('chat one', '0', 'edited text', 'voice one')).toBeUndefined()
+  expect(cache.get('chat one', '0', 'message text', 'voice two')).toBeUndefined()
+  expect(createMessageSpeechCache().get('chat one', '0', 'message text', 'voice one')).toBeUndefined()
 
-  cache.set('聊天一', '新消息', '正文', '音色一', audio)
-  expect(cache.get('聊天一', '0', '正文', '音色一')).toBe(audio)
-  expect(cache.get('聊天一', '1', '正文', '音色一')).toBeUndefined()
-  expect(cache.get('聊天一', '新消息', '正文', '音色一')).toBe(audio)
+  cache.set('chat one', 'new message', 'message text', 'voice one', audio)
+  expect(cache.get('chat one', '0', 'message text', 'voice one')).toBe(audio)
+  expect(cache.get('chat one', '1', 'message text', 'voice one')).toBeUndefined()
+  expect(cache.get('chat one', 'new message', 'message text', 'voice one')).toBe(audio)
 })
 
-test('朗读缓存限制总字节数并跳过超大录音', () => {
+test('speech cache limits total bytes and skips oversized clips', () => {
   const cache = createMessageSpeechCache()
   const clip = {sampleRate: 24000, chunks: [new ArrayBuffer(messageSpeechCacheByteLimit / 2)]}
-  cache.set('聊天', '一', '正文', '版本', clip)
-  cache.set('聊天', '二', '正文', '版本', clip)
-  cache.set('聊天', '三', '正文', '版本', clip)
-  expect(cache.get('聊天', '一', '正文', '版本')).toBeUndefined()
-  expect(cache.get('聊天', '二', '正文', '版本')).toBe(clip)
-  expect(cache.get('聊天', '三', '正文', '版本')).toBe(clip)
+  cache.set('chat', 'one', 'message text', 'revision', clip)
+  cache.set('chat', 'two', 'message text', 'revision', clip)
+  cache.set('chat', 'three', 'message text', 'revision', clip)
+  expect(cache.get('chat', 'one', 'message text', 'revision')).toBeUndefined()
+  expect(cache.get('chat', 'two', 'message text', 'revision')).toBe(clip)
+  expect(cache.get('chat', 'three', 'message text', 'revision')).toBe(clip)
 
-  cache.set('聊天', '过大', '正文', '版本', {...clip, chunks: [...clip.chunks, ...clip.chunks, new ArrayBuffer(2)]})
-  expect(cache.get('聊天', '过大', '正文', '版本')).toBeUndefined()
-  expect(cache.get('聊天', '二', '正文', '版本')).toBe(clip)
+  cache.set('chat', 'oversized', 'message text', 'revision', {...clip, chunks: [...clip.chunks, ...clip.chunks, new ArrayBuffer(2)]})
+  expect(cache.get('chat', 'oversized', 'message text', 'revision')).toBeUndefined()
+  expect(cache.get('chat', 'two', 'message text', 'revision')).toBe(clip)
 })
 
 class TestSource {
@@ -61,14 +61,14 @@ function playbackFixture() {
   }
   const status: string[] = []
   const player = createMessageSpeechPlayer(audio as unknown as AudioContext, 8000, {
-    started: () => status.push('播放'),
-    ended: () => status.push('结束'),
+    started: () => status.push('playing'),
+    ended: () => status.push('ended'),
     failed: reason => { throw reason },
   })
   return {player, audio, sources, status}
 }
 
-test('收到足够采样即播放，音频流结束后播完尾段', () => {
+test('playback starts with enough samples and finishes the tail after the stream ends', () => {
   const {player, audio, sources, status} = playbackFixture()
   const half = new ArrayBuffer(960)
   new DataView(half).setInt16(0, -16384, true)
@@ -76,7 +76,7 @@ test('收到足够采样即播放，音频流结束后播完尾段', () => {
   player.append(half)
   expect(status).toEqual([])
   player.append(half)
-  expect(status).toEqual(['播放'])
+  expect(status).toEqual(['playing'])
   expect(sources[0].buffer?.samples[0]).toBe(-.5)
   expect(sources[0].buffer?.samples[480]).toBe(-.5)
 
@@ -87,13 +87,13 @@ test('收到足够采样即播放，音频流结束后播完尾段', () => {
   expect(sources[1].buffer?.duration).toBeCloseTo(.06)
   audio.currentTime = .14
   sources[0].onended?.()
-  expect(status).toEqual(['播放'])
+  expect(status).toEqual(['playing'])
   audio.currentTime = .20
   sources[1].onended?.()
-  expect(status).toEqual(['播放', '结束'])
+  expect(status).toEqual(['playing', 'ended'])
 })
 
-test('只排程接下来约半秒的采样，停止时清除已排程和等候中的音频', () => {
+test('schedules about half a second of audio and clears scheduled and queued samples when stopped', () => {
   const {player, audio, sources, status} = playbackFixture()
   player.append(new ArrayBuffer(8000 * 2))
   expect(sources).toHaveLength(4)
@@ -109,5 +109,5 @@ test('只排程接下来约半秒的采样，停止时清除已排程和等候�
 
   expect(sources.slice(1).every(source => source.stopped && source.onended === null)).toBe(true)
   expect(sources).toHaveLength(6)
-  expect(status).toEqual(['播放'])
+  expect(status).toEqual(['playing'])
 })

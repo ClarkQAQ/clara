@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -15,18 +14,19 @@ import (
 	"clara-cloud/ent"
 	"clara-cloud/ent/managedmodel"
 	"clara-cloud/ent/modelchannel"
+	"clara-cloud/internal/apperror"
 	"clara-cloud/internal/audit"
 	"clara-code/pkg/util/id"
 	"golang.org/x/net/http/httpguts"
 )
 
 var (
-	ErrRoute               = errors.New("模型路由配置无效")
-	ErrPrice               = errors.New("模型单价配置无效")
-	ErrModel               = errors.New("模型或推理强度不可用，请重新选择")
-	ErrReferenced          = errors.New("渠道、上游模型或密钥仍被模型路由引用")
-	ErrUpstreamUnavailable = errors.New("该上游或密钥目前不可用")
-	ErrRevision            = errors.New("模型配置已更新，请刷新后重试")
+	ErrRoute               = apperror.New("model_route_invalid", "Invalid model route configuration")
+	ErrPrice               = apperror.New("model_price_invalid", "Invalid model price configuration")
+	ErrModel               = apperror.New("model_unavailable", "Select an available model and reasoning effort")
+	ErrReferenced          = apperror.New("model_route_in_use", "A route still uses the channel, upstream model, or key")
+	ErrUpstreamUnavailable = apperror.New("model_upstream_unavailable", "The upstream or key is currently unavailable")
+	ErrRevision            = apperror.New("model_revision_changed", "Model configuration changed. Refresh and try again.")
 )
 
 type Key struct {
@@ -285,7 +285,7 @@ func (s *Service) PutChannel(ctx context.Context, actor audit.Actor, value Chann
 		}
 		for name := range next.Parameters {
 			if protectedParameter(name) {
-				return fmt.Errorf("%w: %s 由网关控制", ErrRoute, name)
+				return apperror.Wrap(ErrRoute, "model_gateway_header_managed", fmt.Sprintf("Header %s is managed by the gateway", name), nil)
 			}
 		}
 		value.Parameters = nil
@@ -580,7 +580,7 @@ func (s *Service) PutModel(ctx context.Context, actor audit.Actor, value Model) 
 	var preserveWeeklySchedule bool
 	if price := value.Price; price != nil {
 		if !validPrice(price.Input, price.CacheRead, price.Output) {
-			return Model{}, fmt.Errorf("%w：基础单价格式无效", ErrPrice)
+			return Model{}, apperror.Wrap(ErrPrice, "model_base_price_invalid", "Invalid base unit price format", nil)
 		}
 		preserveWeeklySchedule = price.WeeklySchedule == nil
 		schedule, err := normalizeWeeklyPriceSchedule(price.WeeklySchedule)
@@ -590,7 +590,7 @@ func (s *Service) PutModel(ctx context.Context, actor audit.Actor, value Model) 
 		current := *price
 		current.Name = strings.TrimSpace(current.Name)
 		if !validPriceName(current.Name) {
-			return Model{}, fmt.Errorf("%w：默认价格的名称无效", ErrPrice)
+			return Model{}, apperror.Wrap(ErrPrice, "model_default_price_name_invalid", "Invalid default price name", nil)
 		}
 		current.Currency = s.Config.BillingCurrency
 		current.WeeklySchedule = schedule

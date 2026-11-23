@@ -13,6 +13,7 @@ import (
 
 	"clara-cloud/internal/blob"
 	"clara-cloud/internal/config"
+	"clara-cloud/internal/db/entstore"
 	"clara-cloud/internal/testutil"
 	"clara-code/pkg/model"
 	"clara-code/pkg/tool"
@@ -20,6 +21,12 @@ import (
 )
 
 func workspaceStore(t *testing.T) (*blob.Store, string) {
+	t.Helper()
+	store, root, _ := workspaceStoreWithDB(t)
+	return store, root
+}
+
+func workspaceStoreWithDB(t *testing.T) (*blob.Store, string, *entstore.Store) {
 	t.Helper()
 	ctx := t.Context()
 	cfg := config.Env{DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20}
@@ -37,7 +44,7 @@ func workspaceStore(t *testing.T) (*blob.Store, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return store, cfg.DataRoot
+	return store, cfg.DataRoot, database
 }
 
 func invoke(t *testing.T, command tool.Tool, input any) tool.Result {

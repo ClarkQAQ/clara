@@ -4,70 +4,72 @@
 
 import type { GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
+import type { ErrorDetail } from "./errors_pb";
+import { file_clara_v1_errors } from "./errors_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file clara/v1/integrations.proto.
  */
 export const file_clara_v1_integrations: GenFile = /*@__PURE__*/
-  fileDesc("ChtjbGFyYS92MS9pbnRlZ3JhdGlvbnMucHJvdG8SCGNsYXJhLnYxIo0CCgpBdXRvbWF0aW9uEgoKAmlkGAEgASgJEg0KBXRpdGxlGAIgASgJEhIKCmV4cHJlc3Npb24YAyABKAkSDgoGcHJvbXB0GAQgASgJEg8KB25leHRfYXQYBSABKAMSDwoHZW5hYmxlZBgGIAEoCBIvCgRjcm9uGAcgASgLMh8uY2xhcmEudjEuQXV0b21hdGlvbkNyb25UcmlnZ2VySAASMQoFaW5ib3gYCCABKAsyIC5jbGFyYS52MS5BdXRvbWF0aW9uSW5ib3hUcmlnZ2VySAASLwoEaW1hcBgJIAEoCzIfLmNsYXJhLnYxLkF1dG9tYXRpb25JbWFwVHJpZ2dlckgAQgkKB3RyaWdnZXIiKwoVQXV0b21hdGlvbkNyb25UcmlnZ2VyEhIKCmV4cHJlc3Npb24YASABKAkiGAoWQXV0b21hdGlvbkluYm94VHJpZ2dlciKUAQoVQXV0b21hdGlvbkltYXBUcmlnZ2VyEgwKBGhvc3QYASABKAkSDAoEcG9ydBgCIAEoDRIQCgh1c2VybmFtZRgDIAEoCRIPCgdtYWlsYm94GAQgASgJEhQKDGhhc19wYXNzd29yZBgFIAEoCBIXCg9sYXN0X2NoZWNrZWRfYXQYBiABKAMSDQoFZXJyb3IYByABKAki1gEKEUF1dG9tYXRpb25NZXNzYWdlEgoKAmlkGAEgASgJEgwKBGZyb20YAiABKAkSDwoHc3ViamVjdBgDIAEoCRIMCgRib2R5GAQgASgJEhAKCHJhd19qc29uGAUgASgJEhMKC3JlY2VpdmVkX2F0GAYgASgDEhEKCWRlbGl2ZXJlZBgHIAEoCBITCgtib2R5X3N0YXR1cxgIIAEoCRINCgV0b3BpYxgJIAEoCRITCgdyZWFkX2F0GAogASgDQgIYARIVCg1yZWFkX2J5X2NsYXJhGAsgASgIIkYKB0NoYW5uZWwSCgoCaWQYASABKAkSEAoIcGxhdGZvcm0YAiABKAkSDAoEcGVlchgDIAEoCRIPCgdlbmFibGVkGAQgASgIIjAKCkNoYW5uZWxCb3QSEAoIcGxhdGZvcm0YASABKAkSEAoIdXNlcm5hbWUYAiABKAkiGAoWTGlzdEF1dG9tYXRpb25zUmVxdWVzdCJEChdMaXN0QXV0b21hdGlvbnNSZXNwb25zZRIpCgthdXRvbWF0aW9ucxgBIAMoCzIULmNsYXJhLnYxLkF1dG9tYXRpb24iVwoUUHV0QXV0b21hdGlvblJlcXVlc3QSKAoKYXV0b21hdGlvbhgBIAEoCzIULmNsYXJhLnYxLkF1dG9tYXRpb24SFQoNaW1hcF9wYXNzd29yZBgCIAEoCSJWChVQdXRBdXRvbWF0aW9uUmVzcG9uc2USKAoKYXV0b21hdGlvbhgBIAEoCzIULmNsYXJhLnYxLkF1dG9tYXRpb24SEwoLaW5ib3hfdG9rZW4YAiABKAkiJQoXRGVsZXRlQXV0b21hdGlvblJlcXVlc3QSCgoCaWQYASABKAkiGgoYRGVsZXRlQXV0b21hdGlvblJlc3BvbnNlIkYKHUxpc3RBdXRvbWF0aW9uTWVzc2FnZXNSZXF1ZXN0EhUKDWF1dG9tYXRpb25faWQYASABKAkSDgoGYmVmb3JlGAIgASgDImQKHkxpc3RBdXRvbWF0aW9uTWVzc2FnZXNSZXNwb25zZRItCghtZXNzYWdlcxgBIAMoCzIbLmNsYXJhLnYxLkF1dG9tYXRpb25NZXNzYWdlEhMKC25leHRfYmVmb3JlGAIgASgDInYKG0FkZEF1dG9tYXRpb25NZXNzYWdlUmVxdWVzdBIVCg1hdXRvbWF0aW9uX2lkGAEgASgJEhIKCnJlcXVlc3RfaWQYAiABKAkSDwoHc3ViamVjdBgDIAEoCRINCgV0b3BpYxgEIAEoCRIMCgRib2R5GAUgASgJIjIKHEFkZEF1dG9tYXRpb25NZXNzYWdlUmVzcG9uc2USEgoKbWVzc2FnZV9pZBgBIAEoCSJNCiBNYXJrQXV0b21hdGlvbk1lc3NhZ2VSZWFkUmVxdWVzdBIVCg1hdXRvbWF0aW9uX2lkGAEgASgJEhIKCm1lc3NhZ2VfaWQYAiABKAkiIwohTWFya0F1dG9tYXRpb25NZXNzYWdlUmVhZFJlc3BvbnNlIksKHkRlbGV0ZUF1dG9tYXRpb25NZXNzYWdlUmVxdWVzdBIVCg1hdXRvbWF0aW9uX2lkGAEgASgJEhIKCm1lc3NhZ2VfaWQYAiABKAkiPQofRGVsZXRlQXV0b21hdGlvbk1lc3NhZ2VSZXNwb25zZRIaChJkZWxpdmVyeV9jYW5jZWxsZWQYASABKAgiRAoXUnVuQXV0b21hdGlvbk5vd1JlcXVlc3QSFQoNYXV0b21hdGlvbl9pZBgBIAEoCRISCgpyZXF1ZXN0X2lkGAIgASgJIiYKGFJ1bkF1dG9tYXRpb25Ob3dSZXNwb25zZRIKCgJpZBgBIAEoCSI3Ch5HZXRBdXRvbWF0aW9uSW5ib3hUb2tlblJlcXVlc3QSFQoNYXV0b21hdGlvbl9pZBgBIAEoCSIwCh9HZXRBdXRvbWF0aW9uSW5ib3hUb2tlblJlc3BvbnNlEg0KBXRva2VuGAEgASgJIjoKIVJvdGF0ZUF1dG9tYXRpb25JbmJveFRva2VuUmVxdWVzdBIVCg1hdXRvbWF0aW9uX2lkGAEgASgJIjMKIlJvdGF0ZUF1dG9tYXRpb25JbmJveFRva2VuUmVzcG9uc2USDQoFdG9rZW4YASABKAkiFQoTTGlzdENoYW5uZWxzUmVxdWVzdCJfChRMaXN0Q2hhbm5lbHNSZXNwb25zZRIjCghjaGFubmVscxgBIAMoCzIRLmNsYXJhLnYxLkNoYW5uZWwSIgoEYm90cxgCIAMoCzIULmNsYXJhLnYxLkNoYW5uZWxCb3QiSwoRUHV0Q2hhbm5lbFJlcXVlc3QSIgoHY2hhbm5lbBgBIAEoCzIRLmNsYXJhLnYxLkNoYW5uZWwSEgoKY3JlZGVudGlhbBgCIAEoCSI4ChJQdXRDaGFubmVsUmVzcG9uc2USIgoHY2hhbm5lbBgBIAEoCzIRLmNsYXJhLnYxLkNoYW5uZWwiIgoURGVsZXRlQ2hhbm5lbFJlcXVlc3QSCgoCaWQYASABKAkiFwoVRGVsZXRlQ2hhbm5lbFJlc3BvbnNlIi8KG0NyZWF0ZUNoYW5uZWxQYWlyaW5nUmVxdWVzdBIQCghwbGF0Zm9ybRgBIAEoCSJMChxDcmVhdGVDaGFubmVsUGFpcmluZ1Jlc3BvbnNlEgoKAmlkGAEgASgJEgwKBGNvZGUYAiABKAkSEgoKZXhwaXJlc19hdBgDIAEoAyIoChpDaGVja0NoYW5uZWxQYWlyaW5nUmVxdWVzdBIKCgJpZBgBIAEoCSItChtDaGVja0NoYW5uZWxQYWlyaW5nUmVzcG9uc2USDgoGc3RhdHVzGAEgASgJIhQKElN0YXJ0V2VDaGF0UmVxdWVzdCIuChNTdGFydFdlQ2hhdFJlc3BvbnNlEgoKAmlkGAEgASgJEgsKA3VybBgCIAEoCSI2ChJDaGVja1dlQ2hhdFJlcXVlc3QSCgoCaWQYASABKAkSFAoMdmVyaWZpY2F0aW9uGAIgASgJIiUKE0NoZWNrV2VDaGF0UmVzcG9uc2USDgoGc3RhdHVzGAEgASgJQitaKWNsYXJhLWNsb3VkL2ludGVybmFsL3JwYy9jbGFyYS92MTtjbGFyYXYxYgZwcm90bzM");
+  fileDesc("ChtjbGFyYS92MS9pbnRlZ3JhdGlvbnMucHJvdG8SCGNsYXJhLnYxIo0CCgpBdXRvbWF0aW9uEgoKAmlkGAEgASgJEg0KBXRpdGxlGAIgASgJEhIKCmV4cHJlc3Npb24YAyABKAkSDgoGcHJvbXB0GAQgASgJEg8KB25leHRfYXQYBSABKAMSDwoHZW5hYmxlZBgGIAEoCBIvCgRjcm9uGAcgASgLMh8uY2xhcmEudjEuQXV0b21hdGlvbkNyb25UcmlnZ2VySAASMQoFaW5ib3gYCCABKAsyIC5jbGFyYS52MS5BdXRvbWF0aW9uSW5ib3hUcmlnZ2VySAASLwoEaW1hcBgJIAEoCzIfLmNsYXJhLnYxLkF1dG9tYXRpb25JbWFwVHJpZ2dlckgAQgkKB3RyaWdnZXIiKwoVQXV0b21hdGlvbkNyb25UcmlnZ2VyEhIKCmV4cHJlc3Npb24YASABKAkiGAoWQXV0b21hdGlvbkluYm94VHJpZ2dlciLBAQoVQXV0b21hdGlvbkltYXBUcmlnZ2VyEgwKBGhvc3QYASABKAkSDAoEcG9ydBgCIAEoDRIQCgh1c2VybmFtZRgDIAEoCRIPCgdtYWlsYm94GAQgASgJEhQKDGhhc19wYXNzd29yZBgFIAEoCBIXCg9sYXN0X2NoZWNrZWRfYXQYBiABKAMSDQoFZXJyb3IYByABKAkSKwoMZXJyb3JfZGV0YWlsGAggASgLMhUuY2xhcmEudjEuRXJyb3JEZXRhaWwi1gEKEUF1dG9tYXRpb25NZXNzYWdlEgoKAmlkGAEgASgJEgwKBGZyb20YAiABKAkSDwoHc3ViamVjdBgDIAEoCRIMCgRib2R5GAQgASgJEhAKCHJhd19qc29uGAUgASgJEhMKC3JlY2VpdmVkX2F0GAYgASgDEhEKCWRlbGl2ZXJlZBgHIAEoCBITCgtib2R5X3N0YXR1cxgIIAEoCRINCgV0b3BpYxgJIAEoCRITCgdyZWFkX2F0GAogASgDQgIYARIVCg1yZWFkX2J5X2NsYXJhGAsgASgIIkYKB0NoYW5uZWwSCgoCaWQYASABKAkSEAoIcGxhdGZvcm0YAiABKAkSDAoEcGVlchgDIAEoCRIPCgdlbmFibGVkGAQgASgIIjAKCkNoYW5uZWxCb3QSEAoIcGxhdGZvcm0YASABKAkSEAoIdXNlcm5hbWUYAiABKAkiGAoWTGlzdEF1dG9tYXRpb25zUmVxdWVzdCJEChdMaXN0QXV0b21hdGlvbnNSZXNwb25zZRIpCgthdXRvbWF0aW9ucxgBIAMoCzIULmNsYXJhLnYxLkF1dG9tYXRpb24iVwoUUHV0QXV0b21hdGlvblJlcXVlc3QSKAoKYXV0b21hdGlvbhgBIAEoCzIULmNsYXJhLnYxLkF1dG9tYXRpb24SFQoNaW1hcF9wYXNzd29yZBgCIAEoCSJWChVQdXRBdXRvbWF0aW9uUmVzcG9uc2USKAoKYXV0b21hdGlvbhgBIAEoCzIULmNsYXJhLnYxLkF1dG9tYXRpb24SEwoLaW5ib3hfdG9rZW4YAiABKAkiJQoXRGVsZXRlQXV0b21hdGlvblJlcXVlc3QSCgoCaWQYASABKAkiGgoYRGVsZXRlQXV0b21hdGlvblJlc3BvbnNlIkYKHUxpc3RBdXRvbWF0aW9uTWVzc2FnZXNSZXF1ZXN0EhUKDWF1dG9tYXRpb25faWQYASABKAkSDgoGYmVmb3JlGAIgASgDImQKHkxpc3RBdXRvbWF0aW9uTWVzc2FnZXNSZXNwb25zZRItCghtZXNzYWdlcxgBIAMoCzIbLmNsYXJhLnYxLkF1dG9tYXRpb25NZXNzYWdlEhMKC25leHRfYmVmb3JlGAIgASgDInYKG0FkZEF1dG9tYXRpb25NZXNzYWdlUmVxdWVzdBIVCg1hdXRvbWF0aW9uX2lkGAEgASgJEhIKCnJlcXVlc3RfaWQYAiABKAkSDwoHc3ViamVjdBgDIAEoCRINCgV0b3BpYxgEIAEoCRIMCgRib2R5GAUgASgJIjIKHEFkZEF1dG9tYXRpb25NZXNzYWdlUmVzcG9uc2USEgoKbWVzc2FnZV9pZBgBIAEoCSJNCiBNYXJrQXV0b21hdGlvbk1lc3NhZ2VSZWFkUmVxdWVzdBIVCg1hdXRvbWF0aW9uX2lkGAEgASgJEhIKCm1lc3NhZ2VfaWQYAiABKAkiIwohTWFya0F1dG9tYXRpb25NZXNzYWdlUmVhZFJlc3BvbnNlIksKHkRlbGV0ZUF1dG9tYXRpb25NZXNzYWdlUmVxdWVzdBIVCg1hdXRvbWF0aW9uX2lkGAEgASgJEhIKCm1lc3NhZ2VfaWQYAiABKAkiPQofRGVsZXRlQXV0b21hdGlvbk1lc3NhZ2VSZXNwb25zZRIaChJkZWxpdmVyeV9jYW5jZWxsZWQYASABKAgiRAoXUnVuQXV0b21hdGlvbk5vd1JlcXVlc3QSFQoNYXV0b21hdGlvbl9pZBgBIAEoCRISCgpyZXF1ZXN0X2lkGAIgASgJIiYKGFJ1bkF1dG9tYXRpb25Ob3dSZXNwb25zZRIKCgJpZBgBIAEoCSI3Ch5HZXRBdXRvbWF0aW9uSW5ib3hUb2tlblJlcXVlc3QSFQoNYXV0b21hdGlvbl9pZBgBIAEoCSIwCh9HZXRBdXRvbWF0aW9uSW5ib3hUb2tlblJlc3BvbnNlEg0KBXRva2VuGAEgASgJIjoKIVJvdGF0ZUF1dG9tYXRpb25JbmJveFRva2VuUmVxdWVzdBIVCg1hdXRvbWF0aW9uX2lkGAEgASgJIjMKIlJvdGF0ZUF1dG9tYXRpb25JbmJveFRva2VuUmVzcG9uc2USDQoFdG9rZW4YASABKAkiFQoTTGlzdENoYW5uZWxzUmVxdWVzdCJfChRMaXN0Q2hhbm5lbHNSZXNwb25zZRIjCghjaGFubmVscxgBIAMoCzIRLmNsYXJhLnYxLkNoYW5uZWwSIgoEYm90cxgCIAMoCzIULmNsYXJhLnYxLkNoYW5uZWxCb3QiSwoRUHV0Q2hhbm5lbFJlcXVlc3QSIgoHY2hhbm5lbBgBIAEoCzIRLmNsYXJhLnYxLkNoYW5uZWwSEgoKY3JlZGVudGlhbBgCIAEoCSI4ChJQdXRDaGFubmVsUmVzcG9uc2USIgoHY2hhbm5lbBgBIAEoCzIRLmNsYXJhLnYxLkNoYW5uZWwiIgoURGVsZXRlQ2hhbm5lbFJlcXVlc3QSCgoCaWQYASABKAkiFwoVRGVsZXRlQ2hhbm5lbFJlc3BvbnNlIi8KG0NyZWF0ZUNoYW5uZWxQYWlyaW5nUmVxdWVzdBIQCghwbGF0Zm9ybRgBIAEoCSJMChxDcmVhdGVDaGFubmVsUGFpcmluZ1Jlc3BvbnNlEgoKAmlkGAEgASgJEgwKBGNvZGUYAiABKAkSEgoKZXhwaXJlc19hdBgDIAEoAyIoChpDaGVja0NoYW5uZWxQYWlyaW5nUmVxdWVzdBIKCgJpZBgBIAEoCSItChtDaGVja0NoYW5uZWxQYWlyaW5nUmVzcG9uc2USDgoGc3RhdHVzGAEgASgJIhQKElN0YXJ0V2VDaGF0UmVxdWVzdCIuChNTdGFydFdlQ2hhdFJlc3BvbnNlEgoKAmlkGAEgASgJEgsKA3VybBgCIAEoCSI2ChJDaGVja1dlQ2hhdFJlcXVlc3QSCgoCaWQYASABKAkSFAoMdmVyaWZpY2F0aW9uGAIgASgJIiUKE0NoZWNrV2VDaGF0UmVzcG9uc2USDgoGc3RhdHVzGAEgASgJQitaKWNsYXJhLWNsb3VkL2ludGVybmFsL3JwYy9jbGFyYS92MTtjbGFyYXYxYgZwcm90bzM", [file_clara_v1_errors]);
 
 /**
- * Automation 是向个人 Agent 投递任务或消息的自动化规则。
+ * Automation defines a rule that delivers tasks or messages to the personal Agent.
  *
  * @generated from message clara.v1.Automation
  */
 export type Automation = Message<"clara.v1.Automation"> & {
   /**
-   * 自动化规则标识。创建规则时留空。
+   * Automation rule ID. Leave empty when creating a rule.
    *
    * @generated from field: string id = 1;
    */
   id: string;
 
   /**
-   * 规则在界面中的标题。
+   * Rule title shown in the UI.
    *
    * @generated from field: string title = 2;
    */
   title: string;
 
   /**
-   * 兼容旧客户端的 Cron 表达式。写入时仅在省略 trigger 时使用。
+   * Cron expression for compatibility with older clients. Used on writes only when trigger is omitted.
    *
    * @generated from field: string expression = 3;
    */
   expression: string;
 
   /**
-   * 触发时交给 个人 Agent 的任务指令。
+   * Task instructions handed to the personal Agent when the rule triggers.
    *
    * @generated from field: string prompt = 4;
    */
   prompt: string;
 
   /**
-   * 下次 Cron 执行时间，Unix 毫秒时间戳。由服务端计算，其他触发方式为 0。
+   * Server-calculated next cron run time in Unix milliseconds. Zero for other trigger types.
    *
    * @generated from field: int64 next_at = 5;
    */
   nextAt: bigint;
 
   /**
-   * 是否启用自动触发。
+   * Whether automatic triggering is enabled.
    *
    * @generated from field: bool enabled = 6;
    */
   enabled: boolean;
 
   /**
-   * 自动化的触发方式，创建后固定。
+   * Automation trigger type, fixed when the rule is created.
    *
    * @generated from oneof clara.v1.Automation.trigger
    */
   trigger: {
     /**
-     * 按计划定时触发。
+     * Triggers on a schedule.
      *
      * @generated from field: clara.v1.AutomationCronTrigger cron = 7;
      */
@@ -75,7 +77,7 @@ export type Automation = Message<"clara.v1.Automation"> & {
     case: "cron";
   } | {
     /**
-     * 收到 HTTP 收件箱消息时触发。
+     * Triggers when the HTTP inbox receives a message.
      *
      * @generated from field: clara.v1.AutomationInboxTrigger inbox = 8;
      */
@@ -83,7 +85,7 @@ export type Automation = Message<"clara.v1.Automation"> & {
     case: "inbox";
   } | {
     /**
-     * 收到指定 IMAP 邮箱的新邮件时触发。
+     * Triggers when new mail arrives in the configured IMAP folder.
      *
      * @generated from field: clara.v1.AutomationImapTrigger imap = 9;
      */
@@ -100,13 +102,13 @@ export const AutomationSchema: GenMessage<Automation> = /*@__PURE__*/
   messageDesc(file_clara_v1_integrations, 0);
 
 /**
- * AutomationCronTrigger 描述按 Cron 调度的触发条件。
+ * AutomationCronTrigger defines a cron schedule.
  *
  * @generated from message clara.v1.AutomationCronTrigger
  */
 export type AutomationCronTrigger = Message<"clara.v1.AutomationCronTrigger"> & {
   /**
-   * 五段 Cron 表达式，默认以 UTC 计算，也支持在表达式中指定时区。
+   * Five-field cron expression. Defaults to UTC and accepts a timezone in the expression.
    *
    * @generated from field: string expression = 1;
    */
@@ -121,7 +123,7 @@ export const AutomationCronTriggerSchema: GenMessage<AutomationCronTrigger> = /*
   messageDesc(file_clara_v1_integrations, 1);
 
 /**
- * AutomationInboxTrigger 选择由 HTTP 收件箱触发的规则。
+ * AutomationInboxTrigger selects an HTTP inbox trigger.
  *
  * @generated from message clara.v1.AutomationInboxTrigger
  */
@@ -136,59 +138,64 @@ export const AutomationInboxTriggerSchema: GenMessage<AutomationInboxTrigger> = 
   messageDesc(file_clara_v1_integrations, 2);
 
 /**
- * AutomationImapTrigger 描述通过 TLS 连接 IMAP 邮箱的配置和最近轮询状态。
+ * AutomationImapTrigger describes TLS connection settings and recent polling status for an IMAP mailbox.
  *
  * @generated from message clara.v1.AutomationImapTrigger
  */
 export type AutomationImapTrigger = Message<"clara.v1.AutomationImapTrigger"> & {
   /**
-   * IMAP 服务器主机名或 IP 地址。
+   * IMAP server hostname or IP address.
    *
    * @generated from field: string host = 1;
    */
   host: string;
 
   /**
-   * IMAP 服务器端口。为 0 时使用 993。
+   * IMAP server port. Zero uses port 993.
    *
    * @generated from field: uint32 port = 2;
    */
   port: number;
 
   /**
-   * IMAP 登录用户名。
+   * IMAP login username.
    *
    * @generated from field: string username = 3;
    */
   username: string;
 
   /**
-   * 要轮询的邮箱文件夹。留空时使用 INBOX。
+   * Mailbox folder to poll. Empty uses INBOX.
    *
    * @generated from field: string mailbox = 4;
    */
   mailbox: string;
 
   /**
-   * 是否已保存 IMAP 密码，由服务端返回。
+   * Whether an IMAP password has been saved, as reported by the server.
    *
    * @generated from field: bool has_password = 5;
    */
   hasPassword: boolean;
 
   /**
-   * 最近一次检查时间，Unix 毫秒时间戳。尚未检查时为 0。
+   * Most recent check time in Unix milliseconds. Zero before the first check.
    *
    * @generated from field: int64 last_checked_at = 6;
    */
   lastCheckedAt: bigint;
 
   /**
-   * 最近一次轮询错误。为空时没有记录到错误。
+   * Most recent polling error. Empty when no error was recorded.
    *
    * @generated from field: string error = 7;
    */
   error: string;
+
+  /**
+   * @generated from field: clara.v1.ErrorDetail error_detail = 8;
+   */
+  errorDetail?: ErrorDetail | undefined;
 };
 
 /**
@@ -199,76 +206,76 @@ export const AutomationImapTriggerSchema: GenMessage<AutomationImapTrigger> = /*
   messageDesc(file_clara_v1_integrations, 3);
 
 /**
- * AutomationMessage 是自动化收件箱中的一条消息及其投递状态。
+ * AutomationMessage contains a message in an automation inbox and its delivery state.
  *
  * @generated from message clara.v1.AutomationMessage
  */
 export type AutomationMessage = Message<"clara.v1.AutomationMessage"> & {
   /**
-   * 消息标识，用于检查访问权限或删除。
+   * Message ID for checking access or deleting the message.
    *
    * @generated from field: string id = 1;
    */
   id: string;
 
   /**
-   * 消息发送方，通常由邮件提供。
+   * Message sender, usually provided by the email.
    *
    * @generated from field: string from = 2;
    */
   from: string;
 
   /**
-   * 消息标题。
+   * Message title.
    *
    * @generated from field: string subject = 3;
    */
   subject: string;
 
   /**
-   * 可供 个人 Agent 阅读的消息正文。
+   * Message body available to the personal Agent.
    *
    * @generated from field: string body = 4;
    */
   body: string;
 
   /**
-   * JSON 文本形式的原始收件箱载荷。
+   * Original inbox payload encoded as JSON text.
    *
    * @generated from field: string raw_json = 5;
    */
   rawJson: string;
 
   /**
-   * 收件时间，Unix 毫秒时间戳。
+   * Receipt time in Unix milliseconds.
    *
    * @generated from field: int64 received_at = 6;
    */
   receivedAt: bigint;
 
   /**
-   * 关联自动化执行是否已投递到 个人 Agent 的事件收件箱。
+   * Whether the related automation run has been delivered to the personal Agent's event inbox.
    *
    * @generated from field: bool delivered = 7;
    */
   delivered: boolean;
 
   /**
-   * 正文提取状态。truncated 表示已截断，unavailable 表示无法提取。
+   * Body extraction state. truncated means the body was shortened. unavailable means it could not be extracted.
    *
    * @generated from field: string body_status = 8;
    */
   bodyStatus: string;
 
   /**
-   * 发送方提供的主题标签。
+   * Subject tag supplied by the sender.
    *
    * @generated from field: string topic = 9;
    */
   topic: string;
 
   /**
-   * 已弃用的账号所有者已读时间，Unix 毫秒时间戳，仅保留历史值。
+   * Deprecated account-owner read time in Unix milliseconds. Only historical values are preserved.
    *
    * @generated from field: int64 read_at = 10 [deprecated = true];
    * @deprecated
@@ -276,7 +283,7 @@ export type AutomationMessage = Message<"clara.v1.AutomationMessage"> & {
   readAt: bigint;
 
   /**
-   * 个人 Agent 是否已将该消息读入执行检查点。
+   * Whether the personal Agent has read this message into a run checkpoint.
    *
    * @generated from field: bool read_by_clara = 11;
    */
@@ -291,34 +298,34 @@ export const AutomationMessageSchema: GenMessage<AutomationMessage> = /*@__PURE_
   messageDesc(file_clara_v1_integrations, 4);
 
 /**
- * Channel 描述当前账号与外部消息平台的绑定。
+ * Channel describes a binding between the current account and an external messaging platform.
  *
  * @generated from message clara.v1.Channel
  */
 export type Channel = Message<"clara.v1.Channel"> & {
   /**
-   * 绑定标识，由服务生成。
+   * Binding ID generated by the service.
    *
    * @generated from field: string id = 1;
    */
   id: string;
 
   /**
-   * 平台标识，取值为 telegram、wecom 或 wechat。
+   * Platform ID, one of telegram, wecom, or wechat.
    *
    * @generated from field: string platform = 2;
    */
   platform: string;
 
   /**
-   * 平台上的对端标识，例如 Telegram 的 Chat ID。
+   * Remote peer ID on the platform, such as a Telegram chat ID.
    *
    * @generated from field: string peer = 3;
    */
   peer: string;
 
   /**
-   * 是否启用此绑定的消息收发。
+   * Whether messaging is enabled for this binding.
    *
    * @generated from field: bool enabled = 4;
    */
@@ -333,20 +340,20 @@ export const ChannelSchema: GenMessage<Channel> = /*@__PURE__*/
   messageDesc(file_clara_v1_integrations, 5);
 
 /**
- * ChannelBot 描述部署提供的共享聊天机器人。
+ * ChannelBot describes a shared chat bot provided by the deployment.
  *
  * @generated from message clara.v1.ChannelBot
  */
 export type ChannelBot = Message<"clara.v1.ChannelBot"> & {
   /**
-   * 平台标识，取值为 telegram 或 wecom。
+   * Platform ID, either telegram or wecom.
    *
    * @generated from field: string platform = 1;
    */
   platform: string;
 
   /**
-   * Telegram 机器人用户名，不含 @。尚未取得时和企业微信均为空。
+   * Telegram bot username without the @ prefix. Empty until known and always empty for WeCom.
    *
    * @generated from field: string username = 2;
    */
@@ -361,7 +368,7 @@ export const ChannelBotSchema: GenMessage<ChannelBot> = /*@__PURE__*/
   messageDesc(file_clara_v1_integrations, 6);
 
 /**
- * ListAutomationsRequest 请求列出当前账号的自动化规则。
+ * ListAutomationsRequest lists the current account's automation rules.
  *
  * @generated from message clara.v1.ListAutomationsRequest
  */
@@ -376,13 +383,13 @@ export const ListAutomationsRequestSchema: GenMessage<ListAutomationsRequest> = 
   messageDesc(file_clara_v1_integrations, 7);
 
 /**
- * ListAutomationsResponse 返回当前账号的自动化规则。
+ * ListAutomationsResponse returns the current account's automation rules.
  *
  * @generated from message clara.v1.ListAutomationsResponse
  */
 export type ListAutomationsResponse = Message<"clara.v1.ListAutomationsResponse"> & {
   /**
-   * 按标题和标识排序的规则。
+   * Rules sorted by title and ID.
    *
    * @generated from field: repeated clara.v1.Automation automations = 1;
    */
@@ -397,20 +404,20 @@ export const ListAutomationsResponseSchema: GenMessage<ListAutomationsResponse> 
   messageDesc(file_clara_v1_integrations, 8);
 
 /**
- * PutAutomationRequest 创建或更新一条自动化规则。
+ * PutAutomationRequest creates or updates an automation rule.
  *
  * @generated from message clara.v1.PutAutomationRequest
  */
 export type PutAutomationRequest = Message<"clara.v1.PutAutomationRequest"> & {
   /**
-   * 要保存的规则。更新已有规则时提供其 id。
+   * Rule to save. Supply its ID when updating an existing rule.
    *
    * @generated from field: clara.v1.Automation automation = 1;
    */
   automation?: Automation | undefined;
 
   /**
-   * IMAP 密码。新建规则或变更服务器、端口、用户名时必填，其他编辑留空时保留原密码。
+   * IMAP password. Required for a new rule or when changing the server, port, or username. For other edits, an empty value preserves the password.
    *
    * @generated from field: string imap_password = 2;
    */
@@ -425,20 +432,20 @@ export const PutAutomationRequestSchema: GenMessage<PutAutomationRequest> = /*@_
   messageDesc(file_clara_v1_integrations, 9);
 
 /**
- * PutAutomationResponse 返回保存后的规则及可能新签发的令牌。
+ * PutAutomationResponse returns the saved rule and any newly issued token.
  *
  * @generated from message clara.v1.PutAutomationResponse
  */
 export type PutAutomationResponse = Message<"clara.v1.PutAutomationResponse"> & {
   /**
-   * 已保存的规则和服务端计算的状态。
+   * Saved rule and server-calculated state.
    *
    * @generated from field: clara.v1.Automation automation = 1;
    */
   automation?: Automation | undefined;
 
   /**
-   * 仅创建 HTTP 收件箱规则时返回的投递令牌。
+   * Delivery token returned only when creating an HTTP inbox rule.
    *
    * @generated from field: string inbox_token = 2;
    */
@@ -453,13 +460,13 @@ export const PutAutomationResponseSchema: GenMessage<PutAutomationResponse> = /*
   messageDesc(file_clara_v1_integrations, 10);
 
 /**
- * DeleteAutomationRequest 指定要删除的自动化规则。
+ * DeleteAutomationRequest identifies the automation rule to delete.
  *
  * @generated from message clara.v1.DeleteAutomationRequest
  */
 export type DeleteAutomationRequest = Message<"clara.v1.DeleteAutomationRequest"> & {
   /**
-   * 当前账号的自动化规则标识。
+   * Automation rule ID on the current account.
    *
    * @generated from field: string id = 1;
    */
@@ -474,7 +481,7 @@ export const DeleteAutomationRequestSchema: GenMessage<DeleteAutomationRequest> 
   messageDesc(file_clara_v1_integrations, 11);
 
 /**
- * DeleteAutomationResponse 确认删除规则的请求成功完成。
+ * DeleteAutomationResponse confirms that the rule deletion completed.
  *
  * @generated from message clara.v1.DeleteAutomationResponse
  */
@@ -489,20 +496,20 @@ export const DeleteAutomationResponseSchema: GenMessage<DeleteAutomationResponse
   messageDesc(file_clara_v1_integrations, 12);
 
 /**
- * ListAutomationMessagesRequest 分页读取指定规则的收件箱。
+ * ListAutomationMessagesRequest reads a page from the specified rule's inbox.
  *
  * @generated from message clara.v1.ListAutomationMessagesRequest
  */
 export type ListAutomationMessagesRequest = Message<"clara.v1.ListAutomationMessagesRequest"> & {
   /**
-   * 自动化规则标识。
+   * Automation rule ID.
    *
    * @generated from field: string automation_id = 1;
    */
   automationId: string;
 
   /**
-   * 上一页返回的 nextBefore。为 0 时读取最新一页。
+   * nextBefore returned by the previous page. Zero reads the newest page.
    *
    * @generated from field: int64 before = 2;
    */
@@ -517,20 +524,20 @@ export const ListAutomationMessagesRequestSchema: GenMessage<ListAutomationMessa
   messageDesc(file_clara_v1_integrations, 13);
 
 /**
- * ListAutomationMessagesResponse 返回按收件顺序从新到旧排列的消息。
+ * ListAutomationMessagesResponse returns messages from newest to oldest by receipt order.
  *
  * @generated from message clara.v1.ListAutomationMessagesResponse
  */
 export type ListAutomationMessagesResponse = Message<"clara.v1.ListAutomationMessagesResponse"> & {
   /**
-   * 当前页的未删除消息。
+   * Undeleted messages in the current page.
    *
    * @generated from field: repeated clara.v1.AutomationMessage messages = 1;
    */
   messages: AutomationMessage[];
 
   /**
-   * 继续读取较早消息的游标。为 0 时无下一页。
+   * Cursor for older messages. Zero when there is no next page.
    *
    * @generated from field: int64 next_before = 2;
    */
@@ -545,41 +552,41 @@ export const ListAutomationMessagesResponseSchema: GenMessage<ListAutomationMess
   messageDesc(file_clara_v1_integrations, 14);
 
 /**
- * AddAutomationMessageRequest 为 HTTP 或 IMAP 收件箱手动添加一条待投递消息。
+ * AddAutomationMessageRequest manually adds a message for delivery through an HTTP or IMAP inbox.
  *
  * @generated from message clara.v1.AddAutomationMessageRequest
  */
 export type AddAutomationMessageRequest = Message<"clara.v1.AddAutomationMessageRequest"> & {
   /**
-   * 自动化规则标识。首次投递要求规则处于启用状态。
+   * Automation rule ID. The rule must be enabled for the first delivery.
    *
    * @generated from field: string automation_id = 1;
    */
   automationId: string;
 
   /**
-   * 客户端幂等键，长度为 1 至 128 个可打印的非空格 ASCII 字符。同一消息重试时复用。
+   * Client idempotency key of 1 to 128 printable, non-space ASCII characters. Reuse it when retrying the same message.
    *
    * @generated from field: string request_id = 2;
    */
   requestId: string;
 
   /**
-   * 可选的消息标题。
+   * Optional message title.
    *
    * @generated from field: string subject = 3;
    */
   subject: string;
 
   /**
-   * 可选的主题标签。
+   * Optional subject tag.
    *
    * @generated from field: string topic = 4;
    */
   topic: string;
 
   /**
-   * 消息正文，去除空白后必须有内容。
+   * Message body. It must be nonempty after trimming whitespace.
    *
    * @generated from field: string body = 5;
    */
@@ -594,13 +601,13 @@ export const AddAutomationMessageRequestSchema: GenMessage<AddAutomationMessageR
   messageDesc(file_clara_v1_integrations, 15);
 
 /**
- * AddAutomationMessageResponse 返回接收回执。
+ * AddAutomationMessageResponse returns a receipt.
  *
  * @generated from message clara.v1.AddAutomationMessageResponse
  */
 export type AddAutomationMessageResponse = Message<"clara.v1.AddAutomationMessageResponse"> & {
   /**
-   * 已接收消息的标识。同一幂等键及相同内容会返回相同标识。
+   * ID of the accepted message. Reusing an idempotency key with identical content returns the same ID.
    *
    * @generated from field: string message_id = 1;
    */
@@ -615,20 +622,20 @@ export const AddAutomationMessageResponseSchema: GenMessage<AddAutomationMessage
   messageDesc(file_clara_v1_integrations, 16);
 
 /**
- * MarkAutomationMessageReadRequest 是已弃用的兼容请求，只校验消息访问权限。
+ * MarkAutomationMessageReadRequest is a deprecated compatibility request that only checks message access.
  *
  * @generated from message clara.v1.MarkAutomationMessageReadRequest
  */
 export type MarkAutomationMessageReadRequest = Message<"clara.v1.MarkAutomationMessageReadRequest"> & {
   /**
-   * 消息所属的自动化规则标识。
+   * ID of the automation rule that owns the message.
    *
    * @generated from field: string automation_id = 1;
    */
   automationId: string;
 
   /**
-   * 需要校验访问权限的消息标识。
+   * Message ID to check for access.
    *
    * @generated from field: string message_id = 2;
    */
@@ -643,7 +650,7 @@ export const MarkAutomationMessageReadRequestSchema: GenMessage<MarkAutomationMe
   messageDesc(file_clara_v1_integrations, 17);
 
 /**
- * MarkAutomationMessageReadResponse 确认调用者可以访问消息。
+ * MarkAutomationMessageReadResponse confirms the caller can access the message.
  *
  * @generated from message clara.v1.MarkAutomationMessageReadResponse
  */
@@ -658,20 +665,20 @@ export const MarkAutomationMessageReadResponseSchema: GenMessage<MarkAutomationM
   messageDesc(file_clara_v1_integrations, 18);
 
 /**
- * DeleteAutomationMessageRequest 从指定规则的收件箱删除消息。
+ * DeleteAutomationMessageRequest removes a message from the specified rule's inbox.
  *
  * @generated from message clara.v1.DeleteAutomationMessageRequest
  */
 export type DeleteAutomationMessageRequest = Message<"clara.v1.DeleteAutomationMessageRequest"> & {
   /**
-   * 消息所属的自动化规则标识。
+   * ID of the automation rule that owns the message.
    *
    * @generated from field: string automation_id = 1;
    */
   automationId: string;
 
   /**
-   * 要删除的消息标识。
+   * ID of the message to delete.
    *
    * @generated from field: string message_id = 2;
    */
@@ -686,13 +693,13 @@ export const DeleteAutomationMessageRequestSchema: GenMessage<DeleteAutomationMe
   messageDesc(file_clara_v1_integrations, 19);
 
 /**
- * DeleteAutomationMessageResponse 返回删除时的投递取消结果。
+ * DeleteAutomationMessageResponse reports whether delivery was canceled on deletion.
  *
  * @generated from message clara.v1.DeleteAutomationMessageResponse
  */
 export type DeleteAutomationMessageResponse = Message<"clara.v1.DeleteAutomationMessageResponse"> & {
   /**
-   * 为 true 时表示尚未投递到 个人 Agent 事件收件箱的关联执行已取消。
+   * True if the associated run was canceled before delivery to the personal Agent's event inbox.
    *
    * @generated from field: bool delivery_cancelled = 1;
    */
@@ -707,20 +714,20 @@ export const DeleteAutomationMessageResponseSchema: GenMessage<DeleteAutomationM
   messageDesc(file_clara_v1_integrations, 20);
 
 /**
- * RunAutomationNowRequest 为 Cron 规则安排一次立即执行，也适用于已暂停的规则。
+ * RunAutomationNowRequest schedules an immediate execution of a cron rule, including a paused rule.
  *
  * @generated from message clara.v1.RunAutomationNowRequest
  */
 export type RunAutomationNowRequest = Message<"clara.v1.RunAutomationNowRequest"> & {
   /**
-   * 需要执行的 Cron 规则标识。
+   * ID of the cron rule to run.
    *
    * @generated from field: string automation_id = 1;
    */
   automationId: string;
 
   /**
-   * 客户端幂等键，长度为 1 至 128 个可打印的非空格 ASCII 字符。
+   * Client idempotency key of 1 to 128 printable, non-space ASCII characters.
    *
    * @generated from field: string request_id = 2;
    */
@@ -735,13 +742,13 @@ export const RunAutomationNowRequestSchema: GenMessage<RunAutomationNowRequest> 
   messageDesc(file_clara_v1_integrations, 21);
 
 /**
- * RunAutomationNowResponse 返回本次安排的自动化执行标识。
+ * RunAutomationNowResponse returns the ID of the scheduled automation run.
  *
  * @generated from message clara.v1.RunAutomationNowResponse
  */
 export type RunAutomationNowResponse = Message<"clara.v1.RunAutomationNowResponse"> & {
   /**
-   * 自动化执行标识。相同规则和幂等键会得到同一标识。
+   * Automation run ID. The same rule and idempotency key return the same ID.
    *
    * @generated from field: string id = 1;
    */
@@ -756,13 +763,13 @@ export const RunAutomationNowResponseSchema: GenMessage<RunAutomationNowResponse
   messageDesc(file_clara_v1_integrations, 22);
 
 /**
- * GetAutomationInboxTokenRequest 读取当前账号指定 HTTP 收件箱的投递令牌。
+ * GetAutomationInboxTokenRequest retrieves the delivery token for an HTTP inbox on the current account.
  *
  * @generated from message clara.v1.GetAutomationInboxTokenRequest
  */
 export type GetAutomationInboxTokenRequest = Message<"clara.v1.GetAutomationInboxTokenRequest"> & {
   /**
-   * HTTP 收件箱规则标识。
+   * HTTP inbox rule ID.
    *
    * @generated from field: string automation_id = 1;
    */
@@ -777,13 +784,13 @@ export const GetAutomationInboxTokenRequestSchema: GenMessage<GetAutomationInbox
   messageDesc(file_clara_v1_integrations, 23);
 
 /**
- * GetAutomationInboxTokenResponse 返回用于 HTTP 投递的令牌。
+ * GetAutomationInboxTokenResponse returns the token for HTTP delivery.
  *
  * @generated from message clara.v1.GetAutomationInboxTokenResponse
  */
 export type GetAutomationInboxTokenResponse = Message<"clara.v1.GetAutomationInboxTokenResponse"> & {
   /**
-   * Bearer 投递令牌。旧规则只保存校验摘要时为空。
+   * Bearer delivery token. Empty for legacy rules that only store a verification digest.
    *
    * @generated from field: string token = 1;
    */
@@ -798,13 +805,13 @@ export const GetAutomationInboxTokenResponseSchema: GenMessage<GetAutomationInbo
   messageDesc(file_clara_v1_integrations, 24);
 
 /**
- * RotateAutomationInboxTokenRequest 为指定 HTTP 收件箱重置投递令牌。
+ * RotateAutomationInboxTokenRequest rotates the delivery token for an HTTP inbox.
  *
  * @generated from message clara.v1.RotateAutomationInboxTokenRequest
  */
 export type RotateAutomationInboxTokenRequest = Message<"clara.v1.RotateAutomationInboxTokenRequest"> & {
   /**
-   * HTTP 收件箱规则标识。
+   * HTTP inbox rule ID.
    *
    * @generated from field: string automation_id = 1;
    */
@@ -819,13 +826,13 @@ export const RotateAutomationInboxTokenRequestSchema: GenMessage<RotateAutomatio
   messageDesc(file_clara_v1_integrations, 25);
 
 /**
- * RotateAutomationInboxTokenResponse 返回新的投递令牌。
+ * RotateAutomationInboxTokenResponse returns the new delivery token.
  *
  * @generated from message clara.v1.RotateAutomationInboxTokenResponse
  */
 export type RotateAutomationInboxTokenResponse = Message<"clara.v1.RotateAutomationInboxTokenResponse"> & {
   /**
-   * 新的 Bearer 投递令牌。签发后旧令牌失效。
+   * New bearer delivery token. Issuing it invalidates the old token.
    *
    * @generated from field: string token = 1;
    */
@@ -840,7 +847,7 @@ export const RotateAutomationInboxTokenResponseSchema: GenMessage<RotateAutomati
   messageDesc(file_clara_v1_integrations, 26);
 
 /**
- * ListChannelsRequest 请求列出当前账号的消息渠道绑定。
+ * ListChannelsRequest lists messaging channel bindings on the current account.
  *
  * @generated from message clara.v1.ListChannelsRequest
  */
@@ -855,20 +862,20 @@ export const ListChannelsRequestSchema: GenMessage<ListChannelsRequest> = /*@__P
   messageDesc(file_clara_v1_integrations, 27);
 
 /**
- * ListChannelsResponse 返回当前账号的渠道绑定。
+ * ListChannelsResponse returns the current account's channel bindings.
  *
  * @generated from message clara.v1.ListChannelsResponse
  */
 export type ListChannelsResponse = Message<"clara.v1.ListChannelsResponse"> & {
   /**
-   * 已保存的渠道和启用状态。
+   * Saved channels and their enabled state.
    *
    * @generated from field: repeated clara.v1.Channel channels = 1;
    */
   channels: Channel[];
 
   /**
-   * 当前部署已配置的共享聊天机器人。
+   * Shared chat bots configured in the deployment.
    *
    * @generated from field: repeated clara.v1.ChannelBot bots = 2;
    */
@@ -883,20 +890,20 @@ export const ListChannelsResponseSchema: GenMessage<ListChannelsResponse> = /*@_
   messageDesc(file_clara_v1_integrations, 28);
 
 /**
- * PutChannelRequest 保存微信渠道或更新现有绑定的启用状态。
+ * PutChannelRequest saves a WeChat channel or changes whether an existing binding is enabled.
  *
  * @generated from message clara.v1.PutChannelRequest
  */
 export type PutChannelRequest = Message<"clara.v1.PutChannelRequest"> & {
   /**
-   * 要保存的微信渠道配置，或要更新的绑定标识与启用状态。
+   * WeChat channel configuration to save, or the binding ID and enabled state to update.
    *
    * @generated from field: clara.v1.Channel channel = 1;
    */
   channel?: Channel | undefined;
 
   /**
-   * 微信渠道凭据。仅更新启用状态时留空。
+   * WeChat channel credentials. Leave empty when changing only the enabled state.
    *
    * @generated from field: string credential = 2;
    */
@@ -911,13 +918,13 @@ export const PutChannelRequestSchema: GenMessage<PutChannelRequest> = /*@__PURE_
   messageDesc(file_clara_v1_integrations, 29);
 
 /**
- * PutChannelResponse 返回本次保存操作的结果。
+ * PutChannelResponse returns the result of saving the channel.
  *
  * @generated from message clara.v1.PutChannelResponse
  */
 export type PutChannelResponse = Message<"clara.v1.PutChannelResponse"> & {
   /**
-   * 保存后的绑定。仅切换启用状态时响应只有绑定标识和启用值。
+   * Saved binding. When only toggling the enabled state, the response contains only the binding ID and enabled state.
    *
    * @generated from field: clara.v1.Channel channel = 1;
    */
@@ -932,13 +939,13 @@ export const PutChannelResponseSchema: GenMessage<PutChannelResponse> = /*@__PUR
   messageDesc(file_clara_v1_integrations, 30);
 
 /**
- * DeleteChannelRequest 指定要移除的消息渠道绑定。
+ * DeleteChannelRequest identifies the messaging channel binding to remove.
  *
  * @generated from message clara.v1.DeleteChannelRequest
  */
 export type DeleteChannelRequest = Message<"clara.v1.DeleteChannelRequest"> & {
   /**
-   * 当前账号的渠道绑定标识。
+   * Channel binding ID on the current account.
    *
    * @generated from field: string id = 1;
    */
@@ -953,7 +960,7 @@ export const DeleteChannelRequestSchema: GenMessage<DeleteChannelRequest> = /*@_
   messageDesc(file_clara_v1_integrations, 31);
 
 /**
- * DeleteChannelResponse 确认删除绑定的请求成功完成。
+ * DeleteChannelResponse confirms that the binding deletion completed.
  *
  * @generated from message clara.v1.DeleteChannelResponse
  */
@@ -968,13 +975,13 @@ export const DeleteChannelResponseSchema: GenMessage<DeleteChannelResponse> = /*
   messageDesc(file_clara_v1_integrations, 32);
 
 /**
- * CreateChannelPairingRequest 为当前账号签发一枚新的共享聊天机器人配对码。
+ * CreateChannelPairingRequest issues a new shared chat bot pairing code for the current account.
  *
  * @generated from message clara.v1.CreateChannelPairingRequest
  */
 export type CreateChannelPairingRequest = Message<"clara.v1.CreateChannelPairingRequest"> & {
   /**
-   * 配对目标平台，取值为 telegram 或 wecom。
+   * Pairing destination platform, either telegram or wecom.
    *
    * @generated from field: string platform = 1;
    */
@@ -989,27 +996,27 @@ export const CreateChannelPairingRequestSchema: GenMessage<CreateChannelPairingR
   messageDesc(file_clara_v1_integrations, 33);
 
 /**
- * CreateChannelPairingResponse 返回需要发给机器人的码和查询配对状态的标识。
+ * CreateChannelPairingResponse returns the code to send to the bot and the ID for polling pairing status.
  *
  * @generated from message clara.v1.CreateChannelPairingResponse
  */
 export type CreateChannelPairingResponse = Message<"clara.v1.CreateChannelPairingResponse"> & {
   /**
-   * 配对尝试标识，传给 CheckChannelPairing。
+   * Pairing attempt ID to pass to CheckChannelPairing.
    *
    * @generated from field: string id = 1;
    */
   id: string;
 
   /**
-   * 一次性配对码。发送至要绑定的机器人私聊或群聊。
+   * One-time pairing code. Send it to the bot in the direct or group chat to bind.
    *
    * @generated from field: string code = 2;
    */
   code: string;
 
   /**
-   * 码失效的时间，Unix 毫秒时间戳。
+   * Code expiration time in Unix milliseconds.
    *
    * @generated from field: int64 expires_at = 3;
    */
@@ -1024,13 +1031,13 @@ export const CreateChannelPairingResponseSchema: GenMessage<CreateChannelPairing
   messageDesc(file_clara_v1_integrations, 34);
 
 /**
- * CheckChannelPairingRequest 查询当前账号签发的配对码状态。
+ * CheckChannelPairingRequest checks the status of a pairing code issued for the current account.
  *
  * @generated from message clara.v1.CheckChannelPairingRequest
  */
 export type CheckChannelPairingRequest = Message<"clara.v1.CheckChannelPairingRequest"> & {
   /**
-   * CreateChannelPairing 返回的配对尝试标识。
+   * Pairing attempt ID returned by CreateChannelPairing.
    *
    * @generated from field: string id = 1;
    */
@@ -1045,13 +1052,13 @@ export const CheckChannelPairingRequestSchema: GenMessage<CheckChannelPairingReq
   messageDesc(file_clara_v1_integrations, 35);
 
 /**
- * CheckChannelPairingResponse 返回配对状态。
+ * CheckChannelPairingResponse returns the pairing status.
  *
  * @generated from message clara.v1.CheckChannelPairingResponse
  */
 export type CheckChannelPairingResponse = Message<"clara.v1.CheckChannelPairingResponse"> & {
   /**
-   * 状态取值为 pending、confirmed 或 expired。
+   * Pairing status, one of pending, confirmed, or expired.
    *
    * @generated from field: string status = 1;
    */
@@ -1066,7 +1073,7 @@ export const CheckChannelPairingResponseSchema: GenMessage<CheckChannelPairingRe
   messageDesc(file_clara_v1_integrations, 36);
 
 /**
- * StartWeChatRequest 为当前账号发起一次微信扫码绑定。
+ * StartWeChatRequest starts a WeChat QR pairing for the current account.
  *
  * @generated from message clara.v1.StartWeChatRequest
  */
@@ -1081,20 +1088,20 @@ export const StartWeChatRequestSchema: GenMessage<StartWeChatRequest> = /*@__PUR
   messageDesc(file_clara_v1_integrations, 37);
 
 /**
- * StartWeChatResponse 返回需要扫码的内容和查询进度的标识。
+ * StartWeChatResponse returns what to scan and the ID for polling progress.
  *
  * @generated from message clara.v1.StartWeChatResponse
  */
 export type StartWeChatResponse = Message<"clara.v1.StartWeChatResponse"> & {
   /**
-   * 临时绑定会话标识，传给 CheckWeChat。
+   * Temporary pairing session ID to pass to CheckWeChat.
    *
    * @generated from field: string id = 1;
    */
   id: string;
 
   /**
-   * 微信返回的二维码地址。
+   * QR code URL returned by WeChat.
    *
    * @generated from field: string url = 2;
    */
@@ -1109,20 +1116,20 @@ export const StartWeChatResponseSchema: GenMessage<StartWeChatResponse> = /*@__P
   messageDesc(file_clara_v1_integrations, 38);
 
 /**
- * CheckWeChatRequest 查询扫码绑定进度并在需要时提交验证码。
+ * CheckWeChatRequest checks QR pairing progress and submits a verification code if needed.
  *
  * @generated from message clara.v1.CheckWeChatRequest
  */
 export type CheckWeChatRequest = Message<"clara.v1.CheckWeChatRequest"> & {
   /**
-   * StartWeChat 返回的绑定会话标识。
+   * Pairing session ID returned by StartWeChat.
    *
    * @generated from field: string id = 1;
    */
   id: string;
 
   /**
-   * 微信要求的附加验证码。仅查询扫码状态时留空。
+   * Additional verification code requested by WeChat. Leave empty when only polling.
    *
    * @generated from field: string verification = 2;
    */
@@ -1137,13 +1144,13 @@ export const CheckWeChatRequestSchema: GenMessage<CheckWeChatRequest> = /*@__PUR
   messageDesc(file_clara_v1_integrations, 39);
 
 /**
- * CheckWeChatResponse 返回微信扫码绑定进度。
+ * CheckWeChatResponse returns WeChat QR pairing progress.
  *
  * @generated from message clara.v1.CheckWeChatResponse
  */
 export type CheckWeChatResponse = Message<"clara.v1.CheckWeChatResponse"> & {
   /**
-   * 微信扫码状态。confirmed 表示绑定已保存，expired 表示扫码已失效。
+   * WeChat QR pairing status. confirmed means the binding was saved. expired means the QR code expired.
    *
    * @generated from field: string status = 1;
    */

@@ -158,7 +158,8 @@ func (s *Server) GetAdminMessageFeedback(ctx context.Context, req *connect.Reque
 	if err != nil {
 		return nil, s.rpcError(ctx, err)
 	}
-	msg := &v1.GetAdminMessageFeedbackResponse{Entry: asAdminFeedback(entry, labels), ExecutionError: entry.ExecutionError}
+	failure, detail := storedError(entry.ExecutionError)
+	msg := &v1.GetAdminMessageFeedbackResponse{Entry: asAdminFeedback(entry, labels), ExecutionError: failure, ErrorDetail: detail}
 	if len(rows) > pageSize {
 		rows = rows[:pageSize]
 		msg.NextBefore = rows[len(rows)-1].Position

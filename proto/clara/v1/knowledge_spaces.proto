@@ -4,65 +4,65 @@ package clara.v1;
 
 option go_package = "clara-cloud/internal/rpc/clara/v1;clarav1";
 
-// 管理团队 Wiki 的页面、成员、协作编辑和站内邀请。
+// Manages team Wiki pages, membership, collaborative editing, and invitations.
 service KnowledgeSpacesService {
-  // ListSpaces 列出账号拥有、加入或移入回收站的资料空间。
+  // ListSpaces lists knowledge spaces the account owns, has joined, or has moved to the trash.
   rpc ListSpaces(ListKnowledgeSpacesRequest) returns (ListKnowledgeSpacesResponse);
-  // CreateSpace 在当前账号名下创建资料空间。
+  // CreateSpace creates a knowledge space owned by the current account.
   rpc CreateSpace(CreateKnowledgeSpaceRequest) returns (KnowledgeSpace);
-  // GetSpace 读取可访问的资料空间、正文和当前成员角色。
+  // GetSpace reads an accessible knowledge space, its content, and the current member role.
   rpc GetSpace(KnowledgeSpaceKey) returns (KnowledgeSpace);
-  // UpdateSpace 修改资料空间的名称、描述和 Markdown 正文。
+  // UpdateSpace changes a knowledge space's name, description, and Markdown content.
   rpc UpdateSpace(UpdateKnowledgeSpaceRequest) returns (KnowledgeSpace);
-  // DeleteSpace 将拥有的空间移入回收站。
+  // DeleteSpace moves an owned space to the trash.
   rpc DeleteSpace(KnowledgeSpaceKey) returns (KnowledgeEmpty);
-  // RestoreSpace 从回收站恢复拥有的空间。
+  // RestoreSpace restores an owned space from the trash.
   rpc RestoreSpace(KnowledgeSpaceKey) returns (KnowledgeEmpty);
-  // ListKnowledgeTrash 按删除时间分页列出有权限恢复的空间和页面。
+  // ListKnowledgeTrash paginates spaces and pages the account can restore, sorted by deletion time.
   rpc ListKnowledgeTrash(ListKnowledgeTrashRequest) returns (ListKnowledgeTrashResponse);
-  // PurgeKnowledgeTrash 永久删除拥有的回收站条目。省略页面 ID 时删除整个空间。
+  // PurgeKnowledgeTrash permanently deletes an owned trash entry. Omit the page ID to delete the entire space.
   rpc PurgeKnowledgeTrash(KnowledgePageKey) returns (KnowledgeEmpty);
-  // ClearKnowledgeTrash 永久清除当前账号拥有的可永久删除的空间和页面回收站条目。
+  // ClearKnowledgeTrash permanently deletes eligible trashed spaces and pages owned by the current account.
   rpc ClearKnowledgeTrash(KnowledgeEmpty) returns (KnowledgeEmpty);
-  // ListMembers 列出空间成员和待接受邀请。
+  // ListMembers lists space members and pending invitations.
   rpc ListMembers(KnowledgeSpaceKey) returns (ListKnowledgeMembersResponse);
-  // ListInvitations 列出当前账号收到的站内邀请。
+  // ListInvitations lists invitations received by the current account.
   rpc ListInvitations(ListKnowledgeSpacesRequest) returns (ListKnowledgeInvitationsResponse);
-  // InviteMember 按邮箱邀请已注册的账号。
+  // InviteMember invites a registered account by email.
   rpc InviteMember(InviteKnowledgeMemberRequest) returns (KnowledgeMember);
-  // RespondToInvite 接受或拒绝一份站内邀请。
+  // RespondToInvite accepts or declines an invitation.
   rpc RespondToInvite(RespondToKnowledgeInviteRequest) returns (KnowledgeEmpty);
-  // RemoveMember 移除成员并撤销空间访问权限。
+  // RemoveMember removes a member and revokes space access.
   rpc RemoveMember(KnowledgeMemberKey) returns (KnowledgeEmpty);
-  // UpdateMember 调整成员的编辑或阅读权限。
+  // UpdateMember changes a member's edit or read access.
   rpc UpdateMember(UpdateKnowledgeMemberRequest) returns (KnowledgeMember);
-  // ListPages 以游标分页列出某个父页面下的条目。
+  // ListPages lists entries under a parent page with cursor pagination.
   rpc ListPages(ListKnowledgePagesRequest) returns (ListKnowledgePagesResponse);
-  // SearchPages 检索账号有权限访问的页面。
+  // SearchPages searches pages the account can access.
   rpc SearchPages(SearchKnowledgePagesRequest) returns (SearchKnowledgePagesResponse);
-  // CreatePage 创建支持协作的 Markdown 页面。
+  // CreatePage creates a collaborative Markdown page.
   rpc CreatePage(CreateKnowledgePageRequest) returns (KnowledgePage);
-  // GetPage 读取有权限访问的 Markdown 页面和编辑状态。
+  // GetPage reads an accessible Markdown page and its editing state.
   rpc GetPage(KnowledgePageKey) returns (KnowledgePage);
-  // UpdatePage 修改页面标题、目录位置和检索元数据。
+  // UpdatePage changes a page's title, location in the page tree, and search metadata.
   rpc UpdatePage(UpdateKnowledgePageRequest) returns (KnowledgePage);
-  // DeletePage 将叶子页面移入回收站。
+  // DeletePage moves a leaf page to the trash.
   rpc DeletePage(KnowledgePageKey) returns (KnowledgeEmpty);
-  // RestorePage 将已删除页面恢复到目录。
+  // RestorePage restores a deleted page to the page tree.
   rpc RestorePage(KnowledgePageKey) returns (KnowledgeEmpty);
-  // ListAttachments 读取页面的附件列表。
+  // ListAttachments reads the page attachment list.
   rpc ListAttachments(KnowledgePageKey) returns (ListKnowledgeAttachmentsResponse);
-  // CopyAttachment 将账号资料库中的文件加入共享页面。
+  // CopyAttachment adds a file from the account library to a shared page.
   rpc CopyAttachment(CopyKnowledgeAttachmentRequest) returns (KnowledgeAttachment);
-  // ApplyPageSteps 校验并提交基于指定版本的幂等编辑步骤或 Markdown 原文。
+  // ApplyPageSteps validates and commits idempotent editing steps or raw Markdown against a base version.
   rpc ApplyPageSteps(ApplyKnowledgePageStepsRequest) returns (ApplyKnowledgePageStepsResponse);
-  // WatchPage 订阅页面协作状态。
+  // WatchPage subscribes to page collaboration state.
   //
-  // 每个 WatchKnowledgePageResponse 帧包含编辑步骤、重置快照或在线光标。
+  // Each WatchKnowledgePageResponse frame carries editing steps, a reset snapshot, or online cursor positions.
   rpc WatchPage(WatchKnowledgePageRequest) returns (stream WatchKnowledgePageResponse);
-  // UpdatePagePresence 更新在线标签页的协作光标。
+  // UpdatePagePresence updates the collaboration cursor for an active browser tab.
   rpc UpdatePagePresence(UpdateKnowledgePagePresenceRequest) returns (KnowledgeEmpty);
-  // OpenPageChat 是旧客户端兼容入口，按页面上下文元信息恢复或创建普通可见会话。
+  // OpenPageChat is a compatibility endpoint that resumes or creates a visible ordinary conversation using page context metadata.
   rpc OpenPageChat(KnowledgePageKey) returns (OpenKnowledgePageChatResponse) {
     option deprecated = true;
   }
@@ -79,7 +79,7 @@ message KnowledgePageKey {
   string page_id = 2;
 }
 
-// 省略页面 ID 时引用整个空间。
+// Omitting the page ID references the entire space.
 message KnowledgeReference {
   string space_id = 1;
   string page_id = 2;
@@ -93,16 +93,16 @@ message KnowledgeSpace {
   string id = 1;
   string name = 2;
   string description = 3;
-  // owner、editor 或 viewer。
+  // owner, editor, or viewer.
   string role = 4;
   int64 created_at = 5;
   int64 updated_at = 6;
   bool invited = 7;
   int64 deleted_at = 8;
-  // 至少一名已加入且处于启用状态的协作者可访问此空间。
+  // At least one active collaborator has joined and can access this space.
   bool shared = 9;
   int64 metadata_revision = 10;
-  // 详情和更新响应包含 space.md 的正文。
+  // Detail and update responses include the body of space.md.
   optional string markdown = 11;
 }
 
@@ -117,7 +117,7 @@ message ListKnowledgeTrashResponse {
 
 message KnowledgeTrashItem {
   string space_id = 1;
-  // 空字符串表示该条目为整个资料空间。
+  // An empty string identifies the entire knowledge space.
   string page_id = 2;
   string name = 3;
   string space_name = 4;
@@ -145,7 +145,7 @@ message UpdateKnowledgeSpaceRequest {
   string name = 2;
   string description = 3;
   optional int64 base_metadata_revision = 4;
-  // 提供正文时须传入基准版本。省略保留原文，显式空字符串清空正文。
+  // Supply the base version when updating the body. Omit the body to keep the existing content or provide an empty string to clear it.
   optional string markdown = 5;
 }
 
@@ -204,7 +204,7 @@ message KnowledgePage {
   int64 created_at = 8;
   int64 updated_at = 9;
   int64 deleted_at = 10;
-  // 列表和搜索只返回摘要字段。
+  // List and search responses include only summary fields.
   string markdown = 11;
   string document_json = 12;
   int64 metadata_revision = 13;
@@ -292,7 +292,7 @@ message ApplyKnowledgePageStepsRequest {
   string client_id = 4;
   string operation_id = 5;
   repeated string steps_json = 6;
-  // Markdown 原文，与 steps_json 互斥。显式传入空字符串会清空正文。
+  // Raw Markdown, mutually exclusive with steps_json. Provide an empty string to clear the body.
   optional string markdown = 7;
 }
 

@@ -207,7 +207,7 @@ func finishSilentlyTool() tool.Tool {
 	})
 }
 
-var errMessageNotSent = errors.New("回答未通过 message_send 发出。请重试或检查模型的工具调用支持。")
+var errMessageNotSent = errors.New("The reply was not sent with message_send. Retry or check the model's tool support.")
 
 type replyReminderPrompt struct {
 	MessageID string

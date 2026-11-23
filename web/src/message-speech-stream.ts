@@ -1,3 +1,4 @@
+import { DisplayError } from './errors'
 import { streamMessageSpeechRPC } from './api'
 import { messageSpeechCacheByteLimit, type MessageSpeechAudio } from './message-speech-audio'
 
@@ -14,14 +15,14 @@ export async function streamMessageSpeech(conversationId: string, messageId: str
   for await (const {pcm, sampleRate, cacheRevision} of streamMessageSpeechRPC({conversationId, messageId}, {signal})) {
     signal.throwIfAborted()
     if (!pcm.byteLength || pcm.byteLength % 2 !== 0 || pcm.byteLength > maxPCMFrameBytes) {
-      throw new Error('收到无效的语音数据')
+      throw new DisplayError('收到无效的语音数据')
     }
     if (!metadata) {
-      if (!Number.isSafeInteger(sampleRate) || sampleRate <= 0 || !cacheRevision) throw new Error('收到无效的语音格式')
+      if (!Number.isSafeInteger(sampleRate) || sampleRate <= 0 || !cacheRevision) throw new DisplayError('收到无效的语音格式')
       metadata = {sampleRate, revision: cacheRevision}
       events.start(sampleRate)
     } else if (sampleRate !== 0 || cacheRevision !== '') {
-      throw new Error('收到重复的语音格式')
+      throw new DisplayError('收到重复的语音格式')
     }
     const chunk = Uint8Array.from(pcm).buffer
     receivedBytes += chunk.byteLength
@@ -31,6 +32,6 @@ export async function streamMessageSpeech(conversationId: string, messageId: str
   }
 
   signal.throwIfAborted()
-  if (!metadata) throw new Error('语音服务未返回音频')
+  if (!metadata) throw new DisplayError('语音服务未返回音频')
   return chunks ? {revision: metadata.revision, audio: {sampleRate: metadata.sampleRate, chunks}} : undefined
 }

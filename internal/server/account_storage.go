@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"path"
 
+	"clara-cloud/internal/apperror"
 	"clara-cloud/internal/blob"
 	v1 "clara-cloud/internal/rpc/clara/v1"
 	"clara-cloud/internal/rpc/clara/v1/clarav1connect"
@@ -183,7 +184,7 @@ func (s *Server) storageRPCError(ctx context.Context, err error) error {
 		return canceled
 	}
 	if errors.Is(err, blob.ErrVersionConflict) {
-		return connect.NewError(connect.CodeAborted, errors.New("内容已更新，请重新读取后再试"))
+		return publicConnectError(connect.CodeAborted, "file_conflict", "The content has changed. Reload it and try again")
 	}
 	var rpcErr *connect.Error
 	if errors.As(err, &rpcErr) {
@@ -234,7 +235,7 @@ func (s *Server) sharedStorageFile(c *echo.Context) error {
 			err = s.Blobs.SharedRemove(ctx, actor, id, name, args.Get("recursive") == "1")
 		}
 		if errors.Is(err, blob.ErrVersionConflict) {
-			http.Error(w, "文件已更新，请重新读取后再保存", http.StatusPreconditionFailed)
+			apperror.WriteHTTP(w, http.StatusPreconditionFailed, "file_conflict", "The file has changed. Reload it before saving")
 			return
 		}
 		if err != nil {

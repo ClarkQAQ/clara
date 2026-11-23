@@ -73,9 +73,9 @@ false
   {{- range .Enums -}}{{- $_ := set $enums .FullName . -}}{{- end -}}
 {{- end -}}
 {{- $anonymous := list "GetAuthMethods" "Register" "Login" "RedeemLoginLink" -}}
-# 由 protoc-gen-doc 从 proto 生成，请修改模板或 proto 注释后重新生成。
-# 在本地测试账号上填写变量。Login 返回的 token 填入 @token，无需 Bearer 前缀。
-# 发送其他请求前，按字段说明替换占位符。
+# Generated from the proto files by protoc-gen-doc. Edit this template or the proto comments, then regenerate.
+# Set the variables for a local test account. Copy the token returned by Login into @token without the Bearer prefix.
+# Replace placeholders according to the field descriptions before sending other requests.
 @host = http://127.0.0.1:8080/api/rpc
 @email = developer@example.test
 @password = replace-with-your-local-password
@@ -84,12 +84,12 @@ false
 {{ $service := .FullName }}
 {{ template "comment" .Description -}}
 {{ range .Methods }}
-### {{ .Name }}{{ if or .RequestStreaming .ResponseStreaming }}（流式）{{ end }}
+### {{ .Name }}{{ if or .RequestStreaming .ResponseStreaming }} (streaming){{ end }}
 {{ template "comment" .Description -}}
 {{ if or .RequestStreaming .ResponseStreaming -}}
 # /api/rpc/{{ $service }}/{{ .Name }}
-# 请求 {{ .RequestFullType }}，响应 {{ .ResponseFullType }}。
-# 使用 Connect 客户端调用，协议见 https://connectrpc.com/docs/protocol/。
+# The request type is {{ .RequestFullType }} and the response type is {{ .ResponseFullType }}.
+# Call with a Connect client. See https://connectrpc.com/docs/protocol/ for the protocol.
 {{ else -}}
 {{- $message := index $messages .RequestFullType -}}
 {{- range $message.Fields -}}

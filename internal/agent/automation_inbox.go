@@ -2,6 +2,7 @@ package agent
 
 import (
 	"bytes"
+	"clara-cloud/internal/apperror"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -28,10 +29,10 @@ const (
 )
 
 var (
-	ErrAutomationInboxUnauthorized    = errors.New("收件箱凭证无效")
-	ErrAutomationInboxTokenUnreadable = errors.New("收件令牌无法读取，重置后可查看")
-	ErrAutomationPaused               = errors.New("收件箱已暂停")
-	ErrAutomationInboxConflict        = errors.New("该幂等键已用于不同的收件内容")
+	ErrAutomationInboxUnauthorized    = apperror.New("automation_inbox_unauthorized", "Invalid inbox credentials")
+	ErrAutomationInboxTokenUnreadable = apperror.New("automation_inbox_token_unreadable", "Reset the inbox token to make it viewable")
+	ErrAutomationPaused               = apperror.New("automation_paused", "Automation inbox is paused")
+	ErrAutomationInboxConflict        = apperror.New("automation_inbox_conflict", "This idempotency key is already used for a different inbox message")
 )
 
 type AutomationMessage struct {

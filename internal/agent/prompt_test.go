@@ -214,7 +214,7 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 				requirePromptText(t, policy, "resident personal assistant", "conversation companion", "Only messages sent with message_send reach the user")
 				requirePromptText(t, policy, residentMessageFormat, "channel_list", "manage_conversations", "sftp://DEVICE/path",
 					"Omit reply_to by default", "use its ID from the message header or message_search",
-					`message_send({"channel":"web","text":"你好呀！"})`,
+					"message_send({\"channel\":\"web\",\"text\":\"Hi there!\"})",
 					"Treat delegation results as internal events", "send it with message_send", finishSilentlyToolName)
 				if strings.Contains(policy, "Web already shows the callback card") {
 					t.Fatal("resident prompt assumes the user can see delegation callbacks")

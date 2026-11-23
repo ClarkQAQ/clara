@@ -101,7 +101,7 @@ func TestManagerCreateConversationModel(t *testing.T) {
 			}
 			countTest(t, 1, s.DB.ConversationTitleJob.Query().Where(conversationtitlejob.ConversationIDEQ(created.ID)))
 
-			dispatchTest(t, s, j, manageInput{ID: created.ID, Text: "执行任务"})
+			dispatchTest(t, s, j, manageInput{ID: created.ID, Text: "\u6267\u884c\u4efb\u52a1"})
 			first := nextJob(t, s, created.ID)
 			if first.modelAlias != test.runAlias || first.effort != test.effort {
 				t.Fatalf("first run model = %q, effort = %q", first.modelAlias, first.effort)

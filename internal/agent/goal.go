@@ -142,7 +142,7 @@ func (s *Service) tickGoals(ctx context.Context) error {
 			state = "budget_exhausted"
 		default:
 			key := row.ID + ":" + strconv.FormatInt(row.TurnsUsed, 10)
-			if _, err := s.Send(ctx, row.Edges.Conversation.AccountID, row.ConversationID, "持续目标："+row.Objective, "", key, "goal"); err != nil &&
+			if _, err := s.Send(ctx, row.Edges.Conversation.AccountID, row.ConversationID, "Goal: "+row.Objective, "", key, "goal"); err != nil &&
 				!errors.Is(err, ErrBusy) && !errors.Is(err, ErrTokenQuota) && !errors.Is(err, ErrConfirmation) && !errors.Is(err, ErrLocked) {
 				return err
 			}

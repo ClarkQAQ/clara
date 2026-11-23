@@ -36,7 +36,7 @@ func accountReference(labels map[string]string, id, snapshot string) *v1.Account
 		return &v1.AccountReference{Id: id, Label: label}
 	}
 	if snapshot == "" {
-		snapshot = "已删除账号"
+		return &v1.AccountReference{Id: id, Label: "Deleted account", Deleted: true, LabelIsPlaceholder: true}
 	}
 	return &v1.AccountReference{Id: id, Label: snapshot, Deleted: true}
 }

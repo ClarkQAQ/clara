@@ -86,7 +86,7 @@ func (s Store) Snapshot(ctx context.Context, filter Filter, before int64) (Snaps
 
 func (s Store) SnapshotAccount(ctx context.Context, account string, filter Filter, before int64) (Snapshot, error) {
 	if account == "" {
-		return Snapshot{}, errors.New("请求日志查询缺少账号")
+		return Snapshot{}, errors.New("Account is required to query request logs")
 	}
 	filter.Account = account
 	return s.snapshot(ctx, filter, before, true)

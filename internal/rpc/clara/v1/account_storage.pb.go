@@ -158,7 +158,7 @@ type StorageMember struct {
 	AccountId string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
 	Name      string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	Email     string                 `protobuf:"bytes,3,opt,name=email,proto3" json:"email,omitempty"`
-	// owner、editor 或 viewer。
+	// owner, editor, or viewer.
 	Role          string `protobuf:"bytes,4,opt,name=role,proto3" json:"role,omitempty"`
 	Invited       bool   `protobuf:"varint,5,opt,name=invited,proto3" json:"invited,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -278,7 +278,7 @@ type InviteStorageMemberRequest struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	EntryId string                 `protobuf:"bytes,1,opt,name=entry_id,json=entryId,proto3" json:"entry_id,omitempty"`
 	Email   string                 `protobuf:"bytes,2,opt,name=email,proto3" json:"email,omitempty"`
-	// editor 或 viewer。
+	// editor or viewer.
 	Role          string `protobuf:"bytes,3,opt,name=role,proto3" json:"role,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -339,7 +339,7 @@ type UpdateStorageMemberRequest struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	EntryId   string                 `protobuf:"bytes,1,opt,name=entry_id,json=entryId,proto3" json:"entry_id,omitempty"`
 	AccountId string                 `protobuf:"bytes,2,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
-	// editor 或 viewer。
+	// editor or viewer.
 	Role          string `protobuf:"bytes,3,opt,name=role,proto3" json:"role,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -401,7 +401,7 @@ type StorageShare struct {
 	EntryId   string                 `protobuf:"bytes,1,opt,name=entry_id,json=entryId,proto3" json:"entry_id,omitempty"`
 	Name      string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	OwnerName string                 `protobuf:"bytes,3,opt,name=owner_name,json=ownerName,proto3" json:"owner_name,omitempty"`
-	// editor 或 viewer。
+	// editor or viewer.
 	Role                 string `protobuf:"bytes,4,opt,name=role,proto3" json:"role,omitempty"`
 	Directory            bool   `protobuf:"varint,5,opt,name=directory,proto3" json:"directory,omitempty"`
 	Kind                 string `protobuf:"bytes,6,opt,name=kind,proto3" json:"kind,omitempty"`
@@ -648,7 +648,7 @@ func (x *ListSharedStorageResponse) GetEntries() []*StorageShare {
 type SharedStoragePath struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	EntryId string                 `protobuf:"bytes,1,opt,name=entry_id,json=entryId,proto3" json:"entry_id,omitempty"`
-	// 共享条目内的绝对形式路径。根路径为 /。
+	// Absolute path within the shared entry. The root path is /.
 	Path          string `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -872,7 +872,7 @@ func (x *EnableSharedSkillRequest) GetVersion() string {
 
 type WatchStorageSharesRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 留空时先返回当前游标。重连时传上次收到的游标。
+	// Leave empty to receive the current cursor first. When reconnecting, send the last received cursor.
 	After         int64 `protobuf:"varint,1,opt,name=after,proto3" json:"after,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -962,7 +962,7 @@ func (x *StorageShareActivity) GetSequence() int64 {
 type WatchStorageEntryRequest struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	EntryId string                 `protobuf:"bytes,1,opt,name=entry_id,json=entryId,proto3" json:"entry_id,omitempty"`
-	// 留空时先返回重置信号。重连时传上次收到的游标。
+	// Leave empty to receive a reset signal first. When reconnecting, send the last received cursor.
 	After         int64 `protobuf:"varint,2,opt,name=after,proto3" json:"after,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

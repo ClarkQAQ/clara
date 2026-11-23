@@ -98,6 +98,10 @@ func workingContext(ctx context.Context, client *ent.Client, conversation string
 }
 
 func (s *Service) Branch(ctx context.Context, account, conversation, title, messageID string) (*ent.Conversation, error) {
+	return s.BranchWithTitlePrefix(ctx, account, conversation, title, messageID, "")
+}
+
+func (s *Service) BranchWithTitlePrefix(ctx context.Context, account, conversation, title, messageID, titlePrefix string) (*ent.Conversation, error) {
 	var out *ent.Conversation
 	err := s.DB.Write(ctx, func(tx *ent.Tx) error {
 		if _, err := s.DB.LockAccount(ctx, tx, account); err != nil {
@@ -118,8 +122,15 @@ func (s *Service) Branch(ctx context.Context, account, conversation, title, mess
 		}
 		title = strings.TrimSpace(title)
 		if title == "" {
+			if strings.TrimSpace(titlePrefix) == "" {
+				titlePrefix = "Branch · "
+			}
+			remaining := 120 - len([]rune(titlePrefix))
+			if remaining < 1 {
+				return ErrInvalid
+			}
 			runes := []rune(source.Title)
-			title = "分支 · " + string(runes[:min(110, len(runes))])
+			title = titlePrefix + string(runes[:min(110, remaining, len(runes))])
 		}
 		if len([]rune(title)) > 120 {
 			return ErrInvalid

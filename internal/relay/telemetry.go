@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -19,9 +20,10 @@ func WithoutRequestBodyLogging(ctx context.Context) context.Context {
 	return context.WithValue(ctx, omitRequestBodies{}, true)
 }
 
-// WithPrivateResponseTool omits the recorded response body when the model calls name.
-func WithPrivateResponseTool(ctx context.Context, name string) context.Context {
-	return context.WithValue(ctx, privateResponseToolKey{}, name)
+// WithPrivateResponseTool omits the recorded response body when the model calls any of the named tools.
+func WithPrivateResponseTool(ctx context.Context, names ...string) context.Context {
+	previous, _ := ctx.Value(privateResponseToolKey{}).([]string)
+	return context.WithValue(ctx, privateResponseToolKey{}, append(slices.Clone(previous), names...))
 }
 
 const speedInterval = 5 * time.Second

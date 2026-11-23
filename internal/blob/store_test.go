@@ -115,7 +115,7 @@ func TestDedupAndCleanup(t *testing.T) {
 func TestOrdinaryPathsPreserveBytesAndRenameKeepsIDs(t *testing.T) {
 	store, database := testLibrary(t, 0)
 	ctx := t.Context()
-	const root = "/日本語"
+	const root = "/\u65e5\u672c\u8a9e"
 	const base = "\xffReport"
 	name := root + "/" + base
 	if err := store.Write(ctx, "one", name, []byte("body"), 0600, true, false); err != nil {

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strings"
 
 	"clara-cloud/ent"
 	conv "clara-cloud/ent/conversation"
@@ -16,10 +17,10 @@ import (
 	"clara-code/pkg/tool"
 )
 
-var manageConversationsDescription = prompts.MustRender("tool-manage_conversations", nil)
+var manageConversationsDescription = prompts.MustRender("tool-manage_conversations", strings.Join(projectIcons, ", "))
 
 type manageInput struct {
-	Action           string            `json:"action" jsonschema:"list, create, inspect, send, stop, rename, pin, archive, restore, delete, configure, plan_mode, answer, approve_plan, queue, or change_queue"`
+	Action           string            `json:"action" jsonschema:"list, create, inspect, send, stop, rename, pin, archive, restore, delete, configure, plan_mode, answer, approve_plan, queue, change_queue, list_projects, create_project, update_project, delete_project, get_project_instructions, set_project_instructions, move, or reorder_sidebar"`
 	ID               string            `json:"id,omitempty"`
 	Title            string            `json:"title,omitempty"`
 	Text             string            `json:"text,omitempty"`
@@ -38,6 +39,14 @@ type manageInput struct {
 	Answers          map[string]string `json:"answers,omitempty"`
 	QueueAction      string            `json:"queue_action,omitempty" jsonschema:"change_queue: resume, steer, remove; send: keep or clear paused queue"`
 	QueueVersion     int64             `json:"queue_version,omitempty"`
+	ProjectID        *string           `json:"project_id,omitempty" jsonschema:"For list, omit for all projects or use an empty string for unassigned chats. For move, an empty string removes the chat from its project."`
+	Project          *manageProject    `json:"project,omitempty" jsonschema:"Settings for create_project or update_project."`
+	Instructions     *string           `json:"instructions,omitempty" jsonschema:"New project AGENTS.md content; use an empty string to clear it."`
+	Revision         string            `json:"revision,omitempty" jsonschema:"Current project instructions revision returned by get_project_instructions."`
+	SidebarVersion   *int64            `json:"sidebar_version,omitempty" jsonschema:"Current version returned by list_projects. Required for reordering."`
+	ProjectIDs       []string          `json:"project_ids,omitempty" jsonschema:"Project IDs in the desired order."`
+	ConversationIDs  []string          `json:"conversation_ids,omitempty" jsonschema:"Conversation IDs in the desired order for move or reorder_sidebar."`
+	Sort             string            `json:"sort,omitempty" jsonschema:"For list and reorder_sidebar, manual or updated."`
 }
 
 func (s *Service) manageTool(j job) tool.Tool {
@@ -45,7 +54,7 @@ func (s *Service) manageTool(j job) tool.Tool {
 	return callTool{Tool: base, invoke: func(ctx context.Context, call model.ToolCall) (tool.Result, error) {
 		var in manageInput
 		if err := json.Unmarshal([]byte(call.Input), &in); err != nil {
-			return tool.ErrorResult("会话管理参数无效"), nil
+			return tool.ErrorResult("Invalid conversation management parameters"), nil
 		}
 		result, err := s.manage(ctx, j, call.ID, in)
 		if err != nil {
@@ -66,7 +75,20 @@ func (s *Service) manage(ctx context.Context, j job, call string, in manageInput
 		if in.Archived != nil {
 			query.Where(conv.ArchivedEQ(*in.Archived))
 		}
-		return query.Order(ent.Desc(conv.FieldPinned, conv.FieldUpdatedAt), ent.Asc(conv.FieldID)).All(ctx)
+		if in.ProjectID != nil {
+			query.Where(conv.GroupIDEQ(*in.ProjectID))
+		}
+		switch in.Sort {
+		case "":
+			query.Order(ent.Desc(conv.FieldPinned, conv.FieldUpdatedAt))
+		case "manual":
+			query.Order(ent.Asc(conv.FieldManualOrder))
+		case "updated":
+			query.Order(ent.Desc(conv.FieldUpdatedAt))
+		default:
+			return nil, ErrInvalid
+		}
+		return query.Order(ent.Asc(conv.FieldID)).All(ctx)
 	case "create":
 		var selection ModelSelection
 		if in.ModelAlias != nil {
@@ -75,7 +97,13 @@ func (s *Service) manage(ctx context.Context, j job, call string, in manageInput
 		if in.Effort != nil {
 			selection.Effort = *in.Effort
 		}
-		return s.createConversation(ctx, j.account, in.Title, false, "", "", false, selection)
+		var project, request string
+		if in.ProjectID != nil && *in.ProjectID != "" {
+			project, request = *in.ProjectID, (dispatchSource{Run: j.turn, Call: call}).ID()
+		}
+		return s.createConversation(ctx, j.account, in.Title, "", false, project, request, false, selection)
+	case "list_projects", "create_project", "update_project", "delete_project", "get_project_instructions", "set_project_instructions", "move", "reorder_sidebar":
+		return s.manageProjectSidebar(ctx, j, call, in)
 	case "send", "approve_plan":
 		return s.dispatchMessage(ctx, j, call, in)
 	}

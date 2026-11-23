@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"clara-cloud/internal/apipath"
+	"clara-cloud/internal/apperror"
 	"clara-cloud/internal/config"
 	"clara-cloud/internal/db/entstore"
 	"clara-cloud/internal/weborigin"
@@ -130,10 +131,10 @@ const (
 )
 
 var (
-	ErrOIDCProvider    = errors.New("该第三方登录方式不可用")
-	ErrOIDCUnavailable = errors.New("暂时无法连接第三方登录服务")
-	ErrOIDCLimit       = errors.New("第三方登录请求过多，请稍后重试")
-	ErrOIDCOrigin      = errors.New("第三方登录需要有效的 Web 来源")
+	ErrOIDCProvider    = apperror.New("oidc_provider_unavailable", "This external sign-in provider is unavailable")
+	ErrOIDCUnavailable = apperror.New("oidc_connection_unavailable", "The external sign-in service is temporarily unreachable")
+	ErrOIDCLimit       = apperror.New("oidc_request_limit", "Too many external sign-in requests. Try again later")
+	ErrOIDCOrigin      = apperror.New("oidc_origin_invalid", "External sign-in requires a valid Web origin")
 )
 
 func (o *OIDC) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -164,7 +165,12 @@ func (o *OIDC) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		http.Error(w, "OpenID Connect 登录失败，请返回首页重试。", http.StatusBadRequest)
+		const reason = "oidc_sign_in_failed"
+		if r.Header.Get("Sec-Fetch-Mode") == "navigate" && r.Header.Get("Sec-Fetch-Dest") == "document" && weborigin.FromRequest(r) != "" {
+			http.Redirect(w, r, "/#auth-error="+reason, http.StatusFound)
+			return
+		}
+		apperror.WriteHTTP(w, http.StatusBadRequest, reason, "OpenID Connect sign-in failed. Return to the home page and try again.")
 	}
 }
 

@@ -13,6 +13,7 @@ import (
 	"clara-cloud/ent"
 	entaccount "clara-cloud/ent/account"
 	"clara-cloud/ent/session"
+	"clara-cloud/internal/apperror"
 	"clara-cloud/internal/audit"
 	"clara-cloud/internal/config"
 	"clara-cloud/internal/db/entstore"
@@ -274,9 +275,9 @@ func entSnapshot(value *ent.Account) map[string]any {
 }
 
 var (
-	ErrCredentials  = errors.New("invalid email or password")
-	ErrRegistration = errors.New("registration is disabled")
-	ErrEmailInUse   = errors.New("email already registered")
+	ErrCredentials  = apperror.New("credentials_invalid", "Invalid email or password")
+	ErrRegistration = apperror.New("registration_disabled", "Registration is disabled")
+	ErrEmailInUse   = apperror.New("email_in_use", "This email address is already registered")
 )
 
 var passwordSlots = make(chan struct{}, 4)

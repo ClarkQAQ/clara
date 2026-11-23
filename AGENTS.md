@@ -1,34 +1,36 @@
 # Repository Guidelines
 
-## 项目结构
+## Project structure
 
-- `main.go` 是 Go 服务入口。`internal/server/` 处理 HTTP 和 Connect RPC，`internal/agent/` 管理会话，`internal/db/entstore/` 管理 Ent 数据库和事务。
-- `pkg/go-bash/` 维护本地 shell 沙箱的 go-bash 实现。
-- `proto/clara/v1/` 定义 RPC 契约，生成代码位于 `internal/rpc/` 和 `web/src/rpc/`。`ent/schema/` 定义实体，生成代码位于 `ent/`。
-- React 与 TypeScript 源码及样式位于 `web/src/`，静态资源放在 `web/public/`。Go 二进制嵌入 Vite 生成的 `web/dist/`。
+- `main.go` is the Go service entry point. `internal/server/` handles HTTP and Connect RPC, `internal/agent/` manages conversations, and `internal/db/entstore/` manages the Ent database and transactions.
+- `pkg/go-bash/` contains the go-bash implementation of the local shell sandbox.
+- `proto/clara/v1/` defines the RPC contracts. Generated code lives in `internal/rpc/` and `web/src/rpc/`. `ent/schema/` defines entities, with generated code in `ent/`.
+- React and TypeScript sources and styles live in `web/src/`. Static assets live in `web/public/`. The Go binary embeds the Vite build output in `web/dist/`.
 
-## 构建与本地开发
+## Build and local development
 
-使用 Go 1.27、Bun 和 `protoc`。运行 `sh scripts/verify-go-modules.sh` 下载依赖并校验模块缓存，Clara Code 和 Gluglog 使用 `go.mod` 中固定的 Forgejo 版本。
+Use Go 1.27, Bun, and `protoc`. Run `sh scripts/verify-go-modules.sh` to download dependencies and verify the module cache. Clara Code and Gluglog use the Forgejo versions pinned in `go.mod`.
 
-- `(cd web && bun install --frozen-lockfile)` 按锁文件安装前端依赖。
-- `go generate .` 生成 Go Protobuf、Connect 和 API 文档。`(cd web && bun run generate:rpc)` 单独生成 TypeScript，前端的 `dev` 和 `build` 会自动执行此步骤。
-- `go generate ./...` 生成 Go RPC 和 Ent 代码，并构建 Web 资源。单独生成 Ent 可运行 `go generate ./ent`。
-- 首次启动按 `README.md` 从 `.env.example` 创建本地配置。用 `go run . keygen` 生成密钥，可设 `MODEL_DEMO=true` 使用确定性模型。`go run . server` 启动服务，默认监听 `127.0.0.1:8080`。
-- `(cd web && bun run dev)` 启动 Vite 开发服务器，默认代理到本地 Go 服务。`go build -o clara-cloud .` 构建含 Web 资源的二进制。
+- `(cd web && bun install --frozen-lockfile)` installs the frontend dependencies from the lockfile.
+- `go generate .` generates Go Protobuf and Connect code and API documentation. `(cd web && bun run generate:rpc)` generates TypeScript alone. The frontend `dev` and `build` commands run it automatically.
+- `go generate ./...` generates Go RPC and Ent code and builds the web assets. Use `go generate ./ent` to generate Ent alone.
+- Follow [README.md](README.md) to create local configuration from `.env.example` before first startup. Generate keys with `go run . keygen`. Set `MODEL_DEMO=true` to use the deterministic model. Start the service with `go run . server`. It listens on `127.0.0.1:8080` by default.
+- `(cd web && bun run dev)` starts the Vite development server and proxies to the local Go service by default. `go build -o clara-cloud .` builds the binary with embedded web assets.
 
-## 代码风格
+## Code style
 
 Before adding or changing the web UI, read [DESIGN.md](DESIGN.md) and follow its layout, component, motion, and interaction testing guidance.
 
-Go 使用 `gofmt` 和制表符缩进。前端使用两个空格缩进，组件名用 `PascalCase`，文件名沿用 `form-controls.tsx` 一类的小写连字符格式。修改 RPC 或 Ent 实体时，编辑对应的 `.proto` 或 Ent Schema，再重新生成。业务查询需同时兼容 SQLite 和 PostgreSQL。用 `go vet ./...` 检查 Go，RPC 生成会用 `protoc --fatal_warnings` 检查 Protobuf。
+Use English for source comments, repository documentation, and server-owned messages. Keep Chinese interface text in the WebUI. Return stable error codes or reason identifiers for the WebUI to localize.
 
-## 测试
+Format Go with `gofmt` and tabs. Use two-space indentation for frontend code, `PascalCase` for component names, and lowercase hyphenated file names such as `form-controls.tsx`. To change an RPC or Ent entity, edit the corresponding `.proto` or Ent schema and regenerate. Application queries must work with both SQLite and PostgreSQL. Check Go with `go vet ./...`. RPC generation checks the Protobuf definitions with `protoc --fatal_warnings`.
 
-Go 测试使用标准库 `testing`，与实现放在同一目录，采用 `*_test.go` 和 `TestXxx` 命名。运行 `go test ./...`，涉及并发时加跑 `go test -race ./...`。当前没有配置覆盖率门槛，行为变更应覆盖关键路径和回归场景。
+## Testing
 
-新增或修改前端功能时，运行 `(cd web && bun run build && bun test)`，并按 [DESIGN.md](DESIGN.md) 在浏览器中验证受影响的关键流程和回归场景。按改动选择浏览器和视口。需要启动后端时使用独立的临时数据目录，需要模型回复时可设置 `MODEL_DEMO=true`。
+Go tests use the standard library's `testing` package. Place tests beside their implementation, in `*_test.go` files with `TestXxx` functions. Run `go test ./...`, and run `go test -race ./...` for changes involving concurrency. There is no coverage threshold. Cover key paths and regressions when changing behavior.
 
-## 提交与 Pull Request
+For new or changed frontend features, run `(cd web && bun run build && bun test)` and verify the affected flows and regressions in a browser as directed by [DESIGN.md](DESIGN.md). Choose browsers and viewports relevant to the change. Use a separate temporary data directory if starting the backend, and set `MODEL_DEMO=true` when a model reply is needed.
 
-提交标题简短并以动作开头，例如 `修复会话恢复时的状态更新`。PR 说明改动原因和验证结果，有关联 issue 时附链接，界面改动附截图。提交前排除 `.env`、`data/` 和 `test-results/` 等本地产物。
+## Commits and pull requests
+
+Keep commit titles brief and start with a verb, as in `Fix status updates when resuming a conversation`. Explain the reason for the change and the verification in the pull request. Link any related issue and attach screenshots for UI changes. Exclude local artifacts such as `.env`, `data/`, and `test-results/` from commits.

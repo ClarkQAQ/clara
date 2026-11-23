@@ -17,7 +17,6 @@ import (
 	"clara-cloud/ent"
 	storedblob "clara-cloud/ent/blob"
 	"clara-cloud/ent/file"
-	"clara-cloud/ent/sidebargroup"
 	"clara-cloud/internal/cache"
 	"clara-cloud/internal/config"
 	"clara-cloud/internal/db/entstore"
@@ -202,7 +201,7 @@ func (s *ScopedStore) stat(ctx context.Context, client *ent.Client, account, nam
 		return Entry{Path: "/", Mode: fs.ModeDir | 0755}, nil
 	}
 	entry, err := s.findFile(ctx, client, account, name)
-	if errors.Is(err, fs.ErrNotExist) && s.kind.virtualTextFile() {
+	if err == fs.ErrNotExist && s.kind.virtualTextFile() {
 		return Entry{Path: name, Mode: 0600, Modified: time.UnixMilli(0)}, nil
 	}
 	return s.entryView(entry), err
@@ -275,7 +274,7 @@ func (s *ScopedStore) Revision(ctx context.Context, account, name string) (strin
 		case err == nil && entry.digest != nil:
 			digest = *entry.digest
 			return nil
-		case err != nil && !errors.Is(err, fs.ErrNotExist):
+		case err != nil && err != fs.ErrNotExist:
 			return err
 		case s.kind.virtualTextFile() && name != "/":
 			digest = emptyDigest
@@ -300,7 +299,7 @@ func (s *ScopedStore) ReadChanged(ctx context.Context, account, name, previousDi
 		entry, err = s.findFile(ctx, tx.Client(), account, name)
 		return err
 	})
-	if errors.Is(err, fs.ErrNotExist) || err == nil && entry.digest == nil {
+	if err == fs.ErrNotExist || err == nil && entry.digest == nil {
 		if s.kind.virtualTextFile() && name != "/" {
 			if previousDigest == emptyDigest {
 				return nil, emptyDigest, nil
@@ -481,18 +480,7 @@ func (s *ScopedStore) writeSource(ctx context.Context, account, name string, sou
 	var written string
 	err = s.writeUploads(ctx, account, func(tx *ent.Tx, uploads *[]string) error {
 		client := tx.Client()
-		if s.kind == ProjectInstructions {
-			if ctx.Value(uploadCompletionKey{}) != nil {
-				project := strings.TrimSuffix(strings.TrimPrefix(name, "/"), InstructionsPath)
-				exists, err := client.SidebarGroup.Query().Where(sidebargroup.IDEQ(project), sidebargroup.AccountIDEQ(account)).Exist(ctx)
-				if err != nil {
-					return err
-				}
-				if !exists {
-					return fs.ErrNotExist
-				}
-			}
-		} else if s.kind != ConversationFiles {
+		if s.kind != ProjectInstructions && s.kind != ConversationFiles {
 			if parents {
 				if err := s.makeDirs(ctx, tx, account, path.Dir(name), 0755); err != nil {
 					return err
@@ -502,7 +490,7 @@ func (s *ScopedStore) writeSource(ctx context.Context, account, name string, sou
 			}
 		}
 		previous, err := s.findFile(ctx, client, account, name)
-		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		if err != nil && err != fs.ErrNotExist {
 			return err
 		}
 		existing := err == nil
@@ -797,6 +785,10 @@ func (s *ScopedStore) Search(ctx context.Context, account, root, term string) ([
 	const limit = 500
 	var entries []Entry
 	err = s.db.Read(ctx, func(tx *ent.Tx) error {
+		client := tx.Client()
+		if s.kind == ProjectInstructions && root != "/" {
+			return requireProjectInstructions(ctx, client, account, root)
+		}
 		var after fileEntry
 		for {
 			filter := func(selector *sql.Selector) {
@@ -809,17 +801,27 @@ func (s *ScopedStore) Search(ctx context.Context, account, root, term string) ([
 						sql.And(sql.EQ(updated, millis), sql.GT(column, []byte(after.Path)))))
 				}
 			}
-			files, err := s.listFiles(ctx, tx.Client(), account, filter, limit,
+			files, err := s.listFiles(ctx, client, account, filter, limit,
 				ent.Desc(file.FieldModifiedAt), ent.Asc(file.FieldPath))
 			if err != nil {
 				return err
 			}
 			for _, entry := range files {
-				if strings.Contains(asciiLower(strings.TrimPrefix(entry.Path, prefix)), term) {
-					entries = append(entries, entry.Entry)
-					if len(entries) == limit {
-						return nil
+				if !strings.Contains(asciiLower(strings.TrimPrefix(entry.Path, prefix)), term) {
+					continue
+				}
+				if s.kind == ProjectInstructions {
+					err := requireProjectInstructions(ctx, client, account, entry.Path)
+					if errors.Is(err, fs.ErrNotExist) {
+						continue
 					}
+					if err != nil {
+						return err
+					}
+				}
+				entries = append(entries, entry.Entry)
+				if len(entries) == limit {
+					return nil
 				}
 			}
 			if len(files) < limit {

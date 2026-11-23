@@ -29,7 +29,7 @@ func TestContextInspectionMatchesConversationTools(t *testing.T) {
 			s := testService(t)
 			language := &capturedPromptModel{}
 			s.Model = language
-			c, err := s.Create(ctx, "one", "检查上下文", scenario.clara)
+			c, err := s.Create(ctx, "one", "\u68c0\u67e5\u4e0a\u4e0b\u6587", scenario.clara)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -77,7 +77,7 @@ func TestContextInspectionMatchesConversationTools(t *testing.T) {
 				t.Fatalf("inspection changed working context or called model: versions=%d/%d model calls=%d error=%v", initial.Version, working.Version, len(language.calls), err)
 			}
 
-			submitTest(t, s, c.ID, "你好", "steer")
+			submitTest(t, s, c.ID, "\u4f60\u597d", "steer")
 			j := nextJob(t, s, c.ID)
 			if scenario.clara {
 				err = s.execute(ctx, j, s.Clara.stream, s.Clara.checkReply)
@@ -119,7 +119,7 @@ func TestContextInspectionUsesComposerModelUntilRunIsQueued(t *testing.T) {
 	s.ResolveModel = func(_ context.Context, _, alias, _ string) (model.LanguageModel, error) {
 		return inspectionSelectedModel{alias: alias}, nil
 	}
-	c, err := s.Create(ctx, "one", "模型设置", false)
+	c, err := s.Create(ctx, "one", "\u6a21\u578b\u8bbe\u7f6e", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,7 +132,7 @@ func TestContextInspectionUsesComposerModelUntilRunIsQueued(t *testing.T) {
 	if err != nil || preview.Active || preview.ModelAlias != composer.Alias || preview.ReasoningEffort != composer.Effort {
 		t.Fatalf("idle context ignored the composer: model=%q effort=%q active=%t err=%v", preview.ModelAlias, preview.ReasoningEffort, preview.Active, err)
 	}
-	submitTest(t, s, c.ID, "你好", "steer")
+	submitTest(t, s, c.ID, "\u4f60\u597d", "steer")
 	preview, err = s.InspectContext(ctx, "one", c.ID, composer, nil, nil)
 	if err != nil || !preview.Active || preview.ModelAlias != alias || preview.ReasoningEffort != effort {
 		t.Fatalf("queued context ignored the run settings: model=%q effort=%q active=%t err=%v", preview.ModelAlias, preview.ReasoningEffort, preview.Active, err)
@@ -142,7 +142,7 @@ func TestContextInspectionUsesComposerModelUntilRunIsQueued(t *testing.T) {
 func TestContextInspectionAllowsUnavailableModelAndNeverCompacts(t *testing.T) {
 	ctx := t.Context()
 	s := testService(t)
-	c, err := s.Create(ctx, "one", "先检查再运行", false)
+	c, err := s.Create(ctx, "one", "\u5148\u68c0\u67e5\u518d\u8fd0\u884c", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -169,11 +169,11 @@ func TestContextInspectionRespectsIsolatedWorkspaces(t *testing.T) {
 		t.Fatal(err)
 	}
 	project := testProject(t, s, "isolated-preview")
-	inside, err := s.CreateInProject(ctx, "one", "隔离项目", false, project.ID, "")
+	inside, err := s.CreateInProject(ctx, "one", "\u9694\u79bb\u9879\u76ee", false, project.ID, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	temporary, err := s.CreateTemporaryConversation(ctx, "one", "临时聊天", "")
+	temporary, err := s.CreateTemporaryConversation(ctx, "one", "\u4e34\u65f6\u804a\u5929", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -202,20 +202,20 @@ func TestContextInspectionRespectsIsolatedWorkspaces(t *testing.T) {
 func TestContextInspectionProjectsWorkHistory(t *testing.T) {
 	ctx := t.Context()
 	s := testService(t)
-	c, err := s.Create(ctx, "one", "消息时序", false)
+	c, err := s.Create(ctx, "one", "\u6d88\u606f\u65f6\u5e8f", false)
 	if err != nil {
 		t.Fatal(err)
 	}
 	encrypted := "secret-reasoning-state"
 	binaryData := "secret-media-payload"
-	long := strings.Repeat("消息", contextDetailLimit)
+	long := strings.Repeat("\u6d88\u606f", contextDetailLimit)
 	history := []model.Message{
-		model.NewUserMessage("Prior conversation handoff:\n压缩摘要"),
+		model.NewUserMessage("Prior conversation handoff:\n\u538b\u7f29\u6458\u8981"),
 		{Role: model.MessageRoleAssistant, Content: []model.MessagePart{
-			model.ReasoningPart{Text: "可见思考" + long, ItemID: "hidden-provider-id", Encrypted: &encrypted},
-			model.TextPart{Text: "回答"},
+			model.ReasoningPart{Text: "\u53ef\u89c1\u601d\u8003" + long, ItemID: "hidden-provider-id", Encrypted: &encrypted},
+			model.TextPart{Text: "\u56de\u7b54"},
 			model.ReasoningPart{Encrypted: &encrypted},
-			model.FilePart{Filename: "照片.png", MediaType: "image/png", Data: []byte(binaryData)},
+			model.FilePart{Filename: "\u7167\u7247.png", MediaType: "image/png", Data: []byte(binaryData)},
 			model.ToolCallPart{ToolName: "exec_command", ToolCallID: "call-1", Input: `{"cmd":"exit 1"}`},
 		}},
 		{Role: model.MessageRoleTool, Content: []model.MessagePart{
@@ -240,8 +240,8 @@ func TestContextInspectionProjectsWorkHistory(t *testing.T) {
 	}
 	assistant := preview.Messages[1]
 	got := assistant.Parts
-	if len(got) != 4 || got[0].Kind != "reasoning" || !strings.HasPrefix(got[0].Text, "可见思考") || !got[0].Truncated ||
-		got[1].Text != "回答" || got[2].MediaType != "image/png" || got[3].ToolName != "exec_command" || got[3].Text != `{"cmd":"exit 1"}` {
+	if len(got) != 4 || got[0].Kind != "reasoning" || !strings.HasPrefix(got[0].Text, "\u53ef\u89c1\u601d\u8003") || !got[0].Truncated ||
+		got[1].Text != "\u56de\u7b54" || got[2].MediaType != "image/png" || got[3].ToolName != "exec_command" || got[3].Text != `{"cmd":"exit 1"}` {
 		t.Fatal("assistant parts lost their order, text, or tool call details")
 	}
 	result := preview.Messages[2].Parts[0]

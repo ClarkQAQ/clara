@@ -22,8 +22,8 @@ func TestTemporaryConversationTitleOmitsRelayBodiesAfterSaving(t *testing.T) {
 		t.Run(protocol, func(t *testing.T) {
 			ctx := t.Context()
 			s := testService(t)
-			const user = "临时对话原文"
-			const title = "生成的临时对话标题"
+			const user = "\u4e34\u65f6\u5bf9\u8bdd\u539f\u6587"
+			const title = "\u751f\u6210\u7684\u4e34\u65f6\u5bf9\u8bdd\u6807\u9898"
 			chat, err := s.CreateTemporaryConversation(ctx, "one", "", "")
 			if err != nil {
 				t.Fatal(err)

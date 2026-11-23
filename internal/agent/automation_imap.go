@@ -72,12 +72,12 @@ func (s *Service) pollAutomationIMAP(ctx context.Context, poll AutomationIMAPPol
 	status := ""
 	password, err := s.AutomationSecrets.OpenText(automationIMAPScope(poll.AutomationID), poll.IMAPPassword)
 	if err != nil {
-		status = "无法读取 IMAP 登录凭据"
+		status = storedStatus("imap_credentials_unavailable", "Could not read the IMAP credentials.")
 	} else {
 		operation, cancel := context.WithTimeout(ctx, automationIMAPTimeout)
 		result, status = readAutomationIMAP(operation, poll, password, dialAutomationIMAP)
 		if status != "" && errors.Is(operation.Err(), context.DeadlineExceeded) {
-			status = "IMAP 检查超时，稍后将重试"
+			status = storedStatus("imap_timeout", "The IMAP check timed out and will retry.")
 		}
 		cancel()
 	}
@@ -106,7 +106,7 @@ type imapDial func(context.Context, string, int64) (net.Conn, error)
 func readAutomationIMAP(ctx context.Context, poll AutomationIMAPPoll, password string, dial imapDial) (imapMailboxRead, string) {
 	conn, err := dial(ctx, poll.IMAPHost, poll.IMAPPort)
 	if err != nil {
-		return imapMailboxRead{}, "无法连接 IMAP 服务器，请检查主机、端口和 TLS 证书"
+		return imapMailboxRead{}, storedStatus("imap_connect_failed", "Could not connect to the IMAP server. Check the host, port, and TLS certificate.")
 	}
 	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
 	defer stop()
@@ -114,11 +114,11 @@ func readAutomationIMAP(ctx context.Context, poll AutomationIMAPPoll, password s
 	client := imapclient.New(limited, nil)
 	defer client.Close()
 	if err := client.Login(poll.IMAPUsername, password).Wait(); err != nil {
-		return imapMailboxRead{}, "IMAP 登录失败，请检查用户名和应用密码"
+		return imapMailboxRead{}, storedStatus("imap_login_failed", "IMAP login failed. Check the username and app password.")
 	}
 	mailbox, err := client.Select(poll.IMAPMailbox, &imap.SelectOptions{ReadOnly: true}).Wait()
 	if err != nil || mailbox.UIDValidity == 0 || mailbox.UIDNext == 0 {
-		return imapMailboxRead{}, "无法读取 IMAP 邮箱，请检查文件夹设置"
+		return imapMailboxRead{}, storedStatus("imap_mailbox_failed", "Could not read the IMAP mailbox. Check the folder setting.")
 	}
 	highest := int64(mailbox.UIDNext) - 1
 	result := imapMailboxRead{uidValidity: int64(mailbox.UIDValidity), lastUID: poll.IMAPLastUID}
@@ -136,7 +136,7 @@ func readAutomationIMAP(ctx context.Context, poll AutomationIMAPPoll, password s
 	scan.AddRange(first, last)
 	found, err := client.Fetch(scan, &imap.FetchOptions{UID: true}).Collect()
 	if err != nil {
-		return imapMailboxRead{}, "无法读取 IMAP 新邮件，稍后将重试"
+		return imapMailboxRead{}, storedStatus("imap_read_failed", "Could not read new IMAP messages. The check will retry.")
 	}
 	uids := make([]imap.UID, 0, len(found))
 	for _, item := range found {
@@ -158,7 +158,7 @@ func readAutomationIMAP(ctx context.Context, poll AutomationIMAPPoll, password s
 		Envelope: true, RFC822Size: true, BodySection: []*imap.FetchItemBodySection{section},
 	}).Collect()
 	if err != nil {
-		return imapMailboxRead{}, "无法读取 IMAP 新邮件，稍后将重试"
+		return imapMailboxRead{}, storedStatus("imap_read_failed", "Could not read new IMAP messages. The check will retry.")
 	}
 	slices.SortFunc(data, func(a, b *imapclient.FetchMessageBuffer) int {
 		return cmp.Compare(a.UID, b.UID)

@@ -20,6 +20,8 @@ import (
 	"clara-cloud/ent/billingwindow"
 	"clara-cloud/ent/blob"
 	"clara-cloud/ent/blobtransfer"
+	"clara-cloud/ent/calendarentry"
+	"clara-cloud/ent/calendaroperation"
 	"clara-cloud/ent/channelbinding"
 	"clara-cloud/ent/channelbotstate"
 	"clara-cloud/ent/channeldelivery"
@@ -168,6 +170,8 @@ func checkColumn(t, c string) error {
 			billingwindow.Table:               billingwindow.ValidColumn,
 			blob.Table:                        blob.ValidColumn,
 			blobtransfer.Table:                blobtransfer.ValidColumn,
+			calendarentry.Table:               calendarentry.ValidColumn,
+			calendaroperation.Table:           calendaroperation.ValidColumn,
 			channelbinding.Table:              channelbinding.ValidColumn,
 			channelbotstate.Table:             channelbotstate.ValidColumn,
 			channeldelivery.Table:             channeldelivery.ValidColumn,

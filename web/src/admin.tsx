@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { DisplayError } from './errors'
 import { api } from './api'
 import { useErrorReporter } from './error-provider'
 import { Switch } from './form-controls'
@@ -55,7 +56,7 @@ function Accounts({currentAccount,onAccount}: {currentAccount:string;onAccount:(
     if (!link) return
     setCopying(true)
     try {await navigator.clipboard.writeText(link.url);setCopied(true)}
-    catch {report(new Error('无法写入剪贴板，请选中链接后复制'))}
+    catch {report(new DisplayError('无法写入剪贴板，请选中链接后复制'))}
     finally {setCopying(false)}
   }
   return <>

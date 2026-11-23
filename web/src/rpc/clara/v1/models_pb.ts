@@ -10,58 +10,58 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file clara/v1/models.proto.
  */
 export const file_clara_v1_models: GenFile = /*@__PURE__*/
-  fileDesc("ChVjbGFyYS92MS9tb2RlbHMucHJvdG8SCGNsYXJhLnYxIsgBCgtNb2RlbE9wdGlvbhINCgVhbGlhcxgBIAEoCRIZChFyZWFzb25pbmdfZWZmb3J0cxgCIAMoCRIUCgxkaXNwbGF5X25hbWUYAyABKAkSFgoOY29udGV4dF93aW5kb3cYBCABKAMSGQoRbWF4X291dHB1dF90b2tlbnMYBSABKAMSEgoKbW9kYWxpdGllcxgGIAMoCRIyChByZWFzb25pbmdfbGV2ZWxzGAcgAygLMhguY2xhcmEudjEuUmVhc29uaW5nTGV2ZWwiEwoRTGlzdE1vZGVsc1JlcXVlc3QiUgoSTGlzdE1vZGVsc1Jlc3BvbnNlEiUKBm1vZGVscxgBIAMoCzIVLmNsYXJhLnYxLk1vZGVsT3B0aW9uEhUKDWRlZmF1bHRfYWxpYXMYAiABKAkicAoPTW9kZWxDaGFubmVsS2V5EgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDwoHZW5hYmxlZBgDIAEoCBISCgpoYXNfc2VjcmV0GAQgASgIEhMKBnNlY3JldBgFIAEoCUgAiAEBQgkKB19zZWNyZXQiQAoSTW9kZWxDaGFubmVsSGVhZGVyEgwKBG5hbWUYASABKAkSEgoFdmFsdWUYAiABKAlIAIgBAUIICgZfdmFsdWUikAIKDE1vZGVsQ2hhbm5lbBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEhAKCGVuZHBvaW50GAMgASgJEhEKCXByb3RvY29scxgEIAMoCRIOCgZtb2RlbHMYBSADKAkSDwoHZW5hYmxlZBgGIAEoCBInCgRrZXlzGAcgAygLMhkuY2xhcmEudjEuTW9kZWxDaGFubmVsS2V5Ei0KB2hlYWRlcnMYCCADKAsyHC5jbGFyYS52MS5Nb2RlbENoYW5uZWxIZWFkZXISHAoPcGFyYW1ldGVyc19qc29uGAkgASgJSACIAQESFgoOaGFzX3BhcmFtZXRlcnMYCiABKAhCEgoQX3BhcmFtZXRlcnNfanNvbiJ0Cg5Nb2RlbENhbmRpZGF0ZRISCgpjaGFubmVsX2lkGAEgASgJEhYKDnVwc3RyZWFtX21vZGVsGAIgASgJEg4KBmtleV9pZBgDIAEoCRIUCgxjaGFubmVsX25hbWUYBCABKAkSEAoIa2V5X25hbWUYBSABKAkiNQoOUmVhc29uaW5nTGV2ZWwSDQoFbGV2ZWwYASABKAkSFAoMZGlzcGxheV9uYW1lGAIgASgJIqABChRXZWVrbHlNb2RlbFByaWNlUnVsZRIQCgh3ZWVrZGF5cxgBIAMoBRIPCgdhbGxfZGF5GAIgASgIEhIKCnN0YXJ0X3RpbWUYAyABKAkSEAoIZW5kX3RpbWUYBCABKAkSDQoFaW5wdXQYBSABKAkSEgoKY2FjaGVfcmVhZBgGIAEoCRIOCgZvdXRwdXQYByABKAkSDAoEbmFtZRgIIAEoCSJbChhXZWVrbHlNb2RlbFByaWNlU2NoZWR1bGUSEAoIdGltZXpvbmUYASABKAkSLQoFcnVsZXMYAiADKAsyHi5jbGFyYS52MS5XZWVrbHlNb2RlbFByaWNlUnVsZSKcAQoKTW9kZWxQcmljZRIQCghjdXJyZW5jeRgBIAEoCRINCgVpbnB1dBgCIAEoCRISCgpjYWNoZV9yZWFkGAMgASgJEg4KBm91dHB1dBgEIAEoCRI7Cg93ZWVrbHlfc2NoZWR1bGUYBSABKAsyIi5jbGFyYS52MS5XZWVrbHlNb2RlbFByaWNlU2NoZWR1bGUSDAoEbmFtZRgGIAEoCSLEAwoMTWFuYWdlZE1vZGVsEgoKAmlkGAEgASgJEhQKDGRpc3BsYXlfbmFtZRgCIAEoCRITCgthcGlfZW5hYmxlZBgDIAEoCBIYChBpbnRlcm5hbF9lbmFibGVkGAQgASgIEhYKDmNvbnRleHRfd2luZG93GAUgASgDEhkKEW1heF9vdXRwdXRfdG9rZW5zGAYgASgDEhIKCm1vZGFsaXRpZXMYByADKAkSGQoRcmVhc29uaW5nX2VmZm9ydHMYCCADKAkSLAoKY2FuZGlkYXRlcxgJIAMoCzIYLmNsYXJhLnYxLk1vZGVsQ2FuZGlkYXRlEhEKCWF1dG9tYXRpYxgKIAEoCBIOCgZhY3RpdmUYCyABKAUSIwoFcHJpY2UYDCABKAsyFC5jbGFyYS52MS5Nb2RlbFByaWNlEhAKCHJldmlzaW9uGA0gASgDEjIKEHJlYXNvbmluZ19sZXZlbHMYDiADKAsyGC5jbGFyYS52MS5SZWFzb25pbmdMZXZlbBIVCg1hY3RpdmVfa2V5X2lkGA8gASgJEi4KDWFjdGl2ZV90YXJnZXQYECABKAsyFy5jbGFyYS52MS5Sb3V0aW5nT3B0aW9uIhoKGExpc3RNb2RlbENoYW5uZWxzUmVxdWVzdCJFChlMaXN0TW9kZWxDaGFubmVsc1Jlc3BvbnNlEigKCGNoYW5uZWxzGAEgAygLMhYuY2xhcmEudjEuTW9kZWxDaGFubmVsIkEKFlB1dE1vZGVsQ2hhbm5lbFJlcXVlc3QSJwoHY2hhbm5lbBgBIAEoCzIWLmNsYXJhLnYxLk1vZGVsQ2hhbm5lbCJCChdQdXRNb2RlbENoYW5uZWxSZXNwb25zZRInCgdjaGFubmVsGAEgASgLMhYuY2xhcmEudjEuTW9kZWxDaGFubmVsIicKGURlbGV0ZU1vZGVsQ2hhbm5lbFJlcXVlc3QSCgoCaWQYASABKAkiHAoaRGVsZXRlTW9kZWxDaGFubmVsUmVzcG9uc2UiGgoYTGlzdE1hbmFnZWRNb2RlbHNSZXF1ZXN0Il0KGUxpc3RNYW5hZ2VkTW9kZWxzUmVzcG9uc2USJgoGbW9kZWxzGAEgAygLMhYuY2xhcmEudjEuTWFuYWdlZE1vZGVsEhgKEGJpbGxpbmdfY3VycmVuY3kYAiABKAkiPwoWUHV0TWFuYWdlZE1vZGVsUmVxdWVzdBIlCgVtb2RlbBgBIAEoCzIWLmNsYXJhLnYxLk1hbmFnZWRNb2RlbCJAChdQdXRNYW5hZ2VkTW9kZWxSZXNwb25zZRIlCgVtb2RlbBgBIAEoCzIWLmNsYXJhLnYxLk1hbmFnZWRNb2RlbCInChlEZWxldGVNYW5hZ2VkTW9kZWxSZXF1ZXN0EgoKAmlkGAEgASgJIhwKGkRlbGV0ZU1hbmFnZWRNb2RlbFJlc3BvbnNlIlYKHERpc2NvdmVyQ2hhbm5lbE1vZGVsc1JlcXVlc3QSJwoHY2hhbm5lbBgBIAEoCzIWLmNsYXJhLnYxLk1vZGVsQ2hhbm5lbBINCgVsaW1pdBgCIAEoBSJUCh1EaXNjb3ZlckNoYW5uZWxNb2RlbHNSZXNwb25zZRIOCgZtb2RlbHMYASADKAkSFAoMZGlzY292ZXJ5X2lkGAIgASgJEg0KBXRvdGFsGAMgASgFIngKDVJvdXRpbmdPcHRpb24SDQoFdmFsdWUYASABKAkSDQoFbGFiZWwYAiABKAkSEQoJY2FuZGlkYXRlGAMgASgFEg4KBmtleV9pZBgEIAEoCRIUCgxjaGFubmVsX25hbWUYBSABKAkSEAoIa2V5X25hbWUYBiABKAkidgoZTGlzdFJvdXRpbmdPcHRpb25zUmVxdWVzdBIMCgRraW5kGAEgASgJEgoKAmlkGAIgASgJEg4KBnNlYXJjaBgDIAEoCRINCgVsaW1pdBgEIAEoBRIOCgZvZmZzZXQYBSABKAUSEAoIZXhjbHVkZWQYBiADKAkifwoaTGlzdFJvdXRpbmdPcHRpb25zUmVzcG9uc2USKAoHb3B0aW9ucxgBIAMoCzIXLmNsYXJhLnYxLlJvdXRpbmdPcHRpb24SGAoLbmV4dF9vZmZzZXQYAiABKAVIAIgBARINCgV0b3RhbBgDIAEoBUIOCgxfbmV4dF9vZmZzZXQiZgoeUmV2ZWFsTW9kZWxDaGFubmVsVmFsdWVSZXF1ZXN0EhIKCmNoYW5uZWxfaWQYASABKAkSEAoGa2V5X2lkGAIgASgJSAASFQoLaGVhZGVyX25hbWUYAyABKAlIAEIHCgVmaWVsZCIwCh9SZXZlYWxNb2RlbENoYW5uZWxWYWx1ZVJlc3BvbnNlEg0KBXZhbHVlGAEgASgJImoKIVN3aXRjaE1hbmFnZWRNb2RlbFVwc3RyZWFtUmVxdWVzdBIQCghtb2RlbF9pZBgBIAEoCRIRCgljYW5kaWRhdGUYAiABKAUSDgoGa2V5X2lkGAMgASgJEhAKCHJldmlzaW9uGAQgASgDIksKIlN3aXRjaE1hbmFnZWRNb2RlbFVwc3RyZWFtUmVzcG9uc2USJQoFbW9kZWwYASABKAsyFi5jbGFyYS52MS5NYW5hZ2VkTW9kZWxCK1opY2xhcmEtY2xvdWQvaW50ZXJuYWwvcnBjL2NsYXJhL3YxO2NsYXJhdjFiBnByb3RvMw");
+  fileDesc("ChVjbGFyYS92MS9tb2RlbHMucHJvdG8SCGNsYXJhLnYxIsgBCgtNb2RlbE9wdGlvbhINCgVhbGlhcxgBIAEoCRIZChFyZWFzb25pbmdfZWZmb3J0cxgCIAMoCRIUCgxkaXNwbGF5X25hbWUYAyABKAkSFgoOY29udGV4dF93aW5kb3cYBCABKAMSGQoRbWF4X291dHB1dF90b2tlbnMYBSABKAMSEgoKbW9kYWxpdGllcxgGIAMoCRIyChByZWFzb25pbmdfbGV2ZWxzGAcgAygLMhguY2xhcmEudjEuUmVhc29uaW5nTGV2ZWwiEwoRTGlzdE1vZGVsc1JlcXVlc3QiUgoSTGlzdE1vZGVsc1Jlc3BvbnNlEiUKBm1vZGVscxgBIAMoCzIVLmNsYXJhLnYxLk1vZGVsT3B0aW9uEhUKDWRlZmF1bHRfYWxpYXMYAiABKAkicAoPTW9kZWxDaGFubmVsS2V5EgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDwoHZW5hYmxlZBgDIAEoCBISCgpoYXNfc2VjcmV0GAQgASgIEhMKBnNlY3JldBgFIAEoCUgAiAEBQgkKB19zZWNyZXQiQAoSTW9kZWxDaGFubmVsSGVhZGVyEgwKBG5hbWUYASABKAkSEgoFdmFsdWUYAiABKAlIAIgBAUIICgZfdmFsdWUikAIKDE1vZGVsQ2hhbm5lbBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEhAKCGVuZHBvaW50GAMgASgJEhEKCXByb3RvY29scxgEIAMoCRIOCgZtb2RlbHMYBSADKAkSDwoHZW5hYmxlZBgGIAEoCBInCgRrZXlzGAcgAygLMhkuY2xhcmEudjEuTW9kZWxDaGFubmVsS2V5Ei0KB2hlYWRlcnMYCCADKAsyHC5jbGFyYS52MS5Nb2RlbENoYW5uZWxIZWFkZXISHAoPcGFyYW1ldGVyc19qc29uGAkgASgJSACIAQESFgoOaGFzX3BhcmFtZXRlcnMYCiABKAhCEgoQX3BhcmFtZXRlcnNfanNvbiJ0Cg5Nb2RlbENhbmRpZGF0ZRISCgpjaGFubmVsX2lkGAEgASgJEhYKDnVwc3RyZWFtX21vZGVsGAIgASgJEg4KBmtleV9pZBgDIAEoCRIUCgxjaGFubmVsX25hbWUYBCABKAkSEAoIa2V5X25hbWUYBSABKAkiNQoOUmVhc29uaW5nTGV2ZWwSDQoFbGV2ZWwYASABKAkSFAoMZGlzcGxheV9uYW1lGAIgASgJIqABChRXZWVrbHlNb2RlbFByaWNlUnVsZRIQCgh3ZWVrZGF5cxgBIAMoBRIPCgdhbGxfZGF5GAIgASgIEhIKCnN0YXJ0X3RpbWUYAyABKAkSEAoIZW5kX3RpbWUYBCABKAkSDQoFaW5wdXQYBSABKAkSEgoKY2FjaGVfcmVhZBgGIAEoCRIOCgZvdXRwdXQYByABKAkSDAoEbmFtZRgIIAEoCSJbChhXZWVrbHlNb2RlbFByaWNlU2NoZWR1bGUSEAoIdGltZXpvbmUYASABKAkSLQoFcnVsZXMYAiADKAsyHi5jbGFyYS52MS5XZWVrbHlNb2RlbFByaWNlUnVsZSKcAQoKTW9kZWxQcmljZRIQCghjdXJyZW5jeRgBIAEoCRINCgVpbnB1dBgCIAEoCRISCgpjYWNoZV9yZWFkGAMgASgJEg4KBm91dHB1dBgEIAEoCRI7Cg93ZWVrbHlfc2NoZWR1bGUYBSABKAsyIi5jbGFyYS52MS5XZWVrbHlNb2RlbFByaWNlU2NoZWR1bGUSDAoEbmFtZRgGIAEoCSLEAwoMTWFuYWdlZE1vZGVsEgoKAmlkGAEgASgJEhQKDGRpc3BsYXlfbmFtZRgCIAEoCRITCgthcGlfZW5hYmxlZBgDIAEoCBIYChBpbnRlcm5hbF9lbmFibGVkGAQgASgIEhYKDmNvbnRleHRfd2luZG93GAUgASgDEhkKEW1heF9vdXRwdXRfdG9rZW5zGAYgASgDEhIKCm1vZGFsaXRpZXMYByADKAkSGQoRcmVhc29uaW5nX2VmZm9ydHMYCCADKAkSLAoKY2FuZGlkYXRlcxgJIAMoCzIYLmNsYXJhLnYxLk1vZGVsQ2FuZGlkYXRlEhEKCWF1dG9tYXRpYxgKIAEoCBIOCgZhY3RpdmUYCyABKAUSIwoFcHJpY2UYDCABKAsyFC5jbGFyYS52MS5Nb2RlbFByaWNlEhAKCHJldmlzaW9uGA0gASgDEjIKEHJlYXNvbmluZ19sZXZlbHMYDiADKAsyGC5jbGFyYS52MS5SZWFzb25pbmdMZXZlbBIVCg1hY3RpdmVfa2V5X2lkGA8gASgJEi4KDWFjdGl2ZV90YXJnZXQYECABKAsyFy5jbGFyYS52MS5Sb3V0aW5nT3B0aW9uIhoKGExpc3RNb2RlbENoYW5uZWxzUmVxdWVzdCJFChlMaXN0TW9kZWxDaGFubmVsc1Jlc3BvbnNlEigKCGNoYW5uZWxzGAEgAygLMhYuY2xhcmEudjEuTW9kZWxDaGFubmVsIkEKFlB1dE1vZGVsQ2hhbm5lbFJlcXVlc3QSJwoHY2hhbm5lbBgBIAEoCzIWLmNsYXJhLnYxLk1vZGVsQ2hhbm5lbCJCChdQdXRNb2RlbENoYW5uZWxSZXNwb25zZRInCgdjaGFubmVsGAEgASgLMhYuY2xhcmEudjEuTW9kZWxDaGFubmVsIicKGURlbGV0ZU1vZGVsQ2hhbm5lbFJlcXVlc3QSCgoCaWQYASABKAkiHAoaRGVsZXRlTW9kZWxDaGFubmVsUmVzcG9uc2UiGgoYTGlzdE1hbmFnZWRNb2RlbHNSZXF1ZXN0Il0KGUxpc3RNYW5hZ2VkTW9kZWxzUmVzcG9uc2USJgoGbW9kZWxzGAEgAygLMhYuY2xhcmEudjEuTWFuYWdlZE1vZGVsEhgKEGJpbGxpbmdfY3VycmVuY3kYAiABKAkiPwoWUHV0TWFuYWdlZE1vZGVsUmVxdWVzdBIlCgVtb2RlbBgBIAEoCzIWLmNsYXJhLnYxLk1hbmFnZWRNb2RlbCJAChdQdXRNYW5hZ2VkTW9kZWxSZXNwb25zZRIlCgVtb2RlbBgBIAEoCzIWLmNsYXJhLnYxLk1hbmFnZWRNb2RlbCInChlEZWxldGVNYW5hZ2VkTW9kZWxSZXF1ZXN0EgoKAmlkGAEgASgJIhwKGkRlbGV0ZU1hbmFnZWRNb2RlbFJlc3BvbnNlIlYKHERpc2NvdmVyQ2hhbm5lbE1vZGVsc1JlcXVlc3QSJwoHY2hhbm5lbBgBIAEoCzIWLmNsYXJhLnYxLk1vZGVsQ2hhbm5lbBINCgVsaW1pdBgCIAEoBSJUCh1EaXNjb3ZlckNoYW5uZWxNb2RlbHNSZXNwb25zZRIOCgZtb2RlbHMYASADKAkSFAoMZGlzY292ZXJ5X2lkGAIgASgJEg0KBXRvdGFsGAMgASgFIowBCg1Sb3V0aW5nT3B0aW9uEg0KBXZhbHVlGAEgASgJEg0KBWxhYmVsGAIgASgJEhEKCWNhbmRpZGF0ZRgDIAEoBRIOCgZrZXlfaWQYBCABKAkSFAoMY2hhbm5lbF9uYW1lGAUgASgJEhAKCGtleV9uYW1lGAYgASgJEhIKCmxhYmVsX2tpbmQYByABKAkidgoZTGlzdFJvdXRpbmdPcHRpb25zUmVxdWVzdBIMCgRraW5kGAEgASgJEgoKAmlkGAIgASgJEg4KBnNlYXJjaBgDIAEoCRINCgVsaW1pdBgEIAEoBRIOCgZvZmZzZXQYBSABKAUSEAoIZXhjbHVkZWQYBiADKAkifwoaTGlzdFJvdXRpbmdPcHRpb25zUmVzcG9uc2USKAoHb3B0aW9ucxgBIAMoCzIXLmNsYXJhLnYxLlJvdXRpbmdPcHRpb24SGAoLbmV4dF9vZmZzZXQYAiABKAVIAIgBARINCgV0b3RhbBgDIAEoBUIOCgxfbmV4dF9vZmZzZXQiZgoeUmV2ZWFsTW9kZWxDaGFubmVsVmFsdWVSZXF1ZXN0EhIKCmNoYW5uZWxfaWQYASABKAkSEAoGa2V5X2lkGAIgASgJSAASFQoLaGVhZGVyX25hbWUYAyABKAlIAEIHCgVmaWVsZCIwCh9SZXZlYWxNb2RlbENoYW5uZWxWYWx1ZVJlc3BvbnNlEg0KBXZhbHVlGAEgASgJImoKIVN3aXRjaE1hbmFnZWRNb2RlbFVwc3RyZWFtUmVxdWVzdBIQCghtb2RlbF9pZBgBIAEoCRIRCgljYW5kaWRhdGUYAiABKAUSDgoGa2V5X2lkGAMgASgJEhAKCHJldmlzaW9uGAQgASgDIksKIlN3aXRjaE1hbmFnZWRNb2RlbFVwc3RyZWFtUmVzcG9uc2USJQoFbW9kZWwYASABKAsyFi5jbGFyYS52MS5NYW5hZ2VkTW9kZWxCK1opY2xhcmEtY2xvdWQvaW50ZXJuYWwvcnBjL2NsYXJhL3YxO2NsYXJhdjFiBnByb3RvMw");
 
 /**
- * ModelOption 描述客户端可为个人 Agent 或对话 Agent 选择的模型。
+ * ModelOption describes a model available to the personal Agent or conversation Agent.
  *
  * @generated from message clara.v1.ModelOption
  */
 export type ModelOption = Message<"clara.v1.ModelOption"> & {
   /**
-   * 请求中用于选择模型的别名。
+   * Model alias to use in requests.
    *
    * @generated from field: string alias = 1;
    */
   alias: string;
 
   /**
-   * 模型支持的推理强度标识。
+   * Reasoning effort identifiers supported by the model.
    *
    * @generated from field: repeated string reasoning_efforts = 2;
    */
   reasoningEfforts: string[];
 
   /**
-   * 模型的显示名称。
+   * Model display name.
    *
    * @generated from field: string display_name = 3;
    */
   displayName: string;
 
   /**
-   * 上下文窗口的 token 数。未配置时为 0。
+   * Context window size in tokens. Zero when unspecified.
    *
    * @generated from field: int64 context_window = 4;
    */
   contextWindow: bigint;
 
   /**
-   * 最大输出 token 数。未配置时为 0。
+   * Maximum output tokens. Zero when unspecified.
    *
    * @generated from field: int64 max_output_tokens = 5;
    */
   maxOutputTokens: bigint;
 
   /**
-   * 模型支持的输入模态。
+   * Input modalities supported by the model.
    *
    * @generated from field: repeated string modalities = 6;
    */
   modalities: string[];
 
   /**
-   * 推理档位的请求值和显示名称。
+   * Request values and display names for reasoning levels.
    *
    * @generated from field: repeated clara.v1.ReasoningLevel reasoning_levels = 7;
    */
@@ -76,7 +76,7 @@ export const ModelOptionSchema: GenMessage<ModelOption> = /*@__PURE__*/
   messageDesc(file_clara_v1_models, 0);
 
 /**
- * ListModelsRequest 请求列出会话可选择的模型。
+ * ListModelsRequest lists models available for conversations.
  *
  * @generated from message clara.v1.ListModelsRequest
  */
@@ -91,20 +91,20 @@ export const ListModelsRequestSchema: GenMessage<ListModelsRequest> = /*@__PURE_
   messageDesc(file_clara_v1_models, 1);
 
 /**
- * ListModelsResponse 返回模型选项和默认模型。
+ * ListModelsResponse returns model options and the default model.
  *
  * @generated from message clara.v1.ListModelsResponse
  */
 export type ListModelsResponse = Message<"clara.v1.ListModelsResponse"> & {
   /**
-   * 可用于会话的模型。
+   * Models available for conversations.
    *
    * @generated from field: repeated clara.v1.ModelOption models = 1;
    */
   models: ModelOption[];
 
   /**
-   * 默认模型别名。没有可用模型时为空。
+   * Default model alias. Empty when no model is available.
    *
    * @generated from field: string default_alias = 2;
    */
@@ -119,41 +119,41 @@ export const ListModelsResponseSchema: GenMessage<ListModelsResponse> = /*@__PUR
   messageDesc(file_clara_v1_models, 2);
 
 /**
- * ModelChannelKey 描述模型渠道用于访问上游的一个密钥条目。
+ * ModelChannelKey describes an upstream credential entry for a model channel.
  *
  * @generated from message clara.v1.ModelChannelKey
  */
 export type ModelChannelKey = Message<"clara.v1.ModelChannelKey"> & {
   /**
-   * 密钥条目标识。新增密钥条目时留空。
+   * Key entry ID. Leave empty to create an entry.
    *
    * @generated from field: string id = 1;
    */
   id: string;
 
   /**
-   * 管理界面显示的密钥名称。
+   * Key name shown in Administration.
    *
    * @generated from field: string name = 2;
    */
   name: string;
 
   /**
-   * 密钥是否可用于路由。启用的密钥必须有密钥值。
+   * Whether routing can use this key. An enabled key must have a value.
    *
    * @generated from field: bool enabled = 3;
    */
   enabled: boolean;
 
   /**
-   * 服务报告此条目是否保存了密钥值。
+   * Whether the service has a key value saved for this entry.
    *
    * @generated from field: bool has_secret = 4;
    */
   hasSecret: boolean;
 
   /**
-   * 写入时的新密钥值。省略时保留原值，显式空字符串清除原值。
+   * New key value on write. Omit to keep the value, or use an empty string to clear it.
    *
    * @generated from field: optional string secret = 5;
    */
@@ -168,20 +168,20 @@ export const ModelChannelKeySchema: GenMessage<ModelChannelKey> = /*@__PURE__*/
   messageDesc(file_clara_v1_models, 3);
 
 /**
- * ModelChannelHeader 描述发送给上游服务器的自定义请求头。
+ * ModelChannelHeader describes a custom request header sent upstream.
  *
  * @generated from message clara.v1.ModelChannelHeader
  */
 export type ModelChannelHeader = Message<"clara.v1.ModelChannelHeader"> & {
   /**
-   * HTTP 请求头名称，服务端将其规范化。
+   * HTTP request header name, normalized by the server.
    *
    * @generated from field: string name = 1;
    */
   name: string;
 
   /**
-   * 新的请求头值。更新已有请求头时省略以保留原值。
+   * New header value. Omit when updating an existing header to preserve its value.
    *
    * @generated from field: optional string value = 2;
    */
@@ -196,76 +196,76 @@ export const ModelChannelHeaderSchema: GenMessage<ModelChannelHeader> = /*@__PUR
   messageDesc(file_clara_v1_models, 4);
 
 /**
- * ModelChannel 配置模型请求可以使用的一个上游渠道。
+ * ModelChannel configures an upstream channel available for model requests.
  *
  * @generated from message clara.v1.ModelChannel
  */
 export type ModelChannel = Message<"clara.v1.ModelChannel"> & {
   /**
-   * 渠道标识。新建时留空，由服务生成。
+   * Channel ID. Leave empty to assign an ID on creation.
    *
    * @generated from field: string id = 1;
    */
   id: string;
 
   /**
-   * 渠道的显示名称。
+   * Channel display name.
    *
    * @generated from field: string name = 2;
    */
   name: string;
 
   /**
-   * 上游 HTTP 或 HTTPS API 基础地址。
+   * Upstream HTTP or HTTPS API base URL.
    *
    * @generated from field: string endpoint = 3;
    */
   endpoint: string;
 
   /**
-   * 渠道支持的接口协议，可包含 responses 与 completions。
+   * API protocols the channel supports, which can include responses and completions.
    *
    * @generated from field: repeated string protocols = 4;
    */
   protocols: string[];
 
   /**
-   * 允许此渠道用于路由的上游模型名称。
+   * Upstream model names allowed for routing through this channel.
    *
    * @generated from field: repeated string models = 5;
    */
   models: string[];
 
   /**
-   * 渠道是否可用于模型路由。
+   * Whether model routing can use this channel.
    *
    * @generated from field: bool enabled = 6;
    */
   enabled: boolean;
 
   /**
-   * 渠道密钥条目。查询响应只返回标识、名称和状态。
+   * Channel key entries. Read responses return only IDs, names, and states.
    *
    * @generated from field: repeated clara.v1.ModelChannelKey keys = 7;
    */
   keys: ModelChannelKey[];
 
   /**
-   * 上游自定义请求头。查询响应只返回名称。
+   * Custom upstream request headers. Read responses return only header names.
    *
    * @generated from field: repeated clara.v1.ModelChannelHeader headers = 8;
    */
   headers: ModelChannelHeader[];
 
   /**
-   * 写入时提供的自定义参数 JSON 对象。省略时保留原值，空字符串清除全部自定义参数。
+   * JSON object of custom request parameters on write. Omit to preserve current parameters, or use an empty string to clear them.
    *
    * @generated from field: optional string parameters_json = 9;
    */
   parametersJson?: string | undefined;
 
   /**
-   * 服务报告渠道是否已保存自定义请求参数。
+   * Whether the service has saved custom request parameters for this channel.
    *
    * @generated from field: bool has_parameters = 10;
    */
@@ -280,41 +280,41 @@ export const ModelChannelSchema: GenMessage<ModelChannel> = /*@__PURE__*/
   messageDesc(file_clara_v1_models, 5);
 
 /**
- * ModelCandidate 是受管模型的一个有序上游候选配置。
+ * ModelCandidate is an ordered upstream configuration for a managed model.
  *
  * @generated from message clara.v1.ModelCandidate
  */
 export type ModelCandidate = Message<"clara.v1.ModelCandidate"> & {
   /**
-   * 该候选使用的渠道标识。
+   * Channel ID used by this candidate.
    *
    * @generated from field: string channel_id = 1;
    */
   channelId: string;
 
   /**
-   * 该候选使用的上游模型名称。
+   * Upstream model name used by this candidate.
    *
    * @generated from field: string upstream_model = 2;
    */
   upstreamModel: string;
 
   /**
-   * 指定密钥标识。留空时允许使用渠道的全部启用密钥。
+   * Specific key ID. Empty allows all enabled keys on the channel.
    *
    * @generated from field: string key_id = 3;
    */
   keyId: string;
 
   /**
-   * 渠道的显示名称，由服务端填充。
+   * Channel display name provided by the server.
    *
    * @generated from field: string channel_name = 4;
    */
   channelName: string;
 
   /**
-   * 指定密钥的显示名称，由服务端填充。
+   * Display name of the specified key, provided by the server.
    *
    * @generated from field: string key_name = 5;
    */
@@ -329,20 +329,20 @@ export const ModelCandidateSchema: GenMessage<ModelCandidate> = /*@__PURE__*/
   messageDesc(file_clara_v1_models, 6);
 
 /**
- * ReasoningLevel 描述一个可选推理档位。
+ * ReasoningLevel describes one available reasoning setting.
  *
  * @generated from message clara.v1.ReasoningLevel
  */
 export type ReasoningLevel = Message<"clara.v1.ReasoningLevel"> & {
   /**
-   * 在请求中设置的档位标识。
+   * Reasoning level identifier to set in the request.
    *
    * @generated from field: string level = 1;
    */
   level: string;
 
   /**
-   * 档位的自定义显示名称。
+   * Custom display name for the reasoning level.
    *
    * @generated from field: string display_name = 2;
    */
@@ -357,62 +357,62 @@ export const ReasoningLevelSchema: GenMessage<ReasoningLevel> = /*@__PURE__*/
   messageDesc(file_clara_v1_models, 7);
 
 /**
- * WeeklyModelPriceRule 为指定星期的重复时段设置每百万 token 单价。
+ * WeeklyModelPriceRule sets prices per million tokens for recurring weekday time ranges.
  *
  * @generated from message clara.v1.WeeklyModelPriceRule
  */
 export type WeeklyModelPriceRule = Message<"clara.v1.WeeklyModelPriceRule"> & {
   /**
-   * ISO 星期编号，1 为周一，7 为周日。
+   * ISO weekday number, where 1 is Monday and 7 is Sunday.
    *
    * @generated from field: repeated int32 weekdays = 1;
    */
   weekdays: number[];
 
   /**
-   * 是否覆盖所选日期的全天。全天规则省略起止时间。
+   * Whether to cover entire selected days. All-day rules omit start and end times.
    *
    * @generated from field: bool all_day = 2;
    */
   allDay: boolean;
 
   /**
-   * 当地开始时间，格式为 HH:mm，包含该时刻。
+   * Inclusive local start time in HH:mm format.
    *
    * @generated from field: string start_time = 3;
    */
   startTime: string;
 
   /**
-   * 当地结束时间，格式为 HH:mm，排除该时刻。早于开始时间时跨到次日。
+   * Exclusive local end time in HH:mm format. An earlier end time extends the period into the next day.
    *
    * @generated from field: string end_time = 4;
    */
   endTime: string;
 
   /**
-   * 每百万输入 token 的单价，使用十进制字符串。
+   * Price per million input tokens as a decimal string.
    *
    * @generated from field: string input = 5;
    */
   input: string;
 
   /**
-   * 每百万缓存读取 token 的单价，使用十进制字符串。可留空。
+   * Price per million cache-read tokens as a decimal string. May be empty.
    *
    * @generated from field: string cache_read = 6;
    */
   cacheRead: string;
 
   /**
-   * 每百万输出 token 的单价，使用十进制字符串。
+   * Price per million output tokens as a decimal string.
    *
    * @generated from field: string output = 7;
    */
   output: string;
 
   /**
-   * 此时段的名称，随请求计价快照保存。
+   * Period name, saved in the request's pricing snapshot.
    *
    * @generated from field: string name = 8;
    */
@@ -427,20 +427,20 @@ export const WeeklyModelPriceRuleSchema: GenMessage<WeeklyModelPriceRule> = /*@_
   messageDesc(file_clara_v1_models, 8);
 
 /**
- * WeeklyModelPriceSchedule 描述模型的每周周期定价。
+ * WeeklyModelPriceSchedule describes a model's recurring weekly pricing.
  *
  * @generated from message clara.v1.WeeklyModelPriceSchedule
  */
 export type WeeklyModelPriceSchedule = Message<"clara.v1.WeeklyModelPriceSchedule"> & {
   /**
-   * 计算星期和当地时间的 IANA 时区。配置规则时默认为 Asia/Shanghai。
+   * IANA time zone for calculating weekdays and local time. Defaults to Asia/Shanghai when rules are configured.
    *
    * @generated from field: string timezone = 1;
    */
   timezone: string;
 
   /**
-   * 每周生效的规则，时段不能重叠。提交空列表会清除周期定价。
+   * Weekly rules whose periods must not overlap. An empty list clears recurring prices.
    *
    * @generated from field: repeated clara.v1.WeeklyModelPriceRule rules = 2;
    */
@@ -455,48 +455,48 @@ export const WeeklyModelPriceScheduleSchema: GenMessage<WeeklyModelPriceSchedule
   messageDesc(file_clara_v1_models, 9);
 
 /**
- * ModelPrice 描述受管模型每百万 token 的基础单价和周期单价。
+ * ModelPrice describes the base and recurring prices per million tokens for a managed model.
  *
  * @generated from message clara.v1.ModelPrice
  */
 export type ModelPrice = Message<"clara.v1.ModelPrice"> & {
   /**
-   * 部署的统一计价币种，由服务端填充。
+   * Deployment-wide billing currency provided by the server.
    *
    * @generated from field: string currency = 1;
    */
   currency: string;
 
   /**
-   * 每百万输入 token 的单价，使用十进制字符串。
+   * Price per million input tokens as a decimal string.
    *
    * @generated from field: string input = 2;
    */
   input: string;
 
   /**
-   * 每百万缓存读取 token 的单价，使用十进制字符串。可留空。
+   * Price per million cache-read tokens as a decimal string. May be empty.
    *
    * @generated from field: string cache_read = 3;
    */
   cacheRead: string;
 
   /**
-   * 每百万输出 token 的单价，使用十进制字符串。
+   * Price per million output tokens as a decimal string.
    *
    * @generated from field: string output = 4;
    */
   output: string;
 
   /**
-   * 周期单价。更新基础单价时省略此字段可保留已保存的周期单价。
+   * Recurring pricing. Omit when changing the base price to preserve saved recurring prices.
    *
    * @generated from field: clara.v1.WeeklyModelPriceSchedule weekly_schedule = 5;
    */
   weeklySchedule?: WeeklyModelPriceSchedule | undefined;
 
   /**
-   * 默认单价的名称，随未命中时段的请求保存。
+   * Name of the default price, saved for requests outside configured periods.
    *
    * @generated from field: string name = 6;
    */
@@ -511,118 +511,118 @@ export const ModelPriceSchema: GenMessage<ModelPrice> = /*@__PURE__*/
   messageDesc(file_clara_v1_models, 10);
 
 /**
- * ManagedModel 描述管理员配置的模型、路由候选和计价。
+ * ManagedModel describes an administrator-configured model, routing candidates, and pricing.
  *
  * @generated from message clara.v1.ManagedModel
  */
 export type ManagedModel = Message<"clara.v1.ManagedModel"> & {
   /**
-   * 模型标识，也是对外或会话请求使用的模型别名。
+   * Model ID, also used as the alias for external and conversation requests.
    *
    * @generated from field: string id = 1;
    */
   id: string;
 
   /**
-   * 模型的显示名称。
+   * Model display name.
    *
    * @generated from field: string display_name = 2;
    */
   displayName: string;
 
   /**
-   * 是否通过模型中继 API 提供此模型。
+   * Whether this model is exposed through the model relay API.
    *
    * @generated from field: bool api_enabled = 3;
    */
   apiEnabled: boolean;
 
   /**
-   * 是否允许个人 Agent 和对话 Agent 选择此模型。
+   * Whether the personal Agent and conversation Agent can select this model.
    *
    * @generated from field: bool internal_enabled = 4;
    */
   internalEnabled: boolean;
 
   /**
-   * 上下文窗口的 token 数。为 0 时不指定。
+   * Context window size in tokens. Zero leaves it unspecified.
    *
    * @generated from field: int64 context_window = 5;
    */
   contextWindow: bigint;
 
   /**
-   * 最大输出 token 数。为 0 时不指定。
+   * Maximum output tokens. Zero leaves it unspecified.
    *
    * @generated from field: int64 max_output_tokens = 6;
    */
   maxOutputTokens: bigint;
 
   /**
-   * 支持的输入模态。留空时默认为 text 和 image。
+   * Supported input modalities. Empty defaults to text and image.
    *
    * @generated from field: repeated string modalities = 7;
    */
   modalities: string[];
 
   /**
-   * 兼容使用的推理强度标识列表。
+   * Legacy list of reasoning effort identifiers.
    *
    * @generated from field: repeated string reasoning_efforts = 8;
    */
   reasoningEfforts: string[];
 
   /**
-   * 按路由顺序排列的上游候选。
+   * Upstream candidates in routing order.
    *
    * @generated from field: repeated clara.v1.ModelCandidate candidates = 9;
    */
   candidates: ModelCandidate[];
 
   /**
-   * 为 true 时按路由候选顺序自动尝试可用上游。
+   * True automatically tries available upstreams in candidate order.
    *
    * @generated from field: bool automatic = 10;
    */
   automatic: boolean;
 
   /**
-   * 手动模式选中的候选在 candidates 中从 0 开始的索引。
+   * Zero-based index in candidates of the selection in manual mode.
    *
    * @generated from field: int32 active = 11;
    */
   active: number;
 
   /**
-   * 模型计价配置。省略时表示未配置价格。
+   * Model pricing configuration. Omitted when no price is configured.
    *
    * @generated from field: clara.v1.ModelPrice price = 12;
    */
   price?: ModelPrice | undefined;
 
   /**
-   * 并发控制版本。更新时传入最新版本，新建时为 0。
+   * Concurrency control version. Supply the latest version on update or zero on creation.
    *
    * @generated from field: int64 revision = 13;
    */
   revision: bigint;
 
   /**
-   * 推理档位的请求值及显示名称。
+   * Request values and display names for reasoning levels.
    *
    * @generated from field: repeated clara.v1.ReasoningLevel reasoning_levels = 14;
    */
   reasoningLevels: ReasoningLevel[];
 
   /**
-   * 手动模式选中的密钥标识。
+   * Key ID selected in manual mode.
    *
    * @generated from field: string active_key_id = 15;
    */
   activeKeyId: string;
 
   /**
-   * 服务端解析的当前可用目标。没有可用目标时省略。
+   * Current available targets resolved by the server. Omitted when none are available.
    *
    * @generated from field: clara.v1.RoutingOption active_target = 16;
    */
@@ -637,7 +637,7 @@ export const ManagedModelSchema: GenMessage<ManagedModel> = /*@__PURE__*/
   messageDesc(file_clara_v1_models, 11);
 
 /**
- * ListModelChannelsRequest 请求管理员列出模型渠道。
+ * ListModelChannelsRequest lists model channels as an administrator.
  *
  * @generated from message clara.v1.ListModelChannelsRequest
  */
@@ -652,13 +652,13 @@ export const ListModelChannelsRequestSchema: GenMessage<ListModelChannelsRequest
   messageDesc(file_clara_v1_models, 12);
 
 /**
- * ListModelChannelsResponse 返回当前模型渠道配置。
+ * ListModelChannelsResponse returns the current model channel configurations.
  *
  * @generated from message clara.v1.ListModelChannelsResponse
  */
 export type ListModelChannelsResponse = Message<"clara.v1.ListModelChannelsResponse"> & {
   /**
-   * 渠道配置及已保存的凭据状态。
+   * Channel configurations and saved credential states.
    *
    * @generated from field: repeated clara.v1.ModelChannel channels = 1;
    */
@@ -673,13 +673,13 @@ export const ListModelChannelsResponseSchema: GenMessage<ListModelChannelsRespon
   messageDesc(file_clara_v1_models, 13);
 
 /**
- * PutModelChannelRequest 提交模型渠道配置。
+ * PutModelChannelRequest submits a model channel configuration.
  *
  * @generated from message clara.v1.PutModelChannelRequest
  */
 export type PutModelChannelRequest = Message<"clara.v1.PutModelChannelRequest"> & {
   /**
-   * 要创建或更新的渠道。
+   * Channel to create or update.
    *
    * @generated from field: clara.v1.ModelChannel channel = 1;
    */
@@ -694,13 +694,13 @@ export const PutModelChannelRequestSchema: GenMessage<PutModelChannelRequest> = 
   messageDesc(file_clara_v1_models, 14);
 
 /**
- * PutModelChannelResponse 返回保存结果。
+ * PutModelChannelResponse returns the result of saving the channel.
  *
  * @generated from message clara.v1.PutModelChannelResponse
  */
 export type PutModelChannelResponse = Message<"clara.v1.PutModelChannelResponse"> & {
   /**
-   * 已保存的渠道配置。
+   * Saved channel configuration.
    *
    * @generated from field: clara.v1.ModelChannel channel = 1;
    */
@@ -715,13 +715,13 @@ export const PutModelChannelResponseSchema: GenMessage<PutModelChannelResponse> 
   messageDesc(file_clara_v1_models, 15);
 
 /**
- * DeleteModelChannelRequest 指定要删除的模型渠道。
+ * DeleteModelChannelRequest identifies the model channel to delete.
  *
  * @generated from message clara.v1.DeleteModelChannelRequest
  */
 export type DeleteModelChannelRequest = Message<"clara.v1.DeleteModelChannelRequest"> & {
   /**
-   * 渠道标识。删除前须解除受管模型中对此渠道的引用。
+   * Channel ID. Remove references from managed models before deletion.
    *
    * @generated from field: string id = 1;
    */
@@ -736,7 +736,7 @@ export const DeleteModelChannelRequestSchema: GenMessage<DeleteModelChannelReque
   messageDesc(file_clara_v1_models, 16);
 
 /**
- * DeleteModelChannelResponse 确认渠道删除成功。
+ * DeleteModelChannelResponse confirms that the channel was deleted.
  *
  * @generated from message clara.v1.DeleteModelChannelResponse
  */
@@ -751,7 +751,7 @@ export const DeleteModelChannelResponseSchema: GenMessage<DeleteModelChannelResp
   messageDesc(file_clara_v1_models, 17);
 
 /**
- * ListManagedModelsRequest 请求管理员列出受管模型。
+ * ListManagedModelsRequest lists managed models as an administrator.
  *
  * @generated from message clara.v1.ListManagedModelsRequest
  */
@@ -766,20 +766,20 @@ export const ListManagedModelsRequestSchema: GenMessage<ListManagedModelsRequest
   messageDesc(file_clara_v1_models, 18);
 
 /**
- * ListManagedModelsResponse 返回受管模型及部署计价币种。
+ * ListManagedModelsResponse returns managed models and the deployment's billing currency.
  *
  * @generated from message clara.v1.ListManagedModelsResponse
  */
 export type ListManagedModelsResponse = Message<"clara.v1.ListManagedModelsResponse"> & {
   /**
-   * 受管模型的配置列表。
+   * Managed model configurations.
    *
    * @generated from field: repeated clara.v1.ManagedModel models = 1;
    */
   models: ManagedModel[];
 
   /**
-   * 部署统一计价币种。未设置时为空。
+   * Deployment-wide billing currency. Empty when unset.
    *
    * @generated from field: string billing_currency = 2;
    */
@@ -794,13 +794,13 @@ export const ListManagedModelsResponseSchema: GenMessage<ListManagedModelsRespon
   messageDesc(file_clara_v1_models, 19);
 
 /**
- * PutManagedModelRequest 提交受管模型配置。
+ * PutManagedModelRequest submits a managed model configuration.
  *
  * @generated from message clara.v1.PutManagedModelRequest
  */
 export type PutManagedModelRequest = Message<"clara.v1.PutManagedModelRequest"> & {
   /**
-   * 要创建或更新的模型配置及当前版本。
+   * Model configuration to create or update, with its current version.
    *
    * @generated from field: clara.v1.ManagedModel model = 1;
    */
@@ -815,13 +815,13 @@ export const PutManagedModelRequestSchema: GenMessage<PutManagedModelRequest> = 
   messageDesc(file_clara_v1_models, 20);
 
 /**
- * PutManagedModelResponse 返回保存结果。
+ * PutManagedModelResponse returns the result of saving the model.
  *
  * @generated from message clara.v1.PutManagedModelResponse
  */
 export type PutManagedModelResponse = Message<"clara.v1.PutManagedModelResponse"> & {
   /**
-   * 已保存的模型配置及新的版本。
+   * Saved model configuration and its new version.
    *
    * @generated from field: clara.v1.ManagedModel model = 1;
    */
@@ -836,13 +836,13 @@ export const PutManagedModelResponseSchema: GenMessage<PutManagedModelResponse> 
   messageDesc(file_clara_v1_models, 21);
 
 /**
- * DeleteManagedModelRequest 指定要删除的受管模型。
+ * DeleteManagedModelRequest identifies the managed model to delete.
  *
  * @generated from message clara.v1.DeleteManagedModelRequest
  */
 export type DeleteManagedModelRequest = Message<"clara.v1.DeleteManagedModelRequest"> & {
   /**
-   * 模型标识。
+   * Model ID.
    *
    * @generated from field: string id = 1;
    */
@@ -857,7 +857,7 @@ export const DeleteManagedModelRequestSchema: GenMessage<DeleteManagedModelReque
   messageDesc(file_clara_v1_models, 22);
 
 /**
- * DeleteManagedModelResponse 确认模型删除成功。
+ * DeleteManagedModelResponse confirms that the model was deleted.
  *
  * @generated from message clara.v1.DeleteManagedModelResponse
  */
@@ -872,20 +872,20 @@ export const DeleteManagedModelResponseSchema: GenMessage<DeleteManagedModelResp
   messageDesc(file_clara_v1_models, 23);
 
 /**
- * DiscoverChannelModelsRequest 使用渠道配置查询上游模型目录。
+ * DiscoverChannelModelsRequest queries an upstream model catalog using a channel configuration.
  *
  * @generated from message clara.v1.DiscoverChannelModelsRequest
  */
 export type DiscoverChannelModelsRequest = Message<"clara.v1.DiscoverChannelModelsRequest"> & {
   /**
-   * 用于查询的渠道配置。已选的 models 从首批结果中排除。
+   * Channel configuration for discovery. Already selected models are excluded from the first batch.
    *
    * @generated from field: clara.v1.ModelChannel channel = 1;
    */
   channel?: ModelChannel | undefined;
 
   /**
-   * 首批返回数量。非正数使用 30，最大为 100。
+   * Initial batch size. Nonpositive values use 30, and the maximum is 100.
    *
    * @generated from field: int32 limit = 2;
    */
@@ -900,27 +900,27 @@ export const DiscoverChannelModelsRequestSchema: GenMessage<DiscoverChannelModel
   messageDesc(file_clara_v1_models, 24);
 
 /**
- * DiscoverChannelModelsResponse 返回上游目录的首批可选模型与临时发现标识。
+ * DiscoverChannelModelsResponse returns the first batch of selectable models and a temporary discovery ID.
  *
  * @generated from message clara.v1.DiscoverChannelModelsResponse
  */
 export type DiscoverChannelModelsResponse = Message<"clara.v1.DiscoverChannelModelsResponse"> & {
   /**
-   * 首批尚未选择的上游模型名称。
+   * First batch of upstream model names that are not yet selected.
    *
    * @generated from field: repeated string models = 1;
    */
   models: string[];
 
   /**
-   * 临时目录标识，可作为 ListRoutingOptions 的 discovery 查询标识。
+   * Temporary catalog ID for a ListRoutingOptions discovery query.
    *
    * @generated from field: string discovery_id = 2;
    */
   discoveryId: string;
 
   /**
-   * 上游目录中尚未选择的模型总数。
+   * Total number of upstream models not yet selected.
    *
    * @generated from field: int32 total = 3;
    */
@@ -935,52 +935,59 @@ export const DiscoverChannelModelsResponseSchema: GenMessage<DiscoverChannelMode
   messageDesc(file_clara_v1_models, 25);
 
 /**
- * RoutingOption 是管理界面可以选用的渠道、模型、密钥或上游目标。
+ * RoutingOption is a channel, model, key, or upstream target offered in Administration.
  *
  * @generated from message clara.v1.RoutingOption
  */
 export type RoutingOption = Message<"clara.v1.RoutingOption"> & {
   /**
-   * 选项值，其含义随查询类型变化。
+   * Option value, whose meaning depends on the query type.
    *
    * @generated from field: string value = 1;
    */
   value: string;
 
   /**
-   * 选项的显示标签。
+   * Option display label.
    *
    * @generated from field: string label = 2;
    */
   label: string;
 
   /**
-   * 上游目标选项对应的候选索引，从 0 开始。
+   * Zero-based candidate index for this upstream target option.
    *
    * @generated from field: int32 candidate = 3;
    */
   candidate: number;
 
   /**
-   * 上游目标选项对应的密钥标识。
+   * Key ID for the upstream target option.
    *
    * @generated from field: string key_id = 4;
    */
   keyId: string;
 
   /**
-   * 上游目标使用的渠道显示名称。
+   * Display name of the upstream target's channel.
    *
    * @generated from field: string channel_name = 5;
    */
   channelName: string;
 
   /**
-   * 上游目标使用的密钥显示名称。
+   * Display name of the upstream target's key.
    *
    * @generated from field: string key_name = 6;
    */
   keyName: string;
+
+  /**
+   * Stable identifier for a system-generated option label.
+   *
+   * @generated from field: string label_kind = 7;
+   */
+  labelKind: string;
 };
 
 /**
@@ -991,48 +998,48 @@ export const RoutingOptionSchema: GenMessage<RoutingOption> = /*@__PURE__*/
   messageDesc(file_clara_v1_models, 26);
 
 /**
- * ListRoutingOptionsRequest 分页搜索供管理员配置模型路由的选项。
+ * ListRoutingOptionsRequest searches and paginates model routing options for administrators.
  *
  * @generated from message clara.v1.ListRoutingOptionsRequest
  */
 export type ListRoutingOptionsRequest = Message<"clara.v1.ListRoutingOptionsRequest"> & {
   /**
-   * 查询类型，取值为 channels、models、keys、targets 或 discovery。
+   * Query type, one of channels, models, keys, targets, or discovery.
    *
    * @generated from field: string kind = 1;
    */
   kind: string;
 
   /**
-   * models 和 keys 使用渠道标识，targets 使用模型标识，discovery 使用临时目录标识。
+   * models and keys use a channel ID, targets uses a model ID, and discovery uses a temporary catalog ID.
    *
    * @generated from field: string id = 2;
    */
   id: string;
 
   /**
-   * 用于过滤选项的搜索词。
+   * Search terms to filter options.
    *
    * @generated from field: string search = 3;
    */
   search: string;
 
   /**
-   * 分页大小。非正数使用 30，最大为 100。
+   * Page size. Nonpositive values use 30, and the maximum is 100.
    *
    * @generated from field: int32 limit = 4;
    */
   limit: number;
 
   /**
-   * 从匹配结果中跳过的数量。读取后续页时可传入 nextOffset。
+   * Number of matching results to skip. Pass nextOffset for subsequent pages.
    *
    * @generated from field: int32 offset = 5;
    */
   offset: number;
 
   /**
-   * discovery 查询中要排除的上游模型名称。
+   * Upstream model names to exclude from a discovery query.
    *
    * @generated from field: repeated string excluded = 6;
    */
@@ -1047,27 +1054,27 @@ export const ListRoutingOptionsRequestSchema: GenMessage<ListRoutingOptionsReque
   messageDesc(file_clara_v1_models, 27);
 
 /**
- * ListRoutingOptionsResponse 返回匹配选项的一页结果。
+ * ListRoutingOptionsResponse returns a page of matching options.
  *
  * @generated from message clara.v1.ListRoutingOptionsResponse
  */
 export type ListRoutingOptionsResponse = Message<"clara.v1.ListRoutingOptionsResponse"> & {
   /**
-   * 当前页的路由选项。
+   * Routing options on the current page.
    *
    * @generated from field: repeated clara.v1.RoutingOption options = 1;
    */
   options: RoutingOption[];
 
   /**
-   * 下一页偏移量。省略时无下一页。
+   * Offset of the next page. Omitted if there is no next page.
    *
    * @generated from field: optional int32 next_offset = 2;
    */
   nextOffset?: number | undefined;
 
   /**
-   * 分页前的匹配总数。
+   * Total matches before pagination.
    *
    * @generated from field: int32 total = 3;
    */
@@ -1082,26 +1089,26 @@ export const ListRoutingOptionsResponseSchema: GenMessage<ListRoutingOptionsResp
   messageDesc(file_clara_v1_models, 28);
 
 /**
- * RevealModelChannelValueRequest 请管理员读取一项已保存的渠道凭据。
+ * RevealModelChannelValueRequest reads a saved channel credential as an administrator.
  *
  * @generated from message clara.v1.RevealModelChannelValueRequest
  */
 export type RevealModelChannelValueRequest = Message<"clara.v1.RevealModelChannelValueRequest"> & {
   /**
-   * 渠道标识。
+   * Channel ID.
    *
    * @generated from field: string channel_id = 1;
    */
   channelId: string;
 
   /**
-   * 要读取的凭据类型。
+   * Credential type to disclose.
    *
    * @generated from oneof clara.v1.RevealModelChannelValueRequest.field
    */
   field: {
     /**
-     * 要读取的密钥条目标识。
+     * ID of the key entry to disclose.
      *
      * @generated from field: string key_id = 2;
      */
@@ -1109,7 +1116,7 @@ export type RevealModelChannelValueRequest = Message<"clara.v1.RevealModelChanne
     case: "keyId";
   } | {
     /**
-     * 要读取的自定义请求头名称。
+     * Name of the custom request header to disclose.
      *
      * @generated from field: string header_name = 3;
      */
@@ -1126,13 +1133,13 @@ export const RevealModelChannelValueRequestSchema: GenMessage<RevealModelChannel
   messageDesc(file_clara_v1_models, 29);
 
 /**
- * RevealModelChannelValueResponse 返回所请求凭据的明文。
+ * RevealModelChannelValueResponse returns the requested credential in plaintext.
  *
  * @generated from message clara.v1.RevealModelChannelValueResponse
  */
 export type RevealModelChannelValueResponse = Message<"clara.v1.RevealModelChannelValueResponse"> & {
   /**
-   * 密钥或自定义请求头的原始值。
+   * Original key or custom request header value.
    *
    * @generated from field: string value = 1;
    */
@@ -1147,34 +1154,34 @@ export const RevealModelChannelValueResponseSchema: GenMessage<RevealModelChanne
   messageDesc(file_clara_v1_models, 30);
 
 /**
- * SwitchManagedModelUpstreamRequest 在指定模型版本上切换手动路由目标。
+ * SwitchManagedModelUpstreamRequest switches the manual routing target against a specific model version.
  *
  * @generated from message clara.v1.SwitchManagedModelUpstreamRequest
  */
 export type SwitchManagedModelUpstreamRequest = Message<"clara.v1.SwitchManagedModelUpstreamRequest"> & {
   /**
-   * 要切换的受管模型标识。
+   * ID of the managed model to switch.
    *
    * @generated from field: string model_id = 1;
    */
   modelId: string;
 
   /**
-   * 目标候选在模型候选列表中的索引，从 0 开始。
+   * Zero-based index of the target in the model's candidate list.
    *
    * @generated from field: int32 candidate = 2;
    */
   candidate: number;
 
   /**
-   * 要使用的目标密钥标识。留空时选择首个可用密钥，无需密钥的目标也使用空字符串。
+   * Target key ID. Empty selects the first available key, or no key for a target that does not need one.
    *
    * @generated from field: string key_id = 3;
    */
   keyId: string;
 
   /**
-   * 当前模型配置版本，用于检测并发更新。
+   * Current model configuration version for detecting concurrent updates.
    *
    * @generated from field: int64 revision = 4;
    */
@@ -1189,13 +1196,13 @@ export const SwitchManagedModelUpstreamRequestSchema: GenMessage<SwitchManagedMo
   messageDesc(file_clara_v1_models, 31);
 
 /**
- * SwitchManagedModelUpstreamResponse 返回切换后的模型。
+ * SwitchManagedModelUpstreamResponse returns the model after switching upstreams.
  *
  * @generated from message clara.v1.SwitchManagedModelUpstreamResponse
  */
 export type SwitchManagedModelUpstreamResponse = Message<"clara.v1.SwitchManagedModelUpstreamResponse"> & {
   /**
-   * 已保存的新路由配置及版本。
+   * Newly saved routing configuration and its version.
    *
    * @generated from field: clara.v1.ManagedModel model = 1;
    */

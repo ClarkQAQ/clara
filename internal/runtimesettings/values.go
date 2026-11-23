@@ -1,7 +1,6 @@
 package runtimesettings
 
 import (
-	"errors"
 	"fmt"
 	"math"
 	"regexp"
@@ -10,12 +9,13 @@ import (
 	"time"
 	"unicode"
 
+	"clara-cloud/internal/apperror"
 	"clara-cloud/internal/billing"
 )
 
 var (
-	ErrConflict = errors.New("设置已更新，请重新加载")
-	ErrInvalid  = errors.New("设置无效")
+	ErrConflict = apperror.New("settings_changed", "Settings changed. Reload and try again.")
+	ErrInvalid  = apperror.New("settings_invalid", "Invalid settings")
 )
 
 type Values struct {
@@ -92,28 +92,29 @@ func (v Values) clone() Values {
 func (v *Values) normalize() error {
 	for _, rule := range []struct {
 		invalid bool
+		reason  string
 		message string
 	}{
-		{v.Account.SessionTTL < time.Millisecond, "会话有效期必须至少为 1 毫秒"},
-		{v.Agent.MaxConcurrentTurns < 1, "全站并行任务数必须至少为 1"},
-		{v.Agent.QuotaConcurrentTurns < 0, "单账号并行任务数不能为负数"},
-		{v.Agent.QuotaTokensPerMonth < 0, "单账号月度令牌额度不能为负数"},
-		{v.Storage.MaxFileBytes < 1, "单文件大小上限必须至少为 1 字节"},
-		{v.Storage.QuotaStorageBytes < 0, "单账号存储额度不能为负数"},
-		{v.Storage.TrashRetention < time.Millisecond, "回收站保留时长必须至少为 1 毫秒"},
-		{math.IsNaN(v.Speech.CFGScale) || math.IsInf(v.Speech.CFGScale, 0) || v.Speech.CFGScale < 0, "语音引导强度必须是非负有限数值"},
-		{v.Speech.RequestTimeout <= 0, "语音请求时限必须大于零"},
-		{v.Speech.MaxAudioBytes < 0, "语音音频大小上限不能为负数"},
+		{v.Account.SessionTTL < time.Millisecond, "settings_session_ttl_invalid", "Session lifetime must be at least 1 millisecond"},
+		{v.Agent.MaxConcurrentTurns < 1, "settings_site_concurrency_invalid", "Site concurrent turn limit must be at least 1"},
+		{v.Agent.QuotaConcurrentTurns < 0, "settings_account_concurrency_invalid", "Account concurrent turn limit cannot be negative"},
+		{v.Agent.QuotaTokensPerMonth < 0, "settings_token_quota_invalid", "Monthly account token quota cannot be negative"},
+		{v.Storage.MaxFileBytes < 1, "settings_max_file_size_invalid", "Maximum file size must be at least 1 byte"},
+		{v.Storage.QuotaStorageBytes < 0, "settings_storage_quota_invalid", "Account storage quota cannot be negative"},
+		{v.Storage.TrashRetention < time.Millisecond, "settings_trash_retention_invalid", "Trash retention must be at least 1 millisecond"},
+		{math.IsNaN(v.Speech.CFGScale) || math.IsInf(v.Speech.CFGScale, 0) || v.Speech.CFGScale < 0, "settings_speech_guidance_invalid", "Speech guidance scale must be a finite nonnegative number"},
+		{v.Speech.RequestTimeout <= 0, "settings_speech_timeout_invalid", "Speech request timeout must be greater than zero"},
+		{v.Speech.MaxAudioBytes < 0, "settings_max_audio_size_invalid", "Maximum speech audio size cannot be negative"},
 	} {
 		if rule.invalid {
-			return fmt.Errorf("%w：%s", ErrInvalid, rule.message)
+			return apperror.Wrap(ErrInvalid, rule.reason, rule.message, nil)
 		}
 	}
 	if err := v.Speech.normalize(); err != nil {
 		return err
 	}
 	if err := v.Billing.Normalize(); err != nil {
-		return fmt.Errorf("%w：%w", ErrInvalid, err)
+		return fmt.Errorf("%w: %w", err, ErrInvalid)
 	}
 	return nil
 }
@@ -133,10 +134,10 @@ func (s *Speech) normalize() error {
 		voice.Alias = strings.TrimSpace(voice.Alias)
 		voice.ID = strings.TrimSpace(voice.ID)
 		if !ValidVoiceAlias(voice.Alias) || !ValidVoiceID(voice.ID) {
-			return fmt.Errorf("%w：第 %d 个语音别名或 ID 格式无效", ErrInvalid, index+1)
+			return apperror.Wrap(ErrInvalid, "settings_voice_invalid", fmt.Sprintf("Voice %d has an invalid alias or ID", index+1), nil)
 		}
 		if _, exists := aliases[voice.Alias]; exists {
-			return fmt.Errorf("%w：语音别名 %q 重复", ErrInvalid, voice.Alias)
+			return apperror.Wrap(ErrInvalid, "settings_voice_duplicate", fmt.Sprintf("Voice alias %q is duplicated", voice.Alias), nil)
 		}
 		aliases[voice.Alias] = struct{}{}
 	}
@@ -145,7 +146,7 @@ func (s *Speech) normalize() error {
 	}
 	if s.DefaultVoice != "" {
 		if _, exists := aliases[s.DefaultVoice]; !exists {
-			return fmt.Errorf("%w：请选择已配置的默认语音", ErrInvalid)
+			return apperror.Wrap(ErrInvalid, "settings_default_voice_invalid", "Select a configured voice as the default", nil)
 		}
 	}
 	return nil

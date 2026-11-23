@@ -1,6 +1,6 @@
 import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import { Car, Cat, ChevronLeft, Clock, Coffee, FaceSlightlySmiling, FaceSlightlySmilingPlus, Flag, Hand, Hash, Lightbulb, Medal, Search } from 'lucide-react'
-import catalogUrl from '../../internal/emoji/catalog.json?url'
+import catalogUrl from './emoji-catalog.zh-CN.json?url'
 import { usePersonalAgentName } from './personal-agent-name'
 import './clara-reactions.css'
 
@@ -12,7 +12,7 @@ let catalogRequest: Promise<EmojiCatalog> | undefined
 
 function loadCatalog() {
   catalogRequest ??= fetch(catalogUrl).then(response => {
-    if (!response.ok) throw new Error('表情列表加载失败')
+    if (!response.ok) throw new Error('Failed to load the emoji catalog')
     return response.json() as Promise<EmojiCatalog>
   }).catch(error => {
     catalogRequest = undefined

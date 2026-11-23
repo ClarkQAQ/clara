@@ -36,13 +36,13 @@ export const file_clara_v1_cloud: GenFile = /*@__PURE__*/
   fileDesc("ChRjbGFyYS92MS9jbG91ZC5wcm90bxIIY2xhcmEudjEy/GsKDENsb3VkU2VydmljZRJBCghHZXRDbGFyYRIZLmNsYXJhLnYxLkdldENsYXJhUmVxdWVzdBoaLmNsYXJhLnYxLkdldENsYXJhUmVzcG9uc2USWQoQU2VuZENsYXJhTWVzc2FnZRIhLmNsYXJhLnYxLlNlbmRDbGFyYU1lc3NhZ2VSZXF1ZXN0GiIuY2xhcmEudjEuU2VuZENsYXJhTWVzc2FnZVJlc3BvbnNlElkKEEdldENsYXJhVGltZWxpbmUSIS5jbGFyYS52MS5HZXRDbGFyYVRpbWVsaW5lUmVxdWVzdBoiLmNsYXJhLnYxLkdldENsYXJhVGltZWxpbmVSZXNwb25zZRJuChdTZXRDbGFyYU1lc3NhZ2VSZWFjdGlvbhIoLmNsYXJhLnYxLlNldENsYXJhTWVzc2FnZVJlYWN0aW9uUmVxdWVzdBopLmNsYXJhLnYxLlNldENsYXJhTWVzc2FnZVJlYWN0aW9uUmVzcG9uc2USSQoKV2F0Y2hDbGFyYRIbLmNsYXJhLnYxLldhdGNoQ2xhcmFSZXF1ZXN0GhwuY2xhcmEudjEuV2F0Y2hDbGFyYVJlc3BvbnNlMAESTQoMU3RvcENsYXJhUnVuEh0uY2xhcmEudjEuU3RvcENsYXJhUnVuUmVxdWVzdBoeLmNsYXJhLnYxLlN0b3BDbGFyYVJ1blJlc3BvbnNlEmIKE1Jld3JpdGVDbGFyYUNvbnRleHQSJC5jbGFyYS52MS5SZXdyaXRlQ2xhcmFDb250ZXh0UmVxdWVzdBolLmNsYXJhLnYxLlJld3JpdGVDbGFyYUNvbnRleHRSZXNwb25zZRJZChBGb2xkQ29udmVyc2F0aW9uEiEuY2xhcmEudjEuRm9sZENvbnZlcnNhdGlvblJlcXVlc3QaIi5jbGFyYS52MS5Gb2xkQ29udmVyc2F0aW9uUmVzcG9uc2USawoWVXBkYXRlQ29tcG9zZXJTZXR0aW5ncxInLmNsYXJhLnYxLlVwZGF0ZUNvbXBvc2VyU2V0dGluZ3NSZXF1ZXN0GiguY2xhcmEudjEuVXBkYXRlQ29tcG9zZXJTZXR0aW5nc1Jlc3BvbnNlElYKD0dldE1lc3NhZ2VRdWV1ZRIgLmNsYXJhLnYxLkdldE1lc3NhZ2VRdWV1ZVJlcXVlc3QaIS5jbGFyYS52MS5HZXRNZXNzYWdlUXVldWVSZXNwb25zZRJfChJVcGRhdGVNZXNzYWdlUXVldWUSIy5jbGFyYS52MS5VcGRhdGVNZXNzYWdlUXVldWVSZXF1ZXN0GiQuY2xhcmEudjEuVXBkYXRlTWVzc2FnZVF1ZXVlUmVzcG9uc2USUwoOR2V0UHJlZmVyZW5jZXMSHy5jbGFyYS52MS5HZXRQcmVmZXJlbmNlc1JlcXVlc3QaIC5jbGFyYS52MS5HZXRQcmVmZXJlbmNlc1Jlc3BvbnNlElkKEFVwZGF0ZUFwcGVhcmFuY2USIS5jbGFyYS52MS5VcGRhdGVBcHBlYXJhbmNlUmVxdWVzdBoiLmNsYXJhLnYxLlVwZGF0ZUFwcGVhcmFuY2VSZXNwb25zZRJoChVVcGRhdGVTaWRlYmFyU2V0dGluZ3MSJi5jbGFyYS52MS5VcGRhdGVTaWRlYmFyU2V0dGluZ3NSZXF1ZXN0GicuY2xhcmEudjEuVXBkYXRlU2lkZWJhclNldHRpbmdzUmVzcG9uc2USRwoKR2V0U2lkZWJhchIbLmNsYXJhLnYxLkdldFNpZGViYXJSZXF1ZXN0GhwuY2xhcmEudjEuR2V0U2lkZWJhclJlc3BvbnNlElYKD1B1dFNpZGViYXJHcm91cBIgLmNsYXJhLnYxLlB1dFNpZGViYXJHcm91cFJlcXVlc3QaIS5jbGFyYS52MS5QdXRTaWRlYmFyR3JvdXBSZXNwb25zZRJfChJEZWxldGVTaWRlYmFyR3JvdXASIy5jbGFyYS52MS5EZWxldGVTaWRlYmFyR3JvdXBSZXF1ZXN0GiQuY2xhcmEudjEuRGVsZXRlU2lkZWJhckdyb3VwUmVzcG9uc2USUwoOUmVvcmRlclNpZGViYXISHy5jbGFyYS52MS5SZW9yZGVyU2lkZWJhclJlcXVlc3QaIC5jbGFyYS52MS5SZW9yZGVyU2lkZWJhclJlc3BvbnNlEm4KF01vdmVTaWRlYmFyQ29udmVyc2F0aW9uEiguY2xhcmEudjEuTW92ZVNpZGViYXJDb252ZXJzYXRpb25SZXF1ZXN0GikuY2xhcmEudjEuTW92ZVNpZGViYXJDb252ZXJzYXRpb25SZXNwb25zZRJTCg5HZXRBdXRoTWV0aG9kcxIfLmNsYXJhLnYxLkdldEF1dGhNZXRob2RzUmVxdWVzdBogLmNsYXJhLnYxLkdldEF1dGhNZXRob2RzUmVzcG9uc2USXwoSR2V0QWNjb3VudFNlY3VyaXR5EiMuY2xhcmEudjEuR2V0QWNjb3VudFNlY3VyaXR5UmVxdWVzdBokLmNsYXJhLnYxLkdldEFjY291bnRTZWN1cml0eVJlc3BvbnNlEmsKFlZlcmlmeVNlY3VyaXR5UGFzc3dvcmQSJy5jbGFyYS52MS5WZXJpZnlTZWN1cml0eVBhc3N3b3JkUmVxdWVzdBooLmNsYXJhLnYxLlZlcmlmeVNlY3VyaXR5UGFzc3dvcmRSZXNwb25zZRJfChhCZWdpblBhc3NrZXlSZWdpc3RyYXRpb24SKS5jbGFyYS52MS5CZWdpblBhc3NrZXlSZWdpc3RyYXRpb25SZXF1ZXN0GhguY2xhcmEudjEuUGFzc2tleU9wdGlvbnMSdAoZRmluaXNoUGFzc2tleVJlZ2lzdHJhdGlvbhIqLmNsYXJhLnYxLkZpbmlzaFBhc3NrZXlSZWdpc3RyYXRpb25SZXF1ZXN0GisuY2xhcmEudjEuRmluaXNoUGFzc2tleVJlZ2lzdHJhdGlvblJlc3BvbnNlElEKEUJlZ2luUGFzc2tleUxvZ2luEiIuY2xhcmEudjEuQmVnaW5QYXNza2V5TG9naW5SZXF1ZXN0GhguY2xhcmEudjEuUGFzc2tleU9wdGlvbnMSUgoSRmluaXNoUGFzc2tleUxvZ2luEiMuY2xhcmEudjEuRmluaXNoUGFzc2tleUxvZ2luUmVxdWVzdBoXLmNsYXJhLnYxLkxvZ2luUmVzcG9uc2USUwoSQmVnaW5QYXNza2V5UmVhdXRoEiMuY2xhcmEudjEuQmVnaW5QYXNza2V5UmVhdXRoUmVxdWVzdBoYLmNsYXJhLnYxLlBhc3NrZXlPcHRpb25zEmIKE0ZpbmlzaFBhc3NrZXlSZWF1dGgSJC5jbGFyYS52MS5GaW5pc2hQYXNza2V5UmVhdXRoUmVxdWVzdBolLmNsYXJhLnYxLkZpbmlzaFBhc3NrZXlSZWF1dGhSZXNwb25zZRJQCg1SZW5hbWVQYXNza2V5Eh4uY2xhcmEudjEuUmVuYW1lUGFzc2tleVJlcXVlc3QaHy5jbGFyYS52MS5SZW5hbWVQYXNza2V5UmVzcG9uc2USUAoNUmVtb3ZlUGFzc2tleRIeLmNsYXJhLnYxLlJlbW92ZVBhc3NrZXlSZXF1ZXN0Gh8uY2xhcmEudjEuUmVtb3ZlUGFzc2tleVJlc3BvbnNlElkKEEJlZ2luRW1haWxDaGFuZ2USIS5jbGFyYS52MS5CZWdpbkVtYWlsQ2hhbmdlUmVxdWVzdBoiLmNsYXJhLnYxLkJlZ2luRW1haWxDaGFuZ2VSZXNwb25zZRJfChJDb25maXJtRW1haWxDaGFuZ2USIy5jbGFyYS52MS5Db25maXJtRW1haWxDaGFuZ2VSZXF1ZXN0GiQuY2xhcmEudjEuQ29uZmlybUVtYWlsQ2hhbmdlUmVzcG9uc2USTAoNQmVnaW5PSURDTGluaxIeLmNsYXJhLnYxLkJlZ2luT0lEQ0xpbmtSZXF1ZXN0GhsuY2xhcmEudjEuT0lEQ0F1dGhvcml6YXRpb24SUAoPQmVnaW5PSURDUmVhdXRoEiAuY2xhcmEudjEuQmVnaW5PSURDUmVhdXRoUmVxdWVzdBobLmNsYXJhLnYxLk9JRENBdXRob3JpemF0aW9uEl8KElJlbW92ZU9JRENJZGVudGl0eRIjLmNsYXJhLnYxLlJlbW92ZU9JRENJZGVudGl0eVJlcXVlc3QaJC5jbGFyYS52MS5SZW1vdmVPSURDSWRlbnRpdHlSZXNwb25zZRJTCg5DaGFuZ2VQYXNzd29yZBIfLmNsYXJhLnYxLkNoYW5nZVBhc3N3b3JkUmVxdWVzdBogLmNsYXJhLnYxLkNoYW5nZVBhc3N3b3JkUmVzcG9uc2USTQoMTGlzdFNlc3Npb25zEh0uY2xhcmEudjEuTGlzdFNlc3Npb25zUmVxdWVzdBoeLmNsYXJhLnYxLkxpc3RTZXNzaW9uc1Jlc3BvbnNlElAKDVJldm9rZVNlc3Npb24SHi5jbGFyYS52MS5SZXZva2VTZXNzaW9uUmVxdWVzdBofLmNsYXJhLnYxLlJldm9rZVNlc3Npb25SZXNwb25zZRJECglHZXRBUElLZXkSGi5jbGFyYS52MS5HZXRBUElLZXlSZXF1ZXN0GhsuY2xhcmEudjEuR2V0QVBJS2V5UmVzcG9uc2USTQoMUm90YXRlQVBJS2V5Eh0uY2xhcmEudjEuUm90YXRlQVBJS2V5UmVxdWVzdBoeLmNsYXJhLnYxLlJvdGF0ZUFQSUtleVJlc3BvbnNlEk0KDExpc3RBY2NvdW50cxIdLmNsYXJhLnYxLkxpc3RBY2NvdW50c1JlcXVlc3QaHi5jbGFyYS52MS5MaXN0QWNjb3VudHNSZXNwb25zZRJQCg1DcmVhdGVBY2NvdW50Eh4uY2xhcmEudjEuQ3JlYXRlQWNjb3VudFJlcXVlc3QaHy5jbGFyYS52MS5DcmVhdGVBY2NvdW50UmVzcG9uc2USUAoNRGVsZXRlQWNjb3VudBIeLmNsYXJhLnYxLkRlbGV0ZUFjY291bnRSZXF1ZXN0Gh8uY2xhcmEudjEuRGVsZXRlQWNjb3VudFJlc3BvbnNlEkQKCUxpc3RBdWRpdBIaLmNsYXJhLnYxLkxpc3RBdWRpdFJlcXVlc3QaGy5jbGFyYS52MS5MaXN0QXVkaXRSZXNwb25zZRJBCghSZWdpc3RlchIZLmNsYXJhLnYxLlJlZ2lzdGVyUmVxdWVzdBoaLmNsYXJhLnYxLlJlZ2lzdGVyUmVzcG9uc2USOAoFTG9naW4SFi5jbGFyYS52MS5Mb2dpblJlcXVlc3QaFy5jbGFyYS52MS5Mb2dpblJlc3BvbnNlEjsKBkxvZ291dBIXLmNsYXJhLnYxLkxvZ291dFJlcXVlc3QaGC5jbGFyYS52MS5Mb2dvdXRSZXNwb25zZRJBCghHZXRVc2FnZRIZLmNsYXJhLnYxLkdldFVzYWdlUmVxdWVzdBoaLmNsYXJhLnYxLkdldFVzYWdlUmVzcG9uc2USZQoUR2V0TXlCaWxsaW5nT3ZlcnZpZXcSJS5jbGFyYS52MS5HZXRNeUJpbGxpbmdPdmVydmlld1JlcXVlc3QaJi5jbGFyYS52MS5HZXRNeUJpbGxpbmdPdmVydmlld1Jlc3BvbnNlElwKEUxpc3RNeVJlcXVlc3RMb2dzEiIuY2xhcmEudjEuTGlzdE15UmVxdWVzdExvZ3NSZXF1ZXN0GiMuY2xhcmEudjEuTGlzdE15UmVxdWVzdExvZ3NSZXNwb25zZRJcChFHZXRBY2NvdW50QmlsbGluZxIiLmNsYXJhLnYxLkdldEFjY291bnRCaWxsaW5nUmVxdWVzdBojLmNsYXJhLnYxLkdldEFjY291bnRCaWxsaW5nUmVzcG9uc2USZQoUVXBkYXRlQWNjb3VudEJpbGxpbmcSJS5jbGFyYS52MS5VcGRhdGVBY2NvdW50QmlsbGluZ1JlcXVlc3QaJi5jbGFyYS52MS5VcGRhdGVBY2NvdW50QmlsbGluZ1Jlc3BvbnNlEkcKCkdldEFjY291bnQSGy5jbGFyYS52MS5HZXRBY2NvdW50UmVxdWVzdBocLmNsYXJhLnYxLkdldEFjY291bnRSZXNwb25zZRJQCg1VcGRhdGVBY2NvdW50Eh4uY2xhcmEudjEuVXBkYXRlQWNjb3VudFJlcXVlc3QaHy5jbGFyYS52MS5VcGRhdGVBY2NvdW50UmVzcG9uc2USRwoKTGlzdE1vZGVscxIbLmNsYXJhLnYxLkxpc3RNb2RlbHNSZXF1ZXN0GhwuY2xhcmEudjEuTGlzdE1vZGVsc1Jlc3BvbnNlEnoKG1NldENvbnZlcnNhdGlvblByZXNlbnRhdGlvbhIsLmNsYXJhLnYxLlNldENvbnZlcnNhdGlvblByZXNlbnRhdGlvblJlcXVlc3QaLS5jbGFyYS52MS5TZXRDb252ZXJzYXRpb25QcmVzZW50YXRpb25SZXNwb25zZRJNCgxDb250cm9sQ2xhcmESHS5jbGFyYS52MS5Db250cm9sQ2xhcmFSZXF1ZXN0Gh4uY2xhcmEudjEuQ29udHJvbENsYXJhUmVzcG9uc2USXAoRTGlzdENvbnZlcnNhdGlvbnMSIi5jbGFyYS52MS5MaXN0Q29udmVyc2F0aW9uc1JlcXVlc3QaIy5jbGFyYS52MS5MaXN0Q29udmVyc2F0aW9uc1Jlc3BvbnNlEnEKGExpc3RDb252ZXJzYXRpb25BY3Rpdml0eRIpLmNsYXJhLnYxLkxpc3RDb252ZXJzYXRpb25BY3Rpdml0eVJlcXVlc3QaKi5jbGFyYS52MS5MaXN0Q29udmVyc2F0aW9uQWN0aXZpdHlSZXNwb25zZRJ5ChpXYXRjaENvbnZlcnNhdGlvbldvcmtzcGFjZRIrLmNsYXJhLnYxLldhdGNoQ29udmVyc2F0aW9uV29ya3NwYWNlUmVxdWVzdBosLmNsYXJhLnYxLldhdGNoQ29udmVyc2F0aW9uV29ya3NwYWNlUmVzcG9uc2UwARJlChRNYXJrQ29udmVyc2F0aW9uUmVhZBIlLmNsYXJhLnYxLk1hcmtDb252ZXJzYXRpb25SZWFkUmVxdWVzdBomLmNsYXJhLnYxLk1hcmtDb252ZXJzYXRpb25SZWFkUmVzcG9uc2USXwoSQ3JlYXRlQ29udmVyc2F0aW9uEiMuY2xhcmEudjEuQ3JlYXRlQ29udmVyc2F0aW9uUmVxdWVzdBokLmNsYXJhLnYxLkNyZWF0ZUNvbnZlcnNhdGlvblJlc3BvbnNlEnQKGVNhdmVUZW1wb3JhcnlDb252ZXJzYXRpb24SKi5jbGFyYS52MS5TYXZlVGVtcG9yYXJ5Q29udmVyc2F0aW9uUmVxdWVzdBorLmNsYXJhLnYxLlNhdmVUZW1wb3JhcnlDb252ZXJzYXRpb25SZXNwb25zZRJ9ChxEaXNjYXJkVGVtcG9yYXJ5Q29udmVyc2F0aW9uEi0uY2xhcmEudjEuRGlzY2FyZFRlbXBvcmFyeUNvbnZlcnNhdGlvblJlcXVlc3QaLi5jbGFyYS52MS5EaXNjYXJkVGVtcG9yYXJ5Q29udmVyc2F0aW9uUmVzcG9uc2USXwoSVXBkYXRlQ29udmVyc2F0aW9uEiMuY2xhcmEudjEuVXBkYXRlQ29udmVyc2F0aW9uUmVxdWVzdBokLmNsYXJhLnYxLlVwZGF0ZUNvbnZlcnNhdGlvblJlc3BvbnNlEmgKFVNldENvbnZlcnNhdGlvbkxvY2tlZBImLmNsYXJhLnYxLlNldENvbnZlcnNhdGlvbkxvY2tlZFJlcXVlc3QaJy5jbGFyYS52MS5TZXRDb252ZXJzYXRpb25Mb2NrZWRSZXNwb25zZRJfChJCcmFuY2hDb252ZXJzYXRpb24SIy5jbGFyYS52MS5CcmFuY2hDb252ZXJzYXRpb25SZXF1ZXN0GiQuY2xhcmEudjEuQnJhbmNoQ29udmVyc2F0aW9uUmVzcG9uc2USZQoUQ29tcHJlc3NDb252ZXJzYXRpb24SJS5jbGFyYS52MS5Db21wcmVzc0NvbnZlcnNhdGlvblJlcXVlc3QaJi5jbGFyYS52MS5Db21wcmVzc0NvbnZlcnNhdGlvblJlc3BvbnNlEkoKC1NldFBsYW5Nb2RlEhwuY2xhcmEudjEuU2V0UGxhbk1vZGVSZXF1ZXN0Gh0uY2xhcmEudjEuU2V0UGxhbk1vZGVSZXNwb25zZRJKCgtBcHByb3ZlUGxhbhIcLmNsYXJhLnYxLkFwcHJvdmVQbGFuUmVxdWVzdBodLmNsYXJhLnYxLkFwcHJvdmVQbGFuUmVzcG9uc2USXwoSU2V0TWVzc2FnZUZlZWRiYWNrEiMuY2xhcmEudjEuU2V0TWVzc2FnZUZlZWRiYWNrUmVxdWVzdBokLmNsYXJhLnYxLlNldE1lc3NhZ2VGZWVkYmFja1Jlc3BvbnNlEnEKGExpc3RBZG1pbk1lc3NhZ2VGZWVkYmFjaxIpLmNsYXJhLnYxLkxpc3RBZG1pbk1lc3NhZ2VGZWVkYmFja1JlcXVlc3QaKi5jbGFyYS52MS5MaXN0QWRtaW5NZXNzYWdlRmVlZGJhY2tSZXNwb25zZRJuChdHZXRBZG1pbk1lc3NhZ2VGZWVkYmFjaxIoLmNsYXJhLnYxLkdldEFkbWluTWVzc2FnZUZlZWRiYWNrUmVxdWVzdBopLmNsYXJhLnYxLkdldEFkbWluTWVzc2FnZUZlZWRiYWNrUmVzcG9uc2USXwoSR2V0VG9vbENhbGxEZXRhaWxzEiMuY2xhcmEudjEuR2V0VG9vbENhbGxEZXRhaWxzUmVxdWVzdBokLmNsYXJhLnYxLkdldFRvb2xDYWxsRGV0YWlsc1Jlc3BvbnNlEj4KB0dldEdvYWwSGC5jbGFyYS52MS5HZXRHb2FsUmVxdWVzdBoZLmNsYXJhLnYxLkdldEdvYWxSZXNwb25zZRI+CgdTZXRHb2FsEhguY2xhcmEudjEuU2V0R29hbFJlcXVlc3QaGS5jbGFyYS52MS5TZXRHb2FsUmVzcG9uc2USXwoSRGVsZXRlQ29udmVyc2F0aW9uEiMuY2xhcmEudjEuRGVsZXRlQ29udmVyc2F0aW9uUmVxdWVzdBokLmNsYXJhLnYxLkRlbGV0ZUNvbnZlcnNhdGlvblJlc3BvbnNlEkoKC0dldFRpbWVsaW5lEhwuY2xhcmEudjEuR2V0VGltZWxpbmVSZXF1ZXN0Gh0uY2xhcmEudjEuR2V0VGltZWxpbmVSZXNwb25zZRJKCgtTZW5kTWVzc2FnZRIcLmNsYXJhLnYxLlNlbmRNZXNzYWdlUmVxdWVzdBodLmNsYXJhLnYxLlNlbmRNZXNzYWdlUmVzcG9uc2USVgoPUmVnZW5lcmF0ZVJlcGx5EiAuY2xhcmEudjEuUmVnZW5lcmF0ZVJlcGx5UmVxdWVzdBohLmNsYXJhLnYxLlJlZ2VuZXJhdGVSZXBseVJlc3BvbnNlElMKDkFuc3dlclF1ZXN0aW9uEh8uY2xhcmEudjEuQW5zd2VyUXVlc3Rpb25SZXF1ZXN0GiAuY2xhcmEudjEuQW5zd2VyUXVlc3Rpb25SZXNwb25zZRJrChZDb25maXJtSW50ZXJydXB0ZWRUdXJuEicuY2xhcmEudjEuQ29uZmlybUludGVycnVwdGVkVHVyblJlcXVlc3QaKC5jbGFyYS52MS5Db25maXJtSW50ZXJydXB0ZWRUdXJuUmVzcG9uc2USZQoUUmV0cnlDaGFubmVsRGVsaXZlcnkSJS5jbGFyYS52MS5SZXRyeUNoYW5uZWxEZWxpdmVyeVJlcXVlc3QaJi5jbGFyYS52MS5SZXRyeUNoYW5uZWxEZWxpdmVyeVJlc3BvbnNlEkEKCFN0b3BUdXJuEhkuY2xhcmEudjEuU3RvcFR1cm5SZXF1ZXN0GhouY2xhcmEudjEuU3RvcFR1cm5SZXNwb25zZRJeChFXYXRjaENvbnZlcnNhdGlvbhIiLmNsYXJhLnYxLldhdGNoQ29udmVyc2F0aW9uUmVxdWVzdBojLmNsYXJhLnYxLldhdGNoQ29udmVyc2F0aW9uUmVzcG9uc2UwARJTCg5TZWFyY2hNZXNzYWdlcxIfLmNsYXJhLnYxLlNlYXJjaE1lc3NhZ2VzUmVxdWVzdBogLmNsYXJhLnYxLlNlYXJjaE1lc3NhZ2VzUmVzcG9uc2USUwoOQ3JlYXRlRG93bmxvYWQSHy5jbGFyYS52MS5DcmVhdGVEb3dubG9hZFJlcXVlc3QaIC5jbGFyYS52MS5DcmVhdGVEb3dubG9hZFJlc3BvbnNlElAKDU1ha2VEaXJlY3RvcnkSHi5jbGFyYS52MS5NYWtlRGlyZWN0b3J5UmVxdWVzdBofLmNsYXJhLnYxLk1ha2VEaXJlY3RvcnlSZXNwb25zZRJBCghNb3ZlRmlsZRIZLmNsYXJhLnYxLk1vdmVGaWxlUmVxdWVzdBoaLmNsYXJhLnYxLk1vdmVGaWxlUmVzcG9uc2USQQoIQ29weUZpbGUSGS5jbGFyYS52MS5Db3B5RmlsZVJlcXVlc3QaGi5jbGFyYS52MS5Db3B5RmlsZVJlc3BvbnNlEkcKCkRlbGV0ZUZpbGUSGy5jbGFyYS52MS5EZWxldGVGaWxlUmVxdWVzdBocLmNsYXJhLnYxLkRlbGV0ZUZpbGVSZXNwb25zZRJKCgtEZWxldGVGaWxlcxIcLmNsYXJhLnYxLkRlbGV0ZUZpbGVzUmVxdWVzdBodLmNsYXJhLnYxLkRlbGV0ZUZpbGVzUmVzcG9uc2USRAoJTGlzdFRyYXNoEhouY2xhcmEudjEuTGlzdFRyYXNoUmVxdWVzdBobLmNsYXJhLnYxLkxpc3RUcmFzaFJlc3BvbnNlEk0KDFJlc3RvcmVUcmFzaBIdLmNsYXJhLnYxLlJlc3RvcmVUcmFzaFJlcXVlc3QaHi5jbGFyYS52MS5SZXN0b3JlVHJhc2hSZXNwb25zZRJHCgpQdXJnZVRyYXNoEhsuY2xhcmEudjEuUHVyZ2VUcmFzaFJlcXVlc3QaHC5jbGFyYS52MS5QdXJnZVRyYXNoUmVzcG9uc2USRwoKQ2xlYXJUcmFzaBIbLmNsYXJhLnYxLkNsZWFyVHJhc2hSZXF1ZXN0GhwuY2xhcmEudjEuQ2xlYXJUcmFzaFJlc3BvbnNlEkoKC1Byb2JlRGV2aWNlEhwuY2xhcmEudjEuUHJvYmVEZXZpY2VSZXF1ZXN0Gh0uY2xhcmEudjEuUHJvYmVEZXZpY2VSZXNwb25zZRJECglMaXN0RmlsZXMSGi5jbGFyYS52MS5MaXN0RmlsZXNSZXF1ZXN0GhsuY2xhcmEudjEuTGlzdEZpbGVzUmVzcG9uc2USaAoVTGlzdENvbnZlcnNhdGlvbkZpbGVzEiYuY2xhcmEudjEuTGlzdENvbnZlcnNhdGlvbkZpbGVzUmVxdWVzdBonLmNsYXJhLnYxLkxpc3RDb252ZXJzYXRpb25GaWxlc1Jlc3BvbnNlEkkKCkxpc3RTa2lsbHMSGy5jbGFyYS52MS5MaXN0U2tpbGxzUmVxdWVzdBocLmNsYXJhLnYxLkxpc3RTa2lsbHNSZXNwb25zZTABEkoKC0xpc3REZXZpY2VzEhwuY2xhcmEudjEuTGlzdERldmljZXNSZXF1ZXN0Gh0uY2xhcmEudjEuTGlzdERldmljZXNSZXNwb25zZRJECglQdXREZXZpY2USGi5jbGFyYS52MS5QdXREZXZpY2VSZXF1ZXN0GhsuY2xhcmEudjEuUHV0RGV2aWNlUmVzcG9uc2USWQoQU2V0RGV2aWNlRW5hYmxlZBIhLmNsYXJhLnYxLlNldERldmljZUVuYWJsZWRSZXF1ZXN0GiIuY2xhcmEudjEuU2V0RGV2aWNlRW5hYmxlZFJlc3BvbnNlEk0KDERlbGV0ZURldmljZRIdLmNsYXJhLnYxLkRlbGV0ZURldmljZVJlcXVlc3QaHi5jbGFyYS52MS5EZWxldGVEZXZpY2VSZXNwb25zZRJNCgxDcmVhdGVTU0hLZXkSHS5jbGFyYS52MS5DcmVhdGVTU0hLZXlSZXF1ZXN0Gh4uY2xhcmEudjEuQ3JlYXRlU1NIS2V5UmVzcG9uc2USTQoMRGVsZXRlU1NIS2V5Eh0uY2xhcmEudjEuRGVsZXRlU1NIS2V5UmVxdWVzdBoeLmNsYXJhLnYxLkRlbGV0ZVNTSEtleVJlc3BvbnNlEkQKCUdldFNwZWVjaBIaLmNsYXJhLnYxLkdldFNwZWVjaFJlcXVlc3QaGy5jbGFyYS52MS5HZXRTcGVlY2hSZXNwb25zZRJECglTZXRTcGVlY2gSGi5jbGFyYS52MS5TZXRTcGVlY2hSZXF1ZXN0GhsuY2xhcmEudjEuU2V0U3BlZWNoUmVzcG9uc2USZAoTU3RyZWFtTWVzc2FnZVNwZWVjaBIkLmNsYXJhLnYxLlN0cmVhbU1lc3NhZ2VTcGVlY2hSZXF1ZXN0GiUuY2xhcmEudjEuU3RyZWFtTWVzc2FnZVNwZWVjaFJlc3BvbnNlMAESWQoQU3ludGhlc2l6ZVNwZWVjaBIhLmNsYXJhLnYxLlN5bnRoZXNpemVTcGVlY2hSZXF1ZXN0GiIuY2xhcmEudjEuU3ludGhlc2l6ZVNwZWVjaFJlc3BvbnNlElYKD0xpc3RBdXRvbWF0aW9ucxIgLmNsYXJhLnYxLkxpc3RBdXRvbWF0aW9uc1JlcXVlc3QaIS5jbGFyYS52MS5MaXN0QXV0b21hdGlvbnNSZXNwb25zZRJQCg1QdXRBdXRvbWF0aW9uEh4uY2xhcmEudjEuUHV0QXV0b21hdGlvblJlcXVlc3QaHy5jbGFyYS52MS5QdXRBdXRvbWF0aW9uUmVzcG9uc2USWQoQRGVsZXRlQXV0b21hdGlvbhIhLmNsYXJhLnYxLkRlbGV0ZUF1dG9tYXRpb25SZXF1ZXN0GiIuY2xhcmEudjEuRGVsZXRlQXV0b21hdGlvblJlc3BvbnNlEmsKFkxpc3RBdXRvbWF0aW9uTWVzc2FnZXMSJy5jbGFyYS52MS5MaXN0QXV0b21hdGlvbk1lc3NhZ2VzUmVxdWVzdBooLmNsYXJhLnYxLkxpc3RBdXRvbWF0aW9uTWVzc2FnZXNSZXNwb25zZRJlChRBZGRBdXRvbWF0aW9uTWVzc2FnZRIlLmNsYXJhLnYxLkFkZEF1dG9tYXRpb25NZXNzYWdlUmVxdWVzdBomLmNsYXJhLnYxLkFkZEF1dG9tYXRpb25NZXNzYWdlUmVzcG9uc2USeQoZTWFya0F1dG9tYXRpb25NZXNzYWdlUmVhZBIqLmNsYXJhLnYxLk1hcmtBdXRvbWF0aW9uTWVzc2FnZVJlYWRSZXF1ZXN0GisuY2xhcmEudjEuTWFya0F1dG9tYXRpb25NZXNzYWdlUmVhZFJlc3BvbnNlIgOIAgESbgoXRGVsZXRlQXV0b21hdGlvbk1lc3NhZ2USKC5jbGFyYS52MS5EZWxldGVBdXRvbWF0aW9uTWVzc2FnZVJlcXVlc3QaKS5jbGFyYS52MS5EZWxldGVBdXRvbWF0aW9uTWVzc2FnZVJlc3BvbnNlElkKEFJ1bkF1dG9tYXRpb25Ob3cSIS5jbGFyYS52MS5SdW5BdXRvbWF0aW9uTm93UmVxdWVzdBoiLmNsYXJhLnYxLlJ1bkF1dG9tYXRpb25Ob3dSZXNwb25zZRJuChdHZXRBdXRvbWF0aW9uSW5ib3hUb2tlbhIoLmNsYXJhLnYxLkdldEF1dG9tYXRpb25JbmJveFRva2VuUmVxdWVzdBopLmNsYXJhLnYxLkdldEF1dG9tYXRpb25JbmJveFRva2VuUmVzcG9uc2USdwoaUm90YXRlQXV0b21hdGlvbkluYm94VG9rZW4SKy5jbGFyYS52MS5Sb3RhdGVBdXRvbWF0aW9uSW5ib3hUb2tlblJlcXVlc3QaLC5jbGFyYS52MS5Sb3RhdGVBdXRvbWF0aW9uSW5ib3hUb2tlblJlc3BvbnNlEk0KDExpc3RDaGFubmVscxIdLmNsYXJhLnYxLkxpc3RDaGFubmVsc1JlcXVlc3QaHi5jbGFyYS52MS5MaXN0Q2hhbm5lbHNSZXNwb25zZRJHCgpQdXRDaGFubmVsEhsuY2xhcmEudjEuUHV0Q2hhbm5lbFJlcXVlc3QaHC5jbGFyYS52MS5QdXRDaGFubmVsUmVzcG9uc2USUAoNRGVsZXRlQ2hhbm5lbBIeLmNsYXJhLnYxLkRlbGV0ZUNoYW5uZWxSZXF1ZXN0Gh8uY2xhcmEudjEuRGVsZXRlQ2hhbm5lbFJlc3BvbnNlEmUKFENyZWF0ZUNoYW5uZWxQYWlyaW5nEiUuY2xhcmEudjEuQ3JlYXRlQ2hhbm5lbFBhaXJpbmdSZXF1ZXN0GiYuY2xhcmEudjEuQ3JlYXRlQ2hhbm5lbFBhaXJpbmdSZXNwb25zZRJiChNDaGVja0NoYW5uZWxQYWlyaW5nEiQuY2xhcmEudjEuQ2hlY2tDaGFubmVsUGFpcmluZ1JlcXVlc3QaJS5jbGFyYS52MS5DaGVja0NoYW5uZWxQYWlyaW5nUmVzcG9uc2USSgoLU3RhcnRXZUNoYXQSHC5jbGFyYS52MS5TdGFydFdlQ2hhdFJlcXVlc3QaHS5jbGFyYS52MS5TdGFydFdlQ2hhdFJlc3BvbnNlEkoKC0NoZWNrV2VDaGF0EhwuY2xhcmEudjEuQ2hlY2tXZUNoYXRSZXF1ZXN0Gh0uY2xhcmEudjEuQ2hlY2tXZUNoYXRSZXNwb25zZRJTCg5HZXREaWFnbm9zdGljcxIfLmNsYXJhLnYxLkdldERpYWdub3N0aWNzUmVxdWVzdBogLmNsYXJhLnYxLkdldERpYWdub3N0aWNzUmVzcG9uc2USXwoSR2V0UnVudGltZVNldHRpbmdzEiMuY2xhcmEudjEuR2V0UnVudGltZVNldHRpbmdzUmVxdWVzdBokLmNsYXJhLnYxLkdldFJ1bnRpbWVTZXR0aW5nc1Jlc3BvbnNlEmgKFVVwZGF0ZVJ1bnRpbWVTZXR0aW5ncxImLmNsYXJhLnYxLlVwZGF0ZVJ1bnRpbWVTZXR0aW5nc1JlcXVlc3QaJy5jbGFyYS52MS5VcGRhdGVSdW50aW1lU2V0dGluZ3NSZXNwb25zZRJWCg9HZXRBZG1pbkFjY291bnQSIC5jbGFyYS52MS5HZXRBZG1pbkFjY291bnRSZXF1ZXN0GiEuY2xhcmEudjEuR2V0QWRtaW5BY2NvdW50UmVzcG9uc2USSgoLRWRpdEFjY291bnQSHC5jbGFyYS52MS5FZGl0QWNjb3VudFJlcXVlc3QaHS5jbGFyYS52MS5FZGl0QWNjb3VudFJlc3BvbnNlElMKDklzc3VlTG9naW5MaW5rEh8uY2xhcmEudjEuSXNzdWVMb2dpbkxpbmtSZXF1ZXN0GiAuY2xhcmEudjEuSXNzdWVMb2dpbkxpbmtSZXNwb25zZRJWCg9SZWRlZW1Mb2dpbkxpbmsSIC5jbGFyYS52MS5SZWRlZW1Mb2dpbkxpbmtSZXF1ZXN0GiEuY2xhcmEudjEuUmVkZWVtTG9naW5MaW5rUmVzcG9uc2USbgoXUmV2ZWFsTW9kZWxDaGFubmVsVmFsdWUSKC5jbGFyYS52MS5SZXZlYWxNb2RlbENoYW5uZWxWYWx1ZVJlcXVlc3QaKS5jbGFyYS52MS5SZXZlYWxNb2RlbENoYW5uZWxWYWx1ZVJlc3BvbnNlEncKGlN3aXRjaE1hbmFnZWRNb2RlbFVwc3RyZWFtEisuY2xhcmEudjEuU3dpdGNoTWFuYWdlZE1vZGVsVXBzdHJlYW1SZXF1ZXN0GiwuY2xhcmEudjEuU3dpdGNoTWFuYWdlZE1vZGVsVXBzdHJlYW1SZXNwb25zZRJfChJMaXN0Um91dGluZ09wdGlvbnMSIy5jbGFyYS52MS5MaXN0Um91dGluZ09wdGlvbnNSZXF1ZXN0GiQuY2xhcmEudjEuTGlzdFJvdXRpbmdPcHRpb25zUmVzcG9uc2USaAoVRGlzY292ZXJDaGFubmVsTW9kZWxzEiYuY2xhcmEudjEuRGlzY292ZXJDaGFubmVsTW9kZWxzUmVxdWVzdBonLmNsYXJhLnYxLkRpc2NvdmVyQ2hhbm5lbE1vZGVsc1Jlc3BvbnNlElwKEUxpc3RNb2RlbENoYW5uZWxzEiIuY2xhcmEudjEuTGlzdE1vZGVsQ2hhbm5lbHNSZXF1ZXN0GiMuY2xhcmEudjEuTGlzdE1vZGVsQ2hhbm5lbHNSZXNwb25zZRJWCg9QdXRNb2RlbENoYW5uZWwSIC5jbGFyYS52MS5QdXRNb2RlbENoYW5uZWxSZXF1ZXN0GiEuY2xhcmEudjEuUHV0TW9kZWxDaGFubmVsUmVzcG9uc2USXwoSRGVsZXRlTW9kZWxDaGFubmVsEiMuY2xhcmEudjEuRGVsZXRlTW9kZWxDaGFubmVsUmVxdWVzdBokLmNsYXJhLnYxLkRlbGV0ZU1vZGVsQ2hhbm5lbFJlc3BvbnNlElwKEUxpc3RNYW5hZ2VkTW9kZWxzEiIuY2xhcmEudjEuTGlzdE1hbmFnZWRNb2RlbHNSZXF1ZXN0GiMuY2xhcmEudjEuTGlzdE1hbmFnZWRNb2RlbHNSZXNwb25zZRJWCg9QdXRNYW5hZ2VkTW9kZWwSIC5jbGFyYS52MS5QdXRNYW5hZ2VkTW9kZWxSZXF1ZXN0GiEuY2xhcmEudjEuUHV0TWFuYWdlZE1vZGVsUmVzcG9uc2USXwoSRGVsZXRlTWFuYWdlZE1vZGVsEiMuY2xhcmEudjEuRGVsZXRlTWFuYWdlZE1vZGVsUmVxdWVzdBokLmNsYXJhLnYxLkRlbGV0ZU1hbmFnZWRNb2RlbFJlc3BvbnNlElwKEUdldFJlcXVlc3RMb2dCb2R5EiIuY2xhcmEudjEuR2V0UmVxdWVzdExvZ0JvZHlSZXF1ZXN0GiMuY2xhcmEudjEuR2V0UmVxdWVzdExvZ0JvZHlSZXNwb25zZRJrChZDcmVhdGVSZXF1ZXN0TG9nRXhwb3J0EicuY2xhcmEudjEuQ3JlYXRlUmVxdWVzdExvZ0V4cG9ydFJlcXVlc3QaKC5jbGFyYS52MS5DcmVhdGVSZXF1ZXN0TG9nRXhwb3J0UmVzcG9uc2USVgoPTGlzdFJlcXVlc3RMb2dzEiAuY2xhcmEudjEuTGlzdFJlcXVlc3RMb2dzUmVxdWVzdBohLmNsYXJhLnYxLkxpc3RSZXF1ZXN0TG9nc1Jlc3BvbnNlElsKEFdhdGNoUmVxdWVzdExvZ3MSIS5jbGFyYS52MS5XYXRjaFJlcXVlc3RMb2dzUmVxdWVzdBoiLmNsYXJhLnYxLldhdGNoUmVxdWVzdExvZ3NSZXNwb25zZTABElkKEENsZWFyUmVxdWVzdExvZ3MSIS5jbGFyYS52MS5DbGVhclJlcXVlc3RMb2dzUmVxdWVzdBoiLmNsYXJhLnYxLkNsZWFyUmVxdWVzdExvZ3NSZXNwb25zZRJWCg9HZXRMb2dSZXRlbnRpb24SIC5jbGFyYS52MS5HZXRMb2dSZXRlbnRpb25SZXF1ZXN0GiEuY2xhcmEudjEuR2V0TG9nUmV0ZW50aW9uUmVzcG9uc2USVgoPU2V0TG9nUmV0ZW50aW9uEiAuY2xhcmEudjEuU2V0TG9nUmV0ZW50aW9uUmVxdWVzdBohLmNsYXJhLnYxLlNldExvZ1JldGVudGlvblJlc3BvbnNlEl4KEUV4cG9ydFJlcXVlc3RMb2dzEiIuY2xhcmEudjEuRXhwb3J0UmVxdWVzdExvZ3NSZXF1ZXN0GiMuY2xhcmEudjEuRXhwb3J0UmVxdWVzdExvZ3NSZXNwb25zZTABEkwKC0V4cG9ydEF1ZGl0EhwuY2xhcmEudjEuRXhwb3J0QXVkaXRSZXF1ZXN0Gh0uY2xhcmEudjEuRXhwb3J0QXVkaXRSZXNwb25zZTABEmsKFkdldENvbnZlcnNhdGlvbkNvbnRleHQSJy5jbGFyYS52MS5HZXRDb252ZXJzYXRpb25Db250ZXh0UmVxdWVzdBooLmNsYXJhLnYxLkdldENvbnZlcnNhdGlvbkNvbnRleHRSZXNwb25zZUIrWiljbGFyYS1jbG91ZC9pbnRlcm5hbC9ycGMvY2xhcmEvdjE7Y2xhcmF2MWIGcHJvdG8z", [file_clara_v1_account_security, file_clara_v1_accounts, file_clara_v1_billing, file_clara_v1_resident, file_clara_v1_preferences, file_clara_v1_conversations, file_clara_v1_feedback, file_clara_v1_integrations, file_clara_v1_models, file_clara_v1_observability, file_clara_v1_runtime_settings, file_clara_v1_workspace]);
 
 /**
- * CloudService 提供账号、会话、工作空间、集成和运维接口。
+ * CloudService provides account, conversation, workspace, integration, and administration APIs.
  *
  * @generated from service clara.v1.CloudService
  */
 export const CloudService: GenService<{
   /**
-   * GetClara 读取当前账号的个人 Agent 状态，首次访问时初始化常驻会话。
+   * GetClara reads the current account's personal Agent state and initializes its resident conversation on first access.
    *
    * @generated from rpc clara.v1.CloudService.GetClara
    */
@@ -52,7 +52,7 @@ export const CloudService: GenService<{
     output: typeof GetClaraResponseSchema;
   },
   /**
-   * SendClaraMessage 向个人 Agent 发送或排队一条消息，返回消息与执行状态。
+   * SendClaraMessage sends or queues a message for the personal Agent and returns the message and execution state.
    *
    * @generated from rpc clara.v1.CloudService.SendClaraMessage
    */
@@ -62,7 +62,7 @@ export const CloudService: GenService<{
     output: typeof SendClaraMessageResponseSchema;
   },
   /**
-   * GetClaraTimeline 分页读取个人 Agent 的时间线、上下文操作和消息表态。
+   * GetClaraTimeline paginates the personal Agent's timeline, context operations, and message reactions.
    *
    * @generated from rpc clara.v1.CloudService.GetClaraTimeline
    */
@@ -72,7 +72,7 @@ export const CloudService: GenService<{
     output: typeof GetClaraTimelineResponseSchema;
   },
   /**
-   * SetClaraMessageReaction 设置当前账号对个人 Agent 消息的表态，传空字符串可撤销。
+   * SetClaraMessageReaction sets the current account's reaction to a personal Agent message. An empty string removes it.
    *
    * @generated from rpc clara.v1.CloudService.SetClaraMessageReaction
    */
@@ -82,10 +82,10 @@ export const CloudService: GenService<{
     output: typeof SetClaraMessageReactionResponseSchema;
   },
   /**
-   * WatchClara 从指定事件游标继续接收个人 Agent 的时间线事件。
+   * WatchClara resumes the personal Agent's timeline event stream after the given event cursor.
    *
-   * 每个数据帧承载 WatchClaraResponse，空消息为心跳。游标过期时重新读取时间线。
-   * 订阅持续至客户端取消或服务端结束。
+   * Each data frame carries a WatchClaraResponse. Empty messages are heartbeats. Reload the timeline if the cursor expires.
+   * The subscription continues until the client cancels or the server ends it.
    *
    * @generated from rpc clara.v1.CloudService.WatchClara
    */
@@ -95,7 +95,7 @@ export const CloudService: GenService<{
     output: typeof WatchClaraResponseSchema;
   },
   /**
-   * StopClaraRun 停止个人 Agent 的指定执行轮次或上下文操作。
+   * StopClaraRun stops the specified personal Agent turn or context operation.
    *
    * @generated from rpc clara.v1.CloudService.StopClaraRun
    */
@@ -105,7 +105,7 @@ export const CloudService: GenService<{
     output: typeof StopClaraRunResponseSchema;
   },
   /**
-   * RewriteClaraContext 重写个人 Agent 的工作上下文，操作可选择折叠或压缩。
+   * RewriteClaraContext folds or compresses the personal Agent's working context.
    *
    * @generated from rpc clara.v1.CloudService.RewriteClaraContext
    */
@@ -115,7 +115,7 @@ export const CloudService: GenService<{
     output: typeof RewriteClaraContextResponseSchema;
   },
   /**
-   * FoldConversation 折叠普通会话工作上下文中的较早交流，保留最近交流。
+   * FoldConversation folds older exchanges in an ordinary conversation's working context while keeping recent exchanges.
    *
    * @generated from rpc clara.v1.CloudService.FoldConversation
    */
@@ -125,7 +125,7 @@ export const CloudService: GenService<{
     output: typeof FoldConversationResponseSchema;
   },
   /**
-   * UpdateComposerSettings 按版本更新当前账号的消息编辑器设置。
+   * UpdateComposerSettings updates the current account's composer settings using the current version.
    *
    * @generated from rpc clara.v1.CloudService.UpdateComposerSettings
    */
@@ -135,7 +135,7 @@ export const CloudService: GenService<{
     output: typeof UpdateComposerSettingsResponseSchema;
   },
   /**
-   * GetMessageQueue 读取指定会话的等待消息、暂停标记及队列版本。
+   * GetMessageQueue reads the specified conversation's queued messages, pause flag, and queue version.
    *
    * @generated from rpc clara.v1.CloudService.GetMessageQueue
    */
@@ -145,7 +145,7 @@ export const CloudService: GenService<{
     output: typeof GetMessageQueueResponseSchema;
   },
   /**
-   * UpdateMessageQueue 按当前版本撤回、移除或立即发送等待消息，也可恢复暂停的队列。
+   * UpdateMessageQueue withdraws, removes, or immediately sends a queued message against the current version, or resumes a paused queue.
    *
    * @generated from rpc clara.v1.CloudService.UpdateMessageQueue
    */
@@ -155,7 +155,7 @@ export const CloudService: GenService<{
     output: typeof UpdateMessageQueueResponseSchema;
   },
   /**
-   * GetPreferences 读取当前账号的外观、侧栏和消息编辑器设置及各自版本。
+   * GetPreferences reads the current account's appearance, sidebar, and composer settings and their versions.
    *
    * @generated from rpc clara.v1.CloudService.GetPreferences
    */
@@ -165,7 +165,7 @@ export const CloudService: GenService<{
     output: typeof GetPreferencesResponseSchema;
   },
   /**
-   * UpdateAppearance 按版本更新当前账号的外观设置。
+   * UpdateAppearance updates the current account's appearance settings using the current version.
    *
    * @generated from rpc clara.v1.CloudService.UpdateAppearance
    */
@@ -175,7 +175,7 @@ export const CloudService: GenService<{
     output: typeof UpdateAppearanceResponseSchema;
   },
   /**
-   * UpdateSidebarSettings 按版本更新当前账号的侧栏设置。
+   * UpdateSidebarSettings updates the current account's sidebar settings using the current version.
    *
    * @generated from rpc clara.v1.CloudService.UpdateSidebarSettings
    */
@@ -185,7 +185,7 @@ export const CloudService: GenService<{
     output: typeof UpdateSidebarSettingsResponseSchema;
   },
   /**
-   * GetSidebar 读取当前账号的侧栏分组及变更版本。
+   * GetSidebar reads the current account's sidebar groups and their version.
    *
    * @generated from rpc clara.v1.CloudService.GetSidebar
    */
@@ -195,7 +195,7 @@ export const CloudService: GenService<{
     output: typeof GetSidebarResponseSchema;
   },
   /**
-   * PutSidebarGroup 按版本创建或更新侧栏分组。
+   * PutSidebarGroup creates or updates a sidebar group using the current version.
    *
    * @generated from rpc clara.v1.CloudService.PutSidebarGroup
    */
@@ -205,7 +205,7 @@ export const CloudService: GenService<{
     output: typeof PutSidebarGroupResponseSchema;
   },
   /**
-   * DeleteSidebarGroup 按版本删除侧栏分组，并将其会话移到未分组列表。
+   * DeleteSidebarGroup deletes a sidebar group using the current version and moves its conversations to the ungrouped list.
    *
    * @generated from rpc clara.v1.CloudService.DeleteSidebarGroup
    */
@@ -215,7 +215,7 @@ export const CloudService: GenService<{
     output: typeof DeleteSidebarGroupResponseSchema;
   },
   /**
-   * ReorderSidebar 按版本保存侧栏分组与会话顺序。
+   * ReorderSidebar saves sidebar group and conversation order using the current version.
    *
    * @generated from rpc clara.v1.CloudService.ReorderSidebar
    */
@@ -225,7 +225,7 @@ export const CloudService: GenService<{
     output: typeof ReorderSidebarResponseSchema;
   },
   /**
-   * MoveSidebarConversation 按版本将指定会话移到目标分组，并可同时设置目标列表的顺序。
+   * MoveSidebarConversation moves a conversation to a group with an optional order for the destination list, using the current version.
    *
    * @generated from rpc clara.v1.CloudService.MoveSidebarConversation
    */
@@ -235,9 +235,9 @@ export const CloudService: GenService<{
     output: typeof MoveSidebarConversationResponseSchema;
   },
   /**
-   * GetAuthMethods 查询站点提供的注册和登录方式。
+   * GetAuthMethods lists the deployment's registration and sign-in methods.
    *
-   * 此接口无需会话令牌。
+   * This method requires no session token.
    *
    * @generated from rpc clara.v1.CloudService.GetAuthMethods
    */
@@ -247,7 +247,7 @@ export const CloudService: GenService<{
     output: typeof GetAuthMethodsResponseSchema;
   },
   /**
-   * GetAccountSecurity 读取当前账号的登录方式及敏感操作状态。
+   * GetAccountSecurity reads the current account's sign-in methods and sensitive-operation state.
    *
    * @generated from rpc clara.v1.CloudService.GetAccountSecurity
    */
@@ -257,7 +257,7 @@ export const CloudService: GenService<{
     output: typeof GetAccountSecurityResponseSchema;
   },
   /**
-   * VerifySecurityPassword 用当前密码复核本次会话的身份。
+   * VerifySecurityPassword verifies the current session's identity with the current password.
    *
    * @generated from rpc clara.v1.CloudService.VerifySecurityPassword
    */
@@ -267,7 +267,7 @@ export const CloudService: GenService<{
     output: typeof VerifySecurityPasswordResponseSchema;
   },
   /**
-   * BeginPasskeyRegistration 为当前账号开始通行密钥注册。
+   * BeginPasskeyRegistration starts passkey registration for the current account.
    *
    * @generated from rpc clara.v1.CloudService.BeginPasskeyRegistration
    */
@@ -277,7 +277,7 @@ export const CloudService: GenService<{
     output: typeof PasskeyOptionsSchema;
   },
   /**
-   * FinishPasskeyRegistration 验证并保存当前账号的新通行密钥。
+   * FinishPasskeyRegistration verifies and saves a new passkey for the current account.
    *
    * @generated from rpc clara.v1.CloudService.FinishPasskeyRegistration
    */
@@ -287,7 +287,7 @@ export const CloudService: GenService<{
     output: typeof FinishPasskeyRegistrationResponseSchema;
   },
   /**
-   * BeginPasskeyLogin 开始一次无邮箱的通行密钥登录。此接口无需登录。
+   * BeginPasskeyLogin starts sign-in with a passkey without an email address or an existing session.
    *
    * @generated from rpc clara.v1.CloudService.BeginPasskeyLogin
    */
@@ -297,7 +297,7 @@ export const CloudService: GenService<{
     output: typeof PasskeyOptionsSchema;
   },
   /**
-   * FinishPasskeyLogin 验证通行密钥并建立会话。此接口无需登录。
+   * FinishPasskeyLogin verifies the passkey and creates a session. It requires no existing session.
    *
    * @generated from rpc clara.v1.CloudService.FinishPasskeyLogin
    */
@@ -307,7 +307,7 @@ export const CloudService: GenService<{
     output: typeof LoginResponseSchema;
   },
   /**
-   * BeginPasskeyReauth 开始通行密钥身份复核。
+   * BeginPasskeyReauth starts passkey reauthentication.
    *
    * @generated from rpc clara.v1.CloudService.BeginPasskeyReauth
    */
@@ -317,7 +317,7 @@ export const CloudService: GenService<{
     output: typeof PasskeyOptionsSchema;
   },
   /**
-   * FinishPasskeyReauth 用已绑定的通行密钥复核当前会话。
+   * FinishPasskeyReauth reauthenticates the current session with a registered passkey.
    *
    * @generated from rpc clara.v1.CloudService.FinishPasskeyReauth
    */
@@ -327,7 +327,7 @@ export const CloudService: GenService<{
     output: typeof FinishPasskeyReauthResponseSchema;
   },
   /**
-   * RenamePasskey 修改当前账号所属通行密钥的名称。
+   * RenamePasskey changes the name of a passkey owned by the current account.
    *
    * @generated from rpc clara.v1.CloudService.RenamePasskey
    */
@@ -337,7 +337,7 @@ export const CloudService: GenService<{
     output: typeof RenamePasskeyResponseSchema;
   },
   /**
-   * RemovePasskey 移除当前账号的通行密钥。
+   * RemovePasskey removes a passkey from the current account.
    *
    * @generated from rpc clara.v1.CloudService.RemovePasskey
    */
@@ -347,7 +347,7 @@ export const CloudService: GenService<{
     output: typeof RemovePasskeyResponseSchema;
   },
   /**
-   * BeginEmailChange 向新邮箱发送换绑验证码。
+   * BeginEmailChange sends a verification code to the new email address.
    *
    * @generated from rpc clara.v1.CloudService.BeginEmailChange
    */
@@ -357,7 +357,7 @@ export const CloudService: GenService<{
     output: typeof BeginEmailChangeResponseSchema;
   },
   /**
-   * ConfirmEmailChange 验证新邮箱并保存，保留当前会话。
+   * ConfirmEmailChange verifies and saves the new email address and keeps the current session.
    *
    * @generated from rpc clara.v1.CloudService.ConfirmEmailChange
    */
@@ -367,7 +367,7 @@ export const CloudService: GenService<{
     output: typeof ConfirmEmailChangeResponseSchema;
   },
   /**
-   * BeginOIDCLink 开始将指定提供方的身份关联到当前账号。
+   * BeginOIDCLink starts linking the current account to an identity from the specified provider.
    *
    * @generated from rpc clara.v1.CloudService.BeginOIDCLink
    */
@@ -377,7 +377,7 @@ export const CloudService: GenService<{
     output: typeof OIDCAuthorizationSchema;
   },
   /**
-   * BeginOIDCReauth 用已关联的提供方开始身份复核。
+   * BeginOIDCReauth starts reauthentication using a linked provider.
    *
    * @generated from rpc clara.v1.CloudService.BeginOIDCReauth
    */
@@ -387,7 +387,7 @@ export const CloudService: GenService<{
     output: typeof OIDCAuthorizationSchema;
   },
   /**
-   * RemoveOIDCIdentity 移除当前账号的第三方登录关联。
+   * RemoveOIDCIdentity removes a third-party sign-in link from the current account.
    *
    * @generated from rpc clara.v1.CloudService.RemoveOIDCIdentity
    */
@@ -397,7 +397,7 @@ export const CloudService: GenService<{
     output: typeof RemoveOIDCIdentityResponseSchema;
   },
   /**
-   * ChangePassword 校验旧密码并设置新密码。
+   * ChangePassword verifies the old password and sets the new password.
    *
    * @generated from rpc clara.v1.CloudService.ChangePassword
    */
@@ -407,7 +407,7 @@ export const CloudService: GenService<{
     output: typeof ChangePasswordResponseSchema;
   },
   /**
-   * ListSessions 列出当前账号尚未过期的登录会话。
+   * ListSessions lists the current account's unexpired sessions.
    *
    * @generated from rpc clara.v1.CloudService.ListSessions
    */
@@ -417,7 +417,7 @@ export const CloudService: GenService<{
     output: typeof ListSessionsResponseSchema;
   },
   /**
-   * RevokeSession 撤销属于当前账号的指定登录会话。
+   * RevokeSession revokes the specified sign-in session on the current account.
    *
    * @generated from rpc clara.v1.CloudService.RevokeSession
    */
@@ -427,7 +427,7 @@ export const CloudService: GenService<{
     output: typeof RevokeSessionResponseSchema;
   },
   /**
-   * GetAPIKey 读取当前账号的模型中继 API 密钥摘要。
+   * GetAPIKey reads the current account's model relay API key summary.
    *
    * @generated from rpc clara.v1.CloudService.GetAPIKey
    */
@@ -437,7 +437,7 @@ export const CloudService: GenService<{
     output: typeof GetAPIKeyResponseSchema;
   },
   /**
-   * RotateAPIKey 轮换模型中继 API 密钥，并在本次响应中返回新密钥。
+   * RotateAPIKey rotates the model relay API key and returns the new key in this response.
    *
    * @generated from rpc clara.v1.CloudService.RotateAPIKey
    */
@@ -447,9 +447,9 @@ export const CloudService: GenService<{
     output: typeof RotateAPIKeyResponseSchema;
   },
   /**
-   * ListAccounts 分页查询账号，支持按关键词、角色、启用状态和创建时间筛选。
+   * ListAccounts paginates accounts, with search, role, active state, and creation time filters.
    *
-   * 需要管理员权限。
+   * Requires administrator privileges.
    *
    * @generated from rpc clara.v1.CloudService.ListAccounts
    */
@@ -459,9 +459,9 @@ export const CloudService: GenService<{
     output: typeof ListAccountsResponseSchema;
   },
   /**
-   * CreateAccount 为指定邮箱创建账号。
+   * CreateAccount creates an account with the specified email address.
    *
-   * 需要管理员权限。
+   * Requires administrator privileges.
    *
    * @generated from rpc clara.v1.CloudService.CreateAccount
    */
@@ -471,9 +471,9 @@ export const CloudService: GenService<{
     output: typeof CreateAccountResponseSchema;
   },
   /**
-   * DeleteAccount 删除指定账号。
+   * DeleteAccount deletes the specified account.
    *
-   * 需要管理员权限。
+   * Requires administrator privileges.
    *
    * @generated from rpc clara.v1.CloudService.DeleteAccount
    */
@@ -483,9 +483,9 @@ export const CloudService: GenService<{
     output: typeof DeleteAccountResponseSchema;
   },
   /**
-   * ListAudit 分页查询审计记录。
+   * ListAudit paginates audit records.
    *
-   * 需要管理员权限。
+   * Requires administrator privileges.
    *
    * @generated from rpc clara.v1.CloudService.ListAudit
    */
@@ -495,9 +495,9 @@ export const CloudService: GenService<{
     output: typeof ListAuditResponseSchema;
   },
   /**
-   * Register 使用邮箱和密码自助注册，并返回登录会话。
+   * Register creates an account with an email address and password and returns a sign-in session.
    *
-   * 此接口无需会话令牌。站点必须开放密码注册。
+   * This method requires no session token. Password registration must be enabled.
    *
    * @generated from rpc clara.v1.CloudService.Register
    */
@@ -507,9 +507,9 @@ export const CloudService: GenService<{
     output: typeof RegisterResponseSchema;
   },
   /**
-   * Login 使用邮箱和密码登录，并返回登录会话。
+   * Login signs in with an email address and password and returns a session.
    *
-   * 此接口无需会话令牌。
+   * This method requires no session token.
    *
    * @generated from rpc clara.v1.CloudService.Login
    */
@@ -519,7 +519,7 @@ export const CloudService: GenService<{
     output: typeof LoginResponseSchema;
   },
   /**
-   * Logout 撤销请求中提供的当前会话令牌。
+   * Logout revokes the current session token supplied with the request.
    *
    * @generated from rpc clara.v1.CloudService.Logout
    */
@@ -529,7 +529,7 @@ export const CloudService: GenService<{
     output: typeof LogoutResponseSchema;
   },
   /**
-   * GetUsage 读取当前账号本月令牌用量、文件存储用量及配额。
+   * GetUsage reads the current account's token usage for the month, file storage usage, and quotas.
    *
    * @generated from rpc clara.v1.CloudService.GetUsage
    */
@@ -539,7 +539,7 @@ export const CloudService: GenService<{
     output: typeof GetUsageResponseSchema;
   },
   /**
-   * GetMyBillingOverview 读取当前账号的订阅、剩余额度比例和余额。
+   * GetMyBillingOverview reads the current account's subscription, remaining quota percentages, and balance.
    *
    * @generated from rpc clara.v1.CloudService.GetMyBillingOverview
    */
@@ -549,7 +549,7 @@ export const CloudService: GenService<{
     output: typeof GetMyBillingOverviewResponseSchema;
   },
   /**
-   * ListMyRequestLogs 分页查询当前账号的模型请求用量和余额扣款。
+   * ListMyRequestLogs paginates model request usage and balance charges for the current account.
    *
    * @generated from rpc clara.v1.CloudService.ListMyRequestLogs
    */
@@ -559,9 +559,9 @@ export const CloudService: GenService<{
     output: typeof ListMyRequestLogsResponseSchema;
   },
   /**
-   * GetAccountBilling 读取指定账号的订阅、额度与余额。
+   * GetAccountBilling reads a specified account's subscription, quotas, and balance.
    *
-   * 需要管理员权限。
+   * Requires administrator privileges.
    *
    * @generated from rpc clara.v1.CloudService.GetAccountBilling
    */
@@ -571,9 +571,9 @@ export const CloudService: GenService<{
     output: typeof GetAccountBillingResponseSchema;
   },
   /**
-   * UpdateAccountBilling 操作指定账号的订阅或调整余额。
+   * UpdateAccountBilling changes a specified account's subscription or adjusts its balance.
    *
-   * 需要管理员权限。
+   * Requires administrator privileges.
    *
    * @generated from rpc clara.v1.CloudService.UpdateAccountBilling
    */
@@ -583,7 +583,7 @@ export const CloudService: GenService<{
     output: typeof UpdateAccountBillingResponseSchema;
   },
   /**
-   * GetAccount 读取当前登录账号资料。
+   * GetAccount reads the signed-in account profile.
    *
    * @generated from rpc clara.v1.CloudService.GetAccount
    */
@@ -593,7 +593,7 @@ export const CloudService: GenService<{
     output: typeof GetAccountResponseSchema;
   },
   /**
-   * UpdateAccount 更新当前账号是否实时显示执行详情。
+   * UpdateAccount updates whether the current account shows execution details in real time.
    *
    * @generated from rpc clara.v1.CloudService.UpdateAccount
    */
@@ -603,7 +603,7 @@ export const CloudService: GenService<{
     output: typeof UpdateAccountResponseSchema;
   },
   /**
-   * ListModels 列出当前账号可选的模型和推理档位。
+   * ListModels lists model and reasoning options available to the current account.
    *
    * @generated from rpc clara.v1.CloudService.ListModels
    */
@@ -613,7 +613,7 @@ export const CloudService: GenService<{
     output: typeof ListModelsResponseSchema;
   },
   /**
-   * SetConversationPresentation 更新对话或个人 Agent 的名称、外观和模型偏好。
+   * SetConversationPresentation changes a conversation's or the personal Agent's name, appearance, or model preferences.
    *
    * @generated from rpc clara.v1.CloudService.SetConversationPresentation
    */
@@ -623,7 +623,7 @@ export const CloudService: GenService<{
     output: typeof SetConversationPresentationResponseSchema;
   },
   /**
-   * ControlClara 暂停、重启或重置当前账号的个人 Agent。
+   * ControlClara pauses, resumes, or resets the current account's personal Agent.
    *
    * @generated from rpc clara.v1.CloudService.ControlClara
    */
@@ -633,7 +633,7 @@ export const CloudService: GenService<{
     output: typeof ControlClaraResponseSchema;
   },
   /**
-   * ListConversations 列出当前账号可见的会话。
+   * ListConversations lists conversations visible to the current account.
    *
    * @generated from rpc clara.v1.CloudService.ListConversations
    */
@@ -643,7 +643,7 @@ export const CloudService: GenService<{
     output: typeof ListConversationsResponseSchema;
   },
   /**
-   * ListConversationActivity 读取当前账号的会话执行状态、未读进度及最近回复预览。
+   * ListConversationActivity reads conversation execution states, unread progress, and latest reply previews for the current account.
    *
    * @generated from rpc clara.v1.CloudService.ListConversationActivity
    */
@@ -653,10 +653,10 @@ export const CloudService: GenService<{
     output: typeof ListConversationActivityResponseSchema;
   },
   /**
-   * WatchConversationWorkspace 订阅会话工作区快照、后续变更和可选的时间线事件。
+   * WatchConversationWorkspace subscribes to the conversation workspace snapshot, updates, and optional timeline events.
    *
-   * 每个数据帧承载 WatchConversationWorkspaceResponse，首帧是工作区快照，空消息为心跳。
-   * 时间线订阅错误在流内报告，工作区订阅可继续。
+   * Each data frame carries a WatchConversationWorkspaceResponse. The first frame is a workspace snapshot. Empty messages are heartbeats.
+   * Timeline subscription errors are reported within the stream. Workspace updates can continue.
    *
    * @generated from rpc clara.v1.CloudService.WatchConversationWorkspace
    */
@@ -666,7 +666,7 @@ export const CloudService: GenService<{
     output: typeof WatchConversationWorkspaceResponseSchema;
   },
   /**
-   * MarkConversationRead 推进指定会话的已读回复位置。
+   * MarkConversationRead advances the specified conversation's read-through reply position.
    *
    * @generated from rpc clara.v1.CloudService.MarkConversationRead
    */
@@ -676,7 +676,7 @@ export const CloudService: GenService<{
     output: typeof MarkConversationReadResponseSchema;
   },
   /**
-   * CreateConversation 创建会话，可指定项目、临时状态和幂等键。也可获取或初始化账号的个人 Agent 会话。
+   * CreateConversation creates a conversation with an optional project, temporary status, and idempotency key. It can also get or initialize the account's personal Agent conversation.
    *
    * @generated from rpc clara.v1.CloudService.CreateConversation
    */
@@ -686,7 +686,7 @@ export const CloudService: GenService<{
     output: typeof CreateConversationResponseSchema;
   },
   /**
-   * SaveTemporaryConversation 将临时普通会话保存为持久会话。
+   * SaveTemporaryConversation saves a temporary ordinary conversation as a persistent conversation.
    *
    * @generated from rpc clara.v1.CloudService.SaveTemporaryConversation
    */
@@ -696,7 +696,7 @@ export const CloudService: GenService<{
     output: typeof SaveTemporaryConversationResponseSchema;
   },
   /**
-   * DiscardTemporaryConversation 丢弃临时普通会话。
+   * DiscardTemporaryConversation discards a temporary ordinary conversation.
    *
    * @generated from rpc clara.v1.CloudService.DiscardTemporaryConversation
    */
@@ -706,7 +706,7 @@ export const CloudService: GenService<{
     output: typeof DiscardTemporaryConversationResponseSchema;
   },
   /**
-   * UpdateConversation 更新会话名称、普通会话的归档状态或个人 Agent 的详情显示设置。
+   * UpdateConversation changes a conversation's name, ordinary conversation archive state, or personal Agent execution detail setting.
    *
    * @generated from rpc clara.v1.CloudService.UpdateConversation
    */
@@ -716,7 +716,7 @@ export const CloudService: GenService<{
     output: typeof UpdateConversationResponseSchema;
   },
   /**
-   * SetConversationLocked 锁定或解锁普通会话。
+   * SetConversationLocked locks or unlocks an ordinary conversation.
    *
    * @generated from rpc clara.v1.CloudService.SetConversationLocked
    */
@@ -726,7 +726,7 @@ export const CloudService: GenService<{
     output: typeof SetConversationLockedResponseSchema;
   },
   /**
-   * BranchConversation 从指定普通会话分支，可复制到指定消息处的历史。
+   * BranchConversation branches from an ordinary conversation and can copy history through a specified message.
    *
    * @generated from rpc clara.v1.CloudService.BranchConversation
    */
@@ -736,7 +736,7 @@ export const CloudService: GenService<{
     output: typeof BranchConversationResponseSchema;
   },
   /**
-   * CompressConversation 使用模型压缩指定会话的工作上下文。
+   * CompressConversation uses a model to compress a conversation's working context.
    *
    * @generated from rpc clara.v1.CloudService.CompressConversation
    */
@@ -746,7 +746,7 @@ export const CloudService: GenService<{
     output: typeof CompressConversationResponseSchema;
   },
   /**
-   * SetPlanMode 开启或关闭普通会话的计划模式。
+   * SetPlanMode enables or disables plan mode for an ordinary conversation.
    *
    * @generated from rpc clara.v1.CloudService.SetPlanMode
    */
@@ -756,7 +756,7 @@ export const CloudService: GenService<{
     output: typeof SetPlanModeResponseSchema;
   },
   /**
-   * ApprovePlan 批准指定会话的最新有效计划，并开启执行轮次。
+   * ApprovePlan approves the latest valid plan in a conversation and starts an execution turn.
    *
    * @generated from rpc clara.v1.CloudService.ApprovePlan
    */
@@ -766,7 +766,7 @@ export const CloudService: GenService<{
     output: typeof ApprovePlanResponseSchema;
   },
   /**
-   * SetMessageFeedback 设置或清除当前账号对一条普通会话消息的反馈。
+   * SetMessageFeedback sets or clears current-account feedback on an ordinary conversation message.
    *
    * @generated from rpc clara.v1.CloudService.SetMessageFeedback
    */
@@ -776,9 +776,9 @@ export const CloudService: GenService<{
     output: typeof SetMessageFeedbackResponseSchema;
   },
   /**
-   * ListAdminMessageFeedback 分页查询手动评价和系统记录的执行错误。
+   * ListAdminMessageFeedback paginates manual feedback and automatically recorded execution errors.
    *
-   * 需要管理员权限。
+   * Requires administrator privileges.
    *
    * @generated from rpc clara.v1.CloudService.ListAdminMessageFeedback
    */
@@ -788,9 +788,9 @@ export const CloudService: GenService<{
     output: typeof ListAdminMessageFeedbackResponseSchema;
   },
   /**
-   * GetAdminMessageFeedback 读取手动评价的快照或执行错误的详情。
+   * GetAdminMessageFeedback reads the snapshot for manual feedback or details of an execution error.
    *
-   * 需要管理员权限。
+   * Requires administrator privileges.
    *
    * @generated from rpc clara.v1.CloudService.GetAdminMessageFeedback
    */
@@ -800,7 +800,7 @@ export const CloudService: GenService<{
     output: typeof GetAdminMessageFeedbackResponseSchema;
   },
   /**
-   * GetToolCallDetails 读取当前会话中某次工具调用的参数、结果与截断状态。
+   * GetToolCallDetails reads tool call arguments, results, and truncation information in the current conversation.
    *
    * @generated from rpc clara.v1.CloudService.GetToolCallDetails
    */
@@ -810,7 +810,7 @@ export const CloudService: GenService<{
     output: typeof GetToolCallDetailsResponseSchema;
   },
   /**
-   * GetGoal 读取普通会话的当前目标与预算用量。
+   * GetGoal reads an ordinary conversation's current goal and budget usage.
    *
    * @generated from rpc clara.v1.CloudService.GetGoal
    */
@@ -820,7 +820,7 @@ export const CloudService: GenService<{
     output: typeof GetGoalResponseSchema;
   },
   /**
-   * SetGoal 为普通会话创建、暂停、恢复或停止目标。
+   * SetGoal starts, pauses, resumes, or stops an ordinary conversation's goal.
    *
    * @generated from rpc clara.v1.CloudService.SetGoal
    */
@@ -830,7 +830,7 @@ export const CloudService: GenService<{
     output: typeof SetGoalResponseSchema;
   },
   /**
-   * DeleteConversation 删除指定普通会话。
+   * DeleteConversation deletes the specified ordinary conversation.
    *
    * @generated from rpc clara.v1.CloudService.DeleteConversation
    */
@@ -840,7 +840,7 @@ export const CloudService: GenService<{
     output: typeof DeleteConversationResponseSchema;
   },
   /**
-   * GetTimeline 分页读取会话的消息、轮次、执行过程和队列状态。
+   * GetTimeline paginates conversation messages, turns, execution events, and queue state.
    *
    * @generated from rpc clara.v1.CloudService.GetTimeline
    */
@@ -850,7 +850,7 @@ export const CloudService: GenService<{
     output: typeof GetTimelineResponseSchema;
   },
   /**
-   * SendMessage 向普通会话发送或排队消息，或将消息补充到正在运行的轮次。
+   * SendMessage sends or queues a message in an ordinary conversation or adds it to an active turn.
    *
    * @generated from rpc clara.v1.CloudService.SendMessage
    */
@@ -860,7 +860,7 @@ export const CloudService: GenService<{
     output: typeof SendMessageResponseSchema;
   },
   /**
-   * RegenerateReply 根据当前仍可重试的轮次或回复消息重新生成答复。
+   * RegenerateReply regenerates a reply from a turn or reply message that is currently eligible for retry.
    *
    * @generated from rpc clara.v1.CloudService.RegenerateReply
    */
@@ -870,7 +870,7 @@ export const CloudService: GenService<{
     output: typeof RegenerateReplyResponseSchema;
   },
   /**
-   * AnswerQuestion 提交对执行中待回答问题的答案或跳过决定。
+   * AnswerQuestion answers or skips pending questions for a turn.
    *
    * @generated from rpc clara.v1.CloudService.AnswerQuestion
    */
@@ -880,7 +880,7 @@ export const CloudService: GenService<{
     output: typeof AnswerQuestionResponseSchema;
   },
   /**
-   * ConfirmInterruptedTurn 确认已核对中断时不确定的外部操作，解除该轮次的确认等待。
+   * ConfirmInterruptedTurn confirms that uncertain external operations have been reviewed and clears the turn's pending confirmation.
    *
    * @generated from rpc clara.v1.CloudService.ConfirmInterruptedTurn
    */
@@ -890,7 +890,7 @@ export const CloudService: GenService<{
     output: typeof ConfirmInterruptedTurnResponseSchema;
   },
   /**
-   * RetryChannelDelivery 重试向外部渠道发送指定轮次的回复。
+   * RetryChannelDelivery retries delivery of a turn's reply to an external channel.
    *
    * @generated from rpc clara.v1.CloudService.RetryChannelDelivery
    */
@@ -900,7 +900,7 @@ export const CloudService: GenService<{
     output: typeof RetryChannelDeliveryResponseSchema;
   },
   /**
-   * StopTurn 停止指定普通会话的执行轮次或上下文操作。
+   * StopTurn stops an execution turn or context operation in the specified ordinary conversation.
    *
    * @generated from rpc clara.v1.CloudService.StopTurn
    */
@@ -910,10 +910,10 @@ export const CloudService: GenService<{
     output: typeof StopTurnResponseSchema;
   },
   /**
-   * WatchConversation 从指定事件游标继续接收会话时间线事件。
+   * WatchConversation resumes the conversation timeline event stream after the given event cursor.
    *
-   * 每个数据帧承载 WatchConversationResponse，空消息为心跳。游标过期时重新读取时间线。
-   * 订阅持续至客户端取消或服务端结束。
+   * Each data frame carries a WatchConversationResponse. Empty messages are heartbeats. Reload the timeline if the cursor expires.
+   * The subscription continues until the client cancels or the server ends it.
    *
    * @generated from rpc clara.v1.CloudService.WatchConversation
    */
@@ -923,7 +923,7 @@ export const CloudService: GenService<{
     output: typeof WatchConversationResponseSchema;
   },
   /**
-   * SearchMessages 按关键词搜索当前账号可见的消息。
+   * SearchMessages searches messages visible to the current account.
    *
    * @generated from rpc clara.v1.CloudService.SearchMessages
    */
@@ -933,7 +933,7 @@ export const CloudService: GenService<{
     output: typeof SearchMessagesResponseSchema;
   },
   /**
-   * CreateDownload 为工作空间文件创建短期下载凭据。
+   * CreateDownload issues short-lived credentials for a workspace file download.
    *
    * @generated from rpc clara.v1.CloudService.CreateDownload
    */
@@ -943,7 +943,7 @@ export const CloudService: GenService<{
     output: typeof CreateDownloadResponseSchema;
   },
   /**
-   * MakeDirectory 在工作空间中创建目录。
+   * MakeDirectory creates a directory in the workspace.
    *
    * @generated from rpc clara.v1.CloudService.MakeDirectory
    */
@@ -953,7 +953,7 @@ export const CloudService: GenService<{
     output: typeof MakeDirectoryResponseSchema;
   },
   /**
-   * MoveFile 将文件或目录移动到指定路径。
+   * MoveFile moves a file or directory to the specified path.
    *
    * @generated from rpc clara.v1.CloudService.MoveFile
    */
@@ -963,7 +963,7 @@ export const CloudService: GenService<{
     output: typeof MoveFileResponseSchema;
   },
   /**
-   * CopyFile 将文件或目录复制到指定路径。
+   * CopyFile copies a file or directory to the specified path.
    *
    * @generated from rpc clara.v1.CloudService.CopyFile
    */
@@ -973,7 +973,7 @@ export const CloudService: GenService<{
     output: typeof CopyFileResponseSchema;
   },
   /**
-   * DeleteFile 删除工作空间文件或目录。
+   * DeleteFile deletes a workspace file or directory.
    *
    * @generated from rpc clara.v1.CloudService.DeleteFile
    */
@@ -983,7 +983,7 @@ export const CloudService: GenService<{
     output: typeof DeleteFileResponseSchema;
   },
   /**
-   * DeleteFiles 将选中的工作空间或对话条目移入回收站。
+   * DeleteFiles moves selected workspace or conversation entries to the trash.
    *
    * @generated from rpc clara.v1.CloudService.DeleteFiles
    */
@@ -993,7 +993,7 @@ export const CloudService: GenService<{
     output: typeof DeleteFilesResponseSchema;
   },
   /**
-   * ListTrash 列出回收站中可恢复的文件和目录。
+   * ListTrash lists restorable files and directories in the trash.
    *
    * @generated from rpc clara.v1.CloudService.ListTrash
    */
@@ -1003,7 +1003,7 @@ export const CloudService: GenService<{
     output: typeof ListTrashResponseSchema;
   },
   /**
-   * RestoreTrash 恢复指定回收站条目。
+   * RestoreTrash restores the specified trash entries.
    *
    * @generated from rpc clara.v1.CloudService.RestoreTrash
    */
@@ -1013,7 +1013,7 @@ export const CloudService: GenService<{
     output: typeof RestoreTrashResponseSchema;
   },
   /**
-   * PurgeTrash 永久删除指定回收站条目。
+   * PurgeTrash permanently deletes the specified trash entries.
    *
    * @generated from rpc clara.v1.CloudService.PurgeTrash
    */
@@ -1023,7 +1023,7 @@ export const CloudService: GenService<{
     output: typeof PurgeTrashResponseSchema;
   },
   /**
-   * ClearTrash 永久删除回收站中的全部条目。
+   * ClearTrash permanently deletes every entry in the trash.
    *
    * @generated from rpc clara.v1.CloudService.ClearTrash
    */
@@ -1033,7 +1033,7 @@ export const CloudService: GenService<{
     output: typeof ClearTrashResponseSchema;
   },
   /**
-   * ProbeDevice 测试当前账号的 SSH 连接及其完整链路。
+   * ProbeDevice tests an SSH connection and its entire chain for the current account.
    *
    * @generated from rpc clara.v1.CloudService.ProbeDevice
    */
@@ -1043,7 +1043,7 @@ export const CloudService: GenService<{
     output: typeof ProbeDeviceResponseSchema;
   },
   /**
-   * ListFiles 列出工作空间指定目录中的条目。
+   * ListFiles lists entries in the specified workspace directory.
    *
    * @generated from rpc clara.v1.CloudService.ListFiles
    */
@@ -1053,7 +1053,7 @@ export const CloudService: GenService<{
     output: typeof ListFilesResponseSchema;
   },
   /**
-   * ListConversationFiles 列出对话中发送或收到的文件。
+   * ListConversationFiles lists files sent or received in conversations.
    *
    * @generated from rpc clara.v1.CloudService.ListConversationFiles
    */
@@ -1063,9 +1063,9 @@ export const CloudService: GenService<{
     output: typeof ListConversationFilesResponseSchema;
   },
   /**
-   * ListSkills 按批次流式列出当前账号可用的技能。
+   * ListSkills streams the current account's available skills in batches.
    *
-   * 每个数据帧承载一批技能 ListSkillsResponse。接收完所有批次后流正常结束。
+   * Each data frame carries one ListSkillsResponse batch of skills. The stream ends normally after all batches.
    *
    * @generated from rpc clara.v1.CloudService.ListSkills
    */
@@ -1075,7 +1075,7 @@ export const CloudService: GenService<{
     output: typeof ListSkillsResponseSchema;
   },
   /**
-   * ListDevices 列出当前账号的 SSH 连接及公钥。
+   * ListDevices lists the current account's SSH connections and public keys.
    *
    * @generated from rpc clara.v1.CloudService.ListDevices
    */
@@ -1085,7 +1085,7 @@ export const CloudService: GenService<{
     output: typeof ListDevicesResponseSchema;
   },
   /**
-   * PutDevice 保存当前账号的一项 SSH 设备配置。
+   * PutDevice saves an SSH device configuration on the current account.
    *
    * @generated from rpc clara.v1.CloudService.PutDevice
    */
@@ -1095,7 +1095,7 @@ export const CloudService: GenService<{
     output: typeof PutDeviceResponseSchema;
   },
   /**
-   * SetDeviceEnabled 启用或停用当前账号的 SSH 连接。
+   * SetDeviceEnabled enables or disables an SSH connection on the current account.
    *
    * @generated from rpc clara.v1.CloudService.SetDeviceEnabled
    */
@@ -1105,7 +1105,7 @@ export const CloudService: GenService<{
     output: typeof SetDeviceEnabledResponseSchema;
   },
   /**
-   * DeleteDevice 删除当前账号未被引用的 SSH 连接。
+   * DeleteDevice deletes an unused SSH connection on the current account.
    *
    * @generated from rpc clara.v1.CloudService.DeleteDevice
    */
@@ -1115,7 +1115,7 @@ export const CloudService: GenService<{
     output: typeof DeleteDeviceResponseSchema;
   },
   /**
-   * CreateSSHKey 生成一把当前账号专属的 SSH 密钥，返回公钥。
+   * CreateSSHKey generates an SSH key for the current account and returns the public key.
    *
    * @generated from rpc clara.v1.CloudService.CreateSSHKey
    */
@@ -1125,7 +1125,7 @@ export const CloudService: GenService<{
     output: typeof CreateSSHKeyResponseSchema;
   },
   /**
-   * DeleteSSHKey 删除当前账号一把未被 SSH 连接引用的密钥。
+   * DeleteSSHKey deletes a current-account SSH key that no SSH connection references.
    *
    * @generated from rpc clara.v1.CloudService.DeleteSSHKey
    */
@@ -1135,7 +1135,7 @@ export const CloudService: GenService<{
     output: typeof DeleteSSHKeyResponseSchema;
   },
   /**
-   * GetSpeech 读取语音合成可用性、音色和当前账号偏好。
+   * GetSpeech reads speech synthesis availability, voices, and current-account preferences.
    *
    * @generated from rpc clara.v1.CloudService.GetSpeech
    */
@@ -1145,7 +1145,7 @@ export const CloudService: GenService<{
     output: typeof GetSpeechResponseSchema;
   },
   /**
-   * SetSpeech 更新当前账号的语音合成偏好。
+   * SetSpeech updates speech synthesis preferences for the current account.
    *
    * @generated from rpc clara.v1.CloudService.SetSpeech
    */
@@ -1155,10 +1155,10 @@ export const CloudService: GenService<{
     output: typeof SetSpeechResponseSchema;
   },
   /**
-   * StreamMessageSpeech 通过服务端流朗读账号可访问的助手消息。
+   * StreamMessageSpeech uses a server stream to read aloud an assistant message the account can access.
    *
-   * 每个数据帧承载 StreamMessageSpeechResponse。首帧同时携带采样率、音色缓存版本和 PCM，后续帧继续发送 PCM。
-   * 客户端应持续读取，直至 Connect 流结束，以确认完成或接收错误。
+   * Each data frame carries a StreamMessageSpeechResponse. The first frame contains the sample rate, voice cache version, and PCM data. Later frames continue sending PCM.
+   * Clients should read to the end of the Connect stream to confirm completion or receive an error.
    *
    * @generated from rpc clara.v1.CloudService.StreamMessageSpeech
    */
@@ -1168,7 +1168,7 @@ export const CloudService: GenService<{
     output: typeof StreamMessageSpeechResponseSchema;
   },
   /**
-   * SynthesizeSpeech 按当前或指定的音色合成文本语音。
+   * SynthesizeSpeech synthesizes text with the current or specified voice.
    *
    * @generated from rpc clara.v1.CloudService.SynthesizeSpeech
    */
@@ -1178,7 +1178,7 @@ export const CloudService: GenService<{
     output: typeof SynthesizeSpeechResponseSchema;
   },
   /**
-   * ListAutomations 列出当前账号的自动化规则。
+   * ListAutomations lists the current account's automation rules.
    *
    * @generated from rpc clara.v1.CloudService.ListAutomations
    */
@@ -1188,7 +1188,7 @@ export const CloudService: GenService<{
     output: typeof ListAutomationsResponseSchema;
   },
   /**
-   * PutAutomation 创建或更新当前账号的一项自动化规则。
+   * PutAutomation creates or updates an automation rule on the current account.
    *
    * @generated from rpc clara.v1.CloudService.PutAutomation
    */
@@ -1198,7 +1198,7 @@ export const CloudService: GenService<{
     output: typeof PutAutomationResponseSchema;
   },
   /**
-   * DeleteAutomation 删除自动化规则并清理其未投递任务。
+   * DeleteAutomation deletes an automation rule and cleans up its undelivered tasks.
    *
    * @generated from rpc clara.v1.CloudService.DeleteAutomation
    */
@@ -1208,7 +1208,7 @@ export const CloudService: GenService<{
     output: typeof DeleteAutomationResponseSchema;
   },
   /**
-   * ListAutomationMessages 分页读取自动化规则的收件箱消息。
+   * ListAutomationMessages paginates messages in an automation rule's inbox.
    *
    * @generated from rpc clara.v1.CloudService.ListAutomationMessages
    */
@@ -1218,7 +1218,7 @@ export const CloudService: GenService<{
     output: typeof ListAutomationMessagesResponseSchema;
   },
   /**
-   * AddAutomationMessage 向自动化收件箱添加消息并触发 个人 Agent 处理。
+   * AddAutomationMessage adds a message to the automation inbox and triggers personal Agent processing.
    *
    * @generated from rpc clara.v1.CloudService.AddAutomationMessage
    */
@@ -1228,9 +1228,9 @@ export const CloudService: GenService<{
     output: typeof AddAutomationMessageResponseSchema;
   },
   /**
-   * MarkAutomationMessageRead 已弃用。仅校验自动化收件消息是否可访问。
+   * MarkAutomationMessageRead is deprecated. It only verifies access to the inbox message.
    *
-   * 当前处理进度由 个人 Agent 读取消息后自动更新，可通过 ListAutomationMessages 获取。
+   * The personal Agent advances processing state when it reads a message. Read that state with ListAutomationMessages.
    *
    * @generated from rpc clara.v1.CloudService.MarkAutomationMessageRead
    * @deprecated
@@ -1241,7 +1241,7 @@ export const CloudService: GenService<{
     output: typeof MarkAutomationMessageReadResponseSchema;
   },
   /**
-   * DeleteAutomationMessage 删除指定自动化收件消息。
+   * DeleteAutomationMessage deletes the specified automation inbox message.
    *
    * @generated from rpc clara.v1.CloudService.DeleteAutomationMessage
    */
@@ -1251,7 +1251,7 @@ export const CloudService: GenService<{
     output: typeof DeleteAutomationMessageResponseSchema;
   },
   /**
-   * RunAutomationNow 立即触发一次支持手动运行的 Cron 自动化。
+   * RunAutomationNow immediately triggers a cron rule that supports manual execution.
    *
    * @generated from rpc clara.v1.CloudService.RunAutomationNow
    */
@@ -1261,7 +1261,7 @@ export const CloudService: GenService<{
     output: typeof RunAutomationNowResponseSchema;
   },
   /**
-   * GetAutomationInboxToken 读取 HTTP 自动化收件箱的地址和可读取的令牌。
+   * GetAutomationInboxToken reads an HTTP automation inbox's address and any retrievable token.
    *
    * @generated from rpc clara.v1.CloudService.GetAutomationInboxToken
    */
@@ -1271,7 +1271,7 @@ export const CloudService: GenService<{
     output: typeof GetAutomationInboxTokenResponseSchema;
   },
   /**
-   * RotateAutomationInboxToken 为 HTTP 自动化收件箱轮换令牌。
+   * RotateAutomationInboxToken rotates an HTTP automation inbox token.
    *
    * @generated from rpc clara.v1.CloudService.RotateAutomationInboxToken
    */
@@ -1281,7 +1281,7 @@ export const CloudService: GenService<{
     output: typeof RotateAutomationInboxTokenResponseSchema;
   },
   /**
-   * ListChannels 列出当前账号的外部消息渠道和部署已配置的共享聊天机器人。
+   * ListChannels lists the current account's external messaging channels and the deployment's configured shared chat bots.
    *
    * @generated from rpc clara.v1.CloudService.ListChannels
    */
@@ -1291,7 +1291,7 @@ export const CloudService: GenService<{
     output: typeof ListChannelsResponseSchema;
   },
   /**
-   * PutChannel 保存微信渠道，或暂停、启用当前账号的已有绑定。
+   * PutChannel saves a WeChat channel or enables or pauses an existing binding on the current account.
    *
    * @generated from rpc clara.v1.CloudService.PutChannel
    */
@@ -1301,7 +1301,7 @@ export const CloudService: GenService<{
     output: typeof PutChannelResponseSchema;
   },
   /**
-   * DeleteChannel 删除指定外部消息渠道。
+   * DeleteChannel deletes the specified external messaging channel.
    *
    * @generated from rpc clara.v1.CloudService.DeleteChannel
    */
@@ -1311,7 +1311,7 @@ export const CloudService: GenService<{
     output: typeof DeleteChannelResponseSchema;
   },
   /**
-   * CreateChannelPairing 为当前账号签发 Telegram 或企业微信配对码。
+   * CreateChannelPairing issues a Telegram or WeCom pairing code for the current account.
    *
    * @generated from rpc clara.v1.CloudService.CreateChannelPairing
    */
@@ -1321,7 +1321,7 @@ export const CloudService: GenService<{
     output: typeof CreateChannelPairingResponseSchema;
   },
   /**
-   * CheckChannelPairing 查询当前账号所签发的配对码状态。
+   * CheckChannelPairing gets the status of a pairing code issued for the current account.
    *
    * @generated from rpc clara.v1.CloudService.CheckChannelPairing
    */
@@ -1331,7 +1331,7 @@ export const CloudService: GenService<{
     output: typeof CheckChannelPairingResponseSchema;
   },
   /**
-   * StartWeChat 发起微信渠道的二维码登录。
+   * StartWeChat starts QR sign-in for a WeChat channel.
    *
    * @generated from rpc clara.v1.CloudService.StartWeChat
    */
@@ -1341,7 +1341,7 @@ export const CloudService: GenService<{
     output: typeof StartWeChatResponseSchema;
   },
   /**
-   * CheckWeChat 查询微信扫码登录进度，确认后保存渠道。
+   * CheckWeChat checks WeChat QR sign-in progress and saves the channel when confirmed.
    *
    * @generated from rpc clara.v1.CloudService.CheckWeChat
    */
@@ -1351,9 +1351,9 @@ export const CloudService: GenService<{
     output: typeof CheckWeChatResponseSchema;
   },
   /**
-   * GetDiagnostics 读取站点的账号、执行轮次和 Blob 存储统计。
+   * GetDiagnostics reads account, execution turn, and blob storage statistics for the deployment.
    *
-   * 需要管理员权限。
+   * Requires administrator privileges.
    *
    * @generated from rpc clara.v1.CloudService.GetDiagnostics
    */
@@ -1363,9 +1363,9 @@ export const CloudService: GenService<{
     output: typeof GetDiagnosticsResponseSchema;
   },
   /**
-   * GetRuntimeSettings 读取站点当前的运行设置及修订号。
+   * GetRuntimeSettings reads current runtime settings and their revision.
    *
-   * 需要管理员权限。
+   * Requires administrator privileges.
    *
    * @generated from rpc clara.v1.CloudService.GetRuntimeSettings
    */
@@ -1375,9 +1375,9 @@ export const CloudService: GenService<{
     output: typeof GetRuntimeSettingsResponseSchema;
   },
   /**
-   * UpdateRuntimeSettings 按修订号保存运行设置，并返回完整设置。提供多个设置组时一并提交。
+   * UpdateRuntimeSettings saves settings against the supplied revision and returns the complete settings. Multiple supplied groups are committed together.
    *
-   * 需要管理员权限。
+   * Requires administrator privileges.
    *
    * @generated from rpc clara.v1.CloudService.UpdateRuntimeSettings
    */
@@ -1387,9 +1387,9 @@ export const CloudService: GenService<{
     output: typeof UpdateRuntimeSettingsResponseSchema;
   },
   /**
-   * GetAdminAccount 读取指定账号的资料。
+   * GetAdminAccount reads the specified account's profile.
    *
-   * 需要管理员权限。
+   * Requires administrator privileges.
    *
    * @generated from rpc clara.v1.CloudService.GetAdminAccount
    */
@@ -1399,9 +1399,9 @@ export const CloudService: GenService<{
     output: typeof GetAdminAccountResponseSchema;
   },
   /**
-   * EditAccount 编辑指定账号的资料、角色、启用状态或密码。
+   * EditAccount edits the specified account's profile, role, active state, or password.
    *
-   * 需要管理员权限。
+   * Requires administrator privileges.
    *
    * @generated from rpc clara.v1.CloudService.EditAccount
    */
@@ -1411,9 +1411,9 @@ export const CloudService: GenService<{
     output: typeof EditAccountResponseSchema;
   },
   /**
-   * IssueLoginLink 为指定账号签发短期、一次性登录授权。
+   * IssueLoginLink issues short-lived, single-use sign-in authorization for the specified account.
    *
-   * 需要管理员权限。
+   * Requires administrator privileges.
    *
    * @generated from rpc clara.v1.CloudService.IssueLoginLink
    */
@@ -1423,9 +1423,9 @@ export const CloudService: GenService<{
     output: typeof IssueLoginLinkResponseSchema;
   },
   /**
-   * RedeemLoginLink 将一次性登录授权兑换为会话令牌。
+   * RedeemLoginLink exchanges single-use sign-in authorization for a session token.
    *
-   * 此接口无需会话令牌。
+   * This method requires no session token.
    *
    * @generated from rpc clara.v1.CloudService.RedeemLoginLink
    */
@@ -1435,9 +1435,9 @@ export const CloudService: GenService<{
     output: typeof RedeemLoginLinkResponseSchema;
   },
   /**
-   * RevealModelChannelValue 读取指定模型渠道的受保护配置值。
+   * RevealModelChannelValue reads a protected configuration value for a model channel.
    *
-   * 需要管理员权限。
+   * Requires administrator privileges.
    *
    * @generated from rpc clara.v1.CloudService.RevealModelChannelValue
    */
@@ -1447,9 +1447,9 @@ export const CloudService: GenService<{
     output: typeof RevealModelChannelValueResponseSchema;
   },
   /**
-   * SwitchManagedModelUpstream 切换托管模型的上游选择方式或当前候选。
+   * SwitchManagedModelUpstream changes a managed model's upstream selection mode or active candidate.
    *
-   * 需要管理员权限。
+   * Requires administrator privileges.
    *
    * @generated from rpc clara.v1.CloudService.SwitchManagedModelUpstream
    */
@@ -1459,9 +1459,9 @@ export const CloudService: GenService<{
     output: typeof SwitchManagedModelUpstreamResponseSchema;
   },
   /**
-   * ListRoutingOptions 列出可用于模型路由的上游选项。
+   * ListRoutingOptions lists upstream choices for model routing.
    *
-   * 需要管理员权限。
+   * Requires administrator privileges.
    *
    * @generated from rpc clara.v1.CloudService.ListRoutingOptions
    */
@@ -1471,9 +1471,9 @@ export const CloudService: GenService<{
     output: typeof ListRoutingOptionsResponseSchema;
   },
   /**
-   * DiscoverChannelModels 从指定上游发现并分页返回模型列表。
+   * DiscoverChannelModels discovers upstream models and returns them in pages for the specified channel.
    *
-   * 需要管理员权限。
+   * Requires administrator privileges.
    *
    * @generated from rpc clara.v1.CloudService.DiscoverChannelModels
    */
@@ -1483,9 +1483,9 @@ export const CloudService: GenService<{
     output: typeof DiscoverChannelModelsResponseSchema;
   },
   /**
-   * ListModelChannels 列出模型渠道及其配置摘要。
+   * ListModelChannels lists model channels and their configuration summaries.
    *
-   * 需要管理员权限。
+   * Requires administrator privileges.
    *
    * @generated from rpc clara.v1.CloudService.ListModelChannels
    */
@@ -1495,9 +1495,9 @@ export const CloudService: GenService<{
     output: typeof ListModelChannelsResponseSchema;
   },
   /**
-   * PutModelChannel 创建或更新模型渠道及其模型配置。
+   * PutModelChannel creates or updates a model channel and its model configuration.
    *
-   * 需要管理员权限。
+   * Requires administrator privileges.
    *
    * @generated from rpc clara.v1.CloudService.PutModelChannel
    */
@@ -1507,9 +1507,9 @@ export const CloudService: GenService<{
     output: typeof PutModelChannelResponseSchema;
   },
   /**
-   * DeleteModelChannel 删除指定模型渠道。
+   * DeleteModelChannel deletes the specified model channel.
    *
-   * 需要管理员权限。
+   * Requires administrator privileges.
    *
    * @generated from rpc clara.v1.CloudService.DeleteModelChannel
    */
@@ -1519,9 +1519,9 @@ export const CloudService: GenService<{
     output: typeof DeleteModelChannelResponseSchema;
   },
   /**
-   * ListManagedModels 列出托管模型与当前路由配置。
+   * ListManagedModels lists managed models and their current routing configurations.
    *
-   * 需要管理员权限。
+   * Requires administrator privileges.
    *
    * @generated from rpc clara.v1.CloudService.ListManagedModels
    */
@@ -1531,9 +1531,9 @@ export const CloudService: GenService<{
     output: typeof ListManagedModelsResponseSchema;
   },
   /**
-   * PutManagedModel 创建或更新一个托管模型。
+   * PutManagedModel creates or updates a managed model.
    *
-   * 需要管理员权限。
+   * Requires administrator privileges.
    *
    * @generated from rpc clara.v1.CloudService.PutManagedModel
    */
@@ -1543,9 +1543,9 @@ export const CloudService: GenService<{
     output: typeof PutManagedModelResponseSchema;
   },
   /**
-   * DeleteManagedModel 删除指定托管模型。
+   * DeleteManagedModel deletes the specified managed model.
    *
-   * 需要管理员权限。
+   * Requires administrator privileges.
    *
    * @generated from rpc clara.v1.CloudService.DeleteManagedModel
    */
@@ -1555,9 +1555,9 @@ export const CloudService: GenService<{
     output: typeof DeleteManagedModelResponseSchema;
   },
   /**
-   * GetRequestLogBody 读取已保存的请求日志正文。
+   * GetRequestLogBody reads a saved request log body.
    *
-   * 需要管理员权限。
+   * Requires administrator privileges.
    *
    * @generated from rpc clara.v1.CloudService.GetRequestLogBody
    */
@@ -1567,9 +1567,9 @@ export const CloudService: GenService<{
     output: typeof GetRequestLogBodyResponseSchema;
   },
   /**
-   * CreateRequestLogExport 为符合条件的请求日志生成短期下载凭据。
+   * CreateRequestLogExport issues a short-lived download credential for matching request logs.
    *
-   * 需要管理员权限。
+   * Requires administrator privileges.
    *
    * @generated from rpc clara.v1.CloudService.CreateRequestLogExport
    */
@@ -1579,9 +1579,9 @@ export const CloudService: GenService<{
     output: typeof CreateRequestLogExportResponseSchema;
   },
   /**
-   * ListRequestLogs 分页查询模型请求日志。
+   * ListRequestLogs paginates model request logs.
    *
-   * 需要管理员权限。
+   * Requires administrator privileges.
    *
    * @generated from rpc clara.v1.CloudService.ListRequestLogs
    */
@@ -1591,10 +1591,10 @@ export const CloudService: GenService<{
     output: typeof ListRequestLogsResponseSchema;
   },
   /**
-   * WatchRequestLogs 订阅模型请求日志的实时变更。
+   * WatchRequestLogs subscribes to live model request log updates.
    *
-   * 需要管理员权限。每个数据帧承载 WatchRequestLogsResponse，可表示日志变更、速度采样或心跳。
-   * 收到重置标记后流结束，客户端应重新分页读取。
+   * Requires administrator privileges. Each WatchRequestLogsResponse data frame carries a log change, rate sample, or heartbeat.
+   * The stream ends after a reset marker. Reload the paginated data.
    *
    * @generated from rpc clara.v1.CloudService.WatchRequestLogs
    */
@@ -1604,9 +1604,9 @@ export const CloudService: GenService<{
     output: typeof WatchRequestLogsResponseSchema;
   },
   /**
-   * ClearRequestLogs 清除指定时间范围内已结束的模型请求日志。
+   * ClearRequestLogs clears completed model request logs in the given time range.
    *
-   * 需要管理员权限。
+   * Requires administrator privileges.
    *
    * @generated from rpc clara.v1.CloudService.ClearRequestLogs
    */
@@ -1616,9 +1616,9 @@ export const CloudService: GenService<{
     output: typeof ClearRequestLogsResponseSchema;
   },
   /**
-   * GetLogRetention 读取请求日志及审计日志的保留策略。
+   * GetLogRetention reads retention policies for request and audit logs.
    *
-   * 需要管理员权限。
+   * Requires administrator privileges.
    *
    * @generated from rpc clara.v1.CloudService.GetLogRetention
    */
@@ -1628,9 +1628,9 @@ export const CloudService: GenService<{
     output: typeof GetLogRetentionResponseSchema;
   },
   /**
-   * SetLogRetention 更新请求日志及审计日志的保留策略。
+   * SetLogRetention updates retention policies for request and audit logs.
    *
-   * 需要管理员权限。
+   * Requires administrator privileges.
    *
    * @generated from rpc clara.v1.CloudService.SetLogRetention
    */
@@ -1640,10 +1640,10 @@ export const CloudService: GenService<{
     output: typeof SetLogRetentionResponseSchema;
   },
   /**
-   * ExportRequestLogs 流式导出符合筛选条件的请求日志 JSONL。
+   * ExportRequestLogs streams matching request logs as JSONL.
    *
-   * 需要管理员权限。每个数据帧承载 ExportRequestLogsResponse，按顺序拼接其中的 JSONL 数据块。
-   * 全部记录发送后流结束。
+   * Requires administrator privileges. Each frame carries an ExportRequestLogsResponse. Concatenate the JSONL chunks in order.
+   * The stream ends after all records are sent.
    *
    * @generated from rpc clara.v1.CloudService.ExportRequestLogs
    */
@@ -1653,10 +1653,10 @@ export const CloudService: GenService<{
     output: typeof ExportRequestLogsResponseSchema;
   },
   /**
-   * ExportAudit 流式导出符合筛选条件的审计日志 JSONL。
+   * ExportAudit streams matching audit logs as JSONL.
    *
-   * 需要管理员权限。每个数据帧承载 ExportAuditResponse，按顺序拼接其中的 JSONL 数据块。
-   * 全部记录发送后流结束。
+   * Requires administrator privileges. Each frame carries an ExportAuditResponse. Concatenate the JSONL chunks in order.
+   * The stream ends after all records are sent.
    *
    * @generated from rpc clara.v1.CloudService.ExportAudit
    */
@@ -1666,7 +1666,7 @@ export const CloudService: GenService<{
     output: typeof ExportAuditResponseSchema;
   },
   /**
-   * GetConversationContext 读取指定会话的工作上下文快照和模型运行指标，可分页查看消息。
+   * GetConversationContext reads a conversation's working context snapshot and model runtime metrics, with message pagination.
    *
    * @generated from rpc clara.v1.CloudService.GetConversationContext
    */

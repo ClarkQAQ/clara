@@ -26,7 +26,7 @@ func TestConversationWorkspaceListsAndReadsAuthorizedAttachments(t *testing.T) {
 	}
 	root := blob.ConversationFileRoot
 	group := root + "/8961a817-0caa-4aa0-8cac-74f5dff02c22"
-	good := group + "/图片.txt"
+	good := group + "/\u56fe\u7247.txt"
 	staged := group + "/stage.txt"
 	queued := group + "/queue.txt"
 	removed := group + "/removed.txt"
@@ -104,12 +104,12 @@ func TestConversationWorkspaceListsAndReadsAuthorizedAttachments(t *testing.T) {
 		t.Fatalf("mkdir -p on an existing attachment group = %v", err)
 	}
 	shell := agentfs.CommandToolWithNamespace(namespace, nil, func() string { return agentfs.DefaultCwd }, false)
-	input, err := json.Marshal(agentfs.Command{Script: "cd " + group + " && ls -la && cat '图片.txt'"})
+	input, err := json.Marshal(agentfs.Command{Script: "cd " + group + " && ls -la && cat '\u56fe\u7247.txt'"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	result, err := shell.Run(ctx, model.ToolCall{Input: string(input)})
-	if err != nil || !strings.HasPrefix(result.Content, "Exit 0\n") || !strings.Contains(result.Content, "图片.txt") ||
+	if err != nil || !strings.HasPrefix(result.Content, "Exit 0\n") || !strings.Contains(result.Content, "\u56fe\u7247.txt") ||
 		!strings.Contains(result.Content, "attachment fixture") || !strings.Contains(result.Content, "other.txt") {
 		t.Fatalf("shell output = %q, %v", result.Content, err)
 	}
@@ -176,15 +176,15 @@ func TestConversationWorkspaceTemporaryAndRetainedAttachments(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	first, err := s.CreateTemporaryConversation(ctx, "one", "临时附件一", "temporary-files-first")
+	first, err := s.CreateTemporaryConversation(ctx, "one", "\u4e34\u65f6\u9644\u4ef6\u4e00", "temporary-files-first")
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := s.CreateTemporaryConversation(ctx, "one", "临时附件二", "temporary-files-second")
+	second, err := s.CreateTemporaryConversation(ctx, "one", "\u4e34\u65f6\u9644\u4ef6\u4e8c", "temporary-files-second")
 	if err != nil {
 		t.Fatal(err)
 	}
-	other, err := s.Create(ctx, "two", "其他账号", false)
+	other, err := s.Create(ctx, "two", "\u5176\u4ed6\u8d26\u53f7", false)
 	if err != nil {
 		t.Fatal(err)
 	}

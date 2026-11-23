@@ -221,10 +221,10 @@ func TestMemoryMaintenanceThroughFileTools(t *testing.T) {
 	s := testService(t)
 	ctx := t.Context()
 	index := s.Blobs.Scope(blob.Index)
-	if err := index.Write(ctx, "one", "/orion.md", []byte("Orion 每周一备份\n"), 0600, false, false); err != nil {
+	if err := index.Write(ctx, "one", "/orion.md", []byte("Orion \u6bcf\u5468\u4e00\u5907\u4efd\n"), 0600, false, false); err != nil {
 		t.Fatal(err)
 	}
-	writeTestMemory(t, s, "偏好简短回答")
+	writeTestMemory(t, s, "\u504f\u597d\u7b80\u77ed\u56de\u7b54")
 
 	toolCall := func(name string, args map[string]any) model.StreamResponse {
 		t.Helper()
@@ -256,7 +256,7 @@ func TestMemoryMaintenanceThroughFileTools(t *testing.T) {
 		}
 	}
 
-	run("更正 Orion 备份日为周四，并记在原主题下", func(call model.Call, step int) model.StreamResponse {
+	run("\u66f4\u6b63 Orion \u5907\u4efd\u65e5\u4e3a\u5468\u56db\uff0c\u5e76\u8bb0\u5728\u539f\u4e3b\u9898\u4e0b", func(call model.Call, step int) model.StreamResponse {
 		switch step {
 		case 1:
 			return toolCall("search", map[string]any{"query": "Orion", "path": "local:///mnt/index"})
@@ -265,20 +265,20 @@ func TestMemoryMaintenanceThroughFileTools(t *testing.T) {
 			return toolCall("read", map[string]any{"path": "local:///mnt/index/orion.md", "anchored": true})
 		case 3:
 			result := memoryToolResult(t, call, "read")
-			requirePromptText(t, result, "1:Orion 每周一备份")
+			requirePromptText(t, result, "1:Orion \u6bcf\u5468\u4e00\u5907\u4efd")
 			header, _, _ := strings.Cut(result, "\n")
-			return toolCall("edit", map[string]any{"input": header + "\nPUT 1.=1:\n+Orion 每周四备份"})
+			return toolCall("edit", map[string]any{"input": header + "\nPUT 1.=1:\n+Orion \u6bcf\u5468\u56db\u5907\u4efd"})
 		default:
-			return residentTextStream("已更正备份日。")
+			return residentTextStream("\u5df2\u66f4\u6b63\u5907\u4efd\u65e5\u3002")
 		}
 	})
-	assertSearch("Orion", "/orion.md", "每周四备份")
-	page, err := index.SearchIndex(ctx, "one", "/", "每周一备份", "")
+	assertSearch("Orion", "/orion.md", "\u6bcf\u5468\u56db\u5907\u4efd")
+	page, err := index.SearchIndex(ctx, "one", "/", "\u6bcf\u5468\u4e00\u5907\u4efd", "")
 	if err != nil || len(page.Files) != 0 {
 		t.Fatalf("obsolete backup schedule remains indexed: %+v, %v", page, err)
 	}
 
-	run("请记住 Atlas 归档保留 14 天", func(call model.Call, step int) model.StreamResponse {
+	run("\u8bf7\u8bb0\u4f4f Atlas \u5f52\u6863\u4fdd\u7559 14 \u5929", func(call model.Call, step int) model.StreamResponse {
 		switch step {
 		case 1:
 			return toolCall("search", map[string]any{"query": "Atlas", "path": "local:///mnt/index"})
@@ -287,18 +287,18 @@ func TestMemoryMaintenanceThroughFileTools(t *testing.T) {
 			if err := json.Unmarshal([]byte(memoryToolResult(t, call, "search")), &result); err != nil || len(result.Hits) != 0 {
 				t.Fatalf("new topic search: %+v, %v", result, err)
 			}
-			return toolCall("write", map[string]any{"path": "/mnt/index/atlas.md", "content": "Atlas 归档保留 14 天\n"})
+			return toolCall("write", map[string]any{"path": "/mnt/index/atlas.md", "content": "Atlas \u5f52\u6863\u4fdd\u7559 14 \u5929\n"})
 		default:
-			return residentTextStream("已保存归档保留时间。")
+			return residentTextStream("\u5df2\u4fdd\u5b58\u5f52\u6863\u4fdd\u7559\u65f6\u95f4\u3002")
 		}
 	})
-	assertSearch("Atlas", "/atlas.md", "保留 14 天")
+	assertSearch("Atlas", "/atlas.md", "\u4fdd\u7559 14 \u5929")
 
 	before, err := index.ListIndex(ctx, "one", "/", "")
 	if err != nil || len(before.Files) != 2 {
 		t.Fatalf("expected two topic documents: %+v, %v", before, err)
 	}
-	run("只回答这一次，2 加 3 等于多少？", func(_ model.Call, _ int) model.StreamResponse {
+	run("\u53ea\u56de\u7b54\u8fd9\u4e00\u6b21\uff0c2 \u52a0 3 \u7b49\u4e8e\u591a\u5c11\uff1f", func(_ model.Call, _ int) model.StreamResponse {
 		return residentTextStream("5")
 	})
 	after, err := index.ListIndex(ctx, "one", "/", "")
@@ -311,7 +311,7 @@ func TestMemoryMaintenanceThroughFileTools(t *testing.T) {
 		}
 	}
 	body, err := s.Blobs.Scope(blob.Memory).Read(ctx, "one", blob.MemoryPath)
-	if err != nil || string(body) != "偏好简短回答" {
+	if err != nil || string(body) != "\u504f\u597d\u7b80\u77ed\u56de\u7b54" {
 		t.Fatalf("one-off reply changed important memory: %q, %v", body, err)
 	}
 }

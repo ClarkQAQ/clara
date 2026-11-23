@@ -83,9 +83,9 @@ func checkConversationWorkspaceStreamsChangesAndRecovers(t *testing.T, store *en
 		}
 		return result.Msg.Conversation.Id
 	}
-	foreign := create(other, "其他账号", false)
-	temporary := create(owner, "临时聊天", true)
-	id := create(second, "跨设备", false)
+	foreign := create(other, "\u5176\u4ed6\u8d26\u53f7", false)
+	temporary := create(owner, "\u4e34\u65f6\u804a\u5929", true)
+	id := create(second, "\u8de8\u8bbe\u5907", false)
 	for _, stream := range []*connect.ServerStreamForClient[v1.WatchConversationWorkspaceResponse]{first, device} {
 		changes := receiveStream(t, stream).GetChanges()
 		if len(changes.GetUpserts()) != 1 || changes.Upserts[0].GetConversation().GetId() != id || changes.Upserts[0].GetActivity().GetId() != id {
@@ -119,8 +119,8 @@ func checkConversationWorkspaceStreamsChangesAndRecovers(t *testing.T, store *en
 		}
 		return sequence
 	}
-	sequence := writeReply(id, "sync-turn", "sync-reply", "新回复")
-	if changes := receiveStream(t, device).GetChanges(); len(changes.GetUpserts()) != 1 || changes.Upserts[0].GetActivity().GetPreview() != "新回复" {
+	sequence := writeReply(id, "sync-turn", "sync-reply", "\u65b0\u56de\u590d")
+	if changes := receiveStream(t, device).GetChanges(); len(changes.GetUpserts()) != 1 || changes.Upserts[0].GetActivity().GetPreview() != "\u65b0\u56de\u590d" {
 		t.Fatalf("reply was not pushed: %v", changes)
 	}
 	if _, err := app.MarkConversationRead(ctx, preferenceRequest(&v1.MarkConversationReadRequest{Id: id, ThroughMessageSequence: sequence}, owner)); err != nil {
@@ -150,14 +150,14 @@ func checkConversationWorkspaceStreamsChangesAndRecovers(t *testing.T, store *en
 	}
 
 	disconnect()
-	if _, err := app.UpdateConversation(ctx, preferenceRequest(&v1.UpdateConversationRequest{Id: id, Title: proto.String("离线期间改名")}, owner)); err != nil {
+	if _, err := app.UpdateConversation(ctx, preferenceRequest(&v1.UpdateConversationRequest{Id: id, Title: proto.String("\u79bb\u7ebf\u671f\u95f4\u6539\u540d")}, owner)); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := app.SaveTemporaryConversation(ctx, preferenceRequest(&v1.SaveTemporaryConversationRequest{Id: temporary}, owner)); err != nil {
 		t.Fatal(err)
 	}
 	group, err := app.PutSidebarGroup(ctx, preferenceRequest(&v1.PutSidebarGroupRequest{
-		Group: &v1.SidebarGroup{Title: "项目", FolderEntryId: projectFolderFixture(t, store, "one", "/项目")},
+		Group: &v1.SidebarGroup{Title: "\u9879\u76ee", FolderEntryId: projectFolderFixture(t, store, "one", "/\u9879\u76ee")},
 	}, owner))
 	if err != nil {
 		t.Fatal(err)
@@ -165,15 +165,15 @@ func checkConversationWorkspaceStreamsChangesAndRecovers(t *testing.T, store *en
 	if _, err := app.UpdateSidebarSettings(ctx, preferenceRequest(&v1.UpdateSidebarSettingsRequest{Sidebar: &v1.SidebarSettings{Sort: "manual"}}, owner)); err != nil {
 		t.Fatal(err)
 	}
-	background := create(owner, "后台聊天", false)
-	backgroundSequence := writeReply(background, "background-turn", "background-reply", "离线期间回复")
-	if _, err := app.UpdateConversation(ctx, preferenceRequest(&v1.UpdateConversationRequest{Id: background, Title: proto.String("后台生成的标题")}, owner)); err != nil {
+	background := create(owner, "\u540e\u53f0\u804a\u5929", false)
+	backgroundSequence := writeReply(background, "background-turn", "background-reply", "\u79bb\u7ebf\u671f\u95f4\u56de\u590d")
+	if _, err := app.UpdateConversation(ctx, preferenceRequest(&v1.UpdateConversationRequest{Id: background, Title: proto.String("\u540e\u53f0\u751f\u6210\u7684\u6807\u9898")}, owner)); err != nil {
 		t.Fatal(err)
 	}
 	device = watch(ctx, second)
 	snapshot := receiveStream(t, device).GetSnapshot()
 	if len(snapshot.GetEntries()) != 3 || !slices.ContainsFunc(snapshot.Entries, func(entry *v1.ConversationWorkspaceEntry) bool {
-		return entry.GetConversation().GetId() == id && entry.GetConversation().GetTitle() == "离线期间改名" && entry.GetActivity().GetReadSequence() == sequence
+		return entry.GetConversation().GetId() == id && entry.GetConversation().GetTitle() == "\u79bb\u7ebf\u671f\u95f4\u6539\u540d" && entry.GetActivity().GetReadSequence() == sequence
 	}) || !slices.ContainsFunc(snapshot.Entries, func(entry *v1.ConversationWorkspaceEntry) bool {
 		return entry.GetConversation().GetId() == temporary && !entry.GetConversation().GetTemporary()
 	}) || len(snapshot.GetSidebar().GetGroups()) != 1 || snapshot.GetSidebarSettings().GetSettings().GetSort() != "manual" {
@@ -187,7 +187,7 @@ func checkConversationWorkspaceStreamsChangesAndRecovers(t *testing.T, store *en
 	}
 	backgroundEntry := snapshot.Entries[backgroundIndex]
 	activity := backgroundEntry.GetActivity()
-	if backgroundEntry.GetConversation().GetTitle() != "后台生成的标题" ||
+	if backgroundEntry.GetConversation().GetTitle() != "\u540e\u53f0\u751f\u6210\u7684\u6807\u9898" ||
 		activity.GetLatestReplySequence() != backgroundSequence || activity.GetReadSequence() >= backgroundSequence {
 		t.Fatalf("background activity after reconnect: %v", backgroundEntry)
 	}
@@ -240,7 +240,7 @@ func checkConversationTimelineStreamsGoalAndResumes(t *testing.T, store *entstor
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	token := fixture.token["one"]
-	chat, err := app.Agents.Create(ctx, "one", "目标同步", false)
+	chat, err := app.Agents.Create(ctx, "one", "\u76ee\u6807\u540c\u6b65", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -257,7 +257,7 @@ func checkConversationTimelineStreamsGoalAndResumes(t *testing.T, store *entstor
 	defer disconnect()
 	setGoal := func(action string) {
 		t.Helper()
-		if _, err := app.SetGoal(ctx, preferenceRequest(&v1.SetGoalRequest{Id: chat.ID, Action: action, Objective: "跨端目标"}, token)); err != nil {
+		if _, err := app.SetGoal(ctx, preferenceRequest(&v1.SetGoalRequest{Id: chat.ID, Action: action, Objective: "\u8de8\u7aef\u76ee\u6807"}, token)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -297,7 +297,7 @@ func checkConversationWorkspaceMultiplexesTimeline(t *testing.T, store *entstore
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	for _, resident := range []bool{false, true} {
-		chat, err := app.Agents.Create(ctx, "one", "时间线同步", resident)
+		chat, err := app.Agents.Create(ctx, "one", "\u65f6\u95f4\u7ebf\u540c\u6b65", resident)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -330,11 +330,11 @@ func checkConversationWorkspaceMultiplexesTimeline(t *testing.T, store *entstore
 			t.Fatalf("timeline event was not pushed: %v", event)
 		}
 		if _, err := app.SetConversationPresentation(ctx, preferenceRequest(&v1.SetConversationPresentationRequest{
-			Id: chat.ID, Title: proto.String("时间线与工作区"),
+			Id: chat.ID, Title: proto.String("\u65f6\u95f4\u7ebf\u4e0e\u5de5\u4f5c\u533a"),
 		}, fixture.token["one"])); err != nil {
 			t.Fatal(err)
 		}
-		if changes := receiveStream(t, stream).GetChanges(); len(changes.GetUpserts()) != 1 || changes.Upserts[0].GetConversation().GetTitle() != "时间线与工作区" {
+		if changes := receiveStream(t, stream).GetChanges(); len(changes.GetUpserts()) != 1 || changes.Upserts[0].GetConversation().GetTitle() != "\u65f6\u95f4\u7ebf\u4e0e\u5de5\u4f5c\u533a" {
 			t.Fatalf("workspace change was not pushed on the same stream: %v", changes)
 		}
 		_ = stream.Close()

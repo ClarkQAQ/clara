@@ -18,6 +18,7 @@ import (
 	"clara-cloud/ent/residentretiredrun"
 	"clara-cloud/ent/run"
 	"clara-cloud/ent/submission"
+	"clara-cloud/internal/apperror"
 	"clara-code/pkg/core/prompt"
 	"clara-code/pkg/model"
 )
@@ -269,16 +270,18 @@ func TestResidentReplyCorrection(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			status, detail := string(current.State), current.Error
+			status := string(current.State)
+			message, detail := apperror.Decode(current.Error)
 			if status != test.status || language.calls != len(test.script) {
 				t.Fatalf("status=%s calls=%d", status, language.calls)
 			}
-			var wantDetail string
+			var wantMessage, wantReason string
 			if test.status == "failed" {
-				wantDetail = errMessageNotSent.Error()
+				wantMessage = errMessageNotSent.Error()
+				wantReason = "resident_reply_not_sent"
 			}
-			if detail != wantDetail {
-				t.Fatalf("error=%q, want %q", detail, wantDetail)
+			if message != wantMessage || detail.Reason != wantReason {
+				t.Fatalf("error=%q (%q), want %q (%q)", message, detail.Reason, wantMessage, wantReason)
 			}
 			if paused := queueTest(t, s, c.ID).Paused; paused != (test.status == "failed") {
 				t.Fatalf("queue paused=%v after %s", paused, status)
@@ -496,7 +499,7 @@ func TestLargeTranscriptHasIndependentBoundedContextAndRecall(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	long := strings.Repeat("历史正文", 4000)
+	long := strings.Repeat("\u5386\u53f2\u6b63\u6587", 4000)
 	history := []model.Message{model.NewUserMessage("old question"), {Role: model.MessageRoleAssistant, Content: []model.MessagePart{model.TextPart{Text: "old answer"}}}, model.NewUserMessage("current question")}
 	raw, _ := json.Marshal(history)
 	err = s.DB.Write(ctx, func(tx *ent.Tx) error {

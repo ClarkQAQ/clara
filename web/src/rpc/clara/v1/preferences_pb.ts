@@ -15,76 +15,76 @@ export const file_clara_v1_preferences: GenFile = /*@__PURE__*/
   fileDesc("ChpjbGFyYS92MS9wcmVmZXJlbmNlcy5wcm90bxIIY2xhcmEudjEi7AEKEUFwcGVhcmFuY2VQcm9maWxlEg4KBnByZXNldBgBIAEoCRIOCgZhY2NlbnQYAiABKAkSGAoQbGlnaHRfYmFja2dyb3VuZBgDIAEoCRIYChBsaWdodF9mb3JlZ3JvdW5kGAQgASgJEhcKD2RhcmtfYmFja2dyb3VuZBgFIAEoCRIXCg9kYXJrX2ZvcmVncm91bmQYBiABKAkSFgoOaW50ZXJmYWNlX3NpemUYByABKAUSFAoMY29udGVudF9zaXplGAggASgFEhEKCWNvZGVfc2l6ZRgJIAEoBRIQCghjb250cmFzdBgKIAEoBSK3AgoSQXBwZWFyYW5jZVNldHRpbmdzEgwKBG1vZGUYASABKAkSFgoOc2VwYXJhdGVfbW9kZXMYAiABKAgSKwoGc2hhcmVkGAMgASgLMhsuY2xhcmEudjEuQXBwZWFyYW5jZVByb2ZpbGUSKgoFbGlnaHQYBCABKAsyGy5jbGFyYS52MS5BcHBlYXJhbmNlUHJvZmlsZRIpCgRkYXJrGAUgASgLMhsuY2xhcmEudjEuQXBwZWFyYW5jZVByb2ZpbGUSFgoOcmVkdWNlZF9tb3Rpb24YBiABKAkSGQoRc21hcnRfcHVuY3R1YXRpb24YByABKAgSEgoKZnVsbF93aWR0aBgIIAEoCBISCgpkaWZmX3N0eWxlGAkgASgJEhwKFHNlcGFyYXRlX2luaXRpYWxpemVkGAogASgIIq8BCg9TaWRlYmFyU2V0dGluZ3MSDAoEc29ydBgBIAEoCRITCgtzaG93X3Bpbm5lZBgCIAEoCBITCgtzaG93X2dyb3VwcxgDIAEoCBIZChFzaG93X2VtcHR5X2dyb3VwcxgEIAEoCBIaChJtYW51YWxfaW5pdGlhbGl6ZWQYBSABKAgSGgoSaGlkZV9wcm9qZWN0X2NoYXRzGAYgASgIEhEKCWNoYXRfdHlwZRgHIAEoCSIpChBDb21wb3NlclNldHRpbmdzEhUKDWZvbGxvd3VwX21vZGUYASABKAkiXgodVXBkYXRlQ29tcG9zZXJTZXR0aW5nc1JlcXVlc3QSLAoIY29tcG9zZXIYASABKAsyGi5jbGFyYS52MS5Db21wb3NlclNldHRpbmdzEg8KB3ZlcnNpb24YAiABKAMiTAoeVXBkYXRlQ29tcG9zZXJTZXR0aW5nc1Jlc3BvbnNlEioKC3ByZWZlcmVuY2VzGAEgASgLMhUuY2xhcmEudjEuUHJlZmVyZW5jZXMiFwoVR2V0UHJlZmVyZW5jZXNSZXF1ZXN0IosCCgtQcmVmZXJlbmNlcxIwCgphcHBlYXJhbmNlGAEgASgLMhwuY2xhcmEudjEuQXBwZWFyYW5jZVNldHRpbmdzEioKB3NpZGViYXIYAiABKAsyGS5jbGFyYS52MS5TaWRlYmFyU2V0dGluZ3MSGgoSYXBwZWFyYW5jZV92ZXJzaW9uGAMgASgDEhcKD3NpZGViYXJfdmVyc2lvbhgEIAEoAxIsCghjb21wb3NlchgFIAEoCzIaLmNsYXJhLnYxLkNvbXBvc2VyU2V0dGluZ3MSGAoQY29tcG9zZXJfdmVyc2lvbhgGIAEoAxIhChlkZWxldGVfY29udmVyc2F0aW9uX2ZpbGVzGAcgASgIIlwKF1VwZGF0ZUFwcGVhcmFuY2VSZXF1ZXN0EjAKCmFwcGVhcmFuY2UYASABKAsyHC5jbGFyYS52MS5BcHBlYXJhbmNlU2V0dGluZ3MSDwoHdmVyc2lvbhgCIAEoAyJbChxVcGRhdGVTaWRlYmFyU2V0dGluZ3NSZXF1ZXN0EioKB3NpZGViYXIYASABKAsyGS5jbGFyYS52MS5TaWRlYmFyU2V0dGluZ3MSDwoHdmVyc2lvbhgCIAEoAyKRAwoMU2lkZWJhckdyb3VwEgoKAmlkGAEgASgJEg0KBXRpdGxlGAIgASgJEhEKCWNvbGxhcHNlZBgDIAEoCBIRCgRpY29uGAQgASgJSACIAQESEgoFY29sb3IYBSABKAlIAYgBARIcCgttZW1vcnlfbW9kZRgGIAEoCUICGAFIAogBARIdCgxpbnN0cnVjdGlvbnMYByABKAlCAhgBSAOIAQESEwoGcGlubmVkGAggASgISASIAQESPAoRa25vd2xlZGdlX3NvdXJjZXMYCiABKAsyIS5jbGFyYS52MS5Qcm9qZWN0S25vd2xlZGdlU291cmNlcxIcCg9mb2xkZXJfZW50cnlfaWQYCyABKAlIBYgBARITCgtmb2xkZXJfcGF0aBgMIAEoCUIHCgVfaWNvbkIICgZfY29sb3JCDgoMX21lbW9yeV9tb2RlQg8KDV9pbnN0cnVjdGlvbnNCCQoHX3Bpbm5lZEISChBfZm9sZGVyX2VudHJ5X2lkSgQICRAKUhB3b3Jrc3BhY2VfYWNjZXNzIhMKEUdldFNpZGViYXJSZXF1ZXN0IkcKDFNpZGViYXJTdGF0ZRImCgZncm91cHMYASADKAsyFi5jbGFyYS52MS5TaWRlYmFyR3JvdXASDwoHdmVyc2lvbhgCIAEoAyJQChZQdXRTaWRlYmFyR3JvdXBSZXF1ZXN0EiUKBWdyb3VwGAEgASgLMhYuY2xhcmEudjEuU2lkZWJhckdyb3VwEg8KB3ZlcnNpb24YAiABKAMiOAoZRGVsZXRlU2lkZWJhckdyb3VwUmVxdWVzdBIKCgJpZBgBIAEoCRIPCgd2ZXJzaW9uGAIgASgDIlUKFVJlb3JkZXJTaWRlYmFyUmVxdWVzdBIRCglncm91cF9pZHMYASADKAkSGAoQY29udmVyc2F0aW9uX2lkcxgCIAMoCRIPCgd2ZXJzaW9uGAMgASgDImkKHk1vdmVTaWRlYmFyQ29udmVyc2F0aW9uUmVxdWVzdBIKCgJpZBgBIAEoCRIQCghncm91cF9pZBgCIAEoCRIPCgd2ZXJzaW9uGAMgASgDEhgKEGNvbnZlcnNhdGlvbl9pZHMYBCADKAkiRAoWR2V0UHJlZmVyZW5jZXNSZXNwb25zZRIqCgtwcmVmZXJlbmNlcxgBIAEoCzIVLmNsYXJhLnYxLlByZWZlcmVuY2VzIkYKGFVwZGF0ZUFwcGVhcmFuY2VSZXNwb25zZRIqCgtwcmVmZXJlbmNlcxgBIAEoCzIVLmNsYXJhLnYxLlByZWZlcmVuY2VzIksKHVVwZGF0ZVNpZGViYXJTZXR0aW5nc1Jlc3BvbnNlEioKC3ByZWZlcmVuY2VzGAEgASgLMhUuY2xhcmEudjEuUHJlZmVyZW5jZXMiPQoSR2V0U2lkZWJhclJlc3BvbnNlEicKB3NpZGViYXIYASABKAsyFi5jbGFyYS52MS5TaWRlYmFyU3RhdGUiQgoXUHV0U2lkZWJhckdyb3VwUmVzcG9uc2USJwoHc2lkZWJhchgBIAEoCzIWLmNsYXJhLnYxLlNpZGViYXJTdGF0ZSJFChpEZWxldGVTaWRlYmFyR3JvdXBSZXNwb25zZRInCgdzaWRlYmFyGAEgASgLMhYuY2xhcmEudjEuU2lkZWJhclN0YXRlIkEKFlJlb3JkZXJTaWRlYmFyUmVzcG9uc2USJwoHc2lkZWJhchgBIAEoCzIWLmNsYXJhLnYxLlNpZGViYXJTdGF0ZSJKCh9Nb3ZlU2lkZWJhckNvbnZlcnNhdGlvblJlc3BvbnNlEicKB3NpZGViYXIYASABKAsyFi5jbGFyYS52MS5TaWRlYmFyU3RhdGVCK1opY2xhcmEtY2xvdWQvaW50ZXJuYWwvcnBjL2NsYXJhL3YxO2NsYXJhdjFiBnByb3RvMw", [file_clara_v1_knowledge_spaces]);
 
 /**
- * 一套主题颜色、字号和对比度设置。
+ * Theme colors, font sizes, and contrast settings.
  *
  * @generated from message clara.v1.AppearanceProfile
  */
 export type AppearanceProfile = Message<"clara.v1.AppearanceProfile"> & {
   /**
-   * 基础主题，可取 clara、neutral 或 paper。
+   * Base theme, one of clara, neutral, or paper.
    *
    * @generated from field: string preset = 1;
    */
   preset: string;
 
   /**
-   * 强调色。可用 gray、blue、yellow、pink、lime、purple 或十六进制 RGB 颜色。
+   * Accent color, one of gray, blue, yellow, pink, lime, purple, or a hexadecimal RGB value.
    *
    * @generated from field: string accent = 2;
    */
   accent: string;
 
   /**
-   * 浅色背景，使用十六进制 RGB 颜色。为空时沿用主题。
+   * Light background as a hexadecimal RGB color. Empty uses the theme value.
    *
    * @generated from field: string light_background = 3;
    */
   lightBackground: string;
 
   /**
-   * 浅色前景，使用十六进制 RGB 颜色。为空时沿用主题。
+   * Light foreground as a hexadecimal RGB color. Empty uses the theme value.
    *
    * @generated from field: string light_foreground = 4;
    */
   lightForeground: string;
 
   /**
-   * 深色背景，使用十六进制 RGB 颜色。为空时沿用主题。
+   * Dark background as a hexadecimal RGB color. Empty uses the theme value.
    *
    * @generated from field: string dark_background = 5;
    */
   darkBackground: string;
 
   /**
-   * 深色前景，使用十六进制 RGB 颜色。为空时沿用主题。
+   * Dark foreground as a hexadecimal RGB color. Empty uses the theme value.
    *
    * @generated from field: string dark_foreground = 6;
    */
   darkForeground: string;
 
   /**
-   * 界面字号，范围为 12 至 20 像素。
+   * UI font size, from 12 to 20 pixels.
    *
    * @generated from field: int32 interface_size = 7;
    */
   interfaceSize: number;
 
   /**
-   * 正文字号，范围为 12 至 24 像素。
+   * Content font size, from 12 to 24 pixels.
    *
    * @generated from field: int32 content_size = 8;
    */
   contentSize: number;
 
   /**
-   * 代码字号，范围为 10 至 20 像素。
+   * Code font size, from 10 to 20 pixels.
    *
    * @generated from field: int32 code_size = 9;
    */
   codeSize: number;
 
   /**
-   * 对比度，取 0 至 100 的整数。
+   * Contrast as an integer from 0 to 100.
    *
    * @generated from field: int32 contrast = 10;
    */
@@ -99,76 +99,76 @@ export const AppearanceProfileSchema: GenMessage<AppearanceProfile> = /*@__PURE_
   messageDesc(file_clara_v1_preferences, 0);
 
 /**
- * 当前账号的主题和消息显示偏好。
+ * Theme and message display preferences for the current account.
  *
  * @generated from message clara.v1.AppearanceSettings
  */
 export type AppearanceSettings = Message<"clara.v1.AppearanceSettings"> & {
   /**
-   * 明暗模式，可取 dark、light 或 system。
+   * Color mode, one of dark, light, or system.
    *
    * @generated from field: string mode = 1;
    */
   mode: string;
 
   /**
-   * 是否为深色和浅色模式分别应用设置。
+   * Whether to apply distinct settings for dark and light modes.
    *
    * @generated from field: bool separate_modes = 2;
    */
   separateModes: boolean;
 
   /**
-   * 共用主题配置。
+   * Shared theme settings.
    *
    * @generated from field: clara.v1.AppearanceProfile shared = 3;
    */
   shared?: AppearanceProfile | undefined;
 
   /**
-   * 浅色模式配置。
+   * Light mode settings.
    *
    * @generated from field: clara.v1.AppearanceProfile light = 4;
    */
   light?: AppearanceProfile | undefined;
 
   /**
-   * 深色模式配置。
+   * Dark mode settings.
    *
    * @generated from field: clara.v1.AppearanceProfile dark = 5;
    */
   dark?: AppearanceProfile | undefined;
 
   /**
-   * 动效减少策略，可取 system、on 或 off。
+   * Reduced-motion preference, one of system, on, or off.
    *
    * @generated from field: string reduced_motion = 6;
    */
   reducedMotion: string;
 
   /**
-   * 是否启用智能标点显示。
+   * Whether smart punctuation display is enabled.
    *
    * @generated from field: bool smart_punctuation = 7;
    */
   smartPunctuation: boolean;
 
   /**
-   * 是否使用全宽内容布局。
+   * Whether to use a full-width content layout.
    *
    * @generated from field: bool full_width = 8;
    */
   fullWidth: boolean;
 
   /**
-   * 差异显示样式，可取 color 或 sign。
+   * Diff style, either color or sign.
    *
    * @generated from field: string diff_style = 9;
    */
   diffStyle: string;
 
   /**
-   * 是否已经初始化分别设置的深浅色主题。
+   * Whether separate light and dark theme settings have been initialized.
    *
    * @generated from field: bool separate_initialized = 10;
    */
@@ -183,55 +183,55 @@ export const AppearanceSettingsSchema: GenMessage<AppearanceSettings> = /*@__PUR
   messageDesc(file_clara_v1_preferences, 1);
 
 /**
- * 当前账号的侧栏显示和排序偏好。
+ * Sidebar display and ordering preferences for the current account.
  *
  * @generated from message clara.v1.SidebarSettings
  */
 export type SidebarSettings = Message<"clara.v1.SidebarSettings"> & {
   /**
-   * 排序方式，可取 updated 或 manual。
+   * Sort order, either updated or manual.
    *
    * @generated from field: string sort = 1;
    */
   sort: string;
 
   /**
-   * 是否显示置顶会话。
+   * Whether pinned conversations are shown.
    *
    * @generated from field: bool show_pinned = 2;
    */
   showPinned: boolean;
 
   /**
-   * 是否显示分组。
+   * Whether sidebar groups are shown.
    *
    * @generated from field: bool show_groups = 3;
    */
   showGroups: boolean;
 
   /**
-   * 是否显示没有会话的分组。
+   * Whether groups without conversations are shown.
    *
    * @generated from field: bool show_empty_groups = 4;
    */
   showEmptyGroups: boolean;
 
   /**
-   * 是否已初始化手动排序。
+   * Whether manual ordering has been initialized.
    *
    * @generated from field: bool manual_initialized = 5;
    */
   manualInitialized: boolean;
 
   /**
-   * 兼容旧版本的项目会话隐藏标记。
+   * Legacy flag for hiding project conversations.
    *
    * @generated from field: bool hide_project_chats = 6;
    */
   hideProjectChats: boolean;
 
   /**
-   * 会话类型筛选，可取 all、ordinary 或 project。空字符串表示未设置。
+   * Conversation type filter, one of all, ordinary, or project. Empty leaves it unset.
    *
    * @generated from field: string chat_type = 7;
    */
@@ -246,13 +246,13 @@ export const SidebarSettingsSchema: GenMessage<SidebarSettings> = /*@__PURE__*/
   messageDesc(file_clara_v1_preferences, 2);
 
 /**
- * 当前账号的消息编辑器偏好。
+ * Message composer preferences for the current account.
  *
  * @generated from message clara.v1.ComposerSettings
  */
 export type ComposerSettings = Message<"clara.v1.ComposerSettings"> & {
   /**
-   * 在执行期间发送后续消息的默认方式，可取 steer 或 queue。
+   * Default mode when sending a follow-up during execution, either steer or queue.
    *
    * @generated from field: string followup_mode = 1;
    */
@@ -267,20 +267,20 @@ export const ComposerSettingsSchema: GenMessage<ComposerSettings> = /*@__PURE__*
   messageDesc(file_clara_v1_preferences, 3);
 
 /**
- * 按版本替换消息编辑器偏好。
+ * Replaces composer preferences using the current version.
  *
  * @generated from message clara.v1.UpdateComposerSettingsRequest
  */
 export type UpdateComposerSettingsRequest = Message<"clara.v1.UpdateComposerSettingsRequest"> & {
   /**
-   * 要保存的消息编辑器设置。
+   * Composer preferences to save.
    *
    * @generated from field: clara.v1.ComposerSettings composer = 1;
    */
   composer?: ComposerSettings | undefined;
 
   /**
-   * 读取到的编辑器设置版本。版本不匹配时返回 ABORTED。
+   * Composer preference version read by the client. A mismatch returns ABORTED.
    *
    * @generated from field: int64 version = 2;
    */
@@ -295,13 +295,13 @@ export const UpdateComposerSettingsRequestSchema: GenMessage<UpdateComposerSetti
   messageDesc(file_clara_v1_preferences, 4);
 
 /**
- * 编辑器设置保存后的账号偏好。
+ * Account preferences after saving composer settings.
  *
  * @generated from message clara.v1.UpdateComposerSettingsResponse
  */
 export type UpdateComposerSettingsResponse = Message<"clara.v1.UpdateComposerSettingsResponse"> & {
   /**
-   * 保存后的偏好和版本。
+   * Saved preferences and version.
    *
    * @generated from field: clara.v1.Preferences preferences = 1;
    */
@@ -316,7 +316,7 @@ export const UpdateComposerSettingsResponseSchema: GenMessage<UpdateComposerSett
   messageDesc(file_clara_v1_preferences, 5);
 
 /**
- * 读取当前账号偏好。
+ * Gets the current account's preferences.
  *
  * @generated from message clara.v1.GetPreferencesRequest
  */
@@ -331,55 +331,55 @@ export const GetPreferencesRequestSchema: GenMessage<GetPreferencesRequest> = /*
   messageDesc(file_clara_v1_preferences, 6);
 
 /**
- * 当前账号各类偏好及其独立的变更版本。
+ * Current account preferences and their independent versions.
  *
  * @generated from message clara.v1.Preferences
  */
 export type Preferences = Message<"clara.v1.Preferences"> & {
   /**
-   * 已保存的外观设置。未保存时省略。
+   * Saved appearance settings, omitted if never saved.
    *
    * @generated from field: clara.v1.AppearanceSettings appearance = 1;
    */
   appearance?: AppearanceSettings | undefined;
 
   /**
-   * 已保存的侧栏设置。未保存时省略。
+   * Saved sidebar settings, omitted if never saved.
    *
    * @generated from field: clara.v1.SidebarSettings sidebar = 2;
    */
   sidebar?: SidebarSettings | undefined;
 
   /**
-   * 外观设置当前版本。
+   * Current appearance settings version.
    *
    * @generated from field: int64 appearance_version = 3;
    */
   appearanceVersion: bigint;
 
   /**
-   * 侧栏设置当前版本。
+   * Current sidebar settings version.
    *
    * @generated from field: int64 sidebar_version = 4;
    */
   sidebarVersion: bigint;
 
   /**
-   * 已保存的消息编辑器设置。未保存时省略。
+   * Saved composer settings, omitted if never saved.
    *
    * @generated from field: clara.v1.ComposerSettings composer = 5;
    */
   composer?: ComposerSettings | undefined;
 
   /**
-   * 消息编辑器设置当前版本。
+   * Current composer settings version.
    *
    * @generated from field: int64 composer_version = 6;
    */
   composerVersion: bigint;
 
   /**
-   * 上次确认删除对话时是否选择同时删除文件。
+   * Whether files were included the last time conversation deletion was confirmed.
    *
    * @generated from field: bool delete_conversation_files = 7;
    */
@@ -394,20 +394,20 @@ export const PreferencesSchema: GenMessage<Preferences> = /*@__PURE__*/
   messageDesc(file_clara_v1_preferences, 7);
 
 /**
- * 按版本替换外观设置。
+ * Replaces appearance settings using the current version.
  *
  * @generated from message clara.v1.UpdateAppearanceRequest
  */
 export type UpdateAppearanceRequest = Message<"clara.v1.UpdateAppearanceRequest"> & {
   /**
-   * 完整的外观设置，包含共用、浅色和深色配置。
+   * Complete appearance settings, including shared, light, and dark configurations.
    *
    * @generated from field: clara.v1.AppearanceSettings appearance = 1;
    */
   appearance?: AppearanceSettings | undefined;
 
   /**
-   * 读取到的外观设置版本。版本不匹配时返回 ABORTED。
+   * Appearance settings version read by the client. A mismatch returns ABORTED.
    *
    * @generated from field: int64 version = 2;
    */
@@ -422,20 +422,20 @@ export const UpdateAppearanceRequestSchema: GenMessage<UpdateAppearanceRequest> 
   messageDesc(file_clara_v1_preferences, 8);
 
 /**
- * 按版本替换侧栏显示偏好。
+ * Replaces sidebar display settings using the current version.
  *
  * @generated from message clara.v1.UpdateSidebarSettingsRequest
  */
 export type UpdateSidebarSettingsRequest = Message<"clara.v1.UpdateSidebarSettingsRequest"> & {
   /**
-   * 要保存的侧栏设置。
+   * Sidebar settings to save.
    *
    * @generated from field: clara.v1.SidebarSettings sidebar = 1;
    */
   sidebar?: SidebarSettings | undefined;
 
   /**
-   * 读取到的侧栏设置版本。版本不匹配时返回 ABORTED。
+   * Sidebar settings version read by the client. A mismatch returns ABORTED.
    *
    * @generated from field: int64 version = 2;
    */
@@ -450,48 +450,48 @@ export const UpdateSidebarSettingsRequestSchema: GenMessage<UpdateSidebarSetting
   messageDesc(file_clara_v1_preferences, 9);
 
 /**
- * 用于组织会话和配置项目工作空间的侧栏分组。
+ * Sidebar group for organizing conversations and configuring a project workspace.
  *
  * @generated from message clara.v1.SidebarGroup
  */
 export type SidebarGroup = Message<"clara.v1.SidebarGroup"> & {
   /**
-   * 分组 ID。创建分组时留空。
+   * Group ID. Leave empty when creating a group.
    *
    * @generated from field: string id = 1;
    */
   id: string;
 
   /**
-   * 分组标题，去除首尾空白后不能为空，最多 80 个 Unicode 字符。
+   * Group title, up to 80 Unicode characters. It must be nonempty after trimming whitespace.
    *
    * @generated from field: string title = 2;
    */
   title: string;
 
   /**
-   * 分组是否折叠。
+   * Whether the group is collapsed.
    *
    * @generated from field: bool collapsed = 3;
    */
   collapsed: boolean;
 
   /**
-   * 分组图标。更新时省略则保留原值。
+   * Group icon. Omit on update to preserve the current value.
    *
    * @generated from field: optional string icon = 4;
    */
   icon?: string | undefined;
 
   /**
-   * 十六进制 RGB 分组颜色。省略时保留原值，空字符串清除颜色。
+   * Group color as hexadecimal RGB. Omit to keep the current value, or supply an empty string to clear it.
    *
    * @generated from field: optional string color = 5;
    */
   color?: string | undefined;
 
   /**
-   * 已弃用的项目记忆模式字段。
+   * Deprecated project memory mode.
    *
    * @generated from field: optional string memory_mode = 6 [deprecated = true];
    * @deprecated
@@ -499,7 +499,7 @@ export type SidebarGroup = Message<"clara.v1.SidebarGroup"> & {
   memoryMode?: string | undefined;
 
   /**
-   * 已弃用的内联项目指令字段。项目指令由工作空间文件保存。
+   * Deprecated inline project instructions. Project instructions are stored in a workspace file.
    *
    * @generated from field: optional string instructions = 7 [deprecated = true];
    * @deprecated
@@ -507,28 +507,28 @@ export type SidebarGroup = Message<"clara.v1.SidebarGroup"> & {
   instructions?: string | undefined;
 
   /**
-   * 分组是否置顶。更新时省略则保留原值。
+   * Whether the group is pinned. Omit on update to preserve the current value.
    *
    * @generated from field: optional bool pinned = 8;
    */
   pinned?: boolean | undefined;
 
   /**
-   * 更新时省略则保留项目关联的空间。传空列表则清除。
+   * Omit on update to keep the project's associated spaces, or send an empty list to clear them.
    *
    * @generated from field: clara.v1.ProjectKnowledgeSources knowledge_sources = 10;
    */
   knowledgeSources?: ProjectKnowledgeSources | undefined;
 
   /**
-   * 项目工作目录的文件条目 ID。更新时省略则保留原值。
+   * File entry ID of the project working directory. Omit on update to keep the current value.
    *
    * @generated from field: optional string folder_entry_id = 11;
    */
   folderEntryId?: string | undefined;
 
   /**
-   * 项目工作目录在「文件」中的路径。由服务端填写。
+   * Path of the project working directory in Files, supplied by the server.
    *
    * @generated from field: string folder_path = 12;
    */
@@ -543,7 +543,7 @@ export const SidebarGroupSchema: GenMessage<SidebarGroup> = /*@__PURE__*/
   messageDesc(file_clara_v1_preferences, 10);
 
 /**
- * 读取当前账号的分组状态。
+ * Reads sidebar group state for the current account.
  *
  * @generated from message clara.v1.GetSidebarRequest
  */
@@ -558,20 +558,20 @@ export const GetSidebarRequestSchema: GenMessage<GetSidebarRequest> = /*@__PURE_
   messageDesc(file_clara_v1_preferences, 11);
 
 /**
- * 账号的有序侧栏分组及其更新版本。
+ * Ordered account sidebar groups and their version.
  *
  * @generated from message clara.v1.SidebarState
  */
 export type SidebarState = Message<"clara.v1.SidebarState"> & {
   /**
-   * 当前排列顺序的分组列表。
+   * Groups in their current order.
    *
    * @generated from field: repeated clara.v1.SidebarGroup groups = 1;
    */
   groups: SidebarGroup[];
 
   /**
-   * 侧栏分组与排序的当前版本。
+   * Current version of sidebar groups and ordering.
    *
    * @generated from field: int64 version = 2;
    */
@@ -586,20 +586,20 @@ export const SidebarStateSchema: GenMessage<SidebarState> = /*@__PURE__*/
   messageDesc(file_clara_v1_preferences, 12);
 
 /**
- * 按版本创建或更新侧栏分组。
+ * Creates or updates a sidebar group using the current version.
  *
  * @generated from message clara.v1.PutSidebarGroupRequest
  */
 export type PutSidebarGroupRequest = Message<"clara.v1.PutSidebarGroupRequest"> & {
   /**
-   * 要保存的分组资料。
+   * Group details to save.
    *
    * @generated from field: clara.v1.SidebarGroup group = 1;
    */
   group?: SidebarGroup | undefined;
 
   /**
-   * 读取到的分组版本。版本不匹配时返回 ABORTED。
+   * Sidebar group version read by the client. A mismatch returns ABORTED.
    *
    * @generated from field: int64 version = 2;
    */
@@ -614,20 +614,20 @@ export const PutSidebarGroupRequestSchema: GenMessage<PutSidebarGroupRequest> = 
   messageDesc(file_clara_v1_preferences, 13);
 
 /**
- * 按版本删除侧栏分组。
+ * Deletes a sidebar group using the current version.
  *
  * @generated from message clara.v1.DeleteSidebarGroupRequest
  */
 export type DeleteSidebarGroupRequest = Message<"clara.v1.DeleteSidebarGroupRequest"> & {
   /**
-   * 要删除的分组 ID。
+   * Group ID to delete.
    *
    * @generated from field: string id = 1;
    */
   id: string;
 
   /**
-   * 读取到的分组版本。版本不匹配时返回 ABORTED。
+   * Sidebar group version read by the client. A mismatch returns ABORTED.
    *
    * @generated from field: int64 version = 2;
    */
@@ -642,27 +642,27 @@ export const DeleteSidebarGroupRequestSchema: GenMessage<DeleteSidebarGroupReque
   messageDesc(file_clara_v1_preferences, 14);
 
 /**
- * 按版本保存侧栏中的分组及会话顺序。
+ * Saves the order of sidebar groups and conversations using the current version.
  *
  * @generated from message clara.v1.ReorderSidebarRequest
  */
 export type ReorderSidebarRequest = Message<"clara.v1.ReorderSidebarRequest"> & {
   /**
-   * 按所需顺序排列的分组 ID。
+   * Group IDs in the desired order.
    *
    * @generated from field: repeated string group_ids = 1;
    */
   groupIds: string[];
 
   /**
-   * 按所需顺序排列的会话 ID。
+   * Conversation IDs in the desired order.
    *
    * @generated from field: repeated string conversation_ids = 2;
    */
   conversationIds: string[];
 
   /**
-   * 读取到的分组版本。版本不匹配时返回 ABORTED。
+   * Sidebar group version read by the client. A mismatch returns ABORTED.
    *
    * @generated from field: int64 version = 3;
    */
@@ -677,34 +677,34 @@ export const ReorderSidebarRequestSchema: GenMessage<ReorderSidebarRequest> = /*
   messageDesc(file_clara_v1_preferences, 15);
 
 /**
- * 按版本将普通会话移动到指定分组。
+ * Moves an ordinary conversation to a group using the current version.
  *
  * @generated from message clara.v1.MoveSidebarConversationRequest
  */
 export type MoveSidebarConversationRequest = Message<"clara.v1.MoveSidebarConversationRequest"> & {
   /**
-   * 要移动的会话 ID。
+   * Conversation ID to move.
    *
    * @generated from field: string id = 1;
    */
   id: string;
 
   /**
-   * 目标分组 ID。空字符串表示移出当前分组。
+   * Destination group ID. An empty string leaves the conversation ungrouped.
    *
    * @generated from field: string group_id = 2;
    */
   groupId: string;
 
   /**
-   * 读取到的分组版本。版本不匹配时返回 ABORTED。
+   * Sidebar group version read by the client. A mismatch returns ABORTED.
    *
    * @generated from field: int64 version = 3;
    */
   version: bigint;
 
   /**
-   * 可选的目标列表顺序。提供非空列表时必须包含被移动的会话。
+   * Optional order of the destination list. A nonempty list must include the moved conversation.
    *
    * @generated from field: repeated string conversation_ids = 4;
    */
@@ -719,13 +719,13 @@ export const MoveSidebarConversationRequestSchema: GenMessage<MoveSidebarConvers
   messageDesc(file_clara_v1_preferences, 16);
 
 /**
- * 当前账号的已保存偏好及各自版本。
+ * Saved preferences for the current account and their respective versions.
  *
  * @generated from message clara.v1.GetPreferencesResponse
  */
 export type GetPreferencesResponse = Message<"clara.v1.GetPreferencesResponse"> & {
   /**
-   * 当前账号偏好。
+   * Current account preferences.
    *
    * @generated from field: clara.v1.Preferences preferences = 1;
    */
@@ -740,13 +740,13 @@ export const GetPreferencesResponseSchema: GenMessage<GetPreferencesResponse> = 
   messageDesc(file_clara_v1_preferences, 17);
 
 /**
- * 保存外观设置后的状态。
+ * State after saving appearance settings.
  *
  * @generated from message clara.v1.UpdateAppearanceResponse
  */
 export type UpdateAppearanceResponse = Message<"clara.v1.UpdateAppearanceResponse"> & {
   /**
-   * 保存后的偏好和版本。
+   * Saved preferences and version.
    *
    * @generated from field: clara.v1.Preferences preferences = 1;
    */
@@ -761,13 +761,13 @@ export const UpdateAppearanceResponseSchema: GenMessage<UpdateAppearanceResponse
   messageDesc(file_clara_v1_preferences, 18);
 
 /**
- * 保存侧栏设置后的状态。
+ * State after saving sidebar settings.
  *
  * @generated from message clara.v1.UpdateSidebarSettingsResponse
  */
 export type UpdateSidebarSettingsResponse = Message<"clara.v1.UpdateSidebarSettingsResponse"> & {
   /**
-   * 保存后的偏好和版本。
+   * Saved preferences and version.
    *
    * @generated from field: clara.v1.Preferences preferences = 1;
    */
@@ -782,13 +782,13 @@ export const UpdateSidebarSettingsResponseSchema: GenMessage<UpdateSidebarSettin
   messageDesc(file_clara_v1_preferences, 19);
 
 /**
- * 当前账号的侧栏分组状态。
+ * Sidebar group state for the current account.
  *
  * @generated from message clara.v1.GetSidebarResponse
  */
 export type GetSidebarResponse = Message<"clara.v1.GetSidebarResponse"> & {
   /**
-   * 当前分组及版本。
+   * Current groups and their version.
    *
    * @generated from field: clara.v1.SidebarState sidebar = 1;
    */
@@ -803,13 +803,13 @@ export const GetSidebarResponseSchema: GenMessage<GetSidebarResponse> = /*@__PUR
   messageDesc(file_clara_v1_preferences, 20);
 
 /**
- * 创建或更新分组后的状态。
+ * State after creating or updating a group.
  *
  * @generated from message clara.v1.PutSidebarGroupResponse
  */
 export type PutSidebarGroupResponse = Message<"clara.v1.PutSidebarGroupResponse"> & {
   /**
-   * 保存后的分组及版本。
+   * Saved groups and their version.
    *
    * @generated from field: clara.v1.SidebarState sidebar = 1;
    */
@@ -824,13 +824,13 @@ export const PutSidebarGroupResponseSchema: GenMessage<PutSidebarGroupResponse> 
   messageDesc(file_clara_v1_preferences, 21);
 
 /**
- * 删除分组后的状态。
+ * State after deleting a group.
  *
  * @generated from message clara.v1.DeleteSidebarGroupResponse
  */
 export type DeleteSidebarGroupResponse = Message<"clara.v1.DeleteSidebarGroupResponse"> & {
   /**
-   * 剩余分组及更新后的版本。
+   * Remaining groups and their updated version.
    *
    * @generated from field: clara.v1.SidebarState sidebar = 1;
    */
@@ -845,13 +845,13 @@ export const DeleteSidebarGroupResponseSchema: GenMessage<DeleteSidebarGroupResp
   messageDesc(file_clara_v1_preferences, 22);
 
 /**
- * 保存侧栏顺序后的状态。
+ * State after saving sidebar order.
  *
  * @generated from message clara.v1.ReorderSidebarResponse
  */
 export type ReorderSidebarResponse = Message<"clara.v1.ReorderSidebarResponse"> & {
   /**
-   * 更新后的分组及版本。
+   * Updated groups and their version.
    *
    * @generated from field: clara.v1.SidebarState sidebar = 1;
    */
@@ -866,13 +866,13 @@ export const ReorderSidebarResponseSchema: GenMessage<ReorderSidebarResponse> = 
   messageDesc(file_clara_v1_preferences, 23);
 
 /**
- * 移动会话后的分组状态。
+ * Group state after moving a conversation.
  *
  * @generated from message clara.v1.MoveSidebarConversationResponse
  */
 export type MoveSidebarConversationResponse = Message<"clara.v1.MoveSidebarConversationResponse"> & {
   /**
-   * 更新后的分组及版本。
+   * Updated groups and their version.
    *
    * @generated from field: clara.v1.SidebarState sidebar = 1;
    */

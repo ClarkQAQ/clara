@@ -17,6 +17,7 @@ import (
 	"clara-cloud/ent/emailchange"
 	"clara-cloud/ent/emailchangenotice"
 	"clara-cloud/ent/session"
+	"clara-cloud/internal/apperror"
 	"clara-cloud/internal/audit"
 	"clara-cloud/internal/config"
 )
@@ -30,11 +31,11 @@ const (
 )
 
 var (
-	ErrEmailChangeUnavailable = errors.New("站点尚未配置邮箱换绑")
-	ErrEmailChangeCooldown    = errors.New("请等 60 秒再发送验证码")
-	ErrEmailChangeCode        = errors.New("验证码无效、已过期或已达到尝试上限")
-	ErrEmailChangeAddress     = errors.New("请输入与当前邮箱不同的有效邮箱")
-	ErrEmailChangeDelivery    = errors.New("邮件暂时无法发送，请稍后重试")
+	ErrEmailChangeUnavailable = apperror.New("email_change_unavailable", "Email address changes are not configured")
+	ErrEmailChangeCooldown    = apperror.New("email_change_cooldown", "Wait 60 seconds before requesting another verification code")
+	ErrEmailChangeCode        = apperror.New("email_change_code_invalid", "The verification code is invalid, has expired, or has exceeded the attempt limit")
+	ErrEmailChangeAddress     = apperror.New("email_change_address_invalid", "Enter a valid email address different from the current address")
+	ErrEmailChangeDelivery    = apperror.New("email_change_delivery_failed", "Email delivery is temporarily unavailable. Try again later")
 )
 
 type EmailChanges struct {
@@ -121,8 +122,8 @@ func (e *EmailChanges) Begin(ctx context.Context, authorization, newEmail string
 	if err != nil {
 		return EmailChangeInfo{}, err
 	}
-	body := "你的 Clara 邮箱换绑验证码为 " + code + "。验证码在 10 分钟内有效。\r\n\r\n如果你没有发起此请求，可以忽略这封邮件。\r\n"
-	if err := e.send(ctx, newEmail, "Clara 邮箱换绑验证码", body); err != nil {
+	body := "Your Clara email change verification code is " + code + ". The code is valid for 10 minutes.\r\n\r\nIf you did not request this change, you can ignore this email.\r\n"
+	if err := e.send(ctx, newEmail, "Clara email change verification code", body); err != nil {
 		return EmailChangeInfo{}, ErrEmailChangeDelivery
 	}
 	err = e.auth.DB.Write(ctx, func(tx *ent.Tx) error {
@@ -233,8 +234,8 @@ func (e *EmailChanges) DeliverNotifications(ctx context.Context) error {
 		if claimed == 0 {
 			continue
 		}
-		body := "你的 Clara 账号邮箱已变更。\r\n\r\n如果这不是你的操作，请联系站点管理员。\r\n"
-		if err := e.send(ctx, row.OldEmail, "Clara 账号邮箱已变更", body); err != nil {
+		body := "The email address on your Clara account has changed.\r\n\r\nContact the site administrator if you did not make this change.\r\n"
+		if err := e.send(ctx, row.OldEmail, "Clara account email address changed", body); err != nil {
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}

@@ -1,8 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { Code, ConnectError } from '@connectrpc/connect'
 import { api } from './api'
 import { Dialog } from './dialog'
-import { errorMessage } from './errors'
+import { DisplayError, errorMessage, errorReason } from './errors'
 import { assertPasskey, openOIDC, passkeyError, registerPasskey, supportsPasskeys, type SecurityTask } from './account-security-auth'
 import type { Account } from './rpc/clara/v1/accounts_pb'
 import type { BeginEmailChangeResponse, GetAccountSecurityResponse } from './rpc/clara/v1/account_security_pb'
@@ -20,7 +19,7 @@ function useSecurityRequest(expired?: () => void) {
     try {
       await action()
     } catch (reason) {
-      if (expired && reason instanceof ConnectError && reason.code === Code.FailedPrecondition && reason.rawMessage === '请重新验证身份') {
+      if (expired && errorReason(reason) === 'security_verification_required') {
         expired()
       } else {
         setError(passkeyError(reason) ?? (errorMessage(reason) || '操作已取消，请重试'))
@@ -146,7 +145,7 @@ export function SecurityTaskDialog({account, security, task, close, complete, re
       primary={verification ? '确认更换' : '发送验证码'} submit={async data => {
         if (!verification) return sendCode()
         const result = await api.confirmEmailChange({id: verification.id, code: String(data.get('code')).trim()})
-        if (!result.account) throw new Error('无法读取更新后的账号')
+        if (!result.account) throw new DisplayError('无法读取更新后的账号')
         complete('邮箱已更新', result.account)
       }}>
       {verification ? <>

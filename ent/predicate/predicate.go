@@ -57,6 +57,12 @@ type Blob func(*sql.Selector)
 // BlobTransfer is the predicate function for blobtransfer builders.
 type BlobTransfer func(*sql.Selector)
 
+// CalendarEntry is the predicate function for calendarentry builders.
+type CalendarEntry func(*sql.Selector)
+
+// CalendarOperation is the predicate function for calendaroperation builders.
+type CalendarOperation func(*sql.Selector)
+
 // ChannelBinding is the predicate function for channelbinding builders.
 type ChannelBinding func(*sql.Selector)
 

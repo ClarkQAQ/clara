@@ -48,9 +48,9 @@ func (s *Server) UpdateAccountBilling(ctx context.Context, req *connect.Request[
 	input := req.Msg
 	var duration time.Duration
 	if input.Duration != "" {
-		duration, err = parseRuntimeDuration(input.Duration, "订阅有效时长")
+		duration, err = parseRuntimeDuration(input.Duration, "subscription_duration")
 		if err != nil {
-			return nil, connect.NewError(connect.CodeInvalidArgument, err)
+			return nil, connectError(connect.CodeInvalidArgument, err)
 		}
 	}
 	overview, err := s.billingService().UpdateAccount(ctx, actor, input.AccountId, billing.AccountUpdate{
@@ -145,9 +145,9 @@ func asAdminBillingOverview(value billing.Overview) *v1.AdminBillingOverview {
 func (s *Server) billingError(ctx context.Context, err error) error {
 	switch {
 	case errors.Is(err, billing.ErrInvalid):
-		return connect.NewError(connect.CodeInvalidArgument, err)
+		return connectError(connect.CodeInvalidArgument, err)
 	case errors.Is(err, billing.ErrConflict), errors.Is(err, billing.ErrSubscription), errors.Is(err, billing.ErrCurrency):
-		return connect.NewError(connect.CodeFailedPrecondition, err)
+		return connectError(connect.CodeFailedPrecondition, err)
 	default:
 		return s.rpcError(ctx, err)
 	}

@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"clara-cloud/internal/apperror"
 	"clara-cloud/internal/blob"
 	"clara-cloud/internal/config"
 	"clara-cloud/internal/testutil"
@@ -24,7 +25,7 @@ import (
 func TestTransferUploadRelayPlan(t *testing.T) {
 	fixture := testLibrary(t, 0)
 	const route = "/api/transfers/uploads"
-	const name = "/nested/中文 + 文件.txt"
+	const name = "/nested/\u4e2d\u6587 + \u6587\u4ef6.txt"
 	request := []byte(fmt.Sprintf(`{"target":{"kind":"file","path":%q},"size":7}`, name))
 	fixture.request(t, "", http.MethodPost, route, request, http.StatusUnauthorized)
 	response := fixture.request(t, "one", http.MethodPost, route, request, http.StatusOK)
@@ -45,7 +46,10 @@ func TestTransferUploadRelayPlan(t *testing.T) {
 	fixture.request(t, "two", http.MethodGet, plan.URL, nil, http.StatusNotFound)
 	fixture.request(t, "one", http.MethodPost, route, []byte(`{"target":{"kind":"file","path":"/missing-size"}}`), http.StatusBadRequest)
 	fixture.request(t, "one", http.MethodPost, route, []byte(`{"target":{"kind":"file","path":"/oversize"},"size":1048577}`), http.StatusRequestEntityTooLarge)
-	fixture.request(t, "one", http.MethodPost, route, []byte(`{"target":{"kind":"index","path":"/file.md"},"size":1,"overwrite":true}`), http.StatusPreconditionRequired)
+	missingRevision := fixture.request(t, "one", http.MethodPost, route, []byte(`{"target":{"kind":"index","path":"/file.md"},"size":1,"overwrite":true}`), http.StatusPreconditionRequired)
+	if reason := missingRevision.Header().Get(apperror.HTTPCodeHeader); reason != "document_revision_required" {
+		t.Fatalf("unexpected missing revision reason %q", reason)
+	}
 }
 
 func TestTransferUploadRelayInstructions(t *testing.T) {
@@ -88,24 +92,24 @@ func TestTransferUploadRelayInstructions(t *testing.T) {
 	fixture.request(t, "", http.MethodGet, residentRoute, nil, http.StatusUnauthorized)
 	conversationEmpty := read("one", "instructions", "")
 	residentEmpty := read("one", "resident_instructions", "")
-	save("instructions", conversationRoute, conversationEmpty, "对话规则", http.StatusNoContent)
-	residentRevision := save("resident_instructions", residentRoute, residentEmpty, "Clara 规则", http.StatusNoContent)
-	save("instructions", conversationRoute, conversationEmpty, "过期草稿", http.StatusPreconditionFailed)
-	save("resident_instructions", residentRoute, residentEmpty, "过期草稿", http.StatusPreconditionFailed)
-	if current := read("one", "resident_instructions", "Clara 规则"); current != residentRevision {
+	save("instructions", conversationRoute, conversationEmpty, "\u5bf9\u8bdd\u89c4\u5219", http.StatusNoContent)
+	residentRevision := save("resident_instructions", residentRoute, residentEmpty, "Clara \u89c4\u5219", http.StatusNoContent)
+	save("instructions", conversationRoute, conversationEmpty, "\u8fc7\u671f\u8349\u7a3f", http.StatusPreconditionFailed)
+	save("resident_instructions", residentRoute, residentEmpty, "\u8fc7\u671f\u8349\u7a3f", http.StatusPreconditionFailed)
+	if current := read("one", "resident_instructions", "Clara \u89c4\u5219"); current != residentRevision {
 		t.Fatalf("resident read revision = %s, want %s", current, residentRevision)
 	}
 	read("two", "resident_instructions", "")
 	read("two", "instructions", "")
 	save("resident_instructions", residentRoute, residentRevision, "", http.StatusNoContent)
 	read("one", "resident_instructions", "")
-	read("one", "instructions", "对话规则")
+	read("one", "instructions", "\u5bf9\u8bdd\u89c4\u5219")
 }
 
 func TestTransferUploadRelaySkillArchive(t *testing.T) {
 	fixture := testLibrary(t, 0)
 	const route = "/api/transfers/uploads"
-	archive := fixtureZip(t, archiveFile{"sample/SKILL.md", "说明", 0}, archiveFile{"sample/empty.txt", "", 0})
+	archive := fixtureZip(t, archiveFile{"sample/SKILL.md", "\u8bf4\u660e", 0}, archiveFile{"sample/empty.txt", "", 0})
 	request := []byte(fmt.Sprintf(`{"target":{"kind":"skills_zip","name":"sample.zip"},"size":%d}`, len(archive)))
 	response := fixture.request(t, "one", http.MethodPost, route, request, http.StatusOK)
 	var plan transferUploadPlan
@@ -118,7 +122,7 @@ func TestTransferUploadRelaySkillArchive(t *testing.T) {
 	fixture.request(t, "one", plan.Method, plan.URL, archive, http.StatusNoContent)
 	store := fixture.app.Blobs.Scope(blob.Skills)
 	content, err := store.Read(t.Context(), "one", "/sample/SKILL.md")
-	if err != nil || string(content) != "说明" {
+	if err != nil || string(content) != "\u8bf4\u660e" {
 		t.Fatalf("manifest = %q, %v", content, err)
 	}
 	entry, err := store.Stat(t.Context(), "one", "/sample/empty.txt")
@@ -290,7 +294,10 @@ func TestTransferUploadPresignedCompletion(t *testing.T) {
 		stage(t, editing, updated, http.StatusOK)
 		stage(t, competing, stale, http.StatusOK)
 		newETag := fixture.request(t, "one", http.MethodPost, route+"/"+editing.UploadID+"/complete", nil, http.StatusNoContent).Header().Get("ETag")
-		fixture.request(t, "one", http.MethodPost, route+"/"+competing.UploadID+"/complete", nil, http.StatusPreconditionFailed)
+		conflict := fixture.request(t, "one", http.MethodPost, route+"/"+competing.UploadID+"/complete", nil, http.StatusPreconditionFailed)
+		if reason := conflict.Header().Get(apperror.HTTPCodeHeader); reason != "document_conflict" {
+			t.Fatalf("unexpected upload conflict reason %q", reason)
+		}
 		if got := fixture.request(t, "one", http.MethodGet, "/api/files?path=/report.txt", nil, http.StatusOK); got.Header().Get("ETag") != newETag || newETag == wantETag || got.Body.String() != updated {
 			t.Fatalf("conditional upload persisted %q with headers %v, expected %q with %q", got.Body.String(), got.Header(), updated, newETag)
 		}

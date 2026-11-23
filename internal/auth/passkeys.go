@@ -16,6 +16,7 @@ import (
 
 	"clara-cloud/ent"
 	"clara-cloud/ent/passkey"
+	"clara-cloud/internal/apperror"
 	"clara-cloud/internal/audit"
 	"clara-cloud/internal/config"
 	"clara-cloud/internal/secret"
@@ -26,13 +27,13 @@ import (
 )
 
 var (
-	ErrPasskeysUnavailable = errors.New("通行密钥不可用")
-	ErrPasskeyName         = errors.New("通行密钥名称须为 1 至 80 个字符")
-	ErrPasskeyChallenge    = errors.New("通行密钥验证已失效，请重试")
-	ErrPasskeyResponse     = errors.New("无法验证通行密钥，请重试")
-	ErrPasskeyLimit        = errors.New("已达到账号的通行密钥数量上限")
-	ErrPasskeyBusy         = errors.New("通行密钥验证请求过多，请稍后重试")
-	ErrPasskeyExists       = errors.New("此通行密钥已登记")
+	ErrPasskeysUnavailable = apperror.New("passkeys_unavailable", "Passkeys are unavailable")
+	ErrPasskeyName         = apperror.New("passkey_name_invalid", "The passkey name must contain 1 to 80 characters")
+	ErrPasskeyChallenge    = apperror.New("passkey_challenge_expired", "The passkey challenge has expired. Try again")
+	ErrPasskeyResponse     = apperror.New("passkey_response_invalid", "The passkey could not be verified. Try again")
+	ErrPasskeyLimit        = apperror.New("passkey_limit", "The account has reached its passkey limit")
+	ErrPasskeyBusy         = apperror.New("passkey_busy", "Too many passkey verification requests. Try again later")
+	ErrPasskeyExists       = apperror.New("passkey_exists", "This passkey is already registered")
 )
 
 const (

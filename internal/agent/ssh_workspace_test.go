@@ -171,7 +171,7 @@ func TestTopLevelAgentSSHWorkspace(t *testing.T) {
 	}
 	t.Run("image-view-in-plan", func(t *testing.T) {
 		ctx := t.Context()
-		const filename = "截图.png"
+		const filename = "\u622a\u56fe.png"
 		name := filepath.Join(remoteRoot, filename)
 		bitmap := image.NewNRGBA(image.Rect(0, 0, 6, 4))
 		bitmap.Set(0, 0, image.Black)

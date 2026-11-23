@@ -19,12 +19,12 @@ func TestAccountNodeMetaSearchAndRestore(t *testing.T) {
 	ctx := t.Context()
 	const root = "/documents"
 	for _, name := range []string{"first.md", "second.md"} {
-		body := []byte("---\ntype: Note\ntitle: 恢复手册\n---\n核验释压曲线。\n")
+		body := []byte("---\ntype: Note\ntitle: \u6062\u590d\u624b\u518c\n---\n\u6838\u9a8c\u91ca\u538b\u66f2\u7ebf\u3002\n")
 		if err := store.Write(ctx, "one", path.Join(root, name), body, 0600, true, false); err != nil {
 			t.Fatal(err)
 		}
 	}
-	entry, err := store.PatchMeta(ctx, "one", root, map[string]any{"description": "跨账号限定", "labels": map[string]any{"team": "infra"}}, 0)
+	entry, err := store.PatchMeta(ctx, "one", root, map[string]any{"description": "\u8de8\u8d26\u53f7\u9650\u5b9a", "labels": map[string]any{"team": "infra"}}, 0)
 	if err != nil || entry.ID == "" || entry.MetaRevision != 1 {
 		t.Fatalf("meta update = %+v, %v", entry, err)
 	}
@@ -37,7 +37,7 @@ func TestAccountNodeMetaSearchAndRestore(t *testing.T) {
 	roots := []SearchRoot{{Account: "one", Scope: Space, Path: root, Virtual: "/mnt/shared/" + entry.ID}}
 	search := func(cursor string) SearchPage {
 		t.Helper()
-		result, err := store.SearchNodes(ctx, "two", roots, "释压曲线", cursor, 1)
+		result, err := store.SearchNodes(ctx, "two", roots, "\u91ca\u538b\u66f2\u7ebf", cursor, 1)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -50,7 +50,7 @@ func TestAccountNodeMetaSearchAndRestore(t *testing.T) {
 		t.Fatal(err)
 	}
 	first := search("")
-	if len(first.Hits) != 1 || first.NextCursor == "" || first.Hits[0].Meta["title"] != "恢复手册" {
+	if len(first.Hits) != 1 || first.NextCursor == "" || first.Hits[0].Meta["title"] != "\u6062\u590d\u624b\u518c" {
 		t.Fatalf("first search page = %+v", first)
 	}
 	if next := search(first.NextCursor); len(next.Hits) != 1 || first.Hits[0].Path == next.Hits[0].Path || next.NextCursor != "" {
@@ -70,7 +70,7 @@ func TestAccountNodeMetaSearchAndRestore(t *testing.T) {
 		t.Fatal(err)
 	}
 	restored, err := store.SharedStat(ctx, "two", entry.ID, "/")
-	if err != nil || restored.ID != entry.ID || restored.Meta["description"] != "跨账号限定" || restored.MetaRevision != 1 {
+	if err != nil || restored.ID != entry.ID || restored.Meta["description"] != "\u8de8\u8d26\u53f7\u9650\u5b9a" || restored.MetaRevision != 1 {
 		t.Fatalf("restored node = %+v, %v", restored, err)
 	}
 	if err := store.RemoveMember(ctx, "one", entry.ID, "two"); err != nil {
@@ -278,9 +278,9 @@ func TestAccountStorageSearchScale(t *testing.T) {
 		if err := db.Write(ctx, func(tx *ent.Tx) error {
 			var nodes []*ent.FileCreate
 			for i := start; i < min(start+100, 10_020); i++ {
-				owner, body := "one", "上线步骤 发布手册 Deployment procedure."
+				owner, body := "one", "\u4e0a\u7ebf\u6b65\u9aa4 \u53d1\u5e03\u624b\u518c Deployment procedure."
 				if i >= 10_000 {
-					owner, body = "two", "上线步骤 发布手册 Deployment 黑曜石 private."
+					owner, body = "two", "\u4e0a\u7ebf\u6b65\u9aa4 \u53d1\u5e03\u624b\u518c Deployment \u9ed1\u66dc\u77f3 private."
 				}
 				kind := kinds[i%len(kinds)]
 				nodes = append(nodes, tx.File.Create().SetAccountID(owner).SetKind(string(kind)).SetMode(0600).
@@ -302,7 +302,7 @@ func TestAccountStorageSearchScale(t *testing.T) {
 	}
 	roots := []SearchRoot{{Account: "one", Scope: Space, Path: "/", Virtual: "/mnt/space"},
 		{Account: "one", Scope: Index, Path: "/", Virtual: "/mnt/index"}, {Account: "one", Scope: Skills, Path: "/", Virtual: "/mnt/skills"}}
-	private, err := store.SearchNodes(ctx, "one", roots, "黑曜石", "", 20)
+	private, err := store.SearchNodes(ctx, "one", roots, "\u9ed1\u66dc\u77f3", "", 20)
 	if err != nil || len(private.Hits) > 0 {
 		t.Fatalf("private result = %+v, %v", private, err)
 	}
@@ -310,7 +310,7 @@ func TestAccountStorageSearchScale(t *testing.T) {
 	var cursor string
 	for range 20 {
 		started := time.Now()
-		page, err := store.SearchNodes(ctx, "one", roots, "发布手册 Deployment", cursor, 20)
+		page, err := store.SearchNodes(ctx, "one", roots, "\u53d1\u5e03\u624b\u518c Deployment", cursor, 20)
 		timings = append(timings, time.Since(started))
 		if err != nil || len(page.Hits) != 20 || page.NextCursor == "" {
 			t.Fatalf("scale search returned %d hits, cursor %q, error %v", len(page.Hits), page.NextCursor, err)

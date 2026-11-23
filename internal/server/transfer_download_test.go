@@ -40,7 +40,7 @@ func TestTransferDownloadKeepsScopeAndReadMetadata(t *testing.T) {
 	if err := app.Blobs.Scope(blob.Stickers).Write(t.Context(), "one", "/private.png", []byte("0123456789"), 0600, false, false); err != nil {
 		t.Fatal(err)
 	}
-	const sticker = `{"target":{"kind":"sticker","path":"/private.png","name":"图片.png"},"purpose":"download"}`
+	const sticker = "{\"target\":{\"kind\":\"sticker\",\"path\":\"/private.png\",\"name\":\"\u56fe\u7247.png\"},\"purpose\":\"download\"}"
 	fixture.request(t, "two", http.MethodPost, "/api/transfers/downloads", []byte(sticker), http.StatusNotFound)
 	fixture.request(t, "one", http.MethodPost, "/api/transfers/downloads", []byte(`{"target":{"kind":"file","path":"/private.png"},"purpose":"download"}`), http.StatusNotFound)
 	transfer := prepareTestDownload(t, fixture, "one", sticker)

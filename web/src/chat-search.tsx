@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { ArrowLeft, Download, File, Image, MessageCircle, X } from 'lucide-react'
+import { checkHttpResponse } from './errors'
 import { api, downloadResource, workspaceFileRequest } from './api'
 import { messageDisplayText } from './agent-turn-groups'
 import { useErrorDialogTarget, useErrorReporter } from './error-provider'
@@ -81,7 +82,7 @@ function SearchImage({ path, mime, title = '' }: { path: string; mime: string; t
     const load = async () => {
       try {
         const response = await workspaceFileRequest(path, { signal: request.signal })
-        if (!response.ok) throw new Error('无法读取图像')
+        checkHttpResponse(response)
         const body = await response.blob()
         if (request.signal.aborted) return
         preview = URL.createObjectURL(body.slice(0, body.size, mime))

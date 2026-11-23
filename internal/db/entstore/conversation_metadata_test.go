@@ -26,15 +26,15 @@ func checkPageConversationMetadataMigration(t *testing.T, databaseURL string) {
 		t.Fatal(err)
 	}
 	if err := store.Conversation.Create().SetID("legacy-page-chat").SetAccountID("owner").SetKind(conversation.KindOrdinary).
-		SetTitle("页面聊天").SetUpdatedAt(42).SetKnowledgeSpaceID("space").SetKnowledgePageID("page").Exec(ctx); err != nil {
+		SetTitle("\u9875\u9762\u804a\u5929").SetUpdatedAt(42).SetKnowledgeSpaceID("space").SetKnowledgePageID("page").Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	message, err := store.Message.Create().SetKey("legacy-input").SetConversationID("legacy-page-chat").SetTurnID("old-turn").
-		SetRole("user").SetBody("保留旧历史").SetCreatedAt(23).Save(ctx)
+		SetRole("user").SetBody("\u4fdd\u7559\u65e7\u5386\u53f2").SetCreatedAt(23).Save(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	pending, err := store.Submission.Create().SetKey("legacy-pending").SetConversationID("legacy-page-chat").SetBody("保留待办").
+	pending, err := store.Submission.Create().SetKey("legacy-pending").SetConversationID("legacy-page-chat").SetBody("\u4fdd\u7559\u5f85\u529e").
 		SetMode(submission.ModeQueue).SetStatus(submission.StatusQueued).SetKnowledgeEdit(true).SetFingerprint("old-fingerprint").SetCreatedAt(24).Save(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -85,17 +85,17 @@ func checkPageConversationMetadataMigration(t *testing.T, databaseURL string) {
 		}
 	}
 	if err := upgraded.Conversation.Create().SetID("partially-migrated").SetAccountID("owner").SetKind(conversation.KindOrdinary).
-		SetTitle("已有上下文").SetUpdatedAt(43).SetKnowledgeSpaceID("space").SetKnowledgePageID("page").
+		SetTitle("\u5df2\u6709\u4e0a\u4e0b\u6587").SetUpdatedAt(43).SetKnowledgeSpaceID("space").SetKnowledgePageID("page").
 		SetMeta(json.RawMessage(`{"context":{"kind":"future"},"extension":true}`)).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	explicit := json.RawMessage(`{"spaceId":"other-space","pageId":"other-page"}`)
 	keptMessage, err := upgraded.Message.Create().SetKey("explicit-input").SetConversationID("partially-migrated").SetTurnID("old-turn").
-		SetRole("user").SetBody("明确指定另一页").SetCreatedAt(25).SetKnowledgeContext(explicit).Save(ctx)
+		SetRole("user").SetBody("\u660e\u786e\u6307\u5b9a\u53e6\u4e00\u9875").SetCreatedAt(25).SetKnowledgeContext(explicit).Save(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	keptSubmission, err := upgraded.Submission.Create().SetKey("explicit-pending").SetConversationID("partially-migrated").SetBody("明确指定另一页").
+	keptSubmission, err := upgraded.Submission.Create().SetKey("explicit-pending").SetConversationID("partially-migrated").SetBody("\u660e\u786e\u6307\u5b9a\u53e6\u4e00\u9875").
 		SetMode(submission.ModeQueue).SetStatus(submission.StatusQueued).SetCreatedAt(26).SetKnowledgeContext(explicit).Save(ctx)
 	if err != nil {
 		t.Fatal(err)

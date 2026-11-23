@@ -167,7 +167,7 @@ func (s *Service) botInbound(ctx context.Context, platform channelbinding.Platfo
 		}
 		if personalAgentName != "" && message.Respond != nil {
 			answer, cancel := context.WithTimeout(ctx, 10*time.Second)
-			err := message.Respond(answer, "已把这个会话绑定到 "+personalAgentName+"。")
+			err := message.Respond(answer, "Linked this chat to "+personalAgentName+".")
 			cancel()
 			if err != nil && ctx.Err() == nil {
 				s.log.WarnContext(ctx, "channel pairing acknowledgement failed", "platform", platform, "error_type", fmt.Sprintf("%T", err))

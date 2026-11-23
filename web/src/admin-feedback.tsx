@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { storedErrorMessage } from './errors'
 import { AccountInfo, AccountLink } from './admin-account-ref'
 import { api } from './api'
 import { useErrorReporter } from './error-provider'
@@ -80,6 +81,7 @@ function FeedbackDetail({id, executionError, account, close}: {
   const panel = usePanel(signal => api.getAdminMessageFeedback({id}, {signal}))
   const data = panel.data
   const entry = data?.entry
+  const failure = data && storedErrorMessage(data.errorDetail, data.executionError, '运行未完成，请重试。', entry?.turnId)
 
   return <Dialog title={executionError ? '执行错误详情' : '对话快照'} className="feedback-detail" close={close}>
     <PanelStatus {...panel} />
@@ -95,7 +97,7 @@ function FeedbackDetail({id, executionError, account, close}: {
       </dl>
       {executionError ? <section className="log-detail-section" aria-label="错误详情">
         <h3>错误详情</h3>
-        {data.executionError ? <TextPreview value={data.executionError} /> : <p className="subtle">未记录错误详情</p>}
+        {failure ? <TextPreview value={failure} /> : <p className="subtle">未记录错误详情</p>}
       </section> : <SnapshotItems id={id} target={entry.messageId} items={data.items} nextBefore={data.nextBefore} />}
     </div>}
   </Dialog>

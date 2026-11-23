@@ -136,9 +136,9 @@ func TestImageViewSendsHistoricalAndRelativePicturesThroughRelay(t *testing.T) {
 			ctx := t.Context()
 			s := testService(t)
 			chat := ordinaryTest(t, s)
-			writeInputImage(t, s, "/历史截图.png", image.Pt(8, 5))
-			writeInputImage(t, s, "/工作区截图.png", image.Pt(12, 9))
-			initial, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Paths: []string{"/历史截图.png"}, Mode: "steer"})
+			writeInputImage(t, s, "/\u5386\u53f2\u622a\u56fe.png", image.Pt(8, 5))
+			writeInputImage(t, s, "/\u5de5\u4f5c\u533a\u622a\u56fe.png", image.Pt(12, 9))
+			initial, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Paths: []string{"/\u5386\u53f2\u622a\u56fe.png"}, Mode: "steer"})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -148,7 +148,7 @@ func TestImageViewSendsHistoricalAndRelativePicturesThroughRelay(t *testing.T) {
 			if err := s.DB.RequestSetting.UpdateOneID(1).SetRecordBodies(true).Exec(ctx); err != nil {
 				t.Fatal(err)
 			}
-			historical := agentfs.Target{Scheme: "local", Path: conversationAttachmentPath(initial.MessageID, 0, "历史截图.png")}
+			historical := agentfs.Target{Scheme: "local", Path: conversationAttachmentPath(initial.MessageID, 0, "\u5386\u53f2\u622a\u56fe.png")}
 			var steps atomic.Int32
 			requests := make(chan imageViewWireRequest, 4)
 			upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -165,7 +165,7 @@ func TestImageViewSendsHistoricalAndRelativePicturesThroughRelay(t *testing.T) {
 				}
 				var paths []string
 				if steps.Add(1) == 1 {
-					paths = []string{historical.String(), "工作区截图.png"}
+					paths = []string{historical.String(), "\u5de5\u4f5c\u533a\u622a\u56fe.png"}
 				}
 				writeImageViewFixtureResponse(t, w, r.URL.Path == "/v1/chat/completions", paths)
 			}))

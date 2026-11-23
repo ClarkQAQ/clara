@@ -1,3 +1,4 @@
+import { adminPages, canonicalPagePath } from './app-routes'
 import { ApiKeysIcon, FeedbackIcon, HistoryIcon, NotebookCheckIcon, RobotIcon, SettingsIcon, TerminalIcon, UsersIcon } from './openai-icons'
 
 export const adminNav=[
@@ -6,15 +7,16 @@ export const adminNav=[
   ['audit','审计记录',NotebookCheckIcon],['settings','运行设置',SettingsIcon],['diagnostics','部署诊断',TerminalIcon],
 ] as const
 
-export const adminSections = adminNav.map(([section]) => section)
-export type AdminSection = typeof adminSections[number]
+export type AdminSection = keyof typeof adminPages
+export const adminSections = Object.keys(adminPages) as AdminSection[]
 
 export function adminPath(section: AdminSection) {
-  return '/admin/' + section
+  return adminPages[section]
 }
 
 export function adminSection(path: string) {
-  return adminSections.find(section => adminPath(section) === path)
+  const pathname = canonicalPagePath(path)
+  return adminSections.find(section => adminPath(section) === pathname)
 }
 
 export function rememberedAdminSection(): AdminSection {

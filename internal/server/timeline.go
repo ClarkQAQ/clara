@@ -289,7 +289,8 @@ func timelineProcess(ctx context.Context, tx *ent.Tx, id string, turns []*ent.Ru
 				mode = v1.TurnMode_TURN_MODE_PLAN
 			}
 		}
-		result = append(result, &v1.Turn{Id: row.ID, State: string(row.State), Error: row.Error, Mode: mode,
+		failure, detail := storedError(row.Error)
+		result = append(result, &v1.Turn{Id: row.ID, State: string(row.State), Error: failure, ErrorDetail: detail, Mode: mode,
 			RequiresConfirmation: row.State == run.StateInterrupted && !row.Acknowledged,
 			StartedAt:            started[row.ID], FinishedAt: row.FinishedAt})
 	}

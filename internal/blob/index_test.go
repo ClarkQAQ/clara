@@ -16,9 +16,9 @@ func TestIndexSearchSharesRootDocuments(t *testing.T) {
 	files, database := testLibrary(t, 0)
 	store := files.Scope(Index)
 	ctx := t.Context()
-	const filename = "/项目日程.md"
-	const duplicate = "/日程副本.MD"
-	const doc = "---\nname: 项目计划\ndescription: Design review\ntags: [偏好, planning]\n---\n# Ignored title\n包含长期记忆，以及 alpha beta 与 \"gamma\"。"
+	const filename = "/\u9879\u76ee\u65e5\u7a0b.md"
+	const duplicate = "/\u65e5\u7a0b\u526f\u672c.MD"
+	const doc = "---\nname: \u9879\u76ee\u8ba1\u5212\ndescription: Design review\ntags: [\u504f\u597d, planning]\n---\n# Ignored title\n\u5305\u542b\u957f\u671f\u8bb0\u5fc6\uff0c\u4ee5\u53ca alpha beta \u4e0e \"gamma\"\u3002"
 	write := func(owner, name, body string) {
 		t.Helper()
 		if err := store.Write(ctx, owner, name, []byte(body), 0600, true, true); err != nil {
@@ -27,7 +27,7 @@ func TestIndexSearchSharesRootDocuments(t *testing.T) {
 	}
 	write("one", filename, doc)
 	write("two", filename, doc)
-	write("one", "/other.md", "# Another topic\n记忆")
+	write("one", "/other.md", "# Another topic\n\u8bb0\u5fc6")
 	if err := files.Write(ctx, "one", "/ordinary.md", []byte(doc), 0600, false, false); err != nil {
 		t.Fatal(err)
 	}
@@ -39,16 +39,16 @@ func TestIndexSearchSharesRootDocuments(t *testing.T) {
 		}
 		return page.Files
 	}
-	for _, term := range []string{"长期记忆", "alpha beta", "\"gamma\"", "design review", "planning", "日程"} {
+	for _, term := range []string{"\u957f\u671f\u8bb0\u5fc6", "alpha beta", "\"gamma\"", "design review", "planning", "\u65e5\u7a0b"} {
 		hits := search("one", "/", term, 1)
 		item := hits[0]
-		if item.Path != filename || item.Name != "项目计划" || item.Description != "Design review" || len(item.Tags) != 2 || item.Revision == "" {
+		if item.Path != filename || item.Name != "\u9879\u76ee\u8ba1\u5212" || item.Description != "Design review" || len(item.Tags) != 2 || item.Revision == "" {
 			t.Fatalf("metadata for %q: %+v", term, item)
 		}
 	}
-	search("one", "/", "记忆", 2)
+	search("one", "/", "\u8bb0\u5fc6", 2)
 	search("one", "/", "alpha beta", 1)
-	if after := search("one", "/", "长期记忆", 1)[0]; !strings.Contains(after.Snippet, "长期记忆") {
+	if after := search("one", "/", "\u957f\u671f\u8bb0\u5fc6", 1)[0]; !strings.Contains(after.Snippet, "\u957f\u671f\u8bb0\u5fc6") {
 		t.Fatalf("missing matching snippet: %+v", after)
 	}
 	for _, move := range []func() error{
@@ -96,11 +96,11 @@ func TestIndexPaginationVersionsAndValidation(t *testing.T) {
 	ctx := t.Context()
 	for i := range indexPageSize + 1 {
 		name := fmt.Sprintf("/doc-%03d.md", i)
-		if err := store.Write(ctx, "one", name, []byte("记忆"), 0600, false, false); err != nil {
+		if err := store.Write(ctx, "one", name, []byte("\u8bb0\u5fc6"), 0600, false, false); err != nil {
 			t.Fatal(err)
 		}
 	}
-	for _, term := range []string{"", "记忆", "doc"} {
+	for _, term := range []string{"", "\u8bb0\u5fc6", "doc"} {
 		first, err := store.SearchIndex(ctx, "one", "/", term, "")
 		if err != nil || len(first.Files) != indexPageSize || first.NextCursor == "" {
 			t.Fatalf("first page search %q = %+v, %v", term, first, err)
@@ -130,7 +130,7 @@ func TestIndexPaginationVersionsAndValidation(t *testing.T) {
 	}
 	const name = "/doc-000.md"
 	old, revision, err := store.ReadVersion(ctx, "one", name)
-	if err != nil || string(old) != "记忆" || revision == "" {
+	if err != nil || string(old) != "\u8bb0\u5fc6" || revision == "" {
 		t.Fatalf("initial revision: %q %q %v", old, revision, err)
 	}
 	unchanged, current, err := store.ReadChanged(ctx, "one", name, revision)
@@ -239,7 +239,7 @@ func TestIndexSearchContinuesLegacyCursorInPathOrder(t *testing.T) {
 	files, _ := testLibrary(t, 0)
 	store := files.Scope(Index)
 	ctx := t.Context()
-	const term = "旅行清单"
+	const term = "\u65c5\u884c\u6e05\u5355"
 	for i := range 2 * indexPageSize {
 		if err := store.Write(ctx, "one", fmt.Sprintf("/low-%03d.md", i), []byte(term), 0600, false, false); err != nil {
 			t.Fatal(err)
@@ -248,7 +248,7 @@ func TestIndexSearchContinuesLegacyCursorInPathOrder(t *testing.T) {
 	const firstRankedPath = "/z-first.md"
 	const secondRankedPath = "/z-second.md"
 	for _, name := range []string{firstRankedPath, secondRankedPath} {
-		if err := store.Write(ctx, "one", name, []byte("---\ntitle: "+term+"\n---\n相关内容"), 0600, false, false); err != nil {
+		if err := store.Write(ctx, "one", name, []byte("---\ntitle: "+term+"\n---\n\u76f8\u5173\u5185\u5bb9"), 0600, false, false); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -295,7 +295,7 @@ func TestIndexSearchContinuesLegacyCursorInPathOrder(t *testing.T) {
 			t.Fatalf("invalid cursor %q accepted: %v", invalid, err)
 		}
 	}
-	if _, err := store.SearchIndex(ctx, "one", "/", "旅行", first.NextCursor); !errors.Is(err, fs.ErrInvalid) {
+	if _, err := store.SearchIndex(ctx, "one", "/", "\u65c5\u884c", first.NextCursor); !errors.Is(err, fs.ErrInvalid) {
 		t.Fatalf("cursor reused with a different query: %v", err)
 	}
 }

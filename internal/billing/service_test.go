@@ -80,7 +80,7 @@ func TestInFlightAcrossWindowAndSubscriptionChanges(t *testing.T) {
 		value.Billing.Tiers[0].Windows[0].Period = 2 * time.Hour
 		value.Billing.Tiers[0].Windows = value.Billing.Tiers[0].Windows[:1]
 		alt := value.Billing.Tiers[0]
-		alt.ID, alt.Name = "replacement", "其他档位"
+		alt.ID, alt.Name = "replacement", "\u5176\u4ed6\u6863\u4f4d"
 		value.Billing.Tiers = append(value.Billing.Tiers, alt)
 		return nil
 	})
@@ -222,9 +222,9 @@ func newBillingFixture(t *testing.T, dsn string) (billing.Service, *runtimesetti
 	}
 	defaults := runtimesettings.Defaults()
 	defaults.Billing = billing.Settings{Tiers: []billing.Tier{{
-		ID: "pro", Name: "高级", DefaultDuration: 48 * time.Hour,
-		Windows: []billing.QuotaWindow{{ID: "short", Name: "5 小时", Period: 5 * time.Hour, Amount: "10"},
-			{ID: "weekly", Name: "每周", Period: 7 * 24 * time.Hour, Amount: "35"}},
+		ID: "pro", Name: "\u9ad8\u7ea7", DefaultDuration: 48 * time.Hour,
+		Windows: []billing.QuotaWindow{{ID: "short", Name: "5 \u5c0f\u65f6", Period: 5 * time.Hour, Amount: "10"},
+			{ID: "weekly", Name: "\u6bcf\u5468", Period: 7 * 24 * time.Hour, Amount: "35"}},
 	}}}
 	settings, err := runtimesettings.OpenWithDefaults(ctx, db, defaults)
 	if err != nil {

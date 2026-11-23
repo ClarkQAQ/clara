@@ -14,6 +14,7 @@ import (
 	"clara-cloud/ent/billingadjustment"
 	"clara-cloud/ent/billingsubscription"
 	"clara-cloud/ent/runtimesetting"
+	"clara-cloud/internal/apperror"
 	"clara-cloud/internal/audit"
 	"clara-cloud/internal/db/entstore"
 	"entgo.io/ent/dialect"
@@ -88,7 +89,7 @@ func (s Service) EnsureCurrency(ctx context.Context) error {
 			return nil
 		}
 		if installation.BillingCurrency != "" {
-			return fmt.Errorf("%w（账本为 %s）", ErrCurrency, installation.BillingCurrency)
+			return fmt.Errorf("%w (ledger currency: %s)", ErrCurrency, installation.BillingCurrency)
 		}
 		return tx.Installation.UpdateOneID(installationID).SetBillingCurrency(s.Currency).Exec(ctx)
 	})
@@ -237,7 +238,7 @@ func normalizeUpdate(input *AccountUpdate) (*big.Int, string, error) {
 		var err error
 		delta, err = ParseAmount(strings.TrimSpace(input.BalanceDelta))
 		if err != nil {
-			return nil, "", fmt.Errorf("%w：余额调整金额无效", ErrInvalid)
+			return nil, "", apperror.Wrap(ErrInvalid, "billing_adjustment_invalid", "Invalid balance adjustment amount", nil)
 		}
 		input.BalanceDelta = FormatAmount(delta)
 	}

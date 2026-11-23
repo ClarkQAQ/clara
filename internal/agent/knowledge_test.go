@@ -30,11 +30,11 @@ func testKnowledge(t *testing.T, body string) (*Service, knowledge.Space, knowle
 func createTestKnowledge(t *testing.T, s *Service, body string) (knowledge.Space, knowledge.Page) {
 	t.Helper()
 	s.Knowledge = knowledge.New(s.DB, s.Blobs)
-	space, err := s.Knowledge.CreateSpace(t.Context(), "one", "团队手册", "")
+	space, err := s.Knowledge.CreateSpace(t.Context(), "one", "\u56e2\u961f\u624b\u518c", "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	page, err := s.Knowledge.CreatePage(t.Context(), "one", space.ID, knowledge.CreatePageInput{Title: "Atlas 发布流程", Markdown: body})
+	page, err := s.Knowledge.CreatePage(t.Context(), "one", space.ID, knowledge.CreatePageInput{Title: "Atlas \u53d1\u5e03\u6d41\u7a0b", Markdown: body})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,7 +83,7 @@ func exerciseKnowledgePageChatEdit(t *testing.T, s *Service) {
 	const rawSource = "Atlas-shared-annotation-42"
 	const newText = "Atlas-revised-annotation-76"
 	const rawReasoning = "private-reasoning-copy-of-wiki-annotation"
-	space, page := createTestKnowledge(t, s, "此页含有 "+rawSource+"。\n")
+	space, page := createTestKnowledge(t, s, "\u6b64\u9875\u542b\u6709 "+rawSource+"\u3002\n")
 	file := wikiPageFixturePath(t, s, "one", space.ID, page.ID)
 	ctx := t.Context()
 	chat, err := s.GetOrCreatePageConversation(ctx, "one", space.ID, page.ID)
@@ -98,7 +98,7 @@ func exerciseKnowledgePageChatEdit(t *testing.T, s *Service) {
 		t.Fatalf("foreign account opened a page chat: %v", err)
 	}
 	ordinary := ordinaryTest(t, s)
-	if _, err := s.Submit(ctx, "one", ordinary.ID, SubmitInput{Text: "改一改", KnowledgeEdit: true}); err != nil {
+	if _, err := s.Submit(ctx, "one", ordinary.ID, SubmitInput{Text: "\u6539\u4e00\u6539", KnowledgeEdit: true}); err != nil {
 		t.Fatalf("ordinary chat rejected account-level knowledge access: %v", err)
 	}
 	s.Model = &capturedPromptModel{reply: func(_ context.Context, call model.Call, step int) (model.StreamResponse, error) {
@@ -123,7 +123,7 @@ func exerciseKnowledgePageChatEdit(t *testing.T, s *Service) {
 			if line == "" {
 				t.Fatalf("no anchor in %q", read)
 			}
-			return knowledgeFixtureCall(t, "edit", map[string]any{"input": header + "\nPUT " + line + ".=" + line + ":\n+此页含有 " + newText + "。"},
+			return knowledgeFixtureCall(t, "edit", map[string]any{"input": header + "\nPUT " + line + ".=" + line + ":\n+\u6b64\u9875\u542b\u6709 " + newText + "\u3002"},
 				model.StreamPart{Type: model.StreamPartTypeReasoningStart, ID: "thought"},
 				model.StreamPart{Type: model.StreamPartTypeReasoningDelta, ID: "thought", Delta: rawReasoning},
 				model.StreamPart{Type: model.StreamPartTypeReasoningEnd, ID: "thought"}), nil
@@ -138,10 +138,10 @@ func exerciseKnowledgePageChatEdit(t *testing.T, s *Service) {
 					}
 				}
 			}
-			return residentTextStream("已更新相关注释。"), nil
+			return residentTextStream("\u5df2\u66f4\u65b0\u76f8\u5173\u6ce8\u91ca\u3002"), nil
 		}
 	}}
-	if _, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Text: "修改此页的注释", KnowledgeEdit: true}); err != nil {
+	if _, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Text: "\u4fee\u6539\u6b64\u9875\u7684\u6ce8\u91ca", KnowledgeEdit: true}); err != nil {
 		t.Fatal(err)
 	}
 	j := nextJob(t, s, chat.ID)
@@ -192,7 +192,7 @@ func exerciseKnowledgePageChatEdit(t *testing.T, s *Service) {
 		if !promptTool(call, "edit") || !promptTool(call, "read") {
 			t.Fatal("reply regeneration lost account-level knowledge tools")
 		}
-		return residentTextStream("已查看页面。"), nil
+		return residentTextStream("\u5df2\u67e5\u770b\u9875\u9762\u3002"), nil
 	}}
 	if err := s.run(ctx, nextJob(t, s, chat.ID)); err != nil {
 		t.Fatal(err)
@@ -200,9 +200,9 @@ func exerciseKnowledgePageChatEdit(t *testing.T, s *Service) {
 }
 
 func TestKnowledgeReferencesPreferSourcesAndRespectRevocation(t *testing.T) {
-	s, space, page := testKnowledge(t, "Atlas 独有投产时间 21:00\n")
+	s, space, page := testKnowledge(t, "Atlas \u72ec\u6709\u6295\u4ea7\u65f6\u95f4 21:00\n")
 	ctx := t.Context()
-	other, err := s.Knowledge.CreatePage(ctx, "one", space.ID, knowledge.CreatePageInput{Title: "Atlas 财务", Markdown: "另一个页面"})
+	other, err := s.Knowledge.CreatePage(ctx, "one", space.ID, knowledge.CreatePageInput{Title: "Atlas \u8d22\u52a1", Markdown: "\u53e6\u4e00\u4e2a\u9875\u9762"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -217,10 +217,10 @@ func TestKnowledgeReferencesPreferSourcesAndRespectRevocation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Submit(ctx, "two", chat.ID, SubmitInput{Text: "项目资料", KnowledgeReferences: []KnowledgeReference{{SpaceID: "forged"}}}); !errors.Is(err, fs.ErrNotExist) {
+	if _, err := s.Submit(ctx, "two", chat.ID, SubmitInput{Text: "\u9879\u76ee\u8d44\u6599", KnowledgeReferences: []KnowledgeReference{{SpaceID: "forged"}}}); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("forged reference accepted: %v", err)
 	}
-	if _, err := s.Submit(ctx, "two", chat.ID, SubmitInput{Text: "项目资料", KnowledgeReferences: []KnowledgeReference{{SpaceID: space.ID, PageID: page.ID}}}); err != nil {
+	if _, err := s.Submit(ctx, "two", chat.ID, SubmitInput{Text: "\u9879\u76ee\u8d44\u6599", KnowledgeReferences: []KnowledgeReference{{SpaceID: space.ID, PageID: page.ID}}}); err != nil {
 		t.Fatal(err)
 	}
 	s.Model = &capturedPromptModel{reply: func(_ context.Context, call model.Call, step int) (model.StreamResponse, error) {
@@ -245,7 +245,7 @@ func TestKnowledgeReferencesPreferSourcesAndRespectRevocation(t *testing.T) {
 				t.Fatal("membership revocation removed account-level capabilities")
 			}
 			requirePromptText(t, memoryToolResult(t, call, "search"), "This knowledge excerpt is unavailable.")
-			return residentTextStream("此资料目前不可用。"), nil
+			return residentTextStream("\u6b64\u8d44\u6599\u76ee\u524d\u4e0d\u53ef\u7528\u3002"), nil
 		}
 	}}
 	if err := s.run(ctx, nextJob(t, s, chat.ID)); err != nil {
@@ -258,13 +258,13 @@ func TestKnowledgeReferencesPreferSourcesAndRespectRevocation(t *testing.T) {
 }
 
 func TestKnowledgeEditReceiptRecoversWithoutToolArguments(t *testing.T) {
-	s, space, page := testKnowledge(t, "首段\n")
+	s, space, page := testKnowledge(t, "\u9996\u6bb5\n")
 	ctx := t.Context()
 	chat, err := s.GetOrCreatePageConversation(ctx, "one", space.ID, page.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Text: "更新首段", KnowledgeEdit: true}); err != nil {
+	if _, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Text: "\u66f4\u65b0\u9996\u6bb5", KnowledgeEdit: true}); err != nil {
 		t.Fatal(err)
 	}
 	j := nextJob(t, s, chat.ID)
@@ -284,7 +284,7 @@ func TestKnowledgeEditReceiptRecoversWithoutToolArguments(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := s.Knowledge.SavePage(ctx, "one", space.ID, page.ID, knowledge.SavePageInput{
-		BaseRevision: page.Revision, OperationID: knowledgeEditID(j.turn, callID), ClientID: j.turn, Markdown: "已保存\n",
+		BaseRevision: page.Revision, OperationID: knowledgeEditID(j.turn, callID), ClientID: j.turn, Markdown: "\u5df2\u4fdd\u5b58\n",
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -307,7 +307,7 @@ func TestKnowledgeEditReceiptRecoversWithoutToolArguments(t *testing.T) {
 }
 
 func TestKnowledgeProjectDefaultsAndQueuedReferences(t *testing.T) {
-	s, space, page := testKnowledge(t, "项目的发布历史\n")
+	s, space, page := testKnowledge(t, "\u9879\u76ee\u7684\u53d1\u5e03\u5386\u53f2\n")
 	ctx := t.Context()
 	project := testProject(t, s, "wiki-project")
 	err := s.DB.SidebarGroup.UpdateOneID(project.ID).
@@ -315,15 +315,15 @@ func TestKnowledgeProjectDefaultsAndQueuedReferences(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	chat, err := s.CreateInProject(ctx, "one", "项目聊天", false, project.ID, "")
+	chat, err := s.CreateInProject(ctx, "one", "\u9879\u76ee\u804a\u5929", false, project.ID, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Text: "使用项目资料"}); err != nil {
+	if _, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Text: "\u4f7f\u7528\u9879\u76ee\u8d44\u6599"}); err != nil {
 		t.Fatal(err)
 	}
 	refs := []KnowledgeReference{{SpaceID: space.ID, PageID: page.ID}}
-	item, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Text: "改问另一项", Mode: "queue", KnowledgeReferences: refs})
+	item, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Text: "\u6539\u95ee\u53e6\u4e00\u9879", Mode: "queue", KnowledgeReferences: refs})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -347,7 +347,7 @@ func TestKnowledgeProjectDefaultsAndQueuedReferences(t *testing.T) {
 	if err != nil || !slices.Equal(access.sources, []knowledge.Reference{{SpaceID: space.ID}}) || !access.writable {
 		t.Fatalf("project defaults not applied as read-only: %+v, %v", access, err)
 	}
-	if _, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Text: "本轮仅用这一页", KnowledgeReferences: refs, WithdrawnMessageID: item.MessageID}); err != nil {
+	if _, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Text: "\u672c\u8f6e\u4ec5\u7528\u8fd9\u4e00\u9875", KnowledgeReferences: refs, WithdrawnMessageID: item.MessageID}); err != nil {
 		t.Fatal(err)
 	}
 	if before, err := s.activeKnowledgeAccess(ctx, j); err != nil || !slices.Equal(before.sources, access.sources) {

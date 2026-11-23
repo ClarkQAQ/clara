@@ -1,22 +1,26 @@
+import { appPages, canonicalPagePath, matchPageRoute } from './app-routes'
+
 type KnowledgeDirectory = 'search' | 'trash'
 export type KnowledgeRoute = {spaceId?: string; pageId?: string; view?: KnowledgeDirectory}
 export type LibrarySection = 'files' | 'conversations' | 'skills' | 'stickers' | 'memory' | 'shared'
 
 const directoryPaths = {search:'search', trash:'trash'} as const
+const knowledgeId = /^\w[\w.-]*$/
 
 export function knowledgeRoute(path: string): KnowledgeRoute | undefined {
-  const match = /^\/spaces(?:\/(\w[\w.-]*)(?:\/pages\/(\w[\w.-]*))?)?\/?$/.exec(path)
-  if (!match) return undefined
-  const view = (Object.keys(directoryPaths) as KnowledgeDirectory[]).find(view => directoryPaths[view] === match[1])
-  if (view && !match[2]) return {view}
-  return {spaceId: match[1], pageId: match[2]}
+  if (canonicalPagePath(path) === appPages.spaces) return {}
+  const route = matchPageRoute(path, appPages.spacePage) ?? matchPageRoute(path, appPages.space)
+  const {spaceId, pageId} = route ?? {}
+  if (!spaceId || !knowledgeId.test(spaceId) || (pageId && !knowledgeId.test(pageId))) return undefined
+  const view = (Object.keys(directoryPaths) as KnowledgeDirectory[]).find(view => directoryPaths[view] === spaceId)
+  return view && !pageId ? {view} : {spaceId, pageId}
 }
 
 export function knowledgePath({spaceId, pageId, view}: KnowledgeRoute = {}) {
-  if (view) return '/spaces/' + directoryPaths[view]
-  if (!spaceId) return '/spaces'
-  const root = '/spaces/' + encodeURIComponent(spaceId)
-  return pageId ? root + '/pages/' + encodeURIComponent(pageId) : root
+  if (view) return appPages.space.replace(':spaceId', directoryPaths[view])
+  if (!spaceId) return appPages.spaces
+  const path = pageId ? appPages.spacePage.replace(':pageId', encodeURIComponent(pageId)) : appPages.space
+  return path.replace(':spaceId', encodeURIComponent(spaceId))
 }
 
 let pendingEditor = false

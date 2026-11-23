@@ -96,17 +96,17 @@ func checkPreferencesIsolationVersionsAndSidebar(t *testing.T, database *entstor
 		t.Fatal("preferences leaked across accounts")
 	}
 
-	chat, err := agents.Create(ctx, owner.ID, "聊天", false)
+	chat, err := agents.Create(ctx, owner.ID, "\u804a\u5929", false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	foreign, err := agents.Create(ctx, other.ID, "其他账号", false)
+	foreign, err := agents.Create(ctx, other.ID, "\u5176\u4ed6\u8d26\u53f7", false)
 	if err != nil {
 		t.Fatal(err)
 	}
 	request := func(folder *string) (*connect.Response[v1.PutSidebarGroupResponse], error) {
 		return app.PutSidebarGroup(ctx, preferenceRequest(&v1.PutSidebarGroupRequest{
-			Group: &v1.SidebarGroup{Title: " 工作 ", FolderEntryId: folder},
+			Group: &v1.SidebarGroup{Title: " \u5de5\u4f5c ", FolderEntryId: folder},
 		}, token))
 	}
 	if _, err := request(nil); connect.CodeOf(err) != connect.CodeFailedPrecondition {
@@ -122,7 +122,7 @@ func checkPreferencesIsolationVersionsAndSidebar(t *testing.T, database *entstor
 		t.Fatal(err)
 	}
 	group := created.Msg.Sidebar.Groups[0]
-	if group.Title != "工作" || created.Msg.Sidebar.Version != 1 || group.GetIcon() != "folder" ||
+	if group.Title != "\u5de5\u4f5c" || created.Msg.Sidebar.Version != 1 || group.GetIcon() != "folder" ||
 		group.MemoryMode != nil || group.Instructions != nil || group.GetFolderEntryId() != *folder || group.GetFolderPath() != "/project" {
 		t.Fatal("invalid group")
 	}
@@ -164,7 +164,7 @@ func checkPreferencesIsolationVersionsAndSidebar(t *testing.T, database *entstor
 	edited, err := app.PutSidebarGroup(ctx, preferenceRequest(&v1.PutSidebarGroupRequest{
 		Version: state.Msg.Sidebar.Version, Group: &v1.SidebarGroup{
 			Id: group.Id, Title: group.Title, Icon: proto.String("code"), Color: proto.String("#a47cf1"),
-			Instructions: proto.String("旧客户端的项目说明"), MemoryMode: proto.String("project"), Pinned: proto.Bool(true),
+			Instructions: proto.String("\u65e7\u5ba2\u6237\u7aef\u7684\u9879\u76ee\u8bf4\u660e"), MemoryMode: proto.String("project"), Pinned: proto.Bool(true),
 		},
 	}, token))
 	if err != nil {

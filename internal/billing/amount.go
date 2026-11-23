@@ -22,14 +22,14 @@ func ValidTokenPrice(value string) bool {
 func ParseAmount(value string) (*big.Int, error) {
 	whole, _, _ := strings.Cut(strings.TrimPrefix(value, "-"), ".")
 	if len(value) > 80 || len(whole) > 64 {
-		return nil, errors.New("金额格式无效")
+		return nil, errors.New("Invalid amount format")
 	}
 	return parseAmount(value)
 }
 
 func parseAmount(value string) (*big.Int, error) {
 	if !amountPattern.MatchString(value) {
-		return nil, errors.New("金额格式无效")
+		return nil, errors.New("Invalid amount format")
 	}
 	whole, fraction, _ := strings.Cut(value, ".")
 	digits := whole + fraction + strings.Repeat("0", amountPrecision-len(fraction))
@@ -57,7 +57,7 @@ func FormatAmount(units *big.Int) string {
 // a single token charged at the smallest supported unit price.
 func RequestAmount(input, cached, output int64, inputPrice, cachePrice, outputPrice string) (string, error) {
 	if input < 0 || output < 0 || cached < 0 || cached > input {
-		return "", errors.New("令牌用量无效")
+		return "", errors.New("Invalid token usage")
 	}
 	if cachePrice == "" {
 		cachePrice = inputPrice
@@ -68,7 +68,7 @@ func RequestAmount(input, cached, output int64, inputPrice, cachePrice, outputPr
 		price  string
 	}{{input - cached, inputPrice}, {cached, cachePrice}, {output, outputPrice}} {
 		if !ValidTokenPrice(component.price) {
-			return "", errors.New("令牌单价格式无效")
+			return "", errors.New("Invalid token price format")
 		}
 		price, err := ParseAmount(component.price)
 		if err != nil {

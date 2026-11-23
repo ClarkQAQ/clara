@@ -212,6 +212,30 @@ func (f BlobTransferFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.BlobTransferMutation", m)
 }
 
+// The CalendarEntryFunc type is an adapter to allow the use of ordinary
+// function as CalendarEntry mutator.
+type CalendarEntryFunc func(context.Context, *ent.CalendarEntryMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f CalendarEntryFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.CalendarEntryMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.CalendarEntryMutation", m)
+}
+
+// The CalendarOperationFunc type is an adapter to allow the use of ordinary
+// function as CalendarOperation mutator.
+type CalendarOperationFunc func(context.Context, *ent.CalendarOperationMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f CalendarOperationFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.CalendarOperationMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.CalendarOperationMutation", m)
+}
+
 // The ChannelBindingFunc type is an adapter to allow the use of ordinary
 // function as ChannelBinding mutator.
 type ChannelBindingFunc func(context.Context, *ent.ChannelBindingMutation) (ent.Value, error)

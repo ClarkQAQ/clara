@@ -57,7 +57,7 @@ export type GetAccountSecurityResponse = Message<"clara.v1.GetAccountSecurityRes
   allowChanges: boolean;
 
   /**
-   * 当前会话是否已通过短期身份复核。
+   * Whether this session passed a recent identity check for sensitive operations.
    *
    * @generated from field: bool recently_verified = 6;
    */
@@ -101,14 +101,14 @@ export type Passkey = Message<"clara.v1.Passkey"> & {
   name: string;
 
   /**
-   * 创建时间，Unix 毫秒。
+   * Creation time in Unix milliseconds.
    *
    * @generated from field: int64 created_at = 3;
    */
   createdAt: bigint;
 
   /**
-   * 最近使用时间，Unix 毫秒。尚未使用时为 0。
+   * Most recent use in Unix milliseconds. Zero if unused.
    *
    * @generated from field: int64 last_used_at = 4;
    */
@@ -159,7 +159,7 @@ export type OIDCIdentity = Message<"clara.v1.OIDCIdentity"> & {
   issuer: string;
 
   /**
-   * 当前配置的提供方名称。提供方下线时为空。
+   * Name of the currently configured provider. Empty when the provider is unavailable.
    *
    * @generated from field: string provider = 3;
    */
@@ -252,14 +252,14 @@ export const BeginPasskeyReauthRequestSchema: GenMessage<BeginPasskeyReauthReque
  */
 export type PasskeyOptions = Message<"clara.v1.PasskeyOptions"> & {
   /**
-   * 服务端的一次性验证标识。
+   * One-time verification ID issued by the server.
    *
    * @generated from field: string id = 1;
    */
   id: string;
 
   /**
-   * WebAuthn PublicKeyCredentialCreationOptionsJSON 或 PublicKeyCredentialRequestOptionsJSON。
+   * WebAuthn PublicKeyCredentialCreationOptionsJSON or PublicKeyCredentialRequestOptionsJSON.
    *
    * @generated from field: string options_json = 2;
    */
@@ -288,7 +288,7 @@ export type FinishPasskeyRegistrationRequest = Message<"clara.v1.FinishPasskeyRe
   name: string;
 
   /**
-   * 浏览器返回的 WebAuthn 凭据 JSON。
+   * WebAuthn credential JSON returned by the browser.
    *
    * @generated from field: string credential_json = 3;
    */
@@ -468,14 +468,14 @@ export type BeginEmailChangeResponse = Message<"clara.v1.BeginEmailChangeRespons
   id: string;
 
   /**
-   * 验证码到期时间，Unix 毫秒。
+   * Verification code expiration in Unix milliseconds.
    *
    * @generated from field: int64 expires_at = 2;
    */
   expiresAt: bigint;
 
   /**
-   * 最早可重发的时间，Unix 毫秒。
+   * Earliest time to resend the code, in Unix milliseconds.
    *
    * @generated from field: int64 retry_at = 3;
    */
@@ -567,7 +567,7 @@ export const BeginOIDCReauthRequestSchema: GenMessage<BeginOIDCReauthRequest> = 
  */
 export type OIDCAuthorization = Message<"clara.v1.OIDCAuthorization"> & {
   /**
-   * 由浏览器访问的提供方授权地址。
+   * Provider authorization URL for the browser.
    *
    * @generated from field: string authorization_url = 1;
    */

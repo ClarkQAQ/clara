@@ -2,7 +2,7 @@ import { Code, ConnectError } from '@connectrpc/connect'
 import type { Node } from 'prosemirror-model'
 import { EditorState, type Plugin } from 'prosemirror-state'
 import type { EditorView } from 'prosemirror-view'
-import { errorMessage } from './errors'
+import { DisplayError, errorMessage } from './errors'
 import { knowledgeApi } from './knowledge-api'
 import type { KnowledgeSpace } from './rpc/clara/v1/knowledge_spaces_pb'
 import type { MarkdownSnapshot, WikiEditorDocument, WikiEditorMode, WikiEditorSession, WikiSyncStatus } from './wiki-collaboration'
@@ -178,7 +178,7 @@ export class SpaceWikiSession implements WikiEditorSession {
         try {
           doc = parseWikiMarkdown(this.source)
         } catch {
-          throw new Error('此 Markdown 暂时无法可视化编辑，请在原文模式修改。')
+          throw new DisplayError('此 Markdown 暂时无法可视化编辑，请在原文模式修改。')
         }
         if (!doc.eq(this.view.state.doc)) this.view.updateState(EditorState.create({doc, plugins:this.plugins}))
         this.saved = this.view.state.doc

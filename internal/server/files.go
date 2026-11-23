@@ -110,7 +110,10 @@ func (s *Server) ListTrash(ctx context.Context, req *connect.Request[v1.ListTras
 		msg.NextPageToken = base64.RawURLEncoding.EncodeToString([]byte(items[pageSize-1].ID))
 	}
 	for _, item := range items {
-		msg.Items = append(msg.Items, &v1.TrashItem{Id: item.ID, Path: item.Path, Directory: item.Directory, Size: item.Size, DeletedAt: item.DeletedAt.UnixMilli(), ExpiresAt: item.ExpiresAt.UnixMilli()})
+		msg.Items = append(msg.Items, &v1.TrashItem{
+			Id: item.ID, Path: item.Path, Directory: item.Directory, Size: item.Size,
+			DeletedAt: item.DeletedAt.UnixMilli(), ExpiresAt: item.ExpiresAt.UnixMilli(), ConversationFile: item.Scope == blob.ConversationFiles,
+		})
 	}
 	return connect.NewResponse(msg), nil
 }

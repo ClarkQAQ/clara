@@ -1,4 +1,5 @@
 import ExcelJS, { type Cell, type CellValue, type Worksheet } from 'exceljs'
+import { DisplayError } from './errors'
 import { inspectOfficeFile } from './file-format-office-guard'
 
 const spreadsheetMIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
@@ -13,8 +14,8 @@ function cellValue(cell: Cell | undefined, text: string): CellValue {
   if (typeof prior === 'boolean' && /^(TRUE|FALSE)$/i.test(text)) return text.toUpperCase() === 'TRUE'
   if ((typeof prior === 'number' || prior == null) && /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:e[+-]?\d+)?$/i.test(text) &&
     Number.isFinite(Number(text))) return Number(text)
-  if (/[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]/u.test(text)) throw new Error('单元格包含无效字符')
-  if (text.length > 32_767) throw new Error('单元格文字超出 Excel 限制')
+  if (/[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]/u.test(text)) throw new DisplayError('单元格包含无效字符')
+  if (text.length > 32_767) throw new DisplayError('单元格文字超出 Excel 限制')
   return text
 }
 
@@ -35,10 +36,10 @@ export async function readSpreadsheet(data: ArrayBuffer) {
   const workbook = new ExcelJS.Workbook()
   await workbook.xlsx.load(data)
   const sheets = workbook.worksheets.filter(sheet => sheet.state === 'visible')
-  if (sheets.length === 0) throw new Error('Excel 文件没有可预览的工作表')
+  if (sheets.length === 0) throw new Error('Excel file has no worksheets to preview')
   const readOnly = inspected.readOnly || workbook.worksheets.some(({model}) => 'sheetProtection' in model && !!model.sheetProtection)
   return {sheets, readOnly, async save(changes: Iterable<SpreadsheetChange>) {
-    if (readOnly) throw new Error('此工作簿只能预览')
+    if (readOnly) throw new DisplayError('此工作簿只能预览')
     // Load a fresh workbook for each save so retries and canceled edits share the original baseline.
     const target = new ExcelJS.Workbook()
     await target.xlsx.load(data)
@@ -46,7 +47,7 @@ export async function readSpreadsheet(data: ArrayBuffer) {
       const sheet = target.getWorksheet(id)
       if (!sheet || sheet.state !== 'visible' || !Number.isInteger(row) || !Number.isInteger(column) ||
         row < 1 || column < 1 || row > Math.max(1, sheet.rowCount) || column > Math.max(1, sheet.columnCount) ||
-        !isEditableCell(sheet, row, column)) throw new Error('无法保存此单元格')
+        !isEditableCell(sheet, row, column)) throw new DisplayError('无法保存此单元格')
       const cell = sheet.getCell(row, column)
       cell.value = cellValue(cell, text)
     }

@@ -16,12 +16,12 @@ func TestAgentLongTermMemoryUsesAccountFileTools(t *testing.T) {
 	index := s.Blobs.Scope(blob.Index)
 	for i := range 25 {
 		name := fmt.Sprintf("/note-%02d.md", i)
-		body := "---\ntype: Memory\ntitle: 客户笔记\n---\n关键词满堂彩"
+		body := "---\ntype: Memory\ntitle: \u5ba2\u6237\u7b14\u8bb0\n---\n\u5173\u952e\u8bcd\u6ee1\u5802\u5f69"
 		if err := index.Write(ctx, "one", name, []byte(body), 0600, false, false); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := index.Write(ctx, "two", "/foreign.md", []byte("关键词满堂彩"), 0600, false, false); err != nil {
+	if err := index.Write(ctx, "two", "/foreign.md", []byte("\u5173\u952e\u8bcd\u6ee1\u5802\u5f69"), 0600, false, false); err != nil {
 		t.Fatal(err)
 	}
 	tools, _ := s.assembleTools(job{account: "one", kind: "ordinary"})
@@ -51,15 +51,15 @@ func TestAgentLongTermMemoryUsesAccountFileTools(t *testing.T) {
 	if err := json.Unmarshal([]byte(stat), &info); err != nil || failed || info.Kind != "file" {
 		t.Fatalf("memory document stat: %s, %v", stat, err)
 	}
-	meta := map[string]any{"path": document, "meta": map[string]any{"description": "团队资料"}, "base_revision": info.MetaRevision}
+	meta := map[string]any{"path": document, "meta": map[string]any{"description": "\u56e2\u961f\u8d44\u6599"}, "base_revision": info.MetaRevision}
 	changed, failed := call("set_meta", meta)
-	if failed || !strings.Contains(changed, "团队资料") {
+	if failed || !strings.Contains(changed, "\u56e2\u961f\u8d44\u6599") {
 		t.Fatalf("update document metadata: %s", changed)
 	}
 	if _, failed := call("set_meta", meta); !failed {
 		t.Fatal("stale metadata revision was accepted")
 	}
-	search := map[string]any{"query": "满堂彩", "path": directory}
+	search := map[string]any{"query": "\u6ee1\u5802\u5f69", "path": directory}
 	seen := make(map[string]bool)
 	pageSizes := []int{12, 12, 1}
 	for pageNumber, size := range pageSizes {
@@ -82,7 +82,7 @@ func TestAgentLongTermMemoryUsesAccountFileTools(t *testing.T) {
 			t.Fatalf("unexpected cursor after search page %d: %q", pageNumber+1, page.NextCursor)
 		}
 		if pageNumber == 0 {
-			_, rejected := call("search", map[string]any{"query": "关键词", "path": directory, "cursor": page.NextCursor})
+			_, rejected := call("search", map[string]any{"query": "\u5173\u952e\u8bcd", "path": directory, "cursor": page.NextCursor})
 			if !rejected {
 				t.Fatal("search accepted a cursor for a different query")
 			}

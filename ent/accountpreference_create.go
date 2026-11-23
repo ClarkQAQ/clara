@@ -103,6 +103,48 @@ func (_c *AccountPreferenceCreate) SetNillableDeleteConversationFiles(v *bool) *
 	return _c
 }
 
+// SetCalendarTimezone sets the "calendar_timezone" field.
+func (_c *AccountPreferenceCreate) SetCalendarTimezone(v string) *AccountPreferenceCreate {
+	_c.mutation.SetCalendarTimezone(v)
+	return _c
+}
+
+// SetNillableCalendarTimezone sets the "calendar_timezone" field if the given value is not nil.
+func (_c *AccountPreferenceCreate) SetNillableCalendarTimezone(v *string) *AccountPreferenceCreate {
+	if v != nil {
+		_c.SetCalendarTimezone(*v)
+	}
+	return _c
+}
+
+// SetCalendarShowLunar sets the "calendar_show_lunar" field.
+func (_c *AccountPreferenceCreate) SetCalendarShowLunar(v bool) *AccountPreferenceCreate {
+	_c.mutation.SetCalendarShowLunar(v)
+	return _c
+}
+
+// SetNillableCalendarShowLunar sets the "calendar_show_lunar" field if the given value is not nil.
+func (_c *AccountPreferenceCreate) SetNillableCalendarShowLunar(v *bool) *AccountPreferenceCreate {
+	if v != nil {
+		_c.SetCalendarShowLunar(*v)
+	}
+	return _c
+}
+
+// SetCalendarVersion sets the "calendar_version" field.
+func (_c *AccountPreferenceCreate) SetCalendarVersion(v int64) *AccountPreferenceCreate {
+	_c.mutation.SetCalendarVersion(v)
+	return _c
+}
+
+// SetNillableCalendarVersion sets the "calendar_version" field if the given value is not nil.
+func (_c *AccountPreferenceCreate) SetNillableCalendarVersion(v *int64) *AccountPreferenceCreate {
+	if v != nil {
+		_c.SetCalendarVersion(*v)
+	}
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *AccountPreferenceCreate) SetID(v int64) *AccountPreferenceCreate {
 	_c.mutation.SetID(v)
@@ -165,6 +207,18 @@ func (_c *AccountPreferenceCreate) defaults() {
 		v := accountpreference.DefaultDeleteConversationFiles
 		_c.mutation.SetDeleteConversationFiles(v)
 	}
+	if _, ok := _c.mutation.CalendarTimezone(); !ok {
+		v := accountpreference.DefaultCalendarTimezone
+		_c.mutation.SetCalendarTimezone(v)
+	}
+	if _, ok := _c.mutation.CalendarShowLunar(); !ok {
+		v := accountpreference.DefaultCalendarShowLunar
+		_c.mutation.SetCalendarShowLunar(v)
+	}
+	if _, ok := _c.mutation.CalendarVersion(); !ok {
+		v := accountpreference.DefaultCalendarVersion
+		_c.mutation.SetCalendarVersion(v)
+	}
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -183,6 +237,15 @@ func (_c *AccountPreferenceCreate) check() error {
 	}
 	if _, ok := _c.mutation.DeleteConversationFiles(); !ok {
 		return &ValidationError{Name: "delete_conversation_files", err: errors.New(`ent: missing required field "AccountPreference.delete_conversation_files"`)}
+	}
+	if _, ok := _c.mutation.CalendarTimezone(); !ok {
+		return &ValidationError{Name: "calendar_timezone", err: errors.New(`ent: missing required field "AccountPreference.calendar_timezone"`)}
+	}
+	if _, ok := _c.mutation.CalendarShowLunar(); !ok {
+		return &ValidationError{Name: "calendar_show_lunar", err: errors.New(`ent: missing required field "AccountPreference.calendar_show_lunar"`)}
+	}
+	if _, ok := _c.mutation.CalendarVersion(); !ok {
+		return &ValidationError{Name: "calendar_version", err: errors.New(`ent: missing required field "AccountPreference.calendar_version"`)}
 	}
 	if len(_c.mutation.AccountIDs()) == 0 {
 		return &ValidationError{Name: "account", err: errors.New(`ent: missing required edge "AccountPreference.account"`)}
@@ -247,6 +310,18 @@ func (_c *AccountPreferenceCreate) createSpec() (*AccountPreference, *sqlgraph.C
 	if value, ok := _c.mutation.DeleteConversationFiles(); ok {
 		_spec.SetField(accountpreference.FieldDeleteConversationFiles, field.TypeBool, value)
 		_node.DeleteConversationFiles = value
+	}
+	if value, ok := _c.mutation.CalendarTimezone(); ok {
+		_spec.SetField(accountpreference.FieldCalendarTimezone, field.TypeString, value)
+		_node.CalendarTimezone = value
+	}
+	if value, ok := _c.mutation.CalendarShowLunar(); ok {
+		_spec.SetField(accountpreference.FieldCalendarShowLunar, field.TypeBool, value)
+		_node.CalendarShowLunar = value
+	}
+	if value, ok := _c.mutation.CalendarVersion(); ok {
+		_spec.SetField(accountpreference.FieldCalendarVersion, field.TypeInt64, value)
+		_node.CalendarVersion = value
 	}
 	if nodes := _c.mutation.AccountIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
@@ -449,6 +524,48 @@ func (u *AccountPreferenceUpsert) UpdateDeleteConversationFiles() *AccountPrefer
 	return u
 }
 
+// SetCalendarTimezone sets the "calendar_timezone" field.
+func (u *AccountPreferenceUpsert) SetCalendarTimezone(v string) *AccountPreferenceUpsert {
+	u.Set(accountpreference.FieldCalendarTimezone, v)
+	return u
+}
+
+// UpdateCalendarTimezone sets the "calendar_timezone" field to the value that was provided on create.
+func (u *AccountPreferenceUpsert) UpdateCalendarTimezone() *AccountPreferenceUpsert {
+	u.SetExcluded(accountpreference.FieldCalendarTimezone)
+	return u
+}
+
+// SetCalendarShowLunar sets the "calendar_show_lunar" field.
+func (u *AccountPreferenceUpsert) SetCalendarShowLunar(v bool) *AccountPreferenceUpsert {
+	u.Set(accountpreference.FieldCalendarShowLunar, v)
+	return u
+}
+
+// UpdateCalendarShowLunar sets the "calendar_show_lunar" field to the value that was provided on create.
+func (u *AccountPreferenceUpsert) UpdateCalendarShowLunar() *AccountPreferenceUpsert {
+	u.SetExcluded(accountpreference.FieldCalendarShowLunar)
+	return u
+}
+
+// SetCalendarVersion sets the "calendar_version" field.
+func (u *AccountPreferenceUpsert) SetCalendarVersion(v int64) *AccountPreferenceUpsert {
+	u.Set(accountpreference.FieldCalendarVersion, v)
+	return u
+}
+
+// UpdateCalendarVersion sets the "calendar_version" field to the value that was provided on create.
+func (u *AccountPreferenceUpsert) UpdateCalendarVersion() *AccountPreferenceUpsert {
+	u.SetExcluded(accountpreference.FieldCalendarVersion)
+	return u
+}
+
+// AddCalendarVersion adds v to the "calendar_version" field.
+func (u *AccountPreferenceUpsert) AddCalendarVersion(v int64) *AccountPreferenceUpsert {
+	u.Add(accountpreference.FieldCalendarVersion, v)
+	return u
+}
+
 // UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
 // Using this option is equivalent to using:
 //
@@ -648,6 +765,55 @@ func (u *AccountPreferenceUpsertOne) SetDeleteConversationFiles(v bool) *Account
 func (u *AccountPreferenceUpsertOne) UpdateDeleteConversationFiles() *AccountPreferenceUpsertOne {
 	return u.Update(func(s *AccountPreferenceUpsert) {
 		s.UpdateDeleteConversationFiles()
+	})
+}
+
+// SetCalendarTimezone sets the "calendar_timezone" field.
+func (u *AccountPreferenceUpsertOne) SetCalendarTimezone(v string) *AccountPreferenceUpsertOne {
+	return u.Update(func(s *AccountPreferenceUpsert) {
+		s.SetCalendarTimezone(v)
+	})
+}
+
+// UpdateCalendarTimezone sets the "calendar_timezone" field to the value that was provided on create.
+func (u *AccountPreferenceUpsertOne) UpdateCalendarTimezone() *AccountPreferenceUpsertOne {
+	return u.Update(func(s *AccountPreferenceUpsert) {
+		s.UpdateCalendarTimezone()
+	})
+}
+
+// SetCalendarShowLunar sets the "calendar_show_lunar" field.
+func (u *AccountPreferenceUpsertOne) SetCalendarShowLunar(v bool) *AccountPreferenceUpsertOne {
+	return u.Update(func(s *AccountPreferenceUpsert) {
+		s.SetCalendarShowLunar(v)
+	})
+}
+
+// UpdateCalendarShowLunar sets the "calendar_show_lunar" field to the value that was provided on create.
+func (u *AccountPreferenceUpsertOne) UpdateCalendarShowLunar() *AccountPreferenceUpsertOne {
+	return u.Update(func(s *AccountPreferenceUpsert) {
+		s.UpdateCalendarShowLunar()
+	})
+}
+
+// SetCalendarVersion sets the "calendar_version" field.
+func (u *AccountPreferenceUpsertOne) SetCalendarVersion(v int64) *AccountPreferenceUpsertOne {
+	return u.Update(func(s *AccountPreferenceUpsert) {
+		s.SetCalendarVersion(v)
+	})
+}
+
+// AddCalendarVersion adds v to the "calendar_version" field.
+func (u *AccountPreferenceUpsertOne) AddCalendarVersion(v int64) *AccountPreferenceUpsertOne {
+	return u.Update(func(s *AccountPreferenceUpsert) {
+		s.AddCalendarVersion(v)
+	})
+}
+
+// UpdateCalendarVersion sets the "calendar_version" field to the value that was provided on create.
+func (u *AccountPreferenceUpsertOne) UpdateCalendarVersion() *AccountPreferenceUpsertOne {
+	return u.Update(func(s *AccountPreferenceUpsert) {
+		s.UpdateCalendarVersion()
 	})
 }
 
@@ -1016,6 +1182,55 @@ func (u *AccountPreferenceUpsertBulk) SetDeleteConversationFiles(v bool) *Accoun
 func (u *AccountPreferenceUpsertBulk) UpdateDeleteConversationFiles() *AccountPreferenceUpsertBulk {
 	return u.Update(func(s *AccountPreferenceUpsert) {
 		s.UpdateDeleteConversationFiles()
+	})
+}
+
+// SetCalendarTimezone sets the "calendar_timezone" field.
+func (u *AccountPreferenceUpsertBulk) SetCalendarTimezone(v string) *AccountPreferenceUpsertBulk {
+	return u.Update(func(s *AccountPreferenceUpsert) {
+		s.SetCalendarTimezone(v)
+	})
+}
+
+// UpdateCalendarTimezone sets the "calendar_timezone" field to the value that was provided on create.
+func (u *AccountPreferenceUpsertBulk) UpdateCalendarTimezone() *AccountPreferenceUpsertBulk {
+	return u.Update(func(s *AccountPreferenceUpsert) {
+		s.UpdateCalendarTimezone()
+	})
+}
+
+// SetCalendarShowLunar sets the "calendar_show_lunar" field.
+func (u *AccountPreferenceUpsertBulk) SetCalendarShowLunar(v bool) *AccountPreferenceUpsertBulk {
+	return u.Update(func(s *AccountPreferenceUpsert) {
+		s.SetCalendarShowLunar(v)
+	})
+}
+
+// UpdateCalendarShowLunar sets the "calendar_show_lunar" field to the value that was provided on create.
+func (u *AccountPreferenceUpsertBulk) UpdateCalendarShowLunar() *AccountPreferenceUpsertBulk {
+	return u.Update(func(s *AccountPreferenceUpsert) {
+		s.UpdateCalendarShowLunar()
+	})
+}
+
+// SetCalendarVersion sets the "calendar_version" field.
+func (u *AccountPreferenceUpsertBulk) SetCalendarVersion(v int64) *AccountPreferenceUpsertBulk {
+	return u.Update(func(s *AccountPreferenceUpsert) {
+		s.SetCalendarVersion(v)
+	})
+}
+
+// AddCalendarVersion adds v to the "calendar_version" field.
+func (u *AccountPreferenceUpsertBulk) AddCalendarVersion(v int64) *AccountPreferenceUpsertBulk {
+	return u.Update(func(s *AccountPreferenceUpsert) {
+		s.AddCalendarVersion(v)
+	})
+}
+
+// UpdateCalendarVersion sets the "calendar_version" field to the value that was provided on create.
+func (u *AccountPreferenceUpsertBulk) UpdateCalendarVersion() *AccountPreferenceUpsertBulk {
+	return u.Update(func(s *AccountPreferenceUpsert) {
+		s.UpdateCalendarVersion()
 	})
 }
 

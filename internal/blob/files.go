@@ -123,6 +123,11 @@ func (s *ScopedStore) nodes(client *ent.Client, account string) *ent.FileQuery {
 }
 
 func (s *ScopedStore) findFile(ctx context.Context, client *ent.Client, account, name string) (fileEntry, error) {
+	if s.kind == ProjectInstructions && name != "/" {
+		if err := requireProjectInstructions(ctx, client, account, name); err != nil {
+			return fileEntry{}, err
+		}
+	}
 	entries, err := s.listFiles(ctx, client, account, filePath(name), 1)
 	if err != nil {
 		return fileEntry{}, err

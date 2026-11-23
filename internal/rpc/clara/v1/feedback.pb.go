@@ -21,26 +21,26 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// AdminMessageFeedbackEntry 是管理员可查看的消息或执行反馈记录。
+// AdminMessageFeedbackEntry records message or execution feedback visible to administrators.
 type AdminMessageFeedbackEntry struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 反馈记录标识，用于读取详情。
+	// Feedback record ID for looking up details.
 	Id int64 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
-	// 提交评价或执行发生时对应的账号。
+	// Account associated with the submitted feedback or recorded execution.
 	Account *AccountReference `protobuf:"bytes,2,opt,name=account,proto3" json:"account,omitempty"`
-	// 消息或执行轮次所属的会话标识。
+	// ID of the conversation containing the message or execution turn.
 	ConversationId string `protobuf:"bytes,3,opt,name=conversation_id,json=conversationId,proto3" json:"conversation_id,omitempty"`
-	// 手动评价时保存的会话标题。自动记录执行错误时为空。
+	// Conversation title captured for manual feedback. Empty for automatic execution errors.
 	ConversationTitle string `protobuf:"bytes,4,opt,name=conversation_title,json=conversationTitle,proto3" json:"conversation_title,omitempty"`
-	// 手动反馈对应的消息标识。自动记录执行错误时为空。
+	// Message ID for manual feedback. Empty for automatic execution errors.
 	MessageId string `protobuf:"bytes,5,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
-	// 当前记录的反馈状态。
+	// Current feedback state.
 	Feedback MessageFeedback `protobuf:"varint,6,opt,name=feedback,proto3,enum=clara.v1.MessageFeedback" json:"feedback,omitempty"`
-	// 记录创建时间，Unix 毫秒时间戳。
+	// Record creation time in Unix milliseconds.
 	CreatedAt int64 `protobuf:"varint,7,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	// 最近更新时间，Unix 毫秒时间戳。
+	// Last update time in Unix milliseconds.
 	UpdatedAt int64 `protobuf:"varint,8,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
-	// 自动记录的执行错误所属轮次标识。手动反馈时为空。
+	// Turn ID for an automatically recorded execution error. Empty for manual feedback.
 	TurnId        string `protobuf:"bytes,9,opt,name=turn_id,json=turnId,proto3" json:"turn_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -139,20 +139,20 @@ func (x *AdminMessageFeedbackEntry) GetTurnId() string {
 	return ""
 }
 
-// FeedbackSnapshotMessage 保存提交反馈时的消息内容。
+// FeedbackSnapshotMessage captures message content at the time feedback was submitted.
 type FeedbackSnapshotMessage struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 快照中的消息标识。
+	// Message ID in the snapshot.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// 消息发送方角色。
+	// Role of the message sender.
 	Role string `protobuf:"bytes,2,opt,name=role,proto3" json:"role,omitempty"`
-	// 保存的消息文本。
+	// Saved message text.
 	Text string `protobuf:"bytes,3,opt,name=text,proto3" json:"text,omitempty"`
-	// 被回复的消息标识。没有明确的回复目标时为空。
+	// ID of the message being replied to. Empty when there is no explicit reply target.
 	ReplyTo string `protobuf:"bytes,4,opt,name=reply_to,json=replyTo,proto3" json:"reply_to,omitempty"`
-	// 消息引用的问题文本。
+	// Question text quoted by the message.
 	QuestionQuote string `protobuf:"bytes,5,opt,name=question_quote,json=questionQuote,proto3" json:"question_quote,omitempty"`
-	// 消息携带的附件名称。
+	// Names of the message's attachments.
 	AttachmentNames []string `protobuf:"bytes,6,rep,name=attachment_names,json=attachmentNames,proto3" json:"attachment_names,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
@@ -230,24 +230,24 @@ func (x *FeedbackSnapshotMessage) GetAttachmentNames() []string {
 	return nil
 }
 
-// FeedbackSnapshotTool 保存提交反馈时的工具调用摘要。
+// FeedbackSnapshotTool captures a tool call summary when feedback is submitted.
 type FeedbackSnapshotTool struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 工具名称。
+	// Tool name.
 	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	// 工具类别。
+	// Tool category.
 	Category string `protobuf:"bytes,2,opt,name=category,proto3" json:"category,omitempty"`
-	// 工具活动的显示标签。
+	// Display label for the tool activity.
 	Label string `protobuf:"bytes,3,opt,name=label,proto3" json:"label,omitempty"`
-	// 工具执行状态。
+	// Tool execution status.
 	Status string `protobuf:"bytes,4,opt,name=status,proto3" json:"status,omitempty"`
-	// 保存的工具输入。
+	// Saved tool input.
 	Input string `protobuf:"bytes,5,opt,name=input,proto3" json:"input,omitempty"`
-	// 保存的工具输出。
+	// Saved tool output.
 	Output string `protobuf:"bytes,6,opt,name=output,proto3" json:"output,omitempty"`
-	// 工具输入超过快照限制且已截断时为 true。
+	// Whether the tool input exceeded the snapshot limit and was truncated.
 	InputTruncated bool `protobuf:"varint,7,opt,name=input_truncated,json=inputTruncated,proto3" json:"input_truncated,omitempty"`
-	// 工具输出超过快照限制且已截断时为 true。
+	// Whether the tool output exceeded the snapshot limit and was truncated.
 	OutputTruncated bool `protobuf:"varint,8,opt,name=output_truncated,json=outputTruncated,proto3" json:"output_truncated,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
@@ -339,16 +339,16 @@ func (x *FeedbackSnapshotTool) GetOutputTruncated() bool {
 	return false
 }
 
-// FeedbackSnapshotItem 是反馈上下文中的一条消息或工具活动。
+// FeedbackSnapshotItem contains one message or tool activity in the feedback context.
 type FeedbackSnapshotItem struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 条目在快照中的位置，用作详情分页游标。
+	// Item position in the snapshot, used as a pagination cursor.
 	Position int64 `protobuf:"varint,1,opt,name=position,proto3" json:"position,omitempty"`
-	// 条目所属的执行轮次标识。
+	// ID of the execution turn containing this item.
 	TurnId string `protobuf:"bytes,2,opt,name=turn_id,json=turnId,proto3" json:"turn_id,omitempty"`
-	// 条目的时间，Unix 毫秒时间戳。
+	// Item timestamp in Unix milliseconds.
 	CreatedAt int64 `protobuf:"varint,3,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	// 快照条目的内容类型。
+	// Snapshot item content type.
 	//
 	// Types that are valid to be assigned to Content:
 	//
@@ -440,12 +440,12 @@ type isFeedbackSnapshotItem_Content interface {
 }
 
 type FeedbackSnapshotItem_Message struct {
-	// 保存的消息内容。
+	// Saved message content.
 	Message *FeedbackSnapshotMessage `protobuf:"bytes,4,opt,name=message,proto3,oneof"`
 }
 
 type FeedbackSnapshotItem_Tool struct {
-	// 保存的工具调用摘要。
+	// Saved tool call summary.
 	Tool *FeedbackSnapshotTool `protobuf:"bytes,5,opt,name=tool,proto3,oneof"`
 }
 
@@ -453,18 +453,18 @@ func (*FeedbackSnapshotItem_Message) isFeedbackSnapshotItem_Content() {}
 
 func (*FeedbackSnapshotItem_Tool) isFeedbackSnapshotItem_Content() {}
 
-// ListAdminMessageFeedbackRequest 指定管理员查询消息反馈的筛选条件和游标。
+// ListAdminMessageFeedbackRequest contains filters and a cursor for an administrative feedback query.
 type ListAdminMessageFeedbackRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 只查询此账号的反馈。留空时查询所有账号。
+	// Only list feedback for this account. Empty lists feedback for all accounts.
 	AccountId string `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
-	// 只查询指定反馈状态。省略时不按状态筛选。
+	// Only list feedback with this state. Omit to skip state filtering.
 	Status *MessageFeedback `protobuf:"varint,2,opt,name=status,proto3,enum=clara.v1.MessageFeedback,oneof" json:"status,omitempty"`
-	// 最早更新时间（含），Unix 毫秒时间戳。
+	// Inclusive lower bound for update time in Unix milliseconds.
 	From int64 `protobuf:"varint,3,opt,name=from,proto3" json:"from,omitempty"`
-	// 最晚更新时间（不含），Unix 毫秒时间戳。为 0 时无上限。
+	// Exclusive upper bound for update time in Unix milliseconds. Zero sets no upper bound.
 	Until int64 `protobuf:"varint,4,opt,name=until,proto3" json:"until,omitempty"`
-	// 上一页返回的 nextCursor。留空时读取最新一页。
+	// The nextCursor returned by the previous page. Empty reads the newest page.
 	Cursor        string `protobuf:"bytes,5,opt,name=cursor,proto3" json:"cursor,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -535,12 +535,12 @@ func (x *ListAdminMessageFeedbackRequest) GetCursor() string {
 	return ""
 }
 
-// ListAdminMessageFeedbackResponse 返回一页消息反馈记录。
+// ListAdminMessageFeedbackResponse returns one page of message feedback records.
 type ListAdminMessageFeedbackResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 当前页记录，按更新时间及记录标识降序排列，最多 50 条。
+	// Up to 50 records, in descending order by update time and record ID.
 	Entries []*AdminMessageFeedbackEntry `protobuf:"bytes,1,rep,name=entries,proto3" json:"entries,omitempty"`
-	// 继续读取较早记录的游标。为空时无下一页。
+	// Cursor for older records. Empty when there is no next page.
 	NextCursor    string `protobuf:"bytes,2,opt,name=next_cursor,json=nextCursor,proto3" json:"next_cursor,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -590,12 +590,12 @@ func (x *ListAdminMessageFeedbackResponse) GetNextCursor() string {
 	return ""
 }
 
-// GetAdminMessageFeedbackRequest 请求读取反馈记录及其上下文快照。
+// GetAdminMessageFeedbackRequest reads a feedback record and its context snapshot.
 type GetAdminMessageFeedbackRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 反馈记录标识，必须大于 0。
+	// Positive feedback record ID.
 	Id int64 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
-	// 只读取位置严格早于该值的快照条目。为 0 时读取最后一页。
+	// Only read snapshot items at positions strictly before this value. Zero reads the last page.
 	Before        int64 `protobuf:"varint,2,opt,name=before,proto3" json:"before,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -645,17 +645,18 @@ func (x *GetAdminMessageFeedbackRequest) GetBefore() int64 {
 	return 0
 }
 
-// GetAdminMessageFeedbackResponse 返回反馈记录及一页手动评价快照或执行错误详情。
+// GetAdminMessageFeedbackResponse returns the feedback record and a page of manual feedback context or execution error details.
 type GetAdminMessageFeedbackResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 请求的反馈记录。
+	// The requested feedback record.
 	Entry *AdminMessageFeedbackEntry `protobuf:"bytes,1,opt,name=entry,proto3" json:"entry,omitempty"`
-	// 当前页快照条目，按位置升序排列，最多 25 条。执行错误记录无快照。
+	// Up to 25 snapshot items in ascending position order. Execution error records have no snapshot.
 	Items []*FeedbackSnapshotItem `protobuf:"bytes,2,rep,name=items,proto3" json:"items,omitempty"`
-	// 读取较早一页时传给 before。为 0 时无更早条目。
+	// Cursor to pass as before for an earlier page. Zero when there are no older items.
 	NextBefore int64 `protobuf:"varint,3,opt,name=next_before,json=nextBefore,proto3" json:"next_before,omitempty"`
-	// 自动记录的执行错误详情。手动反馈时为空。
-	ExecutionError string `protobuf:"bytes,4,opt,name=execution_error,json=executionError,proto3" json:"execution_error,omitempty"`
+	// Automatically recorded execution error details. Empty for manual feedback.
+	ExecutionError string       `protobuf:"bytes,4,opt,name=execution_error,json=executionError,proto3" json:"execution_error,omitempty"`
+	ErrorDetail    *ErrorDetail `protobuf:"bytes,5,opt,name=error_detail,json=errorDetail,proto3" json:"error_detail,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -718,11 +719,18 @@ func (x *GetAdminMessageFeedbackResponse) GetExecutionError() string {
 	return ""
 }
 
+func (x *GetAdminMessageFeedbackResponse) GetErrorDetail() *ErrorDetail {
+	if x != nil {
+		return x.ErrorDetail
+	}
+	return nil
+}
+
 var File_clara_v1_feedback_proto protoreflect.FileDescriptor
 
 const file_clara_v1_feedback_proto_rawDesc = "" +
 	"\n" +
-	"\x17clara/v1/feedback.proto\x12\bclara.v1\x1a\x1cclara/v1/conversations.proto\x1a\x1cclara/v1/observability.proto\"\xe6\x02\n" +
+	"\x17clara/v1/feedback.proto\x12\bclara.v1\x1a\x1cclara/v1/conversations.proto\x1a\x15clara/v1/errors.proto\x1a\x1cclara/v1/observability.proto\"\xe6\x02\n" +
 	"\x19AdminMessageFeedbackEntry\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x124\n" +
 	"\aaccount\x18\x02 \x01(\v2\x1a.clara.v1.AccountReferenceR\aaccount\x12'\n" +
@@ -774,13 +782,14 @@ const file_clara_v1_feedback_proto_rawDesc = "" +
 	"nextCursor\"H\n" +
 	"\x1eGetAdminMessageFeedbackRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x16\n" +
-	"\x06before\x18\x02 \x01(\x03R\x06before\"\xdc\x01\n" +
+	"\x06before\x18\x02 \x01(\x03R\x06before\"\x96\x02\n" +
 	"\x1fGetAdminMessageFeedbackResponse\x129\n" +
 	"\x05entry\x18\x01 \x01(\v2#.clara.v1.AdminMessageFeedbackEntryR\x05entry\x124\n" +
 	"\x05items\x18\x02 \x03(\v2\x1e.clara.v1.FeedbackSnapshotItemR\x05items\x12\x1f\n" +
 	"\vnext_before\x18\x03 \x01(\x03R\n" +
 	"nextBefore\x12'\n" +
-	"\x0fexecution_error\x18\x04 \x01(\tR\x0eexecutionErrorB+Z)clara-cloud/internal/rpc/clara/v1;clarav1b\x06proto3"
+	"\x0fexecution_error\x18\x04 \x01(\tR\x0eexecutionError\x128\n" +
+	"\ferror_detail\x18\x05 \x01(\v2\x15.clara.v1.ErrorDetailR\verrorDetailB+Z)clara-cloud/internal/rpc/clara/v1;clarav1b\x06proto3"
 
 var (
 	file_clara_v1_feedback_proto_rawDescOnce sync.Once
@@ -806,21 +815,23 @@ var file_clara_v1_feedback_proto_goTypes = []any{
 	(*GetAdminMessageFeedbackResponse)(nil),  // 7: clara.v1.GetAdminMessageFeedbackResponse
 	(*AccountReference)(nil),                 // 8: clara.v1.AccountReference
 	(MessageFeedback)(0),                     // 9: clara.v1.MessageFeedback
+	(*ErrorDetail)(nil),                      // 10: clara.v1.ErrorDetail
 }
 var file_clara_v1_feedback_proto_depIdxs = []int32{
-	8, // 0: clara.v1.AdminMessageFeedbackEntry.account:type_name -> clara.v1.AccountReference
-	9, // 1: clara.v1.AdminMessageFeedbackEntry.feedback:type_name -> clara.v1.MessageFeedback
-	1, // 2: clara.v1.FeedbackSnapshotItem.message:type_name -> clara.v1.FeedbackSnapshotMessage
-	2, // 3: clara.v1.FeedbackSnapshotItem.tool:type_name -> clara.v1.FeedbackSnapshotTool
-	9, // 4: clara.v1.ListAdminMessageFeedbackRequest.status:type_name -> clara.v1.MessageFeedback
-	0, // 5: clara.v1.ListAdminMessageFeedbackResponse.entries:type_name -> clara.v1.AdminMessageFeedbackEntry
-	0, // 6: clara.v1.GetAdminMessageFeedbackResponse.entry:type_name -> clara.v1.AdminMessageFeedbackEntry
-	3, // 7: clara.v1.GetAdminMessageFeedbackResponse.items:type_name -> clara.v1.FeedbackSnapshotItem
-	8, // [8:8] is the sub-list for method output_type
-	8, // [8:8] is the sub-list for method input_type
-	8, // [8:8] is the sub-list for extension type_name
-	8, // [8:8] is the sub-list for extension extendee
-	0, // [0:8] is the sub-list for field type_name
+	8,  // 0: clara.v1.AdminMessageFeedbackEntry.account:type_name -> clara.v1.AccountReference
+	9,  // 1: clara.v1.AdminMessageFeedbackEntry.feedback:type_name -> clara.v1.MessageFeedback
+	1,  // 2: clara.v1.FeedbackSnapshotItem.message:type_name -> clara.v1.FeedbackSnapshotMessage
+	2,  // 3: clara.v1.FeedbackSnapshotItem.tool:type_name -> clara.v1.FeedbackSnapshotTool
+	9,  // 4: clara.v1.ListAdminMessageFeedbackRequest.status:type_name -> clara.v1.MessageFeedback
+	0,  // 5: clara.v1.ListAdminMessageFeedbackResponse.entries:type_name -> clara.v1.AdminMessageFeedbackEntry
+	0,  // 6: clara.v1.GetAdminMessageFeedbackResponse.entry:type_name -> clara.v1.AdminMessageFeedbackEntry
+	3,  // 7: clara.v1.GetAdminMessageFeedbackResponse.items:type_name -> clara.v1.FeedbackSnapshotItem
+	10, // 8: clara.v1.GetAdminMessageFeedbackResponse.error_detail:type_name -> clara.v1.ErrorDetail
+	9,  // [9:9] is the sub-list for method output_type
+	9,  // [9:9] is the sub-list for method input_type
+	9,  // [9:9] is the sub-list for extension type_name
+	9,  // [9:9] is the sub-list for extension extendee
+	0,  // [0:9] is the sub-list for field type_name
 }
 
 func init() { file_clara_v1_feedback_proto_init() }
@@ -829,6 +840,7 @@ func file_clara_v1_feedback_proto_init() {
 		return
 	}
 	file_clara_v1_conversations_proto_init()
+	file_clara_v1_errors_proto_init()
 	file_clara_v1_observability_proto_init()
 	file_clara_v1_feedback_proto_msgTypes[3].OneofWrappers = []any{
 		(*FeedbackSnapshotItem_Message)(nil),

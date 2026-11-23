@@ -92,7 +92,8 @@ func readConversationActivity(ctx context.Context, tx *ent.Tx, account string, c
 		if !row.Locked && reply.ID > row.ReadSequence {
 			text := reply.Body
 			if len(reply.Attachment) != 0 {
-				text = "发送了文件"
+				text = "Sent a file"
+				row.PreviewIsAttachment = true
 			}
 			preview := []rune(strings.Trim(text, " "))
 			row.Preview = string(preview[:min(len(preview), 160)])

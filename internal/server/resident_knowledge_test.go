@@ -23,16 +23,16 @@ func TestResidentMessagePreservesKnowledgeSelection(t *testing.T) {
 		t.Fatal(err)
 	}
 	id := resident.Msg.Presentation.Id
-	space, err := app.Knowledge.CreateSpace(ctx, "one", "Clara 资料", "")
+	space, err := app.Knowledge.CreateSpace(ctx, "one", "Clara \u8d44\u6599", "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	page, err := app.Knowledge.CreatePage(ctx, "one", space.ID, knowledge.CreatePageInput{Title: "资料页"})
+	page, err := app.Knowledge.CreatePage(ctx, "one", space.ID, knowledge.CreatePageInput{Title: "\u8d44\u6599\u9875"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	ref := &v1.KnowledgeReference{SpaceId: space.ID, PageId: page.ID}
-	request := &v1.SendClaraMessageRequest{Id: id, Text: "读一下这份资料", RequestId: "resident-knowledge",
+	request := &v1.SendClaraMessageRequest{Id: id, Text: "\u8bfb\u4e00\u4e0b\u8fd9\u4efd\u8d44\u6599", RequestId: "resident-knowledge",
 		KnowledgeReferences: []*v1.KnowledgeReference{ref}, KnowledgeContext: ref}
 	first, err := app.SendClaraMessage(ctx, wikiRequest(fixture, "one", request))
 	if err != nil {
@@ -47,7 +47,7 @@ func TestResidentMessagePreservesKnowledgeSelection(t *testing.T) {
 	if _, err := app.UpdateConversation(ctx, wikiRequest(fixture, "one", &v1.UpdateConversationRequest{Id: id, MetaPatch: meta})); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := app.SendClaraMessage(ctx, wikiRequest(fixture, "one", &v1.SendClaraMessageRequest{Id: id, Text: "稍后再读", RequestId: "resident-context-queued", Mode: "queue"})); err != nil {
+	if _, err := app.SendClaraMessage(ctx, wikiRequest(fixture, "one", &v1.SendClaraMessageRequest{Id: id, Text: "\u7a0d\u540e\u518d\u8bfb", RequestId: "resident-context-queued", Mode: "queue"})); err != nil {
 		t.Fatal(err)
 	}
 	patch, _ := structpb.NewStruct(map[string]any{"context": nil})

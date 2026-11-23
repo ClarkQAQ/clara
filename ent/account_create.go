@@ -12,6 +12,8 @@ import (
 	"clara-cloud/ent/billingcharge"
 	"clara-cloud/ent/billingreservation"
 	"clara-cloud/ent/billingsubscription"
+	"clara-cloud/ent/calendarentry"
+	"clara-cloud/ent/calendaroperation"
 	"clara-cloud/ent/channelbinding"
 	"clara-cloud/ent/channelpairing"
 	"clara-cloud/ent/conversation"
@@ -284,6 +286,36 @@ func (_c *AccountCreate) AddBillingSubscriptions(v ...*BillingSubscription) *Acc
 		ids[i] = v[i].ID
 	}
 	return _c.AddBillingSubscriptionIDs(ids...)
+}
+
+// AddCalendarEntryIDs adds the "calendar_entries" edge to the CalendarEntry entity by IDs.
+func (_c *AccountCreate) AddCalendarEntryIDs(ids ...string) *AccountCreate {
+	_c.mutation.AddCalendarEntryIDs(ids...)
+	return _c
+}
+
+// AddCalendarEntries adds the "calendar_entries" edges to the CalendarEntry entity.
+func (_c *AccountCreate) AddCalendarEntries(v ...*CalendarEntry) *AccountCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddCalendarEntryIDs(ids...)
+}
+
+// AddCalendarOperationIDs adds the "calendar_operations" edge to the CalendarOperation entity by IDs.
+func (_c *AccountCreate) AddCalendarOperationIDs(ids ...int) *AccountCreate {
+	_c.mutation.AddCalendarOperationIDs(ids...)
+	return _c
+}
+
+// AddCalendarOperations adds the "calendar_operations" edges to the CalendarOperation entity.
+func (_c *AccountCreate) AddCalendarOperations(v ...*CalendarOperation) *AccountCreate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddCalendarOperationIDs(ids...)
 }
 
 // AddChannelBindingIDs adds the "channel_bindings" edge to the ChannelBinding entity by IDs.
@@ -882,6 +914,38 @@ func (_c *AccountCreate) createSpec() (*Account, *sqlgraph.CreateSpec) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(billingsubscription.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.CalendarEntriesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.CalendarEntriesTable,
+			Columns: []string{account.CalendarEntriesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(calendarentry.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.CalendarOperationsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.CalendarOperationsTable,
+			Columns: []string{account.CalendarOperationsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(calendaroperation.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {

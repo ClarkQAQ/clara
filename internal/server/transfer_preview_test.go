@@ -24,12 +24,12 @@ func TestTransferPreviewType(t *testing.T) {
 		{"document.docx", "PK\x03\x04", previewDOCX},
 		{"sheet.xlsx", "PK\x03\x04", previewXLSX},
 		{"slides.pptx", "PK\x03\x04", previewPPTX},
-		{"sheet.CSV", "\ufeff标题,栏目\r\n1,2\r\n", "text/csv"},
-		{"sheet.tsv", "栏目\t1\n", "text/tab-separated-values"},
-		{"note.md", "# 标题\n", "text/markdown"},
+		{"sheet.CSV", "\ufeff\u6807\u9898,\u680f\u76ee\r\n1,2\r\n", "text/csv"},
+		{"sheet.tsv", "\u680f\u76ee\t1\n", "text/tab-separated-values"},
+		{"note.md", "# \u6807\u9898\n", "text/markdown"},
 		{"empty.txt", "", "text/plain"},
 		{"empty.png", "", previewUnknown},
-		{"phony.png", "<!doctype html><p>内容</p>", "text/plain"},
+		{"phony.png", "<!doctype html><p>\u5185\u5bb9</p>", "text/plain"},
 		{"shape.svg", `<svg xmlns="http://www.w3.org/2000/svg"/>`, "text/plain"},
 		{"archive.zip", "PK\x03\x04", previewUnknown},
 		{"bracket.bin", "\xfd\xff\x00\x01", previewUnknown},
@@ -40,7 +40,7 @@ func TestTransferPreviewType(t *testing.T) {
 			}
 		})
 	}
-	prefix := []byte(strings.Repeat("a", 511) + "春")[:512]
+	prefix := []byte(strings.Repeat("a", 511) + "\u6625")[:512]
 	if got := previewFileType("note.txt", prefix, false); got != "text/plain" {
 		t.Fatalf("text with a split character = %q", got)
 	}
@@ -49,8 +49,8 @@ func TestTransferPreviewType(t *testing.T) {
 func TestTransferPreviewPrivateRangesAndRevisions(t *testing.T) {
 	fixture := testLibrary(t, 0)
 	fixture.app.Auth.Config.WebSessionKey = base64.StdEncoding.EncodeToString(make([]byte, 32))
-	const intent = `{"target":{"kind":"file","path":"/偽装.png"},"purpose":"preview"}`
-	const name = "/偽装.png"
+	const intent = "{\"target\":{\"kind\":\"file\",\"path\":\"/\u507d\u88c5.png\"},\"purpose\":\"preview\"}"
+	const name = "/\u507d\u88c5.png"
 	const body = "<!DOCTYPE html>hello world"
 	if err := fixture.app.Blobs.Write(t.Context(), "one", name, []byte(body), 0600, false, false); err != nil {
 		t.Fatal(err)

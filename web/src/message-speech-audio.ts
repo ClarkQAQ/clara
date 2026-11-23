@@ -1,3 +1,5 @@
+import { DisplayError } from './errors'
+
 export type MessageSpeechAudio = {
   sampleRate: number
   chunks: readonly ArrayBuffer[]
@@ -122,7 +124,7 @@ export function createMessageSpeechPlayer(context: AudioContext, sampleRate: num
   return {
     append(chunk) {
       if (stopped) return
-      if (queuedBytes + chunk.byteLength > maxPlaybackQueueBytes) throw new Error('语音数据超过播放缓冲区上限')
+      if (queuedBytes + chunk.byteLength > maxPlaybackQueueBytes) throw new DisplayError('语音数据超过播放缓冲区上限')
       pending.push({view: new DataView(chunk), offset: 0})
       queuedBytes += chunk.byteLength
       schedule()

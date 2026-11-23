@@ -6,7 +6,7 @@ import { TimelineSubscriptionCode, type Conversation, type ConversationActivity,
 import type { SidebarState } from './rpc/clara/v1/preferences_pb'
 import './conversation-activity.css'
 
-type ReplyNotice = Pick<ConversationActivity, 'id' | 'latestReplySequence' | 'preview'>
+type ReplyNotice = Pick<ConversationActivity, 'id' | 'latestReplySequence' | 'preview' | 'previewIsAttachment'>
 type Workspace = {
   ready: boolean
   conversations: ReadonlyMap<string, Conversation>
@@ -55,7 +55,8 @@ export function retryAfter(signal: AbortSignal, delay: number) {
 
 function sameActivity(a: ConversationActivity, b: ConversationActivity) {
   return a.title === b.title && a.titlePending === b.titlePending && a.locked === b.locked && a.state === b.state &&
-    a.readSequence === b.readSequence && a.latestReplySequence === b.latestReplySequence && a.preview === b.preview
+    a.readSequence === b.readSequence && a.latestReplySequence === b.latestReplySequence && a.preview === b.preview &&
+    a.previewIsAttachment === b.previewIsAttachment
 }
 
 function timelineSubscription(id: string, after: bigint) {
@@ -149,7 +150,7 @@ export function useConversationWorkspace(currentChat: string) {
             if (!update.case) continue
             if (update.case === 'timelineEvent') {
               if (selected && timeline.current === selected && !selected.push(update.value)) {
-                finishTimeline(new ConnectError('需要重新读取时间线', Code.Unavailable))
+                finishTimeline(new ConnectError('The timeline needs to be reloaded', Code.Unavailable))
                 disconnect()
               }
               continue
@@ -157,7 +158,7 @@ export function useConversationWorkspace(currentChat: string) {
             if (update.case === 'timelineError') {
               const code = update.value.code === TimelineSubscriptionCode.NOT_FOUND ? Code.NotFound
                 : update.value.code === TimelineSubscriptionCode.CURSOR_EXPIRED ? Code.FailedPrecondition : Code.Unknown
-              finishTimeline(new ConnectError('无法继续订阅时间线', code))
+              finishTimeline(new ConnectError('The timeline subscription cannot continue', code))
               continue
             }
 
@@ -300,13 +301,14 @@ export function ReplyNotices({ notices, conversations, open, dismiss }: {
   return <section className="reply-notices" aria-label="回复提醒" aria-live="polite" aria-relevant="additions">
     {notices.map(notice => {
       const title = conversations.find(item => item.id === notice.id)?.title || '聊天有新回复'
+      const preview = notice.previewIsAttachment ? '发送了文件' : notice.preview
       return <div className="reply-notice" key={notice.id + ':' + notice.latestReplySequence}>
         <button type="button" className="reply-notice-open" aria-label={'打开回复 ' + title} onClick={() => {
           dismiss(notice.id)
           open(notice.id)
         }}>
           <strong>{title}</strong>
-          {notice.preview && <span>{notice.preview}</span>}
+          {preview && <span>{preview}</span>}
         </button>
         <button type="button" className="icon" aria-label={'关闭提醒 ' + title} onClick={() => dismiss(notice.id)}><X /></button>
       </div>
