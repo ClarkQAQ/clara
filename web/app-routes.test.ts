@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { adminPath, adminSection } from './src/admin-route'
 import { appPages, isAppPage } from './src/app-routes'
+import { calendarPath, calendarSectionAt } from './src/calendar-route'
 import { knowledgePath, knowledgeRoute } from './src/knowledge-route'
 
 describe('direct page routes', () => {
@@ -17,8 +18,17 @@ describe('direct page routes', () => {
     expect(appPages.calendar).toBe('/calendar')
   })
 
+  test('resolves separate calendar and reminder destinations from the shared manifest', () => {
+    expect(calendarSectionAt(calendarPath('calendar'))).toBe('calendar')
+    expect(calendarPath('reminders')).toBe('/calendar/reminders')
+    expect(calendarSectionAt('/calendar/reminders/')).toBe('reminders')
+    expect(isAppPage('/calendar/reminders')).toBe(true)
+    expect(isAppPage('/calendar/reminders/')).toBe(true)
+  })
+
   test('unknown paths, API requests, and assets bypass the app entry', () => {
-    for (const path of ['/calendar/extra', '/admin/unknown', '/spaces/team/notes', '/api/calendar', '/assets/missing.js']) {
+    expect(calendarSectionAt('/calendar/reminders/extra')).toBeUndefined()
+    for (const path of ['/calendar/extra', '/calendar/reminders/extra', '/admin/unknown', '/spaces/team/notes', '/api/calendar', '/assets/missing.js']) {
       expect(isAppPage(path)).toBe(false)
     }
   })

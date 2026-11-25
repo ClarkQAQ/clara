@@ -1,27 +1,23 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { CalendarDays, ChevronLeft, ChevronRight, ListFilter, ListTodo, Plus, Search, Settings2, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Plus, Search, Settings2, X } from 'lucide-react'
 import { Code, ConnectError } from '@connectrpc/connect'
-import { calendarApi, calendarOperation, loadCalendar, type CalendarListQuery, type CalendarOperation } from './calendar-api'
+import { calendarApi, calendarOperation, loadCalendar, type CalendarOperation } from './calendar-api'
 import {
-  calendarDate, calendarDateLabel, calendarDefaultTimezone, calendarEntriesByDay, calendarIsTask,
-  calendarRange, calendarShift, calendarToday, calendarViewLabel, calendarWeekdays,
-  supportsCalendarTimezone, type CalendarDate, type CalendarSection, type CalendarView,
+  calendarDate, calendarDateLabel, calendarDefaultTimezone, calendarEntriesByDay,
+  calendarShift, calendarToday, calendarViewLabel, calendarWeekdays,
+  supportsCalendarTimezone, type CalendarDate, type CalendarView,
 } from './calendar-date'
 import { CalendarEditor, CalendarSettingsEditor, type CalendarDraft } from './calendar-editor'
+import { calendarEventQuery, reminderFilters, reminderListQuery, type ReminderFilter } from './calendar-query'
+import type { CalendarSection } from './calendar-route'
 import { CalendarEntryList, CalendarMonth, CalendarSidebar, CalendarTimeline, CalendarYear } from './calendar-views'
 import { ConfirmAction } from './dialog'
 import { useErrorReporter } from './error-provider'
 import { PanelStatus, usePanel } from './panels'
-import { CalendarEntryKind, CalendarListScope, CalendarTaskState, type CalendarEntry, type CalendarSettings } from './rpc/clara/v1/calendar_pb'
-import { SidebarMenu } from './sidebar-menu'
+import { CalendarEntryKind, type CalendarEntry, type CalendarSettings } from './rpc/clara/v1/calendar_pb'
 import { TooltipButton } from './tooltip'
 
 const views: Record<CalendarView, string> = { day: '日', week: '周', month: '月', year: '年' }
-const gridKinds = [
-  { kind: CalendarEntryKind.UNSPECIFIED, label: '全部' },
-  { kind: CalendarEntryKind.EVENT, label: '日程' },
-  { kind: CalendarEntryKind.TASK, label: '待办' },
-]
 
 export function CalendarNavigation({ date, today, select, section, choose }: {
   date?: string
@@ -46,6 +42,10 @@ type CalendarPageProps = {
 
 export function CalendarPage({ date: selection, select, setToday, view, setView, section }: CalendarPageProps) {
   const report = useErrorReporter()
+  const reminders = section === 'reminders'
+  const kind = reminders ? CalendarEntryKind.TASK : CalendarEntryKind.EVENT
+  const itemName = reminders ? '提醒事项' : '日程'
+  const searchLabel = reminders ? '搜索提醒事项' : '搜索日历'
   const settingsPanel = usePanel(signal => calendarApi.getCalendarSettings({}, { signal }))
   const [savedSettings, setSavedSettings] = useState<CalendarSettings>()
   const settings = settingsPanel.data && settingsPanel.data.version >= (savedSettings?.version ?? 0n) ? settingsPanel.data : savedSettings
@@ -57,7 +57,7 @@ export function CalendarPage({ date: selection, select, setToday, view, setView,
   const date = calendarDate(selection ?? today)
 
   const [lunarLib, setLunarLib] = useState<typeof import('lunar-typescript')>()
-  const showLunar = settings?.showLunar === true
+  const showLunar = !reminders && settings?.showLunar === true
   useEffect(() => {
     if (!showLunar || lunarLib) return
     let active = true
@@ -84,13 +84,10 @@ export function CalendarPage({ date: selection, select, setToday, view, setView,
   const [draft, setDraft] = useState<CalendarDraft>()
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [deleteEntry, setDeleteEntry] = useState<CalendarEntry>()
-  const [createMenu, setCreateMenu] = useState<HTMLButtonElement>()
-  const [filterMenu, setFilterMenu] = useState<HTMLButtonElement>()
-  const [gridKind, setGridKind] = useState(CalendarEntryKind.UNSPECIFIED)
   const [searchOpen, setSearchOpen] = useState(false)
   const [searchInput, setSearchInput] = useState('')
   const [query, setQuery] = useState('')
-  const [tasks, setTasks] = useState<'unscheduled' | 'completed'>('unscheduled')
+  const [reminderFilter, setReminderFilter] = useState<ReminderFilter>('all')
   const [pending, setPending] = useState<ReadonlySet<string>>(new Set())
   const searchField = useRef<HTMLInputElement>(null)
   const searchButton = useRef<HTMLButtonElement>(null)
@@ -101,12 +98,7 @@ export function CalendarPage({ date: selection, select, setToday, view, setView,
   const inFlight = useRef(new Set<string>())
   const readingDepth = useRef({ key: '', pages: 1 })
 
-  const range = calendarRange(date, view)
-  const listQuery: CalendarListQuery = query ? { scope: CalendarListScope.SEARCH, query }
-    : section === 'tasks' ? tasks === 'completed'
-      ? { scope: CalendarListScope.COMPLETED }
-      : { scope: CalendarListScope.UNSCHEDULED, taskState: CalendarTaskState.OPEN }
-    : { scope: CalendarListScope.RANGE, fromDate: range.from.toString(), untilDate: range.until.toString(), kind: gridKind, taskState: CalendarTaskState.OPEN }
+  const listQuery = reminders ? reminderListQuery(reminderFilter, calendarDate(today), query) : calendarEventQuery(date, view, query)
   const queryKey = JSON.stringify(listQuery) + timezone
   if (readingDepth.current.key !== queryKey) readingDepth.current = { key: queryKey, pages: 1 }
   const list = usePanel(async signal => {
@@ -219,14 +211,12 @@ export function CalendarPage({ date: selection, select, setToday, view, setView,
 
   function open(entry: CalendarEntry, trigger: HTMLButtonElement) {
     editorTrigger.current = trigger
-    setDraft({ entry, date: date.toString(), timezone, kind: calendarIsTask(entry) ? CalendarEntryKind.TASK : CalendarEntryKind.EVENT })
+    setDraft({ entry, date: reminders ? today : date.toString(), timezone, kind })
   }
 
-  function create(kind: CalendarEntryKind) {
+  function create() {
     editorTrigger.current = createButton.current
-    setCreateMenu(undefined)
-    if (kind === CalendarEntryKind.TASK && section === 'tasks') setTasks('unscheduled')
-    setDraft({ kind, timezone, date: date.toString(), scheduleTask: section === 'calendar' })
+    setDraft({ kind, timezone, date: reminders ? today : date.toString() })
   }
 
   async function toggle(entry: CalendarEntry, trigger?: HTMLButtonElement) {
@@ -274,38 +264,33 @@ export function CalendarPage({ date: selection, select, setToday, view, setView,
   }
 
   const viewProps = { date, today, timezone, entries, open, select: selectDay, lunar }
-  const listProps = { timezone, open, pending, toggle }
-  const agendaEntries = calendarEntriesByDay(entries, [date], timezone).get(date.toString()) ?? []
-  const showAgenda = !query && section === 'calendar' && view !== 'year'
+  const listProps = { timezone, open }
+  const showAgenda = !reminders && !query && view !== 'year'
+  const agendaEntries = showAgenda ? calendarEntriesByDay(entries, [date], timezone).get(date.toString()) ?? [] : []
   const viewText = calendarViewLabel(date, view)
-  const kind = deleteEntry && calendarIsTask(deleteEntry) ? '待办' : '日程'
+  const emptyMessage = query ? '没有匹配的' + itemName : '没有' + itemName
 
-  return <section className="page-content calendar-workspace" aria-label="日历">
+  return <section className="page-content calendar-workspace" data-section={section} aria-label={reminders ? '提醒事项' : '日历'}>
     <header className="calendar-toolbar">
-      <h1 tabIndex={-1}>{query ? '搜索' : section === 'tasks' ? '待办' : viewText}</h1>
+      <h1 tabIndex={-1}>{reminders ? '提醒事项' : query ? '搜索' : viewText}</h1>
       <div className="calendar-toolbar-actions">
-        <TooltipButton type="button" ref={searchButton} className="icon" label="搜索日历" aria-expanded={searchOpen} disabled={unsupportedTimezone}
+        <TooltipButton type="button" ref={searchButton} className="icon" label={searchLabel} aria-expanded={searchOpen} disabled={unsupportedTimezone}
           onClick={() => searchOpen ? closeSearch() : setSearchOpen(true)}><Search aria-hidden="true" /></TooltipButton>
-        <TooltipButton type="button" className="icon" label="日历设置" disabled={!settings}
-          onClick={() => setSettingsOpen(true)}><Settings2 aria-hidden="true" /></TooltipButton>
-        <button type="button" ref={createButton} className="primary calendar-create" aria-label="新建" aria-haspopup="menu" aria-expanded={!!createMenu} disabled={unsupportedTimezone}
-          onClick={event => setCreateMenu(createMenu ? undefined : event.currentTarget)}><Plus aria-hidden="true" /><span>新建</span></button>
+        {(!reminders || unsupportedTimezone) && <TooltipButton type="button" className="icon" label="日历设置" disabled={!settings}
+          onClick={() => setSettingsOpen(true)}><Settings2 aria-hidden="true" /></TooltipButton>}
+        <button type="button" ref={createButton} className="primary calendar-create" aria-label={'新建' + itemName} aria-haspopup="dialog"
+          disabled={unsupportedTimezone} onClick={create}><Plus aria-hidden="true" /><span>新建</span></button>
       </div>
-      {createMenu && <SidebarMenu anchor={createMenu} label="新建日历条目" close={() => setCreateMenu(undefined)}
-        items={[
-          { id: 'event', label: '新建日程', icon: <CalendarDays aria-hidden="true" />, action: () => create(CalendarEntryKind.EVENT) },
-          { id: 'task', label: '新建待办', icon: <ListTodo aria-hidden="true" />, action: () => create(CalendarEntryKind.TASK) },
-        ]} />}
     </header>
     {!unsupportedTimezone && searchOpen && <form className="calendar-search" onSubmit={submitSearch}>
       <Search aria-hidden="true" />
-      <input ref={searchField} type="search" aria-label="搜索日历" placeholder="搜索日程和待办" value={searchInput}
+      <input ref={searchField} type="search" aria-label={'搜索' + itemName} placeholder={'搜索' + itemName} value={searchInput}
         onChange={event => setSearchInput(event.target.value)} onKeyDown={event => {
           if (event.key === 'Escape' && !event.nativeEvent.isComposing) { event.preventDefault(); closeSearch() }
         }} />
       <TooltipButton type="button" className="icon" label="关闭搜索" onClick={closeSearch}><X aria-hidden="true" /></TooltipButton>
     </form>}
-    {!unsupportedTimezone && !query && section === 'calendar' && <div className="calendar-navigation">
+    {!unsupportedTimezone && !reminders && !query && <div className="calendar-navigation">
       <div className="calendar-step">
         <TooltipButton type="button" className="icon" label={'上一' + views[view]} onClick={() => selectDay(calendarShift(date, view, -1))}>
           <ChevronLeft aria-hidden="true" />
@@ -315,33 +300,23 @@ export function CalendarPage({ date: selection, select, setToday, view, setView,
           <ChevronRight aria-hidden="true" />
         </TooltipButton>
       </div>
-      <div className="calendar-grid-actions">
-        <TooltipButton className="icon" type="button" label="筛选日历" aria-haspopup="menu" aria-expanded={!!filterMenu}
-          aria-pressed={gridKind !== CalendarEntryKind.UNSPECIFIED}
-          onClick={event => setFilterMenu(filterMenu ? undefined : event.currentTarget)}><ListFilter aria-hidden="true" /></TooltipButton>
-        {filterMenu && <SidebarMenu anchor={filterMenu} label="筛选日历" close={() => setFilterMenu(undefined)}
-          items={gridKinds.map(({ kind, label }) => ({ id: String(kind), label, checked: gridKind === kind, action: () => {
-            setFilterMenu(undefined)
-            setGridKind(kind)
-          } }))} />}
-        <div className="calendar-segment" role="group" aria-label="日历视图">
-          {(Object.keys(views) as CalendarView[]).map(key => <button type="button" aria-pressed={view === key} key={key}
-            onClick={() => setView(key)}>{views[key]}</button>)}
-        </div>
+      <div className="calendar-segment" role="group" aria-label="日历视图">
+        {(Object.keys(views) as CalendarView[]).map(key => <button type="button" aria-pressed={view === key} key={key}
+          onClick={() => setView(key)}>{views[key]}</button>)}
       </div>
     </div>}
-    {!unsupportedTimezone && !query && section === 'tasks' && <div className="calendar-navigation">
-      <div className="calendar-segment" role="group" aria-label="待办列表">
-        <button type="button" aria-pressed={tasks === 'unscheduled'} onClick={() => setTasks('unscheduled')}>无日期</button>
-        <button type="button" aria-pressed={tasks === 'completed'} onClick={() => setTasks('completed')}>已完成</button>
+    {!unsupportedTimezone && reminders && <div className="calendar-navigation">
+      <div className="calendar-segment reminder-filters" role="group" aria-label="筛选提醒事项">
+        {(Object.keys(reminderFilters) as ReminderFilter[]).map(key => <button key={key} type="button" aria-pressed={reminderFilter === key}
+          onClick={() => setReminderFilter(key)}>{reminderFilters[key]}</button>)}
       </div>
     </div>}
     <div className="calendar-status">{unsupportedTimezone
       ? <p className="error" role="alert">此浏览器无法显示时区 {requestedTimezone}，请在日历设置中选择其他时区。</p>
       : <PanelStatus busy={list.busy || (!result && !list.error)}
         error={list.error || settingsPanel.error} refresh={() => { void refreshList(); void refreshSettings() }} />}</div>
-    {!unsupportedTimezone && (section === 'tasks' || query ? <div className="calendar-collection">
-      <CalendarEntryList {...listProps} entries={entries} empty={result && (query ? '没有匹配的日程或待办' : tasks === 'completed' ? '暂无已完成待办' : '暂无无日期待办')} />
+    {!unsupportedTimezone && (reminders || query ? <div className="calendar-collection">
+      <CalendarEntryList {...listProps} entries={entries} empty={result && emptyMessage} taskControls={reminders ? { pending, toggle } : undefined} />
       {nextCursor && <button type="button" className="chip calendar-more" disabled={moreBusy}
         onClick={() => void loadMore()}>{moreBusy ? '正在读取…' : '加载更多'}</button>}
     </div> : <div className="calendar-content" data-agenda={showAgenda || undefined} data-view={view}>
@@ -350,7 +325,7 @@ export function CalendarPage({ date: selection, select, setToday, view, setView,
         : <CalendarTimeline {...viewProps} view={view} now={now} />}
       {showAgenda && <aside className="calendar-agenda" aria-label="当日日程">
         <h2>{calendarDateLabel(date)}<small>星期{calendarWeekdays[date.dayOfWeek - 1]}</small></h2>
-        <CalendarEntryList {...listProps} day={date} entries={agendaEntries} empty={result && '这一天没有日程或待办'} />
+        <CalendarEntryList {...listProps} day={date} entries={agendaEntries} empty={result && '这一天没有日程'} />
       </aside>}
     </div>)}
     {draft && <CalendarEditor draft={draft} close={closeEditor} refresh={() => { void refreshList(true) }} saved={async () => {
@@ -370,7 +345,7 @@ export function CalendarPage({ date: selection, select, setToday, view, setView,
       void refreshList(true)
     }} />}
     {deleteEntry && <ConfirmAction close={() => setDeleteEntry(undefined)} action={{
-      title: '删除' + kind, description: '「' + deleteEntry.data?.title + '」将从日历中删除。', label: '删除' + kind,
+      title: '删除' + itemName, description: '「' + deleteEntry.data?.title + '」将被删除。', label: '删除' + itemName,
       danger: true, run: () => remove(deleteEntry),
     }} />}
   </section>

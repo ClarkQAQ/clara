@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/json"
+	"strings"
 
 	"clara-cloud/ent"
 	accountentity "clara-cloud/ent/account"
@@ -75,6 +76,7 @@ func (s *Service) mutate(ctx context.Context, account, operationID string, reque
 	if request.Action != createEntry && (!validToken(request.ID) || request.Version < 1) {
 		return Mutation{}, invalid("calendar_entry_revision_invalid", "Invalid calendar entry ID or revision")
 	}
+	legacyLocation := strings.TrimSpace(request.Data.Location)
 	if request.Action == createEntry || request.Action == updateEntry {
 		data, err := normalizeEntry(request.Data)
 		if err != nil {
@@ -82,11 +84,10 @@ func (s *Service) mutate(ctx context.Context, account, operationID string, reque
 		}
 		request.Data = data
 	}
-	body, err := json.Marshal(request)
+	fingerprint, legacyFingerprint, err := mutationFingerprints(request, legacyLocation)
 	if err != nil {
 		return Mutation{}, err
 	}
-	fingerprint := sha256.Sum256(body)
 	ctx = entstore.WithoutDebugLogging(ctx)
 	var result Mutation
 	err = s.db.Write(ctx, func(tx *ent.Tx) error {
@@ -96,7 +97,7 @@ func (s *Service) mutate(ctx context.Context, account, operationID string, reque
 		receipt, err := tx.CalendarOperation.Query().Where(calendaroperation.AccountIDEQ(account),
 			calendaroperation.OperationIDEQ(operationID)).Only(ctx)
 		if err == nil {
-			if !bytes.Equal(receipt.RequestHash, fingerprint[:]) {
+			if !bytes.Equal(receipt.RequestHash, fingerprint) && !bytes.Equal(receipt.RequestHash, legacyFingerprint) {
 				return ErrConflict
 			}
 			result = Mutation{ID: receipt.EntryID, Version: receipt.EntryVersion}
@@ -110,12 +111,31 @@ func (s *Service) mutate(ctx context.Context, account, operationID string, reque
 			return err
 		}
 		return tx.CalendarOperation.Create().SetAccountID(account).SetOperationID(operationID).
-			SetRequestHash(fingerprint[:]).SetEntryID(result.ID).SetEntryVersion(result.Version).Exec(ctx)
+			SetRequestHash(fingerprint).SetEntryID(result.ID).SetEntryVersion(result.Version).Exec(ctx)
 	})
 	if err != nil {
 		return Mutation{}, err
 	}
 	return result, nil
+}
+
+func mutationFingerprints(request mutationRequest, legacyLocation string) (current, legacy []byte, err error) {
+	current, err = mutationFingerprint(request)
+	if err != nil || legacyLocation == "" || request.Data.Kind != KindEvent || !validLine(legacyLocation, 400) {
+		return current, nil, err
+	}
+	request.Data.Location = legacyLocation
+	legacy, err = mutationFingerprint(request)
+	return current, legacy, err
+}
+
+func mutationFingerprint(request mutationRequest) ([]byte, error) {
+	body, err := json.Marshal(request)
+	if err != nil {
+		return nil, err
+	}
+	digest := sha256.Sum256(body)
+	return digest[:], nil
 }
 
 func (s *Service) applyMutation(ctx context.Context, tx *ent.Tx, account string, request mutationRequest) (Mutation, error) {

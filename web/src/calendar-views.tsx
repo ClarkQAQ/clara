@@ -1,10 +1,11 @@
 import { useLayoutEffect, useMemo, useRef, type KeyboardEvent } from 'react'
-import { CalendarDays, Check, CircleCheck, ListTodo, MapPin } from 'lucide-react'
+import { CalendarDays, Check, ListTodo } from 'lucide-react'
 import {
   calendarAllDay, calendarDateLabel, calendarDays, calendarEntriesByDay, calendarEntryTime, calendarHours,
-  calendarIsTask, calendarMonthTiles, calendarMonthWeeks, calendarRange, calendarTimedTiles, calendarWallMinute, calendarWeekdays,
-  type CalendarDate, type CalendarSection, type CalendarTile, type CalendarView,
+  calendarMonthTiles, calendarMonthWeeks, calendarRange, calendarTimedTiles, calendarWallMinute, calendarWeekdays,
+  type CalendarDate, type CalendarTile, type CalendarView,
 } from './calendar-date'
+import type { CalendarSection } from './calendar-route'
 import type { CalendarEntry } from './rpc/clara/v1/calendar_pb'
 import { TooltipButton } from './tooltip'
 import './calendar.css'
@@ -42,11 +43,11 @@ export function CalendarSidebar({ date, today, select, section, choose }: DateSe
   return <div className="nav-content calendar-sidebar">
     <nav aria-label="日历导航">
       <button type="button" className="nav-row" aria-current={section === 'calendar' ? 'page' : undefined}
-        onClick={() => choose('calendar')}><CalendarDays aria-hidden="true" /><span>日程</span></button>
-      <button type="button" className="nav-row" aria-current={section === 'tasks' ? 'page' : undefined}
-        onClick={() => choose('tasks')}><ListTodo aria-hidden="true" /><span>待办</span></button>
+        onClick={() => choose('calendar')}><CalendarDays aria-hidden="true" /><span>日历</span></button>
+      <button type="button" className="nav-row" aria-current={section === 'reminders' ? 'page' : undefined}
+        onClick={() => choose('reminders')}><ListTodo aria-hidden="true" /><span>提醒事项</span></button>
     </nav>
-    <div className="calendar-mini-picker" data-calendar-grid>
+    {section === 'calendar' && <div className="calendar-mini-picker" data-calendar-grid>
       <h2>{date.year}年{date.month}月</h2>
       <CalendarWeekdays />
       <div className="calendar-mini-days">
@@ -58,7 +59,7 @@ export function CalendarSidebar({ date, today, select, section, choose }: DateSe
             onKeyDown={event => navigateDate(event, day, select)} onClick={() => select(day)}>{day.day}</button>
         })}
       </div>
-    </div>
+    </div>}
   </div>
 }
 
@@ -66,8 +67,7 @@ function CalendarPill({ entry, timezone, open, tile }: Omit<CalendarEntries, 'en
   const timed = tile.right - tile.left === 1 && !calendarAllDay(entry)
   const time = timed ? calendarEntryTime(entry, timezone)?.split(' ').at(-1) : undefined
   return <button type="button" className="calendar-pill" style={{ gridColumn: `${tile.left + 1} / ${tile.right + 1}`, gridRow: tile.row + 1 }}
-    data-task={calendarIsTask(entry) || undefined} data-completed={entry.completedAt !== undefined || undefined} onClick={event => open(entry, event.currentTarget)}>
-    {calendarIsTask(entry) && <CircleCheck aria-hidden="true" />}
+    onClick={event => open(entry, event.currentTarget)}>
     <span>{entry.data?.title}</span>{time && <time>{time}</time>}
   </button>
 }
@@ -93,7 +93,7 @@ export function CalendarMonth({ date, today, select, entries, timezone, open, lu
                 <span className="calendar-date-number">{day.day}</span>
                 {lunar && <span className="calendar-lunar">{lunar(day)}</span>}
                 <span className="calendar-cell-marks" aria-hidden="true">
-                  {items.slice(0, 3).map(entry => <i key={entry.id} data-task={calendarIsTask(entry) || undefined} />)}
+                  {items.slice(0, 3).map(entry => <i key={entry.id} />)}
                 </span>
               </button>
               {overflow[index] > 0 && <button className="calendar-day-overflow" type="button" onClick={() => select(day)}
@@ -187,16 +187,14 @@ export function CalendarTimeline({ view, date, today, select, entries, timezone,
         {days.map(day => {
           const key = day.toString()
           return <div key={key} className="calendar-hour-column">
-            {calendarTimedTiles(day, byDay.get(key) ?? [], timezone).map(tile => {
-              const task = calendarIsTask(tile.entry)
-              return <button key={tile.entry.id + ':' + tile.occurrence} className="calendar-time-tile" type="button"
-                data-task={task || undefined} data-completed={tile.entry.completedAt !== undefined || undefined}
+            {calendarTimedTiles(day, byDay.get(key) ?? [], timezone).map(tile => (
+              <button key={tile.entry.id + ':' + tile.occurrence} className="calendar-time-tile" type="button"
                 style={{ top: Math.min(99, tile.start / 14.4) + '%', height: (tile.end - tile.start) / 14.4 + '%',
                   left: (tile.column * 100 / tile.columns) + '%', width: (100 / tile.columns) + '%' }}
                 onClick={event => open(tile.entry, event.currentTarget)}>
                 <strong>{tile.entry.data?.title}</strong><time>{calendarEntryTime(tile.entry, timezone, day)}</time>
               </button>
-            })}
+            ))}
             {key === today && <span className="calendar-now-line" style={{ top: calendarWallMinute(now, timezone) / 14.4 + '%' }} />}
           </div>
         })}
@@ -205,25 +203,24 @@ export function CalendarTimeline({ view, date, today, select, entries, timezone,
   </div>
 }
 
-export function CalendarEntryList({ entries, timezone, open, day, empty, pending, toggle }: CalendarEntries & {
+export function CalendarEntryList({ entries, timezone, open, day, empty, taskControls }: CalendarEntries & {
   day?: CalendarDate
   empty?: string
-  pending: ReadonlySet<string>
-  toggle: (entry: CalendarEntry, trigger: HTMLButtonElement) => void
+  taskControls?: {
+    pending: ReadonlySet<string>
+    toggle: (entry: CalendarEntry, trigger: HTMLButtonElement) => void
+  }
 }) {
   if (!entries.length) return empty ? <p className="calendar-empty">{empty}</p> : null
   return <ul className="calendar-entry-list">
     {entries.map(entry => {
-      const task = calendarIsTask(entry)
       const completed = entry.completedAt !== undefined
       const time = calendarEntryTime(entry, timezone, day)
-      return <li key={entry.id} className="calendar-entry-row" data-task={task || undefined} data-completed={completed || undefined}>
-        {task && <TooltipButton type="button" className="icon calendar-task-check" aria-pressed={completed} disabled={pending.has(entry.id)}
-          label={(completed ? '重新打开 ' : '完成 ') + entry.data?.title} onClick={event => toggle(entry, event.currentTarget)}><Check aria-hidden="true" /></TooltipButton>}
+      return <li key={entry.id} className="calendar-entry-row" data-task={!!taskControls || undefined} data-completed={completed || undefined}>
+        {taskControls && <TooltipButton type="button" className="icon calendar-task-check" aria-pressed={completed} disabled={taskControls.pending.has(entry.id)}
+          label={(completed ? '标记为未完成 ' : '完成 ') + entry.data?.title} onClick={event => taskControls.toggle(entry, event.currentTarget)}><Check aria-hidden="true" /></TooltipButton>}
         <button type="button" className="calendar-entry-open" onClick={event => open(entry, event.currentTarget)}>
-          <span className="calendar-entry-content"><strong>{entry.data?.title}</strong>
-            {entry.data?.location && <small><MapPin aria-hidden="true" />{entry.data.location}</small>}
-          </span>
+          <strong className="calendar-entry-title">{entry.data?.title}</strong>
           {time && <span className="calendar-entry-time">{time}</span>}
         </button>
       </li>

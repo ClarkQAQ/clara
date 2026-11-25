@@ -2,6 +2,7 @@
   "pages": {
     "home": "/",
     "calendar": "/calendar",
+    "reminders": "/calendar/reminders",
     "spaces": "/spaces",
     "space": "/spaces/:spaceId",
     "spacePage": "/spaces/:spaceId/pages/:pageId",

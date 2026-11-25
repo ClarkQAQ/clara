@@ -219,6 +219,9 @@ func serve(ctx context.Context, cfg config.Env) error {
 	agents := agent.New(database, objects, devices, language, settings.Agent().MaxConcurrentTurns, logger)
 	agents.Settings = settings
 	personalCalendar := calendar.New(database)
+	if err := personalCalendar.ReindexSearch(ctx); err != nil {
+		return fmt.Errorf("reindex calendar search: %w", err)
+	}
 	agents.Calendar = personalCalendar
 	spaces := knowledge.New(database, objects)
 	if err := spaces.MigrateStorage(ctx); err != nil {

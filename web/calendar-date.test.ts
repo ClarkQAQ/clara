@@ -33,14 +33,14 @@ describe('calendar civil dates', () => {
     const days = calendarDays(calendarDate('2026-11-24'), 3)
     const entries = [
       entry('all-day', { case: 'allDayEvent', value: { startDate: '2026-11-24', endDate: '2026-11-26' } }),
-      entry('task', { case: 'dueDate', value: '2026-11-25' }, CalendarEntryKind.TASK),
+      entry('closure', { case: 'allDayEvent', value: { startDate: '2026-11-25', endDate: '2026-11-26' } }),
       timed('overnight', '2026-11-24T15:00:00Z', '2026-11-25T16:00:00Z'),
     ]
     const shanghai = calendarEntriesByDay(entries, days, 'Asia/Shanghai')
     const honolulu = calendarEntriesByDay(entries, days, 'Pacific/Honolulu')
     expect(shanghai.get('2026-11-24')?.map(item => item.id)).toEqual(['all-day', 'overnight'])
-    expect(shanghai.get('2026-11-25')?.map(item => item.id)).toEqual(['all-day', 'task', 'overnight'])
-    expect(honolulu.get('2026-11-25')?.map(item => item.id)).toEqual(['all-day', 'task', 'overnight'])
+    expect(shanghai.get('2026-11-25')?.map(item => item.id)).toEqual(['all-day', 'closure', 'overnight'])
+    expect(honolulu.get('2026-11-25')?.map(item => item.id)).toEqual(['all-day', 'closure', 'overnight'])
     expect(shanghai.get('2026-11-26')).toEqual([])
   })
 
@@ -67,6 +67,16 @@ describe('calendar civil dates', () => {
 })
 
 describe('calendar grid layout', () => {
+  test('omits both date-only and timed reminders from event grids', () => {
+    const day = calendarDate('2026-11-25')
+    const reminders = [
+      entry('dated reminder', { case: 'dueDate', value: day.toString() }, CalendarEntryKind.TASK),
+      entry('timed reminder', { case: 'dueAt', value: instant('2026-11-25T09:00:00Z') }, CalendarEntryKind.TASK),
+    ]
+    expect(calendarEntriesByDay(reminders, [day], 'UTC').get(day.toString())).toEqual([])
+    expect(calendarTimedTiles(day, reminders, 'UTC')).toEqual([])
+  })
+
   test('spans consecutive days and counts overflow for each covered date', () => {
     const days = calendarDays(calendarDate('2026-11-23'), 7)
     const entries = [

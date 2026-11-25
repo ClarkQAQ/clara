@@ -36,12 +36,16 @@ enum CalendarListScope {
   CALENDAR_LIST_SCOPE_UNSCHEDULED = 2;
   CALENDAR_LIST_SCOPE_COMPLETED = 3;
   CALENDAR_LIST_SCOPE_SEARCH = 4;
+  // Lists reminders, optionally restricted by date range, status, or search terms.
+  CALENDAR_LIST_SCOPE_TASKS = 5;
 }
 
 enum CalendarTaskState {
   CALENDAR_TASK_STATE_UNSPECIFIED = 0;
   CALENDAR_TASK_STATE_OPEN = 1;
   CALENDAR_TASK_STATE_COMPLETED = 2;
+  // Matches only incomplete reminders whose deadline has passed.
+  CALENDAR_TASK_STATE_OVERDUE = 3;
 }
 
 // Time interval for a timed event, in Unix milliseconds, with an exclusive end time.
@@ -71,8 +75,8 @@ message CalendarEntryData {
   CalendarEntryKind kind = 1;
   string title = 2;
   string notes = 3;
-  // Event location.
-  string location = 4;
+  // Legacy event location. Accepted in write requests for compatibility and omitted from responses.
+  string location = 4 [deprecated = true];
   // Event interval or task deadline. Omitted for unscheduled tasks.
   CalendarTiming timing = 5;
 }
@@ -105,7 +109,8 @@ message ListCalendarEntriesRequest {
   string until_date = 3;
   // Includes all entry types when unspecified.
   CalendarEntryKind kind = 4;
-  // Filters tasks by completion status and leaves events unaffected.
+  // OPEN and COMPLETED filter tasks by completion status and leave events unaffected.
+  // OVERDUE includes only overdue tasks, using the account time zone for date-only deadlines.
   CalendarTaskState task_state = 5;
   string query = 6;
   string cursor = 7;

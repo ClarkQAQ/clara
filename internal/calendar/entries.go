@@ -30,7 +30,7 @@ func calendarEntry(row *ent.CalendarEntry) Entry {
 	return Entry{
 		ID: row.ID, Version: row.Version, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt, CompletedAt: row.CompletedAt,
 		Data: EntryData{
-			Kind: Kind(row.Kind), Title: row.Title, Notes: row.Notes, Location: row.Location,
+			Kind: Kind(row.Kind), Title: row.Title, Notes: row.Notes,
 			StartDate: row.StartDate, EndDate: row.EndDate, DueDate: row.DueDate,
 			StartAt: row.StartAt, EndAt: row.EndAt, DueAt: row.DueAt,
 		},
@@ -39,12 +39,12 @@ func calendarEntry(row *ent.CalendarEntry) Entry {
 
 func normalizeEntry(data EntryData) (EntryData, error) {
 	data.Title = strings.TrimSpace(data.Title)
-	data.Location = strings.TrimSpace(data.Location)
+	data.Location = ""
 	if data.Title == "" || !validLine(data.Title, 200) {
 		return EntryData{}, invalid("calendar_title_invalid", "Enter a title of at most 200 characters")
 	}
-	if !validLine(data.Location, 400) || !validText(data.Notes, 16000) {
-		return EntryData{}, invalid("calendar_entry_text_invalid", "Location or notes are too long or contain invalid characters")
+	if !validText(data.Notes, 16000) {
+		return EntryData{}, invalid("calendar_entry_text_invalid", "Notes are too long or contain invalid characters")
 	}
 	var err error
 	switch data.Kind {
@@ -77,7 +77,7 @@ func validateEvent(data EntryData) error {
 }
 
 func validateTask(data EntryData) error {
-	if data.StartDate != "" || data.EndDate != "" || data.StartAt != nil || data.EndAt != nil || data.Location != "" {
+	if data.StartDate != "" || data.EndDate != "" || data.StartAt != nil || data.EndAt != nil {
 		return invalid("calendar_task_time_invalid", "Tasks use a due date or time")
 	}
 	if data.DueAt != nil && (data.DueDate != "" || !validInstant(*data.DueAt)) {
@@ -93,8 +93,7 @@ func validateTask(data EntryData) error {
 func applyEntryData(change *ent.CalendarEntryMutation, data EntryData) {
 	change.SetTitle(data.Title)
 	change.SetNotes(data.Notes)
-	change.SetLocation(data.Location)
-	change.SetSearchText(strings.ToLower(strings.Join([]string{data.Title, data.Notes, data.Location}, "\n")))
+	change.SetSearchText(entrySearchText(data.Title, data.Notes))
 	change.SetStartDate(data.StartDate)
 	change.SetEndDate(data.EndDate)
 	change.SetDueDate(data.DueDate)
@@ -113,4 +112,8 @@ func applyEntryData(change *ent.CalendarEntryMutation, data EntryData) {
 	} else {
 		change.SetDueAt(*data.DueAt)
 	}
+}
+
+func entrySearchText(title, notes string) string {
+	return strings.ToLower(title + "\n" + notes)
 }
