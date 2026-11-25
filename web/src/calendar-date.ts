@@ -1,9 +1,8 @@
 import { Temporal } from '@js-temporal/polyfill'
 import { DisplayError } from './errors'
-import { CalendarEntryKind, type CalendarEntry } from './rpc/clara/v1/calendar_pb'
+import type { CalendarEntry } from './rpc/clara/v1/calendar_pb'
 
 export type CalendarView = 'day' | 'week' | 'month' | 'year'
-export type CalendarSection = 'calendar' | 'tasks'
 export type CalendarDate = Temporal.PlainDate
 
 export const calendarDefaultTimezone = 'Asia/Shanghai'
@@ -171,10 +170,10 @@ export function calendarEntriesByDay(entries: CalendarEntry[], days: CalendarDat
   const windows = calendarDayWindows(days, timezone)
   const normalized = entries.map(entry => {
     const timing = entry.data?.timing?.value
-    const start = timing?.case === 'dueAt' ? timing.value : timing?.case === 'timedEvent' ? timing.value.startAt : undefined
+    const start = timing?.case === 'timedEvent' ? timing.value.startAt : undefined
     return { entry, timing, start }
   }).sort((a, b) => {
-    if (a.start === undefined) return b.start === undefined ? Number(calendarIsTask(a.entry)) - Number(calendarIsTask(b.entry)) : -1
+    if (a.start === undefined) return b.start === undefined ? 0 : -1
     if (b.start === undefined) return 1
     return Number(a.start - b.start)
   })
@@ -184,8 +183,6 @@ export function calendarEntriesByDay(entries: CalendarEntry[], days: CalendarDat
     const visible = normalized.filter(({ timing }) => {
       switch (timing?.case) {
         case 'allDayEvent': return timing.value.startDate <= key && key < timing.value.endDate
-        case 'dueDate': return timing.value === key
-        case 'dueAt': return dayWindows.some(window => window.from <= Number(timing.value) && Number(timing.value) < window.until)
         case 'timedEvent': {
           const { startAt, endAt } = timing.value
           return startAt !== undefined && endAt !== undefined && endAt > startAt &&
@@ -199,12 +196,7 @@ export function calendarEntriesByDay(entries: CalendarEntry[], days: CalendarDat
 }
 
 export function calendarAllDay(entry: CalendarEntry) {
-  const timing = entry.data?.timing?.value.case
-  return timing === 'allDayEvent' || timing === 'dueDate'
-}
-
-export function calendarIsTask(entry: CalendarEntry) {
-  return entry.data?.kind === CalendarEntryKind.TASK
+  return entry.data?.timing?.value.case === 'allDayEvent'
 }
 
 export type CalendarTile = { entry: CalendarEntry; left: number; right: number; row: number }
@@ -252,24 +244,16 @@ export function calendarTimedTiles(day: CalendarDate, entries: CalendarEntry[], 
   const windows = calendarDayWindows([day], timezone).get(day.toString()) ?? []
   const intervals = entries.flatMap(entry => {
     const timing = entry.data?.timing?.value
-    if (timing?.case === 'timedEvent') {
-      const { startAt, endAt } = timing.value
-      if (startAt === undefined || endAt === undefined) return []
-      return calendarClippedIntervals(Number(startAt), Number(endAt), windows).map(interval => {
-        const start = calendarWallMinute(interval.from, timezone)
-        const last = calendarInstant(interval.until, timezone)
-        const end = last.toPlainDate().equals(day) ? calendarWallMinute(interval.until, timezone) : 1440
-        const duration = (interval.until - interval.from) / minuteMs
-        return { entry, occurrence: interval.from, start, end: Math.min(1440, end <= start ? start + duration : end) }
-      })
-    }
-    if (timing?.case === 'dueAt') {
-      const when = calendarInstant(timing.value, timezone)
-      if (!when.toPlainDate().equals(day)) return []
-      const start = when.hour * 60 + when.minute
-      return [{ entry, occurrence: Number(timing.value), start, end: Math.min(1440, start + 30) }]
-    }
-    return []
+    if (timing?.case !== 'timedEvent') return []
+    const { startAt, endAt } = timing.value
+    if (startAt === undefined || endAt === undefined) return []
+    return calendarClippedIntervals(Number(startAt), Number(endAt), windows).map(interval => {
+      const start = calendarWallMinute(interval.from, timezone)
+      const last = calendarInstant(interval.until, timezone)
+      const end = last.toPlainDate().equals(day) ? calendarWallMinute(interval.until, timezone) : 1440
+      const duration = (interval.until - interval.from) / minuteMs
+      return { entry, occurrence: interval.from, start, end: Math.min(1440, end <= start ? start + duration : end) }
+    })
   }).map(interval => {
     const start = Math.min(1410, interval.start)
     return { ...interval, start, end: Math.max(interval.end, start + 30) }

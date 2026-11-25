@@ -105,7 +105,7 @@ func checkCalendarConnect(t *testing.T, db *entstore.Store) {
 
 	timed := &v1.CalendarTimedEvent{EndAt: proto.Int64(60_000)}
 	event := &v1.CreateCalendarEntryRequest{OperationId: "epoch-event", Data: &v1.CalendarEntryData{
-		Kind: v1.CalendarEntryKind_CALENDAR_ENTRY_KIND_EVENT, Title: "Epoch",
+		Kind: v1.CalendarEntryKind_CALENDAR_ENTRY_KIND_EVENT, Title: "Epoch", Location: "legacy-only-location",
 		Timing: &v1.CalendarTiming{Value: &v1.CalendarTiming_TimedEvent{TimedEvent: timed}},
 	}}
 	if _, err := client.CreateCalendarEntry(ctx, preferenceRequest(event, ownerToken)); connect.CodeOf(err) != connect.CodeInvalidArgument {
@@ -117,7 +117,50 @@ func checkCalendarConnect(t *testing.T, db *entstore.Store) {
 		t.Fatal(err)
 	}
 	readEvent, err := client.GetCalendarEntry(ctx, preferenceRequest(&v1.GetCalendarEntryRequest{Id: savedEvent.Msg.Id}, ownerToken))
-	if err != nil || !proto.Equal(event.Data, readEvent.Msg.Data) {
+	wantEvent := proto.Clone(event.Data).(*v1.CalendarEntryData)
+	wantEvent.Location = ""
+	if err != nil || !proto.Equal(wantEvent, readEvent.Msg.Data) {
 		t.Fatalf("epoch round trip: %v, %v", readEvent, err)
+	}
+
+	reminder := proto.Clone(draft.Data).(*v1.CalendarEntryData)
+	reminder.Timing = &v1.CalendarTiming{Value: &v1.CalendarTiming_DueDate{DueDate: "1970-01-01"}}
+	if _, err := client.UpdateCalendarEntry(ctx, preferenceRequest(&v1.UpdateCalendarEntryRequest{
+		Id: entryID, Version: entry.Msg.Version, OperationId: "schedule-reminder", Data: reminder,
+	}, ownerToken)); err != nil {
+		t.Fatal(err)
+	}
+	const remindersScope = v1.CalendarListScope_CALENDAR_LIST_SCOPE_TASKS
+	for _, test := range []struct {
+		name   string
+		query  *v1.ListCalendarEntriesRequest
+		wantID string
+	}{
+		{"all reminders", &v1.ListCalendarEntriesRequest{Scope: remindersScope}, entryID},
+		{"overdue reminders", &v1.ListCalendarEntriesRequest{
+			Scope: remindersScope, TaskState: v1.CalendarTaskState_CALENDAR_TASK_STATE_OVERDUE, Query: reminder.Title,
+		}, entryID},
+		{"unscheduled reminders", &v1.ListCalendarEntriesRequest{Scope: v1.CalendarListScope_CALENDAR_LIST_SCOPE_UNSCHEDULED}, ""},
+		{"events only", &v1.ListCalendarEntriesRequest{
+			Scope: v1.CalendarListScope_CALENDAR_LIST_SCOPE_RANGE, FromDate: "1969-12-31", UntilDate: "1970-01-02", Kind: event.Data.Kind,
+		}, savedEvent.Msg.Id},
+		{"ignore legacy location in search", &v1.ListCalendarEntriesRequest{
+			Scope: v1.CalendarListScope_CALENDAR_LIST_SCOPE_SEARCH, Kind: event.Data.Kind, Query: event.Data.Location,
+		}, ""},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			response, err := client.ListCalendarEntries(t.Context(), preferenceRequest(test.query, ownerToken))
+			if err != nil {
+				t.Fatal(err)
+			}
+			entries := response.Msg.Entries
+			if test.wantID == "" {
+				if len(entries) != 0 {
+					t.Fatalf("expected empty list, got %v", entries)
+				}
+			} else if len(entries) != 1 || entries[0].Id != test.wantID {
+				t.Fatalf("expected entry %s, got %v", test.wantID, entries)
+			}
+		})
 	}
 }

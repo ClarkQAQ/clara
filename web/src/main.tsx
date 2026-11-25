@@ -53,7 +53,8 @@ import { confirmKnowledgeNavigation, knowledgePath, knowledgeRoute, type Knowled
 import { defaultChoice, resolveModelChoice, type ModelChoice } from './reasoning'
 import { mobileNavigation, SidebarResize } from './sidebar-resize'
 import { useSidebarPreview, type NavigationArea } from './sidebar-preview'
-import type { CalendarSection, CalendarView } from './calendar-date'
+import type { CalendarView } from './calendar-date'
+import { calendarPath, calendarSectionAt, type CalendarSection } from './calendar-route'
 import { PreferencesProvider, usePreferences } from './preferences'
 import { claraBrandName, conversationAgentName, defaultPersonalAgentName, PersonalAgentNameContext, usePersonalAgentName } from './personal-agent-name'
 import { useChatScroll } from './chat-scroll'
@@ -224,7 +225,7 @@ function conversationHash(id: string) {
   return id ? '#chat=' + encodeURIComponent(id) : ''
 }
 
-function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, openAdmin, leaveAdmin, spaceRoute, updateSpaceRoute, calendarOpen, updateCalendarRoute, securityReturn, consumeSecurityReturn }: {
+function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, openAdmin, leaveAdmin, spaceRoute, updateSpaceRoute, calendarSection, updateCalendarRoute, securityReturn, consumeSecurityReturn }: {
   account: Account
   setAccount: (value: Account | undefined) => void
   workspaceHash: string
@@ -234,14 +235,15 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
   leaveAdmin: () => void
   spaceRoute?: KnowledgeRoute
   updateSpaceRoute: (route?: KnowledgeRoute) => void
-  calendarOpen: boolean
-  updateCalendarRoute: (open: boolean) => void
+  calendarSection?: CalendarSection
+  updateCalendarRoute: (section?: CalendarSection) => void
   securityReturn?: SecurityReturn
   consumeSecurityReturn: () => void
 }) {
   const [active, setActive] = useState(() => new URLSearchParams(workspaceHash.slice(1)).get('chat') ?? '')
   const [draftProject, setDraftProject] = useState('')
   const [workspacePage, setPage] = useState<WorkspacePage>(() => securityReturn ? 'settings' : 'chat')
+  const calendarOpen = calendarSection !== undefined
   const page=admin?'admin':spaceRoute?'spaces':calendarOpen?'calendar':workspacePage
   const [knowledgeTarget, setKnowledgeTarget] = useState<KnowledgeChatTarget>()
   const [speechCache] = useState(createMessageSpeechCache)
@@ -266,7 +268,6 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
   const [calendarDate, setCalendarDate] = useState<string>()
   const [calendarToday, setCalendarToday] = useState<string>()
   const [calendarView, setCalendarView] = useState<CalendarView>('month')
-  const [calendarSection, setCalendarSection] = useState<CalendarSection>('calendar')
   const [catalog,setCatalog]=useState<ListModelsResponse>()
   const [modelChoices,setModelChoices]=useState(()=>({
     clara:readModelChoice(account.id,'clara'),
@@ -527,7 +528,7 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
     prepareNavigation()
     if (admin) leaveAdmin()
     if (spaceRoute) updateSpaceRoute()
-    if (calendarOpen) updateCalendarRoute(false)
+    if (calendarOpen) updateCalendarRoute()
     setPage(next)
     if (next==='chat') {
       setChatKnowledgeContext(undefined)
@@ -758,11 +759,10 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
     else openManagement(rememberedAdminSection())
   }
 
-  function openCalendar(section?: CalendarSection) {
+  function openCalendar(section: CalendarSection = calendarSection ?? 'calendar') {
     if (spaceRoute && !confirmKnowledgeNavigation()) return false
     prepareNavigation()
-    if (section) setCalendarSection(section)
-    if (!calendarOpen) updateCalendarRoute(true)
+    if (section !== calendarSection) updateCalendarRoute(section)
     if (drawer) requestAnimationFrame(() => navButton.current?.focus())
     return true
   }
@@ -898,7 +898,7 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
             librarySection={librarySection} openLibrary={openLibrary} />
         </Suspense> : sidebarArea==='schedule' ? <AutomationSidebar sidebar={automationSidebar} store={schedule} selected={scheduleID} create={newTask}
           open={id=>{openSchedule();setScheduleID(id)}} edit={setTaskDraft} /> : sidebarArea==='calendar' ? <Suspense fallback={null}>
-          <CalendarNavigation date={calendarDate} today={calendarToday} section={calendarSection} choose={openCalendar}
+          <CalendarNavigation date={calendarDate} today={calendarToday} section={calendarSection ?? 'calendar'} choose={openCalendar}
             select={date => {
               if (!openCalendar('calendar')) return
               setCalendarDate(date)
@@ -954,8 +954,8 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
         navigate={openSpace} close={() => setKnowledgeCreate(undefined)} /></Suspense>}
       {page==='schedule' && <AutomationsPage item={schedule.items.find(item=>item.id===scheduleID)} draft={taskDraft}
         edit={setTaskDraft} close={()=>setTaskDraft(undefined)} pick={setScheduleID} store={schedule} />}
-      {page==='calendar' && <Suspense fallback={<section className="page-content" role="status">正在读取日历…</section>}>
-        <CalendarPage date={calendarDate} select={setCalendarDate} setToday={setCalendarToday} view={calendarView}
+      {page==='calendar' && calendarSection && <Suspense fallback={<section className="page-content" role="status">正在读取…</section>}>
+        <CalendarPage key={calendarSection} date={calendarDate} select={setCalendarDate} setToday={setCalendarToday} view={calendarView}
           setView={setCalendarView} section={calendarSection} />
       </Suspense>}
       {page === 'archive' && <section className="page-content settings-content"><h1 tabIndex={-1}>已归档的聊天</h1>
@@ -2834,11 +2834,12 @@ function App() {
     }
   }
 
-  function updateCalendarRoute(open: boolean) {
-    if (!open) returnToWorkspace()
+  function updateCalendarRoute(section?: CalendarSection) {
+    if (!section) returnToWorkspace()
     else {
-      if (location.pathname !== appPages.calendar) history.pushState({workspaceHash: workspaceHash.current}, '', appPages.calendar)
-      setPath(appPages.calendar)
+      const destination = calendarPath(section)
+      if (canonicalPagePath(location.pathname) !== destination) history.pushState({workspaceHash: workspaceHash.current}, '', destination)
+      setPath(destination)
     }
   }
 
@@ -2938,7 +2939,7 @@ function App() {
   return <Shell key={account.id} account={account} setAccount={setAccount} workspaceHash={workspaceHash.current}
       updateWorkspace={updateWorkspace} admin={inAdmin?section??rememberedAdminSection():undefined}
       openAdmin={navigateAdmin} leaveAdmin={()=>returnToWorkspace()} spaceRoute={spaceRoute} updateSpaceRoute={updateSpaceRoute}
-      calendarOpen={canonicalPagePath(path) === appPages.calendar} updateCalendarRoute={updateCalendarRoute}
+      calendarSection={calendarSectionAt(path)} updateCalendarRoute={updateCalendarRoute}
       securityReturn={securityReturn} consumeSecurityReturn={consumeSecurityReturn} />
 }
 

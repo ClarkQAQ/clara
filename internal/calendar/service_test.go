@@ -32,6 +32,10 @@ func TestCalendarPersistence(t *testing.T) {
 			t.Run("persistence and isolation", func(t *testing.T) { exerciseMutations(t, svc) })
 			t.Run("civil dates and DST", func(t *testing.T) { exerciseDateRanges(t, svc) })
 			t.Run("search and pagination", func(t *testing.T) { exerciseSearch(t, svc) })
+			t.Run("legacy location receipts", func(t *testing.T) { exerciseLegacyLocationReceipts(t, svc) })
+			t.Run("legacy location search reindex", func(t *testing.T) { exerciseLocationSearchReindex(t, svc) })
+			t.Run("task scopes and overdue deadlines", func(t *testing.T) { exerciseTaskScopes(t, svc) })
+			t.Run("overdue pagination", func(t *testing.T) { exerciseOverduePagination(t, svc) })
 			t.Run("concurrent mutations", func(t *testing.T) { exerciseConcurrentMutations(t, svc) })
 		})
 	}
@@ -244,7 +248,7 @@ func exerciseSearch(t *testing.T, svc *Service) {
 	addAccount(t, svc, owner)
 	addAccount(t, svc, other)
 	for i, data := range []EntryData{
-		{Kind: KindEvent, Title: "event", Location: "CAFÉ", StartDate: "2026-03-08", EndDate: "2026-03-09"},
+		{Kind: KindEvent, Title: "event", Notes: "CAFÉ", StartDate: "2026-03-08", EndDate: "2026-03-09"},
 		{Kind: KindTask, Title: "open", Notes: "Café %_", DueDate: "2026-03-08"},
 		{Kind: KindTask, Title: "CAF\u00c9 \u5b8c\u6210", DueDate: "2026-03-08"},
 	} {

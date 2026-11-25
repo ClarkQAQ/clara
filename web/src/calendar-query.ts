@@ -1,0 +1,31 @@
+import type { CalendarListQuery } from './calendar-api'
+import { calendarRange, type CalendarDate, type CalendarView } from './calendar-date'
+import { CalendarEntryKind, CalendarListScope, CalendarTaskState } from './rpc/clara/v1/calendar_pb'
+
+export const reminderFilters = {
+  all: '全部',
+  today: '今天',
+  open: '未完成',
+  completed: '已完成',
+  overdue: '已过期',
+} as const
+
+export type ReminderFilter = keyof typeof reminderFilters
+
+export function calendarEventQuery(date: CalendarDate, view: CalendarView, query: string): CalendarListQuery {
+  const kind = CalendarEntryKind.EVENT
+  if (query) return { scope: CalendarListScope.SEARCH, kind, query }
+  const { from, until } = calendarRange(date, view)
+  return { scope: CalendarListScope.RANGE, kind, fromDate: from.toString(), untilDate: until.toString() }
+}
+
+export function reminderListQuery(filter: ReminderFilter, today: CalendarDate, query: string): CalendarListQuery {
+  const conditions = { scope: CalendarListScope.TASKS, kind: CalendarEntryKind.TASK, query }
+  switch (filter) {
+    case 'all': return conditions
+    case 'today': return { ...conditions, fromDate: today.toString(), untilDate: today.add({ days: 1 }).toString() }
+    case 'open': return { ...conditions, taskState: CalendarTaskState.OPEN }
+    case 'completed': return { ...conditions, taskState: CalendarTaskState.COMPLETED }
+    case 'overdue': return { ...conditions, taskState: CalendarTaskState.OVERDUE }
+  }
+}

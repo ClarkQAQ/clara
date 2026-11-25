@@ -78,6 +78,8 @@ const (
 	CalendarListScope_CALENDAR_LIST_SCOPE_UNSCHEDULED CalendarListScope = 2
 	CalendarListScope_CALENDAR_LIST_SCOPE_COMPLETED   CalendarListScope = 3
 	CalendarListScope_CALENDAR_LIST_SCOPE_SEARCH      CalendarListScope = 4
+	// Lists reminders, optionally restricted by date range, status, or search terms.
+	CalendarListScope_CALENDAR_LIST_SCOPE_TASKS CalendarListScope = 5
 )
 
 // Enum value maps for CalendarListScope.
@@ -88,6 +90,7 @@ var (
 		2: "CALENDAR_LIST_SCOPE_UNSCHEDULED",
 		3: "CALENDAR_LIST_SCOPE_COMPLETED",
 		4: "CALENDAR_LIST_SCOPE_SEARCH",
+		5: "CALENDAR_LIST_SCOPE_TASKS",
 	}
 	CalendarListScope_value = map[string]int32{
 		"CALENDAR_LIST_SCOPE_UNSPECIFIED": 0,
@@ -95,6 +98,7 @@ var (
 		"CALENDAR_LIST_SCOPE_UNSCHEDULED": 2,
 		"CALENDAR_LIST_SCOPE_COMPLETED":   3,
 		"CALENDAR_LIST_SCOPE_SEARCH":      4,
+		"CALENDAR_LIST_SCOPE_TASKS":       5,
 	}
 )
 
@@ -131,6 +135,8 @@ const (
 	CalendarTaskState_CALENDAR_TASK_STATE_UNSPECIFIED CalendarTaskState = 0
 	CalendarTaskState_CALENDAR_TASK_STATE_OPEN        CalendarTaskState = 1
 	CalendarTaskState_CALENDAR_TASK_STATE_COMPLETED   CalendarTaskState = 2
+	// Matches only incomplete reminders whose deadline has passed.
+	CalendarTaskState_CALENDAR_TASK_STATE_OVERDUE CalendarTaskState = 3
 )
 
 // Enum value maps for CalendarTaskState.
@@ -139,11 +145,13 @@ var (
 		0: "CALENDAR_TASK_STATE_UNSPECIFIED",
 		1: "CALENDAR_TASK_STATE_OPEN",
 		2: "CALENDAR_TASK_STATE_COMPLETED",
+		3: "CALENDAR_TASK_STATE_OVERDUE",
 	}
 	CalendarTaskState_value = map[string]int32{
 		"CALENDAR_TASK_STATE_UNSPECIFIED": 0,
 		"CALENDAR_TASK_STATE_OPEN":        1,
 		"CALENDAR_TASK_STATE_COMPLETED":   2,
+		"CALENDAR_TASK_STATE_OVERDUE":     3,
 	}
 )
 
@@ -401,7 +409,9 @@ type CalendarEntryData struct {
 	Kind  CalendarEntryKind      `protobuf:"varint,1,opt,name=kind,proto3,enum=clara.v1.CalendarEntryKind" json:"kind,omitempty"`
 	Title string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
 	Notes string                 `protobuf:"bytes,3,opt,name=notes,proto3" json:"notes,omitempty"`
-	// Event location.
+	// Legacy event location. Accepted in write requests for compatibility and omitted from responses.
+	//
+	// Deprecated: Marked as deprecated in clara/v1/calendar.proto.
 	Location string `protobuf:"bytes,4,opt,name=location,proto3" json:"location,omitempty"`
 	// Event interval or task deadline. Omitted for unscheduled tasks.
 	Timing        *CalendarTiming `protobuf:"bytes,5,opt,name=timing,proto3" json:"timing,omitempty"`
@@ -460,6 +470,7 @@ func (x *CalendarEntryData) GetNotes() string {
 	return ""
 }
 
+// Deprecated: Marked as deprecated in clara/v1/calendar.proto.
 func (x *CalendarEntryData) GetLocation() string {
 	if x != nil {
 		return x.Location
@@ -639,7 +650,8 @@ type ListCalendarEntriesRequest struct {
 	UntilDate string `protobuf:"bytes,3,opt,name=until_date,json=untilDate,proto3" json:"until_date,omitempty"`
 	// Includes all entry types when unspecified.
 	Kind CalendarEntryKind `protobuf:"varint,4,opt,name=kind,proto3,enum=clara.v1.CalendarEntryKind" json:"kind,omitempty"`
-	// Filters tasks by completion status and leaves events unaffected.
+	// OPEN and COMPLETED filter tasks by completion status and leave events unaffected.
+	// OVERDUE includes only overdue tasks, using the account time zone for date-only deadlines.
 	TaskState     CalendarTaskState `protobuf:"varint,5,opt,name=task_state,json=taskState,proto3,enum=clara.v1.CalendarTaskState" json:"task_state,omitempty"`
 	Query         string            `protobuf:"bytes,6,opt,name=query,proto3" json:"query,omitempty"`
 	Cursor        string            `protobuf:"bytes,7,opt,name=cursor,proto3" json:"cursor,omitempty"`
@@ -1256,12 +1268,12 @@ const file_clara_v1_calendar_proto_rawDesc = "" +
 	"\rall_day_event\x18\x02 \x01(\v2\x1d.clara.v1.CalendarAllDayEventH\x00R\vallDayEvent\x12\x17\n" +
 	"\x06due_at\x18\x03 \x01(\x03H\x00R\x05dueAt\x12\x1b\n" +
 	"\bdue_date\x18\x04 \x01(\tH\x00R\adueDateB\a\n" +
-	"\x05value\"\xbe\x01\n" +
+	"\x05value\"\xc2\x01\n" +
 	"\x11CalendarEntryData\x12/\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x1b.clara.v1.CalendarEntryKindR\x04kind\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x14\n" +
-	"\x05notes\x18\x03 \x01(\tR\x05notes\x12\x1a\n" +
-	"\blocation\x18\x04 \x01(\tR\blocation\x120\n" +
+	"\x05notes\x18\x03 \x01(\tR\x05notes\x12\x1e\n" +
+	"\blocation\x18\x04 \x01(\tB\x02\x18\x01R\blocation\x120\n" +
 	"\x06timing\x18\x05 \x01(\v2\x18.clara.v1.CalendarTimingR\x06timing\"\xe1\x01\n" +
 	"\rCalendarEntry\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
@@ -1326,17 +1338,19 @@ const file_clara_v1_calendar_proto_rawDesc = "" +
 	"\x11CalendarEntryKind\x12#\n" +
 	"\x1fCALENDAR_ENTRY_KIND_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19CALENDAR_ENTRY_KIND_EVENT\x10\x01\x12\x1c\n" +
-	"\x18CALENDAR_ENTRY_KIND_TASK\x10\x02*\xbf\x01\n" +
+	"\x18CALENDAR_ENTRY_KIND_TASK\x10\x02*\xde\x01\n" +
 	"\x11CalendarListScope\x12#\n" +
 	"\x1fCALENDAR_LIST_SCOPE_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19CALENDAR_LIST_SCOPE_RANGE\x10\x01\x12#\n" +
 	"\x1fCALENDAR_LIST_SCOPE_UNSCHEDULED\x10\x02\x12!\n" +
 	"\x1dCALENDAR_LIST_SCOPE_COMPLETED\x10\x03\x12\x1e\n" +
-	"\x1aCALENDAR_LIST_SCOPE_SEARCH\x10\x04*y\n" +
+	"\x1aCALENDAR_LIST_SCOPE_SEARCH\x10\x04\x12\x1d\n" +
+	"\x19CALENDAR_LIST_SCOPE_TASKS\x10\x05*\x9a\x01\n" +
 	"\x11CalendarTaskState\x12#\n" +
 	"\x1fCALENDAR_TASK_STATE_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18CALENDAR_TASK_STATE_OPEN\x10\x01\x12!\n" +
-	"\x1dCALENDAR_TASK_STATE_COMPLETED\x10\x022\xeb\x05\n" +
+	"\x1dCALENDAR_TASK_STATE_COMPLETED\x10\x02\x12\x1f\n" +
+	"\x1bCALENDAR_TASK_STATE_OVERDUE\x10\x032\xeb\x05\n" +
 	"\x0fCalendarService\x12b\n" +
 	"\x13ListCalendarEntries\x12$.clara.v1.ListCalendarEntriesRequest\x1a%.clara.v1.ListCalendarEntriesResponse\x12N\n" +
 	"\x10GetCalendarEntry\x12!.clara.v1.GetCalendarEntryRequest\x1a\x17.clara.v1.CalendarEntry\x12W\n" +

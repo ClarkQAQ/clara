@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -33,7 +34,6 @@ type calendarToolEntryData struct {
 	Kind      string `json:"kind"`
 	Title     string `json:"title"`
 	Notes     string `json:"notes,omitempty"`
-	Location  string `json:"location,omitempty"`
 	StartDate string `json:"start_date,omitempty"`
 	EndDate   string `json:"end_date,omitempty"`
 	StartAt   string `json:"start_at,omitempty"`
@@ -42,9 +42,9 @@ type calendarToolEntryData struct {
 	DueAt     string `json:"due_at,omitempty"`
 }
 
-func (in calendarToolEntryData) entryData() (calendar.EntryData, error) {
+func (in calendarToolEntryData) entryData(legacyLocation string) (calendar.EntryData, error) {
 	data := calendar.EntryData{
-		Kind: calendar.Kind(in.Kind), Title: in.Title, Notes: in.Notes, Location: in.Location,
+		Kind: calendar.Kind(in.Kind), Title: in.Title, Notes: in.Notes, Location: legacyLocation,
 		StartDate: in.StartDate, EndDate: in.EndDate, DueDate: in.DueDate,
 	}
 	for _, field := range []struct {
@@ -86,7 +86,7 @@ func calendarEntryForTool(entry calendar.Entry, zone *time.Location, includeNote
 	result := calendarToolEntry{
 		ID: entry.ID, Version: entry.Version, CompletedAt: format(entry.CompletedAt),
 		calendarToolEntryData: calendarToolEntryData{
-			Kind: string(data.Kind), Title: data.Title, Location: data.Location,
+			Kind: string(data.Kind), Title: data.Title,
 			StartDate: data.StartDate, EndDate: data.EndDate, DueDate: data.DueDate,
 			StartAt: format(data.StartAt), EndAt: format(data.EndAt), DueAt: format(data.DueAt),
 		},
@@ -149,7 +149,7 @@ func calendarToolResult(value any, err error) (tool.Result, error) {
 	}
 }
 
-func calendarToolLocation(settings calendar.Settings) *time.Location {
+func calendarToolTimezone(settings calendar.Settings) *time.Location {
 	zone, err := time.LoadLocation(settings.Timezone)
 	if err != nil {
 		return time.UTC
@@ -174,7 +174,7 @@ func (s *Service) calendarReadTools(account string) []tool.Tool {
 		if err != nil {
 			return calendarToolResult(nil, err)
 		}
-		zone := calendarToolLocation(page.Settings)
+		zone := calendarToolTimezone(page.Settings)
 		entries := make([]calendarToolEntry, 0, len(page.Entries))
 		for _, entry := range page.Entries {
 			entries = append(entries, calendarEntryForTool(entry, zone, false))
@@ -198,59 +198,98 @@ func (s *Service) calendarReadTools(account string) []tool.Tool {
 		if err != nil {
 			return calendarToolResult(nil, err)
 		}
-		return resultJSON(calendarEntryForTool(entry, calendarToolLocation(settings), true))
+		return resultJSON(calendarEntryForTool(entry, calendarToolTimezone(settings), true))
 	})
 	return []tool.Tool{list, get}
 }
 
 type calendarOperationKey struct{}
 
+type calendarMutationCall struct {
+	operationID, legacyLocation string
+}
+
 func calendarMutationOperation(turn, callID string) string {
 	return "agent:" + turn + ":" + callID
 }
 
 func calendarMutationTool[Input any](j job, name, description string, effect tool.Effect,
-	mutate func(context.Context, string, Input) (calendar.Mutation, error),
+	mutate func(context.Context, calendarMutationCall, Input) (calendar.Mutation, error),
 ) tool.Tool {
 	base := tool.Func(tool.Definition{
 		Name: name, Description: description, Effects: []tool.Effect{effect},
 	}, func(ctx context.Context, in Input) (tool.Result, error) {
-		operationID, _ := ctx.Value(calendarOperationKey{}).(string)
-		result, err := mutate(ctx, operationID, in)
+		operation, _ := ctx.Value(calendarOperationKey{}).(calendarMutationCall)
+		result, err := mutate(ctx, operation, in)
 		return calendarToolResult(calendarToolMutation(result), err)
 	})
 	return callTool{Tool: base, invoke: func(ctx context.Context, call model.ToolCall) (tool.Result, error) {
 		if call.ID == "" || j.turn == "" {
 			return tool.ErrorResult("Calendar mutations require a live tool call."), nil
 		}
-		return base.Run(context.WithValue(ctx, calendarOperationKey{}, calendarMutationOperation(j.turn, call.ID)), call)
+		operation := calendarMutationCall{operationID: calendarMutationOperation(j.turn, call.ID)}
+		if name == calendarCreateToolName || name == calendarUpdateToolName {
+			call.Input, operation.legacyLocation = splitLegacyCalendarLocation(call.Input, name == calendarUpdateToolName)
+		}
+		return base.Run(context.WithValue(ctx, calendarOperationKey{}, operation), call)
 	}}
+}
+
+// Remove location before schema validation, keeping its string value for legacy receipts.
+func splitLegacyCalendarLocation(input string, nested bool) (string, string) {
+	// Preserve the tool framework's 8 MiB input limit.
+	if len(input) > 8<<20 {
+		return input, ""
+	}
+	var payload map[string]json.RawMessage
+	if json.Unmarshal([]byte(input), &payload) != nil {
+		return input, ""
+	}
+	fields := payload
+	if nested {
+		fields = nil
+		if json.Unmarshal(payload["entry"], &fields) != nil {
+			return input, ""
+		}
+	}
+	location, found := fields["location"]
+	if !found {
+		return input, ""
+	}
+	var legacyLocation string
+	_ = json.Unmarshal(location, &legacyLocation)
+	delete(fields, "location")
+	if nested {
+		payload["entry"], _ = json.Marshal(fields)
+	}
+	updated, _ := json.Marshal(payload)
+	return string(updated), legacyLocation
 }
 
 func (s *Service) calendarWriteTools(j job) []tool.Tool {
 	create := calendarMutationTool(j, calendarCreateToolName, prompts.MustRender("calendar-create-tool", nil), tool.EffectWrite,
-		func(ctx context.Context, operationID string, in calendarToolEntryData) (calendar.Mutation, error) {
-			data, err := in.entryData()
+		func(ctx context.Context, operation calendarMutationCall, in calendarToolEntryData) (calendar.Mutation, error) {
+			data, err := in.entryData(operation.legacyLocation)
 			if err != nil {
 				return calendar.Mutation{}, err
 			}
-			return s.Calendar.Create(ctx, j.account, operationID, data)
+			return s.Calendar.Create(ctx, j.account, operation.operationID, data)
 		})
 	update := calendarMutationTool(j, calendarUpdateToolName, prompts.MustRender("calendar-update-tool", nil), tool.EffectWrite,
-		func(ctx context.Context, operationID string, in calendarToolUpdate) (calendar.Mutation, error) {
-			data, err := in.Entry.entryData()
+		func(ctx context.Context, operation calendarMutationCall, in calendarToolUpdate) (calendar.Mutation, error) {
+			data, err := in.Entry.entryData(operation.legacyLocation)
 			if err != nil {
 				return calendar.Mutation{}, err
 			}
-			return s.Calendar.Update(ctx, j.account, operationID, in.ID, in.Version, data)
+			return s.Calendar.Update(ctx, j.account, operation.operationID, in.ID, in.Version, data)
 		})
 	complete := calendarMutationTool(j, calendarCompleteToolName, prompts.MustRender("calendar-complete-tool", nil), tool.EffectWrite,
-		func(ctx context.Context, operationID string, in calendarToolCompletion) (calendar.Mutation, error) {
-			return s.Calendar.SetCompleted(ctx, j.account, operationID, in.ID, in.Version, in.Completed)
+		func(ctx context.Context, operation calendarMutationCall, in calendarToolCompletion) (calendar.Mutation, error) {
+			return s.Calendar.SetCompleted(ctx, j.account, operation.operationID, in.ID, in.Version, in.Completed)
 		})
 	remove := calendarMutationTool(j, calendarDeleteToolName, prompts.MustRender("calendar-delete-tool", nil), tool.EffectDelete,
-		func(ctx context.Context, operationID string, in calendarToolVersion) (calendar.Mutation, error) {
-			return s.Calendar.Delete(ctx, j.account, operationID, in.ID, in.Version)
+		func(ctx context.Context, operation calendarMutationCall, in calendarToolVersion) (calendar.Mutation, error) {
+			return s.Calendar.Delete(ctx, j.account, operation.operationID, in.ID, in.Version)
 		})
 	return []tool.Tool{create, update, complete, remove}
 }

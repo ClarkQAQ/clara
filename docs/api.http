@@ -166,7 +166,7 @@ Authorization: Bearer {{token}}
 # fromDate (string) — Inclusive range start date in YYYY-MM-DD format.
 # untilDate (string) — Exclusive range end date in YYYY-MM-DD format.
 # kind (clara.v1.CalendarEntryKind) — Includes all entry types when unspecified.
-# taskState (clara.v1.CalendarTaskState) — Filters tasks by completion status and leaves events unaffected.
+# taskState (clara.v1.CalendarTaskState) — OPEN and COMPLETED filter tasks by completion status and leave events unaffected. OVERDUE includes only overdue tasks, using the account time zone for date-only deadlines.
 # query (string)
 # cursor (string)
 # limit (int32)

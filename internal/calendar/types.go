@@ -28,6 +28,7 @@ const (
 	ScopeUnscheduled Scope = "unscheduled"
 	ScopeCompleted   Scope = "completed"
 	ScopeSearch      Scope = "search"
+	ScopeTasks       Scope = "tasks"
 )
 
 type TaskState string
@@ -35,13 +36,17 @@ type TaskState string
 const (
 	TaskOpen      TaskState = "open"
 	TaskCompleted TaskState = "completed"
+	// TaskOverdue selects incomplete tasks whose deadline has passed.
+	TaskOverdue TaskState = "overdue"
 )
 
 // EntryData uses Unix milliseconds for instants and YYYY-MM-DD for civil dates.
 // A civil event ends before EndDate. Only tasks can omit their schedule.
 type EntryData struct {
-	Kind                        Kind
-	Title, Notes, Location      string
+	Kind         Kind
+	Title, Notes string
+	// Deprecated: Location is accepted only for checking legacy mutation receipts.
+	Location                    string
 	StartDate, EndDate, DueDate string
 	StartAt, EndAt, DueAt       *int64
 }

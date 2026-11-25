@@ -17,7 +17,7 @@ func TestAppPageRouting(t *testing.T) {
 		t.Fatal(err)
 	}
 	handler := (&Server{}).Handler(config.Env{WebRoot: root})
-	for _, path := range []string{"/", "/calendar?view=month", "/calendar/", "/admin/diagnostics", "/spaces/team_01/pages/notes.2/"} {
+	for _, path := range []string{"/", "/calendar?view=month", "/calendar/", "/calendar/reminders", "/calendar/reminders/", "/admin/diagnostics", "/spaces/team_01/pages/notes.2/"} {
 		t.Run(path, func(t *testing.T) {
 			for _, method := range []string{http.MethodGet, http.MethodHead} {
 				response := httptest.NewRecorder()
@@ -32,7 +32,7 @@ func TestAppPageRouting(t *testing.T) {
 			}
 		})
 	}
-	for _, path := range []string{"/calendar/extra", "/admin/unknown", "/spaces/team/notes", "/api/calendar", "/assets/missing.js"} {
+	for _, path := range []string{"/calendar/extra", "/calendar/reminders/extra", "/admin/unknown", "/spaces/team/notes", "/api/calendar", "/assets/missing.js"} {
 		response := httptest.NewRecorder()
 		handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, path, nil))
 		if response.Code != http.StatusNotFound {

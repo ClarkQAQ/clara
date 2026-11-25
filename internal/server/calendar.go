@@ -67,6 +67,8 @@ func calendarListQuery(msg *v1.ListCalendarEntriesRequest) (calendar.ListQuery, 
 		query.Scope = calendar.ScopeCompleted
 	case v1.CalendarListScope_CALENDAR_LIST_SCOPE_SEARCH:
 		query.Scope = calendar.ScopeSearch
+	case v1.CalendarListScope_CALENDAR_LIST_SCOPE_TASKS:
+		query.Scope = calendar.ScopeTasks
 	default:
 		return query, calendar.ErrInvalid
 	}
@@ -76,6 +78,8 @@ func calendarListQuery(msg *v1.ListCalendarEntriesRequest) (calendar.ListQuery, 
 		query.TaskState = calendar.TaskOpen
 	case v1.CalendarTaskState_CALENDAR_TASK_STATE_COMPLETED:
 		query.TaskState = calendar.TaskCompleted
+	case v1.CalendarTaskState_CALENDAR_TASK_STATE_OVERDUE:
+		query.TaskState = calendar.TaskOverdue
 	default:
 		return query, calendar.ErrInvalid
 	}
@@ -120,7 +124,7 @@ func calendarEntryInput(data *v1.CalendarEntryData) (calendar.EntryData, error) 
 
 func asCalendarEntry(value calendar.Entry) *v1.CalendarEntry {
 	data := value.Data
-	out := &v1.CalendarEntryData{Title: data.Title, Notes: data.Notes, Location: data.Location}
+	out := &v1.CalendarEntryData{Title: data.Title, Notes: data.Notes}
 	switch data.Kind {
 	case calendar.KindEvent:
 		out.Kind = v1.CalendarEntryKind_CALENDAR_ENTRY_KIND_EVENT

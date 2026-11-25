@@ -19,6 +19,7 @@ type listCursor struct {
 	ID        string `json:"id"`
 	CreatedAt int64  `json:"created_at"`
 	QueryHash string `json:"query_hash"`
+	AsOf      *int64 `json:"as_of,omitempty"`
 }
 
 func (s *Service) List(ctx context.Context, account string, input ListQuery) (Page, error) {
@@ -32,7 +33,12 @@ func (s *Service) List(ctx context.Context, account string, input ListQuery) (Pa
 		if err := checkAccount(ctx, tx.Client(), account); err != nil {
 			return err
 		}
-		settings, location, err := readSettings(ctx, tx.Client(), account, s.now())
+		now := s.now()
+		settings, location, err := readSettings(ctx, tx.Client(), account, now)
+		if err != nil {
+			return err
+		}
+		cursor, err := prepareListCursor(account, settings.Timezone, query, now)
 		if err != nil {
 			return err
 		}
@@ -41,15 +47,10 @@ func (s *Service) List(ctx context.Context, account string, input ListQuery) (Pa
 		if query.FromDate != "" {
 			entries.Where(dateRange(query.FromDate, query.UntilDate, from, until, location))
 		}
-		signature, err := listSignature(account, settings.Timezone, query)
-		if err != nil {
-			return err
+		if cursor.AsOf != nil {
+			entries.Where(overdueBefore(*cursor.AsOf, location))
 		}
 		if query.Cursor != "" {
-			cursor, err := decodeListCursor(query.Cursor, signature)
-			if err != nil {
-				return err
-			}
 			entries.Where(calendarentry.Or(calendarentry.CreatedAtLT(cursor.CreatedAt),
 				calendarentry.And(calendarentry.CreatedAtEQ(cursor.CreatedAt), calendarentry.IDLT(cursor.ID))))
 		}
@@ -60,7 +61,8 @@ func (s *Service) List(ctx context.Context, account string, input ListQuery) (Pa
 		if len(rows) > query.Limit {
 			rows = rows[:query.Limit]
 			last := rows[len(rows)-1]
-			page.NextCursor, err = encodeListCursor(listCursor{ID: last.ID, CreatedAt: last.CreatedAt, QueryHash: signature})
+			cursor.ID, cursor.CreatedAt = last.ID, last.CreatedAt
+			page.NextCursor, err = encodeListCursor(cursor)
 			if err != nil {
 				return err
 			}
@@ -89,7 +91,7 @@ func normalizeQuery(query ListQuery) (ListQuery, time.Time, time.Time, error) {
 		return ListQuery{}, time.Time{}, time.Time{}, invalid("calendar_query_invalid", "Invalid calendar query")
 	}
 	switch query.Scope {
-	case ScopeRange, ScopeUnscheduled, ScopeCompleted:
+	case ScopeRange, ScopeUnscheduled, ScopeCompleted, ScopeTasks:
 	case ScopeSearch:
 		if query.Query == "" {
 			return ListQuery{}, time.Time{}, time.Time{}, invalid("calendar_search_required", "Enter a search term")
@@ -98,7 +100,7 @@ func normalizeQuery(query ListQuery) (ListQuery, time.Time, time.Time, error) {
 		return ListQuery{}, time.Time{}, time.Time{}, invalid("calendar_query_range_invalid", "Specify a valid calendar query range")
 	}
 	if query.Kind != "" && query.Kind != KindEvent && query.Kind != KindTask ||
-		query.TaskState != "" && query.TaskState != TaskOpen && query.TaskState != TaskCompleted {
+		query.TaskState != "" && query.TaskState != TaskOpen && query.TaskState != TaskCompleted && query.TaskState != TaskOverdue {
 		return ListQuery{}, time.Time{}, time.Time{}, invalid("calendar_filter_invalid", "Invalid calendar entry type or task status")
 	}
 	if query.Scope == ScopeRange || query.FromDate != "" || query.UntilDate != "" {
@@ -121,6 +123,8 @@ func filterEntries(entries *ent.CalendarEntryQuery, query ListQuery) *ent.Calend
 		entries.Where(calendarentry.KindEQ(calendarentry.KindTask), calendarentry.DueDateEQ(""), calendarentry.DueAtIsNil())
 	case ScopeCompleted:
 		entries.Where(calendarentry.KindEQ(calendarentry.KindTask), calendarentry.CompletedAtNotNil())
+	case ScopeTasks:
+		entries.Where(calendarentry.KindEQ(calendarentry.KindTask))
 	}
 	switch query.TaskState {
 	case TaskOpen:
@@ -132,6 +136,13 @@ func filterEntries(entries *ent.CalendarEntryQuery, query ListQuery) *ent.Calend
 		entries.Where(calendarentry.SearchTextContains(query.Query))
 	}
 	return entries
+}
+
+func overdueBefore(cutoff int64, location *time.Location) predicate.CalendarEntry {
+	today := time.UnixMilli(cutoff).In(location).Format(time.DateOnly)
+	return calendarentry.And(calendarentry.KindEQ(calendarentry.KindTask), calendarentry.CompletedAtIsNil(),
+		calendarentry.Or(calendarentry.DueAtLT(cutoff),
+			calendarentry.And(calendarentry.DueDateNEQ(""), calendarentry.DueDateLT(today))))
 }
 
 func dateRange(fromDate, untilDate string, from, until time.Time, location *time.Location) predicate.CalendarEntry {
@@ -149,17 +160,44 @@ func dateRange(fromDate, untilDate string, from, until time.Time, location *time
 	return calendarentry.Or(parts...)
 }
 
-func listSignature(account, timezone string, query ListQuery) (string, error) {
+func prepareListCursor(account, timezone string, query ListQuery, now time.Time) (listCursor, error) {
+	var cursor listCursor
+	if query.Cursor != "" {
+		var err error
+		cursor, err = decodeListCursor(query.Cursor)
+		if err != nil {
+			return listCursor{}, err
+		}
+	} else if query.TaskState == TaskOverdue {
+		at := now.UnixMilli()
+		cursor.AsOf = &at
+	}
+	if (cursor.AsOf != nil) != (query.TaskState == TaskOverdue) {
+		return listCursor{}, expiredListCursor()
+	}
+	signature, err := listSignature(account, timezone, query, cursor.AsOf)
+	if err != nil {
+		return listCursor{}, err
+	}
+	if query.Cursor != "" && cursor.QueryHash != signature {
+		return listCursor{}, expiredListCursor()
+	}
+	cursor.QueryHash = signature
+	return cursor, nil
+}
+
+func listSignature(account, timezone string, query ListQuery, asOf *int64) (string, error) {
 	query.Cursor = ""
 	query.Limit = 0
-	if query.FromDate == "" {
+	if query.FromDate == "" && asOf == nil {
 		timezone = ""
 	}
 	data, err := json.Marshal(struct {
 		Account  string
 		Timezone string
 		Query    ListQuery
-	}{account, timezone, query})
+		AsOf     *int64 `json:",omitempty"`
+	}{account, timezone, query, asOf})
 	if err != nil {
 		return "", err
 	}
@@ -175,11 +213,16 @@ func encodeListCursor(cursor listCursor) (string, error) {
 	return base64.RawURLEncoding.EncodeToString(data), nil
 }
 
-func decodeListCursor(value, signature string) (listCursor, error) {
+func decodeListCursor(value string) (listCursor, error) {
 	var cursor listCursor
 	data, err := base64.RawURLEncoding.DecodeString(value)
-	if err != nil || json.Unmarshal(data, &cursor) != nil || !validToken(cursor.ID) || !validInstant(cursor.CreatedAt) || cursor.QueryHash != signature {
-		return listCursor{}, invalid("calendar_cursor_expired", "Calendar cursor expired. Reload the results.")
+	if err != nil || json.Unmarshal(data, &cursor) != nil || !validToken(cursor.ID) || !validInstant(cursor.CreatedAt) ||
+		cursor.AsOf != nil && !validInstant(*cursor.AsOf) {
+		return listCursor{}, expiredListCursor()
 	}
 	return cursor, nil
+}
+
+func expiredListCursor() error {
+	return invalid("calendar_cursor_expired", "Calendar cursor expired. Reload the results.")
 }

@@ -2,8 +2,10 @@ package agent
 
 import (
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -41,24 +43,31 @@ func TestCalendarToolsByAgentRole(t *testing.T) {
 	}
 
 	ctx := t.Context()
+	reminder, err := s.Calendar.Create(ctx, "one", "overdue-fixture", calendar.EntryData{
+		Kind: calendar.KindTask, Title: "Overdue reminder", DueDate: "2000-01-02",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 	chat := ordinaryTest(t, s)
-	submitTest(t, s, chat.ID, "\u6838\u5bf9\u65e5\u5386\u4e2d\u7684\u672a\u6392\u671f\u5f85\u529e", "steer")
+	submitTest(t, s, chat.ID, "Check overdue reminders", "steer")
 	s.Model = &capturedPromptModel{reply: func(_ context.Context, call model.Call, step int) (model.StreamResponse, error) {
 		switch step {
 		case 1:
-			return calendarFixtureCall("subagent_task", "{\"task_name\":\"calendar_research\",\"role\":\"researcher\",\"message\":\"\u6838\u5bf9\u5f85\u529e\"}"), nil
+			return calendarFixtureCall("subagent_task", `{"task_name":"calendar_research","role":"researcher","message":"Find overdue reminders"}`), nil
 		case 2:
 			for _, name := range calendarToolNames {
 				if got, want := promptTool(call, name), !calendarWriteTool(name); got != want {
 					t.Errorf("researcher %s advertised = %t, want %t", name, got, want)
 				}
 			}
-			return calendarFixtureCall(calendarListToolName, `{"scope":"unscheduled"}`), nil
+			requirePromptText(t, promptLayerText(call, model.MessageRoleDeveloper), `kind="event"`, `scope="tasks"`, `kind="task"`)
+			return calendarFixtureCall(calendarListToolName, `{"scope":"tasks","task_state":"overdue"}`), nil
 		case 3:
-			requirePromptText(t, memoryToolResult(t, call, calendarListToolName), `"entries":[]`, `"timezone":`, `"today":`)
-			return residentTextStream("\u5df2\u6838\u5bf9\u5f85\u529e"), nil
+			requirePromptText(t, memoryToolResult(t, call, calendarListToolName), reminder.ID, `"kind":"task"`, `"timezone":`, `"today":`)
+			return residentTextStream("Reminders checked"), nil
 		default:
-			return residentTextStream("\u5df2\u5b8c\u6210"), nil
+			return residentTextStream("Checked"), nil
 		}
 	}}
 	if err := s.run(ctx, nextJob(t, s, chat.ID)); err != nil {
@@ -128,6 +137,99 @@ func TestCalendarAgentWritesAndReadsAccountEntries(t *testing.T) {
 		if strings.Contains(activity.Body, privateNote) || strings.Contains(activity.Body, created.ID) {
 			t.Fatalf("calendar activity contains tool data: %s", activity.Body)
 		}
+	}
+}
+
+func TestCalendarMutationToolsIgnoreLegacyLocation(t *testing.T) {
+	ctx := t.Context()
+	s := testService(t)
+	s.Calendar = calendar.New(s.DB)
+	j := job{account: "one", turn: "calendar-location-fixture"}
+	tools := s.calendarWriteTools(j)
+	for _, item := range tools {
+		info := item.Info()
+		schema, err := json.Marshal(info.InputSchema)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(schema), `"location"`) || strings.Contains(info.Description, "location") {
+			t.Errorf("%s advertises a location", info.Name)
+		}
+	}
+
+	create := knowledgeFixtureTool(t, tools, calendarCreateToolName)
+	result, err := create.Run(ctx, model.ToolCall{ID: "legacy-create", Name: calendarCreateToolName,
+		Input: `{"kind":"event","title":"Event","start_date":"2030-11-24","end_date":"2030-11-25","location":"Old room"}`})
+	if err != nil || result.IsError {
+		t.Fatalf("create with legacy field: %+v, %v", result, err)
+	}
+	var receipt calendarToolMutation
+	if err := json.Unmarshal([]byte(result.Content), &receipt); err != nil {
+		t.Fatal(err)
+	}
+
+	update := knowledgeFixtureTool(t, tools, calendarUpdateToolName)
+	input := fmt.Sprintf(`{"id":%q,"version":%d,"entry":{"kind":"event","title":"Updated event","start_date":"2030-11-24","end_date":"2030-11-25","location":"New room"}}`, receipt.ID, receipt.Version)
+	result, err = update.Run(ctx, model.ToolCall{ID: "legacy-update", Name: calendarUpdateToolName, Input: input})
+	if err != nil || result.IsError {
+		t.Fatalf("update with legacy field: %+v, %v", result, err)
+	}
+	entry, err := s.Calendar.Get(ctx, j.account, receipt.ID)
+	if err != nil || entry.Data.Title != "Updated event" || entry.Data.Location != "" {
+		t.Fatalf("unexpected calendar entry: %+v, %v", entry, err)
+	}
+
+	get := knowledgeFixtureTool(t, s.calendarReadTools(j.account), calendarGetToolName)
+	result, err = get.Run(ctx, model.ToolCall{ID: "read-entry", Name: calendarGetToolName, Input: fmt.Sprintf(`{"id":%q}`, receipt.ID)})
+	if err != nil || result.IsError || strings.Contains(result.Content, `"location"`) {
+		t.Fatalf("read after removing location: %+v, %v", result, err)
+	}
+}
+
+func TestCalendarMutationToolsReplayLegacyLocationReceipts(t *testing.T) {
+	s := testService(t)
+	s.Calendar = calendar.New(s.DB)
+	j := job{account: "one", turn: "calendar-location-replay"}
+	tools := s.calendarWriteTools(j)
+	const entryID = "retired-legacy-event"
+	for _, fixture := range []struct {
+		name, hash, input string
+		version           int64
+	}{
+		{
+			name:    calendarCreateToolName,
+			hash:    "cfb4228bd2a3fa4476904d1c600329b8ffffc84479829e80fec108b5c8d5f277",
+			input:   `{"kind":"event","title":"  Legacy event  ","notes":"Old notes","location":"  Legacy venue\t","start_date":"2026-03-08","end_date":"2026-03-09"}`,
+			version: 1,
+		},
+		{
+			name:    calendarUpdateToolName,
+			hash:    "31009bc58be5cfb05fa45fc3d2628f08a86a2b5de432da8392cbcf3b0a886948",
+			input:   `{"id":"retired-legacy-event","version":1,"entry":{"kind":"event","title":"Legacy newer event","notes":"Old notes","location":"  Latest venue  ","start_date":"2026-03-08","end_date":"2026-03-09"}}`,
+			version: 2,
+		},
+	} {
+		t.Run(fixture.name, func(t *testing.T) {
+			ctx := t.Context()
+			hash, err := hex.DecodeString(fixture.hash)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := s.DB.CalendarOperation.Create().SetAccountID(j.account).SetOperationID(calendarMutationOperation(j.turn, fixture.name)).
+				SetEntryID(entryID).SetEntryVersion(fixture.version).SetRequestHash(hash).Exec(ctx); err != nil {
+				t.Fatal(err)
+			}
+			item := knowledgeFixtureTool(t, tools, fixture.name)
+			result, err := item.Run(ctx, model.ToolCall{ID: fixture.name, Name: fixture.name, Input: fixture.input})
+			if err != nil || result.IsError {
+				t.Fatalf("replay with retired field: %+v, %v", result, err)
+			}
+			var receipt calendarToolMutation
+			want := calendarToolMutation{ID: entryID, Version: fixture.version}
+			if err := json.Unmarshal([]byte(result.Content), &receipt); err != nil || receipt != want {
+				t.Fatalf("receipt = %+v, %v, want %+v", receipt, err, want)
+			}
+		})
 	}
 }
 

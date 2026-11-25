@@ -3,7 +3,7 @@ import { Code, ConnectError } from '@connectrpc/connect'
 import { CircleCheck, Trash2 } from 'lucide-react'
 import type { MessageInitShape } from '@bufbuild/protobuf'
 import { calendarApi, calendarOperation, type CalendarOperation } from './calendar-api'
-import { calendarDate, calendarEntryTime, calendarIsTask, calendarLocalInput, calendarParseLocal, supportsCalendarTimezone } from './calendar-date'
+import { calendarDate, calendarEntryTime, calendarLocalInput, calendarParseLocal, supportsCalendarTimezone } from './calendar-date'
 import { Dialog } from './dialog'
 import { DisplayError, errorMessage } from './errors'
 import { RoundedTextarea, Switch } from './form-controls'
@@ -18,14 +18,13 @@ export type CalendarDraft = {
   date: string
   timezone: string
   entry?: CalendarEntry
-  scheduleTask?: boolean
 }
 
 function field(form: FormData, key: string) {
   return String(form.get(key) ?? '')
 }
 
-function draftTiming({ date, timezone, kind, entry, scheduleTask }: CalendarDraft) {
+function draftTiming({ date, timezone, kind, entry }: CalendarDraft) {
   const timing = entry?.data?.timing?.value
   const startAt = timing?.case === 'timedEvent' ? timing.value.startAt : undefined
   const endAt = timing?.case === 'timedEvent' ? timing.value.endAt : undefined
@@ -35,7 +34,7 @@ function draftTiming({ date, timezone, kind, entry, scheduleTask }: CalendarDraf
     : startAt !== undefined ? calendarLocalInput(startAt, timezone).slice(0, 10)
     : dueAt !== undefined ? calendarLocalInput(dueAt, timezone).slice(0, 10) : date
   const endDate = timing?.case === 'allDayEvent' ? calendarDate(timing.value.endDate).subtract({ days: 1 }).toString() : day
-  const mode: TimingMode = timing?.case ?? (kind === CalendarEntryKind.EVENT ? 'timedEvent' : scheduleTask ? 'dueDate' : 'unscheduled')
+  const mode: TimingMode = timing?.case ?? (kind === CalendarEntryKind.EVENT ? 'timedEvent' : 'unscheduled')
   return {
     mode,
     date: day, endDate,
@@ -76,7 +75,7 @@ export function CalendarEditor({ draft, close, saved, refresh, remove, toggle, t
   toggling: boolean
 }) {
   const task = draft.kind === CalendarEntryKind.TASK
-  const name = task ? '待办' : '日程'
+  const name = task ? '提醒事项' : '日程'
   const [base, setBase] = useState(draft.entry)
   const [original] = useState(() => draftTiming(draft))
   const [mode, setMode] = useState<TimingMode>(original.mode)
@@ -106,7 +105,7 @@ export function CalendarEditor({ draft, close, saved, refresh, remove, toggle, t
     setBusy(true)
     setError('')
     try {
-      const data = { kind: draft.kind, title: trimmed, notes: field(form, 'notes'), location: field(form, 'location'),
+      const data = { kind: draft.kind, title: trimmed, notes: field(form, 'notes'),
         timing: entryTiming(form, mode, draft.timezone, original) }
       const input = base ? { id: base.id, version: base.version, data } : { data }
       attempt.current = calendarOperation(input, attempt.current)
@@ -140,7 +139,7 @@ export function CalendarEditor({ draft, close, saved, refresh, remove, toggle, t
   }
 
   const headerActions = base && <>
-    {task && <TooltipButton type="button" className="icon" label={base.completedAt !== undefined ? '重新打开待办' : '完成待办'}
+    {task && <TooltipButton type="button" className="icon" label={base.completedAt !== undefined ? '标记为未完成' : '完成提醒事项'}
       aria-pressed={base.completedAt !== undefined} disabled={busy || toggling || !!conflict} onClick={() => void toggleCompletion(base)}>
       <CircleCheck aria-hidden="true" />
     </TooltipButton>}
@@ -188,7 +187,6 @@ export function CalendarEditor({ draft, close, saved, refresh, remove, toggle, t
         {mode === 'dueAt' && <label>到期时间<input name="dueAt" type="datetime-local" value={dueTime} required disabled={busy}
           onChange={event => {setDueTime(event.target.value); setDate(event.target.value.slice(0, 10))}} /></label>}
       </div>
-      {!task && <label>地点<input name="location" disabled={busy} defaultValue={draft.entry?.data?.location} /></label>}
       <label>备注<RoundedTextarea name="notes" rows={3} disabled={busy} defaultValue={draft.entry?.data?.notes} /></label>
       {error && <p role="alert" className="error">{error}</p>}
       {conflict && <div className="calendar-conflict" role="status">
@@ -197,8 +195,8 @@ export function CalendarEditor({ draft, close, saved, refresh, remove, toggle, t
           setConflict(undefined)
         }}>另存为新{name}</button></> : <>
           <p>{name}已更新。当前版本为「{conflict.data?.title}」。</p>
-          <small>{[calendarEntryTime(conflict, draft.timezone), conflict.data?.location, conflict.data?.notes,
-            calendarIsTask(conflict) && conflict.completedAt !== undefined ? '已完成' : ''].filter(Boolean).join(' · ')}</small>
+          <small>{[calendarEntryTime(conflict, draft.timezone), conflict.data?.notes,
+            task && conflict.completedAt !== undefined ? '已完成' : ''].filter(Boolean).join(' · ')}</small>
           <button className="chip" type="button" onClick={() => {setBase(conflict);setConflict(undefined)}}>使用我的版本</button>
         </>}
       </div>}
