@@ -80,9 +80,6 @@ func (n Namespace) localImageSource(ctx context.Context, name string, maxBytes i
 		Canonical: (Target{Scheme: "local", Path: entry.virtual}).String(), Name: path.Base(entry.virtual),
 		Revision: content.Revision, Sensitive: entry.sensitive(),
 	}
-	if source.Sensitive {
-		observeAccess(ctx, entry.virtual, content.ID)
-	}
 	if entry.wiki {
 		if title, ok := content.Meta["title"].(string); ok && title != "" {
 			source.Name = title

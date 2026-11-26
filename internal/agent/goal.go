@@ -65,11 +65,8 @@ func (s *Service) SetGoal(ctx context.Context, account, conversation, action, ob
 		}
 		if action == "start" {
 			objective = strings.TrimSpace(objective)
-			if objective == "" || len(objective) > 8192 || turns < 0 || turns > 100 || tokens < 0 {
+			if objective == "" || len(objective) > 8192 || turns < 0 || tokens < 0 {
 				return ErrInvalid
-			}
-			if turns == 0 {
-				turns = 5
 			}
 			if row != nil {
 				if row.State == "active" || row.State == "paused" {
@@ -138,7 +135,7 @@ func (s *Service) tickGoals(ctx context.Context) error {
 		switch {
 		case previous != "" && previous != run.StateCompleted:
 			state = "paused"
-		case row.TurnsUsed >= row.TurnBudget || (row.TokenBudget > 0 && row.TokensUsed >= row.TokenBudget):
+		case (row.TurnBudget > 0 && row.TurnsUsed >= row.TurnBudget) || (row.TokenBudget > 0 && row.TokensUsed >= row.TokenBudget):
 			state = "budget_exhausted"
 		default:
 			key := row.ID + ":" + strconv.FormatInt(row.TurnsUsed, 10)

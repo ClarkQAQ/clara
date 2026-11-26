@@ -65,7 +65,7 @@ func wikiPageFixturePath(t *testing.T, s *Service, actor, space, pageID string) 
 	return (agentfs.Target{Scheme: "local", Path: path.Join(agentfs.WikiRoot, location)}).String()
 }
 
-func TestKnowledgePageChatEditAndSourceIsolation(t *testing.T) {
+func TestKnowledgePageChatEditAndHistory(t *testing.T) {
 	t.Run("SQLite", func(t *testing.T) { exerciseKnowledgePageChatEdit(t, testService(t)) })
 	t.Run("PostgreSQL", func(t *testing.T) {
 		dsn := postgresfixture.DSN(t)
@@ -131,13 +131,6 @@ func exerciseKnowledgePageChatEdit(t *testing.T, s *Service) {
 			if result := memoryToolResult(t, call, "edit"); strings.Contains(result, "This knowledge excerpt is unavailable.") {
 				t.Fatal(result)
 			}
-			for _, message := range call.Prompt {
-				for _, part := range message.Content {
-					if _, ok := model.AsMessagePart[model.ReasoningPart](part); ok {
-						t.Fatal("knowledge reasoning was replayed into a later request")
-					}
-				}
-			}
 			return residentTextStream("\u5df2\u66f4\u65b0\u76f8\u5173\u6ce8\u91ca\u3002"), nil
 		}
 	}}
@@ -164,13 +157,14 @@ func exerciseKnowledgePageChatEdit(t *testing.T, s *Service) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	persisted := string(finished.Checkpoint) + string(working.History) + string(working.PromptWindow)
+	for _, history := range []string{string(finished.Checkpoint), string(working.History)} {
+		requirePromptText(t, history, rawSource, newText, rawReasoning)
+	}
+	var activityText strings.Builder
 	for _, activity := range activities {
-		persisted += activity.Body
+		activityText.WriteString(activity.Body)
 	}
-	if strings.Contains(persisted, rawSource) || strings.Contains(persisted, newText) || strings.Contains(persisted, rawReasoning) {
-		t.Fatal("knowledge content or edit arguments leaked into the chat checkpoint, context, or timeline")
-	}
+	requirePromptText(t, activityText.String(), rawSource, newText)
 	feedbackID, err := s.SetMessageFeedback(ctx, "one", chat.ID, j.turn+":answer", feedbackPositive)
 	if err != nil {
 		t.Fatal(err)
@@ -178,12 +172,6 @@ func exerciseKnowledgePageChatEdit(t *testing.T, s *Service) {
 	items, err := s.DB.MessageFeedbackSnapshotItem.Query().Where(messagefeedbacksnapshotitem.FeedbackIDEQ(feedbackID)).All(ctx)
 	if err != nil || len(items) < 2 {
 		t.Fatalf("missing feedback snapshot items: %v", err)
-	}
-	for _, item := range items {
-		body := string(item.Body)
-		if strings.Contains(body, rawSource) || strings.Contains(body, newText) || strings.Contains(body, rawReasoning) {
-			t.Fatal("raw knowledge content leaked into feedback")
-		}
 	}
 	if _, err := s.Regenerate(ctx, "one", chat.ID, j.turn, "", nil); err != nil {
 		t.Fatal(err)
@@ -244,7 +232,10 @@ func TestKnowledgeReferencesPreferSourcesAndRespectRevocation(t *testing.T) {
 			if !promptTool(call, "read") || !promptTool(call, "search") {
 				t.Fatal("membership revocation removed account-level capabilities")
 			}
-			requirePromptText(t, memoryToolResult(t, call, "search"), "This knowledge excerpt is unavailable.")
+			requirePromptText(t, memoryToolResult(t, call, "search"), page.ID, other.ID)
+			if _, ok := questionTestResults(call)["read-fixture"].(model.ToolResultOutputContentError); !ok {
+				t.Fatal("a new read succeeded after membership was revoked")
+			}
 			return residentTextStream("\u6b64\u8d44\u6599\u76ee\u524d\u4e0d\u53ef\u7528\u3002"), nil
 		}
 	}}
@@ -252,12 +243,12 @@ func TestKnowledgeReferencesPreferSourcesAndRespectRevocation(t *testing.T) {
 		t.Fatal(err)
 	}
 	titleJob, err := s.nextConversationTitleJob(ctx)
-	if err != nil || titleJob.ConversationID != chat.ID || !titleJob.Private {
-		t.Fatalf("title generation can archive a knowledge-backed answer: %+v, %v", titleJob, err)
+	if err != nil || titleJob.ConversationID != chat.ID || titleJob.Private {
+		t.Fatalf("unexpected title generation policy: %+v, %v", titleJob, err)
 	}
 }
 
-func TestKnowledgeEditReceiptRecoversWithoutToolArguments(t *testing.T) {
+func TestKnowledgeEditPreservesArgumentsAndRecoversReceipt(t *testing.T) {
 	s, space, page := testKnowledge(t, "\u9996\u6bb5\n")
 	ctx := t.Context()
 	chat, err := s.GetOrCreatePageConversation(ctx, "one", space.ID, page.ID)
@@ -293,8 +284,8 @@ func TestKnowledgeEditReceiptRecoversWithoutToolArguments(t *testing.T) {
 		t.Fatalf("cannot resume test run: %v", err)
 	}
 	part, _ := model.AsMessagePart[model.ToolCallPart](recovered.Staged[0].Content[0])
-	if part.Input != "{}" {
-		t.Fatalf("raw arguments survived checkpoint: %q", part.Input)
+	if part.Input != `{"markdown":"opaque-edit-fixture"}` {
+		t.Fatalf("checkpoint lost edit arguments: %q", part.Input)
 	}
 	if err := s.recoverKnowledgeEdits(ctx, j, recovered); err != nil {
 		t.Fatal(err)

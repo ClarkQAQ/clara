@@ -5349,7 +5349,7 @@ type Goal struct {
 	State string `protobuf:"bytes,3,opt,name=state,proto3" json:"state,omitempty"`
 	// Current saved summary of goal progress.
 	Summary string `protobuf:"bytes,4,opt,name=summary,proto3" json:"summary,omitempty"`
-	// Maximum number of turns available to this goal.
+	// Maximum number of turns available to this goal. Zero is unlimited.
 	TurnBudget int64 `protobuf:"varint,5,opt,name=turn_budget,json=turnBudget,proto3" json:"turn_budget,omitempty"`
 	// Number of turns used by this goal.
 	TurnsUsed int64 `protobuf:"varint,6,opt,name=turns_used,json=turnsUsed,proto3" json:"turns_used,omitempty"`
@@ -5548,7 +5548,7 @@ type SetGoalRequest struct {
 	Action string `protobuf:"bytes,2,opt,name=action,proto3" json:"action,omitempty"`
 	// Goal text for start, up to 8192 bytes.
 	Objective string `protobuf:"bytes,3,opt,name=objective,proto3" json:"objective,omitempty"`
-	// Turn budget for start. Zero uses 5, and the maximum is 100.
+	// Turn budget for start. Zero is unlimited.
 	TurnBudget int64 `protobuf:"varint,4,opt,name=turn_budget,json=turnBudget,proto3" json:"turn_budget,omitempty"`
 	// Model token budget for start. Zero is unlimited.
 	TokenBudget   int64 `protobuf:"varint,5,opt,name=token_budget,json=tokenBudget,proto3" json:"token_budget,omitempty"`

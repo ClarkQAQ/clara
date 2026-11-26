@@ -2909,7 +2909,7 @@ export type Goal = Message<"clara.v1.Goal"> & {
   summary: string;
 
   /**
-   * Maximum number of turns available to this goal.
+   * Maximum number of turns available to this goal. Zero is unlimited.
    *
    * @generated from field: int64 turn_budget = 5;
    */
@@ -3014,7 +3014,7 @@ export type SetGoalRequest = Message<"clara.v1.SetGoalRequest"> & {
   objective: string;
 
   /**
-   * Turn budget for start. Zero uses 5, and the maximum is 100.
+   * Turn budget for start. Zero is unlimited.
    *
    * @generated from field: int64 turn_budget = 4;
    */

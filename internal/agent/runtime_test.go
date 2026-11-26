@@ -631,6 +631,49 @@ func TestContextRewritePreservesCurrentToolsAndNewInput(t *testing.T) {
 	}
 }
 
+func TestGoalTurnAndTokenBudgets(t *testing.T) {
+	for _, tc := range []struct {
+		name                          string
+		turns, tokens, used, consumed int64
+		exhausted                     bool
+	}{
+		{name: "unspecified budgets", used: 101, consumed: 100001},
+		{name: "explicit high turn budget", turns: 102, used: 101},
+		{name: "existing turn budget reached", turns: 5, used: 5, exhausted: true},
+		{name: "only token budget reached", tokens: 10, consumed: 10, exhausted: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := testService(t)
+			ctx := t.Context()
+			chat := ordinaryTest(t, s)
+			started, err := s.SetGoal(ctx, "one", chat.ID, "start", "Continue working", tc.turns, tc.tokens)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if started.TurnBudget != tc.turns || started.TokenBudget != tc.tokens {
+				t.Fatalf("unexpected budgets: %+v", started)
+			}
+			if err := s.DB.Goal.UpdateOneID(started.ID).SetTurnsUsed(tc.used).SetTokensUsed(tc.consumed).Exec(ctx); err != nil {
+				t.Fatal(err)
+			}
+			if err := s.tickGoals(ctx); err != nil {
+				t.Fatal(err)
+			}
+			current, err := s.Goal(ctx, "one", chat.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tc.exhausted {
+				if current.State != "budget_exhausted" || current.TurnsUsed != tc.used {
+					t.Fatalf("expected the goal to stop at its budget: %+v", current)
+				}
+			} else if current.State != "active" || current.TurnsUsed != tc.used+1 {
+				t.Fatalf("expected the next goal turn to be queued: %+v", current)
+			}
+		})
+	}
+}
+
 func TestOnlyOrdinaryConversationsCanRunGoals(t *testing.T) {
 	s := testService(t)
 	ctx := context.Background()

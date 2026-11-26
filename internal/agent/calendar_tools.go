@@ -11,7 +11,6 @@ import (
 	"clara-cloud/ent"
 	"clara-cloud/internal/agent/prompts"
 	"clara-cloud/internal/calendar"
-	"clara-cloud/internal/relay"
 	"clara-code/pkg/model"
 	"clara-code/pkg/tool"
 )
@@ -305,18 +304,6 @@ func calendarWriteTool(name string) bool {
 	default:
 		return false
 	}
-}
-
-func calendarModelContext(ctx context.Context, messages []model.Message) context.Context {
-	ctx = relay.WithPrivateResponseTool(ctx, calendarToolNames...)
-	for _, message := range messages {
-		for _, part := range message.Content {
-			if call, ok := model.AsMessagePart[model.ToolCallPart](part); ok && !call.ProviderExecuted && isCalendarTool(call.ToolName) {
-				return relay.WithoutRequestBodyLogging(ctx)
-			}
-		}
-	}
-	return ctx
 }
 
 func (s *Service) recoverCalendarMutations(ctx context.Context, client *ent.Client, j job, state *checkpoint) error {

@@ -67,7 +67,6 @@ func (s *Service) storageTrash(ctx context.Context, j job, path, cursor string) 
 		for _, row := range result.Items {
 			item := storageTrashItem{ID: fmt.Sprintf("%s:%s:%s:%d", wikiTrashKind, row.SpaceID, row.PageID, row.MetadataRevision),
 				Kind: "directory", Name: row.Name, DeletedAt: row.DeletedAt}
-			agentfs.ObserveAccess(ctx, agentfs.Access{Path: row.SpaceID, ID: row.PageID, Trash: true})
 			page.Items = append(page.Items, item)
 		}
 		page.NextCursor = result.NextCursor

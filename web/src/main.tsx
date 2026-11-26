@@ -8,6 +8,7 @@ import {
 } from 'lucide-react'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { api, apiURL, discardConversationUpload, tokenKey, uploadResource } from './api'
+import { settingInteger } from './admin-settings-values'
 import { ConfirmAction, type ConfirmActionOptions } from './dialog'
 import { ErrorProvider, useErrorReporter } from './error-provider'
 import { DisplayError, checkHttpResponse, errorMessage, isCanceled, isFormError, reasonMessage, storedErrorMessage } from './errors'
@@ -2147,11 +2148,12 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
     setGoalOpen(true)
   }
 
-  async function changeGoal(action: 'start' | 'pause' | 'resume' | 'stop', objective = '', turnBudget = 0n) {
+  async function changeGoal(action: 'start' | 'pause' | 'resume' | 'stop', objective = '', turns = '') {
     if (!supportsBranchAndGoal || !canEditChat || goalChange.current) return
     goalChange.current = true
     setChangingGoal(true)
     try {
+      const turnBudget = turns ? settingInteger(turns, '最多轮次', 1n) : 0n
       const result = await api.setGoal({id: conversation.id, action, objective, turnBudget})
       setGoal(result.goal)
       if (action === 'start') setGoalOpen(false)
@@ -2577,7 +2579,9 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
       </div>
       <div className="chat-input">
         {conversation.paused && <span className="chat-badge">{conversation.title} 已暂停 · 新消息将排队</span>}
-        {supportsBranchAndGoal && goal && <button className="chat-badge" disabled={!canEditChat} onClick={openGoal}>持续目标 · {goal.state} · {String(goal.turnsUsed)}/{String(goal.turnBudget)}</button>}
+        {supportsBranchAndGoal && goal && <button className="chat-badge" disabled={!canEditChat} onClick={openGoal}>
+          持续目标 · {goal.state} · {goal.turnBudget > 0n ? `${goal.turnsUsed}/${goal.turnBudget}` : String(goal.turnsUsed)} 轮
+        </button>}
         {conversation.locked && <div className="locked-chat-input">
           <span><Lock />聊天已锁定</span>
           <button type="button" className="chip" disabled={locking} onClick={() => void toggleLock()}>解锁聊天</button>
@@ -2647,13 +2651,17 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
       <form className="work-form" onSubmit={event => {
         event.preventDefault()
         const data = new FormData(event.currentTarget)
-        void changeGoal('start', String(data.get('objective')), BigInt(String(data.get('turns') || '5')))
+        void changeGoal('start', String(data.get('objective')), String(data.get('turns') || ''))
       }}>
         {goal && <p>{goal.objective}<br /><small>{goal.summary || goal.state}</small></p>}
         {goal && ['active','paused','blocked'].includes(goal.state) ? <div className="inline">
           {(goal.state === 'active' ? ['pause','stop'] as const : ['resume','stop'] as const).map(action => <button type="button" className="chip" key={action}
             disabled={changingGoal || !canEditChat} onClick={() => void changeGoal(action)}>{action === 'pause' ? '暂停' : action === 'resume' ? '继续' : '停止'}</button>)}
-        </div> : <><input ref={goalInput} name="objective" placeholder="目标" required maxLength={8192} /><label>最多轮次 <input name="turns" type="number" defaultValue="5" min="1" max="100" /></label><button className="primary" disabled={changingGoal || !canEditChat}>开始</button></>}
+        </div> : <>
+          <input ref={goalInput} name="objective" placeholder="目标" required maxLength={8192} />
+          <label>最多轮次（可选）<input name="turns" inputMode="numeric" pattern="[0-9]+" /></label>
+          <button className="primary" disabled={changingGoal || !canEditChat}>开始</button>
+        </>}
       </form>
     </Dialog>}
     {rename && !conversation.locked && <div className="modal-veil" onClick={() => setRename(false)}><form className="modal" onClick={event => event.stopPropagation()} onSubmit={event => {

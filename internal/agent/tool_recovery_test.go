@@ -44,7 +44,6 @@ func TestStoppedToolResultsReachNextModelCall(t *testing.T) {
 	}}}
 	state.Effects = map[string]bool{"wiki": true, "unknown": true}
 	state.ReadCalls = map[string]bool{"saved": true, "lost": true}
-	state.PrivateToolCalls = map[string]bool{"wiki": true}
 	state.saveToolResult(model.ToolResultPart{
 		ToolCallID: "saved", Output: model.ToolResultOutputContentText{Text: "durable stdout"},
 	})
@@ -233,7 +232,7 @@ func recoveredToolExchange(t *testing.T, prompt []model.Message) (calls, ids []s
 	for _, message := range prompt {
 		for _, part := range message.Content {
 			if call, ok := model.AsMessagePart[model.ToolCallPart](part); ok && !call.ProviderExecuted {
-				if message.Role != model.MessageRoleAssistant || call.ToolCallID == "wiki" && call.Input != "{}" {
+				if message.Role != model.MessageRoleAssistant || call.ToolCallID == "wiki" && call.Input != `{"content":"private-wiki-arguments"}` {
 					t.Errorf("invalid recovered call: %+v", call)
 				}
 				calls = append(calls, call.ToolCallID)
