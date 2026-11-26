@@ -116,21 +116,15 @@ func TestKnowledgeCrossSpaceEditAndRecovery(t *testing.T) {
 	if _, err := s.receive(ctx, j, state); err != nil {
 		t.Fatal(err)
 	}
-	k := newKnowledgeSession(s, j)
 	file := wikiPageFixturePath(t, s, "one", other.ID, page.ID)
 	tools, _ := s.assembleTools(j)
-	tools = k.protectWorkspace(tools)
+	tools = workspaceOperationTools(j, tools)
 	readInput, _ := json.Marshal(map[string]any{"path": file, "anchored": true})
 	read, err := knowledgeFixtureTool(t, tools, "read").Run(ctx, model.ToolCall{ID: "read", Name: "read", Input: string(readInput)})
 	if err != nil || read.IsError {
 		t.Fatalf("cross-space read rejected: %+v, %v", read, err)
 	}
-	expanded := k.expand(ctx, []model.Message{{Role: model.MessageRoleTool, Content: []model.MessagePart{model.ToolResultPart{
-		ToolCallID: "read", Output: model.ToolResultOutputContentText{Text: read.Content}, ClientMetadata: read.Metadata,
-	}}}}, Demo{}, requestPrompt{})
-	part, _ := model.AsMessagePart[model.ToolResultPart](expanded[0].Content[0])
-	readOutput, _ := model.AsToolResultOutputType[model.ToolResultOutputContentText](part.Output)
-	header, _, _ := strings.Cut(readOutput.Text, "\n")
+	header, _, _ := strings.Cut(read.Content, "\n")
 	input, _ := json.Marshal(map[string]any{"input": header + "\nPUT >$:\n+\u65b0\u589e\u5185\u5bb9"})
 	result, err := knowledgeFixtureTool(t, tools, "edit").Run(ctx, model.ToolCall{ID: "cross-edit", Name: "edit", Input: string(input)})
 	if err != nil || result.IsError {
@@ -138,7 +132,6 @@ func TestKnowledgeCrossSpaceEditAndRecovery(t *testing.T) {
 	}
 	state.Staged = []model.Message{{Role: model.MessageRoleAssistant, Content: []model.MessagePart{model.ToolCallPart{ToolCallID: "cross-edit", ToolName: "edit", Input: "{}"}}}}
 	state.Effects = map[string]bool{"cross-edit": true}
-	state.PrivateToolCalls = map[string]bool{"cross-edit": true}
 	if err := s.recoverKnowledgeEdits(ctx, j, state); err != nil {
 		t.Fatal(err)
 	}
@@ -278,7 +271,7 @@ func TestKnowledgeManagementRecoveryAndTrashedContext(t *testing.T) {
 	}
 }
 
-func TestSharedFileToolResultsFollowCurrentAccess(t *testing.T) {
+func TestSharedFileHistorySurvivesRevocation(t *testing.T) {
 	s := testService(t)
 	ctx := t.Context()
 	const privateText = "shared-file-private-fixture"
@@ -311,9 +304,12 @@ func TestSharedFileToolResultsFollowCurrentAccess(t *testing.T) {
 			if err := s.Blobs.RemoveMember(ctx, "one", entry.ID, "two"); err != nil {
 				t.Fatal(err)
 			}
-			return knowledgeFixtureCall(t, "stat", map[string]any{"path": "local:///mnt/space"}), nil
+			return knowledgeFixtureCall(t, "stat", map[string]any{"path": "local://" + agentfs.SharedRoot + "/" + entry.ID}), nil
 		default:
-			requirePromptText(t, memoryToolResult(t, call, "read"), "This knowledge excerpt is unavailable.")
+			requirePromptText(t, memoryToolResult(t, call, "read"), privateText)
+			if _, ok := questionTestResults(call)["stat-fixture"].(model.ToolResultOutputContentError); !ok {
+				t.Fatal("a new stat succeeded after file access was revoked")
+			}
 			return residentTextStream("\u5171\u4eab\u6587\u4ef6\u76ee\u524d\u4e0d\u53ef\u7528\u3002"), nil
 		}
 	}}
@@ -324,7 +320,7 @@ func TestSharedFileToolResultsFollowCurrentAccess(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(string(working.History), privateText) {
-		t.Fatal("shared file content remained in durable tool history")
+	if !strings.Contains(string(working.History), privateText) {
+		t.Fatal("shared file result missing from durable tool history")
 	}
 }

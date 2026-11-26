@@ -37,7 +37,7 @@ func clipActivity(value string, limit int) (string, bool) {
 	return value[:limit], true
 }
 
-func (s *Service) recordToolCall(ctx context.Context, j job, call model.ToolCallContent, private bool) (int64, error) {
+func (s *Service) recordToolCall(ctx context.Context, j job, call model.ToolCallContent) (int64, error) {
 	var args struct {
 		Cmd, Path, Query, Pattern, URL, Term, Name string
 	}
@@ -66,10 +66,11 @@ func (s *Service) recordToolCall(ctx context.Context, j job, call model.ToolCall
 		activity.Category = "read"
 	} else if isCalendarTool(call.ToolName) {
 		activity.Category = "calendar"
-	} else if isKnowledgeTool(call.ToolName) || private {
+	} else if isKnowledgeTool(call.ToolName) {
 		activity.Category = "knowledge"
 		activity.Label = ""
-	} else {
+	}
+	if call.ToolName != imageViewToolName {
 		activity.Detail, activity.Clipped = clipActivity(call.Input, 16<<10)
 	}
 	if call.ProviderExecuted {
@@ -114,9 +115,7 @@ func recordToolResult(ctx context.Context, store *entstore.Store, tx *ent.Tx, j 
 	case model.ToolResultOutputContentMedia:
 		output = value.Text
 	}
-	if !isCalendarTool(result.ToolName) {
-		activity.Detail, activity.Clipped = clipActivity(output, 16<<10)
-	}
+	activity.Detail, activity.Clipped = clipActivity(output, 16<<10)
 	body, err := json.Marshal(activity)
 	if err != nil {
 		return err

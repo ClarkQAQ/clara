@@ -1580,7 +1580,7 @@ Authorization: Bearer {{token}}
 # id (string) — Ordinary conversation ID.
 # action (string) — Goal action, one of start, pause, resume, or stop.
 # objective (string) — Goal text for start, up to 8192 bytes.
-# turnBudget (int64) — Turn budget for start. Zero uses 5, and the maximum is 100.
+# turnBudget (int64) — Turn budget for start. Zero is unlimited.
 # tokenBudget (int64) — Model token budget for start. Zero is unlimited.
 # @name SetGoal
 POST {{host}}/clara.v1.CloudService/SetGoal

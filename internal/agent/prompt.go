@@ -445,12 +445,14 @@ func (p requestPrompt) prepare(ctx context.Context, language model.LanguageModel
 		compact.Model = contextCompactionModel{LanguageModel: language, start: p.startCompaction}
 	}
 	compact.Transcript = withoutWindowMemory(next).Prefix
-	cut := prompt.ActiveTurn(history)
-	compact.Assemble = func(candidate []model.Message) ([]model.Message, error) {
-		if len(candidate) == len(history) && (len(candidate) == 0 || &candidate[0] == &history[0]) {
-			return p.withLive(request), nil
-		}
-		messages, _, err := p.prepareCompactedWindow(candidate, cut, next)
+	compact.Assemble = func([]model.Message) ([]model.Message, error) {
+		return p.withLive(slices.Clone(request)), nil
+	}
+	var compactedRequest []model.Message
+	var compactedWindow prompt.Window
+	compact.AssembleCompacted = func(candidate []model.Message, anchors []int) ([]model.Message, error) {
+		messages, window, err := p.prepareCompactedWindow(candidate, anchors, next)
+		compactedRequest, compactedWindow = messages, window
 		return p.withLive(messages), err
 	}
 	compacted, err := compact.Fit(ctx, language, "", history, p.tools)
@@ -458,10 +460,7 @@ func (p requestPrompt) prepare(ctx context.Context, language model.LanguageModel
 		return core.PrepareStepResult{}, err
 	}
 	if compacted != nil {
-		request, next, err = p.prepareCompactedWindow(compacted, cut, next)
-		if err != nil {
-			return core.PrepareStepResult{}, err
-		}
+		request, next = compactedRequest, compactedWindow
 	}
 	state, err := next.Marshal()
 	return core.PrepareStepResult{Messages: p.withLive(request), Tools: p.tools, History: compacted, ContextState: state}, err

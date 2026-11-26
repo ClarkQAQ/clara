@@ -164,11 +164,6 @@ func (n Namespace) search(ctx context.Context, name, query, cursor string, limit
 		}
 		result.NextCursor = base64.RawURLEncoding.EncodeToString(data)
 	}
-	for _, hit := range result.Hits {
-		if item, err := n.lookup(hit.Entry.Path); err == nil && item.sensitive() {
-			observeAccess(ctx, hit.Entry.Path, hit.Entry.ID)
-		}
-	}
 	return result, nil
 }
 

@@ -45,8 +45,7 @@ func (j job) inPlanMode() bool { return j.kind == "ordinary" && j.plan }
 type checkpoint struct {
 	PromptWindow     json.RawMessage `json:"-"`
 	Temporary        bool            `json:",omitempty"`
-	Knowledge        bool            `json:",omitempty"`
-	PrivateToolCalls map[string]bool `json:",omitempty"`
+	PrivateImage     bool            `json:"Knowledge,omitempty"` // Keep the stored flag for private images on resume.
 	PendingMemory    []memoryChange  `json:",omitempty"`
 	Rewrite          *contextRewrite `json:",omitempty"`
 	ContextVersion   int64
@@ -59,13 +58,6 @@ type checkpoint struct {
 	Final            string
 	Complete         bool
 	ReplyReminderFor int64 `json:",omitempty"`
-}
-
-func (state *checkpoint) markPrivateToolCall(id string) {
-	if state.PrivateToolCalls == nil {
-		state.PrivateToolCalls = make(map[string]bool)
-	}
-	state.PrivateToolCalls[id] = true
 }
 
 func (s *Service) run(ctx context.Context, j job) error {
@@ -303,11 +295,11 @@ func readRunCheckpoint(ctx context.Context, client *ent.Client, owner string, ra
 func marshalCheckpoint(state *checkpoint) (checkpoint, []byte, error) {
 	persisted := *state
 	persisted.ContextVersion++
-	persisted.History = redactKnowledgeCalls(state.History, state.PrivateToolCalls)
-	persisted.Staged = redactKnowledgeCalls(state.Staged, state.PrivateToolCalls)
+	persisted.History = redactImageCalls(state.History)
+	persisted.Staged = redactImageCalls(state.Staged)
 	if state.Rewrite != nil {
 		rewrite := *state.Rewrite
-		rewrite.History = redactKnowledgeCalls(rewrite.History, state.PrivateToolCalls)
+		rewrite.History = redactImageCalls(rewrite.History)
 		persisted.Rewrite = &rewrite
 	}
 	raw, err := json.Marshal(&persisted)
@@ -703,11 +695,9 @@ func (s *Service) appendRunTools(ctx context.Context, j job, tools []tool.Tool, 
 
 func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, language model.LanguageModel, tools []tool.Tool, cwd func() string, role agentRole) error {
 	details := role == codingRole
-	knowledge := newKnowledgeSession(s, j)
 	imageViews := newImageViewSession(s.runWorkspaceFiles(j, cwd))
 	_, _, canViewImage := imageModelLimits(language)
-	tools = knowledge.protectWorkspace(imageViews.appendTool(tools, language))
-	privateKnowledgeHistory := state.Knowledge || transcriptHasKnowledgeCalls(state.History)
+	tools = workspaceOperationTools(j, imageViews.appendTool(tools, language))
 	var stepUsage model.Usage
 	var currentPrompt requestPrompt
 	var nextWindow json.RawMessage
@@ -775,24 +765,20 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 				return tool.TaskSetup{}, ErrInvalid
 			}
 			memory := childMemory.Load()
-			childKnowledge := newKnowledgeSession(s, j)
 			childImages := newImageViewSession(childWorkspace)
-			taskTools := childKnowledge.protectWorkspace(childImages.appendTool(childTools, language))
+			taskTools := childImages.appendTool(childTools, language)
 			return tool.TaskSetup{Model: language, Tools: taskTools, PrepareStep: func(ctx context.Context, step core.PrepareStepFunctionOptions) (context.Context, core.PrepareStepResult, error) {
 				if canViewImage {
 					ctx = relay.WithPrivateResponseTool(ctx, imageViewToolName)
-				}
-				if s.Calendar != nil {
-					ctx = calendarModelContext(ctx, step.Messages)
 				}
 				access, err := s.activeKnowledgeAccess(ctx, j)
 				if err != nil {
 					return ctx, core.PrepareStepResult{}, err
 				}
 				access.writable = false
-				private := childKnowledge.used.Load() || childImages.privateUsed.Load() || transcriptHasKnowledgeCalls(step.Messages)
+				private := childImages.privateUsed.Load()
 				if private {
-					knowledge.used.Store(true)
+					imageViews.privateUsed.Store(true)
 					ctx = relay.WithoutRequestBodyLogging(ctx)
 				}
 				childPrompt, err := s.modelPrompt(ctx, j, researcherRole, "local:///mnt/space", taskTools, nil)
@@ -802,19 +788,15 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 				if err := s.appendKnowledgePrompt(ctx, j, &childPrompt, access); err != nil {
 					return ctx, core.PrepareStepResult{}, err
 				}
-				if len(childPrompt.live) != 0 {
-					ctx = relay.WithoutRequestBodyLogging(ctx)
-				}
 				if memory != nil {
 					childPrompt.memory = []memoryChange{*memory}
 				}
-				history := redactKnowledgeCalls(step.Messages, privateImageViewCalls(step.Messages))
+				history := redactImageCalls(step.Messages)
 				if private {
-					history = redactKnowledgeReasoning(history, prompt.ActiveTurn(history))
+					history = redactImageReasoning(history, prompt.ActiveTurn(history))
 				}
 				result, err := childPrompt.prepare(ctx, language, history, step.ContextState, false)
 				if err == nil {
-					result.Messages = childKnowledge.expand(ctx, result.Messages, language, childPrompt)
 					var viewed bool
 					result.Messages, viewed = childImages.project(ctx, childPrompt, language, result.Messages)
 					if viewed {
@@ -826,7 +808,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			}}, nil
 		}, 3, 1)
 		tasks = manager.Scope(ctx, j.turn, tool.ScopeOptions{AllowedTools: names, History: func() []model.Message {
-			return slices.Clone(redactKnowledgeCalls(state.History, state.PrivateToolCalls))
+			return slices.Clone(redactImageCalls(state.History))
 		},
 			Publish: func(ctx context.Context, info tool.TaskInfo) error {
 				return s.emitRunning(ctx, j, "task", info.Name+" · "+info.Status)
@@ -849,7 +831,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 		}()
 	}
 	tools = s.appendRunTools(ctx, j, tools, language, editor, tasks, &stepUsage)
-	engine := core.NewAgent(language, core.WithTools(tools...), core.WithMaxSteps(40))
+	engine := core.NewAgent(language, core.WithTools(tools...))
 	var options model.ProviderOptions
 	if j.effort != "" {
 		options.ReasoningEffort = model.ReasoningEffortOption(model.ReasoningEffort(j.effort))
@@ -877,9 +859,6 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			if canViewImage {
 				ctx = relay.WithPrivateResponseTool(ctx, imageViewToolName)
 			}
-			if s.Calendar != nil {
-				ctx = calendarModelContext(ctx, step.Messages)
-			}
 			if limit := s.Limits().QuotaTokensPerMonth; limit > 0 {
 				used, err := monthUsage(ctx, s.DB.Client, j.account)
 				if err != nil {
@@ -893,13 +872,13 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			if err != nil {
 				return ctx, core.PrepareStepResult{}, err
 			}
-			state.Knowledge = state.Knowledge || knowledge.used.Load() || len(access.sources) != 0
-			if state.Knowledge || privateKnowledgeHistory {
+			state.PrivateImage = state.PrivateImage || imageViews.privateUsed.Load()
+			if state.PrivateImage {
 				ctx = relay.WithoutRequestBodyLogging(ctx)
 			}
-			history := redactKnowledgeCalls(step.Messages, state.PrivateToolCalls)
-			if state.Knowledge {
-				history = redactKnowledgeReasoning(history, prompt.ActiveTurn(history))
+			history := redactImageCalls(step.Messages)
+			if state.PrivateImage {
+				history = redactImageReasoning(history, prompt.ActiveTurn(history))
 			}
 			history, rewritten := editor.prepare(history)
 			p, err := s.modelPrompt(ctx, j, role, cwd(), tools, tasks)
@@ -908,10 +887,6 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			}
 			if err := s.appendKnowledgePrompt(ctx, j, &p, access); err != nil {
 				return ctx, core.PrepareStepResult{}, err
-			}
-			if len(p.live) != 0 {
-				state.Knowledge = true
-				ctx = relay.WithoutRequestBodyLogging(ctx)
 			}
 			window := state.PromptWindow
 			if j.memoryAllowed() {
@@ -943,7 +918,6 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			if err != nil {
 				return ctx, core.PrepareStepResult{}, err
 			}
-			result.Messages = knowledge.expand(ctx, result.Messages, language, p)
 			var viewed bool
 			result.Messages, viewed = imageViews.project(ctx, p, language, result.Messages)
 			finalMessages, hasImages, err := s.attachInputImages(ctx, j, language, p, result.Messages)
@@ -966,7 +940,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 				if err := s.emitRunning(ctx, j, "model.start", ""); err != nil {
 					return ctx, core.PrepareStepResult{}, err
 				}
-				if !state.Knowledge {
+				if !state.PrivateImage {
 					ctx, reasoning = relay.CaptureReasoning(ctx)
 					stopPreview = s.watchReasoningPreview(ctx, j, reasoning)
 				} else {
@@ -1043,21 +1017,10 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 					if readTools[call.ToolName] {
 						state.ReadCalls[call.ToolCallID] = true
 					}
-					if call.ToolName == imageViewToolName {
-						state.markPrivateToolCall(call.ToolCallID)
-						continue
-					}
-					if !workspaceToolName(call.ToolName) {
-						continue
-					}
-					if state.Knowledge || workspacePrivateInput(call.ToolName, call.Input, cwd(), workspaceRoot(j.project)) {
-						state.markPrivateToolCall(call.ToolCallID)
-						state.Knowledge = true
-					}
 				}
 			}
-			if state.Knowledge {
-				messages = redactKnowledgeReasoning(messages, 0)
+			if state.PrivateImage {
+				messages = redactImageReasoning(messages, 0)
 			}
 			state.Staged, state.Results, state.Effects = messages, make(map[string]model.Message), make(map[string]bool)
 			clear(toolCalls)
@@ -1079,7 +1042,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 				if !details {
 					return nil
 				}
-				if reasoning != nil && !state.Knowledge {
+				if reasoning != nil && !state.PrivateImage {
 					if err := s.saveReasoningText(ctx, tx, j, reasoning.Text()); err != nil {
 						return err
 					}
@@ -1097,9 +1060,6 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			})
 		},
 		OnToolCall: func(call model.ToolCallContent) error {
-			if isKnowledgeTool(call.ToolName) {
-				state.Knowledge = true
-			}
 			if call.ToolName == faceExpressionToolName || call.ToolName == finishSilentlyToolName {
 				return nil
 			}
@@ -1109,7 +1069,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			if call.ToolName == questionToolName {
 				return nil
 			}
-			sequence, err := s.recordToolCall(ctx, j, call, state.PrivateToolCalls[call.ToolCallID])
+			sequence, err := s.recordToolCall(ctx, j, call)
 			if err == nil {
 				toolCalls[call.ToolCallID] = sequence
 			}
@@ -1139,12 +1099,8 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			if state.Results == nil {
 				return nil
 			}
-			if strings.HasPrefix(result.ClientMetadata, knowledgeResultPrefix) {
-				state.markPrivateToolCall(result.ToolCallID)
-				state.Knowledge = true
-			}
 			if result.ToolName == imageViewToolName && imageViews.privateUsed.Load() {
-				state.Knowledge = true
+				state.PrivateImage = true
 			}
 			state.saveToolResult(model.ToolResultPart{ToolCallID: result.ToolCallID, Output: result.Result, ClientMetadata: result.ClientMetadata})
 			if result.ToolName == finishSilentlyToolName && result.StopTurn {
@@ -1163,8 +1119,8 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 		},
 		OnStepFinish: func(step core.StepResult) error {
 			messages := pairedProviderTools(step.Messages)
-			if state.Knowledge {
-				messages = redactKnowledgeReasoning(messages, 0)
+			if state.PrivateImage {
+				messages = redactImageReasoning(messages, 0)
 			}
 			state.History = append(state.History, messages...)
 			state.clearStaged()
@@ -1303,7 +1259,7 @@ func finishTurnForState(ctx context.Context, store *entstore.Store, tx *ent.Tx, 
 				}
 				if input != nil {
 					update := tx.ConversationTitleJob.UpdateOneID(pending.ID).SetTurnID(j.turn).SetMessageID(input.ID)
-					if state.Knowledge {
+					if state.PrivateImage {
 						update.SetPrivate(true)
 					}
 					if err := update.Exec(ctx); err != nil {
@@ -1369,8 +1325,8 @@ func modelCompactor(language model.LanguageModel) prompt.Compactor {
 		ModelLimits() (int64, int64, []string)
 	}); ok {
 		window, output, _ := limits.ModelLimits()
-		if window > 0 {
-			compact.BudgetBytes = 0
+		if window > output {
+			compact.BudgetBytes = relay.MaxRequestBodyBytes / 2
 			compact.BudgetTokens = window - output
 			compact.TriggerTokens = max(1, window-window/10)
 		}

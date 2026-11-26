@@ -181,18 +181,54 @@ func (v *imageViewSession) resolve(ctx context.Context, key string, budget *inpu
 	return image, ""
 }
 
-func privateImageViewCalls(messages []model.Message) map[string]bool {
-	var calls map[string]bool
-	for _, message := range messages {
-		for _, part := range message.Content {
-			call, ok := model.AsMessagePart[model.ToolCallPart](part)
-			if ok && call.ToolName == imageViewToolName {
-				if calls == nil {
-					calls = make(map[string]bool)
-				}
-				calls[call.ToolCallID] = true
+func redactImageReasoning(messages []model.Message, from int) []model.Message {
+	isReasoning := func(part model.MessagePart) bool { return part != nil && part.GetType() == model.ContentTypeReasoning }
+	var out []model.Message
+	for i := from; i < len(messages); i++ {
+		message := messages[i]
+		if slices.ContainsFunc(message.Content, isReasoning) {
+			if out == nil {
+				out = append(make([]model.Message, 0, len(messages)), messages[:i]...)
+			}
+			message.Content = slices.DeleteFunc(slices.Clone(message.Content), isReasoning)
+			if len(message.Content) == 0 {
+				continue
 			}
 		}
+		if out != nil {
+			out = append(out, message)
+		}
 	}
-	return calls
+	if out == nil {
+		return messages
+	}
+	return out
+}
+
+func redactImageCalls(messages []model.Message) []model.Message {
+	var out []model.Message
+	for i, message := range messages {
+		var parts []model.MessagePart
+		for n, part := range message.Content {
+			call, ok := model.AsMessagePart[model.ToolCallPart](part)
+			if !ok || call.ToolName != imageViewToolName || call.Input == "{}" {
+				continue
+			}
+			if parts == nil {
+				parts = slices.Clone(message.Content)
+			}
+			call.Input = "{}"
+			parts[n] = call
+		}
+		if parts != nil {
+			if out == nil {
+				out = slices.Clone(messages)
+			}
+			out[i].Content = parts
+		}
+	}
+	if out == nil {
+		return messages
+	}
+	return out
 }

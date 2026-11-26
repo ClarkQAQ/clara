@@ -197,9 +197,6 @@ func (n Namespace) Stat(ctx context.Context, name string) (blob.Entry, error) {
 	if pathIn(entry.virtual, AccountLibraryRoot) {
 		item.Mode &^= 0222
 	}
-	if err == nil && entry.sensitive() {
-		observeAccess(ctx, item.Path, item.ID)
-	}
 	return item, err
 }
 
@@ -278,9 +275,6 @@ func (n Namespace) List(ctx context.Context, name string) ([]blob.Entry, error) 
 		if pathIn(entry.virtual, AccountLibraryRoot) {
 			items[i].Mode &^= 0222
 		}
-		if entry.sensitive() {
-			observeAccess(ctx, items[i].Path, items[i].ID)
-		}
 	}
 	return items, err
 }
@@ -310,11 +304,6 @@ func (n Namespace) readVersion(ctx context.Context, name string) ([]byte, string
 			}
 		}
 		return nil, "", fs.ErrInvalid
-	}
-	if entry.sensitive() && hasAccessObserver(ctx) {
-		if _, err := n.Stat(ctx, entry.virtual); err != nil {
-			return nil, "", err
-		}
 	}
 	switch {
 	case entry.wiki:
@@ -516,9 +505,6 @@ func (n Namespace) PatchMeta(ctx context.Context, name string, patch map[string]
 		result, err = n.storage(entry).PatchMeta(ctx, n.Account, entry.physical, patch, expected)
 	}
 	result.Path = entry.virtual
-	if err == nil && entry.sensitive() {
-		observeAccess(ctx, result.Path, result.ID)
-	}
 	return result, err
 }
 

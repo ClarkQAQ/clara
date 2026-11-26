@@ -156,30 +156,23 @@ func (p requestPrompt) prepareWindow(history []model.Message, window prompt.Wind
 	return p.withBase(request), next, nil
 }
 
-// Rebuild memory anchors after old turns have been replaced by the handoff.
-func (p requestPrompt) prepareCompactedWindow(history []model.Message, cut int, window prompt.Window) ([]model.Message, prompt.Window, error) {
-	replacement := prompt.ActiveTurn(history)
-	var previous memoryChange
-	var active []memoryChange
+// Rebuild memory anchors at the positions retained by compaction.
+func (p requestPrompt) prepareCompactedWindow(history []model.Message, anchors []int, window prompt.Window) ([]model.Message, prompt.Window, error) {
+	p.memory = nil
 	for _, entry := range window.Entries {
 		for _, change := range entry.Changes {
 			if change.Fragment.Kind != memoryFragmentKind {
 				continue
 			}
 			memory := memoryFromFragment(change.Fragment)
-			if entry.At < cut {
-				previous = memory
+			memory.At = anchors[entry.At]
+			if last := len(p.memory) - 1; last >= 0 && p.memory[last].At == memory.At {
+				p.memory[last] = memory
 			} else {
-				memory.At = entry.At - cut + replacement
-				active = append(active, memory)
+				p.memory = append(p.memory, memory)
 			}
 		}
 	}
-	p.memory = nil
-	if previous.Digest != "" && (len(active) == 0 || active[0].At > replacement) {
-		p.memory = []memoryChange{previous}
-	}
-	p.memory = append(p.memory, active...)
 	return p.prepareWindow(history, prompt.Window{})
 }
 

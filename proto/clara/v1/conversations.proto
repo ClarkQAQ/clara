@@ -857,7 +857,7 @@ message Goal {
   string state = 3;
   // Current saved summary of goal progress.
   string summary = 4;
-  // Maximum number of turns available to this goal.
+  // Maximum number of turns available to this goal. Zero is unlimited.
   int64 turn_budget = 5;
   // Number of turns used by this goal.
   int64 turns_used = 6;
@@ -887,7 +887,7 @@ message SetGoalRequest {
   string action = 2;
   // Goal text for start, up to 8192 bytes.
   string objective = 3;
-  // Turn budget for start. Zero uses 5, and the maximum is 100.
+  // Turn budget for start. Zero is unlimited.
   int64 turn_budget = 4;
   // Model token budget for start. Zero is unlimited.
   int64 token_budget = 5;

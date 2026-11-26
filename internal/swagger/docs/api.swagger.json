@@ -9613,7 +9613,7 @@
         "turnBudget": {
           "type": "string",
           "format": "int64",
-          "description": "Maximum number of turns available to this goal."
+          "description": "Maximum number of turns available to this goal. Zero is unlimited."
         },
         "turnsUsed": {
           "type": "string",
@@ -13209,7 +13209,7 @@
         "turnBudget": {
           "type": "string",
           "format": "int64",
-          "description": "Turn budget for start. Zero uses 5, and the maximum is 100."
+          "description": "Turn budget for start. Zero is unlimited."
         },
         "tokenBudget": {
           "type": "string",

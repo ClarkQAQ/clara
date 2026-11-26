@@ -6,12 +6,20 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 
+	"clara-cloud/ent"
 	"clara-cloud/ent/event"
+	"clara-cloud/ent/requestbody"
 	"clara-cloud/ent/run"
+	"clara-cloud/internal/auth"
 	"clara-cloud/internal/calendar"
+	"clara-cloud/internal/config"
+	"clara-cloud/internal/relay"
 	"clara-code/pkg/model"
 )
 
@@ -133,10 +141,83 @@ func TestCalendarAgentWritesAndReadsAccountEntries(t *testing.T) {
 	if err != nil || len(activities) != 4 {
 		t.Fatalf("calendar activity count = %d, %v", len(activities), err)
 	}
+	var activityText strings.Builder
 	for _, activity := range activities {
-		if strings.Contains(activity.Body, privateNote) || strings.Contains(activity.Body, created.ID) {
-			t.Fatalf("calendar activity contains tool data: %s", activity.Body)
-		}
+		activityText.WriteString(activity.Body)
+	}
+	requirePromptText(t, activityText.String(), privateNote, created.ID)
+}
+
+func TestCalendarToolRequestBodiesFollowConversationPolicy(t *testing.T) {
+	for _, temporary := range []bool{false, true} {
+		t.Run(fmt.Sprintf("temporary=%t", temporary), func(t *testing.T) {
+			ctx := t.Context()
+			s := testService(t)
+			s.Calendar = calendar.New(s.DB)
+			const note = "calendar-result-fixture-194"
+			entry, err := s.Calendar.Create(ctx, "one", "request-log-fixture", calendar.EntryData{Kind: calendar.KindTask, Title: "Review", Notes: note})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var requests atomic.Int32
+			upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "text/event-stream")
+				switch requests.Add(1) {
+				case 1:
+					arguments, _ := json.Marshal(calendarToolRef{ID: entry.ID})
+					fmt.Fprintf(w, "data: "+`{"id":"chatcmpl_get","model":"fixture","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"call_get","type":"function","function":{"name":"calendar_get","arguments":%q}}]},"finish_reason":"tool_calls"}]}`+"\n\n", arguments)
+				case 2:
+					fmt.Fprint(w, "data: "+`{"id":"chatcmpl_reply","model":"fixture","choices":[{"index":0,"delta":{"content":"Read."},"finish_reason":"stop"}]}`+"\n\n")
+				default:
+					t.Error("unexpected model request")
+				}
+				fmt.Fprint(w, "data: [DONE]\n\n")
+			}))
+			defer upstream.Close()
+			gateway, err := relay.New(s.DB, auth.Service{DB: s.DB}, config.Env{Model: "fixture", ModelEndpoint: upstream.URL, ModelProtocol: "completions"}, s.Log)
+			if err != nil {
+				t.Fatal(err)
+			}
+			s.ResolveModel = gateway.AgentModel
+			var chat *ent.Conversation
+			if temporary {
+				chat, err = s.CreateTemporaryConversation(ctx, "one", "", "")
+			} else {
+				chat, err = s.Create(ctx, "one", "", false)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			submitTest(t, s, chat.ID, "Read my calendar entry", "steer")
+			j := nextJob(t, s, chat.ID)
+			if err := s.run(ctx, j); err != nil {
+				t.Fatal(err)
+			}
+			state, err := s.DB.Run.Get(ctx, j.turn)
+			if err != nil || state.State != run.StateCompleted || requests.Load() != 2 {
+				t.Fatalf("expected completed two-step run: %v, %v", state, err)
+			}
+			bodies, err := s.DB.RequestBody.Query().All(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if temporary {
+				if len(bodies) != 0 {
+					t.Fatal("temporary conversation recorded request bodies")
+				}
+				return
+			}
+			var input, output strings.Builder
+			for _, body := range bodies {
+				if body.Direction == requestbody.DirectionInput {
+					input.Write(body.Body)
+				} else {
+					output.Write(body.Body)
+				}
+			}
+			requirePromptText(t, input.String(), entry.ID, note)
+			requirePromptText(t, output.String(), entry.ID)
+		})
 	}
 }
 
