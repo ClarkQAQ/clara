@@ -2,14 +2,6 @@
   min-width: 0;
 }
 
-.usage-tabs {
-  margin: 0 0 24px;
-}
-
-.usage-group + .usage-group {
-  margin-top: 28px;
-}
-
 .usage-line {
   display: flex;
   flex-wrap: wrap;
@@ -18,16 +10,11 @@
   gap: 4px 16px;
 }
 
-.usage-quota + .usage-quota {
-  margin-top: 12px;
-}
-
 .usage-quota {
   display: grid;
   gap: 8px;
-  padding: 12px 16px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
+  padding-block: 16px;
+  border-block-end: 1px solid var(--line);
 }
 
 .usage-quota progress {
@@ -106,7 +93,6 @@
   flex: none;
 }
 
-.usage-group .setting-row > span:last-child,
 .usage-line > span:last-child {
   overflow-wrap: anywhere;
 }

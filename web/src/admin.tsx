@@ -1,33 +1,42 @@
 import { useEffect, useRef, useState } from 'react'
 import { DisplayError } from './errors'
 import { api } from './api'
+import { ConfirmAction } from './dialog'
 import { useErrorReporter } from './error-provider'
 import { Switch } from './form-controls'
 import { adminNav, type AdminSection } from './admin-route'
+import { AdminEntityButton, AdminRefreshButton, type AdminHeading } from './admin-components'
 import { AdminFeedback } from './admin-feedback'
 import { AccountBillingDialog } from './admin-account-billing'
 import { Channels, Models } from './admin-models'
 import { Audit, Requests } from './admin-logs'
 import { AdminRuntimeSettings } from './admin-runtime-settings'
-import { CopyIcon, PlusIcon } from './openai-icons'
+import { CopyIcon, EditIcon, LinkIcon, PlusIcon, TrashIcon } from './openai-icons'
 import type { Account } from './rpc/clara/v1/accounts_pb'
-import { DataTable, dateLabel, EditDialog, field, Filters, Pager, PanelStatus, TimeRange, timeValue, usePagination, usePanel } from './panels'
+import { DataTable, dateLabel, EditDialog, field, Filters, Pager, PanelStatus, RowActions, TimeRange, timeValue, usePagination, usePanel } from './panels'
+import { PageHeading, SettingRow, SettingsGroup, StatusLabel } from './settings-components'
+import type { SidebarMenuItem } from './sidebar-menu'
 import { Dialog, formatBytes } from './workspace'
 
-const panels={accounts:Accounts,channels:Channels,models:Models,requests:Requests,feedback:AdminFeedback,audit:Audit,settings:AdminRuntimeSettings,diagnostics:Diagnostics}
+const panels={accounts:Accounts,channels:Channels,models:Models,requests:Requests,feedback:AdminFeedback,audit:Audit,diagnostics:Diagnostics}
 
 export function AdminPage({section,currentAccount,onAccount}: {section:AdminSection;currentAccount:string;onAccount:(account:Account)=>void}) {
-  const title=adminNav.find(([key])=>key===section)?.[1]
+  const title=adminNav.find(([key])=>key===section)![1]
   const heading=useRef<HTMLHeadingElement>(null)
-  const Panel=panels[section]
   useEffect(()=>{heading.current?.focus({preventScroll:true})},[section])
-  return <section className="page-content settings-content admin-content">
-    <h1 ref={heading} tabIndex={-1}>{title}</h1>
-    <Panel key={section} currentAccount={currentAccount} onAccount={onAccount} />
+  const renderHeading: AdminHeading = actions => <PageHeading title={title} headingRef={heading} actions={actions} />
+  if (section === 'settings') return <section className="page-content settings-content admin-content admin-compact-content admin-runtime-content">
+    {renderHeading()}
+    <AdminRuntimeSettings />
+  </section>
+
+  const Panel=panels[section]
+  return <section className={'page-content settings-content admin-content' + (section === 'diagnostics' ? ' admin-compact-content' : '')}>
+    <Panel key={section} currentAccount={currentAccount} onAccount={onAccount} heading={renderHeading} />
   </section>
 }
 
-function Accounts({currentAccount,onAccount}: {currentAccount:string;onAccount:(account:Account)=>void}) {
+function Accounts({currentAccount,onAccount,heading}: {currentAccount:string;onAccount:(account:Account)=>void;heading:AdminHeading}) {
   const [filter,setFilter]=useState({search:'',role:'',status:'',oldestFirst:false,from:0n,until:0n})
   const [version,setVersion]=useState(0)
   const page=usePagination('')
@@ -60,32 +69,46 @@ function Accounts({currentAccount,onAccount}: {currentAccount:string;onAccount:(
     finally {setCopying(false)}
   }
   return <>
-    <div className="panel-actions"><button className="primary" onClick={()=>setEdit('new')}><PlusIcon />新建账号</button>
-      <button className="chip" onClick={()=>void panel.refresh()}>刷新</button></div>
-    <Filters apply={data=>{
+    {heading(<>
+      <AdminRefreshButton refresh={() => void panel.refresh()} />
+      <button type="button" className="primary" onClick={() => setEdit('new')}><PlusIcon aria-hidden="true" />新建账号</button>
+    </>)}
+    <Filters variant="workspace" advanced={<>
+      <label>创建顺序<select name="sort"><option value="desc">最新优先</option><option value="asc">最早优先</option></select></label>
+      <TimeRange labelPrefix="创建" />
+    </>} apply={data=>{
       setFilter({search:field(data,'search'),role:field(data,'role'),status:field(data,'status'),
         oldestFirst:field(data,'sort')==='asc',from:timeValue(data,'from'),until:timeValue(data,'until')})
       page.reset()
       setVersion(value=>value+1)
     }}>
-      <label>搜索账号<input name="search" placeholder="显示名称、邮箱或账号 ID" /></label>
+      <label>搜索账号<input type="search" name="search" placeholder="显示名称、邮箱或账号 ID" /></label>
       <label>角色<select name="role"><option value="">全部</option><option value="admin">管理员</option><option value="member">普通账号</option></select></label>
       <label>状态<select name="status"><option value="">全部</option><option value="enabled">已启用</option><option value="disabled">已停用</option></select></label>
-      <label>创建顺序<select name="sort"><option value="desc">最新优先</option><option value="asc">最早优先</option></select></label>
-      <TimeRange />
     </Filters>
     <PanelStatus {...panel} />
-    {panel.data && <DataTable columns={['账号','角色','状态','创建时间','操作']} rows={panel.data.accounts.map(account=>({id:account.id,cells:[
-      <span><span>{account.displayName||account.email}</span><small>{account.displayName?account.email:account.id}</small></span>,
-      account.admin?'管理员':'普通账号',account.disabled?'已停用':'已启用',dateLabel(account.createdAt),
-      <div className="panel-actions">
-        <button className="chip" onClick={()=>setEdit(account)}>编辑</button>
-        <button className="chip" onClick={()=>setBilling(account)}>订阅与余额</button>
-        <button className="chip" disabled={account.disabled || issuing} onClick={()=>void createLink(account)}>登录链接</button>
-        {account.id!==currentAccount && <button className="chip danger" onClick={()=>setRemove(account)}>删除</button>}
-      </div>,
-    ]}))} />}
-    <Pager previous={page.previous} next={panel.data?.nextCursor?()=>page.next(panel.data!.nextCursor):undefined} />
+    {panel.data && <DataTable variant="workspace" label="账号列表" columns={['账号','角色','状态','创建时间','操作']}
+      rows={panel.data.accounts.map(account => {
+        const name = account.displayName || account.email
+        const actions: SidebarMenuItem[] = [
+          {id: 'edit', label: '编辑', icon: <EditIcon aria-hidden="true" />, action: () => setEdit(account)},
+          {id: 'billing', label: '订阅与余额', action: () => setBilling(account)},
+          {id: 'link', label: '登录链接', icon: <LinkIcon aria-hidden="true" />, disabled: account.disabled || issuing,
+            action: () => void createLink(account)},
+        ]
+        if (account.id !== currentAccount) actions.push({
+          id: 'delete', label: '删除', icon: <TrashIcon aria-hidden="true" />, danger: true, separated: true,
+          action: () => setRemove(account),
+        })
+        return {id: account.id, cells: [
+          <AdminEntityButton label={name} detail={account.displayName ? account.email : account.id} onClick={() => setEdit(account)} />,
+          <StatusLabel>{account.admin ? '管理员' : '普通账号'}</StatusLabel>,
+          <StatusLabel tone={account.disabled ? 'warning' : 'success'}>{account.disabled ? '已停用' : '已启用'}</StatusLabel>,
+          dateLabel(account.createdAt),
+          <RowActions label={`${name}的操作`} items={actions} />,
+        ]}
+      })} />}
+    <Pager variant="workspace" previous={page.previous} next={panel.data?.nextCursor?()=>page.next(panel.data!.nextCursor):undefined} />
     {billing && <AccountBillingDialog accountId={billing.id} label={billing.displayName || billing.email} close={()=>setBilling(undefined)} />}
     {edit && <EditDialog title={edit==='new'?'新建账号':'编辑账号'} close={()=>setEdit(undefined)} save={async data=>{
       const email=field(data,'email'), password=String(data.get('password')??'')
@@ -95,18 +118,24 @@ function Accounts({currentAccount,onAccount}: {currentAccount:string;onAccount:(
       if (result.account?.id===currentAccount) onAccount(result.account)
       await panel.refresh()
     }}>
-      <label>账号邮箱<input name="email" type="email" required defaultValue={edit==='new'?'':edit.email} /></label>
-      <label>{edit==='new'?'初始密码':'新密码（可选）'}<input name="password" type="password" required={edit==='new'} minLength={10} autoComplete="new-password" /></label>
-      {edit!=='new' && <>
-        <label>显示名称<input name="displayName" defaultValue={edit.displayName} /></label>
+      <SettingsGroup className="admin-form-group" headingLevel="h3" title={edit === 'new' ? undefined : '账号资料'}>
+        <label>账号邮箱<input name="email" type="email" required defaultValue={edit==='new'?'':edit.email} /></label>
+        {edit !== 'new' && <label>显示名称<input name="displayName" defaultValue={edit.displayName} /></label>}
+        <label>{edit==='new'?'初始密码':'新密码（可选）'}<input name="password" type="password" required={edit==='new'} minLength={10} autoComplete="new-password" /></label>
+      </SettingsGroup>
+      {edit !== 'new' && <SettingsGroup className="admin-form-group" title="账号访问" headingLevel="h3">
         <Switch label="管理员权限" name="admin" defaultChecked={edit.admin} />
         <Switch label="启用账号" name="enabled" defaultChecked={!edit.disabled} />
-      </>}
+      </SettingsGroup>}
     </EditDialog>}
-    {remove && <EditDialog title="删除账号" close={()=>setRemove(undefined)} submit="确认删除" save={async()=>{
-      await api.deleteAccount({id:remove.id})
-      await panel.refresh()
-    }}><p>永久删除 {remove.email} 及其会话、文件索引和设备配置？</p></EditDialog>}
+    {remove && <ConfirmAction close={() => setRemove(undefined)} action={{
+      title: '删除账号', label: '删除账号', danger: true,
+      description: <p>永久删除 {remove.email} 及其会话、文件索引和设备配置？</p>,
+      run: async () => {
+        await api.deleteAccount({id: remove.id})
+        await panel.refresh()
+      },
+    }} />}
     {link && <Dialog title="一次性登录链接" close={()=>setLink(undefined)}>
       <div className="work-form"><p>有效至 {dateLabel(link.expires)}。打开后将以目标账号身份登录。</p>
         <input aria-label="登录链接" value={link.url} readOnly onFocus={event=>event.currentTarget.select()} />
@@ -117,17 +146,17 @@ function Accounts({currentAccount,onAccount}: {currentAccount:string;onAccount:(
   </>
 }
 
-function Diagnostics() {
+function Diagnostics({heading}: {heading: AdminHeading}) {
   const panel=usePanel(signal=>api.getDiagnostics({}, {signal}))
   return <>
-    <div className="panel-actions"><button className="chip" onClick={()=>void panel.refresh()}>刷新</button></div>
+    {heading(<AdminRefreshButton refresh={() => void panel.refresh()} />)}
     <PanelStatus {...panel} />
-    {panel.data && <div className="setting-group">
-      <div className="setting-row"><span>SQLite 账号数</span><strong>{String(panel.data.accounts)}</strong></div>
-      <div className="setting-row"><span>排队任务</span><strong>{String(panel.data.queued)}</strong></div>
-      <div className="setting-row"><span>运行中任务</span><strong>{String(panel.data.running)}</strong></div>
-      <div className="setting-row"><span>Blob 对象</span><strong>{String(panel.data.blobs)}</strong></div>
-      <div className="setting-row"><span>Blob 存储</span><strong>{formatBytes(panel.data.blobBytes)}</strong></div>
-    </div>}
+    {panel.data && <SettingsGroup>
+      <SettingRow label="SQLite 账号数"><strong>{String(panel.data.accounts)}</strong></SettingRow>
+      <SettingRow label="排队任务"><strong>{String(panel.data.queued)}</strong></SettingRow>
+      <SettingRow label="运行中任务"><strong>{String(panel.data.running)}</strong></SettingRow>
+      <SettingRow label="Blob 对象"><strong>{String(panel.data.blobs)}</strong></SettingRow>
+      <SettingRow label="Blob 存储"><strong>{formatBytes(panel.data.blobBytes)}</strong></SettingRow>
+    </SettingsGroup>}
   </>
 }

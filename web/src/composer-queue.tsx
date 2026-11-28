@@ -5,6 +5,7 @@ import { ClaraReceipt } from './clara-chat-status'
 import type { ReceiptText } from './clara-receipts'
 import { usePersonalAgentName } from './personal-agent-name'
 import { usePreferences } from './preferences'
+import { SettingRow, SettingsGroup } from './settings-components'
 import { TooltipButton } from './tooltip'
 
 export function ComposerQueue({queue, busy, schedulingBlocked, withdrawalBlocked, action, report, receipt}: {
@@ -66,10 +67,13 @@ export function ComposerQueue({queue, busy, schedulingBlocked, withdrawalBlocked
 
 export function ComposerSettings({report}: {report: (reason: unknown) => void}) {
   const {composer, setComposer, composerSaving, ready} = usePreferences()
-  return <><h2>编辑器</h2><div className="setting-group"><div className="setting-row">
-    <span>后续消息处理方式<small>按 Alt+Enter 或按住 Alt 点击发送，可切换本条消息的处理方式。</small></span>
-    <div className="segments" role="group" aria-label="后续消息处理方式">
-      {([['queue','排队'],['steer','引导']] as const).map(([mode,label]) => <button type="button" key={mode} aria-pressed={composer.followupMode === mode} disabled={!ready || composerSaving} onClick={() => void setComposer(mode).catch(report)}>{label}</button>)}
-    </div>
-  </div></div></>
+  return <SettingsGroup title="编辑器">
+    <SettingRow label="后续消息处理方式" description="按 Alt+Enter 或按住 Alt 点击发送，可切换本条消息的处理方式。">
+      <div className="segments" role="group" aria-label="后续消息处理方式">
+        {([['queue', '排队'], ['steer', '引导']] as const).map(([mode, label]) => <button type="button" key={mode}
+          aria-pressed={composer.followupMode === mode} disabled={!ready || composerSaving}
+          onClick={() => void setComposer(mode).catch(report)}>{label}</button>)}
+      </div>
+    </SettingRow>
+  </SettingsGroup>
 }

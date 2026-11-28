@@ -136,13 +136,6 @@
 .custom-instructions {
   margin-block-end: 24px;
 }
-.personalization-row strong {
-  font-weight: 500;
-}
-.personalization-row > .chip {
-  flex: none;
-  border-color: transparent;
-}
 .work-dialog.personalization-editor {
   width: min(760px, calc(100% - 28px));
 }

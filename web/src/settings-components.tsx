@@ -1,0 +1,62 @@
+import { useId, useRef, type ReactNode, type Ref } from 'react'
+import './settings-components.css'
+
+export function PageHeading({ title, headingRef, actions }: {
+  title: string; headingRef?: Ref<HTMLHeadingElement>; actions?: ReactNode
+}) {
+  return <header className="settings-page-heading">
+    <h1 ref={headingRef} tabIndex={-1}>{title}</h1>
+    {actions && <div className="settings-page-actions">{actions}</div>}
+  </header>
+}
+
+export function SettingsGroup({ title, actions, children, variant = 'open', className, headingLevel: Heading = 'h2' }: {
+  title?: string; actions?: ReactNode; children: ReactNode; variant?: 'open' | 'card'; className?: string; headingLevel?: 'h2' | 'h3'
+}) {
+  const heading = useId()
+  return <section className={['settings-group', `settings-group-${variant}`, className].filter(Boolean).join(' ')}
+    aria-labelledby={title ? heading : undefined}>
+    {(title || actions) && <header className="settings-group-heading">
+      {title && <Heading id={heading}>{title}</Heading>}
+      {actions && <div className="settings-group-actions">{actions}</div>}
+    </header>}
+    <div className="setting-group settings-group-body">{children}</div>
+  </section>
+}
+
+export function SettingRow({ label, description, children, controlId, className, stacked }: {
+  label: ReactNode; description?: ReactNode; children?: ReactNode; controlId?: string; className?: string; stacked?: boolean
+}) {
+  return <div className={['setting-row', 'settings-row', className].filter(Boolean).join(' ')} data-stacked={stacked || undefined}>
+    <div className="settings-row-text">
+      {controlId ? <label htmlFor={controlId}>{label}</label> : <span>{label}</span>}
+      {description != null && <small>{description}</small>}
+    </div>
+    {children != null && <div className="settings-row-controls">{children}</div>}
+  </div>
+}
+
+export function SettingsTabs({ label, items, value, onChange, id }: {
+  label: string; items: readonly {id: string; label: string}[]; value: string; onChange: (id: string) => void; id: string
+}) {
+  const list = useRef<HTMLDivElement>(null)
+  return <div ref={list} className="settings-tabs" role="tablist" aria-label={label}>
+    {items.map((item, index) => <button key={item.id} type="button" role="tab"
+      id={`${id}-${item.id}-tab`} aria-controls={`${id}-${item.id}-panel`} aria-selected={item.id === value}
+      tabIndex={item.id === value ? 0 : -1} onClick={() => onChange(item.id)} onKeyDown={event => {
+        const destinations = {ArrowLeft: (index - 1 + items.length) % items.length, ArrowRight: (index + 1) % items.length,
+          Home: 0, End: items.length - 1}
+        const target = destinations[event.key as keyof typeof destinations]
+        if (target === undefined) return
+        event.preventDefault()
+        onChange(items[target].id)
+        list.current?.querySelectorAll('button')[target]?.focus()
+      }}>{item.label}</button>)}
+  </div>
+}
+
+export function StatusLabel({ children, tone = 'neutral' }: {
+  children: ReactNode; tone?: 'neutral' | 'success' | 'warning' | 'danger'
+}) {
+  return <span className="settings-status" data-tone={tone}>{children}</span>
+}

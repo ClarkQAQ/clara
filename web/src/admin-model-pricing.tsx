@@ -3,6 +3,7 @@ import { createRuleDraft, defaultPricingTimezone, type PriceDraft, type RuleDraf
 import { AsyncSelect } from './dropdown'
 import { ChipSelect, Switch } from './form-controls'
 import { PlusIcon, TrashIcon } from './openai-icons'
+import { SettingsGroup } from './settings-components'
 import './admin-model-pricing.css'
 
 const timezones = Intl.supportedValuesOf?.('timeZone') ?? []
@@ -68,25 +69,21 @@ export function ModelPriceEditor({ currency, draft, change }: {
   }
 
   return <>
-    <section className="config-section">
-      <div className="config-heading">
-        <div><h3>每百万 token 单价</h3>{currency && <small>全局币种 {currency}</small>}</div>
-        <Switch label="配置单价" checked={draft.enabled} onChange={event => change({ ...draft, enabled: event.target.checked })} />
-      </div>
+    <SettingsGroup className="config-section admin-form-group" title="每百万 token 单价" headingLevel="h3"
+      actions={<Switch label="配置单价" checked={draft.enabled} onChange={event => change({ ...draft, enabled: event.target.checked })} />}>
       {draft.enabled && <>
+        {currency && <small>计价币种 {currency}</small>}
         <label>默认价格名称
           <input value={draft.name} required onChange={event => change({ ...draft, name: event.target.value })} />
         </label>
         <TokenPriceFields prices={draft} change={values => change({ ...draft, ...values })} base />
       </>}
-    </section>
-    {draft.enabled && <section className="config-section">
-      <div className="config-heading">
-        <h3>周期价格</h3>
+    </SettingsGroup>
+    {draft.enabled && <SettingsGroup className="config-section admin-form-group" title="周期价格" headingLevel="h3" actions={
         <button type="button" className="chip" onClick={() => change({ ...draft, rules: [...draft.rules, createRuleDraft()] })}>
-          <PlusIcon />添加时段
+          <PlusIcon aria-hidden="true" />添加时段
         </button>
-      </div>
+    }>
       {draft.rules.length > 0 && <>
         <div className="model-price-timezone">
           <span className="field-label">计价时区</span>
@@ -116,6 +113,6 @@ export function ModelPriceEditor({ currency, draft, change }: {
           <TokenPriceFields prices={rule} change={values => editRule(rule.id, values)} />
         </div>)}
       </>}
-    </section>}
+    </SettingsGroup>}
   </>
 }

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowDown } from 'lucide-react'
 import { api } from './api'
+import { AdminEntityButton, AdminRefreshButton, type AdminHeading } from './admin-components'
+import { ConfirmAction } from './dialog'
 import { useErrorReporter } from './error-provider'
 import { DisplayError, isFormError } from './errors'
 import { ModelPriceEditor } from './admin-model-pricing'
@@ -8,10 +10,11 @@ import { createModelPriceDraft, modelPriceInput } from './admin-model-pricing-va
 import { ChipSelect, RoundedTextarea, Switch } from './form-controls'
 import { AsyncSelect, type LoadOptions } from './dropdown'
 import { CredentialLine, type CredentialDraft } from './credential-line'
-import { ArrowUpIcon, DownloadIcon, PlusIcon, TrashIcon } from './openai-icons'
+import { ArrowUpIcon, ChevronDownIcon, DownloadIcon, EditIcon, PlusIcon, TrashIcon } from './openai-icons'
 import { defaultEffortLabel, effortOrder } from './reasoning'
-import { DataTable, EditDialog, field, message, PanelStatus, usePanel } from './panels'
+import { DataTable, EditDialog, field, message, PanelStatus, RowActions, usePanel } from './panels'
 import type { ManagedModel, ModelCandidate, ModelChannel, RoutingOption } from './rpc/clara/v1/models_pb'
+import { SettingsGroup, StatusLabel } from './settings-components'
 
 const protocols=[['responses','Responses'],['completions','Chat Completions']] as const
 const protocolOptions=protocols.map(([value,label])=>({value,label}))
@@ -36,25 +39,37 @@ function routingOptionLabel(option: RoutingOption) {
 }
 
 
-export function Channels() {
+export function Channels({heading}: {heading: AdminHeading}) {
   const panel=usePanel(signal=>api.listModelChannels({}, {signal}))
   const [edit,setEdit]=useState<ModelChannel|'new'>()
   const [remove,setRemove]=useState<ModelChannel>()
   return <>
-    <div className="panel-actions"><button className="primary" onClick={()=>setEdit('new')}><PlusIcon />新建模型渠道</button>
-      <button className="chip" onClick={()=>void panel.refresh()}>刷新</button></div>
+    {heading(<>
+      <AdminRefreshButton refresh={() => void panel.refresh()} />
+      <button type="button" className="primary" onClick={() => setEdit('new')}><PlusIcon aria-hidden="true" />新建模型渠道</button>
+    </>)}
     <PanelStatus {...panel} />
-    {panel.data && <DataTable columns={['渠道','上游协议','可用模型','密钥','操作']} rows={panel.data.channels.map(channel=>({id:channel.id,cells:[
-      <span>{channel.name}{!channel.enabled && '（停用）'}<small>{channel.endpoint}</small></span>,
+    {panel.data && <DataTable variant="workspace" label="模型渠道列表" columns={['渠道','状态','上游协议','可用模型','密钥','操作']}
+      rows={panel.data.channels.map(channel=>({id:channel.id,cells:[
+      <AdminEntityButton label={channel.name} detail={channel.endpoint} onClick={() => setEdit(channel)} />,
+      <StatusLabel tone={channel.enabled ? 'success' : 'warning'}>{channel.enabled ? '已启用' : '已停用'}</StatusLabel>,
       channel.protocols.map(p=>protocols.find(([id])=>id===p)?.[1]??p).join('、'),
       channel.models.join('、'),channel.keys.filter(key=>key.enabled).length,
-      <div className="panel-actions"><button className="chip" onClick={()=>setEdit(channel)}>编辑</button>
-        <button className="chip danger" onClick={()=>setRemove(channel)}>删除</button></div>,
+      <RowActions label={`${channel.name}的操作`} items={[
+        {id: 'edit', label: '编辑', icon: <EditIcon aria-hidden="true" />, action: () => setEdit(channel)},
+        {id: 'delete', label: '删除', icon: <TrashIcon aria-hidden="true" />, danger: true, separated: true,
+          action: () => setRemove(channel)},
+      ]} />,
     ]}))} />}
     {edit && <ChannelEditor value={edit==='new'?undefined:edit} close={()=>setEdit(undefined)} refresh={panel.refresh} />}
-    {remove && <EditDialog title="删除模型渠道" close={()=>setRemove(undefined)} submit="确认删除" save={async()=>{
-      await api.deleteModelChannel({id:remove.id});await panel.refresh()
-    }}><p>删除 {remove.name}？请先从模型候选列表移除对该渠道的引用。</p></EditDialog>}
+    {remove && <ConfirmAction close={() => setRemove(undefined)} action={{
+      title: '删除模型渠道', label: '删除渠道', danger: true,
+      description: <p>删除 {remove.name}？请先从模型候选列表移除对该渠道的引用。</p>,
+      run: async () => {
+        await api.deleteModelChannel({id: remove.id})
+        await panel.refresh()
+      },
+    }} />}
   </>
 }
 
@@ -109,48 +124,49 @@ function ChannelEditor({value,close,refresh}: {value?:ModelChannel;close:()=>voi
     await api.putModelChannel({channel:draft(data)})
     await refresh()
   }}>
-    <section className="config-section">
-      <div className="config-heading"><h3>连接</h3><Switch label="启用渠道" name="enabled" defaultChecked={value?.enabled??true} /></div>
+    <SettingsGroup className="config-section admin-form-group" title="连接" headingLevel="h3"
+      actions={<Switch label="启用渠道" name="enabled" defaultChecked={value?.enabled??true} />}>
       <div className="config-grid">
         <label>渠道名称<input name="name" required maxLength={120} defaultValue={value?.name} /></label>
         <label>上游 API 地址<input name="endpoint" type="url" required defaultValue={value?.endpoint} placeholder="https://upstream.example/v1"
           onChange={()=>{pending.current?.abort();setLoading(false);setCatalog(undefined);setCatalogError('')}} /></label>
       </div>
       <ChipSelect label="上游协议" options={protocolOptions} value={selectedProtocols} change={setProtocols} />
-    </section>
-    <section className="config-section">
-      <div className="config-heading"><h3>密钥（{keys.length}）</h3>
-        <button type="button" className="icon" title="添加密钥" aria-label="添加密钥"
-          onClick={()=>setKeys(items=>[...items,{id:'',name:'',stored:false,hasSecret:false,enabled:true,row:rowID()}])}><PlusIcon /></button></div>
+    </SettingsGroup>
+    <SettingsGroup className="config-section admin-form-group" title={`密钥（${keys.length}）`} headingLevel="h3" actions={
+      <button type="button" className="icon" title="添加密钥" aria-label="添加密钥"
+        onClick={()=>setKeys(items=>[...items,{id:'',name:'',stored:false,hasSecret:false,enabled:true,row:rowID()}])}><PlusIcon /></button>
+    }>
       {keys.map(key=><CredentialLine key={key.row} kind="密钥" draft={key}
         reveal={value && key.hasSecret?async signal=>(await api.revealModelChannelValue({
           channelId:value.id,field:{case:'keyId',value:key.id},
         },{signal})).value:undefined}
         change={next=>setKeys(items=>items.map(item=>item.row===key.row?{...item,...next}:item))}
         remove={()=>setKeys(items=>items.filter(item=>item.row!==key.row))} />)}
-    </section>
+    </SettingsGroup>
     <details className="config-section config-advanced" open={headers.length>0 || !!value?.hasParameters || undefined}>
-      <summary>自定义 Header 与参数</summary>
-      <div className="config-heading"><small>自定义 Header 最后应用，可覆盖默认鉴权。</small>
-        <button type="button" className="icon" title="添加 Header" aria-label="添加 Header"
-          onClick={()=>setHeaders(items=>[...items,{original:'',name:'',stored:false,row:rowID()}])}><PlusIcon /></button></div>
+      <summary><ChevronDownIcon aria-hidden="true" />自定义 Header 与参数</summary>
+      <div className="config-heading">
+        <button type="button" className="chip"
+          onClick={()=>setHeaders(items=>[...items,{original:'',name:'',stored:false,row:rowID()}])}><PlusIcon aria-hidden="true" />添加 Header</button>
+      </div>
       {headers.map(header=><CredentialLine key={header.row} kind="Header" draft={header} lockedName={header.stored}
         reveal={value && header.stored?async signal=>(await api.revealModelChannelValue({
           channelId:value.id,field:{case:'headerName',value:header.original},
         },{signal})).value:undefined}
         change={next=>setHeaders(items=>items.map(item=>item.row===header.row?{...item,...next}:item))}
         remove={()=>setHeaders(items=>items.filter(item=>item.row!==header.row))} />)}
-      {value?.hasParameters && <Switch label="替换已存参数（留空清除）" checked={parameters} onChange={e=>setParameters(e.target.checked)} />}
+      {value?.hasParameters && <Switch label="替换已存参数" checked={parameters} onChange={e=>setParameters(e.target.checked)} />}
       {parameters && <label>自定义 JSON 参数<RoundedTextarea name="parameters" rows={3} spellCheck={false} placeholder={'{"temperature": 0.7}'} /></label>}
     </details>
-    <section className="config-section">
-      <div className="config-heading"><h3>可用模型</h3>
-        <button type="button" className="chip" disabled={loading} onClick={event=>void discover(event.currentTarget.form)}><DownloadIcon />{loading?'正在拉取…':'拉取模型'}</button></div>
+    <SettingsGroup className="config-section admin-form-group" title="可用模型" headingLevel="h3" actions={
+      <button type="button" className="chip" disabled={loading} onClick={event=>void discover(event.currentTarget.form)}><DownloadIcon aria-hidden="true" />{loading?'正在拉取…':'拉取模型'}</button>
+    }>
       {catalogError && <p className="error" role="alert">{catalogError}</p>}
       <ChipSelect label="可用上游模型" value={models} change={setModels} placeholder="搜索模型或输入模型 ID" allowCustom
         total={catalog?.total} sourceKey={JSON.stringify([catalog?.id,models])}
         load={catalog?routingOptions('discovery',catalog.id,models):undefined} />
-    </section>
+    </SettingsGroup>
   </EditDialog>
 }
 
@@ -175,29 +191,40 @@ function ActiveUpstream({model,refresh}: {model:ManagedModel;refresh:()=>Promise
   </div>
 }
 
-export function Models() {
+export function Models({heading}: {heading: AdminHeading}) {
   const panel=usePanel(signal=>api.listManagedModels({}, {signal}))
   const [edit,setEdit]=useState<ManagedModel|'new'>()
   const [remove,setRemove]=useState<ManagedModel>()
   return <>
-    <div className="panel-actions"><button className="primary" onClick={()=>setEdit('new')}><PlusIcon />新建模型</button>
-      <button className="chip" onClick={()=>void panel.refresh()}>刷新</button></div>
+    {heading(<>
+      <AdminRefreshButton refresh={() => void panel.refresh()} />
+      <button type="button" className="primary" onClick={() => setEdit('new')}><PlusIcon aria-hidden="true" />新建模型</button>
+    </>)}
     <PanelStatus {...panel} />
-    {panel.data && <DataTable columns={['模型','可见性','当前上游','切换方式','价格','操作']} rows={panel.data.models.map(model=>{
+    {panel.data && <DataTable variant="workspace" label="模型列表" columns={['模型','可见性','当前上游','切换方式','价格','操作']} rows={panel.data.models.map(model=>{
       const cycleCount = model.price?.weeklySchedule?.rules.length ?? 0
+      const name = model.displayName || model.id
       return {id:model.id,cells:[
-        <span>{model.displayName||model.id}<small>{model.id}</small></span>,
-        [model.apiEnabled?'API':'',model.internalEnabled?'应用内':''].filter(Boolean).join('、')||'隐藏',
+        <AdminEntityButton label={name} detail={name === model.id ? undefined : model.id} onClick={() => setEdit(model)} />,
+        <StatusLabel>{[model.apiEnabled ? 'API' : '', model.internalEnabled ? '应用内' : ''].filter(Boolean).join('、') || '隐藏'}</StatusLabel>,
         <ActiveUpstream model={model} refresh={panel.refresh} />,model.automatic?'故障自动切换':'手动',
         model.price?<span>{model.price.name || '默认价格'}<small>{model.price.input} / {model.price.output} 每百万输入 / 输出 token{model.price.currency?' · '+model.price.currency:''}{cycleCount > 0 && ` · ${cycleCount} 个时段`}</small></span>:'—',
-        <div className="panel-actions"><button className="chip" onClick={()=>setEdit(model)}>编辑</button>
-          <button className="chip danger" onClick={()=>setRemove(model)}>删除</button></div>,
+        <RowActions label={`${name}的操作`} items={[
+          {id: 'edit', label: '编辑', icon: <EditIcon aria-hidden="true" />, action: () => setEdit(model)},
+          {id: 'delete', label: '删除', icon: <TrashIcon aria-hidden="true" />, danger: true, separated: true,
+            action: () => setRemove(model)},
+        ]} />,
       ]}
     })} />}
     {edit && <ModelEditor value={edit==='new'?undefined:edit} currency={panel.data?.billingCurrency??''} close={()=>setEdit(undefined)} refresh={panel.refresh} />}
-    {remove && <EditDialog title="删除模型" close={()=>setRemove(undefined)} submit="确认删除" save={async()=>{
-      await api.deleteManagedModel({id:remove.id});await panel.refresh()
-    }}><p>删除 {remove.displayName||remove.id}？引用此模型的客户端需要重新选择。</p></EditDialog>}
+    {remove && <ConfirmAction close={() => setRemove(undefined)} action={{
+      title: '删除模型', label: '删除模型', danger: true,
+      description: <p>删除 {remove.displayName || remove.id}？引用此模型的客户端需要重新选择。</p>,
+      run: async () => {
+        await api.deleteManagedModel({id: remove.id})
+        await panel.refresh()
+      },
+    }} />}
   </>
 }
 
@@ -243,8 +270,7 @@ function ModelEditor({value,currency,close,refresh}: {value?:ManagedModel;curren
     }})
     await refresh()
   }}>
-    <section className="config-section">
-      <div className="config-heading"><h3>基本信息</h3></div>
+    <SettingsGroup className="config-section admin-form-group" title="基本信息" headingLevel="h3">
       <div className="config-grid">
         <label>模型 API ID<input name="id" defaultValue={value?.id} readOnly={!!value} maxLength={120} required /></label>
         <label>显示名称<input name="displayName" defaultValue={value?.displayName} maxLength={120} /></label>
@@ -256,10 +282,9 @@ function ModelEditor({value,currency,close,refresh}: {value?:ManagedModel;curren
         <Switch label="在应用内可用" name="internal" defaultChecked={value?.internalEnabled??true} />
       </div>
       <ChipSelect label="输入模态" options={modalityOptions} value={modalities} change={setModalities} />
-    </section>
-    <section className="config-section">
-      <div className="config-heading"><h3>推理强度</h3>
-        <Switch label="启用推理强度" checked={reasoning} onChange={event=>setReasoning(event.target.checked)} /></div>
+    </SettingsGroup>
+    <SettingsGroup className="config-section admin-form-group" title="推理强度" headingLevel="h3"
+      actions={<Switch label="启用推理强度" checked={reasoning} onChange={event=>setReasoning(event.target.checked)} />}>
       {reasoning && <>
         {levels.length>0 && <div className="reasoning-mapping mapping-labels"><span>固定档位</span><span>显示名称</span></div>}
         {levels.map(item=><div className="reasoning-mapping" key={item.row}>
@@ -275,9 +300,8 @@ function ModelEditor({value,currency,close,refresh}: {value?:ManagedModel;curren
         </div>)}
         <button type="button" className="chip" disabled={!available.length} onClick={addLevel}><PlusIcon />添加档位</button>
       </>}
-    </section>
-    <section className="config-section">
-      <div className="config-heading"><h3>候选上游</h3></div>
+    </SettingsGroup>
+    <SettingsGroup className="config-section admin-form-group" title="候选上游" headingLevel="h3">
       <label>切换方式<select name="mode" defaultValue={value?.automatic?'automatic':'manual'}><option value="manual">手动固定</option><option value="automatic">故障自动切换</option></select></label>
       <div className="upstream-candidates">
         {candidates.map((item,index)=><div className="upstream-candidate" key={item.row}>
@@ -300,7 +324,7 @@ function ModelEditor({value,currency,close,refresh}: {value?:ManagedModel;curren
           </div>)}
         <button type="button" className="chip" onClick={()=>setCandidates(items=>[...items,{row:rowID(),channelId:'',channelName:'',upstreamModel:'',keyId:'',keyName:''}])}><PlusIcon />添加候选</button>
       </div>
-    </section>
+    </SettingsGroup>
     <ModelPriceEditor currency={currency} draft={pricing} change={setPricing} />
   </EditDialog>
 }
