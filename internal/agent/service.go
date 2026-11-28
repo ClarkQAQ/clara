@@ -28,8 +28,10 @@ import (
 	"clara-cloud/internal/apperror"
 	"clara-cloud/internal/blob"
 	"clara-cloud/internal/calendar"
+	"clara-cloud/internal/channel/wire"
 	"clara-cloud/internal/db/entstore"
 	"clara-cloud/internal/device"
+	"clara-cloud/internal/id"
 	"clara-cloud/internal/knowledge"
 	"clara-cloud/internal/logging"
 	"clara-cloud/internal/relay"
@@ -37,7 +39,6 @@ import (
 	"clara-cloud/internal/secret"
 	"clara-cloud/internal/speech"
 	"clara-code/pkg/model"
-	"clara-code/pkg/util/id"
 	entsql "entgo.io/ent/dialect/sql"
 )
 
@@ -61,6 +62,8 @@ type Service struct {
 	ResolveModel         func(context.Context, string, string, string) (model.LanguageModel, error)
 	SelectModel          func(context.Context, *ent.Tx, string, string) (string, error)
 	ListModels           func(context.Context) ([]relay.Model, string, error)
+	ChannelTyping        func(context.Context, string, string)
+	AwaitChannelDelivery func(context.Context, string, string, string) string
 	QuotaConcurrentTurns int
 	runningConversations map[string]bool
 	Speech               *speech.Client
@@ -508,7 +511,7 @@ func (s *Service) Send(ctx context.Context, account, conversation, text, reply, 
 			return "", ErrInvalid
 		}
 	}
-	return s.send(ctx, account, conversation, text, reply, request, role, "", "", nil, nil, false, nil)
+	return s.send(ctx, account, conversation, text, reply, request, role, "", "", nil, nil, nil, false, nil, nil)
 }
 
 type ModelSelection struct {
@@ -523,11 +526,11 @@ type MessageAttachment struct {
 	LegacyPath string `json:"legacy_path,omitempty"`
 }
 
-func (s *Service) SendChannel(ctx context.Context, account, conversation, text, request, binding, replyKey string, version []byte, files []MessageAttachment) (string, error) {
-	return s.send(ctx, account, conversation, text, "", request, "channel", binding, replyKey, version, files, false, nil)
+func (s *Service) SendChannel(ctx context.Context, account, conversation, text, request, binding, replyKey string, version []byte, files []MessageAttachment, source *wire.InboundSource, metadata *wire.InboundMetadata) (string, error) {
+	return s.send(ctx, account, conversation, text, "", request, "channel", binding, replyKey, version, files, source, false, nil, metadata)
 }
 
-func (s *Service) send(ctx context.Context, account, conversation, text, reply, request, role, binding, replyKey string, version []byte, files []MessageAttachment, approve bool, selection *ModelSelection) (string, error) {
+func (s *Service) send(ctx context.Context, account, conversation, text, reply, request, role, binding, replyKey string, version []byte, files []MessageAttachment, source *wire.InboundSource, approve bool, selection *ModelSelection, metadata *wire.InboundMetadata) (string, error) {
 	text = strings.TrimSpace(text)
 	if (text == "" && len(files) == 0) || len(text) > 65536 || len(request) > 100 {
 		return "", ErrInvalid
@@ -536,10 +539,7 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 		request = id.New("msg")
 	}
 	// A client idempotency key is scoped to this conversation and sender.
-	messageID := conversation + ":" + role + ":" + request
-	if approve {
-		messageID = approvalMessageID(conversation, reply)
-	}
+	messageID, legacyID := inputMessageKeys(conversation, role, request, reply, approve)
 	var turn string
 	err := s.DB.Write(ctx, func(tx *ent.Tx) error {
 		if _, err := s.DB.LockAccount(ctx, tx, account); err != nil {
@@ -564,13 +564,13 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 		if value.Archived && !approve {
 			return ErrArchived
 		}
-		existing, err := tx.Message.Query().Where(message.KeyEQ(messageID)).Only(ctx)
+		existing, err := tx.Message.Query().Where(message.ConversationIDEQ(conversation), message.KeyIn(messageID, legacyID)).Only(ctx)
 		if err == nil {
 			previous, err := messageBatchFiles(ctx, tx.Client(), conversation, existing)
 			if err != nil {
 				return err
 			}
-			if (!approve && existing.Body != text) || existing.ReplyTo != reply || !sameInputFiles(previous[messageID], files) {
+			if (!approve && existing.Body != text) || existing.ReplyTo != reply || !sameInputFiles(previous[existing.Key], files) {
 				return ErrInvalid
 			}
 			turn = existing.TurnID
@@ -697,6 +697,9 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 		createdAt := now()
 		create := tx.Message.Create().SetKey(messageID).SetConversationID(conversation).SetTurnID(turn).
 			SetRole(role).SetReplyTo(reply).SetKnowledgeContext(encodeKnowledgeContext(knowledgeContext)).SetCreatedAt(createdAt)
+		if source != nil {
+			create.SetChannelSource(source)
+		}
 		incoming, err := createMessageBatch(ctx, tx, create, text, captured)
 		if err != nil {
 			return err
@@ -744,7 +747,11 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 			if err := tx.Message.Update().Where(messageBatchRows(messageID)).SetChannelID(binding).SetChannelLabel(string(channel.Platform) + " · " + channel.Peer).Exec(ctx); err != nil {
 				return err
 			}
-			if err := tx.ChannelInput.Create().SetMessageID(incoming.ID).SetBindingID(binding).SetReplyKey(replyKey).Exec(ctx); err != nil {
+			input := tx.ChannelInput.Create().SetMessageID(incoming.ID).SetBindingID(binding).SetReplyKey(replyKey)
+			if metadata != nil {
+				input.SetMetadata(metadata)
+			}
+			if err := input.Exec(ctx); err != nil {
 				return err
 			}
 		}

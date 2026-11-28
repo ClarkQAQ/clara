@@ -35,12 +35,13 @@ const (
 var truncatedSourceNotice = prompts.MustRender("truncated-source", nil)
 
 type requestPrompt struct {
-	base            string
-	fragments       []prompt.Fragment
-	live            []prompt.Fragment
-	tools           []tool.Tool
-	startCompaction func(context.Context) error
-	memory          []memoryChange
+	base              string
+	fragments         []prompt.Fragment
+	live              []prompt.Fragment
+	tools             []tool.Tool
+	startCompaction   func(context.Context) error
+	memory            []memoryChange
+	messageReferences func(context.Context, []model.Message) (modelMessageReferences, error)
 }
 
 type contextCompactionModel struct {
@@ -177,6 +178,9 @@ func (s *Service) modelPrompt(ctx context.Context, j job, role agentRole, cwd st
 		result.base += "\n\n" + identity
 	}
 	result.live = live
+	result.messageReferences = func(ctx context.Context, history []model.Message) (modelMessageReferences, error) {
+		return s.modelMessageReferences(ctx, j, history)
+	}
 	return result, nil
 }
 
@@ -439,12 +443,23 @@ func (p requestPrompt) prepare(ctx context.Context, language model.LanguageModel
 	if err != nil {
 		return core.PrepareStepResult{}, err
 	}
+	var refs modelMessageReferences
+	if p.messageReferences != nil {
+		refs, err = p.messageReferences(ctx, history)
+		if err != nil {
+			return core.PrepareStepResult{}, err
+		}
+	}
+	request = refs.project(request)
 	compact := modelCompactor(language)
 	compact.Force = forceCompact
 	if p.startCompaction != nil && language != nil {
 		compact.Model = contextCompactionModel{LanguageModel: language, start: p.startCompaction}
 	}
-	compact.Transcript = withoutWindowMemory(next).Prefix
+	compact.Transcript = func(history []model.Message) ([]model.Message, error) {
+		messages, err := withoutWindowMemory(next).Prefix(history)
+		return refs.project(messages), err
+	}
 	compact.Assemble = func([]model.Message) ([]model.Message, error) {
 		return p.withLive(slices.Clone(request)), nil
 	}
@@ -452,8 +467,8 @@ func (p requestPrompt) prepare(ctx context.Context, language model.LanguageModel
 	var compactedWindow prompt.Window
 	compact.AssembleCompacted = func(candidate []model.Message, anchors []int) ([]model.Message, error) {
 		messages, window, err := p.prepareCompactedWindow(candidate, anchors, next)
-		compactedRequest, compactedWindow = messages, window
-		return p.withLive(messages), err
+		compactedRequest, compactedWindow = refs.project(messages), window
+		return p.withLive(compactedRequest), err
 	}
 	compacted, err := compact.Fit(ctx, language, "", history, p.tools)
 	if err != nil {

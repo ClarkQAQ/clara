@@ -2,7 +2,6 @@ package entstore
 
 import (
 	"context"
-	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"sort"
@@ -17,6 +16,7 @@ import (
 	"clara-cloud/ent/message"
 	"clara-cloud/ent/run"
 	"clara-cloud/ent/turninput"
+	"clara-cloud/internal/id"
 )
 
 type AttachmentMigrationReport struct {
@@ -27,7 +27,7 @@ type AttachmentMigrationReport struct {
 }
 
 func MessageAttachmentKey(anchor string, index int) string {
-	return fmt.Sprintf("filemsg:%x", sha256.Sum256(fmt.Appendf(nil, "%s\x00%d", anchor, index)))
+	return id.Derive("msg", "attachment", fmt.Sprintf("%s\x00%d", anchor, index))
 }
 
 func (s *Store) InspectAttachmentMigration(ctx context.Context) (report AttachmentMigrationReport, err error) {
@@ -143,12 +143,19 @@ func cloneAttachmentMessage(ctx context.Context, tx *ent.Tx, row *ent.Message, f
 			SetTurnID(row.TurnID).SetRole(role).SetCreatedAt(row.CreatedAt).
 			SetChannelID(row.ChannelID).SetChannelLabel(row.ChannelLabel).SetDeliveryState(row.DeliveryState).
 			SetSourceAgentID(row.SourceAgentID).SetSourceName(row.SourceName).SetSendKey(sendKey)
+		if row.ChannelSource != nil {
+			create.SetChannelSource(row.ChannelSource)
+		}
 		if len(file) > 0 {
 			create.SetAttachment(file)
 		}
 		return create
 	}
-	root, err := writer(row.Key, row.SendKey, attachment).SetBody(body).SetReplyTo(row.ReplyTo).
+	reference := row.ReferenceSequence
+	if reference == 0 {
+		reference = row.ID
+	}
+	root, err := writer(row.Key, row.SendKey, attachment).SetReferenceSequence(reference).SetBody(body).SetReplyTo(row.ReplyTo).
 		SetKnowledgeReferences(row.KnowledgeReferences).SetKnowledgeContext(row.KnowledgeContext).
 		SetCallback(row.Callback).SetQuestionQuote(row.QuestionQuote).SetDisliked(row.Disliked).
 		SetPlanProposal(row.PlanProposal).SetFeedback(row.Feedback).SetFeedbackRevision(row.FeedbackRevision).Save(ctx)

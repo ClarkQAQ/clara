@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"log/slog"
+	"math"
 	"os"
 	"regexp"
 	"strconv"
@@ -93,14 +94,10 @@ type Env struct {
 	SecretsConfigKey string `env:"SECRETS_CONFIG_KEY" envDefault:""`
 	// TelegramBotToken enables the deployment's shared Telegram bot when set.
 	TelegramBotToken string `env:"TELEGRAM_BOT_TOKEN" envDefault:""`
-	// TelegramAPIBase is the Telegram Bot API endpoint.
-	TelegramAPIBase string `env:"TELEGRAM_API_BASE" envDefault:"https://api.telegram.org"`
-	// WeComBotID is the identifier of the deployment's shared enterprise WeChat AI bot.
-	WeComBotID string `env:"WECOM_BOT_ID" envDefault:""`
-	// WeComSecret is the enterprise WeChat AI bot secret. Set it together with WECOM_BOT_ID.
-	WeComSecret string `env:"WECOM_SECRET" envDefault:""`
-	// WeComSocketURL is the enterprise WeChat AI bot WebSocket endpoint.
-	WeComSocketURL string `env:"WECOM_SOCKET_URL" envDefault:"wss://openws.work.weixin.qq.com"`
+	// TelegramAPIID is the MTProto application ID from my.telegram.org.
+	TelegramAPIID int `env:"TELEGRAM_API_ID" envDefault:"0"`
+	// TelegramAPIHash is the MTProto application hash from my.telegram.org.
+	TelegramAPIHash string `env:"TELEGRAM_API_HASH" envDefault:""`
 	// WeChatAPIBase overrides the WeChat iLink endpoint.
 	WeChatAPIBase string `env:"WECHAT_API_BASE" envDefault:""`
 	// WeChatCDNBase overrides the iLink CDN endpoint.
@@ -161,7 +158,7 @@ func Load() (Env, error) {
 	if cfg.BlobGrace <= 0 {
 		return Env{}, errors.New("BLOB_GRACE must be positive")
 	}
-	if err := cfg.validateChannelBots(); err != nil {
+	if err := cfg.validateTelegram(); err != nil {
 		return Env{}, err
 	}
 	return cfg, nil
@@ -169,22 +166,25 @@ func Load() (Env, error) {
 
 var telegramBotToken = regexp.MustCompile(`^([0-9]+):[A-Za-z0-9_-]{20,}$`)
 
-func (e *Env) validateChannelBots() error {
+func (e *Env) validateTelegram() error {
 	e.TelegramBotToken = strings.TrimSpace(e.TelegramBotToken)
-	e.WeComBotID = strings.TrimSpace(e.WeComBotID)
-	e.WeComSecret = strings.TrimSpace(e.WeComSecret)
-	if (e.WeComBotID == "") != (e.WeComSecret == "") {
-		return errors.New("WECOM_BOT_ID and WECOM_SECRET must be set together")
+	e.TelegramAPIHash = strings.TrimSpace(e.TelegramAPIHash)
+	if e.TelegramBotToken == "" {
+		return nil
 	}
-	if e.TelegramBotToken != "" {
-		match := telegramBotToken.FindStringSubmatch(e.TelegramBotToken)
-		if match == nil {
-			return errors.New("TELEGRAM_BOT_TOKEN must be a Telegram Bot API token")
-		}
-		id, err := strconv.ParseInt(match[1], 10, 64)
-		if err != nil || id < 1 {
-			return errors.New("TELEGRAM_BOT_TOKEN must contain a valid bot ID")
-		}
+	match := telegramBotToken.FindStringSubmatch(e.TelegramBotToken)
+	if match == nil {
+		return errors.New("TELEGRAM_BOT_TOKEN must be a Telegram bot token")
+	}
+	id, err := strconv.ParseInt(match[1], 10, 64)
+	if err != nil || id < 1 {
+		return errors.New("TELEGRAM_BOT_TOKEN must contain a valid bot ID")
+	}
+	if e.TelegramAPIID < 1 || e.TelegramAPIID > math.MaxInt32 {
+		return errors.New("TELEGRAM_API_ID must be a positive 32-bit integer")
+	}
+	if e.TelegramAPIHash == "" {
+		return errors.New("TELEGRAM_API_HASH is required when Telegram is enabled")
 	}
 	return nil
 }

@@ -36,8 +36,9 @@ const (
 )
 
 type imageInput struct {
-	header messageHeader
-	files  []MessageAttachment
+	header    messageHeader
+	reference string
+	files     []MessageAttachment
 }
 
 func (s *Service) deliveredImageInputs(ctx context.Context, j job) ([]imageInput, error) {
@@ -46,7 +47,7 @@ func (s *Service) deliveredImageInputs(ctx context.Context, j job) ([]imageInput
 	err := s.DB.Read(ctx, func(tx *ent.Tx) error {
 		rows, err := tx.Message.Query().Where(message.ConversationIDEQ(j.conversation), message.SendKeyEQ(""),
 			message.HasTurnInputsWith(turninput.TurnIDEQ(j.turn), turninput.DeliveredEQ(true))).
-			Select(message.FieldKey, message.FieldRole, message.FieldAttachment, message.FieldChannelID, message.FieldCreatedAt).
+			Select(message.FieldKey, message.FieldReferenceSequence, message.FieldRole, message.FieldAttachment, message.FieldChannelID, message.FieldChannelLabel, message.FieldChannelSource, message.FieldCreatedAt).
 			Order(message.ByID()).All(ctx)
 		if err != nil {
 			return err
@@ -60,11 +61,11 @@ func (s *Service) deliveredImageInputs(ctx context.Context, j job) ([]imageInput
 			if len(attachments) == 0 {
 				continue
 			}
-			header := messageHeader{id: row.Key, event: row.Role, channel: row.ChannelID, createdAt: row.CreatedAt}
+			header := messageHeader{id: row.Key, event: row.Role, channel: row.ChannelID, channelLabel: row.ChannelLabel, createdAt: row.CreatedAt, source: row.ChannelSource}
 			if j.kind == "ordinary" {
 				header = header.forConversation()
 			}
-			inputs = append(inputs, imageInput{header: header, files: attachments})
+			inputs = append(inputs, imageInput{header: header, reference: messageReference(row), files: attachments})
 		}
 		return nil
 	})
@@ -139,12 +140,8 @@ func currentInputHeaders(messages []model.Message, turn string) map[string]int {
 			message.Metadata.TurnID != turn || len(message.Content) == 0 {
 			continue
 		}
-		part, ok := model.AsMessagePart[model.TextPart](message.Content[0])
-		if !ok {
-			continue
-		}
-		if header, _, found := strings.Cut(part.Text, "\n"); found {
-			headers[header+"\n"] = i
+		if header, _, found := modelInputHeader(message); found {
+			headers[header.id] = i
 		}
 	}
 	return headers
@@ -182,7 +179,11 @@ func (s *Service) attachInputImages(ctx context.Context, j job, language model.L
 		if out == nil {
 			out = slices.Clone(messages)
 		}
-		if i, ok := headers[input.header.prepend("")]; ok {
+		i, found := headers[input.reference]
+		if !found {
+			i, found = headers[input.header.id]
+		}
+		if found {
 			out[i] = appendInputImages(out[i], parts, notes.String())
 			continue
 		}
@@ -190,7 +191,7 @@ func (s *Service) attachInputImages(ctx context.Context, j job, language model.L
 		for _, file := range input.files {
 			body += "\nAttachment: " + inputAttachmentURI(file)
 		}
-		message := model.NewUserMessage(input.header.prepend(body))
+		message := model.NewUserMessage(input.header.forModel(input.reference).prepend(body))
 		restored = append(restored, appendInputImages(message, parts, notes.String()))
 	}
 	if out == nil {

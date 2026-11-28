@@ -266,7 +266,7 @@ func checkMessageFeedbackSurvivesRegenerationAndChatDeletion(t *testing.T, s *Se
 	if err := s.run(ctx, nextJob(t, s, chat.ID)); err != nil {
 		t.Fatal(err)
 	}
-	reply := turn.TurnID + ":answer"
+	reply := answerMessageKey(turn.TurnID)
 	id, err := s.SetMessageFeedback(ctx, "one", chat.ID, reply, feedbackNegative)
 	if err != nil {
 		t.Fatal(err)

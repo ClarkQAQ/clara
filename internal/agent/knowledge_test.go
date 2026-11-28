@@ -165,7 +165,7 @@ func exerciseKnowledgePageChatEdit(t *testing.T, s *Service) {
 		activityText.WriteString(activity.Body)
 	}
 	requirePromptText(t, activityText.String(), rawSource, newText)
-	feedbackID, err := s.SetMessageFeedback(ctx, "one", chat.ID, j.turn+":answer", feedbackPositive)
+	feedbackID, err := s.SetMessageFeedback(ctx, "one", chat.ID, answerMessageKey(j.turn), feedbackPositive)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -129,11 +129,17 @@ Older messages whose source cannot be confirmed show an unknown historical chann
 
 ### Chat channels
 
-Set `TELEGRAM_BOT_TOKEN` in the service's `.env` to enable Telegram. Set `WECOM_BOT_ID` and `WECOM_SECRET` to enable a persistent WeCom AI bot connection. Each deployment uses one shared bot per platform. Restart after changing the configuration. Telegram uses `getUpdates` long polling and requires the bot webhook to be disabled.
+To enable the deployment's shared Telegram bot, set `TELEGRAM_BOT_TOKEN` and the MTProto application credentials `TELEGRAM_API_ID` and `TELEGRAM_API_HASH` from [my.telegram.org](https://my.telegram.org). Restart after changing the configuration. Clara stores the Telegram session in the database using `SECRETS_CONFIG_KEY` and replaces cached authorization when the Telegram credentials change.
 
-Open the personal Agent chat, select the details button in the upper-right corner, and choose a platform to open the contact panel. Telegram and WeCom use single-use pairing codes that expire after 30 minutes. In the target direct chat, send the code by itself. In a Telegram group, send `/pair@bot-username pairing-code`. In a WeCom group, mention the bot and send the code. The web app refreshes the binding after the bot confirms it. Group members can invoke the personal Agent in the group and see its replies there. WeChat uses iLink QR pairing. After upgrading, pair legacy manual bindings again. Existing history remains readable.
+Open the personal Agent chat, select the details button in the upper-right corner, and choose a platform. A Telegram pairing code can be used once and expires after 30 minutes. Send the code by itself in a direct chat, or send `/pair@bot-username pairing-code` in a group. The web app refreshes the binding after the bot confirms it. Group members can invoke the personal Agent in the group and see its replies there. WeChat uses iLink QR pairing.
 
-Channels support sending and receiving text. Telegram and WeChat support ordinary attachments and images, and WeChat supports voice transcription input. Outbound WeCom messages include attachment names in the text. Desktop device integration is reserved at the device boundary.
+Telegram and WeChat support text, ordinary attachments, and images. WeChat also supports voice transcription input. Desktop device integration is reserved at the device boundary.
+
+The Agent receives the channel, chat type, and available sender identity with each new message. Message references in the Agent context use short IDs, including references to older messages.
+
+When upgrading from the HTTP-based Telegram integration, let the old instance finish processing its queued updates, then stop it before starting the new instance with the MTProto credentials. The first MTProto connection starts from Telegram's current update state. Shared-bot bindings carry over for the same bot ID. Older manual Telegram bindings require pairing again. Enterprise WeChat routes are retired on startup and their chat history remains readable.
+
+During the short ID upgrade, stop older instances before starting the new version. New records receive short IDs, and existing stored IDs and links continue to work.
 
 ### Team knowledge spaces
 
@@ -179,7 +185,7 @@ protoc --proto_path=proto --fatal_warnings --descriptor_set_out=/dev/null proto/
 (cd web && bun run build && bun test)
 ```
 
-Go tests use local SSH/SFTP, S3-compatible HTTP, WeCom WebSocket, and model relay stubs. Production credentials are unnecessary.
+Go tests use local Telegram MTProto, SSH/SFTP, S3-compatible HTTP, and model relay fixtures. Production credentials are unnecessary.
 
 For added or changed frontend features, verify the affected flows in a browser with suitable browsers and viewports. Start a local service in a temporary data directory and use `MODEL_DEMO=true` when testing model interactions. Follow the [interaction checks in DESIGN.md](DESIGN.md#narrow-screens-and-interaction-checks).
 

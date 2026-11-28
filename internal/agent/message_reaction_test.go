@@ -20,9 +20,10 @@ func TestClaraReactionToolSetsOwnReactionAndRecoversItsReceipt(t *testing.T) {
 	input := submitTest(t, s, c.ID, "react here", "steer")
 	j := nextJob(t, s, c.ID)
 	reaction := s.Clara.reactionTool(j)
+	reference := input.MessageID
 	call := func(id, value string, wantError bool) {
 		t.Helper()
-		params, err := json.Marshal(map[string]string{"message_id": input.MessageID, "emoji": value})
+		params, err := json.Marshal(map[string]string{"message_id": reference, "emoji": value})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -44,6 +45,11 @@ func TestClaraReactionToolSetsOwnReactionAndRecoversItsReceipt(t *testing.T) {
 	if err := <-userReaction; err != nil {
 		t.Fatal(err)
 	}
+	row, err := s.DB.Message.Query().Where(message.KeyEQ(input.MessageID)).Only(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reference = messageReference(row)
 	call("set", "👍", false)
 	call("set", "👎", true)
 	call("same", "👍", false)
@@ -72,7 +78,7 @@ func TestClaraReactionToolSetsOwnReactionAndRecoversItsReceipt(t *testing.T) {
 	if err := recoverDeliveries(ctx, s.DB.Client, j.turn, lost); err != nil {
 		t.Fatal(err)
 	}
-	want := messageReactionReceipt{MessageID: input.MessageID, Emoji: "👍"}
+	want := messageReactionReceipt{MessageID: reference, Emoji: "👍"}
 	for _, id := range []string{"set", "same"} {
 		result := lost.Results[id]
 		if len(result.Content) != 1 {

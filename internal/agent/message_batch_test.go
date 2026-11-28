@@ -79,16 +79,16 @@ func TestSubmittedFilesAreIndependentMessagesAndOneModelInput(t *testing.T) {
 	if _, err := s.complete(ctx, turn, state); err != nil {
 		t.Fatal(err)
 	}
-	branch, err := s.Branch(ctx, "one", chat.ID, "\u9644\u4ef6\u5206\u652f", turn.turn+":answer")
+	branch, err := s.Branch(ctx, "one", chat.ID, "\u9644\u4ef6\u5206\u652f", answerMessageKey(turn.turn))
 	if err != nil {
 		t.Fatal(err)
 	}
-	cloned, err := s.DB.Message.Query().Where(message.KeyEQ(branch.ID + ":" + rows[2].Key)).Only(ctx)
+	cloned, err := s.DB.Message.Query().Where(message.KeyEQ(branchMessageKey(branch.ID, rows[2].Key))).Only(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
 	file, err := MessageFile(cloned)
-	if err != nil || file == nil || file.Path == uploaded[1] || cloned.SendKey != branch.ID+":"+first.MessageID {
+	if err != nil || file == nil || file.Path == uploaded[1] || cloned.SendKey != branchMessageKey(branch.ID, first.MessageID) {
 		t.Fatalf("branched file message = %+v, %v", cloned, err)
 	}
 	data, err := s.Blobs.Scope(blob.ConversationFiles).Read(ctx, "one", file.Path)

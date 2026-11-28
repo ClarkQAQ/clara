@@ -21,6 +21,7 @@ func (ChannelBinding) Fields() []ent.Field {
 	return []ent.Field{
 		field.String("id").NotEmpty(),
 		field.String("account_id"),
+		// Keep wecom readable for retired routes referenced by message history.
 		field.Enum("platform").Values("telegram", "wecom", "wechat"),
 		field.String("peer"),
 		field.String("bot_id").Default(""),

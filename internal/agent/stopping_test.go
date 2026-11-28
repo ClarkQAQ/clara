@@ -237,7 +237,7 @@ func TestRecoverStoppingWorkKeepsChannelInputQueued(t *testing.T) {
 		t.Fatal(err)
 	}
 	for range 2 {
-		turn, err := s.SendChannel(ctx, "one", c.ID, "channel input", "stop-channel", "stop-binding", "reply", credential, nil)
+		turn, err := s.SendChannel(ctx, "one", c.ID, "channel input", "stop-channel", "stop-binding", "reply", credential, nil, nil, nil)
 		if err != nil || turn != "" {
 			t.Fatalf("channel input attached during stop: %q, %v", turn, err)
 		}

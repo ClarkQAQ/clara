@@ -11,7 +11,7 @@ import (
 	"clara-cloud/ent/modelchannel"
 	"clara-cloud/internal/apperror"
 	"clara-cloud/internal/cache"
-	"clara-code/pkg/util/id"
+	"clara-cloud/internal/id"
 )
 
 var ErrCatalogExpired = apperror.New("model_catalog_expired", "Model catalog expired. Fetch it again.")

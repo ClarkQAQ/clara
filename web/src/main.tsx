@@ -2731,7 +2731,7 @@ function Message({ message, draft, reveals, live, quote, onReply, report, speech
       {clara && mine && message.channelId === 'web' && message.id === message.sendKey && <ClaraReceipt text={receipt} placement="message" />}
       {!ordinary && message.channelId !== 'web' && <div className="message-channel" data-channel={message.channelId}>
         <span className="channel-name" title={message.channelLabel || '历史渠道未知'}>{message.channelLabel || '历史渠道未知'}</span>
-        <span className="message-receipt">{({read:'已读',pending:'待发送',sending:'发送中',delivered:'已送达',interrupted:'待核对',canceled:'已取消'} as Record<string,string>)[message.deliveryState] ?? (mine?'已发送':message.deliveryState)}</span>
+        <span className="message-receipt">{({read:'已读',pending:'待发送',sending:'发送中',delivered:'已送达',interrupted:'待核对',quote_unavailable:'引用失败',canceled:'已取消'} as Record<string,string>)[message.deliveryState] ?? (mine?'已发送':message.deliveryState)}</span>
         {mine && !attachment && <time dateTime={new Date(Number(message.createdAt)).toISOString()}>{new Date(Number(message.createdAt)).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false})}</time>}
         {message.deliveryState === 'interrupted' && message.id === message.sendKey && <button className="chip"
           onClick={event => retryDelivery(message.turnId, event.currentTarget, message.id)}>重新发送</button>}

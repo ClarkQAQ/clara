@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"clara-cloud/ent"
 	"clara-cloud/ent/delegation"
@@ -16,6 +17,7 @@ import (
 	"clara-cloud/internal/agentfs"
 	"clara-cloud/internal/apperror"
 	"clara-cloud/internal/db/entstore"
+	"clara-cloud/internal/id"
 	"clara-code/pkg/model"
 )
 
@@ -25,6 +27,10 @@ type dispatchSource struct {
 }
 
 func (d dispatchSource) ID() string {
+	return id.Derive("dispatch", "agent_call", d.legacyID())
+}
+
+func (d dispatchSource) legacyID() string {
 	return fmt.Sprintf("dispatch_%x", sha256.Sum256([]byte(d.Run+"\x00"+d.Call)))
 }
 
@@ -79,7 +85,10 @@ func (s *Service) dispatchMessage(ctx context.Context, j job, call string, in ma
 			return result, ErrInvalid
 		}
 	}
-	value, err := s.submit(ctx, j.account, in.ID, SubmitInput{Text: text, ReplyTo: reply, RequestID: source.ID(), Mode: mode, Paths: paths, QueueAction: in.QueueAction, QueueVersion: in.QueueVersion}, source)
+	value, err := s.submit(ctx, j.account, in.ID, SubmitInput{Text: text, ReplyTo: reply, RequestID: source.legacyID(), Mode: mode, Paths: paths, QueueAction: in.QueueAction, QueueVersion: in.QueueVersion}, source)
+	if value.dispatchID != "" {
+		result.ID = value.dispatchID
+	}
 	result.MessageID, result.TurnID, result.Status = value.MessageID, value.TurnID, value.Status
 	return result, err
 }
@@ -114,6 +123,13 @@ func delegationEvent(ctx context.Context, store *entstore.Store, tx *ent.Tx, eve
 	residentID, err := tx.ResidentAgent.Query().Where(residentagent.ConversationIDEQ(owner)).OnlyID(ctx)
 	if err != nil {
 		return err
+	}
+	legacy, err := tx.ResidentEvent.Query().Where(residentevent.KeyEQ(eventID)).Exist(ctx)
+	if err != nil {
+		return err
+	}
+	if !legacy {
+		eventID = id.Derive("msg", "delegation_event", eventID)
 	}
 	at := now()
 	if err := tx.ResidentEvent.Create().SetKey(eventID).SetAgentID(residentID).SetRunID("").
@@ -269,9 +285,21 @@ func readDelegationReceipt(ctx context.Context, client *ent.Client, pending *ent
 	return result, nil
 }
 
+func modelDispatchReceipt(ctx context.Context, query *ent.MessageQuery, receipt DispatchReceipt) (DispatchReceipt, error) {
+	if receipt.MessageID == "" || strings.HasPrefix(receipt.MessageID, "msg_") {
+		return receipt, nil
+	}
+	refs, err := loadModelMessageReferences(ctx, query, []string{receipt.MessageID})
+	if err != nil {
+		return receipt, err
+	}
+	receipt.MessageID = refs.reference(receipt.MessageID)
+	return receipt, nil
+}
+
 func recoverDispatches(ctx context.Context, reader *ent.Client, run string, state *checkpoint) error {
-	for _, message := range state.Staged {
-		for _, part := range message.Content {
+	for _, item := range state.Staged {
+		for _, part := range item.Content {
 			call, ok := model.AsMessagePart[model.ToolCallPart](part)
 			if !ok || call.ProviderExecuted || call.ToolName != "manage_conversations" {
 				continue
@@ -292,6 +320,10 @@ func recoverDispatches(ctx context.Context, reader *ent.Client, run string, stat
 				return err
 			}
 			receipt, err := readDelegationReceipt(ctx, reader, saved)
+			if err != nil {
+				return err
+			}
+			receipt, err = modelDispatchReceipt(ctx, reader.Message.Query().Where(message.ConversationIDEQ(saved.TargetID)), receipt)
 			if err != nil {
 				return err
 			}

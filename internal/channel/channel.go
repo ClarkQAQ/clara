@@ -28,8 +28,8 @@ import (
 	"clara-cloud/internal/channel/wire"
 	"clara-cloud/internal/config"
 	"clara-cloud/internal/db/entstore"
+	"clara-cloud/internal/id"
 	"clara-cloud/internal/secret"
-	"clara-code/pkg/util/id"
 	"entgo.io/ent/dialect"
 )
 
@@ -46,7 +46,7 @@ type qrAttempt struct {
 
 type InboundAgent interface {
 	Ensure(context.Context, string) (*ent.Conversation, error)
-	SendChannel(context.Context, string, string, string, string, string, string, []byte, []agent.MessageAttachment) (string, error)
+	SendChannel(context.Context, string, string, string, string, string, string, []byte, []agent.MessageAttachment, *wire.InboundSource, *wire.InboundMetadata) (string, error)
 }
 
 type Service struct {
@@ -55,7 +55,7 @@ type Service struct {
 	inboundAgent InboundAgent
 	config       config.Env
 	key          *secret.Box
-	bots         map[channelbinding.Platform]botRuntime
+	telegram     telegramBot
 	log          *slog.Logger
 	mu           sync.Mutex
 	attempts     map[string]qrAttempt
@@ -63,10 +63,14 @@ type Service struct {
 
 func New(database *entstore.Store, blobs *blob.Store, incoming InboundAgent, cfg config.Env, log *slog.Logger) (*Service, error) {
 	service := &Service{database: database, blobs: blobs, inboundAgent: incoming, config: cfg, log: log,
-		bots: configuredBots(cfg), attempts: make(map[string]qrAttempt)}
+		attempts: make(map[string]qrAttempt)}
 	var err error
 	service.key, err = secret.New(cfg.SecretsConfigKey)
-	return service, err
+	if err != nil {
+		return nil, err
+	}
+	service.telegram = configureTelegram(cfg, database, service.key, log)
+	return service, nil
 }
 
 func (s *Service) seal(binding, value string) ([]byte, error) {
@@ -91,11 +95,12 @@ func (s *Service) List(ctx context.Context, account string) ([]Binding, error) {
 }
 
 func (s *Service) availableBindings() predicate.ChannelBinding {
-	choices := []predicate.ChannelBinding{channelbinding.PlatformEQ(channelbinding.PlatformWechat)}
-	for platform, bot := range s.bots {
-		choices = append(choices, channelbinding.And(channelbinding.PlatformEQ(platform), channelbinding.BotIDEQ(bot.id)))
+	wechat := channelbinding.PlatformEQ(channelbinding.PlatformWechat)
+	if s.telegram.id == "" {
+		return wechat
 	}
-	return channelbinding.Or(choices...)
+	return channelbinding.Or(wechat, channelbinding.And(channelbinding.PlatformEQ(channelbinding.PlatformTelegram),
+		channelbinding.BotIDEQ(s.telegram.id)))
 }
 
 func bindingValue(row *ent.ChannelBinding) Binding {
@@ -169,7 +174,8 @@ func (s *Service) Delete(ctx context.Context, account, key string) error {
 		if err != nil {
 			return err
 		}
-		_, err = s.bindingForUpdate(tx).Where(channelbinding.IDEQ(key), channelbinding.AccountIDEQ(account)).OnlyID(ctx)
+		_, err = s.bindingForUpdate(tx).Where(channelbinding.IDEQ(key), channelbinding.AccountIDEQ(account),
+			channelbinding.PlatformNEQ(channelbinding.PlatformWecom)).OnlyID(ctx)
 		if ent.IsNotFound(err) {
 			return nil
 		}
@@ -286,6 +292,8 @@ type worker struct {
 	cancel  context.CancelFunc
 }
 
+const channelOutboxPollInterval = time.Second
+
 func (s *Service) Run(ctx context.Context) {
 	if s.key == nil {
 		return
@@ -303,8 +311,8 @@ func (s *Service) Run(ctx context.Context) {
 		stop()
 		group.Wait()
 	}()
-	for platform, bot := range s.bots {
-		group.Go(func() { s.runBot(ctx, platform, bot) })
+	if s.telegram.adapter != nil {
+		group.Go(func() { s.telegram.adapter.Run(ctx, s.botInbound) })
 	}
 	ticker := time.NewTicker(2 * time.Second)
 	defer ticker.Stop()
@@ -326,8 +334,8 @@ func (s *Service) Run(ctx context.Context) {
 				lifetime, cancel := context.WithCancel(ctx)
 				workers[key] = worker{binding, cancel}
 				group.Go(func() {
-					if bot, ok := s.bots[channelbinding.Platform(binding.Platform)]; ok {
-						s.outbox(lifetime, binding, bot.adapter.ForPeer(binding.Peer))
+					if binding.Platform == string(channelbinding.PlatformTelegram) {
+						s.outbox(lifetime, binding, s.telegram.adapter.ForPeer(binding.Peer), channelOutboxPollInterval)
 						return
 					}
 					s.runBinding(lifetime, binding)
@@ -392,7 +400,7 @@ func (s *Service) runBinding(ctx context.Context, binding Binding) {
 	defer logger.DebugContext(ctx, "channel binding stopped")
 	defer adapter.Close()
 	var group sync.WaitGroup
-	group.Go(func() { s.outbox(ctx, binding, adapter) })
+	group.Go(func() { s.outbox(ctx, binding, adapter, channelOutboxPollInterval) })
 	defer group.Wait()
 	s.receive(ctx, logger, binding.Cursor, adapter.Receive, func(message wire.Inbound) error {
 		return s.inbound(ctx, binding, message)
@@ -484,8 +492,10 @@ func (s *Service) inbound(ctx context.Context, binding Binding, message wire.Inb
 	if strings.TrimSpace(message.Text) == "" && len(attachments) == 0 {
 		return nil
 	}
+	source := message.Source
+	source.Platform = binding.Platform
 	runID, err := s.inboundAgent.SendChannel(ctx, binding.Account, clara.ID, message.Text, hex.EncodeToString(key[:]), binding.ID,
-		base64.RawStdEncoding.EncodeToString(reply), binding.Credential, attachments)
+		base64.RawStdEncoding.EncodeToString(reply), binding.Credential, attachments, &source, &message.Metadata)
 	if err == nil {
 		s.log.DebugContext(ctx, "channel input accepted", "binding_id", binding.ID, "platform", binding.Platform,
 			"run_id", runID, "attachment_count", len(attachments))
@@ -493,22 +503,29 @@ func (s *Service) inbound(ctx context.Context, binding Binding, message wire.Inb
 	return err
 }
 
-func (s *Service) outbox(ctx context.Context, binding Binding, adapter wire.Adapter) {
-	ticker := time.NewTicker(time.Second)
+func (s *Service) outbox(ctx context.Context, binding Binding, adapter wire.Sender, pollInterval time.Duration) {
+	wake, unwatch := s.database.WatchChannelOutbox(binding.ID)
+	defer unwatch()
+	ticker := time.NewTicker(pollInterval)
 	defer ticker.Stop()
-	for {
-		if err := s.deliver(ctx, binding, adapter); err != nil && ctx.Err() == nil {
+	for ctx.Err() == nil {
+		advanced, err := s.deliver(ctx, binding, adapter)
+		if err != nil && ctx.Err() == nil {
 			s.log.WarnContext(ctx, "channel delivery failed", "binding_id", binding.ID, "platform", binding.Platform, "error_type", fmt.Sprintf("%T", err))
+		}
+		if advanced {
+			continue
 		}
 		select {
 		case <-ctx.Done():
 			return
+		case <-wake:
 		case <-ticker.C:
 		}
 	}
 }
 
-func (s *Service) sendOutput(ctx context.Context, binding Binding, adapter wire.Adapter, deliveryID, reply, body string, raw json.RawMessage, progress int) error {
+func (s *Service) sendOutput(ctx context.Context, binding Binding, adapter wire.Sender, deliveryID string, options wire.SendOptions, body string, raw json.RawMessage, progress int) error {
 	var files []struct{ Path, Name, Mime string }
 	if err := json.Unmarshal(raw, &files); err != nil {
 		return err
@@ -527,7 +544,7 @@ func (s *Service) sendOutput(ctx context.Context, binding Binding, adapter wire.
 	}
 	if progress == 0 {
 		if body != "" {
-			if err := adapter.Send(ctx, reply, body); err != nil {
+			if err := adapter.Send(ctx, options, body); err != nil {
 				return err
 			}
 		}
@@ -538,6 +555,9 @@ func (s *Service) sendOutput(ctx context.Context, binding Binding, adapter wire.
 	}
 	for index := progress - 1; index < len(files); index++ {
 		item := files[index]
+		if body != "" || index > 0 {
+			options.ReplyKey, options.QuoteMessageID = "", ""
+		}
 		store := s.blobs.ScopedStore
 		if blob.IsConversationFilePath(item.Path) {
 			store = s.blobs.Scope(blob.ConversationFiles)
@@ -549,7 +569,7 @@ func (s *Service) sendOutput(ctx context.Context, binding Binding, adapter wire.
 		if item.Mime == "" {
 			item.Mime = http.DetectContentType(bytes)
 		}
-		if err := fileSender.SendFile(ctx, reply, wire.File{Name: item.Name, Mime: item.Mime, Body: bytes}); err != nil {
+		if err := fileSender.SendFile(ctx, options, wire.File{Name: item.Name, Mime: item.Mime, Body: bytes}); err != nil {
 			return err
 		}
 		if err := mark(index + 2); err != nil {

@@ -17,8 +17,8 @@ import (
 	"clara-cloud/internal/audit"
 	"clara-cloud/internal/config"
 	"clara-cloud/internal/db/entstore"
+	"clara-cloud/internal/id"
 	"clara-cloud/internal/runtimesettings"
-	"clara-code/pkg/util/id"
 )
 
 type Service struct {

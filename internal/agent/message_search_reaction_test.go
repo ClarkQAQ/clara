@@ -3,6 +3,7 @@ package agent
 import (
 	"encoding/json"
 	"maps"
+	"strconv"
 	"testing"
 
 	"clara-code/pkg/model"
@@ -55,7 +56,7 @@ func TestMessageSearchReturnsCurrentReactionsOnClaraWebReply(t *testing.T) {
 	findReply := func(conversation string, in MessageSearch) searchHit {
 		t.Helper()
 		hits := search("one", conversation, in)
-		if len(hits) != 1 || hits[0].ID != reply.ID || hits[0].Role != "assistant" || hits[0].Channel != "web" || hits[0].Text != replyText {
+		if len(hits) != 1 || hits[0].ID != "#"+strconv.FormatInt(hits[0].Sequence, 10) || hits[0].Role != "assistant" || hits[0].Channel != "web" || hits[0].Text != replyText {
 			t.Fatalf("search %+v returned unexpected reply: %+v", in, hits)
 		}
 		return hits[0]
@@ -93,6 +94,7 @@ func TestMessageSearchReturnsCurrentReactionsOnClaraWebReply(t *testing.T) {
 
 	byID := MessageSearch{Message: reply.ID}
 	original := findReply(clara.ID, byID)
+	byID.Message = original.ID
 	assertReactions(original, nil)
 	setUser("👍")
 	setClara("react", "😂")
@@ -101,13 +103,13 @@ func TestMessageSearchReturnsCurrentReactionsOnClaraWebReply(t *testing.T) {
 	assertReactions(findReply(clara.ID, MessageSearch{Query: "historical reply"}), both)
 	assertReactions(findReply(clara.ID, MessageSearch{Around: original.Sequence, Limit: 1}), both)
 	unreacted := search("one", clara.ID, MessageSearch{Message: input.MessageID})
-	if len(unreacted) != 1 || unreacted[0].ID != input.MessageID {
+	if len(unreacted) != 1 || unreacted[0].ID != "#"+strconv.FormatInt(unreacted[0].Sequence, 10) {
 		t.Fatalf("expected unreacted user message, got %+v", unreacted)
 	}
 	assertReactions(unreacted[0], nil)
 
 	ordinary := ordinaryTest(t, s)
-	allByID := MessageSearch{Scope: "all", Message: reply.ID}
+	allByID := MessageSearch{Scope: "all", Message: original.ID}
 	assertReactions(findReply(ordinary.ID, allByID), both)
 	foreign, err := s.Clara.Ensure(ctx, "two")
 	if err != nil {

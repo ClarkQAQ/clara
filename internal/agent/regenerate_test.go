@@ -142,7 +142,7 @@ func TestRegenerateReplacesLatestRunAndModelContext(t *testing.T) {
 	if err := s.run(ctx, nextJob(t, s, c.ID)); err != nil {
 		t.Fatal(err)
 	}
-	second, err := s.Submit(ctx, "one", c.ID, SubmitInput{Text: "latest prompt", ReplyTo: first.TurnID + ":answer"})
+	second, err := s.Submit(ctx, "one", c.ID, SubmitInput{Text: "latest prompt", ReplyTo: answerMessageKey(first.TurnID)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -156,7 +156,7 @@ func TestRegenerateReplacesLatestRunAndModelContext(t *testing.T) {
 	if err := s.DB.Conversation.UpdateOneID(c.ID).SetQueuePaused(true).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	queued, err := s.Submit(ctx, "one", c.ID, SubmitInput{Text: "queued prompt", Mode: "queue", ReplyTo: second.TurnID + ":answer"})
+	queued, err := s.Submit(ctx, "one", c.ID, SubmitInput{Text: "queued prompt", Mode: "queue", ReplyTo: answerMessageKey(second.TurnID)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -175,7 +175,7 @@ func TestRegenerateReplacesLatestRunAndModelContext(t *testing.T) {
 	if _, err := s.Regenerate(ctx, "one", c.ID, second.TurnID, "", &ModelSelection{Alias: "invalid"}); !errors.Is(err, relay.ErrModel) {
 		t.Fatalf("expected model selection error: %v", err)
 	}
-	countTest(t, 1, s.DB.Message.Query().Where(message.KeyEQ(second.TurnID+":answer")))
+	countTest(t, 1, s.DB.Message.Query().Where(message.KeyEQ(answerMessageKey(second.TurnID))))
 	if err := s.SetPlanMode(ctx, "one", c.ID, true); err != nil {
 		t.Fatal(err)
 	}
@@ -187,9 +187,9 @@ func TestRegenerateReplacesLatestRunAndModelContext(t *testing.T) {
 	if got := nextJob(t, s, c.ID); got.turn != replacement || got.modelAlias != "selected-model" || got.effort != "high" || !got.plan {
 		t.Fatalf("replacement settings: %+v", got)
 	}
-	countTest(t, 1, s.DB.Message.Query().Where(message.KeyEQ(second.MessageID), message.TurnIDEQ(replacement), message.ReplyToEQ(first.TurnID+":answer")))
+	countTest(t, 1, s.DB.Message.Query().Where(message.KeyEQ(second.MessageID), message.TurnIDEQ(replacement), message.ReplyToEQ(answerMessageKey(first.TurnID))))
 	countTest(t, 1, s.DB.Submission.Query().Where(submission.KeyEQ(queued.MessageID), submission.StatusEQ(submission.StatusQueued), submission.ReplyToEQ("")))
-	countTest(t, 0, s.DB.Message.Query().Where(message.KeyIn(second.TurnID+":answer", "old-file")))
+	countTest(t, 0, s.DB.Message.Query().Where(message.KeyIn(answerMessageKey(second.TurnID), "old-file")))
 	countTest(t, 0, s.DB.Event.Query().Where(event.TurnIDEQ(second.TurnID)))
 	countTest(t, 1, s.DB.Event.Query().Where(event.ConversationIDEQ(c.ID), event.KindEQ(TimelineRegeneratedEvent)))
 
@@ -366,17 +366,17 @@ func TestRegenerateInheritedReplyUsesLocalBranchHistory(t *testing.T) {
 	if err := s.run(ctx, nextJob(t, s, source.ID)); err != nil {
 		t.Fatal(err)
 	}
-	branch, err := s.Branch(ctx, "one", source.ID, "", inherited.TurnID+":answer")
+	branch, err := s.Branch(ctx, "one", source.ID, "", answerMessageKey(inherited.TurnID))
 	if err != nil {
 		t.Fatal(err)
 	}
-	reply := branch.ID + ":" + inherited.TurnID + ":answer"
-	input := branch.ID + ":" + inherited.MessageID
+	reply := branchMessageKey(branch.ID, answerMessageKey(inherited.TurnID))
+	input := branchMessageKey(branch.ID, inherited.MessageID)
 	replacement, err := s.Regenerate(ctx, "one", branch.ID, "", reply, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	countTest(t, 1, s.DB.Message.Query().Where(message.KeyEQ(inherited.TurnID+":answer")))
+	countTest(t, 1, s.DB.Message.Query().Where(message.KeyEQ(answerMessageKey(inherited.TurnID))))
 	countTest(t, 1, s.DB.Message.Query().Where(message.TurnIDEQ(replacement), message.KeyEQ(input)))
 	countTest(t, 0, s.DB.Message.Query().Where(message.KeyEQ(reply)))
 	current, err := s.Get(ctx, "one", branch.ID)
@@ -393,7 +393,7 @@ func TestRegenerateInheritedReplyUsesLocalBranchHistory(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := promptLayerText(language.calls[0], model.MessageRoleUser)
-	if !strings.Contains(text, "prior prompt") || !strings.Contains(text, strconv.Quote(input)) || strings.Count(text, "\nbranch prompt\n") != 1 {
+	if !strings.Contains(text, "prior prompt") || !strings.Contains(text, strconv.Quote("#"+strconv.FormatInt(current.BranchAfterMessageSequence, 10))) || strings.Count(text, "\nbranch prompt\n") != 1 {
 		t.Fatalf("replacement did not use branch messages: %q", text)
 	}
 }

@@ -16,9 +16,9 @@ import (
 	"clara-cloud/internal/agent/prompts"
 	"clara-cloud/internal/agentfs"
 	"clara-cloud/internal/blob"
+	"clara-cloud/internal/id"
 	"clara-cloud/internal/speech"
 	"clara-code/pkg/tool"
-	"clara-code/pkg/util/id"
 )
 
 const maxSpeechTextBytes = 16000

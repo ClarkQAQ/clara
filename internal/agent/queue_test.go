@@ -415,7 +415,7 @@ func TestQuestionAnswerUsesOrdinaryQueueAndPreservesQuote(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	copied, err := replyMessage(ctx, s.DB.Client, branch.ID, branch.ID+":"+replacement.MessageID)
+	copied, err := replyMessage(ctx, s.DB.Client, branch.ID, branchMessageKey(branch.ID, replacement.MessageID))
 	if err != nil || copied.QuestionQuote != quote {
 		t.Fatalf("branched message lost question quote: %v %v", copied, err)
 	}
@@ -494,7 +494,7 @@ func TestFinishAndStopCannotCompleteTwice(t *testing.T) {
 			}
 		})
 		wg.Wait()
-		count, err := s.DB.Message.Query().Where(message.KeyEQ(j.turn + ":answer")).Count(ctx)
+		count, err := s.DB.Message.Query().Where(message.KeyEQ(answerMessageKey(j.turn))).Count(ctx)
 		if err != nil {
 			t.Fatal(err)
 		}

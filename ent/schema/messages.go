@@ -3,6 +3,8 @@ package schema
 import (
 	"encoding/json"
 
+	"clara-cloud/internal/channel/wire"
+
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema"
@@ -22,6 +24,7 @@ func (Message) Annotations() []schema.Annotation {
 func (Message) Fields() []ent.Field {
 	return []ent.Field{
 		field.Int64("id").StorageKey("sequence"),
+		field.Int64("reference_sequence").Default(0),
 		field.String("key"),
 		field.String("conversation_id"),
 		field.String("turn_id"),
@@ -38,6 +41,7 @@ func (Message) Fields() []ent.Field {
 		field.Bool("plan_proposal").Default(false),
 		field.String("channel_id").Default("web"),
 		field.String("channel_label").Default("Web"),
+		field.JSON("channel_source", &wire.InboundSource{}).Optional(),
 		field.String("delivery_state").Default(""),
 		field.String("source_agent_id").Default(""),
 		field.String("source_name").Default(""),
@@ -65,6 +69,7 @@ func (Message) Indexes() []ent.Index {
 		index.Fields("conversation_id", "channel_id", "id").StorageKey("message_channel"),
 		index.Fields("conversation_id", "id").StorageKey("messages_conversation"),
 		index.Fields("send_key", "conversation_id", "id").StorageKey("messages_send"),
+		index.Fields("reference_sequence").Annotations(entsql.IndexWhere("reference_sequence > 0")),
 		index.Fields("key").Unique(),
 	}
 }

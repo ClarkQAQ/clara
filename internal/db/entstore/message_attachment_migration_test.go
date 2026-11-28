@@ -43,7 +43,8 @@ func testMessageAttachmentMigration(t *testing.T, config Config) {
 		t.Fatal(err)
 	}
 	pure, err := store.Message.Create().SetKey("pure").SetConversationID("chat").SetTurnID(turn).SetRole("assistant").
-		SetBody("\t ").SetReplyTo("input").SetCreatedAt(2).SetAttachments(json.RawMessage(`[{"path":"/c.png","name":"c.png"}]`)).Save(ctx)
+		SetBody("\t ").SetReplyTo("input").SetReferenceSequence(42).SetCreatedAt(2).
+		SetAttachments(json.RawMessage(`[{"path":"/c.png","name":"c.png"}]`)).Save(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,6 +120,9 @@ func testMessageAttachmentMigration(t *testing.T, config Config) {
 		rows[2].SendKey != "input" || rows[3].ReplyTo != "input" || rows[3].Body != "" ||
 		rows[4].Role != "assistant" || rows[4].Body != "" || len(rows[4].Attachment) == 0 {
 		t.Fatalf("unexpected migrated messages: %v", rows)
+	}
+	if rows[0].ReferenceSequence != input.ID || rows[1].ReferenceSequence != 0 || rows[2].ReferenceSequence != 0 || rows[3].ReferenceSequence != pure.ReferenceSequence {
+		t.Fatalf("migration changed message references: %v", rows)
 	}
 	chat, err := store.Conversation.Get(ctx, "chat")
 	if err != nil || chat.ReadSequence != rows[2].ID || chat.BranchAfterMessageSequence != rows[3].ID {

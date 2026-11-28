@@ -8,9 +8,9 @@ import (
 	"strings"
 
 	"clara-cloud/internal/agentfs"
+	"clara-cloud/internal/id"
 	"clara-cloud/internal/knowledge"
 	"clara-code/pkg/tool"
-	"clara-code/pkg/util/id"
 )
 
 const wikiTrashKind = "wiki"
@@ -80,7 +80,7 @@ func (s *Service) storageTrash(ctx context.Context, j job, path, cursor string) 
 		}
 		if len(rows) > limit {
 			rows = rows[:limit]
-			page.NextCursor = rows[limit-1].ID
+			page.NextCursor = rows[limit-1].Cursor()
 		}
 		for _, row := range rows {
 			kind := "file"

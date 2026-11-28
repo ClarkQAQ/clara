@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"path"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -20,7 +21,7 @@ import (
 	"clara-cloud/ent/storagegrant"
 	"clara-cloud/ent/trashfile"
 	"clara-cloud/ent/trashitem"
-	"clara-code/pkg/util/id"
+	"clara-cloud/internal/id"
 	"entgo.io/ent/dialect"
 )
 
@@ -34,6 +35,12 @@ type TrashItem struct {
 	Size      int64
 	DeletedAt time.Time
 	ExpiresAt time.Time
+}
+
+const trashCursorPrefix = "v1:"
+
+func (item TrashItem) Cursor() string {
+	return trashCursorPrefix + strconv.FormatInt(item.DeletedAt.UnixMilli(), 10) + ":" + item.ID
 }
 
 func (s *storage) TrashRetention() time.Duration { return s.limits().TrashRetention }
@@ -135,9 +142,14 @@ func (s *Store) ListTrash(ctx context.Context, account, cursor string, limit int
 		query := tx.TrashItem.Query().Where(trashitem.AccountIDEQ(account), recoverableTrashKind(),
 			trashitem.ExpiresAtGT(time.Now().UnixMilli()))
 		if cursor != "" {
-			query.Where(trashitem.IDLT(cursor))
+			deletedAt, key, err := trashBoundary(ctx, tx, account, cursor)
+			if err != nil {
+				return err
+			}
+			query.Where(trashitem.Or(trashitem.DeletedAtLT(deletedAt),
+				trashitem.And(trashitem.DeletedAtEQ(deletedAt), trashitem.IDLT(key))))
 		}
-		rows, err := query.Order(ent.Desc(trashitem.FieldID)).Limit(limit).All(ctx)
+		rows, err := query.Order(ent.Desc(trashitem.FieldDeletedAt, trashitem.FieldID)).Limit(limit).All(ctx)
 		if err != nil {
 			return err
 		}
@@ -159,6 +171,35 @@ func (s *Store) ListTrash(ctx context.Context, account, cursor string, limit int
 		return nil
 	})
 	return items, err
+}
+
+func trashBoundary(ctx context.Context, tx *ent.Tx, account, cursor string) (int64, string, error) {
+	if raw, ok := strings.CutPrefix(cursor, trashCursorPrefix); ok {
+		stamp, key, ok := strings.Cut(raw, ":")
+		deletedAt, err := strconv.ParseInt(stamp, 10, 64)
+		if !ok || key == "" || err != nil || deletedAt < 0 {
+			return 0, "", fs.ErrInvalid
+		}
+		return deletedAt, key, nil
+	}
+	item, err := tx.TrashItem.Query().Where(trashitem.AccountIDEQ(account), recoverableTrashKind(), trashitem.IDEQ(cursor)).
+		Select(trashitem.FieldDeletedAt).Only(ctx)
+	if err == nil {
+		return item.DeletedAt, cursor, nil
+	}
+	if !ent.IsNotFound(err) {
+		return 0, "", err
+	}
+	// The legacy ID timestamp approximates the deletion boundary after the row is purged.
+	parts := strings.SplitN(cursor, "_", 3)
+	if len(parts) != 3 || parts[0] != "trash" || len(parts[2]) != 20 {
+		return 0, "", fs.ErrInvalid
+	}
+	stamp, err := time.Parse("20060102T150405.000000000", parts[1])
+	if err != nil {
+		return 0, "", fs.ErrInvalid
+	}
+	return stamp.UnixMilli(), cursor, nil
 }
 
 func (s *Store) RestoreTrash(ctx context.Context, account, key string) error {

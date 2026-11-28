@@ -16,7 +16,7 @@ import (
 	"clara-cloud/ent/modelchannel"
 	"clara-cloud/internal/apperror"
 	"clara-cloud/internal/audit"
-	"clara-code/pkg/util/id"
+	"clara-cloud/internal/id"
 	"golang.org/x/net/http/httpguts"
 )
 
@@ -256,7 +256,7 @@ func (s *Service) PutChannel(ctx context.Context, actor audit.Actor, value Chann
 		}
 	}
 	if value.ID == "" {
-		value.ID = id.New("model-channel")
+		value.ID = id.New("model_channel")
 	}
 	err := s.writeRouting(ctx, &routingChange{channel: value.ID}, func(tx *ent.Tx) error {
 		old, previous, err := s.channel(ctx, tx.Client(), value.ID)
@@ -335,7 +335,7 @@ func channelCredentials(value *Channel, previous credentials) (credentials, erro
 	for i := range value.Keys {
 		entry := &value.Keys[i]
 		if entry.ID == "" {
-			entry.ID = id.New("model-key")
+			entry.ID = id.New("model_key")
 		}
 		if len(entry.ID) > 120 || len(entry.Name) > 120 || strings.TrimSpace(entry.Name) == "" {
 			return credentials{}, ErrRoute

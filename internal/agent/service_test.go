@@ -203,7 +203,7 @@ func TestResumeSameTurn(t *testing.T) {
 		}
 		status := string(saved.State)
 		if status == "completed" {
-			answer, err := replyMessage(ctx, s.DB.Client, c.ID, turn+":answer")
+			answer, err := replyMessage(ctx, s.DB.Client, c.ID, answerMessageKey(turn))
 			if err != nil {
 				t.Fatal(err)
 			}

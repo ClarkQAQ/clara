@@ -681,6 +681,7 @@ var (
 		{Name: "credential", Type: field.TypeBytes},
 		{Name: "body", Type: field.TypeString},
 		{Name: "reply_key", Type: field.TypeString},
+		{Name: "metadata", Type: field.TypeJSON, Nullable: true},
 		{Name: "state", Type: field.TypeString, Default: "pending"},
 		{Name: "files", Type: field.TypeJSON},
 		{Name: "progress", Type: field.TypeInt64, Default: 0},
@@ -695,12 +696,12 @@ var (
 			{
 				Name:    "channeldelivery_binding_id_sequence",
 				Unique:  true,
-				Columns: []*schema.Column{ChannelDeliveriesColumns[3], ChannelDeliveriesColumns[10]},
+				Columns: []*schema.Column{ChannelDeliveriesColumns[3], ChannelDeliveriesColumns[11]},
 			},
 			{
 				Name:    "outbox_pending",
 				Unique:  false,
-				Columns: []*schema.Column{ChannelDeliveriesColumns[3], ChannelDeliveriesColumns[7]},
+				Columns: []*schema.Column{ChannelDeliveriesColumns[3], ChannelDeliveriesColumns[8]},
 			},
 		},
 	}
@@ -708,6 +709,7 @@ var (
 	ChannelInputsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt64, Increment: true},
 		{Name: "reply_key", Type: field.TypeString},
+		{Name: "metadata", Type: field.TypeJSON, Nullable: true},
 		{Name: "binding_id", Type: field.TypeString},
 		{Name: "message_id", Type: field.TypeInt64, Unique: true},
 	}
@@ -719,13 +721,13 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "channel_inputs_channel_bindings_channel_inputs",
-				Columns:    []*schema.Column{ChannelInputsColumns[2]},
+				Columns:    []*schema.Column{ChannelInputsColumns[3]},
 				RefColumns: []*schema.Column{ChannelBindingsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
 			{
 				Symbol:     "channel_inputs_messages_channel_inputs",
-				Columns:    []*schema.Column{ChannelInputsColumns[3]},
+				Columns:    []*schema.Column{ChannelInputsColumns[4]},
 				RefColumns: []*schema.Column{MessagesColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -1439,6 +1441,7 @@ var (
 	// MessagesColumns holds the columns for the "messages" table.
 	MessagesColumns = []*schema.Column{
 		{Name: "sequence", Type: field.TypeInt64, Increment: true},
+		{Name: "reference_sequence", Type: field.TypeInt64, Default: 0},
 		{Name: "key", Type: field.TypeString},
 		{Name: "turn_id", Type: field.TypeString},
 		{Name: "role", Type: field.TypeString},
@@ -1454,6 +1457,7 @@ var (
 		{Name: "plan_proposal", Type: field.TypeBool, Default: false},
 		{Name: "channel_id", Type: field.TypeString, Default: "web"},
 		{Name: "channel_label", Type: field.TypeString, Default: "Web"},
+		{Name: "channel_source", Type: field.TypeJSON, Nullable: true},
 		{Name: "delivery_state", Type: field.TypeString, Default: ""},
 		{Name: "source_agent_id", Type: field.TypeString, Default: ""},
 		{Name: "source_name", Type: field.TypeString, Default: ""},
@@ -1471,7 +1475,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "messages_conversations_messages",
-				Columns:    []*schema.Column{MessagesColumns[23]},
+				Columns:    []*schema.Column{MessagesColumns[25]},
 				RefColumns: []*schema.Column{ConversationsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -1480,7 +1484,7 @@ var (
 			{
 				Name:    "messages_conversation_turn_files",
 				Unique:  false,
-				Columns: []*schema.Column{MessagesColumns[23], MessagesColumns[2], MessagesColumns[0]},
+				Columns: []*schema.Column{MessagesColumns[25], MessagesColumns[3], MessagesColumns[0]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "role IN ('attachment', 'assistant')",
 				},
@@ -1488,7 +1492,7 @@ var (
 			{
 				Name:    "sidebar_assistant_replies",
 				Unique:  false,
-				Columns: []*schema.Column{MessagesColumns[23], MessagesColumns[0]},
+				Columns: []*schema.Column{MessagesColumns[25], MessagesColumns[0]},
 				Annotation: &entsql.IndexAnnotation{
 					DescColumns: map[string]bool{
 						MessagesColumns[0].Name: true,
@@ -1499,22 +1503,30 @@ var (
 			{
 				Name:    "message_channel",
 				Unique:  false,
-				Columns: []*schema.Column{MessagesColumns[23], MessagesColumns[14], MessagesColumns[0]},
+				Columns: []*schema.Column{MessagesColumns[25], MessagesColumns[15], MessagesColumns[0]},
 			},
 			{
 				Name:    "messages_conversation",
 				Unique:  false,
-				Columns: []*schema.Column{MessagesColumns[23], MessagesColumns[0]},
+				Columns: []*schema.Column{MessagesColumns[25], MessagesColumns[0]},
 			},
 			{
 				Name:    "messages_send",
 				Unique:  false,
-				Columns: []*schema.Column{MessagesColumns[8], MessagesColumns[23], MessagesColumns[0]},
+				Columns: []*schema.Column{MessagesColumns[9], MessagesColumns[25], MessagesColumns[0]},
+			},
+			{
+				Name:    "message_reference_sequence",
+				Unique:  false,
+				Columns: []*schema.Column{MessagesColumns[1]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "reference_sequence > 0",
+				},
 			},
 			{
 				Name:    "message_key",
 				Unique:  true,
-				Columns: []*schema.Column{MessagesColumns[1]},
+				Columns: []*schema.Column{MessagesColumns[2]},
 			},
 		},
 	}

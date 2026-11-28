@@ -255,24 +255,24 @@ func TestProjectBoundaryRebuildsWorkingContext(t *testing.T) {
 	if seed := string(branch.Seed); strings.Contains(seed, "old-tool-result") || strings.Contains(seed, "secret.txt") || !strings.Contains(seed, "visible-answer") {
 		t.Fatalf("historical branch leaked old working data: %s", seed)
 	}
-	countTest(t, 1, s.DB.Message.Query().Where(message.KeyEQ(branch.ID+":visible-channel"),
+	countTest(t, 1, s.DB.Message.Query().Where(message.KeyEQ(branchMessageKey(branch.ID, "visible-channel")),
 		message.ChannelIDEQ("telegram-binding"), message.ChannelLabelEQ("Telegram")))
 	for _, rebuilt := range []struct {
 		history []byte
-		prefix  string
-	}{{working.History, ""}, {branch.Seed, branch.ID + ":"}} {
+		key     func(string) string
+	}{{working.History, func(key string) string { return key }}, {branch.Seed, func(key string) string { return branchMessageKey(branch.ID, key) }}} {
 		var history []model.Message
 		if err := json.Unmarshal(rebuilt.history, &history); err != nil || len(history) != 4 {
 			t.Fatalf("rebuilt history: %s: %v", rebuilt.history, err)
 		}
 		expectedModelInput{
-			channel: "web", id: rebuilt.prefix + "visible-input", event: "user", timestamp: "1970-01-01T00:00:00Z", body: "visible-user",
+			channel: "web", id: rebuilt.key("visible-input"), event: "user", timestamp: "1970-01-01T00:00:00Z", body: "visible-user",
 		}.check(t, history[0])
 		expectedModelInput{
-			channel: "internal", id: rebuilt.prefix + "visible-delegation", event: "clara", timestamp: "1970-01-01T00:00:00.001Z", body: "visible-task",
+			channel: "internal", id: rebuilt.key("visible-delegation"), event: "clara", timestamp: "1970-01-01T00:00:00.001Z", body: "visible-task",
 		}.check(t, history[1])
 		expectedModelInput{
-			channel: "telegram-binding", id: rebuilt.prefix + "visible-channel", event: "channel", timestamp: "1970-01-01T00:00:00.002Z", body: "visible-external",
+			channel: "telegram-binding", id: rebuilt.key("visible-channel"), event: "channel", timestamp: "1970-01-01T00:00:00.002Z", body: "visible-external",
 		}.check(t, history[2])
 	}
 }

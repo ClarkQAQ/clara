@@ -1311,7 +1311,7 @@ export const CloudService: GenService<{
     output: typeof DeleteChannelResponseSchema;
   },
   /**
-   * CreateChannelPairing issues a Telegram or WeCom pairing code for the current account.
+   * CreateChannelPairing issues a Telegram pairing code for the current account.
    *
    * @generated from rpc clara.v1.CloudService.CreateChannelPairing
    */

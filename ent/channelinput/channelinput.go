@@ -18,6 +18,8 @@ const (
 	FieldBindingID = "binding_id"
 	// FieldReplyKey holds the string denoting the reply_key field in the database.
 	FieldReplyKey = "reply_key"
+	// FieldMetadata holds the string denoting the metadata field in the database.
+	FieldMetadata = "metadata"
 	// EdgeBinding holds the string denoting the binding edge name in mutations.
 	EdgeBinding = "binding"
 	// EdgeMessage holds the string denoting the message edge name in mutations.
@@ -48,6 +50,7 @@ var Columns = []string{
 	FieldMessageID,
 	FieldBindingID,
 	FieldReplyKey,
+	FieldMetadata,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).

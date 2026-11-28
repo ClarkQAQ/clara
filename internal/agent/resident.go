@@ -18,12 +18,13 @@ import (
 	"clara-cloud/ent/run"
 	"clara-cloud/ent/submission"
 	"clara-cloud/internal/agent/prompts"
+	"clara-cloud/internal/channel/wire"
 	"clara-cloud/internal/db/entstore"
+	"clara-cloud/internal/id"
 	"clara-cloud/internal/logging"
 	"clara-cloud/internal/relay"
 	"clara-code/pkg/model"
 	"clara-code/pkg/tool"
-	"clara-code/pkg/util/id"
 	entsql "entgo.io/ent/dialect/sql"
 )
 
@@ -239,7 +240,7 @@ func (r *ResidentRuntime) checkReply(ctx context.Context, j job, state *checkpoi
 		return nil
 	}
 	sent, err := client.Message.Query().Where(message.ConversationIDEQ(j.conversation), message.IDGT(input.ID),
-		message.TurnIDEQ(j.turn), message.RoleEQ("assistant"), message.DeliveryStateNEQ("")).Exist(ctx)
+		message.TurnIDEQ(j.turn), message.RoleEQ("assistant"), message.DeliveryStateNotIn("", wire.DeliveryQuoteUnavailable)).Exist(ctx)
 	if err != nil {
 		return err
 	}
@@ -250,7 +251,7 @@ func (r *ResidentRuntime) checkReply(ctx context.Context, j job, state *checkpoi
 		state.Complete = false
 		return errMessageNotSent
 	}
-	text, err := prompts.Render("reply-reminder", replyReminderPrompt{MessageID: input.Key, ChannelID: input.ChannelID})
+	text, err := prompts.Render("reply-reminder", replyReminderPrompt{MessageID: messageReference(input), ChannelID: modelChannelReference(input.ChannelID)})
 	if err != nil {
 		return err
 	}
@@ -294,8 +295,9 @@ func (r *ResidentRuntime) enqueue(ctx context.Context, tx *ent.Tx, account, owne
 	if c.Kind != "clara" {
 		return "", ErrInvalid
 	}
-	eventID := owner + ":" + kind + ":" + key
-	existing, err := tx.ResidentEvent.Query().Where(residentevent.KeyEQ(eventID)).Only(ctx)
+	legacyID := owner + ":" + kind + ":" + key
+	eventID := id.Derive("event", "resident", legacyID)
+	existing, err := tx.ResidentEvent.Query().Where(residentevent.KeyIn(eventID, legacyID)).Only(ctx)
 	if err == nil {
 		if existing.Body != body {
 			return "", ErrInvalid
@@ -477,6 +479,6 @@ func withoutResidentSubmission() predicate.ResidentEvent {
 	}
 }
 
-func (r *ResidentRuntime) SendChannel(ctx context.Context, account, owner, text, request, binding, reply string, version []byte, files []MessageAttachment) (string, error) {
-	return r.service.SendChannel(ctx, account, owner, text, request, binding, reply, version, files)
+func (r *ResidentRuntime) SendChannel(ctx context.Context, account, owner, text, request, binding, reply string, version []byte, files []MessageAttachment, source *wire.InboundSource, metadata *wire.InboundMetadata) (string, error) {
+	return r.service.SendChannel(ctx, account, owner, text, request, binding, reply, version, files, source, metadata)
 }

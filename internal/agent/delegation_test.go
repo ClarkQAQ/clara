@@ -101,10 +101,10 @@ func TestManagerDispatchIdempotencyAndCallback(t *testing.T) {
 	ctx := context.Background()
 	j, state := supervisorTest(t, s)
 	c := ordinaryTest(t, s)
-	call := id.New("call")
+	call := strings.Repeat("call-", 25)
 	in := manageInput{Action: "send", ID: c.ID, Text: "\u6267\u884c\u59d4\u6d3e"}
 	raw, _ := json.Marshal(in)
-	if len(j.turn+"-"+id.New("dispatch")) <= 100 {
+	if len(j.turn+"-"+call) <= 100 {
 		t.Fatal("fixture does not reproduce long request IDs")
 	}
 	invoke := func() DispatchReceipt {
@@ -323,7 +323,8 @@ func TestManagerScopeInspectAndApproval(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	legacy := legacyApprovalDispatchHash(c.ID, SubmitInput{ReplyTo: view.PlanMessageID, RequestID: approved.ID, Mode: "steer", Paths: []string{}})
+	source := dispatchSource{Run: j.turn, Call: "approve-call"}
+	legacy := legacyApprovalDispatchHash(c.ID, SubmitInput{ReplyTo: view.PlanMessageID, RequestID: source.legacyID(), Mode: "steer", Paths: []string{}})
 	if err := s.DB.Delegation.UpdateOneID(approved.ID).SetRequestHash(legacy).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}

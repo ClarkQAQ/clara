@@ -6,6 +6,7 @@ import (
 	"clara-cloud/ent/channelbinding"
 	"clara-cloud/ent/channelinput"
 	"clara-cloud/ent/message"
+	"clara-cloud/internal/channel/wire"
 	"context"
 	"errors"
 	"fmt"
@@ -38,6 +39,12 @@ func (_c *ChannelInputCreate) SetBindingID(v string) *ChannelInputCreate {
 // SetReplyKey sets the "reply_key" field.
 func (_c *ChannelInputCreate) SetReplyKey(v string) *ChannelInputCreate {
 	_c.mutation.SetReplyKey(v)
+	return _c
+}
+
+// SetMetadata sets the "metadata" field.
+func (_c *ChannelInputCreate) SetMetadata(v *wire.InboundMetadata) *ChannelInputCreate {
+	_c.mutation.SetMetadata(v)
 	return _c
 }
 
@@ -142,6 +149,10 @@ func (_c *ChannelInputCreate) createSpec() (*ChannelInput, *sqlgraph.CreateSpec)
 	if value, ok := _c.mutation.ReplyKey(); ok {
 		_spec.SetField(channelinput.FieldReplyKey, field.TypeString, value)
 		_node.ReplyKey = value
+	}
+	if value, ok := _c.mutation.Metadata(); ok {
+		_spec.SetField(channelinput.FieldMetadata, field.TypeJSON, value)
+		_node.Metadata = value
 	}
 	if nodes := _c.mutation.BindingIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
@@ -265,6 +276,24 @@ func (u *ChannelInputUpsert) UpdateReplyKey() *ChannelInputUpsert {
 	return u
 }
 
+// SetMetadata sets the "metadata" field.
+func (u *ChannelInputUpsert) SetMetadata(v *wire.InboundMetadata) *ChannelInputUpsert {
+	u.Set(channelinput.FieldMetadata, v)
+	return u
+}
+
+// UpdateMetadata sets the "metadata" field to the value that was provided on create.
+func (u *ChannelInputUpsert) UpdateMetadata() *ChannelInputUpsert {
+	u.SetExcluded(channelinput.FieldMetadata)
+	return u
+}
+
+// ClearMetadata clears the value of the "metadata" field.
+func (u *ChannelInputUpsert) ClearMetadata() *ChannelInputUpsert {
+	u.SetNull(channelinput.FieldMetadata)
+	return u
+}
+
 // UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
 // Using this option is equivalent to using:
 //
@@ -352,6 +381,27 @@ func (u *ChannelInputUpsertOne) SetReplyKey(v string) *ChannelInputUpsertOne {
 func (u *ChannelInputUpsertOne) UpdateReplyKey() *ChannelInputUpsertOne {
 	return u.Update(func(s *ChannelInputUpsert) {
 		s.UpdateReplyKey()
+	})
+}
+
+// SetMetadata sets the "metadata" field.
+func (u *ChannelInputUpsertOne) SetMetadata(v *wire.InboundMetadata) *ChannelInputUpsertOne {
+	return u.Update(func(s *ChannelInputUpsert) {
+		s.SetMetadata(v)
+	})
+}
+
+// UpdateMetadata sets the "metadata" field to the value that was provided on create.
+func (u *ChannelInputUpsertOne) UpdateMetadata() *ChannelInputUpsertOne {
+	return u.Update(func(s *ChannelInputUpsert) {
+		s.UpdateMetadata()
+	})
+}
+
+// ClearMetadata clears the value of the "metadata" field.
+func (u *ChannelInputUpsertOne) ClearMetadata() *ChannelInputUpsertOne {
+	return u.Update(func(s *ChannelInputUpsert) {
+		s.ClearMetadata()
 	})
 }
 
@@ -607,6 +657,27 @@ func (u *ChannelInputUpsertBulk) SetReplyKey(v string) *ChannelInputUpsertBulk {
 func (u *ChannelInputUpsertBulk) UpdateReplyKey() *ChannelInputUpsertBulk {
 	return u.Update(func(s *ChannelInputUpsert) {
 		s.UpdateReplyKey()
+	})
+}
+
+// SetMetadata sets the "metadata" field.
+func (u *ChannelInputUpsertBulk) SetMetadata(v *wire.InboundMetadata) *ChannelInputUpsertBulk {
+	return u.Update(func(s *ChannelInputUpsert) {
+		s.SetMetadata(v)
+	})
+}
+
+// UpdateMetadata sets the "metadata" field to the value that was provided on create.
+func (u *ChannelInputUpsertBulk) UpdateMetadata() *ChannelInputUpsertBulk {
+	return u.Update(func(s *ChannelInputUpsert) {
+		s.UpdateMetadata()
+	})
+}
+
+// ClearMetadata clears the value of the "metadata" field.
+func (u *ChannelInputUpsertBulk) ClearMetadata() *ChannelInputUpsertBulk {
+	return u.Update(func(s *ChannelInputUpsert) {
+		s.ClearMetadata()
 	})
 }
 

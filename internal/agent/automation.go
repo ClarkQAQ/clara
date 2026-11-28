@@ -16,8 +16,8 @@ import (
 	"clara-cloud/ent/automationrun"
 	"clara-cloud/internal/apperror"
 	"clara-cloud/internal/db/entstore"
+	"clara-cloud/internal/id"
 	"clara-cloud/internal/logging"
-	"clara-code/pkg/util/id"
 	"github.com/robfig/cron/v3"
 )
 
@@ -214,7 +214,8 @@ func (s *Service) RunAutomationNow(ctx context.Context, account, automationID, r
 		return "", ErrInvalid
 	}
 	digest := sha256.Sum256([]byte(automationID + "\x00" + requestID))
-	runID := fmt.Sprintf("manual_run_%x", digest)
+	legacyID := fmt.Sprintf("manual_run_%x", digest)
+	runID := id.Derive("manual_run", "automation.manual_run", legacyID)
 	err := s.DB.Write(ctx, func(tx *ent.Tx) error {
 		owner, err := s.DB.LockAccount(ctx, tx, account)
 		if err != nil {
@@ -229,6 +230,15 @@ func (s *Service) RunAutomationNow(ctx context.Context, account, automationID, r
 		}
 		if rule.Kind != automation.KindCron {
 			return ErrAutomationRunRequiresCron
+		}
+		legacy, err := tx.AutomationRun.Query().Where(automationrun.IDEQ(legacyID), automationrun.AccountIDEQ(account),
+			automationrun.AutomationIDEQ(rule.ID)).Exist(ctx)
+		if err != nil {
+			return err
+		}
+		if legacy {
+			runID = legacyID
+			return nil
 		}
 		return tx.AutomationRun.Create().SetID(runID).SetAutomationID(rule.ID).SetAccountID(rule.AccountID).
 			SetPrompt(rule.Prompt).SetScheduledAt(now()).OnConflictColumns(automationrun.FieldID).Ignore().Exec(ctx)

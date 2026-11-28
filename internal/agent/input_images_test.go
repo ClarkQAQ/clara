@@ -236,7 +236,7 @@ func TestResidentImageAttachmentsResumeAndSteer(t *testing.T) {
 		t.Fatal(err)
 	}
 	channelFiles := []MessageAttachment{{Path: "/\u6e20\u9053.png", Name: "\u6e20\u9053.png", MIME: "image/png"}}
-	if _, err := s.Clara.SendChannel(ctx, "one", chat.ID, "View image", "resume-channel-image", binding, "reply", []byte{1}, channelFiles); err != nil {
+	if _, err := s.Clara.SendChannel(ctx, "one", chat.ID, "View image", "resume-channel-image", binding, "reply", []byte{1}, channelFiles, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	j := nextJob(t, s, chat.ID)

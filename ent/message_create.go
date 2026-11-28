@@ -9,6 +9,7 @@ import (
 	"clara-cloud/ent/conversationtitlejob"
 	"clara-cloud/ent/message"
 	"clara-cloud/ent/turninput"
+	"clara-cloud/internal/channel/wire"
 	"context"
 	"encoding/json/jsontext"
 	"errors"
@@ -25,6 +26,20 @@ type MessageCreate struct {
 	mutation *MessageMutation
 	hooks    []Hook
 	conflict []sql.ConflictOption
+}
+
+// SetReferenceSequence sets the "reference_sequence" field.
+func (_c *MessageCreate) SetReferenceSequence(v int64) *MessageCreate {
+	_c.mutation.SetReferenceSequence(v)
+	return _c
+}
+
+// SetNillableReferenceSequence sets the "reference_sequence" field if the given value is not nil.
+func (_c *MessageCreate) SetNillableReferenceSequence(v *int64) *MessageCreate {
+	if v != nil {
+		_c.SetReferenceSequence(*v)
+	}
+	return _c
 }
 
 // SetKey sets the "key" field.
@@ -168,6 +183,12 @@ func (_c *MessageCreate) SetNillableChannelLabel(v *string) *MessageCreate {
 	if v != nil {
 		_c.SetChannelLabel(*v)
 	}
+	return _c
+}
+
+// SetChannelSource sets the "channel_source" field.
+func (_c *MessageCreate) SetChannelSource(v *wire.InboundSource) *MessageCreate {
+	_c.mutation.SetChannelSource(v)
 	return _c
 }
 
@@ -383,6 +404,10 @@ func (_c *MessageCreate) ExecX(ctx context.Context) {
 
 // defaults sets the default values of the builder before save.
 func (_c *MessageCreate) defaults() {
+	if _, ok := _c.mutation.ReferenceSequence(); !ok {
+		v := message.DefaultReferenceSequence
+		_c.mutation.SetReferenceSequence(v)
+	}
 	if _, ok := _c.mutation.ReplyTo(); !ok {
 		v := message.DefaultReplyTo
 		_c.mutation.SetReplyTo(v)
@@ -451,6 +476,9 @@ func (_c *MessageCreate) defaults() {
 
 // check runs all checks and user-defined validators on the builder.
 func (_c *MessageCreate) check() error {
+	if _, ok := _c.mutation.ReferenceSequence(); !ok {
+		return &ValidationError{Name: "reference_sequence", err: errors.New(`ent: missing required field "Message.reference_sequence"`)}
+	}
 	if _, ok := _c.mutation.Key(); !ok {
 		return &ValidationError{Name: "key", err: errors.New(`ent: missing required field "Message.key"`)}
 	}
@@ -547,6 +575,10 @@ func (_c *MessageCreate) createSpec() (*Message, *sqlgraph.CreateSpec) {
 		_node.ID = id
 		_spec.ID.Value = id
 	}
+	if value, ok := _c.mutation.ReferenceSequence(); ok {
+		_spec.SetField(message.FieldReferenceSequence, field.TypeInt64, value)
+		_node.ReferenceSequence = value
+	}
 	if value, ok := _c.mutation.Key(); ok {
 		_spec.SetField(message.FieldKey, field.TypeString, value)
 		_node.Key = value
@@ -606,6 +638,10 @@ func (_c *MessageCreate) createSpec() (*Message, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.ChannelLabel(); ok {
 		_spec.SetField(message.FieldChannelLabel, field.TypeString, value)
 		_node.ChannelLabel = value
+	}
+	if value, ok := _c.mutation.ChannelSource(); ok {
+		_spec.SetField(message.FieldChannelSource, field.TypeJSON, value)
+		_node.ChannelSource = value
 	}
 	if value, ok := _c.mutation.DeliveryState(); ok {
 		_spec.SetField(message.FieldDeliveryState, field.TypeString, value)
@@ -723,7 +759,7 @@ func (_c *MessageCreate) createSpec() (*Message, *sqlgraph.CreateSpec) {
 // of the `INSERT` statement. For example:
 //
 //	client.Message.Create().
-//		SetKey(v).
+//		SetReferenceSequence(v).
 //		OnConflict(
 //			// Update the row with the new values
 //			// the was proposed for insertion.
@@ -732,7 +768,7 @@ func (_c *MessageCreate) createSpec() (*Message, *sqlgraph.CreateSpec) {
 //		// Override some of the fields with custom
 //		// update values.
 //		Update(func(u *ent.MessageUpsert) {
-//			SetKey(v+v).
+//			SetReferenceSequence(v+v).
 //		}).
 //		Exec(ctx)
 func (_c *MessageCreate) OnConflict(opts ...sql.ConflictOption) *MessageUpsertOne {
@@ -767,6 +803,24 @@ type (
 		*sql.UpdateSet
 	}
 )
+
+// SetReferenceSequence sets the "reference_sequence" field.
+func (u *MessageUpsert) SetReferenceSequence(v int64) *MessageUpsert {
+	u.Set(message.FieldReferenceSequence, v)
+	return u
+}
+
+// UpdateReferenceSequence sets the "reference_sequence" field to the value that was provided on create.
+func (u *MessageUpsert) UpdateReferenceSequence() *MessageUpsert {
+	u.SetExcluded(message.FieldReferenceSequence)
+	return u
+}
+
+// AddReferenceSequence adds v to the "reference_sequence" field.
+func (u *MessageUpsert) AddReferenceSequence(v int64) *MessageUpsert {
+	u.Add(message.FieldReferenceSequence, v)
+	return u
+}
 
 // SetKey sets the "key" field.
 func (u *MessageUpsert) SetKey(v string) *MessageUpsert {
@@ -984,6 +1038,24 @@ func (u *MessageUpsert) UpdateChannelLabel() *MessageUpsert {
 	return u
 }
 
+// SetChannelSource sets the "channel_source" field.
+func (u *MessageUpsert) SetChannelSource(v *wire.InboundSource) *MessageUpsert {
+	u.Set(message.FieldChannelSource, v)
+	return u
+}
+
+// UpdateChannelSource sets the "channel_source" field to the value that was provided on create.
+func (u *MessageUpsert) UpdateChannelSource() *MessageUpsert {
+	u.SetExcluded(message.FieldChannelSource)
+	return u
+}
+
+// ClearChannelSource clears the value of the "channel_source" field.
+func (u *MessageUpsert) ClearChannelSource() *MessageUpsert {
+	u.SetNull(message.FieldChannelSource)
+	return u
+}
+
 // SetDeliveryState sets the "delivery_state" field.
 func (u *MessageUpsert) SetDeliveryState(v string) *MessageUpsert {
 	u.Set(message.FieldDeliveryState, v)
@@ -1126,6 +1198,27 @@ func (u *MessageUpsertOne) Update(set func(*MessageUpsert)) *MessageUpsertOne {
 		set(&MessageUpsert{UpdateSet: update})
 	}))
 	return u
+}
+
+// SetReferenceSequence sets the "reference_sequence" field.
+func (u *MessageUpsertOne) SetReferenceSequence(v int64) *MessageUpsertOne {
+	return u.Update(func(s *MessageUpsert) {
+		s.SetReferenceSequence(v)
+	})
+}
+
+// AddReferenceSequence adds v to the "reference_sequence" field.
+func (u *MessageUpsertOne) AddReferenceSequence(v int64) *MessageUpsertOne {
+	return u.Update(func(s *MessageUpsert) {
+		s.AddReferenceSequence(v)
+	})
+}
+
+// UpdateReferenceSequence sets the "reference_sequence" field to the value that was provided on create.
+func (u *MessageUpsertOne) UpdateReferenceSequence() *MessageUpsertOne {
+	return u.Update(func(s *MessageUpsert) {
+		s.UpdateReferenceSequence()
+	})
 }
 
 // SetKey sets the "key" field.
@@ -1380,6 +1473,27 @@ func (u *MessageUpsertOne) UpdateChannelLabel() *MessageUpsertOne {
 	})
 }
 
+// SetChannelSource sets the "channel_source" field.
+func (u *MessageUpsertOne) SetChannelSource(v *wire.InboundSource) *MessageUpsertOne {
+	return u.Update(func(s *MessageUpsert) {
+		s.SetChannelSource(v)
+	})
+}
+
+// UpdateChannelSource sets the "channel_source" field to the value that was provided on create.
+func (u *MessageUpsertOne) UpdateChannelSource() *MessageUpsertOne {
+	return u.Update(func(s *MessageUpsert) {
+		s.UpdateChannelSource()
+	})
+}
+
+// ClearChannelSource clears the value of the "channel_source" field.
+func (u *MessageUpsertOne) ClearChannelSource() *MessageUpsertOne {
+	return u.Update(func(s *MessageUpsert) {
+		s.ClearChannelSource()
+	})
+}
+
 // SetDeliveryState sets the "delivery_state" field.
 func (u *MessageUpsertOne) SetDeliveryState(v string) *MessageUpsertOne {
 	return u.Update(func(s *MessageUpsert) {
@@ -1627,7 +1741,7 @@ func (_c *MessageCreateBulk) ExecX(ctx context.Context) {
 //		// Override some of the fields with custom
 //		// update values.
 //		Update(func(u *ent.MessageUpsert) {
-//			SetKey(v+v).
+//			SetReferenceSequence(v+v).
 //		}).
 //		Exec(ctx)
 func (_c *MessageCreateBulk) OnConflict(opts ...sql.ConflictOption) *MessageUpsertBulk {
@@ -1704,6 +1818,27 @@ func (u *MessageUpsertBulk) Update(set func(*MessageUpsert)) *MessageUpsertBulk 
 		set(&MessageUpsert{UpdateSet: update})
 	}))
 	return u
+}
+
+// SetReferenceSequence sets the "reference_sequence" field.
+func (u *MessageUpsertBulk) SetReferenceSequence(v int64) *MessageUpsertBulk {
+	return u.Update(func(s *MessageUpsert) {
+		s.SetReferenceSequence(v)
+	})
+}
+
+// AddReferenceSequence adds v to the "reference_sequence" field.
+func (u *MessageUpsertBulk) AddReferenceSequence(v int64) *MessageUpsertBulk {
+	return u.Update(func(s *MessageUpsert) {
+		s.AddReferenceSequence(v)
+	})
+}
+
+// UpdateReferenceSequence sets the "reference_sequence" field to the value that was provided on create.
+func (u *MessageUpsertBulk) UpdateReferenceSequence() *MessageUpsertBulk {
+	return u.Update(func(s *MessageUpsert) {
+		s.UpdateReferenceSequence()
+	})
 }
 
 // SetKey sets the "key" field.
@@ -1955,6 +2090,27 @@ func (u *MessageUpsertBulk) SetChannelLabel(v string) *MessageUpsertBulk {
 func (u *MessageUpsertBulk) UpdateChannelLabel() *MessageUpsertBulk {
 	return u.Update(func(s *MessageUpsert) {
 		s.UpdateChannelLabel()
+	})
+}
+
+// SetChannelSource sets the "channel_source" field.
+func (u *MessageUpsertBulk) SetChannelSource(v *wire.InboundSource) *MessageUpsertBulk {
+	return u.Update(func(s *MessageUpsert) {
+		s.SetChannelSource(v)
+	})
+}
+
+// UpdateChannelSource sets the "channel_source" field to the value that was provided on create.
+func (u *MessageUpsertBulk) UpdateChannelSource() *MessageUpsertBulk {
+	return u.Update(func(s *MessageUpsert) {
+		s.UpdateChannelSource()
+	})
+}
+
+// ClearChannelSource clears the value of the "channel_source" field.
+func (u *MessageUpsertBulk) ClearChannelSource() *MessageUpsertBulk {
+	return u.Update(func(s *MessageUpsert) {
+		s.ClearChannelSource()
 	})
 }
 

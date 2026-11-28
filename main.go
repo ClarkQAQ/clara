@@ -244,6 +244,8 @@ func serve(ctx context.Context, cfg config.Env) error {
 	if err := channels.Prepare(ctx); err != nil {
 		return fmt.Errorf("prepare chat channels: %w", err)
 	}
+	agents.ChannelTyping = channels.TrackTyping
+	agents.AwaitChannelDelivery = channels.AwaitDelivery
 	authentication := auth.Service{DB: database, Config: cfg, Settings: settings}
 	oidc, err := auth.NewOIDC(authentication, cfg)
 	if err != nil {

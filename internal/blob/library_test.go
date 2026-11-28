@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io/fs"
 	"os"
+	"slices"
 	"testing"
 	"time"
 
@@ -13,6 +14,7 @@ import (
 	"clara-cloud/ent/trashitem"
 	"clara-cloud/internal/config"
 	"clara-cloud/internal/db/entstore"
+	"clara-cloud/internal/id"
 	"clara-cloud/internal/testutil"
 	"clara-cloud/internal/testutil/postgresfixture"
 )
@@ -50,6 +52,56 @@ func testLibrary(t *testing.T, quota int64) (*Store, *entstore.Store) {
 	}
 	t.Cleanup(store.Close)
 	return store, database
+}
+
+func TestTrashPaginationAcrossIDFormats(t *testing.T) {
+	store, database := testLibrary(t, 1<<20)
+	ctx := t.Context()
+	latest := time.Now().UTC().Truncate(time.Millisecond)
+	boundary := latest.Add(-time.Minute)
+	oldest := boundary.Add(-time.Minute)
+	legacy := func(stamp time.Time) string {
+		return "trash_" + stamp.Format("20060102T150405.000000000") + "_1234567890abcdef1234"
+	}
+	currentID, tiedID := id.New("trash"), id.New("trash")
+	legacyBoundary, legacyOldest := legacy(boundary), legacy(oldest)
+	for _, item := range []struct {
+		key     string
+		deleted time.Time
+	}{
+		{currentID, latest},
+		{legacyBoundary, boundary},
+		{tiedID, boundary},
+		{legacyOldest, oldest},
+	} {
+		if err := database.TrashItem.Create().SetID(item.key).SetAccountID("one").SetKind(string(Space)).
+			SetPath("/" + item.key).SetDirectory(false).SetSize(0).
+			SetDeletedAt(item.deleted.UnixMilli()).SetExpiresAt(latest.Add(time.Hour).UnixMilli()).Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	list := func(cursor string, expected ...string) []TrashItem {
+		t.Helper()
+		rows, err := store.ListTrash(ctx, "one", cursor, 2)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var keys []string
+		for _, row := range rows {
+			keys = append(keys, row.ID)
+		}
+		if !slices.Equal(keys, expected) {
+			t.Fatalf("trash page for %q = %q, want %q", cursor, keys, expected)
+		}
+		return rows
+	}
+	first := list("", currentID, legacyBoundary)
+	list(legacyBoundary, tiedID, legacyOldest)
+	if err := database.TrashItem.DeleteOneID(legacyBoundary).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	list(first[1].Cursor(), tiedID, legacyOldest)
+	list(legacyBoundary, tiedID, legacyOldest)
 }
 
 func TestTrashKeepsQuotaUntilExpiryAndRestoresWholeTree(t *testing.T) {

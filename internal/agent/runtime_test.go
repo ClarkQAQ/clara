@@ -11,6 +11,7 @@ import (
 
 	"clara-cloud/ent"
 	"clara-cloud/ent/agentcontext"
+	"clara-cloud/ent/channeldelivery"
 	"clara-cloud/ent/contextoperation"
 	"clara-cloud/ent/event"
 	"clara-cloud/ent/message"
@@ -19,6 +20,7 @@ import (
 	"clara-cloud/ent/run"
 	"clara-cloud/ent/submission"
 	"clara-cloud/internal/apperror"
+	"clara-cloud/internal/channel/wire"
 	"clara-code/pkg/core/prompt"
 	"clara-code/pkg/model"
 )
@@ -299,6 +301,80 @@ func TestResidentReplyCorrection(t *testing.T) {
 	}
 }
 
+func TestResidentExternalQuotedReplyFinishesNormally(t *testing.T) {
+	const account, binding, nativeID = "one", "telegram-binding", "42"
+	const request, reply = "Quote this message and reply with Got it", "Got it."
+	const callID = "quoted-reply"
+	ctx := t.Context()
+	s := testService(t)
+	clara, err := s.Clara.Ensure(ctx, account)
+	if err != nil {
+		t.Fatal(err)
+	}
+	credential := []byte("credential")
+	if err := s.DB.ChannelBinding.Create().SetID(binding).SetAccountID(account).SetPlatform("telegram").SetPeer("10").
+		SetCredential(credential).SetCredentialHash("hash").SetEnabled(true).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	metadata := &wire.InboundMetadata{NativeMessageID: nativeID}
+	turn, err := s.Clara.SendChannel(ctx, account, clara.ID, request, "incoming-quote", binding, nativeID, credential, nil, nil, metadata)
+	if err != nil {
+		t.Fatal(err)
+	}
+	incoming, err := s.DB.Message.Query().Where(message.TurnIDEQ(turn), message.RoleEQ("channel")).Only(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	language := &capturedPromptModel{reply: func(_ context.Context, call model.Call, step int) (model.StreamResponse, error) {
+		switch step {
+		case 1:
+			for _, item := range call.Prompt {
+				header, body, ok := modelInputHeader(item)
+				if !ok || body != request {
+					continue
+				}
+				if header.channel != modelChannelReference(binding) || header.id != messageReference(incoming) {
+					t.Fatalf("incorrect quote target in model input: %+v", header)
+				}
+				input, err := json.Marshal(SendOutput{Channel: header.channel, Text: reply, ReplyTo: header.id})
+				if err != nil {
+					t.Fatal(err)
+				}
+				return residentPartsStream(
+					model.StreamPart{Type: model.StreamPartTypeToolCall, ID: callID, ToolCallName: "message_send", ToolCallInput: string(input)},
+					model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls},
+				), nil
+			}
+			return nil, errors.New("model did not receive the quote request")
+		case 2:
+			result, ok := questionTestResults(call)[callID].(model.ToolResultOutputContentText)
+			var receipt SentMessage
+			if !ok || json.Unmarshal([]byte(result.Text), &receipt) != nil || receipt.Status != "pending" {
+				t.Fatalf("unexpected quoted send receipt: %+v", result)
+			}
+			return residentTextStream(""), nil
+		default:
+			return nil, fmt.Errorf("unexpected model step %d after the visible reply", step)
+		}
+	}}
+	s.Model = language
+	if err := s.execute(ctx, nextJob(t, s, clara.ID), s.Clara.stream, s.Clara.checkReply); err != nil {
+		t.Fatal(err)
+	}
+	finished, err := s.DB.Run.Get(ctx, turn)
+	if err != nil || finished.State != run.StateCompleted || len(language.calls) != 2 {
+		t.Fatalf("quoted send did not complete without a finish tool: %v, model calls=%d, %v", finished, len(language.calls), err)
+	}
+	sent, err := s.DB.Message.Query().Where(message.TurnIDEQ(turn), message.RoleEQ("assistant")).Only(ctx)
+	if err != nil || sent.Body != reply || sent.ReplyTo != incoming.Key || sent.ChannelID != binding {
+		t.Fatalf("unexpected visible reply: %v, %v", sent, err)
+	}
+	delivery, err := s.DB.ChannelDelivery.Query().Where(channeldelivery.TurnIDEQ(turn)).Only(ctx)
+	if err != nil || delivery.MessageID != sent.Key || delivery.ReplyKey != nativeID {
+		t.Fatalf("quote did not reach the external delivery: %v, %v", delivery, err)
+	}
+}
+
 func TestResidentReplyCorrectionSurvivesRestart(t *testing.T) {
 	for _, reminded := range []bool{false, true} {
 		t.Run(fmt.Sprintf("reminded=%v", reminded), func(t *testing.T) {
@@ -423,7 +499,11 @@ func TestResidentReplyCorrectionTracksSteering(t *testing.T) {
 		t.Fatalf("delivery reminder lost its runtime identity: %+v", reminder)
 	}
 	text, ok := model.AsMessagePart[model.TextPart](reminder.Content[0])
-	if !ok || !strings.Contains(text.Text, fmt.Sprintf("input %q from channel %q", second.MessageID, "web")) {
+	secondMessage, err := replyMessage(ctx, s.DB.Client, c.ID, second.MessageID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !ok || !strings.Contains(text.Text, fmt.Sprintf("input %q from channel %q", messageReference(secondMessage), "web")) {
 		t.Fatalf("delivery reminder points to the wrong input: %+v", reminder)
 	}
 	if _, err := s.Clara.SendOutput(ctx, "one", c.ID, j.turn, "second", SendOutput{Channel: "web", Text: "second reply"}); err != nil {
@@ -604,7 +684,7 @@ func TestLargeTranscriptHasIndependentBoundedContextAndRecall(t *testing.T) {
 	}
 	countTest(t, 10001, s.DB.Message.Query().Where(message.ConversationIDEQ(branch.ID)))
 	countTest(t, 1, s.DB.Message.Query().Where(message.ConversationIDEQ(branch.ID),
-		message.IDEQ(branch.BranchAfterMessageSequence), message.KeyEQ(branch.ID+":long")))
+		message.IDEQ(branch.BranchAfterMessageSequence), message.KeyEQ(branchMessageKey(branch.ID, "long"))))
 	submitTest(t, s, c.ID, "next", "steer")
 	state, err := s.begin(ctx, nextJob(t, s, c.ID))
 	if err != nil || len(state.History) > 3 {

@@ -422,15 +422,15 @@ func init() {
 	// channeldelivery.DefaultMessageID holds the default value on creation for the message_id field.
 	channeldelivery.DefaultMessageID = channeldeliveryDescMessageID.Default.(string)
 	// channeldeliveryDescState is the schema descriptor for state field.
-	channeldeliveryDescState := channeldeliveryFields[7].Descriptor()
+	channeldeliveryDescState := channeldeliveryFields[8].Descriptor()
 	// channeldelivery.DefaultState holds the default value on creation for the state field.
 	channeldelivery.DefaultState = channeldeliveryDescState.Default.(string)
 	// channeldeliveryDescFiles is the schema descriptor for files field.
-	channeldeliveryDescFiles := channeldeliveryFields[8].Descriptor()
+	channeldeliveryDescFiles := channeldeliveryFields[9].Descriptor()
 	// channeldelivery.DefaultFiles holds the default value on creation for the files field.
 	channeldelivery.DefaultFiles = channeldeliveryDescFiles.Default.(jsontext.Value)
 	// channeldeliveryDescProgress is the schema descriptor for progress field.
-	channeldeliveryDescProgress := channeldeliveryFields[9].Descriptor()
+	channeldeliveryDescProgress := channeldeliveryFields[10].Descriptor()
 	// channeldelivery.DefaultProgress holds the default value on creation for the progress field.
 	channeldelivery.DefaultProgress = channeldeliveryDescProgress.Default.(int64)
 	// channeldeliveryDescID is the schema descriptor for id field.
@@ -787,68 +787,72 @@ func init() {
 	managedmodel.IDValidator = managedmodelDescID.Validators[0].(func(string) error)
 	messageFields := schema.Message{}.Fields()
 	_ = messageFields
+	// messageDescReferenceSequence is the schema descriptor for reference_sequence field.
+	messageDescReferenceSequence := messageFields[1].Descriptor()
+	// message.DefaultReferenceSequence holds the default value on creation for the reference_sequence field.
+	message.DefaultReferenceSequence = messageDescReferenceSequence.Default.(int64)
 	// messageDescReplyTo is the schema descriptor for reply_to field.
-	messageDescReplyTo := messageFields[6].Descriptor()
+	messageDescReplyTo := messageFields[7].Descriptor()
 	// message.DefaultReplyTo holds the default value on creation for the reply_to field.
 	message.DefaultReplyTo = messageDescReplyTo.Default.(string)
 	// messageDescAttachments is the schema descriptor for attachments field.
-	messageDescAttachments := messageFields[7].Descriptor()
+	messageDescAttachments := messageFields[8].Descriptor()
 	// message.DefaultAttachments holds the default value on creation for the attachments field.
 	message.DefaultAttachments = messageDescAttachments.Default.(jsontext.Value)
 	// messageDescSendKey is the schema descriptor for send_key field.
-	messageDescSendKey := messageFields[9].Descriptor()
+	messageDescSendKey := messageFields[10].Descriptor()
 	// message.DefaultSendKey holds the default value on creation for the send_key field.
 	message.DefaultSendKey = messageDescSendKey.Default.(string)
 	// messageDescKnowledgeReferences is the schema descriptor for knowledge_references field.
-	messageDescKnowledgeReferences := messageFields[10].Descriptor()
+	messageDescKnowledgeReferences := messageFields[11].Descriptor()
 	// message.DefaultKnowledgeReferences holds the default value on creation for the knowledge_references field.
 	message.DefaultKnowledgeReferences = messageDescKnowledgeReferences.Default.(jsontext.Value)
 	// messageDescKnowledgeContext is the schema descriptor for knowledge_context field.
-	messageDescKnowledgeContext := messageFields[11].Descriptor()
+	messageDescKnowledgeContext := messageFields[12].Descriptor()
 	// message.DefaultKnowledgeContext holds the default value on creation for the knowledge_context field.
 	message.DefaultKnowledgeContext = messageDescKnowledgeContext.Default.(jsontext.Value)
 	// messageDescDisliked is the schema descriptor for disliked field.
-	messageDescDisliked := messageFields[13].Descriptor()
+	messageDescDisliked := messageFields[14].Descriptor()
 	// message.DefaultDisliked holds the default value on creation for the disliked field.
 	message.DefaultDisliked = messageDescDisliked.Default.(bool)
 	// messageDescPlanProposal is the schema descriptor for plan_proposal field.
-	messageDescPlanProposal := messageFields[14].Descriptor()
+	messageDescPlanProposal := messageFields[15].Descriptor()
 	// message.DefaultPlanProposal holds the default value on creation for the plan_proposal field.
 	message.DefaultPlanProposal = messageDescPlanProposal.Default.(bool)
 	// messageDescChannelID is the schema descriptor for channel_id field.
-	messageDescChannelID := messageFields[15].Descriptor()
+	messageDescChannelID := messageFields[16].Descriptor()
 	// message.DefaultChannelID holds the default value on creation for the channel_id field.
 	message.DefaultChannelID = messageDescChannelID.Default.(string)
 	// messageDescChannelLabel is the schema descriptor for channel_label field.
-	messageDescChannelLabel := messageFields[16].Descriptor()
+	messageDescChannelLabel := messageFields[17].Descriptor()
 	// message.DefaultChannelLabel holds the default value on creation for the channel_label field.
 	message.DefaultChannelLabel = messageDescChannelLabel.Default.(string)
 	// messageDescDeliveryState is the schema descriptor for delivery_state field.
-	messageDescDeliveryState := messageFields[17].Descriptor()
+	messageDescDeliveryState := messageFields[19].Descriptor()
 	// message.DefaultDeliveryState holds the default value on creation for the delivery_state field.
 	message.DefaultDeliveryState = messageDescDeliveryState.Default.(string)
 	// messageDescSourceAgentID is the schema descriptor for source_agent_id field.
-	messageDescSourceAgentID := messageFields[18].Descriptor()
+	messageDescSourceAgentID := messageFields[20].Descriptor()
 	// message.DefaultSourceAgentID holds the default value on creation for the source_agent_id field.
 	message.DefaultSourceAgentID = messageDescSourceAgentID.Default.(string)
 	// messageDescSourceName is the schema descriptor for source_name field.
-	messageDescSourceName := messageFields[19].Descriptor()
+	messageDescSourceName := messageFields[21].Descriptor()
 	// message.DefaultSourceName holds the default value on creation for the source_name field.
 	message.DefaultSourceName = messageDescSourceName.Default.(string)
 	// messageDescCallback is the schema descriptor for callback field.
-	messageDescCallback := messageFields[20].Descriptor()
+	messageDescCallback := messageFields[22].Descriptor()
 	// message.DefaultCallback holds the default value on creation for the callback field.
 	message.DefaultCallback = messageDescCallback.Default.(string)
 	// messageDescQuestionQuote is the schema descriptor for question_quote field.
-	messageDescQuestionQuote := messageFields[21].Descriptor()
+	messageDescQuestionQuote := messageFields[23].Descriptor()
 	// message.DefaultQuestionQuote holds the default value on creation for the question_quote field.
 	message.DefaultQuestionQuote = messageDescQuestionQuote.Default.(string)
 	// messageDescFeedback is the schema descriptor for feedback field.
-	messageDescFeedback := messageFields[22].Descriptor()
+	messageDescFeedback := messageFields[24].Descriptor()
 	// message.DefaultFeedback holds the default value on creation for the feedback field.
 	message.DefaultFeedback = messageDescFeedback.Default.(int64)
 	// messageDescFeedbackRevision is the schema descriptor for feedback_revision field.
-	messageDescFeedbackRevision := messageFields[23].Descriptor()
+	messageDescFeedbackRevision := messageFields[25].Descriptor()
 	// message.DefaultFeedbackRevision holds the default value on creation for the feedback_revision field.
 	message.DefaultFeedbackRevision = messageDescFeedbackRevision.Default.(int64)
 	messagefeedbackFields := schema.MessageFeedback{}.Fields()

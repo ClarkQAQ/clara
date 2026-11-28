@@ -137,13 +137,11 @@ func (Demo) Generate(ctx context.Context, call model.Call) (*model.Response, err
 			if info.GetName() != "message_react" {
 				continue
 			}
-			header, _, _ := strings.Cut(last, "\n")
-			_, fields, _ := strings.Cut(header, " message_id=")
-			var messageID string
-			if err := json.NewDecoder(strings.NewReader(fields)).Decode(&messageID); err != nil {
-				return nil, err
+			header, _, ok := parseMessageHeader(last)
+			if !ok {
+				return nil, errors.New("fixture reaction is missing a message reference")
 			}
-			input, _ := json.Marshal(map[string]string{"message_id": messageID, "emoji": "👍"})
+			input, _ := json.Marshal(map[string]string{"message_id": header.id, "emoji": "👍"})
 			return &model.Response{Content: model.ResponseContent{model.ToolCallContent{
 				ToolCallID: "demo-react", ToolName: "message_react", Input: string(input),
 			}}, FinishReason: model.FinishReasonToolCalls}, nil
@@ -260,22 +258,11 @@ func demoSummaryRequest(call model.Call) bool {
 }
 
 func splitDemoInput(text string) (body, channel, event string) {
-	header, body, hasBody := strings.Cut(text, "\n")
-	header, hasPrefix := strings.CutPrefix(header, "[channel=")
-	header, hasSuffix := strings.CutSuffix(header, "]")
-	if !hasBody || !hasPrefix || !hasSuffix {
+	header, body, ok := parseMessageHeader(text)
+	if !ok {
 		return text, "", ""
 	}
-	channel, fields, hasID := strings.Cut(header, " message_id=")
-	eventStart := strings.LastIndex(fields, " event=")
-	if !hasID || channel == "" || eventStart <= 0 {
-		return text, "", ""
-	}
-	event = fields[eventStart+len(" event="):]
-	if event == "" || strings.ContainsAny(event, " \t\r") {
-		return text, "", ""
-	}
-	return body, channel, event
+	return body, header.channel, header.event
 }
 
 func demoInput(message model.Message) bool {

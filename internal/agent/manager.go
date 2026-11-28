@@ -56,12 +56,85 @@ func (s *Service) manageTool(j job) tool.Tool {
 		if err := json.Unmarshal([]byte(call.Input), &in); err != nil {
 			return tool.ErrorResult("Invalid conversation management parameters"), nil
 		}
+		if err := s.resolveManagedReference(ctx, j.account, &in); err != nil {
+			return tool.ErrorResult(err.Error()), nil
+		}
 		result, err := s.manage(ctx, j, call.ID, in)
 		if err != nil {
 			return tool.ErrorResult(err.Error()), nil
 		}
-		return resultJSON(result)
+		return resultJSON(s.projectManagedReferences(ctx, j.account, in.ID, result))
 	}}
+}
+
+func (s *Service) managedMessageQuery(account, owner string) *ent.MessageQuery {
+	return s.DB.Message.Query().Where(message.ConversationIDEQ(owner),
+		message.HasConversationWith(conv.AccountIDEQ(account), conv.KindEQ(conv.KindOrdinary), conv.TemporaryEQ(false)))
+}
+
+func (s *Service) resolveManagedReference(ctx context.Context, account string, input *manageInput) error {
+	query := s.managedMessageQuery(account, input.ID)
+	switch input.Action {
+	case "send":
+		return resolveModelMessageKey(ctx, query, &input.ReplyTo)
+	case "approve_plan", "change_queue":
+		return resolveModelMessageKey(ctx, query, &input.MessageID)
+	default:
+		return nil
+	}
+}
+
+func (s *Service) projectManagedReferences(ctx context.Context, account, owner string, result any) any {
+	var keys []string
+	switch view := result.(type) {
+	case managedConversation:
+		keys = append(keys, view.PlanMessageID)
+		for _, item := range view.Messages {
+			keys = append(keys, item.ID, item.ReplyTo, item.SendKey)
+		}
+		for _, item := range view.Queue.Messages {
+			keys = append(keys, item.ID, item.ReplyTo)
+		}
+	case Queue:
+		for _, item := range view.Messages {
+			keys = append(keys, item.ID, item.ReplyTo)
+		}
+	case DispatchReceipt:
+		receipt, err := modelDispatchReceipt(ctx, s.managedMessageQuery(account, owner), view)
+		if err != nil {
+			// Formatting a receipt must not turn an already committed dispatch into an error.
+			return result
+		}
+		return receipt
+	default:
+		return result
+	}
+	refs, err := loadModelMessageReferences(ctx, s.managedMessageQuery(account, owner), keys)
+	if err != nil {
+		return result
+	}
+	projectQueue := func(queue *Queue) {
+		for index := range queue.Messages {
+			item := &queue.Messages[index]
+			item.ID, item.ReplyTo = refs.reference(item.ID), refs.reference(item.ReplyTo)
+		}
+	}
+	switch view := result.(type) {
+	case managedConversation:
+		view.PlanMessageID = refs.reference(view.PlanMessageID)
+		for index := range view.Messages {
+			item := &view.Messages[index]
+			item.ID, item.ReplyTo, item.SendKey = refs.reference(item.ID), refs.reference(item.ReplyTo), refs.reference(item.SendKey)
+			item.ChannelID = modelChannelReference(item.ChannelID)
+		}
+		projectQueue(&view.Queue)
+		return view
+	case Queue:
+		projectQueue(&view)
+		return view
+	default:
+		return result
+	}
 }
 
 func (s *Service) manage(ctx context.Context, j job, call string, in manageInput) (any, error) {

@@ -45,11 +45,15 @@ func createMessageBatch(ctx context.Context, tx *ent.Tx, root *ent.MessageCreate
 		if err != nil {
 			return nil, err
 		}
-		children = append(children, tx.Message.Create().SetKey(entstore.MessageAttachmentKey(anchor.Key, firstChild+index)).
+		child := tx.Message.Create().SetKey(entstore.MessageAttachmentKey(anchor.Key, firstChild+index)).
 			SetSendKey(anchor.Key).SetConversationID(anchor.ConversationID).SetTurnID(anchor.TurnID).
 			SetRole(anchor.Role).SetBody("").SetAttachment(data).SetCreatedAt(anchor.CreatedAt).
 			SetChannelID(anchor.ChannelID).SetChannelLabel(anchor.ChannelLabel).SetDeliveryState(anchor.DeliveryState).
-			SetSourceAgentID(anchor.SourceAgentID).SetSourceName(anchor.SourceName))
+			SetSourceAgentID(anchor.SourceAgentID).SetSourceName(anchor.SourceName)
+		if anchor.ChannelSource != nil {
+			child.SetChannelSource(anchor.ChannelSource)
+		}
+		children = append(children, child)
 	}
 	if err := tx.Message.CreateBulk(children...).Exec(ctx); err != nil {
 		return nil, err

@@ -4,42 +4,43 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
+	"strconv"
 	"strings"
 	"time"
 
 	"clara-cloud/ent"
 	"clara-cloud/ent/account"
 	"clara-cloud/ent/channelbinding"
-	"clara-cloud/ent/channelbotstate"
 	"clara-cloud/ent/channeldelivery"
 	"clara-cloud/ent/channelpairing"
 	"clara-cloud/internal/agent"
 	"clara-cloud/internal/blob"
 	"clara-cloud/internal/channel/telegram"
-	"clara-cloud/internal/channel/wecom"
 	"clara-cloud/internal/channel/wire"
 	"clara-cloud/internal/config"
 	"clara-cloud/internal/db/entstore"
 	"clara-cloud/internal/relay"
+	"clara-cloud/internal/secret"
 )
 
-type botRuntime struct {
+type telegramBot struct {
 	id      string
 	adapter wire.SharedAdapter
+	state   *telegram.State
 }
 
-var botPlatforms = [...]channelbinding.Platform{channelbinding.PlatformTelegram, channelbinding.PlatformWecom}
-
-func configuredBots(cfg config.Env) map[channelbinding.Platform]botRuntime {
-	bots := make(map[channelbinding.Platform]botRuntime, 2)
-	if token := strings.TrimSpace(cfg.TelegramBotToken); token != "" {
-		botID, _, _ := strings.Cut(token, ":")
-		bots[channelbinding.PlatformTelegram] = botRuntime{id: botID, adapter: telegram.New(cfg.TelegramAPIBase, token, "")}
+func configureTelegram(cfg config.Env, database *entstore.Store, key *secret.Box, log *slog.Logger) telegramBot {
+	token := strings.TrimSpace(cfg.TelegramBotToken)
+	prefix, _, _ := strings.Cut(token, ":")
+	botID, _ := strconv.ParseInt(prefix, 10, 64)
+	options := telegram.Options{APIID: cfg.TelegramAPIID, APIHash: strings.TrimSpace(cfg.TelegramAPIHash), BotToken: token, BotID: botID}
+	bot := telegramBot{state: telegram.NewState(database, key, options)}
+	if botID > 0 {
+		bot.id = strconv.FormatInt(botID, 10)
+		bot.adapter = telegram.New(options, bot.state, log.With("platform", channelbinding.PlatformTelegram))
 	}
-	if botID, secret := strings.TrimSpace(cfg.WeComBotID), strings.TrimSpace(cfg.WeComSecret); botID != "" && secret != "" {
-		bots[channelbinding.PlatformWecom] = botRuntime{id: botID, adapter: wecom.New(cfg.WeComSocketURL, botID, secret, "")}
-	}
-	return bots
+	return bot
 }
 
 type BotPlatform struct {
@@ -48,38 +49,32 @@ type BotPlatform struct {
 }
 
 func (s *Service) BotPlatforms() []BotPlatform {
-	var platforms []BotPlatform
-	for _, platform := range botPlatforms {
-		bot, ok := s.bots[platform]
-		if !ok {
-			continue
-		}
-		entry := BotPlatform{Platform: string(platform)}
-		if provider, ok := bot.adapter.(interface{ Username() string }); ok {
-			entry.Username = provider.Username()
-		}
-		platforms = append(platforms, entry)
+	if s.telegram.adapter == nil {
+		return nil
 	}
-	return platforms
+	return []BotPlatform{{Platform: string(channelbinding.PlatformTelegram), Username: s.telegram.adapter.Username()}}
 }
 
-// Prepare retires routes whose Bot credentials were managed by an account or whose Bot has been replaced.
+// Prepare reconciles Telegram credentials and retires legacy bot routes before workers start.
 func (s *Service) Prepare(ctx context.Context) error {
 	ctx = entstore.WithoutDebugLogging(ctx)
 	return s.database.Write(ctx, func(tx *ent.Tx) error {
 		if err := s.database.LockInstallation(ctx, tx); err != nil {
 			return err
 		}
+		if err := s.telegram.state.Prepare(ctx, tx); err != nil {
+			return err
+		}
+		botID := s.telegram.id
 		now := time.Now().UnixMilli()
-		for _, platform := range botPlatforms {
-			stale := tx.ChannelPairing.Update().Where(channelpairing.PlatformEQ(string(platform)),
-				channelpairing.UsedAtEQ(0), channelpairing.ExpiresAtGT(now))
-			if bot, configured := s.bots[platform]; configured {
-				stale.Where(channelpairing.BotIDNEQ(bot.id))
-			}
-			if _, err := stale.SetExpiresAt(now).Save(ctx); err != nil {
-				return err
-			}
+		staleTelegram := channelpairing.PlatformEQ(string(channelbinding.PlatformTelegram))
+		if botID != "" {
+			staleTelegram = channelpairing.And(staleTelegram, channelpairing.BotIDNEQ(botID))
+		}
+		_, err := tx.ChannelPairing.Update().Where(channelpairing.UsedAtEQ(0), channelpairing.ExpiresAtGT(now),
+			channelpairing.Or(staleTelegram, channelpairing.PlatformEQ(string(channelbinding.PlatformWecom)))).SetExpiresAt(now).Save(ctx)
+		if err != nil {
+			return err
 		}
 		rows, err := tx.ChannelBinding.Query().Where(
 			channelbinding.PlatformIn(channelbinding.PlatformTelegram, channelbinding.PlatformWecom),
@@ -89,13 +84,12 @@ func (s *Service) Prepare(ctx context.Context) error {
 			return err
 		}
 		for _, row := range rows {
-			bot, configured := s.bots[row.Platform]
 			switch {
-			case row.BotID == "" || configured && row.BotID != bot.id:
+			case row.Platform == channelbinding.PlatformWecom || row.BotID == "" || botID != "" && row.BotID != botID:
 				if err := s.retireBotBinding(ctx, tx, row.ID); err != nil {
 					return err
 				}
-			case !configured && row.Enabled:
+			case botID == "" && row.Enabled:
 				if err := tx.ChannelBinding.UpdateOneID(row.ID).SetEnabled(false).Exec(ctx); err != nil {
 					return err
 				}
@@ -125,43 +119,15 @@ func (s *Service) retireBotBinding(ctx context.Context, tx *ent.Tx, id string) e
 	return err
 }
 
-func (s *Service) runBot(ctx context.Context, platform channelbinding.Platform, bot botRuntime) {
-	defer bot.adapter.Close()
-	logger := s.log.With("platform", platform)
-	pollCtx := entstore.WithoutDebugLogging(ctx)
-	stateID := string(platform) + ":" + bot.id
-	var cursor string
-	for platform == channelbinding.PlatformTelegram && ctx.Err() == nil {
-		state, err := s.database.ChannelBotState.Get(pollCtx, stateID)
-		if err == nil {
-			cursor = state.Cursor
-			break
-		}
-		if ent.IsNotFound(err) {
-			break
-		}
-		if ctx.Err() == nil {
-			logger.WarnContext(ctx, "channel cursor load failed", "error_type", fmt.Sprintf("%T", err))
-			waitBeforeReceive(ctx)
-		}
-	}
-	s.receive(ctx, logger, cursor, bot.adapter.Receive, func(message wire.Inbound) error {
-		return s.botInbound(ctx, platform, bot, message)
-	}, func(next string) error {
-		return s.database.ChannelBotState.Create().SetID(stateID).SetCursor(next).
-			OnConflictColumns(channelbotstate.FieldID).UpdateCursor().Exec(pollCtx)
-	})
-}
-
-func (s *Service) botInbound(ctx context.Context, platform channelbinding.Platform, bot botRuntime, message wire.Inbound) error {
+func (s *Service) botInbound(ctx context.Context, message wire.Inbound) error {
 	if message.ID == "" || message.Peer == "" || len(message.Peer) > 256 {
 		return nil
 	}
-	code := inboundPairingCode(platform, message)
+	const platform = channelbinding.PlatformTelegram
+	code := inboundPairingCode(message)
 	if code != "" {
-		canPair := !message.Group || platform == channelbinding.PlatformTelegram && message.PairingCommand ||
-			platform == channelbinding.PlatformWecom && message.Directed
-		recognized, personalAgentName, err := s.claimPairing(ctx, platform, bot.id, message.Peer, code, canPair)
+		canPair := !message.Group || message.PairingCommand
+		recognized, personalAgentName, err := s.claimPairing(ctx, s.telegram.id, message.Peer, code, canPair)
 		if err != nil {
 			return err
 		}
@@ -177,10 +143,10 @@ func (s *Service) botInbound(ctx context.Context, platform channelbinding.Platfo
 			return nil
 		}
 	}
-	if message.PairingCommand || platform == channelbinding.PlatformTelegram && message.Group && !message.Directed {
+	if message.PairingCommand || message.Group && !message.Directed {
 		return nil
 	}
-	row, err := s.database.ChannelBinding.Query().Where(channelbinding.PlatformEQ(platform), channelbinding.BotIDEQ(bot.id),
+	row, err := s.database.ChannelBinding.Query().Where(channelbinding.PlatformEQ(platform), channelbinding.BotIDEQ(s.telegram.id),
 		channelbinding.PeerEQ(message.Peer), channelbinding.EnabledEQ(true), channelbinding.HasAccountWith(account.DisabledEQ(false))).Only(ctx)
 	if ent.IsNotFound(err) {
 		return nil

@@ -123,7 +123,7 @@ func (s *Service) RebaseProjectContext(ctx context.Context, tx *ent.Tx, id strin
 		if bytes > 1<<20 && len(history) > 0 {
 			break
 		}
-		header := messageHeader{id: row.Key, event: row.Role, channel: row.ChannelID, createdAt: row.CreatedAt}
+		header := messageHeader{id: row.Key, event: row.Role, channel: row.ChannelID, channelLabel: row.ChannelLabel, createdAt: row.CreatedAt, source: row.ChannelSource}
 		value := visibleHistoryMessage(header, withQuestionQuote(body, row.QuestionQuote), files[row.Key], root)
 		history = append(history, value)
 	}

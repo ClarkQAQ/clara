@@ -7,6 +7,7 @@ import (
 	"clara-cloud/ent/channelinput"
 	"clara-cloud/ent/message"
 	"clara-cloud/ent/predicate"
+	"clara-cloud/internal/channel/wire"
 	"context"
 	"errors"
 	"fmt"
@@ -69,6 +70,18 @@ func (_u *ChannelInputUpdate) SetNillableReplyKey(v *string) *ChannelInputUpdate
 	if v != nil {
 		_u.SetReplyKey(*v)
 	}
+	return _u
+}
+
+// SetMetadata sets the "metadata" field.
+func (_u *ChannelInputUpdate) SetMetadata(v *wire.InboundMetadata) *ChannelInputUpdate {
+	_u.mutation.SetMetadata(v)
+	return _u
+}
+
+// ClearMetadata clears the value of the "metadata" field.
+func (_u *ChannelInputUpdate) ClearMetadata() *ChannelInputUpdate {
+	_u.mutation.ClearMetadata()
 	return _u
 }
 
@@ -157,6 +170,12 @@ func (_u *ChannelInputUpdate) sqlSave(ctx context.Context) (_node int, err error
 	}
 	if value, ok := _u.mutation.ReplyKey(); ok {
 		_spec.SetField(channelinput.FieldReplyKey, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Metadata(); ok {
+		_spec.SetField(channelinput.FieldMetadata, field.TypeJSON, value)
+	}
+	if _u.mutation.MetadataCleared() {
+		_spec.ClearField(channelinput.FieldMetadata, field.TypeJSON)
 	}
 	if _u.mutation.BindingCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -280,6 +299,18 @@ func (_u *ChannelInputUpdateOne) SetNillableReplyKey(v *string) *ChannelInputUpd
 	return _u
 }
 
+// SetMetadata sets the "metadata" field.
+func (_u *ChannelInputUpdateOne) SetMetadata(v *wire.InboundMetadata) *ChannelInputUpdateOne {
+	_u.mutation.SetMetadata(v)
+	return _u
+}
+
+// ClearMetadata clears the value of the "metadata" field.
+func (_u *ChannelInputUpdateOne) ClearMetadata() *ChannelInputUpdateOne {
+	_u.mutation.ClearMetadata()
+	return _u
+}
+
 // SetBinding sets the "binding" edge to the ChannelBinding entity.
 func (_u *ChannelInputUpdateOne) SetBinding(v *ChannelBinding) *ChannelInputUpdateOne {
 	return _u.SetBindingID(v.ID)
@@ -395,6 +426,12 @@ func (_u *ChannelInputUpdateOne) sqlSave(ctx context.Context) (_node *ChannelInp
 	}
 	if value, ok := _u.mutation.ReplyKey(); ok {
 		_spec.SetField(channelinput.FieldReplyKey, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Metadata(); ok {
+		_spec.SetField(channelinput.FieldMetadata, field.TypeJSON, value)
+	}
+	if _u.mutation.MetadataCleared() {
+		_spec.ClearField(channelinput.FieldMetadata, field.TypeJSON)
 	}
 	if _u.mutation.BindingCleared() {
 		edge := &sqlgraph.EdgeSpec{

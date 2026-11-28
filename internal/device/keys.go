@@ -13,7 +13,7 @@ import (
 	"clara-cloud/ent"
 	"clara-cloud/ent/device"
 	"clara-cloud/ent/sshkey"
-	"clara-code/pkg/util/id"
+	"clara-cloud/internal/id"
 	"golang.org/x/crypto/ssh"
 )
 

@@ -83,7 +83,11 @@ func TestResidentFindsViewsAndForwardsHistoricalImage(t *testing.T) {
 			if err := s.Blobs.Scope(blob.ConversationFiles).Remove(ctx, "one", location, false); err != nil {
 				t.Fatal(err)
 			}
-			if retry, err := s.Clara.SendOutput(ctx, "one", resident.ID, j.turn, "message_send-fixture", input); err != nil || retry != sent {
+			canonical, err := s.DB.Message.Query().Where(message.ConversationIDEQ(resident.ID), messageReferenceFilter(sent.ID)).Only(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if retry, err := s.Clara.SendOutput(ctx, "one", resident.ID, j.turn, "message_send-fixture", input); err != nil || retry.ID != canonical.Key || retry.Status != sent.Status {
 				t.Fatalf("retry after source was removed = %+v, %v", retry, err)
 			}
 			return residentTextStream(""), nil

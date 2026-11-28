@@ -15,9 +15,9 @@ import (
 	"clara-cloud/internal/agent/prompts"
 	"clara-cloud/internal/agentfs"
 	"clara-cloud/internal/blob"
+	"clara-cloud/internal/id"
 	"clara-code/pkg/tool"
 	corefs "clara-code/pkg/tool/fs"
-	"clara-code/pkg/util/id"
 )
 
 type workspaceToolPromptData struct{ Remote bool }

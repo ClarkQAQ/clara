@@ -7,6 +7,7 @@ import (
 	"clara-cloud/ent/claramessagereaction"
 	"clara-cloud/ent/conversation"
 	"clara-cloud/ent/message"
+	"clara-cloud/internal/channel/wire"
 	"encoding/json"
 	"encoding/json/jsontext"
 	"fmt"
@@ -21,6 +22,8 @@ type Message struct {
 	config `json:"-"`
 	// ID of the ent.
 	ID int64 `json:"id,omitempty"`
+	// ReferenceSequence holds the value of the "reference_sequence" field.
+	ReferenceSequence int64 `json:"reference_sequence,omitempty"`
 	// Key holds the value of the "key" field.
 	Key string `json:"key,omitempty"`
 	// ConversationID holds the value of the "conversation_id" field.
@@ -53,6 +56,8 @@ type Message struct {
 	ChannelID string `json:"channel_id,omitempty"`
 	// ChannelLabel holds the value of the "channel_label" field.
 	ChannelLabel string `json:"channel_label,omitempty"`
+	// ChannelSource holds the value of the "channel_source" field.
+	ChannelSource *wire.InboundSource `json:"channel_source,omitempty"`
 	// DeliveryState holds the value of the "delivery_state" field.
 	DeliveryState string `json:"delivery_state,omitempty"`
 	// SourceAgentID holds the value of the "source_agent_id" field.
@@ -146,11 +151,11 @@ func (*Message) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case message.FieldAttachments, message.FieldAttachment, message.FieldKnowledgeReferences, message.FieldKnowledgeContext:
+		case message.FieldAttachments, message.FieldAttachment, message.FieldKnowledgeReferences, message.FieldKnowledgeContext, message.FieldChannelSource:
 			values[i] = new([]byte)
 		case message.FieldDisliked, message.FieldPlanProposal:
 			values[i] = new(sql.NullBool)
-		case message.FieldID, message.FieldCreatedAt, message.FieldFeedback, message.FieldFeedbackRevision:
+		case message.FieldID, message.FieldReferenceSequence, message.FieldCreatedAt, message.FieldFeedback, message.FieldFeedbackRevision:
 			values[i] = new(sql.NullInt64)
 		case message.FieldKey, message.FieldConversationID, message.FieldTurnID, message.FieldRole, message.FieldBody, message.FieldReplyTo, message.FieldSendKey, message.FieldChannelID, message.FieldChannelLabel, message.FieldDeliveryState, message.FieldSourceAgentID, message.FieldSourceName, message.FieldCallback, message.FieldQuestionQuote:
 			values[i] = new(sql.NullString)
@@ -175,6 +180,12 @@ func (_m *Message) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field id", value)
 			}
 			_m.ID = int64(value.Int64)
+		case message.FieldReferenceSequence:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field reference_sequence", values[i])
+			} else if value.Valid {
+				_m.ReferenceSequence = value.Int64
+			}
 		case message.FieldKey:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field key", values[i])
@@ -279,6 +290,14 @@ func (_m *Message) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.ChannelLabel = value.String
 			}
+		case message.FieldChannelSource:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field channel_source", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.ChannelSource); err != nil {
+					return fmt.Errorf("unmarshal field channel_source: %w", err)
+				}
+			}
 		case message.FieldDeliveryState:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field delivery_state", values[i])
@@ -382,6 +401,9 @@ func (_m *Message) String() string {
 	var builder strings.Builder
 	builder.WriteString("Message(")
 	builder.WriteString(fmt.Sprintf("id=%v, ", _m.ID))
+	builder.WriteString("reference_sequence=")
+	builder.WriteString(fmt.Sprintf("%v", _m.ReferenceSequence))
+	builder.WriteString(", ")
 	builder.WriteString("key=")
 	builder.WriteString(_m.Key)
 	builder.WriteString(", ")
@@ -429,6 +451,9 @@ func (_m *Message) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("channel_label=")
 	builder.WriteString(_m.ChannelLabel)
+	builder.WriteString(", ")
+	builder.WriteString("channel_source=")
+	builder.WriteString(fmt.Sprintf("%v", _m.ChannelSource))
 	builder.WriteString(", ")
 	builder.WriteString("delivery_state=")
 	builder.WriteString(_m.DeliveryState)

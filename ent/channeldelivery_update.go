@@ -5,6 +5,7 @@ package ent
 import (
 	"clara-cloud/ent/channeldelivery"
 	"clara-cloud/ent/predicate"
+	"clara-cloud/internal/channel/wire"
 	"context"
 	"encoding/json/jsontext"
 	"errors"
@@ -103,6 +104,18 @@ func (_u *ChannelDeliveryUpdate) SetNillableReplyKey(v *string) *ChannelDelivery
 	if v != nil {
 		_u.SetReplyKey(*v)
 	}
+	return _u
+}
+
+// SetMetadata sets the "metadata" field.
+func (_u *ChannelDeliveryUpdate) SetMetadata(v *wire.DeliveryMetadata) *ChannelDeliveryUpdate {
+	_u.mutation.SetMetadata(v)
+	return _u
+}
+
+// ClearMetadata clears the value of the "metadata" field.
+func (_u *ChannelDeliveryUpdate) ClearMetadata() *ChannelDeliveryUpdate {
+	_u.mutation.ClearMetadata()
 	return _u
 }
 
@@ -239,6 +252,12 @@ func (_u *ChannelDeliveryUpdate) sqlSave(ctx context.Context) (_node int, err er
 	if value, ok := _u.mutation.ReplyKey(); ok {
 		_spec.SetField(channeldelivery.FieldReplyKey, field.TypeString, value)
 	}
+	if value, ok := _u.mutation.Metadata(); ok {
+		_spec.SetField(channeldelivery.FieldMetadata, field.TypeJSON, value)
+	}
+	if _u.mutation.MetadataCleared() {
+		_spec.ClearField(channeldelivery.FieldMetadata, field.TypeJSON)
+	}
 	if value, ok := _u.mutation.State(); ok {
 		_spec.SetField(channeldelivery.FieldState, field.TypeString, value)
 	}
@@ -357,6 +376,18 @@ func (_u *ChannelDeliveryUpdateOne) SetNillableReplyKey(v *string) *ChannelDeliv
 	if v != nil {
 		_u.SetReplyKey(*v)
 	}
+	return _u
+}
+
+// SetMetadata sets the "metadata" field.
+func (_u *ChannelDeliveryUpdateOne) SetMetadata(v *wire.DeliveryMetadata) *ChannelDeliveryUpdateOne {
+	_u.mutation.SetMetadata(v)
+	return _u
+}
+
+// ClearMetadata clears the value of the "metadata" field.
+func (_u *ChannelDeliveryUpdateOne) ClearMetadata() *ChannelDeliveryUpdateOne {
+	_u.mutation.ClearMetadata()
 	return _u
 }
 
@@ -522,6 +553,12 @@ func (_u *ChannelDeliveryUpdateOne) sqlSave(ctx context.Context) (_node *Channel
 	}
 	if value, ok := _u.mutation.ReplyKey(); ok {
 		_spec.SetField(channeldelivery.FieldReplyKey, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Metadata(); ok {
+		_spec.SetField(channeldelivery.FieldMetadata, field.TypeJSON, value)
+	}
+	if _u.mutation.MetadataCleared() {
+		_spec.ClearField(channeldelivery.FieldMetadata, field.TypeJSON)
 	}
 	if value, ok := _u.mutation.State(); ok {
 		_spec.SetField(channeldelivery.FieldState, field.TypeString, value)

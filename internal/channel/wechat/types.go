@@ -35,7 +35,7 @@ type getUpdatesResponse struct {
 // wireMessage is one message of the long poll.
 type wireMessage struct {
 	Seq          int64         `json:"seq"`
-	MessageID    int64         `json:"message_id"`
+	MessageID    json.Number   `json:"message_id"`
 	FromUserID   string        `json:"from_user_id"`
 	ToUserID     string        `json:"to_user_id"`
 	CreateTimeMs int64         `json:"create_time_ms"`
@@ -97,8 +97,9 @@ type videoItem struct {
 
 // refMessage is the message one message answers.
 type refMessage struct {
-	Title       string       `json:"title"`
-	MessageItem *messageItem `json:"message_item"`
+	Title       string       `json:"title,omitempty"`
+	MessageItem *messageItem `json:"message_item,omitempty"`
+	ServerID    string       `json:"svr_id,omitempty"`
 }
 
 // outgoingMessage is one message this bot sends.
@@ -120,6 +121,7 @@ type outgoingItem struct {
 	ImageItem *outgoingImage `json:"image_item,omitempty"`
 	VoiceItem *voiceItem     `json:"voice_item,omitempty"`
 	FileItem  *outgoingFile  `json:"file_item,omitempty"`
+	RefMsg    *refMessage    `json:"ref_msg,omitempty"`
 }
 
 type outgoingImage struct {

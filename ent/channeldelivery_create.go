@@ -4,6 +4,7 @@ package ent
 
 import (
 	"clara-cloud/ent/channeldelivery"
+	"clara-cloud/internal/channel/wire"
 	"context"
 	"encoding/json/jsontext"
 	"errors"
@@ -64,6 +65,12 @@ func (_c *ChannelDeliveryCreate) SetBody(v string) *ChannelDeliveryCreate {
 // SetReplyKey sets the "reply_key" field.
 func (_c *ChannelDeliveryCreate) SetReplyKey(v string) *ChannelDeliveryCreate {
 	_c.mutation.SetReplyKey(v)
+	return _c
+}
+
+// SetMetadata sets the "metadata" field.
+func (_c *ChannelDeliveryCreate) SetMetadata(v *wire.DeliveryMetadata) *ChannelDeliveryCreate {
+	_c.mutation.SetMetadata(v)
 	return _c
 }
 
@@ -263,6 +270,10 @@ func (_c *ChannelDeliveryCreate) createSpec() (*ChannelDelivery, *sqlgraph.Creat
 		_spec.SetField(channeldelivery.FieldReplyKey, field.TypeString, value)
 		_node.ReplyKey = value
 	}
+	if value, ok := _c.mutation.Metadata(); ok {
+		_spec.SetField(channeldelivery.FieldMetadata, field.TypeJSON, value)
+		_node.Metadata = value
+	}
 	if value, ok := _c.mutation.State(); ok {
 		_spec.SetField(channeldelivery.FieldState, field.TypeString, value)
 		_node.State = value
@@ -400,6 +411,24 @@ func (u *ChannelDeliveryUpsert) SetReplyKey(v string) *ChannelDeliveryUpsert {
 // UpdateReplyKey sets the "reply_key" field to the value that was provided on create.
 func (u *ChannelDeliveryUpsert) UpdateReplyKey() *ChannelDeliveryUpsert {
 	u.SetExcluded(channeldelivery.FieldReplyKey)
+	return u
+}
+
+// SetMetadata sets the "metadata" field.
+func (u *ChannelDeliveryUpsert) SetMetadata(v *wire.DeliveryMetadata) *ChannelDeliveryUpsert {
+	u.Set(channeldelivery.FieldMetadata, v)
+	return u
+}
+
+// UpdateMetadata sets the "metadata" field to the value that was provided on create.
+func (u *ChannelDeliveryUpsert) UpdateMetadata() *ChannelDeliveryUpsert {
+	u.SetExcluded(channeldelivery.FieldMetadata)
+	return u
+}
+
+// ClearMetadata clears the value of the "metadata" field.
+func (u *ChannelDeliveryUpsert) ClearMetadata() *ChannelDeliveryUpsert {
+	u.SetNull(channeldelivery.FieldMetadata)
 	return u
 }
 
@@ -592,6 +621,27 @@ func (u *ChannelDeliveryUpsertOne) SetReplyKey(v string) *ChannelDeliveryUpsertO
 func (u *ChannelDeliveryUpsertOne) UpdateReplyKey() *ChannelDeliveryUpsertOne {
 	return u.Update(func(s *ChannelDeliveryUpsert) {
 		s.UpdateReplyKey()
+	})
+}
+
+// SetMetadata sets the "metadata" field.
+func (u *ChannelDeliveryUpsertOne) SetMetadata(v *wire.DeliveryMetadata) *ChannelDeliveryUpsertOne {
+	return u.Update(func(s *ChannelDeliveryUpsert) {
+		s.SetMetadata(v)
+	})
+}
+
+// UpdateMetadata sets the "metadata" field to the value that was provided on create.
+func (u *ChannelDeliveryUpsertOne) UpdateMetadata() *ChannelDeliveryUpsertOne {
+	return u.Update(func(s *ChannelDeliveryUpsert) {
+		s.UpdateMetadata()
+	})
+}
+
+// ClearMetadata clears the value of the "metadata" field.
+func (u *ChannelDeliveryUpsertOne) ClearMetadata() *ChannelDeliveryUpsertOne {
+	return u.Update(func(s *ChannelDeliveryUpsert) {
+		s.ClearMetadata()
 	})
 }
 
@@ -961,6 +1011,27 @@ func (u *ChannelDeliveryUpsertBulk) SetReplyKey(v string) *ChannelDeliveryUpsert
 func (u *ChannelDeliveryUpsertBulk) UpdateReplyKey() *ChannelDeliveryUpsertBulk {
 	return u.Update(func(s *ChannelDeliveryUpsert) {
 		s.UpdateReplyKey()
+	})
+}
+
+// SetMetadata sets the "metadata" field.
+func (u *ChannelDeliveryUpsertBulk) SetMetadata(v *wire.DeliveryMetadata) *ChannelDeliveryUpsertBulk {
+	return u.Update(func(s *ChannelDeliveryUpsert) {
+		s.SetMetadata(v)
+	})
+}
+
+// UpdateMetadata sets the "metadata" field to the value that was provided on create.
+func (u *ChannelDeliveryUpsertBulk) UpdateMetadata() *ChannelDeliveryUpsertBulk {
+	return u.Update(func(s *ChannelDeliveryUpsert) {
+		s.UpdateMetadata()
+	})
+}
+
+// ClearMetadata clears the value of the "metadata" field.
+func (u *ChannelDeliveryUpsertBulk) ClearMetadata() *ChannelDeliveryUpsertBulk {
+	return u.Update(func(s *ChannelDeliveryUpsert) {
+		s.ClearMetadata()
 	})
 }
 
