@@ -70,7 +70,7 @@ id_arg=$(shell_quote "$IMAGE_ID")
 url_arg=$(shell_quote "$DEPLOY_URL")
 remote_script="$(dirname -- "${BASH_SOURCE[0]}")/deploy-remote.sh"
 
-"${ssh_target[@]}" "cd $path_arg && test -f compose.yaml && test -f .release.env && test -f .env && test -d data && docker compose version >/dev/null" 2>/dev/null ||
+"${ssh_target[@]}" "cd $path_arg && test -f compose.yaml && test -f .env && test -d data && docker compose version >/dev/null" 2>/dev/null ||
   fail 'SSH or remote deployment preflight failed'
 
 printf '[deploy] Transferring the verified image\n'
