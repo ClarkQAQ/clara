@@ -112,17 +112,19 @@ func (s *Service) nextConversationTitleJob(ctx context.Context) (conversationTit
 			reply := entsql.Table(message.Table).As("title_reply")
 			j.Join(reply).OnP(entsql.And(
 				entsql.ColumnsEQ(reply.C(message.FieldConversationID), j.C(conversationtitlejob.FieldConversationID)),
-				entsql.P(func(b *entsql.Builder) {
-					b.Ident(reply.C(message.FieldKey)).WriteOp(entsql.OpEQ).
-						Ident(j.C(conversationtitlejob.FieldTurnID)).WriteString(" || ").Arg(":answer")
-				}),
+				entsql.ColumnsEQ(reply.C(message.FieldTurnID), j.C(conversationtitlejob.FieldTurnID)),
+				entsql.EQ(reply.C(message.FieldRole), "assistant"),
+				entsql.EQ(reply.C(message.FieldSendKey), ""),
+				entsql.EQ(reply.C(message.FieldDeliveryState), ""),
+				entsql.IsNull(reply.C(message.FieldAttachment)),
 			)).OrderBy(reply.C(message.FieldID))
 		}).Unique(false).WithConversation().WithTurn().WithMessage().First(pollCtx)
 		if err != nil {
 			return err
 		}
 		chat, turn, input := pending.Edges.Conversation, pending.Edges.Turn, pending.Edges.Message
-		answer, err := tx.Message.Query().Where(message.KeyEQ(turn.ID+":answer"), message.ConversationIDEQ(chat.ID)).Only(ctx)
+		answer, err := tx.Message.Query().Where(message.KeyIn(answerMessageKey(turn.ID), turn.ID+":answer"),
+			message.ConversationIDEQ(chat.ID)).Only(ctx)
 		if err != nil {
 			return err
 		}

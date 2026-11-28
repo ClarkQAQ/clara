@@ -96,8 +96,8 @@ require the user's confirmation, never bypass it.
 {{define "tool-message_search"}}
 Read original visible messages, never reasoning or tool traffic. Defaults to
 scope=current; scope=all searches conversations accessible under the current memory policy. Filter owner_id or channel. Use
-query for keywords; message_id and offset retrieve complete long text;
-around_seq/before_seq/after_seq retrieve neighbours (one at a time).
+query for keywords. Use a message reference such as "#42" for message_id. Use offset to retrieve complete long text.
+Use the result's sequence for around_seq, before_seq, or after_seq to retrieve neighbours.
 
 Limit defaults to {{.DefaultLimit}}, maximum {{.MaxLimit}}. Continue a truncated
 message with its id and next_offset. A file message has its own id and an

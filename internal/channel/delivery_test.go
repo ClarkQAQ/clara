@@ -9,8 +9,10 @@ import (
 	"log/slog"
 	"strings"
 	"testing"
+	"time"
 
 	"clara-cloud/ent"
+	"clara-cloud/ent/channeldelivery"
 	"clara-cloud/ent/conversation"
 	"clara-cloud/ent/event"
 	"clara-cloud/ent/message"
@@ -27,7 +29,7 @@ type deliveryAdapter struct {
 	failure error
 }
 
-func (a *deliveryAdapter) Send(_ context.Context, _ string, text string) error {
+func (a *deliveryAdapter) Send(_ context.Context, _ wire.SendOptions, text string) error {
 	a.calls = append(a.calls, text)
 	return a.failure
 }
@@ -35,6 +37,30 @@ func (a *deliveryAdapter) Receive(context.Context, string, wire.Receiver) (strin
 	return "", nil
 }
 func (a *deliveryAdapter) Close() error { return nil }
+
+type gatedDeliveryAdapter struct {
+	entered chan<- string
+	release <-chan struct{}
+}
+
+func (a gatedDeliveryAdapter) Send(ctx context.Context, _ wire.SendOptions, text string) error {
+	select {
+	case a.entered <- text:
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+	switch text {
+	case "gated reply":
+		select {
+		case <-a.release:
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	case "missing quote":
+		return wire.ErrQuoteUnavailable
+	}
+	return nil
+}
 
 func TestMessageDeliveryOrderingRetryAndRouteInvalidation(t *testing.T) {
 	t.Run("SQLite", func(t *testing.T) { testMessageDelivery(t, "") })
@@ -102,8 +128,12 @@ func testMessageDelivery(t *testing.T, dsn string) {
 				SetBody(text).SetCreatedAt(1).SetChannelID(binding.ID).SetDeliveryState("pending").Exec(ctx); err != nil {
 				return err
 			}
-			return tx.ChannelDelivery.Create().SetID(key).SetTurnID(runID).SetMessageID(key).SetBindingID(binding.ID).
-				SetCredential(binding.Credential).SetBody(text).SetReplyKey("").SetSequence(sequence).Exec(ctx)
+			if err := tx.ChannelDelivery.Create().SetID(key).SetTurnID(runID).SetMessageID(key).SetBindingID(binding.ID).
+				SetCredential(binding.Credential).SetBody(text).SetReplyKey("").SetSequence(sequence).Exec(ctx); err != nil {
+				return err
+			}
+			database.NotifyChannelOutboxAfterCommit(tx, binding.ID)
+			return nil
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -172,16 +202,23 @@ func testMessageDelivery(t *testing.T, dsn string) {
 	default:
 		t.Fatal("recovery did not notify timeline watchers")
 	}
+	retryWake, unwatchOutbox := database.WatchChannelOutbox(binding.ID)
+	defer unwatchOutbox()
 	if err := service.Retry(ctx, "one", c.ID, runID, firstFile); err != nil {
 		t.Fatal(err)
+	}
+	select {
+	case <-retryWake:
+	default:
+		t.Fatal("retry did not wake the channel outbox")
 	}
 	assertState(first, "pending")
 	assertState(firstFile, "pending")
 	adapter := &deliveryAdapter{failure: errors.New("acknowledgment lost")}
-	if err := service.deliver(ctx, binding, adapter); err == nil {
+	if advanced, err := service.deliver(ctx, binding, adapter); err == nil || advanced {
 		t.Fatal("unknown result not returned")
 	}
-	if err := service.deliver(ctx, binding, adapter); err != nil {
+	if advanced, err := service.deliver(ctx, binding, adapter); err != nil || advanced {
 		t.Fatal(err)
 	}
 	if len(adapter.calls) != 1 {
@@ -199,8 +236,8 @@ func testMessageDelivery(t *testing.T, dsn string) {
 	}
 	adapter.failure = nil
 	for range 2 {
-		if err := service.deliver(ctx, binding, adapter); err != nil {
-			t.Fatal(err)
+		if advanced, err := service.deliver(ctx, binding, adapter); err != nil || !advanced {
+			t.Fatalf("delivery did not advance: %v", err)
 		}
 	}
 	if strings.Join(adapter.calls, ",") != "one,one,two" {
@@ -228,7 +265,7 @@ func testMessageDelivery(t *testing.T, dsn string) {
 	if state, err := service.saveDelivery(ctx, claimed, owner, "pending"); err != nil || state != "canceled" {
 		t.Fatalf("finish the invalidated send: %q %v", state, err)
 	}
-	if err := service.deliver(ctx, binding, adapter); err != nil {
+	if advanced, err := service.deliver(ctx, binding, adapter); err != nil || advanced {
 		t.Fatal(err)
 	}
 	if len(adapter.calls) != 3 {
@@ -245,8 +282,118 @@ func testMessageDelivery(t *testing.T, dsn string) {
 	}
 	newBinding := current[binding.ID]
 	fifth := queue(newBinding, 50, "fifth", "new route")
-	if err := service.deliver(ctx, newBinding, adapter); err != nil {
-		t.Fatal(err)
+	if advanced, err := service.deliver(ctx, newBinding, adapter); err != nil || !advanced {
+		t.Fatalf("new route delivery did not advance: %v", err)
 	}
 	assertState(fifth, "delivered")
+	unavailable := queue(newBinding, 55, "unavailable", "offline reply")
+	adapter.failure = wire.ErrUnavailable
+	if advanced, err := service.deliver(ctx, newBinding, adapter); err != nil || advanced {
+		t.Fatalf("an unavailable route should wait before retrying: %v", err)
+	}
+	assertState(unavailable, "pending")
+	adapter.failure = nil
+	if advanced, err := service.deliver(ctx, newBinding, adapter); err != nil || !advanced {
+		t.Fatalf("reconnected route did not advance: %v", err)
+	}
+	assertState(unavailable, "delivered")
+
+	input, err := database.Message.Create().SetKey("incoming-channel").SetConversationID(c.ID).SetTurnID(runID).
+		SetRole("channel").SetBody("question").SetCreatedAt(2).SetChannelID(newBinding.ID).Save(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := database.ChannelInput.Create().SetMessageID(input.ID).SetBindingID(newBinding.ID).SetReplyKey("context").Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	turnInput, err := database.TurnInput.Create().SetMessageID(input.ID).SetTurnID(runID).Save(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertPendingWithoutWait := func(delivery string) {
+		t.Helper()
+		short, cancel := context.WithTimeout(ctx, time.Second)
+		defer cancel()
+		if status := service.AwaitDelivery(short, c.ID, runID, delivery); status != "pending" || short.Err() != nil {
+			t.Fatalf("immediate receipt for %s = %q (context error %v)", delivery, status, short.Err())
+		}
+	}
+	blocked := queue(newBinding, 60, "older-interrupted", "earlier reply")
+	reply := queue(newBinding, 70, "same-turn", "gated reply")
+	if status := service.AwaitDelivery(ctx, "other-conversation", runID, reply); status != "" {
+		t.Fatalf("another conversation obtained a receipt: %q", status)
+	}
+	assertPendingWithoutWait(reply)
+	if err := database.TurnInput.UpdateOneID(turnInput.ID).SetDelivered(true).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := database.ChannelDelivery.UpdateOneID(blocked).SetState("interrupted").Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	assertPendingWithoutWait(reply)
+	if err := database.ChannelDelivery.UpdateOneID(blocked).SetState("canceled").Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	entered, release := make(chan string, 3), make(chan struct{})
+	lifetime, stopWorker := context.WithCancel(ctx)
+	workerDone := make(chan struct{})
+	go func() {
+		defer close(workerDone)
+		service.outbox(lifetime, newBinding, gatedDeliveryAdapter{entered: entered, release: release}, time.Hour)
+	}()
+	defer func() {
+		stopWorker()
+		<-workerDone
+	}()
+	nextSend := func(want string) {
+		t.Helper()
+		select {
+		case got := <-entered:
+			if want != got {
+				t.Fatalf("sent %q, want %q", got, want)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatalf("outbox did not send %q", want)
+		}
+	}
+	nextSend("gated reply")
+	assertState(reply, "sending")
+	short, stopWaiting := context.WithTimeout(ctx, 125*time.Millisecond)
+	if status := service.AwaitDelivery(short, c.ID, runID, reply); status != "sending" || short.Err() != context.DeadlineExceeded {
+		stopWaiting()
+		t.Fatalf("aborted wait settled the delivery: %q, %v", status, short.Err())
+	}
+	stopWaiting()
+	assertState(reply, "sending")
+	settled := make(chan string, 1)
+	go func() { settled <- service.AwaitDelivery(ctx, c.ID, runID, reply) }()
+	select {
+	case status := <-settled:
+		t.Fatalf("reply returned before its delivery settled: %q", status)
+	case <-time.After(50 * time.Millisecond):
+	}
+	close(release)
+	select {
+	case status := <-settled:
+		if status != "delivered" {
+			t.Fatalf("same-turn reply receipt = %q", status)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("reply did not settle")
+	}
+	invalidQuote := queue(newBinding, 80, "invalid-quote", "missing quote")
+	nextSend("missing quote")
+	if state := service.AwaitDelivery(ctx, c.ID, runID, invalidQuote); state != wire.DeliveryQuoteUnavailable {
+		t.Fatalf("invalid quote receipt = %q", state)
+	}
+	assertState(invalidQuote, wire.DeliveryQuoteUnavailable)
+	corrected := queue(newBinding, 90, "corrected", "corrected reply")
+	nextSend("corrected reply")
+	if state := service.AwaitDelivery(ctx, c.ID, runID, corrected); state != "delivered" {
+		t.Fatalf("corrected reply receipt = %q", state)
+	}
+	if count, err := database.ChannelDelivery.Query().Where(channeldelivery.BindingIDEQ(newBinding.ID),
+		channeldelivery.StateEQ("interrupted")).Count(ctx); err != nil || count != 0 {
+		t.Fatalf("terminal quote rejection blocked the outbox: %d, %v", count, err)
+	}
 }

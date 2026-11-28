@@ -3,7 +3,6 @@ package calendar
 import (
 	"bytes"
 	"context"
-	"crypto/rand"
 	"crypto/sha256"
 	"encoding/json"
 	"strings"
@@ -13,6 +12,7 @@ import (
 	"clara-cloud/ent/calendarentry"
 	"clara-cloud/ent/calendaroperation"
 	"clara-cloud/internal/db/entstore"
+	"clara-cloud/internal/id"
 )
 
 type action string
@@ -141,8 +141,7 @@ func mutationFingerprint(request mutationRequest) ([]byte, error) {
 func (s *Service) applyMutation(ctx context.Context, tx *ent.Tx, account string, request mutationRequest) (Mutation, error) {
 	now := s.now().UnixMilli()
 	if request.Action == createEntry {
-		id := rand.Text()
-		create := tx.CalendarEntry.Create().SetID(id).SetAccountID(account).SetKind(calendarentry.Kind(request.Data.Kind)).
+		create := tx.CalendarEntry.Create().SetID(id.New("calendar_entry")).SetAccountID(account).SetKind(calendarentry.Kind(request.Data.Kind)).
 			SetCreatedAt(now).SetUpdatedAt(now)
 		applyEntryData(create.Mutation(), request.Data)
 		row, err := create.Save(ctx)

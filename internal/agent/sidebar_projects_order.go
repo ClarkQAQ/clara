@@ -32,7 +32,7 @@ func (s *Service) ReorderProjectSidebar(ctx context.Context, account string, ver
 			order.Sort = "manual"
 		}
 	}
-	return s.changeProjectSidebar(ctx, account, version, "", func(tx *ent.Tx) error {
+	return s.changeProjectSidebar(ctx, account, version, nil, func(tx *ent.Tx) error {
 		if order.FromAgent {
 			if err := validateProjectSidebarOrder(ctx, tx, account, order); err != nil {
 				return err

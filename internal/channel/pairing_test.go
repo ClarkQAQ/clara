@@ -23,7 +23,7 @@ func pairingService(t *testing.T, dsn string, inbound InboundAgent) (*Service, c
 	t.Helper()
 	ctx := t.Context()
 	cfg := config.Env{DataRoot: t.TempDir(), SecretsConfigKey: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
-		TelegramBotToken: "123:" + strings.Repeat("a", 25), WeComBotID: "wecom", WeComSecret: "secret"}
+		TelegramBotToken: "123:" + strings.Repeat("a", 25), TelegramAPIID: 1, TelegramAPIHash: "test-api-hash"}
 	database, err := entstore.Initialize(ctx, entstore.Config{DataRoot: cfg.DataRoot, DatabaseURL: dsn})
 	if err != nil {
 		t.Fatal(err)
@@ -65,9 +65,9 @@ func testSharedPairing(t *testing.T, dsn string) {
 			t.Fatalf("pairing state %q, want %q: %v", state, want, err)
 		}
 	}
-	claim := func(platform channelbinding.Platform, bot, peer, code string, want bool) {
+	claim := func(bot, peer, code string, want bool) {
 		t.Helper()
-		known, name, err := service.claimPairing(ctx, platform, bot, peer, code, true)
+		known, name, err := service.claimPairing(ctx, bot, peer, code, true)
 		claimed := name != ""
 		if err != nil || !known || claimed != want {
 			t.Fatalf("claim known=%v claimed=%v err=%v, want claim=%v", known, claimed, err, want)
@@ -87,16 +87,15 @@ func testSharedPairing(t *testing.T, dsn string) {
 	if err != nil || stored.CodeHash != service.pairingHash(second.Code) {
 		t.Fatalf("the pairing digest was not persisted: %v", err)
 	}
-	claim(channelbinding.PlatformTelegram, "123", "peer", first.Code, false)
-	claim(channelbinding.PlatformWecom, "wecom", "peer", second.Code, false)
-	claim(channelbinding.PlatformTelegram, "different-bot", "peer", second.Code, false)
+	claim("123", "peer", first.Code, false)
+	claim("different-bot", "peer", second.Code, false)
 	check("one", second, "pending")
 
 	results := make(chan error, 2)
 	claimed := make(chan string, 2)
 	for _, peer := range []string{"first-peer", "second-peer"} {
 		go func() {
-			_, used, err := service.claimPairing(ctx, channelbinding.PlatformTelegram, "123", peer, second.Code, true)
+			_, used, err := service.claimPairing(ctx, "123", peer, second.Code, true)
 			claimed <- used
 			results <- err
 		}()
@@ -127,27 +126,28 @@ func testSharedPairing(t *testing.T, dsn string) {
 		t.Fatal(err)
 	}
 	other := create("two")
-	claim(channelbinding.PlatformTelegram, "123", binding.Peer, other.Code, false)
+	claim("123", binding.Peer, other.Code, false)
 	check("two", other, "pending")
 	if err := service.database.Account.UpdateOneID("two").SetDisabled(true).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	claim(channelbinding.PlatformTelegram, "123", "unbound", other.Code, false)
+	claim("123", "unbound", other.Code, false)
 	if err := service.Delete(ctx, "one", binding.ID); err != nil {
 		t.Fatal(err)
 	}
-	claim(channelbinding.PlatformTelegram, "123", binding.Peer, second.Code, false)
+	claim("123", binding.Peer, second.Code, false)
 }
 
 type pairingAgent struct {
 	messages []string
+	sources  []wire.InboundSource
 }
 
 func (*pairingAgent) Ensure(_ context.Context, account string) (*ent.Conversation, error) {
 	return &ent.Conversation{ID: account}, nil
 }
 
-func (a *pairingAgent) SendChannel(_ context.Context, account, _ string, text, _, _, _ string, _ []byte, _ []agent.MessageAttachment) (string, error) {
+func (a *pairingAgent) SendChannel(_ context.Context, account, _ string, text, _, _, _ string, _ []byte, _ []agent.MessageAttachment, source *wire.InboundSource, _ *wire.InboundMetadata) (string, error) {
 	switch text {
 	case "quota":
 		return "", agent.ErrTokenQuota
@@ -155,6 +155,7 @@ func (a *pairingAgent) SendChannel(_ context.Context, account, _ string, text, _
 		return "", errors.New("database failure")
 	}
 	a.messages = append(a.messages, account+":"+text)
+	a.sources = append(a.sources, *source)
 	return "run", nil
 }
 
@@ -166,15 +167,13 @@ func TestSharedBotRoutesDirectedGroupMessages(t *testing.T) {
 		SetKind(conversation.KindClara).SetTitle("\u70b9\u70b9").SetUpdatedAt(time.Now().UnixMilli()).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	platform := channelbinding.PlatformTelegram
-	bot := service.bots[platform]
 	first, err := service.CreatePairing(ctx, "one", "telegram")
 	if err != nil {
 		t.Fatal(err)
 	}
 	collected := false
 	var answers []string
-	deliver := func(message wire.Inbound) error { return service.botInbound(ctx, platform, bot, message) }
+	deliver := func(message wire.Inbound) error { return service.botInbound(ctx, message) }
 	code := wire.Inbound{ID: "pair", Peer: "group", Text: first.Code, PairingText: strings.ToLower(first.Code), Group: true,
 		Collect: func(context.Context) ([]wire.File, error) {
 			collected = true
@@ -199,11 +198,12 @@ func TestSharedBotRoutesDirectedGroupMessages(t *testing.T) {
 	if err := deliver(wire.Inbound{ID: "pair", Peer: "private", Text: second.Code, PairingText: second.Code}); err != nil {
 		t.Fatal(err)
 	}
+	groupSource := wire.InboundSource{Chat: wire.ChatGroup, SenderKind: wire.SenderUser, SenderID: "20", SenderName: "Alice"}
 	for _, message := range []wire.Inbound{
 		{ID: "ambient", Peer: "group", Text: "ambient", Group: true},
 		{ID: "quota", Peer: "group", Text: "quota", Group: true, Directed: true},
 		{ID: "other", Peer: "private", Text: "second"},
-		{ID: "first", Peer: "group", Text: "first", Group: true, Directed: true},
+		{ID: "first", Peer: "group", Text: "first", Group: true, Directed: true, Source: groupSource},
 	} {
 		if err := deliver(message); err != nil {
 			t.Fatal(err)
@@ -211,6 +211,10 @@ func TestSharedBotRoutesDirectedGroupMessages(t *testing.T) {
 	}
 	if got := strings.Join(incoming.messages, ","); got != "two:second,one:first" {
 		t.Fatalf("incorrect message routing: %q", got)
+	}
+	groupSource.Platform = "telegram"
+	if len(incoming.sources) != 2 || incoming.sources[1] != groupSource {
+		t.Fatalf("lost group message source: %+v", incoming.sources)
 	}
 	if err := deliver(wire.Inbound{ID: "broken", Peer: "private", Text: "broken"}); err == nil {
 		t.Fatal("shared receiver failed to retry a storage error")
@@ -244,7 +248,7 @@ func TestBotReplacementRetiresPreviousRoutes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, name, err := service.claimPairing(ctx, channelbinding.PlatformTelegram, "123", "old-peer", code.Code, true); err != nil || name == "" {
+	if _, name, err := service.claimPairing(ctx, "123", "old-peer", code.Code, true); err != nil || name == "" {
 		t.Fatalf("legacy route blocked fresh pairing: %q %v", name, err)
 	}
 	unused, err := service.CreatePairing(ctx, "one", "telegram")

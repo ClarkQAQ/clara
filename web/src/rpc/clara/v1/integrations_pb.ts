@@ -311,7 +311,7 @@ export type Channel = Message<"clara.v1.Channel"> & {
   id: string;
 
   /**
-   * Platform ID, one of telegram, wecom, or wechat.
+   * Platform ID, either telegram or wechat.
    *
    * @generated from field: string platform = 2;
    */
@@ -346,14 +346,14 @@ export const ChannelSchema: GenMessage<Channel> = /*@__PURE__*/
  */
 export type ChannelBot = Message<"clara.v1.ChannelBot"> & {
   /**
-   * Platform ID, either telegram or wecom.
+   * Shared bot platform ID. Currently telegram.
    *
    * @generated from field: string platform = 1;
    */
   platform: string;
 
   /**
-   * Telegram bot username without the @ prefix. Empty until known and always empty for WeCom.
+   * Telegram bot username without the @ prefix. Empty until known.
    *
    * @generated from field: string username = 2;
    */
@@ -981,7 +981,7 @@ export const DeleteChannelResponseSchema: GenMessage<DeleteChannelResponse> = /*
  */
 export type CreateChannelPairingRequest = Message<"clara.v1.CreateChannelPairingRequest"> & {
   /**
-   * Pairing destination platform, either telegram or wecom.
+   * Pairing destination platform. Currently telegram.
    *
    * @generated from field: string platform = 1;
    */

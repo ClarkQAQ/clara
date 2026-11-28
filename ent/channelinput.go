@@ -6,6 +6,8 @@ import (
 	"clara-cloud/ent/channelbinding"
 	"clara-cloud/ent/channelinput"
 	"clara-cloud/ent/message"
+	"clara-cloud/internal/channel/wire"
+	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -24,6 +26,8 @@ type ChannelInput struct {
 	BindingID string `json:"binding_id,omitempty"`
 	// ReplyKey holds the value of the "reply_key" field.
 	ReplyKey string `json:"reply_key,omitempty"`
+	// Metadata holds the value of the "metadata" field.
+	Metadata *wire.InboundMetadata `json:"metadata,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the ChannelInputQuery when eager-loading is set.
 	Edges        ChannelInputEdges `json:"edges"`
@@ -68,6 +72,8 @@ func (*ChannelInput) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
+		case channelinput.FieldMetadata:
+			values[i] = new([]byte)
 		case channelinput.FieldID, channelinput.FieldMessageID:
 			values[i] = new(sql.NullInt64)
 		case channelinput.FieldBindingID, channelinput.FieldReplyKey:
@@ -110,6 +116,14 @@ func (_m *ChannelInput) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field reply_key", values[i])
 			} else if value.Valid {
 				_m.ReplyKey = value.String
+			}
+		case channelinput.FieldMetadata:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field metadata", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.Metadata); err != nil {
+					return fmt.Errorf("unmarshal field metadata: %w", err)
+				}
 			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
@@ -165,6 +179,9 @@ func (_m *ChannelInput) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("reply_key=")
 	builder.WriteString(_m.ReplyKey)
+	builder.WriteString(", ")
+	builder.WriteString("metadata=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Metadata))
 	builder.WriteByte(')')
 	return builder.String()
 }

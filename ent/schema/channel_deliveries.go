@@ -3,6 +3,8 @@ package schema
 import (
 	"encoding/json"
 
+	"clara-cloud/internal/channel/wire"
+
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema"
@@ -27,6 +29,7 @@ func (ChannelDelivery) Fields() []ent.Field {
 		field.Bytes("credential").Sensitive(),
 		field.String("body"),
 		field.String("reply_key"),
+		field.JSON("metadata", &wire.DeliveryMetadata{}).Optional(),
 		field.String("state").Default("pending"),
 		field.JSON("files", json.RawMessage{}).Default(json.RawMessage("[]")),
 		field.Int64("progress").Default(0),

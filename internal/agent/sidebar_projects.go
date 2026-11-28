@@ -18,7 +18,7 @@ import (
 	"clara-cloud/internal/agentfs"
 	"clara-cloud/internal/apperror"
 	"clara-cloud/internal/blob"
-	"clara-code/pkg/util/id"
+	"clara-cloud/internal/id"
 	"entgo.io/ent/dialect"
 )
 
@@ -100,14 +100,14 @@ func ReadProjectSidebar(ctx context.Context, client *ent.Client, account string)
 	return result, nil
 }
 
-func (s *Service) changeProjectSidebar(ctx context.Context, account string, version *int64, createID string, change func(*ent.Tx) error) (ProjectSidebar, error) {
+func (s *Service) changeProjectSidebar(ctx context.Context, account string, version *int64, createIDs []string, change func(*ent.Tx) error) (ProjectSidebar, error) {
 	var result ProjectSidebar
 	err := s.DB.Write(ctx, func(tx *ent.Tx) error {
 		if _, err := s.DB.LockAccount(ctx, tx, account); err != nil {
 			return err
 		}
-		if createID != "" {
-			exists, err := tx.SidebarGroup.Query().Where(sidebargroup.AccountIDEQ(account), sidebargroup.IDEQ(createID)).Exist(ctx)
+		if len(createIDs) != 0 {
+			exists, err := tx.SidebarGroup.Query().Where(sidebargroup.AccountIDEQ(account), sidebargroup.IDIn(createIDs...)).Exist(ctx)
 			if err != nil {
 				return err
 			}
@@ -156,16 +156,17 @@ func (s *Service) PutProject(ctx context.Context, account, projectID string, ver
 	if patch.Title != nil && (strings.TrimSpace(*patch.Title) == "" || utf8.RuneCountInString(*patch.Title) > 80) {
 		return ProjectSidebar{}, ProjectView{}, ErrProjectSettingsInvalid
 	}
-	var createID string
+	var createIDs []string
 	if creating {
 		if patch.CreateKey != "" {
-			createID = fmt.Sprintf("group_%x", sha256.Sum256([]byte(account+"\x00"+patch.CreateKey)))
-			projectID = createID
+			legacyID := fmt.Sprintf("group_%x", sha256.Sum256([]byte(account+"\x00"+patch.CreateKey)))
+			projectID = id.Derive("group", "sidebar.project", legacyID)
+			createIDs = []string{legacyID, projectID}
 		} else {
 			projectID = id.New("group")
 		}
 	}
-	result, err := s.changeProjectSidebar(ctx, account, version, createID, func(tx *ent.Tx) error {
+	result, err := s.changeProjectSidebar(ctx, account, version, createIDs, func(tx *ent.Tx) error {
 		project := &ent.SidebarGroup{ID: projectID, AccountID: account, Icon: "folder"}
 		if !creating {
 			var err error
@@ -193,9 +194,14 @@ func (s *Service) PutProject(ctx context.Context, account, projectID string, ver
 	if err != nil {
 		return ProjectSidebar{}, ProjectView{}, err
 	}
-	for _, project := range result.Projects {
-		if project.ID == projectID {
-			return result, project, nil
+	if len(createIDs) == 0 {
+		createIDs = []string{projectID}
+	}
+	for _, key := range createIDs {
+		for _, project := range result.Projects {
+			if project.ID == key {
+				return result, project, nil
+			}
 		}
 	}
 	return ProjectSidebar{}, ProjectView{}, &ent.NotFoundError{}
@@ -275,7 +281,7 @@ func (s *Service) DeleteProject(ctx context.Context, account, projectID string, 
 	if projectID == "" {
 		return ProjectSidebar{}, ErrProjectSettingsInvalid
 	}
-	return s.changeProjectSidebar(ctx, account, version, "", func(tx *ent.Tx) error {
+	return s.changeProjectSidebar(ctx, account, version, nil, func(tx *ent.Tx) error {
 		if _, err := projectByID(ctx, tx, account, projectID); err != nil {
 			return err
 		}
@@ -295,7 +301,7 @@ func (s *Service) MoveProjectConversation(ctx context.Context, account, conversa
 	if syncSort && version == nil {
 		return ProjectSidebar{}, ErrProjectSettingsInvalid
 	}
-	return s.changeProjectSidebar(ctx, account, version, "", func(tx *ent.Tx) error {
+	return s.changeProjectSidebar(ctx, account, version, nil, func(tx *ent.Tx) error {
 		if syncSort {
 			if err := validateProjectSidebarOrder(ctx, tx, account, SidebarOrder{ConversationIDs: ids}); err != nil {
 				return err

@@ -22,7 +22,7 @@ import (
 	"clara-cloud/internal/blob"
 	"clara-cloud/internal/db/entstore"
 
-	"clara-code/pkg/util/id"
+	"clara-cloud/internal/id"
 )
 
 const (

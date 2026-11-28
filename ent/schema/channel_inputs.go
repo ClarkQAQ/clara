@@ -1,6 +1,8 @@
 package schema
 
 import (
+	"clara-cloud/internal/channel/wire"
+
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema"
@@ -22,6 +24,7 @@ func (ChannelInput) Fields() []ent.Field {
 		field.Int64("message_id").Unique(),
 		field.String("binding_id"),
 		field.String("reply_key"),
+		field.JSON("metadata", &wire.InboundMetadata{}).Optional(),
 	}
 }
 

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -103,6 +104,9 @@ func exerciseMutations(t *testing.T, svc *Service) {
 
 	data := EntryData{Kind: KindTask, Title: "  \u4e70\u5496\u5561  ", Notes: "\u9009\u6df1\u70d8\u7119\n\u4e70\u4e24\u5305", DueAt: at(t, "2026-03-08T01:00:00Z")}
 	created := create(t, svc, owner, "create", data)
+	if !strings.HasPrefix(created.ID, "calendar_entry_") || len(created.ID) != len("calendar_entry_")+26 {
+		t.Fatalf("created calendar entry TypeID = %q", created.ID)
+	}
 	if created.Version != 1 || create(t, svc, owner, "create", data) != created {
 		t.Fatalf("create replay = %+v", created)
 	}

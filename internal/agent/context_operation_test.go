@@ -12,6 +12,7 @@ import (
 	"clara-cloud/ent"
 	"clara-cloud/ent/agentcontext"
 	"clara-cloud/ent/contextoperation"
+	"clara-cloud/internal/channel/wire"
 	"clara-code/pkg/model"
 )
 
@@ -194,7 +195,8 @@ func TestManualContextOperationDefersClaraChannel(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("compression never started")
 	}
-	turn, err := s.SendChannel(ctx, "one", c.ID, "channel input", "channel-id", "binding", "reply", credential, files)
+	source := wire.InboundSource{Platform: "telegram", Chat: wire.ChatGroup, SenderKind: wire.SenderUser, SenderID: "10", SenderName: "Alice"}
+	turn, err := s.SendChannel(ctx, "one", c.ID, "channel input", "channel-id", "binding", "reply", credential, files, &source, nil)
 	if err != nil || turn != "" {
 		t.Fatalf("channel input started a run during compression: %q %v", turn, err)
 	}
@@ -214,13 +216,40 @@ func TestManualContextOperationDefersClaraChannel(t *testing.T) {
 	if err != nil || len(rows) != 1 || rows[0].Body != "channel input" || rows[0].ChannelID != "binding" {
 		t.Fatalf("deferred channel did not reach the next run: %+v %v", rows, err)
 	}
-	turn, err = s.SendChannel(ctx, "one", c.ID, "channel input", "channel-id", "binding", "reply", credential, files)
+	if rows[0].ChannelSource == nil || *rows[0].ChannelSource != source {
+		t.Fatalf("deferred channel lost its sender: %+v", rows[0].ChannelSource)
+	}
+	renamed := source
+	renamed.SenderName = "Alice Chen"
+	turn, err = s.SendChannel(ctx, "one", c.ID, "channel input", "channel-id", "binding", "reply", credential, files, &renamed, nil)
 	if err != nil || turn != job.turn {
 		t.Fatalf("channel retry lost its original run: %q %v", turn, err)
 	}
+	batch, err := s.DB.Message.Query().Where(messageBatchRows(rows[0].MessageKey)).All(ctx)
+	if err != nil || len(batch) != 2 {
+		t.Fatalf("channel batch: %+v %v", batch, err)
+	}
+	for _, item := range batch {
+		if item.ChannelSource == nil || *item.ChannelSource != source {
+			t.Fatalf("channel retry or file lost the original sender: %+v", item.ChannelSource)
+		}
+	}
 	files[0].Name = "different.txt"
-	if _, err := s.SendChannel(ctx, "one", c.ID, "channel input", "channel-id", "binding", "reply", credential, files); !errors.Is(err, ErrInvalid) {
+	if _, err := s.SendChannel(ctx, "one", c.ID, "channel input", "channel-id", "binding", "reply", credential, files, nil, nil); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("channel retry accepted a changed attachment: %v", err)
+	}
+	state, err := s.begin(ctx, job)
+	if err != nil {
+		t.Fatal(err)
+	}
+	input, err := s.receive(ctx, job, state)
+	if err != nil || len(input) != 1 {
+		t.Fatalf("receive channel inputs: %+v %v", input, err)
+	}
+	part, _ := model.AsMessagePart[model.TextPart](input[0].Content[0])
+	header, _, parsed := parseMessageHeader(part.Text)
+	if !parsed || header.channel != "binding" || header.event != "channel" || header.source == nil || *header.source != source {
+		t.Fatalf("model input lost the channel sender: %q", part.Text)
 	}
 }
 

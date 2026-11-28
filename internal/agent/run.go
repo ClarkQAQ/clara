@@ -23,6 +23,7 @@ import (
 	"clara-cloud/ent/turninput"
 	"clara-cloud/internal/agentfs"
 	"clara-cloud/internal/blob"
+	"clara-cloud/internal/channel/wire"
 	"clara-cloud/internal/db/entstore"
 	"clara-cloud/internal/logging"
 	"clara-cloud/internal/relay"
@@ -126,6 +127,7 @@ func (s *Service) execute(ctx context.Context, j job, stream func(context.Contex
 	if err := s.save(ctx, j, state); err != nil {
 		return err
 	}
+	trackTyping := s.ChannelTyping
 	for {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -168,6 +170,19 @@ func (s *Service) execute(ctx context.Context, j job, stream func(context.Contex
 				}
 			}
 			return s.finish(ctx, j, state, "failed", formatRunFailure(j.turn, failure))
+		}
+		if trackTyping != nil && j.kind == "clara" {
+			typingCtx, cancelTyping := context.WithCancel(ctx)
+			done := make(chan struct{})
+			go func(track func(context.Context, string, string)) {
+				defer close(done)
+				track(typingCtx, j.account, j.turn)
+			}(trackTyping)
+			defer func() {
+				cancelTyping()
+				<-done
+			}()
+			trackTyping = nil
 		}
 		if err := stream(ctx, j, state, language); err != nil {
 			if ctx.Err() != nil {
@@ -387,8 +402,9 @@ func inputAttachmentURI(file MessageAttachment) string {
 }
 
 type messageHeader struct {
-	id, event, channel string
-	createdAt          int64
+	id, event, channel, channelLabel string
+	createdAt                        int64
+	source                           *wire.InboundSource
 }
 
 func (header messageHeader) forConversation() messageHeader {
@@ -402,15 +418,6 @@ func (header messageHeader) forConversation() messageHeader {
 		header.channel = ""
 	}
 	return header
-}
-
-func (header messageHeader) prepend(body string) string {
-	if header.channel == "" {
-		return body
-	}
-	messageID, _ := json.Marshal(header.id)
-	timestamp := time.UnixMilli(header.createdAt).UTC().Format(time.RFC3339Nano)
-	return fmt.Sprintf("[channel=%s message_id=%s timestamp=%s event=%s]\n%s", header.channel, messageID, timestamp, header.event, body)
 }
 
 func (s *Service) receive(ctx context.Context, j job, state *checkpoint) ([]model.Message, error) {
@@ -460,7 +467,7 @@ func (s *Service) receive(ctx context.Context, j job, state *checkpoint) ([]mode
 				break
 			}
 			bytes += size
-			if row.ReplyTo != "" && row.ID == approvalMessageID(j.conversation, row.ReplyTo) {
+			if isApprovalMessage(j.conversation, row.ID, row.ReplyTo) {
 				proposal, ok := ParseProposal(row.QuotedBody)
 				if !ok {
 					return ErrInvalid
@@ -473,7 +480,7 @@ func (s *Service) receive(ctx context.Context, j job, state *checkpoint) ([]mode
 				body = "Replying to the following message:\n" + string(chars[:min(1000, len(chars))]) + "\n\n" + body
 			}
 			body = withAttachments(body, row.Attachments, root)
-			header := messageHeader{id: row.ID, event: row.Role, channel: row.ChannelID, createdAt: row.CreatedAt}
+			header := messageHeader{id: row.ID, event: row.Role, channel: row.ChannelID, channelLabel: row.ChannelLabel, createdAt: row.CreatedAt, source: row.ChannelSource}
 			if j.kind == "ordinary" {
 				header = header.forConversation()
 			}
@@ -512,7 +519,8 @@ func (s *Service) receive(ctx context.Context, j job, state *checkpoint) ([]mode
 
 type pendingRunInput struct {
 	ID, Role, Body, ReplyTo, QuotedBody, ChannelID, QuestionQuote string
-	MessageKey                                                    string
+	MessageKey, ChannelLabel                                      string
+	ChannelSource                                                 *wire.InboundSource
 	Attachments                                                   []MessageAttachment
 	CreatedAt, MessageID, ResidentEventID                         int64
 }
@@ -537,7 +545,8 @@ func pendingRunInputs(ctx context.Context, client *ent.Client, j job, root strin
 				if source != nil {
 					row.MessageID, row.Body, row.ReplyTo = source.ID, source.Body, source.ReplyTo
 					row.MessageKey = source.Key
-					row.ChannelID, row.CreatedAt, row.QuestionQuote = source.ChannelID, source.CreatedAt, source.QuestionQuote
+					row.ChannelID, row.ChannelLabel, row.ChannelSource = source.ChannelID, source.ChannelLabel, source.ChannelSource
+					row.CreatedAt, row.QuestionQuote = source.CreatedAt, source.QuestionQuote
 					sources = append(sources, source)
 				}
 			}
@@ -566,7 +575,8 @@ func pendingRunInputs(ctx context.Context, client *ent.Client, j job, root strin
 				return nil, err
 			}
 			inputs = append(inputs, pendingRunInput{ID: source.Key, Role: source.Role, Body: body, ReplyTo: source.ReplyTo,
-				Attachments: files[source.Key], ChannelID: source.ChannelID, QuestionQuote: source.QuestionQuote,
+				Attachments: files[source.Key], ChannelID: source.ChannelID, ChannelLabel: source.ChannelLabel,
+				ChannelSource: source.ChannelSource, QuestionQuote: source.QuestionQuote,
 				CreatedAt: source.CreatedAt, MessageID: source.ID, MessageKey: source.Key})
 		}
 	}
@@ -1240,7 +1250,7 @@ func finishTurnForState(ctx context.Context, store *entstore.Store, tx *ent.Tx, 
 		if j.inPlanMode() && status == "completed" {
 			_, isProposal = ParseProposal(state.Final)
 		}
-		if err := tx.Message.Create().SetKey(j.turn + ":answer").SetConversationID(j.conversation).SetTurnID(j.turn).
+		if err := tx.Message.Create().SetKey(answerMessageKey(j.turn)).SetConversationID(j.conversation).SetTurnID(j.turn).
 			SetRole("assistant").SetBody(state.Final).SetCreatedAt(now()).SetPlanProposal(isProposal).Exec(ctx); err != nil {
 			return err
 		}

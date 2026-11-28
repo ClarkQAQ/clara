@@ -13,9 +13,9 @@ import (
 	"clara-cloud/ent/run"
 	"clara-cloud/ent/turninput"
 	"clara-cloud/internal/agentfs"
+	"clara-cloud/internal/id"
 	"clara-cloud/internal/knowledge"
 	"clara-code/pkg/model"
-	"clara-code/pkg/util/id"
 )
 
 const maxKnowledgeReferences = 10

@@ -25,6 +25,8 @@ const (
 	FieldBody = "body"
 	// FieldReplyKey holds the string denoting the reply_key field in the database.
 	FieldReplyKey = "reply_key"
+	// FieldMetadata holds the string denoting the metadata field in the database.
+	FieldMetadata = "metadata"
 	// FieldState holds the string denoting the state field in the database.
 	FieldState = "state"
 	// FieldFiles holds the string denoting the files field in the database.
@@ -46,6 +48,7 @@ var Columns = []string{
 	FieldCredential,
 	FieldBody,
 	FieldReplyKey,
+	FieldMetadata,
 	FieldState,
 	FieldFiles,
 	FieldProgress,

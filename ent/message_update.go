@@ -10,6 +10,7 @@ import (
 	"clara-cloud/ent/message"
 	"clara-cloud/ent/predicate"
 	"clara-cloud/ent/turninput"
+	"clara-cloud/internal/channel/wire"
 	"context"
 	"encoding/json/jsontext"
 	"errors"
@@ -32,6 +33,27 @@ type MessageUpdate struct {
 // Where appends a list predicates to the MessageUpdate builder.
 func (_u *MessageUpdate) Where(ps ...predicate.Message) *MessageUpdate {
 	_u.mutation.Where(ps...)
+	return _u
+}
+
+// SetReferenceSequence sets the "reference_sequence" field.
+func (_u *MessageUpdate) SetReferenceSequence(v int64) *MessageUpdate {
+	_u.mutation.ResetReferenceSequence()
+	_u.mutation.SetReferenceSequence(v)
+	return _u
+}
+
+// SetNillableReferenceSequence sets the "reference_sequence" field if the given value is not nil.
+func (_u *MessageUpdate) SetNillableReferenceSequence(v *int64) *MessageUpdate {
+	if v != nil {
+		_u.SetReferenceSequence(*v)
+	}
+	return _u
+}
+
+// AddReferenceSequence adds value to the "reference_sequence" field.
+func (_u *MessageUpdate) AddReferenceSequence(v int64) *MessageUpdate {
+	_u.mutation.AddReferenceSequence(v)
 	return _u
 }
 
@@ -273,6 +295,18 @@ func (_u *MessageUpdate) SetNillableChannelLabel(v *string) *MessageUpdate {
 	if v != nil {
 		_u.SetChannelLabel(*v)
 	}
+	return _u
+}
+
+// SetChannelSource sets the "channel_source" field.
+func (_u *MessageUpdate) SetChannelSource(v *wire.InboundSource) *MessageUpdate {
+	_u.mutation.SetChannelSource(v)
+	return _u
+}
+
+// ClearChannelSource clears the value of the "channel_source" field.
+func (_u *MessageUpdate) ClearChannelSource() *MessageUpdate {
+	_u.mutation.ClearChannelSource()
 	return _u
 }
 
@@ -579,6 +613,12 @@ func (_u *MessageUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			}
 		}
 	}
+	if value, ok := _u.mutation.ReferenceSequence(); ok {
+		_spec.SetField(message.FieldReferenceSequence, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedReferenceSequence(); ok {
+		_spec.AddField(message.FieldReferenceSequence, field.TypeInt64, value)
+	}
 	if value, ok := _u.mutation.Key(); ok {
 		_spec.SetField(message.FieldKey, field.TypeString, value)
 	}
@@ -655,6 +695,12 @@ func (_u *MessageUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.ChannelLabel(); ok {
 		_spec.SetField(message.FieldChannelLabel, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.ChannelSource(); ok {
+		_spec.SetField(message.FieldChannelSource, field.TypeJSON, value)
+	}
+	if _u.mutation.ChannelSourceCleared() {
+		_spec.ClearField(message.FieldChannelSource, field.TypeJSON)
 	}
 	if value, ok := _u.mutation.DeliveryState(); ok {
 		_spec.SetField(message.FieldDeliveryState, field.TypeString, value)
@@ -880,6 +926,27 @@ type MessageUpdateOne struct {
 	hooks     []Hook
 	mutation  *MessageMutation
 	modifiers []func(*sql.UpdateBuilder)
+}
+
+// SetReferenceSequence sets the "reference_sequence" field.
+func (_u *MessageUpdateOne) SetReferenceSequence(v int64) *MessageUpdateOne {
+	_u.mutation.ResetReferenceSequence()
+	_u.mutation.SetReferenceSequence(v)
+	return _u
+}
+
+// SetNillableReferenceSequence sets the "reference_sequence" field if the given value is not nil.
+func (_u *MessageUpdateOne) SetNillableReferenceSequence(v *int64) *MessageUpdateOne {
+	if v != nil {
+		_u.SetReferenceSequence(*v)
+	}
+	return _u
+}
+
+// AddReferenceSequence adds value to the "reference_sequence" field.
+func (_u *MessageUpdateOne) AddReferenceSequence(v int64) *MessageUpdateOne {
+	_u.mutation.AddReferenceSequence(v)
+	return _u
 }
 
 // SetKey sets the "key" field.
@@ -1120,6 +1187,18 @@ func (_u *MessageUpdateOne) SetNillableChannelLabel(v *string) *MessageUpdateOne
 	if v != nil {
 		_u.SetChannelLabel(*v)
 	}
+	return _u
+}
+
+// SetChannelSource sets the "channel_source" field.
+func (_u *MessageUpdateOne) SetChannelSource(v *wire.InboundSource) *MessageUpdateOne {
+	_u.mutation.SetChannelSource(v)
+	return _u
+}
+
+// ClearChannelSource clears the value of the "channel_source" field.
+func (_u *MessageUpdateOne) ClearChannelSource() *MessageUpdateOne {
+	_u.mutation.ClearChannelSource()
 	return _u
 }
 
@@ -1456,6 +1535,12 @@ func (_u *MessageUpdateOne) sqlSave(ctx context.Context) (_node *Message, err er
 			}
 		}
 	}
+	if value, ok := _u.mutation.ReferenceSequence(); ok {
+		_spec.SetField(message.FieldReferenceSequence, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedReferenceSequence(); ok {
+		_spec.AddField(message.FieldReferenceSequence, field.TypeInt64, value)
+	}
 	if value, ok := _u.mutation.Key(); ok {
 		_spec.SetField(message.FieldKey, field.TypeString, value)
 	}
@@ -1532,6 +1617,12 @@ func (_u *MessageUpdateOne) sqlSave(ctx context.Context) (_node *Message, err er
 	}
 	if value, ok := _u.mutation.ChannelLabel(); ok {
 		_spec.SetField(message.FieldChannelLabel, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.ChannelSource(); ok {
+		_spec.SetField(message.FieldChannelSource, field.TypeJSON, value)
+	}
+	if _u.mutation.ChannelSourceCleared() {
+		_spec.ClearField(message.FieldChannelSource, field.TypeJSON)
 	}
 	if value, ok := _u.mutation.DeliveryState(); ok {
 		_spec.SetField(message.FieldDeliveryState, field.TypeString, value)

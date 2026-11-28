@@ -12,9 +12,9 @@ import (
 	"clara-cloud/ent/run"
 	"clara-cloud/internal/agent/prompts"
 	"clara-cloud/internal/db/entstore"
+	"clara-cloud/internal/id"
 	"clara-code/pkg/model"
 	"clara-code/pkg/tool"
-	"clara-code/pkg/util/id"
 )
 
 var (

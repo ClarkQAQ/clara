@@ -305,7 +305,7 @@ service CloudService {
   rpc PutChannel(PutChannelRequest) returns (PutChannelResponse);
   // DeleteChannel deletes the specified external messaging channel.
   rpc DeleteChannel(DeleteChannelRequest) returns (DeleteChannelResponse);
-  // CreateChannelPairing issues a Telegram or WeCom pairing code for the current account.
+  // CreateChannelPairing issues a Telegram pairing code for the current account.
   rpc CreateChannelPairing(CreateChannelPairingRequest) returns (CreateChannelPairingResponse);
   // CheckChannelPairing gets the status of a pairing code issued for the current account.
   rpc CheckChannelPairing(CheckChannelPairingRequest) returns (CheckChannelPairingResponse);

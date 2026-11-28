@@ -759,7 +759,7 @@ type CloudServiceClient interface {
 	PutChannel(context.Context, *connect.Request[v1.PutChannelRequest]) (*connect.Response[v1.PutChannelResponse], error)
 	// DeleteChannel deletes the specified external messaging channel.
 	DeleteChannel(context.Context, *connect.Request[v1.DeleteChannelRequest]) (*connect.Response[v1.DeleteChannelResponse], error)
-	// CreateChannelPairing issues a Telegram or WeCom pairing code for the current account.
+	// CreateChannelPairing issues a Telegram pairing code for the current account.
 	CreateChannelPairing(context.Context, *connect.Request[v1.CreateChannelPairingRequest]) (*connect.Response[v1.CreateChannelPairingResponse], error)
 	// CheckChannelPairing gets the status of a pairing code issued for the current account.
 	CheckChannelPairing(context.Context, *connect.Request[v1.CheckChannelPairingRequest]) (*connect.Response[v1.CheckChannelPairingResponse], error)
@@ -3034,7 +3034,7 @@ type CloudServiceHandler interface {
 	PutChannel(context.Context, *connect.Request[v1.PutChannelRequest]) (*connect.Response[v1.PutChannelResponse], error)
 	// DeleteChannel deletes the specified external messaging channel.
 	DeleteChannel(context.Context, *connect.Request[v1.DeleteChannelRequest]) (*connect.Response[v1.DeleteChannelResponse], error)
-	// CreateChannelPairing issues a Telegram or WeCom pairing code for the current account.
+	// CreateChannelPairing issues a Telegram pairing code for the current account.
 	CreateChannelPairing(context.Context, *connect.Request[v1.CreateChannelPairingRequest]) (*connect.Response[v1.CreateChannelPairingResponse], error)
 	// CheckChannelPairing gets the status of a pairing code issued for the current account.
 	CheckChannelPairing(context.Context, *connect.Request[v1.CheckChannelPairingRequest]) (*connect.Response[v1.CheckChannelPairingResponse], error)

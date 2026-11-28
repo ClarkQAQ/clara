@@ -10,8 +10,10 @@ import (
 	"clara-cloud/ent"
 	"clara-cloud/ent/channelbinding"
 	"clara-cloud/ent/channeldelivery"
+	"clara-cloud/ent/channelinput"
 	"clara-cloud/ent/message"
 	"clara-cloud/ent/run"
+	"clara-cloud/ent/turninput"
 	"clara-cloud/internal/agent"
 	"clara-cloud/internal/channel/wire"
 	"clara-cloud/internal/db/entstore"
@@ -45,6 +47,64 @@ func cancelDeliveries(ctx context.Context, tx *ent.Tx, bindingID string) error {
 func (s *Service) markDeliveryProgress(ctx context.Context, id string, progress int) error {
 	_, err := s.database.ChannelDelivery.Update().Where(channeldelivery.IDEQ(id), channeldelivery.StateEQ("sending")).SetProgress(int64(progress)).Save(ctx)
 	return err
+}
+
+// AwaitDelivery waits briefly for the delivery of a reply to a channel input in this turn.
+func (s *Service) AwaitDelivery(ctx context.Context, conversation, turn, deliveryID string) string {
+	ctx, cancel := context.WithTimeout(entstore.WithoutDebugLogging(ctx), 5*time.Second)
+	defer cancel()
+	owned, err := s.database.Run.Query().Where(run.IDEQ(turn), run.ConversationIDEQ(conversation)).Exist(ctx)
+	if err != nil || !owned {
+		return ""
+	}
+	changes, unwatch := s.database.WatchTimeline(conversation)
+	defer unwatch()
+	query := s.database.ChannelDelivery.Query().Where(channeldelivery.IDEQ(deliveryID), channeldelivery.TurnIDEQ(turn))
+	delivery, err := query.Clone().Only(ctx)
+	if err != nil {
+		return ""
+	}
+	status := delivery.State
+	if status != "pending" && status != "sending" {
+		return status
+	}
+	triggered, err := s.database.ChannelInput.Query().Where(channelinput.BindingIDEQ(delivery.BindingID),
+		channelinput.HasMessageWith(message.ConversationIDEQ(conversation),
+			message.HasTurnInputsWith(turninput.TurnIDEQ(turn), turninput.DeliveredEQ(true)))).Exist(ctx)
+	if err != nil || !triggered {
+		return status
+	}
+	// The poll also observes route invalidation and deliveries made without a local wake.
+	poll := time.NewTicker(250 * time.Millisecond)
+	defer poll.Stop()
+	for status == "pending" || status == "sending" {
+		if status == "pending" {
+			blocked, err := s.database.ChannelDelivery.Query().Where(channeldelivery.BindingIDEQ(delivery.BindingID),
+				channeldelivery.SequenceLT(delivery.Sequence), channeldelivery.StateEQ("interrupted")).Exist(ctx)
+			if err != nil || blocked {
+				return status
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return status
+		case <-changes:
+		case <-poll.C:
+		}
+		next, err := query.Clone().Select(channeldelivery.FieldState).String(ctx)
+		if ent.IsNotFound(err) {
+			return ""
+		}
+		if err != nil {
+			return status
+		}
+		if status == "sending" && next == "pending" {
+			// The adapter could not start sending. The worker will retry this reply.
+			return next
+		}
+		status = next
+	}
+	return status
 }
 
 func (s *Service) claimDelivery(ctx context.Context, binding Binding) (delivery *ent.ChannelDelivery, conversationID string, err error) {
@@ -87,35 +147,41 @@ func (s *Service) claimDelivery(ctx context.Context, binding Binding) (delivery 
 			return err
 		}
 		claimed, err := setDeliveryState(ctx, tx, row, "sending")
-		if err == nil && claimed {
-			row.State = "sending"
-			delivery, conversationID = row, turn.ConversationID
+		if err != nil || !claimed {
+			return err
 		}
+		row.State = "sending"
+		delivery, conversationID = row, turn.ConversationID
+		if row.MessageID == "" {
+			s.database.NotifyTimelineAfterCommit(tx, conversationID)
+			return nil
+		}
+		_, err = s.database.AppendTimeline(ctx, tx, entstore.TimelineEvent{ConversationID: conversationID,
+			TurnID: row.TurnID, Kind: "message", Body: row.MessageID, CreatedAt: time.Now().UnixMilli()})
 		return err
 	})
 	return delivery, conversationID, err
 }
 
-func (s *Service) deliver(ctx context.Context, binding Binding, adapter wire.Adapter) error {
+func (s *Service) deliver(ctx context.Context, binding Binding, adapter wire.Sender) (bool, error) {
 	delivery, conversationID, err := s.claimDelivery(ctx, binding)
 	if err != nil || delivery == nil {
-		return err
+		return false, err
 	}
 	started := time.Now()
-	reply := delivery.ReplyKey
-	raw, err := base64.RawStdEncoding.DecodeString(reply)
-	if err == nil && reply != "" {
-		reply, err = s.open(binding.ID, raw)
-	}
+	send, cancel := context.WithTimeout(ctx, 30*time.Second)
+	options, err := s.deliveryOptions(send, binding, adapter, delivery, conversationID)
 	if err == nil {
-		send, cancel := context.WithTimeout(ctx, 30*time.Second)
-		err = s.sendOutput(send, binding, adapter, delivery.ID, reply, delivery.Body, delivery.Files, int(delivery.Progress))
-		cancel()
+		err = s.sendOutput(send, binding, adapter, delivery.ID, options, delivery.Body, delivery.Files, int(delivery.Progress))
 	}
+	cancel()
 	status := "delivered"
-	if errors.Is(err, wire.ErrUnavailable) {
+	switch {
+	case errors.Is(err, wire.ErrUnavailable):
 		status = "pending"
-	} else if err != nil {
+	case errors.Is(err, wire.ErrQuoteUnavailable):
+		status = wire.DeliveryQuoteUnavailable
+	case err != nil:
 		status = "interrupted"
 	}
 	persist, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
@@ -128,14 +194,73 @@ func (s *Service) deliver(ctx context.Context, binding Binding, adapter wire.Ada
 	}
 	saved, saveErr := s.saveDelivery(persist, delivery, conversationID, status, events...)
 	if saveErr != nil {
-		return errors.Join(err, saveErr)
+		return false, errors.Join(err, saveErr)
 	}
 	s.log.DebugContext(persist, "channel delivery finished", "binding_id", binding.ID, "platform", binding.Platform,
 		"run_id", delivery.TurnID, "status", saved, "duration", time.Since(started))
-	if status == "pending" {
-		return nil
+	if saved == "pending" {
+		return false, nil
 	}
-	return err
+	if saved == wire.DeliveryQuoteUnavailable {
+		return true, nil
+	}
+	return saved != "interrupted", err
+}
+
+func (s *Service) openDeliveryKey(binding, key string) (string, error) {
+	if key == "" {
+		return "", nil
+	}
+	raw, err := base64.RawStdEncoding.DecodeString(key)
+	if err != nil {
+		return "", err
+	}
+	return s.open(binding, raw)
+}
+
+func (s *Service) deliveryOptions(ctx context.Context, binding Binding, adapter wire.Sender, delivery *ent.ChannelDelivery, conversationID string) (wire.SendOptions, error) {
+	var options wire.SendOptions
+	value, err := s.openDeliveryKey(binding.ID, delivery.ReplyKey)
+	if err != nil {
+		return options, err
+	}
+	if binding.Platform == string(channelbinding.PlatformWechat) {
+		options.ContextToken = value
+		if delivery.Metadata != nil {
+			options.QuoteMessageID = delivery.Metadata.QuoteMessageID
+		}
+		return options, nil
+	}
+	options.ReplyKey = value
+	var topicSource string
+	if delivery.Metadata != nil {
+		options.TopicID = delivery.Metadata.TopicID
+		if delivery.Metadata.TopicSourceKey != "" {
+			if delivery.Metadata.TopicSourceKey == delivery.ReplyKey {
+				topicSource = value
+			} else {
+				topicSource, err = s.openDeliveryKey(binding.ID, delivery.Metadata.TopicSourceKey)
+				if err != nil {
+					return options, err
+				}
+			}
+		}
+	} else if value != "" {
+		// Legacy rows stored a reply key even when the agent omitted reply_to.
+		explicit, err := s.database.Message.Query().Where(message.ConversationIDEQ(conversationID),
+			message.TurnIDEQ(delivery.TurnID), message.KeyEQ(delivery.MessageID), message.ReplyToNEQ("")).Exist(ctx)
+		if err != nil {
+			return options, err
+		}
+		topicSource = value
+		if !explicit {
+			options.ReplyKey = ""
+		}
+	}
+	if resolver, ok := adapter.(wire.TopicResolver); ok && topicSource != "" {
+		options.TopicID, err = resolver.ResolveTopic(ctx, topicSource)
+	}
+	return options, err
 }
 
 func (s *Service) saveDelivery(ctx context.Context, delivery *ent.ChannelDelivery, conversationID, status string, events ...entstore.TimelineEvent) (string, error) {
@@ -256,7 +381,10 @@ func (s *Service) Retry(ctx context.Context, account, conversation, turn string,
 			if err != nil {
 				return err
 			}
-			retried = retried || updated
+			if updated {
+				retried = true
+				s.database.NotifyChannelOutboxAfterCommit(tx, row.BindingID)
+			}
 		}
 		if !retried {
 			return &ent.NotFoundError{}

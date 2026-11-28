@@ -14,6 +14,8 @@ const (
 	Label = "message"
 	// FieldID holds the string denoting the id field in the database.
 	FieldID = "sequence"
+	// FieldReferenceSequence holds the string denoting the reference_sequence field in the database.
+	FieldReferenceSequence = "reference_sequence"
 	// FieldKey holds the string denoting the key field in the database.
 	FieldKey = "key"
 	// FieldConversationID holds the string denoting the conversation_id field in the database.
@@ -46,6 +48,8 @@ const (
 	FieldChannelID = "channel_id"
 	// FieldChannelLabel holds the string denoting the channel_label field in the database.
 	FieldChannelLabel = "channel_label"
+	// FieldChannelSource holds the string denoting the channel_source field in the database.
+	FieldChannelSource = "channel_source"
 	// FieldDeliveryState holds the string denoting the delivery_state field in the database.
 	FieldDeliveryState = "delivery_state"
 	// FieldSourceAgentID holds the string denoting the source_agent_id field in the database.
@@ -122,6 +126,7 @@ const (
 // Columns holds all SQL columns for message fields.
 var Columns = []string{
 	FieldID,
+	FieldReferenceSequence,
 	FieldKey,
 	FieldConversationID,
 	FieldTurnID,
@@ -138,6 +143,7 @@ var Columns = []string{
 	FieldPlanProposal,
 	FieldChannelID,
 	FieldChannelLabel,
+	FieldChannelSource,
 	FieldDeliveryState,
 	FieldSourceAgentID,
 	FieldSourceName,
@@ -158,6 +164,8 @@ func ValidColumn(column string) bool {
 }
 
 var (
+	// DefaultReferenceSequence holds the default value on creation for the "reference_sequence" field.
+	DefaultReferenceSequence int64
 	// DefaultReplyTo holds the default value on creation for the "reply_to" field.
 	DefaultReplyTo string
 	// DefaultAttachments holds the default value on creation for the "attachments" field.
@@ -198,6 +206,11 @@ type OrderOption func(*sql.Selector)
 // ByID orders the results by the id field.
 func ByID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldID, opts...).ToFunc()
+}
+
+// ByReferenceSequence orders the results by the reference_sequence field.
+func ByReferenceSequence(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldReferenceSequence, opts...).ToFunc()
 }
 
 // ByKey orders the results by the key field.

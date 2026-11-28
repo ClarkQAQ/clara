@@ -115,7 +115,8 @@ func TestKnowledgeContextFreezesAcrossQueueAndRetry(t *testing.T) {
 	if _, err := s.Send(ctx, "one", chat.ID, "\u65e7\u5165\u53e3\u4e5f\u6cbf\u7528\u9ed8\u8ba4\u7a7a\u95f4", "", "direct-context", "user"); err != nil {
 		t.Fatal(err)
 	}
-	direct, err := s.DB.Message.Query().Where(message.KeyEQ(chat.ID + ":user:direct-context")).Only(ctx)
+	directID, _ := inputMessageKeys(chat.ID, "user", "direct-context", "", false)
+	direct, err := s.DB.Message.Query().Where(message.KeyEQ(directID)).Only(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}

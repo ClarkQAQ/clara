@@ -219,6 +219,16 @@ func ReplyKeyContainsFold(v string) predicate.ChannelInput {
 	return predicate.ChannelInput(sql.FieldContainsFold(FieldReplyKey, v))
 }
 
+// MetadataIsNil applies the IsNil predicate on the "metadata" field.
+func MetadataIsNil() predicate.ChannelInput {
+	return predicate.ChannelInput(sql.FieldIsNull(FieldMetadata))
+}
+
+// MetadataNotNil applies the NotNil predicate on the "metadata" field.
+func MetadataNotNil() predicate.ChannelInput {
+	return predicate.ChannelInput(sql.FieldNotNull(FieldMetadata))
+}
+
 // HasBinding applies the HasEdge predicate on the "binding" edge.
 func HasBinding() predicate.ChannelInput {
 	return predicate.ChannelInput(func(s *sql.Selector) {

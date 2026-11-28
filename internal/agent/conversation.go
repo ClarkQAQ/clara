@@ -18,9 +18,9 @@ import (
 	"clara-cloud/ent/run"
 	"clara-cloud/ent/submission"
 	"clara-cloud/internal/blob"
+	"clara-cloud/internal/id"
 	"clara-code/pkg/model"
 	"clara-code/pkg/tool"
-	"clara-code/pkg/util/id"
 	entsql "entgo.io/ent/dialect/sql"
 )
 
@@ -145,7 +145,7 @@ func (s *Service) BranchWithTitlePrefix(ctx context.Context, account, conversati
 		if messageID == "" {
 			history, err = readHistory(ctx, tx, conversation)
 		} else {
-			history.history, through, err = branchHistory(ctx, tx, conversation, messageID, key, workspaceRoot(project))
+			history.history, through, err = branchHistory(ctx, tx, conversation, messageID, workspaceRoot(project))
 			if err != nil {
 				return err
 			}
@@ -164,15 +164,26 @@ func (s *Service) BranchWithTitlePrefix(ctx context.Context, account, conversati
 		if err != nil {
 			return err
 		}
-		refs, err := s.copyBranchMessages(ctx, tx, out, conversation, through)
+		messageRefs := branchHistoryReferences(history.history)
+		refs, err := s.copyBranchMessages(ctx, tx, out, conversation, through, messageRefs)
 		if err != nil {
 			return err
 		}
-		if rewritten := rewriteAttachmentJSON(raw, refs); rewritten != nil {
-			if err := tx.Conversation.UpdateOneID(key).SetSeed(rewritten).Exec(ctx); err != nil {
+		changed := rewriteBranchHistory(history.history, messageRefs)
+		if changed {
+			raw, err = json.Marshal(history.history)
+			if err != nil {
 				return err
 			}
-			if err := tx.AgentContext.Update().Where(agentcontext.ConversationIDEQ(key)).SetHistory(rewritten).Exec(ctx); err != nil {
+		}
+		if rewritten := rewriteAttachmentJSON(raw, refs); rewritten != nil {
+			raw, changed = rewritten, true
+		}
+		if changed {
+			if err := tx.Conversation.UpdateOneID(key).SetSeed(raw).Exec(ctx); err != nil {
+				return err
+			}
+			if err := tx.AgentContext.Update().Where(agentcontext.ConversationIDEQ(key)).SetHistory(raw).Exec(ctx); err != nil {
 				return err
 			}
 		}
@@ -185,7 +196,7 @@ func (s *Service) BranchWithTitlePrefix(ctx context.Context, account, conversati
 	return out, err
 }
 
-func branchHistory(ctx context.Context, tx *ent.Tx, conversation, messageID, branchID, root string) ([]model.Message, int64, error) {
+func branchHistory(ctx context.Context, tx *ent.Tx, conversation, messageID, root string) ([]model.Message, int64, error) {
 	point, err := tx.Message.Query().Where(message.ConversationIDEQ(conversation), message.KeyEQ(messageID),
 		message.RoleEQ("assistant"), message.AttachmentIsNil()).Only(ctx)
 	if err != nil {
@@ -228,7 +239,7 @@ func branchHistory(ctx context.Context, tx *ent.Tx, conversation, messageID, bra
 		if err != nil {
 			return nil, 0, err
 		}
-		header := messageHeader{id: branchID + ":" + row.Key, event: row.Role, channel: row.ChannelID, createdAt: row.CreatedAt}
+		header := messageHeader{id: row.Key, event: row.Role, channel: row.ChannelID, channelLabel: row.ChannelLabel, createdAt: row.CreatedAt, source: row.ChannelSource}
 		value := visibleHistoryMessage(header, withQuestionQuote(body, row.QuestionQuote), files[row.Key], root)
 		history = append(history, value)
 	}
@@ -243,7 +254,7 @@ func branchMessages(client *ent.Client, conversation string, through int64) *ent
 	return query.Order(ent.Asc(message.FieldID))
 }
 
-func (s *Service) copyBranchMessages(ctx context.Context, tx *ent.Tx, branch *ent.Conversation, source string, through int64) (map[string]string, error) {
+func (s *Service) copyBranchMessages(ctx context.Context, tx *ent.Tx, branch *ent.Conversation, source string, through int64, messageRefs map[string]string) (map[string]string, error) {
 	const pageSize = 100
 	query := branchMessages(tx.Client(), source, through).Limit(pageSize)
 	page := query.Clone()
@@ -255,21 +266,40 @@ func (s *Service) copyBranchMessages(ctx context.Context, tx *ent.Tx, branch *en
 		}
 		batch := make([]*ent.MessageCreate, 0, len(rows))
 		for _, row := range rows {
+			key := branchMessageKey(branch.ID, row.Key)
+			if _, present := messageRefs[row.Key]; present {
+				messageRefs[row.Key] = key
+			}
+			if previous, ok := strings.CutPrefix(row.Key, source+":"); ok {
+				for {
+					if ref, present := messageRefs[previous]; present && ref == "" {
+						messageRefs[previous] = key
+					}
+					parent, tail, cut := strings.Cut(previous, ":")
+					if !cut || !strings.HasPrefix(parent, "chat_") {
+						break
+					}
+					previous = tail
+				}
+			}
 			reply := row.ReplyTo
 			if reply != "" {
-				reply = branch.ID + ":" + reply
+				reply = branchMessageKey(branch.ID, reply)
 			}
 			body, files, file, err := s.copyBranchFiles(ctx, tx, branch, row, refs)
 			if err != nil {
 				return nil, err
 			}
-			create := tx.Message.Create().SetKey(branch.ID + ":" + row.Key).SetConversationID(branch.ID).SetTurnID("").
+			create := tx.Message.Create().SetKey(key).SetConversationID(branch.ID).SetTurnID("").
 				SetRole(row.Role).SetBody(body).SetReplyTo(reply).SetQuestionQuote(row.QuestionQuote).
 				SetAttachments(files).SetKnowledgeReferences(row.KnowledgeReferences).SetKnowledgeContext(row.KnowledgeContext).SetCreatedAt(row.CreatedAt).SetPlanProposal(row.PlanProposal).
 				SetSourceAgentID(row.SourceAgentID).SetSourceName(row.SourceName).
 				SetChannelID(row.ChannelID).SetChannelLabel(row.ChannelLabel)
+			if row.ChannelSource != nil {
+				create.SetChannelSource(row.ChannelSource)
+			}
 			if row.SendKey != "" {
-				create.SetSendKey(branch.ID + ":" + row.SendKey)
+				create.SetSendKey(branchMessageKey(branch.ID, row.SendKey))
 			}
 			if len(file) != 0 {
 				create.SetAttachment(file)
@@ -281,6 +311,32 @@ func (s *Service) copyBranchMessages(ctx context.Context, tx *ent.Tx, branch *en
 		}
 		page = query.Clone().Where(message.IDGT(rows[len(rows)-1].ID))
 	}
+}
+
+func branchHistoryReferences(history []model.Message) map[string]string {
+	references := make(map[string]string)
+	for _, entry := range history {
+		if header, _, ok := modelInputHeader(entry); ok {
+			references[header.id] = ""
+		}
+	}
+	return references
+}
+
+func rewriteBranchHistory(history []model.Message, references map[string]string) bool {
+	changed := false
+	for _, entry := range history {
+		header, body, ok := modelInputHeader(entry)
+		if !ok || references[header.id] == "" {
+			continue
+		}
+		header.id = references[header.id]
+		text, _ := model.AsMessagePart[model.TextPart](entry.Content[0])
+		text.Text = header.prepend(body)
+		entry.Content[0] = text
+		changed = true
+	}
+	return changed
 }
 
 func (s *Service) copyBranchFiles(ctx context.Context, tx *ent.Tx, branch *ent.Conversation, row *ent.Message, refs map[string]string) (string, []byte, []byte, error) {

@@ -16,6 +16,7 @@ import (
 	"clara-cloud/ent/automationrun"
 	"clara-cloud/ent/residentagent"
 	"clara-cloud/ent/residentevent"
+	"clara-cloud/internal/id"
 	"clara-cloud/internal/secret"
 )
 
@@ -28,6 +29,15 @@ func testAutomationService(t *testing.T) *Service {
 		t.Fatal(err)
 	}
 	return s
+}
+
+func automationEventKey(t *testing.T, service *Service, account, runID string) string {
+	t.Helper()
+	clara, err := service.Clara.Ensure(t.Context(), account)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return id.Derive("event", "resident", clara.ID+":automation:"+runID)
 }
 
 func TestAutomationInboxPaginationAndClaraDispatch(t *testing.T) {
@@ -78,7 +88,7 @@ func TestAutomationInboxPaginationAndClaraDispatch(t *testing.T) {
 	if err != nil || len(older) != 2 || older[1].ID != firstID || !older[1].Delivered || older[1].ReadByClara || older[1].Body != "\u6b63\u6587" {
 		t.Fatalf("older page: %+v, %v", older, err)
 	}
-	eventBody, err := s.DB.ResidentEvent.Query().Where(residentevent.KindEQ("automation"), residentevent.KeyHasSuffix(":automation:"+firstID),
+	eventBody, err := s.DB.ResidentEvent.Query().Where(residentevent.KindEQ("automation"), residentevent.KeyEQ(automationEventKey(t, s, "one", firstID)),
 		residentevent.HasAgentWith(residentagent.AccountIDEQ("one"))).Select(residentevent.FieldBody).String(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -104,6 +114,14 @@ func TestAutomationInboxPaginationAndClaraDispatch(t *testing.T) {
 	older, err = s.ListAutomationMessages(ctx, "one", rule.ID, page[AutomationMessagePageSize-1].Cursor)
 	if err != nil || len(older) != 2 || older[1].ID != firstID || !older[1].ReadByClara || older[1].ReadAt != 0 {
 		t.Fatalf("Clara receipt after reading the input: %+v, %v", older, err)
+	}
+	legacyEventKey := clara.ID + ":automation:" + firstID
+	if err := s.DB.ResidentEvent.Update().Where(residentevent.KeyEQ(automationEventKey(t, s, "one", firstID))).SetKey(legacyEventKey).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	older, err = s.ListAutomationMessages(ctx, "one", rule.ID, page[AutomationMessagePageSize-1].Cursor)
+	if err != nil || len(older) != 2 || older[1].ID != firstID || !older[1].ReadByClara {
+		t.Fatalf("legacy Clara receipt after reading the input: %+v, %v", older, err)
 	}
 
 	ordinary := ordinaryTest(t, s)
@@ -272,7 +290,7 @@ func TestAutomationInboxReadAndDeletePreserveReceipt(t *testing.T) {
 		}
 	}
 	countTest(t, 1, s.DB.ResidentEvent.Query().Where(residentevent.KindEQ("automation"),
-		residentevent.KeyHasSuffix(afterDelivery), residentevent.BodyContains("\u91cd\u8dd1\u9a8c\u8bc1")))
+		residentevent.KeyEQ(automationEventKey(t, s, "one", afterDelivery)), residentevent.BodyContains("\u91cd\u8dd1\u9a8c\u8bc1")))
 	assertDeletedAutomationMessages(t, 2, s.DB.AutomationMessage.Query().Where(automationmessage.BodyStatusEQ("")))
 	if rows, err := s.ListAutomationMessages(ctx, "one", rule.ID, 0); err != nil || len(rows) != 0 {
 		t.Fatalf("deleted messages still listed: %+v %v", rows, err)
@@ -497,7 +515,7 @@ func TestAutomationManualAddAndCronRunNow(t *testing.T) {
 					t.Fatal(err)
 				}
 				countTest(t, 1, s.DB.ResidentEvent.Query().Where(residentevent.KindEQ("automation"),
-					residentevent.KeyHasSuffix(legacy), residentevent.BodyEQ(rule.Prompt)))
+					residentevent.KeyEQ(automationEventKey(t, s, "one", legacy)), residentevent.BodyEQ(rule.Prompt)))
 				return
 			}
 			if err != nil || runID == "" {

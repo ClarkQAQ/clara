@@ -16,7 +16,7 @@ import (
 	"clara-cloud/ent/wikispace"
 	"clara-cloud/internal/blob"
 
-	"clara-code/pkg/util/id"
+	"clara-cloud/internal/id"
 	"entgo.io/ent/dialect/sql"
 )
 

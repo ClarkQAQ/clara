@@ -73,7 +73,11 @@ func (s *Service) InspectContext(ctx context.Context, account, conversation stri
 	if err != nil {
 		return ContextInspection{}, err
 	}
-	if err := inspection.setMessagePage(state.History, before); err != nil {
+	refs, err := s.modelMessageReferences(ctx, j, state.History)
+	if err != nil {
+		return ContextInspection{}, err
+	}
+	if err := inspection.setMessagePage(refs.project(state.History), before); err != nil {
 		return ContextInspection{}, err
 	}
 	if before != nil {
@@ -125,7 +129,7 @@ func (s *Service) InspectContext(ctx context.Context, account, conversation stri
 	if err != nil {
 		return ContextInspection{}, err
 	}
-	if err := inspection.setPrompt(p, p.withLive(request), next, language); err != nil {
+	if err := inspection.setPrompt(p, p.withLive(refs.project(request)), next, language); err != nil {
 		return ContextInspection{}, err
 	}
 	return inspection, nil

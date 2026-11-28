@@ -473,6 +473,16 @@ func ReplyKeyContainsFold(v string) predicate.ChannelDelivery {
 	return predicate.ChannelDelivery(sql.FieldContainsFold(FieldReplyKey, v))
 }
 
+// MetadataIsNil applies the IsNil predicate on the "metadata" field.
+func MetadataIsNil() predicate.ChannelDelivery {
+	return predicate.ChannelDelivery(sql.FieldIsNull(FieldMetadata))
+}
+
+// MetadataNotNil applies the NotNil predicate on the "metadata" field.
+func MetadataNotNil() predicate.ChannelDelivery {
+	return predicate.ChannelDelivery(sql.FieldNotNull(FieldMetadata))
+}
+
 // StateEQ applies the EQ predicate on the "state" field.
 func StateEQ(v string) predicate.ChannelDelivery {
 	return predicate.ChannelDelivery(sql.FieldEQ(FieldState, v))

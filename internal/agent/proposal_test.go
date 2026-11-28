@@ -62,7 +62,7 @@ func TestApprovePlanTransaction(t *testing.T) {
 		if err := s.finish(ctx, j, state, "completed", ""); err != nil {
 			t.Fatal(err)
 		}
-		return turn + ":answer"
+		return answerMessageKey(turn)
 	}
 	older, latest := makePlan("one"), makePlan("two")
 	if _, err := s.ApprovePlan(ctx, "one", chat.ID, older, nil); !errors.Is(err, ErrStalePlan) {
@@ -157,7 +157,7 @@ func TestBranchAtReplyWithAndWithoutCheckpoint(t *testing.T) {
 	}
 	first := send("\u4fdd\u7559\u8fd9\u4e00\u8f6e")
 	second := send("\u6392\u9664\u540e\u7eed\u5185\u5bb9")
-	if _, err := s.Branch(ctx, "two", chat.ID, "", first+":answer"); err == nil {
+	if _, err := s.Branch(ctx, "two", chat.ID, "", answerMessageKey(first)); err == nil {
 		t.Fatal("another account created a branch")
 	}
 	for _, fallback := range []bool{false, true} {
@@ -166,7 +166,7 @@ func TestBranchAtReplyWithAndWithoutCheckpoint(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		branch, err := s.Branch(ctx, "one", chat.ID, "", first+":answer")
+		branch, err := s.Branch(ctx, "one", chat.ID, "", answerMessageKey(first))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -195,7 +195,7 @@ func TestBranchAtReplyWithAndWithoutCheckpoint(t *testing.T) {
 	}
 	lastMessage, err := s.DB.Message.Query().Where(message.IDEQ(whole.BranchAfterMessageSequence),
 		message.ConversationIDEQ(whole.ID)).Select(message.FieldKey).String(ctx)
-	if err != nil || lastMessage != whole.ID+":"+second+":answer" {
+	if err != nil || lastMessage != branchMessageKey(whole.ID, answerMessageKey(second)) {
 		t.Fatalf("full branch boundary = %q, err=%v", lastMessage, err)
 	}
 }

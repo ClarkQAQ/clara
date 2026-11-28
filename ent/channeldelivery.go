@@ -4,6 +4,7 @@ package ent
 
 import (
 	"clara-cloud/ent/channeldelivery"
+	"clara-cloud/internal/channel/wire"
 	"encoding/json"
 	"encoding/json/jsontext"
 	"fmt"
@@ -30,6 +31,8 @@ type ChannelDelivery struct {
 	Body string `json:"body,omitempty"`
 	// ReplyKey holds the value of the "reply_key" field.
 	ReplyKey string `json:"reply_key,omitempty"`
+	// Metadata holds the value of the "metadata" field.
+	Metadata *wire.DeliveryMetadata `json:"metadata,omitempty"`
 	// State holds the value of the "state" field.
 	State string `json:"state,omitempty"`
 	// Files holds the value of the "files" field.
@@ -46,7 +49,7 @@ func (*ChannelDelivery) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case channeldelivery.FieldCredential, channeldelivery.FieldFiles:
+		case channeldelivery.FieldCredential, channeldelivery.FieldMetadata, channeldelivery.FieldFiles:
 			values[i] = new([]byte)
 		case channeldelivery.FieldProgress, channeldelivery.FieldSequence:
 			values[i] = new(sql.NullInt64)
@@ -108,6 +111,14 @@ func (_m *ChannelDelivery) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field reply_key", values[i])
 			} else if value.Valid {
 				_m.ReplyKey = value.String
+			}
+		case channeldelivery.FieldMetadata:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field metadata", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.Metadata); err != nil {
+					return fmt.Errorf("unmarshal field metadata: %w", err)
+				}
 			}
 		case channeldelivery.FieldState:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -187,6 +198,9 @@ func (_m *ChannelDelivery) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("reply_key=")
 	builder.WriteString(_m.ReplyKey)
+	builder.WriteString(", ")
+	builder.WriteString("metadata=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Metadata))
 	builder.WriteString(", ")
 	builder.WriteString("state=")
 	builder.WriteString(_m.State)

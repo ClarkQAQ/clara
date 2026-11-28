@@ -17,7 +17,7 @@ import (
 	"clara-cloud/internal/apperror"
 	"clara-cloud/internal/channel/wire"
 	"clara-cloud/internal/db/entstore"
-	"clara-code/pkg/util/id"
+	"clara-cloud/internal/id"
 )
 
 const (
@@ -35,11 +35,11 @@ type Pairing struct {
 
 func (s *Service) CreatePairing(ctx context.Context, account, name string) (Pairing, error) {
 	platform := channelbinding.Platform(name)
-	if platform != channelbinding.PlatformTelegram && platform != channelbinding.PlatformWecom {
+	if platform != channelbinding.PlatformTelegram {
 		return Pairing{}, agent.ErrInvalid
 	}
-	bot, configured := s.bots[platform]
-	if !configured || s.key == nil {
+	botID := s.telegram.id
+	if botID == "" || s.key == nil {
 		return Pairing{}, ErrBotNotConfigured
 	}
 	ctx = entstore.WithoutDebugLogging(ctx)
@@ -75,7 +75,7 @@ func (s *Service) CreatePairing(ctx context.Context, account, name string) (Pair
 			}
 			pairing = Pairing{ID: id.New("pairing"), Code: code, ExpiresAt: now.Add(pairingTTL).UnixMilli()}
 			return tx.ChannelPairing.Create().SetID(pairing.ID).SetAccountID(account).SetPlatform(name).
-				SetBotID(bot.id).SetCodeHash(hash).SetExpiresAt(pairing.ExpiresAt).Exec(ctx)
+				SetBotID(botID).SetCodeHash(hash).SetExpiresAt(pairing.ExpiresAt).Exec(ctx)
 		}
 		return agent.ErrBusy
 	})
@@ -91,8 +91,7 @@ func (s *Service) CheckPairing(ctx context.Context, account, id string) (string,
 	if err != nil {
 		return "", err
 	}
-	bot, configured := s.bots[channelbinding.Platform(row.Platform)]
-	if !configured || bot.id != row.BotID {
+	if row.Platform != string(channelbinding.PlatformTelegram) || s.telegram.id == "" || s.telegram.id != row.BotID {
 		return "expired", nil
 	}
 	if row.UsedAt != 0 {
@@ -104,7 +103,8 @@ func (s *Service) CheckPairing(ctx context.Context, account, id string) (string,
 	return "pending", nil
 }
 
-func (s *Service) claimPairing(ctx context.Context, platform channelbinding.Platform, botID, peer, code string, canPair bool) (recognized bool, personalAgentName string, err error) {
+func (s *Service) claimPairing(ctx context.Context, botID, peer, code string, canPair bool) (recognized bool, personalAgentName string, err error) {
+	const platform = channelbinding.PlatformTelegram
 	ctx = entstore.WithoutDebugLogging(ctx)
 	row, err := s.database.ChannelPairing.Query().Where(channelpairing.CodeHashEQ(s.pairingHash(code))).Only(ctx)
 	if ent.IsNotFound(err) {
@@ -182,12 +182,8 @@ func (s *Service) pairingHash(code string) string {
 	return hex.EncodeToString(hash.Sum(nil))
 }
 
-func inboundPairingCode(platform channelbinding.Platform, message wire.Inbound) string {
+func inboundPairingCode(message wire.Inbound) string {
 	text := strings.ToUpper(strings.TrimSpace(message.PairingText))
-	if platform == channelbinding.PlatformWecom && message.Group && strings.HasPrefix(text, "@") {
-		words := strings.Fields(text)
-		text = words[len(words)-1]
-	}
 	if len(text) != pairingLength {
 		return ""
 	}

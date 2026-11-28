@@ -13,10 +13,10 @@ import (
 	"clara-cloud/internal/agent/prompts"
 	"clara-cloud/internal/agentfs"
 	"clara-cloud/internal/db/entstore"
+	"clara-cloud/internal/id"
 	"clara-code/pkg/model"
 	"clara-code/pkg/tool"
 	imagefile "clara-code/pkg/tool/fs/image"
-	"clara-code/pkg/util/id"
 )
 
 const (

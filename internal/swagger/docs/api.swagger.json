@@ -1150,7 +1150,7 @@
     },
     "/clara.v1.CloudService/CreateChannelPairing": {
       "post": {
-        "summary": "CreateChannelPairing issues a Telegram or WeCom pairing code for the current account.",
+        "summary": "CreateChannelPairing issues a Telegram pairing code for the current account.",
         "operationId": "CloudService_CreateChannelPairing",
         "responses": {
           "200": {
@@ -6747,7 +6747,7 @@
         },
         "platform": {
           "type": "string",
-          "description": "Platform ID, one of telegram, wecom, or wechat."
+          "description": "Platform ID, either telegram or wechat."
         },
         "peer": {
           "type": "string",
@@ -6765,11 +6765,11 @@
       "properties": {
         "platform": {
           "type": "string",
-          "description": "Platform ID, either telegram or wecom."
+          "description": "Shared bot platform ID. Currently telegram."
         },
         "username": {
           "type": "string",
-          "description": "Telegram bot username without the @ prefix. Empty until known and always empty for WeCom."
+          "description": "Telegram bot username without the @ prefix. Empty until known."
         }
       },
       "description": "ChannelBot describes a shared chat bot provided by the deployment."
@@ -7759,7 +7759,7 @@
       "properties": {
         "platform": {
           "type": "string",
-          "description": "Pairing destination platform, either telegram or wecom."
+          "description": "Pairing destination platform. Currently telegram."
         }
       },
       "description": "CreateChannelPairingRequest issues a new shared chat bot pairing code for the current account."

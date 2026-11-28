@@ -2351,8 +2351,8 @@ Authorization: Bearer {{token}}
 }
 
 ### CreateChannelPairing
-# CreateChannelPairing issues a Telegram or WeCom pairing code for the current account.
-# platform (string) — Pairing destination platform, either telegram or wecom.
+# CreateChannelPairing issues a Telegram pairing code for the current account.
+# platform (string) — Pairing destination platform. Currently telegram.
 # @name CreateChannelPairing
 POST {{host}}/clara.v1.CloudService/CreateChannelPairing
 Content-Type: application/json

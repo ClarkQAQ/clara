@@ -10,6 +10,7 @@ import (
 	"clara-cloud/ent/message"
 	"clara-cloud/ent/residentevent"
 	"clara-cloud/ent/submission"
+	"clara-cloud/internal/id"
 	"clara-code/pkg/model"
 )
 
@@ -133,7 +134,7 @@ func TestResidentAgentModelInput(t *testing.T) {
 		SetPeer("peer").SetCredential([]byte{1}).SetCredentialHash("hash").SetEnabled(true).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Clara.SendChannel(ctx, "one", resident.ID, "Telegram message", "incoming", "telegram-binding", "original-reply-key", []byte{1}, nil); err != nil {
+	if _, err := s.Clara.SendChannel(ctx, "one", resident.ID, "Telegram message", "incoming", "telegram-binding", "original-reply-key", []byte{1}, nil, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.Clara.Enqueue(ctx, "one", resident.ID, "tick", "Tick event", "tick-input"); err != nil {
@@ -156,19 +157,59 @@ func TestResidentAgentModelInput(t *testing.T) {
 		t.Fatalf("receive resident inputs: %+v, %v", input, err)
 	}
 	webInput := expectedModelInput{channel: "web", id: web.MessageID, event: "user", timestamp: "2026-11-12T08:00:00.123Z", body: "Web message"}
+	externalID, _ := inputMessageKeys(resident.ID, "channel", "incoming", "", false)
 	externalInput := expectedModelInput{
-		channel: "telegram-binding", id: resident.ID + ":channel:incoming", event: "channel", timestamp: "2026-11-12T08:00:00.123Z", body: "Telegram message",
+		channel: "telegram-binding", id: externalID, event: "channel", timestamp: "2026-11-12T08:00:00.123Z", body: "Telegram message",
 	}
+	refs, err := s.modelMessageReferences(ctx, j, input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	projected := refs.project(input)
+	tool := s.Clara.sendTool(j, func() string { return "local:///mnt/space" })
 	for i, want := range []expectedModelInput{webInput, externalInput} {
-		replyID := want.check(t, input[i])
-		receipt, err := s.Clara.SendOutput(ctx, "one", resident.ID, j.turn, want.channel, SendOutput{Channel: want.channel, Text: "Quoted reply", ReplyTo: replyID})
+		want.check(t, input[i])
+		if refs[want.id] == nil {
+			t.Fatalf("no persistent message for %s", want.id)
+		}
+		header, body, ok := modelInputHeader(projected[i])
+		if !ok || body != want.body || header.id != messageReference(refs[want.id]) || header.channel != modelChannelReference(want.channel) {
+			t.Fatalf("model message %d has the wrong short references: %+v, body=%q", i, header, body)
+		}
+		if i == 1 && (header.source == nil || header.source.Platform != "telegram" || header.source.SenderID != "") {
+			t.Fatalf("legacy Telegram message has an incorrect source: %+v", header.source)
+		}
+		payload, err := json.Marshal(SendOutput{Channel: header.channel, Text: "Quoted reply", ReplyTo: header.id})
 		if err != nil {
 			t.Fatal(err)
 		}
-		countTest(t, 1, s.DB.Message.Query().Where(message.KeyEQ(receipt.ID), message.ReplyToEQ(want.id), message.ChannelIDEQ(want.channel)))
+		result, err := tool.Run(ctx, model.ToolCall{ID: want.channel, Input: string(payload)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var receipt SentMessage
+		if result.IsError || json.Unmarshal([]byte(result.Content), &receipt) != nil || !strings.HasPrefix(receipt.ID, "#") {
+			t.Fatalf("invalid send receipt: %+v", result)
+		}
+		countTest(t, 1, s.DB.Message.Query().Where(messageReferenceFilter(receipt.ID), message.ReplyToEQ(want.id), message.ChannelIDEQ(want.channel)))
+		page, err := s.recall(ctx, "one", resident.ID, MessageSearch{Message: header.id, Channel: header.channel}, true)
+		if err != nil || len(page.Messages) != 1 || page.Messages[0].ID != header.id || page.Messages[0].Channel != header.channel {
+			t.Fatalf("model search rejected its history references: %+v, %v", page, err)
+		}
 	}
 	countTest(t, 1, s.DB.ChannelDelivery.Query().Where(channeldelivery.ReplyKeyEQ("original-reply-key"), channeldelivery.BindingIDEQ("telegram-binding")))
+	wrongChannel, err := json.Marshal(SendOutput{
+		Channel: modelChannelReference(externalInput.channel), Text: "Wrong destination", ReplyTo: messageReference(refs[webInput.id]),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := tool.Run(ctx, model.ToolCall{ID: "wrong-channel", Input: string(wrongChannel)})
+	if err != nil || !result.IsError {
+		t.Fatalf("cross-channel quote was accepted: %+v, %v", result, err)
+	}
+	countTest(t, 1, s.DB.ChannelDelivery.Query().Where(channeldelivery.BindingIDEQ("telegram-binding")))
 	expectedModelInput{
-		channel: "internal", id: resident.ID + ":tick:tick-input", event: "tick", timestamp: "2026-11-12T08:00:01.123Z", body: "Tick event",
+		channel: "internal", id: id.Derive("event", "resident", resident.ID+":tick:tick-input"), event: "tick", timestamp: "2026-11-12T08:00:01.123Z", body: "Tick event",
 	}.check(t, input[2])
 }

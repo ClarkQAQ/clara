@@ -74,7 +74,7 @@ func ParseProposal(text string) (Proposal, bool) {
 		Before: strings.TrimSpace(text[:start]), After: strings.TrimSpace(text[end:])}, true
 }
 
-func approvalMessageID(conversation, message string) string {
+func legacyApprovalMessageID(conversation, message string) string {
 	return fmt.Sprintf("%s:approval:%x", conversation, sha256.Sum256([]byte(message)))
 }
 
@@ -90,7 +90,7 @@ func (s *Service) ApprovePlanWithDisplayText(ctx context.Context, account, conve
 	if displayText == "" {
 		displayText = defaultApprovalText
 	}
-	return s.send(ctx, account, conversation, displayText, message, "", "user", "", "", nil, nil, true, selection)
+	return s.send(ctx, account, conversation, displayText, message, "", "user", "", "", nil, nil, nil, true, selection, nil)
 }
 
 func approveLatestPlan(ctx context.Context, tx *ent.Tx, conversation *ent.Conversation, key string) error {

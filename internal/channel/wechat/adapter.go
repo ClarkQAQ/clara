@@ -13,7 +13,7 @@ import (
 	"strings"
 
 	"clara-cloud/internal/channel/wire"
-	"clara-code/pkg/util/id"
+	"clara-cloud/internal/id"
 )
 
 type Adapter struct {
@@ -92,14 +92,22 @@ func (a *Adapter) Receive(ctx context.Context, cursor string, emit wire.Receiver
 		if content == "" && len(files) == 0 {
 			continue
 		}
-		key := msg.MessageID
-		if key == 0 {
-			key = msg.Seq
+		var nativeID string
+		if id, err := strconv.ParseUint(msg.MessageID.String(), 10, 64); err == nil && id != 0 {
+			nativeID = strconv.FormatUint(id, 10)
 		}
-		if key == 0 || msg.ContextToken == "" {
+		key := nativeID
+		if key == "" && msg.Seq != 0 {
+			key = strconv.FormatInt(msg.Seq, 10)
+		}
+		if key == "" || msg.ContextToken == "" {
 			continue
 		}
-		if err := emit(wire.Inbound{ID: strconv.FormatInt(key, 10), Peer: msg.FromUserID, Text: content, ReplyKey: msg.ContextToken, Files: files}); err != nil {
+		if err := emit(wire.Inbound{
+			ID: key, Peer: msg.FromUserID, Text: content, ReplyKey: msg.ContextToken, Files: files,
+			Source:   wire.InboundSource{Platform: "wechat", Chat: wire.ChatPrivate, SenderKind: wire.SenderUser, SenderID: msg.FromUserID},
+			Metadata: wire.InboundMetadata{NativeMessageID: nativeID},
+		}); err != nil {
 			return cursor, err
 		}
 	}
@@ -109,22 +117,26 @@ func (a *Adapter) Receive(ctx context.Context, cursor string, emit wire.Receiver
 	return result.GetUpdatesBuf, nil
 }
 
-func (a *Adapter) Send(ctx context.Context, reply, text string) error {
-	if reply == "" {
-		return fmt.Errorf("WeChat reply context is missing")
+func (a *Adapter) Send(ctx context.Context, options wire.SendOptions, text string) error {
+	if options.ContextToken == "" {
+		return fmt.Errorf("WeChat delivery context is missing")
 	}
 	runes := []rune(text)
 	for len(runes) > 0 {
 		count := min(len(runes), 4000)
-		if err := a.send(ctx, reply, outgoingItem{Type: itemText, TextItem: &textItem{Text: string(runes[:count])}}); err != nil {
+		if err := a.send(ctx, options, outgoingItem{Type: itemText, TextItem: &textItem{Text: string(runes[:count])}}); err != nil {
 			return err
 		}
+		options.QuoteMessageID = ""
 		runes = runes[count:]
 	}
 	return nil
 }
 
-func (a *Adapter) send(ctx context.Context, reply string, item outgoingItem) error {
+func (a *Adapter) send(ctx context.Context, options wire.SendOptions, item outgoingItem) error {
+	if options.QuoteMessageID != "" {
+		item.RefMsg = &refMessage{ServerID: options.QuoteMessageID}
+	}
 	var value [16]byte
 	if _, err := rand.Read(value[:]); err != nil {
 		return err
@@ -132,14 +144,38 @@ func (a *Adapter) send(ctx context.Context, reply string, item outgoingItem) err
 	value[6] = (value[6] & 15) | 64
 	value[8] = (value[8] & 63) | 128
 	key := fmt.Sprintf("%x-%x-%x-%x-%x", value[:4], value[4:6], value[6:8], value[8:10], value[10:])
-	return a.client.sendMessage(ctx, a.token, outgoingMessage{ToUserID: a.peer, ClientID: key, MessageType: messageFromBot, MessageState: 2, ContextToken: reply, ItemList: []outgoingItem{item}})
+	return a.client.sendMessage(ctx, a.token, outgoingMessage{ToUserID: a.peer, ClientID: key, MessageType: messageFromBot, MessageState: 2, ContextToken: options.ContextToken, ItemList: []outgoingItem{item}})
 }
 
 func (*Adapter) Close() error { return nil }
 
-func (a *Adapter) SendFile(ctx context.Context, reply string, file wire.File) error {
-	if reply == "" {
-		return fmt.Errorf("WeChat reply context is missing")
+func (a *Adapter) Typing(ctx context.Context, options wire.TypingOptions) (wire.TypingSession, error) {
+	ticket, err := a.client.getConfig(ctx, a.token, a.peer, options.ContextToken)
+	if err != nil {
+		return nil, err
+	}
+	if ticket == "" {
+		return nil, wire.ErrUnavailable
+	}
+	return typingSession{adapter: a, ticket: ticket}, nil
+}
+
+type typingSession struct {
+	adapter *Adapter
+	ticket  string
+}
+
+func (t typingSession) SetTyping(ctx context.Context, active bool) error {
+	status := typingStop
+	if active {
+		status = typingStart
+	}
+	return t.adapter.client.sendTyping(ctx, t.adapter.token, t.adapter.peer, t.ticket, status)
+}
+
+func (a *Adapter) SendFile(ctx context.Context, options wire.SendOptions, file wire.File) error {
+	if options.ContextToken == "" {
+		return fmt.Errorf("WeChat delivery context is missing")
 	}
 	var key [16]byte
 	if _, err := rand.Read(key[:]); err != nil {
@@ -180,5 +216,5 @@ func (a *Adapter) SendFile(ctx context.Context, reply string, file wire.File) er
 	} else {
 		item = outgoingItem{Type: itemFile, FileItem: &outgoingFile{Media: media, FileName: file.Name, Len: strconv.Itoa(len(file.Body))}}
 	}
-	return a.send(ctx, reply, item)
+	return a.send(ctx, options, item)
 }

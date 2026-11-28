@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
-import { Send, MessageCircle, MessagesSquare } from 'lucide-react'
+import { Send, MessageCircle } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
 import { api } from './api'
 import { errorMessage, isFormError } from './errors'
@@ -13,19 +13,16 @@ type Report = (error:unknown) => void
 export const channelPlatforms = [
   {id:'telegram', label:'Telegram', icon:Send},
   {id:'wechat', label:'微信', icon:MessageCircle},
-  {id:'wecom', label:'企业微信', icon:MessagesSquare},
 ]
 const labels: Record<string,string> = Object.fromEntries(channelPlatforms.map(item => [item.id,item.label]))
 
 export function channelLabel(platform:string) { return labels[platform] ?? platform }
 
-function ChannelPairing({platform, bot, loading, onPaired}: {
-  platform:string
+function TelegramPairing({bot, loading, onPaired}: {
   bot?:ChannelBot
   loading:boolean
   onPaired:()=>Promise<void>
 }) {
-  const label = channelLabel(platform)
   const personalAgentName = usePersonalAgentName()
   const [pairing, setPairing] = useState<CreateChannelPairingResponse>()
   const [checked, setChecked] = useState<{id:string;status:string}>()
@@ -76,7 +73,7 @@ function ChannelPairing({platform, bot, loading, onPaired}: {
     setError('')
     setCreating(true)
     try {
-      const result = await api.createChannelPairing({platform}, {signal:request.signal})
+      const result = await api.createChannelPairing({platform:'telegram'}, {signal:request.signal})
       if (request.signal.aborted) return
       setNow(Date.now())
       setPollError('')
@@ -100,7 +97,7 @@ function ChannelPairing({platform, bot, loading, onPaired}: {
   }
 
   if (loading) return <p className="subtle">正在读取渠道配置…</p>
-  if (!bot) return <p className="subtle">此部署尚未配置{label}机器人。</p>
+  if (!bot) return <p className="subtle">此部署尚未配置 Telegram 机器人。</p>
   const status = checked?.id === pairing?.id ? checked?.status : 'pending'
   const pending = pairing && status === 'pending'
   const seconds = pairing ? Math.max(0, Math.ceil((Number(pairing.expiresAt) - now) / 1000)) : 0
@@ -108,7 +105,7 @@ function ChannelPairing({platform, bot, loading, onPaired}: {
   const username = bot.username ? '@' + bot.username : ''
   return <div className="channel-pairing">
     <div className="setting-row">
-      <span>配对码<small>在要绑定的{label}会话中，把配对码发送给机器人{username && ' ' + username}。</small></span>
+      <span>配对码<small>在要绑定的 Telegram 会话中，把配对码发送给机器人{username && ' ' + username}。</small></span>
       <button type="button" className="chip channel-pairing-generate" disabled={creating} onClick={() => void create()}>
         {creating ? '正在生成…' : pending || status === 'expired' ? '重新生成配对码' : '生成配对码'}
       </button>
@@ -121,7 +118,7 @@ function ChannelPairing({platform, bot, loading, onPaired}: {
         </button>
       </div>
       <p className="subtle">
-        {platform === 'telegram' ? <>在群里发送 <code>/pair{username || '@机器人用户名'} {pairing.code}</code>。</> : '在群里请先 @机器人，再发送配对码。'}
+        在群里发送 <code>/pair{username || '@机器人用户名'} {pairing.code}</code>。
         群成员可以触发 {personalAgentName}，回复在群内可见。
       </p>
     </>}
@@ -243,10 +240,10 @@ export function ChannelBindings({report,initialPlatform,onChannelsChange}: {
           <button className="plain danger" onClick={() => void api.deleteChannel({id:channel.id}).then(refreshChannels).catch(reportError)}>解除</button>
         </div>
       </div>)}
-      {platform !== 'wechat' && (bots === null ? <div className="setting-row">
+      {platform === 'telegram' && (bots === null ? <div className="setting-row">
         <span>暂时无法读取渠道配置。</span>
         <button type="button" className="chip" onClick={loadChannels}>重试</button>
-      </div> : <ChannelPairing key={platform} platform={platform} bot={bots?.find(bot => bot.platform === platform)}
+      </div> : <TelegramPairing bot={bots?.find(bot => bot.platform === 'telegram')}
         loading={bots === undefined} onPaired={refreshChannels} />)}
       {platform==='wechat' && !qr && <div className="contact-wechat">
         <MessageCircle aria-hidden="true" />

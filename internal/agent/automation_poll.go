@@ -10,7 +10,7 @@ import (
 	"clara-cloud/ent/account"
 	"clara-cloud/ent/automation"
 	"clara-cloud/ent/automationmessage"
-	"clara-code/pkg/util/id"
+	"clara-cloud/internal/id"
 )
 
 type AutomationIMAPPoll struct {

@@ -1,371 +1,541 @@
 package telegram
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
+	"errors"
 	"fmt"
-	"io"
-	"mime/multipart"
-	"net/http"
-	"net/url"
-	"path"
+	"log/slog"
 	"strconv"
-	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
-	"unicode/utf16"
 
-	"clara-cloud/internal/cache"
+	"github.com/cenkalti/backoff/v4"
+	"github.com/gotd/td/constant"
+	"github.com/gotd/td/crypto"
+	gotd "github.com/gotd/td/telegram"
+	"github.com/gotd/td/telegram/auth"
+	"github.com/gotd/td/telegram/updates"
+	"github.com/gotd/td/tg"
+	"github.com/gotd/td/tgerr"
+
 	"clara-cloud/internal/channel/wire"
 )
 
+const (
+	reconnectStart = 2 * time.Second
+	reconnectMax   = time.Minute
+	inboundRetry   = 2 * time.Second
+)
+
+var (
+	errSessionLost = errors.New("Telegram session authorization lost")
+	errIdentity    = errors.New("Telegram session does not belong to the configured bot")
+	errInvalidPeer = errors.New("invalid Telegram chat ID")
+)
+
+type Options struct {
+	APIID             int
+	APIHash, BotToken string
+	BotID             int64
+}
+
 type Adapter struct {
-	base, token, peer string
-	client            *http.Client
-	identity          *cache.Cache[struct{}, botIdentity]
+	options Options
+	state   *State
+	log     *slog.Logger
+
+	mu       sync.RWMutex
+	username string
+	active   *connection
 }
 
-func New(base, token, peer string) *Adapter {
-	return newAdapter(strings.TrimRight(base, "/"), token, peer, &http.Client{Timeout: 35 * time.Second})
-}
-
-func newAdapter(base, token, peer string, client *http.Client) *Adapter {
-	adapter := &Adapter{base: base, token: token, peer: peer, client: client}
-	if peer == "" {
-		adapter.identity = cache.New[struct{}, botIdentity](cache.TelegramIdentity)
-	}
-	return adapter
-}
-
-type botIdentity struct {
-	ID       int64
-	Username string
+func New(options Options, state *State, log *slog.Logger) *Adapter {
+	return &Adapter{options: options, state: state, log: log}
 }
 
 func (a *Adapter) Username() string {
-	if a.identity == nil {
-		return ""
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	return a.username
+}
+
+func (a *Adapter) ForPeer(peer string) wire.Sender {
+	return &peerSender{adapter: a, peer: peer}
+}
+
+func (a *Adapter) Run(ctx context.Context, emit func(context.Context, wire.Inbound) error) {
+	newClient := func(options gotd.Options) *gotd.Client {
+		return gotd.NewClient(a.options.APIID, a.options.APIHash, options)
 	}
-	bot, _ := a.identity.GetIfPresent(struct{}{})
-	return bot.Username
+	wait := reconnectStart
+	for ctx.Err() == nil {
+		started := time.Now()
+		err := a.connect(ctx, emit, newClient)
+		if ctx.Err() != nil {
+			return
+		}
+		if errors.Is(err, errIdentity) || errors.Is(err, errSessionLost) || sessionLost(err) {
+			a.mu.Lock()
+			a.username = ""
+			a.mu.Unlock()
+			if resetErr := a.state.Reset(ctx); resetErr != nil {
+				a.log.LogAttrs(ctx, slog.LevelWarn, "Telegram session reset failed", telegramErrorAttrs(resetErr)...)
+			}
+		}
+		if time.Since(started) >= reconnectMax {
+			wait = reconnectStart
+		}
+		delay := retryDelay(err, wait)
+		a.log.LogAttrs(ctx, slog.LevelWarn, "Telegram connection ended", append(telegramErrorAttrs(err), slog.Duration("retry_in", delay))...)
+		if !waitFor(ctx, delay) {
+			return
+		}
+		wait = min(wait*2, reconnectMax)
+	}
 }
 
-func (a *Adapter) ForPeer(peer string) wire.Adapter {
-	return newAdapter(a.base, a.token, peer, a.client)
-}
+func (a *Adapter) connect(ctx context.Context, emit func(context.Context, wire.Inbound) error, newClient func(gotd.Options) *gotd.Client) error {
+	ctx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+	state := a.state.ForRun(ctx)
+	storage := &sessionReady{State: state, stored: make(chan struct{})}
 
-func (a *Adapter) request(ctx context.Context, method string, request any, response any) error {
-	raw, err := json.Marshal(request)
+	var started atomic.Bool
+	dispatcher := tg.NewUpdateDispatcher()
+	manager := updates.New(updates.Config{
+		Handler:          dispatcher,
+		Storage:          state,
+		AccessHasher:     state,
+		UserAccessHasher: state,
+		OnTooLong: func() {
+			a.log.WarnContext(ctx, "Telegram update history exceeds the recovery window")
+		},
+		OnChannelTooLong: func(channelID int64) {
+			a.log.WarnContext(ctx, "Telegram group update history exceeds the recovery window", "group_id", channelID)
+		},
+		OnLoadChannelStateFailed: func(channelID int64) {
+			a.log.WarnContext(ctx, "Telegram group update state could not be recovered", "group_id", channelID)
+		},
+		OnChannelInaccessible: func(channelID int64) {
+			a.log.WarnContext(ctx, "Telegram group is inaccessible", "group_id", channelID)
+		},
+	})
+	client := newClient(gotd.Options{
+		SessionStorage: storage,
+		ReconnectionBackoff: func() backoff.BackOff {
+			return startupBackoff{BackOff: backoff.NewExponentialBackOff(
+				backoff.WithInitialInterval(100*time.Millisecond),
+				backoff.WithMaxInterval(5*time.Second),
+				backoff.WithMaxElapsedTime(15*time.Second),
+			), started: &started}
+		},
+		UpdateHandler: gotd.UpdateHandlerFunc(func(updateCtx context.Context, update tg.UpdatesClass) error {
+			// Before Run starts, the manager passes raw updates straight to its handler.
+			// Its startup difference recovers updates from the persisted checkpoint.
+			if !started.Load() {
+				return nil
+			}
+			return manager.Handle(updateCtx, update)
+		}),
+		OnConnectionState: func(connectionState gotd.ConnectionState) {
+			if connectionState == gotd.ConnectionStateConnecting {
+				storage.begin()
+			}
+		},
+	})
+	conn := &connection{
+		context:  ctx,
+		cancel:   cancel,
+		api:      client.API(),
+		hashes:   state,
+		download: downloadWith(client),
+	}
+	defer func() {
+		a.mu.Lock()
+		if a.active == conn {
+			a.active = nil
+		}
+		a.mu.Unlock()
+	}()
+	dispatcher.OnNewMessage(func(ctx context.Context, entities tg.Entities, update *tg.UpdateNewMessage) error {
+		return a.receive(ctx, conn, entities, update.Message, emit)
+	})
+	dispatcher.OnNewChannelMessage(func(ctx context.Context, entities tg.Entities, update *tg.UpdateNewChannelMessage) error {
+		return a.receive(ctx, conn, entities, update.Message, emit)
+	})
+
+	err := client.Run(ctx, func(ctx context.Context) error {
+		// gotd marks the connection ready before it saves the MTProto auth key.
+		if err := storage.wait(ctx); err != nil {
+			return err
+		}
+		status, err := client.Auth().Status(ctx)
+		if err != nil {
+			return err
+		}
+		self := status.User
+		if !status.Authorized {
+			if err := state.ClearPeers(ctx); err != nil {
+				return err
+			}
+			authorized, err := client.Auth().Bot(ctx, a.options.BotToken)
+			if err != nil {
+				return err
+			}
+			self, _ = authorized.User.(*tg.User)
+		}
+		if !validIdentity(self, a.options.BotID) {
+			return errIdentity
+		}
+		// Bot authorization may have migrated to a different DC.
+		if err := storage.wait(ctx); err != nil {
+			return err
+		}
+		conn.self = self
+		return manager.Run(ctx, client.API(), self.ID, updates.AuthOptions{
+			IsBot: true,
+			OnStart: func(ctx context.Context) {
+				a.mu.Lock()
+				a.active, a.username = conn, self.Username
+				a.mu.Unlock()
+				started.Store(true)
+				a.log.InfoContext(ctx, "Telegram connection ready")
+			},
+		})
+	})
+	if conn.authLost.Load() {
+		return errors.Join(errSessionLost, context.Cause(ctx))
+	}
 	if err != nil {
 		return err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, a.base+"/bot"+a.token+"/"+method, bytes.NewReader(raw))
-	if err != nil {
-		return fmt.Errorf("invalid Telegram endpoint")
+	return context.Cause(ctx)
+}
+
+// The client must reconnect internally for DC redirects during login.
+// Once updates are running, let the adapter reconnect and recover from its checkpoint.
+type startupBackoff struct {
+	backoff.BackOff
+	started *atomic.Bool
+}
+
+func (b startupBackoff) NextBackOff() time.Duration {
+	if b.started.Load() {
+		return backoff.Stop
 	}
-	req.Header.Set("Content-Type", "application/json")
-	result, err := a.client.Do(req)
-	if err != nil {
-		return fmt.Errorf("Telegram request did not complete")
+	return b.BackOff.NextBackOff()
+}
+
+type sessionReady struct {
+	*State
+	mu     sync.Mutex
+	stored chan struct{}
+}
+
+func (s *sessionReady) begin() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	signalStored(s.stored)
+	s.stored = make(chan struct{})
+}
+
+func (s *sessionReady) wait(ctx context.Context) error {
+	for {
+		s.mu.Lock()
+		stored := s.stored
+		s.mu.Unlock()
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-stored:
+		}
+		s.mu.Lock()
+		current := stored == s.stored
+		s.mu.Unlock()
+		if current {
+			return nil
+		}
 	}
-	defer result.Body.Close()
-	var envelope struct {
-		OK     bool
-		Result json.RawMessage
-	}
-	if err := json.NewDecoder(io.LimitReader(result.Body, 4<<20)).Decode(&envelope); err != nil {
+}
+
+func (s *sessionReady) StoreSession(ctx context.Context, data []byte) error {
+	s.mu.Lock()
+	stored := s.stored
+	s.mu.Unlock()
+	if err := s.State.StoreSession(ctx, data); err != nil {
 		return err
 	}
-	if result.StatusCode != http.StatusOK || !envelope.OK {
-		return fmt.Errorf("Telegram API rejected %s", method)
-	}
-	if response != nil {
-		return json.Unmarshal(envelope.Result, response)
-	}
+	s.mu.Lock()
+	signalStored(stored)
+	s.mu.Unlock()
 	return nil
 }
 
-type messageEntity struct {
-	Type           string
-	Offset, Length int
-	User           struct{ ID int64 }
-}
-
-type updateMessage struct {
-	ID   int64 `json:"message_id"`
-	Chat struct {
-		ID   int64
-		Type string
-	}
-	From struct {
-		IsBot bool `json:"is_bot"`
-	}
-	ReplyTo struct {
-		From struct{ ID int64 }
-	} `json:"reply_to_message"`
-	Text            string
-	Caption         string
-	Entities        []messageEntity
-	CaptionEntities []messageEntity `json:"caption_entities"`
-	Document        *struct {
-		ID   string `json:"file_id"`
-		Name string `json:"file_name"`
-		Mime string `json:"mime_type"`
-	}
-	Photo []struct {
-		ID string `json:"file_id"`
+func signalStored(stored chan struct{}) {
+	select {
+	case <-stored:
+	default:
+		close(stored)
 	}
 }
 
-func (a *Adapter) Receive(ctx context.Context, cursor string, emit wire.Receiver) (string, error) {
-	var bot botIdentity
-	shared := a.peer == ""
-	if shared {
-		var err error
-		bot, err = a.identity.Get(ctx, struct{}{}, a.loadIdentity)
-		if err != nil {
-			return cursor, err
-		}
-	}
-	offset, _ := strconv.ParseInt(cursor, 10, 64)
-	var updates []struct {
-		ID      int64 `json:"update_id"`
-		Message *updateMessage
-	}
-	if err := a.request(ctx, "getUpdates", map[string]any{"offset": offset, "timeout": 25, "allowed_updates": []string{"message"}}, &updates); err != nil {
-		return cursor, err
-	}
-	for _, update := range updates {
-		offset = max(offset, update.ID+1)
-		message := update.Message
-		if message == nil || message.From.IsBot || message.Chat.ID == 0 {
-			continue
-		}
-		peer := strconv.FormatInt(message.Chat.ID, 10)
-		group := message.Chat.Type == "group" || message.Chat.Type == "supergroup"
-		if (shared && !group && message.Chat.Type != "private") || (!shared && peer != a.peer) {
-			continue
-		}
-		plain := strings.TrimSpace(message.Text)
-		text := plain
-		if text == "" {
-			text = strings.TrimSpace(message.Caption)
-		}
-		collect := a.mediaCollector(message)
-		if text == "" && collect == nil {
-			continue
-		}
-		reply := strconv.FormatInt(message.ID, 10)
-		inbound := wire.Inbound{
-			ID: strconv.FormatInt(update.ID, 10), Peer: peer, Text: text, ReplyKey: reply,
-			Group: group, Directed: !group, PairingText: plain, Collect: collect,
-		}
-		if shared {
-			if !message.setAddressing(&bot, &inbound) {
-				continue
-			}
-			inbound.Respond = func(ctx context.Context, text string) error {
-				return a.sendTo(ctx, peer, reply, text)
-			}
-		} else if collect != nil {
-			files, err := collect(ctx)
-			if err != nil {
-				return cursor, err
-			}
-			inbound.Files, inbound.Collect = files, nil
-		}
-		if err := emit(inbound); err != nil {
-			return cursor, err
-		}
-	}
-	return strconv.FormatInt(offset, 10), nil
+func sessionLost(err error) bool {
+	return auth.IsUnauthorized(err) || tgerr.Is(err, "AUTH_KEY_UNREGISTERED", "AUTH_KEY_DUPLICATED", "SESSION_REVOKED", "SESSION_EXPIRED")
 }
 
-func (a *Adapter) loadIdentity(ctx context.Context, _ struct{}) (botIdentity, error) {
-	var bot botIdentity
-	if err := a.request(ctx, "getMe", struct{}{}, &bot); err != nil {
-		return botIdentity{}, err
+func retryDelay(err error, delay time.Duration) time.Duration {
+	if wait, ok := tgerr.AsFloodWait(err); ok {
+		return max(wait, delay)
 	}
-	tokenID, _, _ := strings.Cut(a.token, ":")
-	configuredID, _ := strconv.ParseInt(tokenID, 10, 64)
-	if bot.ID <= 0 || bot.ID != configuredID || bot.Username == "" {
-		return botIdentity{}, fmt.Errorf("Telegram returned an invalid bot identity")
-	}
-	return bot, nil
+	return delay
 }
 
-func (m *updateMessage) setAddressing(bot *botIdentity, inbound *wire.Inbound) bool {
-	for command := range strings.FieldsSeq(inbound.PairingText) {
-		name, target, hasTarget := strings.Cut(command, "@")
-		if !strings.EqualFold(name, "/pair") {
-			break
-		}
-		if (hasTarget && !strings.EqualFold(target, bot.Username)) || (!hasTarget && inbound.Group) {
-			return false
-		}
-		inbound.Directed = true
-		inbound.PairingCommand = true
-		inbound.PairingText = strings.TrimSpace(inbound.PairingText[len(command):])
+func validIdentity(user *tg.User, botID int64) bool {
+	return user != nil && user.Bot && user.ID == botID && botID > 0 && user.Username != ""
+}
+
+func waitFor(ctx context.Context, delay time.Duration) bool {
+	timer := time.NewTimer(delay)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return false
+	case <-timer.C:
 		return true
 	}
-	inbound.Directed = !inbound.Group || m.directedAt(bot)
+}
+
+func (a *Adapter) receive(ctx context.Context, conn *connection, entities tg.Entities, raw tg.MessageClass, emit func(context.Context, wire.Inbound) error) error {
+	msg, ok := raw.(*tg.Message)
+	if !ok {
+		return nil
+	}
+	// The update manager can advance a checkpoint even when a handler returns an error.
+	// Keep the handler alive on a recoverable failure until processing succeeds or the run is canceled.
+	var inbound wire.Inbound
+	var decoded bool
+	for ctx.Err() == nil {
+		var err error
+		if !decoded {
+			inbound, err = conn.inbound(ctx, entities, msg)
+			decoded = err == nil
+		}
+		if err == nil && inbound.ID != "" {
+			err = emit(ctx, inbound)
+		}
+		if err == nil {
+			return nil
+		}
+		if conn.handleSessionLoss(err) {
+			return err
+		}
+		if ctx.Err() == nil {
+			a.log.WarnContext(ctx, "Telegram update processing failed", "error_type", fmt.Sprintf("%T", err))
+		}
+		if !waitFor(ctx, retryDelay(err, inboundRetry)) {
+			break
+		}
+	}
+	return ctx.Err()
+}
+
+type peerHashes interface {
+	GetChannelAccessHash(context.Context, int64, int64) (int64, bool, error)
+	GetUserAccessHash(context.Context, int64, int64) (int64, bool, error)
+	SetChannelAccessHash(context.Context, int64, int64, int64) error
+}
+
+type connection struct {
+	context  context.Context
+	cancel   context.CancelCauseFunc
+	api      *tg.Client
+	self     *tg.User
+	hashes   peerHashes
+	download downloadFunc
+	authLost atomic.Bool
+}
+
+func (c *connection) handleSessionLoss(err error) bool {
+	if !sessionLost(err) {
+		return false
+	}
+	c.authLost.Store(true)
+	c.cancel(err)
 	return true
 }
 
-func (m *updateMessage) directedAt(bot *botIdentity) bool {
-	if m.ReplyTo.From.ID == bot.ID {
-		return true
+func (c *connection) inputPeer(ctx context.Context, id constant.TDLibPeerID) (tg.InputPeerClass, error) {
+	switch {
+	case id.IsUser():
+		hash, _, err := c.hashes.GetUserAccessHash(ctx, c.self.ID, id.ToPlain())
+		return &tg.InputPeerUser{UserID: id.ToPlain(), AccessHash: hash}, err
+	case id.IsChat():
+		return &tg.InputPeerChat{ChatID: id.ToPlain()}, nil
+	case id.IsChannel():
+		hash, _, err := c.hashes.GetChannelAccessHash(ctx, c.self.ID, id.ToPlain())
+		return &tg.InputPeerChannel{ChannelID: id.ToPlain(), AccessHash: hash}, err
+	default:
+		return nil, errInvalidPeer
 	}
-	text, entities := m.Text, m.Entities
-	if text == "" {
-		text, entities = m.Caption, m.CaptionEntities
-	}
-	units := utf16.Encode([]rune(text))
-	for _, entity := range entities {
-		if entity.Type == "text_mention" && entity.User.ID == bot.ID {
-			return true
-		}
-		if entity.Offset < 0 || entity.Offset >= len(units) || entity.Length <= 0 || entity.Length > len(units)-entity.Offset {
-			continue
-		}
-		if entity.Type != "mention" && entity.Type != "bot_command" {
-			continue
-		}
-		value := string(utf16.Decode(units[entity.Offset : entity.Offset+entity.Length]))
-		if entity.Type == "bot_command" && entity.Offset == 0 {
-			_, target, found := strings.Cut(value, "@")
-			if found && strings.EqualFold(target, bot.Username) {
-				return true
-			}
-		}
-		if entity.Type == "mention" && strings.EqualFold(value, "@"+bot.Username) {
-			return true
-		}
-	}
-	return false
 }
 
-func (a *Adapter) mediaCollector(message *updateMessage) func(context.Context) ([]wire.File, error) {
-	var key string
-	var file wire.File
-	if message.Document != nil {
-		key = message.Document.ID
-		file.Name, file.Mime = message.Document.Name, message.Document.Mime
-	} else if count := len(message.Photo); count > 0 {
-		key = message.Photo[count-1].ID
-		file.Name, file.Mime = "photo.jpg", "image/jpeg"
+type peerSender struct {
+	adapter *Adapter
+	peer    string
+}
+
+func (p *peerSender) resolve(ctx context.Context) (*connection, tg.InputPeerClass, error) {
+	p.adapter.mu.RLock()
+	conn := p.adapter.active
+	p.adapter.mu.RUnlock()
+	if conn == nil || conn.context.Err() != nil {
+		return nil, nil, wire.ErrUnavailable
 	}
+	id, err := strconv.ParseInt(p.peer, 10, 64)
+	if err != nil {
+		return nil, nil, errInvalidPeer
+	}
+	peer, err := conn.inputPeer(ctx, constant.TDLibPeerID(id))
+	return conn, peer, err
+}
+
+func (p *peerSender) ResolveTopic(ctx context.Context, replyKey string) (int, error) {
+	id, _ := replyMessageID(replyKey)
+	if id == 0 {
+		return 0, nil
+	}
+	conn, peer, err := p.resolve(ctx)
+	if err != nil {
+		return 0, err
+	}
+	switch peer := peer.(type) {
+	case *tg.InputPeerUser:
+		if !conn.self.BotForumView {
+			return 0, nil
+		}
+	case *tg.InputPeerChannel:
+		group, err := conn.getChannel(ctx, peer)
+		if err != nil {
+			conn.handleSessionLoss(err)
+			return 0, errors.Join(wire.ErrUnavailable, err)
+		}
+		if group == nil || !group.Forum || !group.Megagroup {
+			return 0, nil
+		}
+	default:
+		return 0, nil
+	}
+	msg, err := conn.lookupMessage(ctx, peer, id)
+	if err != nil {
+		conn.handleSessionLoss(err)
+		return 0, errors.Join(wire.ErrUnavailable, err)
+	}
+	if msg == nil || strconv.FormatInt(int64(telegramPeerID(msg.PeerID)), 10) != p.peer {
+		return 0, nil
+	}
+	return forumTopicID(msg), nil
+}
+
+func (p *peerSender) Send(ctx context.Context, options wire.SendOptions, text string) error {
+	replyID, err := replyMessageID(options.ReplyKey)
+	if err != nil {
+		return err
+	}
+	conn, peer, err := p.resolve(ctx)
+	if err != nil {
+		return err
+	}
+	return conn.sendText(ctx, peer, replyID, options.TopicID, text)
+}
+
+func (c *connection) sendText(ctx context.Context, peer tg.InputPeerClass, replyID, topicID int, text string) error {
+	remaining := []rune(text)
+	for first := true; len(remaining) > 0; first = false {
+		count := min(2000, len(remaining))
+		err := sendReply(replyID, topicID, func(reply tg.InputReplyToClass, id int64) error {
+			_, err := c.api.MessagesSendMessage(ctx, &tg.MessagesSendMessageRequest{
+				Peer: peer, ReplyTo: reply, RandomID: id, Message: string(remaining[:count]),
+			})
+			return err
+		})
+		if err != nil {
+			if errors.Is(err, wire.ErrQuoteUnavailable) {
+				return err
+			}
+			if c.handleSessionLoss(err) && first {
+				return wire.ErrUnavailable
+			}
+			return errors.New("Telegram text could not be sent")
+		}
+		remaining, replyID = remaining[count:], 0
+	}
+	return nil
+}
+
+func sendReply(replyID, topicID int, send func(tg.InputReplyToClass, int64) error) error {
+	random, err := crypto.RandInt64(crypto.DefaultRand())
+	if err != nil {
+		return err
+	}
+	err = send(replyTarget(replyID, topicID), random)
+	if replyID != 0 && tgerr.Is(err, "REPLY_MESSAGE_ID_INVALID", "MSG_ID_INVALID", "REPLY_TO_INVALID") {
+		return wire.ErrQuoteUnavailable
+	}
+	return err
+}
+
+func replyMessageID(key string) (int, error) {
 	if key == "" {
+		return 0, nil
+	}
+	id, err := strconv.ParseInt(key, 10, 32)
+	if err != nil || id <= 0 || strconv.FormatInt(id, 10) != key {
+		return 0, wire.ErrQuoteUnavailable
+	}
+	return int(id), nil
+}
+
+func replyTarget(replyID, topicID int) tg.InputReplyToClass {
+	if replyID == 0 && topicID <= 1 {
 		return nil
 	}
-	return func(ctx context.Context) ([]wire.File, error) {
-		data, err := a.download(ctx, key)
-		if err != nil {
-			return nil, err
-		}
-		result := file
-		result.Body = data
-		return []wire.File{result}, nil
+	if replyID == 0 {
+		// For a non-General forum topic, the topic root is the routing target.
+		return &tg.InputReplyToMessage{ReplyToMsgID: topicID}
 	}
+	target := &tg.InputReplyToMessage{ReplyToMsgID: replyID}
+	if topicID > 1 && topicID != replyID {
+		target.SetTopMsgID(topicID)
+	}
+	return target
 }
 
-func (a *Adapter) Send(ctx context.Context, reply, text string) error {
-	return a.sendTo(ctx, a.peer, reply, text)
+type typingSession struct {
+	sender  *peerSender
+	topicID int
 }
 
-func (a *Adapter) sendTo(ctx context.Context, peer, reply, text string) error {
-	content := []rune(text)
-	for len(content) > 0 {
-		n := min(2000, len(content))
-		params := map[string]any{"chat_id": peer, "text": string(content[:n])}
-		if replyID, err := strconv.ParseInt(reply, 10, 64); err == nil {
-			params["reply_parameters"] = map[string]any{"message_id": replyID, "allow_sending_without_reply": true}
-		}
-		if err := a.request(ctx, "sendMessage", params, nil); err != nil {
-			return err
-		}
-		content = content[n:]
-		reply = ""
-	}
-	return nil
+func (p *peerSender) Typing(_ context.Context, options wire.TypingOptions) (wire.TypingSession, error) {
+	return typingSession{sender: p, topicID: options.TopicID}, nil
 }
 
-func (a *Adapter) Close() error {
-	if a.identity != nil {
-		a.identity.Close()
-	}
-	return nil
-}
-
-func (a *Adapter) download(ctx context.Context, key string) ([]byte, error) {
-	var file struct {
-		Path string `json:"file_path"`
-	}
-	if err := a.request(ctx, "getFile", map[string]string{"file_id": key}, &file); err != nil {
-		return nil, err
-	}
-	if file.Path == "" || strings.HasPrefix(file.Path, "/") || path.Clean(file.Path) != file.Path || strings.HasPrefix(file.Path, "..") {
-		return nil, fmt.Errorf("Telegram returned an invalid file path")
-	}
-	parts := strings.Split(file.Path, "/")
-	for i := range parts {
-		parts[i] = url.PathEscape(parts[i])
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, a.base+"/file/bot"+a.token+"/"+strings.Join(parts, "/"), nil)
-	if err != nil {
-		return nil, fmt.Errorf("invalid Telegram file request")
-	}
-	result, err := a.client.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("Telegram file could not be fetched")
-	}
-	defer result.Body.Close()
-	if result.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("Telegram file fetch returned HTTP %d", result.StatusCode)
-	}
-	const limit = 20 << 20
-	body, err := io.ReadAll(io.LimitReader(result.Body, limit+1))
-	if len(body) > limit {
-		return nil, fmt.Errorf("Telegram file exceeds the download limit")
-	}
-	return body, err
-}
-
-func (a *Adapter) SendFile(ctx context.Context, reply string, file wire.File) error {
-	var body bytes.Buffer
-	form := multipart.NewWriter(&body)
-	if err := form.WriteField("chat_id", a.peer); err != nil {
-		return err
-	}
-	if replyID, err := strconv.ParseInt(reply, 10, 64); err == nil {
-		value, _ := json.Marshal(map[string]any{"message_id": replyID, "allow_sending_without_reply": true})
-		if err := form.WriteField("reply_parameters", string(value)); err != nil {
-			return err
-		}
-	}
-	part, err := form.CreateFormFile("document", file.Name)
+func (s typingSession) SetTyping(ctx context.Context, active bool) error {
+	conn, peer, err := s.sender.resolve(ctx)
 	if err != nil {
 		return err
 	}
-	if _, err := part.Write(file.Body); err != nil {
-		return err
+	var action tg.SendMessageActionClass = &tg.SendMessageCancelAction{}
+	if active {
+		action = &tg.SendMessageTypingAction{}
 	}
-	if err := form.Close(); err != nil {
-		return err
+	request := &tg.MessagesSetTypingRequest{Peer: peer, Action: action}
+	if s.topicID > 1 {
+		request.SetTopMsgID(s.topicID)
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, a.base+"/bot"+a.token+"/sendDocument", &body)
-	if err != nil {
-		return fmt.Errorf("invalid Telegram send request")
+	_, err = conn.api.MessagesSetTyping(ctx, request)
+	if conn.handleSessionLoss(err) {
+		return wire.ErrUnavailable
 	}
-	req.Header.Set("Content-Type", form.FormDataContentType())
-	result, err := a.client.Do(req)
-	if err != nil {
-		return fmt.Errorf("Telegram file send did not complete")
-	}
-	defer result.Body.Close()
-	var envelope struct{ OK bool }
-	if result.StatusCode != http.StatusOK || json.NewDecoder(io.LimitReader(result.Body, 1<<20)).Decode(&envelope) != nil || !envelope.OK {
-		return fmt.Errorf("Telegram API rejected the file send")
-	}
-	return nil
+	return err
 }

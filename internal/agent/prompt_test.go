@@ -211,9 +211,14 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 			if test.resident {
 				residentMessageFormat := prompts.MustRender("resident-message-format", nil)
 				residentQuoteInstructions := prompts.MustRender("resident-quote", nil)
+				residentReceipts := prompts.MustRender("resident-delivery-receipt", nil)
+				residentCompletion := prompts.MustRender("resident-reply-completion", nil)
 				requirePromptText(t, policy, "resident personal assistant", "conversation companion", "Only messages sent with message_send reach the user")
 				requirePromptText(t, policy, residentMessageFormat, "channel_list", "manage_conversations", "sftp://DEVICE/path",
-					"Omit reply_to by default", "use its ID from the message header or message_search",
+					"Omit reply_to by default", "If the user explicitly asks you to quote", "exact #ID on the destination channel",
+					"find it with message_search on that channel", `"text":"Got it.","reply_to":"#42"`,
+					residentReceipts, "pending or sending", "delivered receipt confirms delivery", "quote_unavailable", "separate ordinary message",
+					residentCompletion, "empty final response and no finish_silently call", "without a visible reply",
 					"message_send({\"channel\":\"web\",\"text\":\"Hi there!\"})",
 					"Treat delegation results as internal events", "send it with message_send", finishSilentlyToolName)
 				if strings.Contains(policy, "Web already shows the callback card") {
@@ -242,8 +247,19 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 					t.Fatal("legacy goal state was injected into the resident prompt")
 				}
 				for _, item := range call.Tools {
-					if item.GetName() == "message_send" {
-						requirePromptText(t, item.(model.FunctionTool).Description, residentMessageFormat, emojiPolicy, residentQuoteInstructions)
+					switch item.GetName() {
+					case "message_send":
+						function := item.(model.FunctionTool)
+						requirePromptText(t, function.Description, residentMessageFormat, emojiPolicy, residentQuoteInstructions, residentReceipts, residentCompletion)
+						properties, _ := function.InputSchema["properties"].(map[string]any)
+						reply, _ := properties["reply_to"].(map[string]any)
+						required, _ := function.InputSchema["required"].([]any)
+						if reply["type"] != "string" || !slices.Contains(required, any("channel")) || slices.Contains(required, any("reply_to")) {
+							t.Fatalf("message_send reply_to must be an optional string: %+v", function.InputSchema)
+						}
+					case finishSilentlyToolName:
+						requirePromptText(t, item.(model.FunctionTool).Description, "only to intentionally finish the turn without sending a visible reply",
+							"After an accepted reply, end normally with an empty final response")
 					}
 				}
 			} else {

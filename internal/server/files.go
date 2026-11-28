@@ -107,7 +107,7 @@ func (s *Server) ListTrash(ctx context.Context, req *connect.Request[v1.ListTras
 	msg := &v1.ListTrashResponse{RetentionMillis: s.Blobs.TrashRetention().Milliseconds()}
 	if len(items) > pageSize {
 		items = items[:pageSize]
-		msg.NextPageToken = base64.RawURLEncoding.EncodeToString([]byte(items[pageSize-1].ID))
+		msg.NextPageToken = base64.RawURLEncoding.EncodeToString([]byte(items[pageSize-1].Cursor()))
 	}
 	for _, item := range items {
 		msg.Items = append(msg.Items, &v1.TrashItem{

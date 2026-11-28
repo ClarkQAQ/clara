@@ -85,6 +85,7 @@ import (
 	"clara-cloud/ent/wikisearchdocument"
 	"clara-cloud/ent/wikisearchterm"
 	"clara-cloud/ent/wikispace"
+	"clara-cloud/internal/channel/wire"
 	"context"
 	"encoding/json/jsontext"
 	"errors"
@@ -20893,6 +20894,7 @@ type ChannelDeliveryMutation struct {
 	credential    *[]byte
 	body          *string
 	reply_key     *string
+	metadata      **wire.DeliveryMetadata
 	state         *string
 	files         *jsontext.Value
 	appendfiles   jsontext.Value
@@ -21226,6 +21228,55 @@ func (m *ChannelDeliveryMutation) ResetReplyKey() {
 	m.reply_key = nil
 }
 
+// SetMetadata sets the "metadata" field.
+func (m *ChannelDeliveryMutation) SetMetadata(wm *wire.DeliveryMetadata) {
+	m.metadata = &wm
+}
+
+// Metadata returns the value of the "metadata" field in the mutation.
+func (m *ChannelDeliveryMutation) Metadata() (r *wire.DeliveryMetadata, exists bool) {
+	v := m.metadata
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMetadata returns the old "metadata" field's value of the ChannelDelivery entity.
+// If the ChannelDelivery object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ChannelDeliveryMutation) OldMetadata(ctx context.Context) (v *wire.DeliveryMetadata, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMetadata is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMetadata requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMetadata: %w", err)
+	}
+	return oldValue.Metadata, nil
+}
+
+// ClearMetadata clears the value of the "metadata" field.
+func (m *ChannelDeliveryMutation) ClearMetadata() {
+	m.metadata = nil
+	m.clearedFields[channeldelivery.FieldMetadata] = struct{}{}
+}
+
+// MetadataCleared returns if the "metadata" field was cleared in this mutation.
+func (m *ChannelDeliveryMutation) MetadataCleared() bool {
+	_, ok := m.clearedFields[channeldelivery.FieldMetadata]
+	return ok
+}
+
+// ResetMetadata resets all changes to the "metadata" field.
+func (m *ChannelDeliveryMutation) ResetMetadata() {
+	m.metadata = nil
+	delete(m.clearedFields, channeldelivery.FieldMetadata)
+}
+
 // SetState sets the "state" field.
 func (m *ChannelDeliveryMutation) SetState(s string) {
 	m.state = &s
@@ -21459,7 +21510,7 @@ func (m *ChannelDeliveryMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *ChannelDeliveryMutation) Fields() []string {
-	fields := make([]string, 0, 10)
+	fields := make([]string, 0, 11)
 	if m.turn_id != nil {
 		fields = append(fields, channeldelivery.FieldTurnID)
 	}
@@ -21477,6 +21528,9 @@ func (m *ChannelDeliveryMutation) Fields() []string {
 	}
 	if m.reply_key != nil {
 		fields = append(fields, channeldelivery.FieldReplyKey)
+	}
+	if m.metadata != nil {
+		fields = append(fields, channeldelivery.FieldMetadata)
 	}
 	if m.state != nil {
 		fields = append(fields, channeldelivery.FieldState)
@@ -21510,6 +21564,8 @@ func (m *ChannelDeliveryMutation) Field(name string) (ent.Value, bool) {
 		return m.Body()
 	case channeldelivery.FieldReplyKey:
 		return m.ReplyKey()
+	case channeldelivery.FieldMetadata:
+		return m.Metadata()
 	case channeldelivery.FieldState:
 		return m.State()
 	case channeldelivery.FieldFiles:
@@ -21539,6 +21595,8 @@ func (m *ChannelDeliveryMutation) OldField(ctx context.Context, name string) (en
 		return m.OldBody(ctx)
 	case channeldelivery.FieldReplyKey:
 		return m.OldReplyKey(ctx)
+	case channeldelivery.FieldMetadata:
+		return m.OldMetadata(ctx)
 	case channeldelivery.FieldState:
 		return m.OldState(ctx)
 	case channeldelivery.FieldFiles:
@@ -21597,6 +21655,13 @@ func (m *ChannelDeliveryMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetReplyKey(v)
+		return nil
+	case channeldelivery.FieldMetadata:
+		v, ok := value.(*wire.DeliveryMetadata)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMetadata(v)
 		return nil
 	case channeldelivery.FieldState:
 		v, ok := value.(string)
@@ -21682,7 +21747,11 @@ func (m *ChannelDeliveryMutation) AddField(name string, value ent.Value) error {
 // ClearedFields returns all nullable fields that were cleared during this
 // mutation.
 func (m *ChannelDeliveryMutation) ClearedFields() []string {
-	return nil
+	var fields []string
+	if m.FieldCleared(channeldelivery.FieldMetadata) {
+		fields = append(fields, channeldelivery.FieldMetadata)
+	}
+	return fields
 }
 
 // FieldCleared returns a boolean indicating if a field with the given name was
@@ -21695,6 +21764,11 @@ func (m *ChannelDeliveryMutation) FieldCleared(name string) bool {
 // ClearField clears the value of the field with the given name. It returns an
 // error if the field is not defined in the schema.
 func (m *ChannelDeliveryMutation) ClearField(name string) error {
+	switch name {
+	case channeldelivery.FieldMetadata:
+		m.ClearMetadata()
+		return nil
+	}
 	return fmt.Errorf("unknown ChannelDelivery nullable field %s", name)
 }
 
@@ -21719,6 +21793,9 @@ func (m *ChannelDeliveryMutation) ResetField(name string) error {
 		return nil
 	case channeldelivery.FieldReplyKey:
 		m.ResetReplyKey()
+		return nil
+	case channeldelivery.FieldMetadata:
+		m.ResetMetadata()
 		return nil
 	case channeldelivery.FieldState:
 		m.ResetState()
@@ -21791,6 +21868,7 @@ type ChannelInputMutation struct {
 	typ            string
 	id             *int64
 	reply_key      *string
+	metadata       **wire.InboundMetadata
 	clearedFields  map[string]struct{}
 	binding        *string
 	clearedbinding bool
@@ -22013,6 +22091,55 @@ func (m *ChannelInputMutation) ResetReplyKey() {
 	m.reply_key = nil
 }
 
+// SetMetadata sets the "metadata" field.
+func (m *ChannelInputMutation) SetMetadata(wm *wire.InboundMetadata) {
+	m.metadata = &wm
+}
+
+// Metadata returns the value of the "metadata" field in the mutation.
+func (m *ChannelInputMutation) Metadata() (r *wire.InboundMetadata, exists bool) {
+	v := m.metadata
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMetadata returns the old "metadata" field's value of the ChannelInput entity.
+// If the ChannelInput object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ChannelInputMutation) OldMetadata(ctx context.Context) (v *wire.InboundMetadata, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMetadata is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMetadata requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMetadata: %w", err)
+	}
+	return oldValue.Metadata, nil
+}
+
+// ClearMetadata clears the value of the "metadata" field.
+func (m *ChannelInputMutation) ClearMetadata() {
+	m.metadata = nil
+	m.clearedFields[channelinput.FieldMetadata] = struct{}{}
+}
+
+// MetadataCleared returns if the "metadata" field was cleared in this mutation.
+func (m *ChannelInputMutation) MetadataCleared() bool {
+	_, ok := m.clearedFields[channelinput.FieldMetadata]
+	return ok
+}
+
+// ResetMetadata resets all changes to the "metadata" field.
+func (m *ChannelInputMutation) ResetMetadata() {
+	m.metadata = nil
+	delete(m.clearedFields, channelinput.FieldMetadata)
+}
+
 // ClearBinding clears the "binding" edge to the ChannelBinding entity.
 func (m *ChannelInputMutation) ClearBinding() {
 	m.clearedbinding = true
@@ -22101,7 +22228,7 @@ func (m *ChannelInputMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *ChannelInputMutation) Fields() []string {
-	fields := make([]string, 0, 3)
+	fields := make([]string, 0, 4)
 	if m.message != nil {
 		fields = append(fields, channelinput.FieldMessageID)
 	}
@@ -22110,6 +22237,9 @@ func (m *ChannelInputMutation) Fields() []string {
 	}
 	if m.reply_key != nil {
 		fields = append(fields, channelinput.FieldReplyKey)
+	}
+	if m.metadata != nil {
+		fields = append(fields, channelinput.FieldMetadata)
 	}
 	return fields
 }
@@ -22125,6 +22255,8 @@ func (m *ChannelInputMutation) Field(name string) (ent.Value, bool) {
 		return m.BindingID()
 	case channelinput.FieldReplyKey:
 		return m.ReplyKey()
+	case channelinput.FieldMetadata:
+		return m.Metadata()
 	}
 	return nil, false
 }
@@ -22140,6 +22272,8 @@ func (m *ChannelInputMutation) OldField(ctx context.Context, name string) (ent.V
 		return m.OldBindingID(ctx)
 	case channelinput.FieldReplyKey:
 		return m.OldReplyKey(ctx)
+	case channelinput.FieldMetadata:
+		return m.OldMetadata(ctx)
 	}
 	return nil, fmt.Errorf("unknown ChannelInput field %s", name)
 }
@@ -22169,6 +22303,13 @@ func (m *ChannelInputMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetReplyKey(v)
+		return nil
+	case channelinput.FieldMetadata:
+		v, ok := value.(*wire.InboundMetadata)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMetadata(v)
 		return nil
 	}
 	return fmt.Errorf("unknown ChannelInput field %s", name)
@@ -22202,7 +22343,11 @@ func (m *ChannelInputMutation) AddField(name string, value ent.Value) error {
 // ClearedFields returns all nullable fields that were cleared during this
 // mutation.
 func (m *ChannelInputMutation) ClearedFields() []string {
-	return nil
+	var fields []string
+	if m.FieldCleared(channelinput.FieldMetadata) {
+		fields = append(fields, channelinput.FieldMetadata)
+	}
+	return fields
 }
 
 // FieldCleared returns a boolean indicating if a field with the given name was
@@ -22215,6 +22360,11 @@ func (m *ChannelInputMutation) FieldCleared(name string) bool {
 // ClearField clears the value of the field with the given name. It returns an
 // error if the field is not defined in the schema.
 func (m *ChannelInputMutation) ClearField(name string) error {
+	switch name {
+	case channelinput.FieldMetadata:
+		m.ClearMetadata()
+		return nil
+	}
 	return fmt.Errorf("unknown ChannelInput nullable field %s", name)
 }
 
@@ -22230,6 +22380,9 @@ func (m *ChannelInputMutation) ResetField(name string) error {
 		return nil
 	case channelinput.FieldReplyKey:
 		m.ResetReplyKey()
+		return nil
+	case channelinput.FieldMetadata:
+		m.ResetMetadata()
 		return nil
 	}
 	return fmt.Errorf("unknown ChannelInput field %s", name)
@@ -38800,6 +38953,8 @@ type MessageMutation struct {
 	op                             Op
 	typ                            string
 	id                             *int64
+	reference_sequence             *int64
+	addreference_sequence          *int64
 	key                            *string
 	turn_id                        *string
 	role                           *string
@@ -38820,6 +38975,7 @@ type MessageMutation struct {
 	plan_proposal                  *bool
 	channel_id                     *string
 	channel_label                  *string
+	channel_source                 **wire.InboundSource
 	delivery_state                 *string
 	source_agent_id                *string
 	source_name                    *string
@@ -38949,6 +39105,62 @@ func (m *MessageMutation) IDs(ctx context.Context) ([]int64, error) {
 	default:
 		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
 	}
+}
+
+// SetReferenceSequence sets the "reference_sequence" field.
+func (m *MessageMutation) SetReferenceSequence(i int64) {
+	m.reference_sequence = &i
+	m.addreference_sequence = nil
+}
+
+// ReferenceSequence returns the value of the "reference_sequence" field in the mutation.
+func (m *MessageMutation) ReferenceSequence() (r int64, exists bool) {
+	v := m.reference_sequence
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldReferenceSequence returns the old "reference_sequence" field's value of the Message entity.
+// If the Message object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MessageMutation) OldReferenceSequence(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldReferenceSequence is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldReferenceSequence requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldReferenceSequence: %w", err)
+	}
+	return oldValue.ReferenceSequence, nil
+}
+
+// AddReferenceSequence adds i to the "reference_sequence" field.
+func (m *MessageMutation) AddReferenceSequence(i int64) {
+	if m.addreference_sequence != nil {
+		*m.addreference_sequence += i
+	} else {
+		m.addreference_sequence = &i
+	}
+}
+
+// AddedReferenceSequence returns the value that was added to the "reference_sequence" field in this mutation.
+func (m *MessageMutation) AddedReferenceSequence() (r int64, exists bool) {
+	v := m.addreference_sequence
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetReferenceSequence resets all changes to the "reference_sequence" field.
+func (m *MessageMutation) ResetReferenceSequence() {
+	m.reference_sequence = nil
+	m.addreference_sequence = nil
 }
 
 // SetKey sets the "key" field.
@@ -39649,6 +39861,55 @@ func (m *MessageMutation) ResetChannelLabel() {
 	m.channel_label = nil
 }
 
+// SetChannelSource sets the "channel_source" field.
+func (m *MessageMutation) SetChannelSource(ws *wire.InboundSource) {
+	m.channel_source = &ws
+}
+
+// ChannelSource returns the value of the "channel_source" field in the mutation.
+func (m *MessageMutation) ChannelSource() (r *wire.InboundSource, exists bool) {
+	v := m.channel_source
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldChannelSource returns the old "channel_source" field's value of the Message entity.
+// If the Message object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MessageMutation) OldChannelSource(ctx context.Context) (v *wire.InboundSource, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldChannelSource is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldChannelSource requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldChannelSource: %w", err)
+	}
+	return oldValue.ChannelSource, nil
+}
+
+// ClearChannelSource clears the value of the "channel_source" field.
+func (m *MessageMutation) ClearChannelSource() {
+	m.channel_source = nil
+	m.clearedFields[message.FieldChannelSource] = struct{}{}
+}
+
+// ChannelSourceCleared returns if the "channel_source" field was cleared in this mutation.
+func (m *MessageMutation) ChannelSourceCleared() bool {
+	_, ok := m.clearedFields[message.FieldChannelSource]
+	return ok
+}
+
+// ResetChannelSource resets all changes to the "channel_source" field.
+func (m *MessageMutation) ResetChannelSource() {
+	m.channel_source = nil
+	delete(m.clearedFields, message.FieldChannelSource)
+}
+
 // SetDeliveryState sets the "delivery_state" field.
 func (m *MessageMutation) SetDeliveryState(s string) {
 	m.delivery_state = &s
@@ -40188,7 +40449,10 @@ func (m *MessageMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *MessageMutation) Fields() []string {
-	fields := make([]string, 0, 23)
+	fields := make([]string, 0, 25)
+	if m.reference_sequence != nil {
+		fields = append(fields, message.FieldReferenceSequence)
+	}
 	if m.key != nil {
 		fields = append(fields, message.FieldKey)
 	}
@@ -40237,6 +40501,9 @@ func (m *MessageMutation) Fields() []string {
 	if m.channel_label != nil {
 		fields = append(fields, message.FieldChannelLabel)
 	}
+	if m.channel_source != nil {
+		fields = append(fields, message.FieldChannelSource)
+	}
 	if m.delivery_state != nil {
 		fields = append(fields, message.FieldDeliveryState)
 	}
@@ -40266,6 +40533,8 @@ func (m *MessageMutation) Fields() []string {
 // schema.
 func (m *MessageMutation) Field(name string) (ent.Value, bool) {
 	switch name {
+	case message.FieldReferenceSequence:
+		return m.ReferenceSequence()
 	case message.FieldKey:
 		return m.Key()
 	case message.FieldConversationID:
@@ -40298,6 +40567,8 @@ func (m *MessageMutation) Field(name string) (ent.Value, bool) {
 		return m.ChannelID()
 	case message.FieldChannelLabel:
 		return m.ChannelLabel()
+	case message.FieldChannelSource:
+		return m.ChannelSource()
 	case message.FieldDeliveryState:
 		return m.DeliveryState()
 	case message.FieldSourceAgentID:
@@ -40321,6 +40592,8 @@ func (m *MessageMutation) Field(name string) (ent.Value, bool) {
 // database failed.
 func (m *MessageMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
 	switch name {
+	case message.FieldReferenceSequence:
+		return m.OldReferenceSequence(ctx)
 	case message.FieldKey:
 		return m.OldKey(ctx)
 	case message.FieldConversationID:
@@ -40353,6 +40626,8 @@ func (m *MessageMutation) OldField(ctx context.Context, name string) (ent.Value,
 		return m.OldChannelID(ctx)
 	case message.FieldChannelLabel:
 		return m.OldChannelLabel(ctx)
+	case message.FieldChannelSource:
+		return m.OldChannelSource(ctx)
 	case message.FieldDeliveryState:
 		return m.OldDeliveryState(ctx)
 	case message.FieldSourceAgentID:
@@ -40376,6 +40651,13 @@ func (m *MessageMutation) OldField(ctx context.Context, name string) (ent.Value,
 // type.
 func (m *MessageMutation) SetField(name string, value ent.Value) error {
 	switch name {
+	case message.FieldReferenceSequence:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetReferenceSequence(v)
+		return nil
 	case message.FieldKey:
 		v, ok := value.(string)
 		if !ok {
@@ -40488,6 +40770,13 @@ func (m *MessageMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetChannelLabel(v)
 		return nil
+	case message.FieldChannelSource:
+		v, ok := value.(*wire.InboundSource)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetChannelSource(v)
+		return nil
 	case message.FieldDeliveryState:
 		v, ok := value.(string)
 		if !ok {
@@ -40545,6 +40834,9 @@ func (m *MessageMutation) SetField(name string, value ent.Value) error {
 // this mutation.
 func (m *MessageMutation) AddedFields() []string {
 	var fields []string
+	if m.addreference_sequence != nil {
+		fields = append(fields, message.FieldReferenceSequence)
+	}
 	if m.addcreated_at != nil {
 		fields = append(fields, message.FieldCreatedAt)
 	}
@@ -40562,6 +40854,8 @@ func (m *MessageMutation) AddedFields() []string {
 // was not set, or was not defined in the schema.
 func (m *MessageMutation) AddedField(name string) (ent.Value, bool) {
 	switch name {
+	case message.FieldReferenceSequence:
+		return m.AddedReferenceSequence()
 	case message.FieldCreatedAt:
 		return m.AddedCreatedAt()
 	case message.FieldFeedback:
@@ -40577,6 +40871,13 @@ func (m *MessageMutation) AddedField(name string) (ent.Value, bool) {
 // type.
 func (m *MessageMutation) AddField(name string, value ent.Value) error {
 	switch name {
+	case message.FieldReferenceSequence:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddReferenceSequence(v)
+		return nil
 	case message.FieldCreatedAt:
 		v, ok := value.(int64)
 		if !ok {
@@ -40615,6 +40916,9 @@ func (m *MessageMutation) ClearedFields() []string {
 	if m.FieldCleared(message.FieldKnowledgeContext) {
 		fields = append(fields, message.FieldKnowledgeContext)
 	}
+	if m.FieldCleared(message.FieldChannelSource) {
+		fields = append(fields, message.FieldChannelSource)
+	}
 	return fields
 }
 
@@ -40638,6 +40942,9 @@ func (m *MessageMutation) ClearField(name string) error {
 	case message.FieldKnowledgeContext:
 		m.ClearKnowledgeContext()
 		return nil
+	case message.FieldChannelSource:
+		m.ClearChannelSource()
+		return nil
 	}
 	return fmt.Errorf("unknown Message nullable field %s", name)
 }
@@ -40646,6 +40953,9 @@ func (m *MessageMutation) ClearField(name string) error {
 // It returns an error if the field is not defined in the schema.
 func (m *MessageMutation) ResetField(name string) error {
 	switch name {
+	case message.FieldReferenceSequence:
+		m.ResetReferenceSequence()
+		return nil
 	case message.FieldKey:
 		m.ResetKey()
 		return nil
@@ -40693,6 +41003,9 @@ func (m *MessageMutation) ResetField(name string) error {
 		return nil
 	case message.FieldChannelLabel:
 		m.ResetChannelLabel()
+		return nil
+	case message.FieldChannelSource:
+		m.ResetChannelSource()
 		return nil
 	case message.FieldDeliveryState:
 		m.ResetDeliveryState()

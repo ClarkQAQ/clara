@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"path"
 	"strings"
 
@@ -15,12 +16,13 @@ import (
 	"clara-cloud/ent/channelinput"
 	"clara-cloud/ent/claramessagereactioncall"
 	"clara-cloud/ent/message"
-	"clara-cloud/ent/predicate"
 	"clara-cloud/ent/residentagent"
 	runrow "clara-cloud/ent/run"
+	"clara-cloud/ent/turninput"
 	"clara-cloud/internal/agent/prompts"
 	"clara-cloud/internal/agentfs"
 	"clara-cloud/internal/blob"
+	"clara-cloud/internal/channel/wire"
 	"clara-cloud/internal/db/entstore"
 	"clara-code/pkg/model"
 	"clara-code/pkg/tool"
@@ -36,12 +38,13 @@ type SendOutput struct {
 	Channel     string   `json:"channel"`
 	Text        string   `json:"text"`
 	Attachments []string `json:"attachments,omitempty"`
-	ReplyTo     string   `json:"reply_to,omitempty"`
+	ReplyTo     string   `json:"reply_to,omitempty" description:"Optional message ID such as #42 from the same channel. Set this to quote a specific message in the channel."`
 }
 
 type SentMessage struct {
-	ID     string `json:"message_id"`
-	Status string `json:"status"`
+	ID        string `json:"message_id"`
+	Status    string `json:"status"`
+	reference string
 }
 
 type callTool struct {
@@ -60,7 +63,9 @@ func (r *ResidentRuntime) sendTool(j job, cwd func() string) tool.Tool {
 	}, func(context.Context, SendOutput) (tool.Result, error) { return tool.Result{}, nil })
 	return callTool{Tool: base, invoke: func(ctx context.Context, call model.ToolCall) (tool.Result, error) {
 		var in SendOutput
-		if err := json.Unmarshal([]byte(call.Input), &in); err != nil {
+		decoder := json.NewDecoder(strings.NewReader(call.Input))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&in); err != nil || decoder.Decode(new(json.RawMessage)) != io.EOF {
 			return tool.ErrorResult("Invalid message parameters"), nil
 		}
 		for i, name := range in.Attachments {
@@ -70,10 +75,17 @@ func (r *ResidentRuntime) sendTool(j job, cwd func() string) tool.Tool {
 			}
 			in.Attachments[i] = target.String()
 		}
-		result, err := r.SendOutput(ctx, j.account, j.conversation, j.turn, call.ID, in)
+		result, err := r.sendOutput(ctx, j.account, j.conversation, j.turn, call.ID, in, true)
 		if err != nil {
 			return tool.ErrorResult(err.Error()), nil
 		}
+		if await := r.service.AwaitChannelDelivery; in.ReplyTo != "" && await != nil &&
+			(result.Status == "pending" || result.Status == "sending") {
+			if status := await(ctx, j.conversation, j.turn, result.ID); status != "" {
+				result.Status = status
+			}
+		}
+		result.ID = result.reference
 		return resultJSON(result)
 	}}
 }
@@ -137,7 +149,12 @@ func matchesFormerSnapshot(key string, index int, source outputAttachment, oldPa
 }
 
 func (r *ResidentRuntime) SendOutput(ctx context.Context, account, owner, run, call string, in SendOutput) (SentMessage, error) {
-	result := SentMessage{ID: run + ":send:" + call}
+	return r.sendOutput(ctx, account, owner, run, call, in, false)
+}
+
+func (r *ResidentRuntime) sendOutput(ctx context.Context, account, owner, run, call string, in SendOutput, modelRefs bool) (SentMessage, error) {
+	messageID, legacyID := outputMessageKeys(run, call)
+	result := SentMessage{ID: messageID}
 	if len(in.Text) > 65536 {
 		return result, ErrInvalid
 	}
@@ -150,14 +167,13 @@ func (r *ResidentRuntime) SendOutput(ctx context.Context, account, owner, run, c
 	s := r.service
 	files := make([]MessageAttachment, 0, len(in.Attachments))
 	sources := make([]outputAttachment, 0, len(in.Attachments))
-	for i, name := range in.Attachments {
+	for _, name := range in.Attachments {
 		source, err := outputSource(name)
 		if err != nil {
 			return result, err
 		}
 		filename := path.Base(source.path)
-		location := conversationAttachmentPath(result.ID, i, filename)
-		files = append(files, MessageAttachment{Path: location, Name: filename, SourcePath: source.key()})
+		files = append(files, MessageAttachment{Name: filename, SourcePath: source.key()})
 		sources = append(sources, source)
 	}
 	err := s.DB.Write(ctx, func(tx *ent.Tx) error {
@@ -167,7 +183,22 @@ func (r *ResidentRuntime) SendOutput(ctx context.Context, account, owner, run, c
 		if err := r.lockResidentEffect(ctx, tx, account, owner, run); err != nil {
 			return err
 		}
-		saved, err := tx.Message.Query().Where(message.KeyEQ(result.ID)).Only(ctx)
+		if modelRefs {
+			if err := normalizeSendReferences(ctx, tx.Client(), account, owner, &in); err != nil {
+				return err
+			}
+		}
+		saved, err := tx.Message.Query().Where(message.KeyIn(messageID, legacyID), message.ConversationIDEQ(owner),
+			message.TurnIDEQ(run)).Only(ctx)
+		if err != nil && !ent.IsNotFound(err) {
+			return err
+		}
+		if saved != nil {
+			result.ID = saved.Key
+		}
+		for i := range files {
+			files[i].Path = conversationAttachmentPath(result.ID, i, files[i].Name)
+		}
 		if err == nil {
 			attached, err := messageBatchFiles(ctx, tx.Client(), owner, saved)
 			if err != nil {
@@ -178,10 +209,10 @@ func (r *ResidentRuntime) SendOutput(ctx context.Context, account, owner, run, c
 				return ErrInvalid
 			}
 			result.Status = saved.DeliveryState
+			if modelRefs {
+				result.reference = messageReference(saved)
+			}
 			return nil
-		}
-		if !ent.IsNotFound(err) {
-			return err
 		}
 		chat, err := tx.Conversation.Get(ctx, owner)
 		if err != nil {
@@ -202,19 +233,21 @@ func (r *ResidentRuntime) SendOutput(ctx context.Context, account, owner, run, c
 				return err
 			}
 		}
-		label, replyKey := "Web", ""
+		label, routeKey := "Web", ""
+		var route *wire.DeliveryMetadata
 		result.Status = "delivered"
 		var binding *ent.ChannelBinding
 		if in.Channel != "web" {
 			binding, err = tx.ChannelBinding.Query().Where(channelbinding.IDEQ(in.Channel),
-				channelbinding.AccountIDEQ(account), channelbinding.EnabledEQ(true)).Only(ctx)
+				channelbinding.AccountIDEQ(account), channelbinding.EnabledEQ(true),
+				channelbinding.PlatformIn(channelbinding.PlatformTelegram, channelbinding.PlatformWechat)).Only(ctx)
 			if err != nil {
 				return err
 			}
 			label = channelBindingLabel(binding)
-			replyKey, err = channelReplyKey(ctx, tx, binding.ID, owner, in.ReplyTo)
-			if err != nil && (!ent.IsNotFound(err) || in.ReplyTo != "" || binding.Platform != channelbinding.PlatformTelegram) {
-				return errors.New("This channel has no available reply context")
+			routeKey, route, err = channelDeliveryRoute(ctx, tx, binding, owner, run, in.ReplyTo)
+			if err != nil {
+				return err
 			}
 			result.Status = "pending"
 		} else if in.ReplyTo != "" {
@@ -226,8 +259,12 @@ func (r *ResidentRuntime) SendOutput(ctx context.Context, account, owner, run, c
 		create := tx.Message.Create().SetKey(result.ID).SetConversationID(owner).SetTurnID(run).
 			SetRole("assistant").SetReplyTo(in.ReplyTo).
 			SetCreatedAt(now()).SetChannelID(in.Channel).SetChannelLabel(label).SetDeliveryState(result.Status)
-		if _, err := createMessageBatch(ctx, tx, create, in.Text, files); err != nil {
+		output, err := createMessageBatch(ctx, tx, create, in.Text, files)
+		if err != nil {
 			return err
+		}
+		if modelRefs {
+			result.reference = messageReference(output)
 		}
 		if binding != nil {
 			raw, err := json.Marshal(files)
@@ -245,9 +282,10 @@ func (r *ResidentRuntime) SendOutput(ctx context.Context, account, owner, run, c
 			}
 			if err := tx.ChannelDelivery.Create().SetID(result.ID).SetTurnID(run).SetMessageID(result.ID).
 				SetBindingID(binding.ID).SetCredential(binding.Credential).SetBody(in.Text).
-				SetReplyKey(replyKey).SetFiles(raw).SetSequence(next).Exec(ctx); err != nil {
+				SetReplyKey(routeKey).SetMetadata(route).SetFiles(raw).SetSequence(next).Exec(ctx); err != nil {
 				return err
 			}
+			s.DB.NotifyChannelOutboxAfterCommit(tx, binding.ID)
 		}
 		_, err = s.DB.AppendTimeline(ctx, tx, entstore.TimelineEvent{
 			ConversationID: owner, TurnID: run, Kind: "message", Body: result.ID, CreatedAt: now(),
@@ -276,21 +314,68 @@ func channelBindingLabel(binding *ent.ChannelBinding) string {
 	return string(binding.Platform) + " · " + binding.Peer
 }
 
-func channelReplyKey(ctx context.Context, tx *ent.Tx, binding, owner, reply string) (string, error) {
-	matches := []predicate.Message{message.ConversationIDEQ(owner)}
+func channelDeliveryRoute(ctx context.Context, tx *ent.Tx, binding *ent.ChannelBinding, owner, turn, reply string) (string, *wire.DeliveryMetadata, error) {
+	inputs := tx.ChannelInput.Query().Where(channelinput.BindingIDEQ(binding.ID),
+		channelinput.HasMessageWith(message.ConversationIDEQ(owner)))
+	options := &wire.DeliveryMetadata{}
+	var target *ent.ChannelInput
 	if reply != "" {
-		target, err := replyMessage(ctx, tx.Client(), owner, reply)
-		if err != nil {
-			return "", err
+		row, err := replyMessage(ctx, tx.Client(), owner, reply)
+		if ent.IsNotFound(err) {
+			return "", nil, errors.New("Reply target is unavailable on this channel")
 		}
-		matches = append(matches, message.KeyEQ(messageBatchKey(target)))
+		if err != nil {
+			return "", nil, err
+		}
+		target, err = inputs.Clone().Where(channelinput.HasMessageWith(message.KeyEQ(messageBatchKey(row)))).Only(ctx)
+		if ent.IsNotFound(err) {
+			return "", nil, errors.New("Reply target is unavailable on this channel")
+		}
+		if err != nil {
+			return "", nil, err
+		}
 	}
-	row, err := tx.ChannelInput.Query().Where(channelinput.BindingIDEQ(binding), channelinput.HasMessageWith(matches...)).
-		Order(channelinput.ByMessageID(entsql.OrderDesc())).First(ctx)
+	if binding.Platform == channelbinding.PlatformWechat {
+		if target != nil {
+			if target.Metadata == nil || target.Metadata.NativeMessageID == "" {
+				return "", nil, errors.New("This WeChat message has no native message ID for quoting")
+			}
+			options.QuoteMessageID = target.Metadata.NativeMessageID
+		}
+		latest, err := inputs.Where(channelinput.ReplyKeyNEQ("")).Order(channelinput.ByMessageID(entsql.OrderDesc())).First(ctx)
+		if ent.IsNotFound(err) {
+			return "", nil, errors.New("This WeChat channel has no available delivery context")
+		}
+		if err != nil {
+			return "", nil, err
+		}
+		return latest.ReplyKey, options, nil
+	}
+	if target != nil {
+		if target.ReplyKey == "" {
+			return "", nil, errors.New("This Telegram message has no native message ID for quoting")
+		}
+		setDeliveryTopic(options, target)
+		return target.ReplyKey, options, nil
+	}
+	latest, err := inputs.Where(channelinput.HasMessageWith(message.HasTurnInputsWith(turninput.TurnIDEQ(turn),
+		turninput.DeliveredEQ(true)))).Order(channelinput.ByMessageID(entsql.OrderDesc())).First(ctx)
+	if ent.IsNotFound(err) {
+		return "", options, nil
+	}
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
-	return row.ReplyKey, nil
+	setDeliveryTopic(options, latest)
+	return "", options, nil
+}
+
+func setDeliveryTopic(options *wire.DeliveryMetadata, input *ent.ChannelInput) {
+	if input.Metadata == nil {
+		options.TopicSourceKey = input.ReplyKey
+		return
+	}
+	options.TopicID = input.Metadata.TopicID
 }
 
 func readMessageReactionCall(ctx context.Context, client *ent.Client, run, call string) (*ent.ClaraMessageReactionCall, error) {
@@ -304,20 +389,21 @@ func (r *ResidentRuntime) channelsTool(account string) tool.Tool {
 		Effects: []tool.Effect{tool.EffectRead}, ParallelSafe: true,
 	}, func(ctx context.Context, _ struct{}) (tool.Result, error) {
 		type channel struct {
-			ID            string `json:"channel"`
-			Label         string `json:"label"`
-			ReplyRequired bool   `json:"reply_context_required"`
-			CanSend       bool   `json:"can_send"`
-			Attachments   bool   `json:"attachments"`
+			ID                      string `json:"channel"`
+			Label                   string `json:"label"`
+			DeliveryContextRequired bool   `json:"delivery_context_required"`
+			CanSend                 bool   `json:"can_send"`
+			Attachments             bool   `json:"attachments"`
 		}
 		items := []channel{{ID: "web", Label: "Web", CanSend: true, Attachments: true}}
 		err := r.service.DB.Read(ctx, func(tx *ent.Tx) error {
-			bindings := tx.ChannelBinding.Query().Where(channelbinding.AccountIDEQ(account), channelbinding.EnabledEQ(true))
+			bindings := tx.ChannelBinding.Query().Where(channelbinding.AccountIDEQ(account), channelbinding.EnabledEQ(true),
+				channelbinding.PlatformIn(channelbinding.PlatformTelegram, channelbinding.PlatformWechat))
 			rows, err := bindings.Clone().Order(ent.Asc(channelbinding.FieldPlatform, channelbinding.FieldID)).All(ctx)
 			if err != nil {
 				return err
 			}
-			withInputs, err := bindings.Where(channelbinding.HasChannelInputs()).IDs(ctx)
+			withInputs, err := bindings.Where(channelbinding.HasChannelInputsWith(channelinput.ReplyKeyNEQ(""))).IDs(ctx)
 			if err != nil {
 				return err
 			}
@@ -328,7 +414,7 @@ func (r *ResidentRuntime) channelsTool(account string) tool.Tool {
 			for _, row := range rows {
 				telegram := row.Platform == channelbinding.PlatformTelegram
 				items = append(items, channel{
-					ID: row.ID, Label: channelBindingLabel(row), ReplyRequired: !telegram,
+					ID: modelChannelReference(row.ID), Label: channelBindingLabel(row), DeliveryContextRequired: !telegram,
 					CanSend: telegram || available[row.ID], Attachments: telegram || row.Platform == channelbinding.PlatformWechat,
 				})
 			}
@@ -364,17 +450,21 @@ func recoverDeliveries(ctx context.Context, reader *ent.Client, run string, stat
 			var err error
 			switch call.ToolName {
 			case "message_send":
-				messageID := run + ":send:" + call.ToolCallID
-				saved, lookupErr := reader.Message.Query().Where(message.KeyEQ(messageID), message.TurnIDEQ(run)).Only(ctx)
+				short, legacy := outputMessageKeys(run, call.ToolCallID)
+				saved, lookupErr := reader.Message.Query().Where(message.KeyIn(short, legacy), message.TurnIDEQ(run)).Only(ctx)
 				err = lookupErr
 				if err == nil {
-					receipt = SentMessage{ID: messageID, Status: saved.DeliveryState}
+					receipt = SentMessage{ID: messageReference(saved), Status: saved.DeliveryState}
 				}
 			case messageReactionTool:
 				callResult, lookupErr := readMessageReactionCall(ctx, reader, run, call.ToolCallID)
 				err = lookupErr
 				if err == nil {
-					receipt = messageReactionReceipt{MessageID: callResult.MessageID, Emoji: callResult.Emoji}
+					refs, lookupErr := loadModelMessageReferences(ctx, reader.Message.Query(), []string{callResult.MessageID})
+					if lookupErr != nil {
+						return lookupErr
+					}
+					receipt = messageReactionReceipt{MessageID: refs.reference(callResult.MessageID), Emoji: callResult.Emoji}
 				}
 			default:
 				continue

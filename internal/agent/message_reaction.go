@@ -131,6 +131,13 @@ func (r *ResidentRuntime) reactionTool(j job) tool.Tool {
 			if err := r.lockResidentEffect(ctx, tx, j.account, j.conversation, j.turn); err != nil {
 				return err
 			}
+			target, err := tx.Message.Query().Where(message.ConversationIDEQ(j.conversation), messageReferenceFilter(input.MessageID),
+				message.ChannelIDEQ("web"), message.RoleIn("user", "assistant")).Only(ctx)
+			if err != nil {
+				return err
+			}
+			receipt.MessageID = target.Key
+			input.MessageID = messageReference(target)
 			saved, err := readMessageReactionCall(ctx, tx.Client(), j.turn, call.ID)
 			if err == nil {
 				if saved.MessageID != receipt.MessageID || saved.Emoji != receipt.Emoji {
@@ -155,6 +162,7 @@ func (r *ResidentRuntime) reactionTool(j job) tool.Tool {
 		case err != nil:
 			return tool.Result{}, err
 		}
+		receipt.MessageID = input.MessageID
 		return resultJSON(receipt)
 	}}
 }

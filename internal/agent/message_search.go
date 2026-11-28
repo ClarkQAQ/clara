@@ -15,6 +15,7 @@ import (
 	"clara-cloud/internal/agent/prompts"
 	"clara-cloud/internal/agentfs"
 	"clara-cloud/internal/blob"
+	"clara-cloud/internal/channel/wire"
 	"clara-code/pkg/tool"
 	entsql "entgo.io/ent/dialect/sql"
 )
@@ -43,19 +44,20 @@ type MessageSearch struct {
 }
 
 type RecalledMessage struct {
-	ID           string                    `json:"id"`
-	Owner        string                    `json:"owner_id"`
-	Sequence     int64                     `json:"sequence"`
-	Role         string                    `json:"role"`
-	Channel      string                    `json:"channel"`
-	ChannelLabel string                    `json:"channel_label"`
-	Text         string                    `json:"text"`
-	ReplyTo      string                    `json:"reply_to,omitempty"`
-	Attachment   *MessageAttachment        `json:"attachment,omitempty"`
-	SendKey      string                    `json:"send_key,omitempty"`
-	Reactions    *RecalledMessageReactions `json:"reactions,omitempty"`
-	CreatedAt    int64                     `json:"created_at"`
-	NextOffset   int                       `json:"next_offset,omitempty"`
+	ID            string                    `json:"id"`
+	Owner         string                    `json:"owner_id"`
+	Sequence      int64                     `json:"sequence"`
+	Role          string                    `json:"role"`
+	Channel       string                    `json:"channel"`
+	ChannelLabel  string                    `json:"channel_label"`
+	ChannelSource *wire.InboundSource       `json:"channel_source,omitempty"`
+	Text          string                    `json:"text"`
+	ReplyTo       string                    `json:"reply_to,omitempty"`
+	Attachment    *MessageAttachment        `json:"attachment,omitempty"`
+	SendKey       string                    `json:"send_key,omitempty"`
+	Reactions     *RecalledMessageReactions `json:"reactions,omitempty"`
+	CreatedAt     int64                     `json:"created_at"`
+	NextOffset    int                       `json:"next_offset,omitempty"`
 }
 
 type RecalledMessageReactions struct {
@@ -69,6 +71,10 @@ type SearchPage struct {
 }
 
 func (s *Service) Recall(ctx context.Context, account, current string, in MessageSearch) (SearchPage, error) {
+	return s.recall(ctx, account, current, in, false)
+}
+
+func (s *Service) recall(ctx context.Context, account, current string, in MessageSearch, modelRefs bool) (SearchPage, error) {
 	var page SearchPage
 	if in.Scope == "" {
 		in.Scope = "current"
@@ -106,6 +112,7 @@ func (s *Service) Recall(ctx context.Context, account, current string, in Messag
 	}
 	var rows []*ent.Message
 	var reactions map[string]*RecalledMessageReactions
+	var references modelMessageReferences
 	var root string
 	err := s.DB.Read(ctx, func(tx *ent.Tx) error {
 		client := tx.Client()
@@ -130,9 +137,22 @@ func (s *Service) Recall(ctx context.Context, account, current string, in Messag
 			}
 		}
 		var err error
-		rows, err = recallRows(ctx, client, account, scope, temporary, in)
+		rows, err = recallRows(ctx, client, account, scope, temporary, in, modelRefs)
 		if err != nil {
 			return err
+		}
+		if modelRefs {
+			var keys, owners []string
+			for _, row := range rows {
+				keys = append(keys, row.ReplyTo, row.SendKey)
+				owners = append(owners, row.ConversationID)
+			}
+			query := client.Message.Query().Where(message.ConversationIDIn(owners...),
+				message.HasConversationWith(conversation.AccountIDEQ(account), conversation.TemporaryEQ(temporary)))
+			references, err = loadModelMessageReferences(ctx, query, keys)
+			if err != nil {
+				return err
+			}
 		}
 		reactions, err = recallMessageReactions(ctx, client, rows)
 		return err
@@ -148,9 +168,13 @@ func (s *Service) Recall(ctx context.Context, account, current string, in Messag
 		}
 		item := RecalledMessage{
 			ID: row.Key, Owner: row.ConversationID, Sequence: row.ID, Role: row.Role,
-			Channel: row.ChannelID, ChannelLabel: row.ChannelLabel, ReplyTo: row.ReplyTo, CreatedAt: row.CreatedAt,
+			Channel: row.ChannelID, ChannelLabel: row.ChannelLabel, ChannelSource: row.ChannelSource, ReplyTo: row.ReplyTo, CreatedAt: row.CreatedAt,
 			Reactions: reactions[row.Key],
 			SendKey:   row.SendKey,
+		}
+		if modelRefs {
+			item.ID, item.Channel = messageReference(row), modelChannelReference(row.ChannelID)
+			item.ReplyTo, item.SendKey = references.reference(item.ReplyTo), references.reference(item.SendKey)
 		}
 		file, err := MessageFile(row)
 		if err != nil {
@@ -237,7 +261,7 @@ func recallMessageReactions(ctx context.Context, client *ent.Client, rows []*ent
 	return reactions, nil
 }
 
-func recallRows(ctx context.Context, client *ent.Client, account, scope string, temporary bool, in MessageSearch) ([]*ent.Message, error) {
+func recallRows(ctx context.Context, client *ent.Client, account, scope string, temporary bool, in MessageSearch, modelRefs bool) ([]*ent.Message, error) {
 	chats := client.Conversation.Query().Where(conversation.AccountIDEQ(account), conversation.TemporaryEQ(temporary))
 	if scope != "" {
 		chats.Where(conversation.IDEQ(scope))
@@ -248,6 +272,16 @@ func recallRows(ctx context.Context, client *ent.Client, account, scope string, 
 		rows.Where(message.ConversationIDEQ(in.Owner))
 	}
 	if in.Channel != "" {
+		if modelRefs && strings.HasPrefix(in.Channel, "ch_") {
+			channels, err := rows.Clone().Unique(true).Select(message.FieldChannelID).Strings(ctx)
+			if err != nil {
+				return nil, err
+			}
+			in.Channel, err = channelReferenceMatch(in.Channel, channels)
+			if err != nil || in.Channel == "" {
+				return nil, err
+			}
+		}
 		rows.Where(message.ChannelIDEQ(in.Channel))
 	}
 	if keyword := strings.TrimSpace(in.Query); keyword != "" {
@@ -260,6 +294,9 @@ func recallRows(ctx context.Context, client *ent.Client, account, scope string, 
 		rows.Where(message.IDGT(in.After))
 	}
 	if in.Message != "" {
+		if modelRefs {
+			return rows.Where(messageReferenceFilter(in.Message)).All(ctx)
+		}
 		return rows.Where(message.KeyEQ(in.Message)).All(ctx)
 	}
 	switch {
@@ -292,7 +329,7 @@ func messageSearchMatch(keyword string) predicate.Message {
 
 func (s *Service) searchTool(account, current string) tool.Tool {
 	return tool.Func(tool.Definition{Name: "message_search", Description: messageSearchDescription, Effects: []tool.Effect{tool.EffectRead}, ParallelSafe: true}, func(ctx context.Context, in MessageSearch) (tool.Result, error) {
-		page, err := s.Recall(ctx, account, current, in)
+		page, err := s.recall(ctx, account, current, in, true)
 		if err != nil {
 			return tool.Result{}, err
 		}

@@ -19,7 +19,7 @@ import (
 	"clara-cloud/ent/residentagent"
 	"clara-cloud/ent/residentevent"
 	"clara-cloud/internal/agent/prompts"
-	"clara-code/pkg/util/id"
+	"clara-cloud/internal/id"
 	entsql "entgo.io/ent/dialect/sql"
 )
 
@@ -305,12 +305,15 @@ func (s *Service) ListAutomationMessages(ctx context.Context, account, automatio
 		if err != nil && !ent.IsNotFound(err) {
 			return err
 		}
-		prefix := ""
 		if resident != nil && len(rows) > 0 {
-			prefix = resident.ConversationID + ":automation:"
-			keys := make([]string, 0, len(rows))
+			prefix := resident.ConversationID + ":automation:"
+			keys := make([]string, 0, 2*len(rows))
+			runByKey := make(map[string]string, 2*len(rows))
 			for _, row := range rows {
-				keys = append(keys, prefix+row.RunID)
+				legacy := prefix + row.RunID
+				current := id.Derive("event", "resident", legacy)
+				keys = append(keys, legacy, current)
+				runByKey[legacy], runByKey[current] = row.RunID, row.RunID
 			}
 			events, err := tx.ResidentEvent.Query().Where(residentevent.AgentIDEQ(resident.ID), residentevent.KindEQ("automation"),
 				residentevent.DeliveredEQ(true), residentevent.KeyIn(keys...)).Select(residentevent.FieldKey).Strings(ctx)
@@ -318,7 +321,7 @@ func (s *Service) ListAutomationMessages(ctx context.Context, account, automatio
 				return err
 			}
 			for _, key := range events {
-				read[key] = true
+				read[runByKey[key]] = true
 			}
 		}
 		messages = make([]AutomationMessage, 0, len(rows))
@@ -327,7 +330,7 @@ func (s *Service) ListAutomationMessages(ctx context.Context, account, automatio
 			messages = append(messages, AutomationMessage{
 				ID: row.RunID, From: row.Sender, Subject: row.Subject, Topic: row.Topic, Body: row.Body, BodyStatus: row.BodyStatus,
 				RawJSON: row.RawJSON, Cursor: row.ID, ReceivedAt: run.ScheduledAt, ReadAt: row.ReadAt,
-				Delivered: run.Delivered, ReadByClara: read[prefix+row.RunID],
+				Delivered: run.Delivered, ReadByClara: read[row.RunID],
 			})
 		}
 		return nil

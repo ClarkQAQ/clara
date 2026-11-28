@@ -18,9 +18,9 @@ import (
 	"clara-cloud/ent/turninput"
 	"clara-cloud/internal/apperror"
 	"clara-cloud/internal/db/entstore"
+	"clara-cloud/internal/id"
 	"clara-cloud/internal/relay"
 	"clara-code/pkg/model"
-	"clara-code/pkg/util/id"
 	entsql "entgo.io/ent/dialect/sql"
 )
 
@@ -338,7 +338,7 @@ func retryHistory(ctx context.Context, tx *ent.Tx, conversation *ent.Conversatio
 	source.history = make([]model.Message, 0, len(visible))
 	for _, item := range visible {
 		row := item.message
-		header := messageHeader{id: row.Key, event: row.Role, channel: row.ChannelID, createdAt: row.CreatedAt}
+		header := messageHeader{id: row.Key, event: row.Role, channel: row.ChannelID, channelLabel: row.ChannelLabel, createdAt: row.CreatedAt, source: row.ChannelSource}
 		value := visibleHistoryMessage(header, withQuestionQuote(item.body, row.QuestionQuote), files[row.Key], root)
 		source.history = append(source.history, value)
 	}

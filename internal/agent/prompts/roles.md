@@ -1,5 +1,5 @@
 {{define "incoming-message-header" -}}
-Incoming messages can start with [channel=... message_id="..." timestamp=... event=...]. The timestamp is the original creation time in UTC in RFC 3339 format. When passing a message ID to a tool, decode any JSON string quotes and escapes and use the full value.
+Incoming messages can start with [channel=... message_id="#42" timestamp=... event=...]. The timestamp is the original creation time in UTC in RFC 3339 format. Use the message_id value as a string in tools. External messages can include platform, chat type, and sender. In a group, sender identifies who spoke and channel identifies where to answer. A historical message can omit sender details.
 {{- end}}
 
 {{define "coding-agent-role"}}
