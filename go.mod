@@ -2,7 +2,7 @@ module clara-cloud
 
 go 1.27.0
 
-replace clara-code => forgejo.gulugulu.moe/gulugulu/clara-code v0.0.0-20261121105832-05491199831a
+replace clara-code => forgejo.gulugulu.moe/gulugulu/clara-code v0.0.0-20261126054403-82af446ed2ac
 
 replace gluglog => forgejo.gulugulu.moe/gulugulu/gluglog v0.0.0-20260624214356-97999f529a76
 
