@@ -3,8 +3,10 @@ import { Send, MessageCircle, MessagesSquare } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
 import { api } from './api'
 import { errorMessage, isFormError } from './errors'
+import { PanelStatus, usePanel } from './panels'
 import { usePersonalAgentName } from './personal-agent-name'
 import type { Channel, ChannelBot, CreateChannelPairingResponse } from './rpc/clara/v1/integrations_pb'
+import { SettingRow, SettingsGroup } from './settings-components'
 
 type Report = (error:unknown) => void
 
@@ -131,19 +133,35 @@ function ChannelPairing({platform, bot, loading, onPaired}: {
 }
 
 export function VoiceSettings({report}: {report:Report}) {
-  const [voices, setVoices] = useState<string[]>([])
-  const [voice, setVoice] = useState('')
+  const id = useId()
+  const panel = usePanel(signal => api.getSpeech({}, {signal}))
+  const [voice, setVoice] = useState<string>()
+  const [saving, setSaving] = useState(false)
+  const speech = panel.data
 
-  useEffect(() => {
-    void api.getSpeech({}).then(value => {setVoices(value.voices);setVoice(value.selected)}).catch(report)
-  }, [report])
+  async function changeVoice(selected: string) {
+    setSaving(true)
+    try {
+      await api.setSpeech({voice: selected})
+      setVoice(selected)
+    } catch (reason) {
+      report(reason)
+    } finally {
+      setSaving(false)
+    }
+  }
 
-  return voices.length ? <div className="setting-group">
-    <label className="setting-row">默认语音<select value={voice} onChange={event => {
-      const selected = event.target.value
-      void api.setSpeech({voice:selected}).then(() => setVoice(selected)).catch(report)
-    }}>{voices.map(item => <option key={item}>{item}</option>)}</select></label>
-  </div> : <p className="subtle">部署尚未配置语音服务。</p>
+  return <>
+    <PanelStatus {...panel} />
+    {speech && <SettingsGroup>
+      {speech.voices.length ? <SettingRow label="默认语音" controlId={id}>
+        <select id={id} value={voice ?? speech.selected} disabled={saving}
+          onChange={event => void changeVoice(event.target.value)}>
+          {speech.voices.map(item => <option key={item}>{item}</option>)}
+        </select>
+      </SettingRow> : <SettingRow label="语音服务"><span className="subtle">未配置</span></SettingRow>}
+    </SettingsGroup>}
+  </>
 }
 
 export function ChannelBindings({report,initialPlatform,onChannelsChange}: {

@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useRef, useState, type AriaAttributes, type ComponentType, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type AriaAttributes, type ComponentType, type FormEvent, type ReactNode } from 'react'
 import { Dialog } from './workspace'
 import { useErrorReporter } from './error-provider'
 import { errorMessage, isFormError } from './errors'
-import { SearchIcon, SettingsSliderIcon } from './openai-icons'
+import { DotsIcon, SearchIcon, SettingsSliderIcon } from './openai-icons'
+import { SidebarMenu, type SidebarMenuItem } from './sidebar-menu'
+import './settings-list.css'
 
 type NavigationIcon = ComponentType<Pick<AriaAttributes, 'aria-hidden'>>
 
@@ -69,17 +71,44 @@ export function PanelStatus({busy,error,refresh}: {busy:boolean;error:string;ref
   </>
 }
 
-export function DataTable({columns,rows,empty='没有符合条件的记录',nowrap=false}: {
-  columns:string[];rows:{id:string;cells:ReactNode[]}[];empty?:string;nowrap?:boolean
+export function DataTable({columns, rows, empty = '没有符合条件的记录', nowrap = false, variant, label = '数据列表'}: {
+  columns: string[]; rows: {id: string; cells: ReactNode[]}[]; empty?: string; nowrap?: boolean
+  variant?: 'workspace'; label?: string
 }) {
-  if (!rows.length) return <div className="panel-empty subtle">{empty}</div>
-  return <div className={nowrap?'panel-table panel-table-nowrap':'panel-table panel-table-cards'}>
-    <div className="panel-table-scroll" tabIndex={0} role="region" aria-label="数据列表">
-      <table><thead><tr>{columns.map(column=><th key={column} scope="col">{column}</th>)}</tr></thead>
-        <tbody>{rows.map(row=><tr key={row.id}>{row.cells.map((cell,index)=><td key={index} data-column={columns[index]}>{cell}</td>)}</tr>)}</tbody>
+  const workspace = variant === 'workspace'
+  if (!rows.length) return <div className={workspace ? 'panel-empty workspace-table-empty subtle' : 'panel-empty subtle'}>{empty}</div>
+  const classes = ['panel-table', nowrap ? 'panel-table-nowrap' : 'panel-table-cards', workspace && 'workspace-table']
+  return <div className={classes.filter(Boolean).join(' ')}>
+    <div className="panel-table-scroll" tabIndex={0} role="region" aria-label={label}>
+      <table role={workspace ? 'table' : undefined}>
+        <thead role={workspace ? 'rowgroup' : undefined}><tr role={workspace ? 'row' : undefined}>
+          {columns.map(column => <th key={column} scope="col" role={workspace ? 'columnheader' : undefined}>{column}</th>)}
+        </tr></thead>
+        <tbody role={workspace ? 'rowgroup' : undefined}>{rows.map(row => <tr key={row.id} role={workspace ? 'row' : undefined}>
+          {row.cells.map((cell, index) => <td key={index} data-column={columns[index]} role={workspace ? 'cell' : undefined}>{cell}</td>)}
+        </tr>)}</tbody>
       </table>
     </div>
   </div>
+}
+
+export function RowActions({label, items}: {label: string; items: SidebarMenuItem[]}) {
+  const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null)
+  const actions = items.map(item => item.items ? item : {...item, action: () => {
+    anchor?.focus({preventScroll: true})
+    setAnchor(null)
+    item.action()
+  }})
+  return <>
+    <button type="button" className="icon workspace-row-actions" aria-label={label} aria-haspopup="menu" aria-expanded={!!anchor}
+      onClick={event => setAnchor(anchor ? null : event.currentTarget)} onKeyDown={event => {
+        if (event.key !== 'ArrowDown' || anchor) return
+        event.preventDefault()
+        setAnchor(event.currentTarget)
+      }}><DotsIcon aria-hidden="true" /></button>
+    {anchor && <SidebarMenu anchor={anchor} label={label} items={actions} close={() => setAnchor(null)}
+      align="end" compact className="workspace-row-menu" clipWithin=".panel-table-scroll" />}
+  </>
 }
 
 export function TextPreview({value, bounded = false}: {value: string; bounded?: boolean}) {
@@ -88,12 +117,14 @@ export function TextPreview({value, bounded = false}: {value: string; bounded?: 
   </div>
 }
 
-export function Pager({previous,next}: {previous?:()=>void;next?:()=>void}) {
+export function Pager({previous,next,variant}: {previous?:()=>void;next?:()=>void;variant?:'workspace'}) {
   if (!previous && !next) return null
-  return <div className="panel-actions">
-    <button className="chip" disabled={!previous} onClick={previous}>上一页</button>
-    <button className="chip" disabled={!next} onClick={next}>下一页</button>
-  </div>
+  const buttons = <>
+    <button type="button" className="chip" disabled={!previous} onClick={previous}>上一页</button>
+    <button type="button" className="chip" disabled={!next} onClick={next}>下一页</button>
+  </>
+  return variant === 'workspace' ? <nav className="panel-actions workspace-pager" aria-label="列表分页">{buttons}</nav> :
+    <div className="panel-actions">{buttons}</div>
 }
 
 export function usePagination<T>(first:T) {
@@ -106,9 +137,25 @@ export function usePagination<T>(first:T) {
   }
 }
 
-export function Filters({children, apply}: {children:ReactNode;apply:(data:FormData)=>void}) {
-  return <form className="panel-filters" onSubmit={event=>{event.preventDefault();apply(new FormData(event.currentTarget))}}>
-    {children}<button type="submit" className="chip"><SettingsSliderIcon />筛选</button>
+export function Filters({children, apply, advanced, variant}: {
+  children: ReactNode; apply: (data: FormData) => void; advanced?: ReactNode; variant?: 'workspace'
+}) {
+  const [expanded, setExpanded] = useState(false)
+  const advancedId = useId()
+  return <form className={variant === 'workspace' ? 'panel-filters workspace-filters' : 'panel-filters'}
+    aria-label={variant === 'workspace' ? '筛选记录' : undefined}
+    onSubmit={event => {event.preventDefault(); apply(new FormData(event.currentTarget))}}>
+    {variant === 'workspace' ? <>
+      <div className="workspace-filter-main">
+        <div className="workspace-filter-fields">{children}</div>
+        <div className="workspace-filter-actions">
+          {advanced && <button type="button" className="chip" aria-expanded={expanded} aria-controls={advancedId}
+            onClick={() => setExpanded(!expanded)}><SettingsSliderIcon aria-hidden="true" />更多筛选</button>}
+          <button type="submit" className="chip">筛选</button>
+        </div>
+      </div>
+      {advanced && <div className="workspace-filter-fields workspace-filter-extra" id={advancedId} hidden={!expanded}>{advanced}</div>}
+    </> : <>{children}<button type="submit" className="chip"><SettingsSliderIcon />筛选</button></>}
   </form>
 }
 

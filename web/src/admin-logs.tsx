@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { api } from './api'
+import { AdminRefreshButton, type AdminHeading } from './admin-components'
+import { ConfirmAction } from './dialog'
 import { useErrorReporter } from './error-provider'
 import type { AccountReference, AuditEntry, LogFilter, RequestLog } from './rpc/clara/v1/observability_pb'
 import { DataTable, dateLabel, EditDialog, field, Filters, Pager, PanelStatus, TimeRange, timeValue, usePagination, usePanel } from './panels'
@@ -12,11 +14,18 @@ import { Switch } from './form-controls'
 import { DownloadIcon, SettingsIcon, TrashIcon } from './openai-icons'
 import { ByteSizeInput } from './admin-settings-inputs'
 import { byteSizeSetting } from './admin-settings-values'
+import { SettingsGroup, StatusLabel } from './settings-components'
 
 const maxRequestBodyLimit = 2147483647n
 
 type Filter = Omit<LogFilter,'$typeName'>
 const initialFilter:Filter={from:0n,until:0n,account:'',model:'',state:'',actor:'',action:''}
+const streamLabels = {
+  connecting: '正在连接',
+  live: '实时更新',
+  reconnecting: '正在重新连接…',
+  denied: '实时连接权限已失效',
+} as const
 
 async function exportLog(name:string,stream:AsyncIterable<{jsonl:Uint8Array}>) {
   const chunks:ArrayBuffer[]=[]
@@ -53,21 +62,23 @@ function Retention({kind,close,refresh}: {kind:'requests'|'audit';close:()=>void
     }:{auditDays:Number(field(form,'days'))})
     await refresh()
   }}>
-    <label>保留天数<input type="number" name="days" min="1" max="3650" required defaultValue={kind==='requests'?data.requestDays:data.auditDays} /></label>
-    {kind==='requests' && <label>最多保留已结束请求<input type="number" name="count" min="1" max="1000000" required defaultValue={data.requestCount} /></label>}
-    {kind==='requests' && <>
+    <SettingsGroup className="admin-form-group">
+      <label>保留天数<input type="number" name="days" min="1" max="3650" required defaultValue={kind==='requests'?data.requestDays:data.auditDays} /></label>
+      {kind==='requests' && <label>最多保留已结束请求<input type="number" name="count" min="1" max="1000000" required defaultValue={data.requestCount} /></label>}
+    </SettingsGroup>
+    {kind==='requests' && <SettingsGroup className="admin-form-group" title="请求与响应正文" headingLevel="h3">
       <Switch label="记录请求与响应正文" name="recordBodies" defaultChecked={data.recordBodies} />
       <div className="setting-measurement-field">
         <span>单侧正文上限</span>
         <ByteSizeInput name="bodyLimit" label="单侧正文上限" value={data.bodyLimitBytes} minimum={1n} maximum={maxRequestBodyLimit} />
       </div>
       <small className="subtle">正文设置对新请求生效。超过上限时舍弃该侧正文。</small>
-    </>}
+    </SettingsGroup>}
     <p className="subtle">保存后，超过保留上限的记录会被清除。</p>
   </EditDialog>
 }
 
-export function Requests() {
+export function Requests({heading}: {heading: AdminHeading}) {
   const {filter,page,key,apply}=useLogFilters()
   const [calendarEnd,setCalendarEnd]=useState('')
   const timezone=Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC'
@@ -78,7 +89,7 @@ export function Requests() {
   const [account,setAccount]=useState<AccountReference>()
   const [speeds,setSpeeds]=useState(new Map<bigint,number>())
   const [exporting,setExporting]=useState(false)
-  const [streamState,setStreamState]=useState('正在连接')
+  const [streamState,setStreamState]=useState<keyof typeof streamLabels>('connecting')
   const snapshot=useRef(panel.data)
   snapshot.current=panel.data
   const ready=panel.data!==undefined
@@ -100,7 +111,7 @@ export function Requests() {
       while(!controller.signal.aborted) {
         try {
           for await (const event of api.watchRequestLogs({after:cursor},{signal:controller.signal})) {
-            setStreamState('实时更新')
+            setStreamState('live')
             retryDelay=500
             cursor=event.cursor
             if (event.reset) {
@@ -120,13 +131,13 @@ export function Requests() {
           setSpeeds(new Map())
           const code=ConnectError.from(reason).code
           if(code===Code.Unauthenticated || code===Code.PermissionDenied) {
-            setStreamState('实时连接权限已失效')
+            setStreamState('denied')
             break
           }
         }
         if (controller.signal.aborted) break
         setSpeeds(new Map())
-        setStreamState('正在重新连接…')
+        setStreamState('reconnecting')
         await new Promise<void>(resolve=>{retryTimer=window.setTimeout(resolve,retryDelay)})
         retryDelay=Math.min(retryDelay*2,8000)
       }
@@ -145,14 +156,15 @@ export function Requests() {
   const detail=selection&&(selection.finishedAt?selection:data?.running.find(item=>item.sequence===selection.sequence)
     ?? data?.entries.find(item=>item.sequence===selection.sequence) ?? selection)
   return <>
-    <div className="panel-actions">
-      <button className="chip" onClick={()=>setRetention(true)}><SettingsIcon />保留策略</button>
-      <button className="chip" disabled={!rangeValid} onClick={()=>setExporting(true)}><DownloadIcon />导出 JSONL</button>
-      <button className="chip danger" disabled={!rangeValid} onClick={()=>setClear(true)}><TrashIcon />清除时间段</button>
-      <span role="status" className="subtle">{streamState}</span>
-    </div>
-    <Filters apply={form=>{setCalendarEnd('');apply(form)}}><TimeRange endLabel="结束时间（不含，导出或清除时必填）" />
+    {heading(<>
+      <button type="button" className="chip" onClick={()=>setRetention(true)}><SettingsIcon aria-hidden="true" />保留策略</button>
+      <button type="button" className="chip" disabled={!rangeValid} onClick={()=>setExporting(true)}><DownloadIcon aria-hidden="true" />导出 JSONL</button>
+      <button type="button" className="chip danger" disabled={!rangeValid} onClick={()=>setClear(true)}><TrashIcon aria-hidden="true" />清除时间段</button>
+    </>)}
+    <Filters variant="workspace" advanced={<>
       <label>账号 ID<input name="account" /></label><label>模型 ID<input name="model" /></label>
+    </>} apply={form=>{setCalendarEnd('');apply(form)}}>
+      <TimeRange endLabel="结束时间（不含，导出或清除时必填）" />
       <label>状态<select name="state"><option value="">全部</option>{Object.entries(requestStates).filter(([id])=>id!=='running').map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>
     </Filters>
     <PanelStatus {...panel} />
@@ -164,11 +176,15 @@ export function Requests() {
       <Heatmap days={stats.days} from={filter.from} until={filter.until} end={calendarEnd} change={setCalendarEnd} />
     </>}
     {data && <>
-      <h2>进行中 <small>{data.running.length}</small></h2>
-      <RequestTable entries={data.running} details={setDetail} account={setAccount} speeds={speeds} empty="暂无进行中的请求" />
-      <h2>历史请求</h2>
-      <RequestTable entries={data.entries} details={setDetail} account={setAccount} speeds={speeds} />
-      <Pager previous={page.previous} next={data.nextBefore?()=>page.next(data.nextBefore):undefined} />
+      <SettingsGroup title={`进行中（${data.running.length}）`} actions={<span role="status">
+        <StatusLabel tone={streamState === 'live' ? 'success' : streamState === 'denied' ? 'danger' : 'neutral'}>{streamLabels[streamState]}</StatusLabel>
+      </span>}>
+        <RequestTable label="进行中的请求列表" entries={data.running} details={setDetail} account={setAccount} speeds={speeds} empty="暂无进行中的请求" />
+      </SettingsGroup>
+      <SettingsGroup title="历史请求">
+        <RequestTable label="历史请求列表" entries={data.entries} details={setDetail} account={setAccount} speeds={speeds} />
+        <Pager variant="workspace" previous={page.previous} next={data.nextBefore?()=>page.next(data.nextBefore):undefined} />
+      </SettingsGroup>
     </>}
     {detail && <RequestDetail entry={detail} account={setAccount} close={()=>setDetail(undefined)} />}
     {account && <AccountInfo account={account} close={()=>setAccount(undefined)} />}
@@ -182,16 +198,20 @@ export function Requests() {
       <p>{filter.from?dateLabel(filter.from):'最早记录'} 至 {dateLabel(filter.until)}（不含）</p>
       <Switch label="包含请求和响应正文" name="includeBodies" />
     </EditDialog>}
-    {clear && <EditDialog title="清除指定时间段" close={()=>setClear(false)} submit="确认清除" save={async()=>{
-      await api.clearRequestLogs({from:filter.from,until:filter.until})
-      page.reset()
-      await panel.refresh()
-    }}><p>永久清除 {filter.from?dateLabel(filter.from):'最早记录'} 至 {dateLabel(filter.until)} 之间的已结束请求？</p></EditDialog>}
+    {clear && <ConfirmAction close={() => setClear(false)} action={{
+      title: '清除指定时间段', label: '清除日志', danger: true,
+      description: <p>永久清除 {filter.from ? dateLabel(filter.from) : '最早记录'} 至 {dateLabel(filter.until)} 之间的已结束请求？</p>,
+      run: async () => {
+        await api.clearRequestLogs({from: filter.from, until: filter.until})
+        page.reset()
+        await panel.refresh()
+      },
+    }} />}
     {retention && <Retention kind="requests" close={()=>setRetention(false)} refresh={panel.refresh} />}
   </>
 }
 
-export function Audit() {
+export function Audit({heading}: {heading: AdminHeading}) {
   const {filter,page,key,apply}=useLogFilters()
   const panel=usePanel(signal=>api.listAudit({filter,before:page.cursor},{signal}),key)
   const [detail,setDetail]=useState<AuditEntry>()
@@ -200,27 +220,41 @@ export function Audit() {
   const [exporting,setExporting]=useState(false)
   const report = useErrorReporter()
   return <>
-    <div className="panel-actions"><button className="chip" onClick={()=>setRetention(true)}><SettingsIcon />保留策略</button>
-      <button className="chip" disabled={filter.until<=filter.from||exporting} onClick={()=>{
+    {heading(<>
+      <AdminRefreshButton refresh={() => void panel.refresh()} />
+      <button type="button" className="chip" onClick={()=>setRetention(true)}><SettingsIcon aria-hidden="true" />保留策略</button>
+      <button type="button" className="chip" disabled={filter.until<=filter.from||exporting} onClick={()=>{
         setExporting(true)
         void exportLog('audit',api.exportAudit({filter})).catch(report).finally(()=>setExporting(false))
-      }}><DownloadIcon />{exporting?'正在导出…':'导出 JSONL'}</button><button className="chip" onClick={()=>void panel.refresh()}>刷新</button></div>
-    <Filters apply={apply}><TimeRange endLabel="结束时间（不含，导出时必填）" /><label>操作人 ID<input name="actor" /></label>
-      <label>动作<input name="action" placeholder="例如 account.update" /></label></Filters>
+      }}><DownloadIcon aria-hidden="true" />{exporting?'正在导出…':'导出 JSONL'}</button>
+    </>)}
+    <Filters variant="workspace" advanced={<label>操作人 ID<input name="actor" /></label>} apply={apply}>
+      <TimeRange endLabel="结束时间（不含，导出时必填）" />
+      <label>动作<input name="action" placeholder="例如 account.update" /></label>
+    </Filters>
     <PanelStatus {...panel} />
-    {panel.data && <DataTable columns={['时间','动作','操作人','目标','结果','操作']} rows={panel.data.entries.map(item=>({
-      id:String(item.sequence),cells:[dateLabel(item.createdAt),item.action,<span><AccountLink account={item.actorAccount} fallback={item.actor} open={setAccount} />
-        {item.actor!==item.identity&&<small>以 <AccountLink account={item.identityAccount} fallback={item.identity} open={setAccount} /> 身份</small>}</span>,
-        <AccountLink account={item.targetAccount} fallback={item.target} open={setAccount} />,item.result==='succeeded'?'成功':item.result,<button className="chip" onClick={()=>setDetail(item)}>详情</button>],
-    }))} />}
-    <Pager previous={page.previous} next={panel.data?.nextBefore?()=>page.next(panel.data!.nextBefore):undefined} />
-    {detail && <Dialog title="审计详情" close={()=>setDetail(undefined)}><div className="work-form">
-      <p>{detail.action} · {dateLabel(detail.createdAt)}</p>
-      <dl className="log-fields">
-        <dt>原始发起人</dt><dd><AccountLink account={detail.actorAccount} fallback={detail.actor} open={setAccount} /></dd>
-        <dt>操作身份</dt><dd><AccountLink account={detail.identityAccount} fallback={detail.identity} open={setAccount} /></dd>
-        <dt>目标</dt><dd><AccountLink account={detail.targetAccount} fallback={detail.target} open={setAccount} /></dd>
-      </dl>
+    {panel.data && <DataTable variant="workspace" label="审计记录列表" columns={['时间','动作','操作人','目标','结果','操作']}
+      rows={panel.data.entries.map(item => ({id: String(item.sequence), cells: [
+        dateLabel(item.createdAt),
+        item.action,
+        <span><AccountLink account={item.actorAccount} fallback={item.actor} open={setAccount} />
+          {item.actor !== item.identity && <small>以 <AccountLink account={item.identityAccount} fallback={item.identity} open={setAccount} /> 身份</small>}
+        </span>,
+        <AccountLink account={item.targetAccount} fallback={item.target} open={setAccount} />,
+        <StatusLabel tone={item.result === 'succeeded' ? 'success' : 'neutral'}>{item.result === 'succeeded' ? '成功' : item.result}</StatusLabel>,
+        <button type="button" className="workspace-row-detail" onClick={() => setDetail(item)}>查看详情</button>,
+      ]}))} />}
+    <Pager variant="workspace" previous={page.previous} next={panel.data?.nextBefore?()=>page.next(panel.data!.nextBefore):undefined} />
+    {detail && <Dialog title="审计详情" close={()=>setDetail(undefined)}><div className="work-form admin-detail">
+      <SettingsGroup title="操作信息" headingLevel="h3">
+        <dl className="log-fields">
+          <dt>动作</dt><dd>{detail.action}</dd>
+          <dt>时间</dt><dd>{dateLabel(detail.createdAt)}</dd>
+          <dt>原始发起人</dt><dd><AccountLink account={detail.actorAccount} fallback={detail.actor} open={setAccount} /></dd>
+          <dt>操作身份</dt><dd><AccountLink account={detail.identityAccount} fallback={detail.identity} open={setAccount} /></dd>
+          <dt>目标</dt><dd><AccountLink account={detail.targetAccount} fallback={detail.target} open={setAccount} /></dd>
+        </dl>
+      </SettingsGroup>
       <Diff before={detail.beforeJson} after={detail.afterJson} />
       <JsonPreview title="变更前" value={detail.beforeJson} /><JsonPreview title="变更后" value={detail.afterJson} />
       <JsonPreview title="操作详情" value={detail.detailsJson} />
@@ -234,7 +268,7 @@ function Diff({before,after}: {before:string;after:string}) {
   const left:Record<string,unknown>=before?JSON.parse(before):{}
   const right:Record<string,unknown>=after?JSON.parse(after):{}
   const changes=[...new Set([...Object.keys(left),...Object.keys(right)])].filter(key=>JSON.stringify(left[key])!==JSON.stringify(right[key]))
-  return changes.length>0 && <div><h3>字段差异</h3><DataTable columns={['字段','变更前','变更后']} rows={changes.map(key=>({
+  return changes.length>0 && <SettingsGroup title="字段差异" headingLevel="h3"><DataTable variant="workspace" label="字段差异列表" columns={['字段','变更前','变更后']} rows={changes.map(key=>({
     id:key,cells:[key,JSON.stringify(left[key])??'—',JSON.stringify(right[key])??'—'],
-  }))} /></div>
+  }))} /></SettingsGroup>
 }

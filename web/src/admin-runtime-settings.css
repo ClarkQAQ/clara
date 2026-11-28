@@ -1,30 +1,27 @@
-.settings-content:has(> .admin-runtime-settings) {
+.settings-content.admin-runtime-content {
   padding-bottom: 0;
-}
-
-.admin-runtime-settings {
-  max-width: 760px;
-}
-
-.admin-runtime-settings h2 {
-  margin: 0 0 12px;
 }
 
 .runtime-groups {
   display: grid;
-  gap: 32px;
+  gap: 24px;
   min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
 }
 
-.runtime-setting-field {
-  align-items: center;
+.runtime-groups > .settings-group + .settings-group {
+  margin-block-start: 0;
 }
 
-.runtime-setting-field > :is(input, select, .rounded-textarea, .setting-measurement) {
+.runtime-setting-field > .settings-row-controls {
   width: min(50%, 280px);
+}
+
+.runtime-setting-field > .settings-row-controls > :is(input, select, .rounded-textarea, .setting-measurement) {
+  width: 100%;
+  min-width: 0;
   max-width: none;
 }
 
@@ -53,6 +50,7 @@
   position: sticky;
   bottom: 0;
   z-index: 1;
+  margin-top: 16px;
   padding-block: 8px max(8px, env(safe-area-inset-bottom));
   border-top: 1px solid var(--line);
   background: var(--base);
@@ -100,6 +98,10 @@
 .billing-tier,
 .billing-add-tier {
   padding: 12px 0;
+}
+
+.billing-tiers > .settings-row:first-child {
+  border-bottom: 1px solid var(--line);
 }
 
 .billing-tier {
@@ -163,5 +165,23 @@
   :is(.billing-tier-summary, .billing-window) > .icon {
     grid-column: 2;
     grid-row: 1;
+  }
+}
+
+@media (max-width: 520px) {
+  .settings-content .runtime-setting-field {
+    flex-wrap: wrap;
+  }
+
+  .settings-content .runtime-setting-field > :is(.settings-row-text, .settings-row-controls) {
+    flex-basis: 100%;
+  }
+
+  .runtime-actions {
+    flex-wrap: wrap;
+  }
+
+  .runtime-feedback:not(:empty) {
+    flex-basis: 100%;
   }
 }

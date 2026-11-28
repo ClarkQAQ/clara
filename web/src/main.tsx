@@ -22,6 +22,7 @@ import { AccountSettings, browserToken } from './account'
 import { AccountUsage, UsagePopover } from './account-usage'
 import { assertPasskey, passkeyError, readSecurityReturn, supportsPasskeys, type SecurityReturn } from './account-security-auth'
 import { NavList, NavSearch } from './panels'
+import { PageHeading, SettingRow, SettingsGroup } from './settings-components'
 import { adminNav, adminPath, adminSection, pendingAdminLogin, rememberedAdminSection, type AdminSection } from './admin-route'
 import { appPages, canonicalPagePath } from './app-routes'
 import { ChannelBindings, VoiceSettings, channelPlatforms } from './integrations'
@@ -959,12 +960,7 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
         <CalendarPage key={calendarSection} date={calendarDate} select={setCalendarDate} setToday={setCalendarToday} view={calendarView}
           setView={setCalendarView} section={calendarSection} />
       </Suspense>}
-      {page === 'archive' && <section className="page-content settings-content"><h1 tabIndex={-1}>已归档的聊天</h1>
-        {conversations.filter(item => item.archived).map(item => <div className="setting-row" key={item.id}>
-          <button className="plain" onClick={() => choose('chat', item.id)}>{item.title}</button>
-          <button className="chip" disabled={item.locked} onClick={() => void api.updateConversation({id:item.id,archived:false}).catch(report)}>恢复</button>
-        </div>)}
-      </section>}
+      {page === 'archive' && <ArchivedChats conversations={conversations} open={id => choose('chat', id)} report={report} />}
       <KnowledgeChatWindow accountId={account.id} dock={dock} visible={page === 'chat' || dock} target={knowledgeTarget}
         conversation={current} chats={dockChats} expanded={dockExpanded} expand={setDockExpanded}
         create={newDockChat} select={selectDockChat} openFull={openDockFull}>{current ?
@@ -2761,7 +2757,7 @@ function SettingsPage({ report, section, openFiles, account, updateAccount, revo
     if (section === 'account' && securityReturn) heading.current?.focus({preventScroll: true})
   }, [section, securityReturn])
   return <section className={'page-content settings-content' + (section === 'account' ? ' account-settings-content' : '')}>
-    <h1 ref={heading} tabIndex={-1}>{settingsSections.find(item=>item[0]===section)?.[1]}</h1>
+    <PageHeading title={settingsSections.find(item => item[0] === section)?.[1] ?? '设置'} headingRef={heading} />
     {section==='personalization' && <><GlobalInstructions /><ImportantMemory /></>}
     {section==='appearance' && <Appearance />}
     {section==='storage' && <Storage openFiles={openFiles} report={report} />}
@@ -2771,6 +2767,22 @@ function SettingsPage({ report, section, openFiles, account, updateAccount, revo
     {section==='voice' && <VoiceSettings report={report} />}
     {section==='account' && <AccountSettings account={account} updateAccount={updateAccount} revokeCurrent={revokeCurrent}
       securityReturn={securityReturn} consumeSecurityReturn={consumeSecurityReturn} report={report} />}
+  </section>
+}
+
+function ArchivedChats({conversations, open, report}: {
+  conversations: readonly Conversation[]; open: (id: string) => void; report: ErrorHandler
+}) {
+  const archived = conversations.filter(item => item.archived)
+  return <section className="page-content settings-content">
+    <PageHeading title="已归档的聊天" />
+    <SettingsGroup>
+      {archived.length ? archived.map(item => <SettingRow key={item.id}
+        label={<button type="button" className="settings-archive-title" onClick={() => open(item.id)}>{item.title}</button>}>
+        <button type="button" className="chip" disabled={item.locked} aria-label={`恢复 ${item.title}`}
+          onClick={() => void api.updateConversation({id: item.id, archived: false}).catch(report)}>恢复</button>
+      </SettingRow>) : <p className="settings-archive-empty subtle">暂无已归档的聊天</p>}
+    </SettingsGroup>
   </section>
 }
 

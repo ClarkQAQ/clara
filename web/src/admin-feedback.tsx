@@ -1,30 +1,36 @@
 import { useEffect, useRef, useState } from 'react'
 import { storedErrorMessage } from './errors'
 import { AccountInfo, AccountLink } from './admin-account-ref'
+import { AdminRefreshButton, type AdminHeading } from './admin-components'
 import { api } from './api'
 import { useErrorReporter } from './error-provider'
 import { DataTable, dateLabel, field, Filters, Pager, PanelStatus, TextPreview, TimeRange, timeValue, usePagination, usePanel } from './panels'
 import { MessageFeedback } from './rpc/clara/v1/conversations_pb'
 import type { FeedbackSnapshotItem, FeedbackSnapshotMessage, ListAdminMessageFeedbackRequest } from './rpc/clara/v1/feedback_pb'
 import type { AccountReference } from './rpc/clara/v1/observability_pb'
+import { SettingsGroup, StatusLabel } from './settings-components'
 import { Dialog } from './workspace'
 import './admin-feedback.css'
 
 const feedbackStates = [
-  [MessageFeedback.POSITIVE, '回复优秀'],
-  [MessageFeedback.NEGATIVE, '回复不佳'],
-  [MessageFeedback.EXECUTION_ERROR, '执行错误'],
-  [MessageFeedback.UNSPECIFIED, '已撤回'],
+  {value: MessageFeedback.POSITIVE, label: '回复优秀', tone: 'success'},
+  {value: MessageFeedback.NEGATIVE, label: '回复不佳', tone: 'warning'},
+  {value: MessageFeedback.EXECUTION_ERROR, label: '执行错误', tone: 'danger'},
+  {value: MessageFeedback.UNSPECIFIED, label: '已撤回', tone: 'neutral'},
 ] as const
 
-const feedbackLabels = new Map<MessageFeedback, string>(feedbackStates)
 const roles: Record<string, string> = {
   user: '用户', assistant: '助手', automation: '自动化', attachment: '附件', channel: '外部渠道', clara: '个人 Agent 委派',
 }
 const toolStatuses: Record<string, string> = { running: '运行中', completed: '已完成', failed: '失败' }
 type FeedbackFilter = Pick<ListAdminMessageFeedbackRequest, 'accountId' | 'status' | 'from' | 'until'>
 
-export function AdminFeedback() {
+function FeedbackStatus({value}: {value: MessageFeedback}) {
+  const status = feedbackStates.find(item => item.value === value)
+  return <StatusLabel tone={status?.tone}>{status?.label ?? '—'}</StatusLabel>
+}
+
+export function AdminFeedback({heading}: {heading: AdminHeading}) {
   const [filter, setFilter] = useState<FeedbackFilter>({accountId: '', from: 0n, until: 0n})
   const [version, setVersion] = useState(0)
   const [selection, setSelection] = useState<{id: bigint; executionError: boolean}>()
@@ -37,7 +43,7 @@ export function AdminFeedback() {
     const status = field(form, 'status')
     setFilter({
       accountId: field(form, 'account'),
-      status: feedbackStates.find(([value]) => String(value) === status)?.[0],
+      status: feedbackStates.find(({value}) => String(value) === status)?.value,
       from: timeValue(form, 'from'),
       until: timeValue(form, 'until'),
     })
@@ -46,30 +52,30 @@ export function AdminFeedback() {
   }
 
   return <>
-    <div className="panel-actions"><button className="chip" onClick={() => void panel.refresh()}>刷新</button></div>
-    <Filters apply={apply}>
+    {heading(<AdminRefreshButton refresh={() => void panel.refresh()} />)}
+    <Filters variant="workspace" advanced={<TimeRange labelPrefix="最近变更" />} apply={apply}>
       <label>账号 ID<input name="account" /></label>
       <label>评价<select name="status">
         <option value="">全部</option>
-        {feedbackStates.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        {feedbackStates.map(({value, label}) => <option key={value} value={value}>{label}</option>)}
       </select></label>
-      <TimeRange labelPrefix="最近变更" />
     </Filters>
     <PanelStatus {...panel} />
-    {data && <DataTable empty="没有符合条件的评价" columns={['反馈时间', '账号', '评价', '对话', '最近变更', '操作']} rows={data.entries.map(entry => ({
+    {data && <DataTable variant="workspace" label="回复评价列表" empty="没有符合条件的评价"
+      columns={['反馈时间', '账号', '评价', '对话', '最近变更', '操作']} rows={data.entries.map(entry => ({
       id: String(entry.id),
       cells: [
         dateLabel(entry.createdAt),
         <AccountLink account={entry.account} open={setAccount} />,
-        feedbackLabels.get(entry.feedback),
+        <FeedbackStatus value={entry.feedback} />,
         entry.conversationTitle || entry.conversationId,
         dateLabel(entry.updatedAt),
-        <button className="chip" onClick={() => setSelection({id: entry.id, executionError: entry.feedback === MessageFeedback.EXECUTION_ERROR})}>
+        <button type="button" className="workspace-row-detail" onClick={() => setSelection({id: entry.id, executionError: entry.feedback === MessageFeedback.EXECUTION_ERROR})}>
           {entry.feedback === MessageFeedback.EXECUTION_ERROR ? '查看详情' : '查看快照'}
         </button>,
       ],
     }))} />}
-    <Pager previous={page.previous} next={data?.nextCursor ? () => page.next(data.nextCursor) : undefined} />
+    <Pager variant="workspace" previous={page.previous} next={data?.nextCursor ? () => page.next(data.nextCursor) : undefined} />
     {selection && <FeedbackDetail key={selection.id.toString()} {...selection} account={setAccount} close={() => setSelection(undefined)} />}
     {account && <AccountInfo account={account} close={() => setAccount(undefined)} />}
   </>
@@ -85,20 +91,21 @@ function FeedbackDetail({id, executionError, account, close}: {
 
   return <Dialog title={executionError ? '执行错误详情' : '对话快照'} className="feedback-detail" close={close}>
     <PanelStatus {...panel} />
-    {entry && data && <div className="work-form">
-      <dl className="log-fields">
-        <dt>账号</dt><dd><AccountLink account={entry.account} open={account} /></dd>
-        <dt>评价</dt><dd>{feedbackLabels.get(entry.feedback)}</dd>
-        <dt>反馈时间</dt><dd>{dateLabel(entry.createdAt)}</dd>
-        <dt>最近变更</dt><dd>{dateLabel(entry.updatedAt)}</dd>
-        {!executionError && <><dt>对话</dt><dd>{entry.conversationTitle || '未命名对话'}</dd></>}
-        <dt>对话 ID</dt><dd>{entry.conversationId}</dd>
-        {executionError ? <><dt>执行轮次 ID</dt><dd>{entry.turnId}</dd></> : <><dt>消息 ID</dt><dd>{entry.messageId}</dd></>}
-      </dl>
-      {executionError ? <section className="log-detail-section" aria-label="错误详情">
-        <h3>错误详情</h3>
+    {entry && data && <div className="work-form admin-detail">
+      <SettingsGroup title="评价信息" headingLevel="h3">
+        <dl className="log-fields">
+          <dt>账号</dt><dd><AccountLink account={entry.account} open={account} /></dd>
+          <dt>评价</dt><dd><FeedbackStatus value={entry.feedback} /></dd>
+          <dt>反馈时间</dt><dd>{dateLabel(entry.createdAt)}</dd>
+          <dt>最近变更</dt><dd>{dateLabel(entry.updatedAt)}</dd>
+          {!executionError && <><dt>对话</dt><dd>{entry.conversationTitle || '未命名对话'}</dd></>}
+          <dt>对话 ID</dt><dd>{entry.conversationId}</dd>
+          {executionError ? <><dt>执行轮次 ID</dt><dd>{entry.turnId}</dd></> : <><dt>消息 ID</dt><dd>{entry.messageId}</dd></>}
+        </dl>
+      </SettingsGroup>
+      {executionError ? <SettingsGroup title="错误详情" headingLevel="h3" className="log-detail-section">
         {failure ? <TextPreview value={failure} /> : <p className="subtle">未记录错误详情</p>}
-      </section> : <SnapshotItems id={id} target={entry.messageId} items={data.items} nextBefore={data.nextBefore} />}
+      </SettingsGroup> : <SnapshotItems id={id} target={entry.messageId} items={data.items} nextBefore={data.nextBefore} />}
     </div>}
   </Dialog>
 }
@@ -136,15 +143,14 @@ function SnapshotItems({id, target, items, nextBefore}: {
 
   return <>
     {selected?.content.case === 'message' && <SnapshotMessage message={selected.content.value} createdAt={selected.createdAt} selected />}
-    {(context.length > 0 || before > 0n) && <section className="log-detail-section" aria-label="此前对话">
-      <h3>此前对话</h3>
-      {before > 0n && <div className="panel-actions">
-        <button className="chip" disabled={busy} onClick={() => void loadOlder()}>{busy ? '正在读取…' : '加载更早记录'}</button>
-      </div>}
+    {(context.length > 0 || before > 0n) && <SettingsGroup title="此前对话" headingLevel="h3" className="log-detail-section"
+      actions={before > 0n && <button type="button" className="chip" disabled={busy} onClick={() => void loadOlder()}>
+        {busy ? '正在读取…' : '加载更早记录'}
+      </button>}>
       <ol className="feedback-snapshot" role="list">
         {context.map(item => <SnapshotItem key={item.position.toString()} item={item} />)}
       </ol>
-    </section>}
+    </SettingsGroup>}
   </>
 }
 

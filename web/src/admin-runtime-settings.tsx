@@ -1,5 +1,5 @@
 import { Code, ConnectError } from '@connectrpc/connect'
-import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useId, useRef, useState, type FormEvent } from 'react'
 import { api } from './api'
 import { BillingSettingsFields } from './admin-billing-settings'
 import { ConfirmAction } from './dialog'
@@ -7,6 +7,7 @@ import { DisplayError, errorMessage } from './errors'
 import { RoundedTextarea, Switch } from './form-controls'
 import { PlusIcon, TrashIcon } from './openai-icons'
 import { field, PanelStatus, usePanel } from './panels'
+import { SettingRow, SettingsGroup } from './settings-components'
 import type { RuntimeSettings, RuntimeSpeechSettings } from './rpc/clara/v1/runtime_settings_pb'
 import { ByteSizeInput, DurationInput } from './admin-settings-inputs'
 import { billingSettingsInput, byteSizeSetting, durationNanoseconds, durationSetting, settingInteger } from './admin-settings-values'
@@ -33,7 +34,7 @@ async function readSettings(signal?: AbortSignal) {
 export function AdminRuntimeSettings() {
   const panel = usePanel(readSettings)
   return <>
-    <PanelStatus {...panel} />
+    <PanelStatus busy={panel.busy} error={panel.error} refresh={() => void panel.refresh()} />
     {panel.data && <RuntimeEditor initial={panel.data} />}
   </>
 }
@@ -42,6 +43,7 @@ type Feedback = {message: string; error?: boolean}
 type RuntimePatch = ReturnType<typeof runtimePatch>
 
 function RuntimeEditor({initial}: {initial: Awaited<ReturnType<typeof readSettings>>}) {
+  const registrationId = useId()
   const [settings, setSettings] = useState(initial)
   const [reset, setReset] = useState(0)
   const [busy, setBusy] = useState<'save' | 'reload'>()
@@ -104,46 +106,41 @@ function RuntimeEditor({initial}: {initial: Awaited<ReturnType<typeof readSettin
   const {account, agent, storage, speech, billing} = settings
   return <form className="admin-runtime-settings" aria-label="运行设置" onSubmit={submit} onChange={edited}>
     <fieldset className="runtime-groups" key={reset} disabled={Boolean(busy)}>
-      <RuntimeSection title="账号">
-        <div className="setting-row runtime-setting-field">
-          <span>开放密码注册</span>
-          <Switch label="开放密码注册" visuallyHiddenLabel name="registration" defaultChecked={account.registration} />
-        </div>
-        <div className="setting-row runtime-setting-field">
-          <span>新会话有效期</span>
+      <SettingsGroup title="账号" variant="card">
+        <SettingRow label="开放密码注册" controlId={registrationId}>
+          <Switch id={registrationId} label="开放密码注册" visuallyHiddenLabel name="registration" defaultChecked={account.registration} />
+        </SettingRow>
+        <SettingRow label="新会话有效期" className="runtime-setting-field">
           <DurationInput name="sessionTtl" label="新会话有效期" value={account.sessionTtl} />
-        </div>
-      </RuntimeSection>
+        </SettingRow>
+      </SettingsGroup>
 
-      <RuntimeSection title="Agent 并发与配额">
+      <SettingsGroup title="Agent 并发与配额" variant="card">
         <IntegerSetting name="maxConcurrentTurns" label="部署并发轮数" value={agent.maxConcurrentTurns} positive />
         <IntegerSetting name="quotaConcurrentTurns" label="账号并发轮数" value={agent.quotaConcurrentTurns} unlimited />
         <IntegerSetting name="quotaTokensPerMonth" label="账号每月令牌配额" value={agent.quotaTokensPerMonth} unlimited />
-      </RuntimeSection>
+      </SettingsGroup>
 
-      <RuntimeSection title="订阅档位">
+      <SettingsGroup title="订阅档位" variant="card">
         <BillingSettingsFields settings={billing} edited={edited} />
-      </RuntimeSection>
+      </SettingsGroup>
 
-      <RuntimeSection title="文件与存储">
-        <div className="setting-row runtime-setting-field">
-          <span>单文件上限</span>
+      <SettingsGroup title="文件与存储" variant="card">
+        <SettingRow label="单文件上限" className="runtime-setting-field">
           <ByteSizeInput name="maxFileBytes" label="单文件上限" value={storage.maxFileBytes} minimum={1n} />
-        </div>
-        <div className="setting-row runtime-setting-field">
-          <span>账号存储配额<small>不限填 0</small></span>
+        </SettingRow>
+        <SettingRow label="账号存储配额" description="不限填 0" className="runtime-setting-field">
           <ByteSizeInput name="quotaStorageBytes" label="账号存储配额" value={storage.quotaStorageBytes} />
-        </div>
-        <div className="setting-row runtime-setting-field">
-          <span>回收站保留时长</span>
+        </SettingRow>
+        <SettingRow label="回收站保留时长" className="runtime-setting-field">
           <DurationInput name="trashRetention" label="回收站保留时长" value={storage.trashRetention} />
-        </div>
-      </RuntimeSection>
+        </SettingRow>
+      </SettingsGroup>
 
-      <RuntimeSection title="语音输出">
+      <SettingsGroup title="语音输出" variant="card">
         {!settings.speechConfigured && <p role="status" className="subtle runtime-speech-status">语音服务未配置</p>}
         <SpeechFields settings={speech} edited={edited} />
-      </RuntimeSection>
+      </SettingsGroup>
     </fieldset>
 
     <div className="runtime-actions">
@@ -167,22 +164,14 @@ function RuntimeEditor({initial}: {initial: Awaited<ReturnType<typeof readSettin
   </form>
 }
 
-function RuntimeSection({title, children}: {title: string; children: ReactNode}) {
-  const heading = useId()
-  return <section aria-labelledby={heading}>
-    <h2 id={heading}>{title}</h2>
-    <div className="setting-group">{children}</div>
-  </section>
-}
-
 function IntegerSetting({name, label, value, positive, signed, unlimited}: {
   name: string; label: string; value: bigint; positive?: boolean; signed?: boolean; unlimited?: boolean
 }) {
-  return <label className="setting-row runtime-setting-field">
-    <span>{label}{unlimited && <small>不限填 0</small>}</span>
-    <input name={name} type="number" inputMode={signed ? undefined : 'numeric'} step="1"
+  const id = useId()
+  return <SettingRow label={label} controlId={id} description={unlimited ? '不限填 0' : undefined} className="runtime-setting-field">
+    <input id={id} name={name} type="number" inputMode={signed ? undefined : 'numeric'} step="1"
       min={signed ? undefined : positive ? 1 : 0} required defaultValue={String(value)} />
-  </label>
+  </SettingRow>
 }
 
 function runtimePatch(form: FormData, currency: string) {
@@ -230,6 +219,7 @@ function speechValues(form: FormData) {
 }
 
 function SpeechFields({settings, edited}: {settings: RuntimeSpeechSettings; edited: () => void}) {
+  const id = useId()
   const [voices, setVoices] = useState(() => settings.voices.map((voice, key) => ({alias: voice.alias, id: voice.id, key})))
   const [defaultKey, setDefaultKey] = useState(() => voices.find(voice => voice.alias === settings.defaultVoice)?.key)
   const nextKey = useRef(voices.length)
@@ -259,26 +249,23 @@ function SpeechFields({settings, edited}: {settings: RuntimeSpeechSettings; edit
           }}><TrashIcon /></button>
       </div>)}
     </div>
-    {voices.length > 0 && <label className="setting-row runtime-setting-field">
-      <span>默认音色</span>
-      <select name="defaultVoice" value={defaultIndex} onChange={event => setDefaultKey(voices[Number(event.target.value)].key)}>
+    {voices.length > 0 && <SettingRow label="默认音色" controlId={`${id}-voice`} className="runtime-setting-field">
+      <select id={`${id}-voice`} name="defaultVoice" value={defaultIndex} onChange={event => setDefaultKey(voices[Number(event.target.value)].key)}>
         {voices.map((voice, index) => <option key={voice.key} value={index}>{voice.alias || `音色 ${index + 1}`}</option>)}
       </select>
-    </label>}
-    <label className="setting-row runtime-setting-field">
-      <span>朗读指令</span><RoundedTextarea name="instruction" rows={2} defaultValue={settings.instruction} />
-    </label>
-    <label className="setting-row runtime-setting-field">
-      <span>引导强度（CFG）</span><input name="cfgScale" type="number" step="any" min="0" required defaultValue={settings.cfgScale} />
-    </label>
+    </SettingRow>}
+    <SettingRow label="朗读指令" controlId={`${id}-instruction`} className="runtime-setting-field">
+      <RoundedTextarea id={`${id}-instruction`} name="instruction" rows={2} defaultValue={settings.instruction} />
+    </SettingRow>
+    <SettingRow label="引导强度（CFG）" controlId={`${id}-cfg`} className="runtime-setting-field">
+      <input id={`${id}-cfg`} name="cfgScale" type="number" step="any" min="0" required defaultValue={settings.cfgScale} />
+    </SettingRow>
     <IntegerSetting name="seed" label="采样种子" value={settings.seed} signed />
-    <div className="setting-row runtime-setting-field">
-      <span>请求超时</span>
+    <SettingRow label="请求超时" className="runtime-setting-field">
       <DurationInput name="requestTimeout" label="请求超时" value={settings.requestTimeout} />
-    </div>
-    <div className="setting-row runtime-setting-field">
-      <span>单段音频上限<small>不限填 0</small></span>
+    </SettingRow>
+    <SettingRow label="单段音频上限" description="不限填 0" className="runtime-setting-field">
       <ByteSizeInput name="maxAudioBytes" label="单段音频上限" value={settings.maxAudioBytes} />
-    </div>
+    </SettingRow>
   </>
 }

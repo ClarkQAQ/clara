@@ -5,6 +5,7 @@ import { Dialog } from './dialog'
 import { TooltipButton } from './tooltip'
 import { ChevronDownIcon, SettingsSliderIcon } from './openai-icons'
 import { modelReasoningLevels, type ModelChoice } from './reasoning'
+import { SettingRow, SettingsGroup } from './settings-components'
 import type { File as CloudFile } from './rpc/clara/v1/workspace_pb'
 import type { ListModelsResponse } from './rpc/clara/v1/models_pb'
 
@@ -185,9 +186,18 @@ export function Storage({ openFiles,report }: {openFiles:()=>void;report:Report}
   const [usage,setUsage]=useState<{storageBytes:bigint;storageQuota:bigint}>()
   useEffect(()=>{void api.getUsage({}).then(setUsage).catch(report)},[])
   return <div className="storage-content">
-    {usage && <><strong>已使用 {formatBytes(usage.storageBytes)}{usage.storageQuota ? '，共 '+formatBytes(usage.storageQuota) : ' · 无配额限制'}</strong>
-      {!!usage.storageQuota && <progress aria-label="存储使用率" value={Math.min(Number(usage.storageBytes),Number(usage.storageQuota))} max={Number(usage.storageQuota)} />}</>}
-    <h2>管理存储空间</h2>
-    <div className="setting-group"><button type="button" className="setting-row storage-link" onClick={openFiles}>文件<ChevronRight /></button></div>
+    <SettingsGroup title="存储用量">
+      <SettingRow label="已使用">
+        <span className="storage-amount">{usage ? formatBytes(usage.storageBytes) : '—'}</span>
+      </SettingRow>
+      <SettingRow label="存储配额">
+        <span className="storage-amount">{usage ? usage.storageQuota ? formatBytes(usage.storageQuota) : '不限' : '—'}</span>
+      </SettingRow>
+      {!!usage?.storageQuota && <progress aria-label="存储使用率"
+        value={Number(usage.storageBytes > usage.storageQuota ? usage.storageQuota : usage.storageBytes)} max={Number(usage.storageQuota)} />}
+      <SettingRow label="文件">
+        <button type="button" className="chip" aria-label="打开文件" onClick={openFiles}>打开</button>
+      </SettingRow>
+    </SettingsGroup>
   </div>
 }

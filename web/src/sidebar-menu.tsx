@@ -24,7 +24,7 @@ function fit(position: number, lower: number, upper: number) {
   return Math.max(lower, Math.min(position, upper))
 }
 
-export function SidebarMenu({ anchor, close, label, items, groups, compact, preferAbove, className }: {
+export function SidebarMenu({ anchor, close, label, items, groups, compact, preferAbove, className, align = 'start', clipWithin }: {
   anchor: HTMLButtonElement
   close: () => void
   label: string
@@ -33,6 +33,8 @@ export function SidebarMenu({ anchor, close, label, items, groups, compact, pref
   compact?: boolean
   preferAbove?: boolean
   className?: string
+  align?: 'start' | 'end'
+  clipWithin?: string
 }) {
   const popup = useRef<HTMLDivElement>(null)
   const main = useRef<HTMLDivElement>(null)
@@ -77,7 +79,7 @@ export function SidebarMenu({ anchor, close, label, items, groups, compact, pref
     const panel = main.current
     if (!panel) return
     const viewport = window.visualViewport
-    const scroller = anchor.closest('.conversation-navigation')
+    const scroller = anchor.closest(clipWithin ?? '.conversation-navigation')
     function place() {
       if (!panel) return
       const x = viewport?.offsetLeft ?? 0
@@ -88,19 +90,24 @@ export function SidebarMenu({ anchor, close, label, items, groups, compact, pref
       const bottom = y + height - margin
       const box = anchor.getBoundingClientRect()
       const visible = scroller?.getBoundingClientRect()
+      const clipped = clipWithin && (
+        box.right <= Math.max(x, visible?.left ?? x) || box.left >= Math.min(x + width, visible?.right ?? x + width) ||
+        box.bottom <= y || box.top >= y + height
+      )
       if (!anchor.isConnected || !anchor.getClientRects().length ||
-          (visible && (box.bottom <= visible.top || box.top >= visible.bottom))) {
+          clipped || (visible && (box.bottom <= visible.top || box.top >= visible.bottom))) {
         closeRef.current()
         return
       }
       setStacked(width < 640)
       const above = Math.max(0, box.top - gap - (y + margin))
       const below = Math.max(0, bottom - (box.bottom + gap))
-      const showAbove = preferAbove && (above >= 240 || above >= below)
-      const available = preferAbove ? (showAbove ? above : below) : Math.max(0, height - margin * 2)
+      const showAbove = preferAbove ? above >= 240 || above >= below : !!clipWithin && below < 200 && above > below
+      const available = preferAbove || clipWithin ? (showAbove ? above : below) : Math.max(0, height - margin * 2)
       panel.style.setProperty('--sidebar-popup-available-height', available + 'px')
-      if (preferAbove) panel.style.maxWidth = Math.max(0, width - margin * 2) + 'px'
-      const left = fit(box.left, x + margin, right - panel.offsetWidth)
+      if (preferAbove || clipWithin) panel.style.maxWidth = Math.max(0, width - margin * 2) + 'px'
+      const anchorEdge = align === 'end' ? box.right - panel.offsetWidth : box.left
+      const left = fit(anchorEdge, x + margin, right - panel.offsetWidth)
       panel.style.left = left + 'px'
       const menuTop = showAbove ? box.top - gap - panel.offsetHeight : box.bottom + gap
       panel.style.top = fit(menuTop, y + margin, bottom - panel.offsetHeight) + 'px'
@@ -130,7 +137,7 @@ export function SidebarMenu({ anchor, close, label, items, groups, compact, pref
       viewport?.removeEventListener('resize', place)
       viewport?.removeEventListener('scroll', place)
     }
-  }, [anchor, branch, stacked, preferAbove])
+  }, [anchor, branch, stacked, preferAbove, align, clipWithin])
 
   useLayoutEffect(() => {
     const outside = (event: PointerEvent) => {

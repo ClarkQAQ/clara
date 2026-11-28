@@ -6,6 +6,7 @@ import { errorMessage } from './errors'
 import { Switch } from './form-controls'
 import { claraBrandName } from './personal-agent-name'
 import type { Device, ListDevicesResponse, SSHKey } from './rpc/clara/v1/workspace_pb'
+import { SettingRow, SettingsGroup, SettingsTabs, StatusLabel } from './settings-components'
 import { TooltipButton } from './tooltip'
 import './connections.css'
 
@@ -202,7 +203,6 @@ export function Connections({ report }: { report: Report }) {
   const id = useId()
   const add = useRef<HTMLButtonElement>(null)
   const opener = useRef<HTMLButtonElement>(null)
-  const tablist = useRef<HTMLDivElement>(null)
   const request = useRef<AbortController>(undefined)
   const changing = useRef(false)
   const [view, setView] = useState<View>('ssh')
@@ -289,63 +289,55 @@ export function Connections({ report }: { report: Report }) {
   }
 
   return <div className="connections">
-    <div className="segments connections-views" role="tablist" aria-label="连接类型" ref={tablist}>
-      {views.map(({ id: value, label }, index) => <button id={`${id}-${value}`} key={value} type="button" role="tab"
-        aria-selected={value === view} aria-controls={`${id}-panel`} tabIndex={value === view ? 0 : -1}
-        onClick={() => setView(value)} onKeyDown={event => {
-          const move = { ArrowRight: (index + 1) % views.length, ArrowLeft: (index + views.length - 1) % views.length, Home: 0, End: views.length - 1 }
-          const next = move[event.key as keyof typeof move]
-          if (next === undefined) return
-          event.preventDefault()
-          setView(views[next].id)
-          tablist.current?.querySelectorAll('button')[next]?.focus()
-        }}>{label}</button>)}
-    </div>
-    <section id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-${view}`}>
-      <div className="connections-heading">
-        <h2>{current.label}</h2>
+    <SettingsTabs label="连接类型" items={views} value={view} id={id}
+      onChange={value => { if (value === 'ssh' || value === 'keys') setView(value) }} />
+    <section id={`${id}-${view}-panel`} role="tabpanel" aria-labelledby={`${id}-${view}-tab`}>
+      <SettingsGroup className="connection-list" actions={
         <button ref={add} type="button" className="primary connection-add" disabled={blocked} onClick={addItem}>
           <Plus />{snapshot && !keys.length ? '创建 SSH 密钥' : current.add}
         </button>
-      </div>
-      {issue && <div className="connections-feedback" role="alert">
-        <p>{issue}</p><button type="button" className="chip" onClick={() => void read()}>重新读取</button>
-      </div>}
-      {!snapshot && loading && <p className="connections-feedback" role="status">正在读取连接…</p>}
-      {snapshot && <div className="setting-group connection-list" aria-busy={busy}>
-        {view === 'keys' ? <>
+      }>
+        {issue && <div className="connections-feedback" role="alert">
+          <p>{issue}</p><button type="button" className="chip" onClick={() => void read()}>重新读取</button>
+        </div>}
+        {!snapshot && loading && <p className="connections-feedback" role="status">正在读取连接…</p>}
+        {snapshot && (view === 'keys' ? <>
           {!keys.length && <p className="connection-empty">暂无 SSH 密钥</p>}
-          {keys.map(item => <div className="setting-row connection-row connection-key-row" key={item.id}>
+          {keys.map(item => <SettingRow key={item.id} className="connection-row" label={
             <button type="button" className="connection-row-button" onClick={event => {
               opener.current = event.currentTarget
               setOverlay({ kind: 'key', id: item.id })
             }}>
-              <span className="connection-icon"><KeyRound /></span>
+              <span className="connection-icon" aria-hidden="true"><KeyRound /></span>
               <span className="connection-name">{item.name}<small>{item.fingerprint}</small></span>
             </button>
+          }>
             <CopyPublicKey value={item} report={report} iconOnly />
-          </div>)}
+          </SettingRow>)}
         </> : <>
           {!devices.length && <p className="connection-empty">暂无 SSH 连接</p>}
-          {devices.map(item => <div className="setting-row connection-row" key={item.alias}>
+          {devices.map(item => <SettingRow key={item.alias} className="connection-row" label={
             <button type="button" className="connection-row-button" onClick={event => {
               opener.current = event.currentTarget
               setOverlay({ kind: 'device', alias: item.alias })
             }}>
-              <span className="connection-icon"><Terminal /></span>
+              <span className="connection-icon" aria-hidden="true"><Terminal /></span>
               <span className="connection-name">{item.alias}<small className="connection-endpoint">
                 {item.username}@{item.address}{item.jumpAlias && ` · 经由 ${item.jumpAlias}`}
               </small></span>
             </button>
-            <span className="connection-result" data-result={item.keyId && item.checkedAt ? (item.connected ? 'passed' : 'failed') : undefined}>
+          }>
+            <StatusLabel tone={!item.keyId ? 'warning' : !item.checkedAt ? 'neutral' : item.connected ? 'success' : 'danger'}>
               {deviceTestLabel(item)}
-            </span>
+            </StatusLabel>
             <Switch label="启用" aria-label={`启用 ${item.alias}`}
               checked={item.enabled} disabled={blocked || !canEnable(item)} onChange={event => toggle(item, event.target.checked)} />
-          </div>)}
-        </>}
-      </div>}
+          </SettingRow>)}
+        </>)}
+      </SettingsGroup>
     </section>
+    {views.filter(item => item.id !== view).map(item => <div key={item.id} role="tabpanel" hidden
+      id={`${id}-${item.id}-panel`} aria-labelledby={`${id}-${item.id}-tab`} />)}
 
     {overlay?.kind === 'device-form' && <DeviceForm device={device} keys={keys} devices={deviceIndex}
       close={close} busy={busy} report={report} save={input => change('save', () => api.putDevice({ device: input, createOnly: !device }))} />}

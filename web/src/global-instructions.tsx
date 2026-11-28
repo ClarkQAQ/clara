@@ -6,6 +6,7 @@ import { RoundedTextarea } from './form-controls'
 import { Dialog } from './dialog'
 import { DownloadIcon } from './openai-icons'
 import { conversationAgentName, usePersonalAgentName } from './personal-agent-name'
+import { SettingRow, SettingsGroup } from './settings-components'
 import './library-assets.css'
 
 type MarkdownSettingsEditorProps = {
@@ -99,14 +100,16 @@ export function MarkdownSettingsEditor({ resource, project, title, placeholder, 
       </button>}
   </>
 
-  if (dialog) return <section className="setting-row personalization-row" aria-labelledby={id + '-title'}>
-    <span><strong id={id + '-title'}>{label}</strong></span>
-    <button type="button" className="chip" aria-label={`${actionLabel} ${label}`} aria-haspopup="dialog" onClick={() => setOpen(true)}>{actionLabel}</button>
+  if (dialog) return <>
+    <SettingRow label={label}>
+      <button type="button" className="chip" aria-label={`${actionLabel} ${label}`} aria-haspopup="dialog"
+        onClick={() => setOpen(true)}>{actionLabel}</button>
+    </SettingRow>
     {open && <Dialog title={title} className="personalization-editor library-markdown-settings"
       close={() => {if (!busy) setOpen(false)}} closeDisabled={busy}>
       {editor}
     </Dialog>}
-  </section>
+  </>
 
   return <section className="library-markdown-settings" aria-labelledby={id + '-title'}>
     <h2 id={id + '-title'}>{title}</h2>
@@ -115,20 +118,18 @@ export function MarkdownSettingsEditor({ resource, project, title, placeholder, 
 }
 
 export function GlobalInstructions() {
-  const id = useId()
   const personalAgentName = usePersonalAgentName()
-  return <section className="custom-instructions" aria-labelledby={id}>
-    <h2 id={id}>自定义指令</h2>
-    <div className="setting-group">
-      <MarkdownSettingsEditor resource="resident_instructions" title={`${personalAgentName} 的 AGENTS.md`} label={personalAgentName} actionLabel="编辑" dialog
-        placeholder={`写下你希望 ${personalAgentName} 遵循的指令`} />
-      <MarkdownSettingsEditor resource="instructions" title={`${conversationAgentName} 的 AGENTS.md`} label={conversationAgentName} actionLabel="编辑" dialog
-        placeholder={`写下你希望${conversationAgentName}遵循的指令`} />
-    </div>
-  </section>
+  return <SettingsGroup title="自定义指令" className="custom-instructions">
+    <MarkdownSettingsEditor resource="resident_instructions" title={`${personalAgentName} 的 AGENTS.md`} label={personalAgentName} actionLabel="编辑" dialog
+      placeholder={`写下你希望 ${personalAgentName} 遵循的指令`} />
+    <MarkdownSettingsEditor resource="instructions" title={`${conversationAgentName} 的 AGENTS.md`} label={conversationAgentName} actionLabel="编辑" dialog
+      placeholder={`写下你希望${conversationAgentName}遵循的指令`} />
+  </SettingsGroup>
 }
 
 export function ImportantMemory() {
-  return <MarkdownSettingsEditor resource="memory" title="重要记忆（MEMORY.md）" label="重要记忆" dialog
-    placeholder="写下角色设定、称呼、偏好等重要记忆" saveLabel="保存重要记忆" />
+  return <SettingsGroup>
+    <MarkdownSettingsEditor resource="memory" title="重要记忆（MEMORY.md）" label="重要记忆" dialog
+      placeholder="写下角色设定、称呼、偏好等重要记忆" saveLabel="保存重要记忆" />
+  </SettingsGroup>
 }

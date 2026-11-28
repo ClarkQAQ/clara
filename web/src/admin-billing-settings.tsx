@@ -3,6 +3,7 @@ import { DurationInput } from './admin-settings-inputs'
 import { billingAmountPattern } from './admin-settings-values'
 import { Switch } from './form-controls'
 import { PlusIcon, TrashIcon } from './openai-icons'
+import { SettingRow } from './settings-components'
 import type { RuntimeBillingSettings } from './rpc/clara/v1/runtime_settings_pb'
 
 type TierDraft = Omit<RuntimeBillingSettings['tiers'][number], '$typeName' | '$unknown' | 'windows'> & {
@@ -33,9 +34,7 @@ export function BillingSettingsFields({settings, edited}: {
   }
 
   return <div className="billing-tiers">
-    <div className="setting-row">
-      <span>计价币种</span><span>{settings.currency || '—'}</span>
-    </div>
+    <SettingRow label="计价币种">{settings.currency || '—'}</SettingRow>
     {tiers.map((tier, index) => {
       const tierField = `tier:${tier.id}`
       return <fieldset key={tier.id} className="billing-tier" aria-label={tier.name || `订阅档位 ${index + 1}`}>

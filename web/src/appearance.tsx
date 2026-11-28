@@ -1,10 +1,12 @@
-import { useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { create, toJson } from '@bufbuild/protobuf'
 import { RotateCcw } from 'lucide-react'
 import { DisplayError, errorMessage } from './errors'
 import { Switch } from './form-controls'
 import { CheckIcon, DownloadIcon, UploadIcon } from './openai-icons'
 import { claraBrandName } from './personal-agent-name'
+import { SettingRow, SettingsGroup } from './settings-components'
+import { TooltipButton } from './tooltip'
 import {
   AppearanceSettingsSchema,
   type AppearanceProfile,
@@ -105,12 +107,14 @@ function Segments({
 
 export function Appearance() {
   const { appearance: a, setAppearance, mode, ready } = usePreferences()
+  const id = useId()
   const [editing, setEditing] = useState<'light' | 'dark'>(mode)
   const [issue, setIssue] = useState('')
   const upload = useRef<HTMLInputElement>(null)
   const target = a.separateModes ? editing : mode
   const profile = activeProfile(a, target)
   const colors = profileColors(profile, target)
+  const accent = accents[profile.accent] ?? profile.accent
   function change(values: Partial<AppearanceSettings>) {
     setAppearance(create(AppearanceSettingsSchema, { ...a, ...values }))
   }
@@ -142,18 +146,29 @@ export function Appearance() {
   }
   return (
     <fieldset className="appearance-settings" disabled={!ready}>
-      <h2>视觉风格</h2>
-      <div className="setting-group">
-        <div className="setting-row">
-          <span>模式</span>
-          <div className="theme-choices">
-            {(['system', 'light', 'dark'] as const).map((key, index) => (
+      <SettingsGroup title="外观预览">
+        <div className="appearance-preview"
+          style={{ background: colors.background, color: colors.foreground, fontSize: profile.interfaceSize }}>
+          <div>
+            {claraBrandName} <CheckIcon style={{ color: accent }} />
+          </div>
+          <p style={{ fontSize: profile.contentSize }}>留一点空间，让每一段文字更容易阅读。</p>
+          <code style={{ fontSize: profile.codeSize }}>const hello = '你好'</code>
+        </div>
+      </SettingsGroup>
+
+      <SettingsGroup title="主题与配色" actions={<>
+        <TooltipButton type="button" className="icon" label="导出外观" onClick={exportTheme}><DownloadIcon /></TooltipButton>
+        <TooltipButton type="button" className="icon" label="导入外观" onClick={() => upload.current?.click()}><UploadIcon /></TooltipButton>
+      </>}>
+        <SettingRow label="模式">
+          <div className="theme-choices" role="group" aria-label="模式">
+            {([['system', '系统'], ['light', '浅色'], ['dark', '深色']] as const).map(([key, label]) => (
               <button
                 type="button"
                 className="theme-choice"
                 key={key}
                 data-sample={key}
-                aria-label={['系统', '浅色', '深色'][index]}
                 aria-pressed={a.mode === key}
                 onClick={() => change({ mode: key })}
               >
@@ -166,15 +181,21 @@ export function Appearance() {
                     <em />
                   </span>
                 </span>
-                <small>{['系统', '浅色', '深色'][index]}</small>
+                <small>{label}</small>
               </button>
             ))}
           </div>
-        </div>
-      </div>
-      {a.separateModes && (
-        <div className="appearance-edit-mode">
-          <span>编辑配色</span>
+        </SettingRow>
+        <SettingRow label="分别设置浅色和深色模式" controlId={id + '-separate'}>
+          <Switch
+            id={id + '-separate'}
+            label="分别设置浅色和深色模式"
+            visuallyHiddenLabel
+            checked={a.separateModes}
+            onChange={(event) => separate(event.target.checked)}
+          />
+        </SettingRow>
+        {a.separateModes && <SettingRow label="编辑配色">
           <Segments
             label="编辑配色"
             value={editing}
@@ -184,58 +205,31 @@ export function Appearance() {
             ]}
             change={(value) => setEditing(value as 'light' | 'dark')}
           />
-        </div>
-      )}
-      <div className="setting-group appearance-theme">
-        <div className="setting-row">
-          <label htmlFor="appearance-preset">主题</label>
+        </SettingRow>}
+        <SettingRow label="主题" controlId={id + '-preset'}>
+          <select
+            id={id + '-preset'}
+            value={profile.preset}
+            onChange={(event) =>
+              patch({
+                preset: event.target.value,
+                lightBackground: '',
+                lightForeground: '',
+                darkBackground: '',
+                darkForeground: '',
+              })
+            }
+          >
+            <option value="clara">默认</option>
+            <option value="neutral">中性灰</option>
+            <option value="paper">暖纸</option>
+          </select>
+        </SettingRow>
+        <SettingRow label="强调色" controlId={id + '-accent'}>
           <div className="appearance-controls">
-            <button
-              type="button"
-              className="icon"
-              aria-label="导出外观"
-              title="导出外观"
-              onClick={exportTheme}
-            >
-              <DownloadIcon />
-            </button>
-            <button
-              type="button"
-              className="icon"
-              aria-label="导入外观"
-              title="导入外观"
-              onClick={() => upload.current?.click()}
-            >
-              <UploadIcon />
-            </button>
+            <span className="accent-sample" style={{ background: accent }} aria-hidden="true" />
             <select
-              id="appearance-preset"
-              value={profile.preset}
-              onChange={(event) =>
-                patch({
-                  preset: event.target.value,
-                  lightBackground: '',
-                  lightForeground: '',
-                  darkBackground: '',
-                  darkForeground: '',
-                })
-              }
-            >
-              <option value="clara">默认</option>
-              <option value="neutral">中性灰</option>
-              <option value="paper">暖纸</option>
-            </select>
-          </div>
-        </div>
-        <div className="setting-row">
-          <span>强调色</span>
-          <div className="appearance-controls accent-control">
-            <span
-              className="accent-sample"
-              style={{ background: accents[profile.accent] ?? profile.accent }}
-            />
-            <select
-              aria-label="强调色"
+              id={id + '-accent'}
               value={Object.hasOwn(accents, profile.accent) ? profile.accent : 'custom'}
               onChange={(event) =>
                 patch({ accent: event.target.value === 'custom' ? '#9d527a' : event.target.value })
@@ -252,9 +246,8 @@ export function Appearance() {
               <ColorField label="强调色" value={profile.accent} change={(accent) => patch({ accent })} />
             )}
           </div>
-        </div>
-        <div className="setting-row">
-          <span>背景</span>
+        </SettingRow>
+        <SettingRow label="背景">
           <ColorField
             key={target + 'background' + profile.preset}
             label="背景"
@@ -262,9 +255,8 @@ export function Appearance() {
             change={(value) => patch({ [target + 'Background']: value })}
             reset={() => patch({ [target + 'Background']: '' })}
           />
-        </div>
-        <div className="setting-row">
-          <span>前景</span>
+        </SettingRow>
+        <SettingRow label="前景">
           <ColorField
             key={target + 'foreground' + profile.preset}
             label="前景"
@@ -272,68 +264,38 @@ export function Appearance() {
             change={(value) => patch({ [target + 'Foreground']: value })}
             reset={() => patch({ [target + 'Foreground']: '' })}
           />
-        </div>
-      </div>
-      <details className="appearance-advanced" open>
-        <summary>高级</summary>
-        <div className="setting-group">
-          {(
-            [
-              ['interfaceSize', '界面字号', 12, 20],
-              ['contentSize', '内容字体大小', 12, 24],
-              ['codeSize', '代码字体大小', 10, 20],
-            ] as const
-          ).map(([key, label, min, max]) => (
-            <label key={key} className="setting-row">
-              <span>{label}</span>
-              <span className="number-field">
-                <input
-                  type="number"
-                  aria-label={label}
-                  min={min}
-                  max={max}
-                  step={1}
-                  value={profile[key]}
-                  onChange={(event) => {
-                    const value = event.target.valueAsNumber
-                    if (Number.isInteger(value) && value >= min && value <= max) patch({ [key]: value })
-                  }}
-                />
-                <span>px</span>
-              </span>
-            </label>
-          ))}
-        </div>
-        <div className="setting-group">
-          <div className="setting-row">
-            <span>减少动态效果</span>
-            <Segments
-              label="减少动态效果"
-              value={a.reducedMotion}
-              options={[
-                ['system', '系统'],
-                ['on', '开启'],
-                ['off', '关闭'],
-              ]}
-              change={(reducedMotion) => change({ reducedMotion })}
-            />
-          </div>
-          <div className="setting-row">
-            <span>分别设置浅色和深色模式</span>
-            <Switch
-              label="分别设置浅色和深色模式"
-              visuallyHiddenLabel
-              checked={a.separateModes}
-              onChange={(event) => separate(event.target.checked)}
-            />
-          </div>
-        </div>
-        <label className="setting-group setting-row contrast-row">
-          <span>对比度</span>
+        </SettingRow>
+      </SettingsGroup>
+
+      <SettingsGroup title="字号与对比度">
+        {([
+          ['interfaceSize', '界面字号', 12, 20],
+          ['contentSize', '内容字体大小', 12, 24],
+          ['codeSize', '代码字体大小', 10, 20],
+        ] as const).map(([key, label, min, max]) => (
+          <SettingRow key={key} label={label} controlId={`${id}-${key}`}>
+            <span className="number-field">
+              <input
+                id={`${id}-${key}`}
+                type="number"
+                min={min}
+                max={max}
+                step={1}
+                value={profile[key]}
+                onChange={(event) => {
+                  const value = event.target.valueAsNumber
+                  if (Number.isInteger(value) && value >= min && value <= max) patch({ [key]: value })
+                }}
+              />
+              <span>px</span>
+            </span>
+          </SettingRow>
+        ))}
+        <SettingRow label="对比度" controlId={id + '-contrast'}>
           <span className="contrast-control">
             <input
+              id={id + '-contrast'}
               type="range"
-              aria-label="对比度"
               min={0}
               max={100}
               step={1}
@@ -342,53 +304,52 @@ export function Appearance() {
             />
             <output>{profile.contrast}</output>
           </span>
-        </label>
-        <div className="setting-group">
-          <div className="setting-row">
-            <span>智能标点</span>
-            <Switch
-              label="智能标点"
-              visuallyHiddenLabel
-              checked={a.smartPunctuation}
-              onChange={(event) => change({ smartPunctuation: event.target.checked })}
-            />
-          </div>
-          <div className="setting-row">
-            <span>页面全宽显示</span>
-            <Switch
-              label="页面全宽显示"
-              visuallyHiddenLabel
-              checked={a.fullWidth}
-              onChange={(event) => change({ fullWidth: event.target.checked })}
-            />
-          </div>
-        </div>
-        <div className="setting-group">
-          <div className="setting-row">
-            <span>差异标记</span>
-            <Segments
-              label="差异标记"
-              value={a.diffStyle}
-              options={[
-                ['color', '颜色'],
-                ['sign', '+/−'],
-              ]}
-              change={(diffStyle) => change({ diffStyle })}
-            />
-          </div>
-        </div>
-      </details>
-      <section
-        className="appearance-preview"
-        aria-label="外观预览"
-        style={{ background: colors.background, color: colors.foreground, fontSize: profile.interfaceSize }}
-      >
-        <div>
-          {claraBrandName} <CheckIcon />
-        </div>
-        <p style={{ fontSize: profile.contentSize }}>留一点空间，让每一段文字更容易阅读。</p>
-        <code style={{ fontSize: profile.codeSize }}>const hello = '你好'</code>
-      </section>
+        </SettingRow>
+      </SettingsGroup>
+
+      <SettingsGroup title="显示与动效">
+        <SettingRow label="减少动态效果">
+          <Segments
+            label="减少动态效果"
+            value={a.reducedMotion}
+            options={[
+              ['system', '系统'],
+              ['on', '开启'],
+              ['off', '关闭'],
+            ]}
+            change={(reducedMotion) => change({ reducedMotion })}
+          />
+        </SettingRow>
+        <SettingRow label="智能标点" controlId={id + '-punctuation'}>
+          <Switch
+            id={id + '-punctuation'}
+            label="智能标点"
+            visuallyHiddenLabel
+            checked={a.smartPunctuation}
+            onChange={(event) => change({ smartPunctuation: event.target.checked })}
+          />
+        </SettingRow>
+        <SettingRow label="页面全宽显示" controlId={id + '-width'}>
+          <Switch
+            id={id + '-width'}
+            label="页面全宽显示"
+            visuallyHiddenLabel
+            checked={a.fullWidth}
+            onChange={(event) => change({ fullWidth: event.target.checked })}
+          />
+        </SettingRow>
+        <SettingRow label="差异标记">
+          <Segments
+            label="差异标记"
+            value={a.diffStyle}
+            options={[
+              ['color', '颜色'],
+              ['sign', '+/−'],
+            ]}
+            change={(diffStyle) => change({ diffStyle })}
+          />
+        </SettingRow>
+      </SettingsGroup>
       <button
         type="button"
         className="plain appearance-reset"

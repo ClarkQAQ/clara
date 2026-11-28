@@ -1,0 +1,86 @@
+.admin-entity {
+  min-width: 0;
+}
+
+.work-dialog .admin-form-group + .admin-form-group,
+.admin-detail .settings-group + .settings-group {
+  margin-block-start: 0;
+}
+
+.admin-form-group > .settings-group-body,
+.admin-detail .log-detail-section > .settings-group-body {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+  padding-block: 12px 0;
+}
+
+.admin-form-group > .settings-group-body > :is(.field-switch, .chip) {
+  justify-self: start;
+}
+
+.admin-form-group:not(:has(> .settings-group-heading)) > .settings-group-body {
+  padding-block: 0;
+  border-top: 0;
+}
+
+.model-editor .config-section.settings-group {
+  gap: 0;
+  padding-block: 4px 8px;
+  border-top: 0;
+}
+
+.model-editor .settings-group-actions > :is(.chip, .icon) {
+  align-self: center;
+}
+
+.model-editor .config-advanced > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  min-height: 28px;
+  list-style: none;
+}
+
+.model-editor .config-advanced > summary::-webkit-details-marker {
+  display: none;
+}
+
+.model-editor .config-advanced > summary > svg {
+  width: 16px;
+  height: 16px;
+}
+
+.model-editor .config-advanced:not([open]) > summary > svg {
+  transform: rotate(-90deg);
+}
+
+.admin-detail .log-fields {
+  grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
+  gap: 0;
+}
+
+.admin-detail .log-fields > * {
+  padding-block: 8px;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.admin-detail .log-fields > dt {
+  padding-inline-end: 16px;
+}
+
+.admin-detail .log-fields > :nth-last-child(-n + 2) {
+  border-bottom: 0;
+}
+
+.admin-detail .settings-group-body > .panel-table {
+  margin-block: 0;
+  border-top: 0;
+}
+
+.admin-content .settings-group-body > :is(.workspace-table, .workspace-table-empty) {
+  margin-block-start: 0;
+  border-top: 0;
+}

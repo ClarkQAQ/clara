@@ -1,10 +1,11 @@
-import { useEffect, useState, type Ref } from 'react'
+import { useEffect, useId, useState, type Ref } from 'react'
 import { DisplayError } from './errors'
 import { api } from './api'
 import { Heatmap } from './admin-log-calendar'
 import { billingAmountLabel, billingBalanceLabel, requestSourceLabel, requestStateLabels } from './billing-display'
 import { DataTable, dateLabel, field, Filters, Pager, PanelStatus, TimeRange, timeValue, usePagination, usePanel } from './panels'
 import type { BillingOverview } from './rpc/clara/v1/billing_pb'
+import { SettingRow, SettingsGroup, SettingsTabs, StatusLabel } from './settings-components'
 import './account-usage.css'
 
 async function loadOverview(signal: AbortSignal) {
@@ -57,14 +58,17 @@ export function UsagePopover({ref, open, manage}: {ref: Ref<HTMLDivElement>; ope
   </div>
 }
 
+const usageViews = [{id: 'overview', label: '概览'}, {id: 'analysis', label: '分析'}]
+
 export function AccountUsage() {
-  const [view, setView] = useState<'overview' | 'analysis'>('overview')
+  const id = useId()
+  const [view, setView] = useState('overview')
   return <div className="account-usage">
-    <div className="segments usage-tabs" role="group" aria-label="用量视图">
-      <button type="button" aria-pressed={view === 'overview'} onClick={() => setView('overview')}>概览</button>
-      <button type="button" aria-pressed={view === 'analysis'} onClick={() => setView('analysis')}>分析</button>
-    </div>
-    {view === 'overview' ? <UsageOverview /> : <UsageAnalysis />}
+    <SettingsTabs label="用量视图" items={usageViews} value={view} onChange={setView} id={id} />
+    {usageViews.map(item => <div key={item.id} id={`${id}-${item.id}-panel`} role="tabpanel"
+      aria-labelledby={`${id}-${item.id}-tab`} hidden={view !== item.id} tabIndex={item.id === 'overview' ? 0 : undefined}>
+      {view === item.id && (item.id === 'overview' ? <UsageOverview /> : <UsageAnalysis />)}
+    </div>)}
   </div>
 }
 
@@ -75,32 +79,25 @@ function UsageOverview() {
   return <>
     <PanelStatus {...panel} />
     {overview && <>
-      <section className="usage-group">
-        <h2>当前套餐</h2>
-        <div className="setting-group">
-          <div className="setting-row"><span>套餐</span><span>{subscription?.name || '暂无生效订阅'}</span></div>
-          {subscription && <>
-            {!subscription.active && <div className="setting-row"><span>状态</span><span>已结束</span></div>}
-            <div className="setting-row"><span>生效时间</span><span>{dateLabel(subscription.startsAt)}</span></div>
-            <div className="setting-row"><span>到期时间</span><span>{dateLabel(subscription.endsAt)}</span></div>
-          </>}
-        </div>
-      </section>
-      {subscription?.active && (subscription.unlimited || subscription.windows.length > 0) && <section className="usage-group">
-        <h2>套餐额度</h2>
-        {subscription.unlimited ? <div className="setting-row"><span>额度</span><span>不限</span></div> :
+      <SettingsGroup title="当前套餐">
+        <SettingRow label="套餐">{subscription?.name || '暂无生效订阅'}</SettingRow>
+        {subscription && <>
+          {!subscription.active && <SettingRow label="状态"><StatusLabel>已结束</StatusLabel></SettingRow>}
+          <SettingRow label="生效时间">{dateLabel(subscription.startsAt)}</SettingRow>
+          <SettingRow label="到期时间">{dateLabel(subscription.endsAt)}</SettingRow>
+        </>}
+      </SettingsGroup>
+      {subscription?.active && (subscription.unlimited || subscription.windows.length > 0) && <SettingsGroup title="套餐额度">
+        {subscription.unlimited ? <SettingRow label="额度">不限</SettingRow> :
           subscription.windows.map((window, index) => <div className="usage-quota" key={index}>
             <div className="usage-line"><span>{window.name}</span><span>剩余 {remainingLabel(window.remainingPercent)}</span></div>
             <progress aria-label={`${window.name}剩余百分比`} value={window.remainingPercent} max={100} />
-            {window.resetsAt > 0n && <small>重置时间 {dateLabel(window.resetsAt)}</small>}
+            {window.resetsAt > 0n && <small className="subtle">重置时间 {dateLabel(window.resetsAt)}</small>}
           </div>)}
-      </section>}
-      <section className="usage-group">
-        <h2>余额</h2>
-        <div className="setting-group">
-          <div className="setting-row"><span>当前余额</span><span>{billingBalanceLabel(overview.balance, overview.currency)}</span></div>
-        </div>
-      </section>
+      </SettingsGroup>}
+      <SettingsGroup title="余额">
+        <SettingRow label="当前余额">{billingBalanceLabel(overview.balance, overview.currency)}</SettingRow>
+      </SettingsGroup>
     </>}
   </>
 }
@@ -119,7 +116,7 @@ function UsageAnalysis() {
   const data = panel.data
   const stats = data?.stats
   return <>
-    <Filters apply={form => {
+    <Filters variant="workspace" apply={form => {
       setFilter({from: timeValue(form, 'from'), until: timeValue(form, 'until'), model: field(form, 'model'),
         state: field(form, 'state'), source: field(form, 'source')})
       setCalendarEnd('')
@@ -142,27 +139,32 @@ function UsageAnalysis() {
       <Heatmap days={stats.days} from={filter.from} until={filter.until} end={calendarEnd} change={setCalendarEnd} />
     </>}
     {data && <>
-      <div className="usage-line">
-        <h2>进行中 <small>{data.running.length}</small></h2>
-        <button className="chip" disabled={panel.busy} onClick={() => void panel.refresh()}>刷新</button>
-      </div>
-      <UsageTable entries={data.running} empty="暂无进行中的请求" />
-      <h2>历史请求</h2>
-      <UsageTable entries={data.entries} empty="暂无请求记录" />
-      <Pager previous={page.previous} next={data.nextBefore ? () => page.next(data.nextBefore) : undefined} />
+      <SettingsGroup title={`进行中（${data.running.length}）`} actions={
+        <button type="button" className="chip" disabled={panel.busy} onClick={() => void panel.refresh()}>刷新</button>
+      }>
+        <UsageTable label="进行中的请求" entries={data.running} empty="暂无进行中的请求" />
+      </SettingsGroup>
+      <SettingsGroup title="历史请求">
+        <UsageTable label="历史请求" entries={data.entries} empty="暂无请求记录" />
+        <Pager variant="workspace" previous={page.previous} next={data.nextBefore ? () => page.next(data.nextBefore) : undefined} />
+      </SettingsGroup>
     </>}
   </>
 }
 
-function UsageTable({entries, empty}: {entries: UsageRows; empty: string}) {
-  return <DataTable columns={['开始时间', '来源', '请求模型', '输入 / 输出', '缓存命中率', '状态', '扣除余额']}
+const requestStateTones = { running: 'neutral', succeeded: 'success', failed: 'danger', canceled: 'neutral', interrupted: 'warning' } as const
+
+function UsageTable({entries, empty, label}: {entries: UsageRows; empty: string; label: string}) {
+  return <DataTable variant="workspace" label={label} nowrap columns={['开始时间', '来源', '请求模型', '输入 / 输出', '缓存命中率', '状态', '扣除余额']}
     empty={empty} rows={entries.map(item => ({
       id: String(item.sequence),
       cells: [
         dateLabel(item.startedAt), requestSourceLabel(item.source), item.alias || '—',
         `${item.inputTokens?.toLocaleString() ?? '—'} / ${item.outputTokens?.toLocaleString() ?? '—'}`,
         item.cacheHitRate === undefined ? '—' : cachePercent.format(item.cacheHitRate),
-        requestStateLabels[item.state] ?? '—',
+        requestStateLabels[item.state]
+          ? <StatusLabel tone={requestStateTones[item.state as keyof typeof requestStateTones]}>{requestStateLabels[item.state]}</StatusLabel>
+          : '—',
         billingAmountLabel(item.balanceAmount, item.billingCurrency),
       ],
     }))} />
