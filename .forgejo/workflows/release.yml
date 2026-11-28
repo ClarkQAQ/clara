@@ -1,0 +1,268 @@
+name: Publish and deploy image
+
+on:
+  push:
+  workflow_dispatch:
+
+concurrency:
+  group: publish-and-deploy-${{ forgejo.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: ${{ forgejo.ref == format('refs/heads/{0}', vars.RELEASE_BRANCH) }}
+    runs-on: ${{ vars.RUNNER_LABEL }}
+    timeout-minutes: 45
+
+    steps:
+      - name: Check out release revision
+        uses: ${{ vars.CHECKOUT_ACTION }}
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: ${{ vars.SETUP_GO_ACTION }}
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Set up Bun
+        uses: ${{ vars.SETUP_BUN_ACTION }}
+        with:
+          bun-version: ${{ vars.BUN_VERSION }}
+
+      - name: Check runner and deployment script
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = x86_64
+          for command in base64 bash curl docker git grep jq sha256sum ssh ssh-add ssh-agent ssh-keygen unzip; do
+            command -v "$command" >/dev/null
+          done
+          docker info >/dev/null
+          bash .forgejo/scripts/deploy_test.sh
+
+      - name: Install Protocol Buffers compiler
+        shell: bash
+        env:
+          PROTOC_URL: ${{ vars.PROTOC_URL }}
+          PROTOC_SHA256: ${{ vars.PROTOC_SHA256 }}
+        run: |
+          set -euo pipefail
+          if [[ "$PROTOC_URL" != https://* || ! "$PROTOC_SHA256" =~ ^[0-9a-f]{64}$ ]]; then
+            echo 'Set PROTOC_URL and PROTOC_SHA256 for the Linux x86-64 archive.' >&2
+            exit 1
+          fi
+          protoc_dir=$(mktemp -d "$RUNNER_TEMP/clara-cloud-protoc.XXXXXX")
+          curl --fail --silent --show-error --location --retry 3 \
+            --proto '=https' --proto-redir '=https' --connect-timeout 10 --max-time 120 \
+            --output "$protoc_dir/protoc.zip" "$PROTOC_URL"
+          printf '%s  %s\n' "$PROTOC_SHA256" "$protoc_dir/protoc.zip" | sha256sum --check --status
+          unzip -q "$protoc_dir/protoc.zip" 'bin/*' 'include/*' -d "$protoc_dir"
+          rm -f -- "$protoc_dir/protoc.zip"
+          "$protoc_dir/bin/protoc" --version
+          "$protoc_dir/bin/protoc" --proto_path=proto --fatal_warnings \
+            --descriptor_set_out=/dev/null proto/clara/v1/*.proto
+          printf '%s\n' "$protoc_dir/bin" >> "$GITHUB_PATH"
+
+      - name: Build and test WebUI
+        shell: bash
+        working-directory: web
+        run: |
+          set -euo pipefail
+          bun install --frozen-lockfile
+          bun run build
+          bun test
+
+      - name: Test Go packages and build Linux binary
+        shell: bash
+        env:
+          MODULE_HOST: ${{ secrets.MODULE_HOST }}
+          MODULE_USER: ${{ secrets.MODULE_USER }}
+          MODULE_TOKEN: ${{ secrets.MODULE_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$MODULE_HOST" =~ ^[A-Za-z0-9.-]+(:[0-9]+)?$ || -z "$MODULE_USER" || -z "$MODULE_TOKEN" ]]; then
+            echo 'Configure the private Go module host and credentials.' >&2
+            exit 1
+          fi
+
+          umask 077
+          netrc=$(mktemp "$RUNNER_TEMP/clara-cloud-netrc.XXXXXX")
+          trap 'rm -f -- "$netrc"' EXIT
+          printf 'machine %s\nlogin %s\npassword %s\n' \
+            "${MODULE_HOST%%:*}" "$MODULE_USER" "$MODULE_TOKEN" > "$netrc"
+          auth=$(printf '%s:%s' "$MODULE_USER" "$MODULE_TOKEN" | base64 -w 0)
+          printf '::add-mask::%s\n' "$auth"
+          export NETRC="$netrc" GOAUTH=netrc GOPRIVATE="$MODULE_HOST" GOWORK=off GOFLAGS=-mod=readonly
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0="http.https://$MODULE_HOST/.extraHeader"
+          export GIT_CONFIG_VALUE_0="Authorization: Basic $auth"
+
+          sh scripts/verify-go-modules.sh
+          go vet ./...
+          go test ./...
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -buildvcs=false \
+            -ldflags='-s -w' -o "$RUNNER_TEMP/clara-cloud-linux-amd64" .
+          chmod 0755 "$RUNNER_TEMP/clara-cloud-linux-amd64"
+
+      - name: Build runtime image
+        shell: bash
+        env:
+          BASE_IMAGE: ${{ vars.BASE_IMAGE }}
+          CONTAINER_IMAGE: ${{ secrets.CONTAINER_IMAGE }}
+        run: |
+          set -euo pipefail
+          : "${BASE_IMAGE:?Set the BASE_IMAGE variable}"
+          : "${CONTAINER_IMAGE:?Set the CONTAINER_IMAGE secret}"
+          revision=$(git rev-parse HEAD)
+          test "$revision" = "$GITHUB_SHA"
+          version="r$(git rev-list --count HEAD).g${revision:0:12}.${GITHUB_RUN_ID}.${GITHUB_RUN_ATTEMPT}"
+          [[ "$version" =~ ^r[0-9]+\.g[0-9a-f]{12}\.[0-9]+\.[0-9]+$ ]]
+
+          context_dir=$(mktemp -d "$RUNNER_TEMP/clara-cloud-image.XXXXXX")
+          trap 'rm -rf -- "$context_dir"' EXIT
+          cp Dockerfile "$RUNNER_TEMP/clara-cloud-linux-amd64" "$context_dir/"
+          image="$CONTAINER_IMAGE:$version"
+          docker build --pull --platform linux/amd64 --build-arg "BASE_IMAGE=$BASE_IMAGE" \
+            --label "org.opencontainers.image.revision=$revision" \
+            --label "org.opencontainers.image.version=$version" --tag "$image" "$context_dir"
+          test "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$image")" = linux/amd64
+          image_id=$(docker image inspect --format '{{.Id}}' "$image")
+          [[ "$image_id" =~ ^sha256:[0-9a-f]{64}$ ]]
+          printf 'VERSION=%s\nREVISION=%s\nIMAGE_ID=%s\n' "$version" "$revision" "$image_id" >> "$GITHUB_ENV"
+
+      - name: Smoke test container and embedded WebUI
+        shell: bash
+        env:
+          CONTAINER_IMAGE: ${{ secrets.CONTAINER_IMAGE }}
+        run: |
+          set -euo pipefail
+          umask 077
+          smoke_env=$(mktemp "$RUNNER_TEMP/clara-cloud-smoke.XXXXXX")
+          container_id=
+          cleanup() {
+            if [[ -n "$container_id" ]]; then
+              docker rm --force --volumes "$container_id" >/dev/null || true
+            fi
+            rm -f -- "$smoke_env"
+          }
+          trap cleanup EXIT
+          image="$CONTAINER_IMAGE:$VERSION"
+          docker run --rm "$image" keygen > "$smoke_env"
+          printf 'BILLING_CURRENCY=CNY\nMODEL_DEMO=true\n' >> "$smoke_env"
+          container_id=$(docker run --detach --env-file "$smoke_env" "$image")
+          for attempt in {1..30}; do
+            if docker exec "$container_id" curl --fail --silent --max-time 2 http://127.0.0.1:8080/ | grep -F 'type="module"' >/dev/null; then
+              exit 0
+            fi
+            if [[ $(docker inspect --format '{{.State.Running}}' "$container_id") != true ]]; then
+              break
+            fi
+            sleep 1
+          done
+          docker logs --tail 30 "$container_id" >&2
+          echo 'The container did not serve the embedded WebUI.' >&2
+          exit 1
+
+      - name: Publish and verify the versioned image
+        shell: bash
+        env:
+          CONTAINER_IMAGE: ${{ secrets.CONTAINER_IMAGE }}
+          REGISTRY_HOST: ${{ secrets.REGISTRY_HOST }}
+          REGISTRY_USER: ${{ secrets.REGISTRY_USER }}
+          REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ "$CONTAINER_IMAGE" != "$REGISTRY_HOST/"* || -z "$REGISTRY_USER" || -z "$REGISTRY_TOKEN" ]]; then
+            echo 'Configure the matching registry host, image and credentials.' >&2
+            exit 1
+          fi
+          umask 077
+          registry_config=$(mktemp -d "$RUNNER_TEMP/clara-cloud-registry.XXXXXX")
+          trap 'rm -rf -- "$registry_config"' EXIT
+          for config in auth anonymous; do
+            mkdir "$registry_config/$config"
+            jq -cn --arg host "$REGISTRY_HOST" '{auths:{($host):{}}}' > "$registry_config/$config/config.json"
+          done
+          printf '%s' "$REGISTRY_TOKEN" | docker --config "$registry_config/auth" \
+            login "$REGISTRY_HOST" --username "$REGISTRY_USER" --password-stdin >/dev/null
+
+          image="$CONTAINER_IMAGE:$VERSION"
+          docker --config "$registry_config/auth" push "$image"
+          docker --config "$registry_config/auth" pull --platform linux/amd64 "$image"
+          test "$(docker image inspect --format '{{.Id}}' "$image")" = "$IMAGE_ID"
+          digest=$(docker image inspect --format '{{json .RepoDigests}}' "$image" |
+            jq -er --arg prefix "$CONTAINER_IMAGE@" '.[] | select(startswith($prefix)) | ltrimstr($prefix)')
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+
+          if output=$(docker --config "$registry_config/anonymous" pull --platform linux/amd64 "$image" 2>&1); then
+            echo 'The published image is accessible without registry credentials.' >&2
+            exit 1
+          fi
+          if ! grep -Eiq 'unauthorized|authentication required|access denied|insufficient.scope|manifest unknown|name unknown' <<< "$output"; then
+            echo 'The anonymous pull did not report a registry access denial.' >&2
+            exit 1
+          fi
+          printf 'IMAGE_DIGEST=%s\n' "$digest" >> "$GITHUB_ENV"
+          printf 'Verified private image %s (%s)\n' "$VERSION" "$digest"
+
+      - name: Confirm release branch is current
+        id: branch-head
+        shell: bash
+        env:
+          API_URL: ${{ forgejo.api_url }}
+          API_TOKEN: ${{ forgejo.token }}
+          RELEASE_BRANCH: ${{ vars.RELEASE_BRANCH }}
+        run: |
+          set -euo pipefail
+          encoded_branch=$(jq -rn --arg branch "$RELEASE_BRANCH" '$branch | @uri')
+          branch_commit=$(curl --fail --silent --show-error --retry 3 --connect-timeout 10 --max-time 30 \
+            --header "Authorization: token $API_TOKEN" \
+            "$API_URL/repos/$GITHUB_REPOSITORY/branches/$encoded_branch" | jq -er '.commit.id')
+          if [[ "$branch_commit" == "$REVISION" ]]; then
+            echo 'current=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'A newer branch revision superseded this run.'
+            echo 'current=false' >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Deploy the verified image
+        if: ${{ steps.branch-head.outputs.current == 'true' }}
+        shell: bash
+        env:
+          CONTAINER_IMAGE: ${{ secrets.CONTAINER_IMAGE }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          DEPLOY_SSH_PRIVATE_KEY: ${{ secrets.DEPLOY_SSH_PRIVATE_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_URL: ${{ secrets.DEPLOY_URL }}
+        run: bash .forgejo/scripts/deploy.sh
+
+      - name: Promote the deployed image to latest
+        if: ${{ steps.branch-head.outputs.current == 'true' }}
+        shell: bash
+        env:
+          CONTAINER_IMAGE: ${{ secrets.CONTAINER_IMAGE }}
+          REGISTRY_HOST: ${{ secrets.REGISTRY_HOST }}
+          REGISTRY_USER: ${{ secrets.REGISTRY_USER }}
+          REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
+        run: |
+          set -euo pipefail
+          umask 077
+          registry_config=$(mktemp -d "$RUNNER_TEMP/clara-cloud-registry.XXXXXX")
+          trap 'rm -rf -- "$registry_config"' EXIT
+          jq -cn --arg host "$REGISTRY_HOST" '{auths:{($host):{}}}' > "$registry_config/config.json"
+          printf '%s' "$REGISTRY_TOKEN" | docker --config "$registry_config" \
+            login "$REGISTRY_HOST" --username "$REGISTRY_USER" --password-stdin >/dev/null
+
+          docker image tag "$CONTAINER_IMAGE:$VERSION" "$CONTAINER_IMAGE:latest"
+          docker --config "$registry_config" push "$CONTAINER_IMAGE:latest"
+          docker --config "$registry_config" pull --platform linux/amd64 "$CONTAINER_IMAGE:latest"
+          test "$(docker image inspect --format '{{.Id}}' "$CONTAINER_IMAGE:latest")" = "$IMAGE_ID"
+          docker image inspect --format '{{json .RepoDigests}}' "$CONTAINER_IMAGE:latest" |
+            jq -e --arg digest "$CONTAINER_IMAGE@$IMAGE_DIGEST" 'index($digest) != null' >/dev/null
+          printf 'Promoted %s (%s) to latest\n' "$VERSION" "$IMAGE_DIGEST"
