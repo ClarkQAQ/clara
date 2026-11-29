@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -155,11 +156,15 @@ func (quietModel) Stream(context.Context, model.Call) (model.StreamResponse, err
 }
 
 func residentTextStream(text string) model.StreamResponse {
+	finish := model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonStop}
+	if text == "" {
+		return residentPartsStream(finish)
+	}
 	return residentPartsStream(
 		model.StreamPart{Type: model.StreamPartTypeTextStart, ID: "text"},
 		model.StreamPart{Type: model.StreamPartTypeTextDelta, ID: "text", Delta: text},
 		model.StreamPart{Type: model.StreamPartTypeTextEnd, ID: "text"},
-		model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonStop},
+		finish,
 	)
 }
 
@@ -196,6 +201,9 @@ func (m *residentReplyModel) Stream(_ context.Context, call model.Call) (model.S
 	}
 	found := false
 	for _, info := range call.Tools {
+		if info.GetName() == finishSilentlyToolName {
+			m.t.Fatal("retired finish tool was exposed to the model")
+		}
 		found = found || info.GetName() == "message_send"
 	}
 	if !found {
@@ -209,23 +217,25 @@ func (m *residentReplyModel) Stream(_ context.Context, call model.Call) (model.S
 		return residentTextStream("private answer that was never sent"), nil
 	case "silent":
 		return residentTextStream(""), nil
-	case "finish silently", "finish silently before send":
-		parts := []model.StreamPart{
-			{Type: model.StreamPartTypeTextStart, ID: "text"},
-			{Type: model.StreamPartTypeTextDelta, ID: "text", Delta: "private text before choosing silence"},
-			{Type: model.StreamPartTypeTextEnd, ID: "text"},
-			{Type: model.StreamPartTypeToolCall, ID: "finish", ToolCallName: finishSilentlyToolName, ToolCallInput: `{}`},
+	case "react":
+		for _, item := range call.Prompt {
+			header, _, ok := modelInputHeader(item)
+			if !ok || header.event != "user" || header.id == "" {
+				continue
+			}
+			emoji := "👍"
+			input, err := json.Marshal(messageReactionInput{MessageID: header.id, Emoji: &emoji})
+			if err != nil {
+				return nil, err
+			}
+			return residentPartsStream(
+				model.StreamPart{Type: model.StreamPartTypeToolCall, ID: "react", ToolCallName: messageReactionTool, ToolCallInput: string(input)},
+				model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls},
+			), nil
 		}
-		if step == "finish silently before send" {
-			parts = append(parts, model.StreamPart{
-				Type: model.StreamPartTypeToolCall, ID: "late-send", ToolCallName: "message_send",
-				ToolCallInput: `{"channel":"web","text":"late answer"}`,
-			})
-		}
-		parts = append(parts, model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls})
-		return residentPartsStream(parts...), nil
+		return nil, errors.New("model did not receive the message to react to")
 	default:
-		input, _ := json.Marshal(SendOutput{Channel: step, Text: "visible answer"})
+		input, _ := json.Marshal(SendOutput{Channel: step, Text: fmt.Sprintf("visible answer %d", m.calls)})
 		return residentPartsStream(
 			model.StreamPart{Type: model.StreamPartTypeToolCall, ID: fmt.Sprintf("send-%d", m.calls), ToolCallName: "message_send", ToolCallInput: string(input)},
 			model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls},
@@ -245,11 +255,9 @@ func TestResidentReplyCorrection(t *testing.T) {
 		{"refused", []string{"prose", "prose"}, "failed", 1, false},
 		{"intentional silence", []string{"silent"}, "completed", 1, false},
 		{"clarified silence", []string{"prose", "silent"}, "completed", 1, false},
-		{"explicit silence", []string{"finish silently"}, "completed", 1, false},
-		{"explicit silence after reminder", []string{"prose", "finish silently"}, "completed", 1, false},
-		{"explicit silence blocks later send in same step", []string{"finish silently before send"}, "completed", 1, false},
-		{"explicit silence keeps earlier send", []string{"web", "finish silently"}, "completed", 2, false},
 		{"already sent", []string{"web", "silent"}, "completed", 2, false},
+		{"multiple sends", []string{"web", "web", "silent"}, "completed", 3, false},
+		{"reaction only", []string{"react", "silent"}, "completed", 1, false},
 		{"failed send corrected", []string{"missing-channel", "prose", "web", "silent"}, "completed", 2, false},
 		{"plan mode", []string{"prose", "web", "silent"}, "completed", 2, true},
 	} {
@@ -260,7 +268,7 @@ func TestResidentReplyCorrection(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			submitTest(t, s, c.ID, "hello", "steer")
+			incoming := submitTest(t, s, c.ID, "hello", "steer")
 			j := nextJob(t, s, c.ID)
 			j.plan = test.plan
 			language := &residentReplyModel{t: t, script: test.script}
@@ -291,6 +299,15 @@ func TestResidentReplyCorrection(t *testing.T) {
 			messages := transcript(t, s, c.ID)
 			if len(messages) != test.messages {
 				t.Fatalf("messages: %v", messages)
+			}
+			if test.name == "multiple sends" && !slices.Equal(messages, []string{"user:hello", "assistant:visible answer 1", "assistant:visible answer 2"}) {
+				t.Fatalf("multiple sends were not preserved in order: %v", messages)
+			}
+			if slices.Contains(test.script, "react") {
+				receipt, err := readMessageReactionCall(ctx, s.DB.Client, j.turn, "react")
+				if err != nil || receipt.MessageID != incoming.MessageID || receipt.Emoji != "👍" {
+					t.Fatalf("reaction was not saved: %v, %v", receipt, err)
+				}
 			}
 			for _, message := range messages {
 				if strings.Contains(message, "private") || strings.Contains(message, "reminder") {
@@ -419,48 +436,63 @@ func TestResidentReplyCorrectionSurvivesRestart(t *testing.T) {
 }
 
 func TestResidentExplicitSilenceSurvivesRestart(t *testing.T) {
-	s := testService(t)
-	ctx := context.Background()
-	c, err := s.Clara.Ensure(ctx, "one")
-	if err != nil {
-		t.Fatal(err)
-	}
-	submitTest(t, s, c.ID, "hello", "steer")
-	j := nextJob(t, s, c.ID)
-	state, err := s.begin(ctx, j)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := s.receive(ctx, j, state); err != nil {
-		t.Fatal(err)
-	}
-	const call = "finish-before-crash"
-	state.Staged = []model.Message{{Role: model.MessageRoleAssistant, Content: []model.MessagePart{
-		model.TextPart{Text: "private text"},
-		model.ToolCallPart{ToolCallID: call, ToolName: finishSilentlyToolName, Input: `{}`},
-	}}}
-	state.Results = map[string]model.Message{call: {Role: model.MessageRoleTool, Content: []model.MessagePart{
-		model.ToolResultPart{ToolCallID: call, Output: model.ToolResultOutputContentText{Text: "Finished silently."}},
-	}}}
-	state.Complete = true
-	if err := s.save(ctx, j, state); err != nil {
-		t.Fatal(err)
-	}
-	language := &capturedPromptModel{}
-	s.Model = language
-	if err := s.execute(ctx, j, s.Clara.stream, s.Clara.checkReply); err != nil {
-		t.Fatal(err)
-	}
-	current, err := s.DB.Client.Run.Get(ctx, j.turn)
-	if err != nil {
-		t.Fatal(err)
-	}
-	status, detail := string(current.State), current.Error
-	if status != "completed" || detail != "" || len(language.calls) != 0 {
-		t.Fatalf("after restart: status=%q error=%q model calls=%d", status, detail, len(language.calls))
-	}
-	if messages := transcript(t, s, c.ID); len(messages) != 1 || messages[0] != "user:hello" {
-		t.Fatalf("restart added a message: %v", messages)
+	for _, test := range []struct {
+		name   string
+		legacy bool
+	}{
+		{name: "legacy finish tool", legacy: true},
+		{name: "empty provider stop"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			s := testService(t)
+			ctx := t.Context()
+			c, err := s.Clara.Ensure(ctx, "one")
+			if err != nil {
+				t.Fatal(err)
+			}
+			submitTest(t, s, c.ID, "hello", "steer")
+			j := nextJob(t, s, c.ID)
+			state, err := s.begin(ctx, j)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := s.receive(ctx, j, state); err != nil {
+				t.Fatal(err)
+			}
+			if test.legacy {
+				const call = "finish-before-crash"
+				state.Staged = []model.Message{{Role: model.MessageRoleAssistant, Content: []model.MessagePart{
+					model.TextPart{Text: "private text"},
+					model.ToolCallPart{ToolCallID: call, ToolName: finishSilentlyToolName, Input: `{}`},
+				}}}
+				state.Results = map[string]model.Message{call: {Role: model.MessageRoleTool, Content: []model.MessagePart{
+					model.ToolResultPart{ToolCallID: call, Output: model.ToolResultOutputContentText{Text: "Finished silently."}},
+				}}}
+				state.Complete = true
+			} else {
+				state.Final = "private prose from a prior step"
+				state.StagedFinal = true
+			}
+			if err := s.save(ctx, j, state); err != nil {
+				t.Fatal(err)
+			}
+			language := &capturedPromptModel{}
+			s.Model = language
+			if err := s.execute(ctx, j, s.Clara.stream, s.Clara.checkReply); err != nil {
+				t.Fatal(err)
+			}
+			current, err := s.DB.Client.Run.Get(ctx, j.turn)
+			if err != nil {
+				t.Fatal(err)
+			}
+			status, detail := string(current.State), current.Error
+			if status != "completed" || detail != "" || len(language.calls) != 0 {
+				t.Fatalf("after restart: status=%q error=%q model calls=%d", status, detail, len(language.calls))
+			}
+			if messages := transcript(t, s, c.ID); len(messages) != 1 || messages[0] != "user:hello" {
+				t.Fatalf("restart added a message: %v", messages)
+			}
+		})
 	}
 }
 

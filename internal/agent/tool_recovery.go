@@ -12,6 +12,8 @@ import (
 	"clara-code/pkg/model"
 )
 
+const finishSilentlyToolName = "finish_silently" // Retired tool recorded in older histories and checkpoints.
+
 var (
 	toolNotDispatched  = prompts.MustRender("tool-not-dispatched", nil)
 	toolResultLost     = prompts.MustRender("tool-result-lost", nil)
@@ -55,7 +57,7 @@ func (state *checkpoint) interruptedToolResult(call model.ToolCallPart) (model.T
 	switch {
 	case localTaskTool(call.ToolName), call.ToolName == questionToolName,
 		call.ToolName == "compress_context", call.ToolName == "fold_context", call.ToolName == faceExpressionToolName,
-		call.ToolName == finishSilentlyToolName:
+		call.ToolName == finishSilentlyToolName, call.ToolName == skipReplyToolName:
 		detail = toolResultLost
 	case state.Effects[call.ToolCallID]:
 		detail, unknown = toolOutcomeUnknown, true
@@ -94,6 +96,9 @@ func (state *checkpoint) recoverPending() bool {
 				seen[call.ToolCallID] = true
 				hasLocalCalls = true
 				result, uncertain := state.interruptedToolResult(call)
+				if call.ToolName == "message_send" {
+					state.recordAcceptedReply(result)
+				}
 				unknown = unknown || uncertain
 				results.Content = append(results.Content, result)
 			}
@@ -114,7 +119,7 @@ func (state *checkpoint) recoverPending() bool {
 			unknown = true
 		}
 	}
-	if state.StagedFinal && !hasLocalCalls && finalText.Len() > 0 {
+	if state.StagedFinal && !hasLocalCalls {
 		state.Final, state.Complete = finalText.String(), true
 	}
 	state.clearStaged()
@@ -123,6 +128,7 @@ func (state *checkpoint) recoverPending() bool {
 
 func (state *checkpoint) clearStaged() {
 	state.Staged, state.Results, state.Effects, state.ReadCalls, state.StagedFinal = nil, nil, nil, nil, false
+	state.StagedReplyInputID = 0
 }
 
 func (s *Service) recoverToolEffects(ctx context.Context, client *ent.Client, j job, state *checkpoint) error {

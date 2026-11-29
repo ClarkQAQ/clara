@@ -185,6 +185,10 @@ func (s *Service) compactHistory(ctx context.Context, selected *ent.Conversation
 	}
 	compactor := modelCompactor(language)
 	compactor.Force = true
+	compactor.Transcript = func(history []model.Message) ([]model.Message, error) {
+		return withoutLegacyFinishCalls(history), nil
+	}
+	compactor.Assemble = compactor.Transcript
 	history, err := compactor.Fit(ctx, language, "", source, nil)
 	if err != nil || len(history) == 0 {
 		return nil, ErrInvalid

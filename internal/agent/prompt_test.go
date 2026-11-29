@@ -218,9 +218,16 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 					"Omit reply_to by default", "If the user explicitly asks you to quote", "exact #ID on the destination channel",
 					"find it with message_search on that channel", `"text":"Got it.","reply_to":"#42"`,
 					residentReceipts, "pending or sending", "delivered receipt confirms delivery", "quote_unavailable", "separate ordinary message",
-					residentCompletion, "empty final response and no finish_silently call", "without a visible reply",
+					residentCompletion, "end normally with an empty final response", "honor the request without an acknowledgement or reaction",
+					"a tool to skip the reply is offered", "pass the exact message_id from that input's header", "use the tool alone as your last action",
 					"message_send({\"channel\":\"web\",\"text\":\"Hi there!\"})",
-					"Treat delegation results as internal events", "send it with message_send", finishSilentlyToolName)
+					"Treat delegation results as internal events", "send it with message_send")
+				if strings.Contains(policy, finishSilentlyToolName) || promptTool(call, finishSilentlyToolName) {
+					t.Fatal("resident prompt exposed the retired finish tool")
+				}
+				if strings.Contains(policy, skipReplyToolName) {
+					t.Fatal("resident prompt advertised the skip tool by name independently of the tool list")
+				}
 				if strings.Contains(policy, "Web already shows the callback card") {
 					t.Fatal("resident prompt assumes the user can see delegation callbacks")
 				}
@@ -233,7 +240,7 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 						t.Errorf("resident prompt included ordinary Agent policy %q", absent)
 					}
 				}
-				for _, required := range []string{"message_send", messageReactionTool, finishSilentlyToolName, "manage_conversations", "get_plan", "update_plan"} {
+				for _, required := range []string{"message_send", skipReplyToolName, messageReactionTool, "manage_conversations", "get_plan", "update_plan"} {
 					if !promptTool(call, required) {
 						t.Errorf("resident prompt lacks tool %q", required)
 					}
@@ -251,15 +258,34 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 					case "message_send":
 						function := item.(model.FunctionTool)
 						requirePromptText(t, function.Description, residentMessageFormat, emojiPolicy, residentQuoteInstructions, residentReceipts, residentCompletion)
+						if strings.Contains(function.Description, finishSilentlyToolName) || strings.Contains(function.Description, skipReplyToolName) ||
+							strings.Contains(function.Description, "tool to skip the reply") {
+							t.Fatal("message_send advertised an extra tool to finish the turn")
+						}
 						properties, _ := function.InputSchema["properties"].(map[string]any)
 						reply, _ := properties["reply_to"].(map[string]any)
 						required, _ := function.InputSchema["required"].([]any)
 						if reply["type"] != "string" || !slices.Contains(required, any("channel")) || slices.Contains(required, any("reply_to")) {
 							t.Fatalf("message_send reply_to must be an optional string: %+v", function.InputSchema)
 						}
-					case finishSilentlyToolName:
-						requirePromptText(t, item.(model.FunctionTool).Description, "only to intentionally finish the turn without sending a visible reply",
-							"After an accepted reply, end normally with an empty final response")
+					case skipReplyToolName:
+						function := item.(model.FunctionTool)
+						requirePromptText(t, function.Description, "latest incoming Web or channel message", "exact message_id from the incoming message header",
+							"without an acknowledgement or reaction", "call this tool alone as your last action")
+						properties, _ := function.InputSchema["properties"].(map[string]any)
+						messageID, _ := properties["message_id"].(map[string]any)
+						required, _ := function.InputSchema["required"].([]any)
+						if messageID["type"] != "string" || !slices.Equal(required, []any{"message_id"}) {
+							t.Fatalf("skip_reply must require the message ID: %+v", function.InputSchema)
+						}
+					}
+				}
+				if len(language.calls) < 2 {
+					t.Fatal("the model did not continue after sending its reply")
+				}
+				for _, afterReply := range language.calls[1:] {
+					if promptTool(afterReply, skipReplyToolName) {
+						t.Fatal("skip_reply was offered after a visible reply")
 					}
 				}
 			} else {
@@ -270,7 +296,7 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 					t.Fatal("ordinary Agent lost the full Clara Code base")
 				}
 				if strings.Contains(policy, "message_send") || strings.Contains(policy, finishSilentlyToolName) ||
-					promptTool(call, "message_send") || promptTool(call, messageReactionTool) || promptTool(call, finishSilentlyToolName) {
+					promptTool(call, "message_send") || promptTool(call, skipReplyToolName) || promptTool(call, messageReactionTool) || promptTool(call, finishSilentlyToolName) {
 					t.Fatal("resident-only context or tools leaked to a regular Agent")
 				}
 				requirePromptText(t, context, "goal-context-marker")
@@ -291,6 +317,16 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 				t.Fatalf("request-only layers leaked into durable history: %s", history)
 			}
 		})
+	}
+}
+
+func TestResidentReplyReminderHandlesIntentionalSilence(t *testing.T) {
+	reminder := prompts.MustRender("reply-reminder", replyReminderPrompt{MessageID: "#42", ChannelID: "web"})
+	requirePromptText(t, reminder, `for input "#42" from channel "web"`, "call message_send now with the user-facing answer",
+		"If silence was intentional and a tool to skip the reply is offered", "pass this input's exact message_id",
+		"For intentional silence when the tool is unavailable, end normally with an empty final response")
+	if strings.Contains(reminder, finishSilentlyToolName) || strings.Contains(reminder, skipReplyToolName) {
+		t.Fatal("delivery reminder named a finish tool independently of the tool list")
 	}
 }
 
@@ -530,7 +566,7 @@ func TestResearcherReceivesFrameworkWithReadOnlyTools(t *testing.T) {
 	if strings.Contains(policy, memoryReviewInstruction) || !promptTool(child, "search") || !promptTool(child, "list") {
 		t.Fatal("researcher lacks read-only memory access or received maintenance instructions")
 	}
-	for _, absent := range []string{"edit", "write", "exec_command", "message_send", "spawn_agent", "update_goal", faceExpressionToolName, finishSilentlyToolName} {
+	for _, absent := range []string{"edit", "write", "exec_command", "message_send", skipReplyToolName, "spawn_agent", "update_goal", faceExpressionToolName, finishSilentlyToolName} {
 		if promptTool(child, absent) {
 			t.Errorf("researcher request advertised %s", absent)
 		}

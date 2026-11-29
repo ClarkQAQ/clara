@@ -44,21 +44,23 @@ type job struct {
 func (j job) inPlanMode() bool { return j.kind == "ordinary" && j.plan }
 
 type checkpoint struct {
-	PromptWindow     json.RawMessage `json:"-"`
-	Temporary        bool            `json:",omitempty"`
-	PrivateImage     bool            `json:"Knowledge,omitempty"` // Keep the stored flag for private images on resume.
-	PendingMemory    []memoryChange  `json:",omitempty"`
-	Rewrite          *contextRewrite `json:",omitempty"`
-	ContextVersion   int64
-	StagedFinal      bool
-	History          []model.Message
-	Staged           []model.Message
-	Results          map[string]model.Message
-	Effects          map[string]bool
-	ReadCalls        map[string]bool
-	Final            string
-	Complete         bool
-	ReplyReminderFor int64 `json:",omitempty"`
+	PromptWindow       json.RawMessage `json:"-"`
+	Temporary          bool            `json:",omitempty"`
+	PrivateImage       bool            `json:"Knowledge,omitempty"` // Keep the stored flag for private images on resume.
+	PendingMemory      []memoryChange  `json:",omitempty"`
+	Rewrite            *contextRewrite `json:",omitempty"`
+	ContextVersion     int64
+	StagedFinal        bool
+	History            []model.Message
+	Staged             []model.Message
+	Results            map[string]model.Message
+	Effects            map[string]bool
+	ReadCalls          map[string]bool
+	Final              string
+	Complete           bool
+	ReplyReminderFor   int64  `json:",omitempty"`
+	ReplyAcceptedFor   *int64 `json:",omitempty"`
+	StagedReplyInputID int64  `json:",omitempty"`
 }
 
 func (s *Service) run(ctx context.Context, j job) error {
@@ -851,6 +853,9 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 	var reasoning *relay.ReasoningCapture
 	var stepNumber int
 	var stepStarted time.Time
+	var stepReplyInput *ent.Message
+	var stepHasSkipReply, stepHasMessageSend bool
+	var lastLocalToolCall string
 	stopPreview := func() {}
 	defer func() { stopPreview() }()
 	_, err := engine.Stream(ctx, core.AgentStreamCall{
@@ -891,7 +896,28 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 				history = redactImageReasoning(history, prompt.ActiveTurn(history))
 			}
 			history, rewritten := editor.prepare(history)
-			p, err := s.modelPrompt(ctx, j, role, cwd(), tools, tasks)
+			stepTools := tools
+			if role == residentRole {
+				stepReplyInput, err = s.Clara.latestReplyInput(ctx, j)
+				if err != nil {
+					return ctx, core.PrepareStepResult{}, err
+				}
+				accepted, err := s.Clara.replyAccepted(ctx, j, state, stepReplyInput)
+				if err != nil {
+					return ctx, core.PrepareStepResult{}, err
+				}
+				if state.ReplyAcceptedFor == nil {
+					acceptedFor := int64(0)
+					if accepted && stepReplyInput != nil {
+						acceptedFor = stepReplyInput.ID
+					}
+					state.ReplyAcceptedFor = &acceptedFor
+				}
+				if stepReplyInput != nil && !accepted {
+					stepTools = append(slices.Clone(tools), skipReplyTool())
+				}
+			}
+			p, err := s.modelPrompt(ctx, j, role, cwd(), stepTools, tasks)
 			if err != nil {
 				return ctx, core.PrepareStepResult{}, err
 			}
@@ -1010,6 +1036,11 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 		},
 		OnModelMessages: func(messages []model.Message) error {
 			messages = pairedProviderTools(messages)
+			state.StagedReplyInputID = 0
+			if stepReplyInput != nil {
+				state.StagedReplyInputID = stepReplyInput.ID
+			}
+			stepHasSkipReply, stepHasMessageSend, lastLocalToolCall = false, false, ""
 			readTools := make(map[string]bool)
 			for _, item := range currentPrompt.tools {
 				info := item.Info()
@@ -1024,6 +1055,9 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 					if !ok || call.ProviderExecuted {
 						continue
 					}
+					stepHasSkipReply = stepHasSkipReply || call.ToolName == skipReplyToolName
+					stepHasMessageSend = stepHasMessageSend || call.ToolName == "message_send"
+					lastLocalToolCall = call.ToolCallID
 					if readTools[call.ToolName] {
 						state.ReadCalls[call.ToolCallID] = true
 					}
@@ -1070,7 +1104,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			})
 		},
 		OnToolCall: func(call model.ToolCallContent) error {
-			if call.ToolName == faceExpressionToolName || call.ToolName == finishSilentlyToolName {
+			if call.ToolName == faceExpressionToolName || call.ToolName == skipReplyToolName {
 				return nil
 			}
 			if !details {
@@ -1088,6 +1122,34 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 		AuthorizeTool: func(toolCtx context.Context, info model.ToolInfo, call model.ToolCall) error {
 			if state.Complete {
 				return errors.New("the run has already finished")
+			}
+			if role == residentRole && stepHasSkipReply && stepHasMessageSend &&
+				(info.Name == skipReplyToolName || info.Name == "message_send") {
+				return errors.New("choose either sending a message or skipping the reply in this step")
+			}
+			if info.Name == skipReplyToolName {
+				if call.ID != lastLocalToolCall {
+					return errors.New("skip_reply must follow all other tool calls")
+				}
+				var in skipReplyInput
+				if err := json.Unmarshal([]byte(call.Input), &in); err != nil {
+					return errors.New("invalid skip_reply parameters")
+				}
+				input, err := s.Clara.latestReplyInput(toolCtx, j)
+				if err != nil {
+					return err
+				}
+				if input == nil || stepReplyInput == nil || input.ID != stepReplyInput.ID || in.MessageID != messageReference(input) {
+					return errors.New("skip_reply requires the latest received message ID")
+				}
+				accepted, err := s.Clara.replyAccepted(toolCtx, j, state, input)
+				if err != nil {
+					return err
+				}
+				if accepted {
+					return errors.New("a reply to this message has already been accepted")
+				}
+				return nil
 			}
 			if j.inPlanMode() {
 				return tool.PlanOnly(toolCtx, info, call)
@@ -1112,10 +1174,15 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			if result.ToolName == imageViewToolName && imageViews.privateUsed.Load() {
 				state.PrivateImage = true
 			}
-			state.saveToolResult(model.ToolResultPart{ToolCallID: result.ToolCallID, Output: result.Result, ClientMetadata: result.ClientMetadata})
-			if result.ToolName == finishSilentlyToolName && result.StopTurn {
-				// Checkpoint completion with the result so a restart can finish the run.
-				state.Complete, state.Final = true, ""
+			saved := model.ToolResultPart{ToolCallID: result.ToolCallID, Output: result.Result, ClientMetadata: result.ClientMetadata}
+			state.saveToolResult(saved)
+			switch result.ToolName {
+			case "message_send":
+				state.recordAcceptedReply(saved)
+			case skipReplyToolName:
+				if result.StopTurn {
+					state.Complete, state.Final = true, ""
+				}
 			}
 			if sequence := toolCalls[result.ToolCallID]; details && sequence != 0 {
 				return s.DB.Write(ctx, func(tx *ent.Tx) error {
