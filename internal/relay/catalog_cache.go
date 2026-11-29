@@ -5,7 +5,6 @@ import (
 	"slices"
 	"sync"
 
-	"clara-cloud/ent"
 	"clara-cloud/internal/cache"
 )
 
@@ -55,20 +54,15 @@ func (s *Service) cachedModels(ctx context.Context, audience catalogAudience) ([
 }
 
 func (s *Service) cachedModel(ctx context.Context, id string) (Model, error) {
+	load := func(ctx context.Context, id string) (Model, error) {
+		return modelConfig(ctx, s.DB.Client, id)
+	}
 	if s.routing.models == nil {
-		return s.loadModel(ctx, id)
+		return load(ctx, id)
 	}
 	s.routing.mu.RLock()
 	defer s.routing.mu.RUnlock()
-	return s.routing.models.Get(ctx, id, s.loadModel)
-}
-
-func (s *Service) loadModel(ctx context.Context, id string) (Model, error) {
-	value, err := modelConfig(ctx, s.DB.Client, id)
-	if ent.IsNotFound(err) && id == s.Config.Model && s.Config.ModelEndpoint != "" {
-		return s.environmentModel(), nil
-	}
-	return value, err
+	return s.routing.models.Get(ctx, id, load)
 }
 
 func (s *Service) cachedChannel(ctx context.Context, id string) (*channelSnapshot, error) {

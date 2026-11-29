@@ -32,6 +32,7 @@ type Service struct {
 	Auth          auth.Service
 	Config        config.Env
 	Log           *slog.Logger
+	ModelDemo     bool // Set before serving to limit the Agent catalog to the demo model.
 	key           *secret.Box
 	logs          requestlog.Store
 	client        *http.Client
@@ -65,14 +66,9 @@ func newHTTPClient(headerTimeout time.Duration) *http.Client {
 	return &http.Client{Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 }
 
-func (s *Service) environmentModel() Model {
-	return Model{ID: s.Config.Model, DisplayName: s.Config.Model, InternalEnabled: true, APIEnabled: true, Modalities: []string{"text", "image"},
-		Candidates: []Candidate{{Model: s.Config.Model}}}
-}
-
 func (s *Service) visible(ctx context.Context, client *ent.Client, audience catalogAudience) ([]Model, error) {
 	internal := audience == catalogAgent
-	if internal && s.Config.ModelDemo {
+	if internal && s.ModelDemo {
 		return []Model{{ID: "demo", DisplayName: "demo", Efforts: []string{"low", "medium", "high"}, Modalities: []string{"text", "image"}}}, nil
 	}
 	if client == nil {
@@ -81,9 +77,6 @@ func (s *Service) visible(ctx context.Context, client *ent.Client, audience cata
 	list, err := managedModels(ctx, client)
 	if err != nil {
 		return nil, err
-	}
-	if s.Config.Model != "" && s.Config.ModelEndpoint != "" && !slices.ContainsFunc(list, func(m Model) bool { return m.ID == s.Config.Model }) {
-		list = append(list, s.environmentModel())
 	}
 	list = slices.DeleteFunc(list, func(m Model) bool {
 		return (internal && !m.InternalEnabled) || (!internal && !m.APIEnabled)
@@ -96,13 +89,10 @@ func (s *Service) Models(ctx context.Context) ([]Model, string, error) {
 	if err != nil {
 		return nil, "", err
 	}
-	return cloneCatalogModels(values), s.defaultModel(values), nil
+	return cloneCatalogModels(values), defaultModel(values), nil
 }
 
-func (s *Service) defaultModel(values []Model) string {
-	if slices.ContainsFunc(values, func(m Model) bool { return m.ID == s.Config.Model }) {
-		return s.Config.Model
-	}
+func defaultModel(values []Model) string {
 	if len(values) > 0 {
 		return values[0].ID
 	}
@@ -121,7 +111,7 @@ func (s *Service) SelectModel(ctx context.Context, tx *ent.Tx, alias, effort str
 		return "", err
 	}
 	if alias == "" {
-		alias = s.defaultModel(values)
+		alias = defaultModel(values)
 	}
 	for _, value := range values {
 		if value.ID == alias && (effort == "" || slices.Contains(value.Efforts, effort)) {

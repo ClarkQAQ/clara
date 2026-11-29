@@ -519,11 +519,13 @@ type ModelSelection struct {
 }
 
 type MessageAttachment struct {
-	Path       string `json:"path"`
-	Name       string `json:"name"`
-	SourcePath string `json:"source_path,omitempty"`
-	MIME       string `json:"mime,omitempty"`
-	LegacyPath string `json:"legacy_path,omitempty"`
+	Path       string              `json:"path"`
+	Name       string              `json:"name"`
+	SourcePath string              `json:"source_path,omitempty"`
+	MIME       string              `json:"mime,omitempty"`
+	LegacyPath string              `json:"legacy_path,omitempty"`
+	Quoted     bool                `json:"quoted,omitempty"`
+	SendType   wire.AttachmentType `json:"send_type,omitempty"`
 }
 
 func (s *Service) SendChannel(ctx context.Context, account, conversation, text, request, binding, replyKey string, version []byte, files []MessageAttachment, source *wire.InboundSource, metadata *wire.InboundMetadata) (string, error) {
@@ -570,7 +572,11 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 			if err != nil {
 				return err
 			}
-			if (!approve && existing.Body != text) || existing.ReplyTo != reply || !sameInputFiles(previous[existing.Key], files) {
+			stored, incoming := previous[existing.Key], files
+			if role == "channel" {
+				stored, incoming = unquotedInputFiles(stored), unquotedInputFiles(incoming)
+			}
+			if (!approve && existing.Body != text) || existing.ReplyTo != reply || !sameInputFiles(stored, incoming) {
 				return ErrInvalid
 			}
 			turn = existing.TurnID
@@ -698,7 +704,9 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 		create := tx.Message.Create().SetKey(messageID).SetConversationID(conversation).SetTurnID(turn).
 			SetRole(role).SetReplyTo(reply).SetKnowledgeContext(encodeKnowledgeContext(knowledgeContext)).SetCreatedAt(createdAt)
 		if source != nil {
-			create.SetChannelSource(source)
+			stored := *source
+			stored.QuotedText = limitedReplyQuote(stored.QuotedText)
+			create.SetChannelSource(&stored)
 		}
 		incoming, err := createMessageBatch(ctx, tx, create, text, captured)
 		if err != nil {

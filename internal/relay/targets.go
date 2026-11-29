@@ -35,20 +35,18 @@ func (s *Service) targets(ctx context.Context, model Model) ([]routeTarget, erro
 	for offset := range model.Candidates {
 		index := (model.Active + offset) % len(model.Candidates)
 		candidate := model.Candidates[index]
+		channel, ok := channels[candidate.ChannelID]
+		if !ok {
+			var err error
+			channel, err = s.cachedChannel(ctx, candidate.ChannelID)
+			if err != nil && !ent.IsNotFound(err) {
+				return nil, err
+			}
+			channels[candidate.ChannelID] = channel
+		}
 		var keys []string
-		if id := candidate.ChannelID; id != "" {
-			channel, ok := channels[id]
-			if !ok {
-				var err error
-				channel, err = s.cachedChannel(ctx, id)
-				if err != nil && !ent.IsNotFound(err) {
-					return nil, err
-				}
-				channels[id] = channel
-			}
-			if channel != nil && channel.config.Enabled {
-				keys = enabledKeys(channel.config, candidate.KeyID)
-			}
+		if channel != nil && channel.config.Enabled {
+			keys = enabledKeys(channel.config, candidate.KeyID)
 		}
 		if len(keys) == 0 {
 			keys = []string{candidate.KeyID}

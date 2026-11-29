@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/json"
@@ -8,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"path"
+	"slices"
 	"strings"
 
 	"clara-cloud/ent"
@@ -35,10 +37,38 @@ var (
 )
 
 type SendOutput struct {
-	Channel     string   `json:"channel"`
-	Text        string   `json:"text"`
-	Attachments []string `json:"attachments,omitempty"`
-	ReplyTo     string   `json:"reply_to,omitempty" description:"Optional message ID such as #42 from the same channel. Set this to quote a specific message in the channel."`
+	Channel     string           `json:"channel"`
+	Text        string           `json:"text,omitempty"`
+	Attachments []SendAttachment `json:"attachments,omitempty"`
+	ReplyTo     string           `json:"reply_to,omitempty" description:"Optional message ID such as #42 from the same channel. Set this to quote a specific message in the channel."`
+}
+
+type SendAttachment struct {
+	Path string              `json:"path" description:"Local workspace file path."`
+	Type wire.AttachmentType `json:"type" enum:"file,image,sticker,voice,audio,video" description:"Delivery format supported by the destination channel."`
+}
+
+func (a *SendAttachment) UnmarshalJSON(raw []byte) error {
+	if len(raw) > 0 && raw[0] == '"' {
+		var name string
+		if err := json.Unmarshal(raw, &name); err != nil {
+			return err
+		}
+		*a = SendAttachment{Path: name}
+		return nil
+	}
+	type attachment SendAttachment
+	var item attachment
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&item); err != nil {
+		return err
+	}
+	if item.Path == "" || item.Type == "" {
+		return ErrInvalid
+	}
+	*a = SendAttachment(item)
+	return nil
 }
 
 type SentMessage struct {
@@ -68,18 +98,21 @@ func (r *ResidentRuntime) sendTool(j job, cwd func() string) tool.Tool {
 		if err := decoder.Decode(&in); err != nil || decoder.Decode(new(json.RawMessage)) != io.EOF {
 			return tool.ErrorResult("Invalid message parameters"), nil
 		}
-		for i, name := range in.Attachments {
-			target, err := agentfs.ResolveWorkspace(name, cwd(), "")
-			if err != nil || target.Scheme != "local" || name == "" {
+		for i, attachment := range in.Attachments {
+			target, err := agentfs.ResolveWorkspace(attachment.Path, cwd(), "")
+			if err != nil || target.Scheme != "local" || attachment.Path == "" {
 				return tool.ErrorResult("Attachments must use local file paths"), nil
 			}
-			in.Attachments[i] = target.String()
+			in.Attachments[i].Path = target.String()
 		}
 		result, err := r.sendOutput(ctx, j.account, j.conversation, j.turn, call.ID, in, true)
 		if err != nil {
 			return tool.ErrorResult(err.Error()), nil
 		}
-		if await := r.service.AwaitChannelDelivery; in.ReplyTo != "" && await != nil &&
+		nativeMedia := slices.ContainsFunc(in.Attachments, func(attachment SendAttachment) bool {
+			return attachment.Type != "" && attachment.Type != wire.AttachmentFile
+		})
+		if await := r.service.AwaitChannelDelivery; await != nil && (in.ReplyTo != "" || nativeMedia) &&
 			(result.Status == "pending" || result.Status == "sending") {
 			if status := await(ctx, j.conversation, j.turn, result.ID); status != "" {
 				result.Status = status
@@ -120,6 +153,9 @@ func matchingOutputAttachments(key string, saved, files []MessageAttachment, sou
 		return false
 	}
 	for i, previous := range saved {
+		if previous.SendType != files[i].SendType {
+			return false
+		}
 		source := sources[i]
 		if previous == files[i] || previous.Path == files[i].Path && previous.SourcePath == "" ||
 			source.scope == blob.ConversationFiles && previous.Path == source.path &&
@@ -167,13 +203,13 @@ func (r *ResidentRuntime) sendOutput(ctx context.Context, account, owner, run, c
 	s := r.service
 	files := make([]MessageAttachment, 0, len(in.Attachments))
 	sources := make([]outputAttachment, 0, len(in.Attachments))
-	for _, name := range in.Attachments {
-		source, err := outputSource(name)
+	for _, attachment := range in.Attachments {
+		source, err := outputSource(attachment.Path)
 		if err != nil {
 			return result, err
 		}
 		filename := path.Base(source.path)
-		files = append(files, MessageAttachment{Name: filename, SourcePath: source.key()})
+		files = append(files, MessageAttachment{Name: filename, SourcePath: source.key(), SendType: attachment.Type})
 		sources = append(sources, source)
 	}
 	err := s.DB.Write(ctx, func(tx *ent.Tx) error {
@@ -214,6 +250,39 @@ func (r *ResidentRuntime) sendOutput(ctx context.Context, account, owner, run, c
 			}
 			return nil
 		}
+		platform := "web"
+		var binding *ent.ChannelBinding
+		if in.Channel != "web" {
+			binding, err = tx.ChannelBinding.Query().Where(channelbinding.IDEQ(in.Channel),
+				channelbinding.AccountIDEQ(account), channelbinding.EnabledEQ(true),
+				channelbinding.PlatformIn(channelbinding.PlatformTelegram, channelbinding.PlatformWechat)).Only(ctx)
+			if err != nil {
+				return err
+			}
+			platform = string(binding.Platform)
+		}
+		types := wire.AttachmentTypes(platform)
+		for _, file := range files {
+			if file.SendType != "" && !slices.Contains(types, file.SendType) {
+				return fmt.Errorf("%w: attachment type %q is unavailable on this channel", ErrInvalid, file.SendType)
+			}
+		}
+		label, routeKey := "Web", ""
+		var route *wire.DeliveryMetadata
+		result.Status = "delivered"
+		if binding != nil {
+			label = channelBindingLabel(binding)
+			routeKey, route, err = channelDeliveryRoute(ctx, tx, binding, owner, run, in.ReplyTo)
+			if err != nil {
+				return err
+			}
+			result.Status = "pending"
+		} else if in.ReplyTo != "" {
+			if _, err := tx.Message.Query().Where(message.KeyEQ(in.ReplyTo), message.ConversationIDEQ(owner),
+				message.ChannelIDEQ("web")).OnlyID(ctx); err != nil {
+				return err
+			}
+		}
 		chat, err := tx.Conversation.Get(ctx, owner)
 		if err != nil {
 			return err
@@ -230,29 +299,6 @@ func (r *ResidentRuntime) sendOutput(ctx context.Context, account, owner, run, c
 				continue
 			}
 			if err := s.Blobs.AttachConversationFile(ctx, tx, account, owner, chat.Title, source.path, attachment.Path, source.scope); err != nil {
-				return err
-			}
-		}
-		label, routeKey := "Web", ""
-		var route *wire.DeliveryMetadata
-		result.Status = "delivered"
-		var binding *ent.ChannelBinding
-		if in.Channel != "web" {
-			binding, err = tx.ChannelBinding.Query().Where(channelbinding.IDEQ(in.Channel),
-				channelbinding.AccountIDEQ(account), channelbinding.EnabledEQ(true),
-				channelbinding.PlatformIn(channelbinding.PlatformTelegram, channelbinding.PlatformWechat)).Only(ctx)
-			if err != nil {
-				return err
-			}
-			label = channelBindingLabel(binding)
-			routeKey, route, err = channelDeliveryRoute(ctx, tx, binding, owner, run, in.ReplyTo)
-			if err != nil {
-				return err
-			}
-			result.Status = "pending"
-		} else if in.ReplyTo != "" {
-			if _, err := tx.Message.Query().Where(message.KeyEQ(in.ReplyTo), message.ConversationIDEQ(owner),
-				message.ChannelIDEQ("web")).OnlyID(ctx); err != nil {
 				return err
 			}
 		}
@@ -389,13 +435,14 @@ func (r *ResidentRuntime) channelsTool(account string) tool.Tool {
 		Effects: []tool.Effect{tool.EffectRead}, ParallelSafe: true,
 	}, func(ctx context.Context, _ struct{}) (tool.Result, error) {
 		type channel struct {
-			ID                      string `json:"channel"`
-			Label                   string `json:"label"`
-			DeliveryContextRequired bool   `json:"delivery_context_required"`
-			CanSend                 bool   `json:"can_send"`
-			Attachments             bool   `json:"attachments"`
+			ID                      string                `json:"channel"`
+			Label                   string                `json:"label"`
+			DeliveryContextRequired bool                  `json:"delivery_context_required"`
+			CanSend                 bool                  `json:"can_send"`
+			Attachments             bool                  `json:"attachments"`
+			AttachmentTypes         []wire.AttachmentType `json:"attachment_types"`
 		}
-		items := []channel{{ID: "web", Label: "Web", CanSend: true, Attachments: true}}
+		items := []channel{{ID: "web", Label: "Web", CanSend: true, Attachments: true, AttachmentTypes: wire.AttachmentTypes("web")}}
 		err := r.service.DB.Read(ctx, func(tx *ent.Tx) error {
 			bindings := tx.ChannelBinding.Query().Where(channelbinding.AccountIDEQ(account), channelbinding.EnabledEQ(true),
 				channelbinding.PlatformIn(channelbinding.PlatformTelegram, channelbinding.PlatformWechat))
@@ -413,9 +460,10 @@ func (r *ResidentRuntime) channelsTool(account string) tool.Tool {
 			}
 			for _, row := range rows {
 				telegram := row.Platform == channelbinding.PlatformTelegram
+				types := wire.AttachmentTypes(string(row.Platform))
 				items = append(items, channel{
 					ID: modelChannelReference(row.ID), Label: channelBindingLabel(row), DeliveryContextRequired: !telegram,
-					CanSend: telegram || available[row.ID], Attachments: telegram || row.Platform == channelbinding.PlatformWechat,
+					CanSend: telegram || available[row.ID], Attachments: len(types) > 0, AttachmentTypes: types,
 				})
 			}
 			return nil

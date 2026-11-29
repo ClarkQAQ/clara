@@ -17,6 +17,7 @@ import (
 	"clara-cloud/ent/event"
 	"clara-cloud/ent/message"
 	"clara-cloud/ent/run"
+	"clara-cloud/internal/blob"
 	"clara-cloud/internal/channel/wire"
 	"clara-cloud/internal/config"
 	"clara-cloud/internal/db/entstore"
@@ -41,6 +42,27 @@ func (a *deliveryAdapter) Close() error { return nil }
 type gatedDeliveryAdapter struct {
 	entered chan<- string
 	release <-chan struct{}
+}
+
+type mediaDeliveryAdapter struct {
+	deliveryAdapter
+	prepared []string
+	files    []wire.File
+}
+
+func (a *mediaDeliveryAdapter) PrepareFile(_ context.Context, f wire.File) (wire.File, error) {
+	a.prepared = append(a.prepared, f.Name)
+	if string(f.Body) == "invalid" {
+		return wire.File{}, wire.ErrAttachmentUnavailable
+	}
+	f.Body = append(f.Body, []byte(" prepared")...)
+	f.Media = &wire.FileMedia{Width: 2, Height: 3}
+	return f, nil
+}
+
+func (a *mediaDeliveryAdapter) SendFile(_ context.Context, _ wire.SendOptions, f wire.File) error {
+	a.files = append(a.files, f)
+	return nil
 }
 
 func (a gatedDeliveryAdapter) Send(ctx context.Context, _ wire.SendOptions, text string) error {
@@ -395,5 +417,56 @@ func testMessageDelivery(t *testing.T, dsn string) {
 	if count, err := database.ChannelDelivery.Query().Where(channeldelivery.BindingIDEQ(newBinding.ID),
 		channeldelivery.StateEQ("interrupted")).Count(ctx); err != nil || count != 0 {
 		t.Fatalf("terminal quote rejection blocked the outbox: %d, %v", count, err)
+	}
+	stopWorker()
+	<-workerDone
+	cfg.BlobBackend, cfg.MaxFileBytes = "localfs", 1<<20
+	storage, err := blob.New(ctx, database, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer storage.Close()
+	service.blobs = storage
+	files := []outboundFile{
+		{Path: "/valid.png", Name: "valid.png", SendType: wire.AttachmentImage},
+		{Path: "/invalid.png", Name: "invalid.png", SendType: wire.AttachmentImage},
+		{Path: "/legacy.png", Name: "legacy.png", Mime: "image/png"},
+	}
+	for index, body := range []string{"valid", "invalid", "legacy"} {
+		if err := storage.Write(ctx, newBinding.Account, files[index].Path, []byte(body), 0600, false, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	queueFiles := func(sequence int64, id, text string, files []outboundFile, progress int64) string {
+		t.Helper()
+		id = queue(newBinding, sequence, id, text)
+		raw, err := json.Marshal(files)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := database.ChannelDelivery.UpdateOneID(id).SetFiles(raw).SetProgress(progress).Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	invalidMedia := queueFiles(100, "invalid-media", "must not send before checking all media", files[:2], 0)
+	resumedMedia := queueFiles(110, "resumed-media", "already sent", []outboundFile{files[1], files[0], files[2]}, 2)
+	media := &mediaDeliveryAdapter{}
+	if advanced, err := service.deliver(ctx, newBinding, media); err != nil || !advanced {
+		t.Fatalf("invalid media did not settle: %v", err)
+	}
+	assertState(invalidMedia, wire.DeliveryAttachmentUnavailable)
+	if len(media.calls) != 0 || len(media.files) != 0 || strings.Join(media.prepared, ",") != "valid.png,invalid.png" {
+		t.Fatalf("sending started before preflight finished: %+v", media)
+	}
+	media.prepared = nil
+	if advanced, err := service.deliver(ctx, newBinding, media); err != nil || !advanced {
+		t.Fatalf("later media could not resume after terminal rejection: %v", err)
+	}
+	assertState(resumedMedia, "delivered")
+	if len(media.calls) != 0 || len(media.files) != 2 || strings.Join(media.prepared, ",") != "valid.png" ||
+		media.files[0].Type != wire.AttachmentImage || media.files[0].Media == nil || string(media.files[0].Body) != "valid prepared" ||
+		media.files[1].Type != "" || media.files[1].Mime != "image/png" || string(media.files[1].Body) != "legacy" {
+		t.Fatalf("resumed media changed order, bytes, or types: %+v", media)
 	}
 }

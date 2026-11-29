@@ -236,10 +236,10 @@ function FoldContent({open, children}: {open: boolean; children: ReactNode}) {
   </div>
 }
 
-export function TurnProcess({ turn, events, finalText, renderFinal, structured, conversation, notices, report, epoch, animateInitial, onReveal, contextOperationRunning, pendingQuestions, files, retry, retrying }: {
+export function TurnProcess({ turn, events, finalText, renderFinal, structured, conversation, notices, report, epoch, animateInitial, onReveal, contextOperationRunning, pendingQuestions, files, outputs, retry, retrying }: {
   turn: Turn; events: Event[]; finalText?: string; renderFinal?: (draft?: string, reveals?: ReplyReveal[]) => ReactNode; structured?: boolean
   conversation: string; notices?: ReactNode; report: Report; epoch: number; animateInitial: boolean; onReveal: () => void; contextOperationRunning?: boolean
-  pendingQuestions: Set<bigint>; files?: TurnFile[]; retry?: () => void; retrying?: boolean
+  pendingQuestions: Set<bigint>; files?: TurnFile[]; outputs?: ReactNode; retry?: () => void; retrying?: boolean
 }) {
   const active = isActiveTurn(turn)
   const planning = turn.mode === TurnMode.PLAN
@@ -259,6 +259,7 @@ export function TurnProcess({ turn, events, finalText, renderFinal, structured, 
     if (active || showingFinalDraft || wasPlaying.current) onReveal()
     wasPlaying.current = showingFinalDraft
   }, [shown, active, showingFinalDraft, onReveal])
+  const retryAction = retry && <button type="button" className="chip turn-retry" disabled={retrying} onClick={retry}><RefreshIcon />{retrying ? '正在重试…' : '重试'}</button>
   return <><section className="agent-turn" aria-label={planning ? '计划过程' : '执行过程'}>
     {(!planning || active) && (!contextOperationRunning || hasDetails) && <TurnTime turn={turn} expanded={open} waitingForQuestion={waitingForQuestion}
       toggle={!planning && hasDetails ? () => setOverride({active, open: !open}) : undefined} />}
@@ -282,8 +283,8 @@ export function TurnProcess({ turn, events, finalText, renderFinal, structured, 
     {thinking && <p className="thinking-status" role="status">正在思考</p>}
     {notices}
     {planning && !active && <TurnTime turn={turn} />}
-    {retry && <button type="button" className="chip turn-retry" disabled={retrying} onClick={retry}><RefreshIcon />{retrying ? '正在重试…' : '重试'}</button>}
-  </section>{renderFinal?.(showingFinalDraft ? shown : undefined, reveals)}</>
+    {!outputs && retryAction}
+  </section>{outputs}{outputs && retryAction}{renderFinal?.(showingFinalDraft ? shown : undefined, reveals)}</>
 }
 
 function Reasoning({ item, epoch, animateInitial, onReveal }: {

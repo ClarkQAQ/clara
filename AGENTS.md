@@ -14,7 +14,7 @@ Use Go 1.27, Bun, and `protoc`. Run `sh scripts/verify-go-modules.sh` to downloa
 - `(cd web && bun install --frozen-lockfile)` installs the frontend dependencies from the lockfile.
 - `go generate .` generates Go Protobuf and Connect code and API documentation. `(cd web && bun run generate:rpc)` generates TypeScript alone. The frontend `dev` and `build` commands run it automatically.
 - `go generate ./...` generates Go RPC and Ent code and builds the web assets. Use `go generate ./ent` to generate Ent alone.
-- Follow [README.md](README.md) to create local configuration from `.env.example` before first startup. Generate keys with `go run . keygen`. Set `MODEL_DEMO=true` to use the deterministic model. Start the service with `go run . server`. It listens on `127.0.0.1:8080` by default.
+- Follow [README.md](README.md) to create local configuration from `.env.example` before first startup. Generate keys with `go run . keygen`. Start the service with `go run . server`. It listens on `127.0.0.1:8080` by default. Pass `--demo` to `server` for the deterministic test model.
 - `(cd web && bun run dev)` starts the Vite development server and proxies to the local Go service by default. `go build -o clara-cloud .` builds the binary with embedded web assets.
 
 ## Code style
@@ -29,7 +29,7 @@ Format Go with `gofmt` and tabs. Use two-space indentation for frontend code, `P
 
 Go tests use the standard library's `testing` package. Place tests beside their implementation, in `*_test.go` files with `TestXxx` functions. Run `go test ./...`, and run `go test -race ./...` for changes involving concurrency. There is no coverage threshold. Cover key paths and regressions when changing behavior.
 
-For new or changed frontend features, run `(cd web && bun run build && bun test)` and verify the affected flows and regressions in a browser as directed by [DESIGN.md](DESIGN.md). Choose browsers and viewports relevant to the change. Use a separate temporary data directory if starting the backend, and set `MODEL_DEMO=true` when a model reply is needed.
+For new or changed frontend features, run `(cd web && bun run build && bun test)` and verify the affected flows and regressions in a browser as directed by [DESIGN.md](DESIGN.md). Choose browsers and viewports relevant to the change. Use a separate temporary data directory if starting the backend. Start with `go run . server --demo` when a model reply is needed.
 
 ## Commits and pull requests
 

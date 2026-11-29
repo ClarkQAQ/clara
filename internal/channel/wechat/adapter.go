@@ -1,12 +1,19 @@
 package wechat
 
 import (
+	"bytes"
 	"context"
 	"crypto/md5"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"image"
+	_ "image/gif"
+	_ "image/jpeg"
+	_ "image/png"
+	"net/http"
 	"net/url"
 	"path"
 	"strconv"
@@ -14,6 +21,7 @@ import (
 
 	"clara-cloud/internal/channel/wire"
 	"clara-cloud/internal/id"
+	_ "golang.org/x/image/webp"
 )
 
 type Adapter struct {
@@ -173,9 +181,41 @@ func (t typingSession) SetTyping(ctx context.Context, active bool) error {
 	return t.adapter.client.sendTyping(ctx, t.adapter.token, t.adapter.peer, t.ticket, status)
 }
 
+func (a *Adapter) PrepareFile(ctx context.Context, file wire.File) (wire.File, error) {
+	if err := ctx.Err(); err != nil {
+		return wire.File{}, err
+	}
+	switch file.Type {
+	case "", wire.AttachmentFile:
+		return file, nil
+	case wire.AttachmentImage:
+		const maxPixels = 16_000_000
+		config, format, err := image.DecodeConfig(bytes.NewReader(file.Body))
+		if err != nil || config.Width <= 0 || config.Height <= 0 || config.Width > maxPixels/config.Height ||
+			(format != "jpeg" && format != "png" && format != "gif" && format != "webp") {
+			return wire.File{}, fmt.Errorf("%w: WeChat images must be JPEG, PNG, GIF, or WebP within the image size limit", wire.ErrAttachmentUnavailable)
+		}
+		if _, _, err := image.Decode(bytes.NewReader(file.Body)); err != nil {
+			return wire.File{}, fmt.Errorf("%w: invalid WeChat image", wire.ErrAttachmentUnavailable)
+		}
+		file.Mime = "image/" + format
+		file.Media = &wire.FileMedia{Width: config.Width, Height: config.Height}
+		return file, nil
+	default:
+		return wire.File{}, wire.ErrAttachmentUnavailable
+	}
+}
+
 func (a *Adapter) SendFile(ctx context.Context, options wire.SendOptions, file wire.File) error {
 	if options.ContextToken == "" {
 		return fmt.Errorf("WeChat delivery context is missing")
+	}
+	if file.Media == nil {
+		var err error
+		file, err = a.PrepareFile(ctx, file)
+		if err != nil {
+			return err
+		}
 	}
 	var key [16]byte
 	if _, err := rand.Read(key[:]); err != nil {
@@ -188,13 +228,13 @@ func (a *Adapter) SendFile(ctx context.Context, options wire.SendOptions, file w
 	fileID := id.New("media")
 	checksum := md5.Sum(file.Body) // iLink requires a plaintext MD5 for its upload API.
 	mediaType := mediaFile
-	isImage := strings.HasPrefix(file.Mime, "image/")
+	isImage := file.Type == wire.AttachmentImage || file.Type == "" && strings.HasPrefix(file.Mime, "image/")
 	if isImage {
 		mediaType = mediaImage
 	}
 	upload, err := a.client.uploadURL(ctx, a.token, uploadRequest{FileKey: fileID, MediaType: mediaType, ToUserID: a.peer, RawSize: len(file.Body), RawFileMD5: hex.EncodeToString(checksum[:]), FileSize: len(encrypted), AESKey: encodeAESKeyHex(key[:])})
 	if err != nil {
-		return err
+		return attachmentSendError(file.Type, err)
 	}
 	address := a.client.cdnUploadURL(upload.UploadParam, fileID)
 	if upload.UploadFullURL != "" {
@@ -216,5 +256,14 @@ func (a *Adapter) SendFile(ctx context.Context, options wire.SendOptions, file w
 	} else {
 		item = outgoingItem{Type: itemFile, FileItem: &outgoingFile{Media: media, FileName: file.Name, Len: strconv.Itoa(len(file.Body))}}
 	}
-	return a.send(ctx, options, item)
+	return attachmentSendError(file.Type, a.send(ctx, options, item))
+}
+
+func attachmentSendError(typ wire.AttachmentType, err error) error {
+	var response *apiError
+	if typ != "" && errors.As(err, &response) &&
+		(response.status == http.StatusRequestEntityTooLarge || response.status == http.StatusUnsupportedMediaType) {
+		return wire.ErrAttachmentUnavailable
+	}
+	return err
 }

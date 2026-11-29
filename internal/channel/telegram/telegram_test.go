@@ -161,7 +161,7 @@ func TestReplyToBotUsesSameChatAndOriginalAuthor(t *testing.T) {
 			calls := 0
 			api := tg.NewClient(tgmock.Invoker(func(request bin.Encoder) (bin.Encoder, error) {
 				calls++
-				original := &tg.Message{ID: 55, PeerID: test.originalPeer, FromID: &tg.PeerUser{UserID: test.author}}
+				original := &tg.Message{ID: 55, PeerID: test.originalPeer, FromID: &tg.PeerUser{UserID: test.author}, Message: "bot reply"}
 				switch request := request.(type) {
 				case *tg.MessagesGetMessagesRequest:
 					if _, ok := test.peer.(*tg.PeerChat); !ok || request.ID[0].(*tg.InputMessageID).ID != 55 {
@@ -188,6 +188,15 @@ func TestReplyToBotUsesSameChatAndOriginalAuthor(t *testing.T) {
 			}, msg)
 			if err != nil || got.Directed != test.expected || got.Peer != test.peerID {
 				t.Fatalf("got %+v, error %v", got, err)
+			}
+			if test.expected {
+				if got.ResolveQuote == nil {
+					t.Fatal("reply to bot has no quote resolver")
+				}
+				quote, err := got.ResolveQuote(ctx)
+				if err != nil || quote.Text != "bot reply" || calls != 1 {
+					t.Fatalf("quote %+v, %d lookups, error %v", quote, calls, err)
+				}
 			}
 			if (calls == 0) != (test.replyPeer != nil) {
 				t.Fatalf("made %d message lookups", calls)

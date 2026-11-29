@@ -14,6 +14,7 @@ import (
 	"clara-cloud/ent/message"
 	"clara-cloud/internal/agentfs"
 	"clara-cloud/internal/blob"
+	"clara-cloud/internal/channel/wire"
 	"clara-code/pkg/model"
 )
 
@@ -60,7 +61,7 @@ func TestResidentFindsViewsAndForwardsHistoricalImage(t *testing.T) {
 				page.Hits[0].Path != "local://"+location {
 				t.Fatalf("historical picture search = %+v", result)
 			}
-			input.Attachments = []string{page.Hits[0].Path}
+			input.Attachments = []SendAttachment{{Path: page.Hits[0].Path, Type: wire.AttachmentFile}}
 			return knowledgeFixtureCall(t, "image_view", map[string]any{"path": page.Hits[0].Path}), nil
 		case 3:
 			pictures := imageParts(call.Prompt)

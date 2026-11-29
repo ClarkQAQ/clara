@@ -181,6 +181,8 @@ func (s *Service) deliver(ctx context.Context, binding Binding, adapter wire.Sen
 		status = "pending"
 	case errors.Is(err, wire.ErrQuoteUnavailable):
 		status = wire.DeliveryQuoteUnavailable
+	case errors.Is(err, wire.ErrAttachmentUnavailable):
+		status = wire.DeliveryAttachmentUnavailable
 	case err != nil:
 		status = "interrupted"
 	}
@@ -201,7 +203,7 @@ func (s *Service) deliver(ctx context.Context, binding Binding, adapter wire.Sen
 	if saved == "pending" {
 		return false, nil
 	}
-	if saved == wire.DeliveryQuoteUnavailable {
+	if saved == wire.DeliveryQuoteUnavailable || saved == wire.DeliveryAttachmentUnavailable {
 		return true, nil
 	}
 	return saved != "interrupted", err

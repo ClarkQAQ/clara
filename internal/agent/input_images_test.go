@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"image"
 	"image/color"
 	"image/png"
@@ -15,13 +16,12 @@ import (
 	"strings"
 	"testing"
 
+	"clara-cloud/ent/message"
 	logrow "clara-cloud/ent/requestlog"
 	"clara-cloud/ent/run"
 	"clara-cloud/internal/agentfs"
-	"clara-cloud/internal/auth"
 	"clara-cloud/internal/blob"
-	"clara-cloud/internal/config"
-	"clara-cloud/internal/relay"
+	"clara-cloud/internal/channel/wire"
 	"clara-cloud/internal/requestlog"
 	"clara-code/pkg/model"
 )
@@ -121,12 +121,7 @@ func TestConversationImageAttachmentsReachRelayAndRetry(t *testing.T) {
 		_, _ = io.WriteString(w, "data: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_fixture\",\"status\":\"completed\",\"output\":[{\"id\":\"msg_fixture\",\"type\":\"message\",\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"text\":\"Image inspected\"}]}]}}\n\n")
 	}))
 	t.Cleanup(upstream.Close)
-	cfg := config.Env{Model: "fixture", ModelEndpoint: upstream.URL, ModelProtocol: "responses"}
-	gateway, err := relay.New(s.DB, auth.Service{DB: s.DB}, cfg, s.Log)
-	if err != nil {
-		t.Fatal(err)
-	}
-	s.ResolveModel = gateway.AgentModel
+	useTestModelRelay(t, s, upstream.URL, "responses")
 
 	wantSizes := []image.Point{{X: 8, Y: 5}, {X: 12, Y: 9}}
 	paths := []string{"/\u622a\u56fe.png", "/\u7b2c\u4e8c\u5f20 \u56fe.png"}
@@ -215,6 +210,102 @@ func (m *inputImageCapture) ModelLimits() (int64, int64, []string) {
 		window = 128_000
 	}
 	return window, 4096, m.modalities
+}
+
+func TestResidentQuotedChannelAttachmentsReachModelAfterQueueAndRetry(t *testing.T) {
+	ctx := t.Context()
+	s := testService(t)
+	chat, err := s.Clara.Ensure(ctx, "one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DB.Conversation.UpdateOneID(chat.ID).SetQueuePaused(true).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	const binding, text = "quote-telegram", "Inspect the quoted photo"
+	credential := []byte{1}
+	if err := s.DB.ChannelBinding.Create().SetID(binding).SetAccountID("one").SetPlatform("telegram").
+		SetPeer("peer").SetCredential(credential).SetCredentialHash("hash").SetEnabled(true).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	files := []MessageAttachment{
+		{Path: "/current.txt", Name: "current.txt"},
+		{Path: "/quoted.png", Name: "quoted.png", MIME: "image/png", Quoted: true},
+	}
+	if err := s.Blobs.Write(ctx, "one", files[0].Path, []byte("current attachment"), 0600, false, false); err != nil {
+		t.Fatal(err)
+	}
+	writeInputImage(t, s, files[1].Path, image.Pt(7, 6))
+	quote := strings.Repeat("\u732b", 1000)
+	source := wire.InboundSource{Platform: "telegram", Chat: wire.ChatGroup, SenderName: "Alice", QuotedText: quote + "discarded suffix"}
+	turn, err := s.Clara.SendChannel(ctx, "one", chat.ID, text, "quote-request", binding, "reply", credential, files, &source, nil)
+	if err != nil || turn != "" {
+		t.Fatalf("queue channel input = %q, %v", turn, err)
+	}
+	if source.QuotedText != quote+"discarded suffix" {
+		t.Fatal("accepting a channel input modified its source")
+	}
+	retriedSource := source
+	retriedSource.QuotedText = "changed quote"
+	turn, err = s.Clara.SendChannel(ctx, "one", chat.ID, text, "quote-request", binding, "reply", credential, files[:1], &retriedSource, nil)
+	if err != nil || turn != "" {
+		t.Fatalf("retry without the quoted file = %q, %v", turn, err)
+	}
+	if _, err := s.Clara.SendChannel(ctx, "one", chat.ID, text, "quote-request", binding, "reply", credential, files[1:], &source, nil); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("retry without a direct file = %v, want invalid input", err)
+	}
+	queued := queueTest(t, s, chat.ID)
+	if len(queued.Messages) != 1 || queued.Messages[0].Text != text {
+		t.Fatalf("queued channel message = %+v", queued)
+	}
+	rows, err := s.DB.Message.Query().Where(messageBatchRows(queued.Messages[0].ID)).Order(message.ByID()).All(ctx)
+	if err != nil || len(rows) != 3 {
+		t.Fatalf("channel batch = %+v, %v", rows, err)
+	}
+	if rows[0].ChannelSource == nil || rows[0].ChannelSource.QuotedText != quote || rows[0].Body != text {
+		t.Fatal("the root message lost the first quote or changed the original body")
+	}
+	attachments, err := messageBatchFiles(ctx, s.DB.Client, chat.ID, rows[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored := attachments[rows[0].Key]
+	if len(stored) != 2 || stored[0].Quoted || !stored[1].Quoted || stored[1].MIME != "image/png" {
+		t.Fatalf("stored attachments = %+v", stored)
+	}
+	for _, row := range rows[1:] {
+		if row.ChannelSource == nil || row.ChannelSource.QuotedText != "" || row.ChannelSource.SenderName != source.SenderName {
+			t.Fatal("an attachment row lost the sender or duplicated the quote")
+		}
+	}
+	if _, err := s.ChangeQueue(ctx, "one", chat.ID, "", "resume", queued.Version); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.promoteQueues(ctx); err != nil {
+		t.Fatal(err)
+	}
+	capture := &inputImageCapture{modalities: []string{"text", "image"}}
+	s.Model = capture
+	j := nextJob(t, s, chat.ID)
+	capture.reply = func(_ context.Context, call model.Call, _ int) (model.StreamResponse, error) {
+		user := promptLayerText(call, model.MessageRoleUser)
+		requirePromptText(t, user, "Replying to the following message:\n"+quote+"\n\n"+text,
+			"\nAttachment: "+inputAttachmentURI(stored[0])+"\nAttachments from the quoted message:\nAttachment: "+inputAttachmentURI(stored[1]))
+		if strings.Count(user, quote) != 1 || strings.Contains(user, retriedSource.QuotedText) || strings.Contains(user, "discarded suffix") {
+			t.Error("the model received a duplicate, modified, or untrimmed quote")
+		}
+		pictures := imageParts(call.Prompt)
+		if len(pictures) != 1 || pictures[0].Filename != stored[1].Name || len(pictures[0].Data) == 0 {
+			t.Errorf("model inputs contain %d images, want the quoted image", len(pictures))
+		}
+		return residentTextStream(""), nil
+	}
+	if err := s.execute(ctx, j, s.Clara.stream, s.Clara.checkReply); err != nil {
+		t.Fatal(err)
+	}
+	if len(capture.calls) != 1 {
+		t.Fatalf("model calls = %d, want one", len(capture.calls))
+	}
 }
 
 func TestResidentImageAttachmentsResumeAndSteer(t *testing.T) {

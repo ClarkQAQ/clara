@@ -13,6 +13,8 @@ require (
 	connectrpc.com/connect v1.20.0
 	entgo.io/ent v0.14.6
 	github.com/BurntSushi/toml v1.6.0
+	github.com/Eyevinn/mp4ff v0.64.0
+	github.com/HugoSmits86/nativewebp v1.3.0
 	github.com/JohannesKaufmann/html-to-markdown/v2 v2.5.2
 	github.com/benhoyt/goawk v1.31.0
 	github.com/caarlos0/env/v11 v11.4.1
@@ -39,6 +41,8 @@ require (
 	github.com/pkg/sftp v1.13.12
 	github.com/robfig/cron/v3 v3.0.1
 	github.com/samber/do/v2 v2.1.0
+	github.com/tcolgate/mp3 v0.0.0-20170426193717-e79c5a46d300
+	github.com/thesyncim/gopus v0.1.2
 	github.com/ulikunitz/xz v0.5.15
 	gluglog v0.0.0-00010101000000-000000000000
 	go.jetify.com/typeid v1.3.0

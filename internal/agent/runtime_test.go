@@ -991,19 +991,27 @@ func TestResidentSendReceiptRecoveredWithoutDuplicate(t *testing.T) {
 	if _, err := s.receive(ctx, j, state); err != nil {
 		t.Fatal(err)
 	}
-	state.Staged = []model.Message{{Role: model.MessageRoleAssistant, Content: []model.MessagePart{model.ToolCallPart{ToolCallID: "send-before-crash", ToolName: "message_send", Input: `{"channel":"web","text":"sent before crash"}`}}}}
-	state.Effects = map[string]bool{"send-before-crash": true}
+	const callID = "send-before-crash"
+	const input = `{"channel":"web","text":"sent before crash","attachments":["local:///mnt/space/legacy.txt"]}`
+	if err := s.Blobs.Write(ctx, "one", "/legacy.txt", []byte("legacy attachment"), 0600, false, false); err != nil {
+		t.Fatal(err)
+	}
+	state.Staged = []model.Message{{Role: model.MessageRoleAssistant, Content: []model.MessagePart{model.ToolCallPart{ToolCallID: callID, ToolName: "message_send", Input: input}}}}
+	state.Effects = map[string]bool{callID: true}
 	if err := s.save(ctx, j, state); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Clara.SendOutput(ctx, "one", c.ID, j.turn, "send-before-crash", SendOutput{Channel: "web", Text: "sent before crash"}); err != nil {
-		t.Fatal(err)
+	result, err := s.Clara.sendTool(j, func() string { return "/mnt/space" }).Run(ctx, model.ToolCall{ID: callID, Input: input})
+	if err != nil || result.IsError {
+		t.Fatalf("send before recovery: %+v, %v", result, err)
 	}
 	s.Model = quietModel{}
 	if err := s.execute(ctx, j, s.Clara.stream, s.Clara.checkReply); err != nil {
 		t.Fatal(err)
 	}
 	countTest(t, 1, s.DB.Message.Query().Where(message.BodyEQ("sent before crash")))
+	key, _ := outputMessageKeys(j.turn, callID)
+	countTest(t, 1, s.DB.Message.Query().Where(message.SendKeyEQ(key), message.AttachmentNotNil()))
 	current, err := s.DB.Client.Run.Get(ctx, j.turn)
 	if err != nil || current.State != "completed" {
 		t.Fatalf("recoverable send blocked: %v %v", current, err)

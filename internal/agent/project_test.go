@@ -15,6 +15,7 @@ import (
 	"clara-cloud/ent/run"
 	"clara-cloud/ent/submission"
 	"clara-cloud/internal/blob"
+	"clara-cloud/internal/channel/wire"
 	"clara-code/pkg/model"
 	entsql "entgo.io/ent/dialect/sql"
 )
@@ -188,7 +189,8 @@ func TestProjectBoundaryRebuildsWorkingContext(t *testing.T) {
 			newMessage("visible-input", "user", "visible-user", 0),
 			newMessage("visible-file", "user", "", 0).SetSendKey("visible-input").SetAttachment(json.RawMessage(`{"path":"/secret.txt","name":"secret.txt"}`)),
 			newMessage("visible-delegation", "clara", "visible-task", 1),
-			newMessage("visible-channel", "channel", "visible-external", 2).SetChannelID("telegram-binding").SetChannelLabel("Telegram"),
+			newMessage("visible-channel", "channel", "visible-external", 2).SetChannelID("telegram-binding").SetChannelLabel("Telegram").
+				SetChannelSource(&wire.InboundSource{Platform: "telegram", QuotedText: "earlier group message"}),
 			newMessage("visible-answer", "assistant", "visible-answer", 0),
 			newMessage("pending-input", "user", "pending-message", 0),
 		).Exec(ctx); err != nil {
@@ -255,8 +257,11 @@ func TestProjectBoundaryRebuildsWorkingContext(t *testing.T) {
 	if seed := string(branch.Seed); strings.Contains(seed, "old-tool-result") || strings.Contains(seed, "secret.txt") || !strings.Contains(seed, "visible-answer") {
 		t.Fatalf("historical branch leaked old working data: %s", seed)
 	}
-	countTest(t, 1, s.DB.Message.Query().Where(message.KeyEQ(branchMessageKey(branch.ID, "visible-channel")),
-		message.ChannelIDEQ("telegram-binding"), message.ChannelLabelEQ("Telegram")))
+	cloned, err := s.DB.Message.Query().Where(message.KeyEQ(branchMessageKey(branch.ID, "visible-channel")),
+		message.ChannelIDEQ("telegram-binding"), message.ChannelLabelEQ("Telegram")).Only(ctx)
+	if err != nil || cloned.ChannelSource == nil || cloned.ChannelSource.QuotedText != "earlier group message" {
+		t.Fatalf("branched channel message lost its quote: %+v, %v", cloned, err)
+	}
 	for _, rebuilt := range []struct {
 		history []byte
 		key     func(string) string
@@ -271,8 +276,11 @@ func TestProjectBoundaryRebuildsWorkingContext(t *testing.T) {
 		expectedModelInput{
 			channel: "internal", id: rebuilt.key("visible-delegation"), event: "clara", timestamp: "1970-01-01T00:00:00.001Z", body: "visible-task",
 		}.check(t, history[1])
-		expectedModelInput{
-			channel: "telegram-binding", id: rebuilt.key("visible-channel"), event: "channel", timestamp: "1970-01-01T00:00:00.002Z", body: "visible-external",
-		}.check(t, history[2])
+		header, body, ok := modelInputHeader(history[2])
+		if !ok || header.channel != "telegram-binding" || header.id != rebuilt.key("visible-channel") || header.event != "channel" ||
+			header.createdAt != 2 || header.source == nil || header.source.Platform != "telegram" ||
+			body != "Replying to the following message:\nearlier group message\n\nvisible-external" {
+			t.Fatalf("rebuilt channel input = %+v, %q", header, body)
+		}
 	}
 }

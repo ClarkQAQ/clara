@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"clara-cloud/internal/audit"
 	"clara-cloud/internal/auth"
 	"clara-cloud/internal/config"
 	"clara-cloud/internal/requestlog"
@@ -32,10 +33,18 @@ func newTitleRelayTest(t *testing.T, handler http.HandlerFunc) (*Service, model.
 	if err := testutil.Account(ctx, database, "fixture", "fixture@test.local"); err != nil {
 		t.Fatal(err)
 	}
-	relay, err := New(database, auth.Service{DB: database}, config.Env{
-		Model: "fixture", ModelEndpoint: upstream.URL, ModelProtocol: "responses",
-	}, slog.Default())
+	relay, err := New(database, auth.Service{DB: database}, config.Env{}, slog.Default())
 	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(relay.Close)
+	channel, err := relay.PutChannel(ctx, audit.Actor{}, Channel{Name: "fixture", Endpoint: upstream.URL, Enabled: true,
+		Protocols: []string{"responses"}, Models: []string{"fixture"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := relay.PutModel(ctx, audit.Actor{}, Model{ID: "fixture", InternalEnabled: true,
+		Candidates: []Candidate{{ChannelID: channel.ID, Model: "fixture"}}}); err != nil {
 		t.Fatal(err)
 	}
 	language, err := relay.AgentModel(ctx, "fixture", "fixture", "")

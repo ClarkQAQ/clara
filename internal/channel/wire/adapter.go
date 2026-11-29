@@ -3,12 +3,46 @@ package wire
 import (
 	"context"
 	"errors"
+	"time"
 )
 
+type AttachmentType string
+
+const (
+	AttachmentFile    AttachmentType = "file"
+	AttachmentImage   AttachmentType = "image"
+	AttachmentSticker AttachmentType = "sticker"
+	AttachmentVoice   AttachmentType = "voice"
+	AttachmentAudio   AttachmentType = "audio"
+	AttachmentVideo   AttachmentType = "video"
+)
+
+func AttachmentTypes(platform string) []AttachmentType {
+	switch platform {
+	case "telegram":
+		return []AttachmentType{AttachmentFile, AttachmentImage, AttachmentSticker, AttachmentVoice, AttachmentAudio, AttachmentVideo}
+	case "wechat":
+		return []AttachmentType{AttachmentFile, AttachmentImage}
+	case "web":
+		return []AttachmentType{AttachmentFile}
+	default:
+		return nil
+	}
+}
+
 type File struct {
-	Name string
-	Mime string
-	Body []byte
+	Name  string
+	Mime  string
+	Body  []byte
+	Type  AttachmentType
+	Media *FileMedia
+}
+
+type FileMedia struct {
+	Duration      time.Duration
+	Width, Height int
+	Silent        bool
+	Streamable    bool
 }
 
 const (
@@ -24,6 +58,7 @@ type InboundSource struct {
 	SenderKind string `json:"sender_kind,omitempty"`
 	SenderID   string `json:"sender_id,omitempty"`
 	SenderName string `json:"sender_name,omitempty"`
+	QuotedText string `json:"quoted_text,omitempty"`
 }
 
 type InboundMetadata struct {
@@ -37,6 +72,11 @@ type DeliveryMetadata struct {
 	TopicSourceKey string `json:"topic_source_key,omitempty"`
 }
 
+type InboundQuote struct {
+	Text  string
+	Files []File
+}
+
 type Inbound struct {
 	ID, Peer, Text, ReplyKey string
 	Files                    []File
@@ -48,6 +88,9 @@ type Inbound struct {
 	PairingCommand           bool
 	Collect                  func(context.Context) ([]File, error)
 	Respond                  func(context.Context, string) error
+
+	// ResolveQuote runs after route authorization and may return partial content with an error.
+	ResolveQuote func(context.Context) (InboundQuote, error)
 }
 
 type Receiver func(Inbound) error
@@ -79,6 +122,11 @@ type FileSender interface {
 	SendFile(context.Context, SendOptions, File) error
 }
 
+// FilePreparer validates and converts native media before a delivery can send anything.
+type FilePreparer interface {
+	PrepareFile(context.Context, File) (File, error)
+}
+
 type TopicResolver interface {
 	ResolveTopic(context.Context, string) (int, error)
 }
@@ -96,9 +144,13 @@ type TypingSender interface {
 	Typing(context.Context, TypingOptions) (TypingSession, error)
 }
 
-const DeliveryQuoteUnavailable = "quote_unavailable"
+const (
+	DeliveryQuoteUnavailable      = "quote_unavailable"
+	DeliveryAttachmentUnavailable = "attachment_unavailable"
+)
 
 var (
-	ErrUnavailable      = errors.New("channel not connected")
-	ErrQuoteUnavailable = errors.New("quote target is unavailable")
+	ErrUnavailable           = errors.New("channel not connected")
+	ErrQuoteUnavailable      = errors.New("quote target is unavailable")
+	ErrAttachmentUnavailable = errors.New("attachment cannot be sent in the requested format")
 )

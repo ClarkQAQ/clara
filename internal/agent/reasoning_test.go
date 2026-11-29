@@ -14,8 +14,6 @@ import (
 	"clara-cloud/ent"
 	"clara-cloud/ent/event"
 	"clara-cloud/ent/message"
-	"clara-cloud/internal/auth"
-	"clara-cloud/internal/config"
 	"clara-cloud/internal/relay"
 )
 
@@ -82,15 +80,11 @@ func TestReasoningPersistsWithTurn(t *testing.T) {
 			defer upstream.Close()
 
 			s := testService(t)
-			cfg := config.Env{Model: "fixture", ModelEndpoint: upstream.URL, ModelProtocol: "responses"}
+			protocol := "responses"
 			if variant == "converted" {
-				cfg.ModelProtocol = "completions"
+				protocol = "completions"
 			}
-			gateway, err := relay.New(s.DB, auth.Service{DB: s.DB}, cfg, s.Log)
-			if err != nil {
-				t.Fatal(err)
-			}
-			s.ResolveModel = gateway.AgentModel
+			useTestModelRelay(t, s, upstream.URL, protocol)
 			chat, err := s.Create(ctx, "one", "\u6458\u8981", false)
 			if err != nil {
 				t.Fatal(err)
@@ -173,11 +167,7 @@ func TestReasoningLivePreview(t *testing.T) {
 			if variant == "converted" {
 				protocol = "completions"
 			}
-			gateway, err := relay.New(s.DB, auth.Service{DB: s.DB}, config.Env{Model: "fixture", ModelEndpoint: upstream.URL, ModelProtocol: protocol}, s.Log)
-			if err != nil {
-				t.Fatal(err)
-			}
-			s.ResolveModel = gateway.AgentModel
+			useTestModelRelay(t, s, upstream.URL, protocol)
 			chat, err := s.Create(ctx, "one", "\u601d\u8003", false)
 			if err != nil {
 				t.Fatal(err)

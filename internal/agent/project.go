@@ -119,12 +119,13 @@ func (s *Service) RebaseProjectContext(ctx context.Context, tx *ent.Tx, id strin
 		if draft, exists := drafts[row.Key]; exists {
 			body = draft
 		}
-		bytes += len(body) + messageFilesSize(files[row.Key]) + len(row.QuestionQuote)
+		body = withHistoryQuote(body, row)
+		bytes += len(body) + messageFilesSize(files[row.Key])
 		if bytes > 1<<20 && len(history) > 0 {
 			break
 		}
 		header := messageHeader{id: row.Key, event: row.Role, channel: row.ChannelID, channelLabel: row.ChannelLabel, createdAt: row.CreatedAt, source: row.ChannelSource}
-		value := visibleHistoryMessage(header, withQuestionQuote(body, row.QuestionQuote), files[row.Key], root)
+		value := visibleHistoryMessage(header, body, files[row.Key], root)
 		history = append(history, value)
 	}
 	slices.Reverse(history)
@@ -186,6 +187,32 @@ func withQuestionQuote(body, quote string) string {
 		return body
 	}
 	return "Answering the following question(s):\n" + quote + "\n\n" + body
+}
+
+func withReplyQuote(body, quote string) string {
+	if quote == "" {
+		return body
+	}
+	return "Replying to the following message:\n" + limitedReplyQuote(quote) + "\n\n" + body
+}
+
+func limitedReplyQuote(quote string) string {
+	const maxRunes = 1000
+	if len(quote) <= maxRunes {
+		return quote
+	}
+	chars := []rune(quote)
+	return string(chars[:min(maxRunes, len(chars))])
+}
+
+func withHistoryQuote(body string, row *ent.Message) string {
+	if row.QuestionQuote != "" {
+		return withQuestionQuote(body, row.QuestionQuote)
+	}
+	if row.ChannelSource != nil {
+		return withReplyQuote(body, row.ChannelSource.QuotedText)
+	}
+	return body
 }
 
 func visibleAttachments(files []MessageAttachment, root string) []MessageAttachment {

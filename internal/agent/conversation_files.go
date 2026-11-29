@@ -69,7 +69,7 @@ func (s *Service) captureInputFiles(ctx context.Context, tx *ent.Tx, chat *ent.C
 		if err := s.Blobs.AttachConversationFile(ctx, tx, chat.AccountID, chat.ID, chat.Title, item.Path, target, scope, submission); err != nil {
 			return nil, err
 		}
-		captured = append(captured, MessageAttachment{Path: target, Name: item.Name, SourcePath: item.Path})
+		captured = append(captured, MessageAttachment{Path: target, Name: item.Name, SourcePath: item.Path, MIME: item.MIME, Quoted: item.Quoted})
 	}
 	return captured, nil
 }
@@ -85,4 +85,14 @@ func sameInputFiles(previous, requested []MessageAttachment) bool {
 	return slices.EqualFunc(previous, requested, func(saved, input MessageAttachment) bool {
 		return saved.Name == input.Name && (saved.Path == input.Path || originalAttachmentPath(saved) == input.Path)
 	})
+}
+
+func unquotedInputFiles(files []MessageAttachment) []MessageAttachment {
+	var unquoted []MessageAttachment
+	for _, file := range files {
+		if !file.Quoted {
+			unquoted = append(unquoted, file)
+		}
+	}
+	return unquoted
 }

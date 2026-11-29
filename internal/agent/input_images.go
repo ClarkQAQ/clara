@@ -187,10 +187,7 @@ func (s *Service) attachInputImages(ctx context.Context, j job, language model.L
 			out[i] = appendInputImages(out[i], parts, notes.String())
 			continue
 		}
-		body := "Attachments from this message."
-		for _, file := range input.files {
-			body += "\nAttachment: " + inputAttachmentURI(file)
-		}
+		body := withAttachments("Attachments from this message.", input.files, "")
 		message := model.NewUserMessage(input.header.forModel(input.reference).prepend(body))
 		restored = append(restored, appendInputImages(message, parts, notes.String()))
 	}

@@ -328,7 +328,8 @@ func retryHistory(ctx context.Context, tx *ent.Tx, conversation *ent.Conversatio
 		if err != nil {
 			return source, err
 		}
-		bytes += len(body) + messageFilesSize(files[row.Key]) + len(row.QuestionQuote)
+		body = withHistoryQuote(body, row)
+		bytes += len(body) + messageFilesSize(files[row.Key])
 		if bytes > 1<<20 && len(visible) > 0 {
 			break
 		}
@@ -339,7 +340,7 @@ func retryHistory(ctx context.Context, tx *ent.Tx, conversation *ent.Conversatio
 	for _, item := range visible {
 		row := item.message
 		header := messageHeader{id: row.Key, event: row.Role, channel: row.ChannelID, channelLabel: row.ChannelLabel, createdAt: row.CreatedAt, source: row.ChannelSource}
-		value := visibleHistoryMessage(header, withQuestionQuote(item.body, row.QuestionQuote), files[row.Key], root)
+		value := visibleHistoryMessage(header, item.body, files[row.Key], root)
 		source.history = append(source.history, value)
 	}
 	return source, nil

@@ -37,7 +37,6 @@ import (
 	"clara-cloud/internal/secret"
 	"clara-cloud/internal/server"
 	"clara-cloud/internal/speech"
-	"clara-code/pkg/model"
 	"github.com/gofrs/flock"
 	"github.com/samber/do/v2"
 )
@@ -50,13 +49,42 @@ func main() {
 }
 
 func run(args []string) error {
-	if len(args) == 1 && args[0] == "keygen" {
-		return keygen()
+	const usage = "clara-cloud [server [--demo] | keygen | admin EMAIL | migrate-message-attachments --dry-run|--apply]"
+	const serverUsage = "clara-cloud server [--demo]"
+	command := "server"
+	if len(args) > 0 {
+		command, args = args[0], args[1:]
 	}
-	if len(args) > 0 && (args[0] == "help" || args[0] == "--help") {
-		fmt.Println("Usage: clara-cloud [server | keygen | admin EMAIL | migrate-message-attachments --dry-run|--apply]")
+	var demo bool
+	switch command {
+	case "help", "--help":
+		fmt.Println("Usage: " + usage)
 		fmt.Println("  admin EMAIL  Grant administrator access to an existing account.")
 		return nil
+	case "keygen":
+		if len(args) != 0 {
+			return errors.New("usage: " + usage)
+		}
+		return keygen()
+	case "server":
+		switch {
+		case len(args) == 0:
+		case len(args) == 1 && args[0] == "--demo":
+			demo = true
+		case len(args) == 1 && args[0] == "--help":
+			fmt.Println("Usage: " + serverUsage)
+			fmt.Println("  --demo  Use the deterministic test model for the Agent.")
+			return nil
+		default:
+			return errors.New("usage: " + serverUsage)
+		}
+	case "admin":
+		if len(args) != 1 {
+			return errors.New("usage: " + usage)
+		}
+	case "migrate-message-attachments":
+	default:
+		return errors.New("usage: " + usage)
 	}
 	cfg, err := config.Load()
 	if err != nil {
@@ -64,21 +92,19 @@ func run(args []string) error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	if len(args) != 0 && args[0] == "migrate-message-attachments" {
-		return migrateAttachmentMessages(ctx, databaseConfig(cfg), args[1:])
-	}
-	if len(args) == 2 && args[0] == "admin" {
+	switch command {
+	case "migrate-message-attachments":
+		return migrateAttachmentMessages(ctx, databaseConfig(cfg), args)
+	case "admin":
 		database, err := entstore.Open(ctx, databaseConfig(cfg))
 		if err != nil {
 			return err
 		}
 		defer database.Close()
-		return (auth.Service{DB: database, Config: cfg}).Promote(ctx, args[1])
+		return (auth.Service{DB: database, Config: cfg}).Promote(ctx, args[0])
+	default:
+		return serve(ctx, cfg, demo)
 	}
-	if len(args) > 1 || (len(args) == 1 && args[0] != "server") {
-		return errors.New("usage: clara-cloud [server | keygen | admin EMAIL | migrate-message-attachments --dry-run|--apply]")
-	}
-	return serve(ctx, cfg)
 }
 
 func databaseConfig(cfg config.Env) entstore.Config {
@@ -130,7 +156,7 @@ func printAttachmentMigration(state string, report entstore.AttachmentMigrationR
 		state, report.Messages, report.LegacyMessages, report.Attachments, report.AddedMessages)
 }
 
-func serve(ctx context.Context, cfg config.Env) error {
+func serve(ctx context.Context, cfg config.Env, demo bool) error {
 	credentials, err := secret.New(cfg.SecretsConfigKey)
 	if err != nil {
 		return err
@@ -212,11 +238,7 @@ func serve(ctx context.Context, cfg config.Env) error {
 		return err
 	}
 	logger.Debug("storage initialized", "blob_backend", cfg.BlobBackend)
-	language, err := openModel(cfg)
-	if err != nil {
-		return err
-	}
-	agents := agent.New(database, objects, devices, language, settings.Agent().MaxConcurrentTurns, logger)
+	agents := agent.New(database, objects, devices, nil, settings.Agent().MaxConcurrentTurns, logger)
 	agents.Settings = settings
 	personalCalendar := calendar.New(database)
 	if err := personalCalendar.ReindexSearch(ctx); err != nil {
@@ -264,6 +286,7 @@ func serve(ctx context.Context, cfg config.Env) error {
 		return err
 	}
 	defer relays.Close()
+	relays.ModelDemo = demo
 	logs := requestlog.New(database)
 	if err := logs.Recover(ctx); err != nil {
 		return err
@@ -271,7 +294,9 @@ func serve(ctx context.Context, cfg config.Env) error {
 	agents.ListModels = relays.Models
 	agents.SelectModel = relays.SelectModel
 	agents.RelayBilling = true
-	if !cfg.ModelDemo {
+	if demo {
+		agents.Model = agent.Demo{}
+	} else {
 		agents.ResolveModel = relays.AgentModel
 	}
 	if err := agents.RecoverContextOperations(ctx); err != nil {
@@ -283,7 +308,7 @@ func serve(ctx context.Context, cfg config.Env) error {
 	if err := agents.PruneTemporaryConversations(ctx); err != nil {
 		return err
 	}
-	logger.Debug("services initialized", "model_demo", cfg.ModelDemo, "environment_model", cfg.Model != "",
+	logger.Debug("services initialized", "model_demo", demo,
 		"oidc_enabled", cfg.OIDCProviders != "", "speech_enabled", agents.SpeechClient().Enabled(), "max_concurrent_turns", settings.Agent().MaxConcurrentTurns)
 	app := &server.Server{
 		Relay: relays, OIDC: oidc, Passkeys: passkeys, EmailChanges: emailChanges,
@@ -426,22 +451,6 @@ func serve(ctx context.Context, cfg config.Env) error {
 	}
 	logger.Error("HTTP server failed", "error_type", fmt.Sprintf("%T", err))
 	return err
-}
-
-func openModel(cfg config.Env) (model.LanguageModel, error) {
-	if cfg.ModelDemo {
-		return agent.Demo{}, nil
-	}
-	if cfg.ModelEndpoint == "" && cfg.Model == "" {
-		return nil, nil
-	}
-	if cfg.ModelEndpoint == "" || cfg.Model == "" {
-		return nil, errors.New("MODEL_ENDPOINT and MODEL must be configured together")
-	}
-	if cfg.ModelProtocol != "responses" && cfg.ModelProtocol != "completions" {
-		return nil, errors.New("MODEL_PROTOCOL must be responses or completions")
-	}
-	return nil, nil
 }
 
 func keygen() error {

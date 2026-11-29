@@ -11,7 +11,6 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
-	"net/http"
 	"net/url"
 	"path"
 	"strings"
@@ -472,28 +471,32 @@ func (s *Service) inbound(ctx context.Context, binding Binding, message wire.Inb
 	if err != nil {
 		return err
 	}
-	var attachments []agent.MessageAttachment
-	for index, file := range message.Files {
-		name := path.Base(strings.ReplaceAll(strings.ReplaceAll(file.Name, "\\", "_"), "\x00", "_"))
-		if name == "" || name == "." || name == ".." || name == "/" {
-			name = "file"
-		}
-		if int64(len(file.Body)) > s.blobs.MaxFileBytes() {
-			continue
-		}
-		attachmentKey := sha256.Sum256(fmt.Appendf(nil, "%x/%d", key, index))
-		location := fmt.Sprintf("%s/%x/%s", blob.ConversationFileRoot, attachmentKey, name)
-		err := s.blobs.Scope(blob.ConversationFiles).Write(ctx, binding.Account, location, file.Body, 0600, true, false)
-		if err != nil && !errors.Is(err, fs.ErrExist) {
-			return err
-		}
-		attachments = append(attachments, agent.MessageAttachment{Path: location, Name: name})
+	attachments, err := s.storeInboundFiles(ctx, binding, key, message.Files, false)
+	if err != nil {
+		return err
 	}
 	if strings.TrimSpace(message.Text) == "" && len(attachments) == 0 {
 		return nil
 	}
 	source := message.Source
 	source.Platform = binding.Platform
+	if message.ResolveQuote != nil {
+		quoteCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+		quote, quoteErr := message.ResolveQuote(quoteCtx)
+		cancel()
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if quoteErr != nil {
+			s.log.WarnContext(ctx, "channel quote fetch failed", "binding_id", binding.ID, "platform", binding.Platform, "error_type", fmt.Sprintf("%T", quoteErr))
+		}
+		source.QuotedText = strings.TrimSpace(quote.Text)
+		quoted, err := s.storeInboundFiles(ctx, binding, key, quote.Files, true)
+		if err != nil {
+			return err
+		}
+		attachments = append(attachments, quoted...)
+	}
 	runID, err := s.inboundAgent.SendChannel(ctx, binding.Account, clara.ID, message.Text, hex.EncodeToString(key[:]), binding.ID,
 		base64.RawStdEncoding.EncodeToString(reply), binding.Credential, attachments, &source, &message.Metadata)
 	if err == nil {
@@ -501,6 +504,38 @@ func (s *Service) inbound(ctx context.Context, binding Binding, message wire.Inb
 			"run_id", runID, "attachment_count", len(attachments))
 	}
 	return err
+}
+
+func (s *Service) storeInboundFiles(ctx context.Context, binding Binding, key [32]byte, files []wire.File, quoted bool) ([]agent.MessageAttachment, error) {
+	var attachments []agent.MessageAttachment
+	for index, file := range files {
+		name := path.Base(strings.ReplaceAll(strings.ReplaceAll(file.Name, "\\", "_"), "\x00", "_"))
+		if name == "" || name == "." || name == ".." || name == "/" {
+			name = "file"
+		}
+		if int64(len(file.Body)) > s.blobs.MaxFileBytes() {
+			continue
+		}
+		attachment := agent.MessageAttachment{Name: name, Quoted: quoted}
+		identity := fmt.Appendf(nil, "%x/%d", key, index)
+		if quoted {
+			attachment.MIME = file.Mime
+			identity = fmt.Appendf(identity, "/quote/%x", sha256.Sum256(file.Body))
+		}
+		attachmentKey := sha256.Sum256(identity)
+		location := fmt.Sprintf("%s/%x/%s", blob.ConversationFileRoot, attachmentKey, name)
+		err := s.blobs.Scope(blob.ConversationFiles).Write(ctx, binding.Account, location, file.Body, 0600, true, false)
+		if err != nil && !errors.Is(err, fs.ErrExist) {
+			if !quoted || ctx.Err() != nil {
+				return nil, err
+			}
+			s.log.WarnContext(ctx, "channel quote attachment storage failed", "binding_id", binding.ID, "platform", binding.Platform, "error_type", fmt.Sprintf("%T", err))
+			continue
+		}
+		attachment.Path = location
+		attachments = append(attachments, attachment)
+	}
+	return attachments, nil
 }
 
 func (s *Service) outbox(ctx context.Context, binding Binding, adapter wire.Sender, pollInterval time.Duration) {
@@ -523,58 +558,4 @@ func (s *Service) outbox(ctx context.Context, binding Binding, adapter wire.Send
 		case <-ticker.C:
 		}
 	}
-}
-
-func (s *Service) sendOutput(ctx context.Context, binding Binding, adapter wire.Sender, deliveryID string, options wire.SendOptions, body string, raw json.RawMessage, progress int) error {
-	var files []struct{ Path, Name, Mime string }
-	if err := json.Unmarshal(raw, &files); err != nil {
-		return err
-	}
-	fileSender, canSendFiles := adapter.(wire.FileSender)
-	if !canSendFiles && len(files) > 0 {
-		for _, item := range files {
-			body += "\nAttachment: " + item.Name
-		}
-		files = nil
-	}
-	mark := func(position int) error {
-		persist, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
-		defer cancel()
-		return s.markDeliveryProgress(persist, deliveryID, position)
-	}
-	if progress == 0 {
-		if body != "" {
-			if err := adapter.Send(ctx, options, body); err != nil {
-				return err
-			}
-		}
-		if err := mark(1); err != nil {
-			return err
-		}
-		progress = 1
-	}
-	for index := progress - 1; index < len(files); index++ {
-		item := files[index]
-		if body != "" || index > 0 {
-			options.ReplyKey, options.QuoteMessageID = "", ""
-		}
-		store := s.blobs.ScopedStore
-		if blob.IsConversationFilePath(item.Path) {
-			store = s.blobs.Scope(blob.ConversationFiles)
-		}
-		bytes, err := store.Read(ctx, binding.Account, item.Path)
-		if err != nil {
-			return err
-		}
-		if item.Mime == "" {
-			item.Mime = http.DetectContentType(bytes)
-		}
-		if err := fileSender.SendFile(ctx, options, wire.File{Name: item.Name, Mime: item.Mime, Body: bytes}); err != nil {
-			return err
-		}
-		if err := mark(index + 2); err != nil {
-			return err
-		}
-	}
-	return nil
 }

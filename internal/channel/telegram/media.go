@@ -7,7 +7,6 @@ import (
 	"io"
 
 	gotd "github.com/gotd/td/telegram"
-	"github.com/gotd/td/telegram/uploader"
 	"github.com/gotd/td/tg"
 
 	"clara-cloud/internal/channel/wire"
@@ -70,6 +69,9 @@ func (c *connection) downloadAttachment(ctx context.Context, file attachment) ([
 	if err := c.download(ctx, file.dc, file.location, buffer); err != nil {
 		if errors.Is(err, errDownloadLimit) {
 			return nil, errDownloadLimit
+		}
+		if sessionLost(err) {
+			return nil, err
 		}
 		return nil, errors.New("Telegram file could not be fetched")
 	}
@@ -145,48 +147,4 @@ func largestPhotoSize(sizes []tg.PhotoSizeClass) (kind string, length int64) {
 		}
 	}
 	return kind, length
-}
-
-func (p *peerSender) SendFile(ctx context.Context, options wire.SendOptions, file wire.File) error {
-	replyID, err := replyMessageID(options.ReplyKey)
-	if err != nil {
-		return err
-	}
-	conn, peer, err := p.resolve(ctx)
-	if err != nil {
-		return err
-	}
-	uploaded, err := uploader.NewUploader(conn.api).FromBytes(ctx, file.Name, file.Body)
-	if err != nil {
-		if conn.handleSessionLoss(err) {
-			return wire.ErrUnavailable
-		}
-		return errors.New("Telegram file could not be uploaded")
-	}
-	mime := file.Mime
-	if mime == "" {
-		mime = "application/octet-stream"
-	}
-	media := &tg.InputMediaUploadedDocument{
-		File:       uploaded,
-		MimeType:   mime,
-		ForceFile:  true,
-		Attributes: []tg.DocumentAttributeClass{&tg.DocumentAttributeFilename{FileName: file.Name}},
-	}
-	err = sendReply(replyID, options.TopicID, func(reply tg.InputReplyToClass, id int64) error {
-		_, err := conn.api.MessagesSendMedia(ctx, &tg.MessagesSendMediaRequest{
-			Peer: peer, ReplyTo: reply, RandomID: id, Media: media,
-		})
-		return err
-	})
-	if err != nil {
-		if errors.Is(err, wire.ErrQuoteUnavailable) {
-			return err
-		}
-		if conn.handleSessionLoss(err) {
-			return wire.ErrUnavailable
-		}
-		return errors.New("Telegram file could not be sent")
-	}
-	return nil
 }
