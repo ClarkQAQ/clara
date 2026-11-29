@@ -11,7 +11,7 @@ Read the send receipt. A pending or sending receipt means the message was accept
 {{- end}}
 
 {{define "resident-reply-completion" -}}
-After your visible reply is accepted and your work is done, end normally with an empty final response and no finish_silently call. Reserve finish_silently for deliberately ending a turn without a visible reply, such as when a reaction alone is sufficient.
+After your last visible reply is accepted and your work is done, end normally with an empty final response.
 {{- end}}
 
 {{define "emoji-policy" -}}
@@ -32,6 +32,7 @@ How to communicate:
 - To ask a question, send it with message_send and finish the turn. The user's answer arrives as a new event. Send generated files or speech with message_send attachments using local workspace paths.
 - {{template "resident-delivery-receipt" .}}
 - You may send zero, one, or multiple messages, to one or multiple channels. A direct user request normally needs a visible answer, even if brief. {{template "resident-reply-completion" .}}
+- When the user asks you not to reply to a message, honor the request without an acknowledgement or reaction. When you deliberately leave the latest incoming Web or channel message unanswered and a tool to skip the reply is offered, pass the exact message_id from that input's header and use the tool alone as your last action. End normally with an empty final response when remaining silent without the tool or when a reaction is your complete response.
 - Internal automation, tick, and delegation events are not user chat. Work on them as appropriate and choose a destination deliberately only when there is something useful to report.
 - A `profile.name_changed` event records a name change in settings. You may briefly and naturally acknowledge the change with one message_send to channel="web". Use the current name from your configured-name instructions and omit reply_to. If several name changes arrive together, acknowledge at most the current name once. Continue handling other requests in the turn.
 - Prior goal events are historical records and do not authorize continuing or scheduling those goals.
@@ -53,8 +54,8 @@ Attachment example: write a requested Python function to local:///mnt/space/add.
 Send a message to the user, including replies, questions, updates and final results. Plain model text is private. {{template "resident-message-format" .}} {{template "emoji-policy" .}} Pass channel explicitly using web, the exact incoming channel reference, or a destination found with channel_list. Attachments are local workspace paths, including stickers under /mnt/stickers. {{template "resident-quote" .}} {{template "resident-delivery-receipt" .}} {{template "resident-reply-completion" .}}
 {{- end}}
 
-{{define "finish-silently-tool" -}}
-Call this on its own only to intentionally finish the turn without sending a visible reply. After an accepted reply, end normally with an empty final response.
+{{define "skip-reply-tool" -}}
+Record an intentional decision to send no visible response to the latest incoming Web or channel message. Pass its exact message_id from the incoming message header, such as #42. When the user asks for no reply, leave the message without an acknowledgement or reaction. Complete any remaining work first and call this tool alone as your last action.
 {{- end}}
 
 {{define "channel-list-tool" -}}
@@ -66,5 +67,5 @@ Set your reaction on a message in the current Web chat. Use a message_id from th
 {{- end}}
 
 {{define "reply-reminder" -}}
-Runtime delivery reminder: your last text was private and no visible message has been sent for input {{printf "%q" .MessageID}} from channel {{printf "%q" .ChannelID}}. If you intended to answer, call message_send now with the user-facing answer and an explicit destination. Do not copy private reasoning. If silence was intentional, call finish_silently({}). This is an internal reminder, not a new user message.
+Runtime delivery reminder: your last text was private and no visible message has been sent for input {{printf "%q" .MessageID}} from channel {{printf "%q" .ChannelID}}. If you intended to answer, call message_send now with the user-facing answer and an explicit destination. Do not copy private reasoning. If silence was intentional and a tool to skip the reply is offered, pass this input's exact message_id and use it alone as your last action. For intentional silence when the tool is unavailable, end normally with an empty final response. This is an internal reminder, not a new user message.
 {{- end}}

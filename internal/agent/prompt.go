@@ -450,7 +450,10 @@ func (p requestPrompt) prepare(ctx context.Context, language model.LanguageModel
 			return core.PrepareStepResult{}, err
 		}
 	}
-	request = refs.project(request)
+	project := func(messages []model.Message) []model.Message {
+		return refs.project(withoutLegacyFinishCalls(messages))
+	}
+	request = project(request)
 	compact := modelCompactor(language)
 	compact.Force = forceCompact
 	if p.startCompaction != nil && language != nil {
@@ -458,7 +461,7 @@ func (p requestPrompt) prepare(ctx context.Context, language model.LanguageModel
 	}
 	compact.Transcript = func(history []model.Message) ([]model.Message, error) {
 		messages, err := withoutWindowMemory(next).Prefix(history)
-		return refs.project(messages), err
+		return project(messages), err
 	}
 	compact.Assemble = func([]model.Message) ([]model.Message, error) {
 		return p.withLive(slices.Clone(request)), nil
@@ -467,7 +470,7 @@ func (p requestPrompt) prepare(ctx context.Context, language model.LanguageModel
 	var compactedWindow prompt.Window
 	compact.AssembleCompacted = func(candidate []model.Message, anchors []int) ([]model.Message, error) {
 		messages, window, err := p.prepareCompactedWindow(candidate, anchors, next)
-		compactedRequest, compactedWindow = refs.project(messages), window
+		compactedRequest, compactedWindow = project(messages), window
 		return p.withLive(compactedRequest), err
 	}
 	compacted, err := compact.Fit(ctx, language, "", history, p.tools)
@@ -479,6 +482,60 @@ func (p requestPrompt) prepare(ctx context.Context, language model.LanguageModel
 	}
 	state, err := next.Marshal()
 	return core.PrepareStepResult{Messages: p.withLive(request), Tools: p.tools, History: compacted, ContextState: state}, err
+}
+
+// withoutLegacyFinishCalls projects history for model requests without changing
+// the transcript or the window positions used for checkpoints and inspection.
+func withoutLegacyFinishCalls(messages []model.Message) []model.Message {
+	var projected []model.Message
+	var pending map[string]struct{}
+	for index, message := range messages {
+		if message.Role == model.MessageRoleAssistant || message.Role == model.MessageRoleUser {
+			clear(pending)
+		}
+		var content []model.MessagePart
+		for position, part := range message.Content {
+			remove := false
+			if call, ok := model.AsMessagePart[model.ToolCallPart](part); ok && !call.ProviderExecuted {
+				remove = call.ToolName == finishSilentlyToolName
+				if remove && call.ToolCallID != "" {
+					if pending == nil {
+						pending = make(map[string]struct{})
+					}
+					pending[call.ToolCallID] = struct{}{}
+				} else {
+					delete(pending, call.ToolCallID)
+				}
+			} else if result, ok := model.AsMessagePart[model.ToolResultPart](part); ok && !result.ProviderExecuted {
+				_, remove = pending[result.ToolCallID]
+				delete(pending, result.ToolCallID)
+			}
+			if remove && content == nil {
+				content = make([]model.MessagePart, 0, len(message.Content)-1)
+				content = append(content, message.Content[:position]...)
+			}
+			if !remove && content != nil {
+				content = append(content, part)
+			}
+		}
+		if content != nil {
+			if projected == nil {
+				projected = make([]model.Message, 0, len(messages))
+				projected = append(projected, messages[:index]...)
+			}
+			if len(content) == 0 {
+				continue
+			}
+			message.Content = content
+		}
+		if projected != nil {
+			projected = append(projected, message)
+		}
+	}
+	if projected == nil {
+		return messages
+	}
+	return projected
 }
 
 func (p requestPrompt) withBase(request []model.Message) []model.Message {

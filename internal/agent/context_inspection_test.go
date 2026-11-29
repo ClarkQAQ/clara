@@ -76,10 +76,23 @@ func TestContextInspectionMatchesConversationTools(t *testing.T) {
 			if err != nil || working.Version != initial.Version || len(language.calls) != 0 {
 				t.Fatalf("inspection changed working context or called model: versions=%d/%d model calls=%d error=%v", initial.Version, working.Version, len(language.calls), err)
 			}
+			if slices.ContainsFunc(preview.Tools, func(item ContextTool) bool { return item.Name == skipReplyToolName }) {
+				t.Fatal("idle preview offered a skip without a received message")
+			}
 
 			submitTest(t, s, c.ID, "\u4f60\u597d", "steer")
 			j := nextJob(t, s, c.ID)
 			if scenario.clara {
+				language.reply = func(ctx context.Context, call model.Call, step int) (model.StreamResponse, error) {
+					if step == 1 {
+						var err error
+						preview, err = s.InspectContext(ctx, "one", c.ID, nil, nil, nil)
+						if err != nil {
+							return nil, err
+						}
+					}
+					return language.Demo.Stream(ctx, call)
+				}
 				err = s.execute(ctx, j, s.Clara.stream, s.Clara.checkReply)
 			} else {
 				err = s.run(ctx, j)

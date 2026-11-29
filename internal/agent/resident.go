@@ -11,7 +11,6 @@ import (
 
 	"clara-cloud/ent"
 	conv "clara-cloud/ent/conversation"
-	"clara-cloud/ent/message"
 	"clara-cloud/ent/predicate"
 	"clara-cloud/ent/residentagent"
 	"clara-cloud/ent/residentevent"
@@ -190,22 +189,8 @@ func (r *ResidentRuntime) stream(ctx context.Context, j job, state *checkpoint, 
 func (r *ResidentRuntime) messagingTools(j job, cwd func() string) []tool.Tool {
 	return []tool.Tool{
 		r.service.manageTool(j), r.service.listModelsTool(),
-		r.sendTool(j, cwd), r.reactionTool(j), r.channelsTool(j.account), finishSilentlyTool(),
+		r.sendTool(j, cwd), r.reactionTool(j), r.channelsTool(j.account),
 	}
-}
-
-const finishSilentlyToolName = "finish_silently"
-
-func finishSilentlyTool() tool.Tool {
-	return tool.Func(tool.Definition{
-		Name:        finishSilentlyToolName,
-		Description: prompts.MustRender("finish-silently-tool", nil),
-		Effects:     []tool.Effect{tool.EffectRead},
-	}, func(context.Context, struct{}) (tool.Result, error) {
-		result := tool.TextResult("Finished silently.")
-		result.StopTurn = true
-		return result, nil
-	})
 }
 
 var errMessageNotSent = errors.New("The reply was not sent with message_send. Retry or check the model's tool support.")
@@ -219,28 +204,11 @@ func (r *ResidentRuntime) checkReply(ctx context.Context, j job, state *checkpoi
 	if strings.TrimSpace(state.Final) == "" {
 		return nil
 	}
-	client := r.service.DB.Client
-	events, err := client.ResidentEvent.Query().Where(residentevent.RunIDEQ(j.turn), residentevent.DeliveredEQ(true),
-		residentevent.MessageIDNEQ(""), residentevent.HasAgentWith(residentagent.ConversationIDEQ(j.conversation))).
-		Order(ent.Desc(residentevent.FieldID)).All(ctx)
-	if err != nil {
+	input, err := r.latestReplyInput(ctx, j)
+	if err != nil || input == nil {
 		return err
 	}
-	var input *ent.Message
-	for _, event := range events {
-		input, err = replyMessage(ctx, client, j.conversation, event.MessageID)
-		if err == nil {
-			break
-		}
-		if !ent.IsNotFound(err) {
-			return err
-		}
-	}
-	if input == nil {
-		return nil
-	}
-	sent, err := client.Message.Query().Where(message.ConversationIDEQ(j.conversation), message.IDGT(input.ID),
-		message.TurnIDEQ(j.turn), message.RoleEQ("assistant"), message.DeliveryStateNotIn("", wire.DeliveryQuoteUnavailable)).Exist(ctx)
+	sent, err := r.replyAccepted(ctx, j, state, input)
 	if err != nil {
 		return err
 	}

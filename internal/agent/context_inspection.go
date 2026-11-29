@@ -103,6 +103,19 @@ func (s *Service) InspectContext(ctx context.Context, account, conversation stri
 	tools, cwd := s.assembleTools(j)
 	tools = newImageViewSession(s.runWorkspaceFiles(j, cwd)).appendTool(tools, language)
 	tools = s.appendRunTools(ctx, j, tools, language, &contextEditor{}, nil, new(model.Usage))
+	if role == residentRole && inspection.activeState == "running" && !state.Complete {
+		input, err := s.Clara.latestReplyInput(ctx, j)
+		if err != nil {
+			return ContextInspection{}, err
+		}
+		accepted, err := s.Clara.replyAccepted(ctx, j, state, input)
+		if err != nil {
+			return ContextInspection{}, err
+		}
+		if input != nil && !accepted {
+			tools = append(tools, skipReplyTool())
+		}
+	}
 	access, err := s.activeKnowledgeAccess(ctx, j)
 	if err != nil {
 		return ContextInspection{}, err
@@ -129,7 +142,7 @@ func (s *Service) InspectContext(ctx context.Context, account, conversation stri
 	if err != nil {
 		return ContextInspection{}, err
 	}
-	if err := inspection.setPrompt(p, p.withLive(refs.project(request)), next, language); err != nil {
+	if err := inspection.setPrompt(p, p.withLive(refs.project(withoutLegacyFinishCalls(request))), next, language); err != nil {
 		return ContextInspection{}, err
 	}
 	return inspection, nil
@@ -187,13 +200,16 @@ func (s *Service) readContextInspection(ctx context.Context, account, conversati
 	state := &checkpoint{PromptWindow: working.PromptWindow}
 	if len(runningCheckpoint) > 0 {
 		var pending struct {
-			PendingMemory []memoryChange
-			Temporary     bool
+			PendingMemory    []memoryChange
+			Temporary        bool
+			Complete         bool
+			ReplyAcceptedFor *int64
 		}
 		if err := json.Unmarshal(runningCheckpoint, &pending); err != nil {
 			return j, nil, err
 		}
 		state.PendingMemory = pending.PendingMemory
+		state.Complete, state.ReplyAcceptedFor = pending.Complete, pending.ReplyAcceptedFor
 		j.temporary = j.temporary || pending.Temporary
 	}
 	if err := json.Unmarshal(working.History, &state.History); err != nil {
