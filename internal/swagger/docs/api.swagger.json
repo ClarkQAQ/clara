@@ -14705,15 +14705,15 @@
         },
         "allDay": {
           "type": "boolean",
-          "description": "Whether to cover entire selected days. All-day rules omit start and end times."
+          "description": "Whether to cover entire selected days. All-day rules omit time ranges."
         },
         "startTime": {
           "type": "string",
-          "description": "Inclusive local start time in HH:mm format."
+          "description": "Legacy inclusive local start time in HH:mm format. Used when time_ranges is empty."
         },
         "endTime": {
           "type": "string",
-          "description": "Exclusive local end time in HH:mm format. An earlier end time extends the period into the next day."
+          "description": "Legacy exclusive local end time in HH:mm format. Used when time_ranges is empty."
         },
         "input": {
           "type": "string",
@@ -14730,6 +14730,14 @@
         "name": {
           "type": "string",
           "description": "Period name, saved in the request's pricing snapshot."
+        },
+        "timeRanges": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1WeeklyModelPriceTimeRange"
+          },
+          "description": "Local time ranges applied on each selected weekday. Timed rules require at least one range."
         }
       },
       "description": "WeeklyModelPriceRule sets prices per million tokens for recurring weekday time ranges."
@@ -14751,6 +14759,20 @@
         }
       },
       "description": "WeeklyModelPriceSchedule describes a model's recurring weekly pricing."
+    },
+    "v1WeeklyModelPriceTimeRange": {
+      "type": "object",
+      "properties": {
+        "startTime": {
+          "type": "string",
+          "description": "Inclusive local start time in HH:mm format."
+        },
+        "endTime": {
+          "type": "string",
+          "description": "Exclusive local end time in HH:mm format. An earlier end time extends the period into the next day."
+        }
+      },
+      "description": "WeeklyModelPriceTimeRange describes a local time range on each selected weekday."
     }
   },
   "securityDefinitions": {

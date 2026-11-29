@@ -57,7 +57,10 @@ func TestVisibleCatalogCache(t *testing.T) {
 	agentEntry, err := service.PutModel(ctx, audit.Actor{}, Model{ID: "agent", InternalEnabled: true,
 		Candidates: []Candidate{target}, ReasoningLevels: []ReasoningLevel{{Level: "high", DisplayName: "High"}},
 		Price: &Price{Input: "1", Output: "2", WeeklySchedule: &WeeklyPriceSchedule{Timezone: "UTC", Rules: []WeeklyPriceRule{
-			{Weekdays: []int32{1}, AllDay: true, Input: "2", Output: "3"},
+			{
+				Weekdays: []int32{1}, Input: "2", Output: "3",
+				TimeRanges: []WeeklyPriceTimeRange{{StartTime: "08:00", EndTime: "10:00"}, {StartTime: "14:00", EndTime: "16:00"}},
+			},
 		}}}})
 	if err != nil {
 		t.Fatal(err)
@@ -119,10 +122,11 @@ func TestVisibleCatalogCache(t *testing.T) {
 	values[0].Price.Input = "modified"
 	values[0].Price.WeeklySchedule.Rules[0].Weekdays[0] = 7
 	values[0].Price.WeeklySchedule.Rules[0].Input = "modified"
+	values[0].Price.WeeklySchedule.Rules[0].TimeRanges[0].StartTime = "modified"
 	values, _, err = service.Models(ctx)
 	if err != nil || values[0].Modalities[0] != "text" || values[0].Efforts[0] != "high" || values[0].ReasoningLevels[0].DisplayName != "High" ||
 		values[0].Candidates[0].Model != "primary" || values[0].Price.Input != "1" || values[0].Price.WeeklySchedule.Rules[0].Weekdays[0] != 1 ||
-		values[0].Price.WeeklySchedule.Rules[0].Input != "2" || queries.Load() != 2 {
+		values[0].Price.WeeklySchedule.Rules[0].Input != "2" || values[0].Price.WeeklySchedule.Rules[0].TimeRanges[0].StartTime != "08:00" || queries.Load() != 2 {
 		t.Fatalf("cache was altered by a caller or did not retain both audiences: %+v (queries %d, error %v)", values, queries.Load(), err)
 	}
 	if selected, err := service.SelectModel(ctx, nil, "", "high"); err != nil || selected != "agent" || queries.Load() != 2 {

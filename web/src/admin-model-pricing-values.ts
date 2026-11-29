@@ -1,10 +1,14 @@
 import { DisplayError } from './errors'
-import type { ModelPrice, WeeklyModelPriceRule } from './rpc/clara/v1/models_pb'
+import type { ModelPrice, WeeklyModelPriceRule, WeeklyModelPriceTimeRange } from './rpc/clara/v1/models_pb'
 
 export const defaultPricingTimezone = 'Asia/Shanghai'
 
 export type TokenPrices = Pick<ModelPrice, 'input' | 'cacheRead' | 'output'>
-export type RuleDraft = Omit<WeeklyModelPriceRule, '$typeName' | '$unknown'> & { id: number }
+export type TimeRangeDraft = Pick<WeeklyModelPriceTimeRange, 'startTime' | 'endTime'> & { id: number }
+export type RuleDraft = TokenPrices & Pick<WeeklyModelPriceRule, 'name' | 'weekdays' | 'allDay'> & {
+  id: number
+  timeRanges: TimeRangeDraft[]
+}
 export type PriceDraft = TokenPrices & {
   name: string
   enabled: boolean
@@ -14,6 +18,11 @@ export type PriceDraft = TokenPrices & {
 }
 
 let ruleSequence = 0
+let rangeSequence = 0
+
+export function createTimeRangeDraft(range?: Pick<TimeRangeDraft, 'startTime' | 'endTime'>): TimeRangeDraft {
+  return { id: ++rangeSequence, startTime: range?.startTime ?? '', endTime: range?.endTime ?? '' }
+}
 
 export function createRuleDraft(rule?: WeeklyModelPriceRule): RuleDraft {
   return {
@@ -21,8 +30,7 @@ export function createRuleDraft(rule?: WeeklyModelPriceRule): RuleDraft {
     name: rule?.name ?? '',
     weekdays: rule?.weekdays ?? [],
     allDay: rule?.allDay ?? true,
-    startTime: rule?.startTime ?? '',
-    endTime: rule?.endTime ?? '',
+    timeRanges: rule?.timeRanges.length ? rule.timeRanges.map(createTimeRangeDraft) : [createTimeRangeDraft(rule)],
     input: rule?.input ?? '',
     cacheRead: rule?.cacheRead ?? '',
     output: rule?.output ?? '',
@@ -68,8 +76,7 @@ export function modelPriceInput(draft: PriceDraft) {
         name: rule.name.trim(),
         weekdays: rule.weekdays.slice().sort((first, second) => first - second),
         allDay: rule.allDay,
-        startTime: rule.allDay ? undefined : rule.startTime,
-        endTime: rule.allDay ? undefined : rule.endTime,
+        timeRanges: rule.allDay ? [] : rule.timeRanges.map(({ startTime, endTime }) => ({ startTime, endTime })),
       })),
     },
   }

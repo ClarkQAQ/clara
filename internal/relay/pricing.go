@@ -27,14 +27,30 @@ type WeeklyPriceSchedule struct {
 }
 
 type WeeklyPriceRule struct {
-	Name      string  `json:"name,omitempty"`
-	Weekdays  []int32 `json:"weekdays"`
-	AllDay    bool    `json:"all_day,omitempty"`
-	StartTime string  `json:"start_time,omitempty"`
-	EndTime   string  `json:"end_time,omitempty"`
-	Input     string  `json:"input"`
-	CacheRead string  `json:"cache_read,omitempty"`
-	Output    string  `json:"output"`
+	Name       string                 `json:"name,omitempty"`
+	Weekdays   []int32                `json:"weekdays"`
+	AllDay     bool                   `json:"all_day,omitempty"`
+	StartTime  string                 `json:"start_time,omitempty"`
+	EndTime    string                 `json:"end_time,omitempty"`
+	TimeRanges []WeeklyPriceTimeRange `json:"time_ranges,omitempty"`
+	Input      string                 `json:"input"`
+	CacheRead  string                 `json:"cache_read,omitempty"`
+	Output     string                 `json:"output"`
+}
+
+type WeeklyPriceTimeRange struct {
+	StartTime string `json:"start_time"`
+	EndTime   string `json:"end_time"`
+}
+
+func (rule WeeklyPriceRule) TimedRanges() []WeeklyPriceTimeRange {
+	if rule.AllDay {
+		return nil
+	}
+	if len(rule.TimeRanges) > 0 {
+		return rule.TimeRanges
+	}
+	return []WeeklyPriceTimeRange{{StartTime: rule.StartTime, EndTime: rule.EndTime}}
 }
 
 func validPrice(input, cacheRead, output string) bool {
@@ -110,10 +126,6 @@ func normalizeWeeklyPriceSchedule(schedule *WeeklyPriceSchedule) (*WeeklyPriceSc
 		if !validPrice(rule.Input, rule.CacheRead, rule.Output) {
 			return nil, apperror.Wrap(ErrPrice, "model_pricing_rule_price_invalid", fmt.Sprintf("Recurring rule %d has an invalid unit price", index), nil)
 		}
-		start, duration := rule.window()
-		if duration == 0 {
-			return nil, apperror.Wrap(ErrPrice, "model_pricing_times_invalid", fmt.Sprintf("Recurring rule %d requires valid and distinct start and end times", index), nil)
-		}
 		if len(rule.Weekdays) == 0 {
 			return nil, apperror.Wrap(ErrPrice, "model_pricing_days_required", fmt.Sprintf("Recurring rule %d requires at least one weekday", index), nil)
 		}
@@ -123,30 +135,56 @@ func normalizeWeeklyPriceSchedule(schedule *WeeklyPriceSchedule) (*WeeklyPriceSc
 			if weekday < 1 || weekday > 7 || (j > 0 && weekday == rule.Weekdays[j-1]) {
 				return nil, apperror.Wrap(ErrPrice, "model_pricing_weekday_invalid", fmt.Sprintf("Recurring rule %d contains an invalid weekday", index), nil)
 			}
-			first := int(weekday-1)*minutesPerDay + start
-			for offset := range duration {
-				minute := (first + offset) % minutesPerWeek
-				if previous := occupied[minute]; previous != 0 {
-					return nil, apperror.Wrap(ErrPrice, "model_pricing_overlap", fmt.Sprintf("Recurring rule %d overlaps rule %d", previous, index), nil)
+		}
+		for start, duration := range rule.windows {
+			if duration == 0 {
+				return nil, apperror.Wrap(ErrPrice, "model_pricing_times_invalid", fmt.Sprintf("Recurring rule %d requires valid and distinct start and end times", index), nil)
+			}
+			for _, weekday := range rule.Weekdays {
+				first := int(weekday-1)*minutesPerDay + start
+				for offset := range duration {
+					minute := (first + offset) % minutesPerWeek
+					previous := occupied[minute]
+					if previous == index {
+						return nil, apperror.Wrap(ErrPrice, "model_pricing_overlap", fmt.Sprintf("Recurring rule %d has overlapping time ranges", index), nil)
+					}
+					if previous != 0 {
+						return nil, apperror.Wrap(ErrPrice, "model_pricing_overlap", fmt.Sprintf("Recurring rule %d overlaps rule %d", previous, index), nil)
+					}
+					occupied[minute] = index
 				}
-				occupied[minute] = index
 			}
 		}
-		if rule.AllDay {
-			rule.StartTime, rule.EndTime = "", ""
+		ranges := rule.TimedRanges()
+		rule.StartTime, rule.EndTime = "", ""
+		rule.TimeRanges = nil
+		if len(ranges) == 1 {
+			// Keep the stored representation of unchanged single-range prices.
+			rule.StartTime, rule.EndTime = ranges[0].StartTime, ranges[0].EndTime
+		} else {
+			rule.TimeRanges = slices.Clone(ranges)
 		}
 		normalized.Rules[i] = rule
 	}
 	return normalized, nil
 }
 
-func (rule WeeklyPriceRule) window() (start, duration int) {
+func (rule WeeklyPriceRule) windows(yield func(start, duration int) bool) {
 	if rule.AllDay {
-		return 0, minutesPerDay
+		yield(0, minutesPerDay)
+		return
 	}
-	from, fromErr := time.Parse(priceTimeFormat, rule.StartTime)
-	until, untilErr := time.Parse(priceTimeFormat, rule.EndTime)
-	if fromErr != nil || untilErr != nil || from.Format(priceTimeFormat) != rule.StartTime || until.Format(priceTimeFormat) != rule.EndTime {
+	for _, timeRange := range rule.TimedRanges() {
+		if !yield(timeRange.window()) {
+			return
+		}
+	}
+}
+
+func (timeRange WeeklyPriceTimeRange) window() (start, duration int) {
+	from, fromErr := time.Parse(priceTimeFormat, timeRange.StartTime)
+	until, untilErr := time.Parse(priceTimeFormat, timeRange.EndTime)
+	if fromErr != nil || untilErr != nil || from.Format(priceTimeFormat) != timeRange.StartTime || until.Format(priceTimeFormat) != timeRange.EndTime {
 		return 0, 0
 	}
 	start = from.Hour()*60 + from.Minute()
@@ -169,14 +207,15 @@ func (p Price) effectiveAt(at time.Time) Price {
 	weekday := (int(local.Weekday()) + 6) % 7
 	minute := weekday*minutesPerDay + local.Hour()*60 + local.Minute()
 	for index, rule := range schedule.Rules {
-		start, duration := rule.window()
-		for _, day := range rule.Weekdays {
-			first := int(day-1)*minutesPerDay + start
-			offset := (minute - first + minutesPerWeek) % minutesPerWeek
-			if offset < duration {
-				p.Name = rule.DisplayName(index)
-				p.Input, p.CacheRead, p.Output = rule.Input, rule.CacheRead, rule.Output
-				return p
+		for start, duration := range rule.windows {
+			for _, day := range rule.Weekdays {
+				first := int(day-1)*minutesPerDay + start
+				offset := (minute - first + minutesPerWeek) % minutesPerWeek
+				if offset < duration {
+					p.Name = rule.DisplayName(index)
+					p.Input, p.CacheRead, p.Output = rule.Input, rule.CacheRead, rule.Output
+					return p
+				}
 			}
 		}
 	}

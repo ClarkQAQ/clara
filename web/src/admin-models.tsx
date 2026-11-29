@@ -208,7 +208,7 @@ export function Models({heading}: {heading: AdminHeading}) {
         <AdminEntityButton label={name} detail={name === model.id ? undefined : model.id} onClick={() => setEdit(model)} />,
         <StatusLabel>{[model.apiEnabled ? 'API' : '', model.internalEnabled ? '应用内' : ''].filter(Boolean).join('、') || '隐藏'}</StatusLabel>,
         <ActiveUpstream model={model} refresh={panel.refresh} />,model.automatic?'故障自动切换':'手动',
-        model.price?<span>{model.price.name || '默认价格'}<small>{model.price.input} / {model.price.output} 每百万输入 / 输出 token{model.price.currency?' · '+model.price.currency:''}{cycleCount > 0 && ` · ${cycleCount} 个时段`}</small></span>:'—',
+        model.price?<span>{model.price.name || '默认价格'}<small>{model.price.input} / {model.price.output} 每百万输入 / 输出 token{model.price.currency?' · '+model.price.currency:''}{cycleCount > 0 && ` · ${cycleCount} 个计价区间`}</small></span>:'—',
         <RowActions label={`${name}的操作`} items={[
           {id: 'edit', label: '编辑', icon: <EditIcon aria-hidden="true" />, action: () => setEdit(model)},
           {id: 'delete', label: '删除', icon: <TrashIcon aria-hidden="true" />, danger: true, separated: true,

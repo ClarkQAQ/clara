@@ -101,15 +101,23 @@ message ReasoningLevel {
   string display_name = 2;
 }
 
+// WeeklyModelPriceTimeRange describes a local time range on each selected weekday.
+message WeeklyModelPriceTimeRange {
+  // Inclusive local start time in HH:mm format.
+  string start_time = 1;
+  // Exclusive local end time in HH:mm format. An earlier end time extends the period into the next day.
+  string end_time = 2;
+}
+
 // WeeklyModelPriceRule sets prices per million tokens for recurring weekday time ranges.
 message WeeklyModelPriceRule {
   // ISO weekday number, where 1 is Monday and 7 is Sunday.
   repeated int32 weekdays = 1;
-  // Whether to cover entire selected days. All-day rules omit start and end times.
+  // Whether to cover entire selected days. All-day rules omit time ranges.
   bool all_day = 2;
-  // Inclusive local start time in HH:mm format.
+  // Legacy inclusive local start time in HH:mm format. Used when time_ranges is empty.
   string start_time = 3;
-  // Exclusive local end time in HH:mm format. An earlier end time extends the period into the next day.
+  // Legacy exclusive local end time in HH:mm format. Used when time_ranges is empty.
   string end_time = 4;
   // Price per million input tokens as a decimal string.
   string input = 5;
@@ -119,6 +127,8 @@ message WeeklyModelPriceRule {
   string output = 7;
   // Period name, saved in the request's pricing snapshot.
   string name = 8;
+  // Local time ranges applied on each selected weekday. Timed rules require at least one range.
+  repeated WeeklyModelPriceTimeRange time_ranges = 9;
 }
 
 // WeeklyModelPriceSchedule describes a model's recurring weekly pricing.

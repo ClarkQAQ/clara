@@ -24,6 +24,9 @@
   --scrollbar-thumb:color-mix(in srgb,var(--foreground) 22%,var(--base));
   --scrollbar-hover:color-mix(in srgb,var(--foreground) 32%,var(--base));
 }
+@media (any-pointer: coarse) {
+  :root { touch-action: pan-x pan-y; }
+}
 * { box-sizing:border-box; scrollbar-width:thin; scrollbar-color:var(--scrollbar-thumb) transparent; }
 @supports selector(::-webkit-scrollbar) {
   * { scrollbar-width:auto; scrollbar-color:auto; }

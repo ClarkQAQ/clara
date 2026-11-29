@@ -28,3 +28,35 @@
 .model-price-rule > .field-switch {
   justify-self: start;
 }
+
+.model-price-time-range {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 8px;
+}
+
+.model-price-time-range:has(> .icon) {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+}
+
+.model-price-time-range > .icon {
+  width: 36px;
+  height: 36px;
+}
+
+.model-price-time-range > .icon svg {
+  width: 15px;
+  height: 15px;
+}
+
+@media (max-width: 360px) {
+  .model-price-time-range,
+  .model-price-time-range:has(> .icon) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .model-price-time-range > label {
+    grid-column: 1;
+  }
+}
