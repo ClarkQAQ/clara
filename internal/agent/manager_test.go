@@ -22,10 +22,11 @@ func TestManagerCreateConversationModel(t *testing.T) {
 	ctx := t.Context()
 	j, _ := supervisorTest(t, s)
 	const endpoint = "https://upstream.example"
-	gateway, err := relay.New(s.DB, auth.Service{}, config.Env{Model: "default", ModelEndpoint: endpoint}, s.Log)
+	gateway, err := relay.New(s.DB, auth.Service{}, config.Env{}, s.Log)
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(gateway.Close)
 	channel, err := gateway.PutChannel(ctx, audit.Actor{}, relay.Channel{
 		Name: "fixture", Endpoint: endpoint, Enabled: true, Protocols: []string{"responses"}, Models: []string{"upstream"},
 	})
@@ -35,6 +36,7 @@ func TestManagerCreateConversationModel(t *testing.T) {
 	for _, entry := range []relay.Model{
 		{ID: "research", InternalEnabled: true, Efforts: []string{"high"}},
 		{ID: "api-only", APIEnabled: true},
+		{ID: "default", InternalEnabled: true},
 	} {
 		entry.Candidates = []relay.Candidate{{ChannelID: channel.ID, Model: "upstream"}}
 		if _, err := gateway.PutModel(ctx, audit.Actor{}, entry); err != nil {

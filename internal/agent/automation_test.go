@@ -318,8 +318,7 @@ func TestAutomationInboxDeleteCompetesWithDispatch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	clara, err := s.Clara.Ensure(ctx, "one")
-	if err != nil {
+	if _, err := s.Clara.Ensure(ctx, "one"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -353,7 +352,7 @@ func TestAutomationInboxDeleteCompetesWithDispatch(t *testing.T) {
 		if deleteErr != nil || dispatchErr != nil {
 			t.Fatalf("entry %d: deletion error %v, dispatch error %v", index, deleteErr, dispatchErr)
 		}
-		eventID := clara.ID + ":automation:" + messageID
+		eventID := automationEventKey(t, s, "one", messageID)
 		hasEvent, err := s.DB.ResidentEvent.Query().Where(residentevent.KeyEQ(eventID)).Exist(ctx)
 		if err != nil {
 			t.Fatal(err)

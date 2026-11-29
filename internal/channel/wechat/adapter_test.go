@@ -1,8 +1,13 @@
 package wechat
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
+	"image"
+	"image/png"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -148,5 +153,87 @@ func TestTypingUsesWeChatContextAndTicket(t *testing.T) {
 		default:
 			t.Fatal("missing typing request")
 		}
+	}
+}
+
+func TestExplicitImageAndFileDelivery(t *testing.T) {
+	var bitmap bytes.Buffer
+	if err := png.Encode(&bitmap, image.NewRGBA(image.Rect(0, 0, 2, 3))); err != nil {
+		t.Fatal(err)
+	}
+	types := make(chan int, 3)
+	items := make(chan outgoingItem, 3)
+	fixture := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case pathGetUploadURL:
+			var request struct {
+				MediaType int `json:"media_type"`
+			}
+			if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+				t.Error(err)
+				return
+			}
+			types <- request.MediaType
+			_, _ = w.Write([]byte(`{"upload_param":"fixture"}`))
+		case "/upload":
+			if count, err := io.Copy(io.Discard, r.Body); err != nil || count == 0 {
+				t.Errorf("empty encrypted upload: %v", err)
+			}
+		case pathSendMessage:
+			var request struct{ Msg outgoingMessage }
+			if err := json.NewDecoder(r.Body).Decode(&request); err != nil || len(request.Msg.ItemList) != 1 || request.Msg.ContextToken != "context" {
+				t.Errorf("invalid outgoing request: %+v, %v", request.Msg, err)
+				return
+			}
+			item := request.Msg.ItemList[0]
+			if item.FileItem != nil && item.FileItem.FileName == "unsupported.png" {
+				w.WriteHeader(http.StatusUnsupportedMediaType)
+				return
+			}
+			items <- item
+			_, _ = w.Write([]byte(`{"ret":0}`))
+		default:
+			t.Errorf("unexpected request %s", r.URL.Path)
+			http.NotFound(w, r)
+		}
+	}))
+	defer fixture.Close()
+	adapter := New(fixture.URL, fixture.URL, "token", "peer")
+	f := wire.File{Name: "photo.png", Body: bitmap.Bytes(), Mime: "image/png"}
+	options := wire.SendOptions{ContextToken: "context"}
+	for _, send := range []struct {
+		typeID wire.AttachmentType
+		image  bool
+	}{{wire.AttachmentFile, false}, {wire.AttachmentImage, true}, {"", true}} {
+		f.Type = send.typeID
+		if err := adapter.SendFile(t.Context(), options, f); err != nil {
+			t.Fatal(err)
+		}
+		select {
+		case media := <-types:
+			if send.image && media != mediaImage || !send.image && media != mediaFile {
+				t.Errorf("%q uploaded as media type %d", send.typeID, media)
+			}
+		default:
+			t.Fatal("missing upload")
+		}
+		select {
+		case item := <-items:
+			if send.image && (item.Type != itemImage || item.ImageItem == nil || item.FileItem != nil) ||
+				!send.image && (item.Type != itemFile || item.FileItem == nil || item.FileItem.FileName != f.Name || item.ImageItem != nil) {
+				t.Errorf("%q produced %+v", send.typeID, item)
+			}
+		default:
+			t.Fatal("missing sent item")
+		}
+	}
+	invalid := wire.File{Name: "photo.png", Body: []byte("not an image"), Mime: "image/png", Type: wire.AttachmentImage}
+	if err := adapter.SendFile(t.Context(), options, invalid); !errors.Is(err, wire.ErrAttachmentUnavailable) || len(types) != 0 {
+		t.Fatalf("invalid image started an upload: %v", err)
+	}
+	f.Name, f.Type = "unsupported.png", wire.AttachmentFile
+	if err := adapter.SendFile(t.Context(), options, f); !errors.Is(err, wire.ErrAttachmentUnavailable) {
+		t.Fatalf("definitive upload rejection = %v", err)
 	}
 }

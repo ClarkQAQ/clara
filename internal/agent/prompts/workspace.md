@@ -18,7 +18,7 @@ The current project's instructions are stored in /mnt/project/AGENTS.md. Use tha
 {{- if .Plan }} Planning reads over SFTP require a saved host fingerprint for the target and each jump host. If the requested connection is missing a fingerprint, ask the user to test the connection in Settings.
 {{- else }} If the requested device has no matching alias, ask the user to identify or configure it.
 {{- end }}
-{{- if .CanCopy }} To send a remote artifact as an attachment, copy it into the local workspace, for example copy({"from":"sftp://DEVICE/path/result.txt","to":"local:///mnt/space/output/result.txt"}), then use the explicit destination local:///mnt/space/output/result.txt in {{if .Resident}}message_send attachments{{else}}file_send{{end}}. Use copy for transfers between workspaces; move is limited to one workspace.
+{{- if .CanCopy }} To send a remote artifact as an attachment, copy it into the local workspace, for example copy({"from":"sftp://DEVICE/path/result.txt","to":"local:///mnt/space/output/result.txt"}), then use the explicit destination local:///mnt/space/output/result.txt in {{if .Resident}}message_send attachments with type file{{else}}file_send{{end}}. Use copy for transfers between workspaces; move is limited to one workspace.
 {{- end }}
 {{- end }}
 {{- if .ReadOnly }} This Agent has read-only filesystem access. Shell and file mutations are unavailable.

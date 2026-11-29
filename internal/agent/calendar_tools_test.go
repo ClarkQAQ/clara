@@ -16,10 +16,7 @@ import (
 	"clara-cloud/ent/event"
 	"clara-cloud/ent/requestbody"
 	"clara-cloud/ent/run"
-	"clara-cloud/internal/auth"
 	"clara-cloud/internal/calendar"
-	"clara-cloud/internal/config"
-	"clara-cloud/internal/relay"
 	"clara-code/pkg/model"
 )
 
@@ -174,11 +171,7 @@ func TestCalendarToolRequestBodiesFollowConversationPolicy(t *testing.T) {
 				fmt.Fprint(w, "data: [DONE]\n\n")
 			}))
 			defer upstream.Close()
-			gateway, err := relay.New(s.DB, auth.Service{DB: s.DB}, config.Env{Model: "fixture", ModelEndpoint: upstream.URL, ModelProtocol: "completions"}, s.Log)
-			if err != nil {
-				t.Fatal(err)
-			}
-			s.ResolveModel = gateway.AgentModel
+			useTestModelRelay(t, s, upstream.URL, "completions")
 			var chat *ent.Conversation
 			if temporary {
 				chat, err = s.CreateTemporaryConversation(ctx, "one", "", "")

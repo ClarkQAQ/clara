@@ -22,6 +22,24 @@ import (
 	"clara-cloud/internal/testutil"
 )
 
+func TestServerArgumentsBeforeConfiguration(t *testing.T) {
+	t.Chdir(t.TempDir())
+	t.Setenv("BLOB_GRACE", "0s")
+	if err := run([]string{"server", "--help"}); err != nil {
+		t.Fatalf("server help: %v", err)
+	}
+	for _, args := range [][]string{{"server", "--unknown"}, {"server", "--demo", "extra"}} {
+		if err := run(args); err == nil || !strings.Contains(err.Error(), "usage: clara-cloud server [--demo]") {
+			t.Fatalf("run(%q) = %v, want server usage error", args, err)
+		}
+	}
+	for _, args := range [][]string{nil, {"server"}, {"server", "--demo"}} {
+		if err := run(args); err == nil || !strings.Contains(err.Error(), "BLOB_GRACE") {
+			t.Fatalf("run(%q) = %v, want configuration error", args, err)
+		}
+	}
+}
+
 func TestServeValidatesSecretsKeyBeforeCreatingDataDirectory(t *testing.T) {
 	for _, test := range []struct {
 		name, key, message string
@@ -31,7 +49,7 @@ func TestServeValidatesSecretsKeyBeforeCreatingDataDirectory(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			root := filepath.Join(t.TempDir(), "data")
-			err := serve(t.Context(), config.Env{DataRoot: root, SecretsConfigKey: test.key})
+			err := serve(t.Context(), config.Env{DataRoot: root, SecretsConfigKey: test.key}, false)
 			if err == nil || !strings.Contains(err.Error(), test.message) {
 				t.Fatalf("serve returned %v, want %q", err, test.message)
 			}
@@ -47,7 +65,7 @@ func TestServeRequiresBillingCurrencyBeforeCreatingDataDirectory(t *testing.T) {
 		t.Run("currency="+currency, func(t *testing.T) {
 			root := filepath.Join(t.TempDir(), "data")
 			cfg := config.Env{DataRoot: root, SecretsConfigKey: base64.StdEncoding.EncodeToString(make([]byte, 32)), BillingCurrency: currency}
-			err := serve(t.Context(), cfg)
+			err := serve(t.Context(), cfg, false)
 			if err == nil || !strings.Contains(err.Error(), "BILLING_CURRENCY") {
 				t.Fatalf("serve returned %v", err)
 			}
@@ -65,7 +83,7 @@ func TestServeFlushesHTTPAndWorkerLogsOnShutdown(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg := config.Env{
-		Listen: "127.0.0.1:0", DataRoot: root, WebRoot: webRoot, ModelDemo: true, BlobBackend: "localfs",
+		Listen: "127.0.0.1:0", DataRoot: root, WebRoot: webRoot, BlobBackend: "localfs",
 		BillingCurrency:  "CNY",
 		SecretsConfigKey: base64.StdEncoding.EncodeToString(make([]byte, 32)),
 		Debug:            true,
@@ -79,7 +97,7 @@ func TestServeFlushesHTTPAndWorkerLogsOnShutdown(t *testing.T) {
 	stopped := make(chan struct{})
 	go func() {
 		defer close(stopped)
-		serveErr = serve(ctx, cfg)
+		serveErr = serve(ctx, cfg, false)
 	}()
 	t.Cleanup(func() {
 		cancel()

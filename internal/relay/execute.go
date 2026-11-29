@@ -37,17 +37,6 @@ func (d destination) binding() [32]byte {
 
 func (s *Service) destination(ctx context.Context, candidate Candidate, family string) (destination, error) {
 	out := destination{candidate: candidate}
-	if candidate.ChannelID == "" {
-		protocol := s.Config.ModelProtocol
-		if protocol == "" {
-			protocol = "responses"
-		}
-		if protocol != "responses" && protocol != "completions" {
-			return out, ErrRoute
-		}
-		out.upstream = corerelay.Upstream{BaseURL: baseURL(s.Config.ModelEndpoint), APIKey: s.Config.ModelAPIKey, Protocol: corerelay.Protocol(protocol), Model: candidate.Model}
-		return out, nil
-	}
 	snapshot, err := s.cachedChannel(ctx, candidate.ChannelID)
 	if err != nil {
 		return out, err

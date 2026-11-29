@@ -17,6 +17,29 @@ import (
 	"clara-cloud/internal/requestlog"
 )
 
+func useTestModelRelay(t *testing.T, s *Service, endpoint, protocol string, efforts ...string) {
+	t.Helper()
+	ctx := t.Context()
+	gateway, err := relay.New(s.DB, auth.Service{DB: s.DB}, config.Env{}, s.Log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(gateway.Close)
+	channel, err := gateway.PutChannel(ctx, audit.Actor{}, relay.Channel{
+		Name: "fixture", Endpoint: endpoint, Enabled: true, Protocols: []string{protocol}, Models: []string{"fixture"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := gateway.PutModel(ctx, audit.Actor{}, relay.Model{
+		ID: "fixture", InternalEnabled: true, Efforts: efforts,
+		Candidates: []relay.Candidate{{ChannelID: channel.ID, Model: "fixture"}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	s.ResolveModel = gateway.AgentModel
+}
+
 func TestTemporaryConversationTitleOmitsRelayBodiesAfterSaving(t *testing.T) {
 	for _, protocol := range []string{"responses", "completions"} {
 		t.Run(protocol, func(t *testing.T) {
@@ -92,23 +115,7 @@ func TestTemporaryConversationTitleOmitsRelayBodiesAfterSaving(t *testing.T) {
 			if err := s.DB.RequestSetting.UpdateOneID(1).SetRecordBodies(true).Exec(ctx); err != nil {
 				t.Fatal(err)
 			}
-			gateway, err := relay.New(s.DB, auth.Service{DB: s.DB}, config.Env{}, s.Log)
-			if err != nil {
-				t.Fatal(err)
-			}
-			channel, err := gateway.PutChannel(ctx, audit.Actor{}, relay.Channel{
-				Name: "fixture", Endpoint: upstream.URL, Enabled: true, Protocols: []string{protocol}, Models: []string{"fixture"},
-			})
-			if err != nil {
-				t.Fatal(err)
-			}
-			if _, err := gateway.PutModel(ctx, audit.Actor{}, relay.Model{
-				ID: "fixture", InternalEnabled: true, Efforts: []string{"high"},
-				Candidates: []relay.Candidate{{ChannelID: channel.ID, Model: "fixture"}},
-			}); err != nil {
-				t.Fatal(err)
-			}
-			s.ResolveModel = gateway.AgentModel
+			useTestModelRelay(t, s, upstream.URL, protocol, "high")
 			item, err := s.nextConversationTitleJob(ctx)
 			if err != nil {
 				t.Fatal(err)

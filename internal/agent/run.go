@@ -389,8 +389,17 @@ func (s *Service) save(ctx context.Context, j job, state *checkpoint) error {
 }
 
 func withAttachments(body string, files []MessageAttachment, root string) string {
+	var quoted strings.Builder
 	for _, file := range visibleAttachments(files, root) {
-		body += "\nAttachment: " + inputAttachmentURI(file)
+		line := "\nAttachment: " + inputAttachmentURI(file)
+		if file.Quoted {
+			quoted.WriteString(line)
+		} else {
+			body += line
+		}
+	}
+	if quoted.Len() > 0 {
+		body += "\nAttachments from the quoted message:" + quoted.String()
 	}
 	return body
 }
@@ -465,6 +474,9 @@ func (s *Service) receive(ctx context.Context, j job, state *checkpoint) ([]mode
 			}
 			body := row.Body
 			size := len(body) + messageFilesSize(row.Attachments) + len(row.QuestionQuote)
+			if row.ChannelSource != nil {
+				size += len(row.ChannelSource.QuotedText)
+			}
 			if len(consumed) > 0 && bytes+size > 128<<10 {
 				break
 			}
@@ -478,8 +490,7 @@ func (s *Service) receive(ctx context.Context, j job, state *checkpoint) ([]mode
 			} else if row.QuestionQuote != "" {
 				body = withQuestionQuote(body, row.QuestionQuote)
 			} else if row.QuotedBody != "" {
-				chars := []rune(row.QuotedBody)
-				body = "Replying to the following message:\n" + string(chars[:min(1000, len(chars))]) + "\n\n" + body
+				body = withReplyQuote(body, row.QuotedBody)
 			}
 			body = withAttachments(body, row.Attachments, root)
 			header := messageHeader{id: row.ID, event: row.Role, channel: row.ChannelID, channelLabel: row.ChannelLabel, createdAt: row.CreatedAt, source: row.ChannelSource}
@@ -583,6 +594,9 @@ func pendingRunInputs(ctx context.Context, client *ent.Client, j job, root strin
 		}
 	}
 	for i := range inputs {
+		if source := inputs[i].ChannelSource; source != nil {
+			inputs[i].QuotedBody = source.QuotedText
+		}
 		if inputs[i].ReplyTo == "" {
 			continue
 		}

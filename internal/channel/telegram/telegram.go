@@ -426,11 +426,12 @@ func (p *peerSender) ResolveTopic(ctx context.Context, replyKey string) (int, er
 	default:
 		return 0, nil
 	}
-	msg, err := conn.lookupMessage(ctx, peer, id)
+	lookup, err := conn.lookupMessage(ctx, peer, id)
 	if err != nil {
 		conn.handleSessionLoss(err)
 		return 0, errors.Join(wire.ErrUnavailable, err)
 	}
+	msg := lookup.message
 	if msg == nil || strconv.FormatInt(int64(telegramPeerID(msg.PeerID)), 10) != p.peer {
 		return 0, nil
 	}

@@ -16,13 +16,15 @@ go run . keygen
 
 The verification script downloads dependencies and uses a temporary module manifest to invoke `go mod verify` with the downloaded names of replacement modules. Running `go mod verify` directly triggers a [known Go verification issue for short module paths](https://github.com/golang/go/issues/49118). To develop with a sibling Clara Code checkout, create a local workspace with `go work init . ../clara-code`.
 
-Copy both keys printed by `keygen` into the local `.env`. A valid `SECRETS_CONFIG_KEY` is required. The service exits before opening the database if it is missing or malformed. Configure `MODEL_ENDPOINT`, `MODEL_API_KEY`, `MODEL`, and `MODEL_PROTOCOL`, or set `MODEL_DEMO=true` to use the deterministic test model.
+Copy both keys printed by `keygen` into the local `.env`. A valid `SECRETS_CONFIG_KEY` is required. The service exits before opening the database if it is missing or malformed.
 
 ```sh
 go run . server
 ```
 
 The service listens on `http://127.0.0.1:8080` by default. A new database allows password registration. The first account successfully created, including through a configured OIDC provider, becomes an administrator. Disable password registration in **Administration → Runtime settings**. Use `go run . admin admin@example.test` to promote a registered account. Repeating the command is safe, and it returns an error if the address has no account. Build a production binary with embedded web assets using `go build -o clara-cloud .`. Keep the data directory on persistent storage and use one service process per directory.
+
+To connect an upstream model, sign in as an administrator, create a channel in **Administration → Model channels**, then create a model in **Administration → Models** and add the channel as a candidate. For local tests with the deterministic model, start with `go run . server --demo`.
 
 When `DATABASE_URL` is empty, the service uses `DATA_ROOT/clara-ent.sqlite3` with WAL enabled. Supply a PostgreSQL URL to use a dedicated database. The database user needs permission to initialize the tables, and only one service process should use a database. Ent initializes the schema and applies compatible incremental changes at startup. The `admin` command connects to an initialized database. Older split databases and automatic legacy data migration are unsupported. Switching backends leaves the existing data and blobs in place.
 
@@ -33,6 +35,10 @@ Before deploying the new version, run `go run . migrate-message-attachments --dr
 ## Runtime settings
 
 In **Administration → Runtime settings**, configure account registration, session lifetime, Agent concurrency, subscription tiers, file and storage quotas, trash retention, and Breeze voices and generation parameters. The database stores the settings, and the audit log records changes. Session lifetime applies to newly issued sessions. Shortening trash retention can expire Wiki pages and knowledge spaces that already exceed the new retention period. Ordinary files follow the expiration recorded at deletion. Environment variables configure the Breeze address, database connection, and startup keys.
+
+### Upgrade deployments that configured a model through environment variables
+
+Before upgrading, create a channel in **Administration → Model channels** using the previous `MODEL_ENDPOINT`, `MODEL_API_KEY`, and `MODEL_PROTOCOL` values. In **Administration → Models**, use the previous `MODEL` value as both the model API ID and the candidate's upstream model name to preserve existing conversation and client references. Enable the model for the app and API where needed. If a model with that ID is already managed, check its channel and availability settings. Remove the old variables from the deployment environment after moving the configuration. The Agent's default is the first app-enabled model by model API ID.
 
 ## API documentation
 
@@ -82,7 +88,7 @@ The personal Agent uses a custom animated SVG avatar by default. It stays within
 
 The personal Agent can call `face_expression` to show `gentle`, `happy`, `shy`, `surprised`, `wink`, `concerned`, `love`, `affirm`, `curious`, or `refuse` for four seconds in its web avatar. Affirmation and refusal show attitude independently of execution status. Refreshing, switching conversations, or reconnecting does not replay past expressions.
 
-The personal Agent shares context across web and external chat channels. It discovers destinations with `channel_list` and sends through `message_send(channel, text, attachments?, reply_to?)`. It replies directly by default and can use `reply_to` to select a message on the same channel. Each call sends one short plain-text sentence. Code and formatted content go in attachments. Only explicit tool calls deliver personal Agent replies. Each call is persisted, deduplicated, and delivered independently. Check unknown delivery outcomes before retrying. The web UI aggregates all channels and displays the source or destination and delivery state. Ordinary conversations stream replies.
+The personal Agent shares context across web and external chat channels. It discovers destinations and their `attachment_types` with `channel_list` and sends through `message_send(channel, text?, attachments?, reply_to?)`. It replies directly by default and can use `reply_to` to select a message on the same channel. When text is present, each call sends one short plain-text sentence. Code and formatted content go in attachments such as `{"path":"report.pdf","type":"file"}`. Only explicit tool calls deliver personal Agent replies. Each call is persisted, deduplicated, and delivered independently. Check unknown delivery outcomes before retrying. The web UI aggregates all channels and displays the source or destination and delivery state. Ordinary conversations stream replies.
 
 The personal Agent prompt shows how to send web messages and requires the tool for questions, progress, and results. When the model finishes with nonempty text after consuming user or channel input without recording a send, the runtime stores one private reminder so the model can correct it. A second text-only result fails the run. Deliberate empty replies and internal events may stay silent. Internal text stays out of chat history. Checkpoint recovery preserves the correction state, and existing sends are not repeated.
 
@@ -134,6 +140,8 @@ To enable the deployment's shared Telegram bot, set `TELEGRAM_BOT_TOKEN` and the
 Open the personal Agent chat, select the details button in the upper-right corner, and choose a platform. A Telegram pairing code can be used once and expires after 30 minutes. Send the code by itself in a direct chat, or send `/pair@bot-username pairing-code` in a group. The web app refreshes the binding after the bot confirms it. Group members can invoke the personal Agent in the group and see its replies there. WeChat uses iLink QR pairing.
 
 Telegram and WeChat support text, ordinary attachments, and images. WeChat also supports voice transcription input. Desktop device integration is reserved at the device boundary.
+
+Telegram can send attachments as `file`, `image`, `sticker`, `voice`, `audio`, or `video`. Static JPEG, PNG, and WebP images can be sent as stickers. Generated WAV files can be sent as voice messages. Choose `audio` for MP3 or AAC M4A and `video` for H.264 MP4 with AAC or no audio. WeChat can send `file` and `image` attachments.
 
 The Agent receives the channel, chat type, and available sender identity with each new message. Message references in the Agent context use short IDs, including references to older messages.
 
@@ -187,7 +195,7 @@ protoc --proto_path=proto --fatal_warnings --descriptor_set_out=/dev/null proto/
 
 Go tests use local Telegram MTProto, SSH/SFTP, S3-compatible HTTP, and model relay fixtures. Production credentials are unnecessary.
 
-For added or changed frontend features, verify the affected flows in a browser with suitable browsers and viewports. Start a local service in a temporary data directory and use `MODEL_DEMO=true` when testing model interactions. Follow the [interaction checks in DESIGN.md](DESIGN.md#narrow-screens-and-interaction-checks).
+For added or changed frontend features, verify the affected flows in a browser with suitable browsers and viewports. Start the service with a temporary data directory. Use `go run . server --demo` when testing model interactions. Follow the [interaction checks in DESIGN.md](DESIGN.md#narrow-screens-and-interaction-checks).
 
 Run the face-state unit tests separately with `(cd web && bun test ./face-state.test.ts)`. Start `(cd web && bun run dev)` and open `/face-preview.html` to interactively verify ten expressions, run states, typing responses, actual sizes, and reduced motion. The preview is for development only.
 

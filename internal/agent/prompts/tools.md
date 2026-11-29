@@ -120,7 +120,7 @@ Send a file as its own message in this conversation. Use the returned Markdown l
 {{define "tool-speech_generate"}}
 Save a voice clip to this conversation and return its read-only local path.
 {{if .Resident -}}
-Pass the local path in message_send attachments and select the destination channel.
+Pass the local path in a message_send attachment with type voice when the destination supports native voice messages. Use type file for a downloadable recording.
 {{else -}}
 Use file_send to attach it to the chat.
 {{end}}

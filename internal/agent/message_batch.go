@@ -39,6 +39,12 @@ func createMessageBatch(ctx context.Context, tx *ent.Tx, root *ent.MessageCreate
 	if err != nil || firstChild == len(files) {
 		return anchor, err
 	}
+	source := anchor.ChannelSource
+	if source != nil && source.QuotedText != "" {
+		childSource := *source
+		childSource.QuotedText = ""
+		source = &childSource
+	}
 	children := make([]*ent.MessageCreate, 0, len(files)-firstChild)
 	for index, file := range files[firstChild:] {
 		data, err := json.Marshal(file)
@@ -50,8 +56,8 @@ func createMessageBatch(ctx context.Context, tx *ent.Tx, root *ent.MessageCreate
 			SetRole(anchor.Role).SetBody("").SetAttachment(data).SetCreatedAt(anchor.CreatedAt).
 			SetChannelID(anchor.ChannelID).SetChannelLabel(anchor.ChannelLabel).SetDeliveryState(anchor.DeliveryState).
 			SetSourceAgentID(anchor.SourceAgentID).SetSourceName(anchor.SourceName)
-		if anchor.ChannelSource != nil {
-			child.SetChannelSource(anchor.ChannelSource)
+		if source != nil {
+			child.SetChannelSource(source)
 		}
 		children = append(children, child)
 	}

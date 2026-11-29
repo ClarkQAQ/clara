@@ -22,11 +22,15 @@ func (c *connection) inbound(ctx context.Context, entities tg.Entities, msg *tg.
 		return wire.Inbound{}, nil
 	}
 	group := !peer.IsUser()
+	var protected bool
 	if peer.IsChannel() {
-		supergroup, err := c.isSupergroup(ctx, entities, peer)
-		if err != nil || !supergroup {
+		supergroup, err := c.supergroup(ctx, entities, peer)
+		if err != nil || supergroup == nil {
 			return wire.Inbound{}, err
 		}
+		protected = supergroup.Noforwards
+	} else if chat := entities.Chats[peer.ToPlain()]; peer.IsChat() && chat != nil {
+		protected = chat.Noforwards
 	}
 	source, allowed, err := c.source(ctx, entities, msg, peer)
 	if err != nil || !allowed {
@@ -63,11 +67,10 @@ func (c *connection) inbound(ctx context.Context, entities tg.Entities, msg *tg.
 	}
 	if group && !inbound.Directed {
 		inbound.Directed = directedAt(c.self, msg)
-		if !inbound.Directed {
-			inbound.Directed, err = c.replyToBot(ctx, peer, msg)
-			if err != nil {
-				return wire.Inbound{}, err
-			}
+	}
+	if reply, ok := msg.ReplyTo.(*tg.MessageReplyHeader); ok {
+		if err := c.inboundReply(ctx, peer, reply, protected, &inbound); err != nil {
+			return wire.Inbound{}, err
 		}
 	}
 	inbound.Respond = func(ctx context.Context, text string) error {
@@ -113,19 +116,27 @@ func telegramPeerID(peer tg.PeerClass) constant.TDLibPeerID {
 	return 0
 }
 
-func (c *connection) isSupergroup(ctx context.Context, entities tg.Entities, id constant.TDLibPeerID) (bool, error) {
-	if group := entities.Channels[id.ToPlain()]; group != nil {
-		return c.acceptSupergroup(ctx, group)
+func (c *connection) supergroup(ctx context.Context, entities tg.Entities, id constant.TDLibPeerID) (*tg.Channel, error) {
+	group := entities.Channels[id.ToPlain()]
+	if group == nil {
+		peer, err := c.inputPeer(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		group, err = c.getChannel(ctx, peer.(*tg.InputPeerChannel))
+		if err != nil {
+			return nil, err
+		}
 	}
-	peer, err := c.inputPeer(ctx, id)
-	if err != nil {
-		return false, err
+	if group == nil || !group.Megagroup && !group.Gigagroup {
+		return nil, nil
 	}
-	group, err := c.getChannel(ctx, peer.(*tg.InputPeerChannel))
-	if err != nil || group == nil {
-		return false, err
+	if hash, ok := group.GetAccessHash(); ok && !group.Min && hash != 0 {
+		if err := c.hashes.SetChannelAccessHash(ctx, c.self.ID, group.ID, hash); err != nil {
+			return nil, err
+		}
 	}
-	return c.acceptSupergroup(ctx, group)
+	return group, nil
 }
 
 func (c *connection) getChannel(ctx context.Context, channel *tg.InputPeerChannel) (*tg.Channel, error) {
@@ -144,18 +155,6 @@ func (c *connection) getChannel(ctx context.Context, channel *tg.InputPeerChanne
 		}
 	}
 	return nil, nil
-}
-
-func (c *connection) acceptSupergroup(ctx context.Context, group *tg.Channel) (bool, error) {
-	if !group.Megagroup && !group.Gigagroup {
-		return false, nil
-	}
-	if hash, ok := group.GetAccessHash(); ok && !group.Min && hash != 0 {
-		if err := c.hashes.SetChannelAccessHash(ctx, c.self.ID, group.ID, hash); err != nil {
-			return false, err
-		}
-	}
-	return true, nil
 }
 
 func (c *connection) source(ctx context.Context, entities tg.Entities, msg *tg.Message, peer constant.TDLibPeerID) (wire.InboundSource, bool, error) {
@@ -280,24 +279,12 @@ func entityText(units []uint16, offset, length int) string {
 	return string(utf16.Decode(units[offset : offset+length]))
 }
 
-func (c *connection) replyToBot(ctx context.Context, peer constant.TDLibPeerID, msg *tg.Message) (bool, error) {
-	reply, ok := msg.ReplyTo.(*tg.MessageReplyHeader)
-	if !ok || reply.ReplyToMsgID <= 0 || (reply.ReplyToPeerID != nil && telegramPeerID(reply.ReplyToPeerID) != peer) {
-		return false, nil
-	}
-	input, err := c.inputPeer(ctx, peer)
-	if err != nil {
-		return false, err
-	}
-	original, err := c.lookupMessage(ctx, input, reply.ReplyToMsgID)
-	if err != nil || original == nil || telegramPeerID(original.PeerID) != peer {
-		return false, err
-	}
-	from, _ := original.FromID.(*tg.PeerUser)
-	return original.Out || from != nil && from.UserID == c.self.ID, nil
+type messageLookup struct {
+	message   *tg.Message
+	protected bool
 }
 
-func (c *connection) lookupMessage(ctx context.Context, peer tg.InputPeerClass, id int) (*tg.Message, error) {
+func (c *connection) lookupMessage(ctx context.Context, peer tg.InputPeerClass, id int) (messageLookup, error) {
 	ids := []tg.InputMessageClass{&tg.InputMessageID{ID: id}}
 	var result tg.MessagesMessagesClass
 	var err error
@@ -310,21 +297,37 @@ func (c *connection) lookupMessage(ctx context.Context, peer tg.InputPeerClass, 
 		result, err = c.api.MessagesGetMessages(ctx, ids)
 	}
 	if peerInaccessible(err) || tgerr.Is(err, "MESSAGE_ID_INVALID", "MSG_ID_INVALID") {
-		return nil, nil
+		return messageLookup{}, nil
 	}
 	if err != nil {
-		return nil, err
+		return messageLookup{}, err
 	}
 	messages, ok := result.AsModified()
 	if !ok {
-		return nil, nil
+		return messageLookup{}, nil
 	}
 	for _, raw := range messages.GetMessages() {
 		if msg, ok := raw.(*tg.Message); ok && msg.ID == id {
-			return msg, nil
+			return messageLookup{message: msg, protected: protectedMessageChat(msg.PeerID, messages.GetChats())}, nil
 		}
 	}
-	return nil, nil
+	return messageLookup{}, nil
+}
+
+func protectedMessageChat(peer tg.PeerClass, chats []tg.ChatClass) bool {
+	for _, chat := range chats {
+		switch chat := chat.(type) {
+		case *tg.Chat:
+			if group, ok := peer.(*tg.PeerChat); ok && group.ChatID == chat.ID {
+				return chat.Noforwards
+			}
+		case *tg.Channel:
+			if group, ok := peer.(*tg.PeerChannel); ok && group.ChannelID == chat.ID {
+				return chat.Noforwards
+			}
+		}
+	}
+	return false
 }
 
 func peerInaccessible(err error) bool {

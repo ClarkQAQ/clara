@@ -9,7 +9,6 @@ import (
 	"slices"
 	"testing"
 
-	"clara-cloud/internal/config"
 	"clara-cloud/internal/relay"
 	"clara-code/pkg/model"
 )
@@ -30,12 +29,13 @@ func readModelCatalog(t *testing.T, service *Service, input string) modelCatalog
 func TestListModelsCatalogVisibilityAndPagination(t *testing.T) {
 	ctx := context.Background()
 	service := testService(t)
-	routing := &relay.Service{DB: service.DB, Config: config.Env{Model: "a-env", ModelEndpoint: "https://model.test"}}
+	routing := &relay.Service{DB: service.DB}
 	service.ListModels = routing.Models
 	for _, entry := range []relay.Model{
 		{ID: "c-custom", DisplayName: "Custom", InternalEnabled: true, Efforts: []string{"high"}, ReasoningLevels: []relay.ReasoningLevel{{Level: "high", DisplayName: "Thorough"}}},
 		{ID: "b-legacy", InternalEnabled: true, Efforts: []string{"low"}},
 		{ID: "x-api", APIEnabled: true, Efforts: []string{"medium"}},
+		{ID: "a-default", InternalEnabled: true},
 	} {
 		raw, err := json.Marshal(entry)
 		if err != nil {
@@ -47,7 +47,7 @@ func TestListModelsCatalogVisibilityAndPagination(t *testing.T) {
 	}
 
 	first := readModelCatalog(t, service, `{"limit":2}`)
-	if len(first.Models) != 2 || first.Models[0].Alias != "a-env" || first.Models[1].Alias != "b-legacy" || first.DefaultAlias != "a-env" {
+	if len(first.Models) != 2 || first.Models[0].Alias != "a-default" || first.Models[1].Alias != "b-legacy" || first.DefaultAlias != "a-default" {
 		t.Fatalf("unexpected first page: %+v", first)
 	}
 	if first.Models[0].ReasoningLevels == nil || len(first.Models[0].ReasoningLevels) != 0 ||
@@ -63,11 +63,11 @@ func TestListModelsCatalogVisibilityAndPagination(t *testing.T) {
 	last := readModelCatalog(t, service, fmt.Sprintf(`{"limit":1,"cursor":%q}`, first.NextCursor))
 	if len(last.Models) != 1 || last.Models[0].Alias != "c-custom" || last.Models[0].DisplayName != "Custom" ||
 		!slices.Equal(last.Models[0].ReasoningLevels, []modelCatalogLevel{{Level: "high", DisplayName: "Thorough"}}) ||
-		last.DefaultAlias != "a-env" || last.NextCursor != "" {
+		last.DefaultAlias != "a-default" || last.NextCursor != "" {
 		t.Fatalf("unexpected last page: %+v", last)
 	}
 
-	routing.Config.ModelDemo = true
+	service.ListModels = (&relay.Service{ModelDemo: true}).Models
 	demo := readModelCatalog(t, service, `{}`)
 	if len(demo.Models) != 1 || demo.Models[0].Alias != "demo" || demo.DefaultAlias != "demo" || demo.NextCursor != "" ||
 		!slices.Equal(demo.Models[0].ReasoningLevels, []modelCatalogLevel{{Level: "low"}, {Level: "medium"}, {Level: "high"}}) {
@@ -108,7 +108,7 @@ func TestListModelsLimitAndInvalidCursor(t *testing.T) {
 func TestListModelsToolIsResidentOnly(t *testing.T) {
 	ctx := context.Background()
 	service := testService(t)
-	service.ListModels = (&relay.Service{Config: config.Env{ModelDemo: true}}).Models
+	service.ListModels = (&relay.Service{ModelDemo: true}).Models
 	clara, err := service.Clara.Ensure(ctx, "one")
 	if err != nil {
 		t.Fatal(err)

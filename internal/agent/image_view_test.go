@@ -17,9 +17,6 @@ import (
 
 	logrow "clara-cloud/ent/requestlog"
 	"clara-cloud/internal/agentfs"
-	"clara-cloud/internal/auth"
-	"clara-cloud/internal/config"
-	"clara-cloud/internal/relay"
 	"clara-cloud/internal/requestlog"
 	"clara-code/pkg/model"
 )
@@ -170,12 +167,7 @@ func TestImageViewSendsHistoricalAndRelativePicturesThroughRelay(t *testing.T) {
 				writeImageViewFixtureResponse(t, w, r.URL.Path == "/v1/chat/completions", paths)
 			}))
 			t.Cleanup(upstream.Close)
-			gateway, err := relay.New(s.DB, auth.Service{DB: s.DB},
-				config.Env{Model: "fixture", ModelEndpoint: upstream.URL, ModelProtocol: protocol}, s.Log)
-			if err != nil {
-				t.Fatal(err)
-			}
-			s.ResolveModel = gateway.AgentModel
+			useTestModelRelay(t, s, upstream.URL, protocol)
 			sent := submitTest(t, s, chat.ID, "Compare the two pictures", "steer")
 			if err := s.run(ctx, nextJob(t, s, chat.ID)); err != nil {
 				t.Fatal(err)

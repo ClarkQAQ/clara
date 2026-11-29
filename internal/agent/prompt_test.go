@@ -268,6 +268,15 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 						if reply["type"] != "string" || !slices.Contains(required, any("channel")) || slices.Contains(required, any("reply_to")) {
 							t.Fatalf("message_send reply_to must be an optional string: %+v", function.InputSchema)
 						}
+						attachments, _ := properties["attachments"].(map[string]any)
+						item, _ := attachments["items"].(map[string]any)
+						fields, _ := item["properties"].(map[string]any)
+						kind, _ := fields["type"].(map[string]any)
+						kinds, _ := kind["enum"].([]any)
+						if attachments["type"] != "array" || item["type"] != "object" || fields["path"] == nil || slices.Contains(required, any("text")) ||
+							!slices.Equal(kinds, []any{"file", "image", "sticker", "voice", "audio", "video"}) {
+							t.Fatalf("message_send attachment schema = %+v", function.InputSchema)
+						}
 					case skipReplyToolName:
 						function := item.(model.FunctionTool)
 						requirePromptText(t, function.Description, "latest incoming Web or channel message", "exact message_id from the incoming message header",

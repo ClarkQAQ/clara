@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 
@@ -15,7 +16,110 @@ import (
 	"clara-cloud/internal/channel/wire"
 	"clara-cloud/internal/testutil"
 	"clara-code/pkg/model"
+	"clara-code/pkg/tool"
 )
+
+func TestMessageSendTypedAttachmentsAndLegacyReplay(t *testing.T) {
+	ctx := t.Context()
+	s := testService(t)
+	resident, err := s.Clara.Ensure(ctx, "one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const telegram, wechat = "media-telegram", "media-wechat"
+	for id, platform := range map[string]channelbinding.Platform{telegram: channelbinding.PlatformTelegram, wechat: channelbinding.PlatformWechat} {
+		if err := s.DB.ChannelBinding.Create().SetID(id).SetAccountID("one").SetPlatform(platform).SetPeer(id).
+			SetCredential([]byte(id)).SetCredentialHash(id).SetEnabled(true).Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.Blobs.Write(ctx, "one", "/attachment.dat", []byte("fixture"), 0600, false, false); err != nil {
+		t.Fatal(err)
+	}
+	submitTest(t, s, resident.ID, "send an attachment", "steer")
+	j := nextJob(t, s, resident.ID)
+	if state, err := s.begin(ctx, j); err != nil || state == nil {
+		t.Fatalf("begin: %v, %v", state, err)
+	}
+	channels, err := s.Clara.channelsTool("one").Run(ctx, model.ToolCall{Input: "{}"})
+	var discovered []struct {
+		Channel         string                `json:"channel"`
+		AttachmentTypes []wire.AttachmentType `json:"attachment_types"`
+	}
+	if err != nil || channels.IsError || json.Unmarshal([]byte(channels.Content), &discovered) != nil || len(discovered) != 3 {
+		t.Fatalf("discovery = %+v, %v", channels, err)
+	}
+	want := map[string][]wire.AttachmentType{
+		"web":                           {wire.AttachmentFile},
+		modelChannelReference(wechat):   {wire.AttachmentFile, wire.AttachmentImage},
+		modelChannelReference(telegram): {wire.AttachmentFile, wire.AttachmentImage, wire.AttachmentSticker, wire.AttachmentVoice, wire.AttachmentAudio, wire.AttachmentVideo},
+	}
+	for _, channel := range discovered {
+		if !slices.Equal(channel.AttachmentTypes, want[channel.Channel]) {
+			t.Fatalf("channel %q advertised %+v", channel.Channel, channel.AttachmentTypes)
+		}
+	}
+	sender := s.Clara.sendTool(j, func() string { return "/mnt/space" })
+	send := func(id, input string) tool.Result {
+		t.Helper()
+		result, err := sender.Run(ctx, model.ToolCall{ID: id, Input: input})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return result
+	}
+	readReceipt := func(result tool.Result) SentMessage {
+		t.Helper()
+		var receipt SentMessage
+		if result.IsError || json.Unmarshal([]byte(result.Content), &receipt) != nil || !strings.HasPrefix(receipt.ID, "#") {
+			t.Fatalf("invalid send receipt: %+v", result)
+		}
+		return receipt
+	}
+	base := `{"channel":"` + modelChannelReference(telegram) + `","attachments":[`
+	const file = "local:///mnt/space/attachment.dat"
+	const image = `{"path":"` + file + `","type":"image"}`
+	const document = `{"path":"` + file + `","type":"file"}`
+	for _, invalid := range []string{
+		`{"channel":"web","attachments":[{"path":"local:///mnt/space/missing","type":"video"}]}`,
+		`{"channel":"` + modelChannelReference(wechat) + `","attachments":[{"path":"` + file + `","type":"voice"}]}`,
+		base + `{"path":"` + file + `"}]}`,
+		base + `{"path":"` + file + `","type":"image","extra":true}]}`,
+		base + `{"path":"` + file + `","type":"invalid"}]}`,
+	} {
+		if result := send("invalid", invalid); !result.IsError {
+			t.Fatalf("invalid attachment accepted: %s", invalid)
+		}
+	}
+	countTest(t, 0, s.DB.ChannelDelivery.Query().Where(channeldelivery.TurnIDEQ(j.turn)))
+	countTest(t, 0, s.DB.Message.Query().Where(message.TurnIDEQ(j.turn), message.RoleEQ("assistant")))
+	awaited := 0
+	s.AwaitChannelDelivery = func(ctx context.Context, conversationID, turn, key string) string {
+		awaited++
+		delivery, err := s.DB.ChannelDelivery.Query().Where(channeldelivery.IDEQ(key), channeldelivery.TurnIDEQ(turn)).Only(ctx)
+		var files []MessageAttachment
+		if err != nil || conversationID != resident.ID || json.Unmarshal(delivery.Files, &files) != nil || len(files) != 1 || files[0].SendType != wire.AttachmentImage {
+			t.Fatalf("native attachment was not committed before await: %+v, %v", delivery, err)
+		}
+		return wire.DeliveryAttachmentUnavailable
+	}
+	if receipt := readReceipt(send("native", base+image+` ]}`)); receipt.Status != wire.DeliveryAttachmentUnavailable || awaited != 1 {
+		t.Fatalf("native receipt=%+v, waits=%d", receipt, awaited)
+	}
+	if result := send("native", base+document+` ]}`); !result.IsError || awaited != 1 {
+		t.Fatalf("same path with changed type was accepted: %+v", result)
+	}
+	legacy := base + `"` + file + `"]}`
+	if receipt := readReceipt(send("legacy", legacy)); receipt.Status != "pending" || readReceipt(send("legacy", legacy)) != receipt || awaited != 1 {
+		t.Fatalf("legacy attachment did not replay: %+v, waits=%d", receipt, awaited)
+	}
+	key, _ := outputMessageKeys(j.turn, "legacy")
+	delivery, err := s.DB.ChannelDelivery.Get(ctx, key)
+	if err != nil || strings.Contains(string(delivery.Files), "send_type") {
+		t.Fatalf("legacy record changed format: %+v, %v", delivery, err)
+	}
+	countTest(t, 2, s.DB.ChannelDelivery.Query().Where(channeldelivery.TurnIDEQ(j.turn)))
+}
 
 func TestMessageSendToolReturnsChannelReceiptAfterCommit(t *testing.T) {
 	ctx := t.Context()

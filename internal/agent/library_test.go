@@ -7,6 +7,7 @@ import (
 	"clara-cloud/ent/channelbinding"
 	"clara-cloud/ent/channeldelivery"
 	"clara-cloud/internal/blob"
+	"clara-cloud/internal/channel/wire"
 )
 
 func TestResidentSpecialAttachmentIsSnapshottedAndIdempotent(t *testing.T) {
@@ -30,7 +31,7 @@ func TestResidentSpecialAttachmentIsSnapshottedAndIdempotent(t *testing.T) {
 		SetCredentialHash("hash").SetEnabled(true).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	in := SendOutput{Channel: "telegram", Attachments: []string{"local:///mnt/stickers/fun.png"}}
+	in := SendOutput{Channel: "telegram", Attachments: []SendAttachment{{Path: "local:///mnt/stickers/fun.png"}}}
 	result, err := s.Clara.SendOutput(ctx, "one", resident.ID, j.turn, "sticker-call", in)
 	if err != nil || result.Status != "pending" {
 		t.Fatalf("send result: %+v %v", result, err)
@@ -50,7 +51,7 @@ func TestResidentSpecialAttachmentIsSnapshottedAndIdempotent(t *testing.T) {
 	if err := stickers.Remove(ctx, "one", "/fun.png", false); err != nil {
 		t.Fatal(err)
 	}
-	in.Attachments[0] = "/mnt/stickers/fun.png"
+	in.Attachments[0].Path = "/mnt/stickers/fun.png"
 	retry, err := s.Clara.SendOutput(ctx, "one", resident.ID, j.turn, "sticker-call", in)
 	if err != nil || retry != result {
 		t.Fatalf("retry after deletion: %+v %v", retry, err)
@@ -85,7 +86,7 @@ func TestClaraInstructionAttachmentUsesResidentFile(t *testing.T) {
 	if _, err := s.receive(ctx, j, state); err != nil {
 		t.Fatal(err)
 	}
-	in := SendOutput{Channel: "web", Attachments: []string{"local:///mnt/AGENTS.md"}}
+	in := SendOutput{Channel: "web", Attachments: []SendAttachment{{Path: "local:///mnt/AGENTS.md", Type: wire.AttachmentFile}}}
 	result, err := s.Clara.SendOutput(ctx, "one", resident.ID, j.turn, "rules-call", in)
 	if err != nil {
 		t.Fatal(err)
@@ -106,7 +107,7 @@ func TestClaraInstructionAttachmentUsesResidentFile(t *testing.T) {
 	if err != nil || string(body) != "Clara rules" {
 		t.Fatalf("instruction attachment body: %q, %v", body, err)
 	}
-	in.Attachments[0] = "local:///AGENTS.md"
+	in.Attachments[0].Path = "local:///AGENTS.md"
 	if retry, err := s.Clara.SendOutput(ctx, "one", resident.ID, j.turn, "rules-call", in); err != nil || retry != result {
 		t.Fatalf("retry through legacy path: %+v, %v", retry, err)
 	}

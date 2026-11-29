@@ -102,7 +102,7 @@ func startEntTestServer(t *testing.T, ctx context.Context, dsn string) string {
 	root := t.TempDir()
 	cfg := config.Env{
 		Listen: "127.0.0.1:0", DataRoot: root, DatabaseURL: dsn,
-		BlobBackend: "localfs", Registration: true, ModelDemo: true,
+		BlobBackend: "localfs", Registration: true,
 		BillingCurrency: "CNY",
 		SessionTTL:      time.Hour, MaxFileBytes: 1 << 20,
 		SecretsConfigKey: base64.StdEncoding.EncodeToString(make([]byte, 32)),
@@ -113,7 +113,7 @@ func startEntTestServer(t *testing.T, ctx context.Context, dsn string) string {
 	var serverErr error
 	go func() {
 		defer close(stopped)
-		serverErr = serve(serverCtx, cfg)
+		serverErr = serve(serverCtx, cfg, true)
 	}()
 	t.Cleanup(func() {
 		stop()

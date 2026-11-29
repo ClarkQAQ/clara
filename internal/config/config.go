@@ -25,16 +25,6 @@ type Env struct {
 	DatabaseURL string `env:"DATABASE_URL" envDefault:""`
 	// WebRoot overrides embedded browser assets with a directory.
 	WebRoot string `env:"WEB_ROOT" envDefault:""`
-	// ModelEndpoint is the base URL of the model endpoint.
-	ModelEndpoint string `env:"MODEL_ENDPOINT" envDefault:""`
-	// ModelAPIKey is sent only to the configured model endpoint.
-	ModelAPIKey string `env:"MODEL_API_KEY" envDefault:""`
-	// Model is the upstream model name.
-	Model string `env:"MODEL" envDefault:""`
-	// ModelProtocol is responses or completions.
-	ModelProtocol string `env:"MODEL_PROTOCOL" envDefault:"responses"`
-	// ModelDemo enables the deterministic local verification model.
-	ModelDemo bool `env:"MODEL_DEMO" envDefault:"false"`
 	// BillingCurrency is the required three-letter currency code for model billing.
 	BillingCurrency string `env:"BILLING_CURRENCY" envDefault:"CNY"`
 	// Debug enables debug logs on the console and in the optional log file.

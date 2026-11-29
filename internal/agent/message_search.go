@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"clara-cloud/ent"
 	"clara-cloud/ent/claramessagereaction"
@@ -221,6 +222,14 @@ func (s *Service) recall(ctx context.Context, account, current string, in Messag
 		chars := []rune(row.Body)
 		if in.Offset > len(chars) {
 			return page, ErrInvalid
+		}
+		if item.ChannelSource != nil {
+			quoteSize := utf8.RuneCountInString(item.ChannelSource.QuotedText)
+			if quoteSize >= budget {
+				page.HasMore = true
+				break
+			}
+			budget -= quoteSize
 		}
 		end := min(len(chars), in.Offset+min(8192, budget))
 		item.Text = string(chars[in.Offset:end])

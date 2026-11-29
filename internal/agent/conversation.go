@@ -240,7 +240,7 @@ func branchHistory(ctx context.Context, tx *ent.Tx, conversation, messageID, roo
 			return nil, 0, err
 		}
 		header := messageHeader{id: row.Key, event: row.Role, channel: row.ChannelID, channelLabel: row.ChannelLabel, createdAt: row.CreatedAt, source: row.ChannelSource}
-		value := visibleHistoryMessage(header, withQuestionQuote(body, row.QuestionQuote), files[row.Key], root)
+		value := visibleHistoryMessage(header, withHistoryQuote(body, row), files[row.Key], root)
 		history = append(history, value)
 	}
 	return history, through, nil

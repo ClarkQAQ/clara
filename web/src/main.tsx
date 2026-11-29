@@ -2349,7 +2349,8 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
         renderFinal={renderFinal} conversation={conversation.id} notices={notices} report={report}
         epoch={playbackEpoch} animateInitial={liveTurns.has(turn.id)} onReveal={followReveal}
         contextOperationRunning={activeContextOperation?.turnId === turn.id} pendingQuestions={pendingQuestionSequences}
-        files={files} retry={retry} retrying={retryDisabled} />
+        files={files} outputs={outputMessagesByTurn.get(turn.id)?.map(message => renderTimelineMessage(message))}
+        retry={retry} retrying={retryDisabled} />
     }
     if (!error && !turn.requiresConfirmation) return null
     return <div className="resident-notice" key={turn.id}>{notices}</div>
@@ -2364,7 +2365,11 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
   const byMessage = new Map(messages.map(message => [message.id, message]))
   const finalMessages = new Map<string, string>()
   const lastMessages = new Map<string, string>()
+  const outputMessagesByTurn = new Map<string, ChatMessage[]>()
   const fileMessagesByGroup = new Map<string, Map<string, ChatMessage>>()
+  function isTurnOutput(message: ChatMessage) {
+    return !conversation.clara && message.role === 'assistant' && !!message.attachment && byTurn.has(message.turnId)
+  }
   function addFileMessages(groupId: string, items: ChatMessage[]) {
     const group = fileMessagesByGroup.get(groupId) ?? new Map<string, ChatMessage>()
     for (const item of items) group.set(item.id, item)
@@ -2373,6 +2378,11 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
   for (const message of messages) {
     const groupId = turnGroups?.byMessage.get(message.id)
     if (groupId && message.attachment) addFileMessages(groupId, [message])
+    if (isTurnOutput(message)) {
+      const outputs = outputMessagesByTurn.get(message.turnId) ?? []
+      outputs.push(message)
+      outputMessagesByTurn.set(message.turnId, outputs)
+    }
     if (!message.turnId) continue
     lastMessages.set(message.turnId, message.id)
     if (message.role === 'assistant' && !message.attachment && !finalMessages.has(message.turnId)) finalMessages.set(message.turnId, message.id)
@@ -2427,17 +2437,11 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
     if (rows.length) previousDate = undefined
     return rows
   }
-  const timelineRows = messages.flatMap((message, i) => {
-    const turn = byTurn.get(message.turnId)
-    const final = turn && finalMessages.get(turn.id) === message.id
-    const endOfUnfinished = turn && !conversation.clara && !finalMessages.has(turn.id) && lastMessages.get(turn.id) === message.id && (!isActiveTurn(turn) || i === messages.length - 1)
+  function renderTimelineMessage(message: ChatMessage, {draft, reveals, retry}: {
+    draft?: string; reveals?: ReplyReveal[]; retry?: () => void
+  } = {}) {
     const groupId = turnGroups?.byMessage.get(message.id)
     const files = groupId ? filesByGroup.get(groupId) : undefined
-    const retry = message.role === 'assistant' && !message.attachment && (message.id === retryMessageId || (final && turn.id === retryTurnId && turn.state === 'completed'))
-      ? () => void regenerate(message.id === retryMessageId ? {case: 'messageId', value: message.id} : {case: 'turnId', value: message.turnId})
-      : undefined
-    const rows = timelineMarkersBefore(message.sequence)
-    rows.push(timelineDate(message.id, message.createdAt))
     const reaction = conversation.clara && message.channelId === 'web' && (message.role === 'user' || message.role === 'assistant') ? {
       userEmoji: reactions.get(message.id)?.userEmoji, claraEmoji: reactions.get(message.id)?.claraEmoji,
       recentKey: conversation.id,
@@ -2451,7 +2455,7 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
       phase: activeSpeech?.messageId === message.id ? activeSpeech.phase : 'idle',
       onClick: () => toggleSpeech(message.id, message.proposal?.markdown ?? message.text),
     } : undefined
-    const renderMessage = (draft?: string, reveals?: ReplyReveal[]) => <Message key={message.id} message={message} draft={draft} retryDelivery={retryDelivery} clara={conversation.clara}
+    return <Message key={message.id} message={message} draft={draft} retryDelivery={retryDelivery} clara={conversation.clara}
       receipt={receipt?.queued ? undefined : receipt?.text}
       reaction={reaction}
       timelineTurn={groupId} turnTarget={turnTarget === message.id} turnFiles={files}
@@ -2467,8 +2471,22 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
         setFeedback(message.id, result)
       },
     } : undefined} />
-    if (final && !conversation.clara) rows.push(process(turn, message, renderMessage))
-    else rows.push(renderMessage())
+  }
+  const timelineRows = messages.flatMap((message, i) => {
+    const turn = byTurn.get(message.turnId)
+    const final = turn && finalMessages.get(turn.id) === message.id
+    const endOfUnfinished = turn && !conversation.clara && !finalMessages.has(turn.id) && lastMessages.get(turn.id) === message.id && (!isActiveTurn(turn) || i === messages.length - 1)
+    const retry = message.role === 'assistant' && !message.attachment && (message.id === retryMessageId || (final && turn.id === retryTurnId && turn.state === 'completed'))
+      ? () => void regenerate(message.id === retryMessageId ? {case: 'messageId', value: message.id} : {case: 'turnId', value: message.turnId})
+      : undefined
+    const output = isTurnOutput(message)
+    const rows = timelineMarkersBefore(message.sequence)
+    if (!output || endOfUnfinished) rows.push(timelineDate(message.id, message.createdAt))
+    if (final && !conversation.clara) {
+      rows.push(process(turn, message, (draft, reveals) => renderTimelineMessage(message, {draft, reveals, retry})))
+    } else if (!output) {
+      rows.push(renderTimelineMessage(message, {retry}))
+    }
     if (endOfUnfinished) rows.push(process(turn))
     return rows
   })
@@ -2731,7 +2749,7 @@ function Message({ message, draft, reveals, live, quote, onReply, report, speech
       {clara && mine && message.channelId === 'web' && message.id === message.sendKey && <ClaraReceipt text={receipt} placement="message" />}
       {!ordinary && message.channelId !== 'web' && <div className="message-channel" data-channel={message.channelId}>
         <span className="channel-name" title={message.channelLabel || '历史渠道未知'}>{message.channelLabel || '历史渠道未知'}</span>
-        <span className="message-receipt">{({read:'已读',pending:'待发送',sending:'发送中',delivered:'已送达',interrupted:'待核对',quote_unavailable:'引用失败',canceled:'已取消'} as Record<string,string>)[message.deliveryState] ?? (mine?'已发送':message.deliveryState)}</span>
+        <span className="message-receipt">{({read:'已读',pending:'待发送',sending:'发送中',delivered:'已送达',interrupted:'待核对',quote_unavailable:'引用失败',attachment_unavailable:'附件发送失败',canceled:'已取消'} as Record<string,string>)[message.deliveryState] ?? (mine?'已发送':message.deliveryState)}</span>
         {mine && !attachment && <time dateTime={new Date(Number(message.createdAt)).toISOString()}>{new Date(Number(message.createdAt)).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false})}</time>}
         {message.deliveryState === 'interrupted' && message.id === message.sendKey && <button className="chip"
           onClick={event => retryDelivery(message.turnId, event.currentTarget, message.id)}>重新发送</button>}
